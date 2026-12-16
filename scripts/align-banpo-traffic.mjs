@@ -26,6 +26,13 @@ const paths = [
 // Otherwise the midpoint of their 22-25 m separation becomes a usable
 // lane on the retaining wall. Keep the westbound link inside its deck.
 const widths = [
+  // Processed HD links show one through lane on the three short ramps.
+  // Narrow both east ramps together so they do not pair across the median.
+  [11801, [0,22,1776,6329,1812,6309,1813,6304,1811,6299,1807,6294,1795,6298], undefined, 4],
+  [11807, [0,22,1862,6260,1856,6262,1846,6262,1836,6259,1830,6255], undefined, 4],
+  [11808, [0,22,1841,6278,1856,6279,1869,6278], 13.4, 4],
+  // Three northbound lanes. A wider outer lane overlaps the merging ramp.
+  [11806, [1,18,1841,6278,1830,6255], undefined, 10.5],
   [11802, [0,22,1836,6217,1619,6347], 12.5, 11.5],
   [11803, [1,18,1817,6265,1830,6297,1851,6359,1854,6376], undefined, 10.5],
   [11809, [1,18,1872,6344,1841,6278], undefined, 10.5],

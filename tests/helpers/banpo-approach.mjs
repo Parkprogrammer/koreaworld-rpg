@@ -208,3 +208,29 @@ for (const lane of [-.375,-.125,.125,.375]) {
 }
 assert.ok(ties>520 && tiePeak<.2,'Olympic-daero deck step '+[ties,tiePeak]);
 console.log('PASS Olympic-daero westbound', {ties,tiePeak});
+
+// Short ramps by the south junction. Keeping the inherited motorway
+// widths would create spurious outer lanes, including a pair across the
+// eastern median. Probe both the center and the one-way curb allowance.
+// Use the local HD lane offsets for the 25 m northbound feeder.
+let ramps=0;
+for (const id of [11801,11807,11808,11806]) {
+  const route=edges.filter(e=>e.ri===id);
+  assert.equal(route.length,1,'Unexpected ramp split '+id);
+  const [edge]=route,p=edge.pts;
+  const through=id===11806;
+  assert.ok(through ? edge.w===10.5 : edge.ow && !edge.sep && edge.w===4,'Oversized ramp '+id);
+  const offsets=through ? [-4.5,-1.5,2] : [0,.5];
+  for (let j=2;j<p.length;j+=2) {
+    const a=p[j-2],b=p[j-1],dx=p[j]-a,dz=p[j+1]-b,len=Math.hypot(dx,dz);
+    for (let t=0;t<len;t+=.5) for (const off of offsets) {
+      const x=a+(dx*t-dz*off)/len,z=b+(dz*t+dx*off)/len;
+      const y=heightAt(x,z);
+      assert.equal(hook(x,z,y),y,'Lost ramp '+[id,x,z]);
+      assert.ok(!collider.push({x,z},1.65,y+.6),'Barrier on ramp '+[id,x,z]);
+      ramps++;
+    }
+  }
+}
+assert.ok(ramps>635);
+console.log('PASS Banpo slip roads',ramps);
