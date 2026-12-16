@@ -73,12 +73,14 @@ try {
   const base = sampleTri(t.heights, t.n, t.n, t.x0, t.z0, t.cell, x, z, t.cover);
   const up = new Raycaster(new Vector3(), new Vector3(0, 1, 0), 0, 3);
   const ahead = new Raycaster();
+  const plaza = new ChunkCollider();
   let ramp = 0;
 
   for (const tx of [-3, -2]) for (const tz of [7, 8]) {
     const tile = (i, j) => file('height_' + (Math.floor(tx / 2) + i) + '_' + (Math.floor(tz / 2) + j));
     const a = tx & 1 ? 1 : -1, b = tz & 1 ? 1 : -1;
     const chunk = load(tx, tz, { demBuf: tile(0, 0), extraDemBufs: [tile(a, 0), tile(0, b), tile(a, b)] });
+    plaza.setChunk(tx + ',' + tz, chunk.coll);
     for (const { pts, w, ys, bridge } of chunk.roads) {
       if (bridge && ys) for (let i = 0; i < pts.length; i++) {
         const [px, pz] = pts[i], u = (px - x) * c - (pz - z) * s, v = (px - x) * s + (pz - z) * c;
@@ -108,6 +110,38 @@ try {
       }
       buildings++;
     }
+  }
+  // 1번 출구부터 OSM 406447428을 따른 폭 2.6 m의 지상 통로.
+  // 시각적인 계단은 바로 옆이다. GLB만 검사하면 별도 청크의 주택을 놓친다.
+  const [lat, lon] = exits.find(a => a[3] === '1');
+  assert.ok(!plaza.hits({ x: (lon - origin.lon) * origin.kx, z: (origin.lat - lat) * origin.kz }, 2), 'streamed building at exit 1');
+  for (let v = 61; v <= 98; v += .25) {
+    const u = -69.48 + .033 * (v - 92.66);
+    assert.ok(!plaza.hits(world(u, v), 1.3), 'station approach ' + v);
+  }
+  for (let u = -64; u <= -46; u++) for (let v = 68; v <= 98; v++) {
+    assert.ok(!plaza.hits(world(u, v), .75), 'building in visual stairs ' + [u, v]);
+  }
+  // 패션파크와 광장이 공유하는 OSM 492722395 / 926264165 경계.
+  // 잘못 들어갔던 주택이 쇼윈도와 46 m 보행로를 가리지 않아야 한다.
+  const walk = new Raycaster(new Vector3(), new Vector3(-s, 0, -c), 0, 5);
+  for (let u = 4; u <= 50; u += .25) {
+    const v = 106.957 - .07475 * u;
+    assert.ok(plaza.hits(world(u, v - .35), .28), 'shop backing ' + u);
+    for (const d of [.55, 2, 4]) {
+      const p = world(u, v + d);
+      assert.ok(!plaza.hits(p, .35) && !coll.hits(p, .35), 'plaza obstruction ' + [u, d]);
+    }
+    if (u % 2) continue;
+    const p = world(u, v + 4);
+    walk.ray.origin.set(p.x, 1.7, p.z);
+    const hit = walk.intersectObject(scene, true)[0];
+    assert.ok(hit && Math.abs(hit.distance - 4) < .25, 'shopfront alignment ' + u);
+  }
+  // ?arch=1 모드의 주거 인스턴스도 같은 자리를 다시 막으면 안 된다.
+  const arch = fs.readFileSync('public/data/arch-inst/-3_8.bin');
+  for (let o = 48; o < arch.length; o += 28) {
+    assert.ok(![193, 195, 196, 199].includes(arch.readUInt16LE(o + 26)), 'old footprint on the plaza');
   }
   assert.ok(roads && buildings && ramp > 30);
   console.log('[PASS] Yongsan Station', { exits: exits.length, roads, buildings, ramp });

@@ -54,6 +54,19 @@ for (const u of [-5.5, 0, 5.5]) {
   assert.ok(letters > 10, 'visible curved lettering at ' + u);
 }
 
+// Sample just off the centre mullion of each recessed bay. Above a pair of
+// doors the glass is dark, while the six displays show the lit interior.
+let doors = 0, windows = 0;
+for (let i = 0; i < 9; i++) {
+  const x = 3.5 + (i + .5) * 47 / 9 + .68;
+  const surface = y => station([x, y, 110], [0, 0, -1], 8)[0]?.object.material.name;
+  assert.equal(surface(6.83), 'Night_Glow_Bronze_Wash', 'indirect cove lighting ' + i);
+  const pane = surface(3.24);
+  if (pane === 'Cyan_Concourse_Glass') doors++;
+  if (pane === 'Night_Glow_Concourse_Warm') windows++;
+}
+assert.deepEqual([doors, windows], [3, 6], 'distinct entrance and display glazing');
+
 const tower = await model('amorepacific-hq', 5, 112.45);
 // A recessed dark panel is insufficient. Each aperture must open into
 // the same central courtyard and terminate at the opposite inner wall.
