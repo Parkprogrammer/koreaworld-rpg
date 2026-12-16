@@ -76,7 +76,24 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
   sv.msgs ||= []; sv.shots ||= [];
   // 연락처, 메시지, 집, 전화번호는 지금 깃든 몸의 것이다 (public/god/body.js). 사진, 소리, 배경 같은 설정은 신(플레이어)의 것으로 남는다
   addEventListener('koop:body-save', save);
-  addEventListener('koop:body', () => { const o = ldJ(KEY, {}); for (const k of ['ct', 'msgs', 'unread', 'home', 'num', 'fam']) { if (o[k] === undefined) delete sv[k]; else sv[k] = o[k]; } sv.ct ||= []; sv.msgs ||= []; delete sv.lastTap; save(); try { refresh(); } catch {} });
+  let owner = 0, chatU = null, typing = null;
+  addEventListener('koop:body', () => {
+    ++owner;
+    chatU = typing = null;
+    const o = ldJ(KEY, {});
+    for (const k of ['ct','msgs','unread','home','num','fam']) {
+      if (o[k] === undefined) delete sv[k]; else sv[k] = o[k];
+    }
+    sv.ct ||= []; sv.msgs ||= []; delete sv.lastTap; save();
+    if (nav?.meet) setNav(null);
+    if (pfU) pfClose();
+    const hadCall = !!call;
+    if (hadCall) { ring(0); call = null; }
+    // Even a closed phone keeps its DOM. Replace the previous person's
+    // messages and draft even when the text field still has focus.
+    if (cur === 'msg' || hadCall) render();
+    else refresh();
+  });
   const dd = p => H(p.x - P.x, p.z - P.z), dir = p => J.dir[(R(atan2(p.x - P.x, P.z - P.z) / (PI / 4)) + 12) % 8];
   const near = (arr, n, r = Infinity) => arr.map(p => [dd(p), p]).filter(a => a[0] < r).sort((a, b) => a[0] - b[0]).slice(0, n);
   const msg = (from, t, u) => { sv.msgs.unshift({ from, t, u, at: Date.now() }); sv.msgs.length = N(sv.msgs.length, 30); sv.unread = (sv.unread || 0) + 1; save(); };
@@ -324,7 +341,6 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
   const npcR = () => need('npc', () => G.ensureNpc().then(n => n.readyPromise.then(() => n)));
   const face = n => n.age < 14 ? '🧒' : n.age >= 62 ? (n.sex === '여자' ? '👵' : '👴') : n.sex === '여자' ? '👩' : '👨';
   const ago = t => { const s = (Date.now() - t) / 1e3; return s < 60 ? T.now : s < 3600 ? F(s / 60) + T.minAgo : s < 86400 ? F(s / 3600) + T.hrAgo : F(s / 86400) + T.dayAgo; };
-  let chatU = null, typing = 0;
   sv.ct ||= [];
   const lastOf = u => sv.ct.find(c => c.u === u)?.l;
   const remember = (u, l) => { const n = G.npc?.who(u); if (!n) return; const r = sv.ct.find(c => c.u === u)?.r; sv.ct = [{ u, n: n.displayName, l: String(l).slice(0, 40), at: Date.now(), ...(r ? { r } : {}) }, ...sv.ct.filter(c => c.u !== u)].slice(0, 20); /* 관계(r)는 대화해도 남는다 */ save(); achCheck(); };
@@ -334,16 +350,36 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     box.innerHTML = ms.map(x => `<div class="cb${x.r ? ' me' : ''}${x.o ? ' old' : ''}">${esc(x.t)}</div>`).join('') + (typing ? '<div class="cb dots"><i></i><i></i><i></i></div>' : '');
     box.scrollTop = box.scrollHeight;
   };
-  const say = async t => {
-    t = String(t || '').trim(); const u = chatU, npc = G.npc; if (!t || typing || !u || !npc) return;
-    typing = 1; const inp = view.querySelector('#ph-say'); if (inp) inp.value = '';
-    const p = npc.chat(u, t); drawChat(); await p.catch(() => {}); typing = 0;
-    const ms = npc.chatLog(u); remember(u, ms.at(-1)?.t || t); if (chatU === u) drawChat();
+  async function exchange(u, text) {
+    const who = owner, turn = typing = {};
+    try {
+      const npc = G.npc || await G.ensureNpc();
+      await npc.readyPromise;
+      if (who !== owner || !text && turn !== typing) return;
+      const reply = npc.chat(u,text);
+      if (turn === typing) drawChat();
+      await reply;
+      if (who !== owner) return;
+      const last = npc.chatLog(u).at(-1);
+      if (last) remember(u,last.t);
+    } catch {
+      if (who !== owner || turn !== typing || chatU !== u) return;
+      const input = view.querySelector('#ph-say');
+      if (text && input && !input.value) input.value = text;
+      toast('메시지를 주고받지 못했어요. 다시 시도해 주세요.');
+    } finally {
+      if (turn === typing) { typing = null; if (chatU === u) drawChat(); }
+    }
+  }
+  const say = t => {
+    t = String(t || '').trim(); if (!t || typing || !chatU) return;
+    const inp = view.querySelector('#ph-say'); if (inp) inp.value = '';
+    return exchange(chatU,t);
   };
-  const openChat = async u => {
-    chatU = u; typing = 1; if (cur !== 'msg') go('msg'); else render();
-    const npc = await G.ensureNpc(); await npc.readyPromise; await npc.chat(u).catch(() => {}); typing = 0;
-    remember(u, npc.chatLog(u).at(-1)?.t || ''); if (chatU === u) drawChat();
+  const openChat = u => {
+    if (cur !== 'msg') go('msg');
+    chatU = u; render();
+    return exchange(u);
   };
   // 브라우저 AI(선택): 켜면 시민 서랍과 같은 설정을 쓰고, 모델을 받는 동안은 미리 써둔 대사로 답한다.
   let lmOn = false; G.ensureNpc?.().then(n => n.lm?.()).then(v => { lmOn = !!v; }, () => {});

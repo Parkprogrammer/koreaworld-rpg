@@ -31,7 +31,7 @@ export function pedestrianFlow(canStep) {
 
   // 정면에서는 우측 통행, 이미 엇갈렸으면 가까운 쪽으로 통과한다.
   // 보도 밖으로 밀리거나 걸음을 멈춘 사람에게 다가가면 속도를 줄인다.
-  function steer(a, fx, fz, speed, dt) {
+  function steer(a, fx, fz, speed, dt, shoulder = 0) {
     const me = a._walk, x = floor(me.x / 4), z = floor(me.z / 4);
     me.intentX = fx; me.intentZ = fz;
     let turn = 0, brake = 1, offset = 0, facing = false, stopped = null;
@@ -81,9 +81,22 @@ export function pedestrianFlow(canStep) {
         const d = look / sqrt(forward * forward + s * s);
         const x = me.x + fx * forward * d, z = me.z + fz * forward * d;
         if (canStep(x - fz * s * d, z + fx * s * d, a)) { side = s; break; }
-        if (offset < .1 && canStep(x + fz * s * d, z - fx * s * d, a)) { side = -s; break; }
+        if (offset < .1 && canStep(x + fz * s * d, z - fx * s * d, a)) {
+          side = -s;
+          // On a skew crossing the normal passing side can face a red
+          // signal. Keep the safe side until past the person at the kerb.
+          if (stopped && a.xg === 1) {
+            me.passX = stopped.x; me.passZ = stopped.z;
+            me.passSide = side > 0 ? 1 : -1;
+          }
+          break;
+        }
       }
     }
+    // Yield a little shoulder room to a friend, only on free pavement.
+    // Avoidance always takes priority and can still make this walker stop.
+    if (!turn && shoulder && canStep(me.x + (fx - fz*shoulder)*.4, me.z + (fz + fx*shoulder)*.4, a))
+      side = shoulder;
     // 나란히 설 수도 없는 좁은 길에서 서로 마주 보고 멈췄을 때만 한 사람이 돌아선다.
     me.blocked = !side && facing && brake < .08 ? (me.blocked || 0) + dt : 0;
     me.yielding = me.blocked > 2 && (abs(fx) > abs(fz) ? fx : fz) < 0;
@@ -277,6 +290,32 @@ export function rainWalk(paved, remembers = () => false, dry = false) {
     return speed + (max(speed * .65, min(speed * 1.25, forward)) - speed) * cover;
   }
 
+  // A friend can slow down while the player reads the invitation, then
+  // close a small gap at a normal walking pace. Use the start of the frame
+  // for both positions. The ordinary avoidance and signal rules run next.
+  let shoulder = 0;
+  function match(a,speed,p,dx,dz,fx,fz,now,dt) {
+    shoulder = 0;
+    if (!canJoinWalk(a,p,now,paved)) return speed;
+    const x = p.x - dx - a.x, z = p.z - dz - a.z;
+    const ahead = x*fx + z*fz, across = abs(x*fz - z*fx);
+    if (across < .56 || across > 1.35 || abs(ahead) > 1.6) return speed;
+    const forward = (dx*fx + dz*fz)/dt;
+    const last = max(0,min(2,a._walk.vx*fx + a._walk.vz*fz));
+    if (forward < .45) {
+      if (dx*dx + dz*dz > .15*.15*dt*dt || ahead > .45 || !(a.bondUntil - now > 2 || actor === a && cover)) return speed;
+      return min(speed,max(.12,last - 2.8*dt));
+    }
+    if (forward > 2 || forward*forward*dt*dt < .82*.82*(dx*dx + dz*dz)) return speed;
+    if (across < .84 && abs(ahead) < .65)
+      shoulder = (x*fz > z*fx ? 1 : -1) * min(.22, (.84 - across)*2);
+    // A player holding formation may follow the previous rendered frame.
+    // Correcting that tiny lag every step made both walkers slow to a crawl.
+    const lag = Math.sign(ahead) * max(0,abs(ahead)-.10);
+    const target = max(.5,min(1.9, forward + .95*lag));
+    return max(last - 2.8*dt, min(last + 2.8*dt, target));
+  }
+
   function step(a, p, dx, dz, now, dt) {
     if (actor !== a) reset();
     if (dry && !cover && !(a?.strollUntil > now)) return reset();
@@ -347,7 +386,7 @@ export function rainWalk(paved, remembers = () => false, dry = false) {
     }
     return (cover || asked && lastStep < waitUntil) && people.includes(actor) ? actor : nearest;
   }
-  return { step, pace, place, reset, changeBody, partner, readOffer, get pending() { return invited || actor; }, get waited() { return waited; }, get actor() { return actor; }, get cover() { return cover; } };
+  return { step, pace, match, place, reset, changeBody, partner, readOffer, get shoulder() { return shoulder; }, get pending() { return invited || actor; }, get waited() { return waited; }, get actor() { return actor; }, get cover() { return cover; } };
 }
 
 // A* 꼭짓점은 긴 직선 양끝에만 있을 수 있다. 진입 직전의 보도에서 대기하고,
@@ -393,9 +432,57 @@ export function pedestrianRoute(pts, grid, cellOf) {
   return { path, gates };
 }
 
+// Alleys are shared space. Their source lines often run all the way to
+// the centre of a much wider road. Cut the *walk* there without touching
+// the vehicle graph. Keep both sides, and never bridge over the cut.
+export function* trimAlleys(chains, coll, height) {
+  if (!coll.inTrafficLane) return chains;
+  const out = [];
+  let probes = 0;
+  for (const c of chains) {
+    if (c.c <= 4) { out.push(c); continue; }
+    const {p,u,l} = c;
+    let from = 0;
+    for (let i = 1; i < u.length; i++) {
+      const a=2*i-2, x=p[a], z=p[a+1], dx=p[a+2]-x, dz=p[a+3]-z;
+      const length=u[i]-u[i-1], n=ceil(length/.55);
+      for (let j = i === 1 ? 0 : 1; j <= n; j++) {
+        if (!(++probes & 63)) yield;
+        const t=j/n, px=x+dx*t, pz=z+dz*t;
+        if (coll.inTrafficLane(px,pz,height(px,pz))) {
+          const at=u[i-1]+length*t;
+          // Leave a quarter metre beyond the last potentially occupied sample.
+          if (at-.8-from >= 10) out.push(section(c,from,at-.8,height));
+          from=at+.8;
+        }
+      }
+    }
+    if (!from) out.push(c);
+    else if (l-from >= 10) out.push(section(c,from,l,height));
+  }
+  return out;
+}
+function section(c, start, end, height) {
+  const p=[],u=[], l=end-start;
+  let i=1;
+  function at(s) {
+    while (c.u[i] < s) i++;
+    const t=(s-c.u[i-1])/(c.u[i]-c.u[i-1]), k=2*i-2;
+    p.push(c.p[k]+(c.p[k+2]-c.p[k])*t,c.p[k+1]+(c.p[k+3]-c.p[k+1])*t);
+    u.push(s-start);
+  }
+  at(start);
+  for (; c.u[i] < end; i++) if (c.u[i] > start) {
+    p.push(c.p[2*i],c.p[2*i+1]); u.push(c.u[i]-start);
+  }
+  at(end);
+  const m=(p.length>>2)*2;
+  return {...c,p,u,l,x:p[m],z:p[m+1],y0:height(p[0],p[1]),y1:height(p.at(-2),p.at(-1)),n0:[],n1:[]};
+}
+
 // 보도 끝점 사이의 연결. 0은 연결 불가, 1은 보도, 2는 신호를 확인할 횡단이다.
 // 서울 일반도로에서 길이만 보면 4m 골목 입구를 그대로 건너고 긴 보도에서 신호를 기다렸다.
-export function pedestrianLink(coll, roofAt, coverAt, ax, az, bx, bz, d, checkRoad) {
+export function pedestrianLink(coll, roofAt, coverAt, ax, az, bx, bz, d, checkRoad, paint, heightAt, alley) {
   let sw = 0, pavement = true, crossing = false;
   for (let i = 1; i < 4; i++) {
     const x = ax + (bx - ax) * i / 4, z = az + (bz - az) * i / 4;
@@ -406,9 +493,45 @@ export function pedestrianLink(coll, roofAt, coverAt, ax, az, bx, bz, d, checkRo
     else {
       pavement = false;
       if (kind === 1) crossing = true;
-      if (d > 4.8 && coll.sidewalkAt?.(x, z, 2) > -1e8) sw++;
+      if ((d > 4.8 || paint && kind === 1) && coll.sidewalkAt?.(x, z, 2) > -1e8) {
+        if (checkRoad && paint && !paint(x,z)) return 0;
+        sw++;
+      }
     }
   }
   if (d > 4.8 && sw < 2) return 0;
+  if (alley && coll.inTrafficLane) {
+    const n = ceil(d/.5);
+    for (let i=0;i<=n;i++) {
+      const t = n ? i/n : 0, x=ax+(bx-ax)*t, z=az+(bz-az)*t;
+      if (coll.inTrafficLane(x,z,heightAt(x,z))) return 0;
+    }
+  }
+  // A small, level gap between pavements need not wait for a nearby
+  // junction. Check the width of a walking person, including at bridges.
+  let corner = checkRoad && !crossing && sw < 3 && d > 5.2 && d <= 9 && !!heightAt;
+  if (corner || checkRoad && paint && sw < 3 && d > 8) {
+    const n = ceil(d / (corner ? .25 : .5)), ox = (bz-az)*.4/d, oz = (ax-bx)*.4/d;
+    let gap = 0, y = corner && heightAt(ax,az);
+    for (let i = 1; i < n; i++) {
+      const x = ax + (bx - ax) * i / n, z = az + (bz - az) * i / n;
+      if (roofAt(x,z) > -1e8 || coverAt(x,z) === 3) return 0;
+      if (corner) {
+        const kind = coll.kindAt?.(x,z,true), next = heightAt(x,z);
+        if (kind === 0) gap++;
+        // A flat DEM below two detached, elevated sidewalks is not a path.
+        corner = (kind === 0 || kind === 2 && abs(coll.sidewalkAt(x,z,1)-next) <= .36) &&
+          gap*d <= 3*n && abs(next-y) <= .18*d/n+.02 &&
+          coll.kindAt(x+ox,z+oz,true) !== 1 && coll.kindAt(x-ox,z-oz,true) !== 1 &&
+          roofAt(x+ox,z+oz) <= -1e8 && roofAt(x-ox,z-oz) <= -1e8 &&
+          coverAt(x+ox,z+oz) !== 3 && coverAt(x-ox,z-oz) !== 3;
+        y = next;
+        if (corner) continue;
+      }
+      // A diagonal link can graze the corner of a stop bar between samples.
+      if (paint && coll.sidewalkAt(x,z,2) > -1e8 && !paint(x,z) && !(coll.sidewalkAt(x,z,1) > -1e8)) return 0;
+    }
+    if (corner && abs(heightAt(bx,bz)-y) <= .18*d/n+.02) return 1;
+  }
   return crossing || d > 5.2 && !pavement ? 2 : 1;
 }

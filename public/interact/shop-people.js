@@ -67,14 +67,11 @@ export function shopPeople({ G, N, room, O, name, kind, sk, J, hourNow, T, fmt, 
   const door = room.door, inDoor = [door[0], door[1] - 0.3];
 
   // 음식: 앉은 손님 앞 탁자에 그릇(식당), 잔(카페). 인스턴스 하나
-  const FOOD = kind === 'rest' ? [[0, 0.03, 0.065, 0.06, '#f4f1ea'], [0.14, 0.035, 0.08, 0.07, '#3a2a22'], [0.14, 0.072, 0.07, 0.004, sk === 'meat' ? '#a0522d' : '#c0632f'], [-0.13, 0.015, 0.04, 0.02, '#e8e2d6'], [-0.13, 0.027, 0.032, 0.004, '#5b8c3a']]
-    : kind === 'cafe' ? [[0, 0.008, 0.08, 0.012, '#f3efe8'], [0, 0.055, 0.042, 0.09, '#f8f6f2'], [0, 0.1, 0.037, 0.004, '#5a3a22']] : [];
-  const fm = FOOD.length ? new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1, 1, 14), FM ||= new THREE.MeshStandardMaterial({ roughness: 0.5 }), seats.length * FOOD.length) : null;
-  if (fm) { fm.count = 0; fm.frustumCulled = false; fm.layers.set(LAYER); room.group.add(fm); }
+  const dining = kind === 'rest' || kind === 'cafe', trays = dining ? room.trays?.(seats.length) : null;
   // 숟가락: 식당에서 먹는 손님마다 하나, 한 입(bite)에 맞춰 그릇과 입 사이를 오간다. 매 프레임 행렬만 바꾼다
-  const sm = kind === 'rest' ? new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), FM, seats.length) : null;
+  const sm = kind === 'rest' ? new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), FM ||= new THREE.MeshStandardMaterial({ roughness: .5 }), seats.length) : null;
   if (sm) { sm.count = 0; sm.frustumCulled = false; sm.layers.set(LAYER); sm.setColorAt(0, new THREE.Color('#c9ccd0')); for (let i = 1; i < seats.length; i++) sm.setColorAt(i, new THREE.Color('#c9ccd0')); room.group.add(sm); }
-  const M4 = new THREE.Matrix4(), V = new THREE.Vector3(), S3 = new THREE.Vector3(), Qn = new THREE.Quaternion(), Cl = new THREE.Color();
+  const M4 = new THREE.Matrix4(), V = new THREE.Vector3(), S3 = new THREE.Vector3(), Qn = new THREE.Quaternion();
   let foodDirty = true;
   const Eu = new THREE.Euler();
   function drawSpoons() {
@@ -91,13 +88,8 @@ export function shopPeople({ G, N, room, O, name, kind, sk, J, hourNow, T, fmt, 
     sm.count = k; sm.instanceMatrix.needsUpdate = true; Qn.identity();
   }
   function drawFood() {
-    if (!fm) return; let k = 0;
-    for (const s of seats) {
-      const p = s.who; if (!p || p.st !== 'eat' || p.mode !== 'sit') continue;
-      const fx = s.x + sin(s.yaw) * 0.42, fz = s.z + cos(s.yaw) * 0.42, cx = cos(s.yaw), cz = -sin(s.yaw), ty = kind === 'cafe' && room.seats.length > 0 ? 0.77 : 0.755;
-      for (const [u, y, r, h, col] of FOOD) { V.set(fx + cx * u, ty + y, fz + cz * u); fm.setMatrixAt(k, M4.compose(V, Qn, S3.set(r, h, r))); fm.setColorAt(k, Cl.set(col)); k++; }
-    }
-    fm.count = k; fm.instanceMatrix.needsUpdate = true; if (fm.instanceColor) fm.instanceColor.needsUpdate = true; foodDirty = false;
+    trays?.place(seats.filter(s => s.who?.st === 'eat' && s.who.mode === 'sit'));
+    foodDirty = false;
   }
 
   // 직원과 고정 손님(약국, 은행 ATM, 편의점 둘러보기, 헬스 러닝머신 등): buildInterior의 cast
@@ -126,7 +118,7 @@ export function shopPeople({ G, N, room, O, name, kind, sk, J, hourNow, T, fmt, 
     const grp = { left: stay * (now ? 0.25 + random() * 0.75 : 1), served: now && random() < 0.8, tb };
     free.forEach((s, i) => {
       const c = pickCit(c => fitW(c, h)); if (!c && pool.length) return;
-      const p = add(c, { x: now ? s.x : inDoor[0], z: now ? s.z : inDoor[1], yaw: now ? s.yaw : PI, role: 'cust', mode: now ? 'sit' : 'stand', st: now ? (grp.served || !FOOD.length ? 'eat' : 'wait') : 'in', p: { seat: s, grp, delay: now ? 0 : i * 1.1 } });
+      const p = add(c, { x: now ? s.x : inDoor[0], z: now ? s.z : inDoor[1], yaw: now ? s.yaw : PI, role: 'cust', mode: now ? 'sit' : 'stand', st: now ? (grp.served || !dining ? 'eat' : 'wait') : 'in', p: { seat: s, grp, delay: now ? 0 : i * 1.1 } });
       s.who = p;
     });
     foodDirty = true; return free.length;
@@ -203,7 +195,7 @@ export function shopPeople({ G, N, room, O, name, kind, sk, J, hourNow, T, fmt, 
     const groupsSeen = new Set();
     for (const p of P) {
       if (p.delay > 0) { p.delay -= dt; if (p.delay > 0) { p.q.y = -1e4; continue; } }
-      if (p.st === 'in' && !p.goT) go(p, p.seat.x + sin(p.seat.yaw) * -0.05, p.seat.z, () => { p.x = p.seat.x; p.z = p.seat.z; p.yaw = p.seat.yaw; p.mode = 'sit'; p.st = FOOD.length && kind === 'rest' && server ? 'wait' : FOOD.length ? 'wait' : 'eat'; foodDirty = true; });
+      if (p.st === 'in' && !p.goT) go(p, p.seat.x + sin(p.seat.yaw) * -0.05, p.seat.z, () => { p.x = p.seat.x; p.z = p.seat.z; p.yaw = p.seat.yaw; p.mode = 'sit'; p.st = dining ? 'wait' : 'eat'; foodDirty = true; });
       if (p.mode === 'walk') step(p, dt);
       else if (p.wait > 0) { if ((p.wait -= dt) <= 0) { const f = p.after; p.after = null; f?.(); } }
       // 고정 역할 움직임
@@ -262,6 +254,6 @@ export function shopPeople({ G, N, room, O, name, kind, sk, J, hourNow, T, fmt, 
     thank() { const c = P.find(p => p.role === 'staff' && p.c); if (c) { c.talkT = 3; } }, // 계산대 직원이 플레이어 쪽을 본다
     taken: (x, z) => seats.some(s => s.who && hypot(s.x - x, s.z - z) < 0.2) || P.some(p => p.mode !== 'sit' && hypot(p.x - x, p.z - z) < 0.35),
     info: () => ({ o: [O.x, O.y, O.z], n: P.length, seated: seated(), target, seats: seats.length, staff: P.filter(p => p.role !== 'cust').map(p => p.c?.displayName), list: P.map(p => [p.c?.displayName, p.c?.age, p.role, p.st, p.mode, +p.x.toFixed(2), +p.z.toFixed(2)]) }),
-    dispose() { if (N.guests === out) N.guests = []; N.guestOnly = false; tag.remove(); if (fm) { room.group.remove(fm); fm.geometry.dispose(); } if (sm) { room.group.remove(sm); sm.geometry.dispose(); } /* 재질은 다음 가게에서 다시 쓴다 (셰이더 다시 컴파일 안 함) */ },
+    dispose() { if (N.guests === out) N.guests = []; N.guestOnly = false; tag.remove(); trays?.dispose(); if (sm) { room.group.remove(sm); sm.dispose(); sm.geometry.dispose(); } /* 재질은 다음 가게에서 다시 쓴다 (셰이더 다시 컴파일 안 함) */ },
   };
 }

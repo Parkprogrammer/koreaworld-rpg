@@ -1,48 +1,107 @@
+const DAY = 86400000;
+export const seoulDay = at => Math.floor((at + 9 * 3600000) / DAY);
+const purpose = b => b.walk?.kind || b.last;
+// A seat or bad weather can preclude a walk without cancelling a promise.
+// Each phase may use one free population slot, never an extra citizen.
+export const walkStage = b => b.walked ? 2 : b.saidHi ? 1 : 0;
+export function acknowledgeHello(b) {
+  if (walkInvitation(b)) {
+    b.saidHi = true;
+    return true;
+  }
+  b.greeted = true;
+}
+
+export function pendingVisit(b, now) {
+  const at = b.walk?.at ?? b.at;
+  return Number.isSafeInteger(at) && at > 0 && now >= at && now-at < 7*DAY &&
+    !(b.need && seoulDay(b.at) === seoulDay(now)) && !b.greeted;
+}
+// The street and the conversation must agree on who is waiting for a reply.
+export function answeredPlan(r,plan,place,at) {
+  return plan?.place === place && r?.place === place && r.ref === plan.at &&
+    Number.isSafeInteger(plan.at) && plan.at > 0 && Number.isSafeInteger(r.at) &&
+    r.at >= plan.at && r.at <= at && at - plan.at < DAY &&
+    (r.kind === 'quiet' || r.kind === 'cheer' || r.kind === 'joke');
+}
+
 // Read only the approaching citizen's saved turn. No scan of neighbours or
 // extra timer. The winning speech bubble acknowledges this exact revision.
-const DAY = 86400000;
 export function bondGreeting(b, now, place) {
   if (!Number.isSafeInteger(b?.at) || b.at > now) return;
-  const age = now - b.at;
   const status = bondStatus(b,now);
   if (status === 'hurt' || status === 'cooling') return {quiet:true};
-  if (b.greeted || age >= 7 * DAY || b.need) return;
+  if (!pendingVisit(b,now)) return;
+  const kind = purpose(b);
   let line, wave = false;
-  if (b.walked) line = '우리 저번에 말없이 걸었는데, 발소리가 딱 맞았죠?';
+  if (b.walked) line = kind === 'askQuiet' ? '그날은 나란히 걷는 것만으로도 참 편했어요.' :
+    kind === 'askCheer' ? '같이 걷고 나니까 저도 기운이 났어요.' :
+    kind === 'askJoke' ? '우리 같이 걸었잖아요. 그날 집에 가는 길에도 혼자 웃었어요.' :
+    '우리 저번에 말없이 걸었는데, 발소리가 딱 맞았죠?';
   else if (b.plan) {
     if (b.plan.place !== place || now < b.plan.at || now - b.plan.at >= DAY) return;
     line = '다녀오셨어요? 이웃한테 안부 전하셨나요?';
-  } else if (b.last === 'askQuiet') line = '오늘도 옆에 있어 줄까요?';
-  else if (b.last === 'askCheer') line = '그날 얘기한 일, 잘 풀렸어요?';
-  else if (b.last === 'askJoke') line = '다음 농담도 준비해 뒀어요!';
-  else if (b.last === 'apology') line = '다시 마주치니 좋네요. 그때 얘기해 줘서 고마워요.';
-  else if (b.last === 'space') line = '덕분에 마음이 좀 가라앉았어요.';
-  else if (b.last === 'quiet') line = '오늘은 제가 옆에 있어 드릴게요.';
-  else if (b.last === 'note') line = '안부 쪽지 잘 받았어요. 이렇게 직접 보니 더 좋네요.';
-  else if (b.last === 'pass') line = '먼저 인사해 주신 덕분에 하루가 달라졌어요.';
-  else if (b.last === 'keep') {
+  } else if (kind === 'askQuiet') line = '오늘도 옆에 있어 줄까요?';
+  else if (kind === 'askCheer') line = '그날 얘기한 일, 잘 풀렸어요?';
+  else if (kind === 'askJoke') line = '다음 농담도 준비해 뒀어요!';
+  else if (kind === 'apology') line = '다시 마주치니 좋네요. 그때 얘기해 줘서 고마워요.';
+  else if (kind === 'space') line = '덕분에 마음이 좀 가라앉았어요.';
+  else if (kind === 'quiet') line = '오늘은 제가 옆에 있어 드릴게요.';
+  else if (kind === 'note') line = '안부 쪽지 잘 받았어요. 이렇게 직접 보니 더 좋네요.';
+  else if (kind === 'pass') line = '먼저 인사해 주신 덕분에 하루가 달라졌어요.';
+  else if (kind === 'keep') {
     line = '그날 우리 셋이 나눈 인사, 아직도 기억나요.';
     wave = true;
-  } else if (b.last === 'cheer') {
+  } else if (kind === 'cheer') {
     line = '그때 들은 응원, 오늘은 제가 돌려드릴게요. 힘내요!';
     wave = true;
-  } else if (b.last === 'joke') {
+  } else if (kind === 'joke') {
     line = '그 농담이 자꾸 생각나서 혼자 웃었어요.';
     wave = true;
-  } else if (b.last === 'accept') {
+  } else if (kind === 'accept') {
     line = '여기예요! 다음엔 제가 먼저 반긴다고 했죠?';
+    wave = true;
+  } else if (kind === 'befriend') {
+    line = '친구가 되고 싶다고 해 준 날, 저 꽤 들떴어요.';
     wave = true;
   }
   if (line) return {line,event:{type:'bondGreeting',bond:b,wave}};
 }
 
+const invitations = {
+  keep:'우리 셋이 인사한 날 기억나요? 나란히 걸어요!',
+  accept:'여기예요, 친구! 제 옆에서 같이 걸어요.',
+  befriend:'같이 걷기로 했죠? 제 옆에 자리 비워 뒀어요!',
+  askQuiet:'말없이 나란히 걸을까요? 제가 발맞출게요.',
+  askCheer:'요즘은 좀 어때요? 나란히 걸으면서 얘기해요.',
+  askJoke:'제 휴대폰은 아직 절전 모드예요. 우린 나란히 걸을까요?',
+};
+export function walkInvitation(b) {
+  if (!b || b.walked || b.plan) return;
+  const kind = purpose(b);
+  if ((kind === 'keep' || b.friends) && Object.hasOwn(invitations,kind)) return invitations[kind];
+}
 export function inviteOnFoot(hello) {
-  const b = hello?.event?.bond;
-  if (!b || b.walked || !(b.last === 'keep' || b.last === 'accept' ||
-      b.friends && ['askQuiet','askCheer','askJoke'].includes(b.last))) return;
-  const line = b.last === 'keep' ? '우리 셋이 인사한 날 기억나요? 나란히 걸어요!' :
-    '여기예요, 친구! 제 옆에서 같이 걸어요.';
-  return {line,event:{...hello.event,walk:true}};
+  const line = walkInvitation(hello?.event?.bond);
+  if (line) return {line,event:{...hello.event,walk:true}};
+}
+
+// Finish the same invitation the player read. Quiet company gets a nod.
+export function finishFriendWalk(b,actor,now) {
+  if (!actor.bondRead || !b || b.greeted || b.revision !== actor.bondRevision || !walkInvitation(b)) return;
+  actor.bondRead = false;
+  const kind = purpose(b);
+  delete b.saidHi;
+  b.walked = true;
+  b.greeted = false;
+  actor.bondLeave = true;
+  if (kind === 'askQuiet') {
+    actor.nodAt = now;
+    return '';
+  }
+  if (kind === 'askJoke') return '제 휴대폰이 질투하겠어요. 저는 벌써 완충됐거든요!';
+  if (kind === 'askCheer') return '이렇게 한 걸음씩 가요. 저도 옆에서 같이 갈게요.';
+  return '어느새 발소리가 하나가 됐네요!';
 }
 
 // The temporary boundary ends without a timer. Trust and mutual friendship

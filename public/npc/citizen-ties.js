@@ -1,6 +1,36 @@
 // Waiting for a walk signal and crossing on green are separate movement states.
 export const canStop = a => !(a.ab || a.kdT || a.xg || a._crossWalk);
 
+// Both census and local cast members can be drawn by the crowd renderer.
+// Only an unoccupied adult on a break may pause for a conversation.
+const localBreaks = ['park_leisure','social_chat','errand_shop','lunch_local','cafe_break'];
+export function canPauseForChat(a, partner) {
+  const n = a.npc;
+  return canStop(a) && n?.age >= 19 && !n.syntheticChildCompanion && !!n.uuid &&
+    (n.uuid.startsWith('census:') || (n.plan?.length && n.anchors?.home)) &&
+    !(a.st || a.sit || a._escort || a.cmp || a._cp || a._rd || a.hl ||
+      (a.talkT > 0 && (!partner || a.w !== partner)) || a.grT > 0 || a.specT > 0 || a.dgT > 0) &&
+    localBreaks.includes(a.activity);
+}
+
+// Do not ask either person to wait in traffic, or through the gap between
+// two kerbs. Indoor and plaza surfaces need not have a pavement triangle.
+export function clearForChat(a, p, coll) {
+  return !coll?.kindAt || coll.kindAt(p.x,p.z,true) !== 1 &&
+    coll.kindAt(a.x,a.z,true) !== 1 && coll.kindAt((a.x+p.x)/2,(a.z+p.z)/2,true) !== 1;
+}
+
+// A schedule boundary can fall between two lines. Keep only the actual
+// person in earshot, never another actor with the same UUID or a phone contact.
+export function inConversation(a, p, selected, paved) {
+  if (!p || !a.npc?.uuid) return false;
+  const manual = a.npc === selected, auto = a.w === p && a.talkT > 0;
+  if (!(manual || auto) || !canStop(a) || a.st || a.sit || a.hl || a.cmp || a._escort ||
+      a.npc.syntheticChildCompanion || !sameLevel(a,p) ||
+      Math.hypot(a.x-p.x,a.z-p.z) > (manual ? 4.5 : 2.6)) return false;
+  return !a.isCrowd || canPauseForChat(a,p) && paved(a.x,a.z);
+}
+
 // Same slope allowance as the pavement approach. Planar simulations omit y.
 export function sameLevel(a,b) {
   if (a.y == null || b.y == null) return true;

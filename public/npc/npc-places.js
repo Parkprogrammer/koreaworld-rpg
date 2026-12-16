@@ -72,7 +72,7 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
   const named = new Map(), inScene = o => { while (o && o !== scene) o = o.parent; return !!o; };
   const byName = name => { let m = named.get(name); if (!m || !inScene(m)) { m = scene.getObjectByName(name); if (m) named.set(name, m); else named.delete(name); } return m; };
   const inst = (name, px, pz, r, cb) => {
-    const m = byName(name), e = m?.visible && m.instanceMatrix.array;
+    const m = byName(name), e = (m?.visible || m?.streetBatch?.visible) && m.instanceMatrix.array;
     for (let i = 0; e && i < m.count; i++) { const o = i * 16; if (hypot(e[o + 12] - px, e[o + 14] - pz) < r) cb(e, o, i); }
   };
   // 학교 앞 보도 한 점: 학교 점에서 바깥으로 나선형으로 찾은 가장 가까운 보도 (없으면 null). 한 번 찾으면 기억
@@ -164,7 +164,8 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
       let best = 0, bd = P.sbR; const now = performance.now() / 1e3;
       for (const [nm, ox, oz] of P.bn) inst(nm, a.x, a.z, bd, (e, o, i) => {
         const x = e[o + 12] + e[o] * ox + e[o + 8] * oz, z = e[o + 14] + e[o + 2] * ox + e[o + 10] * oz, d = hypot(x - a.x, z - a.z), k = nm + i;
-        if (d < bd && !(seats.get(k) > now)) { bd = d; best = { k, x, z, y: e[o + 13], yaw: atan2(e[o + 8], e[o + 10]) }; }
+        // The three park seats have 46 cm slats above the instance origin.
+        if (d < bd && !(seats.get(k) > now)) { bd = d; best = { k, x, z, y: e[o + 13], seatHeight: .462 * e[o + 5], yaw: atan2(e[o + 8], e[o + 10]) }; }
       });
       if (best) seats.set(best.k, now + 60);
       return best;
@@ -421,7 +422,12 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
             const side = (q & 1 ? .21 : -.21) + beat[0], forward = .34 + beat[2];
             grip.x = a.x + cy * side + sy * forward;
             grip.z = a.z - sy * side + cy * forward;
-            grip.y = (a._gy ?? a.y) + (a.hM || 1.6) * (a.sit ? .72 : 1) + .39 + beat[1];
+            // Follow the hips through the same sit/stand fade as the body.
+            // A fixed fraction of standing height puts a short user's grip
+            // below the lap and the canopy through the head on entry.
+            const h = a.hM || 1.6, fade = a.fadeMode == null ? 0 : a.fadeWeight || 0;
+            const sit = a.sit ? 1 - fade : a.fadeMode === -2 ? fade : 0;
+            grip.y = (a._gy ?? a.y) + h + sit * ((a.st?.seatHeight ?? .462) - h * .52) + .39 + beat[1];
             m4.makeRotationY(a.yaw).setPosition(grip.x,grip.y,grip.z);
             a.soloCanopy = grip;
             lastHolder = a;

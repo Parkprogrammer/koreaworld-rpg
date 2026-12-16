@@ -1,4 +1,5 @@
 import { canWave, nextPromise, promiseState, restorePromise } from './citizen-promise.js';
+import { answeredPlan, walkInvitation, walkStage, pendingVisit } from './bond-greeting.js';
 import { canStop, sameLevel, introductionTie, tipKind, closeTie } from './citizen-ties.js';
 // Transport-independent, one instance per player identity. All times are supplied
 // by the caller in epoch milliseconds. No private dialogue enters the relay.
@@ -101,6 +102,9 @@ export function citizenMemory(snapshot, changed = () => {}) {
   const arrivals = new Set(snapshot?.version === 1 && Array.isArray(snapshot.arrivals) ?
     snapshot.arrivals.slice(0,MAX_PEOPLE).filter(stopKey) : []);
   const waiting = new Set();
+  // One chance to appear for each invitation, one more for completing
+  // the walk. An offscreen walker cannot claim repeated priority.
+  const offered = new WeakMap();
   let latest = null, referral = 0;
   function retain(p) {
     people.delete(p.id);
@@ -409,7 +413,7 @@ export function citizenMemory(snapshot, changed = () => {}) {
       }
       return guide;
     },
-    reunionPicker:(place,at,weekend) => reunionPicker(people.values(),place,at,weekend),
+    reunionPicker:(place,at,weekend,book) => reunionPicker(people,place,at,weekend,book,offered),
     snapshot:() => ({ version:1, people:[...people.values()],arrivals:[...arrivals] }),
   };
 }
@@ -437,13 +441,21 @@ export function canWaveBack(p,place,at) {
 // One choice per street refresh, made only after a sidewalk position is free.
 // The worker has already checked the hour, activity, chunk and population cap.
 // Neither the worker nor the network needs access to a player's memories.
-function reunionPicker(people, place, at, weekend) {
+function reunionPicker(people, place, at, weekend, book, offered) {
   if (!place) return null;
   let ranks;
-  for (const p of people) {
+  function nominate(key,rank,bond) {
+    if (typeof key !== 'string' || !key.startsWith('census:')) return;
+    const id = Number(key.slice(7));
+    if (!stopKey(id) || key !== 'census:'+id || ranks?.get(id)?.rank <= rank) return;
+    if (bond) {
+      const q = people.get(key)?.promise;
+      if (bond.greeted || offered.get(bond.walk || bond) === walkStage(bond) || q?.style === 'quiet' && q.place === place) return;
+    }
+    (ranks ||= new Map()).set(id,{rank,bond});
+  }
+  for (const p of people.values()) {
     if (!p.id.startsWith('census:')) continue;
-    const id = Number(p.id.slice(7));
-    if (!Number.isSafeInteger(id) || id <= 0 || p.id !== 'census:'+id) continue;
     const q = p.promise, tip = p.tip;
     let rank;
     if (canWave(q,place,at)) rank = q.phase === 'agreed' ? 0 : 3;
@@ -455,7 +467,19 @@ function reunionPicker(people, place, at, weekend) {
     else if ((!p.cheer?.waved && sawGreeting(p,place,at)) || (tip && !tip.noticed && !p.visits &&
         tip.place === place && tip.at <= at && at < tip.until)) rank = 2;
     else continue;
-    (ranks ||= new Map()).set(id,rank);
+    nominate(p.id,rank);
+  }
+  // The drawer has a separate, bounded book. A returned greeting is more
+  // urgent than a walk, but an agreed meeting still comes first.
+  for (const key in book) {
+    const b = book[key]?.bond;
+    if (!b) continue;
+    const r = b.receipt, host = r && book[r.from]?.bond;
+    if (r && key !== r.from && answeredPlan(r,host?.plan,place,at)) nominate(r.from,1,host);
+    const w = b.walk || b;
+    if (w.place === place && pendingVisit(b,at) && stopKey(b.at) && at - b.at >= 60000 &&
+        (b.walked === true || walkInvitation(b)))
+      nominate(key,2,b);
   }
   if (!ranks) return null;
   const checked = new Set();
@@ -474,7 +498,7 @@ function reunionPicker(people, place, at, weekend) {
     checked.add(rows);
     let best, score = Infinity;
     for (const r of rows) {
-      const rank = ranks.get(r.id);
+      const rank = ranks.get(r.id)?.rank;
       if (rank < score && !reserved.has(r.id)) {
         best = r;
         score = rank;
@@ -482,6 +506,8 @@ function reunionPicker(people, place, at, weekend) {
       }
     }
     if (best) {
+      const turn = ranks.get(best.id).bond;
+      if (turn) offered.set(turn.walk || turn,walkStage(turn));
       chosen = rows;
       if (weekend) household = best.household;
     }

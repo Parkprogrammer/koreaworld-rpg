@@ -802,6 +802,23 @@ export class ChunkCollider {
     for (const { p, s, d } of this._rc(x, z)) for (let i = 0, y; i < s.length; i += 3) if ((y = triHitY(p, s[i], s[i + 1], s[i + 2], x, z)) === y) { if (d?.[s[i] / 3] === 1) return 2; k = 1; }
     return k || (br && bridgeSurfaceAt(x, z, 1.5) !== null ? 1 : 0);
   }
+  // At the mouth of a lane both the shared alley and a wide carriageway
+  // may cover the same point. Use the actual surface, including overhangs.
+  // A raised pavement wins. A flat alley decal or a zebra does not.
+  inTrafficLane(x, z, level) {
+    let road = -Infinity, walk = -Infinity;
+    for (const { p, s, d } of this._rc(x,z)) if (d) {
+      for (let i = 0; i < s.length; i += 3) {
+        const a = s[i], detail = d[a/3];
+        if (detail !== 1 && detail < 10) continue;
+        const y = triHitY(p,a,s[i+1],s[i+2],x,z);
+        if (!(Ma(y-level) <= 1.4)) continue;
+        if (detail === 1) walk = Mx(walk,y);
+        else road = Mx(road,y);
+      }
+    }
+    return walk < road + .05;
+  }
   surfaceAt(x, z, refY = Infinity, step = 1.6) { return pickY(heightAt(x, z), this.roadAt(x, z, refY + step, refY), refY); }
   roadCeilAt(x, z, y0, y1) {
     let best = bridgeCeilAt(x, z, y0, y1), gh = NaN;

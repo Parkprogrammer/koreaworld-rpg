@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
-import { bondStatus } from '../public/npc/bond-greeting.js';
+import { bondStatus, finishFriendWalk, bondGreeting, inviteOnFoot, acknowledgeHello } from '../public/npc/bond-greeting.js';
+import { citizenMemory } from '../public/npc/citizen-memory.js';
+import { canPauseForChat } from '../public/npc/citizen-ties.js';
 import { bondMenu, bondTurn, canWaitHere } from '../public/npc/social-life.js';
 
 const noon = Date.parse('2026-03-10T12:00:00+09:00'), day = 86400000;
@@ -33,6 +35,19 @@ for (const patch of [{ab:true},{xg:true},{_crossWalk:true},{hl:true},{cmp:1},{is
   {_escort:true},{dgT:1},{kdT:1},{wt:2},{st:{}},{talkT:1},{activity:'commute_transit'}])
   assert.ok(!canWaitHere({activity:'park_leisure',...patch}));
 assert.ok(canWaitHere({activity:'park_leisure'}));
+const adult = {npc:{age:35,uuid:'census:7'},activity:'errand_shop',isCrowd:true};
+assert.ok(canPauseForChat(adult));
+for (const uuid of ['sim:1045','nsim:130:2','ab3db5a4']) {
+  const npc={age:31,uuid,plan:[[0,24,'lunch_local','leisure']],anchors:{home:{label:'집'}}};
+  assert.ok(canPauseForChat({...adult,npc}));
+  assert.ok(!canPauseForChat({...adult,npc,activity:'commute_transit'}));
+  assert.ok(!canPauseForChat({...adult,npc:{...npc,age:17}}));
+  assert.ok(!canPauseForChat({...adult,npc,_crossWalk:true}));
+  assert.ok(!canPauseForChat({...adult,npc:{...npc,syntheticChildCompanion:true}}));
+}
+for (const patch of [{_crossWalk:true},{xg:1},{sit:true},{st:{}},{_escort:true},{_rd:true},{cmp:1},
+  {activity:'commute_transit'},{activity:'work_focus'},{npc:{...adult.npc,age:18}},{npc:{age:35,uuid:'extra'}}])
+  assert.ok(!canPauseForChat({...adult,...patch}));
 
 for (const [context,need] of [[A,'cheer'],[B,'joke'],[{...B,busy:true},'quiet'],
   [{...B,raining:true},'cheer'],[{...B,stressed:true},'quiet'],[{...A,outgoing:-1},'quiet']]) {
@@ -118,7 +133,92 @@ assert.equal(choose(reload(reunion),{...tomorrow,stressed:true},'tease').bond.st
 choose(reunion,tomorrow,'listen');
 choose(reunion,tomorrow,'joke');
 assert.deepEqual(actions(reload(reunion),tomorrow),['accept','later']);
-assert.equal(choose(reload(reunion),tomorrow,'later').bond.status,'trusted');
+{
+  const declined = reload(reunion);
+  assert.equal(choose(declined,tomorrow,'later').bond.status,'trusted');
+  const again = {...tomorrow,at:tomorrow.at + day};
+  const midnight = tomorrow.at + day/2;
+  assert.ok(!actions(declined,{...again,at:midnight-1}).includes('befriend'));
+  assert.ok(actions(declined,{...again,at:midnight}).includes('befriend'));
+  assert.ok(!actions(declined,again).includes('accept'));
+  const stale = event(declined,again,'befriend');
+  assert.equal(bondTurn(declined,tomorrow,stale),undefined);
+  const legacy = reload(declined);
+  delete legacy.named.bond.laterAt;
+  choose(legacy,again,'listen');
+  assert.equal(bondTurn(legacy,again,stale),undefined);
+  choose(legacy,again,'joke');
+  assert.ok(actions(legacy,again).includes('befriend'),'old saves at the trust cap can still opt in');
+  assert.ok(!actions(legacy,again).includes('support'));
+  const optIn = choose(legacy,again,'befriend');
+  assert.equal(optIn.affinity,0);
+  assert.equal(optIn.bond.status,'close');
+  assert.equal(optIn.bond.laterAt,undefined);
+  assert.ok(actions(legacy,again).includes('support'));
+  assert.ok(!actions(legacy,again).includes('befriend'));
+  const repair = {...again,stressed:true};
+  choose(declined,repair,'tease');
+  choose(declined,repair,'apology');
+  assert.ok(!actions(declined,repair).includes('befriend'));
+  choose(declined,repair,'listen');
+  choose(declined,repair,'quiet');
+  assert.ok(!actions(declined,repair).includes('accept'),'regaining trust never repeats a declined request');
+  assert.ok(actions(reload(declined),repair).includes('befriend'));
+}
+
+// A returned greeting or a friend's invitation can win one already vacant
+// sidewalk position, only while that resident's own timetable permits it.
+{
+  const host = {...A,id:'census:3'}, done = {...host,at:C.at};
+  const book = {}, journal = citizenMemory(), rows = [{id:1},{id:2},{id:3}];
+  const picker = (when=C.at,place=A.place,memory=book) => journal.reunionPicker(place,when,false,memory);
+  const select = pick => pick?.(rows,new Set())?.id;
+  for (const action of ['listen','cheer','invite']) choose(book,host,action);
+  assert.equal(picker(),null);
+  choose(book,B,'pass');
+  assert.equal(picker(C.at,'종로구'),null);
+  assert.equal(picker(noon+day),null);
+  assert.equal(picker(noon),null);
+  for (const patch of [{kind:'nope'},{ref:1},{from:B.id},{at:'0'},{place:'종로구'}]) {
+    const stale = reload(book);
+    Object.assign(stale[B.id].bond.receipt,patch);
+    assert.equal(picker(C.at,A.place,stale),null);
+  }
+  assert.equal(picker()(rows.slice(0,2),new Set()),undefined);
+  assert.equal(picker()(rows,new Set([3])),undefined);
+  const place = host.place, at = noon-day;
+  const waiting = promise => citizenMemory({version:1,people:[{id:promise.id,visits:2,last:at,
+    place,news:[],promise:{at,place,...promise}}]}).reunionPicker(place,C.at,false,book);
+  assert.equal(select(waiting({id:'census:2',phase:'agreed'})),2,'keep a prior commitment first');
+  assert.equal(waiting({id:host.id,phase:'kept',style:'quiet',wave:noon}),null);
+  assert.equal(select(picker()),3);
+  assert.equal(picker(),null,'an offscreen slot cannot monopolize refreshes');
+  const sent = reload(book);
+  choose(sent,{...B,hostHere:false},'note');
+  assert.equal(picker(C.at,A.place,sent),null);
+  choose(book,done,'keep');
+  assert.equal(picker(C.at+59999),null);
+  assert.equal(picker(C.at+7*day),null);
+  assert.equal(select(picker(C.at+60000)),3);
+  assert.equal(picker(C.at+60001),null);
+  const seen = reload(book);
+  seen[host.id].bond.greeted = true;
+  assert.equal(picker(C.at+60000,A.place,seen),null);
+  const next = {...host,at:noon+day};
+  for (const action of ['listen','cheer','later']) choose(book,next,action);
+  assert.equal(picker(next.at+60000),null);
+  const future = {...host,at:noon+2*day};
+  choose(book,future,'befriend');
+  assert.equal(select(picker(future.at+60000)),3);
+  assert.equal(picker(future.at+60000,A.place,{}),null);
+  const turn = book[host.id].bond;
+  turn.saidHi = true;
+  assert.equal(select(picker(future.at+61000)),3,'one more encounter if a pair parted before walking');
+  assert.equal(picker(future.at+62000),null);
+  finishFriendWalk(turn,{bondRevision:turn.revision,bondRead:true},100);
+  assert.equal(select(picker(future.at+71000)),3,'completing the walk earns one more meeting');
+  assert.equal(picker(future.at+72000),null);
+}
 assert.equal(choose(reunion,tomorrow,'accept').bond.status,'close');
 assert.ok(!actions(reunion,tomorrow).includes('accept'));
 assert.deepEqual(choose(reunion,tomorrow,'support'),{support:true});
@@ -132,5 +232,51 @@ for (const k of ['askQuiet','askCheer','askJoke']) {
   assert.ok(!actions(reload(body),request).includes('support'));
   assert.ok(!actions(body,request).includes(k));
   assert.ok(actions(body,{...tomorrow,at:noon+2*day}).includes('support'));
+}
+
+// One walk may outlive the rest of this conversation. It still belongs to
+// the first district and clock. Sitting down to greet is not agreement to walk.
+for (const kind of ['befriend','askQuiet','askJoke','askCheer']) {
+  const friend = {...A,id:'census:77',support:kind!=='befriend'};
+  const previous = {at:noon-day,revision:9,trust:6,friends:friend.support,last:'later'};
+  const book = {[friend.id]:{bond:previous}};
+  const first = choose(book,friend,kind).bond;
+  const message = inviteOnFoot(bondGreeting(first,noon,A.place));
+  assert.ok(message);
+  const here = {...friend,at:noon+500,place:'용산구',support:false};
+  const journal = citizenMemory();
+  const pick = (when,place,body=book) => journal.reunionPicker(place,when,false,body)?.([{id:77}],new Set())?.id;
+  choose(book,here,'listen');
+  assert.equal(pick(noon+61000,A.place),undefined,'unfinished conversation has precedence');
+  choose(book,here,'cheer');
+  assert.equal(pick(noon+61000,here.place),undefined);
+  assert.equal(pick(noon+61000,A.place),77);
+  const waited = book[friend.id].bond;
+  assert.ok(acknowledgeHello(waited));
+  assert.ok(waited.saidHi && !waited.greeted);
+  assert.equal(pick(noon+62000,A.place),77,'a bench greeting leaves a walk');
+  assert.equal(pick(noon+63000,A.place),undefined,'no repeated reserved positions');
+  const restored = reload(book), turn = restored[friend.id].bond;
+  assert.equal(inviteOnFoot(bondGreeting(turn,noon+day,A.place)).line,message.line);
+  assert.equal(pick(noon+7*day,A.place,restored),undefined);
+  assert.equal(bondGreeting(turn,noon+7*day,A.place),undefined);
+  const later = {...here,at:noon+day,support:true};
+  const changed = choose(reload(book),later,kind==='askJoke'?'askCheer':'askJoke').bond;
+  assert.notEqual(inviteOnFoot(bondGreeting(changed,later.at,here.place)).line,message.line);
+  const hurt = choose(reload(book),{...later,support:false},'tease').bond;
+  assert.equal(hurt.walk,undefined);
+  assert.deepEqual(bondGreeting(hurt,later.at,A.place),{quiet:true});
+  turn.saidHi = true;
+  const reply = finishFriendWalk(turn,{bondRevision:turn.revision,bondRead:true},9);
+  assert.equal(reply === '',kind === 'askQuiet');
+  assert.equal(reply.includes('휴대폰'),kind === 'askJoke');
+  assert.equal(reply.includes('한 걸음씩'),kind === 'askCheer');
+  const after = {...here, at:noon+2*day};
+  choose(restored,after,'listen');
+  const remember = choose(restored,after,'cheer').bond;
+  assert.ok(remember.walked && !remember.greeted);
+  assert.equal(inviteOnFoot(bondGreeting(remember,after.at,A.place)),undefined);
+  assert.equal(acknowledgeHello(remember),undefined);
+  assert.equal(pick(after.at+60000,A.place,restored),undefined);
 }
 console.log('[PASS] Social life: local support, boundaries, daily limits, relay, return, notes and mutual friendship');

@@ -34,7 +34,7 @@ try {
   });
   await page.goto(base);
   for (const file of ['src/ui/ui.css', 'src/npc/npc.css', 'src/mobile-touch.css']) await page.addStyleTag({ path: file });
-  const setupDrawer = async ({id,at,bonds} = {}) => {
+  const setupDrawer = async ({id,at,bonds,conversation} = {}) => {
     const core = await import('./npc/core.js'), { create } = await import('./npc/npc-ui.js');
     const { citizenMemory } = await import('./npc/citizen-memory.js');
     const load = file => fetch('data/' + file + '.json').then(r => r.json());
@@ -57,7 +57,17 @@ try {
     const store = memoryStorage('drawer-test',k => JSON.parse(localStorage.getItem(k)),
       (k,v) => localStorage.setItem(k,JSON.stringify(v)));
     const memory = new core.MemoryStream(), social = new core.SocialEngine({ journal: store.reload() });
-    const bondBook = {}, noop = () => {};
+    const bondBook = {}, noop = () => {}, chatMap = new Map(), packets = [];
+    if (conversation?.c) {
+      chatMap.set(npc.uuid,conversation.c.map(m => ({...m,o:1})));
+      bondBook[npc.uuid] = {bond:conversation.bond};
+    }
+    const Bridge = !conversation ? core.NemotronBridge : class extends core.NemotronBridge {
+      generateDialogue(p) {
+        packets.push(JSON.stringify(p));
+        return super.generateDialogue(p);
+      }
+    };
     if (bonds) {
       window.__game = { map:{} };
       window.helped = 0;
@@ -68,8 +78,8 @@ try {
     window.at = at || Date.parse('2026-10-15T12:00:00+09:00');
     Date.now = () => window.at;
     const drawer = create({
-      ...core, S, T, ui, NK, NID, NT, social, bondBook, drawerEl, el, KEY: NID[0], hvr: [0, 0], chatMap: new Map(), pAff: new Map(),
-      H: (k, html) => { el(k).innerHTML = html; }, f: (i, v) => core.fmtTpl(ui.f[i], v), esc: String,
+      ...core, NemotronBridge:Bridge, S, T, ui, NK, NID, NT, social, bondBook, drawerEl, el, KEY: NID[0], hvr: [0, 0], chatMap, pAff: new Map(),
+      tickerEl:document.createElement('div'), H: (k, html) => { el(k).innerHTML = html; }, f: (i, v) => core.fmtTpl(ui.f[i], v), esc: String,
       cls: (e, k, v) => e.classList.toggle(k, !!v), setOpen: v => drawerEl.classList.toggle('open', S.open = v),
       getMem: () => memory, getKey: () => '', actIds: () => [npc.uuid],
       findAg: id => S.active.find(a => a.npc.uuid === id), findNpc: id => friends.find(n => n.uuid === id),
@@ -80,15 +90,60 @@ try {
       saveMem: noop, track: noop, bump: noop, show: noop,
       closeDrawer: () => drawerEl.classList.toggle('open', S.open = false),
     });
+    if (conversation) window.audit = () => {
+      store.flush();
+      return {
+        conversation:{c:chatMap.get(npc.uuid).slice(-8).map(({r,t,g}) => ({r,t,g})),bond:bondBook[npc.uuid]?.bond},
+        elsewhere:JSON.stringify([packets,memory.entries,social.journal.snapshot(),chatMap.get(friend.uuid)]),
+      };
+    };
     if (bonds) window.bonds = {actor,S,pos,render:drawer.render,
+      async messages() {
+        const me = citizens.find(n => n.age >= 19 && !friends.includes(n) && plans[n.uuid]);
+        const G = window.__game;
+        const manager = { active:S.active, who:id=>friends.find(n=>n.uuid===id),
+          readyPromise:Promise.resolve(), chat:drawer.chat, chatLog:id=>chatMap.get(id)||[], aff:()=>0 };
+        Object.assign(G,{st:{pos},renderer:{domElement:document.createElement('canvas')},manifest:{origin:{...here,kx:88100,kz:111000}},npc:manager,
+          ensureNpc:async()=>manager,ensureQuests:async()=>({state:{won:0},stats:()=>({won:0}),addWon:()=>true})});
+        await drawer.liveAs({...me,plan:plans[me.uuid],rel:rel[me.uuid]},true,13.5);
+        let claims = 0;
+        drawer.life.manual = kind => { if (kind === 'conversation') claims++; };
+        window.channelState = () => ({claims, selected:S.sel.uuid, pick:el('pick').value,
+          visits:social.journal.recall(friend.uuid)?.visits||0,
+          last:chatMap.get(npc.uuid)?.findLast(r=>r.r)?.t, reply:chatMap.get(friend.uuid)?.at(-1)?.t});
+        const { createPhone } = await import('./phone/phone.js');
+        const phone = await createPhone({G,toast:noop});
+        phone.go('msg');
+        window.closePhone = phone.close;
+        window.phoneRace = {
+          start() {
+            phone.go(null);
+            phone.go('msg');
+            const chat = manager.chat;
+            manager.chat = async (u,text) => {
+              await chat(u,text);
+              if (text) await new Promise(ok => { this.release = ok; });
+            };
+          },
+          async switch() {
+            const next = citizens.find(n => n !== me && n.age >= 19 && !friends.includes(n) && plans[n.uuid]);
+            await drawer.liveAs({...next,plan:plans[next.uuid],rel:rel[next.uuid]},true,13.5);
+            window.bonds.changeBody();
+            return drawer.life.n.uuid === next.uuid;
+          },
+          saved: () => JSON.parse(localStorage.getItem('seoulworld-rpg.phone.v1')).ct.filter(c => c.u === friend.uuid),
+        };
+        return {recipient:friend.displayName, original:npc.uuid, name:npc.displayName};
+      },
       changeBody() {
         social.journal = citizenMemory();
+        chatMap.clear();
         for (const id of Object.keys(bondBook)) delete bondBook[id];
         drawer.render();
       },
       trust: () => bondBook[friend.uuid]?.bond?.trust};
     window.meet = dt => { window.at += dt; drawer.openDrawer(npc.uuid); };
-    window.meetFriend = () => drawer.openDrawer(friend.uuid);
+    window.meetFriend = (dt = 0) => { window.at += dt; drawer.openDrawer(friend.uuid); };
     window.followFriend = () => {
       const r = destinations(friend), p = r.later.walk;
       social.journal = citizenMemory(JSON.parse(JSON.stringify(social.journal.snapshot())));
@@ -403,6 +458,25 @@ try {
   await tapBond('note');
   assert.match(await replies.last().innerText(),/쪽지/);
   assert.equal(await bondButton('note').count(),0);
+  // Make the opposite decision with the second neighbour. They won't ask
+  // again, but tomorrow the player can bring it up without hurting them first.
+  for (let i=0;i<3;i++) {
+    await tapBond('listen');
+    await tapBond('cheer');
+    if (i<2) {
+      await page.evaluate(() => window.meetFriend(86400000));
+      await tapBond('open');
+    }
+  }
+  await tapBond('later');
+  assert.equal(await bondButton('befriend').count(),0);
+  await page.evaluate(() => window.meetFriend(86400000));
+  await tapBond('open');
+  assert.equal(await bondButton('accept').count(),0);
+  assert.equal(await page.locator('#ni-arch').innerText(),'마음을 터놓는 사이');
+  await tapBond('befriend');
+  assert.equal(await page.locator('#ni-arch').innerText(),'서로 아끼는 친구');
+  assert.match(await replies.last().innerText(),/같이 걸어요/);
   await tapBond('listen');
   await page.evaluate(() => window.bonds.changeBody());
   assert.equal(await bondButton('quiet').count(),0);
@@ -414,6 +488,110 @@ try {
   assert.equal(await page.evaluate(() => window.bonds.trust()),0);
   assert.deepEqual(errors,[]);
   console.log('[PASS] Social drawer: four sizes, ordinary chat, reconciliation, map, notes, body switch and distance');
+
+  // An explicit introduction belongs only to this pair's short local chat.
+  // Reload with exactly the eight saved messages, never a separate name field.
+  const at = Date.parse('2026-10-15T12:00:00+09:00');
+  const introduce = async (conversation,time) => {
+    await page.goto(base);
+    for (const file of ['src/ui/ui.css','src/npc/npc.css','src/mobile-touch.css']) await page.addStyleTag({path:file});
+    await page.evaluate(setupDrawer,{bonds:true,conversation,at:time});
+    await page.locator('#ni-chat .npc-msg:not(.user):not(.old)').first().waitFor({timeout:5000});
+  };
+  await page.evaluate(() => localStorage.clear());
+  await introduce({},at);
+  await send('저는 학생이에요.',/./);
+  await send('저는 서울이에요.',/./);
+  await send('저는 강사예요.',/./);
+  await send('제 이름 기억하세요?',/이름은 잘 모르겠어요/);
+  await send('저는 한새봄이에요.',/한새봄 씨, 반가워요/);
+  await tapBond('open');
+  await tapBond('listen');
+  await tapBond('cheer');
+  const first = await page.evaluate(() => window.audit());
+  assert.equal(first.conversation.c.findLast(m => m.r)?.r,2);
+  assert.doesNotMatch(first.elsewhere,/한새봄/);
+  await introduce(first.conversation,at+90000);
+  assert.match(await replies.last().innerText(),/한새봄 씨/);
+  assert.equal(await page.locator('#ni-arch').innerText(),'반가운 이웃');
+  await send('제 이름 기억하세요?',/한새봄 씨라고 하셨죠/);
+  assert.match((await replies.allInnerTexts()).slice(-2).join(' '),/응원해 주신/);
+  await send('저 기억하세요?',/한새봄 씨, 기억하죠! 지난번에 마포구/);
+  await send('우리 무슨 사이였죠?',/이웃/);
+  await send('Call me Rowan.',/Rowan 씨/);
+  await send('별샘이라고 불러 줘요.',/별샘 씨/);
+  const fakeNumber = Array(3).fill('0000').join('-');
+  await send('제 번호는 ' + fakeNumber,/개인 연락처/);
+  await send("What's my name?",/별샘 씨라고 하셨죠/);
+  await send('오늘 날씨는 어때요?',/./);
+  await send('뭐 하고 계세요?',/./);
+  await page.evaluate(() => window.meetFriend());
+  await replies.first().waitFor();
+  await send('제 이름 기억하세요?',/이름은 잘 모르겠어요/);
+  const next = await page.evaluate(() => window.audit());
+  assert.doesNotMatch(next.elsewhere,/한새봄|별샘|Rowan/);
+  assert.ok(!JSON.stringify(next).includes(fakeNumber));
+  await page.evaluate(() => window.meet(90000));
+  await replies.last().waitFor();
+  await send('제 이름 기억하세요?',/이름은 잘 모르겠어요/);
+  await send('Call me Rowan.',/Rowan 씨/);
+  await page.evaluate(() => window.bonds.changeBody());
+  await send('Do you remember my name?',/이름은 잘 모르겠어요/);
+  assert.deepEqual(errors, []);
+  console.log('[PASS] Private names: return visit, support, new alias, expiry, citizen and body isolation');
+
+  // Texting someone nearby with a different face-to-face chat underneath
+  // must leave the visible speaker, the day's activity and visits alone.
+  await page.goto(base);
+  await page.setViewportSize({width:390,height:844});
+  for (const file of ['src/ui/ui.css','src/npc/npc.css','src/mobile-touch.css']) await page.addStyleTag({path:file});
+  await page.evaluate(() => localStorage.clear());
+  await page.evaluate(setupDrawer,{bonds:true});
+  await replies.first().waitFor();
+  const pair = await page.evaluate(() => window.bonds.messages());
+  await page.locator('#ph .row').filter({hasText:pair.recipient}).first().tap();
+  await page.locator('#ph-chat .cb:not(.me):not(.dots)').first().waitFor();
+  const messages = page.locator('#ph-chat .cb:not(.me):not(.dots)');
+  const count = await messages.count();
+  await page.locator('#ph-say').fill('내일도 이야기해요.');
+  await page.locator('#ph .cin button').tap();
+  await messages.nth(count).waitFor();
+  const remote = await page.evaluate(() => window.channelState());
+  assert.equal(remote.reply,await messages.last().innerText());
+  assert.equal(remote.visits,0);
+  assert.equal(remote.claims,0);
+  assert.equal(remote.selected,pair.original);
+  assert.equal(remote.pick,pair.original);
+  await page.evaluate(() => window.closePhone());
+  assert.ok((await page.locator('#ni-name').innerText()).includes(pair.name));
+  await page.locator('#ni-close').tap();
+  await page.evaluate(() => window.meet(0));
+  await send('오늘은 뭐 하세요?', /./);
+  const resumed = await page.evaluate(() => window.channelState());
+  assert.equal(resumed.last,'오늘은 뭐 하세요?');
+  assert.equal(resumed.reply,remote.reply);
+  assert.equal(resumed.claims,1);
+  assert.deepEqual(errors,[]);
+  console.log('[PASS] A phone message leaves the in-person conversation and schedule intact');
+
+  // The previous owner can still have both a focused draft and a delayed reply.
+  await page.evaluate(() => window.phoneRace.start());
+  await page.locator('#ph .row').filter({hasText:pair.recipient}).first().tap();
+  await messages.first().waitFor();
+  await page.locator('#ph-say').fill('별샘이라고 불러 줘요.');
+  await page.locator('#ph .cin button').tap();
+  await page.waitForFunction(() => !!window.phoneRace.release);
+  await page.locator('#ph-say').fill('답장 계속 쓰는 중');
+  assert.equal(await page.evaluate(() => window.phoneRace.switch()),true);
+  assert.equal(await page.locator('#ph-say,#ph-chat').count(),0);
+  assert.deepEqual(await page.evaluate(() => window.phoneRace.saved()),[]);
+  await page.evaluate(() => window.phoneRace.release());
+  await page.evaluate(() => new Promise(requestAnimationFrame));
+  assert.deepEqual(await page.evaluate(() => window.phoneRace.saved()),[]);
+  assert.equal(await page.locator('#ph-say,#ph-chat').count(),0);
+  await page.evaluate(() => window.closePhone());
+  assert.deepEqual(errors,[]);
+  console.log('[PASS] Both the draft and pending reply stay with the previous citizen');
 
   // A long arrival tip and a wrapped wish can leave only a few lines for the choices.
   await page.goto(base);

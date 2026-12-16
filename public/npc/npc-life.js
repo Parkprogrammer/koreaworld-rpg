@@ -7,6 +7,7 @@
 //   생각 말풍선: 지금 활동, 다음 일정, 날씨, 가족, 친구 관계로 시민의 속마음을 30초마다 3초 동안 보여 준다.
 // 문구와 수치: public/data/npc/life.json
 import { SECONDS_PER_HOUR, hourSeconds } from './daily-life.js';
+import { logSpend } from '../lib/spend-log.js';
 const { atan2, hypot, PI, round, max, min, sin, cos, random } = Math;
 const D = globalThis.document, MV = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ShiftLeft', 'ShiftRight', 'Space'];
 const fill = (s, v) => s.replace(/\{(\w+)\}/g, (_, k) => v[k] ?? '');
@@ -31,31 +32,77 @@ export function canTalk(a, p, partner, coll) {
 }
 
 // npc.js의 대화 타이머와 시선 대상을 함께 설정한다. 다른 만남이 시작됐다면 건드리지 않는다.
-export function beginTalk(a, p, seconds, line, onFinish) {
+export function beginTalk(a, p, seconds, line, onFinish, followup) {
   if (!canTalk(a, p)) return null;
   const npc = a.npc;
   a.w = p; a.talkT = seconds + .25; a.say = line;
-  let closed = false;
+  let closed = false, spoken = line, last = line;
   const present = actors => !closed && a.npc === npc && actors.includes(a) && canTalk(a, p, p);
   const release = () => {
     if (closed) return;
     closed = true;
     if (a.w !== p || a.npc !== npc) return;
     a.w = null; a.talkT = 0;
-    if (a.say === line) a.say = '';
+    a.chatNod = false;
+    if (a.say === spoken) a.say = '';
   };
   return {
     present, release,
+    // Leave time to listen. Avoid keeping the opening bubble pinned for 30 s.
+    update(left) {
+      if (closed || !followup || a.say !== spoken || a.w !== p || a.npc !== npc) return;
+      const elapsed = seconds - left;
+      const next = elapsed < 4.5 ? line : elapsed < 9 ? '' : elapsed < 15 ? followup : '';
+      if (next === spoken) return;
+      a.say = spoken = next;
+      if (next) last = next;
+      else a.chatNod = true;
+    },
     finish(actors) {
       const completed = present(actors);
       release();
-      if (completed) onFinish?.(npc, line);
+      if (completed) onFinish?.(npc, last);
       return completed;
     },
   };
 }
 
-export function create({ g, nav, data: J, ui, coll, toast, find, active, affinity, remember }) {
+// 건물 안에 찍힌 간판은 길 찾기가 닿은 입구에서 주문한다. 중단하면 돈도 효과도 남기지 않는다.
+export function beginOrder(g, wallet, will, shop, c, planned, act) {
+  // 조조와 문화가 있는 날은 극장에 도착한 시각이 기준이다. 표시한 관람료를 이용이 끝날 때까지 유지한다.
+  if (shop.k === 'cinema') {
+    const item = will.priceOf(shop.k, 'fade', { h: c.h, won: wallet?.state?.won ?? 0 });
+    if (!item) return null;
+    shop = { ...shop, item };
+  }
+  const { x, y, z } = g.st.pos, [, price, fx] = shop.item, { h, n, b } = c;
+  let closed = false;
+  const present = now => {
+    const { pos, mode, seat } = g.st;
+    return !closed && mode === 'walk' && !seat && !g.traffic?.riding && !now.sleeping &&
+      now.n.uuid === n.uuid && now.b[0] === b[0] && now.b[2] === b[2] && now.h >= h && now.h < b[1] &&
+      !(planned && now.done) && hypot(pos.x - x, pos.z - z) <= 2.5 && Math.abs((pos.y ?? 0) - (y ?? 0)) < 1.5;
+  };
+  const ready = now => present(now) && g.life?.state?.n && will.open(shop, now.h) && price >= 0 &&
+    (price === 0 || price <= wallet?.state?.won);
+  if (!fx || !ready(c)) return null;
+  return {
+    item: shop.item, present, release() { closed = true; },
+    finish(now) {
+      if (!ready(now)) return false;
+      closed = true;
+      if (price && !wallet.addWon?.(-price)) return false;
+      will.seen(shop.key, now.h, shop.k, shop.item);
+      logSpend(shop.icon, shop.name, price);
+      now.paid?.(shop, planned);
+      act(fx, { icon: shop.icon, k: shop.k, autoOrder: true });
+      if (planned) now.fin?.(shop.name || shop.item[0]);
+      return true;
+    },
+  };
+}
+
+export function create({ g, nav, data: J, ui, coll, toast, find, active, contacts, affinity, remember }) {
   const A = J.ap, st = g.st, keys = g.keys;
   const W = nav.walker(g, { pace: true });
   const box = D.createElement('div');
@@ -74,7 +121,7 @@ export function create({ g, nav, data: J, ui, coll, toast, find, active, affinit
   let waitS = 0, WL = null, wlP = null, task = null, decT = 0, wallet = null, stn = null;
   const go = v => {
     on = v; btn.textContent = A.btn[+on];
-    if (!on) { W.stop(); task?.chat?.release(); st.lifeChat = false; task = null; decT = 0; if (WL) WL.cur = null; }
+    if (!on) { W.stop(); task?.chat?.release(); cancelOrder(task); st.lifeChat = false; task = null; decT = 0; if (WL) WL.cur = null; }
   };
   // 의지(will.js)는 처음 켤 때 한 번 준비한다: 가게 분류, 성격
   const ensureWill = n => wlP ||= Promise.all([
@@ -82,17 +129,34 @@ export function create({ g, nav, data: J, ui, coll, toast, find, active, affinit
     fetch(U('data/city-interact.json')).then(r => r.json()).catch(() => null),
     import(U('npc/psyche.js')).then(m => m.load(D.baseURI)).then(P => P.state(n)?.p?.b5).catch(() => null),
     Promise.resolve(g.ensureQuests?.()).then(q => { wallet = q; }, () => {}),
-  ]).then(([m, cj, b5]) => m.createWill({ g, n, affinity, active: () => active().filter(a => canTalk(a, st.pos, null, coll)), secondsPerHour: SECONDS_PER_HOUR, b5: b5 || void 0, ci: cj && { menu: cj.menu || {}, meal: cj.meal || {}, open: cj.open || {}, openDay: cj.openDay || null, minor: cj.minor || null, re: cj.shop.map(([k, re, icon]) => [k, re && new RegExp(re, 'i'), icon]) } })).then(w => (WL = w));
+  ]).then(([m, cj, b5]) => m.createWill({ g, n, affinity,
+    active: () => (contacts?.nearby() ?? active()).filter(a => canTalk(a, st.pos, null, coll)),
+    secondsPerHour: SECONDS_PER_HOUR, b5: b5 || void 0,
+    ci: cj && { ...cj, openDay: cj.openDay || null, re: cj.shop.map(([k, re, icon]) => [k, re && new RegExp(re, 'i'), icon]) }
+  })).then(w => {
+    const prior = last?.orders;
+    if (prior && prior.h <= last.h && typeof prior.item === 'string') w.seen(prior.key, prior.h, prior.k, [prior.item]);
+    return WL = w;
+  });
   btn.onclick = () => {
     if (!on) g.mobile?.clearVirtualInputs?.();
     go(!on && !MV.some(k => keys.has(k)));
     toast?.(on ? fill(A.on, { 0: last?.n.displayName || '' }) : A.off);
   };
   // 사용자가 직접 움직이면 자동 생활을 끈다 (가상 W와 구분: isTrusted 키 입력만)
-  const kd = e => { if (on && e.isTrusted && MV.includes(e.code)) { go(false); toast?.(A.off); } };
+  const kd = e => {
+    if (on && e.isTrusted && MV.includes(e.code) && !e.isComposing && !e.target?.isContentEditable &&
+        !e.target?.closest?.('input,textarea,select,[role="textbox"]')) { go(false); toast?.(A.off); }
+  };
   // 폰: 조이스틱은 키 입력을 만들지 않으므로 왼쪽 조이스틱을 잡는 순간 끈다
   const pd = e => { if (on && e.target?.closest?.('#mb-stickzone,#mb-stick,#mb-btn-boost,#mb-btn-jump')) { go(false); toast?.(A.off); } };
   const blur = () => { if (on) go(false); };
+  // A meal can arrive before the bill. Only the successful charge
+  // or an actual completed conversation can take over a scheduled task.
+  let pendingFx = null;
+  const hide = () => { if (D.hidden) blur(); };
+  D.addEventListener('visibilitychange', hide);
+  addEventListener('pagehide', blur);
   addEventListener('blur', blur);
   addEventListener('keydown', kd, true); addEventListener('pointerdown', pd, true);
   go(false);
@@ -146,10 +210,17 @@ export function create({ g, nav, data: J, ui, coll, toast, find, active, affinit
   box.say = t => say(t); // 검사용 (scripts/ui-overlap-check.mjs)
   const say = t => { show('💭 ' + t); hT = 4; tT = 30; };
   const W2 = J.will, O0 = () => g.manifest?.origin, xz = a => { const O = O0(); return a && O ? { x: (+a.lon - O.lon) * O.kx, z: -(+a.lat - O.lat) * O.kz } : null; };
+  function cancelOrder(me) {
+    if (!me?.order) return;
+    me.order.release();
+    th.style.opacity = 0; hT = 0;
+    const line = D.getElementById('hud-th');
+    if (line?.textContent === '💭 ' + me.say) line.textContent = '';
+  }
   // 길을 못 찾은 목적지는 잠시 제외한다. 실패한 횟수만으로 건너편으로 순간 이동하지 않는다.
   function abandon(me) {
     if (task !== me) return;
-    me.chat?.release(); st.lifeChat = false; WL.failed(me.q); task = null; decT = 1;
+    me.chat?.release(); cancelOrder(me); st.lifeChat = false; WL.failed(me.q); task = null; decT = 1;
   }
   const fire = (fx, d = {}) => fx && dispatchEvent(new CustomEvent('koop:act', { detail: { fx, ...d } }));
   // 걷기 산책 점: 지금 자리에서 r1..r2 m, 앞쪽으로 치우치게 (같은 곳을 맴돌지 않게)
@@ -205,29 +276,28 @@ export function create({ g, nav, data: J, ui, coll, toast, find, active, affinit
     const D0 = me.q.do || {}, sh = D0.shop;
     me.ph = 'do';
     if (sh) {
-      const [item, price, fx] = sh.item, h = last.h;
-      // 횡단보도에서 기다린 사이 영업이 끝나거나 잔액이 달라질 수 있다.
-      if (!WL.open(sh, h) || (price > 0 && !wallet?.addWon?.(-price))) return abandon(me);
-      me.t = 18 + random() * 10;
-      WL.seen(sh.key, h, sh.k);
-      me.say = fill(L(W2.at.shop), { i: /^[가-힣A-Za-z0-9]/.test(item) ? sh.icon : '', s: sh.name, m: item, w: price.toLocaleString() }).trim(); say(me.say);
-      me.fin = () => { fire(fx, { icon: sh.icon, k: sh.k }); if (D0.fin || me.q.plan) c.fin?.(); };
+      me.t = min(18 + random() * 10, WL.visitSeconds(sh.k));
+      if (me.t > (last.b[1] - last.h) * hourSeconds()) return abandon(me);
+      me.order = beginOrder(g, wallet, WL, sh, last, !!(D0.fin || me.q.plan), fire);
+      if (!me.order) return abandon(me);
+      const [item, price] = me.order.item;
+      me.say = fill(L(W2.at.shop), { i: /^[가-힣A-Za-z0-9]/.test(item) ? sh.icon : '', s: sh.name, m: L(item), w: price.toLocaleString() }).trim(); say(me.say);
       return;
     }
     if (D0.talk) {
       const a = D0.talk;
       me.t = 20 + random() * 10;
-      const line = L(W2.hi[((a.npc.uuid.charCodeAt(1) || 0) + ~~c.h) % W2.hi.length]);
-      me.chat = beginTalk(a, st.pos, me.t, line, peer => {
+      const [opening, reply] = contacts?.exchange(a, c) || [W2.hi[3]];
+      me.chat = beginTalk(a, st.pos, me.t, L(opening), (peer, line) => {
         WL.talked(peer.uuid);
         remember?.(c.n, peer, line);
         fire('talk', { u: peer.uuid, n: peer.displayName, icon: '💬' });
-      });
+      }, reply && L(reply));
       if (!me.chat) return abandon(me);
       st.lifeChat = true;
       me.say = fill(L(W2.at.talk), { s: a.npc.displayName }); say(me.say);
       st.camYaw = atan2(a.x - st.pos.x, a.z - st.pos.z) - PI;
-      me.fin = () => { if (me.q.plan) c.fin?.(); };
+      me.fin = () => { if (me.q.plan) c.fin?.(a.npc.displayName); };
       return;
     }
     if (D0.home && D0.fx) { me.t = 15; me.say = L(W2.at[D0.fx] || W2.at.heal); say(me.say); me.fin = () => fire(D0.fx, { icon: D0.fx === 'wash' ? '🫧' : '🛋️' }); return; }
@@ -245,12 +315,14 @@ export function create({ g, nav, data: J, ui, coll, toast, find, active, affinit
   }
   function done(me) {
     if (task !== me) return;
-    if (me.chat && !me.chat.finish(active())) return abandon(me);
+    if (me.chat && !me.chat.finish(contacts ?? active())) return abandon(me);
+    if (me.order && !me.order.finish(last)) return abandon(me);
     st.lifeChat = false; me.fin?.(); WL.cur = null; task = null; decT = 0;
   }
 
   return {
-    owns: act => on && /lunch_local|cafe_break|errand_shop|social_chat|exercise_run/.test(act),
+    manual(kind,matched) { if (matched || task?.q.do.shop?.k === kind) go(false); },
+    owns: act => !!pendingFx && last?.b[2] === act || on && /lunch_local|cafe_break|errand_shop|social_chat|exercise_run/.test(act),
     step(dt, c) {
       // 같은 근무/수면 구간에 접속하거나 나가도 남은 대기 시간의 단위를 다시 맞춘다.
       if (task?.ph === 'stay' && task.t === Infinity && last?.online !== c.online)
@@ -258,8 +330,10 @@ export function create({ g, nav, data: J, ui, coll, toast, find, active, affinit
       if (task && last?.sleeping !== c.sleeping && task.ph !== 'do') {
         W.stop(); task = null; WL.cur = null; decT = 0;
       }
+      if (task?.order && !task.order.present(c)) abandon(task);
       last = c;
       const { n, b } = c, k = b[0] + b[2];
+      if (tk !== k || c.done) pendingFx = c.done ? null : c.pendingFx || null;
       // 생각 말풍선: 30초마다, 또는 일과가 바뀌면 바로. 3초 뒤 사라진다 (자동 생활 중에는 지금 하는 일의 이유)
       if ((tT -= dt) <= 0 || tk !== k) {
         if (tk !== k) { pick = (n.uuid.charCodeAt(0) + ~~b[0]) % 7; if (tk && task && task.ph !== 'do') { W.stop(); task = null; WL.cur = null; decT = 0; } } // 일과가 바뀌면 지난 일과의 일은 내리고 바로 다시 고른다 (새 이유를 말풍선에)
@@ -267,7 +341,7 @@ export function create({ g, nav, data: J, ui, coll, toast, find, active, affinit
       }
       if (hT > 0 && (hT -= dt) <= 0) th.style.opacity = 0;
       else if (hT > 0 && +th.style.opacity && (chkT -= dt) <= 0) { chkT = .2; if (!free()) th.style.opacity = 0; } // 떠 있는 동안 창이나 카드가 열리면 바로 숨긴다
-      if (task?.chat && (st.mode !== 'walk' || !task.chat.present(active()))) {
+      if (task?.chat && (st.mode !== 'walk' || !task.chat.present(contacts ?? active()))) {
         abandon(task); th.style.opacity = 0; hT = 0;
       }
       if (!on || st.mode !== 'walk' || st.seat || g.traffic?.riding) { if (W.on) { W.stop(); task = null; WL.cur = null; decT = 0; } return; }
@@ -278,6 +352,7 @@ export function create({ g, nav, data: J, ui, coll, toast, find, active, affinit
       const me = task;
       if (me) {
         if (me.ph === 'do' && (me.t -= dt) <= 0) return done(me);
+        me.chat?.update(me.t);
         if (me.ph === 'pause' && (me.t -= dt) <= 0) { me.ph = 'stroll'; me.next?.(); }
         if (me.ph === 'stroll' || me.ph === 'pause') me.left -= dt;
         if (me.ph === 'stay' && (me.t -= dt) <= 0) me.next?.();
@@ -289,13 +364,18 @@ export function create({ g, nav, data: J, ui, coll, toast, find, active, affinit
         const q = WL.choose(c, { need: g.life?.state?.n, won: wallet?.state?.won ?? 0, home: xz(n.anchors?.home), p: st.pos });
         decT = q ? 8 : 3;
         if (!q) { W.stop(); task = null; WL.cur = null; return; }
+        if (q.plan && q.do.shop && !c.done && pendingFx !== q.do.shop.item[2]) {
+          pendingFx = q.do.shop.item[2];
+          c.reserve?.(pendingFx);
+        }
         if (task && WL.same(q, task.q)) {
+          if (q.do.shop) task.q.do.shop = q.do.shop; // 걷던 중 잔액과 메뉴가 바뀌어도 목적지는 그대로
           if (q.plan) task.q.plan = 1;
           return;
         }
         WL.cur = q; W.stop(); void start(q, c);
       }
     },
-    end() { go(false); removeEventListener('blur', blur); removeEventListener('keydown', kd, true); removeEventListener('pointerdown', pd, true); box.remove(); btn.remove(); bs.remove(); D.getElementById('hud-th')?.remove(); },
+    end() { go(false); D.removeEventListener('visibilitychange', hide); removeEventListener('pagehide', blur); removeEventListener('blur', blur); removeEventListener('keydown', kd, true); removeEventListener('pointerdown', pd, true); box.remove(); btn.remove(); bs.remove(); D.getElementById('hud-th')?.remove(); },
   };
 }

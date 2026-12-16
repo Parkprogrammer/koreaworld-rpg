@@ -6,7 +6,7 @@
 //     only over crosswalk pad and pavement (mostly pad), outside the Seoul manifest
 //  2. Wednesday 18:00, 4 min: citizens cross at the signal junctions; a crossing under a light starts only while that light shows walk
 //     for its direction, and on red people stand at the kerb (none moves 0.6 m toward the far side) and some wait
-//  3. a controlled walk past the player: keep a promised greeting until the crossing is clear
+//  3. controlled encounters: wait for clear pavement and a readable invitation before walking together
 //  4. a recommended walk to Hongdae: the named citizen's real pin, arrival, memory and body changes
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -169,6 +169,81 @@ assert.ok(waited.length >= 1 && redStand > 0, `people wait for the walk light ($
 assert.equal(redMove, 0, 'people stand at the kerb on red');
 console.log('[PASS] 2. wait on red, cross on green');
 
+// Seomyeon, 35.1589163 129.0621510. This real skew link sits just
+// inside the .65 signal-axis boundary. Start at a normal lateral offset,
+// 14 cm before its endpoint. Only the two pedestrians and clock are staged.
+if (PLACE === 'Seomyeon') {
+  const from=chs.find(c=>Math.hypot(c.p[0]-183900.1682,c.p[1]-267121.066)<.01);
+  const link=from?.n0.find(q=>q[2] && q[1] && Math.hypot(q[0].p.at(-2)-183905.022,q[0].p.at(-1)-267125.321)<.01);
+  assert.ok(link,'Seomyeon skew crossing');
+  const x=183900.02732, z=267121.37032, tx=183904.71627, tz=267125.32354;
+  const len=Math.hypot(tx-x,tz-z), dx=(tx-x)/len, dz=(tz-z)/len;
+  const mx=(tx+x)/2, mz=(tz+z)/2, light=T.pedLight(mx,mz), initial=T.getSignalState().simTime;
+  assert.ok(light && pave(x,z) && pave(x+.78*dx,z+.78*dz));
+  const green=84+.2-light[4], arch=npc.crowd[0].arch;
+  const gate=(withNeighbour)=>{
+    const a={npc:{uuid:'skew',age:32,displayName:'하',districtShort:npc.activeGu},arch,isCrowd:true,
+      x,y:coll.roadAt(x,z),z,pts:from.p,ch:from,vi:0,d:-1,ln:.306,activity:'walk',
+      spd:1.4,spd0:1.4,hs:1,hs0:4,hM:1.7,yaw:0,p:0,c:0x879cac,sw:.23};
+    npc.active.length=npc.crowd.length=0;
+    npc.crowd.push(a);
+    if (withNeighbour) npc.crowd.push({...a,npc:{...a.npc,uuid:'waiting'},ch:null,pts:[x,z,tx,tz],
+      x:x+.78*dx,z:z+.78*dz,wt:8});
+    T.setSimTime(green);
+    step();
+    assert.ok(a.xg && a.ch===link[0] && T.pedGo(mx,mz,dx,dz,0,1));
+    return a;
+  };
+  for (const waiting of [false,true]) {
+    const a=gate(waiting);
+    let frames=0;
+    do {
+      const px=a.x, pz=a.z;
+      step();
+      assert.ok(!a.xg && Math.hypot(a.x-px,a.z-pz)<.08,'no delay on a clear walk signal or teleport');
+      if (!frames) assert.ok(Math.hypot(a.x-px,a.z-pz)>.001, "step out on the first green frame");
+      if (a._crossWalk) {
+        assert.ok(Math.hypot(a._tx-tx,a._tz-tz)<.01);
+        assert.ok(T.pedGo((a._tx+a.x)/2,(a._tz+a.z)/2,a._tx-a.x,a._tz-a.z,0,1),
+          'passing a neighbour must not select the red axis');
+      }
+      if (waiting) assert.ok(Math.hypot(a.x-npc.crowd[1].x,a.z-npc.crowd[1].z)>.7,'no pedestrian overlap');
+    } while (a._crossWalk && ++frames<160);
+    assert.ok(frames>80 && frames<160 && Math.hypot(tx-a.x,tz-a.z)<.4,'reach the opposite pavement');
+  }
+  // Two slow five-second samples on the approach must not send this
+  // distant pedestrian three waypoints ahead upon stepping into the road.
+  const queued=gate(false);
+  queued._su=10;
+  step();
+  assert.ok(!queued.xg && queued._crossWalk && Math.hypot(queued.x-x,queued.z-z)<.08,
+    'clear the approach stall before releasing the pedestrian');
+  // No reservation of a green signal if a pedestrian could not move.
+  // Scheduled A* routes carry a fixed midpoint and axis for the same light.
+  for (const scheduled of [false,true]) {
+    const held=gate(false);
+    if (scheduled) {
+      held.xg=[mx,mz,tx-x,tz-z];
+      held._np={gates:[null,held.xg],ch:from};
+      held.pts=[x,z,tx,tz]; held.ln=0; held.vi=1; held.d=1; held._tv=-1;
+    }
+    held.wt=.04;
+    step();
+    assert.ok(held.xg && held.x===x && held.z===z,'keep looking until the first actual step');
+    T.setSimTime(green+21);
+    for (let i=0;i<20;i++) {
+      step();
+      assert.ok(held.xg && held.x===x && held.z===z,'remain at the kerb on red');
+    }
+    T.setSimTime(green);
+    for(let i=0;i<12 && held.xg;i++) step();
+    assert.ok(!held.xg && held._crossWalk,'resume when clear');
+  }
+  T.setSimTime(initial);
+  console.log('[PASS] 2b. The same walk signal before and after passing a waiting neighbour');
+}
+
+
 // A short, synthetic crossing isolates the greeting from traffic and crowd steering.
 // The pedestrian must wait on red, keep walking on green, then wave on the
 // pavement once the player turns from looking north to looking east.
@@ -202,10 +277,80 @@ walk(16);
 assert.ok(walker.wv > 0 && journal.recall(id).promise.wave > at, 'the greeting still happens after turning to face the pedestrian');
 console.log('[PASS] 3. a promised greeting waits for the far pavement and the player to look');
 
-// 4. Probe the same manager at controlled distances from a shared leisure anchor.
-// This exercises guidance and arrival, without claiming to test Seoul pathfinding.
 const storage = new Map();
 Object.assign(localStorage, { getItem: k => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, String(v)), removeItem: k => storage.delete(k) });
+// A synthetic strip of pavement isolates the camera and the real NPC update
+// from the intersection. Looking away interrupts reading the invitation.
+{
+  const key = getSh().ui.npc.id[0]+'.mem', uid = 'census:44';
+  const bond = () => ldJ(key,{})[uid].bond;
+  svJ(key,{[uid]:{bond:{at:Date.now()-61000,last:'askQuiet',trust:6,friends:true,revision:7}}});
+  dispatchEvent(new Event('koop:body'));
+  const kind = coll.kindAt;
+  coll.kindAt = () => 2;
+  const resident = npc.citizens.find(n => n.age >= 19 && n.anchors.leisure?.label === '홍대입구');
+  const friend = {
+    npc:{...resident,uuid:uid,npc_id:44},arch:walker.arch,isCrowd:true,
+    x:X+1.5,y:0,z:Z,pts:[X+1.5,Z,X+20,Z],vi:1,d:1,activity:'park_leisure',
+    spd:1.2,spd0:1.2,hs:1,hs0:1,hM:1.7,yaw:Math.PI/2,p:0,c:0x879cac,sw:.23,
+  };
+  npc.active.length = npc.crowd.length = 0;
+  npc.crowd.push(friend);
+  function look(visible,n) {
+    camera.lookAt(X+(visible?4:0),1.7,Z+(visible?0:-4));
+    camera.updateMatrixWorld();
+    walk(n);
+  }
+  look(false,16);
+  assert.ok(!bond().saidHi && !bond().greeted && !friend.gl);
+  look(true,19);
+  assert.match(friend.gl,/말없이/);
+  assert.ok(!bond().saidHi && !bond().greeted && !friend.strollUntil,'a glimpse is not a decision');
+  look(false,15);
+  look(true,20);
+  assert.ok(!bond().saidHi && !bond().greeted && !friend.strollUntil,'the visible frames must be consecutive');
+  friend.bondRevision--;
+  look(true,15);
+  assert.ok(!bond().saidHi && !bond().greeted && !friend.strollUntil,'an old conversation cannot consume the new offer');
+  friend.bondRevision++;
+  look(true,32);
+  assert.ok(bond().saidHi && !bond().greeted && friend.bondRead && friend.strollUntil > 0 && !bond().walked);
+  const nod = friend.nodAt, line = friend.gl;
+  for (let i=0;i<250;i++) {
+    st.pos.x = friend.x;
+    st.pos.z = friend.z+.85;
+    walk(1);
+  }
+  assert.ok(bond().walked && !bond().saidHi && !bond().greeted,'a shared walk earns a new recollection');
+  assert.ok(friend.nodAt > nod && friend.gl === line,'a nod keeps the promise of quiet company');
+  // Give the player enough time to read a reply. An open drawer cannot
+  // hold somebody in traffic or during their commute.
+  const stop = friend.x;
+  assert.ok(npc.openDrawer(uid));
+  walk(240);
+  assert.equal(friend.x,stop,'the conversation is still in reach four seconds later');
+  friend.activity = 'commute_transit';
+  walk(40);
+  assert.ok(friend.x > stop+.2);
+  const moving = friend.x;
+  friend.activity = 'park_leisure';
+  friend._crossWalk = true;
+  walk(40);
+  assert.ok(friend.x > moving+.2);
+  friend._crossWalk = false;
+  const resumed = friend.x;
+  npc.closeDrawer();
+  walk(60);
+  assert.ok(friend.x > resumed+.2,'resume walking after closing the drawer');
+  coll.kindAt = kind;
+  st.pos.set(X,0,Z);
+  localStorage.removeItem(key);
+  dispatchEvent(new Event('koop:body'));
+  console.log('[PASS] 3b. a readable invitation, four metres together and a conversation on the pavement');
+}
+
+// 4. Probe the same manager at controlled distances from a shared leisure anchor.
+// This exercises guidance and arrival, without claiming to test Seoul pathfinding.
 const { switchTo } = await import('../public/god/body.js');
 const [guide, neighbour] = npc.citizens.filter(n => n.age >= 19 && n.anchors.leisure?.label === '홍대입구');
 assert.ok(guide && neighbour && guide.uuid !== neighbour.uuid);

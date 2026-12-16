@@ -2,6 +2,23 @@
 // 치수,배치는 서울 일반 편의점(약 8 x 11m),동네 카페를 참고한 예시이며 특정 가게의 실제 내부가 아닙니다. 텍스처 파일 0, 글자는 캔버스로 그립니다.
 export const LAYER = 5;
 
+// 상차림은 실제 가게 실측이 아닌 주문별 예시. 건물 밖에서는 로드하지 않는다.
+// pack당 메시 3개, 메뉴당 한 메시. 일반 접시로 그리던 손님 한 명당 280삼각형 이내.
+const tablePacks = new Map();
+function plateFor(name) {
+  const lib = globalThis.__koopLib;
+  if (!name || !lib?.assetUrl || !lib.loadGlbGeometries) return;
+  const id = /와플/.test(name) ? 'waffle' : /만두$/.test(name) ? 'mandu' : /초밥/.test(name) ? 'sushi'
+    : /버거/.test(name) ? 'burger' : /피자/.test(name) ? 'pizza' : /삼겹|목살|갈비(?!탕)|족발|보쌈|곱창|돈가스/.test(name) ? 'grill'
+    : /김밥/.test(name) ? 'roll' : /면|국수|짬뽕|우동|라멘|파스타/.test(name) ? 'noodle' : 'rice';
+  const pack = ['waffle', 'mandu', 'sushi'].includes(id) ? 'special' : ['burger', 'pizza', 'grill'].includes(id) ? 'grill' : 'counter';
+  if (!tablePacks.has(pack)) {
+    const url = lib.assetUrl('models/plates-' + pack + '.glb');
+    tablePacks.set(pack, lib.loadGlbGeometries(url).catch(() => { tablePacks.delete(pack); }));
+  }
+  return tablePacks.get(pack).then(set => set?.[id]);
+}
+
 let SHR = null;
 function shared(THREE) {
   if (SHR?.THREE === THREE) return SHR;
@@ -18,10 +35,11 @@ function shared(THREE) {
       diffuseColor.rgb *= ao;`).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * 0.42;');
   };
   const glow = new THREE.MeshBasicMaterial({ toneMapped: false }), cone = new THREE.MeshStandardMaterial({ roughness: 0.45, metalness: 0.35, side: THREE.DoubleSide });
-  return SHR = { THREE, U, mat, glow, cone, keep: new Set([mat, glow, cone]) };
+  const plate = new THREE.MeshLambertMaterial({ vertexColors: true });
+  return SHR = { THREE, U, mat, glow, cone, plate, keep: new Set([mat, glow, cone, plate]) };
 }
 // opt.real: 손님과 직원을 여기서 그리지 않고 cast 목록으로 넘긴다 (거리 시민과 같은 모델로 그리는 public/interact/shop-people.js).
-// opt.board: 식당 메뉴판 [[이름, 가격], ...] (city-interact.json board, 서울 평균가 참가격 기준과 추정).
+// opt.board: 식당 메뉴판 [[이름, 가격], ...] (city-interact.json board, specialties와 지역 물가로 추정).
 export function buildInterior(THREE, kind, name, menu, sk, opt = {}) {
   const real = !!opt.real;
   // 종류별 [폭, 깊이, 바닥색, 천장색, 벽색, 기본 색1, 기본 색2]
@@ -121,13 +139,14 @@ export function buildInterior(THREE, kind, name, menu, sk, opt = {}) {
       if (grill) { cyl.push([tx, 0.36, tz, 0.09, 0.7, '#2b2b2b']); B(boxes, tx, 0.02, tz, 0.6, 0.04, 0.5, '#2b2b2b'); }
       else for (const a of [-1, 1]) for (const b of [-1, 1]) B(boxes, tx + a * 0.58, 0.355, tz + b * 0.33, 0.045, 0.71, 0.045, '#2b2b2b');
       solid.push([tx - 0.7, tz - 0.45, tx + 0.7, tz + 0.45]);
-      B(boxes, tx + 0.52, 0.81, tz - 0.22, 0.13, 0.12, 0.26, '#d0d4d8'); B(boxes, tx + 0.52, 0.875, tz - 0.22, 0.14, 0.012, 0.27, '#aeb4ba'); // 수저통
-      cyl.push([tx + 0.53, 0.76, tz + 0.12, 0.04, 0.025, '#1f1f1f'], [tx + 0.53, 0.775, tz + 0.12, 0.018, 0.012, '#e03131']); // 호출벨
-      B(boxes, tx - 0.5, 0.795, tz - 0.27, 0.2, 0.09, 0.11, '#f7f7f7');
-      cyl.push([tx - 0.52, 0.79, tz + 0.18, 0.035, 0.09, '#c9ced3'], [tx - 0.42, 0.79, tz + 0.2, 0.035, 0.09, '#c9ced3']); // 스테인리스 물컵
+      // 상차림 29.4 x 28cm 네 자리를 비우고 수저통, 벨, 컵은 양 끝, 휴지는 가운데에 둔다.
+      B(boxes, tx + .57, .81, tz - .22, .1, .12, .26, '#d0d4d8'); B(boxes, tx + .57, .875, tz - .22, .11, .012, .27, '#aeb4ba');
+      cyl.push([tx + .57, .7625, tz + .18, .04, .025, '#1f1f1f'], [tx + .57, .781, tz + .18, .018, .012, '#e03131']);
+      B(boxes, tx - .52, .795, tz, .2, .09, .11, '#f7f7f7');
+      cyl.push([tx - .57, .795, tz + .2, .035, .09, '#c9ced3'], [tx - .57, .795, tz - .2, .035, .09, '#c9ced3']);
       if (grill) { cyl.push([tx, 0.77, tz, 0.21, 0.03, '#2a2a2a'], [tx, 0.79, tz, 0.18, 0.01, '#6a6a6a'], [tx, (H + 1.5) / 2, tz, 0.13, H - 1.5, '#8f979e']); cone.push([tx, 1.38, tz, 0.3, 0.26, '#a3aab0']); glowC.push([tx, 0.786, tz, 0.15, 0.004, '#ff7a2f']); }
       else { cone.push([tx, H - 0.72, tz, 0.26, 0.24, grill ? '#2b2b2b' : '#3a3330']); glowC.push([tx, H - 0.82, tz, 0.08, 0.04, '#ffe2b0']); cyl.push([tx, H - 0.3, tz, 0.006, 0.6, '#222']); }
-      if (drink) { cyl.push([tx + 0.2, 0.87, tz - 0.08, 0.035, 0.24, '#2e8b57'], [tx + 0.28, 0.87, tz + 0.05, 0.035, 0.24, sk === 'chicken' ? '#6b3a1e' : '#2e8b57']); cyl.push([tx + 0.05, 0.79, tz + 0.05, 0.025, 0.07, '#e8f4ee']); }
+      if (drink) { cyl.push([tx + .27, .87, tz, 0.035, 0.24, '#2e8b57'], [tx - .27, .87, tz, 0.035, 0.24, sk === 'chicken' ? '#6b3a1e' : '#2e8b57']); cyl.push([tx + .35, .785, tz, 0.025, 0.07, '#e8f4ee']); }
       for (const sd of [-1, 1]) for (const u of [-0.35, 0.35]) {
         const cx = tx + u, cz = tz + sd * 0.65;
         if (drink) { cyl.push([cx, 0.22, cz, 0.17, 0.44, grill ? '#7f878e' : '#7a2e1f'], [cx, 0.445, cz, 0.175, 0.02, '#2b2b2b']); } // 고깃집 둥근 의자(뚜껑 안에 옷 넣는)
@@ -471,15 +490,16 @@ export function buildInterior(THREE, kind, name, menu, sk, opt = {}) {
   };
   const F = 'Pretendard Variable, sans-serif';
   if (rest) {
-    // 메뉴판: 가게마다 실제 메뉴는 모르므로 업종 대표 메뉴와 서울 평균가(한국소비자원 참가격, 일부 추정)를 적고 그렇다고 밝힌다
+    // 두세 가지가 적힌 전문점도 판을 채우고 긴 메뉴명은 가격과 겹치지 않게 한다.
     const items = (opt.board || []).slice(0, 6);
     board(1.9, 1.15, 760, 460, (x, w, h) => {
       x.fillStyle = '#2b211b'; x.fillRect(0, 0, w, h); x.strokeStyle = '#c9a77c'; x.lineWidth = 10; x.strokeRect(5, 5, w - 10, h - 10);
       x.fillStyle = '#f5e6c8'; x.font = `bold 52px ${F}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('메 뉴', w / 2, 52);
-      x.font = `38px ${F}`;
-      items.forEach(([n, p], i) => { const y = 120 + i * 52, pr = p.toLocaleString('ko-KR') + '원'; x.textAlign = 'left'; x.fillText(n, 46, y); x.textAlign = 'right'; x.fillText(pr, w - 46, y);
+      const gap = Math.min(94, 312 / Math.max(1, items.length));
+      x.font = `${items.length < 5 ? 46 : 38}px ${F}`;
+      items.forEach(([n, p], i) => { const y = 250 + (i - (items.length - 1) / 2) * gap, pr = p.toLocaleString('ko-KR') + '원'; x.textAlign = 'left'; x.fillText(n, 46, y, w - 120 - x.measureText(pr).width); x.textAlign = 'right'; x.fillText(pr, w - 46, y);
         const a = 60 + x.measureText(n).width, b = w - 60 - x.measureText(pr).width; x.fillStyle = '#8c7560'; for (let d = a; d < b; d += 14) x.fillRect(d, y + 10, 4, 4); x.fillStyle = '#f5e6c8'; }); // 점선 이음
-      x.font = `20px ${F}`; x.fillStyle = '#b8a48c'; x.textAlign = 'center'; x.fillText('가격은 서울 평균값 예시 (참가격, 추정 포함). 실제 메뉴는 가게 정보에서', w / 2, h - 26);
+      x.font = `20px ${F}`; x.fillStyle = '#b8a48c'; x.textAlign = 'center'; x.fillText('게임 속 메뉴와 가격은 추정치입니다. 실제 메뉴는 가게 정보에서 확인하세요', w / 2, h - 26, w - 48);
     }, (rest.PW1 + 2.5) / 2, 1.62, rest.KZ + 0.07, 0);
     board(0.42, 0.56, 252, 336, (x, w, h) => {
       x.fillStyle = '#fbfbf8'; x.fillRect(0, 0, w, h); x.strokeStyle = '#2f6f4f'; x.lineWidth = 8; x.strokeRect(4, 4, w - 8, h - 8);
@@ -522,21 +542,59 @@ export function buildInterior(THREE, kind, name, menu, sk, opt = {}) {
     pm.instanceMatrix.needsUpdate = true;
   }
   if (pm) { update(0, 0, Dp); pm.frustumCulled = false; pm.layers.set(LAYER); g.add(pm); }
-  // 자리에서 주문하면 앞 탁자에 음식(식당: 쟁반, 밥, 국, 반찬 3개 / 카페: 잔과 받침)을 올림
-  let food = null;
-  function serve(x, z, yaw) {
-    if (food) { g.remove(food); food.geometry.dispose(); }
-    const sx = Math.sin(yaw), sz = Math.cos(yaw), fx = x + sx * 0.5, fz = z + sz * 0.5, it = kind === 'conv'
-      ? [[0, 0.24, 0.09, 0.1, '#f4f1ea'], [0, 0.295, 0.092, 0.01, '#d62828'], [0.13, 0.22, 0.02, 0.02, '#c8a165']]
+  // 손님들은 대표 메뉴 한 묶음, 플레이어는 실제로 주문한 메뉴 한 묶음.
+  // 손님이 바뀔 때만 행렬을 쓴다. 늦게 도착한 접시는 닫힌 방이나 다음 주문에 올리지 않는다.
+  let food, closed = false;
+  function trays(count, dish = opt.board?.[0]?.[0]) {
+    const drink = /소주|맥주|콜라/.test(dish), riceOnly = dish === '공깃밥';
+    const rows = kind === 'conv'
+      ? [[0, .05, .09, .1, '#f4f1ea'], [0, .103, .092, .006, '#d62828'], [.13, .01, .02, .02, '#c8a165']]
+      : drink ? [[0, .07, .035, .14, /맥주/.test(dish) ? '#dd9a29' : /콜라/.test(dish) ? '#632918' : '#bcd7dd'], [0, .145, .036, .01, '#f6ecd4']]
+      : riceOnly ? [[0, .03, .058, .06, '#aab5bb'], [0, .065, .053, .01, '#fffaf0']]
       : kind === 'cafe'
-      ? [[0, 0, 0.09, 0.015, '#f3efe8'], [0, 0.04, 0.045, 0.08, '#f8f6f2'], [0, 0.085, 0.04, 0.005, '#5a3a22']]
-      : [[0, 0, 0.26, 0.02, '#8a5a3a'], [-0.09, 0.04, 0.06, 0.06, '#f4f1ea'], [-0.09, 0.072, 0.055, 0.005, '#fafafa'], [0.09, 0.04, 0.07, 0.06, '#3a2a22'], [0.09, 0.072, 0.065, 0.005, '#c0632f'], [-0.1, 0.02, 0.035, 0.02, '#e8e2d6', 0.13], [0, 0.02, 0.035, 0.02, '#e8e2d6', 0.13], [0.1, 0.02, 0.035, 0.02, '#e8e2d6', 0.13], [-0.1, 0.032, 0.03, 0.004, '#c23b22', 0.13], [0, 0.032, 0.03, 0.004, '#5b8c3a', 0.13], [0.1, 0.032, 0.03, 0.004, '#d9b45a', 0.13]];
-    food = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1, 1, 16), mat, it.length);
-    it.forEach(([u, y, r, h, col, w = 0], i) => { V.set(fx + Math.cos(yaw) * u - sx * w, 0.775 + y + h / 2, fz - Math.sin(yaw) * u - sz * w); food.setMatrixAt(i, M.compose(V, Q, S.set(r, h, r))); food.setColorAt(i, C.set(col)); });
-    food.frustumCulled = false; food.layers.set(LAYER); g.add(food);
+      ? [[0, .006, .08, .012, '#f3efe8'], [0, .057, .042, .09, '#f8f6f2'], [0, .104, .037, .004, '#5a3a22']]
+      : [[0, .006, .14, .012, '#8a5a3a'], [-.065, .038, .05, .052, '#f4f1ea'], [.058, .042, .065, .06, '#3a2a22'], [.058, .074, .056, .004, '#c0632f']];
+    let mesh, seats = [], plated = false;
+    function reset(geo, material, pieces) {
+      mesh = new THREE.InstancedMesh(geo, material, Math.max(1, count * pieces));
+      mesh.count = 0; mesh.frustumCulled = false; mesh.layers.set(LAYER); g.add(mesh);
+    }
+    function place(occupied) {
+      seats = occupied;
+      let k = 0;
+      for (const { x, z, yaw } of seats) {
+        const bar = kind === 'cafe' && x > W / 2 - .9, sx = Math.sin(yaw), sz = Math.cos(yaw);
+        const d = rest ? .43 : kind === 'conv' ? .55 : bar ? .45 : .54;
+        const y = rest ? .75 : kind === 'conv' ? 1.025 : bar ? 1.02 : .77;
+        const fx = x + sx * d, fz = z + sz * d;
+        if (plated) mesh.setMatrixAt(k++, M.makeRotationY(yaw).setPosition(fx, y, fz));
+        else for (const [u, v, r, h, col] of rows) {
+          V.set(fx + sz * u, y + v, fz - sx * u);
+          mesh.setMatrixAt(k, M.compose(V, Q, S.set(r, h, r))); mesh.setColorAt(k++, C.set(col));
+        }
+      }
+      mesh.count = k; mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    }
+    function dispose() {
+      if (!mesh) return;
+      g.remove(mesh); mesh.dispose(); mesh.geometry.dispose(); mesh = null;
+    }
+    // 로드가 늦거나 오프라인이면 같은 자리에 간이 그릇을 쓴다. 입장이나 배식은 기다리지 않는다.
+    reset(new THREE.CylinderGeometry(1, 1, 1, 14), mat, rows.length);
+    if (rest && !drink && !riceOnly) plateFor(dish)?.then(geo => {
+      if (!geo || !mesh || closed) return;
+      dispose(); plated = true;
+      reset(geo.clone(), SH.plate, 1); place(seats);
+    });
+    return { place, dispose };
+  }
+  function serve(x, z, yaw, dish) {
+    food?.dispose(); food = trays(1, dish);
+    food.place([{ x, z, yaw }]);
   }
   return {
-    group: g, W, D: Dp, H, update, serve, kind, door: [0, Dp / 2 - 0.6], counter, seats, spots, solid, cast, c1,
-    dispose() { g.traverse(o => { o.geometry?.dispose(); if (o.material && !SH.keep.has(o.material)) { o.material.map?.dispose(); o.material.dispose(); } }); },
+    group: g, W, D: Dp, H, update, serve, trays, kind, door: [0, Dp / 2 - 0.6], counter, seats, spots, solid, cast, c1,
+    dispose() { closed = true; g.traverse(o => { if (o.isInstancedMesh) o.dispose(); o.geometry?.dispose(); if (o.material && !SH.keep.has(o.material)) { o.material.map?.dispose(); o.material.dispose(); } }); },
   };
 }

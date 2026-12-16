@@ -1,5 +1,6 @@
 import { hypot } from '../lib/hyp.js';
 import { busEtaMin, crowdDayMul, cultureDay, eventMul, dayType, hoursFor, inCore, roadKmh, isOpenAt, LUNCH, lunchOf, martOff, subKind, weeklyOff } from '../lib/shop-hours.js';
+import { mealBoard, mealPrice } from '../lib/meal-options.js';
 import { REGIONS, transitAt } from '../lib/kr-life-economy.js';
 import { kpassAdd, kpassRefund, kpassCat } from '../lib/kpass.js';
 import { ageFareOf, flatBusAt, sggOf } from '../lib/age-fare.js';
@@ -97,14 +98,18 @@ export async function createCityInteract(g) {
     if (r.won > 0 && q.addWon) { q.addWon(r.won); g.toast(fmt(globalThis.__i18n?.tr?.(T.kpass) ?? T.kpass, { k: r.n, n: r.won.toLocaleString() })); }
   };
   let subIn = null; // 지하철을 탄 곳 { x, z, t, add }: 10분 안에 한 번에 1 km 넘게 옮겨져(내린 역으로 타고 감) 탄 곳에서 1.5 km 넘으면 거리 추가운임
-  const pay = async (n, okMsg, active) => {
+  const pay = async (n, okMsg, active, receipt) => {
+    const owner = receipt && g.npc?.()?.life, claim = owner?.manual;
+    const shopName = receipt && (receipt[2] || inside?.c?.name);
     const q = await g.quests();
+    if (receipt && g.npc?.()?.life !== owner) return false;
     if (active && !active()) return false;
     // 지갑(addWon, 휴대폰 결제와 공용)이 아직 없으면 무료로 둡니다
     if (q.addWon && (balance(q) < n || q.addWon(-n) === false)) { g.toast(fmt(T.poor, { n: n.toLocaleString() })); return false; }
-    if (q.addWon) { const c = inside?.c || cur; logSpend(c?.icon || (okMsg?.startsWith?.('🚌') ? '🚌' : okMsg?.startsWith?.('🚇') ? '🚇' : '💳'), c?.name || c?.label || (okMsg?.startsWith?.('🚌') || okMsg?.startsWith?.('🚇') ? T.spendTransit : ''), n); } // 최근 결제 내역: 가게 이름(카드 이용 내역처럼)
+    if (q.addWon) { const c = inside?.c || cur; logSpend(c?.icon || (okMsg?.startsWith?.('🚌') ? '🚌' : okMsg?.startsWith?.('🚇') ? '🚇' : '💳'), shopName || c?.name || c?.label || (okMsg?.startsWith?.('🚌') || okMsg?.startsWith?.('🚇') ? T.spendTransit : ''), n); } // 최근 결제 내역: 가게 이름(카드 이용 내역처럼)
     sfx(n === J.fare.subway || n === J.fare.bus || n === J.fare.busNight || n === J.fare.early.subway || n === J.fare.early.bus || Object.values(J.transitRegion || {}).some(v => v.bus === n || v.subway === n) || okMsg?.startsWith?.('🚇') || okMsg?.startsWith?.('🚌') ? 'tap' : 'pay');
     if (okMsg) g.toast(okMsg);
+    if (q.addWon && n > 0 && receipt) claim?.(receipt[0],receipt[1],shopName);
     return true;
   };
 
@@ -271,6 +276,12 @@ export async function createCityInteract(g) {
   // 청소년보호법 (만 19세 미만, 깃든 시민의 나이): 술은 팔지 않고(J.minor.drinks), PC방, 노래방은 22시부터 9시까지 출입 금지
   const minor = () => { const a = +g.npc?.()?.life?.n?.age; return a >= 0 && a < 19; };
   const noDrink = name => !(minor() && J.minor?.drinks?.includes(name));
+  // 계산대, 자리와 벽의 메뉴판에 같은 가게의 같은 지역 가격을 쓴다. 가게 좌표는 실내에서도 고정이다.
+  function menuAt(c) {
+    const mk = MEAL_BY[regionSido(c)] ?? 1, board = mealBoard(J, c.sk, c.name);
+    const items = board && board.filter(([n]) => noDrink(n) && inSeason(n)).map(([n, pr]) => [n, mealPrice(pr, mk)]);
+    return { mk, items, specialty: board && board !== J.board[c.sk] };
+  }
   // 로또 6/45 (lib/lotto.js): 산 복권은 회차(추첨 시각)별로 저장, 추첨이 지난 뒤 판매점에서 당첨 확인. 등수는 실제 확률로 굴림
   const LT_KEY = 'seoulworld-rpg.lotto.v1';
   const ltGet = () => { try { const a = JSON.parse(localStorage.getItem(LT_KEY)); return Array.isArray(a) ? a : []; } catch { return []; } };
@@ -306,7 +317,7 @@ export async function createCityInteract(g) {
   const svcWon = (k, n) => { const r = J.svcRegion?.kinds?.includes(k) ? MEAL_BY[regionSido(st.pos)] ?? 1 : 1; return r === 1 || !(n > 0) ? n : Math.max(500, Math.round(n * r / 100) * 100); };
   // 안전상비약(J.otcMed): 24시간 편의점만, 만 12세 미만 안 됨
   const otcOk = (name, id) => { const O = J.otcMed; if (!O?.names.includes(name)) return true; const a = +g.npc?.()?.life?.n?.age, s = hoursFor('conv', J, Date.now(), id); return !(a >= 0 && a < O.minAge) && (s === undefined || !!s && s[0] === 0 && s[1] >= 24); }; // 표에 시간이 없으면 24시간 편의점
-  const buy = (k, icon, id = '') => (J.menu[k] || []).filter(([name]) => inSeason(name) && wxOk(name) && noDrink(name) && checkOk(name) && otcOk(name, id)).map(([name, n0, fx]) => [name, svcWon(k, agePrice(name, dayPrice(name, n0))), fx]).map(([name, n, fx]) => [name, n, () => pay(n, fmt(T.paid, { i: icon, name, n: n.toLocaleString() })).then(ok => {
+  const buy = (k, icon, id = '', kind = k, shopName) => (J.menu[k] || []).filter(([name]) => inSeason(name) && wxOk(name) && noDrink(name) && checkOk(name) && otcOk(name, id)).map(([name, n0, fx]) => [name, svcWon(k, agePrice(name, dayPrice(name, n0))), fx]).map(([name, n, fx]) => [name, n, () => pay(n, fmt(T.paid, { i: icon, name, n: n.toLocaleString() }), null, [kind, [name], shopName]).then(ok => {
     if (ok) { checkDone(name); drank(name); }
     if (ok && fx) setTimeout(() => effect(fx, icon), 1500);
     return ok;
@@ -321,10 +332,20 @@ export async function createCityInteract(g) {
   // 음주단속 검문(traffic-ext/roadworks.js)이 묻는다: 마신 뒤 J.dui.ms 안인가
   if (globalThis.__game) globalThis.__game.drankRecent = () => !!drankAt && Date.now() - drankAt < (J.dui?.ms ?? 3e5);
   function orderSeat(n, pr, c) {
-    const r = inside; if (!r || !seatAt) return;
+    const r = inside; if (!r || !seatAt || r.paying) return;
     drank(n); r.tab.push([n, pr]); sfx('tap'); g.toast(fmt(T.ordered, { s: n }));
-    const o = r.room.group.position, sx = seatAt.x - o.x, sz = seatAt.z - o.z, done = () => { if (inside === r) effect('eat', c.icon); };
+    const o = r.room.group.position, sx = seatAt.x - o.x, sz = seatAt.z - o.z, done = () => { if (inside === r) effect('eat', c.icon, n); };
     if (!r.people?.orderFor?.(sx, sz, done)) setTimeout(done, 9000);
+  }
+  // 지갑을 기다리는 사이에 퇴장해도 같은 장부는 한 번만 결제한다.
+  function settle(r) {
+    if (r.paying) return r.paying;
+    const w = r.tab.reduce((a, b) => a + b[1], 0);
+    const receipt = [r.c.sk, r.tab.map(t => t[0]), r.c.name];
+    return r.paying = pay(w, fmt(T.tabPaid, { w: won(w) }), null, receipt).then(ok => {
+      if (ok) { r.tab.length = 0; if (inside === r) r.people?.thank?.(); }
+      return ok;
+    }).finally(() => { r.paying = null; });
   }
   // 혼자 사는 시민의 일과 묶음은 자정에 바뀐다. 멀티나 고정 시각에서는
   // 현실의 한국 날짜를 쓰고, 창을 다시 열어도 오늘 일한 시민을 기억한다.
@@ -382,7 +403,7 @@ export async function createCityInteract(g) {
     const fw = fx === 'fuel' && Number.isFinite(track) ? track : J.menu.fuel[0][1]; // 가득 넣기는 낸 값(track), 아니면 메뉴 5만 원
     const say = fx === 'fuel' ? fmt(I?.tr?.(fT) ?? fT, { k: fkn, l: (fw / fp).toFixed(1), p: fp.toLocaleString(), r: I?.on ? I.en(fr) : fr }) : T[fx]; // 주유: 산 금액 / 시도 휘발유 평균값 = 넣은 리터
     dispatchEvent(new CustomEvent('koop:act', { detail: { fx, icon, k: (inside?.c || cur)?.sk } })); // 나의 생활(public/life) 욕구, 기분
-    if ((fx === 'eat' || fx === 'boost') && inside && seatAt) { const o = inside.room.group.position; inside.room.serve?.(seatAt.x - o.x, seatAt.z - o.z, seatAt.yaw - (J.seatYaw ?? 0)); }
+    if ((fx === 'eat' || fx === 'boost') && inside && seatAt) { const o = inside.room.group.position; inside.room.serve?.(seatAt.x - o.x, seatAt.z - o.z, seatAt.yaw - (J.seatYaw ?? 0), track); }
     if (fx === 'game' && inside && seatAt) pop('🎮');
     if (fx === 'eat' || fx === 'heal' || fx === 'wash' || fx === 'gift') { pop(fx === 'eat' ? icon : fx === 'heal' ? '💚' : fx === 'wash' ? '✨' : '💐'); g.toast(say); return; }
     if (fx === 'boost' || fx === 'fit') { boostT = 120; st.walkMul = 1.3; pop('⚡'); g.toast(fx === 'fit' ? say : T.boost); return; }
@@ -571,16 +592,25 @@ export async function createCityInteract(g) {
       if (c.inRoom && k === 'kara') return songMenu();
       if (k === 'info') { placeInfo(link, '🏬 ' + c.name); return show('🏬 ' + c.name, J.cat[c.cat] || '', [], link); }
       if (!isOpen(k, c)) { const ok = J.open[subKind(k, J, c.name)] || J.open[k], s = hoursFor(k, acadJ(k), Date.now(), c.name + '@' + Math.round(c.x) + ',' + Math.round(c.z)), lb = lunchOf(k, Date.now(), c.name + '@' + Math.round(c.x) + ',' + Math.round(c.z)), hn = hourNow(); if (s && lb && hn >= lb[0] && hn < lb[1] && hn >= s[0] && hn < s[1]) return show(c.icon + ' ' + c.name, fmt(LUNCH[k] ? T.closedLunch : T.closedBreak, { a: lb[0], b: lb[1] }), [], link); return show(c.icon + ' ' + c.name, s === null && martOff(subKind(k, J, c.name)) ? fmt(T.closedMart, { a: ok[0], b: ok[1] % 24 }) : s === null && weeklyOff(k, c.name + '@' + Math.round(c.x) + ',' + Math.round(c.z)) ? fmt(T.closedWeekly, { a: ok[0], b: ok[1] % 24 }) : s === null ? fmt(T.closedDay, { a: ok[0], b: ok[1] % 24 }) : fmt(T.closed, { a: s[0], b: s[1] % 24 }), [], link); }
-      // 식당은 가게마다 메뉴가 달라서 지어낸 메뉴 대신 '밥 먹기' 하나만 (실제 메뉴는 가게 정보 창)
       const meal0 = J.meal[k], E = window.__game?.econ, ec = E?.shopLine?.(c); // 경제 시뮬레이션: 외식 물가 지수와 가게 추정치
       // 식당 안: 자리에 앉아 메뉴판에서 고르면 홀 직원이 주문을 받고 음식을 가져온다. 돈은 다 먹고 계산대에서 (한국 식당 대부분이 후불)
-      const mk = MEAL_BY[regionSido(st.pos)] ?? 1, mealWon = n => mk === 1 ? n : Math.max(500, Math.round(n * mk / 100) * 100); // 지방 외식 물가 (추정)
-      const tab = inside?.tab, board = J.board?.[k] && J.board[k].map(([n, pr, ...r]) => [n, mealWon(pr), ...r]);
-      if (c.inRoom && meal0 && board && seatAt && inside) return show(c.icon + ' ' + c.name, [mk === 1 ? T.boardSub : T.boardSubKr, ...(tab.length ? [fmt(T.tabNow, { n: tab.length, w: won(tab.reduce((a, b) => a + b[1], 0)) })] : [])],
-        board.filter(([n]) => noDrink(n) && inSeason(n)).map(([n, pr]) => [n, pr, () => { orderSeat(n, pr, c); return true; }]), link);
-      if (c.inRoom && tab?.length) { const w = tab.reduce((a, b) => a + b[1], 0); return show(c.icon + ' ' + c.name, tab.map(t => t[0] + ' ' + won(t[1])), [[fmt(T.tabPay, { n: tab.length }), w, () => pay(w, fmt(T.tabPaid, { w: won(w) })).then(ok => { if (ok) { tab.length = 0; inside.people?.thank?.(); } return ok; })]], link); }
-      const meal = meal0 && [meal0[0], mealWon(Math.round(meal0[1] * (E?.px?.('FOOD') || 1) / 100) * 100)];
-      if (meal) return show(c.icon + ' ' + c.name, T.mealSub + (ec ? ', ' + ec : ''), [[meal[0], meal[1], () => pay(meal[1], fmt(T.paid, { i: c.icon, name: c.name, n: meal[1].toLocaleString() })).then(ok => { if (ok) setTimeout(() => effect('eat', c.icon), 1500); return ok; })]], link);
+      const tab = inside?.tab, { mk, items, specialty } = meal0 ? menuAt(c) : {};
+      if (c.inRoom && items && seatAt && inside) return show(c.icon + ' ' + c.name, [mk === 1 ? T.boardSub : T.boardSubKr, ...(tab.length ? [fmt(T.tabNow, { n: tab.length, w: won(tab.reduce((a, b) => a + b[1], 0)) })] : [])],
+        items.map(([n, pr]) => [n, pr, () => { orderSeat(n, pr, c); return true; }]), link);
+      if (c.inRoom && tab?.length) {
+        const r = inside, w = tab.reduce((a, b) => a + b[1], 0);
+        return show(c.icon + ' ' + c.name, tab.map(t => t[0] + ' ' + won(t[1])),
+          [[fmt(T.tabPay, { n: tab.length }), w, () => inside !== r || !tab.length || settle(r)]], link);
+      }
+      if (meal0) {
+        // 전문점의 계산대에서도 같은 메뉴를 고른다. 업종만 아는 가게는 기존 외식 지수로 한 끼를 어림한다.
+        const rows = specialty ? items : [[meal0[0], mealPrice(Math.round(meal0[1] * (E?.px?.('FOOD') || 1) / 100) * 100, mk)]];
+        return show(c.icon + ' ' + c.name, [T.mealSub, ...(ec ? [ec] : [])], rows.map(([n, pr]) => [n, pr, () =>
+          pay(pr, fmt(T.paid, { i: c.icon, name: c.name, n: pr.toLocaleString() }), null, [k, [n], c.name]).then(ok => {
+            if (ok) { drank(n); setTimeout(() => effect('eat', c.icon, n), 1500); }
+            return ok;
+          })]), link);
+      }
       // 학원, 교습소: 수강 상담 (2025 초중고 사교육비 조사, 교육부와 국가데이터처 2026-03-12: 참여 학생 월평균 초 51.2만, 중 63.2만, 고 79.3만 원)
       // 태권도, 합기도 같은 도장도 같은 상담 (수강료는 추정)
       if (k === 'lotto') return lottoShop(c, link);
@@ -591,7 +621,7 @@ export async function createCityInteract(g) {
       if (k === 'acad' || k === 'dojo' || k === 'travel' || k === 'pcfix' || k === 'interior' || k === 'furn' || k === 'elec' || k === 'counsel' || k === 'aid' || k === 'rentcar') return show(c.icon + ' ' + c.name, '', [[T[k + 'Ask'], null, () => { g.toast(T[k + 'Cost']); return true; }]], link);
       // 부동산: 원룸 월세 시세 (J.rentRef 서울 평균 x 그 지역 집값 비 rentIdx, 모형 추정)
       if (k === 'realty') { const sd = regionSido(st.pos), R = J.rentRef, ri = sd ? RENT_BY[sd] ?? .65 : R.gangnamGu.includes(g.guAt(c.x, c.z)) ? REGIONS.gangnam.rentIdx : REGIONS.seoul.rentIdx; return show(c.icon + ' ' + c.name, '', [[T.realtyAsk, null, () => { g.toast(fmt(T.realtyRent, { v: Math.round(R.seoulMan * ri) })); return true; }], [T.realtyTipAsk, null, () => { g.toast(T.realtyTip); return true; }]], link); }
-      const mk2 = subKind(k, J, c.name), rows = k === 'bank' && !J.menu[mk2] ? [atm()] : buy(J.menu[mk2] ? mk2 : J.menu[k] ? k : 'conv', c.icon, c.name + '@' + Math.round(c.x) + ',' + Math.round(c.z)); // 우체국(post): 2026-07-01 우편요금 인상 뒤 창구 값과 ATM
+      const mk2 = subKind(k, J, c.name), rows = k === 'bank' && !J.menu[mk2] ? [atm()] : buy(J.menu[mk2] ? mk2 : J.menu[k] ? k : 'conv', c.icon, c.name + '@' + Math.round(c.x) + ',' + Math.round(c.z), k, c.name); // 우체국(post): 2026-07-01 우편요금 인상 뒤 창구 값과 ATM
       if (mk2 === 'post') rows.push(atm()); // 같은 간판 분류 안에서도 메뉴가 다른 곳(한의원, 치과)
       if (k === 'hosp' && mk2 === 'hosp') rows.push([T.hospAsk, null, () => { g.toast(T.hospTip); return true; }]); // 달빛어린이병원, 119 병원 안내, 경증 응급실 90 %
       if (k === 'hosp' && (mk2 === 'hosp' || mk2 === 'er') && fluOn()) rows.push([T.fluAsk, null, () => { g.toast(T.fluTip); return true; }]); // 인플루엔자 유행주의보 기간(J.flu, 질병관리청)
@@ -607,7 +637,7 @@ export async function createCityInteract(g) {
       if (k === 'car') rows.push([T.carAsk, null, () => { g.toast(T.carTip); return true; }]); // 자동차관리법 정기검사(비사업용 승용 4년 뒤 2년마다, 지연 과태료 4만 원부터)
       if (k === 'cycle') rows.push([T.cycleAsk, null, () => { g.toast(T.cycleTip); return true; }]); // 도로교통법: 자전거 안전모(2018, 벌칙 없음), 개인형 이동장치 면허와 안전모(2021-05)
       if (k === 'mobile') rows.push([T.mobileAsk, null, () => { g.toast(T.mobileTip); return true; }]); // 단말기유통법 폐지(2025-07-22) 뒤 지원금과 선택약정 25 %
-      if (c.inRoom && basket.length) { const w = basket.reduce((a, b) => a + b[1], 0), n = basket.length; rows.unshift([fmt(T.basketPay, { n }), w, () => pay(w, fmt(T.basketPaid, { n, w: w.toLocaleString() })).then(ok => { if (ok) { basket = []; setTimeout(() => effect('eat', c.icon), 1500); } return ok; })]); }
+      if (c.inRoom && basket.length) { const w = basket.reduce((a, b) => a + b[1], 0), n = basket.length; rows.unshift([fmt(T.basketPay, { n }), w, () => pay(w, fmt(T.basketPaid, { n, w: w.toLocaleString() }), null, [k, basket.map(t => t[0]), c.name]).then(ok => { if (ok) { basket = []; setTimeout(() => effect('eat', c.icon), 1500); } return ok; })]); }
       if (k === 'conv') rows.push(atm(), ['💳 ' + T.charge, null, async () => { g.toast(fmt(T.chargeMsg, { n: balance(await g.quests()).toLocaleString() })); }]);
       return show(c.icon + ' ' + c.name, (J.cat[c.cat] || '') + (ec ? ', ' + ec : ''), rows, link);
     },
@@ -628,7 +658,7 @@ export async function createCityInteract(g) {
       }
       if (c.sk === 'ticket') { sfx('tap'); return g.toast(fmt(T.ticketMsg, { n: 100 + Math.floor(Math.random() * 300), w: 1 + Math.floor(Math.random() * 6) })); }
       if (c.sk === 'water') { // 편의점 온수기,전자레인지: 사서 물 붓고(전자레인지 돌리고) 잠깐 기다렸다 먹기
-        return show(c.icon + ' ' + T.sp_water, T.waterSub, J.waterMenu.map(([name, n, wait, icon, sn]) => [name, n, () => pay(n, '').then(ok => {
+        return show(c.icon + ' ' + T.sp_water, T.waterSub, J.waterMenu.map(([name, n, wait, icon, sn]) => [name, n, () => pay(n, '', null, ['conv', [sn]]).then(ok => {
           if (ok) { sfx('tap'); g.toast(fmt(T.waterWait, { s: sn })); setTimeout(() => { sfx('chime'); g.toast(fmt(T.waterReady, { s: sn })); ramen = icon; }, wait * 1000); }
           return ok;
         })]));
@@ -774,7 +804,7 @@ export async function createCityInteract(g) {
     // 손님과 직원은 거리 시민 모델이 준비됐으면 실제 시민으로(shop-people.js), 아니면 예전 간단한 인형으로
     const N = g.npc?.(), real = !!(N?.meshes?.length && N.pool), lowDev = /[?&]lowspec=1/.test(location.search) || !!globalThis.matchMedia?.('(pointer: coarse)').matches;
     const [mod, spm] = await Promise.all([roomMod ||= import(new URL('interact/interiors.js', D.baseURI).href), real ? (peopleMod ||= import(new URL('interact/shop-people.js', D.baseURI).href)).catch(() => null) : null, new Promise(r => setTimeout(r, 450))]);
-    const THREE = g.THREE, kind = J.rooms[c.sk], room = mod.buildInterior(THREE, kind, c.name, J.menu[kind], c.sk, { low: lowDev, real: real && !!spm, board: (J.board?.[c.sk] || J.board?.food || []).map(r => [r[0], r[1]]) });
+    const THREE = g.THREE, kind = J.rooms[c.sk], room = mod.buildInterior(THREE, kind, c.name, J.menu[kind], c.sk, { low: lowDev, real: real && !!spm, board: kind === 'rest' ? menuAt(c).items : undefined });
     const p = st.pos, ent = { x: p.x, y: p.y, z: p.z }, ox = p.x - room.door[0], oz = p.z - room.door[1];
     let y = -Infinity; for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, 0]]) y = Math.max(y, g.heightAt(ox + a * room.W / 2, oz + b * room.D / 2));
     // 실내는 따로 만든 장면에 자기 조명으로 그린다. 바깥 장면의 해, 밤 조명, 환경맵에 기대면 폰(iOS)에서 바닥과 천장이 까맣게 나온 적이 있다
@@ -863,7 +893,7 @@ export async function createCityInteract(g) {
     if (inside.room.kind === 'kara') { stopSong?.(); close(); }
     const r = inside; inside = null; seatAt = null; control.focusY = undefined; r.out(); D.body.classList.remove('ci-inside');
     // 계산 안 하고 나가면 문 앞에서 계산한 것으로 (먹튀는 두지 않는다). 돈이 모자라면 다음에 달라는 말
-    const owe = r.tab.reduce((a, b) => a + b[1], 0); if (owe) pay(owe, fmt(T.tabPaid, { w: won(owe) })).then(ok => { if (!ok) g.toast(T.tabShort); });
+    if (r.tab.length) settle(r).then(ok => { if (!ok) g.toast(T.tabShort); });
     if (basket.length) { basket = []; setTimeout(() => g.toast(T.basketDrop), 900); }
     ramen = null;
     fade.classList.add('on'); setTimeout(() => fade.classList.remove('on'), 350); sfx('door');

@@ -1,18 +1,23 @@
-import { bondStatus } from './bond-greeting.js';
+import { answeredPlan, bondStatus, walkInvitation, seoulDay as day } from './bond-greeting.js';
 import { canStop } from './citizen-ties.js';
 
 // A local encounter. Both functions take the current body's bounded memory
 // book and an explicit clock. Only synthetic IDs and game choices persist.
-const DAY = 86400000, day = at => Math.floor((at + 9 * 3600000) / DAY);
+const DAY = 86400000;
 const valid = s => typeof s === 'string' && s.length > 0 && s.length <= 128;
 const time = at => Number.isSafeInteger(at) && at > 0;
 const score = n => Number.isInteger(n) && n >= 0 && n <= 6 ? n : 0;
+// Older saves had no decision timestamp. A non-friend at full trust with
+// no open question has already chosen to keep things as they are.
+const deferred = b => !b.friends && !b.ask &&
+  (time(b.laterAt) ? b.laterAt : b.trust === 6 && time(b.at) && b.at);
 const labels = {
   listen:'오늘 어땠어요?', quiet:'말없이 곁에 있기', cheer:'힘껏 응원하기', joke:'같이 웃기',
   tease:'짓궂게 놀리기', apology:'제 말이 지나쳤어요', space:'시간을 드릴게요',
   invite:'안부 잇기 제안', pass:'안부 이어 주기', keep:'답이 왔어요!', decline:'약속 취소하기',
   support:'오늘은 제 얘기 좀 할게요', askQuiet:'곁에 있어 줘요', askCheer:'응원이 필요해요', askJoke:'웃겨 주세요',
   find:'지도에 표시', note:'안부 쪽지 남기기', accept:'친구가 될래요', later:'지금처럼 지내요', check:'안부 잇기 확인',
+  befriend:'저도 친구가 되고 싶어요',
 };
 const support = {
   askQuiet:'여기 있을게요. 무슨 일인지 말하지 않아도 돼요.',
@@ -63,8 +68,7 @@ function relay(book, place, at) {
     if (!active(plan,at) || plan.place !== place) continue;
     for (const other in book) {
       const r = book[other]?.bond?.receipt;
-      if (other !== from && r?.from === from && r.place === place && r.ref === plan.at && time(r.at) && r.at >= plan.at && r.at <= at &&
-          Object.hasOwn(delivered,r.kind)) return {from,ref:plan.at,kind:r.kind,other};
+      if (other !== from && r?.from === from && answeredPlan(r,plan,place,at)) return {from,ref:plan.at,kind:r.kind,other};
     }
     return {from,ref:plan.at};
   }
@@ -115,6 +119,8 @@ export function bondMenu(book, c) {
     if (link && !link.kind && link.from !== c.id && !active(b.receipt,c.at)) actions.push('pass');
     if (friend) actions.push('support');
     if (!done) actions.push('listen');
+    const since = deferred(b);
+    if (since && b.trust === 6 && day(since) < day(c.at)) actions.push('befriend');
     if (!link && b.trust >= 2 && !(today && b.invited)) actions.push('invite');
     if (!(today && b.teased)) actions.push('tease');
     greeting = link?.other === c.id ? '저도 인사를 보탰다고 전해 주세요.' :
@@ -144,6 +150,8 @@ function advance(old, at, action) {
     invited:today && !!old.invited};
   if (today && old.helped) b.helped = true;
   if (active(old.receipt,at)) b.receipt = old.receipt;
+  const since = deferred(old);
+  if (since && action !== 'befriend') b.laterAt = since;
   return b;
 }
 
@@ -219,21 +227,35 @@ export function bondTurn(book, c, event) {
     note.trust = Math.min(6,note.trust + 1);
     note.status = bondStatus(note,c.at);
     note.invited = true;
-    if (!note.friends && note.trust === 6 && source.trust < 6) note.ask = true;
+    if (!note.friends && !note.laterAt && note.trust === 6 && source.trust < 6) note.ask = true;
     return {from,note,line:'안부 쪽지를 남겼어요. 다음에 만나면 반갑게 인사해요.'};
   } else if (action === 'keep') {
     line = delivered[view.link.kind];
     b.trust += 2;
     b.invited = true;
     affinity = .08;
-  } else if (action === 'accept') {
+  } else if (action === 'accept' || action === 'befriend') {
     b.friends = true;
-    line = '그럼 오늘부터 친구예요! 다음에는 제가 먼저 반길게요.';
+    line = action === 'befriend' ? '저도 좋아요! 다음에 만나면 같이 걸어요.' :
+      '그럼 오늘부터 친구예요! 다음에는 제가 먼저 반길게요.';
   } else if (action === 'later') {
+    b.laterAt = c.at;
     line = '물론이죠. 지금처럼 편하게 지내요.';
   }
   b.trust = Math.max(0,Math.min(6,b.trust));
   b.status ||= bondStatus(b,c.at);
-  if (!b.friends && b.trust === 6 && old.trust < 6) b.ask = true;
+  if (!b.friends && !b.laterAt && b.trust === 6 && old.trust < 6) b.ask = true;
+  // Keep one walk through intervening small talk. A fresh request replaces
+  // it. A refusal, broken trust or expiry must never revive it on reload.
+  if (walkInvitation(b)) b.walk = {kind:action,at:c.at,place:c.place};
+  else if (!old.greeted && !b.plan && b.status !== 'hurt' && b.status !== 'cooling' &&
+           action !== 'decline' && action !== 'later' && (old.walked || walkInvitation(old))) {
+    const w = old.walk || {kind:old.last,at:old.at,place:old.place};
+    if (valid(w.place) && time(w.at) && c.at >= w.at && c.at - w.at < 7*DAY) {
+      b.walk = w;
+      if (old.saidHi) b.saidHi = true;
+      if (old.walked) b.walked = true;
+    }
+  }
   return {bond:b,line,affinity,received:Object.hasOwn(support,action)};
 }

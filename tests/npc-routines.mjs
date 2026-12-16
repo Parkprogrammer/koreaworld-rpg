@@ -71,6 +71,39 @@ assert.ok(T.t0.L1[T.ab.dog_walk].some(l => dog.reply.startsWith(fmtTpl(l, []).sl
 
 const met = await bridge.generateDialogue({ npc: c0, interlocutor: ir, worldCtx: { met: true, lt: '길 좀 알려주세요' }, memories: [], userUtterance: '안녕하세요', rng: () => .1 });
 assert.ok(met.reply.includes('길 좀 알려주세요'), met.reply);
+// 4b. The shelter can be across town. A greeting must not present it as
+// today's street, and a favourite walking area is not a turn instruction.
+{
+  const walker = C.find(c => c.uuid === '042ad273b6ee446287ad8ecc7cf8c267');
+  const guest = C.find(c => c.uuid === '04808080b5b845d58b0fad229e24916c');
+  assert.equal(walker.anchors.leisure.label, '홍대입구');
+  assert.equal(guest.anchors.shelter.label, '구로디지털단지역');
+  for (const [activity, npc, h] of [
+    ['social_chat',guest,13.55], ['park_leisure',walker,17], ['commute_transit',guest,8],
+    ['lunch_local',walker,18], ['rain_shelter',guest,16],
+  ]) {
+    const cell = T.t0.L1[activity === 'rain_shelter' ? 1 : T.ab[activity] ?? 3];
+    for (let i = 0; i < cell.length; i++) {
+      const { reply } = await bridge.generateDialogue({ npc, interlocutor:ir, userUtterance:T.ui.gr,
+        worldCtx:{ activity, todHour:h, placeLabel:'서울대입구역', nearbyLandmark:npc.anchors.shelter.label,
+          weather:activity === 'rain_shelter' ? 'rain' : 'clear' }, rng:() => (i + .5) / cell.length });
+      assert.ok(!reply.includes(npc.anchors.shelter.label), reply);
+      assert.doesNotMatch(reply,/시간\s*시간대|홍대입구이|이 길 따라가면/);
+      if (activity === 'lunch_local') assert.doesNotMatch(reply,/점심/);
+      if (activity === 'rain_shelter') assert.match(reply,/비|빗/);
+    }
+  }
+  const tip = await bridge.generateDialogue({npc:walker,interlocutor:ir,userUtterance:'산책할 곳 추천해 주세요',
+    worldCtx:{activity:'park_leisure',todHour:17},rng:()=>.2});
+  assert.match(tip.reply,/홍대입구/);
+  const en = J('public/i18n/en.json'), fields = t => (t.match(/\{\w+\}/g) || []).sort();
+  const scripts = [...Object.values(T.t0).flat(2), ...['p','c'].flatMap(k => Object.values(T.ci[k]).flat())];
+  for (const ko of scripts) {
+    assert.ok(en[ko]?.trim(), ko);
+    assert.deepEqual(fields(en[ko]),fields(ko),ko);
+  }
+}
+
 // 5. tier3: 브라우저 모델(fetchFn)이 준비되면 그 답을 쓰고, 실패하면 미리 써둔 대사로 돌아간다.
 const fake = async (_u, init) => {
   const b = JSON.parse(init.body); assert.equal(b.messages[0].role, 'system'); assert.ok(/오늘 일과: 08:30 일과/.test(b.messages[0].content) && /대화 상대: 종로구에 사는/.test(b.messages[0].content), 'plan-aware prompt'); assert.ok(b.messages[1].content.includes('길 좀'));
@@ -186,6 +219,17 @@ assert.match(fs.readFileSync('public/npc/npc-ui.js', 'utf8'), /function liveAs\(
     um.getMatrixAt(0,matrix);
     const held = walkers[0].soloCanopy;
     assert.ok(held && Math.hypot(held.x-matrix.elements[12],held.y-matrix.elements[13],held.z-matrix.elements[14]) < 1e-5);
+    const first = walkers[0], top = held.y;
+    Object.assign(first, { sit: true, st: { seatHeight:.462 }, fadeMode:1, fadeWeight:.5 });
+    pl.props([first],true);
+    const mid = first.soloCanopy.y;
+    first.fadeMode = null;
+    pl.props([first],true);
+    const seated = first.soloCanopy.y;
+    assert.ok(seated < mid && mid < top && Math.abs((seated+top)/2-mid)<1e-6, 'umbrella follows the descent');
+    first.hM = 1.32;
+    pl.props([first],true);
+    assert.ok(first.soloCanopy.y-.77 > .462+.1, 'the short rig can reach the seated handle above its knees');
     pl.props(walkers,false);
     assert.ok(!walkers.some(a=>a.soloCanopy), 'release a dry crowd');
   }
@@ -261,7 +305,16 @@ assert.match(fs.readFileSync('public/npc/npc-ui.js', 'utf8'), /function liveAs\(
     day = new Date(2026, 11, 30); assert.ok(sa().length, 'still on Dec 30'); day = new Date(2027, 0, 2); assert.ok(!sa().length, 'none in January'); day = new Date(2026, 11, 10);
   }
   pl.props([{ x: 0, y: 0, z: 0, yaw: 0, hM: 1.7, activity: 'park_leisure', npc: { uuid: 'a' } }], false); assert.ok(um.count === 0 && !dg.visible); pl.dispose();
+  const bench = objs['park-bench-lamp'];
+  bench.visible = false;
+  bench.streetBatch = { visible: false };
+  assert.equal(pl.seat({ x: 5.5, z: 0, activity: 'park_leisure' }), 0, 'hidden bench is not offered');
+  bench.streetBatch.visible = true;
+  bench.instanceMatrix.array[16 + 5] = 1.125;
+  bench.instanceMatrix.array[16 + 13] = 37;
   const st = pl.seat({ x: 5.5, z: 0, activity: 'park_leisure' }); assert.ok(st && st.k === 'park-bench-lamp1' && !pl.seat({ x: 0, z: 0, activity: 'exercise_run' }), 'nearest bench for resting citizens');
+  assert.equal(st.seatHeight, .462 * 1.125, 'batched seat height respects instance scale');
+  assert.equal(st.y, 37, 'bench base stays at the street elevation');
   assert.ok(pl.seat({ x: 5.5, z: 0, activity: 'park_leisure' }).k !== st.k, 'one citizen per bench'); pl.free(st.k);
   assert.ok(xs.every(x => AR.includes(x.a) && Number.isFinite(x.x + x.z + x.y)) && pl.ex(0, 0, 12, true).every(x => !x.i.startsWith('cc:')), 'no park circles in rain');
 }

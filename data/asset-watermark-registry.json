@@ -4,8 +4,8 @@
   "repo": "https://github.com/yj-yu/koreaworld-rpg",
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
-  "totalAssets": 1661,
-  "layer2Assets": 1556,
+  "totalAssets": 1664,
+  "layer2Assets": 1559,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -29947,6 +29947,51 @@
       "matchRate": 1,
       "zScore": 8.9443,
       "tris": 70
+    },
+    {
+      "path": "models/plates-counter.glb",
+      "watermarkId": "models/plates-counter.glb",
+      "sha256": "4793923c350600aa57f9e977666711d70ac8dcd1845c9adb4ccfaf2299279e36",
+      "bytes": 17744,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 0.00001,
+      "geomMask": 0,
+      "geomBits": 644,
+      "matchedBits": 644,
+      "matchRate": 1,
+      "zScore": 25.3772,
+      "tris": 813
+    },
+    {
+      "path": "models/plates-grill.glb",
+      "watermarkId": "models/plates-grill.glb",
+      "sha256": "5c5e623c3b6dd0e949c610df7d53d7dcb8b0b1aac1f26e33161a050ffac00173",
+      "bytes": 18452,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 0.00001,
+      "geomMask": 0,
+      "geomBits": 700,
+      "matchedBits": 700,
+      "matchRate": 1,
+      "zScore": 26.4575,
+      "tris": 803
+    },
+    {
+      "path": "models/plates-special.glb",
+      "watermarkId": "models/plates-special.glb",
+      "sha256": "498e1448c2fb2f6f1dc7b3770e6e50beb6b75a1b6a241e33b37950a65cd51d00",
+      "bytes": 17008,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 0.00001,
+      "geomMask": 0,
+      "geomBits": 605,
+      "matchedBits": 605,
+      "matchRate": 1,
+      "zScore": 24.5967,
+      "tris": 816
     },
     {
       "path": "models/plaza-fountain-rect.glb",

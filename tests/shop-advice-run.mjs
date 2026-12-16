@@ -22,10 +22,65 @@ const toasts = [], wallet = { stats: () => ({ won: 1e5 }), addWon() {} };
 let gu = '마포구';
 let worker = null;
 let wxNow = { mode: 'clear' };
-const openPanel = () => createCityInteract({ THREE, st, keys: new Set(), camera: new THREE.PerspectiveCamera(), scene: new THREE.Scene(), velVec: new THREE.Vector3(), getPerson: () => new THREE.Group(), heightAt: () => 0, env: { tod: 'noon' }, npc: () => worker, toast: t => toasts.push(t), toLL: () => [37.5, 127], guAt: () => gu, quests: async () => wallet, traffic: () => ({ agents: [] }), streamer: { nearestRoad: () => null }, subway: () => ({ toggleModal() {} }), weather: () => wxNow });
-const ci = await openPanel();
+const openPanel = (sido = null, keys = new Set()) => createCityInteract({ THREE, st, keys, camera: new THREE.PerspectiveCamera(), scene: new THREE.Scene(), velVec: new THREE.Vector3(), getPerson: () => new THREE.Group(), heightAt: () => 0, env: { tod: 'noon' }, npc: () => worker, toast: t => toasts.push(t), toLL: () => [37.5, 127], guAt: () => gu, quests: async () => wallet, traffic: () => ({ agents: [], regional: !!sido }), streamer: { nearestRoad: () => null, korea: { detectRegion: () => ({ sido }) } }, subway: () => ({ toggleModal() {} }), weather: () => wxNow });
+const keys = new Set(), ci = await openPanel(null, keys);
 const all = (cls, el = D.body) => el.children.flatMap(e => e.className === cls ? [e] : all(cls, e));
 const press = async c => { await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, ...c }); const rows = all('ci-row'); assert.ok(rows.length, 'rows ' + c.name); await rows[0].onclick(); return toasts.at(-1); };
+// 실제 계산대 카드와 결제 금액. 지갑 한 번으로 같은 업종의 가게를 바꿔도 메뉴와 값이 남지 않는다.
+{
+  const regional = await openPanel('전북'), prior = wallet.addWon;
+  const paid = [], receipts = [];
+  worker = { life: { n: { age: 28 }, manual: (...args) => receipts.push(args) } };
+  wallet.addWon = n => paid.push(n);
+  for (const [shop, name, dish, price] of [[ci, '와플샵', '사과잼 와플', 3200], [ci, '장수왕만두', '고기만두', 5500],
+    [regional, '장수왕만두', '고기만두', 4800], [ci, '은행골', '모둠초밥', 14000], [ci, '동네식당', J.meal.food[0], J.meal.food[1]]]) {
+    await shop.run({ kind: 'shop', sk: 'food', name, x: 0, z: 0, cat: 0, icon: '🍚', inRoom: true });
+    const row = all('ci-row')[0];
+    assert.equal(row.children[0].textContent, dish);
+    assert.equal(row.children[1].textContent, price.toLocaleString() + '원');
+    assert.ok(all('ci-sub').some(el => el.textContent.includes('추정')));
+    await Promise.all([row.onclick(), row.onclick()]);
+    assert.deepEqual(paid.splice(0), [-price]);
+    assert.deepEqual(receipts.splice(0), [['food', [dish], name]]);
+  }
+  // 앉아서 주문한 뒤 계산대에 들르지 않고 퇴장해도 지갑과 시민 기억에 같은 상호가 남는다.
+  const saved = { now: Date.now, timer: setTimeout, create: D.createElement }, store = new Map();
+  const context = new Proxy({ measureText: () => ({ width: 20 }) }, { get: (o,k) => o[k] ?? (() => {}) });
+  D.createElement = () => Object.assign(element(), { getContext: () => context });
+  globalThis.localStorage = { getItem: k => store.get(k), setItem: (k,v) => store.set(k,v) };
+  globalThis.ResizeObserver = class { observe() {} };
+  globalThis.getComputedStyle = () => ({ getPropertyValue: () => '' });
+  globalThis.setTimeout = f => queueMicrotask(f);
+  Date.now = () => Date.UTC(2026,11,16,5);
+  const c = { kind: 'shop', sk: 'food', name: '와플샵', x: 0, z: 0, cat: 0, icon: '🍚' };
+  const { recentSpend } = await import('../public/lib/spend-log.js');
+  for (const counter of [false, true]) {
+    await ci.run(c);
+    assert.ok(ci.inside);
+    ci.run({ kind: 'seat', x: -.35, z: -2.75, yaw: Math.PI, y: 0, seatHeight: .47 });
+    await ci.run({ ...c, inRoom: true });
+    const order = all('ci-row')[1];
+    assert.equal(order.children[0].textContent, '생크림 와플');
+    await order.onclick();
+    assert.equal(paid.length, 0);
+    let pending;
+    if (counter) {
+      keys.add('KeyW'); st.seat(1 / 60); keys.clear();
+      await ci.run({ ...c, inRoom: true });
+      pending = all('ci-row')[0].onclick();
+    }
+    ci.exitRoom(); ci.exitRoom();
+    await pending;
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(paid.splice(0), [-3800]);
+    assert.deepEqual(receipts.splice(0), [['food', ['생크림 와플'], c.name]]);
+    assert.deepEqual(recentSpend().map(r => r.slice(2)), [[c.name, 3800]]);
+    store.clear();
+  }
+  Date.now = saved.now; globalThis.setTimeout = saved.timer; D.createElement = saved.create;
+  delete globalThis.ResizeObserver; delete globalThis.getComputedStyle; delete globalThis.localStorage;
+  wallet.addWon = prior; worker = null;
+}
 assert.match(await press({ sk: 'realty', name: '신촌부동산', cat: 4, icon: '🏠' }), /약 64만 원/);
 gu = '강남구'; assert.match(await press({ sk: 'realty', name: '역삼부동산', cat: 4, icon: '🏠' }), /약 93만 원/);
 await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, sk: 'realty', name: '역삼부동산', cat: 4, icon: '🏠' }); await all('ci-row')[1].onclick(); assert.equal(toasts.at(-1), J.t.realtyTip); // 계약 전 확인(등기부, 반환보증, 전입신고)

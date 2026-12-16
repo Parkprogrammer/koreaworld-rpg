@@ -73,6 +73,14 @@ Everything else under `public/models/` (including `public/models/heroes/` and `p
 | Campus plaza | `public/zones/snu-gate-plaza.glb` | OSM | The floor inlay uses the Seoul National University emblem (`data/zone-src/snu_seal.webp`, from the university's public UI download, used with the university's knowledge for this depiction). It is not covered by the MIT or CC-BY-SA-4.0 license and must not be reused elsewhere |
 | SNU Gwanak detailed buildings | `public/zones/snu-buildings.glb` | `yj-yu/gwanak-rpg` (`campus.json`, MIT), baked by `scripts/bake-snu-buildings.py` | Procedural geometry and canvas textures for 13 dongs (60, 62, 62-1, 64, 70, 72, 73, 103, 129, 151, 223, 301, 302). Source SHA is recorded in `public/zones/snu.json` and GLB asset extras. Unverified facade details and heights carry estimates from the source generators |
 
+### Restaurant tables / 식당 상차림
+
+`scripts/bake-restaurant-plates.mjs` makes the nine original dishes in
+`public/models/plates-*.glb` and adds their watermarks. Each dish uses vertex colors and one mesh.
+These are examples for the simulation. Menu items, prices and portions can differ from a real shop's.
+
+식당 상차림 아홉 가지는 게임용으로 직접 만든 예시입니다. 메뉴와 가격, 그릇과 양은 실제 가게와 다를 수 있습니다.
+
 ### Seoul streets and campuses / 서울 도심과 대학가
 
 The models and baked maps below are original KO-OP assets (CC BY-SA 4.0).

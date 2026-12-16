@@ -51,8 +51,50 @@ for (const sk of ['food', 'meat', 'cafe', 'kara', 'pc', 'hair', 'conv', 'bank', 
 
 const point = new THREE.Vector3(), inv = new THREE.Matrix4(), dt = 1 / 60;
 const floor = 37.25;
-let maxGap = 0;
-for (const outfit of collection.slice(0, 2)) for (const ht of [-2, 0, 2]) {
+let maxGap = 0, maxSole = 0, maxHand = 0;
+function support(person, height, who, settled) {
+  person.updateMatrixWorld(true);
+  inv.copy(person.matrixWorld).invert();
+  let contact = Infinity, legs;
+  const soles = [Infinity, Infinity];
+  person.traverseVisible(m => {
+    if (!m.isSkinnedMesh) return;
+    // The pleated formal garment is a separate shell in its GLB.
+    if (m.name.endsWith('_Legs') || m.name === 'Cube016_1') legs = m;
+    for (let i = 0; i < m.geometry.attributes.position.count; i++) {
+      m.getVertexPosition(i, point).applyMatrix4(m.matrixWorld).applyMatrix4(inv);
+      if (Math.abs(point.x) < .16 && Math.abs(point.z) < .16) contact = Math.min(contact, point.y);
+      const side = point.x < 0 ? 0 : 1;
+      soles[side] = Math.min(soles[side], point.y);
+    }
+  });
+  if (height <= .47) {
+    for (const y of soles) {
+      assert.ok(Math.abs(y) < .012, who + ' sole above/below ground ' + y);
+      maxSole = Math.max(maxSole, Math.abs(y));
+    }
+  } else assert.ok(soles.every(y => y > .1), who + ' feet naturally dangle on a tall stool');
+  if (!settled) return;
+  // Allow for fabric thickness across the different outfits.
+  const gap = Math.abs(contact - height);
+  assert.ok(gap < .03, who + ' contact ' + contact + ' chair ' + height);
+  maxGap = Math.max(maxGap, gap);
+
+  // Probe the deformed garment directly below the middle finger.
+  // Looking only at wrist height misses hands spread on either side of the lap.
+  assert.ok(legs, who + ' needs a visible lap surface');
+  legs.computeBoundingSphere();
+  for (const side of ['L', 'R']) {
+    person.getObjectByName('Middle2' + side).getWorldPosition(ray.ray.origin);
+    ray.ray.origin.y += .15;
+    const distance = ray.intersectObject(legs, false)[0]?.distance - .15;
+    assert.ok(distance >= 0 && distance < .052, who + ' middle finger joint to thigh ' + side + ' ' + distance);
+    maxHand = Math.max(maxHand, distance);
+  }
+}
+ray.layers.set(0);
+const outfits = [...collection.slice(0, 2), collection.find(p => p.legs === 'f-formal-legs')];
+for (const outfit of outfits) for (const ht of [-2, 0, 2]) {
   assert.ok(await av.apply({ ...outfit, ht }, false));
   assert.equal(av.profile.ht, ht);
   for (const [x, z, yaw, seatHeight] of [seats.food[0], seats.meat[2], seats.cafe[0]]) {
@@ -61,23 +103,11 @@ for (const outfit of collection.slice(0, 2)) for (const ht of [-2, 0, 2]) {
       assert.ok(st.seat(dt));
       av.update(dt, st, {}, velVec);
       city.update(dt);
+      if (i === 5 && seatHeight <= .47) support(person, seatHeight, outfit.body + ' lowering', false);
     }
     assert.equal(person.position.y, floor, 'interaction must not lower the avatar a second time');
     assert.equal(person.rotation.y, yaw);
-    person.updateMatrixWorld(true);
-    inv.copy(person.matrixWorld).invert();
-    let contact = Infinity;
-    person.traverseVisible(m => {
-      if (!m.isSkinnedMesh) return;
-      for (let i = 0; i < m.geometry.attributes.position.count; i++) {
-        m.getVertexPosition(i, point).applyMatrix4(m.matrixWorld).applyMatrix4(inv);
-        if (Math.abs(point.x) < .16 && Math.abs(point.z) < .16) contact = Math.min(contact, point.y);
-      }
-    });
-    // Allow for fabric thickness across the different outfits.
-    const gap = Math.abs(contact - seatHeight);
-    assert.ok(gap < .03, `${outfit.body} ht=${ht}: contact ${contact}, chair ${seatHeight}`);
-    maxGap = Math.max(maxGap, gap);
+    support(person, seatHeight, outfit.body + ' ht=' + ht, true);
     keys.add('KeyW');
     assert.equal(st.seat(dt), false);
     keys.clear();
@@ -85,4 +115,4 @@ for (const outfit of collection.slice(0, 2)) for (const ht of [-2, 0, 2]) {
     assert.ok(person.getObjectByName('UpperLegL').getWorldPosition(point).y > floor + .74, 'stands after walking');
   }
 }
-console.log('Indoor seats', Object.values(seats).flat().length, 'chair surfaces, 18 poses, max gap in metres', maxGap);
+console.log('Indoor seats', Object.values(seats).flat().length, 'chair surfaces, 27 poses, max gaps in metres', { maxGap, maxSole, maxHand });

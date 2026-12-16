@@ -119,11 +119,11 @@ try {
   {
     const at=Date.parse('2026-12-14T12:00:00+09:00'), place='Mapo';
     let journal=citizenMemory(), calls=0;
-    const target='census:'+(id+2);
+    const target='census:'+(id+2), bonds={};
     journal.apply({type:'talk',id:target,place,at:at-60000,comforted:true});
     const street=create(raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.byteLength),{
       econ:false,nationsim:false,
-      reunionPicker:weekend=>{calls++;return journal.reunionPicker(place,at,weekend);}
+      reunionPicker:weekend=>{calls++;return journal.reunionPicker(place,at,weekend,bonds);}
     });
     const prep=h=>street.prep([[x,z]],h,false);
     const slot=reserved=>street.who(x,z,99,12,false,[],reserved)?.npc;
@@ -155,6 +155,21 @@ try {
     prep(12);
     worker.onmessage({data:{t:'census',key:msg.key,stats:{total:400000},rows:{[x+','+z]:rows}}});
     assert.equal(slot(new Set()).npc_id,id);
+    // A conversation can change who gets a free slot without contacting
+    // the worker, overwriting occupied slots or requesting a larger crowd.
+    const before=requests.length;
+    bonds[target]={bond:{place,at:at-61000,friends:true,last:'askQuiet',revision:3}};
+    prep(12);
+    assert.equal(slot(new Set([id+2])).npc_id,id);
+    prep(12);
+    const available=new Set();
+    assert.equal(slot(available).uuid,target);
+    assert.equal(slot(available).npc_id,id);
+    assert.equal(slot(available).npc_id,id+1);
+    assert.equal(slot(available),undefined);
+    prep(12);
+    assert.equal(slot(new Set()).npc_id,id,'no repeated priority when offscreen');
+    assert.equal(requests.length,before);
     street.dispose();
   }
 } finally {
