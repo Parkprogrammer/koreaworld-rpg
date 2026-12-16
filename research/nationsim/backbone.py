@@ -624,9 +624,10 @@ class BackboneFanout(Fanout):
     """Fanout subclass adding async {"chat": ...} routing, order-independent JSON command dispatch,
     and client count change notification for active/idle wakeup."""
 
-    def __init__(self, *args, on_chat=None, on_client_change=None, **kwargs):
+    def __init__(self, *args, on_chat=None, on_oracle=None, on_client_change=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.on_chat = on_chat
+        self.on_oracle = on_oracle
         self.on_client_change = on_client_change
 
     def _consume_ask_budget(self, c: Client, relay: bool) -> str | None:
@@ -682,6 +683,42 @@ class BackboneFanout(Fanout):
             out["rid"] = rid
         await self._reply(c, out)
 
+    def _start_oracle(self, c: Client, data: dict):
+        self.stats["ask_msgs"] += 1
+        rid = data.get("rid")
+        if self.on_oracle is None:
+            self.stats["ask_rejected"] += 1
+            asyncio.ensure_future(
+                self._reply(c, {"oracle": {"ok": False, "available": False, "error": "unsupported", "estimated": True}, "rid": rid})
+            )
+            return
+        relay = "relay" in data and self.relay_max_sub > 0 and c.peer in self.relay_hosts
+        err = self._consume_ask_budget(c, relay)
+        if err:
+            self.stats["ask_rejected"] += 1
+            asyncio.ensure_future(
+                self._reply(c, {"oracle": {"ok": False, "available": False, "error": err, "estimated": True}, "rid": rid})
+            )
+            return
+        asyncio.ensure_future(self._answer_oracle(c, data, rid))
+
+    async def _answer_oracle(self, c: Client, req: dict, rid):
+        try:
+            payload = req.get("oracle")
+            if not isinstance(payload, dict):
+                res = {"ok": False, "available": False, "error": "bad_request", "estimated": True}
+            else:
+                res = await self.on_oracle(payload)
+        except Exception as e:
+            res = {"ok": False, "available": False, "error": type(e).__name__, "estimated": True}
+        finally:
+            c.asking -= 1
+        self.stats["ask_answered"] += 1
+        out = {"oracle": res}
+        if rid is not None:
+            out["rid"] = rid
+        await self._reply(c, out)
+
     async def handler(self, ws):
         if len(self.clients) >= self.max_clients:
             self.stats["rejected_full"] += 1
@@ -712,6 +749,9 @@ class BackboneFanout(Fanout):
                     continue
                 if "chat" in data:
                     self._start_chat(c, data)
+                    continue
+                if "oracle" in data:
+                    self._start_oracle(c, data)
                     continue
                 if "sub" in data:
                     self.stats["sub_msgs"] += 1
@@ -787,6 +827,10 @@ class BackboneServer:
         state_dir: str = "",
         checkpoint_every: float = 60.0,
         seed: int = 2026,
+        oracle_provider: str = "auto",
+        oracle_url: str = "",
+        oracle_model: str = "",
+        repo_context_path: str = "",
         log=print,
     ):
         self.hub = hub
@@ -803,6 +847,12 @@ class BackboneServer:
         self.state_dir = str(state_dir or "")
         self.checkpoint_every = max(1.0, float(checkpoint_every))
         self.seed = int(seed)
+        self.oracle_provider = str(oracle_provider or "auto").strip().lower()
+        self.oracle_url = str(oracle_url or "").strip().rstrip("/")
+        self.oracle_model = str(oracle_model or "").strip()
+        default_repo_ctx = Path(__file__).resolve().parents[2] / "public" / "data" / "repo-context.json"
+        self.repo_context_path = Path(repo_context_path) if repo_context_path else default_repo_ctx
+        self._repo_context: dict | None = self._load_repo_context()
         self.log = log
 
         self.websockets_pkg = has_websockets_pkg()
@@ -821,6 +871,7 @@ class BackboneServer:
             on_command=self._command,
             on_ask=self._ask,
             on_chat=self._chat,
+            on_oracle=self._oracle,
             on_client_change=self._on_client_change,
         )
 
@@ -980,6 +1031,7 @@ class BackboneServer:
                 "restored_from_utc_ms": self._ckpt_restored_from,
             },
             "minds": self._minds_info(),
+            "oracle": self._oracle_info(),
             "websockets_pkg": self.websockets_pkg,
         }
         return out
@@ -1144,6 +1196,245 @@ class BackboneServer:
             "reply": res["reply"],
             "knows": bool(res.get("knows", False)),
             "memories": list(res.get("memories") or []),
+            "estimated": True,
+        }
+
+    # -------------------------------------------------------------------------- AI Oracle & Context API
+    def _load_repo_context(self) -> dict | None:
+        try:
+            if self.repo_context_path.is_file():
+                with open(self.repo_context_path, "r", encoding="utf-8") as f:
+                    data = json.load(f)
+                if isinstance(data, dict):
+                    return data
+        except Exception:
+            pass
+        return None
+
+    def _oracle_resolve_upstream(self, model_override: str = "") -> tuple[str, str, str, str]:
+        """Resolve (provider, url, model, api_key) strictly from server config and env vars."""
+        prov = self.oracle_provider or "auto"
+        env_generic = os.environ.get("KOOP_ORACLE_API_KEY", "").strip()
+        env_anthropic = os.environ.get("ANTHROPIC_API_KEY", "").strip()
+        env_openai = os.environ.get("OPENAI_API_KEY", "").strip()
+
+        if prov == "auto":
+            if self.oracle_url:
+                prov = "anthropic" if "/messages" in self.oracle_url else "openai-compat"
+            elif env_anthropic:
+                prov = "anthropic"
+            elif env_openai:
+                prov = "openai"
+            else:
+                prov = "local"
+
+        if prov == "anthropic":
+            url = self.oracle_url or "https://api.anthropic.com/v1/messages"
+            model = model_override or self.oracle_model or "claude-sonnet-4-6"
+            key = env_generic or env_anthropic
+            return ("claude", url, model, key)
+        if prov == "openai":
+            url = self.oracle_url or "https://api.openai.com/v1/chat/completions"
+            model = model_override or self.oracle_model or "gpt-4o"
+            key = env_generic or env_openai
+            return ("openai", url, model, key)
+        if prov in ("openai-compat", "compat", "ollama", "vllm"):
+            base = self.oracle_url or "http://127.0.0.1:11434/v1"
+            url = base if base.endswith("/chat/completions") else (base + "/chat/completions" if base.endswith("/v1") else base + "/v1/chat/completions")
+            model = model_override or self.oracle_model or "qwen2.5:7b"
+            key = env_generic or env_openai
+            return ("compat", url, model, key)
+        return ("local", "", "backbone-local-v1", "")
+
+    def _oracle_info(self) -> dict:
+        prov, url, model, key = self._oracle_resolve_upstream()
+        return {
+            "provider": prov,
+            "model": model,
+            "upstream_configured": prov != "local" and (bool(key) or prov == "compat"),
+            "has_repo_context": self._repo_context is not None,
+            "url_host": urllib.parse.urlsplit(url).netloc if url else "",
+        }
+
+    def _build_context_snapshot(self) -> dict:
+        return {
+            "ok": True,
+            "world": self._build_world_snapshot(),
+            "repo_context": self._repo_context,
+            "oracle": self._oracle_info(),
+            "estimated": True,
+            "disclaimer": WORLD_DISCLAIMER,
+        }
+
+    def _oracle_local_reply(self, prompt: str, scope: str, world: dict) -> str:
+        rc = self._repo_context or {}
+        ki = rc.get("koreaIssues") or {}
+        ext = (ki.get("extinctionAndAging") or {}).get("measured") or {}
+        seoul = (ki.get("seoulCityStructure") or {}).get("measured") or {}
+        twin = (rc.get("digitalTwin") or {}).get("measured") or {}
+        acts = world.get("activities") or {}
+        act_str = ", ".join(f"{k}={v}" for k, v in acts.items())
+        clk = world.get("clock") or {}
+        lines = [
+            f"[RTX 5080 백본 진단, 관점: {scope}]",
+            f"실시간 시뮬레이션 [모형 추정]: 에이전트 {world.get('agents', 0):,}명 (축척 {world.get('agent_scale', 1.0):.1f}), "
+            f"게임 시각 {clk.get('hour', 0):.1f}시, 활동 분포({act_str}).",
+        ]
+        if scope == "repo":
+            lines.append(
+                f"KO-OP 디지털 트윈 [실측]: 건물 {twin.get('buildings', 0):,}개, 도로 {twin.get('roads', 0):,}개, "
+                f"높이 실측 비율 {twin.get('heightSurveyedSharePct', '-')}% (추정 {twin.get('heightEstimatedCount', 0):,}개), "
+                f"등록 랜드마크 {twin.get('landmarksRegistered', 0):,}곳."
+            )
+        elif scope == "city":
+            facts = seoul.get("publicSafetyAndCareFacts") or {}
+            lines.append(
+                f"서울 도시 안전 [실측]: 반지하 {facts.get('semiBasementHouseholdsSeoul', 0):,}가구 중 100mm 침수 우려 "
+                f"{facts.get('semiBasementFlood100mm', 0):,}가구, 스마트 안부확인 {facts.get('smartCheckInHouseholdsSeoul', 0):,}가구, "
+                f"무더위쉼터 {facts.get('coolingSheltersSeoul2025', 0):,}곳."
+            )
+        else:
+            lines.append(
+                f"대한민국 구조 지표 [실측]: 전국 {ext.get('sigunguCount', 228)}개 시군구 중 소멸위험 "
+                f"{ext.get('extinctionRiskUnits', '-')}곳(고위험 {ext.get('highRiskUnits', '-')}곳), "
+                f"65세 이상 {ext.get('age65SharePct', '-')}%, 병원 0곳 시군구 {ext.get('zeroOvertureHospitalUnits', '-')}곳."
+            )
+        lines.append(
+            f"질문 요약: {prompt[:160]}. 서버에 ANTHROPIC_API_KEY, OPENAI_API_KEY 또는 로컬 --oracle-url(Ollama, vLLM)을 설정하면 "
+            "이 실시간 시뮬레이션과 리포 컨텍스트로 LLM이 직접 답합니다."
+        )
+        return "\n\n".join(lines)
+
+    @staticmethod
+    def _sanitize_oracle_text(text: str, max_len: int = 4000) -> str:
+        s = str(text or "").replace("\u2013", ",").replace("\u2014", ",").replace("\u00B7", ",").strip()
+        return s[:max_len]
+
+    def _oracle_http_call(
+        self,
+        prov: str,
+        url: str,
+        model: str,
+        api_key: str,
+        system_prompt: str,
+        messages: list[dict],
+        max_tokens: int,
+    ) -> tuple[bool, str, str]:
+        try:
+            if prov == "claude":
+                body = json.dumps({
+                    "model": model,
+                    "max_tokens": max_tokens,
+                    "system": system_prompt,
+                    "messages": messages,
+                }).encode("utf-8")
+                headers = {
+                    "Content-Type": "application/json",
+                    "x-api-key": api_key,
+                    "anthropic-version": "2023-06-01",
+                }
+            else:
+                body = json.dumps({
+                    "model": model,
+                    "max_tokens": max_tokens,
+                    "temperature": 0.4,
+                    "messages": [{"role": "system", "content": system_prompt}, *messages],
+                }).encode("utf-8")
+                headers = {"Content-Type": "application/json"}
+                if api_key:
+                    headers["Authorization"] = f"Bearer {api_key}"
+            req = urllib.request.Request(url, data=body, headers=headers, method="POST")
+            with urllib.request.urlopen(req, timeout=30.0) as r:
+                raw = json.loads(r.read().decode("utf-8") or "{}")
+            if prov == "claude":
+                blocks = [b.get("text", "") for b in (raw.get("content") or []) if isinstance(b, dict) and b.get("type") == "text"]
+                reply = self._sanitize_oracle_text("\n".join(blocks))
+            else:
+                ch = (raw.get("choices") or [{}])[0]
+                msg = ch.get("message") if isinstance(ch, dict) else {}
+                reply = self._sanitize_oracle_text((msg or {}).get("content") or (ch.get("text") if isinstance(ch, dict) else ""))
+            if not reply:
+                return False, "", "empty_reply"
+            return True, reply, str(raw.get("model") or model)
+        except urllib.error.HTTPError as e:
+            return False, "", f"upstream_http_{e.code}"
+        except Exception as e:
+            return False, "", f"upstream_{type(e).__name__}"
+
+    async def _oracle(self, payload: dict) -> dict:
+        prompt = payload.get("prompt")
+        if not isinstance(prompt, str) or not prompt.strip():
+            return {"ok": False, "error": "bad_request", "reply": None, "estimated": True}
+        prompt = prompt.strip()[:2000]
+        scope = str(payload.get("scope") or "nation").strip().lower()
+        if scope not in ("nation", "city", "repo"):
+            scope = "nation"
+        model_override = str(payload.get("model") or "").strip()[:120]
+        max_tokens = payload.get("max_tokens", 900)
+        try:
+            max_tokens = max(64, min(2048, int(max_tokens)))
+        except (TypeError, ValueError):
+            max_tokens = 900
+
+        world = self._build_world_snapshot()
+        prov, url, model, api_key = self._oracle_resolve_upstream(model_override)
+
+        if prov == "local" or (prov in ("claude", "openai") and not api_key):
+            return {
+                "ok": True,
+                "provider": "backbone-local",
+                "model": "backbone-local-v1",
+                "scope": scope,
+                "reply": self._oracle_local_reply(prompt, scope, world),
+                "world_clock": world.get("clock"),
+                "estimated": True,
+            }
+
+        client_sys = payload.get("system")
+        sys_parts = []
+        if isinstance(client_sys, str) and client_sys.strip():
+            sys_parts.append(client_sys.strip()[:8000])
+        else:
+            sys_parts.append(
+                "당신은 KO-OP(koreaworld-rpg) 한국 디지털 트윈 시뮬레이터의 신의 시선 조언자입니다. "
+                "실측 통계와 모형 추정을 반드시 구분하고, 실존 정치인 이름이나 상용 브랜드 없이 담백하게 답하세요."
+            )
+        sys_parts.append(
+            f"[실시간 서버 백본 상태, 모형 추정] profile={world['profile']}, agents={world['agents']}, "
+            f"hour={world['clock']['hour']}, activities={json.dumps(world['activities'], ensure_ascii=False)}"
+        )
+        system_prompt = "\n\n".join(sys_parts)
+
+        hist_in = payload.get("history") if isinstance(payload.get("history"), list) else []
+        messages = []
+        for item in hist_in[-10:]:
+            if isinstance(item, dict) and item.get("role") in ("user", "assistant") and isinstance(item.get("content"), str) and item["content"].strip():
+                messages.append({"role": item["role"], "content": item["content"].strip()[:2000]})
+        messages.append({"role": "user", "content": prompt})
+
+        loop = asyncio.get_running_loop()
+        ok, reply, used_model = await loop.run_in_executor(
+            self.http_pool,
+            lambda: self._oracle_http_call(prov, url, model, api_key, system_prompt, messages, max_tokens),
+        )
+        if not ok:
+            return {
+                "ok": True,
+                "provider": "backbone-local",
+                "model": "backbone-local-v1",
+                "scope": scope,
+                "fallback_reason": used_model,
+                "reply": self._oracle_local_reply(prompt, scope, world),
+                "world_clock": world.get("clock"),
+                "estimated": True,
+            }
+        return {
+            "ok": True,
+            "provider": prov,
+            "model": used_model,
+            "scope": scope,
+            "reply": reply,
+            "world_clock": world.get("clock"),
             "estimated": True,
         }
 
@@ -1436,7 +1727,12 @@ class BackboneServer:
                 await self._send_http_json(writer, 200, self._build_world_snapshot())
                 return
 
-            if method == "POST" and path == "/api/chat":
+            if method == "GET" and path == "/api/context":
+                await self._send_http_json(writer, 200, self._build_context_snapshot())
+                return
+
+            if method == "POST" and path in ("/api/chat", "/api/oracle"):
+                max_body = 131072 if path == "/api/oracle" else 65536
                 te = headers.get("transfer-encoding", "").lower()
                 te_codings = [c.strip() for c in te.split(",") if c.strip()]
                 if te_codings:
@@ -1447,7 +1743,7 @@ class BackboneServer:
                             {"ok": False, "available": False, "error": "unsupported_transfer_encoding", "estimated": True},
                         )
                         return
-                    body_bytes, err_code, err_name = await self._read_chunked_body(reader, max_bytes=65536, timeout=10.0)
+                    body_bytes, err_code, err_name = await self._read_chunked_body(reader, max_bytes=max_body, timeout=10.0)
                     if body_bytes is None:
                         await self._send_http_json(
                             writer,
@@ -1468,7 +1764,7 @@ class BackboneServer:
                     except ValueError:
                         await self._send_http_json(writer, 400, {"ok": False, "available": False, "error": "bad_content_length", "estimated": True})
                         return
-                    if clen < 0 or clen > 65536:
+                    if clen < 0 or clen > max_body:
                         await self._send_http_json(writer, 413, {"ok": False, "available": False, "error": "payload_too_large", "estimated": True})
                         return
                     body_bytes = await asyncio.wait_for(reader.readexactly(clen), timeout=10.0) if clen else b"{}"
@@ -1480,8 +1776,12 @@ class BackboneServer:
                 if not isinstance(payload, dict):
                     await self._send_http_json(writer, 400, {"ok": False, "available": False, "error": "bad_request", "estimated": True})
                     return
-                res = await self._chat(payload)
-                code = 200 if res.get("ok") else (400 if res.get("error") == "bad_request" else 503)
+                if path == "/api/oracle":
+                    res = await self._oracle(payload)
+                    code = 200 if res.get("ok") else (400 if res.get("error") == "bad_request" else 503)
+                else:
+                    res = await self._chat(payload)
+                    code = 200 if res.get("ok") else (400 if res.get("error") == "bad_request" else 503)
                 await self._send_http_json(writer, code, res)
                 return
 
@@ -1612,6 +1912,15 @@ def build_args(argv=None):
     ap.add_argument("--minds-nudge", type=float, default=0.35)
     ap.add_argument("--state-dir", default="", help="directory for atomic backbone-state.json checkpoints")
     ap.add_argument("--checkpoint-every", type=float, default=60.0)
+    ap.add_argument(
+        "--oracle-provider",
+        choices=("auto", "anthropic", "openai", "openai-compat", "local"),
+        default="auto",
+        help="server-side AI oracle provider for POST /api/oracle (keys read only from env vars)",
+    )
+    ap.add_argument("--oracle-url", default="", help="optional upstream LLM URL for /api/oracle (e.g. local Ollama/vLLM)")
+    ap.add_argument("--oracle-model", default="", help="optional default LLM model for /api/oracle")
+    ap.add_argument("--repo-context", default="", help="optional path to repo-context.json")
     return ap.parse_args(argv)
 
 
@@ -1640,6 +1949,10 @@ def resolve_config(a) -> dict:
     cfg["minds_nudge"] = a.minds_nudge
     cfg["state_dir"] = a.state_dir
     cfg["checkpoint_every"] = a.checkpoint_every
+    cfg["oracle_provider"] = a.oracle_provider
+    cfg["oracle_url"] = a.oracle_url or os.environ.get("KOOP_ORACLE_URL", "")
+    cfg["oracle_model"] = a.oracle_model or os.environ.get("KOOP_ORACLE_MODEL", "")
+    cfg["repo_context"] = a.repo_context
 
     for key in (
         "agents", "backend", "device", "calib", "detail", "paths",
@@ -1796,6 +2109,10 @@ def main(argv=None):
         state_dir=cfg["state_dir"],
         checkpoint_every=cfg["checkpoint_every"],
         seed=cfg["seed"],
+        oracle_provider=cfg["oracle_provider"],
+        oracle_url=cfg["oracle_url"],
+        oracle_model=cfg["oracle_model"],
+        repo_context_path=cfg["repo_context"],
         log=lambda m: print(m, file=sys.stderr, flush=True),
     )
 

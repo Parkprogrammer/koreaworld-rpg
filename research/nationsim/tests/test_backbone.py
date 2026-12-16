@@ -1401,6 +1401,85 @@ class TestBackboneHardeningRegressions(unittest.TestCase):
                         pass
                 self._close(proc)
 
+    def test_context_and_oracle_proxy_without_key_leak(self):
+        from http.server import BaseHTTPRequestHandler, HTTPServer
+
+        secret_key = "sk-ant-super-secret-do-not-leak-999"
+        seen = {}
+
+        class FakeClaudeHandler(BaseHTTPRequestHandler):
+            def log_message(self, fmt, *args):
+                return
+
+            def do_POST(self):
+                length = int(self.headers.get("Content-Length", "0"))
+                body = json.loads(self.rfile.read(length).decode("utf-8") or "{}")
+                seen["path"] = self.path
+                seen["api_key"] = self.headers.get("x-api-key")
+                seen["model"] = body.get("model")
+                seen["system"] = body.get("system", "")
+                out = json.dumps({
+                    "model": body.get("model", "claude-sonnet-4-6"),
+                    "content": [{"type": "text", "text": "한국 지역소멸과 수도권 격차를 실측과 추정으로 구분해 설명합니다."}],
+                }).encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(out)))
+                self.end_headers()
+                self.wfile.write(out)
+
+        fake_srv = HTTPServer(("127.0.0.1", 0), FakeClaudeHandler)
+        fake_port = fake_srv.server_address[1]
+        t = threading.Thread(target=fake_srv.serve_forever, daemon=True)
+        t.start()
+
+        proc = None
+        old_key = os.environ.get("ANTHROPIC_API_KEY")
+        os.environ["ANTHROPIC_API_KEY"] = secret_key
+        try:
+            proc, host, port, _ = self._spawn([
+                "--profile", "rtx5080-dev",
+                "--backend", "numpy",
+                "--synthetic", "2x2",
+                "--agents", "120",
+                "--host", "127.0.0.1",
+                "--port", "0",
+                "--oracle-provider", "anthropic",
+                "--oracle-url", f"http://127.0.0.1:{fake_port}/v1/messages",
+                "--oracle-model", "claude-sonnet-4-6",
+            ])
+
+            code, _, ctx = _http_req(f"http://{host}:{port}/api/context")
+            self.assertEqual(code, 200)
+            self.assertTrue(ctx["ok"])
+            self.assertEqual(ctx["oracle"]["provider"], "claude")
+            self.assertTrue(ctx["oracle"]["upstream_configured"])
+            self.assertNotIn(secret_key, json.dumps(ctx))
+
+            code, _, stats = _http_req(f"http://{host}:{port}/api/stats")
+            self.assertEqual(code, 200)
+            self.assertNotIn(secret_key, json.dumps(stats))
+
+            code, _, res = _http_req(
+                f"http://{host}:{port}/api/oracle",
+                method="POST",
+                body={"prompt": "한국의 핵심 구조 문제를 짚어 줘", "scope": "nation"},
+            )
+            self.assertEqual(code, 200)
+            self.assertTrue(res["ok"])
+            self.assertEqual(res["provider"], "claude")
+            self.assertIn("실측과 추정", res["reply"])
+            self.assertEqual(seen.get("api_key"), secret_key)
+            self.assertNotIn(secret_key, json.dumps(res))
+        finally:
+            if old_key is None:
+                os.environ.pop("ANTHROPIC_API_KEY", None)
+            else:
+                os.environ["ANTHROPIC_API_KEY"] = old_key
+            self._close(proc)
+            fake_srv.shutdown()
+            fake_srv.server_close()
+
 
 if __name__ == "__main__":
     unittest.main()

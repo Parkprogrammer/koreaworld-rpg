@@ -776,15 +776,18 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     }],
     // 피드: 시뮬레이션 세계를 들여다보는 창(public/phone/feed.js, 처음 열 때 받음)
     feed: [() => FD ? FD.render(ui, { profile, face }) : (fdLoad(), card(T.loading, ''))],
+    // AI 신의 시선: Claude, GPT, Gemini, 모두의 AI 호환, 5080 서버 백본, 오프라인 분석(public/phone/ai.js, 처음 열 때 받음)
+    ai: [() => AI ? AI.render(ui) : (aiLoad(), card(T.loading, ''))],
     // 도시 시뮬레이션 앱(시정, 경제, 인구, 사회실험, 만약에, 트윈)은 홈 화면에 흩지 않고 이 폴더 하나에 모은다
     sims: [() => `<div class="ph-g fold">${J.apps.filter(a => SIMS.includes(a[0])).map(icon).join('')}</div>` + note(T.simsNote)],
   };
-  let FD = null, fdP = null;
+  let FD = null, fdP = null, AI = null, aiP = null;
   const fdLoad = () => fdP ||= import(new URL('phone/feed.js', D.baseURI).href).then(m => m.create(G)).then(x => { FD = x; refresh(); }, e => { fdP = null; console.warn('[feed]', e); });
+  const aiLoad = () => aiP ||= import(new URL('phone/ai.js', D.baseURI).href).then(m => m.create(G, { toast, closePhone: () => close(), openPhoneAi: () => go('ai') })).then(x => { AI = x; refresh(1); }, e => { aiP = null; console.warn('[ai]', e); });
   const SIMS = ['gov', 'econ', 'pop', 'social', 'whatif', 'twin'];
 
   // 다른 번들 밖 모듈이 앱을 붙인다: { id, e, l, c, render(ui) -> html, live?, badge?() } (G.phoneApps에 넣거나 addApp)
-  const ext = {}, ui = { A, btn, row, card, m, note, h4, esc, dist, dd, dir, setNav: p => { setNav(p); refresh(); }, refresh: () => refresh(), go: id => go(id), close: () => close(), toast };
+  const ext = {}, ui = { A, btn, row, card, m, note, h4, esc, dist, dd, dir, setNav: p => { setNav(p); refresh(); }, refresh: force => refresh(force), go: id => go(id), close: () => close(), toast };
   const addApp = d => { if (!d?.id || ext[d.id] || APPS[d.id]) return; ext[d.id] = d; APPS[d.id] = [() => d.render(ui)]; if (!J.apps.some(a => a[0] === d.id)) J.apps.push([d.id, d.e, d.l, d.c]); if (open && !cur) render(); };
   for (const d of G.phoneApps || []) addApp(d);
   const camFx = () => { G.renderer.domElement.style.filter = open && cur === 'cam' && !call ? J.camF[sv.fx || 0][2].replace('none', '') : ''; };
@@ -801,16 +804,16 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
       return;
     }
     const [fn, list] = APPS[cur];
-    const cv = cur === 'msg' && chatU;
-    view.innerHTML = `<div class=ph-h><button data-k=${A(cv ? () => { chatU = null; render(); } : () => go(null))}>${cv ? T.msgBack : T.home}</button><b>${J.apps.find(a => a[0] === cur)[2]}</b></div><div class="ph-c${cv ? ' cv' : ''}">${fn()}</div>`;
+    const cv = (cur === 'msg' && chatU) || cur === 'ai';
+    view.innerHTML = `<div class=ph-h><button data-k=${A(cur === 'msg' && chatU ? () => { chatU = null; render(); } : () => go(null))}>${cur === 'msg' && chatU ? T.msgBack : T.home}</button><b>${J.apps.find(a => a[0] === cur)[2]}</b></div><div class="ph-c${cv ? ' cv' : ''}">${fn()}</div>`;
     const si = view.querySelector('#ph-say'); if (si) si.onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); say(si.value); } };
     const inp = view.querySelector('#ph-q'), L = view.querySelector('#ph-l');
     if (L) { const up = () => { L.innerHTML = list(); }; up(); inp.oninput = () => { q = inp.value; up(); }; }
     const vr = view.querySelector('#ph-vol'); if (vr) vr.oninput = () => { vol = sv.vol = +vr.value; save(); if (out) out.gain.value = vol * .5; };
     if (cur === 'msg' && sv.unread) { sv.unread = 0; save(); }
   }
-  function refresh() {
-    if (!open || (view.contains(D.activeElement) && D.activeElement.tagName === 'INPUT')) return;
+  function refresh(force) {
+    if (!open || (!force && view.contains(D.activeElement) && /^(INPUT|TEXTAREA|SELECT)$/.test(D.activeElement.tagName))) return;
     const y = view.querySelector('.ph-c')?.scrollTop || 0; render(); const c = view.querySelector('.ph-c'); if (c) c.scrollTop = y;
   }
   const go = id => { if (!open) toggle(true); if (id !== cur) chatU = null; cur = id; q = ''; render(); view.classList.remove('in'); void view.offsetWidth; view.classList.add('in'); clearTimeout(go.t); go.t = setTimeout(() => view.classList.remove('in'), 260); };
@@ -834,7 +837,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     } else { if (view.contains(D.activeElement)) D.activeElement.blur(); camFx(); }
     return open;
   }
-  function close() { if (call?.s === 'ring') return hang(1); toggle(false); pfClose(); }
+  function close() { if (call?.s === 'ring') return hang(1); toggle(false); pfClose(); AI?.closeWide?.(); }
 
   // 시민 전화와 문자: 대화한 적 있는(친밀도 있는) 시민이 가끔 먼저 연락한다. 전화는 만날 장소를 정하고, 가면 대화가 이어진다.
   let call = null, ringI = 0, rg = null;
@@ -908,12 +911,13 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     msg(f('famFrom', { n: nm }), t); toast(f('newText', { n: nm })); refresh();
   };
   sv.nextF = X(sv.nextF || 0, Date.now() + 15e4);
-  G.ensureUi?.().then(u => { u.addBusy?.(() => open || !!pfU); u.addHelp?.('📱 스마트폰', T.help); }, () => {});
+  G.ensureUi?.().then(u => { u.addBusy?.(() => open || !!pfU || !!AI?.isWideOpen?.()); u.addHelp?.('📱 스마트폰', T.help); }, () => {});
   addEventListener('keydown', e => {
+    if (e.code === 'Escape' && AI?.isWideOpen?.()) { AI.closeWide(); return; }
     if (e.code === 'Escape' && pfU) { pfClose(); return; }
     if (!open) return;
     if (e.code === 'Escape') close();
-    else if (e.code === 'Backspace' && D.activeElement?.tagName !== 'INPUT' && cur) { go(null); e.preventDefault(); }
+    else if (e.code === 'Backspace' && !/^(INPUT|TEXTAREA|SELECT)$/.test(D.activeElement?.tagName || '') && cur) { go(null); e.preventDefault(); }
   });
 
   // 0.1초마다 길안내 화살표, 1초마다 시계와 실시간 앱(도착 시간) 갱신.

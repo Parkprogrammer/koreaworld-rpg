@@ -118,7 +118,9 @@ Docker 이미지는 크기를 줄이기 위해 기본 도로망(`roadpath_korea.
 | `GET /api/stats` | 틱 지연(p50/p99/max), GPU VRAM 사용량, 전송 바이트, 체크포인트 및 마인드 상태 |
 | `GET /api/world` | 서버 시계, 활동별 시민 분포(`home..transit`), 상위 밀집 타일, 추정치 고지 |
 | `POST /api/chat` | `{ id, text, profile? }`를 `mind-service.mjs`로 전달 (오프라인 시 HTTP `503` 구조화 JSON 반환) |
-| WS `/` 및 `/ws` | 기존 `NSIM` 바이너리 타일, `{"sub": [...]}`, `{"agent": id, "rid": r}`, `{"hot": n}`, `{"stats": 1}` 및 신규 `{"world": 1, "rid": r}`, `{"chat": {...}, "rid": r}` |
+| `GET /api/context` | 실시간 시뮬레이션 요약과 저장소 컨텍스트(`public/data/repo-context.json`), 오라클 연결 상태 반환 |
+| `POST /api/oracle` | `{ prompt, scope?, history?, system?, model? }`를 서버 측 Claude, GPT, 로컬 Ollama/vLLM 또는 데이터 기반 오프라인 진단으로 응답 (자세한 설정은 [AI-AGENT-CONNECT.md](AI-AGENT-CONNECT.md)) |
+| WS `/` 및 `/ws` | 기존 `NSIM` 바이너리 타일, `{"sub": [...]}`, `{"agent": id, "rid": r}`, `{"hot": n}`, `{"stats": 1}` 및 `{"world": 1, "rid": r}`, `{"chat": {...}, "rid": r}`, `{"oracle": {...}, "rid": r}` |
 
 ### 정직한 모형 추정 고지
 
@@ -240,7 +242,9 @@ Attach the `?nationsim=` query parameter or use the `window.__game.nationsim` co
 | `GET /api/stats` | Tick latency (p50/p99/max), GPU VRAM telemetry, delivered bytes/messages, checkpoint and mind status |
 | `GET /api/world` | Authoritative world clock, activity breakdown (`home..transit`), top occupied tiles, model-estimate disclaimer |
 | `POST /api/chat` | Proxies `{ id, text, profile? }` to `mind-service.mjs` (returns structured HTTP `503` JSON when offline) |
-| WS `/` and `/ws` | Backward-compatible `NSIM` binary frames, `{"sub": [...]}`, `{"agent": id, "rid": r}`, `{"hot": n}`, `{"stats": 1}`, plus `{"world": 1, "rid": r}` and `{"chat": {...}, "rid": r}` |
+| `GET /api/context` | Returns live world snapshot, repository context digest (`public/data/repo-context.json`), and non-secret oracle status |
+| `POST /api/oracle` | Routes `{ prompt, scope?, history?, system?, model? }` to server-side Claude, GPT, local Ollama/vLLM, or deterministic data-grounded fallback (see [AI-AGENT-CONNECT.md](AI-AGENT-CONNECT.md)) |
+| WS `/` and `/ws` | Backward-compatible `NSIM` binary frames, `{"sub": [...]}`, `{"agent": id, "rid": r}`, `{"hot": n}`, `{"stats": 1}`, plus `{"world": 1, "rid": r}`, `{"chat": {...}, "rid": r}`, and `{"oracle": {...}, "rid": r}` |
 
 ### Honest Model-Estimate Disclosure
 
