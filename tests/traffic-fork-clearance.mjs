@@ -350,10 +350,10 @@ try {
       const dx=b.motion[4]-a.motion[4], dz=b.motion[6]-a.motion[6];
       return Math.max(clearance(a,b,dx,dz),clearance(b,a,dx,dz));
     };
-    const outsideCorners = q => {
+    const outsideCorners = (q, fraction=.45) => {
       const m=q.motion;
       let bad=0;
-      for (const u of [-.45,.45]) for (const v of [-.5,.5]) {
+      for (const u of [-fraction,fraction]) for (const v of [-.5,.5]) {
         const x=m[4]+m[7]*q.len*u+m[8]*q.wid*v, z=m[6]+m[8]*q.len*u-m[7]*q.wid*v;
         if (classify(x,z)!==1) bad++;
       }
@@ -571,6 +571,87 @@ try {
       }
       console.log('SNU kerb', {edge:edge.id,kind,bad,maxStep});
       assert.ok(q.active && q.edge===edge && q.motion[0]>=end && maxStep<limit && bad===0);
+    }
+
+    // 장승배기로 북행. 정차 트럭이 바깥 차로 중앙에 걸치면
+    // 2.8 m를 비켜도 통과할 수 없다. 연석에 붙고 왼쪽이 비면 통과한다.
+    st.pos.set(-3340,0,6580);
+    loadSpot(st.pos.x,st.pos.z);
+    traffic.onTeleport(st.pos);
+    const path=road(-3361,6615,-3339,6448), ahead=road(-3339,6448,-3333,6271);
+    // 차체 방향뿐 아니라 화면에서 보간된 회전각으로도 두 차의 외곽을 대조한다.
+    const rendered = a => {
+      const m = Array.from(a.motion);
+      m[7]=Math.sin(m[9]); m[8]=Math.cos(m[9]);
+      return {motion:m,len:a.len,wid:a.wid};
+    };
+    const bodyGap = (a,b) => Math.min(measure(a,b),measure(rendered(a),rendered(b)));
+    const face = a => { a.motion[9]=Math.atan2(a.motion[7],a.motion[8]); };
+    for (const kind of ['hatch','garbage']) for (const [adjacent,protruding] of [[true,true],[false,false],[false,true],[true,false]]) {
+      for (const q of traffic.agents) { q.active=false; q.spT=Infinity; }
+      const car=kind==='hatch'
+        ? place(kind,1,path,ahead,1,2.5,0,[18.225,.53,0,5,-3355.46,0,6597.46,.1684,-.9858])
+        : place(kind,0,path,ahead,1,2.5,0,[17.485,.492,0,5,-3355.588,0,6598.186,.1684,-.9858]);
+      const van=place('kcar_box',1,path,ahead,0,-1.5,0,[18.321,0,5,5,-3359.39,0,6596.69,.1684,-.9858]);
+      const t=protruding ? .485 : 3;
+      const truck=place('truck',2,path,ahead,1,t,0,[24.599,0,5,5,-3356.85+.9858*t,0,6590.75+.1684*t,.1684,-.9858]);
+      const stop=truck.motion[0];
+      // 실제 정차 직전 남아 있던 추월 타이머로 출발 때 옆 차로에 다시 파고들지 않는다.
+      if (protruding) truck.swT=1.667;
+      van.active=adjacent;
+      car.stuckT=0;
+      for (const a of [car,van,truck]) face(a);
+      let gap=Infinity,off=0,step=0,at4;
+      for (let k=0;k<270;k++) {
+        const before=car.lo;
+        traffic.setSimTime(110+k/30);
+        traffic.update(1/30,st.pos,null);
+        gap=Math.min(gap,bodyGap(car,truck));
+        if (adjacent) gap=Math.min(gap,bodyGap(car,van));
+        step=Math.max(step,Math.abs(car.lo-before));
+        off+=outsideCorners(car,.5)+outsideCorners(rendered(car),.5);
+        if (k===119) { at4=car.motion[0]; assert.equal(truck.motion[0],stop); }
+        if (protruding && k===156) assert.ok(truck.lo>=t-.001);
+      }
+      console.log('Jangseungbaegi stopped truck',{kind,adjacent,protruding,gap,off,step,at4,end:car.motion[0]});
+      assert.ok(car.active && truck.active && (!adjacent || van.active));
+      assert.ok(gap>=0 && off===0 && car.motion[0]>30 && truck.motion[0]>30);
+      assert.ok(step<=1.8/30+1e-6);
+      // 트럭의 정차 5초 안에 간격이 넉넉할 때만 트럭 중심을 지난다.
+      assert.ok(adjacent || protruding ? at4<stop-4 : at4>stop);
+    }
+
+    // 북쪽 일방 분기. 바깥 차로에서 우회전하는 버스의 뒤 모서리가
+    // 바로 옆 직진 진입로에 서 있는 택시를 스치지 않아야 한다.
+    st.pos.set(-3331,0,5930);
+    loadSpot(st.pos.x,st.pos.z);
+    traffic.onTeleport(st.pos);
+    for (const q of traffic.agents) { q.active=false; q.spT=Infinity; }
+    {
+      const approach=road(-3582,5902,-3383,5886), straight=road(-3383,5886,-3334,5884);
+      const branch=road(-3383,5886,-3334,5912), exit=road(-3334,5884,-3308,5882);
+      const lanes=JSON.parse(fs.readFileSync('public/data/road-lanes.json','utf8')).v;
+      for (const e of [straight,branch]) {
+        e.nl=+lanes[e.ri*2];
+        assert.equal(e.nl,1);
+      }
+      const bus=place('blueBus',0,approach,branch,2,3.633,2,[180,9,0,5,-3402.5,0,5891.8,.994,-.112]);
+      const taxi=place('taxi',9,straight,exit,0,.75,0,[5.433,0,5,5,-3377.54,0,5886.53,.999,-.041]);
+      face(bus); face(taxi);
+      let gap=Infinity,off=0,jump=0,yaw=0;
+      const m=bus.motion;
+      for (let k=0;k<150;k++) {
+        const x=m[4], z=m[6], angle=m[9];
+        traffic.setSimTime(67+k/30);
+        traffic.update(1/30,st.pos,null);
+        gap=Math.min(gap,bodyGap(bus,taxi));
+        jump=Math.max(jump,Math.hypot(x-m[4],z-m[6]));
+        yaw=Math.max(yaw,Math.abs(Math.atan2(Math.sin(m[9]-angle),Math.cos(m[9]-angle))));
+        off+=outsideCorners(bus,.5)+outsideCorners(rendered(bus),.5);
+      }
+      console.log('Jangseungbaegi bus fork',{gap,off,jump,yaw,end:m[0]});
+      assert.ok(jump<.65 && yaw<.08);
+      assert.ok(bus.active && taxi.active && bus.edge===branch && bus.motion[0]>20 && gap>=0 && off===0);
     }
   }
 } finally {
