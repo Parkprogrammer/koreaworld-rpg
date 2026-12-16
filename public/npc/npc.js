@@ -217,7 +217,14 @@ export function createNpcManager(
   const openDrawer = id => ux ? ux.openDrawer(id) : (uxP?.then(u => u?.openDrawer(id)), false), sendUtterance = async (...a) => (await uxP, ux?.sendUtterance(...a));
   const interactNearest = () => {
     if (offering) return apologize();
-    return !ride && nearest?.hl && st?.inCar ? !!setNav(nearest) : openDrawer(nearest?.npc?.uuid);
+    // A key press between frames must not fall through to the first
+    // contact in the city list or start a chat on another storey.
+    const a = nearest, p = st?.pos;
+    if (!a || a.ab || disposed) return false;
+    if (p && st.mode === 'walk' &&
+        (!sameLevel(a,p) || d2(a.x,a.z,p.x,p.z) > (a.hl && !ride ? 10 : 4.5) ||
+        !a.hl && !seeGuest(a,p,coll))) return false;
+    return !ride && a.hl && st?.inCar ? !!setNav(a) : openDrawer(a.npc.uuid);
   };
 
   function poolFor(wx, wz, gu, n = 3) {
@@ -1450,7 +1457,7 @@ export function createNpcManager(
     flow.frame(all, dt);
     carFrame(); hitCd -= dt;
     for (const s of slots.values()) { s.n = s.c.k = 0; s.b.center.set(px, py + 2, pz); }
-    let passReply = false, bestA = null, bestD = 1 / 0, talkA = null, talkD = 26, bubA = null, visibleEvent, bubD = quietMode ? 11 : 18.5, bx = 0, by = 0;
+    let passReply = false, bestA = null, bestD = 1 / 0, talkA = null, talkD = 26, bubA = null, visibleEvent, visitor, bubD = quietMode ? 11 : 18.5, bx = 0, by = 0;
     const at = social.activeTopic, sn6 = sin(simT * 6), isR = wKey === NK[26];
     const clearWalk = !isR && wMode === NK[25] && weather?.mode !== 'snow';
     const pair = isR ? umbrella : stroll;
@@ -1757,10 +1764,11 @@ export function createNpcManager(
       const ms = a.ang > simT ? -.9 : cl((a.mo || 0) * (isR || wxS > .2 ? .4 : 1) + (hl || nc || tk || gr || a.nodWeight || a.wv > 0 ? .5 : a.chat ? .3 : 0), -.99, .99);
       slot.r[k * 3 + 1] += a.sit ? 0 : .38 * crowdPose; slot.r[k * 3 + 2] = slot.i + (ms >= 0 ? .19 * ms : .19 - .19 * ms);
       if (a.st && !(a.wt > 0)) { pl?.free(a.st.k); a.st = a.sit = 0; }
-      if (dp < bestD) { bestD = dp; bestA = a; }
+      if (dp < bestD && (!walking || sameLevel(a,playerPos))) { bestD = dp; bestA = a; }
+      if (reserved && walking && !ride && dp < 6 && ux?.atMeeting(a.npc)) visitor = a;
       if (welcome && !canStop(a)) welcome = null;
       if (!cr || welcome || a.gm > simT || (a.npc?.npc_id && nc)) {
-        if (!cr && (hl || nc) && dp < talkD) { talkD = dp; talkA = a; }
+        if (!cr && (hl || nc) && dp < talkD && sameLevel(a,playerPos)) { talkD = dp; talkA = a; }
         const amb = !quietMode && ((simT + (a.hs0 & 7)) % 9) < 3.6 ? (isR && dp < 11 ? RD.rainSay[a.hs0 & 1] : !isR && isKid(a.npc) && dp < 9 ? RD.kidSay[a.hs0 & 1] : curDia && !isR && dp < 8 ? curDia.lines[(a.hs0 >>> 3) % curDia.lines.length][0] : '') : '';
         // 군중 시민은 인사할 때(a.gm)만 말풍선, 혼잣말(amb)은 없음
         const bt = !open && camera && (welcome ? welcome.line : hl && dp < 15 ? a.hs2 : a.gm > simT && dp < 12 ? a.gl : walking && (nc || spc) && (bubU === a.npc.uuid || bubCd <= 0) ? a.say : cr ? '' : amb);
@@ -1890,6 +1898,11 @@ export function createNpcManager(
       bub.style.transform = f(31, [bx, by]);
     } else if (bubU && bubCd < 20) bubU = '';
 
+    // Don't let someone passing between us steal the meeting prompt.
+    // Keep physical proximity for encounters and an outstanding apology.
+    if (contact && (simT - contact.hit >= 7 || !walking || ride)) contact = null;
+    const apology = contact && canApologize(contact,bestA,playerPos,simT);
+    if (visitor && !apology) bestA = talkA = visitor;
     nearest = bestD <= 18 ? bestA : null;
     const rn = ride ? null : (walking ? talkA : (bestA?.hl && bestD <= 20 ? bestA : null)), rx = ride ? ride.x : rn?.x, rz = ride ? ride.z : rn?.z;
     if ((ringMesh.visible = rx != null)) {
@@ -1898,10 +1911,10 @@ export function createNpcManager(
       ringMesh.position.set(rx, ride ? heightAt(rx, rz) + .32 : rn.y + rn.hM + .16 + sin(simT * 3) * .035, rz);
       ringMesh.rotation.y = simT * 1.2;
     }
-    const onP = bestA && !open && (bestA.hl && !ride ? bestD <= 10 : walking && bestD <= 4.5);
+    const onP = bestA && !open && (apology || visitor ||
+      (bestA.hl && !ride ? bestD <= 10 : walking && bestD <= 4.5 && seeGuest(bestA,playerPos,coll)));
     show(promptEl, onP);
-    if (contact && (simT - contact.hit >= 7 || !walking || ride)) contact = null;
-    offering = !!(onP && contact && canApologize(contact,bestA,playerPos,simT));
+    offering = !!(onP && apology);
     if (onP) {
       const label = offering ? `<kbd>E</kbd><b>${esc(bestA.npc.displayName)}</b> <span>사과하기</span>`
         : bestA.hl && !ride ? fmtTpl(st?.inCar ? RD.prCar : RD.prWalk, [esc(bestA.npc.displayName), esc(bestA.rd?.l || bestA.npc.districtShort)])

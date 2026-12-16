@@ -272,6 +272,7 @@ export function create(X) {
     // Keep the same 75-second cap as a street invitation. Only accepting
     // the call pauses this actor; do not extend the original offer.
     return {name:p.label,x,z,start:row[0],end,again:last?.tags[2] === p.label,wait(question,reply) {
+      lx?.prioritize();
       a.wt = seconds;
       a.meetUntil = end;
       if (question) {
@@ -281,7 +282,7 @@ export function create(X) {
         chatMap.set(id,messages);
         saveMem(n);
       }
-      return waiting = {
+      const visit = {
         // Until both sides agree only the public landmark is shown. Guide
         // the last few metres on foot to the waiting person, not the pin.
         id,name:p.label,x:a.x,z:a.z,start:row[0],end,again:last?.tags[2] === p.label,
@@ -294,13 +295,17 @@ export function create(X) {
           saveMem(n);
         },
         release() {
+          if (waiting !== visit) return;
           waiting = undefined;
+          lx?.endMeeting();
           delete a.meetUntil;
           delete a.meetTurn;
           delete a.sight;
           if (a.wt > 0 && a.wt <= seconds && canStop(a) && !a.st && !a.dgT) a.wt = Math.min(a.wt,.5);
+          if (!S.disposed && S.open && S.sel === n) render();
         },
       };
+      return waiting = visit;
     }};
   }
   const faceTalk = n => dispatchEvent(new CustomEvent('koop:face-talk',{detail:n.uuid}));
@@ -397,7 +402,7 @@ export function create(X) {
     render();
   }
   // Keep the ordinary conversation starters and their scroll position between ticks.
-  let replies, lastOuting, lastRoute, lastRumour, lastJournal, lastHeldStory;
+  let replies, lastOuting, lastRoute, lastRumour, lastJournal, lastHeldStory, lastGreeting;
   const distanceTo = p => p && st?.pos && toX && toZ ?
     Math.hypot(toX(p.lon)-st.pos.x,toZ(p.lat)-st.pos.z) : Infinity;
   const atStop = (stop,route,o) => !!stop && o?.origin === route.first.key &&
@@ -418,7 +423,8 @@ export function create(X) {
       D2.bio = n.sim ? n.persona : fmtTpl(ui.bio[kd ? 0 : noOcc(n) ? 2 : 1], D2);
       for (const [k, t] of ui.tx) el(k).textContent = fmtTpl(t, D2);
       el(NK[15]).className = NID[7] + (hvr[1] ? 'warn' : 'ok');
-      rb.style.display = kd ? 'none' : '';
+      const visit = atMeeting(n) ? waiting : null;
+      rb.style.display = kd || visit ? 'none' : '';
       const onR = S.ride?.n.uuid === n.uuid && !S.ride.m, onS = S.ride?.n.uuid === n.uuid && S.ride.m === 1;
       const person = social.journal.recall(n.uuid), route = destinations(n), stop = selectedStop(route,person?.outing);
       cls(rb, 'on', onR); rb.textContent = fmtTpl(onR ? RD.btnOn : RD.btn, [(onR ? S.ride : findAg(n.uuid)?.rd || destFor(n)).l]);
@@ -449,7 +455,7 @@ export function create(X) {
         if (lastSession || !lastSpace || hadBondButton !== offerBond)
           H('st', offerBond ? button('open','마음 나누기') : '');
       } else if (lastSession || lastSpace || hadBondButton !== offerBond || options !== replies || outing !== lastOuting || route !== lastRoute || rumour !== lastRumour ||
-          heldStory !== lastHeldStory || lastJournal !== social.journal) {
+          heldStory !== lastHeldStory || lastJournal !== social.journal || visit !== lastGreeting) {
         lastJournal = social.journal; lastHeldStory = heldStory;
         replies = options; lastOuting = outing; lastRoute = route; lastRumour = rumour;
         const away = outingReplies(route,outing);
@@ -479,10 +485,12 @@ export function create(X) {
           return label ? `<button type="button" data-walk-to="${esc(s)}">${esc(label)}</button>` : f(14,[esc(s)]);
         });
         if (offerBond) buttons.splice(1,0,button('open','마음 나누기'));
+        if (visit) buttons.unshift(...[visit.again ? '또 왔어요!' : '잘 지냈어요?', '오래 기다렸어요?']
+          .map(s => `<button type="button" data-meet="${s}">${s}</button>`));
         H('st', buttons.join(''));
         el('st').scrollLeft = 0;
       }
-      hadBondButton = offerBond; lastSession = session; lastSpace = space;
+      hadBondButton = offerBond; lastSession = session; lastSpace = space; lastGreeting = visit;
       if (hint) lines.unshift(hint);
       H(NK[20], lines.slice(0,3).map(line => f(7,[0,esc(line)])).join(''));
       const ec = el(NK[19]);
@@ -520,6 +528,10 @@ export function create(X) {
     () => { S.rainShock = !S.rainShock; st?.pos && refreshActive(st.pos.x, st.pos.z, todOf(), effW()); onToast?.(f(5, [S.rainShock ? 'ON' : 'OFF'])); render(); },
     () => { if (onlineHour() != null) return; S.speedMult = S.speedMult < 10 ? 10 : S.speedMult < 60 ? 60 : 1; S.simClockH = S.speedMult > 1 ? effH() : null; render(); }];
   drawerEl.onclick = ({ target: t }) => {
+    if (t.dataset?.meet) {
+      if (S.open && S.sel && atMeeting(S.sel)) void sendUtterance(t.dataset.meet);
+      return;
+    }
     if (t.dataset?.bond) return void chooseBond(t);
     if (t.dataset?.walkStory && S.sel) {
       const story = walkStory(S.sel,social.journal,findNpc);
@@ -724,14 +736,14 @@ export function create(X) {
     const pending = life.orders?.pending;
     const pendingFx = pending && pending.slot === life.slot && typeof pending.fx === 'string' && pending.fx;
     lx?.step(dt, { n, b, an, tx, tz, d, h, online: life.online, sleeping: life.sleeping, done: life.done.has(k), fin,
-      orders: life.orders, pendingFx,
+      orders: life.orders, pendingFx, meeting: waiting, inDrawer: S.open,
       reserve: fx => { if (life?.done === today && !today.has(k) && markSlot(life, g, b, h, fx)) saveSlots(g); },
       paid: (shop, planned) => recordOrder(life, g, b, h, shop, planned), rain: effW() === NK[26], adv: m => advanceLife(S, m) });
-    if (d <= 45 && !life.done.has(k) && meetsPlan(b[2]) && !pendingFx && !lx?.owns?.(b[2])) fin();
+    if (!waiting && d <= 45 && !life.done.has(k) && meetsPlan(b[2]) && !pendingFx && !lx?.owns?.(b[2])) fin();
     // 작은 사건: 출근,업무 블록 절반이 지나도 멀면 직장 전화, 자유 시간엔 가까운 이웃의 심부름 부탁.
     if (/comm|work/.test(b[2]) && !life.done.has(k) && life.lw !== k && h - b[0] > (b[1] - b[0]) * .5 && d > 300) { life.lw = k; onToast?.(fmtTpl(L.late, [an.label])); }
     const q = life.q, due = !q && (life.qT = (life.qT || 0) + dt) > 100 && !/comm|work|home/.test(b[2]);
-    const nb = due && S.active.find(a => a.npc !== n && !isKid(a.npc) && d2(a.x, a.z, px, pz) < 12 &&
+    const nb = due && !waiting && S.active.find(a => a.npc !== n && !isKid(a.npc) && d2(a.x, a.z, px, pz) < 12 &&
       canStop(a) && sameLevel(a,st.pos) && !(a.talkT > 0) && !needsSpace(book[a.npc.uuid]?.bond,Date.now()));
     if (nb) {
       const op = S.citizens.flatMap(c => L.qa.map(k => c.anchors[k]).filter(t => t && (t.d = d2(toX(t.lon), toZ(t.lat), px, pz)) > 120 && t.d < 900)), to = op[hashString(nb.npc.uuid) % op.length], qx = to && toX(to.lon), qz = to && toZ(to.lat);
@@ -972,7 +984,7 @@ export function create(X) {
     res.reply = reply || regionText(n, res.reply);
     if (!remote) journal.apply({type:'talk',id:n.uuid,at:now,place:district || c.placeLabel,
       greeting:text === ui.gr,deferCheer:!(turn?.witness && reply),comforted:!!district && thanks !== null});
-    if (!remote || !initiated) pAff.set(n.uuid, cl((pAff.get(n.uuid) || 0) + .04, 0, 1));
+    if (!initiated || !remote && !arrival) pAff.set(n.uuid, cl((pAff.get(n.uuid) || 0) + .04, 0, 1));
     if (!privateLine && !(remote && initiated)) {
       hvr[0]++; hvr[1] += !cp.compliant;
       addMem(ms, initiated ? res.reply : f(17, [text, res.reply.split(/(?<=[.!?])/)[0]]), Date.now(), .86,
@@ -987,7 +999,7 @@ export function create(X) {
       msgs.push({ t: res.reply, g, d: dl ? dialectHtml(dl, hashString(n.uuid)) : '' });
     }
     redraw(); saveMem(n);
-    if (remote && initiated) return;
+    if (initiated && (remote || arrival)) return;
     if (local && !res.injectionDetected && S.open && S.sel === n &&
         !needsSpace(book[n.uuid]?.bond,Date.now()) && canChat(n,peer) && nearbyAdult(n) === peer) {
       manual?.('conversation',[],n.displayName);
@@ -1048,5 +1060,5 @@ export function create(X) {
     el(NK[9]).value = cfg.tier = on ? LM : 'tier0'; el('c-model').value = cfg.model = ui.dc[on ? 'wm' : 'model']; lmPick(on); render(); return on;
   };
   const canMeet = a => !!a?.npc && canChat(a.npc,a) && inEarshot(a);
-  return { render, openDrawer, liveAs, lifeStep, sendUtterance, chat, meetingSpot, canMeet, injectTopic, lm, get life() { return life; } };
+  return { render, openDrawer, liveAs, lifeStep, sendUtterance, chat, meetingSpot, atMeeting, canMeet, injectTopic, lm, get life() { return life; } };
 }

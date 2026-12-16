@@ -192,6 +192,31 @@ if(hongdae){
   assert.ok(npc.refreshCount>before && visit.here() && npc.active.includes(a),'same friend at the agreed stop');
   assert.equal(npc.active.filter(actor=>actor.npc.uuid===id).length,1);
   assert.ok(Math.hypot(x-a.x,z-a.z)<.1 && coll.kindAt(a.x,a.z)!==1);
+  // The appointment takes precedence over the host's ordinary trip home.
+  // Run the auto-life controller and real walker on the same recorded path.
+  const { create } = await import('../public/npc/npc-life.js');
+  const { walker } = await import('../public/nav/nav.js');
+  const button=element(), noop=()=>{}, thought=element();
+  thought.getBoundingClientRect=()=>({top:0});
+  Object.assign(document,{ createElement:()=>({...element(),firstChild:button,lastChild:thought}),
+    head:{append:noop}, addEventListener:noop, removeEventListener:noop });
+  document.body.append=noop; document.body.classList.contains=()=>false;
+  const g={st,keys:new Set(),streamer:{...streamer,collider:coll},heightAt:hAt,coverAt:cAt,manifest,traffic:T};
+  const data=json('data/npc/life.json'), n=npc.citizens.find(c=>c.displayName==='신혜란' && c.districtShort==='마포구');
+  const walk=walker(g,{pace:true}), ui=json('data/npc/templates.json').ui;
+  const life=create({g,data,nav:{walker:()=>walk},coll,ui,active:()=>npc.active,find:npc.who});
+  const h=globalThis.__game.hour, b=n.plan.find(r=>r[0]<=h && h<r[1]);
+  assert.equal(b[2],'home_rest');
+  const ctx={n,b,h,an:n.anchors.home,meeting:visit};
+  button.onclick();
+  life.step(1/30,ctx);
+  assert.ok(walk.on && walk.job.x===x && walk.job.z===z && walk.job.r===2.6,'walk to the waiting friend');
+  button.onclick();
+  assert.ok(!walk.on && visit.here() && !g.keys.size,'manual takeover preserves the appointment');
+  button.onclick();
+  life.step(1/30,ctx);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.ok(walk.on,'completion of a cancelled walk cannot stop its replacement');
   // Walk the Hongdae pavement from behind. A correct drawer response
   // alone didn't prevent this friend from facing 174 degrees away.
   const from = st.pos.clone(), length = Math.hypot(x-from.x,z-from.z);
@@ -204,6 +229,8 @@ if(hongdae){
     camera.lookAt(x,a.y+1.6,z); camera.updateMatrixWorld();
     const yaw=a.yaw, hand=a.wv>0;
     step();
+    life.step(1/30,ctx);
+    await new Promise(resolve=>setImmediate(resolve));
     peak=Math.max(peak,Math.abs(yaw-a.yaw));
     if(a.wv>0 && !hand) wave++;
     if(Math.abs(a.hdY)>.3 && a.meetTurn?.arc>1) leads=true;
@@ -212,7 +239,29 @@ if(hongdae){
   const gap=Math.atan2(st.pos.x-a.x,st.pos.z-a.z)-a.yaw;
   assert.ok(visit.near() && Math.cos(gap)>.99 && peak<.14 && leads && wave===1,
     JSON.stringify({gap,peak,leads,wave}));
+  assert.ok(!walk.on && !g.keys.size && button.textContent===data.ap.btn[0] && !st.lifeChat && visit.here(),
+    'stop at speaking distance and wait for the player to start talking');
+  life.end();
+  const floor=st.pos.y;
+  st.pos.y+=5;
+  assert.ok(!visit.near(),'a floor above is not a meeting');
+  assert.equal(npc.interactNearest(),false,'recheck before acting on the old prompt');
+  step();
+  assert.notEqual(npc.nearest?.npc.uuid,id,'no prompt for a friend under a bridge');
+  assert.equal(npc.interactNearest(),false,'no fallback to an unrelated contact');
+  st.pos.y=floor;
+  step();
+  // A passer-by can walk closer than the person who just waved us over.
+  const guest=npc.active.find(b=>b!==a && b.npc.age>=19 && !b.cmp && !b._escort && !b.ab);
+  assert.ok(guest);
+  const gx=st.pos.x+(a.x-st.pos.x)*.45, gz=st.pos.z+(a.z-st.pos.z)*.45;
+  Object.assign(guest,{x:gx,z:gz,y:coll.sidewalkAt(gx,gz),wt:2,hl:0});
+  step();
+  assert.ok(visit.near() && npc.canMeet(guest));
+  assert.equal(npc.nearest?.npc.uuid,id,'choose the meeting before a passing neighbour');
   visit.release();
+  step();
+  assert.equal(npc.nearest?.npc.uuid,guest.npc.uuid,'resume ordinary proximity after cancellation');
   for(let i=0;i<20;i++) step();
   assert.ok(!visit.here() && !a.meetUntil && !a.meetTurn,'release an unfinished meeting');
   console.log('[PASS] Hongdae appointment through a roster refresh');

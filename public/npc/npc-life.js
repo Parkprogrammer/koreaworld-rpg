@@ -247,9 +247,20 @@ export function create({ g, nav, data: J, ui, coll, toast, find, active, contact
   let on = false, last = null, hT = 0, tT = 0, tk = '', pick = 0;
   const U = p => new URL(p, D.baseURI).href;
   let waitS = 0, WL = null, wlP = null, task = null, decT = 0, wallet = null, stn = null;
+  const clearThought = () => {
+    th.style.opacity = 0; hT = 0;
+    const line = D.getElementById('hud-th');
+    if (line) line.textContent = '';
+  };
+  const clearTask = () => {
+    if (task?.meeting) clearThought();
+    W.stop(); task?.chat?.release(); cancelOrder(task); st.lifeChat = false;
+    task = null; decT = waitS = 0;
+    if (WL) WL.cur = null;
+  };
   const go = v => {
     on = v; btn.textContent = A.btn[+on];
-    if (!on) { paidHere = null; W.stop(); task?.chat?.release(); cancelOrder(task); st.lifeChat = false; task = null; decT = 0; if (WL) WL.cur = null; }
+    if (!on) { paidHere = null; clearTask(); }
   };
   // 의지(will.js)는 처음 켤 때 한 번 준비한다: 가게 분류, 성격
   const ensureWill = n => wlP ||= Promise.all([
@@ -492,16 +503,29 @@ export function create({ g, nav, data: J, ui, coll, toast, find, active, contact
     st.lifeChat = false; me.fin?.(); WL.cur = null; task = null; decT = 0;
   }
 
+  // Walk up to the person on the same pedestrian network. Leave the
+  // conversation, and the decision to resume the day, to the player.
+  function approach(meeting) {
+    const me = task = { meeting };
+    W.go(meeting.x, meeting.z, { r: 2.6, goalR: 1 }).then(result => {
+      if (task !== me) return;
+      go(false);
+      if (result !== 'stopped' && meeting.here() && !meeting.near())
+        toast?.(L('여기서부터 직접 길을 찾아가 주세요.'));
+    });
+  }
+
   return {
-    manual(kind,matched) { if (matched || task?.q.do.shop?.k === kind) go(false); },
+    // Revoke previous work synchronously, including a pending transit lookup.
+    prioritize() { if (on) clearTask(); clearThought(); },
+    endMeeting() { if (task?.meeting) go(false); },
+    manual(kind,matched) { if (matched || task?.q?.do.shop?.k === kind) go(false); },
     owns: act => !!pendingFx && last?.b[2] === act || on && /lunch_local|cafe_break|errand_shop|social_chat|exercise_run/.test(act),
     step(dt, c) {
       // 같은 근무/수면 구간에 접속하거나 나가도 남은 대기 시간의 단위를 다시 맞춘다.
       if (task?.ph === 'stay' && task.t === Infinity && last?.online !== c.online)
         task.left = max(1, (c.b[1] - c.h) * hourSeconds());
-      if (task && last?.sleeping !== c.sleeping && task.ph !== 'do') {
-        W.stop(); task = null; WL.cur = null; decT = 0;
-      }
+      if (task && last?.sleeping !== c.sleeping && !task.meeting && task.ph !== 'do') clearTask();
       if (task?.order && !task.order.present(c)) abandon(task);
       last = c;
       const { n, b } = c, k = b[0] + b[2];
@@ -509,8 +533,9 @@ export function create({ g, nav, data: J, ui, coll, toast, find, active, contact
       if (tk !== k || c.done) pendingFx = c.done ? null : c.pendingFx || null;
       // 생각 말풍선: 30초마다, 또는 일과가 바뀌면 바로. 3초 뒤 사라진다 (자동 생활 중에는 지금 하는 일의 이유)
       if ((tT -= dt) <= 0 || tk !== k) {
-        if (tk !== k) { pick = (n.uuid.charCodeAt(0) + ~~b[0]) % 7; if (tk && task && task.ph !== 'do') { W.stop(); task = null; WL.cur = null; decT = 0; } } // 일과가 바뀌면 지난 일과의 일은 내리고 바로 다시 고른다 (새 이유를 말풍선에)
-        tk = k; tT = 30; show('💭 ' + think(c)); hT = 3;
+        if (tk !== k) { pick = (n.uuid.charCodeAt(0) + ~~b[0]) % 7; if (tk && task && !task.meeting && task.ph !== 'do') clearTask(); } // 일과가 바뀌면 지난 일과의 일은 내리고 바로 다시 고른다 (새 이유를 말풍선에)
+        tk = k; tT = 30;
+        if (!c.meeting) { show('💭 ' + think(c)); hT = 3; }
       }
       if (hT > 0 && (hT -= dt) <= 0) th.style.opacity = 0;
       else if (hT > 0 && +th.style.opacity && (chkT -= dt) <= 0) { chkT = .2; if (!free()) th.style.opacity = 0; } // 떠 있는 동안 창이나 카드가 열리면 바로 숨긴다
@@ -518,11 +543,23 @@ export function create({ g, nav, data: J, ui, coll, toast, find, active, contact
       if (task?.chat && (st.mode !== 'walk' || st.seat || g.traffic?.riding || !task.chat.present(contacts ?? active()))) {
         abandon(task); th.style.opacity = 0; hT = 0;
       }
-      if (!on || st.mode !== 'walk' || st.seat || g.traffic?.riding) { if (W.on) { W.stop(); task = null; WL.cur = null; decT = 0; } return; }
-      if (!WL) { void ensureWill(n); return; }
+      if (!on || st.mode !== 'walk' || st.seat || g.traffic?.riding) {
+        if (task?.meeting) go(false);
+        else if (W.on) clearTask();
+        return;
+      }
+      if (c.meeting) {
+        if (c.inDrawer || !c.meeting.here()) return go(false);
+        if (task?.meeting !== c.meeting) {
+          if (task) clearTask();
+          approach(c.meeting);
+        }
+      } else if (task?.meeting) return go(false);
+      else if (!WL) { void ensureWill(n); return; }
       W.step(dt);
-      W.run(WL.pace(dt, c, task, W.job, active()));
+      W.run(!c.meeting && WL.pace(dt, c, task, W.job, active()));
       { const ws = W.waiting ? 1 : W.yielding ? 2 : 0; if (ws !== waitS) { waitS = ws; if (ws === 1) say(L(W2.sig)); else if (ws === 2 && W2.car) say(L(W2.car)); } } // 보행 신호, 다가오는 차 기다리기
+      if (c.meeting) return;
       const me = task;
       if (me) {
         if (me.ph === 'do' && (me.t -= dt) <= 0) return done(me);

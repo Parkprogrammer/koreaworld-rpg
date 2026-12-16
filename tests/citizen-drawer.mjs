@@ -693,7 +693,12 @@ try {
   assert.match(await page.locator('#ni-chat .npc-msg.user').last().innerText(),/저 도착했어요/);
   assert.equal(await attended(),0,'neither texting nor opening the drawer counts');
   assert.deepEqual(await page.evaluate(() => window.dateTest.kept()),[]);
+  const hello = page.locator('#ni-st [data-meet]');
+  assert.deepEqual(await hello.allTextContents(),['잘 지냈어요?', '오래 기다렸어요?']);
+  assert.equal(await page.locator('#ni-ride').isVisible(),false);
   await send('잘 지냈어요?',/바람 쐬러/);
+  assert.equal(await hello.count(),0);
+  assert.ok(await page.locator('#ni-ride').isVisible());
   assert.ok(await page.evaluate(() => window.dateTest.wait() < 1));
   await send('오늘은 뭐 하세요?',/./);
   assert.equal(await attended(),1);
@@ -734,7 +739,11 @@ try {
   await page.locator('#ni-close').tap();
   await page.evaluate(() => window.meetFriend());
   assert.equal(await replies.filter({hasText:'또 여기서 만나네요'}).count(),1);
-  await send('또 왔어요!',/단골 약속 장소/);
+  assert.equal(await hello.first().innerText(),'또 왔어요!');
+  await hello.first().tap();
+  await replies.filter({hasText:'단골 약속 장소'}).waitFor();
+  assert.equal(await hello.count(),0);
+  assert.equal(await attended(),2);
   assert.deepEqual(await page.evaluate(() => window.dateTest.kept()),['홍대입구','홍대입구']);
   await page.locator('#ni-close').tap();
   await page.evaluate(() => { window.bonds.pos.x -= 11; });
