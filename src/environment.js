@@ -30,13 +30,12 @@ const CLOUDS = /* glsl */ `
     float light = smoothstep(-.57, .94, .35 - 1.86 * depth);
     vec3 tint = mix(vec3(1.42, .55, .28), vec3(1., .98, .945), day) * (.72 + .28 * Fex);
     vec3 ambient = mix(vec3(.067, .071, .128), vec3(.28, .36, .49), day);
-    vec3 cloud = ambient + tint * (.085 + .007 * vSunE) * (.56 + forwardLobe * .65)
-      * (light + rim * (.21 + .79 * forwardLobe));
-    // 맑은 하늘의 태양 원반은 반사광의 큰 몫이다. 흐릴수록 직사광을 산란광으로 바꾼다.
-    float veil = smoothstep(.50, .98, uOvc);
-    cloud += sundiscColor * (1. - veil) + tint * (.0056 * vSunE * veil * day);
-    cloud += Lin * (.04 * max(day, .26 * forwardLobe) * mix(smoothstep(.74, .99, forwardLobe), 1., uOvc));
-    texColor = mix(texColor, cloud, opacity * (.92 - .23 * uOvc));
+    // 태양 쪽 얇은 구름은 원반과 후광을 통과시키고 두꺼운 구름은 빛을 퍼뜨린다.
+    float veil = max(0., 2. * uOvc - 1.);
+    float glow = (.085 + .007 * vSunE) * (.56 + forwardLobe * .65)
+      * (light + rim * (.21 + .79 * forwardLobe)) + day * vSunE * (.0012 + .0078 * veil);
+    opacity *= 1. - (1. - veil) * smoothstep(.915, .999, forwardLobe);
+    texColor = mix(texColor, ambient + tint * glow, opacity * (.92 - .23 * uOvc));
   } else {
     float depth = max(0., clamp(field * .7 + .5, 0., 1.) + cloudCoverage - 1.);
     float amount = (1. - exp(depth * cloudDensity * -12.)) * smoothstep(0., .03 + .06 * cloudElevation, h);

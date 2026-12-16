@@ -49,7 +49,7 @@ try {
   const shader = minifyGLSL(sky.material.fragmentShader);
   const raw = new Sky().material.fragmentShader;
   const layer = shader.split('float evolve=')[1].split('gl_FragColor')[0];
-  for (const input of ['vSunDirection.y', 'cosTheta', 'Fex', 'vSunE', 'sundiscColor', 'Lin', 'uOvc', 'cloudDensity', 'cloudCoverage']) {
+  for (const input of ['vSunDirection.y', 'cosTheta', 'Fex', 'vSunE', 'forwardLobe', 'veil', 'uOvc', 'cloudDensity', 'cloudCoverage']) {
     assert.ok(layer.includes(input), 'cloud lighting lost ' + input);
   }
   assert.match(layer, /for\(int i=0;i<4;i\+\+\)/);
