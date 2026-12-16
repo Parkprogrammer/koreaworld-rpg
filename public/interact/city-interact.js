@@ -101,8 +101,10 @@ export async function createCityInteract(g) {
   const pay = async (n, okMsg, active, receipt, paid) => {
     const owner = receipt && g.npc?.()?.life, claim = owner?.manual;
     const shopName = receipt && (receipt[2] || inside?.c?.name);
-    const q = await g.quests();
+    let q;
+    try { q = await g.quests(); } catch {}
     if (receipt && g.npc?.()?.life !== owner) return false;
+    if (!q) { g.toast(globalThis.__i18n?.tr?.(T.payUnavailable) ?? T.payUnavailable); return false; }
     if (active && !active()) return false;
     // 지갑(addWon, 휴대폰 결제와 공용)이 아직 없으면 무료로 둡니다
     if (q.addWon && (balance(q) < n || q.addWon(-n) === false)) { g.toast(fmt(T.poor, { n: n.toLocaleString() })); return false; }
@@ -318,11 +320,22 @@ export async function createCityInteract(g) {
   const svcWon = (k, n) => { const r = J.svcRegion?.kinds?.includes(k) ? MEAL_BY[regionSido(st.pos)] ?? 1 : 1; return r === 1 || !(n > 0) ? n : Math.max(500, Math.round(n * r / 100) * 100); };
   // 안전상비약(J.otcMed): 24시간 편의점만, 만 12세 미만 안 됨
   const otcOk = (name, id) => { const O = J.otcMed; if (!O?.names.includes(name)) return true; const a = +g.npc?.()?.life?.n?.age, s = hoursFor('conv', J, Date.now(), id); return !(a >= 0 && a < O.minAge) && (s === undefined || !!s && s[0] === 0 && s[1] >= 24); }; // 표에 시간이 없으면 24시간 편의점
+  // 선불 음료와 계산대 식사도 결제한 시민이 직접 받는다.
+  let serving = 0;
+  function later(fx, icon, name, at, ticket) {
+    const meal = fx === 'eat' || fx === 'boost', owner = g.npc?.()?.life;
+    if (meal) serving++;
+    setTimeout(() => {
+      if (meal) serving--;
+      if (meal && owner !== g.npc?.()?.life) return;
+      ticket?.('served'); effect(fx, icon, name, at);
+    }, 1500);
+  }
   const buy = (k, icon, id = '', kind = k, shopName) => (J.menu[k] || []).filter(([name]) => inSeason(name) && wxOk(name) && noDrink(name) && checkOk(name) && otcOk(name, id)).map(([name, n0, fx]) => [name, svcWon(k, agePrice(name, dayPrice(name, n0))), fx]).map(([name, n, fx]) => [name, n, async () => {
     const at = kind === 'cafe' ? seatAt : undefined, ticket = at ? inside?.people?.ticket?.() : null;
     const ok = await pay(n, fmt(T.paid, { i: icon, name, n: n.toLocaleString() }), null, [kind, [name], shopName], ticket);
     if (ok) { checkDone(name); drank(name); }
-    if (ok && fx) setTimeout(() => { ticket?.('served'); effect(fx, icon, undefined, at); }, 1500);
+    if (ok && fx) later(fx, icon, undefined, at, ticket);
     return ok;
   }]);
   const pick = a => a[Math.floor(Math.random() * a.length)];
@@ -337,24 +350,35 @@ export async function createCityInteract(g) {
   function orderSeat(n, pr, c) {
     const r = inside; if (!r || !seatAt || r.paying) return;
     const at = seatAt, ticket = r.people?.ticket?.();
-    drank(n); r.tab.push([n, pr, ticket]); sfx('tap'); g.toast(fmt(T.ordered, { s: n }));
+    r.pending++; drank(n); r.tab.push([n, pr, ticket]); sfx('tap'); g.toast(fmt(T.ordered, { s: n }));
     const o = r.room.group.position, sx = seatAt.x - o.x, sz = seatAt.z - o.z;
     const done = (here = true) => {
       if (inside !== r) return;
+      r.pending--;
       if (here) ticket?.('served');
       effect('eat', c.icon, n, here ? at : null);
     };
     if (!r.people?.orderFor?.(sx, sz, done)) setTimeout(done, 9000);
   }
-  // 지갑을 기다리는 사이에 퇴장해도 같은 장부는 한 번만 결제한다.
+  // 서빙을 기다리는 동안은 원래 몸으로 남는다. 계산대, 문 앞, 빙의가 겹쳐도 같은 정산을 기다린다.
+  const bills = new Set();
+  function beforeBody() {
+    if (serving || inside?.pending) {
+      g.toast(globalThis.__i18n?.tr?.(T.waitMeal) ?? T.waitMeal);
+      return false;
+    }
+    if (inside?.tab.length) settle(inside);
+    if (bills.size) return Promise.all(bills).then(ok => ok.every(Boolean));
+  }
   function settle(r) {
     if (r.paying) return r.paying;
     const w = r.tab.reduce((a, b) => a + b[1], 0);
     const receipt = [r.c.sk, r.tab.map(t => t[0]), r.c.name];
-    return r.paying = pay(w, fmt(T.tabPaid, { w: won(w) }), null, receipt, step => { for (const row of r.tab) row[2]?.(step); }).then(ok => {
+    const bill = pay(w, fmt(T.tabPaid, { w: won(w) }), null, receipt, step => { for (const row of r.tab) row[2]?.(step); }).then(ok => {
       if (ok) { r.tab.length = 0; if (inside === r) r.people?.thank?.(); }
       return ok;
-    }).finally(() => { r.paying = null; });
+    }).finally(() => { bills.delete(bill); r.paying = null; });
+    bills.add(bill); return r.paying = bill;
   }
   // 혼자 사는 시민의 일과 묶음은 자정에 바뀐다. 멀티나 고정 시각에서는
   // 현실의 한국 날짜를 쓰고, 창을 다시 열어도 오늘 일한 시민을 기억한다.
@@ -616,7 +640,7 @@ export async function createCityInteract(g) {
         const rows = specialty ? items : [[meal0[0], mealPrice(Math.round(meal0[1] * (E?.px?.('FOOD') || 1) / 100) * 100, mk)]];
         return show(c.icon + ' ' + c.name, [T.mealSub, ...(ec ? [ec] : [])], rows.map(([n, pr]) => [n, pr, () =>
           pay(pr, fmt(T.paid, { i: c.icon, name: c.name, n: pr.toLocaleString() }), null, [k, [n], c.name]).then(ok => {
-            if (ok) { drank(n); setTimeout(() => effect('eat', c.icon, n), 1500); }
+            if (ok) { drank(n); later('eat', c.icon, n); }
             return ok;
           })]), link);
       }
@@ -846,7 +870,7 @@ export async function createCityInteract(g) {
     let lx = room.door[0] + (kind === 'kara' ? 1 : 0), lz = room.door[1] - 0.8;
     const hit = (x, z) => Math.abs(x) > hw || Math.abs(z) > hd || room.solid.some(([a, b, c2, d2]) => x > a - 0.3 && x < c2 + 0.3 && z > b - 0.3 && z < d2 + 0.3);
     inside = {
-      c, room, people, tab: [],
+      c, room, people, tab: [], pending: 0,
       tick(dt) { if (people) { const o = room.group.position, sx = seatAt ? seatAt.x - o.x : lx, sz = seatAt ? seatAt.z - o.z : lz; people.update(Math.min(dt || 1 / 60, 0.25), sx, sz); people.label(g.camera, sx, sz); } },
       near(out) {
         const L = (x, z) => hypot(lx - x, lz - z);
@@ -953,7 +977,7 @@ export async function createCityInteract(g) {
   return {
     register: p => providers.push(p),
     get open() { return open || infoWin.classList.contains('on'); }, get current() { return cur; },
-    use, close, run: c => act[c.kind]?.(c), exitRoom: () => exit(), get inside() { return !!inside; }, people: () => inside?.people?.info(), peopleNear: (x, z) => { const o = []; inside?.people?.near(x, z, o); return o; },
+    use, close, beforeBody, run: c => act[c.kind]?.(c), exitRoom: () => exit(), get inside() { return !!inside; }, people: () => inside?.people?.info(), peopleNear: (x, z) => { const o = []; inside?.people?.near(x, z, o); return o; },
     critic: async () => (await indoor()).critic(['.ci-prompt', '#ci-prompt', '#life-pill']), // run: 다른 모듈,테스트가 상호작용 하나를 바로 실행
     update(dt) {
       if (inside && st.mode !== 'walk') exit();

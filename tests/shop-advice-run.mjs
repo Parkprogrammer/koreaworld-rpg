@@ -28,12 +28,13 @@ const all = (cls, el = D.body) => el.children.flatMap(e => e.className === cls ?
 const press = async c => { await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, ...c }); const rows = all('ci-row'); assert.ok(rows.length, 'rows ' + c.name); await rows[0].onclick(); return toasts.at(-1); };
 // 실제 계산대 카드와 결제 금액. 지갑 한 번으로 같은 업종의 가게를 바꿔도 메뉴와 값이 남지 않는다.
 {
-  const regional = await openPanel('전북'), prior = wallet.addWon;
+  // 선불 주문의 실제 1.5초 대기가 아래 실내 정산 시계와 섞이지 않게 한다.
+  const counter = await openPanel(), regional = await openPanel('전북'), prior = wallet.addWon;
   const paid = [], receipts = [];
   worker = { life: { n: { age: 28 }, manual: (...args) => receipts.push(args) } };
   wallet.addWon = n => paid.push(n);
-  for (const [shop, name, dish, price] of [[ci, '와플샵', '사과잼 와플', 3200], [ci, '장수왕만두', '고기만두', 5500],
-    [regional, '장수왕만두', '고기만두', 4800], [ci, '은행골', '모둠초밥', 14000], [ci, '동네식당', J.meal.food[0], J.meal.food[1]]]) {
+  for (const [shop, name, dish, price] of [[counter, '와플샵', '사과잼 와플', 3200], [counter, '장수왕만두', '고기만두', 5500],
+    [regional, '장수왕만두', '고기만두', 4800], [counter, '은행골', '모둠초밥', 14000], [counter, '동네식당', J.meal.food[0], J.meal.food[1]]]) {
     await shop.run({ kind: 'shop', sk: 'food', name, x: 0, z: 0, cat: 0, icon: '🍚', inRoom: true });
     const row = all('ci-row')[0];
     assert.equal(row.children[0].textContent, dish);
@@ -92,7 +93,8 @@ const press = async c => { await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, 
     await all('ci-row')[0].onclick();
     assert.deepEqual(paid.splice(0), [-3500]); assert.equal(savedSeat, undefined);
     if (!receive) { keys.add('KeyW'); st.seat(1 / 60); keys.clear(); }
-    serve(); ci.exitRoom();
+    assert.equal(ci.beforeBody(), false, 'give the drink to the payer first');
+    serve(); ci.exitRoom(); assert.notEqual(ci.beforeBody(), false);
     assert.equal(!!savedSeat, receive);
   }
   G.life.state = JSON.parse(savedSeat);
@@ -104,11 +106,24 @@ const press = async c => { await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, 
   await ci.run(c);
   const [ox, y, oz] = ci.people().o;
   ci.run({ kind: 'seat', x: ox - 3.25, z: oz + 4.1, yaw: Math.PI, y, seatHeight: .47 });
+  worker.life.manual = (...args) => receipts.push(args);
   await ci.run({ ...c, inRoom: true }); await all('ci-row')[1].onclick();
+  assert.equal(ci.beforeBody(), false); assert.equal(toasts.at(-1), J.t.waitMeal);
   for (let i = 0; i < 350; i++) { st.seat(.2); if (i % 5 === 0) await new Promise(r => setImmediate(r)); }
   assert.equal(JSON.parse(savedSeat).dining.length, 1);
   ci.update(.2); assert.ok(ci.current?.inRoom);
-  ci.exitRoom(); await new Promise(r => setImmediate(r));
+  const oldSpends = recentSpend(), priorStats = wallet.stats;
+  wallet.then = (_, reject) => reject(new Error('wallet offline'));
+  assert.equal(await ci.beforeBody(), false); delete wallet.then;
+  assert.equal(toasts.at(-1), J.t.payUnavailable);
+  wallet.stats = () => ({ won: 500 });
+  assert.equal(await ci.beforeBody(), false); wallet.stats = priorStats;
+  assert.deepEqual([paid, receipts, recentSpend()], [[], [], oldSpends]);
+  assert.equal(JSON.parse(savedSeat).dining.length, 1);
+  const a = ci.beforeBody(), b = ci.beforeBody();
+  ci.exitRoom(); assert.deepEqual(await Promise.all([a, b, ci.beforeBody()]), [true, true, true]);
+  assert.deepEqual(receipts.splice(0), [['food', ['생크림 와플'], c.name]]);
+  assert.equal(recentSpend().length, oldSpends.length + 1);
   assert.equal(ci.current, null, 'cannot re-open an indoor order just after stepping outside');
   assert.deepEqual(paid.splice(0), [-3800]);
   G.life.state = JSON.parse(savedSeat);

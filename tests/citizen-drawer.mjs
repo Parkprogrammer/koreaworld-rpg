@@ -163,6 +163,13 @@ try {
           lines:manager.chatLog(npc.uuid).length,
         });
         window.phoneRace = {
+          async unpaid() {
+            const old = G.interact, owner = drawer.life;
+            let asked = 0;
+            G.interact = { beforeBody: async () => { asked++; return false; } };
+            try { await drawer.liveAs(friend, true, 13.5); return asked === 1 && drawer.life === owner; }
+            finally { G.interact = old; }
+          },
           start() {
             phone.go(null);
             phone.go('msg');
@@ -828,6 +835,7 @@ try {
   console.log('[PASS] A phone message leaves the in-person conversation and schedule intact');
 
   // The previous owner can still have both a focused draft and a delayed reply.
+  assert.equal(await page.evaluate(() => window.phoneRace.unpaid()), true, 'failed checkout keeps the current body');
   await page.evaluate(() => window.phoneRace.start());
   await page.locator('#ph .row').filter({hasText:pair.recipient}).first().tap();
   await messages.first().waitFor();

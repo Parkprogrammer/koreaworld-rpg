@@ -631,6 +631,13 @@ export function create(X) {
     // 모듈을 기다리는 동안 다시 고르면 마지막 요청만 저장소와 화면을 바꾼다.
     const body = await BP;
     if (ticket !== request || S.disposed) return;
+    const checkout = g?.interact?.beforeBody?.();
+    if (checkout != null) {
+      const ready = await checkout;
+      if (ticket !== request || S.disposed) return;
+      // 터치에서는 서랍을 닫아야 결제 실패나 서빙 대기 안내가 보인다.
+      if (!ready) { if (!quiet && S.open) closeDrawer(); return; }
+    }
     let r;
     try {
       const ls = globalThis.localStorage, prev = ls?.getItem(lifeKey);
@@ -644,9 +651,12 @@ export function create(X) {
         throw error;
       }
     } catch {
+      if (!quiet && S.open && g?.interact?.inside) closeDrawer();
       onToast?.('시민을 저장하지 못했어요. 이 기기의 저장 공간을 확인해 주세요.');
       return;
     }
+    // 실내 보행 제어가 새 몸의 집으로 간 위치를 이전 가게 문 앞으로 되돌리지 않게 한다.
+    if (!r.same && g?.interact?.inside) g.interact.exitRoom?.();
     // 지갑, 집, 인간관계가 함께 전환된 뒤에만 이전 시민의 생활을 끝낸다.
     if (life) {
       const was = life;

@@ -15,6 +15,7 @@ export const SCOPE = {
   'seoulworld-rpg.life.v1': '*',
   'seoulworld-rpg.phone.v1': ['ct', 'msgs', 'unread', 'home', 'num', 'fam'],
   'seoulworld.quests.v1': ['won'],
+  'seoulworld-rpg.spend.v1': '*',
   'seoulsim.nim.key.mem': '*',
   'seoulsim.nim.key.citizen-memory': '*',
   'seoulsim.nim.key.seen': '*',
