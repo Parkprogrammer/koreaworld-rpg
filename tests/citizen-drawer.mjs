@@ -532,6 +532,7 @@ try {
   await page.locator('#ph .chd').tap();
   await page.locator('#ph-pf .pb').filter({hasText:'자주 가는 곳으로'}).tap();
   await page.locator('#ph-nav span').filter({hasText:'홍대입구'}).waitFor();
+  assert.equal(await page.locator('#ph-nav time').textContent(),'');
   assert.equal(await page.locator('#ph.on,#ph-pf.on').count(),0,'directions should leave the street visible');
   assert.deepEqual(await page.evaluate(() => window.friendState()),sent);
   await page.evaluate(() => window.meetFriend(86400000));
@@ -643,6 +644,7 @@ try {
   assert.equal(await offer(19.625),false,'no overlapping invitations');
   await page.evaluate(() => window.dateTest.arrive(-12));
   await page.locator('#ph-nav span').filter({hasText:'홍대입구'}).waitFor();
+  assert.equal(await page.locator('#ph-nav time').innerText(),'~20:27');
   assert.equal(await attended(),0,'the public marker is still 12 m from the caller');
   async function messagesWithCaller() {
     await page.evaluate(() => window.listFriends());
@@ -660,11 +662,13 @@ try {
   assert.equal(await page.locator('#ph.on,#npc-drawer.open').count(),0);
   assert.equal(await attended(),0);
   await page.evaluate(() => window.dateTest.remote());
+  assert.doesNotMatch(await page.evaluate(() => window.channelState().reply),/여기예요|알아봤어요/);
   await page.evaluate(() => window.meetFriend(61000));
-  await replies.last().waitFor();
+  await replies.filter({hasText:'오는 길은 괜찮았어요?'}).waitFor();
+  assert.match(await page.locator('#ni-chat .npc-msg.user').last().innerText(),/저 도착했어요/);
   assert.equal(await attended(),0,'neither texting nor opening the drawer counts');
   assert.deepEqual(await page.evaluate(() => window.dateTest.kept()),[]);
-  await send('잘 지냈어요?',/./);
+  await send('잘 지냈어요?',/바람 쐬러/);
   assert.ok(await page.evaluate(() => window.dateTest.wait() < 1));
   await send('오늘은 뭐 하세요?',/./);
   assert.equal(await attended(),1);
@@ -693,11 +697,27 @@ try {
   await page.evaluate(() => dispatchEvent(new CustomEvent('koop:body')));
   assert.equal(await page.evaluate(() => window.dateTest.nav()),null);
   assert.ok(await page.evaluate(() => window.dateTest.wait() < 1));
+  await page.evaluate(() => window.dateTest.later());
+  await messagesWithCaller();
+  await askAgain.tap();
+  await page.evaluate(() => window.dateTest.arrive(-1));
+  await page.waitForFunction(() => !window.dateTest.nav());
+  await page.evaluate(() => window.meetFriend());
+  await replies.filter({hasText:'또 여기서 만나네요'}).waitFor();
+  assert.equal(await attended(),1);
+  assert.equal(await page.locator('#ni-chat .npc-msg.user').last().innerText(),'지난번처럼 홍대입구에서 볼까요?');
+  await page.locator('#ni-close').tap();
+  await page.evaluate(() => window.meetFriend());
+  assert.equal(await replies.filter({hasText:'또 여기서 만나네요'}).count(),1);
+  await send('또 왔어요!',/단골 약속 장소/);
+  assert.deepEqual(await page.evaluate(() => window.dateTest.kept()),['홍대입구','홍대입구']);
+  await page.locator('#ni-close').tap();
+  await page.evaluate(() => { window.bonds.pos.x -= 11; });
   await followCaller();
   await page.locator('#ph-nav span').filter({hasText:'이준엽'}).waitFor();
   await page.evaluate(() => window.bonds.S.active.pop() && true);
   await page.waitForFunction(() => !window.dateTest.nav());
-  assert.equal(await attended(),1,'directions alone do not count, even if the actor despawns');
+  assert.equal(await attended(),2,'directions alone do not count, even if the actor despawns');
   assert.deepEqual(errors,[]);
   console.log('[PASS] Phone rendezvous: public slot, ETA, late recheck, arrival, SMS and face-to-face credit');
 

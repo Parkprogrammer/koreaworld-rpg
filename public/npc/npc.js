@@ -863,9 +863,15 @@ export function createNpcManager(
       return Object.assign({ arch, hs0, gu: ex?.gu || curGu, spd: (realSpd(ex?.npc) || getArchetypeCadence(arch).speed) * sm * (.93 + (hs0 % 15) * .01), hM: (slot?.h || 1.68) * hs, p: (hs0 % 1e3) / 1e3, hs, ...lookFor(ex?.npc, arch, hs0, (slot?.h || 1.68) * hs), lat, lon }, sp, ex);
     };
     if (ride?.ag) { next.push(ride.ag); byId.set(ride.n.uuid, ride.ag); liveAct.set(ride.n.uuid, ride.ag); placed.push([ride.ag.x, ride.ag.z]); }
-    if (speaker && !speaker.isCrowd && next.length < coreCap && !traveling?.has(speaker.npc.uuid)) {
-      const u = speaker.npc.uuid;
-      next.push(speaker); byId.set(u,speaker); liveAct.set(u,speaker); placed.push([speaker.x,speaker.z]);
+    // A new census quarter can replace the person waiting for an accepted
+    // call. Keep their current pavement and slot, as for a live conversation.
+    const caller = active.find(a => a.meetUntil > h && a.wt > 0 && canStop(a) && dpOf(a) <= 215 &&
+      !hide.has(a.npc.uuid) && a.npc.uuid !== ux?.life?.n?.uuid && planAt(a.npc,h)?.[3] === 'leisure');
+    for (const a of [speaker,caller]) {
+      if (!a || a.isCrowd || next.length >= coreCap) continue;
+      const u = a.npc.uuid;
+      if (byId.has(u) || traveling?.has(u)) continue;
+      next.push(a); byId.set(u,a); liveAct.set(u,a); placed.push([a.x,a.z]);
     }
 
     // Only a scheduled, previously met artist can take a named slot here.

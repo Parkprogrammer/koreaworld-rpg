@@ -3,6 +3,7 @@
 // node tests/npc-seoul-crossing.mjs --yongsan
 // node tests/npc-seoul-crossing.mjs --kerb
 // node tests/npc-seoul-crossing.mjs --alley
+// node tests/npc-seoul-crossing.mjs --hongdae
 // node tests/npc-seoul-crossing.mjs --alley-cross
 // node tests/npc-seoul-crossing.mjs --survey 37.4813 126.9527
 // Append --points to list the centre of each pavement or crossing gap.
@@ -43,8 +44,9 @@ const ab = b => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength);
 const survey = process.argv[2] === '--survey', yongsan = process.argv[2] === '--yongsan', radius = survey ? 1 : 0;
 const kerb = process.argv[2] === '--kerb';
 const alley = process.argv[2] === '--alley', alleyCross = process.argv[2] === '--alley-cross';
-const lat = alleyCross ? 37.49701195 : alley ? 37.48166573 : kerb ? 37.5359619 : yongsan ? 37.5358871 : +(process.argv[3] || 37.47856850);
-const lon = alleyCross ? 127.03195913 : alley ? 126.95398606 : kerb ? 126.9627956 : yongsan ? 126.9613155 : +(process.argv[4] || 126.95233061);
+const hongdae = process.argv[2] === '--hongdae';
+const lat = hongdae ? 37.5572 : alleyCross ? 37.49701195 : alley ? 37.48166573 : kerb ? 37.5359619 : yongsan ? 37.5358871 : +(process.argv[3] || 37.47856850);
+const lon = hongdae ? 126.9245 : alleyCross ? 127.03195913 : alley ? 126.95398606 : kerb ? 126.9627956 : yongsan ? 126.9613155 : +(process.argv[4] || 126.95233061);
 const X = (lon - O.lon) * O.kx, Z = (O.lat - lat) * O.kz;
 const TX = Math.floor(X / CHUNK_SIZE), TZ = Math.floor(Z / CHUNK_SIZE);
 // files from public/ for every fetch (relative, ./, or file:// under public)
@@ -171,6 +173,32 @@ const stripe=(x,z)=>{
 for (let i=0; i<900 && npc.walkNets.length<built.length; i++)
   npc.update(1/30,st.pos,env.tod,'clear');
 assert.equal(npc.walkNets.length,built.length);
+
+if(hongdae){
+  // A public break at Hongdae Entrance. This crosses the census quarter
+  // and the regular half-hour, so it works with or without a worker.
+  const id='042ad273b6ee446287ad8ecc7cf8c267';
+  await import('../public/npc/npc-ui.js'); // loaded asynchronously by the manager
+  book[id]={a:.28,bond:{at:Date.now()-9e4,status:'close',trust:6,friends:true}};
+  globalThis.__game.hour=19.99;
+  step();
+  const a=npc.active.find(actor=>actor.npc.uuid===id);
+  const offer=npc.meetingSpot(id);
+  assert.ok(a && offer && !(a.wt>0),'preview keeps the friend walking');
+  const {x,z}=a, before=npc.refreshCount, visit=offer.wait();
+  assert.ok(visit.here() && !visit.near() && !npc.meetingSpot(id));
+  globalThis.__game.hour=20.001;
+  for(let i=0;i<30;i++) step();
+  assert.ok(npc.refreshCount>before && visit.here() && npc.active.includes(a),'same friend at the agreed stop');
+  assert.equal(npc.active.filter(actor=>actor.npc.uuid===id).length,1);
+  assert.ok(Math.hypot(x-a.x,z-a.z)<.1 && coll.kindAt(a.x,a.z)!==1);
+  visit.release();
+  for(let i=0;i<20;i++) step();
+  assert.ok(!visit.here() && !a.meetUntil,'release an unfinished meeting');
+  console.log('[PASS] Hongdae appointment through a roster refresh');
+  process.exit(0);
+}
+
 for (let i=0; i<100; i++) step();
 const chains=npc.walkNets.flatMap(n=>n.chs);
 const end=(c,e)=>e ? c.p.slice(-2) : c.p.slice(0,2);

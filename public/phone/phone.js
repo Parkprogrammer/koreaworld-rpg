@@ -248,12 +248,21 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
       setNav(null); cnt('meet'); toast(T.met);
     }
   });
-  const navEl = mkEl('div', { id: 'ph-nav', innerHTML: '<i>⬆</i><span></span><small></small>' }, D.body);
+  const navEl = mkEl('div', { id: 'ph-nav', innerHTML: '<i>⬆</i><span></span><small></small><time></time>' }, D.body);
   const setNav = (p,follow) => {
     // Looking up the same person again must not cancel their accepted call.
     if (appointment && appointment.u === follow) p = appointment;
     else { appointment?.release(); appointment = null; }
-    nav = p && (p.live ? p : { name: p.name, x: p.x, z: p.z }); navEl.style.display = nav ? 'flex' : 'none'; if (nav) { nav.th = J.vTh.findIndex(t => t < dd(nav)); toast(f('navGo', { n: nav.name })); speak(f('vStart', { n: nav.name, d: dist(dd(nav)).replace('km', T.vKm).replace('m', T.vM) })); } };
+    nav = p && (p.live ? p : { name:p.name,x:p.x,z:p.z });
+    navEl.style.display = nav ? 'grid' : 'none';
+    if (!nav) return;
+    navEl.children[1].textContent = nav.name;
+    navEl.children[2].textContent = dist(dd(nav));
+    navEl.lastChild.textContent = p.near && p.end != null ? '~' + hm(p.end) : '';
+    nav.th = J.vTh.findIndex(t => t < dd(nav));
+    if (!p.near) toast(f('navGo', { n: nav.name }));
+    speak(f('vStart', { n: nav.name, d: dist(dd(nav)).replace('km', T.vKm).replace('m', T.vM) }));
+  };
 
   // 따릉이: 걷기 속도를 자전거 속도로 바꾸고(walking.js st.bike) 발 아래에 자전거를 붙인다(st.onWalk).
   let bikeM = null; const wheels = [];
@@ -863,7 +872,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     const reply = f(question && p.again ? 'meetBack' : 'promise',{p:p.name,t:hm(p.end)});
     const visit = p.wait(question,reply);
     close(); setNav(visit); appointment = {...visit,u};
-    if (question) { remember(u,reply); toast(reply); }
+    if (question) remember(u,reply);
     else msg('📞 ' + n.displayName, reply, u);
   }
   const callView = () => {
@@ -929,7 +938,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
       }
       else {
         navEl.firstChild.style.transform = `rotate(${atan2(dx * cos(y) - dz * sin(y), -dx * sin(y) - dz * cos(y))}rad)`;
-        navEl.children[1].textContent = nav.name; navEl.children[2].textContent = dist(d);
+        navEl.children[2].textContent = dist(d);
         const th = J.vTh[nav.th]; if (th && d < th) { nav.th++; speak(f('vDist', { d: th >= 1e3 ? th / 1e3 + T.vKm : th + T.vM, r: relDir(atan2(dx * cos(y) - dz * sin(y), -dx * sin(y) - dz * cos(y))) })); }
       }
     }

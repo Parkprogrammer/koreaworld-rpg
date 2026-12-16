@@ -247,7 +247,7 @@ export function create(X) {
   // Only the optional face-to-face choices load the social rules. Neither
   // the NPC's answer nor the player's words enter the relay or AI history.
   const book = X.bondBook || Object.create(null);
-  let session, lastSession, hadBondButton, lastSpace;
+  let session, lastSession, hadBondButton, lastSpace, waiting;
   const canChat = (n,a) => !!a && n.uuid !== life?.n?.uuid && !S.ride?.ag && !globalThis.__game?.traffic?.riding &&
     !st?.inCar && !st?.bike && (!st?.mode || st.mode === 'walk') && st?.onGround !== false;
   // Offer a call only from the public stop this person actually occupies.
@@ -273,27 +273,56 @@ export function create(X) {
     // the call pauses this actor; do not extend the original offer.
     return {name:p.label,x,z,start:row[0],end,again:last?.tags[2] === p.label,wait(question,reply) {
       a.wt = seconds;
+      a.meetUntil = end;
       if (question) {
         const messages = chatMap.get(id) || [];
-        messages.push({r:1,t:question},{t:reply});
+        // Keep the invitation visible, but never recall it as a topic of conversation.
+        messages.push({r:3,t:question},{t:reply});
         chatMap.set(id,messages);
         saveMem(n);
       }
-      return {
+      return waiting = {
         // Until both sides agree only the public landmark is shown. Guide
         // the last few metres on foot to the waiting person, not the pin.
-        name:p.label,x:a.x,z:a.z,start:row[0],end,
-        near:() => nearbyAdult(n) === a,
-        here:() => !S.disposed && findAg(id) === a && a.wt > 0 && canStop(a) && Math.hypot(a.x-x,a.z-z) < 25,
+        id,name:p.label,x:a.x,z:a.z,start:row[0],end,again:last?.tags[2] === p.label,
+        justNow:() => seconds - a.wt < 15,
+        near:() => canChat(n,a) && nearbyAdult(n) === a,
+        here:() => !S.disposed && findAg(id) === a && a.wt > 0 && canStop(a) && Math.hypot(a.x-x,a.z-z) < 25 &&
+          effH() >= row[0] && effH() < end,
         met() {
           addMem(getMem(n), `${p.label}에서 약속을 지켰다.`, Date.now(), .8, p.lat, p.lon, ['p','meet',p.label]);
           saveMem(n);
         },
-        release() { if (a.wt > 0 && a.wt <= seconds && canStop(a) && !a.st && !a.dgT) a.wt = Math.min(a.wt,.5); },
+        release() {
+          waiting = undefined;
+          delete a.meetUntil;
+          if (a.wt > 0 && a.wt <= seconds && canStop(a) && !a.st && !a.dgT) a.wt = Math.min(a.wt,.5);
+        },
       };
     }};
   }
   const faceTalk = n => dispatchEvent(new CustomEvent('koop:face-talk',{detail:n.uuid}));
+  const atMeeting = n => waiting?.id === n.uuid && waiting.here() && waiting.near();
+  // Recognise the arrival before suggesting another plan. A reply from the
+  // player still has to happen in person to complete the meeting.
+  function welcome(text) {
+    const rain = effW() === NK[26];
+    if (text === ui.gr) {
+      if (waiting.greeted) return;
+      waiting.greeted = true;
+      return waiting.again ? '이번엔 멀리서도 바로 알아봤어요! 또 여기서 만나네요.' :
+        rain ? '여기예요! 오다가 비 많이 맞았어요?' : '여기예요! 오는 길은 괜찮았어요?';
+    }
+    const t = text.trim().replace(/[.!?~。！？ ]+$/, '');
+    if (/^(?:요즘\s*|그동안\s*)?(?:잘\s*지냈(?:어요|어|죠)|어떻게\s*지내(?:세요|요)|how (?:are you|have you been))$/i.test(t))
+      return rain ? '잘 지냈어요. 비 오는 날 이렇게 만나니까 더 반갑네요.' : '네, 잠깐 바람 쐬러 나왔어요. 그동안 어떻게 지냈어요?';
+    if (/^(?:(?:(?:많이|오래)\s*)?기다렸(?:어요|어|죠)|did you wait long)$/i.test(t))
+      return waiting.justNow() ? '저도 방금 자리 잡았어요.' : '지나가는 사람들 구경하다 보니 금방이던데요.';
+    if (/^(?:(?:저|나|또|다시)\s*)?(?:왔(?:어요|어)|도착했(?:어요|어)|안녕(?:하세요)?|here I am|hi|hello|I['’]m here)$/i.test(t))
+      return waiting.again ? '여기가 우리 단골 약속 장소가 되겠는데요?' : '와 줘서 고마워요. 얼굴 보니까 좋네요.';
+    if (/^(?:괜찮(?:아요|았어요)|잘\s*찾아왔어요|응|네|yes|yeah)$/i.test(t))
+      return '다행이네요. 이렇게 얼굴 보고 얘기하니까 좋죠?';
+  }
   const button = (action,label) => `<button type="button" data-bond="${action}">${esc(label)}</button>`;
   async function chooseBond(target) {
     const n = S.sel, journal = social.journal, action = target.dataset.bond;
@@ -855,6 +884,7 @@ export function create(X) {
     const peer = !remote && !invite && text !== ui.gr && S.open && nearbyAdult(n);
     const local = canChat(n,peer), manual = local && life?.manual;
     const intro = text !== ui.gr && introduction(text);
+    const arrival = !remote && !intro && !invite && !choice && S.open && atMeeting(n) && welcome(text);
     const previous = msgs.slice(-8).findLast(m => m.r === 2);
     const name = previous && introduction(previous.t);
     const history = journal.recall(n.uuid);
@@ -863,7 +893,7 @@ export function create(X) {
     const route = destinations(n);
     const back = text !== ui.gr && reverseStart(route,history?.outing);
     const story = !invite && text.endsWith('얘기하기') && walkStory(n,journal,findNpc);
-    const trip = remote || choice || intro ? null : invite ? askFriend(text,invite) :
+    const trip = remote || choice || intro || arrival ? null : invite ? askFriend(text,invite) :
       story && story.friend.uuid === n.uuid && text === story.label ? askFriend(story.request,story) :
       back && text === `${back.name}부터 걸을래요` ? reverseWalk(route,history.outing,atWalkingStop(distanceTo(back))) :
       outingTurn(text,text === ui.gr,route,history?.outing,ui.rd.sAsk,
@@ -877,16 +907,16 @@ export function create(X) {
         next ? route[next] : selectedStop(route,history?.outing));
       if (Number.isFinite(d) && d > 1600) trip.line += ` 여기서 직선으로 약 ${(d/1000).toFixed(1)}km예요.`;
     }
-    const promise = !remote && promiseTurn(text,text === ui.gr,history,now,district,!!actor,actor?.activity);
-    const turn = !remote && !intro && (choice || trip || (text !== ui.gr && rumourTurn(text,news,actor && district)) || promise);
+    const promise = !remote && !arrival && promiseTurn(text,text === ui.gr,history,now,district,!!actor,actor?.activity);
+    const turn = !remote && !intro && !arrival && (choice || trip || (text !== ui.gr && rumourTurn(text,news,actor && district)) || promise);
     const privateLine = intro ? `${intro} 씨, 반가워요!` :
-      recognition(text,name,history,book[n.uuid]?.bond,now,turn,msgs.at(-1)?.t,ms.entries);
+      arrival || recognition(text,name,history,book[n.uuid]?.bond,now,turn,msgs.at(-1)?.t,ms.entries);
     // A new arrival and an agreed call-and-response can fall on the same turn.
     if (trip && text === ui.gr && promise?.line && promiseState(history?.promise,now) === 'due')
       trip.line += ' ' + promise.line;
     // A neighbour who knows our greeting can open the exchange. Don't put
     // the default small talk in the player's mouth, especially on a quiet wave.
-    const initiated = text === ui.gr && (turn || remote);
+    const initiated = text === ui.gr && (arrival || turn || remote);
     if (!initiated) msgs.push({ r: intro ? 2 : 1, t: remote ? text : directionLabel(route,history?.outing,text) || text });
     chatMap.set(n.uuid, msgs); redraw();
     const sy = SY || await syP(), si = !privateLine && sy && text !== ui.gr ? sy.intent(text) : null, sc = { ...c, todHour: effH() };
@@ -972,7 +1002,8 @@ export function create(X) {
     if (invite && invite.friend.uuid === n.uuid) return void sendUtterance(invite.request,false,invite);
     const cm = chatMap.get(n.uuid), person = social.journal.recall(n.uuid), now = Date.now();
     const witness = sawGreeting(person,S.curGu,now) && nearbyAdult(n);
-    if (!witness && !person?.outing?.fresh && cm?.some(m => !m.o) && now-(person?.last || 0)<60000) return render();
+    if (atMeeting(n) ? waiting.greeted :
+        !witness && !person?.outing?.fresh && cm?.some(m => !m.o) && now-(person?.last || 0)<60000) return render();
     if (!cm) chatMap.set(n.uuid, []);
     void sendUtterance(ui.gr, !!cm?.length);
   }
