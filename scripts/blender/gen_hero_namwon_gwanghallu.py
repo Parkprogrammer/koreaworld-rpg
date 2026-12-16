@@ -10,9 +10,10 @@ from tempfile import TemporaryDirectory
 import bpy
 from mathutils import Vector
 
+sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from gen_hero_jecheon_cheongpung_hanbyeongnu import (
-    PALETTE, box, bracket, mesh, parts, post, tube,
+    PALETTE, box, bracket, mesh, parts, post, random, tube,
 )
 
 ASSET = "namwon-gwanghallu"
@@ -23,8 +24,8 @@ MAIN_X = (-7.65, -4.77, -1.53, 1.66, 4.77, 7.65)
 MAIN_Y = (FRONT, -2.22, 0, 2.22, 5.45)
 
 
-def tiled_slope(group, surface, width, double_eave):
-    courses = ceil(width/0.54)
+def tiled_slope(group, surface, width, double_eave, pitch=0.54):
+    courses = ceil(width/pitch)
     rows = (0, 0.16, 0.34, 0.5, 0.67, 0.84, 1)
 
     def point(u, t, lift):
@@ -57,7 +58,7 @@ def tiled_slope(group, surface, width, double_eave):
 
 
 def roof(group, center, half_length, half_depth, ridge_half, gable_depth,
-         eave, shoulder, crest, rotation=False, ridge_exponent=4):
+         eave, shoulder, crest, rotation=False, ridge_exponent=4, wing_step=None):
     """A paljak roof, with a lower end hip and a timber gable above it."""
     def world(x, y, z):
         if rotation:
@@ -68,14 +69,18 @@ def roof(group, center, half_length, half_depth, ridge_half, gable_depth,
         return eave + (shoulder - eave) * t**1.7 + u**8 * (0.47 - 0.24*t)
 
     def slope(u, t, side):
+        # The entry roof has a hip only at its exposed north end.
+        inset = 0 if rotation and u < 0 else u
         if t <= 0.5:
             s = 2*t
-            return world(u*(half_length+(ridge_half-half_length)*s),
-                         side*(half_depth+(gable_depth-half_depth)*s), lower(u, s))
+            return world(u*half_length+inset*(ridge_half-half_length)*s,
+                         side*(half_depth+(gable_depth-half_depth)*s), lower(inset, s))
         s = 2*t-1
         # Blend the ridge correction in above the existing hip shoulder.
         lift = u**4*(0.23+0.37*s) + 0.60*s*(u**ridge_exponent-u**4)
-        return world(u*ridge_half, side*gable_depth*(1-s),
+        if rotation:
+            lift = inset**4*(0.23-0.05*s)
+        return world(u*half_length+inset*(ridge_half-half_length), side*gable_depth*(1-s),
                      shoulder+(crest-shoulder)*(0.23*s+0.77*s**1.65)
                      + lift)
 
@@ -83,8 +88,41 @@ def roof(group, center, half_length, half_depth, ridge_half, gable_depth,
         return world(side*(half_length+(ridge_half-half_length)*t),
                      u*(half_depth+(gable_depth-half_depth)*t), lower(u, t))
 
+    if wing_step:
+        # A-06 and A-09 show a shared skirt below two nested gables.
+        # Only the upper courses step up toward the main pavilion.
+        start, split, raised = wing_step
+
+        def wing(u, t, side, high):
+            # Each half runs west to east with its own normalized coordinate.
+            s = max(0, 2*t-1)
+            x, y, z = slope(0 if high else u, t, side)
+            if high:
+                x = start + u*(split-start)
+                z += s*(raised-crest + 0.42*u**2)
+            else:
+                x += (split-center[0])*(1-u)
+                z += s*(0.55*(1-u)**3)
+            return x, y, z
+
+        for side in (-1, 1):
+            for high, width in ((True, split-start), (False, center[0]+half_length-split)):
+                tiled_slope(group, lambda u, t: wing((u+1)/2, t, side, high),
+                            width, True)
+            rows = (0.5, 0.67, 0.84, 1)
+            edge = [wing(1, t, side, True) for t in rows]
+            strip = edge + [wing(0, t, side, False) for t in rows[1:]]
+            faces = [(0, 4, 1), (1, 4, 5, 2), (2, 5, 6, 3)]
+            mesh(group, "wood", strip, faces if side < 0 else [f[::-1] for f in faces])
+            tube(group, "ridge", edge, 0.09)
+        for high in (True, False):
+            tube(group, "ridge", [wing(i/12, 1, 1, high) for i in range(13)], 0.13)
+
     for side in (-1, 1):
-        tiled_slope(group, lambda u, t: slope(u, t, side), half_length*2, not rotation)
+        if not wing_step:
+            tiled_slope(group, lambda u, t: slope(u, t, side), half_length*2, not rotation)
+        if (rotation or wing_step) and side < 0:
+            continue
         tiled_slope(group, lambda u, t: hip(u, t, side), half_depth*2, not rotation)
         rim = [slope(side, t, -1) for t in (0.5, 0.67, 0.84, 1)]
         rim += [slope(side, t, 1) for t in (0.84, 0.67, 0.5)]
@@ -102,7 +140,8 @@ def roof(group, center, half_length, half_depth, ridge_half, gable_depth,
                 box(group, "wood", point, size if not rotation else (size[1], size[0], size[2]), 0.18)
         for face in (-1, 1):
             tube(group, "ridge", [slope(side, i/24, face) for i in range(25)], 0.09)
-    tube(group, "ridge", [slope(i/12, 1, 1) for i in range(-12, 13)], 0.13)
+    if not wing_step:
+        tube(group, "ridge", [slope(i/12, 1, 1) for i in range(-12, 13)], 0.13)
 
 
 def stone_pier(group, x, y):
@@ -110,7 +149,7 @@ def stone_pier(group, x, y):
     profile = [(0.32, 0.33), (0.54, 0.28), (FLOOR-0.11, 0.235)]
     vertices = [(x+sx*r, y+sy*r, z) for z, r in profile
                 for sx, sy in [(-1, -1), (1, -1), (1, 1), (-1, 1)]]
-    faces = [(3, 2, 1, 0), (8, 9, 10, 11)]
+    faces = []  # Both ends sit inside the footing and deck.
     for base in (0, 4):
         for i in range(4):
             a, b = base+i, base+(i+1)%4
@@ -118,13 +157,22 @@ def stone_pier(group, x, y):
     mesh(group, "stone", vertices, faces, 0.20)
 
 
+def seated_post(group, x, y, levels, sides):
+    """Keep the shared post profile and omit only faces inside other solids."""
+    _, faces, colors, shading = parts[group]
+    start = len(faces)
+    post(group, "wood", x, y, levels, sides)
+    for values in (faces, colors, shading):
+        del values[start]
+
+
 def timber(group, x, y, base, top, radius):
-    post(group, "wood", x, y, [(base, radius, radius),
+    seated_post(group, x, y, [(base, radius, radius),
          (base+(top-base)*0.32, radius*1.03, radius*1.03),
          (top, radius*0.82, radius*0.82)], 12)
 
 
-def pierced_apron(group, center, pitch, fixed, along_x):
+def pierced_apron(group, center, pitch, fixed, along_x, first, last):
     """Extrude a three-lobed opening through an apron board."""
     # Fractions of the panel pitch, and heights above the deck, estimated from the front photo.
     profile = ((-0.21, 0.185), (-0.16, 0.215), (-0.09, 0.209),
@@ -151,7 +199,10 @@ def pierced_apron(group, center, pitch, fixed, along_x):
     for i in range(count):
         j = (i + 1) % count
         faces.append((i, i + stride, j + stride, j))
-    for i in range(4):
+    # Adjacent boards share ends and the bottom is buried in the sill.
+    for i in (0, 1, 3):
+        if (i == 1 and not last) or (i == 3 and not first):
+            continue
         a, b = count + i, count + (i + 1) % 4
         faces.append((a, b, b + stride, a + stride))
     if not along_x:
@@ -159,11 +210,17 @@ def pierced_apron(group, center, pitch, fixed, along_x):
     mesh(group, "trim", vertices, faces)
 
 
-def pond_rail(group, start, end, fixed, along_x, *, pierced=False):
+def pond_rail(group, start, end, fixed, along_x, *, pierced=False, divisions=None):
     """Rail with shaped uprights over a painted lower apron."""
     span = end-start
-    sections = ceil(span/0.69)
-    pitch = span/sections
+    if divisions is None:
+        divisions = [(end, ceil(span/0.69))]
+    positions = [start]
+    for stop, count in divisions:
+        origin = positions[-1]
+        positions.extend(origin + (stop-origin)*i/count for i in range(1, count+1))
+    sections = len(positions)-1
+    assert abs(positions[-1]-end) < 1e-6
 
     def member(color, along, level, length, depth, height):
         xy = (along, fixed) if along_x else (fixed, along)
@@ -173,19 +230,24 @@ def pond_rail(group, start, end, fixed, along_x, *, pierced=False):
     member("wood", (start+end)/2, 0.05, span, 0.18, 0.14)
     member("wood", (start+end)/2, 0.68, span, 0.14, 0.085)
     if pierced:
-        for i in range(sections):
-            pierced_apron(group, start+(i+0.5)*pitch, pitch, fixed, along_x)
+        for i, (a, b) in enumerate(zip(positions, positions[1:])):
+            pierced_apron(group, (a+b)/2, b-a, fixed, along_x,
+                           i == 0, i == sections-1)
     else:
         # Continuous strips avoid hidden end faces at each upright.
         for z in (0.125, 0.25):
             member("trim", (start+end)/2, z, span, 0.11, 0.07)
-        for i in range(sections):
-            member("trim", start+i*pitch, 0.19, 0.39, 0.11, 0.11)
-    for i in range(sections+1):
-        x, y = (start+i*pitch, fixed) if along_x else (fixed, start+i*pitch)
-        post(group, "wood", x, y, [(FLOOR, 0.072, 0.072),
+        for along in positions[:-1]:
+            member("trim", along, 0.19, 0.39, 0.11, 0.11)
+    for i, along in enumerate(positions):
+        x, y = (along, fixed) if along_x else (fixed, along)
+        levels = [(FLOOR, 0.072, 0.072),
              (FLOOR+0.26, 0.052, 0.052), (FLOOR+0.55, 0.041, 0.041),
-             (FLOOR+0.68, 0.071, 0.071)], 4)
+             (FLOOR+0.68, 0.071, 0.071)]
+        if 0 < i < sections:
+            seated_post(group, x, y, levels, 4)
+        else:
+            post(group, "wood", x, y, levels, 4)
 
 
 def frame(group, xs, ys, top, radius, tiers, piers):
@@ -217,11 +279,24 @@ def main_pavilion():
     piers = [(x, y) for x in MAIN_X for y in MAIN_Y
              if x in (MAIN_X[0], MAIN_X[-1]) or y in (MAIN_Y[0], MAIN_Y[1], MAIN_Y[-1])]
     frame(group, MAIN_X, MAIN_Y, 5.38, 0.24, 2, piers)
-    pond_rail("pond-apron-and-rail", -8.02, 8.02, -5.75, True, pierced=True)
+    # KHS A-06 and the 2015 pond view show four panels per main bay.
+    # The west run includes the corner overhang. Share the east junction post.
+    rail_state = random.getstate()
+    divisions = [(x, 4) for x in MAIN_X[1:]] + [(17.72, 15)]
+    pond_rail("pond-apron-and-rail", -8.02, 17.72, -5.75, True,
+              pierced=True, divisions=divisions)
+    # Retain the original random sequence for stone and timber outside the rail.
+    random.setstate(rail_state)
+    for _ in range(2*24 + 3):  # Former panels, uprights, sill and cap.
+        random.random()
     pond_rail("west-apron-and-rail", -5.75, 5.75, -7.99, False, pierced=True)
     pond_rail(group, 0.05, 5.75, 7.99, False)
-    pond_rail(group, -8.02, -1.53, 5.75, True)
-    pond_rail(group, 1.66, 8.02, 5.75, True)
+    # North approach, 20200920_122539.jpg. Keep the stair opening clear.
+    for a, b in ((-8.02, -1.53), (1.66, 8.02)):
+        # Preserve downstream timber variations after replacing two strips.
+        random.random()
+        random.random()
+        pond_rail(group, a, b, 5.75, True, pierced=True)
     box(group, "wood", (0.06, -5.85, 5.22), (2.20, 0.14, 0.61))
     box(group, "plaque", (0.06, -5.93, 5.22), (2.06, 0.04, 0.48))
     for x in (-9.16, 9.16):
@@ -256,33 +331,78 @@ def east_wing():
             box(group, "trim", (10.43+i*0.55, y, 3.38), (0.05, 0.13, 1.90))
     for x in (10.28, 16.06):
         box(group, "jade", (x, -3.18, 3.36), (0.13, 3.50, 1.97))
-    pond_rail("pond-apron-and-rail", 8.02, 17.72, -5.75, True, pierced=True)
+    for _ in range(2*15 + 3):  # Former separate wing rail.
+        random.random()
     # KHS east elevation A-09 and right-side view, nine panels on the return.
     pond_rail("east-apron-and-rail", -5.75, 0.24, 17.72, False, pierced=True)
     pond_rail(group, 8.01, 17.72, 0.24, True)
-    roof("wing-roof", (13.97, -2.72), 5.64, 4.50, 2.43, 2.17, 4.98, 6.43, 8.09)
-    roof("wing-junction-roof", (8.93, -2.72), 3.42, 4.42, 2.39, 1.85, 5.40, 6.61, 8.62)
+    roof("wing-roof", (13.97, -2.72), 5.64, 4.50, 2.43, 2.17, 4.98, 6.43, 8.09,
+         wing_step=(6.54, 11.32, 8.89))
+
+
+def stair_cover(name, start, end, eave, crest):
+    # A-08 and A-09 show long side eaves ending in a single raised verge.
+    def point(u, t, side):
+        return (0.065+side*2.85*(1-t), start+(end-start)*(u+1)/2,
+                eave+(crest-eave)*t**1.8 + 0.21*((u+1)/2)**6)
+
+    for side in (-1, 1):
+        tiled_slope(name, lambda u, t: point(u, t, side), end-start, False, pitch=.25)
+        edge = [point(1, t, side) for t in (0, .16, .34, .5, .67, .84, 1)]
+        tube(name, "ridge", edge, .093)
+        mesh(name, "wood", edge + [(0.065, end, eave+.21)],
+             [tuple(range(8)) if side < 0 else tuple(reversed(range(8)))])
+    tube(name, "ridge", [point(i/6, 1, 1) for i in range(-6, 7)], .115)
 
 
 def north_stair():
+    # The inner corner of the lower landing spans sloping game terrain.
+    # Keep it clear of the higher ground with two equal five-rise flights.
+    low = .51
+    rise = (FLOOR - low) / 10
+    middle = low + 5 * rise
     group = "north-wolrang"
     for x in (-1.53, 1.66):
-        for y, top in ((5.45, 5.25), (7.91, 4.67), (10.36, 3.87), (12.82, 3.05)):
-            post(group, "stone", x, y, [(0, 0.31, 0.30), (0.42, 0.26, 0.24)], 7)
-            timber(group, x, y, 0.40, top, 0.21)
-            bracket(group, x, y, top-0.07, -1 if x < 0 else 1, 0, 1)
-        for y, height in ((6.68, 4.90), (9.14, 4.11), (11.59, 3.32)):
-            box(group, "jade", (x, y, height), (0.35, 2.62, 0.28))
-    for step in range(14):
-        height = 0.18+(FLOOR-0.18)*(step+1)/14
-        box(group, "deck", (0.065, 12.52-step*0.36, height-0.08),
-            (2.91, 0.38, 0.16))
-    box(group, "deck", (0.065, 6.55, FLOOR-0.08), (3.37, 2.64, 0.16))
-    for x in (-1.29, 1.42):
-        tube(group, "wood", [(x, 12.65, 0.9), (x, 7.80, 3.02), (x, 5.38, 3.02)], 0.06)
-    for index, (y, eave) in enumerate(((6.62, 4.96), (9.21, 4.20), (11.95, 3.39))):
-        roof(f"stair-roof-{index+1}", (0.065, y), 2.19, 2.85, 1.09, 1.61,
-             eave, eave+0.46, eave+1.55, rotation=True)
+        # The main frame already carries the south pair.
+        for y, top in ((7.91, 4.18), (10.36, 3.52), (12.82, 2.78)):
+            post(group, "stone", x, y, [(0, .31, .30), (.74, .26, .24)], 8)
+            timber(group, x, y, .72, top, .21)
+            bracket(group, x, y, top-.07, -1 if x < 0 else 1, 0, 1)
+        for y, height in ((6.68, 4.32), (9.14, 3.65), (11.59, 2.92)):
+            box(group, "jade", (x, y, height), (.35, 2.62, .28))
+
+        # Solid cheek with a clipped lower corner and an open spindle band.
+        profile = [(5.45, 1.86), (6.60, 1.20), (7.91, 1.20),
+                   (7.91, 2.82), (5.45, 2.82)]
+        verts = [(x+d, y, z) for d in (-.055, .055) for y, z in profile]
+        mesh(group, "deck", verts, [(4, 3, 2, 1, 0), (5, 6, 7, 8, 9)] +
+             [(i, (i+1)%5, (i+1)%5+5, i+5) for i in range(5)])
+        for z in (2.04, 2.82, 3.95):
+            box(group, "wood", (x, 6.68, z), (.16, 2.46, .115))
+        for i in range(1, 13):
+            box(group, "wood", (x, 5.64+i*.16, 3.38), (.045, .045, 1.12))
+        for y, base, count in ((9.135, middle-.10, 4), (11.59, low+.03, 9)):
+            for dz in (0, .44, .81):
+                box(group, "wood", (x, y, base+dz), (.12, 2.46, .09))
+            for i in range(count):
+                box(group, "wood", (x, y+1.98*(i/(count-1)-.5), base+.405),
+                    (.055, .055, .81))
+
+    # End the lowest landing at the existing garden collision line.
+    # Its corner posts stand 0.10 m farther out.
+    for start, end, z in ((5.78, 7.30, FLOOR), (8.70, 9.85, middle), (11.25, 12.72, low)):
+        box(group, "deck", (.065, (start+end)/2, z-.085), (3.06, end-start, .17))
+    for start, z in ((7.30, FLOOR), (9.85, middle)):
+        for x in (-1.24, 1.37):
+            tube(group, "wood", [(x, start-.06, z-.115),
+                                  (x, start+1.46, z-5*rise-.115)], .105, 4)
+        for i in range(5):
+            box(group, "deck", (.065, start+.14+.28*i, z-.105-i*rise),
+                (2.87, .28, .21))
+    stair_cover("stair-roof-1", 5.34, 8.65, 4.49, 6.03)
+    stair_cover("stair-roof-2", 8.12, 11.03, 3.81, 5.34)
+    roof("stair-roof-3", (.065, 12.25), 1.89, 2.85, 1.09, 1.61,
+         3.06, 3.52, 4.14, rotation=True)
 
 
 def export():

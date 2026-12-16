@@ -25,7 +25,7 @@ Share is each person's points over all people's points. "With AI" is the part do
 
 Started KO-OP and built everything up to December 12, 2026 alone, directing AI agents and an asset machine day and night: a whole country streamed in the browser from public data, real traffic, palaces, the Han river, citizens with a daily life and a mind, and the economy, population and city government simulations under them. Every later contribution stands on this.
 
-- 2026-12-16: Thank you for studying survey drawings and photographs to shape the two roofs, plaque and floor joists of Hanbyeongnu Pavilion in Jecheon and to carve the openwork on the east and west railings of Gwanghallu in Namwon.
+- 2026-12-16: Thank you for studying survey drawings and photographs to shape the two roofs, plaque, lower posts and stair wing of Hanbyeongnu Pavilion in Jecheon. The openwork railings, pond frontage and stepped roof of the rear stairs bring Gwanghallu in Namwon into focus from both sides.
 
 - Founding work before the ledger began: 989.3 points, the whole project as it stood then, spread over 7 founding days.
 - Main areas: `public/data`, `tests`, `public/korea`, `public/props`
@@ -141,7 +141,7 @@ Started KO-OP and built everything up to December 12, 2026 alone, directing AI a
 
 KO-OP를 시작하고 2026년 12월 12일까지 모든 것을 혼자 만들었습니다. AI 에이전트와 에셋 기기를 밤낮으로 이끌며 공공데이터로 나라 하나를 브라우저에 스트리밍하고, 실제 교통, 궁궐, 한강, 하루와 마음이 있는 시민, 그 아래의 경제, 인구, 시정 시뮬레이션까지 세웠습니다. 이후의 모든 기여가 이 위에 섭니다.
 
-- 2026-12-16: 조사 도면과 사진을 대조해 제천 청풍 한벽루의 본루와 익랑 처마, 현판, 마루 아래 장선을 다듬어 주셔서 감사합니다. 남원 광한루의 동쪽과 서쪽 난간에도 투각이 살아났습니다.
+- 2026-12-16: 조사 도면과 사진을 대조해 제천 청풍 한벽루의 본루와 익랑 처마, 현판, 마루 아래 장선과 기둥을 다듬어 주셔서 감사합니다. 남원 광한루는 연못에서 보이는 투각 난간과 뒤편 월랑의 층진 지붕이 살아났습니다.
 
 - 기록을 시작하기 전의 창업 작업: 989.3점. 그때까지 만든 프로젝트 전체를 창업 기간 7일에 나누어 계산했습니다.
 - 주로 한 곳: `public/data`, `tests`, `public/korea`, `public/props`

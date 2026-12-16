@@ -98,3 +98,20 @@ The [November 2020 east elevation A-09](https://digital.khs.go.kr/record/imageVi
 On reimport, eight 0.076 m rays per board checked the center, high center, side lobes, valleys and solid margins. All 520 passed across 9 east, 39 south and 17 west boards. Continuous strips on the remaining runs remove internal faces. The watermarked GLB uses 1,262,284 bytes, 35,532 triangles, one draw and no images. The two edges of [OSM way 666037082](https://www.openstreetmap.org/way/666037082) listed above give 96.99 and 96.98 degrees true respectively. The game uses the approximate pond-facing orientation documented above. A survey is still needed to confirm the plinth center, bearing and grade.
 
 2020년 11월 우측면도 A-09에서 낮은 합각 아래 난간 위치를 확인했다. 촬영일이 확인되지 않은 국가유산청 우측 사진에서 모서리 사이 판 아홉 개를 세었다. 2015년 정면과 2026년 4월 공개된 남서쪽 사진을 참고해 연못 쪽 투각을 동쪽까지 이었다. 세 갈래 모양, 구멍 0.280 x 0.090 m, 두께 0.055 m와 간격 0.666 m는 추정이다. 같은 시점의 전후 화면과 동쪽 및 남동쪽 렌더에서 용마루, 기둥, 지붕 연결과 난간을 확인했다. 다시 불러온 판 65개의 광선 검사 520건을 통과했다. 뒤쪽 판 모양과 지붕 접합부는 미확인이다. 게임의 연못 방향 약 187도와 앞서 맞춘 기단 위치를 유지했다. 정확한 방위와 기단 높이는 현장 확인이 필요하다.
+
+## Wolrang and the east roof / 월랑과 동쪽 익랑 지붕
+
+The November 2020 KHS [rear](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883604717379&type=T), [west](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883620717380&type=T) and [east](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883635717381&type=T) elevations show three descending roof sections at the rear and two gable peaks over one continuous east eave. The [south elevation](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883591717378&type=T) shows four rail panels per main bay and a step in the ridge. Its 10 m scale bar spans roughly 162 pixels, giving about 30.3 m across the roof in the preview. The [north approach published in September 2020](https://bergen.tistory.com/243) informs the pierced rail panels, while the [two flights of five](https://bae6607.tistory.com/7496430) are a secondary account. The 20 rear boards, 0.51, 1.44 and 2.37 m landings, 0.67 m ridge step and concealed joints are estimates. The bottom landing ends at local Z −12.72 m to match the existing garden path collider. The plinth and pond-facing orientation remain approximate.
+
+| WebGL, 600 × 390 | Previous | Revised |
+| --- | --- | --- |
+| Wolrang | [Before](namwon-gwanghallu-wing-north-old.jpg) | [After](namwon-gwanghallu-wing-north-new.jpg) |
+| Roof junction | [Before](namwon-gwanghallu-wing-roof-old.jpg) | [After](namwon-gwanghallu-wing-roof-new.jpg) |
+| Pond rail | [Before](namwon-gwanghallu-wing-axisrail-old.jpg) | [After](namwon-gwanghallu-wing-axisrail-new.jpg) |
+| Landing on sampled terrain | [Before](namwon-gwanghallu-wing-threshold-old.jpg) | [After](namwon-gwanghallu-wing-threshold-new.jpg) |
+
+Both landing views use a 1 m grid sampled from the game. At 49 points on the lower landing, a provisional 0.35 m landing dipped up to 0.124 m into the interpolated terrain. With two equal flights of five 0.186 m rises, the least clearance was about 0.036 m. These clearances describe a single game terrain sample.
+
+The reimported GLB retains its 30.23 × 12.00 × 22.41 m bounds. Eight 76 mm rays checked openings and solid margins on each of 81 boards. All 648 samples passed. The five pond rail posts at the bay ends now align with the columns. The 16 low eave samples at Z −1.68 and 7.12 m meet at 5.008 m within 3 mm. The same bracket helper builds both pavilions. `tests/regional-heritage-detail.mjs` checks that Hanbyeongnu's transverse ties and ridge posts stay out of this open hall and that the landing meets the garden collision boundary.
+
+국가유산청 배면도와 양쪽 측면도를 참고해 월랑의 지붕 세 단과 뒤쪽 투각 난간, 동쪽 익랑 아래 처마가 이어지는 모습을 구현했다. 계단 수와 높이, 난간판 수, 용마루 단차와 보이지 않는 접합부는 추정이다. 본루 난간은 한 칸당 네 판으로 맞췄다. 기존 게임 지형의 1 m 격자 보간값을 기준으로 월랑 아래 계단참이 지면에 묻히지 않도록 높이를 조정했다. 월랑 맨 아래 계단참 끝은 기존 정원 산책로의 충돌 경계에 맞췄다. 기단 위치와 연못 방향은 유지했다.

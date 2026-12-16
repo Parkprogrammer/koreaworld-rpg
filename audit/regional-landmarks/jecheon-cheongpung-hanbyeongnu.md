@@ -103,3 +103,17 @@ The [front](jecheon-cheongpung-hanbyeongnu-floor-front.jpg) and [wing oblique](j
 The [plan](https://digital.khs.go.kr/heri/imageViewObjectStorageFile.do?ctptNo=1123305280000&type=A&locationNo=1&atype=%EB%B0%B0%EC%B9%98%EB%8F%84) marks [S03](https://digital.khs.go.kr/heri/imageViewObjectStorageFile.do?ctptNo=1123305280000&type=AL&locationNo=1&uniqueNo=S03) inside the right post line. The close view and 2007 oblique do not resolve its height relative to the beam. Leave it out pending a dated interior view.
 
 2007년 10월 18일 정면과 익랑 쪽 사진에서 기둥 다섯 줄 위에 밝은 부재 끝과 뒤쪽 가로재가 보인다. 가운데 세 곳은 윗부분이 어두운 U자 모양이다. 본루 4칸에 3칸, 익랑 3칸에 1칸인 이전 건물의 마루 아래에 부재를 추가했다. 단면 0.164 x 0.31 m와 0.28 x 0.32 m, 뒤쪽 배치와 내부 연결은 추정이다. U자는 색으로 표시했고 실제 결구는 미확인이다. 같은 시점에서 전후를 비교하고 정면과 사선에서 지붕선, 공포와 익랑 연결을 확인했다. 다시 불러온 파일에서 광선 검사 28건을 통과했다. 게임의 기존 배치를 유지하며 터 중심, 방위와 지면 높이는 추정값이다. 오른쪽 기둥 안쪽의 S03은 설치 높이를 확인할 실내 사진이 필요하다.
+
+## Stair wing supports and framing / 익랑 기둥과 가구
+
+The [2024 survey, pp. 228 and 230](https://portal.nrich.go.kr/file_link/newFolder/1046/Report/20250417175413736_00003.pdf#page=229) distinguishes four post pairs, 1/25 to 4/22. Three more supports (18, 17 and 15) carry the floor of the main pavilion without extending into the hall. The [2007 oblique](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3309-07.JPG) also shows the inner row. The [stair approach photographed on 18 October 2007](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3311-07.JPG) shows two horizontal rail runs, a transverse tie at the entrance and separate stone piers beneath the timber. The [Academy description](https://encykorea.aks.ac.kr/Article/E0056835) records square stone piers and octagonal timber. The irregular footings, 1.80 m spacing, 1.28 and 1.64 m landings, two then four internal steps, 3.02 m ties and repeated framing are estimates. The map point and bearing remain approximate.
+
+| WebGL, 600 × 390 | Previous | Revised |
+| --- | --- | --- |
+| Landings | [Before](jecheon-cheongpung-hanbyeongnu-wing-landing-old.jpg) | [After](jecheon-cheongpung-hanbyeongnu-wing-landing-new.jpg) |
+| Ties | [Before](jecheon-cheongpung-hanbyeongnu-wing-frame-old.jpg) | [After](jecheon-cheongpung-hanbyeongnu-wing-frame-new.jpg) |
+| Lower posts | [Before](jecheon-cheongpung-hanbyeongnu-wing-base-old.jpg) | [After](jecheon-cheongpung-hanbyeongnu-wing-base-new.jpg) |
+
+For the three inner posts, 30 side probes hit below the floor, up from zero. Six probes above it remained clear. On the decoded GLB, 51 probes checked eight stone and timber pairs, twelve tie points, eight ridge-post points, six treads and nine longitudinal frame points. The bounds remain 20.70 × 8.43 × 10.45 m. The shared bracket helper only builds this wing's ties and center posts when explicitly requested. See `tests/regional-heritage-detail.mjs` for the four-axis regression.
+
+2007년 익랑 입구 사진과 2024년 조사 도면을 참고해 돌기둥과 목재 기둥 네 쌍, 두 높이의 수평 난간과 입구의 보를 구현했다. 본루 중앙에는 마루 아래에만 기둥 세 개를 추가했다. 초석 윤곽과 계단 수, 기둥 간격, 보의 치수와 안쪽 반복은 추정이다. 게임의 기존 위치와 방위는 유지했다.

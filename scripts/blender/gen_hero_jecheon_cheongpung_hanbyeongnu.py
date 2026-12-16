@@ -45,14 +45,14 @@ def mesh(group, color, vertices, faces, variation=0, smooth=False):
     colors.extend([(tuple(channel * multiplier for channel in PALETTE[color]) + (1,))] * len(faces))
 
 
-def box(group, color, center, size, variation=0):
+def box(group, color, center, size, variation=0, *, buried_ends=False):
     x, y, z = center
     a, b, c = (value / 2 for value in size)
     points = [(x + sx*a, y + sy*b, z + sz*c) for sz in (-1, 1)
               for sx, sy in [(-1, -1), (1, -1), (1, 1), (-1, 1)]]
     faces = [(3, 2, 1, 0), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5),
              (2, 3, 7, 6), (3, 0, 4, 7)]
-    mesh(group, color, points, faces, variation)
+    mesh(group, color, points, faces[2:] if buried_ends else faces, variation)
 
 
 def ring_faces(sides, rings):
@@ -66,7 +66,7 @@ def ring_faces(sides, rings):
     return faces
 
 
-def post(group, color, x, y, levels, sides=10, roughness=0, lean=None):
+def post(group, color, x, y, levels, sides=10, roughness=0, lean=None, *, seated=False):
     outline = [random.uniform(1-roughness, 1+roughness) for _ in range(sides)]
     offsets = lean or [(0, 0)] * len(levels)
     points = [(x + dx + rx * outline[i] * cos(2*pi*i/sides),
@@ -78,7 +78,7 @@ def post(group, color, x, y, levels, sides=10, roughness=0, lean=None):
     elif group in ("main-lower-posts", "main-upper-posts") and color == "wood":
         faces = faces[1:-1]  # Both ends seated in stone, floor or capital
     elif group.endswith("-rails") and color == "wood":
-        faces = faces[:-1]  # The upper end sits inside the teal cap.
+        faces = faces[int(seated):-1]  # The upper end sits inside the teal cap.
     elif group == "wing-posts-and-piers" and color == "wood":
         faces = faces[1:-1]  # Seated in the pier and capital.
     mesh(group, color, points, faces, 0.14)
@@ -115,61 +115,85 @@ def platform(x0, x1, y0, y1, height):
                  7, 0.13)
 
 
-def deck(group, x0, x1, half_depth, level):
+def deck(group, x0, x1, half_depth, level, fascia_end=None):
     count = ceil((x1-x0)/0.22)
     pitch = (x1-x0)/count
     for i in range(count):
         box(group, "deck", (x0+(i+0.5)*pitch, 0, level-0.06),
             (pitch-0.008, half_depth*2, 0.12), 0.16)
+    if fascia_end is not None:
+        x1 = fascia_end
     for side in (-1, 1):
         box(group, "wood", ((x0+x1)/2, side*(half_depth-0.08), level-0.18),
             (x1-x0, 0.19, 0.29))
 
 
-def rail(group, start, end, level):
+def rail(group, start, end, level, intervals=None):
     a = Vector((*start, level))
     b = Vector((*end, level))
     span = (b-a).length
     along_x = start[1] == end[1]
     center = (a+b)/2
     base_size = (span+0.05, 0.105) if along_x else (0.105, span+0.05)
-    box(group, "trim", (*center.xy, level+0.06), (*base_size, 0.12))
+    # Beside the treads the rail sits directly on the fascia, below plank level.
+    seat = 0.035 if group == "wing-rails" else 0
+    box(group, "trim", (*center.xy, level+0.06-seat/2), (*base_size, 0.12+seat))
     tube(group, "wood", [a+Vector((0, 0, 0.54)), b+Vector((0, 0, 0.54))], 0.043, 8)
     # The railing shoes swell outward at the deck fascia on each elevation.
     if along_x:
         outward = Vector((0, 1 if start[1] > 0 else -1))
     else:
         outward = Vector((1 if start[0] > 0 else -1, 0))
-    count = ceil(span/0.62)
+    count = intervals or ceil(span/0.62)
     for i in range(count+1):
         x, y = a.lerp(b, i/count).xy
         post(group, "wood", x, y, [(level-0.15, 0.045, 0.045),
              (level+0.13, 0.079, 0.079), (level+0.48, 0.039, 0.039)], 4,
-             lean=[(0, 0), outward * 0.057, (0, 0)])
+             lean=[(0, 0), outward * 0.057, (0, 0)],
+             seated=along_x and group == "main-rails")  # Inside the long fascia.
         post(group, "trim", x, y,
              [(level+0.44, 0.055, 0.055), (level+0.56, 0.079, 0.079)], 6)
 
 
-def bracket(group, x, y, z, side, axis, tiers):
+def bracket(group, x, y, z, side, axis, tiers, *, shared_cap=False, wing=False):
     """Two projecting arms on the main posts, one on the wing posts."""
-    box(group, "ochre", (x, y, z-0.025), (0.42, 0.42, 0.11))
+    # Only this stair wing has a tie at Y=0. Other landmarks share this helper.
+    if shared_cap:
+        # The perpendicular assembly already supplied the corner capital.
+        random.random()  # Keep the existing timber and tile variation.
+    else:
+        width = 0.30 if wing else 0.42
+        box(group, "wood" if wing else "ochre", (x, y, z-0.025), (width, width, 0.11))
     for tier in range(tiers):
-        reach = 0.48 + tier*0.21
+        reach = 0.42 if wing else 0.48 + tier*0.21
         height = z + 0.13 + tier*0.16
-        profile = [(-0.18, height-0.095), (0.18, height-0.095),
+        inner = -0.12 if wing else -0.18
+        profile = [(inner, height-(0.07 if wing else 0.095)), (0.18, height-0.095),
                    (reach-0.10, height+0.015), (reach, height+0.14),
-                   (reach-0.20, height+0.12), (-0.18, height+0.08)]
+                   (reach-0.20, height+0.12), (inner, height+0.08)]
         vertices = []
-        for cross in (-0.12, 0.12):
+        half = 0.08 if wing else 0.12
+        for cross in (-half, half):
             for outward, up in profile:
                 delta = outward*side
                 vertices.append((x+cross, y+delta, up) if axis == 1 else (x+delta, y+cross, up))
-        mesh(group, "jade", vertices, ring_faces(6, 2))
+        faces = ring_faces(6, 2)
+        if wing:
+            # Seat the inner cut inside the long beam and omit that hidden face.
+            del faces[6]
+        mesh(group, "jade", vertices, faces)
+        if wing:
+            # One tie and one ridge support per pair of posts.
+            if side < 0:
+                box(group, "trim", (x, 0, 3.815), (0.21, 3.02, 0.20))
+            else:
+                box(group, "jade", (x, 0, 4.42), (0.20, 0.22, 1.04), buried_ends=True)
+            continue
         dx, dy = (0, side*(reach-0.21)) if axis == 1 else (side*(reach-0.21), 0)
         box(group, "ochre", (x+dx, y+dy, height+0.10), (0.25, 0.25, 0.043))
 
 
-def roof_face(group, surface, width, *, double_eave=False, hip=False):
+def roof_face(group, surface, width, *, double_eave=False, hip=False, flat_center=False):
     """Build the roof skin with integral barrel tile relief above a timber soffit."""
     rows = 6
     columns = ceil(width/0.36)
@@ -227,8 +251,9 @@ def roof_face(group, surface, width, *, double_eave=False, hip=False):
     round_end = [(.084*cos(i*pi/3), .084*sin(i*pi/3)) for i in range(6)]
     inset = .42 if double_eave else .04
     drop = .34 if double_eave else .24
-    # The central eighth-power lift is under 0.008 mm at u=0.25.
-    stations = [i/8 for i in range(-8, 9) if abs(i) != 1]
+    # Across the central chord the eighth-power lift stays below 0.19 mm.
+    edge = 3 if flat_center else 2  # Other roofs may need the inner samples.
+    stations = [i/8 for i in range(-8, 9) if i == 0 or abs(i) >= edge]
     tube(group, "wood", [point(u, 0, -.15) for u in stations], .065, 4)
     tube(group, "trim", [point(u, inset/depth, -drop+.105) for u in stations], .052, 4)
     for u in across[:-1]:
@@ -351,6 +376,13 @@ def floor_frame(xs):
              [tuple(range(len(outline)))])
 
 
+def lower_support(x, y):
+    post("main-lower-posts", "stone", x, y,
+         [(0.21, 0.38, 0.33), (0.35, 0.29, 0.27)], 9, 0.18)
+    post("main-lower-posts", "wood", x, y,
+         [(0.33, 0.242, 0.242), (1.14, 0.26, 0.26), (2.32, 0.214, 0.214)])
+
+
 def build_main():
     xs = [-5.65, -2.82, 0, 2.82, 5.65]
     ys = [-3.63, -1.82, 0.91, 3.63]
@@ -359,16 +391,14 @@ def build_main():
         for y in ys:
             if x not in (xs[0], xs[-1]) and y not in (ys[0], ys[-1]):
                 continue
-            post("main-lower-posts", "stone", x, y,
-                 [(0.21, 0.38, 0.33), (0.35, 0.29, 0.27)], 9, 0.18)
-            post("main-lower-posts", "wood", x, y,
-                 [(0.33, 0.242, 0.242), (1.14, 0.26, 0.26), (2.32, 0.214, 0.214)])
+            lower_support(x, y)
             post("main-upper-posts", "wood", x, y,
                  [(2.33, 0.198, 0.198), (3.32, 0.207, 0.207), (4.56, 0.171, 0.171)])
             if y in (ys[0], ys[-1]):
                 bracket("main-double-brackets", x, y, 4.54, -1 if y < 0 else 1, 1, 2)
             if x in (xs[0], xs[-1]):
-                bracket("main-double-brackets", x, y, 4.54, -1 if x < 0 else 1, 0, 2)
+                bracket("main-double-brackets", x, y, 4.54, -1 if x < 0 else 1, 0, 2,
+                        shared_cap=y in (ys[0], ys[-1]))
     for y in (ys[0], ys[-1]):
         box("main-frame", "jade", (0, y, 4.78), (11.68, 0.35, 0.40))
         box("main-frame", "wood", (0, y, 5.02), (12.18, 0.36, 0.15))
@@ -383,6 +413,9 @@ def build_main():
     front_plaque()
     state = random.getstate()
     floor_frame(xs)
+    # Survey p. 228, supports 18, 17 and 15 stop under the floor.
+    for x in xs[1:-1]:
+        lower_support(x, 0)
     random.setstate(state)
 
     edge_x, edge_y = 7.17, 5.16
@@ -413,8 +446,8 @@ def build_main():
                 lower_height(t)+u**8*(0.46-0.29*t))
 
     for side in (-1, 1):
-        roof_face("main-hip-and-gable-roof", lambda u, t: long_slope(u, t, side), edge_x*2, double_eave=True)
-        roof_face("main-hip-and-gable-roof", lambda u, t: end_hip(u, t, side), edge_y*2, double_eave=True, hip=True)
+        roof_face("main-hip-and-gable-roof", lambda u, t: long_slope(u, t, side), edge_x*2, double_eave=True, flat_center=True)
+        roof_face("main-hip-and-gable-roof", lambda u, t: end_hip(u, t, side), edge_y*2, double_eave=True, hip=True, flat_center=True)
         rim = [long_slope(side, i/12, -1) for i in range(6, 13)]
         rim += [long_slope(side, i/12, 1) for i in range(11, 5, -1)]
         gable = rim + [end_hip(i/8, 1, side) for i in range(7, -8, -1)]
@@ -426,43 +459,76 @@ def build_main():
          [long_slope(i/8, 1, 1) for i in range(-8, 9)], 0.122)
 
 
+# Estimated shoulders around each pier in plan order (survey p. 228).
+# Front stones 2 and 3 extend inward. The back row has different long axes.
+WING_FOOTINGS = {
+    1: [(-30,-25), (32,-25), (32,31), (22,37), (-30,26)],
+    2: [(-28,-30), (14,-30), (43,-12), (46,10), (22,54), (-8,61), (-28,48)],
+    3: [(-27,-26), (38,-23), (43,-9), (32,10), (35,42), (12,48), (-27,39)],
+    4: [(-41,-16), (-18,-32), (25,-31), (32,30), (22,40), (-25,35)],
+    22: [(-29,-32), (18,-35), (29,-26), (28,40), (-23,39), (-30,22)],
+    23: [(-32,-36), (17,-52), (33,-12), (35,20), (23,34), (-31,32), (-26,-12)],
+    24: [(-28,-27), (18,-25), (35,-15), (37,21), (20,37), (-27,33)],
+    25: [(-26,-50), (18,-42), (25,-25), (28,25), (14,34), (-27,30)],
+}
+
+
+def wing_support(x, y, level, number):
+    group = "wing-posts-and-piers"
+    outline = WING_FOOTINGS[number]
+    # A fixed set of relief samples keeps the timber palette stable across edits.
+    relief = [random.uniform(0.98, 1.02) for _ in range(8)]
+    seat = 0.32 if number in (2, 23) else 0.29
+    points = [(x+dx*scale*r, y+dy*scale*r, z)
+              for z, scale in ((0.17, 0.0109), (seat, 0.01))
+              for (dx, dy), r in zip(outline, relief)]
+    mesh(group, "stone", points, ring_faces(len(outline), 2)[1:], 0.14)
+    # Square stone under octagonal wood. The buried bottom needs no cap.
+    points = [(x+sx*w, y+sy*w, z)
+              for z, w in ((seat-0.01, 0.22), (level-0.47, 0.19))
+              for sx, sy in ((-1,-1), (1,-1), (1,1), (-1,1))]
+    mesh(group, "stone", points, ring_faces(4, 2)[1:], 0.14)
+
+
 def build_wing():
-    xs = [-11.96, -10.02, -8.00, -5.65]
-    levels = [1.14, 1.42, 1.82, 2.42]
+    # Survey p. 228, pairs 1/25 through 4/22 stand clear of the main posts.
+    xs = [-11.96, -10.16, -8.36, -6.56]
+    lower, upper, main = 1.28, 1.64, 2.42
     platform(-13.39, -6.21, -1.73, 1.73, 0.19)
-    for x, level in zip(xs[:-1], levels):
-        for y in (-1.08, 1.08):
-            post("wing-posts-and-piers", "stone", x, y,
-                 [(0.17, 0.35, 0.33), (0.28, 0.32, 0.30)], 8, 0.17)
-            box("wing-posts-and-piers", "stone", (x, y, (level-0.20)/2),
-                (0.43, 0.40, level-0.74), 0.14)
+    for i, (x, level) in enumerate(zip(xs, (lower, upper, upper, upper))):
+        for y, number in ((-1.08, i+1), (1.08, 25-i)):
+            wing_support(x, y, level, number)
             post("wing-posts-and-piers", "wood", x, y,
                  [(level-0.48, 0.14, 0.14), (2.75, 0.131, 0.131), (3.55, 0.12, 0.12)], 8)
-            bracket("wing-single-brackets", x, y, 3.52, -1 if y < 0 else 1, 1, 1)
-    for i in range(3):
-        start = xs[i]-0.18
-        end = xs[i+1]-0.18 if i < 2 else -6.00
-        level = levels[i]
-        rise = levels[i+1]-level
-        count = ceil(rise/0.19)
+            bracket("wing-single-brackets", x, y, 3.52, -1 if y < 0 else 1, 1, 1, wing=True)
+    # The outer rail steps once. Its fascia runs past the inner treads.
+    for start, end, level, next_level, count, intervals in (
+        (-12.14, xs[1], lower, upper, 2, 3),
+        (xs[1], -6.01, upper, main, 4, 6),
+    ):
         landing_end = end-0.26*count
-        deck("wing-landings", start, landing_end, 1.28, level)
+        deck("wing-landings", start, landing_end, 1.28, level, fascia_end=end)
         for step in range(count):
-            top = level+rise*(step+1)/count
+            top = level+(next_level-level)*(step+1)/count
             x = landing_end+0.26*(step+0.5)
             box("wing-stairs", "deck", (x, 0, (top+level-0.13)/2),
-                (0.27, 2.56, top-level+0.13))
+                (0.26, 2.34, top-level+0.13))
         for y in (-1.22, 1.22):
-            rail("wing-rails", (start, y), (landing_end, y), level)
-            tube("wing-rails", "wood", [(landing_end, y, level+0.54),
-                 (end, y, levels[i+1]+0.54)], 0.048, 8)
+            rail("wing-rails", (start, y), (end, y), level, intervals)
     for i in range(5):
-        top = 0.19+(levels[0]-0.19)*(i+1)/5
+        top = 0.19+(lower-0.19)*(i+1)/5
         box("wing-stairs", "stone" if i < 2 else "deck",
             (-13.34+(i+0.5)*0.24, 0, (top+0.19)/2), (0.25, 1.55, top-0.19))
     for y in (-1.08, 1.08):
         box("wing-frame", "jade", (-8.87, y, 3.73), (6.79, 0.27, 0.31))
         box("wing-frame", "wood", (-8.87, y, 3.93), (6.79, 0.32, 0.15))
+
+    # The stair-end view shows squared projecting timbers under the eaves.
+    state = random.getstate()
+    for y in (-1.43, 1.43):
+        box("wing-frame", "jade", (-9.04, y, 3.74), (6.80, 0.18, 0.14))
+    box("wing-frame", "trim", (-9.04, 0, 5.00), (6.80, 0.23, 0.19))
+    random.setstate(state)
 
     def slope(u, t, side):
         x = -9.05+3.72*u
@@ -470,10 +536,12 @@ def build_wing():
         return x, side*1.94*(1-t), z
 
     for side in (-1, 1):
-        roof_face("wing-gabled-roof", lambda u, t: slope(u, t, side), 7.44)
+        roof_face("wing-gabled-roof", lambda u, t: slope(u, t, side), 7.44, flat_center=True)
         for end in (-1, 1):
             tube("wing-gabled-roof", "wood", [slope(end, i/12, side) for i in range(13)], 0.09)
-    tube("wing-gabled-roof", "ridge", [slope(i/12, 1, 1) for i in range(-12, 13)], 0.106)
+    # Central ridge lift at one third of the half-span is under 0.04 mm.
+    stations = [i/12 for i in range(-12, 13) if abs(i) >= 4 or i == 0]
+    tube("wing-gabled-roof", "ridge", [slope(u, 1, 1) for u in stations], 0.106)
 
 
 def export():
