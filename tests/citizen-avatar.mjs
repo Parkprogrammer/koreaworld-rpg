@@ -3,6 +3,8 @@ import * as THREE from 'three';
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import { citizenAvatar, lookFor } from '../public/npc/citizen-avatar.js';
+import { stepGuest } from '../public/npc/guest-actor.js';
+import { compactDouble } from '../public/avatar/compact-double.js';
 import { createNearAvatars } from '../public/npc/npc-avatars.js';
 import { setNpcTemplates, pickCitizenArchetype, hashString, realHs } from '../public/npc/core.js';
 import { ARCH, WIDTH, baseHeight, heightScale, packLin } from '../public/avatar/look.js';
@@ -135,6 +137,46 @@ console.log('[PASS] shared avatar profiles', citizens.length, 'citizens,', faces
   fast.dispose();
 }
 
+// A filled room on a phone still dresses every guest, on the correct
+// camera layer, even when the street manager was not initialized first.
+{
+  const room = new THREE.Scene(), world = new THREE.Scene(), all = [];
+  const book = new Map(Object.keys(ARCH).map(k => [k,{h:1.68}]));
+  const loaded = [];
+  globalThis.__game = {avatar:{async makeDouble(profile) {
+    loaded.push(profile);
+    return {obj:new THREE.Group(),step(){},dispose(){}};
+  }}};
+  const pool = createNearAvatars({scene:world, THREE, low:true, slots:book});
+  for (const [i, n] of citizens.slice(0,11).entries()) {
+    const q = { citizen:n, host:room, layer:5, mode:'sit', p:i/11,
+      seatHeight:i % 2 ? .455 : .47, x:i, y:35, z:1, yaw:1 };
+    const a = stepGuest(q, book, .05);
+    assert.deepEqual(a.avatar, citizenAvatar(n));
+    assert.equal(a.carry, undefined);
+    const phase = a.phase;
+    for (let k = 0; k < 100; k++) {
+      q.bite = Math.max(0,Math.sin(k * .15));
+      assert.equal(stepGuest(q, book, .1).phase, phase);
+    }
+    assert.equal(a.st.seatHeight, q.seatHeight);
+    all.push(a);
+  }
+  for (let i = 0; i <= all.length; i++) {
+    pool.step(.016, all, 0, 0);
+    await Promise.resolve();
+  }
+  assert.equal(pool.count,all.length);
+  assert.equal(loaded.length,all.length);
+  assert.equal(room.children.length,all.length);
+  assert.ok(room.children.every(o => o.visible && o.layers.mask === 32));
+  pool.step(.016,[],0,0);
+  assert.equal(room.children.length,0);
+  assert.ok(all.every(a => !a._av));
+  pool.dispose();
+  assert.equal(world.children.length,0);
+}
+
 // Use the actual avatar manager and all nine sets of GLBs. Only DOM, file loading and GPU rendering are stubbed.
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { makeGeo, getSh, lruG } from '../src/streamer.js';
@@ -231,6 +273,44 @@ for (const [arch, [sex]] of Object.entries(ARCH)) {
     }
   });
   assert.ok(Math.abs(y - seat.st.seatHeight) < .03, arch + ' clear seat edge, supported hips ' + y);
+  // The four seated texture rows represent heights, never points in time.
+  // Run two bites at a nonzero world origin. Check both render paths.
+  const compact = compactDouble(THREE, d.obj);
+  const body = d.obj.getObjectByName('avatar-compact');
+  const rigHip = side => d.obj.getObjectByName('UpperLeg' + side).getWorldPosition(point).y;
+  const wrists = [], hips = [];
+  seat.chat = 0; seat.hdY = 0; seat.st.seatHeight = .47;
+  for (let i = 0; i < 128; i++) {
+    seat.bite = Math.pow(Math.max(0, Math.sin(i * Math.PI / 32)), 2.2);
+    seat.pq = .5 + (.035 + .052 * seat.bite) / .44;
+    compact.set(i >= 64);
+    d.step(1/16, 0, undefined, seat);
+    d.obj.updateMatrixWorld(true);
+    hips.push((rigHip('L') + rigHip('R')) / 2 - h);
+    wrists.push(d.obj.getObjectByName('WristR').getWorldPosition(point).y - h);
+    assert.ok(seat.grip.distanceTo(point) < .16, arch + ' spoon follows the hand');
+    if (i === 16) {
+      const sample = new THREE.Vector3();
+      let first = 0;
+      d.obj.traverseVisible(m => {
+        if (!m.isMesh || !m.material.visible || m.name === 'avatar-face') return;
+        for (let j = 0; j < m.geometry.attributes.position.count; j += 79) {
+          m.getVertexPosition(j, point).applyMatrix4(m.matrixWorld);
+          body.getVertexPosition(first+j, sample).applyMatrix4(body.matrixWorld);
+          assert.ok(point.distanceTo(sample) < .0001, arch + ' shared pose ' + m.name);
+        }
+        first += m.geometry.attributes.position.count;
+      });
+      assert.equal(first, body.geometry.attributes.position.count);
+    }
+  }
+  assert.ok(Math.max(...hips) - Math.min(...hips) < .001, arch + ' hips fixed during bites');
+  assert.ok(Math.max(...wrists) - Math.min(...wrists) > .05, arch + ' hand lifts');
+  assert.ok(body.visible);
+  compact.set(false);
+  compact.dispose();
+  delete seat.bite;
+  seat.pq = 0;
   seat.sit = false;
   seat.chat = 0;
   seat.gaitMode = 1;

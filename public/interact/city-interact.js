@@ -839,10 +839,20 @@ export async function createCityInteract(g) {
   }
   async function enter0(c) {
     fade.classList.add('on');
-    // 손님과 직원은 거리 시민 모델이 준비됐으면 실제 시민으로(shop-people.js), 아니면 예전 간단한 인형으로
-    const N = g.npc?.(), real = !!(N?.meshes?.length && N.pool), lowDev = /[?&]lowspec=1/.test(location.search) || !!globalThis.matchMedia?.('(pointer: coarse)').matches;
-    const [mod, spm] = await Promise.all([roomMod ||= import(new URL('interact/interiors.js', D.baseURI).href), real ? (peopleMod ||= import(new URL('interact/shop-people.js', D.baseURI).href)).catch(() => null) : null, new Promise(r => setTimeout(r, 450))]);
-    const THREE = g.THREE, kind = J.rooms[c.sk], room = mod.buildInterior(THREE, kind, c.name, J.menu[kind], c.sk, { low: lowDev, real: real && !!spm, board: kind === 'rest' ? menuAt(c).items : undefined });
+    // The first shop can open during the initial citizen download. Resolve
+    // the roster during the entry fade instead of locking in static dolls.
+    const lowDev = /[?&]lowspec=1/.test(location.search) || !!globalThis.matchMedia?.('(pointer: coarse)').matches;
+    const roster = (async () => {
+      const n = g.npc?.() || await globalThis.__game?.ensureNpc?.();
+      await n?.readyPromise;
+      return n;
+    })().catch(() => null);
+    const [mod, spm] = await Promise.all([
+      roomMod ||= import(new URL('interact/interiors.js', D.baseURI).href),
+      peopleMod ||= import(new URL('interact/shop-people.js', D.baseURI).href).catch(() => (peopleMod = null)),
+      new Promise(r => setTimeout(r, 450)),
+    ]);
+    const THREE = g.THREE, kind = J.rooms[c.sk], room = mod.buildInterior(THREE, kind, c.name, J.menu[kind], c.sk, { low: lowDev, real: true, board: kind === 'rest' ? menuAt(c).items : undefined });
     const p = st.pos, ent = { x: p.x, y: p.y, z: p.z }, ox = p.x - room.door[0], oz = p.z - room.door[1];
     let y = -Infinity; for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, 0]]) y = Math.max(y, g.heightAt(ox + a * room.W / 2, oz + b * room.D / 2));
     // 실내는 따로 만든 장면에 자기 조명으로 그린다. 바깥 장면의 해, 밤 조명, 환경맵에 기대면 폰(iOS)에서 바닥과 천장이 까맣게 나온 적이 있다
@@ -854,8 +864,14 @@ export async function createCityInteract(g) {
     const mask = baseMask, person = g.getPerson(), R0 = GR?.render?.__ci ? baseRender : GR?.render;
     person.traverse(o => o.layers.enable(mod.LAYER));
     cam.layers.set(mod.LAYER);
-    const people = real && spm ? spm.shopPeople({ G: window.__game || g, N, room, O: room.group.position, shop: c, name: c.name, kind, sk: c.sk, J, hourNow, T, fmt, THREE, LAYER: mod.LAYER, low: lowDev, dayMul: crowdDayMul(J.crowd?.[c.sk] ? c.sk : kind, J.crowd) * eventMul(J.crowd?.event?.[c.sk] ? c.sk : kind, J.crowd, (window.__game || g).news?.crowd?.(ent.x, ent.z, 1)) }) : null;
-    const nm = people ? N.meshes : []; for (const m of nm) m.layers.enable(mod.LAYER);
+    let people, nm = [];
+    function populate(N) {
+      if (!spm || !N?.pool || !N.meshes?.length || people) return;
+      people = spm.shopPeople({ occupied: seatAt, G: window.__game || g, N, room, O: room.group.position, shop: c, name: c.name, kind, sk: c.sk, J, hourNow, T, fmt, THREE, LAYER: mod.LAYER, low: lowDev, dayMul: crowdDayMul(J.crowd?.[c.sk] ? c.sk : kind, J.crowd) * eventMul(J.crowd?.event?.[c.sk] ? c.sk : kind, J.crowd, (window.__game || g).news?.crowd?.(ent.x, ent.z, 1)) });
+      nm = N.meshes;
+      for (const m of nm) m.layers.enable(mod.LAYER);
+    }
+    populate(g.npc?.());
     let warming = !!GR?.compile;
     if (GR && R0) GR.render = Object.assign(function (sc, camera) { // 바깥 장면을 그리라 하면 실내 장면(사람 포함)을 대신 그린다
       if (sc !== g.scene) return R0.call(GR, sc, camera);
@@ -870,7 +886,7 @@ export async function createCityInteract(g) {
     let lx = room.door[0] + (kind === 'kara' ? 1 : 0), lz = room.door[1] - 0.8;
     const hit = (x, z) => Math.abs(x) > hw || Math.abs(z) > hd || room.solid.some(([a, b, c2, d2]) => x > a - 0.3 && x < c2 + 0.3 && z > b - 0.3 && z < d2 + 0.3);
     inside = {
-      c, room, people, tab: [], pending: 0,
+      c, room, get people() { return people; }, tab: [], pending: 0,
       tick(dt) { if (people) { const o = room.group.position, sx = seatAt ? seatAt.x - o.x : lx, sz = seatAt ? seatAt.z - o.z : lz; people.update(Math.min(dt || 1 / 60, 0.25), sx, sz); people.label(g.camera, sx, sz); } },
       near(out) {
         const L = (x, z) => hypot(lx - x, lz - z);
@@ -910,6 +926,9 @@ export async function createCityInteract(g) {
         st.pos.set(ent.x, ent.y, ent.z);
       },
     };
+    if (!people) roster.then(n => {
+      if (inside?.room === room && n === g.npc?.()) populate(n);
+    });
     // 셰이더 미리 컴파일: 실내 재질과 실내 조명 조합의 시민 재질을 화면이 가려진 동안 백그라운드로 컴파일해 두고(KHR_parallel_shader_compile), 준비되면 연다
     if (GR?.compile) try {
       for (const m of nm) rs.add(m); const pp = g.getPerson(), par = pp?.parent; if (pp) rs.add(pp);

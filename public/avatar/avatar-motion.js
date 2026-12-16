@@ -591,6 +591,28 @@ export function createMotion(THREE, opt = {}) {
 
   // Rest the hands on the actual thighs, palms angled down and inward.
   // Hold the wrist height relative to the knee as the torso breathes.
+  // Aim for the bowl and then the mouth relative to this particular rig.
+  // Only the arm moves toward the target. The chair remains the hip anchor.
+  function diningHand(ins, a, side) {
+    const [ , upper, , elbow, , , , , , head, , , , wrist] = ins.pb;
+    if (!upper || !elbow || !wrist || !head) return;
+    const arm = ins.mealArm ||= armPose();
+    const { start, dir, bend, hand } = arm, b = a.bite;
+    const scale = ins.w.scale.y / (ins.sc0 || 1);
+    const mouth = head.getWorldPosition(_p1).addScaledVector(_Fw, .23 * scale)
+      .addScaledVector(_Up, .025 * scale).addScaledVector(_Rt, side * .14 * scale);
+    const goal = _tg.set(a.x, a._gy + mo.seatHeight + .41, a.z)
+      .addScaledVector(_Fw, .29).addScaledVector(_Rt, side * .15).lerp(mouth, b);
+    dir.copy(_Fw).multiplyScalar(1 - b * .94).addScaledVector(_Rt, -side * (.45 + .38 * b))
+      .addScaledVector(_Up, -.32 + .7 * b).normalize();
+    bend.crossVectors(dir, _Up).normalize();
+    hand.setFromRotationMatrix(_m.makeBasis(bend, dir, _ax.crossVectors(bend,dir)));
+    upper.getWorldPosition(start);
+    reach(upper, elbow, wrist, arm, goal, mo.sitW, side * .55);
+    wrist.getWorldPosition(a.grip ||= V3()).addScaledVector(_Fw, .105 * (1 - b) * scale)
+      .addScaledVector(_Rt, -side * .085 * scale).addScaledVector(_Up, (.07*b - .03) * scale);
+  }
+
   function restHand(ins, i, side) {
     const upper = ins.pb[i], elbow = ins.pb[i+2], wrist = ins.pb[i+12];
     if (!upper || !elbow || !wrist) return;
@@ -845,7 +867,8 @@ export function createMotion(THREE, opt = {}) {
     });
     if (seated && ins.cl !== 'wave') {
       restHand(ins, 0, S[0]);
-      if (!ins.item) restHand(ins, 1, S[1]);
+      if (!ins.item && citizen?.bite != null) diningHand(ins, citizen, S[1]);
+      else if (!ins.item) restHand(ins, 1, S[1]);
     }
     if (ins.item) holdItem(ins, citizen);
     if (scale.x !== sx || scale.z !== sz) {

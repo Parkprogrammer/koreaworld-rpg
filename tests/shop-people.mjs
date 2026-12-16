@@ -45,6 +45,15 @@ function open(sk, hour, name = '석촌 손칼국수', opts = {}) {
   assert.deepEqual(ia.staff, ib.staff, 'same staff every visit');
   assert.ok(a.N.guests.length === ia.n && a.N.guestOnly, 'guests handed to npc.js, street drawing paused');
   assert.ok(a.N.guests.every(q => citizens.some(c => c.uuid === q.id)), 'every person is a pool citizen');
+  for (const q of a.N.guests) {
+    assert.equal(q.citizen, citizens.find(c => c.uuid === q.id));
+    if (q.mode !== 'sit') continue;
+    const chair = a.room.seats.find(([x,z]) => x+100 === q.x && z+200 === q.z);
+    assert.ok(chair);
+    assert.equal(q.seatHeight, chair[3]);
+    assert.equal(q.yaw, chair[2], 'only the head turns at the table');
+    assert.equal(q.y,20);
+  }
   const kids = ia.list.filter(r => r[2] === 'cust' && r[1] < 13).length;
   assert.ok(kids <= 2, 'few unaccompanied children at lunch');
   // 시간이 가면 먹고, 계산하고, 나가고, 새 손님이 들어온다
@@ -112,6 +121,16 @@ function open(sk, hour, name = '석촌 손칼국수', opts = {}) {
   const used = busy.room.seats.find(a => busy.sp.taken(...a));
   assert.equal(busy.sp.sit(...used), false);
   busy.sp.dispose();
+}
+// The player may have sat down before the citizen roster finished loading.
+{
+  const first = open('food', 3), [x,z] = first.room.seats[0];
+  first.sp.dispose();
+  const late = open('food', 12.5, undefined, { occupied: { x:x+100, z:z+200 } });
+  assert.ok(late.sp.taken(x,z));
+  late.sp.stand();
+  assert.ok(!late.sp.taken(x,z));
+  late.sp.dispose();
 }
 // 4. 연결: city-interact가 real 모드와 손님 메시를 실내 그리기에 넣는다
 {

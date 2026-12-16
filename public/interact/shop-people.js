@@ -1,4 +1,4 @@
-// 가게 안 사람들: 손님과 직원을 거리 시민과 같은 모델(public/npc/npc.js guests 인스턴스)로 그린다.
+// 가게 안 사람들: 손님과 직원을 거리 시민과 같은 플레이어 아바타로 그린다.
 //   손님과 직원은 이 동네 시민 명단(npc.pool)에서 온 실제 시민이다. 직원은 가게 이름으로 정해져 다시 와도 같은 사람이고,
 //   손님은 지금 시각의 일과(routines plan)가 밥, 카페, 여가인 사람을 더 자주 고른다. 말을 걸면 거리에서처럼 시민 대화 창이 열린다.
 //   붐비는 정도는 업종별 시간대 곡선(city-interact.json crowd, 추정)을 따르고, 손님은 문으로 들어와 자리에 앉고, 음식을 받고, 계산하고 나간다.
@@ -8,7 +8,7 @@ const h32 = t => { let x = 2166136261; for (let i = 0; i < t.length; i++) x = Ma
 const ang = a => atan2(sin(a), cos(a));
 let FM = null;
 
-export function shopPeople({ G, N, room, O, name, kind, sk, J, hourNow, T, fmt, THREE, LAYER, low, dayMul = 1, shop }) {
+export function shopPeople({ G, N, room, O, name, kind, sk, J, hourNow, T, fmt, THREE, LAYER, low, dayMul = 1, shop, occupied }) {
   const C = J.crowd || {}, curve = C[sk] || C[kind] || C.def || [[0, 24, 0.3]], stayR = (C.stay || {})[sk] || (C.stay || {})[kind] || [120, 300];
   const ageW = (C.age || {})[sk] || (C.age || {})[kind];
   const party = (C.party || {})[sk] || (C.party || {})[kind] || [1];
@@ -37,8 +37,9 @@ export function shopPeople({ G, N, room, O, name, kind, sk, J, hourNow, T, fmt, 
     for (let i = 0; i < 48; i++) { const c = pool[floor(random() * pool.length)]; if (used.has(c.uuid)) continue; const w = wf(c) * (0.3 + random()); if (w > bw) { bw = w; best = c; } }
     if (best) used.add(best.uuid); return best;
   }
-  const mkQ = (c, extra) => ({ id: c ? c.uuid : 'shop:' + name + ':' + P.length, age: +c?.age || 35, sex: c?.sex || (random() < 0.5 ? '여자' : '남자'), kid: (+c?.age || 35) < 13, x: 0, y: 0, z: 0, yaw: 0, mode: 'stand', p: random(), ...extra });
-  function add(c, o) { const p = { c, q: mkQ(c, o.q), x: o.x, z: o.z, yaw: o.yaw || 0, y0: o.y0 || 0, mode: o.mode || 'stand', an: o.an, role: o.role, st: o.st || 'idle', t: 0, ...o.p }; P.push(p); out.push(p.q); pose(p, 0); return p; }
+  let serial = 0;
+  const mkQ = (c, extra) => ({ citizen: c, host: room.group.parent, layer: LAYER, id: c ? c.uuid : 'shop:' + name + ':' + serial++, age: +c?.age || 35, sex: c?.sex || (random() < 0.5 ? '여자' : '남자'), kid: (+c?.age || 35) < 13, x: 0, y: 0, z: 0, yaw: 0, mode: 'stand', p: random(), ...extra });
+  function add(c, o) { const p = { c, q: mkQ(c, o.q), x: o.x, z: o.z, yaw: o.yaw || 0, y0: o.y0 || 0, mode: o.mode || 'stand', an: o.an, role: o.role, st: o.st || 'idle', t: 0, ...o.p }; P.push(p); out.push(p.q); pose(p); return p; }
 
   // 방 지도(0.2m 칸): 벽과 가구 밖, 길 찾기(public/nav/nav.js A*)에 쓴다
   const hw = room.W / 2 - 0.3, hd = room.D / 2 - 0.3;
@@ -59,7 +60,7 @@ export function shopPeople({ G, N, room, O, name, kind, sk, J, hourNow, T, fmt, 
   }
 
   // 자리: 같은 탁자 자리끼리 묶는다(일행이 같은 탁자에 앉게)
-  const seats = room.seats.map(([x, z, yaw], i) => ({ x, z, yaw, i, who: null, g: i }));
+  const seats = room.seats.map(([x, z, yaw, height], i) => ({ x, z, yaw, height, i, who: null, g: i }));
   const th = kind === 'cafe' ? 1.8 : 1.35, root = i => (seats[i].g === i ? i : (seats[i].g = root(seats[i].g)));
   for (const a of seats) for (const b of seats) if (a.i < b.i && hypot(a.x - b.x, a.z - b.z) < th) seats[root(b.i)].g = root(a.i);
   const groups = new Map(); for (const s of seats) { const r = root(s.i); groups.get(r)?.push(s) || groups.set(r, [s]); }
@@ -116,12 +117,17 @@ export function shopPeople({ G, N, room, O, name, kind, sk, J, hourNow, T, fmt, 
     if (!sm) return; let k = 0;
     for (const p of P) {
       if (p.st !== 'eat' || p.mode !== 'sit' || !p.seat) continue;
-      const s = p.seat, fy = sin(s.yaw), fz = cos(s.yaw), sc = (+p.c?.age || 30) < 13 ? 0.82 : 1;
-      const b = Math.pow(max(0, sin(clock * 1.5 + (p.ph || 0))), 2.2), l = p.q.lean || 0; // b: 손 위치 0 그릇, 1 입
-      const bx = s.x + fy * 0.42, bz = s.z + fz * 0.42, by = 0.84, mx = s.x + fy * (0.16 + l * 0.55) * sc, mz = s.z + fz * (0.16 + l * 0.55) * sc, my = 1.13 * sc - l * 0.25;
-      V.set(bx + (mx - bx) * b, by + (my - by) * b, bz + (mz - bz) * b);
-      Qn.setFromEuler(Eu.set(-0.35 - 0.6 * b, s.yaw, 0, 'YXZ')); // 그릇에서는 눕히고, 입 쪽에서는 손잡이가 아래로
-      sm.setMatrixAt(k++, M4.compose(V, Qn, S3.set(0.028, 0.006, 0.19)));
+      const s = p.seat, q = p.q, b = q.bite || 0;
+      // The avatar reports its grip in world coordinates. Use the same bite phase while loading.
+      if (q.actor?._av && q.actor.grip) {
+        V.copy(q.actor.grip).sub(O);
+        Qn.setFromEuler(Eu.set(.36 - .64 * b, s.yaw + 2.45 * b + .3, 0, 'YXZ'));
+      } else {
+        const reach = .42 - .21 * b;
+        V.set(s.x + sin(s.yaw) * reach, .84 + (q.kid ? .18 : .29) * b, s.z + cos(s.yaw) * reach);
+        Qn.setFromEuler(Eu.set(.25, s.yaw, 0));
+      }
+      sm.setMatrixAt(k++, M4.compose(V, Qn, S3.set(.022, .005, .18)));
     }
     sm.count = k; sm.instanceMatrix.needsUpdate = true; Qn.identity();
   }
@@ -164,6 +170,7 @@ export function shopPeople({ G, N, room, O, name, kind, sk, J, hourNow, T, fmt, 
     });
     foodDirty = true; return free.length;
   }
+  if (occupied && !occupied.lean) sit(occupied.x - O.x, occupied.z - O.z);
   const cap = low ? 8 : 40, seated = () => P.filter(p => p.seat).length;
   let target = 0, arrT = 2 + random() * 4, tgtT = 0;
   const reTarget = () => { target = min(cap, round(seats.length * occ(hourAt()) * (0.75 + random() * 0.5))); }; // 폰은 앉은 손님 8명까지 (시민 한 명이 삼각형 수천 개)
@@ -171,18 +178,21 @@ export function shopPeople({ G, N, room, O, name, kind, sk, J, hourNow, T, fmt, 
   for (let guard = 0; seated() < target && guard < 20; guard++) if (!seatParty(true)) break;
 
   // 걷기와 자세
-  function pose(p, dt) {
+  function pose(p) {
     const q = p.q; q.x = O.x + p.x; q.z = O.z + p.z; q.y = O.y + (p.y0 || 0); q.yaw = p.yaw;
     const walking = p.mode === 'walk' && (p.pts || p.st === 'run');
     q.mode = p.mode === 'sit' ? 'sit' : walking ? 'walk' : 'stand';
-    q.an = p.an; q.lean = 0;
-    if (walking && dt) q.p = ((q.p || 0) + dt * (p.st === 'run' ? 1.6 : 0.8)) % 1;
+    q.an = p.an; q.lean = q.hdY = 0; q.bite = null;
+    q.seatHeight = p.seat?.height;
     if (p.mode === 'sit' && p.seat) {
-      // 먹기: 몇 초마다 그릇 쪽으로 몸을 숙였다 편다(한 입). 카페는 잔을 들 때처럼 얕게. 일행이 있으면 서로 쪽으로 고개, 몸을 조금 돌린다
-      const ph = p.ph ?? (p.ph = random() * 6.28), bite = p.st === 'eat' ? Math.pow(max(0, sin(clock * (kind === 'cafe' ? 0.7 : 1.5) + ph)), 6) : 0;
-      q.lean = bite * (kind === 'cafe' ? 0.07 : kind === 'rest' ? 0.16 : 0.05);
+      // 좌판과 골반은 고정한다. 손, 숟가락, 고개가 한 번의 식사 주기를 공유한다.
+      const ph = p.ph ?? (p.ph = random() * 6.28);
+      if (dining && p.st === 'eat') {
+        q.bite = Math.pow(max(0, sin(clock * (kind === 'cafe' ? .7 : 1.5) + ph)), 2.2);
+        q.lean = (.035 + .052 * q.bite) * (kind === 'cafe' ? .55 : 1);
+      }
       const n = p.grp ? p.grp.n || (p.grp.n = P.filter(o => o.grp === p.grp).length) : 1;
-      q.yaw = p.yaw + (n > 1 ? 0.28 : 0.08) * sin(clock * 0.31 + ph * 3) * (1 - bite);
+      q.hdY = (n > 1 ? .28 : .08) * sin(clock * .31 + ph * 3) * (1 - (q.bite || 0));
     }
     // 서서 주문 받기(수첩), 계산하기(카드, 폰): 폰 보는 동작을 쓴다
     if (p.mode === 'stand' && p.wait > 0 && (p.st === 'take' || p.st === 'pay')) q.an = -1;
@@ -242,11 +252,11 @@ export function shopPeople({ G, N, room, O, name, kind, sk, J, hourNow, T, fmt, 
       // 고정 역할 움직임
       if (p.path && p.mode !== 'walk') { // 편의점 진열대 사이를 오가며 가끔 멈춰 본다
         const [ax, az, bx, bz] = p.path, L = hypot(bx - ax, bz - az), cyc = (clock * 0.45 + p.ph * 3) % (2 * L + 6), s = cyc < L ? cyc : cyc < L + 3 ? L : cyc < 2 * L + 3 ? 2 * L + 3 - cyc : 0, mv = cyc < L || (cyc > L + 3 && cyc < 2 * L + 3);
-        p.x = ax + (bx - ax) * s / L; p.z = az + (bz - az) * s / L; if (mv) { p.yaw = atan2((bx - ax) * (cyc < L ? 1 : -1), (bz - az) * (cyc < L ? 1 : -1)); p.q.p = ((p.q.p || 0) + dt * 0.36) % 1; }
-        p.q.mode = mv ? 'walk' : 'stand'; pose(p, 0); p.q.mode = mv ? 'walk' : 'stand'; continue;
+        p.x = ax + (bx - ax) * s / L; p.z = az + (bz - az) * s / L; if (mv) { p.yaw = atan2((bx - ax) * (cyc < L ? 1 : -1), (bz - az) * (cyc < L ? 1 : -1)); }
+        pose(p); p.q.mode = mv ? 'walk' : 'stand'; continue;
       }
       if ((p.st === 'work' || p.st === 'cook') && p.mode !== 'walk' && p.role !== 'server') { // 직원은 가까이 온 손님(플레이어) 쪽으로 몸을 돌린다. 요리사는 화구를 오간다
-        if (p.st === 'cook') { if ((p.t -= dt) <= 0) { p.t = 6 + random() * 8; p.tx = -3.3 + floor(random() * 3) * 0.9; } p.x += max(-dt * 0.6, min(dt * 0.6, (p.tx ?? p.x) - p.x)); p.q.mode = abs((p.tx ?? p.x) - p.x) > 0.02 ? 'walk' : 'stand'; if (p.q.mode === 'walk') p.q.p = ((p.q.p || 0) + dt * 0.7) % 1; pose(p, 0); p.q.mode = abs((p.tx ?? p.x) - p.x) > 0.02 ? 'walk' : 'stand'; continue; }
+        if (p.st === 'cook') { if ((p.t -= dt) <= 0) { p.t = 6 + random() * 8; p.tx = -3.3 + floor(random() * 3) * 0.9; } p.x += max(-dt * 0.6, min(dt * 0.6, (p.tx ?? p.x) - p.x)); pose(p); p.q.mode = abs((p.tx ?? p.x) - p.x) > 0.02 ? 'walk' : 'stand'; continue; }
         const want = hypot(lx - p.x, lz - p.z) < 5 ? atan2(lx - p.x, lz - p.z) : p.base + sin(clock * 0.3 + p.ph) * 0.4;
         const d = max(-1.2, min(1.2, ang(want - p.base))); p.yaw += ang(p.base + d - p.yaw) * min(1, dt * 3);
       }
@@ -258,7 +268,7 @@ export function shopPeople({ G, N, room, O, name, kind, sk, J, hourNow, T, fmt, 
         if (!server && p.st === 'wait' && (g.w = (g.w || 0) + dt) > 20) { for (const q of P) if (q.grp === g) q.st = 'eat'; foodDirty = true; }
         if (P.some(q => q.grp === g && q.st === 'eat') && (g.left -= dt) <= 0) { let first = true; for (const q of P) if (q.grp === g && q.seat) { q.payer = first; first = false; leave(q); } }
       }
-      pose(p, dt);
+      pose(p);
     }
     serverJob();
     for (let i = P.length - 1; i >= 0; i--) if (P[i].gone) { const p = P[i]; P.splice(i, 1); out.splice(out.indexOf(p.q), 1); if (p.c) used.delete(p.c.uuid); }

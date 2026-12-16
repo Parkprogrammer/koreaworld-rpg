@@ -6,7 +6,7 @@ const J = JSON.parse(readFileSync(new URL('../public/data/city-interact.json', i
 const src = readFileSync(new URL('../public/interact/city-interact.js', import.meta.url), 'utf8');
 assert.equal(subKind('hosp', J, '경희한의원@1,2'), 'kmed'); assert.equal(subKind('hosp', J, '서울치과의원@1,2'), 'dent'); assert.equal(subKind('hosp', J, '연세내과의원@1,2'), 'hosp');
 for (const k of ['kmed', 'dent']) assert.ok(!J.menu[k].some(([n]) => /검진|예방접종|예방주사/.test(n)), k);
-assert.match(src, /const mk2 = subKind\(k, J, c\.name\), rows = k === 'bank' && !J\.menu\[mk2\] \? \[atm\(\)\] : buy\(J\.menu\[mk2\] \? mk2 : J\.menu\[k\] \? k : 'conv', c\.icon, c\.name \+ '@' \+ Math\.round\(c\.x\) \+ ',' \+ Math\.round\(c\.z\)\);/);
+assert.match(src, /const mk2 = subKind\(k, J, c\.name\), rows = k === 'bank' && !J\.menu\[mk2\] \? \[atm\(\)\] : buy\(J\.menu\[mk2\] \? mk2 : J\.menu\[k\] \? k : 'conv', c\.icon, c\.name \+ '@' \+ Math\.round\(c\.x\) \+ ',' \+ Math\.round\(c\.z\), k, c\.name\);/);
 delete globalThis.__game;
 const day = d => Date.UTC(2026, 11, d, 3);
 assert.deepEqual(hoursFor('hosp', J, day(15), '서울치과의원@1,2'), [9, 19]);

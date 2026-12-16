@@ -906,7 +906,7 @@ export async function createHome(G) {
       if (!F.famHomeAt(fc, h)) return;
       const sp = seats.shift(); if (!sp) return;
       const m = { k: fc.fam.k, l: fc.fam.l, name: fc.displayName };
-      const q = { id: fc.uuid, age: fc.age, sex: fc.sex, kid: fc.age < 13, x: 0, y: 0, z: 0, yaw: 0, mode: 'sit', p: random() };
+      const q = { id: fc.uuid, citizen: fc, host: c.scene, age: fc.age, sex: fc.sex, kid: fc.age < 13, x: 0, y: 0, z: 0, yaw: 0, mode: 'sit', p: random() };
       const f = { m, q, c: fc, x: sp.seat.x, z: sp.seat.z, yaw: sp.seat.yaw, seat: sp, mode: 'sit', wait: 8 + random() * 20, t: -1e9 };
       c.fam.push(f); poseFamily(f, 0);
     });
@@ -967,7 +967,7 @@ export async function createHome(G) {
   }
   function poseFamily(f, dt = 0) {
     const c = cur, q = f.q, fy = c.O.y + floorY(f.x, f.z);
-    if (f.mode === 'sit') { const se = f.seat.seat; q.x = c.O.x + se.x; q.z = c.O.z + se.z; q.y = fy + SIT_Y; q.yaw = se.yaw; }
+    if (f.mode === 'sit') { const se = f.seat.seat; q.x = c.O.x + se.x; q.z = c.O.z + se.z; q.y = fy + SIT_Y; q.yaw = se.yaw; q.seatHeight = se.h; }
     else { q.x = c.O.x + f.x; q.z = c.O.z + f.z; q.y = fy; q.yaw = f.yaw; }
     const go = f.mode === 'walk' && !!f.goal?.pts; /* 길 찾는 동안은 서 있는 모습 */
     if (go) q.p = ((q.p || 0) + dt * 0.75 * 0.75) % 1; // 걸음 위상 (거리 시민 보폭 약 0.75m)

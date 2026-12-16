@@ -31,6 +31,7 @@ import { sidewalkQueue } from './sidewalk-queue.js';
 import { trimAlleys, retracePark, pedestrianFlow, pedestrianLink, pedestrianRoute, sidewalkCourtesy, rainWalk, recentRain, walkGreeting, canJoinWalk, offerRoom, MEET_STREET, FRIEND_STREET, OTHER_STREET, SHARED_STREET, isWalkOffer } from './walking.js';
 import { dialectFor } from './dialect.js';
 import { createRegionalCitizens } from './regional-citizen.js';
+import { stepGuest } from './guest-actor.js';
 import { lookFor } from './citizen-avatar.js';
 import { loadNamed, makeNamed, saveNamedLook } from './named-citizen.js';
 import { sunPhase } from '../lib/sun-times.js';
@@ -1282,18 +1283,40 @@ export function createNpcManager(
     return 0;
   }
 
-  function drawGuests(dt) {
-  for (const q of guests) {
-    if (!q.lk) { const fk = { uuid: String(q.uid || q.id), age: q.kid ? 9 : q.age || 40, sex: q.sex || '여자' }, ar = pickCitizenArchetype(fk), hs0 = hashString(fk.uuid), sl = slots.get(ar);
-      const lf = lookFor(fk, ar, hs0); q.lk = sl && { sl, hs: realHs(fk, hs0, sl.h || 1.68) * (q.kid ? .78 : 1), c: q.col ?? lf.c, lk: lf.lk, wf: lf.wf }; }
-    const L = q.lk; if (!L || L.sl.c.k >= L.sl.cap) continue;
-    const slot = L.sl, k = slot.c.k++; slot.n++;
-    o3.position.set(q.x, q.y, q.z); o3.rotation.set(q.lean || 0, q.yaw || 0, 0, 'YXZ'); o3.scale.set(L.hs * (L.wf || 1), L.hs, L.hs * (L.wf || 1)); /* q.lean: 앉아 먹을 때 몸을 앞으로 숙임 */ o3.updateMatrix();
-    slot.m.setMatrixAt(k, o3.matrix); slot.m.setColorAt(k, tmpCol.setHex(L.c)); if (slot.l) slot.l.set(L.lk, k * 3);
-    if (q.mode !== 'walk') q.p = ((q.p || 0) + dt * .45) % 1;
-    slot.fade.setZ(k, 0);
-    slot.r[k * 3] = (q.p || 0) - floor(q.p || 0); slot.r[k * 3 + 1] = q.an ?? (q.mode === 'walk' ? 1 : q.mode === 'sit' ? -2 : 0); /* q.an: 동작 번호를 직접 (-1 전화, 2 달리기) */ slot.r[k * 3 + 2] = slot.i + .19 + .19 * (q.smile ?? .3);
-  }
+  function drawPeople(dt, all, playerPos, low, speaker) {
+    const streetCount = all.length;
+    for (const q of guests) {
+      if (q.y === -1e4) continue; // waiting outside the entrance
+      const a = stepGuest(q, slots, dt);
+      if (a) all.push(a);
+    }
+    if (nearAv) nearAv.step(dt, all, playerPos.x, playerPos.z, open && sel?.uuid, low, speaker);
+    else if (all.length && !nearP && !globalThis.__koopNoNearAv) {
+      nearP = import('./npc-avatars.js').then(m => {
+        if (!disposed) nearAv = m.createNearAvatars({ scene, low, THREE, slots, camera });
+      }).catch(() => { nearP = null; });
+    }
+    // Reserve crowd slots only for guests still waiting for their outfit.
+    // Once a room is ready the entire street batch can stay off the GPU.
+    for (let i = streetCount; i < all.length; i++) {
+      const a = all[i], slot = slots.get(a.arch);
+      if (a._av || slot.c.k >= slot.cap) continue;
+      const k = slot.c.k++;
+      slot.n++;
+      o3.position.set(a.x, a._gy, a.z);
+      o3.rotation.set(0, a.yaw, 0);
+      o3.scale.set(a.hs * a.wf, a.hs, a.hs * a.wf);
+      o3.updateMatrix();
+      slot.m.setMatrixAt(k, o3.matrix);
+      slot.m.setColorAt(k, tmpCol.setHex(a.c));
+      if (slot.l) slot.l.set(a.lk, k * 3);
+      writeFade(a, slot.fade, k, slot.i);
+      slot.r[k * 3] = a.phase + (abs(a.hdY) > .01 ? 1 + round((a.hdY + 1.2) * 100) : 0);
+      slot.r[k * 3 + 1] = a.gaitMode + .38 * a.pq;
+      slot.r[k * 3 + 2] = slot.i + .19 + .19 * a.smile;
+    }
+    all.length = streetCount;
+    finishDraw(low);
   }
   // 여러 체형이 같은 인스턴스 메시를 공유한다. 버퍼 갱신과 해제는 메시마다 한 번만.
   function finishDraw(low) {
@@ -1339,9 +1362,7 @@ export function createNpcManager(
       if (audience.active) audience.reset();
       if (song) endSong();
       shade?.hide();
-      nearAv?.hideAll();
-      if (guests.length) drawGuests(dt); // 비행 중에도 집 안 가족은 그린다
-      finishDraw(low);
+      drawPeople(dt, [], playerPos, low);
       contact = null; offering = false; courtesy.reset(); umbrella.reset(); stroll.reset();
       ringMesh.visible = false; pl?.props(); show(promptEl, 0); show(bub, 0); syncPill(false);
       if (ride?.guide) delete ride.guide;
@@ -1959,16 +1980,12 @@ export function createNpcManager(
     } else if (pair.actor) pair.reset();
     // 가까운 시민은 플레이어와 같은 아바타 시스템으로 (npc-avatars.js, 번들 밖)
     pl?.props(all, isR);
-    if (nearAv) nearAv.step(dt, all, px, pz, open && sel?.uuid, low, bubA); else if (!nearP && !globalThis.__koopNoNearAv) nearP = import('./npc-avatars.js').then(m => { if (!disposed) nearAv = m.createNearAvatars({ scene, low, THREE, slots }); }).catch(() => {});
-    // 손님 인형(guests): 다른 모듈이 거리 시민과 같은 모델로 그려 달라고 넘긴 사람들 (집 안 가족 public/home/home.js).
-    //   { x, y, z, yaw, mode: 'sit'|'walk'|'stand', p(걸음 위상), age, sex, id, kid } 를 받아 같은 인스턴스 메시에 그린다. 생각, 경로, 사회 활동은 없다.
     if ((low || env?.quality === 'low') && !flyH) {
       const feetDown = walking && st?.onGround && !st.bike && !st.inCar && !st.seat && !globalThis.__game?.traffic?.riding;
       (shade ||= footShade(THREE,scene)).update(all,playerPos,feetDown,tod === 'night',
         isR || wxm === 'snow' ? 1 : weather?.cloudO || 0);
     } else shade?.hide();
-    drawGuests(dt);
-    finishDraw(low);
+    drawPeople(dt, all, playerPos, low, bubA);
 
     if (song) {
       const a = song.actor;
