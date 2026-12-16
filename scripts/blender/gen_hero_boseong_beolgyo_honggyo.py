@@ -82,6 +82,12 @@ def bay(center, radius, rise, left, right):
             seams = (-2, 2)
         elif row == 1:
             seams = (-2, -.8 * shift, 2)
+        elif row == 13:
+            # The 2006 underside shows a short stone enclosing the root.
+            seams = (-2, -.32, .32, 2)
+        elif row == 12:
+            # A longer stone bridges both joints on the adjoining course.
+            seams = (-2, -.78 + shift, .78 + shift, 2)
         else:
             seams = (-2, -1 + shift, -.8 * shift, 1 + .6 * shift, 2)
         height = arc(ts[1], .21)[1]
@@ -369,6 +375,22 @@ def review(baseline=False):
             assert abs(ray((x,side*.72,0),(0,0,1)).z-h) < .005
         assert abs(ray((x,0,0),(0,0,1)).z-h+.47) < .005
     print("Verified bounds, three unequal openings, soffits and three crown pendants")
+    # Upward probes at each new bed joint and 25 mm to either side.
+    # The old outer seams should now be flush. Avoid the pendant itself.
+    for center, radius, rise, *_ in BAYS:
+        for i in (12, 13, 14):
+            angle = (i + .5) * math.pi / 27
+            x = center + radius * math.cos(angle)
+            z = rise * math.sin(angle)
+            shift = .18 * math.sin(i * 2.4)
+            for sign in (-1, 1):
+                seam_y = sign * .32 if i == 13 else sign * .78 + shift
+                old = sign + (shift if sign < 0 else .6 * shift)
+                for y in (seam_y - .025, seam_y, seam_y + .025, old):
+                    depth = ray((x, y, 0), (0, 0, 1)).z - z
+                    recessed = y == (old if baseline else seam_y)
+                    assert abs(depth - (.02 if recessed else 0)) < .003, (i, x, y, depth)
+    print("Verified 72 crown masonry samples across the three vaults")
     # Probe either side of the visible bottom and both lateral edges.
     samples = [(-9.78, .22), (-6.52, .33), (1.704, .22),
                (3.408, .21), (5.112, .18), (6.816, .16)]
@@ -410,14 +432,14 @@ def review(baseline=False):
             assert abs(hit.z - expected) < .001, (x, side, hit)
     print("Verified narrow key underside at six stations")
     # Probe the exposed underside outside the barrel, including the
-    # unchanged reverse. The baseline is a chord between deck samples.
+    # unchanged reverse. The reverse follows a chord between deck samples.
     center = SUPPORTS[13]
     for side in (-1, 1):
         for dx in (-.15, -.075, 0, .075, .15):
             for depth in (2.04, 2.18):
                 hit = ray((center + dx, side * depth, 3), (0, 0, 1))
                 expected = 3.36
-                if baseline or side == 1:
+                if side == 1:
                     expected -= .0036 * (2 * center * dx + .165**2)
                 assert abs(hit.z - expected) < .001, (side, dx, depth, hit)
     print("Verified 20 broad crown underside samples")
@@ -528,6 +550,7 @@ def review(baseline=False):
     camera.data.type = "ORTHO"
     scene.camera = camera
     views = (
+        ("dragon-root", (-1.85, -.22, .55), (0, 0, 3.38), 3.35),
         ("broad-key", (8.52, -8, 2.3), (8.52, -2, 3.56), 2.1),
         ("second-pier", (3.35, -9, 2.45), (4.30, -2, 1.53), 3.9),
         ("middle-vault", (-2.5, -6.5, 2.6), (3.38, 0, 1.41), 6.2),
@@ -552,10 +575,10 @@ def review(baseline=False):
     )
     for name, location, target, scale in views:
         if baseline:
-            if name != "broad-key":
+            if name != "dragon-root":
                 continue
             name += "-before"
-        elif "--focused" in sys.argv and name not in ("broad-key", "elevation"):
+        elif "--focused" in sys.argv and name not in ("dragon-root", "elevation", "crown"):
             continue
         camera.location = location
         camera.rotation_euler = (Vector(target) - camera.location).to_track_quat("-Z", "Y").to_euler()

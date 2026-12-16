@@ -269,6 +269,16 @@ On each GLB reimport, upward rays at five X offsets from -0.15 to +0.15 m in 0.0
 
 같은 구도로 전후 모형을 다시 불러와 각각 20곳을 검사했다. 정면 표본 양 끝의 높이 차는 18.4 mm에서 0으로 줄었고 뒷면 경사는 그대로다. 정면도와 개구부 검사에서 왼쪽의 좁은 홍예와 가운데의 높은 정상, 오른쪽의 넓은 홍예를 확인했다. 위치와 방위 검증 전까지 배치하지 않는다.
 
+### Masonry around the dragon stones / 용두석 주변 홍예석
+
+[Before](boseong-beolgyo-honggyo-dragon-root-before.jpg) and [after](boseong-beolgyo-honggyo-dragon-root.jpg) look up from inside the middle opening with the same 3.35 m orthographic frame. In the [heritage photograph dated 20 February 2006](https://commons.wikimedia.org/wiki/File:홍교_홍예틀_홍예천장_내부_및_거꾸로_매달린_용두석.jpg), two joints flank a short block at the root. Longer stones cross those joints in the neighboring rows. Previously a joint ran behind the carving and nearly aligned with joints in both adjacent rows. The estimated distances between joint centers are 0.64 m at the root and 1.56 m in the flanking rows. The photograph does not identify the span or establish a scale. Repeating this bond in all three vaults is an estimate.
+
+The [October 2012 view 01](https://dapsa.kr/blog/?p=48137) shows the middle and broad pendants against the openings but obscures the roots. The [elevation](boseong-beolgyo-honggyo-elevation.jpg) retains the narrow left span, high center and broad right span in the [August 2015 view](https://www.hiks.or.kr/img/newsletter/newsletter146_img3.jpg). The [carving](boseong-beolgyo-honggyo-crown.jpg) and its estimated 0.47 m drop remain unchanged. On each Blender reimport, 72 upward rays checked the old outer joints, new joint centers and solid stone 25 mm to each side. The final GLB uses 1,143,532 bytes, 15,968 triangles, one draw and no images. Keep unplaced pending midpoint, bearing and level checks.
+
+2006년 2월 20일로 기록된 하부 사진에서 용두석 뿌리 양쪽의 줄눈과 이 줄눈을 가로지르는 이웃 단의 긴 돌을 확인했다. 가운데 홍예 안에서 같은 구도로 수정 전후를 비교했다. 뿌리 뒤를 지나던 줄눈을 없애고 양옆에 줄눈을 두었다. 줄눈 중심 간격은 뿌리에서 0.64 m, 이웃 단에서 1.56 m로 추정했다. 사진만으로 어느 홍예인지 알 수 없어 세 곳에 같은 배열을 적용한 것은 추정이다.
+
+2012년 10월 사진 01에서는 가운데와 오른쪽 용두의 뿌리가 가려져 있다. 조각과 추정 돌출 길이 0.47 m는 유지했다. 2015년 8월 사진과 정면 렌더에서 좁은 왼쪽 홍예, 높은 가운데 홍예와 넓은 오른쪽 홍예를 대조했다. 전후 파일을 각각 다시 불러와 광선 72개로 기존 줄눈과 새 줄눈, 양옆 25 mm 지점을 확인했다. 중심점과 방위, 높이를 확인할 때까지 배치하지 않는다.
+
 ### Next revision / 다음 수정
 
 At [Jecheon Hanbyeongnu](jecheon-cheongpung-hanbyeongnu.md), compare the wing tie at the main roof junction in the [18 October 2007 oblique](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3311-07.JPG) with the [April 2024 inspection, printed pp. 228 and 230](https://portal.nrich.go.kr/file_link/newFolder/1046/Report/20250417175413736_00003.pdf#page=229). Seek a clear underside view before revising the hidden joint. Preserve the four by three main bays, three by one wing and limits of 1,249,356 bytes, 23,709 triangles and one draw.
