@@ -28,7 +28,7 @@ import { breakNow, lunarPhase, suneungNow } from '../lib/kr-holidays.js';
 import { suneungPlan } from './suneung-plan.js';
 import { paintedCrossings, crossingIndex, zebraLinks, crossingClear, onCrossing } from './crosswalk.js';
 import { sidewalkQueue } from './sidewalk-queue.js';
-import { trimAlleys, retracePark, pedestrianFlow, pedestrianLink, pedestrianRoute, sidewalkCourtesy, rainWalk, recentRain, walkGreeting, canJoinWalk, offerRoom, MEET_STREET, FRIEND_STREET, OTHER_STREET, SHARED_STREET, isWalkOffer } from './walking.js';
+import { createHomeProbes, trimAlleys, retracePark, pedestrianFlow, pedestrianLink, pedestrianRoute, sidewalkCourtesy, rainWalk, recentRain, walkGreeting, canJoinWalk, offerRoom, MEET_STREET, FRIEND_STREET, OTHER_STREET, SHARED_STREET, isWalkOffer } from './walking.js';
 import { dialectFor } from './dialect.js';
 import { createRegionalCitizens } from './regional-citizen.js';
 import { lookFor, stepGuest } from './citizen-avatar.js';
@@ -2369,7 +2369,7 @@ export function createNpcManager(
     Object.assign(a, { ch, pCh:null, pts:p, d, vi, _tv:-1, _g:[goal.x, goal.z], zone:ch.zn });
     return true;
   }
-  const rcEnv = { liveCrowd, toX, toZ, joinWalk, h: NaN, wkEnd: false, graph: () => globalThis.__game?.traffic?.graph, ok: (x, z) => (coverAt(x, z) === 3 ? -2 : rfA(x, z) > -1e8 ? -1 : coll.kindAt(x, z)), lit: (x, z) => !!globalThis.__game?.traffic?.pedLight?.(x, z), warm: coll.warmAt ? (x, z) => coll.warmAt(x, z, .35) : null };
+  const rcEnv = { liveCrowd, toX, toZ, joinWalk, h: NaN, wkEnd: false, graph: () => globalThis.__game?.traffic?.graph, ...createHomeProbes(coll, coverAt), lit: (x, z) => !!globalThis.__game?.traffic?.pedLight?.(x, z) };
   // [BLDG-B] loaded on the first regional refresh (about 4 KB); the refresh after it arrives uses it
   // [BLDG-B] promM: the regional-crowd module once loaded; promL: the beach and seafront promenade lines (props/promenades.json beaches,
   // props/seafronts.json fronts), [] until fetched or when missing

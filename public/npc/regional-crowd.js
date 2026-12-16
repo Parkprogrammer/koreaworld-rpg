@@ -436,7 +436,7 @@ const HOME_BATCH = 64;
 function* gBuild(graph) {
   let o = gIx.get(graph);
   if (o?.done) return o;
-  if (!o) { o = { E: [], at: new Map(), line: new Map(), off: new Map(), i: 0, done: false }; gIx.set(graph, o); }
+  if (!o) { o = { E: [], nearby: new Map(), at: new Map(), line: new Map(), off: new Map(), i: 0, done: false }; gIx.set(graph, o); }
   const all = graph.edges;
   while (o.i < all.length) {
     for (const n = Math.min(all.length, o.i + HOME_BATCH); o.i < n; o.i++) {
@@ -478,18 +478,18 @@ function* offLineGen(G, e, dir, s, ok, warm) {
       D.push([C[j][0], C[j][1], tx, tz]);
     }
     o = [];
-    let di = 0;
     for (const [cx, cz, tx, tz] of D) {
-      if (di) yield;
-      di++;
+      yield;
       // the walkable spot nearest the offset d (side s): pavement first, then open ground (a lane: anything not under a roof); open
       // ground within 2 m ends the search
       let x = cx - tz * d * s, z = cz + tx * d * s, best = 9;
       if (ok) for (let k = 0; k <= HOME_ADAPT * 2 && best > 0 && !(best === 1 && k > 4); k++) {
+        // Two terrain probes per step, even at a completely blocked curb.
+        if (k && !(k & 1)) yield;
         const dd = d + (k & 1 ? 1 : -1) * Math.ceil(k / 2); if (dd < (lane ? 0 : e.w / 2 - HOME_ADAPT) || dd < 0) continue;
         const qx = cx - tz * dd * s, qz = cz + tx * dd * s;
-        if (warm) while (!warm(qx, qz)) yield;
-        const q = ok(qx, qz), r = lane ? (q >= 0 ? 0 : 9) : q === 2 ? 0 : q === 0 ? 1 : 9;
+        if (warm) while (!warm(qx, qz, lane)) yield;
+        const q = ok(qx, qz, lane), r = lane ? (q >= 0 ? 0 : 9) : q === 2 ? 0 : q === 0 ? 1 : 9;
         if (r < best) { best = r; x = qx; z = qz; }
       }
       if (!o.length || Math.hypot(x - o[o.length - 2], z - o[o.length - 1]) > 0.3) o.push(x, z);
@@ -508,11 +508,11 @@ function* walkOkGen(G, k, pts, ok, lit, lane, warm) {
     outer: for (let i = 2; i < pts.length; i += 2) {
       const ax = pts[i - 2], az = pts[i - 1], L = Math.hypot(pts[i] - ax, pts[i + 1] - az), n = Math.max(1, Math.ceil(L / HOME_STEP));
       for (let t = i === 2 ? 0 : 1; t <= n; t++) {
-        if (sc && (sc & 1) === 0) yield;
+        if ((sc & 1) === 0) yield;
         sc++;
         const x = ax + (pts[i] - ax) * t / n, z = az + (pts[i + 1] - az) * t / n;
-        if (warm) while (!warm(x, z)) yield;
-        const q = ok(x, z);
+        if (warm) while (!warm(x, z, lane)) yield;
+        const q = ok(x, z, lane);
         if (q === -2) { v = false; break outer; }
         if (q === -1) { roof += L / n; if (roof > HOME_ROOF) { v = false; break outer; } continue; }
         roof = 0;
@@ -537,10 +537,21 @@ export function* homeSearch(graph, x, z, hk, ok, lit, warm, goal) {
   // the nearest points of the HOME_SNAP_N nearest walkable edges within HOME_SNAP, with the walker's side of each (relative to u to v)
   // Gather destination lanes in the same pass. Two uninterrupted scans used to run
   // before the first search yield, even when the graph index was already warm.
+  // Riders exiting in the same 256 m cell reuse an ordered shortlist. A long
+  // edge can be snapped near its end even when its centre is beyond HOME_MAX.
+  // Publish only a complete scan. Other searches may run between yields.
+  const cx = Math.floor(x / 256), cz = Math.floor(z / 256), cell = cx + ',' + cz;
+  const cached = G.nearby.get(cell), edges = cached || G.E, nearby = cached || [];
   const cand = [], goals = new Set();
-  for (let j = 0; j < G.E.length; j++) {
+  for (let j = 0; j < edges.length; j++) {
     if (j && j % HOME_BATCH === 0) yield;
-    const e = G.E[j], ax = Math.abs(e.mx - x), az = Math.abs(e.mz - z);
+    const e = edges[j], mx = e.mx, mz = e.mz;
+    if (!cached) {
+      const limit = 128 + Math.max(HOME_MAX, e.L / 2 + HOME_SNAP);
+      if (Math.abs(mx - (cx * 256 + 128)) > limit || Math.abs(mz - (cz * 256 + 128)) > limit) continue;
+      nearby.push(e);
+    }
+    const ax = Math.abs(mx - x), az = Math.abs(mz - z);
     if (e.c >= HOME_CLASS && ax <= HOME_MAX && az <= HOME_MAX) {
       const dist = Math.hypot(ax, az);
       if (dist >= HOME_MIN && dist <= HOME_MAX) goals.add(e);
@@ -554,6 +565,10 @@ export function* homeSearch(graph, x, z, hk, ok, lit, warm, goal) {
       if (d < bd) { bd = d; b = [d, e, i >> 1, t, (-dz * (x - P[i]) + dx * (z - P[i + 1])) >= 0 ? 1 : -1]; }
     }
     if (b) cand.push(b);
+  }
+  if (!cached && !G.nearby.has(cell)) {
+    if (G.nearby.size >= 8) G.nearby.delete(G.nearby.keys().next().value);
+    G.nearby.set(cell, nearby);
   }
   if (!cand.length) return null;
   cand.sort((p, q) => p[0] - q[0]);
@@ -589,11 +604,19 @@ export function* homeSearch(graph, x, z, hk, ok, lit, warm, goal) {
       if (e2 === e && nb.length > 1) continue;
       const dir2 = e2.u === node ? 1 : -1;
       for (const s2 of [s, -s]) {
-        const l2 = yield* offLineGen(G, e2, dir2, s2, ok, warm), k2 = skey(e2, dir2, s2), lk = [ex, ez, l2[0], l2[1]], c2 = c + Math.hypot(lk[2] - ex, lk[3] - ez);
+        // The junction crossing adds nonnegative distance. Avoid probing it
+        // if even a zero-length crossing cannot improve this directed side.
+        const k2 = skey(e2, dir2, s2), destination = goals.has(e2);
+        if (destination ? found.some(f => f[1] === e2) : cost.get(k2) <= c + e2.L) continue;
+        if (G.line.get('w' + k2) === false) continue;
+        const l2 = yield* offLineGen(G, e2, dir2, s2, ok, warm);
+        const c2 = c + Math.hypot(l2[0] - ex, l2[1] - ez);
+        if (!destination && cost.get(k2) <= c2 + e2.L) continue;
+        const lk = [ex, ez, l2[0], l2[1]];
         yield;
         if (!(yield* walkOkGen(G, 'l' + k + ':' + k2, lk, ok, lit, false, warm))) continue;
         if (!(yield* walkOkGen(G, 'w' + k2, l2, ok, lit, e2.c >= HOME_CLASS, warm))) continue;
-        if (goals.has(e2)) { if (!found.some(f => f[1] === e2)) found.push([k, e2, dir2, s2, 0]); continue; }
+        if (destination) { found.push([k, e2, dir2, s2, 0]); continue; }
         go(e2, dir2, s2, c2 + e2.L, k);
       }
     }
@@ -669,20 +692,22 @@ function homeward(stats) {
     // out of view, else on along the lanes (homeOn); after HOME_T s hidden once out of view; done ones go to the pool
     frame(now, ctx, pool, walkers) {
       if (now !== hmNow) { hmNow = now; hmLeft = HOME_MS; }
-      const t0 = performance.now();
-      while (Q.length && performance.now() - t0 < hmLeft) {
-        const q = Q[0], r = q.it.next();
-        if (!r.done) continue;
-        Q.shift();
-        const wi = walkers.findIndex(w => w.a === q.a), w = r.value;
-        if (wi < 0) { stats.homeLate = (stats.homeLate || 0) + 1; continue; }
-        if (!w || w.pts.length < 4) { stats.homeNo = (stats.homeNo || 0) + 1; continue; }
-        const a = q.a; walkers.splice(wi, 1);
-        Object.assign(a, { pts: [a.x, a.z, ...w.pts], vi: 1, d: 1, ch: null, pCh: null, _g: 0, _tv: -1 });
-        L.push({ a, t: now, w, hk: q.hk, x0: a.x, z0: a.z, on: 0 }); stats.home = (stats.home || 0) + 1;
+      if (Q.length && hmLeft > 0) {
+        const t0 = performance.now();
+        while (Q.length && performance.now() - t0 < hmLeft) {
+          const q = Q[0], r = q.it.next();
+          if (!r.done) continue;
+          Q.shift();
+          const wi = walkers.findIndex(w => w.a === q.a), w = r.value;
+          if (wi < 0) { stats.homeLate = (stats.homeLate || 0) + 1; continue; }
+          if (!w || w.pts.length < 4) { stats.homeNo = (stats.homeNo || 0) + 1; continue; }
+          const a = q.a; walkers.splice(wi, 1);
+          Object.assign(a, { pts: [a.x, a.z, ...w.pts], vi: 1, d: 1, ch: null, pCh: null, _g: 0, _tv: -1 });
+          L.push({ a, t: now, w, hk: q.hk, x0: a.x, z0: a.z, on: 0 }); stats.home = (stats.home || 0) + 1;
+        }
+        // homeMsMax: the longest search slice of a frame (one state can run over the budget)
+        const dt = performance.now() - t0; hmLeft = Math.max(0, hmLeft - dt); if (dt > (stats.homeMsMax || 0)) stats.homeMsMax = dt;
       }
-      // homeMsMax: the longest search slice of a frame (one state can run over the budget)
-      const dt = performance.now() - t0; hmLeft = Math.max(0, hmLeft - dt); if (dt > (stats.homeMsMax || 0)) stats.homeMsMax = dt;
       // searches whose walker is gone (hidden, or dropped by the npc manager)
       for (let i = Q.length - 1; i >= 0; i--) if (!walkers.some(w => w.a === Q[i].a)) { Q.splice(i, 1); stats.homeLate = (stats.homeLate || 0) + 1; }
       for (let i = L.length - 1; i >= 0; i--) {

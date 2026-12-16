@@ -733,3 +733,15 @@ export function pedestrianLink(coll, roofAt, coverAt, ax, az, bx, bz, d, checkRo
   }
   return crossing || d > 5.2 && !pavement ? 2 : 1;
 }
+
+// A home lane accepts any surface underfoot. Only streets and links need the road grid.
+export function createHomeProbes(coll, coverAt) {
+  return {
+    ok(x, z, lane) {
+      if (coverAt(x, z) === 3) return -2;
+      if (coll.roofAt(x, z, Infinity) > -1e8) return -1;
+      return lane ? 0 : coll.kindAt(x, z);
+    },
+    warm: coll.warmAt ? (x, z, lane) => lane || coll.warmAt(x, z, .35) : null,
+  };
+}
