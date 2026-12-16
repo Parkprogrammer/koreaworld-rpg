@@ -460,25 +460,22 @@ def main_pavilion():
             else:
                 profile = [(0, .24), (.16, .24), (.16, .20), (.29, .22), (.66, .13)]
             stone_shoe(group, x, y, [(z, r, r) for z, r in profile], rounded=y < 0)
-            top = 6.12 + (8.08-abs(y))*0.40
-            junction = x > 0 and y < 0
-            if junction:
-                top = 6.35
-            timber(group, x, y, 0.64, top, 0.10, covered=True)
-            # Connect the pole to the fascia beneath the rising tile surface.
-            sign = 1 if y > 0 else -1
-            seat = [(x+dx, sign*d, 6.12+(8.08-d)*0.40+dz)
-                    for d in (8.08, 7.02)
-                    for dx, dz in ((-0.11, -0.10), (0.11, -0.10),
-                                   (0.11, 0.10), (-0.11, 0.10))]
-            if junction:
-                # P4093698 shows the broad painted end pointing out along
-                # the corner. Seat the inner heel against the tile underside.
-                seat = [(x+.73*d+.684*w, y-.684*d+.73*w,
-                         6.455-.14*d if upper else 6.20-.27*d)
-                        for d in (-.44, .65)
+            if y < 0:
+                # KHS pond view shows both painted heads outboard of the poles.
+                # The west pole is nearer the edge, under a lower tile course.
+                side = 1 if x > 0 else -1
+                reach, crown, top = (.65, 6.455, 6.35) if x > 0 else (.49, 6.387, 6.30)
+                seat = [(x+side*(.73*d+.684*w), y-.684*d+.73*w,
+                         crown-.14*d if upper else 6.20-.27*d)
+                        for d in (-.44, reach)
                         for w, upper in ((-.16, False), (.16, False),
                                          (.16, True), (-.16, True))]
+            else:
+                top = 6.12 + (8.08-y)*.40
+                seat = [(x+dx, d, 6.12+(8.08-d)*.40+dz)
+                        for d in (8.08, 7.02)
+                        for dx, dz in ((-.11, -.10), (.11, -.10), (.11, .10), (-.11, .10))]
+            timber(group, x, y, 0.64, top, 0.10, covered=True)
             state = random.getstate()
             mesh(group, "jade", seat, ring_faces(4, 2))
             random.setstate(state)
