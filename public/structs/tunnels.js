@@ -278,7 +278,9 @@ export function createTunnels({ assetUrl, st, streamer, surfaceAt, traffic, tele
   let cur = null;
   function hideProps(full) {
     if (!scene || !grid.size && !inT) return;
-    if (full) { ims = []; scene.traverse(o => { if (o.isInstancedMesh) ims.push(o); }); }
+    // The far skyline is already masked by near tiles. Its packed draw
+    // slots move with the view and must not receive persistent prop edits.
+    if (full) { ims = []; scene.traverse(o => { if (o.isInstancedMesh && o.name !== 'seoul-skyline') ims.push(o); }); }
     const t0 = performance.now();
     // 인스턴스가 많은 메시(원거리 상자 2만여 개 등) 하나를 한 번에 훑으면 17 ms까지 걸려, 64개마다 시간을 보고 넘으면 다음 호출에서 이어 간다
     const scan = (o, i, v) => {

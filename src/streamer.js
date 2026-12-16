@@ -30,6 +30,7 @@ import { inCgcBand, cgcFloorAt, cgcBBox, buildCgcMeshes } from './cheonggyecheon
 import { loadGlbGeometries } from './glb-lite.js';
 import { createTilePresentation } from './tile-presentation.js';
 import { createShellPool, planes, inSphere } from './shell-pool.js';
+import { skylineView } from './skyline-view.js';
 import { loadWorkerData } from './worker-init-data.js';
 import { hypot as Mh } from './hyp.js';
 
@@ -934,7 +935,7 @@ export class ChunkCollider {
   }
 }
 
-function buildHLODMesh(scene, buf) {
+export function buildHLODMesh(scene, buf) {
   const blocks = decodeHLOD(buf);
   if (!blocks.length) return null;
   const geo = new THREE.BoxGeometry(1, 1, 1).translate(0, .5, 0), mat = new THREE.MeshStandardMaterial({ roughness: .94, metalness: .04, envMapIntensity: .22 });
@@ -945,7 +946,7 @@ function buildHLODMesh(scene, buf) {
   });
   const im = Object.assign(new THREE.InstancedMesh(geo, mat, blocks.length), { frustumCulled: false });
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0), c = new THREE.Color();
-  const byC = new Map(), refs = new Uint8Array(blocks.length), msk = new Uint8Array(blocks.length), cMsk = new Set();
+  const byC = new Map(), refs = new Uint8Array(blocks.length), hidden = new Map(), cMsk = new Set();
   const ckOf = (tx, tz) => (tx + 32768) * 65536 + tz + 32768;
   for (let i = 0; i < blocks.length; i++) {
     const b = blocks[i], yaw = b.yaw || 0;
@@ -955,21 +956,22 @@ function buildHLODMesh(scene, buf) {
     for (let tx = Mf((b.cx - ex) / CHUNK_SIZE); tx <= Mf((b.cx + ex) / CHUNK_SIZE); tx++)
       for (let tz = Mf((b.cz - ez) / CHUNK_SIZE); tz <= Mf((b.cz + ez) / CHUNK_SIZE); tz++) { const ck = ckOf(tx, tz); (byC.get(ck) || byC.set(ck, []).get(ck)).push(i); }
   }
-  im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true;
-  const baseM = im.instanceMatrix.array.slice(); let fullP = false;
-  im.instanceMatrix.onUpload(() => { fullP = false; }); scene.add(im);
+  const dirty = skylineView(scene, im);
   function setChunkMasked(tx, tz, hide) {
     const ck = ckOf(tx, tz), wh = !!hide; if (wh === cMsk.has(ck)) return false;
     wh ? cMsk.add(ck) : cMsk.delete(ck);
     const list = byC.get(ck); if (!list) return false;
     const arr = im.instanceMatrix.array; let ch = false;
     for (const idx of list) {
-      const f = (refs[idx] = wh ? refs[idx] + 1 : Mx(0, refs[idx] - 1)) > 0 ? 1 : 0;
-      if (msk[idx] === f) continue; msk[idx] = f;
-      const o = idx * 16; for (let e = 0; e < 12; e++) if (!f || e % 4 !== 3) arr[o + e] = f ? 0 : baseM[o + e];
-      ch = true; if (!fullP) im.instanceMatrix.addUpdateRange(o, 16);
+      if (wh ? refs[idx]++ : --refs[idx]) continue;
+      const o = idx * 16;
+      // Save just the covered footprints, not a second full-city matrix set.
+      if (wh) { hidden.set(idx, arr.slice(o, o + 11)); arr.fill(0, o, o + 11); }
+      else { arr.set(hidden.get(idx), o); hidden.delete(idx); }
+      dirty(idx);
+      ch = true;
     }
-    if (ch) { const a = im.instanceMatrix; if (!fullP && a.updateRanges.length > 64) { a.clearUpdateRanges(); fullP = true; } a.needsUpdate = true; }
+    if (ch) im.instanceMatrix.needsUpdate = true;
     return ch;
   }
   // 블록 객체 2만 4천 개와 블록별 청크 목록(힙 약 4.5 MB)은 그린 뒤 들고 있지 않는다. 검사 도구가 읽을 때만 잠깐 다시 만든다.
