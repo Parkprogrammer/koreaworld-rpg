@@ -112,6 +112,11 @@ def ring_point(center, radius, rise, t, d):
     return x, z
 
 
+# February 2006 underside, ninth and tenth courses below the pendant.
+# Transverse joint centers estimated from the visible barrel edges.
+LOWER_JOINTS = {4: (-1.12, .29), 3: (-.75, .62)}
+
+
 def bay(center, radius, rise, left, right):
     def arc(t, d):
         return ring_point(center, radius, rise, t, d)
@@ -132,6 +137,8 @@ def bay(center, radius, rise, left, right):
             seams = (-2, 2)
         elif row == 1:
             seams = (-2, -.8 * shift, 2)
+        elif row in LOWER_JOINTS:
+            seams = (-2, *LOWER_JOINTS[row], 2)
         elif row == 13:
             # The 2006 underside shows a short stone enclosing the root.
             seams = (-2, -.32, .32, 2)
@@ -493,6 +500,32 @@ def review(baseline=False):
             assert abs(ray((x,side*.72,0),(0,0,1)).z-h) < .005
         assert abs(ray((x,0,0),(0,0,1)).z-h+.47) < .005
     print("Verified bounds, three unequal openings, soffits and three crown pendants")
+    beds_before = "--beds-before" in sys.argv
+    # Scan across the barrel, avoiding its outer 10 cm. A recessed joint
+    # exposes the backing about 2 cm behind the dressed stone.
+    for center, radius, rise, *_ in BAYS:
+        for sign in (-1, 1):
+            for row, cuts in LOWER_JOINTS.items():
+                angle = (row + .5) * math.pi / 27
+                z = rise * math.sin(angle)
+                runs = []
+                for n in range(-475, 476):
+                    hit = ray((center, .004*n, z), (sign, 0, 0))
+                    depth = sign * (hit.x - center) - radius * math.cos(angle)
+                    assert -.001 < depth < .026, (center, row, n, depth)
+                    if depth > .01:
+                        if not runs or n > runs[-1][-1] + 1:
+                            runs.append([])
+                        runs[-1].append(n)
+                found = [.002*(run[0]+run[-1]) for run in runs]
+                expected = cuts
+                if beds_before:
+                    i = row if sign > 0 else 26-row
+                    shift = .18 * math.sin(i * 2.4)
+                    expected = (-1+shift, -.8*shift, 1+.6*shift)
+                assert len(found) == len(expected) and all(
+                    abs(a-b) < .003 for a, b in zip(found, expected)), (row, found)
+    print("Verified 12 lower barrel sections at 4 mm pitch")
     end_before = "--end-before" in sys.argv
     old_end = end_before or baseline or "--infill-before" in sys.argv
     pier_before = "--pier-before" in sys.argv
@@ -808,6 +841,7 @@ def review(baseline=False):
     camera.data.type = "ORTHO"
     scene.camera = camera
     views = (
+        ("beds", (-1, 0, .54), (3.2, 0, 1.61), 4.65),
         ("return", (9.0, -11, 3.10), (11.05, -2, 3.24), 6.5),
         ("broad-spacing", (4.26, -10, 3.28), (4.26, -2, 3.28), 9.6),
         ("middle-spacing", (-4.075, -10, 3.28), (-4.075, -2, 3.28), 9.5),
@@ -842,7 +876,13 @@ def review(baseline=False):
         ("paving", (-6, -1.1, 7.4), (0, 0, 4.35), 6.8),
     )
     for name, location, target, scale in views:
-        if return_before or "--return" in sys.argv:
+        if beds_before or "--beds" in sys.argv:
+            if name == "beds":
+                if beds_before:
+                    name += "-before"
+            elif name != "elevation" or beds_before:
+                continue
+        elif return_before or "--return" in sys.argv:
             if name == "return":
                 if return_before:
                     name += "-before"

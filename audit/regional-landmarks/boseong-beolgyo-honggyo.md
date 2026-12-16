@@ -461,8 +461,18 @@ On each Blender import, 501 rays per face at 2 mm intervals sampled the curb end
 
 같은 구도의 전후 렌더를 비교하고 두 파일을 다시 불러와 양면에서 각각 두 높이로 광선 501개씩을 쏘았다. 마지막 줄눈 중심에서 돌 끝까지 거리는 0.603 m에서 0.873 m로 늘었다. 뒷면은 그대로다. 폭이 다른 홍예 세 칸과 아래로 향한 용두석 세 개를 확인했다. 2006년 2월 20일 사진만으로 용두별 형태와 크기는 알 수 없다. 중심점과 방위, 높이를 확인하기 전까지 배치하지 않는다.
 
+### Two lower vault courses / 홍예 안쪽 두 단
+
+In the [20 February 2006 underside photograph](https://commons.wikimedia.org/wiki/File:홍교_홍예틀_홍예천장_내부_및_거꾸로_매달린_용두석.jpg), follow the joints down from the dragon stone. Immediately below the pale mortar lines, the ninth course has a broad center stone shifted to the right. The tenth returns toward the center. In the 945 px image the joints fall near X 410 and 600 at Y 550, then 368 and 546 at Y 600. Relative to the visible barrel width, the center stones occupy about 35 and 34 percent. Using the modeled 4 m barrel gives estimated widths of 1.41 and 1.37 m. The photograph does not identify the span or direction. Repeating this pattern on both sides of all three crowns is an approximation.
+
+[Before](boseong-beolgyo-honggyo-beds-before.jpg) and [after](boseong-beolgyo-honggyo-beds.jpg) look along Blender +X inside the middle vault from (-1, 0, 0.54) toward (3.2, 0, 1.61), with a 4.65 m orthographic frame. Scanning 951 positions at 4 mm intervals on each of 12 sections found three recessed joints per course before and two after. The [elevation](boseong-beolgyo-honggyo-elevation.jpg) retains the narrower left opening, high center and broad right arch of the [August 2015 photograph](https://www.hiks.or.kr/img/newsletter/newsletter146_img3.jpg). Rays confirmed all six opening edges and three estimated 0.47 m pendant drops. The last support is cropped in 2015. The [September 2009 oblique](https://www.heritage.go.kr/unisearch/images/treasure/1619057.jpg) alone cannot establish its projection, so it stays unchanged. Keep unplaced until the midpoint, grade and bearing are confirmed.
+
+2006년 2월 20일 하부 사진에서 용두석 아래 아홉째 단과 열째 단을 확인했다. 밝은 줄눈 바로 아래에서 가운데 돌이 오른쪽으로 치우쳤다가 다음 단에서 중앙으로 돌아온다. 두 단의 가운데 돌이 차지하는 비율은 약 35%와 34%다. 모형 안쪽 폭 4 m를 기준으로 폭을 1.41 m와 1.37 m로 추정했다. 촬영한 홍예와 방향을 알 수 없어 세 홍예 양쪽에 같은 배열을 적용한 것은 추정이다.
+
+같은 구도의 전후 렌더를 비교했다. 두 파일을 다시 불러와 단면 12곳에서 각각 4 mm 간격으로 951곳을 검사했다. 단마다 줄눈이 세 곳에서 두 곳으로 줄었다. 2015년 8월 사진처럼 왼쪽 홍예가 좁고 가운데가 높으며 오른쪽이 넓다. 개구부 양끝과 용두석 세 개의 추정 돌출 길이 0.47 m를 확인했다. 마지막 받침은 2015년 사진에서 잘려 2009년 9월 사진만으로 돌출 깊이를 판단하기 어려워 그대로 두었다. 중심점과 높이, 방위 확인 전까지 배치하지 않는다.
+
 ### Next revision / 다음 수정
 
-At [Jecheon Cheongpung Hanbyeongnu](jecheon-cheongpung-hanbyeongnu.md), compare the stair landing and first exposed stone support in the 18 October 2007 [wing approach](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3309-07.JPG) and [opposite oblique](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3311-07.JPG). Check offsets against the relocated plan on page 228 before adjusting the estimated stair spacing. Preserve 1,214,380 bytes, 23,265 triangles and one draw as ceilings.
+At [Jecheon Cheongpung Hanbyeongnu](jecheon-cheongpung-hanbyeongnu.md), compare the stair landing and first exposed stone support in the 18 October 2007 [wing approach](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3309-07.JPG) and [opposite oblique](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3311-07.JPG). Check the landing against the revised 1.73, 1.94 and 1.73 m bay estimates and the [relocated plan on page 228](https://portal.nrich.go.kr/file_link/newFolder/1046/Report/20250417175413736_00003.pdf#page=229) before adjusting the stair spacing. Preserve 1,214,380 bytes, 23,265 triangles and one draw as ceilings.
 
-다음은 제천 청풍 한벽루다. 2007년 10월 18일 양쪽 사선 사진에서 익랑 계단참과 첫 노출 받침돌을 대조한다. 계단 간격을 수정하기 전에 이전지 평면도 228쪽에서 위치를 확인한다. 1,214,380바이트, 삼각형 23,265개와 그리기 1회 이내로 유지한다.
+다음은 제천 청풍 한벽루다. 2007년 10월 18일 양쪽 사선 사진에서 익랑 계단참과 첫 노출 받침돌을 대조한다. 계단 간격을 수정하기 전에 이전지 평면도 228쪽과 수정된 칸 너비 추정값 1.73, 1.94, 1.73 m를 기준으로 계단참 위치를 확인한다. 1,214,380바이트, 삼각형 23,265개와 그리기 1회 이내로 유지한다.
