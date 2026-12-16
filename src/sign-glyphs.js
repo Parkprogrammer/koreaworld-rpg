@@ -2,11 +2,12 @@
 // - 청크마다 간판 캔버스(3072x1152 RGBA, 14MB)를 굽던 방식을 대체합니다.
 // - 글자 1개 = 64x64 R8 칸 1개. 처음 보는 글자만 그려서 넣고, 같은 글자는 서울 전역에서 재사용합니다.
 // - 4096x1024 R8(4MB)로 시작해 글자가 늘면 2048, 4096 줄로 키웁니다(서울 상가 상호 전체 약 1,700자).
-// - 칸 0은 흰색으로 채워 간판 판넬,레일 같은 단색 면도 같은 재질로 그립니다(청크당 Draw Call 1).
+// - 칸 0 중심의 흰색으로 판넬과 레일도 같은 재질로 그립니다(청크당 Draw Call 1).
 import * as THREE from './three-ns.js';
 import { DataTexture, RedFormat, UnsignedByteType, LinearMipmapLinearFilter } from 'three';
 
 export const GLYPH_CELL = 64;
+const INK = 50;
 const COLS = 64, W = COLS * GLYPH_CELL, MAX_ROWS = 64;
 const FONT_FAM = '"Noto Sans KR","Noto Sans CJK KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif';
 
@@ -15,14 +16,18 @@ let atlas = null;
 function makeAtlas() {
   let rows = 16, data = new Uint8Array(W * rows * GLYPH_CELL);
   const map = new Map(), adv = [1];
-  let next = 1, dirty = true, cv = null, g = null;
+  let next = 1, dirty = true, cv = null, g = null, sent = 0, queued = 0;
   const tex = new DataTexture(data, W, rows * GLYPH_CELL, RedFormat, UnsignedByteType);
+  // CPU view of the same bytes. Never bind it as a material texture.
+  const source = new DataTexture(data, W, rows * GLYPH_CELL, RedFormat, UnsignedByteType);
   tex.generateMipmaps = true;
   tex.minFilter = LinearMipmapLinearFilter;
   tex.magFilter = THREE.LinearFilter;
   tex.flipY = false;
   tex.anisotropy = 4;
-  for (let y = 0; y < GLYPH_CELL; y++) data.fill(255, y * W, y * W + GLYPH_CELL);
+  // Leave a gutter. The first letter abuts this slot and the white patch
+  // otherwise bleeds into it as a vertical line under multisampling.
+  for (let y = 16; y < 48; y++) data.fill(255, y * W + 16, y * W + 48);
 
   const ensureCanvas = () => {
     if (g !== null) return g;
@@ -38,8 +43,10 @@ function makeAtlas() {
     const nr = rows * 2, nd = new Uint8Array(W * nr * GLYPH_CELL);
     nd.set(data);
     rows = nr; data = nd;
-    tex.image = { data, width: W, height: rows * GLYPH_CELL };
+    tex.image = source.image = { data, width: W, height: rows * GLYPH_CELL };
+    sent = 0; queued = next;
     tex.dispose(); // 크기가 바뀌면 GPU 저장소를 새로 잡아야 합니다
+    tex.needsUpdate = true;
     if (sharedMat) sharedMat.userData.uSgVScale.value = MAX_ROWS / rows;
   };
 
@@ -50,9 +57,9 @@ function makeAtlas() {
     c.fillStyle = '#fff';
     c.textAlign = 'center';
     c.textBaseline = 'middle';
-    c.font = `700 50px ${FONT_FAM}`;
+    c.font = `700 ${INK}px ${FONT_FAM}`;
     c.fillText(ch, GLYPH_CELL / 2, GLYPH_CELL / 2 + 2);
-    const w = c.measureText?.(ch)?.width;
+    const m = c.measureText?.(ch);
     const img = c.getImageData?.(0, 0, GLYPH_CELL, GLYPH_CELL)?.data;
     if (img) {
       const ox = (slot % COLS) * GLYPH_CELL, oy = ((slot / COLS) | 0) * GLYPH_CELL;
@@ -62,14 +69,17 @@ function makeAtlas() {
       }
     }
     const isWide = ch.charCodeAt(0) > 0x2e80;
-    return w > 0 ? Math.min(1, Math.max(.22, (w + 3) / GLYPH_CELL)) : (isWide ? .86 : ch === ' ' ? .3 : .56);
+    // Pen units are the 50px type size. The quad includes both gutters.
+    // Respect the larger bearing, including overhanging Latin glyphs.
+    const w = Math.max(m?.width || 0, 2*(m?.actualBoundingBoxLeft || 0), 2*(m?.actualBoundingBoxRight || 0));
+    return w > 0 ? Math.min(1.28, Math.max(.22, (w+2)/INK)) : (isWide ? .98 : .56);
   }
 
   return {
     texture: tex,
     get rows() { return rows; },
     get count() { return next; },
-    // 글자 칸 번호(slot)와 진행폭(칸 단위)을 돌려줍니다
+    // 글자 칸 번호(slot)와 진행폭(글자 크기 단위)을 돌려줍니다
     glyph(ch) {
       if (typeof ch !== 'string' || !ch || /^[\u0000-\u001f\u007f]$/.test(ch)) return 0;
       let s = map.get(ch);
@@ -92,7 +102,29 @@ function makeAtlas() {
     // 칸 0(흰색) 중앙 UV
     solidUv(out) { out[0] = 32 / W; out[1] = 32 / (MAX_ROWS * GLYPH_CELL); return out; },
     get vScale() { return MAX_ROWS / rows; },
-    flush() { if (dirty) { tex.needsUpdate = true; dirty = false; return true; } return false; },
+    flush() {
+      if (!dirty) return false;
+      dirty = false;
+      queued = next;
+      if (!sent) tex.needsUpdate = true;
+      return true;
+    },
+    upload(renderer) {
+      if (queued <= sent) return;
+      // Three updateRanges assumes RGBA. Copy just the rectangular strip
+      // added since the last visible frame, using the R8 row stride.
+      const row = Math.floor(sent / COLS), last = Math.floor((queued-1) / COLS);
+      const min = new THREE.Vector2(row === last ? sent % COLS * GLYPH_CELL : 0, row * GLYPH_CELL);
+      const max = new THREE.Vector2(row === last ? min.x + (queued-sent)*GLYPH_CELL : W, (last+1)*GLYPH_CELL);
+      if (!sent) tex.source.dataReady = false;
+      try {
+        renderer.copyTextureToTexture(source, tex, { min, max }, min);
+        sent = queued;
+      } finally {
+        // A lost context must be able to restore every earlier glyph.
+        tex.source.dataReady = true;
+      }
+    },
     dispose() {
       tex.dispose();
       map.clear();
@@ -142,11 +174,24 @@ export function getSignMaterial(em = .08) {
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', SG_FRAG[0])
       .replace('#include <map_fragment>', SG_FRAG[1])
+      .replace('#include <alphatest_fragment>', '#ifdef ALPHA_TO_COVERAGE\ndiffuseColor.a=smoothstep(.085,.865,diffuseColor.a);if(diffuseColor.a==0.)discard;\n#else\n#include <alphatest_fragment>\n#endif')
       .replace('#include <emissivemap_fragment>', SG_FRAG[2]);
   };
-  mat.customProgramCacheKey = () => 'sgGlyph3';
+  mat.customProgramCacheKey = () => 'sgGlyph4';
+  // A road legend can be the only sign in view. Flush on this material
+  // so these signs never depend on a shop mesh being on screen.
+  mat.onBeforeRender = tickSignTime;
   mat.userData.shared = true;
   return sharedMat = mat;
 }
-// 간판 메시 onBeforeRender: 공용 시간 uniform 갱신(프레임마다 몇 번 불려도 같은 값)
-export const tickSignTime = () => { if (sharedMat) sharedMat.userData.uSgT.value = performance.now() * .001; };
+// 간판 재질 onBeforeRender: 공용 시간 uniform 갱신
+export const tickSignTime = r => {
+  if (!sharedMat) return;
+  const u = sharedMat.userData;
+  if (!u.started) {
+    sharedMat.alphaToCoverage = !!r.getContextAttributes()?.antialias;
+    u.started = true;
+  }
+  atlas.upload(r);
+  u.uSgT.value = performance.now() * .001;
+};

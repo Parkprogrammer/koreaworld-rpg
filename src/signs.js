@@ -4,7 +4,7 @@
 // - Zero-Float: 1층 shop 외벽 또는 건물(blds) 외벽에 100% 밀착 (back -0.02m, front +0.16m, 20정점/30인덱스)
 // - 공용 재사용 API: createChannelSign(spec) 으로 어디든 1회 호출로 입체 채널 간판 부착 가능
 import * as THREE from './three-ns.js';
-import { getSignAtlas, getSignMaterial, tickSignTime } from './sign-glyphs.js';
+import { getSignAtlas, getSignMaterial } from './sign-glyphs.js';
 import { dropCpu } from './zero-hitch.js';
 
 const { min: Mmin, max: Mmax, floor: Mfl, round: Mrd, abs: Mabs } = Math, Mhy = (a, b) => Math.sqrt(a * a + b * b); // Math.hypot는 V8에서 느려 간판 배치 핫 루프에 맞지 않음
@@ -281,16 +281,26 @@ export function planChunkSigns(shops, ctx) {
 
 // Keep the geometric search outside the frame-sliced generator. Most
 // walls in a grid bucket are beyond reach and need no square root or sort.
-function scoreFaces(candidates, sx, sz, yaw, owner) {
+function scoreFaces(candidates, sx, sz, yaw, owner, cap = Infinity) {
   const dx = Math.sin(yaw), dz = Math.cos(yaw), scores = [];
   if (candidates) for (const f of candidates) {
     const u = sx - f[0], v = sz - f[1], t = clamp(u * f[8] + v * f[9], 0, f[10]);
     const x = u - f[8] * t, z = v - f[9] * t, d2 = x * x + z * z;
     // Prefer a wall of the building containing the shop by one storefront
     // width, so the opposite side of a narrow alley cannot win on yaw alone.
-    if (d2 <= 256) scores.push([Math.sqrt(d2) - (owner === f[11] ? 4.5 : 0) - f[12] * 2.5 - (f[6] * dx + f[7] * dz) * 1.8, f, t]);
+    if (d2 > 256) continue;
+    // Normal placement tries at most seven walls. Keep the same stable
+    // order at ties. Plaques and photographed facades need all candidates.
+    const d = Math.sqrt(d2) - (owner === f[11] ? 4.5 : 0) - f[12]*2.5 - (f[6]*dx + f[7]*dz)*1.8;
+    let i = scores.length;
+    if (i === cap) {
+      i--;
+      if (d >= scores[i][0]) continue;
+    }
+    while (i && d < scores[i-1][0]) { scores[i] = scores[i-1]; i--; }
+    scores[i] = [d, f, t];
   }
-  return scores.sort((a, b) => a[0] - b[0]);
+  return scores;
 }
 
 // Search a 4 m cell once, preserving the input order for equal-distance faces.
@@ -402,6 +412,7 @@ export function* planSignsGen(shops, ctx) {
   const posA = ctx.shop?.pos || ctx.shop?.attributes?.position?.array, nrmA = ctx.shop?.norm || ctx.shop?.attributes?.normal?.array;
   if (posA && nrmA) {
     for (let v = 0, vc = (posA.length / 3) | 0; v + 3 < vc; v += 4) {
+      if (!(v & 255)) yield;
       const a = v * 3, ax = posA[a], y0 = posA[a + 1], az = posA[a + 2], bx = posA[a + 3], bz = posA[a + 5], st = posA[(v + 3) * 3 + 1], nl = Mhy(nrmA[a], nrmA[a + 2]);
       if (Mhy(bx - ax, bz - az) < 2.6 || nl < .5 || st - y0 < 1.8) continue;
       const nx = nrmA[a] / nl, nz = nrmA[a + 2] / nl, mx = (ax + bx) * .5, mz = (az + bz) * .5;
@@ -492,12 +503,13 @@ export function* planSignsGen(shops, ctx) {
     const key = (Mrd(sx * 10) * 65536 + Mrd(sz * 10)) * 1024 + yawInt;
     const entry = scoredC.get(key);
     let scored;
-    if (entry && entry.x === sx && entry.z === sz && entry.yaw === yawInt) scored = entry.faces;
+    if (entry && entry.x === sx && entry.z === sz && entry.yaw === yawInt &&
+        (cat !== 6 || entry.full)) scored = entry.faces;
     else {
       const owner = hitB(sx, sz);
       scored = scoreFaces(fGrid.get((sx >> 5) * 65536 + (sz >> 5)), sx, sz, yawInt * .01,
-        owner && !hitB(sx, sz, owner) ? owner : null);
-      scoredC.set(key, { x: sx, z: sz, yaw: yawInt, faces: scored });
+        owner && !hitB(sx, sz, owner) ? owner : null, cat === 6 ? Infinity : 7);
+      scoredC.set(key, { x: sx, z: sz, yaw: yawInt, faces: scored, full: cat === 6 });
     }
     if (!scored.length) continue;
     // 업종 6 = 건물 이름(Overture): 꼭대기가 아니라 1층 출입구 위 작은 금속 명판으로(벽 간판 다음에 배치)
@@ -506,17 +518,18 @@ export function* planSignsGen(shops, ctx) {
     let sl = 0;
     // Keep one extra fallback face for tenants displaced by the host preference.
     for (let k = 0; k < Mmin(7, scored.length) && !sl; k++) sl = tryPlace(scored[k][1], scored[k][2], hwR, .76, 1, .3) || (k < 2 && scored[k][1][12] && tryPlace(scored[k][1], scored[k][2], hwR, .72, 2, .3));
-    if (sl ||= tryPlace(scored[0][1], scored[0][2], hwR, .72, 2, .3) || tryPlace(scored[0][1], scored[0][2], hwR, .70, 3, .3)) {
-      placed.push([...sl, cat, name, 1]);
+    if (sl ||= !scored[0][1][12] && tryPlace(scored[0][1], scored[0][2], hwR, .72, 2, .3) || tryPlace(scored[0][1], scored[0][2], hwR, .70, 3, .3)) {
+      sl.push(cat, name, 1);
+      placed.push(sl);
       if (uv && sl[6] === 1 && sl[0][12]) packed = putRoom(packed, posA.length, uv, sl[0], sl[1], cat, name);
     }
   }
 
   if (packed) ctx.rooms(packed);
-  return addSecondarySigns(placed, plq, pip, hitB, maxN, fixed);
+  return yield* addSecondarySigns(placed, plq, pip, hitB, maxN, fixed);
 }
 
-function addSecondarySigns(placed, plq, pip, hitB, maxN, fixed) {
+function* addSecondarySigns(placed, plq, pip, hitB, maxN, fixed) {
   // 3.5) 건물 명판(fl 7): 1층 출입구 위 높이(바닥 +2.3m)에 작게. 상가 없는 벽 우선, 같은 벽 1층 간판과 겹치지 않게
   const extra = [];
   for (const [sc, name] of plq) {
@@ -539,6 +552,7 @@ function addSecondarySigns(placed, plq, pip, hitB, maxN, fixed) {
   const vMax = Mmin((placed.length * .4) | 0, (maxN * .22) | 0);
   // No inferred vertical or rooftop copies for known placements.
   for (let i = fixed, e0 = extra.length; i < placed.length && extra.length - e0 < vMax; i++) {
+    if (!(i & 63)) yield;
     const [f, t, hw, , , yT, fl, cat, name] = placed[i], n = [...name].length;
     if (n < 2 || n > 7 || /[A-Za-z0-9]{3}| /.test(name) || (hashStr(name) & 3) === 3) continue;
     const L = f[10], vh = n * .44 + .3, y0 = (fl >= 2 ? yT : f[3]) + .45, y1 = y0 + vh, vs = f[16] || (f[16] = []), vc = f[17] || (f[17] = []);
@@ -565,6 +579,7 @@ function addSecondarySigns(placed, plq, pip, hitB, maxN, fixed) {
   // 5) 고층 외벽 꼭대기 간판(fl 6): 6층 이상 건물에 실제로 입주한 병원,호텔,은행,백화점 등 입주 상호만 (건물명은 1층 명판), 건물당 1개
   const topB = new Set();
   for (let i = fixed, e0 = extra.length; i < placed.length && extra.length - e0 < (maxN * .25) | 0; i++) {
+    if (!(i & 127)) yield;
     const [f, , , , , , , cat, name] = placed[i], n = [...name].length;
     if (topB.has(f[11]) || n < 2 || n > 10 || f[5] - f[2] < 17 || !TOP_RE.test(name)) continue;
     const L = f[10], h = clamp((f[5] - f[2]) * .06, 1.2, 3.2), hw = Mmin(n * h * .42 + .5, L * .45, L * .5 - .35), yT = f[5] - .5;
@@ -641,16 +656,16 @@ function signStyle(it) {
   return { style, bg, face, lt, accent: rx ? '#12b886' : cat ? '#7aa2c8' : '#d4a359', aspect: (hw * 2) / Mmax(.3, yT - yB) };
 }
 
-export function countSignVerts(items, atlas) {
+export function countSignVerts(items) {
   let v = 0, i = 0;
   for (const it of items) {
-    const n = [...it[8]].filter(ch => ch !== ' ').length;
-    if (it[6] === 5) { v += 24 + n * 8; i += 36 + n * 12; if (atlas) for (const ch of it[8]) atlas.glyph(ch); continue; }
+    let n = 0;
+    for (const ch of it[8]) if (ch !== ' ') n++;
+    if (it[6] === 5) { v += 24 + n * 8; i += 36 + n * 12; continue; }
     const { style } = signStyle(it);
-    if (style === 'win') { v += 4 + n * 4; i += 6 + n * 6; if (atlas) for (const ch of it[8]) atlas.glyph(ch); continue; }
+    if (style === 'win') { v += 4 + n * 4; i += 6 + n * 6; continue; }
     const quads = (style === 'bar' ? 2 : 6) + n * 3 + (pharmacy(it[7], it[8]) ? 2 : 0);
     v += quads * 4; i += quads * 6;
-    if (atlas) for (const ch of it[8]) atlas.glyph(ch);
   }
   return [v, i];
 }
@@ -658,9 +673,8 @@ export function countSignVerts(items, atlas) {
 // 사각형 1장(벽 법선 방향 평면): 중심(cx,cz), 오른쪽 r, 수평 오프셋 x0..x1, 높이 y0..y1, 깊이 d
 function quad(B, cx, cz, nx, nz, d, x0, x1, y0, y1, u, col, em) {
   const rx = nz, rz = -nx, bx = cx + nx * d, bz = cz + nz * d, v = B.v, p = v * 3, t = v * 2;
-  const P = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
   for (let k = 0; k < 4; k++) {
-    const q = p + k * 3, [a, y] = P[k];
+    const q = p + k * 3, a = k === 1 || k === 2 ? x1 : x0, y = k < 2 ? y0 : y1;
     B.pos[q] = bx + rx * a; B.pos[q + 1] = y; B.pos[q + 2] = bz + rz * a;
     B.norm[q] = nx; B.norm[q + 1] = 0; B.norm[q + 2] = nz;
     B.col[q] = col[0]; B.col[q + 1] = col[1]; B.col[q + 2] = col[2];
@@ -712,7 +726,9 @@ function bakeVertical(B, it, atlas) {
   const g = Mmin(.4, (vh - .3) / chars.length), q = g / .78;
   for (const [sx, sz, d] of [[tx, tz, th * .5 + .004], [-tx, -tz, th * .5 + .004]]) {
     for (let k = 0; k < chars.length; k++) {
+      if (chars[k] === ' ') continue;
       const s = atlas.glyph(chars[k]), yc = yT - .15 - g * (k + .5);
+      if (!s) continue;
       atlas.uv(s, _uv);
       quad(B, cx, cz, sx, sz, d, -q * .5, q * .5, yc - q * .5, yc + q * .5, _uv, faceC, NEON.test(name) ? 2 : 1);
     }
@@ -733,7 +749,7 @@ function bakeWindow(B, it, atlas, S) {
   for (let k = 0; k < chars.length; k++) {
     const sl = slots[k], a = atlas.adv(sl), c = pen + a * lh * .5;
     pen += a * lh;
-    if (chars[k] === ' ') continue;
+    if (!sl || chars[k] === ' ') continue;
     atlas.uv(sl, _uv);
     quad(B, cx, cz, nx, nz, .022, c - q * .5, c + q * .5, yB + h * .55 - q * .5, yB + h * .55 + q * .5, _uv, faceC, 1);
   }
@@ -741,8 +757,8 @@ function bakeWindow(B, it, atlas, S) {
 
 export function bakeGlyphSign(B, it, atlas) {
   if (it[6] === 5) return bakeVertical(B, it, atlas);
-  { const S0 = signStyle(it); if (S0.style === 'win') return bakeWindow(B, it, atlas, S0); }
   const [f, t, hw, , yB, yT, , cat, name] = it, S = signStyle(it), nx = f[6], nz = f[7];
+  if (S.style === 'win') return bakeWindow(B, it, atlas, S);
   const cx = f[0] + f[8] * t, cz = f[1] + f[9] * t, h = yT - yB, ym = (yB + yT) * .5;
   atlas.solidUv(_su);
   const bar = S.style === 'bar', halo = S.style === 'halo';
@@ -781,7 +797,7 @@ export function bakeGlyphSign(B, it, atlas) {
   for (let k = 0; k < chars.length; k++) {
     const s = slots[k], a = atlas.adv(s), cxk = pen + a * lw * .5;
     pen += a * lw;
-    if (chars[k] === ' ') continue;
+    if (!s || chars[k] === ' ') continue;
     atlas.uv(s, _uv);
     const qx0 = cxk - q * sx * .5, qx1 = cxk + q * sx * .5, qy0 = ym - q * .5 + (bar ? 0 : h * .04), qy1 = qy0 + q;
     quad(B, cx, cz, nx, nz, layers[0], qx0, qx1, qy0, qy1, _uv, faceC, em);
@@ -799,7 +815,26 @@ function makeBuf(nv, ni) {
   return B;
 }
 
-function finishGeo(B) {
+// Fold each batch into the bounds. Scanning a downtown tile twice in
+// computeBoundingSphere at the end used to undo the frame slicing.
+function includeBatch(box, pos, start, end) {
+  const { min, max } = box;
+  for (let i = start; i < end; i += 3) {
+    const x = pos[i], y = pos[i+1], z = pos[i+2];
+    min.x = Math.min(min.x, x); min.y = Math.min(min.y, y); min.z = Math.min(min.z, z);
+    max.x = Math.max(max.x, x); max.y = Math.max(max.y, y); max.z = Math.max(max.z, z);
+  }
+}
+
+function radiusBatch(c, pos, start, end, r2) {
+  for (let i = start; i < end; i += 3) {
+    const x = pos[i]-c.x, y = pos[i+1]-c.y, z = pos[i+2]-c.z;
+    r2 = Math.max(r2, x*x + y*y + z*z);
+  }
+  return r2;
+}
+
+function finishGeo(B, sphere) {
   const geo = new THREE.BufferGeometry();
   const sub = (a, n) => a.length === n ? a : a.subarray(0, n);
   geo.setAttribute('position', new THREE.BufferAttribute(sub(B.pos, B.v * 3), 3));
@@ -808,7 +843,7 @@ function finishGeo(B) {
   geo.setAttribute('color', new THREE.BufferAttribute(sub(B.col, B.v * 3), 3));
   geo.setAttribute('aSgEm', new THREE.BufferAttribute(sub(B.em, B.v), 1));
   geo.setIndex(new THREE.BufferAttribute(sub(B.idx, B.i), 1));
-  geo.computeBoundingSphere();
+  geo.boundingSphere = sphere;
   // 간판 메시는 올린 뒤 다시 읽지 않으므로 GPU에 올라가면 CPU 사본(미리 크게 잡은 버퍼 포함)을 놓는다
   return dropCpu(geo, 1);
 }
@@ -817,6 +852,9 @@ export function createSignChunkTask(shops, heightAt, em = .08, ctx = null) {
   if (!ctx?.blds?.length || !ctx?.pip) return null;
   let items = null, gen = null, n = 0, B = null, cursor = 0, mesh = null, disposed = false;
   const atlas = getSignAtlas();
+  const signNames = [], signInfo = [], rects = [], spots = [];
+  const bounds = new THREE.Box3(), sphere = new THREE.Sphere();
+  let scanned = 0, radius2 = 0;
   return {
     get total() { return n; },
     get done() { return !!mesh || disposed; },
@@ -833,28 +871,47 @@ export function createSignChunkTask(shops, heightAt, em = .08, ctx = null) {
         if (performance.now() >= deadlineMs) return null;
       }
       if (!B) {
-        const [nv, ni] = countSignVerts(items, atlas);
+        // Rasterise glyphs only while baking individual signs. A cold
+        // district may introduce hundreds of letters in this one task.
+        const [nv, ni] = countSignVerts(items);
         B = makeBuf(nv, ni);
         if (performance.now() >= deadlineMs) return null;
       }
+      const begin = B.v * 3;
       let drawn = 0;
       while (cursor < n && drawn < maxPerStep * 8) {
         if (drawn > 0 && performance.now() >= deadlineMs) break;
-        bakeGlyphSign(B, items[cursor], atlas);
+        const it = items[cursor];
+        bakeGlyphSign(B, it, atlas);
+        // Record the shop front while it is in hand. A second pass of
+        // map/filter/flatMap here used to finish all 1,500 in one frame.
+        const [f, t, hw, , yB, yT, floor, cat, name] = it;
+        signNames.push(name);
+        if (floor !== 5) {
+          const x = f[0] + f[8]*t, z = f[1] + f[9]*t;
+          rects.push(x, z, yB, yT, hw, f[6], f[7]);
+          if (floor < 5) signInfo.push([x, z, yB, name, cat, f[6], f[7], floor]);
+          if (floor <= 2) spots.push(x, z, hw);
+        }
         cursor++; drawn++;
       }
+      if (drawn) {
+        includeBatch(bounds, B.pos, begin, B.v * 3);
+        if (performance.now() >= deadlineMs) return null;
+      }
       if (cursor >= n && !mesh) {
+        if (!scanned) bounds.getCenter(sphere.center);
+        while (scanned < B.v * 3) {
+          const end = Math.min(scanned + 8192 * 3, B.v * 3);
+          radius2 = radiusBatch(sphere.center, B.pos, scanned, end, radius2);
+          scanned = end;
+          if (performance.now() >= deadlineMs) return null;
+        }
+        sphere.radius = Math.sqrt(radius2);
         atlas.flush();
         const mat = getSignMaterial(typeof getEm === 'function' ? getEm() : em);
-        mesh = new THREE.Mesh(finishGeo(B), mat);
-        mesh.userData.isSign = true;
-        mesh.onBeforeRender = tickSignTime;
-        mesh.userData.signCount = n;
-        mesh.userData.signNames = items.map(it => it[8]);
-        // 1~2층 간판 자리(가운데 x,z, 반폭): 입면 소품(빌라 현관 등, 추정)이 실제 상호 간판을 가리지 않게 rooftop-props가 피해 갑니다
-        mesh.userData.signInfo = items.filter(it => it[6] < 5).map(([f, t, , , yB, , , cat, name]) => [f[0] + f[8] * t, f[1] + f[9] * t, yB, name, cat, f[6], f[7]]);
-        mesh.userData.rects = items.filter(it => it[6] !== 5).flatMap(([f, t, hw, , yB, yT]) => [f[0] + f[8] * t, f[1] + f[9] * t, yB, yT, hw, f[6], f[7]]);
-        mesh.userData.spots = items.filter(it => it[6] <= 2).flatMap(([f, t, hw]) => [f[0] + f[8] * t, f[1] + f[9] * t, hw]);
+        mesh = new THREE.Mesh(finishGeo(B, sphere), mat);
+        Object.assign(mesh.userData, { isSign: true, signCount: n, signNames, signInfo, rects, spots });
         mesh.castShadow = mesh.receiveShadow = false;
         B = null;
         return mesh;
