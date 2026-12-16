@@ -29256,17 +29256,17 @@
     {
       "path": "models/heroes/youngpoong-jonggak.glb",
       "watermarkId": "models/heroes/youngpoong-jonggak.glb",
-      "sha256": "5aa7ef508546684f411147e2b308a8a90ea131e2bdfceb6e0553bcb2d48958db",
-      "bytes": 108324,
+      "sha256": "bbfb38082f9efd54dac66b5ddfb1072a4d0919699ddbebe7ad9fdce1a642e261",
+      "bytes": 144180,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 690,
-      "matchedBits": 690,
+      "geomBits": 731,
+      "matchedBits": 731,
       "matchRate": 1,
-      "zScore": 26.2679,
-      "tris": 2792,
+      "zScore": 27.037,
+      "tris": 3080,
       "quantTransforms": [
         {
           "s": [
