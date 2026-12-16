@@ -45,14 +45,14 @@ def mesh(group, color, vertices, faces, variation=0, smooth=False):
     colors.extend([(tuple(channel * multiplier for channel in PALETTE[color]) + (1,))] * len(faces))
 
 
-def box(group, color, center, size, variation=0):
+def box(group, color, center, size, variation=0, *, buried_ends=False):
     x, y, z = center
     a, b, c = (value / 2 for value in size)
     points = [(x + sx*a, y + sy*b, z + sz*c) for sz in (-1, 1)
               for sx, sy in [(-1, -1), (1, -1), (1, 1), (-1, 1)]]
     faces = [(3, 2, 1, 0), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5),
              (2, 3, 7, 6), (3, 0, 4, 7)]
-    mesh(group, color, points, faces, variation)
+    mesh(group, color, points, faces[2:] if buried_ends else faces, variation)
 
 
 def ring_faces(sides, rings):
@@ -154,21 +154,40 @@ def rail(group, start, end, level, intervals=None):
              [(level+0.44, 0.055, 0.055), (level+0.56, 0.079, 0.079)], 6)
 
 
-def bracket(group, x, y, z, side, axis, tiers):
+def bracket(group, x, y, z, side, axis, tiers, *, shared_cap=False):
     """Two projecting arms on the main posts, one on the wing posts."""
-    box(group, "ochre", (x, y, z-0.025), (0.42, 0.42, 0.11))
+    wing = tiers == 1
+    if shared_cap:
+        # The perpendicular assembly already supplied the corner capital.
+        random.random()  # Keep the existing timber and tile variation.
+    else:
+        width = 0.30 if wing else 0.42
+        box(group, "wood" if wing else "ochre", (x, y, z-0.025), (width, width, 0.11))
     for tier in range(tiers):
-        reach = 0.48 + tier*0.21
+        reach = 0.42 if wing else 0.48 + tier*0.21
         height = z + 0.13 + tier*0.16
-        profile = [(-0.18, height-0.095), (0.18, height-0.095),
+        inner = -0.12 if wing else -0.18
+        profile = [(inner, height-(0.07 if wing else 0.095)), (0.18, height-0.095),
                    (reach-0.10, height+0.015), (reach, height+0.14),
-                   (reach-0.20, height+0.12), (-0.18, height+0.08)]
+                   (reach-0.20, height+0.12), (inner, height+0.08)]
         vertices = []
-        for cross in (-0.12, 0.12):
+        half = 0.08 if wing else 0.12
+        for cross in (-half, half):
             for outward, up in profile:
                 delta = outward*side
                 vertices.append((x+cross, y+delta, up) if axis == 1 else (x+delta, y+cross, up))
-        mesh(group, "jade", vertices, ring_faces(6, 2))
+        faces = ring_faces(6, 2)
+        if wing:
+            # Seat the inner cut inside the long beam and omit that hidden face.
+            del faces[6]
+        mesh(group, "jade", vertices, faces)
+        if wing:
+            # One tie and one ridge support per pair of posts.
+            if side < 0:
+                box(group, "trim", (x, 0, 3.815), (0.21, 3.02, 0.20))
+            else:
+                box(group, "jade", (x, 0, 4.42), (0.20, 0.22, 1.04), buried_ends=True)
+            continue
         dx, dy = (0, side*(reach-0.21)) if axis == 1 else (side*(reach-0.21), 0)
         box(group, "ochre", (x+dx, y+dy, height+0.10), (0.25, 0.25, 0.043))
 
@@ -372,7 +391,8 @@ def build_main():
             if y in (ys[0], ys[-1]):
                 bracket("main-double-brackets", x, y, 4.54, -1 if y < 0 else 1, 1, 2)
             if x in (xs[0], xs[-1]):
-                bracket("main-double-brackets", x, y, 4.54, -1 if x < 0 else 1, 0, 2)
+                bracket("main-double-brackets", x, y, 4.54, -1 if x < 0 else 1, 0, 2,
+                        shared_cap=y in (ys[0], ys[-1]))
     for y in (ys[0], ys[-1]):
         box("main-frame", "jade", (0, y, 4.78), (11.68, 0.35, 0.40))
         box("main-frame", "wood", (0, y, 5.02), (12.18, 0.36, 0.15))
@@ -493,6 +513,13 @@ def build_wing():
     for y in (-1.08, 1.08):
         box("wing-frame", "jade", (-8.87, y, 3.73), (6.79, 0.27, 0.31))
         box("wing-frame", "wood", (-8.87, y, 3.93), (6.79, 0.32, 0.15))
+
+    # The stair-end view shows squared projecting timbers under the eaves.
+    state = random.getstate()
+    for y in (-1.43, 1.43):
+        box("wing-frame", "jade", (-9.04, y, 3.74), (6.80, 0.18, 0.14))
+    box("wing-frame", "trim", (-9.04, 0, 5.00), (6.80, 0.23, 0.19))
+    random.setstate(state)
 
     def slope(u, t, side):
         x = -9.05+3.72*u

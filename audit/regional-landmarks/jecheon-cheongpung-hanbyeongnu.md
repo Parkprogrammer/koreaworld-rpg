@@ -153,3 +153,19 @@ On Blender reimport, 32 upward rays from 0.24 m checked the seats just inside al
 At [Namwon Gwanghallu](namwon-gwanghallu.md), check whether the rear rail beside the stair carries the pierced boards seen on the pond side. Compare the [November 2020 rear elevation A-07](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883604717379&type=T) with a dated north approach before changing the pattern. Verify bearing separately. Retain the current 1,087,496 bytes, 30,809 triangles and one draw as ceilings.
 
 다음은 남원 광한루 뒤쪽 계단 옆 난간이다. 2020년 11월 배면도 A-07과 촬영일이 확인된 북쪽 사진에서 연못 쪽과 같은 투각 판이 보이는지 확인한 뒤 수정한다. 방위는 별도로 검증한다. 1,087,496바이트, 삼각형 30,809개, 드로 콜 1회 이내로 유지한다.
+
+## Stair wing roof framing / 익랑 지붕 가구
+
+The [KHS record](https://digital.khs.go.kr/heri/heriDetail.do?ctptNo=1123305280000&ctptUid=13898859670490200399) distinguishes the five-purlin main roof from the three-purlin wing. The [April 2024 survey](https://portal.nrich.go.kr/file_link/newFolder/1046/Report/20250417175413736_00003.pdf#page=229), printed pages 228 and 230, locates four pairs of wing posts at the relocated complex and shows the open stair end. In the 18 October 2007 [stair oblique](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3311-07.JPG), a green tie crosses the opening above the entrance. The short wing arms look narrower than the posts. In the [front oblique](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3309-07.JPG), the paired main arms reach farther at the corners. Foreshortening prevents a precise measurement.
+
+[Before](jecheon-cheongpung-hanbyeongnu-ties-before.jpg) and [after](jecheon-cheongpung-hanbyeongnu-ties-after.jpg) look from Blender XYZ (-16, -6, 2.25) toward (-11.48, -0.36, 3.79) at 57 mm. The empty gap now has a tie. The single arms went from a full 0.24 m post width to 0.16 m across, with reach from the axis reduced from two post widths to 1.75 (0.42 m). Main reaches remain 0.48 and 0.69 m. All sections, repeated 3.02 m ties, central supports and timber joints are estimates. The [front](jecheon-cheongpung-hanbyeongnu-ties-front.jpg) and [wing approach](jecheon-cheongpung-hanbyeongnu-ties-wing.jpg) retain the raised four-bay facade, paired arms, swept main ridge and three-bay stair connection.
+
+On reimport, 12 upward rays hit the ties at 3.715 m. Eight lateral rays checked the center supports and 16 checked both cheeks of the eight arms. Nine upward rays checked the side and ridge timbers at 3.67 and 4.905 m. The GLB uses 1,286,432 bytes, 24,396 triangles, one draw and no images. Shared corner capitals and buried faces account for the savings. The map point remains provisional pending plinth, grade and bearing checks.
+
+국가유산청은 본루를 5량, 익랑을 3량으로 기록한다. 2024년 조사 보고서 228쪽과 230쪽에서 이건한 한벽루의 익랑 기둥 네 쌍과 입구를 확인했다. 2007년 10월 18일 사선 사진에서 입구 두 기둥 위를 잇는 보가 보여 모형에 추가했다. 익랑 공포 폭 0.16 m, 기둥 중심에서 끝까지 0.42 m, 보 길이 3.02 m와 안쪽 가구의 반복은 추정이다. 같은 구도의 전후 화면과 정면, 익랑 쪽에서 본루 네 칸과 높인 마루, 공포와 지붕선, 익랑 세 칸의 연결을 대조했다. 다시 불러온 모형에서 광선 검사 45건을 통과했다. 중심과 지면 높이, 방위를 확인할 때까지 배치하지 않는다.
+
+### Next revision / 다음 수정
+
+At [Namwon Gwanghallu](namwon-gwanghallu.md), compare the east wing roof junction and eave step in the [November 2020 east elevation A-09](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883635717381&type=T) and [2015 pond view](https://www.heritage.go.kr/unisearch/images/treasure/2021051117363802.jpg). Check the exposed roof overlap before editing and verify bearing separately. Keep within 1,076,092 bytes, 30,666 triangles and one draw.
+
+다음은 남원 광한루 동쪽 익랑 지붕이다. 2020년 11월 우측면도 A-09와 2015년 연못 쪽 사진에서 처마 단차와 지붕이 겹치는 부분을 확인한 뒤 수정한다. 방위는 따로 검증한다. 1,076,092바이트, 삼각형 30,666개, 드로 콜 1회 이내로 유지한다.
