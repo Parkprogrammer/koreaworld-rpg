@@ -174,6 +174,50 @@ console.log('[PASS] shared avatar profiles', citizens.length, 'citizens,', faces
 }
 
 
+// A full phone restaurant including staff. Turning around must reuse the
+// same skeletons, with no seat-height changes while waiting for clothes.
+{
+  const room = new THREE.Scene(), world = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(80, 1, .1, 60);
+  camera.position.y = 1;
+  camera.updateMatrixWorld();
+  const book = new Map(Object.keys(ARCH).map(k => [k,{h:1.68}]));
+  const built = [], seen = new Set();
+  globalThis.__game = {avatar:{async makeDouble(profile,{deferFace,batchOutfit:batch}) {
+    assert.ok(deferFace);
+    assert.equal(batch,batchOutfit);
+    built.push(profile);
+    return {obj:new THREE.Group(),step(dt,v,cl,a){seen.add(a.npc.uuid);},dispose(){}};
+  }}};
+  const all = citizens.slice(0,11).map((npc,i) => {
+    const q = {npc,guestScene:room,guestLayer:5,mode:i<8?'sit':'stand',duty:i<8?null:'staff',
+      seatHeight:i % 2 ? .455 : .47,x:i/10,y:0,z:i===0?13:-5,yaw:0,p:i/11};
+    const a = stepGuest(q,book,.04), phase = a.phase;
+    if (a.sit) for (let j=0;j<90;j++) {
+      q.lean=.08*(1+Math.sin(j*.15));
+      assert.equal(stepGuest(q,book,.05).phase,phase);
+    }
+    return a;
+  });
+  const pool=createNearAvatars({scene:world,THREE,slots:book,camera,low:true});
+  const frame=()=>pool.step(.016,all,0,0);
+  for(let i=0;i<=all.length;i++){ frame(); await Promise.resolve(); }
+  assert.equal(pool.count,11);
+  assert.ok(all.every(a=>a._av));
+  assert.equal(seen.size,10);
+  camera.rotation.y=Math.PI;
+  camera.updateMatrixWorld();
+  frame();
+  assert.equal(seen.size,11);
+  assert.equal(built.length,11);
+  assert.ok(room.children.every(o=>o.layers.isEnabled(5)));
+  pool.hideAll();
+  assert.equal(room.children.length,0);
+  assert.ok(all.every(a=>!a._av));
+  pool.dispose();
+  assert.equal(world.children.length,0);
+}
+
 // Enter a shop, attach a phone while a guest, and return through the same cache.
 // Use the actual nine body baselines rather than assuming a 1.68 m template.
 {

@@ -1506,14 +1506,14 @@ export function createNpcManager(
     low ||= !!guests[0]?.guestLow;
     if (!pos) nearAv?.hideAll();
     else if (nearAv) nearAv.step(dt, list, pos.x, pos.z, open && sel?.uuid, low, speaker);
-    else if (!nearP && !globalThis.__koopNoNearAv) nearP = import('./npc-avatars.js').then(m => { if (!disposed) nearAv = m.createNearAvatars({ scene, low, THREE, slots }); }).catch(() => {});
+    else if (!nearP && !globalThis.__koopNoNearAv) nearP = import('./npc-avatars.js').then(m => { if (!disposed) nearAv = m.createNearAvatars({ scene, low, THREE, slots, camera }); }).catch(() => {});
 
     // 아직 조립 중이거나 먼 손님만 인스턴스로 보낸다. 근접 인물의 빈 삼각형을 그리지 않는다.
     for (let i = n; i < list.length; i++) {
       const a = list[i], slot = a.sl;
       if (a._av || slot.c.k >= slot.cap) continue;
       const k = slot.c.k++, width = a.hs * a.wf; slot.n++;
-      o3.position.set(a.x, a._gy, a.z); o3.rotation.set(a.lean, a.yaw, 0, 'YXZ');
+      o3.position.set(a.x, a._gy, a.z); o3.rotation.set(a.sit ? 0 : a.lean, a.yaw, 0, 'YXZ');
       o3.scale.set(width, a.hs, width); o3.updateMatrix();
       slot.m.setMatrixAt(k, o3.matrix); slot.m.setColorAt(k, tmpCol.setHex(a.c));
       if (slot.l) slot.l.set(a.lk, k * 3);
