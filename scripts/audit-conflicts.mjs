@@ -11,7 +11,7 @@ import {
 import { sliverReason, minAreaRect, SLIVER_RULES } from '../src/footprint-metrics.js';
 import { SEOUL_ORIGIN, SEOUL_HERO_LANDMARKS, inHeroLandmarkExclusion, overlapsHeroLandmark } from '../src/districts.js';
 import { CONFLICT_CELL_M, conflictCellKey, heroConflictExclusions, indexConflictBounds, isAuditedRoad, isBridgeRoad } from './lib/conflict-geometry.mjs';
-import { carriageIndex, carriageFraction, isOnCarriageway, isHiddenFootprint, propHostTest } from './lib/carriageway-buildings.mjs';
+import { centresOverlap, carriageIndex, carriageFraction, isOnCarriageway, isHiddenFootprint, propHostTest } from './lib/carriageway-buildings.mjs';
 import './lib/world-static.mjs'; // [JS-DIET] SEOUL_HERO_LANDMARKS ← public/data/world-static.json
 
 const FIX = process.argv.includes('--fix');
@@ -130,7 +130,7 @@ async function auditChunks() {
           if (o.id <= a.id || seen.has(o.id)) continue;
           seen.add(o.id);
           if (o.x1 < a.x0 || o.x0 > a.x1 || o.z1 < a.z0 || o.z0 > a.z1) continue;
-          if (pip(a.cx, a.cz, o.P) || pip(o.cx, o.cz, a.P)) {
+          if (centresOverlap(a, o)) {
             bb.push({
               a: a.id, b: o.id,
               chunks: [a.ck, o.ck],

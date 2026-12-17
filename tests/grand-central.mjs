@@ -7,7 +7,8 @@ import { decodeChunk, decodeHLOD, decodeTerrainOverview, ROOF_PALETTE } from '..
 import { loadWorkerData } from '../src/worker-init-data.js';
 import { ChunkCollider, pointInPoly } from '../src/streamer.js';
 import { planChunkSigns } from '../src/signs.js';
-import { carriageIndex, carriageFraction, isHiddenFootprint } from '../scripts/lib/carriageway-buildings.mjs';
+import { sliverReason } from '../src/footprint-metrics.js';
+import { centresOverlap, carriageIndex, carriageFraction, isHiddenFootprint } from '../scripts/lib/carriageway-buildings.mjs';
 import { fit, survey, parcel, skyline, X, Y, Z, local, world, ground, propRows, propTile } from '../scripts/fit-grand-central.mjs';
 
 const read=name=>readFileSync(new URL('../public/'+name,import.meta.url));
@@ -83,6 +84,7 @@ const versions=Object.entries(survey.old).map(([key,rows])=>{
     if (!ids.has(i)) assert.deepEqual(item,a.buildings[i]);
     else if (key==='-1_1' && survey.next[i]) {
       assert.ok(!isHiddenFootprint(item.pts) && item.k===3);
+      assert.equal(sliverReason(item.pts,item.h),null,'narrow fragment at '+i);
     } else assert.ok(isHiddenFootprint(item.pts),'archived wall at '+key+'/'+i);
   }
   assert.ok(parcel(before).after.equals(raw));
@@ -97,6 +99,20 @@ for (const [x,z] of [...manifest.namedBuildings,...manifest.places.map(p=>[p.x,p
 }
 const [home,edge]=versions;
 assert.equal(home.ids.size,44);
+// Audit a real archived building inside the west wing. The same centre
+// must still be reported for a real kiosk, even one only 10 cm across.
+function region(P) {
+  let x=0,z=0;
+  for (let i=0;i<P.length;i+=2) { x+=P[i]; z+=P[i+1]; }
+  return {P,cx:2*x/P.length,cz:2*z/P.length};
+}
+const west=region(home.decoded.buildings[196].pts);
+const removed=region(home.decoded.buildings[176].pts);
+const {cx:px,cz:pz}=removed;
+assert.ok(pointInPoly(px,pz,west.P));
+const narrow=region([px,pz,px+.1,pz,px+.1,pz+.1,px,pz+.1]);
+for (const pair of [[west,removed],[removed,west]]) assert.ok(!centresOverlap(...pair));
+for (const pair of [[west,narrow],[narrow,west]]) assert.ok(centresOverlap(...pair));
 assert.deepEqual([...edge.ids],[78]);
 const grid=carriageIndex(versions.map(v=>v.decoded.roads));
 for (const id of Object.keys(survey.next))
