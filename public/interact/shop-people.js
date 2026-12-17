@@ -65,7 +65,8 @@ export function shopPeople({ occupied, G, N, room, O, name, kind, sk, J, hourNow
     if (best) used.add(best.uuid); return best;
   }
   const shopTarget = {label:name}, activity = kind === 'cafe' ? 'cafe_break' : kind === 'rest' ? 'lunch_local' : 'errand_shop';
-  const mkQ = (c, extra) => ({ npc:c, target:shopTarget, spawnTag:name, activity:extra?.duty ? 'work_focus' : activity, guestScene:room.group.parent, guestLayer:LAYER, guestLow:low, id: c ? c.uuid : 'shop:' + name + ':' + P.length, age: +c?.age || 35, sex: c?.sex || (random() < 0.5 ? '여자' : '남자'), kid: (+c?.age || 35) < 13, x: 0, y: 0, z: 0, yaw: 0, mode: 'stand', p: random(), ...extra });
+  let serial = 0;
+  const mkQ = (c, extra) => ({ npc:c, target:shopTarget, spawnTag:name, activity:extra?.duty ? 'work_focus' : activity, guestScene:room.group.parent, guestLayer:LAYER, guestLow:low, id: c ? c.uuid : 'shop:' + name + ':' + serial++, age: +c?.age || 35, sex: c?.sex || (random() < 0.5 ? '여자' : '남자'), kid: (+c?.age || 35) < 13, x: 0, y: 0, z: 0, yaw: 0, mode: 'stand', p: random(), ...extra });
   function add(c, o) { const p = { c, q: mkQ(c, o.q), x: o.x, z: o.z, yaw: o.yaw || 0, y0: o.y0 || 0, mode: o.mode || 'stand', an: o.an, role: o.role, st: o.st || 'idle', t: 0, ...o.p }; P.push(p); out.push(p.q); pose(p); return p; }
 
   // 방 지도(0.2m 칸): 벽과 가구 밖, 길 찾기(public/nav/nav.js A*)에 쓴다

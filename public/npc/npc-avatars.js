@@ -1,11 +1,14 @@
 // 가까운 시민은 플레이어와 같은 아바타를 쓴다. 한 번에 한 몸만 만들고, 도착 전에는 인스턴스가 계속 보인다.
-// 데스크톱 6명, 저사양 1명. 대화 상대를 우선하고 경계에서 1.5 m 이내의 거리 차이로 교대하지 않는다.
+// 실내에서는 손님과 직원 모두 같은 골격을 쓴다. 가까운 얼굴만 고해상도 텍스처로 바꾼다.
 import { citizenAvatar } from './citizen-avatar.js';
 import { batchOutfit } from '../avatar/outfit-batch.js';
 
-export function createNearAvatars({ scene, low, THREE, slots }) {
+export function createNearAvatars({ scene, low, THREE, slots, camera }) {
   const cache = new Map(), hidden = new THREE.Matrix4().makeScale(0, 0, 0);
-  const scores = new Float64Array(6), chosen = new Array(scores.length).fill(null);
+  const view = camera && new THREE.Frustum(), vp = camera && new THREE.Matrix4();
+  const bounds = camera && new THREE.Sphere(new THREE.Vector3(), 1.4);
+  // The largest shop seats 40, with additional staff and arriving parties.
+  const scores = new Float64Array(64), chosen = new Array(scores.length).fill(null);
   function indexOfUid(uid) {
     for (let i = 0; i < chosen.length && chosen[i]; i++) if (chosen[i].npc.uuid === uid) return i;
     return -1;
@@ -39,7 +42,7 @@ export function createNearAvatars({ scene, low, THREE, slots }) {
       // The player may have left while the avatar module was loading.
       if (!stillNeeded()) return;
       if (!mgr?.makeDouble) throw new Error('no avatar');
-      const d = await mgr.makeDouble(a.avatar ?? citizenAvatar(a.npc, a.arch, a.hs0, a.hM), { stillNeeded, carry: a.carry, batchOutfit });
+      const d = await mgr.makeDouble(a.avatar ?? citizenAvatar(a.npc, a.arch, a.hs0, a.hM), { stillNeeded, carry: a.carry, batchOutfit, deferFace: !!camera });
       if (!d) return;
       if (!stillNeeded()) { d.dispose(); return; }
       // dressInst가 이미 키, 체형 너비와 발바닥 높이를 맞췄다. 등방 배율로 다시 덮지 않는다.
@@ -61,7 +64,9 @@ export function createNearAvatars({ scene, low, THREE, slots }) {
   function step(dt, all, px, pz, selected, lowNow = low, speaker) {
     if (off) return;
     t += dt;
-    const limit = lowNow ? 1 : scores.length, range = lowNow ? 10 : 20;
+    const indoor = !!all[0]?.guestScene, full = lowNow ? 1 : 6, range = lowNow ? 10 : 20;
+    const limit = indoor ? scores.length : camera ? (lowNow ? 5 : 16) : full;
+    if (camera) view.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     // Stable, nearest first. A second appearance of the same UUID can
     // improve its score but must never occupy another detailed slot.
     chosen.fill(null);
@@ -70,7 +75,7 @@ export function createNearAvatars({ scene, low, THREE, slots }) {
       if (!ok(a)) continue;
       const dx = a.x - px, dz = a.z - pz, r = range + (a._av ? 6 : 0);
       const d2 = dx*dx + dz*dz;
-      if (!(d2 < r*r)) continue;
+      if (!indoor && !(d2 < r*r)) continue;
       const score = a.npc.uuid === selected ? -10 : Math.sqrt(d2) - (a._av ? 1.5 : 0);
       if (count === limit && score >= scores[limit - 1]) continue;
       let i = indexOfUid(a.npc.uuid);
@@ -101,6 +106,17 @@ export function createNearAvatars({ scene, low, THREE, slots }) {
       if (e.a !== a) { release(e); e.a = a; }
       e.at = t;
       const o = e.d.obj;
+      // Keep the outfit when looking away, but skip bone and utensil work.
+      if (camera) {
+        bounds.center.set(a.x, a._gy + .9, a.z);
+        if (!view.intersectsSphere(bounds)) {
+          if (a._idx >= 0) slots.get(a.arch).m.setMatrixAt(a._idx, hidden);
+          o.visible = false;
+          a._av = 1;
+          continue;
+        }
+      }
+      if (i < full) e.d.detailFace?.();
       o.position.set(a.x, a._gy + e.foot, a.z);
       o.rotation.set(0, a.yaw, 0);
       o.userData.hM = a.hM;
@@ -118,7 +134,7 @@ export function createNearAvatars({ scene, low, THREE, slots }) {
       o.visible = true;
       a._av = 1;
     }
-    if (cache.size > limit + 6) {
+    if (cache.size > (indoor ? count : limit) + 6) {
       let old;
       for (const [uid, e] of cache) if (!e.a && e.d && (!old || e.at < cache.get(old).at)) old = uid;
       if (old) drop(old);

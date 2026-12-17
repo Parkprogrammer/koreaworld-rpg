@@ -955,7 +955,7 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
 
   // Preserve the panels in the field outfit. The senior shares the same base shirt.
   const fieldColors = { Worker_Vest:'#e06d1d', Worker_Yellow:'#d8e63a', Brown2:'#222730', Black:'#1b1918' };
-  function paintInst(ins, p) {
+  function paintInst(ins, p, deferFace = false) {
     dressInst(ins, p);
     // 원래 눈썹(0)은 모델 눈썹이라 큰 눈(eyeCfg)과 겹친다. 그때는 눈 크기에 맞춰 올린 일자 눈썹(1)을 대신 그린다
     const bw = p.brow || (p.face && UI.eyeCfg[p.face] ? 1 : 0), bd = p.bd | 0;
@@ -983,7 +983,7 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
           : (x.sl === AVC[32] && ins.sp && ((p.face && isEye(s.name) && i !== x.mn) || (bw && reT(5, s.name)))) ? hideMat : s);
       x.m.material = ms.length > 1 ? ms : ms[0];
     }
-    faceTex(ins);
+    if (!deferFace) faceTex(ins);
   }
 
   // Keep fabric and skin readable against backlight without adding a light or a render pass.
@@ -1755,7 +1755,7 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
   // 재생 속도 = 실제 속도 / 제 속도라야 발이 미끄러지지 않는다. 너무 빠르거나 느리면 보폭을 바꾸는 게 맞으므로 범위를 둔다
   const clipRate = (ins, spd, run) => clipRateOf(ins?.p?.body, spd, run, ins?.w.scale.z / ins?.sc0);
   // 근접 시민과 함께하기 캐릭터도 플레이어와 같은 뼈 비율과 꾸미기 값을 사용한다.
-  async function makeDouble(raw, { stillNeeded, carry, batchOutfit } = {}) {
+  async function makeDouble(raw, { stillNeeded, carry, batchOutfit, deferFace = false } = {}) {
     await ensureReady();
     if (stillNeeded && !stillNeeded()) return null;
     const p = normalize(raw ?? ldJ(SKEY) ?? prof), ins = await buildInst(p, stillNeeded), fs = p.fs ?? 1, ns = p.ns ?? 1;
@@ -1764,7 +1764,7 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
     live.add(ins); await gap();
     if (!live.has(ins)) return null;
     ins.dyes = [];
-    dressInst(ins, p); paintInst(ins, p);
+    dressInst(ins, p); paintInst(ins, p, deferFace);
     if (batchOutfit) {
       await sliceG(batchOutfit(THREE,ins,nightOf,p));
       if (!live.has(ins)) { ins.outfit?.(); return null; }
@@ -1779,6 +1779,18 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
     const b = { t: 1 + Mrnd() * 2, p: -1, n: 0 };
     return {
       obj: ins.w, profile: p, key: JSON.stringify(p),
+      // Only close views need a private multisampled face texture. Do not
+      // bake a partially closed eyelid when promoted in the middle of a blink.
+      detailFace() {
+        if (!deferFace) return;
+        deferFace = false;
+        const blink = ins.fm?.userData.blink;
+        if (blink && blink.k !== 1) {
+          const pos = ins.fm.geometry.attributes.position;
+          pos.array.set(blink.base); pos.needsUpdate = true;
+        }
+        faceTex(ins);
+      },
       // spd m/s: 0 서기, 걷기 0.1~2.6, 그 위는 뛰기. cl로 동작(Wave 등)을 직접 고를 수도 있다
       step(dt, spd = 0, cl, citizen, line) {
         const sdt = Number.isFinite(dt) && dt > 0 ? Mn(dt, .25) : 0;
