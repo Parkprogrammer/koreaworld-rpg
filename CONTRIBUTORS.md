@@ -25,6 +25,7 @@ Share is each person's points over all people's points. "With AI" is the part do
 
 Started KO-OP and built everything up to December 12, 2026 alone, directing AI agents and an asset machine day and night: a whole country streamed in the browser from public data, real traffic, palaces, the Han river, citizens with a daily life and a mind, and the economy, population and city government simulations under them. Every later contribution stands on this.
 
+- 2026-12-17: Thank you for shaping the light on Seoul’s clouds and giving neighbourhood hair salons, styling studios and barbershops distinct work areas.
 - 2026-12-17: Thank you for bringing the stone halls and gate of Yonsei back to Sinchon, and for modelling the folded facade, boarding bays and hotel around Seoul Express Bus Terminal.
 - 2026-12-17: Thank you for shaping the rain film around wheel tracks and the curb and keeping the paving texture visible.
 - 2026-12-17: Thank you for the warm light along sunset clouds and for letting street conversations fade as we step indoors. The two camera views also make it easier to spot changes in scale.
@@ -166,6 +167,7 @@ Started KO-OP and built everything up to December 12, 2026 alone, directing AI a
 
 KO-OP를 시작하고 2026년 12월 12일까지 모든 것을 혼자 만들었습니다. AI 에이전트와 에셋 기기를 밤낮으로 이끌며 공공데이터로 나라 하나를 브라우저에 스트리밍하고, 실제 교통, 궁궐, 한강, 하루와 마음이 있는 시민, 그 아래의 경제, 인구, 시정 시뮬레이션까지 세웠습니다. 이후의 모든 기여가 이 위에 섭니다.
 
+- 2026-12-17: 햇빛에 따라 구름의 음영이 바뀌도록 하고 동네 미용실과 헤어 스튜디오, 이발소의 작업 공간을 서로 다르게 꾸며 주셔서 감사합니다.
 - 2026-12-17: 신촌 연세대 정문과 중정의 석조 건물을 세밀하게 다듬고 서울고속버스터미널의 접힌 입면부터 승차장, 호텔까지 구현해 주셔서 감사합니다.
 - 2026-12-17: 비가 오면 바퀴 자국과 연석을 따라 물이 고이고 젖은 보도에서도 포장 무늬가 보이도록 다듬어 주셔서 감사합니다.
 - 2026-12-17: 저녁 구름 가장자리에 따뜻한 빛을 더하고 가게에 들어서면 거리의 말소리가 잦아들게 해 주셔서 감사합니다. 에셋을 두 방향에서 비교해 크기 변화를 알아볼 수 있게 됐습니다.
