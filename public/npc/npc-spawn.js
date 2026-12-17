@@ -20,7 +20,8 @@ background:linear-gradient(160deg,#1b2333f2,#0e131cf5);color:#e5e7eb;box-shadow:
 #koop-me .b{display:flex;gap:8px;margin-top:12px}#koop-me button{all:unset;cursor:pointer;flex:1;text-align:center;padding:9px 10px;border-radius:10px;font-weight:800;font-size:13px;background:#ffffff14;color:#e5e7eb}
 #koop-me button.y{background:#f8fafc;color:#0b0f16}#koop-me button:hover{filter:brightness(1.12)}body.photo-mode #koop-me{display:none}
 body.mb-touch #koop-me{top:auto;bottom:calc(env(safe-area-inset-bottom,0px) + 16px);transform:translate(-50%,8px)}body.mb-touch #koop-me.on{transform:translate(-50%,0)}
-#koop-bd{position:fixed;inset:0;z-index:44;background:#0000;transition:background .3s}#koop-bd.on{background:#00000047}body.photo-mode #koop-bd{display:none}
+#koop-bd{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;z-index:44;background:#0000;transition:background .3s}#koop-bd.on{background:#00000047}#koop-bd::backdrop{background:transparent}
+#koop-me button:focus-visible{outline:3px solid #7dd3fc;outline-offset:2px}
 /* 메뉴의 모달 감지보다 카드가 먼저 뜰 수 있다. 이 스타일은 배경과 함께 사라진다. */
 body.mb-touch:not(.photo-mode) :is(#mb-root,#mb-top,#npc-life-btn,#life-pill,#hud,#toast){visibility:hidden!important}
 #koop-me{max-height:calc(100vh - 16px);max-height:calc(100dvh - 16px);overflow:auto;box-sizing:border-box}
@@ -94,18 +95,22 @@ export async function run(G, bs, toast, onReady) {
     await new Promise(requestAnimationFrame);
   if (!current() || left()) return;
   const s = D.createElement('style'); s.textContent = CSS; D.head.appendChild(s);
-  const el = D.createElement('div'); el.id = 'koop-me'; el.setAttribute('role', 'dialog');
+  const el = D.createElement('div'); el.id = 'koop-me';
   // 처음 한 번만 프롤로그 (docs/STORY.md): 당신은 바깥에서 온 신이고, 시민에게 깃들어야 세상을 만질 수 있다
   const god = window.__god, pro = god && !god.s.i;
   if (pro) { god.s.i = 1; god.sv(); }
-  el.innerHTML = (pro ? `<p class="g">이 한국은 공공데이터로 지은 시뮬레이션입니다. 당신은 그 바깥에서 왔습니다. 몸이 없어 시민 한 사람에게 깃들어야 세상을 만질 수 있고, 깃들어 지내는 동안 권능이 하나씩 깨어납니다.</p>` : '')
-    + `<div class="k">오늘 당신이 깃든 사람</div><h3>${esc(n.displayName)}</h3>`
+  el.innerHTML = (pro ? `<p class="g">시민의 하루를 살며 작은 소원을 이뤄 보세요. 왼쪽 위에서 일정을 확인하고, 직접 걷거나 ‘일정 따라가기’를 눌러 이동할 수 있어요.</p>` : '')
+    + `<div class="k">오늘 당신이 깃든 사람</div><h3 id="koop-name">${esc(n.displayName)}</h3>`
     + `<div class="s"><span>${n.age}세</span>, ${/^무직$|^$/.test(n.occupation || '') ? '<span>동네 주민</span>' : `<span translate="no">${esc(n.occupation)}</span>`}, <span translate="no">${esc(n.districtShort)}</span></div>`
     + (n.persona ? `<p class="p" translate="no">${esc(pers(n.persona))}</p>` : '')
     + `<div class="n"><i>🕒</i><b><span>${hh}</span> <span>${esc(AK[meal(b[2], bs.h)] || '외출 중')}</span></b><small><span translate="no">${esc(an.label)}</span> <span>${d < 120 ? '바로 이 근처' : d.toLocaleString() + 'm 앞'}</span></small></div>`
     + `<div class="b"><button type="button" class="y">이 사람으로 살기</button><button type="button">내 모습으로 시작</button></div>`;
   // 8차: 카드는 고를 때까지 기다리는 창이라 뒤를 살짝 어둡게 덮는다 (폰에서 카드가 조이스틱, 버튼과 겹쳐 보이던 것). 바깥을 누르면 이 사람으로 산다
-  const bd = D.createElement('div'); bd.id = 'koop-bd'; bd.append(el); D.body.appendChild(bd);
+  const bd = D.createElement('dialog'); bd.id = 'koop-bd'; bd.setAttribute('aria-labelledby', 'koop-name');
+  bd.append(el); D.body.appendChild(bd);
+  G.keys?.clear();
+  G.mobile?.clearVirtualInputs?.();
+  bd.showModal?.();
   let open = true;
   G.ensureUi?.().then(u => u?.addBusy?.(() => open)).catch(() => {});
   D.exitPointerLock?.();
@@ -114,25 +119,38 @@ export async function run(G, bs, toast, onReady) {
     if (!current()) return close(true);
     el.classList.add('on'); bd.classList.add('on');
   });
-  const close = keep => {
+  const close = (keep, lock = true) => {
     if (!open) return; open = false; el.classList.remove('on'); setTimeout(() => { bd.remove(); s.remove(); }, 300); // 카드가 사라지는 0.3초 동안도 뒤를 덮어 둔다 (반쯤 보이는 카드가 버튼과 겹쳐 보이지 않게)
     removeEventListener('keydown', kd, true);
     clearInterval(mv);
     if (!current()) return;
     if (!keep) void npc.liveAs(void 0);
     else {
-      toast?.('💡 지금 할 일과 다음 할 일은 왼쪽 위 장소 카드에 있어요 (폰은 눌러서 펼치기). 자동 생활 버튼은 이 사람의 하루를 따라 움직입니다');
-      setTimeout(() => {
-        if (current()) import(new URL('god/vignette.js', D.baseURI).href).then(m => current() && m.start(n, bs.h)).catch(() => {});
-      }, 4000);
+      // 선택 시간이 있는 첫 이야기는 안내와 메뉴가 끝난 뒤 시작한다.
+      const story = () => {
+        if (!current()) return;
+        if (D.hidden || busy() || D.getElementById?.('god-wake') || D.getElementById?.('ui-coach')?.classList.contains('open')) {
+          setTimeout(story, 1000);
+          return;
+        }
+        import(new URL('god/vignette.js', D.baseURI).href).then(m => current() && m.start(n, bs.h)).catch(() => {});
+      };
+      setTimeout(story, 4000);
     }
-    if (!matchMedia('(pointer: coarse)').matches) G.renderer?.domElement?.requestPointerLock?.()?.catch?.(() => {});
+    if (lock && G.ui?.settings?.guide && !matchMedia('(pointer: coarse)').matches)
+      G.renderer?.domElement?.requestPointerLock?.()?.catch?.(() => {});
   };
   // 고르지 않고 움직이거나(30 m) 순간이동, 집,가게에 들어가면 이미 깃든 상태 그대로 받아들인 것으로 보고 닫는다. 예전엔 카드가 수영, 비행, 집 안까지 화면 아래를 계속 가렸다
   const mv = setInterval(() => { if (!current() || left()) close(true); }, 500);
-  const kd = e => { if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(e.key === 'Enter'); } };
-  addEventListener('keydown', kd, true);
   const [yes, no] = el.querySelectorAll('button');
+  // 모달 아래의 검색, 이동, 메뉴 단축키를 막는다. 시민을 떠나는 선택은 두 번째 버튼뿐이다.
+  const kd = e => {
+    e.stopImmediatePropagation();
+    if (e.key === 'Escape') { e.preventDefault(); close(true, false); }
+    if (e.key === 'Tab') { e.preventDefault(); (D.activeElement === yes ? no : yes).focus(); }
+  };
+  addEventListener('keydown', kd, true);
+  bd.oncancel = e => { e.preventDefault(); close(true, false); };
   yes.onclick = () => close(true); no.onclick = () => close(false);
   bd.onclick = e => { if (e.target === bd) close(true); };
 }

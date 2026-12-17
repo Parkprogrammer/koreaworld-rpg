@@ -209,6 +209,15 @@ body.mb-port .npc-bub {
   box-sizing: border-box; max-width: min(230px, 100vw - var(--bub-right) - 8px);
   white-space: normal; overflow-wrap: anywhere;
 }
+/* 가로 화면의 말풍선은 일정 버튼 오른쪽, 역 안내와 조작 버튼 위에서 움직인다. */
+body.mb-land .npc-bub {
+  --bub-left: calc(122px + var(--mb-l, 0px));
+  --bub-right: calc(274px + var(--mb-r, 0px));
+  --bub-top: calc(min(120px, 100dvh - 232px) + var(--mb-t, 0px));
+  --bub-bottom: calc(168px + var(--mb-b, 0px));
+  max-width: clamp(114px, 100vw - var(--bub-left) - var(--bub-right), 230px);
+  box-sizing: border-box;
+}
 /* Bring the first-visit guide back as soon as the short reply disappears. */
 body:has(.npc-bub.courtesy[style*="block"]) #ui-coach.open { visibility: hidden; }
 .npc-bub.hail { border-color: rgba(16, 185, 129, .62); color: #d1fae5; background: rgba(6, 36, 28, .86); }
@@ -274,6 +283,10 @@ body.mb-port #npc-prompt {
   box-sizing: border-box; bottom: calc(178px + var(--mb-b)); left: 94px; right: 66px; margin: auto; width: fit-content;
   max-width: calc(100vw - 160px); transform: none; padding: 7px 10px; font-size: 12px; overflow: hidden; text-overflow: ellipsis;
 }
+body.mb-port #npc-prompt:not(.apology) { white-space: normal; overflow-wrap: anywhere; line-height: 1.25; padding: 5px 8px; }
 body.mb-port #npc-prompt.apology b { display: inline-block; max-width: calc(100% - 72px); vertical-align: bottom; overflow: hidden; text-overflow: ellipsis; }
 body.mb-port:has(.ci-prompt[style*="block"]) #npc-prompt { bottom: calc(232px + var(--mb-b)); }
+body.mb-port:has(#npc-life-btn):has(.ci-prompt[style*="block"]) #npc-prompt {
+  left: 120px; max-width: calc(100vw - 186px); font-size: 11.5px; padding: 4px 6px;
+}
 body.mb-land:has(.ci-prompt[style*="block"]) #npc-prompt { bottom: calc(124px + var(--mb-b)); }

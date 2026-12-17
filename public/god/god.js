@@ -22,6 +22,8 @@ box-shadow:0 14px 40px #0008,0 0 28px #fbbf2422;color:#e5e7eb;font:500 12.5px/1.
 display:grid;grid-template-columns:auto 1fr;gap:1px 12px;align-items:center;opacity:0;transition:opacity .3s,transform .3s}
 #god-wake.on{opacity:1;transform:translate(-50%,0)}#god-wake i{font-style:normal;font-size:30px;grid-row:1/4}#god-wake small{color:#fbbf24;font-weight:800;font-size:11px;letter-spacing:.06em}
 #god-wake b{color:#fff;font-size:16px}#god-wake p{margin:0;color:#cbd5e1}body.photo-mode #god-wake,body.ui-modal #god-wake{display:none}
+/* 가로 화면에서는 접힌 소원과 권능 알림이 같은 자리를 쓴다. 펼친 소원은 계속 읽게 둔다. */
+body.mb-land:has(#god-wake) #god-wish.min{visibility:hidden!important}
 #ui-god{display:grid;gap:8px;padding:11px 12px;border-radius:12px;background:linear-gradient(150deg,#fbbf2412,#8b5cf612);border:1px solid #ffffff14}
 #ui-god .gd-hd{display:flex;justify-content:space-between;align-items:baseline}#ui-god .gd-hd b{color:#fde68a;font-size:13.5px}#ui-god .gd-hd small{color:#94a3b8;font-size:11px}
 #ui-god .gd-row{display:grid;grid-template-columns:repeat(10,1fr);gap:5px}
@@ -42,7 +44,7 @@ let tm = 0;
 export function wake(id, w) {
   const p = POWERS.find(q => q[0] === id); if (!p) return;
   // 창(지도, 폰, 메뉴)이 열려 있으면 닫힐 때까지 미룬다. 권능은 창을 여는 순간 깨어나기도 해서 잠깐 기다렸다 본다
-  if (!w || D.body.classList.contains('ui-modal') || D.querySelector('#ph.on, #ui-menu.open') || D.getElementById('bigmap')?.style.display === 'flex') return void setTimeout(() => wake(id, 1), w ? 700 : 400);
+  if (!w || D.body.classList.contains('ui-modal') || D.querySelector('#ph.on, #ui-menu.open, #ui-coach.open, #koop-me, body.mb-land #god-wish:not(.min)') || D.getElementById('bigmap')?.style.display === 'flex') return void setTimeout(() => wake(id, 1), w ? 700 : 400);
   style(); window.__godWakeAt = performance.now(); // 성격 질문 카드가 권능 카드 뒤 20초는 쉬게
   let el = D.getElementById('god-wake');
   if (!el) { el = D.createElement('div'); el.id = 'god-wake'; el.setAttribute('role', 'status'); D.body.appendChild(el); }

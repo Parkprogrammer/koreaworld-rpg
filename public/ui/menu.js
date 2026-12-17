@@ -157,6 +157,7 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
   let prevFocus = null;
   function open(t) {
     if (isOpen && (!t || t === tab)) return close();
+    if (coach.classList.contains('open') && guideStep === 2) { finishGuide(); t ||= 'quick'; }
     prevFocus = D.activeElement;
     isOpen = true; keys.clear(); D.exitPointerLock?.(); root.classList.add('open'); root.setAttribute('aria-hidden', 'false'); coach.classList.add('dim'); render(t || tab);
     root.querySelector('.ui-tabs button.on, .ui-x')?.focus?.();
@@ -169,6 +170,7 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
 
   // F1은 도움말. Esc는 마우스가 풀려 있고 다른 창이 없을 때 메뉴를 연다. 메뉴가 열린 동안 게임 키는 막는다.
   addEventListener('keydown', e => {
+    if ($('koop-me')) return;
     const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(D.activeElement?.tagName);
     if (typing && !root.contains(D.activeElement)) return;
     if (e.code === 'F1') { e.preventDefault(); e.stopImmediatePropagation(); return open('help'); }
@@ -254,41 +256,62 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
   // 시작 화면의 이어하기용 지난 위치
   setInterval(() => { if (!D.hidden) sv(LP, { ...here(), n: where() }); }, 15e3);
 
-  // 첫 방문 가이드: 해당 행동을 하면 다음 단계, 25초가 지나도 넘어간다. 걷기는 이동 키나 스틱을 1초 누르면 된다
-  let tm = 0;
+  // 가이드를 덮은 창이나 자동 카메라가 연습을 대신하지 않게 한다.
+  let tm, guideStep = 0;
+  function finishGuide() {
+    clearInterval(tm);
+    coach.classList.remove('open');
+    s.guide = 1;
+    save();
+  }
   function startGuide() {
     clearInterval(tm);
-    const p0 = [P.x, P.z, st.camYaw + st.camPitch], steps = [...$('uc-steps').children], dots = coach.querySelectorAll('.uc-dots i');
-    const DONE = [
-      () => (held += MV.some(k => keys.has(k)) ? dt : 0) >= 1 || Math.hypot(P.x - p0[0], P.z - p0[1]) > 8, () => Math.abs(st.camYaw + st.camPitch - p0[2]) > .8,
-      () => map.bigOpen || anyOpen(), () => isOpen, () => st.mode !== 'walk', // 탈것은 맨 뒤로: 깃든 시민의 하루(걷기, 둘러보기, 찾아가기)부터 (7차 비평)
-    ];
-    let i = 0, t0 = performance.now(), held = 0, dt = 0, last = t0, paused = false;
-    const show = () => { steps.forEach((e, k) => { e.hidden = k !== i; dots[k].className = k < i ? 'ok' : k === i ? 'on' : ''; }); $('uc-n').textContent = `${i + 1}/${steps.length}`; };
-    const end = () => { clearInterval(tm); coach.classList.remove('open'); s.guide = 1; save(); };
-    coach.querySelector('button').onclick = end;
-    coach.classList.add('open'); show();
+    if (D.pointerLockElement) D.exitPointerLock();
+    const steps = [...$('uc-steps').children], dots = coach.querySelectorAll('.uc-dots i');
+    let yaw, pitch, last, held = 0;
+    const reset = () => { yaw = st.camYaw; pitch = st.camPitch; last = performance.now(); held = 0; };
+    const show = () => {
+      reset();
+      steps.forEach((el, i) => {
+        el.hidden = i !== guideStep;
+        dots[i].className = i < guideStep ? 'ok' : i === guideStep ? 'on' : '';
+      });
+      $('uc-n').textContent = `${guideStep + 1}/${steps.length}`;
+      $('uc-next').hidden = guideStep === steps.length - 1;
+    };
+    function next() {
+      if (guideStep >= steps.length - 1) return;
+      guideStep++;
+      show();
+      coach.classList.add('pass');
+      setTimeout(() => coach.classList.remove('pass'), 450);
+    }
+    $('uc-next').onclick = next;
+    $('uc-skip').onclick = finishGuide;
+    guideStep = 0;
+    show();
+    coach.classList.add('open');
     tm = setInterval(() => {
-      // 실제 흐른 시간으로 센다: 25초는 단계 시작 시각부터 (화면이 느려 타이머가 띄엄띄엄 돌아도 늦어지지 않게)
-      // 강림 연출, 시민 선택창 또는 실내 화면이 안내를 가리는 동안에는
-      // 자동 카메라와 경과 시간을 조작 연습에 넣지 않는다.
-      if ($('god-dn') || $('koop-me') || D.body.classList.contains('hm-in') || D.body.classList.contains('ci-inside')) { paused = true; return; }
-      const n = performance.now();
-      if (paused) {
-        paused = false;
-        t0 += n - last; last = n;
-        p0[0] = P.x; p0[1] = P.z; p0[2] = st.camYaw + st.camPitch;
-        return;
-      }
-      dt = Math.min(1, (n - last) / 1e3); last = n;
-      if (!DONE[i]() && n - t0 < 25e3) return;
-      coach.classList.add('pass'); setTimeout(() => coach.classList.remove('pass'), 450);
-      if (++i >= steps.length) { toast('준비 끝! 즐거운 여행 되세요'); return end(); }
-      t0 = n; show();
-    }, 250);
+      if (D.hidden || isOpen || isBusy() || pm() || $('god-dn') || $('koop-me') ||
+          D.body.matches('.hm-in, .ci-inside, .ui-modal') || getComputedStyle(coach).visibility === 'hidden') return reset();
+      const now = performance.now(), dt = Math.min(250, now - last);
+      last = now;
+      if (guideStep === 0 && MV.some(k => keys.has(k))) {
+        held += dt;
+        if (held >= 450) next();
+      } else if (guideStep === 1 && Math.hypot(st.camYaw - yaw, st.camPitch - pitch) > .28) next();
+    }, 150);
   }
-  // 시작 화면이 닫힌 뒤에만 (다른 모듈이 메뉴를 시작 전에 미리 불러도 가이드가 제목 화면 위에 뜨지 않게)
-  if (!s.guide) { const w = setInterval(() => { const l = $('loading'); if (l && getComputedStyle(l).display !== 'none') return; clearInterval(w); setTimeout(startGuide, 1500); }, 500); }
+  // 브라우저가 숨긴 탭이나 소개창에서는 첫 안내를 시작하지 않는다.
+  if (!s.guide) {
+    const ready = setInterval(() => {
+      if (s.guide || coach.classList.contains('open')) return clearInterval(ready);
+      if (D.hidden || $('loading')?.getClientRects().length ||
+          $('koop-me') || $('god-dn') || isOpen || isBusy()) return;
+      clearInterval(ready);
+      startGuide();
+    }, 400);
+  }
 
   return {
     open, close, startGuide, settings: s, photo,
