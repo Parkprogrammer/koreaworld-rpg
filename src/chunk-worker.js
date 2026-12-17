@@ -669,24 +669,27 @@ function buildChunkMesh({buffer:buf, lod, arch:skip, nbBufs, xw, hd}) {
   const onGround = isNear ? (x, z, pad) => street(x, z, pad, -1) : null;
   const roadStep = isNear ? 3 : 12, sm = t => (t = clamp(t, 0, 1)) * t * (3 - 2 * t), elevList = [], [eAdd, eAt] = grid25();
   // 지도 꼭짓점이 몰린 곳에서도 일정한 거리로 상판을 고른다. 양 끝의 접속 높이는 고정한다.
-  const smoothDeck = (ys, dist, length, low) => {
-    const n = ceil(length / 3), a = [ys[0]];
-    for (let i = 1, j = 1; i < n; i++) {
-      const s = length * i / n;
-      while (dist[j] < s) j++;
-      a[i] = mix(ys[j - 1], ys[j], (s - dist[j - 1]) / (dist[j] - dist[j - 1]));
-    }
-    a.push(ys.at(-1));
-    for (let k = low ? 16 : 160; k--; ) {
-      let prev = a[0];
-      for (let i = 1; i < n; i++) {
-        const y = a[i];
-        a[i] = .25 * (prev + a[i + 1]) + .5 * y;
-        prev = y;
+  const smoothDeck = (ys, dist, length, low, a) => {
+    const n = a ? a.length - 1 : ceil(length / 3);
+    if (!a) {
+      a = [ys[0]];
+      for (let i = 1, j = 1; i < n; i++) {
+        const s = length * i / n;
+        while (dist[j] < s) j++;
+        a[i] = mix(ys[j - 1], ys[j], (s - dist[j - 1]) / (dist[j] - dist[j - 1]));
+      }
+      a.push(ys.at(-1));
+      for (let k = low ? 16 : 160; k--; ) {
+        let prev = a[0];
+        for (let i = 1; i < n; i++) {
+          const y = a[i];
+          a[i] = .25 * (prev + a[i + 1]) + .5 * y;
+          prev = y;
+        }
       }
     }
-    for (let i = 1; i + 1 < ys.length; i++) {
-      const u = dist[i] * n / length, j = min(n - 1, fl(u));
+    for (let i = 0; i < ys.length; i++) {
+      const u = dist[i] / length * n, j = min(n - 1, fl(u));
       ys[i] = mix(a[j], a[j + 1], u - j);
     }
   };
@@ -695,14 +698,15 @@ function buildChunkMesh({buffer:buf, lod, arch:skip, nbBufs, xw, hd}) {
     let tot = 0; const dist = [0], n = P.length, last = n - 1;
     for (let i = 1; i < n; i++) dist.push(tot += sl(P, i));
     const exp = r.x, tier = r.l;
-    const endC = [0, last].map((idx, e) => {
+    const E = [], ends = [0, last];
+    // 높이 상한 0인 교대는 주변 평균 지형 대신 접속 차로와 같은 지면에서 시작한다.
+    const endC = ends.map((idx, e) => {
       const p = P[idx], a = P[e ? idx - 1 : 0], b = P[e ? idx : 1], [ux, uz] = sdir(...a, ...b);
       const hy = maskHan ? hanHit(p[0], p[1], ux, uz, 1) : null;
-      return [exp ? !!(r.f & (e ? RFLAG_CONT1 : RFLAG_CONT0)) || hy != null : fromCenter(p) > 228 || brE[sk(p)]?.[0] > 1, hy];
+      const k = sk(p);
+      E[e] = SM?.e?.(k) ?? PROFILE[17]?.[k];
+      return [exp ? hy != null || E[e] !== 0 && !!(r.f & (e ? RFLAG_CONT1 : RFLAG_CONT0)) : fromCenter(p) > 228 || brE[k]?.[0] > 1, hy];
     });
-    const E = [0, last].map(i => SM?.e?.(sk(P[i])));
-    // 높이 상한 0인 교대는 주변 평균 지형 대신 접속 차로와 같은 지면에서 시작한다.
-    if (exp) for (const e of [0, 1]) if (E[e] === 0 && endC[e][1] == null) endC[e][0] = false;
     const c0 = endC[0][0], c1 = endC[1][0], isLow = exp ? tier == 3 && !c0 && !c1 : c > 0 && !(c0 && c1) && tot <= 45;
     if (exp ? (isLow ? tot >= 6 : tot >= 4 || c0 || c1) : (tot >= 22 || c0 || c1)) {
       const g = P.map(p => ht(...p)), d0 = P.map(p => datumAt(...p)), dy = isLow ? RY[c] : RY[0], wf = isLow ? 5.05 : 8.05;
@@ -721,12 +725,13 @@ function buildChunkMesh({buffer:buf, lod, arch:skip, nbBufs, xw, hd}) {
         const y = max(base + dy + deckH + (eh[0] - deckH) * (1 - w0) + (eh[1] - deckH) * (1 - w1), g[i] + dy + minCl * env);
         return wtr ? max(y, mix(g[i], wf, env)) : y;
       });
-      [0, last].forEach((i, e) => {
+      ends.forEach((i, e) => {
         const on = endC[e][0];
         ys[i] = max((on && !isLow ? d0[i] : g[i]) + dy + eh[e], on && ht(...P[i], 1) == 3 ? wf : -INF);
       });
       if (!isLow) SM?.g?.(ys,dist,g,maskHan && P);
-      if (tot) smoothDeck(ys, dist, tot, isLow);
+      // 갈라지기 전 차로 폭이 겹친 곳은 같은 높이 표본을 차량과 충돌 면에 함께 쓴다.
+      if (tot) smoothDeck(ys, dist, tot, isLow, PROFILE[17]?.[sk(P[0], 1) + '/' + sk(P[last], 1)]);
       SM?.h?.(P,ys,r);
       return [ys, endC, isLow];
     }

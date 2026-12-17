@@ -250,7 +250,7 @@ console.log('[PASS] elevated-roads: viaduct ys export, mesh-vertex <=0.15m match
 
 // 4) Track 1: pickY 3-tier isolation, Han bridge <-> IC ramp continuity, and AI traffic viaduct riding
 import * as THREE from 'three';
-import { pickY, segProj, ChunkCollider, initTerrainOverview } from '../src/streamer.js';
+import { createDeckSampler, pickY, segProj, ChunkCollider, initTerrainOverview } from '../src/streamer.js';
 import { bridgeSurfaceAt } from '../src/han-geo.js';
 import { setTrafficMeta } from '../src/props/streetlights.js';
 import { loadTrafficPack as loadFleetTrafficPack } from '../src/fleet/models.js';
@@ -410,6 +410,66 @@ function buildRealWorldRig(chunkList) {
   console.log(`[PASS] W21 Han bridge <-> elevated IC ramp continuity: ${hanIcLinks} joins, max gap ${maxIcGap.toFixed(2)}m`);
 }
 
+
+// Probe both directions of a merge independently of which vehicle happens to spawn.
+// The loop then passes under its own exit and over both lower carriageways.
+function checkForkDecks(name, rig) {
+  const loaded = new Map([...rig.chunks].map(([k, c]) => [k, { ...c, rs: c.roadSegs }]));
+  const deck = createDeckSampler(loaded, () => loaded.size);
+  const starts = (x,z) => rig.allSegs.filter(s => s.ys && Math.hypot(s.pts[0][0]-x, s.pts[0][1]-z) < .2);
+  // Reject a compact profile if a crest in the game DEM hides a station.
+  const key = p => p.map(Math.round).join(',');
+  let count = 0;
+  for (const {pts,ys} of rig.allSegs) {
+    if (!ys || !WORKER_TABLES[17][17][key(pts[0]) + '/' + key(pts.at(-1))]) continue;
+    count++;
+    for (let i = 0; i < pts.length; i++) {
+      const gap = ys[i] - rig.H(...pts[i]);
+      assert.ok(gap > .03, `deck at ${pts[i]} hidden by terrain, clearance ${gap}`);
+    }
+  }
+  assert.equal(count, {'seongsu-dongho-ic':7,'olympic-3tier-ic':6,'jungnang-bridges':3}[name]);
+  if (name === 'seongsu-dongho-ic') {
+    for (const [x,z,run] of [[4369.3,2563.2,35], [4501.9,2628.6,85]]) {
+      const arms = starts(x,z);
+      assert.equal(arms.length, 2, 'missing Dongho fork');
+      for (const {pts, ys} of arms) {
+        let d = 0;
+        for (let i = 1; d < run; i++) {
+          const [a,b] = pts[i-1], [u,v] = pts[i], l = Math.hypot(u-a,v-b);
+          const dx = (u-a)/l, dz = (v-b)/l, y = (ys[i]+ys[i-1])/2;
+          for (const offset of [-1.875,1.875]) {
+            const X = (a+u)/2 - dz*offset, Z = (b+v)/2 + dx*offset;
+            for (const h of [deck(X,Z,y,2.8,dx,dz), rig.coll.roadAt(X,Z,y+2.8,y)]) {
+              assert.ok(Math.abs(h-y) < .28, `fork lane at ${X},${Z}: ${h} vs ${y}`);
+            }
+          }
+          d += l;
+        }
+      }
+    }
+    for (const [x,z,lower] of [[4536.35,2642.30,16], [4533.32,2644.95,16],
+      [4545.52,2634.28,11], [4560.32,2621.33,13]]) {
+      const bottom = deck(x,z,lower), top = deck(x,z);
+      assert.ok(Math.abs(bottom-lower) < .6 && top-bottom >= 5 && top-bottom < 7,
+        `loop clearance at ${x},${z}: ${top} vs ${bottom}`);
+    }
+  } else if (name === 'olympic-3tier-ic') {
+    const [{pts,ys}] = starts(627,6847.2);
+    for (let i = 1; i < pts.length; i++) {
+      const d = Math.hypot(pts[i][0]-pts[i-1][0], pts[i][1]-pts[i-1][1]);
+      assert.ok(Math.abs(ys[i]-ys[i-1]) < .09*d, 'Olympic short ramp grade');
+    }
+    const [{ys: ramp}] = starts(174.1,6814.3);
+    const [{ys: tail}] = starts(3.4,6896.9);
+    assert.ok(Math.abs(ramp.at(-1) - tail[0]) < .02, 'Olympic -1,13 seam');
+  } else if (name === 'jungnang-bridges') {
+    const x = 5536.94, z = -3642.59;
+    const low = deck(x,z,36), high = deck(x,z,48,2.8,0,0,2);
+    assert.ok(Math.abs(low-36) < 1 && high-low > 9, 'Jungnang ramp under the viaduct');
+  }
+}
+
 // 4c) Live AI traffic viaduct riding, ramp pitch, 3-tier isolation, tributary bridges & vertical obstacle isolation
 {
   const trafficMeta = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/data/traffic-meta.json'), 'utf8'));
@@ -436,6 +496,10 @@ function buildRealWorldRig(chunkList) {
 
     for (const sc of scenarios) {
       const rig = buildRealWorldRig(sc.chunks);
+      if (sc.name === 'olympic-3tier-ic') {
+        const west = buildRealWorldRig([[-1,13]]);
+        checkForkDecks(sc.name, { ...rig, allSegs: rig.allSegs.concat(west.allSegs), H: (x,z) => x < 0 ? west.H(x,z) : rig.H(x,z) });
+      } else checkForkDecks(sc.name, rig);
       const scene = new THREE.Scene();
       const [cx, cz] = sc.center;
       const st = { pos: new THREE.Vector3(cx, rig.H(cx, cz), cz), mode: 'walk', yaw: 0, vy: 0, onGround: true };
@@ -502,3 +566,15 @@ function buildRealWorldRig(chunkList) {
   }
 }
 
+
+// Exercise the same geometry with the shipped road structures and deck caps.
+await self.onmessage({ data: {
+  type: 'init', grid: manifest.grid, overview: OV, hanBridges, roofPalette: ROOF_PALETTE, tables: WORKER_TABLES,
+  structs: ab(path.join(ROOT, 'public/data/road-structures.bin')),
+  sm: new URL('../public/structs/road-structs.js', import.meta.url).href,
+} });
+assert.equal(lastMsg.type, 'ready');
+checkForkDecks('seongsu-dongho-ic', buildRealWorldRig([[8,5],[9,5],[9,4]]));
+checkForkDecks('olympic-3tier-ic', buildRealWorldRig([[-1,13],[0,13],[1,13]]));
+checkForkDecks('jungnang-bridges', buildRealWorldRig([[11,-8]]));
+console.log('[PASS] interchange lanes, grade, clearance and adjacent chunk with road structures');
