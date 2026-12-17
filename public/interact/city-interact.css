@@ -145,3 +145,17 @@ body:has(.ci-kara) #ci-ui, body:has(.ci-kara) .ci-prompt { visibility: hidden; }
   body.ci-inside #npc-drawer.open.at-table .npc-shell { width: var(--talk-w); height: 100%; }
   body.ci-inside #npc-drawer.open.at-table .npc-pane:first-child { height: 100%; }
 }
+@media (max-width: 340px) and (min-height: 520px) and (orientation: portrait) {
+  /* A 320 px phone must keep both primary conversation controls touchable.
+     The speech-style pill is secondary and otherwise pushes one control
+     outside the single-row table drawer. */
+  body.ci-inside #npc-drawer.open.at-table #ni-reg { display: none; }
+  body.ci-inside #npc-drawer.open.at-table .npc-pane:first-child .npc-bar :is(#ni-live, #ni-rel) {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  body.ci-inside #npc-drawer.open.at-table #ni-live {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
