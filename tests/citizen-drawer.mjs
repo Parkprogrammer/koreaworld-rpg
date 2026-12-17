@@ -1337,6 +1337,44 @@ try {
     });
     assert.ok(free,'personality question hides a control at '+w+'x'+h);
   }
+  // At Taereung entrance a fare button and the question could both be tapped
+  // in the same strip while the third context button covered the answer row.
+  await page.evaluate(() => {
+    document.body.insertAdjacentHTML('beforeend', `<div id="mb-root" class="active">
+      <div id="mb-stick"></div><div id="mb-ctx">
+        <button class="mb-act-btn">Auto</button><button class="mb-act-btn">Subway</button>
+        <button class="mb-act-btn">View</button></div></div>
+      <button class="ci-prompt" style="position:fixed;left:50%;transform:translateX(-50%);width:308px;height:37px;display:block">
+        Tap transit card: Taereung Entrance Stn.</button><div id="hud" class="xp"></div>`);
+  });
+  for (const [w,h] of [[844,340],[740,360],[568,320]]) {
+    await mobileSize(w,h);
+    const states = await page.evaluate(() => {
+      const q = document.getElementById('god-q'), prompt = document.querySelector('.ci-prompt');
+      const hud = document.getElementById('hud'), ctx = document.getElementById('mb-ctx');
+      const seen = () => q.checkVisibility({visibilityProperty:true});
+      const hit = el => {
+        const b = el.getBoundingClientRect();
+        return el.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2));
+      };
+      const ask = () => [seen(), hit(prompt)];
+      prompt.style.display = 'block';
+      hud.classList.add('xp');
+      const both = ask();
+      hud.classList.remove('xp');
+      const station = ask();
+      hud.classList.add('xp');
+      prompt.style.display = 'none';
+      const reading = seen();
+      hud.classList.remove('xp');
+      const r = q.getBoundingClientRect(), c = ctx.getBoundingClientRect();
+      const answers = [...q.querySelectorAll('button')];
+      const clear = r.right <= c.left && r.left >= document.getElementById('mb-stick').getBoundingClientRect().right &&
+        r.bottom <= innerHeight && answers.length === 5 && answers.every(hit) && [...ctx.children].every(hit);
+      return [both, station, reading, seen(), clear];
+    });
+    assert.deepEqual(states, [[false,true],[false,true],false,true,true], 'pause for the station or place card, then leave the controls clear at '+w);
+  }
   console.log('[PASS] expanded wish, last thought, timed questions and life controls share small viewports');
 
   // The menu that polls for busy windows can still be loading on the first frame.

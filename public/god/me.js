@@ -117,13 +117,15 @@ export async function askItem() {
   // 조용한 때만 (4차 비평: 놀다가 불쑥 뜸): 걷기 모드로 3초 동안 서 있고, 열린 창과 알림이 없을 때. 아니면 10초 뒤 playlog가 다시 부른다
   // 5차 비평: 변신 장면, 권능 카드, 모드를 바꾼 뒤 20초도 바쁜 때 (변신하자마자 비행 중에 뜨던 것)
   const st = G()?.st, now = () => performance.now();
-  const busy = () => modalNow() || now() - window.__meModal < 2e4 || !!D.querySelector('#toast[style*="opacity: 1"], #god-wake') || now() - (st?.modeAt ?? -1e9) < 2e4 || now() - (window.__godWakeAt ?? -1e9) < 2e4;
+  // 역에 도착해 승차할 때는 다음 한가한 순간을 기다린다.
+  const atAction = () => D.body.classList.contains('mb-touch') && !!D.querySelector('.ci-prompt[style*="block"], #hud.xp');
+  const busy = () => modalNow() || atAction() || now() - window.__meModal < 2e4 || !!D.querySelector('#toast[style*="opacity: 1"], #god-wake') || now() - (st?.modeAt ?? -1e9) < 2e4 || now() - (window.__godWakeAt ?? -1e9) < 2e4;
   if (!st || st.mode !== 'walk' || calm || busy()) return;
   const x = st.pos.x, z = st.pos.z; calm = 1; let seen = 0; // 가만히 서 있는 3초는 창 밖에서만 잰다
   for (let i = 0; i < 12; i++) { await new Promise(r => setTimeout(r, 250)); if (modalNow()) { seen = 1; window.__meModal = now(); } } calm = 0; if (seen) return;
   if (Math.hypot(st.pos.x - x, st.pos.z - z) > .5 || st.mode !== 'walk' || busy() || D.getElementById('god-q')) return;
   const it = b.it ||= {}, { est } = await stats(), i = nextItem(est, it); if (i < 0) { b.qt = Date.now(); g.sv(); return; } // 더 물을 것이 없으면 4분 뒤에 다시 본다
-  if (D.getElementById('god-q') || D.getElementById('god-vg')) return;
+  if (busy() || st.mode !== 'walk' || D.getElementById('god-q') || D.getElementById('god-vg')) return;
   const pr = itemPredict(est, i);
   b.qt = Date.now(); g.sv(); style();
   const el = D.createElement('div'); el.id = 'god-q'; el.setAttribute('role', 'dialog');

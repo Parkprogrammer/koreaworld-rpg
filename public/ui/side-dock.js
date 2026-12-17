@@ -62,6 +62,23 @@ body.mb-touch.mb-land:has(#npc-life-btn,#god-wish) #god-q{
   box-sizing:border-box;overflow:auto!important;touch-action:pan-y;overscroll-behavior:contain;
   max-height:calc(100dvh - 180px - var(--mb-t,0px) - var(--mb-b,0px))!important
 }
+/* 질문은 역의 결제, 가게의 상호작용과 장소 설명을 읽는 동안 시간을 쓰지 않는다. */
+body.mb-touch:has(.ci-prompt[style*="block"],#hud.xp) #god-q{visibility:hidden!important}
+/* 상황 버튼은 오른쪽에서 220px, 버튼 폭은 46px. 그 왼쪽에 8px 여백을 둔다. */
+body.mb-touch.mb-land:has(#mb-ctx > *) #god-q{
+  --q-room:calc(100vw - 274px - var(--mb-l,0px) - var(--mb-r,0px));
+  --q-start:clamp(140px,var(--q-room) - 206px,min(316px,36vw + 16px));
+  left:calc(var(--mb-l,0px) + var(--q-start))!important;
+  width:min(272px,calc(var(--q-room) - var(--q-start)))!important
+}
+@media(max-width:779px){
+  /* 소원 알약보다 아래, 조이스틱과 상황 버튼 사이다. */
+  body.mb-touch.mb-land:has(#mb-ctx > *) #god-q{
+    top:calc(100dvh - 216px - var(--mb-b,0px))!important;
+    max-height:204px!important;padding-inline:5px!important;box-sizing:border-box;overflow:auto!important
+  }
+  body.mb-land #god-q .c{gap:2px}
+}
 body.mb-land #god-q .sd-grip{pointer-events:auto;touch-action:none}
 body.mb-land #god-q .sd-grip::after{content:"";position:absolute;inset:-3px -18px -10px}
 body.mb-touch #hud.xp #near{white-space:normal;overflow-wrap:anywhere}
