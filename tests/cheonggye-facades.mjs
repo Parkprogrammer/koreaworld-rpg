@@ -55,7 +55,7 @@ for (const [id, chunk, height, n] of [
       // Each indexed triangle belongs entirely to one finish. No interpolated
       // material boundaries on long strips at the corners.
       const indices = p.getIndices().getArray(), packed = uv.getArray();
-      const finish = i => [0,128].includes(packed[2*i]) ? 'pane' : ({192:'metal',255:'stone'})[packed[2*i]];
+      const finish = i => [0,128].includes(packed[2*i]) ? 'pane' : ({156:'atrium',184:'atrium',192:'metal',255:'stone'})[packed[2*i]];
       for (let j=0; j<indices.length; j+=3) {
         const key = finish(indices[j]);
         assert.ok(key && key === finish(indices[j+1]) && key === finish(indices[j+2]));
@@ -63,6 +63,7 @@ for (const [id, chunk, height, n] of [
       }
       if (material.getName() === 'JonggakStone') assert.ok(material.getRoughnessFactor() >= .66);
     }
+    assert.equal(surfaces.get('atrium'), 8, 'four sloped glazed returns');
     assert.equal(surfaces.get('pane'), 52 * 20 * 2);
     assert.ok(surfaces.get('metal') >= 2 * 12 * 6 * 2 && surfaces.get('stone') > 0);
   }

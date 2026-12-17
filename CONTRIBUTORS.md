@@ -25,6 +25,7 @@ Share is each person's points over all people's points. "With AI" is the part do
 
 Started KO-OP and built everything up to December 12, 2026 alone, directing AI agents and an asset machine day and night: a whole country streamed in the browser from public data, real traffic, palaces, the Han river, citizens with a daily life and a mind, and the economy, population and city government simulations under them. Every later contribution stands on this.
 
+- 2026-12-17: Thank you for the street-level book displays, the glazed corner in Jonggak and the fix that keeps school traffic in its lane through a turn.
 - 2026-12-17: Thank you for using the stonework and window reveals in Jonggak photographs to give the Youngpoong Building its rose granite facade.
 - 2026-12-17: Thank you for matching the evening view on Yeongdong-daero to street photographs and giving pedestrians a continuous crossing between the two work sites.
 - 2026-12-17: Thank you for softening the glare on wet forecourts so that the stone joints stay visible from street level.
@@ -158,6 +159,7 @@ Started KO-OP and built everything up to December 12, 2026 alone, directing AI a
 
 KO-OP를 시작하고 2026년 12월 12일까지 모든 것을 혼자 만들었습니다. AI 에이전트와 에셋 기기를 밤낮으로 이끌며 공공데이터로 나라 하나를 브라우저에 스트리밍하고, 실제 교통, 궁궐, 한강, 하루와 마음이 있는 시민, 그 아래의 경제, 인구, 시정 시뮬레이션까지 세웠습니다. 이후의 모든 기여가 이 위에 섭니다.
 
+- 2026-12-17: 서점의 낮은 그림책 진열대와 종각의 꺾인 유리벽을 섬세하게 만들고, 통학 차량이 회전을 마칠 때까지 차로를 지키도록 고쳐 주셔서 감사합니다.
 - 2026-12-17: 종각 사진에서 석재와 창틀의 깊이를 살펴 영풍빌딩 특유의 분홍빛 외벽을 살려 주셔서 감사합니다.
 - 2026-12-17: 거리 사진에 맞춰 영동대로의 저녁 풍경을 다듬고, 공사 구간 사이에서 보행자가 횡단보도를 끝까지 건널 수 있게 해 주셔서 감사합니다.
 - 2026-12-17: 비에 젖은 광장의 번쩍임을 줄여 길에서 보아도 포석 사이의 줄눈이 보이도록 다듬어 주셔서 감사합니다.

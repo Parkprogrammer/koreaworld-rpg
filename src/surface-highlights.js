@@ -15,7 +15,7 @@ export function softenHighlights(shader, surface) {
 }
 
 // Youngpoong's two existing batches share a compact UV layout. Pane UVs
-// occupy 0..128/255, with constant U for metal trim and honed stone.
+// occupy 0..128/255, atrium 156..184/255, metal 192/255 and granite 1.
 // Filter the dark reveal and head shadow down to the pane's pixel size.
 function punchedWindows(shader) {
   softenHighlights(shader, 'stone');
@@ -30,8 +30,18 @@ function punchedWindows(shader) {
     float recess = frame*(1.-.47*smoothstep(.74,.96,pane.y));
     diffuseColor.rgb *= .19+.81*recess;
     totalEmissiveRadiance *= recess;
-    roughnessFactor = mix(.51,.33,frame);
+    roughnessFactor = mix(.51,.27,frame);
     metalnessFactor = .02;
+  } else if (vUv.x < .74) {
+    // The blue curtain wall uses vertical metres, independent of the sloping cap.
+    vec2 grid=vec2((vUv.x*255.-156.)*(5./28.),vUv.y*(255./36.));
+    vec2 px=max(fwidth(grid),vec2(.001));
+    vec2 bar=clamp((vec2(.035,.023)+.5*px-abs(fract(grid+.5)-.5))/px,0.,1.)
+             *min(vec2(.07,.046)/px,vec2(1.));
+    float mullion=max(bar.x,bar.y);
+    diffuseColor.rgb*=1.-.83*mullion;
+    roughnessFactor=mix(.245,.49,mullion);
+    metalnessFactor=mix(.025,.47,mullion);
   } else if (vUv.x < .9) {
     roughnessFactor = .45;
     metalnessFactor = .58;
