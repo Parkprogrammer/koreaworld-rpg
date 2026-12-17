@@ -1,7 +1,8 @@
 """Yonsei University Underwood Hall (Seoul), Blender 4, MIT.
 
     blender -b -t 1 --python-exit-code 1 -P scripts/blender/gen_a78_yonsei_underwood.py
-    node scripts/compress-heroes.mjs public/models/heroes/yonsei-underwood.glb
+    f=public/models/heroes/yonsei-underwood.glb
+    npx --no-install gltf-transform quantize "$f" "$f" --quantize-position 16 --quantize-normal 8
 
 Uses the existing survey footprint from chunk c_-7_0, building 99.
 Proportions and summer ivy estimated from Wikimedia Commons photographs
@@ -430,6 +431,11 @@ def main():
                             emissive_rgb=(1.00, 0.80, 0.44), emissive_strength=1.90)
 
     build_yonsei_underwood(granite, lime, slate, ivy, glass, glow)
+
+    import sys
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from yonsei_quad import build_quad
+    build_quad(granite, lime, slate, ivy, glass, glow)
 
     objs = [b.to_object() for b in (granite, lime, slate, ivy, glass, glow)]
     total_tris = sum(len(o.data.polygons) for o in objs)
