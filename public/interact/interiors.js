@@ -1032,12 +1032,20 @@ export function buildInterior(THREE, kind, name, menu, sk, opt = {}) {
     counter.push(pay,2.96);
     clerk(pay,1.06,0);
     const oven=-3.49*side;
-    box(oven,.88,-1.64,.82,1.76,1.36,steel,1);
-    for(const y of [.62,1.29]) {
-      box(oven+side*.42,y,-1.64,.04,.53,1.18,trim);
-      strip(oven+side*.444,y,-1.64,.01,.31,.95,'#da7634');
-      box(oven+side*.473,y+.202,-1.64,.066,.04,1.02,steel);
-    }
+    // Illustrative compact deck oven. The packed model adds recessed doors,
+    // racks, controls and handles, while these boxes remain the offline and
+    // slow-network fallback. Its face always points into the selling floor.
+    fixture('bakery-oven', () => {
+      box(oven,.88,-1.64,.82,1.76,1.36,steel,1);
+      for(const y of [.62,1.29]) {
+        box(oven+side*.42,y,-1.64,.04,.53,1.18,trim);
+        strip(oven+side*.444,y,-1.64,.01,.31,.95,'#da7634');
+        box(oven+side*.473,y+.202,-1.64,.066,.04,1.02,steel);
+      }
+    }, side > 0 ? 'right' : 'left');
+    fixtures.get('bakery-oven').fit = ({attributes: {position: p}}) => {
+      for(let i=0;i<p.count;i++) p.setX(i,p.getX(i)+oven);
+    };
     for(const x of [-2.54,0,2.54]) strip(x,H-.024,-2.83,1.25,.035,.16,light);
     const [x,z,,rows]=tables[0];
     spots.push([x,z+rows*.26+.53,'shelf','🥐',0],[0,-3.08,'shelf','🍞',1],[2.53*side,cz,'shelf','🍰',2]);

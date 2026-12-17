@@ -19,6 +19,7 @@ const assets = {
   'shopfront': [350000,11000,['frame','glass']],
   'kitchen': [360000,13000,['kitchen']],
   'dining': [240000,8500,['bap','grill','pub','chicken']],
+  'bakery-oven': [150000,5200,['left','right']],
   'home-cushion': [320000,13000,['cushion']],
   'home-duvet': [80000,3200,['duvet']],
   'home-dining': [40000,1600,['couple','family','chair']]
@@ -404,6 +405,28 @@ async function shops() {
   }
   assert.deepEqual(requests,fetched,'layouts must reuse the same packs');
   assert.ok(textures.every(t=>t.disposed()===1),'leaked lighting sheet');
+
+  // All three illustrative bakery layouts share one oven download. The two
+  // facing meshes keep controls and handles toward the customer aisle.
+  const bakeries=[], layouts=new Set(), bakeryRequests=requests.length;
+  for(let x=0;x<24 && layouts.size<3;x++) {
+    const room=enter('bakery','food',x%2===0,{x,z:125});
+    const key=JSON.stringify(room.spots);
+    if(layouts.has(key)) { leave(room); continue; }
+    layouts.add(key); bakeries.push(room);
+  }
+  assert.equal(layouts.size,3,'bakery layout count');
+  assert.equal(requests.length,bakeryRequests+1,'bakery oven in-flight cache');
+  await settle('bakery-oven');
+  for(const room of bakeries) {
+    const oven=node(room,'bakery-oven');
+    assert.ok(oven?.geometry.index.count>0,'bakery oven installation');
+    oven.geometry.computeBoundingBox();
+    const box=oven.geometry.boundingBox;
+    assert.ok(Math.min(Math.abs(box.min.x),Math.abs(box.max.x))>2.9,'bakery oven wall position');
+    assert.ok(fallback(room)>0,'bakery fallback retirement removed unrelated stock');
+    leave(room);
+  }
 }
 
 async function homes() {

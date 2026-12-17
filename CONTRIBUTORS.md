@@ -25,6 +25,7 @@ Share is each person's points over all people's points. "With AI" is the part do
 
 Started KO-OP and built everything up to December 12, 2026 alone, directing AI agents and an asset machine day and night: a whole country streamed in the browser from public data, real traffic, palaces, the Han river, citizens with a daily life and a mind, and the economy, population and city government simulations under them. Every later contribution stands on this.
 
+- 2026-12-17: Thank you for giving Seoul bakeries twin ovens with glowing doors and making sure each oven faces the room in all three layouts.
 - 2026-12-17: Thank you for keeping vehicles visible through camera turns with smaller GPU uploads and for checking every station exit against the original road search.
 - 2026-12-17: Thank you for the distinct pharmacy interiors around Seoul and for cutting the cost of preparing terrain, street labels and people outside the camera view.
 - 2026-12-17: Thank you for keeping the same faces and outfits when a diner turns to look across the room and for clearing the Yongsan crossing.
@@ -162,6 +163,7 @@ Started KO-OP and built everything up to December 12, 2026 alone, directing AI a
 
 KO-OP를 시작하고 2026년 12월 12일까지 모든 것을 혼자 만들었습니다. AI 에이전트와 에셋 기기를 밤낮으로 이끌며 공공데이터로 나라 하나를 브라우저에 스트리밍하고, 실제 교통, 궁궐, 한강, 하루와 마음이 있는 시민, 그 아래의 경제, 인구, 시정 시뮬레이션까지 세웠습니다. 이후의 모든 기여가 이 위에 섭니다.
 
+- 2026-12-17: 서울 빵집 세 가지 배치에 맞춰 손님 쪽으로 문이 보이게 하고, 유리 너머로 두 칸의 오븐 불빛이 비치도록 만들어 주셔서 감사합니다.
 - 2026-12-17: 카메라를 돌릴 때 차량이 계속 보이면서도 그래픽 메모리로 보내는 데이터가 줄도록 하고 모든 역 출구를 기존 도로 검색과 대조해 주셔서 감사합니다.
 - 2026-12-17: 서울 약국마다 다른 진열대와 조제실을 만들고 지형과 지명, 화면 밖 시민을 처리할 때 드는 비용을 줄여 주셔서 감사합니다.
 - 2026-12-17: 식당 안을 돌아봐도 손님들의 얼굴과 옷이 이어지도록 하고 용산역 횡단보도 앞을 비워 주셔서 감사합니다.
