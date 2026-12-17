@@ -172,6 +172,23 @@ try {
     await page.clock.fastForward(3000);
     assert.deepEqual(await page.evaluate(() => guideState()), ['2/5', true]);
   }
+  // The citizen introduction can stay open while the player reads. Neither
+  // its own camera nor a delayed answer counts towards the walking tutorial.
+  await page.evaluate(() => {
+    guide.startGuide();
+    document.body.insertAdjacentHTML('beforeend', '<div id="god-dn"></div>');
+  });
+  await page.clock.fastForward(30000);
+  assert.equal(await page.evaluate(() => guideState()[0]), '1/5');
+  await page.evaluate(() => { document.getElementById('god-dn').id = 'koop-me'; });
+  await page.clock.fastForward(30000);
+  assert.equal(await page.evaluate(() => guideState()[0]), '1/5');
+  await page.evaluate(() => document.getElementById('koop-me').remove());
+  await page.clock.runFor(500);
+  await page.clock.fastForward(23000);
+  assert.equal(await page.evaluate(() => guideState()[0]), '1/5');
+  await page.clock.fastForward(3000);
+  assert.equal(await page.evaluate(() => guideState()[0]), '2/5');
   assert.deepEqual(errors, []);
   console.log('[PASS] Home HUD, touch targets, menus, rotations, cancel, progress and shortcuts');
 } finally { await browser.close(); }

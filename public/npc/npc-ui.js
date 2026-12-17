@@ -754,7 +754,8 @@ export function create(X) {
   const BP = import(/* @vite-ignore */ new URL('god/body.js', D.baseURI).href).catch(() => null);
   let request = 0;
   const playable = n => n?.uuid && !isKid(n) && n.plan?.length && n.anchors?.home && !String(n.uuid).includes(':fam:');
-  async function liveAs(n, quiet, hr) {
+  async function liveAs(n, quiet, hr, arrival) {
+    if (arrival) arrival.life = null;
     if (n && !playable(n)) return;
     chosen = true;
     tableReply = null;
@@ -841,6 +842,9 @@ export function create(X) {
       dispatchEvent(new CustomEvent('koop:act', { detail: { fx: 'possess', need, t: tx, quiet: !!quiet } })); quiet || !tx || setTimeout(() => active === life && onToast?.(tx), 2600); }); });
     const hm = n.anchors.home; if (!quiet) { void g?.teleport?.(toX(hm.lon), toZ(hm.lat)); onToast?.(fmtTpl(L.go, [n.displayName, hm.label])); closeDrawer(); }
     render();
+    // 첫 등장만 몸과 지갑이 확정된 시점에 연출을 준비한다. 옷이 다 입혀져야
+    // 첫 화면을 여는 신호는 그대로이며, 다른 빙의 요청도 여전히 옷을 기다린다.
+    if (arrival) { arrival.life = active; arrival.appearance = appearance; return; }
     return appearance;
   }
   // 한 줄 "다음": 갈 만한 소원 장소(2 km 안) > 지금 일과(위 줄에 이미 있음) > 일과를 마쳤으면 가장 낮은 욕구. 거리와 방향, 멀면 탈것 (7차 비평)

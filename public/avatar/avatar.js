@@ -1006,7 +1006,8 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
   async function wear(p) {
     const gen = ++lGen; status = 'loading';
     try {
-      const reuse = act && sameP(act.p, p), ins = reuse ? act : await buildInst(p);
+      const reuse = act && sameP(act.p, p), ins = reuse ? act : await buildInst(p, () => gen === lGen);
+      if (!ins) return false;
       if (!reuse) {
         // 얼굴형 다듬기는 미리 잘게 나눠 만들어 캐시에 넣고(dressInst가 같은 열쇠로 꺼내 씀), 옷 입히기와 색칠은 따로 쉬어 가며
         const fs = p.fs ?? 1, ns = p.ns ?? 1;
@@ -1026,6 +1027,7 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
     } catch (e) { if (gen === lGen) { status = act ? 'ready' : 'error'; console.warn(e); } return false; }
   }
 
+  let firstLook;
   const ensureReady = () => (readyP ||= (async () => {
     const res = await fetch(resA(MPATH)); if (!res.ok) throw Error(res.status);
     const m = await res.json(); clipN = { ...clipN, ...m.clips };
@@ -1035,7 +1037,20 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
     // 저장된 코디가 안 입혀지면(부품 받기 실패, 깨진 저장값) 기본 코디로, 그것도 안 되면 실패로 보고 잠시 뒤 다시 시도
     const month = new Date(Date.now() + 9 * 36e5).getUTCMonth() + 1;
     const first = collection[month >= 5 && month <= 9 ? 2 : 0];
-    if (!await wear(normalize(ldJ(SKEY) || first)) && !act && !await wear(normalize({ preset: AVC[21], face: 1, mouth: 1 })) && !act) throw Error('avatar wear failed');
+    // 시작할 시민이 정해졌다면 그 몸을 한 번만 만든다. 부품을 받는 동안
+    // 선택이 바뀌면 이전 몸을 붙이지 않고, 실패한 경우에만 내 코디로 복구한다.
+    while (!act) {
+      const look = firstLook;
+      if (look) {
+        look.worn = await wear(normalize(look.raw));
+        if (look.worn) break;
+        if (look !== firstLook) continue;
+      }
+      if (await wear(normalize(ldJ(SKEY) || first))) break;
+      if (look !== firstLook) continue;
+      if (!await wear(normalize({ preset: AVC[21], face: 1, mouth: 1 })) && look === firstLook && !act) throw Error('avatar wear failed');
+    }
+    firstLook = null;
     fails = 0; return true;
   })().catch(e => {
     readyP = null; status = 'error'; console.warn(e);
@@ -1053,7 +1068,10 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
     return true;
   }
   async function apply(raw, persist = true) {
-    await ensureReady(); const ok = await wear(normalize(raw));
+    let look;
+    if (!act && raw && !persist) { look = firstLook = { raw }; ++lGen; }
+    await ensureReady();
+    const ok = look ? !!look.worn : await wear(normalize(raw));
     if (ok && wOpen) { draft = normalize(prof); renderWardrobe(); }
     if (ok && persist) return saveProfile(prof);
     return ok;

@@ -130,6 +130,7 @@ assert.equal(freed, 19);
   globalThis.window = { get AudioContext() { sounds++; } };
   globalThis.document = {
     getElementById: id => id === 'loading' ? loading : null,
+    addEventListener: (k, fn) => events.set(k, fn), removeEventListener: k => events.delete(k),
     head: { appendChild() {} }, body: { appendChild: el => { title = el; } },
     createElement: () => ({
       remove() {}, classList: { add: k => { title[k] = true; }, remove: k => { title[k] = false; } },
@@ -164,6 +165,32 @@ assert.equal(freed, 19);
     assert.equal(st.camDist, 7);
     assert.equal(st.camPitch, .23);
     await playing;
+    // A slow graphics queue must not stretch a visible three-second cue to
+    // fifteen multi-second frames. A background tab does not count as visible.
+    const arrival = play({ st, scene, THREE }, '다음 시민');
+    queue.shift()(8000);
+    queue.shift()(8250);
+    document.hidden = true;
+    events.get('visibilitychange')?.();
+    document.hidden = false;
+    events.get('visibilitychange')?.();
+    const end = 90000 + (still ? 1600 : 3000) - 250;
+    queue.shift()(90000);
+    queue.shift()(end - 1);
+    assert.equal(scene.children.length, 3, 'the active entrance ended before its sound');
+    queue.shift()(end + 1);
+    assert.equal(scene.children.length, 0, 'the introduction is still waiting for GPU frames');
+    assert.equal(st.camDist, 7);
+    assert.equal(events.size, 0);
+    await arrival;
+    let current = true;
+    const superseded = play({ st, scene, THREE }, '이전 시민', () => current);
+    queue.shift()(95000);
+    current = false;
+    queue.shift()(95200);
+    assert.equal(scene.children.length, 0);
+    assert.equal(events.size, 0);
+    await superseded;
   }
   globalThis.setTimeout = schedule;
   for (const key of ['window', 'document', 'matchMedia', 'requestAnimationFrame', 'addEventListener', 'removeEventListener']) delete globalThis[key];

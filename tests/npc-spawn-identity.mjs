@@ -184,6 +184,13 @@ console.log('[PASS] Spawn identity, unavailable plans, handoff, stale and active
 // Exercise the real drawer transition. A rejected target must not eject the active
 // citizen, change their appearance, or clear the save used for the next session.
 {
+  // A real life also starts the one shared family clock in famout.js.
+  // Wait for its callback before counting the transient introduction timers.
+  const household = Promise.withResolvers(), track = globalThis.setInterval;
+  globalThis.setInterval = (fn, ms) => {
+    if (ms === 1000) household.resolve(fn);
+    return track(fn);
+  };
   const changed = [];
   globalThis.dispatchEvent = e => { if (e.type === 'koop:body') changed.push(e.detail.id); };
   document.getElementById = id => id === 'start' ? { addEventListener() {} } : null;
@@ -236,5 +243,77 @@ console.log('[PASS] Spawn identity, unavailable plans, handoff, stale and active
   assert.equal(localStorage['test.life'], undefined);
   assert.equal(body.current(), 'me');
   assert.deepEqual(changed, [me.uuid, 'me']);
+
+  const family = await household.promise;
+  globalThis.setInterval = track;
+  assert.deepEqual([...intervals], [family]);
+  // The city has already opened on its normal fallback while clothing is
+  // delayed. Exercise the actual saved body, not a substitute chosen by a test.
+  const npc = { who: () => me, liveAs: ui.liveAs, get life() { return ui.life; } };
+  const game = Object.assign(__game, setup(me).game, { npc, ensureNpc: () => npc });
+  const tick = () => new Promise(setImmediate);
+  let release, ready = 0;
+  game.avatar = { apply(p, save) {
+    assert.equal(save, false);
+    if (p === me.profile) return new Promise(resolve => { release = resolve; });
+  } };
+  const opening = run(game, pick, null, () => { ready++; });
+  await tick();
+  assert.equal(body.current(), me.uuid);
+  assert.equal(localStorage['test.life'], me.uuid);
+  assert.equal(ready, 0, 'the normal first frame still waits for the selected outfit');
+  assert.equal(cards.length, 1, 'an open city still waits for clothing to show the citizen choice');
+  const card = cards.pop();
+  assert.ok(card.innerHTML.includes(me.displayName));
+  card.buttons[1].onclick();
+  await tick();
+  assert.equal(body.current(), 'me');
+  assert.equal(localStorage['test.life'], undefined);
+  release(true);
+  await opening;
+  assert.equal(ready, 0, 'late clothing must not re-open a cancelled life');
+  assert.equal(cards.length, 0);
+
+  // A player who opened the phone first keeps control until they close it.
+  // While waiting, a walk into town accepts the choice, and re-entering the
+  // same citizen must never let the old card act on a new wallet.
+  for (const action of ['close', 'walk', 'switch']) {
+    const frames = [], raf = globalThis.requestAnimationFrame;
+    globalThis.requestAnimationFrame = fn => frames.push(fn);
+    let phone = true;
+    document.getElementById = id => id === 'ph' ? { classList: { contains: () => phone } } : null;
+    game.st.pos.x = 0;
+    const start = run(game, pick, null, () => { ready++; });
+    await tick();
+    assert.equal(cards.length, 0);
+    assert.equal(frames.length, 1);
+    const life = ui.life;
+    assert.deepEqual([...intervals], [family]);
+    release(true);
+    await tick();
+    assert.equal(ready, 1);
+    ready = 0;
+    if (action === 'walk') game.st.pos.x = 31;
+    if (action === 'switch') {
+      await ui.liveAs(null);
+      const again = ui.liveAs(me, 1);
+      await tick();
+      release(true);
+      await again;
+      assert.notEqual(ui.life, life);
+    }
+    phone = false;
+    globalThis.requestAnimationFrame = raf;
+    frames.shift()();
+    await start;
+    assert.equal(cards.length, action === 'close' ? 1 : 0);
+    assert.equal(body.current(), me.uuid);
+    if (cards.length) cards.pop().buttons[1].onclick();
+    else await ui.liveAs(null);
+    await tick();
+    assert.equal(body.current(), 'me');
+    assert.deepEqual([...intervals], [family], 'the family clock alone should remain');
+  }
 }
+console.log('[PASS] Slow clothing, interrupted introductions and the phone preserve the committed life');
 console.log('[PASS] Rejected switches preserve the active citizen, clock, appearance and save');

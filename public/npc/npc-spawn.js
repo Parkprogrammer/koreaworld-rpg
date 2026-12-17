@@ -33,7 +33,14 @@ body.mb-touch.mb-land #koop-me .b{margin-top:8px}`;
 export async function run(G, bs, toast, onReady) {
   // The Start button committed to a citizen. Fetch navigation alongside
   // the citizen models, then let liveAs bind it to the verified identity.
-  if (bs.u && !G.npc?.life) void import('./npc-ui.js').then(m => m.prepareLifeControls()).catch(() => {});
+  const starting = bs.u && !G.npc?.life;
+  if (starting) {
+    void import('./npc-ui.js').then(m => m.prepareLifeControls()).catch(() => {});
+    // Load the storage module with the controls. Only liveAs can switch
+    // wallets, and only after the selected identity is actually resolved.
+    void import(new URL('god/body.js', D.baseURI).href).catch(() => {});
+  }
+  const descent = starting && import(new URL('god/descend.js', D.baseURI).href).catch(() => null);
   const npc = await G.ensureNpc();
   await npc.readyPromise;
   // 시작이 늦어져 먼저 열린 도시에서 이미 다른 생활을 시작했다면 기존 요청을 취소한다.
@@ -53,20 +60,39 @@ export async function run(G, bs, toast, onReady) {
   } else { const O = G.manifest.origin, y = bs.hd * Math.PI / 180, x = (bs.lon - O.lon) * O.kx - Math.sin(y) * 3.2, z = (O.lat - bs.lat) * O.kz - Math.cos(y) * 3.2;
     if (Math.hypot(x - G.st.pos.x, z - G.st.pos.z) > 60) await G.teleport?.(x, z); }
   if (npc.life) return;
-  await npc.liveAs(n, 1, bs.h);
-  const life = npc.life;
-  if (life?.n !== n) return;
-  onReady?.();
-  // 같은 사람에게 다시 깃들더라도 이전 소개 카드는 새 생활을 끝낼 수 없다.
+  const arrival = {}, st = G.st, x = st.pos.x, z = st.pos.z;
+  await npc.liveAs(n, 1, bs.h, arrival);
+  // 캐시된 구버전은 외모까지 기다린 뒤에 돌아온다. 새 버전은 실패 시
+  // 명시적으로 null을 줘 같은 사람에게 다시 깃든 생활도 구별한다.
+  const life = 'life' in arrival ? arrival.life : npc.life;
   const current = () => npc.life === life;
+  if (life?.n !== n || !current()) return;
+  // 첫 장면은 계속 선택한 코디를 기다린다. 느린 기기에서 도시가 먼저
+  // 열리면 강림과 확인을 옷이 다 만들어질 때까지 늦추지 않는다.
+  const ready = () => { if (current()) onReady?.(); };
+  if (arrival.appearance?.then) arrival.appearance.then(ready, e => { console.warn('[avatar]', e); ready(); });
+  else ready();
+  const left = () => Math.hypot(st.pos.x - x, st.pos.z - z) > 30 ||
+    D.body.classList.contains('hm-in') || D.body.classList.contains('ci-inside');
+  const busy = () => st.mode && st.mode !== 'walk' || D.body.classList.contains('ui-modal') ||
+    D.body.classList.contains('photo-mode') || G.map?.bigOpen || G.ui?.isOpen ||
+    npc.open || G.avatar?.wardrobeOpen || D.getElementById?.('ph')?.classList.contains('on');
   const b = n.plan.find(r => bs.h >= r[0] && bs.h < r[1]) || n.plan[0], an = n.anchors[b[3]] || n.anchors.home;
-  const O = G.manifest.origin, st = G.st, ax = (an.lon - O.lon) * O.kx, az = (O.lat - an.lat) * O.kz, d = Math.round(Math.hypot(ax - st.pos.x, az - st.pos.z));
-  st.camYaw = Math.atan2(ax - st.pos.x, az - st.pos.z) - Math.PI; // 갈 곳 쪽을 보게
+  const O = G.manifest.origin, ax = (an.lon - O.lon) * O.kx, az = (O.lat - an.lat) * O.kz, d = Math.round(Math.hypot(ax - st.pos.x, az - st.pos.z));
   const hh = `${Math.floor(bs.h)}:${String(Math.floor((bs.h % 1) * 60)).padStart(2, '0')}`;
 
   // 강림 연출 (public/god/descend.js): 하늘에서 빛이 내려와 이 사람에게 깃든 뒤에 소개 카드를 띄운다
-  await import(new URL('god/descend.js', D.baseURI).href).then(m => m.play(G, n.displayName)).catch(() => {});
-  if (!current()) return;
+  const active = () => current() && !left() && !busy();
+  if (descent) await descent.then(m => {
+    if (!m || !active()) return;
+    st.camYaw = Math.atan2(ax - st.pos.x, az - st.pos.z) - Math.PI;
+    return m.play(G, n.displayName, active);
+  }).catch(() => {});
+  // 연출 모듈이 오프라인이어도 로딩을 먼저 끝내거나 사용자가 연 창을 덮지 않는다.
+  const loading = D.getElementById?.('loading');
+  while (current() && !left() && (busy() || D.hidden || loading?.isConnected && loading.style.display !== 'none'))
+    await new Promise(requestAnimationFrame);
+  if (!current() || left()) return;
   const s = D.createElement('style'); s.textContent = CSS; D.head.appendChild(s);
   const el = D.createElement('div'); el.id = 'koop-me'; el.setAttribute('role', 'dialog');
   // 처음 한 번만 프롤로그 (docs/STORY.md): 당신은 바깥에서 온 신이고, 시민에게 깃들어야 세상을 만질 수 있다
@@ -103,7 +129,7 @@ export async function run(G, bs, toast, onReady) {
     if (!matchMedia('(pointer: coarse)').matches) G.renderer?.domElement?.requestPointerLock?.()?.catch?.(() => {});
   };
   // 고르지 않고 움직이거나(30 m) 순간이동, 집,가게에 들어가면 이미 깃든 상태 그대로 받아들인 것으로 보고 닫는다. 예전엔 카드가 수영, 비행, 집 안까지 화면 아래를 계속 가렸다
-  const p0 = { x: G.st.pos.x, z: G.st.pos.z }, mv = setInterval(() => { const q = G.st.pos; if (!current() || Math.hypot(q.x - p0.x, q.z - p0.z) > 30 || D.body.classList.contains('hm-in') || D.body.classList.contains('ci-inside')) close(true); }, 500);
+  const mv = setInterval(() => { if (!current() || left()) close(true); }, 500);
   const kd = e => { if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(e.key === 'Enter'); } };
   addEventListener('keydown', kd, true);
   const [yes, no] = el.querySelectorAll('button');

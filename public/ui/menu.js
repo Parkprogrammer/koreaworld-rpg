@@ -270,8 +270,9 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
     coach.classList.add('open'); show();
     tm = setInterval(() => {
       // 실제 흐른 시간으로 센다: 25초는 단계 시작 시각부터 (화면이 느려 타이머가 띄엄띄엄 돌아도 늦어지지 않게)
-      // 외출 안내는 실내에서 숨긴다. 몸과 카메라가 방으로 이동한 거리는 연습에 넣지 않는다.
-      if (D.body.classList.contains('hm-in') || D.body.classList.contains('ci-inside')) { paused = true; return; }
+      // 강림 연출, 시민 선택창 또는 실내 화면이 안내를 가리는 동안에는
+      // 자동 카메라와 경과 시간을 조작 연습에 넣지 않는다.
+      if ($('god-dn') || $('koop-me') || D.body.classList.contains('hm-in') || D.body.classList.contains('ci-inside')) { paused = true; return; }
       const n = performance.now();
       if (paused) {
         paused = false;

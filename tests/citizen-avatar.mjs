@@ -312,13 +312,14 @@ console.log('[PASS] shared avatar profiles', citizens.length, 'citizens,', faces
 // Use the actual avatar manager and all nine sets of GLBs. Only DOM, file loading and GPU rendering are stubbed.
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { makeGeo, getSh, lruG } from '../src/streamer.js';
-const element = () => ({ style: {}, classList: { toggle() {} }, querySelector: element, remove() {}, appendChild() {}, addEventListener() {} });
+const element = () => ({ style: {}, classList: { toggle() {}, remove() {} }, querySelector: element, remove() {}, appendChild() {}, addEventListener() {} });
 globalThis.document = { getElementById: element, body: element(), head: element(), createElement: element };
 const read = p => fs.readFileSync(new URL('../public/' + p, import.meta.url));
 globalThis.fetch = async p => new Response(read(p));
-let loads = 0;
+let loads = 0, beforePart;
 class FileLoader extends GLTFLoader {
   async loadAsync(p) {
+    if (beforePart) await beforePart(p);
     loads++;
     const b = read(p);
     return this.parseAsync(b.buffer.slice(b.byteOffset, b.byteOffset + b.length), '');
@@ -331,6 +332,36 @@ AV.setAvatarUi(ui);
 const skins = { casual: new THREE.Group() }, mgr = AV.createAvatarManager({ st: {}, skins });
 assert.ok(await mgr.ensureReady());
 const defaultProfile = mgr.profile;
+// A selected citizen can arrive while the saved wardrobe is still cold. Do
+// not flash another body first, even if the previous parts are in flight.
+{
+  const chosen = citizenAvatar(citizens[0], defaultProfile.body === 'm' ? 'kr-office-f' : 'kr-office-m');
+  const remove = globalThis.removeEventListener;
+  globalThis.removeEventListener = () => {};
+  for (const late of [false, true]) {
+    const host = new THREE.Group(), paths = [], requested = Promise.withResolvers(), resume = Promise.withResolvers();
+    const model = AV.createAvatarManager({ st: {}, skins: { casual: host } });
+    let attached = 0;
+    host.addEventListener('childadded', () => attached++);
+    beforePart = p => { paths.push(p); requested.resolve(); return resume.promise; };
+    const warm = model.ensureReady();
+    const stale = model.apply(defaultProfile, false);
+    if (late) await requested.promise;
+    const latest = model.apply(chosen, false);
+    resume.resolve();
+    assert.deepEqual(await Promise.all([warm, stale, latest]), [true, false, true]);
+    assert.equal(attached, 1, 'attached an unselected body during startup');
+    if (!late) assert.ok(!paths.some(p => p.endsWith('anims-' + defaultProfile.body + '.glb')));
+    const downloaded = paths.length;
+    const copy = await model.makeDouble(chosen);
+    assert.deepEqual(model.profile, copy.profile);
+    assert.equal(paths.length, downloaded, 'the street model must reuse the same parts');
+    copy.dispose(); model.dispose();
+    beforePart = null;
+  }
+  if (remove) globalThis.removeEventListener = remove;
+  else delete globalThis.removeEventListener;
+}
 // A new body needs fresh GLBs. Lose the slot during that load, then
 // return to the same citizen and reuse every downloaded part.
 {

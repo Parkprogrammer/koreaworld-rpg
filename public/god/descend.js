@@ -45,7 +45,7 @@ function glowTex(THREE) {
 }
 
 /** 깃드는 순간 연출. G: __game, name: 깃드는 사람 이름. 끝나면 resolve (약 3초, 건너뛰면 바로) */
-export function play(G, name) {
+export function play(G, name, active = () => true) {
   return new Promise(done => {
     const THREE = G?.THREE, scene = G?.scene, st = G?.st;
     if (!THREE || !scene || !st?.pos || D.hidden) return done();
@@ -74,8 +74,10 @@ export function play(G, name) {
     const cam0 = { d: st.camDist, p: st.camPitch }, T = still ? 1.6 : 3, HIT = still ? .5 : 1.55;
     const ease = x => x < .5 ? 4 * x * x * x : 1 - (-2 * x + 2) ** 3 / 2;
     let t = 0, last, snd, hit = false, end = false;
+    const pause = () => { last = undefined; };
     const finish = () => {
       if (end) return; end = true; removeEventListener('keydown', skip, true); removeEventListener('pointerdown', skip, true);
+      D.removeEventListener?.('visibilitychange', pause);
       scene.remove(pillar, orb, ring); pillarG.dispose(); pillarM.dispose(); orbM.dispose(); tex.dispose(); ringG.dispose(); ringM.dispose();
       st.camDist = cam0.d; st.camPitch = cam0.p;
       ov.classList.remove('on'); setTimeout(() => ov.remove(), 900);
@@ -86,7 +88,12 @@ export function play(G, name) {
     addEventListener('keydown', skip, true); addEventListener('pointerdown', skip, true);
     const step = now => {
       if (end) return;
-      const dt = Math.min(.2, (now - last) / 1000); last = now; t += dt;
+      if (!active()) return finish();
+      if (D.hidden) { pause(); return requestAnimationFrame(step); }
+      // 실제 재생 시간에 맞춘다. 효과음은 실시간이므로 느린 GPU에서
+      // 0.2초씩만 더하면 3초짜리 연출이 끝난 뒤에도 카메라가 남는다.
+      t += (now - (last ?? now)) / 1000; last = now;
+      if (t >= T) return finish();
       const px = st.pos.x, pz = st.pos.z, by = st.pos.y - 1;
       pillar.position.set(px, by, pz); ring.position.set(px, by + 1.35, pz);
       pillarM.uniforms.uT.value = t;
@@ -99,7 +106,6 @@ export function play(G, name) {
       if (hit) { const r = (t - HIT), s = 1 + r * 26; ring.scale.set(s, 1, s); ringM.opacity = Math.max(0, .9 - r * .75); }
       // 카메라: 높은 하늘에서 내려다보다가 어깨 뒤로 내려온다
       if (!still) { const c = ease(Math.min(1, t / T)); st.camDist = 150 + (cam0.d - 150) * c; st.camPitch = 1.05 + (cam0.p - 1.05) * c; }
-      if (t >= T) return finish();
       requestAnimationFrame(step);
     };
     // 첫 화면에서 카메라와 재질은 예열하되, 로딩창이 걷힌 뒤에만
@@ -107,7 +113,9 @@ export function play(G, name) {
     if (!still) { st.camDist = 150; st.camPitch = 1.05; }
     orb.position.set(P.x, base + 1.3 + (still ? 40 : 260), P.z);
     const begin = now => {
-      if (loading?.isConnected && loading.style.display !== 'none') return requestAnimationFrame(begin);
+      if (!active()) return finish();
+      if (D.hidden || loading?.isConnected && loading.style.display !== 'none') return requestAnimationFrame(begin);
+      D.addEventListener?.('visibilitychange', pause);
       last = now; ov.classList.add('on'); snd = sound(); step(now);
     };
     requestAnimationFrame(begin);
