@@ -29,6 +29,22 @@ The rooms, furnishings, window views and light maps are original KO-OP artwork (
 
 예술의전당은 위 지도와 사진을 참고해 직접 만든 블렌더 모델입니다. 사진을 텍스처로 사용하지 않았습니다. 외벽과 높이, 계단광장의 단 수와 조명 위치, 바닥 포장, 서예박물관과 부속동은 추정한 형태이며 음악분수는 한 장면을 고정해 표현했습니다.
 
+## Seoul Express Bus Terminal / 서울고속버스터미널
+
+The terminal, Central City and hotel share one original KO-OP model, `express-bus-terminal.glb` (CC-BY-SA-4.0). Build from the repository root with `blender -b --factory-startup --python-exit-code 1 -P scripts/blender/gen_a72_express_bus_terminal.py` after installing the Node dependencies. The script calls gltfpack and the project watermark tool. The signs use original Korean outlines and Blender's built-in Latin lettering. No photo textures are included.
+
+[신반포로 전경](https://newsimg.koreatimes.co.kr/2025/12/05/cc251b32-f9fd-4d8d-9bdc-31ff6b8a65bc.jpg), [승차장 쪽 입면](https://artlecture.com/data/page/201903/editor_upload_20190305180737_3882.png), [호텔 저층부](https://www.haeahn.com/en/project/detail.do?prjctSeq=3123), [호텔 위치](https://www.openstreetmap.org/node/933102389)를 참고했습니다. 호텔 위치는 OpenStreetMap 기여자 자료(ODbL)를 바탕으로 기존 건물 범위에 맞췄습니다. 입면 비례, 창과 조명의 배치는 추정값입니다. 상가 안내는 축약했고 문 번호는 게임용입니다.
+
+## Yonsei University and Sinchon / 연세대학교와 신촌
+
+The three Blender and street assets below are original KO-OP (yj-yu/koreaworld-rpg) models, CC-BY-SA-4.0. Map outlines and the local garden polygons in `scripts/blender/yonsei_garden.json` come from [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL. Garden keys are way IDs. Coordinates are in metres relative to Underwood Hall, rotated into its local frame. The photos are visual references only.
+
+아래 세 에셋은 KO-OP에서 직접 제작했습니다. 건물 외곽과 정원 도형은 OpenStreetMap 기여자 자료입니다. 정원 파일의 키는 지도 도형 번호이며 좌표는 언더우드관을 기준으로 회전한 미터 단위 좌표입니다. 사진은 형태 확인에만 사용했습니다.
+
+- `yonsei-underwood.glb` uses [Stimson Hall](https://www.openstreetmap.org/way/246156118), [Appenzeller Hall](https://www.openstreetmap.org/way/246156116) and the [memorial](https://www.openstreetmap.org/way/1451291805). The paired halls follow the [west](https://www.sdmcc.co.kr/Heritage/?bmode=view&idx=17890906) and [east](https://www.sdmcc.co.kr/Heritage/?bmode=view&idx=17890932) photographs from Seodaemun Cultural Center. [Courtyard view](https://www.ohmynews.com/NWS_Web/View/at_pg.aspx?CNTN_CD=A0002531426). 스팀슨관과 아펜젤러관의 층고, 창호 깊이, 동상과 조경은 추정했으며 스팀슨관 전면은 게임의 도로 폭에 맞춰 물렸습니다.
+- `uni-yonsei-gate.glb` uses the [main gate](https://www.openstreetmap.org/node/5799952872) and [approach photo](https://ryugaku.myedu.jp/img/kor/yonsei/31.jpg). Letters use Noto Serif CJK KR Bold (SIL OFL 1.1). 정문 벽체 높이, 표지석 세부와 백양로 가로수 간격은 추정값입니다.
+- `sinchon-street.glb` incorporates [Seoul city street references](https://mediahub.seoul.go.kr/archives/2013301) and road and building edges from chunk c_-8_2. 연세로 동측 네 건물의 창호, 외장, 난간과 배수구는 추정 모델이며 현재 입점 업체를 확인한 자료는 아닙니다.
+
 ## Textures (`public/textures/`)
 
 ### Street finishes / 도로와 건물 표면
