@@ -31,6 +31,9 @@ body.mb-touch.mb-land #koop-me .g{margin-bottom:6px;padding-bottom:6px}
 body.mb-touch.mb-land #koop-me .b{margin-top:8px}`;
 
 export async function run(G, bs, toast, onReady) {
+  // The Start button committed to a citizen. Fetch navigation alongside
+  // the citizen models, then let liveAs bind it to the verified identity.
+  if (bs.u && !G.npc?.life) void import('./npc-ui.js').then(m => m.prepareLifeControls()).catch(() => {});
   const npc = await G.ensureNpc();
   await npc.readyPromise;
   // 시작이 늦어져 먼저 열린 도시에서 이미 다른 생활을 시작했다면 기존 요청을 취소한다.

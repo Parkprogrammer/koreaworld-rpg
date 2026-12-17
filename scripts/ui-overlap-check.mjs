@@ -411,8 +411,10 @@ async function runPoss(pw, vp) {
       await p.locator('#ld-who .wh-c').first().click();
       if (await p.locator('#ld-who input').isVisible()) throw new Error('Name input still active after picking a citizen');
     }
-    const selected = vp === 'sport' ? await p.evaluate(() => window.__bootSpawn?.u) : null;
-    if (vp === 'sport' && !selected) throw new Error('no citizen selected');
+    // Landscape also has a real selection. A slow introduction is not
+    // permission to switch to the first adult in the population.
+    const selected = await p.evaluate(() => window.__bootSpawn?.u);
+    if (!selected) throw new Error('no citizen selected');
     await p.evaluate(() => document.getElementById('start').click());
     await p.evaluate(PAGE);
     const setTag = tg => p.evaluate(x => { window.__uo.tag = x; }, tg);
@@ -422,24 +424,25 @@ async function runPoss(pw, vp) {
       res.samples.push({ tag, n: bs.length, cov });
       if (shots) await p.screenshot({ path: path.join(shots, `${vp}_${tag}.png`) }).catch(() => {});
     };
-    // 소개 카드에서 '이 사람으로 살기', 카드가 안 뜨면 게임 API로 깃든다
+    // 소개 카드가 늦더라도 시작할 때 골랐던 시민을 그대로 확인한다.
     await setTag('poss-card');
     const card = await p.waitForFunction(() => document.querySelector('#koop-me button.y'), null, { timeout: 90000, polling: 250 }).then(() => true, () => false);
     if (card) { await p.waitForTimeout(1200); await sample('poss-card'); await p.evaluate(() => document.querySelector('#koop-me button.y')?.click()); }
-    else if (!selected) await p.evaluate(() => { void window.__game.ensureNpc?.().then(n => n.readyPromise.then(() => n.liveAs(n.citizens.find(c => c.plan && c.age >= 20), 1))); }); // 기다리지 않는다 (evaluate에는 시간 제한이 없어 멈출 수 있다)
-    res.how = card ? 'card' : selected ? 'selection' : 'api';
+    res.how = card ? 'card' : 'selection';
     // 모바일에서 첫 3D 프레임이 늦어져도 DOM과 실제 빙의 결과를 확인한다.
     // 고른 시민이 있으면 임의의 다른 시민으로 대체해 성공 처리하지 않는다.
     const ok = await p.waitForFunction(id => {
       const n = window.__game?.npc?.life?.n;
       const btn = document.getElementById('npc-life-btn');
-      return (id ? n?.uuid === id : !!n) && !!btn?.onclick && !!btn.textContent;
+      return n?.uuid === id && !!btn?.onclick && !!btn.textContent;
     }, selected, { timeout: 30000, polling: 250 }).then(() => true, () => false);
     if (!ok) {
-      const state = await p.evaluate(() => ({
+      const state = await p.evaluate(id => ({
+        same: window.__game.npc?.life?.n?.uuid === id,
+        control: !!document.getElementById('npc-life-btn')?.onclick,
         frames: window.__game.worldFrames, card: !!document.querySelector('#koop-me'),
         loaded: !!window.__game.npc, possessed: !!window.__game.npc?.life?.n,
-      }));
+      }), selected);
       throw new Error('possession did not start for selected citizen ' + JSON.stringify(state));
     }
     await p.waitForTimeout(6000); await sample('poss');
@@ -475,6 +478,8 @@ async function runPoss(pw, vp) {
     await setTag('poss-hud+toast'); await p.evaluate(() => { const t = document.getElementById('toast'); if (t) { t.textContent = 'UI overlap check toast message with the place card open'; t.style.opacity = 1; } });
     await p.waitForTimeout(700); await sample('poss-hud+toast');
     await p.evaluate(() => { const t = document.getElementById('toast'); if (t) t.style.opacity = 0; });
+    const same = await p.evaluate(id => window.__game.npc.life?.n?.uuid === id, selected);
+    if (!same) throw new Error('the selected citizen changed during the walk');
     res.hudTxt = await p.evaluate(() => document.getElementById('hud')?.innerText.replace(/\s+/g, ' ').slice(0, 300));
     await p.evaluate(() => clearInterval(window.__uoTh));
     const r = await p.evaluate(() => ({ ov: [...window.__uo.seen.values()], off: [...window.__uo.off.values()], cut: [...window.__uo.cut.values()] }));

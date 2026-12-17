@@ -47,6 +47,43 @@ function setup(found) {
   return { game, npc, calls, notices, start: ready => run(game, pick, msg => notices.push(msg), ready) };
 }
 
+// The citizen data can still be loading when navigation is requested.
+// A transient failure can retry and a late result cannot pick a body.
+{
+  const { prepareLifeControls } = await import('../public/npc/npc-ui.js');
+  const original = globalThis.fetch;
+  let tries = 0, unblock, signal;
+  const started = new Promise(resolve => { signal = resolve; });
+  globalThis.fetch = async url => {
+    if (url !== 'data/npc/life.json') return original(url);
+    if (++tries === 1) throw Error('offline');
+    signal();
+    return { json: () => data('life') };
+  };
+  try {
+    const first = prepareLifeControls();
+    assert.equal(first, prepareLifeControls());
+    await assert.rejects(first,/offline/);
+    const f = setup(selected);
+    f.npc.readyPromise = new Promise(resolve => { unblock = resolve; });
+    const opening = f.start(() => assert.fail('stale selection signalled ready'));
+    await started;
+    const [walking, nav, labels] = await prepareLifeControls();
+    assert.equal(typeof walking.create,'function');
+    assert.equal(typeof nav.walker,'function');
+    assert.ok(labels.ap.btn[0]);
+    assert.equal(tries,2);
+    assert.deepEqual(f.calls,[]);
+    f.npc.liveAs(other);
+    unblock();
+    await opening;
+    assert.deepEqual(f.calls,[other.uuid]);
+    assert.equal(cards.length,0);
+  } finally {
+    globalThis.fetch = original;
+  }
+}
+
 // A missing schedule or stale lookup must never redirect the player to a different citizen.
 for (const found of [null, other, { ...selected, plan: null }, { ...selected, plan: [] }]) {
   const f = setup(found);

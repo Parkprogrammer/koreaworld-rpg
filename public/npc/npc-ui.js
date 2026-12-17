@@ -21,6 +21,17 @@ const bondNames = {
 const meal = (k, h) => k === 'lunch_local' && h < 10 ? 'breakfast_local' : k === 'lunch_local' && h >= 16 ? 'dinner_local' : k; // 식사 칸 이름은 시각으로 (아침 10시 전, 저녁 16시 뒤)
 const { round, max, atan2 } = Math, D = globalThis.document;
 // 직접 말을 건 때와 같은 몸의 관계, 기억 저장소를 쓴다. 들은 말과 실제 위치만 남긴다.
+// A slow avatar or street tile must not hold the walking controls behind
+// another round trip. Only resources are shared, never the chosen person.
+let controls;
+export function prepareLifeControls() {
+  return controls ||= Promise.all([
+    import(/* @vite-ignore */ new URL('npc/npc-life.js', D.baseURI).href),
+    import(/* @vite-ignore */ new URL('nav/nav.js', D.baseURI).href),
+    fetch('data/npc/life.json').then(r => r.json())
+  ]).catch(error => { controls = null; throw error; });
+}
+
 export function rememberGreeting({ pAff, getMem, addMem, saveMem, toLL, st, social, S }, me, peer, line) {
   const memory = getMem(peer), [lat, lon] = toLL(st.pos.x, st.pos.z);
   const at = Date.now();
@@ -797,14 +808,9 @@ export function create(X) {
     if (S.open && localSelf(S.sel?.uuid)) closeDrawer();
     // 생활 모듈은 부팅 9초 뒤에 도착할 수 있다. 그 사이에도 자동 완료 판정보다 먼저 복구한다.
     if (!g?.life?.state) life.beforeLifeLoad = ldJ(LIFE_KEY, {})?.autoOrders;
-    // Start the three independent requests together, only when playing a
-    // citizen. A quick switch shares the pending control, never a second one.
+    // The controls are attached only after the body and wallet have switched.
     if (!lx && !lxP) {
-      lxP = Promise.all([
-        import(/* @vite-ignore */ new URL('npc/npc-life.js', D.baseURI).href),
-        import(/* @vite-ignore */ new URL('nav/nav.js', D.baseURI).href),
-        fetch('data/npc/life.json').then(r => r.json())
-      ]).then(([module, nav, data]) => {
+      lxP = prepareLifeControls().then(([module, nav, data]) => {
         if (!life || S.disposed) return;
         lx = module.create({ g, nav, data, ui, coll: X.coll, toast: onToast, find: findNpc, affinity: pAff,
           remember: (me, peer, line) => rememberGreeting(X, me, peer, line),
