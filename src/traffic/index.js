@@ -462,6 +462,10 @@ export function buildRoadGraph(mapRoads, places, zones, mapOW, mapW, opt) {
   }
   // Append cross-tile exits after existing roads to keep their IDs stable.
   for (const {exit} of links) if (exit) { roads.push(exit); addLink(exit, -2); }
+  // 청크로 복원한 일방통행 차도. 기존 교차로, 터널과 보정 간선의 순서를 보존한다.
+  for (const [i, road] of opt?.oneWayLinks?.entries() || []) {
+    roads.push(road); restored.push(road); addLink(road, -5 - i);
+  }
   // 넓은 일방로와 다른 길이 만나는 갈림길은 지도에서 한 점으로 합쳐진다.
   // 차도 안쪽이 겹치는 쪽은 두 중심선의 수직 거리까지만 왼쪽 차로로 쓴다.
   for (const e of edges) if ((e.ow || e.sep) && !e.ring && e.w >= 8) for (const id of nodes[e.v][3]) {
@@ -972,7 +976,8 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
     // im은 차 칸별 자료(행렬, 색, aSig)로만 쓰고 그리지 않는다(빈 칸, 뒤쪽 차의 삼각형을 그리지 않음, DC 같음).
     const rg = new THREE.BufferGeometry(), rs = new Float32Array(tot);
     for (const n in im.geometry.attributes) if (n !== 'aSig' && n !== 'aHid') rg.setAttribute(n, im.geometry.attributes[n]);
-    rg.setIndex(im.geometry.index); rg.setAttribute('aSig', new InstancedBufferAttribute(rs, 1));
+    rg.setIndex(im.geometry.index); rg.setAttribute('aPool', new InstancedBufferAttribute(new Int16Array(tot * 4), 4));
+    rg.setAttribute('aSig', new InstancedBufferAttribute(rs, 1));
     if (isBus) rg.busRows = [busOrd, cnt];
     im.rIM = makeIM(rg, wheelMat(trafficMat, rg, im.name), tot, im.name + '-lo', 1); im.wR = im.rIM.material.wR; im.wB = im.rIM.material.wB; im.rIM.sigA = rs; im.rIM.count = 0; im.visible = false;
     meshList.push(im);
@@ -1171,6 +1176,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
       q.busRows = lowSpec ? [0, busN] : im.rIM.geometry.busRows;
       if (lowSpec) busBatch = im;
       wheelQ.push(im);
+      q.setAttribute('aPool', new InstancedBufferAttribute(new Int16Array(HI_N * 4), 4));
       q.setAttribute('aSig', new InstancedBufferAttribute(sa, 1)); h.count = 0; h.sigA = sa;
       h.setColorAt(0, _col.setHex(0xffffff));
       im.hi = [q, h.material]; im.hiIM = h;
@@ -1198,6 +1204,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
   }
   function publishCars(mesh, count) {
     mesh.count = count;
+    beams?.paint?.(mesh, count, uploadPrefix);
     uploadPrefix(mesh.instanceMatrix, count);
     uploadPrefix(mesh.geometry.attributes.aSig, count);
     if (mesh.instanceColor) uploadPrefix(mesh.instanceColor, count);

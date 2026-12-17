@@ -115,7 +115,11 @@ const press = async c => { await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, 
     globalThis.setTimeout = (f,ms) => ms === 1500 ? serve.push(f) : queueMicrotask(f);
     globalThis.localStorage = { getItem(k) { if (k===key) reads++; return store.get(k); }, setItem:(k,v)=>store.set(k,v) };
     __game.manifest = {worldId:'seoul-world'}; __game.hour = 20; __game.month = 7;
-    worker = {life:owner};
+    const calls = [];
+    worker = {life:owner, greetStall(c) {
+      calls.push([worker.life.n.uuid,__game.manifest.worldId,c.x,c.z]);
+      return calls.length > 1; // busy on the first scan
+    }};
     wallet.addWon = n => paid.push(n);
     assert.deepEqual(visit(),['떡볶이','어묵 꼬치','찐 옥수수']);
     const skew = all('ci-row')[1];
@@ -148,6 +152,17 @@ const press = async c => { await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, 
     assert.equal(visit()[0],'어묵 꼬치');
     assert.equal(all('ci-row')[0].children[1].textContent,(1000).toLocaleString()+'원');
     assert.equal(leave(),'지난번처럼 어묵 꼬치 드릴까요?');
+    // Standing by the counter, changing bodies, or trying another world is not a return.
+    assert.deepEqual(calls,[]);
+    approach(582); __game.hour = 21.5;
+    approach(); assert.equal(calls.length,1);
+    approach(); assert.equal(calls.length,2);
+    st.pos.set(576.9,0,318); panel.update(.2);
+    assert.equal(panel.current,null);
+    for (let i=0;i<6;i++) { visit(); leave(); }
+    assert.deepEqual(calls,Array(2).fill(['me1','seoul-world',573,318]));
+    assert.deepEqual(paid,[-1000]);
+    __game.hour = 20;
     const w = owner.lastWalk = {id:'p',at:now,body:owner.n.uuid,day:owner.done,start:19,end:21,revision:3};
     const friend = {npc:{uuid:'p',age:35,anchors:{home:{}},plan:[[]]},activity:'social_chat',x:574,z:319,y:0,shared:w};
     const bond = {friends:true,at:now,revision:3};
@@ -187,7 +202,9 @@ const press = async c => { await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, 
     assert.match(approach(),/찐 옥수수 먹던 노점/);
     now = Date.UTC(2026,11,16,11); __game.month = 12; __game.weekday = 3;
     assert.match(approach(),/노점에서 사 먹기/);
+    approach(582);
     const winter = visit();
+    assert.equal(calls.length,2,'no cue for a dish which has left the menu');
     assert.equal(winter[0],'떡볶이'); assert.ok(!winter.includes('찐 옥수수'));
     assert.ok(!leave().includes('지난번'));
   } finally {

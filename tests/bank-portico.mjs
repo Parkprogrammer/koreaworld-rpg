@@ -123,6 +123,27 @@ assert.equal(stats.drawCalls,6);
 assert.ok(stats.ext.includes('EXT_meshopt_compression'));
 assert.ok(stats.tris<26000 && stats.bytes<350000);
 assert.deepEqual(stats.textures.map(t=>[t.w,t.h]),[[256,128],[256,128]]);
+
+// The joints sit in the original plane behind the window reveals. Sample
+// actual linear vertex colours to catch a flat export or lost contact bake.
+function granite(u,y){
+  const p=pos(u,32);
+  ray.ray.origin.set(p.x,e.y+y,p.z);
+  ray.ray.direction.set(-s,0,-c);
+  const hit=ray.intersectObject(e.nearGroup)[0];
+  assert.equal(hit.object.material.name,'Museum_granite');
+  if(Math.abs(u)>7)assert.ok(Math.abs(hit.distance-14.85)<.01);
+  const col=hit.object.geometry.attributes.color;
+  const weights=hit.barycoord.toArray();
+  return [hit.face.a,hit.face.b,hit.face.c].reduce((v,j,i)=>
+    v+weights[i]*(.2126*col.getX(j)+.7152*col.getY(j)+.0722*col.getZ(j)),0);
+}
+for(const side of [-1,1]){
+  const pier=side*7.42,shaft=side*3.23;
+  assert.ok(granite(pier,4.89)<granite(pier,5.08)*.87,'cut granite joint');
+  const middle=granite(shaft,4.25);
+  for(const y of [2.35,6.68])assert.ok(granite(shaft,y)<middle-.025,'column contact');
+}
 lm.dispose();
 console.log('Bank of Korea Museum',steps,'positions',rays,'mesh hits',
   'step',step.toFixed(4),'m max error',gap.toFixed(4),'m');

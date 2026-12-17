@@ -4,8 +4,8 @@
   "repo": "https://github.com/yj-yu/koreaworld-rpg",
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
-  "totalAssets": 1742,
-  "layer2Assets": 1637,
+  "totalAssets": 1748,
+  "layer2Assets": 1643,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -2077,17 +2077,17 @@
     {
       "path": "models/heroes/aloft-myeongdong.glb",
       "watermarkId": "models/heroes/aloft-myeongdong.glb",
-      "sha256": "0d3438804440340a8fb84ad1a71143f6efbf34088837eeef0648c0c5410c3953",
-      "bytes": 61384,
+      "sha256": "56cf773c5b632480915c2437c0b4d404f42aa48c20862ff829a7dd3d3e30474c",
+      "bytes": 90820,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 604,
-      "matchedBits": 595,
-      "matchRate": 0.985099,
-      "zScore": 23.844,
-      "tris": 3518,
+      "geomBits": 752,
+      "matchedBits": 732,
+      "matchRate": 0.973404,
+      "zScore": 25.964,
+      "tris": 4848,
       "quantTransforms": [
         {
           "s": [
@@ -2580,19 +2580,48 @@
       ]
     },
     {
-      "path": "models/heroes/bank-of-korea.glb",
-      "watermarkId": "models/heroes/bank-of-korea.glb",
-      "sha256": "24fd60de822f4916d168781d7286e9084a092d1897cb213e466c42d12de078ec",
-      "bytes": 340852,
+      "path": "models/heroes/avenuel-main.glb",
+      "watermarkId": "models/heroes/avenuel-main.glb",
+      "sha256": "f21369136374ecd2f0dcf1576e11c5faf707050858ddcb36b903e809cc837d86",
+      "bytes": 159436,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 2951,
-      "matchedBits": 2944,
-      "matchRate": 0.997628,
-      "zScore": 54.0654,
-      "tris": 24045,
+      "geomBits": 920,
+      "matchedBits": 908,
+      "matchRate": 0.986957,
+      "zScore": 29.5402,
+      "tris": 5354,
+      "quantTransforms": [
+        {
+          "s": [
+            0.002857142857142857,
+            0.002857142857142857,
+            0.002857142857142857
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/bank-of-korea.glb",
+      "watermarkId": "models/heroes/bank-of-korea.glb",
+      "sha256": "5dece633d265c5a045da52023f59478a69fa49456f7e47920dbf4ae82023a11d",
+      "bytes": 344304,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 2949,
+      "matchedBits": 2942,
+      "matchRate": 0.997626,
+      "zScore": 54.0469,
+      "tris": 24001,
       "quantTransforms": [
         {
           "s": [
@@ -6834,6 +6863,35 @@
             0.00625,
             0.00625,
             0.00625
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/centerpoint-myeongdong.glb",
+      "watermarkId": "models/heroes/centerpoint-myeongdong.glb",
+      "sha256": "f2104d4776867749595c23e8b67cae937afa702f6ee9654508205618bd96dacf",
+      "bytes": 92844,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 414,
+      "matchedBits": 387,
+      "matchRate": 0.934783,
+      "zScore": 17.693,
+      "tris": 3982,
+      "quantTransforms": [
+        {
+          "s": [
+            0.002857142857142857,
+            0.002857142857142857,
+            0.002857142857142857
           ],
           "t": [
             0,
@@ -11910,6 +11968,35 @@
       "tris": 4132
     },
     {
+      "path": "models/heroes/hanjin-main.glb",
+      "watermarkId": "models/heroes/hanjin-main.glb",
+      "sha256": "75e9b08432c010cb4b6fa7e75cd1bed11645128aeb16e299581945a6c650b837",
+      "bytes": 154956,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 731,
+      "matchedBits": 701,
+      "matchRate": 0.95896,
+      "zScore": 24.8178,
+      "tris": 5142,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0025,
+            0.0025,
+            0.0025
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
       "path": "models/heroes/hanwha-hq.glb",
       "watermarkId": "models/heroes/hanwha-hq.glb",
       "sha256": "7096188647de43f9523156b92573aa166eafe811747c342e8b4c96cb4b35ab64",
@@ -13802,6 +13889,35 @@
             8.751367568969727,
             233.83499908447266,
             8.200855255126953
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/ibis-myeongdong.glb",
+      "watermarkId": "models/heroes/ibis-myeongdong.glb",
+      "sha256": "93a28abc82307f5f237937407cd573ca12e25d31b11c67830f49953cbb82180f",
+      "bytes": 148608,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1070,
+      "matchedBits": 1014,
+      "matchRate": 0.947664,
+      "zScore": 29.2869,
+      "tris": 8872,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0025,
+            0.0025,
+            0.0025
+          ],
+          "t": [
+            0,
+            0,
+            0
           ]
         }
       ]
@@ -16713,6 +16829,35 @@
       ]
     },
     {
+      "path": "models/heroes/lotte-young-plaza.glb",
+      "watermarkId": "models/heroes/lotte-young-plaza.glb",
+      "sha256": "678a663a9fbd9c6edfeb55e9ea265c436f142184c3b3d9a828ecd6670ca47a57",
+      "bytes": 134624,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 399,
+      "matchedBits": 387,
+      "matchRate": 0.969925,
+      "zScore": 18.7735,
+      "tris": 3758,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0025,
+            0.0025,
+            0.0025
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
       "path": "models/heroes/ls-yongsan-tower.glb",
       "watermarkId": "models/heroes/ls-yongsan-tower.glb",
       "sha256": "e18b7eef7d0bcc52c3001051f05ed5e696a42de66c819704227ee34135a2af67",
@@ -17595,6 +17740,35 @@
       "matchRate": 1,
       "zScore": 17.1756,
       "tris": 3916
+    },
+    {
+      "path": "models/heroes/namdaemun-skybridge.glb",
+      "watermarkId": "models/heroes/namdaemun-skybridge.glb",
+      "sha256": "6b9963191152cf3ddaa1457df0711377889d207723af8ec224049a2f064834fa",
+      "bytes": 49192,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 0,
+      "geomBits": 2740,
+      "matchedBits": 1774,
+      "matchRate": 0.647445,
+      "zScore": 15.436,
+      "tris": 3366,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0025,
+            0.0025,
+            0.0025
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
     },
     {
       "path": "models/heroes/namdaemun-street.glb",

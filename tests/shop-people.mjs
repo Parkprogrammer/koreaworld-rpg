@@ -303,6 +303,20 @@ for (const sk of ['cafe','food']) {
   assert.equal(friend.activity,sk==='cafe'?'cafe_break':'lunch_local');
   assert.equal(friend.table.again,false);
   const table = friend.table; assert.ok(!table.last && !table.served);
+  function watch(v,q,frames=48) {
+    let nods=0, down=false, turn=0, lean=0;
+    for (let i=0;i<frames;i++) {
+      v.sp.update(.05,...s);
+      assert.equal(q.tableYaw,q.yaw);
+      if (q.nod>.1 && !down) nods++;
+      down=q.nod>.1;
+      if (Math.abs(q.hdY)>Math.abs(turn)) turn=q.hdY;
+      lean=Math.max(lean,q.lean);
+      if (q.chat) assert.ok(!q.lean && !q.spoon?.lift,'never answer with a raised spoon');
+    }
+    return {nods,turn,lean};
+  }
+  assert.equal(watch(first,friend).nods,0);
   assert.equal(first.sp.tableTalk(true),true);
   const [label,price,talk] = first.sp.tableTalk();
   assert.ok(label.includes(peer.displayName) && price===null);
@@ -334,7 +348,35 @@ for (const sk of ['cafe','food']) {
   assert.ok(repeat.sp.taken(...companion) && !repeat.sp.sit(...companion));
   assert.ok(repeat.sp.sit(...s));
   assert.equal(N.guests.find(q=>q.npc===peer).table.again,true);
-  assert.equal(N.guests.find(q=>q.npc===peer).table.last,'오늘의 메뉴');
+  const q=N.guests.find(q=>q.npc===peer);
+  assert.equal(q.table.last,'오늘의 메뉴');
+  q.lk={_av:1};
+  const greeting=watch(repeat,q);
+  assert.equal(greeting.nods,1);
+  if (sk==='food') {
+    const side=(s[0]-companion[0])*Math.cos(q.yaw)-(s[1]-companion[1])*Math.sin(q.yaw);
+    assert.ok(greeting.turn*Math.sign(side)>.4 && Math.abs(greeting.turn)<.65);
+  } else assert.ok(Math.abs(greeting.turn)<.09,'already facing across the table');
+  repeat.sp.stand();
+  assert.ok(repeat.sp.sit(...s));
+  assert.equal(watch(repeat,q).nods,0,'no greeting loop when changing seats');
+  const main=repeat.sp.ticket('오늘의 메뉴');
+  main('served'); main('served');
+  assert.equal(watch(repeat,q).nods,1,'recognize the shared main once');
+  for (let i=0;i<150 && q.lean<.04;i++) repeat.sp.update(.05,...s);
+  assert.ok(q.lean>=.04 && (sk==='cafe' || q.spoon.lift>.5));
+  repeat.sp.tableTalk()[2]();
+  assert.equal(N.opened,peer.uuid);
+  N.talkingTo=N.opened;
+  watch(repeat,q,80); // let this mouthful finish
+  assert.ok(q.chat);
+  repeat.sp.ticket('오늘의 메뉴')('served');
+  const paused=watch(repeat,q,130);
+  assert.equal(paused.nods,0,'no replay on a second helping');
+  assert.equal(paused.lean,0);
+  assert.equal(q.table.served,q.table.last);
+  N.talkingTo=N.opened=null;
+  assert.ok(watch(repeat,q,130).lean>.04,'resume eating after the drawer closes');
   repeat.sp.stand();
   assert.equal(repeat.sp.tableTalk(),undefined);
   close(repeat);
@@ -392,6 +434,8 @@ for (const sk of ['cafe','food']) {
   assert.ok(here && separate.sp.sit(...here));
   const stranger=N.guests.find(q=>q.npc===otherPeer).table;
   assert.ok(!stranger.again && !stranger.last,'same name is not the same friend');
+  separate.sp.ticket('오늘의 메뉴')('served');
+  assert.equal(watch(separate,N.guests.find(q=>q.npc===otherPeer)).nods,0);
   close(separate);
   N.canContact=contact;
   N.takeCompanion=()=>peer;
@@ -401,6 +445,10 @@ for (const sk of ['cafe','food']) {
   assert.equal(reunion.sp.usual(),usual);
   const remembered=N.guests.find(q=>q.npc===peer).table;
   assert.ok(remembered.again && remembered.last==='오늘의 메뉴');
+  const known=N.guests.find(q=>q.npc===peer);
+  assert.equal(watch(reunion,known).nods,1);
+  reunion.sp.ticket(usual)('served');
+  assert.equal(watch(reunion,known).nods,0,'a solo favorite is not shared history');
   finish(reunion,'새 메뉴');
   assert.equal(sharedOrder(G,me.uuid,peer.uuid).dish,'새 메뉴');
   assert.equal(G.life.state.dining.filter(r=>r[0]===row[0]).length,1);
@@ -417,6 +465,10 @@ for (const sk of ['cafe','food']) {
   const staleTalk=switched.sp.tableTalk()[2];
   const stale=switched.sp.ticket('주문');stale('served');N.life={n:me};stale('paid');
   staleTalk();assert.equal(N.opened,null);
+  N.talkingTo=peer.uuid;
+  const former=N.guests.find(q=>q.npc===peer);
+  watch(switched,former);
+  assert.ok(!former.chat,'a different life has no claim on the conversation');
   assert.equal(G.life.state.dining,undefined,'even returning to the same body cannot complete an old order');
   close(switched);
 }

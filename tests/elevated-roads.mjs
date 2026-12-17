@@ -428,7 +428,7 @@ function checkForkDecks(name, rig) {
       assert.ok(gap > .03, `deck at ${pts[i]} hidden by terrain, clearance ${gap}`);
     }
   }
-  assert.equal(count, {'seongsu-dongho-ic':7,'olympic-3tier-ic':6,'jungnang-bridges':3}[name]);
+  assert.equal(count, {'seongsu-dongho-ic':7,'olympic-3tier-ic':14,'jungnang-bridges':3}[name]);
   if (name === 'seongsu-dongho-ic') {
     for (const [x,z,run] of [[4369.3,2563.2,35], [4501.9,2628.6,85]]) {
       const arms = starts(x,z);
@@ -455,6 +455,72 @@ function checkForkDecks(name, rig) {
         `loop clearance at ${x},${z}: ${top} vs ${bottom}`);
     }
   } else if (name === 'olympic-3tier-ic') {
+    // Dongjak south spans Olympic-daero, with both road directions
+    // joining the same raised deck. Check both fallback and tagged builds.
+    for (const [x,z,j] of [[197.82,6794.58,0],[214,6997.8,-1]]) {
+      const [{pts,ys}] = starts(x,z);
+      assert.ok(Math.abs(ys.at(j)-bridgeSurfaceAt(...pts.at(j),0)) < .03, 'Dongjak deck seam');
+      for (let i=1;i<pts.length;i++) {
+        const [a,b]=pts[i], [u,v]=pts[i-1];
+        assert.ok(Math.abs(ys[i]-ys[i-1]) < .09*Math.hypot(a-u,b-v), 'Dongjak approach grade');
+        assert.ok(ys[i] > rig.H(a,b)+.03, 'Dongjak approach below terrain');
+      }
+    }
+    // Manual steering uses the obstacle mesh and Han parapets in addition
+    // to the deck sampler. Test both sides of each approaching ramp.
+    const obstacle = new ChunkCollider();
+    for (const [key,c] of rig.chunks) {
+      obstacle.setChunk(key,c.coll,c.bounds);
+      if (c.road?.idx?.length) obstacle.setRoad(key,c.road,c.roadSegs);
+    }
+    let sweeps=0;
+    for (const {pts,ys,w} of rig.allSegs) {
+      if (!ys) continue;
+      for (let i=1;i<pts.length;i++) {
+        const [u,v]=pts[i-1], dx=pts[i][0]-u, dz=pts[i][1]-v;
+        if (u<135 || u>260 || v<6758 || v>6934) continue;
+        const d=Math.hypot(dx,dz), n=Math.ceil(2*d);
+        for (const l of [-w/4,0,w/4]) for (let k=0;k<n;k++) {
+          const x=u+dx*k/n-l*dz/d, z=v+dz*k/n+l*dx/d;
+          if (x<139 || x>255 || z<6762 || z>6930) continue;
+          const h=ys[i-1]+(ys[i]-ys[i-1])*k/n;
+          assert.ok(!obstacle.push({x,z},1.7,h+.6), `blocked Dongjak lane ${x},${z},${h}`);
+          sweeps++;
+        }
+      }
+    }
+    assert.ok(sweeps>7500);
+    // The terrain crest falls between the two road vertices. Test the
+    // interpolated surface at the crest and on the adjacent wheel path.
+    const lower = rig.allSegs.find(s => s.ys && key(s.pts[0])==='459,6874' && key(s.pts.at(-1))==='-27,6902');
+    assert.ok(lower);
+    for (const [x,z] of [[150,6900],[150.09,6899.56]]) {
+      const {pts,ys}=lower;
+      const i=pts.findIndex(p=>p[0]<=x);
+      const [u,v]=pts[i-1], dx=pts[i][0]-u, dz=pts[i][1]-v;
+      const t=((x-u)*dx+(z-v)*dz)/(dx*dx+dz*dz);
+      const h=ys[i-1]+t*(ys[i]-ys[i-1]);
+      assert.ok(h>rig.H(x,z)+.08 && Math.abs(deck(x,z,h,2.8,1,0)-h)<.05, 'Olympic-daero crest through the asphalt');
+    }
+    // The opening is local. Both edge barriers must still work on the span.
+    const b=HAN_BRIDGE_PROFILES[12], d=b.decks[0];
+    for (const sign of [-1,1]) {
+      const s=-10, l=offsetAt(b.curve,s)+sign*(d.w/2-.5);
+      const x=b.x1+b.ux*s-b.uz*l, z=b.z1+b.uz*s+b.ux*l;
+      assert.ok(obstacle.push({x,z},1.7,bridgeSurfaceAt(x,z,0)+.6)?.b===d);
+    }
+    // All five east-west roads must pass UNDER both north-south roads.
+    // Also sample the side ramps at their closest crossings and shoulders.
+    for (const [x,z] of [[192.14,6821.67],[218.02,6822.2],[185.41,6854.26],[212.23,6854.45],
+      [182.98,6866.45],[210.55,6866.68],[176.06,6901.16],[207.94,6900.62],
+      [174.49,6909.05],[208.05,6908.7],[172.3,6821.26],[233.52,6822.52],[238.53,6822.62],
+      [163.2,6854.1],[235.21,6854.61],[155.73,6866.22],[237.28,6866.9],[143.87,6871.82]]) {
+      const low=deck(x,z,16.5,2.8,1,0), high=deck(x,z);
+      const ceiling=rig.coll.roadCeilAt(x,z,low,low+20);
+      assert.ok(low>rig.H(x,z) && low<18 && high>22 &&
+        Number.isFinite(ceiling) && ceiling-low>=4.5,
+        `Dongjak crossing ${x},${z}: ${low}m, ceiling ${ceiling}m, upper deck ${high}m`);
+    }
     const [{pts,ys}] = starts(627,6847.2);
     for (let i = 1; i < pts.length; i++) {
       const d = Math.hypot(pts[i][0]-pts[i-1][0], pts[i][1]-pts[i-1][1]);

@@ -3,7 +3,7 @@
 // https://commons.wikimedia.org/wiki/File:Namdaemun-ro_and_Aloft_Seoul_Myeongdong_by_night.jpg
 // Recessed roof, grey returns, rear steel cage and small cooling hoods:
 // https://commons.wikimedia.org/wiki/File:Namdaemun-ro,_Seoul_02.jpg
-// Adapt the 2020 proportions to the building in the streamed map. Its
+// Adapt the 2019 proportions to the building in the streamed map. Its
 // simplified lot differs from the Overture 816b04f6-5b34-472f-b4b2-614e13127672
 // outline. Insets and framework dimensions are estimates, not a survey.
 import assert from 'node:assert/strict';

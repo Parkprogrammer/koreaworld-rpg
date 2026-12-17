@@ -585,11 +585,42 @@ try {
   assert.match(await page.locator('#ni-act').innerText(),/카페/);
   assert.ok(!(await page.locator('#ni-ride').isVisible()));
   assert.equal(await page.locator('#ci-ui').evaluate(e=>getComputedStyle(e).visibility),'hidden');
+  // Only a reachable dining partner leaves part of the room unobscured.
+  await page.evaluate(()=>document.body.insertAdjacentHTML('beforeend',
+    '<canvas id="c"></canvas><div id="mb-top"><button id="mb-phone"></button></div>'));
+  const tableDrawer = page.locator('#npc-drawer.at-table .npc-shell');
+  const initialSize = page.viewportSize();
+  for (const [w,h] of [[320,568],[390,780],[568,320],[844,390]]) {
+    await mobileSize(w,h);
+    const shell = await tableDrawer.boundingBox();
+    assert.ok(w < h ? shell.y > h*.34 : shell.x > w*.37, 'no room left for diners at ' + w + 'x' + h);
+    const canvas = await page.locator('#c').boundingBox();
+    assert.ok(w < h ? canvas.y < -100 : canvas.x < -100, 'recenter the room in the available area');
+    assert.ok((await page.locator('#ni-chat').boundingBox()).height >= 72);
+    assert.ok(!await page.locator('#mb-phone').isVisible());
+    await touchRow('#ni-close,#ni-pick');
+    await touchRow('#ni-in,#ni-form button');
+    await page.locator('#ni-live').focus();
+    await page.keyboard.press('Tab');
+    assert.equal(await page.evaluate(()=>document.activeElement.id),'ni-rel');
+    await touchRow('#ni-live,#ni-rel');
+  }
+  await mobileSize(390,430);
+  await touchRow('#ni-in,#ni-form button');
+  await mobileSize(initialSize.width,initialSize.height);
+  const seated = await contact.inputValue();
+  await contact.selectOption({index:1});
+  await tableDrawer.waitFor({state:'detached',timeout:3000});
+  await contact.selectOption(seated);
+  await tableDrawer.waitFor({timeout:3000});
   assert.equal(await bondButton('open').count(),1);
   const beforeReopening=await replies.count();
   await page.evaluate(()=>window.meet(0));
   assert.equal(await replies.count(),beforeReopening);
-  await send('오늘 뭐 하고 있어요?', /같이 걸/);
+  await page.locator('#ni-in').fill('오늘 뭐 하고 있어요?');
+  await page.locator('#ni-in').press('Enter');
+  await replies.nth(beforeReopening).waitFor();
+  assert.match(await replies.last().innerText(),/같이 걸/);
   await send('메뉴 골랐어요?', /지난번.*카페라테/);
   await send('뭐 드셨어요?', /저는 따로 안 시켰어요.*지난번에 카페라테 주문하신 건 기억나요/);
   // A table remembers the last order with this guest, even after today's
@@ -610,6 +641,9 @@ try {
   await send('What did we order?', /네가 시킨 주스.*방금/);
   await page.locator('#ni-rel').selectOption({index:0});
   await page.evaluate(()=>{window.bonds.pos.y=0;window.bonds.render()});
+  assert.equal(await tableDrawer.count(),0,'no table view on a different floor');
+  assert.ok(await page.locator('#mb-phone').isVisible());
+  await page.evaluate(()=>{document.querySelector('#mb-top').remove();document.querySelector('#c').remove()});
   assert.equal(await bondButton('open').count(),0,'not the actor downstairs');
   await page.evaluate(()=>{window.bonds.S.room=[];window.bonds.render()});
   assert.equal(await bondButton('open').count(),0,'not the actor outside');

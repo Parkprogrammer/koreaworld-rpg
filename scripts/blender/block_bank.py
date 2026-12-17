@@ -3,7 +3,7 @@
 node scripts/fit-bank-portico.mjs --write
 
 Placement, 0.639 rad rotation, exclusion outline, 26.8 m height budget
-and approxDims from the existing landmark. The frontage is about 0.6 m
+and approxDims from the existing landmark. The ground at the front steps is about 0.44 m
 below its DEM pivot. A pair of curved approaches flank the stairs.
 Street details, slope and rise are estimated from the reference views.
 
@@ -343,10 +343,87 @@ def forecourt():
         planter(sign)
 
 
+def courses(p, width):
+    """Keep the reveals of the old windows. Lay the granite up to their sills."""
+    left,right=-width/2,width/2
+    p.panel(stone,left,right,-4,1.57,0,STONE)
+    shades=(0xd2cbc0,0xd9d0c3,0xcfc5b7,0xd6cdbc,0xd3c9ba)
+    rows=[(1.57,2.57,2),(2.57,7.18,8),(7.18,9.16,4),(9.16,13.42,8),(13.42,15.41,4)]
+    for start,end,n in rows:
+        for k in range(n):
+            a=start+(end-start)*k/n
+            b=start+(end-start)*(k+1)/n
+            color=shades[(k+int(5*width)+int(end))%len(shades)]
+            # The stone and mortar bands meet edge to edge.
+            p.panel(stone,left,right,a,a+.032,0,0x958b7d)
+            p.panel(stone,left,right,a+.032,b,0,color)
+
+
+def jamb(p,x,width,top,near,far,color):
+    # The jamb already meets an unbroken wall behind it and a sill below.
+    # Keep its end cap, face and reveals. Omit only the buried bottom and rear.
+    l,r=x-width/2,x+width/2
+    p.panel(stone,l,r,1.57,top,far,color)
+    for u,a,b in ((l,near,far),(r,far,near)):
+        stone.add([p(u,1.57,a),p(u,1.57,b),p(u,top,b),p(u,top,a)],color,.83)
+    stone.add([p(l,top,far),p(r,top,far),p(r,top,near),p(l,top,near)],color,1.04)
+
+
+def granite_occlusion(tablet):
+    """Bake short-range contact under the stone lips, eaves and portico."""
+    from mathutils import Vector
+    from mathutils.bvhtree import BVHTree
+    verts,faces=[],[]
+    for batch in (stone,iron,roof,glass):
+        offset=len(verts)
+        verts.extend(batch.points)
+        faces.extend([tuple(offset+i for i in f) for f in batch.faces])
+    tree=BVHTree.FromPolygons(verts,faces)
+    rays=[]
+    # A fixed cosine hemisphere is independent of weather and sun angle.
+    for k in range(24):
+        r=math.sqrt((k+.5)/24)
+        a=k*2.39996323
+        rays.append((r*cos(a),r*sin(a),math.sqrt(1-r*r)))
+    up=Vector((0,0,1))
+    for f in stone.faces:
+        if f is tablet:
+            continue
+        pts=[Vector(stone.points[j]) for j in f]
+        center=sum(pts,Vector())/len(f)
+        if not (1.3<center.z<17.5 and center.y<-13):
+            continue
+        sheltered=abs(center.x-3)<4.38 and -25<center.y<-17 and center.z<7.45
+        reach=4.5 if sheltered else 2.8
+        n=(pts[1]-pts[0]).cross(pts[2]-pts[0]).normalized()
+        if n.length<.99:
+            continue
+        x=Vector((1,0,0)) if abs(n.z)>.99 else up.cross(n).normalized()
+        y=n.cross(x)
+        dirs=[x*dx+y*dy+n*dz for dx,dy,dz in rays]
+        for j,p in zip(f,pts):
+            v=center-p
+            o=p+v*min(.28,.047/max(v.length,.001))+n*.008
+            shade=0
+            for d in dirs:
+                dist=tree.ray_cast(o,d,reach)[3]
+                if dist is not None:
+                    shade+=1-dist/reach
+            strength=.81 if v.length<2.7 else .48
+            # No baked sun shadow. Tinted local recesses retain sky detail.
+            factor=.85 if sheltered else 1
+            q=factor*(1-round(16*strength*shade/len(dirs))/16)
+            r,g,b,_=stone.colors[j]
+            stone.colors[j]=(q*r,.956*q*g,.91*q*b,1)
+
+
 def wall(p, width, count, detail=True, entrance=False, dressed=False):
     # One masonry skin below the glazing. The dark return faces put
     # the windows behind the ashlar instead of on top of it.
-    p.panel(stone,-width/2,width/2,-4,15.41,0,STONE)
+    if detail:
+        courses(p,width)
+    else:
+        p.panel(stone,-width/2,width/2,-4,15.41,0,STONE)
     # The old continuous sill crossed the first 80 cm of both door leaves.
     half=(width-3.2)/2
     parts=[(s*(1.60+half/2),half) for s in (-1,1)] if entrance else [(0,width)]
@@ -373,15 +450,13 @@ def wall(p, width, count, detail=True, entrance=False, dressed=False):
         window(p,x,9.32,w,3.34,.32,j%3!=1,6 if detail else 4,detail)
         for a in (-1,1):
             t = x+a*(w/2+.15)
-            p.box(stone,t,1.57,.16,.31,11.85,.43,STONE)
-        if detail:
-            for y in (2,3.15,4.28,5.41,6.54,7.65,8.79,10.01,11.18,12.34):
-                for a in (-1,1):
-                    t0,t1 = x+a*(w/2+.34), x+a*(pitch/2-.17)
-                    p.panel(stone,min(t0,t1),max(t0,t1),y,y+.025,.06,GRIT)
+            jamb(p,t,.31,13.42,-.055,.375,STONE)
     for j in range(count+1):
         x = pitch*(j-count/2)
-        p.box(stone,x,1.57,.19,.45,13.38,.52,PALE)
+        if j in (0,count):
+            p.box(stone,x,1.57,.19,.45,13.38,.52,PALE)
+        else:
+            jamb(p,x,.45,14.95,-.07,.45,PALE)
         p.box(stone,x,12.74,.37,.82,1.02,.37,ASH)
         p.box(stone,x,13.73,.42,1.16,.16,.56,PALE)
         p.box(stone,x,14.08,.35,.71,1.03,.45,STONE)
@@ -520,7 +595,7 @@ def portico():
             p.box(stone,x,.75,z,1.62,1.14,1.61,ASH)
             p.box(stone,x,1.81,z,1.81,.21,1.78,STONE)
             lathe(stone,x,17.15+z,[(2,.77,STONE),(2.15,.77,PALE),(2.25,.66,ASH),
-                                    (6.82,.56,STONE),(6.95,.62,PALE),(7.02,.75,ASH),
+                                    (4.535,.61,STONE),(6.82,.56,STONE),(6.95,.62,PALE),(7.02,.75,ASH),
                                     (7.27,.78,PALE)],20)
             p.box(stone,x,7.20,z,1.83,.23,1.80,STONE)
             p.panel(lamps,x-.30,x+.30,1.02,1.12,z+.817,BRASS)
@@ -553,7 +628,9 @@ def portico():
         p.panel(iron,x-.28,x+.28,.91,1.51,.19,COPPER)
         p.box(iron,x-.25,1.86,.26,.049,.78,.061,BRASS)
     p.panel(stone,-1.59,1.59,4.98,5.79,.27,PALE)
+    tablet=stone.faces[-1]
     p.letters(iron,"한국은행",2.31,5.38,.31,BRASS)
+    return tablet
 
 
 def hip(x,z,w,d,h,rise,along=False):
@@ -625,7 +702,8 @@ def build(output):
     world.box(stone,21.26,17.24,-16.43,8.69,.32,8.83,STONE)
     cupola(21.26,-16.43,17.57,3.73,23.91,16)
     lantern()
-    portico()
+    tablet=portico()
+    granite_occlusion(tablet)
     budget = {s.name:s.emit() for s in (stone,roof,iron,glass,windows,lamps)}
     print("Bank",budget,sum(budget.values()),"triangles")
     bpy.ops.export_scene.gltf(

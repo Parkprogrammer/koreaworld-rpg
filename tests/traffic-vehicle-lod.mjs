@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as THREE from 'three';
+import { paintLight } from '../public/traffic-ext/headlamps.js';
 import { setTrafficMeta } from '../src/props/streetlights.js';
 import { loadTrafficPack } from '../src/fleet/models.js';
 import { createTrafficManager } from '../src/traffic/index.js';
@@ -57,6 +58,7 @@ try {
   assert.deepEqual([hi.count, lo.count], [12, 0]);
   // Zero-hitch hides a newly attached mesh until its shader is ready. During
   // that interval, an approaching car must stay visible in the low-detail batch.
+  const paint = paintLight({value:1}), street = {glow:1, lamps:[{hx:x+3,hz:z-19,y:0}]};
   for (const ready of [true, false, false, true]) {
     hi.visible = ready;
     point(1);
@@ -64,6 +66,11 @@ try {
     const drawn = ready ? hi : lo;
     assert.ok(drawn.visible);
     checkUpload(drawn);
+    const pool = drawn.geometry.attributes.aPool;
+    assert.ok(pool.array instanceof Int16Array && pool.itemSize === 4 && pool.count >= drawn.count);
+    paint(drawn,drawn.count,()=>{},street);
+    assert.deepEqual([...pool.array.subarray(0,3)], [3*512,Math.round(9.91*512),512]);
+    assert.ok(pool.array[3]>0);
     assert.equal(drawn.instanceMatrix.array[14], z - 20);
     assert.equal(drawn.sigA[0], 12 * 32 + 3.25);
     assert.deepEqual(drawn.instanceColor.array.slice(0, 3), im.instanceColor.array.slice(36, 39));

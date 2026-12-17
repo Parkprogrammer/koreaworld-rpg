@@ -48,7 +48,7 @@ void shopContact(vec3 w,float weight,inout vec3 base,inout vec3 glow) {
   }
   float shade=1.-.32*weight*ao;
   base*=shade;
-  glow=glow*shade+spill*(weight*smoothstep(.24,.88,uNight))*(.063+min(base*.74,vec3(.153)));
+  glow=glow*shade+spill*(weight*smoothstep(.24,.88,uNight))*(.098+min(base*.96,vec3(.21)));
 }
 `;
 

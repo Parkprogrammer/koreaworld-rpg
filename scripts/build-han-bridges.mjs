@@ -301,6 +301,13 @@ for (const [name, la1, lo1, la2, lo2, width, style] of HAN_BRIDGES) {
   if (name === '한강대교') Object.assign(decks[0], {
     sA:-5, yA:17.1, sa:225, gA:.08, sb:820, sB:1071, yB:16, gB:4.2/57
   });
+  // Dongjak south continues above Olympic-daero. OSM 931397910 (layer 1)
+  // and 931397909 (layer 2) cross 202520121, 65370628 and 1509433296.
+  // Follow the existing line 4 approach anchors with the same estimated
+  // road-to-track offset as the span. Keep both rail paths unchanged.
+  if (name === '동작대교') Object.assign(decks[0],{
+    yA:22.9, gA:(decks[0].D-22.9)/(decks[0].sa-decks[0].sA), viaductA:true
+  });
   // Banpo south continues onto two explicit viaducts over Olympic-daero.
   // Apply grade-banpo.mjs first. Preserve the northern and Jamsu profiles.
   if (name === '반포대교') Object.assign(decks[0],{

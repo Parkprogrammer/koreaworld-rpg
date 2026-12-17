@@ -196,6 +196,8 @@ function freeWalker(a) {
   return a._cid?.startsWith('cr:') && !a.ab && !a._rd && !a._rb && !a.st && !a._np && !a.cmp &&
     !a.xg && !a._crossWalk && !(a.talkT > 0 || a.kdT > 0 || a.wt > 0);
 }
+const vendorKey = (x,z) => 'vd:myeongdong-central:' + Math.round(x*100) + ':' + Math.round(z*100);
+
 export function stallSlot(crowd, unseen) {
   for (let i = crowd.length - 1; i >= 0; i--) {
     const a = crowd[i];
@@ -381,7 +383,7 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
     return { u, d, kt, ms, sm, rk, sc, br };
   };
   return {
-    stallSlot, freeWalker, marketWalks, marketAisle,
+    stallSlot, freeWalker, marketWalks, marketAisle, vendorKey,
     stepBench, slideBench,
     seat(a, clear) {
       if (!P.sbAct.includes(a.activity)) return 0;
@@ -452,7 +454,7 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
         const central = nm === 'myeongdong-central', market = nm === 'market-stall-awning' || central;
         const cx = e[o + 12], cz = e[o + 14], sx = e[o + 8], sz = e[o + 10];
         if (!(market && shopHours.streetStallOpen ? shopHours.streetStallOpen(cx, cz, h, t) : regular)) return;
-        const id = 'vd:' + nm + (central ? ':' + Math.round(cx * 100) + ':' + Math.round(cz * 100) : i);
+        const id = central ? vendorKey(cx,cz) : 'vd:' + nm + i;
         const q = hs(id), x = cx + e[o] * ox + sx * oz, z = cz + e[o + 2] * ox + sz * oz;
         const vendor = { i:id, a:ar[[4, 8, 7, 1][q % 4]], x, z, y:atan2(sx,sz) + dy, ac:'work_focus', ph:0 };
         if (!central) return out.push(vendor);

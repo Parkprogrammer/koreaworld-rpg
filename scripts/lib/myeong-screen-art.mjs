@@ -1,6 +1,6 @@
 // Fold a paper bird over an imagined blue city. All shapes, gradients and
 // skylines below are original. Neither the ads nor the shop names in the
-// 2020 street photographs are reproduced. Both lighting states share a PNG.
+// 2019 street photographs are reproduced. Both lighting states share a PNG.
 import {displayAtlas} from './myeong-retail.mjs';
 
 const {abs,cos,exp,floor,hypot,max,min,round,sin}=Math;

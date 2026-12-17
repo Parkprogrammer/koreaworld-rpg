@@ -78,6 +78,7 @@ const mat=glass.material;
 assert.equal(mat.map.source,mat.emissiveMap.source);
 assert.equal(mat.map.channel,0);
 assert.equal(mat.emissiveMap.channel,1);
+assert.ok(mat.userData.receiveShadow,'sunlit stone needs the shadow pass');
 const end=20+glb.readUInt32LE(12);
 const json=JSON.parse(glb.subarray(20,end).toString());
 const png=json.bufferViews[json.images[0].bufferView];
@@ -95,6 +96,18 @@ let on=0,off=0,count=0;
 for(const {i,u,v,w,dx,dz,count:n} of edges){
   if(i<11 && i!==9) continue;
   const dir=new Vector3(-dz,0,dx);
+  // Only the photographed north and south end walls have upper lettering.
+  // Read the raised cool-white strokes in the finished mesh.
+  let letters=0;
+  for(let t=.1;t<w-.05;t+=.08){
+    const a=new Vector3(u+dx*t+dz*1.2,85.71,v+dz*t-dx*1.2);
+    const [hit]=new Raycaster(a,dir,0,1.2).intersectObjects(meshes);
+    if(hit?.object===glass && hit.distance<.73){
+      const k=(Math.floor(hit.uv1.y*256)*256+Math.floor(hit.uv1.x*256))*3;
+      if(pixels[k+2]>229 && pixels[k]>196)letters++;
+    }
+  }
+  assert.ok(i===17 || i===11 ? letters>=9 : letters===0,'upper name on wall '+i);
   for(let j=0;j<n;j++){
     const t=w*(j+.5)/n;
     const origin=new Vector3(u+dx*t+dz*1.2,0,v+dz*t-dx*1.2);
@@ -113,6 +126,11 @@ for(const {i,u,v,w,dx,dz,count:n} of edges){
       count++;
     }
     for(const y of [21.10,79.25,87.35]) assert.ok(emission(probe(y))>190);
+    // The wash extends above the lower sill and fades up the top piers.
+    for(const y of [21.54,79.57]){
+      const hit=probe(y);
+      assert.ok(emission(hit)>210 && hit.distance>.85);
+    }
     if(i===12 || i===15){
       assert.ok(probe(5.10).distance<.5);
       assert.ok(!collider.hits({x:x+origin.x,z:z+origin.z},.34));

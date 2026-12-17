@@ -79,10 +79,11 @@ async function surface(night){
     .resize(256,128).removeAlpha().raw().toBuffer();
   // Deterministic variation in natural granite and clipped hedges only.
   if(!night)for(let y=0;y<128;y++)for(let x=0;x<256;x++){
-    if(y>=90 && x>=192)continue;
+    if(y<48 || (y>=90 && x>=192))continue;
     const hedge=x>=127 && y>=92;
-    const v=Math.sin(x*233+y*187)*1234.718;
-    const diff=(v-Math.floor(v)-.5)*(hedge?84:y<48?10:19);
+    // A repeatable patch of coarse grain compresses well on mobile.
+    const v=Math.sin((x%37)*233+(y%17)*187)*1234.718;
+    const diff=(v-Math.floor(v)-.5)*(hedge?84:19);
     for(let k=0;k<3;k++){
       const i=(y*256+x)*3+k;
       data[i]=Math.max(0,Math.min(255,data[i]+Math.round(diff/2)*2));

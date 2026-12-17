@@ -37,18 +37,24 @@ export function displayAtlas(width,height){
   return {cell,uv,png};
 }
 
-export function retailMesh(id,x0,z0){
+export function retailMesh(id,x0,z0,windows={}){
   const doc=new Document(),buffer=doc.createBuffer(),scene=doc.createScene();
   doc.getRoot().setDefaultScene(scene);
   doc.createExtension(KHRMeshQuantization).setRequired(true);
   doc.createExtension(EXTMeshoptCompression).setRequired(true);
-  const scale=400, palette=new Map();
+  const scale=windows.unitsPerMetre??400, palette=new Map();
+  assert.ok(Number.isSafeInteger(scale) && scale>0,'positive integer units per metre');
   const batch=(label,r,m)=>({
     name:id+'-'+label,
     mat:doc.createMaterial(label).setRoughnessFactor(r).setMetallicFactor(m),
     vertices:new Map(),pos:[],norm:[],cols:[],day:[],night:[],idx:[],
   });
-  const stone=batch('frame',.64,.11), glass=batch('windows',.38,.13);
+  const stone=batch('frame',.64,.11), glass=batch('windows',windows.roughness??.38,windows.metallic??.13);
+  if(windows.receiveShadow)glass.mat.setExtras({receiveShadow:true});
+  if(windows.opacity!=null){
+    assert.ok(windows.opacity>0 && windows.opacity<1);
+    glass.mat.setAlphaMode('BLEND').setBaseColorFactor([1,1,1,windows.opacity]);
+  }
   function face(points,material){
     const textured=Array.isArray(material);
     const b=textured?glass:stone;
@@ -119,7 +125,7 @@ export function retailMesh(id,x0,z0){
     glass.mat.setBaseColorTexture(texture).setEmissiveTexture(texture).setEmissiveFactor([1,1,1]);
     glass.mat.getEmissiveTextureInfo().setTexCoord(1);
     for(const b of [stone,glass]){
-      assert.ok(b.pos.every(n=>Math.abs(n)<32768) && b.pos.length/3<65536);
+      assert.ok(b.pos.every(n=>Number.isInteger(n) && Math.abs(n)<32768) && b.pos.length/3<65536);
       const accessor=(values,type='VEC3')=>doc.createAccessor().setBuffer(buffer).setType(type).setArray(values);
       const primitive=doc.createPrimitive().setMaterial(b.mat)
         .setIndices(accessor(new Uint16Array(b.idx),'SCALAR'))

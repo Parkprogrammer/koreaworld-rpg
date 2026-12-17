@@ -75,6 +75,7 @@ export function stepGuest(q, slots, dt) {
   a.transfer = q.transfer;
   a.meetTurn = sit ? null : q.transfer;
   a.hdY = q.hdY;
+  a.chat = !!(a.spoon && q.chat); // Lift the eyes from the bowl for a seated reply.
   a.nodWeight = q.nod || 0;
   a.lean = q.lean || 0; a.smile = q.smile ?? .3;
   a.pq = q.lean ? .5 + q.lean / .44 : 0;

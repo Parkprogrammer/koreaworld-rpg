@@ -101,6 +101,7 @@ export function headlamps(T, root, low, uNight, lenses, Attribute) {
   mesh.onBeforeRender = r => { uHeight.value = r.getRenderTarget()?.height || r.getDrawingBufferSize(size).y; };
   root.add(mesh);
   return {
+    paint: paintLight(uNight),
     update(agents, x, z) {
       mesh.visible = false;
       if (uNight.value < .05) return;
@@ -158,5 +159,79 @@ export function headlamps(T, root, low, uNight, lenses, Attribute) {
       mesh.visible = true;
     },
     dispose() { root.remove(mesh); mesh.dispose(); geo.dispose(); mat.dispose(); }
+  };
+}
+
+// One light vector per visible car. Derive it from the installed street lamps,
+// never from the camera. Fold paired arms down to their shared pool centre.
+// The weighted direction crosses the midline without switching poles in one tick.
+export function paintLight(uNight) {
+  const grid = new Map(), lit = new WeakSet(), cell = 36;
+  let source, revision;
+  function refresh(lights) {
+    grid.clear();
+    source = lights;
+    revision = lights?.version;
+    if (!lights?.lamps) return;
+    for (const p of lights.lamps) {
+      const x = p.tee ? p.x : p.hx, z = p.tee ? p.z : p.hz;
+      const power = p.dim ?? 1;
+      if (!(power > 0 && Number.isFinite(x + z + p.y + power))) continue;
+      const k = Math.floor(x/cell)*65536 + Math.floor(z/cell);
+      let bucket = grid.get(k);
+      if (!bucket) grid.set(k, bucket = []);
+      bucket.push(x, p.y, z, power);
+    }
+  }
+  return function paint(mesh, count, upload, lights = globalThis.__game?.streetlights) {
+    if (!count || uNight.value < .05) return;
+    const a = mesh.geometry.attributes.aPool;
+    if (!a) return;
+    // Headlamps also run in fog or rain. The street lamps have their own
+    // switch. On power-off clear hidden slots too, in case the batch grows.
+    const power = Math.min(1, (lights?.glow || 0) / uNight.value);
+    const m = mesh.instanceMatrix.array, out = a.array;
+    if (!(power > 0) || !lights?.lamps?.length) {
+      if (lit.delete(a)) {
+        out.fill(0);
+        upload(a, a.count);
+      }
+      return;
+    }
+    if (lights !== source || lights.version !== revision) refresh(lights);
+    let changed = false;
+    for (let i = 0; i < count; i++) {
+      const j = i*16, pos = i*4;
+      const x = m[j+12], y = m[j+13], z = m[j+14];
+      const k = Math.floor(x/cell)*65536 + Math.floor(z/cell);
+      let sx = 0, sy = 0, sz = 0, sum = 0, net = 0;
+      for (let dx = -65536; dx <= 65536; dx += 65536) for (let dz = -1; dz <= 1; dz++) {
+        const b = grid.get(k + dx + dz);
+        if (!b) continue;
+        for (let t = 0; t < b.length; t += 4) {
+          const X = b[t]-x, Z = b[t+2]-z, Y = b[t+1]-y;
+          // A road underneath the lamp's deck must remain dark.
+          const d = X*X + Z*Z;
+          if (d >= cell*cell || Y*Y >= 12.25) continue;
+          const edge = 1 - d/(cell*cell);
+          const w = b[t+3] * edge*edge * (1 - Y*Y/12.25)/(1 + d*.0028);
+          const f = w*w;
+          sum += f;
+          sx += f*X; sy += f*Y; sz += f*Z;
+          net += w;
+        }
+      }
+      net = Math.round(512 * power * Math.min(net, 1.3));
+      if (net) {
+        sx = Math.round(sx/sum*512);
+        sy = Math.round((9.91+sy/sum)*512);
+        sz = Math.round(sz/sum*512);
+      } else sx = sy = sz = 0;
+      if (out[pos] !== sx || out[pos+1] !== sy || out[pos+2] !== sz || out[pos+3] !== net) {
+        changed = true;
+        out[pos] = sx; out[pos+1] = sy; out[pos+2] = sz; out[pos+3] = net;
+      }
+    }
+    if (changed) { lit.add(a); upload(a, count); }
   };
 }

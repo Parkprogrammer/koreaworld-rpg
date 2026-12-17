@@ -26,7 +26,7 @@ export function applyShopRooms({ shop, ui }) {
   // and continue across adjacent panes in both winding orders.
   shop[1][1] = glsl(`
   vec3 shFc=vec3(.042,.048,.058),shAccC=vec3(.68,.46,.16),shRoom=vec3(0.);
-  float shLip=0.,shRef=0.;
+  float shLip=0.,shRef=0.,shLamp=0.;
   float shAcc=0.,shPan=0.,shFrm=0.,shLtP=0.,shLedOn=1.,shSv=.5,shLvN=0.,shOcc=1.,shG=0.,shF=0.,shK=0.,shTemp=.5;
   #ifdef USE_MAP
   {
@@ -131,6 +131,7 @@ export function applyShopRooms({ shop, ui }) {
       float stripe=max(step(.66,h3)*coat*.46,door*shStrip(y-1.125,.019,fwY)*.5);
       vec3 tint=mix(vec3(1.,.978,.914),vec3(.884,.959,1.),h5);
       shRoom=room*tint*gain*(.54+.46*rim)*(1.-fresnel*.85)*(1.-stripe-frost);
+      shLamp=S(.27,.85,dot(room,vec3(.3,.59,.11)))*S(1.46,2.38,y)*(1.-S(.055,.18,fwM));
       float floorLight=S(skirt+.04,skirt+.86,y);
       shRoom*=mix(1.,(.44+.56*jamb)*(.47+.53*floorLight)*(1.-.68*S(2.34,3.04,y)),1.-S(.06,.16,fwM));
       vec2 ray=vec2(px+(uDir>0.?bayW:-bayW)*float(shCl.y),y)-slope*4.6;
@@ -168,7 +169,9 @@ export function applyShopRooms({ shop, ui }) {
 
   shop[5][1]='radiance*=1.-.8*S(.5,1.,uNight)*shG;\nradiance*=1.-.22*shG*(1.-uNight);';
 
-  // Keep the recipe's emissive mask, opening hours and shared dusk curve.
+  // Preserve the existing shop schedule and dark mullions. Recover bright
+  // ceiling lamps in the room atlas after the two overhang masks. Use the
+  // original sample and ease away with the mip footprint and the shutter.
   // The material sees linear RGB. Interior daylight is indirect light under an awning.
   shop[6][1] = glsl(`
   float sG=S(.16,.94,uNight),sLum=dot(totalEmissiveRadiance,vec3(.3,.59,.11)),sCt=shTemp;
@@ -184,7 +187,8 @@ export function applyShopRooms({ shop, ui }) {
   if(shG*shOcc>.001&&uNight>.24){
     float amt=shG*shOcc*S(.24,.88,uNight);
     vec3 tint=mix(vec3(1.,.84,.665),sCol,S(.40,.88,uNight));
-    totalEmissiveRadiance+=amt*tint*shRoom*(1.16+.74*sLum);
+    float bounce=1.+S(.32,.92,uNight)*(.32+2.32*shLamp);
+    totalEmissiveRadiance+=amt*tint*shRoom*(1.16+.74*sLum)*bounce;
   }
   #endif
   `);

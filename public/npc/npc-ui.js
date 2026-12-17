@@ -583,6 +583,7 @@ export function create(X) {
       const promise = person?.promise;
       const hint = !space && promiseHint(promise,now);
       const near = nearbyAdult(n), offerBond = canChat(n,near);
+      cls(drawerEl, 'at-table', !!(S.room && near?.table));
       const note = offerBond && !space && !visit && checkIn(n,now);
       if (session && (!offerBond || session.n !== n || session.journal !== social.journal)) session = null;
       const heldStory = near && privateStory(person,S.curGu,now);

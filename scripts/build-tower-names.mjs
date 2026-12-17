@@ -68,6 +68,8 @@ for (const d of JSON.parse(fs.readFileSync(RAW, 'utf8')).rows.sort((a, b) => a.i
   const ca = (a0 + a1) / 2, cb = (b0 + b1) / 2, cx = ca * ux - cb * uz, cz = ca * uz + cb * ux, key = (cx | 0) + ',' + (cz | 0);
   // 2023 and 2024 Money Museum views show only the curved glass roof at this corner.
   if (name === '한국은행 소공별관' && r1(cx) === 265.3 && r1(cz) === 443.2) continue;
+  // The Avenuel model carries the two names on its fins and street facade.
+  if (name === '에비뉴엘' && r1(cx) === 324.2 && r1(cz) === 254.2) continue;
   if (seen.has(key)) continue; seen.add(key);
   out.push([r1(cx), r1(cz), r3(ux), r3(uz), r1((a1 - a0) / 2), r1((b1 - b0) / 2), r1(b.h), name]);
 }

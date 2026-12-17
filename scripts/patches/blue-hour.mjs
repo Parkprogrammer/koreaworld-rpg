@@ -20,7 +20,20 @@ if(uHa>.15 && vSunDirection.y<.12 && uOvc<1.) {
   gl_FragColor.rgb=mix(rays,blue,late*(1.-.93*smoothstep(.855,1.,f)));
 }`, false);
 
+// On clear nights the brightest scattered city light stays close to the
+// horizon. Water, distant mountains and streets still meet the old horizon.
+// Restore the broad glow as cloud cover builds. The star and moon intensity
+// and the zero-glow probe are independent of this contribution.
+const cityStart = 'uCitySkyglow*';
+export const cityGlow = minifyGLSL(`
+uCitySkyglow*mix(mix(vec3(.010,.013,.022),vec3(.025,.046,.102),uOvc),
+  vec3(.176,.208,.298),mix(hg*hg,hg,uOvc))`, false).trim().replace(/\n/g, '');
+
 export function sunsetSource(text) {
+  if (text.split(cityStart).length !== 2 || !text.includes('vec3 sc=gl_FragColor.rgb+' + cityStart)) {
+    throw new Error('Missing city skyglow');
+  }
+  text = text.replace(/uCitySkyglow\*[^;]+;/, () => cityGlow + ';');
   const start = text.indexOf('if(uHa>.15');
   const end = text.indexOf(tone);
   if (end < 0 || end !== text.lastIndexOf(tone) || start > end || !text.includes('float hg=')) {

@@ -146,7 +146,11 @@ export function shopPeople({ occupied, G, N, room, O, name, kind, sk, J, hourNow
   const shared = peer && visits.find(r => r.length === 8 && r[5] === peer.uuid && Number.isInteger(r[7]));
   let guest, repeat = false;
   const together = s => guest && tableOf(s) === tableOf(guest.seat) && N.canContact?.(guest.c.uuid) !== false;
-  function stand() { if (mine) { mine.seat.who = null; mine = null; if (guest) guest.q.table = null; } }
+  function stand() {
+    if (!mine) return;
+    mine.seat.who = null; mine = null;
+    if (guest) { guest.q.table = null; guest.recallAt = -Infinity; }
+  }
   function tableTalk(probe = false) {
     const sitting = mine, p = guest;
     if (!sitting || !same() || !together(sitting.seat) || !N.openDrawer) return;
@@ -162,9 +166,14 @@ export function shopPeople({ occupied, G, N, room, O, name, kind, sk, J, hourNow
     if (guest && !together(seat)) {
       // A different table declines the shared meal. The visitor stays a
       // normal customer. Do not move them or save a joint visit.
+      guest.q.chat = false; guest.q.nod = 0;
       guest.st = 'eat'; guest.grp = {left:stayR[0],served:true,tb:tableOf(guest.seat)};
       guest = null; foodDirty = true;
-    } else if (guest) guest.q.table = guest.table ||= {again:repeat,last:repeat && shared[4]};
+    } else if (guest) {
+      if (!guest.table && repeat && seat.i === shared[7]) guest.recallAt = clock;
+      guest.q.table = guest.table ||= {again:repeat,last:repeat && shared[4]};
+      guest.toward = max(-.62,min(.62,ang(atan2(seat.x-guest.x,seat.z-guest.z) - guest.seat.yaw)));
+    }
     return true;
   }
   // 카페는 선불, 식당은 후불. 지불과 그 자리에 앉아 받은 서빙이 모두 확인된 주문만 남긴다.
@@ -177,7 +186,11 @@ export function shopPeople({ occupied, G, N, room, O, name, kind, sk, J, hourNow
       if (step === 'paid') paid = true;
       if (step === 'served' && mine === visit) {
         served = true;
-        if (together(s)) { guest.table.served = dish; visit.peer = [guest.c.uuid, guest.seat.i, s.i]; guest.st = 'eat'; foodDirty = true; }
+        if (together(s)) {
+          // Recall the first shared dish only, even if a refill gets another ticket.
+          if (guest.st === 'company' && dish && dish === guest.table.last && clock - guest.recallAt >= 1.6) guest.recallAt = clock;
+          guest.table.served = dish; visit.peer = [guest.c.uuid, guest.seat.i, s.i]; guest.st = 'eat'; foodDirty = true;
+        }
       }
       if (!paid || !served) return;
       const rows = history();
@@ -241,7 +254,7 @@ export function shopPeople({ occupied, G, N, room, O, name, kind, sk, J, hourNow
         s.x=q.x+fy*d+fz*x; s.z=q.z+fz*d-fy*x; s.y=q.y+y;
         s.rest.set(-fy*.22-side*fz,(y-.824)/.146,-fz*.22+side*fy).normalize();
       }
-      if (!q.lk?._av) {
+      if (!q.lk?._av || q.chat && !s.weight) {
         s.since = clock;
         // No new matrix or upload for an unchanged distant place setting.
         if (!s.weight && s.i === k) { k++; continue; }
@@ -326,13 +339,29 @@ export function shopPeople({ occupied, G, N, room, O, name, kind, sk, J, hourNow
       const prior = seat === pair && sides.find(s => s.i === shared[6]);
       const s = prior || sides.sort((a,b) => hypot(a.x-seat.x,a.z-seat.z) - hypot(b.x-seat.x,b.z-seat.z))[0];
       repeat = !!prior; familiar = seat;
-      guest = s.who = add(peer, {x:s.x,z:s.z,yaw:s.yaw,role:'cust',mode:'sit',st:'company',p:{seat:s}});
+      guest = s.who = add(peer, {x:s.x,z:s.z,yaw:s.yaw,role:'cust',mode:'sit',st:'company',p:{seat:s,recallAt:-Infinity,bitePhase:0,focus:0}});
     }
   }
   for (let guard = 0; seated() < target && guard < 20; guard++) if (!seatParty(true)) break;
 
   // 걷기와 자세
-  function pose(p) {
+  // A companion keeps the chair fixed. Finish a bite before answering
+  // and let the gaze return to the bowl before starting another one.
+  function companion(p, dt) {
+    const q = p.q, s = q.spoon, t = clock - p.recallAt;
+    // Near the ends of the cycle the cup lean is under .002 rad or the
+    // spoon has barely left the bowl. A new conversation can still start.
+    const phase = p.bitePhase, edge = kind === 'cafe' ? .52 : .13;
+    const busy = phase > edge && phase < PI - edge || s?.weight && s.pick < 1;
+    q.chat = !!(!busy && q.table && (t < 1.6 || N.talkingTo === p.c.uuid) && same());
+    p.focus += (+q.chat - p.focus) * min(1,dt*5);
+    q.nod = q.chat && t > .42 && t < 1.2 ? .82 * sin(PI*(t-.42)/.78)**2 : 0;
+    if (p.focus > .025) p.bitePhase = 0;
+    else if (p.st === 'eat' && (!sm || !q.lk?._av || s?.pick === 1 || phase))
+      p.bitePhase = (phase + dt * (kind === 'cafe' ? .7 : 1.5)) % (2*PI);
+    return Math.pow(max(0,sin(p.bitePhase)),6);
+  }
+  function pose(p, dt = 0) {
     const q = p.q; q.x = O.x + p.x; q.z = O.z + p.z; q.y = O.y + (p.mode === 'sit' ? 0 : p.y0 || 0); q.yaw = p.yaw;
     const walking = p.mode === 'walk' && (p.pts || p.st === 'run');
     q.mode = p.mode === 'sit' ? 'sit' : walking ? 'walk' : 'stand';
@@ -341,12 +370,15 @@ export function shopPeople({ occupied, G, N, room, O, name, kind, sk, J, hourNow
     if (p.mode === 'sit' && p.seat) {
       if (kind === 'rest' || kind === 'cafe') q.tableYaw = p.seat.yaw;
       // 먹기: 몇 초마다 그릇 쪽으로 몸을 숙였다 편다(한 입). 카페는 잔을 들 때처럼 얕게. 발은 의자에 두고 한 입 사이에만 일행을 슬쩍 본다
-      const ph = p.ph ?? (p.ph = random() * 6.28), bite = p.st === 'eat' ? Math.pow(max(0, sin(clock * (kind === 'cafe' ? 0.7 : 1.5) + ph)), 6) : 0;
+      const ph = p.ph ?? (p.ph = random() * 6.28);
+      const bite = p === guest ? companion(p,dt)
+        : p.st === 'eat' ? Math.pow(max(0, sin(clock * (kind === 'cafe' ? 0.7 : 1.5) + ph)), 6) : 0;
       q.lean = bite * (kind === 'cafe' ? 0.07 : kind === 'rest' ? 0.16 : 0.05);
       const look = sin(clock * .31 + ph * 3);
       const calm = p.satAt == null ? 1 : min(1, (clock - p.satAt) * 2);
       q.lean *= calm;
       q.hdY = calm * (p.glance ? p.glance * (.5 + .5 * look) : .08 * look) * (1 - bite);
+      if (p === guest && p.focus) q.hdY += p.focus * (p.toward * (.9 + .09*look) - q.hdY);
     }
     if (q.transfer) {
       q.mode = 'stand';
@@ -513,7 +545,7 @@ export function shopPeople({ occupied, G, N, room, O, name, kind, sk, J, hourNow
         if (!server && p.st === 'wait' && (g.w = (g.w || 0) + dt) > 20) { for (const q of P) if (q.grp === g) q.st = 'eat'; foodDirty = true; }
         if (P.some(q => q.grp === g && q.st === 'eat') && (g.left -= dt) <= 0 && !P.some(q => q.grp === g && q.mode !== 'sit') && !(N.talkingTo && P.some(q => q.grp === g && q.c?.uuid === N.talkingTo))) { let first = true; for (const q of P) if (q.grp === g && q.seat) { q.payer = first; first = false; leave(q); } }
       }
-      pose(p);
+      pose(p, dt);
     }
     serverJob();
     for (let i = P.length - 1; i >= 0; i--) if (P[i].gone) { const p = P[i]; P.splice(i, 1); out.splice(out.indexOf(p.q), 1); if (p.c) used.delete(p.c.uuid); }

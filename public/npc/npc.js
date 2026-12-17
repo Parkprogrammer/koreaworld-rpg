@@ -58,6 +58,7 @@ export function createNpcManager(
   const ringMesh = Object.assign(new THREE.Mesh(ringGeo, ringMat), { visible: false });
 
   let cMat, boneTex = null, citizens = [], active = [], crowd = [], nearest = null, sel = null, open = false, ready = false, disposed = false, curGu = '';
+  let streetHour = -1;
   let lastBody, lastPX = 1e9, lastPZ = 1e9, lastKey = '', warmed = false, simT = 0, unread = 0, ride = null, trk = null, trkT = 0, hmT = 0;
   const homeIn = new Map(), atHome = (n, h) => homeIn.get(n.uuid) === planAt(n, h)?.[0];
   // 지방 도시 시민(npc/regional-citizen.js): 서울 시민 묶음을 그 지역 이름,동네,장소로 바꾼 묶음. refreshActive 가 지역마다 정함
@@ -452,6 +453,25 @@ export function createNpcManager(
   // the Seoul manifest (reg) the ends compare their height above their own terrain instead
   const lvlOk = (ax, az, ay, bx, bz, by, reg) => abs(reg ? ay - heightAt(ax, az) - by + heightAt(bx, bz) : ay - by) <= .75;
   const regCh = c => !manifest.chunks?.[`${c.tx},${c.tz}`];
+  // 도로 등급, 충분한 보행 폭, 주변 상업 건물 규모와 연결로를 함께 본다.
+  const commercialSide = c => c && c.c <= 2 && c.w >= .3 && c.zn === 'commercial' && c.v >= .75 &&
+    c.l >= 36 && (c.n0?.length || c.n1?.length) && !regCh(c);
+  // 교차로의 평면 보도 표시는 차도에 겹칠 수 있다. 새로 출발할 구간은
+  // 끝까지 양옆 통행 폭을 한 번 확인한다. 청크가 바뀌면 길도 새 객체다.
+  function clearSide(c) {
+    const p=c.p;
+    for (let i=2;i<p.length;i+=2) {
+      const x=p[i-2], z=p[i-1], dx=p[i]-x, dz=p[i+1]-z;
+      const L=hy(dx,dz);
+      if (!(L>0)) continue;
+      const n=Math.ceil(L/2);
+      for (const d of [-.34,.34]) for (let j=0;j<=n;j++) {
+        const u=x+dx*j/n-dz*d/L, v=z+dz*j/n+dx*d/L, y=swA(u,v);
+        if (!(y>-1e8) || coll.inTrafficLane?.(u,v,y)) return false;
+      }
+    }
+    return true;
+  }
   // [BLDG-B] a regional chain cut off on all sides (no link, no hop: deadHops below), and the spawn weights with such chains at a tenth
   const isoCh = c => !!c && regCh(c) && !c.n0.length && !c.n1.length && !c.hp0 && !c.hp1;
   const isoW = (chs, ws) => { const w = ws.map((v, i) => (isoCh(chs[i]) ? v * .1 : v)); return [w, w.reduce((a, b) => a + b, 0)]; };
@@ -961,6 +981,19 @@ export function createNpcManager(
       a.stallDone = true; heldStalls++;
       cr.push(a); keptCr.add(a._cid);
     }
+    // 같은 산책 중의 날씨나 짧은 시각 변경만 이어 간다. 귀가한 사람과
+    // 한밤의 한산한 시간대는 새 일과와 거리 수요에 맡긴다.
+    const retail = !krR && !market && sidewalkFlowMultiplier('commercial',h,NK[25]) >= .75;
+    if (retail && camera && key !== lastKey && moved < 220 && abs(h-streetHour)<=.5 &&
+        crowd.some(a=>commercialSide(a.ch) && dpOf(a)<70)) for (const a of crowd) {
+      if (cr.length >= crMax || keptCr.has(a._cid) || !a._cid?.startsWith('cr:') || a.ch?.zn !== 'commercial' || a.marketWalk ||
+          a.ab || a._rd || hide.has(a.npc.uuid) || unavailable?.has(a.npc.uuid) || liveCr.get(a._cid)!==a ||
+          dpOf(a)>(commercialSide(a.ch)?120:60) || stallUnseen(a) ||
+          a.npc.npc_id && !sim?.retainWalker(a)) continue;
+      (unavailable ||= new Set()).add(a.npc.uuid);
+      cr.push(a); keptCr.add(a._cid);
+    }
+    streetHour = retail ? h : -1;
     if (key !== lastKey) {
       // Reuse only eligible walkers. The normal roster still decides who
       // is outdoors, their destination and how many slots are available.
@@ -1149,6 +1182,7 @@ export function createNpcManager(
     }
 
     const arKeys = [...slots.keys()], cands = [];
+    const streets = retail && wKey !== NK[26] ? [] : null;
     // 군중은 생활 시뮬레이션 속 사람(public/npc/npc-sim.js): 집, 직장, 하루 일과를 가진 시민이 지금 밖에 나와 있는 만큼 선다
     if (sim && !sim.censusOn) sim.prep(nets.map(n => [n.tx, n.tz]), h, wkEnd);
     lastDem = []; lastRej = [0, 0, 0];
@@ -1171,6 +1205,9 @@ export function createNpcManager(
       nCr = max(nCr, vf);
       lastDem.push(nCr);
       if (nCr <= 0) continue;
+      if (streets && nCr >= 24) for (const c of net.chs) {
+        if (c.l >= 56 && commercialSide(c) && dpOf(c) < 65+c.l*.5) streets.push(c);
+      }
       const [cGu, gPool] = poolFor(mid(net.tx), mid(net.tz), curGu), [wsP, totP] = regCh(net) ? isoW(net.chs, ws) : [ws, tot];
       for (let s = 0; s < nCr; s++) {
         const id = `cr:${net.tx},${net.tz}:${s}`, prev = liveCr.get(id);
@@ -1187,6 +1224,39 @@ export function createNpcManager(
         if (isoCh(p0)) for (let k = 0; k < 6; k++) { const q = pickW(net.chs, wsP, ((r0 + k * .618) % 1) * totP); if (!isoCh(q) && dpOf(q) <= 185) { pick = q; break; } }
         const dM = dpOf(pick);
         if (dM <= 245 || o) cands.push({ i: id, h: hs0, c: pick, c0: pick !== p0 && !o ? p0 : null, f: .06 + ((hs0 >>> 8) % 88) * .01, r: gPool[(hs0 + s) % gPool.length], g: cGu, d: o ? dpOf(o) : dM, n: net, s, p: gPool, o });
+      }
+    }
+    // 서울 도심 상업 보도에 남는 간격을 채운다. 다른 구역, 동행인, 승객과
+    // 이미 걷고 있는 시민은 건드리지 않고, 같은 구역의 새 출발만 나눈다.
+    if (streets?.length && cands.some(it=>!it.l) && nearestChainAt(streets,px,pz,22)) {
+      const taken = placed.slice(), fresh = [];
+      for (const it of cands) {
+        if (it.l) taken.push([it.l.x,it.l.z]);
+        else if (it.d < 155) {
+          const p = sampleChain(it.c,it.f,it.h,[],0,dens?.flowAt(it.n.tx,it.n.tz,h,wkEnd));
+          if (!p) continue;
+          const d = dpOf(p);
+          if (d < 80) taken.push([p.x,p.z]);
+          else if (it.d >= 80 && d < 180 && it.c.zn === 'commercial') fresh.push(it);
+        }
+      }
+      // 보행로 길이에 맞춰 고정 간격을 둔다. 시선을 돌려도 자리가 바뀌지 않는다.
+      let left = low ? 2 : 3;
+      for (const c of streets.sort((a,b)=>dpOf(a)-dpOf(b))) {
+        if (!(c.clearSide ??= clearSide(c))) continue;
+        const count = floor(c.l / 36);
+        for (let j=0;j<count && left;j++) {
+          const it = fresh.find(a=>a.d>=80 && a.n.tx===c.tx && a.n.tz===c.tz);
+          if (!it) break;
+          const f = (j+.5)/count, sp = sampleChain(c,f,it.h,taken,14,dens?.flowAt(c.tx,c.tz,h,wkEnd));
+          if (!sp) continue;
+          const d = dpOf(sp), y = swA(sp.x,sp.z);
+          if (d<max(10,minD) || d>62 || coll.hits?.(sp,.55) || coll.inTrafficLane?.(sp.x,sp.z,y)) continue;
+          if (crowd.length && moved<220 && !ridersUnseen(sp.x,sp.z,y)) continue;
+          it.c=c; it.f=f; it.d=d;
+          taken.push([sp.x,sp.z]); left--;
+        }
+        if (!left) break;
       }
     }
     const extras = pl?.ex(px, pz, h, wKey === NK[26], wkEnd, low, browsing ? px : marketX, browsing ? pz : marketZ) || [];
@@ -1360,6 +1430,46 @@ export function createNpcManager(
       a.wt=max(a.wt || 0,1.4);
     }
   }
+  // 보도 한 구간의 목표점을 정할 때만 앞의 가로 시설물을 살핀다.
+  // 옆걸음과 그 다음 한 걸음도 기존 보도 위에서 가능한 쪽으로 돌아간다.
+  function passFixture(a) {
+    const {x,z,_tx:tx,_tz:tz}=a, L=hy(tx-x,tz-z);
+    if (!(L>.95 && L<24)) return;
+    const ux=(tx-x)/L, uz=(tz-z)/L, x0=min(x,tx)-.36, x1=max(x,tx)+.36,
+      z0=min(z,tz)-.36, z1=max(z,tz)+.36;
+    // 구간을 반씩 덮는 두 칸. 한쪽 끝까지 6m 이하라 옆의 2m까지
+    // 같은 검사 목록에 들어간다. 소품이 적으면 원래 목록을 그대로 쓴다.
+    const near = t => coll.nearbyProps?.({x:x+(tx-x)*t,z:z+(tz-z)*t}) || coll.propObstacles;
+    const start=near(.25), finish=near(.75), boxes=start===finish ? start : start.concat(finish);
+    let at=Infinity,side;
+    for (const b of boxes) {
+      if (b.x0>x1 || b.x1<x0 || b.z0>z1 || b.z1<z0) continue;
+      const dx=(b.x0+b.x1)*.5-x,dz=(b.z0+b.z1)*.5-z,s=cl(dx*ux+dz*uz,0,L);
+      if (s>=at || !coll.hits({x:x+ux*s,z:z+uz*s},.36,boxes)) continue;
+      at=s; side=dz*ux>dx*uz?-1:1;
+    }
+    if (at===Infinity) return;
+    const end=L-at<1.8;
+    at=end ? L : max(1,at+.4);
+    const p={};
+    const clear=(ax,az,bx,bz)=>{
+      const n=Math.ceil(hy(bx-ax,bz-az)/.42);
+      for(let j=1;j<=n;j++){
+        p.x=ax+(bx-ax)*j/n;p.z=az+(bz-az)*j/n;
+        const y=swA(p.x,p.z);
+        if(!(y>-1e8) || !(swA(p.x-uz*.28,p.z+ux*.28)>-1e8) || !(swA(p.x+uz*.28,p.z-ux*.28)>-1e8) ||
+           coll.hits(p,.38,boxes) || coll.inTrafficLane?.(p.x,p.z,y)) return false;
+      }
+      return true;
+    };
+    for(const d of [side*.45,side*.85,-side*.85,side*1.1,-side*1.1]){
+      const bx=x+at*ux-d*uz,bz=z+at*uz+d*ux;
+      if(clear(x,z,bx,bz) && (end || clear(bx,bz,bx+ux*.75,bz+uz*.75))){
+        a._tx=bx;a._tz=bz;a._arc=end ? false : 2;return;
+      }
+    }
+  }
+
   function cacheWayTarget(a,visitor) {
     const P = a.pts, nV = P.length >> 1, vi = cl(a.vi, 0, nV - 1);
     if (a._tv === vi) return;
@@ -1374,6 +1484,8 @@ export function createNpcManager(
     }
     a._tv = vi; a._tx = tx; a._tz = tz;
     if (a._arc) a._arc=false;
+    if (coll.propObstacles?.length && coll.hits && P===a.ch?.p && !a.xg && !a._np && !a._rd && !a.st && !a._cp &&
+        !exits?.some(q=>q[2] || q[4]) && commercialSide(a.ch)) passFixture(a);
     if (visitor && a.ch?.trail && P===a.ch.p && tx===vx && tz===vz && !a.xg && !a._np) parkPass(a,visitor,i);
   }
 
@@ -2137,7 +2249,9 @@ export function createNpcManager(
           mv = stp > 0;
         } else if (a._arc) {
           // The original waypoint still lies ahead of the detour.
-          a._tx = a.pts[2*a.vi]; a._tz = a.pts[2*a.vi+1];
+          // 가로 시설물 뒤에 또 장애물이 있으면 다음 걸음부터 다시 검사한다.
+          if (a._arc===2) a._tv=-1;
+          else { a._tx = a.pts[2*a.vi]; a._tz = a.pts[2*a.vi+1]; }
           a._arc = false;
         } else if (!rw && !g) {
           if (leavingKerb) a.xg=0;
@@ -2226,7 +2340,8 @@ export function createNpcManager(
       // 고개 돌리기: 걸어서 6.5m 안으로 지나가는 플레이어를 앞쪽에서 1.6초쯤 힐끗 보고 고개를 되돌린다(말 거는 상대면 계속 본다).
       // 사람마다 보는 성향이 다르고(아이는 더 자주), 걷다가 가끔 옆 가게 쪽도 본다
       let ht = 0; a.chat = 0;
-      const partner = tk || arriving || glance || (onBench && hl) ? playerPos : nc || gr || a.st?.peer;
+      const greeting = a.stall && a._cid === a.stall && a.nodAt > simT - .82;
+      const partner = tk || arriving || glance || greeting || (onBench && hl) ? playerPos : nc || gr || a.st?.peer;
       if (a.st?.peer && !mv) a.chat = 1;
       if (partner && (!a.sit || onBench)) {
         if (onBench) a.chat = 1;
@@ -2698,6 +2813,22 @@ export function createNpcManager(
     canMeet: a => ux?.canMeet?.(a),
     canContact: id => ux?.canContact(id), atWalkingStop,
     meetingSpot: (u,end) => ux?.meetingSpot?.(u,end),
+    // 매대 너머 보이는 상인만 먼저 시선을 맞추고 가볍게 목례한다.
+    // 대화와 손 인사는 존중하고, 소매를 정리하는 중이면 다음 확인까지 기다린다.
+    greetStall({x,z}) {
+      const a = pl?.vendorKey && liveCr.get(pl.vendorKey(x,z));
+      if (!a || a.stallDone || !camera || !Number.isFinite(a._gy) || !sameLevel(a,st.pos) ||
+          open || ride || ux?.life?.sleeping || st.bike || st.inCar || st.onGround === false || !canStop(a)) return;
+      if (a.gm > simT || a.wv > 0 || a.nodAt > simT-1 || a.bondLeave || a.ang > simT) return true;
+      if (a.talkT > 0 || a.grT > 0 || a.specT > 0 || a.gesture && a.gesture !== 'none') return;
+      tmpV.set(a.x,a._gy+a.hM*.9,a.z).project(camera);
+      if (!(abs(tmpV.z)<1 && abs(tmpV.x)<.9 && abs(tmpV.y)<.9)) return;
+      const id = a.npc.uuid, promise = social.journal.recall(id)?.promise;
+      if (promise?.style === 'quiet' && promise.place === curGu || bondGreeting(saved[id]?.bond, Date.now())?.quiet) return true;
+      a.restIn = max(a.restIn || 0,1.5);
+      a.nodAt = simT + .16;
+      return true;
+    },
     takeCompanion(shop,preview,admission) {
       const life = ux?.life, w = life?.lastWalk;
       if (!w || ride || open || ux.hasMeeting || !atWalkingStop(0)) return;

@@ -6,7 +6,7 @@
 // The Overture polygon confirms the corner and approximate height (88 m).
 // Replacing the outline itself would cover three neighbouring parcels.
 // Bay counts on hidden returns, dimensions, colours and light levels are
-// estimates. The amber lighting follows the street photo. No sign art.
+// estimates. The amber lighting follows the street photo.
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync, lstatSync, existsSync, realpathSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { Document, NodeIO } from '@gltf-transform/core';
 import { EXTMeshoptCompression, KHRMeshQuantization } from '@gltf-transform/extensions';
 import { MeshoptEncoder } from 'meshoptimizer';
-import { Color, Vector3 } from 'three';
+import { Color, ShapeUtils, Vector2, Vector3 } from 'three';
 import { decodeChunk } from '../src/chunk-format.js';
 import { heightAt } from './bake-props.mjs';
 import { watermarkGlbBuffer } from './lib/glb-watermark.mjs';
@@ -41,6 +41,51 @@ export function frontage(){
   return {x,z,dem,h:+h.toFixed(1),edges};
 }
 
+// Simple lowercase lettering in the two photographed positions. The north
+// approach is visible in the street photograph and the south end in the
+// hotel gallery. No emblem or campaign design is embedded in the model.
+function hotelName(face,p,i,w,coords){
+  const oval=(a,b)=>Array.from({length:16},(_,n)=>{
+    const t=n*Math.PI/8;
+    return [.336+a*Math.cos(t),.339+b*Math.sin(t)];
+  });
+  const glyphs=[
+    // a
+    [[ [.464,0],[.647,0],[.647,.47],[.597,.607],[.456,.693],[.225,.693],
+      [.045,.621],[.105,.482],[.253,.546],[.394,.546],[.463,.49],[.463,.424],
+      [.254,.424],[.096,.38],[.017,.286],[.017,.139],[.09,.028],[.215,-.013],
+      [.35,-.013],[.464,.066] ],
+     [[.462,.299],[.462,.202],[.35,.133],[.245,.133],[.184,.179],[.184,.243],[.251,.292]]],
+    [[[0,0],[.18,0],[.18,.99],[0,.99]]],
+    [oval(.336,.355),oval(.158,.2).reverse()],
+    // f
+    [[[.098,0],[.279,0],[.279,.539],[.467,.539],[.467,.683],[.279,.683],
+      [.279,.774],[.328,.842],[.492,.842],[.492,.988],[.279,.988],
+      [.152,.915],[.098,.794],[.098,.683],[0,.683],[0,.539],[.098,.539]]],
+    // t
+    [[[.234,0],[.448,0],[.448,.151],[.329,.151],[.28,.2],[.28,.539],
+      [.448,.539],[.448,.683],[.28,.683],[.28,.881],[.098,.811],
+      [.098,.683],[0,.683],[0,.539],[.098,.539],[.098,.159],[.143,.062]]],
+  ];
+  const size=i===17?1.32:1.5,centre=i===17?w*.455:w*.5;
+  const width=g=>Math.max(...g[0].map(v=>v[0]));
+  const gap=.082,total=size*(glyphs.reduce((a,g)=>a+width(g),0)+4*gap);
+  let pen=centre+total/2;
+  const light=coords('letters');
+  for(const rings of glyphs){
+    const vertices=rings.flat();
+    const [outline,...holes]=rings.map(r=>r.map(([a,b])=>new Vector2(a,b)));
+    const at=([a,b],d)=>p(pen-a*size,85.83+(b-.5)*size,d);
+    for(const tri of ShapeUtils.triangulateShape(outline,holes))
+      face(tri.map(n=>at(vertices[n],.527)),light);
+    for(const ring of rings)for(let j=0;j<ring.length;j++){
+      const a=ring[j],b=ring[(j+1)%ring.length];
+      face([at(a,.339),at(b,.339),at(b,.527),at(a,.527)],0xa6b4c4);
+    }
+    pen-=size*(width(rings)+gap);
+  }
+}
+
 export async function makeHotel(site){
   const {image,coords}=await hotelWindows();
   const {edges,h}=site;
@@ -55,8 +100,8 @@ export async function makeHotel(site){
     mat:doc.createMaterial(label).setRoughnessFactor(rough).setMetallicFactor(metal),
     lookup:new Map(),pos:[],norm:[],cols:[],day:[],night:[],idx:[],
   });
-  const stone=batch('limestone',.68,.04), glass=batch('bays',.35,.17);
-  glass.mat.setBaseColorTexture(atlas).setEmissiveTexture(atlas).setEmissiveFactor([1,1,1]);
+  const stone=batch('limestone',.68,.04), glass=batch('bays',.388,.115);
+  glass.mat.setExtras({receiveShadow:true}).setBaseColorTexture(atlas).setEmissiveTexture(atlas).setEmissiveFactor([1,1,1]);
   glass.mat.getEmissiveTextureInfo().setTexCoord(1);
   const tints=new Map();
   function face(points,paint){
@@ -83,8 +128,9 @@ export async function makeHotel(site){
       }
       return k;
     });
-    assert.equal(new Set(ids).size,4);
-    b.idx.push(ids[0],ids[1],ids[2],ids[0],ids[2],ids[3]);
+    assert.equal(new Set(ids).size,points.length);
+    b.idx.push(ids[0],ids[1],ids[2]);
+    if(ids.length===4)b.idx.push(ids[0],ids[2],ids[3]);
   }
 
   // Only five centimetres separate the south return and the next block.
@@ -92,7 +138,6 @@ export async function makeHotel(site){
   const partyWall=7.86;
   const ivory=0xc8bcb0, ash=0xbeb2a5, joint=0x796e64;
   const lining=0x443b36, sill=0x998878, bronze=0x52453c;
-  const side=[0xbbafa4,0xc6b9ad,0xc1b4a8,0xc5b8ae];
   const podium=21.32, crown=79.36, floors=15;
   const pitch=(crown-podium)/floors;
   const point=(i,y,d)=>{
@@ -144,18 +189,27 @@ export async function makeHotel(site){
     }
 
     const unit=w/count;
+    // A continuous wash goes behind the first row of openings. Cut out
+    // the original apertures instead of overlaying an illuminated strip.
+    const sections=[[4.86,podium,2],[podium,podium+pitch,0]];
+    for(let j=1;j<floors;j+=3)
+      sections.push([podium+j*pitch,Math.min(crown,podium+(j+3)*pitch),2]);
+    sections.push([crown,crown+pitch,0],[crown+pitch,h,2]);
     for(let j=0;j<count;j++){
       const l=j*unit,r=l+unit,centre=(l+r)/2;
       const half=unit*(i===9||i===11 ? .228 : .307);
       const a=centre-half,b=centre+half;
       const base=(i===9||i===11)&&j===0 ? partyWall : 4.86;
-      const tile=side[(j+2*i)%4];
-      // Solid stone piers either side of a vertical recessed window stack.
-      for(const [x0,x1] of [[l,a],[b,r]]){
-        panel(x0,x1,podium,crown,depth,tile);
-        panel(x0,x1,crown,h-.035,depth+.035,ivory);
-        panel(x0,x1,base,podium,depth,ash);
+      function cladding(x0,x1,y,Y){
+        for(const [lo,hi,k] of sections){
+          const f=Math.max(y,lo),g=Math.min(Y,hi);
+          if(g-f<.005)continue;
+          const uv=coords('graze'+k,(r-x0)/unit,(r-x1)/unit,(hi-f)/(hi-lo),(hi-g)/(hi-lo));
+          panel(x0,x1,f,g,lo>=crown?depth+.035:depth,uv);
+        }
       }
+      cladding(l,a,base,h-.035);
+      cladding(b,r,base,h-.035);
       jamb(a,base,crown,depth,.063,lining);
       jamb(b,base,crown,.063,depth,joint);
       jamb(a,crown,h-.06,depth+.035,.063,lining);
@@ -172,47 +226,67 @@ export async function makeHotel(site){
         const y=podium+.74+pitch*k,Y=y+2.18;
         const seed=(i*31+j*29+k*17+k*k*7+j*k*3+7)%101;
         const pane=seed<27?seed%5:seed<38?5+seed%2:7+seed%9;
-        panel(a,b,prev,y,depth,tile);
+        cladding(a,b,prev,y);
         window(y,Y,'pane'+pane);
+        if(k<2)panel(a,b,y-.084,y,depth+.014,
+          k===0?coords('lip'):coords('graze0',.38,.62,.65,.61));
         prev=Y;
       }
-      panel(a,b,prev,crown,depth,tile);
-      panel(a,b,crown,crown+1.84,depth+.035,ivory);
-      window(crown+1.84,crown+4.95,'hall'+((i+j*3+1)%4),depth+.035);
-      panel(a,b,crown+4.95,h-.035,depth+.035,ivory);
+      cladding(a,b,prev,crown);
+      cladding(a,b,crown,crown+1.84);
+      const hall=i===17 || i===15 ? (j===1?0:3) : i===11?1:(i+j*3+1)%4;
+      window(crown+1.84,crown+4.95,'hall'+hall,depth+.035);
+      panel(a,b,crown+1.753,crown+1.84,depth+.052,coords('lip'));
+      panel(a,b,crown+4.95,crown+5.045,depth+.052,coords('lip'));
+      cladding(a,b,crown+4.95,h-.035);
       // Lower double-height windows, amber reveals and the entrance lintel.
       prev=base;
       for(const [y,Y,k] of [[Math.max(5.52,base+.14),9.31,0],[10.48,14.69,1],[16.17,19.84,2]]){
-        panel(a,b,prev,y,depth,ash);
-        window(y,Y,'hall'+((i+j*3+k)%4));
+        cladding(a,b,prev,y);
+        const lower=k===2 && i>14 ? 3 : (i+j*3+k)%4;
+        window(y,Y,'hall'+lower);
         prev=Y;
       }
-      panel(a,b,prev,podium,depth,ash);
-      if(i===12||i===11||i===15){
-        const lightBase=Math.max(base,5.27);
-        panel(l+.04,a-.025,lightBase,14.89,depth+.018,coords('graze3'));
-        panel(a-.085,a,lightBase,14.89,depth+.033,coords('cove'));
+      cladding(a,b,prev,podium);
+      // Split uplights flank the two lower rows over the entrance.
+      if(i===12 || (i===15 && j===1) || i===13){
+        const span=a-l,axis=l===0?span/2:l;
+        const width=l===0?span*.45:span*.92;
+        for(const [lo,hi] of [[5.28,9.815],[10.035,14.91]]){
+          panel(axis-width,axis+width,lo,hi,depth+.017,coords('graze3'));
+          panel(axis-.052,axis+.052,lo,hi-.42,depth+.039,coords('cove'));
+          panel(axis-.11,axis+.11,lo-.065,lo+.025,.447,bronze);
+          ledge(axis-.11,axis+.11,lo+.025,.306,.447,coords('soffit'));
+          ledge(axis-.11,axis+.11,lo-.065,.447,.306,joint);
+        }
       }
       panel(a,b,podium+2.92,podium+2.99,depth+.014,coords('lip'));
     }
 
     // Three thin, continuous warm outlines. The glow is baked into the
     // adjoining surfaces and falls away above each lower ledge.
-    band(podium-.12,podium+.73,depth+.016,coords('graze0'));
-    cornice(podium-.33,podium-.11,.43,coords('rim'));
-    band(crown,crown+1.82,depth+.055,coords('graze0'));
-    cornice(crown-.2,crown,.47,coords('rim'));
-    band(h-1.07,h-.54,depth+.06,coords('graze1'));
+    cornice(podium-.33,podium,.43,coords('rim'));
+    cornice(crown-.25,crown,.47,coords('rim'));
+    const signed=i===17 || i===11;
+    band(crown+5.045,h-.57,depth+.06,coords(signed?'halo':'graze1'));
     cornice(h-.57,h-.31,.49,coords('rim'));
     band(h-.31,h-.043,depth+.057,ivory);
-    band(crown+4.92,crown+5.035,depth+.067,coords('lip'));
+    band(h-.21,h-.135,depth+.065,coords('lip'));
+    if(signed)hotelName(face,p,i,w,coords);
     // Shopfronts below 4.8 m are part of the original street. Project only
     // their canopies, leaving the doors and approach paths untouched.
     if(i===12||i===15){
-      cornice(4.89,5.19,.78,bronze);
-      band(4.95,5.015,.79,coords('cove'));
-      for(let x=.55;x<w-.25;x+=1.27)
-        ledge(x-.075,x+.075,4.861,.65,.50,coords('soffit'));
+      const outer=i===12?1.04:.81,n=Math.max(3,round(w/1.38));
+      cornice(4.89,5.23,outer,bronze);
+      band(4.943,5.027,outer+.018,coords('cove'));
+      band(5.087,5.217,outer+.009,sill);
+      jamb(0,4.89,5.23,.19,outer,bronze);
+      jamb(w,4.89,5.23,outer,.19,bronze);
+      for(let k=0;k<n;k++){
+        const l=w*k/n,r=w*(k+1)/n,x=(l+r)/2,y=(outer+.21)/2;
+        ledge(l+.013,r-.013,4.877,outer-.065,.21,coords('under'));
+        ledge(x-.118,x+.118,4.861,y+.098,y-.098,coords('soffit'));
+      }
     }
   }
 

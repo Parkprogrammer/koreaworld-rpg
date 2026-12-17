@@ -246,6 +246,8 @@ export async function createCityInteract(g) {
   function scan() {
     if (entering) return;
     const p = st.pos, out = [];
+    // 주문창을 닫거나 한 발 물러나도 같은 방문이다.
+    if (stallVisit && hypot(p.x-stallVisit.x,p.z-stallVisit.z)>5) stallVisit = null;
     if (st.home?.active) { if (!open) st.home.near(out); } // 우리 집 3D 실내(public/home): 가구 후보만
     else if (inside) {
       if (!open && !seatAt) inside.near(out);
@@ -418,7 +420,7 @@ export async function createCityInteract(g) {
     }, 1500);
   }
   // 좌석을 쓰지 않는 명동8길의 주문. 결제와 수령이 모두 끝나야 같은 매대에서만 기억한다.
-  let stallHistory;
+  let stallHistory, stallVisit;
   function stallOrder(c, owner, preview = false) {
     const G = globalThis.__game, world = G?.manifest?.worldId;
     if (!c.central || !world || owner && !owner.n?.uuid) return;
@@ -438,8 +440,14 @@ export async function createCityInteract(g) {
       stallHistory = { world, body, source, list: orders(state()) };
     }
     const last = stallHistory.list.find(r => r[0] === key)?.[1];
-    if (preview) return last && J.menu.street?.some(([name]) => name === last) && inSeason(last) && wxOk(last)
-      ? T.stallAgain[last] : null;
+    if (preview) {
+      const label = last && J.menu.street?.some(([name]) => name === last) && inSeason(last) && wxOk(last)
+        ? T.stallAgain[last] : null;
+      // 첫 접근 때 기억한 주문만 인사로 이어진다. 방금 받은 음식은 다음 방문부터.
+      stallVisit ||= { x:c.x, z:c.z, key, pending:!!label };
+      if (stallVisit.pending && (stallVisit.key !== key || !label || g.npc?.()?.greetStall?.(c))) stallVisit.pending = false;
+      return label;
+    }
     return {
       last,
       ticket(dish) {

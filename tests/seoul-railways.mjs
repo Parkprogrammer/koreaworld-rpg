@@ -118,6 +118,26 @@ console.log('[PASS] Low-end station houses and nearby rails', count);
 rw.dispose();
 assert.equal(scene.children.length + timers.size + frames.size, 0);
 
+// Dongjak station approach, both line 4 tracks. Keep the piers on the
+// same shoulders at both LODs, outside the five east-west traffic lanes.
+let dongjakPiers;
+for (const [x,low] of [[190,true],[640,true],[190,false],[790,false]]) {
+  pos.x=x; pos.z=6864;
+  __game.mobile.lowSpecActive=low;
+  const tracks=createRailways({ THREE },scene,()=>16.1);
+  await settle();
+  const piers=tracks.piersNear(190,6864,130);
+  assert.equal(piers.length,9);
+  for (const [px,pz] of piers) {
+    for (const [z,w] of [[6822,12.5],[6854,12.5],[6866.5,12.5],[6901,7.5],[6909,7.5]]) {
+      assert.ok(Math.abs(pz-z) > w/2+1.5, `line 4 pier blocks Olympic-daero at ${px},${pz}`);
+    }
+  }
+  if (dongjakPiers) assert.deepEqual(piers,dongjakPiers,'pier relocation on LOD change');
+  dongjakPiers=piers;
+  tracks.dispose();
+}
+
 globalThis.location = { search: '?lowspec=1' };
 __game.mobile.lowSpecActive = false;
 pos.x = -659; pos.z = 1254;

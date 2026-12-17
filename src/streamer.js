@@ -976,11 +976,13 @@ export class ChunkCollider {
     }
     lists.length = 0; this._h.b = hit ? hit.b : null; return hit;
   }
+  // 소품을 다시 놓을 때는 상자 객체도 바뀐다. 위 32m 격자의 8m 여유까지 포함한다.
+  nearbyProps(p) { return this._bc(this.propObstacles || NOB,p,1); }
   // 땅 높이 막힘 검사(소품 자리 고르기): push(p, r)가 무언가를 밀었을지만 답한다. 첫 겹침에서 바로 끝내고 p를 옮기지 않는다
   // (push는 첫 바퀴에서 겹침이 없으면 끝나고, 있으면 그 자리에서 hit이 정해지므로 답이 같다. 버스 정류장,가로등 배치 시간의 대부분이었다)
-  hits(p, r) {
+  hits(p, r, props = this.propObstacles) {
     const tx = Mf(p.x / CHUNK_SIZE), tz = Mf(p.z / CHUNK_SIZE), lists = this._l;
-    lists.push(this.extra); if (this.propObstacles) lists.push(this.propObstacles);
+    lists.push(this.extra); if (props) lists.push(props);
     const k0 = lists.length;
     for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) { // n3과 같은 순서, 호출마다 클로저를 만들지 않게
       const nk = cKey(tx + dx, tz + dz);

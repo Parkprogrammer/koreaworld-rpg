@@ -1,5 +1,6 @@
 // A real Seoul near tile, DEM, traffic, crossing lights and citizen manager.
 // node tests/npc-seoul-crossing.mjs
+// node tests/npc-seoul-crossing.mjs --commercial
 // node tests/npc-seoul-crossing.mjs --park
 // node tests/npc-seoul-crossing.mjs --park-scan
 // node tests/npc-seoul-crossing.mjs --yongsan
@@ -47,7 +48,8 @@ const PUB = path.resolve('public');
 const manifest = JSON.parse(fs.readFileSync(path.join(PUB, 'chunks/manifest.json'), 'utf8')), O = manifest.origin;
 const ab = b => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength);
 const park = process.argv[2] === '--park';
-const createRooftopProps = (park || !process.argv[2]) && (await import('../src/props/rooftop-props.js')).createRooftopProps;
+const commercial = process.argv[2] === '--commercial';
+const createRooftopProps = (commercial || park || !process.argv[2]) && (await import('../src/props/rooftop-props.js')).createRooftopProps;
 const gridOnly = process.argv[2] === '--grid';
 const survey = process.argv[2] === '--survey', yongsan = process.argv[2] === '--yongsan', radius = survey || gridOnly ? 1 : 0;
 const kerb = process.argv[2] === '--kerb';
@@ -57,7 +59,7 @@ const weatherRun = process.argv[2] === '--weather';
 const hongdae = process.argv[2] === '--hongdae';
 const lat = weatherRun || plaza ? 37.57154 : hongdae ? 37.5572 : alleyCross ? 37.49701195 : alley ? 37.48166573 : kerb ? 37.5359619 : yongsan ? 37.5358871 : +(process.argv[3] || 37.47856850);
 const lon = weatherRun || plaza ? 126.97697 : hongdae ? 126.9245 : alleyCross ? 127.03195913 : alley ? 126.95398606 : kerb ? 126.9627956 : yongsan ? 126.9613155 : +(process.argv[4] || 126.95233061);
-const X = park ? 5290 : (lon - O.lon) * O.kx, Z = park ? 2470 : (O.lat - lat) * O.kz;
+const X = commercial ? 348.854 : park ? 5290 : (lon - O.lon) * O.kx, Z = commercial ? 271.564 : park ? 2470 : (O.lat - lat) * O.kz;
 const TX = Math.floor(X / CHUNK_SIZE), TZ = Math.floor(Z / CHUNK_SIZE);
 // files from public/ for every fetch (relative, ./, or file:// under public)
 globalThis.fetch = async url => {
@@ -231,6 +233,64 @@ const npc = createNpcManager(scene, camera, () => null, manifest, hAt, cAt, stre
 await npc.readyPromise;
 
 globalThis.__game.traffic = T;
+if (commercial) {
+  // Start on the western side of Namdaemun-ro, facing the junction.
+  // Use the real baked fixtures and traffic. Let the roster choose the walker.
+  const game = globalThis.__game;
+  game.hour = 21;
+  game.weather = weather;
+  camera.position.set(X,st.pos.y+1.62,Z);
+  camera.lookAt(X+.2,st.pos.y+1.62,Z+1);
+  camera.updateMatrixWorld();
+  for (let i=0;i<40;i++) {
+    props.update(.25,st.pos,'night');
+    if (!props.busy && i>1) break;
+    await new Promise(setImmediate);
+  }
+  assert.ok(coll.propObstacles?.length,'actual pavement furniture');
+  const full=coll.hits.bind(coll);
+  let checks=0, scanned=0;
+  coll.hits=(p,r,subset)=>{
+    const hit=full(p,r,subset);
+    if (subset) {
+      assert.equal(hit,full(p,r),'the local list covers the full detour');
+      checks++; scanned+=subset.length;
+    }
+    return hit;
+  };
+  const tick = () => {
+    npc.update(.05,st.pos,'night',weather.mode);
+    T.update(.05,st.pos,null,npc);
+  };
+  for (let i=0;i<1600 && !npc.walkNets.length;i++) npc.update(.05,st.pos,'night','clear');
+  assert.ok(npc.walkNets.length);
+  tick();
+  const a = npc.crowd.find(a=>a.x>347 && a.x<360 && a.z>274 && a.z<301 && a.ch?.c===2);
+  assert.ok(a,'evening walker on the western commercial pavement');
+  let moved=0, gap=Infinity;
+  for (let i=0;i<360;i++) {
+    if (i===65) weather.mode='rain';
+    if (i===130) weather.mode='clear';
+    if (i===210) game.hour=21.5;
+    const x=a.x,z=a.z;
+    tick();
+    const stride=Math.hypot(a.x-x,a.z-z);
+    moved+=stride;
+    assert.ok(npc.crowd.includes(a) && stride<.24,'same visible actor through rain and roster change');
+    assert.ok(coll.kindAt(a.x,a.z)===2 && !coll.inTrafficLane(a.x,a.z,a._gy),'stay on pavement');
+    assert.ok(!coll.hits(a,.31),'pass street furniture without overlap');
+    for (const v of T.agents) if (v.active) gap=Math.min(gap,bodyGap(a,v));
+  }
+  assert.ok(moved>12 && Number.isFinite(gap) && gap>.42,'keep moving clear of vehicle bodies');
+  assert.ok(checks && scanned<checks*coll.propObstacles.length,'a smaller fixture search');
+  game.hour=3;
+  tick();
+  assert.ok(!npc.crowd.includes(a),'a night skip releases the evening walker');
+  console.log('[PASS] Evening commercial pavement, fixtures and traffic',{moved,gap,checks,scanned,all:checks*coll.propObstacles.length});
+  npc.dispose();
+  props.dispose();
+  process.exit(0);
+}
 if (weatherRun) {
   // Actual Gwanghwamun tile. Do not pin any pedestrian, route or actor ID.
   globalThis.__game.hour = 13;
