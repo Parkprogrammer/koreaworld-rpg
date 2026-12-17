@@ -1,4 +1,5 @@
 // 서울시 버스 노선,배차 기반 AI 시내버스 + 도로 그래프 기반 AI 차량 및 신호등 연동
+import { inCgcBand } from '../cheonggyecheon.js';
 import roundabouts from './roundabouts.json' with { type: 'json' };
 import { busDisplay } from './bus-display.js';
 import { BOARD_RADIUS, WAVE_RADIUS, canWaveToBus, waveToBus, stepBusDoors, frameBusExit } from './bus-call.js';
@@ -732,7 +733,14 @@ export function signalPhaseState(L, t, ax, out = _phaseScratch) {
   return out;
 }
 
-export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainPair, coverAt, streamer, coll, st, onToast, onRideChange, busLines, isLowSpec }) {
+// At a sunken stream the same X/Z serves the lower walk and the bridge.
+// Sample the pavement beside the crossing. Never lift signs on other streets.
+export function signalFooting(x,z,ground,walk,surfaceAt) {
+  const base = walk > -1e8 && Mabs(walk-ground) < 2.2 ? walk : ground;
+  return surfaceAt && inCgcBand(x,z,.8) ? Mmax(base,surfaceAt(x,z,ground,5.6)) : base;
+}
+
+export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sampleTerrainPair, coverAt, streamer, coll, st, onToast, onRideChange, busLines, isLowSpec }) {
   if (busLines) SEOUL_BUS_LINES = busLines;
   if (onToast) wanted.setToast(onToast);
   const breakables = createBreakables({ scene, st, onHit: spd => st?.car?.onHit?.(Math.min(6, spd * 0.3)) });
@@ -2297,7 +2305,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
       if (!hs?.length) continue;
       for (let hi = 0; hi < hs.length && activeHeadCount < MAX_HEADS; hi++) {
         const [ax, mx, mz, yaw] = hs[hi], gh = heightAt(mx, mz);
-        const sw = coll?.sidewalkAt?.(mx, mz), my = (sw > -1e8 && Mabs(sw - gh) < 2.2) ? sw : gh;
+        const my = signalFooting(mx, mz, gh, coll?.sidewalkAt?.(mx, mz), surfaceAt);
         const h = activeHeadCount++;
         headL[h] = L; headA[h] = ax;
         // [BLDG-B] outside Seoul (no Seoul chunk here) the plate shows the OSM name of the crossing way (korea-stream roadNamesAt) or

@@ -1,3 +1,4 @@
+import { checkWaterway } from './helpers/citizen-waterway.mjs';
 import { syncDay } from '../public/npc/daily-life.js';
 import { autoContacts } from '../public/npc/npc-ui.js';
 import assert from 'node:assert/strict';
@@ -21,6 +22,7 @@ assert.equal(destinations(fallback,markets).first,undefined);
 const { citizens } = load('npc/seoul-citizens');
 const { ui } = load('npc/templates');
 const en = JSON.parse(readFileSync('public/i18n/en.json','utf8'));
+checkWaterway(citizens,pins,load('landmarks-meta').meta,ui,en);
 const guides = citizens.filter(n => n.anchors.leisure.label === '홍대입구');
 const route = destinations(guides[0],pins);
 assert.equal(route.walk.label,'연남동 경의선숲길');

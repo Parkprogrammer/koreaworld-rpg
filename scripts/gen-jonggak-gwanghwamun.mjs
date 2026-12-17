@@ -1,10 +1,12 @@
-// 광화문역과 종각역 주요 건물 외장 (서울파이낸스센터, SK 서린빌딩).
-// 서울파이낸스센터(SFC): 서울 중구 세종대로 136 (태평로1가 84), 광화문역 5번 출구 앞, 지상 30층, 청크 높이 124.4m.
+// 종각역 SK 서린빌딩 외장. 서울파이낸스센터는 scripts/blender/block_sfc.py가 담당한다.
 // SK 서린빌딩: 서울 종로구 종로 26 (서린동 99), 종각역 6번 출구 앞, 지상 36층, 청크 높이 160.2m.
 // 데이터 출처: OpenStreetMap / V-World 기반 게임 청크 외곽선 (public/chunks/c_0_-1.bin).
 // 층별 높이, 패널 색, 야간 조명과 창 분할은 공개 건축 정보에 맞춘 추정(approxFacade, approxDims).
 // 저층 상가(지상 1층)와 옥상 건물명 표지 공간은 가리지 않고 남겨 둔다.
-import { readFileSync, mkdtempSync, rmSync } from 'node:fs';
+import assert from 'node:assert/strict';
+import sharp from 'sharp';
+import { watermarkGlbBuffer, passesLayer2Threshold } from './lib/glb-watermark.mjs';
+import { writeFileSync, readFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -35,19 +37,21 @@ function getRing(b) {
   return { pts, ox, oz };
 }
 
-async function exportBuckets(buckets, names, emissive, outPath, prefix) {
+async function exportBuckets(buckets, names, emissive, outPath, prefix, maps) {
   const doc = new Document();
   const buffer = doc.createBuffer();
   const scene = doc.createScene();
   for (const [lit, faces] of buckets.entries()) {
     if (!faces.length) continue;
+    const uv = [], uvLight = [];
     const pos = [], norm = [], color = [], idx = [];
-    for (const [pts, n, c] of faces) {
+    for (const [pts, n, c, tile, rooms] of faces) {
+      if (tile) { uv.push(...tile); uvLight.push(...rooms); }
       const k = pos.length / 3;
-      for (const q of pts) {
+      for (const [i, q] of pts.entries()) {
         pos.push(...q);
         norm.push(...n);
-        color.push(...c);
+        color.push(...(tile ? c[i] : c));
       }
       idx.push(k, k + 1, k + 2, k, k + 2, k + 3);
     }
@@ -59,187 +63,169 @@ async function exportBuckets(buckets, names, emissive, outPath, prefix) {
     for (const [k, a] of Object.entries({ POSITION: pos, NORMAL: norm, COLOR_0: color })) {
       prim.setAttribute(k, attr(new Float32Array(a)));
     }
+    if (uv.length) {
+      assert.equal(uv.length, pos.length / 3 * 2);
+      const texture = (name, data) => doc.createTexture(name).setImage(data).setMimeType('image/png');
+      mat.setBaseColorTexture(texture('Glass', maps.day));
+      mat.setEmissiveTexture(texture('Suites', maps.night));
+      mat.getEmissiveTextureInfo().setTexCoord(1);
+      mat.setExtras({ receiveShadow: true });
+      prim.setAttribute('TEXCOORD_0', attr(new Float32Array(uv), 'VEC2'));
+      prim.setAttribute('TEXCOORD_1', attr(new Float32Array(uvLight), 'VEC2'));
+    }
     scene.addChild(doc.createNode(names[lit]).setMesh(doc.createMesh().addPrimitive(prim)));
   }
   const tmp = mkdtempSync(join(tmpdir(), prefix));
   try {
     const file = join(tmp, 'raw.glb');
     await new NodeIO().write(file, doc);
-    execFileSync('node_modules/.bin/gltf-transform', ['meshopt', file, outPath, '--level', 'medium']);
+    const packed = join(tmp, 'packed.glb');
+    execFileSync('node_modules/.bin/gltfpack', ['-i', file, '-o', packed, '-cc', '-ke', '-vp', '14', '-vt', '16']);
+    const marked = watermarkGlbBuffer(readFileSync(packed), outPath.slice('public/'.length));
+    const { buffer: result, mode, geomBits, matchRate, zScore } = marked;
+    const tris = buckets.reduce((n, faces) => n + faces.length * 2, 0);
+    console.log(outPath, tris, 'triangles,', result.length, 'bytes');
+    assert.ok(mode === 'layer1+layer2' && passesLayer2Threshold(geomBits, matchRate, zScore));
+    assert.ok(tris <= 2000 && result.length <= 28000);
+    if (process.argv.includes('--check')) assert.ok(readFileSync(outPath).equals(result), 'Rebuild ' + outPath);
+    else writeFileSync(outPath, result);
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }
 }
 
-// 1. 서울파이낸스센터 (세종대로 136, 지상 30층, 124.4m, 따뜻한 화강석 열주와 청록빛 유리 커튼월)
-async function buildSeoulFinanceCenter() {
-  const target = buildings.find(b => Math.abs(b.h - 124.4) < 0.2 && b.pts.length === 26);
-  if (!target) throw new Error('Seoul Finance Center footprint changed');
-  const { pts, ox, oz } = getRing(target);
-  const buckets = [[], []];
+// Repeat a fine daylight tile at the structural pitch. At night the two
+// opposite elevations share suites, never both visible in one street view.
+// Warm corners and room contents are lighting estimates.
+async function officeMaps(bays, floors) {
+  const cols = bays[0] + bays[1];
+  const dx = 16, dy = 20, width = cols * dx, height = floors * dy;
+  const day = Buffer.alloc(48 * 64 * 3), night = Buffer.alloc(width * height * 3);
+  const image = (data, w, h, colours) => sharp(data, { raw: {width:w, height:h, channels:3} })
+    .png({palette:true, colours, dither:0, compressionLevel:9}).toBuffer();
+  const paint = (dst, index, rgb, k = 1) =>
+    dst.set(rgb.map(c => Math.min(255, Math.round(c * k))), 3 * index);
 
-  const graniteA = '#c3aa97';
-  const graniteB = '#b49a87';
-  const graniteCrown = '#d1beb0';
-  const podiumPier = '#9e8574';
-  const glass = ['#254e5a', '#2e5b68', '#1e434e', '#356674'];
-
-  const base = 4.65;
-  const podiumTop = 16.0;
-  const floors = 25;
-  const stride = 3.9;
-  const shaftTop = podiumTop + floors * stride; // 113.5m
-  const crownTop = 121.8; // roof 124.4m (leave space for rooftop sign)
-
-  for (let i = 0; i < pts.length; i++) {
-    const [ax, az] = pts[i], [bx, bz] = pts[(i + 1) % pts.length];
-    const dx = bx - ax, dz = bz - az, w = Math.hypot(dx, dz);
-    if (w < 0.4) continue;
-    const u = dx / w, v = dz / w;
-    const x = ax - ox, z = az - oz;
-    const pt = (a, y, d) => [x + u * a + v * d, y, z + v * a - u * d];
-    const rect = (l, r, b, t, d, hex, lit = 0) => {
-      if (!(l < r && b < t)) return;
-      buckets[lit].push([[pt(l, b, d), pt(l, t, d), pt(r, t, d), pt(r, b, d)], [v, 0, -u], new Color(hex).toArray()]);
-    };
-
-    const isMajor = w >= 16.0;
-    const bays = Math.max(2, Math.round(w / 5.5));
-    const bw = w / bays;
-
-    // 1) 저층부 고전 화강석 열주 포디엄 (4.65 ~ 16.0m)
-    rect(-0.08, w + 0.08, base, podiumTop, 0.14, '#1e3c45');
-    for (let k = 0; k <= bays; k++) {
-      const cx = k * bw;
-      rect(Math.max(0, cx - 0.42), Math.min(w, cx + 0.42), base, podiumTop, 0.28, podiumPier);
-    }
-    rect(-0.1, w + 0.1, podiumTop - 0.75, podiumTop + 0.35, 0.34, graniteCrown);
-    if (isMajor) rect(0.5, w - 0.5, podiumTop - 0.58, podiumTop - 0.40, 0.37, '#f2d9ae', 1);
-
-    // 2) 본체: 따뜻한 화강석 수직 필라스터와 청록빛 유리 커튼월 (16.0 ~ 113.5m)
-    rect(-0.08, w + 0.08, podiumTop, shaftTop, 0.13, glass[i % glass.length]);
-    for (let k = 0; k <= bays; k++) {
-      const cx = k * bw;
-      const pw = (k === 0 || k === bays) ? 0.72 : 0.30;
-      rect(Math.max(-0.08, cx - pw), Math.min(w + 0.08, cx + pw), podiumTop, crownTop, 0.26, k % 2 ? graniteA : graniteB);
-    }
-
-    if (isMajor) {
-      for (let f = 0; f < floors; f++) {
-        const y = podiumTop + f * stride;
-        const isBelt = f > 0 && f % 5 === 0;
-        rect(0.4, w - 0.4, y, y + (isBelt ? 1.15 : 0.85), isBelt ? 0.28 : 0.23, isBelt ? graniteCrown : graniteA);
-        for (let k = 0; k < bays; k++) {
-          const hash = (k * 11 + f * 13 + i * 7) % 23;
-          if (hash < 4) {
-            const l = Math.max(0.75, k * bw + 0.34);
-            const r = Math.min(w - 0.75, (k + 1) * bw - 0.34);
-            rect(l, r, y + 1.05, y + stride - 0.18, 0.18, hash === 0 ? '#dce7f0' : '#eedab4', 1);
+  // The reveal darkens the glass above. A thin rail catches the sky at
+  // the foot. Silver caps sit outside the glass in the second draw.
+  for (let y = 0; y < 64; y++) for (let x = 0; x < 48; x++) {
+    const edge = Math.min(x, 47 - x);
+    const sky = y < 29 ? [150, 190, 209] : y < 44 ? [143, 182, 205] : [125, 159, 181];
+    const rgb = edge < 5 || y < 11 || y > 57 ? [60, 61, 67] :
+      edge === 5 || y < 15 || y === 56 ? [25, 30, 37] :
+      edge === 6 || y === 54 ? [134, 147, 163] :
+      edge === 7 || y === 17 || y === 55 ? [49, 58, 66] :
+      y > 49 && (x === 13 || x === 36) ? [110, 125, 138] : sky;
+    const gain = edge >= 8 && y < 23 && y >= 15 ? .67 + (y - 15) * .043 : 1;
+    paint(day, y * 48 + x, rgb, gain);
+  }
+  let seed = 0xba3592;
+  const rand = n => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return Math.floor(seed * n / 4294967296);
+  };
+  const lamps = [[186, 221, 249], [254, 218, 161], [235, 235, 208], [168, 209, 201], [255, 235, 190]];
+  for (let side = 0; side < 2; side++) {
+    const left = side ? bays[0] : 0;
+    for (let row = 0; row < floors; row++) {
+      const crown = side && row < 4;
+      const threshold = crown ? 9 : row === floors - 1 ? 8 : [0, 1, 2, 2, 3, 4, 5][rand(7)];
+      for (let k = 0; k < bays[side];) {
+        const end = Math.min(k + 2 + rand(5), bays[side]);
+        const lamp = crown ? [255, 184, 79] : lamps[rand(lamps.length)];
+        const level = rand(10) < threshold ? [.65, .89, 1, 1.14][rand(4)] : 0;
+        for (let j = k; j < end; j++) {
+          const shade = 5 + rand(6), power = !rand(9) ? .16 : level;
+          if (!power) continue;
+          for (let y = 5; y < 17; y++) for (let x = 3; x < dx - 3; x++) {
+            const light = y < shade ? .19 : y === shade ? 1.3 : y < 12 ? .87 :
+              (y === 15 || (x + shade) % 7 < 4) ? .16 : .57;
+            paint(night, (row * dy + y) * width + (left + j) * dx + x, lamp, power * light);
           }
         }
-      }
-    } else {
-      for (let f = 0; f < floors; f += 3) {
-        const y = podiumTop + f * stride;
-        rect(0, w, y, y + 0.95, 0.22, graniteA);
+        k = end;
       }
     }
-
-    // 3) 최상층 고전 크라운 엔타블러처와 야간 코니스 빛 (113.5 ~ 121.8m)
-    rect(-0.08, w + 0.08, shaftTop, crownTop, 0.19, '#1f363e');
-    rect(-0.1, w + 0.1, shaftTop, shaftTop + 0.8, 0.29, graniteCrown);
-    rect(-0.1, w + 0.1, crownTop - 1.05, crownTop, 0.32, graniteCrown);
-    if (isMajor) rect(0.4, w - 0.4, crownTop - 0.72, crownTop - 0.46, 0.35, '#f2dfb8', 1);
   }
-
-  await exportBuckets(buckets, ['SFC_panel', 'SFC_glow'], [0.64, 0.56, 0.46], 'public/models/heroes/seoul-finance-center.glb', 'sfc-');
-  console.log('Generated public/models/heroes/seoul-finance-center.glb', buckets[0].length * 2, '+', buckets[1].length * 2, 'tris');
+  return { day: await image(day, 48, 64, 32), night: await image(night, width, height, 32), cols };
 }
 
-// 2. SK 서린빌딩 (종로 26, 지상 36층, 160.2m, 밝은 화강석 프레임과 청회색 커튼월 초고층)
+// 2. SK 서린빌딩. Keep the existing four-sided host, shops and roof.
+// Seorin views show a charcoal 17-bay face, deep sash shadows and no full-width name.
+// https://blog.naver.com/anstn0708/222735471751
+// https://blog.naver.com/wefunding/222978827358
+// Story spacing, side counts, podium divisions and room lighting are estimates.
 async function buildSkSeorin() {
-  const target = buildings.find(b => Math.abs(b.h - 160.2) < 0.2 && b.pts.length === 8);
-  if (!target) throw new Error('SK Seorin Building footprint changed');
-  const { pts, ox, oz } = getRing(target);
+  const matches = buildings.filter(b => Math.abs(b.h - 160.2) < 0.2 && b.pts.length === 8);
+  assert.equal(matches.length, 1, 'SK Seorin Building footprint changed');
+  const { pts, ox, oz } = getRing(matches[0]);
+  assert.ok(Math.hypot(ox - 203.025, oz + 366.3) < .03);
   const buckets = [[], []];
+  const bays = pts.map(([x, z], i) => {
+    const [bx, bz] = pts[(i + 1) % 4];
+    return Math.round(Math.hypot(bx - x, bz - z) / 3);
+  });
+  assert.deepEqual(bays, [11, 17, 11, 17]);
+  const base = 5.30, top = 157.96, floors = 34;
+  const maps = await officeMaps(bays, floors);
+  let start = 0;
 
-  const stoneA = '#c3bfb8';
-  const stoneB = '#b5b0a8';
-  const stoneCrown = '#d6d2cb';
-  const podiumPier = '#31353b';
-  const glass = ['#2a4d64', '#335b76', '#224257', '#3b6682'];
-
-  const base = 4.65;
-  const podiumTop = 15.0;
-  const floors = 33;
-  const stride = 4.0;
-  const shaftTop = podiumTop + floors * stride; // 147.0m
-  const crownTop = 157.2; // roof 160.2m (leave space for rooftop sign)
-
-  for (let i = 0; i < pts.length; i++) {
-    const [ax, az] = pts[i], [bx, bz] = pts[(i + 1) % pts.length];
-    const dx = bx - ax, dz = bz - az, w = Math.hypot(dx, dz);
-    const u = dx / w, v = dz / w;
-    const x = ax - ox, z = az - oz;
-    const pt = (a, y, d) => [x + u * a + v * d, y, z + v * a - u * d];
-    const rect = (l, r, b, t, d, hex, lit = 0) => {
-      if (!(l < r && b < t)) return;
-      buckets[lit].push([[pt(l, b, d), pt(l, t, d), pt(r, t, d), pt(r, b, d)], [v, 0, -u], new Color(hex).toArray()]);
+  for (const [i, [ax, az]] of pts.entries()) {
+    const [bx, bz] = pts[(i + 1) % 4];
+    const w = Math.hypot(bx - ax, bz - az);
+    const u = (bx - ax) / w, v = (bz - az) / w;
+    const pt = (a, y, d) => [ax - ox + u * a + v * d, y, az - oz + v * a - u * d];
+    const outward = [v, 0, -u];
+    const rect = (l, r, b, t, d, color) =>
+      buckets[0].push([[pt(l,b,d), pt(l,t,d), pt(r,t,d), pt(r,b,d)], outward, new Color(color).toArray()]);
+    const flange = (l, r, b, t, d1, d2, color) => {
+      rect(l, r, b, t, d2, color);
+      buckets[0].push([[pt(l,b,d1), pt(l,t,d1), pt(l,t,d2), pt(l,b,d2)], [-u, 0, -v], new Color('#303338').toArray()]);
+      buckets[0].push([[pt(r,b,d2), pt(r,t,d2), pt(r,t,d1), pt(r,b,d1)], [u, 0, v], new Color('#383e46').toArray()]);
     };
+    const lip = (l, r, y, near, far) => {
+      buckets[0].push([[pt(l,y,near), pt(l,y,far), pt(r,y,far), pt(r,y,near)],
+        [0, -1, 0], new Color('#292d33').toArray()]);
+    };
+    // Glass is one plane per side. V runs down the facade, U follows its surveyed edge.
+    const pitch = w / bays[i], rise = (top - base) / floors;
+    // Fade from street reflections to the cooler upper sky. Night lighting
+    // has its own UVs and does not inherit this daytime tint.
+    const a = start / maps.cols, b = (start + bays[i]) / maps.cols;
+    const low = [.34,.43,.54], high = [.91,1,1];
+    const shadow = [.20,.25,.30], sill = base + 10 * rise;
+    const light = (y, t, g, h, lo, hi) => buckets[1].push([
+      [pt(0,y,.16), pt(0,t,.16), pt(w,t,.16), pt(w,y,.16)],
+      outward, [lo, hi, hi, lo],
+      [0,g, 0,h, bays[i],h, bays[i],g], [a,g/floors, a,h/floors, b,h/floors, b,g/floors],
+    ]);
+    light(base, sill, floors, floors - 10, shadow, low);
+    light(sill, top, floors - 10, 0, low, high);
+    start = (start + bays[i]) % maps.cols;
 
-    const bays = Math.max(5, Math.round(w / 4.8));
-    const bw = w / bays;
-
-    // 1) 저층부 로비 포디엄 (4.65 ~ 15.0m)
-    rect(-0.08, w + 0.08, base, podiumTop, 0.14, '#203b4d');
-    for (let k = 0; k <= bays; k++) {
-      const cx = k * bw;
-      rect(Math.max(0, cx - 0.34), Math.min(w, cx + 0.34), base, podiumTop, 0.25, podiumPier);
-    }
-    rect(-0.1, w + 0.1, podiumTop - 0.65, podiumTop + 0.3, 0.32, stoneCrown);
-    rect(0.5, w - 0.5, podiumTop - 0.48, podiumTop - 0.30, 0.35, '#f0dbb4', 1);
-
-    // 2) 본체: 밝은 화강석 프레임과 청회색 커튼월 (15.0 ~ 147.0m)
-    rect(-0.08, w + 0.08, podiumTop, shaftTop, 0.13, glass[i % glass.length]);
-    rect(-0.08, 0.85, base, crownTop, 0.29, stoneA);
-    rect(w - 0.85, w + 0.08, base, crownTop, 0.29, stoneA);
-
-    for (let k = 1; k < bays; k++) {
-      const cx = k * bw;
-      rect(cx - 0.20, cx + 0.20, podiumTop, crownTop, 0.24, k % 2 ? stoneA : stoneB);
-    }
-
-    // 33개 층 + 중간 기계실 루버(17층) + 야간 오피스 조명
     for (let f = 0; f < floors; f++) {
-      const y = podiumTop + f * stride;
-      if (f === 16) {
-        rect(0.8, w - 0.8, y, y + stride, 0.19, '#212e39');
-        for (let s = 0; s < 3; s++) {
-          rect(0.8, w - 0.8, y + 0.65 + s * 1.0, y + 0.92 + s * 1.0, 0.24, '#8d98a3');
-        }
-        continue;
-      }
-      rect(0.8, w - 0.8, y, y + 0.78, 0.23, f % 5 === 0 ? stoneCrown : stoneA);
-      for (let k = 0; k < bays; k++) {
-        const hash = (k * 13 + f * 17 + i * 5) % 21;
-        if (hash < 4) {
-          const l = Math.max(0.95, k * bw + 0.24);
-          const r = Math.min(w - 0.95, (k + 1) * bw - 0.24);
-          rect(l, r, y + 0.94, y + stride - 0.18, 0.18, hash === 0 ? '#dce7f3' : '#ecd9b2', 1);
-        }
-      }
+      const y = base + (f + 1) * rise, corner = f === floors - 1;
+      const face = corner ? .42 : .28;
+      rect(-.23, w + .23, y - .76, y, face, corner ? '#626469' : '#44454a');
+      rect(-.24, w + .24, y - .76, y - .66, face + .04, '#747581');
+      lip(-.23, w + .23, y - .76, .15, face + .04);
     }
-
-    // 3) 최상층 크라운 루버 스크린과 야간 테두리 선 (147.0 ~ 157.2m)
-    rect(-0.08, w + 0.08, shaftTop, crownTop, 0.19, '#22313e');
-    rect(-0.1, w + 0.1, shaftTop, shaftTop + 0.75, 0.28, stoneCrown);
-    rect(-0.1, w + 0.1, crownTop - 0.9, crownTop, 0.31, stoneCrown);
-    rect(0.4, w - 0.4, crownTop - 0.60, crownTop - 0.34, 0.34, '#e2edf8', 1);
+    for (let j = 0; j <= bays[i]; j++) {
+      const x = j * pitch;
+      const l = !j ? -.39 : x - .19, r = j === bays[i] ? w + .39 : x + .19;
+      flange(l, r, base, top, .14, .39, '#42444c');
+      rect(l + .035, l + .102, base, top, .407, '#888989');
+    }
+    // Projected transom returns close the street-level face above the existing retail.
+    rect(-.39, w + .39, base, base + .36, .49, '#45454a');
+    rect(-.39, w + .39, base + .29, base + .36, .50, '#73747b');
+    lip(-.39, w + .39, base, .0, .49);
   }
-
-  await exportBuckets(buckets, ['SkSeorin_panel', 'SkSeorin_glow'], [0.64, 0.58, 0.48], 'public/models/heroes/sk-seorin.glb', 'sk-seorin-');
-  console.log('Generated public/models/heroes/sk-seorin.glb', buckets[0].length * 2, '+', buckets[1].length * 2, 'tris');
+  await exportBuckets(buckets, ['SkSeorin_metal', 'SkSeorin_glass'], [.88, .85, .78],
+    'public/models/heroes/sk-seorin.glb', 'sk-seorin-', maps);
 }
 
-await buildSeoulFinanceCenter();
+const targets = process.argv.slice(2).filter(x => x !== '--check');
+assert.ok(targets.length === 0 || targets.length === 1 && targets[0] === 'sk-seorin',
+  'Use sk-seorin. To rebuild Seoul Finance Center use scripts/blender/block_sfc.py');
 await buildSkSeorin();

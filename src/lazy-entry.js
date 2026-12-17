@@ -195,7 +195,7 @@ export function createLazy(A) {
       setFleetSpecs(worldStatic.fleetSpecs);
       // 터널,지하차도 차로(scripts/add-tunnel-map-roads.mjs)를 mapRoads 뒤에 붙여 AI 차량이 터널로 지나간다
       const [, tr] = await Promise.all([loadTrafficPack(assetUrl('models/traffic-pack.fmb')), fetch(assetUrl('data/tunnel-roads.json')).then(r => r.json()).catch(() => [])]);
-      R.traffic = createTrafficManager({ ...base, manifest: tr.length ? { ...manifest, mapRoads: manifest.mapRoads.concat(tr) } : manifest, sampleTerrainPair, st, onToast: toast, busLines: worldStatic.busLines, onRideChange: r => {
+      R.traffic = createTrafficManager({ ...base, surfaceAt, manifest: tr.length ? { ...manifest, mapRoads: manifest.mapRoads.concat(tr) } : manifest, sampleTerrainPair, st, onToast: toast, busLines: worldStatic.busLines, onRideChange: r => {
         getPerson().visible = !r && st.mode !== 'drive';
         if (r && !R.city) import(/* @vite-ignore */ new URL('journey/bus-ride-ui.js', document.baseURI).href)
           .then(m => m.ridePanel(window.__game, toast).start())

@@ -74,6 +74,8 @@ for (const d of JSON.parse(fs.readFileSync(RAW, 'utf8')).rows.sort((a, b) => a.i
   if (name === '한국은행 소공별관' && r1(cx) === 265.3 && r1(cz) === 443.2) continue;
   // The Avenuel model carries the two names on its fins and street facade.
   if (name === '에비뉴엘' && r1(cx) === 324.2 && r1(cz) === 254.2) continue;
+  // Seorin has a small corner logo. A repeated Korean roof caption covers the upper grid.
+  if (name === 'SK 서린빌딩' && r1(cx) === 202.9 && r1(cz) === -366.4) continue;
   if (seen.has(key)) continue; seen.add(key);
   out.push([r1(cx), r1(cz), r3(ux), r3(uz), r1((a1 - a0) / 2), r1((b1 - b0) / 2), r1(b.h), name]);
 }

@@ -241,6 +241,17 @@ export function citizenMemory(snapshot, changed = () => {}) {
     if (type === 'outing') {
       if (!stopKey(origin) || !Number.isSafeInteger(at) || at < p?.outing?.at) return null;
       const prior = p?.outing?.origin === origin ? p.outing : null;
+      if (action === 'waterway') {
+        // Keep the original square, other walk and preference intact.
+        const d = prior?.detour;
+        if (!prior || prior.at !== ref || prior.favorite !== 'street' || prior.street !== start ||
+            !stopKey(pin) || pin === origin || pin === start || prior.sent || prior.returning ||
+            d && (d.kind !== 'street' || d.start !== start || d.ref) ||
+            !(prior.next === 'street' || prior.next === 'detour' && d && d.pin === prior.streetEnd && d.pin !== pin)) return null;
+        const detour = {kind:'street',start,pin};
+        save(id,{outing:{...prior,detour,next:'detour',fresh:false,at}});
+        return {next:'detour'};
+      }
       if (action === 'askFriend') {
         // Verify the claim again after dialogue generation. Keep just the
         // two public pins, never the other contact's messages or identity.

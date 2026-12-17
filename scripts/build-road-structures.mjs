@@ -14,7 +14,7 @@ import { decodeChunk, decodeTerrainTile, decodeTerrainOverview, terrainTileCoord
 import { SEOUL_ORIGIN } from '../src/districts.js';
 import { stationUnderpassItems } from './lib/station-underpasses.mjs';
 import { nodeulFootbridge } from './nodeul-footbridge.mjs';
-import { seoulloSpan } from './fit-seoullo-structures.mjs';
+import { seoulloSpan, mojeonSpan } from './fit-seoullo-structures.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CH = path.join(ROOT, 'public/chunks');
@@ -217,7 +217,7 @@ for (const ch of chains(footBr)) {
   while (sq.length > 1 && sq[0].cls === 'steps') head.push(sq.shift());
   while (sq.length > 1 && sq.at(-1).cls === 'steps') tail.unshift(sq.pop());
   const DP = []; for (const q of sq) for (const p of q.P) if (!DP.length || Math.hypot(p[0] - DP.at(-1)[0], p[1] - DP.at(-1)[1]) > .05) DP.push(p);
-  if (DP.length < 2 || seoulloSpan(DP)) continue;
+  if (DP.length < 2 || seoulloSpan(DP) || mojeonSpan(DP)) continue;
   const lead = [head.reverse().flatMap(q => q.P.slice().reverse()), tail.flatMap(q => q.P)];
   const P = resample(DP, 1.5), L = len(P);
   if (L < 8 || L > 160) continue;

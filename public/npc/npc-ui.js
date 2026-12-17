@@ -3,7 +3,7 @@ import { greetingWitness, sawGreeting, privateStory } from './citizen-memory.js'
 import { promiseState } from './citizen-promise.js';
 import { clearForChat, canStop, canPauseForChat, sameLevel, introductionTie, seeGuest } from './citizen-ties.js';
 import { destinations, walkingPoint, selectedStop, outingReplies, outingTurn, friendWalk, askFriend, directionLabel,
-  walkStory, reverseStart, reverseWalk, familiarStep } from './outing.js';
+  walkStory, reverseStart, reverseWalk, familiarStep, nextWaterway } from './outing.js';
 import { previousCheckIn, checkInLines, homeWords, memoryLine, recallLine, promiseTurn, promiseHint, promiseReplies, rumourTurn, rumourReplies, discretionChoice } from './memory-lines.js';
 // 시민 서랍(대화, 소문, 관계도), 브라우저 AI 선택, 시민으로 살아보기. 메인 번들 밖 모듈이라 JS 예산에 들지 않는다.
 // src/npc/index.js가 템플릿을 읽은 뒤 불러오며, 필요한 함수와 상태(S, 게터와 세터)를 X로 넘긴다.
@@ -543,13 +543,15 @@ export function create(X) {
     render();
   }
   // Keep the ordinary conversation starters and their scroll position between ticks.
-  let replies, lastOuting, lastRoute, lastRumour, lastJournal, lastHeldStory, lastGreeting;
+  let replies, lastOuting, lastWay, lastRoute, lastRumour, lastJournal, lastHeldStory, lastGreeting;
   const distanceTo = stop => {
+    const end = stop?.via?.at(-1);
+    if (end && st?.pos) return Math.hypot(end[0]-st.pos.x,end[1]-st.pos.z);
     const p = walkingPoint(stop);
     return p && st?.pos && toX && toZ ? Math.hypot(toX(p.lon)-st.pos.x,toZ(p.lat)-st.pos.z) : Infinity;
   };
   const atStop = (stop,route,o) => !!stop && o?.origin === route.first.key &&
-    o.visited === stop.label && atWalkingStop(distanceTo(stop));
+    o.visited === stop.label && atWalkingStop(distanceTo(stop),undefined,undefined,stop.via?.at(-1));
   function render(q = '', ctxIn) {
     if (!ui || !S.open) return;
     const RD = ui.rd, at = social.activeTopic;
@@ -592,6 +594,7 @@ export function create(X) {
       const options = promise && near ? promiseReplies(promise,now,S.curGu) : undefined;
       const rumour = rumourReplies(news,near && S.curGu);
       const outing = onS ? null : person?.outing;
+      const way = stop && !onS && nextWaterway(route,outing,st?.pos || null);
       if (session) {
         if (session !== lastSession) {
           H('st', session.view.choices.map(v => button(v.action,v.label)).join('') + button('back','일상 대화'));
@@ -600,7 +603,7 @@ export function create(X) {
       } else if (space) {
         if (lastSession || !lastSpace || hadBondButton !== offerBond)
           H('st', offerBond ? button('open','마음 나누기') : '');
-      } else if (lastSession || lastSpace || hadBondButton !== offerBond || options !== replies || outing !== lastOuting || route !== lastRoute || rumour !== lastRumour ||
+      } else if (lastSession || lastSpace || hadBondButton !== offerBond || options !== replies || outing !== lastOuting || way !== lastWay || route !== lastRoute || rumour !== lastRumour ||
           heldStory !== lastHeldStory || lastJournal !== social.journal || visit !== lastGreeting || note !== lastCheckIn) {
         lastJournal = social.journal; lastHeldStory = heldStory;
         replies = options; lastOuting = outing; lastRoute = route; lastRumour = rumour;
@@ -615,11 +618,13 @@ export function create(X) {
         const reverse = back && `${back.name}부터 걸을래요`;
         if (reverse) away.unshift(reverse);
         if (story) away.unshift(story.label);
+        lastWay = way;
+        if (way) away.unshift(way.ask);
         const starters = options && (promiseState(promise,now) !== 'kept' || promise.at >= outing?.at)
           ? [...options, ...away] : [...away, ...(options || [])];
         if (rumour) starters.push(...rumour);
         if (heldStory) starters.unshift(heldStory);
-        if (stop && !onS) starters.push(RD.sAsk);
+        if (stop && !onS && !way) starters.push(RD.sAsk);
         starters.push(...ui.st);
         const buttons = starters.map(s => {
           if (s === story?.label) return `<button type="button" data-walk-story="${story.ref}">${esc(s)}</button>`;
@@ -627,7 +632,7 @@ export function create(X) {
           if (heldStory && s === heldStory) return `<button type="button" data-confide>${esc(discretionChoice(heldStory).label)}</button>`;
           if (s === ask) return `<button type="button" data-walk-friend>${esc(s)}</button>`;
           if (s === offer?.question) return `<button type="button" data-walk-here>${esc(s)}</button>`;
-          const label = directionLabel(route,outing,s);
+          const label = s === way?.ask ? s : directionLabel(route,outing,s);
           return label ? `<button type="button" data-walk-to="${esc(s)}">${esc(label)}</button>` : f(14,[esc(s)]);
         });
         if (offerBond) buttons.splice(1,0,button('open','마음 나누기'));
@@ -1113,11 +1118,12 @@ export function create(X) {
       story && story.friend.uuid === n.uuid && text === story.label ? askFriend(story.request,story) :
       back && text === `${back.name}부터 걸을래요` ? reverseWalk(route,history.outing,atWalkingStop(distanceTo(back))) :
       outingTurn(text,text === ui.gr,route,history?.outing,ui.rd.sAsk,
-        atStop(selectedStop(route,history?.outing),route,history?.outing)) ||
+        atStop(selectedStop(route,history?.outing),route,history?.outing),st?.pos || null) ||
       (text !== ui.gr && askFriend(text,friendWalk(n,journal,findNpc)));
     if (trip && trip.action !== 'notice' && trip.action !== 'share') {
       const next = trip.kind || trip.action;
-      const d = distanceTo(trip.action === 'askFriend' ? route.later[trip.kind] :
+      const d = distanceTo(trip.action === 'waterway' ? nextWaterway(route,history.outing,st?.pos || null) :
+        trip.action === 'askFriend' ? route.later[trip.kind] :
         trip.action === 'reverse' && !trip.here ? back :
         next === 'detour' ? selectedStop(route,{...history.outing,next}) :
         next ? route[next] : selectedStop(route,history?.outing));

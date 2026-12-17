@@ -4,8 +4,8 @@
   "repo": "https://github.com/yj-yu/koreaworld-rpg",
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
-  "totalAssets": 1752,
-  "layer2Assets": 1647,
+  "totalAssets": 1754,
+  "layer2Assets": 1649,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -7192,76 +7192,28 @@
     {
       "path": "models/heroes/cheonggye-plaza.glb",
       "watermarkId": "models/heroes/cheonggye-plaza.glb",
-      "sha256": "5c47fd34479d2af094358877c956f05fc93b238ce39bcab4084c5e3d682bf553",
-      "bytes": 108136,
+      "sha256": "3cf03a7afbe7eb6cade26d745fa431accc65eb49a439c3c4edb0801082baca49",
+      "bytes": 222404,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 342,
-      "matchedBits": 324,
-      "matchRate": 0.947368,
-      "zScore": 16.5466,
-      "tris": 3540,
+      "geomBits": 829,
+      "matchedBits": 722,
+      "matchRate": 0.870929,
+      "zScore": 21.3598,
+      "tris": 7754,
       "quantTransforms": [
         {
           "s": [
-            0.001557522936280404,
-            0.001557522936280404,
-            0.001557522936280404
+            0.00323103834,
+            0.00323103834,
+            0.00323103834
           ],
           "t": [
-            1.1639169530999993,
-            0.026421554200000585,
-            -0.9623826063999985
-          ]
-        },
-        {
-          "s": [
-            0.00028493495921811583,
-            0.00028493495921811583,
-            0.00028493495921811583
-          ],
-          "t": [
-            -23.9589344895,
-            0.06623589880000047,
-            -2.355884667399998
-          ]
-        },
-        {
-          "s": [
-            0.0016542226114947965,
-            0.0016542226114947965,
-            0.0016542226114947965
-          ],
-          "t": [
-            4.637718519450004,
-            1.6787168551000002,
-            -0.1495064041499976
-          ]
-        },
-        {
-          "s": [
-            0.0003513590293130284,
-            0.0003513590293130284,
-            0.0003513590293130284
-          ],
-          "t": [
-            44.95969601310001,
-            -1.2011874042999997,
-            2.1232291001000014
-          ]
-        },
-        {
-          "s": [
-            0.0013958167778328806,
-            0.0013958167778328806,
-            0.0013958167778328806
-          ],
-          "t": [
-            9.674233111350006,
-            2.9295508479500008,
-            -1.1714079155499988
+            -49.8714371,
+            -4.98000002,
+            -13.5437155
           ]
         }
       ]
@@ -15358,6 +15310,35 @@
       ]
     },
     {
+      "path": "models/heroes/korean-history-museum.glb",
+      "watermarkId": "models/heroes/korean-history-museum.glb",
+      "sha256": "37a8b37846f7fefe6f03415495fae7e9f4910d7d3a8889d56b36a8aa764f49f0",
+      "bytes": 189908,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1086,
+      "matchedBits": 1031,
+      "matchRate": 0.949355,
+      "zScore": 29.6166,
+      "tris": 7626,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0019175018,
+            0.0019175018,
+            0.0019175018
+          ],
+          "t": [
+            -15.5109396,
+            -0.639999986,
+            -30.9407787
+          ]
+        }
+      ]
+    },
+    {
       "path": "models/heroes/kr-hwaseong-wall-1.glb",
       "watermarkId": "models/heroes/kr-hwaseong-wall-1.glb",
       "sha256": "2762c958d7914b9f5d0fbffd39365c6ce1bab5babd5fadc57166034d11b37e01",
@@ -17311,6 +17292,35 @@
             0.09999847412109375,
             10.900000214576721,
             2.5400009155273438
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/mojeongyo.glb",
+      "watermarkId": "models/heroes/mojeongyo.glb",
+      "sha256": "d16fd259860605e6d2cff574ce6b9c895c38ceb4a22601390d3d24dde06adf7f",
+      "bytes": 475112,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1745,
+      "matchedBits": 1584,
+      "matchRate": 0.907736,
+      "zScore": 34.0649,
+      "tris": 16436,
+      "quantTransforms": [
+        {
+          "s": [
+            0.00164953666,
+            0.00164953666,
+            0.00164953666
+          ],
+          "t": [
+            -59.0800018,
+            -4.98000193,
+            -2.03729868
           ]
         }
       ]
@@ -26873,40 +26883,28 @@
     {
       "path": "models/heroes/sk-seorin.glb",
       "watermarkId": "models/heroes/sk-seorin.glb",
-      "sha256": "e7fe4b4ac4a33b12678f6cbae3b6784da9171a7ddedae0157124162a772eb1c0",
-      "bytes": 14868,
+      "sha256": "bd87f557d78be5078961b5a48e52175192ec613e9526d07bb91870f25e64d078",
+      "bytes": 26812,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
-      "geomMask": 0,
-      "geomBits": 1900,
-      "matchedBits": 1900,
-      "matchRate": 1,
-      "zScore": 43.589,
-      "tris": 950,
+      "geomMask": 7,
+      "geomBits": 322,
+      "matchedBits": 299,
+      "matchRate": 0.928571,
+      "zScore": 15.3809,
+      "tris": 1336,
       "quantTransforms": [
         {
           "s": [
-            0.0023277992622589,
-            0.0023277992622589,
-            0.0023277992622589
+            0.00931819621,
+            0.00931819621,
+            0.00931819621
           ],
           "t": [
-            -0.025144577026367188,
-            80.92499852180481,
-            -0.050189971923828125
-          ]
-        },
-        {
-          "s": [
-            0.0021720023217350975,
-            0.0021720023217350975,
-            0.0021720023217350975
-          ],
-          "t": [
-            -0.024251937866210938,
-            85.69000053405762,
-            -0.04903697967529297
+            -26.3273277,
+            5.30000019,
+            -17.4037647
           ]
         }
       ]

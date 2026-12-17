@@ -25,6 +25,7 @@ Share is each person's points over all people's points. "With AI" is the part do
 
 Started KO-OP and built everything up to December 12, 2026 alone, directing AI agents and an asset machine day and night: a whole country streamed in the browser from public data, real traffic, palaces, the Han river, citizens with a daily life and a mind, and the economy, population and city government simulations under them. Every later contribution stands on this.
 
+- 2026-12-17: Thank you for bringing the light and stone of Cheonggyecheon into the city, from the steps below Mojeongyo to the falls, and giving two friends a reason to come back together.
 - 2026-12-17: Thank you for keeping the chosen citizen, their clothes and the first walking lesson together even when a phone is slow to draw the city, and for smoothing lane changes in bends.
 - 2026-12-17: Thank you for asking us to make conversations easier on small screens. Directions, switching lives and choosing how to speak now fit together at the cafe table.
 - 2026-12-17: Thank you for giving Seoul PC bangs distinct seating plans, lighting and snack counters, and checking the paths from the entrance to the seats.
@@ -170,6 +171,7 @@ Started KO-OP and built everything up to December 12, 2026 alone, directing AI a
 
 KO-OP를 시작하고 2026년 12월 12일까지 모든 것을 혼자 만들었습니다. AI 에이전트와 에셋 기기를 밤낮으로 이끌며 공공데이터로 나라 하나를 브라우저에 스트리밍하고, 실제 교통, 궁궐, 한강, 하루와 마음이 있는 시민, 그 아래의 경제, 인구, 시정 시뮬레이션까지 세웠습니다. 이후의 모든 기여가 이 위에 섭니다.
 
+- 2026-12-17: 모전교 아래 돌계단부터 청계광장 폭포까지 물가의 빛과 돌의 결을 담고, 함께 걸은 두 사람이 다시 이곳을 찾을 이유를 만들어 주셔서 고맙습니다.
 - 2026-12-17: 휴대폰에서 도시가 늦게 떠도 고른 시민과 옷차림이 그대로 이어지고 첫 조작 안내를 읽을 수 있게 다듬고 굽은 도로의 차선 변경도 매끄럽게 해 주셔서 감사합니다.
 - 2026-12-17: 작은 화면에서 대화하기 편하게 해 달라는 의견 덕분에 카페에서 길안내와 빙의, 말투 선택을 한 줄에 담았습니다. 고맙습니다.
 - 2026-12-17: 동네 PC방마다 좌석 배치와 조명, 간식 코너를 다르게 꾸미고 입구부터 좌석까지 걸어갈 수 있는지 확인해 주셔서 감사합니다.

@@ -7,6 +7,7 @@ import { paintGraph } from '../scripts/lib/paint-paths.mjs';
 import { createLaneMatcher } from '../scripts/lib/paint-count.mjs';
 import { regionalChunk } from '../scripts/lib/paint-regions.mjs';
 import { compileMedian, compileSplit, compileCorridor, compileApproach } from '../scripts/build-road-medians.mjs';
+import { fitMojeongyo } from '../scripts/fit-mojeongyo-crossings.mjs';
 import { fitStationCrossings } from '../scripts/fit-station-crossings.mjs';
 import { MEDIANS,forkEdges } from '../public/structs/road-paint.js';
 import { hdChunk,hdNear } from '../public/traffic-ext/hd-roads.js';
@@ -131,6 +132,71 @@ async function build(tx,tz,{neighbours=true,paint=true,selectLanes,xw}={}) {
     for(const [x,z,want] of [[-1057.8,4200.6,3],[-1075.2,4167.1,3],[-1071.07,4181.46,1]])
       assert.equal(grid.kind[cellOf(grid,x,z)],want,'Yongsan navigation grid at '+[x,z]);
   }
+}
+
+// Mojeongyo. Compare the compiled fit against the actual near-worker
+// triangles, their stripe phase and both directions of the pedestrian grid.
+{
+  const hd=await hdChunk({tx:0,tz:-1}), ch=decodeChunk(await read(0,-1));
+  const original=structuredClone(hd), fit=forkEdges(hd,ch).marks;
+  const baked=fitMojeongyo(ch,hd);
+  for(const k of ['crossings','stops'])assert.deepEqual(fit[k],Object.assign(hd[k].slice(),baked[k]));
+  assert.deepEqual(hd,original);
+  assert.equal(forkEdges({...hd,crossings:hd.crossings.slice(1)},ch).marks,undefined);
+  assert.equal(forkEdges(hd,{...ch,roads:ch.roads.slice(1)}).marks,undefined);
+  const {pos,uv,detail,col,idx}=await build(0,-1);
+  const g=new BufferGeometry(), faces=[];
+  g.setAttribute('position',new BufferAttribute(pos,3));
+  g.setAttribute('uv',new BufferAttribute(uv,2));
+  for(let i=0;i<idx.length;i+=3) {
+    const j=3*idx[i];
+    if(Math.abs(pos[j]-114)<85 && Math.abs(pos[j+2]+290)<85)faces.push(idx[i],idx[i+1],idx[i+2]);
+  }
+  g.setIndex(faces);
+  const mesh=new Mesh(g);
+  function probe(x,z,code) {
+    const hits=new Raycaster(new Vector3(x,200,z),new Vector3(0,-1,0)).intersectObject(mesh);
+    const road=hits.find(h=>detail[h.face.a]>=10);
+    const paint=hits.filter(h=>detail[h.face.a]===3 ||
+      detail[h.face.a]===2 && (h.uv.y<=3.6 || col[3*h.face.a+2]>.5));
+    assert.equal(paint.length,+!!code,'unexpected paint coverage at '+[x,z]);
+    if(!code)return;
+    const hit=paint[0];
+    assert.equal(detail[hit.face.a],code);
+    assert.ok(road && Math.abs(hit.point.y-road.point.y-.022)<.002,'detached paint at '+[x,z]);
+    return hit;
+  }
+  for(const row of Object.values(baked.crossings))if(row) {
+    const [x,z,u,v,r,h]=row;
+    for(const t of [-r+.72,.31,r-.72])for(const s of [-.7*h,.7*h]) {
+      const hit=probe(x+t*v+s*u,z-t*u+s*v,2);
+      // The shader's stripe phase depends on both abs(U) and red * 30.
+      assert.ok(Math.abs(hit.uv.x-t)<.001 && Math.abs(30*col[3*hit.face.a]-r)<.001);
+    }
+    for(const t of [-r-1,r+1])probe(x+t*v,z-t*u,0);
+  }
+  for(const [x,z,X,Z] of Object.values(baked.stops))
+    for(const s of [.03,.47,.97])probe(x+s*(X-x),z+s*(Z-z),3);
+  probe(103.26,-310.1,0);
+  probe(115.27,-320.33,0);
+  g.dispose();
+  mesh.material.dispose();
+
+  const d=decodeTerrainTile(ab('chunks/height_0_-1.bin')),collider=new ChunkCollider();
+  collider.setChunk('0,-1',msg.coll,msg.bounds);
+  collider.setRoad('0,-1',msg.road,msg.roadSegs);
+  const game={streamer:{collider},heightAt:(x,z)=>sampleTri(d.heights,d.n,d.n,d.x0,d.z0,d.cell,x,z,d.cover)};
+  // The two eastern corners used to send walkers about 86 m and 77 m via the next block.
+  for(const [a,b] of [[[122.24,-264.02],[124.59,-282.17]],[[126.75,-316.69],[125.85,-301.46]]])
+    for(const [from,to] of [[a,b],[b,a]]) {
+      const {ok,pts,grid}=await plan(game,...from,...to,{cache:false});
+      const length=pts.slice(1).reduce((s,[x,z],i)=>s+Math.hypot(x-pts[i][0],z-pts[i][1]),0);
+      assert.ok(ok && length>14 && length<20,'Mojeongyo route '+length);
+      for(let i=3;i<=17;i++) {
+        const x=a[0]+(b[0]-a[0])*i/20,z=a[1]+(b[1]-a[1])*i/20;
+        assert.equal(grid.kind[cellOf(grid,x,z)],3,'road interrupts crossing '+[x,z]);
+      }
+    }
 }
 
 // Yeongdong-daero, north of Samseong Station. The work site splits two

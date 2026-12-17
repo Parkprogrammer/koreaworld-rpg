@@ -2,7 +2,7 @@ import { acknowledgeHello, bondGreeting, finishFriendWalk, friendIds, inviteOnFo
 import { footShade } from './foot-shade.js';
 import { gate, parkArtist, songOffer, stepSong } from './step-song.js';
 import { createAudienceWave } from './audience-wave.js';
-import { destinations, walkingPoint, selectedStop, outingWelcome, placeStationGuide } from './outing.js';
+import { destinations, walkingPoint, selectedStop, outingWelcome, placeStationGuide, nextCorner, atCorner, entryCorner, waterHint } from './outing.js';
 import { outingGuide } from './outing-path.js';
 import { clearForChat, canStop, sameLevel, canPauseForChat, inConversation, canApologize, settleBump, seeGuest, faceGuest } from './citizen-ties.js';
 import { homeWords, apologyGreetings, apologyLine, streetIntroduction, promiseWelcome, witnessLine } from './memory-lines.js';
@@ -196,6 +196,11 @@ export function createNpcManager(
     releaseSeat();
     if (!m) ag.hl = 0;
     ride = { m, ag, n, ...d, cd: 0 }; closeDrawer(); m || track(n);
+    if (stop?.via) {
+      ride.via = stop.via;
+      ride.tp = st?.tpFrom;
+      nextCorner(ride,entryCorner(ride.via,st?.pos));
+    }
     if (!m) {
       ride.tp = st.tpFrom;
       if (!roadDriver()) { onToast?.('같이 차를 타고 출발해요.'); return ride; }
@@ -1813,18 +1818,28 @@ export function createNpcManager(
   }
   function directions(px,pz,d,target = ride) {
     const heading = round(((atan2(target.x - px, pz - target.z) * 57.3 + 360) % 360) / 45) & 7;
-    const direction = !ride.m ? ui.rd.dirs[heading] : ride.guide?.pending ? '<span>보도 확인 중</span>' :
-      `<span>${target === ride ? '직선' : '보도'}</span> ${ui.rd.dirs[heading]}`;
-    const html = f(ride.m ? 30 : 1, [esc(ride.n.displayName),esc(ride.l),round(d),direction]);
+    let html;
+    if (ride.via) {
+      // A long prefix can push the turn off a phone screen. Translate
+      // the compass and the gate independently, before showing the goal.
+      const hint = waterHint(st?.pos);
+      html = hint ? `📍 <b>${hint}</b>` :
+        `<b>${ride.gate[4]}</b> <span>${ui.rd.dirs[heading]}</span>, <span>${esc(ride.l)}</span> ${round(d+ride.left)}m`;
+    } else {
+      const direction = !ride.m ? ui.rd.dirs[heading] : ride.guide?.pending ? '<span>보도 확인 중</span>' :
+        `<span>${target === ride ? '직선' : '보도'}</span> ${ui.rd.dirs[heading]}`;
+      html = f(ride.m ? 30 : 1,[esc(ride.n.displayName),esc(ride.l),round(d),direction]);
+    }
     if (ride.html !== html) tickerEl.innerHTML = ride.html = html;
     cls(tickerEl,'show',1);
   }
   // The drawer and the arrival event must agree even for a previous visit.
   // A bus passenger remains a grounded walker in the movement system.
-  function atWalkingStop(distance, p = st?.pos, ground) {
-    return distance <= 38 && !!p && !guestOnly && (!st || st.mode === 'walk') &&
-      !st?.inCar && st?.onGround !== false && !globalThis.__game?.traffic?.riding &&
-      (abs(p.y - (ground ?? heightAt(p.x,p.z))) <= 1.5 || abs(p.y - swA(p.x,p.z)) <= 1.5);
+  function atWalkingStop(distance, p = st?.pos, ground, gate, path) {
+    if (!(distance <= 38) || !p || guestOnly || (st && st.mode !== 'walk') ||
+        st?.inCar || st?.onGround === false || globalThis.__game?.traffic?.riding) return false;
+    if (gate) return !st?.bike && !st?.seat && atCorner(distance,p,gate,path);
+    return abs(p.y - (ground ?? heightAt(p.x,p.z))) <= 1.5 || abs(p.y - swA(p.x,p.z)) <= 1.5;
   }
   function update(dt, playerPos, tod = NK[24], wMode = NK[25]) {
     if (disposed || !ready || !slots.size) return;
@@ -1871,6 +1886,16 @@ export function createNpcManager(
         open && render();
       }
     }
+    if (ride?.via && ride.tp !== st?.tpFrom) {
+      const end = ride.via.at(-1);
+      // Landing on a goal by teleport is not a walk. Keep the contact's
+      // chosen destination, but don't send an arrival or a reward.
+      if (atCorner(d2(px,pz,end[0],end[1]),playerPos,end)) setNav(0);
+      else {
+        ride.tp = st?.tpFrom;
+        nextCorner(ride,entryCorner(ride.via,playerPos));
+      }
+    }
     if (ride) {
       const d = d2(ride.x, ride.z, px, pz), { m, ag: ra, n, l } = ride;
       if (ride.boarded) { ra.x = px; ra.y = playerPos.y; ra.z = pz; if (kmh > 98 && (ride.cd -= dt) <= 0) { ride.cd = 18; onToast?.(RD.fast[+(n.age < 55)]); } }
@@ -1885,7 +1910,10 @@ export function createNpcManager(
         ride.brake = true;
         onToast?.('여기서 잠깐 세워 주세요.');
       }
-      if (m ? atWalkingStop(d,playerPos,py) : street && parked()) {
+      const arrived = m && atWalkingStop(d,playerPos,py,ride.gate,ride);
+      if (arrived && ride.via && nextCorner(ride,ride.corner+1)) {
+        directions(px,pz,d2(ride.x,ride.z,px,pz));
+      } else if (m ? arrived : street && parked()) {
         const [k0, k1, k2] = RD.sk;
         const at = Date.now();
         const paid = !m || social.journal.apply({type:'outing',action:'arrive',id:n.uuid,at,
@@ -1913,7 +1941,7 @@ export function createNpcManager(
         // Keep the straight-line distance. An optional pavement cue adjusts
         // only the compass, and only on a verified, loaded approach.
         let hint;
-        if (m && walking && d > 38 && d < 150 && !st?.inCar && st?.onGround !== false && !globalThis.__game?.traffic?.riding)
+        if (m && !ride.via && walking && d > 38 && d < 150 && !st?.inCar && st?.onGround !== false && !globalThis.__game?.traffic?.riding)
           hint = (ride.guide ||= outingGuide(sidewalks,coll,coverAt,CS))(ride,playerPos,routesChanged);
         else if (ride.guide) delete ride.guide;
         directions(px,pz,d,hint || ride);
@@ -2611,8 +2639,8 @@ export function createNpcManager(
     const rn = ride ? null : (walking ? talkA : (bestA?.hl && bestD <= 20 ? bestA : null)), rx = ride ? ride.x : rn?.x, rz = ride ? ride.z : rn?.z;
     if ((ringMesh.visible = rx != null)) {
       ringMat.color.setHex(ride ? (ride.m ? NCOL[4] : NCOL[0]) : acc(rn) || NCOL[4]);
-      ringMesh.scale.setScalar(ride ? 22 + sin(simT * 3.5) * 2.2 : 1.15 + .14 * sn6);
-      ringMesh.position.set(rx, ride ? heightAt(rx, rz) + .32 : rn.y + rn.hM + .16 + sin(simT * 3) * .035, rz);
+      ringMesh.scale.setScalar(ride?.gate ? 4.5 : ride ? 22 + sin(simT * 3.5) * 2.2 : 1.15 + .14 * sn6);
+      ringMesh.position.set(rx, ride ? (ride.gate?.[2] ?? heightAt(rx, rz)) + .32 : rn.y + rn.hM + .16 + sin(simT * 3) * .035, rz);
       ringMesh.rotation.y = simT * 1.2;
     }
     const onP = bestA && !open && (apology || visitor ||

@@ -2,7 +2,7 @@
 // below describe the obsolete *game-generated* decks and stairs in decimetres.
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {retireSeoullo, seoulloSpan} from '../scripts/fit-seoullo-structures.mjs';
+import {retireSeoullo, seoulloSpan, retireMojeon, mojeonSpan} from '../scripts/fit-seoullo-structures.mjs';
 
 const sites = [
   [[-2746,10683,555],[-2824,10532,555],[-2826,10501,555]],
@@ -62,6 +62,25 @@ const changed = Buffer.from(source); changed[8+keep[0].length+12]++;
 assert.throws(()=>retireSeoullo(changed),/changed/);
 assert.throws(()=>retireSeoullo(source.subarray(0,-1)),/name record/);
 
+// The shorter, single-span west sidewalk at Mojeongyo is joined to the
+// street. Interleave it with other bridges and even a named stair.
+const arch = [
+  row(0,36,[[1014,-2834,455],[1030,-3021,455]]),
+  row(1,26,[[1014,-2834,455],[1010,-2805,437],[1006,-2751,404],[1006,-2745,401]]),
+  row(1,26,[[1030,-3021,455],[1032,-3101,400]]),
+];
+const archWay = [[101.4,-283.4],[103,-302.1]];
+assert.ok(mojeonSpan(archWay) && mojeonSpan(archWay.slice().reverse()));
+assert.ok(!mojeonSpan([archWay[0],[103,-301]]) && !seoulloSpan(archWay));
+const both = binary([...arch.slice(0,1),...stale,...arch.slice(1),...keep],[[16,'서쪽터널']]);
+assert.deepEqual(retireMojeon(retireSeoullo(both)),binary(keep,[[1,'서쪽터널']]));
+assert.deepEqual(retireSeoullo(retireMojeon(both)),binary(keep,[[1,'서쪽터널']]));
+assert.throws(()=>retireMojeon(binary(arch.slice(1),[])),/partial/);
+assert.throws(()=>retireMojeon(binary(arch,[[1,'보존항목']])),/named/);
+const wider = Buffer.from(both); wider[9]++;
+assert.throws(()=>retireMojeon(wider),/changed/);
+
 const deployed = readFileSync(new URL('../public/data/road-structures.bin',import.meta.url));
+assert.equal(retireMojeon(deployed),deployed,'Mojeongyo pavement duplicated by a flyover');
 assert.equal(retireSeoullo(deployed),deployed,'Seoullo duplicated by generic decks');
 console.log('[PASS] Seoullo RSTR removes only the 12 generated rows and preserves attached names');

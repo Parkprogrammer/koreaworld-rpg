@@ -51,6 +51,27 @@ export function neighbourCrossings(at,dist) {
 // records, elevation, two staggered pairs and distances to stop bars.
 // tests/road-paint.mjs reprojects all six rows on the source paths.
 function workZone(ch,hd) {
+  // Mojeongyo. See scripts/fit-mojeongyo-crossings.mjs. Preserve the HD traffic layer.
+  if(hd && ch?.tx===0 && ch.tz===-1 && medianSignature(ch,hd)===3106347879)return {
+    ...hd,crossings:Object.assign(hd.crossings.slice(),{
+      3:[100.912705,-275.680409,0.99578,0.091769,8.1,2.354324],
+      4:null,
+      5:[123.232918,-273.271562,0.994297,0.106646,8.3,2.382492],
+      6:null,
+      7:[126.186671,-309.160736,-0.997224,-0.074461,6.55,2.404115],
+      8:null,
+      9:[104.759511,-310.054841,-0.999581,-0.028949,5.9,1.3],
+      10:[101.764919,-310.141568,-0.999581,-0.028949,5.9,1.3],
+      12:[115.308861,-321.6704,0.026685,-0.999644,3.95,1],
+      13:[115.239933,-319.088256,0.026685,-0.999644,3.95,1.1],
+      14:[112.520313,-260.681581,0.04378,-0.999041,4.5,2.390094],
+      15:null
+    }),stops:Object.assign(hd.stops.slice(),{
+      12:[94.139897,-268.672373,95.53479,-283.808234],
+      16:[116.233987,-254.060078,108.241657,-254.410314],
+      18:[134.49336,-314.60733,133.592378,-302.54092]
+    })
+  };
   if(!hd || ch?.tx!==14 || ch.tz!==12 || medianSignature(ch,hd)!==3493406944)return;
   const crossings=hd.crossings.slice(), stops=hd.stops.slice();
   for(const [i,d,r] of [[34,-9.2485,11.01],[35,-8.8257,11.01],[36,8.9366,11.03],[37,-9.5027,11.04]]) {

@@ -1467,7 +1467,7 @@ export function createLandmarkManager({
 
   function syncGlb(e) {
     if (!e.glbMats) return;
-    const k = lastTodId === 'night' ? 1 : lastTodId === 'sunset' ? 0.55 : 0;
+    const k = lastTodId === 'night' ? 1 : lastTodId === 'sunset' ? 0.55 : e.emissiveDay || 0;
     for (const m of e.glbMats) {
       if (m._em) m.emissiveIntensity = m._em * k;
       const tr = cutaway || !!m._oTr;
