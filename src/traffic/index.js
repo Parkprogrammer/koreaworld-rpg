@@ -1187,6 +1187,21 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
     return simTime - viewTime < .5 && _fr.intersectsSphere(_sp.set(_pos.set(m[4], m[5] + 1, m[6]), a.len * .5 + 2));
   };
   const canRetire = (a, x, z) => unseen(a.motion[4], a.motion[6], x, z) && !inShot(a);
+  // These draw buffers are repacked from slot zero on every camera pass.
+  // The current prefix supersedes any pending write (also for shared buses).
+  // Leave the source/parking slots alone: those are updated sparsely.
+  function uploadPrefix(attr, count) {
+    if (!count) return;
+    attr.clearUpdateRanges();
+    if (count < attr.count) attr.addUpdateRange(0, count * attr.itemSize);
+    attr.needsUpdate = true;
+  }
+  function publishCars(mesh, count) {
+    mesh.count = count;
+    uploadPrefix(mesh.instanceMatrix, count);
+    uploadPrefix(mesh.geometry.attributes.aSig, count);
+    if (mesh.instanceColor) uploadPrefix(mesh.instanceColor, count);
+  }
   function syncHi(cx, cz, cam = globalThis.__game?.camera) {
     syX = cx; syZ = cz;
     if (cam) viewTime = simTime, _fr.setFromProjectionMatrix(_fm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
@@ -1237,10 +1252,10 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
           r.sigA[n++] = im.sigA[i] + 32 * i;
         }
       }
-      r.count = n; r.instanceMatrix.needsUpdate = true; r.geometry.attributes.aSig.needsUpdate = true; if (C) r.instanceColor.needsUpdate = true;
-      if (h && (j || h.count)) { h.count = j; h.instanceMatrix.needsUpdate = true; h.geometry.attributes.aSig.needsUpdate = true; if (HC) h.instanceColor.needsUpdate = true; }
+      publishCars(r, n);
+      if (h && (j || h.count)) publishCars(h, j);
     }
-    if (riders?.count) riders.instanceMatrix.needsUpdate = true;
+    if (riders) uploadPrefix(riders.instanceMatrix, riders.count);
     const PM = poleMesh.instanceMatrix.array, QM = poleR.instanceMatrix.array;
     let n = 0;
     for (let i = 0; i < poleMesh.count; i++) {
@@ -1249,7 +1264,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
       for (let k = 0; k < 16; k++) QM[n * 16 + k] = PM[o + k];
       n++;
     }
-    poleR.count = n; poleR.instanceMatrix.needsUpdate = true;
+    poleR.count = n; uploadPrefix(poleR.instanceMatrix, n);
   }
 
   function fuseRealSignals(parsed) {
@@ -2126,14 +2141,22 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
     let best = null, bs = -Infinity;
     const tryC = (c, maxD, minDot, cy, maxDy) => {
       if (c === cur || (ag.isBus && !c.b) || c.cf && !cur.cf && !ag.isBus) return;
-      const d = Mhypot(c.pts[0] - ex, c.pts[1] - ez), dot = cur.dx1 * c.dx0 + cur.dz1 * c.dz0, sc = dot - d * 0.08;
-      if (d < maxD && dot > minDot && Mabs(cy - ey) <= maxDy && sc > bs) { bs = sc; best = c; }
+      // At a ramp end the nearby grid covers 750 m across. Sample the road
+      // surface only for a link that could actually win the 15 m handoff.
+      const dx = c.pts[0] - ex, dz = c.pts[1] - ez;
+      if (Mabs(dx) >= maxD || Mabs(dz) >= maxD) return;
+      const dot = cur.dx1 * c.dx0 + cur.dz1 * c.dz0;
+      if (!(dot > minDot)) return;
+      const d = Mhypot(dx, dz), sc = dot - d * 0.08;
+      if (!(d < maxD && sc > bs)) return;
+      if (cy === null) cy = surfY(c, c.pts[0], c.pts[1], ey, c.dx0, c.dz0);
+      if (Mabs(cy - ey) <= maxDy) { bs = sc; best = c; }
     };
     if (cur.dead) { eachNear(edgeBuckets, Mfloor(ex / 250), Mfloor(ez / 250), id => tryC(edges[id], 9, -1.01, ey, 9)); return best; }
     if (cur.ys || (vEdges.length && !ag._u && m[5] > heightAt(ex, ez) + 1.8)) {
       for (const c of vEdges) tryC(c, 8, cur.ys ? 0.2 : 0.55, c.ys[0], 1.6);
       if (best || cur.ys) {
-        if (!best) eachNear(edgeBuckets, Mfloor(ex / 250), Mfloor(ez / 250), id => { const c = edges[id]; tryC(c, 15, 0.35, surfY(c, c.pts[0], c.pts[1], ey, c.dx0, c.dz0), 2.2); });
+        if (!best) eachNear(edgeBuckets, Mfloor(ex / 250), Mfloor(ez / 250), id => tryC(edges[id], 15, 0.35, null, 2.2));
         return best;
       }
     }

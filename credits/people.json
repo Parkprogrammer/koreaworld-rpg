@@ -16,6 +16,11 @@
       "notes": [
         {
           "date": "2026-12-17",
+          "en": "Thank you for keeping vehicles visible through camera turns with smaller GPU uploads and for checking every station exit against the original road search.",
+          "ko": "카메라를 돌릴 때 차량이 계속 보이면서도 그래픽 메모리로 보내는 데이터가 줄도록 하고 모든 역 출구를 기존 도로 검색과 대조해 주셔서 감사합니다."
+        },
+        {
+          "date": "2026-12-17",
           "en": "Thank you for the distinct pharmacy interiors around Seoul and for cutting the cost of preparing terrain, street labels and people outside the camera view.",
           "ko": "서울 약국마다 다른 진열대와 조제실을 만들고 지형과 지명, 화면 밖 시민을 처리할 때 드는 비용을 줄여 주셔서 감사합니다."
         },

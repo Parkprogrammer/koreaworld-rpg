@@ -21,6 +21,31 @@ await metro.loadSubwayMeta();
 const scene = new THREE.Scene(), streamer = {};
 const original = JSON.stringify(stationsRaw);
 const system = metro.createSubwaySystem({scene,stationsRaw,origin,mapRoads,mapW,streamer});
+// Independent exhaustive reference. Check every padded segment in manifest
+// order, including its lane width, after moving the origin and back.
+function checkRoads(o) {
+  assert.deepEqual(system.stations.map(s => s.id), stationsRaw.stations.map(s => s.id));
+  for (const s of system.stations) {
+    const [lat,lon] = s.exits?.[0] ?? [s.lat,s.lon];
+    const x = (lon-o.lon)*o.kx, z = (o.lat-lat)*o.kz, expected = [];
+    for (let j=0; j<mapRoads.length; j++) {
+      const road = mapRoads[j], c = road[0], w = road[1];
+      if (c>4) continue;
+      for (let i=2; i+3<road.length; i+=2) {
+        const ax=road[i], az=road[i+1], bx=road[i+2], bz=road[i+3];
+        if (Math.min(ax,bx)>x+95 || Math.max(ax,bx)<x-95 || Math.min(az,bz)>z+95 || Math.max(az,bz)<z-95) continue;
+        expected.push({c,w,ax,az,bx,bz,laneW:mapW[j]});
+      }
+    }
+    assert.deepEqual(s._ns,expected,s.name);
+  }
+}
+checkRoads(origin);
+const shifted = {...origin,lon:origin.lon+.003,lat:origin.lat-.002};
+system.setOrigin(shifted);
+checkRoads(shifted);
+system.setOrigin(origin);
+checkRoads(origin);
 const moved = [], bad = [];
 for (const s of system.stations) {
   const ex = s.exits?.[0];
