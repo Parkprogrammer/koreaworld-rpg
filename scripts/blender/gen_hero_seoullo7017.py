@@ -208,7 +208,7 @@ class Park:
         base=min(a[1],b[1])
         top=max(a[1],b[1])
         self.coll.append([short(u-length*.5),short(u+length*.5),short(v-w*.5),short(v+w*.5),
-                          short(top+h-self.anchor[2]),round(-atan2(dz,dx),7),short(base+low-self.anchor[2])])
+                          short(top+h-self.anchor[2]),round(-atan2(dz,dx),7) or 0,short(base+low-self.anchor[2])])
 
     def platform(self,q):
         """Fit the same plane as the rendered slab. Triangulate a twisted bend."""
