@@ -58,6 +58,16 @@ The test reconstructs the previous terrain in memory. It checks the affected ped
 
 The 2024 entrance view and the repository's Overture Seoul Station plaza outline inform this fit. Eighteen terrain samples on the 10 m grid join the old steps to the fixed station loop. The existing road, elevated crossing, tracks and modern entrance stay in place. These are game elevations, not surveyed grades. Some steep patches remain near the street and towards the sides. Look north-northwest from 37.555739, 126.971957 to see the lanterns and the lowest tread along the three entrances.
 
+## 신역사 동쪽 보행광장 / Modern station east landing
+
+[출입구 근접 사진](https://commons.wikimedia.org/wiki/File:Seoul_Station_Entrance.jpg)에서 밝은 판석 사이 진회색 돌, 점자블록, 통나무 화분과 관목을 확인했다. [2020년 야경](https://commons.wikimedia.org/wiki/File:Seoul_Station_20200521_001.jpg)의 흰 매입등과 출입문 색띠를 참고해 기존 차양 두 줄의 조명이 바닥에 비치게 했다. [2018년 전경](https://commons.wikimedia.org/wiki/File:Seoul-station-20181122-072342.jpg)에 보이는 큰 계단은 게임의 기존 평탄한 진입로를 유지하기 위해 생략했다. 화분 세 곳과 점자블록의 위치, 재료의 크기와 빛의 세기는 게임 동선에 맞춘 추정이다. 37.5548281, 126.9714863에서 남남서쪽을 보면 시민과 뒤쪽의 화분이 보인다.
+
+The entrance photograph shows dark inserts among pale flags, tactile paving and shrubs in timber boxes. The 2020 night view informs the pools of light beneath both rows of canopy fixtures. The broad steps in the 2018 overview are omitted to keep the existing level access. The three planters, tactile pattern, dimensions and light levels are estimates. Look south-southwest from 37.5548281, 126.9714863.
+
+기존 광장 GLB의 석재 재질에 약 786m²의 보행면과 목재 화분을 구웠다. 지형 아래에 묻힌 현대 가로등 밑동 네 곳의 면을 덜어내고 기존 3회 렌더 호출을 유지했다. 낮과 밤의 질감은 코드로 그렸다. 화분에만 충돌 상자를 추가하고, 바닥은 지형과 모바일 발 그림자 사이에 맞췄다.
+
+The original street mesh carries about 786 m² of flags and three timber boxes on its stone material. Removing four buried lamp sleeves keeps the geometry within budget at three draws. Code generates the surface and night maps. Only the planters add collision boxes. The flags sit between the terrain and mobile foot shadows.
+
 ## 재생성 / Rebuild
 
 Blender 4.3, [Noto Sans CJK Bold](https://github.com/notofonts/noto-cjk) (SIL Open Font License 1.1), npm `gltfpack`.
@@ -73,10 +83,14 @@ node tests/seoul-station.mjs
 
 기존 광장 파일에는 지형 보정 뒤 아래 조명 도구를 적용한다. 판석과 등주를 지면에 맞추고 광장 GLB에 자동으로 각인한다. 광장을 새로 만든 경우 공용 판석 보정 직후 같은 도구를 적용한다.
 
-Run the lighting pass after adjusting terrain or, for a new street export, after fitting the shared paving. It seats the paving and lanterns on the terrain and signs the plaza GLB.
+Run the lighting pass after adjusting terrain or, for a new street export, after fitting the shared paving. It seats the paving and lanterns on the terrain, signs the plaza GLB and updates the station street entry in `landmarks-meta.json`.
+
+판석 무늬나 조명 코드를 바꾼 뒤에는 `--rebake --write`로 신역사 쪽을 다시 굽는다. Use `--rebake --write` after editing the surface or lighting recipe.
 
 ```sh
 node scripts/fit-seoul-station-lights.mjs --write
 node scripts/verify-asset-watermark.mjs --file public/models/heroes/seoul-station-street.glb --blind
 node tests/plaza-paving.mjs
+node tests/seoul-station-apron.mjs
+node tests/npc-seoul-crossing.mjs --plaza
 ```

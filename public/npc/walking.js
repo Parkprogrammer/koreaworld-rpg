@@ -71,7 +71,7 @@ export function pedestrianFlow(canStep) {
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
       for (let q = heads[cell(x + i, z + j)]; q; q = q.next) {
         if (q === me || q.y != null && me.y != null && abs(q.y - me.y) > 1.5) continue;
-        if (q === visitor && (!a.marketWalk || a.ch?.c !== 6 || !canStop(a) || a._rd || a._np || a._g ||
+        if (q === visitor && (!a.ch?.sky && (!a.marketWalk || a.ch?.c !== 6) || !canStop(a) || a._rd || a._np || a._g ||
             a._escort || a.cmp || shoulder || a.afterMeet?.room || !sameLevel(a,q))) continue;
         const dx = q.x - me.x, dz = q.z - me.z, ahead = dx * fx + dz * fz;
         if (ahead <= 0 || dx * dx + dz * dz > 16) continue;

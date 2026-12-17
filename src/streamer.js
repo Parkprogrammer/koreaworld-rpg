@@ -945,7 +945,8 @@ export class ChunkCollider {
         // 지붕 소품을 제외하는 보행 검사도 같은 격자를 공유한다.
         if (gOnly && li >= k0 && b0.bx !== undefined) continue;
         if (underground && b0.bx == null && b0.rt == null) continue;
-        if (p.x < b0.x0 - r || p.x > b0.x1 + r || p.z < b0.z0 - r || p.z > b0.z1 + r || y > b0.top || b0.ledge || b0.bx !== undefined && y < (b0.rt ?? b0.top - 3) || y > slopeTop(b0, p.x, p.z)) continue;
+        // Only the first list (extra) uses low for raised landmark details.
+        if (p.x < b0.x0 - r || p.x > b0.x1 + r || p.z < b0.z0 - r || p.z > b0.z1 + r || y > b0.top || !li && y < (b0.low ?? -Infinity) || b0.ledge || b0.bx !== undefined && y < (b0.rt ?? b0.top - 3) || y > slopeTop(b0, p.x, p.z)) continue;
         for (const b of quadsOf(b0)) {
           const P = b.pts, n = P.length / 2; let inside = pointInPoly(p.x, p.z, P), best = Infinity, qx = 0, qz = 0;
           for (let i = 0, j = n - 1; i < n; j = i++) { segProj(p.x, p.z, P[i * 2], P[i * 2 + 1], P[j * 2], P[j * 2 + 1]); if (_sp[3] < best) { best = _sp[3]; qx = _sp[1]; qz = _sp[2]; } }
@@ -991,7 +992,7 @@ export class ChunkCollider {
     }
     let hit = false;
     out: for (let li = 0; li < lists.length; li++) for (const b0 of li && li < k0 ? lists[li] : this._bc(lists[li], p, r)) {
-      if (p.x < b0.x0 - r || p.x > b0.x1 + r || p.z < b0.z0 - r || p.z > b0.z1 + r || b0.ledge || b0.bx !== undefined && (li >= k0 || (b0.rt ?? b0.top - 3) > -Infinity)) continue;
+      if (p.x < b0.x0 - r || p.x > b0.x1 + r || p.z < b0.z0 - r || p.z > b0.z1 + r || !li && b0.low != null || b0.ledge || b0.bx !== undefined && (li >= k0 || (b0.rt ?? b0.top - 3) > -Infinity)) continue;
       for (const b of quadsOf(b0)) {
         const P = b.pts, n = P.length / 2;
         if (pointInPoly(p.x, p.z, P)) { hit = true; break out; }

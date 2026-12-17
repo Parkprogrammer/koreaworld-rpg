@@ -727,7 +727,7 @@ function homeward(stats) {
 // A flow handed an empty list is leaving the area. It must release
 // everyone, even when the other flow already has a full roster.
 const noCrowd = new Set();
-const idle = q => !q.ab && !q.st && !q._rd && !(q.wt > 0);
+const idle = q => !q.ab && !q.ch?.sky && !q.st && !q._rd && !(q.wt > 0);
 // A turn of the camera should not move the passer-by at your shoulder
 // to a distant exit. Protect a short walking radius (estimated metres)
 // when casting a background passenger, never on a real boarding or return.
@@ -881,7 +881,7 @@ export function createBusRiders(opt = {}) {
         const door = [m[4] + fx * fo + rx * out, m[6] + fz * fo + rz * out], rear = [m[4] + fx * ro + rx * (1.25 + 0.3), m[6] + fz * ro + rz * (1.25 + 0.3)];
         c = { t0: now, spawn: ag.spawnN, door: ag.doorAt, board: [], alight: [], nb: 0, na: 0, near: 0, q: 0, qd: -1 };
         // boarders: idle citizens near the front door, queue first, then nearest
-        const near = (crowd || []).filter(a => !a.ab && !a.st && !(a.wt > 99 && a.activity !== 'commute_transit') && !a._rd && Math.hypot(a.x - door[0], a.z - door[1]) < RIDE_R)
+        const near = (crowd || []).filter(a => !a.ab && !a.ch?.sky && !a.st && !(a.wt > 99 && a.activity !== 'commute_transit') && !a._rd && Math.hypot(a.x - door[0], a.z - door[1]) < RIDE_R)
           .sort((a, b) => (b.activity === 'commute_transit') - (a.activity === 'commute_transit') || Math.hypot(a.x - door[0], a.z - door[1]) - Math.hypot(b.x - door[0], b.z - door[1]));
         c.near = near.length; c.q = near.filter(a => a.activity === 'commute_transit').length;
         for (const q of crowd || []) if (q.activity === 'commute_transit' && !q._rd) { const d = Math.hypot(q.x - door[0], q.z - door[1]); if (c.qd < 0 || d < c.qd) c.qd = Math.round(d); }
@@ -1062,7 +1062,7 @@ export function createMetroFlow(opt = {}) {
       // down: an idle passer-by within 12 m walks into the mouth (hidden 1 m inside, at the top of the stairs); with none, a borrowed
       // citizen starts 12 to 18 m out on the pavement where nobody sees it appear and walks in
       if (t[1] >= 1) {
-        let a = (crowd || []).filter(q => !q.ab && !q.st && !q._rd && !(q.wt > 0) && Math.hypot(q.x - m.mx, q.z - m.mz) < 12)
+        let a = (crowd || []).filter(q => idle(q) && Math.hypot(q.x - m.mx, q.z - m.mz) < 12)
           .sort((p, q) => Math.hypot(p.x - m.mx, p.z - m.mz) - Math.hypot(q.x - m.mx, q.z - m.mz))[0];
         const h = (stats.down * 2246822519 + 7) >>> 0, L = 12 + (h % 7), sx = m.mx + fx * (3 + L), sz = m.mz + fz * (3 + L);
         if (!a && ctx.unseen(sx, sz)) {

@@ -1,5 +1,5 @@
 // 대한민국 전국 실시간 스트리밍 엔진 (1-Tier 2km HDEO, 2-Tier 10m HDEM, 3-Tier SKRB 브이월드+위성+상가 + OpenFreeMap 도로 → 500m SEOU)
-import { ShapeUtils, Vector2 } from 'three';
+import { Earcut } from 'three/src/extras/Earcut.js';
 import {
   CHUNK_SIZE, TERRAIN_TILE_SIZE, rnd,
   encodeChunk, decodeChunk, encodeTerrainTile, decodeTerrainOverview,
@@ -123,35 +123,38 @@ export function clipTriRect(ax, az, bx, bz, cx, cz, x0, z0, x1, z1) {
   return poly.length >= 6 ? poly : null;
 }
 
+// Keep the same hole-aware triangulator as ShapeUtils without allocating a
+// Vector2 per vertex, flattening it again, then slicing each triangle.
+function appendLakeRing(xz, pts) {
+  const start = xz.length;
+  for (let i = 0; i < pts.length; i += 2) {
+    const end = xz.length;
+    if (end === start || xz[end-2] !== pts[i] || xz[end-1] !== pts[i+1]) xz.push(pts[i],pts[i+1]);
+  }
+  const end = xz.length;
+  if (end-start >= 6 && xz[start] === xz[end-2] && xz[start+1] === xz[end-1]) xz.length -= 2;
+  if (xz.length-start < 6) xz.length = start;
+  return xz.length > start;
+}
+
 export function triangulateLakePoly(outers, holes, lakeY, clipRect, outPos = [], outIdx = []) {
   const [rx0, rz0, rx1, rz1] = clipRect;
-  const toV2 = pts => {
-    const a = [];
-    for (let i = 0; i < pts.length; i += 2) {
-      const x = pts[i], z = pts[i + 1];
-      if (!a.length || a[a.length - 1].x !== x || a[a.length - 1].y !== z) a.push(new Vector2(x, z));
-    }
-    if (a.length > 2 && a[0].x === a[a.length - 1].x && a[0].y === a[a.length - 1].y) a.pop();
-    return a;
-  };
   for (const or of outers) {
     if (or.x1 < rx0 || or.x0 > rx1 || or.z1 < rz0 || or.z0 > rz1) continue;
-    const contour = toV2(or.pts);
-    if (contour.length < 3) continue;
-    const hList = [];
+    const xz = [], hList = [];
+    if (!appendLakeRing(xz, or.pts)) continue;
     for (const hr of holes || []) {
       if (hr.x0 < or.x0 - .2 || hr.x1 > or.x1 + .2 || hr.z0 < or.z0 - .2 || hr.z1 > or.z1 + .2) continue;
       let ok = false;
       for (let k = 0; k < hr.pts.length; k += 2) if (pip(hr.pts[k], hr.pts[k + 1], or.pts)) { ok = true; break; }
-      if (ok) { const hv = toV2(hr.pts); if (hv.length >= 3) hList.push(hv); }
+      const first = xz.length / 2;
+      if (ok && appendLakeRing(xz, hr.pts)) hList.push(first);
     }
-    const faces = ShapeUtils.triangulateShape(contour, hList);
-    if (!faces.length) continue;
-    const all = hList.length ? contour.concat(...hList) : contour;
-    for (let f = 0; f < faces.length; f++) {
-      const tri = faces[f], A = all[tri[0]], B = all[tri[1]], C = all[tri[2]];
-      if (!A || !B || !C) continue;
-      let ax = A.x, az = A.y, bx = B.x, bz = B.y, cx = C.x, cz = C.y;
+    const faces = Earcut.triangulate(xz, hList);
+    for (let f = 0; f < faces.length; f += 3) {
+      const a = 2*faces[f], b = 2*faces[f+1], c = 2*faces[f+2];
+      const ax = xz[a], az = xz[a+1];
+      let bx = xz[b], bz = xz[b+1], cx = xz[c], cz = xz[c+1];
       const ny = (bz - az) * (cx - ax) - (bx - ax) * (cz - az);
       if (Ma(ny) < 1e-4) continue;
       if (ny < 0) { const tx = bx, tz = bz; bx = cx; bz = cz; cx = tx; cz = tz; }

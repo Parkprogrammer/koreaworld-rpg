@@ -252,13 +252,13 @@ function severanceEntry() {
     strip(x, 1.11, 1.81, 1.845, .077, steel);
   });
   // A single level rail put the right sill 36 cm above its sloping ground.
-  // Sample the entry DEM in thirds to limit the reveal to 15 cm.
-  const sills = [[-2.05,-1.97,-1.87], [-1.97,-2.08,-2.14], [-2.21,-2.11,-2.01]];
+  // Keep 4 to 15 cm of bright stainless trim visible above the sloping walk.
+  const sills = [[-2.02,-1.95,-1.86], [-1.964,-2.04,-2.1], [-2.16,-2.1,-2]];
   for (const [i, x] of [-5.46, 0, 5.46].entries()) {
     strip(x, 4.82, .41, .85, .087, steel);
     strip(x, 4.82, .69, .76, .112, bright);
     strip(x, 4.82, .41, .48, .112, reveal);
-    sills[i].forEach((top, j) => strip(x+(j-1)*4.82/3, 4.82/3, -2.43, top, .112, steel));
+    sills[i].forEach((top, j) => strip(x+(j-1)*4.82/3, 4.82/3, -2.4, top, .112, bright));
     for (const side of [-1, 1]) {
       strip(x+side*2.32, .125, -2.43, .41, .09, silver);
       strip(x+side*1.39, .067, -2.43, .41, .09, steel);

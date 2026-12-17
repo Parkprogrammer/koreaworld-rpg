@@ -7,6 +7,7 @@
 import { readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { decodeChunk } from '../src/chunk-decode.js';
+import { decodeSurfaceTile, sampleTri } from '../src/streamer.js';
 
 const raw = readFileSync('public/chunks/c_-1_2.bin');
 const { buildings } = decodeChunk(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length));
@@ -31,13 +32,27 @@ function getRing(b) {
   return { pts, ox, oz };
 }
 
+// 서울스퀘어의 서쪽 보도는 앵커보다 6~9m 낮고 남쪽으로 기운다.
+// Sample each half of the 25 lobby bays on the same triangles as the player.
+function squareGrade([south, north]) {
+  const id = 'seoul-square';
+  const { yOff } = JSON.parse(readFileSync('public/data/landmarks-meta.json')).meta.find(a => a.id === id);
+  const base = JSON.parse(readFileSync('public/data/world-static.json')).landmarkDemY[id] + yOff;
+  const tile = decodeSurfaceTile(Uint8Array.from(readFileSync('public/chunks/height_-1_1.bin')).buffer);
+  const { heights, n, x0, z0, cell, cover } = tile;
+  const dx = south[0] - north[0], dz = south[1] - north[1], k = .055 / Math.hypot(dx, dz);
+  return Array.from({ length: 51 }, (_, i) => sampleTri(heights, n, n, x0, z0, cell,
+    north[0] + dx * i/50 - dz*k, north[1] + dz * i/50 + dx*k, cover) - base);
+}
+
 function exterior(id, height, count, script) {
   const matches = buildings.filter(b => Math.abs(b.h - height) < 0.2 && b.pts.length === count * 2);
   if (matches.length !== 1) throw new Error(id + ' footprint changed');
   const { pts, ox, oz } = getRing(matches[0]);
   const outline = pts.map(([x, z]) => [x - ox, z - oz]);
   execFileSync('blender', ['-b', '-t', '1', '--python-exit-code', '1',
-    '-P', 'scripts/blender/' + script, '--', JSON.stringify(outline)], { stdio: 'inherit' });
+    '-P', 'scripts/blender/' + script, '--', JSON.stringify(outline),
+    ...(id === 'Seoul Square' ? [JSON.stringify(squareGrade(pts))] : [])], { stdio: 'inherit' });
 }
 
 if (!process.argv.includes('--severance-only')) exterior('Seoul Square', 81.9, 37, 'station_square.py');

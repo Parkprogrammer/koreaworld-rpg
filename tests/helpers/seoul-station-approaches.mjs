@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Vector3 } from 'three';
+import { destinations, walkingPoint } from '../../public/npc/outing.js';
 import { createWalking } from '../../src/walking.js';
 import { createDeckSampler, pickY, sampleTri } from '../../src/streamer.js';
 import { decodeTerrainTile, decodeTerrainOverview } from '../../src/chunk-format.js';
@@ -131,7 +132,9 @@ export async function checkApproaches(station, lm, coll, rail) {
       coll.setRoad(key, now.road, now.roadSegs);
     }
   } finally { globalThis.self = saved; }
-  assert.equal(vertices, 43393, 'review road mesh changes at Seoul Station');
+  // The eleven flat Seoullo paths accounted for 364 vertices. The worker
+  // count before and after their removal is verified by seoullo-walks.mjs.
+  assert.equal(vertices, 43393 - 364, 'review road mesh changes at Seoul Station');
   const deck = createDeckSampler(loaded, () => loaded.size);
   const surface = (x,z,y,step = 1.2) => {
     const g = heightAt(x,z), r = coll.roadAt(x,z,y+step,y);
@@ -164,5 +167,27 @@ export async function checkApproaches(station, lm, coll, rail) {
       frames += n;
     }
   }
+  // Follow the two live outing targets, from the new east entrance to the
+  // old clock. Their saved pin coordinates lie behind a wall and in traffic.
+  const json = path => JSON.parse(readFileSync('public/'+path+'.json','utf8'));
+  const { origin:o } = json('chunks/manifest');
+  const local = json('data/npc/seoul-citizens').citizens.find(n => n.anchors.leisure.label === '서울역');
+  const { first,street } = destinations(local,json('data/world-static').heroLandmarks);
+  const [pos,goal] = [first,street].map(stop => {
+    const { lat,lon } = walkingPoint(stop);
+    return new Vector3((lon-o.lon)*o.kx,0,(o.lat-lat)*o.kz);
+  });
+  assert.ok(Math.hypot(pos.x+577,pos.z-1297) < 1 && Math.hypot(goal.x+530,goal.z-1178) < 1);
+  const v = goal.clone().sub(pos);
+  pos.y = surface(pos.x,pos.z,Infinity);
+  const st = { pos, vy:0, onGround:true, yaw:0, walkPhase:0, camYaw:Math.atan2(v.x,v.z)-Math.PI };
+  const { updateWalk } = createWalking([coll,st,{},{},new Set(['KeyW']),new Vector3()], [heightAt,surface,()=>{},()=>person], {});
+  const duration = v.length()/1.4, n = Math.ceil(duration*30);
+  for (let i = 0; i < n; i++) {
+    updateWalk(duration/n);
+    assert.ok(st.onGround && !coll.inTrafficLane(pos.x,pos.z,pos.y), 'station outing at frame ' + i);
+  }
+  assert.ok(Math.hypot(pos.x-goal.x,pos.z-goal.z) < .002, 'reachable old clock');
+  frames += n;
   console.log('[PASS] Station access', { vertices, railSamples, frames });
 }

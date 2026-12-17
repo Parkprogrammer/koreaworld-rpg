@@ -4,8 +4,8 @@
   "repo": "https://github.com/yj-yu/koreaworld-rpg",
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
-  "totalAssets": 1748,
-  "layer2Assets": 1643,
+  "totalAssets": 1752,
+  "layer2Assets": 1647,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -10631,6 +10631,35 @@
       "tris": 15156
     },
     {
+      "path": "models/heroes/grand-central.glb",
+      "watermarkId": "models/heroes/grand-central.glb",
+      "sha256": "0f80e875b82afe48a71e65b2e8b64d5250ed4905f02cd3a24d243a1d63db3999",
+      "bytes": 181572,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1069,
+      "matchedBits": 922,
+      "matchRate": 0.862488,
+      "zScore": 23.7035,
+      "tris": 6194,
+      "quantTransforms": [
+        {
+          "s": [
+            0.00381029677,
+            0.00381029677,
+            0.00381029677
+          ],
+          "t": [
+            -64.3946609,
+            -0.472000003,
+            -56.9309273
+          ]
+        }
+      ]
+    },
+    {
       "path": "models/heroes/gumi-jukjangri-pagoda.glb",
       "watermarkId": "models/heroes/gumi-jukjangri-pagoda.glb",
       "sha256": "3937cd79f7fba681004a4bf7649c708c57fddcb07e5d7b8533c2efed3049bd78",
@@ -16917,6 +16946,35 @@
       "matchRate": 1,
       "zScore": 31.0644,
       "tris": 9286
+    },
+    {
+      "path": "models/heroes/mallidong-plaza.glb",
+      "watermarkId": "models/heroes/mallidong-plaza.glb",
+      "sha256": "882dd4c75702f3406c99345a46b0c3169792f13d0908aac89be8025c760a5a9d",
+      "bytes": 741744,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 3259,
+      "matchedBits": 2560,
+      "matchRate": 0.785517,
+      "zScore": 32.599,
+      "tris": 30396,
+      "quantTransforms": [
+        {
+          "s": [
+            0.00364404987,
+            0.00364404987,
+            0.00364404987
+          ],
+          "t": [
+            -66.8138199,
+            -3.38000011,
+            -132.093735
+          ]
+        }
+      ]
     },
     {
       "path": "models/heroes/mangwon-street.glb",
@@ -24411,6 +24469,35 @@
       ]
     },
     {
+      "path": "models/heroes/seoul-city-tower.glb",
+      "watermarkId": "models/heroes/seoul-city-tower.glb",
+      "sha256": "5ddfd42a747ec765dc1b5ebc138f576491744bbc58cc73101ac8a09183d0806a",
+      "bytes": 84136,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 472,
+      "matchedBits": 449,
+      "matchRate": 0.951271,
+      "zScore": 19.6082,
+      "tris": 4735,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0033333333333333335,
+            0.0033333333333333335,
+            0.0033333333333333335
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
       "path": "models/heroes/seoul-dragon-city.glb",
       "watermarkId": "models/heroes/seoul-dragon-city.glb",
       "sha256": "e2d3f5a2a40f2ccb1582b2f762eeacd3ba2aaf946ddb4d357d0b5835cb34a803",
@@ -24630,28 +24717,28 @@
     {
       "path": "models/heroes/seoul-square.glb",
       "watermarkId": "models/heroes/seoul-square.glb",
-      "sha256": "c85d37785117520fe682c85da6b4dfd788e992b165ff1943c984f31ae73c34be",
-      "bytes": 27060,
+      "sha256": "5c7f2128e73187189f1971ce05046cd59c6a0badd6d4cf54a89d2e0f62dc55df",
+      "bytes": 27512,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 0,
-      "geomBits": 1264,
-      "matchedBits": 1248,
-      "matchRate": 0.987342,
-      "zScore": 34.6527,
-      "tris": 1310,
+      "geomBits": 1142,
+      "matchedBits": 1142,
+      "matchRate": 1,
+      "zScore": 33.7935,
+      "tris": 904,
       "quantTransforms": [
         {
           "s": [
-            0.00313371071,
-            0.00313371071,
-            0.00313371071
+            0.00313521479,
+            0.00313521479,
+            0.00313521479
           ],
           "t": [
-            -62.6118622,
-            4.65999985,
-            -56.9951706
+            -62.8403587,
+            -9.26092911,
+            -57.0188255
           ]
         }
       ]
@@ -24659,18 +24746,30 @@
     {
       "path": "models/heroes/seoul-station-street.glb",
       "watermarkId": "models/heroes/seoul-station-street.glb",
-      "sha256": "638c67ed890dc7fb57797895686b90729933a862892adb63cb7c117d61721a53",
-      "bytes": 35436,
+      "sha256": "23170cd5ef04de1dc04f04602cf0a9901bb5b6dfbed8acb2ef318cbf9050cbc4",
+      "bytes": 111876,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 0,
-      "geomBits": 2383,
-      "matchedBits": 1878,
-      "matchRate": 0.788082,
-      "zScore": 28.126,
-      "tris": 3656,
+      "geomBits": 2420,
+      "matchedBits": 1937,
+      "matchRate": 0.800413,
+      "zScore": 29.5568,
+      "tris": 3699,
       "quantTransforms": [
+        {
+          "s": [
+            0.0143165663,
+            0.0143165663,
+            0.0143165663
+          ],
+          "t": [
+            -90.18358998240001,
+            -8.4315176,
+            -86.1559219
+          ]
+        },
         {
           "s": [
             0.0143165663,
@@ -24703,76 +24802,28 @@
     {
       "path": "models/heroes/seoullo-7017.glb",
       "watermarkId": "models/heroes/seoullo-7017.glb",
-      "sha256": "173aaa8a75fc1e8e849f07d6a97789b4d657976a84ca206b319114889c4e7d1c",
-      "bytes": 68688,
+      "sha256": "87f7160ad3ebd884c1b7e989709498273acf5a607a5c47e6926b04e1475e1f31",
+      "bytes": 597540,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 420,
-      "matchedBits": 371,
-      "matchRate": 0.883333,
-      "zScore": 15.712,
-      "tris": 4230,
+      "geomBits": 4018,
+      "matchedBits": 2945,
+      "matchRate": 0.732952,
+      "zScore": 29.5325,
+      "tris": 38472,
       "quantTransforms": [
         {
           "s": [
-            0.003096569688686789,
-            0.003096569688686789,
-            0.003096569688686789
+            0.00767521327,
+            0.00767521327,
+            0.00767521327
           ],
           "t": [
-            3.759714942200006,
-            3.934965889400001,
-            -2.6626200027000007
-          ]
-        },
-        {
-          "s": [
-            0.0028721119518936734,
-            0.0028721119518936734,
-            0.0028721119518936734
-          ],
-          "t": [
-            4.473472550699995,
-            12.562123070400002,
-            -2.4453894262
-          ]
-        },
-        {
-          "s": [
-            0.003085015324176763,
-            0.003085015324176763,
-            0.003085015324176763
-          ],
-          "t": [
-            2.9838914547,
-            7.758224035800001,
-            -2.6626200027000007
-          ]
-        },
-        {
-          "s": [
-            0.0030844470767418444,
-            0.0030844470767418444,
-            0.0030844470767418444
-          ],
-          "t": [
-            2.928032163600008,
-            11.631134885400002,
-            -2.6626200027000007
-          ]
-        },
-        {
-          "s": [
-            0.0029817837068330942,
-            0.0029817837068330942,
-            0.0029817837068330942
-          ],
-          "t": [
-            0.4081574762000031,
-            11.984910395700002,
-            -2.1847127343999997
+            -340.942657,
+            -13.6309996,
+            -75.8088226
           ]
         }
       ]
@@ -29535,27 +29586,27 @@
     {
       "path": "models/heroes/yonsei-severance.glb",
       "watermarkId": "models/heroes/yonsei-severance.glb",
-      "sha256": "fb281782341983911b580ce68ceb088e1e4af036d19759cebe9cfb005f86174a",
-      "bytes": 23080,
+      "sha256": "39221e9484c0464990ef5b9c8b4bc5035ee693d9e4338a02aa5955d99f345256",
+      "bytes": 26608,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 0,
-      "geomBits": 908,
-      "matchedBits": 850,
-      "matchRate": 0.936123,
-      "zScore": 26.2834,
-      "tris": 1120,
+      "geomBits": 832,
+      "matchedBits": 808,
+      "matchRate": 0.971154,
+      "zScore": 27.1803,
+      "tris": 1082,
       "quantTransforms": [
         {
           "s": [
-            0.00299691758,
-            0.00299691758,
-            0.00299691758
+            0.00306314277,
+            0.00306314277,
+            0.00306314277
           ],
           "t": [
             -30.3399658,
-            4.61999989,
+            4.61000013,
             -35.425396
           ]
         }
@@ -29670,6 +29721,35 @@
             0.00390625,
             0.00390625,
             0.00390625
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/yunseul-manridong.glb",
+      "watermarkId": "models/heroes/yunseul-manridong.glb",
+      "sha256": "db469f1287ae3805d75f6a88a957a267caa5e03f1a2b00a71628d5822d9373f5",
+      "bytes": 215352,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 776,
+      "matchedBits": 771,
+      "matchRate": 0.993557,
+      "zScore": 27.4978,
+      "tris": 7873,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0014285714285714286,
+            0.0014285714285714286,
+            0.0014285714285714286
           ],
           "t": [
             0,

@@ -43,6 +43,10 @@ for (const d of JSON.parse(fs.readFileSync(RAW, 'utf8')).rows.sort((a, b) => a.i
   if (Math.hypot(x + 2282, z - 9493) < 30 && name === '에그옐로우') continue;
   // Seoul Square has its own smaller, illuminated sign over the podium.
   if (name === '서울스퀘어' && Math.hypot(x + 372, z - 1217) < 45) continue;
+  // Seoul City Tower has a street-level title on its own entrance canopy.
+  if (name === '서울시티타워' && Math.hypot(x + 350.5, z - 1353.5) < 3) continue;
+  // The Severance crown carries its bilingual name only on the station side.
+  if (name === '연세세브란스빌딩' && Math.hypot(x + 391.7, z - 1050.4) < 3) continue;
   // The Parc.1 towers extend above the baked chunk roofs, including their old signs.
   if (name === '파크원 타워1' && Math.hypot(x + 4480, z - 4420) < 40) continue;
   if (name === 'NH금융타워' && Math.hypot(x + 4421, z - 4373) < 40) continue;

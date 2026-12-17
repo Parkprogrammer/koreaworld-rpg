@@ -1,0 +1,105 @@
+// Keep elevated guardrails and planting beds on the deck. This uses both
+// landmark loading paths and the spatial index, without a renderer or network.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { setImmediate } from 'node:timers/promises';
+import { Scene } from 'three';
+import '../scripts/lib/world-static.mjs';
+import { ChunkCollider } from '../src/streamer.js';
+
+const pack = JSON.parse(readFileSync('public/data/landmarks-meta.json'));
+const base = { inline:1, glb:1, r:120, h:18, near:100, pre:0, ry:Math.PI/2, lat:0, lon:0,
+  plat:[{pts:[[-2,-10],[7,-10],[7,0],[-2,0]], h:8}] };
+const boxes = [
+  [1,9,-.1,.1,9.1,null,8], // local +X travels toward world -Z
+  { pts:[[4,4],[6,4],[6,6],[4,6]], h:8.8, low:8 },
+  [-2,2,10,11,8.6,0,7.9], // explicit zero yaw overrides landmark yaw
+  [-6,-4,9,11,7,0], // pier
+  { pts:[[-10,-1],[-9,-1],[-9,1],[-10,1]], h:2, low:0, ry:0 },
+];
+pack.meta = [
+  {...base, id:'rail-inline', coll:boxes, kr:1},
+  {...base, id:'rail-lazy', lon:180, collF:1},
+];
+const {document,fetch} = globalThis;
+let release, lm;
+const pending = new Promise(resolve => {release=resolve;});
+const coll = new ChunkCollider();
+let terrain;
+try {
+  globalThis.fetch = async url => {
+    if (url==='data/landmarks-meta.json') return Response.json(pack);
+    assert.equal(url,'data/lm-coll/rail-lazy.json');
+    await pending;
+    return Response.json(boxes);
+  };
+  globalThis.document = { createElement:()=>({getContext:()=>({
+    fillRect(){},createLinearGradient:()=>({addColorStop(){}}),
+  })}) };
+  const {createLandmarkManager} = await import('../src/landmarks/index.js');
+  lm = createLandmarkManager({scene:new Scene(), coll, origin:{lat:0,lon:0,kx:1,kz:1},
+    hasTerrainAt:()=>terrain!=null, heightAt:()=>terrain, nearScale:()=>.6});
+  const [direct,lazy] = lm.entries;
+  for (const e of lm.entries) e.retryAt=Infinity; // independent of GLB download
+  const far = Array.from({length:48},(_,i)=>({x0:600+i,x1:601+i,z0:10,z1:11,top:20}));
+  coll.addExtra(far);
+  const hit = (x,z,y,r=.35) => coll.push({x,z},r,y)?.b;
+  const check = ({x,y,footprints:[rail,bed,side,pier,zero]}) => {
+    const deck = lm.platformAt(x,-3,y+8,1.2);
+    assert.equal(deck,y+8);
+    assert.equal(lm.platformAt(x,-3,y,3.2),-Infinity,'vehicle stays on lower road');
+    for (const sign of [-1,1]) {
+      const p = {x:x+sign*.2,z:-3};
+      assert.equal(coll.push(p,.35,deck+.5)?.b,rail);
+      assert.ok(Math.abs(p.x-x-sign*.46)<.001 && p.z===-3,'pushed along the correct normal');
+    }
+    for (const [dx,z,b] of [[0,-3,rail],[5,-5,bed],[0,10.5,side]]) {
+      assert.equal(hit(x+dx,z,y+.6,2.6),undefined,'bus below deck');
+      assert.equal(hit(x+dx,z),undefined,'ground-only push');
+      assert.ok(!coll.hits({x:x+dx,z},.35),'ground prop placement');
+      assert.equal(hit(x+dx,z,y+8.5),b,'walker on deck');
+      assert.equal(hit(x+dx,z,b.low-.01),undefined);
+      assert.equal(hit(x+dx,z,b.low),b);
+      assert.equal(hit(x+dx,z,b.top),b);
+      assert.equal(hit(x+dx,z,b.top+.01),undefined);
+    }
+    assert.equal(hit(x-5,10,y+.5),pier);
+    assert.ok(coll.hits({x:x-5,z:10},.35),'ordinary pier');
+    assert.equal(hit(x-9.5,0,y-.01),undefined);
+    assert.equal(hit(x-9.5,0,y),zero);
+    assert.equal(hit(x+3,0,y+8.5),undefined,'rotation');
+    assert.equal(rail.low,y+8);
+    assert.equal(bed.top,y+8.8);
+    assert.equal(zero.low,y);
+  };
+  check(direct);
+  lm.update({x:180,z:0});
+  assert.equal(lazy.collF,2);
+  assert.equal(hit(180,-3,lazy.y+8.5),undefined,'no placeholder while pending');
+  terrain=33;
+  lm.update({x:180,z:0});
+  release();
+  await setImmediate();
+  assert.equal(lazy.collF,3);
+  assert.equal(lazy.y,terrain);
+  check(lazy);
+  lm.update({x:0,z:0});
+  assert.equal(direct.y,terrain);
+  check(direct);
+  terrain=29;
+  for(let i=0;i<30;i++) lm.update({x:0,z:0});
+  assert.equal(direct.y,terrain);
+  check(direct);
+  const prop = {x0:13,x1:15,z0:8,z1:10,pts:[13,8,15,8,15,10,13,10],bx:13,rt:45,top:50};
+  coll.propObstacles=[prop];
+  assert.equal(hit(14,9,44),undefined);
+  assert.equal(hit(14,9,45),prop);
+  assert.ok(!coll.hits({x:14,z:9},.35));
+  lm.dispose();
+  assert.deepEqual(coll.extra,far);
+  console.log('[PASS] Elevated landmark collision: deck, ground, lazy loading, two terrain changes and roof props');
+} finally {
+  release();
+  globalThis.fetch=fetch;
+  globalThis.document=document;
+}

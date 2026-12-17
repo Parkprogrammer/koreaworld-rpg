@@ -5,7 +5,22 @@ const noPins = [];
 const usable = a => a && Number.isFinite(a.lat) && Number.isFinite(a.lon) &&
   a.lat > 32 && a.lat < 40 && a.lon > 124 && a.lon < 133;
 const key = a => Math.round(a.lat * 1e5) * 1e8 + Math.round(a.lon * 1e5);
-const pin = (p,kind) => ({lat:p.lat,lon:p.lon,label:p.label || p.name,kind,key:key(p)});
+const stationEntrance = {lat:37.55481,lon:126.9714608};
+const venues = new WeakMap();
+// Both the daily schedule and the player's walk use the east entrance.
+// Keep the original venue for saved outings and nearby recommendations.
+export function placeStationGuide(n) {
+  const p = n.anchors?.leisure;
+  if (p?.label !== '서울역' || venues.has(p)) return;
+  n.anchors.leisure = {...p,...stationEntrance};
+  venues.set(n.anchors.leisure,p);
+}
+function pin(p,kind) {
+  const stop = {lat:p.lat,lon:p.lon,label:p.label || p.name,kind,key:key(p)};
+  if (p.label === '서울역') stop.arrival = stationEntrance;
+  if (p.id === 'seoul-station-street') stop.arrival = {lat:37.5558826,lon:126.9719935};
+  return stop;
+}
 const green = /숲길|숲 전망대|거울연못|공원|해수욕장|산책로|수목원|해변$/;
 const street = /시장|먹자골목|카페 골목|한옥마을|광장$/;
 // About twenty minutes at 4.8 km/h before detours. These are bearings,
@@ -101,7 +116,8 @@ function closest(origin,pins,skip) {
 export function destinations(n, pins = globalThis.__koopLib?.Dist?.SEOUL_HERO_LANDMARKS || noPins) {
   const old = cache.get(n), spine = globalThis.__game?.hanRiver?.spine;
   if (old?.pins === pins && old.anchors === n.anchors && old.spine === spine) return old.route;
-  const {leisure,home} = n.anchors || {};
+  const {leisure:activity,home} = n.anchors || {};
+  const leisure = venues.get(activity) || activity;
   // Some census residents reuse the home point. Never publish a home, or
   // a generated neighbourhood placeholder, as a place to visit.
   let first = usable(leisure) && leisure.label && !/ 동네 공원$/.test(leisure.label) &&
@@ -142,6 +158,7 @@ export function reverseStart(route,o) {
   const k = o?.favorite, p = route.later?.[k]?.reverse;
   if (p && o[k+'Shared'] === p.key && favorite(route,o)) return p;
 }
+export const walkingPoint = pin => pin?.arrival || pin;
 export function selectedStop(route,o) {
   if (!o || o.origin !== route.first?.key) return route.first;
   if (o.next === 'reverse') return reverseStart(route,o) || route.first;
@@ -227,9 +244,10 @@ const favorite = (r,o) => o?.origin === r.first?.key && o?.favorite &&
 export function familiarStep(route, o, p, coll, toX, toZ) {
   const pin = favorite(route,o);
   if (!pin || selectedStop(route,o) !== pin || !coll?.sidewalkAt || !toX || !toZ) return;
-  const dx = toX(pin.lon)-p.x, dz = toZ(pin.lat)-p.z, d = Math.hypot(dx,dz);
+  const goal = walkingPoint(pin), start = walkingPoint(route.first);
+  const dx = toX(goal.lon)-p.x, dz = toZ(goal.lat)-p.z, d = Math.hypot(dx,dz);
   if (!(d > 25 && d <= 1000) || d > 160 &&
-      Math.hypot(toX(route.first.lon)-p.x,toZ(route.first.lat)-p.z) > 160) return;
+      Math.hypot(toX(start.lon)-p.x,toZ(start.lat)-p.z) > 160) return;
   if (coll.roadReady?.(p.x,p.z,57) === false) return;
   const y = coll.sidewalkAt(p.x,p.z);
   if (!Number.isFinite(y) || !(Math.abs(y-p.y) < .5)) return;
@@ -260,10 +278,14 @@ export function directionLabel(route,o,text) {
 }
 // Reuse only the guide's current map pins. Do not look up landmarks in a frame.
 export function outingWelcome(route,o,distance) {
-  if (route?.first?.label !== '홍대입구' || !(distance <= 120)) return;
+  const place = route?.first?.label;
+  const plaza = place === '서울역' && route.street?.arrival;
+  if (!plaza && place !== '홍대입구') return;
+  if (!(distance <= (plaza ? 65 : 120))) return;
   const stop = favorite(route,o);
   if (!stop || selectedStop(route,o) !== stop) return;
-  const line = reverseStart(route,o)?.hello ||
+  if (plaza && stop !== route.street) return;
+  const line = plaza ? '광장 좋으셨죠? 옛 서울역 시계 앞 어때요?' : reverseStart(route,o)?.hello ||
     (stop.label === '연남동 경의선숲길' ? '오늘도 연남동 옛 기찻길 따라 걸으실래요?' :
     stop.label === '홍대 걷고싶은거리' ? '오늘도 걷고싶은거리로 기타 소리 들으러 가세요?' : '');
   if (line) return {line,event:{type:'outing',action:'welcome',origin:o.origin,kind:stop.kind,pin:stop.key}};

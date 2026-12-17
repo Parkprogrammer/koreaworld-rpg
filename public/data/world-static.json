@@ -42993,7 +42993,7 @@
     "gyeonghuigung": 53.84,
     "changgyeonggung": 37.01,
     "jongmyo": 38.04,
-    "seoullo-7017": 42.68,
+    "seoullo-7017": 42.441,
     "fki-tower": 13.12,
     "gfc-tower": 46.49,
     "posco-center": 33.37,
@@ -44322,7 +44322,11 @@
     "namdaemun-skybridge": 45.6506,
     "lotte-young-plaza": 45.3894,
     "avenuel-main": 46.5,
-    "centerpoint-myeongdong": 46.10625
+    "centerpoint-myeongdong": 46.10625,
+    "seoul-city-tower": 44.099,
+    "mallidong-plaza": 31.98,
+    "yunseul-manridong": 27.5042,
+    "grand-central": 44.103
   },
   "jumpSpots": [
     [

@@ -2,7 +2,7 @@ import { bondStatus, seoulDay, sharedOrder, orderStop } from './bond-greeting.js
 import { greetingWitness, sawGreeting, privateStory } from './citizen-memory.js';
 import { promiseState } from './citizen-promise.js';
 import { clearForChat, canStop, canPauseForChat, sameLevel, introductionTie, seeGuest } from './citizen-ties.js';
-import { destinations, selectedStop, outingReplies, outingTurn, friendWalk, askFriend, directionLabel,
+import { destinations, walkingPoint, selectedStop, outingReplies, outingTurn, friendWalk, askFriend, directionLabel,
   walkStory, reverseStart, reverseWalk, familiarStep } from './outing.js';
 import { previousCheckIn, checkInLines, homeWords, memoryLine, recallLine, promiseTurn, promiseHint, promiseReplies, rumourTurn, rumourReplies, discretionChoice } from './memory-lines.js';
 // 시민 서랍(대화, 소문, 관계도), 브라우저 AI 선택, 시민으로 살아보기. 메인 번들 밖 모듈이라 JS 예산에 들지 않는다.
@@ -544,8 +544,10 @@ export function create(X) {
   }
   // Keep the ordinary conversation starters and their scroll position between ticks.
   let replies, lastOuting, lastRoute, lastRumour, lastJournal, lastHeldStory, lastGreeting;
-  const distanceTo = p => p && st?.pos && toX && toZ ?
-    Math.hypot(toX(p.lon)-st.pos.x,toZ(p.lat)-st.pos.z) : Infinity;
+  const distanceTo = stop => {
+    const p = walkingPoint(stop);
+    return p && st?.pos && toX && toZ ? Math.hypot(toX(p.lon)-st.pos.x,toZ(p.lat)-st.pos.z) : Infinity;
+  };
   const atStop = (stop,route,o) => !!stop && o?.origin === route.first.key &&
     o.visited === stop.label && atWalkingStop(distanceTo(stop));
   function render(q = '', ctxIn) {
@@ -1187,6 +1189,9 @@ export function create(X) {
       else {
         if (trip.action === 'prefer') {
           if (life) life.liked = {id:n.uuid,at:now,day:life.done};
+          // A short visit can leave the same guide in the active roster.
+          const guide = route.street?.arrival && findAg(n.uuid);
+          if (guide) guide.outingRoute = route;
           const intro = friendWalk(n,journal,findNpc,true);
           if (intro) reply += ` 그다음 길은 제 친구 ${intro.friend.displayName} 씨에게도 물어보세요.`;
         }

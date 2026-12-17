@@ -55,9 +55,24 @@ export function retailMesh(id,x0,z0,windows={}){
     assert.ok(windows.opacity>0 && windows.opacity<1);
     glass.mat.setAlphaMode('BLEND').setBaseColorFactor([1,1,1,windows.opacity]);
   }
+  // Optional single-sided clear panes over an opaque, emissive interior.
+  // Keep both original batches and material indices intact for other models.
+  let panes;
+  if(windows.panelOpacity!=null){
+    const alpha=windows.panelOpacity;
+    assert.ok(Number.isFinite(alpha) && alpha>0 && alpha<1,'panel opacity');
+    panes=batch('panes',.21,.09);
+    panes.mat.setAlphaMode('BLEND').setBaseColorFactor([1,1,1,alpha]);
+  }
+  function pane(points,color){
+    assert.ok(panes && !Array.isArray(color),'set panelOpacity for plain glass');
+    emit(panes,points,color);
+  }
   function face(points,material){
-    const textured=Array.isArray(material);
-    const b=textured?glass:stone;
+    emit(Array.isArray(material)?glass:stone,points,material);
+  }
+  function emit(b,points,material){
+    const textured=b===glass;
     const [a,p,q]=points.map(v=>new Vector3(...v));
     const normal=p.sub(a).cross(q.sub(a)).normalize();
     assert.ok(normal.lengthSq()>.99);
@@ -124,7 +139,7 @@ export function retailMesh(id,x0,z0,windows={}){
     const texture=doc.createTexture(id+' interior').setMimeType('image/png').setImage(image);
     glass.mat.setBaseColorTexture(texture).setEmissiveTexture(texture).setEmissiveFactor([1,1,1]);
     glass.mat.getEmissiveTextureInfo().setTexCoord(1);
-    for(const b of [stone,glass]){
+    for(const b of panes?[stone,glass,panes]:[stone,glass]){
       assert.ok(b.pos.every(n=>Number.isInteger(n) && Math.abs(n)<32768) && b.pos.length/3<65536);
       const accessor=(values,type='VEC3')=>doc.createAccessor().setBuffer(buffer).setType(type).setArray(values);
       const primitive=doc.createPrimitive().setMaterial(b.mat)
@@ -144,5 +159,5 @@ export function retailMesh(id,x0,z0,windows={}){
       .registerDependencies({'meshopt.encoder':MeshoptEncoder});
     return watermarkGlbBuffer(await io.writeBinary(doc),'models/heroes/'+id+'.glb');
   }
-  return {face,strip,roof,block,finish};
+  return {face,pane,strip,roof,block,finish};
 }

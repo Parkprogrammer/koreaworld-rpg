@@ -854,8 +854,6 @@ const HERO_REGIONS = {
   'seokjojeon': loadCityHall,
   'daehanmun': loadCityHall,
   'cheongwadae': loadCityHall,
-  'changdeokgung-donhwamun': loadJongno,
-  'changdeokgung': loadJongno,
   'bosingak': loadJongno,
   'cgp-gate': loadJongno,
   'namsan-tower': loadNamsan,
@@ -866,7 +864,6 @@ const HERO_REGIONS = {
   'peace-gate': loadSoutheast,
   'kspo-dome': loadSoutheast,
   'jamsil-stadium': loadSoutheast,
-  'sac': loadSoutheast,
   'sebit': loadSoutheast,
   'dmc-mbc': loadWest,
   'worldcup': loadWest,
@@ -1064,9 +1061,15 @@ function buildLandmarkFootprints(lm, gy) {
   const { id, x, z, h } = lm;
   if (lm.coll) {
     const ry = lm.ry || 0;
-    const surfaces = lm.coll.map(c => Array.isArray(c)
-      ? rotPolyFootprint(x, z, c[0], c[1], c[2], c[3], c[5] ?? ry, gy + (c[4] ?? h))
-      : localPolyFootprint(x, z, c.pts, c.ry ?? ry, gy + (c.h ?? h)));
+    const surfaces = lm.coll.map(c => {
+      const rect = Array.isArray(c), low = rect ? c[6] : c.low;
+      const fp = rect
+        ? rotPolyFootprint(x, z, c[0], c[1], c[2], c[3], c[5] ?? ry, gy + (c[4] ?? h))
+        : localPolyFootprint(x, z, c.pts, c.ry ?? ry, gy + (c.h ?? h));
+      // The optional lower edge, like the top, is relative to the landmark.
+      if (low != null) fp.low = gy + low;
+      return fp;
+    });
     if (lm.walkableRoof) for (const fp of surfaces) fp.walkableRoof = true;
     return surfaces;
   }
@@ -1703,7 +1706,7 @@ export function createLandmarkManager({
         if (!hasTerrainAt || hasTerrainAt(e.x, e.z)) {
           const liveY = heightAt(e.x, e.z);
           const deltaY = liveY - e.y;
-          if (deltaY) for (const fp of e.footprints) fp.top += deltaY;
+          if (deltaY) for (const fp of e.footprints) { fp.top += deltaY; if (fp.low != null) fp.low += deltaY; }
           if (deltaY && e.viewWalls) for (const w of e.viewWalls) { w.top += deltaY; w.low += deltaY; }
           e.y = liveY;
           if (e.viewBox) { e.viewBox.min.y += deltaY; e.viewBox.max.y += deltaY; }

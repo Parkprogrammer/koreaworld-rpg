@@ -1,4 +1,4 @@
-// Fit the historic station forecourt after gwanghwamun/fit-plaza-paving.mjs.
+// Fit both station forecourts after gwanghwamun/fit-plaza-paving.mjs.
 // Keep the original meshopt coordinate grid, atlas and three materials.
 // See blender/station_seoul.md for reference images and assumptions.
 import assert from 'node:assert/strict';
@@ -7,6 +7,7 @@ import { PNG } from 'pngjs';
 import { Format, NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS, EXTMeshoptCompression } from '@gltf-transform/extensions';
 import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer';
+import { stationApron } from './lib/station-apron.mjs';
 import { heightAt } from './bake-props.mjs';
 import { buildGlbBuffer, watermarkGlbBuffer } from './lib/glb-watermark.mjs';
 import { SEOUL_ORIGIN as origin } from '../src/districts.js';
@@ -203,12 +204,12 @@ function bounce(p, matrix) {
   mat.getEmissiveTextureInfo().setTexCoord(1).setWrapS(33071).setWrapT(33071);
 }
 
-// Keep granite external and meshopt's fallback virtual. The small emissive
-// texture belongs only to this station, so append it to the binary chunk.
+// Keep the shared granite external and meshopt's fallback virtual. Put
+// only our station-specific maps in the binary chunk.
 async function encode(doc) {
   const { json, resources } = await io.writeJSON(doc, { format: Format.GLTF });
   const main = json.buffers.findIndex(b => resources[b.uri]);
-  assert.equal(json.images[0].uri, 'tex/plaza-granite.png');
+  assert.ok(json.images.some(i => i.uri === 'tex/plaza-granite.png'));
   assert.equal(json.buffers.length, 2);
   assert.ok(main >= 0);
   const bin = resources[json.buffers[main].uri];
@@ -221,13 +222,18 @@ async function encode(doc) {
       if (ext) ext.buffer = 1 - ext.buffer;
     }
   }
-  const image = json.images.find(i => i.name === 'Forecourt');
-  const png = resources[image.uri], offset = (bin.length + 3) & ~3;
-  delete image.uri;
-  image.bufferView = json.bufferViews.length;
-  json.bufferViews.push({ buffer: 0, byteOffset: offset, byteLength: png.length });
-  json.buffers[0].byteLength = offset + ((png.length + 3) & ~3);
-  return buildGlbBuffer(json, Buffer.concat([bin, Buffer.alloc(offset - bin.length), png]));
+  let data = bin;
+  for (const image of json.images) {
+    if (image.uri === 'tex/plaza-granite.png') continue;
+    assert.ok(['Forecourt','StationStone','EastSoffit'].includes(image.name));
+    const png = resources[image.uri], offset = (data.length + 3) & ~3;
+    delete image.uri;
+    image.bufferView = json.bufferViews.length;
+    json.bufferViews.push({ buffer: 0, byteOffset: offset, byteLength: png.length });
+    data = Buffer.concat([data, Buffer.alloc(offset - data.length), png]);
+  }
+  json.buffers[0].byteLength = (data.length + 3) & ~3;
+  return buildGlbBuffer(json, data);
 }
 
 const nodes = doc.getRoot().listNodes().flatMap(n =>
@@ -236,7 +242,13 @@ const selected = nodes.filter(([p]) => ['Street_Stone', 'Street_Glow_Emissive'].
 assert.equal(selected.length, 2);
 const [paving, transform] = nodes.find(([p]) => p.getMaterial().getName() === 'Street_Pave');
 const moved = reseat(paving, transform);
-if (moved || !selected.every(([p]) => p.getExtras().stationLamps === 1)) {
+const replaceLights = moved || !selected.every(([p]) => p.getExtras().stationLamps === 1);
+const stone = doc.getRoot().listNodes().find(n =>
+  n.getMesh()?.listPrimitives().some(p => p.getMaterial().getName() === 'Street_Stone'));
+const apron = stationApron(doc, stone, hub, plaza, heightAt);
+const replaceApron = replaceLights || !apron.current || process.argv.includes('--rebake');
+if (replaceApron) apron.detach();
+if (replaceLights) {
   for (const [p, matrix] of selected) {
     fit(p, matrix, p.getMaterial().getName() === 'Street_Glow_Emissive');
     p.setExtras({ ...p.getExtras(), stationLamps: 1 });
@@ -249,12 +261,22 @@ if (forecourt) {
 } else {
   bounce(paving, transform);
 }
-if (moved || !forecourt) {
+if (replaceApron) await apron.bake();
+const meta = 'public/data/landmarks-meta.json';
+const source = fs.readFileSync(meta, 'utf8'), next = apron.meta(source);
+function save(path, data) {
+  const tmp = path + '.' + process.pid + '.tmp';
+  fs.writeFileSync(tmp, data, { flag: 'wx' });
+  fs.renameSync(tmp,path);
+}
+if (replaceApron || !forecourt) {
   doc.createExtension(EXTMeshoptCompression).setRequired(true);
   const marked = watermarkGlbBuffer(await encode(doc), id);
   console.log(id, marked.bytes, 'bytes', marked.tris, 'tris', marked.matchedBits, 'mark bits');
-  if (process.argv.includes('--write')) {
-    fs.writeFileSync(file + '.tmp', marked.buffer);
-    fs.renameSync(file + '.tmp', file);
-  }
+  assert.ok(marked.tris < 3700);
+  if (process.argv.includes('--write')) save(file,marked.buffer);
+}
+if (source !== next) {
+  assert.ok(process.argv.includes('--write'), 'run with --write to fit the three planter footprints');
+  save(meta,next);
 }

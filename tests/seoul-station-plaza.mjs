@@ -7,6 +7,7 @@ import { pointInPoly, sampleTri } from '../src/streamer.js';
 import { planChunkSigns } from '../src/signs.js';
 import { Raycaster, Texture, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { checkedSquareFloors } from './helpers/seoul-square.mjs';
 import { MeshoptDecoder } from '../public/lib/meshopt_decoder.js';
 
 const bytes = path => readFileSync('public/' + path);
@@ -56,7 +57,9 @@ function checkLandmark({ id, name, enName, h, ptsLen, maxTris, maxBytes, minTopM
   for (const node of model.nodes) for (const draw of model.meshes[node.mesh].primitives) {
     const a = model.accessors[draw.attributes.POSITION];
     const yAt = y => (node.translation?.[1] || 0) + (node.scale?.[1] || 1) * y / (a.normalized ? 32767 : 1);
-    assert.ok(yAt(a.min[1]) > 4.5, `${id}: leave storefronts visible`);
+    const floor = yAt(a.min[1]);
+    const checkedArcade = id === 'seoul-square' && testedFloors.some(h => Math.abs(floor-h) < .004);
+    assert.ok(floor > 4.5 || checkedArcade, `${id}: leave storefronts visible`);
     assert.ok(yAt(a.max[1]) < fp.h - minTopMargin, `${id}: leave rooftop sign space visible`);
   }
   return { id, triangles, bytes: glb.length };
@@ -89,22 +92,13 @@ async function checkPortico() {
   }
   assert.ok(hit(0, 7)?.distance > 11, 'open transom between columns');
 
-  // Sample the existing generic roof labels from all four sides, as in
-  // props-ext/sign-extras.js. A top margin alone misses a protruding fascia.
+  // The four inferred labels used to need a 2 m gap, leaving a glass
+  // strip above the silver lip. Its real name now faces the station only.
   const labels = JSON.parse(bytes('data/tower-names.json'));
-  const [x, z, ux, uz, a, b, height, name] = labels.find(([x, z]) => Math.hypot(x-center.x, z-center.z) < .2);
-  const { yOff } = meta.find(e => e.id === 'yonsei-severance');
-  for (const [nx, nz, depth, width] of [[ux, uz, a, b], [-ux, -uz, a, b], [-uz, ux, b, a], [uz, -ux, b, a]]) {
-    const normal = new Vector3(nx, 0, nz);
-    const th = Math.min(5, Math.max(2.2, width * .18));
-    for (const k of [-.98, -.5, 0, .5, .98]) {
-      const u = k * Math.min(width * .8, name.length * th / 2);
-      const p = new Vector3(x + nx * (depth + .15) + nz*u,
-        height - 1.6 - yOff - th * .8, z + nz * (depth + .15) - nx*u).sub(center);
-      const hit = new Raycaster(p.addScaledVector(normal, 2), normal.clone().negate().normalize()).intersectObject(scene)[0];
-      assert.ok(hit?.distance > 2.02, 'crown must leave the roof lettering visible');
-    }
-  }
+  assert.ok(!labels.some(([x,z]) => Math.hypot(x-center.x,z-center.z) < 3));
+  const { checkSeveranceRoof, checkSeveranceLettering } = await import('./helpers/severance-crown.mjs');
+  checkSeveranceRoof(scene, center, pts);
+  checkSeveranceLettering(bytes('models/heroes/yonsei-severance.glb'), hit, scene, center, ring);
 }
 
 // The glass lobby and its small bronze plaque belong to the base building,
@@ -143,8 +137,12 @@ async function checkLobby() {
     for (const key of ['coll','shop','road','trees0Mats','trees1Mats']) {
       assert.ok(isDeepStrictEqual(before[key], after[key]), 'unexpected change to ' + key);
     }
+    const { checkSeveranceLanding, checkSeveranceSills } = await import('./helpers/severance-crown.mjs');
+    const office = meta.find(e => e.id === 'yonsei-severance');
+    checkSeveranceLanding(after.coll, pts, worldStatic.landmarkDemY[office.id] + office.yOff);
     const trim = tables[20][3], added = after.det.idx.length - before.det.idx.length;
     assert.deepEqual(Object.keys(trim), ['14','15']);
+    await checkSeveranceSills(after, trim, pts, ground, demBuf);
     assert.ok(added > 0 && added <= 174*3 && added === Object.values(trim).flat().length*6);
     const shops = JSON.parse(bytes('chunks/s_-1_2.json'));
     const placards = planChunkSigns(shops, { shop:after.shop, blds:after.coll,
@@ -173,13 +171,15 @@ async function checkLobby() {
   }
 }
 
+const testedFloors = await checkedSquareFloors(chunk.buildings[97], meta.find(e => e.id === 'seoul-square'),
+  worldStatic.landmarkDemY['seoul-square']);
 const sq = checkLandmark({
   id: 'seoul-square', name: '서울스퀘어', enName: 'Seoul Square',
   h: 81.9, ptsLen: 74, maxTris: 2000, maxBytes: 28000, minTopMargin: 2.0
 });
 const ys = checkLandmark({
   id: 'yonsei-severance', name: '연세세브란스빌딩', enName: 'Yonsei Severance Building',
-  h: 105.0, ptsLen: 32, maxTris: 2000, maxBytes: 28000, minTopMargin: 2.0
+  h: 105.0, ptsLen: 32, maxTris: 2000, maxBytes: 28000, minTopMargin: .01
 });
 await checkPortico();
 await checkLobby();

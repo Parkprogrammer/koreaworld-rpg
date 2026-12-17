@@ -237,6 +237,97 @@ export function marketWalks(marker, px, pz, ax, az) {
   return out.sort((a,b)=>a.d-b.d);
 }
 
+
+function skyAt(x,z) {
+  if (x < -950 || x > -170 || z < 960 || z > 1330) return;
+  const lm=globalThis.__game?.landmarks, east=x>-716;
+  const e=lm?.get?.(east?'seoullo-7017':'mallidong-plaza');
+  if (!e?.nearLoaded || !e.stroll) return;
+  let route=gardens.get(e);
+  if (!route || route.height!==e.y) route=skyRoute(lm,e,east);
+  if (!route) return;
+  const p=route.p;
+  for (let i=0;i<p.length/2;i+=2)
+    if ((x-p[i])**2+(z-p[i+1])**2<68**2) return route;
+}
+
+// Walk on two sides of the centreline. Turn only at the end landings,
+// never at a road junction below. Rebuild if the terrain is replaced.
+const gardens=new WeakMap();
+function skyRoute(lm,e,east) {
+  const p=[], wy=[];
+  for (const side of [1,-1]) for (const index of side>0 ? e.stroll : e.stroll.slice().reverse()) {
+    const [[ax,az],[bx,bz]]=e.plat[index].pts;
+    const k=.5+side*.52/hypot(bx-ax,bz-az);
+    const u=e.x+ax+(bx-ax)*k, v=e.z+az+(bz-az)*k;
+    const h=lm.platformAt(u,v);
+    if (!Number.isFinite(h)) return;
+    p.push(u,v); wy.push(h);
+  }
+  const view=lm.get(east?'seoul-station':'yunseul-manridong');
+  const ch={p,wy,n0:[],n1:[],c:7,zn:'park',sky:true,height:e.y,view};
+  gardens.set(e,ch);
+  return ch;
+}
+
+// Use free members of the existing crowd. Someone already in view keeps
+// their journey. Time of day, rain and the number resting are estimates.
+function skyWalk(ch,cr,prev,px,pz,h,low,rain,entry,hidden,toLL,now) {
+  if (h<6 || h>=23) return;
+  const {p,wy}=ch,n=wy.length;
+  const taken=cr.filter(a=>a.ch?.sky);
+  const cap=rain || h<8 || h>=22 ? 1 : low?3:5;
+  if (taken.length>=cap) return;
+  const scores=[];
+  for (let i=0;i<n;i++) {
+    const x=p[2*i], z=p[2*i+1], d=hypot(x-px,z-pz), j=(i+1)%n;
+    if (d>10 && d<68 && (entry || hidden(x,z,wy[i]))) scores.push({i,d});
+    // Seed the approaching walker in the distance. Otherwise even a
+    // long walk with the camera facing ahead puts every passer-by behind.
+    if (!entry && d>85 && d<120 && !hidden(x,z,wy[i]) &&
+        (p[2*j]-x)*(px-x)+(p[2*j+1]-z)*(pz-z)>0) scores.push({i,d,far:true});
+  }
+  for (const a of cr) {
+    if (taken.length>=cap || !scores.length) break;
+    if (!freeWalker(a) || a.marketWalk || a.ch?.wy || a._g || a._cp || a.stall ||
+        a.wv>0 || a.specT>0 || a.grT>0 || a.gm>now || a.strollUntil>now) continue;
+    if (prev.includes(a) && (hypot(a.x-px,a.z-pz)<38 || !hidden(a.x,a.z,a.y))) continue;
+    const outward=taken.filter(b=>b.vi<b.ch.wy.length/2).length;
+    const first=outward*2===taken.length ? !!(a.hs0&1) : outward*2<taken.length;
+    const approach=!taken.some(b=>!hidden(b.x,b.z,b.y));
+    const rank=({i,far})=>(!!far===approach ? 0 : 2)+(first===(i<n/2) ? 0 : 1);
+    scores.sort((a,b)=>rank(a)-rank(b) || a.d-b.d);
+    for (const {i} of scores) {
+      const j=(i+1)%n, x=p[2*i], z=p[2*i+1], y=wy[i];
+      if (taken.some(b=>hypot(b.x-x,b.z-z)<11)) continue;
+      const [lat,lon]=toLL(x,z,5);
+      Object.assign(a,{ch,pts:p,vi:j,x,z,y,lat,lon,ln:0,d:1,yaw:atan2(p[2*j]-x,p[2*j+1]-z),
+        zone:'park',activity:'park_leisure',_tv:-1,_syT:null});
+      taken.push(a);
+      break;
+    }
+  }
+}
+
+function skyTurn(a) {
+  const {view,p,wy}=a.ch,i=a.vi,j=a.vi=(i+1)%wy.length;
+  a._tv=-1;
+  const end=!(j%(wy.length/2));
+  if (!end && (a.hs0+i)%3) return;
+  const dx=p[2*j]-a.x,dz=p[2*j+1]-a.z;
+  a.restYaw=view && dx*(view.z-a.z)>dz*(view.x-a.x) ?
+    atan2(view.x-a.x,view.z-a.z) : atan2(-dz,dx);
+  a.wt=2.1+((a.hs0+i)%8)*.32;
+}
+
+// The deck has a measured clear strip for passing, regardless of the
+// road surface below it. The opposite side is indexed in reverse order.
+function skyStep(a,x,z,project) {
+  const p=a.pts, k=p.length-2, i=a.vi*2, j=i ? i-2 : k;
+  return project(x,z,(p[j]+p[k-j])*.5,(p[j+1]+p[k-j+1])*.5,
+    (p[i]+p[k-i])*.5,(p[i+1]+p[k-i+1])*.5)[3] <= 1;
+}
+
 export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = () => new Date(), pg: pgF = () => null, wx = () => '', bl = () => null }) {
   const [P, HR, SW] = await Promise.all([getJ('data/npc/places.json'), getJ('data/hanriver-parks.json').catch(() => []), getJ('data/subway-stations.json').catch(() => ({}))]), K = P.k, G = 300, grid = new Map();
   const han = HR.map(p => [toX(p.c[1]), toZ(p.c[0])]), nts = (P.nt || []).map(([la, lo]) => [toX(lo), toZ(la)]);
@@ -383,7 +474,7 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
     return { u, d, kt, ms, sm, rk, sc, br };
   };
   return {
-    stallSlot, freeWalker, marketWalks, marketAisle, vendorKey,
+    stallSlot, freeWalker, marketWalks, marketAisle, vendorKey, skyAt, skyWalk, skyTurn, skyStep,
     stepBench, slideBench,
     seat(a, clear) {
       if (!P.sbAct.includes(a.activity)) return 0;

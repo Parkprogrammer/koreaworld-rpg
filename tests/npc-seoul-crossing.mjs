@@ -471,10 +471,13 @@ if (plaza) {
       for (const [a,b] of tiles) await loadTile(a,b,true);
     } finally { delete globalThis.self; }
     const key=tiles[0].join(','), yong=key==='-3,8';
+    // Build the first street graph before landmark streaming has finished.
+    if (!yong) globalThis.__game.landmarks = {};
     st.pos.set(x,hAt(x,z),z);
     const loaded=()=>tiles.every(([a,b])=>npc.walkNets.some(n=>n.tx===a && n.tz===b));
     for (let i=0;i<900 && !loaded();i++) npc.update(1/30,st.pos,'day','clear');
     assert.ok(loaded(),'station tiles '+key);
+    globalThis.__game.landmarks = lm;
     const all=npc.walkNets.flatMap(n=>n.chs), walks=all.filter(c=>c.trail?.plaza);
     assert.equal(walks.length,plazas[key].length,'split or omitted station approach '+key);
     const seen=new Set([walks[0]]), exits=new Set();
@@ -485,6 +488,7 @@ if (plaza) {
     assert.equal(seen.size,walks.length,'isolated plaza path '+key);
     assert.ok(exits.size>=2,'lost pavement connections '+key);
     const near=doors.map(()=>Infinity);
+    let malliSamples=0;
     function check(p,plaza) {
       for (let k=0;k<p.length-2;k+=2) {
         const a=p[k],b=p[k+1],dx=p[k+2]-a,dz=p[k+3]-b,d=Math.hypot(dx,dz),n=Math.ceil(d/.25);
@@ -494,6 +498,20 @@ if (plaza) {
           if (yong && Math.hypot(x-u,z-v)<222) {
             const h=hAt(u,v);
             assert.ok(coll.roadAt(u,v,h+3.7)<=h+.48,'under ramp at '+[u,v]);
+          }
+          // The steeper lower flight over Hoehyeon used to bisect one
+          // street chain. Check the joins, not just the saved centreline.
+          if (!yong && Math.hypot(u+274,v-1047)<10) {
+            const h=hAt(u,v);
+            assert.ok(lm.platformAt(u,v,h,2.85)<=h+.48,'under stairs at '+[u,v]);
+          }
+          if (!yong && Math.hypot(u+891,v-1238)<16) {
+            malliSamples++;
+            for (const side of [-.18,0,.18]) {
+              const x=u+side*dz/d,z=v-side*dx/d;
+              const h=Math.max(hAt(x,z),coll.sidewalkAt(x,z));
+              assert.ok(coll.push({x,z},.35,h+.5)?.b?.low == null,'Malli rail at '+[x,z]);
+            }
           }
           if (!plaza) continue;
           doors.forEach(([gx,gz],j)=>near[j]=Math.min(near[j],Math.hypot(gx-u,gz-v)));
@@ -507,20 +525,106 @@ if (plaza) {
     }
     for (const c of walks) check(c.p,true);
     doors.forEach(([a,b,r],i)=>assert.ok(near[i]<r,'missed entrance at '+[a,b]));
-    if (yong) {
-      for (const tile of tiles.map(t=>t.join(','))) {
-        for (const id of lowDeck[tile]) assert.ok(ways.get(tile).some(w=>hashString(w.pts)===id),'stale street '+id);
-      }
-      // A missing mask may leave a normal-looking pavement below a ramp.
-      // Include generated joins, which used to bridge a trimmed gap.
-      for (const c of all) {
-        if (!c.trail?.plaza) check(c.p,false);
-        for (const end of [0,1]) for (const [q,f,,via] of end?c.n1:c.n0)
-          check([...(end?c.p.slice(-2):c.p.slice(0,2)),...(via||[]),...(f?q.p.slice(-2):q.p.slice(0,2))],false);
-      }
+    for (const tile of yong ? tiles.map(t=>t.join(',')) : ['-1,2']) {
+      for (const id of lowDeck[tile]) assert.ok(ways.get(tile).some(w=>hashString(w.pts)===id),'stale street '+id);
+    }
+    // A missing mask may leave a normal-looking pavement below a ramp.
+    // Include generated joins, which used to bridge a trimmed gap.
+    for (const c of all) {
+      if (!c.trail?.plaza) check(c.p,false);
+      for (const end of [0,1]) for (const [q,f,,via] of end?c.n1:c.n0)
+        check([...(end?c.p.slice(-2):c.p.slice(0,2)),...(via||[]),...(f?q.p.slice(-2):q.p.slice(0,2))],false);
+    }
+    if (!yong) {
+      assert.ok(malliSamples>80,'keep walking alongside the Malli ramp');
+      assert.ok(all.some(c=>c.deck && c.tx===-1 && c.tz===2 && c.l>=25 &&
+        Math.hypot(c.p[0]+279,c.p[1]-1049)<5),'retain the clear part of the Hoehyeon sidewalk');
+      // A row of pots on the elevated path must not turn into new homes
+      // below it. Rebuild this tile through the ordinary road reload path.
+      const getNet=()=>npc.walkNets.find(n=>n.tx===-2 && n.tz===2);
+      const snapshot=n=>n.chs.map(c=>[c.zn,c.v,c.l]);
+      const old=getNet(), previous=snapshot(old);
+      const pots=Array.from({length:9},(_,i)=>{
+        const x=-525-3*i,z=1091,low=hAt(x,z)+14;
+        return {x0:x-1,x1:x+1,z0:z-1,z1:z+1,low,top:low+.8,
+          pts:[x-1,z-1,x+1,z-1,x+1,z+1,x-1,z+1]};
+      });
+      coll.addExtra(pots);
+      const next={...old.pk};
+      coll.setRoad(key,next,ways.get(key));
+      for (let i=0;i<900 && getNet()?.pk!==next;i++) npc.update(1/30,st.pos,'day','clear');
+      assert.equal(getNet()?.pk===next,true,'rebuilt Seoul Station paths');
+      const current=snapshot(getNet());
+      assert.deepEqual(current,previous,'raised fixtures changed street demand');
+      coll.extra.splice(-pots.length);
     }
     console.log('Station plaza',key,walks.length,'walks',exits.size,'links',near.map(v=>v.toFixed(1)));
   }
+  // Simulate completion of the two streamed GLBs without a GPU. Heights,
+  // planting clearance, crowds and the positions of the two decks are real.
+  const stroll=()=>npc.crowd.filter(a=>a.ch?.sky);
+  for (const e of lm.entries) e.retryAt=Infinity;
+  let rests=0,resumes=0;
+  for (const [id,x,y,z,low,hour] of [
+    ['seoullo-7017',-535,47,1090,true,14.25],
+    ['mallidong-plaza',-824,41,1143,false,10],
+  ]) {
+    st.pos.set(x,y,z);
+    camera.position.set(x,y+1.8,z);
+    camera.lookAt(x-10,y+1,z+1); camera.updateMatrixWorld();
+    plazaLow=low;
+    globalThis.__game.hour=hour;
+    lm.update(st.pos);
+    for (let i=0;i<30;i++) npc.update(1/24,st.pos,'day','clear');
+    assert.equal(stroll().length,0,'empty before the deck loads');
+    const e=lm.get(id);
+    // Sweep both outer limits used by the existing avoidance controller,
+    // including the bend above the Malli ramp.
+    for (const side of [-1,1]) {
+      let prev;
+      for (const index of e.stroll) {
+        const [[a,b],[c,d]]=e.plat[index].pts;
+        const k=.5+side/Math.hypot(c-a,d-b), u=e.x+a+(c-a)*k, v=e.z+b+(d-b)*k;
+        if (prev) {
+          const [x,z]=prev,n=Math.ceil(Math.hypot(u-x,v-z)/.45);
+          for (let j=0;j<=n;j++) {
+            const p={x:x+(u-x)*j/n,z:z+(v-z)*j/n}, y=lm.platformAt(p.x,p.z);
+            assert.ok(Number.isFinite(y)&&!coll.push(p,.4,y+.45),'obstructed pass on '+id);
+          }
+        }
+        prev=[u,v];
+      }
+    }
+    e.nearLoaded=true;
+    const seen=new Map(), directions=new Set(), rested=new Set();
+    let gap=100, maxY=0;
+    for (let i=0;i<880;i++) {
+      npc.update(1/24,st.pos,'day','clear');
+      const deck=stroll();
+      assert.ok(npc.crowd.length<=(low?7:40) && deck.length<=(low?3:5),'crowd budget');
+      for (const a of deck) {
+        const last=seen.get(a), d=last&&Math.hypot(a.x-last.x,a.z-last.z);
+        assert.ok(!last||d<.28,'walk jumped between floors');
+        assert.ok(!a._rd && !a._rb && !a._cp,'joined a party or transit on the street');
+        const dy=Math.abs(a.y-lm.platformAt(a.x,a.z,a.y,.45));
+        maxY=Math.max(maxY,dy);
+        if (i%4===0) assert.ok(!coll.push({x:a.x,z:a.z},.37,a.y+.5),'planter or railing');
+        for(const b of deck) if (a!==b) gap=Math.min(gap,Math.hypot(a.x-b.x,a.z-b.z));
+        const rest=a.restYaw!=null && a.wt>0;
+        if (rest && !last?.rest) rests++;
+        if (rest && !a.gaitSpeed && Math.cos(a.yaw-a.restYaw)>.98) rested.add(a);
+        if (last && d>.013 && a.gaitMode===1) {
+          directions.add(Math.sign(a.x-last.x));
+          if (rested.delete(a)) resumes++;
+        }
+        seen.set(a,{x:a.x,z:a.z,rest});
+      }
+    }
+    console.log('Garden',id,seen.size,'walkers, clearance',gap.toFixed(2),'height error',maxY.toFixed(3));
+    assert.ok(gap>.5 && maxY<.08,'model gap or height drift');
+    assert.ok(directions.has(-1) && directions.has(1),'missing opposing walkers');
+  }
+  assert.ok(rests && resumes,'rest then resume the park walk');
   lm.dispose(); npc.dispose(); T.dispose();
   console.log('Seoul plaza citizen contact and grade separation pass');
   process.exit(0);
