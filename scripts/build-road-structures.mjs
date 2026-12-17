@@ -523,8 +523,8 @@ for (const b of tbs) {
   console.log(`[toll] ${nm || '(이름 없음)'} ${cl.length} booths, ${(hi - lo).toFixed(0)} m wide, class ${best[5]}`);
 }
 // underpasses under rail station houses on piloti (estimated, not in the Overture input): last, as scripts/add-station-underpasses.mjs appends them
-for (const it of stationUnderpassItems(ht)) items.push(it);
 nodeulFootbridge(items, ht);
+for (const it of stationUnderpassItems(ht)) items.push(it);
 const named = items.map((it, i) => [i, Buffer.from(it.nm || '')]).filter(([, b]) => b.length && b.length < 256);
 let bytes = 8;
 for (const it of items) bytes += 4 + it.P.length * 10;

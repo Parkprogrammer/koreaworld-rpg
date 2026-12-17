@@ -19,11 +19,6 @@ assert.equal(parasolOn(ps, 'clear', W(34, { foggy: true }), 14), false, 'fog');
 assert.equal(parasolOn(ps, 'clear', { liveData: { tempC: 32 } }, 13), true, 'no feels value: air temperature');
 assert.equal(parasolOn(ps, 'clear', W(NaN), 13), false);
 assert.equal(parasolOn(null, 'clear', W(35), 13), false);
-// 배선: 비 우산과 같은 메시, 앉은 시민은 안 씀, 양산 색
-const src = fs.readFileSync(new URL('../public/npc/npc-places.js', import.meta.url), 'utf8');
-assert.match(src, /ps = parasolOn\(K\.psol, w\)/);
-assert.match(src, /const sun = !rain && ps && !a\.sit && \(q >>> 3\) % 100 < PS\.p;/);
-assert.match(src, /col\.setHex\(sun \? PS\.c\[q % PS\.c\.length\] : K\.umb\[q % K\.umb\.length\]\)/);
 // 몫이 대략 p%인지 (해시 고르기)
 const hs = s => { let x = 2166136261; for (let i = 0; i < s.length; i++) x = Math.imul(x ^ s.charCodeAt(i), 16777619); return x >>> 0; };
 let n = 0; for (let i = 0; i < 4000; i++) if ((hs("c" + i) >>> 3) % 100 < ps.p) n++;
@@ -40,10 +35,11 @@ console.log('parasol-heat OK');
   const actors = Array.from({length:64}, (_,i) => ({_cid:'c'+i, x:2*i, y:0, z:0, yaw:0, p:0, _gy:0}));
   const getJ = async file => JSON.parse(fs.readFileSync(new URL('../public/'+file, import.meta.url)));
   let mode = 'rain';
-  const places = await create({getJ, THREE, scene:new THREE.Scene(), ar:{}, ok:()=>true, toX:x=>x, toZ:z=>z, wx:()=>mode});
+  const scene = new THREE.Scene();
+  const places = await create({getJ, THREE, scene, ar:{}, ok:()=>true, toX:x=>x, toZ:z=>z, wx:()=>mode});
   const slots = new Map();
-  const held = rain => {
-    places.props(actors,rain,0,slots);
+  const held = (rain, t=0) => {
+    places.props(actors,rain,t,slots);
     return actors.map(a=>!!a.soloCanopy);
   };
   try {
@@ -57,12 +53,52 @@ console.log('parasol-heat OK');
     actors[0]._gy = 0;
     mode = 'clear';
     globalThis.__game.weather = W(34);
+    // A change of weather takes time. Check the rendered canopy in the
+    // middle of a fold as well as the final set of owners on a hot day.
     const parasols = actors.map(a=>(hs(a._cid) >>> 3) % 100 < ps.p);
-    assert.deepEqual(held(false), parasols, 'parasol share');
-    const seated = parasols.indexOf(true);
-    assert.ok(seated >= 0);
+    const canvas = scene.children.find(m=>m.isInstancedMesh && m.morphTexture && m.instanceColor);
+    assert.ok(canvas, 'canopies missing from scene');
+    const tint = new THREE.Color();
+    const checkFabric = (holders, useParasol) => {
+      let n=0;
+      for (let i=0; i<actors.length; i++) {
+        if (!holders[i]) continue;
+        const palette = useParasol(i) ? ps.c : K.umb;
+        canvas.getColorAt(n++,tint);
+        assert.equal(tint.getHex(),palette[hs(actors[i]._cid)%palette.length], 'fabric on '+actors[i]._cid);
+      }
+      assert.equal(canvas.count,n);
+    };
+    const firstClear = held(false,.5);
+    assert.ok(firstClear.some((v,i)=>v && !parasols[i]), 'rain canopies must finish folding');
+    checkFabric(firstClear, i=>parasols[i]);
+    assert.deepEqual(held(false,2.5), parasols, 'parasol share');
+    checkFabric(parasols, ()=>true);
+    const ids = parasols.flatMap((v,i)=>v ? [i] : []);
+    assert.ok(ids.length>=3);
+    const [seated,seller,guest] = ids;
     actors[seated].sit = true;
-    assert.equal(held(false)[seated],false,'put away the parasol when seated');
+    actors[seller].stall = actors[guest].stall = actors[seller]._cid;
+    assert.equal(held(false,2.6)[seated],false,'put away the parasol when seated');
+    assert.deepEqual(held(false,4.7),parasols.map((v,i)=>v && i!==seated && i!==seller && i!==guest),
+      'both people at the stall keep their hands free in sunshine');
+    mode = 'rain';
+    globalThis.__game.weather = R(4);
+    const afterRain = held(true,5);
+    assert.equal(afterRain[seller],false,'vendor is under the awning');
+    assert.equal(afterRain[guest],true,'guest outside gets a rain umbrella');
+    checkFabric(afterRain, ()=>false);
+    mode = 'clear';
+    globalThis.__game.weather = W(34);
+    delete actors[seller].stall;
+    delete actors[guest].stall;
+    actors[seated].sit = false;
+    assert.deepEqual(held(false,7.5),parasols,'parasol ownership resumes on leaving the stall');
+    globalThis.__game.weather = W(22);
+    const cooling = held(false,8.1);
+    assert.deepEqual(cooling,parasols);
+    checkFabric(cooling, ()=>true);
+    assert.ok(held(false,10).every(v=>!v),'folded parasols are put away');
   } finally { places.dispose(); delete globalThis.__game; }
   // 눈사람 놀이: 눈 오는 중, 또는 실황으로 3 cm 넘게 쌓였을 때(눈 그친 맑은 날도)
 { const { snowPlay } = await import('../public/npc/npc-places.js');
