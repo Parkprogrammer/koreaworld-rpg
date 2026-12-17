@@ -99,7 +99,13 @@ assert.ok(mesh && mesh.geometry.attributes.position.count > 500, '라바콘, 순
 console.log(`[info] checkpoint chain c${zone.ch[0].e.c}, ${zone.lane + 1} lanes, ${zone.L | 0} m, cones ${zone.s0 | 0}..${zone.s3 | 0}`);
 // 3) 5분: 차가 서서 검사받고 지나감
 const S = a => a.edge.rw.o + a.motion[0];
-const [mx, mz] = (() => { const [e, s] = RWM.chainLoc(zone.ch, zone.s0 - 40); let i = 0; for (; i + 2 < e.cumLen.length && e.cumLen[i + 1] < s; i++); return [e.pts[i * 2], e.pts[i * 2 + 1]]; })();
+// The observer stands on the verge (half the road width + 4 m off the centre line), not on the carriageway: on the centre line a car in the
+//   inner lane stops for the person and the lane backs up before the cones (on the 2026-12-18 site only one car got checked that way).
+const [mx, mz] = (() => {
+  const [e, s] = RWM.chainLoc(zone.ch, zone.s0 - 40); let i = 0; for (; i + 2 < e.cumLen.length && e.cumLen[i + 1] < s; i++);
+  const dx = e.pts[i * 2 + 2] - e.pts[i * 2], dz = e.pts[i * 2 + 3] - e.pts[i * 2 + 1], d = Math.hypot(dx, dz) || 1, off = (e.w || 12) / 2 + 4;
+  return [e.pts[i * 2] - dz / d * off, e.pts[i * 2 + 1] + dx / d * off];
+})();
 st.pos.set(mx, 0, mz);
 const viol = [];
 let stopped = 0;
