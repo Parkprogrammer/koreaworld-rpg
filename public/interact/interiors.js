@@ -457,6 +457,15 @@ export function buildInterior(THREE, kind, name, menu, sk, opt = {}) {
   const fit = fitOut(kind, sk, name, opt.shop);
   const { oak, trim, accent, brass } = fit;
   const variant = opt.shop ? fit.layout : 0;
+  // Estimated fit-out from the public storefront name. It does not claim a surveyed interior.
+  const hairPlan = kind === 'hair' ? (/이발|바버|barber/i.test(name) ? 2 : variant === 2 ? (fit.seed & 4 ? 0 : 1) : variant) : -1;
+  if (hairPlan >= 0) {
+    ST[2] = hairPlan === 0 ? '#d6d0c6' : hairPlan === 1 ? fit.floor : '#765f4d';
+    ST[3] = hairPlan === 1 ? '#ece9e2' : hairPlan === 2 ? '#3d3732' : '#f3efe8';
+    ST[4] = hairPlan === 2 ? '#dfd3c2' : fit.plaster;
+    ST[5] = hairPlan === 2 ? '#4b382e' : accent;
+    ST[6] = hairPlan === 1 ? brass : '#c6a87c';
+  }
   if (kind === 'cafe' || kind === 'rest') {
     ST[4] = fit.plaster; ST[5] = accent; ST[6] = brass;
     if (kind === 'cafe') { ST[2] = fit.floor; ST[3] = variant === 1 ? fit.plaster : trim; }
@@ -495,6 +504,7 @@ export function buildInterior(THREE, kind, name, menu, sk, opt = {}) {
     ST[5]=service==='coin' ? ['#225677','#346660','#31517e'][variant] : accent;
   }
   const flowerLights = kind === 'flower' ? [] : null;
+  const hairLights = kind === 'hair' ? [] : null;
   const blooms = flowerLights ? [] : null;
   if (blooms) {
     ST[2] = [fit.floor, '#c7c2b5', '#d5c6ae'][variant];
@@ -838,24 +848,72 @@ export function buildInterior(THREE, kind, name, menu, sk, opt = {}) {
       rx.lights.push([x,H,z]);
     }
   } else if (kind === 'hair') {
-    // 미용실: 한쪽 벽 거울(밝은 판)과 미용 의자 4개, 안쪽 샴푸대, 입구 옆 카운터
-    for (let k = 0; k < 4; k++) {
-      const z = -2.8 + k * 1.6;
-      B(glow, -W / 2 + 0.06, 1.5, z, 0.02, 1.1, 0.8, '#dfe9f0'); B(boxes, -W / 2 + 0.35, 0.8, z, 0.5, 0.05, 1, '#e9e4dc');
-      cyl.push([-W / 2 + 1.2, 0.25, z, 0.25, 0.5, '#777'], [-W / 2 + 1.2, 0.55, z, 0.32, 0.12, '#1f1f1f']); B(boxes, -W / 2 + 1.45, 0.95, z, 0.1, 0.7, 0.55, '#1f1f1f');
-      seats.push([-W / 2 + 1.2, z, -Math.PI / 2, .61]); solid.push([-W / 2, z - 0.5, -W / 2 + 0.6, z + 0.5]);
+    // Illustrative Seoul salon plans. Storefront names choose the type, while coordinates vary unnamed salons.
+    const chair = (x, z, yaw, tone = '#292725') => {
+      cyl.push([x, .24, z, .23, .48, '#77736d'], [x, .55, z, .32, .12, tone]);
+      B(boxes, x + Math.sin(yaw) * .24, .89, z + Math.cos(yaw) * .24, .12, .68, .55, tone);
+      seats.push([x, z, yaw, .61]);
+    };
+    const trolley = (x, z) => { B(boxes, x, .45, z, .3, .86, .3, '#292929'); B(boxes, x, .9, z, .32, .025, .32, '#92908c'); };
+    const wash = x => { B(boxes, x, .45, -Dp / 2 + .5, .88, .9, .68, '#373533', 1); cyl.push([x, .94, -Dp / 2 + .38, .27, .12, '#f0eeea']); };
+    const bottles = (x, z, alongZ) => {
+      for (let q = 0; q < 10; q++) for (const y of [1.4, 1.82]) {
+        const p = -.9 + q * .2, col = `hsl(${(q * 31 + hairPlan * 47) % 360},35%,${48 + (q % 3) * 11}%)`;
+        cyl.push([x + (alongZ ? 0 : p), y, z + (alongZ ? p : 0), .038, .13, col]);
+      }
+    };
+    if (hairPlan === 0) {
+      // Compact neighborhood salon with a clear central aisle and wall stations.
+      for (let k = 0; k < 3; k++) {
+        const z = -2.35 + k * 1.85;
+        B(glow, -W / 2 + .055, 1.55, z, .025, 1.2, .92, '#dfe8eb');
+        B(boxes, -W / 2 + .34, .82, z, .52, .06, 1.02, '#e8e1d8');
+        chair(-W / 2 + 1.2, z, -Math.PI / 2); trolley(-W / 2 + 1.92, z + .52);
+        solid.push([-W / 2, z - .5, -W / 2 + .62, z + .5]);
+      }
+      for (const x of [1.25, 2.62]) wash(x);
+      B(boxes, W / 2 - .18, 1.42, -1.05, .28, .035, 2.3, '#d6cbbd');
+      B(boxes, W / 2 - .18, 1.84, -1.05, .28, .035, 2.3, '#d6cbbd'); bottles(W / 2 - .2, -1.05, true);
+      B(boxes, -W / 2 + .48, .22, Dp / 2 - 1.12, .72, .44, 1.45, oak, 1);
+      seats.push([-W / 2 + .56, Dp / 2 - 1.5, Math.PI / 2, .44], [-W / 2 + .56, Dp / 2 - .78, Math.PI / 2, .44]);
+      cyl.push([-W / 2 + 1.45, .22, Dp / 2 - 1.12, .27, .44, '#e9e4dc']);
+      B(boxes, -W / 2 + 1.45, .46, Dp / 2 - 1.12, .3, .02, .22, '#6d857b');
+      for (const z of [-1.7, .9]) { B(glow, -.3, H - .025, z, 2.8, .05, .22, '#fff0d4'); hairLights.push([-.3, H, z]); }
+    } else if (hairPlan === 1) {
+      // Open studio with a double-sided island and a rear color mixing bar.
+      B(boxes, 0, .82, -.7, .5, .09, 3.7, '#b8a486', 1);
+      for (const z of [-1.75, .35]) {
+        B(glow, 0, 1.58, z, .06, 1.28, 1.08, '#e4edf0');
+        for (const side of [-1, 1]) { chair(side * 1.03, z, side > 0 ? -Math.PI / 2 : Math.PI / 2, '#34302c'); trolley(side * 1.72, z + .5); }
+      }
+      for (const x of [-1.45, 1.45]) wash(x);
+      B(boxes, W / 2 - .18, 1.4, -.9, .3, .04, 2.5, '#cabda8');
+      B(boxes, W / 2 - .18, 1.82, -.9, .3, .04, 2.5, '#cabda8'); bottles(W / 2 - .2, -.9, true);
+      B(boxes, -W / 2 + .52, .225, Dp / 2 - 1.15, .76, .45, 1.5, '#72706a', 1);
+      seats.push([-W / 2 + .58, Dp / 2 - 1.52, Math.PI / 2, .45], [-W / 2 + .58, Dp / 2 - .8, Math.PI / 2, .45]);
+      for (const z of [-2.1, -.2, 1.7]) { B(glow, 0, H - .025, z, .3, .05, 2.8, '#fff4df'); hairLights.push([0, H, z]); }
+    } else {
+      // Warm barbershop plan selected only by an explicit barber or haircut cue.
+      for (let k = 0; k < 3; k++) {
+        const z = -2.25 + k * 2.05;
+        B(boxes, -W / 2 + .07, 1.55, z, .05, 1.35, 1.05, '#5d4433');
+        B(glow, -W / 2 + .105, 1.55, z, .018, 1.12, .84, '#d9e2e2');
+        B(boxes, -W / 2 + .38, .78, z, .58, .08, 1.05, '#9a754d');
+        chair(-W / 2 + 1.25, z, -Math.PI / 2, '#332a24'); trolley(-W / 2 + 1.95, z + .56);
+        solid.push([-W / 2, z - .55, -W / 2 + .68, z + .55]);
+      }
+      wash(1.3);
+      B(boxes, W / 2 - .22, 1.15, -1.25, .38, 2.2, 2.15, '#5a4738', 1);
+      for (const y of [.55, 1.15, 1.75]) B(boxes, W / 2 - .45, y, -1.25, .42, .04, 1.9, '#c49a68');
+      bottles(W / 2 - .47, -1.25, true);
+      B(boxes, -W / 2 + .48, .225, Dp / 2 - 1.15, .75, .45, 1.5, '#59483d', 1);
+      seats.push([-W / 2 + .55, Dp / 2 - 1.52, Math.PI / 2, .45], [-W / 2 + .55, Dp / 2 - .8, Math.PI / 2, .45]);
+      for (const z of [-2.1, .1, 2.25]) { B(glow, -.4, H - .025, z, 2.5, .05, .24, '#ffdca8'); hairLights.push([-.4, H, z]); }
     }
-    for (const x of [1.2, 2.6]) { B(boxes, x, 0.45, -Dp / 2 + 0.5, 0.9, 0.9, 0.7, '#3b3b3b', 1); cyl.push([x, 0.95, -Dp / 2 + 0.4, 0.25, 0.12, '#f5f5f5']); }
-    for (let i = 0; i < 3; i++) glow.push([-1 + i * 1.5, H - 0.3, -1, 0.3, 0.05, 0.3, '#fff2d9']);
-    B(boxes, W / 2 - 1.2, 0.55, Dp / 2 - 2, 1.6, 1.1, 0.6, c1, 1); counter.push(W / 2 - 1.2, Dp / 2 - 1.2); clerk(W / 2 - 1.2, Dp / 2 - 2.6, 0);
-    clerk(-W / 2 + 2, -1.2, 0);
-    // 의자 옆 이동식 수레(가위, 빗), 오른쪽 벽 제품 선반, 입구 쪽 기다리는 소파와 잡지 탁자, 거울 앞 드라이기
-    for (let k = 0; k < 4; k++) { const z = -2.8 + k * 1.6; B(boxes, -W / 2 + 1.9, 0.45, z + 0.55, 0.32, 0.9, 0.32, '#2b2b2b'); B(boxes, -W / 2 + 1.9, 0.91, z + 0.55, 0.3, 0.02, 0.3, '#888'); cyl.push([-W / 2 + 0.35, 0.86, z + 0.3, 0.04, 0.12, '#1f1f1f']); }
-    B(boxes, W / 2 - 0.2, 1.4, -1.2, 0.3, 0.03, 2.2, '#d8d0c4'); B(boxes, W / 2 - 0.2, 1.8, -1.2, 0.3, 0.03, 2.2, '#d8d0c4');
-    for (let q = 0; q < 11; q++) for (const y of [1.48, 1.88]) cyl.push([W / 2 - 0.22, y, -2.2 + q * 0.2, 0.04, 0.14, `hsl(${(q * 37) % 360},45%,${50 + (q % 3) * 12}%)`]);
-    B(boxes, -W / 2 + 0.5, 0.22, Dp / 2 - 1.2, 0.7, 0.44, 1.5, '#6d5a4b', 1); B(boxes, -W / 2 + 0.2, 0.65, Dp / 2 - 1.2, 0.12, 0.45, 1.5, '#5d4b3e');
-    seats.push([-W / 2 + 0.55, Dp / 2 - 1.6, Math.PI / 2, .44], [-W / 2 + 0.55, Dp / 2 - 0.8, Math.PI / 2, .44]);
-    cyl.push([-W / 2 + 1.5, 0.22, Dp / 2 - 1.2, 0.28, 0.44, '#e9e4dc']); B(boxes, -W / 2 + 1.5, 0.46, Dp / 2 - 1.2, 0.3, 0.02, 0.22, '#7c9a8e');
+    B(boxes, W / 2 - 1.18, .55, Dp / 2 - 1.95, 1.55, 1.1, .62, c1, 1);
+    counter.push(W / 2 - 1.18, Dp / 2 - 1.08);
+    clerk(W / 2 - 1.18, Dp / 2 - 2.65, 0);
+    clerk(hairPlan === 1 ? 2.3 : -W / 2 + 2.05, -1.1, 0);
   } else if (kind === 'bank') {
     // 은행: 왼쪽 ATM 코너 3대, 번호표 기계, 대기 의자, 안쪽 창구(유리 칸막이)
     for (let k = 0; k < 3; k++) { const z = 1.6 - k * 1.2; B(boxes, -W / 2 + 0.45, 0.85, z, 0.7, 1.7, 0.9, '#c9d1d9', 1); B(glow, -W / 2 + 0.81, 1.2, z, 0.02, 0.35, 0.45, '#7fb7ff'); B(boxes, -W / 2 + 0.85, 0.95, z, 0.15, 0.04, 0.5, '#555'); spots.push([-W / 2 + 1.3, z, 'atm', '🏧']); }
@@ -1669,7 +1727,7 @@ export function buildInterior(THREE, kind, name, menu, sk, opt = {}) {
   function bindRoom() {
     const U = SH.U;
     if (U.uSheet.value === atlas && U.uDay.value === daylight && U.uClear.value === clear && U.uPane.value.x === rain && U.room === g) return;
-    if (U.room !== g) floorLight(U.uFloor.value, W, Dp, solid, seats, rx?.lights || washLights || flowerLights || cone, fit.seed, pharmacy==='local' || (jackets && bookStyle!==1) || kind === 'cafe' || (pastry && variant===1) || (blooms && variant===0) || service==='tailor' || service==='cobbler');
+    if (U.room !== g) floorLight(U.uFloor.value, W, Dp, solid, seats, rx?.lights || washLights || flowerLights || hairLights || cone, fit.seed, pharmacy==='local' || (jackets && bookStyle!==1) || kind === 'cafe' || (pastry && variant===1) || (blooms && variant===0) || hairPlan===2 || service==='tailor' || service==='cobbler');
     U.room = g;
     U.uMoved.value = variant;
     U.uHS.value.set(W / 2, Dp / 2, H);
