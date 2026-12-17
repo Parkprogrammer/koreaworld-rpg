@@ -168,8 +168,10 @@ export function tCol(col, k, cv, slp, y, x, z, gi, gj, jA, jB, gc, r0 = .55, r1 
 // flip(i, j): 물가 칸은 quadFlip 규칙대로 (i,j)-(i+1,j+1) 대각선으로 자름 (sampleTri와 같은 삼각형)
 export function fillGridIdx(idx, w, h, flip) {
   for (let j = 0, p = 0; j < h; j++) for (let i = 0; i < w; i++, p += 6) {
-    const a = j * (w + 1) + i, c = a + w + 1;
-    if (flip && flip(i, j)) idx.set([a, c, c + 1, a, c + 1, a + 1], p); else idx.set([a, c, a + 1, a + 1, c, c + 1], p);
+    const a = j * (w + 1) + i, c = a + w + 1, diagonal = flip && flip(i, j);
+    idx[p] = a; idx[p + 1] = c;
+    idx[p + 2] = diagonal ? c + 1 : a + 1; idx[p + 3] = diagonal ? a : a + 1;
+    idx[p + 4] = diagonal ? c + 1 : c; idx[p + 5] = diagonal ? a + 1 : c + 1;
   }
 }
 const whOf = (CV, H, q) => CV[q] == 3 && H[q] < 5.8 ? Mn(H[q], 3.2) : H[q];
@@ -182,13 +184,14 @@ export function buildOvMesh(scene, ov, o = {}) {
   (o.hook || installTerrainDetail)(mat);
   const { nx, nz, x0, z0, cell, heights: H, cover: CV } = ov, pos = new Float32Array(nx * nz * 3), col = new Float32Array(nx * nz * 3), gc = [0, 0, 0];
   const yOf = o.kr ? q => (CV[q] === 3 ? -1.2 : H[q]) : q => whOf(CV, H, q), sY = o.kr ? q => H[q] : yOf, dY = o.kr ? 3.2 : 1.5;
+  const [r0, r1, rc] = o.kr ? [.35, 2.4, .56] : [];
   let bottom = Infinity, top = -Infinity;
   for (let j = 0, k = 0; j < nz; j++) for (let i = 0; i < nx; i++, k += 3) {
     const q = j * nx + i, y = yOf(q), x = x0 + i * cell, z = z0 + j * cell;
     pos[k] = x; pos[k + 1] = y - dY; pos[k + 2] = z;
     bottom = Mn(bottom, pos[k + 1]); top = Mx(top, pos[k + 1]);
     const sx = sY(j * nx + Mn(i + 1, nx - 1)) - sY(j * nx + Mx(i - 1, 0)), sz = sY(Mn(j + 1, nz - 1) * nx + i) - sY(Mx(j - 1, 0) * nx + i);
-    tCol(col, k, CV[q], Mh(sx, sz) / (2 * cell), y, x, z, i, j, .94, .12, gc, ...(o.kr ? [.35, 2.4, 1300, 500, .56] : []));
+    tCol(col, k, CV[q], Mh(sx, sz) / (2 * cell), y, x, z, i, j, .94, .12, gc, r0, r1, 1300, 500, rc);
   }
   const idx = new Uint32Array((nx - 1) * (nz - 1) * 6); fillGridIdx(idx, nx - 1, nz - 1, o.kr ? null : (i, j) => quadFlip(H, CV, j * nx + i, nx));
   if (o.mask) o.mask(idx);
@@ -428,8 +431,21 @@ function mergeWaterPk(a, b) {
   return { pos: new Float32Array(pos), idx: new Uint32Array(idx), bs: [cx, cy, cz, r2 ** .5] };
 }
 
-async function buildTerrainTileMesh(buf, imm, isSeoul = false, edgeY = null) {
-  const { tx, tz, cell, n, halo, heights: H, cover: CV, wf } = isSeoul ? dryHanBank(decodeTerrainTile(buf, 1)) : decodeTerrainTile(buf, 1);
+// The raw and decoded LRUs evict independently. Tag the matching pair without
+// keeping either alive, and invalidate the match when the river data changes.
+const tileSources = new WeakMap();
+export function decodeSurfaceTile(buf) {
+  const tile = dryHanBank(decodeTerrainTile(buf, 1)), source = { spine: HAN_RIVER_SPINE };
+  tileSources.set(buf, source);
+  tileSources.set(tile, source);
+  return tile;
+}
+export async function buildTerrainTileMesh(buf, imm, isSeoul = false, edgeY = null, cached) {
+  const source = isSeoul && tileSources.get(buf);
+  const reuse = source && source.spine === HAN_RIVER_SPINE && source === tileSources.get(cached);
+  const { tx, tz, cell, n, halo, heights, cover: CV, wf } = reuse ? cached : isSeoul ? dryHanBank(decodeTerrainTile(buf, 1)) : decodeTerrainTile(buf, 1);
+  // Lake beds and shores are adjusted for rendering only. Keep collision heights intact.
+  const H = reuse ? heights.slice() : heights;
   const stp = Mr(TERRAIN_TILE_SIZE / cell), bX = tx * TERRAIN_TILE_SIZE, bZ = tz * TERRAIN_TILE_SIZE, v3 = (stp + 1) ** 2 * 3;
   const lyg = isSeoul ? new Float32Array(n * n).fill(-1e9) : null;
   const lk = isSeoul ? extractSeoulLakes(H, CV, n, halo, stp, cell, bX, bZ, edgeY, lyg) : null;
@@ -456,11 +472,18 @@ async function buildTerrainTileMesh(buf, imm, isSeoul = false, edgeY = null) {
   // 땅 종류 경계(잔디,숲,맨땅,도시)가 10 m 칸 톱니로 보이지 않게 경계 꼭짓점 색만 이웃과 섞는다 (물은 제외)
   if (isSeoul) {
     const c0 = col.slice(), w = stp + 1;
+    const adjacent = [1, -1, n, -n];
+    const offsets = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]];
     for (let j = 0; j <= stp; j++) for (let i = 0; i <= stp; i++) {
       const q = (j + halo) * n + i + halo, cv = CV[q]; if (cv == 3) continue;
-      if (![1, -1, n, -n].some(o => CV[q + o] !== undefined && CV[q + o] != cv && CV[q + o] != 3)) continue;
+      let edge = false;
+      for (const o of adjacent) {
+        const next = CV[q + o];
+        if (next !== undefined && next != cv && next != 3) { edge = true; break; }
+      }
+      if (!edge) continue;
       const k = (j * w + i) * 3; let c = 2, r = c0[k] * 2, g = c0[k + 1] * 2, b = c0[k + 2] * 2;
-      for (const [a, e] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) {
+      for (const [a, e] of offsets) {
         const x = i + a, y = j + e; if (x < 0 || y < 0 || x > stp || y > stp || CV[q + e * n + a] == 3) continue;
         const m = (y * w + x) * 3; r += c0[m]; g += c0[m + 1]; b += c0[m + 2]; c++;
       }
@@ -1383,7 +1406,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
   function cacheTD(k, buf, force = false) {
     let d = !force && lruG(tDataC, k);
     if (d) { if (d._nk !== undefined) tDataN.set(d._nk, d); return d; }
-    d = dryHanBank(decodeTerrainTile(buf, 1)); const nk = d._nk = tKey(d.tx, d.tz);
+    d = decodeSurfaceTile(buf); const nk = d._nk = tKey(d.tx, d.tz);
     tDataC.set(k, d); tDataN.set(nk, d);
     if (lTx === d.tx && lTz === d.tz) lTile = d;
     if (tDataC.size > MAX_TD) for (const [ck, v] of tDataC) {
@@ -1665,7 +1688,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
   const runTJ = (it, i = false, tk = it.tk) => runJob(it.k, tk, i, tClr, async () => {
     const { k, tx, tz } = it, dr = await fetchTRaw(tx, tz, !i); if (!dr) return tClr(k, tk);
     if (!i && !tCur(k, tk)) return;
-    const b = await buildTerrainTileMesh(dr, i, tSet.has(k), seoulLakeY);
+    const b = await buildTerrainTileMesh(dr, i, tSet.has(k), seoulLakeY, tDataC.get(k));
     if (!i && (!tCur(k, tk) || (hasP && farUnp(tMid(tx), tMid(tz), lodCfg.evictR + 500)))) return tClr(k, tk);
     const p = { t: 1, k, tx, tz, b, i, tk, s: it.s ?? it.d ?? 0, y: upBytes(b) };
     i ? cmtTerr(p) : cmtQ.push(p);
