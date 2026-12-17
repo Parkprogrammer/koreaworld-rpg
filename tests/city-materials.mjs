@@ -49,6 +49,13 @@ const variance = values => { const m = mean(values); return mean(values.map(x =>
   assert.ok(wet(0, 1) - wet(1, 1) > .12);
   const walk = sh.road[1][1];
   assert.ok(walk.includes('if(isWalk>.5)rdPud*=') && walk.includes('walkHeight='));
+  assert.ok(walk.includes('float rdDrain=gtr*(.26+.08*mac)'));
+  assert.ok(walk.includes('S(.50,.70,mac+rdPud)'));
+  const roadPool = (macro, wheel, gutter) => smooth(.50, .70,
+    macro + wheel * .23 + gutter * (.26 + .08 * macro));
+  assert.equal(roadPool(.42, 0, 0), 0, 'the road crown keeps a textured rain film');
+  assert.ok(roadPool(.42, 1, 0) > .8, 'wheel depressions retain standing water');
+  assert.equal(roadPool(.42, 0, 1), 1, 'curb gutters retain standing water');
   assert.ok(sh.road[3][1].includes('dFdx(stHeight)'));
 }
 
@@ -61,6 +68,7 @@ const variance = values => { const m = mean(values); return mean(values.map(x =>
   assert.ok(film && paving >= .55 && paving < .82);
   const wet = Number(film[1]), pool = Number(film[2]);
   assert.ok(pool >= .25 && pool < wet && wet < paving);
+  assert.ok(wet >= .58, 'ordinary wet asphalt must not become a mirror');
   assert.ok(sh.ui.mats.glass.mt <= .05 && sh.ui.mats.glass.r >= .28);
   for (const [key, mask] of [['wall','wWm'], ['px','gPm'], ['shop','shG']]) {
     const value = (index) => Number(sh[key][index][1].match(new RegExp(',([.0-9]+)[^,]*,' + mask + '[)]'))?.[1]);

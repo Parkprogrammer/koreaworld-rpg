@@ -94,6 +94,23 @@ wall[3][1] = 'metalnessFactor=mix(metalnessFactor,mix(mix(wMt,.04,wWm),.08,wLod)
 shader.px[2][1] = 'roughnessFactor=mix(max(roughnessFactor,.31),mix(max(gSr,.4),.18+.18*gLod,gPm),gWm);';
 shader.px[3][1] = 'metalnessFactor=mix(metalnessFactor,mix(gSm,.04,gPm),gWm);';
 
+// Seoul roads are crowned toward their edges, so rain leaves a thin film on
+// most asphalt while deeper water survives in wheel depressions and beside
+// the curb. This is illustrative material behaviour, not surveyed drainage.
+const roadColor = shader.road[1];
+if (!roadColor[1].includes('float rdDrain=')) {
+  const oldTracks = 'rdPud=wt*.22+gtr*.18;';
+  if (!roadColor[1].includes(oldTracks)) throw Error('Unexpected road track puddles');
+  roadColor[1] = roadColor[1].replace(oldTracks,
+    'float rdDrain=gtr*(.26+.08*mac);rdPud=wt*.23+rdDrain;');
+}
+if (!roadColor[1].includes('S(.50,.70,mac+rdPud)')) {
+  const oldPools = 'rdPud=max(S(.45,.67,mac+rdPud)*uWet,rdSl*.45);';
+  if (!roadColor[1].includes(oldPools)) throw Error('Unexpected road pool threshold');
+  roadColor[1] = roadColor[1].replace(oldPools,
+    'rdPud=max(S(.50,.70,mac+rdPud)*uWet,rdSl*.45);');
+}
+
 // Only exposed asphalt collects smooth pools. Keep painted lines and pavers
 // textured, even when uWet reaches 1. Retain the snow and slush masks.
 shader.road[2][1] = `vec3 stPbr=vec3(0.);
@@ -101,8 +118,9 @@ shader.road[2][1] = `vec3 stPbr=vec3(0.);
 stPbr=(texelRoughness.rgb-.502)*(stNear*stRoad);
 #endif
 if(stRoad>.0)rdRough=clamp(rdRough+.17*stPbr.b-.19*stOil,.66,1.);
-float rdFilm=mix(.56,.32,rdPud);
-if(rdRough>=0.)roughnessFactor=mix(mix(rdRough,.82,stPaved),mix(.62,rdFilm,stRoad),uWet);
+float rdFilm=mix(.60,.35,rdPud);
+if(rdRough>=0.)roughnessFactor=mix(mix(rdRough,.82-.11*walkSeal,stPaved),mix(.64,rdFilm,stRoad),uWet);
+if(isWalk>.5)roughnessFactor+=uWet*(.07-.10*walkSeal-.12*rdPud);
 roughnessFactor=mix(mix(roughnessFactor,.44,rdSl),.55,rdSn);`;
 section(wall[2], 'finishRoughness', `
 roughnessFactor=mix(roughnessFactor,clamp(stRough,.50,.94),.84*stMix*(1.-wSp));`);
