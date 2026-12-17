@@ -462,6 +462,7 @@ export function buildInterior(THREE, kind, name, menu, sk, opt = {}) {
   const pcPlan = kind === 'pc' ? (/24|심야/.test(name) ? 2 : /e스포츠|게임/.test(name) ? 1 : variant) : -1;
   const karaPlan = kind === 'kara' ? (/코인|혼코노/.test(name) ? 1 : /단체|파티|노래바|노래빠|가요/.test(name) ? 2 : variant) : -1;
   const gymPlan = kind === 'gym' ? (/생활체육|동네헬스/.test(name) ? 0 : /필라테스|요가|스트레칭/.test(name) ? 1 : /크로스핏|역도|웨이트|파워/.test(name) ? 2 : variant) : -1;
+  const hospPlan = kind === 'hosp' ? (/치과/.test(name) ? 1 : /한의원|한방/.test(name) ? 2 : /대학병원|대학교병원|종합병원|의료원|응급/.test(name) ? 3 : 0) : -1;
   if (hairPlan >= 0) {
     ST[2] = hairPlan === 0 ? '#d6d0c6' : hairPlan === 1 ? fit.floor : '#765f4d';
     ST[3] = hairPlan === 1 ? '#ece9e2' : hairPlan === 2 ? '#3d3732' : '#f3efe8';
@@ -489,6 +490,13 @@ export function buildInterior(THREE, kind, name, menu, sk, opt = {}) {
     ST[4] = ['#3a3e43','#e7e1d7','#34373c'][gymPlan];
     ST[5] = ['#b9443f','#557a70','#b66c35'][gymPlan];
     ST[6] = ['#d2a52c','#b88f65','#7fb3bd'][gymPlan];
+  }
+  if (hospPlan >= 0) {
+    ST[2] = ['#d9e2df','#dbe4e8','#c9bba7','#cfd9de'][hospPlan];
+    ST[3] = ['#fbfbf8','#f6f8f8','#eee7dc','#f3f6f7'][hospPlan];
+    ST[4] = ['#f1f5f2','#edf3f5','#e9dfd1','#e8eef1'][hospPlan];
+    ST[5] = ['#397a71','#4a7890','#755d47','#356a83'][hospPlan];
+    ST[6] = ['#b9ded7','#b9d8e3','#c9aa78','#a8d6df'][hospPlan];
   }
   if (kind === 'cafe' || kind === 'rest') {
     ST[4] = fit.plaster; ST[5] = accent; ST[6] = brass;
@@ -532,6 +540,7 @@ export function buildInterior(THREE, kind, name, menu, sk, opt = {}) {
   const pcLights = kind === 'pc' ? [] : null;
   const karaLights = kind === 'kara' ? [] : null;
   const gymLights = kind === 'gym' ? [] : null;
+  const hospLights = kind === 'hosp' ? [] : null;
   const blooms = flowerLights ? [] : null;
   if (blooms) {
     ST[2] = [fit.floor, '#c7c2b5', '#d5c6ae'][variant];
@@ -1005,20 +1014,103 @@ export function buildInterior(THREE, kind, name, menu, sk, opt = {}) {
     B(boxes, W / 2 - 0.2, 0.9, 1.4, 0.25, 1.8, 0.9, '#d0d6dc', 1); for (let r = 0; r < 4; r++) for (let q = 0; q < 4; q++) B(boxes, W / 2 - 0.34, 0.5 + r * 0.38, 1.07 + q * 0.22, 0.02, 0.28, 0.18, `hsl(${(q * 70 + r * 40) % 360},55%,62%)`);
     for (const [x, z] of [[W / 2 - 0.5, -Dp / 2 + 2.4], [-W / 2 + 1.4, Dp / 2 - 0.5]]) { cyl.push([x, 0.25, z, 0.25, 0.5, '#d9d9d9'], [x, 0.95, z, 0.35, 0.9, '#3f7d3a']); solid.push([x - 0.3, z - 0.3, x + 0.3, z + 0.3]); }
   } else if (kind === 'hosp') {
-    // 병원 로비: 접수대, 대기 의자, 대기 번호 화면, 화분
-    B(boxes, 0, 0.55, -Dp / 2 + 1.6, 4, 1.1, 0.7, c1, 1); B(boxes, 0, 1.13, -Dp / 2 + 1.6, 4.1, 0.05, 0.8, '#fff'); clerk(-0.8, -Dp / 2 + 0.9, 0); clerk(0.8, -Dp / 2 + 0.9, 0);
-    B(glow, 0, 2.3, -Dp / 2 + 0.08, 2.6, 0.5, 0.02, c1);
-    rowSeats(-1.5, 0.8, 6, Math.PI, '#7aa7a1'); rowSeats(-1.5, 2.2, 6, Math.PI, '#7aa7a1');
-    B(boxes, W / 2 - 0.1, 1.9, 0, 0.1, 0.7, 1.2, '#111'); B(glow, W / 2 - 0.16, 1.9, 0, 0.01, 0.6, 1.1, '#9bd3ff');
-    cyl.push([-W / 2 + 0.6, 0.3, -Dp / 2 + 0.6, 0.3, 0.6, '#d9d9d9'], [-W / 2 + 0.6, 1, -Dp / 2 + 0.6, 0.45, 0.9, '#3f7d3a']);
-    for (let i = -1; i <= 1; i++) B(glow, i * 2.5, H - 0.02, 0, 0.3, 0.04, Dp - 2, '#ffffff');
-    counter.push(0, -Dp / 2 + 2.5);
-    // 왼쪽 벽 진료실 문 둘(문패 빛), 오른쪽 혈압계, 입구 옆 정수기와 손 소독제, 잡지 꽂이
-    for (const z of [-1.4, 1.0]) { B(boxes, -W / 2 + 0.07, 1.05, z, 0.04, 2.1, 0.95, '#c9b89f'); B(boxes, -W / 2 + 0.1, 1.05, z + 0.35, 0.03, 0.05, 0.12, '#8a8a8a'); B(glow, -W / 2 + 0.1, 2.25, z, 0.01, 0.16, 0.5, '#e6fffa'); }
-    B(boxes, W / 2 - 0.35, 0.55, -2.4, 0.5, 1.1, 0.55, '#e9ecef', 1); B(glow, W / 2 - 0.61, 0.95, -2.4, 0.01, 0.18, 0.28, '#7fd1ff'); cyl.push([W / 2 - 0.6, 0.75, -2.25, 0.07, 0.12, '#3b5b8c']);
-    B(boxes, W / 2 - 0.3, 0.6, Dp / 2 - 1.2, 0.36, 1.2, 0.36, '#f0f0f0', 1); B(glow, W / 2 - 0.47, 1.0, Dp / 2 - 1.2, 0.01, 0.06, 0.1, '#4dabf7');
-    cyl.push([-W / 2 + 1.6, 0.55, Dp / 2 - 0.9, 0.03, 1.1, '#999'], [-W / 2 + 1.6, 1.12, Dp / 2 - 0.9, 0.06, 0.14, '#e9f5ff']);
-    B(boxes, -W / 2 + 0.2, 0.75, Dp / 2 - 2.2, 0.25, 1.5, 0.8, '#b08b62', 1); for (let r = 0; r < 3; r++) for (let q = 0; q < 3; q++) B(boxes, -W / 2 + 0.34, 0.4 + r * 0.45, Dp / 2 - 2.45 + q * 0.25, 0.02, 0.3, 0.2, `hsl(${(q * 90 + r * 50) % 360},50%,60%)`);
+    // Illustrative outpatient interiors inferred only from the public-facing specialty name.
+    // They do not claim a surveyed floor plan. A 1.2 m entrance route stays open in every plan.
+    const steel='#aab4b8', vinyl='#dce6e6', screen='#8fd4e8';
+    const ceiling=(warm=false) => {
+      for(const x of [-2.5,0,2.5]) for(const z of [-2.6,.1,2.8]) {
+        B(boxes,x,H-.06,z,1.55,.12,.28,'#e7eceb');
+        B(glow,x,H-.125,z,1.42,.025,.2,warm?'#ffe8c5':'#edf9ff');
+        hospLights.push([x,H-.15,z]);
+      }
+    };
+    const reception=(x,z,w,side=0) => {
+      B(boxes,x,.56,z,w,1.12,.64,c1,1);
+      B(boxes,x,1.145,z,w+.1,.05,.74,'#f7faf9');
+      const mx=x+(side||-.22)*w*.24;
+      B(boxes,mx,1.34,z-.12,.08,.32,.38,'#26333a');
+      B(glow,mx,1.36,z-.315,.3,.2,.01,screen);
+      clerk(x,z-.72,0);
+      counter.push(x,z+.78);
+    };
+    const kiosk=(x,z) => {
+      B(boxes,x,.61,z,.42,1.22,.4,'#e8edef',1);
+      B(glow,x,1.02,z+.205,.29,.28,.01,screen);
+      spots.push([x,z+.62,'ticket','🎫']);
+    };
+    const clinicDoor=(z,col='#c9b89f') => {
+      B(boxes,-W/2+.065,1.05,z,.035,2.1,1.02,col);
+      B(boxes,-W/2+.09,1.08,z+.38,.025,.055,.13,steel);
+      B(glow,-W/2+.105,2.27,z,.01,.16,.56,'#e5faf6');
+    };
+    const water=(x,z) => {
+      B(boxes,x,.62,z,.38,1.24,.4,'#edf2f2',1);
+      B(glow,x+(x<0?.205:-.205),1.03,z,.01,.07,.12,'#5aaee0');
+    };
+    if(hospPlan===0) {
+      // Neighbourhood clinic: rear reception, two compact waiting banks and a vitals corner.
+      reception(0,-3.18,4.15);
+      rowSeats(-3.45,1.42,4,Math.PI,'#739b94');
+      rowSeats(1.65,1.42,4,Math.PI,'#739b94');
+      for(const z of [-1.45,.65]) clinicDoor(z);
+      B(boxes,W/2-.34,.56,-1.75,.52,1.12,.58,'#e7ecee',1);
+      B(glow,W/2-.615,.95,-1.75,.01,.2,.29,screen);
+      cyl.push([W/2-.6,.75,-1.58,.07,.13,'#3d5870']);
+      kiosk(2.5,3.02); water(-3.85,3.02); ceiling(false);
+    } else if(hospPlan===1) {
+      // Dental clinic: reception and waiting stay in front, two treatment chairs sit behind a glazed divider.
+      reception(-2.65,2.35,2.5,1);
+      rowSeats(1.45,2.35,5,Math.PI,'#779cad');
+      B(boxes,-2.55,1.6,-.18,3.9,3.2,.1,wall,1);
+      B(boxes,2.55,1.6,-.18,3.9,3.2,.1,wall,1);
+      for(const x of [-2.15,2.15]) {
+        B(boxes,x,.52,-2.3,.72,.16,1.75,'#94b6bd',1);
+        B(boxes,x,.82,-3.0,.72,.54,.42,'#a8c7cc');
+        B(boxes,x,.24,-2.3,.34,.5,.8,steel);
+        B(boxes,x,.12,-1.55,.72,.12,.28,'#c4cdd0');
+        B(boxes,x+(x<0?.55:-.55),1.72,-2.48,.07,1.55,.07,steel);
+        B(boxes,x,2.16,-2.48,1.12,.06,.06,steel);
+        cyl.push([x,2.03,-2.48,.23,.08,'#f4f4ef']);
+      }
+      B(boxes,W/2-.26,1.05,-2.35,.46,2.1,2.55,'#d6e0e2',1);
+      for(const y of [.48,1.02,1.56]) B(boxes,W/2-.51,y,-2.35,.48,.04,2.3,steel);
+      kiosk(-.9,2.7); water(-3.9,.85); ceiling(false);
+    } else if(hospPlan===2) {
+      // Korean medicine clinic: warm waiting area, curtained treatment beds and a shallow herb cabinet.
+      reception(2.75,2.35,2.35,-1);
+      rowSeats(-3.55,2.2,5,Math.PI,'#8b765f');
+      for(const x of [-2.7,0,2.7]) {
+        B(boxes,x,.48,-2.35,.92,.18,1.86,'#d7c6aa',1);
+        B(boxes,x,.68,-3.05,.84,.24,.42,'#b99168');
+        for(const s of [-1,1]) B(boxes,x+s*.66,1.48,-2.35,.045,2.9,2.35,trim);
+        B(boxes,x,2.83,-2.35,1.36,.05,2.35,trim);
+        B(glow,x+(x===2.7?-.68:.68),1.55,-2.35,.018,2.3,2.2,x===0?'#dbc6ad':'#ead8bd');
+      }
+      B(boxes,W/2-.22,1.18,-.15,.4,2.36,2.45,'#765f48',1);
+      for(let r=0;r<5;r++) for(let q=0;q<3;q++) B(boxes,W/2-.45,.42+r*.39,-.9+q*.72,.43,.31,.58,(r+q)%2?'#b99769':'#ccb184');
+      kiosk(-1.15,2.8); water(-3.9,.65); ceiling(true);
+    } else {
+      // General hospital outpatient and emergency lobby: triage desk, wheelchair bay and a clear stretcher route.
+      reception(-2.7,-2.65,2.65,1);
+      rowSeats(1.4,1.65,5,Math.PI,'#668a9a');
+      rowSeats(1.4,.55,5,Math.PI,'#668a9a');
+      for(let i=0;i<2;i++) {
+        const z=1.4-i*1.25;
+        cyl.push([-3.55,.38,z,.28,.06,'#28363d'],[-3.55,.78,z,.25,.06,'#28363d']);
+        B(boxes,-3.55,.54,z,.54,.08,.55,steel,1);
+        B(boxes,-3.88,.82,z,.06,.62,.56,steel);
+      }
+      B(boxes,2.6,.48,-2.4,.74,.14,1.95,vinyl,1);
+      B(boxes,2.6,.76,-3.2,.72,.46,.34,'#b6cbd1');
+      for(const s of [-1,1]) cyl.push([2.6+s*.29,.18,-2.4,.14,.08,'#30383c']);
+      for(const x of [-1.05,1.05]) {
+        B(boxes,x,1.15,-Dp/2+.07,1.9,2.3,.04,'#b8d2db');
+        B(glow,x,1.15,-Dp/2+.045,1.72,2.12,.012,'#d9eef2');
+      }
+      B(glow,0,2.52,-Dp/2+.02,1.1,.3,.01,'#d25755');
+      kiosk(-1.05,2.85); water(-3.9,3.05); ceiling(false);
+    }
+    cyl.push([-W/2+1.55,.55,Dp/2-.85,.032,1.1,steel],[-W/2+1.55,1.14,Dp/2-.85,.07,.16,'#edf8ff']);
   } else if (kind === 'gym') {
     // Illustrative layouts inferred from a public-facing category or storefront name, not surveyed interiors.
     // The entrance aisle stays open in every plan and equipment keeps its real working side clear.
@@ -1929,14 +2021,14 @@ export function buildInterior(THREE, kind, name, menu, sk, opt = {}) {
   const SH = shared(THREE), g = new THREE.Group();
   const layout = kind === 'cafe' ? 'cafe' : kind === 'rest' ? (sk === 'meat' ? 'grill' : 'bap') : '';
   const mat = SH.mat;
-  const TL = { book: bookStyle===1 ? [.6,.6] : [1.2,.18], laundry: service==='tailor' || service==='cobbler' ? [1.2,.18] : [.52,.52], flower: variant===0 ? [1.2,.18] : [.55,.55], bakery: variant===1 ? [1.2,.18] : [.6,.6], conv: [0.6, 0.6], pharm: pharmacy==='local' ? [1.2,.18] : [.6,.6], hosp: [0.6, 0.6], bank: [0.8, 0.8], hair: [0.6, 0.6], pc: [.52,.52], kara: [.52,.52], gym: gymPlan===1 ? [1.2,.18] : [.8,.8], rest: [0.5, 0.5], cafe: [1.2, 0.18] }[kind] || [0, 0];
+  const TL = { book: bookStyle===1 ? [.6,.6] : [1.2,.18], laundry: service==='tailor' || service==='cobbler' ? [1.2,.18] : [.52,.52], flower: variant===0 ? [1.2,.18] : [.55,.55], bakery: variant===1 ? [1.2,.18] : [.6,.6], conv: [0.6, 0.6], pharm: pharmacy==='local' ? [1.2,.18] : [.6,.6], hosp: hospPlan===2 ? [1.2,.18] : [.6,.6], bank: [0.8, 0.8], hair: [0.6, 0.6], pc: [.52,.52], kara: [.52,.52], gym: gymPlan===1 ? [1.2,.18] : [.8,.8], rest: [0.5, 0.5], cafe: [1.2, 0.18] }[kind] || [0, 0];
   // Every room draws with the same program. Only the visible room binds its
   // atlas. A delayed texture from a previous shop cannot tint the next one.
   let atlas = null, daylight = -1, clear = 1, rain = 0;
   function bindRoom() {
     const U = SH.U;
     if (U.uSheet.value === atlas && U.uDay.value === daylight && U.uClear.value === clear && U.uPane.value.x === rain && U.room === g) return;
-    if (U.room !== g) floorLight(U.uFloor.value, W, Dp, solid, seats, rx?.lights || washLights || flowerLights || hairLights || pcLights || karaLights || gymLights || cone, fit.seed, pharmacy==='local' || (jackets && bookStyle!==1) || kind === 'cafe' || (pastry && variant===1) || (blooms && variant===0) || hairPlan===2 || gymPlan===1 || service==='tailor' || service==='cobbler');
+    if (U.room !== g) floorLight(U.uFloor.value, W, Dp, solid, seats, rx?.lights || washLights || flowerLights || hairLights || pcLights || karaLights || gymLights || hospLights || cone, fit.seed, pharmacy==='local' || (jackets && bookStyle!==1) || kind === 'cafe' || (pastry && variant===1) || (blooms && variant===0) || hairPlan===2 || gymPlan===1 || hospPlan===2 || service==='tailor' || service==='cobbler');
     U.room = g;
     U.uMoved.value = variant;
     U.uHS.value.set(W / 2, Dp / 2, H);
