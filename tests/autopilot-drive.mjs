@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as THREE from 'three';
-import { followingBrake, steeringLimit, turnClearance } from '../public/traffic-ext/autopilot.js';
+import { createAutopilot, followingBrake, steeringLimit, turnClearance } from '../public/traffic-ext/autopilot.js';
 import { signalPhaseState, signalFlash, SIGNAL_FLAG, SIGNAL_VEH, createTrafficManager } from '../src/traffic/index.js';
 import { setTrafficMeta } from '../src/props/streetlights.js';
 import { loadTrafficPack as loadFleetTrafficPack } from '../src/fleet/models.js';
@@ -318,6 +318,27 @@ try {
     if (traffic.autopiloting) traffic.autopilot(false);
     const r = { name, route: Math.round(route), reach: AP.reach, km: +(dist / 1000).toFixed(2), arrived, sec: Math.round(t), kmh: +(dist / Math.max(1, t) * 3.6).toFixed(1), stoppedSec: Math.round(stopped), offPct: +(100 * off / Math.max(1, n)).toFixed(1), laneDevAvg: +(latSum / Math.max(1, n)).toFixed(2), maxLatAcc: +maxLatAcc.toFixed(1), hardBrakesPerKm: +(hard / 30 / Math.max(0.1, dist / 1000)).toFixed(2), reds, crosses, hits: ovl, alley: Math.round(alT), busLane: Math.round(busT), tail: [AP.tail, AP.tN, +(AP.gd || 0).toFixed(0)], goalM: +Math.hypot(car.pos.x - gx, car.pos.z - gz).toFixed(1), piers: piers.length, pierHits: sHits, errs, hb, why: Object.fromEntries(Object.entries(why).map(([a, b]) => [a, Math.round(b)])) };
     rows.push(r);
+    if (mode === 'out') {
+      // 신촌오거리 동쪽 방향. 정차한 구급차 뒤에서 4초 기다리면
+      // 정지 차량 우회만 중앙 버스전용차로로 들어가 차체가 걸쳤다.
+      const c = { id: car.id, pos: new THREE.Vector3(-3660.286, 0, 1255.717), yaw: 4.369, speed: 0 };
+      const fx = -Math.sin(c.yaw), fz = -Math.cos(c.yaw), amb = FleetSpecs.ambulance;
+      const front = { kind: 0, x: c.pos.x + fx * 7, z: c.pos.z + fz * 7, y: 0,
+        ref: { sig: 3, len: amb.length, wid: amb.width, motion: [0, 0, 0, 0, 0, 0, 0, fx, fz] } };
+      const right = { ...front, x: c.pos.x - fz * 3.6, z: c.pos.z + fx * 3.6 };
+      let occupied = true;
+      const probe = createAutopilot({ ...traffic.apm.X, st: { mode: 'drive', car: c },
+        sig: () => 0, hit: () => false, obs(x, z, r, add) { add(front); if (occupied) add(right); } });
+      await new Promise(setImmediate);
+      assert.ok(probe.set(true, gx, gz));
+      const state = probe.AP, road = state.path[0];
+      assert.ok((probe.busOf(road) & 1) && probe.X.laneCount(road) === 3 && state.lane === 1, '신촌 일반차로');
+      for (let i = 0; i < 121; i++) probe.update(1 / 30);
+      assert.equal(state.lane, 1, '오른쪽이 막히면 중앙 버스차로에 들어가지 않고 대기');
+      occupied = false;
+      probe.update(1 / 30);
+      assert.equal(state.ov?.l, 2, '정차 구급차 옆 일반차로로 우회');
+    }
     console.log('[autopilot-drive]', JSON.stringify(r));
   }
   traffic.dispose();

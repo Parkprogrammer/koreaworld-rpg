@@ -787,6 +787,126 @@ try {
       assert.ok(suv.active && suv.edge===through && suv.motion[0]>16);
       assert.ok(gap>=0 && off===0 && step<.7 && yaw<.09);
     }
+
+    // A right turn at Konkuk University. Test both orders of arrival.
+    // The held case starts at the poses seen in traffic-drive (frame 600).
+    // A fixed pause isolates the effect of the blocked exit from other lanes.
+    for (const held of [false,true]) {
+      const e=road(8194,2884,8172,2941), exit=road(8172,2941,8156,2934);
+      st.pos.set(8190,0,2959);
+      loadSpot(st.pos.x,st.pos.z);
+      traffic.onTeleport(st.pos);
+      for (const q of traffic.agents) { q.active=false; q.spT=Infinity; }
+      const onLane=(s,v,lo)=>[s,v,0,5,8194+e.dx0*s-e.dz0*lo,0,2884+e.dz0*s+e.dx0*lo,e.dx0,e.dz0];
+      const bus=place('greenBus',4,e,exit,3,5.46875,2,held ?
+        [57.748,0,0,5,8169.266,0,2932.411,-.746,.666] : onLane(49,5,5.46875));
+      const car=place('sedan',8,e,exit,2,1.90625,2,onLane(held?41.546:48,held?7.241:7,1.90625));
+      for(const q of [bus,car]){
+        q.shiftE=q._wr=null;
+        q.stuckT=q.rtW=0;
+        face(q);
+      }
+      bus.bx=e.el; bus.bt=held?311.8337:315;
+      if(!held){car.bx=e.el;car.bt=315.5;}
+      const na=bus.spawnN, nb=car.spawnN;
+      let gap=Infinity,step=0,off=0,first=null,passed=0;
+      for(let k=0;k<270 && passed!==3;k++){
+        const m=bus.motion,n=car.motion,x=m[4],z=m[6],u=n[4],v=n[6];
+        traffic.setSimTime(320+(k+1)/30);
+        traffic.update(1/30,st.pos,null);
+        if(held && !k) { m[1]=0; m[2]=1.75; }
+        step=Math.max(step,Math.hypot(m[4]-x,m[6]-z),Math.hypot(n[4]-u,n[6]-v));
+        gap=Math.min(gap,bodyGap(bus,car));
+        off+=outsideCorners(bus)+outsideCorners(car);
+        if(bus.edge===exit && m[0]>=4){first??=bus;passed|=1;}
+        if(car.edge===exit && n[0]>=4){first??=car;passed|=2;}
+      }
+      console.log('Konkuk bus tail',{held,gap,step,off,passed,first:first?.kind});
+      assert.ok(passed===3 && first===(held?bus:car) && bus.active && car.active &&
+        bus.spawnN===na && car.spawnN===nb, 'both vehicles must clear in order without recycling');
+      assert.ok(gap>.1 && step<.8 && !off, 'the turning bus must clear the adjacent lane');
+    }
+
+    // Red light queues. Replay the first two from traffic-drive. In the
+    // third, a truck is already indicating to join a queue in the other lane.
+    // Keep the observer off the approach and check both bodies through release.
+    for (const [name,path,turn,start,cars] of [
+      ['노원',[7140,-9854,7252,-9887],2,450,[
+        ['taxi',5,0,93.4,6.351],['sedan_l',0,1,75.899,9.09]]],
+      ['마곡나루 남행',[-13211,-309,-13225,-189],1,570,[
+        ['suv_mid',2,1,95.407,7.038],['taxi',1,0,76.303,9.877]]],
+      ['마곡나루 북행',[-13225,-189,-13211,-309],1,577.5,[
+        ['sedan',6,0,77.4,0,1.94],['truck',1,1,61.4,8,5.81,1.2],
+        ['taxi',0,0,84.589,0,2.02],['suv',2,0,91.002,0,2.534],
+        ['taxi',6,0,97.419,0,2.28],['taxi',3,0,103.968,0,2.28]]],
+    ]) {
+      st.pos.set(path[2]+18,0,path[3]+18);
+      loadSpot(st.pos.x,st.pos.z);
+      traffic.onTeleport(st.pos);
+      for (const q of traffic.agents) { q.active=false; q.spT=Infinity; }
+      const e=road(...path), tx=e.dx0, tz=e.dz0;
+      const exit=traffic.graph.nodes[e.v][3].map(i=>edges[i]).find(q=>turnOf(e,q)===turn);
+      assert.ok(exit);
+      const [a,b]=cars.map(([kind,slot,lane,s,v,lo=e.w*(.125+.25*lane),indicator=0])=>{
+        const q=place(kind,slot,e,exit,lane,lo,turn,
+          [s,v,0,5,path[0]+tx*s-tz*lo,0,path[1]+tz*s+tx*lo,tx,tz]);
+        face(q);
+        q.sigT=indicator;
+        q.shiftE=q._wr=null;
+        q.stuckT=0;
+        return q;
+      });
+      const na=a.spawnN, nb=b.spawnN;
+      let held=0,drift=0,gap=Infinity;
+      for(let k=1;k<=1200 && (a.edge===e || b.edge===e);k++){
+        const m=a.motion,x=m[4],z=m[6],v=m[1];
+        const n=b.motion,bx=n[4],bz=n[6],bv=n[1];
+        traffic.setSimTime(start+k/30);
+        traffic.update(1/30,st.pos,null);
+        if (!m[1] && !n[1] && a.edge===e && b.edge===e) held++;
+        if (!v && !m[1]) drift+=Math.hypot(m[4]-x,m[6]-z);
+        if (!bv && !n[1]) drift+=Math.hypot(n[4]-bx,n[6]-bz);
+        gap=Math.min(gap,bodyGap(a,b));
+      }
+      console.log(name,'red light merge',{held,drift,gap});
+      assert.ok(held>=30, `${name} never queued together`);
+      assert.ok(drift<.001, `${name} drifted ${drift} m while stopped`);
+      assert.ok(gap>1, `${name} queued or restarting clearance ${gap} m`);
+      assert.ok(a.active && b.active && a.edge===exit && b.edge===exit &&
+        a.spawnN===na && b.spawnN===nb, `${name} queue did not clear on green`);
+    }
+
+    // The taxi reaches a small bend between two kerb probes, picks up the
+    // waiting pedestrian and pulls out. Check the full body including yaw.
+    {
+      st.pos.set(-2231.1,0,9461.5);
+      loadSpot(st.pos.x,st.pos.z);
+      traffic.onTeleport(st.pos);
+      for (const q of traffic.agents) { q.active=false; q.spT=Infinity; }
+      const e=road(-2176,9378,-1910,8980);
+      const taxi=place('taxi',9,e,null,2,3.41,0,
+        [156.2189,6.4228,0,1,-2086.81645,0,9249.9035,.560684,-.82803]);
+      face(taxi);
+      const person={x:-2076.1,y:0,z:9241.5,isCrowd:true};
+      const people={active:[],crowd:[person]};
+      taxi.hl={a:person,s:169.4314,t:0};
+      taxi.shiftE=null;
+      let off=0,stopped=0;
+      for(let k=1;k<=300 && taxi.motion[0]<180;k++){
+        traffic.setSimTime((121+k)/30);
+        traffic.update(1/30,st.pos,null,people);
+        if (person.st && person.wt>0) {
+          const dx=person.st.x-person.x, dz=person.st.z-person.z;
+          const s=Math.min(1,1.4/30/Math.hypot(dx,dz));
+          person.x+=s*dx; person.z+=s*dz; person.wt-=1/30;
+        }
+        off+=outsideCorners(taxi,.5)+outsideCorners(rendered(taxi),.5);
+        if (!taxi.motion[1]) stopped++;
+      }
+      console.log('SNU pickup',{off,stopped,end:taxi.motion[0]});
+      assert.ok(person.ab && stopped && taxi.active && taxi.edge===e && taxi.motion[0]>=180);
+      assert.equal(off,0);
+    }
   }
 } finally {
   globalThis.fetch = origFetch;

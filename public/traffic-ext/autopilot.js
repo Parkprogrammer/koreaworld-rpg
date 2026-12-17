@@ -187,6 +187,8 @@ export function createAutopilot(X) {
     if (b & 2 && l === n - 1 && !turnR && busRush() && n > (b & 1 ? 2 : 1)) l = n - 2;
     return l;
   }
+  // 정차한 차를 비켜 갈 때도 일반 차로 변경과 같은 너비와 버스전용 제한을 지킨다.
+  const canPass = (e, l) => fitLane(e, l) === l && busFit(e, l, false) === l;
   function wantLane(i) { const t = turnAt(i), n = X.laneCount(E(i)), w = wantLane0(i); return fitLane(E(i), busFit(E(i), w, w === n - 1 && (t === 2 || AP.dest && i >= AP.path.length - 2 || (E(i + 1) && E(i + 1).L - OFF(i + 1) < 70 && turnAt(i + 1) === 2)) && E(i).L - (i === AP.k ? AP.s : OFF(i)) < 60)); }
   function wantLane0(i) {
     const e = E(i), n = X.laneCount(e), t = turnAt(i);
@@ -784,7 +786,7 @@ export function createAutopilot(X) {
         if (lo < 0 && need > 0 && need <= room) AP.nud = [need, AP.s + lead[0] + len + 12];
       }
       if (AP.lvT > 4 && !AP.ov && nL > 1) {
-        for (const l of [AP.lane - 1, AP.lane + 1]) if (l >= 0 && l < nL && mobil(LO(e, l, wid(), AP.s) - AP.lat, c.pos.x, c.pos.z, fx, fz, spd, sp, lim(e), true)) { AP.ov = { l, s: AP.s }; AP.lane = l; break; }
+        for (const l of [AP.lane - 1, AP.lane + 1]) if (l >= 0 && l < nL && canPass(e, l) && mobil(LO(e, l, wid(), AP.s) - AP.lat, c.pos.x, c.pos.z, fx, fz, spd, sp, lim(e), true)) { AP.ov = { l, s: AP.s }; AP.lane = l; break; }
       }
       // 서로 기다림: 앞차가 나 때문에(내 차를 보고) 서 있고 나도 그 차 때문에 4초 넘게 서 있으면 내가 뒤로 조금 물러나 길을 내준다.
       if (o.kind === 0 && o.ref._who === 3 && om[1] < 0.3 && spd < 0.3 && !AP.rv) { if ((AP.mwT = (AP.mwT || 0) + dt) > 4) { AP.mwT = 0; AP.rv = { x: c.pos.x, z: c.pos.z, t: 0 }; } } else AP.mwT = 0;
@@ -829,7 +831,7 @@ export function createAutopilot(X) {
       AP.mT = 0;
       const cur = lead && lead[3].kind === 0 && !lead[4] ? [lead[0], lead[1]] : null;
       for (const l of [AP.lane + 1, AP.lane - 1]) {
-        if (l < 0 || l >= nL || fitLane(e, l) !== l || busFit(e, l, false) !== l) continue;
+        if (l < 0 || l >= nL || !canPass(e, l)) continue;
         if (mobil(LO(e, l, wid(), AP.s) - AP.lat, c.pos.x, c.pos.z, fx, fz, spd, sp, v0, false, cur)) { AP.ov = { l, s: AP.s - 1e9 }; AP.lane = l; AP.mobN = (AP.mobN || 0) + 1; break; }
       }
     }
