@@ -12,7 +12,7 @@
  * 사용: node scripts/build-seoul-crossings.mjs
  */
 import fs from 'node:fs';
-import { fitStationCrossings } from './fit-station-crossings.mjs';
+import { fitStationCrossings, syncCrossingParking } from './fit-station-crossings.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { decodeChunk, RFLAG_BRIDGE } from '../src/chunk-decode.js';
@@ -70,4 +70,5 @@ out.forEach((o, i) => {
 });
 const fitted = fitStationCrossings(buf);
 fs.writeFileSync(OUT, fitted);
+syncCrossingParking(fitted, true);
 console.log(`[crossings] OSM 횡단보도 ${rows.length}점 → 용산역 보정 포함 ${fitted.readUInt32LE(6)}곳 (태그 제외 ${skipTag}, 차도 밖 ${offRoad}, 교차로 ${atJ}, 중복 ${dup}), ${fitted.length} B`);

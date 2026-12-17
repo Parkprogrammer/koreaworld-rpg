@@ -8,6 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { decodeChunk } from '../src/chunk-decode.js';
 import { CROSSING_FITS } from '../public/structs/road-paint.js';
+import { clearParkedTile, parkingClearZones } from './lib/parking-clear.mjs';
 import { paintKey } from '../public/traffic-ext/paint-key.js';
 
 const publicFile=name=>new URL('../public/'+name,import.meta.url);
@@ -105,14 +106,37 @@ export function fitStationCrossings(bytes,ch=tile()) {
   return Buffer.concat([head,...rows]);
 }
 
+// Keep existing ALPK placements unless a marked crossing invalidates one.
+// This also runs after a full SXWK rebuild, without regenerating the kerbside
+// population or changing the list of available tiles.
+export function syncCrossingParking(bytes,write) {
+  const dir=publicFile('data/parking/'), zone=parkingClearZones([],bytes);
+  let removed=0;
+  for(const f of fs.readdirSync(dir)) {
+    const m=f.match(/^p_(-?\d+)_(-?\d+)\.bin$/);
+    if(!m) continue;
+    const file=new URL(f,dir), src=fs.readFileSync(file);
+    const result=clearParkedTile(src,+m[1],+m[2],zone);
+    if(src.equals(result)) continue;
+    assert.ok(write,'parking near a marked crossing in '+f+'. Run fit-station-crossings.mjs --write');
+    replaceFile(file,result);
+    removed+=(src.length-result.length)/6;
+  }
+  if(removed) console.log('Cleared simulated parking spaces at crossings',removed);
+}
+
+function replaceFile(file,result) {
+  const tmp=new URL(file.href+'.'+process.pid+'.tmp');
+  fs.writeFileSync(tmp,result,{flag:'wx'});
+  fs.renameSync(tmp,file);
+}
+
 if(process.argv[1] && path.resolve(process.argv[1])===fileURLToPath(import.meta.url)) {
   assert.ok(['--check','--write'].includes(process.argv[2]));
   const src=fs.readFileSync(out),result=fitStationCrossings(src);
-  if(process.argv[2]==='--check')assert.ok(result.equals(src),'run fit-station-crossings.mjs --write');
-  else if(!result.equals(src)) {
-    const tmp=new URL('seoul-crossings.'+process.pid+'.tmp',out);
-    fs.writeFileSync(tmp,result,{flag:'wx'});
-    fs.renameSync(tmp,out);
-  }
+  const write=process.argv[2]==='--write';
+  if(!write) assert.ok(result.equals(src),'run fit-station-crossings.mjs --write');
+  else if(!result.equals(src)) replaceFile(out,result);
+  syncCrossingParking(result,write);
   console.log('Yongsan checked two marked footways, SXWK rows',result.readUInt32LE(6));
 }
