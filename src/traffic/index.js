@@ -2198,9 +2198,19 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
     // [BLDG-A] V64 car-free exits do not count: a car at a node whose other exits are all car-free turns back as at a dead end
     let nOpen = nd[3].length;
     if (!ag.isBus && !cur.cf) for (const eid of nd[3]) if (edges[eid].cf) nOpen--;
+    // A port container truck must never leave the regional freight network.
+    // Prefer a forward c0..2 edge, but permit the reverse edge at a dead end
+    // instead of accepting an alley merely because it is the only forward arm.
+    const portMax = ag.fz === 'port' ? (pT ? 2 : 0) : -1;
+    const portForward = portMax >= 0 && nd[3].some(eid => {
+      const e = edges[eid];
+      return e.v !== cur.u && e.kr && e.c <= portMax && !(ok && !ok(e)) && !e.cf;
+    });
     for (const eid of nd[3]) {
       const c = edges[eid];
-      if (c.v === cur.u && nOpen > 1 && !ag.pursuit || ok && !ok(c) || c.cf && !cur.cf && !ag.isBus || nOpen > 1 && noHw(ag, c)) continue;
+      if (portMax >= 0 && (!c.kr || c.c > portMax) ||
+          c.v === cur.u && nOpen > 1 && !ag.pursuit && (portMax < 0 || portForward) ||
+          ok && !ok(c) || c.cf && !cur.cf && !ag.isBus || nOpen > 1 && noHw(ag, c)) continue;
       // Following the tangent indefinitely can trap a vehicle inside a ring.
       let sc = (cur.ring ? 0 : cur.dx1*c.dx0 + cur.dz1*c.dz0) + (ag.isBus ? (c.b ? 1.8 : -1.5) : ag.hw ? (c.c ? -2 : 2) : ag.fz === 'rural' ? (c.c >= 4 ? 2 : -2) : c.c <= 3 ? 0.35 : 0) + (hashSeed(c.krSeed ?? c.id, ag.slot + Mfloor(simTime)) - 0.5) * 0.55;
       // Avoid turning straight back into the other half of the same residential cul-de-sac.
