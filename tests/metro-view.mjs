@@ -11,7 +11,12 @@ const json = file => JSON.parse(fs.readFileSync('public/' + file));
 const { origin, mapRoads, mapW } = json('chunks/manifest.json');
 const stationsRaw = json('data/subway-stations.json');
 const M = json('data/subway-meta.json');
-const mkEl = () => ({style:{}, querySelector:mkEl, appendChild(){}, remove(){}});
+let prompt, toast;
+const mkEl = (tag, props) => {
+  const el = {style:{}, querySelector:mkEl, appendChild(){}, remove(){}};
+  if (props?.id === getSh().ui.sub.id[0]) prompt = el;
+  return el;
+};
 const mkCv = () => [{},new Proxy({},{get: (o,k) => o[k] ?? (() => {})})];
 globalThis.document = {body:mkEl()};
 const metro = make({THREE,mergeGeometries,SEOUL_ORIGIN:origin,pip,quadsOf,fmt,segProj,getSh,colGeo,mkCv,mkEl,n3,
@@ -21,7 +26,7 @@ await metro.loadSubwayMeta();
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(60, 16/9, .3, 24000);
 let calls = 0, finished = 0, y = 27;
 const before = scene.onBeforeRender = () => calls++, after = scene.onAfterRender = () => finished++;
-const metroView = metro.createSubwaySystem({ scene, stationsRaw, origin, mapRoads, mapW, heightAt: () => y });
+const metroView = metro.createSubwaySystem({ scene, stationsRaw, origin, mapRoads, mapW, heightAt: () => y, onToast: s => { toast = s; } });
 const { root, stations } = metroView;
 const [canopy, glass, post, badge] = root.children;
 const frustum = new THREE.Frustum(), matrix = new THREE.Matrix4(), sphere = new THREE.Sphere();
@@ -96,6 +101,25 @@ for (const name of ['시청','광화문','혜화','서울대입구','합정']) {
   metroView.refreshHeights(p);
   for (const angle of [0, 120, 244]) frame(p, angle, 0);
 }
+// Names in the station data can already carry the suffix.
+const seoul = stations.find(s => s.id === 'seoul-stn');
+const cityHall = stations.find(s => s.name === '시청');
+for (const touch of [false,true]) {
+  document.body.classList.contains = name => touch && name === 'mb-touch';
+  for (const [s,label] of [[cityHall,'시청역'],[seoul,'서울역']]) {
+    metroView.update(.1, {x:s.exitX, z:s.exitZ, y});
+    assert.ok(prompt.textContent.startsWith('🚇 ' + label + ' ('), prompt.textContent);
+    assert.equal(prompt.textContent.includes('눌러서'),touch);
+  }
+}
+assert.equal(seoul.name,'서울역');
+assert.equal(seoul.labelName,'서울');
+assert.ok(stations.every(s => s === seoul || s.labelName === s.name));
+assert.equal(metroView.rideTo('서울역'),seoul);
+assert.ok(toast.includes('서울역 (중구)'),toast);
+metroView.toggleCutawayPlatform(seoul);
+assert.ok(toast.includes('[서울역]'),toast);
+metroView.toggleCutawayPlatform(false);
 metroView.setOrigin({ ...origin, lon:origin.lon + .002 });
 root.position.set(12.5, -2, 67);
 metroView.refreshHeights(center);

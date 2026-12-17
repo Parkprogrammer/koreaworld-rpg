@@ -540,7 +540,7 @@ const dong = [
   ...(manifest.places || []).filter(p => p.kind === 'place' && /동$/.test(p.name) && !dongGu.has(p.name)).map(p => ({ ...p, gu: '' })),
 ];
 const stations = (manifest.places || []).filter(p => p.kind === 'station'), stSeen = new Set(stations.map(s => s.name));
-const mergeSubwayStations = list => { for (const s of list || []) if (!stSeen.has(s.name)) { stSeen.add(s.name); stations.push({ name: s.name, kind: 'station', x: s.x, z: s.z }); } };
+const mergeSubwayStations = list => { for (const { name, labelName: n = name, x, z } of list || []) if (!stSeen.has(n)) { stSeen.add(n); stations.push({ name: n, kind: 'station', x, z }); } };
 const namedB = manifest.namedBuildings || [];
 
 // 폰 운전, 비행 중 위치판 대신 속도 아래 한 줄 (#spd-w): 바뀔 때만 쓴다 (번역기가 글을 다시 보지 않게)

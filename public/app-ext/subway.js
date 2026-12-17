@@ -60,7 +60,10 @@ function createSubwaySystem({ scene, origin = SEOUL_ORIGIN, heightAt, sampleTerr
   const SUB = getSh().ui.sub, SI = SUB.id, M = META, { geo: MG, sh: SH, banner: MB } = M, hAt = (x, z, fb = 0) => (heightAt ? heightAt(x, z) : fb);
   const root = Object.assign(new THREE.Group(), { name: SI[13] }); scene.add(root);
   if (!Array.isArray(stationsRaw)) { SEOUL_METRO_LINES = stationsRaw.lines || {}; LINE_ROUTES = stationsRaw.routes || {}; LINE_LINKS = stationsRaw.links || {}; stationsRaw = stationsRaw.stations || []; }
-  const stations = stationsRaw.map((s, i) => ({ ...s, _i: i, x: 0, y: 0, z: 0, exitX: 0, exitZ: 0, exitYaw: 0, totemX: 0, totemY: 0, totemZ: 0, spawnX: 0, spawnZ: 0, _cs: 0, _ns: [], primaryColor: SEOUL_METRO_LINES[s.lines[0]]?.color || REGIONAL_METRO_LINES[s.lines[0]]?.color || SI[16] }));
+  // Templates add 역. Keep the official name and ID for route lookup.
+  const stations = stationsRaw.map((s, i) => ({ ...s,
+    labelName: s.id === 'seoul-stn' && s.name === '서울역' ? '서울' : s.name,
+    _i: i, x: 0, y: 0, z: 0, exitX: 0, exitZ: 0, exitYaw: 0, totemX: 0, totemY: 0, totemZ: 0, spawnX: 0, spawnZ: 0, _cs: 0, _ns: [], primaryColor: SEOUL_METRO_LINES[s.lines[0]]?.color || REGIONAL_METRO_LINES[s.lines[0]]?.color || SI[16] }));
 
   const uN = { value: 0 }, lCol = (l, fb = SI[17]) => SEOUL_METRO_LINES[l]?.color || REGIONAL_METRO_LINES[l]?.color || fb;
   const wM = (m, v, f, k, ex) => { m.onBeforeCompile = s => { s.uniforms.uNight = uN; ex && Object.assign(s.uniforms, ex); s.vertexShader = pSh(s.vertexShader, v); s.fragmentShader = pSh(s.fragmentShader, f); }; m.customProgramCacheKey = () => k; return m; };
@@ -392,7 +395,7 @@ function createSubwaySystem({ scene, origin = SEOUL_ORIGIN, heightAt, sampleTerr
     if (cutOn && actSt) {
       actSt.y = hAt(actSt.x, actSt.z, actSt.y); pGrp.position.set(actSt.x, actSt.y - 9.2, actSt.z);
       tM.color.setStyle(actSt.primaryColor).lerp(_c.setHex(0xffffff), .62); trT = 0; tMesh.position.z = -32; paintB(actSt);
-      onToast?.(fmt(M.toastOn, { n: actSt.name, d: actSt.depth }));
+      onToast?.(fmt(M.toastOn, { n: actSt.labelName ?? actSt.name, d: actSt.depth }));
     } else if (!cutOn) onToast?.(M.toastOff);
     return cutOn;
   }
@@ -419,7 +422,7 @@ function createSubwaySystem({ scene, origin = SEOUL_ORIGIN, heightAt, sampleTerr
     const st = typeof tg === 'string' ? stByN(tg) : tg; if (!st) return null; actSt = st; st.y = hAt(st.exitX, st.exitZ, st.y);
     onTeleport?.(st.spawnX, st.spawnZ, st);
     if (cut) toggleCutawayPlatform(st); else if (cutOn) { pGrp.position.set(st.x, st.y - 9.2, st.z); paintB(st); }
-    onToast?.(fmt(M.toastRide, { l: SEOUL_METRO_LINES[st.lines[0]]?.name || '지하철', n: st.name, gu: st.gu }));
+    onToast?.(fmt(M.toastRide, { l: SEOUL_METRO_LINES[st.lines[0]]?.name || '지하철', n: st.labelName ?? st.name, gu: st.gu }));
     if (mOpen) toggleModal(false); return st;
   }
   const pills = () => {
@@ -437,11 +440,11 @@ function createSubwaySystem({ scene, origin = SEOUL_ORIGIN, heightAt, sampleTerr
       const pts = ns.map(stByN).filter(Boolean).map(s => `${sx(s.lon).toFixed(1)},${sy(s.lat).toFixed(1)}`);
       if (pts.length >= 2) svg += fmt(M.svgLine, { pts: pts.join(' '), c: lCol(lid, '#fff'), w: selL === lid ? 4.2 : 2.6 });
     }
-    const flt = stations.filter(s => (selL === 'ALL' || s.lines.includes(selL)) && matchKorean(`${s.name}역 ${s.gu} ${s.lines.join(' ')}`, sQ)), fSet = new Set(flt.map(s => s.id));
+    const flt = stations.filter(s => (selL === 'ALL' || s.lines.includes(selL)) && matchKorean(`${s.labelName}역 ${s.gu} ${s.lines.join(' ')}`, sQ)), fSet = new Set(flt.map(s => s.id));
     for (const s of stations) {
       const a = fSet.has(s.id), cx = sx(s.lon).toFixed(1), cy = sy(s.lat).toFixed(1);
       if (nearSt?.id === s.id) svg += fmt(M.svgRing, { cx, cy });
-      svg += fmt(M.svgNode, { id: s.id, cx, cy, r: s.lines.length > 1 ? 5.2 : 3.8, fill: a ? SI[19] : SI[18], st: s.primaryColor, op: a ? 1 : .25, n: s.name, gu: s.gu });
+      svg += fmt(M.svgNode, { id: s.id, cx, cy, r: s.lines.length > 1 ? 5.2 : 3.8, fill: a ? SI[19] : SI[18], st: s.primaryColor, op: a ? 1 : .25, n: s.labelName, gu: s.gu });
     }
     svgE.innerHTML = svg; svgE.querySelectorAll(SI[10]).forEach(e => { e.onclick = () => rideTo(e.getAttribute(SI[20])); });
     lstE.innerHTML = '';
@@ -460,7 +463,7 @@ function createSubwaySystem({ scene, origin = SEOUL_ORIGIN, heightAt, sampleTerr
     if (pos) {
       nearSt = nearestSt(pos.x, pos.z, Infinity); nearD = nearSt ? nsD : Infinity;
       if (nearSt && nearD < 45 && !mOpen) {
-        if (pSt !== nearSt) { pSt = nearSt; prEl.textContent = fmt(META[document.body.classList.contains('mb-touch') ? 'promptT' : 'prompt'], { n: nearSt.name, ls: nearSt.lines.map(lineLbl).join(',') }); }
+        if (pSt !== nearSt) { pSt = nearSt; prEl.textContent = fmt(META[document.body.classList.contains('mb-touch') ? 'promptT' : 'prompt'], { n: nearSt.labelName, ls: nearSt.lines.map(lineLbl).join(',') }); }
         if (!pShw) { pShw = true; prEl.style.display = 'block'; }
       } else if (pShw) { pShw = false; prEl.style.display = 'none'; }
     }
