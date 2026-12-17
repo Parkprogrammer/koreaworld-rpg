@@ -30,12 +30,25 @@ function verify(name,x,low) {
     assert.ok(sides.some(([u,v])=>clear(u,v)&&seen.has(Math.round(u*10)*200+Math.round(v*10))),name+' unreachable seat '+[a,b]);
   }
 
-  let calls=0,triangles=0;
+  let calls=0,triangles=0,panels=0;
   room.group.traverse(o=>{
     if (!o.isMesh) return;
     assert.ok(o.layers.isEnabled(LAYER)); calls++;
+    // A walkable floor alone misses floating acoustic panels at face height.
+    if (o.isInstancedMesh && o.geometry.type==='BoxGeometry') {
+      const m = new THREE.Matrix4();
+      for (let i=0; i<o.count; i++) {
+        o.getMatrixAt(i,m);
+        const [w,h,d,x,y] = [0,5,10,12,13].map(j=>m.elements[j]);
+        if (Math.abs(h-1.16)>.001 || Math.abs(d-.5)>.001) continue;
+        assert.ok(Math.abs(Math.abs(x)+w/2-(room.W/2-.05))<.002,name+' detached acoustic panel');
+        assert.ok(y-h/2>1.08,name+' panel cuts into the sofa');
+        panels++;
+      }
+    }
     triangles+=(o.geometry.index?.count ?? o.geometry.attributes.position.count)/3*(o.count ?? 1);
   });
+  assert.equal(panels,6,name+' three panels on each wall');
   assert.ok(calls<=6 && triangles<8000,name+' geometry budget');
   const plan=JSON.stringify([room.solid,room.counter,room.seats]);
   room.dispose();

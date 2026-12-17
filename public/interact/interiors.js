@@ -1595,10 +1595,11 @@ export function buildInterior(THREE, kind, name, menu, sk, opt = {}) {
       for (const p of zs) seats.push([side*(W/2-.55),p,side<0 ? Math.PI/2 : -Math.PI/2,.5]);
     };
     const mic = (x,z,col) => { B(boxes,x,.49,z,.48,.045,.065,'#101114'); cyl.push([x-.2,.51,z,.045,.13,col]); };
-    const panel = (x,z,side,id) => {
-      const col = id%2 ? '#24242a' : ST[5];
-      B(boxes,x,1.48,z,side ? .055 : .5,1.16,side ? .5 : .055,col);
-      B(boxes,x,1.48,z,side ? .06 : .035,.98,side ? .38 : .035,ST[6]);
+    const panel = (side,z,id) => {
+      const wall = side*(W/2-.05), col = id%2 ? '#24242a' : ST[5];
+      // Flush with the inner wall above the backrest. The inlay faces the room.
+      B(boxes,wall-side*.0275,1.76,z,.055,1.16,.5,col);
+      B(boxes,wall-side*.058,1.76,z,.006,.98,.38,ST[6]);
     };
     // Shared screen wall, paired speakers and song controller.
     B(boxes,0,.45,-Dp/2+.25,3.8,.9,.4,'#101115',1);
@@ -1610,7 +1611,7 @@ export function buildInterior(THREE, kind, name, menu, sk, opt = {}) {
     B(glow,-1.48,1.16,-Dp/2+.845,.42,.38,.012,ST[6]);
     for (let i=0;i<4;i++) B(glow,-1.64+i*.105,.84,-Dp/2+.848,.07,.045,.01,i%2 ? '#efb250' : ST[6]);
     counter.push(0,-Dp/2+1.1);
-    for (const x of [-1.72,1.72]) for (const z of [-1.05,.2,1.45]) panel(x,z,true,Math.round((x+z)*3));
+    for (const side of [-1,1]) [-1.05,.2,1.45].forEach((z,i)=>panel(side,z,i));
 
     if (karaPlan === 0) {
       // Regular room with side sofas and a clear entrance around the central table.
