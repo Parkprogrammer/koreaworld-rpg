@@ -396,6 +396,27 @@ function bookSigns(THREE, ctx, jackets, paper, style, height) {
   ctx.font = 'bold 33px sans-serif';
   ctx.fillStyle = paper;
   ['소설  에세이', '인문  역사', '예술  문화', '여행  취미'].forEach((label,i) => ctx.fillText(label,i*256+128,416,240));
+  const { quad, geo } = signSheet(THREE);
+  quad(0,height-.49,-5.43,4.2,.525,0,0,0,1024,128);
+  for (const [x,y,z,w,h,id,side] of jackets) {
+    if (side) quad(x,y,z,w,h,side,(id-8)*256,384,256,64);
+    else quad(x,y,z,w,h,0,id*128,128,128,192);
+  }
+  return geo();
+}
+
+function pharmacySigns(THREE, ctx, rx) {
+  rx.draw(ctx);
+  const { quad, geo } = signSheet(THREE);
+  quad(0,2.76,-3.91,3.8,.475,0,0,0,1024,128);
+  for (const [x,y,z,w,h,side,id] of rx.labels) {
+    if (id<8) quad(x,y,z,w,h,side,id*128,128,128,128);
+    else quad(x,y,z,w,h,side,id%2*512,256+Math.floor((id-8)/2)*128,512,128);
+  }
+  return geo();
+}
+
+function signSheet(THREE) {
   const pos = [], uv = [], idx = [];
   function quad(x, y, z, w, h, side, px, py, pw, ph) {
     const i = pos.length/3;
@@ -406,16 +427,13 @@ function bookSigns(THREE, ctx, jackets, paper, style, height) {
     }
     idx.push(i,i+1,i+2,i,i+2,i+3);
   }
-  quad(0,height-.49,-5.43,4.2,.525,0,0,0,1024,128);
-  for (const [x,y,z,w,h,id,side] of jackets) {
-    if (side) quad(x,y,z,w,h,side,(id-8)*256,384,256,64);
-    else quad(x,y,z,w,h,0,id*128,128,128,192);
-  }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
-  geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
-  geo.setIndex(idx);
-  return geo;
+  return { quad, geo() {
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+    geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+    geometry.setIndex(idx);
+    return geometry;
+  } };
 }
 
 // opt.real: 손님과 직원을 여기서 그리지 않고 cast 목록으로 넘긴다 (거리 시민과 같은 모델로 그리는 public/interact/shop-people.js).
@@ -443,6 +461,19 @@ export function buildInterior(THREE, kind, name, menu, sk, opt = {}) {
     ST[4] = fit.plaster; ST[5] = accent; ST[6] = brass;
     if (kind === 'cafe') { ST[2] = fit.floor; ST[3] = variant === 1 ? fit.plaster : trim; }
     else if (sk !== 'meat') ST[2] = ['#baac98', '#bfb8aa', '#ad9b87'][variant];
+  }
+  // Estimated from storefront name and a rough Myeongdong shopping area in world metres.
+  // Retail mix reference only. https://korean.visitseoul.net/shopping/OWM-Myeongdong-Central-Pharmacy/KOPbl7tau
+  const site = opt.shop;
+  const pharmacy = kind !== 'pharm' ? null : /대학|병원|의원|메디컬|문전/.test(name) ? 'clinic'
+    : /명동|뷰티|코스메/.test(name) || (site?.x>360 && site.x<970 && site.z>210 && site.z<640) ? 'travel' : 'local';
+  const rx = pharmacy ? { labels: [], lights: [] } : null;
+  if (rx) {
+    ST[2] = pharmacy==='local' ? fit.floor : pharmacy==='clinic' ? '#bbcbd0' : '#d7cbbd';
+    ST[3] = pharmacy==='local' ? fit.plaster : '#f5f5f0';
+    ST[4] = pharmacy==='clinic' ? '#e0eaed' : '#f1ede3';
+    ST[5] = pharmacy==='clinic' ? '#235876' : pharmacy==='travel' ? '#12695a' : ['#31574e','#3e595d','#395b43'][variant];
+    ST[6] = pharmacy==='clinic' ? '#b0d9dc' : brass;
   }
   const jackets = kind === 'book' ? [] : null;
   const bookStyle = !jackets ? -1 : /헌책|중고|고서/.test(name) ? 0 : /그림책|어린이|아동/.test(name) ? 2
@@ -674,18 +705,138 @@ export function buildInterior(THREE, kind, name, menu, sk, opt = {}) {
     for (let r = 0; r < 4; r++) for (let q = 0; q < 6; q++) B(boxes, W / 2 - 0.68, 0.45 + r * 0.42, Dp / 2 - 2 + q * 0.15, 0.02, 0.2, 0.07, `hsl(${(q * 60 + r * 25) % 360},75%,55%)`);
     B(boxes, -W / 2 + 2.6, 0.75, Dp / 2 - 1.3, 0.45, 1.5, 0.35, '#222', 1); B(glow, -W / 2 + 2.6, 1.15, Dp / 2 - 1.12, 0.36, 0.5, 0.01, c2);
   } else if (kind === 'pharm') {
-    // 약국: 양쪽 벽 진열장, 안쪽 조제실 유리창과 계산대, 초록 십자 간판
-    wallShelf(-W / 2 + 0.25, -0.2, 5.5, 1); wallShelf(W / 2 - 0.25, -0.2, 5.5, 1); B(boxes, 0, 0.6, 0.6, 1.6, 1.2, 0.6, '#f1f3f5', 1);
-    for (let q = 0; q < 8; q++) B(boxes, -0.7 + q * 0.2, 1.3, 0.6, 0.14, 0.2, 0.14, `hsl(${q * 40},60%,60%)`);
-    B(boxes, 0, 0.55, -Dp / 2 + 1.5, W - 2, 1.1, 0.6, c1, 1); B(glow, 0, 2, -Dp / 2 + 0.08, W - 2.4, 1.1, 0.02, '#e9fbf3');
-    B(glow, 2.4, 2.6, -Dp / 2 + 0.09, 0.5, 0.15, 0.02, '#12c086'); B(glow, 2.4, 2.6, -Dp / 2 + 0.1, 0.15, 0.5, 0.02, '#12c086');
-    for (let i = -1; i <= 1; i++) B(glow, i * 2, H - 0.02, 0, 0.3, 0.04, Dp - 2, '#ffffff');
-    counter.push(0, -Dp / 2 + 2.3); clerk(0.6, -Dp / 2 + 0.9, 0);
-    spots.push([-W / 2 + 1.1, -0.2, 'shelf', '💊', 0], [W / 2 - 1.1, -0.2, 'shelf', '🧴', 1]);
-    // 계산대 옆 음료 냉장고(피로회복제, 비타민 음료), 가운데 매대 가격표 띠, 입구 쪽 혈압계 대신 약 봉투 상자
-    B(boxes, W / 2 - 0.35, 0.95, 3.15, 0.6, 1.9, 0.7, '#e8ecef', 1); B(glow, W / 2 - 0.66, 1.05, 3.15, 0.01, 1.6, 0.6, '#eefcff');
-    for (let r = 0; r < 4; r++) for (let q = 0; q < 5; q++) cyl.push([W / 2 - 0.72, 0.45 + r * 0.38, 2.92 + q * 0.11, 0.03, 0.12, ['#8b5a2b', '#f59f00', '#e8590c', '#2b8a3e'][r]]);
-    B(glow, 0, 0.92, 0.91, 1.6, 0.03, 0.01, '#fff6b0'); B(boxes, 0, 1.2, -Dp / 2 + 1.5, 0.4, 0.2, 0.3, '#ffffff');
+    const clinic = pharmacy === 'clinic', travel = pharmacy === 'travel', side = fit.booth ? -1 : 1;
+    const milk = '#f3f1e8', rail = '#47565c', lamp = clinic ? '#f3fbff' : travel ? '#fff9ef' : '#ffe9bf';
+    const panel = clinic ? '#c4d7da' : travel ? '#eddfce' : oak;
+    const inks = ['#26887c','#bd574e','#396898','#dc943b','#855780','#549494','#5d7348','#bf7965'];
+    const label = (x,y,z,w,h,normal,id) => rx.labels.push([x,y,z,w,h,normal,id]);
+    // Print many carton fronts and department strips on the existing name sheet.
+    rx.draw = ctx => {
+      for (let i=0; i<8; i++) {
+        const x = i*128;
+        ctx.fillStyle = i%3 ? '#faf8ee' : '#dbeff2';
+        ctx.fillRect(x,128,128,128);
+        ctx.fillStyle = inks[i];
+        ctx.fillRect(x,212-i%3*8,128,44+i%3*8);
+        ctx.fillRect(x+10,141,24,10);
+        ctx.fillRect(x+10,161,69,12);
+        ctx.fillStyle = rail;
+        ctx.fillRect(x+10,181,52,4);
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(x+82,229,34,7);
+      }
+      ctx.font = 'bold 65px Pretendard Variable, sans-serif';
+      const titles = ['상비약','건강과 위생',clinic ? '처방전 접수' : '계산대',clinic ? '약 받는 곳' : travel ? '여행용품' : '복약 상담'];
+      titles.forEach((title,i) => {
+        const x = i%2*512, y = 256+128*Math.floor(i/2);
+        ctx.fillStyle = i<2 ? c1 : milk;
+        ctx.fillRect(x,y,512,128);
+        ctx.fillStyle = i<2 ? milk : c1;
+        ctx.fillText(title,x+256,y+68,470);
+      });
+    };
+    // Wall bays with recessed stock, shelf lips and an illuminated header.
+    for (const d of [-1,1]) {
+      const rows = clinic ? 3 : 4, top = .46+rows*.38;
+      B(boxes,d*3.22,.22,.34,.5,.44,4.56,panel,1);
+      B(boxes,d*3.425,top/2,.34,.06,top,4.56,rail);
+      for (const z of [-1.91,.34,2.59]) B(boxes,d*3.2,top/2,z,.47,top,.06,milk);
+      for (let r=0; r<rows; r++) {
+        const y = .46+.38*r;
+        B(boxes,d*3.2,y,.34,.49,.04,4.56,milk);
+        B(boxes,d*2.948,y,.34,.018,.04,4.56,c1);
+        for (let j=0; j<18; j++) {
+          const z = -1.76+.24*j+(j>=9 ? .12 : 0);
+          const id = (Math.floor(j/3)+r*3+variant+((fit.seed >>> (r*3+(d>0 ? 12 : 0))) & 7))%8;
+          const h = .16+.044*(id%4), w = .19+.014*(id%3);
+          B(boxes,d*3.16,y+.02+h/2,z,.27,h,w,milk);
+          label(d*3.022,y+.02+h/2,z,w,h,-d,id);
+        }
+      }
+      B(boxes,d*3.2,top+.12,.34,.49,.24,4.56,panel);
+      B(glow,d*3.04,top-.01,.34,.09,.025,4.5,lamp);
+      for (const z of [-.78,1.46]) label(d*2.95,top+.12,z,.94,.23,-d,d<0 ? 8 : 9);
+    }
+    const aisle = travel ? -.86 : -.3;
+    spots.push([-2.35,aisle,'shelf','💊',0],[2.35,aisle,'shelf','🧴',1]);
+    person(-side*2.39,1.72,-side*Math.PI/2,'stand');
+
+    // Translucent dispensing screen, framed pass-through and storage drawers.
+    B(boxes,0,1.22,-3.84,5.96,2.44,.22,panel,1);
+    B(glow,0,1.77,-3.716,4.6,1.12,.02,clinic ? '#d6f2f5' : '#f4eddb');
+    for (let j=-2;j<=2;j++) B(boxes,j*1.14,1.77,-3.69,.042,1.14,.04,rail);
+    B(boxes,0,1.2,-3.65,4.68,.07,.27,milk);
+    for (const d of [-1,1]) {
+      for (let i=0;i<6;i++) {
+        B(boxes,d*2.63,.4+i*.29,-3.68,.56,.27,.09,milk);
+        B(boxes,d*2.63,.42+i*.29,-3.625,.2,.035,.026,rail);
+      }
+      B(glow,d*2.43,2.76,-3.85,.58,.18,.06,'#09946a');
+      B(glow,d*2.43,2.76,-3.86,.18,.58,.06,'#09946a');
+    }
+    const cx = clinic ? 0 : side*(travel ? .43 : .68), span = clinic ? 4.9 : travel ? 3.8 : 3.22;
+    B(boxes,cx,.5,-2.26,span,1,.66,panel,1);
+    B(boxes,cx,1.035,-2.26,span+.1,.07,.75,milk);
+    B(boxes,cx,.13,-1.92,span,.24,.03,c1);
+    B(glow,cx,.97,-1.91,span,.025,.03,lamp);
+    for (let i=0;i<2;i++) label(cx+(i-.5)*span*.48,.64,-1.92,1.12,.28,0,10+i);
+    const posX = clinic ? -1.44 : cx-.74*side;
+    B(boxes,posX,1.2,-2.24,.08,.26,.09,rail);
+    B(boxes,posX,1.39,-2.24,.46,.29,.07,rail);
+    B(glow,posX,1.39,-2.2,.398,.21,.015,'#8fd6cb');
+    for (let i=0;i<3;i++) B(boxes,posX-.03,1.44-i*.05,-2.19,.25-.04*i,.019,.008,rail);
+    B(boxes,posX,1.11,-2.01,.22,.08,.19,rail);
+    const trayX = clinic ? .84 : cx+.62*side;
+    B(boxes,trayX,1.112,-2.22,.44,.085,.34,c1);
+    B(boxes,trayX,1.16,-2.22,.38,.015,.27,milk);
+    counter.push(clinic ? -1.06 : 0,-1.42);
+    clerk(clinic ? -.78 : cx+.18*side,-3.06,0);
+
+    const bench = (x,z) => {
+      B(boxes,x,.34,z,1.15,.10,.34,rail);
+      for (const d of [-1,1]) {
+        B(boxes,x+d*.44,.145,z,.08,.29,.18,rail);
+        B(boxes,x+d*.44,.035,z,.13,.07,.47,rail);
+        B(boxes,x+d*.57,.5,z,.045,.3,.07,rail);
+        B(boxes,x+d*.57,.67,z,.06,.05,.42,panel);
+      }
+      rowSeats(x-.3,z,2,Math.PI,c1);
+    };
+    if (clinic) {
+      for (const d of [-1,1]) bench(1.27*d,1.02);
+      B(boxes,0,1.37,-2.28,.05,.6,.6,'#a2c2c8');
+      B(boxes,1.71,1.28,-2.24,.32,.42,.24,rail);
+      B(glow,1.71,1.37,-2.11,.26,.14,.03,'#9bd1e4');
+      B(boxes,1.71,1.2,-2.07,.15,.025,.13,milk);
+    } else {
+      if (!travel) {
+        bench(-1.23*side,1.48);
+        B(boxes,2.01*side,.45,-1.43,.55,.9,1,panel,1);
+        B(boxes,2.01*side,.93,-1.43,.59,.06,1,milk);
+      }
+      for (const d of travel ? [-1,1] : [side]) {
+        const x = d*1.21, z = travel ? .44 : 1.25, depth = travel ? 1.68 : .84;
+        B(boxes,x,.41,z,.65,.82,depth,panel,1);
+        B(boxes,x,.12,z,.66,.16,depth+.01,c1);
+        B(boxes,x,.85,z,.69,.06,depth+.04,milk);
+        B(boxes,x,.97,z-depth*.21,.64,.18,depth*.56,c1);
+        for (let i=0;i<4;i++) {
+          const u = x-.225+.15*i, v = z+.24*depth, id = (variant+i+(d>0?3:0))%8;
+          B(boxes,u,1.21,z-depth*.3,.134,.3,.16,milk);
+          label(u,1.21,z-depth*.3+.082,.134,.3,0,id);
+          cyl.push([u,.99,v,.059,.22,i%2 ? milk : inks[id]], [u,1.13,v,.034,.06,rail]);
+          if (!opt.low) {
+            cyl.push([u,.98,v,.061,.091,i%2 ? inks[id] : milk]);
+            B(boxes,u,1.169,v+.025,.038,.018,.11,rail);
+          }
+        }
+        label(x,.53,z+depth/2+.006,.61,.15,0,travel ? 11 : 9);
+      }
+    }
+    for (const x of [-1.8,1.8]) for (const z of [-1.65,1.52]) {
+      B(glow,x,H-.028,z,clinic ? 1.84 : .42,.05,clinic ? .42 : travel ? 2.58 : .42,lamp);
+      rx.lights.push([x,H,z]);
+    }
   } else if (kind === 'hair') {
     // 미용실: 한쪽 벽 거울(밝은 판)과 미용 의자 4개, 안쪽 샴푸대, 입구 옆 카운터
     for (let k = 0; k < 4; k++) {
@@ -1494,7 +1645,6 @@ export function buildInterior(THREE, kind, name, menu, sk, opt = {}) {
   if (!real) for (let i = seats.length - 1; i >= 0; i--) if (rnd() < fill) { const [sx, sz, yaw] = seats.splice(i, 1)[0]; seatTables.splice(i, 1); person(sx, sz, yaw, kind === 'pc' ? 'type' : kind === 'rest' ? 'eat' : 'sit'); }
   if (kind === 'hair' && seats[1]) { const [sx, sz, yaw] = seats.splice(1, 1)[0]; person(sx, sz, yaw, 'sit', '#f5f5f5', 0.12); }
   if (kind === 'conv') { person(-1.2, -2, 0, 'walk', 0, 0, [-1.2, -3.4, -1.2, 1.2]); person(1.2, 0, 0, 'walk', 0, 0, [1.2, 1.2, 1.2, -3.4]); }
-  if (kind === 'pharm') person(1.2, -0.4, Math.PI / 2, 'stand');
   if (kind === 'cafe') person(-0.6, -Dp / 2 + 2.6, Math.PI, 'stand');
   if (kind === 'gym') { const x = -3.6 + 1.6, z = -Dp / 2 + 1.6; person(x, z, Math.PI, 'run', '#e63946', 0.3); const k = spots.findIndex(s => s[0] === x && s[2] === 'run'); if (k >= 0) spots.splice(k, 1); }
   if (kind === 'bank') { const k = spots.findIndex(s => s[2] === 'atm'); if (k >= 0) { const [sx, sz] = spots.splice(k + 1, 1)[0] || []; if (sx != null) person(sx - 0.3, sz, -Math.PI / 2, 'stand'); } }
@@ -1504,14 +1654,14 @@ export function buildInterior(THREE, kind, name, menu, sk, opt = {}) {
   const SH = shared(THREE), g = new THREE.Group();
   const layout = kind === 'cafe' ? 'cafe' : kind === 'rest' ? (sk === 'meat' ? 'grill' : 'bap') : '';
   const mat = SH.mat;
-  const TL = { book: bookStyle===1 ? [.6,.6] : [1.2,.18], laundry: service==='tailor' || service==='cobbler' ? [1.2,.18] : [.52,.52], flower: variant===0 ? [1.2,.18] : [.55,.55], bakery: variant===1 ? [1.2,.18] : [.6,.6], conv: [0.6, 0.6], pharm: [0.6, 0.6], hosp: [0.6, 0.6], bank: [0.8, 0.8], hair: [0.6, 0.6], rest: [0.5, 0.5], cafe: [1.2, 0.18] }[kind] || [0, 0];
+  const TL = { book: bookStyle===1 ? [.6,.6] : [1.2,.18], laundry: service==='tailor' || service==='cobbler' ? [1.2,.18] : [.52,.52], flower: variant===0 ? [1.2,.18] : [.55,.55], bakery: variant===1 ? [1.2,.18] : [.6,.6], conv: [0.6, 0.6], pharm: pharmacy==='local' ? [1.2,.18] : [.6,.6], hosp: [0.6, 0.6], bank: [0.8, 0.8], hair: [0.6, 0.6], rest: [0.5, 0.5], cafe: [1.2, 0.18] }[kind] || [0, 0];
   // Every room draws with the same program. Only the visible room binds its
   // atlas. A delayed texture from a previous shop cannot tint the next one.
   let atlas = null, daylight = -1, clear = 1, rain = 0;
   function bindRoom() {
     const U = SH.U;
     if (U.uSheet.value === atlas && U.uDay.value === daylight && U.uClear.value === clear && U.uPane.value.x === rain && U.room === g) return;
-    if (U.room !== g) floorLight(U.uFloor.value, W, Dp, solid, seats, washLights || flowerLights || cone, fit.seed, (jackets && bookStyle!==1) || kind === 'cafe' || (pastry && variant===1) || (blooms && variant===0) || service==='tailor' || service==='cobbler');
+    if (U.room !== g) floorLight(U.uFloor.value, W, Dp, solid, seats, rx?.lights || washLights || flowerLights || cone, fit.seed, pharmacy==='local' || (jackets && bookStyle!==1) || kind === 'cafe' || (pastry && variant===1) || (blooms && variant===0) || service==='tailor' || service==='cobbler');
     U.room = g;
     U.uMoved.value = variant;
     U.uHS.value.set(W / 2, Dp / 2, H);
@@ -1555,7 +1705,7 @@ export function buildInterior(THREE, kind, name, menu, sk, opt = {}) {
     g.add(goods);
   }
   // 간판 띠(뒤쪽 벽 위): 상호와 카페 메뉴판
-  const big = kind === 'cafe' || kind === 'kara', cv = document.createElement('canvas'); cv.width = 1024; cv.height = big || jackets ? 512 : 128;
+  const big = kind === 'cafe' || kind === 'kara', cv = document.createElement('canvas'); cv.width = 1024; cv.height = big || jackets || rx ? 512 : 128;
   const x2 = cv.getContext('2d');
   if (kind === 'kara') { const gr = x2.createLinearGradient(0, 0, 1024, 512); gr.addColorStop(0, '#1e1b4b'); gr.addColorStop(1, '#831843'); x2.fillStyle = gr; } else x2.fillStyle = kind === 'cafe' ? '#1f1a17' : c1;
   x2.fillRect(0, 0, cv.width, cv.height);
@@ -1567,12 +1717,12 @@ export function buildInterior(THREE, kind, name, menu, sk, opt = {}) {
   else { x2.fillStyle = c2; x2.fillRect(0, 118, 1024, 10); }
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
   const sw = kind === 'kara' ? 3.6 : big ? 3.2 : pastry ? 3.6 : rest ? 2.9 : W - 1, sh = big ? sw / 2 : sw / 8;
-  const signGeo = jackets ? bookSigns(THREE, x2, jackets, '#fff2d6', bookStyle, H) : new THREE.PlaneGeometry(sw, sh);
+  const signGeo = rx ? pharmacySigns(THREE, x2, rx) : jackets ? bookSigns(THREE, x2, jackets, '#fff2d6', bookStyle, H) : new THREE.PlaneGeometry(sw, sh);
   const sign = new THREE.Mesh(signGeo, new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
   // 간판,화면은 안쪽 벽 위(노래방은 반주기 위 큰 화면)
   if (kind === 'kara') sign.position.set(0, 1.75, -Dp / 2 + 0.07);
   else if (rest) sign.position.set((rest.PW0 + rest.PW1) / 2, 2.62, rest.KZ + 0.07);
-  else if (!jackets) sign.position.set(0, big ? 2.3 : pastry ? 2.79 : kind === 'conv' ? H - 0.45 : H - 0.3, -Dp / 2 + (kind === 'conv' ? 0.9 : 0.07));
+  else if (!jackets && !rx) sign.position.set(0, big ? 2.3 : pastry ? 2.79 : kind === 'conv' ? H - 0.45 : H - 0.3, -Dp / 2 + (kind === 'conv' ? 0.9 : 0.07));
   sign.layers.set(LAYER); g.add(sign);
   // 판 하나 (캔버스 글자): 메뉴판, 원산지 표시판. 조명을 받는 재질
   const board = (w, h, cw, ch, draw, x, y, z, ry) => {
