@@ -183,11 +183,18 @@ console.log('[PASS] shared avatar profiles', citizens.length, 'citizens,', faces
   camera.updateMatrixWorld();
   const book = new Map(Object.keys(ARCH).map(k => [k,{h:1.68}]));
   const built = [], seen = new Set();
+  let bones = 0;
   globalThis.__game = {avatar:{async makeDouble(profile,{deferFace,batchOutfit:batch}) {
     assert.ok(deferFace);
     assert.equal(batch,batchOutfit);
     built.push(profile);
-    return {obj:new THREE.Group(),step(dt,v,cl,a){seen.add(a.npc.uuid);},dispose(){}};
+    const obj = new THREE.Group(), bone = new THREE.Bone();
+    obj.add(bone);
+    bone.updateMatrixWorld = function(force) {
+      bones++;
+      THREE.Bone.prototype.updateMatrixWorld.call(this,force);
+    };
+    return {obj,step(dt,v,cl,a){seen.add(a.npc.uuid);},dispose(){}};
   }}};
   const all = citizens.slice(0,11).map((npc,i) => {
     const q = {npc,guestScene:room,guestLayer:5,mode:i<8?'sit':'stand',duty:i<8?null:'staff',
@@ -204,14 +211,24 @@ console.log('[PASS] shared avatar profiles', citizens.length, 'citizens,', faces
   for(let i=0;i<=all.length;i++){ frame(); await Promise.resolve(); }
   assert.equal(pool.count,11);
   assert.ok(all.every(a=>a._av));
+  const countBones = expected => {
+    bones = 0;
+    world.updateMatrixWorld(true);
+    room.updateMatrixWorld(true);
+    assert.equal(bones,expected,'only visible rigs participate in scene traversal');
+  };
   assert.equal(seen.size,10);
+  countBones(10);
   camera.rotation.y=Math.PI;
   camera.updateMatrixWorld();
   frame();
   assert.equal(seen.size,11);
+  countBones(1);
+  assert.equal(room.children[0].children[0].matrixWorld.elements[14],13,'first visible frame');
   assert.equal(built.length,11);
   assert.ok(room.children.every(o=>o.layers.isEnabled(5)));
   pool.hideAll();
+  countBones(0);
   assert.equal(room.children.length,0);
   assert.ok(all.every(a=>!a._av));
   pool.dispose();

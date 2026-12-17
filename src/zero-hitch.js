@@ -140,7 +140,8 @@ export function createZeroHitch({ renderer, scene, camera }) {
         const add = m => { const o = new THREE.Mesh(tg, m); o.frustumCulled = false; wg.add(o); };
         for (const m of extraMats) if (m) add(m);
         for (const m of cutMats) if (m) { const c = m.clone(); c.transparent = true; c.opacity = .34; c.depthWrite = false; c.needsUpdate = true; tmp.push(c); add(c); }
-        scene.add(wg);
+        // These temporary variants are submitted by the scene compile below.
+        add0.call(scene, wg);
       }
       renderer.compile(scene, camera);
       for (const t of extraTex) initTexture(t);
@@ -181,7 +182,12 @@ export function createZeroHitch({ renderer, scene, camera }) {
         s.position.set(r.p.x, hAt(r.p.x, r.p.z) + (r.p.kind === 'place' ? 60 : r.p.kind === 'peak' ? 25 : 30), r.p.z);
         // display-only: no raycast (a ray without a camera, e.g. a console probe with Raycaster.set, throws on any Sprite, hidden ones too)
         s.renderOrder = 5; s.userData = r.p; s.visible = false; s.raycast = () => {};
-        scene.add(s); labels.push(s);
+        // Fixed at boot. prewarmShaders compiles the scene including hidden
+        // sprites, so do not trigger a scene light scan for every label.
+        s.updateMatrix();
+        s.matrixAutoUpdate = false;
+        add0.call(scene, s);
+        labels.push(s);
       }
     }
     return { labels, atlasTextures };

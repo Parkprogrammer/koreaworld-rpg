@@ -1,0 +1,49 @@
+// Ground queries and rendered lakes share one decoded DEM, never its edits.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { buildTerrainTileMesh, decodeSurfaceTile, fillGridIdx } from '../src/streamer.js';
+import { setHanRiverData } from '../src/hanriver.js';
+
+const read = path => readFileSync(new URL('../public/' + path, import.meta.url));
+const river = JSON.parse(read('data/han-river.json'));
+setHanRiverData(river);
+const bank = read('chunks/height_-4_3.bin'), lake = read('chunks/height_11_6.bin');
+const shared = decodeSurfaceTile(lake);
+const original = structuredClone(shared);
+const cold = await buildTerrainTileMesh(lake, true, true);
+assert.ok(cold.lake?.idx.length, 'exercise a lake bed and shoreline');
+const originalHeights = shared.heights;
+let reads = 0;
+Object.defineProperty(shared, 'heights', { get() { reads++; return originalHeights; } });
+const warm = await buildTerrainTileMesh(lake, false, true, null, shared);
+assert.ok(reads, 'the prepared tile was reused');
+assert.deepEqual(warm, cold);
+assert.deepEqual(shared, original);
+
+const dry = decodeSurfaceTile(bank);
+assert.ok(dry.wf, 'exercise the river bank');
+const mesh = await buildTerrainTileMesh(bank, true, true);
+for (const cached of [shared, dry]) {
+  assert.deepEqual(await buildTerrainTileMesh(bank, true, true, null, cached), mesh);
+}
+// A replacement with the same tile coordinates must not reuse a stale surface.
+const before = reads;
+assert.deepEqual(await buildTerrainTileMesh(Uint8Array.from(lake), true, true, null, shared), cold);
+assert.equal(reads, before);
+const regional = await buildTerrainTileMesh(bank, true, false);
+assert.deepEqual(await buildTerrainTileMesh(bank, true, false, null, dry), regional);
+setHanRiverData({ ...river, spine: [] });
+assert.deepEqual(await buildTerrainTileMesh(bank, true, true, null, dry), await buildTerrainTileMesh(bank, true, true));
+
+// Preserve the winding and diagonal of every quad, including rectangular grids.
+for (const Type of [Uint16Array, Uint32Array]) for (const flip of [null, (x,z) => (x+z)%2]) {
+  const idx = new Type(3*2*6), expected = [];
+  fillGridIdx(idx,3,2,flip);
+  for (let z=0; z<2; z++) for (let x=0; x<3; x++) {
+    const a=z*4+x, b=a+1, c=a+4, d=c+1;
+    if (flip?.(x,z)) expected.push(a,c,d,a,d,b);
+    else expected.push(a,c,b,b,c,d);
+  }
+  assert.deepEqual([...idx],expected);
+}
+console.log('[PASS] Terrain reuse, lake isolation, replacement and grid diagonals');

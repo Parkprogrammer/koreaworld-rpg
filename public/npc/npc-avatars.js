@@ -21,14 +21,15 @@ export function createNearAvatars({ scene, low, THREE, slots, camera }) {
     if (!e.d) return;
     const o = e.d.obj;
     o.visible = false;
-    if (o.parent !== scene) scene.add(o); // detach before the room disposes its scene
+    // Invisible children still get a full bone traversal during scene.updateMatrixWorld.
+    // Keep the rig in the cache, outside both scenes, until it is drawn again.
+    o.removeFromParent();
     if (e.layer != null) { o.traverse(n => n.layers.disable(e.layer)); e.layer = null; }
   }
   function drop(uid) {
     const e = cache.get(uid);
     if (!e) return;
     release(e);
-    e.d?.obj.removeFromParent();
     e.d?.dispose();
     cache.delete(uid);
   }
@@ -103,7 +104,7 @@ export function createNearAvatars({ scene, low, THREE, slots, camera }) {
       }
       if (!e) { if (!building && t >= retry) void build(a); continue; }
       if (!e.d) continue;
-      if (e.a !== a) { release(e); e.a = a; }
+      if (e.a !== a) { if (e.a) release(e); e.a = a; }
       e.at = t;
       const o = e.d.obj;
       // Keep the outfit when looking away, but skip bone and utensil work.
@@ -112,6 +113,7 @@ export function createNearAvatars({ scene, low, THREE, slots, camera }) {
         if (!view.intersectsSphere(bounds)) {
           if (a._idx >= 0) slots.get(a.arch).m.setMatrixAt(a._idx, hidden);
           o.visible = false;
+          o.removeFromParent();
           a._av = 1;
           continue;
         }
@@ -123,8 +125,9 @@ export function createNearAvatars({ scene, low, THREE, slots, camera }) {
       e.d.step(dt, a.gaitSpeed || 0, a.wv > 0 ? 'wave' : undefined, a, a === speaker ? a._bt : '');
       // 이번 프레임에 실제로 그리는 대상만 접는다. 교대 시 한 프레임 겹치거나 사라지지 않는다.
       if (a._idx >= 0) slots.get(a.arch).m.setMatrixAt(a._idx, hidden); // 손님은 근접 선택 뒤에만 인스턴스를 쓴다
+      const target = a.guestScene || scene;
+      if (o.parent !== target) target.add(o);
       if (a.guestScene) {
-        if (o.parent !== a.guestScene) a.guestScene.add(o);
         // A phone may be attached to the rig after the first frame.
         if (a.guestLayer != null && (e.layer !== a.guestLayer || e.children !== o.children.length)) {
           e.layer = a.guestLayer; e.children = o.children.length;
