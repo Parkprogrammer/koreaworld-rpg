@@ -19,6 +19,14 @@ export function threeLeanPlugin() {
     name: 'seoul-three-lean',
     apply: 'build',
     transform(code, id) {
+      // Generate the 256 UUID byte labels once instead of shipping their
+      // full spelling. Transform only the exact table from Three.js.
+      if (/three[\\/]src[\\/]math[\\/]MathUtils\.js$/.test(id)) {
+        const bytes = Array.from({length:256}, (_, i) => "'" + i.toString(16).padStart(2, '0') + "'");
+        const lut = '[ ' + bytes.join(', ') + ' ]';
+        if (code.includes(lut))
+          return { code: code.replace(lut, "Array.from({length:256},(_,i)=>i.toString(16).padStart(2,'0'))"), map: null };
+      }
       if (/three[\\/]src[\\/]renderers[\\/]WebGLRenderer\.js$/.test(id)) return { code: stubRenderer(code), map: null };
       if (!/three[\\/]src[\\/]/.test(id) || /[\\/]nodes[\\/]/.test(id) || !code.includes('\ttoJSON(')) return;
       let out = '', i = 0, n = 0;

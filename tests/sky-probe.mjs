@@ -6,10 +6,45 @@ import { Scene, Fog, Vector3, PerspectiveCamera, HemisphereLight, DirectionalLig
 import { Sky } from 'three/addons/objects/Sky.js';
 import { minifyGLSL, minifyGLSLInCode } from '../scripts/vite-glsl-minify.mjs';
 import { createEnvironment, setTodPresets, setSkyFrag } from '../src/environment.js';
+import { pathToFileURL } from 'node:url';
+import { threeLeanPlugin } from '../scripts/vite-three-lean.mjs';
 import { createRequire } from 'node:module';
 import { threeShaderAssetsPlugin } from '../scripts/vite-three-shader-assets.mjs';
 import { cloudSky } from '../src/sky-clouds.js';
 import { sunsetSource, blueHour } from '../scripts/patches/blue-hour.mjs';
+
+// Test the shipped assembly, including ordering and both bytes of every
+// half float. Load the local Three.js module with its relative imports
+// resolved as files, just as the bundler would.
+{
+  const require = createRequire(import.meta.url);
+  const load = (code,file) => {
+    const absolute = code.replace(/from '(\.\.\/[^']+)'/g, (_, path) =>
+      'from "'+new URL(path,pathToFileURL(file)).href+'"');
+    return import('data:text/javascript;base64,'+Buffer.from(absolute).toString('base64'));
+  };
+  const file = require.resolve('three/src/renderers/shaders/DFGLUTData.js');
+  const assets = [];
+  const packed = threeShaderAssetsPlugin().transform.call({
+    emitFile({source}) { assets.push(JSON.parse(source)); return 'pack'; },
+  }, readFileSync(file,'utf8'), file);
+  assert.equal(assets.length,1);
+  const slot = +packed.match(/atob\(threeShaderData\[(\d+)\]\)/)[1];
+  const module = await load(packed.replace("import threeShaderData from 'virtual:seoul-three-shaders';",
+    'const threeShaderData='+JSON.stringify({[slot]:assets[0][slot]})+';'),file);
+  const actual = module.getDFGLUT();
+  const original = (await import('three/src/renderers/shaders/DFGLUTData.js')).getDFGLUT();
+  assert.deepEqual(actual.image.data,original.image.data);
+  assert.equal(actual.type,original.type);
+  assert.equal(actual.format,original.format);
+  assert.equal(module.getDFGLUT(),actual);
+
+  const math = require.resolve('three/src/math/MathUtils.js');
+  const source = readFileSync(math,'utf8');
+  const lean = threeLeanPlugin().transform(source,math).code;
+  const table = src => load(src+'\nexport { _lut };',math);
+  assert.deepEqual((await table(lean))._lut,(await table(source))._lut);
+}
 
 // Check what Vite actually substitutes into the two addon slots. This catches
 // missing preloads and differences between direct source tests and release.

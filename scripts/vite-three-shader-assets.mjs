@@ -77,6 +77,24 @@ export function threeShaderAssetsPlugin() {
     if (found !== count) throw new Error('Three shader definitions changed in ' + name);
     lighting.set(file, packed);
   }
+  // The RG16F split-sum texture is shader data too. Put its two byte
+  // planes in the same hashed preload. The high bytes are less noisy
+  // than the mantissas. Reconstruct words explicitly on either endian.
+  const dfgPath = path.join(root, 'DFGLUTData.js').replaceAll('\\', '/');
+  const dfg = fs.readFileSync(dfgPath, 'utf8');
+  const lut = /const DATA = new Uint16Array\(\s*\[([^\]]*)\]\s*\);/.exec(dfg);
+  const words = lut?.[1].split(',').map(s => s.trim()).filter(Boolean);
+  if (words?.length !== 512 || !words.every(s => /^0x[\da-f]{4}$/i.test(s)))
+    throw new Error('Unexpected format for Three.js 16x16 RG16F DFG texture');
+  const pixels = Buffer.alloc(1024);
+  words.forEach((word, i) => {
+    pixels[i] = Number(word) >>> 8;
+    pixels[512 + i] = Number(word) & 255;
+  });
+  const index = add(pixels.toString('base64'));
+  lighting.set(dfgPath, dfg.replace(lut[0],
+    'const bytes = atob(threeShaderData[' + index + ']);\n' +
+    'const DATA = Uint16Array.from({length:512},(_,i)=>bytes.charCodeAt(i)*256+bytes.charCodeAt(i+512));'));
   let ref, sawSky;
 
   return {
