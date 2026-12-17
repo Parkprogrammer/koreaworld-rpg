@@ -40,6 +40,12 @@ try {
     camera.updateMatrixWorld();
     scene.onBeforeRender(null, scene, camera);
   };
+  const checkUpload = mesh => {
+    for (const attr of [mesh.instanceMatrix,mesh.geometry.attributes.aSig,mesh.instanceColor]) {
+      const words = mesh.count * attr.itemSize;
+      assert.deepEqual(attr.updateRanges,words===attr.array.length ? [] : [{start:0,count:words}]);
+    }
+  };
   const matrix = new THREE.Matrix4(), color = new THREE.Color(0x37aeca);
   const put = (i, d) => im.setMatrixAt(i, matrix.makeTranslation(x, 0, z - d));
   im.instanceMatrix.array.fill(0);
@@ -57,6 +63,7 @@ try {
     assert.deepEqual([hi.count, lo.count], ready ? [1, 0] : [0, 1]);
     const drawn = ready ? hi : lo;
     assert.ok(drawn.visible);
+    checkUpload(drawn);
     assert.equal(drawn.instanceMatrix.array[14], z - 20);
     assert.equal(drawn.sigA[0], 12 * 32 + 3.25);
     assert.deepEqual(drawn.instanceColor.array.slice(0, 3), im.instanceColor.array.slice(36, 39));
@@ -66,12 +73,14 @@ try {
     point(1);
     assert.deepEqual([hi.count, lo.count], distance < 140 ? [1, 0] : [0, 1], 'visible sedan at ' + distance);
     const visible = hi.count ? hi : lo;
+    checkUpload(visible);
     assert.equal(visible.instanceMatrix.array[14], z - distance);
     assert.equal(visible.sigA[0], 12 * 32 + 3.25);
     assert.deepEqual(visible.instanceColor.array.slice(0, 3), im.instanceColor.array.slice(36, 39));
   }
   point(-1);
   assert.deepEqual([hi.count, lo.count], [12, 0]);
+  checkUpload(hi);
   console.log('[PASS] camera turn, 140 m vehicle LOD, signal and color continuity, high-detail triangles per sedan', hi.geometry.index.count / 3);
 } finally {
   traffic.dispose();

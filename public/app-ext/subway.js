@@ -247,15 +247,30 @@ function createSubwaySystem({ scene, origin = SEOUL_ORIGIN, heightAt, sampleTerr
       s._exit = s.exits?.length ? exXZ(s.exits[0]) : null;
       s._rx = s._exit?.[0] ?? s.x; s._rz = s._exit?.[1] ?? s.z;
     }
+    // Index the projected main exits. Keep station slots
+    // and each exit's road order stable, including ties when snapping.
+    const byX = stations.filter(s => Number.isFinite(s._rx) && Number.isFinite(s._rz)).sort((a,b) => a._rx - b._rx);
+    function firstAt(x) {
+      let lo = 0, hi = byX.length;
+      while (lo < hi) {
+        const mid = (lo + hi) >>> 1;
+        if (byX[mid]._rx < x) lo = mid + 1;
+        else hi = mid;
+      }
+      return lo;
+    }
     for (let j = 0; j < (mapRoads?.length || 0); j++) {
       const r = mapRoads[j], c = r[0], w = r[1]; if (c > 4 || c === 8 || r.length < 6) continue;
       let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
       for (let i = 2; i + 1 < r.length; i += 2) { x0 = Mn(x0, r[i]); x1 = Mx(x1, r[i]); z0 = Mn(z0, r[i + 1]); z1 = Mx(z1, r[i + 1]); }
-      for (const s of stations) if (s._rx >= x0 - 105 && s._rx <= x1 + 105 && s._rz >= z0 - 105 && s._rz <= z1 + 105)
+      for (let k = firstAt(x0 - 105); k < byX.length && byX[k]._rx <= x1 + 105; k++) {
+        const s = byX[k];
+        if (s._rz < z0 - 105 || s._rz > z1 + 105) continue;
         for (let i = 2; i + 3 < r.length; i += 2) {
           const ax = r[i], az = r[i + 1], bx = r[i + 2], bz = r[i + 3];
           if (Mn(ax, bx) <= s._rx + 95 && Mx(ax, bx) >= s._rx - 95 && Mn(az, bz) <= s._rz + 95 && Mx(az, bz) >= s._rz - 95) s._ns.push({ c, w, ax, az, bx, bz, laneW: mapW?.[j] });
         }
+      }
     }
     for (const s of stations) { snapSt(s, 0); s.y = hAt(s.exitX, s.exitZ); s.totemY = hAt(s.totemX, s.totemZ, s.y); upInst(s); }
     for (const x of XE) [x.x, x.z, x.yw] = exXZ(x.e); xN = []; canI.count = glI.count = XB; syncX();

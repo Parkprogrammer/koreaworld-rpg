@@ -195,6 +195,23 @@ try {
     for(let t=0;t<6;t++) traffic.update(1/30,st.pos);
     assert.ok(a.active && a.edge===from && a.motion[0]>66 && Number.isFinite(a.motion[5]));
   }
+  // Join a real street from a synthetic elevated ramp. The winning road
+  // must be checked for height, but roads beyond the join radius never can win.
+  const street = traffic.graph.edges.find(e => !e.cf && !e.bridge && !e.ys && e.L > 35 && e.L < 150 &&
+    Math.hypot(e.pts[0]-5050,e.pts[1]-1740) < 150);
+  const [ex,ez] = street.pts, dx = street.dx0, dz = street.dz0;
+  const ramp = viaductEdges({pts:[[ex-80*dx,ez-80*dz],[ex,ez]],ys:[9,1],c:1,w:9,o:1},-7)[0];
+  const probes = [];
+  stream.deckHeightAt = (x,z,ref) => {
+    if (ref===1) probes.push(Math.hypot(x-ex,z-ez));
+    return -Infinity;
+  };
+  Object.assign(a,{active:true,edge:ramp,nf:null,nx:null,turn:0,lane:0,lo:0,respawn:0,
+    blockRecycle:0,n2:null,n2e:null,cv:null,hl:null,sr:false});
+  a.motion.set([48,8,0,3,ex-32*dx,4,ez-32*dz,dx,dz,Math.atan2(dx,dz)]);
+  traffic.update(1/30,st.pos);
+  assert.ok(a.nx && a.nx.pts[0]===ex && a.nx.pts[1]===ez,'handoff to the street');
+  assert.ok(probes.includes(0) && probes.every(d=>d<15),'height probes limited to eligible links');
   console.log('[PASS] one-way deck bends without a street junction');
   console.log('[PASS] passing sedan, distant traffic and blocked vehicle retained until out of view');
 } finally {
