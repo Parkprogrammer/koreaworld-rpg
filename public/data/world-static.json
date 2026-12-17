@@ -43027,7 +43027,7 @@
     "sarang-church": 32.37,
     "shinsegae-main": 47.11,
     "kyobo-gwanghwamun": 38.64,
-    "bank-of-korea": 46.81,
+    "bank-of-korea": 46.63,
     "jongno-tower": 40.67,
     "seodaemun-prison": 60.54,
     "samsung-seocho": 20.6,
@@ -44310,7 +44310,13 @@
     "myeongdong-theater": 44.85485,
     "myeongdong-station-cinema": 52.31132,
     "myeongdong-arcades": 48.29999923706055,
-    "samseong-superior": 28.91778
+    "samseong-superior": 28.91778,
+    "seoul-post-tower": 48.6,
+    "aloft-myeongdong": 46.518,
+    "hoehyeon-entrances": 46.6,
+    "myeongdong-noon-square": 48.49511,
+    "myeongdong-screen": 45.36857,
+    "bok-head-office": 46.68000030517578
   },
   "jumpSpots": [
     [

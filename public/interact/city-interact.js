@@ -137,7 +137,7 @@ export async function createCityInteract(g) {
     if (r.won > 0 && q.addWon) { q.addWon(r.won); g.toast(fmt(globalThis.__i18n?.tr?.(T.kpass) ?? T.kpass, { k: r.n, n: r.won.toLocaleString() })); }
   };
   let subIn = null; // 지하철을 탄 곳 { x, z, t, add }: 10분 안에 한 번에 1 km 넘게 옮겨져(내린 역으로 타고 감) 탄 곳에서 1.5 km 넘으면 거리 추가운임
-  const pay = async (n, okMsg, active, receipt, paid) => {
+  const pay = async (n, okMsg, active, receipt, paid, short) => {
     const owner = receipt && g.npc?.()?.life, claim = owner?.manual;
     const shopName = receipt && (receipt[2] || inside?.c?.name);
     let q;
@@ -146,7 +146,11 @@ export async function createCityInteract(g) {
     if (!q) { g.toast(globalThis.__i18n?.tr?.(T.payUnavailable) ?? T.payUnavailable); return false; }
     if (active && !active()) return false;
     // 지갑(addWon, 휴대폰 결제와 공용)이 아직 없으면 무료로 둡니다
-    if (q.addWon && (balance(q) < n || q.addWon(-n) === false)) { g.toast(fmt(T.poor, { n: n.toLocaleString() })); return false; }
+    if (q.addWon) {
+      const funds = balance(q);
+      if (funds < n && short?.(n - funds, funds)) return false;
+      if (funds < n || q.addWon(-n) === false) { g.toast(fmt(T.poor, { n: n.toLocaleString() })); return false; }
+    }
     if (q.addWon) { const c = inside?.c || cur; logSpend(c?.icon || (okMsg?.startsWith?.('🚌') ? '🚌' : okMsg?.startsWith?.('🚇') ? '🚇' : '💳'), shopName || c?.name || c?.label || (okMsg?.startsWith?.('🚌') || okMsg?.startsWith?.('🚇') ? T.spendTransit : ''), n); } // 최근 결제 내역: 가게 이름(카드 이용 내역처럼)
     sfx(n === J.fare.subway || n === J.fare.bus || n === J.fare.busNight || n === J.fare.early.subway || n === J.fare.early.bus || Object.values(J.transitRegion || {}).some(v => v.bus === n || v.subway === n) || okMsg?.startsWith?.('🚇') || okMsg?.startsWith?.('🚌') ? 'tap' : 'pay');
     if (okMsg) g.toast(okMsg);
@@ -294,8 +298,9 @@ export async function createCityInteract(g) {
       D.getElementById('ci-ui')?.classList.contains('mini') === false;
     const door = cur?.kind === 'shop' && !inside && J.rooms[cur.sk];
     const action = door && (shopLimit(cur.sk) ? T.info : isOpen(cur.sk, cur) ? (pair ? T.enterTogether : T.enterShop) : T.shopHours);
+    const familiar = cur?.central && T.stallAgain && stallOrder(cur, g.npc?.()?.life, true);
     const ph = !cur || duplicate ? '' : '<kbd>E</kbd>' + cur.icon + ' ' + (door
-      ? '<span>' + esc(cur.name) + '</span> <strong>' + esc(action) + '</strong>' : esc(cur.label));
+      ? '<span>' + esc(cur.name) + '</span> <strong>' + esc(action) + '</strong>' : esc(familiar || cur.label));
     if (ph !== lastPh) {
       lastPh = ph;
       prompt.classList.toggle('ci-store', !!door);
@@ -413,10 +418,12 @@ export async function createCityInteract(g) {
     }, 1500);
   }
   // 좌석을 쓰지 않는 명동8길의 주문. 결제와 수령이 모두 끝나야 같은 매대에서만 기억한다.
-  function stallOrder(c, owner) {
+  let stallHistory;
+  function stallOrder(c, owner, preview = false) {
     const G = globalThis.__game, world = G?.manifest?.worldId;
     if (!c.central || !world || owner && !owner.n?.uuid) return;
-    const key = JSON.stringify([world, owner?.n?.uuid || 'me', Math.round(c.x*10), Math.round(c.z*10)]);
+    const body = owner?.n?.uuid || 'me';
+    const key = JSON.stringify([world, body, Math.round(c.x*10), Math.round(c.z*10)]);
     // 생활 모듈이 늦게 도착할 때도 같은 몸의 저장 칸을 쓴다.
     const store = 'seoulworld-rpg.life.v1';
     const state = () => {
@@ -425,8 +432,16 @@ export async function createCityInteract(g) {
     };
     const orders = sv => Array.isArray(sv?.stallOrders) ? sv.stallOrders.slice(0,4).filter(r =>
       Array.isArray(r) && r.length === 2 && typeof r[0] === 'string' && typeof r[1] === 'string') : [];
+    // 안내가 보일 때 저장소를 매번 읽지 않는다. 몸이나 기록이 바뀌거나 메뉴를 열면 갱신한다.
+    const source = G.life?.state ? G.life.state.stallOrders ?? null : undefined;
+    if (!preview || stallHistory?.body !== body || stallHistory.world !== world || stallHistory.source !== source) {
+      stallHistory = { world, body, source, list: orders(state()) };
+    }
+    const last = stallHistory.list.find(r => r[0] === key)?.[1];
+    if (preview) return last && J.menu.street?.some(([name]) => name === last) && inSeason(last) && wxOk(last)
+      ? T.stallAgain[last] : null;
     return {
-      last: orders(state()).find(r => r[0] === key)?.[1],
+      last,
       ticket(dish) {
         let paid = false;
         return step => {
@@ -435,6 +450,7 @@ export async function createCityInteract(g) {
           const sv = state();
           if (!sv || typeof sv !== 'object' || Array.isArray(sv)) return;
           sv.stallOrders = [[key,dish], ...orders(sv).filter(r => r[0] !== key)].slice(0,4);
+          stallHistory = null;
           // 생활 모듈이 있으면 바로 뒤의 koop:act가 함께 저장한다.
           if (!G.life?.state) try { localStorage.setItem(store,JSON.stringify(sv)); } catch {}
         };
@@ -445,7 +461,7 @@ export async function createCityInteract(g) {
     const at = kind === 'cafe' ? seatAt : undefined, ticket = at ? inside?.people?.ticket?.(name) : active?.ticket?.(name);
     const card = active && panel.firstChild;
     const label = kind === 'street' && shopName ? fmt(shopName, {s:name}) : shopName;
-    const ok = await pay(n, fmt(T.paid, { i: icon, name, n: n.toLocaleString() }), active && (() => card === panel.firstChild && active.check()), [kind, [name], label], ticket);
+    const ok = await pay(n, fmt(T.paid, { i: icon, name, n: n.toLocaleString() }), active && (() => card === panel.firstChild && active.check()), [kind, [name], label], ticket, active?.short);
     if (ok) { checkDone(name); drank(name); }
     if (ok && fx) later(fx, icon, undefined, at, ticket);
     return ok;
@@ -847,7 +863,16 @@ export async function createCityInteract(g) {
       const sub = hours && T.stallSub ? [fmt(T.stallSub, { a: clock(hours[0]), b: clock(hours[1]) })] : [];
       const order = stallOrder(c, owner);
       const label = c.central && T.stallReceipt || T.stallFood || c.label;
-      const rows = buy('street', c.icon, '', 'street', label, {check:atStall, ticket:order?.ticket});
+      // 거절된 메뉴를 계속 권하지 않는다. 손가락 아래의 메뉴 순서와 영업시간은 그대로 둔다.
+      const hoursLines = sub.length;
+      const rows = buy('street', c.icon, '', 'street', label, {check:atStall, ticket:order?.ticket, short: c.central ? offer : null});
+      function offer(missing, funds) {
+        const alt = rows.find(([dish, price]) => price <= funds && inSeason(dish) && wxOk(dish));
+        const message = alt ? T.stallOffer : T.stallShort;
+        if (!message) return false;
+        sub.splice(0, sub.length - hoursLines, fmt(message, {n:missing.toLocaleString(), s:alt?.[0]}));
+        return true;
+      }
       const i = rows.findIndex(([dish]) => dish === order?.last);
       if (i >= 0) {
         if (i > 0) rows.unshift(...rows.splice(i,1));

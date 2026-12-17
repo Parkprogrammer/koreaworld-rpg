@@ -1,5 +1,6 @@
 // 공통 외형 규칙(public/avatar/look.js)과 거리 시민 지오메트리 분류(public/npc/npc-geo.js) 시험. 브라우저 없이 돈다.
 // 1) 시민 체형 부품이 아바타 부품과 같은지 2) 분포가 근거 값과 맞는지 3) 옷 색이 맨살처럼 보이지 않는지 4) 분류가 손 색으로만 피부를 칠하는지
+import { checkPack } from './helpers/pack-shape.mjs';
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
@@ -76,6 +77,13 @@ for (const a of cit.archetypes) {
     const u = Math.round(uv[i*2]), b = u >> 8;
     return cls[i] === 0 && b === (u & 255) && (b === chest || b === wrist);
   };
+  // Rigid Chest-only vertices own their original bag dye, even on
+  // a citizen with a saturated shirt colour in the distant crowd.
+  const tag = chest * 257, backpack = ['kr-youth-m','kr-child-boy','kr-child-girl'].includes(a.id);
+  assert.ok(dye.includes('&&_u!=' + tag + '&&'));
+  for (let i=0;i<cls.length;i++) {
+    assert.equal(Math.round(uv[i*2])===tag,backpack && staff(i), a.id+' rigid chest strap');
+  }
   const ix = e.index.array, hidden = new Set();
   for (let i = 0; i < ix.length; i += 3) {
     const h = staff(ix[i]);
@@ -84,9 +92,26 @@ for (const a of cit.archetypes) {
   }
   // The cane has the same Wrist.R binding. Its actor preserves a positive
   // skin key even on duty, covered by citizen-avatar.mjs.
-  const pieces = {'kr-office-m':16,'kr-office-f':40,'kr-youth-m':24,'kr-youth-f':12,'kr-senior-f':12,'kr-senior-m':15,
-    'kr-child-boy':28,'kr-child-girl':26,'kr-worker':0};
+  const pieces = {'kr-office-m':16,'kr-office-f':40,'kr-youth-m':86,'kr-youth-f':12,'kr-senior-f':12,'kr-senior-m':15,
+    'kr-child-boy':86,'kr-child-girl':86,'kr-worker':0};
   assert.equal(hidden.size,pieces[a.id],a.id + ' rigid bag or cane vertices');
+  if (['kr-youth-m','kr-child-boy','kr-child-girl'].includes(a.id)) {
+    checkPack(e,a.id,hidden);
+    // A loop alone is insufficient. The shoulder ribbons must be on
+    // top of the shirt at the front, with no empty space under them.
+    const [x0,x1,y0,y1,,z1] = g.parser.json.meshes[0].extras.packFrame;
+    const torso = new THREE.Mesh(e), ray = new THREE.Raycaster();
+    ray.ray.direction.set(0,0,-1);
+    for (const sign of [-1,1]) for (let r=0;r<11;r++) for (const f of [.31,.335,.36]) {
+      ray.ray.origin.set((x0+x1)/2+sign*f*(x1-x0),y0+(.66+.05*r)*(y1-y0),z1+1);
+      const hits = ray.intersectObject(torso,false);
+      const strap = hits.find(h => hidden.has(h.face.a));
+      const shirt = hits.find(h => !hidden.has(h.face.a));
+      const gap = shirt?.distance - strap?.distance;
+      assert.ok(gap > 0 && gap < .03,a.id+' strap gap '+gap+' m, row '+r);
+    }
+    torso.material.dispose();
+  }
   const hand = new Map(); for (let i = 0; i < cls.length; i++) { const bn = Math.round(uv[i * 2]) >> 8; if ((bn === 9 || bn === 13) && cls[i] === 1) hand.set(hx(col, i), 1); }
   assert.equal(hand.size, 1, a.id + ': one skin color, taken from the hands');
   for (let i = 0; i < cls.length; i++) {

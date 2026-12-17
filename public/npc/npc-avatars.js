@@ -7,6 +7,19 @@ export function createNearAvatars({ scene, low, THREE, slots, camera }) {
   const cache = new Map(), hidden = new THREE.Matrix4().makeScale(0, 0, 0);
   const view = camera && new THREE.Frustum(), vp = camera && new THREE.Matrix4();
   const bounds = camera && new THREE.Sphere(new THREE.Vector3(), 1.4);
+  const inView = a => {
+    bounds.center.set(a.x, a._gy + .9, a.z);
+    return view.intersectsSphere(bounds);
+  };
+  // Hold two recently seen faces for quick turns, not a private MSAA buffer per guest.
+  const faces = new Set();
+  let faceCap;
+  const reuse = () => faces.size >= faceCap ? retireFace() : null;
+  function retireFace() {
+    const e = faces.values().next().value;
+    faces.delete(e);
+    return e.d.releaseFace();
+  }
   // The largest shop seats 40, with additional staff and arriving parties.
   const scores = new Float64Array(64), chosen = new Array(scores.length).fill(null);
   function indexOfUid(uid) {
@@ -30,6 +43,7 @@ export function createNearAvatars({ scene, low, THREE, slots, camera }) {
     const e = cache.get(uid);
     if (!e) return;
     release(e);
+    faces.delete(e);
     e.d?.dispose();
     cache.delete(uid);
   }
@@ -68,6 +82,7 @@ export function createNearAvatars({ scene, low, THREE, slots, camera }) {
     const indoor = !!all[0]?.guestScene, full = lowNow ? 1 : 6, range = lowNow ? 10 : 20;
     const limit = indoor ? scores.length : camera ? (lowNow ? 5 : 16) : full;
     if (camera) view.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    faceCap = full + 2;
     // Stable, nearest first. A second appearance of the same UUID can
     // improve its score but must never occupy another detailed slot.
     chosen.fill(null);
@@ -77,7 +92,8 @@ export function createNearAvatars({ scene, low, THREE, slots, camera }) {
       const dx = a.x - px, dz = a.z - pz, r = range + (a._av ? 6 : 0);
       const d2 = dx*dx + dz*dz;
       if (!indoor && !(d2 < r*r)) continue;
-      const score = a.npc.uuid === selected ? -10 : Math.sqrt(d2) - (a._av ? 1.5 : 0);
+      let score = a.npc.uuid === selected ? -10 : Math.sqrt(d2) - (a._av ? 1.5 : 0);
+      if (camera && !indoor && !inView(a)) score += range + 20;
       if (count === limit && score >= scores[limit - 1]) continue;
       let i = indexOfUid(a.npc.uuid);
       if (i < 0) {
@@ -93,6 +109,7 @@ export function createNearAvatars({ scene, low, THREE, slots, camera }) {
       scores[i] = score;
     }
     for (const e of cache.values()) if (e.a && !chosen.includes(e.a)) release(e);
+    let close = 0, baked = false;
     for (let i = 0; i < count; i++) {
       const a = chosen[i], uid = a.npc.uuid;
       const e = cache.get(uid);
@@ -109,16 +126,22 @@ export function createNearAvatars({ scene, low, THREE, slots, camera }) {
       const o = e.d.obj;
       // Keep the outfit when looking away, but skip bone and utensil work.
       if (camera) {
-        bounds.center.set(a.x, a._gy + .9, a.z);
-        if (!view.intersectsSphere(bounds)) {
+        if (!inView(a)) {
           if (a._idx >= 0) slots.get(a.arch).m.setMatrixAt(a._idx, hidden);
           o.visible = false;
           o.removeFromParent();
           a._av = 1;
           continue;
         }
+        // One new portrait per frame even after a quick turn in a crowded room.
+        if (close < full) {
+          const active = faces.delete(e);
+          if (active || !baked && e.d.detailFace?.(reuse)) {
+            faces.add(e); close++;
+            if (!active) baked = true;
+          }
+        }
       }
-      if (i < full) e.d.detailFace?.();
       o.position.set(a.x, a._gy + e.foot, a.z);
       o.rotation.set(0, a.yaw, 0);
       o.userData.hM = a.hM;
@@ -137,13 +160,18 @@ export function createNearAvatars({ scene, low, THREE, slots, camera }) {
       o.visible = true;
       a._av = 1;
     }
+    while (faces.size > faceCap) retireFace().dispose();
     if (cache.size > (indoor ? count : limit) + 6) {
       let old;
       for (const [uid, e] of cache) if (!e.a && e.d && (!old || e.at < cache.get(old).at)) old = uid;
       if (old) drop(old);
     }
   }
-  function hideAll() { chosen.fill(null); for (const e of cache.values()) release(e); }
+  function hideAll() {
+    chosen.fill(null);
+    for (const e of cache.values()) release(e);
+    while (faces.size) retireFace().dispose();
+  }
   function dispose() { off = true; chosen.fill(null); for (const uid of cache.keys()) drop(uid); }
   return { step, hideAll, dispose, get count() { let n = 0; for (const e of cache.values()) n += !!e.a; return n; }, get built() { return cache.size; } };
 }

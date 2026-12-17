@@ -145,6 +145,47 @@ for (const fps of [15, 30, 60]) {
     else assert.ok(end > 2 && drift < 1.15);
   }
 }
+// The customer is waiting at the counter while two people approach from
+// opposite directions. The walking pair should pass without crossing
+// into the queue or repeatedly changing their mind about which side to use.
+{
+  function marketPass(x, pace, dt, extra = {}, counter = 0, blocked = false) {
+    const a = {x, y:0, z:-4, marketWalk:true, ch:{c:6}, ...extra};
+    const p = {x:0, y:0, z:4}, speed = 1.35, flow = pedestrianFlow(()=>!blocked);
+    const people = counter ? [a, {x:counter, y:0, z:0}] : [a];
+    let gap = Infinity, edge = 0, changes = 0, previous = 0, customer = Infinity;
+    for (let i=0; i<8/dt; i++) {
+      const len = Math.hypot(a.x,22-a.z), fx = -a.x/len, fz = (22-a.z)/len;
+      const step = -pace*dt;
+      p.z += step;
+      flow.frame(people,dt,p,0,step);
+      const steer = flow.steer(a,fx,fz,speed,dt,0,p,0,step);
+      const distance = speed*dt*steer.scale;
+      a.x += distance*steer.fx; a.z += distance*steer.fz;
+      if (steer.fx*previous < -.08) changes++;
+      previous = steer.fx;
+      gap = Math.min(gap,Math.hypot(a.x,a.z-p.z));
+      customer = Math.min(customer,Math.hypot(a.x-counter,a.z));
+      edge = Math.max(edge,Math.abs(a.x));
+    }
+    return {gap,edge,changes,customer,finish:a.x};
+  }
+  for (const dt of [1/60,1/20,.1]) {
+    for (const x of [-.32,0,.32]) for (const pace of [1.4,5]) {
+      const {gap,edge,finish} = marketPass(x,pace,dt);
+      assert.ok(gap > .62 && edge < 1 && Math.abs(finish) < .7);
+    }
+    for (const side of [-1,1]) {
+      const {gap,customer,changes} = marketPass(.35*side,1.4,dt,{},1.25*side);
+      assert.ok(gap > .62 && customer > .62 && changes < 3);
+    }
+  }
+  assert.equal(marketPass(0,1.4,.05,{},0,true).edge,0);
+  assert.equal(marketPass(0,20,.05).edge,0);
+  assert.ok(marketPass(0,0,.05).gap > .62);
+  for (const state of [{_rd:1},{_np:{}},{_crossWalk:1},{xg:1},{cmp:1},{marketWalk:false},{ch:{c:1}},{y:2}])
+    assert.equal(marketPass(0,1.4,.05,state).edge,0);
+}
 for (const width of [.4, .28]) {
   const flow = pedestrianFlow((x, z) => Math.abs(z) < width);
   const pair = [{ x: -3, z: 0, dir: 1 }, { x: 3, z: 0, dir: -1 }];

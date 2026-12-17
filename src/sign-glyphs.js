@@ -113,16 +113,25 @@ function makeAtlas() {
       if (queued <= sent) return;
       // Three updateRanges assumes RGBA. Copy just the rectangular strip
       // added since the last visible frame, using the R8 row stride.
-      const row = Math.floor(sent / COLS), last = Math.floor((queued-1) / COLS);
-      const min = new THREE.Vector2(row === last ? sent % COLS * GLYPH_CELL : 0, row * GLYPH_CELL);
-      const max = new THREE.Vector2(row === last ? min.x + (queued-sent)*GLYPH_CELL : W, (last+1)*GLYPH_CELL);
       if (!sent) tex.source.dataReady = false;
+      // An empty storage allocation and intermediate strips must not rebuild
+      // the entire mip pyramid. The last copy does it once per visible batch.
       try {
-        renderer.copyTextureToTexture(source, tex, { min, max }, min);
+        tex.mipmapsAutoUpdate = false;
+        if (!sent) renderer.initTexture(tex);
+        let start = sent;
+        while (start < queued) {
+          const col = start % COLS;
+          const end = col ? Math.min(queued, start + COLS - col) : queued;
+          const min = new THREE.Vector2(col * GLYPH_CELL, Math.floor(start / COLS) * GLYPH_CELL);
+          const max = new THREE.Vector2(min.x + Math.min(end - start, COLS) * GLYPH_CELL, Math.ceil(end / COLS) * GLYPH_CELL);
+          tex.mipmapsAutoUpdate = end === queued;
+          renderer.copyTextureToTexture(source, tex, { min, max }, min);
+          start = end;
+        }
         sent = queued;
       } finally {
-        // A lost context must be able to restore every earlier glyph.
-        tex.source.dataReady = true;
+        tex.mipmapsAutoUpdate = tex.source.dataReady = true;
       }
     },
     dispose() {

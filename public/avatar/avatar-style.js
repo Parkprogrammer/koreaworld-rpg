@@ -52,6 +52,15 @@ const mkG = {
     g.computeVertexNormals();
     return g;
   },
+  // The crowd and the near rig share a pack pattern. Build its
+  // normals once, then fit the bag to the selected shirt like its straps.
+  pack: ({p,i,c}, school) => {
+    const g = new THREE.BufferGeometry(), pos = new THREE.Float32BufferAttribute(p, 3);
+    if (school) c.forEach((slot,j) => { if (slot === 4) pos.setX(j,pos.getX(j)*3.2); });
+    g.setAttribute('position', pos);
+    g.setIndex(i); g.computeVertexNormals(); g.slots = c;
+    return g;
+  },
   strap: strapMesh,
   panel: () => new THREE.PlaneGeometry(1, 1),
   box: () => new THREE.BoxGeometry(1, 1, 1),
@@ -59,19 +68,22 @@ const mkG = {
 };
 const GC = new Map(); const geo = (k, ...a) => GC.get(k + a.join()) || GC.set(k + a.join(), mkG[k](...a)).get(k + a.join());
 
-function collector() {
+function collector(indexed) {
+  const triangles = indexed ? [] : null;
   const P = [], N = [], C = [], m = new THREE.Matrix4(), nm = new THREE.Matrix3(), v = new THREE.Vector3(), col = new THREE.Color();
   return {
     // basis: 축 rt,u,f와 원점 o(공간 좌표), 단위 k. pos/scale은 그 축 기준 값, rot은 Euler(축 기준)
-    add(g, basis, pos, scl, rot, hex) {
+    add(g, basis, pos, scl, rot, hex, palette) {
       const { rt, u, f, o, k } = basis;
       const B = new THREE.Matrix4().makeBasis(rt, u, f);
       const L = new THREE.Matrix4().compose(new THREE.Vector3(...pos).multiplyScalar(k), new THREE.Quaternion().setFromEuler(new THREE.Euler(...(rot || [0, 0, 0]))), new THREE.Vector3(...scl).multiplyScalar(k));
       m.copy(B).multiply(L); m.setPosition(v.set(pos[0], pos[1], pos[2]).multiplyScalar(k).applyMatrix4(B).add(o));
       nm.getNormalMatrix(m); col.set(hex);
       const pa = g.attributes.position, na = g.attributes.normal, ix = g.index, cnt = ix ? ix.count : pa.count;
-      for (let i = 0; i < cnt; i++) {
-        const j = ix ? ix.getX(i) : i;
+      if (triangles) for (let i = 0; i < cnt; i++) triangles.push(P.length / 3 + (ix ? ix.getX(i) : i));
+      for (let i = 0, n = triangles ? pa.count : cnt; i < n; i++) {
+        const j = ix && !triangles ? ix.getX(i) : i;
+        if (palette) col.set(palette[g.slots[j]]);
         v.fromBufferAttribute(pa, j).applyMatrix4(m); P.push(v.x, v.y, v.z);
         v.fromBufferAttribute(na, j).applyMatrix3(nm).normalize(); N.push(v.x, v.y, v.z);
         C.push(col.r, col.g, col.b);
@@ -81,6 +93,7 @@ function collector() {
       if (!P.length) return null;
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
+      if (triangles) g.setIndex(triangles);
       g.computeBoundingSphere(); return g;
     },
   };
@@ -195,9 +208,9 @@ const regular = [.50, .88, .77, .84, .85, .93], fitted = [.51, .81, .79, 1.03, .
 // to horizontal at the side. Bake only once per cut and strap.
 function strapMesh([h, back, upper, crest, waist, side], pack) {
   const points = pack ? [
-    [-.46, .29, -back - .14], [-.55, h + .007, -.49 * back], [-.55, h - .013, .41 * upper],
+    [-.38, .19, -back - .25], [-.55, h + .007, -.49 * back], [-.55, h - .013, .41 * upper],
     [-.52, .24, upper + .075], [-.52, .09, crest + (crest < .89 ? -.05 : .04)], [-.61, -.055, waist - .025, .85],
-    [-.93 * side, -.16, .53 * waist, .30], [-.98 * side, -.215, -.28 * back, 0], [-.42, -.29, -back - .13, 0],
+    [-.93 * side, -.16, .53 * waist, .30], [-.98 * side, -.215, -.28 * back, 0], [-.42, -.265, -back - .21, 0],
   ] : [
     [.82, -.31, waist - .06, 0], [.974 * side, -.23, .38 * waist, 0], [side, -.18, -.23 * back, 0],
     [.88 * side, -.14, -.75 * back, .45], [.55, -.06, -.95 * back, .85], [.19, .06, -back, 1], [-.34, .31, -back, 1],
@@ -207,7 +220,7 @@ function strapMesh([h, back, upper, crest, waist, side], pack) {
   ];
   const g = new THREE.BufferGeometry(), pos = [], ix = [];
   for (const [u, y, z, turn = 1] of points) {
-    const n = pos.length / 3, x = u * (pack || 1), dx = (pack ? .074 : .053) * turn, dy = (pack ? -.022 * pack : .015) * (1 - turn);
+    const n = pos.length / 3, x = u * (pack || 1), dx = (pack ? .095 : .053) * turn, dy = (pack ? -.022 * pack : .015) * (1 - turn);
     pos.push(x - dx, y - dy, z, x + dx, y + dy, z);
     if (n) ix.push(n - 2, n, n + 1, n - 2, n + 1, n - 1);
   }
@@ -258,15 +271,23 @@ export function buildCarry({ w, d, h, body, trim, brass, rigid, skewer }, materi
 }
 
 // b: 가슴 공간 몸통 범위 { rt,u,f,o, w,h,dz (반폭, 높이, 앞뒤 반깊이), back (등 면까지 거리) }
-export function buildBackAcc(b, acc, dark) {
+export function buildBackAcc(b, acc, dark, pack, width = 1) {
   const bk = acc.back; if (!bk?.[0]) return null;
-  const c = collector(), B = { rt: b.rt, u: b.u, f: b.f, o: b.o, k: 1 }, [id, bc] = bk, W = b.w, H = b.h;
+  const c = collector(bk[0] === 'backpack'), B = { rt: b.rt, u: b.u, f: b.f, o: b.o, k: 1 }, [id, bc] = bk, W = b.w, H = b.h;
   const { top } = b, fit = strapCut[top] || (top?.startsWith('f-') ? fitted : regular), ink = dark(bc);
   if (id === 'backpack') {
-    c.add(geo('box'), B, [0, -H * .03, -b.back - W * .22], [W * 1.30, H * .70, W * .48], 0, bc);
-    c.add(geo('panel'), B, [0, -H * .2, -b.back - W * .47], [W * 1.08, H * .27, 1], [0, PI, 0], ink);
-    c.add(geo('panel'), B, [0, -H * .10, -b.back - W * .48], [W * .13, H * .032, 1], [0, PI, 0], '#d2ae74');
-    for (const s of [-1, 1]) c.add(geo('strap', fit, s), B, [0, 0, 0], [W, H, W], 0, ink);
+    const school = bc === '#f4c422', strap = school ? 0x2b384c : ink;
+    if (pack) {
+      // Scale the webbing with the shoulders, but keep the same case
+      // dimensions when the wearer changes build or sits against a chair.
+      const pocket = school ? (top?.startsWith('f-') ? 0xe67c8e : 0xe2ad12) :
+        new THREE.Color(bc).lerp(new THREE.Color(0xa3b4d8), .12);
+      const edge = school ? 0xffd946 : new THREE.Color(bc).lerp(new THREE.Color(0xc3ccdf), .175);
+      c.add(geo('pack', pack, school), B, [0, -H * .36, -b.back + W * .044],
+        [W * .00158 / width, H * .00066, W * .00046 / width], 0, bc, [bc, pocket, strap, 0xdcbb80, school ? 0xf4f7fa : 0x728094, edge,
+          school ? strap : 0x8d9bad, school ? bc : pocket]);
+    } else c.add(geo('box'), B, [0, -H * .03, -b.back - W * .22], [W * 1.30, H * .70, W * .48], 0, bc);
+    for (const s of [-1, 1]) c.add(geo('strap', fit, s), B, [0, 0, 0], [W, H, W], 0, strap);
   } else if (id === 'cross') {
     c.add(geo('strap', fit, false), B, [0, 0, 0], [W, H, W], 0, ink);
     const r = [-.16, .19, .10], q = new THREE.Euler(...r);

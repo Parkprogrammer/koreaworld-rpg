@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { pointInPoly as pip, quadsOf, fmt, segProj, getSh, colGeo, n3 } from '../src/streamer.js';
+import { ChunkCollider, pointInPoly as pip, quadsOf, fmt, segProj, getSh, colGeo, n3 } from '../src/streamer.js';
 import '../scripts/lib/world-static.mjs';
 import '../scripts/lib/han-river.mjs';
 import { createRealChunkReader } from './helpers/real-chunks.mjs';
@@ -72,7 +72,7 @@ console.log('main exits',system.stations.length,'moved',moved.length,'max',Math.
 // The actual Near worker includes class 5 roads absent from the overview.
 const chunkOf = await createRealChunkReader();
 // Hapjeong checks the opposite case. There the original exit sits in a building.
-for (const name of ['시청','화랑대','서울대입구','합정','혜화','도봉산','불암산']) {
+for (const name of ['시청','화랑대','서울대입구','합정','혜화','도봉산','불암산','태릉입구']) {
   const s = system.stations.find(a=>a.name===name);
   const x = s._rx, z = s._rz;
   const segs = [];
@@ -92,6 +92,45 @@ for (const name of ['시청','화랑대','서울대입구','합정','혜화','�
   assert.ok(s._cs);
   console.log(name, Math.hypot(x-s.exitX,z-s.exitZ));
   if (name === '화랑대' || name === '혜화') assert.equal(Math.hypot(x-s.exitX,z-s.exitZ), 0, name);
+  if (name === '태릉입구') {
+    // Exit 2 to the driveway crossing on Dongil-ro (OSM node 10301311875).
+    // Test the Near worker walls with the walking radius, including both sides
+    // of the footway centre line. The spawn and station sign alone were clear.
+    const probe = new ChunkCollider();
+    for (const [key, blocks] of streamer.collider.byChunk) probe.setChunk(key, blocks);
+    assert.equal(s.exits[0][3], '2');
+    const { roads } = chunkOf(17,-12);
+    const segment = (c, x, z) => {
+      const road = roads.find(r => r.c === c && r.pts.length > 1 &&
+        Math.hypot(r.pts[1][0]-x,r.pts[1][1]-z) < .1);
+      assert.ok(road, 'missing Dongil-ro segment');
+      const [[a,b],[u,v]] = road.pts, length = Math.hypot(u-a,v-b);
+      assert.ok(length > 17);
+      const dx = (u-a)/length, dz = (v-b)/length;
+      return { width: road.w, point: (d, offset) => [u-dx*d+dz*offset, v-dz*d-dx*offset] };
+    };
+    const { point: sidewalk } = segment(7, 8586, -5737.1);
+    const clear = ([x,z],[x1,z1]) => {
+      const n = Math.ceil(Math.hypot(x1-x,z1-z)*5);
+      for (let j=0; j<=n; j++) {
+        const p = { x: x+(x1-x)*j/n, z: z+(z1-z)*j/n };
+        assert.ok(!probe.push(p,.35), 'blocked Dongil-ro approach at '+p.x+','+p.z);
+      }
+    };
+    // Step across the front of the stair rails before turning south.
+    const apron = [s.spawnX+3*Math.cos(s.exitYaw), s.spawnZ-3*Math.sin(s.exitYaw)];
+    const corner = sidewalk(17,-1.55);
+    clear([s.spawnX,s.spawnZ],apron);
+    clear(apron,corner);
+    for (const offset of [-.35,0,.35]) {
+      clear(corner,sidewalk(14,offset));
+      clear(sidewalk(14,offset),sidewalk(0,offset));
+    }
+    // The same wall projected into the 11 m carriageway. Probe its west edge.
+    const { point: street, width } = segment(1, 8593.2, -5738.7);
+    const edge = .35 - width/2;
+    clear(street(12,edge),street(0,edge));
+  }
   if (name === '혜화') {
     for (const ref of ['3','4']) {
       const [lat,lon] = s.exits.find(e => e[3] === ref);

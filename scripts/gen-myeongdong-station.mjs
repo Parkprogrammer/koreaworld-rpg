@@ -2,14 +2,13 @@
 // 명동 밀리오레: 서울 중구 퇴계로 115 (충무로1가 24-1), 명동역 5, 6번 출구 앞, 지상 17층, 청크 높이 78.0m.
 // 하나은행 본점: 서울 중구 을지로 35 (을지로1가 101-1), 을지로입구역 1, 2번 출구 앞, 지상 26층, 청크 높이 110.0m.
 // 데이터 출처: OpenStreetMap / V-World 기반 게임 청크 외곽선 (public/chunks/c_1_1.bin, public/chunks/c_0_0.bin).
-// 층별 높이, 패널 색, 야간 조명, 창 분할은 공개 건축 정보(층수, 곡면 커튼월, 수평 알루미늄 핀 외관)에 맞춘 추정(approxFacade, approxDims).
+// 층별 높이, 패널 색, 야간 조명, 창 분할은 공개 건축 정보(층수, 곡면 커튼월, 남측 세로 핀 외관)에 맞춘 추정(approxFacade, approxDims).
 // 저층 상가(지상 1층)와 옥상 건물명 표지 공간은 가리지 않고 남겨 둔다.
-import { readFileSync, mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { execFileSync } from 'node:child_process';
+import { readFileSync, writeFileSync } from 'node:fs';
+import gltfpack from 'gltfpack';
 import { Document, NodeIO } from '@gltf-transform/core';
 import sharp from 'sharp';
+import { hanaFacade } from './lib/hana-facade.mjs';
 import { hotelSkin } from './lib/myeongdong-hotel.mjs';
 import { Color } from 'three';
 import { decodeChunk } from '../src/chunk-decode.js';
@@ -39,47 +38,13 @@ function getRing(b) {
   return { pts, ox, oz };
 }
 
-async function exportBuckets(buckets, names, emissive, outPath, prefix) {
-  const doc = new Document();
-  const buffer = doc.createBuffer();
-  const scene = doc.createScene();
-  for (const [lit, faces] of buckets.entries()) {
-    if (!faces.length) continue;
-    const pos = [], norm = [], color = [], idx = [];
-    for (const [pts, n, c] of faces) {
-      const k = pos.length / 3;
-      for (const q of pts) {
-        pos.push(...q);
-        norm.push(...n);
-        color.push(...c);
-      }
-      idx.push(k, k + 1, k + 2, k, k + 2, k + 3);
-    }
-    const attr = (array, type = 'VEC3') => doc.createAccessor().setBuffer(buffer).setType(type).setArray(array);
-    const mat = doc.createMaterial().setRoughnessFactor(lit ? 0.35 : 0.44).setMetallicFactor(lit ? 0.08 : 0.18);
-    if (lit) mat.setEmissiveFactor(emissive);
-    const IndexArr = pos.length / 3 > 65535 ? Uint32Array : Uint16Array;
-    const prim = doc.createPrimitive().setMaterial(mat).setIndices(attr(new IndexArr(idx), 'SCALAR'));
-    for (const [k, a] of Object.entries({ POSITION: pos, NORMAL: norm, COLOR_0: color })) {
-      prim.setAttribute(k, attr(new Float32Array(a)));
-    }
-    scene.addChild(doc.createNode(names[lit]).setMesh(doc.createMesh().addPrimitive(prim)));
-  }
-  const tmp = mkdtempSync(join(tmpdir(), prefix));
-  try {
-    const file = join(tmp, 'raw.glb');
-    await new NodeIO().write(file, doc);
-    execFileSync('node_modules/.bin/gltf-transform', ['meshopt', file, outPath, '--level', 'medium']);
-  } finally {
-    rmSync(tmp, { recursive: true, force: true });
-  }
-}
-
-async function exportHotel(buckets,skin) {
+async function exportFacade(buckets,skin,id) {
+  const bank = id === 'hana-bank-hq';
+  const label = bank ? 'HanaBankHq' : 'MiglioreMyeongdong';
   const doc = new Document(), scene = doc.createScene(), buffer = doc.createBuffer();
   const png = await sharp(skin.rgb,{raw:{width:skin.side,height:skin.side,channels:3}})
     .png({palette:true,colours:96,dither:0,compressionLevel:9}).toBuffer();
-  const atlas = doc.createTexture('Migliore windows').setImage(png).setMimeType('image/png');
+  const atlas = doc.createTexture(bank ? 'Hana windows' : 'Migliore windows').setImage(png).setMimeType('image/png');
   const attr = (type,a) => doc.createAccessor().setType(type).setArray(a).setBuffer(buffer);
   for (const [lit,faces] of buckets.entries()) {
     const pos=[], norm=[], color=[], idx=[], day=[], night=[];
@@ -87,7 +52,7 @@ async function exportHotel(buckets,skin) {
       const k = pos.length/3;
       for (let j=0;j<4;j++) {
         pos.push(...corners[j]);
-        norm.push(...n);
+        norm.push(...(Array.isArray(n[0]) ? n[j] : n));
         for (const v of ink) color.push(Math.round(255*v));
         if (uv) {
           day.push(...uv[0][j]);
@@ -96,8 +61,9 @@ async function exportHotel(buckets,skin) {
       }
       idx.push(k,k+1,k+2,k,k+2,k+3);
     }
-    const name = lit ? 'MiglioreMyeongdong_glow' : 'MiglioreMyeongdong_panel';
+    const name = label + (lit ? '_glow' : '_panel');
     const mat = doc.createMaterial(name).setRoughnessFactor(lit ? .45 : .66).setMetallicFactor(lit ? .11 : .22);
+    if (bank && lit) mat.setRoughnessFactor(.33).setMetallicFactor(.27);
     const prim = doc.createPrimitive()
       .setAttribute('POSITION',attr('VEC3',new Float32Array(pos)))
       .setAttribute('NORMAL',attr('VEC3',new Float32Array(norm)))
@@ -111,14 +77,11 @@ async function exportHotel(buckets,skin) {
     }
     scene.addChild(doc.createNode(name).setMesh(doc.createMesh().addPrimitive(prim)));
   }
-  const temp = mkdtempSync(join(tmpdir(),'migliore-myeongdong-'));
-  try {
-    const input = join(temp,'hotel.glb'), output='public/models/heroes/migliore-myeongdong.glb';
-    await new NodeIO().write(input,doc);
-    execFileSync('node_modules/.bin/gltfpack',['-i',input,'-o',output,'-cc','-km','-vp','16','-vt','14','-vn','8']);
-  } finally {
-    rmSync(temp,{recursive:true,force:true});
-  }
+  const source = await new NodeIO().writeBinary(doc);
+  await gltfpack.pack(['-i','facade.glb','-o',id+'.glb','-cc','-km','-vp','16','-vt','14','-vn','8'], {
+    read: () => source,
+    write: (file,data) => writeFileSync('public/models/heroes/'+file,data)
+  });
 }
 
 // 1. 명동 밀리오레 (명동역 5, 6번 출구 앞, 17층, 78.0m, 동측 반원형 곡면 코너 + 저층 상가 포디엄)
@@ -214,102 +177,18 @@ async function buildMiglioreMyeongdong() {
     rect(-.04,w+.04,top-.31,top-.128,reach,mullion);
   }
 
-  await exportHotel(buckets,skin);
+  await exportFacade(buckets,skin,'migliore-myeongdong');
 }
 
-// 2. 하나은행 본점 (을지로입구역 1, 2번 출구 앞, 26층, 110.0m, 수평 흰색 알루미늄 루버 핀 + 청록 유리 커튼월)
+// 2. 하나은행 본점 (을지로입구역 1, 2번 출구 앞). Keep the census footprint,
+// retail bays, roof and sign layer in the ordinary street mesh.
 async function buildHanaBankHq() {
   const buildings = loadBuildings('public/chunks/c_0_0.bin');
   const target = buildings.find(b => Math.abs(b.h - 110.0) < 0.2 && b.pts.length === 26);
   if (!target) throw new Error('Hana Bank HQ footprint changed');
-  const { pts, ox, oz } = getRing(target);
-  const buckets = [[], []];
-  const glass = ['#2d5d6b', '#356a79', '#275360', '#3d7484'];
-  const finWhite = '#e4e8ed';
-  const silver = '#cdd4dc';
-  const stonePier = '#d4d8dc';
-  const mullion = '#243540';
-
-  const base = 4.8;
-  const podiumTop = 13.2;
-  const floors = 22;
-  const stride = 4.0;
-  const shaftTop = podiumTop + floors * stride; // 101.2m
-  const crownTop = 107.2; // roof 110.0m (leave 2.8m for rooftop sign)
-
-  for (let i = 0; i < pts.length; i++) {
-    const [ax, az] = pts[i], [bx, bz] = pts[(i + 1) % pts.length];
-    const dx = bx - ax, dz = bz - az, w = Math.hypot(dx, dz);
-    if (w < 0.5) continue;
-    const u = dx / w, v = dz / w;
-    const x = ax - ox, z = az - oz;
-    const pt = (a, y, d) => [x + u * a + v * d, y, z + v * a - u * d];
-    const rect = (l, r, b, t, d, hex, lit = 0) => {
-      if (!(l < r && b < t)) return;
-      buckets[lit].push([[pt(l, b, d), pt(l, t, d), pt(r, t, d), pt(r, b, d)], [v, 0, -u], new Color(hex).toArray()]);
-    };
-
-    const isCornerCurve = i >= 5 && i <= 8;
-    const bays = Math.max(1, Math.round(w / 5.2));
-    const bw = w / bays;
-
-    // 1) 저층부 로비 포디엄 (4.8 ~ 13.2m): 밝은 화강석 수직 기둥 + 깊은 로비 유리
-    rect(-0.06, w + 0.06, base, podiumTop, 0.14, '#234752');
-    for (let k = 0; k <= bays; k++) {
-      const cx = k * bw;
-      rect(Math.max(0, cx - 0.30), Math.min(w, cx + 0.30), base, podiumTop, 0.25, stonePier);
-    }
-    rect(-0.08, w + 0.08, podiumTop - 0.55, podiumTop + 0.22, 0.34, finWhite);
-    if (w >= 4.0) {
-      rect(0.3, w - 0.3, podiumTop - 0.40, podiumTop - 0.22, 0.36, '#e8f4f0', 1);
-    }
-
-    // 2) 본체 청록 유리 커튼월 배경 및 양끝 수직 필라스터 (13.2 ~ 101.2m)
-    rect(-0.06, w + 0.06, podiumTop, shaftTop, 0.13, glass[i % glass.length]);
-    if (!isCornerCurve && w >= 6.0) {
-      rect(-0.06, 0.52, base, crownTop, 0.26, silver);
-      rect(w - 0.52, w + 0.06, base, crownTop, 0.26, silver);
-    }
-
-    // 수직 멀리온
-    for (let k = 1; k < bays; k++) {
-      const cx = k * bw;
-      rect(cx - 0.08, cx + 0.08, podiumTop, shaftTop, 0.20, mullion);
-    }
-
-    // 22개 기준층: 을지로 하나은행 본점의 특징인 밝은 흰색 수평 알루미늄 핀 + 중간 기계실 루버(11층)
-    for (let f = 0; f < floors; f++) {
-      const y = podiumTop + f * stride;
-      if (f === 11) {
-        rect(0, w, y, y + stride, 0.21, '#20303a');
-        rect(-0.06, w + 0.06, y + 0.9, y + 1.35, 0.28, '#95a5b0');
-        rect(-0.06, w + 0.06, y + 2.4, y + 2.85, 0.28, '#95a5b0');
-        continue;
-      }
-      // 시그니처 수평 흰색 루버 핀
-      rect(-0.06, w + 0.06, y, y + 0.62, 0.28, finWhite);
-      // 야간 사무실 불빛 (주요 베이만 선별해 드로우와 삼각형 예산 유지)
-      for (let k = 0; k < bays; k++) {
-        const hash = (k * 11 + f * 17 + i * 7) % 19;
-        if (hash < 3) {
-          const pad = isCornerCurve ? 0.14 : 0.35;
-          const l = Math.max(pad, k * bw + 0.2);
-          const r = Math.min(w - pad, (k + 1) * bw - 0.2);
-          rect(l, r, y + 0.85, y + stride - 0.22, 0.18, hash === 0 ? '#d8edf0' : '#ebdab5', 1);
-        }
-      }
-    }
-
-    // 3) 최상층 크라운 스크린과 청록빛 야간 테두리 선 (101.2 ~ 107.2m)
-    rect(-0.06, w + 0.06, shaftTop, crownTop, 0.19, '#1f333e');
-    rect(-0.08, w + 0.08, shaftTop, shaftTop + 0.55, 0.30, finWhite);
-    rect(-0.08, w + 0.08, crownTop - 0.72, crownTop, 0.32, finWhite);
-    rect(0.15, w - 0.15, crownTop - 0.48, crownTop - 0.22, 0.35, '#c8f0e8', 1);
-  }
-
-  await exportBuckets(buckets, ['HanaBankHq_panel', 'HanaBankHq_glow'], [0.56, 0.66, 0.60], 'public/models/heroes/hana-bank-hq.glb', 'hana-bank-hq-');
-  console.log('Generated public/models/heroes/hana-bank-hq.glb', buckets[0].length * 2, '+', buckets[1].length * 2, 'tris');
+  const { buckets, skin } = hanaFacade(getRing(target));
+  await exportFacade(buckets,skin,'hana-bank-hq');
 }
 
-await buildMiglioreMyeongdong();
+if (!process.argv.includes('--hana')) await buildMiglioreMyeongdong();
 if (!process.argv.includes('--migliore')) await buildHanaBankHq();

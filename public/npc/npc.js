@@ -147,6 +147,7 @@ export function createNpcManager(
   const flow = pedestrianFlow((x, z, a) => {
     // A sidestep to pass an oncoming walker must also stay off the stop bar.
     const pad = a._np?.via?.[6], sy = swA(x, z, pad && !onCrossing(pad,x,z) ? 1 : 2);
+    if (a.marketWalk && a.ch?.c === 6 && !a._np && canStop(a) && coll.hits?.({x,z},.36)) return false;
     if (a.afterMeet?.room && (!paved(x,z) || coll.hits?.({x,z},.4) || coll.inTrafficLane?.(x,z,sy))) return false;
     return sy > -1e8 && (a.y == null || abs(sy - a.y) < .7) && rfA(x, z) <= -1e8 &&
       (a.xg !== 1 || walkSignal((x+a._tx)*.5,(z+a._tz)*.5,a._tx-x,a._tz-z));
@@ -762,11 +763,18 @@ export function createNpcManager(
   // [BLDG-B] crowd rebuild count, read by tests/perf-guard-regional.mjs (an every-frame rebuild shows as one per frame)
   let refreshN = 0;
   // 거리 모델이 보도보다 늦게 도착한 경우에도 다음 55m 이동까지 기다리지 않는다.
-  let market, nextMarketCheck = 0;
+  let market, nextMarketCheck = 0, projected = false;
   function marketChanged(px,pz) {
     if (simT < nextMarketCheck) return false;
     nextMarketCheck = simT + 1;
     // 명동8길 영업 중에만 다음 매대를 지날 때까지 배치가 밀리지 않게 한다.
+    // 저사양은 근무 중인 매대가 하나다. 33m를 다 걷기 전에 다른 매대
+    // 앞에 멈췄다면 이전 상인이 화면 밖으로 나간 뒤 가까운 매대를 맡긴다.
+    if (market && lastLow && px===pvX && pz===pvZ && (projected || d2(px,pz,lastPX,lastPZ)>5) &&
+        crowd.some(a=>a.stall && !a.stallDone && a.stall===a._cid && d2(px,pz,a.x,a.z)>5 && stallUnseen(a))) {
+      const e=market.instanceMatrix.array;
+      for (let i=0; i<market.count*16; i+=16) if (d2(px,pz,e[i+12],e[i+14])<3.8) return true;
+    }
     const passed = market && d2(px,pz,lastPX,lastPZ) > 33;
     return market !== scene.userData?.myeongdongStalls?.(px,pz) ||
       crowd.some(a => a.stallDone ? stallUnseen(a) : passed && a.stall);
@@ -883,8 +891,10 @@ export function createNpcManager(
     const h = effH(), wKey = effW(wMode), key = crowdKey(wKey, h), tx0 = floor(px / CS), tz0 = floor(pz / CS), dpOf = a => d2(a.x, a.z, px, pz);
     const moved = d2(px, pz, lastPX, lastPZ);
     // 시선 회전은 무시하고 걸어온 방향의 다음 매대를 우선한다. 제자리와 순간 이동은 현재 위치 기준.
+    const browsing = low && market && px===pvX && pz===pvZ && moved<90 && (projected || moved>5);
     const ahead = market && moved > 4 && moved < 90 ? (low ? 8 : 18) / moved : 0;
     const marketX = px + (px - lastPX) * ahead, marketZ = pz + (pz - lastPZ) * ahead;
+    projected = !!(low && ahead && !browsing);
     const keepWalk = key !== lastKey && moved < 55 && weatherOnly(lastKey,key);
     if (moved > 220 || key !== lastKey && !keepWalk) warmed = false;
     const [cLat, cLon] = toLL(px, pz, 6), dGu = detectDistrict?.(cLat, cLon)?.name, krR = !dGu && streamer.korea?.detectRegion?.(cLat, cLon);
@@ -938,12 +948,15 @@ export function createNpcManager(
         cr.push(a); keptCr.add(a._cid);
       });
     }
+    const beforeMarket = market;
     market = scene.userData?.myeongdongStalls?.(px,pz);
+    const arrival = market && (market !== beforeMarket || moved > 90);
     let heldStalls = 0;
     // 판매는 제시간에 닫아도 화면 안의 상인과 손님은 시야를 벗어날 때까지 둔다.
     for (const a of crowd) {
       if (!a.stall || keptCr.has(a._cid) || cr.length >= crMax || liveCr.get(a._cid) !== a ||
-          unavailable?.has(a.npc.uuid) || hide.has(a.npc.uuid) || a.ab || stallUnseen(a)) continue;
+          unavailable?.has(a.npc.uuid) || hide.has(a.npc.uuid) || a.ab || stallUnseen(a) ||
+          moved>90 && dpOf(a)>90) continue;
       (unavailable ||= new Set()).add(a.npc.uuid);
       a.stallDone = true; heldStalls++;
       cr.push(a); keptCr.add(a._cid);
@@ -953,6 +966,7 @@ export function createNpcManager(
       // is outdoors, their destination and how many slots are available.
       if (!keepWalk) liveAct.clear();
       for (const [id,a] of liveCr) if (!keptCr.has(id) && !sim?.retainWalker(a)) {
+        if (market && a.marketWalk && !hide.has(a.npc.uuid) && dpOf(a)<70 && !stallUnseen(a)) continue;
         if (!keepWalk || !id.startsWith('cr:') || hide.has(a.npc.uuid)) liveCr.delete(id);
       }
     }
@@ -1175,7 +1189,42 @@ export function createNpcManager(
         if (dM <= 245 || o) cands.push({ i: id, h: hs0, c: pick, c0: pick !== p0 && !o ? p0 : null, f: .06 + ((hs0 >>> 8) % 88) * .01, r: gPool[(hs0 + s) % gPool.length], g: cGu, d: o ? dpOf(o) : dM, n: net, s, p: gPool, o });
       }
     }
-    cands.sort((a, b) => (!!b.l - !!a.l) || (a.d - b.d)); lastCands = cands.length;
+    const extras = pl?.ex(px, pz, h, wKey === NK[26], wkEnd, low, browsing ? px : marketX, browsing ? pz : marketZ) || [];
+    // 영업 중인 명동8길 근처에서만 배치 후보를 앞당긴다. 현재 시야에 있는
+    // 행인과 이동 일정은 유지하고, 새로 시작할 행인만 같은 청크 보행로를 쓴다.
+    if (market && extras.some(e=>e.stall && dpOf(e)<36)) {
+      const paths = allChains.filter(c=>c.c===6 && abs(c.x-px)<150 && abs(c.z-pz)<150);
+      const starts = pl.marketWalks(market,px,pz,marketX+(marketX-px)*(low?2:1),marketZ+(marketZ-pz)*(low?2:1));
+      const taken = placed.slice();
+      const entry = arrival || cold && !crowd.some(a=>a.marketWalk);
+      let left = low ? 5 : 16;
+      for (const e of extras) if (e.stall) taken.push([e.x,e.z]);
+      for (const it of cands) if (it.l) {
+        const a=it.l;
+        if (it.d > (low && a.marketWalk ? 10 : 18) && pl.freeWalker(a) && !a._g && !(a.gm>simT) && stallUnseen(a)) it.wait = true;
+        else {
+          taken.push([a.x,a.z]);
+          if (a.ch?.c===6 && !a._rd && it.d<60) left--;
+        }
+      }
+      for (const start of starts) {
+        if (left<=0) break;
+        const hit = nearestChainAt(paths,start.x,start.z,1.2);
+        if (!hit) continue;
+        const [c,f] = hit;
+        const it = cands.find(a=>!a.l && !a.shop && a.n.tx===c.tx && a.n.tz===c.tz);
+        if (!it) continue;
+        const sp = sampleChain(c,f,it.h,taken,2.2,dens?.flowAt(c.tx,c.tz,h,wkEnd));
+        if (!sp || !swOk(sp.x,sp.z) || coll.push({x:sp.x,z:sp.z},.45)) continue;
+        const r = dpOf(sp);
+        if (r<8 || r<38 && !entry && !ridersUnseen(sp.x,sp.z,swA(sp.x,sp.z))) continue;
+        it.shop=sp; it.c=c; it.d=start.d;
+        taken.push([sp.x,sp.z]); left--;
+      }
+      const rank = a=>a.l ? a.wait ? 1 : 3 : a.shop ? 2 : 0;
+      cands.sort((a,b)=>rank(b)-rank(a) || a.d-b.d);
+    } else cands.sort((a,b)=>(!!b.l-!!a.l) || (a.d-b.d));
+    lastCands = cands.length;
     // The distance and sidewalk filters leave holes in the original slot numbers.
     // Keep returning residents, then fill accepted slots from unused local IDs.
     const reserved = new Set(), used = new Set(byId.keys());
@@ -1184,7 +1233,6 @@ export function createNpcManager(
     if (sim?.censusOn) {
       for (const a of [...next, ...liveCr.values()]) if (a.npc?.npc_id) reserved.add(a.npc.npc_id);
     }
-    const extras = pl?.ex(px, pz, h, wKey === NK[26], wkEnd, low, marketX, marketZ) || [];
     const nearStage = extras[0]?.stage;
     if (market) extras.sort((a,b) => !!b.stall - !!a.stall);
     // Leave room for the show within the existing cap on the last
@@ -1198,9 +1246,9 @@ export function createNpcManager(
         if (keepWalk && !a.npc.npc_id) a.activity = streetActivity(a,a.ch,a.hs0,a.npc);
         placed.push([a.x, a.z]); cr.push(a); keptCr.add(a._cid); continue;
       }
-      let sp = sampleChain(it.c, it.f, it.h, placed, 2.2, dens && it.n && dens.flowAt(it.n.tx, it.n.tz, h, wkEnd)), dp = sp && dpOf(sp);
+      let sp = it.shop || sampleChain(it.c, it.f, it.h, placed, 2.2, dens && it.n && dens.flowAt(it.n.tx, it.n.tz, h, wkEnd)), dp = sp && dpOf(sp);
       if (it.c0 && (!sp || dp < minD || dp > 185)) { it.c = it.c0; sp = sampleChain(it.c, it.f, it.h, placed, 2.2, dens && it.n && dens.flowAt(it.n.tx, it.n.tz, h, wkEnd)); dp = sp && dpOf(sp); }
-      if (!sp || dp < minD || dp > 185 || (it.o && isoCh(it.c))) { if (it.o) { placed.push([it.o.x, it.o.z]); cr.push(it.o); keptCr.add(it.i); } else lastRej[!sp ? 0 : dp < minD ? 1 : 2]++; continue; }
+      if (!sp || !it.shop && dp < minD || dp > 185 || (it.o && isoCh(it.c))) { if (it.o) { placed.push([it.o.x, it.o.z]); cr.push(it.o); keptCr.add(it.i); } else lastRej[!sp ? 0 : dp < minD ? 1 : 2]++; continue; }
       const Q = sim?.who(it.n.tx, it.n.tz, it.s, h, wkEnd, it.p, reserved);
       // 외형과 프로필을 맞춘다: 장소 규칙(학교 앞 아이, 공원 어르신)이 외형을 정하면 그에 맞는 시민을, 아니면 시민 프로필대로 외형을
       const [fa, profile] = Q?.npc?.npc_id && slots.has(Q.ar) ? [Q.ar, Q.npc] : fitLook(pl?.ar(sp.x, sp.z, h, wkEnd, it.h, sp.zone) || (slots.has(Q?.ar) ? Q.ar : crowdArch(it, sp.zone)), Q?.npc || it.r, it.p, it.h, hasA);
@@ -1209,6 +1257,7 @@ export function createNpcManager(
       if (!fn) continue;
       used.add(fn.uuid);
       const act = streetActivity(sp,it.c,it.h,fn,Q?.act), ag = mkA(fa, it.h, sp, { _cid: it.i, gu: it.g, npc: fn, spawnTag: Q ? ui.ak[act] || it.g : it.g, isCrowd: true, activity: act }, walkFactor(act));
+      if (it.shop) ag.marketWalk = true;
       liveCr.set(it.i, ag); keptCr.add(it.i); cr.push(ag);
     }
     // 장소별 서 있는 사람 (public/npc/npc-places.js): 노점 상인, 벤치 앞 어르신 모임
@@ -1230,7 +1279,7 @@ export function createNpcManager(
         if (e.stall !== e.i) {
           if (!keptCr.has(e.stall)) continue;
           // 시야 안에 있던 손님은 위에서 그대로 쓴다. 이동 중 눈앞 빈자리에 새 손님을 갑자기 세우지 않는다.
-          if (ahead && !liveCr.has(e.i) && dpOf(e) < 8 && !ridersUnseen(e.x,e.z,swA(e.x,e.z))) continue;
+          if ((ahead || browsing) && !liveCr.has(e.i) && dpOf(e) < 8 && !ridersUnseen(e.x,e.z,swA(e.x,e.z))) continue;
         }
         if (cr.filter(a => a.stall).length >= (low ? 2 : 5)) continue;
         slot = stallSlot();
@@ -1443,6 +1492,19 @@ export function createNpcManager(
     }
     const use = preferredWays.length ? preferredWays : availableWays, hop = ni >= nV ? a.ch?.hp1 : a.ch?.hp0;
     let pick = use.length ? use[(a.hs0 + (a._st = (a._st || 0) + 1)) % use.length] : null, b = 1e18;
+    // 시장 구경 중에는 같은 방향의 다음 보행로를 자주 잇는다(추정).
+    // 정해진 목적지나 횡단 대기는 건드리지 않는다.
+    if (a.marketWalk && market && !a._g && a.ch?.c===6 && use.length>1 && (a.hs0+a._st)%4) {
+      const i=2*a.vi, j=i-2*a.d, dx=a.pts[i]-a.pts[j], dz=a.pts[i+1]-a.pts[j+1];
+      let score=.8*hy(dx,dz);
+      for (const link of use) {
+        const [c,e,cross]=link;
+        if (cross || c.c!==6) continue;
+        const k=e?c.p.length-4:2, u=c.p[k]-a.x, v=c.p[k+1]-a.z;
+        const forward=(dx*u+dz*v)/(hy(u,v)||1);
+        if (forward>score) { score=forward; pick=link; }
+      }
+    }
     // 추적 NPC만 갈림길에서 목적지 앵커에 가장 가까워지는 길을 고른다
     if (a._g) for (const l of use) { const p = l[0].p, j = l[1] ? 0 : p.length - 2, q = d2(p[j], p[j + 1], ...a._g); if (q < b) { b = q; pick = l; } }
     availableWays.length = preferredWays.length = 0;
@@ -1480,6 +1542,10 @@ export function createNpcManager(
       a.restYaw = a.yaw + (a.hs0 & 1 ? 1 : -1) * (.65 + r * 2);
       // 벤치에 앉기 (public/npc/npc-places.js seat): 쉬는 활동이면 근처 빈 벤치로 걸어가 앉는다
       if (a.st = pl?.seat(a, seatClear) || pl?.door?.(a, effH())) { a.wt += 6 + r * 30; a.ph = 0; }
+      else if (a.marketWalk && a.ch?.c === 6 && !a._rd && !a._np && canStop(a) && pl.marketAisle(market,a.x,a.z)) {
+        // 구경하려 서는 곳만 통행로에서 양옆으로 한정한다.
+        a.wt = a.ph = 0; a.restYaw = null;
+      }
     }
   };
   // 플레이어 차와 보행자 (2026-12-10): 다가오는 차를 보면 옆으로 피하고, 피하지 못하면 치여 넘어졌다가 일어나 달아난다.
@@ -1785,7 +1851,8 @@ export function createNpcManager(
       const L = ui.rc?.[g1 < 13 && g2 < 13 ? 'pk' : 'p'], sp = a.hs0 & 1 ? a : b, dl = curDia && g1 >= 13 && g2 >= 13 && ph % 2 ? curDia.lines[ph % curDia.lines.length][0] : '';
       if (L) { sp.gm = simT + 2.4; sp.gl = dl || L[ph % L.length]; }
     }
-    flow.frame(all, dt);
+    const shopper = market && walking && !ride && !st?.bike && !st?.inCar && !st?.seat && st?.onGround !== false && playerPos;
+    flow.frame(all, dt, shopper, px-pvX, pz-pvZ);
     carFrame(); hitCd -= dt;
     for (const s of slots.values()) { s.n = s.c.k = 0; s.b.center.set(px, py + 2, pz); }
     let passReply = false, bestA = null, bestD = 1 / 0, talkA = null, talkD = 26, bubA = null, visibleEvent, visitor, bubD = quietMode ? 11 : 18.5, bx = 0, by = 0;

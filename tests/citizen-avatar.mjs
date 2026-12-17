@@ -523,6 +523,61 @@ console.log('[PASS] skinned outfits share geometry, retain joint positions and r
 }
 console.log('[PASS] the last guest releases a shared dye, with no growth across new palettes');
 
+// Real GLB heads with only the offscreen render pass stubbed. A nearby diner
+// behind the camera must not own the only detailed face on a phone.
+{
+  const old=globalThis.__game, targets=new Set(), room=new THREE.Scene(), world=new THREE.Scene();
+  const camera=new THREE.PerspectiveCamera(42,1,.1,70), actors=[];
+  const slots=new Map(Object.keys(ARCH).map(k=>[k,{h:1.68}]));
+  const guests=[[0,3],[0,-4],[5,0],[-6,0]].map(([x,z],i)=>{
+    const a=stepGuest({npc:citizens[i],guestScene:room,guestLayer:5,mode:'sit',seatHeight:.47,x,y:0,z},slots,.04);
+    a.avatar={preset:'casual',face:16,brow:2,mouth:1};
+    return a;
+  });
+  let builds=0, paints=0, released=0, rt, pending;
+  globalThis.__game={avatar:{makeDouble(p,opt) {
+    builds++;
+    return pending=mgr.makeDouble(p,opt).then(d=>{
+      let eye; d.obj.traverse(m=>{if(m.userData.blink) eye=m;});
+      actors[guests.findIndex(a=>a.avatar===p)]={d,eye};
+      return d;
+    });
+  }},renderer:{
+    capabilities:{isWebGL2:true}, shadowMap:{},getClearColor:c=>c,getClearAlpha:()=>1,setClearColor(){},clear(){},
+    getRenderTarget:()=>rt,setRenderTarget:t=>{rt=t;},
+    render(scene) {
+      const g=scene.children[0].geometry;
+      const {eye}=actors.find(a=>a?.eye?.geometry===g);
+      assert.deepEqual(g.attributes.position.array,eye.userData.blink.base,'bake with open eyes');
+      if(!targets.has(rt))rt.addEventListener('dispose',()=>released++);
+      targets.add(rt); paints++;
+    }
+  }};
+  const pool=createNearAvatars({scene:world,camera,THREE,slots,low:true});
+  const turn=i=>{
+    camera.position.y=1;camera.lookAt(guests[i].x,1,guests[i].z);camera.updateMatrixWorld();
+    pool.step(0,guests,0,0);
+  };
+  for(let i=0;i<=guests.length;i++){turn(1);await pending;}
+  assert.equal(builds,4);
+  assert.ok(actors[1].d.obj.visible && !actors[1].eye.visible && !actors[0].d.obj.visible);
+  for(let i=0;i<8;i++) turn(i%2);
+  assert.equal(paints,2,'two faces survive repeated turns');
+  turn(2);
+  const {d,eye}=actors[3];
+  for(let i=0;i<80&&eye.userData.blink.k===1;i++)d.step(.05);
+  assert.ok(eye.userData.blink.k<.2);
+  turn(3);
+  assert.ok(!eye.visible);
+  turn(0);turn(1);turn(2);
+  assert.ok(eye.visible,'the original face mesh takes over');
+  assert.notDeepEqual(eye.geometry.attributes.position.array,eye.userData.blink.base,'preserve a blink');
+  assert.equal(targets.size,3);assert.equal(builds,4);
+  pool.hideAll();assert.equal(released,3);assert.equal(room.children.length,0);
+  pool.dispose();assert.equal(released,3);
+  globalThis.__game=old;
+}
+
 // One close diner, real seating geometry and real finger chains. Exercise the
 // arm not occupied by a bag or walking cane, with the room far from the origin.
 {
@@ -801,6 +856,14 @@ console.log('[PASS] the last guest releases a shared dye, with no growth across 
       if(digits.some(Boolean)) skin.push(meshPanel(m,j=>digits[m.geometry.attributes.skinIndex.getX(j)]));
     });
     assert.ok(skin.length);
+    // Raising the entire folded pose to fit the baked arms would bend
+    // the detailed hand back beyond a right angle. Test both directions.
+    const grasp=()=>{
+      const elbow=rig.pb[2].getWorldPosition(V());
+      const center=palm.getWorldPosition(V());
+      const fingers=palm.localToWorld(V(0,.12,0)).sub(center);
+      assert.ok(fingers.dot(center.sub(elbow))>0,arch+' folded wrist bent back');
+    };
     let down=false;
     for(let j=-6;j<=38;j++) {
       stepGait(walker,.18,.05,true);
@@ -811,6 +874,7 @@ console.log('[PASS] the last guest releases a shared dye, with no growth across 
       umbrellas.getMorphAt(0,sample);
       const world=y=>V(0,y,0).applyMatrix4(sample.matrixWorld);
       assert.ok(world(-.77).distanceTo(palm.localToWorld(V(0,.123,-.029)))<.001,arch+' wet grip lost');
+      grasp();
       if (j%5) continue;
       cloth.update();
       for (const mesh of head) {
@@ -844,6 +908,7 @@ console.log('[PASS] the last guest releases a shared dye, with no growth across 
       umbrellas.getMatrixAt(0,sample.matrixWorld);
       const hand=V(0,-.77,0).applyMatrix4(sample.matrixWorld);
       assert.ok(hand.distanceTo(palm.localToWorld(V(0,.123,-.029)))<.001,arch+' missed opening handle');
+      grasp();
       folded ||= sample.matrixWorld.elements[5]<-.45;
     }
     assert.ok(folded && sample.matrixWorld.elements[5]>.99,arch+' umbrella failed to open');

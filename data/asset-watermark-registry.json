@@ -4,8 +4,8 @@
   "repo": "https://github.com/yj-yu/koreaworld-rpg",
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
-  "totalAssets": 1734,
-  "layer2Assets": 1629,
+  "totalAssets": 1740,
+  "layer2Assets": 1635,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -2075,6 +2075,35 @@
       ]
     },
     {
+      "path": "models/heroes/aloft-myeongdong.glb",
+      "watermarkId": "models/heroes/aloft-myeongdong.glb",
+      "sha256": "0d3438804440340a8fb84ad1a71143f6efbf34088837eeef0648c0c5410c3953",
+      "bytes": 61384,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 604,
+      "matchedBits": 595,
+      "matchRate": 0.985099,
+      "zScore": 23.844,
+      "tris": 3518,
+      "quantTransforms": [
+        {
+          "s": [
+            0.003125,
+            0.003125,
+            0.003125
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
       "path": "models/heroes/amorepacific-hq.glb",
       "watermarkId": "models/heroes/amorepacific-hq.glb",
       "sha256": "48fb0991cee678954483cd84a0a92cdb7712f9d285325fbc987444e100fea4a5",
@@ -2553,17 +2582,17 @@
     {
       "path": "models/heroes/bank-of-korea.glb",
       "watermarkId": "models/heroes/bank-of-korea.glb",
-      "sha256": "df26c133a6ea7397238c0aba69b52fbd95ff70b8c203e6a54122990c338b4cff",
-      "bytes": 268664,
+      "sha256": "24fd60de822f4916d168781d7286e9084a092d1897cb213e466c42d12de078ec",
+      "bytes": 340852,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 2596,
-      "matchedBits": 2590,
-      "matchRate": 0.997689,
-      "zScore": 50.7154,
-      "tris": 21107,
+      "geomBits": 2951,
+      "matchedBits": 2944,
+      "matchRate": 0.997628,
+      "zScore": 54.0654,
+      "tris": 24045,
       "quantTransforms": [
         {
           "s": [
@@ -2574,7 +2603,7 @@
           "t": [
             -4.502500534057617,
             8.239999771118164,
-            -1.0349998474121094
+            -1.1475000381469727
           ]
         },
         {
@@ -2627,14 +2656,14 @@
         },
         {
           "s": [
-            0.00010773034121521837,
-            0.00010773034121521837,
-            0.00010773034121521837
+            0.0006801965424607539,
+            0.0006801965424607539,
+            0.0006801965424607539
           ],
           "t": [
-            3.0000001192092896,
-            4.224999904632568,
-            21.401000022888184
+            2.993000030517578,
+            2.9314998984336853,
+            21.786999702453613
           ]
         }
       ]
@@ -2664,6 +2693,35 @@
             -7.38999987,
             0,
             -7.38999987
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/bok-head-office.glb",
+      "watermarkId": "models/heroes/bok-head-office.glb",
+      "sha256": "75ab1988d4be8f8ba35cf66c4fcc30b4fb46144a0eb60d16c4e005439e18c0a3",
+      "bytes": 202344,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1677,
+      "matchedBits": 1649,
+      "matchRate": 0.983304,
+      "zScore": 39.5837,
+      "tris": 10910,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0024875621890547263,
+            0.0024875621890547263,
+            0.0024875621890547263
+          ],
+          "t": [
+            0,
+            32,
+            0
           ]
         }
       ]
@@ -11795,40 +11853,28 @@
     {
       "path": "models/heroes/hana-bank-hq.glb",
       "watermarkId": "models/heroes/hana-bank-hq.glb",
-      "sha256": "6a385f470734bd6fd567e26dc39ba5db2f0c685844fb64e85571f2fd2b726186",
-      "bytes": 17732,
+      "sha256": "8f564d6823b795652db62e9bcdac236bcfd48e7df1152db1ce392a7c2f529761",
+      "bytes": 21392,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
-      "geomMask": 7,
-      "geomBits": 306,
-      "matchedBits": 306,
-      "matchRate": 1,
-      "zScore": 17.4929,
-      "tris": 1192,
+      "geomMask": 0,
+      "geomBits": 1037,
+      "matchedBits": 1034,
+      "matchRate": 0.997107,
+      "zScore": 32.0162,
+      "tris": 884,
       "quantTransforms": [
         {
           "s": [
-            0.0015625476356930345,
-            0.0015625476356930345,
-            0.0015625476356930345
+            0.00156908529,
+            0.00156908529,
+            0.00156908529
           ],
           "t": [
-            -5.748831748962402,
-            55.999998569488525,
-            -3.5807876586914062
-          ]
-        },
-        {
-          "s": [
-            0.0014371166595385408,
-            0.0014371166595385408,
-            0.0014371166595385408
-          ],
-          "t": [
-            -5.755007743835449,
-            59.89000177383423,
-            -3.598280906677246
+            -27.4505062,
+            4.82000017,
+            -24.7380466
           ]
         }
       ]
@@ -13325,6 +13371,35 @@
             -7.1531744,
             -2.5,
             -14.4000025
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/hoehyeon-entrances.glb",
+      "watermarkId": "models/heroes/hoehyeon-entrances.glb",
+      "sha256": "f29b9e050196dcbcbc2c547dcd0dd11e36827d9ff6b8a80b0ef4f58c8312ab8b",
+      "bytes": 91832,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 365,
+      "matchedBits": 343,
+      "matchRate": 0.939726,
+      "zScore": 16.8019,
+      "tris": 3390,
+      "quantTransforms": [
+        {
+          "s": [
+            0.000634138123,
+            0.000634138123,
+            0.000634138123
+          ],
+          "t": [
+            -12.8354311,
+            -0.425000012,
+            -21.8031883
           ]
         }
       ]
@@ -17313,6 +17388,64 @@
             0.40000009536743164,
             39.21500015258789,
             32.30000019073486
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/myeongdong-noon-square.glb",
+      "watermarkId": "models/heroes/myeongdong-noon-square.glb",
+      "sha256": "445530427404020164cc272c72cad25b7422437fd66ed7d3da1a52f9e5faf875",
+      "bytes": 142064,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1026,
+      "matchedBits": 939,
+      "matchRate": 0.915205,
+      "zScore": 26.599,
+      "tris": 9185,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0025,
+            0.0025,
+            0.0025
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/myeongdong-screen.glb",
+      "watermarkId": "models/heroes/myeongdong-screen.glb",
+      "sha256": "f5a0d477cc0b7c324b780559a09f1e4da12b358ac62a2c8168f989aecc88de25",
+      "bytes": 40688,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 0,
+      "geomBits": 1409,
+      "matchedBits": 1268,
+      "matchRate": 0.899929,
+      "zScore": 30.024,
+      "tris": 1456,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0025,
+            0.0025,
+            0.0025
+          ],
+          "t": [
+            0,
+            0,
+            0
           ]
         }
       ]
@@ -24323,6 +24456,35 @@
       ]
     },
     {
+      "path": "models/heroes/seoul-post-tower.glb",
+      "watermarkId": "models/heroes/seoul-post-tower.glb",
+      "sha256": "2927410afefc08b38ecb2bc62c58940cfb0fab67d1ce54a070cf008acd4060ae",
+      "bytes": 395224,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1404,
+      "matchedBits": 1343,
+      "matchRate": 0.956553,
+      "zScore": 34.214,
+      "tris": 14793,
+      "quantTransforms": [
+        {
+          "s": [
+            0.00141145953,
+            0.00141145953,
+            0.00141145953
+          ],
+          "t": [
+            -38.094944,
+            -2.70000005,
+            -20.3944206
+          ]
+        }
+      ]
+    },
+    {
       "path": "models/heroes/seoul-square.glb",
       "watermarkId": "models/heroes/seoul-square.glb",
       "sha256": "c85d37785117520fe682c85da6b4dfd788e992b165ff1943c984f31ae73c34be",
@@ -26558,17 +26720,17 @@
     {
       "path": "models/heroes/sogong-lotte.glb",
       "watermarkId": "models/heroes/sogong-lotte.glb",
-      "sha256": "0c686d51afd62dbeeaa1ecf20dc3289a861701a8fcd2db335366f637f9bc6215",
-      "bytes": 465156,
+      "sha256": "a5565233e55075d22d8a0aaef9b0287b607d643ba1174f8edc581b6d9c269785",
+      "bytes": 372232,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 1645,
-      "matchedBits": 1616,
-      "matchRate": 0.982371,
-      "zScore": 39.1286,
-      "tris": 12147,
+      "geomBits": 1447,
+      "matchedBits": 1374,
+      "matchRate": 0.949551,
+      "zScore": 34.2013,
+      "tris": 8991,
       "quantTransforms": [
         {
           "s": [

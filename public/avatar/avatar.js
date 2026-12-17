@@ -121,7 +121,9 @@ export const loadAvatarMeta = () => (amP ||= fetch('data/avatar-meta.json').then
 }));
 
 const faceMat = new THREE.MeshToonMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -24, side: THREE.DoubleSide });
-const accMat = new THREE.MeshToonMaterial({ vertexColors: true });
+const accMat = new THREE.MeshToonMaterial({ vertexColors: true }), packMat = accMat.clone();
+// Match the crowd's cool bounce in shaded folds, also in daylight.
+packMat.emissive.setRGB(.038, .044, .056);
 const darkHex = h => '#' + new THREE.Color(h).multiplyScalar(.68).getHexString();
 const LOOKS = 'seoulworld.avatar.looks.v1';
 const hideMat = new THREE.MeshBasicMaterial({ visible: false }), sideMat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }), ray = new THREE.Raycaster();
@@ -206,6 +208,9 @@ const nightOf = m => {
 export const todNightK = tod => ({ night: 1, sunset: .35 })[tod] || 0;
 export function avatarNight(k) {
   if (k === nightK) return;
+  // Keep the pocket and webbing distinct under the weak night sky.
+  // Retain the colour of the vertex dye in the night fill.
+  packMat.color.setScalar(1 + 3.1 * k);
   nightK = k; for (const m of nightMats) nightSet(m);
 }
 export const avatarNightMats = () => nightMats;
@@ -672,7 +677,7 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
     }
     if (ins.phone) { ins.phone.geometry.dispose(); ins.phone.material.dispose(); }
     ins.mx.stopAllAction(); ins.mx.uncacheRoot(ins.m); ins.w.removeFromParent();
-    dispFm(ins); dispAcc(ins); if (ins.ft) { ins.ft.rt.dispose(); for (const m of ins.ft.mats.values()) m.dispose(); ins.ft = null; }
+    dispFm(ins); dispAcc(ins); releaseFT(ins)?.dispose();
     for (const pc of ins.pc) pc.m.skeleton?.dispose();
   };
   // 머리 소품 자리: 머리 뼈 공간에서 눈 사이 중점 기준, 눈 간격 단위로 잰 윗머리(머리카락 포함)와 피부 범위
@@ -826,7 +831,7 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
     while (shapeC.size > 12) { const old = [...shapeC.keys()].find(q => !inUse(i => i.pc.some(x => x.m.geometry === shapeC.get(q)))); if (!old) break; shapeC.get(old).dispose(); shapeC.delete(old); }
     return g;
   }
-  const dispAcc = ins => { for (const m of ins.am) { m.removeFromParent(); m.geometry.dispose(); } ins.am = []; ins.ak = ''; };
+  const dispAcc = ins => { for (const m of ins.am) { m.removeFromParent(); m.geometry.dispose(); } ins.am = []; ins.pack = null; ins.ak = ''; };
   function dressInst(ins, p) {
     // 체형 bw: 키는 그대로 두고 몸 너비만(대표 BMI 비의 제곱근, public/avatar/look.js WIDTH). 거리 시민도 같은 표로 넓힌다
     const k = LK.heightScale(p), hk = 1 + .07 * (p.hs | 0), wk = WIDTH[(p.bw | 0) + 2] || 1;
@@ -840,12 +845,14 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
       }
     }
     const field = p.trim === 'work' && p.head === 'm-suit-head' && !p.hair;
-    const ak = JSON.stringify(p.acc || {}) + +field; if (ins.ak === ak) return;
+    const pack = p.acc?.back?.[0] === 'backpack';
+    const ak = JSON.stringify(p.acc || {}) + +field + (pack ? wk : ''); if (ins.ak === ak) return;
     dispAcc(ins); ins.ak = ak;
-    const add = (g, par) => { if (!g || !par) return; const m = Object.assign(new THREE.Mesh(g, accMat), { name: 'avatar-acc', castShadow: shCast, frustumCulled: false }); par.add(m); ins.am.push(m); };
-    accMat.gradientMap ||= gradMap();
+    const add = (g, par) => { if (!g || !par) return; const m = Object.assign(new THREE.Mesh(g, accMat), { name: 'avatar-acc', castShadow: shCast, frustumCulled: false }); par.add(m); ins.am.push(m); return m; };
+    packMat.gradientMap = accMat.gradientMap ||= gradMap();
     if (ins.hx) add(buildHeadAcc(ins.sp, ins.hx, p.acc || {}, darkHex, field), ins.hb);
-    if (ins.cb) add(buildBackAcc(ins.cb, p.acc || {}, darkHex), ins.chb);
+    const back = ins.cb && add(buildBackAcc(ins.cb, p.acc || {}, darkHex, AM.pack, wk), ins.chb);
+    if (pack && back) { ins.pack = back; back.material = packMat; }
   }
 
   // Keep the first outfit's 4 ms slices responsive without rejoining the
@@ -988,6 +995,7 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
 
   // Keep fabric and skin readable against backlight without adding a light or a render pass.
   function previewFill(ins) {
+    if (act?.pack) act.pack.material = ins ? accMat : packMat;
     for (const m of previewMats) { previewMats.delete(m); nightSet(m); }
     if (!ins) return;
     for (const x of ins.pc) for (const m of [].concat(x.m.material)) {
@@ -1575,13 +1583,20 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
       gl_Position.y = iris ? (156.+84.*clamp(y-.4/2.1,-.4,.4))/192. :
         eye ? (76.+86.*clamp(y-.4/2.1,-.488,.488))/192. : (7.*y-5.)/12.;`);
   };
-  function faceTex(ins) {
+  function releaseFT(ins) {
+    const f = ins.ft;
+    if (!f) return;
+    for (const m of f.mats.values()) m.dispose();
+    ins.ft = null; ins.ftOn = 0;
+    return f.rt;
+  }
+  function faceTex(ins, reuse) {
     const R = globalThis.__game?.renderer, fm = ins.fm;
     if (!fm || !R?.capabilities?.isWebGL2 || !ins.sp || globalThis.__koopFaceDecal) { if (fm) fm.visible = true; ins.ftOn = 0; return; }
     const sp = ins.sp, d = sp.d, mid = midOf(sp);
     let F = ins.ft;
     if (!F) {
-      const rt = new THREE.WebGLRenderTarget(256, 384, { samples: 4, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+      const rt = reuse?.() || new THREE.WebGLRenderTarget(256, 384, { samples: 4, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
       F = ins.ft = { rt, blink: {value:1}, gaze: {value:new Float32Array(2)}, speech: {value:new Float32Array(3)}, sc: new THREE.Scene(), px: new THREE.Mesh(fm.geometry, ftMat), cam: new THREE.OrthographicCamera(-1.1 * d, 1.1 * d, .85 * d, -1.25 * d, 0, 8 * d), mats: new Map() };
       F.sc.add(F.px); F.cam.position.copy(mid).addScaledVector(sp.f, 4 * d); F.cam.up.copy(sp.u); F.cam.lookAt(mid); F.cam.updateMatrixWorld(); F.cam.updateProjectionMatrix();
       F.pv = M4().multiplyMatrices(F.cam.projectionMatrix, F.cam.matrixWorldInverse);
@@ -1742,7 +1757,10 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
     if (bl.p > .16) { c = 0; bl.p = -1; bl.t = --bl.n > 0 ? .08 : 2 + Mrnd() * 4; }
     const k = 1 - .9 * Mx(0, c); if (Ma(k - B.k) < 1e-3) return; B.k = k;
     if (ins.ftOn) { ins.ft.blink.value = k; return; }
-    const pa = ins.fm.geometry.attributes.position, A = pa.array, bs = B.base, up = B.up;
+    lidShape(ins.fm, B);
+  }
+  function lidShape(fm, B) {
+    const pa = fm.geometry.attributes.position, A = pa.array, bs = B.base, up = B.up, k = B.k;
     for (const { ctr, vs } of B.eyes) for (const i of vs) {
       const j = i * 3, o = (bs[j] - ctr.x) * up.x + (bs[j + 1] - ctr.y) * up.y + (bs[j + 2] - ctr.z) * up.z, m = o * (k - 1);
       A[j] = bs[j] + up.x * m; A[j + 1] = bs[j + 1] + up.y * m; A[j + 2] = bs[j + 2] + up.z * m;
@@ -1781,7 +1799,7 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
       obj: ins.w, profile: p, key: JSON.stringify(p),
       // Only close views need a private multisampled face texture. Do not
       // bake a partially closed eyelid when promoted in the middle of a blink.
-      detailFace() {
+      detailFace(reuse) {
         if (!deferFace) return;
         deferFace = false;
         const blink = ins.fm?.userData.blink;
@@ -1789,7 +1807,19 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
           const pos = ins.fm.geometry.attributes.position;
           pos.array.set(blink.base); pos.needsUpdate = true;
         }
-        faceTex(ins);
+        for (const x of ins.pc) if (x.sl === AVC[32]) x.plainHead = x.m.material;
+        faceTex(ins, reuse);
+        if (ins.ftOn && blink) ins.ft.blink.value = blink.k;
+        return !!ins.ftOn;
+      },
+      // Return the render target independently of the outfit and the seated pose.
+      releaseFace() {
+        if (!ins.ftOn || !ins.fm) return;
+        for (const x of ins.pc) if (x.plainHead) x.m.material = x.plainHead;
+        const blink = ins.fm.userData.blink;
+        if (blink && blink.k !== 1) lidShape(ins.fm, blink);
+        ins.fm.visible = deferFace = true;
+        return releaseFT(ins);
       },
       // spd m/s: 0 서기, 걷기 0.1~2.6, 그 위는 뛰기. cl로 동작(Wave 등)을 직접 고를 수도 있다
       step(dt, spd = 0, cl, citizen, line) {

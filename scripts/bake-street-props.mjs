@@ -23,7 +23,7 @@ export const SLOTS = [4, 5, 6, 7, 8, 9, 10, 11, 12, 16, 17, 18, 20, 21, 22, 23, 
 const chunkList = () => fs.readdirSync(CD).filter(f => /^c_-?\d+_-?\d+\.bin$/.test(f)).map(f => f.slice(2, -4).split('_').map(Number));
 
 if (isMainThread) {
-  const { bakeSlot, FILES } = await import('./bake-props.mjs');
+  const { bakeSlot, bakeRow, FILES } = await import('./bake-props.mjs');
   const ji = argv.indexOf('--jobs'), jobs = Math.max(1, Math.min(os.cpus().length, ji >= 0 ? +argv[ji + 1] : 6));
   const tzs = [...new Set(chunkList().map(c => c[1]))].sort((a, b) => a - b), per = Math.ceil(tzs.length / jobs);
   const bands = Array.from({ length: jobs }, (_, i) => tzs.slice(i * per, (i + 1) * per)).filter(b => b.length);
@@ -36,6 +36,11 @@ if (isMainThread) {
   if (si >= 0) fs.writeFileSync(argv[si + 1], JSON.stringify(rows));
   for (const s of SLOTS) {
     const mine = rows.filter(r => r[0] == s).map(r => r.slice(1));
+    if (s === 4 && fs.existsSync(path.join(ROOT,'public/models/heroes/bok-head-office.glb'))) {
+      const { bokCanopy } = await import('./lib/bok-canopy.mjs');
+      const duplicate = bokCanopy(mine.map(row => bakeRow(s,row)));
+      if (duplicate >= 0) mine.splice(duplicate,1);
+    }
     // 나눠 쓰는 슬롯은 이름표(part)로 제 행만 바꿈: 소화전 11 = 골목(bake-alley-hydrants) + 큰길 'road', 거치대 22 = 단지(bake-apt-yards B97) + 역,보도 'street'
     bakeSlot(FILES[s], mine, s == 11 ? { part: 'road' } : s == 22 ? { part: 'street' } : {});
   }

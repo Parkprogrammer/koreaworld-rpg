@@ -15,6 +15,14 @@ scene.add(new T.HemisphereLight(0xf5faff,0xffe3ce,2),sun)
 const ordered=meta.slice().sort((a,b)=>b.lat-a.lat||a.lon-b.lon)
 // Look towards the detailed facades of the original models.
 const views={
+ 'hana-bank-hq':[.41,.32,1],
+ 'myeongdong-noon-square':[-1,.38,-.48],
+ 'myeongdong-screen':[-.66,.48,-1],
+ 'bok-head-office':[1,.34,.655],
+ 'aloft-myeongdong':[-1,.36,.35],
+ 'seoul-post-tower':[.22,.245,1],
+ 'hoehyeon-entrances':[-.53,.2,-1],
+ 'bank-of-korea':[.38,.27,1],
  'myeongdong-theater':[.56,.41,1],
  'myeongdong-street':[-1,.35,.51],
  'myeongdong-arcades':[.35,.22,1],
@@ -28,7 +36,7 @@ const views={
  'kt-gwanghwamun-west':[-1,.41,.44],
  'cheongnyangni-station':[-1,.45,-.28], 'yeongdeungpo-station':[-.2,.36,-1],
  'lg-palace-hongdae':[-1,.46,-.48],
- 'the-plaza-seoul':[.38,.57,-1], 'donga-media-center':[-.52,.57,.85], 'youngpoong-jonggak':[-.6,.57,.8],
+ 'the-plaza-seoul':[.38,.57,-1], 'donga-media-center':[-.52,.57,.85], 'youngpoong-jonggak':[-.68,.35,1],
  'gangbyeon-techno-mart':[-.85,.42,.56], 'asem-tower':[.72,.31,-1], 'jeongdong-legation-tower':[.53,.30,1],
  'sindorim-techno-mart':[1,.55,-.56], 'dcube-city':[1,.29,.65], 'sogong-lotte':[.76,.40,-1],
  'ferrum-tower':[-1.25,.5,1], 'center-one':[.42,.28,-1], 'hanwha-hq':[.66,.16,-1],
@@ -38,6 +46,15 @@ const views={
 // These GLBs wrap shopping floors drawn by the street chunk. Translate their
 // outlines to the generator's local origin, which need not be the mall centre.
 const podiums={
+ // Street buildings close the roofs and ground floors behind these facades.
+ 'youngpoong-jonggak':{chunk:'0_-1',x:368.56667,z:-353.6,parts:[[60,391.5,-365.2,88]]},
+ 'hana-bank-hq':{chunk:'0_0',x:348.1,z:9.48462,parts:[[189,321.1,-13.6,110]]},
+ // Use the street worker's roof and foundation relative to the local DEM origin.
+ 'myeongdong-noon-square':{chunk:'0_0',x:446.63333,z:340.17777,parts:[[141,390.3,359.8,29.6,28.23667,-5.39511]]},
+ 'myeongdong-screen':{chunk:'0_0',x:375.78572,z:381.14286,parts:[[149,373.2,390.8,24.5]]},
+ 'bok-head-office':{chunk:'0_0',x:152,z:443,parts:[[116,127.4,476.1,12]]},
+ 'aloft-myeongdong':{chunk:'0_0',x:342.46667,z:467.26666,parts:[[164,346.4,456.8,87.8]]},
+ 'seoul-post-tower':{chunk:'0_1',x:368,z:542,parts:[[326,356.8,504.7,10.2]]},
  'myeongdong-arcades':{chunk:'1_0',x:600,z:455,parts:[[255,580.3,442.8,18.5],[251,583.9,433.3,17.5]]},
  // These four facades wrap the original map blocks, including their roofs.
  'myeongdong-station-cinema':{chunk:'1_1',x:650.91364,z:579.62273,parts:[[125,630.2,564.3,65]]},
@@ -59,17 +76,20 @@ const podiums={
  // here so its flat walls cannot show through the recessed upper glazing.
  'hanwha-hq':{chunk:'1_-1',x:753,z:-115,parts:[[332,716.7,-98.3,118.4,4.8]]}
 }
-async function addPodiums(obj,{chunk,x,z,parts}){
+async function addPodiums(obj,{chunk,x,z,parts},yaw){
  const response=await fetch('/chunks/c_'+chunk+'.bin')
  const {buildings}=decodeChunk(await response.arrayBuffer())
- for(const [index,startX,startZ,height,visibleHeight=height] of parts){
+ for(const [index,startX,startZ,height,visibleHeight=height,base=0] of parts){
   const b=buildings[index]
   if(!b||Math.round(b.h*10)/10!==height||Math.hypot(b.pts[0]-startX,b.pts[1]-startZ)>.02)
     throw Error('Shop podium changed in '+chunk+' at '+index)
   const points=[]
   for(let i=0;i<b.pts.length;i+=2)points.push(new T.Vector2(b.pts[i]-x,z-b.pts[i+1]))
-  const geometry=new T.ExtrudeGeometry(new T.Shape(points),{depth:visibleHeight,bevelEnabled:false})
+  const geometry=new T.ExtrudeGeometry(new T.Shape(points),{depth:visibleHeight-base,bevelEnabled:false})
   geometry.rotateX(-Math.PI/2)
+  // The post office faces west. Bring the map footprint into model space.
+  if(yaw)geometry.rotateY(-yaw)
+  if(base)geometry.translate(0,base,0)
   obj.add(new T.Mesh(geometry,new T.MeshStandardMaterial({color:0x89949c})))
  }
 }
@@ -114,7 +134,7 @@ if(!ordered.length || ordered.some(m=>!m.name || !Number.isFinite(m.lat) || !Num
 for(const [idx,m] of ordered.entries()){
  try{
  const obj=m.glb?(await loader.loadAsync('/'+m.glb)).scene:await make(m.id)
- if(podiums[m.id])await addPodiums(obj,podiums[m.id])
+ if(podiums[m.id])await addPodiums(obj,podiums[m.id],m.ry)
  obj.traverse(a=>{if(a.isMesh)for(const mat of [a.material].flat()){mat.metalness=.08;mat.roughness=.85;mat.side=T.DoubleSide}})
  scene.add(obj)
  const box=new T.Box3().setFromObject(obj,true),c=box.getCenter(new T.Vector3())
@@ -145,8 +165,8 @@ for(const [idx,m] of ordered.entries()){
  }
  cam.left=q.x-h;cam.right=q.x+h;cam.top=q.y+h;cam.bottom=q.y-h
  cam.updateProjectionMatrix()
- // Hide the theater foundation below the walking grade.
- r.clippingPlanes=m.id==='myeongdong-theater'?[new T.Plane(new T.Vector3(0,1,0),.2)]:[]
+ // Hide foundations below the walking grade.
+ r.clippingPlanes=m.id==='myeongdong-theater'||m.id==='seoul-post-tower'?[new T.Plane(new T.Vector3(0,1,0),.2)]:[]
  r.render(scene,cam)
  const x=idx%cols*u,y=Math.floor(idx/cols)*u
  ctx.save()

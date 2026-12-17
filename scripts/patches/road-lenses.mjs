@@ -3,9 +3,9 @@
 // xyz measured on the packed low meshes (median of outer lens vertices on each side, mirrored on X).
 // City buses use buildSeoulBusGeometry anchors. w holds live slots and the narrower motorcycle footprint.
 import fs from 'node:fs';
-const file = 'public/data/traffic-meta.json';
-const raw = fs.readFileSync(file, 'utf8'), data = JSON.parse(raw), V = data.veh;
-if (JSON.stringify(data) !== raw) throw Error('unexpected traffic-meta formatting');
+import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
 const profile = {
   'traffic-blueBus': [0.9, 0.78, 5.62, 6, 1.04, 0.96, -5.66, 1],
   'traffic-greenBus': [0.9, 0.78, 5.62, 6, 1.04, 0.96, -5.66, 1],
@@ -37,34 +37,58 @@ const profile = {
   'traffic-crane': [0, 0, 0, 0, 0, 0, 0, 0],
   'traffic-post': [0.08, 0.789, 0.816, 4, 0.149, 0.684, -0.838, 0.45],
 };
-for (const [kind,,,count] of data.agentSpec) {
-  if (profile['traffic-' + kind]?.[3] !== count) throw Error('check lamp profile ' + kind);
-}
 const light = `#ifndef TGLB
 float px=min(length(dFdx(vViewPosition)),length(dFdy(vViewPosition)));
-if(n>.02&&slot<uLens[0].w&&abs(vNose)>58.){
-  float f=smoothstep(58.,96.,abs(vNose))*smoothstep(.075,.23,px)*smoothstep(.25,.81,abs(vNose)/length(vViewPosition));
+float distanceToEye=length(vViewPosition);
+if(n>.02&&slot<uLens[0].w&&distanceToEye>58.){
+  float f=smoothstep(58.,96.,distanceToEye)*smoothstep(.075,.23,px)*smoothstep(.25,.81,abs(vNose)/distanceToEye);
   vec3 lamp=vNose>0.?uLens[0].xyz:uLens[1].xyz;
   vec3 q=abs(vec3(abs(p.x),p.y,p.z)-lamp);
   float w=min(px,.64)*uLens[1].w;
   vec3 a=1.-smoothstep(vec3(.07,.035,.07),vec3(.23,.09,.17)+w*vec3(.82,1.03,.38),q);
   f*=a.x*a.y*a.z;
   float stop=mod(floor(vS*.25),2.);
-  vec3 led=vNose>0.?vec3(1.,.95,.84)*3.15*n:vec3(1.,.008,.012)*(1.65*n+stop*2.3);
+  vec3 led=vNose>0.?vec3(.98,.98,1.)*3.15*n:vec3(1.,.008,.012)*(1.65*n+stop*2.3);
   totalEmissiveRadiance=max(totalEmissiveRadiance,led*f);
   diffuseColor.rgb*=1.-.48*f;
 }
 #endif
 `;
-if (data.roadLens) {
-  if (JSON.stringify(profile) !== JSON.stringify(data.roadLens) || !V[3].includes(light)) throw Error('different lens revision in tree');
-} else {
-  const turn = 'if((k>6.5&&k<7.5';
-  if (V[3].split(turn).length !== 2 || V.some(x => /uLens|vNose/.test(x))) throw Error('vehicle shader changed');
-  V[0] += '\n#ifndef TGLB\nflat varying float vNose;\n#endif';
-  V[1] += '\n#ifndef TGLB\nvNose=dot(cameraPosition-instanceMatrix[3].xyz,instanceMatrix[2].xyz);\n#endif';
-  V[2] += '\n#ifndef TGLB\nuniform vec4 uLens[2];flat varying float vNose;\n#endif';
-  V[3] = V[3].replace(turn, light + turn);
-  data.roadLens = profile;
-  fs.writeFileSync(file, JSON.stringify(data));
+
+// Only accept the previous deployed attenuation or the current one. Preserve
+// custom bus, weather and paint chunks around this block verbatim.
+const prior = light.replace('float distanceToEye=length(vViewPosition);\n', '')
+  .replace('/distanceToEye', '/length(vViewPosition)').replaceAll('distanceToEye', 'abs(vNose)')
+  .replace('vec3(.98,.98,1.)*3.15*n', 'vec3(1.,.95,.84)*3.15*n');
+export function updateRoadLenses(data) {
+  const V = data.veh;
+  for (const [kind,,,count] of data.agentSpec) {
+    if (profile['traffic-' + kind]?.[3] !== count) throw Error('check lamp profile ' + kind);
+  }
+  if (data.roadLens) {
+    if (JSON.stringify(profile) !== JSON.stringify(data.roadLens)) throw Error('different lamp anchors in tree');
+    if (V[3].includes(prior)) V[3] = V[3].replace(prior, light);
+    if (V[3].split(light).length !== 2) throw Error('different lens revision in tree');
+  } else {
+    const turn = 'if((k>6.5&&k<7.5';
+    if (V[3].split(turn).length !== 2 || V.some(x => /uLens|vNose/.test(x))) throw Error('vehicle shader changed');
+    V[0] += '\n#ifndef TGLB\nflat varying float vNose;\n#endif';
+    V[1] += '\n#ifndef TGLB\nvNose=dot(cameraPosition-instanceMatrix[3].xyz,instanceMatrix[2].xyz);\n#endif';
+    V[2] += '\n#ifndef TGLB\nuniform vec4 uLens[2];flat varying float vNose;\n#endif';
+    V[3] = V[3].replace(turn, light + turn);
+    data.roadLens = profile;
+  }
+  V[3] = V[3].replace('vec3(.32,.52,.79),vec3(.82,.94,1.)','vec3(.43,.54,.67),vec3(.98,.98,1.)');
+  return data;
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const file = 'public/data/traffic-meta.json';
+  const raw = fs.readFileSync(file, 'utf8'), data = JSON.parse(raw);
+  if (JSON.stringify(data) !== raw) throw Error('unexpected traffic-meta formatting');
+  const out = JSON.stringify(updateRoadLenses(data));
+  if (raw !== out) {
+    if (process.argv.includes('--check')) throw Error('rebuild traffic lens metadata');
+    fs.writeFileSync(file, out);
+  }
 }

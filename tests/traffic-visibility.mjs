@@ -104,6 +104,22 @@ try {
     assert.ok(p, name);
     arrive(p.x,p.z);
   }
+  // Dense short links farther away should not leave long central approaches
+  // empty. Sample a few steps along each avenue, without a camera preference.
+  for (const [name, px, pz] of [['Namdaemun-ro',348.854,271.564],['Yeongdong-daero',7377,6135]]) {
+    let inner = 0, outer = 0, total = 0;
+    for (const step of [-4,0,4]) {
+      const x = px + step, z = pz - step;
+      for (const [,cx,cz] of arrive(x,z)) {
+        const d = Math.hypot(cx - x, cz - z);
+        if (d < 220) inner++;
+        if (d >= 300) outer++;
+        total++;
+      }
+    }
+    assert.ok(inner * 4 >= total, name + ' has too few cars on the inner approaches');
+    assert.ok(outer * 6 >= total, name + ' lost its distant traffic');
+  }
   assert.deepEqual(sam(),first,'a visit elsewhere must not advance the local spawn seed');
   assert.deepEqual(misses,[], 'spawn outside ring after applying lane and stop-line offsets');
   // Retire only off-screen cars and verify their replacements stay off

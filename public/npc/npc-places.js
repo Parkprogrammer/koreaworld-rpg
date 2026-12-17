@@ -192,13 +192,47 @@ export function parasolOn(ps, mode, W = globalThis.__game?.weather, h = globalTh
 }
 // 노점에 설 사람은 현재 군중 중 화면 밖의 자유로운 보행자 한 자리와만 바꾼다.
 // 승객, 이동 중인 일행, 대화 상대, 이미 배정한 매대는 그대로 둔다.
+function freeWalker(a) {
+  return a._cid?.startsWith('cr:') && !a.ab && !a._rd && !a._rb && !a.st && !a._np && !a.cmp &&
+    !a.xg && !a._crossWalk && !(a.talkT > 0 || a.kdT > 0 || a.wt > 0);
+}
 export function stallSlot(crowd, unseen) {
   for (let i = crowd.length - 1; i >= 0; i--) {
     const a = crowd[i];
-    if (a._cid?.startsWith('cr:') && !a.ab && !a._rd && !a._rb && !a.st && !a._np && !a.cmp &&
-        !a.xg && !a._crossWalk && !(a.talkT > 0 || a.kdT > 0 || a.wt > 0) && unseen(a)) return i;
+    if (freeWalker(a) && unseen(a)) return i;
   }
   return -1;
+}
+
+// 가까운 매대의 정면 방향을 기준으로 가운데 통행로를 잡는다.
+// 양옆에서 구경할 수 있게 걷는 두 줄(2m와 4.6m) 사이는 비워 둔다.
+function marketAisle(marker, x, z) {
+  const e = marker?.visible && marker.instanceMatrix?.array;
+  let nearest = 13*13, across = 0;
+  for (let i=0; e && i<marker.count*16; i+=16) {
+    const dx = x-e[i+12], dz = z-e[i+14], d = dx*dx + dz*dz;
+    if (d >= nearest) continue;
+    nearest = d;
+    across = dx*e[i+8] + dz*e[i+10];
+  }
+  return across > 2.2 && across < 4.4;
+}
+
+// 명동8길 저녁 보행 분포 추정. 매대마다 양쪽 통로에서 한 점씩 찾되
+// 주문하는 정면을 비운다. 아래 좌표는 근처의 실제 길을 고르는 데만 쓴다.
+export function marketWalks(marker, px, pz, ax, az) {
+  const e = marker?.visible && marker.instanceMatrix?.array, out = [];
+  for (let i=0; e && i<marker.count*16; i+=16) {
+    const x=e[i+12], z=e[i+14];
+    if (hypot(x-px,z-pz)>85) continue;
+    const step=3.6+floor(x*100)%7*.3;
+    for (const s of [-1,1]) {
+      const across=s>0 ? 2 : 4.6;
+      const u=x+e[i]*step*s+e[i+8]*across, v=z+e[i+2]*step*s+e[i+10]*across;
+      out.push({x:u,z:v,d:hypot(u-ax,v-az)});
+    }
+  }
+  return out.sort((a,b)=>a.d-b.d);
 }
 
 export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = () => new Date(), pg: pgF = () => null, wx = () => '', bl = () => null }) {
@@ -347,7 +381,7 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
     return { u, d, kt, ms, sm, rk, sc, br };
   };
   return {
-    stallSlot,
+    stallSlot, freeWalker, marketWalks, marketAisle,
     stepBench, slideBench,
     seat(a, clear) {
       if (!P.sbAct.includes(a.activity)) return 0;
@@ -659,8 +693,8 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
         // appears. A new arrival in an existing shower is already sheltered.
         const lifting=free && !was && a._av && rain && (onset || prep && retained) && a.activity!=='dog_walk' && !a._cid?.startsWith('sa:');
         let t=0;
-        if (lifting && !prep) t=1.98+(7-(q&7))*.04;
-        else if (lifting && prep.blocked) t=1.98;
+        if (lifting && !prep) t=2.2+(7-(q&7))*.04;
+        else if (lifting && prep.blocked) t=2.2;
         else if (lifting || tuck) t=a.coverPhase+(bT-a.coverAt)*(open ? -1.4 : 1);
         if (!underAwning && (!slots || a._gy != null) && (open || tuck && t<1.46) && (nu < 96 || shared)) {
           const grip = t>1.46 ? prep || {solo:true} : shared ? (a.passGrip ||= { weight:1 }) : a.passGrip || (grips[nu] ||= {weight:1, solo:true});
@@ -692,18 +726,20 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
             const sign=Math.sign(side), u=min(1,t*2.9), v=max(0,min(1,(t-.15)*1.79));
             const w=max(0,min(1,(t-.55)*1.23)), d=w*w*(3-2*w);
             fold=v*v*(3-2*v);
-            grip.tilt=-sign*(.79*u*u*(3-2*u)-.37*d);
+            grip.tilt=-sign*(.79*u*u*(3-2*u)-.20*d);
             grip.drop=d;
-            grip.pitch=(2.18-.02*run)*d;
+            grip.pitch=2.22*d;
             m4.multiply(tilt.makeRotationX(grip.pitch));
             m4.multiply(tilt.makeRotationZ(grip.tilt));
-            const out=sign*.067*span, back=(.225+.048*run)*reach;
+            // One grip for both LODs. Lower it in front of the hip so
+            // the shorter baked wrist can reach without stretching.
+            const out=sign*.036*span, back=(.124+.029*run)*reach;
             grip.x+=(cy*out-sy*back)*d;
             grip.z-=(sy*out+cy*back)*d;
-            grip.y-=max(.186*span,.535*h-.525)*d;
+            grip.y-=max(.128*span,.30*h-.256+min(.031,.089*h-.118)*run+.108*((a.wf||1)-1))*d;
           }
           if (t>1.46) {
-            const k=max(0,(1.98-t)/.52);
+            const k=max(0,(2.2-t)/.74);
             grip.weight=k*k*(3-2*k);
             grip.right=side<0;
             a.liftGrip=grip;

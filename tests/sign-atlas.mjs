@@ -1,5 +1,9 @@
 // The road legend can be the only visible user of the shared atlas.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { runInNewContext } from 'node:vm';
+import { threeLeanPlugin } from '../scripts/vite-three-lean.mjs';
 import { getSignAtlas, getSignMaterial, disposeSignAtlas, GLYPH_CELL as cell } from '../src/sign-glyphs.js';
 import { bakeGlyphSign, countSignVerts } from '../src/signs.js';
 
@@ -31,17 +35,41 @@ try {
   assert.equal(a.texture.image.data[32*width+32], 255, 'solid panel swatch');
   assert.equal(a.texture.image.data[32*width+cell-1], 0, 'no leakage into the first character');
   assert.equal(a.texture.image.data[32*width+cell+32], 213);
-  const uploads = [];
+  // Exercise the renderer after the production transform. A warning-only stub
+  // used to advance the atlas cursor without submitting the new glyph to GL.
+  const file = fileURLToPath(import.meta.resolve('three/src/renderers/WebGLRenderer.js'));
+  const code = threeLeanPlugin().transform(readFileSync(file, 'utf8'), file).code;
+  const start = code.indexOf('this.copyTextureToTexture =');
+  const end = code.indexOf('this.initRenderTarget =', start);
+  assert.ok(start > 0 && end > start);
+  const uploads = [], unpack = new Map();
+  let mips = 0;
+  const gl = {
+    UNPACK_ROW_LENGTH: 'stride', UNPACK_SKIP_PIXELS: 'x', UNPACK_SKIP_ROWS: 'y',
+    texSubImage2D(target, level, x, y, w, h, format, type, pixels) {
+      assert.equal(pixels, a.texture.image.data);
+      assert.equal(format, a.texture.format);
+      assert.equal(type, a.texture.type);
+      assert.deepEqual(['stride','x','y'].map(k => unpack.get(k)), [width,x,y]);
+      uploads.push([x, y, x + w, y + h, a.texture.source.dataReady]);
+    },
+    generateMipmap() { mips++; },
+  };
   const renderer = {
-    getContextAttributes: () => ({ antialias:true }),
-    copyTextureToTexture(src, dst, { min, max }, offset) {
-      assert.equal(dst, a.texture);
-      assert.equal(src.image.data, dst.image.data);
-      assert.equal(src.format, dst.format);
-      assert.deepEqual(offset, min);
-      uploads.push([min.x, min.y, max.x, max.y, dst.source.dataReady]);
+    initTexture(tex) {
+      assert.equal(tex.source.dataReady, false);
+      assert.equal(tex.mipmapsAutoUpdate, false, 'do not mipmap empty storage');
+    },
+    _gl: gl, getContextAttributes: () => ({ antialias:true }),
+    textures: { setTexture2D(dst) { assert.equal(dst, a.texture); } },
+    properties: { has(src) { assert.equal(src.format, a.texture.format); return false; } },
+    utils: { convert: v => v },
+    state: {
+      activeTexture() {}, unbindTexture() {},
+      getParameter: k => unpack.get(k) || 0, pixelStorei: (k, v) => unpack.set(k, v),
     },
   };
+  runInNewContext(code.slice(start, end), renderer);
   a.flush();
   mat.onBeforeRender(renderer);
   assert.equal(mat.alphaToCoverage, true);
@@ -55,6 +83,7 @@ try {
   a.flush();
   mat.onBeforeRender(renderer);
   assert.deepEqual(uploads[1], [4*cell, 0, 5*cell, cell, true]);
+  assert.deepEqual(['stride','x','y'].map(k => unpack.get(k)), [0,0,0], 'restore the unpack state for other textures');
   let cp = 0x4e00;
   while (a.count <= 1024) a.glyph(String.fromCodePoint(cp++));
   a.flush();
@@ -64,6 +93,18 @@ try {
   assert.equal(mat.userData.uSgVScale.value, 2);
   assert.deepEqual(a.uv(glyph, []), uv);
   assert.equal(a.texture.image.data[32*width+cell+32], 213);
+  // The first new glyph ends a 64-cell row, the next starts a row.
+  while (a.count < 1087) a.glyph(String.fromCodePoint(cp++));
+  a.flush(); mat.onBeforeRender(renderer);
+  const seen = uploads.length, previousMips = mips;
+  a.glyph('역'); a.glyph('앞');
+  a.flush(); mat.onBeforeRender(renderer);
+  assert.deepEqual(uploads.slice(seen), [
+    [width-cell, 16*cell, width, 17*cell, true],
+    [0, 17*cell, cell, 18*cell, true],
+  ]);
+  assert.equal(mips, previousMips + 1, 'generate mipmaps once per batch');
+  assert.equal(a.texture.mipmapsAutoUpdate, true);
   while (a.count < 4096) a.glyph(String.fromCodePoint(cp++));
   assert.equal(a.glyph('한'), 0);
   const B = {v:0,i:0}, [v,i] = countSignVerts(placements);

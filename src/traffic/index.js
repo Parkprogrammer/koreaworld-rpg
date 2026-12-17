@@ -1555,6 +1555,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
     // Use the same seeded chainage as placement. Half the arc length bounds
     // distance to the midpoint of the chord, even for a winding polyline.
     const local = !krN && !wantBus && !hw && !zn && ring === SPAWN_R;
+    let d2, inside = 0, mass = 0, inner;
     const ok = e => {
       let dx = e.mx - px, dz = e.mz - pz;
       if (local || e.rw && !wantBus && !hw && !zn) {
@@ -1564,7 +1565,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
         sampleEdgeAt(e, _cp, _cp);
         dx = _cp[0] - px; dz = _cp[1] - pz;
       }
-      const d2 = dx * dx + dz * dz;
+      d2 = dx * dx + dz * dz;
       if (d2 < lo2 || d2 > hi2) return false;
       return anyView || d2 > 48400 || (dx * fx + dz * fz) < 0.35 * Msqrt(d2);
     };
@@ -1603,7 +1604,21 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
     } else if (vEdges.length && (salt & 1)) for (const e of vEdges) if ((!wantBus || e.b) && !(hw && e.c) && (!zn || (FX ? FX.edgeOk(zn, e) : zn === 'sweep')) && ok(e)) _candEdges.push(e);
     if (!_candEdges.length && edges.length) {
       const r = Mceil(ring[1] / 250);
-      const scan = fn => eachNear(edgeBuckets, Mfloor(px / 250), Mfloor(pz / 250), id => { const e = edges[id]; if (fn(e)) { let k = e.kr && !e.c && !wantBus && !hw && !zn && RX?.HW_SPAWN ? Mmax(2, Mround(e.L / 1000 * RX.HW_SPAWN)) : 1 + (e.c <= 2 && !wantBus); while (k--) _candEdges.push(e); } }, r);
+      const scan = fn => eachNear(edgeBuckets, Mfloor(px / 250), Mfloor(pz / 250), id => {
+        const e = edges[id];
+        if (!fn(e)) return;
+        let k = e.kr && !e.c && !wantBus && !hw && !zn && RX?.HW_SPAWN ? Mmax(2, Mround(e.L / 1000 * RX.HW_SPAWN)) : 1 + (e.c <= 2 && !wantBus);
+        // At arrival, short outer links can outvote both sides of a long avenue.
+        // Keep one inner street sample weighted by road length and distance at
+        // the accepted spawn point. The outer ring still feeds arriving traffic.
+        if (local && anyView && d2 <= 48400 && !e.cf) {
+          const w = k * Mmin(e.L, 220) / d2;
+          inside += k;
+          mass += w;
+          if (mass * hashSeed(salt + 43, e.id) < w) inner = e;
+        }
+        while (k--) _candEdges.push(e);
+      }, r);
       scan(e => (!wantBus || e.b) && !(hw && e.c) && (!zn || (FX ? FX.edgeOk(zn, e) : zn === 'sweep')) && e.L >= 22 && ok(e) && (e.bridge || coverAt?.(e.mx, e.mz) !== 3));
       if (!_candEdges.length && wantBus) scan(e => e.c <= 3 && !e.kr && e.L >= 20 && ok(e));
     }
@@ -1618,9 +1633,13 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
       if (rb >= 0) { let w = 0; for (const e of _candEdges) if (e.nbs && rb in e.nbs) _candEdges[w++] = e; _candEdges.length = w; }
     }
     if (!_candEdges.length) return null;
-    // [BLDG-A] V64 a car does not start on a car-free edge: the next open candidate after the hashed one (the list and the hash stay as
-    //   before, so only a pick that hit a car-free edge changes)
     const n = _candEdges.length, i0 = Mfloor(hashSeed(Mround(px) + salt * 97, Mround(pz) + salt * 53) * n);
+
+    // 60-220 m covers a quarter of the ring's area. Leave well-served
+    // streets alone. Below that, aim for ~2/5 of arrivals on inner roads,
+    // accounting for their existing votes in the regular draw.
+    if (inner && inside * 4 < n && hashSeed(salt, 29) * (n - inside) < n * .42 - inside) return inner;
+    // [BLDG-A] V64 Skip car-free edges in the original draw, keeping its order.
     if (wantBus || !_candEdges[i0].cf) return _candEdges[i0];
     for (let k = 1; k < n; k++) if (!_candEdges[(i0 + k) % n].cf) return _candEdges[(i0 + k) % n];
     return null;
@@ -3626,7 +3645,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
     breakables.update(dt, px, pz);
     for (const im of meshList) im.instanceMatrix.needsUpdate = true;
     syncHi(px, pz);
-    if (uNight.value > .05 && !beamsP) beamsP = import(/* @vite-ignore */ rxUrl.replace('regional.js', 'headlamps.js')).then(m => { if (!disposed) beams = m.headlamps(THREE, root, lowSpec, uNight); }, () => {});
+    if (uNight.value > .05 && !beamsP) beamsP = import(/* @vite-ignore */ rxUrl.replace('regional.js', 'headlamps.js')).then(m => { if (!disposed) beams = m.headlamps(THREE, root, lowSpec, uNight, TM.roadLens, InstancedBufferAttribute); }, () => {});
     beams?.update(agents, px, pz);
     // 추운 날 배기 김(traffic-ext/exhaust.js, 기온은 게임 시각 기온)
     const xT = globalThis.__game?.weather?.liveData?.tempC;

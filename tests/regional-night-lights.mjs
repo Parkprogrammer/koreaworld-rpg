@@ -7,6 +7,7 @@
 //   3. kinds of 4.6 m and longer keep the old 2 m cut (uZ 0); GLB material keeps 0.6
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { updateRoadLenses } from '../scripts/patches/road-lenses.mjs';
 import path from 'node:path';
 import * as THREE from 'three';
 import { setTrafficMeta } from '../src/props/streetlights.js';
@@ -20,6 +21,10 @@ const pub = p => path.join(ROOT, 'public', String(p).replace(/^\.?\//, ''));
 globalThis.fetch = async url => { const fp = pub(url); if (!String(url).includes('://') && fs.existsSync(fp)) { const b = fs.readFileSync(fp); return { ok: true, status: 200, json: async () => JSON.parse(b), arrayBuffer: async () => ab(b) }; } return { ok: false, status: 404 }; };
 const TM = JSON.parse(fs.readFileSync('public/data/traffic-meta.json', 'utf8')), ws = JSON.parse(fs.readFileSync('public/data/world-static.json', 'utf8'));
 const manifest = JSON.parse(fs.readFileSync('public/chunks/manifest.json', 'utf8'));
+assert.deepEqual(updateRoadLenses(structuredClone(TM)), TM, 'the offline vehicle shader must match the live profile');
+const changed = structuredClone(TM);
+changed.veh[3] = changed.veh[3].replace('distanceToEye>58.', 'distanceToEye>32.');
+assert.throws(() => updateRoadLenses(changed), /different lens revision/);
 // the shader classifier this test ports (veh[1]); a change there must be ported below
 const K = 'float k=p.y>1.5&&abs(c.r-.62)<.03&&abs(c.g-.3)<.03&&c.b<.03?9.:p.y>1.5&&(abs(c.r-.6)<.03&&c.g<.03||abs(c.b-.55)<.03&&c.r<.05&&c.g>.04)?8.:c.g>.8&&c.r<.05?5.:p.z<-Z&&c.r>c.g*3.&&c.b>c.g*.6?2.:p.z>Z*1.1&&c.b>.62&&c.b>c.r*1.1?1.:';
 assert.ok(TM.veh[1].includes(K), 'veh[1] lamp classifier is the ported one');
@@ -40,6 +45,8 @@ const filter = TM.veh[3].indexOf('slot<uLens[0].w');
 assert.ok(TM.veh[3].indexOf('dFdx(vViewPosition)') > 0 && TM.veh[3].indexOf('dFdx(vViewPosition)') < filter, 'evaluate derivatives before the eye and night branches');
 assert.ok(filter > 0 && filter < TM.veh[3].indexOf('if((k>6.5&&k<7.5'), 'turn signal overrides distant lamp');
 assert.ok(TM.veh[1].includes('cameraPosition-instanceMatrix[3].xyz,instanceMatrix[2].xyz'), 'use signed +Z of this posed car');
+assert.ok(TM.veh[3].includes('distanceToEye=length(vViewPosition)') &&
+  TM.veh[3].includes('smoothstep(58.,96.,distanceToEye)'), 'oblique length belongs in attenuation, not the LOD threshold');
 const rows = [];
 for (const [k, model, fin, cnt, isBus] of TM.agentSpec) {
   const im = meshes.get(k); assert.ok(im, `mesh for ${k}`);

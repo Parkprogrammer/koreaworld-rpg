@@ -55,6 +55,29 @@ assert.ok(dog.visible && Math.abs(dog.instanceMatrix.array[12] - 8.55) < 1e-6);
   [470,450,440,430].forEach((z,i) => set(i,z));
   scene.userData.myeongdongStalls = () => m;
   const jobs = (h,low=false,rain=false,x=600,z=450) => pl.ex(x,z,h,rain,__game.weekday === 6,low).filter(a => a.stall);
+  // A shopper is a regular walker on a nearby path. The counter queue
+  // and the route to the merchant stay clear on both sides of the street.
+  const ways = targetZ => pl.marketWalks(m,600,450,600,targetZ);
+  const ordered = ways(450);
+  assert.equal(ordered.length,8);
+  for (const [i,p] of ordered.entries()) {
+    assert.ok(!i || p.d>=ordered[i-1].d);
+    assert.ok(p.x>597.8 && p.x<601);
+    assert.ok([470,450,440,430].every(z=>Math.abs(p.z-z)>2.3));
+  }
+  assert.ok(ways(430)[0].z<440 && ways(470)[0].z>460);
+  assert.deepEqual(pl.marketWalks(m,605,610,605,610),[]);
+  assert.ok(pl.marketAisle(m,599.3,450));
+  for (const x of [593,597.28,598,600.6]) assert.ok(!pl.marketAisle(m,x,450));
+  assert.ok(!pl.marketAisle(m,599.3,490));
+  // 명동8길 15번 매대 앞 모퉁이에서 중앙으로 나와 길을 막던 자리.
+  const marker = Object.assign(new THREE.Object3D(),{
+    count:1, instanceMatrix:{array:new Float32Array(16)},
+  });
+  new THREE.Matrix4().makeRotationY(1.8361).setPosition(606.17,0,546.87).toArray(marker.instanceMatrix.array);
+  assert.ok(pl.marketAisle(marker,612.607,554.423));
+  marker.visible = false;
+  assert.ok(!pl.marketAisle(marker,612.607,554.423));
   const shift = jobs(19);
   assert.equal(shift.length,5);
   assert.equal(shift.filter(a => a.ac === 'work_focus').length,3);
@@ -102,6 +125,7 @@ assert.ok(dog.visible && Math.abs(dog.instanceMatrix.array[12] - 8.55) < 1e-6);
   __game.weekday = 6; assert.ok(jobs(14).length);
   __game.month = 12; assert.equal(jobs(22).length,0);
   m.visible = false; assert.equal(jobs(19).length,0);
+  assert.deepEqual(ways(450),[]);
   delete scene.userData.myeongdongStalls; assert.equal(jobs(19).length,0);
   if (before) globalThis.__game = before; else delete globalThis.__game;
   const anchored = {...actor(0,101), stall:seller.i, wt:1e9}, passer = actor(.11,102);
@@ -112,6 +136,7 @@ assert.ok(dog.visible && Math.abs(dog.instanceMatrix.array[12] - 8.55) < 1e-6);
     people[n-1]._rd = 1;
     people[n-2].talkT = 3;
     people[n-3]._np = {};
+    assert.deepEqual(people.slice(-4).map(pl.freeWalker),[true,false,false,false]);
     assert.equal(pl.stallSlot(people,()=>false),-1,'every walker on camera');
     assert.equal(pl.stallSlot(people,()=>true),n-4,'protect passengers, exchanges and routes');
     people[n-4]._cid = seller.i;

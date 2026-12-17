@@ -26,7 +26,7 @@ const scene = new T.Scene(), matrix = new T.Matrix4(), yAxis = new T.Vector3(0,1
 let wx='rain';
 const props = await places({getJ:async p=>read(p), toX:x=>x, toZ:x=>x, ok:()=>true, scene, THREE:T, ar:{}, wx:()=>wx});
 const hands = new Set();
-let count=0, worst=0, touch=0, reach=0;
+let count=0, worst=0, touch=0, reach=0, folded=0, foldedReach=0;
 for (const [i,{id:arch,heightM:h,file}] of pack.archetypes.entries()) {
   const glb = await new GLTFLoader().parseAsync(Uint8Array.from(fs.readFileSync('public/'+file)).buffer,'');
   const body = glb.scene.getObjectByProperty('isMesh',true).geometry, {position,uv} = body.attributes;
@@ -39,7 +39,9 @@ for (const [i,{id:arch,heightM:h,file}] of pack.archetypes.entries()) {
     const seed=hashString(npc.uuid), hs=realHs(npc,seed,h), hM=h*hs;
     return {npc,hs,hM,...lookFor(npc,arch,seed,hM)};
   }).sort((a,b)=>a.hs*a.wf-b.hs*b.wf);
-  for(const actor of [sizes[0],sizes.at(-1)]) for(const side of actor.carry ? [1] : [1,-1]) {
+  // The largest relative reach can occur at a middle height where the
+  // lateral span stops growing. Include the median as well as the extremes.
+  for(const actor of new Set([sizes[0],sizes[sizes.length>>1],sizes.at(-1)])) for(const side of actor.carry ? [1] : [1,-1]) {
     const upper=side===1?7:11, n=2*i+(side<0?1:0);
     // Address the same seven texels as the shader, including row padding.
     const off=(Math.floor(n/8)*ba.texWidth+n%8*7)*4;
@@ -61,6 +63,7 @@ for (const [i,{id:arch,heightM:h,file}] of pack.archetypes.entries()) {
     }
     assert.ok(a.soloCanopy&&Math.sign(fade.getW(0))===side,'snow hand');
     hands.add(side); wx='rain';
+    let sec=0;
     // A step of local avoidance happens after the matrix submission.
     const m=new Float32Array(16);slot.m={instanceMatrix:{array:m}};
     m[12]=a.x; m[14]=a.z;
@@ -76,17 +79,18 @@ for (const [i,{id:arch,heightM:h,file}] of pack.archetypes.entries()) {
         slot.r[1]=mode+(a.sit?0:.38*q);
         writeFade(a,fade,0,i);
         assert.equal(fade.getW(0),0,'no grip inherited by indoors or a dry walker');
-        props.props([a],true,j/num,slots);
+        sec+=3; // allow the previous dry pose to finish before this stride
+        props.props([a],true,sec,slots);
         assert.equal(Math.sign(fade.getW(0)),side,arch+' keep luggage in the other hand');
         const v=Math.abs(fade.getW(0)), hand=new T.Vector3(((v>>16)-96)/160,((v>>8)&255)/128,((v&255)-96)/160);
         if(!j){
           const x=a.x;
           a.x+=.08;
-          props.props([a],true,0,slots);
+          props.props([a],true,sec,slots);
           const v=Math.abs(fade.getW(0)), p=new T.Vector3(((v>>16)-96)/160,((v>>8)&255)/128,((v&255)-96)/160);
           scene.children[0].getMatrixAt(0,matrix);
           assert.ok(world(p).distanceTo(new T.Vector3(0,-.77,0).applyMatrix4(matrix))<.009,'contact through local avoidance');
-          a.x=x;props.props([a],true,0,slots);
+          a.x=x;props.props([a],true,sec,slots);
         }
         const b=((i*48+start+j)*20+upper)*12;
         const arm=new T.Matrix4().set(...Array.from(raw.subarray(b,b+12),x=>x/ba.quantScale),0,0,0,1);
@@ -103,6 +107,24 @@ for (const [i,{id:arch,heightM:h,file}] of pack.archetypes.entries()) {
           if(Math.abs(point.y-hold.y)<.055)nearest=Math.min(nearest,Math.hypot(point.x-hold.x,point.z-hold.z));
         }
         touch=Math.max(touch,nearest);count++;
+        // The baked wrist uses a fixed offset. A reachable grip with
+        // the canopy up can still pull this arm beyond its full length
+        // as the same actor brings a folded umbrella down to the hip.
+        if (a.sit) continue;
+        const onset=sec-a.coverPhase;
+        for (const elapsed of [1,1.38]) {
+          writeFade(a,fade,0,i);
+          props.props([a],false,onset+elapsed,slots);
+          assert.equal(Math.sign(fade.getW(0)),side,arch+' changed hands on fold');
+          const u=Math.abs(fade.getW(0));
+          const palm=new T.Vector3(((u>>16)-96)/160,((u>>8)&255)/128,((u&255)-96)/160);
+          foldedReach=Math.max(foldedReach,palm.clone().sub(d).distanceTo(shoulder)/(s.w+e.w));
+          scene.children[0].getMatrixAt(0,matrix);
+          const grip=new T.Vector3(0,-.77,0).applyMatrix4(matrix);
+          assert.ok(world(palm).distanceTo(grip)<.009,'palm separated on fold');
+          if (elapsed>1.3) assert.ok(matrix.elements[5]<-.5,'carry the folded tip downwards');
+          folded++;
+        }
       }
     }
   }
@@ -113,3 +135,5 @@ assert.ok(count>=2000&&hands.size===2,'cover both hands across poses and builds'
 assert.ok(worst<.009,'palm must stay on the handle');
 assert.ok(touch<.02,'fingers must reach the shaft');
 assert.ok(reach<1.04,'avoid stretching the arm');
+console.log('folding, max reach',folded,foldedReach.toFixed(3));
+assert.ok(folded>=5000&&foldedReach<1.04,'avoid stretching a folding arm');

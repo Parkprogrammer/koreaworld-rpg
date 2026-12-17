@@ -317,7 +317,7 @@ export function createMotion(THREE, opt = {}) {
     // the lowered elbow wide enough to pass a jacket or a shopping bag.
     const drop=canopy.drop||0;
     if (canopy.solo) {
-      const x=.28-.24*Ma(canopy.tilt||0)-.38*drop;
+      const x=.16-.09*Ma(canopy.tilt||0)-.907*drop;
       dir.copy(_Fw).multiplyScalar(Math.sqrt(1-x*x)).addScaledVector(_Rt,s*x);
     }
     else {
@@ -342,7 +342,7 @@ export function createMotion(THREE, opt = {}) {
       goal.addScaledVector(_Rt,(s*.21-x)*(1-weight)).addScaledVector(_Fw,(.35+canopy.mix*Mx(0,.20-canopy.tz))*(1-weight));
     }
     arm.raise=.94*drop;
-    if (!reach(upper,elbow,wrist,arm,goal,weight,canopy.mix ? s*canopy.mix*.35 : .62*s*drop)) { root.scale.x = root.scale.z = width; return; }
+    if (!reach(upper,elbow,wrist,arm,goal,weight,canopy.mix ? s*canopy.mix*.35 : .57*s*drop)) { root.scale.x = root.scale.z = width; return; }
     closeHand(arm, wrist, side, weight,ins.p.body);
     root.scale.x = root.scale.z = width;
   }

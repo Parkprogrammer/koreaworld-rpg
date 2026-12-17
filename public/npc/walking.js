@@ -27,7 +27,8 @@ export function retracePark(a, remaining) {
 export function pedestrianFlow(canStep) {
   const heads = new Array(64 * 64).fill(null), used = [];
   let prevDt = 0, cells = 0;
-  function frame(people, dt) {
+  const visitor = {};
+  function frame(people, dt, player, dx, dz) {
     // Most cells are empty even on a busy street. Retain the scratch storage.
     for (let i = 0; i < cells; ++i) heads[used[i]] = null;
     cells = 0;
@@ -44,6 +45,18 @@ export function pedestrianFlow(canStep) {
       if (!heads[k]) used[cells++] = k;
       w.next = heads[k]; heads[k] = w;
     }
+    // 기존 근접 탐색에 장을 보는 플레이어 한 사람의 보폭을 함께 기록한다.
+    // 텔레포트와 빠른 이동은 제외한다. 별도의 군중이나 스캔을 추가하지 않는다.
+    visitor.next = null; visitor.headingX = visitor.headingZ = 0;
+    if (player && dt > 0 && dt <= .15 && dx*dx + dz*dz <= (5.5*dt)**2) {
+      const {x,y,z} = player, k = cell(floor(x/4), floor(z/4));
+      visitor.x = x; visitor.y = y; visitor.z = z;
+      const stride = sqrt(dx*dx + dz*dz) || 1;
+      visitor.vx = dx/dt; visitor.vz = dz/dt;
+      visitor.headingX = dx/stride; visitor.headingZ = dz/stride;
+      if (!heads[k]) used[cells++] = k;
+      visitor.next = heads[k]; heads[k] = visitor;
+    }
     prevDt = dt;
   }
 
@@ -52,12 +65,20 @@ export function pedestrianFlow(canStep) {
   function steer(a, fx, fz, speed, dt, shoulder = 0, p, dx, dz) {
     const me = a._walk, x = floor(me.x / 4), z = floor(me.z / 4);
     me.intentX = fx; me.intentZ = fz;
+    const oncoming = a.marketWalk && visitor.headingX*fx + visitor.headingZ*fz < -.88;
+    let meet = 0, queueAt = 0, queueSide = 1.65;
     let turn = 0, brake = 1, offset = 0, facing = false, stopped = null;
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
       for (let q = heads[cell(x + i, z + j)]; q; q = q.next) {
         if (q === me || q.y != null && me.y != null && abs(q.y - me.y) > 1.5) continue;
+        if (q === visitor && (!a.marketWalk || a.ch?.c !== 6 || !canStop(a) || a._rd || a._np || a._g ||
+            a._escort || a.cmp || shoulder || a.afterMeet?.room || !sameLevel(a,q))) continue;
         const dx = q.x - me.x, dz = q.z - me.z, ahead = dx * fx + dz * fz;
         if (ahead <= 0 || dx * dx + dz * dz > 16) continue;
+        if (oncoming && q !== visitor && !q.vx && !q.vz) {
+          const gap = (q.x-visitor.x)*visitor.headingZ - (q.z-visitor.z)*visitor.headingX;
+          if (abs(gap) < abs(queueSide)) { queueSide = gap; queueAt = ahead; }
+        }
         const vx = fx * speed - q.vx, vz = fz * speed - q.vz;
         const approach = vx * dx + vz * dz;
         if (approach <= 0) continue;
@@ -66,6 +87,7 @@ export function pedestrianFlow(canStep) {
         const miss = sqrt(mx * mx + mz * mz);
         if (miss >= .95) continue;
         const side = dz * fx - dx * fz;
+        if (oncoming && q === visitor) meet = t;
         const strength = min(1, (.95 - miss) * 1.5) / (.45 + t);
         if (strength > abs(turn)) {
           turn = side > .1 ? -strength : strength;
@@ -81,6 +103,9 @@ export function pedestrianFlow(canStep) {
           brake = min(brake, max(0, (ahead - .62) / .95));
       }
     }
+    // 마주칠 지점 곁에 손님이 서 있다면 둘 사이의 좁은 틈을 피한다.
+    if (meet && queueAt && abs(queueAt - meet*speed) < 1.25)
+      turn = queueSide > 0 ? -abs(turn) : abs(turn);
     let side = 0;
     if (!stopped || !me.headingX && !me.headingZ) me.passX = null;
     if (turn) {

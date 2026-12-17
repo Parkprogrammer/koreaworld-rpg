@@ -422,12 +422,18 @@ function createRooftopProps({ scene, manifest, heightAt, streamer, coll, isLowSp
     if (over()) yield;
     // 거리는 한 번만 재서 정렬(같은 비교값, 안정 정렬이라 순서 같음)
     const bD = [];
-    for (const r of bk) { const d = d2(r[1], r[3], px, pz); if (d < 16e4) bD.push([d, r]); }
+    for (const r of bk) {
+      const sign = r[0] === 7, mount = sign && guide.fit?.(r);
+      const d = mount ? d2(mount.x, mount.z, px, pz) : d2(r[1], r[3], px, pz);
+      if (d < 16e4) {
+        // 삼성역 편지식 한 곳은 별도 기둥과 글자를 함께 낸다. 기존 문형 기둥과 충돌체를 겹치지 않는다.
+        if (!mount) bD.push([d, r]);
+        if (sign) gInfo.push({ x: r[1], y: r[2], z: r[3], yaw: r[4], sx: r[5] ?? 1, mount });
+      }
+    }
     bD.sort((a, b) => a[0] - b[0]);
     for (const e of bD) S.push(e[1]);
     if (over()) yield;
-    // 문형 안내표지판(guide-signs) 행선지: 갠트리(7)도 bake 행이라 행에서 위치,방향,폭 배율을 받음(옛 런타임 gInfo와 같은 값)
-    for (const r of bk) r[0] == 7 && d2(r[1], r[3], px, pz) < 16e4 && gInfo.push({ x: r[1], y: r[2], z: r[3], yaw: r[4], sx: r[5] ?? 1 });
     let si = 0, community = false;
     for (const [sl, x, z, yaw, o = 0] of streams) {
       if (!(++si & 63) && over()) yield;
@@ -466,7 +472,7 @@ function createRooftopProps({ scene, manifest, heightAt, streamer, coll, isLowSp
     detail?.sync();
     streets?.sync();
     for (const m of meshes) if (m?.count && !m.streetBatch) m.computeBoundingSphere();
-    guide.update(gInfo.splice(0));
+    guide.update(gInfo.splice(0), obstacles);
     lastX = px; lastZ = pz;
     const bi = biS, sn = sNames.slice();
     yield 1; roofBb.update(bi, sn);
@@ -519,7 +525,7 @@ function createRooftopProps({ scene, manifest, heightAt, streamer, coll, isLowSp
       const shOpen = shadeOn(gm) && !shadeWindy(W);
       // Keep the previous view while the full batch is rebuilding.
       const lite = nearCount >= 0;
-      meshes.forEach((m, i) => m && (m.visible = m.count > 0 && (lite ? bench(i) : (i != shI || shOpen) && !m.streetBatch)));
+      meshes.forEach((m, i) => m && (m.visible = (m.count > 0 || (i === 7 && guide.mounted)) && (lite ? bench(i) : (i != shI || shOpen) && !m.streetBatch)));
       detail?.show(!lite);
       streets?.show(!lite);
       coll.propObstacles = lite && !obstacles.length ? null : obstacles;

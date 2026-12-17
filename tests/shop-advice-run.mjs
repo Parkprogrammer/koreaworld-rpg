@@ -95,10 +95,16 @@ const press = async c => { await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, 
   const saved = { timer:setTimeout, now:Date.now, add:wallet.addWon };
   const store = new Map(), key = 'seoulworld-rpg.life.v1', serve = [], paid = [];
   const owner = {n:{uuid:'me1',age:31},done:new Set()}, other = {n:{uuid:'other'}};
-  const visit = (x=573) => {
+  let button, reads = 0;
+  Object.defineProperty(all('ci-prompt').at(-1), 'innerHTML', { set:value => { button = value; } });
+  const approach = (x=573) => {
     node.instanceMatrix = {array:new THREE.Matrix4().makeRotationY(Math.PI/2).setPosition(x,0,318).elements};
     st.pos.set(x+1.2,0,318); panel.update(.2);
-    assert.equal(panel.current?.kind,'street'); assert.ok(panel.use());
+    assert.equal(panel.current?.kind,'street');
+    return button;
+  };
+  const visit = x => {
+    approach(x); assert.ok(panel.use());
     assert.ok(all('ci-sub').some(p => p.textContent.includes('추정')));
     return all('ci-row').map(r => r.children[0].textContent);
   };
@@ -107,7 +113,7 @@ const press = async c => { await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, 
   try {
     Date.now = () => now;
     globalThis.setTimeout = (f,ms) => ms === 1500 ? serve.push(f) : queueMicrotask(f);
-    globalThis.localStorage = { getItem:k=>store.get(k), setItem:(k,v)=>store.set(k,v) };
+    globalThis.localStorage = { getItem(k) { if (k===key) reads++; return store.get(k); }, setItem:(k,v)=>store.set(k,v) };
     __game.manifest = {worldId:'seoul-world'}; __game.hour = 20; __game.month = 7;
     worker = {life:owner};
     wallet.addWon = n => paid.push(n);
@@ -117,15 +123,28 @@ const press = async c => { await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, 
     assert.deepEqual(paid,[-1000]); assert.equal(panel.beforeBody(),false);
     const { recentSpend } = await import('../public/lib/spend-log.js');
     assert.deepEqual(recentSpend().map(r => r.slice(2)),[['명동8길 어묵 꼬치',1000]]);
-    assert.ok(!store.has(key)); serve.shift()();
+    assert.ok(!store.has(key));
+    assert.match(approach(),/노점에서 사 먹기/);
+    serve.shift()();
+    assert.match(approach(),/어묵 꼬치 먹던 노점/);
+    const before = reads;
+    for (let i=0; i<8; i++) assert.match(approach(),/어묵 꼬치 먹던 노점/);
+    assert.match(approach(582),/노점에서 사 먹기/);
+    assert.equal(reads,before,'standing or passing another stall must not poll storage');
     const state = JSON.parse(store.get(key));
     assert.equal(state.stallOrders[0][1],'어묵 꼬치');
+    __game.life = {state:{}};
+    assert.match(approach(),/노점에서 사 먹기/,'live inventory replaces the earlier snapshot');
     __game.life = {state};
     now += 86400000; __game.weekday = 4;
     assert.equal(visit(582)[0],'떡볶이'); leave();
     worker.life = other; assert.equal(visit()[0],'떡볶이'); leave();
+    assert.match(approach(),/노점에서 사 먹기/);
     worker.life = owner; __game.manifest.worldId = 'other';
+    assert.match(approach(),/노점에서 사 먹기/);
     assert.equal(visit()[0],'떡볶이'); leave(); __game.manifest.worldId = 'seoul-world';
+    assert.match(approach(),/어묵 꼬치 먹던 노점/);
+    assert.deepEqual(paid,[-1000],'recognizing a stall is not a purchase');
     assert.equal(visit()[0],'어묵 꼬치');
     assert.equal(all('ci-row')[0].children[1].textContent,(1000).toLocaleString()+'원');
     assert.equal(leave(),'지난번처럼 어묵 꼬치 드릴까요?');
@@ -141,6 +160,23 @@ const press = async c => { await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, 
     w.request = {}; visit(); assert.ok(!leave().includes('같이')); delete w.request;
     friend.x += 4; visit(); assert.ok(!leave().includes('같이')); friend.x -= 4;
     now += 30001; visit(); assert.ok(!leave().includes('같이'));
+    // A failed order should mention a real dish the guest can afford.
+    // Neither the accepted menu order nor the remembered dish may change.
+    const stats = wallet.stats, balanceBefore = paid.slice();
+    try {
+      const options = visit(), hours = all('ci-sub')[1].textContent;
+      let funds = 1000;
+      wallet.stats = () => ({won:funds});
+      await all('ci-row')[1].onclick();
+      assert.deepEqual(all('ci-sub').map(p=>p.textContent), [(3000).toLocaleString()+'원이 더 필요해요. 어묵 꼬치 어떠세요?', hours]);
+      assert.deepEqual(all('ci-row').map(r=>r.children[0].textContent), options);
+      funds = 0;
+      await all('ci-row')[0].onclick();
+      assert.deepEqual(all('ci-sub').map(p=>p.textContent), ['이 주문에는 '+(1000).toLocaleString()+'원이 더 필요해요.', hours]);
+      assert.deepEqual(paid, balanceBefore);
+      assert.equal(serve.length,0);
+      assert.equal(state.stallOrders[0][1],'어묵 꼬치');
+    } finally { wallet.stats = stats; panel.close(); }
     visit(); wallet.addWon = () => false; await all('ci-row')[1].onclick(); panel.close();
     assert.ok(!serve.length); assert.equal(state.stallOrders[0][1],'어묵 꼬치');
     wallet.addWon = n => paid.push(n);
@@ -148,7 +184,9 @@ const press = async c => { await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, 
     assert.equal(state.stallOrders[0][1],'어묵 꼬치');
     visit(); await all('ci-row')[2].onclick(); serve.shift()();
     assert.equal(state.stallOrders.length,1); assert.equal(state.stallOrders[0][1],'찐 옥수수');
+    assert.match(approach(),/찐 옥수수 먹던 노점/);
     now = Date.UTC(2026,11,16,11); __game.month = 12; __game.weekday = 3;
+    assert.match(approach(),/노점에서 사 먹기/);
     const winter = visit();
     assert.equal(winter[0],'떡볶이'); assert.ok(!winter.includes('찐 옥수수'));
     assert.ok(!leave().includes('지난번'));

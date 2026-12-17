@@ -732,9 +732,12 @@ const idle = q => !q.ab && !q.st && !q._rd && !(q.wt > 0);
 // to a distant exit. Protect a short walking radius (estimated metres)
 // when casting a background passenger, never on a real boarding or return.
 function backgroundWalker(crowd, ctx) {
-  let pick, best = 16 * 16;
+  let pick, best = 16 * 16, shopping = 0;
   for (const q of crowd || []) {
     if (!idle(q)) continue;
+    // 적은 정원에서는 시장 보행자 세 명까지 먼 출구로 빌려 보내지 않는다.
+    // 정류장과 계단 앞의 실제 승하차, 기존 승객의 복귀는 그대로 둔다.
+    if (q.marketWalk && crowd.length<=7 && q.ch?.c===6 && ++shopping<=3) continue;
     const d = (q.x - ctx.px) ** 2 + (q.z - ctx.pz) ** 2;
     if (d > best && ctx.unseen(q.x, q.z)) { pick = q; best = d; }
   }

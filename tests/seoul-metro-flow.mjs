@@ -20,6 +20,31 @@ const run = (k, h = 8, late, n = 600) => {
   }
   return F.stats.up;
 };
+// Even on the smaller roster a shopper may actually enter a station.
+// Only a background journey starting at an unrelated exit borrows a slot.
+{
+  const mouth = { x:0, z:0, yaw:0, mx:0, mz:-2.6, y:0 };
+  const ctx = { unseen:()=>true, px:0, pz:0, h:19.5, wkEnd:false };
+  const walkers = n=>Array.from({length:n},(_,i)=>({
+    x:24+i, z:0, y:0, yaw:0, pts:[24+i,0,44,0], vi:1, d:1,
+    marketWalk:true, ch:{c:6},
+  }));
+  const coming = M.createMetroFlow({ rate:()=>[60,0] }), people = walkers(5);
+  for(let i=0;i<5;i++) coming.frame(1,i,[mouth],people,ctx);
+  assert.equal(coming.stats.up,2);
+  assert.equal(people.filter(a=>!a._rd).length,3);
+  const leaving = M.createMetroFlow({ rate:()=>[0,60] }), group = walkers(3);
+  group[0].x=.4;
+  leaving.frame(1,0,[mouth],group,ctx);
+  assert.equal(group[0]._rd,5,'ordinary boarding at the steps');
+  const normal = M.createMetroFlow({ rate:()=>[60,0] });
+  for (const n of [5,20]) {
+    const outside=walkers(n);
+    if (n===5) for (const a of outside) a.marketWalk=false;
+    for(let i=0;i<5;i++) normal.frame(1,i,[mouth],outside,ctx);
+    assert.equal(outside.filter(a=>a._rd===4).length,5);
+  }
+}
 const a = run(0), b = run(M.SEOUL_METRO_K);
 assert.ok(a > 5 && b > a * (M.SEOUL_METRO_K - 0.6), a + ' ' + b);
 // 서울 평일 0시 54분에도 막차(0시 30분)에서 내린 사람이 올라옴, 지방 어림은 닫힘
