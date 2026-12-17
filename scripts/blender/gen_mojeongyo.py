@@ -59,7 +59,7 @@ def platform(points):
     if abs(dx)+abs(dz)<1e-7:
         row['h'] = round(h,4)
     else:
-        row['slope'] = [round(h,5),round(dz,7),0,round(dx,7)]
+        row['slope'] = [round(h,5) or 0,round(dz,7) or 0,0,round(dx,7) or 0]
     plat.append(row)
 
 
