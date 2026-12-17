@@ -233,7 +233,12 @@ export function createAutopilot(X) {
         // 지금 간선에서는 현재 횡 위치에서 목표 차로까지 부드럽게 옮긴다(차로 변경,복귀 궤적).
         // 다음 간선들은 앞 간선 끝 차로 위치에서 이어 받아 부드럽게 옮긴다(간선마다 폭,차로 수가 달라 차로 중심이 옆으로 뛰는 곳).
         let lo = tgt;
-        if (i === AP.k) lo = AP.lat + (tgt - AP.lat) * sm((s - AP.s) / max(5, AP.v * 3.2));
+        if (i === AP.k) {
+          // On a curved city block a low-speed lane change needs enough road
+          // length for the rear corner to clear the kerb before steering back.
+          const sweep = AP.v < 6 && e.dx0 * e.dx1 + e.dz0 * e.dz1 < .99 ? 18 : max(5, AP.v * 3.2);
+          lo = AP.lat + (tgt - AP.lat) * sm((s - AP.s) / sweep);
+        }
         else if (!(i > 0 && cornerR(i - 1) > 0)) { const pe = E(i - 1), p0 = LO(pe, laneAt(i - 1), wid(), pe.L); lo = p0 + (tgt - p0) * sm((s - OFF(i)) / max(15, AP.v * 3)); }
         pt(e, s, lo); W.i = i; W.s = s;
         return W;
@@ -246,7 +251,8 @@ export function createAutopilot(X) {
   // 간선 i 끝 R 앞(차로 오프셋)과 간선 i+1 들어선 곳에서 R 뒤를 잇는 2차 베지어, t는 0..1
   function bez(i, t, wi, ws) {
     const e = E(i), n = E(i + 1), R = cornerR(i), nx = AP.ix[i + 1], nz = AP.iz[i + 1], s1 = OFF(i + 1) + R;
-    const la = i === AP.k ? AP.lat + (LO(e, AP.lane, wid(), e.L - R) - AP.lat) * sm((e.L - R - AP.s) / max(5, AP.v * 3.2)) : LO(e, laneAt(i), wid(), e.L - R);
+    const sweep = AP.v < 6 && e.dx0 * e.dx1 + e.dz0 * e.dz1 < .99 ? 18 : max(5, AP.v * 3.2);
+    const la = i === AP.k ? AP.lat + (LO(e, AP.lane, wid(), e.L - R) - AP.lat) * sm((e.L - R - AP.s) / sweep) : LO(e, laneAt(i), wid(), e.L - R);
     pt(e, e.L - R, la); const ax = o6[0], az = o6[1];
     pt(n, s1, LO(n, laneAt(i + 1), wid(), s1)); const qx = o6[0], qz = o6[1];
     const det = e.dx1 * nz - e.dz1 * nx, u = abs(det) > 0.05 ? ((qx - ax) * nz - (qz - az) * nx) / det : -1, ok = u > 0 && u < 3 * R;
