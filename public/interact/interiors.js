@@ -460,6 +460,7 @@ export function buildInterior(THREE, kind, name, menu, sk, opt = {}) {
   // Estimated fit-out from the public storefront name. It does not claim a surveyed interior.
   const hairPlan = kind === 'hair' ? (/이발|바버|barber/i.test(name) ? 2 : variant === 2 ? (fit.seed & 4 ? 0 : 1) : variant) : -1;
   const pcPlan = kind === 'pc' ? (/24|심야/.test(name) ? 2 : /e스포츠|게임/.test(name) ? 1 : variant) : -1;
+  const karaPlan = kind === 'kara' ? (/코인|혼코노/.test(name) ? 1 : /단체|파티|노래바|노래빠|가요/.test(name) ? 2 : variant) : -1;
   if (hairPlan >= 0) {
     ST[2] = hairPlan === 0 ? '#d6d0c6' : hairPlan === 1 ? fit.floor : '#765f4d';
     ST[3] = hairPlan === 1 ? '#ece9e2' : hairPlan === 2 ? '#3d3732' : '#f3efe8';
@@ -473,6 +474,13 @@ export function buildInterior(THREE, kind, name, menu, sk, opt = {}) {
     ST[4] = ['#30353b','#242938','#302630'][pcPlan];
     ST[5] = ['#296d73','#4f4bb5','#8a405f'][pcPlan];
     ST[6] = ['#52c7cd','#35c5df','#e4a259'][pcPlan];
+  }
+  if (karaPlan >= 0) {
+    ST[2] = ['#34283d','#22252d','#3b272d'][karaPlan];
+    ST[3] = ['#16111b','#14171d','#201419'][karaPlan];
+    ST[4] = ['#2b2232','#292d34','#402b31'][karaPlan];
+    ST[5] = ['#783d89','#2f6575','#9a4f5b'][karaPlan];
+    ST[6] = ['#37a9bd','#d59b3f','#e2a15f'][karaPlan];
   }
   if (kind === 'cafe' || kind === 'rest') {
     ST[4] = fit.plaster; ST[5] = accent; ST[6] = brass;
@@ -514,6 +522,7 @@ export function buildInterior(THREE, kind, name, menu, sk, opt = {}) {
   const flowerLights = kind === 'flower' ? [] : null;
   const hairLights = kind === 'hair' ? [] : null;
   const pcLights = kind === 'pc' ? [] : null;
+  const karaLights = kind === 'kara' ? [] : null;
   const blooms = flowerLights ? [] : null;
   if (blooms) {
     ST[2] = [fit.floor, '#c7c2b5', '#d5c6ae'][variant];
@@ -1578,18 +1587,59 @@ export function buildInterior(THREE, kind, name, menu, sk, opt = {}) {
     B(boxes, -W / 2 + 0.25, 0.8, 0.2, 0.4, 1.6, 1.4, '#d8d0c4', 1); for (let r = 0; r < 4; r++) for (let q = 0; q < 3; q++) B(boxes, -W / 2 + 0.32, 0.3 + r * 0.4, -0.25 + q * 0.42, 0.26, 0.1, 0.12, ['#f5f5f5', '#222', '#8b5a2b', '#c9a77c'][(r + q) % 4]);
     for (let q = 0; q < 3; q++) B(boxes, -W / 2 + 0.75 + q * 0.18, 1.18, Dp / 2 - 2.4, 0.15, 0.3, 0.06, ['#f3efe8', '#222', '#c9a77c'][q]);
   } else if (kind === 'kara') {
-    // 노래방 방: ㄷ자 소파, 낮은 탁자, 큰 화면(가사), 반짝이 조명, 마이크
-    B(boxes, 0, 0.45, -Dp / 2 + 0.25, 3.8, 0.9, 0.4, '#111', 1); // 반주기 받침
-    for (const s of [-1, 1]) { B(boxes, s * (W / 2 - 0.45), 0.25, 0.3, 0.7, 0.5, Dp - 2.4, '#5b1d6e', 1); B(boxes, s * (W / 2 - 0.15), 0.7, 0.3, 0.15, 0.6, Dp - 2.4, '#4a1659'); }
-    for (const z of [-1, 0.2, 1.4]) for (const s of [-1, 1]) seats.push([s * (W / 2 - 0.55), z, s < 0 ? Math.PI / 2 : -Math.PI / 2, .5]);
-    B(boxes, 0, 0.22, 0.3, 1, 0.44, 2, '#1d1d24', 1); cyl.push([-0.4, 0.5, 0.1, 0.04, 0.12, '#f59e0b'], [0.3, 0.5, -0.1, 0.04, 0.12, '#38bdf8'], [0.5, 0.47, 0.2, 0.03, 0.06, '#e5e7eb']);
-    B(boxes, 0.1, 0.48, 0.25, 0.5, 0.05, 0.06, '#111'); // 마이크
-    for (let i = 0; i < 8; i++) glow.push([Math.cos(i) * 1.6, H - 0.04, Math.sin(i * 1.7) * 1.6, 0.12, 0.04, 0.12, `hsl(${i * 45},90%,60%)`]);
-    counter.push(0, -Dp / 2 + 1.1);
-    // 천장 미러볼 자리(반짝이 빛), 구석 스피커, 탁자 위 탬버린과 리모컨, 노래책
-    glowC.push([0, H - 0.3, 0.3, 0.16, 0.24, '#d9d9ff']); cyl.push([0, H - 0.1, 0.3, 0.01, 0.2, '#222']);
-    for (const s of [-1, 1]) B(boxes, s * (W / 2 - 0.25), H - 0.45, -Dp / 2 + 0.3, 0.35, 0.5, 0.3, '#151515');
-    cyl.push([-0.15, 0.47, 0.6, 0.11, 0.04, '#f59e0b']); B(boxes, 0.25, 0.455, 0.7, 0.06, 0.02, 0.18, '#222'); B(boxes, -0.3, 0.46, -0.2, 0.3, 0.04, 0.22, '#3b82f6');
+    // Illustrative room plans inferred from the storefront name, not surveyed interiors.
+    const sofaX = (side, zs, tone) => {
+      const lo = Math.min(...zs)-.46, hi = Math.max(...zs)+.46, z = (lo+hi)/2;
+      B(boxes,side*(W/2-.43),.25,z,.72,.5,hi-lo,tone,1);
+      B(boxes,side*(W/2-.13),.76,z,.13,.64,hi-lo,tone);
+      for (const p of zs) seats.push([side*(W/2-.55),p,side<0 ? Math.PI/2 : -Math.PI/2,.5]);
+    };
+    const mic = (x,z,col) => { B(boxes,x,.49,z,.48,.045,.065,'#101114'); cyl.push([x-.2,.51,z,.045,.13,col]); };
+    const panel = (x,z,side,id) => {
+      const col = id%2 ? '#24242a' : ST[5];
+      B(boxes,x,1.48,z,side ? .055 : .5,1.16,side ? .5 : .055,col);
+      B(boxes,x,1.48,z,side ? .06 : .035,.98,side ? .38 : .035,ST[6]);
+    };
+    // Shared screen wall, paired speakers and song controller.
+    B(boxes,0,.45,-Dp/2+.25,3.8,.9,.4,'#101115',1);
+    for (const s of [-1,1]) {
+      B(boxes,s*(W/2-.27),1.83,-Dp/2+.27,.34,.62,.31,'#111317');
+      cyl.push([s*(W/2-.27),1.96,-Dp/2+.445,.1,.035,'#3a3d43'],[s*(W/2-.27),1.7,-Dp/2+.445,.075,.03,'#3a3d43']);
+    }
+    B(boxes,-1.48,.9,-Dp/2+.58,.54,1.18,.5,'#1a1c22',1);
+    B(glow,-1.48,1.16,-Dp/2+.845,.42,.38,.012,ST[6]);
+    for (let i=0;i<4;i++) B(glow,-1.64+i*.105,.84,-Dp/2+.848,.07,.045,.01,i%2 ? '#efb250' : ST[6]);
+    counter.push(0,-Dp/2+1.1);
+    for (const x of [-1.72,1.72]) for (const z of [-1.05,.2,1.45]) panel(x,z,true,Math.round((x+z)*3));
+
+    if (karaPlan === 0) {
+      // Regular room with side sofas and a clear entrance around the central table.
+      sofaX(-1,[-1,.2,1.4],'#63366f'); sofaX(1,[-1,.2,1.4],'#63366f');
+      B(boxes,0,.22,.3,1,.44,2,'#202229',1);
+      mic(-.18,.05,'#e09b36'); mic(.18,.55,'#4bafca');
+      cyl.push([-.25,.47,.83,.11,.04,'#e09b36']);
+      B(boxes,.28,.455,.87,.07,.025,.18,'#d8dde2');
+      for (let i=0;i<8;i++) { const x=Math.cos(i)*1.35,z=.25+Math.sin(i)*1.45; B(glow,x,H-.04,z,.13,.035,.13,`hsl(${i*45},70%,58%)`); karaLights.push([x,H,z]); }
+      glowC.push([0,H-.3,.3,.16,.24,'#d9d9ff']); cyl.push([0,H-.1,.3,.01,.2,'#222']);
+    } else if (karaPlan === 1) {
+      // Compact coin booth keeps the left half open for a solo singer.
+      sofaX(1,[-.75,.1,.95],'#3e6972');
+      B(boxes,.25,.22,.15,.76,.44,1.35,'#20242a',1); mic(.17,-.05,'#d3a04e');
+      B(boxes,-W/2+.32,.72,.45,.48,1.44,.84,'#22262d',1);
+      for (let y=.25;y<1.3;y+=.28) B(glow,-W/2+.575,y,.45,.012,.045,.62,y<.8 ? ST[6] : '#81c8d5');
+      for (const z of [-1.35,.05,1.45]) { B(glow,-.45,H-.035,z,2.8,.04,.11,z>.8 ? '#d9aa58' : '#7ac9d4'); karaLights.push([-.45,H,z]); }
+      cyl.push([-.58,.08,1.68,.14,.16,'#25282e'],[-.58,.21,1.68,.08,.1,ST[6]]);
+    } else {
+      // Group lounge uses longer side sofas and two shared tables.
+      sofaX(-1,[-.78,.08,.94,1.7],'#824954'); sofaX(1,[-.78,.08,.94,1.7],'#824954');
+      for (const x of [-.35,.35]) {
+        cyl.push([x,.21,.42,.28,.42,'#242126']); solid.push([x-.28,.14,x+.28,.7]);
+        mic(x-.08,.35,x<0 ? '#e3a25d' : '#d16c76');
+        cyl.push([x+.12,.45,.54,.08,.035,'#e3a25d']);
+      }
+      for (const x of [-1.25,0,1.25]) { B(glow,x,H-.04,.35,.16,.035,2.55,x ? '#e1a55f' : '#c66773'); karaLights.push([x,H,.35]); }
+      B(glow,0,H-.03,-1.5,3.8,.04,.12,'#f1c586');
+    }
   } else if (!cafe) {
     // 천장 조명 줄, 진열대 3줄, 뒤쪽 냉장고, 계산대(입구 왼쪽), 담배 진열장
     for (let i = -1; i <= 1; i++) B(glow, i * 2.6, H - 0.02, -0.5, 0.25, 0.04, Dp - 2, '#ffffff');
@@ -1779,14 +1829,14 @@ export function buildInterior(THREE, kind, name, menu, sk, opt = {}) {
   const SH = shared(THREE), g = new THREE.Group();
   const layout = kind === 'cafe' ? 'cafe' : kind === 'rest' ? (sk === 'meat' ? 'grill' : 'bap') : '';
   const mat = SH.mat;
-  const TL = { book: bookStyle===1 ? [.6,.6] : [1.2,.18], laundry: service==='tailor' || service==='cobbler' ? [1.2,.18] : [.52,.52], flower: variant===0 ? [1.2,.18] : [.55,.55], bakery: variant===1 ? [1.2,.18] : [.6,.6], conv: [0.6, 0.6], pharm: pharmacy==='local' ? [1.2,.18] : [.6,.6], hosp: [0.6, 0.6], bank: [0.8, 0.8], hair: [0.6, 0.6], pc: [.52,.52], rest: [0.5, 0.5], cafe: [1.2, 0.18] }[kind] || [0, 0];
+  const TL = { book: bookStyle===1 ? [.6,.6] : [1.2,.18], laundry: service==='tailor' || service==='cobbler' ? [1.2,.18] : [.52,.52], flower: variant===0 ? [1.2,.18] : [.55,.55], bakery: variant===1 ? [1.2,.18] : [.6,.6], conv: [0.6, 0.6], pharm: pharmacy==='local' ? [1.2,.18] : [.6,.6], hosp: [0.6, 0.6], bank: [0.8, 0.8], hair: [0.6, 0.6], pc: [.52,.52], kara: [.52,.52], rest: [0.5, 0.5], cafe: [1.2, 0.18] }[kind] || [0, 0];
   // Every room draws with the same program. Only the visible room binds its
   // atlas. A delayed texture from a previous shop cannot tint the next one.
   let atlas = null, daylight = -1, clear = 1, rain = 0;
   function bindRoom() {
     const U = SH.U;
     if (U.uSheet.value === atlas && U.uDay.value === daylight && U.uClear.value === clear && U.uPane.value.x === rain && U.room === g) return;
-    if (U.room !== g) floorLight(U.uFloor.value, W, Dp, solid, seats, rx?.lights || washLights || flowerLights || hairLights || pcLights || cone, fit.seed, pharmacy==='local' || (jackets && bookStyle!==1) || kind === 'cafe' || (pastry && variant===1) || (blooms && variant===0) || hairPlan===2 || service==='tailor' || service==='cobbler');
+    if (U.room !== g) floorLight(U.uFloor.value, W, Dp, solid, seats, rx?.lights || washLights || flowerLights || hairLights || pcLights || karaLights || cone, fit.seed, pharmacy==='local' || (jackets && bookStyle!==1) || kind === 'cafe' || (pastry && variant===1) || (blooms && variant===0) || hairPlan===2 || service==='tailor' || service==='cobbler');
     U.room = g;
     U.uMoved.value = variant;
     U.uHS.value.set(W / 2, Dp / 2, H);
