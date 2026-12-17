@@ -2763,9 +2763,9 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
         ag.sig = want > ag.lane ? 2 : 1;
         // A slow turn can outlast the indicator timer. Reach its exit
         // lane before committing to another lane for the following turn.
-        if ((ag.sigT += dt) > 1.2 &&
+        if ((ag.sigT += dt) > 1.2 && !ag.cv &&
             (!jamK || m[1] > .5 || y || ag.otE === e || ag.hl?.a || e.rw) &&
-            (!e.afterFit && !jamK || !ag.cv && Mabs(laneOffset(e, ag.lane, ag.wid, m[0]) - ag.lo) < 1.2) &&
+            (!e.afterFit && !jamK || Mabs(laneOffset(e, ag.lane, ag.wid, m[0]) - ag.lo) < 1.2) &&
             laneFree(ag, e, ag.lane + (want > ag.lane ? 1 : -1))) {
           ag.lane += want > ag.lane ? 1 : -1;
           if (jamK || forkLane(e)) ag.shiftE = e;

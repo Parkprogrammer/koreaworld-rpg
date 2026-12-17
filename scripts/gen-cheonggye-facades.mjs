@@ -1,6 +1,7 @@
 // 종각역 6번 출구와 광화문역 5번 출구의 기존 건물에 덧대는 외장.
 // 높이와 평면은 서울 청크, 외장 색과 분할, 층 간격, 실내 점등은 추정치다.
 // 사진은 형태 대조용이며 결과물에는 이미지나 로고를 넣지 않는다.
+// https://drawingoffice.co.kr/building/123 (stepped corner, blue returns and twin peaks)
 // https://commons.wikimedia.org/wiki/File:Jong_gak_st.JPG
 // https://data.si.re.kr/photo/06w08206dc10000 (영풍빌딩 남동쪽 석재와 창틀)
 // https://commons.wikimedia.org/wiki/Category:Dong-a_Media_Center
@@ -45,16 +46,17 @@ async function facade(id, chunk, height, count, decorate, emissive) {
       const offset = u === w ? 0 : u;
       return [points[j][0] - cx - nz * offset + d * mx, y, points[j][1] - cz + nx * offset + d * mz];
     };
-    const rect = (l, r, b, t, d, hex, lit = false, finish = 'stone') => {
+    const rect = (l, r, b, t, d, hex, lit = false, finish = 'stone', rightTop = t, rightBase = b) => {
       const batch = batches[+lit], k = batch.pos.length / 3;
       const color = new Color(hex).toArray();
-      for (const [u,y] of [[l,b],[l,t],[r,t],[r,b]]) {
+      for (const [u,y] of [[l,b],[l,t],[r,rightTop],[r,rightBase]]) {
         batch.pos.push(...at(u,y,d));
         batch.normal.push(nx, 0, nz);
         batch.color.push(...color);
         // Reserve half the UV range for pane coordinates, the rest for
-        // brushed metal and granite. No texture or additional material pass.
-        if (punched) batch.uv.push(finish === 'pane' ? (u === l ? 0 : 128) : finish === 'metal' ? 192 : 255, y === b ? 0 : 255);
+        // the atrium, brushed metal and granite. No extra material pass.
+        if (finish === 'atrium') batch.uv.push(u === l ? 156 : 184, Math.round((y-4.9)*20));
+        else if (punched) batch.uv.push(finish === 'pane' ? (u === l ? 0 : 128) : finish === 'metal' ? 192 : 255, y === b ? 0 : 255);
       }
       batch.indices.push(k, k+1, k+2, k, k+2, k+3);
     };
@@ -87,16 +89,23 @@ async function facade(id, chunk, height, count, decorate, emissive) {
 
 // 영풍빌딩. 분홍빛 석재에 사각창이 줄지어 있고 두 모서리가 계단식으로 파인다.
 function youngpoong(i, w, rect, band) {
-  const granite = '#975f50', shade = '#633e36';
+  const granite = '#876259', shade = '#59423d';
   const glass = ['#305271','#365772','#244460','#446883','#293f52'];
   const main = w > 30;
   const recess = !main && (i === 3 || i === 4 || i === 9 || i === 10);
-  band(4.9, 84.8, 0.16, recess ? '#384b61' : granite);
+  band(4.9, 84.8, 0.16, recess ? '#1e4167' : granite);
   band(4.9, 8.3, 0.21, '#493f40');
   band(8.3, 8.9, 0.32, '#ac7362');
   band(8.9, 9.16, 0.22, shade);
   band(81.3, 82.15, 0.27, shade);
   band(84.6, 85.5, 0.33, '#aa7865');
+  // Two glazed peaks across four SW returns. Camera orientation, heights
+  // and the 5 by 7 module grid are estimates. Leave the entrance clear.
+  if (i >= 2 && i <= 5) {
+    const high = 17.45, low = 9.35, left = i%2 ? high : low, right = i%2 ? low : high;
+    rect(0,w,4.9,left,.35,'#346695',false,'atrium',right);
+    rect(0,w,left-.13,left,.36,'#374552',false,'metal',right,right-.13);
+  }
   if (recess) {
     for (let k = 1; k < 4; k++) rect(k*w/4-0.055, k*w/4+0.055, 9.2, 84.6, 0.24, '#77919f', false, 'metal');
     for (let f = 0; f < 19; f++) band(9.2 + f*3.8, 9.63 + f*3.8, 0.20, '#1c303f');

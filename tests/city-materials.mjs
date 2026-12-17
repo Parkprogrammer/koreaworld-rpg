@@ -23,6 +23,16 @@ const variance = values => { const m = mean(values); return mean(values.map(x =>
 {
   const terrain = sh.terrain[1], rough = sh.terrain[2];
   assert.ok(terrain.includes('lotAsphalt=tAs;') && terrain.includes('lotGroove=paving*'));
+  // Stone joints must flatten puddles even after the fine grain texture
+  // has faded. Read the field mask from the actual terrain hook.
+  const field = terrain.match(/float lotStone=([^;]+);/)[1];
+  const stone = new Function('S','tU','tAs','tN','uFw','return '+field);
+  assert.equal(stone(smooth,1,0,{y:1},.18),1);
+  assert.equal(stone(smooth,1,1,{y:1},.18),0);
+  assert.equal(stone(smooth,0,0,{y:1},.18),0);
+  assert.equal(stone(smooth,1,0,{y:.6},.18),0);
+  assert.equal(stone(smooth,1,0,{y:1},1.5),0);
+  assert.ok(terrain.includes('lotGroove=max(lotGroove,lotStone*mortar)'));
   assert.ok(rough.includes('wetGround,uWet),.55,trSn),mix(.45,.18,uNight),wM)'));
   const expr = rough.slice(rough.indexOf('float lotPool='), rough.indexOf('roughnessFactor='));
   const response = new Function('S', 'mix', 'max', 'tMs', 'tMi', 'lotGroove', 'lotAsphalt', 'tU', 'gM', 'tRk',
