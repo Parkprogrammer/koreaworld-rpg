@@ -70,7 +70,7 @@ function geo(d) {
   };
   return {
     p, t,
-    v: (x, y, z, nx, ny, nz, col, D = d, s = .06, w = .06) => (p.push(x, y, z), n.push(nx, ny, nz), c.push(...col), u.push(s, w), dt?.push(D), p.length / 3 - 1),
+    v: (x, y, z, nx, ny, nz, col, D = d, s = .06, w = .06) => (p.push(x, y, z), n.push(nx, ny, nz), c.push(col[0], col[1], col[2]), u.push(s, w), dt?.push(D), p.length / 3 - 1),
     q: (a, b, e, f) => (t(a, b, e), t(a, e, f)),
     k: tr => {
       if (!i.length) return null;
@@ -114,13 +114,14 @@ function inPoly(x, z, P, m = 0) {
 }
 
 function grid25() {
-  const m = {}, f = x => fl(x / 25), S = KC[1];
+  // Map: 음수나 큰 정수 키는 객체에서 문자열 속성이 되어 느리다.
+  const m = new Map(), f = x => fl(x / 25), S = KC[1];
   return [
     (ax, az, bx, bz, o, p = 0) => {
       for (let i = f(min(ax, bx) - p); i <= f(max(ax, bx) + p); i++)
-        for (let j = f(min(az, bz) - p); j <= f(max(az, bz) + p); j++) (m[i * S + j] ||= []).push(o);
+        for (let j = f(min(az, bz) - p), k, a; j <= f(max(az, bz) + p); j++) (a = m.get(k = i * S + j)) ? a.push(o) : m.set(k, [o]);
     },
-    (x, z) => m[f(x) * S + f(z)] || [],
+    (x, z) => m.get(f(x) * S + f(z)) || [],
   ];
 }
 

@@ -7,14 +7,20 @@ import { threeLeanPlugin } from '../scripts/vite-three-lean.mjs';
 import { getSignAtlas, getSignMaterial, disposeSignAtlas, GLYPH_CELL as cell } from '../src/sign-glyphs.js';
 import { bakeGlyphSign, countSignVerts } from '../src/signs.js';
 
-const img = new Uint8ClampedArray(cell*cell*4);
-img[(32*cell + 32)*4 + 3] = 213;
+// One strip per batch: every letter cell carries the same centre sample.
+const strip = (w, h) => {
+  const img = new Uint8ClampedArray(w*h*4);
+  for (let x = 32; x < w; x += cell) img[(32*w + x)*4 + 3] = 213;
+  return img;
+};
+const clips = [];
 const original = globalThis.OffscreenCanvas;
 globalThis.OffscreenCanvas = class {
   getContext() {
     return {
-      fillText() {},
-      getImageData: () => ({ data: img }),
+      fillText() {}, clearRect() {}, save() {}, restore() {}, beginPath() {}, clip() {},
+      rect: (x, y, w, h) => clips.push([x, y, w, h]),
+      getImageData: (x, y, w, h) => ({ data: strip(w, h) }),
       measureText: ch => ch === 'f'
         ? { width: 16, actualBoundingBoxLeft: 7, actualBoundingBoxRight: 13 }
         : { width: 46, actualBoundingBoxLeft: 22, actualBoundingBoxRight: 23 },
@@ -32,9 +38,7 @@ try {
   assert.equal(a.adv(glyph), 48/50, 'advance uses the font size, excluding cell padding');
   assert.equal(a.adv(a.glyph('f')), 28/50, 'respect asymmetric side bearings');
   assert.equal(a.adv(a.glyph(' ')), .3);
-  assert.equal(a.texture.image.data[32*width+32], 255, 'solid panel swatch');
-  assert.equal(a.texture.image.data[32*width+cell-1], 0, 'no leakage into the first character');
-  assert.equal(a.texture.image.data[32*width+cell+32], 213);
+  assert.equal(a.texture.image.data[32*width+cell+32], 0, 'letters are painted in one batch at flush');
   // Exercise the renderer after the production transform. A warning-only stub
   // used to advance the atlas cursor without submitting the new glyph to GL.
   const file = fileURLToPath(import.meta.resolve('three/src/renderers/WebGLRenderer.js'));
@@ -71,6 +75,11 @@ try {
   };
   runInNewContext(code.slice(start, end), renderer);
   a.flush();
+  assert.equal(a.texture.image.data[32*width+32], 255, 'solid panel swatch');
+  assert.equal(a.texture.image.data[32*width+cell-1], 0, 'no leakage into the first character');
+  assert.equal(a.texture.image.data[32*width+cell+32], 213);
+  assert.equal(a.texture.image.data[32*width+2*cell+32], 213, 'second letter of the same batch');
+  assert.deepEqual(clips, [[0, 0, cell, cell], [cell, 0, cell, cell]], 'each letter is clipped to its own cell');
   mat.onBeforeRender(renderer);
   assert.equal(mat.alphaToCoverage, true);
   assert.deepEqual(uploads[0], [0, 0, 4*cell, cell, false]);

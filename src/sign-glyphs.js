@@ -29,17 +29,21 @@ function makeAtlas() {
   // otherwise bleeds into it as a vertical line under multisampling.
   for (let y = 16; y < 48; y++) data.fill(255, y * W + 16, y * W + 48);
 
+  // One strip holds a whole atlas row, so a batch of new letters costs one
+  // readback instead of one per letter. Canvas state is set once at creation.
   const ensureCanvas = () => {
     if (g !== null) return g;
     try {
-      cv = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(GLYPH_CELL, GLYPH_CELL) : document.createElement('canvas');
-      cv.width = cv.height = GLYPH_CELL;
+      cv = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(W, GLYPH_CELL) : document.createElement('canvas');
+      cv.width = W; cv.height = GLYPH_CELL;
       g = cv.getContext('2d', { willReadFrequently: true }) || false;
+      if (g) { g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `700 ${INK}px ${FONT_FAM}`; }
     } catch { g = false; }
     return g;
   };
 
   const grow = () => {
+    paint();
     const nr = rows * 2, nd = new Uint8Array(W * nr * GLYPH_CELL);
     nd.set(data);
     rows = nr; data = nd;
@@ -50,24 +54,37 @@ function makeAtlas() {
     if (sharedMat) sharedMat.userData.uSgVScale.value = MAX_ROWS / rows;
   };
 
+  // Letters wait here until flush() or grow(). Each one is clipped to its own
+  // cell, so the pixels equal those of a separate 64 px canvas per letter.
+  let pend = [];
+  const paint = () => {
+    const c = ensureCanvas(), todo = pend;
+    pend = [];
+    if (!c || !c.getImageData) return;
+    for (let i = 0; i < todo.length; i += COLS) {
+      const n = Math.min(COLS, todo.length - i), sw = n * GLYPH_CELL;
+      c.clearRect(0, 0, sw, GLYPH_CELL);
+      for (let k = 0; k < n; k++) {
+        c.save(); c.beginPath(); c.rect(k * GLYPH_CELL, 0, GLYPH_CELL, GLYPH_CELL); c.clip();
+        c.fillText(todo[i + k][0], k * GLYPH_CELL + GLYPH_CELL / 2, GLYPH_CELL / 2 + 2);
+        c.restore();
+      }
+      const img = c.getImageData(0, 0, sw, GLYPH_CELL).data;
+      for (let k = 0; k < n; k++) {
+        const slot = todo[i + k][1], ox = (slot % COLS) * GLYPH_CELL, oy = ((slot / COLS) | 0) * GLYPH_CELL;
+        for (let y = 0; y < GLYPH_CELL; y++) {
+          const row = (oy + y) * W + ox, src = (y * sw + k * GLYPH_CELL) * 4 + 3;
+          for (let x = 0; x < GLYPH_CELL; x++) data[row + x] = img[src + x * 4];
+        }
+      }
+    }
+  };
+
   function draw(ch, slot) {
     const c = ensureCanvas();
     if (!c) return 0.9;
-    c.clearRect?.(0, 0, GLYPH_CELL, GLYPH_CELL);
-    c.fillStyle = '#fff';
-    c.textAlign = 'center';
-    c.textBaseline = 'middle';
-    c.font = `700 ${INK}px ${FONT_FAM}`;
-    c.fillText(ch, GLYPH_CELL / 2, GLYPH_CELL / 2 + 2);
+    pend.push([ch, slot]);
     const m = c.measureText?.(ch);
-    const img = c.getImageData?.(0, 0, GLYPH_CELL, GLYPH_CELL)?.data;
-    if (img) {
-      const ox = (slot % COLS) * GLYPH_CELL, oy = ((slot / COLS) | 0) * GLYPH_CELL;
-      for (let y = 0; y < GLYPH_CELL; y++) {
-        const row = (oy + y) * W + ox, src = y * GLYPH_CELL * 4 + 3;
-        for (let x = 0; x < GLYPH_CELL; x++) data[row + x] = img[src + x * 4];
-      }
-    }
     const isWide = ch.charCodeAt(0) > 0x2e80;
     // Pen units are the 50px type size. The quad includes both gutters.
     // Respect the larger bearing, including overhanging Latin glyphs.
@@ -104,6 +121,7 @@ function makeAtlas() {
     get vScale() { return MAX_ROWS / rows; },
     flush() {
       if (!dirty) return false;
+      paint();
       dirty = false;
       queued = next;
       if (!sent) tex.needsUpdate = true;
@@ -137,6 +155,7 @@ function makeAtlas() {
     dispose() {
       tex.dispose();
       map.clear();
+      pend = [];
       if (cv) { cv.width = cv.height = 0; cv = null; }
       g = null;
     },
