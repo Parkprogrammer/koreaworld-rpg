@@ -4,6 +4,8 @@
 
 Read this before you change anything, whichever model or tool you are. Repository details (data rules, performance budgets, checks) are in [CLAUDE.md](CLAUDE.md), and the direction of the project is in [docs/VISION.md](docs/VISION.md).
 
+For asset comparisons, environmental audio, music timing and gameplay video checks, use [KO-OP game media](.claude/skills/korea-game-media/SKILL.md).
+
 ## 1. The mindset: we are building the real world
 
 KO-OP aims to be a simulator for understanding yourself and the world. So the simulation itself is built as if it were the real Korea.
@@ -72,6 +74,8 @@ Who contributed how much is recorded in [CONTRIBUTORS.md](CONTRIBUTORS.md), with
 # KO-OP에서 일하는 모든 에이전트에게
 
 어떤 모델이나 도구든, 무엇을 바꾸기 전에 이 글을 읽어 주세요. 저장소 세부 규칙(데이터, 성능 예산, 검사)은 [CLAUDE.md](CLAUDE.md), 프로젝트 방향은 [docs/VISION.md](docs/VISION.md)에 있습니다.
+
+에셋 비교, 환경음, 음악 동기화, 플레이 영상 검수에는 [게임 미디어 작업 절차](.claude/skills/korea-game-media/SKILL.md)를 사용한다.
 
 ## 1. 마음가짐: 실제 세상을 만들어 나간다
 
