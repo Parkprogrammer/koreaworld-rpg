@@ -459,12 +459,20 @@ export function buildInterior(THREE, kind, name, menu, sk, opt = {}) {
   const variant = opt.shop ? fit.layout : 0;
   // Estimated fit-out from the public storefront name. It does not claim a surveyed interior.
   const hairPlan = kind === 'hair' ? (/이발|바버|barber/i.test(name) ? 2 : variant === 2 ? (fit.seed & 4 ? 0 : 1) : variant) : -1;
+  const pcPlan = kind === 'pc' ? (/24|심야/.test(name) ? 2 : /e스포츠|게임/.test(name) ? 1 : variant) : -1;
   if (hairPlan >= 0) {
     ST[2] = hairPlan === 0 ? '#d6d0c6' : hairPlan === 1 ? fit.floor : '#765f4d';
     ST[3] = hairPlan === 1 ? '#ece9e2' : hairPlan === 2 ? '#3d3732' : '#f3efe8';
     ST[4] = hairPlan === 2 ? '#dfd3c2' : fit.plaster;
     ST[5] = hairPlan === 2 ? '#4b382e' : accent;
     ST[6] = hairPlan === 1 ? brass : '#c6a87c';
+  }
+  if (pcPlan >= 0) {
+    ST[2] = ['#25292e','#191c25','#262127'][pcPlan];
+    ST[3] = ['#171a1e','#11131a','#1a151b'][pcPlan];
+    ST[4] = ['#30353b','#242938','#302630'][pcPlan];
+    ST[5] = ['#296d73','#4f4bb5','#8a405f'][pcPlan];
+    ST[6] = ['#52c7cd','#35c5df','#e4a259'][pcPlan];
   }
   if (kind === 'cafe' || kind === 'rest') {
     ST[4] = fit.plaster; ST[5] = accent; ST[6] = brass;
@@ -505,6 +513,7 @@ export function buildInterior(THREE, kind, name, menu, sk, opt = {}) {
   }
   const flowerLights = kind === 'flower' ? [] : null;
   const hairLights = kind === 'hair' ? [] : null;
+  const pcLights = kind === 'pc' ? [] : null;
   const blooms = flowerLights ? [] : null;
   if (blooms) {
     ST[2] = [fit.floor, '#c7c2b5', '#d5c6ae'][variant];
@@ -695,25 +704,75 @@ export function buildInterior(THREE, kind, name, menu, sk, opt = {}) {
     lights.push([-1.4, 2.6, -0.5, '#ffdcae', 5, 9], [1.4, 2.6, 2.3, '#ffdcae', 5, 9], [-1.2, 2.8, kz + 1, '#f5f8ff', 1.5, 4]);
     rest = { KZ, PW0, PW1 };
   } else if (kind === 'pc') {
-    // PC방: 어두운 방, 줄마다 모니터 6대(화면 발광), 게이밍 의자, 천장 LED 띠, 입구 옆 카운터
-    for (const r of [-3, -0.6, 1.8]) for (let k = 0; k < 6; k++) {
-      const x = -3.75 + k * 1.5;
-      B(boxes, x, 0.74, r, 1.4, 0.04, 0.7, '#111216'); B(boxes, x, 1.05, r - 0.25, 0.75, 0.45, 0.04, '#0b0c10');
-      B(glow, x, 1.05, r - 0.225, 0.7, 0.4, 0.01, `hsl(${(k * 47 + r * 30) % 360 | 0},38%,${24 + (k % 3) * 6}%)`); B(glow, x, 0.95, r - 0.224, 0.66, 0.08, 0.01, `hsl(${(k * 47 + r * 30 + 40) % 360 | 0},55%,45%)`); // 화면: 어두운 게임 장면과 아래 상태 막대
-      B(boxes, x + 0.2, 0.77, r + 0.05, 0.45, 0.02, 0.16, '#1b1c22');
-      cyl.push([x, 0.25, r + 0.65, 0.24, 0.5, '#151515']); B(boxes, x, 0.85, r + 0.9, 0.5, 0.75, 0.08, k % 2 ? c1 : '#202020');
-      seats.push([x, r + 0.65, Math.PI, .5]);
+    // Illustrative fit-outs inferred from the storefront name, not surveyed interiors.
+    const screen = id => `hsl(${(fit.seed + id * 47) % 360},42%,${25 + id % 3 * 5}%)`;
+    const chair = (x, z, yaw, id) => {
+      const sx = Math.sin(yaw), cz = Math.cos(yaw);
+      cyl.push([x, .25, z, .23, .5, '#111318']);
+      B(boxes, x - sx*.3, .85, z - cz*.3, Math.abs(sx)>.5 ? .08 : .5, .72, Math.abs(sx)>.5 ? .5 : .08, id%2 ? ST[5] : '#20232a');
+      seats.push([x, z, yaw, .5]);
+    };
+    const stationZ = (x, z, front, id) => {
+      B(boxes, x, 1.05, z, .74, .46, .045, '#090b0e');
+      B(glow, x, 1.05, z + front*.026, .68, .38, .008, screen(id));
+      B(glow, x, .95, z + front*.032, .62, .055, .009, id%2 ? ST[6] : ST[5]);
+      B(boxes, x+.2, .77, z + front*.27, .44, .025, .16, '#1b1e25');
+      cyl.push([x-.48, .79, z+front*.13, .07, .05, '#0b0c10']);
+    };
+    const stationX = (x, z, front, id) => {
+      B(boxes, x, 1.05, z, .045, .46, .74, '#090b0e');
+      B(glow, x + front*.026, 1.05, z, .008, .38, .68, screen(id));
+      B(glow, x + front*.032, .95, z, .009, .055, .62, id%2 ? ST[6] : ST[5]);
+      B(boxes, x + front*.27, .77, z+.2, .16, .025, .44, '#1b1e25');
+      cyl.push([x+front*.13, .79, z-.48, .07, .05, '#0b0c10']);
+    };
+    let id = 0;
+    if (pcPlan === 0) {
+      // Wall banks leave a broad central aisle and a quieter rear row.
+      for (const side of [-1,1]) for (const z of [-3.45,-1.65,.15,1.95]) {
+        const x = side*4.15, face = side>0 ? 1 : -1, yaw = face>0 ? Math.PI/2 : -Math.PI/2;
+        B(boxes,x,.74,z,.7,.05,1.48,'#101217'); stationX(x-side*.22,z,-side,id);
+        chair(side*3.35,z,yaw,id++); solid.push([x-.38,z-.78,x+.38,z+.78]);
+      }
+      for (const x of [-2.4,-.8,.8,2.4]) {
+        B(boxes,x,.74,-4.55,1.48,.05,.72,'#101217'); stationZ(x,-4.3,1,id);
+        chair(x,-3.55,Math.PI,id++); solid.push([x-.74,-4.95,x+.74,-4.18]);
+      }
+      for (const z of [-2.3,.4,2.5]) pcLights.push([0,H,z]);
+    } else if (pcPlan === 1) {
+      // A paired competition island keeps both outer aisles open.
+      for (const z of [-3.15,-1.35,.45,2.25]) {
+        B(boxes,0,.74,z,1.22,.05,1.42,'#0d1017');
+        for (const side of [-1,1]) { stationX(side*.28,z,-side,id); chair(side*1.03,z,side>0 ? -Math.PI/2 : Math.PI/2,id++); }
+        solid.push([-.64,z-.74,.64,z+.74]);
+      }
+      for (const x of [-2.4,-.8,.8,2.4]) {
+        B(boxes,x,.74,-4.55,1.48,.05,.72,'#101217'); stationZ(x,-4.3,1,id);
+        chair(x,-3.55,Math.PI,id++); solid.push([x-.74,-4.95,x+.74,-4.18]);
+      }
+      for (const z of [-2.5,0,2.5]) pcLights.push([0,H,z]);
+    } else {
+      // Compact late-night rows stop short of the right wall for a continuous aisle.
+      for (const z of [-3,-.5,2]) {
+        for (const x of [-3.55,-2.05,-.55,.95,2.45]) {
+          B(boxes,x,.74,z,1.42,.05,.7,'#111217'); stationZ(x,z-.25,1,id);
+          chair(x,z+.66,Math.PI,id++);
+        }
+        solid.push([-4.3,z-.4,3.18,z+.1]);
+      }
+      for (const z of [-2.3,.2,2.7]) pcLights.push([-.55,H,z]);
     }
-    for (const r of [-3, -0.6, 1.8]) solid.push([-4.5, r - 0.4, 4.5, r + 0.1]);
-    for (const x of [-W / 2 + 0.05, W / 2 - 0.05]) B(glow, x, H - 0.15, 0, 0.03, 0.05, Dp - 0.4, c2);
-    B(glow, 0, H - 0.02, -1, W - 1, 0.03, 0.06, c1);
-    B(boxes, -W / 2 + 1.2, 0.55, Dp / 2 - 1.9, 1.8, 1.1, 0.6, '#1f1f26', 1); B(glow, -W / 2 + 1.2, 1.12, Dp / 2 - 1.6, 1.8, 0.04, 0.02, c2);
-    counter.push(-W / 2 + 1.2, Dp / 2 - 1.1); clerk(-W / 2 + 1.2, Dp / 2 - 2.5, 0);
-    // 자리 사이 칸막이, 키보드 아래 RGB 빛, 헤드셋, 음료 냉장고(줄마다 색 빛), 셀프 주문 키오스크
-    for (const r of [-3, -0.6, 1.8]) for (let k = 0; k < 6; k++) { const x = -3.75 + k * 1.5; if (k < 5) B(boxes, x + 0.75, 0.97, r - 0.05, 0.03, 0.44, 0.72, '#2a2c33'); B(glow, x + 0.2, 0.758, r + 0.05, 0.47, 0.004, 0.18, k % 2 ? c2 : c1); cyl.push([x - 0.5, 0.79, r - 0.12, 0.075, 0.05, '#111']); }
-    B(boxes, W / 2 - 0.35, 1, Dp / 2 - 1.6, 0.6, 2, 1.0, '#1b1c22', 1); B(glow, W / 2 - 0.66, 1.05, Dp / 2 - 1.6, 0.01, 1.7, 0.9, '#cfeeff');
-    for (let r = 0; r < 4; r++) for (let q = 0; q < 6; q++) B(boxes, W / 2 - 0.68, 0.45 + r * 0.42, Dp / 2 - 2 + q * 0.15, 0.02, 0.2, 0.07, `hsl(${(q * 60 + r * 25) % 360},75%,55%)`);
-    B(boxes, -W / 2 + 2.6, 0.75, Dp / 2 - 1.3, 0.45, 1.5, 0.35, '#222', 1); B(glow, -W / 2 + 2.6, 1.15, Dp / 2 - 1.12, 0.36, 0.5, 0.01, c2);
+    for (const [x,z] of pcLights) { B(glow,x,H-.025,z,pcPlan===1 ? 1.4 : 2.4,.05,.18,ST[6]); }
+    for (const side of [-1,1]) B(glow,side*(W/2-.05),H-.15,0,.03,.05,Dp-.4,ST[5]);
+    // Counter, self-order kiosk, drinks and snacks give the entrance a distinct service zone.
+    B(boxes,-3.75,.56,3.75,1.72,1.12,.66,'#1b1e26',1); B(glow,-3.75,1.13,4.09,1.66,.04,.018,ST[6]);
+    counter.push(-3.75,4.45); clerk(-3.75,2.95,0);
+    solid.push([-4.65,3.4,-2.85,4.12]);
+    B(boxes,-2.35,.75,4.05,.45,1.5,.35,'#17191f',1); B(glow,-2.35,1.15,4.23,.36,.5,.01,ST[6]);
+    B(boxes,4.5,1,3.95,.62,2,1.02,'#1b1e24',1); B(glow,4.18,1.05,3.95,.01,1.7,.9,'#d5efff');
+    for (let r=0;r<4;r++) for (let q=0;q<5;q++) B(boxes,4.16,.45+r*.42,3.62+q*.16,.02,.19,.075,`hsl(${q*67+r*29},68%,55%)`);
+    for (const y of [.55,1.05,1.55]) { B(boxes,4.62,y,1.65,.42,.035,1.2,'#282b31'); for (let q=0;q<5;q++) B(boxes,4.4+q%2*.13,y+.1,1.22+q*.2,.12,.19,.12,q%2 ? '#d59a46' : '#b94f56'); }
+    solid.push([4.18,1.0,4.9,2.3],[4.15,3.4,4.9,4.55]);
   } else if (kind === 'pharm') {
     const clinic = pharmacy === 'clinic', travel = pharmacy === 'travel', side = fit.booth ? -1 : 1;
     const milk = '#f3f1e8', rail = '#47565c', lamp = clinic ? '#f3fbff' : travel ? '#fff9ef' : '#ffe9bf';
@@ -1720,14 +1779,14 @@ export function buildInterior(THREE, kind, name, menu, sk, opt = {}) {
   const SH = shared(THREE), g = new THREE.Group();
   const layout = kind === 'cafe' ? 'cafe' : kind === 'rest' ? (sk === 'meat' ? 'grill' : 'bap') : '';
   const mat = SH.mat;
-  const TL = { book: bookStyle===1 ? [.6,.6] : [1.2,.18], laundry: service==='tailor' || service==='cobbler' ? [1.2,.18] : [.52,.52], flower: variant===0 ? [1.2,.18] : [.55,.55], bakery: variant===1 ? [1.2,.18] : [.6,.6], conv: [0.6, 0.6], pharm: pharmacy==='local' ? [1.2,.18] : [.6,.6], hosp: [0.6, 0.6], bank: [0.8, 0.8], hair: [0.6, 0.6], rest: [0.5, 0.5], cafe: [1.2, 0.18] }[kind] || [0, 0];
+  const TL = { book: bookStyle===1 ? [.6,.6] : [1.2,.18], laundry: service==='tailor' || service==='cobbler' ? [1.2,.18] : [.52,.52], flower: variant===0 ? [1.2,.18] : [.55,.55], bakery: variant===1 ? [1.2,.18] : [.6,.6], conv: [0.6, 0.6], pharm: pharmacy==='local' ? [1.2,.18] : [.6,.6], hosp: [0.6, 0.6], bank: [0.8, 0.8], hair: [0.6, 0.6], pc: [.52,.52], rest: [0.5, 0.5], cafe: [1.2, 0.18] }[kind] || [0, 0];
   // Every room draws with the same program. Only the visible room binds its
   // atlas. A delayed texture from a previous shop cannot tint the next one.
   let atlas = null, daylight = -1, clear = 1, rain = 0;
   function bindRoom() {
     const U = SH.U;
     if (U.uSheet.value === atlas && U.uDay.value === daylight && U.uClear.value === clear && U.uPane.value.x === rain && U.room === g) return;
-    if (U.room !== g) floorLight(U.uFloor.value, W, Dp, solid, seats, rx?.lights || washLights || flowerLights || hairLights || cone, fit.seed, pharmacy==='local' || (jackets && bookStyle!==1) || kind === 'cafe' || (pastry && variant===1) || (blooms && variant===0) || hairPlan===2 || service==='tailor' || service==='cobbler');
+    if (U.room !== g) floorLight(U.uFloor.value, W, Dp, solid, seats, rx?.lights || washLights || flowerLights || hairLights || pcLights || cone, fit.seed, pharmacy==='local' || (jackets && bookStyle!==1) || kind === 'cafe' || (pastry && variant===1) || (blooms && variant===0) || hairPlan===2 || service==='tailor' || service==='cobbler');
     U.room = g;
     U.uMoved.value = variant;
     U.uHS.value.set(W / 2, Dp / 2, H);
