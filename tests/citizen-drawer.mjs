@@ -600,10 +600,28 @@ try {
     assert.ok(!await page.locator('#mb-phone').isVisible());
     await touchRow('#ni-close,#ni-pick');
     await touchRow('#ni-in,#ni-form button');
+    const tableActions = page.locator('#ni-spot,#ni-live,#ni-rel');
+    // The previous scrolling row hid actions before a tap, and focusing
+    // the native picker pushed the citizen button off the left edge.
+    const inBounds = () => tableActions.evaluateAll(items => {
+      const bar = items[0].parentElement.getBoundingClientRect();
+      return items.length === 3 && items.every(el => {
+        const b = el.getBoundingClientRect();
+        return b.width >= 44 && b.left >= bar.left - 1 && b.right <= bar.right + 1 &&
+          el.contains(document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2));
+      });
+    });
+    assert.ok(await inBounds(), 'table actions visible without a swipe ' + w + 'x' + h);
     await page.locator('#ni-live').focus();
     await page.keyboard.press('Tab');
     assert.equal(await page.evaluate(()=>document.activeElement.id),'ni-rel');
     await touchRow('#ni-live,#ni-rel');
+    await tableActions.evaluateAll(items => items.forEach(el => el.style.fontSize = '16px'));
+    await page.locator('#ni-live').focus();
+    await page.keyboard.press('Tab');
+    assert.ok(await inBounds(), 'larger table actions stay visible together ' + w + 'x' + h);
+    await touchRow('#ni-live,#ni-rel');
+    await tableActions.evaluateAll(items => items.forEach(el => el.style.removeProperty('font-size')));
   }
   await mobileSize(390,430);
   await touchRow('#ni-in,#ni-form button');
