@@ -2747,7 +2747,8 @@ export function createNpcManager(
   const readyPromise = Promise.all([
     getJ(NC.u[0]), getJ('data/npc/seoul-citizens.json'), getJ('data/npc/templates.json'),
     getJ(assetUrl(NC.u[3]), 'arrayBuffer'), getJ('data/npc/routines.json').catch(() => ({})),
-  ]).then(async ([pack, data, tpl, bBuf, rt]) => {
+    import(/* @vite-ignore */ new URL('npc/npc-geo.js', D.baseURI).href).then(m => m.create(THREE), () => null),
+  ]).then(async ([pack, data, tpl, bBuf, rt, GX]) => {
     const ars = pack.archetypes || [], loaded = await Promise.all(ars.map(a => loadGlbGeometries(assetUrl(a.file))));
     if (disposed) return void loaded.forEach(gs => Object.values(gs).forEach(x => x.dispose()));
     setNpcTemplates(T = tpl);
@@ -2789,7 +2790,6 @@ export function createNpcManager(
     // 아키타입별 InstancedMesh(메인, 그림자 각 DC, 창동 중거리 6+6) → 병합 지오메트리 InstancedMesh 1개(메인 1 + 그림자 1).
     // 정점 aKd(아키타입) ≠ 인스턴스 aAnim.z면 정점 셰이더 첫머리에서 반환해 그리지 않는다(본 조회 생략). 그림자는 기존과 같은 기본 깊이 재질(본 애니메이션 없음)에 같은 접기만 더한 customDepthMaterial.
     // 보이는 시민 수십 명 × 병합 정점 수천 개라 정점 비용은 작다. 속성 형식이 예상과 다르면 기존 아키타입별 경로.
-    const GX = await import(/* @vite-ignore */ new URL('npc/npc-geo.js', D.baseURI).href).then(m => m.create(THREE), () => null);
     import(/* @vite-ignore */ new URL('npc/psyche.js', D.baseURI).href).then(m => m.load(D.baseURI, { rain: () => effW() === NK[26] })).then(p => { PY = p; }, () => {});
     let gs = ars.map((a, idx) => { const [g, ...rest] = Object.values(loaded[idx]); rest.forEach(x => x.dispose()); return g && GX ? GX.eyes(g) : g; });
     if (GX?.pivot && ars.length <= 16) uHP.value = Array.from({ length: 16 }, (_, i) => new THREE.Vector3(...(gs[i] ? GX.pivot(gs[i]) : [0, 0, 1])));

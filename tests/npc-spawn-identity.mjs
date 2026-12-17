@@ -65,7 +65,9 @@ function setup(found) {
     assert.equal(first, prepareLifeControls());
     await assert.rejects(first,/offline/);
     const f = setup(selected);
-    f.npc.readyPromise = new Promise(resolve => { unblock = resolve; });
+    // The real ensureNpc waits for the manager, not just for its JS module.
+    const waitForModels = new Promise(resolve => { unblock = resolve; });
+    f.game.ensureNpc = async () => { await waitForModels; return f.npc; };
     const opening = f.start(() => assert.fail('stale selection signalled ready'));
     await started;
     const [walking, nav, labels] = await prepareLifeControls();
@@ -82,6 +84,24 @@ function setup(found) {
   } finally {
     globalThis.fetch = original;
   }
+}
+
+// When the existing manager is already reachable its data may still be loading.
+{
+  const f = setup(selected);
+  let unblock, reached;
+  const pending = new Promise(resolve => { reached = resolve; });
+  f.npc.readyPromise = new Promise(resolve => { unblock = resolve; });
+  f.game.ensureNpc = async () => { reached(); return f.npc; };
+  const opening = f.start(() => assert.fail('stale selection signalled ready'));
+  await pending;
+  await Promise.resolve();
+  assert.deepEqual(f.calls, []);
+  f.npc.liveAs(other);
+  unblock();
+  await opening;
+  assert.deepEqual(f.calls, [other.uuid]);
+  assert.equal(cards.length, 0);
 }
 
 // A missing schedule or stale lookup must never redirect the player to a different citizen.

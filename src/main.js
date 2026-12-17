@@ -612,7 +612,8 @@ function enterCity(pk, bs, named, loading) {
       const moved = teleport(x, z).then(() => toast(HP[3] + (pk.label || $(HP[12])?.textContent || T[27])));
       await Promise.all([moved, named?.ready]);
     } else if (bs) {
-      const [m] = await Promise.all([import(/* @vite-ignore */ new URL('npc/npc-spawn.js', D.baseURI).href), ensureNpc()]);
+      // run() requests the same manager and can prepare controls while its models load.
+      const m = await import(/* @vite-ignore */ new URL('npc/npc-spawn.js', D.baseURI).href);
       await m.run(window.__game, bs, toast, ready);
     }
   };
