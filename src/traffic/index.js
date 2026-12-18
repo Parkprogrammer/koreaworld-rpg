@@ -1755,9 +1755,11 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
   };
   const tlS = [0, 0];
   // e.nl: OSM 차로 수(public/carjack/street-traffic.js가 채움). 그린 차도 폭보다 많을 수는 없다
-  const laneCount = e => (e.ys && !e.ow ? 1 : Mmax(1, Mmin(e.nl || 4, 4, Mround((laneRight(e) - laneSpan(e)) / 3.4))));
+  // e.hd.ln: 정밀도로지도 차로 중심(public/traffic-ext/hd-traffic.js, 플레이어 근처 간선만). 있으면 차로 수와 횡 위치를 그대로 따른다.
+  const laneCount = e => (e.hd?.ln ? Mmin(4, e.hd.ln.n) : e.ys && !e.ow ? 1 : Mmax(1, Mmin(e.nl || 4, 4, Mround((laneRight(e) - laneSpan(e)) / 3.4))));
   const laneMin = (e, wid, s) => (e.sep || e.ys || e.ow ? laneSpan(e, s) : -laneLeft(e, s)) + wid * 0.5 + 0.3;
   const laneOffset = (e, lane, wid = 1.9, s = -1) => {
+    if (s >= 0 && e.hd?.ln) { const v = e.hd.ln.at(s, lane); if (v != null) return v; }
     const a = laneSpan(e, s), b = s < 0 ? laneRight(e, s) : Mmin(laneRight(e, Mmax(0, s - 5)), laneRight(e, s), laneRight(e, s + 5)), h = wid * 0.5 + 0.3, n0 = laneCount(e);
     // 차도가 좁아지는 곳은 차로 수를 줄여(바깥 차로가 안쪽으로 합류) 나란히 겹치지 않는다.
     const n = s >= 0 && n0 > 1 ? Mmax(1, Mmin(n0, Mfloor((b - a) / 3))) : n0;
@@ -2918,12 +2920,14 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
       let want = y || ag.hl?.a ? n - 1 : follow ? ag.lane : ag.turn === 2 ? n - 1 : ag.turn === 1 ? 0 : ag.isBus || ag.kind === 'truck' || ag.fz ? n - 1 : ag.otE === e ? ag.otL : !ag.lane && e.kr && !e.c && n > 1 ? 1 : ag.lane; /* 고속도로 1차로는 앞지른 뒤 비움 */
       if (e.rw) want = RW.want(ag, e, m[0], want);
       if (y && ag.lane === n - 1 && n > 1) sp = Mmin(sp, 5);
-      if (want !== ag.lane && rem > 12 && ag.lane % 1 === 0) {
+      // 신호 교차로 정지선 앞 30 m는 진로변경 제한선(실선) 구간이라 옮기지 않는다(긴 간선만, 짧은 간선은 12 m).
+      // 깜빡이는 옮기기 전 30 m(시행령 별표 2) 또는 1.5~3초, 교차로 60 m 안은 1.2초.
+      if (want !== ag.lane && rem > (e.el >= 0 && e.L > 90 && !y ? 30 : 12) && ag.lane % 1 === 0) {
         ag.sig = want > ag.lane ? 2 : 1;
         // A signal can outlast the approach. The curve already ends in
         // a fixed lane. Keep that lane until we arrive, then check its
         // neighbour from the actual exit position before moving across.
-        if ((ag.sigT += dt) > 1.2 &&
+        if ((ag.sigT += dt) > (rem < 60 || y || ag.hl?.a ? 1.2 : Mmin(3, Mmax(1.5, 30 / Mmax(v, 1)))) &&
             (!jamK || m[1] > .5 || y || ag.otE === e || ag.hl?.a || e.rw) &&
             !ag.cv && (!ag.shiftE && !e.afterFit && !e.ring && !jamK || Mabs(laneOffset(e, ag.lane, ag.wid, m[0]) - ag.lo) < 1.2) &&
             laneFree(ag, e, ag.lane + (want > ag.lane ? 1 : -1))) {
@@ -2944,6 +2948,11 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
         // 다음 교차로, 또는 아직 정지선을 지나지 않은 차량은 계속 검사한다.
         if (pass && e.sep && x.sep && x.el === e.el && ag.bx === e.el && x.L <= Mmax(26, lights[x.el][7] + 10)) continue;
         const d = base + x.L - stopRem(x) - m[0] - hl, sp0 = sp;
+        // 정지선이 뒤로 옮겨지면(정밀도로지도 정지선을 늦게 읽음) 옛 선에 서 있던 차가 새 선을 넘은 채 적색을 만난다.
+        // 그 차를 교차로에 들어선 것으로 보지 않고 그 자리에서 녹색을 기다린다(적색 우회전은 아래 규칙대로).
+        // 달리던 차도 남은 14 m 안에 6 m/s²로 설 수 있으면 선다(교차로 상자에 들어가지 않는다).
+        if (!base && d < 0 && d > -14 && ag.bx !== x.el && v * v < 12 * (d + 14) && ag.turn !== 2 && !ag.sr &&
+            signalPhaseState(lights[x.el], simTime, x.ea, _sigOut).veh === SIGNAL_VEH.RED) { sp = 0; continue; }
         if (!base && d < 0 && ag.bx !== x.el) {
           if (x.jc && !ag.turn) x.zip = ag.lane;
           ag.bx = x.el;

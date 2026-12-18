@@ -1,0 +1,211 @@
+// 차선 규율 점검: 거리 교통 차가 차로를 지키는지 잰다. 차로 경계에 걸친 표본, 6초 넘게 걸친 표본, 중앙선 침범,
+// 차로 변경 횟수와 위치(신호 정지선 앞 30 m 안, 교차로 안), 그리고 정밀도로지도(국토지리정보원 A2 차로 링크) 실제 차로 중심과의 거리.
+// Usage: node tests/lane-discipline.mjs (LD_SPOTS=a,b LD_DEBUG=1)
+// 준비 부분(청크 차도 판정, 모의 fetch)은 tests/traffic-drive.mjs와 같다.
+import assert from 'node:assert/strict';
+import { hdNear } from '../public/traffic-ext/hd-roads.js';
+import { createTrafficManager, signalPhaseState, turnOf, setFleetSpecs } from '../src/traffic/index.js';
+import fs from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import * as THREE from 'three';
+import { setTrafficMeta } from '../src/props/streetlights.js';
+import { loadTrafficPack as loadFleetTrafficPack } from '../src/fleet/models.js';
+import { CHUNK_SIZE } from '../src/chunk-format.js';
+import { createRealChunkReader } from './helpers/real-chunks.mjs';
+import '../scripts/lib/world-static.mjs';
+import '../scripts/lib/han-river.mjs';
+globalThis.postMessage = (...a) => globalThis.self?.postMessage(...a);
+
+const trafficMeta = JSON.parse(fs.readFileSync('public/data/traffic-meta.json', 'utf8'));
+const worldStatic = JSON.parse(fs.readFileSync('public/data/world-static.json', 'utf8'));
+const baseManifest = JSON.parse(fs.readFileSync('public/chunks/manifest.json', 'utf8'));
+// 게임과 같은 교통 그래프(src/lazy-entry.js): 지도 도로선 뒤에 터널 차로와 끊긴 길을 잇는 선을 붙인다.
+// 예전에는 지도 도로선만 써서 간선의 28%가 다른 길과 이어지지 않는 조각이었고, 차가 그 위에서 제자리 유턴을 되풀이했다.
+const tunnelRoads = JSON.parse(fs.readFileSync('public/data/tunnel-roads.json', 'utf8'));
+const roadLinks = JSON.parse(fs.readFileSync('public/data/road-links.json', 'utf8'));
+const manifest = { ...baseManifest, mapRoads: baseManifest.mapRoads.concat(tunnelRoads, roadLinks.roads), mapOW: baseManifest.mapOW + '0'.repeat(tunnelRoads.length) + roadLinks.ow };
+const fmbBytes = fs.readFileSync('public/models/traffic-pack.fmb');
+const glbBytes = fs.readFileSync('public/models/seoul-signal.glb');
+const sigBytes = fs.readFileSync('public/data/seoul-signals.bin');
+const ab = b => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength);
+
+// 실제 Near 청크(chunk-worker 출력) 도로: 차도 = c0~c5 선까지 거리 <= w/2, 보도 = 보도 리본이 있는 도로의 차도 밖 4m 띠.
+// 지도 도로선(manifest.mapRoads, 교통 그래프의 근거)과 실제 그려진 차도는 폭,위치가 다른 곳이 많아 이것으로 잰다.
+const CELL = 20;
+let grid = new Map(), segs = [];
+const chunkOf = await createRealChunkReader();
+function loadSpot(x, z) {
+  grid = new Map(); segs = [];
+  const tx0 = Math.floor(x / CHUNK_SIZE), tz0 = Math.floor(z / CHUNK_SIZE);
+  for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+    const c = chunkOf(tx0 + dx, tz0 + dz);
+    if (c) for (const r of c.roads) if (r.c <= 5) for (let i = 1; i < r.pts.length; i++) {
+      const sg = [r.pts[i - 1][0], r.pts[i - 1][1], r.pts[i][0], r.pts[i][1], r.w * 0.5, r.bridge ? 0 : r.sidewalkRuns?.length ? 4 : 0, !!r.bridge], pad = sg[4] + sg[5];
+      const k0 = segs.push(sg) - 1;
+      for (let gx = Math.floor((Math.min(sg[0], sg[2]) - pad) / CELL); gx <= Math.floor((Math.max(sg[0], sg[2]) + pad) / CELL); gx++)
+        for (let gz = Math.floor((Math.min(sg[1], sg[3]) - pad) / CELL); gz <= Math.floor((Math.max(sg[1], sg[3]) + pad) / CELL); gz++) {
+          const k = gx * 100003 + gz; let a = grid.get(k); if (!a) grid.set(k, a = []); a.push(k0);
+        }
+    }
+  }
+}
+// br: 고가 램프,육교 차도(청크 bridge 도로) 위를 달리는 차는 그 상판도 차도로 본다. br 2는 상판만 본다.
+// 간선 10m 표본의 60% 이상이 청크 고가 도로 상판 위면 고가 간선
+const brE = new Map();
+const onBr = e => {
+  if (!brE.has(e)) {
+    let n = 0, h = 0;
+    for (let i = 0; i + 3 < e.pts.length; i += 2) for (let t = 0; t < 1; t += 0.25) { n++; const x = e.pts[i] + (e.pts[i + 2] - e.pts[i]) * t, z = e.pts[i + 1] + (e.pts[i + 3] - e.pts[i + 1]) * t; if (classify(x, z, 2) === 1) h++; }
+    brE.set(e, h >= n * 0.6);
+  }
+  return brE.get(e);
+};
+function classify(x, z, br) {
+  const a = grid.get(Math.floor(x / CELL) * 100003 + Math.floor(z / CELL));
+  let walk = false;
+  if (a) for (const k of a) {
+    const [ax, az, bx, bz, hw, sw, b] = segs[k], dx = bx - ax, dz = bz - az;
+    if (b ? !br : br === 2) continue;
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+    const d = Math.hypot(ax + dx * t - x, az + dz * t - z);
+    if (d <= hw) return 1;
+    if (d <= hw + sw) walk = true;
+  }
+  return walk ? 2 : 0;
+}
+const coll = {
+  hasRoad: () => true,
+  roadAt: (x, z) => (classify(x, z) ? 0 : -Infinity),
+  sidewalkAt: (x, z) => (classify(x, z) === 2 ? 0.16 : -Infinity),
+  kindAt: classify,
+  push: () => null,
+};
+
+const origFetch = globalThis.fetch;
+globalThis.fetch = async url => {
+  const s = String(url);
+  if (s.startsWith('file:') && s.includes('/data/hd/')) { const f = new URL(s.split('?')[0]); if (!fs.existsSync(f)) return { ok: false, status: 404 }; const b = fs.readFileSync(f); return { ok: true, json: async () => JSON.parse(b), arrayBuffer: async () => ab(b) }; }
+  if (s.includes('traffic-pack.fmb')) return { ok: true, arrayBuffer: async () => ab(fmbBytes) };
+  if (s.includes('seoul-signal.glb')) return { ok: true, arrayBuffer: async () => ab(glbBytes) };
+  if (s.includes('seoul-signals.bin')) return { ok: true, arrayBuffer: async () => ab(sigBytes) };
+  if (s.includes('traffic-meta.json')) return { ok: true, json: async () => trafficMeta };
+  return { ok: false, status: 404 };
+};
+
+// Test both body axes of each vehicle. A negative maximum means penetration.
+// Reuse the 0.5 m tolerance of the historical centre-projection counter.
+function bodyGap(a, b, dx, dz) {
+  const x = a.motion[7], z = a.motion[8], u = b.motion[7], v = b.motion[8];
+  const dot = Math.abs(x*u + z*v), cross = Math.abs(x*v - z*u);
+  return Math.max(
+    Math.abs(dx*x + dz*z) - (a.len + b.len*dot + b.wid*cross) / 2,
+    Math.abs(dx*z - dz*x) - (a.wid + b.wid*dot + b.len*cross) / 2,
+    Math.abs(dx*u + dz*v) - (b.len + a.len*dot + a.wid*cross) / 2,
+    Math.abs(dx*v - dz*u) - (b.wid + a.wid*dot + a.len*cross) / 2
+  );
+}
+
+function centreAt(e, fraction) {
+  const s = fraction * e.L, c = e.cumLen;
+  const i = c.findIndex(t => t >= s), t = (s - c[i-1]) / (c[i] - c[i-1]);
+  const p = e.pts, j = 2*i;
+  return [p[j-2] + t*(p[j]-p[j-2]), p[j-1] + t*(p[j+1]-p[j-1])];
+}
+
+try {
+  setTrafficMeta(trafficMeta);
+  if (process.env.TD_REAL === '1') setFleetSpecs(worldStatic.fleetSpecs);
+  await loadFleetTrafficPack('models/traffic-pack.fmb');
+  globalThis.__game = { env: { tod: 'noon' } };
+  const place = n => { const p = manifest.places.find(q => q.name === n); assert.ok(p, `place ${n}`); return [p.x, p.z]; };
+  const names = (process.env.LD_SPOTS || '서울대입구,광화문,여의도,잠실,강남역,종로3가,신촌,사당').split(',');
+  const st = { pos: new THREE.Vector3(), mode: 'walk', yaw: 0, vy: 0, onGround: true };
+  const traffic = createTrafficManager({ scene: new THREE.Scene(), manifest, heightAt: () => 0, coverAt: () => 0, coll, st, busLines: worldStatic.busLines });
+  await traffic.readySignals;
+  const [x0, z0] = place(names[0]);
+  st.mode = 'drive'; st.car = { id: 'sedan_c', pos: new THREE.Vector3(x0, 0, z0), yaw: 0, speed: 0 };
+  traffic.update(1 / 30, st.pos, st.car.pos, { active: [], crowd: [] });
+  for (let i = 0; i < 40 && !traffic.apm; i++) await new Promise(r => setTimeout(r, 50));
+  assert.ok(traffic.apm, 'autopilot module (lane geometry) not loaded');
+  const X = traffic.apm.X; st.car = null; st.mode = 'walk';
+  const tot = { hdM: 0, hdC: 0, hdF: 0, n: 0, strad: 0, longStrad: 0, centre: 0, drift: 0, lc: 0, lcLate: 0, lcBox: 0, km: 0 };
+  const rows = [];
+  for (const name of names) {
+    const [x, z] = name === '강남역' ? [4377, 7606] : place(name);
+    st.pos.set(x, 0, z); loadSpot(x, z); traffic.onTeleport?.(st.pos);
+    const npc = { active: [], crowd: [] };
+    const r = { name, n: 0, strad: 0, longStrad: 0, centre: 0, drift: 0, lc: 0, lcLate: 0, lcBox: 0, km: 0 };
+    const tr = new Map();
+    // 정밀도로지도(국토지리정보원) 차로 중심 링크: 차가 실제 그려진 차로 가운데를 달리는지 본다.
+    const hd = await hdNear(x, z, 400), HG = new Map(), hk = (a, b) => Math.floor(a / 10) * 100003 + Math.floor(b / 10);
+    for (const [ax, az, bx, bz] of hd.links) { const L = Math.hypot(bx - ax, bz - az); if (L < 0.5) continue; const sg = [ax, az, (bx - ax) / L, (bz - az) / L, L]; for (let t = 0; t <= L; t += 5) { const k = hk(ax + sg[2] * t, az + sg[3] * t); if (!HG.has(k)) HG.set(k, []); HG.get(k).push(sg); } }
+    r.hdN = 0; r.hdC = 0; r.hdM = 0; r.hdF = 0; r.hdS = 0;
+    for (let k = 0; k < 1350; k++) {
+      traffic.update(1 / 30, st.pos, null, npc);
+      if (k === 3) await new Promise(r => setTimeout(r, 400)); // 정밀도로지도 타일을 읽을 시간
+      if (k < 150) continue;
+      for (const a of traffic.agents) {
+        if (!a.active || !a.edge || a.edge.ys || a.pursuit || a.sr) { tr.delete(a); continue; }
+        const e = a.edge, m = a.motion, s = m[0];
+        if ((m[4] - x) ** 2 + (m[6] - z) ** 2 > 300 * 300) { tr.delete(a); continue; }
+        let t = tr.get(a);
+        if (!t || t.sn !== a.spawnN) { t = { sn: a.spawnN, e, lane: a.lane, st: 0 }; tr.set(a, t); }
+        // lane change on the same edge
+        if (t.e === e && t.lane !== a.lane) {
+          r.lc++;
+          const L = traffic.graph.lights[e.el];
+          if (L && e.L - s < 30) { r.lcLate++; if (process.env.LD_DEBUG) console.log('LATE', name, a.kind, e.id, Math.round(e.L), 'rem', Math.round(e.L - s), t.lane, '->', a.lane, 'n', X.laneCount(e), 'turn', a.turn, 'swT', +(a.swT || 0).toFixed(1), 'ot', a.otE === e, 'sr', a.sr, 'hl', !!a.hl, 'rw', !!e.rw, 'v', a.motion[1].toFixed(1)); }
+          if (s < 12 || e.L - s < 12) r.lcBox++;
+        }
+        t.e = e; t.lane = a.lane;
+        r.km += m[1] / 30 / 1000;
+        if (k % 15) continue;
+        if (s < 20 || e.L - s < 25 || e.L < 60 || a.cv || m[1] < 1 || a.hl || a.isBus || a.kb) { t.st = 0; continue; }
+        const n = X.laneCount(e);
+        if (n < 2 && (e.sep || e.ow)) { t.st = 0; continue; }
+        const c = [];
+        for (let l = 0; l < Math.max(1, n); l++) { const v = X.laneOff(e, l, 0.2, s); if (!c.length || v - c[c.length - 1] > 0.5) c.push(v); } // 좁아지는 곳에서 합쳐진 차로(같은 중심)는 하나로 센다
+        const lo = a.lo, hw = a.wid / 2;
+        r.n++;
+        if (HG.size) {
+          let bd = 9;
+          for (let du = -10; du <= 10; du += 10) for (let dv = -10; dv <= 10; dv += 10) for (const [ax, az, ux, uz, L] of HG.get(hk(m[4] + du, m[6] + dv)) || []) {
+            if (ux * m[7] + uz * m[8] < 0.94) continue;
+            const t2 = (m[4] - ax) * ux + (m[6] - az) * uz; if (t2 < -0.5 || t2 > L + 0.5) continue;
+            const d = Math.abs((m[4] - ax) * uz - (m[6] - az) * ux); if (d < bd) bd = d;
+          }
+          r.hdN++;
+          if (bd < 2.6) { r.hdM++; r.hdS += bd; if (bd < 0.6) r.hdC++; else if (bd > 1.1) r.hdF++; }
+        }
+        const want = X.laneOff(e, a.lane, a.wid, s);
+        if (Math.abs(lo - want) > 0.6) r.drift++;
+        let strad = false;
+        for (let l = 1; l < c.length; l++) { const b = (c[l - 1] + c[l]) / 2; if (lo - hw < b - 0.3 && lo + hw > b + 0.3) strad = true; }
+        if (!e.sep && !e.ow) {
+          // two-way road: centre line is left boundary of lane 0
+          const half = c.length > 1 ? (c[1] - c[0]) / 2 : null;
+          const cl = half != null ? c[0] - half : null;
+          if (cl != null && lo - hw < cl - 0.3) { r.centre++; if (process.env.LD_DEBUG && (r.cN = (r.cN || 0) + 1) <= 6) console.log('C', name, a.kind, e.id, e.w, n, c.map(v => v.toFixed(1)).join(','), 'lo', lo.toFixed(2), 'want', want.toFixed(2), 'lane', a.lane, 'swT', +(a.swT || 0).toFixed(1), 'ot', a.otE === e, 'sh', !!a.shiftE, 's', Math.round(s), Math.round(e.L), 'cr', e.cr?.toFixed(1), 'cl', e.cl?.toFixed(1)); }
+        }
+        if (strad && process.env.LD_DEBUG) { const tgt = Math.abs(lo - want) < 0.3 ? 'TGT' : 'MOV'; (r.why ??= {})[tgt + ':' + a.kind] = (r.why[tgt + ':' + a.kind] || 0) + 1; if (tgt === 'TGT' && (r.dbgN = (r.dbgN || 0) + 1) <= 4) console.log('T', name, a.kind, e.id, e.w, e.sep | 0, e.ow | 0, n, c.map(v => v.toFixed(1)).join(','), 'lo', lo.toFixed(2), 'wid', a.wid, 'lane', a.lane); }
+        if (strad) { r.strad++; t.st += 0.5; if (t.st > 6) r.longStrad++; } else t.st = 0;
+      }
+    }
+    for (const kk of Object.keys(tot)) tot[kk] += r[kk] || 0;
+    rows.push(r);
+    const pc = v => +(100 * v / Math.max(1, r.n)).toFixed(2);
+    console.log('[lane]', JSON.stringify({ name, samples: r.n, straddlePct: pc(r.strad), longStraddlePct: pc(r.longStrad), centrePct: pc(r.centre), driftPct: pc(r.drift), lcPerKm: +(r.lc / Math.max(.01, r.km)).toFixed(2), lcLate: r.lcLate, lcBox: r.lcBox, km: +r.km.toFixed(1), hd: r.hdN ? { matchPct: +(100 * r.hdM / r.hdN).toFixed(1), centredPct: +(100 * r.hdC / Math.max(1, r.hdM)).toFixed(1), overLinePct: +(100 * r.hdF / Math.max(1, r.hdM)).toFixed(1), meanM: +(r.hdS / Math.max(1, r.hdM)).toFixed(2) } : null, why: r.why }));
+  }
+  const pc = v => +(100 * v / Math.max(1, tot.n)).toFixed(2);
+  const sum = { samples: tot.n, straddlePct: pc(tot.strad), longStraddlePct: pc(tot.longStrad), centrePct: pc(tot.centre), driftPct: pc(tot.drift), lcPerKm: +(tot.lc / Math.max(.01, tot.km)).toFixed(2), lcLate: tot.lc ? +(100 * tot.lcLate / tot.lc).toFixed(1) : 0, lcBox: tot.lcBox, km: +tot.km.toFixed(1) };
+  sum.hdCentredPct = +(100 * tot.hdC / Math.max(1, tot.hdM)).toFixed(1); sum.hdOverLinePct = +(100 * tot.hdF / Math.max(1, tot.hdM)).toFixed(1);
+  console.log('[lane] total', JSON.stringify(sum));
+  // 기준(2026-12-18): 정밀도로지도 차로 중심을 쓰기 전에는 실제 차로 가운데(0.6 m 안) 35%, 차선 위(1.1 m 넘게) 38%였다. 쓴 뒤 91%, 4%.
+  assert.ok(tot.hdM > 3000, `too few samples matched to surveyed lanes: ${tot.hdM}`);
+  assert.ok(sum.hdCentredPct >= 80, `cars centred in the surveyed lane only ${sum.hdCentredPct}% of the time`);
+  assert.ok(sum.hdOverLinePct <= 10, `cars on a painted lane line ${sum.hdOverLinePct}% of the time`);
+  assert.ok(sum.longStraddlePct <= 0.5, `cars straddling two lanes for over 6 s: ${sum.longStraddlePct}%`);
+  assert.ok(sum.centrePct <= 0.5, `cars over the centre line: ${sum.centrePct}%`);
+  assert.ok(sum.lcLate <= 10, `lane changes in the last 30 m before a stop line: ${sum.lcLate}%`);
+  console.log('[PASS] lane-discipline', JSON.stringify(sum));
+} finally { globalThis.fetch = origFetch; }
