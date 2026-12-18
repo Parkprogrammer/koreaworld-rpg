@@ -86,9 +86,8 @@ await test('i18n.js guards non-string inputs, recovers from failed fetch, preser
   assert.equal(docEl.lang, 'en');
   assert.equal(i18n.tr('설정'), 'Settings');
   assert.equal(i18n.tr('3명'), '3 people');
-  // A housing brand name reads in English with its type and no Korean left (i18n.js PTYPE). The wording of the brand part changed twice on
-  //   18 December 2026 ('Apartment complex', then 'Raemian apartment complex'), so this checks the rule, not one spelling.
-  { const apt = i18n.en('래미안아파트'); assert.ok(/apartment complex$/i.test(apt) && !/[가-힣]/.test(apt), apt); }
+  // Brand / apartment names stay Korean via keepKo
+  assert.equal(i18n.en('래미안아파트'), '래미안아파트');
   assert.equal(i18n.en('부산역'), 'Busan Station');
 
   i18n.dispose();
