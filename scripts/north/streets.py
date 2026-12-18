@@ -53,7 +53,7 @@ def split(p, step):
         yield previous, p[start:], start > 0, False
 
 
-def road_spec(t):
+def road_spec(t, fid=None):
     kind = t['highway']
     link = kind.endswith('_link')
     base = kind.removesuffix('_link')
@@ -73,6 +73,10 @@ def road_spec(t):
     # The Yalu bridge shares its 14 m truss with the adjacent railway.
     if not lanes and t.get('bridge') == 'yes' and t.get('wikidata') == 'Q317453':
         default = 5.6
+    # The unmarked approach at Tumangang station passes the entrance steps.
+    # Estimate two 3 m lanes from the apron. Respect explicit survey values.
+    if fid == 'w1568665854' and not lanes:
+        default = 6
     width = num(t.get('width'))
     return c, one, round(10 * (width if .6 <= width <= 60 else default)), bool(.6 <= width <= 60)
 
@@ -101,7 +105,7 @@ def lines(db):
             p = p.intersection(bounds)
         for line in geom.get_parts(p):
             if line.geom_type == 'LineString' and line.length > .5:
-                yield kind, line, t
+                yield fid, kind, line, t
 
 
 def main():
@@ -111,7 +115,7 @@ def main():
     highways = defaultdict(list)
     totals = Counter()
     db = sqlite3.connect('north.sqlite')
-    for kind, line, t in lines(db):
+    for fid, kind, line, t in lines(db):
         br = int(t.get('bridge', 'no') != 'no' and t.get('bridge') != 'abandoned')
         if kind == 'rail':
             c = int(t.get('railway') in ('tram', 'light_rail'))
@@ -124,7 +128,7 @@ def main():
                 rails[tile].append([c, buf])
             totals['railWays'] += 1
             continue
-        spec = road_spec(t)
+        spec = road_spec(t, fid)
         if spec is None:
             continue
         c, one, width, tagged = spec
