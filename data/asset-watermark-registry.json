@@ -9310,17 +9310,17 @@
     {
       "path": "models/heroes/gangnam-avenue.glb",
       "watermarkId": "models/heroes/gangnam-avenue.glb",
-      "sha256": "aa0f03fb430060b00cd255b6d64c8ab6843ba78fe4486e77ca9434b68e9e986f",
-      "bytes": 782324,
+      "sha256": "a06c55ec9945bf0e33c02401b68ea9e932cb69a5c264c2006bc99ac1c6567d82",
+      "bytes": 929136,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 2024,
-      "matchedBits": 1935,
-      "matchRate": 0.956028,
-      "zScore": 41.0324,
-      "tris": 16852,
+      "geomBits": 2104,
+      "matchedBits": 2007,
+      "matchRate": 0.953897,
+      "zScore": 41.64,
+      "tris": 17780,
       "quantTransforms": [
         {
           "s": [
@@ -9339,17 +9339,17 @@
     {
       "path": "models/heroes/gangnam-crossing.glb",
       "watermarkId": "models/heroes/gangnam-crossing.glb",
-      "sha256": "11cb6d509dd211ba66525ad4a7cb0ade4fbf056c876ff015c2ec7200a38bf8d2",
-      "bytes": 1354544,
+      "sha256": "e0b82a9ff3eb264d155ffa3c1b47415bbc59de0e1ae6a24fc0e26f4d7456db10",
+      "bytes": 1432848,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 3101,
-      "matchedBits": 2706,
-      "matchRate": 0.872622,
-      "zScore": 41.5001,
-      "tris": 25190,
+      "geomBits": 3149,
+      "matchedBits": 2743,
+      "matchRate": 0.87107,
+      "zScore": 41.6459,
+      "tris": 25728,
       "quantTransforms": [
         {
           "s": [
@@ -9421,17 +9421,17 @@
     {
       "path": "models/heroes/gangnam-south.glb",
       "watermarkId": "models/heroes/gangnam-south.glb",
-      "sha256": "0f6b54e3e659f61473d5a6a1df04fba613680d26acd20436d4ab2a05b284c78e",
-      "bytes": 906856,
+      "sha256": "f4f808ab11bffc03ed82be2dddd9b807460045f02bef6023de83231a99c6c439",
+      "bytes": 1156728,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 2512,
-      "matchedBits": 2418,
-      "matchRate": 0.96258,
-      "zScore": 46.3688,
-      "tris": 18512,
+      "geomBits": 2749,
+      "matchedBits": 2633,
+      "matchRate": 0.957803,
+      "zScore": 48.006,
+      "tris": 21640,
       "quantTransforms": [
         {
           "s": [

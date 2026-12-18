@@ -9,6 +9,7 @@ from PIL import ImageDraw, ImageFont
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from station_facades import Building, panel, region
+from station_storeys import fit_rooms, room_front
 from station_gangnam_crossing import (GLASS, awning, details, lettering, lobby_doors,
                                       title, walls, windows)
 
@@ -29,6 +30,7 @@ def street_texture(sheet):
         windows(sheet,k,lot)
     details(sheet)
     lettering(sheet,LABELS)
+    fit_rooms(sheet,extended=True,south=True)
     # A raised inscription, set vertically into the granite service pier.
     face = ImageFont.truetype(os.getenv('STATION_FONT','NotoSansKR-VF.ttf'),42)
     d = ImageDraw.Draw(sheet)
@@ -54,9 +56,10 @@ def shop_level(b,w,y,top,bays,metal='steel',levels=2):
         n = max(1,round(w.w/6))
         for k in range(n):
             x = w.w*(k/n-.5)
-            a,e = (1,0) if (k+j)%2 else (0,1)
-            panel(b.glass,w.p,x,x+w.w/n,start+.07,end-.3,.203,'shop0','inside0',
-                  [(a,.11),(e,.11),(e,1),(a,1)])
+            variant = (3,1,2,0,1,3,1)[(k+j*3+round(w.w))%7]
+            room_front(b,w.p,x,x+w.w/n,start+.07,end-.3,.203,variant,(k+j)%2)
+            b.trim.box(x,start,.251,.115,end-start,.148,metal,w.p,wall=True)
+            b.trim.box(x+w.w/(2*n),start+.126,.222,w.w/n,.185,.155,'zinc',w.p,wall=True)
         w.shelf(b.trim,metal,end-.381,.436,.384)
         w.face(b.trim,'nickel',end-1.11,end-1.024,.224)
     w.fins(b.trim,metal,y,top,bays,.101,.159,True)
@@ -272,7 +275,32 @@ def k_square(b,site):
                 awning(b,w,10.16,2.46,'steel')
                 title(b,w.p,110,y+.59,1.06,.505,labels=LABELS)
         else:
-            w.face(b.trim,'coal',y,edge,.2)
+            # The corner turns twice at the recessed entrance. Keep the
+            # glazing continuous even on the narrow angled reveals.
+            for j in range(2):
+                lo = y+(edge-y)*j/2
+                hi = lo+(edge-y)/2
+                w.face(b.glass,'shop2',lo,hi-.32,.202,'inside2',a=i%2*.5,b=i%2*.5+.46)
+                w.shelf(b.trim,'coal',hi-.33,.407,.384)
+            w.fins(b.trim,'nickel',y,edge,2,.098,.155,True)
+        if i in (0,2,3,4):
+            for x in (-w.w/2+.24,w.w/2-.24):
+                b.trim.box(x,w.ground,.138,.269,2.58,.385,'steel',w.p,wall=True)
+            w.shelf(b.trim,'coal',w.ground+2.52,.149,.281)
+        if i==4:
+            for side in (-1,1):
+                a,c = sorted((side*3.74,side*(w.w/2-.29)))
+                room_front(b,w.p,a,c,w.ground+.085,w.ground+2.52,.063,2 if side<0 else 1)
+                b.trim.box((a+c)/2,w.ground,.133,c-a,.119,.284,'zinc',w.p,wall=True)
+                for u in (a,(a+c)/2,c):
+                    b.trim.box(u,w.ground,.129,.085,2.59,.213,'steel',w.p,wall=True)
+    # Recessed aluminium soffit over the forecourt. Light falls in strips
+    # along the edge of the suspended floors at the car entrance.
+    for j in range(9):
+        x = 31.18+2.93*j
+        for z in (30.41,31.97):
+            b.trim.box(x,edge-.088,z,1.53,.096,.228,'steel')
+            b.lamp.box(x,edge-.111,z,1.284,.027,.093,'lamp')
     sill,cap = edge+6.08,top-4.64
     for i,w in plate(b,site):
         p = w.p

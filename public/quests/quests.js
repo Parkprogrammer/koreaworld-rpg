@@ -15,7 +15,8 @@ const mergeM = (parts, mat) => { const g = mergeGeometries(parts); parts.forEach
 
 // 수령과 배달 모두 지도의 보행 출입구를 쓴다. 이웃 청크를 불러오기 전에도 판정할 수 있게
 // 퀘스트 목록의 외곽을 쓴다. 배달 건물은 이름과 위치가 모두 맞아야 한다.
-function deliveryPoint([x, z], areas, buildingName) {
+function deliveryPoint(row, areas, buildingName) {
+  const [x,z] = row;
   for (const [name, pts] of areas || []) {
     if (buildingName !== undefined && name !== buildingName) continue;
     let inside = false, x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
@@ -30,6 +31,10 @@ function deliveryPoint([x, z], areas, buildingName) {
       Number.isFinite(px) && Number.isFinite(pz) && px >= x0 - 30 && px <= x1 + 30 && pz >= z0 - 30 && pz <= z1 + 30);
     if (pin) return { x: pin[1], z: pin[2], entrance: { yaw: pin[3] } };
   }
+  // A manually surveyed entrance above takes precedence over the
+  // estimated pavement point carried with a named building.
+  if (buildingName && row[3] === buildingName && Number.isFinite(row[4] + row[5]))
+    return { x: row[4], z: row[5], entrance: { yaw: Mat(row[4]-x, row[5]-z) } };
   return { x, z };
 }
 

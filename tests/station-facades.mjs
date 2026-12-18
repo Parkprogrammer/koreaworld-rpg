@@ -103,6 +103,33 @@ function openCrown() {
   }
 }
 
+// Destination coordinates belong to the pavement, outside buildings and
+// traffic lanes. Include the adjoining cell across the avenue.
+const streetTiles = ['8_14','8_15','9_15'].map(key=>decodeChunk(raw('c_'+key)));
+const pins = manifest.namedBuildings.filter(([x,z,,,px,pz]) =>
+  Math.hypot(x-4376.57,z-7605.62)<450 && Number.isFinite(px+pz));
+assert.equal(pins.length,24);
+assert.equal(new Set(pins.map(p=>p[3])).size,pins.length);
+for (const [cx,cz,,label,x,z] of pins) {
+  let nearest = Infinity;
+  for (const { buildings, roads } of streetTiles) {
+    for (const { pts:p } of buildings) {
+      assert.ok(!pointInPoly(x,z,p),label);
+      for (let i=0;i<p.length;i+=2) nearest = Math.min(nearest,distance(p,i));
+    }
+    for (const { c,w,pts:p } of roads) if (c<=4) {
+      for (let i=0;i+2<p.length;i+=2) assert.ok(distance(p,i)>w/2+.6,label);
+    }
+  }
+  assert.ok(nearest>1.5 && nearest<1.89 && Math.hypot(cx-x,cz-z)<42,label);
+  function distance(p,i) {
+    const j = (i+2)%p.length, dx = p[j]-p[i], dz = p[j+1]-p[i+1];
+    const t = ((x-p[i])*dx+(z-p[i+1])*dz)/(dx*dx+dz*dz || 1);
+    const u = Math.max(0,Math.min(1,t));
+    return Math.hypot(x-p[i]-dx*u,z-p[i+1]-dz*u);
+  }
+}
+
 const distant = decodeHLOD(raw('hlod'));
 let inspected = 0;
 for (const [tile,heights] of [[14,{101:94.6,102:94.6}],[15,{27:99.9,30:77.8,106:72.2,110:98.8}]]) {

@@ -14,6 +14,7 @@ import sys
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from station_storeys import fit_rooms, room_front
 from station_facades import Building, Layer, UP, beam, direction, frame, gradient, mix, panel, region, scale
 
 
@@ -639,7 +640,9 @@ def east(b, site, lot):
             sill = base+7.25
             # Blue glass drum cantilevered over a row of concrete supports.
             if arc:
-                w.face(b.glass, 'shop0', low+.2, sill, .14, 'inside0')
+                key = str(int(i%3!=0))
+                w.face(b.glass,'shop'+key,low+.2,sill,.14,'inside'+key,
+                       a=(i%2)*.5,b=(i%2+1)*.5)
                 w.shelf(b.trim, 'coal', sill-.39, .43, .445)
                 if i == 10:
                     title(b, p, 109, sill+.68, .57, .44)
@@ -687,10 +690,12 @@ def lobby_doors(b, w, count, step=0, offset=0):
     for i in range(count):
         u = offset+(i-(count-1)*.5)*width
         a, e = u-width/2, u+width/2
-        uv = [(0,0),(1,0),(1,.84),(0,.84)]
-        if i%2:
-            uv = [(1-x,z) for x,z in uv]
+        # All the sliding doors share one lobby and a single vanishing point.
+        left,right = i/count,(i+1)/count
+        uv = [(left,0),(right,0),(right,1),(left,1)]
         panel(b.glass,p,a,e,y+.021,y+2.43,.104,'shop0','inside0',uv)
+        b.trim.box((a+e)*.5,y+2.31,.152,width,.077,.12,'aluminium',p,wall=True)
+
         for x,key in [(a,'nickel'), (u,'steel')]:
             b.trim.box(x,y,.135,.084,2.47,.172,key,p,wall=True,ends=False)
         for side in (-1,1):
@@ -886,6 +891,16 @@ def teheran(b,site,lot):
                     w.face(b.trim,'ash',cap+j*.68,cap+j*.68+.032,.457)
             for u in (-.435,.435):
                 b.trim.box(u*width,y,.416,.45,pitch*2,.416,'aluminium',p,wall=True)
+            # Continue the two piers to the pavement, keeping the real
+            # sign strip clear from the transom to the canopy.
+            for side in (-1,1):
+                left,right = sorted((side*(3 if a_tower else 4.12),side*(w.w*.5-.43)))
+                room_front(b,p,left,right,w.ground+.19,w.ground+2.48,.073,1,side<0)
+                for u in (left,right,(left+right)/2):
+                    b.trim.box(u,w.ground+.094,.114,.102,2.461,.155,'nickel',p,wall=True)
+                b.trim.box((left+right)/2,w.ground,.119,right-left,.213,.24,'zinc',p,wall=True)
+                b.stone.box(side*(w.w/2-.211),w.ground,.161,.42,2.562,.35,veined,p,wall=True)
+            b.trim.box(0,w.ground+2.485,.131,w.w,.16,.317,'steel',p,wall=True)
             awning(b,w,8.13 if a_tower else 10.8,2.55)
             lobby_doors(b,w,2 if a_tower else 3)
             title(b,p,lot,cap+(.134 if a_tower else .518),1.06 if a_tower else 1.42,.597)
@@ -900,6 +915,7 @@ if __name__ == '__main__':
     details(station.tex)
     posters(station.tex)
     lettering(station.tex)
+    fit_rooms(station.tex)
     for lot in (26, 27, 30):
         west(station, lots[str(lot)], lot)
     ara(station, lots['21'])

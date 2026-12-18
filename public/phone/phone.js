@@ -124,7 +124,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
   const allPlaces = () => places ||= [
     ...(G.manifest.places || []).map(p => { const [e, k] = J.kind[p.kind] || J.kind.place; return { name: p.name, x: p.x, z: p.z, e, k }; }),
     ...(ws.heroLandmarks || []).map(l => { const [x, z] = toXZ(l.lat, l.lon); return { name: l.name, x, z, e: '⭐', k: T.landmark + (l.gu || '') }; }),
-    ...(G.manifest.namedBuildings || []).map(b => ({ name: b[3], x: b[0], z: b[1], e: '🏢', k: T.bldg.trim(), h: R(b[2]) })), // 목록에는 높이를 쓰지 않는다 (거리와 헷갈림), 부동산 시세에만
+    ...(G.manifest.namedBuildings || []).map(b => ({ name: b[3], x: b[0], z: b[1], approach: b[4] == null ? null : [b[4],b[5]], e: '🏢', k: T.bldg.trim(), h: R(b[2]) })), // 목록에는 높이를 쓰지 않는다 (거리와 헷갈림), 부동산 시세에만
   ];
   const find = (q, n = 30, r = 3e3) => {
     q = norm(q);
@@ -236,7 +236,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     // Looking up the same person again must not cancel their accepted call.
     if (appointment && appointment.u === follow) p = appointment;
     else { appointment?.release(); appointment = null; }
-    nav = p && (p.live ? p : { name:p.name,x:p.x,z:p.z,quiet:p.quiet });
+    nav = p && (p.live ? p : { name:p.name,x:p.approach?.[0] ?? p.x,z:p.approach?.[1] ?? p.z,quiet:p.quiet });
     if (G.map) G.map.phoneGoal = nav;
     navEl.style.display = nav ? 'grid' : 'none';
     if (!nav) return;

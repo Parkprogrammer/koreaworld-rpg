@@ -11,6 +11,7 @@ from PIL import ImageDraw
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from station_facades import Building, beam, gradient, mix, panel, region, scale
+from station_storeys import fit_rooms, room_front
 from station_gangnam_crossing import awning, lettering, lobby_doors, title, walls
 
 
@@ -128,7 +129,9 @@ def learning_center(b,site):
         w.face(b.stone,'cream',y+.15,top-.27,.112)
         if i in (0,1,3):
             w.face(b.glass,322,sill,eaves,.195,-322)
-            w.face(b.glass,'shop0',y+.27,sill-.26,.21,'inside0')
+            for j in range(4):
+                x0 = w.w*(j/4-.5)
+                room_front(b,p,x0,x0+w.w/4,y+.27,sill-.26,.21,1+(i+j)%2,j%2)
             w.fins(b.trim,'zinc',y+.18,sill,round(w.w/1.6),.11,.144)
             w.shelf(b.trim,'limestone',sill-.36,.5,.414)
             w.shelf(b.trim,'ash',eaves-.13,.34,.351)
@@ -200,9 +203,13 @@ def western_pair(b,site,lot):
             h = (podium-y)/3
             for j in range(3):
                 x0 = w.w*(j/3-.5)
-                a,e = (0,1) if (j+row)%2==0 else (1,0)
-                panel(b.glass,p,x0,x0+w.w/3,l+.16,l+h-.84,.208,'shop0','inside0',
-                      [(a,.22),(e,.22),(e,1),(a,1)])
+                variant = (2,1,1,0,2,1)[(j+2*row+i+int(opus))%6]
+                room_front(b,p,x0,x0+w.w/3,l+.16,l+h-.84,.208,variant,(j+row)%2)
+                b.trim.box(x0,l+.14,.238,.146,h-.14,.128,'zinc',p,wall=True)
+            if face:
+                b.trim.box(0,l+.21,.338,w.w-.33,.091,.362,'nickel',p,wall=True)
+                for u in range(3):
+                    b.lamp.box(w.w*((u+.5)/3-.5),l+h-1.11,.227,2.47,.025,.036,'lamp',p,wall=True)
             w.shelf(b.trim,'dark',l+h-.87,.969,.359)
             w.shelf(b.trim,'zinc',l+h-.94,.087,.448)
             w.face(b.trim,'steel',l+h-1.66,l+h-1.57,.236)
@@ -269,6 +276,7 @@ if __name__ == '__main__':
     lots = json.loads(subprocess.check_output(['node','scripts/fit-gangnam-crossing.mjs','--plan']))
     row = Building('gangnam-avenue',light=1.04)
     lettering(row.tex,LABELS)
+    fit_rooms(row.tex,extended=True)
     tile = ImageDraw.Draw(row.tex)
     tile.rectangle((512,822,767,925),(213,211,201))
     for x in range(513,767,12):

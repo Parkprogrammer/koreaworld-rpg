@@ -157,6 +157,34 @@ if (process.argv.includes('--plan')) {
   process.exit(0);
 }
 
+// The original four columns identify a building for home and district
+// lookups. The optional last two place walkers outside its modeled doors.
+// These positions are estimates derived from the same directed edges used
+// in Blender. Keep the centres and the order of existing records intact.
+const entries = {
+  21: ['아라타워',0], 26: ['통영빌딩',3], 27: ['343 GANGNAM',3], 28: ['몬테소리빌딩',4],
+  29: ['대각빌딩',4], 30: ['AHN385',0], 32: ['두산베어스텔',3], 33: ['서초현대타워아파트',2],
+  85: ['홍우빌딩',3], 96: ['시계탑빌딩',23], 97: ['이즈타워',1], 98: ['인춘재단빌딩',5],
+  99: ['강남A타워',3], 100: ['메디타워',0], 101: ['미진프라자',2], 104: ['메리츠타워',2],
+  106: ['강남8258빌딩',1], 108: ['준빌딩',1], 109: ['강남센터빌딩',10], 110: ['케이스퀘어 강남2',4],
+  322: ['YBM강남센터',1], 323: ['글라스타워',1], 407: ['오퍼스407',3], 411: ['DS타워',7],
+};
+for (const [id,[label,edge]] of Object.entries(entries)) {
+  const site = lots[id], n = Number(id);
+  const rows = n === 407 ? northernBuildings[102] : n === 411 ? northernBuildings[101] :
+    n >= 322 ? northernBuildings[n] : buildings[n];
+  const p = rows.pts, i = 2*edge, j = (i+2)%p.length;
+  const dx = p[j]-p[i], dz = p[j+1]-p[i+1], step = 1.8/Math.hypot(dx,dz);
+  const px = Math.round(10*((p[i]+p[j])/2 + dz*step))/10;
+  const pz = Math.round(10*((p[i+1]+p[j+1])/2 - dx*step))/10;
+  const hits = manifest.namedBuildings.filter(([x,z]) => Math.hypot(x-site.cx,z-site.cz)<4);
+  assert.ok(hits.length<=1);
+  const row = hits[0] || [Math.round(site.cx),Math.round(site.cz)];
+  assert.ok(!hits[0] || [label,'동양화재 신사옥','강남센타'].includes(row[3]),id);
+  row.splice(2,4,Math.round(site.h),label,px,pz);
+  if (!hits[0]) manifest.namedBuildings.push(row);
+}
+
 // At this address the office slab stops below a suspended roof. The two
 // offset stone wings support that roof, leaving an open corner between them.
 // Estimated proportions from the architect's street and detail photos.
