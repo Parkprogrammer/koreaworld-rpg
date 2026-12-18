@@ -157,7 +157,7 @@ export function nearPose(s, phase) {
     case STY.power: return { a: [[0, 0, 1.1, .5], [0, 0, 1.1, .5]], to: [.06, 0, roll] };
     case STY.low: return { to: [.06, 0, roll], hd: [.16, 0, 0] };
     case STY.swagger: return { a: [[.1, 0, 0], [.1, 0, 0]], to: [-.03, .04 * Math.sin(2 * Math.PI * phase), roll], hd: [-.04, 0, 0] };
-    case STY.shuffle: return { to: [.05, 0, roll], hd: [.05, 0, 0] };
+    case STY.shuffle: return { to: [.13, 0, roll], hd: [-.02, 0, 0] }; // 굽은 등: 윗몸을 숙이고 고개는 앞을 보려 든다 (추정)
     default: return roll ? { to: [0, 0, roll] } : null;
   }
 }
@@ -371,12 +371,15 @@ void bM0(int b`;
 if(aAnim.y>.5&&aAnim.y<1.5){vec2 _sp=_stp();float _sa=mix(uSw[_sty()],uSw[int(_sp.x)],_sp.y);
 if(_sa!=0.){float _sq0=_b0>=1&&_b0<=13?1.:0.,_sq1=_b1>=1&&_b1<=13?1.:0.;_sa*=sin(6.2832*fract(aAnim.x))*(_b1==_b0?_sq0:_w0*_sq0+(1.-_w0)*_sq1);
 float _sc=cos(_sa),_sn=sin(_sa);vec2 _sd=vec2(transformed.x,transformed.y-${pivot});transformed.xy=vec2(_sd.x*_sc-_sd.y*_sn,${pivot}+_sd.x*_sn+_sd.y*_sc);}}`);
+  // 굽은 등 (추정): 75세 이상(셔플 걸음)은 윗몸을 엉덩이 높이에서 앞으로 7도쯤 숙이고 걷고 선다. 다리와 발은 그대로
   // 짝다리 (근거리 아바타와 같은 생각, 추정): 서 있는 군중(모드 0)은 7~14초마다 몸무게를 한쪽 다리로 옮긴다. 발은 그대로 두고
   // 골반까지는 높이에 비례해 3 cm 옆으로 밀고(디딘 다리 쪽으로 비스듬히), 윗몸은 반대로 조금 기울여 머리가 발 위에 남게 한다.
   // 사람마다 주기와 위상은 서 있는 자리(인스턴스 위치)에서 뽑아 서 있는 동안 바뀌지 않는다
   if (sh.vertexShader.includes('uniform float uT')) sh.vertexShader = sh.vertexShader.replace('transformed=vec3(dot(_r0,_p4),dot(_r1,_p4),dot(_r2,_p4));',
     `transformed=vec3(dot(_r0,_p4),dot(_r1,_p4),dot(_r2,_p4));
 if(aAnim.y>=0.&&aAnim.y<.5){float _wz=fract(sin(dot(floor(instanceMatrix[3].xz*2.),vec2(12.9898,78.233)))*43758.5453),_ws=clamp(sin(6.2832*(uT/(7.+_wz*7.)+_wz))*3.,-1.,1.);
-float _wy=transformed.y/${pivot};transformed.x+=.03*_ws*clamp(_wy,0.,1.)-.025*_ws*max(0.,transformed.y-${pivot});}`);
+float _wy=transformed.y/${pivot};transformed.x+=.03*_ws*clamp(_wy,0.,1.)-.025*_ws*max(0.,transformed.y-${pivot});}
+if(aAnim.y>-.5&&_sty()==${STY.shuffle}){float _kq0=_b0>=1&&_b0<=13?1.:0.,_kq1=_b1>=1&&_b1<=13?1.:0.,_ka=.12*(_b1==_b0?_kq0:_w0*_kq0+(1.-_w0)*_kq1);
+if(_ka>0.){float _kc=cos(_ka),_kn=sin(_ka),_ky=transformed.y-${pivot};transformed.yz=vec2(${pivot}+_ky*_kc-transformed.z*_kn,_ky*_kn+transformed.z*_kc);}}`);
 }
 const SWAY = { value: STYLES.map(s => s[5]) };

@@ -208,6 +208,9 @@ assert.match(fs.readFileSync('public/npc/npc-ui.js', 'utf8'), /function liveAs\(
     globalThis.__game.weather = { feelsC: 35 }; assert.ok(!Array.from({ length: 300 }, (_, i) => pl.act(hx, hz, 19, i * 977)).some(Boolean), 'no joggers in a heat wave'); delete globalThis.__game; }
   pl.props([{ x: 0, y: 0, z: 0, yaw: 0, hM: 1.7, activity: 'dog_walk', npc: { uuid: 'a' } }, { x: 3, y: 0, z: 0, yaw: 1, hM: 1.6, activity: 'cafe_break', npc: { uuid: 'b' } }], true);
   const [um, dg, ms, sm, , , kt] = added; assert.ok(added.length === 11 && added[10].name === 'npc-breath' && added[10].count === 0 && um.count === 2 && dg.count === 1 && um.visible && kt.count === 0 && !kt.visible, 'umbrellas in rain, dog beside walker');
+  // 앉아 쉬는 부모의 유모차와 장 본 봉지는 사라지지 않고 옆에 놓인다
+  pl.props([{ x: 0, y: 0, _gy: 0, z: 0, yaw: 0, hM: 1.7, sit: 1, strl: true, npc: { uuid: 'p' } }, { x: 4, y: 0, _gy: 0, z: 0, yaw: 0, hM: 1.6, sit: 1, sbg: 1, npc: { uuid: 'q' } }], false);
+  assert.ok(added[7].count === 1 && added[9].count === 1 && added[7].visible && added[9].visible, 'parked stroller and bag beside a seated parent');
   {
     const walkers = Array.from({length:97}, (_,i)=>({x:i*2,y:0,z:0,yaw:.4,hM:1.7,p:.2,npc:{uuid:'u'+i}}));
     walkers[96].sharedCanopy = {x:192,y:2,z:.4,weight:1};

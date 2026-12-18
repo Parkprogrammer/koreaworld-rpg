@@ -32,9 +32,13 @@ The paired panels are original, static illustrations at the four stations, the I
 
 The [site guide](NORTH_HERITAGE.md) lists search names and photographic references. Walk the steps on Mansu Hill, the lanes on both sides of the stream at the Kaesong Folk Hotel, the approach to the Kangso tombs or the court of Pohyon Temple. Site packs load on approach. Moving away releases the geometry, collision shapes and walking surfaces together.
 
-[전체 자료 목록](NORTH_REFERENCES.csv)에서 명소별 지도, 현장 사진과 실측 자료를 찾을 수 있다. 자료가 없는 입면과 세부는 추정했고, 내부 관람은 포함하지 않는다.
+[전체 자료 목록](NORTH_REFERENCES.csv)에서 명소별 지도, 현장 사진과 실측 자료를 찾을 수 있다. 외관을 중심으로 만들었으며 사진이 없는 면과 세부는 추정했다. 정전협정조인장은 탁자 뒤까지, 경성읍성 남문과 정방루는 아래 통로와 위층 마루를 걸을 수 있다.
 
-The [reference list](NORTH_REFERENCES.csv) groups maps, photographs and survey records by site. Unseen elevations and details are estimated. These are exterior visits.
+The [reference list](NORTH_REFERENCES.csv) groups maps, photographs and survey records by site. The models focus on exteriors. Unseen elevations and details are estimates. Walk behind the signing tables at the Armistice Museum or cross the upper galleries and lower passages at Kyongsong and Jongbang.
+
+박연폭포, 구룡폭포, 옥류동, 룡연폭포와 울림폭포는 가까이 다가가면 물줄기가 움직인다. 사진에서 보이는 바위와 물길을 따라 그렸고 물이 떨어지는 속도와 수량은 추정했다. 기기에서 동작 줄이기를 켜면 같은 물줄기를 정지 상태로 볼 수 있다.
+
+The streams at Pakyon Falls, Kuryong Falls, Okryu Valley, Ryongyon Falls and Ullim Falls move at close range. Photographs guide the shape of the rocks and channels. Flow speed and volume are estimates. Enabling reduced motion on the device keeps the water still.
 
 ## 휴전선과 메모리 / Crossing and memory
 
@@ -46,9 +50,13 @@ Starting in KR skips the KP terrain, structures and transit. The country map and
 
 Travelling from KR to KP asks for confirmation before starting the world download. Cancel keeps the previous position. Direct starts in KP and trips within KP skip the prompt. Jumping back to KR releases the additional terrain, landmark meshes, trams and colliders. Continuous travel allows about 750 m of overlap to reduce repeated loads along the edge. The browser manages its own HTTP cache.
 
+북한 안에서도 멀리 있는 명소는 먼저 윤곽과 충돌 경계, 보행면을 불러온다. 가까이 가면 처마, 조각과 외벽의 세부 형태를 불러온다. 발판은 그대로 유지한다. 진행 방향을 바꾸면 멀어진 건물의 세부 파일 요청을 취소하고, 남한에 돌아가면 남은 요청과 모델도 정리한다.
+
+In KP the game first loads silhouettes, collision boundaries and walking surfaces for distant sites. It fetches the detailed eaves, sculpture and facades on approach. The walking surfaces stay in place. Leaving a site cancels pending detail requests once it is out of range. Returning to KR clears the remaining requests and models.
+
 북한의 행인은 이름, 가구나 인구 통계 없이 주변 보도와 광장을 걷는 배경 인물이다. 광장의 동선은 건물과 계단의 배치를 따라 추정했다. 차도 가장자리와 보행로 중심선 사이에 1.1m 이상을 두고, 보행 폭 안에서 단차와 충돌을 검사한다. 두만강역 앞 93호선은 폭 표기가 없어 사진의 계단과 도로 배치를 기준으로 왕복 6m로 추정했다. 보행자 수는 시간대와 화면 성능에 따라 달라지며 실제 유동 인구를 나타내지 않는다. 남한 주민에게 적용하는 생활 계획과 집계에는 포함하지 않는다.
 
-Anonymous walkers in KP follow sidewalks and estimated paths through plazas. Checks allow at least 1.1 m between the plaza paths' centre lines and the edges of driving lanes. They also sample steps and obstacles across the walking strip. The unmarked stretch of Route 93 at Tumangang station has an estimated width of 6 m based on the entrance apron and steps. Their number varies with the time of day and the performance setting. It carries no population estimate. They have no name or household and stay outside KR residents' schedules and statistics.
+Anonymous walkers in KP follow sidewalks and estimated paths through plazas. Checks allow at least 1.1 m between the plaza paths' centre lines and the edges of driving lanes. They also sample steps and obstacles across the walking strip. The unmarked stretch of Route 93 at Tumangang station has an estimated width of 6 m based on the entrance apron and steps. The number of walkers varies with the time of day and the performance setting. They represent no census count. They have no name or household and stay outside KR residents' schedules and statistics.
 
 ## 자료와 이용 조건 / Sources and permissions
 
@@ -74,9 +82,9 @@ The combined OSM and Overture derived vector database is available under ODbL 1.
 
 ## 표현 범위와 오차 / Evidence and limits
 
-건물 외곽선에서 만든 입체 1,252,706개에는 한 건물의 여러 부분도 포함된다. 지붕색은 지도에 기록된 값을 우선한다. 평양 주변의 계절별 분광 자료로 82,628개를, Sentinel-2 영상 23장의 원래 10 m 격자로 504,680개를 분류했다. 두 번째 방식은 구름, 그림자, 물, 눈 등을 거르고 65 m² 이상인 건물에서 화소 중심이 원래 외곽선과 잘라낸 부분 안에 함께 들어가야 한다. 10 m 화소 안에 지붕 두 개나 마당이 섞일 수 있다. 개성 구시가지 일부는 사진에 맞춰 회색 계열을 짙은 기와색으로 보정했다.
+건물 외곽선에서 만든 입체 1,252,675개에는 한 건물의 여러 부분도 포함된다. 지붕색은 지도에 기록된 값을 우선한다. 평양 주변의 계절별 분광 자료로 82,626개를, Sentinel-2 영상 23장의 원래 10 m 격자로 504,670개를 분류했다. 두 번째 방식은 구름, 그림자, 물, 눈 등을 거르고 65 m² 이상인 건물에서 화소 중심이 원래 외곽선과 잘라낸 부분 안에 함께 들어가야 한다. 10 m 화소 안에 지붕 두 개나 마당이 섞일 수 있다. 개성 구시가지 일부는 사진에 맞춰 회색 계열을 짙은 기와색으로 보정했다.
 
-The 1,252,706 volumes include separate parts of larger buildings. Tagged roof colours take precedence. Seasonal spectral data around Pyongyang supplied 82,628 classifications. Native 10 m pixels from 23 Sentinel-2 scenes supplied 504,680 more. The second method masks clouds, shadow, water and snow and requires at least 65 m² of roof with the pixel centre inside both the source outline and the clipped part. A pixel can still include two roofs or a yard. Some grey roofs in old Kaesong receive a darker tile colour based on street photographs.
+The 1,252,675 volumes include separate parts of larger buildings. Tagged roof colours take precedence. Seasonal spectral data around Pyongyang supplied 82,626 classifications. Native 10 m pixels from 23 Sentinel-2 scenes supplied 504,670 more. The second method masks clouds, shadow, water and snow and requires at least 65 m² of roof with the pixel centre inside both the source outline and the clipped part. A pixel can still include two roofs or a yard. Some grey roofs in old Kaesong receive a darker tile colour based on street photographs.
 
 지붕 형태 태그가 있는 입체는 7,743개다. 나머지는 건물 용도와 높이, 면적, 지붕색, 주변 약 200 m의 농지와 시가지 비율로 추정했다. 북한 건물 레코드의 13번과 14번 비트는 평지붕 및 기타, 맞배, 우진각, 둥근 지붕을 구분하고 15번 비트는 추정을 표시한다. 12번 비트는 높이 추정 여부다. 주택의 회벽, 문 색과 방향, 굴뚝, 공동주택 발코니, 전통 지붕의 세부는 외관 추정이다.
 
@@ -123,7 +131,9 @@ node "$tools/verify.mjs"
 
 `atlas.py` and `models.mjs` write the runtime assets to `public/north/`. Source and working files remain in the cache. Check counts and errors in `coverage.json` after each rebuild. Ship the atlas, every referenced page, surface grid, outline, skyline and the scenery, route and tram packs together. Only use `--central` to refresh a populated cache.
 
-`node scripts/north/navigation.mjs`는 배포용 `public/data/frontier.bin`과 `public/data/peninsula.json`을 다시 만든다. / Regenerate the navigation files with this command whenever the map changes.
+모델이나 지도가 바뀌면 `models.mjs` 다음에 `navigation.mjs`를 실행한다. `public/north/detail/`에 있는 근거리 파일의 해시를 `atlas.bin`에 넣고 `public/data/frontier.bin`과 `public/data/peninsula.json`을 다시 만든다. 세부 모델과 목록을 함께 배포한다.
+
+After any model or map change, run `navigation.mjs` after `models.mjs`. It indexes the hashes of the near models in `public/north/detail/` in `atlas.bin` and rebuilds `public/data/frontier.bin` and `public/data/peninsula.json`. Ship the detail files with the index.
 
 도로 폭은 태그와 차로 수를 우선하고 값이 빠진 곳에만 유형별 너비를 쓴다. 지하 철도는 외관에서 제외한다. 건물 높이의 기초값은 중심점과 외접 사각형의 크기가 일치하는 3D-GloBFP 후보에서 얻는다.
 

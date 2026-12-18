@@ -1058,6 +1058,7 @@ export function createMotion(THREE, opt = {}) {
       const q = citizen.pq || 0, lean = citizen.spoon ? .16*citizen.spoon.lift**3 : q < .5 ? -q * .14 : (q - .5) * .44;
       P.to[0] += lean;
       P.hd[0] += lean * .25;
+      if (citizen.tps && !mo.sitW) { const k = citizen.hs0 & 63; P.to[0] += .04; P.to[2] += .07 * Ms(mo.t * 1.6 + k); P.hd[2] += .05 * Ms(mo.t * 1.1 + k); } // 한잔한 사람: 윗몸과 고개가 좌우로 흔들린다
       if (snack) {
         P.to[0]+=.076*snack.weight*snack.lift;
         P.hd[0]+=(.23-.15*snack.lift-.18*snack.done)*snack.weight;

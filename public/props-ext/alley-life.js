@@ -7,12 +7,14 @@
 //      alley meets another neighbourhood street, turned toward the driver coming out of the alley.
 //   3. Crime prevention CCTV poles (방범용 CCTV) with an emergency bell and a yellow notice at alley junctions in dense villa blocks
 //      (cctvSpot; about 30 % of class 5 and 6 alley ends, estimate). They share the mirror mesh: instance colour r selects the part.
+//   4. Clothing donation bins (의류수거함), 1 to 3 against a wall a few metres into 12 % of dense villa alleys (binSpots, estimate).
+//   5. 주차금지 markers residents set out in front of their walls: cones, sign stands, old tyres (keepSpots, estimate).
 //   Where: buildings 5.5 to 17.5 m from ground to roof with a 50 to 600 m2 footprint whose wall faces an alley or local street (class 4
 //   to 6) and not a main road; mirrors at ends of class 4 and 5 ways that meet a class 3 to 5 street at more than 50 degrees.
 //   Positions, shares (about 70 % of such houses, half of such mouths), meter counts and sizes are estimates: no public data lists them.
 //   Drawing: the shared street box pool (box-pool.js) and one mirror and CCTV mesh (+1 draw call of its own within 200 m). Mirror posts are
 //   solid (rotated boxes in the collider extra list); pipes and meters sit on the wall and are not. Out of the main bundle (public/props-ext, loaded by sign-extras.js).
-const R = 160, RM = 200, MAXB = 9000, MAXM = 300, CCTV_P = .3, forceLow = new URLSearchParams(globalThis.location?.search).get('lowspec') === '1';
+const R = 160, RM = 200, MAXB = 9000, MAXM = 500, CCTV_P = .3, BIN_P = .12, KEEP_P = .1, forceLow = new URLSearchParams(globalThis.location?.search).get('lowspec') === '1';
 export const hash = (a, b) => { let h = (Math.imul(a | 0, 374761393) + Math.imul(b | 0, 668265263)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 export const isBldg = b => !b.tank && !b.ledge && b.bx === undefined && b.pts?.length >= 6;
 export const pip = (x, z, P) => { let c = false; for (let i = 0, n = P.length / 2, j = n - 1; i < n; j = i++) { const xi = P[i * 2], zi = P[i * 2 + 1], xj = P[j * 2], zj = P[j * 2 + 1]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) c = !c; } return c; };
@@ -164,16 +166,71 @@ export function cctvSpot(end, prev, w, cls, crossAt, free, seed, dense) {
   return null;
 }
 
-// parts: [geometry, rgb, part (0 mirror, 1 CCTV pole), night glow 0..1, sign uv (true: keep the plate uv on the sign atlas)]
+// clothing donation bins (의류수거함) against a wall a few metres into a dense villa alley: [[x, z, yaw, g, b]] (1 to 3 side by side;
+// g, b pick the body colour) or []. wallAt(x, z) is true inside a building. The bins may stand on the alley edge (most villa alleys have
+// no pavement) but leave at least 2.6 m of the alley clear. Share BIN_P of qualifying ends (estimate: no public list of bin spots).
+export function binSpots(end, prev, w, wallAt, free, seed, dense) {
+  const dx = end[0] - prev[0], dz = end[1] - prev[1], L = Math.hypot(dx, dz);
+  if (L < 12 || !dense || hash(seed, 51) >= BIN_P) return [];
+  const ux = dx / L, uz = dz / L, back = 4 + hash(seed, 52) * Math.min(6, L - 8), n = 1 + Math.floor(hash(seed, 53) * 2.6);
+  const r = hash(seed, 54), cg = r < .6 ? 0 : r < .85 ? 1 : 0, cb = r >= .85 ? 1 : 0;
+  for (const sd of hash(seed, 55) < .5 ? [1, -1] : [-1, 1]) {
+    const nx = -uz * sd, nz = ux * sd, out = [];
+    for (let k = 0; k < n; k++) {
+      const a = back + k * 1.05, cx = end[0] - ux * a, cz = end[1] - uz * a;
+      let dw = -1;
+      for (let d = w / 2 - .8; d <= w / 2 + 2.5; d += .2) if (wallAt(cx + nx * d, cz + nz * d)) { dw = d; break; }
+      if (dw < 0 || dw - .95 + w / 2 < 2.6) break;
+      const c = dw - .55, x = cx + nx * c, z = cz + nz * c;
+      if (!free(x, z) || !free(x + ux * .42, z + uz * .42) || !free(x - ux * .42, z - uz * .42) || !free(x - nx * .4, z - nz * .4)) break;
+      out.push([x, z, Math.atan2(-nx, -nz), cg, cb]);
+    }
+    if (out.length === n) return out;
+  }
+  return [];
+}
+
+// 주차금지 markers on the alley edge in front of a house wall: [[x, z, yaw, part]] (1 or 2 items, part 3 cone, 4 sign stand, 5 tyre)
+// sampled every 15 m along a class 5 or 6 alley; KEEP_P of samples with a wall 0.3 to 2.5 m past the road edge (estimate).
+export function keepSpots(P, w, wallAt, free, seed) {
+  const out = [];
+  let s0 = 0;
+  for (let i = 0; i + 1 < P.length; i++) {
+    const ax = P[i][0], az = P[i][1], dx = P[i + 1][0] - ax, dz = P[i + 1][1] - az, L = Math.hypot(dx, dz);
+    if (L < 1e-3) continue;
+    const ux = dx / L, uz = dz / L;
+    for (let s = Math.ceil(s0 / 15) * 15 + 7.5; s < s0 + L; s += 15) {
+      const t = s - s0, sd0 = Math.round(s * 3) + seed;
+      if (t < 5 || t > L - 5 || hash(sd0, 71) >= KEEP_P) continue;
+      const sd = hash(sd0, 72) < .5 ? 1 : -1, nx = -uz * sd, nz = ux * sd, cx = ax + ux * t, cz = az + uz * t;
+      let dw = -1;
+      for (let d = w / 2 + .3; d <= w / 2 + 2.5; d += .2) if (wallAt(cx + nx * d, cz + nz * d)) { dw = d; break; }
+      if (dw < 0) continue;
+      // the markers stand just inside the road edge (that is the point: they hold the space a car would park in)
+      const n = hash(sd0, 73) < .35 ? 2 : 1, yaw = Math.atan2(-nx, -nz);
+      for (let k = 0; k < n; k++) {
+        const a = (k - (n - 1) / 2) * 1.4, o = w / 2 - .35, x = cx + ux * a + nx * o, z = cz + uz * a + nz * o;
+        if (!free(x, z)) continue;
+        const r = hash(sd0 + k, 74);
+        out.push([x, z, yaw + (r - .5) * .5, r < .5 ? 3 : r < .8 ? 4 : 5]);
+      }
+    }
+    s0 += L;
+  }
+  return out;
+}
+
+// parts: [geometry, rgb, part (0 mirror, 1 CCTV pole, 2 clothing bin), night glow 0..1 (2: body takes the instance colour),
+//   sign (1 CCTV notice, 2 bin label: keep the plate uv on that half of the atlas)]
 const merge = (THREE, parts) => {
   const P = [], C = [], U = [], A = [], L = [], I = [];
-  for (const [g, rgb, part = 0, glow = 0, sign = false] of parts) {
+  for (const [g, rgb, part = 0, glow = 0, sign = 0] of parts) {
     const g2 = g.index ? g.toNonIndexed() : g, p = g2.attributes.position.array, uv = g2.attributes.uv?.array, o = P.length / 3;
     for (let i = 0; i < p.length; i++) P.push(p[i]);
     for (let i = 0; i < p.length / 3; i++) {
       C.push(...rgb); A.push(part); L.push(glow); I.push(o + i);
       // everything but the sign samples the white strip at the bottom of the atlas
-      if (sign && uv) U.push(uv[i * 2], .1 + .9 * uv[i * 2 + 1]); else U.push(.5, .03);
+      if (sign && uv) U.push((sign - 1 + uv[i * 2]) / 3, .1 + .9 * uv[i * 2 + 1]); else U.push(.17, .03);
     }
     if (g2 !== g) g2.dispose();
     g.dispose();
@@ -212,7 +269,7 @@ function cctvParts(THREE, parts) {
   box(.14, .05, .01, 0, 1.56, .18, [.2, .2, .2]);
   const lamp = new THREE.CylinderGeometry(.04, .045, .08, 8); lamp.translate(0, 1.7, .12); add(lamp, [.9, .2, .15], 1);
   // notice plate (sign atlas on the front), plain back
-  const plate = new THREE.PlaneGeometry(.56, .64); plate.translate(0, 2.65, .1); add(plate, [1, 1, 1], 0, true);
+  const plate = new THREE.PlaneGeometry(.56, .64); plate.translate(0, 2.65, .1); add(plate, [1, 1, 1], 0, 1);
   box(.58, .66, .02, 0, 2.65, .085, [.5, .52, .54]);
   // equipment cabinet and the top arm
   box(.28, .4, .16, 0, 3.45, -.14, [.72, .74, .74]);
@@ -227,12 +284,36 @@ function cctvParts(THREE, parts) {
   const dome = new THREE.SphereGeometry(.1, 10, 5, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2); dome.translate(0, 5.06, .74); add(dome, [.16, .17, .19]);
   box(.2, .05, .2, 0, 5.1, .74, [.9, .9, .9]);
 }
-function propGeometry(THREE) { const parts = []; mirrorParts(THREE, parts); cctvParts(THREE, parts); return merge(THREE, parts); }
+// clothing donation bin (의류수거함): steel box with a sloped lid and a pull down drop door, label on the front. Local +z faces the alley,
+// the back stands against a wall. Body colour from the instance (green, blue, ochre).
+function binParts(THREE, parts) {
+  const add = (g, rgb, glow = 0, sign = 0) => parts.push([g, rgb, 2, glow, sign]);
+  const box = (sx, sy, sz, x, y, z, rgb, glow = 0) => { const b = new THREE.BoxGeometry(sx, sy, sz); b.translate(x, y, z); add(b, rgb, glow); };
+  box(.96, 1.55, .82, 0, .87, 0, [1, 1, 1], 2);
+  const lid = new THREE.BoxGeometry(1.02, .06, .92); lid.rotateX(.16); lid.translate(0, 1.7, 0); add(lid, [1, 1, 1], 2);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(.06, .1, .06, sx * .42, .05, sz * .34, [.2, .2, .2]);
+  box(.62, .32, .04, 0, 1.36, .42, [.18, .19, .2]);                     // drop door
+  box(.2, .04, .05, 0, 1.24, .45, [.7, .7, .7]);                         // handle
+  const lab = new THREE.PlaneGeometry(.56, .62); lab.translate(0, .72, .415); add(lab, [1, 1, 1], 0, 2);
+}
+// things residents set out to keep the space in front of their gate free (주차금지): a traffic cone (part 3), a 주차금지 sign on a
+// weighted stand (part 4), an old tyre on its side (part 5). Local +z faces the alley.
+function keepParts(THREE, parts) {
+  const cone = new THREE.CylinderGeometry(.015, .17, .68, 10, 1, true); cone.translate(0, .38, 0); parts.push([cone, [.95, .35, .08], 3]);
+  for (const y of [.42, .58]) { const b = new THREE.CylinderGeometry(.115 - (y - .42) * .2, .13 - (y - .42) * .2, .07, 10, 1, true); b.translate(0, y, 0); parts.push([b, [.92, .92, .9], 3]); }
+  const base = new THREE.BoxGeometry(.4, .04, .4); base.translate(0, .02, 0); parts.push([base, [.12, .12, .12], 3]);
+  const sb = new THREE.BoxGeometry(.42, .09, .34); sb.translate(0, .045, 0); parts.push([sb, [.15, .15, .16], 4]);
+  const sp = new THREE.CylinderGeometry(.02, .02, .8, 6); sp.translate(0, .48, 0); parts.push([sp, [.75, .75, .76], 4]);
+  const plate = new THREE.PlaneGeometry(.36, .42); plate.translate(0, .92, .022); parts.push([plate, [1, 1, 1], 4, 0, 3]);
+  const back = new THREE.BoxGeometry(.37, .43, .02); back.translate(0, .92, .006); parts.push([back, [.8, .8, .8], 4]);
+  const ty = new THREE.TorusGeometry(.27, .1, 8, 18); ty.rotateX(Math.PI / 2); ty.translate(0, .1, 0); parts.push([ty, [.07, .07, .075], 5]);
+}
+function propGeometry(THREE) { const parts = []; mirrorParts(THREE, parts); cctvParts(THREE, parts); binParts(THREE, parts); keepParts(THREE, parts); return merge(THREE, parts); }
 // sign atlas: yellow 방범용 CCTV notice on top, a white strip at the bottom for every other part
 function signTexture(THREE) {
-  const cv = document.createElement('canvas'); cv.width = 224; cv.height = 280;
+  const cv = document.createElement('canvas'); cv.width = 672; cv.height = 280;
   const x = cv.getContext('2d'), F = '"Noto Sans KR","Noto Sans CJK KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif';
-  x.fillStyle = '#fff'; x.fillRect(0, 0, 224, 280);
+  x.fillStyle = '#fff'; x.fillRect(0, 0, 672, 280);
   x.fillStyle = '#f2c200'; x.fillRect(0, 0, 224, 252);
   x.fillStyle = '#111'; x.fillRect(10, 10, 204, 74);
   x.textAlign = 'center'; x.textBaseline = 'middle';
@@ -241,15 +322,32 @@ function signTexture(THREE) {
   x.font = 'bold 22px ' + F; x.fillText('범죄예방 방범용', 112, 168, 200);
   x.font = '17px ' + F; x.fillText('비상시 비상벨을 누르세요', 112, 200, 204);
   x.fillText('관할 구청 통합관제센터', 112, 226, 204);
+  // clothing bin label (right half): white panel, green lettering
+  x.fillStyle = '#f4f4ee'; x.fillRect(232, 8, 208, 236);
+  x.fillStyle = '#1d5e33'; x.font = 'bold 40px ' + F; x.fillText('의류', 336, 58, 190); x.fillText('수거함', 336, 108, 190);
+  x.fillStyle = '#333'; x.font = 'bold 22px ' + F; x.fillText('헌옷 신발 가방', 336, 156, 196);
+  x.font = '17px ' + F; x.fillText('젖은 옷 이불은 넣지 마세요', 336, 192, 200);
+  x.fillText('쓰레기 투기 금지', 336, 220, 200);
+  // 주차금지 plate (right third): white with a red border and red lettering, the kind residents put out in front of their gates
+  x.fillStyle = '#fff'; x.fillRect(456, 0, 216, 252);
+  x.strokeStyle = '#d21d16'; x.lineWidth = 14; x.strokeRect(466, 10, 196, 232);
+  x.fillStyle = '#d21d16'; x.font = 'bold 58px ' + F; x.fillText('주차', 564, 84, 180); x.fillText('금지', 564, 156, 180);
+  x.fillStyle = '#222'; x.font = 'bold 20px ' + F; x.fillText('차고 앞 상시 출입', 564, 212, 180);
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
   return t;
 }
 import { boxPool } from './box-pool.js';
 export function createAlleyLife({ THREE }, scene) {
-  const G = () => globalThis.__game, perR = new Map(), perM = new Map(), perC = new Map(), o3 = new THREE.Object3D(), col = new THREE.Color(), m4 = new THREE.Matrix4();
+  const G = () => globalThis.__game, perR = new Map(), perM = new Map(), perC = new Map(), perB = new Map(), perK = new Map(), o3 = new THREE.Object3D(), col = new THREE.Color(), m4 = new THREE.Matrix4();
   const X = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3();
   const COL = [[.93, .76, .1], [.6, .62, .6], [.75, .12, .08], [.12, .13, .14], [.78, .79, .76], [.92, .92, .9]];
   let pipes = null, mirrors = null, lamp = null, key = '', dead = 0, colls = [], job = null, raf = 0;
+  // traditional market points (hero markets and the Overture list): no clothing bins in market alleys
+  let MK = null;
+  Promise.all(['data/seoul-markets.json', 'data/market-gates-seoul.json'].map(f => fetch(new URL(f, document.baseURI)).then(r => r.json()).catch(() => null))).then(([a, b]) => {
+    const o = G()?.manifest?.origin || { lat: 37.5665, lon: 126.978, kx: 88237.38, kz: 110950 }, xz = (la, lo) => [(lo - o.lon) * o.kx, -(la - o.lat) * o.kz];
+    MK = [...(Array.isArray(a) ? a : []).map(q => xz(q.c[0], q.c[1])), ...(b?.m || []).map(q => xz(q[1], q[2]))];
+  });
   const night = { value: 0 }, PM = new Float32Array(MAXB * 16), PC = new Float32Array(MAXB * 3);
   const chunkKey = (tx, tz) => tx + ',' + tz;
   // per chunk: risers (box lists) and mirror spots, computed once in small steps (a dense chunk holds 1,500 buildings)
@@ -303,7 +401,35 @@ export function createAlleyLife({ THREE }, scene) {
         if (s && !C0.some(q => (q[0] - s[0]) ** 2 + (q[1] - s[1]) ** 2 < 625) && !M0.some(q => (q[0] - s[0]) ** 2 + (q[1] - s[1]) ** 2 < 9)) C0.push(s);
       }
     }
-    perR.set(chunkKey(tx, tz), R0); perM.set(chunkKey(tx, tz), M0); perC.set(chunkKey(tx, tz), C0);
+    // clothing bins a few metres into class 5 and 6 alleys (none within 60 m of another group)
+    // never in front of a shop: bins stand by house walls, not shop doors or market stalls (real shop points within 12 m)
+    let SH = null;
+    Promise.resolve(st.shopsAt?.(tx, tz)).then(r => { SH = r || []; }, () => { SH = []; });
+    while (!SH) yield;
+    while (!MK) yield;
+    const nearShop = (x, z) => SH.some(q => (q[0] - x) ** 2 + (q[1] - z) ** 2 < 144) || MK.some(q => (q[0] - x) ** 2 + (q[1] - z) ** 2 < 14400);
+    const B0 = [], K0 = [], wallAt = (x, z) => inB(x, z, null), freeB = (x, z) => !inB(x, z, null) && !coll.hits?.({ x, z }, .3) && !nearShop(x, z);
+    for (const w of st.roadsOfChunk(tx, tz) || []) {
+      if (w.bridge || w.ys || !(w.c === 5 || w.c === 6) || (w.w || 4) > 7 || w.pts.length < 2) continue;
+      const P = w.pts, n = P.length;
+      for (const [e, p] of [[P[0], P[1]], [P[n - 1], P[n - 2]]]) {
+        if (e[0] < tx * 500 || e[0] >= tx * 500 + 500 || e[1] < tz * 500 || e[1] >= tz * 500 + 500) continue;
+        const sd = Math.round(e[0] * 4) * 7919 + Math.round(e[1] * 4);
+        if (hash(sd, 51) >= BIN_P) continue;
+        const G0 = binSpots(e, p, w.w || 4, wallAt, freeB, sd, dense(e[0], e[1]));
+        if (G0.length && !B0.some(q => (q[0] - G0[0][0]) ** 2 + (q[1] - G0[0][1]) ** 2 < 3600) && !C0.some(q => (q[0] - G0[0][0]) ** 2 + (q[1] - G0[0][1]) ** 2 < 4) && !M0.some(q => (q[0] - G0[0][0]) ** 2 + (q[1] - G0[0][1]) ** 2 < 4)) B0.push(...G0);
+      }
+    }
+    // 주차금지 markers along villa alleys (not in market alleys or by shops: same nearShop rule as the bins)
+    for (const w of st.roadsOfChunk(tx, tz) || []) {
+      if (w.bridge || w.ys || !(w.c === 5 || w.c === 6) || (w.w || 4) > 7 || w.pts.length < 2) continue;
+      const p0 = w.pts[0];
+      for (const q of keepSpots(w.pts, w.w || 4, wallAt, freeB, Math.round(p0[0] * 4) * 7919 + Math.round(p0[1] * 4))) {
+        if (q[0] < tx * 500 || q[0] >= tx * 500 + 500 || q[1] < tz * 500 || q[1] >= tz * 500 + 500) continue;
+        if (dense(q[0], q[1]) && !B0.some(b => (b[0] - q[0]) ** 2 + (b[1] - q[1]) ** 2 < 9)) K0.push(q);
+      }
+    }
+    perR.set(chunkKey(tx, tz), R0); perM.set(chunkKey(tx, tz), M0); perC.set(chunkKey(tx, tz), C0); perB.set(chunkKey(tx, tz), B0); perK.set(chunkKey(tx, tz), K0);
   }
   function draw(px, pz) {
     const g = G(), coll = g.streamer.collider, ex = coll.extra, H = g.heightAt;
@@ -316,12 +442,12 @@ export function createAlleyLife({ THREE }, scene) {
       mat.onBeforeCompile = sh => {
         sh.uniforms.uNight = night;
         sh.vertexShader = 'attribute float aPart;\nattribute float aGlow;\nvarying float vGlow;\n' + sh.vertexShader
-          .replace('#include <color_vertex>', '#include <color_vertex>\n#ifdef USE_INSTANCING_COLOR\nvColor.rgb = color.rgb;\n#endif\nvGlow = aGlow;')
-          .replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_INSTANCING_COLOR\nif (abs(aPart - instanceColor.r) > .5) transformed = vec3(0.);\n#endif');
+          .replace('#include <color_vertex>', '#include <color_vertex>\n#ifdef USE_INSTANCING_COLOR\nvColor.rgb = aGlow > 1.5 ? mix(mix(vec3(.08, .33, .16), vec3(.07, .2, .5), instanceColor.g), vec3(.62, .45, .08), instanceColor.b) : color.rgb;\n#endif\nvGlow = aGlow > 1.5 ? 0. : aGlow;')
+          .replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_INSTANCING_COLOR\nif (abs(aPart - instanceColor.r * 2.) > .5) transformed = vec3(0.);\n#endif');
         sh.fragmentShader = 'uniform float uNight;\nvarying float vGlow;\n' + sh.fragmentShader
           .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(1., .12, .08) * vGlow * uNight * 1.6;');
       };
-      mat.customProgramCacheKey = () => 'alley-props-v2';
+      mat.customProgramCacheKey = () => 'alley-props-v4';
       mirrors = new THREE.InstancedMesh(propGeometry(THREE), mat, MAXM); mirrors.name = 'alley-mirrors'; mirrors.frustumCulled = false;
       mirrors.setColorAt(0, col.setRGB(0, 0, 0));
     }
@@ -332,7 +458,7 @@ export function createAlleyLife({ THREE }, scene) {
     for (const s of g.busStops?.stops || []) avoid.push([s.x, s.z, 4]);
     // phones on the low tier draw the wall pieces only within 100 m (they are small; about 12 triangles each)
     const RR = forceLow || g.mobile?.lowSpecActive ? 100 : R;
-    let n = 0, m = 0, nc = 0;
+    let n = 0, m = 0, nc = 0, nb = 0, nk = 0;
     for (let tx = Math.floor((px - RM) / 500); tx <= Math.floor((px + RM) / 500); tx++) for (let tz = Math.floor((pz - RM) / 500); tz <= Math.floor((pz + RM) / 500); tz++) {
       for (const [cx, cz, B] of perR.get(chunkKey(tx, tz)) || []) {
         if ((cx - px) ** 2 + (cz - pz) ** 2 > RR * RR || n + B.length > MAXB) continue;
@@ -355,14 +481,34 @@ export function createAlleyLife({ THREE }, scene) {
         if ((x - px) ** 2 + (z - pz) ** 2 > RM * RM || m >= MAXM || avoid.some(([ax, az, r]) => (ax - x) ** 2 + (az - z) ** 2 < r * r)) continue;
         const y = H(x, z);
         o3.position.set(x, y - .03, z); o3.rotation.set(0, yaw, 0); o3.scale.set(1, 1, 1); o3.updateMatrix();
-        mirrors.setColorAt(m, col.setRGB(1, 0, 0)); mirrors.setMatrixAt(m++, o3.matrix); nc++;
+        mirrors.setColorAt(m, col.setRGB(.5, 0, 0)); mirrors.setMatrixAt(m++, o3.matrix); nc++;
         const h = .12, pts = new Float32Array([x - h, z - h, x + h, z - h, x + h, z + h, x - h, z + h]);
         colls.push({ pts, x0: x - h, z0: z - h, x1: x + h, z1: z + h, top: y + 5.3, acctv: 1 });
+      }
+      for (const [x, z, yaw, cg, cb] of perB.get(chunkKey(tx, tz)) || []) {
+        if ((x - px) ** 2 + (z - pz) ** 2 > RM * RM || m >= MAXM) continue;
+        const y = H(x, z);
+        o3.position.set(x, y - .03, z); o3.rotation.set(0, yaw, 0); o3.scale.set(1, 1, 1); o3.updateMatrix();
+        mirrors.setColorAt(m, col.setRGB(1, cg, cb)); mirrors.setMatrixAt(m++, o3.matrix); nb++;
+        // solid: the footprint turned with the bin
+        const ca = Math.cos(yaw), sa = Math.sin(yaw), pts = new Float32Array(8);
+        [[-.48, -.41], [.48, -.41], [.48, .41], [-.48, .41]].forEach(([a, b], i) => { pts[i * 2] = x + a * ca + b * sa; pts[i * 2 + 1] = z - a * sa + b * ca; });
+        let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+        for (let i = 0; i < 8; i += 2) { x0 = Math.min(x0, pts[i]); x1 = Math.max(x1, pts[i]); z0 = Math.min(z0, pts[i + 1]); z1 = Math.max(z1, pts[i + 1]); }
+        colls.push({ pts, x0, z0, x1, z1, top: y + 1.75, abin: 1 });
+      }
+      for (const [x, z, yaw, part] of perK.get(chunkKey(tx, tz)) || []) {
+        if ((x - px) ** 2 + (z - pz) ** 2 > RR * RR || m >= MAXM) continue;
+        const y = H(x, z);
+        o3.position.set(x, y - .02, z); o3.rotation.set(0, yaw, 0); o3.scale.set(1, 1, 1); o3.updateMatrix();
+        mirrors.setColorAt(m, col.setRGB(part / 2, 0, 0)); mirrors.setMatrixAt(m++, o3.matrix); nk++;
+        const h = part === 5 ? .37 : .2, pts = new Float32Array([x - h, z - h, x + h, z - h, x + h, z + h, x - h, z + h]);
+        colls.push({ pts, x0: x - h, z0: z - h, x1: x + h, z1: z + h, top: y + (part === 4 ? 1.15 : .75), akeep: 1 });
       }
     }
     if (colls.length) ex.push(...colls);
     pipes.set('alley-life', PM, PC, n);
-    scene.userData.alleyLife = { boxes: n, mirrors: m - nc, cctv: nc };
+    scene.userData.alleyLife = { boxes: n, mirrors: m - nc - nb - nk, cctv: nc, bins: nb, keep: nk };
     for (const [mesh, c] of [[mirrors, m]]) {
       mesh.count = c; mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
       if (c && !mesh.parent) scene.add(mesh); else if (!c && mesh.parent) mesh.removeFromParent();
@@ -394,7 +540,7 @@ export function createAlleyLife({ THREE }, scene) {
     lamp ||= scene.getObjectByName?.('streetlight-pools') || null;
     night.value = lamp?.material?.uniforms?.uGlow?.value || 0;
     // forget chunks that were unloaded (their collider list is gone), so a rebuilt chunk is computed again
-    for (const k of perR.keys()) { const [a, b] = k.split(',').map(Number); if (!st.isChunkLoaded?.(a, b)) { perR.delete(k); perM.delete(k); perC.delete(k); } }
+    for (const k of perR.keys()) { const [a, b] = k.split(',').map(Number); if (!st.isChunkLoaded?.(a, b)) { perR.delete(k); perM.delete(k); perC.delete(k); perB.delete(k); perK.delete(k); } }
     const k = Math.round(P.x / 40) + ',' + Math.round(P.z / 40) + ',' + (st.committedCount >> 3);
     if (k === key || job) return;
     key = k;

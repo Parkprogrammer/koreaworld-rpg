@@ -75,15 +75,19 @@ function paljak(m,w,d,y,h,civic=false,small=false){
   const p=(f,u,t)=>[span(t)*u,base(t)+curl(u,t),f*b*(1-t)];
   const end=(f,u,t)=>[f*span(t),base(t)+curl(1,t)*(u**4+(1-u**4)*t/stop),u*b*(1-t)];
   const rows=small?[0,.44,1]:m.near?[0,.27,stop,.79,1]:[0,stop,1];
-  const n=small?2:m.near?Math.ceil(w/6)*2:2;
+  const n=small?2:m.near?Math.ceil(w/6)*2:civic?2:4;
   function skin(P,f,L,R,t,v,j){
     const A=P(f,L,t),B=P(f,R,t),C=P(f,R,v),D=P(f,L,v);
     if(m.near){
       const k=Math.min(1,Math.hypot(A[0]-B[0],A[2]-B[2])/(small?2.25:2.55));
       m.face(A,B,C,D,tint(field,1+t*.116),TEX.tile,[[0,0],[k,0],[k,1],[0,1]]);
     }else m.face(A,B,C,D,tint(field,1+t*.09));
-    if(!m.near || j!==1)return;
+    if(j!==1)return;
     const U=bottom(A,thick),V=bottom(B,thick);
+    if(!m.near){
+      if(!civic)m.face(U,V,B,A,wood);
+      return;
+    }
     if(civic)m.face(U,V,B,A,lime);
     else patch(m,U,V,B,A,'eave');
     const lower=q=>[q[0],y-thick-.15,q[2]];
@@ -141,10 +145,75 @@ function paljak(m,w,d,y,h,civic=false,small=false){
   }
 }
 
-// The intrados is a through passage, not a painted opening. The upper
-// walkable surfaces end at the wooden rails so ground height remains
-// continuous under the middle bay, even with a single-valued height query.
+// UNESCO 1278rev, fig. 13. The central timber floor sits a few steps
+// above the side bays. The bell hangs in the western bay.
 const deck=3.928, half=11.397, stairRun=4.071, gateDepth=5.46;
+function gateFloor(m,r,soffit) {
+  const x=2.699, z=-.0265, w=2*x, depth=8.225, y=deck+.618;
+  // The raised middle ends at the column axes. Both narrow aprons
+  // outside it remain level with the stone landings beside the stairs.
+  m.loft(0,z,2*r+.06,depth,y,soffit);
+  for(const s of sides){
+    const v=z+s*depth/2,end=s*gateDepth;
+    m.loft(0,(v+end)/2,2*r+.06,Math.abs(end-v)+.038,deck,soffit);
+    m.tread(s*(r+x)/2,z,x-r,depth,y);
+  }
+  m.box(0,z,w,depth,deck+.39,m.near?y-.048:y,wood);
+  for(const s of sides) {
+    // The short stone steps on each side line up with the doors.
+    for(let i=0;i<2;i++) {
+      const u=s*(x+.134+.268*i), k=deck+.206*(2-i);
+      m.box(u,0,.268,1.39,deck-.02,m.near?k-.05:k,stone);
+      if(m.near)m.box(u+s*.013,0,.292,1.46,k-.054,k,buff);
+      m.tread(u,0,.268,1.39,k);
+    }
+    if(!m.near)continue;
+    m.box(s*x,z,.168,depth+.02,deck+.378,y,chestnut);
+    m.box(0,z+s*(depth/2-.048),w-.14,.12,deck+.378,y,chestnut);
+    for(let i=-3;i<=3;i++) {
+      const v=z+i*1.25;
+      m.box(s*(x-.123),v,.269,.2,deck,deck+.406,wood);
+      m.box(s*(x+.071),v,.099,.121,deck+.496,deck+.574,buff);
+    }
+  }
+  if(!m.near)return;
+  // Eleven rows of boards set between the transverse timbers.
+  const l=(depth-.22)/11, width=(w-.2)/17;
+  for(let i=0;i<11;i++) {
+    const v=z+(i-5.5)*l;
+    for(let j=0;j<17;j++) {
+      const a=(j-8.5)*width+.015,b=a+width-.022;
+      const col=tint(0x946c4a,.94+.086*cos(i*9+j*13));
+      m.face([a,y,v+l-.053],[b,y,v+l-.053],[b,y,v+.048],[a,y,v+.048],col);
+    }
+    if(i)m.box(0,v,w-.18,.09,y-.043,y,0x6e4733);
+  }
+}
+
+// AKS E0001646 describes drainage at all four corners of the stone base.
+function scupper(m,x,z,y) {
+  m.box(x,z,.412,.688,y-.254,y-.146,stone);
+  m.box(x,z+.092,.172,.492,y-.145,y-.114,shade);
+  for(const s of sides)m.box(x+.154*s,z,.115,.677,y-.151,y-.034,buff);
+}
+
+function gateFlight(m) {
+  const w=1.87,n=19,r=w/2,d=stairRun/n,h=deck/n;
+  if(!m.near)return steps(m,0,0,w,stairRun,0,deck,n);
+  for(let i=0;i<n;i++){
+    // Chamfer the nosing into the front of the riser, with one top plane.
+    const y=deck-i*h,z=i*d,b=z+d,a=b-.046;
+    m.face([-r,y,z],[r,y,z],[r,y,a],[-r,y,a],tint(stone,i%2?.972:1.036));
+    m.face([-r,y,a],[r,y,a],[r,y-.044,b],[-r,y-.044,b],buff);
+    m.face([-r,y-.044,b],[r,y-.044,b],[r,y-h,b],[-r,y-h,b],ash);
+    m.tread(0,(z+b)/2,w,d,y);
+    for(const x of [-r,r]){
+      m.face([x,-.21,z],[x,-.21,b],[x,y-.044,b],[x,y,a],ash);
+      m.tri([x,-.21,z],[x,y,a],[x,y,z],stone);
+    }
+  }
+}
+
 function baseGate(m){
   const Y=.777,R=2.532,A=R+.443,n=m.near?21:9;
   const arc=(i,r,z)=>[r*cos(i*PI/n),Y+r*sin(i*PI/n),z];
@@ -160,15 +229,30 @@ function baseGate(m){
       m.face(t,u,outer(u[0],z),outer(t[0],z),tint(0x4b5030,.98+.084*sin(i*12)));
       if(m.near){
         m.beam(t,p,.033,0x594f3f);
-        const v=arc(i,A-.09,z+.025*s),w=arc(i+1,A-.09,z+.025*s);
-        if(i%4!==2)patch(m,v,w,outer(u[0],z+s*.025),outer(t[0],z+s*.025),'ivy',0xb2b6a7);
+        const v=arc(i,A-.09,z+.063*s),w=arc(i+1,A-.09,z+.063*s);
+        if(i%4!==2)patch(m,v,w,outer(u[0],z+s*.063),outer(t[0],z+s*.063),'ivy',0xb2b6a7);
       }
     }
   }
   for(const s of sides){
     const x=s*(half+A)/2;
     m.box(x,0,half-A,gateDepth*2,-.35,deck,ash,m.near?TEX.stone:0,1,.42,stone);
-    m.box(s*(R+A)/2,0,A-R,gateDepth*2,-.3,Y,0x968b77,m.near?TEX.stone:0,.88,.39);
+    if(m.near) {
+      // Courses of dressed stone run from the springing to each portal.
+      m.box(s*(R+.081),0,.321,gateDepth*2+.185,Y-.129,Y+.055,0xaa9981);
+      m.box(s*(R+.116),0,.321,gateDepth*2+.024,.15,.291,ash);
+      for(let k=0;k<9;k++) {
+        const u=s*(3.24+k*.964);
+        for(const f of sides)m.box(u,f*(gateDepth-.592),.922,.331,deck-.044,deck+.028,tint(stone,.93+.056*sin(k*15)));
+      }
+      m.frame(s*(half-.525),s*gateDepth,s>0?0:PI,()=>scupper(m,0,0,deck));
+      m.frame(s*(half-.525),-s*gateDepth,s<0?0:PI,()=>scupper(m,0,0,deck));
+    }
+    m.wall([s*R,-.3,-gateDepth],[s*R,-.3,gateDepth],[s*R,Y,-gateDepth],[s*R,Y,gateDepth],
+      0x968b77,m.near?TEX.stone:0,12,3);
+    for(const z of [-gateDepth,gateDepth]){
+      m.face([s*R,-.3,z],[s*A,-.3,z],[s*A,Y,z],[s*R,Y,z],0x968b77);
+    }
     m.tread(s*(half+R)/2,0,half-R,gateDepth*2,deck);
     for(const side of sides){
       const z=side*gateDepth,face=z+side*.04;
@@ -181,20 +265,14 @@ function baseGate(m){
         const u=s*(3.14+j*.96),sy=2.42+.77*sin(j*21+side);
         crown(m,u,face+side*.025,sy-.4,.26+.12*sin(j*13),3.86-sy,0x46532f,j);
       }
-      m.box(s*(half+2.6)/2,z-side*.18,half-2.6,.36,deck,deck+.49,ash,m.near?TEX.stone:0,.9,.245);
+      m.box(s*(half+2.6)/2,z-side*.18,half-2.658,.277,deck-.034,deck+.49,ash,m.near?TEX.stone:0,.9,.245);
       m.box(s*(half+2.6)/2,z-side*.18,half-2.58,.435,deck+.49,deck+.58,stone);
       m.rect(s*(half+2.6)/2,z-side*.18,half-2.6,.38,deck+.78);
     }
-    // The narrow plank floor over the vault has a raised sill on each edge.
-    if(m.near){
-      m.box(s*2.67,0,.145,10.56,deck,deck+.23,wood);
-      m.box(s*2.67,0,.115,10.38,deck+.7,deck+.82,chestnut);
-      for(const z of [-5.11,-2.71,0,2.71,5.11])m.box(s*2.67,z,.119,.125,deck+.23,deck+.77,wood);
-    }
-    m.rect(s*2.67,0,.19,10.6,deck+.83,deck-.25);
+
     // Two side flights, stone cheeks and ivy on the triangular banks.
     m.frame(s*half,0,-s*PI/2,()=>{
-      steps(m,0,0,1.87,stairRun,0,deck,18);
+      gateFlight(m);
       for(const f of sides){
         const q=f*1.074,back=f*gateDepth,front=f*5.73;
         const a=[q,deck,0],b=[q,-.07,stairRun],c=[front,-.07,stairRun],d=[back,deck,0];
@@ -203,9 +281,9 @@ function baseGate(m){
         m.tri(d,c,[back,-.07,0],0x42502a,m.near?TEX.stone:0);
         m.tri(a,b,[q,-.07,0],ash);
         m.block([[q,0],[back,0],[front,stairRun],[q,stairRun]],deck+.36);
-        m.box(f*3.18,-.18,4.44,.36,deck,deck+.49,ash,m.near?TEX.stone:0,.9,.245);
-        m.box(f*3.18,-.18,4.47,.43,deck+.49,deck+.58,stone);
-        m.rect(f*3.18,-.18,4.44,.38,deck+.73);
+        m.box(f*3.03,-.18,4.086,.274,deck-.046,deck+.49,ash,m.near?TEX.stone:0,.9,.245);
+        m.box(f*3.013,-.18,4.095,.43,deck+.49,deck+.58,stone);
+        m.rect(f*3.03,-.18,4.14,.38,deck+.73);
         if(!m.near)continue;
         m.beam([q,deck+.11,0],[q,.16,stairRun+.04],.213,stone);
         m.box(q,stairRun,.269,.29,-.15,.24,stone);
@@ -218,21 +296,21 @@ function baseGate(m){
   }
   m.face([-A,deck,gateDepth],[A,deck,gateDepth],[A,deck,-gateDepth],[-A,deck,-gateDepth],stone);
   for(const s of sides){
-    m.box(0,s*5.28,5.2,.39,deck,deck+.29,stone);
+    m.box(0,s*5.28,5.242,.316,deck-.026,deck+.29,stone);
     m.box(0,s*5.28,5.32,.47,deck+.29,deck+.37,ash);
+    m.rect(0,s*5.28,5.23,.411,deck+.706,deck-.1);
   }
-  if(!m.near)return;
-  for(let i=0;i<20;i++)m.box(0,(i-9.5)*.42,5.28,.392,deck,deck+.09,i%3===0?0x73614e:0x816b55);
+  gateFloor(m,R,Y+R-.13);
 }
 function smallDoor(m,x){
   m.frame(x,0,x>0?-PI/2:PI/2,()=>{
     for(const s of sides){
       m.box(s*.96,0,.164,1.84,deck,6.31,lime);
       m.rect(s*.96,0,.21,1.96,6.34);
-      for(const f of sides)m.box(s*.956,f*.85,.21,.23,deck,6.44,chestnut);
+      for(const f of sides)m.box(s*.956,f*.85,.266,.241,deck-.061,6.44,chestnut);
       if(m.near){
-        m.box(s*.953,0,.206,1.7,deck+.77,deck+.87,chestnut);
-        m.box(s*.953,0,.216,1.7,deck+.1,deck+.21,wood);
+        m.box(s*.953,0,.211,1.449,deck+.77,deck+.87,chestnut);
+        m.box(s*.953,0,.214,1.449,deck+.1,deck+.21,wood);
         m.box(s*.824,-.21,.089,.89,deck+.08,6.15,chestnut);
         for(const y of [4.39,5.6])m.box(s*.761,-.21,.06,.86,y,y+.08,wood);
         m.disc(s*.737,-.523,.065,4.84,5,0x99784c,5);
@@ -245,16 +323,16 @@ function smallDoor(m,x){
 function pavilionColumn(m,x,z){
   m.rect(x,z,.57,.57,7.89);
   if(!m.near){m.box(x,z,.39,.39,deck,8.19,chestnut);return;}
-  m.box(x,z,.686,.686,deck,deck+.152,ash);
+  m.box(x,z,.686,.686,deck-.051,deck+.152,ash);
   m.ring(x,z,.341,.341,deck+.152,.292,.292,deck+.662,stone,8);
   m.ring(x,z,.26,.26,deck+.66,.207,.207,7.727,vermilion,10,null);
   m.box(x,z,.58,.58,7.55,7.74,wood);
   for(let i=0;i<3;i++){
     const y=7.73+i*.21,q=.69+i*.305;
     m.box(x,z,q,.452,y,y+.176,i===1?green:chestnut);
-    m.box(x,z,.399,q+.074,y+.024,y+.2,green);
+    m.box(x,z,.408,q+.143,y+.024,y+.2,green);
     for(const f of sides){
-      m.box(x,z+f*(q*.5+.077),.281,.174,y+.028,y+.22,chestnut);
+      m.box(x,z+f*(q*.5+.149),.248,.185,y+.065,y+.249,chestnut);
       m.box(x+f*q*.5,z,.125,.322,y+.063,y+.222,0x667356);
     }
   }
@@ -262,10 +340,10 @@ function pavilionColumn(m,x,z){
 function tie(m,length){
   for(const h of [7.53,7.828]){
     m.box(0,0,length,.347,h,h+.281,green);
-    if(m.near)for(const s of sides)panel(m,0,s*.202,length,h,.27,'beam');
+    if(m.near)for(const s of sides)panel(m,0,s*.265,length,h,.27,'beam');
   }
   if(!m.near)return;
-  m.box(0,0,length,.39,8.142,8.423,wood);
+  m.box(0,0,length,.328,8.142,8.423,wood);
   const n=Math.round(length/1.31);
   for(let i=0;i<n;i++){
     const x=length*((i+.5)/n-.5);
@@ -287,7 +365,7 @@ function yonbok(m){
       const a=ring(i,...profile[j-1]),b=ring(i+1,...profile[j-1]),c=ring(i+1,...profile[j]),d=ring(i,...profile[j]);
       m.face(a,b,c,d,tint(bronze,(j===1?.58:1)+.08*sin(i*15)));
     }
-    m.rect(0,0,1.58,1.58,7.49);
+    m.block(Array.from({length:12},(_,i)=>[.95*cos(i*TAU/12),.95*sin(i*TAU/12)]),7.49,deck+.168);
     if(!m.near)return;
     m.disc(0,0,.722,Y+.06,Y+.106,0x251f17,N);
     const bands=[[.31,.91],[.42,.893],[1.29,.844],[1.36,.842],[1.43,.84],[1.5,.827],[1.57,.823],[2.23,.739],[2.37,.68],[2.535,.562]];
@@ -350,7 +428,7 @@ export function namdae(m){
     }
     m.box(0,4.562,2.92,.155,7.383,8.321,wood);
     panel(m,0,4.656,2.859,7.44,.833,'plaque');
-    for(const x of [-6.94,-2.699,2.699,6.94])m.box(x,0,.24,8.53,7.96,8.37,green);
+    for(const x of [-6.94,-2.699,2.699,6.94])m.box(x,0,.205,8.575,7.975,8.365,green);
   }else m.box(0,0,14.85,9.3,8.1,8.981,wood);
   paljak(m,20.32,13.42,8.934,2.812);
   yonbok(m);
