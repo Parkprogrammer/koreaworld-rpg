@@ -24,6 +24,9 @@ for site in HERITAGE:
 # Square perimeter, reviewing terrace, two museums and Kwaksan's signal tower.
 EXCLUDE.update(('w119268977','w594258033','w594289526','r2637289','r6150373','w1571869391',
                 'w594260893','w594260895','w594323369','w594323370'))
+# The supplementary outline extends 8.5 m into the six lanes of Ponghwa
+# Street (w776601926). Keep the mapped 16-storey w362489724 behind it.
+EXCLUDE.add('bdf8e511-5917-47df-87f2-751ecf1d2b36')
 INDUSTRY = re.compile('industrial|warehouse|factory|manufactur|barn|greenhouse|shed|창고|공장')
 CIVIC = re.compile('school|university|college|hospital|civic|government|public|religious|church|temple|cultural|학교|병원|대학|학원|도서관|극장|문화회관')
 BUSINESS = re.compile('commercial|retail|office|hotel|supermarket|kiosk|service|train_station|호텔|백화점|상점|시장')
