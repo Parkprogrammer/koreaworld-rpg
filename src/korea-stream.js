@@ -1185,6 +1185,7 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulO
         else if (!shoreB[q] && heights[q] > maxLy + 2.6) heights[q] = maxLy + 2.6 + (heights[q] - maxLy - 2.6) * .35;
       }
     }
+    await brk();
     const bltM = new Uint8Array(n * n);
     // Reclaim coastal sea/tidal land under buildings (+25m) and non-bridge Juso roads (+30m) without erasing inland MVT lakes.
     for (const sk of sks) if (sk) for (const b of sk.blds) {
@@ -1232,10 +1233,12 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulO
         }
       }
     }
+    await brk();
     // [BLDG-B] stall lines off roads (clearLaneStalls above): official and OSM roads of class 1..6, not bridges
     { const L = []; for (const rs of rSlots) if (rs) for (const r of rs) if (!(r.flags & RFLAG_BRIDGE) && r.c >= 1) L.push([r.pts, r.w]);
       for (const m of mvts) for (const r of m.r) if (!(r.fl & RFLAG_BRIDGE) && r.c >= 1 && r.c <= 6) L.push([r.pts, r.w]);
       clearLaneStalls(cover, n, cell, x0, z0, L); }
+    await brk();
     // Offline WorldCover river cells also clear for roads and buildings stored in the 12 neighbouring 500 m slots (a road can cross into this tile from them).
     if (lcRiv.some(v => v)) {
       const ring = []; for (let b = -1; b <= 2; b++) for (let a = -1; a <= 2; a++) if (a < 0 || a > 1 || b < 0 || b > 1) ring.push([tx * 2 + a, tz * 2 + b]);
@@ -1257,17 +1260,23 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulO
         for (let jj = Mx(0, Mf((b.z0 - 6 - z0) / cell)); jj <= Mn(n - 1, Mc((b.z1 + 6 - z0) / cell)); jj++) for (let ii = Mx(0, Mf((b.x0 - 6 - x0) / cell)); ii <= Mn(n - 1, Mc((b.x1 + 6 - x0) / cell)); ii++) { const q = jj * n + ii; if (lcRiv[q]) dry(q); }
       }
     }
+    await brk();
     smoothRiver(n, cover, heights, inlandW, lakeYG, bltM);
+    await brk();
     // roads from the 12 neighbouring 500 m slots too (a road there can reach this tile's halo), so both tiles of a seam carve the same cells
     let anyRiv = false; for (let q = 0; q < n * n && !anyRiv; q++) anyRiv = cover[q] === 3 && !!inlandW[q] && lakeYG[q] < -1e8;
     if (anyRiv) {
       const ring = []; for (let b = -1; b <= 2; b++) for (let a = -1; a <= 2; a++) if (a < 0 || a > 1 || b < 0 || b > 1) ring.push(readRoadSlot(tx * 2 + a, tz * 2 + b));
       const rw = []; for (const rs of [...rSlots, ...await Promise.all(ring)]) if (rs) for (const r of rs) if (!(r.flags & RFLAG_BRIDGE)) for (let k = 0; k + 3 < r.pts.length; k += 2) rw.push([r.pts[k], r.pts[k + 1], r.pts[k + 2], r.pts[k + 3], r.w * .5]);
       carveStreams(n, cell, x0, z0, cover, heights, hPre, inlandW, lakeYG, rw);
+      await brk();
     }
     shoreSand(n, cover, heights, inlandW, lakeYG, bltM, lcW);
+    await brk();
     folkGround(n, cell, x0, z0, cover, heroEx());
+    await brk();
     folkYards(n, cell, x0, z0, cover, heroEx());
+    await brk();
     // Build clipped flat polygonal reflective lake water mesh for this 1km terrain tile (1 Draw Call)
     const tx0 = tx * TERRAIN_TILE_SIZE, tz0 = tz * TERRAIN_TILE_SIZE, tx1 = tx0 + TERRAIN_TILE_SIZE, tz1 = tz0 + TERRAIN_TILE_SIZE;
     const lPos = [], lIdx = [];
@@ -1281,6 +1290,7 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulO
         triangulateLakePoly(w.o, w.h, ly, clip, lPos, lIdx);
       }
     }
+    await brk();
     if (north?.terrainAt(tx, tz)) throw new DOMException('Region changed', 'AbortError');
     if (lPos.length) {
       let bx0 = 1e9, by0 = 1e9, bz0 = 1e9, bx1 = -1e9, by1 = -1e9, bz1 = -1e9;
@@ -1303,6 +1313,7 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulO
         }
       }
     }
+    await brk();
     terracePads(tx, tz, heights, cover, noDem, atlas?.cfg?.pads || []);
     return encodeTerrainTile({ tx, tz, cell, n, halo, heights, cover });
   }
