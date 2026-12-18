@@ -1045,10 +1045,14 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulO
     const nL = lakes.length, par = Array.from({ length: nL }, (_, i) => i);
     const find = i => (par[i] === i ? i : (par[i] = find(par[i])));
     const unite = (a, b) => { a = find(a); b = find(b); if (a !== b) par[b] = a; };
-    const sampleW = (w, ds, fb) => {
+    // async: a big lake (Bomun, Andong) tests every cell of its box against long outlines, so rows break every 8 ms like the rest (same samples, same order)
+    const sampleW = async (w, ds, fb) => {
       const gx0 = Mx(w.x0, x0), gx1 = Mn(w.x1, x1), gz0 = Mx(w.z0, z0), gz1 = Mn(w.z1, z1);
-      if (gx1 >= gx0 && gz1 >= gz0) {
-        scan(w, (q, wx, wz) => { if (hitP(w.o, wx, wz) && !hitP(w.h, wx, wz)) ds.push(heights[q]); });
+      if (gx1 >= gx0 && gz1 >= gz0 && ovl(w, x0, z0, x1, z1)) {
+        for (let j = Mx(0, Mc((w.z0 - z0) / cell)), j1 = Mn(n - 1, Mf((w.z1 - z0) / cell)); j <= j1; j++) {
+          await brk();
+          for (let i = Mx(0, Mc((w.x0 - x0) / cell)), i1 = Mn(n - 1, Mf((w.x1 - x0) / cell)); i <= i1; i++) { const wx = x0 + i * cell, wz = z0 + j * cell; if (hitP(w.o, wx, wz) && !hitP(w.h, wx, wz)) ds.push(heights[j * n + i]); }
+        }
       }
       for (const or of w.o) {
         const sx = (or.x1 - or.x0) / 8, sz = (or.z1 - or.z0) / 8;
@@ -1068,7 +1072,7 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulO
       }
     };
     const rawY = new Float32Array(nL);
-    for (let i = 0; i < nL; i++) { const ds = [], fb = []; sampleW(lakes[i], ds, fb); rawY[i] = computeLakeLevel(ds.length ? ds : fb); }
+    for (let i = 0; i < nL; i++) { await brk(); const ds = [], fb = []; await sampleW(lakes[i], ds, fb); rawY[i] = computeLakeLevel(ds.length ? ds : fb); }
     const polyNear = (a, b) => {
       for (const oa of a.o) for (const ob of b.o) {
         if (!ovl(oa, ob.x0, ob.z0, ob.x1, ob.z1, 10)) continue;
@@ -1087,6 +1091,7 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulO
       if (id) { if (idFirst.has(id)) unite(idFirst.get(id), i); else idFirst.set(id, i); }
     }
     for (let i = 0; i < nL; i++) for (let j = i + 1; j < nL; j++) {
+      if (j === i + 1) await brk();
       if (find(i) === find(j) || Ma(rawY[i] - rawY[j]) > 9.5) continue;
       if (ovl(lakes[i], lakes[j].x0, lakes[j].z0, lakes[j].x1, lakes[j].z1, 10) && (polyNear(lakes[i], lakes[j]) || polyNear(lakes[j], lakes[i]))) unite(i, j);
     }
@@ -1094,11 +1099,12 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulO
     for (let i = 0; i < nL; i++) { const r = find(i); (groups.get(r) || groups.set(r, []).get(r)).push(lakes[i]); }
     const lakeLvl = new Map();
     for (const ws of groups.values()) {
+      await brk();
       let ly;
       for (const w of ws) if (w.id && lakeYC.has(w.id)) { ly = lruG(lakeYC, w.id); break; }
       if (ly === undefined) {
         const ds = [], fb = [];
-        for (const w of ws) sampleW(w, ds, fb);
+        for (const w of ws) await sampleW(w, ds, fb);
         ly = computeLakeLevel(ds.length ? ds : fb);
       }
       for (const w of ws) { lakeLvl.set(w, ly); if (w.id) lruS(lakeYC, w.id, ly, 512); }
@@ -1113,11 +1119,12 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulO
     if (!mvts.length) sgApply(); // no map tiles (offline, blocked): satellite ground still applies
     for (const m of mvts) {
       await brk();
-      for (const z of m.z) { const cv = ZK_COV[z.zk] || 0; if (z.zk === 11) { /* residential land use keeps WorldCover gardens, fields and woods */ scan(z, (q, wx, wz) => { if (cover[q] !== 3 && !hasL[q] && pip(wx, wz, z.pts)) cover[q] = cv; }); continue; } scan(z, (q, wx, wz) => { if (cover[q] !== 3 && pip(wx, wz, z.pts)) cover[q] = cv; }); }
+      for (const z of m.z) { await brk(); const cv = ZK_COV[z.zk] || 0; if (z.zk === 11) { /* residential land use keeps WorldCover gardens, fields and woods */ scan(z, (q, wx, wz) => { if (cover[q] !== 3 && !hasL[q] && pip(wx, wz, z.pts)) cover[q] = cv; }); continue; } scan(z, (q, wx, wz) => { if (cover[q] !== 3 && pip(wx, wz, z.pts)) cover[q] = cv; }); }
       // Satellite ground classes win over the map's school, pitch, parking and plaza zones; built-up green only greens plain urban ground
       sgApply();
       for (const b of m.b) stamp(b.cx, b.cz, 1, 0, 1);
       for (const w of m.w) {
+        await brk();
         const ly = lakeLvl.get(w);
         if (ly !== undefined) {
           const inL = (px, pz) => hitP(w.o, px, pz) && !hitP(w.h, px, pz);
@@ -1161,7 +1168,7 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulO
     }
     await brk();
     // Tidal flats (OSM wetland=tidalflat) lie seaward of the coastline, so they replace open sea water after the water pass.
-    for (const m of mvts) for (const z of m.z) if (z.zk === 9) scan(z, (q, wx, wz) => { if (cover[q] === 3 && !inlandW[q] && pip(wx, wz, z.pts)) { cover[q] = 9; heights[q] = .35; } });
+    for (const m of mvts) for (const z of m.z) if (z.zk === 9) { await brk(); scan(z, (q, wx, wz) => { if (cover[q] === 3 && !inlandW[q] && pip(wx, wz, z.pts)) { cover[q] = 9; heights[q] = .35; } }); }
     // Building bump cut (see bumpD above), now on the final cover, scaled by the built share of the 7 x 7 cells around: a large OSM park, wood
     // or field (Daegu Dalseong) keeps its hill and its edge tapers, while a pocket park inside a cut block follows the ground down (a one-cell
     // 13 m spike in Mokpo old town otherwise). Water cells are never cut.
