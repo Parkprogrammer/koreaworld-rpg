@@ -1,4 +1,5 @@
 import { sin, cos, PI, TAU, TEX, tint, mix } from './model-kit.mjs';
+import { nameboard, pictures } from './stations.mjs';
 const cream=0xeee8d9, trim=0xf9f4df, shadow=0x797368, stone=0xc6bfac, ochre=0xd7b789;
 const signs=[-1,1];
 
@@ -81,16 +82,58 @@ export function station(m) {
   m.box(15,0,1,11,0,12,0x76919c,TEX.glass,2,4);
   m.box(15.9,0,1.4,9,-1,4,0x414443);
   m.box(16.7,0,4,10,4,4.6,trim);
-  m.face([18.55,15,3.1],[18.55,15,-3.1],[18.55,17.2,-3.1],[18.55,17.2,3.1],0xffffff,TEX.station);
-  m.ring(0,0,10.6,10.6,23,10.2,10.2,27,0xd7b98f,8,cream,PI/8);
-  m.ring(0,0,8.5,8.5,27,8.5,8.5,36,cream,8,cream,PI/8);
-  for(let i=0;i<8;i++)m.frame(0,0,i*PI/4,()=>{
-    m.face([7.89,28,2.87],[7.89,28,-2.87],[7.89,34,-2.87],[7.89,34,2.87],0xffffff,i%2?TEX.glass:TEX.clock);
-    m.box(7.91,3.12,.66,.72,27.2,35.8,trim);
+  m.frame(0,0,-PI/2,()=>{
+    nameboard(m,18.57,6.1,15,2.17);
+    // A blue glass fan above the clock hall doors, with an arched transom.
+    if(m.near) {
+      for(let i=0;i<17;i++){
+        const a=i*PI/16,b=(i+1)*PI/16;
+        const at=t=>[5.91*cos(t),7.5+5.91*sin(t),15.85];
+        if(i<16)m.tri([0,7.5,15.85],at(a),at(b),i%2?0x557984:0x486b76);
+        m.beam([0,7.5,15.97],at(a),.092,0x36474d);
+        if(i<16)m.beam(at(a),at(b),.17,cream);
+      }
+      m.box(0,15.75,11.7,.14,4.4,7.5,0x456879);
+      for(let i=-6;i<=6;i++)m.box(i*.94,15.92,.1,.12,4.5,7.6,0xafb3ac);
+      for(const y of [5.6,7.45])m.box(0,15.91,11.7,.12,y,y+.14,cream);
+      for(let i=-3;i<=3;i++){
+        m.box(i*1.32,16.65,1.29,.16,.1,3.96,0xb5b3a1);
+        m.box(i*1.32,16.78,1.06,.15,.38,3.5,0x4d6163);
+        m.box(i*1.32,16.89,1.09,.06,2.66,2.8,trim);
+        m.box(i*1.32+.43,16.88,.06,.08,1,1.61,0xf1d49f);
+      }
+      m.rect(0,15.45,9.4,2.85,4);
+      for(const s of signs)for(let i=0;i<9;i++){
+        const x=s*(17+i*4);
+        for(let j=-2;j<=2;j++)m.box(x+j*.235,16.95,.092,.14,.71,11.96,0xcbb695);
+        for(const y of [1,11.55,12.91])m.box(x,16.3,1.85,1.85,y,y+.18,trim);
+        m.rect(x,16.3,1.4,1.4,12.9);
+      }
+      for(const s of signs)for(let i=0;i<2;i++)m.box(s*(7+i*8.2),18.48,.57,.27,7,10.37,0xa89060);
+    }
+    m.box(0,9.2,8.9,6.1,23.3,28.86,cream);
+    pictures(m,12.48,23.76,4.86);
+    for(const s of signs) {
+      m.box(s*4.52,12,.25,.76,23.35,29.1,stone);
+      m.disc(s*4.52,12,.25,29.12,29.5,0x99815a,8);
+    }
+    m.box(0,11.3,9.8,3.2,28.96,29.28,trim);
   });
-  m.ring(0,0,10,10,35,7,7,36.5,0xaaa69c,8,cream,PI/8);
-  m.ring(0,0,7,7,36.5,1.5,1.5,38.5,0x675d50,8);
-  m.disc(0,0,.37,38,41,0x9d7141);
+  m.ring(0,0,10.6,10.6,23,10.2,10.2,28.9,0xd7b98f,8,cream,PI/8);
+  m.ring(0,0,8.5,8.5,28.86,8.5,8.5,36.8,cream,8,cream,PI/8);
+  for(let i=0;i<8;i++)m.frame(0,0,i*PI/4,()=>{
+    m.face([7.91,30.15,2.85],[7.91,30.15,-2.85],[7.91,35.85,-2.85],[7.91,35.85,2.85],0xffffff,i%2?TEX.glass:TEX.clock);
+    m.box(7.91,3.12,.66,.72,29.12,36.8,trim);
+    m.box(8.1,0,.72,6.69,29.25,29.87,0xcba061);
+    m.box(8.1,0,.66,6.69,36,36.56,trim);
+    m.box(8.45,0,1,7,36.73,37,0x8c8173);
+    if(i%2) for(const v of [-1,0,1])m.box(7.98,1.41*v,.14,.16,29.84,35.96,cream);
+    m.disc(8.7,3.5,.18,36.88,37.92,0x8e7965,7);
+  });
+  m.ring(0,0,9.8,9.8,36.86,7,7,37.7,0x969284,8,cream,PI/8);
+  m.ring(0,0,7,7,37.7,1.5,1.5,39.6,0x675d50,8);
+  m.disc(0,0,.37,39.5,40.65,0x9d7141);
+  m.disc(0,0,.21,40.5,41.8,0x63584a);
 }
 
 function arena(m,rx,rz,h,petals) {

@@ -1594,6 +1594,9 @@ for (const [request,delay,angle] of [['askJoke',0,.06],['askQuiet',40,0],['askCh
     camera.updateMatrixWorld();
     npc.update(1/30,st.pos,env.tod,'clear');
   };
+  // This checks the invitation, not passing traffic: far crowd walkers
+  // (random) coming the other way made the pair step apart and restart.
+  globalThis.__koopNoAmbient=true;
   const actor=meet();
   let steps=0;
   for (;steps<200 && !book[uuid].bond.walked;steps++) {
@@ -1603,6 +1606,7 @@ for (const [request,delay,angle] of [['askJoke',0,.06],['askQuiet',40,0],['askCh
     assert.ok(!actor.bkT,'the pair leaves shoulder room');
     assert.equal(coll.kindAt(actor.x,actor.z),2,'stay on this pavement');
   }
+  globalThis.__koopNoAmbient=false;
   const saved=savedBook[uuid].bond;
   assert.equal(saved.walk.kind,request,'small talk did not lose the invitation');
   if (delay<200) {

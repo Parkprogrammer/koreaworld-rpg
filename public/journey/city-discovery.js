@@ -546,11 +546,11 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 100%}
   function jgDraw(now) {
     const r = jegi.round, site = jgSite;
     let html = '';
-    if (r) html = `<b>🪶 제기차기 ${r.n}번</b><div class="lane"><b></b><i data-k="${r.n}" style="animation-duration:${r.P}s">🪶</i></div><div><small>제기가 아래 칸에 닿을 때 Space</small></div>`;
+    if (r) html = `<b>🪶 제기차기 ${r.n}번</b><div class="lane"><b></b><i data-k="${r.n}" style="animation-duration:${r.P}s">🪶</i></div><div><small class="uc-kb">제기가 아래 칸에 닿을 때 Space</small><button class="uc-tc" type="button" data-jegi="1">아래 칸에 닿을 때 차기</button></div>`;
     else if (jgMsg && now < jgMsgT) html = jgMsg;
     else if (site) {
       const b = jegi.best(site.city);
-      html = `<b>🪶 제기차기</b>` + (b ? ` <small>이곳 최고 ${b}번</small>` : '') + `<div><small>서서 Shift+Space 로 시작</small></div><button type="button" data-jegi="1">🪶 시작</button>`;
+      html = `<b>🪶 제기차기</b>` + (b ? ` <small>이곳 최고 ${b}번</small>` : '') + `<div><small class="uc-kb">서서 Shift+Space 로 시작</small><small class="uc-tc">멈춘 뒤 시작을 누르세요</small></div><button type="button" data-jegi="1">🪶 시작</button>`;
     }
     if (html !== jgSig) { jgSig = html; jgBox.innerHTML = html; }
     jgBox.classList[html ? 'add' : 'remove']('on');
@@ -3454,7 +3454,8 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 100%}
 #city-quiz button:focus-visible{outline:2px solid #ffd36b;outline-offset:2px}
 body.ui-z #city-quiz{scale:var(--uiz);transform-origin:100% 50%}
 @media (prefers-reduced-motion:reduce){#city-quiz{transition:none}}
-body.photo-mode #city-quiz{display:none}
+body:is(.photo-mode,.ui-modal,.ui-quiet) #city-quiz,
+body:has(#ui-nearby[open],#journey-yut-board.on,#ui-menu.open,#ui-place[open]) #city-quiz{visibility:hidden!important;pointer-events:none}
 body.mb-touch #city-quiz{right:calc(64px + var(--mb-r,0px));width:min(240px,60vw);top:calc(92px + var(--mb-t,0px));transform:translateX(8px);font-size:12px}body.mb-touch #city-quiz.on{transform:none}
 body.mb-touch #city-quiz .qz-h{display:none}`;
   D.head.appendChild(qcss);
@@ -3463,7 +3464,10 @@ body.mb-touch #city-quiz .qz-h{display:none}`;
   qel.setAttribute('role', 'region'); qel.setAttribute?.('aria-label', '도시 퀴즈'); qel.setAttribute?.('aria-live', 'polite');
   D.body.appendChild(qel);
   let quiz = null, qT = 0;
+  const quizCovered = () => D.body?.matches?.('.ui-modal,.photo-mode,.ui-quiet') ||
+    D.querySelector?.('#ui-nearby[open],#journey-yut-board.on,#ui-menu.open,#ui-place[open]');
   const qkd = e => {
+    if (quizCovered()) return;
     if (!quiz || quiz.done || e.shiftKey || e.altKey || e.metaKey || e.ctrlKey) return;
     const i = e.code === GUIDE_KEYS.quizSkip.code ? -1 : quizPick(e.code, QUIZ_N);
     if (i == null || i >= quiz.opts.length) return;
@@ -3499,14 +3503,23 @@ body.mb-touch #city-quiz .qz-h{display:none}`;
     };
     qel.classList.add('on');
     globalThis.addEventListener?.('keydown', qkd, true);
-    qT = setTimeout(() => answer(-1), 15000);
+    // Do not time out behind the menu or a board. Give the player time to resume.
+    const expire = () => {
+      if (D.hidden || quizCovered()) qT = setTimeout(expire, 5000);
+      else answer(-1);
+    };
+    qT = setTimeout(expire, 15000);
     return q;
   }
   function queueQuiz(c) {
     if (quiz || !qlog.due(c.id) || !qz.kinds(c).length) return;
     // 알림을 줄였으면 묻지 않음(물은 것으로 치지 않아 나중에 다시 물을 수 있음)
     if (toastLevel !== 'all') return;
-    const tryOpen = n => { if (toastLevel !== 'all' || quiz || !qlog.due(c.id) || core.current?.id !== c.id) return; if (D.getElementById?.('god-vg') && n < 6) return setTimeout(() => tryOpen(n + 1), 5000); openQuiz(c); };
+    const tryOpen = n => {
+      if (toastLevel !== 'all' || quiz || !qlog.due(c.id) || core.current?.id !== c.id) return;
+      if (quizCovered() || D.getElementById?.('god-vg') && n < 6) return setTimeout(() => tryOpen(n + 1), 5000);
+      openQuiz(c);
+    };
     setTimeout(() => tryOpen(0), 5600);
   }
   // 퀘스트 창 '전국 도시' 탭: 퀴즈 기록 카드, 꺼 두었으면 '다시 켜기'
@@ -3700,7 +3713,18 @@ body.photo-mode #view-hint{display:none}`;
   }
   function checkPost(x, z) {
     const pl = postPlace(x, z), k = pl?.id || null;
-    if (k && k !== postKey && !postSeen.has(k)) { postSeen.add(k); setTimeout(() => toast?.(`📮 ${pl.place}: Shift+P 엽서 저장`), 2600); }
+    const touch = D.body?.classList?.contains?.('mb-touch');
+    if (touch && k !== postKey) {
+      let offer = D.getElementById?.('journey-post');
+      if (!offer && k) {
+        offer = D.createElement('div'); offer.id = 'journey-post';
+        offer.innerHTML = '<button type="button">엽서 저장</button>';
+        offer.onclick = () => makePostcard();
+        D.body.appendChild(offer);
+      }
+      offer?.classList?.toggle('on', !!k);
+    }
+    if (!touch && k && k !== postKey && !postSeen.has(k)) { postSeen.add(k); setTimeout(() => toast?.(`📮 ${pl.place}: Shift+P 엽서 저장`), 2600); }
     postKey = k;
     if (!!pl !== postOn) { postOn = !!pl; globalThis[postOn ? 'addEventListener' : 'removeEventListener']?.('keydown', postKd, true); }
     return pl;

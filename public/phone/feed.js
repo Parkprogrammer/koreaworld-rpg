@@ -9,6 +9,9 @@ const hs = s => { let h = 2166136261; s = String(s); for (let i = 0; i < s.lengt
 const L = s => globalThis.window?.__i18n?.tr?.(s) ?? s;
 const fill = (s, v) => String(L(s)).replace(/\{(\w+)\}/g, (_, k) => v[k] != null && v[k] !== '' ? L(String(v[k])) : ''); // 영어 모드: 이름, 장소도 로마자로
 const day = () => new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10);
+// 받침에 맞춘 조사 (vignette.js와 같은 규칙): 한국어 화면에서 {f}가, {v}를 처럼 쓴 자리를 이름 끝 글자에 맞춘다
+const JO = { '를': ['를', '을'], '을': ['를', '을'], '가': ['가', '이'], '이': ['가', '이'], '와': ['와', '과'], '과': ['와', '과'], '는': ['는', '은'], '은': ['는', '은'] };
+const jo = (s, v) => globalThis.window?.__i18n?.on ? s : String(s).replace(/\{(\w+)\}(를|을|가|이|와|과|는|은)?/g, (m, k, j) => { if (!j || v[k] == null) return m; const x = String(v[k]), q = x.charCodeAt(x.length - 1) - 0xAC00; return '{' + k + '}' + JO[j][q >= 0 && q < 11172 && q % 28 ? 1 : 0]; });
 const KEY = 'seoulworld-rpg.feed.v1', SLOT = 6e5;
 const NEED = new Set(['lonely', 'st_work', 'st_money', 'st_family', 'st_health', 'st_study', 'busy', 'low']);
 // 설, 추석 PARCEL_EVE[0]일 앞부터 PARCEL_EVE[1]일 앞까지(택배가 몰려 늦는 때, 국토교통부 명절 택배 특별관리기간 앞쪽; freight.js PARCEL_PEAK.from과 같은 18일)
@@ -157,6 +160,20 @@ export async function create(G) {
       if (!pool?.length) continue;
       out.push({ id: 'b' + u + day(), c, sit, at: now - 3e5 - hs(u + day()) % 72e5, t: fill(pick(pool, u + day()), vars(c)), was: 2 });
     }
+    // 5) 마음의 파문(public/god/ripple.js): 오늘 소원을 들어준 사람 곁으로 기분이 번진 사람이 올리는 글 (모형 추정, 최대 3개)
+    for (const [u, v] of Object.entries(god().rp || {}).filter(([, v]) => v?.[0] === day()).slice(-3)) {
+      // 식구와 추정 옆집 사람은 거리 시민 목록에 없을 때가 많아 저장한 이름, 나이, 성별로 글쓴이를 세운다 (깃들기 단추 없음)
+      const real = npc.who?.(u), c = real?.anchors ? real : v[6] && v[8] ? { uuid: u, displayName: v[6], age: v[8], sex: v[9], anchors: { home: { lat: v[4], lon: v[5] } } } : null; if (!c) continue;
+      const from = npc.who?.(v[1])?.displayName || '', pool = J.rp?.[v[3] === 2 ? 'd2' : v[2]];
+      if (!pool?.length || !from) continue;
+      const en = globalThis.window?.__i18n?.on, nm = x => (en || v[2] === 'nd' || String(x).length !== 3 ? x : String(x).slice(1)), tpl = pick(pool, 'rp' + u + day());
+      out.push({ id: 'r' + u + day(), c, ps: c !== real, sit: c === real ? sitOf(c) : 'good', at: now - 6e4 - hs(u) % 36e5, t: fill(jo(tpl, { f: nm(from), v: nm(v[7] || from) }), { ...vars(c), f: nm(from), v: nm(v[7] || from) }), was: 3 });
+    }
+    // 6) 목격담(public/god/sighting.js): 오늘 당신이 낮게 나는 것을 올려다본 시민의 글 (최대 2개)
+    for (const [u, v] of Object.entries(god().sg || {}).filter(([, v]) => v?.[0] === day()).slice(-2)) {
+      const c = npc.who?.(u), pool = J.sg?.[v[3] ? 'ph' : 'n']; if (!c?.anchors || !pool?.length) continue;
+      out.push({ id: 'g' + u + day(), c, sit: sitOf(c), at: now - 3e4 - hs('g' + u) % 18e5, t: fill(pick(pool, 'sg' + u + day()), { ...vars(c), p: v[1] || v[2] || '' }), tag: v[1] || '' });
+    }
     const seen = new Set();
     return out.filter(p => !seen.has(p.id) && seen.add(p.id)).sort((a, b) => b.at - a.at);
   }
@@ -190,12 +207,12 @@ export async function create(G) {
         const myC = J.c[p.sit] || J.c.x || [''], rep = J.r[need ? 'need' : 'x'] || [''];
         return `<div class=fd><div class=fd-h><button class=fd-au data-k=${A(() => X.profile(c.uuid))}><i>${X.face(c)}</i><b translate="no">${esc(L(c.displayName))}</b></button>`
           + `<small>${esc(tm)}</small></div>`
-          + (p.was ? `<div class=fd-was>${esc(L(p.was === 2 ? J.ui.since : J.ui.was))}</div>` : tag ? `<div class=fd-tag translate="no">📍 ${esc(L(tag))}</div>` : '')
+          + (p.was ? `<div class=fd-was>${esc(L(p.was === 3 ? J.ui.rip : p.was === 2 ? J.ui.since : J.ui.was))}</div>` : tag ? `<div class=fd-tag translate="no">📍 ${esc(L(tag))}</div>` : '')
           + `<p translate="no"${need ? ` class=fd-tap data-k=${A(() => { yo.has(p.id) ? yo.delete(p.id) : yo.add(p.id); ui.refresh(); })}` : ''}>${esc(p.t)}</p>`
           + (need && yo.has(p.id) && PY?.why ? ((y) => y.length ? `<div class=fd-why><span>${esc(L(J.ui.why))}</span> <span translate="no">${esc(y.map(L).join(', '))}</span></div>` : '')(PY.why(c)) : '')
           + `<div class=fd-a><button data-k=${A(() => { lk ? delete sv.l[p.id] : (sv.l[p.id] = 1); save(); ui.refresh(); })}>${lk ? '❤️' : '🤍'}${likes ? ' ' + likes : ''}</button>`
           + `<button${cm ? ' disabled' : ''} data-k=${A(() => warm(p, ui))}>💬 ${esc(L(J.ui.warm))}${cm ? ' 1' : ''}</button>`
-          + `<button class=fd-p data-k=${A(() => possess(p, ui))}>👤 ${esc(L(J.ui.possess))}</button></div>`
+          + (p.ps ? '' : `<button class=fd-p data-k=${A(() => possess(p, ui))}>👤 ${esc(L(J.ui.possess))}</button>`) + '</div>'
           + (cm ? `<div class=fd-r><b>${esc(L(J.ui.me))}</b> <span translate="no">${esc(L(myC[hs('c' + p.id) % myC.length]))}</span><br><b translate="no">${esc(L(c.displayName))}</b> <span translate="no">${esc(L(rep[hs('r' + p.id) % rep.length]))}</span></div>` : '') + '</div>';
       }).join('');
       return h + note(L(J.ui.fic));

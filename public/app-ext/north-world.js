@@ -118,10 +118,75 @@ function inland(x0, z0, n, h, cover, wet) {
     bs: [x0+520, (lo+hi)/2, z0+520, Math.hypot(500, 500, (hi-lo)/2)] };
 }
 
-function terrainReader(fetchTile) {
-  const tile = cache(async k => field(await fetchTile('t', k)), 8);
+// The DEM cannot resolve individual terraces or temple courts. Apply the
+// documented absolute levels in order, on the same 10 m grid on both sides
+// of every seam. A rotated pad is feathered into the unmodified hillside.
+function siteGrades(sites) {
+  const cells=new Map();
+  for(const p of sites)for(const [x,z,w,d,y,f=0,a=0] of [...(p.pads||[]),...(p.clear||[])]){
+    const yaw=p.angle*Math.PI/180,r=yaw+a*Math.PI/180;
+    const cx=p.x+x*Math.cos(yaw)-z*Math.sin(yaw),cz=p.z+x*Math.sin(yaw)+z*Math.cos(yaw);
+    const c=Math.cos(r),s=Math.sin(r),bw=w/2,bd=d/2;
+    const rx=Math.abs(c)*bw+Math.abs(s)*bd+f,rz=Math.abs(s)*bw+Math.abs(c)*bd+f;
+    const pad={cx,cz,c,s,bw,bd,y,f,rx,rz};
+    for(let i=floor((cx-rx-20)/T);i<=floor((cx+rx+20)/T);i++)
+      for(let j=floor((cz-rz-20)/T);j<=floor((cz+rz+20)/T);j++){
+        const k=keyOf(i,j);
+        if(!cells.has(k))cells.set(k,[]);
+        cells.get(k).push(pad);
+      }
+  }
+  const blocked=(x,z,margin=1.25)=>{
+    const list=cells.get(keyOf(floor(x/T),floor(z/T)));
+    if(!list)return false;
+    for(const {cx,cz,c,s,bw,bd} of list) {
+      const dx=x-cx,dz=z-cz;
+      if(Math.abs(dx*c+dz*s)<=bw+margin && Math.abs(dz*c-dx*s)<=bd+margin)return true;
+    }
+    return false;
+  };
+  function grade(tx,tz,x0,z0,n,h,cover,wet){
+    const list=cells.get(keyOf(tx,tz));
+    if(!list)return;
+    for(const {cx,cz,c,s,bw,bd,y,f,rx,rz} of list) {
+      if(y==null)continue;
+      const i0=Math.max(0,Math.ceil((cx-rx-x0)/10)),i1=Math.min(n-1,floor((cx+rx-x0)/10));
+      const j0=Math.max(0,Math.ceil((cz-rz-z0)/10)),j1=Math.min(n-1,floor((cz+rz-z0)/10));
+      for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){
+        const dx=x0+10*i-cx,dz=z0+10*j-cz,k=j*n+i;
+        const dist=Math.hypot(Math.max(0,Math.abs(dx*c+dz*s)-bw),Math.max(0,Math.abs(dz*c-dx*s)-bd));
+        if(dist>=f)continue;
+        const t=dist/f;
+        if(dist===0){cover[k]=0;wet[k]=0;}
+        else if(cover[k]===3)continue;
+        h[k]=y+(h[k]-y)*t*t*(3-2*t);
+      }
+    }
+  }
+  // A hedge or a lamp inferred for a through road must not stand inside
+  // a pavilion, a flight of steps or a photo-documented open court.
+  function clearTrees(built) {
+    if(!cells.has(keyOf(built.tx>>1,built.tz>>1)))return;
+    for(const key of ['trees0Mats','trees1Mats']){
+      const a=built[key];
+      if(!a)continue;
+      let end=0;
+      for(let i=0;i<a.length;i+=16){
+        if(blocked(a[i+12],a[i+14],3.1))continue;
+        if(end!==i)a.copyWithin(end,i,i+16);
+        end+=16;
+      }
+      if(end!==a.length)built[key]=end?a.subarray(0,end):null;
+    }
+  }
+  const filterProps=items=>items?.filter(p=>!blocked(p.x,p.z));
+  return {grade,blocked,clearTrees,filterProps};
+}
+
+function terrainReader(tile, bank, grade) {
   return async function terrain(tx, tz) {
     const x0 = tx*T-20, z0 = tz*T-20, n = 105;
+    const quay = tx>=-109 && tx<=-108 && tz>=-162 && tz<=-161;
     const gx = floor(x0/M), gz = floor(z0/M);
     const sx = floor((x0+1040)/M)-gx, sz = floor((z0+1040)/M)-gz;
     const tiles = [];
@@ -150,14 +215,18 @@ function terrainReader(fetchTile) {
         }
       }
     }
-    return { heights, cover, lake: anyWet ? inland(x0, z0, n, heights, cover, wet) : null };
+    if (quay) for (let j=0,k=0;j<n;j++) for(let i=0;i<n;i++,k++)
+      bank.grade(x0+10*i,z0+10*j,heights,cover,wet,k);
+    grade(tx,tz,x0,z0,n,heights,cover,wet);
+    return { heights, cover, lake: anyWet || quay ? inland(x0, z0, n, heights, cover, wet) : null };
   };
 }
 
-export async function loadNorth({ toXZ, scene, loadScenery }) {
+export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadHeritage, land, ...overview }) {
   // These files ship in the site build, including when the older KR chunks have an R2 origin.
+  const controller = new AbortController(), { signal } = controller;
   const get = async name => {
-    const response = await fetch('north/' + name + '.bin');
+    const response = await fetch('north/' + name + '.bin', { signal });
     if (!response.ok) throw Error('North tile ' + response.status);
     return response;
   };
@@ -181,6 +250,11 @@ export async function loadNorth({ toXZ, scene, loadScenery }) {
     const [name, a, b] = ref;
     return inflate((await page(name)).slice(a, b).stream());
   };
+  const terrainField = cache(async k => {
+    const buf = await fetchTile('t', k);
+    return buf && field(buf);
+  }, 8);
+  const relief = scene && overview.horizon && land.createRelief({ scene, field: terrainField, surf, water, ...overview });
   const vectors = cache(async k => {
     const buf = await fetchTile(k[0], k.slice(2));
     if (!buf) return null;
@@ -194,8 +268,49 @@ export async function loadNorth({ toXZ, scene, loadScenery }) {
   };
   const regions = meta.cities.map(([sigungu, en, a, o]) => ({ ...at(a, o), sido: '북한', sigungu, en }));
   const sites = meta.sites.map(p => ({ ...p, ...at(p.lat, p.lon) }));
+  const bank = land.embankment(sites.find(p=>p.key==='square'));
+  const {grade,blocked,clearTrees,filterProps}=siteGrades(sites);
+  // Index only explicitly authored platforms and treads. The same four
+  // points drive both floor contact and collision, even after rotation.
+  const treads = new Map();
+  const cell=(x,z)=>floor(x/16)*65536+floor(z/16);
+  function registerTread(b,owner) {
+    const [x,z,a,c,,,d,e] = b.pts;
+    const w=Math.hypot(a-x,c-z),h=Math.hypot(d-x,e-z);
+    // Derive both axes from the long edge. Quantizing the short edge of a
+    // narrow 300 m deck to centimetres would displace its far end.
+    const ux=w>=h?(a-x)/w:(e-z)/h, uz=w>=h?(c-z)/w:(x-d)/h;
+    const t={owner,x,z,ux,uz,vx:-uz,vz:ux,w,h,top:b.top};
+    for(let i=floor(b.x0/16);i<=floor(b.x1/16);i++)for(let j=floor(b.z0/16);j<=floor(b.z1/16);j++) {
+      const k=i*65536+j;
+      if(!treads.has(k))treads.set(k,[]);
+      treads.get(k).push(t);
+    }
+  }
+  function releaseTreads(owner){
+    for(const [k,list] of treads){
+      if(!list.some(t=>t.owner===owner))continue;
+      const rest=list.filter(t=>t.owner!==owner);
+      if(rest.length)treads.set(k,rest);
+      else treads.delete(k);
+    }
+  }
+  function footing(x,z) {
+    const list=treads.get(cell(x,z));
+    if(!list)return;
+    let height;
+    for(const t of list) {
+      const u=(x-t.x)*t.ux+(z-t.z)*t.uz, v=(x-t.x)*t.vx+(z-t.z)*t.vz;
+      if(u>=-.023 && v>=-.023 && u<=t.w+.023 && v<=t.h+.023 && !(height>=t.top)) height=t.top;
+    }
+    return height;
+  }
+  const pier = land.shoreDeck(sites);
+  const crossing = sites.find(p=>p.key==='friendship');
+  const truss = crossing && { x:crossing.x, z:crossing.z, y:crossing.y,
+    c:Math.cos(crossing.angle*Math.PI/180), s:Math.sin(crossing.angle*Math.PI/180) };
   const places = meta.places.map(([name, en, a, o, kind]) => ({ ...at(a, o), name, en, kind, sub: '북한' }))
-    .concat(sites.map(p => ({ ...p, sub: '북한 평양시', kind: 'l' })));
+    .concat(sites.map(p => ({ ...p, sub: '북한 '+(p.city || '평양시'), kind: 'l' })));
   const detect = (x, z) => {
     const code = surf.codeAt(x, z);
     if (!code) return null;
@@ -218,25 +333,51 @@ export async function loadNorth({ toXZ, scene, loadScenery }) {
     arch: [39.043811,125.75323,357.3,-.25], rungrado: [39.048222,125.772541,56.5,-.12],
     station: [39.00547,125.73776,242.9,-.14], koryo: [39.009369,125.738473,243.8,-.29],
     yanggakdo: [38.998161,125.748871,64.9,-.32], theatre: [39.008336,125.751807,285.7,-.13],
-    taedong: [39.023171,125.756718,177.5,-.1], tv: [39.04802,125.757786,20.9,-.34],
+    tv: [39.04802,125.757786,20.9,-.34],
     science: [38.990493,125.711823,170.6,-.16], atom: [38.991305,125.71023,149.3,-.22],
     unha: [38.992369,125.72903,36.6,-.4], island:[38.989802,125.743178,9,-.08],
     ryomyong: [39.059094,125.761317,313,-.33], park: [39.043849,125.755136,91.1,-.1],
-    river: [39.01908,125.75577,103,-.085],
+    river: [39.019016,125.7561927,103,-.105],
+    kwaksan: [39.6846435,125.0792739,3.4,-.128],
+    goeup: [39.6070951,125.3080657,68.4,-.096],
+    namdae: [37.9715493,126.5565915,352,-.118],
+    friendship: [40.1117987,124.397072,313.5,-.06],
+    walkway: [39.1754139,127.4294073,73,-.04],
+    wonsan: [39.1722413,127.4344845,37.6,-.045],
   };
   function view(name, x, z) {
-    if (!surf.codeAt(x, z)) return;
+    const p = sites.find(s => s.name === name && Math.hypot(x-s.x, z-s.z) < 12);
+    if (!p && !surf.codeAt(x, z)) return;
     if (name === '백두산') return [x, z, .89, .24];
-    let p = sites.find(s => s.name === name && Math.hypot(x-s.x, z-s.z) < 12);
     const k = /^(평양|평양시|북한 평양시)$/.test(name) ? 'square'
+      : /^(개성|개성시)$/.test(name) ? 'namdae'
+      : /^(원산|원산시)$/.test(name) ? 'walkway'
+      : /^(신의주|신의주시)$/.test(name) ? 'friendship'
       : name === '대동강' || p?.key === 'ship' ? 'river'
       : name === '려명거리' || p?.key.startsWith('ryomyong') ? 'ryomyong'
       : name === '미래과학자거리' ? 'unha' : p?.key;
-    if (!approaches[k]) return;
-    const [lat,lon,heading,pitch] = approaches[k];
+    const entry = p?.view || approaches[k];
+    if (!entry) return;
+    const [lat,lon,heading,pitch] = entry;
     return [...toXZ(lat,lon), -heading*Math.PI/180, pitch];
   }
-  let city, task, river;
+  const districts = new Map();
+  for (const p of sites) {
+    const name = p.pack ? 'KP '+p.pack : p.city || '평양';
+    if (!districts.has(name)) districts.set(name, { name, pack:p.pack, sites: [] });
+    districts.get(name).sites.push(p);
+  }
+  let river, panel;
+  function stationArt() {
+    // A small, static pair of original paintings. No panels on unrelated
+    // civic buildings or on a station without a photographic reference.
+    if (!globalThis.createImageBitmap) return;
+    return panel ||= fetch('north/station-art.webp', { signal })
+      .then(r => { if (!r.ok) throw Error('Station panel '+r.status); return r.blob(); })
+      .then(b => createImageBitmap(b))
+      .catch(e => { if (!signal.aborted) console.warn(e); panel = null; });
+  }
+  const modelData = cache(file, 2);
   // Winter Sentinel-2 observations show the main Taedong channel remaining
   // open even with snow on the banks. Keep weather, time and wave inputs live.
   function water(tx, tz, mat) {
@@ -252,27 +393,116 @@ export async function loadNorth({ toXZ, scene, loadScenery }) {
     }
     return river;
   }
-  function prime(x, z, collider) {
-    if (!scene || Math.abs(x-regions[0].x) > 14000 || Math.abs(z-regions[0].z) > 14000) return;
-    return task ||= Promise.all([loadScenery(), file('skyline'), file('models')])
-      .then(([m, buf, models]) => city = m.createPyongyang({ scene, sites, collider, models, blocks: JSON.parse(td.decode(buf)) }))
-      .catch(e => { task = null; console.warn(e); });
+  const shared={};
+  let lastX=Infinity,lastZ=Infinity;
+  // A trip can put several independently loaded districts in sight. Wait for
+  // all of them at spawn, reuse neighbouring paints and release old geometry,
+  // collider rings and walkable platforms together after leaving the area.
+  function primeCity(x, z, collider) {
+    if (!scene || signal.aborted) return;
+    lastX=x;lastZ=z;
+    const work=[];
+    for (const d of districts.values()) {
+      const capital=d.name==='평양';
+      const reach=capital?15000:d.pack?(d.sites.some(p=>p.h>=35)?3100:1850):6500;
+      const limit=(reach+(d.task?900:0))**2;
+      if (!d.sites.some(p=>(p.x-x)**2+(p.z-z)**2<limit)) {
+        if(d.city) {
+          d.city.dispose();
+          releaseTreads(d);
+          d.city=null;
+        }
+        d.task=null;
+        continue;
+      }
+      if (d.task){work.push(d.task);continue;}
+      const station=d.sites.find(s=>['station','kwaksan','goeup'].includes(s.key));
+      const task=Promise.all([loadScenery(), capital && file('skyline'),
+        d.pack ? file(d.pack) : modelData(capital?'models':'cities'),
+        station && stationArt(), d.pack && loadHeritage?.()]).then(([m,buf,models,art,paint])=>{
+        if (signal.aborted || d.task!==task)return;
+        d.city=m.createPyongyang({
+          scene, name:d.name, sites:d.sites, collider, models, blocks:buf && JSON.parse(td.decode(buf)),
+          art, registerTread:b=>registerTread(b,d), station:station?.name.slice(0,-1),
+          shared:d.pack && shared, ink:paint?.paintHeritage,
+        });
+      }).catch(e=>{
+        if(d.task===task) {
+          d.task=null;
+          releaseTreads(d);
+          if(!signal.aborted)console.warn(e);
+        }
+      });
+      work.push(d.task=task);
+    }
+    return Promise.all(work);
+  }
+  // Do not load vehicle meshes in a city until the railway renderer
+  // publishes an actual surface tram track. Keep the last request if the
+  // player moves again before the modules arrive.
+  let vehicles, preparing, pending;
+  function tramTracks(tracks, x, z) {
+    if(!scene || !loadTransit || signal.aborted) return;
+    if(vehicles) return vehicles.rebuild(tracks,x,z);
+    if(!tracks.length){pending=null;return;}
+    pending=[tracks,x,z];
+    return preparing ||= Promise.all([loadScenery(),loadTransit(),file('transit'),file('cars')])
+      .then(([models,rides,data,cars])=>{
+        if(signal.aborted)return;
+        vehicles=rides.streetcars({ T:globalThis.__game.THREE,scene,decode:models.decoder,
+          lines:JSON.parse(td.decode(data)),cars });
+        if(pending)vehicles.rebuild(...pending);
+        pending=null;
+      }).catch(error=>{
+        preparing=null;
+        if(!signal.aborted)console.warn('KP trams',error);
+      });
   }
   return {
-    ...surf, regions, places, sites, routes: meta.roads, prime, detect, view, water,
+    dispose() {
+      if (signal.aborted) return;
+      controller.abort();
+      pending = null;
+      relief?.dispose();
+      river?.dispose();
+      panel?.then(bitmap => bitmap?.close());
+      vehicles?.dispose();
+      for (const d of districts.values()) d.city?.dispose();
+      districts.clear();
+      treads.clear();
+    },
+    tramTracks,
+    get vehicles() { return vehicles; },
+    ...surf, regions, places, sites, routes: meta.roads, relief, detect, view, water,
+    async warm(x,z) {
+      // Stage the destination page before leaving the previous position.
+      // Missing ocean cells can be empty, HTTP failures must be retryable.
+      const k = keyOf(floor(x/M),floor(z/M));
+      await Promise.all([terrainField(k),vectors('m_'+k),vectors('r_'+k)]);
+    },
+    prime(x,z,collider) {
+      return Promise.all([relief?.update(x,z),primeCity(x,z,collider)]);
+    },
     skipProps(name, tx, tz) { return localProps.has(name) && this.owns(tx, tz); },
+    // A single deck datum for both the mapped road and the railway truss.
+    crossing(tx,tz) {
+      if (truss && Math.abs((tx+.5)*C-truss.x)<700 && Math.abs((tz+.5)*C-truss.z)<640) return truss;
+    },
     walls(tx, tz) { return this.owns(tx, tz) ? walls : undefined; },
     has: (x, z) => !!surf.codeAt(x, z),
     owns: (tx, tz) => tz < -260 ? surf.terrainAt(tx >> 1, tz >> 1)
       : !!(surf.codeAt(tx*C, tz*C) || surf.codeAt(tx*C+250, tz*C) ||
            surf.codeAt(tx*C, tz*C+250) || surf.codeAt(tx*C+250, tz*C+250)),
     macro: (kind, tx, tz) => vectors(kind+'_'+keyOf(tx >> 5, tz >> 5)),
-    terrain: terrainReader(fetchTile),
+    terrain: terrainReader(terrainField, bank, grade),
+    blocked,clearTrees,filterProps,
+    deck(x,z) { return bank.deck(x,z) ?? pier(x,z) ?? footing(x,z); },
     railTiles: meta.tiles.rw,
     rail: async key => JSON.parse(td.decode(await fetchTile('rw', key))),
     update(pos, loaded, collider) {
-      if (!city) { prime(pos.x, pos.z, collider); return; }
-      city.update(pos, loaded);
+      relief?.update(pos.x,pos.z);
+      if((pos.x-lastX)**2+(pos.z-lastZ)**2>90**2)primeCity(pos.x,pos.z,collider);
+      for (const d of districts.values()) d.city?.update(pos, loaded);
     },
   };
 }

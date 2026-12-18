@@ -143,6 +143,8 @@ export function createMotion(THREE, opt = {}) {
     look: [3.2, (u, t, s) => ({ to: [0, .3 * s, 0], hd: [-.04, .65 * s * sm(u * 3), 0] })],
     neck: [2.6, u => ({ hd: [.06, 0, Ms(u * PI * 2) * .34] })],
     rub: [2.2, (u, t) => ({ a: [[.05, .35 + Ms(t * 15) * .05, 1.9, .1, 1.2], [.05, .35 - Ms(t * 15) * .05, 1.9, .1, 1.2]], hd: [.22, 0, 0] })],
+    // 입김으로 손 녹이기: 모은 두 손을 입 앞으로 올려 두 번 불고 내린다
+    warm: [2.6, (u, t) => { const up = sm(u * 4) * sm((1 - u) * 4), puff = .5 - .5 * Mc(t * 7); return { hd: [.1 - .07 * puff * up, 0, 0], to: [.05 * up, 0, 0] }; }], // 손은 warmHands IK
     hips: [2.8, () => ({ a: both([.58, -.15, 1.6, -.4, 1, 1.4]), to: [-.04, 0, .04] })],
     bounce: [1.9, (u, t) => { const b = .5 - .5 * Mc(t * 9); return { F: [.09 * b, .09 * b], K: [.2 * b, .2 * b], dy: -.04 * b, a: both([.08, .05 * b, .1]) }; }],
     shrug: [1.6, u => { const b = Ms(PI * Mn(1, u * 1.6)); return { a: both([.3 * b, .2 * b, .9 * b, 0, .3]), hd: [-.05 * b, 0, .08 * b] }; }],
@@ -192,7 +194,7 @@ export function createMotion(THREE, opt = {}) {
     }
   }
 
-  function buildP(ins, sitDy, nod) {
+  function buildP(ins, sitDy, nod, laugh = 0, lauT = 0) {
     clrP();
     const { fallW: fw, jumpW: jw, sitW: sw, t } = mo, lw = mo.landT > 0 ? Ms(PI * Mn(1, mo.landT / mo.landD)) : 0;
     if (fw > .01) {
@@ -214,6 +216,7 @@ export function createMotion(THREE, opt = {}) {
     const tr = mo.turn * (1 - fw);
     addP(1, { to: [.03 * mo.moveW + .09 * mo.runW, .12 * tr, -.16 * tr * (.4 + mo.runW)], hd: [-.02 * mo.runW, .3 * tr, 0] });
     if (nod) { P.to[0] += .035 * nod; P.hd[0] += .16 * nod; }
+    if (laugh > .01) { const b = Ms(lauT * 28) * .5 + .5; P.to[0] -= (.05 + .03 * b) * laugh; P.hd[0] -= (.16 + .06 * b) * laugh; } // 웃음: 젖히고 들썩임
     if (mo.listenPitch) P.hd[0] += mo.listenPitch * (1 - mo.idleW);
     if (mo.listenYaw) P.hd[1] += mo.listenYaw * (1 - mo.idleW);
     // 가만히: 숨쉬기, 몸무게 옮기기, 가끔 두리번, 잔동작
@@ -387,6 +390,7 @@ export function createMotion(THREE, opt = {}) {
     }
   }
 
+  const BAG_Z = Math.PI / 2;
   function holdItem(ins, citizen, width) {
     const { item, w:root } = ins, { cane, drop } = item;
     const upper = ins.pb[1], elbow = ins.pb[3], wrist = ins.pb[13];
@@ -456,6 +460,13 @@ export function createMotion(THREE, opt = {}) {
       if (Ma(turn) > PI) turn -= Math.round(turn / (2 * PI)) * (2 * PI);
       item.rotation.set(item.rotation.x, turn * sit, 0, 'YXZ');
     }
+    // 비를 맞으며 걸으면 가방을 머리 위로 눕혀 든다: 가방 손은 머리 오른쪽 위, 가방은 머리 위를 가로지르고 다른 손이 끝을 받친다
+    const sb = !cane && !sit && !table ? ins.bagSh || 0 : 0;
+    item.rotation.z = sb * BAG_Z;
+    if (sb > .01) {
+      ins.pb[9].getWorldPosition(_p2).addScaledVector(_Up, .24 * k).addScaledVector(_Rt, -.15 * k).addScaledVector(_Fw, -.02 * k);
+      goal.x += (_p2.x - goal.x) * sb; goal.z += (_p2.z - goal.z) * sb; y += (_p2.y - y) * sb;
+    }
     goal.y = y;
     // Knuckles down along the strap, palm toward the leg.
     const pitch = table ? ease(.204, -.21, sit) : .204 + (cane ? .35*sit : (.18+.2*swing)*carry);
@@ -466,7 +477,7 @@ export function createMotion(THREE, opt = {}) {
     hand.setFromRotationMatrix(_m.makeBasis(bend,dir,_ax.crossVectors(bend,dir)));
     goal.sub(_p2.set(0,.123*k,-.029*k).applyQuaternion(hand));
     // Lead with the elbow while the cane is swinging under the table.
-    arm.raise = (table ? (cane ? .05 : .38) : .77)*sit + (cane ? (table ? 2.6 : .3) : 1.35)*sit*(1-sit);
+    arm.raise = (table ? (cane ? .05 : .38) : .77)*sit + (cane ? (table ? 2.6 : .3) : 1.35)*sit*(1-sit) + .6*sb;
     const spread = table ? (cane ? .19 : .52) : (cane ? .46 : .34);
     if (!reach(upper,elbow,wrist,arm,goal,1,-.65+spread*sit)) return;
     if (!arm.active) {
@@ -832,16 +843,63 @@ export function createMotion(THREE, opt = {}) {
   }
 
   // 뒷짐(두 손을 허리 뒤에서 포갬)과 통화(왼손을 귀에): 손목 목표점으로 팔을 푼다. 팔꿈치는 뒤, 바깥쪽.
+  // 추운 날 서서 입김으로 손 녹이기: 모은 두 손을 입 앞 4~6 cm로 올리고, 오가며 살짝 비빈다
+  // 말하며 손짓: 한 손을 허리 앞 25 cm, 옆으로 15 cm에 들고 말 마디(b)마다 손목을 들었다 내린다. 가방이 있으면 왼손
+  function shieldHead(ins, w, S) {
+    const [aL, aR, fL, fR, , , , , , hd, , , wL, wR] = ins.pb, i = 0;
+    if (!aL || !fL || !wL || !hd || w < .01) return;
+    const size = ins.w.scale.y, arm = (ins.wsArm ||= [armPose(), armPose()])[i];
+    aL.getWorldPosition(arm.start); wL.getWorldQuaternion(arm.hand);
+    hd.getWorldPosition(_tg).addScaledVector(_Up, .27 * size).addScaledVector(_Fw, .07 * size).addScaledVector(_Rt, S[i] * .05 * size);
+    // 가방을 머리 위로 든 사람은 이 손으로 가방 끝을 받친다
+    if (ins.bagSh > .01) _tg.lerp(hd.getWorldPosition(_p2).addScaledVector(_Up, .24 * size).addScaledVector(_Rt, .15 * size).addScaledVector(_Fw, .06 * size), ins.bagSh);
+    arm.raise = .6;
+    reach(aL, fL, wL, arm, _tg, w, S[i] * .8);
+    arm.raise = 0;
+  }
+  function talkHand(ins, w, S, b) {
+    const [aL, aR, fL, fR, uL, uR, , , , , , , wL, wR] = ins.pb, i = ins.item ? 0 : 1;
+    if (!aL || !aR || !fL || !fR || !wL || !wR || !uL || !uR) return;
+    const size = ins.w.scale.y, arm = (ins.wsArm ||= [armPose(), armPose()])[i], [u, l, wr] = i ? [aR, fR, wR] : [aL, fL, wL];
+    u.getWorldPosition(arm.start); wr.getWorldQuaternion(arm.hand);
+    (i ? uR : uL).getWorldPosition(_tg).addScaledVector(_Up, (.16 + .07 * b) * size).addScaledVector(_Fw, (.26 + .03 * b) * size).addScaledVector(_Rt, S[i] * (.06 + .03 * b) * size);
+    arm.raise = 0;
+    reach(u, l, wr, arm, _tg, w, S[i] * .25);
+    if (ins.pq?.[12 + i]) wr.quaternion.slerp(ins.pq[12 + i], w * .8);
+  }
+  function warmHands(ins, w, S) {
+    const [aL, aR, fL, fR, , , , , , hd, , , wL, wR] = ins.pb;
+    if (!aL || !aR || !fL || !fR || !wL || !wR || !hd || w < .01) return;
+    const size = ins.w.scale.y, mouth = hd.getWorldPosition(ins.wsMouth ||= V3()).addScaledVector(_Up, .06 * size).addScaledVector(_Fw, .12 * size), rub = Ms(mo.fid.t * 14) * .012 * size;
+    for (const i of [0, 1]) {
+      if (i && ins.item) continue;
+      const arm = (ins.wsArm ||= [armPose(), armPose()])[i], [u, l, wr] = i ? [aR, fR, wR] : [aL, fL, wL];
+      u.getWorldPosition(arm.start); wr.getWorldQuaternion(arm.hand);
+      _tg.copy(mouth).addScaledVector(_Rt, S[i] * .022 * size).addScaledVector(_Up, -.12 * size + (i ? rub : -rub)).addScaledVector(_Fw, .01 * size);
+      arm.raise = 0;
+      reach(u, l, wr, arm, _tg, w, S[i] * .12);
+      if (ins.pq?.[12 + i]) wr.quaternion.slerp(ins.pq[12 + i], w); // 손목을 펴서 손가락이 위를 향하게 (아래팔과 한 줄)
+      arm.raise = undefined;
+    }
+  }
   function styleReach(ins, k, w, S) {
     const [aL, aR, fL, fR, uL, uR, , , to, hd, , , wL, wR] = ins.pb;
     if (!aL || !aR || !fL || !fR || !wL || !wR || !uL || !uR || !hd) return;
     const hip = uL.getWorldPosition(ins.wsHip ||= V3()).add(uR.getWorldPosition(_p2)).multiplyScalar(.5), size = ins.w.scale.y;
-    const arms = k === STY.behind && !ins.item ? [0, 1] : [0];
+    const arms = (k === STY.behind || k === STY.pocket) && !ins.item ? [0, 1] : [0];
     for (const i of arms) {
       const arm = (ins.wsArm ||= [armPose(), armPose()])[i], [u, l, wr] = i ? [aR, fR, wR] : [aL, fL, wL];
       u.getWorldPosition(arm.start);
       wr.getWorldQuaternion(arm.hand);
-      if (k === STY.behind) {
+      arm.raise = 0; // 통화 자세가 남긴 팔꿈치 들기를 지운다
+      if (k === STY.pocket) {
+        // 바지 앞주머니: 그쪽 엉덩관절 조금 아래 앞. 손은 주머니 속이라 손목이 주머니 입구에 온다
+        (i ? uR : uL).getWorldPosition(_tg).addScaledVector(_Up, -.03 * size).addScaledVector(_Fw, .075 * size).addScaledVector(_Rt, S[i] * .035 * size);
+        reach(u, l, wr, arm, _tg, w, S[i] * 1.1);
+        // 손가락이 허벅지 위에 펼쳐져 보이지 않게 손을 손목 쪽으로 접어 넣는다 (walkStyle이 매 프레임 원래 크기로 되돌림)
+        const base = (ins.wsWs ||= [wL.scale.clone(), wR.scale.clone()])[i];
+        wr.scale.copy(base).multiplyScalar(1 - .72 * sm((w - .3) / .5));
+      } else if (k === STY.behind) {
         _tg.copy(hip).addScaledVector(_Up, .13 * size).addScaledVector(_Fw, -.17 * size).addScaledVector(_Rt, S[i] * .035 * size);
         reach(u, l, wr, arm, _tg, w, S[i] * .9);
       } else {
@@ -907,7 +965,7 @@ export function createMotion(THREE, opt = {}) {
     const p = !seated && (mo.pivot || !citizen && (mo.arrive || mo.moveW > .01 && !mo.air && !mo.landT && !mo.hitT && mo.swW < .01
       && ins.ac?.idle?.isRunning?.() && (ins.ac.walk?.isRunning?.() || ins.ac.run?.isRunning?.())
       && (ins.plant ||= { angle: [0,0], lift: [0,0], sway: 0, drop: 0 })));
-    const on = buildP(ins, sitDy, citizen ? citizen.nodWeight : mo.listenNod);
+    const on = buildP(ins, sitDy, citizen ? citizen.nodWeight : mo.listenNod, citizen?.lauW, citizen?.lauT);
     if (p) {
       if (citizen) {
         // The street rig already carries its full world transform. Apply
@@ -927,9 +985,16 @@ export function createMotion(THREE, opt = {}) {
       if (citizen.driverSeat) addP(citizen.driverSeat, { F: [1.36, 1.36], K: [1.1, 1.1], a: both([.13, .85, .65]) });
       if (citizen.knock) addP(1, { a: [[.12, 0, .14], [.15, .72 + .53 * citizen.knock, .96, .65]], to: [.13, -.12, 0] });
       // 걸음걸이 개성: 주머니, 뒷짐, 통화, 파워워킹 팔과 몸 흔들림 (걷는 동안만)
-      wsW = wsK && !seated && !citizen.knock ? mo.moveW * (1 - mo.runW) * (ins.wsFade ?? 1) : 0;
+      // 서 있을 때도 뒷짐, 주머니, 통화 자세는 유지한다 (버릇 동작을 하는 동안은 비켜 준다)
+      const still = wsK === STY.behind || wsK === STY.pocket || wsK === STY.call ? (1 - mo.moveW) * (ins.wsSt ?? 1) : 0;
+      wsW = wsK && !seated && !citizen.knock ? (mo.moveW * (1 - mo.runW) + still) * (ins.wsFade ?? 1) : 0;
+      if (ins.tkW > .01) {
+        const t = ins.tkT, E = citizen.b5?.[2] || 0, amp = Mn(1.5, Mx(.5, 1 + .3 * E)), phrase = sm(((t * .55 + (citizen.hs0 % 7) / 7) % 1) * 5) * sm((1 - (t * .55 + (citizen.hs0 % 7) / 7) % 1) * 2.5);
+        ins.tkB = Ms(t * 2 * PI * 1.7) ** 2 * phrase * amp; // 손은 talkHand IK
+        addP(ins.tkW, { hd: [-.04 * ins.tkB, 0, 0] });
+      }
       let wsP = wsW > .01 && nearPose(wsK, citizen.p || 0);
-      if (wsP?.a?.[1] && ins.item) wsP = { ...wsP, a: [wsP.a[0], null] }; // 가방 든 오른손은 주머니에 넣지 않는다
+      if (wsP?.a && wsK === STY.pocket) wsP = { ...wsP, a: null }; // 주머니 손은 IK(styleReach)가 맡는다, 가방 든 오른손은 그대로
       if (wsP) addP(wsW, wsP);
       const q = citizen.pq || 0, lean = citizen.spoon ? .16*citizen.spoon.lift**3 : q < .5 ? -q * .14 : (q - .5) * .44;
       P.to[0] += lean;
@@ -972,7 +1037,7 @@ export function createMotion(THREE, opt = {}) {
     // 회전 축을 추출하면 손끝이 화면 바깥으로 간다. 휴대폰도 같은 부모라
     // 계산을 마친 뒤 폭을 돌려놔도 손과 화면의 상대 위치는 유지된다.
     const scale = ins.w.scale, sx = scale.x, sz = scale.z;
-    const wsReach = wsW > .01 && (wsK === STY.behind || wsK === STY.call); // 가방은 오른손: 뒷짐은 왼손만, 통화는 원래 왼손
+    const wsReach = wsW > .01 && (wsK === STY.behind || wsK === STY.call || wsK === STY.pocket); // 가방은 오른손: 뒷짐은 왼손만, 통화는 원래 왼손
     if (ins.item || p || seated || snack || wsReach || mo.readF || mo.fid?.k === 'phone' || mo.fid?.k === 'sleeve') scale.x = scale.z = scale.y;
     ins.w.updateMatrixWorld(true);
     feet.forEach(([l, f, socket], i) => {
@@ -1008,6 +1073,9 @@ export function createMotion(THREE, opt = {}) {
     if (lift) lift.blocked=!!(snack && (ins.item || lift.right));
     const canopy = citizen?.passGrip || citizen?.sharedCanopy || citizen?.soloCanopy || (!lift?.blocked && lift);
     if (wsReach && !canopy) styleReach(ins, wsK, wsW, S);
+    if (ins.tkW > .01 && citizen && !canopy) talkHand(ins, ins.tkW, S, ins.tkB || 0);
+    if (ins.shW > .01 && citizen && !canopy) shieldHead(ins, ins.shW * mo.moveW, S);
+    if (mo.fid?.k === 'warm' && !canopy) { const u = mo.fid.t / FIDS.warm[0]; warmHands(ins, sm(u * 4) * sm((1 - u) * 4) * mo.idleW, S); }
     else if (ins.callPhone) ins.callPhone.visible = false;
     if (canopy && !seated && !ins.item) holdUmbrella(ins,canopy,sx);
     const idlePhone = mo.fid?.k === 'phone' && mo.idleW > .01, walkPhone = !idlePhone && mo.walkPhone > .01;
@@ -1407,11 +1475,20 @@ function walkStyle(THREE, ins, a, motion, walking, dt) {
   if (want !== ins.wsShow) { ins.wsF -= dt * 3.3; if (ins.wsF <= 0) { ins.wsF = 0; ins.wsShow = want; } }
   else ins.wsF = Mn(1, ins.wsF + dt * 3.3);
   ins.wsFade = ins.wsF * ins.wsF * (3 - 2 * ins.wsF);
+  if (ins.wsWs) { ins.pb[12]?.scale.copy(ins.wsWs[0]); ins.pb[13]?.scale.copy(ins.wsWs[1]); }
+  // 말하는 쪽 손짓: 말하는 동안 한 손(가방이 있으면 왼손)을 허리 앞에 들고 말 마디에 맞춰 까딱인다. 외향적일수록 크게
+  ins.tkW = (ins.tkW || 0) + ((a.talkT > 0 && a.say && !a.sit && !motion.mo.fid ? 1 - motion.mo.moveW : 0) - (ins.tkW || 0)) * Mn(1, dt * 4);
+  ins.tkT = ins.tkW > .01 ? (ins.tkT || 0) + dt : 0;
+  ins.wsSt = (ins.wsSt ?? 1) + ((motion.mo.fid ? 0 : 1) - (ins.wsSt ?? 1)) * Mn(1, dt * 4); // 버릇 동작 동안 자세를 풀었다가 다시 잡는다
   const mo = motion.mo, S0 = STYLES[a.ws | 0] || STYLES[0];
   // 팔 흔들기, 달리기 팔, 보폭은 스타일이 바뀌어도 0.4초쯤에 걸쳐 따라가 튀지 않는다
   const S = ins.wsS ||= [, S0[1], S0[2], S0[3], , , S0[6]], ks = Mn(1, dt * 2.5);
   for (const i of [1, 2, 3, 6]) S[i] += (S0[i] - S[i]) * ks;
   const umbrella = a.soloCanopy || a.sharedCanopy || a.passGrip || a.liftGrip || ins.rainArm?.down;
+  // 우산 없이 비를 맞으며 걸으면 한 손을 이마 위로 올려 가린다 (가방이 있으면 빈손, 통화 중이면 하지 않음)
+  ins.shW = (ins.shW || 0) + ((a.wet && walking && !umbrella && a.ws !== STY.call && a.ws !== STY.screen && !a.cane ? 1 : 0) - (ins.shW || 0)) * Mn(1, dt * 3);
+  // 가방을 든 사람 절반쯤(추정)은 손 대신 가방을 머리 위로 든다
+  ins.bagSh = ins.item && !ins.item.cane && ins.item.name === 'citizen-carry' && ((a.hs0 >>> 3) % 20) < 11 ? ins.shW : 0;
   // 화면 보며 걷기: 1~4.3초 구간을 되풀이해 두 번 넘기고 다시 처음으로
   const phone = walking && ins.wsShow === STY.screen && !umbrella && !a.snack && !mo.fid;
   mo.walkPhone = Mx(0, Mn(1, (mo.walkPhone || 0) + (phone ? dt * 2.5 : -dt * 3)));

@@ -4,7 +4,7 @@ import { deflateRawSync } from 'node:zlib';
 export const { sin, cos, PI, sqrt, hypot, min, max, abs, round } = Math;
 export const DEG = PI/180, TAU = PI*2;
 export const TEX = { paint: 0, glass: 1, office: 2, stone: 3, tile: 4, paving: 5, panel: 6, tower: 7,
-  station: 8, clock: 9, flame: 10, arch: 11, dorm: 12, screen: 13, ryomyong: 14, rim: 15 };
+  station: 8, clock: 9, flame: 10, ivy: 10, arch: 11, dorm: 12, screen: 13, ryomyong: 14, rim: 15, billboard: 16 };
 export const pt = (x, y, z) => [x, y, z];
 export const add = (p,q) => p.map((v,i) => v+q[i]);
 export const diff = (p,q) => p.map((v,i) => v-q[i]);
@@ -27,6 +27,7 @@ export class Model {
     this.org = [0,0];
     this.data = [];
     this.obstacles = [];
+    this.treads = [];
   }
   frame(x,z,angle,fn) {
     const oa = this.angle, oo = this.org;
@@ -38,8 +39,12 @@ export class Model {
   }
   vertex(p, color, texture, uv) {
     const [x,z] = add(this.org, turn(p[0],p[2],this.angle));
-    const u = (texture%4 + .009 + .982*uv[0])/4;
-    const v = 1 - (floor4(texture) + .009 + .982*(1-uv[1]))/4;
+    // The capital's lamps need only the last 32 rows of their cell. The
+    // regional artwork in this same slot (ivy) still uses the whole square.
+    const cell=texture===TEX.billboard ? TEX.flame : texture;
+    const h=texture===TEX.flame && !this.site.city ? uv[1]*.108 : uv[1];
+    const u = (cell%4 + .009 + .982*uv[0])/4;
+    const v = 1 - (floor4(cell) + .009 + .982*(1-h))/4;
     this.data.push(x,p[1],z,color, u, v);
   }
   tri(a,b,c,color,texture=0,uv=full) {
@@ -68,6 +73,10 @@ export class Model {
   }
   rect(x,z,w,d,top,low) {
     this.block([[x-w/2,z-d/2],[x+w/2,z-d/2],[x+w/2,z+d/2],[x-w/2,z+d/2]],top,low);
+  }
+  tread(x,z,w,d,top) {
+    if(this.near)this.treads.push(this.obstacles.length);
+    this.rect(x,z,w,d,top);
   }
   box(x,z,w,d,y,t,color,texture=0,bay=3.5,floor=3.4,top=color) {
     const a=x-w/2,b=x+w/2,c=z-d/2,e=z+d/2;
@@ -106,7 +115,27 @@ export class Model {
       b[k+6]=color>>16; b[k+7]=color>>8; b[k+8]=color;
       b.writeUInt16LE(round(u*65535),k+9); b.writeUInt16LE(round(v*65535),k+11);
     }
-    return b;
+    if(!this.site.pack)return b;
+    // Hair, fingers, chains and overlapping stonework can collapse onto
+    // the same points at 2 cm precision. Keep the first opaque face only.
+    // Vertex offsets for the separately shaded bronze use this same stream.
+    const seen=new Set(), shine=this.shine;
+    let end=0;
+    for(let i=0;i<b.length;i+=39) {
+      if(i===shine*13)this.shine=end/13;
+      const a=b.readUIntLE(i,6), c=b.readUIntLE(i+13,6), d=b.readUIntLE(i+26,6);
+      if(a===c || c===d || d===a)continue;
+      const delta=k=>b.readInt16LE(i+k+13)-b.readInt16LE(i+k);
+      const side=k=>b.readInt16LE(i+k+26)-b.readInt16LE(i+k);
+      const u=delta(0),v=delta(2),w=delta(4),x=side(0),y=side(2),z=side(4);
+      if(u*y===v*x && w*x===u*z && v*z===w*y)continue;
+      const key=[a,c,d].sort((a,b)=>a-b).join('/');
+      if(seen.has(key))continue;
+      seen.add(key);
+      if(end!==i)b.copyWithin(end,i,i+39);
+      end+=39;
+    }
+    return b.subarray(0,end);
   }
 }
 function floor4(i) { return i>>2; }
@@ -121,7 +150,9 @@ export function packModels(sites, recipes) {
       recipes[site.key](m);
       const bytes=m.finish();
       entry[near?'near':'far']=[offset,bytes.length/13];
+      if(m.shine!=null)entry[near?'nearShine':'farShine']=m.shine;
       if(near)entry.colliders=m.obstacles;
+      if(near && m.treads.length)entry.treads=m.treads;
       offset+=bytes.length;
       blocks.push(bytes);
     }

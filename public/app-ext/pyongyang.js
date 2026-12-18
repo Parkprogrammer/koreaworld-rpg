@@ -2,7 +2,7 @@
 // The UV cells match scripts/north/model-kit.mjs. Every window, surface pattern and sign is drawn locally.
 const { sin, cos, PI } = Math;
 const size = 256;
-function paint(THREE, lamps) {
+function paint(THREE, lamps, regional, station, art, ink) {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = size*4;
   const g = canvas.getContext('2d');
@@ -25,6 +25,7 @@ function paint(THREE, lamps) {
     g.translate(cell%4*size,Math.floor(cell/4)*size);
     g.beginPath(); g.rect(0,0,size,size); g.clip();
     fill(0,0,size,size,lamps?'#000':'#fff');
+    if(ink?.(g,cell,lamps)) { g.restore(); continue; }
     if([1,2,3,4,5,6,12,13,14,15].includes(cell)) {
       for(let i=0;i<8;i++)for(let j=0;j<8;j++) {
         const x=i*32,y=j*32,r=rnd(),lit=r>.79;
@@ -86,8 +87,29 @@ function paint(THREE, lamps) {
         label(j?'체':'주',0,0,91,lamps?'#d27922':'#daa244'); g.restore();
       }
     } else if(cell===8) {
-      if(!lamps)fill(0,0,size,size,'#4d3225');
-      g.save(); g.translate(128,128); g.scale(.65,1.85); label('평 양',0,0,113,'#ffdf90'); g.restore();
+      if(!lamps)fill(0,0,size,size,regional?'#f3f0eb':'#65241c');
+      if(art) {
+        g.save();
+        if(lamps)g.globalAlpha=.45;
+        g.drawImage(art,4,4,248,164);
+        g.restore();
+      }
+      if(station) {
+        g.save(); g.translate(128,213); g.scale(1.16,.78);
+        label(station.split('').join(' '),0,0,78,regional?'#8d2825':'#ffdf99');
+        g.restore();
+      }
+    } else if(cell===9 && regional) {
+      // The two small stations had the same legible right-hand fascia in 2015.
+      if(!lamps) {
+        fill(0,0,256,256,'#f4f2ec');
+        const letters='영광스러운조선로동당만세!';
+        for(let i=0;i<letters.length;i++)label(letters[i],13+i*19,16,18,'#963d31');
+        if(station)label(station.split('').join(' '),128,86,66,'#8e302c');
+        line(32,136,224,136,'#375477',4);
+        for(const s of [-1,1])for(const v of [-1,1])
+          line(128+s*101,136,128+s*84,136+v*9,'#375477',3);
+      }
     } else if(cell===9) {
       if(!lamps)fill(0,0,size,size,'#9b8e77');
       circle(128,128,125,'#323736'); circle(128,128,113,lamps?'#ad8851':'#ece6ce');
@@ -95,10 +117,47 @@ function paint(THREE, lamps) {
         const t=PI*i/6;
         line(128+89*sin(t),128-89*cos(t),128+106*sin(t),128-106*cos(t),'#202a30',6);
       }
-      line(128,128,64,94,'#252a27',9); line(128,128,201,82,'#252a27',6);
+      for(let i=0;i<60;i++) {
+        const t=PI*i/30;
+        line(128+101*sin(t),128-101*cos(t),128+107*sin(t),128-107*cos(t),'#202a30',2);
+      }
+      circle(128,128,6,'#262321');
+    } else if(cell===10 && regional) {
+      // This city atlas has no tower flame. Use the cell for weathered
+      // stonework and trailing ivy on the Kaesong gate, in local UV space.
+      if (!lamps) {
+        fill(0,0,256,256,'#777363');
+        for(let j=0;j<13;j++)for(let i=-1;i<11;i++){
+          const x=i*24+(j%2)*12,y=j*20;
+          fill(x,y,23,19,['#aba89b','#aca799','#989787','#b4b09e'][rnd()*4|0]);
+          fill(x,y,23,1,'#d6d2c5');
+        }
+        for(let i=0;i<120;i++) {
+          let x=rnd()*259;
+          const h=(.16+.84*rnd())*(66+Math.min(135,x*1.27)+37*sin(x*.15));
+          for (let y=0;y<h;y+=2.9) {
+            x+=rnd()*3.8-2;
+            const r=1.12+2.3*rnd(),u=x+rnd()*8-4;
+            circle(u,y+1.34,r*1.29,'#202d1e8f');
+            circle(u,y,r,['#667143','#546239','#485232','#85854f','#72794d'][rnd()*5|0]);
+          }
+        }
+      }
     } else if(cell===10){
       fill(0,0,size,size,lamps?'#ffea92':'#fff6df');
       for(let j=0;j<8;j++)fill(j*32,0,4,256,'#ffe7bf91');
+      // Separate letter panels seen on the two roofs in 2018 and 2019,
+      // followed by the two lower gallery fascia boards in the 2014 views.
+      const panels=['조선민주주의','인민공화국만세!','영광스러운','조선로동당만세!','백두의혁명정신','선군혁명총진군'];
+      for(let j=0;j<panels.length;j++){
+        const y=j*36,w=250/panels[j].length;
+        fill(0,y,256,36,lamps?'#121112':'#e9e6dd');
+        for(let k=0;k<panels[j].length;k++){
+          const x=3+k*w;
+          if(j<4)fill(x,y+1,2,34,lamps?'#080404':'#968e86');
+          label(panels[j][k],x+w*.5,y+20,30,lamps?'#ff2a18':j<4?'#a91e29':'#872421');
+        }
+      }
     } else if(cell===11){
       if(!lamps)fill(0,0,size,size,'#cbbeac');
       label('1945',128,63,94,'#b77b38'); label('1925',128,190,94,'#b77b38');
@@ -113,11 +172,11 @@ function paint(THREE, lamps) {
 
 function lightStone(r) { const v=224+Math.round(r*29); return 'rgb('+v+','+v+','+(v-2)+')'; }
 
-function decoder(T,buf) {
+export function decoder(T,buf) {
   const dv=new DataView(buf), length=dv.getUint32(0,true), base=4+length;
   const directory=new Map(JSON.parse(new TextDecoder().decode(new Uint8Array(buf,4,length))).map(p=>[p.key,p]));
   const linear=Array.from({length:256},(_,i)=>new T.Color(i*0x010101).r);
-  function geo([offset,count]) {
+  function geo([offset,count],shine) {
     const g=new T.BufferGeometry(), pos=new Float32Array(count*3), col=new Float32Array(count*3), uv=new Float32Array(count*2);
     for(let i=0,k=base+offset;i<count;i++,k+=13){
       for(let j=0;j<3;j++){
@@ -130,7 +189,21 @@ function decoder(T,buf) {
     g.setAttribute('position',new T.BufferAttribute(pos,3));
     g.setAttribute('color',new T.BufferAttribute(col,3));
     g.setAttribute('uv',new T.BufferAttribute(uv,2));
-    g.computeVertexNormals(); g.computeBoundingSphere();
+    g.computeVertexNormals();
+    if(shine!=null){
+      // The last faces have a burnished finish, with the two texture words
+      // holding a normal in octahedral coordinates instead of an atlas cell.
+      const n=g.getAttribute('normal'), v=new T.Vector3();
+      for(let i=shine;i<count;i++){
+        const x=2*uv[2*i]-1,y=2*uv[2*i+1]-1,z=1-Math.abs(x)-Math.abs(y);
+        const t=Math.max(0,-z);
+        v.set(x+(x<0?t:-t),y+(y<0?t:-t),z).normalize();
+        n.setXYZ(i,v.x,v.y,v.z);
+      }
+      if(shine)g.addGroup(0,shine,0);
+      g.addGroup(shine,count-shine,1);
+    }
+    g.computeBoundingSphere();
     return g;
   }
   return { directory, geo };
@@ -139,7 +212,9 @@ function decoder(T,buf) {
 function collisions(p,rects) {
   const c=cos(p.r),s=sin(p.r);
   return rects.map(([top,low,...ring])=>{
-    const pts=new Float32Array(ring.length);
+    // The far north is over 500 km from the origin. Rounding each corner to
+    // a float there can displace opposite sides of a stair by a few cm.
+    const pts=new Float64Array(ring.length);
     let x0=Infinity,z0=Infinity,x1=-Infinity,z1=-Infinity;
     for(let i=0;i<ring.length;i+=2){
       const x=pts[i]=p.x+c*ring[i]-s*ring[i+1],z=pts[i+1]=p.z+c*ring[i+1]+s*ring[i];
@@ -196,40 +271,111 @@ function distant(T,group,material,blocks) {
   };
 }
 
-export function createPyongyang({ scene, sites, collider, blocks, models }) {
+// Four faces, two hands each. Only the hands move. Use the same game clock as the HUD.
+function stationClock(T,group,site) {
+  const hands=new T.InstancedMesh(new T.BoxGeometry(1,1,1),new T.MeshBasicMaterial({color:0x282823}),8);
+  const o=new T.Object3D(), up=new T.Vector3(0,1,0);
+  hands.position.set(site.x,site.y,site.z); hands.rotation.y=-site.r;
+  hands.name='Station clock'; group.add(hands);
+  let last=-1;
+  return (pos,hour)=>{
+    hands.visible=Math.hypot(pos.x-site.x,pos.z-site.z)<860;
+    const minute=Math.floor(hour*60);
+    if(!hands.visible || minute===last)return;
+    last=minute;
+    for(let f=0;f<4;f++)for(let k=0;k<2;k++) {
+      const angle=minute*2*PI/(k?60:720), radius=k?2.26:1.56, rot=-f*PI/2;
+      o.position.set(8.03+k*.065,33+cos(angle)*radius/2,-sin(angle)*radius/2).applyAxisAngle(up,rot);
+      o.rotation.set(-angle,rot,0,'YXZ');
+      o.scale.set(.085,radius,k?.116:.19);
+      o.updateMatrix(); hands.setMatrixAt(f*2+k,o.matrix);
+    }
+    hands.instanceMatrix.needsUpdate=true;
+    hands.computeBoundingSphere();
+  };
+}
+
+// Neighbouring heritage packs share one pair of atlases. Evicting the last
+// one releases both textures and any reflective finish.
+function finishes(T,regional,station,art,ink) {
+  const stone=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,map:paint(T,false,regional,station,art,ink),
+    emissive:0xfff7e7,emissiveMap:paint(T,true,regional,station,art,ink),emissiveIntensity:0});
+  let metal;
+  return { stone, users:0,
+    cast() {
+      metal ||= new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,metalness:.29,roughness:.42,emissive:0x80452a,emissiveIntensity:.32});
+      return [stone,metal];
+    },
+    reflect(hour){
+      if(metal)metal.emissiveIntensity=.035+.31*Math.max(0,cos((hour-12)*PI/13));
+    },
+    close(){
+      stone.map.dispose();
+      stone.emissiveMap.dispose();
+      stone.dispose();
+      metal?.dispose();
+    },
+  };
+}
+
+export function createPyongyang({ scene, sites, collider, blocks, models, name = '평양', art, station, registerTread, shared, ink }) {
   const T=globalThis.__game.THREE, group=new T.Group();
-  group.name='평양';
+  group.name=name;
   const { directory, geo }=decoder(T,models);
-  const material=new T.MeshLambertMaterial({ vertexColors:true,side:T.DoubleSide,map:paint(T,false),
-    emissive:0xfff7e7,emissiveMap:paint(T,true),emissiveIntensity:0 });
+  const palette=shared?.palette || finishes(T,!blocks,station,art,ink);
+  if(shared)shared.palette=palette;
+  palette.users++;
+  const material=palette.stone;
+  const shapes=[];
   const objects=sites.map(p=>{
     const spec=directory.get(p.key);
     const r=p.angle*PI/180;
-    collider.addExtra(collisions({...p,r},spec.colliders));
+    const boxes=collisions({...p,r},spec.colliders);
+    for(const index of spec.treads || [])registerTread?.(boxes[index]);
+    shapes.push(...boxes);
     return { ...p, spec, r };
   });
-  const skyline=distant(T,group,material,blocks);
+  collider.addExtra(shapes);
+  const terminal=objects.find(p=>p.key==='station');
+  const clock=terminal && stationClock(T,group,terminal);
+  const skyline=blocks ? distant(T,group,material,blocks) : null;
+  group.visible=false;
   scene.add(group);
   return {
+    dispose() {
+      scene.remove(group);
+      collider.removeExtra?.(shapes);
+      group.traverse(item=>{
+        item.geometry?.dispose();
+        if(item.material && item.material!==material && !Array.isArray(item.material))item.material.dispose();
+        if(item.isInstancedMesh)item.dispose();
+      });
+      if(!--palette.users) {
+        palette.close();
+        if(shared)shared.palette=null;
+      }
+    },
     update(pos, loaded) {
-      const center=sites[0];
-      group.visible=Math.hypot(pos.x-center.x,pos.z-center.z)<15500;
+      group.visible=sites.some(p=>(pos.x-p.x)**2+(pos.z-p.z)**2<(shared?4300:15500)**2);
       if(!group.visible)return;
       const hour=globalThis.__game.clockH?.() ?? 12;
-      material.emissiveIntensity=Math.max(0,Math.min(1,Math.abs(hour-12)-5.65))*.95;
+      clock?.(pos,hour);
+      palette.reflect(hour);
+      material.emissiveIntensity=Math.max(.09,Math.min(1,Math.abs(hour-12)-5.65))*.95;
       for (const p of objects) {
         const d=Math.hypot(pos.x-p.x,pos.z-p.z);
-        const level=d<(p.key==='rungrado'?1400:870)?'near':d<(p.h>=130?7500:4200)?'far':null;
+        const level=d<(p.key==='rungrado'?1400:p.near||870)?'near':d<(p.h>=130?7500:4200)?'far':null;
         if(level===p.level)continue;
         p.level=level;
         if(p.mesh){group.remove(p.mesh);p.mesh.geometry.dispose();p.mesh=null;}
         if(!level)continue;
-        const mesh=p.mesh=new T.Mesh(geo(p.spec[level]),material);
+        const shine=p.spec[level+'Shine'];
+        const mesh=p.mesh=new T.Mesh(geo(p.spec[level],shine),shine==null?material:palette.cast());
         mesh.position.set(p.x,p.y,p.z);mesh.rotation.y=-p.r;
         mesh.name=p.name;mesh.receiveShadow=true;mesh.castShadow=level==='near';
         group.add(mesh);
       }
-      skyline(pos,loaded);
+      skyline?.(pos,loaded);
     },
   };
 }

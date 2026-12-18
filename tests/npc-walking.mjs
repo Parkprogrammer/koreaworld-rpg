@@ -145,6 +145,30 @@ for (const fps of [15, 30, 60]) {
     else assert.ok(end > 2 && drift < 1.15);
   }
 }
+// A lone walker meets two friends walking abreast. The lone walker gives way
+// (sidesteps more), the pair keeps most of its line, and nobody overlaps.
+function abreast(fps, friends) {
+  const dt = 1 / fps, flow = pedestrianFlow((x, z) => Math.abs(z) < 2.5);
+  const l = { x: -4, y: 0, z: .4, npc: { uuid: 'l' } }, f = { x: -4, y: 0, z: -.4, npc: { uuid: 'f' }, cmp: friends ? 'l' : 0 };
+  const s = { x: 4, y: 0, z: .75, npc: { uuid: 's' } }, people = [l, f, s], z0 = new Map(people.map(p => [p, p.z]));
+  let gap = Infinity; const drift = new Map(people.map(p => [p, 0]));
+  for (let i = 0; i < fps * 6; i++) {
+    flow.frame(people, dt);
+    for (const p of people) {
+      const dir = p === s ? -1 : 1, dz = (z0.get(p) - p.z) * .5;
+      const len = Math.hypot(1, dz), r = flow.steer(p, dir / len, dz / len, 1.3, dt);
+      p.x += r.fx * r.scale * dt * 1.3; p.z += r.fz * r.scale * dt * 1.3;
+      drift.set(p, Math.max(drift.get(p), Math.abs(p.z - z0.get(p))));
+    }
+    for (const p of [l, f]) gap = Math.min(gap, Math.hypot(p.x - s.x, p.z - s.z));
+  }
+  return { gap, lone: drift.get(s), pair: Math.max(drift.get(l), drift.get(f)), passed: s.x < -2 && l.x > 2 };
+}
+for (const fps of [30, 60]) {
+  const solo = abreast(fps, false), pair = abreast(fps, true);
+  assert.ok(pair.passed && pair.gap >= .5, 'everyone passes with room');
+  assert.ok(pair.lone > solo.lone && pair.lone > pair.pair, 'the lone walker gives way to a pair');
+}
 // The customer is waiting at the counter while two people approach from
 // opposite directions. The walking pair should pass without crossing
 // into the queue or repeatedly changing their mind about which side to use.
