@@ -2219,8 +2219,13 @@ export function createNpcManager(
     if (metS && !lastRc && Math.abs(simT - mxST) > 2) { mxST = simT; mxSN = (scene.userData.mxSeoul?.() || []).filter(m => Math.abs(m.mx - px) < 200 && Math.abs(m.mz - pz) < 200); } /* 2초마다 200 m 안 출구만(전체 1,800곳) */
     if (metS && (!lastRc || metS.pool || metS.walking || metS.homing)) metS.frame(dt, simT, !lastRc ? mxSN : [], !lastRc ? crowd : [], { unseen: ridersUnseen, px, pz, h, wkEnd: isWeekend() });
     // 서울 시내버스도 정류장에서 타고 내림(같은 createBusRiders, 서울 버스는 8~14초 정차): 지방이 아닐 때만
-    if (!lastRc && !rideS && !rideP) rideP = import('./regional-crowd.js').then(m => { if (!disposed) { rideS = m.createBusRiders({ seoul: 1 }); rideS.env = rcEnv; rideS.onBoard = seatBook(m).board; rideS.onAlight = busSeats.alight; } }, () => {});
+    if (!lastRc && !rideS && !rideP) rideP = import('./regional-crowd.js').then(m => { if (!disposed) { rideS = m.createBusRiders({ seoul: 1 }); rideS.env = rcEnv; rideS.onBoard = seatBook(m).board; rideS.onAlight = busSeats.alight; shelS = m.createShelterWait?.(rideS, { seoul: 1 }) || null; if (shelS) shelS.onBoard = rideS.onBoard; } }, () => {});
     if (rideS && (!lastRc || rideS.pending || rideS.pool || rideS.walking || rideS.homing)) rideS.frame(dt, simT, !lastRc ? buses : [], !lastRc ? crowd : [], { unseen: ridersUnseen, px, pz });
+    // people waiting at Seoul shelters too (createShelterWait, the Seoul shelters on scene.userData.xsS): they board the city buses calling there
+    if (shelS && (!lastRc || shelS.pool || shelS.walking)) {
+      const ud = scene.userData; if ((ud.xsSV | 0) !== shelSV) { shelSV = ud.xsSV | 0; shelSL = ud.xsS || []; }
+      shelS.frame(dt, simT, h, !lastRc ? shelSL : [], !lastRc ? buses : [], !lastRc ? crowd : [], { unseen: ridersUnseen, px, pz, ok: swOk, we: isWeekend(), liveCrowd });
+    }
     // [BLDG-B] regional KTX stations: passengers out of the station doors after a train, travellers going in (createStationFlow)
     if (regKtx && (lastRc || regKtx.pool || regKtx.walking)) regKtx.frame(dt, simT, lastRc ? scene.userData.kx : [], lastRc ? crowd : [], { unseen: ridersUnseen, px, pz, h, now: performance.now() / 1e3 });
     // [BLDG-B] regional intercity terminals: boarding queues at the bays, people off arriving coaches (createTerminalFlow)
@@ -2985,7 +2990,7 @@ export function createNpcManager(
     trip:() => globalThis.__game?.traffic?.busTrip,
     journal:() => social.journal, self:() => ux?.life?.n?.uuid
   });
-  let rideS = null, rideP = null; /* 서울 버스 타고 내리기 */
+  let rideS = null, rideP = null, shelS = null, shelSV = -1, shelSL = []; /* 서울 버스 타고 내리기, 정류장에서 기다리기 */
   let metS = null, metP = null, mxSN = [], mxST = -1e9; /* 서울 지하철 출입구 흐름 */
   let regC = null, regP = null, lastRc = null, regCap = null, lastDem = [], lastRej = [0, 0, 0], lastCands = 0, regRide = null, regMet = null, regKtx = null, regTerm = null, regShel = null, shelL = [], shelV = '';
   // a rider may appear or vanish only where the player does not see it: outside the view or 70 m away
@@ -3205,7 +3210,7 @@ export function createNpcManager(
     who: findNpc, resolveCitizen, get unread() { return unread; }, aff: u => pAff.get(u) || 0, chatLog: u => chatMap.get(u) || [],
     chat: async (u, t) => { if (!ux) await uxP; return ux?.chat(u,t); },
     lm: async o => (await uxP, ux?.lm(o)),
-    liveAs: async (...args) => (await readyPromise, await uxP, ux?.liveAs(...args)), get life() { return ux?.life; }, get regionalCrowd() { return lastRc; }, get rcFlows() { return { ride: regRide, metro: regMet, metroSeoul: metS, rideSeoul: rideS }; },
+    liveAs: async (...args) => (await readyPromise, await uxP, ux?.liveAs(...args)), get life() { return ux?.life; }, get regionalCrowd() { return lastRc; }, get rcFlows() { return { ride: regRide, metro: regMet, metroSeoul: metS, rideSeoul: rideS, shelterSeoul: shelS }; },
     // Only report published paths. Cached neighbours can still be missing their crossings.
     get ambient() { return amb; }, get ambOb() { return amb?.ob; },
     get walkNets() { return sidewalks.active(floor(lastPX / CS), floor(lastPZ / CS)); },
