@@ -2,7 +2,8 @@
 // public/lib/gltf-loader.js (out of the JS bundle, scripts/build-gltf-ext.mjs). Node scripts and tests get three's own loader.
 import G from './gltf-three.js';
 let P = null;
-const real = () => P ||= globalThis.document?.baseURI
+// Node verification can supply a file: baseURI for model fixtures.
+const real = () => P ||= !globalThis.process?.versions?.node && globalThis.document?.baseURI
   ? (globalThis.__koopGL = G, import(/* @vite-ignore */ new URL('lib/gltf-loader.js', document.baseURI).href))
   : import(/* @vite-ignore */ ['three', 'addons/loaders/GLTFLoader.js'].join('/'));
 export class GLTFLoader {
