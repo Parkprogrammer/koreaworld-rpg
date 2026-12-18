@@ -118,10 +118,10 @@ function inland(x0, z0, n, h, cover, wet) {
     bs: [x0+520, (lo+hi)/2, z0+520, Math.hypot(500, 500, (hi-lo)/2)] };
 }
 
-function terrainReader(fetchTile) {
-  const tile = cache(async k => field(await fetchTile('t', k)), 8);
+function terrainReader(tile, bank) {
   return async function terrain(tx, tz) {
     const x0 = tx*T-20, z0 = tz*T-20, n = 105;
+    const quay = tx>=-109 && tx<=-108 && tz>=-162 && tz<=-161;
     const gx = floor(x0/M), gz = floor(z0/M);
     const sx = floor((x0+1040)/M)-gx, sz = floor((z0+1040)/M)-gz;
     const tiles = [];
@@ -150,11 +150,13 @@ function terrainReader(fetchTile) {
         }
       }
     }
-    return { heights, cover, lake: anyWet ? inland(x0, z0, n, heights, cover, wet) : null };
+    if (quay) for (let j=0,k=0;j<n;j++) for(let i=0;i<n;i++,k++)
+      bank.grade(x0+10*i,z0+10*j,heights,cover,wet,k);
+    return { heights, cover, lake: anyWet || quay ? inland(x0, z0, n, heights, cover, wet) : null };
   };
 }
 
-export async function loadNorth({ toXZ, scene, loadScenery }) {
+export async function loadNorth({ toXZ, scene, loadScenery, land, ...overview }) {
   // These files ship in the site build, including when the older KR chunks have an R2 origin.
   const get = async name => {
     const response = await fetch('north/' + name + '.bin');
@@ -181,6 +183,11 @@ export async function loadNorth({ toXZ, scene, loadScenery }) {
     const [name, a, b] = ref;
     return inflate((await page(name)).slice(a, b).stream());
   };
+  const terrainField = cache(async k => {
+    const buf = await fetchTile('t', k);
+    return buf && field(buf);
+  }, 8);
+  const relief = scene && overview.horizon && land.createRelief({ scene, field: terrainField, surf, water, ...overview });
   const vectors = cache(async k => {
     const buf = await fetchTile(k[0], k.slice(2));
     if (!buf) return null;
@@ -194,6 +201,7 @@ export async function loadNorth({ toXZ, scene, loadScenery }) {
   };
   const regions = meta.cities.map(([sigungu, en, a, o]) => ({ ...at(a, o), sido: '북한', sigungu, en }));
   const sites = meta.sites.map(p => ({ ...p, ...at(p.lat, p.lon) }));
+  const bank = land.embankment(sites.find(p=>p.key==='square'));
   const places = meta.places.map(([name, en, a, o, kind]) => ({ ...at(a, o), name, en, kind, sub: '북한' }))
     .concat(sites.map(p => ({ ...p, sub: '북한 평양시', kind: 'l' })));
   const detect = (x, z) => {
@@ -252,14 +260,17 @@ export async function loadNorth({ toXZ, scene, loadScenery }) {
     }
     return river;
   }
-  function prime(x, z, collider) {
+  function primeCity(x, z, collider) {
     if (!scene || Math.abs(x-regions[0].x) > 14000 || Math.abs(z-regions[0].z) > 14000) return;
     return task ||= Promise.all([loadScenery(), file('skyline'), file('models')])
       .then(([m, buf, models]) => city = m.createPyongyang({ scene, sites, collider, models, blocks: JSON.parse(td.decode(buf)) }))
       .catch(e => { task = null; console.warn(e); });
   }
   return {
-    ...surf, regions, places, sites, routes: meta.roads, prime, detect, view, water,
+    ...surf, regions, places, sites, routes: meta.roads, relief, detect, view, water,
+    prime(x,z,collider) {
+      return Promise.all([relief?.update(x,z),primeCity(x,z,collider)]);
+    },
     skipProps(name, tx, tz) { return localProps.has(name) && this.owns(tx, tz); },
     walls(tx, tz) { return this.owns(tx, tz) ? walls : undefined; },
     has: (x, z) => !!surf.codeAt(x, z),
@@ -267,11 +278,12 @@ export async function loadNorth({ toXZ, scene, loadScenery }) {
       : !!(surf.codeAt(tx*C, tz*C) || surf.codeAt(tx*C+250, tz*C) ||
            surf.codeAt(tx*C, tz*C+250) || surf.codeAt(tx*C+250, tz*C+250)),
     macro: (kind, tx, tz) => vectors(kind+'_'+keyOf(tx >> 5, tz >> 5)),
-    terrain: terrainReader(fetchTile),
+    terrain: terrainReader(terrainField, bank), deck: bank.deck,
     railTiles: meta.tiles.rw,
     rail: async key => JSON.parse(td.decode(await fetchTile('rw', key))),
     update(pos, loaded, collider) {
-      if (!city) { prime(pos.x, pos.z, collider); return; }
+      relief?.update(pos.x,pos.z);
+      if (!city) { primeCity(pos.x, pos.z, collider); return; }
       city.update(pos, loaded);
     },
   };
