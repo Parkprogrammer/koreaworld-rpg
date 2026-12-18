@@ -12,7 +12,7 @@ import { onlineHour, advanceLife } from './daily-life.js';
 import { schedulePace, streetPace, tempWalk, wxWalk } from './pace.js';
 import { idleCue, stepGait, stepPosture, writeFade, blendPoses, turnStride } from './gait.js';
 import { laugh, LAUGH_R } from './laugh-sound.js';
-import { pickStyle, styPose, walkStyleShader, bakeArmStyles, neutralPhases, switchOk, BAKE_WIDTH, ROWS, STY, strideOf, paceOf, pushesStroller, seatPhoneOn, pullsTrolley, seatCross, shopBag } from './walk-style.js';
+import { pickStyle, styPose, walkStyleShader, bakeArmStyles, neutralPhases, switchOk, BAKE_WIDTH, ROWS, STY, strideOf, paceOf, pushesStroller, seatPhoneOn, pullsTrolley, seatCross, shopBag, smokes, smokeBeat, SLEEVE, sleeveShare, coupleHold, PAD, padOf } from './walk-style.js';
 import { hypot as hy } from '../lib/hyp.js';
 // 시민(NPC) 관리자. Vite 번들 밖 모듈(lazy-entry의 extMod('npc')로 처음 쓸 때 받는다). 번들 함수와 three.js는 globalThis.__koopLib로 받고, CSS는 번들에 남는다.
 const { THREE, SEOUL_DONGS, assetUrl, segProj, mkEl, ldJ, svJ, n3, getSh, loadGlbGeometries, wanted, lifeText, FleetSpecs, T3 } = globalThis.__koopLib;
@@ -54,7 +54,7 @@ export function createNpcManager(
 ) {
   const NC = getSh().ui.npc, NID = NC.id, NCOL = NC.c, NK = NC.k, NT = NC.t, KEY = NID[0];
   const getKey = () => { try { return sessionStorage[KEY] || ''; } catch { return ''; } };
-  const { lat: oLat, lon: oLon, kx, kz } = manifest.origin, uN = { value: 0 }, uB = { value: null }, uT = { value: 0 }, uHP = { value: [] };
+  const { lat: oLat, lon: oLon, kx, kz } = manifest.origin, uN = { value: 0 }, uB = { value: null }, uT = { value: 0 }, uHP = { value: [] }; let slvT = -1e9;
   // 마음 모형(psyche.js): 자세와 걸음 빠르기에 쓴다. 못 받으면 나이로만 정한다
   let PY = null;
   const toX = lo => (lo - oLon) * kx, toZ = la => -(la - oLat) * kz, toLL = (x, z, n = 4) => [rd(oLat - z / kz, n), rd(oLon + x / kx, n)];
@@ -1784,6 +1784,9 @@ export function createNpcManager(
       a.restYaw = a.yaw + (a.hs0 & 1 ? 1 : -1) * (.65 + r * 2);
       // 벤치에 앉기 (public/npc/npc-places.js seat): 쉬는 활동이면 근처 빈 벤치로 걸어가 앉는다
       if (a.st = pl?.seat(a, seatClear) || pl?.door?.(a, effH())) { a.wt += 6 + r * 30; a.ph = 0; }
+      // 담배 한 대 (추정): 흡연자가 일하다, 쉬다, 먹고 나서 멈추면 반쯤은 그 자리에서 40~70초 피운다. 공원, 아이 곁, 비 오는 날은 안 피운다
+      else if (a.npc && !isKid(a.npc) && a.zone !== 'park' && !a.cmp && !a.strl && !a.trl && /work|cafe|lunch|social|dinner|errand|night|bar/.test(a.activity || '') && weather?.mode !== 'rain' && smokes(a.hs0, a.npc.age ?? 30, a.npc.sex === T.ch.sx[0]) && Math.random() < .45) {
+        a.smk = simT - (a.hs0 & 7); a.wt = max(a.wt, 40 + (a.hs0 % 31)); a.ph = 0; }
       else if (a.marketWalk && a.ch?.c === 6 && !a._rd && !a._np && canStop(a) && pl.marketAisle(market,a.x,a.z)) {
         // 구경하려 서는 곳만 통행로에서 양옆으로 한정한다.
         a.wt = a.ph = 0; a.restYaw = null;
@@ -1874,7 +1877,7 @@ export function createNpcManager(
       ambP ||= import('./ambient-crowd.js').then(m => {
         if (disposed || !ambG) return;
         const ids = ambArs.map(a => a.id), kids = ids.map((id, k) => AMB_KID.test(id) ? k : -1).filter(k => k >= 0), youth = ids.map((id, k) => /youth/.test(id) ? k : -1).filter(k => k >= 0), work = ids.map((id, k) => /worker/.test(id) ? k : -1).filter(k => k >= 0), office = ids.map((id, k) => /office/.test(id) ? k : -1).filter(k => k >= 0), old = ids.map((id, k) => AMB_OLD.test(id) ? k : -1).filter(k => k >= 0);
-        amb = m.createAmbientCrowd({ THREE, scene, G: ambG, mat: cMat, max: 440, archs: ambArs.map(a => ({ id: a.id, h: a.heightM || 1.68 })), animName: NID[10], umb: pl?.umbKit?.(),
+        amb = m.createAmbientCrowd({ THREE, scene, G: ambG, mat: cMat, max: 600, archs: ambArs.map(a => ({ id: a.id, h: a.heightM || 1.68 })), animName: NID[10], umb: pl?.umbKit?.(),
           look: (id, sd, hM) => { const hs = .93 + (sd % 15) * .01; return { hs, ...lookFor(null, id, sd, hM * hs) }; },
           phase: (p, dist, id) => stepWalkPhase(p, dist, id, 1),
           // seniors and kids by the hour's group mix (citizen-density groupMixAt), else office, youth and workers
@@ -2163,6 +2166,7 @@ export function createNpcManager(
     const sp = sunPhase(h, oLat - pz / kz, oLon + px / kx); // 시민 불빛: 그 날 실제 해 진 뒤 밤, 지기 1시간 전부터 저녁
     uN.value = tod === 'night' || sp === 'night' ? 1 : tod === 'sunset' || sp === 'sunset' ? .35 : 0;
     uT.value = performance.now() / 1e3 % 1e4;
+    if (!(abs(uT.value - slvT) < 5)) { slvT = uT.value; const fc = weather?.liveOn || weather?.climOn ? weather.feelsC : NaN, mo = new Date(Date.now() + 324e5).getUTCMonth() + 1; SLEEVE.value = sleeveShare(fc, mo); PAD.value = padOf(fc, mo); } // 긴소매 몫 (walk-style.js, 추정)
     const routesChanged = coll.sidewalkAt && sidewalks.tick(tx0, tz0, low);
     sim?.warm(tx0, tz0, isWeekend());
     if (routesChanged || low !== lastLow || key !== lastKey || marketChanged(px,pz) || lastBody !== ux?.life?.n || d2(px, pz, lastPX, lastPZ) > 55) refreshActive(px, pz, tod, wMode);
@@ -2364,7 +2368,9 @@ export function createNpcManager(
       // 아이는 보호자 곁에 그대로 둔다. 건널목 대기 줄에서는 나란히 선다
       const grp = g && !g.ab && a.cmp && g.wt > 1 && g.wt < 99 && !g.sit && !g.xg && !g._crossWalk && !a.sit;
       // 손잡고 걷기 (추정): 8살 이하 아이는 우산, 유모차가 없으면 보호자 왼쪽(빈손 쪽)에 붙어 손을 잡는다
-      a.hih = !!(g && !g.ab && isKid(a.npc) && (a.npc.age ?? 9) <= 8 && !(a.kdash > simT) && !a.sit && !g.sit && !g.strl && !(a.soloCanopy || a.sharedCanopy || a.passGrip || g.soloCanopy || g.sharedCanopy || g.passGrip || g.liftGrip));
+      // 연인은 같은 손잡기를 쓴다 (walk-style.js coupleHold, 추정). 아이가 이미 그 손을 잡고 있으면 양보
+      const cpl = !!(g && !g.ab && a.cmp && a.npc && g.npc && !isKid(a.npc) && !(g.hihK && g.hihK !== a && g.hihT > simT - .3) && coupleHold(a.hs0, g.hs0, a.npc.age, g.npc.age, a.npc.sex === T.ch.sx[0], g.npc.sex === T.ch.sx[0], g.activity, simT));
+      a.hih = !!(g && !g.ab && (isKid(a.npc) && (a.npc.age ?? 9) <= 8 && !(a.kdash > simT) || cpl) && !a.sit && !g.sit && !g.strl && !(a.soloCanopy || a.sharedCanopy || a.passGrip || g.soloCanopy || g.sharedCanopy || g.passGrip || g.liftGrip));
       if (a.hih) g.hihK = a, g.hihT = simT;
       // 아이와 걷는 보호자는 아이 걸음에 맞추고, 아이가 1.2 m 넘게 처지면 점점 늦추고 6 m 넘게 처지면 서서 기다린다 (어른이 아이와 걸으면 느려진다; 크기는 추정)
       if (g && !g.ab && isKid(a.npc)) { const lag = -((a.x - g.x) * sin(g.yaw) + (a.z - g.z) * cos(g.yaw)); if (!(g._kidT === simT) || lag > g._kidLag) { g._kidLag = lag; g._kidSpd = a.spd0 || a.spd; } g._kidT = simT; }
@@ -2704,7 +2710,7 @@ export function createNpcManager(
       else if (hl || tk || a.plazaLook) { lx = px - a.x; lz = pz - a.z; lk = a.plazaLook ? 3 : 5; }
       else if (a.restYaw != null && a.wt > 0 && !a.xg) { lx = sin(a.restYaw); lz = cos(a.restYaw); lk = 3; }
       else if (g && a.kdash > simT && !mv) { lx = g.x - a.x; lz = g.z - a.z; lk = 4; } // 앞질러 와서는 돌아서 보호자를 본다
-      if (!(a.wt > 0)) { a.restYaw = null; a.ph = 0; }
+      if (!(a.wt > 0)) { a.restYaw = null; a.ph = 0; a.smk = 0; }
       const busy = mv || kr || a.plazaLook || a.st?.peer || nc || tk || gr || hl || spc || arriving || glance || linger || a.wv > 0;
       if (a.snackAt != null) {
         if (isR || wxm === 'snow') {
@@ -2856,7 +2862,7 @@ export function createNpcManager(
       if (a.wet && mv && a._av == null && cMat?.userData.grip && slot.fade.itemSize === 4 && a.ws !== STY.call && a.ws !== STY.screen && a.arch !== 'kr-senior-m' && !isKid(a.npc))
         slot.fade.setW(k, Math.round(.07 * 160 + 96) * 65536 + Math.round(min(1.95, (a.hM || 1.65) / (a.hs || 1) * .99) * 128) * 256 + Math.round(.13 * 160 + 96));
       // 손잡고 걷기: 보호자 왼손(빈손, 양수)과 아이 오른손(음수)이 둘 사이 한 점에서 만난다. 근거리 아바타는 같은 점을 a.hH로 받는다
-      a.sbH = null;
+      a.sbH = null; a.smH = null; a.smP = null;
       const hk = a.hih ? a : a.hihK?.hih && a.hihT > simT - .3 && liveAct.get(a.hihK.npc?.uuid) === a.hihK ? a.hihK : null, hg = hk && (hk === a ? g : a);
       a.hH = null;
       if (hk && hg) {
@@ -2891,6 +2897,13 @@ export function createNpcManager(
       else if (a.sph && a.sit && !mv && a._av == null && cMat?.userData.grip && slot.fade.itemSize === 4 && !(a.soloCanopy || a.sharedCanopy || a.passGrip || a.liftGrip)) {
         const hs = a.hs || 1, b = .012 * Math.sin(simT * .9 + (a.hs0 & 31));
         slot.fade.setW(k, Math.round(min(.99, .06 / hs) * 160 + 96) * 65536 + Math.round(min(1.95, ((a.st?.seatHeight ?? .45) + .36 + b) / hs) * 128) * 256 + Math.round(min(.99, .3 / hs) * 160 + 96));
+      }
+      // 담배: 빈손(왼쪽)이 허리 앞(쉼)과 입(한 모금) 사이를 오간다. 근거리 아바타와 연기(npc-places)도 a.smH, a.smP를 쓴다
+      else if (a.smk && !mv && !a.sit) {
+        const [kk, p] = smokeBeat(simT - a.smk), s0 = sin(a.yaw), c0 = cos(a.yaw), hs = a.hs || 1, hM = a.hM || 1.65;
+        const X = (.13 - .08 * kk) * hs, Z = (.2 - .05 * kk) * hs, Y = hM * (.56 + .29 * kk);
+        a.smH = { x: a.x + c0 * X + s0 * Z, y: (a._gy ?? a.y ?? 0) + Y, z: a.z - s0 * X + c0 * Z }; a.smP = p >= 0 ? p : null;
+        if (a._av == null && cMat?.userData.grip && slot.fade.itemSize === 4 && !(a.soloCanopy || a.sharedCanopy || a.passGrip || a.liftGrip)) slot.fade.setW(k, Math.round(min(.99, X / hs) * 160 + 96) * 65536 + Math.round(min(1.95, Y / hs) * 128) * 256 + Math.round(cl(Z / hs, -.6, .99) * 160 + 96));
       }
       else if (nc && a.say && !mv && !a.sit && a._av == null && cMat?.userData.grip && slot.fade.itemSize === 4 && !(a.soloCanopy || a.sharedCanopy || a.passGrip || a.liftGrip)) {
         const b = Math.max(0, Math.sin(simT * 5.3 + (a.hs0 & 63))) ** 2;

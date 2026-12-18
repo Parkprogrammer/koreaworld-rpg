@@ -20,7 +20,7 @@ try {
   const page = await browser.newPage({ viewport: { width: 1600, height: 520 } });
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
-  page.on('console', m => { if (m.text().startsWith('phones')) console.log(m.text()); });
+  page.on('console', m => { if (/^(phones|SLV)/.test(m.text())) console.log(m.text()); });
   // Shader compilation can leave a missing garment without throwing a JS exception.
   page.on('console', msg => {
     if (msg.type() === 'error' && /WebGLProgram|Shader Error|VALIDATE_STATUS/i.test(msg.text())) errors.push(msg.text());
@@ -69,7 +69,8 @@ try {
     for (const [i, s] of styles.entries()) {
       const arch = ['kr-office-m', 'kr-youth-f', 'kr-senior-m', 'kr-youth-m', 'kr-office-f'][i % 5];
       const p = look.archAvatar({ uuid: 'ws' + i, age: s === 15 || s === 6 ? 72 : 30 }, arch);
-      const CARRY = { 'kr-office-m': { w:.082, d:.35, h:.223, body:0x2a201b, trim:0x181310, brass:true, rigid:true }, 'kr-youth-f': { w:.088, d:.26, h:.29, body:0xebe3d2, trim:0xcfc4ae }, 'kr-office-f': { w:.082, d:.24, h:.23, body:0x5a3c2e, trim:0x3b261c, brass:true } }; const d = await mgr.makeDouble({ ...p, acc: {}, face: 1, brow: 1, mouth: 1, fs: 1, bd: 0 }, { carry: globalThis.GEST === 'wet' ? CARRY[arch] : undefined });
+
+      const CARRY = { 'kr-office-m': { w:.082, d:.35, h:.223, body:0x2a201b, trim:0x181310, brass:true, rigid:true }, 'kr-youth-f': { w:.088, d:.26, h:.29, body:0xebe3d2, trim:0xcfc4ae }, 'kr-office-f': { w:.082, d:.24, h:.23, body:0x5a3c2e, trim:0x3b261c, brass:true } }; const d = await mgr.makeDouble({ ...p, acc: {}, face: 1, brow: 1, mouth: 1, fs: 1, bd: 0 }, { carry: globalThis.GEST === 'wet' ? CARRY[arch] : undefined, sleeve: globalThis.GEST === 'sleeve' && i % 2 === 0, pad: globalThis.GEST === 'sleeve' && i % 2 === 0 ? { value: .022 } : null }); // WS_GEST=sleeve: 짝수 칸만 겨울 긴소매 if (globalThis.GEST === 'sleeve') { const L = []; d.obj.traverse(o => { if (o.isSkinnedMesh && /skin/i.test([].concat(o.material)[0]?.name || '')) L.push([o.name, d.profile.sleeve, o.geometry.groups.length, o.geometry.userData.slv, [].concat(o.material).length].join(':')); }); console.log('SLV', i, arch, L.join(' ')); }
       scene.add(d.obj);
       d.obj.position.x = (i - (styles.length - 1) / 2) * .9;
       d.obj.rotation.y = .75;

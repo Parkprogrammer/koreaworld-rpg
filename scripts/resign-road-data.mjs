@@ -3,7 +3,8 @@
 // not at hand. For verified interior point edits: the values stay per road index, and the roads whose points changed against
 // --from=<git rev> are listed (their values carried over, not rematched). Rebake with the real builders when the inputs are back.
 // The game skips a file whose sig is not the one of manifest.mapRoads (lane paint, street traffic, speed limits all off).
-// Use: node scripts/resign-road-data.mjs --from=<git rev of the manifest the files were built for> [--check]
+// Use: node scripts/resign-road-data.mjs --from=<git rev of the manifest the files were built for> [--max-move=m] [--check]
+// --max-move: allow line ends to move up to m metres (whole-road shifts, scripts/realign-roads-to-hd.mjs uses 6).
 import fs from 'node:fs';
 import { prepareRoadData, roadSig } from './lib/map-road-data.mjs';
 export { roadSig };
@@ -14,6 +15,8 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CHECK = process.argv.includes('--check');
 const from = process.argv.find(a => a.startsWith('--from='))?.slice(7);
+const maxMove = +(process.argv.find(a => a.startsWith('--max-move='))?.slice(11) || 0);
+if (maxMove) globalThis.__resignMaxMove = maxMove;
 // Recompute the bus flags from the processed layer even when an interior
 // edit falls between the coordinates sampled by roadSig().
 const file = 'public/chunks/manifest.json';

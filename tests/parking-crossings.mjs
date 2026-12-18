@@ -12,7 +12,7 @@ for (const f of fs.readdirSync(CH)) {
   let m = f.match(/^c_(-?\d+)_(-?\d+)\.bin$/);
   if (m) { const b = fs.readFileSync(`${CH}/${f}`); roads.push(decodeChunk(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)).roads); continue; }
   m = f.match(/^s_(-?\d+)_(-?\d+)\.json$/);
-  if (m) for (const [x, z, , , label] of JSON.parse(fs.readFileSync(`${CH}/${f}`, 'utf8'))) if (label) { const sx = +m[1] * 500 + x, sz = +m[2] * 500 + z, k = Math.floor(sx / 50) + ',' + Math.floor(sz / 50); (shops.get(k) || shops.set(k, []).get(k)).push([sx, sz]); }
+  if (m) for (const [x, z, , , label] of JSON.parse(fs.readFileSync(`${CH}/${f}`, 'utf8'))) if (label) { const sx = x, sz = z, k = Math.floor(sx / 50) + ',' + Math.floor(sz / 50); (shops.get(k) || shops.set(k, []).get(k)).push([sx, sz]); }
 }
 const clear = parkingClearZones(roads, fs.readFileSync('public/data/seoul-crossings.bin'));
 assert.ok(clear.pads > 50000 && clear.corners > 50000, `clear zones: ${clear.pads} pads, ${clear.corners} corners`);

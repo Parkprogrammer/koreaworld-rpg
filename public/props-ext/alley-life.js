@@ -337,6 +337,30 @@ function signTexture(THREE) {
   return t;
 }
 import { boxPool } from './box-pool.js';
+// parked car spots of one chunk (+5 m) from the 2 km parking tiles ('ALPK', u16 x, u16 z at .05 m, u8 yaw, u8 kind): [x, z, fx, fz]
+const pkTiles = new Map();
+const pkTile = (X, Z) => {
+  const k = X + '_' + Z;
+  if (!pkTiles.has(k)) {
+    const url = globalThis.__koopLib?.assetUrl?.(`data/parking/p_${k}.bin`) || new URL(`data/parking/p_${k}.bin`, document.baseURI).href;
+    pkTiles.set(k, fetch(url).then(r => (r.ok ? r.arrayBuffer() : null)).then(b => (b && b.byteLength >= 8 && new DataView(b).getUint32(0, true) === 0x4b504c41 ? new DataView(b) : null)).catch(() => null));
+  }
+  return pkTiles.get(k);
+};
+export function parkedIn(tx, tz) {
+  const x0 = tx * 500 - 5, x1 = tx * 500 + 505, z0 = tz * 500 - 5, z1 = tz * 500 + 505, T = [];
+  for (let X = Math.floor(x0 / 2000); X <= Math.floor(x1 / 2000); X++) for (let Z = Math.floor(z0 / 2000); Z <= Math.floor(z1 / 2000); Z++) T.push([X, Z]);
+  return Promise.all(T.map(([X, Z]) => pkTile(X, Z).then(v => {
+    const out = [];
+    if (v) for (let i = 0, n = v.getUint32(4, true); i < n; i++) {
+      const o = 8 + i * 6, x = X * 2000 + v.getUint16(o, true) * .05, z = Z * 2000 + v.getUint16(o + 2, true) * .05;
+      if (x < x0 || x > x1 || z < z0 || z > z1) continue;
+      const y = v.getUint8(o + 4) * Math.PI / 128; out.push([x, z, Math.sin(y), Math.cos(y)]);
+    }
+    return out;
+  }))).then(a => a.flat(), () => []);
+}
+
 export function createAlleyLife({ THREE }, scene) {
   const G = () => globalThis.__game, perR = new Map(), perM = new Map(), perC = new Map(), perB = new Map(), perK = new Map(), o3 = new THREE.Object3D(), col = new THREE.Color(), m4 = new THREE.Matrix4();
   const X = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3();
@@ -408,7 +432,13 @@ export function createAlleyLife({ THREE }, scene) {
     while (!SH) yield;
     while (!MK) yield;
     const nearShop = (x, z) => SH.some(q => (q[0] - x) ** 2 + (q[1] - z) ** 2 < 144) || MK.some(q => (q[0] - x) ** 2 + (q[1] - z) ** 2 < 14400);
-    const B0 = [], K0 = [], wallAt = (x, z) => inB(x, z, null), freeB = (x, z) => !inB(x, z, null) && !coll.hits?.({ x, z }, .3) && !nearShop(x, z);
+    // kerbside parked cars (public/data/parking, scripts/bake-alley-parking.mjs, class 5 alleys since 2026-12-19): a bin or a 주차금지 cone
+    //   never stands where a baked car parks (the car body, 4.6 x 1.8 m, plus .3 m)
+    let PK = null;
+    parkedIn(tx, tz).then(r => { PK = r; });
+    while (!PK) yield;
+    const onCar = (x, z) => PK.some(([cx, cz, fx, fz]) => { const dx = x - cx, dz = z - cz; return dx * dx + dz * dz < 9 && Math.abs(dx * fx + dz * fz) < 2.6 && Math.abs(dz * fx - dx * fz) < 1.2; });
+    const B0 = [], K0 = [], wallAt = (x, z) => inB(x, z, null), freeB = (x, z) => !inB(x, z, null) && !coll.hits?.({ x, z }, .3) && !nearShop(x, z) && !onCar(x, z);
     for (const w of st.roadsOfChunk(tx, tz) || []) {
       if (w.bridge || w.ys || !(w.c === 5 || w.c === 6) || (w.w || 4) > 7 || w.pts.length < 2) continue;
       const P = w.pts, n = P.length;

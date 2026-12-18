@@ -159,6 +159,72 @@ const {
     assert.equal((ls.innerHTML.match(/data-q=\d+/g) || []).length, 8, '8 quick-jump buttons rendered');
     assert.ok(ce.innerHTML.includes('<button data-q=c>📋 링크 복사</button>'), 'Copy button (text in HTML so English mode reaches it) rendered inside #sw-cur');
 
+    // The guide shares the country's lightweight directory. Merely browsing
+    // it must not create a teleport, or let a late response replace a query.
+    assert.ok(ls.innerHTML.includes('data-tour=open'));
+    const directory=data('data/peninsula.json').places.map(([name,en,a,o,kind,city])=>({
+      name,en,kind,sub:city?'북한 '+city:'북한',x:(o-lon)*kx,z:(lat-a)*kz,countryCode:'KP',
+    }));
+    const sites=directory.filter(p=>p.sub!=='북한');
+    const tour=action=>{
+      const b=makeEl('button');
+      b.dataset.tour=action;
+      return rt.onclick({target:b});
+    };
+    const count=()=>[...ls.innerHTML.matchAll(/data-i=\d+/g)].length;
+    let resolve;
+    map.destinations=()=>new Promise(accept=>{resolve=accept});
+    const first=tour('open');
+    assert.ok(ls.innerHTML.includes('불러오는 중'));
+    await tour('close');
+    resolve(directory);
+    await first;
+    assert.ok(ls.innerHTML.includes('data-tour=open'));
+    map.destinations=async()=>[];
+    await tour('open');
+    assert.ok(ls.innerHTML.includes('다시 시도'));
+    map.destinations=async()=>directory;
+    await tour('open');
+    assert.equal(count(),sites.length);
+    assert.ok(!ls.innerHTML.includes('강남역'));
+    assert.ok(ls.innerHTML.includes('개성 남대문'));
+    const categories=[...ls.innerHTML.matchAll(/data-tour="(\d+)"/g)].map(r=>r[1]);
+    assert.ok(categories.length>=7);
+    let listed=0;
+    for(const c of categories.slice(1)){
+      await tour(c);
+      listed+=count();
+      if(c==='1')for(const name of ['개성 남대문','정방루','구천각','만경대고향집','만노문','청류정','애련당','전금문','괘궁정','륙승정','의주읍성 남문'])
+        assert.ok(ls.innerHTML.includes(name),name);
+      if(c==='2'){
+        for(const name of ['묘향산 보현사','령통사','장안사 터','묘길상','정백사원','봉수교회','장충성당','룡흥사','천주사','서운사','안국사','자혜사','안화사','박천 봉린산 심원사'])
+          assert.ok(ls.innerHTML.includes(name),name);
+      }
+      if(c==='3'){
+        for (const name of ['공민왕릉','칠릉떼','명릉군','로암리 고인돌','수산리 벽화고분']) assert.ok(ls.innerHTML.includes(name));
+      }
+      if(c==='4')for(const name of ['삼선암','룡문대굴','울림폭포','중앙동물원','몽금포','수양산폭포','리명수폭포'])
+        assert.ok(ls.innerHTML.includes(name),name);
+      if(c==='5')for(const name of ['금수산태양궁전','우의탑','천리마동상','해방탑','판문각','평화박물관','청진 포항광장'])
+        assert.ok(ls.innerHTML.includes(name),name);
+      if(c==='6'){
+        assert.ok(ls.innerHTML.includes('원산 옛 역사'));
+        assert.ok(ls.innerHTML.includes('두만강역'));
+        assert.ok(ls.innerHTML.includes('라선 비파도다리'));
+        assert.ok(ls.innerHTML.includes('만포 압록강철교'));
+      }
+    }
+    assert.equal(listed,sites.length);
+    assert.equal(teleports.length,0);
+    await tour('4');
+    let guidePreview;
+    map.preview=p=>{guidePreview=p};
+    inp.onkeydown({key:'Enter',preventDefault(){}});
+    assert.ok(sites.some(p=>p.name===guidePreview.label && p.x===guidePreview.x && p.z===guidePreview.z));
+    delete map.preview;
+    delete map.destinations;
+    assert.equal(teleports.length,0);
+    assert.ok(mgr.open);
     // Type query -> quick-jump hidden, choseong matches 강남역
     inp.value = 'ㄱㄴㅇ';
     inp.oninput();

@@ -417,31 +417,80 @@ function pagodaFence(m,n,r,y) {
     }
   });
 }
+// The restored pagoda measures 8.58 m above the paving. The three
+// lower steps and projecting lotus at the waist carry thirteen courses.
+// Two ledges support each roof stone, with eight bells at the turned tips.
 function sokka(m) {
-  const y=1.5,limestone=0xd8bf95,dark=0xa28b6f,cream=0xe5d1ad;
-  m.disc(0,0,2.4,y,y+.1,0x73674c,8);
-  pagodaFence(m,8,2.2,y+.04);
-  courses(m,8,[[y,.98],[y+.18,.98,dark],[y+.25,.9,cream],[y+.39,.86,limestone],
-    [y+.46,.72,cream],[y+.82,.72,dark],[y+.91,.85,limestone],[y+1.03,.85,cream],[y+1.1,.65,ash]]);
-  let t=y+1.1;
+  const y=1.58,limestone=0xc7aa85,dark=0x806e5c,cream=0xe2c89f;
+  m.ring(0,0,2.472,2.472,y-.044,2.472,2.472,y+.034,0x766655,8,0x71704d,PI/8);
+  // The round apron runs into two grass courts. A flush band of setts
+  // and clipped shrubs curve around the paving, clear of both axes.
+  if(m.near)for(let i=0;i<64;i++){
+    const a=TAU*i/64,b=TAU*(i+1)/64,t=(a+b)*.5;
+    const p=(u,r,h)=>[r*cos(u),y+h,r*sin(u)];
+    if(abs(cos(t))<.395)continue;
+    m.face(p(a,6.34,.023),p(b,6.34,.023),p(b,6.723,.023),p(a,6.723,.023),i%2?0xa49a8c:0xb2a699);
+    m.face(p(a,6.723,.024),p(b,6.723,.024),p(b,6.846,.024),p(a,6.846,.024),0xd7c8ae);
+    const x=7.144*cos(t),z=7.144*sin(t);
+    m.ring(x,z,.385,.36,y-.065,.262,.233,y+.126,i%2?0x475e36:0x49613c,7,0x58744a,t);
+  }
+  pagodaFence(m,8,2.2,y+.027);
+  courses(m,8,[[y,1.002],[y+.119,1.002,dark],[y+.157,.914,cream],
+    [y+.241,.914,limestone],[y+.278,.824,cream],[y+.382,.824,ash],
+    [y+.421,.721,cream],[y+.59,.581,limestone],[y+.854,.581,dark],
+    [y+.942,.702,limestone],[y+1.052,.702,cream],[y+1.154,.532,ash]]);
+  if(m.near)for(let i=0;i<8;i++)m.frame(0,0,i*PI/4,()=>{
+    for(const s of both){
+      const a=s*.143;
+      const l=[a-.129,y+.442,.732],r=[a+.129,y+.442,.732];
+      const top=[a,y+.613,.588],ridge=[a,y+.493,.741];
+      m.tri(l,r,ridge,0xcab28c);
+      m.tri(r,top,ridge,dark);m.tri(top,l,ridge,cream);
+      m.box(s*.198,.579,.064,.069,y+.576,y+.875,0xb09873);
+    }
+    m.box(0,.592,.445,.072,y+.837,y+.912,0xcbb591);
+  });
+  let t=y+1.154;
   for(let j=0;j<13;j++){
-    const r=.625-j*.028,h=.586-j*.021,flare=r+.14,col=tint(limestone,j%2?.96:1.03);
-    courses(m,8,[[t,r],[t+.52*h,r,col],[t+.62*h,flare,dark,.032],
-      [t+.78*h,flare,cream,.044],[t+h,r-.03,col]]);
+    const r=.447-j*.019,h=.544-j*.017,flare=r+.143-j*.0017,col=tint(limestone,j%2?.96:1.03);
+    const roof=t+h*.612;
+    const shaft=[[t,r],[t+h*.422,r,col]];
+    if(m.near)shaft.push([t+h*.478,r+.052,dark],[t+h*.551,r+.073,ash]);
+    courses(m,8,[...shaft,[roof,flare,dark,.037],
+      [t+.782*h,flare,cream,.053],[t+h,r-.018,col]]);
     if(m.near)for(let i=0;i<8;i++){
-      const a=i*PI/4+PI/8,x=flare*cos(a)/cos(PI/8),z=flare*sin(a)/cos(PI/8),b=t+.64*h;
-      m.box(x,z,.035,.035,b-.12,b+.025,0x655942);
-      m.ring(x,z,.046,.046,b-.16,.028,.028,b-.08,0x574d3d,4,null);
+      const a=i*PI/4+PI/8,x=flare*cos(a)/cos(PI/8),z=flare*sin(a)/cos(PI/8);
+      m.frame(0,0,i*PI/4,()=>{
+        const w=2*r*Math.tan(PI/8),d=w*.397;
+        // Thin weathered jambs and a shadow under the projecting stone.
+        const z=r+.022,y1=t+.013,y2=t+h*.426;
+        for(const s of both){
+          const a=s*d-.018,b=s*d+.018;
+          m.face([a,y1,z],[b,y1,z],[b,y2,z],[a,y2,z],tint(col,.812));
+        }
+        m.face([-d+.017,t+h*.311,z],[d-.017,t+h*.311,z],[d-.017,y2,z],[-d+.017,y2,z],tint(col,.692));
+      });
+      m.box(x,z,.035,.035,roof-.052,roof+.062,0x574638);
+      m.ring(x,z,.052,.052,roof-.121,.032,.032,roof-.035,0x68563f,5,null);
+      m.tri([x-.037,roof-.112,z],[x+.037,roof-.112,z],[x,roof-.21,z+.018],0x756545);
+      m.tri([x,roof-.112,z-.035],[x,roof-.112,z+.035],[x+.018,roof-.211,z],0x433b2d);
     }
     t+=h;
   }
-  m.disc(0,0,.102,t,t+.99,0x4d514a,8);
-  if(m.near)for(let i=0;i<8;i++)m.disc(0,0,.163-i*.006,t+i*.107,t+i*.107+.05,0x676860,8);
-  courses(m,8,[[t+.85,.105],[t+.97,.32,0x333935],[t+1.07,.29,0x5f5b50],[t+1.16,.08,0x585854]]);
-  m.disc(0,0,.032,t+1.14,t+1.91,0x40403b,6);
-  for(const u of [1.26,1.5,1.72])m.disc(0,0,.069,t+u,t+u+.08,0x756951,6);
-  m.rect(0,0,4.23,4.23,y+.6);
-  m.rect(0,0,1.86,1.86,t+1.91);
+  // Metal spire, nested rings, openwork canopy and three small beads.
+  m.disc(0,0,.078,t,t+.891,0x444841,8);
+  if(m.near)for(let i=0;i<8;i++)m.disc(0,0,.115-i*.004,t+.069+i*.093,t+.109+i*.093,0x69665b,8);
+  courses(m,8,[[t+.754,.105],[t+.88,.235,0x333935],[t+.968,.232,0x5f5b50],[t+1.061,.08,0x585854]]);
+  if(m.near)for(let i=0;i<8;i++){
+    const a=TAU*i/8;
+    m.beam([cos(a)*.16,t+.821,sin(a)*.16],[cos(a)*.212,t+.697,sin(a)*.212],.042,0x514835);
+  }
+  m.disc(0,0,.033,t+1.029,y+8.58,0x40403b,6);
+  for(const u of [1.138,1.294,1.455])m.disc(0,0,.056,t+u,t+u+.065,0x756951,6);
+  const corners=Array.from({length:8},(_,i)=>[(2.248/cos(PI/8))*cos(i*PI/4+PI/8),
+    (2.248/cos(PI/8))*sin(i*PI/4+PI/8)]);
+  m.block(corners,y+.602);
+  m.rect(0,0,2.004,2.004,y+8.58);
 }
 
 function squarePagoda(m,dabo) {
@@ -516,7 +565,7 @@ function upperCourt(m) {
   for(const s of both){
     m.box(8.3*s,18.1,12.2,17,y,y+.034,0x87924f);
     border(m,8.5*s,10.41,11.5,y+.04,true);
-    border(m,8.6*s,26.17,11.64,y+.04,false);
+    border(m,9.754*s,26.17,9.381,y+.04,false);
     at(m,14.41*s,18.54,90,()=>border(m,0,0,15.96,y+.04,true));
   }
   m.disc(-.5,19.8,6.88,y+.04,y+.077,0xdacbb4,30);
@@ -613,9 +662,7 @@ function archives(m) {
     hall(m,18.1,11.3,3,{base,steps:5,shrine:true,boardId:5,bays:3,gable:true});
     for(let i=0;i<=3;i++)post(m,(i-1.5)*4.525,4.75,.18,base+.9,base+4.24,timber,true);
   });
-  at(m,170.2,15.6,14,()=>hall(m,13.9,7.5,3,{base,steps:3,rise:1.98,gable:true}));
-  quarters(m,158.2,30.6,11.1,5.8,-79.7,base);
-  stele(m,171,37.3,base,100.4,true);
+  // The adjacent Suchung shrine, western gate and stele have a separate model.
   // Three interlocking sections of the sutra repository, with projecting gables.
   at(m,151,56.5,6.5,()=>{
     const opts={base,steps:6,rise:2.83,cap:1.83,color:0x487c73};
@@ -643,10 +690,10 @@ export function pohyon(m) {
   for(const p of [
     [49.7,-14.8,14.2,7,3.2],[-34.7,147.8,11.9,7.1,90.7,-3.5],[-41,65.4,12.9,7.6,92.1],
     [-39.5,88.3,18.2,9.5,2.5],[-27.6,62.7,16.7,12.3,-90.5],[-33.7,5.6,11.6,6.8,-2.2],
-    [53.3,104.5,9.7,7.1,4.6],[-46.2,54.9,17,14.3,95],[35.5,164.2,18.3,13.6,5.9,-3.5],
+    [-46.2,54.9,17,14.3,95],[35.5,164.2,18.3,13.6,5.9,-3.5],
     [82.5,100.2,23.3,14.3,2.1]
   ])quarters(m,...p);
-  stele(m,88.5,62.3,0,134,false);
+  // The hexagonal Dharani pillar and Yujom bell stand on the east walk.
 }
 
 // The 1864 rebuilding stele. The shaft and both plinth heights follow
