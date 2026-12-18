@@ -331,6 +331,15 @@ export function createNpcManager(
     if (total > demand) for (let i = 0; i < ws.length; i++) ws[i] *= demand / total;
     return [ws, demand];
   };
+  // 일행 자리: 앞 왼쪽, 앞 오른쪽, 옆 뒤 왼쪽, 옆 뒤 오른쪽 순서로 한 사람씩 맡는다(셋 이상이 한 자리에 겹치지 않게)
+  const chatXY = (g, a) => {
+    const sl = g._sl ||= {}, k0 = a.ks < 0 ? -1 : 1;
+    let k = k0;
+    for (const c of [k0, -k0, 2 * k0, -2 * k0]) { const o = sl[c]; if (!o || o === a || o.cmp !== g.npc?.uuid || liveAct.get(o.npc?.uuid) !== o) { sl[c] = a; k = c; break; } }
+    for (const c in sl) if (sl[c] === a && +c !== k) delete sl[c];
+    const an = g.yaw + k * 1.05, x = g.x + sin(an) * 1.05, z = g.z + cos(an) * 1.05;
+    return swOk(x, z, 2) ? [x, z] : kidXY(g, a.ks);
+  };
   const kidXY = (g, ks = 1) => {
     const x = g.x - sin(g.yaw) * .8 + cos(g.yaw) * .52 * ks, z = g.z - cos(g.yaw) * .8 - sin(g.yaw) * .52 * ks;
     return swOk(x, z, 2) ? [x, z] : [g.x - sin(g.yaw) * .95, g.z - cos(g.yaw) * .95];
@@ -2264,6 +2273,10 @@ export function createNpcManager(
       const rw = !ride?.m && ride?.ag === a, g = !cr && (a.cmp || isKid(a.npc) && a.npc.guardianUuid) ? liveAct.get(a.cmp || a.npc.guardianUuid) : null, nV = a.pts.length >> 1;
       let tx, tz;
       if (rw) { tx = px - 1.3; tz = pz - 1.3; }
+      // 일행이 1초 넘게 서 있으면(가게 앞, 약속 장소) 뒤를 따르던 동료는 비스듬히 앞으로 나와 1.05 m 거리에서 마주 본다(F-formation, Kendon 1990).
+      // 아이는 보호자 곁에 그대로 둔다. 건널목 대기 줄에서는 나란히 선다
+      const grp = g && !g.ab && a.cmp && g.wt > 1 && g.wt < 99 && !g.sit && !g.xg && !g._crossWalk && !a.sit;
+      if (rw) {} else if (grp) [tx, tz] = chatXY(g, a);
       else if (g && !g.ab) [tx, tz] = kidXY(g, a.ks);
       else { cacheWayTarget(a, stillPlayer); tx = a._tx; tz = a._tz; }
       const rem = d2(tx, tz, a.x, a.z);
@@ -2498,6 +2511,10 @@ export function createNpcManager(
         const d = hy(a.w.x - a.x, a.w.z - a.z), ux = (a.w.x - a.x) / d, uz = (a.w.z - a.z) / d, stp = min(d - 1.2, a.spd * .8 * dt);
         if (stp > 0 && swOk(a.x + ux * stp, a.z + uz * stp, 1)) { a.x += ux * stp; a.z += uz * stp; mv = true; lx = ux; lz = uz; lk = 7; a.talkT = max(a.talkT, 1.2); }
       }
+      else if (grp && !nc && !hl && !tk) {
+        if (rem > .3) { const stp = min(rem - .25, max(.5, a.spd * .7) * dt); lx = (tx - a.x) / rem; lz = (tz - a.z) / rem; a.x += lx * stp; a.z += lz * stp; mv = true; lk = 6; }
+        else { lx = g.x - a.x; lz = g.z - a.z; lk = 4; }
+      }
       else if (a.st?.trail && a.wt > 0) mv = pl.stepBench(a,dt,nc || hl || tk,turnStride);
       else if (a.st && a.wt > 0 && !nc && !hl && !tk) {
         const s = a.st, r2 = d2(s.x, s.z, a.x, a.z);
@@ -2683,6 +2700,7 @@ export function createNpcManager(
       if (!(a.wsT > simT)) {
         const n = a.npc;
         a.wsT = simT + .8 + (a.hs0 & 7) * .05;
+        a.wet = isR && !(a.soloCanopy || a.sharedCanopy || a.passGrip || a.liftGrip) && !a.sit; // 우산 없이 비를 맞는 중 (근거리 아바타는 손으로 머리를 가린다)
         a.wsN = a.sit ? 0 : pickStyle({ seed: a.hs0, age: n?.age, male: n?.sex === T.ch.sx[0], b5: a.b5, mood: a.md, activity: a.activity, carry: !!a.carry, cane: a.arch === 'kr-senior-m', rush: a._rush || a._brisk },
           { tempC: weather?.liveData?.tempC, hour: h, rain: isR, t: simT, umbrella: !!(a.soloCanopy || a.sharedCanopy || a.passGrip || a.liftGrip) });
       }

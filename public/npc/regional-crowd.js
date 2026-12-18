@@ -199,7 +199,9 @@ export const PED_WALKS_EXTRA = [['Chungjang-ro', 35.1500, 126.9140, 550, [0]],
   // walking down it): the OSM pedestrian ways of car-free.json (Jungang-ro 164beon-gil, the Euneungjeongi street, and the lanes east
   // of it toward Daejeon station) and car-free-more.json wMore. The circle holds the street (36.3271 to 36.3294, 127.4277 to 127.4290)
   // and the east lanes (to 127.4325). ESTIMATED
-  ['Eunhaeng-dong', 36.3290, 127.4300, 450, [0]]];
+  ['Eunhaeng-dong', 36.3290, 127.4300, 450, [0]],
+  // Chuncheon Myeongdong-gil and its pedestrian side streets. Estimated shopping radius.
+  ['Chuncheon Myeongdong-gil', 37.8785, 127.72625, 280, [0]]];
 const pedAll = () => [...PED_WALKS.map(q => [...q, [0]]), ...PED_WALKS_MORE, ...PED_WALKS_EXTRA];
 // and PED_CAP more people in view inside the circle while the shops are open (PED_OPEN to PED_CLOSE h; at() ped). ESTIMATED
 export const PED_CAP = 16, PED_OPEN = 10, PED_CLOSE = 22;
