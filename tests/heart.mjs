@@ -1,7 +1,7 @@
 // 마음 보기 (public/god/heart.js): 빛 규칙과 피드와 같은 '힘든 사람' 정의, 영어 문구
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { tone, NEED, R, MAX, cityNeed } from '../public/god/heart.js';
+import { tone, NEED, R, MAX, cityNeed, nearDot } from '../public/god/heart.js';
 
 assert.equal(tone('lonely', false, false), 1);
 assert.equal(tone('lonely', true, false), 2, 'relieved today is gold');
@@ -20,4 +20,7 @@ const C = [['a', 'lonely', 40], ['b', 'fine', 40], ['c', 'st_money', 9], ['d:fam
 const cn = cityNeed(C, n => ({ t: { sit: n.sit }, r: {} }), () => ({ lat: 37.5, lon: 127 }), u => u === 'e', 'me');
 assert.deepEqual(cn.map(p => [p.n.uuid, p.k]), [['a', 1], ['e', 2]]);
 for (const k of ['힘든 사람', '마음이 풀린 사람', '일과로 추정한 자리', '서울 전체', '큰 지도(M)에서 어디 있는지 볼 수 있어요']) assert.ok(en[k], k);
+// 점 누르기: 화면 16 px 안 가장 가까운 점
+const dots = [{ lat: 0, lon: 0, id: 1 }, { lat: 0, lon: 10, id: 2 }], toXZ = (la, lo) => [lo, la];
+assert.equal(nearDot(dots, 9, 0, 1, toXZ)[0].id, 2); assert.equal(nearDot(dots, 5, 30, 1, toXZ), null); assert.equal(nearDot(dots, 5, 30, 3, toXZ)[0].id, 1);
 console.log('heart ok');
