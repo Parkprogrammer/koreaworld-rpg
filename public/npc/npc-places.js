@@ -515,6 +515,9 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
       return (globalThis.__game?.news?.crowd?.(x, z) ?? 1) * (rush(h, we) && near(x, z, K.stR, p => p[2] < 0) ? K.stMul : 1) * (near(x, z, K.scR, sch(h, we)) ? K.scMul : 1) * (nite(x, z, h) ? K.ntMul * (we ? K.ntWe : 1) : 1) * (dayHot(x, z, h) ? K.dyMul * (we ? K.ntWe : 1) : 1);
     },
     act: (x, z, h, seed) => runner(x, z, h, seed) ? 'exercise_run' : null,
+    // 학교 앞 등하교 시간(ar과 같은 창, K.scR x .7 안): 1 초등학교(아이), 2 중고등학교(학생), 0 아님. 먼 군중(ambient-crowd)의 모습 고르기에 씀
+    schoolOut(x, z, h, we) { const s = near(x, z, K.scR * .7, sch(h, we)); return s ? (s[2] ? 2 : 1) : 0; },
+    get scAr() { return K.scAr; },
     ar(x, z, h, we, seed, zone) {
       if (runner(x, z, h, seed)) return ar[2 + (seed & 1)];
       const u = (seed >>> 5) % 1000 / 1000, g = seed & 1, s = near(x, z, K.scR * .7, sch(h, we));
