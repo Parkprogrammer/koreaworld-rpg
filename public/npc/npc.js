@@ -452,17 +452,6 @@ export function createNpcManager(
               if (pw ? rfA(tx2, tz2) <= -1e8 && coverAt(tx2, tz2) !== 3 : y2 > -1e8 && swA(tx2 + nx * .22, tz2 + nz * .22) > -1e8 && swA(tx2 - nx * .22, tz2 - nz * .22) > -1e8 && rfA(tx2, tz2) <= -1e8 && coverAt(tx2, tz2) !== 3) { vx = tx2; vz = tz2; sy = y2; lw = w2; break; }
             }
             if (deck && sy > -1e8 && lowHeadroom(vx, vz)) sy = -1e9;
-            // the through zone, not the kerb: Seoul pavements keep trees, poles and tactile paving in the metre or so beside the
-            // carriageway (estimated 1.6 m on main roads, 1 m on side streets), so the line moves out when the pavement has room
-            if (!pw && !path && sy > -1e8 && coll.kindAt) {
-              const K = w.c <= 3 ? 1.6 : 1; let dk = 0;
-              while (dk < K && coll.kindAt(vx - nx * (dk + .3), vz - nz * (dk + .3)) === 2) dk += .3;
-              if (dk < K) {
-                let ro = 0; while (ro < 3 && coll.kindAt(vx + nx * (ro + .3), vz + nz * (ro + .3)) === 2) ro += .3;
-                const sh = max(0, min(K - dk, ro - 1.3));
-                if (sh > .05) { const y2 = swA(vx + nx * sh, vz + nz * sh); if (y2 > -1e8 && abs(y2 - sy) < .3) { vx += nx * sh; vz += nz * sh; sy = y2; } }
-              }
-            }
             if (sy <= -1e8) { if (reg && raw.length) gap = 1; else flush(); continue; }
             const last = raw.at(-1), ds = last ? d2(vx, vz, last[0], last[1]) : 0;
             if (last && (ds > (gap ? GAP_MAX : 9.5) || (ds > .4 && abs(sy - last[2]) / ds > .145) || (gap && !sideOk(last[0], last[1], vx, vz, ds, 1)))) flush();

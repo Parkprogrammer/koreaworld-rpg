@@ -94,7 +94,23 @@ export async function onWish(n) {
   threads(n, touched); sky(true);
   const nm = x => `<span translate="no">${esc(L(x.name))}</span>`;
   if (!touched.length) return `<small class=rp>🌊 ${esc(L(t1.some(t => P1[t.k] > 0) ? '이번엔 곁으로 번지지 않았어요. 가까이 사는 친구와 이웃에게 잘 번집니다' : '곁에 가까운 친구나 이웃이 없어 번질 곳이 없었어요'))}</small>`;
-  return `<small class=rp>🌊 ${esc(L('마음이 번졌어요'))}: ${touched.slice(0, 3).map(t => `${esc(L(t.deg === 2 ? '건너 아는 사람' : KL[t.k]))} ${nm(t)}`).join(', ')}${touched.length > 3 ? ` +${touched.length - 3}` : ''} <em>+${10 * touched.length} XP</em></small>`;
+  const hp = hopPick(touched, npc.life?.n);
+  return `<small class=rp>🌊 ${esc(L('마음이 번졌어요'))}: ${touched.slice(0, 3).map(t => `${esc(L(t.deg === 2 ? '건너 아는 사람' : KL[t.k]))} ${nm(t)}`).join(', ')}${touched.length > 3 ? ` +${touched.length - 3}` : ''} <em>+${10 * touched.length} XP</em>${hp ? `<button type=button class=hop data-hop="${esc(hp.u)}">🕊️ ${esc(L('{0}의 하루로 건너가기').replace('{0}', L(hp.name)))}</button>` : ''}</small>`;
+}
+// 건너 깃들기: 기분이 번진 사람 가운데 깃들 수 있는 실제 거리 시민(추정 옆집 사람, 식구, 아이 제외) 하나.
+//   친구가 먼저(다른 동네로 이어지는 일이 많다), 다음 이웃, 두 다리 건넌 사람. 지금 몸은 뺀다.
+export function hopPick(touched, cur) {
+  const ok = t => { const c = t.c; return c && c.uuid === t.u && !String(t.u).includes(':') && c !== cur && c.uuid !== cur?.uuid && (+c.age || 0) >= 13 && c.plan?.length && c.anchors?.home; };
+  const rank = t => (t.deg === 2 ? 2 : 0) + (t.k === 'f' ? 0 : 1);
+  return touched.filter(ok).sort((a, b) => rank(a) - rank(b))[0] || null;
+}
+// 누르면 그 사람에게 깃든다 (npc.liveAs: 지금 일과 자리 둘레로 옮기고 강림 연출과 깃든 하루가 이어진다).
+export async function hop(u) {
+  const g = G(), npc = await g?.ensureNpc?.().catch(() => null) || g?.npc, c = npc?.citizens?.find(x => x.uuid === u);
+  if (!c?.uuid || !npc?.liveAs) return false;
+  const s = god().s; s.hn = (s.hn || 0) + 1; god().sv();
+  await npc.liveAs(c);
+  return npc.life?.n === c;
 }
 const prune = (o, m) => { const k = Object.keys(o); for (const x of k.slice(0, Math.max(0, k.length - m))) delete o[x]; };
 
