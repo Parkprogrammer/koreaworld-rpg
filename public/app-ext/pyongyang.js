@@ -2,7 +2,7 @@
 // The UV cells match scripts/north/model-kit.mjs. Every window, surface pattern and sign is drawn locally.
 const { sin, cos, PI } = Math;
 const size = 256;
-function paint(THREE, lamps, regional) {
+function paint(THREE, lamps, regional, station, art) {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = size*4;
   const g = canvas.getContext('2d');
@@ -86,8 +86,29 @@ function paint(THREE, lamps, regional) {
         label(j?'체':'주',0,0,91,lamps?'#d27922':'#daa244'); g.restore();
       }
     } else if(cell===8) {
-      if(!lamps)fill(0,0,size,size,'#4d3225');
-      g.save(); g.translate(128,128); g.scale(.65,1.85); label('평 양',0,0,113,'#ffdf90'); g.restore();
+      if(!lamps)fill(0,0,size,size,regional?'#f3f0eb':'#65241c');
+      if(art) {
+        g.save();
+        if(lamps)g.globalAlpha=.45;
+        g.drawImage(art,4,4,248,164);
+        g.restore();
+      }
+      if(station) {
+        g.save(); g.translate(128,213); g.scale(1.16,.78);
+        label(station.split('').join(' '),0,0,78,regional?'#8d2825':'#ffdf99');
+        g.restore();
+      }
+    } else if(cell===9 && regional) {
+      // The two small stations had the same legible right-hand fascia in 2015.
+      if(!lamps) {
+        fill(0,0,256,256,'#f4f2ec');
+        const letters='영광스러운조선로동당만세!';
+        for(let i=0;i<letters.length;i++)label(letters[i],13+i*19,16,18,'#963d31');
+        if(station)label(station.split('').join(' '),128,86,66,'#8e302c');
+        line(32,136,224,136,'#375477',4);
+        for(const s of [-1,1])for(const v of [-1,1])
+          line(128+s*101,136,128+s*84,136+v*9,'#375477',3);
+      }
     } else if(cell===9) {
       if(!lamps)fill(0,0,size,size,'#9b8e77');
       circle(128,128,125,'#323736'); circle(128,128,113,lamps?'#ad8851':'#ece6ce');
@@ -95,7 +116,11 @@ function paint(THREE, lamps, regional) {
         const t=PI*i/6;
         line(128+89*sin(t),128-89*cos(t),128+106*sin(t),128-106*cos(t),'#202a30',6);
       }
-      line(128,128,64,94,'#252a27',9); line(128,128,201,82,'#252a27',6);
+      for(let i=0;i<60;i++) {
+        const t=PI*i/30;
+        line(128+101*sin(t),128-101*cos(t),128+107*sin(t),128-107*cos(t),'#202a30',2);
+      }
+      circle(128,128,6,'#262321');
     } else if(cell===10 && regional) {
       // This city atlas has no tower flame. Use the cell for weathered
       // stonework and trailing ivy on the Kaesong gate, in local UV space.
@@ -120,6 +145,18 @@ function paint(THREE, lamps, regional) {
     } else if(cell===10){
       fill(0,0,size,size,lamps?'#ffea92':'#fff6df');
       for(let j=0;j<8;j++)fill(j*32,0,4,256,'#ffe7bf91');
+      // Separate letter panels seen on the two roofs in 2018 and 2019,
+      // followed by the two lower gallery fascia boards in the 2014 views.
+      const panels=['조선민주주의','인민공화국만세!','영광스러운','조선로동당만세!','백두의혁명정신','선군혁명총진군'];
+      for(let j=0;j<panels.length;j++){
+        const y=j*36,w=250/panels[j].length;
+        fill(0,y,256,36,lamps?'#121112':'#e9e6dd');
+        for(let k=0;k<panels[j].length;k++){
+          const x=3+k*w;
+          if(j<4)fill(x,y+1,2,34,lamps?'#080404':'#968e86');
+          label(panels[j][k],x+w*.5,y+20,30,lamps?'#ff2a18':j<4?'#a91e29':'#872421');
+        }
+      }
     } else if(cell===11){
       if(!lamps)fill(0,0,size,size,'#cbbeac');
       label('1945',128,63,94,'#b77b38'); label('1925',128,190,94,'#b77b38');
@@ -217,20 +254,48 @@ function distant(T,group,material,blocks) {
   };
 }
 
-export function createPyongyang({ scene, sites, collider, blocks, models, name = '평양' }) {
+// Four faces, two hands each. Only the hands move. Use the same game clock as the HUD.
+function stationClock(T,group,site) {
+  const hands=new T.InstancedMesh(new T.BoxGeometry(1,1,1),new T.MeshBasicMaterial({color:0x282823}),8);
+  const o=new T.Object3D(), up=new T.Vector3(0,1,0);
+  hands.position.set(site.x,site.y,site.z); hands.rotation.y=-site.r;
+  hands.name='Station clock'; group.add(hands);
+  let last=-1;
+  return (pos,hour)=>{
+    hands.visible=Math.hypot(pos.x-site.x,pos.z-site.z)<860;
+    const minute=Math.floor(hour*60);
+    if(!hands.visible || minute===last)return;
+    last=minute;
+    for(let f=0;f<4;f++)for(let k=0;k<2;k++) {
+      const angle=minute*2*PI/(k?60:720), radius=k?2.26:1.56, rot=-f*PI/2;
+      o.position.set(8.03+k*.065,33+cos(angle)*radius/2,-sin(angle)*radius/2).applyAxisAngle(up,rot);
+      o.rotation.set(-angle,rot,0,'YXZ');
+      o.scale.set(.085,radius,k?.116:.19);
+      o.updateMatrix(); hands.setMatrixAt(f*2+k,o.matrix);
+    }
+    hands.instanceMatrix.needsUpdate=true;
+    hands.computeBoundingSphere();
+  };
+}
+
+export function createPyongyang({ scene, sites, collider, blocks, models, name = '평양', art, station, registerTread }) {
   const T=globalThis.__game.THREE, group=new T.Group();
   group.name=name;
   const { directory, geo }=decoder(T,models);
-  const material=new T.MeshLambertMaterial({ vertexColors:true,side:T.DoubleSide,map:paint(T,false,!blocks),
-    emissive:0xfff7e7,emissiveMap:paint(T,true,!blocks),emissiveIntensity:0 });
+  const material=new T.MeshLambertMaterial({ vertexColors:true,side:T.DoubleSide,map:paint(T,false,!blocks,station,art),
+    emissive:0xfff7e7,emissiveMap:paint(T,true,!blocks,station,art),emissiveIntensity:0 });
   const shapes=[];
   const objects=sites.map(p=>{
     const spec=directory.get(p.key);
     const r=p.angle*PI/180;
-    shapes.push(...collisions({...p,r},spec.colliders));
+    const boxes=collisions({...p,r},spec.colliders);
+    for(const index of spec.treads || [])registerTread?.(boxes[index]);
+    shapes.push(...boxes);
     return { ...p, spec, r };
   });
   collider.addExtra(shapes);
+  const terminal=objects.find(p=>p.key==='station');
+  const clock=terminal && stationClock(T,group,terminal);
   const skyline=blocks ? distant(T,group,material,blocks) : null;
   group.visible=false;
   scene.add(group);
@@ -240,6 +305,7 @@ export function createPyongyang({ scene, sites, collider, blocks, models, name =
       collider.removeExtra?.(shapes);
       group.traverse(item=>{
         item.geometry?.dispose();
+        if(item.material && item.material!==material)item.material.dispose();
         if(item.isInstancedMesh)item.dispose();
       });
       material.map.dispose();
@@ -251,7 +317,8 @@ export function createPyongyang({ scene, sites, collider, blocks, models, name =
       group.visible=Math.hypot(pos.x-center.x,pos.z-center.z)<15500;
       if(!group.visible)return;
       const hour=globalThis.__game.clockH?.() ?? 12;
-      material.emissiveIntensity=Math.max(0,Math.min(1,Math.abs(hour-12)-5.65))*.95;
+      clock?.(pos,hour);
+      material.emissiveIntensity=Math.max(.09,Math.min(1,Math.abs(hour-12)-5.65))*.95;
       for (const p of objects) {
         const d=Math.hypot(pos.x-p.x,pos.z-p.z);
         const level=d<(p.key==='rungrado'?1400:870)?'near':d<(p.h>=130?7500:4200)?'far':null;

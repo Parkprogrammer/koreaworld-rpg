@@ -4,7 +4,7 @@ import { deflateRawSync } from 'node:zlib';
 export const { sin, cos, PI, sqrt, hypot, min, max, abs, round } = Math;
 export const DEG = PI/180, TAU = PI*2;
 export const TEX = { paint: 0, glass: 1, office: 2, stone: 3, tile: 4, paving: 5, panel: 6, tower: 7,
-  station: 8, clock: 9, flame: 10, ivy: 10, arch: 11, dorm: 12, screen: 13, ryomyong: 14, rim: 15 };
+  station: 8, clock: 9, flame: 10, ivy: 10, arch: 11, dorm: 12, screen: 13, ryomyong: 14, rim: 15, billboard: 16 };
 export const pt = (x, y, z) => [x, y, z];
 export const add = (p,q) => p.map((v,i) => v+q[i]);
 export const diff = (p,q) => p.map((v,i) => v-q[i]);
@@ -27,6 +27,7 @@ export class Model {
     this.org = [0,0];
     this.data = [];
     this.obstacles = [];
+    this.treads = [];
   }
   frame(x,z,angle,fn) {
     const oa = this.angle, oo = this.org;
@@ -38,8 +39,12 @@ export class Model {
   }
   vertex(p, color, texture, uv) {
     const [x,z] = add(this.org, turn(p[0],p[2],this.angle));
-    const u = (texture%4 + .009 + .982*uv[0])/4;
-    const v = 1 - (floor4(texture) + .009 + .982*(1-uv[1]))/4;
+    // The capital's lamps need only the last 32 rows of their cell. The
+    // regional artwork in this same slot (ivy) still uses the whole square.
+    const cell=texture===TEX.billboard ? TEX.flame : texture;
+    const h=texture===TEX.flame && !this.site.city ? uv[1]*.108 : uv[1];
+    const u = (cell%4 + .009 + .982*uv[0])/4;
+    const v = 1 - (floor4(cell) + .009 + .982*(1-h))/4;
     this.data.push(x,p[1],z,color, u, v);
   }
   tri(a,b,c,color,texture=0,uv=full) {
@@ -68,6 +73,10 @@ export class Model {
   }
   rect(x,z,w,d,top,low) {
     this.block([[x-w/2,z-d/2],[x+w/2,z-d/2],[x+w/2,z+d/2],[x-w/2,z+d/2]],top,low);
+  }
+  tread(x,z,w,d,top) {
+    if(this.near)this.treads.push(this.obstacles.length);
+    this.rect(x,z,w,d,top);
   }
   box(x,z,w,d,y,t,color,texture=0,bay=3.5,floor=3.4,top=color) {
     const a=x-w/2,b=x+w/2,c=z-d/2,e=z+d/2;
@@ -122,6 +131,7 @@ export function packModels(sites, recipes) {
       const bytes=m.finish();
       entry[near?'near':'far']=[offset,bytes.length/13];
       if(near)entry.colliders=m.obstacles;
+      if(near && m.treads.length)entry.treads=m.treads;
       offset+=bytes.length;
       blocks.push(bytes);
     }

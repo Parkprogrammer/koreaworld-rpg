@@ -1,6 +1,7 @@
 import { PI, sin, cos, TAU, DEG, TEX, abs, tint, turn } from './model-kit.mjs';
 
 import { promenade } from './embankment.mjs';
+import { perimeter } from './civic.mjs';
 
 const white=0xe5dfd0, edge=0xf7efdd, shade=0xb7b6ab, bronze=0x6c4d3e, recess=0x374755;
 const side=[-1,1];
@@ -92,23 +93,6 @@ export function study(m) {
   for(let i=0;i<10;i++)m.box(79+i*.77,0,.81,110,-2,1.1-i*.31,0xb6b4af);
 }
 
-function muse(m,x,z,w,d,y,s) {
-  m.box(x,z,w,d,-12,y-.8,0xdccfb6,TEX.office,4.1,4.9);
-  m.box(x,z,w+3,d+3,y-1.2,y,white);
-  m.box(x,z,w-2,d-2,y,y+.28,0x6a9892);
-  const face=z-s*(d/2+1.8);
-  m.box(x,face,w+1,5,y-4,y-2,0xddcfb2);
-  for(let j=-5;j<=5;j++){
-    const dx=x+j*(w-5)/10;
-    m.box(dx,face,1.9,2,-.5,y-4,0xf5edd7);
-    if(m.near) {
-      m.box(dx,face,2.5,2.6,y-5.2,y-4,0xd2c2a2);
-      m.box(dx,face,2.4,2.6,-1,.6,0xb4aba1);
-    }
-  }
-  m.rect(x,z,w,d,y);
-}
-
 export function square(m) {
   promenade(m);
   const grey=0xb1ada1;
@@ -131,8 +115,7 @@ export function square(m) {
   }
   for(let i=0;i<16;i++)m.box(-174+i*.76,21,.8,24,-6,4.25-i*.26,0xccc5b5);
   m.rect(-195,21,44,124,8);
-  muse(m,91,-65,88,50,18,-1);
-  muse(m,90,105,86,47,18,1);
+  perimeter(m);
   // Lamp standards along the two margins of the square.
   if (m.near) for (const s of side) for(let i=0;i<6;i++){
     const x=-120+i*21, z=21+s*87;
