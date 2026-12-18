@@ -129,7 +129,8 @@ export function createAmbientSim(N, rand = Math.random) {
   const chainOk = (E, c) => !E.ok || E.ok(c);
   const OG = new Map(); // other people grid (near citizens, player)
   let ogF = 0;
-  const OGH = new Uint8Array(4096), oh = (gx, gz) => (gx * 73 ^ gz * 151) & 4095;
+  const inOrd = new Uint8Array(N);
+  const OGH = new Uint8Array(4096), OGC = new Uint8Array(4096), oh = (gx, gz) => (gx * 73 ^ gz * 151) & 4095;
 
   // Point and tangent at arc length t on chain c. g is a segment hint, returns the segment.
   const P = { x: 0, z: 0, tx: 1, tz: 0 };
@@ -381,20 +382,35 @@ export function createAmbientSim(N, rand = Math.random) {
 
   // Leader to follower and passing, from the chain order; other people (near citizens, player) from a 2 m grid.
   function interact(dt, E) {
-    nOrd = 0;
-    for (let i = 0; i < N; i++) if (ch[i] && (st[i] === WALK || st[i] === STOP || st[i] === WAIT)) order[nOrd++] = i;
-    // chain then position; ties keep index order (the same order as a stable sort), no array or closure per frame
-    for (let k = 0; k < nOrd; k++) { const i = order[k]; okey[i] = ch[i]._ai * 1e5 + s[i]; }
-    order.subarray(0, nOrd).sort(byKey);
+    // chain then position; ties keep index order (the same order as a stable sort), no array or closure per frame.
+    // (key, index) is a total order, so the sorted list is the same whatever it is sorted from: start from last frame's
+    // list (people move a step a frame, so it is nearly sorted) and settle it by insertion instead of a full sort.
+    let bad = false;
+    for (let i = 0; i < N; i++) {
+      if (ch[i] && (st[i] === WALK || st[i] === STOP || st[i] === WAIT)) { const k = okey[i] = ch[i]._ai * 1e5 + s[i]; inOrd[i] = 1; if (k !== k) bad = true; }
+      else inOrd[i] = 0;
+    }
+    let m = 0;
+    for (let k = 0; k < nOrd; k++) { const i = order[k]; if (inOrd[i] === 1) { order[m++] = i; inOrd[i] = 2; } }
+    for (let i = 0; i < N; i++) if (inOrd[i] === 1) order[m++] = i;
+    nOrd = m;
+    if (bad) order.subarray(0, nOrd).sort(byKey);
+    else for (let k = 1; k < nOrd; k++) {
+      const i = order[k], ki = okey[i]; let q = k - 1;
+      for (; q >= 0; q--) { const j = order[q], kj = okey[j]; if (kj < ki || kj === ki && j < i) break; order[q + 1] = j; }
+      order[q + 1] = i;
+    }
     // cell lists are kept and emptied by a frame stamp (L.f) so no list is allocated every frame
     if (OG.size > 4096) OG.clear();
     const fr = ++ogF;
-    OGH.fill(0); // which cells hold anybody this frame (hashed): most walkers have nobody near and skip the nine map lookups
+    OGC.fill(0); OGH.fill(0); // which cells hold anybody this frame (hashed): most walkers have nobody near and skip the nine map lookups
     const oth = E.oth, no = E.nOth | 0;
     const gk = (gx, gz) => gx * 65536 + gz;
     for (let k = 0; k < no; k++) {
       const cx = floor(oth[k * 2] / 2) + 32768, cz = floor(oth[k * 2 + 1] / 2) + 32768, q = gk(cx, cz);
       OGH[oh(cx, cz)] = 1;
+      { const ox = oth[k * 2], oz = oth[k * 2 + 1], a0 = floor((ox - 4.9) / 16), a1 = floor((ox + 4.9) / 16), b0 = floor((oz - 4.9) / 16), b1 = floor((oz + 4.9) / 16);
+        OGC[oh(a0, b0)] = 1; if (a1 !== a0) OGC[oh(a1, b0)] = 1; if (b1 !== b0) { OGC[oh(a0, b1)] = 1; if (a1 !== a0) OGC[oh(a1, b1)] = 1; } }
       let L = OG.get(q); if (!L) OG.set(q, L = []);
       if (L.f !== fr) { L.f = fr; L.length = 0; }
       L.push(k);
@@ -419,7 +435,9 @@ export function createAmbientSim(N, rand = Math.random) {
       }
       // other people (near citizens, player) within 1.7 m ahead: like a slower leader
       let blockLat = 0, blocked = false;
-      if (no) {
+      // the nine cells searched below lie within 4.8 m of the walker (probe 0.8 m ahead, 2 m cells): OGC marks the 16 m cells
+      // within 4.9 m of anybody, so a walker in an unmarked cell has nobody to find and skips the heading and the lookups
+      if (no && OGC[oh(floor(x[i] / 16), floor(z[i] / 16))]) {
         const fx = sin(yaw[i]), fz = cos(yaw[i]), gx = floor((x[i] + fx * .8) / 2) + 32768, gz = floor((z[i] + fz * .8) / 2) + 32768;
         for (let ax = -1; ax <= 1; ax++) for (let az = -1; az <= 1; az++) {
           if (!OGH[oh(gx + ax, gz + az)]) continue;
@@ -700,7 +718,7 @@ export function createAmbientCrowd(o) {
       const k = M.k++, hs = L.hs || 1, w = hs * (L.wf || 1), c = cos(yaw[i]) * w, s = sin(yaw[i]) * w, e = M.m.instanceMatrix.array, q = k * 16;
       e[q] = c; e[q + 1] = 0; e[q + 2] = -s; e[q + 3] = 0; e[q + 4] = 0; e[q + 5] = hs; e[q + 6] = 0; e[q + 7] = 0; e[q + 8] = s; e[q + 9] = 0; e[q + 10] = c; e[q + 11] = 0;
       e[q + 12] = x[i]; e[q + 13] = y[i]; e[q + 14] = z[i]; e[q + 15] = 1;
-      M.m.setColorAt(k, col.setHex(L.c));
+      M.m.setColorAt(k, L._cl && L._ch === L.c ? L._cl : (L._ch = L.c, L._cl = new THREE.Color().setHex(L.c))); // the sRGB to linear conversion once per look, not per person per frame
       // aAnim.x: walk phase + head turn code (npc-geo.js look: 1 + (angle + 1.2) * 100), aAnim.y: clip, aAnim.z: archetype + mood
       const h = hd[i];
       M.an.array[k * 3] = (ph[i] - floor(ph[i])) + (abs(h) > .01 ? 1 + round((max(-1.2, min(1.2, h)) + 1.2) * 100) : 0);
@@ -713,7 +731,7 @@ export function createAmbientCrowd(o) {
       if (styN[i] !== sty[i] && (fresh || switchOk(M.id, ph[i], gait[i] === 1))) sty[i] = styN[i];
       M.an.array[k * 3 + 1] = gait[i] + (gait[i] >= 0 ? .38 * styPose(0, sty[i]) : 0); M.an.array[k * 3 + 2] = arch[i] + .19 + .19 * .2;
       M.am.array[k] = f;
-      if (M.la && L.lk) M.la.array.set(L.lk, k * 3);
+      if (M.la && L.lk) { const K = L.lk, A = M.la.array, o = k * 3; if (K.length === 3) { A[o] = K[0]; A[o + 1] = K[1]; A[o + 2] = K[2]; } else A.set(K, o); }
       // umbrella in the hand: to the side and forward, over the couple when shared
       let gw = 0;
       if (holder && f > .5) {
