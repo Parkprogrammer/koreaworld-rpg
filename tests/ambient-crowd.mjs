@@ -266,3 +266,36 @@ console.log('[ambient] ok');
   assert.equal(at(3), 0, 'no trains at 3 a.m.');
   assert.ok(Math.abs(day - n * sh * 150 / 3600) < 1, 'the day sums to users x street share x 150 s');
 }
+// the light outer ring (tail): past 130 m people glide on straight pieces; full walkers inside, handed over both ways as the
+// player walks; tail bodies stay on the pavement lines, never jump, never come nearer than the hand-over distance, cost little
+{
+  let q = 31; const r = () => ((q = (q * 1103515245 + 12345) >>> 0) / 4294967296), m = createAmbientSim(160, r, 400);
+  const E7 = { ...E, px: -90, pz: 10, density: () => .3, tcap: 400, capN: 160 };
+  const T7 = m.tail, prev = new Float32Array(400 * 2).fill(NaN), pc = new Array(400).fill(null);
+  let jumps = 0, inside = 0, off = 0, samples = 0, tms = 0;
+  const onLine = (b) => { let best = 1e9; const c = T7.tc[b], p = c.p; for (let k = 0; k + 3 < p.length; k += 2) { const ax = p[k], az = p[k + 1], dx = p[k + 2] - ax, dz = p[k + 3] - az, L2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((T7.tx[b] - ax) * dx + (T7.tz[b] - az) * dz) / L2)); best = Math.min(best, Math.hypot(T7.tx[b] - ax - dx * t, T7.tz[b] - az - dz * t)); } return best; };
+  for (let f = 0; f < 30 * 150; f++) {
+    T += dt; E7.px += 1.4 * dt * (f < 30 * 120 ? 1 : 0);
+    const a = performance.now(); m.frame(dt, E7); if (f > 300) tms += performance.now() - a;
+    if (f < 300) continue;
+    for (let b = 0; b < 400; b++) {
+      if (!T7.tc[b]) { prev[2 * b] = NaN; pc[b] = null; continue; }
+      T7.pos(b);
+      const st = Math.hypot(T7.tx[b] - prev[2 * b], T7.tz[b] - prev[2 * b + 1]);
+      if (pc[b] === T7.tseed[b] && st > 1.4 * 1.5 * dt + .05) jumps++;
+      prev[2 * b] = T7.tx[b]; prev[2 * b + 1] = T7.tz[b]; pc[b] = T7.tseed[b];
+      if (f % 30) continue;
+      samples++;
+      if (T7.tlead[b] < 0 && T7.tfade[b] >= 1 && Math.hypot(T7.tx[b] - E7.px, T7.tz[b] - E7.pz) < AMB.tHand - 3) inside++;
+      if (onLine(b) > 2) off++;
+    }
+  }
+  const S7 = m.stats;
+  console.log(`[ambient] tail: ${T7.live} (target ${S7.tailTarget}), full ${m.live}/${S7.target}, want ${S7.want}, hand in ${S7.handIn}, out ${S7.handOut}, jumps ${jumps}, inside ${inside}, off line ${off}/${samples}, ${(tms / (30 * 150 - 300)).toFixed(3)} ms/frame`);
+  assert.ok(T7.live > 150 && T7.live >= S7.tailTarget * .85, 'the outer ring is filled');
+  assert.ok(m.live + T7.live > Math.min(S7.want, 560) * .85, 'full and tail walkers together come near the wanted density');
+  assert.ok(S7.handIn > 5 && S7.handOut > 5, 'walkers are handed over both ways as the player walks');
+  assert.equal(jumps, 0, 'tail walkers never jump');
+  assert.equal(inside, 0, 'no settled tail walker inside the hand-over distance');
+  assert.ok(off <= samples * .01, 'tail walkers stay on the pavement lines');
+}
