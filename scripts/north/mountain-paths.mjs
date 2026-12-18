@@ -18,7 +18,8 @@ function patch(x,y,w,h) {
 const flower=patch(4,4,53,128), diamond=patch(61,4,53,128), lattice=patch(172,66,43,65);
 const plaster=patch(219,66,32,65),lotus=patch(121,4,128,32),ends=patch(121,41,128,20);
 const endBlock=patch(120,67,46,63);
-const granite=patch(168,138,83,63),spray=patch(167,208,39,42),pool=patch(212,208,40,42);
+const jet=[TEX.arch,167,208,39,42];
+const granite=patch(168,138,83,63),spray=patch(...jet.slice(1)),pool=patch(212,208,40,42);
 function plaque(m,index,z,y,w) {
   if(!m.near||index==null)return;
   const h=w*.347,uv=patch(4+80*(index%2),138+29*Math.floor(index/2),76,27);
@@ -826,6 +827,7 @@ function cliff(m) {
 // Water and drift are modelled in place. Short, offset ribbons cast white
 // highlights over the quieter blue bed. No extra material or particle loop.
 function water(m,fan) {
+  m.jet=jet;
   const u=fan?50:0,width=fan?6:3,start=fan?7:0;
   const row=(j,t)=>{
     const a=scarp[j-1],b=scarp[j],v=a[0]+t*(b[0]-a[0]),r=a[1]+t*(b[1]-a[1]);

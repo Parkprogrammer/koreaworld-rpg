@@ -147,7 +147,27 @@ export class Model {
 }
 function floor4(i) { return i>>2; }
 
-export function packModels(sites, recipes) {
+// Water artwork shares the stone atlas. Check that only whole triangles use
+// the reserved rectangle before marking the near material for animation.
+function flowPatch([cell,x,y,w,h],bytes) {
+  const left=cell%4*256+x,bottom=1024-floor4(cell)*256-y-h;
+  let crest=-Infinity;
+  for(let i=0;i<bytes.length;i+=39) {
+    let hits=0;
+    for(let k=i;k<i+39;k+=13) {
+      const u=bytes.readUInt16LE(k+9)*1024/65535-left;
+      const v=bytes.readUInt16LE(k+11)*1024/65535-bottom;
+      if(u<-.021||u>w+.021||v<-.021||v>h+.021)continue;
+      crest=max(crest,bytes.readInt16LE(k+2)/50);
+      hits++;
+    }
+    if(hits && hits!==3)throw Error('Partial water triangle in cell '+cell);
+  }
+  if(!Number.isFinite(crest))throw Error('Empty cascade in cell '+cell);
+  return [left/1024,bottom/1024,w/1024,h/1024,crest];
+}
+
+export function packModels(sites, recipes, writeDetail) {
   const blocks=[], directory=[];
   let offset=0;
   for(const site of sites){
@@ -161,8 +181,19 @@ export function packModels(sites, recipes) {
       if(near)entry.colliders=m.obstacles;
       if(near && m.treads.length)entry.treads=m.treads;
       if(near && m.lofts)entry.lofts=m.lofts;
-      offset+=bytes.length;
-      blocks.push(bytes);
+      if(near && m.jet)entry.flow=flowPatch(m.jet,bytes);
+      // Tiny houses and towers stay inline. Keep collision and both sets
+      // of counts in the district even when near vertices load separately.
+      if(near && writeDetail && bytes.length>=100000) {
+        // Older pages may still have the previous decoder in memory.
+        // Their inline near range must be a complete, valid mesh too.
+        entry.detail={hash:writeDetail(bytes),count:entry.near[1],shine:entry.nearShine};
+        entry.near=entry.far;
+        entry.nearShine=entry.farShine;
+      } else {
+        offset+=bytes.length;
+        blocks.push(bytes);
+      }
     }
     directory.push(entry);
   }

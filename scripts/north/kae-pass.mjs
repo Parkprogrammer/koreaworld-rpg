@@ -613,6 +613,44 @@ const cliffs=[
   [4.7,-1.1,37.7,-9.7],[8,.33,38.5,-8.3],[12,1.2,39.3,-7.4],[16,2.8,40.7,-5.8],
   [19,5.5,39.3,-2.5],[23,10,35.3,3.6],[26,17,28,10.2],[31,19,22.5,14]
 ];
+// The pale cap above the drop weathers into darker, damp plates below.
+// Project local granite grain onto each sloping triangle, so even vertical
+// edges keep their streaks. Hand-placed joints stay on the same plane.
+function rockFace(m,a,b,c,tone,seed){
+  if(!m.near)return m.tri(a,b,c,tone);
+  const points=[a,b,c];
+  const u=points.map(([x,y,z])=>x+.28*z-.13*y);
+  const v=points.map(([x,y,z])=>y+.31*z+.018*x);
+  const x=Math.min(...u),y=Math.min(...v);
+  const w=Math.max(...u)-x,h=Math.max(...v)-y;
+  const flip=sin(seed*6.189)>.17;
+  const grain=(s,t)=>[((4+92*s)/256-.009)/.982,1-((252-120*t)/256-.009)/.982];
+  const cool=(col,f)=>{
+    const mix=(i,k)=>Math.min(255,Math.round(((col>>i)&255)*f*k));
+    return mix(16,1.04)<<16|mix(8,1.12)<<8|mix(0,1.22);
+  };
+  for(let i=0;i<3;i++){
+    const p=points[i],r=(u[i]-x)/Math.max(2,w),s=(v[i]-y)/Math.max(2,h);
+    const damp=.17*Math.exp(-Math.abs(p[0]+2)*.36)*Math.min(1,Math.max(0,(28-p[1])*.15));
+    const shade=1+.044*cos(p[0]*2.17+p[1]*.531)-damp;
+    m.vertex(p,cool(tone,shade),TEX.dorm,grain(flip?1-r:r,s));
+  }
+  if(w<1.8||h<1.7||sin(seed*2.813)<-.24)return;
+  // Small branching cracks follow the weight-bearing edge of the slab.
+  const line=(t,v)=>{
+    const [px,py,pz]=mix(mix(a,b,t),c,v);
+    return [px,py,pz+.058];
+  };
+  for(let k=0;k<(w*h>26?2:1);k++){
+    const o=seed*.541+2.761*k, first=.47+.36*sin(o);
+    const cut=j=>first+.092*sin(o*3+j*.512)+.043*cos(j*2.34+o);
+    for(let j=0;j<5;j++){
+      const s=.131*j,t=s+.131;
+      const f=cut(j),g=cut(j+1),a=.008+.006*cos(s),b=a-.002;
+      m.face(line(f,s),line(f+a,s),line(g+b,t),line(g,t),tint(tone,k===1?1.19:.66));
+    }
+  }
+}
 function escarpment(m){
   const levels=[-.028,.085,.108,.198,.219,.45,.488,.514,.56,.611,.649,.689,.704,.847,1];
   const offsets=[-.52,-.67,.85,1.52,.13,.77,-.18,1.43,1.2,1.16,2.08,1.24,1.98,.64,0];
@@ -631,8 +669,8 @@ function escarpment(m){
     for(let j=1;j<rows.length;j++){
       const k=rows[j-1],l=rows[j];
       const tone=tint(palette[k],.86+.07*cos(i*2)+.046*sin(k+i*7)+.11*cos(i*.862));
-      m.tri(p[k],q[k],p[l],tone);
-      m.tri(q[k],q[l],p[l],tint(tone,.997+.063*sin(i*k)));
+      rockFace(m,p[k],q[k],p[l],tone,17*i+k);
+      rockFace(m,q[k],q[l],p[l],tint(tone,.997+.063*sin(i*k)),.72+17*i+k);
       if(m.near&&k>0&&((i+2*k)%4===1||k===6||k===11)){
         const low=([x,y,z])=>[x,y-.13,z+.024],high=([x,y,z])=>[x,y+.055,z+.037];
         m.face(low(p[k]),low(q[k]),high(q[k]),high(p[k]),tint(tone,.558));
@@ -695,7 +733,7 @@ function ledges(m){
     const back=([x,y,z])=>[x,y+.18,z-4.63];
     for(let i=0;i<rim.length;i++){
       const a=rim[i],b=rim[(i+1)%rim.length];
-      m.tri(a,b,center,tint(c,.93+.084*cos(i)));
+      rockFace(m,a,b,center,tint(c,.93+.084*cos(i)),i+center[0]);
       m.face(a,b,back(b),back(a),tint(c,.646+.134*sin(i)));
     }
   }
@@ -752,6 +790,8 @@ function ledges(m){
   }
 }
 function spout(m){
+  const [l,t,r,b]=art.water;
+  m.jet=[TEX.dorm,l,t,r-l,b-t];
   // x, elevation, z, half-width, half-thickness. Flow hugs the upper
   // rock, then breaks clear of the overhang and spreads towards impact.
   const sections=[[0,37,-10.42,1.17,.052],[0,36.96,-9.48,.977,.117],
@@ -804,6 +844,12 @@ function pool(m){
     const [x,z]=edge(i);
     return [X+(x-X)*r,h,Z+(z-Z)*r];
   };
+  // Keep the ripple pattern continuous along the rings of the pool.
+  const glints=([x,,z])=>[((219+1.32*(x-X))/256-.009)/.982,1-((153+.82*(z-Z))/256-.009)/.982];
+  const surface=(a,b,c,color)=>{
+    if(!m.near)return m.tri(a,b,c,color);
+    m.tri(a,b,c,tint(color,1.13),TEX.dorm,[glints(a),glints(b),glints(c)]);
+  };
   const intervals=m.near?[0,.32,.59,.82,.918,.968,1,1.135]:[0,.77,1,1.135];
   const outline=[];
   for(let i=0;i<n;i++){
@@ -814,8 +860,9 @@ function pool(m){
     for(let j=1;j<intervals.length;j++){
       const r=intervals[j-1],s=intervals[j],h=s>1 ? .11 : 0;
       const colour=tint(gradient[m.near?j-1:[0,3,6][j-1]],.993+.028*sin(i*1.61+3*j));
-      if(r===0)m.tri([X,0,Z],ring(i,s,0),ring(i+1,s,0),colour);
-      else m.face(ring(i,r,0),ring(i+1,r,0),ring(i+1,s,h),ring(i,s,h),colour);
+      const p=ring(i,r,0),q=ring(i+1,r,0),u=ring(i+1,s,h),v=ring(i,s,h);
+      if(r>0)surface(p,q,v,colour);
+      surface(q,u,v,colour);
     }
   }
   m.block(outline,2.01);

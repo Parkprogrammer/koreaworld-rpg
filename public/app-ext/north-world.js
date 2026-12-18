@@ -246,13 +246,13 @@ function terrainReader(tile, bank, grade) {
 export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadHeritage, land, ...overview }) {
   // These files ship in the site build, including when the older KR chunks have an R2 origin.
   const controller = new AbortController(), { signal } = controller;
-  const get = async name => {
-    const response = await fetch('north/' + name + '.bin', { signal });
+  const get = async (name,cancel=signal) => {
+    const response = await fetch('north/' + name + '.bin', { signal:cancel });
     if (!response.ok) throw Error('North tile ' + response.status);
     return response;
   };
-  const file = async name => {
-    const r = await get(name);
+  const file = async (name,cancel) => {
+    const r = await get(name,cancel);
     return inflate(r.body || new Blob([await r.arrayBuffer()]).stream());
   };
   const [meta, surf] = await Promise.all([file('atlas').then(b => JSON.parse(td.decode(b))), file('surface').then(surface)]);
@@ -288,7 +288,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadHer
     return { x, z, lat, lon, countryCode: 'KP' };
   };
   const regions = meta.cities.map(([sigungu, en, a, o]) => ({ ...at(a, o), sido: '북한', sigungu, en }));
-  const sites = meta.sites.map(p => ({ ...p, ...at(p.lat, p.lon) }));
+  const sites = meta.sites.map(p => ({ ...p, ...at(p.lat, p.lon), near:p.key==='rungrado'?1400:p.near||870 }));
   const bank = land.embankment(sites.find(p=>p.key==='square'));
   const {grade,blocked,clearTrees,filterProps}=siteGrades(sites);
   // Index only explicitly authored platforms and treads. The same four
@@ -384,8 +384,40 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadHer
   const districts = new Map();
   for (const p of sites) {
     const name = p.pack ? 'KP '+p.pack : p.city || '평양';
-    if (!districts.has(name)) districts.set(name, { name, pack:p.pack, sites: [] });
+    if (!districts.has(name)) districts.set(name, { name, pack:p.pack, sites: [], detail:new Map() });
     districts.get(name).sites.push(p);
+  }
+  // Keep the low-detail model and its walkable surfaces available during
+  // every transition. An early turn back usually reuses the same vertices.
+  function releaseDetail(d) {
+    for(const job of d.detail.values())job.controller?.abort();
+    d.detail.clear();
+  }
+  function approach(d,x,z,work) {
+    for(const p of d.sites) {
+      const hash=meta.detail?.[p.key];
+      if(!hash)continue;
+      let job=d.detail.get(hash);
+      if((p.x-x)**2+(p.z-z)**2>(p.near+(job?575:225))**2){
+        job?.controller?.abort();
+        d.detail.delete(hash);
+        continue;
+      }
+      if(!job) {
+        job={controller:new AbortController()};
+        d.detail.set(hash,job);
+        job.task=file('detail/'+hash,job.controller.signal).then(buf=>{
+          if(d.detail.get(hash)!==job)return;
+          job.data=new DataView(buf);
+          job.controller=null;
+        }).catch(e=>{
+          if(d.detail.get(hash)!==job)return;
+          d.detail.delete(hash);
+          if(!signal.aborted)console.warn(e);
+        });
+      }
+      if(!job.data)work.push(job.task);
+    }
   }
   let river, panel;
   function stationArt() {
@@ -441,9 +473,11 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadHer
           releaseTreads(d);
           d.city=null;
         }
+        if(d.detail.size)releaseDetail(d);
         d.task=null;
         continue;
       }
+      approach(d,x,z,work);
       if (d.task){work.push(d.task);continue;}
       const palette=palettes[d.sites[0]?.finish];
       const station=d.sites.find(s=>['station','kwaksan','goeup','sinuiju'].includes(s.key));
@@ -453,7 +487,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadHer
         panel && stationArt(), d.pack && loadHeritage?.(palette?.file||'heritage.js')]).then(([m,buf,models,art,paint])=>{
         if (signal.aborted || d.task!==task)return;
         d.city=m.createPyongyang({
-          scene, name:d.name, sites:d.sites, collider, models, blocks:buf && JSON.parse(td.decode(buf)),
+          scene, name:d.name, sites:d.sites, collider, models, detail:d.detail, blocks:buf && JSON.parse(td.decode(buf)),
           art, registerTread:b=>registerTread(b,d), station:station?.name.slice(0,-1),
           shared:d.pack && (palette ? (panel?palette.panel:palette.plain) : shared), ink:paint?.paintHeritage,
         });
@@ -461,6 +495,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadHer
         if(d.task===task) {
           d.task=null;
           releaseTreads(d);
+          releaseDetail(d);
           if(!signal.aborted)console.warn(e);
         }
       });
@@ -498,7 +533,10 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadHer
       river?.dispose();
       panel?.then(bitmap => bitmap?.close());
       vehicles?.dispose();
-      for (const d of districts.values()) d.city?.dispose();
+      for (const d of districts.values()) {
+        d.city?.dispose();
+        releaseDetail(d);
+      }
       districts.clear();
       treads.clear();
     },
