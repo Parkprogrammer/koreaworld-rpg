@@ -221,7 +221,7 @@ for(const [name,a,b,key] of [['개성',37.9717,126.5528,'namdae'],['백두산',4
 for (const s of w.north.sites) {
   const p=w.north.view(s.name,s.x,s.z);
   if (s.pack)assert.ok(p && s.estimated && s.en && s.city,s.name);
-  if (p) assert.ok(p.every(Number.isFinite) && w.north.has(...p),s.name);
+  assert.ok(p && p.every(Number.isFinite) && w.north.has(...p),s.name);
 }
 for (const [nx,nz] of [[-112,-161],[-111,-161],[-108,-161],[-112,-162],[-111,-162],
     [-108,-162],[-109,-162],[-109,-161],[39,-179],[40,-179],[-38,-46],[96,-491]]) {
@@ -386,7 +386,8 @@ assert.equal(requests.filter(p=>p==='north/cities.bin').length,1);
 assert.equal(requests.filter(p=>p==='north/models.bin').length,1);
 assert.ok(boxes.length && boxes.every(p=>p.x0<p.x1 && p.z0<p.z1 && Number.isFinite(p.top)));
 const heritage=Object.values(sites).filter(s=>s.pack);
-assert.ok(heritage.length>=149);
+assert.ok(heritage.length>=166);
+assert.ok(heritage.filter(s=>s.finish==='grounds').length>=17);
 assert.ok(heritage.filter(s=>s.finish==='outings').length>=15);
 assert.ok(heritage.filter(s=>s.finish==='landscape').length>=20);
 assert.ok(heritage.filter(s=>s.finish==='sights').length>=19);
@@ -562,6 +563,24 @@ async function checkPromenades(p,collider,px,pz,traffic) {
     assert.ok(sim.ch[i].kp && [sim.x[i],sim.y[i],sim.z[i],sim.yaw[i]].every(Number.isFinite));
   }
 }
+// A map pin may sit over water or inside a building. Check every city
+// approach on foot, including the vessels and the shared Ryomyong view.
+for(const p of Object.values(sites).filter(s=>!s.pack)){
+  const [x,z,yaw,pitch]=local.view(p.name,p.x,p.z);
+  await local.prime(x,z,collider);
+  local.update({x,z},new Map(),collider);
+  const y=local.deck(x,z)??await groundAt(x,z);
+  const nearby=await streetBuildings(x,z);
+  for(let i=0;i<=28;i++) {
+    const back=i*.25*Math.cos(pitch);
+    const at={x:x+back*Math.sin(yaw),z:z+back*Math.cos(yaw)};
+    assert.ok(!nearby.push(at,.34),'Street building at '+p.key);
+  }
+  nearby.addExtra(boxes);
+  assert.ok(Number.isFinite(y) && !nearby.push({x,z},.35,y+.5),'Blocked view at '+p.key);
+  if(p.key==='launch')assert.ok(y>6 && Math.hypot(x-p.x,z-p.z)<40,'Stay on the embankment');
+  await checkApproach(p,x,z,y,yaw,pitch);
+}
 for(const p of heritage) {
   const [x,z,yaw,pitch]=local.view(p.name,p.x,p.z);
   await local.prime(x,z,collider);
@@ -619,6 +638,10 @@ for(const p of heritage) {
   if(p.key==='kuchonPavilion') {
     await crossSite(p,nearby,[[-2.46,5.04,7.21],[0,5.04,7.21],[2.46,5.04,7.21]]);
     await crossSite(p,nearby,[[0,7,3.22],[0,5.04,3.22],[0,-4.76,7.21]]);
+  }
+  if(p.key==='jinpa'){
+    for(const x of [78.77,79.4,80.02])
+      await crossSite(p,nearby,[[x,-82.1,9.26],[x,-87.84,10.946],[x,-89.72,10.946]]);
   }
   if(p.key==='chollima'){
     assert.equal(obj.geometry.groups.length,2);
@@ -725,7 +748,7 @@ for(const p of heritage) {
   }
 }
 assert.ok(palacePanels>=2,'Kumsusan day and night panels');
-assert.ok(promenades>=163);
+assert.ok(promenades>=405);
 console.log(promenades,'anonymous paths and',footfalls,'footpath samples verified');
 console.log(heritage.length,'heritage entrances,',samples,'platform samples and',streams.size,'model files verified');
 local.update({x:0,z:0},new Map(),collider);

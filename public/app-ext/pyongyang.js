@@ -447,7 +447,7 @@ export function createPyongyang({ scene, sites, collider, blocks, models, detail
         if(!level)continue;
         const high=level==='near' && fine;
         const shine=high?fine.shine:p.spec[level+'Shine'];
-        let finish=shine==null?material:palette.cast(p.key==='chollima');
+        let finish=shine==null?material:palette.cast(p.key==='chollima'||p.key==='samjiShore');
         if(flowing)finish=waterfall(material,p.spec.flow);
         const range=high?[0,fine.count]:p.spec[level];
         const mesh=p.mesh=new T.Mesh(geo(range,shine,high?data:null),finish);
