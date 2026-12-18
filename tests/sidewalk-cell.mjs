@@ -52,6 +52,28 @@ assert.equal(c.sidewalkAt(x,z),7);
 c.setRoad('4,4',null);
 assert.equal(c.sidewalkAt(x,z),2);
 
+// Alternate between two pedestrians. Revisiting a cell should not rescan
+// unrelated road triangles, and a crossing must not hide the sloped walk.
+const walkers = new ChunkCollider();
+const mixed = region(x,z,[[17,10],[3,1],[5,2],[11,10],[7,1,.25],[9,2]]);
+let roadReads = 0;
+mixed.detail = Array.from(mixed.detail);
+Object.defineProperty(mixed.detail, 0, { get() { roadReads++; return 10; } });
+walkers.setRoad(tile,mixed);
+walkers.setRoad('2,0',region(x+1000,z,[[4,2]]));
+assert.equal(walkers.sidewalkAt(x,z),7);
+const firstReads = roadReads;
+for (const dx of [-1,1,0]) {
+  assert.equal(walkers.sidewalkAt(x+1000,z),-Infinity);
+  assert.equal(walkers.sidewalkAt(x+1000,z,2),4);
+  assert.equal(walkers.sidewalkAt(x+dx,z,2),9);
+  assert.equal(walkers.sidewalkAt(x+dx,z),7 + dx*.25);
+}
+assert.equal(roadReads,firstReads,'unrelated triangles rescanned after visiting another cell');
+assert.equal(walkers.sidewalkAt(x,z,10),17);
+walkers.setRoad(tile,region(x,z,[[2,1]]));
+assert.equal(walkers.sidewalkAt(x,z,2),2);
+
 // Each pair stays in one 20 m road cell, but the remote owners differ.
 for (const [key,bx,bz,direction] of [
   ['15,7',7430,3104,1], ['15,6',7770,3604,1], ['-8,11',-4070,5465,1],
