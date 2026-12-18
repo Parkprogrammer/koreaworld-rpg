@@ -963,7 +963,8 @@ for (const [i, seatHeight] of [.4389, .51975].entries()) {
   const d = await mgr.makeDouble(a.avatar), root = d.obj, skin = root.getObjectByName('Cube037');
   const joints = skin.skeleton.bones.map(b => /^(LowerArm|Wrist|Index|Middle|Ring|Pinky|Thumb)/.test(b.name));
   const hand = meshPanel(skin, k => joints[skin.geometry.attributes.skinIndex.getX(k)]);
-  const panels = ['Cube016_1','Cube016','avatar-acc'].map(n => meshPanel(root.getObjectByName(n)));
+  // The school bag depends on the hour and weekday (citizen-avatar packOff), so check it only when worn.
+  const panels = ['Cube016_1','Cube016','avatar-acc'].map(n => root.getObjectByName(n)).filter(Boolean).map(m => meshPanel(m));
   const shirt = root.getObjectByName('Cube037_1'), parts = shirt.skeleton.bones.map(b => b.name);
   panels.push(meshPanel(shirt, k => !parts[shirt.geometry.attributes.skinIndex.getX(k)].includes('Arm')));
   assert.ok(hand.faces.length && panels.every(p => p.faces.length));
