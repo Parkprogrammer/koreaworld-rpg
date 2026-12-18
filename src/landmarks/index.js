@@ -1341,6 +1341,7 @@ export function createLandmarkManager({
   const _sphere = new THREE.Sphere();
 
   const entries = [];
+  let SR = new Float64Array(0), SX = SR, SZ = SR, sK = 0;
   const footprints = [], viewWalls = [];
 
   for (const meta of SEOUL_TOP15_META) {
@@ -1525,6 +1526,7 @@ export function createLandmarkManager({
     });
   }
   function loadNear(e) {
+    if (e._li >= 0) SR[e._li] = 0;
     if (!e.nearPromise) {
       const gen = e.nearGen;
       e.nearPromise = (e.glb
@@ -1690,7 +1692,11 @@ export function createLandmarkManager({
     }
 
     const px = pos.x, pz = pos.z, now = performance.now(), k = nk();
+    // Idle far entries sleep until the player leaves a circle that keeps them idle (same result, no per-entry object reads)
+    if (SR.length !== entries.length || k !== sK) { SR = new Float64Array(entries.length); SX = new Float64Array(SR.length); SZ = new Float64Array(SR.length); sK = k; }
     for (let i = 0; i < entries.length; i++) {
+      const r = SR[i];
+      if (r > 0) { const qx = px - SX[i], qz = pz - SZ[i]; if (qx * qx + qz * qz < r * r) continue; SR[i] = 0; }
       const e = entries[i];
       const dx = e.x - px, dz = e.z - pz;
       const distanceSquared = dx * dx + dz * dz;
@@ -1698,7 +1704,11 @@ export function createLandmarkManager({
       if (e.collF === 1 && distanceSquared < (e.nearRadius + 1500) ** 2 && !(e.collRetry > now)) loadColl(e, now);
 
       const pre = nr + e.pre;
-      if (!e.farMesh && !e.nearPromise && distanceSquared >= pre * pre) continue;
+      if (!e.farMesh && !e.nearPromise && distanceSquared >= pre * pre) {
+        const d = Math.sqrt(distanceSquared), r = Math.min(d - pre, e.collF === 1 || e.collF === 2 ? d - e.nearRadius - 1500 : 1e9) - 1;
+        if (r > 0) { SR[i] = r; SX[i] = px; SZ[i] = pz; e._li = i; }
+        continue;
+      }
       // A regional terrain tile can start at zoom 12 or the overview and
       // later be replaced by zoom 14. Re-seat its near rigid GLBs on the
       // existing staggered fit tick, including the roof and collision tops.
