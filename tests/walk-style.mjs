@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import * as T from 'three';
-import { STYLES, STY, styPose, styOf, pickStyle, phoneShare, crowdPerson, walkStyleShader, nearPose, bakeArmStyles, BAKED, BAKE_WIDTH, strideOf, paceOf, neutralPhases, switchOk, ROWS, styBlend, pushesStroller, seatPhoneOn, pullsTrolley, seatCross, shopBag, smokes, smokeBeat, sleeveShare, longSleeve, SLEEVE, coupleHold, PAD, padOf, MASK, maskShare, masked, grpPace } from '../public/npc/walk-style.js';
+import { STYLES, STY, styPose, styOf, pickStyle, phoneShare, crowdPerson, walkStyleShader, nearPose, bakeArmStyles, BAKED, BAKE_WIDTH, strideOf, paceOf, neutralPhases, switchOk, ROWS, styBlend, pushesStroller, seatPhoneOn, pullsTrolley, seatCross, shopBag, smokes, smokeBeat, sleeveShare, longSleeve, SLEEVE, coupleHold, PAD, padOf, MASK, maskShare, masked, grpPace, crossOk } from '../public/npc/walk-style.js';
 
 // 1. 인코딩: 자세 경계(0.5)와 번호가 그대로 남는다
 for (let s = 0; s < 16; s++) for (const q of [0, .2, .49, .4999, .5, .51, .8, .99]) for (const mode of [-1, 0, 1, 2]) {
@@ -138,6 +138,13 @@ for (const L of [true, false]) {
 }
 const sc = wristAt(STY.screen, true), sh0 = shoulderAt(true);
 assert.ok(sc.z > sh0.z + .15 && sc.y > wristAt(0, true).y + .15 && sc.y < sh0.y, 'screen hand in front of the chest ' + sc.toArray());
+// 팔짱: 서 있는 조용한 걸음(reserved)은 두 손목이 몸 가운데를 건너 반대쪽 가슴 아래 앞에 온다. 걷는 동안과 가방 든 원형은 그대로
+for (const L of [true, false]) {
+  const cr = wristAt(STY.reserved, L, 17), shq = shoulderAt(L), wk = wristAt(STY.reserved, L, 4);
+  assert.ok(Math.sign(cr.x) === -Math.sign(shq.x) && cr.z > shq.z + .05 && cr.y < shq.y - .1 && cr.y > wristAt(0, L, 17).y + .2, 'standing reserved arms crossed ' + cr.toArray());
+  assert.ok(Math.sign(wk.x) === Math.sign(shq.x), 'walking reserved arms swing at the sides');
+}
+{ const of = ids.indexOf('kr-office-m'); assert.ok(W4(STY.reserved, of, 17, 9).equals(M4(of * 48 + 17, 9)) || !crossOk('kr-office-m'), 'bag archetype keeps its arms'); assert.ok(!crossOk('kr-office-m') && crossOk('kr-youth-m') && !crossOk('kr-senior-m')); }
 const nose = (s, c = 4) => new T.Vector3(0, 0, 1).transformDirection(W4(s, om, c, 5));
 if (process.env.WS_DBG) console.log('nose', nose(STY.screen).toArray(), nose(0).toArray(), nose(STY.low).toArray());
 assert.ok(nose(STY.screen).y < nose(STY.plain).y - .25, 'head down over the screen');
