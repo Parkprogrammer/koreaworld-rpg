@@ -136,6 +136,8 @@ for (const u of [-2, -1, 0, 1, 2]) for (const v of [-1.15, 0, 1.15]) COMPACT_FP.
 for (const v of [-0.95, -0.85]) COMPACT_FP.push([-2.3, v]);
 // ready(x, z): 정류장 자리 지형이 올라왔는지(아직이면 이번엔 건너뜀, 막힘으로 보지 않음)
 export function fitFixedStops(fixed, { cx, cz, R, roads = [], isBlocked = () => false, coverAt = () => 0, taken = [], ready = () => true }) {
+  // 반경 안에 맞출 정류장이 없으면(서울 안은 늘 그렇다) 차도 격자를 만들지 않는다: 반경 480 m 도로를 칸에 넣는 데 수 ms 걸렸다. 결과는 같다(빈 목록)
+  if (!fixed.some(f => !f.v && (f.x - cx) ** 2 + (f.z - cz) ** 2 < R * R)) return { placed: [], compact: [] };
   const grid = new Map();
   for (const r of roads) {
     if (!(r.c <= 5) || !r.pts) continue;

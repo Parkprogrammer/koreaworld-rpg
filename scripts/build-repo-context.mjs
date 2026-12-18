@@ -151,7 +151,7 @@ export function buildRepoContext() {
     repo: {
       name: pkg.name || 'koreaworld-rpg',
       repository: 'https://github.com/yj-yu/koreaworld-rpg',
-      licenseCode: 'MIT',
+      licenseCode: pkg.license || 'AGPL-3.0-or-later',
       licenseOwn3dAssets: 'CC-BY-SA-4.0',
       missionKo: '공공데이터로 다시 지은 실제 한국 시뮬레이터에서 나를 이해하고 세상을 이해한다. 실제와 다르면 사람과 AI가 함께 찾아 고친다.',
       missionEn: 'A realistic simulator of South Korea built from public data to help players understand themselves and the world. When the game differs from reality, people and AI fix it together.',

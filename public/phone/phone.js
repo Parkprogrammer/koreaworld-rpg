@@ -234,14 +234,14 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     // Looking up the same person again must not cancel their accepted call.
     if (appointment && appointment.u === follow) p = appointment;
     else { appointment?.release(); appointment = null; }
-    nav = p && (p.live ? p : { name:p.name,x:p.x,z:p.z });
+    nav = p && (p.live ? p : { name:p.name,x:p.x,z:p.z,quiet:p.quiet }); // quiet: 부른 쪽이 이미 알림을 띄움 (알바 지원과 근무 시작, 10차 비평 알림 더미)
     navEl.style.display = nav ? 'grid' : 'none';
     if (!nav) return;
     navEl.children[1].textContent = nav.name;
     navEl.children[2].textContent = dist(dd(nav));
     navEl.lastChild.textContent = p.near && p.end != null ? '~' + hm(p.end) : '';
     nav.th = J.vTh.findIndex(t => t < dd(nav));
-    if (!p.near) toast(f('navGo', { n: nav.name }));
+    if (!p.near && !p.quiet) toast(f('navGo', { n: nav.name }));
     speak(f('vStart', { n: nav.name, d: dist(dd(nav)).replace('km', T.vKm).replace('m', T.vM) }));
   };
 
@@ -336,9 +336,10 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
   const wait = card('', m(T.loading)), stnNav = n => ({ ...n, name: n.name + T.stnSfx });
   const lnB = (id, L) => `<span class=ln style="background:${L[id]?.color || '#64748b'}">${esc(String(id).replace('신분당', '신'))}</span>`;
   // 영어 화면: 장소 이름은 사전이나 로마자로 (번역기는 이름처럼 보이지 않는 이름을 한국어로 둠, 4차 비평: 택시 목적지 19곳 중 7곳 한국어)
-  const nm = t => (window.__i18n?.on && /[가-힣]/.test(t) ? window.__i18n.en(t) : t);
-  const once = l => { const s = new Set(); return l.filter(([, p]) => !s.has(nm(p.name)) && s.add(nm(p.name))); }; // 이름이 같은 곳은 가까운 하나만 (5차 비평)
-  const placeRows = (fn, extra, pick = l => l) => pick(once(find(q))).map(([d, p]) => row(p.e, nm(p.name), `${esc(p.k)}<span>, </span>${dir(p)}${T.dirSfx}`, dist(d) + (extra ? '<br>' + extra(p) : ''), () => fn(p), 1)).join('') || note(T.none);
+  // 10차 비평: 외래어 이름은 로마자 대신 사전 조각이나 종류('Building')로, 띄어쓰기만 다른 이름은 한 줄, 영어로 같아진 줄은 번호를 붙여 구분
+  const nm = (t, e) => { const I = window.__i18n; return I?.on && /[가-힣]/.test(t) ? (I.place ? I.place(t, e === '🏢' ? 'Building' : '') : I.en(t)) : t; };
+  const once = l => { const s = new Set(); return l.filter(([, p]) => { const k = p.name.replace(/\s+/g, ''); return !s.has(k) && s.add(k); }); }; // 이름이 같은 곳은 가까운 하나만 (5차 비평), 띄어쓰기만 다른 것도
+  const placeRows = (fn, extra, pick = l => l) => { const n = new Map(); return pick(once(find(q))).map(([d, p]) => { let t = nm(p.name, p.e); const k = t.replace(/\s+/g, '').toLowerCase(), c = (n.get(k) || 0) + 1; n.set(k, c); if (c > 1) t += ' ' + c; return row(p.e, t, `${esc(p.k)}<span>, </span>${dir(p)}${T.dirSfx}`, dist(d) + (extra ? '<br>' + extra(p) : ''), () => fn(p), 1); }).join('') || note(T.none); };
   const search = ph => `<input id=ph-q placeholder="${ph}" value="${esc(q)}" autocomplete=off><div id=ph-l></div>`;
   const shut = fn => () => { close(); fn(); };
 
@@ -986,7 +987,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
       if (near ? d < 6 && near() : d < 25) {
         const line = appointment ? '약속 장소예요. 만나서 직접 말을 걸어 보세요.' :
           near ? '가까이에 있어요. 직접 말을 걸어 보세요.' : f('arrived', { n: nav.name });
-        toast(line);
+        if (!nav.quiet) toast(line);
         speak(near ? line : f('vArr', { n: nav.name }));
         nav = null; navEl.style.display = 'none'; refresh();
       }

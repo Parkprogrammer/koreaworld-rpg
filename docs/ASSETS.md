@@ -121,7 +121,7 @@ The original MP3 files were loudness normalized with FFmpeg in two passes (`loud
 
 ## 3D models made for this project (CC-BY-SA-4.0)
 
-Everything else under `public/models/` (including `public/models/heroes/` and `public/models/arch/`) and `public/zones/*.glb` is original geometry built by scripts in this repository (Blender `scripts/blender/*.py`, Node `scripts/gen-*.mjs`), with vertex colors or the shared atlas `public/models/arch/atlas.png`. These own-work 3D models are licensed under `CC-BY-SA-4.0` with attribution `KO-OP (yj-yu/koreaworld-rpg)` (source code and generator scripts remain MIT). Apart from the CC0 models listed above, no third-party meshes, logos or brand artwork are embedded.
+Everything else under `public/models/` (including `public/models/heroes/` and `public/models/arch/`) and `public/zones/*.glb` is original geometry built by scripts in this repository (Blender `scripts/blender/*.py`, Node `scripts/gen-*.mjs`), with vertex colors or the shared atlas `public/models/arch/atlas.png`. These own-work 3D models are licensed under `CC-BY-SA-4.0` with attribution `KO-OP (yj-yu/koreaworld-rpg)` (source code and generator scripts are licensed under `AGPL-3.0-or-later`). Apart from the CC0 models listed above, no third-party meshes, logos or brand artwork are embedded.
 
 | Group | Files | Placement data | Notes |
 |---|---|---|---|
@@ -133,7 +133,7 @@ Everything else under `public/models/` (including `public/models/heroes/` and `p
 | Satellite model and rocket map marker in the space scene | `public/space/space.js` (built in code) | | One generic box and solar panel shape for every satellite, not modeled on a specific spacecraft; sizes are enlarged for viewing |
 | Vehicles | `public/models/*-pack.fmb` | | Generic vehicles with generic names, not modeled on specific products |
 | Gas station canopies | `public/models/gas-canopy-*.glb` | Overture places | Plain canopy, no logos |
-| Campus plaza | `public/zones/snu-gate-plaza.glb` | OSM | The floor inlay uses the Seoul National University emblem (`data/zone-src/snu_seal.webp`, from the university's public UI download, used with the university's knowledge for this depiction). It is not covered by the MIT or CC-BY-SA-4.0 license and must not be reused elsewhere |
+| Campus plaza | `public/zones/snu-gate-plaza.glb` | OSM | The floor inlay uses the Seoul National University emblem (`data/zone-src/snu_seal.webp`, from the university's public UI download, used with the university's knowledge for this depiction). It is not covered by the AGPL-3.0-or-later or CC-BY-SA-4.0 license and must not be reused elsewhere |
 | SNU Gwanak detailed buildings | `public/zones/snu-buildings.glb` | `yj-yu/gwanak-rpg` (`campus.json`, MIT), baked by `scripts/bake-snu-buildings.py` | Procedural geometry and canvas textures for 13 dongs (60, 62, 62-1, 64, 70, 72, 73, 103, 129, 151, 223, 301, 302). Source SHA is recorded in `public/zones/snu.json` and GLB asset extras. Unverified facade details and heights carry estimates from the source generators |
 
 ### Egg Yellow in Bongcheon / 봉천동 에그옐로우
