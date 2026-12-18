@@ -68,10 +68,10 @@ export function createAmbientSim(N, rand = Math.random) {
   const ch = new Array(N).fill(null), pv = new Array(N).fill(null), path = new Array(N).fill(null), nx = new Array(N).fill(null), px = new Array(N).fill(null);
   const F = () => new Float32Array(N);
   const s = F(), lat = F(), latT = F(), rr = F(), v0 = F(), v = F(), tm = F(), fade = F(), x = F(), y = F(), z = F(), yaw = F(), ph = F(), yT = F(), yG = F(), cap = F(), ev = F(), hd = F(), hdT = F(), hdA = F(), sdT = F(), pvT = F();
-  const d = new Int8Array(N), st = new Uint8Array(N), sg = new Int16Array(N), fdir = new Int8Array(N), mate = new Int16Array(N).fill(-1), gait = new Int8Array(N), sd = new Int8Array(N);
+  const hl = new Uint8Array(N), tp = new Uint8Array(N), hlT = new Float32Array(N), d = new Int8Array(N), st = new Uint8Array(N), sg = new Int16Array(N), fdir = new Int8Array(N), mate = new Int16Array(N).fill(-1), gait = new Int8Array(N), sd = new Int8Array(N);
   const seed = new Uint32Array(N), arch = new Uint8Array(N), order = new Int32Array(N);
   let live = 0, cid = 0, cands = [], candW = [], candT = 0, target = 0, sinceCand = 1e9, nOrd = 0, frameN = 0;
-  const stats = { n: 0, walk: 0, wait: 0, cross: 0, stop: 0, target: 0, spawned: 0, left: 0, crossings: 0, redStarts: 0, turned: 0, dodged: 0, jumps: 0 };
+  const stats = { hails: 0, taxis: 0, n: 0, walk: 0, wait: 0, cross: 0, stop: 0, target: 0, spawned: 0, left: 0, crossings: 0, redStarts: 0, turned: 0, dodged: 0, jumps: 0 };
   const ob = [];
   const id = c => c._ai || (c._ai = ++cid);
   const chainOk = (E, c) => !E.ok || E.ok(c);
@@ -135,6 +135,8 @@ export function createAmbientSim(N, rand = Math.random) {
     seed[i] = (rand() * 4294967295) >>> 0;
     const old = rand() < (E.oldShare ?? .17);
     v0[i] = ((old ? 1.05 : 1.34) + (rand() - .5) * .36) * (E.hurry || 1);
+    // late at night in nightlife districts some people have had a few drinks: slower, a gentle sway (E.tipsy share, estimated)
+    tp[i] = E.tipsy > 0 && !old && rand() < E.tipsy ? 1 : 0; if (tp[i]) v0[i] *= .8; hl[i] = 0;
     rr[i] = rand() < AMB.keepRight ? .1 + rand() * .9 : (rand() * 2 - 1) * .8;
     mate[i] = -1; ph[i] = rand(); gait[i] = 1; cap[i] = 9;
     place(i, c, t, dir, E);
@@ -271,7 +273,11 @@ export function createAmbientSim(N, rand = Math.random) {
       return;
     }
     if (st[i] === STOP) {
-      if ((tm[i] -= dt) <= 0) { st[i] = WALK; gait[i] = 1; latT[i] = d[i] * rr[i] * latMax(c, d[i] * rr[i]); }
+      if ((tm[i] -= dt) <= 0) {
+        // a taxi stopped for them (out of sight), or they give up and walk on
+        if (hl[i] && !seen(i, E)) { leave(i); hl[i] = 0; tm[i] = 99; gait[i] = 0; stats.taxis++; return; }
+        hl[i] = 0; st[i] = WALK; gait[i] = 1; latT[i] = d[i] * rr[i] * latMax(c, d[i] * rr[i]);
+      }
       return;
     }
     // walking along the chain; off the measured pavement (a plaza that ended, a kiosk) the lateral aim comes back toward the line
@@ -282,7 +288,8 @@ export function createAmbientSim(N, rand = Math.random) {
       if (abs(lt) > b && !EE.pave(P.x - P.tz * lt, P.z + P.tx * lt, op)) latT[i] = abs(lt) * .5 > b ? lt * .5 : (lt < 0 ? -b : b);
       if (abs(lat[i]) > b + .2 && !EE.pave(x[i], z[i], op)) latT[i] = lat[i] < 0 ? -b : b;
     }
-    lat[i] += max(-.7 * dt, min(.7 * dt, latT[i] - lat[i]));
+    const sw = tp[i] ? .32 * sin(clk * 1.9 + (seed[i] & 63)) * min(1, latMax(c, 1) / .8) : 0;
+    lat[i] += max(-.7 * dt, min(.7 * dt, clampLat(c, latT[i] + sw) - lat[i]));
     s[i] += d[i] * v[i] * dt;
     if (s[i] < 0 || s[i] > c.l) {
       s[i] = max(0, min(c.l, s[i]));
@@ -299,7 +306,12 @@ export function createAmbientSim(N, rand = Math.random) {
       const busy = c.zn === 'commercial' || c.zn === 'subway' || c.v >= .75;
       ev[i] = 8 + rand() * 30;
       const r = rand();
-      if (r < (busy ? AMB.stopRate : AMB.stopRate * .4) * 30 * (E.stopMul || 1)) {
+      // late night by a main or side road: hail a taxi at the kerb, facing the traffic (E.hail by hour and district, estimated)
+      if (E.hail > 0 && c.c <= 3 && rand() < E.hail) {
+        st[i] = STOP; hl[i] = 1; hlT[i] = rand() * 3; tm[i] = 25 + rand() * 70; gait[i] = 0; stats.hails++;
+        { const k = kerb(c, E); latT[i] = k * latMax(c, k); }
+      }
+      else if (r < (busy ? AMB.stopRate : AMB.stopRate * .4) * 30 * (E.stopMul || 1)) {
         st[i] = STOP; tm[i] = (3 + rand() * 9) * (E.stopMul > 1 ? 1.6 : 1); gait[i] = rand() < .4 && !E.umb ? -1 : 0; // no phone pose under an umbrella
         { const k = -kerb(c, E); latT[i] = k * latMax(c, k); } // by the building side, out of the stream
       }
@@ -387,8 +399,9 @@ export function createAmbientSim(N, rand = Math.random) {
   }
 
   let lastPx = NaN, lastPz = NaN, freshT = 0;
+  let clk = 0;
   function frame(dt, E) {
-    frameN++; EE = E;
+    frameN++; EE = E; clk += dt;
     if (!E.nets?.length) { stats.n = live; return; }
     // a teleport (subway, warp, shot): drop the walkers left behind and fill the new place as at the start, in view too, fading in
     const jump = hypot(E.px - lastPx, E.pz - lastPz); lastPx = E.px; lastPz = E.pz;
@@ -474,6 +487,13 @@ export function createAmbientSim(N, rand = Math.random) {
         lat[i] += max(-.5 * dt, min(.5 * dt, latT[i] - lat[i]));
         const tx = P.x - P.tz * lat[i], tz = P.z + P.tx * lat[i], k = min(1, dt * 2);
         x[i] += (tx - x[i]) * k; z[i] += (tz - z[i]) * k;
+        if (hl[i]) {
+          // hailing: turn to the road, arm up for about 2.5 s every 7 s (the wave clip, -3), else stand watching the traffic
+          const kb = kerb(ch[i], E), ry = atan2(-P.tz * kb, P.tx * kb);
+          yaw[i] += atan2(sin(ry - yaw[i]), cos(ry - yaw[i])) * min(1, dt * 3);
+          const c7 = ((hlT[i] += dt) % 7);
+          if (c7 < 2.5 && abs(lat[i] - latT[i]) < .3) { gait[i] = -3; ph[i] = .4 + .1 * sin(c7 * 7); } else gait[i] = 0;
+        }
       }
       // head: companions glance at each other, people glance at a player within 5 m ahead (like the near citizens), else ahead
       let ht = 0;
@@ -495,7 +515,7 @@ export function createAmbientSim(N, rand = Math.random) {
   }
 
   return {
-    N, frame, stats, ob, shareUmb, st, x, y, z, yaw, ph, gait, fade, arch, seed, ch, d, lat, s, v, v0, mate, hd,
+    N, frame, stats, ob, shareUmb, hl, tp, st, x, y, z, yaw, ph, gait, fade, arch, seed, ch, d, lat, s, v, v0, mate, hd,
     get live() { return live; }, get target() { return target; },
     clear() { for (let i = 0; i < N; i++) if (ch[i]) free(i); stats.spawned = 0; sinceCand = 1e9; },
     STATES: { FREE, WALK, WAIT, CROSS, STOP },

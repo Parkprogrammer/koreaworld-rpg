@@ -1832,6 +1832,11 @@ export function createNpcManager(
       if (night) { const t = h < 6 ? h + 24 : h; ambKids *= max(0, 22 - t); ambE.oldShare *= t > 23 ? .3 : .6; }
       ambE.pairs = .2 + .2 * nlP; ambE.stopMul = 1 + 1.5 * nlP; if (!isRain && nlP > 0) ambE.hurry = .92;
       ambE.umb = isRain ? pl?.umbKit?.().share?.() ?? 1 : 0;
+      // late at night: people hail taxis at the kerb (Seoul late-night taxi shortage peaks 23 to 1 h in Gangnam, Hongdae,
+      // Jongno) and some walk home tipsy. Chance per walking event and share of new walkers, by hour, estimated
+      { const t = h < 6 ? h + 24 : h, hc = .035 * (t < 22.5 || t > 28 ? 0 : t < 23.5 ? t - 22.5 : t <= 25 ? 1 : max(0, (28 - t) / 3)); // about 8% of people out at the peak hailing (each waits 25 to 95 s)
+        const tc = t < 21.5 || t > 29 ? 0 : t < 25 ? (t - 21.5) * .043 : .15 * max(0, (29 - t) / 4);
+        ambE.hail = nlP * hc * (late ? 1.3 : 1) * (isRain ? 1.3 : 1); ambE.tipsy = nlP * tc * (late ? 1.3 : 1); }
     }
     ambNets = nets;
     ambE.nets = nets; ambE.px = px; ambE.pz = pz;
@@ -1866,8 +1871,9 @@ export function createNpcManager(
     density: c => (ambRho.get(c.tx + ',' + c.tz) || 0) * (c.v || .5) * ambM.classWeight(c.c),
     flow: c => ambFlow.get(c.tx + ',' + c.tz) || null,
     capF: c => ambCapF.get(c.tx + ',' + c.tz) ?? 1,
-    // which side of the chain is the kerb (carriageway within 3.5 m): +1 for the +lat side (-tz, tx), else -1
-    kerb: (x, z, nx, nz) => coll.kindAt?.(x + nx * 3.5, z + nz * 3.5) === 1 ? 1 : coll.kindAt?.(x - nx * 3.5, z - nz * 3.5) === 1 ? -1 : 0,
+    // which side of the chain is the kerb: +1 for the +lat side (-tz, tx), else -1
+    // nearest side first, out to 9 m (wide station pavements put the chain line several metres from the kerb)
+    kerb: (x, z, nx, nz) => { for (let r = 1.5; r <= 9; r += 1.5) { if (coll.kindAt?.(x + nx * r, z + nz * r) === 1) return 1; if (coll.kindAt?.(x - nx * r, z - nz * r) === 1) return -1; } return 0; },
     // pavement on each side of the chain line (metres along +lat and -lat, .7 m steps to 12 m), null when the line is not on pavement.
     // open: paved urban ground with no building and no carriageway counts too (tower setbacks, station squares; cover 0, roofAt none)
     width: (x, z, nx, nz, open) => {
