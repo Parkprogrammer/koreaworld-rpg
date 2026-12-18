@@ -120,7 +120,29 @@ export class Model {
     this.data=this.leaves??=[];
     try {draw();} finally {this.data=solid;}
   }
+  // Only near rigs split into moving pieces. Local pivots follow nested
+  // model frames exactly, including tilted axles on sloping ground.
+  moving([x,y,z],[u,v,w],period,draw) {
+    if(!this.near)return draw();
+    const [px,pz]=add(this.org,turn(x,z,this.angle)),[ax,az]=turn(u,w,this.angle);
+    const parts=this.parts??=[],solid=this.data;
+    const vertices=this.data=[];
+    try{draw();}finally{this.data=solid;}
+    if(!vertices.length)throw Error('Empty moving part '+this.site.key);
+    const clean=x=>round(x*1e5)/1e5;
+    parts.push({vertices,pivot:[px,y,pz].map(clean),axis:[ax,v,az].map(clean),period});
+  }
   finish() {
+    if(this.parts) {
+      if(this.leaves || this.shine!=null)throw Error('Overlapping animated ranges '+this.site.key);
+      let start=this.data.length/6;
+      this.motion=this.parts.map(({vertices,...part})=>{
+        const entry={start,...part};
+        start+=vertices.length/6;
+        return entry;
+      });
+      this.data=this.data.concat(...this.parts.map(p=>p.vertices));
+    }
     const leaf=this.leaves?.length?this.data.length/6:-1;
     if(leaf>=0) {
       if(this.shine!=null)throw Error('Overlapping finish ranges '+this.site.key);
@@ -140,8 +162,9 @@ export class Model {
     // the same points at 2 cm precision. Keep the first opaque face only.
     // Vertex offsets for the separately shaded bronze use this same stream.
     const seen=new Set(), shine=this.shine;
-    let end=0;
+    let end=0,part=0;
     for(let i=0;i<b.length;i+=39) {
+      if(this.motion && i===this.motion[part]?.start*13)this.motion[part++].start=end/13;
       if(i===shine*13)this.shine=end/13;
       if(i===leaf*13)this.leaf=end/13;
       const a=b.readUIntLE(i,6), c=b.readUIntLE(i+13,6), d=b.readUIntLE(i+26,6);
@@ -196,6 +219,7 @@ export function packModels(sites, recipes, writeDetail) {
       if(near)entry.colliders=m.obstacles;
       if(near && m.treads.length)entry.treads=m.treads;
       if(near && m.lofts)entry.lofts=m.lofts;
+      if(near && m.motion)entry.motion=m.motion;
       if(near && m.jet)entry.flow=flowPatch(m.jet,bytes);
       // Tiny houses and towers stay inline. Keep collision and both sets
       // of counts in the district even when near vertices load separately.
