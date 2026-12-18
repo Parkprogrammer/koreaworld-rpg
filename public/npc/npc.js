@@ -364,7 +364,7 @@ export function createNpcManager(
       }
     }
     const near = [];
-    const chs = [];
+    const chs = [], fw = [];
     // [BLDG-B] regional pavement has gaps at every lane mouth and driveway (no pavement or carriageway there: kind 0), and a chain was
     // cut at the first point without pavement, so the regional streets broke into short pieces (pieces under 11 m dropped) that
     // citizens paced without reaching a junction (Seomyeon, gpu-a 1213-o). Outside the Seoul manifest a chain goes on over a gap of up
@@ -384,6 +384,9 @@ export function createNpcManager(
       yield;
       // 골목(5), 보행로(6): 보도 없이 길 전체가 보행 공간 (명동 같은 보행가). 길 가운데 양쪽 두 줄, 번화가(상업, 역세권)에서만
       if (w.c < 1 || w.bridge || w.ys || !(w.pts?.length > 1)) continue;
+      // footways and service lanes the near tier leaves out (parks, apartment yards; OSM footways and paths are class 7 in the chunks):
+      // the far crowd walks them (ambient-crowd yardChains screens out steps, woods and lone trails)
+      if (!reg && w.c >= 5 && !w.plaza && !(paths && paths[hashString(w.pts)])) fw.push(w);
       const path = w.plaza || paths && w.c === 7 && w.w >= 2.5 && paths[hashString(w.pts)];
       if (w.c > 6 && !path) continue;
       const pw = w.c > 4, P = w.pts, hw = w.w * .5, cands = pw ? [[hw * .4, .2]] : w.c <= 1 ? [[hw + 1.9, .46], [hw + .9, .18]] : w.c <= 3 ? [[hw + 1.45, .34], [hw + .9, .18]] : [[hw + .9, .18]];
@@ -471,7 +474,7 @@ export function createNpcManager(
     if (reg) return { tx, tz, pk, chs, bars: null };
     const chs2 = yield* trimAlleys(chs,coll,heightAt,coverAt,bldgs,BG), bars = yield* paintedCrossings(pk);
     cutAtZebras(chs2, bars);
-    return { tx, tz, pk, chs: chs2, bars };
+    return { tx, tz, pk, chs: chs2, bars, fw };
   }
 
   const pairC = new WeakMap();
@@ -1835,7 +1838,7 @@ export function createNpcManager(
       // people per chunk and the chain weight sum per chunk, once per quarter hour or net change
       ambKey = key; ambLen.clear(); ambRho.clear(); ambFlow.clear(); ambCapF.clear(); ambE.netsChanged = true;
       const share = ambM.AMB.share, cw = ambM.classWeight, zs = new Map();
-      for (const n of nets) for (const c of n.chs) {
+      for (const n of nets) for (const c of n._pzc ? [...n.chs, ...n._pzc.filter(q => q.yd)] : n.chs) {
         const k = c.tx + ',' + c.tz, w = c.l * (c.v || .5) * cw(c.c);
         ambLen.set(k, (ambLen.get(k) || 0) + w);
         const z = zs.get(k) || zs.set(k, { w: 0, s: 0, cm: 0 }).get(k); z.w += w; z.s += w * (share[c.zn] ?? ambM.AMB.shareOther);
@@ -1878,14 +1881,14 @@ export function createNpcManager(
     // squares and setbacks beside main roads (ambient-crowd plazaChains): one net a frame, cached on the net, added to the walk graph
     if (!ambPzK || ambPzK.length !== nets.length || nets.some((n, k) => n !== ambPzK[k])) { ambPzK = nets; ambPzL = null; } // active() is a new array each call
     if (!ambPzL) {
-      const todo = nets.find(n => !n._pzOk);
+      const todo = nets.find(n => !n._pzOk || n.fw?.length && !n._ydOk);
       if (todo) {
-        // about 1 ms a frame (a dense station net is several ms of ground lookups in one go)
-        const t0 = performance.now(), r = ambM.plazaChains(todo.chs, ambE.pave, ambE.ground, Math.random, .8);
-        (todo._pzc ||= []).push(...r); if (!r.more) todo._pzOk = 1;
+        // about 1 ms a frame (a dense station net is several ms of ground lookups in one go); then the park and yard footways
+        const t0 = performance.now(), r = !todo._pzOk ? ambM.plazaChains(todo.chs, ambE.pave, ambE.ground, Math.random, .8) : ambM.yardChains(todo, ambYd, .8);
+        (todo._pzc ||= []).push(...r); if (!r.more) todo._pzOk ? todo._ydOk = 1 : todo._pzOk = 1;
         ambPzMs = max(ambPzMs * .9, performance.now() - t0); ambE.pzMs = ambPzMs;
       }
-      else { ambPzL = nets.slice(); for (const n of nets) if (n._pzc?.length) ambPzL.push({ chs: n._pzc }); ambE.netsChanged = true; }
+      else { ambPzL = nets.slice(); for (const n of nets) if (n._pzc?.length) ambPzL.push({ chs: n._pzc }); ambE.netsChanged = true; ambKey = ''; } // density again with the footways
     }
     ambE.nets = ambPzL || nets; ambE.px = px; ambE.pz = pz;
     // other people the far walkers step around: the near citizens and the player
@@ -1912,8 +1915,12 @@ export function createNpcManager(
   const ambOth = new Float32Array(2 * 160), ambFlow = new Map(), ambCapF = new Map();
   const ambGh = [], ambGhP = [];
   const ambCross = { x: 0, z: 0, y: 0, spd: 1.35, _np: {} };
+  // footing for the park and yard footways (ambient-crowd yardChains): ground, not water, no roof, not a traffic lane (footway surfaces
+  // are road kind 1 too, so the lane detail decides); trees only on
+  // the flat (park groves under 55 m; hill and mountain trails above stay out)
+  const ambYd = { CS, ground: (x, z) => ambE.ground(x, z), foot: (x, z) => { const cv = coverAt?.(x, z), r = cv === 3 ? 'water' : rfA(x, z) > -1e9 ? 'roof' : (coll.inTrafficLane ? coll.inTrafficLane(x, z, heightAt(x, z)) : coll.kindAt?.(x, z) === 1) ? 'road' : cv === 1 && heightAt(x, z) >= 55 ? 'hill' : ''; if (r && ambYd.dbg) ambYd.dbg[r] = (ambYd.dbg[r] || 0) + 1; return !r; }, park: (x, z) => coverAt?.(x, z) === 2 };
   const ambE = {
-    nets: [], px: 0, pz: 0, oldShare: .17, netsChanged: false, hurry: 1, oth: ambOth, nOth: 0, avoid: null, car: null,
+    nets: [], yd: ambYd, px: 0, pz: 0, oldShare: .17, netsChanged: false, hurry: 1, oth: ambOth, nOth: 0, avoid: null, car: null,
     ok: c => !!hRd(c.tx, c.tz),
     // people per metre on a chain: the chunk's people per unit weight x the chain's weight per metre (v x class)
     density: c => (ambRho.get(c.tx + ',' + c.tz) || 0) * (c.v || .5) * ambM.classWeight(c.c),
