@@ -2374,7 +2374,10 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
   const aheadOfPlayer = (x, z, tx, tz) => { const c = st?.car; if (!c) return false; const fx = -Msin(c.yaw), fz = -Mcos(c.yaw); return fx * tx + fz * tz > 0.3 && (x - c.pos.x) * fx + (z - c.pos.z) * fz > 0; };
   function aheadLimit(ag, sp) {
     const m = ag.motion, x = m[4], z = m[6], y = m[5], tx = m[7], tz = m[8], hw = ag.edge?.kr && !ag.edge.c, look = Mmin(hw ? 60 : 42, 7 + m[1] * (hw ? 1.6 : 2.2) + ag.len * 0.5); /* 고속도로는 HW_GAP_K 간격만큼 멀리. 도심도 3 m/s²로 앞차 속도까지 줄일 거리만큼 본다 */
-    const cx = Mfloor((x + tx * look * 0.5) / OB), cz = Mfloor((z + tz * look * 0.5) / OB), rr = look > 34 ? 3 : look > 14 ? 2 : 1;
+    // A slowing right turn still needs to see traffic coming from the side.
+    // Keep the full search radius through the 25 m merge check below.
+    const mergingRight = ag.turn === 2 && ag.edge?.ow && ag.edge.el < 0 && ag.nx?.sep && ag.edge.L - m[0] < 25;
+    const cx = Mfloor((x + tx * look * 0.5) / OB), cz = Mfloor((z + tz * look * 0.5) / OB), rr = look > 34 || mergingRight ? 3 : look > 14 ? 2 : 1;
     let who = -1, whoV = 0;
     for (let gx = cx - rr; gx <= cx + rr; gx++) for (let gz = cz - rr; gz <= cz + rr; gz++) {
       const arr = obAt(obKey(gx, gz));
@@ -2455,8 +2458,10 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
         if (o.kind === 0) {
           // 고속도로(c 0)는 입체 교차라 평면 교차가 없다: 이어지지 않은 다른 등급 길(위를 지나는 고가, 아래 굴다리)의 차에게 양보하거나 서지 않는다
           // (경부 천안 부근: 굴다리 길 차가 지날 때마다 컨테이너 트레일러가 고속도로 한가운데 섰다)
+          // A ramp and a surface lane can share the next edge even when a short
+          // connector separates their end nodes (Noryangjin). Keep that merge visible.
           const oe = o.ref.edge, me = ag.edge;
-          if (oe && oe !== me && !oe.c !== !me.c && oe.u !== me.v && oe.v !== me.u && oe.u !== me.u && oe.v !== me.v && oe !== ag.nx && oe.u !== ag.nx?.v) continue;
+          if (oe && oe !== me && !oe.c !== !me.c && oe.u !== me.v && oe.v !== me.u && oe.u !== me.u && oe.v !== me.v && oe !== ag.nx && oe.u !== ag.nx?.v && !(ag.nx && ag.nx === o.ref.nx)) continue;
           const om = o.ref.motion, ox = om[7], oz = om[8], dot = ox * tx + oz * tz, cr = tx * oz - tz * ox;
           // 급각 갈림길에서는 이미 나오는 차의 모서리가 진입 차로까지 차지한다.
           // 차체 길이와 폭을 진입 차로에 투영해 겹치면 들어가는 차가 1m 더 여유를 둔다.

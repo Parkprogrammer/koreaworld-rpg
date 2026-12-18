@@ -13,7 +13,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 
-const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+const ROOT = path.resolve(import.meta.dirname, '..');
 const OUT = path.join(ROOT, 'public/props/promenades.json');
 const BIKE = path.join(ROOT, 'public/traffic-ext/bike-paths.json');
 const O = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/chunks/manifest.json'), 'utf8')).origin;
@@ -22,9 +22,7 @@ const BEACHES = [
   { id: 'haeundae', name: '해운대해수욕장', city: '부산', seed: [35.1587, 129.1604] },
   { id: 'gwangalli', name: '광안리해수욕장', city: '부산', seed: [35.1532, 129.1186] },
   // [BLDG-B] east and south coast beaches with a city promenade (gpu-a shots-1214-g: Gyeongpo empty at 20:00). Seeds: the WorldCover sand
-  //   cell nearest the beach middle (read from public/korea/lc_*.bin), the beach names are the public names of the places. Songjeong (Busan)
-  //   and Sokcho were tried and left out: their lines had the sea within 120 m on the water side at only 82 to 83% of the points
-  //   (tests/regional-promenades.mjs asks 90%)
+  //   cell nearest the beach middle (read from public/korea/lc_*.bin), the beach names are the public names of the places.
   { id: 'gyeongpo', name: '경포해수욕장', city: '강릉', seed: [37.80575, 128.90865] },
   { id: 'yeongildae', name: '영일대해수욕장', city: '포항', seed: [36.05594, 129.37879] },
   { id: 'ilsan', name: '일산해수욕장', city: '울산', seed: [35.4975, 129.4310] },
@@ -45,8 +43,17 @@ const T0 = (() => { for (const f of fs.readdirSync(path.join(ROOT, 'public/korea
 const CELL = T0.cell, SPAN = T0.n * CELL;
 const cls = (x, z) => { const gx = Math.floor(x / SPAN), gz = Math.floor(z / SPAN), t = tile(gx, gz); if (!t) return 255; return t.u8[8 + Math.floor((z - gz * SPAN) / t.cell) * t.n + Math.floor((x - gx * SPAN) / t.cell)]; };
 const r1 = v => Math.round(v * 10) / 10;
+// OSM beach outlines (data/osm-beaches.json, natural=beach via Overture base/land, ODbL): WorldCover's 40 m cells average a beach under
+//   about 40 m wide into built-up or water, so Yeongildae came out 480 m long (OSM 990 m) and Gwangalli 815 m. A point inside the
+//   outline of the beach being traced counts as sand.
+const OSMB = (() => { const f = path.join(ROOT, 'data/osm-beaches.json'); return fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')).beaches : {}; })();
+const inRing = (R, x, z) => { let c = false; for (let i = 0, j = R.length - 1; i < R.length; j = i++) { const [xi, zi] = R[i], [xj, zj] = R[j]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) c = !c; } return c; };
+let RING = null;
+const clsB = (x, z) => (RING && inRing(RING, x, z) ? SAND : cls(x, z));
 
 function beach(b) {
+  RING = OSMB[b.id] ? OSMB[b.id].ring.map(([lo, la]) => toXZ(la, lo)) : null;
+  const cls = clsB;
   const [sx, sz] = toXZ(...b.seed), ci = x => Math.floor(x / CELL), key = (i, j) => i + ',' + j;
   // nearest sand cell touching water, then the connected sand cells
   let start = null;
@@ -115,12 +122,52 @@ function waterSide(P) {
   }
   return w >= 0 ? 1 : -1;
 }
+// The 40 m sand cells double back at Sokcho and cut across Songjeonghaebyeon-ro.
+// Follow the mapped shore instead. Coordinates are selected OSM vertices (lat, lon)
+// in walking order with the sea to the right. The seaward offset and deck width
+// are estimates in game metres to clear the existing paths, buildings and traffic.
+function shoreWalk(id, name, city, offset, vertices) {
+  const P = vertices.map(([lat, lon]) => toXZ(lat, lon));
+  const normals = P.slice(1).map(([x, z], i) => {
+    const dx = x - P[i][0], dz = z - P[i][1], d = Math.hypot(dx, dz);
+    return [-dz / d, dx / d];
+  });
+  const line = P.map(([x, z], i) => {
+    const a = normals[i - 1] || normals[0], b = normals[i] || a;
+    const k = (vertices[i][2] ?? offset) / (1 + a[0] * b[0] + a[1] * b[1]);
+    return [x + k * (a[0] + b[0]), z + k * (a[1] + b[1])];
+  });
+  const pts = [line[0]];
+  for (let i = 1; i < line.length; i++) {
+    const [x, z] = line[i - 1], dx = line[i][0] - x, dz = line[i][1] - z;
+    const n = Math.ceil(Math.hypot(dx, dz) / STEP);
+    for (let j = 1; j <= n; j++) pts.push([x + dx * j / n, z + dz * j / n]);
+  }
+  return { id, name, city, deckWidth: 4, paths: [pts.flat().map(r1)], water: [waterSide(pts)] };
+}
+// OpenStreetMap contributors, ODbL. Keep only the beachfront sections.
+const shoreWalks = [
+  // Footways 179774625 v1 (reversed) and 178808337 v4, before the turn inland at the wheel.
+  // The optional third value widens the offset around the offline atlas road end at (143647, -68880).
+  shoreWalk('sokcho', '속초해수욕장', '속초', 6.5, [
+    [38.1864109, 128.6065945], [38.1866512, 128.6064363, 10], [38.1868085, 128.6062815, 15], [38.1871330, 128.6059463, 26],
+    [38.1877929, 128.6055466, 8], [38.1880311, 128.6054581], [38.1886467, 128.6050155], [38.1895806, 128.6043557],
+    [38.1897756, 128.6041970], [38.1899530, 128.6040525], [38.1905079, 128.6035945],
+  ]),
+  // Songjeonghaebyeon-ro 1304768771 v2 (sidewalk:right=yes), 154253034 v16 (sidewalk=both).
+  shoreWalk('songjeong', '송정해수욕장', '부산', 18, [
+    [35.1761242, 129.1971783], [35.1768520, 129.1975632], [35.1771430, 129.1977208], [35.1776357, 129.1979902],
+    [35.1778652, 129.1981377], [35.1783798, 129.1985471], [35.1787134, 129.1987891], [35.1788988, 129.1990085],
+    [35.1795320, 129.2000780], [35.1803912, 129.2016963], [35.1805355, 129.2021288], [35.1807379, 129.2029075],
+    [35.1808251, 129.2034687], [35.1808308, 129.2039103], [35.1808218, 129.2043360], [35.1808211, 129.2046381],
+  ]),
+];
 const bike = JSON.parse(fs.readFileSync(BIKE, 'utf8'));
 const pairs = p => { const o = []; for (let i = 0; i + 1 < p.length; i += 2) o.push([p[i], p[i + 1]]); return o; };
 const data = {
   version: 1, estimated: true,
-  source: 'scripts/bake-regional-promenades.mjs: beach fronts traced from ESA WorldCover 2021 cells (public/korea/lc_*.bin, CC BY 4.0), 3 m inland of the sand; river banks = public/traffic-ext/bike-paths.json (bldg-b) with the water side; estimated, not surveyed',
-  beaches: BEACHES.map(beach),
+  source: 'scripts/bake-regional-promenades.mjs: Sokcho and Songjeong offset from mapped ways (OpenStreetMap contributors, ODbL); other beaches 3 m inland of the sand from ESA WorldCover 2021 (public/korea/lc_*.bin, CC BY 4.0); river banks = public/traffic-ext/bike-paths.json with the water side; estimated, not surveyed',
+  beaches: [...BEACHES.map(beach), ...shoreWalks],
   rivers: bike.rivers.map(r => ({ id: r.id, water: r.paths.map(p => waterSide(pairs(p))) })),
 };
 const txt = JSON.stringify(data) + '\n';

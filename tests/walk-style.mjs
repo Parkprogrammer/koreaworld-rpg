@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import * as T from 'three';
-import { STYLES, STY, styPose, styOf, pickStyle, phoneShare, crowdPerson, walkStyleShader, nearPose, bakeArmStyles, BAKED, BAKE_WIDTH, strideOf, paceOf, neutralPhases, switchOk } from '../public/npc/walk-style.js';
+import { STYLES, STY, styPose, styOf, pickStyle, phoneShare, crowdPerson, walkStyleShader, nearPose, bakeArmStyles, BAKED, BAKE_WIDTH, strideOf, paceOf, neutralPhases, switchOk, ROWS, styBlend } from '../public/npc/walk-style.js';
 
 // 1. 인코딩: 자세 경계(0.5)와 번호가 그대로 남는다
 for (let s = 0; s < 16; s++) for (const q of [0, .2, .49, .4999, .5, .51, .8, .99]) for (const mode of [-1, 0, 1, 2]) {
@@ -12,6 +12,15 @@ for (let s = 0; s < 16; s++) for (const q of [0, .2, .49, .4999, .5, .51, .8, .9
   assert.equal(back >= .5, q >= .5, `posture side q ${q}`);
   assert.ok(Math.abs(back - q) < 1 / 32, `posture q ${q}`);
   assert.equal(Math.floor(y + .5), mode, 'gait mode intact');
+}
+
+// 1b. 직전 스타일과 섞는 무게도 같은 자리에 담긴다 (float32로 저장해도)
+for (const mode of [-2, -1, 0, 1, 2]) for (const q of [0, .3, .5, .97]) for (const [s2, p2, w] of [[3, 9, 1], [15, 0, .5], [5, 14, .14], [7, 7, .8], [2, 6, 0]]) {
+  const y = Math.fround(mode + .38 * styPose(q, s2, p2, w)), [bp, bw] = styBlend(y);
+  assert.equal(styOf(y), s2, 'style with blend');
+  assert.equal(Math.floor(y + .5), mode);
+  if (w > 0 && p2 !== s2) { assert.equal(bp, p2, `prev ${p2} got ${bp}`); assert.ok(Math.abs(bw - w) < .08, `blend ${w} got ${bw}`); } else assert.equal(bw, 0);
+  assert.equal((y - Math.floor(y + .5)) / .38 >= .5, q >= .5);
 }
 
 // 2. 고르기: 서울 시민 표본에서 휴대폰 비율이 관찰값(건너는 중 16.4%, 기다리는 중 20.5%) 근처, 나이 기울기, 추위에 주머니
@@ -37,6 +46,7 @@ const cold = count({ tempC: -6 }, c => c.age >= 13), warm = count({ tempC: 24 },
 assert.ok(cold(STY.pocket) > .15 && warm(STY.pocket) === 0, 'pockets in the cold ' + cold(STY.pocket));
 assert.ok(count({ rain: true }, c => c.age >= 13)(STY.screen) < adults(STY.screen), 'fewer phones in the rain');
 assert.ok(phoneShare(25) > phoneShare(65));
+assert.ok(count({ rain: true }, c => c.age >= 13 && c.age < 75)(STY.brisk) > .7 && count({ rain: true, umbrella: true }, c => c.age >= 13 && c.age < 75)(STY.brisk) < .4, 'caught in the rain without an umbrella, people hurry');
 // 같은 사람, 같은 시각이면 같은 선택
 const p = { seed: 77, age: 41, male: true, b5: [.2, .1, .5, 0, 0], activity: 'park_leisure' };
 assert.equal(pickStyle(p, { t: 90, hour: 7 }), pickStyle(p, { t: 90, hour: 7 }));
@@ -55,12 +65,12 @@ const f32 = new Float32Array(raw.length + 720);
 for (let i = 0; i < raw.length; i++) f32[i] = raw[i] / ba.quantScale;
 for (let i = 0; i < tpl.grip.length; i++) f32[raw.length + i] = tpl.grip[i] / ba.quantScale;
 const t0 = performance.now(), baked = bakeArmStyles(f32, ba.texWidth, ids, f32.subarray(raw.length)), bakeMs = performance.now() - t0;
-assert.equal(baked.length, BAKE_WIDTH * 4 * 16 * ids.length * 16);
+assert.equal(baked.length, BAKE_WIDTH * 4 * ROWS * ids.length * 16);
 assert.ok(bakeMs < 400, 'bake time ' + bakeMs);
 const M4 = (row, b) => { const o = (row * ba.texWidth + b * 3) * 4; return new T.Matrix4().set(...f32.subarray(o, o + 12), 0, 0, 0, 1); };
-const W4 = (s, ar, c, b) => { const o = (((s * ids.length + ar) * 16 + c) * BAKE_WIDTH + BAKED.indexOf(b) * 3) * 4; return new T.Matrix4().set(...baked.subarray(o, o + 12), 0, 0, 0, 1); };
+const W4 = (s, ar, c, b) => { const o = (((s * ids.length + ar) * ROWS + c) * BAKE_WIDTH + BAKED.indexOf(b) * 3) * 4; return new T.Matrix4().set(...baked.subarray(o, o + 12), 0, 0, 0, 1); };
 // plain에 가방도 지팡이도 없으면 원래 걷기 행과 같다
-for (let c = 0; c < 16; c++) for (const b of BAKED) assert.ok(W4(0, ids.indexOf('kr-youth-m'), c, b).equals(M4(ids.indexOf('kr-youth-m') * 48 + c, b)), 'plain is the raw walk');
+for (let c = 0; c < ROWS; c++) for (const b of BAKED) assert.ok(W4(0, ids.indexOf('kr-youth-m'), c, b).equals(M4(ids.indexOf('kr-youth-m') * 48 + c, b)), 'plain is the raw walk');
 for (let c = 0; c < 16; c++) for (const b of [11, 12, 13]) assert.ok(W4(STY.lively, ids.indexOf('kr-senior-m'), c, b).equals(M4(ids.indexOf('kr-senior-m') * 48 + c, b)), 'cane arm untouched');
 // 관절 위치(바인드 공간)는 grip 행의 어깨, 팔꿈치, 손목
 const jointAt = (ar, L, k) => { const n2 = 2 * ar + (L ? 0 : 1), o = raw.length + (Math.floor(n2 / 8) * ba.texWidth + n2 % 8 * 7 + k) * 4; return new T.Vector3(f32[o], f32[o + 1], f32[o + 2]); };
@@ -130,10 +140,20 @@ const { blendPoses } = await import('../public/npc/gait.js');
 const geo = (await import('../public/npc/npc-geo.js')).create(T);
 blendPoses(sh, true); geo.blink(sh); geo.look(sh); walkStyleShader(sh, { value: null }, ids.length);
 assert.match(sh.vertexShader, /void bM0\(int b,int y0,int y1,float f,out vec4 r0,out vec4 r1,out vec4 r2\)\{\nint x=b\*3;\nint upper=/, 'grip code stays in the raw fetch');
-assert.match(sh.vertexShader, /int ya=\(_sty\(\)\*9\+y0\/48\)\*16/);
+assert.match(sh.vertexShader, /_bw\(x,\(_sty\(\)\*9\+ar\)\*20,c,c1,f,r0,r1,r2\)/);
+assert.match(sh.vertexShader, /if\(_pw\.y>0\.\)/, 'blends with the previous style');
 assert.match(sh.vertexShader, /b==5\|\|b>=7&&b!=10/, 'head, arms and legs read the baked rows');
 assert.ok(sh.uniforms.uSw.value.length === 16 && sh.uniforms.uW);
 assert.ok((sh.vertexShader.match(/_h3\.z/g) || []).length >= 2, 'sway pivots at the waist');
+// 3a. 서 있을 때(Idle 16~19행): plain은 원래 Idle, 뒷짐과 주머니는 자세를 유지하고 다리는 그대로다
+for (let c = 16; c < 20; c++) {
+  const ar = ids.indexOf('kr-youth-m');
+  for (const b of [7, 8, 9, 14, 15, 16]) assert.ok(W4(STY.lively, ar, c, b).equals(M4(ar * 48 + c, b)), 'idle rows ignore swing and stride');
+  for (const b of [14, 15, 16, 17, 18, 19]) assert.ok(W4(STY.behind, ar, c, b).equals(M4(ar * 48 + c, b)), 'idle legs untouched');
+  const wr = jointAt(ar, true, 2).applyMatrix4(W4(STY.behind, ar, c, 9)), sh1 = jointAt(ar, true, 0).applyMatrix4(M4(ar * 48 + 16, 7));
+  assert.ok(wr.z < sh1.z - .08, 'standing with hands behind the back');
+}
+
 // 3b. 스타일을 바꾸는 순간 튀는 폭: 팔다리가 몸 옆을 지나는 위상(switchOk)에서 바꾸면 아무 때나 바꿀 때보다 손목이 덜 튄다(흔들기 폭만 다른 스타일끼리).
 // 달리기 팔(brisk, power)로 바뀔 때 팔꿈치 굽힘은 위상과 무관하게 7~11 cm 튄다(남은 약점).
 neutralPhases(f32, ba.texWidth, ids);
@@ -153,19 +173,25 @@ assert.ok(switchOk('kr-office-m', .37, false), 'standing switches at once');
 
 // 4. 걸음 밖 개성: 서 있을 때 버릇이 성격을 따른다 (불안 높으면 자기 접촉, 외향이면 두리번, 성실하면 시계)
 const { idleCue } = await import('../public/npc/gait.js');
-const cues = b5 => {
+const cues = (b5, { occ, md, tempC } = {}) => {
   const n = {}; let t = 0, waits = 0;
   for (let p = 0; p < 300; p++) {
-    const a = { hs0: p * 7919 + 1, wt: 30, b5, activity: 'shopping', npc: { age: 35 } };
-    for (let i = 0; i < 40; i++) { a.restIn = 0; const k = idleCue(a, .1, false, false, 15); if (k !== 'none') { n[k] = (n[k] || 0) + 1; t++; waits += a.restIn; } }
+    const a = { hs0: p * 7919 + 1, wt: 30, b5, md, activity: 'shopping', npc: { age: 35, occupation: occ } };
+    for (let i = 0; i < 40; i++) { a.restIn = 0; const k = idleCue(a, .1, false, false, 15, tempC); if (k !== 'none') { n[k] = (n[k] || 0) + 1; t++; waits += a.restIn; } }
   }
   const f = k => (n[k] || 0) / t;
-  return { self: f('neck') + f('scratch') + f('sleeve'), look: f('look') + f('hips'), watch: f('watch'), gap: waits / t };
+  return { self: f('neck') + f('scratch') + f('sleeve'), look: f('look') + f('hips'), watch: f('watch'), gap: waits / t, f };
 };
 const calm = cues([0, 0, 0, 0, -1.5]), anx = cues([0, 0, 0, 0, 1.5]), intro = cues([0, 0, -1.5, 0, 0]), extra = cues([0, 0, 1.5, 0, 0]), cons = cues([0, 1.5, 0, 0, 0]);
 assert.ok(anx.self > calm.self + .12 && anx.gap < calm.gap, 'anxious people touch themselves more and fidget sooner ' + JSON.stringify([anx, calm]));
 assert.ok(extra.look > intro.look + .1 && extra.gap < intro.gap, 'extraverts look around more');
 assert.ok(cons.watch > cues([0, -1.5, 0, 0, 0]).watch + .05, 'conscientious people check the time');
+const z5 = [0, 0, 0, 0, 0], desk = cues(z5, { occ: '총무 사무원' }), manual = cues(z5, { occ: '건설 단순 종사원' }), sad = cues(z5, { md: 0 }), happy = cues(z5, { md: 3 });
+assert.ok(desk.f('neck') + desk.f('watch') > manual.f('neck') + manual.f('watch') + .08, 'desk workers roll the neck and check the time');
+assert.ok(manual.f('stretch') + manual.f('hips') > desk.f('stretch') + desk.f('hips') + .05, 'manual workers stretch their back');
+assert.ok(sad.f('breathe') > happy.f('breathe') + .06 && sad.look < happy.look, 'low mood sighs and looks around less');
+const freezing = cues(z5, { tempC: -8 }), mild = cues(z5, { tempC: 15 });
+assert.ok(freezing.f('rub') + freezing.f('warm') > .3 && mild.f('rub') + mild.f('warm') === 0, 'cold hands get rubbed and warmed ' + (freezing.f('rub') + freezing.f('warm')));
 console.log('[PASS] walk styles: encoding, phone share', phone.toFixed(3), 'cold pockets', cold(STY.pocket).toFixed(3), 'joint gap', worstGap.toFixed(4), 'leg gap', legGap.toFixed(4), 'sink', sink.toFixed(3), 'm, bake', bakeMs.toFixed(0), 'ms');
 console.log('  switch pop wrist (m) any phase', popAny.toFixed(3), 'neutral', popOk.toFixed(3));
 console.log('  idle habits self-touch anxious/calm', anx.self.toFixed(2), calm.self.toFixed(2), 'look extra/intro', extra.look.toFixed(2), intro.look.toFixed(2));

@@ -396,6 +396,19 @@ async function checkTwoViews(p) {
 // 깃든 상태 검사 (8차): 짧게, 깃든 화면만
 const browserArgs = ['--use-gl=angle', process.env.SWIFTSHADER_WEBGL_ONLY === '1' ? '--use-angle=swiftshader-webgl' : '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--no-sandbox'];
 
+async function startGame(p, touch) {
+  // A DOM click also succeeds below a non-scrollable viewport.
+  const start = p.locator('#start');
+  await start.waitFor({ state: 'visible' });
+  const visible = await start.evaluate(el => {
+    const r = el.getBoundingClientRect();
+    return r.top >= 0 && r.left >= 0 && r.bottom <= innerHeight && r.right <= innerWidth &&
+      el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+  });
+  if (!visible) throw Error('Start button is clipped or covered');
+  if (touch) await start.tap(); else await start.click();
+}
+
 async function runPoss(pw, vp) {
   const [w, h, touch] = VPS[vp];
   const log = (...a) => console.log(`[${vp}]`, ...a);
@@ -426,7 +439,7 @@ async function runPoss(pw, vp) {
     // permission to switch to the first adult in the population.
     const selected = await p.evaluate(() => window.__bootSpawn?.u);
     if (!selected) throw new Error('no citizen selected');
-    await p.evaluate(() => document.getElementById('start').click());
+    await startGame(p, touch);
     await p.evaluate(PAGE);
     const setTag = tg => p.evaluate(x => { window.__uo.tag = x; }, tg);
     const sample = async tag => {
@@ -457,6 +470,11 @@ async function runPoss(pw, vp) {
       throw new Error('possession did not start for selected citizen ' + JSON.stringify(state));
     }
     await p.waitForTimeout(1200); await sample('poss-card');
+    await p.keyboard.press('/');
+    await p.keyboard.press('Tab');
+    if (!await p.evaluate(() => document.activeElement === document.querySelector('#koop-me button:last-child') &&
+      !document.querySelector('#sw-srch.open'))) throw Error('intro lost keyboard focus');
+    await p.keyboard.press('Shift+Tab');
     const frame = await p.evaluate(([id, sel]) => {
       if (window.__game.npc.life?.n?.uuid !== id) throw Error('citizen changed before confirmation');
       window.__uo.press(sel);
@@ -493,6 +511,18 @@ async function runPoss(pw, vp) {
       log('walk frames', f, await p.evaluate(() => window.__game.worldFrames));
     } finally { await p.keyboard.up('KeyW'); }
     await sample('poss-walk');
+    // Exercise both the first-play guide and the wish that follows it.
+    if (await p.locator('#god-vg').count()) throw Error('story started over the guide');
+    const skip = p.locator('#ui-coach.open #uc-skip');
+    if (touch) await skip.tap(); else await skip.click();
+    await p.locator('#god-wish.min .chip').waitFor({ state: 'visible', timeout: 60000 });
+    if (touch) {
+      await p.locator('#mb-btn-auto').tap();
+      await p.locator('#bigmap').waitFor({ state: 'visible' });
+      if (await p.locator('#god-wish').isVisible()) throw Error('wish covers destination map');
+      await p.locator('#bigmap .map-x').tap();
+      await p.locator('#god-wish.min .chip').waitFor({ state: 'visible' });
+    }
     // 생각 말풍선을 붙잡아 둔다 (긴 글로)
     await setTag('poss-think');
     // 말풍선이 스스로 자리를 고르면(box.say, 8차) 그 길로 띄우고, 없으면(예전 판) 글과 투명도를 직접 붙잡는다
@@ -586,6 +616,31 @@ async function checkPatrol(pw) {
   } finally { await b.close(); }
 }
 
+async function checkDesktopBars(p, sample) {
+  await p.evaluate(() => document.exitPointerLock());
+  const more = p.locator('#more-btn'), keys = p.locator('#keys-toggle');
+  if (await p.locator('#topbar button:visible').count() !== 4 ||
+      await p.locator('#keys .k-hint:visible').count() !== 1 ||
+      await p.locator('#ui-tips').isVisible()) throw Error('desktop bars are not collapsed');
+  await more.click();
+  for (const id of ['fleet', 'race', 'quest', 'net', 'hub', 'oss']) {
+    if (!await p.locator('#top-extra #' + id + '-btn').isVisible()) throw Error('missing shortcut ' + id);
+  }
+  await sample('desktop-more');
+  await keys.click();
+  if (await p.locator('#top-extra').isVisible()) throw Error('both desktop panels are open');
+  for (const cat of ['move', 'fly', 'env', 'ctrl', 'world']) {
+    const tab = p.locator('#keys-pop [data-cat="' + cat + '"]');
+    await tab.click();
+    if (await tab.getAttribute('aria-pressed') !== 'true' || !await p.locator('#keys-list .kp-item').first().isVisible())
+      throw Error('missing key bindings for ' + cat);
+  }
+  await sample('desktop-keys');
+  await p.keyboard.press('Escape');
+  if (await p.locator('#ui-menu').isVisible() || await p.locator('#keys-pop').isVisible())
+    throw Error('Escape did not dismiss just the shortcuts');
+}
+
 async function runVp(pw, vp) {
   if (vp === 'patrol') return checkPatrol(pw);
   if (VPS[vp][3]) return runPoss(pw, vp);
@@ -600,7 +655,7 @@ async function runVp(pw, vp) {
   try {
     await p.goto(url + (touch ? '?touch=1&lowspec=1' : ''), { waitUntil: 'domcontentloaded' });
     await p.waitForFunction(() => window.__game && document.getElementById('start')?.style.display === 'block', null, { timeout: 120000 });
-    await p.evaluate(() => document.getElementById('start').click());
+    await startGame(p, touch);
     await p.evaluate(PAGE);
     const t0 = Date.now();
     const at = async s => { const d = s * 1000 - (Date.now() - t0); if (d > 0) await p.waitForTimeout(d); };
@@ -647,6 +702,7 @@ async function runVp(pw, vp) {
       await p.waitForTimeout(700); await sample('menu-' + t);
     }
     await p.evaluate(() => document.querySelector('#ui-menu .ui-x')?.click()); await p.waitForTimeout(600);
+    if (!touch) await checkDesktopBars(p, sample);
     await setTag('map');
     if (touch) await p.evaluate(() => document.getElementById('mini')?.click()); else { await p.evaluate(() => document.getElementById('c')?.focus()); await p.keyboard.press('KeyM'); }
     await p.waitForTimeout(1500); await sample('map');

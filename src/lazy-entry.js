@@ -49,7 +49,7 @@ export function createLazy(A) {
     clampW, isLow, toast, getPerson, setSkinMode, setMode, toggleCar, triggerActionG, teleport, safeTeleport,
     mergeSubwayStations, getRoofProgress, updateCamera, updateHud, fleet, traffic, avatar, weather, subway,
     quests, zones, landmarks, getOnline, ensureFleet, setStreetProps, getStreetProps,
-    assetUrl, getSubway, toXZ, WB, velVec, _shotP, setPhoto,
+    assetUrl, getSubway, toXZ, WB, velVec, _shotP, setPhoto, border,
   ] = A;
   const base = { scene, manifest, heightAt, coverAt, streamer, coll, isLowSpec: isLow, renderer };
 
@@ -260,6 +260,7 @@ export function createLazy(A) {
     community: async () => (R.community = (await extMod('community')).createCommunityManager({ manifest, st, streamer, map, teleport: safeTeleport, onToast: toast })),
     async shot(lat, lon, heading = 0, eye = 2.2, pitch = 0, fov = 75, snap = 20) {
       let [x, z] = toXZ(lat, lon);
+      if (border?.needed(x,z) && !await border.travel(x,z)) return false;
       if (st.mode === 'drive') setMode('walk');
       fleet.stowParachute(true);
       x = Mn(WB.x1 - 5, Mx(WB.x0 + 5, x)); z = Mn(WB.z1 - 5, Mx(WB.z0 + 5, z));
