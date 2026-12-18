@@ -6,6 +6,8 @@
 //   with no building, tree trunk, lamp or bus stop in the span; about 12 % of such ends, at least 180 m apart. Counts and spots are
 //   estimates: districts publish board counts (tens per district), not coordinates in a form used here.
 //   Drawing: frames in the shared street box pool (box-pool.js), banners one textured instanced mesh (+1 draw call). Posts are solid.
+//   Also (2026-12-19) public notice banners tied between two street trees 5 to 16 m apart beside the road, about 2.9 m up, facing traffic:
+//   about 10 % of tree pairs, at least 120 m apart (estimate), notices only (no ads).
 //   Out of the main bundle (public/props-ext, loaded by sign-extras.js).
 import { boxPool } from './box-pool.js';
 
@@ -36,6 +38,34 @@ export const BANNERS = [
   ['공사 중 보행자 우회 안내', '#ff8c1a', '#111'],
 ];
 const CELLS = BANNERS.length, CW = 512, CH = 72;
+// public notices a district office ties between two street trees by a junction (no ads: those go on the designated boards only)
+export const PUBLIC = [0, 1, 2, 3, 4, 5, 6, 17, 18, 19];
+const T_P = .1, T_MIN = 120, T_H = .9, T_Y = 2.9;
+
+// banners tied between two street trees 5 to 16 m apart, facing the road: [x, z, ux, uz, span, cell] (u along the banner, its front
+//   normal (-uz, ux) looks at the road), plus the trunk distance. trees: [{x, z}], isRoad(x, z). About 10 % of such pairs, at least T_MIN apart (estimate).
+export function treeBanners(trees, isRoad) {
+  const G = new Map(), out = [];
+  trees.forEach((t, i) => { const k = Math.floor(t.x / 10) + ',' + Math.floor(t.z / 10); (G.get(k) || G.set(k, []).get(k)).push(i); });
+  trees.forEach((a, i) => {
+    if (hash(Math.round(a.x * 3), Math.round(a.z * 3)) >= T_P) return;
+    let bj = -1, bd = 1e9;
+    for (let p = -1; p <= 1; p++) for (let q = -1; q <= 1; q++) for (const j of G.get((Math.floor(a.x / 10) + p) + ',' + (Math.floor(a.z / 10) + q)) || []) {
+      if (j === i) continue;
+      const d = Math.hypot(trees[j].x - a.x, trees[j].z - a.z);
+      if (d >= 5 && d <= 16 && d < bd) { bd = d; bj = j; }
+    }
+    if (bj < 0) return;
+    const b = trees[bj], mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2;
+    let ux = (b.x - a.x) / bd, uz = (b.z - a.z) / bd;
+    if (isRoad(mx - uz * 2.5, mz + ux * 2.5)) { /* front already faces the road */ } else if (isRoad(mx + uz * 2.5, mz - ux * 2.5)) { ux = -ux; uz = -uz; } else return;
+    // the banner hangs over the pavement, not the road
+    if (isRoad(mx, mz)) return;
+    if (out.some(o => (o[0] - mx) ** 2 + (o[1] - mz) ** 2 < T_MIN * T_MIN)) return;
+    out.push([mx, mz, ux, uz, Math.min(6, bd - 1.1), PUBLIC[Math.floor(hash(Math.round(mx * 7), 53) * PUBLIC.length)], bd]);
+  });
+  return out;
+}
 
 // candidate boards of one way: [x, z, ux, uz, side] (centre on the road line, along unit vector, side +1/-1); the caller offsets and checks
 export function boardSpots(w, seed) {
@@ -180,11 +210,31 @@ export function createBannerBoards({ THREE }, scene) {
         }
       }
     }
+    // banners tied between street trees (trees near the player; the tree list follows the player like the avoid list)
+    const near = (g.streamer.boulevardTrees || []).filter(t => (t.x - px) ** 2 + (t.z - pz) ** 2 < RR * RR);
+    let nt = 0;
+    for (const [x, z, ux, uz, span, c, bd] of treeBanners(near, (a, b) => coll.kindAt(a, b) === 1 && !(coll.sidewalkAt(a, b) > -1e8))) {
+      if (placed.some(([a, b]) => (a - x) ** 2 + (b - z) ** 2 < 3600) || n + 2 > MAXB * ROWS * 2 || nb + 4 > MAXB * 12) continue;
+      const y = g.heightAt(x, z), cy = y + T_Y, yaw = Math.atan2(ux, uz);
+      if (!(y > -1e3)) continue;
+      for (const f of [1, -1]) {
+        o3.position.set(x - uz * .01 * f, cy, z + ux * .01 * f);
+        o3.rotation.set(0, yaw - Math.PI / 2 + (f > 0 ? 0 : Math.PI), 0); o3.scale.set(span, T_H, 1 + c); o3.updateMatrix();
+        mesh.setMatrixAt(n++, o3.matrix);
+      }
+      // ties from the banner's corners to the two trunks (0.15 m trunk radius)
+      const half = span / 2, gap = Math.max(.1, bd / 2 - half - .15);
+      for (const s of [-1, 1]) for (const dy of [T_H / 2 - .05, -T_H / 2 + .05]) {
+        const rx = x + ux * s * (half + gap / 2), rz = z + uz * s * (half + gap / 2);
+        q.setFromAxisAngle(Yax, yaw - Math.PI / 2); m4.compose(o3.position.set(rx, cy + dy, rz), q, o3.scale.set(gap, .015, .015)).toArray(BM, nb * 16); BC.set([.75, .75, .72], nb * 3); nb++;
+      }
+      nt++;
+    }
     if (colls.length) ex.push(...colls);
     boxes.set('banner-boards', BM, BC, nb);
     mesh.count = n; mesh.instanceMatrix.needsUpdate = true;
     if (n && !mesh.parent) scene.add(mesh); else if (!n && mesh.parent) mesh.removeFromParent();
-    scene.userData.bannerBoards = { boards: placed.length, last: placed.slice(0, 6) };
+    scene.userData.bannerBoards = { boards: placed.length, trees: nt, last: placed.slice(0, 6) };
     return !cold;
   }
   const tick = setInterval(() => {
