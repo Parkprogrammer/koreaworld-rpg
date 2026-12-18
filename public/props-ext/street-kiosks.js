@@ -67,22 +67,14 @@ function bandCanvas() {
   return c;
 }
 
-export function createStreetKiosks({ THREE }, scene) {
-  const G = () => globalThis.__game, o3 = new THREE.Object3D(), per = new Map();
-  let S = null, meshes = null, key = '', dead = 0, colls = [];
-  fetch(new URL('data/subway-stations.json', document.baseURI)).then(r => r.json()).then(j => { S = j.stations || []; key = ''; }, () => {});
-  const toXZ = (lat, lon) => { const o = G()?.manifest?.origin; return o ? [(lon - o.lon) * o.kx, -(lat - o.lat) * o.kz] : null; };
-  // the booth spot for one station, once its chunk and roads are in: [x, y, z, yaw, kind, collider] or false
-  function spot(st) {
-    if (per.has(st.id)) return per.get(st.id);
-    const p = pick(st.id, st.exits?.length);
-    if (!p) { per.set(st.id, false); return false; }
-    const g = G(), sr = g.streamer, coll = sr.collider, e = st.exits[p[0]], xz = toXZ(e[0], e[1]);
-    if (!xz || !sr.isChunkLoaded?.(Math.floor(xz[0] / 500), Math.floor(xz[1] / 500))) return null;
-    if (coll.warmAt && coll.warmAt(xz[0], xz[1], 2) === false) return null;
+// a spot on the pavement of the nearest class 0 to 2 road within 25 m of xz for a box of size [along the kerb, depth, height]:
+//   [x, y, z, yaw (local +z faces the road), opt.kind, collider] or false (none), null (roads not in yet: try again later).
+//   opt.along: offsets along the kerb from the point nearest xz to try in order. Shared with winter-stalls.js.
+export function kerbSpot(g, xz, size, opt = {}) {
+  const sr = g.streamer, coll = sr.collider;
     const segs = sr.roadSegsAround(xz[0], xz[1], 25, 2);
-    if (!segs.length) { per.set(st.id, false); return false; }
-    const [l, d, hh] = SIZE[p[1]], H = g.heightAt;
+    if (!segs.length) return false;
+    const [l, d, hh] = size, H = g.heightAt;
     // pavement: not carriageway, not inside a building or baked furniture (wide pavements and plazas are often plain paved ground)
     const free = (x, z) => coll.kindAt(x, z) !== 1 && !coll.hits?.({ x, z }, .15) && g.coverAt?.(x, z) !== 3;
     const yAt = (x, z) => { const y = coll.sidewalkAt(x, z); return y > -1e8 ? y : H(x, z); };
@@ -94,7 +86,7 @@ export function createStreetKiosks({ THREE }, scene) {
     if (s) {
       const dx = s.bx - s.ax, dz = s.bz - s.az, L = Math.hypot(dx, dz), ux = dx / L, uz = dz / L, t = (xz[0] - s.ax) * ux + (xz[1] - s.az) * uz;
       const side = (xz[0] - s.ax) * -uz + (xz[1] - s.az) * ux > 0 ? 1 : -1, nx = -uz * side, nz = ux * side;
-      for (const a of [10, -10, 14, -14, 18, -18, 8, -8, 20, -20]) {
+      for (const a of opt.along || [10, -10, 14, -14, 18, -18, 8, -8, 20, -20]) {
         const cx = s.ax + ux * (t + a), cz = s.az + uz * (t + a), at = q => [cx + nx * q, cz + nz * q];
         let k = -1;
         for (let q = Math.max(1, s.w / 2 - 2); q < s.w / 2 + 4; q += .25) if (coll.kindAt(...at(q)) !== 1 && coll.kindAt(...at(q - .25)) === 1) { k = q; break; }
@@ -117,10 +109,28 @@ export function createStreetKiosks({ THREE }, scene) {
         [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([u, v], i) => { pts[i * 2] = bx + ux * u * l / 2 + nx * v * d / 2; pts[i * 2 + 1] = bz + uz * u * l / 2 + nz * v * d / 2; });
         let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
         for (let i = 0; i < 8; i += 2) { x0 = Math.min(x0, pts[i]); x1 = Math.max(x1, pts[i]); z0 = Math.min(z0, pts[i + 1]); z1 = Math.max(z1, pts[i + 1]); }
-        best = [bx, y, bz, yaw, p[1], { pts, x0, z0, x1, z1, top: y + hh, kiosk: 1 }];
+        best = [bx, y, bz, yaw, opt.kind, { pts, x0, z0, x1, z1, top: y + hh, [opt.tag]: 1 }];
         break;
       }
     }
+    return best || false;
+}
+
+export function createStreetKiosks({ THREE }, scene) {
+  const G = () => globalThis.__game, o3 = new THREE.Object3D(), per = new Map();
+  let S = null, meshes = null, key = '', dead = 0, colls = [];
+  fetch(new URL('data/subway-stations.json', document.baseURI)).then(r => r.json()).then(j => { S = j.stations || []; key = ''; }, () => {});
+  const toXZ = (lat, lon) => { const o = G()?.manifest?.origin; return o ? [(lon - o.lon) * o.kx, -(lat - o.lat) * o.kz] : null; };
+  // the booth spot for one station, once its chunk and roads are in: [x, y, z, yaw, kind, collider] or false
+  function spot(st) {
+    if (per.has(st.id)) return per.get(st.id);
+    const p = pick(st.id, st.exits?.length);
+    if (!p) { per.set(st.id, false); return false; }
+    const g = G(), sr = g.streamer, coll = sr.collider, e = st.exits[p[0]], xz = toXZ(e[0], e[1]);
+    if (!xz || !sr.isChunkLoaded?.(Math.floor(xz[0] / 500), Math.floor(xz[1] / 500))) return null;
+    if (coll.warmAt && coll.warmAt(xz[0], xz[1], 2) === false) return null;
+    const best = kerbSpot(g, xz, SIZE[p[1]], { kind: p[1], tag: 'kiosk' });
+    if (best === null) return null;
     per.set(st.id, best || false);
     return best || false;
   }

@@ -677,6 +677,9 @@ export function createMotion(THREE, opt = {}) {
     const bend = Mx((1.27 + .22 * high) * mo.sitW, Math.acos(cl1((drop - shin * Mc(tuck)) / thigh)));
     P.F[i] = bend - Math.atan2(f, -b.y);
     P.K[i] = P.F[i] + angle - tuck;
+    // 다리 꼬기: 위 다리 허벅지를 더 들어 아래 허벅지 위에 얹고 몸 가운데로 돌린다. 정강이는 같은 만큼 접혀 수직으로 걸리고 발은 바닥에서 뜬다
+    const cw = mo.crossW || 0;
+    if (cw > .001 && i === mo.crossTop) { const side = (i ? -1 : 1) * (mo.legS || 1); P.F[i] += .42 * cw; P.K[i] += .42 * cw; P.turn[i] -= side * .3 * cw; }
   }
 
   // Rest the hands on the actual thighs, palms angled down and inward.
@@ -1094,11 +1097,12 @@ export function createMotion(THREE, opt = {}) {
     // 계산을 마친 뒤 폭을 돌려놔도 손과 화면의 상대 위치는 유지된다.
     const scale = ins.w.scale, sx = scale.x, sz = scale.z;
     const wsReach = wsW > .01 && (wsK === STY.behind || wsK === STY.call || wsK === STY.pocket); // 가방은 오른손: 뒷짐은 왼손만, 통화는 원래 왼손
-    if (ins.item || p || seated || snack || wsReach || ins.stW > .01 || ins.tlW > .01 || ins.hhW > .01 || mo.readF || mo.fid?.k === 'phone' || mo.fid?.k === 'sleeve') scale.x = scale.z = scale.y;
+    if (ins.item || p || seated || snack || wsReach || ins.stW > .01 || ins.tlW > .01 || ins.hhW > .01 || ins.sbW > .01 || mo.readF || mo.fid?.k === 'phone' || mo.fid?.k === 'sleeve') scale.x = scale.z = scale.y;
     ins.w.updateMatrixWorld(true);
     feet.forEach(([l, f, socket], i) => {
       _r[i].copy(l.matrixWorld).invert().multiply(f.matrixWorld);
       if (socket) _r[i].setPosition(socket);
+      if (seated && !i && mo.crossW > .001) mo.legS = Math.sign(uL.getWorldPosition(_p1).sub(uR.getWorldPosition(_p2)).dot(_Rt)) || 1;
       if (seated) seatLeg(i ? uR : uL, l, i, sitDy, citizen?.transfer);
       else if (p && socket && (i ? uR : uL)) pivotLeg(ins, p, i ? uR : uL, l, i, scale.y / sx);
     });
@@ -1132,7 +1136,8 @@ export function createMotion(THREE, opt = {}) {
     if (ins.stW > .01 && citizen && !canopy && !seated) pushStroller(ins, ins.stW, S);
     if (ins.tlW > .01 && citizen && !canopy && !seated) pullTrolley(ins, ins.tlW, S);
     if (ins.hhW > .01 && ins.hhH && citizen && !canopy && !seated) holdHands(ins, ins.hhH, citizen.hih ? 1 : 0, ins.hhW, S);
-    if (ins.tkW > .01 && citizen && !canopy && !(ins.stW > .5) && !(ins.tlW > .5) && !(ins.hhW > .5)) talkHand(ins, ins.tkW, S, ins.tkB || 0);
+    else if (ins.sbW > .01 && ins.sbH && citizen && !canopy && !seated) holdHands(ins, ins.sbH, 0, ins.sbW, S); // 장 본 봉지: 왼손을 봉지 손잡이 점으로
+    if (ins.tkW > .01 && citizen && !canopy && !(ins.stW > .5) && !(ins.tlW > .5) && !(ins.hhW > .5) && !(ins.sbW > .5)) talkHand(ins, ins.tkW, S, ins.tkB || 0);
     if (ins.shW > .01 && citizen && !canopy) shieldHead(ins, ins.shW * mo.moveW, S);
     if (mo.fid?.k === 'warm' && !canopy) { const u = mo.fid.t / FIDS.warm[0]; warmHands(ins, sm(u * 4) * sm((1 - u) * 4) * mo.idleW, S); }
     else if (ins.callPhone) ins.callPhone.visible = false;
@@ -1545,8 +1550,12 @@ function walkStyle(THREE, ins, a, motion, walking, dt) {
   ins.stW = (ins.stW || 0) + ((a.strl && !a.sit ? 1 : 0) - (ins.stW || 0)) * Mn(1, dt * 3);
   ins.tlW = (ins.tlW || 0) + ((a.trl && !a.sit ? 1 : 0) - (ins.tlW || 0)) * Mn(1, dt * 3);
   ins.hhW = (ins.hhW || 0) + ((a.hH && !a.sit ? 1 : 0) - (ins.hhW || 0)) * Mn(1, dt * 4);
-  if (a.hH) ins.hhH = a.hH; // 손을 놓을 때는 마지막 점에서 풀어 내린다
+  if (a.hH) ins.hhH = a.hH;
+  ins.sbW = (ins.sbW || 0) + ((a.sbH && !a.sit ? 1 : 0) - (ins.sbW || 0)) * Mn(1, dt * 4);
+  if (a.sbH) ins.sbH = a.sbH; // 손을 놓을 때는 마지막 점에서 풀어 내린다
   ins.sphW = (ins.sphW || 0) + ((a.sph && a.sit && a.st?.tableYaw == null && !a.spoon && !a.snack && !(a.talkT > 0) ? 1 : 0) - (ins.sphW || 0)) * Mn(1, dt * 2.5);
+  { const mo = motion.mo, x = a.xl && a.sit && mo.sitW > .9 && ins.p?.legs !== 'f-formal-legs' && !mo.turn?.sitting ? 1 : 0; // 다리 꼬기 (치마는 손 자리 때문에 뺀다)
+    if (x && a.xl - 1 !== mo.crossTop && mo.crossW > .02) mo.crossW = Mx(0, mo.crossW - dt * 1.2); else { if (x) mo.crossTop = a.xl - 1; mo.crossW = (mo.crossW || 0) + (x - (mo.crossW || 0)) * Mn(1, dt * 1.6); } }
   if (ins.sphW > .01) motion.mo.sphT = motion.mo.sphT >= 1 && motion.mo.sphT < 4.3 ? motion.mo.sphT + dt : 1; // 화면을 넘기는 1~4.3초 구간을 되풀이
   ins.wsSt = (ins.wsSt ?? 1) + ((motion.mo.fid ? 0 : 1) - (ins.wsSt ?? 1)) * Mn(1, dt * 4); // 버릇 동작 동안 자세를 풀었다가 다시 잡는다
   const mo = motion.mo, S0 = STYLES[a.ws | 0] || STYLES[0];

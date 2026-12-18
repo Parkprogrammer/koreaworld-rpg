@@ -123,12 +123,14 @@ export function createTunnels({ assetUrl, st, streamer, surfaceAt, traffic, tele
     };
     // 교통 그래프의 터널 차로(scripts/add-tunnel-map-roads.mjs가 mapRoads에 이은 길)에 터널 노면을 단다: 폭 .25 표시 간선 중 점 하나라도 터널 발자국 안 (발자국 밖은 null이라 땅 위 높이)
     const E = traffic?.graph?.edges;
+    // only edges marked as tunnel lanes (width .25 mark, two or more points) can match: list them once instead of scanning every edge per tunnel
+    const EC = E ? E.filter(e => (e.pts.length >> 1) >= 2 && e.w % 1 == .25) : [];
     if (E) for (const tu of tunnels) {
       if (tu.t == 8) continue;
       let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
       for (const [x, z] of tu.P) { x0 = min(x0, x); x1 = max(x1, x); z0 = min(z0, z); z1 = max(z1, z); }
       x0 -= 20; z0 -= 20; x1 += 20; z1 += 20;
-      for (const e of E) {
+      for (const e of EC) {
         const p = e.pts, n = p.length >> 1, m = (n >> 1) * 2;
         if (n < 2 || e.tun || e.w % 1 != .25 || !(p[m] > x0 && p[m] < x1 && p[m + 1] > z0 && p[m + 1] < z1)) continue;
         tu.G ||= toGrid(new Map(), tu.P, tu.Y, tu.w * .5 + 2.5);

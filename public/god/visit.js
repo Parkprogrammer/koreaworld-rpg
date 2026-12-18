@@ -1,0 +1,173 @@
+// 집으로 찾아가기: 마음 보기 지도나 소식(피드)에서 집에 있는 힘든 시민을 고르면, 그 집 앞까지 가서 초인종을 누를 수 있다.
+//   문을 열어 주면 잠깐 이야기한다(외로운 시민은 그날 외로움이 풀리고, 금빛이 되고, 마음의 파문이 번진다 public/god/ripple.js).
+//   열어 주지 않으면 인터폰으로 짧게 말하거나, 문 앞에 쪽지와 간식을 두고 갈 수 있다.
+// 사실감: 한국 도시에서 모르는 사람에게 문을 여는 일은 드물다. 아는 사이(같은 일과표 관계, 몸의 식구, 전에 말벗이 된 사이)면 대부분 열고,
+//   모르는 사람이면 대개 인터폰으로만 답한다. 아파트와 다세대는 공동현관 인터폰부터 거친다. 밤 21시 반부터 아침 8시까지는 초인종을 누르지 않는다.
+//   열어 줄 확률은 모형 추정이다(조사 자료 없음, OPEN 표). 같은 사람에게는 하루 한 번만 해 볼 수 있다(결과가 날마다 같은 해시로 정해진다).
+// 번들 밖 모듈. 찾아갈 사람이 정해졌을 때(arm) 또는 마음 보기가 켜졌을 때(watch)만 1초마다 집과의 거리를 잰다.
+const D = globalThis.document, U = p => new URL(p, D.baseURI).href;
+const G = () => globalThis.__game, god = () => globalThis.__god || { s: {}, sv() {} }, s0 = () => god().s;
+const L = s => globalThis.__i18n?.tr?.(s) ?? s;
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+export const kday = () => new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10);
+export const NEAR = 28, NOTE_WON = 3000;
+// 문을 열어 줄 확률 (모형 추정): 아는 사이, 말벗(전에 이야기 나눈 사이), 모르는 사람
+export const OPEN = { knows: 0.9, met: 0.65, stranger: 0.2 };
+const hs = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return (h >>> 0) / 4294967296; };
+
+/** 아파트, 연립, 다세대, 오피스텔은 공동현관 인터폰부터 */
+export const shared = t => /아파트|연립|다세대|오피스텔|주택 이외/.test(t || ''); // 주택 이외의 거처: 오피스텔, 고시원 등
+/** 초인종을 누르기에 늦은 시각 (KST 게임 시계) */
+export const late = h => h >= 21.5 || h < 8;
+/** 관계: 'knows' 같은 일과표 관계나 식구, 'met' 전에 말벗이 된 사이나 소원을 들어준 사이, 'stranger' */
+export function tie(n, me, met) {
+  if (me && ((n.rel || []).some(r => r[0] === me.uuid) || (me.rel || []).some(r => r[0] === n.uuid) || String(n.uuid).startsWith(me.uuid + ':'))) return 'knows';
+  return met ? 'met' : 'stranger';
+}
+/** 오늘 이 사람이 문을 열어 줄지 (사람, 날짜마다 같은 결과) */
+export const opens = (uuid, day, k) => hs(`${uuid}|${day}|door`) < (OPEN[k] ?? OPEN.stranger);
+
+// 장면 글 (짧고 구체적인 일상 말투). 앞은 처지(psyche sit)별 문 연 뒤 이야기
+const TALK = {
+  lonely: '{n} 씨가 문을 빼꼼 열어요. "어... 들어오실래요? 차라도 한 잔." 이야기가 길어졌어요.',
+  low: '{n} 씨가 문을 열어요. 별말은 없었지만 현관에 같이 앉아 한참 있었어요. "와 줘서 고마워요."',
+  st_work: '{n} 씨가 노트북을 덮고 나와요. "요즘 일이 너무 많아서요." 이야기를 들어 줬어요.',
+  st_money: '{n} 씨가 문을 열어요. 관리비 고지서 얘기를 꺼내더니 웃어요. "말하니까 좀 낫네요."',
+  st_family: '{n} 씨가 문을 열어요. 집 안이 조용해요. 가족 이야기를 조금 했어요.',
+  st_health: '{n} 씨가 천천히 나와요. "병원 다녀와서 누워 있었어요." 필요한 게 없는지 물었어요.',
+  st_study: '{n} 씨가 문제집을 들고 나와요. "잠깐 쉬려던 참이에요." 같이 편의점 커피를 마셨어요.',
+  busy: '{n} 씨가 급하게 나와요. "5분만요!" 짧게 안부를 나눴어요.',
+  x: '{n} 씨가 문을 열어요. 잠깐 안부를 나눴어요.',
+};
+const T = {
+  kick: '🚪 {n} 씨 집 앞',
+  late: '밤이 늦었어요. 초인종은 내일 낮에 누르는 게 좋겠어요.',
+  apt: '공동현관 인터폰 앞이에요.',
+  door: '현관문 앞이에요.',
+  ring: '🔔 초인종 누르고 안부 묻기',
+  note: '✉️ 문 앞에 쪽지와 간식 두고 가기 (3,000원)',
+  leave: '그냥 돌아가기',
+  intercom: '인터폰 너머로 "누구세요?" 하는 목소리. 모르는 사람이라 문은 열어 주지 않았어요. "괜찮아요, 신경 써 줘서 고마워요."',
+  noted: '귤 몇 개와 쪽지를 문고리에 걸어 두었어요. "힘내요. 지나가던 이웃이." 나중에 보면 조금은 웃겠죠.',
+  notedApt: '경비실에 귤 한 봉지와 쪽지를 맡겼어요. "{n} 씨께 전해 주세요." 경비원이 고개를 끄덕여요.',
+  poor: '돈이 모자라요 (3,000원 필요)',
+  tried: '오늘은 이미 찾아왔어요. 내일 다시 와 봐요.',
+  met: '말벗',
+  knows: '아는 사이',
+  stranger: '모르는 사람',
+  later: '내일 소식 피드에 이 사람의 그 뒤 이야기가 올라와요.',
+  share: '이 순간 공유',
+  shared: '{n} 씨 집에 찾아가 안부를 물었어요',
+};
+export const TEXTS = { TALK, T };
+const fill = (t, v) => t.replace(/\{(\w+)\}/g, (m, k) => v[k] ?? m);
+// 틀을 번역한 뒤 이름(영어 모드면 로마자)을 채운다 (en.json 키는 {0} 자리)
+const tl = (t, n) => L(t.replace('{n}', '{0}')).replace('{0}', L(n));
+
+let W = null; // { tm, armed: Map uuid->n, list: fn, shown: Set }
+const NW = () => (W ||= { tm: 0, armed: new Map(), list: null, shown: new Set(), left: new Set() });
+let cur = '';
+function loop() {
+  const w = NW(); if (w.tm) return;
+  w.tm = setInterval(tick, 1000);
+}
+function stopIfIdle() { const w = NW(); if (!w.armed.size && !w.list) { clearInterval(w.tm); w.tm = 0; } }
+/** 이 사람 집으로 찾아간다 (도착하면 문 앞 카드). 하루 지나면 풀린다 */
+export function arm(n) { if (!n?.uuid || !n.anchors?.home || +n.age < 13) return; const w = NW(); w.armed.set(n.uuid, { n, d: kday() }); w.shown.delete(n.uuid); loop(); }
+/** 마음 보기가 켜져 있는 동안: 힘든 사람들의 집 앞을 지나면 카드 (list: () => 시민 배열) */
+export function watch(list) { NW().list = list; if (list) loop(); else stopIfIdle(); }
+
+const xz = (lat, lon) => { const O = G()?.manifest?.origin; return O && Number.isFinite(+lat) ? [(+lon - O.lon) * O.kx, -(+lat - O.lat) * O.kz] : null; };
+const hourNow = g => +g.clockH?.() >= 0 ? +g.clockH() : (new Date(Date.now() + 9 * 36e5).getUTCHours() + new Date().getUTCMinutes() / 60);
+function inside(g, n) { const npc = g.npc; if (npc.active?.some(a => a.npc === n)) return false; const w = npc.whereNow?.(n); return !w || !!w.home; }
+
+function tick() {
+  const g = G(), P = g?.st?.pos, w = NW(); if (!P || !g.npc || D.hidden) return;
+  const dy = kday();
+  const cands = [...w.armed.values()].filter(a => a.d === dy).map(a => a.n);
+  for (const [u, a] of w.armed) if (a.d !== dy) w.armed.delete(u);
+  if (w.list) try { for (const n of w.list() || []) cands.push(n); } catch {}
+  const me = g.npc.life?.n;
+  for (const n of cands) {
+    if (!n?.uuid || n === me || +n.age < 13 || (me && String(n.uuid).startsWith(me.uuid + ':'))) continue; // 아이와 함께 사는 식구는 찾아갈 사람이 아니다
+    const q = xz(n.anchors?.home?.lat, n.anchors?.home?.lon); if (!q) continue;
+    const d = Math.hypot(q[0] - P.x, q[1] - P.z);
+    if (d > 70) { w.shown.delete(n.uuid); w.left.delete(n.uuid); continue; } // 멀어지면 다음에 다시 올 때 카드
+    if (d > NEAR || w.shown.has(n.uuid) || D.getElementById('god-vg') || D.querySelector('#ui-coach.open, body.map-open') || !inside(g, n)) continue; // 첫 안내나 큰 지도가 열려 있으면 카드가 가려지니 기다린다
+    w.shown.add(n.uuid); cur = n.uuid; arrive(g, n); setTimeout(() => { if (!w.left.has(n.uuid) && s0().vt?.[n.uuid]?.[0] !== dy) w.shown.delete(n.uuid); }, 45000); return; // 고르지 않고 지나갔으면 45초 뒤 다시
+  }
+  if (!cands.length) stopIfIdle();
+}
+
+let PY = null, VG = null;
+async function card(html, choices, onPick) {
+  VG ||= await import(U('god/vignette.js')).catch(() => null);
+  if (!D.getElementById('god-vg-css') && VG?.CSS) { const s = D.createElement('style'); s.id = 'god-vg-css'; s.textContent = VG.CSS; D.head.appendChild(s); }
+  D.getElementById('god-vg')?.remove();
+  const ms = choices ? 20000 : 16000, el = D.createElement('div'); el.id = 'god-vg'; el.className = 'vs'; el.setAttribute('role', choices ? 'dialog' : 'status'); el.style.setProperty('--d', ms + 'ms');
+  el.innerHTML = html + (choices ? `<div class="c">${choices.map((c, i) => `<button type="button" data-i="${i}"${c.off ? ' disabled style="opacity:.45"' : ''}><kbd>${i + 1}</kbd><span translate="no">${esc(c.t)}</span></button>`).join('')}<button type="button" class="s" data-i="-1">${esc(L(T.leave))}</button></div>` : '') + '<i class="tb"></i>';
+  D.body.appendChild(el); requestAnimationFrame(() => el.classList.add('on'));
+  let open = true;
+  const close = () => { if (!open) return; open = false; clearTimeout(auto); removeEventListener('keydown', kd, true); el.classList.remove('on'); setTimeout(() => el.remove(), 300); };
+  const pick = i => { if (!open || (i >= 0 && choices[i]?.off)) return; close(); if (i >= 0) onPick?.(i); else NW().left.add(cur); };
+  const kd = e => {
+    if (!open || !el.isConnected || e.repeat || e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(D.activeElement?.tagName || '')) return;
+    const i = /^Digit[1-3]$/.test(e.code) ? +e.code[5] - 1 : null; if (i == null || i >= choices.length) return;
+    e.preventDefault(); e.stopImmediatePropagation(); pick(i);
+  };
+  if (choices) { addEventListener('keydown', kd, true); el.querySelector('.c').onclick = e => { const b = e.target.closest('[data-i]'); b && pick(+b.dataset.i); }; }
+  else el.style.pointerEvents = 'auto';
+  const auto = setTimeout(close, ms);
+  return el;
+}
+
+async function arrive(g, n) {
+  PY ||= await import(U('npc/psyche.js')).then(m => m.load(D.baseURI)).catch(() => null);
+  const s = god().s, dy = kday(), done = s.vt?.[n.uuid]?.[0] === dy;
+  let st = null; try { st = PY?.state(n); } catch {}
+  const me = g.npc.life?.n, k = tie(n, me, !!(PY?.rel(n)?.visits || s.b?.[n.uuid]));
+  const hr = hourNow(g);
+  const head = `<div class="k">${esc(tl(T.kick, n.displayName))}</div><div class="m" translate="no">${esc(L(`${n.age}세`))}, ${esc(L(k === 'knows' ? T.knows : k === 'met' ? T.met : T.stranger))}</div>`;
+  if (done) return card(head + `<p class="t">${esc(L(T.tried))}</p>`);
+  const where = shared(n.housing_type) ? T.apt : T.door;
+  if (late(hr)) return card(head + `<p class="t">${esc(L(T.late))}</p>`, [{ t: L(T.note) }], i => i === 0 && note(g, n, head));
+  card(head + `<p class="t">${esc(L(where))}</p>`, [{ t: L(T.ring) }, { t: L(T.note) }], i => i === 0 ? ring(g, n, k, st, head) : note(g, n, head));
+}
+
+function mark(n, r) { const g = god(), s = g.s, v = s.vt ||= {}; delete v[n.uuid]; v[n.uuid] = [kday(), r]; const ks = Object.keys(v); if (ks.length > 200) delete v[ks[0]]; s.vn = (s.vn || 0) + (r === 'open' ? 1 : 0); g.sv(); }
+const xp = (g, v) => g.ensureQuests?.().then(q => q.addXp?.(v, 0), () => {});
+
+async function ring(g, n, k, st, head) {
+  const dy = kday();
+  if (!opens(n.uuid, dy, k)) {
+    mark(n, 'intercom'); xp(g, 10);
+    const el = await card(head + `<p class="r" translate="no">${esc(L(T.intercom))}</p>`, [{ t: L(T.note) }], i => i === 0 && note(g, n, head));
+    return el;
+  }
+  mark(n, 'open'); (god().s.vs ||= {})[n.uuid] = dy;
+  // 인연: 소원처럼 다른 날 다시 찾아올수록 깊어진다 (s.b, 소식 피드에 그 뒤 이야기가 이어진다)
+  const B = god().s.b ||= {}; if (B[n.uuid]?.[1] !== dy) { const bn = (B[n.uuid]?.[0] || 0) + 1; delete B[n.uuid]; B[n.uuid] = [bn, dy]; }
+  god().sv();
+  if (PY) PY.comfort(n);
+  xp(g, 40);
+  const sit = st?.t?.sit, line = TALK[sit] || TALK.x;
+  const el = await card(head + `<p class="r" translate="no">${esc(tl(line, n.displayName))}</p><div class="w">+40 XP</div><div class="m">${esc(L(T.later))}</div><div class="c"><button type="button" class="sh">📸 ${esc(L(T.share))}</button></div>`);
+  // 나누고 싶은 순간: 그 집 앞 화면에 한 줄을 얹은 공유 카드 (public/share/share.js, 올리는 건 플레이어가 직접)
+  el.querySelector('.sh')?.addEventListener('click', e => { e.stopPropagation(); const k = Object.keys(god().s.gl || {}).length; g.ensureUi?.().then(u => u.share?.(`${tl(T.shared, n.displayName)} 💗${k ? ` ${L('빛이 닿은 구 {0}/25').replace('{0}', k)}` : ''}`)); });
+  // 마음의 파문: 소원을 들어준 것처럼 친구, 이웃, 식구에게 번지고 구에 빛이 닿는다
+  import(U('god/ripple.js')).then(R => R.onWish(n).then(h => {
+    if (!h || !el.isConnected) return;
+    el.insertAdjacentHTML('beforeend', h); const b = el.querySelector('[data-hop]');
+    b?.addEventListener('click', e => { e.stopPropagation(); b.disabled = true; R.hop(b.dataset.hop); });
+  })).catch(() => {});
+}
+
+async function note(g, n, head) {
+  const q = await g.ensureQuests?.().catch(() => null);
+  if (!q?.addWon?.(-NOTE_WON)) return card(head + `<p class="t">${esc(L(T.poor))}</p>`);
+  const s = god().s; if (s.vt?.[n.uuid]?.[0] !== kday()) mark(n, 'note');
+  (s.vs ||= {})[n.uuid] = kday(); god().sv();
+  if (PY?.prof?.(n)?.lonely) PY.comfort(n); // 누군가 신경 써 준다는 것만으로도 (모형 추정)
+  xp(g, 20);
+  card(head + `<p class="r" translate="no">${esc(/아파트/.test(n.housing_type || '') ? tl(T.notedApt, n.displayName) : L(T.noted))}</p><div class="w">-${L('{0}원').replace('{0}', '3,000')} +20 XP</div>`);
+}

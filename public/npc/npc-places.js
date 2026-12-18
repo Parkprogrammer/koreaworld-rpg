@@ -403,7 +403,7 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
       }
     }
   };
-  const seats = new Map(), m4 = new THREE.Matrix4(), col = new THREE.Color();
+  const seats = new Map(), m4 = new THREE.Matrix4(), m5 = new THREE.Matrix4(), col = new THREE.Color();
   let pr = null, dry = false;
   const grips = [], tilt = new THREE.Matrix4(), phases = new Float32Array(96);
   const mo = { morphTargetInfluences:[0,0,0,0] };
@@ -460,6 +460,13 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
     // 강아지: 몸통, 머리, 주둥이, 귀 대신 꼬리, 다리 4개 (원점 = 발바닥 가운데, +z 앞)
     const L = .17, d = mk(merge([[new B(.17, .15, .4), 0, .27, 0, 1], [new B(.14, .14, .15), 0, .38, .24, 1], [new B(.08, .07, .09), 0, .35, .34, .8], [new B(.03, .03, .14), 0, .34, -.24, 1],
       ...[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([sx, sz]) => [new B(.045, L + .02, .045), sx * .06, L / 2, sz * .14, .85])]), 24);
+    // 마스크: 얼굴 앞 납작한 상자 (원점 = 마스크 가운데). 눈사람: 공 두 개 + 코 (원점 = 바닥)
+    const S = THREE.SphereGeometry, ms = mk(merge([[new B(.11, .07, .03), 0, 0, 0, 1]]), 120), sm = mk(merge([[new S(.42, 10, 8), 0, .4, 0, 1], [new S(.28, 10, 8), 0, 1.02, 0, 1], [new C(.02, .045, .16, 6).rotateX(PI / 2), 0, 1.04, .3, .9]]), 8);
+    // 배달 기사 장비: 헬멧(원점 = 머리 위) + 등 배달 상자. 오토바이: 바퀴 둘, 발판, 앞 기둥과 핸들, 안장, 뒤 상자 (원점 = 바닥, +z 앞)
+    const rk = mk(merge([[new S(.15, 10, 8), 0, 0, 0, 1], [new B(.36, .34, .3), 0, -.62, -.27, 1.1]]), 8);
+    const sc = mk(parkedScooter(THREE), 8);
+    scooterPaint(sc.material);
+    const kt = mk(merge([...[0, 2.09, 4.19].map(a => [new C(.015, .015, .95, 4), Math.sin(a) * .22, .47, Math.cos(a) * .22, .2]), [new C(.2, .17, .28, 12), 0, .78, 0, 1], [new B(.34, .2, .03), 0, 1.06, 0, 1.15]]), 8);
     // 유모차 (원점 = 바닥 가운데, +z 앞, 손잡이는 뒤 z -.32 높이 .98): 바퀴 넷, 옆 프레임, 바구니 시트, 등받이 위 차양(뒤쪽 반구, 앞이 열림), 아래 장바구니. 천은 인스턴스 색, 프레임과 바퀴는 어둡게
     const Wh = (r, x, z) => [new C(r, r, .04, 10).rotateZ(PI / 2), x, r, z, .16];
     const st = mk(merge([Wh(.11, -.22, -.22), Wh(.11, .22, -.22), Wh(.08, -.2, .3), Wh(.08, .2, .3),
@@ -470,19 +477,15 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
     const tlA = .443, tl = mk(merge([Wh(.1, -.17, 0), Wh(.1, .17, 0), ...[-1, 1].map(sx => [new B(.022, .88, .022).rotateX(tlA), sx * .15, .5, .19, .3]),
       [new C(.016, .016, .36, 6).rotateZ(PI / 2), 0, .9, .38, .2], [new B(.32, .48, .22).rotateX(tlA), 0, .44, .06, 1], [new B(.32, .03, .2), 0, .07, -.05, .3]]), 16);
     // 자선냄비: 다리 3개 + 빨간 냄비 + 위 팻말 (원점 = 바닥 가운데). 인스턴스 색이 빨강, 다리는 어둡게
-    // 마스크: 얼굴 앞 납작한 상자 (원점 = 마스크 가운데). 눈사람: 공 두 개 + 코 (원점 = 바닥)
-    const S = THREE.SphereGeometry, ms = mk(merge([[new B(.11, .07, .03), 0, 0, 0, 1]]), 120), sm = mk(merge([[new S(.42, 10, 8), 0, .4, 0, 1], [new S(.28, 10, 8), 0, 1.02, 0, 1], [new C(.02, .045, .16, 6).rotateX(PI / 2), 0, 1.04, .3, .9]]), 8);
-    // 배달 기사 장비: 헬멧(원점 = 머리 위) + 등 배달 상자. 오토바이: 바퀴 둘, 발판, 앞 기둥과 핸들, 안장, 뒤 상자 (원점 = 바닥, +z 앞)
-    const rk = mk(merge([[new S(.15, 10, 8), 0, 0, 0, 1], [new B(.36, .34, .3), 0, -.62, -.27, 1.1]]), 8);
-    const sc = mk(parkedScooter(THREE), 8);
-    scooterPaint(sc.material);
-    const kt = mk(merge([...[0, 2.09, 4.19].map(a => [new C(.015, .015, .95, 4), Math.sin(a) * .22, .47, Math.cos(a) * .22, .2]), [new C(.2, .17, .28, 12), 0, .78, 0, 1], [new B(.34, .2, .03), 0, 1.06, 0, 1.15]]), 8);
+    // 장 본 봉지 (원점 = 손잡이를 쥔 손, 아래로 걸림): 손잡이 고리 둘(손 아래 4~12 cm), 몸통(폭 26, 높이 30, 두께 13 cm), 둥근 바닥
+    // 넓은 면이 바깥을 보게(폭은 걷는 방향 z) 들어 다리에 부딪히지 않는다
+    const sb = mk(merge([...[-1, 1].map(sz => [new THREE.TorusGeometry(.045, .006, 4, 10, PI).rotateY(PI / 2), 0, -.115, sz * .05, 1]), [new B(.13, .3, .26), 0, -.27, 0, 1], [new THREE.SphereGeometry(.13, 10, 6).scale(.5, .35, 1), 0, -.42, 0, 1]]), 48);
     // 입김: 부드러운 공(원점 = 공 가운데), 인스턴스 색 r에 내쉼 진행(0..1)을 실어 셰이더가 흐리게
     const br = new THREE.InstancedMesh(new S(.5, 8, 6), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uK: { value: 0 } },
       vertexShader: 'varying float vA;varying vec3 vN;void main(){vA=instanceColor.r;vN=normalize(normalMatrix*mat3(instanceMatrix)*normal);gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}',
       fragmentShader: 'uniform float uK;varying float vA;varying vec3 vN;void main(){gl_FragColor=vec4(vec3(.93),uK*(1.-vA)*smoothstep(0.,.2,vA)*pow(abs(vN.z),1.5)*.6);}' }), 96);
     br.name = 'npc-breath'; br.count = 0; br.frustumCulled = false; br.renderOrder = 2; for (let i = 0; i < 96; i++) br.setColorAt(i, col.setRGB(0, 0, 0)); scene.add(br);
-    return { u, d, kt, ms, sm, rk, sc, br, st, tl };
+    return { u, d, kt, ms, sm, rk, sc, br, st, tl, sb };
   };
   return {
     // far crowd (ambient-crowd.js): nightlife district weight at x, z (1 inside .7 ntR, 0 past 1.3 ntR) and the umbrella kit
@@ -762,7 +765,7 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
           }
         }
       }
-      const w = wx(), sn = w === 'snow', ps = parasolOn(K.psol, w), PS = K.psol, ub = umbShare(); let nt = 0, nl = 0, nu = 0, nd = 0, nk = 0, nm = 0, ns = 0, nr = 0, nb = 0;
+      const w = wx(), sn = w === 'snow', ps = parasolOn(K.psol, w), PS = K.psol, ub = umbShare(); let nt = 0, nl = 0, ng = 0, nu = 0, nd = 0, nk = 0, nm = 0, ns = 0, nr = 0, nb = 0;
       const bK = breathK(globalThis.__game?.weather?.liveData?.tempC); pr.br.material.uniforms.uK.value = bK;
       const onset=dry && rain;
       dry=!!(!rain && all?.length);
@@ -775,7 +778,7 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
         if (a.passGrip && (!rain || a.y == null || a.kdT > 0 || a.ab || a.sit)) a.passGrip = null;
         if (a.y == null || a.kdT > 0 || a.ab) continue;
         // In mild weather most pedestrians have no props or breath to draw.
-        if (!gear && !solo && a.activity !== 'dog_walk' && !a.strl && !a.trl && !a._cid?.startsWith('dl:') &&
+        if (!gear && !solo && a.activity !== 'dog_walk' && !a.strl && !a.trl && !a.sbH && !a.sbg && !a._cid?.startsWith('dl:') &&
             !a._cid?.startsWith('sn:') && !a._cid?.startsWith('sa:')) continue;
         const sy = Math.sin(a.yaw), cy = Math.cos(a.yaw), q = hs(a._cid || a.npc?.uuid || 'x');
         if (nr < 8 && a._cid?.startsWith('dl:') && a.pts?.length === 4) {
@@ -875,8 +878,14 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
           pr.u.setColorAt(slot, col.setHex(a.shade ? PS.c[q % PS.c.length] : K.umb[q % K.umb.length]));
         } else if (a.passGrip) a.passGrip = null;
         if (nk < 8 && a._cid?.startsWith('sa:') && a._cid.endsWith(':0')) { m4.makeRotationY(a.yaw).setPosition(a.x + sy * .65, a.y, a.z + cy * .65); pr.kt.setMatrixAt(nk, m4); pr.kt.setColorAt(nk++, col.setHex(0xc8102e)); }
+        // 앉아 쉴 때는 유모차를 앞 왼쪽에 옆으로 세워 두고, 끌개와 봉지는 왼발 옆 바닥에 둔다
+        const gy = a._gy ?? a.y;
+        if (a.strl && a.sit && nt < 16) { m4.makeRotationY(a.yaw + PI / 2).setPosition(a.x + sy * .75 + cy * .45, gy, a.z + cy * .75 - sy * .45); pr.st.setMatrixAt(nt, m4); pr.st.setColorAt(nt++, col.setHex([0x1e3a5f, 0x52525b, 0xd6c7a1, 0x27272a, 0x6b7a5a, 0x9f1239][(q >>> 4) % 6])); }
+        if (a.trl && a.sit && nl < 16) { m4.makeRotationY(a.yaw).multiply(m5.makeRotationX(-.443)).setPosition(a.x + sy * .25 + cy * .5, gy, a.z + cy * .25 - sy * .5); pr.tl.setMatrixAt(nl, m4); pr.tl.setColorAt(nl++, col.setHex([0x1f2a44, 0x5b2333, 0x2f4f3a, 0x4b4b52, 0x1c1c1e, 0x7a4b6b][(q >>> 6) % 6])); }
+        if (a.sbg && a.sit && !a.sbH && ng < 48) { m4.makeRotationY(a.yaw).setPosition(a.x + sy * .3 + cy * .34, gy + .45, a.z + cy * .3 - sy * .34); pr.sb.setMatrixAt(ng, m4); pr.sb.setColorAt(ng++, col.setHex(a.sbg === 1 ? 0x1b1b1d : a.sbg === 2 ? 0xe9e8e2 : [0x2f4f3a, 0x8a7b5c, 0x1f2a44, 0x7a2e2e, 0x5b6770][(q >>> 9) % 5])); }
         if (a.strl && !a.sit && nt < 16) { m4.makeRotationY(a.yaw).setPosition(a.x + sy * .7, a.y, a.z + cy * .7); pr.st.setMatrixAt(nt, m4); pr.st.setColorAt(nt++, col.setHex([0x1e3a5f, 0x52525b, 0xd6c7a1, 0x27272a, 0x6b7a5a, 0x9f1239][(q >>> 4) % 6])); }
         if (a.trl && !a.sit && nl < 16) { m4.makeRotationY(a.yaw).setPosition(a.x + cy * .22 - sy * .58, a.y, a.z - sy * .22 - cy * .58); pr.tl.setMatrixAt(nl, m4); pr.tl.setColorAt(nl++, col.setHex([0x1f2a44, 0x5b2333, 0x2f4f3a, 0x4b4b52, 0x1c1c1e, 0x7a4b6b][(q >>> 6) % 6])); }
+        if (a.sbH && ng < 48) { const H = a.sbH; m4.makeRotationY(a.yaw).multiply(m5.makeRotationX(a.sbS || 0)).setPosition(H.x, H.y, H.z); pr.sb.setMatrixAt(ng, m4); pr.sb.setColorAt(ng++, col.setHex(a.sbg === 1 ? 0x1b1b1d : a.sbg === 2 ? 0xe9e8e2 : [0x2f4f3a, 0x8a7b5c, 0x1f2a44, 0x7a2e2e, 0x5b6770][(q >>> 9) % 5])); }
         if (a.activity === 'dog_walk' && nd < 24) {
           const bob = Math.abs(Math.sin((a.p || 0) * PI * 4)) * .03;
           m4.makeRotationY(a.yaw).setPosition(a.x + cy * .55 + sy * .6, a.y + bob, a.z - sy * .55 + cy * .6); pr.d.setMatrixAt(nd, m4); pr.d.setColorAt(nd++, col.setHex(K.dog[q % K.dog.length]));
@@ -886,13 +895,13 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
       const me = globalThis.__game?.st;
       if (bK > 0 && nb < 96 && me?.mode === 'walk' && me.pos && all) { const ph = (bT / 4 + .5) % 1 / BR_EX, f = .12 + ph * .3;
         if (ph < 1) { m4.makeScale(.12 + ph * .3, .1 + ph * .22, .12 + ph * .3).setPosition(me.pos.x + sin(me.yaw) * f, me.pos.y + 1.47 + ph * .08, me.pos.z + cos(me.yaw) * f); pr.br.setMatrixAt(nb, m4); pr.br.setColorAt(nb++, col.setRGB(ph, 0, 0)); } }
-      for (const [m, n] of [[pr.u, nu], [pr.d, nd], [pr.kt, nk], [pr.ms, nm], [pr.sm, ns], [pr.rk, nr], [pr.sc, nr], [pr.br, nb], [pr.st, nt], [pr.tl, nl]]) {
+      for (const [m, n] of [[pr.u, nu], [pr.d, nd], [pr.kt, nk], [pr.ms, nm], [pr.sm, ns], [pr.rk, nr], [pr.sc, nr], [pr.br, nb], [pr.st, nt], [pr.tl, nl], [pr.sb, ng]]) {
         m.count = n; m.visible = n > 0;
         if (!n) continue;
         m.instanceMatrix.needsUpdate = true;
         if (m.instanceColor) m.instanceColor.needsUpdate = true;
       }
     },
-    dispose() { dry=false; pr?.u.dispose(); if (pr) for (const m of [pr.u, pr.d, pr.kt, pr.ms, pr.sm, pr.rk, pr.sc, pr.br, pr.st, pr.tl]) { scene.remove(m); m.geometry.dispose(); m.material.dispose(); } pr = null; },
+    dispose() { dry=false; pr?.u.dispose(); if (pr) for (const m of [pr.u, pr.d, pr.kt, pr.ms, pr.sm, pr.rk, pr.sc, pr.br, pr.st, pr.tl, pr.sb]) { scene.remove(m); m.geometry.dispose(); m.material.dispose(); } pr = null; },
   };
 }

@@ -110,13 +110,13 @@ function compose(src, { where, review, stars, withText }) {
   return c;
 }
 
-export function openShare({ shot, where = '', lat, lon, toast = () => {}, onClose } = {}) {
+export function openShare({ shot, where = '', lat, lon, toast = () => {}, onClose, review = '' } = {}) {
   if (!shot) return;
   activeClose?.();
   css(); el?.remove();
   const D = document, saved = (() => { try { return JSON.parse(localStorage.getItem(LS)) || {}; } catch { return {}; } })();
   const shareUrl = buildShareUrl(URL0, { lat, lon, label: where });
-  let stars = clampStars(saved.stars), blob = null, url = '', withText = saved.wt !== 0, busy = 0, closed = false;
+  let stars = clampStars(saved.stars), blob = null, url = '', withText = !!review || saved.wt !== 0, busy = 0, closed = false;
   const name = 'KO-OP_' + new Date().toISOString().slice(0, 19).replace(/[-:T]/g, '') + '.png';
   el = D.createElement('div'); el.id = 'koop-share'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', '공유하기');
   el.innerHTML = `<div class="ks-box"><button class="ks-x" data-a="x" aria-label="닫기">✕</button><h3>\u{1F517} 이 장면 공유하기</h3>
@@ -130,7 +130,7 @@ export function openShare({ shot, where = '', lat, lon, toast = () => {}, onClos
 <div class="ks-n">내 계정으로 직접 올리는 글입니다. KO-OP는 어디에도 대신 올리지 않고, 후기는 이 기기에만 저장됩니다.</div></div>`;
   D.body.appendChild(el);
   const img = el.querySelector('img'), ta = el.querySelector('textarea');
-  ta.value = saved.last || '';
+  ta.value = review || saved.last || '';
   const paintStars = () => el.querySelectorAll('[data-s]').forEach(b => {
     const on = +b.dataset.s <= stars;
     b.classList.toggle('on', on);

@@ -37,7 +37,30 @@ import * as uphill from './mountain-paths.mjs';
 import * as amrok from './amrok.mjs';
 import * as murals from './mural-tombs.mjs';
 import * as metro from './metro-entrances.mjs';
+import * as arena from './py-arena.mjs';
+import * as northeast from './northeast.mjs';
+import * as walls from './kae-walls.mjs';
+import * as monastery from './mountain-east.mjs';
+import * as sariwon from './sariwon.mjs';
+import * as relics from './west-relics.mjs';
+import * as galleries from './py-galleries.mjs';
+import * as ports from './east-ports.mjs';
+import * as lanes from './kae-lanes.mjs';
+import * as trails from './kumgang-trails.mjs';
+import * as westCivic from './west-civic.mjs';
+import * as sanctuaries from './py-sanctuaries.mjs';
+import * as palace from './kumsusan.mjs';
+import * as parks from './py-parks.mjs';
+import * as hamgyong from './hamgyong-heritage.mjs';
+import * as peace from './kae-peace.mjs';
+import * as highland from './highland-sights.mjs';
+import * as northwest from './northwest-heritage.mjs';
+import * as ancientWest from './ancient-west.mjs';
+import * as ridge from './mansu-ridge.mjs';
 const heritage = {
+  ...parks, ...hamgyong, ...peace, ...highland, ...northwest, ...ancientWest, ...ridge,
+  ...galleries, ...ports, ...lanes, ...trails, ...westCivic, ...sanctuaries, ...palace,
+  ...arena, ...northeast, ...walls, ...monastery, ...sariwon, ...relics,
   ...palaces, ...paektu, ...kaecity, ...uphill, ...amrok, ...murals, ...metro,
   ...daesong, ...westTemples, ...diamond, ...koguryo, ...valley, ...falls,
   ...culture, ...ruins, ...coast, ...village, ...exhibition, ...hwang,
