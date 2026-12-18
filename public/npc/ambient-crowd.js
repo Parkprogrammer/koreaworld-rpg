@@ -504,11 +504,14 @@ export function createAmbientSim(N, rand = Math.random) {
 
 // Rendering: the citizen merged geometry split by archetype (drawRange on shared buffers, so no copy), one InstancedMesh per
 // archetype, the citizen material with a screen door fade. Per instance culling against the camera frustum.
+import { pickStyle, styPose, crowdPerson } from './walk-style.js';
+
 export function createAmbientCrowd(o) {
   const { THREE, scene, G, mat, archs, animName, look, phase, low, umb } = o;
   const N = low ? 0 : (o.max || 360);
   const sim = createAmbientSim(N);
-  const meshes = [], looks = new Array(N).fill(null);
+  const meshes = [], looks = new Array(N).fill(null), pers = new Array(N).fill(null), sty = new Uint8Array(N), styT = new Float32Array(N);
+  let styClock = 0;
   // archetype index ranges in the merged index
   const kd = G.attributes.aKd.array, idx = G.index?.array;
   const ranges = [];
@@ -566,7 +569,7 @@ export function createAmbientCrowd(o) {
   let ms = 0, visible = 0;
   const E0 = { look: (i, sd, old) => {
     const k = o.pick ? o.pick(sd, old, usable) : usable[sd % usable.length];
-    const M = meshes[k]; looks[i] = look(M.id, sd, M.h);
+    const M = meshes[k]; looks[i] = look(M.id, sd, M.h); pers[i] = crowdPerson(M.id, sd); styT[i] = 0;
     return k;
   }, phase: (p, dist, k) => phase(p, dist, meshes[k]?.id) };
   let camX = 0, camZ = 0;
@@ -578,6 +581,9 @@ export function createAmbientCrowd(o) {
     camera.updateMatrixWorld(); pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); fr.setFromProjectionMatrix(pm);
     camX = camera.position.x; camZ = camera.position.z;
     sim.frame(dt, E);
+    // 걸음걸이 개성(walk-style.js): 보이는 사람만 1초 남짓마다 다시 고른다(휴대폰 꺼내기, 기온)
+    styClock += dt;
+    const gm = globalThis.__game, wx = gm?.weather, sctx = { tempC: wx?.liveData?.tempC, hour: +gm?.hour || 12, rain: wx?.mode === 'rain', t: styClock };
     for (const M of meshes) if (M) M.k = 0;
     const { x, y, z, yaw, ph, gait, fade, arch, ch, hd, seed, mate } = sim, rIn = AMB.rIn, band = AMB.band;
     const share = U ? E.umb || 0 : 0; if (U) U.n = 0;
@@ -595,15 +601,17 @@ export function createAmbientCrowd(o) {
       // aAnim.x: walk phase + head turn code (npc-geo.js look: 1 + (angle + 1.2) * 100), aAnim.y: clip, aAnim.z: archetype + mood
       const h = hd[i];
       M.an.array[k * 3] = (ph[i] - floor(ph[i])) + (abs(h) > .01 ? 1 + round((max(-1.2, min(1.2, h)) + 1.2) * 100) : 0);
-      M.an.array[k * 3 + 1] = gait[i]; M.an.array[k * 3 + 2] = arch[i] + .19 + .19 * .2;
+      // umbrella: share of people by the rain rate (umbShare), a couple shares the leader's
+      const sd = seed[i], m2 = mate[i], fol = m2 >= 0 && m2 < i && mate[m2] === i, pair = m2 >= 0 && mate[m2] === i;
+      const holder = share > 0 && (sd >>> 5) % 100 < share * 100 && !(fol && sim.shareUmb(m2));
+      if (styT[i] <= styClock && pers[i]) { styT[i] = styClock + 1 + (i & 7) * .06; sctx.umbrella = holder; sty[i] = pickStyle(pers[i], sctx); }
+      M.an.array[k * 3 + 1] = gait[i] + (gait[i] >= 0 ? .38 * styPose(0, sty[i]) : 0); M.an.array[k * 3 + 2] = arch[i] + .19 + .19 * .2;
       M.am.array[k] = f;
       if (M.la && L.lk) M.la.array.set(L.lk, k * 3);
-      // umbrella: share of people by the rain rate (umbShare), a couple shares the leader's; hand to the side and forward
+      // umbrella in the hand: to the side and forward, over the couple when shared
       let gw = 0;
-      if (share > 0 && f > .5) {
-        const sd = seed[i], m2 = mate[i], fol = m2 >= 0 && m2 < i && mate[m2] === i, pair = m2 >= 0 && mate[m2] === i;
-        const holder = (sd >>> 5) % 100 < share * 100 && !(fol && sim.shareUmb(m2));
-        if (holder) {
+      if (holder && f > .5) {
+        {
           const hM = M.h * hs, reach = max(.67, min(1, hM * (L.wf || 1) / 1.73)), S = umb.stride, b = S?.[(ph[i] * 48 | 0) % 48] || S?.[0] || [0, .38, 0];
           // over the couple when shared: toward the companion's side
           const sh = pair && !fol && sim.shareUmb(i), sgn = sh ? (sin(yaw[i]) * (z[m2] - z[i]) - cos(yaw[i]) * (x[m2] - x[i]) > 0 ? -1 : 1) : sd & 1 ? 1 : -1;
