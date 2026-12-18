@@ -189,7 +189,9 @@ for (let k = 0; k < 600 * 30; k++) {
     if (a.motion[2] > 0 && !run.stopped) {
       run.stopped = true;
       const g = run.g, gs = g.e === a.edge ? g.s - a.motion[0] - a.len / 2 : NaN;
-      stops.push({ kind: a.kind, d: gs, dwell: a.motion[2] });
+      // queued: another vehicle just ahead on the gate road (bumper gap under 4 m), standing or just pulling away
+      const q = A.some(b => b !== a && b.edge === a.edge && b.motion[0] > a.motion[0] && b.motion[0] - a.motion[0] - (a.len + b.len) / 2 < 4);
+      stops.push({ kind: a.kind, d: gs, dwell: a.motion[2], q });
     }
     // Watch until the car leaves the gate road. A passing car cut back into a departing
     // SUV at the next red light, after its stop timer ended, blocking the vans behind it.
@@ -207,11 +209,13 @@ console.log(`[info] 10 min, Wednesday 08:12: ${JSON.stringify(s1)}; most vans ru
 assert.ok(vs.length >= 2 && cs.length >= 5, 'vans and parents\' cars stop at the gates');
 assert.equal(vs.length, s1.vanStops, 'each van stop observed once');
 assert.equal(cs.length, s1.carStops, 'each parent stop observed once, including matching slots of different models');
-const atGate = stops.filter(s => Math.abs(s.d) <= 3).length;
-assert.ok(stops.every(s => s.d >= -3 && s.d <= 25) && atGate >= stops.length / 2, `front at the gate, or queued close behind a car standing there (${atGate} of ${stops.length} at the gate)`);
+// Every stop is at the gate or in the queue behind it (a car standing just ahead). How many reach the front swings
+// with traffic order (14 to 17 of 31 for the same code), so the share at the front is a loose floor only.
+const atGate = stops.filter(s => Math.abs(s.d) <= 3).length, queued = stops.filter(s => Math.abs(s.d) > 3 && s.q).length;
+assert.ok(stops.every(s => s.d >= -3 && s.d <= 25 && (Math.abs(s.d) <= 3 || s.q)) && atGate >= stops.length / 3, `front at the gate, or queued close behind a car standing there (${atGate} of ${stops.length} at the gate, ${queued} queued)`);
 assert.ok(vs.every(s => s.dwell <= VAN_DWELL[1] + 0.1) && cs.every(s => s.dwell <= CAR_DWELL[1] + 0.1), 'short stops');
 assert.equal(over.length, 0, `no school run car runs into another ${JSON.stringify(over.slice(0, 3))}`);
-console.log(`[PASS] 2. Cheongju, 10 min at 08:12 on a Wednesday: ${vs.length} van stops, ${cs.length} parents' car stops at ${G.length} gates, ${atGate} with the front at the gate (the rest queued behind), no overlaps`);
+console.log(`[PASS] 2. Cheongju, 10 min at 08:12 on a Wednesday: ${vs.length} van stops, ${cs.length} parents' car stops at ${G.length} gates, ${atGate} with the front at the gate, ${queued} queued behind, no overlaps`);
 
 // 3) noon and Saturday: none
 for (const [h, wd, what] of [[12, 3, 'noon'], [8.2, 6, 'Saturday']]) {
