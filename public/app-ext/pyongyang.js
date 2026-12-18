@@ -427,7 +427,7 @@ export function createPyongyang({ scene, sites, collider, blocks, models, detail
         if(shared)shared.palette=null;
       }
     },
-    update(pos, loaded) {
+    update(pos, loaded, treeSeason, seasonTint) {
       group.visible=sites.some(p=>(pos.x-p.x)**2+(pos.z-p.z)**2<(shared?4300:15500)**2);
       if(!group.visible)return;
       const hour=globalThis.__game.clockH?.() ?? 12;
@@ -441,8 +441,10 @@ export function createPyongyang({ scene, sites, collider, blocks, models, detail
         const ready=!fine || data?.byteLength===fine.count*13;
         const level=ready && d<(p.near||870)?'near':d<(p.h>=130?7500:4200)?'far':null;
         const flowing=p.spec.flow && level==='near' && !reduced?.matches;
-        if(level===p.level && flowing===p.flowing)continue;
-        p.level=level;p.flowing=flowing;
+        const leaves=level && p.spec.leaves?.[level==='near'?1:0];
+        const day=leaves && treeSeason?Math.floor((Date.now()+32400000)/86400000):0;
+        if(level===p.level && flowing===p.flowing && day===p.day)continue;
+        p.level=level;p.flowing=flowing;p.day=day;
         if(p.mesh) {
           group.remove(p.mesh);
           p.mesh.geometry.dispose();
@@ -456,6 +458,15 @@ export function createPyongyang({ scene, sites, collider, blocks, models, detail
         if(flowing)finish=waterfall(material,p.spec.flow);
         const range=high?[0,fine.count]:p.spec[level];
         const mesh=p.mesh=new T.Mesh(geo(range,shine,high?data:null),finish);
+        if(leaves && treeSeason){
+          const s=treeSeason(Date.now(),p.lat,p.y);
+          const g=mesh.geometry;
+          if(s.k==='bare')g.setDrawRange(0,leaves);
+          else if(s.k!=='summer' && seasonTint){
+            const [r,v,b]=seasonTint(s),c=g.attributes.color.array;
+            for(let i=leaves*3;i<c.length;i+=3){c[i]*=r;c[i+1]*=v;c[i+2]*=b;}
+          }
+        }
         mesh.position.set(p.x,p.y,p.z);mesh.rotation.y=-p.r;
         mesh.name=p.name;mesh.receiveShadow=true;mesh.castShadow=level==='near';
         group.add(mesh);

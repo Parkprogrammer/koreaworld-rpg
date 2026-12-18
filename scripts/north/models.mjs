@@ -75,7 +75,10 @@ import * as railHalls from './rail-halls.mjs';
 import * as hwanghaeSites from './hwanghae-relics.mjs';
 import * as diamondSites from './diamond-relics.mjs';
 import * as artsSites from './arts-places.mjs';
+import * as retail from './retail-places.mjs';
+import * as antiquity from './ancient-relics.mjs';
 const heritage = {
+  ...retail, ...antiquity,
   ...hwanghaeSites, ...diamondSites, ...artsSites,
   ...hamgyongSites, ...westernTombs, ...railHalls,
   ...capital, ...eastern, ...forest, ...tumuli, ...hyang, ...songdo,

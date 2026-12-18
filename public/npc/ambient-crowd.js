@@ -280,7 +280,7 @@ export function createAmbientSim(N, rand = Math.random) {
     x[i] = P.x - P.tz * lat[i]; z[i] = P.z + P.tx * lat[i];
     yaw[i] = atan2(P.tx * dir, P.tz * dir);
     const g = E.ground(x[i], z[i]); y[i] = yG[i] = Number.isFinite(g) ? g : (dir > 0 ? c.y0 : c.y1) ?? 0;
-    yT[i] = rand() * .35; st[i] = WALK; v[i] = v0[i];
+    yT[i] = rand() * (c.groundDelay ?? .35); st[i] = WALK; v[i] = v0[i];
     ev[i] = 5 + rand() * 40; hd[i] = hdA[i] = 0; hdT[i] = 2 + rand() * 6; sd[i] = 0; sdT[i] = 0;
     if (px[i]) { const o = px[i]; o._cx = o._cz = o._sd = o._sdT = o._st = o._esc = undefined; }
   }
@@ -757,8 +757,8 @@ export function createAmbientSim(N, rand = Math.random) {
         if (abs(rr2) < 1.6 && ((seed[i] >>> 5) % 10) < 6) ht = max(-1, min(1, rr2));
       }
       hd[i] += (ht - hd[i]) * min(1, dl * 3.5);
-      // ground every .5 s, at most 32 samples a frame so a slow frame does not pay for everyone at once
-      if ((yT[i] -= dl) <= 0 && gN < 32) { gN++; yT[i] = .5; const g = E.ground(x[i], z[i]); if (Number.isFinite(g)) yG[i] = g; }
+      // Sample closer on stepped paths near the camera. Keep the 32-query frame budget.
+      if ((yT[i] -= dl) <= 0 && gN < 32) { gN++; yT[i] = dd < 55 ? (ch[i]?.groundDelay ?? .5) : .5; const g = E.ground(x[i], z[i]); if (Number.isFinite(g)) yG[i] = g; }
       y[i] += max(-2 * dl, min(2 * dl, yG[i] - y[i])); if (abs(yG[i] - y[i]) > 1.5) y[i] = yG[i];
     }
     stats.n = live;
