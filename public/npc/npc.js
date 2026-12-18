@@ -62,6 +62,8 @@ export function createNpcManager(
   const ringMesh = Object.assign(new THREE.Mesh(ringGeo, ringMat), { visible: false });
 
   let ambG = null, ambArs = null, amb = null, ambP = null, ambKey = '', ambPkM = 0, ambLen = new Map(), ambRho = new Map(), ambNets = null;
+  // travellers walking to and from transit (subway exits, rail terminals) as point sources spread over the chains near them
+  let ambMx = null, ambHubMx = false; const ambHub = new Map();
   let cMat, boneTex = null, styleTex = null, citizens = [], active = [], crowd = [], nearest = null, sel = null, open = false, ready = false, disposed = false, curGu = '';
   let streetHour = -1;
   let lastBody, lastPX = 1e9, lastPZ = 1e9, lastKey = '', warmed = false, simT = 0, unread = 0, ride = null, trk = null, trkT = 0, hmT = 0;
@@ -1868,15 +1870,30 @@ export function createNpcManager(
         ambKids = 0;
         Object.assign(ambE, { oldShare: 0, pairs: .12, hurry: 1, stopMul: 1, hail: 0, tipsy: 0, umb: wKey === NK[26] ? .65 : 0 });
       }
-    } else if (key !== ambKey || nets !== ambNets && nets.length !== ambNets?.length) {
+    } else if (key !== ambKey || nets !== ambNets && nets.length !== ambNets?.length || !!ambMx !== ambHubMx) {
+      ambHubMx = !!ambMx;
       // people per chunk and the chain weight sum per chunk, once per quarter hour or net change
-      ambKey = key; ambLen.clear(); ambRho.clear(); ambFlow.clear(); ambCapF.clear(); ambE.netsChanged = true;
+      ambKey = key; ambLen.clear(); ambRho.clear(); ambFlow.clear(); ambCapF.clear(); ambE.netsChanged = true; const isRainW = wKey === NK[26];
       const share = ambM.AMB.share, cw = ambM.classWeight, zs = new Map();
       for (const n of nets) for (const c of n._pzc ? [...n.chs, ...n._pzc.filter(q => q.yd)] : n.chs) {
         const k = c.tx + ',' + c.tz, w = c.l * (c.v || .5) * cw(c.c);
         ambLen.set(k, (ambLen.get(k) || 0) + w);
         const z = zs.get(k) || zs.set(k, { w: 0, s: 0, cm: 0 }).get(k); z.w += w; z.s += w * (share[c.zn] ?? ambM.AMB.shareOther);
         if (c.zn === 'commercial' || c.zn === 'subway') z.cm += w;
+      }
+      // subway riders: each Seoul exit (app-ext/subway.js mxSeoul) passes metroRate people a minute each way x SEOUL_METRO_K
+      // (about 990 an hour at 08:20 on a weekday), each about 110 s on the pavement within 150 m; rail terminals RAIL_HUBS
+      // (railHubPeople) within 220 m. People per unit chain weight near each source, added in density(). Estimated
+      ambHub.clear();
+      if (!lastRc) {
+        const src = [], mxR = ambMx ? (ambMx.metroRate(h, wkEnd) + ambMx.metroUpRate(h, wkEnd)) * ambMx.SEOUL_METRO_K * 110 / 60 : 0;
+        if (mxR > 0) for (const m of scene.userData.mxSeoul?.() || []) if (abs(m.mx - px) < 500 && abs(m.mz - pz) < 500) src.push([m.mx, m.mz, 150, mxR, 0]);
+        for (const [la, lo, n, sh] of ambM.RAIL_HUBS || []) { const x = toX(lo), z = toZ(la); if (abs(x - px) < 600 && abs(z - pz) < 600) src.push([x, z, 220, ambM.railHubPeople(n, sh, h, wkEnd) * (isRainW ? .97 : 1), 0]); }
+        if (src.length) {
+          const near = c => src.filter(q => (c.x - q[0]) ** 2 + (c.z - q[1]) ** 2 < q[2] * q[2]);
+          for (const n of nets) for (const c of n.chs) for (const q of near(c)) q[4] += c.l * (c.v || .5) * cw(c.c);
+          for (const n of nets) for (const c of n.chs) { let r = 0; for (const q of near(c)) if (q[4] > 0) r += q[3] / max(q[4], 60); if (r > 0) ambHub.set(c, r); }
+        }
       }
       ambPkM = ambM.parkPerM ? ambM.parkPerM(h, wkEnd, new Date(Date.now() + 9 * 36e5).getUTCMonth(), wKey === NK[26]) : 0; // park path visitors (estimated)
       const isRain = wKey === NK[26], rain = isRain ? .7 : 1, mul = min(2.5, max(1, pl?.mul?.(px, pz, h, wkEnd) || 1));
@@ -1962,7 +1979,7 @@ export function createNpcManager(
     nets: [], yd: ambYd, px: 0, pz: 0, oldShare: .17, netsChanged: false, hurry: 1, oth: ambOth, nOth: 0, avoid: null, car: null,
     ok: c => !!hRd(c.tx, c.tz),
     // people per metre on a chain: the chunk's people per unit weight x the chain's weight per metre (v x class)
-    density: c => { const d = (ambRho.get(c.tx + ',' + c.tz) || 0) * (c.v || .5) * ambM.classWeight(c.c); return c.yd && c.zn === 'park' && ambPkM ? max(d, ambPkM) : d; },
+    density: c => { const d = ((ambRho.get(c.tx + ',' + c.tz) || 0) + (ambHub.get(c) || 0)) * (c.v || .5) * ambM.classWeight(c.c); return c.yd && c.zn === 'park' && ambPkM ? max(d, ambPkM) : d; },
     flow: c => ambFlow.get(c.tx + ',' + c.tz) || null,
     capF: c => ambCapF.get(c.tx + ',' + c.tz) ?? 1,
     // which side of the chain is the kerb: +1 for the +lat side (-tz, tx), else -1
@@ -2221,7 +2238,7 @@ export function createNpcManager(
     // [BLDG-B] regional metro entrances: people come up the stairs and go down (npc/regional-crowd.js createMetroFlow)
     if (regMet && (lastRc || regMet.pool || regMet.walking || regMet.homing)) regMet.frame(dt, simT, lastRc ? scene.userData.mx : [], lastRc ? crowd : [], { unseen: ridersUnseen, px, pz, h, wkEnd: isWeekend() });
     // 서울 지하철 출입구도 같은 흐름(regional-crowd.js SEOUL_METRO_K, 출구 자리는 app-ext/subway.js scene.userData.mxSeoul): 지방이 아닐 때만
-    if (!lastRc && !metS && !metP && scene.userData.mxSeoul) metP = import('./regional-crowd.js').then(m => { if (!disposed) { metS = m.createMetroFlow({ k: m.SEOUL_METRO_K, late: m.SEOUL_METRO_LATE, pulse: 1 }); metS.env = rcEnv; } }, () => {});
+    if (!lastRc && !metS && !metP && scene.userData.mxSeoul) metP = import('./regional-crowd.js').then(m => { if (!disposed) { metS = m.createMetroFlow({ k: m.SEOUL_METRO_K, late: m.SEOUL_METRO_LATE, pulse: 1 }); metS.env = rcEnv; ambMx = m; } }, () => {});
     if (metS && !lastRc && Math.abs(simT - mxST) > 2) { mxST = simT; mxSN = (scene.userData.mxSeoul?.() || []).filter(m => Math.abs(m.mx - px) < 200 && Math.abs(m.mz - pz) < 200); } /* 2초마다 200 m 안 출구만(전체 1,800곳) */
     if (metS && (!lastRc || metS.pool || metS.walking || metS.homing)) metS.frame(dt, simT, !lastRc ? mxSN : [], !lastRc ? crowd : [], { unseen: ridersUnseen, px, pz, h, wkEnd: isWeekend() });
     // 서울 시내버스도 정류장에서 타고 내림(같은 createBusRiders, 서울 버스는 8~14초 정차): 지방이 아닐 때만
