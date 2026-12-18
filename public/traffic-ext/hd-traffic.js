@@ -183,24 +183,38 @@ function laneTable(e, list) {
   // surveyed centre nearest to its mean offset. Counting from the left in
   // each bin renumbered the lanes wherever a turn pocket opened on the
   // left, so cars slid a whole lane sideways without looking.
-  for (let k = 0; k < bins.length; k++) {
+  // The surveyed links step by 0.1 to 0.5 m between bins. Fill the gaps,
+  // smooth over 25 m and read between bin centres, or every car follows
+  // the steps with a little sideways twitch (traffic-natural slip).
+  const K = bins.length, P = Array.from({length:n}, () => new Float32Array(K).fill(NaN));
+  for (let k = 0; k < K; k++) {
     const b = bins[k];
     if (!b) continue;
-    const out = new Float32Array(n);
     for (let i = 0; i < n; i++) {
       let best = b[0];
       for (let j = 1; j < b.length; j++) if (abs(b[j]-ref[i]) < abs(best-ref[i])) best = b[j];
-      out[i] = best;
+      P[i][k] = best;
     }
-    bins[k] = out;
+  }
+  const W = [1,2,3,2,1];
+  for (const row of P) {
+    let last = -1;
+    for (let k = 0; k < K; k++) if (row[k] === row[k]) {
+      if (last < 0) row.fill(row[k], 0, k);
+      else for (let j = last+1; j < k; j++) row[j] = row[last] + (row[k]-row[last])*(j-last)/(k-last);
+      last = k;
+    }
+    row.fill(row[last], last+1);
+    const src = row.slice();
+    for (let k = 0; k < K; k++) {
+      let sum = 0, wt = 0;
+      for (let d = -2; d <= 2; d++) if (k+d >= 0 && k+d < K) { sum += src[k+d]*W[d+2]; wt += W[d+2]; }
+      row[k] = sum/wt;
+    }
   }
   return { n, at(s, lane) {
-    const k = floor(s/BIN);
-    for (const d of [0,-1,1,-2,2,-3,3]) {
-      const b = bins[k+d];
-      if (b) return b[min(lane, n-1)];
-    }
-    return null;
+    const row = P[min(lane, n-1)], f = max(0, min(K-1, s/BIN-.5)), k = floor(f), t = f-k;
+    return k+1 < K ? row[k] + (row[k+1]-row[k])*t : row[k];
   } };
 }
 

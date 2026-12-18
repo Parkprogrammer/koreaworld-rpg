@@ -216,8 +216,8 @@ try {
     });
     const [a,b] = pair, passed = new Set();
     let step = 0, gap = Infinity;
-    // 12초에서 16초로 늘림: 트럭과 청소차 발진 가속도 1.3 m/s²(추정)로 둘째 차가 출구 20 m에 닿는 데 14초쯤 걸린다.
-    for(let k=0;k<480 && passed.size<2;k++) {
+    // 20초: 트럭과 청소차 발진 가속도 1.3 m/s²(추정)에 급각 우회전 곡선 속도 시속 14 km(곡률로 잰 상한)로 둘째 차가 출구 20 m에 닿는 데 18초쯤 걸린다.
+    for(let k=0;k<600 && passed.size<2;k++) {
       const prev = pair.map(q=>[q.motion[4],q.motion[6]]);
       traffic.update(1/30,st.pos,null);
       for(const [i,q] of pair.entries()) {
@@ -664,7 +664,8 @@ try {
       face(bus); face(taxi);
       let gap=Infinity,off=0,jump=0,yaw=0;
       const m=bus.motion;
-      for (let k=0;k<150;k++) {
+      // 5.5초: 갈림 곡선은 곡률로 잰 속도(횡가속 3.5 m/s²)까지 줄여 돈다.
+      for (let k=0;k<165;k++) {
         const x=m[4], z=m[6], angle=m[9];
         traffic.setSimTime(67+k/30);
         traffic.update(1/30,st.pos,null);
@@ -779,7 +780,8 @@ try {
         [51.939,14.7,0,0,3050.791,51.599,9442.797,.346,.938]);
       face(bus); face(suv);
       let gap=Infinity,off=0,yaw=0,step=0;
-      for (let k=0;k<120;k++) {
+      // 6초: 버스는 꺾이는 곡선(곡률로 잰 상한 시속 14 km)을 시속 41 km에서 줄여 돈다.
+      for (let k=0;k<180;k++) {
         const m=bus.motion,x=m[4],z=m[6],angle=m[9];
         traffic.setSimTime(180+(416+k)/30);
         traffic.update(1/30,st.pos,null);
@@ -789,7 +791,7 @@ try {
         step=Math.max(step,Math.hypot(x-m[4],z-m[6]));
         yaw=Math.max(yaw,Math.abs(Math.atan2(Math.sin(m[9]-angle),Math.cos(m[9]-angle))));
       }
-      console.log('Umyeon bus swing',{gap,off,yaw,step});
+      console.log('Umyeon bus swing',{gap,off,yaw,step,bus:[bus.edge===bend,bus.motion[0],bus.motion[1]],suv:[suv.edge===through,suv.motion[0]]});
       assert.ok(bus.active && bus.edge===bend && bus.motion[0]>16);
       assert.ok(suv.active && suv.edge===through && suv.motion[0]>16);
       assert.ok(gap>=0 && off===0 && step<.7 && yaw<.09);
