@@ -109,6 +109,7 @@ for (const mode of ['complete','interrupted','expired','other']) {
     npc: { uuid: p.npc.uuid + ':c', displayName: '김2', sim: { ...q.npc.sim } } };
   sim.tick([p, q, c], .6);
   assert.ok(c.st && c.st.peer === p, 'the passer-by joins');
+  assert.ok(sim.so.say.some(s => s.a === c && J.lines.fam.d.includes(s.s)), 'and adds a line');
   const d = (u, v) => Math.hypot(u.x - v.x, u.z - v.z);
   assert.ok(Math.abs(d(c.st, p) - 1.1) < .25 && Math.abs(d(c.st, q) - 1.1) < .25 && c.st.z > 0, 'a triangle on the near side');
   const mx = (p.x + q.x + c.st.x) / 3, mz = (p.z + q.z + c.st.z) / 3;

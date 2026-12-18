@@ -582,6 +582,9 @@ export function create(capBuf, o = {}) {
         c.st = m.sc = { x, z, yaw: Math.atan2(cx - x, cz - z), s: 1, peer: a };
         m.sa.yaw = Math.atan2(cx - a.x, cz - a.z); m.sb.yaw = Math.atan2(cx - b.x, cz - b.z);
         m.until += 2.5; a.wt += 2.5; b.wt += 2.5; c.wt = m.until - so.t + .25; c._mt = so.t; m.c = c; so.n[k]++;
+        // 끼어든 사람도 한마디 거든다 (그 관계의 맞장구 대사 하나)
+        const Lk = J.lines[k], h = mix(c.hs0 | 0, Math.floor(so.t));
+        if (Lk?.d?.length) so.say.push({ a: c, s: Lk.d[h % Lk.d.length].replace('{n}', a.npc.displayName.slice(1)).replace('{g}', c.npc.districtShort || '동네'), t0: so.t + 1.4, meeting: m });
         break;
       }
     }
