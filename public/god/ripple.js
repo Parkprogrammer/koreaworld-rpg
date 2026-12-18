@@ -240,8 +240,21 @@ export function sky(force = false) {
 }
 
 /** 큰 지도(M) 위 빛: X, Z는 지도 좌표 변환, bg는 2D 문맥 */
+// 구마다 한 점(그 구 거리 시민 집의 평균, 근사): 빛이 닿은 구는 금빛 별, 아직인 구는 옅은 고리
+let GC = null;
+export function guCentres(cs) {
+  const m = new Map();
+  for (const c of cs || []) { const g = c.districtShort, h = c.anchors?.home; if (!g || !h || !Number.isFinite(+h.lat)) continue; const a = m.get(g) || [0, 0, 0]; a[0] += +h.lat; a[1] += +h.lon; a[2]++; m.set(g, a); }
+  return [...m].map(([g, a]) => ({ g, lat: a[0] / a[2], lon: a[1] / a[2] }));
+}
 export function drawMap(bg, X, Z) {
-  const Ls = lights(); if (!Ls.big.length && !Ls.small.length) return;
+  const Ls = lights(), gl = god().s.gl || {}; if (!Ls.big.length && !Ls.small.length && !Object.keys(gl).length) return;
+  const cs = G()?.npc?.citizens; if (!GC && cs?.length) GC = guCentres(cs);
+  if (GC) { const cw0 = bg.canvas.getBoundingClientRect?.().width || 700, k0 = Math.max(1, bg.canvas.width / cw0); bg.save();
+    for (const c of GC) { const q = xz(c.lat, c.lon); if (!q) continue; const x = X(q[0]), y = Z(q[1]) - 16 * k0;
+      if (gl[c.g]) { bg.font = `800 ${24 * k0}px system-ui,sans-serif`; bg.textAlign = 'center'; bg.lineWidth = 4 * k0; bg.strokeStyle = '#1c1530'; bg.strokeText('✦', x, y); bg.fillStyle = '#fde047'; bg.fillText('✦', x, y); }
+      else { bg.fillStyle = '#ffffffb0'; bg.strokeStyle = '#334155cc'; bg.lineWidth = 2 * k0; bg.setLineDash([3 * k0, 2.5 * k0]); bg.beginPath(); bg.arc(x, y - 7 * k0, 7 * k0, 0, 7); bg.fill(); bg.stroke(); bg.setLineDash([]); } }
+    bg.restore(); }
   const P = (lat, lon) => { const q = xz(lat, lon); return q && [X(q[0]), Z(q[1])]; };
   // 지도의 장소 점(주황)과 섞이지 않게: 넓은 금빛 번짐 위에 흰 테두리 별점, 선은 굵고 밝게
   const cw = bg.canvas.getBoundingClientRect?.().width || 700, k = Math.max(1, bg.canvas.width / cw); // 큰 지도 캔버스는 화면에 줄여 보인다: 보이는 크기 기준으로 키운다
