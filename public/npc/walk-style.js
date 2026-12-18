@@ -172,7 +172,7 @@ export const ROWS = 20; // 스타일 x 아키타입마다 걷기 16장면 + 서 
 const CW = BAKED.length * 3;
 const CARRY = new Set(['kr-office-m', 'kr-office-f', 'kr-youth-f', 'kr-senior-f']);
 // 3x4 행 우선 아핀 행렬
-const mul = (A, B) => { const o = new Float64Array(12); for (let r = 0; r < 3; r++) { for (let k = 0; k < 4; k++) o[r * 4 + k] = A[r * 4] * B[k] + A[r * 4 + 1] * B[4 + k] + A[r * 4 + 2] * B[8 + k]; o[r * 4 + 3] += A[r * 4 + 3]; } return o; };
+const mul = (A, B, o = new Float64Array(12)) => { for (let r = 0; r < 3; r++) { for (let k = 0; k < 4; k++) o[r * 4 + k] = A[r * 4] * B[k] + A[r * 4 + 1] * B[4 + k] + A[r * 4 + 2] * B[8 + k]; o[r * 4 + 3] += A[r * 4 + 3]; } return o; };
 function inv(A) {
   const [a, b, c, , d, e, f, , g, h, i] = A, det = a * (e * i - f * h) - b * (d * i - f * g) + c * (d * h - e * g), q = 1 / det;
   const R = [(e * i - f * h) * q, (c * h - b * i) * q, (b * f - c * e) * q, (f * g - d * i) * q, (a * i - c * g) * q, (c * d - a * f) * q, (d * h - e * g) * q, (b * g - a * h) * q, (a * e - b * d) * q];
@@ -180,7 +180,10 @@ function inv(A) {
   for (let r = 0; r < 3; r++) { o[r * 4] = R[r * 3]; o[r * 4 + 1] = R[r * 3 + 1]; o[r * 4 + 2] = R[r * 3 + 2]; o[r * 4 + 3] = -(R[r * 3] * t[0] + R[r * 3 + 1] * t[1] + R[r * 3 + 2] * t[2]); }
   return o;
 }
-const lerp = (A, B, t) => A.map((v, i) => v + (B[i] - v) * t);
+// 같은 자리에 반복해서 혼합해도 원본 포즈와 캐시 행렬은 건드리지 않는다.
+function blendMatrix(out, A, B, t) {
+  for (let i = 0; i < 12; i++) out[i] = A[i] + (B[i] - A[i]) * t;
+}
 const xf = (M, p) => [0, 1, 2].map(r => M[r * 4] * p[0] + M[r * 4 + 1] * p[1] + M[r * 4 + 2] * p[2] + M[r * 4 + 3]);
 const sub = (a, b) => a.map((v, i) => v - b[i]), add = (a, b) => a.map((v, i) => v + b[i]), scl = (a, k) => a.map(v => v * k);
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], len = a => Math.sqrt(dot(a, a)), nrm = a => scl(a, 1 / (len(a) || 1));
@@ -256,16 +259,19 @@ export function bakeArmStyles(bones, texWidth, ids, joints, { out, styles, arche
   const rigs = cache.rigs ||= ids.map((_, ar) => rig(M, ar, joints, texWidth)), relC = cache.rel ||= new Map();
   const rel = (row, j) => { const k = row * 32 + j; let v = relC.get(k); if (!v) relC.set(k, v = mul(inv(M(row, PARENT[j])), M(row, j))); return v; };
   const relP = (k, Pp, Cp) => { let v = relC.get(k); if (!v) relC.set(k, v = mul(inv(Pp), Cp)); return v; };
+  // 팔과 다리의 중간 결과만 번갈아 쓴다. 출력 행은 out.set이 복사한다.
+  const Q = new Float64Array(12), first = new Float64Array(12), second = new Float64Array(12);
   for (const s of styles || STYLES.keys()) for (const ar of arches || ids.keys()) {
     const [, swL0, swR0, rn, [pwL, pwR], , stride, , poseName, nod] = STYLES[s], base = ar * 48, yi = base + 16;
     const R = rigs?.[ar], carry = CARRY.has(ids[ar]);
+    const headPose = R && nod ? { 5: around(M(yi, 5), pitch(nod), xf(M(yi, 4), R.J[5])) } : null;
+    const call = poseName === 'call', pose = R?.pose[poseName];
+    let chains;
     for (let c = 0; c < ROWS; c++) {
       // 0~15 걷기, 16~19 서 있기(Idle): 서 있을 때는 흔들기와 보폭 없이 자세(주머니, 뒷짐, 휴대폰)와 고개만 입힌다
       const row = (s * NA + ar) * ROWS + c, still = c >= 16;
       // 사슬: [첫 뼈의 부모, 뼈들, 흔들기, 달리기 섞기, 자세 무게, 자세 행렬 맵]
-      const headPose = R && nod ? { 5: around(M(yi, 5), pitch(nod), xf(M(yi, 4), R.J[5])) } : null;
-      const call = poseName === 'call', pose = R?.pose[poseName];
-      const chains = [
+      if (c === 0 || c === 16) chains = [
         [4, [5], 0, 0, nod ? 1 : 0, headPose, false, false, 'n' + nod],
         [6, [7, 8, 9], still ? 1 : swL0, still ? 0 : rn, pwL, call ? null : pose, false, call, poseName],
         [10, [11, 12, 13], still ? 1 : swR0 * (carry ? .6 : 1), still ? 0 : rn, carry || ids[ar] === 'kr-senior-m' ? 0 : pwR, pose, ids[ar] === 'kr-senior-m', false, poseName],
@@ -273,22 +279,23 @@ export function bakeArmStyles(bones, texWidth, ids, joints, { out, styles, arche
         [0, [17, 18, 19], still ? 1 : stride, 0, 0, null, false],
       ];
       for (const [pb, list, sw, rn2, pw, P, keep, callRow, pk] of chains) {
-        let X = M(base + c, pb), Pp = callRow ? M(base + 20, pb) : M(yi, pb);
         const styled = !keep && (sw !== 1 || rn2 || pw) && (pb !== 4 || headPose);
+        const needsPose = styled && pw && !callRow;
+        let X = styled && M(base + c, pb), Pp = needsPose && M(yi, pb);
         for (const j of list) {
-          const Cw = M(base + c, j), Cp = callRow ? null : P?.[j] || M(yi, j);
+          const Cp = needsPose && (P?.[j] || M(yi, j));
           if (styled) {
             // 부모 기준 상대 행렬은 스타일과 무관하니 한 번만 계산해 둔다
             const W = rel(base + c, j), I = rel(yi, j);
-            let Q = rn2 ? lerp(W, rel(base + 32 + c, j), rn2) : W;
-            Q = lerp(I, Q, sw);
-            if (pw) Q = lerp(Q, callRow ? rel(base + 20, j) : relP(pk + ar + '|' + j, Pp, Cp), pw);
+            if (rn2) blendMatrix(Q, W, rel(base + 32 + c, j), rn2);
+            blendMatrix(Q, I, rn2 ? Q : W, sw);
+            if (pw) blendMatrix(Q, Q, callRow ? rel(base + 20, j) : relP(pk + ar + '|' + j, Pp, Cp), pw);
             for (let k = 0; k < 3; k++) { const l = Math.hypot(Q[k], Q[4 + k], Q[8 + k]), lw = Math.hypot(W[k], W[4 + k], W[8 + k]); for (let r = 0; r < 3; r++) Q[r * 4 + k] *= lw / l; }
             const jv = R.J[j];
             for (let r = 0; r < 3; r++) Q[r * 4 + 3] = jv[r] - (Q[r * 4] * jv[0] + Q[r * 4 + 1] * jv[1] + Q[r * 4 + 2] * jv[2]);
-            X = mul(X, Q);
+            X = mul(X, Q, X === first ? second : first);
             out.set(X, (row * CW + BAKED.indexOf(j) * 3) * 4);
-          } else out.set(Cw, (row * CW + BAKED.indexOf(j) * 3) * 4);
+          } else out.set(M(base + c, j), (row * CW + BAKED.indexOf(j) * 3) * 4);
           Pp = Cp;
         }
       }

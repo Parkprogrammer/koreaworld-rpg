@@ -93,6 +93,13 @@ def main():
     for site in HERITAGE:
         place = {k: v for k, v in site.items() if k not in ('exclude', 'ways', 'trim')}
         sites.append(dict(place, estimated=True))
+    # Local paths for anonymous walkers. Never part of the public directory or traffic graph.
+    walks = json.loads(Path(__file__).with_name('promenades.json').read_text())
+    for p in sites:
+        if p['key'] in walks:
+            p['walks'] = walks.pop(p['key'])
+    if walks:
+        raise ValueError('Unknown pedestrian site: ' + ', '.join(walks))
     cities = [[t['name'], t.get('name:en', ''), lat, lon]
               for lat, lon, tags in db.execute("""SELECT lat,lon,tags FROM features WHERE kind='point'
                         AND json_extract(tags,'$.place')='city' ORDER BY id""")

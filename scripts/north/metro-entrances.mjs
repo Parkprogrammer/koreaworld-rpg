@@ -382,7 +382,10 @@ function yonggwangStair(m,depth,poster) {
 }
 export function yonggwangMetro(m) {
   const u=.75,w=2.28,t=.06,slab=(x,z,dx,dz)=>paving(m,x,z,dx,dz,-4.48,t,0xa6a39b,2.22);
-  for(const k of sides)slab(u+k*11.85,-2.15,19.14,61.3);
+  slab(u+11.85,-2.15,19.14,61.3);
+  // Leave room for the neighbouring corner building on the west.
+  slab(u-11.85,-20.4,19.14,24.8);
+  slab(-6.015,10.25,8.97,36.5);
   slab(u,21.9,2*w,13.2);
   slab(u,-25.25,2*w,15.1);
   slab(u,-3.85,2*w,12.5);
