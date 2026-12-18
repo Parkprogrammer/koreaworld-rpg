@@ -649,7 +649,9 @@ export function createAmbientSim(N, rand = Math.random, TN = 0) {
       // from where the follower is to beside the leader's end point, in the leader's time (a turn is walked round, not jumped)
       const du = max(.05, tEnd[L] - tt0[L]), ex = tAx[L] + tVx[L] * du + nx0 * o, ez = tAz[L] + tVz[L] * du + nz0 * o, ey = tAy[L] + tVy[L] * du;
       if (fresh) { tAx[b] = tAx[L] + nx0 * o; tAz[b] = tAz[L] + nz0 * o; tAy[b] = tAy[L]; } else { tAx[b] = tx[b]; tAy[b] = ty[b]; tAz[b] = tz[b]; }
-      tVx[b] = (ex - tAx[b]) / du; tVy[b] = (ey - tAy[b]) / du; tVz[b] = (ez - tAz[b]) / du;
+      // the leader stopped: step level at walking pace, then stand (the place holds at tEnd)
+      const fd = tVx[L] === 0 && tVz[L] === 0 ? min(du, max(.05, hypot(ex - tAx[b], ez - tAz[b]) / 1.2)) : du;
+      tVx[b] = (ex - tAx[b]) / fd; tVy[b] = (ey - tAy[b]) / fd; tVz[b] = (ez - tAz[b]) / fd; tEnd[b] = tt0[b] + fd;
       return;
     }
     const s0 = tsB[b], g = tg[b] = at(c, min(c.l, max(0, s0 + dir * 1e-3)), tg[b]);
@@ -775,9 +777,17 @@ export function createAmbientSim(N, rand = Math.random, TN = 0) {
       if (L >= 0) { if (!tc[L]) { tFree(b); continue; } if (tpid[b] !== tpid[L]) { if (clk < tEnd[b]) tCut(b, E); else tEndAt(b, E); tPiece(b, E, false); } }
       else if (clk >= tEnd[b]) {
         tEndAt(b, E);
-        const c = tc[b];
-        if ((td[b] > 0 ? tsB[b] >= c.l - 1e-3 : tsB[b] <= 1e-3) && !tNext(b, E)) { tFree(b); continue; }
-        tPiece(b, E, false);
+        const c = tc[b], moving = tVx[b] !== 0 || tVz[b] !== 0, atEnd = td[b] > 0 ? tsB[b] >= c.l - 1e-3 : tsB[b] <= 1e-3;
+        // a stop now and then (a shop window, a phone, waiting for someone), as the full walkers do: about one a minute of
+        // walking on a busy street, 3 to 12 s (AMB.stopRate, estimated); a companion comes level and waits too
+        const busy = c.zn === 'commercial' || c.zn === 'subway' || c.v >= .75;
+        if (moving && !atEnd && rand() < (tEnd[b] - tt0[b]) * (busy ? AMB.stopRate : AMB.stopRate * .4) * (E.stopMul || 1)) {
+          tAx[b] = tx[b]; tAy[b] = ty[b]; tAz[b] = tz[b]; tVx[b] = tVy[b] = tVz[b] = 0; tt0[b] = clk; tEnd[b] = clk + (3 + rand() * 9) * (E.stopMul > 1 ? 1.6 : 1); tpid[b] = ++tPid;
+          stats.tailStops = (stats.tailStops || 0) + 1;
+        } else {
+          if (atEnd && !tNext(b, E)) { tFree(b); continue; }
+          tPiece(b, E, false);
+        }
       }
       if (tfade[b] < 1 || tfd[b] < 0) tfade[b] = min(1, tfade[b] + tfd[b] * dt / (tfd[b] > 0 ? 1.4 : .9));
       if (L >= 0) continue;
@@ -1162,7 +1172,7 @@ export function createAmbientCrowd(o) {
       const ic = M.m.instanceColor, lc = L._cl && L._ch === L.c ? L._cl : (col.setHex(L.c), L._ch = L.c, L._cl = [col.r, col.g, col.b]);
       if (ic) { ic.array[k * 3] = lc[0]; ic.array[k * 3 + 1] = lc[1]; ic.array[k * 3 + 2] = lc[2]; } else M.m.setColorAt(k, col.setRGB(lc[0], lc[1], lc[2]));
       const ph = E0.phase(T.tph[b], hypot(T.tVx[b], T.tVz[b]) * te, T.tarch[b]), sd = T.tseed[b];
-      M.an.array[k * 3] = ph - floor(ph); M.an.array[k * 3 + 1] = 1 + .38 * styPose(0, tsty[b], tsty[b], 0); M.an.array[k * 3 + 2] = T.tarch[b] + .19 + .19 * .2;
+      M.an.array[k * 3] = ph - floor(ph); M.an.array[k * 3 + 1] = ((Vx[b] !== 0 || Vz[b] !== 0) && tk < Te[b] ? 1 : 0) + .38 * styPose(0, tsty[b], tsty[b], 0); M.an.array[k * 3 + 2] = T.tarch[b] + .19 + .19 * .2;
       M.am.array[k] = T.tfade[b];
       if (M.la && L.lk) { const la = M.la.array, lk = L.lk, q3 = k * 3; la[q3] = lk[0]; la[q3 + 1] = lk[1]; la[q3 + 2] = lk[2]; } // (set() of a 3 item array costs more)
       const late = umbAge < 2 + ((sd >>> 17) % 64) * .9, holder = share > 0 && (umbOn ? !late : late) && (sd >>> 5) % 100 < share * 100;
