@@ -178,7 +178,7 @@ try {
       // 급각 분기에서 정차한 세단을 맞은편 SUV가 관통했다. 도로 번호와
       // 신호 주기에 의존하지 않고, 연석 로딩 전에도 두 안쪽 차로를 검사한다.
       const X = traffic.apm.X, suv = FleetSpecs.suv_mid;
-      const entry = G.edges.find(e => e.pts[0] === 5028 && e.pts[1] === 9065 && e.pts.at(-2) === 4956 && e.pts.at(-1) === 9090);
+      const entry = G.edges.find(e => e.pts[0] === 5028 && e.pts[1] === 9065 && e.pts.at(-2) === 4957 && e.pts.at(-1) === 9090);
       const exit = G.edges.find(e => e.u === entry?.v && e.pts[2] === 4977 && e.pts[3] === 9091);
       assert.ok(entry?.ow && exit?.sep, '강남역 일방 진입로와 분리 진출로');
       const inner = (edge, s, car) => {
@@ -195,7 +195,7 @@ try {
     if (name === '광화문') {
       // 실제 지도에서 연결로를 건너뛰면 맞은편 정지 차량과 겹쳐 움직이지 못했다.
       const edge = (x, z, nx, nz) => G.edges.find(e => e.pts[0] === x && e.pts[1] === z && e.pts[2] === nx && e.pts[3] === nz);
-      const entry = edge(-74, -977, -83, -972), link = edge(-83, -972, -82, -961), exit = edge(-82, -961, -82, -951);
+      const entry = edge(-73, -974, -83, -972), link = edge(-83, -972, -82, -961), exit = edge(-82, -961, -81, -936);
       assert.ok(entry && link && exit, '광화문 분리도로 교차로');
       const next = e => traffic.apm.nbrs(e).map(([c]) => c);
       assert.ok(next(entry).includes(link) && next(link).includes(exit), '광화문 남행 연결로 보존');

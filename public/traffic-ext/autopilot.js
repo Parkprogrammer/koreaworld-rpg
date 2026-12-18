@@ -891,7 +891,8 @@ export function createAutopilot(X) {
         };
         let done = false; AP.sp = 0;
         for (let dl = 1; dl < nL && !done; dl++) for (const l of [AP.lane + dl, AP.lane - dl]) {
-          if (l < 0 || l >= nL || !clear(LO(e, l, wid(), sb))) continue;
+          // a lane clamped onto the same centre as ours (narrowing road) is no way round (종로 229: drove into the pier, pushed onto the median)
+          if (l < 0 || l >= nL || abs(LO(e, l, wid(), sb) - LO(e, AP.lane, wid(), sb)) < wid() * 0.5 || !clear(LO(e, l, wid(), sb))) continue;
           const l1 = AP.lane + sign(l - AP.lane); AP.sp = 1;
           if (mobil(LO(e, l1, wid(), AP.s) - AP.lat, c.pos.x, c.pos.z, fx, fz, spd, sp, lim(e), true)) { AP.ov = { l, s: sb, st: 1 }; AP.lane = l1; }
           done = true; break;
@@ -976,7 +977,10 @@ export function createAutopilot(X) {
       AP.jT = 0;
       let bo = null, bd = 64;
       X.obs(c.pos.x, c.pos.z, 8, o => { if (o.kind !== 0) return; const d = (o.x - c.pos.x) ** 2 + (o.z - c.pos.z) ** 2; if (d < bd) { bd = d; bo = o; } });
-      if (bo && !AP.nud) AP.nud = [(proj(e, bo.x, bo.z)[1] > AP.lat ? -1 : 1) * 1.2, AP.s + 15];
+      // only toward a side where the body stays on the drawn road (종로 229: nudged 1.2 m at a time onto the median, 3.9 m off lane 0)
+      const nd = bo && !AP.nud ? (proj(e, bo.x, bo.z)[1] > AP.lat ? -1 : 1) * 1.2 : 0, hw = wid() * 0.5;
+      const onRoad = nd && [0, 4, 8].every(d => { pt(e, min(e.L, AP.s + d), LO(e, AP.lane, wid(), AP.s) + nd); const x = o6[0], z = o6[1], nx = -o6[3], nz = o6[2]; return X.road(x + nx * hw, z + nz * hw) && X.road(x - nx * hw, z - nz * hw); });
+      if (onRoad) AP.nud = [nd, AP.s + 15];
       else AP.rv = { x: c.pos.x, z: c.pos.z, t: 0 };
     }
     if (AP.sb < 7.5 && vv < 0.3 && (AP.nud || AP.ov?.st)) { if ((AP.sbT = (AP.sbT || 0) + dt) > 1.5) { AP.sbT = 0; AP.rv = { x: c.pos.x, z: c.pos.z, t: 0 }; } } else AP.sbT = 0;

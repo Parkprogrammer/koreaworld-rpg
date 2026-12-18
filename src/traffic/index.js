@@ -613,9 +613,9 @@ function sampleEdgeAt(e, motion, out) {
     if (j >= 0 && j + 1 < C.length) {
       // Adjacent arc segments can differ by a factor of twenty.
       const i = 2 * j, len = C[j + 1] - C[j] || 1;
-      // Blend only within 10 m of the vertex: over half of a long segment the normal (and the body) turned far off the
+      // Blend only within 15 m of the vertex: over half of a long segment the normal (and the body) turned far off the
       // segment the car actually follows, a 15 deg crab on a 62 m piece with the lane 5 m off the line (Yeouido 13733).
-      const f = e.ring ? Mabs(t - .5) * 2 * seg / (seg + len) : Mmax(0, .5 - (t < .5 ? t : 1 - t) * seg / (2 * Mmin(10, seg * .5, len * .5))), r = f / len;
+      const f = e.ring ? Mabs(t - .5) * 2 * seg / (seg + len) : Mmax(0, .5 - (t < .5 ? t : 1 - t) * seg / (2 * Mmin(15, seg * .5, len * .5))), r = f / len;
       const x = out[2] * (1-f) + (P[i+2] - P[i]) * r, z = out[3] * (1-f) + (P[i+3] - P[i+1]) * r;
       const l = Mhypot(x, z) || 1;
       out[2] = x / l; out[3] = z / l;
@@ -2768,9 +2768,7 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
       // even when their bodies are still between the two lane centres.
       if (!o.kind && q.edge === e && q.lane === lane && (jamK || q.shiftE === e) &&
           Mabs(m[0] - q.motion[0]) < (ag.len + q.len) * .5 + 2.5) return false;
-      // 거리 여유에 속도 차 1.2초를 더한다: 뒤에서 빨리 오는 차 앞, 앞의 느린 차 바로 뒤로는 끼어들지 않는다 (급제동 유발)
-      const al = dx * tx + dz * tz, vd = (o.kind === 3 ? Mabs(st.car.speed) : q.motion[1]) - m[1];
-      if (Mabs(al) < (ag.len + q.len) * 0.5 + 2.5 + Mmax(0, al < 0 ? vd : -vd) * 1.2 && Mabs(dz * tx - dx * tz - t) < (ag.wid + q.wid) * 0.5 + 0.2) return false;
+      if (Mabs(dx * tx + dz * tz) < (ag.len + q.len) * 0.5 + 2.5 && Mabs(dz * tx - dx * tz - t) < (ag.wid + q.wid) * 0.5 + 0.2) return false;
     }
     return true;
   }
