@@ -835,6 +835,17 @@ export function createMotion(THREE, opt = {}) {
 
   // 뒷짐(두 손을 허리 뒤에서 포갬)과 통화(왼손을 귀에): 손목 목표점으로 팔을 푼다. 팔꿈치는 뒤, 바깥쪽.
   // 추운 날 서서 입김으로 손 녹이기: 모은 두 손을 입 앞 4~6 cm로 올리고, 오가며 살짝 비빈다
+  // 말하며 손짓: 한 손을 허리 앞 25 cm, 옆으로 15 cm에 들고 말 마디(b)마다 손목을 들었다 내린다. 가방이 있으면 왼손
+  function talkHand(ins, w, S, b) {
+    const [aL, aR, fL, fR, uL, uR, , , , , , , wL, wR] = ins.pb, i = ins.item ? 0 : 1;
+    if (!aL || !aR || !fL || !fR || !wL || !wR || !uL || !uR) return;
+    const size = ins.w.scale.y, arm = (ins.wsArm ||= [armPose(), armPose()])[i], [u, l, wr] = i ? [aR, fR, wR] : [aL, fL, wL];
+    u.getWorldPosition(arm.start); wr.getWorldQuaternion(arm.hand);
+    (i ? uR : uL).getWorldPosition(_tg).addScaledVector(_Up, (.16 + .07 * b) * size).addScaledVector(_Fw, (.26 + .03 * b) * size).addScaledVector(_Rt, S[i] * (.06 + .03 * b) * size);
+    arm.raise = 0;
+    reach(u, l, wr, arm, _tg, w, S[i] * .25);
+    if (ins.pq?.[12 + i]) wr.quaternion.slerp(ins.pq[12 + i], w * .8);
+  }
   function warmHands(ins, w, S) {
     const [aL, aR, fL, fR, , , , , , hd, , , wL, wR] = ins.pb;
     if (!aL || !aR || !fL || !fR || !wL || !wR || !hd || w < .01) return;
@@ -843,7 +854,7 @@ export function createMotion(THREE, opt = {}) {
       if (i && ins.item) continue;
       const arm = (ins.wsArm ||= [armPose(), armPose()])[i], [u, l, wr] = i ? [aR, fR, wR] : [aL, fL, wL];
       u.getWorldPosition(arm.start); wr.getWorldQuaternion(arm.hand);
-      _tg.copy(mouth).addScaledVector(_Rt, S[i] * .035 * size).addScaledVector(_Up, -.13 * size + (i ? rub : -rub)).addScaledVector(_Fw, .06 * size);
+      _tg.copy(mouth).addScaledVector(_Rt, S[i] * .022 * size).addScaledVector(_Up, -.12 * size + (i ? rub : -rub)).addScaledVector(_Fw, .01 * size);
       arm.raise = 0;
       reach(u, l, wr, arm, _tg, w, S[i] * .12);
       if (ins.pq?.[12 + i]) wr.quaternion.slerp(ins.pq[12 + i], w); // 손목을 펴서 손가락이 위를 향하게 (아래팔과 한 줄)
@@ -956,6 +967,11 @@ export function createMotion(THREE, opt = {}) {
       // 서 있을 때도 뒷짐, 주머니, 통화 자세는 유지한다 (버릇 동작을 하는 동안은 비켜 준다)
       const still = wsK === STY.behind || wsK === STY.pocket || wsK === STY.call ? (1 - mo.moveW) * (ins.wsSt ?? 1) : 0;
       wsW = wsK && !seated && !citizen.knock ? (mo.moveW * (1 - mo.runW) + still) * (ins.wsFade ?? 1) : 0;
+      if (ins.tkW > .01) {
+        const t = ins.tkT, E = citizen.b5?.[2] || 0, amp = Mn(1.5, Mx(.5, 1 + .3 * E)), phrase = sm(((t * .55 + (citizen.hs0 % 7) / 7) % 1) * 5) * sm((1 - (t * .55 + (citizen.hs0 % 7) / 7) % 1) * 2.5);
+        ins.tkB = Ms(t * 2 * PI * 1.7) ** 2 * phrase * amp; // 손은 talkHand IK
+        addP(ins.tkW, { hd: [-.04 * ins.tkB, 0, 0] });
+      }
       let wsP = wsW > .01 && nearPose(wsK, citizen.p || 0);
       if (wsP?.a && wsK === STY.pocket) wsP = { ...wsP, a: null }; // 주머니 손은 IK(styleReach)가 맡는다, 가방 든 오른손은 그대로
       if (wsP) addP(wsW, wsP);
@@ -1036,6 +1052,7 @@ export function createMotion(THREE, opt = {}) {
     if (lift) lift.blocked=!!(snack && (ins.item || lift.right));
     const canopy = citizen?.passGrip || citizen?.sharedCanopy || citizen?.soloCanopy || (!lift?.blocked && lift);
     if (wsReach && !canopy) styleReach(ins, wsK, wsW, S);
+    if (ins.tkW > .01 && citizen && !canopy) talkHand(ins, ins.tkW, S, ins.tkB || 0);
     if (mo.fid?.k === 'warm' && !canopy) { const u = mo.fid.t / FIDS.warm[0]; warmHands(ins, sm(u * 4) * sm((1 - u) * 4) * mo.idleW, S); }
     else if (ins.callPhone) ins.callPhone.visible = false;
     if (canopy && !seated && !ins.item) holdUmbrella(ins,canopy,sx);
@@ -1437,6 +1454,9 @@ function walkStyle(THREE, ins, a, motion, walking, dt) {
   else ins.wsF = Mn(1, ins.wsF + dt * 3.3);
   ins.wsFade = ins.wsF * ins.wsF * (3 - 2 * ins.wsF);
   if (ins.wsWs) { ins.pb[12]?.scale.copy(ins.wsWs[0]); ins.pb[13]?.scale.copy(ins.wsWs[1]); }
+  // 말하는 쪽 손짓: 말하는 동안 한 손(가방이 있으면 왼손)을 허리 앞에 들고 말 마디에 맞춰 까딱인다. 외향적일수록 크게
+  ins.tkW = (ins.tkW || 0) + ((a.talkT > 0 && a.say && !a.sit && !motion.mo.fid ? 1 - motion.mo.moveW : 0) - (ins.tkW || 0)) * Mn(1, dt * 4);
+  ins.tkT = ins.tkW > .01 ? (ins.tkT || 0) + dt : 0;
   ins.wsSt = (ins.wsSt ?? 1) + ((motion.mo.fid ? 0 : 1) - (ins.wsSt ?? 1)) * Mn(1, dt * 4); // 버릇 동작 동안 자세를 풀었다가 다시 잡는다
   const mo = motion.mo, S0 = STYLES[a.ws | 0] || STYLES[0];
   // 팔 흔들기, 달리기 팔, 보폭은 스타일이 바뀌어도 0.4초쯤에 걸쳐 따라가 튀지 않는다
