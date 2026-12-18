@@ -305,20 +305,28 @@ function stationClock(T,group,site) {
 function finishes(T,regional,station,art,ink) {
   const stone=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,map:paint(T,false,regional,station,art,ink),
     emissive:0xfff7e7,emissiveMap:paint(T,true,regional,station,art,ink),emissiveIntensity:0});
-  let metal;
+  let metal,patina;
   return { stone, users:0,
-    cast() {
+    cast(weathered) {
+      if(weathered){
+        patina ||= new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,metalness:.36,roughness:.5,emissive:0x466663});
+        return [stone,patina];
+      }
       metal ||= new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,metalness:.29,roughness:.42,emissive:0x80452a,emissiveIntensity:.32});
       return [stone,metal];
     },
     reflect(hour){
-      if(metal)metal.emissiveIntensity=.035+.31*Math.max(0,cos((hour-12)*PI/13));
+      if(!metal&&!patina)return;
+      const light=.035+.31*Math.max(0,cos((hour-12)*PI/13));
+      if(metal)metal.emissiveIntensity=light;
+      if(patina)patina.emissiveIntensity=.71*light;
     },
     close(){
       stone.map.dispose();
       stone.emissiveMap.dispose();
       stone.dispose();
       metal?.dispose();
+      patina?.dispose();
     },
   };
 }
@@ -337,6 +345,7 @@ export function createPyongyang({ scene, sites, collider, blocks, models, name =
     const r=p.angle*PI/180;
     const boxes=collisions({...p,r},spec.colliders);
     for(const index of spec.treads || [])registerTread?.(boxes[index]);
+    for(const index of spec.lofts || [])boxes[index].walkableRoof=true;
     shapes.push(...boxes);
     return { ...p, spec, r };
   });
@@ -375,7 +384,7 @@ export function createPyongyang({ scene, sites, collider, blocks, models, name =
         if(p.mesh){group.remove(p.mesh);p.mesh.geometry.dispose();p.mesh=null;}
         if(!level)continue;
         const shine=p.spec[level+'Shine'];
-        const mesh=p.mesh=new T.Mesh(geo(p.spec[level],shine),shine==null?material:palette.cast());
+        const mesh=p.mesh=new T.Mesh(geo(p.spec[level],shine),shine==null?material:palette.cast(p.key==='chollima'));
         mesh.position.set(p.x,p.y,p.z);mesh.rotation.y=-p.r;
         mesh.name=p.name;mesh.receiveShadow=true;mesh.castShadow=level==='near';
         group.add(mesh);

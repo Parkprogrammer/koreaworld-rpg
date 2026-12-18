@@ -50,7 +50,15 @@ import * as trails from './kumgang-trails.mjs';
 import * as westCivic from './west-civic.mjs';
 import * as sanctuaries from './py-sanctuaries.mjs';
 import * as palace from './kumsusan.mjs';
+import * as parks from './py-parks.mjs';
+import * as hamgyong from './hamgyong-heritage.mjs';
+import * as peace from './kae-peace.mjs';
+import * as highland from './highland-sights.mjs';
+import * as northwest from './northwest-heritage.mjs';
+import * as ancientWest from './ancient-west.mjs';
+import * as ridge from './mansu-ridge.mjs';
 const heritage = {
+  ...parks, ...hamgyong, ...peace, ...highland, ...northwest, ...ancientWest, ...ridge,
   ...galleries, ...ports, ...lanes, ...trails, ...westCivic, ...sanctuaries, ...palace,
   ...arena, ...northeast, ...walls, ...monastery, ...sariwon, ...relics,
   ...palaces, ...paektu, ...kaecity, ...uphill, ...amrok, ...murals, ...metro,

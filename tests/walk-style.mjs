@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import * as T from 'three';
-import { STYLES, STY, styPose, styOf, pickStyle, phoneShare, crowdPerson, walkStyleShader, nearPose, bakeArmStyles, BAKED, BAKE_WIDTH, strideOf, paceOf, neutralPhases, switchOk, ROWS, styBlend, pushesStroller, seatPhoneOn, pullsTrolley, seatCross } from '../public/npc/walk-style.js';
+import { STYLES, STY, styPose, styOf, pickStyle, phoneShare, crowdPerson, walkStyleShader, nearPose, bakeArmStyles, BAKED, BAKE_WIDTH, strideOf, paceOf, neutralPhases, switchOk, ROWS, styBlend, pushesStroller, seatPhoneOn, pullsTrolley, seatCross, shopBag } from '../public/npc/walk-style.js';
 
 // 1. 인코딩: 자세 경계(0.5)와 번호가 그대로 남는다
 for (let s = 0; s < 16; s++) for (const q of [0, .2, .49, .4999, .5, .51, .8, .99]) for (const mode of [-1, 0, 1, 2]) {
@@ -229,6 +229,13 @@ assert.ok(freezing.f('rub') + freezing.f('warm') > .3 && mild.f('rub') + mild.f(
   const share = (age, f) => { let k = 0, r = 0, n = 0; for (let i = 0; i < 400; i++) for (let t = 0; t < 270; t += 7) { n++; const x = seatCross(Math.imul(i + 1, 2654435761) >>> 0, age, f, t); k += x ? 1 : 0; r += x === 2 ? 1 : 0; } return [k / n, r / Math.max(1, k)]; };
   const [w, wr] = share(35, true), [m] = share(35, false), [o] = share(78, true), [c] = share(8, false);
   assert.ok(Math.abs(w - .45) < .05 && Math.abs(m - .3) < .05 && o < .2 && c < .1 && wr > .5 && wr < .7, 'leg crossing shares ' + [w, m, o, c, wr]);
+}
+// 장 본 봉지: 시장은 55% 안팎이 비닐봉지(검정이 많음), 시장 밖 장보기는 30% 안팎이 장바구니, 비, 밤, 다른 활동은 0
+{
+  const kinds = (act, market) => { const n = [0, 0, 0, 0]; for (let i = 0; i < 20000; i++) n[shopBag(Math.imul(i + 1, 2654435761) >>> 0, act, market, 11, false)]++; return n.map(x => x / 20000); };
+  const m = kinds('errand_shop', true), e = kinds('errand_shop', false), w = kinds('commute_transit', false);
+  assert.ok(Math.abs(1 - m[0] - .55) < .03 && m[1] > m[2] && m[3] === 0 && Math.abs(e[3] - .3) < .03 && e[1] + e[2] === 0 && w[0] === 1, 'shop bag shares ' + m + ' ' + e);
+  for (let i = 0; i < 2000; i++) { const sd = Math.imul(i + 1, 2654435761) >>> 0; assert.ok(!shopBag(sd, 'errand_shop', true, 11, true) && !shopBag(sd, 'errand_shop', true, 22, false)); }
 }
 console.log('[PASS] walk styles: encoding, phone share', phone.toFixed(3), 'cold pockets', cold(STY.pocket).toFixed(3), 'joint gap', worstGap.toFixed(4), 'leg gap', legGap.toFixed(4), 'sink', sink.toFixed(3), 'm, bake', bakeMs.toFixed(0), 'ms');
 console.log('  switch pop wrist (m) any phase', popAny.toFixed(3), 'neutral', popOk.toFixed(3));

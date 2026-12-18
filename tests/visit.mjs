@@ -1,7 +1,7 @@
 // 집으로 찾아가기 (public/god/visit.js): 문을 열어 줄 확률(모형 추정), 관계, 늦은 시각, 공동현관, 영어 문구
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { OPEN, tie, opens, late, shared, TEXTS, NEAR } from '../public/god/visit.js';
+import { OPEN, tie, opens, late, shared, TEXTS, NEAR, MIN } from '../public/god/visit.js';
 
 assert.ok(OPEN.knows > OPEN.met && OPEN.met > OPEN.stranger, 'people open more for those they know');
 assert.ok(OPEN.stranger <= 0.3, 'strangers mostly get the intercom in a Korean city');
@@ -19,6 +19,8 @@ assert.equal(tie({ uuid: 'y' }, me, true), 'met');
 assert.equal(tie({ uuid: 'y' }, null, false), 'stranger');
 assert.ok(late(23) && late(6.5) && !late(8) && !late(20));
 assert.ok(shared('아파트') && shared('다세대주택') && shared('주택 이외의 거처') && !shared('단독주택'));
+for (const k of Object.keys(TEXTS.TALK)) assert.ok(MIN[k] > 0 && MIN[k] <= 60, 'talk minutes ' + k);
+assert.ok(MIN.lonely > MIN.busy);
 assert.ok(NEAR >= 15 && NEAR <= 40);
 // 영어: 화면에 나오는 모든 문구 (이름 자리 {n}은 {0}으로 바뀌어 번역된다)
 const en = JSON.parse(fs.readFileSync('public/i18n/en.json', 'utf8'));
