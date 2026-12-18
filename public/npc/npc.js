@@ -2309,10 +2309,12 @@ export function createNpcManager(
     const shopper = (market || garden) && walking && !ride && !st?.bike && !st?.inCar && !st?.seat && st?.onGround !== false && playerPos;
     // 유모차와 끌개도 지나가는 사람이 비켜 가는 자리로 흐름 격자에 넣는다 (미는 사람 자신은 q.own으로 건너뜀)
     propGh.length = 0;
-    for (const a of all) if ((a.strl || a.trl) && !a.sit && a._walk && propGh.length < 32) {
+    // 앉은 부모 앞에 세워 둔 유모차도 같은 자리(앞 75 cm, 왼쪽 45 cm, npc-places와 같음)로 넣는다
+    for (const a of all) if ((a.strl || a.trl && !a.sit) && (a._walk || a.sit) && propGh.length < 32) {
       const s0 = sin(a.yaw), c0 = cos(a.yaw), p = a._pgh ||= { x: 0, y: 0, z: 0 };
-      if (a.strl) { p.x = a.x + s0 * .7; p.z = a.z + c0 * .7; } else { p.x = a.x + c0 * .22 - s0 * .58; p.z = a.z - s0 * .22 - c0 * .58; }
-      p.y = a.y; (p._walk ||= { x: p.x, z: p.z }).own = a._walk; if (p._walk.intentX === undefined) p._walk.intentX = p._walk.intentZ = 0;
+      if (a.strl && a.sit) { p.x = a.x + s0 * .75 + c0 * .45; p.z = a.z + c0 * .75 - s0 * .45; }
+      else if (a.strl) { p.x = a.x + s0 * .7; p.z = a.z + c0 * .7; } else { p.x = a.x + c0 * .22 - s0 * .58; p.z = a.z - s0 * .22 - c0 * .58; }
+      p.y = a._gy ?? a.y; (p._walk ||= { x: p.x, z: p.z }).own = a._walk || p; if (p._walk.intentX === undefined) p._walk.intentX = p._walk.intentZ = 0;
       propGh.push(p);
     }
     flow.frame(ambGh.length || propGh.length ? all.concat(ambGh, propGh) : all, dt, shopper, px-pvX, pz-pvZ);
