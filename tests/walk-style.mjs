@@ -297,9 +297,13 @@ assert.ok(grpPace(0) === 1 && Math.abs(grpPace(1) - 1.18 / 1.22) < 1e-9 && grpPa
   const k = sh(9), o = sh(70), a = sh(35), s = sh(35, true);
   assert.ok(k > .8 && o > .55 && o < .65 && a > .35 && a < .45 && s < .17 && crossLook(42, 35) === crossLook(42, 35), 'cross look shares ' + [k, o, a, s]);
   const src = fs.readFileSync(new URL('../public/npc/npc.js', import.meta.url), 'utf8');
-  assert.ok(src.includes('a.lrT = crossLook(') && src.includes('if (a._red) { a._red = 0; a.wt = .4 + (((g && !g.ab ? g : a).hs0') && /lr < 1\.35 && !a\.sit\) ht = lr < \.7 \? \.95 : -\.85/.test(src), 'npc.js looks left then right on stepping off'); }
+  assert.ok(src.includes('a.lrT = crossLook(') && src.includes('if (a._red) { a._red = 0; a.wt = .4 + ((((g && !g.ab ? g : a).hs0)') && /lr < 1\.35 && !a\.sit\) ht = lr < \.7 \? \.95 : -\.85/.test(src), 'npc.js looks left then right on stepping off'); }
 // 신호 기다리는 동안 휴대폰 몫 1.25배 (16.4% 건너는 중 대 20.5% 기다리는 중)
 { let w = 0, m = 0; for (let i = 0; i < 6000; i++) { const p = { seed: i * 2654435761 >>> 0, age: 30, male: i & 1, b5: [0, 0, 0, 0, 0], mood: 2, activity: 'errand_shop' }, ph = s => s === STY.call || s === STY.screen;
     m += ph(pickStyle(p, { t: 100 })); w += ph(pickStyle(p, { t: 100, wait: true })); }
   assert.ok(w / m > 1.15 && w / m < 1.35, 'waiting phone ratio ' + w / m);
   assert.ok(fs.readFileSync(new URL('../public/npc/npc.js', import.meta.url), 'utf8').includes('wait: !!(a.xg && a.wt > 0)'), 'npc.js passes wait'); }
+// 낮은 해 손 차양: 맑은 날 해 높이 3~18도, 해 쪽으로 걸을 때만. 근거리는 이마 앞(shV), 군중은 비 가림과 같은 빈손 칸을 조금 낮게
+{ const src = fs.readFileSync(new URL('../public/npc/npc.js', import.meta.url), 'utf8'), mo = fs.readFileSync(new URL('../public/avatar/avatar-motion.js', import.meta.url), 'utf8');
+  assert.ok(src.includes('el > .05 && el < .31') && src.includes('sin(a.yaw) * sunLow[0] + cos(a.yaw) * sunLow[1] > .82') && src.includes('if ((a.wet || a.vis) && mv'), 'npc.js sun visor gate');
+  assert.ok(mo.includes('ins.shV = (ins.shV || 0) + ((a.vis && !a.wet') && mo.includes('rotW(wL, _Fw, S[i] * 1.3'), 'near visor pose'); }
