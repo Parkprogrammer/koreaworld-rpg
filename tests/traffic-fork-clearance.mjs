@@ -714,8 +714,8 @@ try {
     for (const q of traffic.agents) { q.active=false; q.spT=Infinity; }
     {
       const {parseTransitPoints}=await import('../src/transit-points.js');
-      const {fuseRealBusStops}=await import('../src/traffic/index.js');
-      fuseRealBusStops(traffic.graph,parseTransitPoints(fs.readFileSync('public/data/seoul-transit-points.bin')));
+      const {fuseBusStops}=await import('../public/traffic-ext/regional.js');
+      fuseBusStops(traffic.graph,parseTransitPoints(fs.readFileSync('public/data/seoul-transit-points.bin')),0);
       const bend=road(3061,9470,3086,9464), lane=road(3086,9464,3058,9392);
       const bus=place('blueBus',0,bend,lane,0,-.4,turnOf(bend,lane),
         [22.726,4.913,0,3.133,3079.849,0,9470.954,.832,-.555]);

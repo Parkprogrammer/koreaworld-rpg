@@ -177,7 +177,8 @@ export const dutyNow = (n, b) => !!b && (b[2] === 'work_focus' || (b[2] === 'com
 export function nearLeisure(n, act, a, here, memo) {
   const h = n?.anchors?.home;
   if (!a || !h || a === h || !NEARA.test(act)) return a;
-  const lim = n.age >= 75 ? 1000 : 2000, base = here && mll(here, h) > lim ? here : h, d = mll(base, a);
+  // 75세 이상은 늘 집 둘레 (11차 비평: 집에서 먼 곳에 있으면 지금 자리를 기준으로 해 더 멀리 걷게 됨)
+  const lim = n.age >= 75 ? 1000 : 2000, base = here && n.age < 75 && mll(here, h) > lim ? here : h, d = mll(base, a);
   if (d <= lim) return a;
   // 11차: 산책, 운동, 반려견 산책은 그 동네의 실제 공원으로 (leisure-places.js). 공원 자료가 오기 전이나 걸어갈 거리에 공원이 없으면 아래 동네 자리(추정)
   const park = PARK_ACT.test(act) && parksReady(), key = act + (base === h ? 'h' : 'p') + (park ? 'P' : '');
@@ -924,6 +925,8 @@ export function create(X) {
       an = life.nl.cafe || an;
     }
     const tx = an.x ?? rest?.x ?? toX(an.lon), tz = an.z ?? rest?.z ?? toZ(an.lat), d = round(d2(tx, tz, px, pz)), k = b[0] + b[2];
+    // 폰 택시 앱이 맨 위에 '지금 할 일' 자리를 둔다 (11차 비평: 택시가 시민이 가야 할 곳을 모름)
+    life.goal = { name: an.label || rest?.label || '', x: tx, z: tz, act: b[2], est: an.est };
     life.atBed = life.sleeping && d <= 45;
     const title = meal(b[2],b[0]);
     const ak = activityName[title] || ui.ak[title] || b[2];

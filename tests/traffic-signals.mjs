@@ -6,10 +6,10 @@ import fs from 'node:fs';
 import zlib from 'node:zlib';
 import * as THREE from 'three';
 import { setTrafficMeta } from '../src/props/streetlights.js';
+import { parseSeoulSignals } from '../public/traffic-ext/regional.js';
 import { loadTrafficPack as loadFleetTrafficPack } from '../src/fleet/models.js';
 import {
   createTrafficManager,
-  parseSeoulSignals,
   pickRoadSignIdx,
   signalPhaseState,
   SIGNAL_VEH,
