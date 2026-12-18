@@ -917,8 +917,8 @@ export class ChunkCollider {
   _bc(list, p, r) {
     if (list.length < 48 || r > 3) return list;
     let G = this._bg.get(list);
-    if (!G || G.n !== list.length || G.f !== list[0] || G.l !== list[list.length - 1]) {
-      G = { n: list.length, f: list[0], l: list[list.length - 1] };
+    if (!G || G.n !== list.length || G.f !== list[0] || G.l !== list[list.length - 1] || G.v !== list._v) {
+      G = { n: list.length, f: list[0], l: list[list.length - 1], v: list._v };
       this._bg.set(list, G);
     }
     if (G.x0 !== undefined && (p.x < G.x0 - r || p.x > G.x1 + r || p.z < G.z0 - r || p.z > G.z1 + r)) return NOB;
@@ -941,7 +941,7 @@ export class ChunkCollider {
     });
     for (let it = 0; it < 3; it++) {
       let moved = false;
-      for (let li = 0; li < lists.length; li++) for (const b0 of li && li < k0 ? lists[li] : this._bc(lists[li], p, r)) {
+      for (let li = 0; li < lists.length; li++) for (const b0 of this._bc(lists[li], p, r)) {
         // 지붕 소품을 제외하는 보행 검사도 같은 격자를 공유한다.
         if (gOnly && li >= k0 && b0.bx !== undefined) continue;
         if (underground && b0.bx == null && b0.rt == null) continue;
@@ -991,7 +991,7 @@ export class ChunkCollider {
       if (l) lists.push(l);
     }
     let hit = false;
-    out: for (let li = 0; li < lists.length; li++) for (const b0 of li && li < k0 ? lists[li] : this._bc(lists[li], p, r)) {
+    out: for (let li = 0; li < lists.length; li++) for (const b0 of this._bc(lists[li], p, r)) {
       if (p.x < b0.x0 - r || p.x > b0.x1 + r || p.z < b0.z0 - r || p.z > b0.z1 + r || !li && b0.low != null || b0.ledge || b0.bx !== undefined && (li >= k0 || (b0.rt ?? b0.top - 3) > -Infinity)) continue;
       for (const b of quadsOf(b0)) {
         const P = b.pts, n = P.length / 2;
