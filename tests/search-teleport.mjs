@@ -28,6 +28,15 @@ const haversineM = (la1, lo1, la2, lo2) => {
   return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 };
 
+// Both coordinate orders should reach the northern map, including its northeast.
+for (const [lat, lon] of [[39.019318,125.754338],[41.9934043,128.0783021],[42.65,130.4]]) {
+  for (const input of [lat + ',' + lon, lon + ',' + lat]) {
+    const p = parseExternalMapInput(input);
+    assert.ok(p.ok && !p.inSeoul && p.lat === lat && p.lon === lon, input);
+  }
+}
+assert.equal(parseExternalMapInput('44.5,127.0').ok, false);
+
 // 1) Naver Map EPSG:3857 URL -> Seoul City Hall (~37.5665, 126.9780)
 {
   const r = parseExternalMapInput('https://map.naver.com/p/?c=14135123.5,4518394.2,16,0,0,0,dh');
