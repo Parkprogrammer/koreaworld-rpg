@@ -123,16 +123,17 @@ function dashPhases(rows) {
 export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set()) {
   const stats = { stops: 0, crossings: 0, bumps: 0, lanes: 0, replaced: 0 };
   if (!hd || !road?.idx?.length || !road.detail ||
-      !(hd.lanes?.length || hd.crossings?.length || hd.bumps?.length || hd.stops?.length || hd.guides?.length)) return stats;
+      !(hd.lanes?.length || hd.crossings?.length || hd.bumps?.length || hd.stops?.length || hd.guides?.length || hd.gores?.length)) return stats;
   const { pos: p, col: c, idx: ix, detail: d, uv } = road;
   const grid = new Map(), pads = [], seen = new Set();
   // Index only cells reached by markings, not every street in a 500 m chunk.
-  for (const key of ['crossings','bumps','stops','lanes','guides']) {
+  for (const key of ['crossings','bumps','stops','lanes','guides','gores']) {
     const rows = hd[key];
     for (let i=0; i<min(rows?.length||0,1200); i++) {
       if (!rows[i]) continue;
       const [x,z,a,b,w,h] = rows[i], box = key==='crossings' || key==='bumps';
-      const rx = box ? abs(b)*w+abs(a)*h : .25, rz = box ? abs(a)*w+abs(b)*h : .25;
+      const pad=hd.slips && key==='guides' && w===14?20:.25;
+      const rx = box ? abs(b)*w+abs(a)*h : pad, rz = box ? abs(a)*w+abs(b)*h : pad;
       const x0 = box ? x-rx : min(x,a)-rx, x1 = box ? x+rx : max(x,a)+rx;
       const z0 = box ? z-rz : min(z,b)-rz, z1 = box ? z+rz : max(z,b)+rz;
       if (!Number.isFinite(x0+x1+z0+z1) || x1-x0>135 || z1-z0>135) continue;
@@ -569,7 +570,7 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set()) 
       stats[key]++;
     }
   }
-  if(hd.guides?.length)junctionPaint(hd,road,out,{grid,cell,deckStart,bridges,pads,remove,stats,limit:LIMIT,unplaced,clearPads});
+  if(hd.guides?.length || hd.gores?.length)junctionPaint(hd,road,out,{grid,cell,deckStart,bridges,pads,remove,stats,limit:LIMIT,unplaced,clearPads});
   if (!out.idx.length && !remove.size) return stats;
   // Two short Nambusunhwan-ro links each stamp a zebra from both ends.
   // Their centres overlap. OSM ways 1232404746 and 1232404769 cross outside.

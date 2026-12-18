@@ -150,11 +150,13 @@ function connectPaint(edges,decks,nodes,out) {
     if(a===b || a.c!==b.c || a.next[e]>=0 || b.next[f]>=0 ||
        (a.flags^b.flags)&RFLAG_ONEWAY || a.flags&RFLAG_ONEWAY && e===f)return;
     const [x,z]=angle(a,e),[X,Z]=angle(b,f);
-    if(!(x*X+z*Z<-.975))return;
+    const curve=kind==='spans' && !a.local && !b.local;
+    if(!(x*X+z*Z<(curve?-.86:-.975)))return;
     if(kind==='spans' || kind==='approaches') {
       if(a.w!==b.w || (a.flags^b.flags)&4)return;
       if(kind==='spans') {
-        if((a.flags^b.flags)&(RFLAG_EXPLICIT|RFLAG_LAYER_MASK) ||
+        if((a.flags^b.flags)&RFLAG_EXPLICIT ||
+           a.flags&RFLAG_EXPLICIT && (a.flags^b.flags)&RFLAG_LAYER_MASK ||
            (a.flags&RFLAG_EXPLICIT) && (!cont(a,e)||!cont(b,f)))return;
       } else if(a.flags&RFLAG_EXPLICIT && cont(a,e))return;
     } else if((a.flags^b.flags)&~4 || Math.abs(a.w-b.w)>.08*Math.min(a.w,b.w) ||
@@ -173,7 +175,21 @@ function connectPaint(edges,decks,nodes,out) {
   for(const [k,group] of tips) {
     const g=nodes.get(k);
     if(group.length===2)join(group[0],group[1],'spans');
-    else if(group.length===1 && typeof g==='number' && g>=0)join(group[0],g,'approaches');
+    else if(group.length===1) {
+      if(typeof g==='number' && g>=0 && join(group[0],g,'approaches'))continue;
+      // A deck can end directly at a fork. Set the abutment height there
+      // without imposing the dash phase of either outgoing ramp.
+      const h=group[0],road=edges[h>>1],e=h&1;
+      if(road.local || !Array.isArray(g))continue;
+      const [x,z]=angle(road,e);
+      if(g.some(u=>{
+        const q=edges[u>>1],[uX,uZ]=angle(q,u&1);
+        return !q.local && !isDeck(q) && q.flags!==64 && x*uX+z*uZ<-.78;
+      })) {
+        road.normal[e]=1;
+        extended.add(road);
+      }
+    }
   }
   for(const [k,group] of nodes) {
     if(!Array.isArray(group) || tips.has(k))continue;
@@ -193,7 +209,7 @@ function connectPaint(edges,decks,nodes,out) {
   // Zero keeps the existing profile, including all explicit Seoul layers.
   for(const a of decks)if(!a.local)for(let e=0;e<2;e++) {
     const i=a.next[e];
-    if(i<0 || isDeck(edges[i>>1]))continue;
+    if(a.normal[e]!==1 && (i<0 || isDeck(edges[i>>1])))continue;
     a.normal[e]=1;
     const k=e?a.pts.length-2:0,x=a.pts[k],z=a.pts[k+1];
     const [tx,tz]=a.tile.split(',').map(Number);

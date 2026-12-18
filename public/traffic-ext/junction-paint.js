@@ -1,6 +1,7 @@
 // A058_L 012-001 white junction guides and 014 keep-clear boundaries.
 // The coordinates are surveyed. Width, dash length and spacing are estimates.
 // Work on the same triangle grid as the national road markings.
+import {corners,noses} from './traffic-islands.js';
 const {abs, floor, hypot, max, min}=Math;
 
 function edge([x,z,X,Z]) {
@@ -81,7 +82,7 @@ export function junctionPaint(hd,{pos:p,detail,uv},out,{grid,cell,deckStart,brid
   // Sample the top of overlapping ground ribbons. Unlike a clipped long
   // stripe, an individual dash can cross several arms of the junction.
   // Reject the sample if there is also a deck, or no supporting triangle.
-  function surface(x,z) {
+  function surface(x,z,allowHighway=false) {
     const tris=grid.get(cell(floor(x/16),floor(z/16)));
     if(!tris)return;
     let y=-Infinity;
@@ -93,7 +94,7 @@ export function junctionPaint(hd,{pos:p,detail,uv},out,{grid,cell,deckStart,brid
       if(abs(det)<1e-6)continue;
       const u=(dx*fz-dz*fx)/det,v=(bx*dz-bz*dx)/det;
       if(u<0 || v<0 || u+v>1)continue;
-      if(t.a>=deckStart || t.code&8)return;
+      if(t.a>=deckStart || !allowHighway && t.code&8)return;
       y=max(y,p[i+1]*(1-u-v)+p[j+1]*u+p[k+1]*v);
     }
     if(y>-Infinity)return y+.022;
@@ -104,6 +105,7 @@ export function junctionPaint(hd,{pos:p,detail,uv},out,{grid,cell,deckStart,brid
       if(abs((x-u)*dx+(z-v)*dz)<h+m && abs((x-u)*dz-(z-v)*dx)<w+m)return true;
     return false;
   }
+  if(hd.gores?.length)noses(hd.gores,{out,base:detail.length,limit,surface,nearDeck,occupied});
   // An overlapping pair of ground ribbons can exceed the area test of
   // the ordinary polygon projection. Recover a surveyed stop only when
   // every sample is supported on a single level next to a verified box.
@@ -162,6 +164,7 @@ export function junctionPaint(hd,{pos:p,detail,uv},out,{grid,cell,deckStart,brid
       out.detail.push(6);
     }
     out.idx.push(...ids);
+    corners(hd,ring,sides,inward,{out,base:detail.length,limit,surface,nearDeck,occupied});
   });
   for(const row of hd.guides) {
     const [x,z,X,Z,code]=row;

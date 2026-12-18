@@ -325,7 +325,11 @@ export function buildRoadGraph(mapRoads, places, zones, mapOW, mapW, opt) {
     // 일방 선의 지도 폭이 등급 기본값(18,22m)이라 실제 청크 차도보다 넓은 곳은 청크 폭(manifest.mapW)을 쓴다(고가 램프 등).
     roads.push(mapW?.[i] ? [r[0], mapW[i], ...r.slice(2)] : r); rOW.push(mapOW?.[i]); rI.push(i);
     const seen = new Set();
-    for (let i = 2; i + 1 < r.length; i += 2) { const k = k4(r[i], r[i + 1]); if (!seen.has(k)) { seen.add(k); cellTouch.set(k, (cellTouch.get(k) || 0) + 1); } }
+    for (let i = 2; i + 1 < r.length; i += 2) {
+      if(r.level && i>2 && i+2<r.length)continue;
+      const k = k4(r[i], r[i + 1]);
+      if (!seen.has(k)) { seen.add(k); cellTouch.set(k, (cellTouch.get(k) || 0) + 1); }
+    }
   } });
   for (const road of extra) { roads.push(road); rOW.push('1'); rI.push(-1); }
   for (const road of links) if (!road.exit) { roads.push(road); rOW.push('1'); rI.push(-2); }
@@ -361,7 +365,7 @@ export function buildRoadGraph(mapRoads, places, zones, mapOW, mapW, opt) {
         const a = segG.get(cellKey(gx, gz));
         if (a) for (let q = 0; q < a.length; q += 2) {
           const o = roads[a[q]], j = a[q + 1];
-          if (a[q] === ri || o[0] !== r[0]) continue;
+          if (a[q] === ri || o[0] !== r[0] || o.level!==r.level) continue;
           if (Mabs((o[j + 2] - o[j]) * dx + (o[j + 3] - o[j + 1]) * dz) < 0.94 * Mhypot(o[j + 2] - o[j], o[j + 3] - o[j + 1])) continue;
           const p = segProj(mx, mz, o[j], o[j + 1], o[j + 2], o[j + 3]), d = Msqrt(p[3]);
           if (p[0] > 0 && p[0] < 1 && d > 4 && d < Mmax(r[1], o[1]) * (k ? 1.8 : 1) && d < bd) { bd = d; side = (p[1] - mx) * -dz + (p[2] - mz) * dx; }
@@ -425,7 +429,7 @@ export function buildRoadGraph(mapRoads, places, zones, mapOW, mapW, opt) {
     for (let i = 4; i + 1 < P.length; i += 2) {
       const x = P[i], z = P[i + 1];
       run.push(x, z);
-      if (i + 2 >= P.length || (cellTouch.get(k4(x, z)) || 0) >= 2) {
+      if (i + 2 >= P.length || !P.level && (cellTouch.get(k4(x, z)) || 0) >= 2) {
         const v = nodeAt(x, z, P[0]);
         // At Seoul Arts Center the 5.4 m connector (12014) folds into the
         // next northbound node. Include the last bend on both incoming paths.
@@ -781,7 +785,7 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
     if (!streamer?.roadWaysAround || (!force && cc === lastVC)) return;
     const before = had ? share : 0;
     lastVC = cc; vEdges.length = 0; mixX = Infinity;
-    for (const s of streamer.roadWaysAround(px, pz, 550)) if (s.ys && s.c <= 4 && s.w >= 4.5) {
+    for (const s of streamer.roadWaysAround(px, pz, 550)) if (s.ys && !krW.has(s) && s.c <= 4 && s.w >= 4.5) {
       let list = decks.get(s);
       if (!list) {
         list = viaductEdges(s, deckId);
@@ -1471,7 +1475,7 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
     krC = cc; kqX = px; kqZ = pz;
     let seoul = 0;
     eachNear(edgeBuckets, Mfloor(px / 250), Mfloor(pz / 250), id => { if (id < E0) seoul = 1; }, 6);
-    const W = seoul ? [] : [...streamer.roadWaysAround(px, pz, 1200)].filter(s => s.c <= 4 && !s.ys && s.pts.length > 1), n = W.length;
+    const W = seoul ? [] : [...streamer.roadWaysAround(px, pz, 1200)].filter(s => s.c <= 4 && (!s.ys || s.bridge && s.f<128) && s.pts.length > 1), n = W.length;
     // [BLDG-B] rebuild on road turnover, not only growth: near chunks unloading and loading within 900 m can keep the count equal or smaller
     // (reviewer 1211 item 2). Ways are the streamer's per-chunk road objects, so a set of the last build's ways tells added and removed ones.
     let add = 0;
@@ -1747,7 +1751,7 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
     e.slipLimit ?? 1e9, e.forkOuter ? e.w * 0.5 : e.ow ? e.w * 0.5 + 1 : 1e9, s >= 0 && e.crA ? curbAt(e.crA, e, s) : e.cr || e.w * 0.5);
   const laneLeft = (e, s) => (s >= 0 && e.clA ? curbAt(e.clA, e, s) : e.cl || e.w * 0.5);
   const laneSpan = (e, s, L = laneLeft(e, s)) => {
-    if (e.ys) return -e.w * 0.5;
+    if (e.ys && !e.kr) return -e.w * 0.5;
     if (e.sh) return 0; // 한 차도에 겹쳐 그려진 반대 방향 일방 선(hd-traffic.js sharedRoads): 선 오른쪽만 쓴다
     if (!e.sep && !e.ow) return L < 0 ? -L : (laneRight(e, s) - L) * 0.5;
     if (s >= 0 && e.forkStart) L = Mmin(L, s * e.forkStart);
@@ -1757,7 +1761,7 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
   const tlS = [0, 0];
   // e.nl: OSM 차로 수(public/carjack/street-traffic.js가 채움). 그린 차도 폭보다 많을 수는 없다
   // e.hd.ln: 정밀도로지도 차로 중심(public/traffic-ext/hd-traffic.js, 플레이어 근처 간선만). 있으면 차로 수와 횡 위치를 그대로 따른다.
-  const laneCount = e => (e.hd?.ln ? Mmin(6, e.hd.ln.n) : e.ys && !e.ow ? 1 : Mmax(1, Mmin(e.nl || 4, 4, Mround((laneRight(e) - laneSpan(e)) / 3.4))));
+  const laneCount = e => (e.hd?.ln ? Mmin(6, e.hd.ln.n) : e.ys && !e.ow && !e.kr ? 1 : Mmax(1, Mmin(e.nl || 4, 4, Mround((laneRight(e) - laneSpan(e)) / 3.4))));
   const laneMin = (e, wid, s) => (e.sep || e.ys || e.ow ? laneSpan(e, s) : -laneLeft(e, s)) + wid * 0.5 + 0.3;
   const laneOffset = (e, lane, wid = 1.9, s = -1) => {
     // 조사된 차로들이 그려진 차도 밖으로 0.6 m 넘게 나가면(지도와 차도가 몇 m 어긋난 간선) 간격은 그대로 두고 넘친 만큼 통째로 차도 안으로 옮긴다.
@@ -1773,7 +1777,7 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
     // 차도가 좁아지는 곳은 차로 수를 줄여(바깥 차로가 안쪽으로 합류) 나란히 겹치지 않는다.
     const n = s >= 0 && n0 > 1 ? Mmax(1, Mmin(n0, Mfloor((b - a) / 3))) : n0;
     lane = Mmin(lane, n - 1);
-    const o = e.ys && !e.ow ? Mmin(3.1, Mmax(0.8, e.w * (e.w < 9 ? 0.15 : 0.22))) : n === 1 && !e.sep && !e.ow ? a + Mmin(3.1, Mmax(0.8, (b - a) * 0.44)) : a + (b - a) * (lane + 0.5) / n;
+    const o = e.ys && !e.ow && !e.kr ? Mmin(3.1, Mmax(0.8, e.w * (e.w < 9 ? 0.15 : 0.22))) : n === 1 && !e.sep && !e.ow ? a + Mmin(3.1, Mmax(0.8, (b - a) * 0.44)) : a + (b - a) * (lane + 0.5) / n;
     const lo = laneMin(e, wid, s), hi = b - h;
     return lo > hi ? (lo + hi) * 0.5 : Mmax(lo, Mmin(hi, o));
   };
@@ -2207,7 +2211,7 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
       if (Mabs(cy - ey) <= maxDy) { bs = sc; best = c; }
     };
     if (cur.dead) { eachNear(edgeBuckets, Mfloor(ex / 250), Mfloor(ez / 250), id => tryC(edges[id], 9, -1.01, ey, 9)); return best; }
-    if (cur.ys || (vEdges.length && !ag._u && m[5] > heightAt(ex, ez) + 1.8)) {
+    if (!cur.kr && (cur.ys || vEdges.length && !ag._u && m[5] > heightAt(ex, ez) + 1.8)) {
       for (const c of vEdges) tryC(c, 8, cur.ys ? 0.2 : 0.55, c.ys[0], 1.6);
       if (best || cur.ys) {
         if (!best) eachNear(edgeBuckets, Mfloor(ex / 250), Mfloor(ez / 250), id => tryC(edges[id], 15, 0.35, null, 2.2));

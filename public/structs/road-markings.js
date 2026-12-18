@@ -123,7 +123,9 @@ export function roadMarkings(ways,nearby,neighbours,dist,hd,bridges) {
       if(type===14 || type>=32 && type<52)guides.push(row);
       else lines.add(x,z,X,Z,type,true);
     }
-    if(!hd?.lanes?.length)return guides.length ? {...hd,guides} : hd;
+    const slips=hd?.movements?.length && turns.size ? [...turns].map(r=>r.pts) : undefined;
+    const gores=joins.ramps.size ? joins.gores() : undefined;
+    if(!hd?.lanes?.length)return guides.length || gores?.length ? {...hd,guides,slips,gores} : hd;
     const lanes=hd.lanes.slice();
     for(let i=0;i<lanes.length;i++) {
       const row=lanes[i];
@@ -143,7 +145,7 @@ export function roadMarkings(ways,nearby,neighbours,dist,hd,bridges) {
       lanes[i]=null;
       lines.add(x,z,X,Z,type,false);
     }
-    return {...hd,lanes,phaseRows:hd.lanes,guides};
+    return {...hd,lanes,phaseRows:hd.lanes,guides,slips,gores};
   }
   // A short piece between measured through lanes can lack an A2 sample.
   // Accept a count only from two unambiguous, aligned neighbours. This
@@ -202,6 +204,15 @@ export function roadMarkings(ways,nearby,neighbours,dist,hd,bridges) {
         // physical surface and routing points available to the simulation.
         if(r.c>0 && r.c<=3 && !r.u && !r.v && joins.covered(local,x,z,ux,uz,r)) {
           for(let k=3*a+1;k<=3*end+1;k+=3)col[k]=-1;
+          continue;
+        }
+        // Regional flags are disjoint from explicit deck layers. A road
+        // above a named underpass keeps its own paint across the crossing.
+        if(r.f===16 && !one)for(let j=a;j<=end;j++)mark(col,j,MEDIAN);
+        if(r.f===64) {
+          const overlaps=s=>!s[9] && dist(x,z,s[0],s[1],s[2],s[3])<s[4]+.75;
+          if(local.some(overlaps) || neighbours(x,z).some(overlaps))
+            for(let j=a;j<=end;j++)mark(col,j,TURN|OPEN);
           continue;
         }
         if(turn) {
@@ -264,7 +275,13 @@ export function roadMarkings(ways,nearby,neighbours,dist,hd,bridges) {
           const visit=(s,other)=>{
             const turn=turns.has(other) || main && other===main.r;
             const dot=abs(ux*s[5]+uz*s[6]);
-            if(!turn && dot>.85)return;
+            if(!turn && dot>.85) {
+              // A narrower, fully contained duplicate has yielded its
+              // surface to this road. Keep the through lanes visible.
+              if(!one && dot>=.985 && other && r.c<=other.c &&
+                 r.w>=max(12,1.23*other.w) && dist(x,z,s[0],s[1],s[2],s[3])+s[4]<=hw+.05)minor=true;
+              return;
+            }
             const d=dist(x,z,s[0],s[1],s[2],s[3])-s[4]-1.5;
             if(d>=18)return;
             if(turn)branch=true;

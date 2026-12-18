@@ -155,9 +155,9 @@ async function cityLines({tx,tz}) {
 // Begin I/O alongside chunk decoding. Use the same bounded request as traffic
 // so cold-cache chunks also receive their matching stop lines.
 export async function hdChunk(m) {
-  const [{stops,crossings,bumps,lanes},paint,city]=await Promise.all([
+  const [{stops,crossings,bumps,lanes,links},paint,city]=await Promise.all([
     hdNear(500*m.tx+250,500*m.tz+250,250),paintChunk(m).catch(()=>null),cityLines(m).catch(()=>null)
   ]);
   return city || paint || stops.length || crossings.length || bumps.length || lanes.length ?
-    {stops,crossings,bumps,lanes,paint,city} : null;
+    {stops,crossings,bumps,lanes,paint,city,movements:city?.some(r=>r[4]===14)?links:undefined} : null;
 }

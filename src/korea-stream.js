@@ -3,7 +3,7 @@ import { Earcut } from 'three/src/extras/Earcut.js';
 import {
   CHUNK_SIZE, TERRAIN_TILE_SIZE, rnd,
   encodeChunk, decodeChunk, encodeTerrainTile, decodeTerrainOverview,
-  RFLAG_BRIDGE, RFLAG_ONEWAY, BFLAG_GLASS, packRoofFlags, nearestRoofPaletteIndex,
+  RFLAG_BRIDGE, RFLAG_ONEWAY, REGIONAL_UNDERPASS, BFLAG_GLASS, packRoofFlags, nearestRoofPaletteIndex,
 } from './chunk-format.js';
 import { pointInPoly as pip, segProj, sampleTri, lruG, lruCap, buildOvMesh, ovSeg, mkCv, KOREA_WORLD_BOUNDS } from './streamer.js';
 import { detectSeoulDistrictStrict, SEOUL_HERO_LANDMARKS, heroLandmarkExclusion, overlapsHeroLandmark } from './districts.js';
@@ -491,7 +491,8 @@ export const nodeRoads = async roads => {
   rxK ||= import(/* @vite-ignore */ (typeof document < 'u' ? new URL('traffic-ext/regional.js', document.baseURI) : new URL(['..', 'public', 'traffic-ext', 'regional.js'].join('/'), import.meta.url)).href).catch(() => null);
   const rx = await rxK, J = [], keep = [];
   if (!rx) return roads;
-  for (const r of roads) (r.c >= 1 && r.c <= 4 && !(r.flags & RFLAG_BRIDGE) && r.pts.length >= 4 ? J : keep).push(r);
+  for (const r of roads) (r.c >= 1 && r.c <= 4 && !(r.flags & RFLAG_BRIDGE) &&
+    r.flags!==REGIONAL_UNDERPASS && r.pts.length >= 4 ? J : keep).push(r);
   if (J.length < 2) return roads;
   const [A, O] = rx.noderizeWays(J.map(r => [r.c, r.w, ...r.pts]), J);
   // [BLDG-B] drop a vertex within 0.25 m of the previous one: noderizeWays puts a crossing or T junction point on a vertex the line
@@ -506,12 +507,16 @@ export function roadReach(tx,tz,roads) {
   let box;
   for(const {c,w,pts:p} of roads)if(c<=4) {
     const pad=w/2+6;
+    let last=false;
     for(let i=0;i<p.length;i+=2) {
       const x=p[i],z=p[i+1];
-      if(Mx(Math.abs(x-tx*500-250),Math.abs(z-tz*500-250))<=325)continue;
-      box ||= [x,z,x,z];
-      box[0]=Mn(box[0],x-pad); box[1]=Mn(box[1],z-pad);
-      box[2]=Mx(box[2],x+pad); box[3]=Mx(box[3],z+pad);
+      const far=Mx(Math.abs(x-tx*500-250),Math.abs(z-tz*500-250))>325;
+      if(i && (far || last)) {
+        box ||= [x,z,x,z];
+        box[0]=Mn(box[0],x-pad,p[i-2]-pad); box[1]=Mn(box[1],z-pad,p[i-1]-pad);
+        box[2]=Mx(box[2],x+pad,p[i-2]+pad); box[3]=Mx(box[3],z+pad,p[i-1]+pad);
+      }
+      last=far;
     }
   }
   return box;
@@ -659,7 +664,10 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, seoulOv, seoulT
     await readyP;
     const m = await getRoadMacro(tx >> 5, tz >> 5); if (!m) return null;
     const { u8, dv } = m, sl = ((tz & 31) << 5) | (tx & 31), o0 = dv.getUint32(4 + sl * 4, true), o1 = dv.getUint32(8 + sl * 4, true);
-    if (o1 <= o0 + 2) return null;
+    // A loaded empty cell is still authoritative. The coarse atlas is
+    // useful when a file is missing, but a clipped overview line may run
+    // through a neighbouring street more than a hundred metres away.
+    if (o1 <= o0 + 2) return [];
     let o = o0; const ox = tx * CHUNK_SIZE + 250, oz = tz * CHUNK_SIZE + 250, nr = dv.getUint16(o, true), out = new Array(nr); o += 2;
     for (let k = 0; k < nr; k++) {
       const c = u8[o++], flags = u8[o++], w = dv.getUint16(o, true) * .1, np = dv.getUint16(o + 2, true), pts = new Array(np * 2); o += 4;
@@ -1294,7 +1302,7 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, seoulOv, seoulT
         }
         flush();
       }
-    } else if (atlas?.roads) {
+    } else if (!rSlot && atlas?.roads) {
       for (const ar of atlas.roads) for (let i = 2; i + 3 < ar.length; i += 2) {
         const ax = ar[i], az = ar[i + 1], bx = ar[i + 2], bz = ar[i + 3];
         if (Mx(ax, bx) < cx0 - 60 || Mn(ax, bx) > cx1 + 60 || Mx(az, bz) < cz0 - 60 || Mn(az, bz) > cz1 + 60) continue;

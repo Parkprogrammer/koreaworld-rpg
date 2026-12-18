@@ -14,7 +14,7 @@ const lin = c => c.map(v => v ** 2.2), mul = (c, k) => c.map(v => v * k);
 const hitC = (A, x, z) => A.find(c => (x - c[0]) ** 2 + (z - c[1]) ** 2 < c[2]);
 const overlaps = (x0, z0, x1, z1, ax, az, bx, bz) => x1 >= ax && x0 <= bx && z1 >= az && z0 <= bz;
 const sdir = (ax, az, bx, bz) => { const dx = bx - ax, dz = bz - az, L = sqrt(dx*dx + dz*dz), q = L || 1; return [dx / q, dz / q, L]; };
-const dst = (a, b) => hypot(a[0] - b[0], a[1] - b[1]), mix = (a, b, t) => a + (b - a) * t;
+const dst = (a, b) => sqrt((a[0]-b[0])**2+(a[1]-b[1])**2), mix = (a, b, t) => a + (b - a) * t;
 const lp = (a, b, t) => [mix(a[0], b[0], t), mix(a[1], b[1], t)];
 const eachPt = (A, f) => A.every((x, i) => i & 1 || f(x, A[i + 1]));
 const mkC = (pts, x0, z0, x1, z1, top, o) => ({ pts, x0, z0, x1, z1, top, ...o });
@@ -54,16 +54,17 @@ function sampleT(t, x, z, cov, cl) {
 function ht(x, z, cov) {
   // A road can extend into the next terrain tile. The first tile's two
   // ghost cells can differ from the surface drawn by the owning tile.
-  let edge;
+  const tx=fl(x/TERRAIN_TILE_SIZE), tz=fl(z/TERRAIN_TILE_SIZE);
+  for (const t of activeTiles) if (t.tx===tx && t.tz===tz) return sampleT(t, x, z, cov);
   for (const t of activeTiles) {
-    if (t.tx === fl(x/TERRAIN_TILE_SIZE) && t.tz === fl(z/TERRAIN_TILE_SIZE)) return sampleT(t, x, z, cov);
-    edge ??= sampleT(t, x, z, cov);
+    const edge=sampleT(t, x, z, cov);
+    if(edge!=null)return edge;
   }
-  return edge ?? (I.overview && sampleT(I.overview, x, z, cov, 1)) ?? 0;
+  return (I.overview && sampleT(I.overview, x, z, cov, 1)) ?? 0;
 }
 
 function geo(d) {
-  const p = [], n = [], c = [], u = [], i = [], dt = d === undefined ? null : [];
+  const p = [], n = [], c = [], u = [], i = [], dt = d == null ? null : [];
   const t = (a, b, e) => {
     const A = a * 3, B = b * 3, C = e * 3,
       ax = p[B] - p[A], ay = p[B + 1] - p[A + 1], az = p[B + 2] - p[A + 2],
@@ -75,9 +76,9 @@ function geo(d) {
     p, t,
     v: (x, y, z, nx, ny, nz, col, D = d, s = .06, w = .06) => (p.push(x, y, z), n.push(nx, ny, nz), c.push(col[0], col[1], col[2]), u.push(s, w), dt?.push(D), p.length / 3 - 1),
     q: (a, b, e, f) => (t(a, b, e), t(a, e, f)),
-    k: tr => {
+    k: mk => {
       if (!i.length) return null;
-      const mk = (v, T = Float32Array) => { const a = new T(v); tr.push(a.buffer); return a; }, pos = mk(p);
+      const pos = mk(p);
       const b = [INF, INF, INF, -INF, -INF, -INF]; let k = 0, r = 0;
       for (; k < pos.length; k++) { const j = k % 3; b[j] = min(b[j], pos[k]); b[j + 3] = max(b[j + 3], pos[k]); }
       const [cx, cy, cz] = bMid(b);
@@ -208,7 +209,7 @@ function buildChunkMesh({buffer:buf, lod, arch:skip, nbBufs, xw, hd}) {
   const nbS = [], ramps = [];
   if (isNear) for (const b of nbBufs || []) for (const r of decodeChunk(b,true).roads) {
     const { c, flags, w, pts: Q } = r;
-    if (c > 4) continue;
+    if (c > 4 || flags===64) continue;
     if (flags & RFLAG_BRIDGE) {
       ramps.push(r);
     } else for (let j = 2; j < Q.length; j += 2) nbS.push(Q[j - 2], Q[j - 1], Q[j], Q[j + 1], w * .5);
@@ -220,9 +221,9 @@ function buildChunkMesh({buffer:buf, lod, arch:skip, nbBufs, xw, hd}) {
   for (const r of ch.roads) {
     const pts = [], f = r.flags;
     eachPt(r.pts, (x,z) => pts.push([x,z]));
-    SM?.curve?.(r, pts, isNear);
+    SM?.curve(r, pts, isNear);
     let parts = [pts];
-    if (maskHan && r.c != 8 && pts.length > 1 && !SM?.x?.(pts)) {
+    if (maskHan && r.c != 8 && pts.length > 1 && !SM?.x(pts)) {
       const m = r.c > 4 ? 2 : 0; let run = []; parts = [];
       const fls = () => { if (run.length > 1) parts.push(run); run = []; };
       for (let i = 1; i < pts.length; i++) {
@@ -254,17 +255,17 @@ function buildChunkMesh({buffer:buf, lod, arch:skip, nbBufs, xw, hd}) {
     const P = r.pts, hw = r.w * .5, pad = hw + (r.c <= 4 && !r.b ? 14 : 7);
     for (let i = 0; i + 1 < P.length; i++) {
       const [ax, az] = P[i], [bx, bz] = P[i + 1], [ux, uz] = sdir(ax, az, bx, bz);
-      gAdd(ax, az, bx, bz, [ax, az, bx, bz, hw, ux, uz, wi, r.c, +r.b], pad);
+      gAdd(ax, az, bx, bz, [ax, az, bx, bz, hw, ux, uz, wi, r.c, r.b || r.f===64], pad);
     }
   });
   const onRoad = (x, z, pad = 0, mc = 7, skp = -2) =>
     gAt(x, z).some(s => s[8] <= mc && (skp < -1 || !s[9] && s[7] !== skp) && segDist(x, z, s[0], s[1], s[2], s[3]) < s[4] + pad);
   const coll = [], veto = [], aroof = [], DQ = [], atCh = a => ch.tx == a[0] && ch.tz == a[1];
-  const hanok = TB[19]?.[ch.tx + ',' + ch.tz];
+  const key=ch.tx + ',' + ch.tz, hanok = TB[19]?.[key];
   let bIdx = -1;
   // 준공연도 연대,구조(public/data/bldg-era.bin을 메인이 푼 Map, 건물 순서대로 1바이트). 청크 건물 수가 다르면 쓰지 않음(src/building-era.js eraRows와 같은 규칙)
-  let ERA = I.bldgEra?.get(ch.tx + ',' + ch.tz); if (ERA?.length != ch.buildings.length) ERA = 0;
-  const street = (x, z, p, skp) => onRoad(x, z, p, 4, skp);
+  let ERA = I.bldgEra?.get(key); if (ERA?.length != ch.buildings.length) ERA = 0;
+  const street = (x, z, p, skp = -1) => onRoad(x, z, p, 4, skp);
   const [bgAdd, bgAt] = grid25(), inB = (x, z, S, H) => bgAt(x, z).some(Q => Q !== S && !(Q.h < H) && inPoly(x, z, Q));
   const inR = (x, z, r, S) => [-r, 0, r].some(a => [-r, 0, r].some(b => inB(x + a, z + b, S)));
   if (isNear) for (const { pts: Q, h } of ch.buildings) { Q.h = h; bgAdd(...polyBB(Q), Q); }
@@ -283,7 +284,8 @@ function buildChunkMesh({buffer:buf, lod, arch:skip, nbBufs, xw, hd}) {
       gmin = min(gmin, g); gmax = max(gmax, g); gsum += g; cx += x; cz += z;
       const j = (i + 1) % n, [ex, ez, L] = sdir(x, z, P[j * 2], P[j * 2 + 1]);
       s += x * P[j * 2 + 1] - P[j * 2] * z;
-      gmin = min(gmin, ...seq(8).map(t => ht(x + (P[j * 2] - x) * t / 8, z + (P[j * 2 + 1] - z) * t / 8)));
+      // Both vertices are sampled by the outer loop.
+      for (let t = 1; t < 8; t++) gmin = min(gmin, ht(x + (P[j * 2] - x) * t / 8, z + (P[j * 2 + 1] - z) * t / 8));
       EL[i] = L; if (L > bl) { bl = L; ax = ex; az = ez; }
     }
     const [a0, w0, a1, w1] = polyBB(P, ax, az);
@@ -456,7 +458,7 @@ function buildChunkMesh({buffer:buf, lod, arch:skip, nbBufs, xw, hd}) {
       W.q(A2, B2, wv(1, facadeTop), wv(0, facadeTop));
       if (balc && !sideWall && L >= 6 && (m => seq(m).every(t => AR[4].every(o => !inB(...ep((.05 + t * (L - .1) / m) / L, o)))))(ceil(L * 2))) {
         const bc = wc.map((v, i) => min(1, v * .3 + (i > 1 ? .6 : .62)) * shade), bu = mul(bc, .6), q = .2 / L, m2 = ceil(L / 2);
-        const ge = max(...seq(m2).map(t => (t = ep(t / m2, .2), ht(...t) + (street(...t, .1) ? 2.5 : 2.2))));
+        const ge = max(...seq(m2).map(t => (t = ep(t / m2, .2), ht(...t) + (onRoad(...t, .1, 4) ? 2.5 : 2.2))));
         let lb = 0, lt = 0;
         for (let f = 1; f < rows; f++) {
           const y0 = gc + f * floorA, y1 = y0 + 1.2;
@@ -617,17 +619,17 @@ function buildChunkMesh({buffer:buf, lod, arch:skip, nbBufs, xw, hd}) {
       }
     }
   };
-  const oe = isNear ? {} : null;
+  const oe = {};
   for (const r of ways) {
     const P = r.pts, n = P.length;
     if (r.b || n < 2) continue;
     if (r.c <= 5 && n >= 6 && dst(P[0], P[n - 1]) < 20) { tryRbt(P, [r]); if (r.t) continue; }
-    if (oe && r.c <= 4 && r.o) {
+    if (isNear && r.c <= 4 && r.o) {
       const k0 = sk(P[0], .5), k1 = sk(P[n - 1], .5);
       if (k0 !== k1) (oe[k0] ||= []).push([r, k1]);
     }
   }
-  if (oe) for (const k0 in oe) for (const e0 of oe[k0]) {
+  for (const k0 in oe) for (const e0 of oe[k0]) {
     if (e0[0].t) continue;
     const st = [[e0]]; let steps = 0;
     while (st.length && ++steps < 400) {
@@ -661,8 +663,7 @@ function buildChunkMesh({buffer:buf, lod, arch:skip, nbBufs, xw, hd}) {
       // 고속,도시고속 일방 램프가 얕게(약 60도 안) 합류,분기하는 곳은 교차로가 아니므로 위에 그려지는 쪽 차선은 그대로 둔다
       if (dt < .85) { if (!(dt > .5 && s[8] < 2 && me.c < 2 && o.o && me.o && !over)) d = min(d, sd - (s[4] + 1.5)); }
       // 나란히 겹친 차도는 위에 그려지는 쪽(ry 큰 쪽)만 차선을 남긴다: 둘 다 지우면 올림픽대로 합류부처럼 넓은 민짜 아스팔트가 된다
-      else if (_st > .02 && _st < .98 && sd < s[4] + 1.2 && over &&
-          !(dt >= .985 && !me.o && me.w >= max(12, 1.23*o.w) && me.c <= o.c)) d = min(d, (sd - s[4]) * 4);
+      else if (over && _st > .02 && _st < .98 && sd < s[4] + 1.2) d = min(d, (sd - s[4]) * 4);
     }
     return SM?.cross?.(x,z,ux,uz,d) ?? d;
   };
@@ -672,7 +673,6 @@ function buildChunkMesh({buffer:buf, lod, arch:skip, nbBufs, xw, hd}) {
     for (let a = -30; a <= 30; a += 30) for (let b = -30; b <= 30; b += 30) s += use ? sampleT(ov, x + a, z + b, 0, 1) : ht(x + a, z + b);
     return s / 9;
   };
-  const onGround = (x, z, pad) => street(x, z, pad, -1);
   const roadStep = isNear ? 3 : 12, sm = t => (t = clamp(t, 0, 1)) * t * (3 - 2 * t), elevList = [], [eAdd, eAt] = grid25();
   // 지도 꼭짓점이 몰린 곳에서도 일정한 거리로 상판을 고른다. 양 끝의 접속 높이는 고정한다.
   const smoothDeck = (ys, dist, length, low, a) => {
@@ -711,14 +711,14 @@ function buildChunkMesh({buffer:buf, lod, arch:skip, nbBufs, xw, hd}) {
       const hy = maskHan ? hanHit(p[0], p[1], nz, -nx, 1) : null;
       const k = sk(p);
       if(grade?.[e]!=null)return [(E[e]=grade[e])>0,hy];
-      E[e] = SM?.e?.(k) ?? PROFILE[17]?.[k];
+      E[e] = SM?.e(k) ?? PROFILE[17]?.[k];
       return [exp ? hy != null || E[e] !== 0 && !!(r.f & (e ? RFLAG_CONT1 : RFLAG_CONT0)) : fromCenter(p) > 228 || brE[k]?.[0] > 1, hy];
     });
     const c0 = endC[0][0], c1 = endC[1][0], isLow = exp ? tier == 3 && !c0 && !c1 : c && !(c0 && c1) && tot <= 45 && !grade?.some(Boolean);
     if (exp ? (isLow ? tot >= 6 : tot >= 4 || c0 || c1) : (tot >= 22 || c0 || c1)) {
       const g = P.map(p => ht(...p)), d0 = P.map(p => datumAt(...p)), dy = isLow ? RY[c] : RY[0], wf = isLow ? 5.05 : 8.05;
       // 램프 끝 높이 상한(public/data/deck-ends.json, scripts/build-deck-ends.mjs): 땅 끝에서 다리 줄기를 따라 잰 거리 x 기울기
-      const deckH = isLow ? .45 : min(r.dh || .45, SM?.cap?.(E,tot,maskHan) ?? 99);
+      const deckH = isLow ? .45 : min(r.dh || .45, SM?.cap(E,tot,maskHan) ?? 99);
       const eh = endC.map(([on, hy], e) => {
         const i = e ? last : 0, bh = E[e] ?? brE[sk(P[i])]?.[1] ?? deckH;
         return !on || isLow ? 0 : hy != null ? max(0, hy - d0[i] - dy) : bh;
@@ -736,10 +736,10 @@ function buildChunkMesh({buffer:buf, lod, arch:skip, nbBufs, xw, hd}) {
         const on = endC[e][0];
         ys[i] = max((on && !isLow ? d0[i] : g[i]) + dy + eh[e], on && ht(...P[i], 1) == 3 ? wf : -INF);
       });
-      if (!isLow) SM?.g?.(ys,dist,g,maskHan && P);
+      if (!isLow) SM?.g(ys,dist,g,maskHan && P);
       // 갈라지기 전 차로 폭이 겹친 곳은 같은 높이 표본을 차량과 충돌 면에 함께 쓴다.
       if (tot) smoothDeck(ys, dist, tot, isLow, PROFILE[17]?.[sk(P[0], 1) + '/' + sk(P[last], 1)]);
-      SM?.h?.(P,ys,r);
+      SM?.h(P,ys,r);
       return [ys, endC, isLow];
     }
   }
@@ -772,7 +772,7 @@ function buildChunkMesh({buffer:buf, lod, arch:skip, nbBufs, xw, hd}) {
     const ry = r.y;
 
     if (isLandBr(r)) {
-      const deck = profileFor(r, P, SM?.deck?.(r,P,hd?.paint));
+      const deck = profileFor(r, P, SM?.deck(r,P,hd?.paint));
       if (deck) {
         const [ys, endC, isLow] = deck, last = P.length - 1;
         if (isNear) { r.pts = P; r.ys = ys; }
@@ -798,14 +798,14 @@ function buildChunkMesh({buffer:buf, lod, arch:skip, nbBufs, xw, hd}) {
       }
       ribbon(rp, w, ry, rCol, rCode + (SM?.paint?.(rp,P,r) || 0), rCode ? (ex, ez, i) => clamp((min(jc[i], ji(ex, ez, i)) + 6) / 24, 0, 1) : 0);
       // 고속화도로(c0)와, 끝이 고속화도로에 닿고 건물 없는 일방 램프(c1, c2)에는 보도를 깔지 않는다: 비탈을 따라 흰 띠(벽처럼 보임)가 생기던 것 (성수JC 2026-12-12)
-      const hw = w * .5, noSw = c == 0 || (r.o && c <= 2 && [P[0], P.at(-1)].some(p => onRoad(...p, 3, 0)) && !P.some((p, i) => i % 3 == 0 && [1, -1].some(s => [8, 16].some(d => hitsBldg(p[0] + norms[i][0] * s * (hw + d), p[1] + norms[i][1] * s * (hw + d))))));
+      const hw = w * .5, noSw = !c || r.f===64 || (r.o && c <= 2 && [P[0], P.at(-1)].some(p => onRoad(...p, 3, 0)) && !P.some((p, i) => i % 3 == 0 && [1, -1].some(s => [8, 16].some(d => hitsBldg(p[0] + norms[i][0] * s * (hw + d), p[1] + norms[i][1] * s * (hw + d))))));
       const swFull = noSw ? 0 : PROFILE[5][c], runs = [], offsets = [], cands = swFull > 1.8 ? [swFull, 1.8] : [swFull];
       for (const s of swFull ? [1, -1] : []) {
         let q = [], qLen = 0, qW = 0;
         const flush = () => {
           if (q.length > 1 && qLen >= 3) {
             // 교차로 귀퉁이: 곡선 연석과 보도를 깔고 띠 끝을 곡선 시작점까지 줄인다 (public/structs/sidewalk-corners.js)
-            q = SM?.sw?.(q, s, qW, hw, ry, rCol, wi, street, hitsBldg, nbHit) || q;
+            q = SM?.sw(q, s, qW, hw, ry, rCol, wi, street, hitsBldg, nbHit) || q;
             const start = roadB.p.length, e = AR[11].map(([a, b]) => [s * (hw + a), b]);
             ribbon(q, qW, ry + .13, TB[6], 1, 0, s * (hw + qW * .5), s);
             extrude(q, ry, s > 0 ? e : e.reverse(), TB[7]);
@@ -819,7 +819,7 @@ function buildChunkMesh({buffer:buf, lod, arch:skip, nbBufs, xw, hd}) {
           const med = r.o && s < 0 && c <= 3 && gAt(...pt(hw + 7)).some(g => g[7] !== wi && !g[9] && g[8] <= 3 && abs(nz * g[5] - nx * g[6]) > .85 && segDist(...pt(hw + 7), g[0], g[1], g[2], g[3]) < g[4] + 8);
           // 이웃 청크의 차도(nbBufs) 위에는 보도를 깔지 않는다: 청크 경계 교차로에서 보도 띠가 차로를 가로지르던 문제
           const own = [px, pz, nz, -nx, hw];
-          const free = (p,q) => !onGround(...p,q) && !nbHit(...p,q,own);
+          const free = (p,q) => !street(...p,q) && !nbHit(...p,q,own);
           if (!med && jc[i] >= 1 && free(pt(hw + .35),.15)) for (const sw of cands) {
             const m = pt(hw + sw * .5), o = pt(hw + sw);
             if ([m, o].every(p => free(p,.35) && ji(...p, i) >= .5) && !hitsBldg(...o)) { wOk = sw; break; }
@@ -839,14 +839,14 @@ function buildChunkMesh({buffer:buf, lod, arch:skip, nbBufs, xw, hd}) {
   }
   // 교량의 실 렌더 높이가 정해진 뒤 방호벽을 만든다. 다른 층은 그대로 두고
   // 진입로가 차체 높이 안에서 만나는 부분만 연다. 도로 충돌도 같은 메시를 쓴다.
-  if (isNear) SM?.barriers?.(roadB, ways, nbHit, ramps, profileFor, grid25, eAt);
+  if (isNear) SM?.barriers(roadB, ways, nbHit, ramps, profileFor, grid25, eAt);
   for (const [P, ys, w, lowBr, wi, rCol, rCode] of elevList) {
     ribbon(P, w, ys, rCol, rCode);
     const hw = w * .5, bw = hw * .64, d1 = lowBr ? -.58 : -1.38;
     extrude(P, ys, [[hw, 0], [hw, -.48], [bw, d1], [-bw, d1], [-hw, -.48], [-hw, 0]], ways[wi].g || TB[8]);
     // 난간,방음벽은 그리지 않는다 (차로를 막거나 꼬이는 버그가 잦아 빼기로 함)
     if (!isNear || lowBr) continue;
-    SM?.piers?.(roadB, P, ys, w, wi, eAt, maskHan && hanHit, onGround); // 교각: 입체 구조물 모듈(public/structs)
+    SM?.piers(roadB, P, ys, w, wi, eAt, maskHan && hanHit, street); // 교각: 입체 구조물 모듈(public/structs)
   }
 
   // 횡단보도,정지선 노면 판(det 2): 교차로 팔마다, 그리고 길 중간 실제 횡단보도(xw: 판 시작점 x, z, 방향 ux, uz, 반폭, 등급)
@@ -857,7 +857,7 @@ function buildChunkMesh({buffer:buf, lod, arch:skip, nbBufs, xw, hd}) {
       const v = roadB.v(vx, ht(vx, vz) + dy, vz, 0, 1, 0, col, 2, u, wv);
       if (iz && ix) { const a = v - nxC - 2; roadB.q(a, a + 1, v, v - 1); }
     }
-    SM?.zx?.(p0x, p0z, dx, dz, hw, dy, dLen); // 곡선 연석 귀퉁이에 닿는 횡단보도는 연석까지 늘린다
+    SM?.zx(p0x, p0z, dx, dz, hw, dy, dLen); // 곡선 연석 귀퉁이에 닿는 횡단보도는 연석까지 늘린다
   };
   for (let i = 0; i < xw?.length; i += 6) { const [x, z, dx, dz, hw, c] = xw.subarray(i, i + 6); pad(x, z, dx, dz, hw, RY[c] + .022, 3.6, [hw / 30, 0, 0]); }
   if (isNear) {
@@ -914,13 +914,9 @@ function buildChunkMesh({buffer:buf, lod, arch:skip, nbBufs, xw, hd}) {
     }
   }
 
-  const transfers = [], pk = b => b.k(transfers), nz = a => a.length ? a : null;
-  const [trees0Mats, trees1Mats] = [trees0, trees1].map(src => {
-    if (!src.length) return null;
-    const mats = new Float32Array(src);
-    transfers.push(mats.buffer);
-    return mats;
-  });
+  const transfers = [], nz = a => a.length ? a : null;
+  const mk = (v, T = Float32Array) => { const a = new T(v); transfers.push(a.buffer); return a; };
+  const pk = b => b.k(mk), [trees0Mats, trees1Mats] = [trees0, trees1].map(src => src.length ? mk(src) : null);
   let treeBs = null;
   if (trees0Mats || trees1Mats) {
     treeBs = bMid(tb);
@@ -929,9 +925,9 @@ function buildChunkMesh({buffer:buf, lod, arch:skip, nbBufs, xw, hd}) {
 
   const road = pk(roadB);
   // Finalise road surfaces even when no HD tile is available.
-  SM?.hd?.(road, hd, transfers);
-  const roadSegs = isNear ? ways.filter(w => w.c <= 7).map(({ c, w, b: bridge, pts, ys, s: sidewalkRuns, so, o }) => ({
-    c, w, o, bridge, pts, ys, sidewalkRuns, sidewalkSide: 1,
+  SM?.hd(road, hd, transfers);
+  const roadSegs = isNear ? ways.filter(w => w.c <= 7).map(({ c, w, f, b: bridge, pts, ys, s: sidewalkRuns, so, o }) => ({
+    c, w, f, o, bridge, pts, ys, sidewalkRuns, sidewalkSide: 1,
     sidewalkSurfaces: so?.map((start, i) => road.pos.subarray(start, start + sidewalkRuns[i].length * 6)),
   })) : null;
 
