@@ -25,6 +25,17 @@ assert.deepEqual(updateRoadLenses(structuredClone(TM)), TM, 'the offline vehicle
 const changed = structuredClone(TM);
 changed.veh[3] = changed.veh[3].replace('distanceToEye>58.', 'distanceToEye>32.');
 assert.throws(() => updateRoadLenses(changed), /different lens revision/);
+// Moving slots retain their signal bits when compacted. Plain parked
+// slots carry both siren bits, so neither end should emit at a distance.
+assert.ok(TM.veh[3].includes('pkd=1.-step(23.5,mod(vS,32.))'));
+const mask = signal => signal % 32 < 23.5 ? 1 : 0;
+for (const slot of [0, 1, 9, 155]) {
+  for (const signal of [0, 4, 7, 8, 16, 23]) assert.equal(mask(32 * slot + signal + 16 / 2048), 1);
+  assert.equal(mask(32 * slot + 24 + 16 / 2048), 0);
+}
+const unmasked = structuredClone(TM);
+unmasked.veh[3] = unmasked.veh[3].replace('stop*2.3))*pkd;', 'stop*2.3));');
+assert.throws(() => updateRoadLenses(unmasked), /different lens revision/);
 // the shader classifier this test ports (veh[1]); a change there must be ported below
 const K = 'float k=p.y>1.5&&abs(c.r-.62)<.03&&abs(c.g-.3)<.03&&c.b<.03?9.:p.y>1.5&&(abs(c.r-.6)<.03&&c.g<.03||abs(c.b-.55)<.03&&c.r<.05&&c.g>.04)?8.:c.g>.8&&c.r<.05?5.:p.z<-Z&&c.r>c.g*3.&&c.b>c.g*.6?2.:p.z>Z*1.1&&c.b>.62&&c.b>c.r*1.1?1.:';
 assert.ok(TM.veh[1].includes(K), 'veh[1] lamp classifier is the ported one');
