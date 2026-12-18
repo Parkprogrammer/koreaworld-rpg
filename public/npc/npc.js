@@ -2288,7 +2288,13 @@ export function createNpcManager(
       // 일행이 1초 넘게 서 있으면(가게 앞, 약속 장소) 뒤를 따르던 동료는 비스듬히 앞으로 나와 1.05 m 거리에서 마주 본다(F-formation, Kendon 1990).
       // 아이는 보호자 곁에 그대로 둔다. 건널목 대기 줄에서는 나란히 선다
       const grp = g && !g.ab && a.cmp && g.wt > 1 && g.wt < 99 && !g.sit && !g.xg && !g._crossWalk && !a.sit;
+      // 손잡고 걷기 (추정): 8살 이하 아이는 우산, 유모차가 없으면 보호자 왼쪽(빈손 쪽)에 붙어 손을 잡는다
+      a.hih = !!(g && !g.ab && isKid(a.npc) && (a.npc.age ?? 9) <= 8 && !a.sit && !g.sit && !g.strl && !(a.soloCanopy || a.sharedCanopy || a.passGrip || g.soloCanopy || g.sharedCanopy || g.passGrip || g.liftGrip));
+      if (a.hih) g.hihK = a, g.hihT = simT;
+      // 아이와 걷는 보호자는 아이 걸음에 맞추고, 아이가 1.2 m 넘게 처지면 점점 늦추고 6 m 넘게 처지면 서서 기다린다 (어른이 아이와 걸으면 느려진다; 크기는 추정)
+      if (g && !g.ab && isKid(a.npc)) { const lag = -((a.x - g.x) * sin(g.yaw) + (a.z - g.z) * cos(g.yaw)); if (!(g._kidT === simT) || lag > g._kidLag) { g._kidLag = lag; g._kidSpd = a.spd0 || a.spd; } g._kidT = simT; }
       if (rw) {} else if (grp) [tx, tz] = chatXY(g, a);
+      else if (a.hih) { tx = g.x - sin(g.yaw) * .12 + cos(g.yaw) * .42; tz = g.z - cos(g.yaw) * .12 - sin(g.yaw) * .42; if (!swOk(tx, tz, 2)) [tx, tz] = kidXY(g, 1); }
       else if (g && !g.ab) [tx, tz] = kidXY(g, a.soloCanopy && g.soloCanopy ? a.ks * 1.8 : a.ks); // 둘 다 우산을 쓰면 우산이 겹치지 않게 옆으로 더 벌어져 걷는다
       else { cacheWayTarget(a, stillPlayer); tx = a._tx; tz = a._tz; }
       const rem = d2(tx, tz, a.x, a.z);
@@ -2551,8 +2557,9 @@ export function createNpcManager(
         // A narrow bollard gap needs a more precise launch point.
         if (rem > .34 || rem > .08 && (a._arc || a._np?.meal || a._np?.back || !a.vi && a._np?.via?.[6]?.site)) {
           lx = (tx - a.x) / rem; lz = (tz - a.z) / rem;
-          let speed = rw ? min(5.4, max(a.spd, rem * .85)) : g ? max(a.spd, min(g.spd * 1.15, rem * 1.1)) :
+          let speed = rw ? min(5.4, max(a.spd, rem * .85)) : g ? max(a.spd, min(max(g.spd * 1.15, isKid(a.npc) && rem > 2.5 ? 2 : 0), rem * 1.1)) :
             a._np?.speed || streetPace(a, dt, wxm === 'snow' || isR || icy || snowL, walking && dp < 2.6, lx, lz);
+          if (!g && a._kidT > simT - .5) { const lg = a._kidLag; speed = min(speed, (a._kidSpd || speed) * 1.05) * (lg > 1.2 ? max(.4, 1 - (lg - 1.2) * .25) : 1); if (lg > 6 && !a.xg) a.wt = max(a.wt || 0, .5); }
           const sideBySide = clearWalk && canPass && dp < 3.6 && (a.rainBit === FRIEND_STREET || a.rainBit === MEET_STREET && a.afterMeet) &&
             (a.gm === a.bondUntil && a.gm > simT || a.strollUntil > simT || pair.actor === a) &&
             (a.bondRead || a.bondUntil > simT) && saved[a.npc.uuid]?.bond?.revision === a.bondRevision;
@@ -2731,7 +2738,7 @@ export function createNpcManager(
         a.sph = a.sit && !a.stall && seatPhoneOn(a.hs0, n?.age ?? 30, simT); // 벤치에 앉으면 꽤 많은 시간 휴대폰을 본다 (추정, 근거리 아바타만 그림)
         a.strl = !a.stall && !a.sit && a.arch !== 'kr-senior-m' && pushesStroller(a.hs0, n?.age ?? 0, h, isR, a.activity);
         a.wet = isR && !(a.soloCanopy || a.sharedCanopy || a.passGrip || a.liftGrip) && !a.sit; // 우산 없이 비를 맞는 중 (근거리 아바타는 손으로 머리를 가린다)
-        a.wsN = a.sit ? 0 : pickStyle({ seed: a.hs0, age: n?.age, male: n?.sex === T.ch.sx[0], b5: a.b5, mood: a.md, activity: a.activity, carry: !!a.carry || a.strl, cane: a.arch === 'kr-senior-m' || a.strl, rush: a._rush || a._brisk },
+        a.wsN = a.sit ? 0 : pickStyle({ seed: a.hs0, age: n?.age, male: n?.sex === T.ch.sx[0], b5: a.b5, mood: a.md, activity: a.activity, carry: !!a.carry || a.strl || a.hih || a.hihT > simT - .5, cane: a.arch === 'kr-senior-m' || a.strl || a.hih || a.hihT > simT - .5, rush: a._rush || a._brisk },
           { tempC: weather?.liveData?.tempC, hour: h, rain: isR, t: simT, umbrella: !!(a.soloCanopy || a.sharedCanopy || a.passGrip || a.liftGrip) });
       }
       // 바꿀 스타일은 팔다리가 몸 옆을 지날 때(switchOk) 적용해 팔 폭과 보폭이 튀지 않게 한다. 서 있거나 앉았거나 뛰면 바로
@@ -2747,6 +2754,24 @@ export function createNpcManager(
       // 우산 없이 비를 맞으며 걷는 군중은 빈손을 이마 위로 올려 가린다 (근거리 shieldHead와 같은 자리; 통화, 화면 보기 중에는 그 손을 쓰므로 안 함)
       if (a.wet && mv && a._av == null && cMat?.userData.grip && slot.fade.itemSize === 4 && a.ws !== STY.call && a.ws !== STY.screen && a.arch !== 'kr-senior-m' && !isKid(a.npc))
         slot.fade.setW(k, Math.round(.07 * 160 + 96) * 65536 + Math.round(min(1.95, (a.hM || 1.65) / (a.hs || 1) * .99) * 128) * 256 + Math.round(.13 * 160 + 96));
+      // 손잡고 걷기: 보호자 왼손(빈손, 양수)과 아이 오른손(음수)이 둘 사이 한 점에서 만난다. 근거리 아바타는 같은 점을 a.hH로 받는다
+      const hk = a.hih ? a : a.hihK?.hih && a.hihT > simT - .3 && liveAct.get(a.hihK.npc?.uuid) === a.hihK ? a.hihK : null, hg = hk && (hk === a ? g : a);
+      a.hH = null;
+      if (hk && hg) {
+        const sk = sin(hk.yaw), ck = cos(hk.yaw), sg = sin(hg.yaw), cg = cos(hg.yaw), yk = hk._gy ?? hk.y ?? 0, ygd = hg._gy ?? hg.y ?? 0;
+        const H = { x: (hg.x + cg * .2 * (hg.hs || 1) + hk.x - ck * .16 * (hk.hs || 1)) / 2 + (sg + sk) * .03, z: (hg.z - sg * .2 * (hg.hs || 1) + hk.z + sk * .16 * (hk.hs || 1)) / 2 + (cg + ck) * .03 };
+        H.y = Math.min(ygd + .72 * (hg.hM || 1.7) / 1.7, yk + .66 * (hk.hM || 1.2));
+        const far = hy(hg.x + cg * .2 - (hk.x - ck * .16), hg.z - sg * .2 - (hk.z + sk * .16)) > .7;
+        if (!far) {
+          a.hH = H;
+          if (a._av == null && cMat?.userData.grip && slot.fade.itemSize === 4 && !a.sit) {
+            const dx = H.x - a.x, dz = H.z - a.z, s0 = sin(a.yaw), c0 = cos(a.yaw), hs = a.hs || 1;
+            const lx = cl((dx * c0 - dz * s0) / hs, -.6, .99), lz = cl((dx * s0 + dz * c0) / hs, -.6, .99), ly = cl((H.y - (a._gy ?? a.y ?? 0)) / hs, 0, 1.95);
+            const v = Math.round(lx * 160 + 96) * 65536 + Math.round(ly * 128) * 256 + Math.round(lz * 160 + 96);
+            slot.fade.setW(k, a === hk ? -v : v);
+          }
+        }
+      }
       // 유모차를 미는 군중은 빈손으로 손잡이를 잡는다 (허리 높이, 몸 앞 40 cm)
       else if (a.strl && a._av == null && cMat?.userData.grip && slot.fade.itemSize === 4 && !(a.soloCanopy || a.sharedCanopy || a.passGrip || a.liftGrip))
         slot.fade.setW(k, Math.round(.1 * 160 + 96) * 65536 + Math.round(min(1.95, (a.hM || 1.65) / (a.hs || 1) * .58) * 128) * 256 + Math.round(.36 * 160 + 96));
