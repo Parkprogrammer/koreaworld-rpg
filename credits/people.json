@@ -206,6 +206,20 @@
       ]
     },
     {
+      "id": "lastdefiance20",
+      "name": "lastdefiance20",
+      "github": "lastdefiance20",
+      "kind": "human",
+      "match": ["d73375c57e449d5b"],
+      "notes": [
+        {
+          "date": "2026-12-18",
+          "en": "Thank you for reshaping the first play: a three step guide, a daily destination with directions, fast travel or saving from map, search and phone, foldable shortcuts on desktop, phone app folders, and before and after shots for every screen.",
+          "ko": "첫 플레이를 다듬어 주셔서 고맙습니다. 세 단계 가이드, 지도와 검색과 스마트폰에서 같은 방식으로 고르는 길 안내, 바로 이동, 저장, 접히는 PC 단축키, 스마트폰 앱 폴더를 만들고 모든 화면의 전후 비교까지 남겨 주셨습니다."
+        }
+      ]
+    },
+    {
       "id": "pilab-mac",
       "name": "PILab asset machine",
       "kind": "machine",

@@ -12,6 +12,7 @@ import { possible, regionTravel } from '../../src/region-travel.js';
 const { seaWalk, shore, front } = land;
 import { createKoreaStreamer } from '../../src/korea-stream.js';
 import { decodeChunk, decodeTerrainTile } from '../../src/chunk-decode.js';
+import { ChunkCollider } from '../../src/streamer.js';
 const read = path => readFileSync(new URL('../../public/' + path, import.meta.url));
 // Check every content-addressed shard, including the ones outside the demo cities.
 const inflate = name => inflateRawSync(read('north/'+name+'.bin'));
@@ -159,14 +160,23 @@ for (const [nx,nz] of [[-112,-161],[-111,-161],[-108,-161],[-112,-162],[-111,-16
 const scene = new THREE.Scene(), boxes = [];
 const ctx = new Proxy({}, { get:()=>()=>{} });
 globalThis.document = { createElement:()=>({ getContext:()=>ctx }) };
-globalThis.__game = { THREE };
+let closed=0, displayHour=12;
+globalThis.__game = { THREE, clockH:()=>displayHour };
+globalThis.createImageBitmap=async blob=>{
+  const file=Buffer.from(await blob.arrayBuffer());
+  assert.equal(file.toString('ascii',8,12),'WEBP');
+  assert.ok(file.length < 24000);
+  return { close(){closed++} };
+};
 const local = await loadNorth({ toXZ:xy, scene, land,
   loadScenery:()=>import('../../public/app-ext/pyongyang.js'),
   loadTransit:()=>import('../../public/app-ext/north-transit.js') });
 const collider={ addExtra: list => boxes.push(...list), removeExtra(list) {
   for (const b of list) { assert.ok(boxes.includes(b)); boxes.splice(boxes.indexOf(b),1); }
 } };
-for (const id of ['square','namdae','walkway','wonsan','friendship','ryugyong']) {
+assert.equal(sites.goeup.footprintEstimated,true);
+assert.equal(requests.includes('north/station-art.webp'),false);
+for (const id of ['namdae','station','square','walkway','wonsan','friendship','kwaksan','goeup','ryugyong']) {
   const p=sites[id], city=p.city || '평양';
   await local.prime(p.x,p.z,collider);
   local.update(p,new Map(),collider);
@@ -174,7 +184,53 @@ for (const id of ['square','namdae','walkway','wonsan','friendship','ryugyong'])
   const obj=scene.getObjectByName(p.name);
   assert.ok(obj?.geometry.boundingSphere.radius>1,p.name);
   assert.ok(Math.hypot(obj.position.x-p.x,obj.position.z-p.z)<.01);
+  if (id==='namdae')assert(!requests.includes('north/station-art.webp'));
+  if (id==='station') {
+    const clock=scene.getObjectByName('Station clock');
+    assert.equal(clock.count,8);
+    const hands=clock.instanceMatrix.array;
+    assert.ok([...hands].every(Number.isFinite));
+    const dial=hands.slice();
+    displayHour=15.25;
+    local.update(p,new Map(),collider);
+    for(let i=0;i<8;i++){
+      const off=i*16;
+      assert.notDeepEqual(hands.slice(off,off+16),dial.slice(off,off+16));
+      assert.ok(Math.abs(hands[off+13]-33)<1.16);
+    }
+    displayHour=12;
+  }
 }
+// Use actual walking radius and shin clearance on the four stands. Check
+// the aisles and both ends as well as every riser in both directions.
+const walk=new ChunkCollider();
+walk.addExtra(boxes);
+for (const [x,z,yaw] of [[-81.25,-77.26,-.012],[-36.2,-77.86,-.022],[-36.2,118.2,Math.PI-.012],[-94.5,118.75,Math.PI-.007]]) {
+  for(const u of [-14,0,14]) {
+    let prev=12, high=12;
+    for(let j=0;j<=220;j++){
+      const v=Math.abs(110-j)*.05-2.28;
+      const [a,b]=world(sites.square,x+u*Math.cos(yaw)-v*Math.sin(yaw),z+u*Math.sin(yaw)+v*Math.cos(yaw));
+      const deck=local.deck(a,b) ?? 12;
+      assert.ok(Math.abs(deck-prev)<.23,'step '+[x,z,u,v,deck,prev]);
+      assert(!walk.push({x:a,z:b},.35,prev+.5),'blocked '+[x,z,u,v]);
+      prev=deck;
+      high=Math.max(high,deck);
+    }
+    assert.equal(high,14);
+  }
+}
+for(const [u,v] of [[-59,-77],[-65,118]])for(const direction of [1,-1]){
+  let prev=local.deck(...world(sites.square,u,v-4.2*direction)) ?? 12;
+  for(let i=-42;i<=42;i++){
+    const [x,z]=world(sites.square,u,v+direction*i*.1);
+    assert(!walk.push({x,z},.35,prev+.5),'aisle '+[u,v,i]);
+    const h=local.deck(x,z) ?? 12;
+    assert.ok(Math.abs(prev-h)<.23,'aisle step '+[u,v,i]);
+    prev=h;
+  }
+}
+assert.equal(requests.filter(p=>p==='north/station-art.webp').length,1);
 assert.equal(requests.filter(p=>p==='north/cities.bin').length,1);
 assert.equal(requests.filter(p=>p==='north/models.bin').length,1);
 assert.ok(boxes.length && boxes.every(p=>p.x0<p.x1 && p.z0<p.z1 && Number.isFinite(p.top)));
@@ -227,6 +283,9 @@ for(const mesh of parts)assert.ok(mesh.position.y>12 && mesh.position.y<14);
 local.tramTracks([],0,0);
 assert.ok(!fleet.children.some(m=>m.visible));
 local.dispose();
+await Promise.resolve();
+assert.equal(closed,1);
+delete globalThis.createImageBitmap;
 assert.equal(scene.children.length,0);
 assert.equal(boxes.length,0);
 w.disableNorth();

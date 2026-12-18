@@ -203,6 +203,30 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, land, .
   const regions = meta.cities.map(([sigungu, en, a, o]) => ({ ...at(a, o), sido: '북한', sigungu, en }));
   const sites = meta.sites.map(p => ({ ...p, ...at(p.lat, p.lon) }));
   const bank = land.embankment(sites.find(p=>p.key==='square'));
+  // Index only explicitly authored platforms and treads. The same four
+  // points drive both floor contact and collision, even after rotation.
+  const treads = new Map();
+  const cell=(x,z)=>floor(x/16)*65536+floor(z/16);
+  function registerTread(b) {
+    const [x,z,a,c] = b.pts;
+    const d=b.pts[6],e=b.pts[7], w=Math.hypot(a-x,c-z),h=Math.hypot(d-x,e-z);
+    const t={x,z,ux:(a-x)/w,uz:(c-z)/w,vx:(z-c)/w,vz:(a-x)/w,w,h,top:b.top};
+    for(let i=floor(b.x0/16);i<=floor(b.x1/16);i++)for(let j=floor(b.z0/16);j<=floor(b.z1/16);j++) {
+      const k=i*65536+j;
+      if(!treads.has(k))treads.set(k,[]);
+      treads.get(k).push(t);
+    }
+  }
+  function footing(x,z) {
+    const list=treads.get(cell(x,z));
+    if(!list)return;
+    let height;
+    for(const t of list) {
+      const u=(x-t.x)*t.ux+(z-t.z)*t.uz, v=(x-t.x)*t.vx+(z-t.z)*t.vz;
+      if(u>=-.023 && v>=-.023 && u<=t.w+.023 && v<=t.h+.023 && !(height>=t.top)) height=t.top;
+    }
+    return height;
+  }
   const pier = land.shoreDeck(sites);
   const crossing = sites.find(p=>p.key==='friendship');
   const truss = crossing && { x:crossing.x, z:crossing.z, y:crossing.y,
@@ -236,6 +260,8 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, land, .
     unha: [38.992369,125.72903,36.6,-.4], island:[38.989802,125.743178,9,-.08],
     ryomyong: [39.059094,125.761317,313,-.33], park: [39.043849,125.755136,91.1,-.1],
     river: [39.019016,125.7561927,103,-.105],
+    kwaksan: [39.6846435,125.0792739,3.4,-.128],
+    goeup: [39.6070951,125.3080657,68.4,-.096],
     namdae: [37.9715493,126.5565915,352,-.118],
     friendship: [40.1117987,124.397072,313.5,-.06],
     walkway: [39.1754139,127.4294073,73,-.04],
@@ -262,7 +288,16 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, land, .
     if (!districts.has(name)) districts.set(name, { name, sites: [] });
     districts.get(name).sites.push(p);
   }
-  let river;
+  let river, panel;
+  function stationArt() {
+    // A small, static pair of original paintings. No panels on unrelated
+    // civic buildings or on a station without a photographic reference.
+    if (!globalThis.createImageBitmap) return;
+    return panel ||= fetch('north/station-art.webp', { signal })
+      .then(r => { if (!r.ok) throw Error('Station panel '+r.status); return r.blob(); })
+      .then(b => createImageBitmap(b))
+      .catch(e => { if (!signal.aborted) console.warn(e); panel = null; });
+  }
   const modelData = cache(file, 2);
   // Winter Sentinel-2 observations show the main Taedong channel remaining
   // open even with snow on the banks. Keep weather, time and wave inputs live.
@@ -284,10 +319,16 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, land, .
     for (const d of districts.values()) {
       const capital = d.name === '평양', center = d.sites[0];
       if ((center.x-x)**2+(center.z-z)**2 > (capital ? 15000 : 6500)**2) continue;
-      return d.task ||= Promise.all([loadScenery(), capital && file('skyline'), modelData(capital ? 'models' : 'cities')])
-        .then(([m, buf, models]) => { if (!signal.aborted) d.city = m.createPyongyang({
+      if (d.task) return d.task;
+      const station = d.sites.find(s => ['station', 'kwaksan', 'goeup'].includes(s.key));
+      return d.task = Promise.all([loadScenery(), capital && file('skyline'), modelData(capital ? 'models' : 'cities'),
+        station && stationArt()]).then(([m, buf, models, art]) => {
+        if (signal.aborted) return;
+        d.city = m.createPyongyang({
           scene, name:d.name, sites:d.sites, collider, models, blocks:buf && JSON.parse(td.decode(buf)),
-        }); }).catch(e => { d.task = null; if (!signal.aborted) console.warn(e); });
+          art, registerTread, station:station?.name.slice(0,-1),
+        });
+      }).catch(e => { d.task = null; if (!signal.aborted) console.warn(e); });
     }
   }
   // Do not load vehicle meshes in a city until the railway renderer
@@ -318,9 +359,11 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, land, .
       pending = null;
       relief?.dispose();
       river?.dispose();
+      panel?.then(bitmap => bitmap?.close());
       vehicles?.dispose();
       for (const d of districts.values()) d.city?.dispose();
       districts.clear();
+      treads.clear();
     },
     tramTracks,
     get vehicles() { return vehicles; },
@@ -346,7 +389,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, land, .
            surf.codeAt(tx*C, tz*C+250) || surf.codeAt(tx*C+250, tz*C+250)),
     macro: (kind, tx, tz) => vectors(kind+'_'+keyOf(tx >> 5, tz >> 5)),
     terrain: terrainReader(terrainField, bank),
-    deck(x,z) { return bank.deck(x,z) ?? pier(x,z); },
+    deck(x,z) { return bank.deck(x,z) ?? pier(x,z) ?? footing(x,z); },
     railTiles: meta.tiles.rw,
     rail: async key => JSON.parse(td.decode(await fetchTile('rw', key))),
     update(pos, loaded, collider) {
