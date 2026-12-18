@@ -9,6 +9,7 @@ import sys
 from PIL import ImageDraw
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from station_roofs import fan_tile, plant_room
 from station_facades import Building, beam, direction, panel, region, scale
 from station_storeys import fit_rooms, room_front
 from station_gangnam_crossing import (GLASS, awning, details, glass, lettering,
@@ -141,8 +142,6 @@ def df_tower(b,site):
         elif w.w>=3:
             panel(b.glass,p,-.68,.68,y,cap,.198,86,-86,
                   [(.1,0),(.157,0),(.157,1),(.1,1)])
-    b.trim.box(3.41,top,-46.5,6.4,1.18,9.25,'grille')
-    b.trim.box(3.41,top+1.15,-46.5,6.64,.142,9.46,'nickel')
 
 
 def dossie_one(b,site):
@@ -194,8 +193,6 @@ def dossie_one(b,site):
                 b.trim.box(-3.1,low,.429,1.31,cap-low,.154,'grille',p,wall=True)
         elif i==6:
             panel(b.glass,p,-1.21,1.21,y,cap,.226,87,-87)
-    b.stone.box(1.28,top,-13.34,11.42,.738,12.97,'silver')
-    b.trim.box(1.28,top+.687,-13.34,11.78,.163,13.26,'zinc')
 
 
 def gangnam363(b,site):
@@ -238,8 +235,6 @@ def gangnam363(b,site):
                                 2.47,.91,.208,'soffit',p,wall=True)
             if i==2:
                 shop_level(b,w,y,low,6,'ash',1)
-    b.stone.box(1.45,top,12.39,8.33,.99,7.62,'sand')
-    b.trim.box(1.45,top+.88,12.39,8.64,.17,7.87,'zinc')
 
 
 def art_wall(b,w):
@@ -334,16 +329,16 @@ def dossie_two(b,site):
                     b.trim.box(x,low,.322,3.41,cap-low,.448,'grille',p,wall=True)
             elif i==3:
                 b.trim.box(-1.38,low,.337,2.62,cap-low,.492,'grille',p,wall=True)
-    b.trim.box(3.24,top,47.18,6.23,.69,9.14,'grille')
-    b.trim.box(3.24,top+.647,47.18,6.41,.12,9.26,'nickel')
 
 
 if __name__ == '__main__':
     lots = json.loads(subprocess.check_output(['node','scripts/fit-gangnam-crossing.mjs','--plan']))
     row = Building('gangnam-seocho',light=.99)
+    fan_tile(row.tex)
     cladding(row.tex)
     for index,build in [(86,df_tower),(87,dossie_one),(88,gangnam363),(89,dossie_two)]:
         site = lots[str(index)]
         build(row,site)
+        plant_room(row,site,index)
         row.hosts.append((LABELS[index],site['ring'],min(site['street'])-1.2,site['top']))
     row.export()

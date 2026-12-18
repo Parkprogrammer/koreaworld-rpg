@@ -9,6 +9,7 @@ import sys
 from PIL import Image, ImageDraw
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from station_roofs import fan_tile, plant_room
 from station_facades import Building, Layer, beam, direction, gradient, mix, panel, region, scale
 from station_gangnam_crossing import (GLASS, awning, details, glass, lettering, lobby_doors,
                                       office_grid, screen, title, walls, windows)
@@ -141,7 +142,6 @@ def fine_tower(b,site):
             b.trim.box(x,cap,.486,.184,top-cap,.486,'aluminium',p)
         w.shelf(b.trim,'steel',top-.48,.262,.912)
         w.shelf(b.trim,'aluminium',top-.264,.278,1.009)
-    b.trim.box(3.73,top,-42.3,8.37,.63,9.67,'grille')
 
 
 def miwang(b,site):
@@ -187,8 +187,6 @@ def miwang(b,site):
             screen(b,led,12.6,low+1.82,17.3,artwork='fold')
         else:
             b.trim.box(0,low,.247,w.w*.28,top-low,.297,'grille',p,wall=True)
-    b.trim.box(-7.51,top,8.4,9.21,.724,5.68,'grille')
-    b.trim.box(-7.51,top+.71,8.4,9.48,.143,5.87,'aluminium')
 
 
 def arch(b,w,low):
@@ -300,8 +298,6 @@ def daeryung(b,site):
                 b.stone.box(0,top+k*.811-.174,d-1.32,width+.28,.237,3.32,'buff',p)
             for x in (-.971,0,.971):
                 b.trim.box(x,cap+3.21,1.062,.237,top-cap-2.761,.148,'granite',p)
-    b.stone.box(2.56,top,38.16,11.18,.82,13.87,'rose')
-    b.trim.box(2.56,top+.786,38.16,11.65,.124,14.21,'soffit')
 
 
 def low_rise(b,site,lot):
@@ -347,6 +343,7 @@ def low_rise(b,site,lot):
 if __name__ == '__main__':
     lots = json.loads(subprocess.check_output(['node','scripts/fit-gangnam-crossing.mjs','--plan']))
     row = Building('gangnam-yeoksam',light=1.04)
+    fan_tile(row.tex)
     row.extra.append(Layer('Station screens',.51,.04,1.27))
     cladding(row.tex)
     for index,build in [(185,daeryung),(186,low_rise),(187,low_rise),(189,fine_tower),(364,miwang)]:
@@ -355,5 +352,6 @@ if __name__ == '__main__':
             build(row,site,index)
         else:
             build(row,site)
+        plant_room(row,site,index)
         row.hosts.append((LABELS[index],site['ring'],min(site['street'])-1.2,site['top']))
     row.export()

@@ -316,7 +316,8 @@ function buildChunkMesh({buffer:buf, lod, roofParts, arch:skip, nbBufs, xw, hd, 
     const palaceGate = atCh(PG0) && abs(cx + PG0[2]) < 2 && abs(cz + PG0[3]) < 2 &&
       abs(x1 - x0 - PG0[4]) < 1 && abs(z1 - z0 - PG0[5]) < 1;
     const spec = roofParts?.[bIdx];
-    const crown = spec && n === 4 && abs(spec.height - h) < .05 ? spec : null;
+    const fitted = spec && abs(spec.height - h) < .05 && (spec.fitted || (spec.pieces && n === 4));
+    const crown = fitted && spec.pieces ? spec : null;
     const gc = ht(cx, cz), base = gmin - 1.2, datum = min(gsum / n, gc);
     const top = max(datum + (crown ? crown.deck : h), gmax + 2.6);
     const r = hr(3, 3), r2 = rR(cz * 5, cx * 2), norm = !palaceGate && !isFill, jt = x => .93 + x * .14;
@@ -524,7 +525,8 @@ function buildChunkMesh({buffer:buf, lod, roofParts, arch:skip, nbBufs, xw, hd, 
       }
     }
 
-    const core = isNear && !crown && !isFill && !hipRise && bA > 250 && h >= 12 && n >= 4;
+    // A fitted plant room already has an aligned footprint in the landmark.
+    const core = isNear && !fitted && !isFill && !hipRise && bA > 250 && h >= 12 && n >= 4;
     if (core) {
       const oc = wc.map((v, i) => v * (i > 1 ? .9 : .88));
       if (slabW > 0) {
@@ -536,7 +538,7 @@ function buildChunkMesh({buffer:buf, lod, roofParts, arch:skip, nbBufs, xw, hd, 
       } else if (inP(cx, cz, bM * .16)) box(wallB, cx, top, cz, bM * .22, 3, bM * .22, oc);
     }
 
-    if (isNear && !isFill && !roofIsGiwa && lr && h >= 6 && abs(s) >= 80) {
+    if (isNear && !fitted && !isFill && !roofIsGiwa && lr && h >= 6 && abs(s) >= 80) {
       const hv = hr(11, 13), O = [[cx, cz, bM * .16 + 1]], fr = (x, z, r) => O.every(([a, b, q]) => hypot(x - a, z - b) > q + r);
       if (hv < .7) {
         const [px, pz] = tv(fl(rR(cz * 17, cx * 19) * n), .45), sz = 1.2 + hv * .8, hs = sz * .5;
@@ -605,7 +607,10 @@ function buildChunkMesh({buffer:buf, lod, roofParts, arch:skip, nbBufs, xw, hd, 
     }
 
     if (isNear) coll.push(mkC(P, x0, z0, x1, z1, top + hipRise, { ridge, k, gw, proceduralFacade, pil: piloti, win: win * rows, sg: SG }));
-    if (isNear && crown) coll[coll.length - 1].openCrown = true;
+    if (isNear && fitted) {
+      coll[coll.length - 1].fittedRoof = true;
+      if (crown) coll[coll.length - 1].openCrown = true;
+    }
   }
 
   const [giAdd, giAt] = grid25();

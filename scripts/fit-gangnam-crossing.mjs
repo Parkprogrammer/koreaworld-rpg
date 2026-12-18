@@ -29,7 +29,7 @@ const intersection = {
 const avenue = {
   ...intersection, id: 'gangnam-avenue', name: '강남역 북쪽 강남대로', gu: '강남구',
   lat: 37.49910, lon: 127.02761, h: 96, r: 116, hostChunk: [8, 14],
-  glb: 'models/heroes/gangnam-avenue.glb',
+  glb: 'models/heroes/gangnam-avenue.glb', coll: [],
 };
 const south = {
   ...intersection, id: 'gangnam-south', name: '강남역 남쪽 강남대로', gu: '강남구',
@@ -159,14 +159,15 @@ function plan(i, rows, center) {
   const roof = Math.max(Math.min(sum/n, heightAt(cx,cz)) + h, crest + 2.6);
   return { cx, cz, ring, street, h, top: roof - base };
 }
-const lots = {}, hosts = {};
+const lots = {}, hosts = {}, owners = {};
 for (const [key, indices, alias, center] of sections) {
   const rows = checkLots(key.replace(',', '_'), indices);
   for (const i of indices.keys()) {
     const id = alias(i);
     assert.ok(!hosts[id], 'Repeated lot ' + id);
     hosts[id] = rows[i];
-    lots[id] = plan(i, rows, center(i));
+    owners[id] = center(i);
+    lots[id] = plan(i, rows, owners[id]);
   }
 }
 
@@ -203,6 +204,27 @@ for (const i of [1,5]) {
 }
 west.coll.push({ pts: [[15.42,54.52],[17.68,54.52],[17.68,64.14],[15.42,64.14]], h: lots[89].street[1]+4.29 },
   { pts: [[-10.51,47.18],[-7.87,47.18],[-7.87,54.71],[-10.51,54.71]], h: lots[89].street[5]+.89 });
+// Equipment rooms use estimated dimensions and positions in the street
+// frame. Keep them inside each roof and away from the rooftop displays.
+// x, z, width, depth, overall height above deck, including the fan housings.
+const plant = {
+  21:[-87,-49,11,8,4.1], 26:[-41,-115,9,7,3.55], 27:[-41,-79,10,6,3.91],
+  28:[-51,-59,7,6,3.44], 29:[-45,65,10,8,4.12], 30:[-44,87,11,5,3.84],
+  32:[-41,134,9,12,4.37], 33:[-41,-2,10,11,4.06], 85:[-38,45,9,8,3.74],
+  86:[3,-49,8,13,4.35], 87:[1,-13,10,9,4.21], 88:[1,13,8,7,3.4], 89:[4,48,8,13,4.37],
+  96:[46,-81.4,9,4,3.07], 97:[63,-59,7,5,3.16], 98:[89,-34,6,5,3.27],
+  99:[106,-48,6,10,3.81], 100:[126,-41,9,7,3.53], 101:[81,46,11,9,4.24],
+  106:[39,11,11,6,3.7], 108:[39,-5,5,6,3.28], 109:[50,78,13,9,4.06], 110:[46,42,10,9,4.27],
+  185:[2,38,12,11,4.73], 186:[5,-10,6,4,2.82], 187:[4,-25,6,4,2.74],
+  189:[3,-44,10,9,3.71], 322:[0,-14,12,9,4.02], 323:[-4,17,9,10,3.68],
+  364:[-4,8,12,7,4.25], 407:[-85,-21,12,7,4.19], 411:[-83,-44,9,7,4.29],
+};
+for (const [id, dims] of Object.entries(plant)) {
+  const lot = lots[id], [x,z,w,d,h] = dims;
+  lot.plant = dims;
+  const round = n => Math.round(n*1000)/1000;
+  owners[id].coll.push([x-w/2,x+w/2,z-d/2,z+d/2,round(lot.top+h),null,round(lot.top)]);
+}
 if (process.argv.includes('--plan')) {
   console.log(JSON.stringify(lots));
   process.exit(0);
@@ -242,7 +264,13 @@ for (const [id,[label,edge]] of Object.entries(entries)) {
 // The first four numbers are fractions along the two sides from corner 3
 // towards 0 and 2. Then bottom, top (metres above datum) and linear tint.
 manifest.roofParts ??= {};
-manifest.roofParts['8,15'] ??= {};
+for (const [key, indices, alias] of sections) {
+  const roofs = manifest.roofParts[key] ??= {};
+  for (const i of indices.keys()) {
+    const lot = lots[alias(i)];
+    if (lot.plant) roofs[i] = { height:Math.round(lot.h*10)/10, fitted:true };
+  }
+}
 manifest.roofParts['8,15'][104] = {
   height: 143.3, deck: 119.8,
   pieces: [

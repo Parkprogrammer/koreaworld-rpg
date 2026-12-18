@@ -6,7 +6,7 @@
 
 여의도 LG 트윈타워는 강 쪽의 계단식 입면과 두 동 사이의 저층부를, FKI타워는 접힌 외벽과 회관, 연결 통로를 같은 좌표로 만든다. 압구정로데오역 갤러리아 서관은 두 모서리를 감싸는 유리 원판과 야간 발광에 서로 다른 UV 좌표를 쓴다.
 
-아래 출처의 높이와 외형을 참고했다. 대장에 없는 층별 높이와 외벽 깊이, 뒷면, 창문, 조명, 반사, 실내, 출입문 위치는 추정이다. 간판 데이터는 기존 상점 자료를 따르며 현 입점 여부는 별도로 확인되지 않았다. 화면 그림과 무늬는 코드로 그린다. 사진과 상표 이미지를 배포하지 않는다.
+아래 출처의 높이와 외형을 참고했다. 대장에 없는 층별 높이와 옥상 설비, 외벽 깊이, 뒷면, 창문, 조명, 반사, 실내, 출입문 위치는 추정이다. 간판 데이터는 기존 상점 자료를 따르며 현 입점 여부는 별도로 확인되지 않았다. 화면 그림과 무늬는 코드로 그린다. 사진과 상표 이미지를 배포하지 않는다.
 
 ## English
 
@@ -14,7 +14,7 @@ In Gangnam, the chunk supplies the terrain, address, footprint, roof and street-
 
 The LG Twin Towers use a stepped profile facing the river and a lower glazed link. FKI Tower, its folded facade, conference hall and bridge share one local frame. At Galleria West, by Apgujeong Rodeo Station, the glass discs wrap around both corners with separate UV coordinates for the daytime finish and night lighting.
 
-Heights and profiles are based on the sources below. Unpublished storey heights, facade depth, rear elevations, panes, lighting, reflections, interiors and door positions are estimates. Shop records retain their original status. Current occupancy has not been independently verified. Artwork and surface patterns are procedural. Photos and brand images are excluded.
+Heights and profiles are based on the sources below. Unpublished storey heights, rooftop equipment, facade depth, rear elevations, panes, lighting, reflections, interiors and door positions are estimates. Shop records retain their original status. Current occupancy has not been independently verified. Artwork and surface patterns are procedural. Photos and brand images are excluded.
 
 ## 제작 / Rebuild
 

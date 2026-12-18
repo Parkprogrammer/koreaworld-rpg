@@ -8,6 +8,7 @@ import sys
 from PIL import ImageDraw, ImageFont
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from station_roofs import fan_tile, plant_room
 from station_facades import Building, panel, region
 from station_storeys import fit_rooms, room_front
 from station_gangnam_crossing import (GLASS, awning, details, lettering, lobby_doors,
@@ -329,15 +330,16 @@ def k_square(b,site):
             for j in (0,4,8,12,16):
                 x = w.w*(j/16-.5)
                 b.trim.box(x,edge,.383,.315,sill-edge,.612,'coal',p,wall=True)
-    b.trim.box(48.71,top,32.94,9.1,.832,5.75,'grille')
 
 
 if __name__ == '__main__':
     lots = json.loads(subprocess.check_output(['node','scripts/fit-gangnam-crossing.mjs','--plan']))
     row = Building('gangnam-south',light=1.01)
+    fan_tile(row.tex)
     street_texture(row.tex)
     for index,build in [(33,hyundai),(85,hongwoo),(108,jun),(106,building_8258),(110,k_square)]:
         site = lots[str(index)]
         build(row,site)
+        plant_room(row,site,index)
         row.hosts.append((LABELS[index],site['ring'],min(site['street'])-1.2,site['top']))
     row.export()

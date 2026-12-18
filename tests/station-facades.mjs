@@ -75,6 +75,20 @@ for (const [owner,i,x,z] of [[south,0,51,1],[south,1,36,34],[yeoksam,0,-15,-38]]
   close(owner.cast(x,0,z,[0,1,0])[0].point.y,plate.low,.05);
 }
 
+// Every service housing must sit on the same deck that the worker supplies.
+// Include the larger upper outlines above the entrances at 372, 374 and 376.
+let rooms = 0;
+for (const model of [station,avenue,south,seocho,yeoksam]) {
+  for (const rect of model.site.coll.filter(Array.isArray)) {
+    const [x0,x1,z0,z1,h,,base] = rect;
+    const ray = model.cast((x0+x1)/2,h+1,(z0+z1)/2);
+    close(ray[0].point.y,h,.06);
+    assert.ok(h-base>2.5);
+    rooms++;
+  }
+}
+assert.equal(rooms,32);
+
 // The north-facing LED at number 364 is a portrait display. Check actual
 // transformed vertices in metres, regardless of the street rotation.
 const screen = yeoksam.byName('Station screens');
@@ -163,6 +177,20 @@ for (const [key,heights,owners] of [
     roofParts:manifest.roofParts[key] } });
   assert.ok(built.coll,built.message);
   if (key==='8,15') openCrown();
+  const fitted = built.coll.filter(b=>b.fittedRoof);
+  assert.equal(fitted.length,models.size);
+  for (const [id,model] of models) {
+    const { pts:p } = data.buildings[id];
+    const host = fitted.find(b=>b.pts[0]===p[0] && b.pts[1]===p[1]);
+    assert.ok(host,model.site.id+' '+id);
+    if (host.openCrown) continue;
+    const rooms = model.site.coll.filter(r=>Array.isArray(r) && Math.abs(r[6]+model.anchor.y-host.top)<.03);
+    const overhangs = model.site.coll.filter(r=>r.pts && Math.abs(r.h+model.anchor.y-host.top)<.03);
+    assert.ok(rooms.some(([x0,x1,z0,z1]) => [x0,x1].every(x=>[z0,z1].every(z=>{
+      const pt = new Vector3(x,0,z).applyAxisAngle(new Vector3(0,1,0),model.site.ry).add(model.anchor);
+      return pointInPoly(pt.x,pt.z,p) || overhangs.some(b=>pointInPoly(x,z,b.pts.flat()));
+    }))),model.site.id+' '+id+' roof support');
+  }
   for (const [i,h] of Object.entries(heights)) {
     const b = data.buildings[i], n = b.pts.length/2;
     close(b.h,h);

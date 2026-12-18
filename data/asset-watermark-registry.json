@@ -9310,17 +9310,17 @@
     {
       "path": "models/heroes/gangnam-avenue.glb",
       "watermarkId": "models/heroes/gangnam-avenue.glb",
-      "sha256": "a06c55ec9945bf0e33c02401b68ea9e932cb69a5c264c2006bc99ac1c6567d82",
-      "bytes": 929136,
+      "sha256": "2ee7df1859c1cee2ca3f940b174448782963778970e67eb0151cee4368b72dea",
+      "bytes": 1052132,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 2104,
-      "matchedBits": 2007,
-      "matchRate": 0.953897,
-      "zScore": 41.64,
-      "tris": 17780,
+      "geomBits": 2475,
+      "matchedBits": 2287,
+      "matchRate": 0.92404,
+      "zScore": 42.1915,
+      "tris": 20984,
       "quantTransforms": [
         {
           "s": [
@@ -9339,17 +9339,17 @@
     {
       "path": "models/heroes/gangnam-crossing.glb",
       "watermarkId": "models/heroes/gangnam-crossing.glb",
-      "sha256": "e0b82a9ff3eb264d155ffa3c1b47415bbc59de0e1ae6a24fc0e26f4d7456db10",
-      "bytes": 1432848,
+      "sha256": "40ee647dc4b9f34e74f2f3645f8630e8a5051b7b776f0ddef00a67b266e0664f",
+      "bytes": 1499960,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 3149,
-      "matchedBits": 2743,
-      "matchRate": 0.87107,
-      "zScore": 41.6459,
-      "tris": 25728,
+      "geomBits": 3352,
+      "matchedBits": 2919,
+      "matchRate": 0.870823,
+      "zScore": 42.9387,
+      "tris": 27464,
       "quantTransforms": [
         {
           "s": [
@@ -9421,17 +9421,17 @@
     {
       "path": "models/heroes/gangnam-seocho.glb",
       "watermarkId": "models/heroes/gangnam-seocho.glb",
-      "sha256": "876f0f83c9654de75054869614dc5b90c4cbf33599875557ce67c6d127f9b48e",
-      "bytes": 1188976,
+      "sha256": "e8dd6ff01ec6f83fda65b45f6c6cbb7f619a3acad52da21e16c54a3605391641",
+      "bytes": 1331728,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 1844,
-      "matchedBits": 1707,
-      "matchRate": 0.925705,
-      "zScore": 36.5611,
-      "tris": 16292,
+      "geomBits": 2267,
+      "matchedBits": 2049,
+      "matchRate": 0.903838,
+      "zScore": 38.4559,
+      "tris": 20018,
       "quantTransforms": [
         {
           "s": [
@@ -9450,17 +9450,17 @@
     {
       "path": "models/heroes/gangnam-south.glb",
       "watermarkId": "models/heroes/gangnam-south.glb",
-      "sha256": "f4f808ab11bffc03ed82be2dddd9b807460045f02bef6023de83231a99c6c439",
-      "bytes": 1156728,
+      "sha256": "c370bcd11cf7c4f4ba0f87481ba9f298b42636e91bd483aa0cd0605a26ecbf4c",
+      "bytes": 1309852,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 2749,
-      "matchedBits": 2633,
-      "matchRate": 0.957803,
-      "zScore": 48.006,
-      "tris": 21640,
+      "geomBits": 3182,
+      "matchedBits": 2953,
+      "matchRate": 0.928033,
+      "zScore": 48.29,
+      "tris": 25640,
       "quantTransforms": [
         {
           "s": [
@@ -9520,17 +9520,17 @@
     {
       "path": "models/heroes/gangnam-yeoksam.glb",
       "watermarkId": "models/heroes/gangnam-yeoksam.glb",
-      "sha256": "00bd626eea929b794a3a9df3cc871e0dc613d4789c58a113f76a2e45c713bc13",
-      "bytes": 1175660,
+      "sha256": "d794f76b1f80a1b38c38d3d731367fc55812718468aa64023f6b99b358b2010f",
+      "bytes": 1327688,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 2013,
-      "matchedBits": 1898,
-      "matchRate": 0.942871,
-      "zScore": 39.7401,
-      "tris": 18253,
+      "geomBits": 2437,
+      "matchedBits": 2252,
+      "matchRate": 0.924087,
+      "zScore": 41.8709,
+      "tris": 22223,
       "quantTransforms": [
         {
           "s": [

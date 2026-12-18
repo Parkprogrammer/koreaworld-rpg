@@ -10,6 +10,7 @@ import sys
 from PIL import ImageDraw
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from station_roofs import fan_tile, plant_room
 from station_facades import Building, beam, gradient, mix, panel, region, scale
 from station_storeys import fit_rooms, room_front
 from station_gangnam_crossing import awning, lettering, lobby_doors, title, walls
@@ -116,7 +117,6 @@ def glass_tower(b,site):
                     uv = [(.46,j/17),(.513,j/17),(.513,(j+1)/17),(.46,(j+1)/17)]
                     panel(b.glass,p,a-.629,a+.629,y0,y0+1.91,.229,323,-323,uv)
                     b.trim.box(a,y0-.01,.251,1.32,.09,.18,'steel',p,wall=True)
-    b.trim.box(-3.62,top-.03,16.9,19.21,.49,17.63,'grille')
 
 
 def learning_center(b,site):
@@ -275,6 +275,7 @@ def western_pair(b,site,lot):
 if __name__ == '__main__':
     lots = json.loads(subprocess.check_output(['node','scripts/fit-gangnam-crossing.mjs','--plan']))
     row = Building('gangnam-avenue',light=1.04)
+    fan_tile(row.tex)
     lettering(row.tex,LABELS)
     fit_rooms(row.tex,extended=True)
     tile = ImageDraw.Draw(row.tex)
@@ -292,5 +293,6 @@ if __name__ == '__main__':
         western_pair(row,lots[str(lot)],lot)
     for index,label in LABELS.items():
         info = lots[str(index)]
+        plant_room(row,info,index)
         row.hosts.append((label,info['ring'],min(info['street'])-1.2,info['top']))
     row.export()

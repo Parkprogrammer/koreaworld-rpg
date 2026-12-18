@@ -15,6 +15,7 @@ from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from station_storeys import fit_rooms, room_front
+from station_roofs import fan_tile, plant_room
 from station_facades import Building, Layer, UP, beam, direction, frame, gradient, mix, panel, region, scale
 
 
@@ -909,6 +910,7 @@ def teheran(b,site,lot):
 if __name__ == '__main__':
     lots = json.loads(subprocess.check_output(['node', 'scripts/fit-gangnam-crossing.mjs', '--plan']))
     station = Building('gangnam-crossing', light=1.08)
+    fan_tile(station.tex)
     station.extra.append(Layer('Station screens', .51, .04, 1.31))
     for k, lot in enumerate(GLASS):
         windows(station.tex, k, lot)
@@ -934,5 +936,6 @@ if __name__ == '__main__':
         teheran(station,lots[str(lot)],lot)
     for index in NAMES:
         info = lots[str(index)]
+        plant_room(station,info,index)
         station.hosts.append((NAMES[index], info['ring'], min(info['street'])-1.2, info['top']))
     station.export()
