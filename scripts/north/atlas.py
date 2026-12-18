@@ -8,7 +8,7 @@ import zlib
 from collections import defaultdict
 import numpy as np
 import shapely as geom
-from sources import OUT, PUBLIC, LON, LAT, KX, KZ, MACRO, landmarks, country
+from sources import OUT, PUBLIC, LON, LAT, KX, KZ, MACRO, landmarks, country, HERITAGE
 
 DEST = PUBLIC / 'north'
 
@@ -87,7 +87,12 @@ def main():
     DEST.mkdir(exist_ok=True)
     (DEST / 'surface.bin').write_bytes((OUT / 'surface.bin').read_bytes())
     db = sqlite3.connect('north.sqlite')
-    sites = [a for a, p in landmarks(db)]
+    # One search result per structure, even for a replacement like Taedong Gate.
+    custom = {s['key'] for s in HERITAGE}
+    sites = [a for a, p in landmarks(db) if a['key'] not in custom]
+    for site in HERITAGE:
+        place = {k: v for k, v in site.items() if k not in ('exclude', 'ways', 'trim')}
+        sites.append(dict(place, estimated=True))
     cities = [[t['name'], t.get('name:en', ''), lat, lon]
               for lat, lon, tags in db.execute("""SELECT lat,lon,tags FROM features WHERE kind='point'
                         AND json_extract(tags,'$.place')='city' ORDER BY id""")

@@ -414,10 +414,10 @@ async function safeTeleport(x, z, label, lat, lon, options) {
   if (border.busy || changingWorld) return false;
   tmp.set(x, 0, z); clampW(tmp);
   let tx = tmp.x, tz = tmp.z;
-  // Keep the previous position stationary until the destination is committed.
-  // Otherwise the first frame after loading KP immediately unloads it in KR.
+  // A frame at the old position can evict the destination's walking
+  // surfaces during ensureInitial, even on a jump between two KP sites.
   const transition = border.needed(tx,tz);
-  if (transition) changingWorld = true;
+  changingWorld = transition || !!streamer.korea?.north;
   try {
     if (transition && !await border.travel(tx,tz,options?.spawn)) return false;
     if (options?.approach && st.mode !== 'fly') {
@@ -430,7 +430,7 @@ async function safeTeleport(x, z, label, lat, lon, options) {
     if (!inCore(tx, tz)) await streamer.ensureInitial(tx, tz);
     await teleport(tx, tz, true);
   } finally {
-    if (transition) changingWorld = false;
+    changingWorld = false;
   }
   if (st.mode !== 'fly') {
     const g = surfaceAt(P.x, P.z), roof = coll.roofAt(P.x, P.z, Infinity);
