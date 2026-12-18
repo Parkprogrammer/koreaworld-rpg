@@ -1748,6 +1748,7 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
   const laneLeft = (e, s) => (s >= 0 && e.clA ? curbAt(e.clA, e, s) : e.cl || e.w * 0.5);
   const laneSpan = (e, s, L = laneLeft(e, s)) => {
     if (e.ys) return -e.w * 0.5;
+    if (e.sh) return 0; // 한 차도에 겹쳐 그려진 반대 방향 일방 선(hd-traffic.js sharedRoads): 선 오른쪽만 쓴다
     if (!e.sep && !e.ow) return L < 0 ? -L : (laneRight(e, s) - L) * 0.5;
     if (s >= 0 && e.forkStart) L = Mmin(L, s * e.forkStart);
     if (s >= 0 && e.forkEnd) L = Mmin(L, (e.L - s) * e.forkEnd);
@@ -1756,10 +1757,18 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
   const tlS = [0, 0];
   // e.nl: OSM 차로 수(public/carjack/street-traffic.js가 채움). 그린 차도 폭보다 많을 수는 없다
   // e.hd.ln: 정밀도로지도 차로 중심(public/traffic-ext/hd-traffic.js, 플레이어 근처 간선만). 있으면 차로 수와 횡 위치를 그대로 따른다.
-  const laneCount = e => (e.hd?.ln ? Mmin(4, e.hd.ln.n) : e.ys && !e.ow ? 1 : Mmax(1, Mmin(e.nl || 4, 4, Mround((laneRight(e) - laneSpan(e)) / 3.4))));
+  const laneCount = e => (e.hd?.ln ? Mmin(6, e.hd.ln.n) : e.ys && !e.ow ? 1 : Mmax(1, Mmin(e.nl || 4, 4, Mround((laneRight(e) - laneSpan(e)) / 3.4))));
   const laneMin = (e, wid, s) => (e.sep || e.ys || e.ow ? laneSpan(e, s) : -laneLeft(e, s)) + wid * 0.5 + 0.3;
   const laneOffset = (e, lane, wid = 1.9, s = -1) => {
-    if (s >= 0 && e.hd?.ln) { const v = e.hd.ln.at(s, lane); if (v != null) return v; }
+    // 조사된 차로들이 그려진 차도 밖으로 0.6 m 넘게 나가면(지도와 차도가 몇 m 어긋난 간선) 간격은 그대로 두고 넘친 만큼 통째로 차도 안으로 옮긴다.
+    // 예전에는 차도 가장자리 한계에 두 차로가 함께 눌려 한 줄로 겹쳤다(올림픽대로 서쪽 11288, 버스가 서 있는 줄 위로 들어감).
+    if (s >= 0 && e.hd?.ln) {
+      const L = e.hd.ln, v = L.at(s, lane);
+      if (v != null) {
+        const a = L.at(s, 0) - laneMin(e, wid, s) + 0.6, b = L.at(s, L.n - 1) - laneRight(e, s) + wid * 0.5 - 0.3;
+        return v - (a < 0 && b < 0 ? Mmax(a, b) : b > 0 && a > 0 ? Mmin(a, b) : 0);
+      }
+    }
     const a = laneSpan(e, s), b = s < 0 ? laneRight(e, s) : Mmin(laneRight(e, Mmax(0, s - 5)), laneRight(e, s), laneRight(e, s + 5)), h = wid * 0.5 + 0.3, n0 = laneCount(e);
     // 차도가 좁아지는 곳은 차로 수를 줄여(바깥 차로가 안쪽으로 합류) 나란히 겹치지 않는다.
     const n = s >= 0 && n0 > 1 ? Mmax(1, Mmin(n0, Mfloor((b - a) / 3))) : n0;
@@ -1768,6 +1777,8 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
     const lo = laneMin(e, wid, s), hi = b - h;
     return lo > hi ? (lo + hi) * 0.5 : Mmax(lo, Mmin(hi, o));
   };
+  // 좌회전 전용차로(정밀도로지도 차로에서 찾은 포켓, hd-traffic.js pocket): 들어간 차(ag.pk)는 그 중심을 따른다.
+  const ownOff = (ag, e, s) => ag.pk === e && e.hd?.ln?.pk ? e.hd.ln.pk.at(s) + laneOffset(e, 0, ag.wid, s) - e.hd.ln.at(s, 0) : laneOffset(e, ag.lane, ag.wid, s);
   // 다음 간선 차로: 직진은 타던 차로를 이어 가고(새로 나타날 때만 무작위), 회전 직후는 돈 쪽 가장자리 차로.
   const _lp = new Float64Array(8);
   const laneP = (ag, e, s, lane, l = laneOffset(e, lane, ag.wid, s)) => { _lp[0] = s; sampleEdgeAt(e, _lp, _lp); _lp[6] = _lp[0] - _lp[3] * l; _lp[7] = _lp[1] + _lp[2] * l; };
@@ -2601,10 +2612,10 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
             // 차로를 옮기는 중이면 옮겨 갈 차로의 앞차를 본다. 회전 차로로 옮기던 차가 그 차로에 서 있는 차를
             // 옆으로 벌어져 있다고 지나쳐 나란히 다가간 뒤 차체를 겹쳐 섰다(광화문 일방 연결로, 신호 대기 택시 옆 트럭).
             const into = ag.shiftE === ag.edge && ag.lane === o.ref.lane && o.ref.edge === ag.edge && om[0] > m[0] && dot >= .92 && !(ag.swT > 0) &&
-              Mabs(laneOffset(ag.edge, ag.lane, ag.wid, om[0]) - o.ref.lo) <= lim;
+              Mabs(ownOff(ag, ag.edge, om[0]) - o.ref.lo) <= lim;
             if (!into && (dot < .92 || o.ref.edge !== ag.edge || ag.swT > 0 ||
-                ag.lane === o.ref.lane && (ag.turn || o.ref.turn || om[0] <= m[0] || Mabs(ag.lo - o.ref.lo) <= lim) ||
-                Mabs(laneOffset(ag.edge, ag.lane, ag.wid, om[0]) - o.ref.lo) > lim)) continue;
+                ag.lane === o.ref.lane && (ag.pk === ag.edge) === (o.ref.pk === ag.edge) && (ag.turn || o.ref.turn || om[0] <= m[0] || Mabs(ag.lo - o.ref.lo) <= lim) ||
+                Mabs(ownOff(ag, ag.edge, om[0]) - o.ref.lo) > lim)) continue;
           }
         } else if (o.kind === 1 && lat > lim && m[1] < 2 && along < ag.len * 0.5 + 6 && (dx * tz - dz * tx > 0 ? -1 : 1) * (o.vx * tz - o.vz * tx) * 4 > lat - lim) {
           // 서 있거나 막 움직이려는 차는 내 앞길 쪽으로 걸어오는 차도 위 보행자가 4초 안에 닿을 거리면 출발하지 않는다(추정).
@@ -2626,6 +2637,8 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
           if (vL > 2 && gap > 1) lim2 = Mmax(lim2, Mmin(sp, vL + (gap - vL / gk) / 1.5));
           if (vL < m[1] && !(ag.swT > 0)) lim2 = Mmin(lim2, Msqrt(vL * vL + 6 * gap)); /* 비켜 가는 중이면 간격 규칙만 */
         }
+        // 둘 다 선 채 서로를 앞차로 보면(같은 노드에서 갈라지는 두 길 입구에 나란히 겹친 차) 순번이 앞선 쪽이 먼저 간다.
+        if (o.kind === 0 && o.ref._wr === ag && o.ref._who === 0 && o.ref.motion[1] < .3 && m[1] < .3 && (ag.slot < o.ref.slot || ag.slot === o.ref.slot && ag.order < o.ref.order)) continue;
         if (lim2 < sp) {
           sp = lim2; who = o.kind; ag._wr = o.ref;
           whoV = o.kind === 0 ? (o.ref.motion[2] > 0 ? 0 : 9) : o.kind === 1 ? (o.ref.kdT > 0 ? 0 : 9) : o.kind === 3 ? Mabs(st?.car?.speed || 0) : 0;
@@ -3129,7 +3142,7 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
     sampleEdgeAt(e, m, _sampleOut);
     if (near && !e.cr) curbOf(e);
     // 버스는 정류장 40m 앞부터 연석 쪽으로 붙어 선다.
-    const sK = ag.isBus ? e.stopS : ag.hw && !ag.ic ? e.ts : 0, l0 = sK > 0 && m[0] > sK - 40 && m[0] < sK + 8 || ag.kb > simTime || ag.hl && ag.hl.s - m[0] < 40 ? kerbSide(e, m[0], ag.len) - ag.wid * 0.5 - 0.3 : laneOffset(e, ag.lane, ag.wid, m[0]), lt = ag.swT > 0 ? Mmin(l0, Mmax(laneMin(e, ag.wid, m[0]), l0 - 2.8)) : l0;
+    const sK = ag.isBus ? e.stopS : ag.hw && !ag.ic ? e.ts : 0, l0 = sK > 0 && m[0] > sK - 40 && m[0] < sK + 8 || ag.kb > simTime || ag.hl && ag.hl.s - m[0] < 40 ? kerbSide(e, m[0], ag.len) - ag.wid * 0.5 - 0.3 : ownOff(ag, e, m[0]), lt = ag.swT > 0 ? Mmin(l0, Mmax(laneMin(e, ag.wid, m[0]), l0 - 2.8)) : l0;
     // 합류 직전까지 차로를 옮기고 있다면 횡속도를 제한하고 현재 위치에서 회전을 시작한다.
     const merging = ag.turn === 2 && ag.nx?.sep && rightBend(e, ag.nx);
     const lo0 = ag.lo;
@@ -3213,7 +3226,7 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
         }
       }
       else if (R > 2 && (join || dot < 0.97) && (dot > -0.5 || tight || n.ring) && e.L - m[0] < R) {
-        laneP(ag, e, e.L - R, ag.lane, deck || e.ring || ag.shiftE || merging || e.fitted || e.afterFit || e.taperEnd || e.forkEnd || Mabs(lo - lt) > .1 ? lo : undefined); /* 옆으로 옮기던 중이면 지금 자리에서 시작(곡선 첫 프레임에 옆으로 건너뛰지 않게) */
+        laneP(ag, e, e.L - R, ag.lane, deck || e.ring || ag.shiftE || ag.pk === e || merging || e.fitted || e.afterFit || e.taperEnd || e.forkEnd || Mabs(lo - lt) > .1 ? lo : undefined); /* 옆으로 옮기던 중이면 지금 자리에서 시작(곡선 첫 프레임에 옆으로 건너뛰지 않게) */
         // A bend within R metres puts the endpoint on a different
         // tangent from the graph node. Use the sampled lane tangent.
         const ax = _lp[6], az = _lp[7], tx = bend || e.fitted ? _lp[2] : e.dx1, tz = bend || e.fitted ? _lp[3] : e.dz1;

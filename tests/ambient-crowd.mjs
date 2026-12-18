@@ -2,7 +2,7 @@
 // Far street crowd (public/npc/ambient-crowd.js): density target, keep right, walk light, spacing, cost. Synthetic pavement grid.
 // node tests/ambient-crowd.mjs
 import assert from 'node:assert/strict';
-import { createAmbientSim, weidmann, AMB } from '../public/npc/ambient-crowd.js';
+import { createAmbientSim, weidmann, AMB, nightKeep } from '../public/npc/ambient-crowd.js';
 
 let sd = 12345; const rand = () => ((sd = (sd * 1103515245 + 12345) >>> 0) / 4294967296);
 // A 4 x 4 block grid (120 m blocks), pavement both sides of every street, crossings at every corner.
@@ -117,5 +117,50 @@ assert.ok(AMB.rIn === 0 && AMB.rOut <= 260, 'no hole around the player, reach bo
     }
     console.log(`[ambient] car on the pavement: of ${ahead} walker-frames just ahead, ${scared} standing, ${aside} at the pavement edge`);
     assert.ok(ahead > 20 && scared > ahead * .6 && aside > ahead * .6, 'a car on the pavement makes people stop and step aside'); }
+}
+// night: nightlife districts keep most of the evening crowd near midnight and longer on Friday and Saturday, homes empty early
+{
+  const nl = nightKeep(0, 'nl', false), late = nightKeep(0, 'nl', true), cm = nightKeep(0, 'cm', false), res = nightKeep(0, 'res', false);
+  console.log(`[ambient] night keep at 0 h: nightlife ${nl.toFixed(2)} (Fri/Sat ${late.toFixed(2)}), shops ${cm.toFixed(2)}, homes ${res.toFixed(2)}; day ${nightKeep(14, 'nl', true)}`);
+  assert.ok(late > nl && nl > cm && cm > res && res > 0, 'night order: late nightlife > nightlife > shops > homes');
+  assert.equal(nightKeep(14, 'nl', true), 0, 'no night floor by day');
+  assert.ok(nightKeep(20.6, 'nl', false) < nightKeep(21.5, 'nl', false), 'the floor eases in after 20:30');
+  let prev = 2; for (let h = 21; h < 29; h += .5) { const v = nightKeep(h % 24, 'nl', true); assert.ok(v <= prev + 1e-9, 'thins through the night'); prev = v; }
+}
+// rain: with umbrellas people keep wider gaps (a canopy is about 1 m across)
+{
+  const gapAt = umb => {
+    let q = 77; const r = () => ((q = (q * 1103515245 + 12345) >>> 0) / 4294967296), m = createAmbientSim(120, r);
+    const c = chain([-80, 1500, 80, 1500], 1), E4 = { ...E, nets: [{ chs: [c] }], px: 0, pz: 1500, nOth: 0, car: null, density: () => .8, umb, walk: () => false };
+    let sum = 0, n = 0;
+    for (let f = 0; f < 900; f++) { m.frame(dt, E4); if (f < 300 || f % 10) continue;
+      for (let i = 0; i < m.N; i++) if (m.ch[i] && m.st[i] === 1) { let b = 99; for (let j = 0; j < m.N; j++) if (j !== i && m.ch[j] && m.st[j] === 1 && m.mate[i] !== j) b = Math.min(b, Math.hypot(m.x[i] - m.x[j], m.z[i] - m.z[j])); if (b < 99) { sum += b; n++; } } }
+    return sum / n;
+  };
+  const dry = gapAt(0), wet = gapAt(1);
+  console.log(`[ambient] rain: mean nearest walker ${dry.toFixed(2)} m dry, ${wet.toFixed(2)} m under umbrellas`);
+  assert.ok(wet > dry * 1.08, 'people keep wider gaps under umbrellas');
+}
+// late night: taxi hailing at the kerb facing the road, arm up now and then; tipsy walkers sway more
+{
+  let q = 91; const r = () => ((q = (q * 1103515245 + 12345) >>> 0) / 4294967296), m = createAmbientSim(80, r);
+  const c = chain([-80, 2500, 80, 2500], 2), E5 = { ...E, nets: [{ chs: [c] }], px: 0, pz: 2500, nOth: 0, car: null, density: () => .4, hail: .5, kerb: () => 1, walk: () => false };
+  let atKerb = 0, facing = 0, armUp = 0, hailF = 0;
+  for (let f = 0; f < 3600; f++) { m.frame(dt, E5); if (f < 600 || f % 10) continue;
+    for (let i = 0; i < m.N; i++) if (m.ch[i] && m.hl[i] && m.st[i] === 4) { hailF++; if (m.lat[i] > .3) atKerb++; if (Math.cos(m.yaw[i]) > .8) facing++; if (m.gait[i] === -3) armUp++; } }
+  console.log(`[ambient] taxi: hails ${m.stats.hails}, got a taxi ${m.stats.taxis}, hailing frames ${hailF}: at the kerb ${atKerb}, facing the road ${facing}, arm up ${armUp}`);
+  assert.ok(m.stats.hails > 10 && m.stats.taxis > 3, 'people hail taxis and leave in them');
+  assert.ok(atKerb > hailF * .7 && facing > hailF * .6 && armUp > hailF * .15 && armUp < hailF * .6, 'hailing at the kerb, facing the road, arm up part of the time');
+  const sway = tipsy => {
+    let q2 = 17; const r2 = () => ((q2 = (q2 * 1103515245 + 12345) >>> 0) / 4294967296), m2 = createAmbientSim(30, r2);
+    const c2 = chain([-80, 3000, 80, 3000], 1), E6 = { ...E, nets: [{ chs: [c2] }], px: 0, pz: 3000, nOth: 0, car: null, density: () => .1, tipsy, walk: () => false };
+    let sum = 0, n = 0, prev = new Map();
+    for (let f = 0; f < 1800; f++) { m2.frame(dt, E6); if (f < 300) continue;
+      for (let i = 0; i < m2.N; i++) if (m2.ch[i] && m2.st[i] === 1 && m2.mate[i] < 0) { const p = prev.get(i); if (p !== undefined) { sum += Math.abs(m2.lat[i] - p); n++; } prev.set(i, m2.lat[i]); } }
+    return sum / n / dt;
+  };
+  const s0 = sway(0), s1 = sway(1);
+  console.log(`[ambient] tipsy: mean sideways speed ${s0.toFixed(3)} m/s sober, ${s1.toFixed(3)} m/s tipsy`);
+  assert.ok(s1 > s0 * 2 && s1 < .6, 'tipsy walkers sway gently');
 }
 console.log('[ambient] ok');

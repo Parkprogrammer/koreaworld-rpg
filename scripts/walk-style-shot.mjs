@@ -42,7 +42,7 @@ try {
     tex.minFilter = tex.magFilter = T.NearestFilter; tex.needsUpdate = true;
     const ai = man.archetypes.findIndex(a => a.id === arch), A = man.archetypes[ai];
     const ids = man.archetypes.map(a => a.id), wd = ws.bakeArmStyles(f32, 60, ids, f32.subarray(i16.length));
-    const wt = new T.DataTexture(wd, 18, 16 * ids.length * 16, T.RGBAFormat, T.FloatType); wt.minFilter = wt.magFilter = T.NearestFilter; wt.needsUpdate = true;
+    const wt = new T.DataTexture(wd, ws.BAKE_WIDTH, 16 * ids.length * 16, T.RGBAFormat, T.FloatType); wt.minFilter = wt.magFilter = T.NearestFilter; wt.needsUpdate = true;
     const glb = await new GLTFLoader().loadAsync('/' + A.file);
     let g = geo.eyes(glb.scene.getObjectByProperty('isMesh', true).geometry);
     const hp = geo.pivot(g);

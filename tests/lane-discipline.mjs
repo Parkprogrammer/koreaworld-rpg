@@ -1,6 +1,9 @@
 // 차선 규율 점검: 거리 교통 차가 차로를 지키는지 잰다. 차로 경계에 걸친 표본, 6초 넘게 걸친 표본, 중앙선 침범,
 // 차로 변경 횟수와 위치(신호 정지선 앞 30 m 안, 교차로 안), 그리고 정밀도로지도(국토지리정보원 A2 차로 링크) 실제 차로 중심과의 거리.
-// Usage: node tests/lane-discipline.mjs (LD_SPOTS=a,b LD_DEBUG=1)
+// 좌회전 전용차로(포켓) 사용률, 고속도로,다리 간선의 실제 차로 중심 비율과 그려진 차도 밖 비율, 차체 겹침 쌍도 센다.
+// Usage: node tests/lane-discipline.mjs (LD_SPOTS=a,b or x:z, LD_FRAMES=n, LD_DEBUG=1, LD_PK=1 pocket lines, LD_EDGE=id,id lane/drawn road cross sections, LD_OVN=n, LD_PKY=1 surveyed turn paths, LD_PKX=1 edges near a pocket end, LD_AG=edge ids agent states, LD_OFF=1 off-road rows, LD_PKDBG=edge ids)
+// 고속도로 비교(2026-12-18): LD_SPOTS=-7000:1000,-8000:2000,5000:3000,-14000:-2000,15000:0,3000:5000,0:7000,12000:3000,8000:1000
+//   기존 차로 중심 24%, 차선 위 52%, 차도 밖 2.1% -> 정밀도로지도 차로 67%, 19%, 1.0%.
 // 준비 부분(청크 차도 판정, 모의 fetch)은 tests/traffic-drive.mjs와 같다.
 import assert from 'node:assert/strict';
 import { hdNear } from '../public/traffic-ext/hd-roads.js';
@@ -15,6 +18,7 @@ import { createRealChunkReader } from './helpers/real-chunks.mjs';
 import '../scripts/lib/world-static.mjs';
 import '../scripts/lib/han-river.mjs';
 globalThis.postMessage = (...a) => globalThis.self?.postMessage(...a);
+if (process.env.LD_PKDBG) globalThis.__pkDbg = new Set(process.env.LD_PKDBG.split(",").map(Number));
 
 const trafficMeta = JSON.parse(fs.readFileSync('public/data/traffic-meta.json', 'utf8'));
 const worldStatic = JSON.parse(fs.readFileSync('public/data/world-static.json', 'utf8'));
@@ -117,7 +121,7 @@ try {
   if (process.env.TD_REAL === '1') setFleetSpecs(worldStatic.fleetSpecs);
   await loadFleetTrafficPack('models/traffic-pack.fmb');
   globalThis.__game = { env: { tod: 'noon' } };
-  const place = n => { const p = manifest.places.find(q => q.name === n); assert.ok(p, `place ${n}`); return [p.x, p.z]; };
+  const place = n => { if (/^-?\d+:-?\d+$/.test(n)) return n.split(':').map(Number); const p = manifest.places.find(q => q.name === n); assert.ok(p, `place ${n}`); return [p.x, p.z]; };
   const names = (process.env.LD_SPOTS || '서울대입구,광화문,여의도,잠실,강남역,종로3가,신촌,사당').split(',');
   const st = { pos: new THREE.Vector3(), mode: 'walk', yaw: 0, vy: 0, onGround: true };
   const traffic = createTrafficManager({ scene: new THREE.Scene(), manifest, heightAt: () => 0, coverAt: () => 0, coll, st, busLines: worldStatic.busLines });
@@ -128,22 +132,55 @@ try {
   for (let i = 0; i < 40 && !traffic.apm; i++) await new Promise(r => setTimeout(r, 50));
   assert.ok(traffic.apm, 'autopilot module (lane geometry) not loaded');
   const X = traffic.apm.X; st.car = null; st.mode = 'walk';
-  const tot = { hdM: 0, hdC: 0, hdF: 0, n: 0, strad: 0, longStrad: 0, centre: 0, drift: 0, lc: 0, lcLate: 0, lcBox: 0, km: 0 };
+  const tot = { off: 0, xOff: 0, xN: 0, xM: 0, xC: 0, xF: 0, xL: 0, pkN: 0, pkIn: 0, pkCar: 0, ov: 0, hdM: 0, hdC: 0, hdF: 0, n: 0, strad: 0, longStrad: 0, centre: 0, drift: 0, lc: 0, lcLate: 0, lcBox: 0, km: 0 };
   const rows = [];
   for (const name of names) {
     const [x, z] = name === '강남역' ? [4377, 7606] : place(name);
     st.pos.set(x, 0, z); loadSpot(x, z); traffic.onTeleport?.(st.pos);
     const npc = { active: [], crowd: [] };
     const r = { name, n: 0, strad: 0, longStrad: 0, centre: 0, drift: 0, lc: 0, lcLate: 0, lcBox: 0, km: 0 };
-    const tr = new Map();
+    const tr = new Map(), pkV = new Map();
     // 정밀도로지도(국토지리정보원) 차로 중심 링크: 차가 실제 그려진 차로 가운데를 달리는지 본다.
     const hd = await hdNear(x, z, 400), HG = new Map(), hk = (a, b) => Math.floor(a / 10) * 100003 + Math.floor(b / 10);
     for (const [ax, az, bx, bz] of hd.links) { const L = Math.hypot(bx - ax, bz - az); if (L < 0.5) continue; const sg = [ax, az, (bx - ax) / L, (bz - az) / L, L]; for (let t = 0; t <= L; t += 5) { const k = hk(ax + sg[2] * t, az + sg[3] * t); if (!HG.has(k)) HG.set(k, []); HG.get(k).push(sg); } }
     r.hdN = 0; r.hdC = 0; r.hdM = 0; r.hdF = 0; r.hdS = 0;
-    for (let k = 0; k < 1350; k++) {
+    for (let k = 0, K = +(process.env.LD_FRAMES || 1350); k < K; k++) {
       traffic.update(1 / 30, st.pos, null, npc);
       if (k === 3) await new Promise(r => setTimeout(r, 400)); // 정밀도로지도 타일을 읽을 시간
+      if (k === 150 && process.env.LD_DEBUG) {
+        let ln = 0, dk = 0, pk = 0, dkAll = 0; const xs = new Set();
+        for (const e of traffic.graph.edges) { if (Math.hypot(e.mx - x, e.mz - z) > 450) continue; const d = e.c === 0 || e.bridge || e.ys; if (d) dkAll++; if (!e.hd?.ln) continue; ln++; if (d) dk++; if (e.hd.ln.pk) { pk++; if (xs.size < 6) xs.add(e.id + ':' + Math.round(e.L) + '@' + e.hd.ln.pk.s0); } }
+        console.log('HDLN', name, traffic.graph.shared, { ln, deckLn: dk, deckEdges: dkAll, pockets: pk, eg: [...xs], nHist: traffic.graph.edges.filter(e => e.hd?.ln && Math.hypot(e.mx - x, e.mz - z) < 450).reduce((h, e) => (h[e.hd.ln.n] = (h[e.hd.ln.n] || 0) + 1, h), {}) });
+        if (process.env.LD_PK) for (const e of traffic.graph.edges) if (e.hd?.ln?.pk && Math.hypot(e.mx - x, e.mz - z) < 450) { const ex = (traffic.graph.nodes?.[e.v]?.[3] || []).map(id => traffic.graph.edges[id]).filter(c => c.v !== e.u).map(c => turnOf(e, c)); if (process.env.LD_PKY) { const [ex, ez] = [e.pts.at(-2), e.pts.at(-1)], hx = e.dx1, hz = e.dz1, lx = hz, lz = -hx; let L = 0, U = 0; for (const [ax, az, bx, bz] of hd.links) { const ll = Math.hypot(bx - ax, bz - az); if (ll < .5) continue; const ux = (bx - ax) / ll, uz = (bz - az) / ll, al = (ax - ex) * hx + (az - ez) * hz, lt = (ax - ex) * lx + (az - ez) * lz; const sr = e.sr ?? 15, pl = -e.hd.ln.pk.at(e.L - sr), l0 = -e.hd.ln.at(e.L - sr, 0); const f = ux * hx + uz * hz, g = ux * lx + uz * lz; if (al > -sr - 8 && al < -sr + 14 && f > .2 && g > .2) { if (Math.abs(lt - pl) < 2) L++; else if (Math.abs(lt - l0) < 1.6) U++; } } const ex2 = (traffic.graph.nodes?.[e.v]?.[3] || []).map(id => traffic.graph.edges[id]).filter(c => c.v !== e.u).map(c => turnOf(e, c)); const tails = []; for (const [ax, az, bx, bz] of hd.links) { const ll = Math.hypot(bx - ax, bz - az); if (ll < .5) continue; const ux = (bx - ax) / ll, uz = (bz - az) / ll, al = (ax - ex) * hx + (az - ez) * hz, lt = (ax - ex) * lx + (az - ez) * lz; const sr = e.sr ?? 15, pl = -e.hd.ln.pk.at(e.L - sr); const f = ux * hx + uz * hz, g = ux * lx + uz * lz; if (!(al > -sr - 8 && al < -sr + 14 && f > .2 && g > .2 && Math.abs(lt - pl) < 2)) continue;
+            let cx = bx, cz = bz, dx = ux, dz = uz; for (let st = 0; st < 25; st++) { let nb = null, bd = .7; for (const q of hd.links) { const d = Math.hypot(q[0] - cx, q[1] - cz); const ql = Math.hypot(q[2] - q[0], q[3] - q[1]); if (d < bd && ql > .3 && ((q[2] - q[0]) * dx + (q[3] - q[1]) * dz) / ql > .5) { bd = d; nb = q; } } if (!nb) break; const ql = Math.hypot(nb[2] - nb[0], nb[3] - nb[1]); dx = (nb[2] - nb[0]) / ql; dz = (nb[3] - nb[1]) / ql; cx = nb[2]; cz = nb[3]; if (dx * lx + dz * lz > .9 || dx * hx + dz * hz < -.9) break; }
+            const F = dx * hx + dz * hz, G = dx * lx + dz * lz, kind = G > .7 ? 'LEFT' : F < -.7 ? 'UTURN' : 'other';
+            const cand = []; for (const c of traffic.graph.edges) { if (c.dead) continue; const p = c.pts; for (let i = 0; i + 3 < p.length; i += 2) { const sx = p[i + 2] - p[i], sz = p[i + 3] - p[i + 1], sl = Math.hypot(sx, sz); if (sl < .1 || (sx * dx + sz * dz) / sl < .8) continue; const t = ((cx - p[i]) * sx + (cz - p[i + 1]) * sz) / sl; if (t < -5 || t > sl + 5) continue; const d = Math.abs((cx - p[i]) * sz - (cz - p[i + 1]) * sx) / sl; if (d < 9) { const nd = (n) => { const N = traffic.graph.nodes[n]; return N ? Math.round(Math.hypot(N[0] - ex, N[1] - ez)) : -1; }; cand.push(c.id + '/lat' + d.toFixed(0) + '/s' + Math.round(c.cumLen[i / 2] + t) + '/L' + Math.round(c.L) + '/u' + c.u + ':' + nd(c.u) + 'm/c' + c.c); break; } } }
+            tails.push(kind + '[' + cand.join(',') + ']'); }
+          console.log('PKY', name, e.id, 'hdLeft', L, 'hdU', U, 'graphLeft', ex2.includes(1) ? 1 : 0, 'el', e.el, 'v', e.v, 'tails', [...new Set(tails)].join(' ')); }
+        if (process.env.LD_PKX) { const [ex, ez] = [e.pts.at(-2), e.pts.at(-1)], near = []; for (const c of traffic.graph.edges) { if (c === e || c.dead) continue; for (let i = 0; i < c.pts.length; i += 2) { const d = Math.hypot(c.pts[i] - ex, c.pts[i + 1] - ez); if (d < 45) { const cr = e.dx1 * (c.pts[i + 1] - ez) - e.dz1 * (c.pts[i] - ex); near.push(c.id + '/c' + c.c + '/u' + c.u + '/v' + c.v + '/d' + Math.round(d) + '/i' + i / 2 + '/' + (c.pts.length / 2) + '/lat' + Math.round(-cr)); break; } } } console.log('PKX', e.id, 'end', Math.round(ex), Math.round(ez), 'v', e.v, 'dir', e.dx1.toFixed(2), e.dz1.toFixed(2), near.join(' ')); }
+          console.log('PKE', e.id, Math.round(e.L), 's0', e.hd.ln.pk.s0, 'kind', e.hd.ln.pk.kind, 'n', e.hd.ln.n, 'el', e.el, 'ow', e.ow | 0, 'sep', e.sep | 0, 'exits', ex.join(','), 'cars', traffic.agents.filter(a => a.active && a.edge === e).length); }
+      }
+      if (process.env.LD_AG && k % 150 === 0) for (const a of traffic.agents) if (a.active && process.env.LD_AG.split(',').includes(String(a.edge?.id))) console.log('AG', k, a.slot, a.kind, a.edge.id, a.lane, a.motion[0].toFixed(1), a.motion[1].toFixed(1), 'who', a._who, a._wr?.kind ?? (typeof a._wr), a._wr?.edge?.id, 'nx', a.nx?.id, 'sig', a.sig, 'spawnN', a.spawnN, 'stT', (a.stT ?? a.stuckT ?? '').toString().slice(0,5), Object.keys(a).filter(k => /^(bk|blk|wait|hold|yl|stop)/.test(k)).map(k => k + '=' + String(a[k]).slice(0,10)).join(' '));
+      if (k === 150 && process.env.LD_EDGE) for (const id of process.env.LD_EDGE.split(',')) {
+        const e = traffic.graph.edges[+id];
+        for (const f of [0.2, 0.5, 0.77]) {
+          const sS = e.L * f, c = e.cumLen, i = c.findIndex(t => t >= sS), t = (sS - c[i-1]) / (c[i] - c[i-1]), p = e.pts, j = 2 * i;
+          const cx = p[j-2] + t * (p[j] - p[j-2]), cz = p[j-1] + t * (p[j+1] - p[j-1]), L = Math.hypot(p[j] - p[j-2], p[j+1] - p[j-1]), tx = (p[j] - p[j-2]) / L, tz = (p[j+1] - p[j-1]) / L;
+          let road = ''; for (let o = -16; o <= 16; o += 1) road += classify(cx - tz * o, cz + tx * o) === 1 ? '#' : classify(cx - tz * o, cz + tx * o) === 2 ? '.' : ' ';
+          const hdo = [];
+          for (const [ax, az, bx, bz] of hd.links) { const ll = Math.hypot(bx - ax, bz - az); if (ll < .5 || ((bx - ax) * tx + (bz - az) * tz) / ll < .94) continue; const u = (cx - ax) * (bx - ax) / ll + (cz - az) * (bz - az) / ll; if (u < 0 || u > ll) continue; const qx = ax + (bx - ax) * u / ll, qz = az + (bz - az) * u / ll, o = -(qx - cx) * tz + (qz - cz) * tx; if (Math.abs(o) < 16 && Math.abs((qx - cx) * tx + (qz - cz) * tz) < 2) hdo.push(o.toFixed(1)); }
+          console.log('EDGE', id, 'ri', e.ri, 'pts', e.pts.map(Math.round).join(','), 'c', e.c, 'w', e.w, 'sep', e.sep, 'ow', e.ow | 0, 's', Math.round(sS), '|' + road + '| -16..16', 'hd', hdo.sort((a, b) => a - b).join(','), 'lanes', [0, 1, 2, 3].slice(0, X.laneCount(e)).map(l => X.laneOff(e, l, 1.9, sS).toFixed(1)).join(','), 'tbl', e.hd?.ln ? [0, 1, 2, 3].slice(0, e.hd.ln.n).map(l => e.hd.ln.at(sS, l).toFixed(1)).join(',') : '-');
+        }
+      }
       if (k < 150) continue;
+      if (k % 15 === 0) {
+        const act = traffic.agents.filter(a => a.active && a.edge && (a.motion[4] - x) ** 2 + (a.motion[6] - z) ** 2 < 300 * 300);
+        for (let i = 0; i < act.length; i++) for (let j = i + 1; j < act.length; j++) {
+          const p = act[i], q = act[j], dx = q.motion[4] - p.motion[4], dz = q.motion[6] - p.motion[6];
+          if (dx * dx + dz * dz > 100 || Math.abs((p.motion[5] || 0) - (q.motion[5] || 0)) > 3) continue;
+          if (bodyGap(p, q, dx, dz) < -0.5) { r.ov = (r.ov || 0) + 1; if (process.env.LD_DEBUG && r.ov <= +(process.env.LD_OVN || 5)) console.log("OV", name, 'k' + k, p.kind, p.edge.id, p.lane, !!p.pk, q.kind, q.edge.id, q.lane, !!q.pk, 'gap', bodyGap(p, q, dx, dz).toFixed(2), [p, q].map(o => [o.edge.c, o.edge.ow | 0, o.edge.sep | 0, o.edge.u, o.edge.v, Math.round(o.edge.L), Math.round(o.motion[0]), o.edge.hd?.ln?.n ?? '-', o.lo.toFixed(1), o.motion[1].toFixed(1), !!o.cv].join('/')).join(' ')); }
+        }
+      }
       for (const a of traffic.agents) {
         if (!a.active || !a.edge || a.edge.ys || a.pursuit || a.sr) { tr.delete(a); continue; }
         const e = a.edge, m = a.motion, s = m[0];
@@ -160,6 +197,11 @@ try {
         t.e = e; t.lane = a.lane;
         r.km += m[1] / 30 / 1000;
         if (k % 15) continue;
+        // 좌회전 전용차로(포켓): 정지선 40 m 안 포켓 구간에 온 좌회전 차 가운데 1차로에서 비켜(1.6 m 넘게 왼쪽) 포켓에 들어간 차의 비율
+        const pk = e.hd?.ln?.pk;
+        if (pk && process.env.LD_PK && a.turn === 1) console.log('PK', name, a.kind, e.id, Math.round(e.L), 's', Math.round(s), 's0', pk.s0, 'lane', a.lane, 'nf', a.nf === e, 'pk', a.pk === e, 'lo', a.lo.toFixed(1), 'pko', pk.at(s).toFixed(1), 'l0', X.laneOff(e, 0, 1.9, s).toFixed(1));
+        if (pk && a.turn === 1 && a.nf === e && e.L - s < 40 && s > pk.s0 + 8) { const kk = a.slot + ':' + a.spawnN + ':' + e.id, v = pkV.get(kk) || 0; pkV.set(kk, v | 1 | (a.lo < X.laneOff(e, 0, a.wid, s) - 1.6 ? 2 : 0)); }
+        if (a.pk === e) { r.pkCar = (r.pkCar || 0) + 1; t.st = 0; continue; }
         if (s < 20 || e.L - s < 25 || e.L < 60 || a.cv || m[1] < 1 || a.hl || a.isBus || a.kb) { t.st = 0; continue; }
         const n = X.laneCount(e);
         if (n < 2 && (e.sep || e.ow)) { t.st = 0; continue; }
@@ -167,6 +209,10 @@ try {
         for (let l = 0; l < Math.max(1, n); l++) { const v = X.laneOff(e, l, 0.2, s); if (!c.length || v - c[c.length - 1] > 0.5) c.push(v); } // 좁아지는 곳에서 합쳐진 차로(같은 중심)는 하나로 센다
         const lo = a.lo, hw = a.wid / 2;
         r.n++;
+        // 그려진 차도(청크 도로, 고가 상판 포함) 밖에 차 중심이 있나
+        const xw = e.c === 0 || e.bridge;
+        if (classify(m[4], m[6], 1) !== 1) { r.off = (r.off || 0) + 1; if (process.env.LD_OFF) console.log("OFF", name, a.kind, e.id, e.c, e.sh | 0, e.cf | 0, e.gk ?? "-", Math.round(s), a.lane, a.lo.toFixed(1)); if (xw) r.xOff = (r.xOff || 0) + 1; }
+        if (xw) r.xN = (r.xN || 0) + 1;
         if (HG.size) {
           let bd = 9;
           for (let du = -10; du <= 10; du += 10) for (let dv = -10; dv <= 10; dv += 10) for (const [ax, az, ux, uz, L] of HG.get(hk(m[4] + du, m[6] + dv)) || []) {
@@ -176,6 +222,8 @@ try {
           }
           r.hdN++;
           if (bd < 2.6) { r.hdM++; r.hdS += bd; if (bd < 0.6) r.hdC++; else if (bd > 1.1) r.hdF++; }
+          // 고속도로,다리(정밀도로지도 높이가 없어 따로 맞추는 간선)
+          if ((e.c === 0 || e.bridge) && bd < 2.6) { r.xM = (r.xM || 0) + 1; if (bd < 0.6) r.xC = (r.xC || 0) + 1; else if (bd > 1.1) r.xF = (r.xF || 0) + 1; if (e.hd?.ln) r.xL = (r.xL || 0) + 1; }
         }
         const want = X.laneOff(e, a.lane, a.wid, s);
         if (Math.abs(lo - want) > 0.6) r.drift++;
@@ -191,13 +239,17 @@ try {
         if (strad) { r.strad++; t.st += 0.5; if (t.st > 6) r.longStrad++; } else t.st = 0;
       }
     }
+    r.pkN = pkV.size; r.pkIn = [...pkV.values()].filter(v => v & 2).length;
     for (const kk of Object.keys(tot)) tot[kk] += r[kk] || 0;
     rows.push(r);
     const pc = v => +(100 * v / Math.max(1, r.n)).toFixed(2);
-    console.log('[lane]', JSON.stringify({ name, samples: r.n, straddlePct: pc(r.strad), longStraddlePct: pc(r.longStrad), centrePct: pc(r.centre), driftPct: pc(r.drift), lcPerKm: +(r.lc / Math.max(.01, r.km)).toFixed(2), lcLate: r.lcLate, lcBox: r.lcBox, km: +r.km.toFixed(1), hd: r.hdN ? { matchPct: +(100 * r.hdM / r.hdN).toFixed(1), centredPct: +(100 * r.hdC / Math.max(1, r.hdM)).toFixed(1), overLinePct: +(100 * r.hdF / Math.max(1, r.hdM)).toFixed(1), meanM: +(r.hdS / Math.max(1, r.hdM)).toFixed(2) } : null, why: r.why }));
+    console.log('[lane]', JSON.stringify({ name, samples: r.n, straddlePct: pc(r.strad), longStraddlePct: pc(r.longStrad), centrePct: pc(r.centre), driftPct: pc(r.drift), lcPerKm: +(r.lc / Math.max(.01, r.km)).toFixed(2), lcLate: r.lcLate, lcBox: r.lcBox, km: +r.km.toFixed(1), offRoadPct: +(100 * (r.off || 0) / Math.max(1, r.n)).toFixed(2), expressway: r.xM ? { offRoadPct: +(100 * (r.xOff || 0) / Math.max(1, r.xN)).toFixed(2), n: r.xM, centredPct: +(100 * (r.xC || 0) / r.xM).toFixed(1), overLinePct: +(100 * (r.xF || 0) / r.xM).toFixed(1), surveyedPct: +(100 * (r.xL || 0) / r.xM).toFixed(1) } : null, pocket: r.pkN ? { n: r.pkN, inPct: +(100 * (r.pkIn || 0) / r.pkN).toFixed(1) } : null, overlaps: r.ov || 0, hd: r.hdN ? { matchPct: +(100 * r.hdM / r.hdN).toFixed(1), centredPct: +(100 * r.hdC / Math.max(1, r.hdM)).toFixed(1), overLinePct: +(100 * r.hdF / Math.max(1, r.hdM)).toFixed(1), meanM: +(r.hdS / Math.max(1, r.hdM)).toFixed(2) } : null, why: r.why }));
   }
   const pc = v => +(100 * v / Math.max(1, tot.n)).toFixed(2);
   const sum = { samples: tot.n, straddlePct: pc(tot.strad), longStraddlePct: pc(tot.longStrad), centrePct: pc(tot.centre), driftPct: pc(tot.drift), lcPerKm: +(tot.lc / Math.max(.01, tot.km)).toFixed(2), lcLate: tot.lc ? +(100 * tot.lcLate / tot.lc).toFixed(1) : 0, lcBox: tot.lcBox, km: +tot.km.toFixed(1) };
+  sum.offRoadPct = +(100 * tot.off / Math.max(1, tot.n)).toFixed(2);
+  sum.expressway = { offRoadPct: +(100 * tot.xOff / Math.max(1, tot.xN)).toFixed(2), n: tot.xM, centredPct: +(100 * tot.xC / Math.max(1, tot.xM)).toFixed(1), overLinePct: +(100 * tot.xF / Math.max(1, tot.xM)).toFixed(1), surveyedPct: +(100 * tot.xL / Math.max(1, tot.xM)).toFixed(1) };
+  sum.pocketTurns = tot.pkN; sum.pocketInPct = +(100 * tot.pkIn / Math.max(1, tot.pkN)).toFixed(1); sum.overlaps = tot.ov;
   sum.hdCentredPct = +(100 * tot.hdC / Math.max(1, tot.hdM)).toFixed(1); sum.hdOverLinePct = +(100 * tot.hdF / Math.max(1, tot.hdM)).toFixed(1);
   console.log('[lane] total', JSON.stringify(sum));
   // 기준(2026-12-18): 정밀도로지도 차로 중심을 쓰기 전에는 실제 차로 가운데(0.6 m 안) 35%, 차선 위(1.1 m 넘게) 38%였다. 쓴 뒤 91%, 4%.
