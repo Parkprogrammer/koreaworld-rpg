@@ -5,7 +5,7 @@
 //   road within 25 m of that exit, 8 to 20 m along the kerb from the exit, 0.7 m in from the kerb, only where the pavement leaves at
 //   least 2 m clear behind the booth, away from crossing landings and junction corners, trees, lamps, bus stops and baked street furniture. Which stations have one, the
 //   kind (55 % shoe booths) and the spot are estimates: the city's booth list is not in the project data.
-//   Drawing: one instanced mesh per kind (+2 draw calls within 350 m), name band from a canvas. Booths are solid (collider extra list).
+//   Drawing: one instanced mesh for both kinds (+1 draw call within 350 m; instance colour r picks the kind), name band from a canvas. Booths are solid (collider extra list).
 //   Out of the main bundle (public/props-ext, loaded by sign-extras.js).
 const R = 350, MAX = 64;
 export const hash = (a, b) => { let h = (Math.imul(a | 0, 374761393) + Math.imul(b | 0, 668265263)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
@@ -116,8 +116,25 @@ export function kerbSpot(g, xz, size, opt = {}) {
     return best || false;
 }
 
+// both booth kinds in one geometry with an aPart attribute (0 news stand, 1 shoe booth)
+function both(THREE) {
+  const G = [booth(THREE, 0), booth(THREE, 1)], out = new THREE.BufferGeometry(), A = {}, I = [], part = [];
+  let o = 0;
+  for (const [k, g] of G.entries()) {
+    for (const [nm, a] of Object.entries(g.attributes)) (A[nm] ||= { s: a.itemSize, v: [] }).v.push(...a.array);
+    for (const i of g.index.array) I.push(i + o);
+    for (let i = 0; i < g.attributes.position.count; i++) part.push(k);
+    o += g.attributes.position.count;
+    g.dispose();
+  }
+  for (const [nm, a] of Object.entries(A)) out.setAttribute(nm, new THREE.Float32BufferAttribute(a.v, a.s));
+  out.setAttribute('aPart', new THREE.Float32BufferAttribute(part, 1));
+  out.setIndex(I);
+  return out;
+}
+
 export function createStreetKiosks({ THREE }, scene) {
-  const G = () => globalThis.__game, o3 = new THREE.Object3D(), per = new Map();
+  const G = () => globalThis.__game, o3 = new THREE.Object3D(), per = new Map(), C1 = new THREE.Color();
   let S = null, meshes = null, key = '', dead = 0, colls = [];
   fetch(new URL('data/subway-stations.json', document.baseURI)).then(r => r.json()).then(j => { S = j.stations || []; key = ''; }, () => {});
   const toXZ = (lat, lon) => { const o = G()?.manifest?.origin; return o ? [(lon - o.lon) * o.kx, -(lat - o.lat) * o.kz] : null; };
@@ -145,8 +162,17 @@ export function createStreetKiosks({ THREE }, scene) {
     if (!meshes) {
       const tex = new THREE.CanvasTexture(bandCanvas()); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
       const mat = new THREE.MeshLambertMaterial({ vertexColors: true, map: tex });
-      mat.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', '#ifdef USE_MAP\nif (vMapUv.x >= 0.) diffuseColor *= texture2D(map, vMapUv);\n#endif'); };
-      meshes = [0, 1].map(k => { const m = new THREE.InstancedMesh(booth(THREE, k), mat, MAX); m.name = 'street-kiosks-' + k; m.frustumCulled = false; m.castShadow = true; return m; });
+      // both kinds in one mesh (one draw call): instance colour r is the kind, the other kind's vertices collapse to a point
+      mat.onBeforeCompile = s => {
+        s.vertexShader = 'attribute float aPart;\n' + s.vertexShader
+          .replace('#include <color_vertex>', '#include <color_vertex>\n#ifdef USE_INSTANCING_COLOR\nvColor.rgb = color.rgb;\n#endif')
+          .replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_INSTANCING_COLOR\nif (abs(aPart - instanceColor.r) > .5) transformed = vec3(0.);\n#endif');
+        s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', '#ifdef USE_MAP\nif (vMapUv.x >= 0.) diffuseColor *= texture2D(map, vMapUv);\n#endif');
+      };
+      mat.customProgramCacheKey = () => 'street-kiosks-v2';
+      const m = new THREE.InstancedMesh(both(THREE), mat, MAX * 2); m.name = 'street-kiosks'; m.frustumCulled = false; m.castShadow = true;
+      m.setColorAt(0, new THREE.Color(0, 0, 0));
+      meshes = [m];
     }
     const n = [0, 0];
     let cold = !(g.streetlights?.version > 0);
@@ -156,14 +182,15 @@ export function createStreetKiosks({ THREE }, scene) {
       const b = spot(st);
       if (b === null) { cold = true; continue; }
       if (!b || (b[0] - px) ** 2 + (b[2] - pz) ** 2 > R * R || avoid.some(([ax, az, r]) => (ax - b[0]) ** 2 + (az - b[2]) ** 2 < r * r)) continue;
-      const m = meshes[b[4]];
+      const m = meshes[0];
       if (n[b[4]] >= MAX) continue;
       o3.position.set(b[0], b[1] - .02, b[2]); o3.rotation.set(0, b[3], 0); o3.updateMatrix();
-      m.setMatrixAt(n[b[4]]++, o3.matrix);
+      const i = n[0] + n[1]; n[b[4]]++;
+      m.setMatrixAt(i, o3.matrix); m.setColorAt(i, C1.setRGB(b[4], 0, 0));
       colls.push(b[5]);
     }
     if (colls.length) ex.push(...colls);
-    meshes.forEach((m, k) => { m.count = n[k]; m.instanceMatrix.needsUpdate = true; if (n[k] && !m.parent) scene.add(m); else if (!n[k] && m.parent) m.removeFromParent(); });
+    { const m = meshes[0], c = n[0] + n[1]; m.count = c; m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; if (c && !m.parent) scene.add(m); else if (!c && m.parent) m.removeFromParent(); }
     return !cold;
   }
   const tick = setInterval(() => {
@@ -177,7 +204,7 @@ export function createStreetKiosks({ THREE }, scene) {
     if (!rebuild(P.x, P.z)) key = '';
   }, 1000);
   return {
-    get count() { return meshes ? meshes[0].count + meshes[1].count : 0; },
+    get count() { return meshes ? meshes[0].count : 0; },
     dispose() {
       dead = 1; clearInterval(tick);
       const ex = G()?.streamer?.collider?.extra;
