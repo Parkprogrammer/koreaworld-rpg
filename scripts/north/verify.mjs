@@ -4,6 +4,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { inflateRawSync } from 'node:zlib';
 import * as THREE from 'three';
+import * as runtimeThree from '../../src/three-ns.js';
 import { ambRand, classWeight, createAmbientSim } from '../../public/npc/ambient-crowd.js';
 import * as land from '../../public/app-ext/north-land.js';
 import { loadNorth } from '../../public/app-ext/north-world.js';
@@ -238,7 +239,8 @@ globalThis.matchMedia=q=>q==='(prefers-reduced-motion: reduce)'?motion:{matches:
 const ctx = new Proxy({}, { get:()=>()=>{} });
 globalThis.document = { baseURI:new URL('../../public/',import.meta.url).href, createElement:()=>({ getContext:()=>ctx }) };
 let closed=0, displayHour=12;
-globalThis.__game = { THREE, clockH:()=>displayHour };
+// Lazy scene modules receive only the exports included in the game bundle.
+globalThis.__game = { THREE:runtimeThree, clockH:()=>displayHour };
 globalThis.createImageBitmap=async blob=>{
   const file=Buffer.from(await blob.arrayBuffer());
   assert.equal(file.toString('ascii',8,12),'WEBP');
@@ -704,7 +706,8 @@ for(const p of heritage) {
     assert.match(shader.fragmentShader,/kpDrop.z>/);
     const {kpPatch,kpCrest,kpTime}=shader.uniforms;
     assert.ok(Number.isFinite(kpCrest.value));
-    const {x:u,y:v,z:width,w:height}=kpPatch.value;
+    assert.ok(kpPatch.value instanceof Float32Array && kpPatch.value.length===4);
+    const [u,v,width,height]=kpPatch.value;
     assert.ok(width>0 && height>0 && u>=0 && v>=0 && u+width<1 && v+height<1);
     obj.material.onBeforeRender();
     assert.ok(kpTime.value>=0 && kpTime.value<100);
