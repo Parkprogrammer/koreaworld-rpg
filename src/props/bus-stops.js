@@ -75,8 +75,10 @@ export function createBusStops({ scene, manifest, graph, heightAt, coverAt, stre
     stepJob(sync ? Infinity : 3);
   }
   function stepJob(ms) {
-    const t0 = performance.now(); let r;
-    while (!(r = job.g.next()).done) if (performance.now() - t0 > ms) return;
+    // the frame's shared placement deadline (src/street-props.js F): when other placement layers already used it, one step only
+    const t0 = performance.now(), F = globalThis.__koopF ||= { end: 0, tok: 0, at: 0 }, end = ms === Infinity ? Infinity : F.end || (queueMicrotask(() => { F.end = 0; }), F.end = t0 + ms);
+    let r;
+    while (!(r = job.g.next()).done) if (performance.now() > end) return;
     const { x, z, lowSpec, roads } = job; job = null;
     apply(r.value, x, z, lowSpec, roads);
   }

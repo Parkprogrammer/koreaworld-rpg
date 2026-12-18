@@ -373,3 +373,22 @@ for (const flags of [0,SIGNAL_FLAG.LEFT_ARROW,SIGNAL_FLAG.DIAGONAL]) for (const 
   assert.ok(admitted>=30);
 }
 console.log('[PASS] Live zebra, kerbs, height separation, vehicle gaps and crossing phase');
+
+// 유모차 자리(own = 미는 사람): 마주 오는 사람은 유모차를 비켜 가고, 미는 사람은 자기 유모차 때문에 멈칫하지 않는다
+{
+  const flow = pedestrianFlow(() => true), ch = { c: 5 }, dt = 1 / 30;
+  const pusher = { x: 0, y: 0, z: 0, ch, strl: true }, walker = { x: 4, y: 0, z: .1, ch }, prop = { x: .7, y: 0, z: 0 };
+  let minD = Infinity;
+  for (let i = 0; i < 90; i++) {
+    prop.x = pusher.x + .7; prop.z = pusher.z;
+    flow.frame([pusher, walker, prop], dt);
+    if (i === 0) prop._walk.own = pusher._walk;
+    const sp = flow.steer(pusher, 1, 0, 1, dt), sw = flow.steer(walker, -1, 0, 1.3, dt);
+    if (i > 0) assert.ok(sp.scale > .9 || Math.hypot(walker.x - pusher.x, walker.z - pusher.z) < 3, 'pusher not braking for its own stroller');
+    pusher.x += sp.fx * sp.scale * dt; pusher.z += sp.fz * sp.scale * dt;
+    walker.x += sw.fx * sw.scale * 1.3 * dt; walker.z += sw.fz * sw.scale * 1.3 * dt;
+    minD = Math.min(minD, Math.hypot(walker.x - prop.x, walker.z - prop.z));
+  }
+  assert.ok(minD > .4, 'oncoming walker steers around the stroller ' + minD.toFixed(2));
+  console.log('[PASS] strollers: others pass around, the pusher keeps going (min gap ' + minD.toFixed(2) + ' m)');
+}
