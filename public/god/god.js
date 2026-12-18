@@ -31,6 +31,7 @@ body.mb-land:has(#god-wake) #god-wish.min{visibility:hidden!important}
 #ui-god .gd-row button{all:unset;cursor:pointer;display:grid;place-items:center;aspect-ratio:1;border-radius:10px;font-size:19px;background:#ffffff0d;border:1px solid #ffffff12;transition:transform .12s,background .14s}
 #ui-god .gd-row button:hover{transform:translateY(-1px);background:#ffffff1f}#ui-god .gd-row button.off{filter:grayscale(1);opacity:.38}
 #ui-god .gd-row button.off:hover{opacity:.7}#ui-god .gd-next{font-size:11.5px;color:#cbd5e1;word-break:keep-all}#ui-god .gd-next b{color:#fff}
+#ui-god .gd-today{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;font-size:11.5px;color:#cbd5e1}#ui-god .gd-today b{color:#fde68a;font-weight:700}#ui-god .gd-today button{all:unset;cursor:pointer;margin-left:auto;padding:4px 10px;min-height:28px;box-sizing:border-box;display:inline-flex;align-items:center;gap:4px;border-radius:9px;background:#fbbf2422;border:1px solid #fbbf2455;color:#fde68a;font-weight:700;font-size:12px}#ui-god .gd-today button:hover{background:#fbbf2440}
 body.mb-touch #ui-god .gd-row{grid-template-columns:repeat(6,1fr)}
 #ui-god .gd-me{display:flex;flex-wrap:wrap;gap:6px;align-items:center}#ui-god .gd-me button{all:unset;cursor:pointer;padding:5px 10px;border-radius:9px;background:#7c3aed33;border:1px solid #a78bfa55;color:#f5f3ff;font-weight:700;font-size:12px}#ui-god .gd-me button:hover{background:#7c3aed66}#ui-god .gd-me small{color:#c4b5fd}#ui-god .gd-me label{display:flex;gap:5px;align-items:center;font-size:11.5px;color:#94a3b8;cursor:pointer;margin-left:auto}`;
 
@@ -55,12 +56,21 @@ export function wake(id, w) {
   if (D.getElementById('ui-menu')?.classList.contains('open')) menu();
 }
 
+// 오늘 남긴 것 한 줄: 들어준 소원(하루 목표), 마음이 번진 사람, 목격담. 빛 지도 단추는 큰 지도를 연다(마음의 빛이 그려진다)
+function today() {
+  const s = g().s, d = new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10);
+  const w = s.wd?.[d] || 0, r = Object.values(s.rp || {}).filter(v => v?.[0] === d).length, sg = Object.values(s.sg || {}).filter(v => v?.[0] === d).length, lit = Object.keys(s.lx || {}).length;
+  if (!w && !r && !sg && !lit) return '';
+  return `<div class="gd-today"><span>오늘 남긴 것</span> <b>🙏 ${w}/3</b>${r ? ` <b>🌊 ${r}</b>` : ''}${sg ? ` <b>👀 ${sg}</b>` : ''}${lit ? `<button type="button" data-gmap>🗺️ <span>빛 지도</span></button>` : ''}</div>`;
+}
+
 // 메뉴 홈의 권능 칸: 이름(깨운 수에 따라), 열 권능, 다음에 깨울 만한 권능 한 줄
 export function menu() {
   const box = D.getElementById('ui-god'); if (!box) return;
   style();
   const a = g().s.a, pc = Object.keys(g().s.t || {}).length, n = count(), nx = POWERS.find(p => !a[p[0]]);
   box.innerHTML = `<div class="gd-hd"><b>${RANK[n]}</b><small><span>깨어난 권능</span> ${n}/${POWERS.length}${pc ? `, <span>깃들었던 사람</span> ${pc}` : ''}${g().s.wn ? `, <span>소원을 들어준 사람</span> ${g().s.wn}` : ''}${Object.keys(g().s.rp || {}).length ? `, <span>마음이 번진 사람</span> ${Object.keys(g().s.rp).length}` : ''}${Object.values(g().s.b || {}).filter(v => v?.[0] >= 3).length ? `, <span>인연</span> ${Object.values(g().s.b).filter(v => v?.[0] >= 3).length}` : ''}</small></div>`
+    + today()
     + `<div class="gd-row">${POWERS.map(p => `<button type="button" data-gp="${p[0]}" class="${a[p[0]] ? '' : 'off'}" title="${esc(p[2] + ', ' + (a[p[0]] ? p[3] : p[4]))}" aria-label="${esc(p[2])}">${p[1]}</button>`).join('')}</div>`
     + `<div class="gd-next">${nx ? `<span>다음 권능</span> <b>${nx[1]} ${esc(nx[2])}</b>, <span>${esc(nx[4])}</span>` : '<span>모든 권능이 깨어났습니다. 이제 이 세상을 조금 낫게 만들 차례입니다.</span>'}</div>`
     + `<div class="gd-me"><button type="button" data-gme="r">🪞 <span>나의 성격 리포트</span></button>${g().s.m ? '<button type="button" data-gme="r">🧍 <span>나의 분신 있음</span></button>' : ''}<label><input type="checkbox" data-gq ${g().s.q !== 0 ? 'checked' : ''}> <span>장면 질문과 성격 문항 받기</span></label></div>`;
@@ -68,6 +78,7 @@ export function menu() {
   box.dataset.on = 1;
   box.addEventListener('change', e => { if (e.target.matches('[data-gq]')) { g().s.q = e.target.checked ? 1 : 0; g().sv?.(); } });
   box.addEventListener('click', e => {
+    if (e.target.closest('[data-gmap]')) { const G = window.__game; G?.ui?.close?.(); G?.map && !G.map.bigOpen && G.map.toggleBig(G.st); return; }
     if (e.target.closest('[data-gme]')) { import(new URL('god/me.js', D.baseURI).href).then(m => m.report()).catch(() => {}); return; }
     const b = e.target.closest('[data-gp]'); if (!b) return;
     const act = POWERS.find(p => p[0] === b.dataset.gp)[5], v = act.slice(2);

@@ -49,7 +49,7 @@ async function post() {
   const all = fl.seen.size + fl.anon.size; if (!shouldPost(all, (s.sgn ||= {})[key])) return;
   s.sgn[key] = 1; for (const k of Object.keys(s.sgn)) if (!k.startsWith(dy)) delete s.sgn[k];
   save();
-  const g = G(), P = g.st.pos, news = g.news || await g.ensureNews?.().catch(() => null) || g.news;
+  const g = G(), news = g.news || await g.ensureNews?.().catch(() => null) || g.news;
   const ph = [...fl.seen.values()].filter(v => v[2]).length;
-  news?.post?.({ id: 'sighting:' + key, e: '👀', n: L(headline(fl.place?.[0] || gu, all)), b: [L('동네 목격담'), L(gu), ph ? L(`사진 ${ph}장`) : ''].filter(Boolean).join(', '), x: P.x, z: P.z, r: 400, dur: 40 * 6e4 });
+  news?.post?.({ id: 'sighting:' + key, e: '👀', n: L(headline(fl.place?.[0] || gu, all)), b: [L('동네 목격담'), L(gu), ph ? L(`사진 ${ph}장`) : ''].filter(Boolean).join(', '), dur: 40 * 6e4 }); // 자리(x, z)를 주지 않는다: '여기 있어요' 카드가 아니라 소식 띠와 기록으로만 (내가 낸 소식이 내 자리에 뜨면 어색하고 역 안내와 겹친다)
 }

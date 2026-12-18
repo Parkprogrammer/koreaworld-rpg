@@ -1031,7 +1031,8 @@ export const NIGHT_MIX = { taxi: 2.5, truck: 2, kcar_box: 2, delivery: 1 };
 //   Jan 2023: about 19.5 k taxis on the road 23 h to 2 h, estimated at about .7 of the daytime running fleet). Curve over dn
 //   (21 h .49, 23 h .34, 1 h .17, 3 h .10): .15 + 1.9 dn, blended back to dn above .6. Estimate.
 export const nightTaxiRun = dn => { const g = Mmax(0, Mmin(1, (0.6 - dn) / 0.2)); return Mmin(1, dn + g * Mmax(0, 0.15 + 1.9 * dn - dn)); };
-export const nightShare = (kind, dn) => { const f = Mmax(0, Mmin(1, (0.3 - dn) / 0.15)), v = Mmin(1, dn * (1 + f * ((NIGHT_MIX[kind] ?? 0.6) - 1))); return kind === 'taxi' ? Mmax(v, nightTaxiRun(dn)) : v; };
+// seoul: the Seoul count above; the regional cities keep NIGHT_MIX (their Friday night lift comes from the demand curve)
+export const nightShare = (kind, dn, seoul) => { const f = Mmax(0, Mmin(1, (0.3 - dn) / 0.15)), v = Mmin(1, dn * (1 + f * ((NIGHT_MIX[kind] ?? 0.6) - 1))); return kind === 'taxi' && seoul ? Mmax(v, nightTaxiRun(dn)) : v; };
 // wd: weekday 0 Sunday .. 6 Saturday (weekdayNow()); without it the weekday curve, as before
 // 수능일(kr-holidays suneungNow, 평일): 출근 10시라 아침 곡선을 늦춤. 5.5~9.5시를 5.5~8.5시 곡선으로 늘여 봉우리가 8시에서 9시로,
 // 9.5~11시는 8.5~11시로 (이어짐, 추정: 수능일 시간대별 교통량 자료 없음)
