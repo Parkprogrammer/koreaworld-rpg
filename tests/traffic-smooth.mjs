@@ -28,7 +28,7 @@ const DEBUG = !!process.env.TS_DEBUG;
 execFileSync(process.execPath, ['scripts/link-map-road-gaps.mjs', '--check'], { stdio: 'inherit' });
 assert.equal(links.ow.length, links.roads.length, 'road-links.json: one one-way flag per link');
 assert.ok(links.roads.every(r => r[0] <= 2 && r.length >= 6 && r[1] % 1 !== .25), 'road-links.json: class 0..2 lines, no tunnel width marker');
-execFileSync(process.execPath, ['scripts/build-side-roads.mjs', '--check'], { stdio: 'inherit' }); // 동네 간선(c3)은 청크나 지도 도로선을 다시 만들면 다시 돌린다
+execFileSync(process.execPath, ['scripts/build-side-roads.mjs', '--check'], { stdio: 'inherit' }); execFileSync(process.execPath, ['scripts/build-turn-links.mjs', '--check'], { stdio: 'inherit' }); // 동네 간선(c3)은 청크나 지도 도로선을 다시 만들면 다시 돌린다
 setTrafficMeta(trafficMeta);
 const connectivity = man => {
   const { nodes, edges } = buildRoadGraph(man.mapRoads, man.places, man.zones, man.mapOW, man.mapW);
