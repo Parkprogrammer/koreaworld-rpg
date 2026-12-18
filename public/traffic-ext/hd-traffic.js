@@ -232,7 +232,8 @@ function laneTable(e, list, deck) {
   // pk: a surveyed left-turn pocket. A left turner in lane 0 moves into it
   // from s0 (see speed below); before s0 its row is lane 0's own centre.
   if (pk) pk.at = s => read(pk.row, s);
-  return { n, pk, at(s, lane) { return read(P[min(lane, n-1)], s); } };
+  // Fractional lanes (a scooter filtering between lanes 0 and 1) read lane 0.
+  return { n, pk, at(s, lane) { return read(P[max(0, min(lane | 0, n-1))], s); } };
 }
 
 // Left-turn pocket (좌회전 전용차로): an extra surveyed lane opening left of

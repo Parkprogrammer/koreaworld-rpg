@@ -62,7 +62,7 @@ export function stepGait(a, distance, dt, moving, idleMode = 0) {
   a.gaitMode = mode;
   a.gaitSpeed = v;
   if (moving) {
-    a.p = stepWalkPhase(a.p, run ? distance * .6 : distance, a.arch, a.hs * (a.wf || 1));
+    a.p = stepWalkPhase(a.p, run ? distance * .6 : distance, a.arch, a.hs * (a.wf || 1) * (run ? 1 : a.wsK || 1)); // a.wsK: 걸음걸이 보폭 배(walk-style.js)
     if (a.fadeMode > 0) a.fadePhase = a.p;
   } else if (mode === -2) {
     // The four seated rows support a seat from .37 to .64 m before body scaling.
@@ -188,7 +188,10 @@ export function idleCue(a, dt, busy, wet, hour) {
     a.restIn = .4 + r % 47 * .1;
     return 'none';
   }
-  a.restIn = 9 + r % 11;
+  // 성격(Big Five z, a.b5 = [O, C, E, A, N]): 불안이 높으면 목, 머리, 소매를 만지는 자기 접촉이 잦고(자기 적응 동작, Ekman과 Friesen 1969; Waxer 1977),
+  // 외향적이면 두리번거리고 몸을 자주 고쳐 서며, 성실하면 시계를 자주 본다. 방향만 문헌을 따르고 크기는 추정이다
+  const [O = 0, C = 0, E = 0, , N = 0] = a.b5 || [];
+  a.restIn = (9 + r % 11) * Math.min(1.3, Math.max(.7, 1 - .1 * E - .1 * N + .05 * C));
   if (a.wt < 2.5) return 'none';
   let k;
   if (wet) k = r % 2 ? 'sleeve' : 'look';
@@ -197,7 +200,13 @@ export function idleCue(a, dt, busy, wet, hour) {
   else if (a.wt >= 5.3 && (a.ph || (a._rd === 10 || a._rd === 6) && r % 3 === 0)) k = 'phone';
   else if (a.activity === 'commute_transit' || a._rd) k = 'watch';
   else if (a.activity === 'park_leisure' && hour >= 11 && hour < 16) k = 'shade';
-  else k = ['neck', 'look', 'hips', 'scratch', 'sleeve'][r % 5];
+  else {
+    const W = [['neck', 1 + .45 * N], ['scratch', .8 + .45 * N], ['sleeve', .8 + .3 * N], ['look', 1 + .5 * E + .2 * O], ['hips', 1 + .4 * E - .2 * N], ['breathe', .5 - .2 * E], ['watch', .3 + .5 * C]];
+    let sum = 0;
+    for (const w of W) sum += w[2] = Math.max(.08, w[1]);
+    let x = (n & 65535) / 65536 * sum;
+    k = W.find(w => (x -= w[2]) < 0)?.[0] || 'look';
+  }
   if (k === a.lastCue) k = k === 'look' ? 'breathe' : 'look';
   a.lastCue = k;
   a.cueEnd = a.restIn - (k === 'phone' ? 5.2 : 4);
