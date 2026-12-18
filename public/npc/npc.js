@@ -12,7 +12,7 @@ import { onlineHour, advanceLife } from './daily-life.js';
 import { schedulePace, streetPace, tempWalk, wxWalk } from './pace.js';
 import { idleCue, stepGait, stepPosture, writeFade, blendPoses, turnStride } from './gait.js';
 import { laugh, LAUGH_R } from './laugh-sound.js';
-import { pickStyle, styPose, walkStyleShader, bakeArmStyles, neutralPhases, switchOk, BAKE_WIDTH, ROWS, STY, strideOf, paceOf, pushesStroller, seatPhoneOn, pullsTrolley, seatCross, shopBag, smokes, smokeBeat, SLEEVE, sleeveShare, coupleHold, PAD, padOf } from './walk-style.js';
+import { pickStyle, styPose, walkStyleShader, bakeArmStyles, neutralPhases, switchOk, BAKE_WIDTH, ROWS, STY, strideOf, paceOf, pushesStroller, seatPhoneOn, pullsTrolley, seatCross, shopBag, smokes, smokeBeat, SLEEVE, sleeveShare, coupleHold, PAD, padOf, MASK, maskShare } from './walk-style.js';
 import { hypot as hy } from '../lib/hyp.js';
 // 시민(NPC) 관리자. Vite 번들 밖 모듈(lazy-entry의 extMod('npc')로 처음 쓸 때 받는다). 번들 함수와 three.js는 globalThis.__koopLib로 받고, CSS는 번들에 남는다.
 const { THREE, SEOUL_DONGS, assetUrl, segProj, mkEl, ldJ, svJ, n3, getSh, loadGlbGeometries, wanted, lifeText, FleetSpecs, T3 } = globalThis.__koopLib;
@@ -1147,8 +1147,13 @@ export function createNpcManager(
     const next = [], placed = [], byId = new Map(), candMap = new Map(), hasA = a => slots.has(a);
     for (const a of cr) if (!a.ab) placed.push([a.x, a.z]);
     // 운동은 도로 상태를 보고 가속하므로 다른 활동처럼 보행 배수를 미리 곱하지 않는다.
-    const streetActivity = (sp,c,seed,n,fallback) => wKey !== NK[26] && (pl?.act(sp.x,sp.z,h,seed) ||
-      c?.c === 7 && 'park_leisure' || fallback || planAt(n,h)?.[2]);
+    // someone whose plan says home but who is out on a shopping or station street is on the way, or out for the evening:
+    // shopping, a cafe, a meal, friends, or heading home late (by the hour, estimated), not resting at home
+    const outNotHome = (a, c, seed) => a !== 'home_rest' || !/com|sub/.test(c?.zn || '') ? a :
+      h >= 11 && h < 14 ? (seed % 3 ? 'lunch_local' : 'errand_shop') : h >= 17 && h < 22 ? ['errand_shop', 'cafe_break', 'lunch_local', 'social_chat'][seed % 4] :
+      h >= 22 || h < 5 ? (seed % 3 ? 'commute_transit' : 'social_chat') : (seed % 2 ? 'errand_shop' : 'commute_transit');
+    const streetActivity = (sp,c,seed,n,fallback) => wKey !== NK[26] && outNotHome(pl?.act(sp.x,sp.z,h,seed) ||
+      c?.c === 7 && 'park_leisure' || fallback || planAt(n,h)?.[2], c, seed >>> 0);
     const walkFactor = act => act === 'exercise_run' ? 1 : T.ib[act]?.[0] || 1;
     const mkA = (arch, hs0, sp, ex, sm = 1) => {
       const slot = slots.get(arch), hs = realHs(ex?.npc, ex?.npc?.uuid ? hashString(ex.npc.uuid) : hs0, slot?.h || 1.68), [lat, lon] = toLL(sp.x, sp.z, 5);
@@ -1788,7 +1793,11 @@ export function createNpcManager(
       a.ph = a.wt >= 5.3 && r < b[1] * .25;
       a.restYaw = a.yaw + (a.hs0 & 1 ? 1 : -1) * (.65 + r * 2);
       // 가게 구경: 장보기, 놀러 나온 길, 쉬는 길에 길가 보도에서 서면 차도 쪽이 아니라 건물(가게 유리창) 쪽을 본다 (그동안은 좌우 아무 쪽)
-      const ks = /errand|social|leisure|cafe|lunch|park/.test(a.activity || '') && a.ch && a.pts === a.ch.p && a.vi > 0 && kerbSide(a.ch);
+      // 보행자 거리(명동처럼 차도가 없는 길)는 양옆 7 m 안에서 먼저 닿는 건물 지붕 쪽을 본다
+      const br = /errand|social|leisure|cafe|lunch|park/.test(a.activity || '') && a.ch && a.pts === a.ch.p && a.vi > 0;
+      let ks = br && kerbSide(a.ch);
+      if (br && !ks) { const P = a.pts, i = min(a.vi, (P.length >> 1) - 1) * 2, dx = P[i] - P[i - 2], dz = P[i + 1] - P[i - 1], L = hy(dx, dz) || 1, nx = -dz / L, nz = dx / L;
+        for (let q = 1.5; q <= 7 && !ks; q += 1.4) ks = rfA(a.x + nx * q, a.z + nz * q) > -1e8 ? -1 : rfA(a.x - nx * q, a.z - nz * q) > -1e8 ? 1 : 0; }
       if (ks) { const P = a.pts, i = min(a.vi, (P.length >> 1) - 1) * 2, dx = P[i] - P[i - 2], dz = P[i + 1] - P[i - 1], L = hy(dx, dz); if (L > .3) a.restYaw = atan2(dz / L * ks, -dx / L * ks) + (((a.hs0 >>> 3) + (simT | 0)) % 7 - 3) * .12; }
       // 벤치에 앉기 (public/npc/npc-places.js seat): 쉬는 활동이면 근처 빈 벤치로 걸어가 앉는다
       if (a.st = pl?.seat(a, seatClear) || pl?.door?.(a, effH())) { a.wt += 6 + r * 30; a.ph = 0; }
@@ -2174,7 +2183,7 @@ export function createNpcManager(
     const sp = sunPhase(h, oLat - pz / kz, oLon + px / kx); // 시민 불빛: 그 날 실제 해 진 뒤 밤, 지기 1시간 전부터 저녁
     uN.value = tod === 'night' || sp === 'night' ? 1 : tod === 'sunset' || sp === 'sunset' ? .35 : 0;
     uT.value = performance.now() / 1e3 % 1e4;
-    if (!(abs(uT.value - slvT) < 5)) { slvT = uT.value; const fc = weather?.liveOn || weather?.climOn ? weather.feelsC : NaN, mo = new Date(Date.now() + 324e5).getUTCMonth() + 1; SLEEVE.value = sleeveShare(fc, mo); PAD.value = padOf(fc, mo); } // 긴소매 몫 (walk-style.js, 추정)
+    if (!(abs(uT.value - slvT) < 5)) { slvT = uT.value; const fc = weather?.liveOn || weather?.climOn ? weather.feelsC : NaN, mo = new Date(Date.now() + 324e5).getUTCMonth() + 1; SLEEVE.value = sleeveShare(fc, mo); PAD.value = padOf(fc, mo); const pm = weather?.liveOn || weather?.climOn ? weather.liveData?.pm25 : null; MASK.value = maskShare(fc, mo, pm > 75 ? 3 : pm > 35 ? 2 : 0); } // 긴소매 몫 (walk-style.js, 추정)
     const routesChanged = coll.sidewalkAt && sidewalks.tick(tx0, tz0, low);
     sim?.warm(tx0, tz0, isWeekend());
     if (routesChanged || low !== lastLow || key !== lastKey || marketChanged(px,pz) || lastBody !== ux?.life?.n || d2(px, pz, lastPX, lastPZ) > 55) refreshActive(px, pz, tod, wMode);
@@ -2853,7 +2862,7 @@ export function createNpcManager(
         a.sbg = !a.stall && !a.strl && !a.trl ? shopBag(a.hs0, a.activity, inTradMk(a), h, isR) : 0; // 장 본 봉지 (walk-style.js, 추정)
         // 한잔한 사람 (추정): 금토 밤 번화가에서 먼 군중과 같은 몫(ambE.tipsy, 22시 넘어 늘어 새벽 1시 무렵 가장 많음). 20~65세, 사람마다 고정
         a.tps = !a.stall && !a.sit && !a.strl && (n?.age ?? 30) >= 20 && (n?.age ?? 30) <= 65 && (Math.imul(a.hs0, 0x27d4eb2d) >>> 0) % 1000 < (ambE.tipsy || 0) * 1000;
-        a.wsN = a.sit ? 0 : pickStyle({ seed: a.hs0, age: n?.age, male: n?.sex === T.ch.sx[0], b5: a.b5, mood: a.md, activity: a.activity, carry: !!a.carry || a.strl || a.trl || !!a.sbg || a.hih || a.hihT > simT - .5, cane: a.arch === 'kr-senior-m' || a.strl || a.trl || a.hih || a.hihT > simT - .5, rush: a._rush || a._brisk },
+        a.wsN = a.sit ? 0 : pickStyle({ seed: a.hs0, age: n?.age, male: n?.sex === T.ch.sx[0], b5: a.b5, mood: a.md, activity: a.activity, carry: !!a.carry || a.strl || a.trl || !!a.sbg || a.hih || a.hihT > simT - .5, cane: a.arch === 'kr-senior-m' && !!a.carry || a.strl || a.trl || a.hih || a.hihT > simT - .5, rush: a._rush || a._brisk },
           { tempC: weather?.liveData?.tempC, hour: h, rain: isR, t: simT, umbrella: !!(a.soloCanopy || a.sharedCanopy || a.passGrip || a.liftGrip) });
       }
       // 바꿀 스타일은 팔다리가 몸 옆을 지날 때(switchOk) 적용해 팔 폭과 보폭이 튀지 않게 한다. 서 있거나 앉았거나 뛰면 바로

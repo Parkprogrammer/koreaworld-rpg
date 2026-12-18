@@ -362,7 +362,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadHer
     unha: [38.992369,125.72903,36.6,-.4], island:[38.989802,125.743178,9,-.08],
     ryomyong: [39.059094,125.761317,313,-.33], park: [39.043849,125.755136,91.1,-.1],
     river: [39.019016,125.7561927,103,-.105],
-    launch: [39.01451158,125.75475031,73.47,.145],
+    launch: [39.01457514,125.75485747,78.7,.283],
     kwaksan: [39.6846435,125.0792739,3.4,-.128],
     goeup: [39.6070951,125.3080657,68.4,-.096],
     friendship: [40.1117987,124.397072,313.5,-.06],
@@ -460,6 +460,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadHer
     landscape:{file:'north-landscape.js',plain:{},panel:{}},
     outings:{file:'north-outings.js',plain:{},panel:{}},
     grounds:{file:'north-grounds.js',plain:{},panel:{}},
+    relics:{file:'north-relics.js',plain:{},panel:{}},
   };
   let lastX=Infinity,lastZ=Infinity;
   // A trip can put several independently loaded districts in sight. Wait for
@@ -487,7 +488,8 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadHer
       if (d.task){work.push(d.task);continue;}
       const palette=palettes[d.sites[0]?.finish];
       const station=d.sites.find(s=>['station','kwaksan','goeup','sinuiju'].includes(s.key));
-      const panel=station || d.sites.some(s=>s.key==='pyArena'||s.key==='kumsusan');
+      const panel=station || d.sites.some(s=>s.key==='pyArena'||s.key==='kumsusan'||
+        s.key==='jongjuStation'||s.key==='unjonStation');
       const task=Promise.all([loadScenery(), capital && file('skyline'),
         d.pack ? file(d.pack) : modelData(capital?'models':'cities'),
         panel && stationArt(), d.pack && loadHeritage?.(palette?.file||'heritage.js')]).then(([m,buf,models,art,paint])=>{

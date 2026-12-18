@@ -1518,11 +1518,19 @@ export function createLandmarkManager({
     if (!(e.coll?.length > 1)) { e.fitErr = e.collF ? 'coll loading (data/lm-coll)' : 'coll < 2'; return; }
     e.fitPending = true;
     groundFit().then(G => {
-      e.fitPending = false;
-      if (disposed || gen !== e.nearGen || !e.fitMs) return;
-      if (!G) { e.fitErr = 'landmark-ground.js: ' + (groundFitErr || 'load failed'); return; }
-      const ms = e.fitMs;
-      try { e.fit = G.prepare(e, ms); e.fitRuns = 0; e.fitErr = e.fit ? '' : 'prepare: no house polygons'; e.fitMs = null; } catch (err) { e.fitErr = String(err); e.fitMs = null; }
+      if (disposed || gen !== e.nearGen || !e.fitMs) { e.fitPending = false; return; }
+      if (!G) { e.fitPending = false; e.fitErr = 'landmark-ground.js: ' + (groundFitErr || 'load failed'); return; }
+      const ms = e.fitMs, done = f => { e.fitPending = false; e.fit = f; e.fitRuns = 0; e.fitErr = f ? '' : 'prepare: no house polygons'; e.fitMs = null; };
+      // prepareSteps: the same fit in 6 ms slices (one hanok village took 130 to 190 ms in a single task); node or old module: in one go
+      const it = typeof document !== 'undefined' && G.prepareSteps?.(e, ms);
+      if (!it) { try { e.fit = G.prepare(e, ms); done(e.fit); } catch (err) { e.fitPending = false; e.fitErr = String(err); e.fitMs = null; } return; }
+      const step = () => {
+        if (disposed || gen !== e.nearGen) { e.fitPending = false; return; }
+        const t0 = performance.now(); let r;
+        try { while (!(r = it.next()).done) if (performance.now() - t0 > 6) { setTimeout(step, 0); return; } } catch (err) { e.fitPending = false; e.fitErr = String(err); e.fitMs = null; return; }
+        done(r.value);
+      };
+      step();
     });
   }
   function loadNear(e) {
