@@ -500,12 +500,38 @@ function bind(graph, x, z, data, touched, stopRem) {
     }
     if (hd.fallback != null || hd.mid || hd.zones.length || hd.ln) { touched.add(e); e.hd = hd; }
   }
+  medians(rows);
   anchorHeads(approaches,signals,touched);
 }
 
 // Room in the pocket beside and just ahead of this car. Its occupants are
 // tracked here (pk.q) so the core needs no extra list. A full pocket
 // leaves the car in lane 0, queueing behind it as drivers really do.
+// Divided roads: the game puts the median halfway between the two one-way
+// map lines (e.sep apart). Where the survey has lane 0 further left (map
+// lines drawn wide of their carriageways, Sinchon edge 9517: lines 4.5 m
+// apart, lane 0 2.7 m left of its line), the halfway limit pushed cars a
+// metre and a half right, onto the line between lanes 0 and 1. If the
+// opposite line also has surveyed lanes (so its cars keep to the survey
+// too), let lane 0 reach its surveyed place (core laneSpan reads hd.lm).
+function medians(rows) {
+  const seps = [];
+  for (const e of rows.keys()) if (e.sep && e.hd?.ln && !rows.get(e).deck && e.pts?.length >= 4) seps.push(e);
+  for (const e of seps) {
+    const p0 = e.pts, k = p0.length, ex = p0[k-2]-p0[0], ez = p0[k-1]-p0[1], el = hypot(ex,ez);
+    if (el < 20) continue;
+    const tx = ex/el, tz = ez/el;
+    for (const o of seps) {
+      if (o === e) continue;
+      const q = o.pts, j = q.length, ox = q[j-2]-q[0], oz = q[j-1]-q[1], ol = hypot(ox,oz);
+      if (!ol || (ox*tx+oz*tz)/ol > -.9) continue;
+      const dx = o.mx-e.mx, dz = o.mz-e.mz, lat = -dx*tz+dz*tx, along = dx*tx+dz*tz;
+      if (lat < -(e.sep+3) || lat > -(e.sep-3) || abs(along) > (el+ol)*.3) continue;
+      e.hd.lm = 1; break;
+    }
+  }
+}
+
 function pocketFree(pk, e, ag, s) {
   if (!pk.q) return true;
   for (const o of pk.q) {
@@ -611,10 +637,8 @@ export function hdTraffic(graph, stopRem, refresh, near = hdNear) {
       // A U-turn leaves on a road heading back; any other left exit is a left.
       // A lane added on the left that runs on over the junction (kind 4)
       // takes through traffic, as drivers spread into it at the stop line.
-      // Off by default (globalThis.__hdThroughLanes): with it on, 29% of
-      // through cars used it, but the autopilot test then drifted onto
-      // pre-existing badly drawn lanes (Jongno edge 229, Gwanghwamun 1962).
-      const want = ag.turn === 1 ? (ag.nx && ag.nx.dx0*e.dx1+ag.nx.dz0*e.dz1 < -.7 ? 2 : 1) : ag.turn === 0 && ag.nx && globalThis.__hdThroughLanes ? 4 : 0;
+      // globalThis.__hdThroughLanes = 0 turns it off to compare.
+      const want = ag.turn === 1 ? (ag.nx && ag.nx.dx0*e.dx1+ag.nx.dz0*e.dz1 < -.7 ? 2 : 1) : ag.turn === 0 && ag.nx && globalThis.__hdThroughLanes !== 0 ? 4 : 0;
       if (ag.pk && (ag.pk !== e || !pk || ag.lane !== 0 || !(pk.kind & want))) ag.pk = null;
       if (pk && !ag.pk && want & pk.kind && ag.lane === 0 && ag.nf === e && !ag.sr && !ag.pursuit &&
           s > pk.s0-8 && e.L-s > 8 && pocketFree(pk,e,ag,s)) ag.pk = e;

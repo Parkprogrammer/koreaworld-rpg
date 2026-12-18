@@ -364,7 +364,7 @@ export function createAmbientSim(N, rand = Math.random) {
       }
       // local density over 10 m of the pavement (measured width when known, else about 3 m)
       const rho = cnt / (10 * (c._wr !== undefined ? c._wl + c._wr + 1 : c.c <= 3 ? 3 : 2.2));
-      let vc = v0[i] * weidmann(rho);
+      let vc = v0[i] * weidmann(rho) * (E.pace ? E.pace(i) : 1); // 휴대폰을 보거나 통화하면 느리다(walk-style.js pace)
       if (mate[i] >= 0 && mate[mate[i]] === i && i > mate[i]) vc = v[mate[i]] || vc;
       if (blocked) {
         // slow, never a full stop: sliding around a standing person is what people do
@@ -528,13 +528,13 @@ export function createAmbientSim(N, rand = Math.random) {
 
 // Rendering: the citizen merged geometry split by archetype (drawRange on shared buffers, so no copy), one InstancedMesh per
 // archetype, the citizen material with a screen door fade. Per instance culling against the camera frustum.
-import { pickStyle, styPose, crowdPerson, strideOf } from './walk-style.js';
+import { pickStyle, styPose, crowdPerson, strideOf, paceOf, switchOk } from './walk-style.js';
 
 export function createAmbientCrowd(o) {
   const { THREE, scene, G, mat, archs, animName, look, phase, low, umb } = o;
   const N = low ? 0 : (o.max || 360);
   const sim = createAmbientSim(N);
-  const meshes = [], looks = new Array(N).fill(null), pers = new Array(N).fill(null), sty = new Uint8Array(N), styT = new Float32Array(N);
+  const meshes = [], looks = new Array(N).fill(null), pers = new Array(N).fill(null), sty = new Uint8Array(N), styN = new Uint8Array(N), styT = new Float32Array(N);
   let styClock = 0;
   // archetype index ranges in the merged index
   const kd = G.attributes.aKd.array, idx = G.index?.array;
@@ -596,13 +596,13 @@ export function createAmbientCrowd(o) {
     const k = o.pick ? o.pick(sd, old, usable) : usable[sd % usable.length];
     const M = meshes[k]; looks[i] = look(M.id, sd, M.h); pers[i] = crowdPerson(M.id, sd); styT[i] = 0;
     return k;
-  }, phase: (p, dist, k, i) => phase(p, i == null ? dist : dist / strideOf(sty[i]), meshes[k]?.id) }; // 보폭이 짧은 걸음걸이는 발걸음이 잦다
+  }, phase: (p, dist, k, i) => phase(p, i == null ? dist : dist / strideOf(sty[i]), meshes[k]?.id), pace: i => paceOf(sty[i]) }; // 보폭이 짧은 걸음걸이는 발걸음이 잦다
   let camX = 0, camZ = 0, hasCam = false;
   const seenAt = (x, z, y) => { if (!hasCam) return false; const dd = hypot(x - camX, z - camZ); if (dd > AMB.seen) return false; sp.center.set(x, (y || 0) + .9, z); return fr.intersectsSphere(sp); };
   function frame(dt, E, camera) {
     if (!N) return;
     const t0 = performance.now();
-    E.look = E0.look; E.phase = E0.phase; E.seen = seenAt;
+    E.look = E0.look; E.phase = E0.phase; E.pace = E0.pace; E.seen = seenAt;
     // npc.update may run without a camera (headless runs, as elsewhere in npc.js): then nobody counts as seen.
     hasCam = !!camera;
     if (camera) { camera.updateMatrixWorld(); pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); fr.setFromProjectionMatrix(pm); camX = camera.position.x; camZ = camera.position.z; }
@@ -630,7 +630,10 @@ export function createAmbientCrowd(o) {
       // umbrella: share of people by the rain rate (umbShare), a couple shares the leader's
       const sd = seed[i], m2 = mate[i], fol = m2 >= 0 && m2 < i && mate[m2] === i, pair = m2 >= 0 && mate[m2] === i;
       const holder = share > 0 && (sd >>> 5) % 100 < share * 100 && !(fol && sim.shareUmb(m2));
-      if (styT[i] <= styClock && pers[i]) { styT[i] = styClock + 1 + (i & 7) * .06; sctx.umbrella = holder; sty[i] = pickStyle(pers[i], sctx); }
+      const fresh = styT[i] === 0;
+      if (styT[i] <= styClock && pers[i]) { styT[i] = styClock + 1 + (i & 7) * .06; sctx.umbrella = holder; styN[i] = pickStyle(pers[i], sctx); }
+      // 팔다리가 몸 옆을 지날 때만 바꿔 튀지 않게 (walk-style.js switchOk)
+      if (styN[i] !== sty[i] && (fresh || switchOk(M.id, ph[i], gait[i] === 1))) sty[i] = styN[i];
       M.an.array[k * 3 + 1] = gait[i] + (gait[i] >= 0 ? .38 * styPose(0, sty[i]) : 0); M.an.array[k * 3 + 2] = arch[i] + .19 + .19 * .2;
       M.am.array[k] = f;
       if (M.la && L.lk) M.la.array.set(L.lk, k * 3);
