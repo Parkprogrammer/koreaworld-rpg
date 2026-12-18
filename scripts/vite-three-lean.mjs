@@ -15,6 +15,17 @@ function stubRenderer(code) {
   }
   return code;
 }
+// Empty draws (an instanced mesh with no instances yet, a multi-draw with nothing in view, an empty draw range or group) draw nothing, but three still ran setProgram,
+// uniform uploads and vertex array setup for them first: about 44 of 210 calls per frame in Gangnam (0.7 ms on an M5 Pro).
+// Return before that work. onBeforeRender has already run (it may set the count), and the picture is byte-identical.
+const EMPTY_AT = '\t\t\tif ( scene === null ) scene = _emptyScene; // renderBufferDirect second parameter used to be fog (could be null)\n';
+const EMPTY_SKIP = '\t\t\tif ( object.isInstancedMesh === true && object.count === 0 || object.isBatchedMesh === true && object._multiDrawCount === 0 || geometry.drawRange.count === 0 || group !== null && group.count === 0 ) return;\n' +
+  '\t\t\tif ( material.wireframe !== true && ( geometry.index !== null ? geometry.index.count : geometry.attributes.position !== undefined ? geometry.attributes.position.count : - 1 ) === 0 ) return;\n';
+function skipEmptyDraws(code) {
+  const k = code.indexOf(EMPTY_AT);
+  if (k < 0 || code.indexOf(EMPTY_AT, k + 1) >= 0) throw new Error('vite-three-lean: renderBufferDirect start not found, recheck the empty draw skip');
+  return code.slice(0, k + EMPTY_AT.length) + EMPTY_SKIP + code.slice(k + EMPTY_AT.length);
+}
 export function threeLeanPlugin() {
   return {
     name: 'seoul-three-lean',
@@ -28,7 +39,7 @@ export function threeLeanPlugin() {
         if (code.includes(lut))
           return { code: code.replace(lut, "Array.from({length:256},(_,i)=>i.toString(16).padStart(2,'0'))"), map: null };
       }
-      if (/three[\\/]src[\\/]renderers[\\/]WebGLRenderer\.js$/.test(id)) return { code: stubRenderer(code), map: null };
+      if (/three[\\/]src[\\/]renderers[\\/]WebGLRenderer\.js$/.test(id)) return { code: skipEmptyDraws(stubRenderer(code)), map: null };
       if (!/three[\\/]src[\\/]/.test(id) || /[\\/]nodes[\\/]/.test(id) || !code.includes('\ttoJSON(')) return;
       let out = '', i = 0, n = 0;
       for (;;) {
