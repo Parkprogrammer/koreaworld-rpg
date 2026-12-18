@@ -428,6 +428,9 @@
     if (typeof s !== 'string' || !s) return '';
     const exactName = exact.get(sq(s));
     if (exactName != null) return exactName;
+    // Keep the original search key for mixed and branded building names.
+    // Display labels still use the English place dictionary and type suffix.
+    if (keepKo(s) && BRAND.test(s)) return s;
     const value = romanize(s, 1);
     return PTYPE.some(([, generic]) => value === generic) ? s : value;
   }

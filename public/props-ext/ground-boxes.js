@@ -171,11 +171,18 @@ export function createGroundBoxes({ THREE }, scene) {
     for (let i = 0; i < 8; i += 2) { x0 = Math.min(x0, pts[i]); x1 = Math.max(x1, pts[i]); z0 = Math.min(z0, pts[i + 1]); z1 = Math.max(z1, pts[i + 1]); }
     return [bx, y, bz, yaw, { pts, x0, z0, x1, z1, top: y + BOX.h + .05, gbox: 1 }];
   }
+  // solid street furniture already standing there (baked hydrants, benches, bike racks, bins: collider prop obstacles), checked
+  //   along the box at the moment of drawing because those rows follow the player too
+  const blocked = (coll, b) => { const ux = Math.cos(b[3]), uz = -Math.sin(b[3]); for (const t of [-.6, 0, .6]) if (coll.hits?.({ x: b[0] + ux * t, z: b[2] + uz * t }, .65)) return true; return false; };
   function rebuild(px, pz) {
     const g = G(), avoid = [];
     for (const t of g?.streamer?.boulevardTrees || []) avoid.push([t.x, t.z, .9]);
     for (const l of g?.streetlights?.lamps || []) avoid.push([l.x, l.z, .5]);
     for (const s of g?.busStops?.stops || []) avoid.push([s.x, s.z, 5]);
+    // take this module's own boxes out of the collider first: the clearance check below must not see them
+    const coll = g.streamer.collider, ex = coll.extra;
+    for (const c of colls) { const i = ex.indexOf(c); if (i >= 0) ex.splice(i, 1); }
+    colls = [];
     const list = [];
     // street trees and lamps are placed a moment after the chunks: wait for them so a box never lands on one
     let cold = !(g?.streetlights?.version > 0);
@@ -185,7 +192,7 @@ export function createGroundBoxes({ THREE }, scene) {
       if (!a) { cold = true; continue; }
       for (const alt of a) {
         if ((alt[0][0] - px) ** 2 + (alt[0][2] - pz) ** 2 > R * R) continue;
-        const b = alt.find(b => !avoid.some(([ax, az, r]) => (ax - b[0]) ** 2 + (az - b[2]) ** 2 < (r + 1.1) ** 2));
+        const b = alt.find(b => !avoid.some(([ax, az, r]) => (ax - b[0]) ** 2 + (az - b[2]) ** 2 < (r + 1.1) ** 2) && !blocked(coll, b));
         if (b) list.push(b);
       }
     }
@@ -193,9 +200,6 @@ export function createGroundBoxes({ THREE }, scene) {
       mesh = new THREE.InstancedMesh(cabinetGeometry(THREE), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .62, metalness: .15 }), MAX);
       mesh.name = 'ground-boxes'; mesh.castShadow = true; mesh.receiveShadow = true; mesh.frustumCulled = false;
     }
-    const ex = g.streamer.collider.extra;
-    for (const c of colls) { const i = ex.indexOf(c); if (i >= 0) ex.splice(i, 1); }
-    colls = [];
     let n = 0;
     for (const [x, y, z, yaw, c, t] of list) {
       if (n >= MAX) break;

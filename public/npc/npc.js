@@ -1871,7 +1871,19 @@ export function createNpcManager(
         ambE.hail = nlP * hc * (late ? 1.3 : 1) * (isRain ? 1.3 : 1); ambE.tipsy = nlP * tc * (late ? 1.3 : 1); }
     }
     ambNets = nets;
-    ambE.nets = nets; ambE.px = px; ambE.pz = pz;
+    // squares and setbacks beside main roads (ambient-crowd plazaChains): one net a frame, cached on the net, added to the walk graph
+    if (!ambPzK || ambPzK.length !== nets.length || nets.some((n, k) => n !== ambPzK[k])) { ambPzK = nets; ambPzL = null; } // active() is a new array each call
+    if (!ambPzL) {
+      const todo = nets.find(n => !n._pzOk);
+      if (todo) {
+        // about 1 ms a frame (a dense station net is several ms of ground lookups in one go)
+        const t0 = performance.now(), r = ambM.plazaChains(todo.chs, ambE.pave, ambE.ground, Math.random, .8);
+        (todo._pzc ||= []).push(...r); if (!r.more) todo._pzOk = 1;
+        ambPzMs = max(ambPzMs * .9, performance.now() - t0); ambE.pzMs = ambPzMs;
+      }
+      else { ambPzL = nets.slice(); for (const n of nets) if (n._pzc?.length) ambPzL.push({ chs: n._pzc }); ambE.netsChanged = true; }
+    }
+    ambE.nets = ambPzL || nets; ambE.px = px; ambE.pz = pz;
     // other people the far walkers step around: the near citizens and the player
     let n = 0; const O = ambOth;
     O[n++] = px; O[n++] = pz;
@@ -1892,7 +1904,7 @@ export function createNpcManager(
       ambGh.push(g);
     }
   }
-  let ambKids = .04, ambM = null, ambWait = 0;
+  let ambKids = .04, ambM = null, ambWait = 0, ambPzK = null, ambPzL = null, ambPzMs = 0;
   const ambOth = new Float32Array(2 * 160), ambFlow = new Map(), ambCapF = new Map();
   const ambGh = [], ambGhP = [];
   const ambCross = { x: 0, z: 0, y: 0, spd: 1.35, _np: {} };
