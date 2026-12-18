@@ -749,6 +749,9 @@ export function createNpcManager(
           }
           if (!pm) pairC.set(A, pm = new Map());
           pm.set(B, lk);
+          // Each new pair samples roofs, pavements and lanes along the gap: hand the slice back so the queue's 1 to 2 ms budget holds
+          // (eight chains of new pairs took up to 8 ms in one step on a fresh street). Same links, finished a frame or two later.
+          yield;
         }
         for (let q = 0; q < lk.length; q += 3) {
           const ea = lk[q], eb = lk[q + 1], cr = lk[q + 2], la = edges.get(A)[ea ? 'n1' : 'n0'], lb = edges.get(B)[eb ? 'n1' : 'n0'];
@@ -2272,7 +2275,7 @@ export function createNpcManager(
       // 아이는 보호자 곁에 그대로 둔다. 건널목 대기 줄에서는 나란히 선다
       const grp = g && !g.ab && a.cmp && g.wt > 1 && g.wt < 99 && !g.sit && !g.xg && !g._crossWalk && !a.sit;
       if (rw) {} else if (grp) [tx, tz] = chatXY(g, a);
-      else if (g && !g.ab) [tx, tz] = kidXY(g, a.ks);
+      else if (g && !g.ab) [tx, tz] = kidXY(g, a.soloCanopy && g.soloCanopy ? a.ks * 1.8 : a.ks); // 둘 다 우산을 쓰면 우산이 겹치지 않게 옆으로 더 벌어져 걷는다
       else { cacheWayTarget(a, stillPlayer); tx = a._tx; tz = a._tz; }
       const rem = d2(tx, tz, a.x, a.z);
       // [BLDG-B] crowd citizens are made without wt (mkA, isCrowd): `undefined < .05` is false, so they crossed without looking at the
@@ -2296,7 +2299,11 @@ export function createNpcManager(
       }
       const nc = a.talkT > 0 && a.w, spc = a.specT > 0, hl = a.hl && !ride, gr = a.grT > 0 && a.grW;
       // 맞장구: 듣는 쪽은 1.6~2.6초마다 고개를 끄덕인다 (한국어 대화는 맞장구가 잦다, Young과 Lee 2004; 간격은 추정)
-      if (nc && !a.say && a.w !== st?.pos && !(a.nodAt > simT - 1.6 - (a.hs0 % 5) * .25)) a.nodAt = simT;
+      if (nc && !a.say && a.w !== st?.pos && !(a.nodAt > simT - 1.6 - (a.hs0 % 5) * .25) && !(a.lauAt > simT - 2.2)) {
+        // 맞장구 열 번에 한두 번은 웃음 (외향적일수록 자주; 비율은 추정)
+        a.bcN = (a.bcN || 0) + 1;
+        if ((Math.imul(a.hs0 ^ a.bcN * 40503, 2654435761) >>> 0) % 100 < 10 + 8 * (a.b5?.[2] || 0)) a.lauAt = simT; else a.nodAt = simT;
+      }
       if (a.chatNod) {
         if (nc && a.w === st?.pos) a.nodAt = simT;
         a.chatNod = false;
@@ -2513,7 +2520,13 @@ export function createNpcManager(
       else if (a.st?.trail && a.wt > 0) mv = pl.stepBench(a,dt,nc || hl || tk,turnStride);
       else if (a.st && a.wt > 0 && !nc && !hl && !tk) {
         const s = a.st, r2 = d2(s.x, s.z, a.x, a.z);
-        if (r2 > .15) { const stp = min(r2, a.spd * dt); lx = (s.x - a.x) / r2; lz = (s.z - a.z) / r2; a.x += lx * stp; a.z += lz * stp; mv = true; lk = 6; a.wt += dt; }
+        if (r2 > .15) {
+          const stp = min(r2, a.spd * dt); lx = (s.x - a.x) / r2; lz = (s.z - a.z) / r2;
+          // 줄 끝이나 대화 자리로 갈 때 서 있는 사람을 뚫고 지나가지 않게 옆으로 비켜 간다 (멈추지는 않는다; 마지막 0.9 m는 곧장)
+          const sv = r2 > .9 && a._walk && flow.steer(a, lx, lz, a.spd, dt);
+          if (sv && (sv.fx * lx + sv.fz * lz) > .3 && swOk(a.x + sv.fx * stp, a.z + sv.fz * stp, 1)) { lx = sv.fx; lz = sv.fz; }
+          a.x += lx * stp; a.z += lz * stp; mv = true; lk = 6; a.wt += dt;
+        }
         else { a.x = s.x; a.z = s.z; if (!s.peer) a.y = s.y; a.sit = !s.s; if (s.h) a.ab = 1; lx = sin(s.yaw); lz = cos(s.yaw); lk = 4; }
       }
       else if (!ps && (rw ? rem > 2.1 : g ? rem > .35 : nV > 1)) {
@@ -2525,7 +2538,7 @@ export function createNpcManager(
           const sideBySide = clearWalk && canPass && dp < 3.6 && (a.rainBit === FRIEND_STREET || a.rainBit === MEET_STREET && a.afterMeet) &&
             (a.gm === a.bondUntil && a.gm > simT || a.strollUntil > simT || pair.actor === a) &&
             (a.bondRead || a.bondUntil > simT) && saved[a.npc.uuid]?.bond?.revision === a.bondRevision;
-          if (sideBySide) a._sbs = simT; // 나란히 걷는 친구와 어깨가 스치는 것은 부딪힘이 아니다
+          a._pairNow = sideBySide; if (sideBySide) a._sbs = simT; // 나란히 걷는 친구와 어깨가 스치는 것은 부딪힘이 아니다
           if (sideBySide)
             speed = pair.match(a,speed,playerPos,dxP,dzP,lx,lz,simT,dt);
           else if (canPass && pair.actor === a)
@@ -2709,8 +2722,13 @@ export function createNpcManager(
       a.spd = a.spd0 * (1 + .06 * up - .1 * a.sq) * wxV * a.wsV;
       slot.r[k * 3] = (phase - floor(phase)) + (abs(a.hdY) > .01 ? 1 + round((cl(a.hdY, -1.2, 1.2) + 1.2) * 100) : 0); slot.r[k * 3 + 1] = a.gaitMode;
       writeFade(a, slot.fade, k, slot.i);
+      // 말하는 쪽은 빈손을 허리 앞 25 cm로 들고 말 마디마다 까딱인다 (근거리 talkHand와 같은 자리). 군중 메쉬는 우산 손 IK 칸(aFade.w, 양수 = 빈손)을 쓴다
+      if (nc && a.say && !mv && !a.sit && a._av == null && cMat?.userData.grip && slot.fade.itemSize === 4 && !(a.soloCanopy || a.sharedCanopy || a.passGrip || a.liftGrip)) {
+        const b = Math.max(0, Math.sin(simT * 5.3 + (a.hs0 & 63))) ** 2;
+        slot.fade.setW(k, Math.round((.17 + .03 * b) * 160 + 96) * 65536 + Math.round((1.02 + .07 * b) * 128) * 256 + Math.round((.27 + .04 * b) * 160 + 96));
+      }
       // 표정(aAnim.z 소수부): 오늘 기분으로 입꼬리. 말 거는 상대나 인사할 때는 더 웃는다
-      const ms = a.ang > simT ? -.9 : cl((a.mo || 0) * (isR || wxS > .2 ? .4 : 1) + (hl || nc || tk || gr || a.nodWeight || a.wv > 0 ? .5 : a.chat ? .3 : 0), -.99, .99);
+      const ms = a.ang > simT ? -.9 : a.lauW > .05 ? .95 : cl((a.mo || 0) * (isR || wxS > .2 ? .4 : 1) + (hl || nc || tk || gr || a.nodWeight || a.wv > 0 ? .5 : a.chat ? .3 : 0), -.99, .99);
       slot.r[k * 3 + 1] += a.sit ? 0 : .38 * styPose(crowdPose, a.ws, a.wsP, a.wsB); slot.r[k * 3 + 2] = slot.i + (ms >= 0 ? .19 * ms : .19 - .19 * ms);
       if (a.st && !(a.wt > 0)) { pl?.free(a.st.k); a.st = a.sit = 0; }
       if (dp < bestD && (!walking || sameLevel(a,playerPos))) { bestD = dp; bestA = a; }
