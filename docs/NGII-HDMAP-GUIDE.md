@@ -11,12 +11,20 @@
 | 자료 | 적용 방법 | 남는 한계 |
 | --- | --- | --- |
 | A2 차로 링크 | 같은 진행 방향의 접근로를 찾아 정지선과 신호등 연결을 보조합니다. 일부 도로의 상대 경사도 대조합니다. | 기존 그래프의 회전 연결과 통행 가능 여부는 유지합니다. |
-| B2 노면선 | 501 중앙선, 503 차선, 530 정지선을 가까운 도로의 삼각형에 맞춥니다. | 겹친 고가, 색상과 유형을 모르는 선, 정점 한도를 넘는 선은 건너뜁니다. |
+| B2 노면선 | 501 중앙선과 일반 도로의 503 백색 단선은 차도 위에서 선 종류를 정합니다. 복선 차선, 고속도로 차선과 530 정지선은 도로 삼각형에 투영합니다. | 입체 교차로처럼 높이가 불분명하거나 유형을 모르는 선은 제외합니다. 투영에는 정점 한도가 있습니다. |
 | B3 노면표시 | 5321, 유형 5인 횡단보도의 위치와 폭을 보행 판정에 연결합니다. | 합성한 사각형이며 서울 A055_P 방향표시는 기존 자료를 사용합니다. |
 | C1 신호등 | 기존 제어기와 방향이 맞고 도로와 건물에 걸리지 않을 때 신호등 위치를 조정합니다. | 점의 높이는 노면 높이가 아닙니다. 신호 주기는 게임의 추정값입니다. |
 | C4 과속방지턱 | 실측 영역을 줄무늬로 표시합니다. 일반 차량은 접근하면서 감속합니다. | 방지턱 15 km/h, 횡단보도 30 km/h는 게임 속 목표 속도입니다. 턱의 높이나 법정 제한속도를 나타내지 않습니다. |
 
 런타임에서는 2 km 단위 HDR1 타일을 공유합니다. 좌표는 타일 기준 0.1 m 단위로 저장합니다. 이 간격은 정확도를 보장하지 않습니다. 각 500 m 근경 청크에서 워커가 기존 차도 메시 안에 최대 4,096개 정점을 추가합니다. 지도가 없거나 응답이 실패하면 기존 도로와 제어기를 유지합니다. 전국 수집 영역은 도시와 간선도로 표본입니다. 모든 도로가 수록되지는 않았습니다.
+
+### 차선이 이어지는 방식
+
+일반 차로의 점선은 한 차도에서 같은 누적 거리로 그립니다. 지도가 여러 조각으로 나뉘어도 진행 방향, 차로 수와 폭이 맞는 구간은 점선 간격을 이어갑니다. 한 방향으로 도는 짧은 분기에는 본선 전체 차로 수를 복제하지 않습니다. 노면 표시 위치와 골목 입구, 분기, 중앙부의 연결은 추정입니다. 차량과 보행자에게 전달하는 도로 경로는 유지합니다.
+
+서울은 [서울시 차선 관련 정보 OA-15537](https://data.seoul.go.kr/dataList/OA-15537/S/1/datasetView.do)의 지상 중앙선, 차선과 진로변경제한선으로 빈 곳의 선 종류를 보완합니다. 20 m 미만으로 끊긴 중앙버스전용차로는 양쪽에 같은 방향의 전용차로가 이어지고 서울시 선형이 일치할 때만 표시합니다. 2021년 게시된 공간 자료여서 현재 상태와 다를 수 있습니다. 방향이 불확실한 혼합선과 주차 규제선은 쓰지 않습니다. 4 km 단위로 저장하고 500 m 격자 색인으로 근처 선만 읽습니다. 입력 해시와 집계는 [SLN1 색인](../public/data/seoul-lines/index.json)에 있습니다.
+
+`A058_L_차선.zip`을 `raw/a058/`에 풀고 `node scripts/build-seoul-lines.mjs raw/a058 --write`로 생성합니다. 같은 명령에서 `--write`를 빼면 기존 파일을 검증합니다.
 
 ### 재현
 
@@ -163,6 +171,14 @@ node scripts/import-ngii-hdmap.mjs
 These tools fetch or convert National Geographic Information Institute (NGII) Precision Road Map data into provenance-tagged JSON using KO-OP local 3D coordinates (`x, y, z`). Keep raw downloads and generated files locally under `raw/ngii-hdmap/` and do not commit them (`raw/` is gitignored).
 
 To reproduce the processed data from the archived snapshot, extract all nine KO-OP-NGII ZIP files into the same empty `raw/ngii-hdmap/` directory. The build reads the local files and writes game tiles to `public/data/hd/`. Keep the source archives outside version control.
+
+## Lane markings
+
+The road mesh supplies a common distance for dashed lines. Compatible sections keep the same spacing across changes in survey direction and small changes in road width. Short turning branches yield to through lanes. Ordinary white lines use B2 styles on the road's lane boundaries. Double dividers, expressway stripes and stop lines use surface projection. Lane positions, side street openings, forks and median joins are estimates. The paint pass preserves traffic and pedestrian paths.
+
+In Seoul, [T-GIS OA-15537](https://data.seoul.go.kr/dataList/OA-15537/S/1/datasetView.do) supplies missing styles from ground-level centre lines, lane dividers and lane change restrictions. Central bus lane gaps under 20 m are painted only when both adjacent bus lanes and a city marking agree. The spatial file was published in 2021 and may be outdated. Mixed markings with uncertain direction and parking restrictions are excluded. The renderer reads nearby entries using a 500 m grid in each 4 km pack. The [SLN1 index](../public/data/seoul-lines/index.json) records source hashes and counts.
+
+Extract `A058_L_차선.zip` to `raw/a058/` and run `node scripts/build-seoul-lines.mjs raw/a058 --write`. Omit `--write` to verify the files.
 
 ## Option A. Check V-World WFS availability
 

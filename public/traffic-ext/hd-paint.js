@@ -1,5 +1,6 @@
 // Project surveyed ground markings onto the actual road triangles, once per near chunk.
 // Keep the worker's road material and collision mesh. No elevation guesses at stacked roads.
+import {junctionPaint} from './junction-paint.js';
 const { abs, floor, min, max, hypot } = Math;
 const WHITE = [.67, .66, .62], YELLOW = [.70, .44, .03];
 const TYPES = new Set([111,112,121,122,123,124,211,212,221,222,223,224]);
@@ -122,11 +123,11 @@ function dashPhases(rows) {
 export function applyHdPaint(road, hd, deckStart, bridges=[]) {
   const stats = { stops: 0, crossings: 0, bumps: 0, lanes: 0, replaced: 0 };
   if (!hd || !road?.idx?.length || !road.detail ||
-      !(hd.lanes?.length || hd.crossings?.length || hd.bumps?.length || hd.stops?.length)) return stats;
+      !(hd.lanes?.length || hd.crossings?.length || hd.bumps?.length || hd.stops?.length || hd.guides?.length)) return stats;
   const { pos: p, col: c, idx: ix, detail: d, uv } = road;
   const grid = new Map(), pads = [], remove = new Set(), seen = new Set();
   // Index only cells reached by markings, not every street in a 500 m chunk.
-  for (const key of ['crossings','bumps','stops','lanes']) {
+  for (const key of ['crossings','bumps','stops','lanes','guides']) {
     const rows = hd[key];
     for (let i=0; i<min(rows?.length||0,1200); i++) {
       if (!rows[i]) continue;
@@ -510,7 +511,9 @@ export function applyHdPaint(road, hd, deckStart, bridges=[]) {
     }
   }
   let artsWest=false, artsEast=false;
-  const {phase:dash,stretch}=dashPhases(hd.lanes);
+  // Phase is measured over the complete survey, even where a parallel
+  // section is drawn directly by the asphalt material.
+  const {phase:dash,stretch}=dashPhases(hd.phaseRows || hd.lanes);
   for (const key of ['crossings','bumps','stops','lanes']) {
     const rows = hd[key];
     if (!rows) continue;
@@ -561,7 +564,8 @@ export function applyHdPaint(road, hd, deckStart, bridges=[]) {
       stats[key]++;
     }
   }
-  if (!out.idx.length) return stats;
+  if(hd.guides?.length)junctionPaint(hd,road,out,grid,cell,deckStart,bridges,pads,remove,stats,LIMIT);
+  if (!out.idx.length && !remove.size) return stats;
   // Two short Nambusunhwan-ro links each stamp a zebra from both ends.
   // Their centres overlap. OSM ways 1232404746 and 1232404769 cross outside.
   if (artsWest && artsEast) for (const {i,end,x,z,dx,dz} of pads) {

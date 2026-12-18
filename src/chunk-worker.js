@@ -739,7 +739,7 @@ function buildChunkMesh({buffer:buf, lod, arch:skip, nbBufs, xw, hd}) {
   }
   const extPt = (a, b, e) => { const t = e / (dst(a, b) || 1); return [...lp(a, b, -t), t]; };
   // 입체 도로 구조물(public/structs/road-structs.js, 번들 밖): 육교,계단,터널 입구를 그리고, 걸을 수 있는 상판,계단 길은 아래 roadSegs의 ways.filter에 더한다
-  SM?.(ch, roadB, isNear && ways, hd, nbHit.at, segDist);
+  SM?.(ch, roadB, isNear && ways, hd, nbHit.at, segDist, gAt);
   for (let wi = 0; wi < ways.length; wi++) {
     const r = ways[wi];
     if (!isNear && r.c > 3 && r.c != 8) continue;

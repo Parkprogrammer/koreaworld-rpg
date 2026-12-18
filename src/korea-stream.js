@@ -1249,7 +1249,16 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, seoulOv, seoulT
     const cx0 = tx * CHUNK_SIZE, cz0 = tz * CHUNK_SIZE, cx1 = cx0 + CHUNK_SIZE, cz1 = cz0 + CHUNK_SIZE;
     const [mvts, sk, rSlot] = await Promise.all([mvtBox(cx0 - 25, cz0 - 25, cx1 + 25, cz1 + 25, sig), readSlot(tx, tz), readRoadSlot(tx, tz)]);
     const roads = [], rGrid = new Map(), seenS = new Set(), rgK = (x, z) => x * 100003 + z;
+    // Some SKRR approaches belong to a tile whose centre is over 600 m
+    // from the junction. Keep the bounds of just the overhanging segments.
+    let reach;
     const regRoadSeg = (ax, az, bx, bz, c, fl) => {
+      if (c <= 3 && !(fl & RFLAG_BRIDGE) && rSlot?.length &&
+          Mx(cx0-ax, cx0-bx, cz0-az, cz0-bz, ax-cx1, bx-cx1, az-cz1, bz-cz1) > 75) {
+        reach ||= [ax,az,ax,az];
+        reach[0]=Mn(reach[0],ax,bx); reach[1]=Mn(reach[1],az,bz);
+        reach[2]=Mx(reach[2],ax,bx); reach[3]=Mx(reach[3],az,bz);
+      }
       if (!(fl & RFLAG_BRIDGE) && c <= 4) for (let gx = Mf(Mn(ax, bx) / 28), x1 = Mf(Mx(ax, bx) / 28); gx <= x1; gx++)
         for (let gz = Mf(Mn(az, bz) / 28), z1 = Mf(Mx(az, bz) / 28); gz <= z1; gz++) { const k = rgK(gx, gz); (rGrid.get(k) || rGrid.set(k, []).get(k)).push([ax, az, bx, bz, c]); }
     };
@@ -1377,7 +1386,7 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, seoulOv, seoulT
     for (const s of sk?.signs || []) addSign(s[0], s[1], s[3], s[4]);
     for (const m of mvts) for (const [px, pz, cat, nm] of m.p) addSign(px, pz, cat, nm);
     folkLanes(roads, heroEx());
-    return lruS(chC, `${tx},${tz}`, { raw: encodeChunk(tx, tz, bCands, await nodeRoads(roads)), signs }, 96);
+    return lruS(chC, `${tx},${tz}`, { raw: encodeChunk(tx, tz, bCands, await nodeRoads(roads)), signs, reach }, 96);
   });
 
   const patchChunk = async (tx, tz, raw) => {

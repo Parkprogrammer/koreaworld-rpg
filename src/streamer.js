@@ -1462,7 +1462,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
   async function readRaw(k, meta, ab) {
     const hit = lruG(rawC, k); if (hit) return hit;
     let buf;
-    if (meta.kr) { const o = await withCtrl(cMid(meta.tx), cMid(meta.tz), ab, s => krMod.buildChunk(meta.tx, meta.tz, s)); buf = o.raw; signC.set(k, krMod.krSigns ? krMod.krSigns(o.signs) : o.signs || []); lruCap(signC, lodCfg.cap); }
+    if (meta.kr) { const o = await withCtrl(cMid(meta.tx), cMid(meta.tz), ab, s => krMod.buildChunk(meta.tx, meta.tz, s)); buf = o.raw; meta.reach = o.reach; signC.set(k, krMod.krSigns ? krMod.krSigns(o.signs) : o.signs || []); lruCap(signC, lodCfg.cap); }
     else buf = await fetchBuf(NM[4] + meta.file, cMid(meta.tx), cMid(meta.tz), ab);
     totBF += buf.byteLength; rawC.set(k, buf); lruCap(rawC, lodCfg.cap); return buf;
   }
@@ -1806,7 +1806,11 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     for (let dz = -sp; dz <= sp; dz++) for (let dx = -sp; dx <= sp; dx++) {
       const tx = ptx + dx, tz = ptz + dz, gm = getMeta(tx, tz); if (!gm) continue;
       const [k, m] = gm, cx = cMid(tx), cz = cMid(tz), s = scOf(cx, cz, lodCfg.midR); if (!s) continue;
-      const lod = s.d <= lodCfg.nearR ? 'near' : 'mid', cur = loaded.get(k); if (cur) cur.wu = wu;
+      // Mid has no junction masks. An outlying approach under the player
+      // must retain its near paint even when the owning centre is distant.
+      const b = m.reach, cur = loaded.get(k);
+      const lod = s.d <= lodCfg.nearR || b && Mx(b[0]-pos.x,b[1]-pos.z,pos.x-b[2],pos.z-b[3]) < (cur?.lod==='near'?160:120) ? 'near' : 'mid';
+      if (cur) cur.wu = wu;
       if (!skipC(cur, inFl.get(k), lod, cx, cz)) cQ.push({ k, m, lod, ...s });
     }
     cQ.sort((a, b) => a.s - b.s); pumpQ();

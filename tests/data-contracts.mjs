@@ -190,7 +190,7 @@ for (const [path, source] of sources) {
 }
 assert.deepEqual(Object.fromEntries([...observed].map(([key, paths]) => [key, [...paths].sort()])), consumers);
 const publicJson = files('public/data', /\.json$/).map(path => path.slice('public/data/'.length));
-assert.deepEqual(publicJson.sort(), [...new Set([...Object.keys(consumers).filter(name => name !== 'world.json'), ...Object.keys(buildConsumers), 'arch-map/index.json', 'npc/manifest.json', 'hd/index.json', 'hd/sources.json', 'paint/index.json'])].sort()); // 한 파일이 두 표에 다 있을 수 있음(gov/korea-gov.json)
+assert.deepEqual(publicJson.sort(), [...new Set([...Object.keys(consumers).filter(name => name !== 'world.json'), ...Object.keys(buildConsumers), 'arch-map/index.json', 'npc/manifest.json', 'hd/index.json', 'hd/sources.json', 'paint/index.json', 'seoul-lines/index.json'])].sort()); // 한 파일이 두 표에 다 있을 수 있음(gov/korea-gov.json)
 
 // HD tiles are resolved relative to the external traffic module, not a
 // literal fetch path. Account for all deployed tiles and verify their revisions.
@@ -199,6 +199,27 @@ assert.ok(record(hdSources.inputs, sha => /^[a-f0-9]{64}$/.test(sha)));
 assert.ok(record(hdSources.regions, r => ['crossings','stops','signals','lanes','bumps','links']
   .every(k => Number.isSafeInteger(r[k]) && r[k]>=0)));
 assert.deepEqual(files('public/data/hd', /\.bin$/).sort(), Object.keys(hdIndex).map(id=>'public/data/hd/'+id+'.bin').sort());
+const {index:cityIndex,source:citySource}=json('seoul-lines/index.json');
+assert.deepEqual(files('public/data/seoul-lines', /\.bin$/).sort(),
+  Object.keys(cityIndex).map(id=>'public/data/seoul-lines/'+id+'.bin').sort());
+let cityCount=0;
+for(const [id,rev] of Object.entries(cityIndex)) {
+  assert.match(id,/^-?\d+_-?\d+$/);
+  const b=read('public/data/seoul-lines/'+id+'.bin');
+  assert.equal(b.toString('ascii',0,4),'SLN1');
+  assert.equal(createHash('sha256').update(b).digest('hex').slice(0,10),rev);
+  assert.equal(b.readUInt16LE(4),0);
+  assert.equal(b.readUInt16LE(132)*9+134,b.length);
+  for(let i=4;i<132;i+=2)assert.ok(b.readUInt16LE(i)<=b.readUInt16LE(i+2));
+  for(let i=134;i<b.length;i+=9) {
+    const k=b[i+8];
+    assert.ok([14,17,111,112,121,211,212].includes(k) || k>=32 && k<56);
+    assert.ok(Math.hypot(b.readInt16LE(i)-b.readInt16LE(i+4),b.readInt16LE(i+2)-b.readInt16LE(i+6))<=402);
+    cityCount++;
+  }
+}
+assert.ok(cityCount>0);
+assert.equal(cityCount,citySource.segments);
 const paintIndex = json('paint/index.json');
 assert.deepEqual(files('public/data/paint', /\.bin$/).sort(), Object.keys(paintIndex).map(id=>'public/data/paint/'+id+'.bin').sort());
 for (const [id,rev] of Object.entries(paintIndex)) {

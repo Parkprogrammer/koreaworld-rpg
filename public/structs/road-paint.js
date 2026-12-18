@@ -141,7 +141,7 @@ export function forkEdges(hd,ch) {
         B.v(B.p[3*j],B.p[3*j+1],B.p[3*j+2],0,1,0,[0,0,0]);
     }
   });
-  return {add,apply,reserve:reserve||null,marks:workZone(ch,hd)};
+  return {add,apply,fitted:!!(rows || fit),reserve:reserve||null,marks:workZone(ch,hd)};
 }
 
 // Sadang. A short east arm ends inside the northbound roadway. Two HD
@@ -363,5 +363,58 @@ export function fitCrossings(road,start,{drop,lift}) {
     if(k<0 || k+36>ix.length || !ix.subarray(k,k+36).every(v=>v>=i && v<i+12))continue;
     ix.copyWithin(k,k+36);
     road.idx=ix.subarray(0,ix.length-36);
+  }
+}
+
+// The national bake requires identical widths and no third arm. Locally we
+// can also align the dashes through driveways and modest changes of width.
+// Only adjust longitudinal texture coordinates. Never move a baked seam.
+export function alignDashes(ribbons,turns,uv) {
+  const nodes=new Map(), paths=[];
+  for(const path of ribbons) {
+    const {r,P,n,start,count}=path;
+    if(count<2 || turns.has(r) || r.beforeClip)continue;
+    path.fixed=P.arc!=null;
+    path.ends=[];
+    paths.push(path);
+    for(const end of [0,1]) {
+      const p=r.pts,i=end?p.length-1:0,j=end?i-1:1;
+      const [x,z]=p[i],dx=p[j][0]-x,dz=p[j][1]-z;
+      const q=end?P.length-1:0,ext=Math.hypot(P[q][0]-x,P[q][1]-z);
+      const id=Math.round(x*10)*16777216+Math.round(z*10);
+      const node={path,end,dx,dz,len:Math.hypot(dx,dz),k:2*(start+n*q)+1,ext:end?-ext:ext};
+      if(!nodes.has(id))nodes.set(id,[]);
+      nodes.get(id).push(node);
+      path.ends.push(node);
+    }
+  }
+  for(const arms of nodes.values()) {
+    if(arms.length!==2)continue;
+    const [a,b]=arms,p=a.path.r,q=b.path.r;
+    // A change of the bus paint flag alone does not reset dash spacing.
+    if(p===q || p.c!==q.c || ((p.f^q.f)&~4) || a.path.count!==b.path.count ||
+       Math.abs(p.w-q.w)>Math.min(1.2,.06*p.w,.06*q.w) || p.o && a.end===b.end ||
+       a.dx*b.dx+a.dz*b.dz>=-.985*a.len*b.len)continue;
+    a.other=b;
+    b.other=a;
+  }
+  const queue=paths.filter(p=>p.fixed);
+  function spread() {
+    while(queue.length)for(const a of queue.pop().ends) {
+      const b=a.other;
+      if(!b || b.path.fixed)continue;
+      const p=b.path,arc=5*uv[a.k]+a.ext;
+      const diff=(a.end===b.end?3-arc:arc)-5*uv[b.k]-b.ext;
+      const shift=(diff-8*Math.round(diff/8))/5;
+      for(let i=2*p.start+1;i<2*(p.start+p.n*p.P.length);i+=2)uv[i]+=shift;
+      p.fixed=true;
+      queue.push(p);
+    }
+  }
+  spread();
+  for(const p of paths)if(!p.fixed) {
+    p.fixed=true;
+    queue.push(p);
+    spread();
   }
 }

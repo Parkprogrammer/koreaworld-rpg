@@ -264,12 +264,73 @@ function row(road,x,z,code,ac=0) {
     if(Math.floor(d[i])!==code || Math.abs(uv[i*2]*5-ac)>.055)continue;
     const dist=Math.hypot(p[3*i]-x,p[3*i+2]-z);
     if(!best || dist<best.dist) best={i,dist,y:p[3*i+1],x:p[3*i],z:p[3*i+2],
-      count:Math.round((d[i]-code)*32),arc:uv[2*i+1]*5,j:c[3*i+1]*24-6,b:c[3*i+2]};
+      count:Math.round((d[i]-code)*32),arc:uv[2*i+1]*5,j:c[3*i+1]*24-6,b:c[3*i+2],
+      paint:(c[3*i+2]&255)+256*Math.floor(Math.max(0,-4*c[3*i]))};
   }
   assert.ok(best && best.dist<3,JSON.stringify({x,z,code,ac,best}));
   return best;
 }
 const phaseError=(a,b)=>Math.abs(a-b-8*Math.round((a-b)/8));
+// On ordinary streets the two surveys select a style per divider without
+// adding raised faces or moving the pavement. Positive U points south here.
+function street(roads,hd) {
+  self.onmessage({data:{type:'build',lod:'near',buffer:encodeChunk(0,0,[],roads),hd}});
+  assert.equal(msg.type,'built',msg.message);
+  return msg;
+}
+const avenue=[r([40,100,160,100])],bare=street(avenue);
+const city=[[60,100,140,100,112],[60,103.3,140,103.3,211],[60,96.7,140,96.7,212]];
+const local=street(avenue,{city});
+const national=street(avenue,{city,lanes:[
+  [60,100,140,100,501,121],[60,103.5,140,103.5,503,212],[140,96.6,60,96.6,503,211]
+]});
+for(const sample of [local,national]) {
+  assert.deepEqual(sample.roadSegs,bare.roadSegs);
+  for(const key of ['idx','pos','detail','uv'])assert.deepEqual(sample.road[key],bare.road[key]);
+}
+const flags=m=>row(m.road,100,100,1120).paint|0;
+assert.equal(flags(local)&(16384|192|32|2),16384|192|2);
+assert.equal(flags(local)&16128,1024|2048);
+assert.equal(flags(national)&(16384|192|32|2),34);
+assert.equal(flags(national)&16128,8192|256);
+assert.ok(shader.includes('vRdLine') && !shader.includes('pkM=') && !shader.includes('gnM='));
+// A narrow access road must not erase the centre of an arterial. A
+// cross-street of similar width or a measured zebra still takes priority.
+const main=r([40,100,100,100,160,100],0,22);
+const alley={...r([100,100,100,160],0,4),c:4};
+const through=street([main,alley]).road;
+assert.ok(row(through,100,100,1760).j>13.5);
+assert.ok(row(through,100,111,1760,11).paint&32768);
+assert.ok(!(row(through,100,89,1760,-11).paint&32768));
+assert.ok(row(street([main,r([100,100,100,160])]).road,100,100,1760).j<0);
+const crossing=street(avenue,{crossings:[[100,100,1,0,7,2]]});
+assert.ok((row(crossing.road,100,100,1120).b>>16)>=64);
+assert.equal(row(crossing.road,115,100,1120).b>>16,0);
+// Overlapping carriageways agree on the middle of the overlap, even if
+// the model's two axes diverge. A measured pair can shift it within bounds.
+const pair=[r([40,100,160,100],2,20),r([160,82,40,82],2,20)];
+const median=street(pair).road;
+const shift=(m,z)=>(row(m,100,z,1601).paint>>17)-1;
+for(const z of [82,100])assert.equal(shift(median,z),20);
+const tilted=street([pair[0],r([160,83,40,81],2,20)]).road;
+assert.equal(shift(tilted,100),20);
+const measured=street(pair,{lanes:[[60,91.2,140,91.2,501,111],[140,91.6,60,91.6,501,111]]}).road;
+assert.equal(82+10-shift(measured,82)*.05,91.4);
+assert.equal(100-10+shift(measured,100)*.05,91.4);
+const separated=street([pair[0],r([160,78,40,78],2,20)]).road;
+assert.equal(shift(separated,100),-1);
+// A short bus-only paint gap must have both neighbours AND survey support.
+const bus=[r([10,100,90,100],6,20),r([90,100,109,100],2,20),r([109,100,180,100],6,20)];
+const central={city:[[85,93.65,115,93.65,17]]};
+const missing=street(bus),connected=street(bus,central);
+assert.deepEqual(connected.roadSegs,missing.roadSegs);
+assert.ok(row(connected.road,100,100,1603));
+assert.ok(row(missing.road,100,100,1601));
+assert.ok(row(street(bus.slice(0,2),central).road,100,100,1601));
+// Real asphalt overhangs on both sides of a reversed width transition.
+const joined=street([r([40,100,101,100]),r([160,100,101,100],0,14.6),{...alley,pts:[101,100,101,160]}]).road;
+const from=row(joined,103.2,100,1120),to=row(joined,98.8,100,1168);
+assert.ok(phaseError(from.arc-(from.x-101),3-to.arc+(101-to.x))<.002);
 for(const [from,to,x,z,w,flags] of [
   [[-5,-10],[-4,-10],-2000,-4679.7998046875,13.2,1],
   [[286,375],[286,374],143464.59375,187480.59375,21.6,0],
@@ -301,6 +362,11 @@ assert.ok(row(await build(-3,9),ix,iz,624).j<0);
 // use its own six-lane width estimate across the old 2 m texture boundary.
 const gangnam=await build(8,15);
 const mid=row(gangnam,4346,7569.2,1649);
+assert.ok(mid.paint&65536,'the short turning branch yields to the main carriageway');
+assert.ok(row(gangnam,4352.5,7569.2,1731).j>6,'Gangnam through lanes stay visible');
+const link=row(gangnam,4409.3,7666.8,1587);
+assert.ok(link.j>13.5,'the 7.5 m slip does not cut the bus lane');
+assert.equal(link.count,5,'no sixth lane on the 17.7 m gap between measured five-lane sections');
 for(let i=mid.i-12;i<=mid.i+12;i++) assert.equal(gangnam.detail[i],1649);
 assert.equal(Math.floor((2*10.3-1)/3.2+.35),6);
 
