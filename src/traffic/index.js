@@ -2717,6 +2717,12 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
       if (lead.lo - goal < (lead.wid + ag.wid) * .5 + .2 || ag.lane > 0 && !laneFree(ag, e, ag.lane - 1)) return false;
     }
     const m = ag.motion, x = m[4], z = m[6], tx = m[7], tz = m[8];
+    // 바로 뒤에 바짝 선 차가 비켜 갈 쪽에 있으면 꽁무니가 그 차 앞머리를 쓸고 지나간다: 뒤차가 빠질 때까지 기다린다 (학교 앞 정차, korea-school-runs)
+    const gl = Mmax(laneMin(ag.edge, ag.wid, m[0]), ag.lo - 2.8) - (ag.wid * .5 + 1.2);
+    for (let i = 0; i < 9; i++) for (const o of obAt(obKey(Mfloor(x / OB) + i % 3 - 1, Mfloor(z / OB) + ((i / 3) | 0) - 1)) || []) {
+      const q = !o.kind && o.ref; if (!q || q === ag || q.edge !== ag.edge) continue;
+      const g = m[0] - q.motion[0]; if (g > 0 && g < (ag.len + q.len) * .5 + .6 && q.lo < ag.lo - .3 && q.lo > gl) return false;
+    }
     for (let d = 0; d <= 40; d += OB) for (const o of obAt(obKey(Mfloor((x + tx * d) / OB), Mfloor((z + tz * d) / OB))) || []) {
       if (o.kind === 3 ? -Msin(st.car.yaw) * tx - Mcos(st.car.yaw) * tz > -0.5 : o.kind !== 0 || o.ref === ag || o.ref.motion[7] * tx + o.ref.motion[8] * tz > -0.5) continue;
       const dx = o.x - x, dz = o.z - z, a = dx * tx + dz * tz, l = dz * tx - dx * tz;
@@ -2887,7 +2893,7 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
         // 정지선이 뒤로 옮겨지면(정밀도로지도 정지선을 늦게 읽음) 옛 선에 서 있던 차가 새 선을 넘은 채 적색을 만난다.
         // 그 차를 교차로에 들어선 것으로 보지 않고 그 자리에서 녹색을 기다린다(적색 우회전은 아래 규칙대로).
         // 달리던 차도 남은 14 m 안에 6 m/s²로 설 수 있으면 선다(교차로 상자에 들어가지 않는다).
-        if (!base && d < 0 && d > -14 && ag.bx !== x.el && v * v < 12 * (d + 14) && ag.turn !== 2 && !ag.sr &&
+        if (!base && d < 0 && d > -14 && ag.bx !== x.el && v * v < 12 * (d + 14) && ag.turn !== 2 && !ag.sr && !(nightFlash && lights[x.el].fl) && // 적색 점멸은 일시정지 뒤 진행(아래 fr)
             signalPhaseState(lights[x.el], simTime, x.ea, _sigOut).veh === SIGNAL_VEH.RED) { sp = 0; continue; }
         if (!base && d < 0 && ag.bx !== x.el) {
           if (x.jc && !ag.turn) x.zip = ag.lane;
