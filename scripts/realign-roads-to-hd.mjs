@@ -31,6 +31,7 @@ import './lib/world-static.mjs';
 import { encodeChunk, decodeChunk, RFLAG_BRIDGE, RFLAG_ONEWAY } from '../src/chunk-format.js';
 import { SEOUL_HERO_LANDMARKS, inHeroLandmarkExclusion } from '../src/districts.js';
 import { heroConflictExclusions } from './lib/conflict-geometry.mjs';
+import { setHanBridgePacked, HAN_BRIDGE_PROFILES } from '../src/han-geo.js';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const CH = path.join(ROOT, 'public/chunks'), MAN = path.join(CH, 'manifest.json'), HD = path.join(ROOT, 'public/data/hd');
@@ -115,6 +116,30 @@ for (const [ri, pts] of claims) { const g = new Map(); for (const p of pts) put(
 const heroEx = heroConflictExclusions(O, SEOUL_HERO_LANDMARKS), zonePolys = (manifest.zones || []).filter(z => z.poly?.length >= 6).map(z => z.poly);
 const pip = (x, z, P) => { let c = false; for (let i = 0, j = P.length - 2; i < P.length; j = i, i += 2) { const zi = P[i + 1], zj = P[j + 1]; if (zi > z !== zj > z && x < (P[j] - P[i]) * (z - zi) / (zj - zi) + P[i]) c = !c; } return c; };
 const blocked = (x, z) => heroEx.some(e => inHeroLandmarkExclusion(e, x, z, 4)) || zonePolys.some(P => pip(x, z, P));
+// Han bridge landings: ramps, decks and the ground under them are tuned together (build-han-bridges, levee, grade), so a
+// road within LAND m of a deck end stays where it is (moving one there sank the Hangang-daegyo landing 2.7 m).
+const LAND = 200, landings = [];
+{
+  const hr = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/data/han-river.json'), 'utf8'));
+  setHanBridgePacked(hr.packed);
+  for (const b of HAN_BRIDGE_PROFILES) for (const d of b.decks) for (const s of [d.sA, d.sB]) landings.push([b.x1 + b.ux * s, b.z1 + b.uz * s]);
+}
+const nearLanding = (x, z) => landings.some(([a, b]) => H(a - x, b - z) < LAND);
+// water cover (height tiles, class 3): a move must not put more of a ground road over a stream or the river
+const cover = new Map();
+for (const f of fs.readdirSync(CH).filter(f => /^height_-?\d+_-?\d+\.bin$/.test(f))) {
+  const b = fs.readFileSync(path.join(CH, f)), tx = b.readInt16LE(6), tz = b.readInt16LE(8), cell = b.readUInt16LE(10), n = b.readUInt16LE(12), h = b.readUInt16LE(14);
+  cover.set(tx + ',' + tz, { b, n, h, cell, co: 16 + n * n * 2, x0: tx * 1000, z0: tz * 1000 });
+}
+const isWater = (x, z) => {
+  const t = cover.get(Math.floor(x / 1000) + ',' + Math.floor(z / 1000)); if (!t) return false;
+  const i = Math.round((x - t.x0) / t.cell) + t.h, j = Math.round((z - t.z0) / t.cell) + t.h;
+  return t.b[t.co + j * t.n + i] === 3;
+};
+const waterHits = V => { let n = 0; for (let i = 0; i + 1 < V.length; i++) { const [ax, az] = V[i], [bx, bz] = V[i + 1], L = H(bx - ax, bz - az); for (let t = 0; t < L; t += 2) if (isWater(ax + (bx - ax) * t / L, az + (bz - az) * t / L)) n++; } return n; };
+// points of bridges and decks never move: a ground road meeting one keeps that shared point and fades its move to it
+const pinned = new Set();
+for (const o of roads) if (o.r.flags & (RFLAG_BRIDGE | 128 | 0x60)) for (const [x, z] of o.V) pinned.add(Math.round(x * 10) * 16777216 + Math.round(z * 10));
 // buildings
 const bgrid = new Map();
 for (const c of chunks) for (const b of c.dec.buildings) {
@@ -137,7 +162,7 @@ const ribbonHits = (V, hw) => {
 const med = a => { const b = a.filter(v => v != null).sort((x, y) => x - y); return b.length ? b[b.length >> 1] : null; };
 
 // per road: split, sample shift
-const stat = { cand: 0, covered: 0, moved: 0, bld: 0, hero: 0, maxS: 0, sumS: 0, verts: 0 };
+const stat = { cand: 0, covered: 0, moved: 0, bld: 0, hero: 0, land: 0, water: 0, maxS: 0, sumS: 0, verts: 0 };
 const want = new Map(); // point key -> [sum dx, sum dz, n]
 const pk = (x, z) => Math.round(x * 10) * 16777216 + Math.round(z * 10);
 const plans = [];
@@ -145,6 +170,7 @@ roads.forEach((o, ri) => {
   if (!o.cand || !claimGrid.has(ri)) return;
   if (!o.V.some(([x, z]) => inNear(x, z))) return;
   stat.cand++;
+  if (o.V.some(([x, z]) => nearLanding(x, z))) { stat.land++; return; }
   // split long segments
   const V = [o.V[0]];
   for (let i = 1; i < o.V.length; i++) { const [ax, az] = o.V[i - 1], [bx, bz] = o.V[i], n = Math.ceil(H(bx - ax, bz - az) / SEG); for (let q = 1; q <= n; q++) V.push(q === n ? [bx, bz] : [ax + (bx - ax) * q / n, az + (bz - az) * q / n]); }
@@ -186,11 +212,14 @@ roads.forEach((o, ri) => {
     for (let j = 0; j < V.length; j++) if (has[j]) { const d = Math.abs(S[j] - S[i]); if (d < FADE) { const v = val[j] * (1 - d / FADE); if (Math.abs(v) > Math.abs(best)) best = v; } }
     val[i] = best;
   }
-  for (let pass = 0; pass < 3; pass++) for (let i = 1; i < V.length; i++) { const d = S[i] - S[i - 1], lim = SLOPE * d; if (val[i] - val[i - 1] > lim) val[i] = val[i - 1] + lim; if (val[i - 1] - val[i] > lim) val[i - 1] = val[i] + lim; }
-  for (let pass = 0; pass < 3; pass++) for (let i = V.length - 2; i >= 0; i--) { const d = S[i + 1] - S[i], lim = SLOPE * d; if (val[i] - val[i + 1] > lim) val[i] = val[i + 1] + lim; if (val[i + 1] - val[i] > lim) val[i + 1] = val[i] + lim; }
+  const pin = V.map(([x, z]) => pinned.has(pk(x, z)));
+  pin.forEach((q, i) => { if (q) val[i] = 0; });
+  const lim2 = (i, j, d) => { const lim = SLOPE * d; if (!pin[i] && val[i] - val[j] > lim) val[i] = val[j] + lim; if (!pin[i] && val[j] - val[i] > lim) val[i] = val[j] - lim; };
+  for (let pass = 0; pass < 6; pass++) { for (let i = 1; i < V.length; i++) { lim2(i, i - 1, S[i] - S[i - 1]); lim2(i - 1, i, S[i] - S[i - 1]); } for (let i = V.length - 2; i >= 0; i--) { lim2(i, i + 1, S[i + 1] - S[i]); lim2(i + 1, i, S[i + 1] - S[i]); } }
   const NV = V.map(([x, z], i) => [x + N[i][0] * val[i], z + N[i][1] * val[i]]);
   if (NV.some(([x, z], i) => val[i] && blocked(x, z))) { stat.hero++; return; }
   if (ribbonHits(NV, hw - .3) > ribbonHits(V, hw - .3)) { stat.bld++; return; }
+  if (waterHits(NV) > waterHits(V)) { stat.water++; return; }
   plans.push({ ri, V, NV, val });
 });
 // junctions and chunk cuts: shared points move by the mean of planned moves
@@ -200,7 +229,7 @@ roads.forEach((o, ri) => {
   const p = planOf.get(ri);
   const V = p ? p.V : o.V;
   let moved = false;
-  const out = V.map(([x, z]) => { const w = want.get(pk(x, z)); if (!w) return [x, z]; moved = true; return [x + w[0] / w[2], z + w[1] / w[2]]; });
+  const out = V.map(([x, z]) => { const w = want.get(pk(x, z)); if (!w || pinned.has(pk(x, z))) return [x, z]; moved = true; return [x + w[0] / w[2], z + w[1] / w[2]]; });
   if (!moved && !p) return;
   if (p) { stat.moved++; for (const v of p.val) { stat.maxS = Math.max(stat.maxS, Math.abs(v)); stat.sumS += Math.abs(v); stat.verts++; } }
   o.NV = out; dirty.add(o.c);
@@ -249,7 +278,7 @@ console.log(`[realign-roads-to-hd] map road (traffic graph) vertices moved with 
 let outB = 0, outA = 0, tot = 0;
 const outside = (V, hw, x, z) => { let d = Infinity; for (let i = 0; i + 1 < V.length; i++) { const [ax, az] = V[i], [bx, bz] = V[i + 1], dx = bx - ax, dz = bz - az, L = dx * dx + dz * dz, t = L ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L)) : 0; d = Math.min(d, H(ax + dx * t - x, az + dz * t - z)); } return d > hw - .5; };
 for (const [ri, pts] of claims) { const o = roads[ri]; for (const [x, z] of pts) { if (!inNear(x, z)) continue; tot++; if (outside(o.V, o.r.w / 2, x, z)) outB++; if (outside(o.NV || o.V, o.r.w / 2, x, z)) outA++; } }
-console.log(`[realign-roads-to-hd] links sampled ${nLinks}, claimed ${nClaimed}; roads with survey ${stat.covered} of ${stat.cand}; moved ${stat.moved} (mean ${(stat.sumS / Math.max(1, stat.verts)).toFixed(2)} m, max ${stat.maxS.toFixed(1)} m); refused: buildings ${stat.bld}, landmark/campus ${stat.hero}; chunks ${dirty.size}`);
+console.log(`[realign-roads-to-hd] links sampled ${nLinks}, claimed ${nClaimed}; roads with survey ${stat.covered} of ${stat.cand}; moved ${stat.moved} (mean ${(stat.sumS / Math.max(1, stat.verts)).toFixed(2)} m, max ${stat.maxS.toFixed(1)} m); refused: buildings ${stat.bld}, landmark/campus ${stat.hero}, Han bridge landing ${stat.land}, water ${stat.water}; chunks ${dirty.size}`);
 console.log(`[realign-roads-to-hd] surveyed lane points outside their drawn carriageway: ${(100 * outB / Math.max(1, tot)).toFixed(1)}% -> ${(100 * outA / Math.max(1, tot)).toFixed(1)}% (${tot})`);
 // independent check: is the moved road more centred between the buildings on both sides (street canyon)?
 {
