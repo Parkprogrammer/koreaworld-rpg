@@ -661,6 +661,7 @@ function collectDisp(root, out) {
 
 // bcK: 32 m 칸 열쇠를 작은 정수(Smi) 범위로(15비트씩, 1,048 km마다 겹치지만 건물 상자 검사로 걸러져 결과 같음). 큰 수 열쇠는 조회마다 힙 숫자를 만들었다
 const bcK = (i, j) => ((i & 0x7fff) << 15) | (j & 0x7fff), NOB = [];
+const bcPut = (m, b) => { for (let i = Mf((b.x0 - 8) / 32), i1 = Mf((b.x1 + 8) / 32); i <= i1; i++) for (let j = Mf((b.z0 - 8) / 32), j1 = Mf((b.z1 + 8) / 32); j <= j1; j++) { const k = bcK(i, j), a = m.get(k); a ? a.push(b) : m.set(k, [b]); } };
 const cKey = (tx, tz) => tx * 65536 + tz, RCELL = 20, rcKey = (x, z) => x * 131072 + z;
 // 경계를 넘는 램프의 바깥 차로까지 두 칸을 온전히 조회한다. 예열과 주행에 같은 범위를 쓴다.
 const ROAD_REACH = 2 * RCELL;
@@ -924,14 +925,19 @@ export class ChunkCollider {
   _bc(list, p, r) {
     if (list.length < 48 || r > 3) return list;
     let G = this._bg.get(list);
-    if (!G || G.n !== list.length || G.f !== list[0] || G.l !== list[list.length - 1] || G.v !== list._v) {
-      G = { n: list.length, f: list[0], l: list[list.length - 1], v: list._v };
+    if (!G || G.f !== list[0] || G.v !== list._v || list.length < G.n || G.l !== list[G.n - 1]) {
+      G = { n: list.length, f: list[0], l: list[list.length - 1], v: list._v, m: null };
       this._bg.set(list, G);
+    } else if (G.n !== list.length) {
+      // Only appended since the grid was built (landmark outlines, zones and street props arrive this way into the 11k extra list):
+      // add the new boxes after the old ones, the same buckets in the same order as a rebuild
+      if (G.m) for (let q = G.n; q < list.length; q++) bcPut(G.m, list[q]);
+      G.n = list.length; G.l = list[list.length - 1];
     }
     if (G.x0 !== undefined && (p.x < G.x0 - r || p.x > G.x1 + r || p.z < G.z0 - r || p.z > G.z1 + r)) return NOB;
     if (!G.m) {
       G.m = new Map();
-      for (const b of list) for (let i = Mf((b.x0 - 8) / 32), i1 = Mf((b.x1 + 8) / 32); i <= i1; i++) for (let j = Mf((b.z0 - 8) / 32), j1 = Mf((b.z1 + 8) / 32); j <= j1; j++) { const k = bcK(i, j), a = G.m.get(k); a ? a.push(b) : G.m.set(k, [b]); }
+      for (const b of list) bcPut(G.m, b);
     }
     return G.m.get(bcK(Mf(p.x / 32), Mf(p.z / 32))) || NOB;
   }
