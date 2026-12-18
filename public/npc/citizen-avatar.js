@@ -41,10 +41,17 @@ export function lookFor(n, arch, seed, heightM) {
   // 지팡이 (추정): 65세 이상 남자 모두가 아니라 65~74세 5%, 75~84세 18%, 85세 이상 40%만 짚는다 (노인실태조사의 보행보조기 사용이 열에 한 명 남짓인 것에 맞춘 연령별 추정)
   const caneP = a => a < 75 ? .05 : a < 85 ? .18 : .4;
   const bag = n?.local ? undefined : hands[arch], noBag = !!bag && (arch === 'kr-senior-m' ? ((seed >>> 11) % 100) >= caneP(+n?.age || 72) * 100 : !!acc?.back || ((seed >>> 11) % 100) >= (CARRY_P[arch] ?? 1) * 100);
+  // 아이 책가방 (추정): 학교 가는 평일 7시 반~17시 반 90%, 평일 저녁 학원길(~21시) 50%, 그 밖(주말, 밤) 15%. 안 메면 근경과 원경(가슴 본 소품) 모두 숨긴다
+  let packOff = false;
+  if ((arch === 'kr-child-boy' || arch === 'kr-child-girl') && acc?.back && !n?.local) {
+    const now = new Date(Date.now() + 324e5), wd = now.getUTCDay(), h = +(globalThis.__game?.hour ?? now.getUTCHours() + now.getUTCMinutes() / 60);
+    const p = wd === 0 || wd === 6 ? .15 : h >= 7.5 && h < 17.5 ? .9 : h >= 17.5 && h < 21 ? .5 : .15;
+    if (((seed >>> 7) % 100) >= p * 100) { packOff = true; avatar.acc = { ...acc }; delete avatar.acc.back; }
+  }
   const skin = packLin(colors.skin);
   return { avatar, look, carry: noBag ? undefined : bag, bagHand: noBag || undefined, wf: WIDTH[bw + 2] || 1, c: parseInt(colors.top.slice(1), 16),
     // Hair sign selects the ivory sleeve on the instanced jacket. _lk takes abs.
-    lk: [noBag ? -Math.abs(skin) : skin, packLin(colors.hair) * (avatar.trim === 'varsity' ? -1 : 1), packLin(colors.bottom) * (acc?.glasses ? -1 : 1)] };
+    lk: [noBag || packOff ? -Math.abs(skin) : skin, packLin(colors.hair) * (avatar.trim === 'varsity' ? -1 : 1), packLin(colors.bottom) * (acc?.glasses ? -1 : 1)] };
 }
 
 // A room controls the route. Only the visible pose and clothing belong here.
