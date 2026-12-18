@@ -193,6 +193,13 @@ export async function create(G) {
     const w = n?.whereNow?.(c);
     if (!w || w.home || !O) {
       const h = +G.clockH?.() || 0, rows = (c.plan || []).filter(r => r[3] !== 'home'), r = rows.find(r => r[0] > h) || rows[0], t = r ? `${String(Math.floor(r[0] % 24)).padStart(2, '0')}:${String(Math.round((r[0] % 1) * 60) % 60).padStart(2, '0')}` : '';
+      // 집에 있으면 집 앞까지 안내하고, 도착하면 초인종 카드 (public/god/visit.js). 집 자리를 모르면 나오는 시각만 알려 준다
+      const hm = c.anchors?.home;
+      if (hm && O && J.ui.gohome) {
+        ui.setNav({ name: c.displayName, x: (hm.lon - O.lon) * O.kx, z: -(hm.lat - O.lat) * O.kz }); ui.close();
+        import(new URL('god/visit.js', document.baseURI).href).then(V => V.arm(c)).catch(() => {});
+        return ui.toast?.(fill(J.ui.gohome, { n: c.displayName, t }));
+      }
       return ui.toast?.(fill(J.ui.athome, { n: c.displayName, t }));
     }
     ui.setNav({ name: c.displayName, x: (w.lon - O.lon) * O.kx, z: -(w.lat - O.lat) * O.kz }); ui.close();
