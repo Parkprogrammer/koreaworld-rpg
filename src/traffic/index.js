@@ -613,14 +613,16 @@ function sampleEdgeAt(e, motion, out) {
     if (j >= 0 && j + 1 < C.length) {
       // Adjacent arc segments can differ by a factor of twenty.
       const i = 2 * j, len = C[j + 1] - C[j] || 1;
-      const f = Mabs(t - .5) * (e.ring ? 2 * seg / (seg + len) : 1), r = f / len;
+      // Blend only within 10 m of the vertex: over half of a long segment the normal (and the body) turned far off the
+      // segment the car actually follows, a 15 deg crab on a 62 m piece with the lane 5 m off the line (Yeouido 13733).
+      const f = e.ring ? Mabs(t - .5) * 2 * seg / (seg + len) : Mmax(0, .5 - (t < .5 ? t : 1 - t) * seg / (2 * Mmin(10, seg * .5, len * .5))), r = f / len;
       const x = out[2] * (1-f) + (P[i+2] - P[i]) * r, z = out[3] * (1-f) + (P[i+3] - P[i+1]) * r;
       const l = Mhypot(x, z) || 1;
       out[2] = x / l; out[3] = z / l;
     }
   }
   const J = idx ? null : t < .5 ? e.j0 : null, K = idx + 2 < C.length || t < .5 ? null : e.j1, Q = J || K;
-  if (Q) { const f = J ? 1 - 2 * t : 2 * t - 1, x = out[2] * (1 - f) + Q[0] * f, z = out[3] * (1 - f) + Q[1] * f, l = Mhypot(x, z) || 1; out[2] = x / l; out[3] = z / l; }
+  if (Q) { const f = Mmax(0, 1 - (J ? t : 1 - t) * seg / Mmin(10, seg * .5)), x = out[2] * (1 - f) + Q[0] * f, z = out[3] * (1 - f) + Q[1] * f, l = Mhypot(x, z) || 1; out[2] = x / l; out[3] = z / l; }
   if (e.ys) { out[4] = e.ys[idx] + (e.ys[idx + 1] - e.ys[idx]) * t; out[5] = (e.ys[idx + 1] - e.ys[idx]) / seg; }
 }
 
@@ -2533,7 +2535,9 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
                 ag.lane === o.ref.lane && (ag.pk === ag.edge) === (o.ref.pk === ag.edge) && (ag.turn || o.ref.turn || om[0] <= m[0] || Mabs(ag.lo - o.ref.lo) <= lim) ||
                 Mabs(ownOff(ag, ag.edge, om[0]) - o.ref.lo) > lim)) continue;
           }
-        } else if (o.kind === 1 && lat > lim && m[1] < 2 && along < ag.len * 0.5 + 6 && (dx * tz - dz * tx > 0 ? -1 : 1) * (o.vx * tz - o.vz * tx) * 4 > lat - lim) {
+        } else if (o.kind === 1 && lat > lim && along > 0 && along < look + o.r && (dx * tz - dz * tx > 0 ? -1 : 1) * (o.vx * tz - o.vz * tx) * (m[1] < 2 ? along < ag.len * 0.5 + 6 ? 4 : 0 : Mmax(0, along - ag.len * 0.5) / m[1] + 1) > lat - lim) {
+          // A moving car also keeps out of the path of a crossing walker who reaches its lane before it has passed plus 1 s
+          // (a 서울대입구 bus at 41 km/h drove through a walker who stepped in from 4 m beside its lane, estimate).
           // 서 있거나 막 움직이려는 차는 내 앞길 쪽으로 걸어오는 차도 위 보행자가 4초 안에 닿을 거리면 출발하지 않는다(추정).
           // 가속이 실제만큼 느려지자 보행자가 다가오는 횡단보도로 출발했다가 그 위에 멈춰 섰다(서울대입구 우회전 차).
         } else if (lat > lim || along > look + o.r || o.kind === 3 && (-Msin(st.car.yaw) * tx - Mcos(st.car.yaw) * tz < -0.5 && lat > ag.wid * 0.5 + pR - 0.4 || aheadOfPlayer(x, z, tx, tz) || ag.blockT > 5 && lat > ag.wid * 0.5 + 1.3)) continue;
