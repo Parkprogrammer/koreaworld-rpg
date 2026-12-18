@@ -616,6 +616,31 @@ async function checkPatrol(pw) {
   } finally { await b.close(); }
 }
 
+async function checkDesktopBars(p, sample) {
+  await p.evaluate(() => document.exitPointerLock());
+  const more = p.locator('#more-btn'), keys = p.locator('#keys-toggle');
+  if (await p.locator('#topbar button:visible').count() !== 4 ||
+      await p.locator('#keys .k-hint:visible').count() !== 1 ||
+      await p.locator('#ui-tips').isVisible()) throw Error('desktop bars are not collapsed');
+  await more.click();
+  for (const id of ['fleet', 'race', 'quest', 'net', 'hub', 'oss']) {
+    if (!await p.locator('#top-extra #' + id + '-btn').isVisible()) throw Error('missing shortcut ' + id);
+  }
+  await sample('desktop-more');
+  await keys.click();
+  if (await p.locator('#top-extra').isVisible()) throw Error('both desktop panels are open');
+  for (const cat of ['move', 'fly', 'env', 'ctrl', 'world']) {
+    const tab = p.locator('#keys-pop [data-cat="' + cat + '"]');
+    await tab.click();
+    if (await tab.getAttribute('aria-pressed') !== 'true' || !await p.locator('#keys-list .kp-item').first().isVisible())
+      throw Error('missing key bindings for ' + cat);
+  }
+  await sample('desktop-keys');
+  await p.keyboard.press('Escape');
+  if (await p.locator('#ui-menu').isVisible() || await p.locator('#keys-pop').isVisible())
+    throw Error('Escape did not dismiss just the shortcuts');
+}
+
 async function runVp(pw, vp) {
   if (vp === 'patrol') return checkPatrol(pw);
   if (VPS[vp][3]) return runPoss(pw, vp);
@@ -677,6 +702,7 @@ async function runVp(pw, vp) {
       await p.waitForTimeout(700); await sample('menu-' + t);
     }
     await p.evaluate(() => document.querySelector('#ui-menu .ui-x')?.click()); await p.waitForTimeout(600);
+    if (!touch) await checkDesktopBars(p, sample);
     await setTag('map');
     if (touch) await p.evaluate(() => document.getElementById('mini')?.click()); else { await p.evaluate(() => document.getElementById('c')?.focus()); await p.keyboard.press('KeyM'); }
     await p.waitForTimeout(1500); await sample('map');

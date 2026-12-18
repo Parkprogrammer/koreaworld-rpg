@@ -347,7 +347,11 @@ function toastNext(cut) {
   const ms = Mx(rd, toastQ.length ? 1500 : 2200); toastEnd = toastAt + ms; toastT = setTimeout(toastNext, ms);
 }
 
-const kHint = D.querySelector('#keys .k-hint'), kHint0 = kHint?.innerHTML;
+const dock = $('keys');
+function syncDock() {
+  const mode = st.mode === 'drive' && fleet.isAircraft ? 'air' : traffic.riding ? 'ride' : st.mode;
+  if (dock.dataset.mode !== mode) dock.dataset.mode = mode;
+}
 function setMode(m, launching = false) {
   if (m === st.mode) return;
   st.modeAt = performance.now(); // 성격 질문 카드(public/god/me.js)가 모드를 바꾼 뒤 20초 쉬고, 떠 있던 카드는 닫는다
@@ -372,8 +376,9 @@ function setMode(m, launching = false) {
     toast(fmt(hint, { n: sp.name, i: sp.icon }));
   }
   st.mode = m;
+  syncDock();
   const [ml, mc] = UI.m[m === 'walk' ? 0 : m === 'fly' ? 3 : fleet.isAircraft ? 2 : 1], me = $(HP[9]);
-  me.textContent = ml; me.style.background = mc; if (kHint) kHint.innerHTML = m === 'fly' ? '<b>Z</b>자동 비행 <b>Space/C</b>상승,하강 <b>Shift</b>가속, 높이 날면 마하 3' : kHint0; $(HP[10]).style.display = m === 'walk' ? 'none' : 'block'; person.visible = m !== 'drive';
+  me.textContent = ml; me.style.background = mc; $(HP[10]).style.display = m === 'walk' ? 'none' : 'block'; person.visible = m !== 'drive';
 }
 
 function toggleCar(force = false) {
@@ -550,6 +555,8 @@ let spdWs = '';
 const spdW = (dn, gu) => { if (dn + '|' + gu === spdWs) return; spdWs = dn + '|' + gu; const e = $('spd-w'); if (e) { e.firstChild.textContent = dn; e.lastChild.textContent = gu; } };
 function updateHud(dt) {
   if ((hudT += dt) < .25) return; hudT = 0;
+  // 버스 승하차와 차고에서 항공기로 교체할 때는 모드가 바뀌지 않는다.
+  syncDock();
   const { x, z } = P, [lat, lon] = toLL(x, z), gu = detectSeoulDistrictStrict(lat, lon)?.name || null;
   let ns = null, nd = Infinity;
   for (const p of stations) { const d = Mh(p.x - x, p.z - z); if (d < nd) { nd = d; ns = p; } }

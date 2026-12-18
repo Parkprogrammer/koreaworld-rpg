@@ -212,17 +212,20 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
     if (a === 'shot') shoot(); else if (a === 'share') share(); else if (a === 'x') photo(0); else { const me = getPerson?.(); if (me) me.visible = !me.visible; }
   });
 
-  // 메뉴 막대 아래 추천 단축키: 지금 상황(걷기, 운전, 비행, 역 근처)에 맞는 키 3개. 누르면 실행, ✕로 끄고 설정에서 다시 켬
+  // 펼친 단축키 목록의 추천은 걷기, 운전, 비행, 역 근처에서 달라진다.
   const tipEl = $('ui-tips'), TIPS = {
     walk: [['G', '슈트 변신 후 비행', 'KeyG'], ['F', '차 타기', 'KeyF'], ['/', '장소 검색', 'Slash']],
     st: [['클릭', '역 안내로 승강장 보기'], ['U', '지하철 노선도', 'KeyU'], ['G', '슈트 변신 후 비행', 'KeyG']],
     drive: [['Z', '자동 주행', 'KeyZ'], ['Shift', '부스트'], ['F', '내리기', 'KeyF']],
+    air: [['Shift', '가속'], ['F', '내리기', 'KeyF']],
+    ride: [['B', '내리기', 'KeyB']],
     fly: [['Z', '자동 비행', 'KeyZ'], ['Shift', '최고 1000km/h'], ['G', '착지', 'KeyG']],
   };
   let tipK = '';
   setInterval(() => {
+    const mode = $('keys').dataset.mode;
     const k = !s.tips || !s.guide || isOpen || pm() || coach.classList.contains('open') || D.body.classList.contains('mb-touch') || map.bigOpen || anyOpen() ? ''
-      : st.mode === 'walk' && $('seoul-metro-prompt')?.style.display === 'block' ? 'st' : TIPS[st.mode] ? st.mode : 'walk';
+      : mode === 'walk' && $('seoul-metro-prompt')?.style.display === 'block' ? 'st' : TIPS[mode] ? mode : 'walk';
     if (k === tipK) return; tipK = k; tipEl.hidden = !k; if (!k) return;
     tipEl.innerHTML = '<span>추천</span>' + TIPS[k].map(([kb, t, c]) => `<button type="button"${c ? ` data-k="${c}"` : ' disabled'}><kbd>${kb}</kbd>${t}</button>`).join('') + '<button type="button" class="x" aria-label="추천 단축키 끄기">✕</button>';
   }, 400);

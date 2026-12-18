@@ -1113,7 +1113,7 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
   }
 
   function ensureUI() {
-    const tb = D.getElementById(AVC[18]), AU = AM.ui;
+    const tb = D.getElementById('top-extra') || D.getElementById(AVC[18]), AU = AM.ui;
     if (tb && !D.getElementById(AVC[11])) {
       topBtn = mkEl('button', { id: AVC[11], textContent: AU.btn, title: AU.title, onclick: () => { toggleWardrobe(); topBtn.blur(); } });
       tb.insertBefore(topBtn, tb.children[1] || null);
