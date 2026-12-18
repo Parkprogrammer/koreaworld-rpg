@@ -53,6 +53,23 @@ const hn = [...new Set(m.namedBuildings.map(b => b[3]))].filter(n => /[가-힣]/
 const blob = hn.filter(n => I.place(n, 'Building').split(/\s+/).some(w => w.length >= 12 && /^[A-Za-z0-9]+$/.test(w) && !/Apartment|Residence|International|Department|University|Engineering|Construction|Headquarters|Development/.test(w)));
 assert.ok(blob.length / hn.length < .25, `long romanized words in ${(blob.length / hn.length * 100).toFixed(1)}% of building names`);
 assert.ok(hn.every(n => !BAD.test(I.place(n, 'Building'))), 'banned pattern in a building name');
+// 13차 비평: 외래어 첫 음절에 성씨 규칙(Lee Biseu, Noh Botel), 상표(Sin World), 지점(Kang Namjeom), 본관동이 Sogong-dong, Hospital Hospital, 두 음절 -eu 조각
+assert.equal(I.place('이비스 스타일 앰배서더 호텔 용산', 'Building'), 'Ibis Styles Ambassador Hotel Yongsan');
+assert.ok(/^Novotel /.test(I.place('노보텔 앰배서더 서울 용산', 'Building')));
+assert.equal(I.place('부띠크 모나코', 'Building'), 'Boutique Monaco');
+assert.equal(I.place('신세계백화점 강남점', 'Building'), 'Shinsegae Department Store Gangnam branch');
+assert.equal(I.place('현대백화점 목동점', 'Building'), 'Hyundai Department Store Mokdong branch');
+assert.equal(I.place('코엑스'), 'COEX');
+assert.ok(/main building$/.test(I.place('롯데호텔 및 백화점 본관동', 'Building')));
+assert.ok(/^Yonsei University/.test(I.place('연세대학교 세브란스빌딩', 'Building')));
+const hosp = I.place('강동경희대학교병원 병원동', 'Building');
+assert.ok(/Kyung Hee/.test(hosp) && !/Hospital Hospital/.test(hosp), hosp);
+const r13 = hn.map(n => I.place(n, 'Building'));
+assert.ok(!r13.some(v => /Lee Biseu|Noh Botel|Sin World|Hospital Hospital|Boo Ttikeu/.test(v)), 'r13 banned names');
+const euShare = r13.filter(v => /[A-Z][a-z]*eu [A-Z]/.test(v)).length / hn.length;
+assert.ok(euShare < .03, `-eu chunk share ${(euShare * 100).toFixed(1)}%`);
+// 역 이름 줄기는 사람 이름이 아니다 (Noh Ryangjin)
+assert.equal(I.tr('노량진역 120m'), 'Noryangjin Stn. 120m');
 // 직업은 문장 가운데서 소문자
 assert.equal(I.tr('소규모 상점 경영자 일, 오늘 안에 끝낼 수 있을까.'), 'Can I finish the small shop owner work today?');
 console.log(`[PASS] i18n place names: ${labels.size} anchor and station labels, ${stations.length} stations match #near, ${names.length} taxi place names without a bare type word, long romanized words ${(blob.length / hn.length * 100).toFixed(1)}% of ${hn.length}`);
