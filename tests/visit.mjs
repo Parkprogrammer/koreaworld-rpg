@@ -1,7 +1,7 @@
 // 집으로 찾아가기 (public/god/visit.js): 문을 열어 줄 확률(모형 추정), 관계, 늦은 시각, 공동현관, 영어 문구
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { OPEN, tie, opens, late, shared, TEXTS, NEAR, MIN } from '../public/god/visit.js';
+import { OPEN, tie, opens, late, shared, TEXTS, NEAR, MIN, backList } from '../public/god/visit.js';
 
 assert.ok(OPEN.knows > OPEN.met && OPEN.met > OPEN.stranger, 'people open more for those they know');
 assert.ok(OPEN.stranger <= 0.3, 'strangers mostly get the intercom in a Korean city');
@@ -31,4 +31,9 @@ for (const m of src.matchAll(/trace\(n, '([^']+)'\)/g)) assert.ok(en[m[1]], m[1]
 const pf = JSON.parse(fs.readFileSync('public/data/phone-feed.json', 'utf8'));
 assert.ok(en[pf.ui.gohome], 'feed gohome');
 assert.ok(!/[\u2014\u2013\u00B7]/.test(src));
+// 다시 온 날: 어제까지 도운 사람만, 최근 순, 식구(':' uuid) 빼고, 5명까지
+const bs = { b: { a: [1, '2026-12-17'], b: [2, '2026-12-18'], c: [1, '2026-12-19'], 'd:fam:sp0': [1, '2026-12-18'], e: [1, '2026-12-10'], f: [1, '2026-12-11'], g: [1, '2026-12-12'], h: [1, '2026-12-13'] } };
+assert.deepEqual(backList(bs, '2026-12-19'), ['b', 'a', 'h', 'g', 'f']);
+assert.deepEqual(backList({}, '2026-12-19'), []);
+assert.ok(en['마음이 버거움']);
 console.log('visit ok');

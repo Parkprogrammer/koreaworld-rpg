@@ -8,7 +8,17 @@ const world = name => inflateRawSync(read(url('north/'+name+'.bin')));
 const grid=world('surface');
 const nx=grid.readUInt16LE(12)*8, nz=grid.readUInt16LE(14)*8;
 const bytes=grid.subarray(16+7*nx*nz/64);
-const { cities,places,sites }=JSON.parse(world('atlas'));
+const atlas=JSON.parse(world('atlas'));
+const { cities,places,sites }=atlas;
+// Announce the detail files at crossing so a nearby facade and the
+// district silhouette can download together on a cold arrival.
+atlas.detail={};
+for(const pack of new Set(sites.map(s=>s.pack||(s.city?'cities':'models')))){
+  const data=world(pack);
+  for(const e of JSON.parse(data.subarray(4,4+data.readUInt32LE())))
+    if(e.detail)atlas.detail[e.key]=e.detail.hash;
+}
+write(url('north/atlas.bin'),deflateRawSync(Buffer.from(JSON.stringify(atlas)),{level:9}));
 // The 250 m coastline misses narrow piers and the ends of the western
 // breakwaters. Add only cells touched by their actual walkable edges.
 // Water and the southern region table are independent of this travel mask.

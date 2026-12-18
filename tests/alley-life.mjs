@@ -5,7 +5,7 @@
 //  3. a mirror stands at the corner of the alley mouth, off every road surface, facing back up the alley; none when the corner is not free
 // Run: node tests/alley-life.mjs
 import assert from 'node:assert/strict';
-import { riser, wallKit, mirrorSpot, cctvSpot, binSpots, segGrid, pip } from '../public/props-ext/alley-life.js';
+import { riser, wallKit, mirrorSpot, cctvSpot, binSpots, keepSpots, segGrid, pip } from '../public/props-ext/alley-life.js';
 
 // a 10 x 12 m villa, alley (class 5, 4 m wide) along its south wall at z = 14, local street (class 4) along x = -3
 const P = [0, 0, 10, 0, 10, 12, 0, 12];
@@ -113,4 +113,15 @@ for (let seed = 0; seed < 1000; seed++) {
   assert.deepEqual(binSpots([0, 0], [0, 20], 2.4, (x, z) => Math.abs(x) > 1.2, (x, z) => Math.abs(x) <= 1.2, seed, true), [], 'too narrow');
 }
 assert.ok(groups > 80 && groups < 160, 'about 12 % of ends ' + groups);
-console.log('PASS alley-life', { risers: made, mirrors: ms, kits, pipes, acs, cctv: cs, binGroups: groups, bins: bs });
+// 6. 주차금지 markers: just inside the road edge (|x| = 2 - 0.35 beside a 4 m alley), only where a wall is near, about 10 % of 15 m samples
+let ks = 0;
+for (let seed = 0; seed < 300; seed++) {
+  assert.deepEqual(keepSpots([[0, 0], [0, 300]], 4, () => false, () => true, seed), [], 'no wall');
+  for (const [x, z, yaw, part] of keepSpots([[0, 0], [0, 300]], 4, (x) => Math.abs(x) > 3, () => true, seed)) {
+    ks++;
+    assert.ok(Math.abs(Math.abs(x) - 1.65) < 1e-6, 'at the road edge ' + x);
+    assert.ok(z > 4 && z < 296 && part >= 3 && part <= 5);
+  }
+}
+assert.ok(ks / 300 > 1.6 && ks / 300 < 3.2, 'markers per 300 m ' + (ks / 300).toFixed(2));
+console.log('PASS alley-life', { risers: made, mirrors: ms, kits, pipes, acs, cctv: cs, binGroups: groups, bins: bs, keep: ks });
