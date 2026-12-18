@@ -610,8 +610,8 @@ function office(m,x,z) {
     m.rect(0,0,23.2,13,13.72);
     m.box(0,0,23.5,13.27,12.94,13.67,chalk,0,3,3,0xabaea9);
     for(const s of sides) {
-      m.box(0,s*6.39,15.21,.18,7.77,12.18,0xe6e6e0,TEX.dorm,3,4.5);
-      m.box(s*11.54,0,.17,9.03,7.77,12.18,0xe6e6e0,TEX.dorm,3,4.5);
+      m.box(0,s*6.39,15.21,.18,7.77,12.18,0xe6e6e0,TEX.office,3,4.5);
+      m.box(s*11.54,0,.17,9.03,7.77,12.18,0xe6e6e0,TEX.office,3,4.5);
       if(!m.near)continue;
       for(const f of sides){
         m.box(f*10.19,s*6.29,2.02,1.13,6.85,13.35,0xdadbd5);
@@ -711,7 +711,7 @@ function freighter(m) {
   }
   m.block(shape,5.21);
   m.box(5,0,44,11.36,5.19,6.52,0x475a5e);
-  m.box(-26,0,12,10.6,5.21,10.22,0xe6e6df,TEX.dorm,3,2.5);
+  m.box(-26,0,12,10.6,5.21,10.22,0xe6e6df,TEX.office,3,2.5);
   m.rect(-26,0,12,10.6,13.24);
   m.box(-23.6,0,7.5,13.04,10.16,12.75,0xecece8,TEX.office,2.11,2.45);
   m.box(-23.6,0,7.8,13.52,12.75,13.14,chalk);

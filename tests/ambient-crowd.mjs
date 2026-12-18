@@ -209,10 +209,12 @@ assert.ok(AMB.rIn === 0 && AMB.rOut <= 260, 'no hole around the player, reach bo
   for (const c of Y) { assert.equal(c.zn, 'park'); for (let k = 0; k < c.p.length; k += 2) { const x = c.p[k], z = c.p[k + 1]; assert.ok(!pond(x, z), 'not through the pond'); assert.ok(!(x < 1 && z > Z + 40.5 && z < Z + 43.5), 'not up the steps'); assert.ok(Math.abs(z - Z) > 2.4, 'not on the pavement line'); } }
   assert.ok(!Y.some(c => c.p[0] < -200), 'a lone footway far from any street stays out');
   assert.ok(base._pz?.length >= 2 && Y.some(c => c.hp0 || c.hp1), 'joined to the pavement');
-  let q = 9; const r = () => ((q = (q * 1103515245 + 12345) >>> 0) / 4294967296), m = createAmbientSim(60, r);
-  const E8 = { ...E, nets: [{ chs: [base] }, { chs: Y }], px: 0, pz: Z + 30, nOth: 0, car: null, density: c => c.yd ? .05 : .2, walk: () => false, pave: () => true, ground };
   let inPark = 0, n = 0;
+  for (const seed of [9, 11, 13]) { // a few walkers decide the share, so average three runs
+  let q = seed; const r = () => ((q = (q * 1103515245 + 12345) >>> 0) / 4294967296), m = createAmbientSim(60, r);
+  const E8 = { ...E, nets: [{ chs: [base] }, { chs: Y }], px: 0, pz: Z + 30, nOth: 0, car: null, density: c => c.yd ? .05 : .2, walk: () => false, pave: () => true, ground };
   for (let f = 0; f < 3000; f++) { m.frame(dt, E8); if (f < 600 || f % 15) continue; for (let i = 0; i < m.N; i++) if (m.ch[i] && m.st[i] === 1) { n++; if (m.z[i] - Z > 6) inPark++; } }
+  }
   console.log(`[ambient] park: ${Y.length} footway paths (${spans.join(', ')}), ${(inPark / n * 100).toFixed(1)}% of walkers inside the park`);
   assert.ok(inPark > n * .03, 'people walk in the park');
 }

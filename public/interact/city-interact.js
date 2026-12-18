@@ -175,12 +175,15 @@ export async function createCityInteract(g) {
   };
   // 실제 상호 간판(signs.js userData.signInfo = [[x, z, yBottom, name, cat], ...])
   const shopNear = (x, z, out, drive, stroll) => {
+    const R = stroll ? 22 : drive ? 14 : 5, R1 = R + 1;
     for (const grp of g.streamer.root?.children || []) for (const o of grp.children) {
       const info = o.userData.signInfo;
       if (!info) continue;
       for (const s of info) {
-        const d = hypot(s[0] - x, s[1] - z);
-        if (d > (stroll ? 22 : drive ? 14 : 5) || s[2] > g.st.pos.y + 7 || stroll && s[7] !== 1) continue;
+        const dx = s[0] - x, dz = s[1] - z;
+        if (dx > R1 || dx < -R1 || dz > R1 || dz < -R1) continue; // far signs only (a box 1 m wider than the circle), the distance test below decides
+        const d = hypot(dx, dz);
+        if (d > R || s[2] > g.st.pos.y + 7 || stroll && s[7] !== 1) continue;
         let [kind, re, icon, verb] = shopRe.find(([, re]) => !re || re.test(s[3]));
         if (s[4] === 0 && J.notFood?.includes(kind)) [kind, re, icon, verb] = shopRe.at(-1); // 음식점 간판(cat 0)인데 이름만 갤러리 같은 곳은 식당
         if (!re) { const bc = catRe.find(([w, c]) => c === s[4] && w.test(s[3])); if (bc) [kind, re, icon, verb] = shopRe.find(r => r[0] === bc[2]); } // 생활 서비스 'OO스튜디오'는 사진관, 교육 분류의 이름 모를 간판은 대개 학원

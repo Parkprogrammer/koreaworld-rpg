@@ -4,23 +4,13 @@ const M = 16000, T = 1000, C = 500, floor = Math.floor;
 const keyOf = (gx, gz) => gx + '_' + gz;
 const td = new TextDecoder();
 
-// Rough facade colours from street photographs. The RGB swatches use the same
-// building class numbers and sRGB space as the worker. No KR tables are modified.
-const walls = {
-  0: [[.92,.86,.79],[.81,.82,.78],[.90,.88,.83],[.84,.77,.68],[.68,.80,.78]],
-  1: [[.96,.92,.84],[.68,.84,.79],[.94,.79,.70],[.83,.88,.91],[.93,.89,.78],[.76,.84,.89],[.91,.87,.83]],
-  2: [[.90,.87,.81],[.78,.74,.67],[.90,.86,.83],[.72,.77,.74],[.91,.89,.82],[.81,.74,.70]],
-  3: [[.71,.78,.83],[.82,.86,.83],[.78,.84,.83],[.94,.85,.76]],
-  4: [[.86,.78,.70],[.89,.88,.85],[.85,.81,.74]],
-  5: [[.89,.86,.80],[.74,.73,.68]],
-  6: [[.66,.70,.75],[.84,.81,.76]],
-  7: [[.83,.80,.74],[.72,.79,.80]],
-};
+const walls=new URL('north-homes.js',import.meta.url).href;
 // Exclude inferred KR layouts (including automatically filled forecourts).
 // A Seoul trip can keep using the same prop generators and their caches.
 const localProps = new Set(['apt-blocks','apt-grounds','apt-lots','apt-night','block-yards',
   'school-yards','school-yards-clock','rooftop-signs','corner-stores','terminal-bays',
-  'rural-stops','market-arcades','ktx-forecourts','station-fronts','station-skins','church-lights-neon']);
+  'hanok-roofs','hanok-lanes','metal-roofs','giwa-ridges','roof-life','shop-fronts',
+  'town-fronts','roof-clutter','villa-windows','rural-stops','market-arcades','ktx-forecourts','station-fronts','station-skins','church-lights-neon']);
 
 async function inflate(stream) {
   return new Response(stream.pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer();
@@ -331,7 +321,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadHer
     square: [39.019318,125.754338,283,-.075], study: [39.019637,125.752639,283,-.145],
     ryugyong: [39.033702,125.733382,323.5,-.395], juche: [39.017841,125.76213,100,-.44],
     arch: [39.043811,125.75323,357.3,-.25], rungrado: [39.048222,125.772541,56.5,-.12],
-    station: [39.00547,125.73776,242.9,-.14], koryo: [39.009369,125.738473,243.8,-.29],
+    station: [39.00547,125.73776,242.9,-.14], koryo: [39.009361,125.738453,243.8,-.29],
     yanggakdo: [38.998161,125.748871,64.9,-.32], theatre: [39.008336,125.751807,285.7,-.13],
     tv: [39.04802,125.757786,20.9,-.34],
     science: [38.990493,125.711823,170.6,-.16], atom: [38.991305,125.71023,149.3,-.22],
