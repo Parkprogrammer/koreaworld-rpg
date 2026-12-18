@@ -2253,6 +2253,8 @@ export function createNpcManager(
         }
       }
       const nc = a.talkT > 0 && a.w, spc = a.specT > 0, hl = a.hl && !ride, gr = a.grT > 0 && a.grW;
+      // 맞장구: 듣는 쪽은 1.6~2.6초마다 고개를 끄덕인다 (한국어 대화는 맞장구가 잦다, Young과 Lee 2004; 간격은 추정)
+      if (nc && !a.say && a.w !== st?.pos && !(a.nodAt > simT - 1.6 - (a.hs0 % 5) * .25)) a.nodAt = simT;
       if (a.chatNod) {
         if (nc && a.w === st?.pos) a.nodAt = simT;
         a.chatNod = false;
@@ -2422,6 +2424,16 @@ export function createNpcManager(
         else if (!silent && (af > .1 || cm?.length)) { a.wv = 2.2; a.gm = simT + 5; a.gl = fr ? ui.rc?.f?.[a.hs0 % 2] : greetFor(a, af, cm, h, isR); pAff.set(u, min(1, af + .02)); saveMem(a.npc); }
         }
       }
+      // 개인 공간: 낯선 플레이어가 0.85 m 안에 멈춰 서 있으면 사람마다 다른 시간(외향, 우호면 오래, 신경증이면 빨리) 뒤에 반 걸음 비키고 쳐다본다.
+      // 우호성이 낮거나 신경증이 높으면 얼굴을 찡그린다. 거리와 시간은 추정 (Hall 1966 개인 거리 0.45~1.2 m)
+      if (walking && pvS < .3 && dp < .85 && !a.sit && !a.st && !a.kdT && !a.cmp && !(a.talkT > 0) && !a.hl && !(a.spT > simT - 4) && a.npc && !((pAff.get(a.npc.uuid) || 0) > .3) && sameLevel(a, playerPos)) {
+        const [, , E = 0, A = 0, N = 0] = a.b5 || [];
+        if ((a.psT = (a.psT || 0) + dt) > cl(1.4 + .3 * E + .2 * A - .35 * N, .5, 2.6)) {
+          const ax = (a.x - px) / max(dp, .05), az = (a.z - pz) / max(dp, .05), sd = a.hs0 & 1 ? 1 : -1, c = Math.cos(.7 * sd), s2 = Math.sin(.7 * sd);
+          a.spX = ax * c - az * s2; a.spZ = ax * s2 + az * c; a.spT = simT + .65; a.bkT = simT; a.psT = 0;
+          if (A < -.3 || N > .7) a.ang = simT + 1.8;
+        }
+      } else a.psT = 0;
       // 부딪힘: 걷는 플레이어가 빠르게 몸을 부딪치면 밀려 비틀하고 돌아보며 한마디 한다 (아는 사이면 웃어넘긴다)
       const dh = flyH || walking && pvS > 1.3 ? hy(a.x - px, a.z - pz) : Infinity;
       if (walking && pvS > 1.3 && dh < .62 && !(a.bkT > simT - 4) && !a.sit && !a.kdT && a.npc && sameLevel(a,playerPos)) {
@@ -2442,6 +2454,16 @@ export function createNpcManager(
       const kr = rw ? 0 : carReact(a, dt);
       if (kr || ps || rw || g) { a._clear = 0; a._pace = a.spd; }
       if (kr) mv = kr === 2;
+      else if (a.spT > simT && !a.sit) {
+        // 낯선 플레이어가 너무 가까이 서 있으면 반 걸음 비켜 선다 (몸은 비키는 쪽, 고개는 플레이어)
+        const nx = a.x + a.spX * .9 * dt, nz = a.z + a.spZ * .9 * dt;
+        if (swOk(nx, nz, 1)) { a.x = nx; a.z = nz; mv = true; lx = a.spX; lz = a.spZ; lk = 8; } else a.spT = 0;
+      }
+      else if (nc && !a.sit && !a.st && a.w !== st?.pos && !a.w.sit && hy(a.w.x - a.x, a.w.z - a.z) > 1.35) {
+        // 이야기할 때는 서로 1.1~1.3 m까지 다가선다 (아는 사이 대화 거리, Hall 1966 개인 거리; 정확한 한국 값은 추정)
+        const d = hy(a.w.x - a.x, a.w.z - a.z), ux = (a.w.x - a.x) / d, uz = (a.w.z - a.z) / d, stp = min(d - 1.2, a.spd * .8 * dt);
+        if (stp > 0 && swOk(a.x + ux * stp, a.z + uz * stp, 1)) { a.x += ux * stp; a.z += uz * stp; mv = true; lx = ux; lz = uz; lk = 7; a.talkT = max(a.talkT, 1.2); }
+      }
       else if (a.st?.trail && a.wt > 0) mv = pl.stepBench(a,dt,nc || hl || tk,turnStride);
       else if (a.st && a.wt > 0 && !nc && !hl && !tk) {
         const s = a.st, r2 = d2(s.x, s.z, a.x, a.z);
@@ -2593,7 +2615,7 @@ export function createNpcManager(
         const r = atan2(px - a.x, pz - a.z) - a.yaw, rr = atan2(sin(r), cos(r));
         a.gzT = (a.gzT || 0) + dt;
         const quietNod = a.bondLeave && a.nodAt > simT - .64;
-        if (abs(rr) < 1.9 && (hl || nc || a.gm > simT || quietNod || (a.gzT < 1.6 + (a.hs0 & 3) * .3 && ((a.hs0 >>> 5) % 10) < (a.npc && isKid(a.npc) ? 8 : cl(6 + round((a.b5?.[2] || 0) * 1.5), 2, 9))))) ht = cl(rr, -1.05, 1.05);
+        if (abs(rr) < 1.9 && (hl || nc || a.gm > simT || quietNod || a.spT > simT - 1.6 || (a.gzT < 1.6 + (a.hs0 & 3) * .3 && ((a.hs0 >>> 5) % 10) < (a.npc && isKid(a.npc) ? 8 : cl(6 + round((a.b5?.[2] || 0) * 1.5), 2, 9))))) ht = cl(rr, -1.05, 1.05);
       } else if (a.fr > simT - 5 || a.bkT > simT - 2) { const r = atan2(px - a.x, pz - a.z) - a.yaw; ht = cl(atan2(sin(r), cos(r)), -1.05, 1.05);
       } else {
         if (dp > 9) a.gzT = 0;
