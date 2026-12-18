@@ -703,10 +703,10 @@ export function createAmbientSim(N, rand = Math.random, TN = 0) {
     return b;
   }
   // a full walker past AMB.cOut goes on as a tail walker (with its companion), when the tail has room
-  function toTail(i, E) {
+  function toTail(i, E, swap) {
     const m = mate[i], pr = m > i && mate[m] === i && ch[m] === ch[i] && st[m] === WALK;
     if (m >= 0 && !pr) return false;
-    if (tLive + (pr ? 2 : 1) > tTarget + 2) return false;
+    if (tLive + (pr ? 2 : 1) > tTarget + 2 + (swap ? 2 : 0)) return false;
     const ids = pr ? [i, m] : [i]; let L = -1;
     for (const k of ids) {
       const b = tSlot(); if (b < 0) { if (L >= 0) tFree(L); return false; }
@@ -723,7 +723,12 @@ export function createAmbientSim(N, rand = Math.random, TN = 0) {
   // a tail walker nearer than AMB.tHand becomes a full walker (its companion too), else it turns off out of sight
   function fromTail(b, E) {
     const f = tfol[b], need = f >= 0 ? 2 : 1, NC = min(N, E.capN || N);
-    if (live + need > NC) return false;
+    // full: the full walker furthest out (past the ring edge, walking alone) goes on as a tail walker, making room
+    for (let k = 0; k < need && live + need > NC; k++) {
+      let far = -1, fd = AMB.tIn; for (let i = 0; i < N; i++) if (ch[i] && st[i] === WALK && mate[i] < 0 && g3[i] < 0 && !hl[i] && fade[i] >= 1) { const dd = hypot(x[i] - E.px, z[i] - E.pz); if (dd > fd) { fd = dd; far = i; } }
+      if (far < 0 || !toTail(far, E, true)) break;
+    }
+    if (live + need > NC) { stats.tailFade = (stats.tailFade || 0) + 1; return false; }
     let i0 = -1; tPos(b); if (f >= 0) tPos(f);
     for (const q of f >= 0 ? [b, f] : [b]) {
       let i = -1; for (let k = 0; k < N; k++) if (!ch[k] && st[k] === FREE) { i = k; break; } if (i < 0) break;
@@ -741,6 +746,12 @@ export function createAmbientSim(N, rand = Math.random, TN = 0) {
   function tEndAt(b, E) {
     const du = tEnd[b] - tt0[b], len = hypot(tVx[b], tVz[b]) * du;
     tx[b] = tAx[b] + tVx[b] * du; ty[b] = tAy[b] + tVy[b] * du; tz[b] = tAz[b] + tVz[b] * du;
+    if (len > 1e-5) tph[b] = E.phase ? E.phase(tph[b], len, tarch[b]) : (tph[b] + len * .7) % 1;
+  }
+  // cut the piece short where the body is now (a turn back): place now, stride phase on by the part walked
+  function tCut(b, E) {
+    const e = max(0, min(clk, tEnd[b]) - tt0[b]), len = hypot(tVx[b], tVz[b]) * e;
+    tx[b] = tAx[b] + tVx[b] * e; ty[b] = tAy[b] + tVy[b] * e; tz[b] = tAz[b] + tVz[b] * e;
     if (len > 1e-5) tph[b] = E.phase ? E.phase(tph[b], len, tarch[b]) : (tph[b] + len * .7) % 1;
   }
   function tailFrame(dt, E, fresh, first) {
@@ -761,7 +772,7 @@ export function createAmbientSim(N, rand = Math.random, TN = 0) {
     for (let b = 0; b < TN; b++) {
       if (!tc[b]) continue;
       const L = tlead[b];
-      if (L >= 0) { if (!tc[L]) { tFree(b); continue; } if (tpid[b] !== tpid[L]) { tEndAt(b, E); tPiece(b, E, false); } }
+      if (L >= 0) { if (!tc[L]) { tFree(b); continue; } if (tpid[b] !== tpid[L]) { if (clk < tEnd[b]) tCut(b, E); else tEndAt(b, E); tPiece(b, E, false); } }
       else if (clk >= tEnd[b]) {
         tEndAt(b, E);
         const c = tc[b];
@@ -775,7 +786,14 @@ export function createAmbientSim(N, rand = Math.random, TN = 0) {
       tPos(b);
       const dd = hypot(tx[b] - E.px, tz[b] - E.pz);
       if (dd > AMB.rOut + 25 || !chainOk(E, tc[b])) { tFree(b); continue; }
-      if (dd < AMB.tHand && !fromTail(b, E)) { tfd[b] = -1; const f = tfol[b]; if (f >= 0) tfd[f] = -1; continue; }
+      if (dd < AMB.tHand && !fromTail(b, E)) {
+        // no room nearer: half go into a doorway (fade), half turn back the way they came, as people do
+        // (already walking away and still too near, the player catching up: a doorway)
+        if (tseed[b] >>> 19 & 1 || tVx[b] * (tx[b] - E.px) + tVz[b] * (tz[b] - E.pz) > 0) { tfd[b] = -1; const f = tfol[b]; if (f >= 0) tfd[f] = -1; continue; }
+        const sNow = tsB[b] - td[b] * hypot(tVx[b], tVz[b]) * max(0, tEnd[b] - clk), c = tc[b];
+        tCut(b, E); td[b] = -td[b]; tl[b] = clampLat(c, -tl[b]); tsB[b] = min(c.l, max(0, sNow)); tPiece(b, E, false); stats.tailTurn = (stats.tailTurn || 0) + 1;
+        continue;
+      }
       if (over > 0 && dd > AMB.seen) { tfd[b] = -1; const f = tfol[b]; if (f >= 0) tfd[f] = -1; over -= f >= 0 ? 2 : 1; }
     }
     stats.tail = tLive;

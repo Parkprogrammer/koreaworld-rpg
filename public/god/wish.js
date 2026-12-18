@@ -240,7 +240,8 @@ export async function start({ n, sit, v, npc, fill, onDone, hr }) {
   }
   if (G()) G().wishAt = Number.isFinite(at?.x) ? at : null; // 택시 행선지 (interact/city-interact.js taxi)
   G()?.ensureQuests?.().then(q => { me.won0 = q.state.won; }, () => {});
-  const dirOf = (x, z, p) => L(J.ui.dirs[Math.round(((Math.atan2(x - p.x, p.z - z) * 57.3 + 360) % 360) / 45) & 7]);
+  // 10차 비평 (폰): '14m 동'의 동이 동네 이름(○○동)처럼 읽혔다. 위쪽 일정 줄처럼 화살표를 붙인다 (북쪽 기준)
+  const dirOf = (x, z, p) => { const k = Math.round(((Math.atan2(x - p.x, p.z - z) * 57.3 + 360) % 360) / 45) & 7; return '↑↗→↘↓↙←↖'[k] + ' ' + L(J.ui.dirs[k]); };
   // 거리나 남은 시간이 바뀔 때만 새로 그리고 키보드로 고른 버튼을 유지한다.
   let sub0 = '', lastHtml = '';
   const show = sub => {
