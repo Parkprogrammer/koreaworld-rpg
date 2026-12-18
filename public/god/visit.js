@@ -60,6 +60,12 @@ const T = {
   later: '내일 소식 피드에 이 사람의 그 뒤 이야기가 올라와요.',
   share: '이 순간 공유',
   shared: '{n} 씨 집에 찾아가 안부를 물었어요',
+  back: '🌅 다시 오셨네요',
+  backN: '전에 도운 사람 {0}명 가운데 {1}명은 요즘 괜찮아요.',
+  again: '{0} 씨는 다시 힘들어 보여요 ({1}).',
+  goAgain: '💙 {0} 씨 다시 찾아가기',
+  feed: '📰 소식 피드에서 그 뒤 이야기 보기',
+  close: '닫기',
 };
 export const TEXTS = { TALK, T };
 const fill = (t, v) => t.replace(/\{(\w+)\}/g, (m, k) => v[k] ?? m);
@@ -102,12 +108,12 @@ function tick() {
 }
 
 let PY = null, VG = null;
-async function card(html, choices, onPick) {
+async function card(html, choices, onPick, skip = T.leave) {
   VG ||= await import(U('god/vignette.js')).catch(() => null);
   if (!D.getElementById('god-vg-css') && VG?.CSS) { const s = D.createElement('style'); s.id = 'god-vg-css'; s.textContent = VG.CSS; D.head.appendChild(s); }
   D.getElementById('god-vg')?.remove();
   const ms = choices ? 20000 : 16000, el = D.createElement('div'); el.id = 'god-vg'; el.className = 'vs'; el.setAttribute('role', choices ? 'dialog' : 'status'); el.style.setProperty('--d', ms + 'ms');
-  el.innerHTML = html + (choices ? `<div class="c">${choices.map((c, i) => `<button type="button" data-i="${i}"${c.off ? ' disabled style="opacity:.45"' : ''}><kbd>${i + 1}</kbd><span translate="no">${esc(c.t)}</span></button>`).join('')}<button type="button" class="s" data-i="-1">${esc(L(T.leave))}</button></div>` : '') + '<i class="tb"></i>';
+  el.innerHTML = html + (choices ? `<div class="c">${choices.map((c, i) => `<button type="button" data-i="${i}"${c.off ? ' disabled style="opacity:.45"' : ''}><kbd>${i + 1}</kbd><span translate="no">${esc(c.t)}</span></button>`).join('')}<button type="button" class="s" data-i="-1">${esc(L(skip))}</button></div>` : '') + '<i class="tb"></i>';
   D.body.appendChild(el); requestAnimationFrame(() => el.classList.add('on'));
   let open = true;
   const close = () => { if (!open) return; open = false; clearTimeout(auto); removeEventListener('keydown', kd, true); el.classList.remove('on'); setTimeout(() => el.remove(), 300); };
@@ -187,4 +193,41 @@ function atDoor(g, n) {
     const p = g.st?.pos; if (N.guests !== list) return clearInterval(tm);
     if (!p || performance.now() - t0 > 20000 || Math.hypot(p.x - x, p.z - z) > 12) { clearInterval(tm); if (N.guests === list && !g.home?.room && !N.guestOnly) N.guests = []; }
   }, 500);
+}
+
+// 다시 온 날 (KST 날짜가 바뀐 뒤 처음, 마음의 파문 boot가 부른다): 전에 도운 사람들(인연 s.b: 소원, 집 찾아가기)이 요즘 어떤지 한 장으로.
+//   괜찮은 사람 수, 다시 힘들어진 사람(모형 마음 상태가 힘듦), 그 사람 다시 찾아가기나 피드 보기. 하루 한 번(s.wb)
+/** 어제까지 도운 사람 (최근 순, 5명까지) */
+export function backList(s, day) { return Object.entries(s.b || {}).filter(([u, v]) => v?.[1] && v[1] < day && !u.includes(':')).sort((a, b) => (b[1][1] > a[1][1]) - (b[1][1] < a[1][1])).slice(0, 5).map(([u]) => u); }
+export async function welcome() {
+  const g = G(), s = god().s, dy = kday(); if (!g || s.wb === dy) return;
+  const us = backList(s, dy); if (!us.length) return;
+  const quiet = () => !D.hidden && !D.querySelector('#koop-bd, #koop-me.on, #god-dn, #ui-coach.open, #god-vg, #ui-menu.open, body.map-open, body.photo-mode');
+  for (let i = 0; i < 90 && !quiet(); i++) await new Promise(r => setTimeout(r, 2000));
+  if (!quiet() || god().s.wb === dy) return;
+  const [npc, H] = await Promise.all([g.ensureNpc?.(), import(U('god/heart.js'))]).catch(() => []);
+  PY ||= await import(U('npc/psyche.js')).then(m => m.load(D.baseURI)).catch(() => null);
+  if (!npc || !PY) return;
+  const ps = us.map(u => npc.who?.(u)).filter(Boolean).map(n => { let st = null; try { st = PY.state(n); } catch {} return { n, sit: st?.t?.sit }; });
+  if (!ps.length) return;
+  const bad = ps.filter(p => H.NEED.has(p.sit)), a = bad[0], k = Object.keys(s.gl || {}).length;
+  const why = a && (PY.why?.(a.n)?.[0] || '');
+  let h = `<div class="k">${esc(L(T.back))}</div><p class="t" translate="no">${esc(L(T.backN.replace('{0}', ps.length).replace('{1}', ps.length - bad.length)))}</p>`;
+  if (a) h += `<p class="r" translate="no">${esc(L(T.again).replace('{0}', L(a.n.displayName)).replace('{1}', L(why || '마음이 버거움')))}</p>`;
+  if (k) h += `<div class="m">${esc(L('빛이 닿은 구 {0}/25').replace('{0}', k))}</div>`;
+  const ch = [...(a ? [{ t: L(T.goAgain).replace('{0}', L(a.n.displayName)), go: () => seekAgain(g, npc, a.n) }] : []), { t: L(T.feed), go: () => g.phone?.().then(ph => { if (!ph.open) ph.toggle(); ph.go('feed'); }) }];
+  const el = await card(h, ch, i => Promise.resolve(ch[i]?.go()).catch(e => console.warn('[visit] welcome', e)), T.close);
+  // 정말 보였을 때만 오늘 본 것으로 친다 (다른 화면에 가려졌으면 조금 뒤 다시)
+  await new Promise(r => setTimeout(r, 1500));
+  const busy = D.querySelector('#koop-bd, #koop-me.on, #god-dn, #ui-coach.open, #ui-menu.open, body.map-open, body.photo-mode');
+  const seen = el?.isConnected && !busy && el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden'; // 시작 화면이나 다른 창에 가려지지 않았을 때
+  if (seen) { god().s.wb = dy; god().sv(); } else { el?.remove(); if ((W2 = (W2 || 0) + 1) < 6) setTimeout(welcome, 30000); }
+}
+let W2 = 0;
+async function seekAgain(g, npc, n) {
+  const ph = await g.phone?.().catch(() => null), O = g.manifest?.origin; if (!ph || !O) return;
+  const ag = npc.active?.find(a => a.npc === n), w = npc.whereNow?.(n), at = (la, lo) => ({ name: n.displayName, x: (lo - O.lon) * O.kx, z: -(la - O.lat) * O.kz });
+  if (ag) return ph.setNav({ live: 1, name: n.displayName, get x() { return ag.x; }, get z() { return ag.z; }, present: () => npc.active.includes(ag), near: () => npc.canMeet?.(ag) ?? true });
+  if (w && !w.home) return ph.setNav(at(w.lat, w.lon));
+  const hm = n.anchors?.home; if (!hm) return; ph.setNav(at(hm.lat, hm.lon)); arm(n);
 }
