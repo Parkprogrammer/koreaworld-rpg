@@ -192,7 +192,10 @@ function office(m,x,z,w,d,h,south) {
     }
     if(m.near && south) {
       for(let i=-11;i<=11;i++)disk(m,i*4.34,h-1.67,.64,.39,trim,10);
-      for(let i=0;i<6;i++)m.box(0,1+i*.53,15+i*.48,1.6,-1,.78-i*.15,0xb5ae9d);
+      for(let i=0;i<6;i++){
+        m.box(0,1+i*.53,15+i*.48,1.6,-1,.78-i*.15,0xb5ae9d);
+        m.tread(0,1+i*.53,15+i*.48,1.6,.78-i*.15);
+      }
     }
   });
 }
@@ -241,7 +244,7 @@ function gallery(m,x,z,w,d,art) {
     m.box(0,-1.44,w,8,h-3.52,h-1.35,0xdfd5bf);
     m.box(0,-.18,w+1.6,6.4,h-1.74,h-1.39,0x7c9b93);
     m.box(0,-.87,w,8,-4,.87,0xb6afa0,TEX.stone,1.78,1.1);
-    m.rect(0,-.87,w,8,.87);
+    m.tread(0,-.87,w,8,.87);
     border(m,w,h);
     for(let i=0;i<=n;i++){
       const u=(i-n/2)*pitch;
@@ -267,7 +270,7 @@ function gallery(m,x,z,w,d,art) {
     if(m.near)for(let i=0;i<5;i++){
       const z=3.28+i*.51,h=.76-i*.163;
       m.box(0,z,w+.38*i,.83,-1.2,h,limestone);
-      m.rect(0,z,w+.38*i,.83,h);
+      m.tread(0,z,w+.38*i,.83,h);
     }
     if(art)standard(m,2,h,36,17);
     else bugler(m,h);
@@ -282,7 +285,7 @@ function stands(m,x,z,width,angle) {
     for(let j=0;j<11;j++){
       const h=2-j*.18, d=-2.35+j*.47;
       m.box(0,d,width,.48,-1,h,j%2?0xc1bfb6:0xbab8af);
-      m.rect(0,d,width,.47,h);
+      m.tread(0,d,width,.47,h);
     }
     if(!m.near)return;
     for(const s of sides){

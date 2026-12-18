@@ -63,7 +63,10 @@ function hall(m,w,d,h,center,color) {
   nameboard(m,f+.34,3.04,h-2.42,1.01);
   bay(m,0,f+.05,.5,2.86,h-3.13,true);
   m.box(0,f+1,center+.48,2.6,h-2.73,h-2.52,trim);
-  for(let i=0;i<4;i++)m.box(0,f+.48+i*.45,center+.4+i*.23,1,-1,.53-i*.17,stone);
+  for(let i=0;i<4;i++){
+    m.box(0,f+.48+i*.45,center+.4+i*.23,1,-1,.53-i*.17,stone);
+    m.tread(0,f+.48+i*.45,center+.4+i*.23,1,.53-i*.17);
+  }
   if(m.near)for(let j=0;j<Math.floor(w/4);j++) {
     m.frame(-w*.5+2+j*4,-f,Math.PI,()=>bay(m,0,.03,1.15,1.5,2.26));
   }
@@ -104,7 +107,7 @@ export function kwaksan(m) {
   for(const s of pair)m.box(0,s*3.61,34,.26,-1,.44,0x918b78);
   m.box(0,10.35,58,11.53,-1,-.09,0xbbbbb0,TEX.paving,2,3);
   m.box(0,28.32,69,9.72,-2,.17,0xbab7a9,TEX.paving,1.6,1.4);
-  m.rect(0,28.32,69,9.72,.17);
+  m.tread(0,28.32,69,9.72,.17);
   for(const s of pair) {
     m.box(0,28.32+s*4.75,69,.27,-.6,.2,frame);
     m.box(18.46*s,13.19,19.3,1.2,-.8,.25,stone);

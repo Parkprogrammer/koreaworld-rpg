@@ -203,6 +203,30 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, land, .
   const regions = meta.cities.map(([sigungu, en, a, o]) => ({ ...at(a, o), sido: '북한', sigungu, en }));
   const sites = meta.sites.map(p => ({ ...p, ...at(p.lat, p.lon) }));
   const bank = land.embankment(sites.find(p=>p.key==='square'));
+  // Index only explicitly authored platforms and treads. The same four
+  // points drive both floor contact and collision, even after rotation.
+  const treads = new Map();
+  const cell=(x,z)=>floor(x/16)*65536+floor(z/16);
+  function registerTread(b) {
+    const [x,z,a,c] = b.pts;
+    const d=b.pts[6],e=b.pts[7], w=Math.hypot(a-x,c-z),h=Math.hypot(d-x,e-z);
+    const t={x,z,ux:(a-x)/w,uz:(c-z)/w,vx:(z-c)/w,vz:(a-x)/w,w,h,top:b.top};
+    for(let i=floor(b.x0/16);i<=floor(b.x1/16);i++)for(let j=floor(b.z0/16);j<=floor(b.z1/16);j++) {
+      const k=i*65536+j;
+      if(!treads.has(k))treads.set(k,[]);
+      treads.get(k).push(t);
+    }
+  }
+  function footing(x,z) {
+    const list=treads.get(cell(x,z));
+    if(!list)return;
+    let height;
+    for(const t of list) {
+      const u=(x-t.x)*t.ux+(z-t.z)*t.uz, v=(x-t.x)*t.vx+(z-t.z)*t.vz;
+      if(u>=-.023 && v>=-.023 && u<=t.w+.023 && v<=t.h+.023 && !(height>=t.top)) height=t.top;
+    }
+    return height;
+  }
   const pier = land.shoreDeck(sites);
   const crossing = sites.find(p=>p.key==='friendship');
   const truss = crossing && { x:crossing.x, z:crossing.z, y:crossing.y,
@@ -302,7 +326,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, land, .
         if (signal.aborted) return;
         d.city = m.createPyongyang({
           scene, name:d.name, sites:d.sites, collider, models, blocks:buf && JSON.parse(td.decode(buf)),
-          art, station:station?.name.slice(0,-1),
+          art, registerTread, station:station?.name.slice(0,-1),
         });
       }).catch(e => { d.task = null; if (!signal.aborted) console.warn(e); });
     }
@@ -339,6 +363,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, land, .
       vehicles?.dispose();
       for (const d of districts.values()) d.city?.dispose();
       districts.clear();
+      treads.clear();
     },
     tramTracks,
     get vehicles() { return vehicles; },
@@ -364,7 +389,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, land, .
            surf.codeAt(tx*C, tz*C+250) || surf.codeAt(tx*C+250, tz*C+250)),
     macro: (kind, tx, tz) => vectors(kind+'_'+keyOf(tx >> 5, tz >> 5)),
     terrain: terrainReader(terrainField, bank),
-    deck(x,z) { return bank.deck(x,z) ?? pier(x,z); },
+    deck(x,z) { return bank.deck(x,z) ?? pier(x,z) ?? footing(x,z); },
     railTiles: meta.tiles.rw,
     rail: async key => JSON.parse(td.decode(await fetchTile('rw', key))),
     update(pos, loaded, collider) {

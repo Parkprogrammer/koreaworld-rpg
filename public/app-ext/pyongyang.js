@@ -278,7 +278,7 @@ function stationClock(T,group,site) {
   };
 }
 
-export function createPyongyang({ scene, sites, collider, blocks, models, name = '평양', art, station }) {
+export function createPyongyang({ scene, sites, collider, blocks, models, name = '평양', art, station, registerTread }) {
   const T=globalThis.__game.THREE, group=new T.Group();
   group.name=name;
   const { directory, geo }=decoder(T,models);
@@ -288,7 +288,9 @@ export function createPyongyang({ scene, sites, collider, blocks, models, name =
   const objects=sites.map(p=>{
     const spec=directory.get(p.key);
     const r=p.angle*PI/180;
-    shapes.push(...collisions({...p,r},spec.colliders));
+    const boxes=collisions({...p,r},spec.colliders);
+    for(const index of spec.treads || [])registerTread?.(boxes[index]);
+    shapes.push(...boxes);
     return { ...p, spec, r };
   });
   collider.addExtra(shapes);

@@ -27,6 +27,7 @@ export class Model {
     this.org = [0,0];
     this.data = [];
     this.obstacles = [];
+    this.treads = [];
   }
   frame(x,z,angle,fn) {
     const oa = this.angle, oo = this.org;
@@ -72,6 +73,10 @@ export class Model {
   }
   rect(x,z,w,d,top,low) {
     this.block([[x-w/2,z-d/2],[x+w/2,z-d/2],[x+w/2,z+d/2],[x-w/2,z+d/2]],top,low);
+  }
+  tread(x,z,w,d,top) {
+    if(this.near)this.treads.push(this.obstacles.length);
+    this.rect(x,z,w,d,top);
   }
   box(x,z,w,d,y,t,color,texture=0,bay=3.5,floor=3.4,top=color) {
     const a=x-w/2,b=x+w/2,c=z-d/2,e=z+d/2;
@@ -126,6 +131,7 @@ export function packModels(sites, recipes) {
       const bytes=m.finish();
       entry[near?'near':'far']=[offset,bytes.length/13];
       if(near)entry.colliders=m.obstacles;
+      if(near && m.treads.length)entry.treads=m.treads;
       offset+=bytes.length;
       blocks.push(bytes);
     }

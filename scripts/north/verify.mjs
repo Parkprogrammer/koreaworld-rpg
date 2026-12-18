@@ -12,6 +12,7 @@ import { possible, regionTravel } from '../../src/region-travel.js';
 const { seaWalk, shore, front } = land;
 import { createKoreaStreamer } from '../../src/korea-stream.js';
 import { decodeChunk, decodeTerrainTile } from '../../src/chunk-decode.js';
+import { ChunkCollider } from '../../src/streamer.js';
 const read = path => readFileSync(new URL('../../public/' + path, import.meta.url));
 // Check every content-addressed shard, including the ones outside the demo cities.
 const inflate = name => inflateRawSync(read('north/'+name+'.bin'));
@@ -198,6 +199,35 @@ for (const id of ['namdae','station','square','walkway','wonsan','friendship','k
       assert.ok(Math.abs(hands[off+13]-33)<1.16);
     }
     displayHour=12;
+  }
+}
+// Use actual walking radius and shin clearance on the four stands. Check
+// the aisles and both ends as well as every riser in both directions.
+const walk=new ChunkCollider();
+walk.addExtra(boxes);
+for (const [x,z,yaw] of [[-81.25,-77.26,-.012],[-36.2,-77.86,-.022],[-36.2,118.2,Math.PI-.012],[-94.5,118.75,Math.PI-.007]]) {
+  for(const u of [-14,0,14]) {
+    let prev=12, high=12;
+    for(let j=0;j<=220;j++){
+      const v=Math.abs(110-j)*.05-2.28;
+      const [a,b]=world(sites.square,x+u*Math.cos(yaw)-v*Math.sin(yaw),z+u*Math.sin(yaw)+v*Math.cos(yaw));
+      const deck=local.deck(a,b) ?? 12;
+      assert.ok(Math.abs(deck-prev)<.23,'step '+[x,z,u,v,deck,prev]);
+      assert(!walk.push({x:a,z:b},.35,prev+.5),'blocked '+[x,z,u,v]);
+      prev=deck;
+      high=Math.max(high,deck);
+    }
+    assert.equal(high,14);
+  }
+}
+for(const [u,v] of [[-59,-77],[-65,118]])for(const direction of [1,-1]){
+  let prev=local.deck(...world(sites.square,u,v-4.2*direction)) ?? 12;
+  for(let i=-42;i<=42;i++){
+    const [x,z]=world(sites.square,u,v+direction*i*.1);
+    assert(!walk.push({x,z},.35,prev+.5),'aisle '+[u,v,i]);
+    const h=local.deck(x,z) ?? 12;
+    assert.ok(Math.abs(prev-h)<.23,'aisle step '+[u,v,i]);
+    prev=h;
   }
 }
 assert.equal(requests.filter(p=>p==='north/station-art.webp').length,1);
