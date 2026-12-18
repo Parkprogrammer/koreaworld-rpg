@@ -69,7 +69,7 @@ export function chunkTerrainOffsets(tx, tz) {
   return [[0, 0], [x, 0], [0, z], tx === -8 && tz === 11 ? [1, 0] : [x, z]];
 }
 let lTx = 1e9, lTz = 1e9, lTile = null;
-export const KOREA_WORLD_BOUNDS = { x0: -220000, x1: 440000, z0: -124000, z1: 504000 };
+export const KOREA_WORLD_BOUNDS = { x0: -256000, x1: 440000, z0: -624000, z1: 504000 };
 export const getTerrainOverview = () => OV;
 export const getSh = () => SH;
 export const bounds = () => ({ x0: G.x0, z0: G.z0, x1: G.x0 + (G.nx - 1) * G.cell, z1: G.z0 + (G.nz - 1) * G.cell });
@@ -94,7 +94,7 @@ export function sampleTri(H, nx, nz, x0, z0, cell, x, z, CV) {
   return quadH(H[o], H[o + 1], H[o + nx], H[o + nx + 1], u, v, quadFlip(H, CV, o, nx));
 }
 function readH(x, z, out, idx) {
-  const t = getCachedT(x, z), cf = cgcFloorAt(x, z);
+  const t = getCachedT(x, z), cf = cgcFloorAt(x, z) ?? (z < -130000 ? _kr?.north?.deck?.(x,z) ?? null : null);
   const h = cf !== null ? cf : t && x >= t.x0 && z >= t.z0 && x <= t.x0 + (t.n - 1.0001) * t.cell && z <= t.z0 + (t.n - 1.0001) * t.cell
     ? sampleTri(t.heights, t.n, t.n, t.x0, t.z0, t.cell, x, z, t.cover)
     : inOv(x, z) || (OV && !_kr) ? sampleTri(OV.heights, OV.nx, OV.nz, OV.x0, OV.z0, OV.cell, x, z, OV.cover)
@@ -107,6 +107,7 @@ let hOv;
 export const heightAt = (x, z) => { const h = readH(x, z); return hOv ? hOv(x, z, h) : h; };
 export const sampleTerrainPair = p => { readH(p[0], p[1], p, 0); readH(p[2], p[3], p, 1); };
 export function coverAt(x, z) {
+  if (z < -130000 && _kr?.north?.deck?.(x,z) != null) return 0;
   const t = getCachedT(x, z);
   if (t) { const i = Mr((x - t.x0) / t.cell), j = Mr((z - t.z0) / t.cell); if (i >= 0 && j >= 0 && i < t.n && j < t.n) return t.cover[j * t.n + i]; }
   if (inOv(x, z)) { const i = Mr((x - OV.x0) / OV.cell), j = Mr((z - OV.z0) / OV.cell); return i < 0 || j < 0 || i >= OV.nx || j >= OV.nz ? 0 : OV.cover[j * OV.nx + i]; }
@@ -183,7 +184,7 @@ export function buildOvMesh(scene, ov, o = {}) {
   if (o.em) mat.emissive.setHex(o.em);
   (o.hook || installTerrainDetail)(mat);
   const { nx, nz, x0, z0, cell, heights: H, cover: CV } = ov, pos = new Float32Array(nx * nz * 3), col = new Float32Array(nx * nz * 3), gc = [0, 0, 0];
-  const yOf = o.kr ? q => (CV[q] === 3 ? -1.2 : H[q]) : q => whOf(CV, H, q), sY = o.kr ? q => H[q] : yOf, dY = o.kr ? 3.2 : 1.5;
+  const yOf = o.relief ? q => H[q] : o.kr ? q => (CV[q] === 3 ? -1.2 : H[q]) : q => whOf(CV, H, q), sY = o.kr ? q => H[q] : yOf, dY = o.relief ? 0 : o.kr ? 3.2 : 1.5;
   const [r0, r1, rc] = o.kr ? [.35, 2.4, .56] : [];
   let bottom = Infinity, top = -Infinity;
   for (let j = 0, k = 0; j < nz; j++) for (let i = 0; i < nx; i++, k += 3) {
@@ -660,6 +661,7 @@ function collectDisp(root, out) {
 
 // bcK: 32 m 칸 열쇠를 작은 정수(Smi) 범위로(15비트씩, 1,048 km마다 겹치지만 건물 상자 검사로 걸러져 결과 같음). 큰 수 열쇠는 조회마다 힙 숫자를 만들었다
 const bcK = (i, j) => ((i & 0x7fff) << 15) | (j & 0x7fff), NOB = [];
+const bcPut = (m, b) => { for (let i = Mf((b.x0 - 8) / 32), i1 = Mf((b.x1 + 8) / 32); i <= i1; i++) for (let j = Mf((b.z0 - 8) / 32), j1 = Mf((b.z1 + 8) / 32); j <= j1; j++) { const k = bcK(i, j), a = m.get(k); a ? a.push(b) : m.set(k, [b]); } };
 const cKey = (tx, tz) => tx * 65536 + tz, RCELL = 20, rcKey = (x, z) => x * 131072 + z;
 // 경계를 넘는 램프의 바깥 차로까지 두 칸을 온전히 조회한다. 예열과 주행에 같은 범위를 쓴다.
 const ROAD_REACH = 2 * RCELL;
@@ -914,18 +916,28 @@ export class ChunkCollider {
     this._sc(x, z, y => { const bot = y - 1.38; if (y0 < y - .35 && y1 > bot && bot < best) { if (gh !== gh) gh = heightAt(x, z); if (y > gh + 1.8) best = bot; } }); return best;
   }
   addExtra(list) { this.extra.push(...list); }
+  removeExtra(list) {
+    const gone = new Set(list);
+    this.extra = this.extra.filter(b => !gone.has(b));
+    if (gone.has(this.lastRoof)) this.lastRoof = null;
+  }
   // 건물 목록(청크별, extra)이 크면 32m 칸 격자(상자 + 8m)로 나눠 p가 든 칸의 건물만 본다(목록 순서 유지, 길이나 처음,끝 항목이 바뀌면 다시 만든다, 반경 3m 넘으면 전체)
   _bc(list, p, r) {
     if (list.length < 48 || r > 3) return list;
     let G = this._bg.get(list);
-    if (!G || G.n !== list.length || G.f !== list[0] || G.l !== list[list.length - 1] || G.v !== list._v) {
-      G = { n: list.length, f: list[0], l: list[list.length - 1], v: list._v };
+    if (!G || G.f !== list[0] || G.v !== list._v || list.length < G.n || G.l !== list[G.n - 1]) {
+      G = { n: list.length, f: list[0], l: list[list.length - 1], v: list._v, m: null };
       this._bg.set(list, G);
+    } else if (G.n !== list.length) {
+      // Only appended since the grid was built (landmark outlines, zones and street props arrive this way into the 11k extra list):
+      // add the new boxes after the old ones, the same buckets in the same order as a rebuild
+      if (G.m) for (let q = G.n; q < list.length; q++) bcPut(G.m, list[q]);
+      G.n = list.length; G.l = list[list.length - 1];
     }
     if (G.x0 !== undefined && (p.x < G.x0 - r || p.x > G.x1 + r || p.z < G.z0 - r || p.z > G.z1 + r)) return NOB;
     if (!G.m) {
       G.m = new Map();
-      for (const b of list) for (let i = Mf((b.x0 - 8) / 32), i1 = Mf((b.x1 + 8) / 32); i <= i1; i++) for (let j = Mf((b.z0 - 8) / 32), j1 = Mf((b.z1 + 8) / 32); j <= j1; j++) { const k = bcK(i, j), a = G.m.get(k); a ? a.push(b) : G.m.set(k, [b]); }
+      for (const b of list) bcPut(G.m, b);
     }
     return G.m.get(bcK(Mf(p.x / 32), Mf(p.z / 32))) || NOB;
   }
@@ -1252,7 +1264,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     return meta ? [k, meta] : null;
   };
   const enableKorea = () => krMod ? Promise.resolve(krMod) : (krProm ||= import('./lazy-entry.js').then(async ({ createKoreaStreamer }) => {
-    const k = createKoreaStreamer({ scene, manifest, assetUrl, seoulOv: OV, seoulTilesByNum: tDataN, terrainDetailInstaller: installTerrainDetail });
+    const k = createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv: OV, seoulTilesByNum: tDataN, terrainDetailInstaller: installTerrainDetail, onWorldChange });
     k.setGroundFill(lGFill); await k.readyP; _kr = krMod = k; k.setGroundFill(lGFill); lUpT = -1; return k;
   }));
 
@@ -1587,7 +1599,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     const lakePk = b.lake || (!tSet.has(k) ? krMod?.getLakeData?.(tx, tz) : null);
     let lakeMesh = null;
     if (lakePk?.pos?.length) {
-      lakeMesh = new THREE.Mesh(makeLakeGeo(lakePk), lakeMat); lakeMesh.name = 'water';
+      lakeMesh = new THREE.Mesh(makeLakeGeo(lakePk), krMod?.north?.water(tx, tz, lakeMat) || lakeMat); lakeMesh.name = 'water';
       lakeMesh.renderOrder = 1; lakeMesh.receiveShadow = false; lakeMesh.castShadow = false;
       tGrp.add(lakeMesh);
     }
@@ -1723,7 +1735,8 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     xf.push(...nb);
     const paint = await hd;
     if (!i && !cCur(k, lod, tk)) return;
-    const b = await runW({ type: 'build', key: k, lod, buffer: cp, demBuf: dc, extraDemBufs: ex, arch: am?.mask, nbBufs: nb, xw, hd: paint }, xf);
+    const b = await runW({ type: 'build', key: k, lod, buffer: cp, demBuf: dc, extraDemBufs: ex, arch: am?.mask, nbBufs: nb, xw, hd: paint,
+      walls: krMod?.north?.walls(m.tx, m.tz), crossing: krMod?.north?.crossing?.(m.tx,m.tz) }, xf);
     if (am) b.arch = am.drop(b.archVeto, b.archRoof);
     if (!i && (!cCur(k, lod, tk) || (hasP && farUnp(cMid(m.tx), cMid(m.tz), lodCfg.evictR)))) return cClr(k, tk);
     const p = { t: 0, k, m, lod, b, sg, i, tk, s: it.s ?? it.d ?? 0, y: upBytes(b) };
@@ -1754,6 +1767,38 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     for (const [k, j] of signQ) if (distL(cMid(j.tx), cMid(j.tz)) > 660) cancelSign(k);
   }
 
+  function evictChunk(e) {
+    cancelSign(e.key); if (e.pd) { e.pd = null; pDets = Mx(0, pDets - 1); }
+    visual.evict(e); loaded.delete(e.key);
+    collider.setChunk(e.key, null); collider.setRoad(e.key, null); if (ARCH_ON) archSet(e.key, null); inFl.delete(e.key);
+  }
+
+  // Border tiles can be cached before the player crosses. Invalidate both
+  // the meshes and the raw sources for the cells whose provider changed.
+  function onWorldChange(kp) {
+    lUpT = -1;
+    const matches = (k, terrain) => (terrain ? kp.terrainAt : kp.owns)(...k.split(',').map(Number));
+    cQ.length = tQ.length = 0;
+    for (let i = cmtQ.length - 1; i >= 0; i--) {
+      const it = cmtQ[i];
+      if (matches(it.k, it.t)) { dropCommit(it); cmtQ.splice(i, 1); }
+    }
+    for (const e of loaded.values()) if (kp.owns(e.tx, e.tz)) evictChunk(e);
+    for (const e of tLoaded.values()) if (kp.terrainAt(e.tx, e.tz)) {
+      visual.evict(e); tLoaded.delete(e.key);
+    }
+    for (const m of [rawC, signC, inFl, initialReads, krMetas]) {
+      for (const k of m.keys()) if (matches(k, false)) m.delete(k);
+    }
+    for (const m of [tRawC, tFetch, tInFl, tFast]) {
+      for (const k of m.keys()) if (matches(k, true)) m.delete(k);
+    }
+    for (const [k, v] of tDataC) if (matches(k, true)) {
+      tDataC.delete(k); tDataN.delete(v._nk);
+      if (v === lTile) { lTx = lTz = 1e9; lTile = null; }
+    }
+  }
+
   let winT = 0;
   function update(pos, vel = null, force = false, fwdCam = null) {
     if (typeof force === 'object' && force !== null) { fwdCam = force; force = false; }
@@ -1769,10 +1814,12 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     lPX = pos.x; lPZ = pos.z; hasP = true; lSpd = vel ? Mh(vel.x || 0, vel.y || 0, vel.z || 0) : 0; lAlt = pos.y - heightAt(pos.x, pos.z);
     const now = performance.now(), due = force || now - lUpT >= 160, fast = !force && isFast();
     _px.uTime.value = SWAY_U.uSwayT.value = now * .001;
+    krMod?.north?.vehicles?.frame(now,pos);
     { const o = _px.uR01O.value; if (Mh(pos.x - o.x, pos.z - o.z) > 6e3) o.set(Mr(pos.x / 8192) * 8192, 0, Mr(pos.z / 8192) * 8192); }
     if (due && fast && !cmtNx) cmtNx = true;
     else { cmtNx = false; flushCommits(1.8); if (due && fast) return; }
     if (!due) return;
+    krMod?.north?.update(pos, loaded, collider);
     lUpT = now; const wu = ++upSer;
     if (fwdCam?.isCamera) { fwdCam.getWorldDirection(_cDir); fwd = _cDir; }
     if (zeroHitch && lCam) { zeroHitch.updateFrustum(lCam); zeroHitch.cullChunkDetails(loaded, lCam, 520, isFast()); }
@@ -1812,9 +1859,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     }
     cQ.sort((a, b) => a.s - b.s); pumpQ();
     for (const e of loaded.values()) if (e.wu !== wu && farUnp(cMid(e.tx), cMid(e.tz), lodCfg.evictR)) {
-      cancelSign(e.key); if (e.pd) { e.pd = null; pDets = Mx(0, pDets - 1); }
-      visual.evict(e); loaded.delete(e.key);
-      collider.setChunk(e.key, null); collider.setRoad(e.key, null); if (ARCH_ON) archSet(e.key, null); inFl.delete(e.key);
+      evictChunk(e);
     }
   }
 
@@ -1854,7 +1899,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
       for (const j of cJ) n3((a, b) => { const g = getMeta(j.m.tx + a, j.m.tz + b); if (g) fetchRaw(g[0], g[1], false).catch(() => {}); });
       const tot = Mx(1, tJ.length + cJ.length); let done = 0;
       // 지형은 메인 스레드에서 만든다. 워커 시작과 겹치되 도로는 지형이 확정된 뒤에 붙인다.
-      await Promise.all([workersReady, ...tJ.map(j => runTJ(j, true).then(() => onP?.(++done / tot)))]);
+      await Promise.all([workersReady, krMod?.north?.prime(x, z, collider), ...tJ.map(j => runTJ(j, true).then(() => onP?.(++done / tot)))]);
       await Promise.all(cJ.map(j => runCJ(j, true).then(() => onP?.(++done / tot))));
       if (sH.length) await Promise.all(sH);
       flushCommits(0);

@@ -74,6 +74,7 @@ export function createStreetTraffic() {
   // 경찰 단속: 순찰 중인 경찰차가 가끔 같은 길 앞차를 길가에 세우고 뒤에 붙어 서서 경광등과 비상등을 켠다(30~40초). 빈도는 추정.
   const pulls = new Set();
   let pullT = 0;
+  // 고속도로(c0)에는 갓길이 없어 차로 한가운데 세우게 되므로 단속하지 않는다 (갓길 정차는 단순화로 뺌)
   function stops(tr, dt) {
     for (const q of pulls) {
       const { pc, car, e, n1, n2 } = q, done = () => { pulls.delete(q); pc._ps = car._ps = 0; pc.hl = car.hl = null; };
@@ -90,7 +91,7 @@ export function createStreetTraffic() {
     const P = G().st?.pos;
     if (!P || pulls.size || tr.wanted?.level > 0 || tr.wanted > 0) return;
     for (const pc of tr.agents) {
-      if (!pc.police || !pc.active || !pc.edge || pc.pursuit || pc.sr || pc.edge.ys || pc.motion[2] > 0 || hash(pc.slot, floor(clock)) > 0.04) continue;
+      if (!pc.police || !pc.active || !pc.edge || !pc.edge.c || pc.pursuit || pc.sr || pc.edge.ys || pc.motion[2] > 0 || hash(pc.slot, floor(clock)) > 0.04) continue;
       const e = pc.edge, pm = pc.motion;
       if ((pm[4] - P.x) ** 2 + (pm[6] - P.z) ** 2 > 160000 || e.L - pm[0] < 90) continue;
       const car = tr.agents.find(a => a !== pc && a.active && a.edge === e && !a.isBus && !a.emg && !a.police && !a.hl && !a._ps && a !== tr.riding?.agent && a.motion[2] <= 0 && a.motion[0] - pm[0] > 8 && a.motion[0] - pm[0] < 40);

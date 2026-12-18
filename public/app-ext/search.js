@@ -1,6 +1,6 @@
 // 검색 창(/ 키, 🔎) 본체: 번들 밖 모듈 (번들 줄이기 2026-12-18). src/search/index.js(번들 안, 작음)가 의존성을 넘겨 make 를 부른다
 export default function make(__lib) {
-const { getSh, fmt, ldJ, svJ, romanizeKo, parseExternalMapInput, rankSearchMatch, inKorea, QUICK_JUMPS, KOREA_QUICK_JUMPS } = __lib;
+const { getSh, fmt, ldJ, svJ, romanizeKo, parseExternalMapInput, rankSearchMatch, inKorea, QUICK_JUMPS, KOREA_QUICK_JUMPS, NORTH_JUMPS } = __lib;
 const _SR = getSh().ui.srch;
 const ltn = q => /[a-z]/i.test(q) && q.toLowerCase().replace(/[^a-z0-9]/g, '');
 function createSearchManager({ manifest, st, teleport, onToast, bridges, map, streamer }) {
@@ -10,9 +10,13 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
   const [rt, inp, ls, ce, nv, kk, t0] = SR.ids.split(',').map(s => doc.getElementById('sw-' + s)), wh = doc.getElementById('where'), ds = rt.dataset;
   let jp = null, ldI = 0, db = [], seen = new Set(), ex = 0, op = false, tab = 'a', tb = t0, ai = 0, vw = [], nt = 0, rid = 0, nom = [], ct = '';
   const dist = i => Math.hypot(i[3] - pos.x, i[4] - pos.z) / 1e3, esc = s => (s || '').replace(/</g, '&lt;');
-  const pushDb = row => { if (!seen.has(row[0])) { seen.add(row[0]); db.push(row); } }, add = (n, s, c, a, o) => pushDb([n, s, c, ...xz(a, o)]);
+  const pushDb = row => {
+    const key = row.join('|');
+    if (!seen.has(key)) { seen.add(key); db.push(row); }
+  };
+  const add = (n, s, c, a, o) => pushDb([n, s, c, ...xz(a, o)]);
   const stg = v => (v ? svJ(ds.k, v) : ldJ(ds.k, []));
-  const syncPool = () => { map.syncCommunity?.(); for (const p of map.pool) pushDb([p.n, p.s, p.c, p.x, p.z]); };
+  const syncPool = () => { map.syncCommunity?.(); for (const p of map.pool) pushDb(Object.assign([p.n, p.s, p.c, p.x, p.z], { en: ltn(p.en?.normalize('NFD') || '') || undefined })); };
 
   const init = () => {
     if (ex++) return; syncPool();
@@ -30,9 +34,21 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
     )));
   };
 
+  let pick = null;
+  // Explicit GPS travel and automated destination pickers have their own consent step.
+  const choose = i => {
+    if (pick || !map.preview) return go(i);
+    map.preview({ label: i[0], detail: i[1], x: i[3], z: i[4] }, () => set(0), () => go(i));
+  };
   const go = async (i, src, ns) => {
+    if (pick) {
+      const select = pick;
+      pick = null;
+      set(0);
+      select({ label: i[0], x: i[3], z: i[4] });
+      return { ok: true, label: i[0], source: src };
+    }
     set(0); const [a, o] = ll(i[3], i[4]);
-    ns || stg([[...i.slice(0, 5), '최근'], ...stg().filter(r => r[0] !== i[0])].slice(0, 6));
     // 역 중심 대신 광장에서 정면을 보게 한다. 원래 검색 좌표와 최근 기록, 외부 지도 링크는 보존한다.
     let [, , , x, z] = i;
     if ((!src || src === 'offline') && i[2] !== 'e' && i[2] !== 'o' && st.mode !== 'fly') {
@@ -43,30 +59,41 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
         : /^왕십리역?$/.test(i[0]) && Math.hypot(x - 5300, z - 560) < 80 ? [5242, 560, -1.69] : null;
       if (view) {
         [x, z, st.camYaw] = view;
-        st.camPitch = -.04; st.yaw = st.camYaw - Math.PI;
+        st.camPitch = view[3] ?? -.04; st.yaw = st.camYaw - Math.PI;
       }
     }
-    await teleport(x, z, i[0], a, o);
+    const ok = await teleport(x, z, i[0], a, o, { approach: (!src || src === 'offline') && i[2] !== 'e' && i[2] !== 'o' });
+    if (ok === false) return { ok:false, cancelled:true };
+    ns || stg([[...i.slice(0, 5), '최근'], ...stg().filter(r => r[0] !== i[0] || Math.hypot(r[3] - i[3], r[4] - i[4]) >= 5)].slice(0, 6));
     return { ok: true, lat: a, lon: o, label: i[0], source: src };
   };
   // 영어로 찾기 ("Gyeongbokgung", "Busan", "Haeundae"): 로마자 표기(즉시)와 en.json 번역(불러온 뒤)을 함께 비교한다
   const I = () => globalThis.window?.__i18n || void (doc?.head && doc.baseURI && (ldI ||= doc.head.appendChild(Object.assign(doc.createElement('script'), { src: new URL('i18n/i18n.js', doc.baseURI).href, onload: () => op && draw() }))));
-  const enOf = i => { const f = I()?.en; return f ? (i.en ??= ltn(f(i[0]) || '') || '') : ''; };
+  const enOf = i => i.en ?? (I()?.en ? i.en = ltn(I().en(i[0]) || '') || '' : '');
   const rmAll = i => (i.rma ??= ltn(romanizeKo((i[0] || '') + ' ' + (i[1] || ''))) || '');
   const find = (q, c = tab) => {
-    init(); const ql = ltn(q), en = ql && I()?.en;
-    return db
-      .filter(i => (c === 'a' || i[2] === c) && (map.mk(i[0] + ' ' + i[1], q) || ql && (rmAll(i).includes(ql) || en && enOf(i).includes(ql))))
-      .sort((x, y) => rankSearchMatch(x, q, dist(x), en ? enOf(x) : '') - rankSearchMatch(y, q, dist(y), en ? enOf(y) : ''))
-      .slice(0, 14);
+    init(); const ql = ltn(q);
+    const matches = db
+      .filter(i => (c === 'a' || i[2] === c) && (map.mk(i[0] + ' ' + i[1], q) || ql && (rmAll(i).includes(ql) || enOf(i).includes(ql))))
+      .sort((x, y) => rankSearchMatch(x, q, dist(x), ql ? enOf(x) : '') - rankSearchMatch(y, q, dist(y), ql ? enOf(y) : ''));
+    const results = [];
+    for (const i of matches) {
+      // 자료마다 띄어쓰기만 다른 가까운 장소는 한 번만 보여 준다.
+      const name = i[0].replace(/\s+/g, '');
+      if (results.some(r => r[0].replace(/\s+/g, '') === name && Math.hypot(i[3] - r[3], i[4] - r[4]) < 400)) continue;
+      results.push(i);
+      if (results.length === 14) break;
+    }
+    return results;
   };
   const draw = (q = inp.value.trim()) => {
     const e = parseExternalMapInput(q);
+    const recent = !q && tab === 'a' ? stg() : [];
     vw = e ? (e.ok ? [[e.label, fx(e.lat, e.lon), 'e', ...xz(e.lat, e.lon), e.source]] : [])
-      : [...(!q && tab === 'a' ? stg() : []), ...find(q, tab), ...(q[1] ? nom : [])];
+      : [...recent, ...find(q, tab).filter(i => !recent.some(r => r[0] === i[0] && Math.hypot(r[3] - i[3], r[4] - i[4]) < 5)), ...(q[1] ? nom : [])];
     if (ai >= vw.length) ai = 0;
     const nav = (a, k, h, cls = '') => `<nav${cls}><b>${h}</b>${a.map((j, i) => `<button data-${k}=${i}>${j[0]}</button>`).join('')}</nav>`; // 머리글은 글자로 (CSS content는 영어로 바뀌지 않음)
-    ls.innerHTML = (q ? '' : '<button data-g=1>내 위치로 가기</button>' + nav(QUICK_JUMPS, 'q', '✨ 서울 명소') + nav(KOREA_QUICK_JUMPS, 'k', '🌏 수도권,전국', ' class=kr'))
+    ls.innerHTML = (q ? '' : '<button data-g=1>내 위치로 가기</button>' + nav(QUICK_JUMPS, 'q', '✨ 서울 명소') + nav(KOREA_QUICK_JUMPS, 'k', '🌏 수도권,전국', ' class=kr') + nav(NORTH_JUMPS, 'n', '북한', ' class=kr'))
       + (e && !e.ok ? `<div><b>${ds.oob}</b></div>`
         : vw.map((i, k) => fmt(SR.row, { a: k === ai ? ' class=a' : '', c: i[2], i: k, n: esc(i[0]), s: esc(i[1]), t: i[5] || '', d: dist(i).toFixed(1) })).join('') || (q ? '<p>검색 결과가 없어요. 네이버,카카오,구글 지도 URL이나 좌표를 붙여넣어 보세요</p>' : ''));
     return e;
@@ -74,27 +101,31 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
   const upd = () => {
     ai = 0; nom = []; clearTimeout(nt);
     const q = inp.value.trim(), id = ++rid;
+    map.destinations?.(q);
     !draw(q) && q[1] && (q[0] < 'ㄱ' || q[0] > 'ㅎ') && (nt = setTimeout(() => fj(ds.nom + encodeURIComponent(q)).then(d => d && id === rid && (
-      nom = d.filter(x => inKorea(+x.lat, +x.lon)).map(x => [...x.display_name.split(',').slice(0, 2), 'o', ...xz(+x.lat, +x.lon), 'OSM']),
+      nom = d.filter(x => inKorea(+x.lat, +x.lon)).map(x => [x.display_name.split(',')[0], x.display_name.split(',')[1] || '', 'o', ...xz(+x.lat, +x.lon), 'OSM']),
       op && draw()
     )), 320));
   };
-  const set = (on, q) => {
-    op = !!on; rt.className = op ? 'open' : ''; if (!op) return;
+  const set = (on, q, select) => {
+    pick?.(null);
+    pick = select;
+    op = !!on; rt.className = op ? (pick ? 'open picking' : 'open') : ''; if (!op) return;
     init(); doc.exitPointerLock();
     const [a, o] = ll(pos.x, pos.z), w = wh.textContent;
-    ce.innerHTML = `${ct = `${w} (${fx(a, o)})`}<button data-q=c>📋 링크 복사</button>`;
-    [nv.href, kk.href] = map.ext(a, o, w); q && (inp.value = q); upd(); inp.focus();
+    ce.innerHTML = `${esc(ct = `${w} (${fx(a, o)})`)}<button data-q=c>📋 링크 복사</button>`;
+    [nv.href, kk.href] = map.ext(a, o, w); if (q != null) inp.value = q; upd(); inp.focus();
   };
   const teleportByInput = async txt => {
+    if (!txt?.trim()) return { ok: false };
     if (streamer?.enableKorea && !streamer.korea) { map.extendKorea?.(await streamer.enableKorea()); syncPool(); }
-    init(); await jp;
+    init(); await Promise.all([jp, map.destinations?.(txt)]);
     const e = parseExternalMapInput(txt), i = e ? e.ok && [e.label, e.source, 'a', ...xz(e.lat, e.lon)] : find(txt, 'a')[0];
     return i ? go(i, e?.source || 'offline') : (e && onToast(ds.oob), e || { ok: false });
   };
   // 📍 내 위치로 가기: 기기 GPS 한 번 (정밀도 낮게, 10초). 좌표는 이 기기 안에서 순간이동에만 쓰고 보내거나 기록하거나 최근 목록에 남기지 않는다
   const gps = () => {
-    const G = navigator.geolocation, T = onToast, M = ['내 위치를 찾는 중이에요', '내 위치가 대한민국 밖이라 갈 수 없어요', '위치 권한이 꺼져 있어요. 브라우저 설정에서 허용하면 내 위치로 갈 수 있어요', '내 위치를 찾지 못했어요. 잠시 뒤 다시 해 보세요', '내 위치를 찾는 데 시간이 너무 걸렸어요. 다시 해 보세요', '내 위치로 가기'];
+    const G = navigator.geolocation, T = onToast, M = ['내 위치를 찾는 중이에요', '내 위치가 한반도 권역 밖이라 갈 수 없어요', '위치 권한이 꺼져 있어요. 브라우저 설정에서 허용하면 내 위치로 갈 수 있어요', '내 위치를 찾지 못했어요. 잠시 뒤 다시 해 보세요', '내 위치를 찾는 데 시간이 너무 걸렸어요. 다시 해 보세요', '내 위치로 가기'];
     // 폰에서는 창이 열린 동안 알림이 뒤로 밀리므로 단추 글자로도 바로 알린다 (4초 뒤 되돌림)
     const say = (k, er) => { const b = ls.querySelector?.('[data-g]'); if (b) { b.textContent = M[k]; b.className = er ? 'er' : ''; if (er) setTimeout(() => b.isConnected && (b.textContent = M[5], b.className = ''), 4e3); } if (er) T(M[k], true); };
     if (!G) return say(3, 1);
@@ -107,11 +138,11 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
     }, e => say(e?.code === 1 ? 2 : e?.code === 3 ? 4 : 3, 1), { enableHighAccuracy: false, timeout: 1e4, maximumAge: 6e4 });
   };
   rt.onclick = e => {
-    const b = e.target.closest('button'), d = b?.dataset, q = d?.k ? KOREA_QUICK_JUMPS[d.k] : d?.q && QUICK_JUMPS[d.q];
+    const b = e.target.closest('button'), d = b?.dataset, q = d?.n ? NORTH_JUMPS[d.n] : d?.k ? KOREA_QUICK_JUMPS[d.k] : d?.q && QUICK_JUMPS[d.q];
     if (d?.t) tab = d.t, ai = 0, tb.className = '', (tb = b).className = 'on', draw(), inp.focus();
-    else if (d?.i) go(vw[d.i]);
+    else if (d?.i) choose(vw[d.i]);
     else if (d?.g) gps();
-    else if (q) go([q[0], '', 'l', ...xz(q[1], q[2])]);
+    else if (q) choose([q[0], '', 'l', ...xz(q[1], q[2])]);
     else if (d?.q) {
       const t = `${ct} ${nv.href}`, v = inp.value, fb = () => { inp.value = t; inp.select(); doc.execCommand('copy'); inp.value = v; };
       navigator.clipboard?.writeText(t).catch(fb) || fb();
@@ -120,10 +151,24 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
   };
   inp.oninput = upd;
   inp.onkeydown = e => {
+    if (e.isComposing || e.keyCode === 229) return;
     const k = e.key, n = vw.length, d = (k === 'ArrowDown') - (k === 'ArrowUp');
-    if (d || k === 'Enter') e.preventDefault(), d ? n && (ai = (ai + d + n) % n, draw()) : vw[ai] ? go(vw[ai]) : teleportByInput(inp.value);
+    if (d || k === 'Enter') e.preventDefault();
+    if (d && n) {
+      ai = (ai + d + n) % n; draw();
+      ls.querySelector?.('[data-i].a')?.scrollIntoView({ block: 'nearest' });
+    } else if (k === 'Enter' && inp.value.trim() && vw[ai]) choose(vw[ai]);
   };
-  return { get open() { return op; }, openModal: q => set(1, q), close: () => set(0), teleportByInput };
+  const suggest = async q => {
+    if (!q.trim()) return [];
+    init(); await jp;
+    const e = parseExternalMapInput(q);
+    return e ? (e.ok ? [[e.label, fx(e.lat, e.lon), 'e', ...xz(e.lat, e.lon)]] : []) : find(q, 'a');
+  };
+  return { suggest, visit: go, get open() { return op; }, openModal: (q, select) => {
+    if (q != null) { tab = 'a'; tb.className = ''; (tb = t0).className = 'on'; }
+    set(1, q, select);
+  }, close: () => set(0), teleportByInput };
 }
 return { createSearchManager };
 }

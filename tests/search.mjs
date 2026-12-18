@@ -1,5 +1,6 @@
 // Unit tests for Spotlight '/' UX polish: Quick-Jump Showcase Chips, 1-Click Naver Map Copy Link & Modal Interactions
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 
 registerHooks({
@@ -102,10 +103,10 @@ const {
   const origFetch = globalThis.fetch;
 
   const store = {};
-  globalThis.localStorage = new Proxy(store, {
-    get: (t, k) => t[k],
-    set: (t, k, v) => ((t[k] = String(v)), true),
-  });
+  globalThis.localStorage = {
+    getItem: k => store[k] ?? null,
+    setItem: (k, v) => { store[k] = String(v); },
+  };
   globalThis.fetch = async () => ({ json: async () => [] });
   globalThis.document = {
     body: makeEl('body'),
@@ -121,18 +122,25 @@ const {
   });
 
   try {
-    globalThis.__jumpSpots = [['강변테크노마트', 10357, 3486, -1.107]];
-    const manifest = { origin: { lat: 37.5665, lon: 126.9780, kx: 88255, kz: 110950 }, zones: [] };
+    const data = path => JSON.parse(readFileSync(new URL('../public/' + path, import.meta.url), 'utf8'));
+    const { lat, lon, kx, kz } = data('chunks/manifest.json').origin;
+    const en = data('i18n/en.json');
+    const walks = data('data/world-static.json').jumpSpots
+      .filter(([name]) => /해변 산책로$| 보행 거리$/.test(name))
+      .map(([name, , lo, la, yaw]) => [name, (lo - lon) * kx, (lat - la) * kz, yaw]);
+    globalThis.__jumpSpots = [['강변테크노마트', 10357, 3486, -1.107], ...walks];
+    const manifest = { origin: { lat, lon, kx, kz }, zones: [] };
     const st = { pos: { x: 0, z: 0 } };
     const teleports = [];
     const toasts = [];
+    const map = {};
     const mgr = createSearchManager({
       manifest,
       st,
       teleport: async (x, z, label, lat, lon) => { teleports.push({ x, z, label, lat, lon }); st.pos.x = x; st.pos.z = z; },
       onToast: msg => toasts.push(msg),
       bridges: [],
-      map: {
+      map: Object.assign(map, {
         pool: [
           { n: '서울역', s: '', c: 'l', x: -584, z: 1178 },
           { n: '왕십리역', s: '', c: 's', x: 5268, z: 555 },
@@ -141,7 +149,7 @@ const {
         ],
         ext: (a, o, n) => [buildNaverMapUrl(a, o), buildKakaoMapUrl(a, o, n)],
         mk: matchKorean,
-      },
+      }),
     });
 
     // Open modal with empty input -> quick-jump <nav> inside #sw-list & copy button inside #sw-cur
@@ -222,7 +230,7 @@ const {
     assert.equal(mgr.open, false, 'GPS teleport closes the search window');
     assert.equal(JSON.stringify(store), s0, 'GPS position is not saved to the recent list');
     assert.ok(gOpt && gOpt.enableHighAccuracy === false && gOpt.timeout === 1e4, 'low accuracy, 10 s timeout');
-    for (const [f, msg] of [[ok => ok({ coords: { latitude: 35.6812, longitude: 139.7671 } }), '내 위치가 대한민국 밖이라 갈 수 없어요'], [(ok, er) => er({ code: 1 }), '위치 권한이 꺼져 있어요. 브라우저 설정에서 허용하면 내 위치로 갈 수 있어요'], [(ok, er) => er({ code: 3 }), '내 위치를 찾는 데 시간이 너무 걸렸어요. 다시 해 보세요'], [(ok, er) => er({ code: 2 }), '내 위치를 찾지 못했어요. 잠시 뒤 다시 해 보세요']]) {
+    for (const [f, msg] of [[ok => ok({ coords: { latitude: 35.6812, longitude: 139.7671 } }), '내 위치가 한반도 권역 밖이라 갈 수 없어요'], [(ok, er) => er({ code: 1 }), '위치 권한이 꺼져 있어요. 브라우저 설정에서 허용하면 내 위치로 갈 수 있어요'], [(ok, er) => er({ code: 3 }), '내 위치를 찾는 데 시간이 너무 걸렸어요. 다시 해 보세요'], [(ok, er) => er({ code: 2 }), '내 위치를 찾지 못했어요. 잠시 뒤 다시 해 보세요']]) {
       mgr.openModal(); geo(f); rt.onclick({ target: gBtn }); await tick();
       assert.equal(teleports.length, n0 + 1, 'no teleport on GPS failure'); assert.equal(toasts.at(-1), msg); assert.equal(mgr.open, true, 'window stays open on failure');
     }
@@ -230,6 +238,20 @@ const {
       await mgr.teleportByInput(name);
       assert.deepEqual([st.pos.x, st.pos.z], [x, z]);
       assert.equal(Math.sign(Math.sin(st.camYaw)), facing);
+    }
+    // Real walking destinations use the same pins for search, daily goals and random trips.
+    for (const [term, min] of [['해변산책로', 7], ['보행거리', 6]]) {
+      mgr.openModal(term);
+      const group = walks.filter(([name]) => name.replaceAll(' ', '').endsWith(term));
+      assert.ok(group.length >= min, term);
+      for (const [name, x, z, yaw] of group) {
+        assert.ok(ls.innerHTML.includes(name), name);
+        assert.ok(en[name] && !/[가-힣]/.test(en[name]), name);
+        assert.ok([x, z, yaw].every(Number.isFinite), name);
+        const result = await mgr.teleportByInput(name.replaceAll(' ', ''));
+        assert.equal(result.label, name);
+        assert.deepEqual([st.pos.x, st.pos.z, st.camYaw], [x, z, yaw], name);
+      }
     }
     await mgr.teleportByInput('강변테크노마트');
     assert.deepEqual([st.pos.x, st.pos.z, st.camYaw], [10357, 3486, -1.107]);
@@ -239,6 +261,34 @@ const {
     assert.equal(st.camYaw, 1);
     await mgr.teleportByInput('서울역');
     assert.deepEqual([st.pos.x, st.pos.z], [-584, 1178]);
+    // Live UI injects the preview. Only an explicit travel action may move the player.
+    const enter = (ime = false) => inp.onkeydown({ key: 'Enter', isComposing: ime, preventDefault() {} });
+    const before = teleports.length, history = JSON.stringify(store);
+    let preview, picked;
+    map.preview = (place, leave, visit) => { preview = { place, leave, visit }; };
+    mgr.openModal('  '); enter();
+    assert.equal((await mgr.teleportByInput('  ')).ok, false);
+    assert.equal(preview, undefined);
+    assert.equal(mgr.open, true);
+    inp.value = '광화문'; inp.oninput(); enter(true);
+    assert.equal(preview, undefined);
+    enter();
+    assert.equal(preview.place.label, (await mgr.suggest('광화문'))[0][0]);
+    assert.equal(mgr.open, true);
+    preview.leave();
+    assert.equal(teleports.length, before);
+    assert.equal(JSON.stringify(store), history);
+    mgr.openModal('서울역', dest => { picked = dest; }); enter();
+    assert.equal(picked.label, '서울역');
+    assert.equal(teleports.length, before);
+    mgr.openModal('강남역'); enter();
+    assert.equal(teleports.length, before);
+    preview.leave(); await preview.visit();
+    assert.equal(teleports.length, before + 1);
+    assert.equal(teleports.at(-1).label, '강남역');
+    assert.equal(JSON.parse(store.sw_test_recent)[0][0], '강남역');
+    console.log('[PASS] Empty input, Korean composition, preview, picker, travel and recents');
+
     console.log('[PASS] Go to my location: inside Korea teleports without saving, outside/denied/timeout/unavailable toast');
   } finally {
     delete globalThis.__jumpSpots;

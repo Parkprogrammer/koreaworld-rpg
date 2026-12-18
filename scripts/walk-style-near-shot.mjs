@@ -37,6 +37,7 @@ try {
   });
 
   await page.goto('http://localhost/');
+  await page.evaluate(([s, g]) => { globalThis.STILL = s; globalThis.GEST = g; }, [!!process.env.WS_STILL, process.env.WS_GEST || ""]);
   await page.evaluate(async ([styles, time]) => {
     const T = await import('three'), { GLTFLoader } = await import('/three/examples/jsm/loaders/GLTFLoader.js');
     const data = async name => (await fetch('data/' + name + '.json')).json();
@@ -72,9 +73,9 @@ try {
       scene.add(d.obj);
       d.obj.position.x = (i - (styles.length - 1) / 2) * .9;
       d.obj.rotation.y = .75;
-      people.push({ d, a: { yaw: .75, hdY: 0, gaitMode: 1, pq: .3, gesture: 'none', ws: s, p: 0, hs0: i, x: d.obj.position.x, z: 0, _gy: 0 } });
+      people.push({ d, a: { yaw: .75, hdY: 0, gaitMode: STILL ? 0 : 1, pq: .3, gesture: globalThis.GEST === 'wet' ? 'none' : globalThis.GEST || 'none', wet: globalThis.GEST === 'wet', talkT: globalThis.GEST === 'talk' ? 99 : 0, say: globalThis.GEST === 'talk' ? '네' : '', b5: [0, 0, 1, 0, 0], ws: s, p: 0, hs0: i, x: d.obj.position.x, z: 0, _gy: 0 } });
     }
-    for (let f = 1; f <= Math.round(time * 60); f++) for (const [i, { d, a }] of people.entries()) { a.p = (a.p + 1.35 / 60 / 1.34 / 2) % 1; d.step(1 / 60, 1.35, undefined, a); }
+    for (let f = 1; f <= Math.round(time * 60); f++) for (const [i, { d, a }] of people.entries()) { a.p = STILL ? a.p : (a.p + 1.35 / 60 / 1.34 / 2) % 1; d.step(1 / 60, STILL ? 0 : 1.35, undefined, a); }
     const report = people.map(({ d, a }) => {
       let ph = null; d.obj.traverseVisible(o => { if (o.name === 'handheld-phone') ph = o; });
       const head = d.obj.getObjectByName('Head'), v = new T.Vector3(), h = new T.Vector3();

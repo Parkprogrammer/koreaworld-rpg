@@ -1,0 +1,144 @@
+// Parametric facades. Coordinates in metres, +X east, +Y up, +Z south.
+// All local vertices are baked before shipping. One position, colour and UV stream per site.
+import { deflateRawSync } from 'node:zlib';
+export const { sin, cos, PI, sqrt, hypot, min, max, abs, round } = Math;
+export const DEG = PI/180, TAU = PI*2;
+export const TEX = { paint: 0, glass: 1, office: 2, stone: 3, tile: 4, paving: 5, panel: 6, tower: 7,
+  station: 8, clock: 9, flame: 10, ivy: 10, arch: 11, dorm: 12, screen: 13, ryomyong: 14, rim: 15, billboard: 16 };
+export const pt = (x, y, z) => [x, y, z];
+export const add = (p,q) => p.map((v,i) => v+q[i]);
+export const diff = (p,q) => p.map((v,i) => v-q[i]);
+export const scale = (a,k) => a.map(v => v*k);
+export const mix = (a,b,t) => add(a,scale(diff(b,a),t));
+const unit = a => scale(a,1/(hypot(...a) || 1));
+const cross = ([x,y,z],[a,b,c]) => [y*c-z*b,z*a-x*c,x*b-y*a];
+export const turn = (x,z,angle) => [x*cos(angle)-z*sin(angle),x*sin(angle)+z*cos(angle)];
+export function tint(color, mult) {
+  const c = n => max(0,min(255,round(((color>>n)&255)*mult)));
+  return c(16)<<16 | c(8)<<8 | c(0);
+}
+const full = [[0,0],[1,0],[1,1],[0,1]];
+
+export class Model {
+  constructor(site, near) {
+    this.site = site;
+    this.near = near;
+    this.angle = 0;
+    this.org = [0,0];
+    this.data = [];
+    this.obstacles = [];
+    this.treads = [];
+  }
+  frame(x,z,angle,fn) {
+    const oa = this.angle, oo = this.org;
+    this.org = add(oo,turn(x,z,oa));
+    this.angle = oa+angle;
+    fn();
+    this.angle = oa;
+    this.org = oo;
+  }
+  vertex(p, color, texture, uv) {
+    const [x,z] = add(this.org, turn(p[0],p[2],this.angle));
+    // The capital's lamps need only the last 32 rows of their cell. The
+    // regional artwork in this same slot (ivy) still uses the whole square.
+    const cell=texture===TEX.billboard ? TEX.flame : texture;
+    const h=texture===TEX.flame && !this.site.city ? uv[1]*.108 : uv[1];
+    const u = (cell%4 + .009 + .982*uv[0])/4;
+    const v = 1 - (floor4(cell) + .009 + .982*(1-h))/4;
+    this.data.push(x,p[1],z,color, u, v);
+  }
+  tri(a,b,c,color,texture=0,uv=full) {
+    this.vertex(a,color,texture,uv[0]);
+    this.vertex(b,color,texture,uv[1]);
+    this.vertex(c,color,texture,uv[2]);
+  }
+  face(a,b,c,d,color,texture=0,uv=full) {
+    this.tri(a,b,d,color,texture,[uv[0],uv[1],uv[3]]);
+    this.tri(b,c,d,color,texture,[uv[1],uv[2],uv[3]]);
+  }
+  // UV patches contain exactly one repeat per requested bay and per floor.
+  wall(a,b,d,c,color,texture=0,cols=1,rows=1,repeat=8) {
+    if (!texture) return this.face(a,b,c,d,color);
+    const n = max(1,round(cols)), m = max(1,round(rows));
+    for (let i=0;i<n;i+=repeat) for (let j=0;j<m;j+=repeat) {
+      const u=min(repeat,n-i), v=min(repeat,m-j);
+      const p = (x,y) => mix(mix(a,b,x/n),mix(d,c,x/n),y/m);
+      this.face(p(i,j),p(i+u,j),p(i+u,j+v),p(i,j+v),color,texture,
+        [[0,0],[u/repeat,0],[u/repeat,v/repeat],[0,v/repeat]]);
+    }
+  }
+  // All collision rings are in the same local frame as the rendered mesh.
+  block(pts, top, low) {
+    if (this.near) this.obstacles.push([top,low ?? null,...pts.flatMap(([x,z])=>add(this.org,turn(x,z,this.angle)).map(v=>round(v*100)/100))]);
+  }
+  rect(x,z,w,d,top,low) {
+    this.block([[x-w/2,z-d/2],[x+w/2,z-d/2],[x+w/2,z+d/2],[x-w/2,z+d/2]],top,low);
+  }
+  tread(x,z,w,d,top) {
+    if(this.near)this.treads.push(this.obstacles.length);
+    this.rect(x,z,w,d,top);
+  }
+  box(x,z,w,d,y,t,color,texture=0,bay=3.5,floor=3.4,top=color) {
+    const a=x-w/2,b=x+w/2,c=z-d/2,e=z+d/2;
+    const p=[[a,y,e],[b,y,e],[b,y,c],[a,y,c]], q=p.map(([u,_,v])=>[u,t,v]);
+    for (let i=0;i<4;i++) {
+      const j=(i+1)%4;
+      this.wall(p[i],p[j],q[i],q[j],color,texture,(i%2?d:w)/bay,(t-y)/floor);
+    }
+    this.face(...q,top);
+    if (y>0) this.face(...p.reverse(),tint(color,.68));
+  }
+  ring(x,z,rx,rz,y,r2,d2,t,color,n=24,roof=color,angle=0,texture=0,rows=1) {
+    const v=(k,rx,rz,h)=>[x+rx*cos(angle+k*TAU/n),h,z+rz*sin(angle+k*TAU/n)];
+    for(let i=0;i<n;i++){
+      const a=v(i,rx,rz,y), b=v(i+1,rx,rz,y), c=v(i+1,r2,d2,t), d=v(i,r2,d2,t);
+      this.wall(b,a,c,d,color,texture,1,rows);
+      if (roof!=null && r2 && d2) this.tri([x,t,z],c,d,roof);
+      if (roof!=null && y>0) this.tri([x,y,z],a,b,tint(color,.71));
+    }
+  }
+  disc(x,z,r,y,t,color,n=20) { this.ring(x,z,r,r,y,r,r,t,color,n); }
+  beam(a,b,width,color,sides=4) {
+    const axis=unit(diff(b,a)), r=unit(cross(axis,abs(axis[1])>.96?[1,0,0]:[0,1,0])), s=cross(axis,r);
+    const off=i=>scale(add(scale(r,cos((i+.5)*TAU/sides)),scale(s,sin((i+.5)*TAU/sides))),width*.5/cos(PI/sides));
+    for(let i=0;i<sides;i++){
+      const u=off(i),v=off(i+1);
+      this.face(add(a,u),add(a,v),add(b,v),add(b,u),color);
+    }
+  }
+  finish() {
+    const b=Buffer.alloc(this.data.length/6*13);
+    for(let i=0,k=0;i<this.data.length;i+=6,k+=13){
+      const [x,y,z,color,u,v]=this.data.slice(i,i+6);
+      if (![x,y,z,color,u,v].every(Number.isFinite)) throw Error('Non-finite coordinate '+this.site.key);
+      b.writeInt16LE(round(x*50),k); b.writeInt16LE(round(y*50),k+2); b.writeInt16LE(round(z*50),k+4);
+      b[k+6]=color>>16; b[k+7]=color>>8; b[k+8]=color;
+      b.writeUInt16LE(round(u*65535),k+9); b.writeUInt16LE(round(v*65535),k+11);
+    }
+    return b;
+  }
+}
+function floor4(i) { return i>>2; }
+
+export function packModels(sites, recipes) {
+  const blocks=[], directory=[];
+  let offset=0;
+  for(const site of sites){
+    const entry={ key:site.key };
+    for(const near of [false,true]){
+      const m=new Model(site,near);
+      recipes[site.key](m);
+      const bytes=m.finish();
+      entry[near?'near':'far']=[offset,bytes.length/13];
+      if(near)entry.colliders=m.obstacles;
+      if(near && m.treads.length)entry.treads=m.treads;
+      offset+=bytes.length;
+      blocks.push(bytes);
+    }
+    directory.push(entry);
+  }
+  const header=Buffer.from(JSON.stringify(directory)), size=Buffer.alloc(4);
+  size.writeUInt32LE(header.length);
+  console.log(directory.map(r=>r.key+' '+r.near[1]/3+'/'+r.far[1]/3).join(', '));
+  return deflateRawSync(Buffer.concat([size,header,...blocks]),{level:9});
+}
