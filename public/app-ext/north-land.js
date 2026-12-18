@@ -186,6 +186,28 @@ export function front(z) {
   }
   return shore.at(-1)[0];
 }
+// OSM w979388166 and w304526013 in the same frame as the bank.
+// Half-width along each hull, from the stern to the bow. These stations
+// define both the rendered gunwale and the walkable water boundary.
+export const rim = [[-1,0],[-.97,.63],[-.83,1],[.75,1],[.93,.66],[1,0]];
+function mooring(x,z,angle,length,beam,deck) {
+  const a=angle*Math.PI/180;
+  return { x,z,a,c:Math.cos(a),s:Math.sin(a),length,beam,deck };
+}
+export const cruise=mooring(301.683,217.955,90.21,119.8,25.7,5);
+export const ferry=mooring(279.464,515.907,88.31,28.3,5.9,3.5);
+function onBoard(p,x,z) {
+  const u=x-p.x,v=z-p.z;
+  const a=(p.c*u+p.s*v)*2/p.length, b=Math.abs(p.c*v-p.s*u)*2/p.beam;
+  if(a < -1 || a > 1 || b > 1)return;
+  for(let i=1;i<rim.length;i++){
+    const [t,r]=rim[i];
+    if(a>t)continue;
+    const [s,q]=rim[i-1];
+    if(b<=q+(r-q)*(a-s)/(t-s))return p.deck;
+    return;
+  }
+}
 export function embankment(site) {
   const angle=site.angle*Math.PI/180, c=Math.cos(angle), s=Math.sin(angle);
   function grade(x,z,heights,cover,wet,k) {
@@ -210,8 +232,10 @@ export function embankment(site) {
     if (Math.abs(dx)>480 || Math.abs(dz)>645) return;
     const v=c*dz-s*dx;
     if (v < -346 || v > 535) return;
-    const d=front(v)-(c*dx+s*dz);
+    const u=c*dx+s*dz,d=front(v)-u;
     if (d>=0 && d<=20) return level;
+    if (u>=288 && u<=316 && v>157 && v<279) return onBoard(cruise,u,v);
+    if (u>=275 && u<=284 && v>501 && v<531) return onBoard(ferry,u,v);
   }
   return { grade,deck };
 }
