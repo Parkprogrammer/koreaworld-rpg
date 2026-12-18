@@ -247,7 +247,7 @@ globalThis.createImageBitmap=async blob=>{
   assert.ok(file.length < 24000);
   return { close(){closed++} };
 };
-let arenaPanels=0,palacePanels=0;
+let arenaPanels=0,palacePanels=0,stationPanels=0;
 const local = await loadNorth({ toXZ:xy, scene, land,
   loadScenery:()=>import('../../public/app-ext/pyongyang.js'),
   loadTransit:()=>import('../../public/app-ext/north-transit.js'),
@@ -257,6 +257,7 @@ const local = await loadNorth({ toXZ:xy, scene, land,
       const painted=paintHeritage(g,cell,lamps,art);
       if(name==='north-regional.js' && cell===15 && art && painted)arenaPanels++;
       if(name==='north-sights.js' && cell===15 && art && painted)palacePanels++;
+      if(name==='north-relics.js' && cell===9 && art && painted)stationPanels++;
       return painted;
     }};
   } });
@@ -381,12 +382,40 @@ for(const [u,v] of [[-59,-77],[-65,118]])for(const direction of [1,-1]){
     prev=h;
   }
 }
+// Walk down the three boarding stairs and back. Crossing the short side
+// gaps at either end must not drop a player into water or hit the rail.
+for(const [v,end,h] of [[185,290.24,5],[247,290.24,5],[510,276.83,3.5]]) {
+  for(const off of [-1.12,0,1.12]){
+    const start=front(v)-2;
+    let prev=7.2;
+    for(let i=0;i<=800;i++){
+      const u=start+(end-start)*(1-Math.abs(i-400)/400);
+      const [x,z]=world(sites.square,u,v+off);
+      const y=local.deck(x,z);
+      assert.ok(Math.abs(y-prev)<.21,'Boarding step '+[u,v,off,y,prev]);
+      assert(!walk.push({x,z},.35,prev+.5),'Boarding barrier '+[u,v,off,y]);
+      if(i===400)assert.equal(y,h);
+      prev=y;
+    }
+    assert.equal(prev,7.2);
+  }
+}
+for(const key of ['ship','launch']) {
+  const p=sites[key],{beam,length,deck}=key==='ship'?land.cruise:land.ferry;
+  for(const sign of [-1,1]){
+    for(const t of [-.95,-.5,0,.5,.95])
+      assert.equal(local.deck(...world(p,t*length/2,0)),deck);
+    assert.equal(local.deck(...world(p,0,sign*(beam/2-.08))),deck);
+    assert.equal(local.deck(...world(p,sign*length*.5,sign*beam*.16)),undefined);
+  }
+}
 assert.equal(requests.filter(p=>p==='north/station-art.webp').length,1);
 assert.equal(requests.filter(p=>p==='north/cities.bin').length,1);
 assert.equal(requests.filter(p=>p==='north/models.bin').length,1);
 assert.ok(boxes.length && boxes.every(p=>p.x0<p.x1 && p.z0<p.z1 && Number.isFinite(p.top)));
 const heritage=Object.values(sites).filter(s=>s.pack);
-assert.ok(heritage.length>=166);
+assert.ok(heritage.length>=184);
+assert.ok(heritage.filter(s=>s.finish==='relics').length>=18);
 assert.ok(heritage.filter(s=>s.finish==='grounds').length>=17);
 assert.ok(heritage.filter(s=>s.finish==='outings').length>=15);
 assert.ok(heritage.filter(s=>s.finish==='landscape').length>=20);
@@ -619,6 +648,24 @@ for(const p of heritage) {
     await checkStairs(p,nearby,0,37.5,19,2.04);
     await checkStairs(p,nearby,-3.7,-26.5,-17.1,2.04);
   }
+  if(p.key==='chongjinStation') {
+    const clock=scene.getObjectByName('Chongjin clock');
+    assert.equal(clock.count,2);
+    for(const hr of [12,15.25,18.5,21.75]) {
+      displayHour=hr;
+      local.update({x,z},new Map(),collider);
+      const hands=clock.instanceMatrix.array;
+      for(let k=0;k<2;k++){
+        const radius=k ? 1.23 : .85;
+        const angle=hr*2*Math.PI/(k?1:12);
+        const [u,v,d]=hands.slice(16*k+12,16*k+15);
+        assert.ok(Math.abs(u-Math.sin(angle)*radius/2)<.001);
+        assert.ok(Math.abs(v-10.81-Math.cos(angle)*radius/2)<.001);
+        assert.ok(Math.abs(d-(10.52+k*.055))<.001);
+      }
+    }
+    displayHour=12;
+  }
   if(p.key==='puhungMetro')await checkStairs(p,nearby,-.88,26,16.8,.8);
   if(p.key==='yonggwangMetro') {
     await checkStairs(p,nearby,.75,17,3.5,-2.82);
@@ -638,6 +685,19 @@ for(const p of heritage) {
   if(p.key==='kuchonPavilion') {
     await crossSite(p,nearby,[[-2.46,5.04,7.21],[0,5.04,7.21],[2.46,5.04,7.21]]);
     await crossSite(p,nearby,[[0,7,3.22],[0,5.04,3.22],[0,-4.76,7.21]]);
+  }
+  if(p.key==='anak1')await crossSite(p,nearby,[
+    [23.1,10.52,-.39],[19.61,10.52,-.38],[13.1,11.09,-.4],[6.72,9.67,-.35],[.17,7.68,-.28]
+  ]);
+  if(p.key==='anak2')await crossSite(p,nearby,[
+    [27.91,-12.91,.21],[24.56,-11.68,.36],[20.98,-8.56,.27],[17.36,-4.48,.14],[16.24,-.94,.03],[14.36,9.25,-.29]
+  ]);
+  if(p.key==='tokhwa'){
+    for(const dx of [-1.1,0,1.1])await crossSite(p,nearby,[
+      [52.473+dx,59.769,-4.71],[52.684+dx,56.315,-4.24],[53.646+dx,40.595,-2.24],
+      [53.757+dx,38.778,-2.15],[54.006+dx,34.696,-1.64],[55.105+dx,16.729,.63]
+    ]);
+    await crossSite(p,nearby,[[-66.74,-25.84,3.93],[-69.24,-29.59,4.25],[-71.126,-32.412,4.49]]);
   }
   if(p.key==='jinpa'){
     for(const x of [78.77,79.4,80.02])
@@ -748,7 +808,8 @@ for(const p of heritage) {
   }
 }
 assert.ok(palacePanels>=2,'Kumsusan day and night panels');
-assert.ok(promenades>=405);
+assert.ok(stationPanels>=2,'Jongju and Unjon station panels');
+assert.ok(promenades>=604);
 console.log(promenades,'anonymous paths and',footfalls,'footpath samples verified');
 console.log(heritage.length,'heritage entrances,',samples,'platform samples and',streams.size,'model files verified');
 local.update({x:0,z:0},new Map(),collider);

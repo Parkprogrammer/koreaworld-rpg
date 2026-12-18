@@ -194,25 +194,28 @@ const {
     for(const c of categories.slice(1)){
       await tour(c);
       listed+=count();
-      if(c==='1')for(const name of ['개성 남대문','정방루','구천각','만경대고향집','만노문','청류정','애련당','전금문','괘궁정','륙승정','의주읍성 남문'])
+      if(c==='1')for(const name of ['개성 남대문','정방루','구천각','만경대고향집','만노문','청류정','애련당','전금문','괘궁정','륙승정','의주읍성 남문','시중대','귀틀집','다라니석당','유점사 종각'])
         assert.ok(ls.innerHTML.includes(name),name);
       if(c==='2'){
-        for(const name of ['묘향산 보현사','령통사','장안사 터','묘길상','정백사원','봉수교회','장충성당','룡흥사','천주사','서운사','안국사','자혜사','안화사','박천 봉린산 심원사'])
+        for(const name of ['묘향산 보현사','령통사','장안사 터','묘길상','정백사원','봉수교회','장충성당','룡흥사','천주사','서운사','안국사','자혜사','안화사','박천 봉린산 심원사','수충사','화장사','강서사','안불사','양천사','패엽사','광조사지','삼불암','금장암','장연사','장수산 현암'])
           assert.ok(ls.innerHTML.includes(name),name);
       }
       if(c==='3'){
-        for (const name of ['공민왕릉','칠릉떼','명릉군','로암리 고인돌','수산리 벽화고분']) assert.ok(ls.innerHTML.includes(name));
+        for (const name of ['공민왕릉','칠릉떼','명릉군','로암리 고인돌','수산리 벽화고분','진파리','약수리','룡강대총','개성 제릉','안악 1호분','안악 2호분','덕화리 고분군']) assert.ok(ls.innerHTML.includes(name));
       }
-      if(c==='4')for(const name of ['삼선암','룡문대굴','울림폭포','중앙동물원','몽금포','수양산폭포','리명수폭포'])
+      if(c==='4')for(const name of ['삼선암','룡문대굴','울림폭포','중앙동물원','몽금포','수양산폭포','리명수폭포','내칠보','삼지연 호반'])
         assert.ok(ls.innerHTML.includes(name),name);
-      if(c==='5')for(const name of ['금수산태양궁전','우의탑','천리마동상','해방탑','판문각','평화박물관','청진 포항광장'])
+      if(c==='5')for(const name of ['금수산태양궁전','우의탑','천리마동상','해방탑','판문각','평화박물관','청진 포항광장','북관대첩비'])
         assert.ok(ls.innerHTML.includes(name),name);
       if(c==='6'){
         assert.ok(ls.innerHTML.includes('원산 옛 역사'));
-        assert.ok(ls.innerHTML.includes('두만강역'));
+        for(const name of ['두만강역','청진청년역','정주청년역','운전역'])
+          assert.ok(ls.innerHTML.includes(name),name);
         assert.ok(ls.innerHTML.includes('라선 비파도다리'));
         assert.ok(ls.innerHTML.includes('만포 압록강철교'));
       }
+      if(c==='7')for(const name of ['제1백화점','창광원','평양학생소년궁전','마전호텔','평양국제영화회관','청년중앙회관','만수대창작사'])
+        assert.ok(ls.innerHTML.includes(name),name);
     }
     assert.equal(listed,sites.length);
     assert.equal(teleports.length,0);
