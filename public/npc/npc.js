@@ -1874,7 +1874,7 @@ export function createNpcManager(
       ambP ||= import('./ambient-crowd.js').then(m => {
         if (disposed || !ambG) return;
         const ids = ambArs.map(a => a.id), kids = ids.map((id, k) => AMB_KID.test(id) ? k : -1).filter(k => k >= 0), youth = ids.map((id, k) => /youth/.test(id) ? k : -1).filter(k => k >= 0), work = ids.map((id, k) => /worker/.test(id) ? k : -1).filter(k => k >= 0), office = ids.map((id, k) => /office/.test(id) ? k : -1).filter(k => k >= 0), old = ids.map((id, k) => AMB_OLD.test(id) ? k : -1).filter(k => k >= 0);
-        amb = m.createAmbientCrowd({ THREE, scene, G: ambG, mat: cMat, max: 440, archs: ambArs.map(a => ({ id: a.id, h: a.heightM || 1.68 })), animName: NID[10], umb: pl?.umbKit?.(),
+        amb = m.createAmbientCrowd({ THREE, scene, G: ambG, mat: cMat, max: 600, archs: ambArs.map(a => ({ id: a.id, h: a.heightM || 1.68 })), animName: NID[10], umb: pl?.umbKit?.(),
           look: (id, sd, hM) => { const hs = .93 + (sd % 15) * .01; return { hs, ...lookFor(null, id, sd, hM * hs) }; },
           phase: (p, dist, id) => stepWalkPhase(p, dist, id, 1),
           // seniors and kids by the hour's group mix (citizen-density groupMixAt), else office, youth and workers
