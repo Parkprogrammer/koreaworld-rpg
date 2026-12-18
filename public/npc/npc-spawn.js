@@ -98,7 +98,7 @@ export async function run(G, bs, toast, onReady) {
   // 처음 한 번만 프롤로그 (docs/STORY.md): 당신은 바깥에서 온 신이고, 시민에게 깃들어야 세상을 만질 수 있다
   const god = window.__god, pro = god && !god.s.i;
   if (pro) { god.s.i = 1; god.sv(); }
-  el.innerHTML = (pro ? `<p class="g">시민의 하루를 살며 작은 소원을 이뤄 보세요. 왼쪽 위에서 일정을 확인하고, 직접 걷거나 ‘일정 따라가기’를 눌러 이동할 수 있어요.</p>` : '')
+  el.innerHTML = (pro ? `<p class="g">이 사람의 하루를 살며 소원 하나를 들어주세요. 곧 왼쪽 아래에 ⭐ 소원이 떠요. 걷거나 ‘일정 따라가기’로 움직여요.</p>` : '')
     + `<div class="k">오늘 당신이 깃든 사람</div><h3 id="koop-name" data-pn>${esc(n.displayName)}</h3>`
     + `<div class="s"><span>${n.age}세</span>, ${/^무직$|^$/.test(n.occupation || '') ? '<span>동네 주민</span>' : `<span>${esc(n.occupation)}</span>`}, <span data-pl>${esc(n.districtShort)}</span></div>`
     + (n.persona ? `<p class="p" translate="no">${esc(pers(n.persona))}</p>` : '')
