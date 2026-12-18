@@ -45,6 +45,34 @@ const rArea = r => { let s = 0; for (let i = 0, j = r.length - 2; i < r.length; 
 const lruS = (m, k, v, c) => (m.delete(k), m.set(k, v), lruCap(m, c), v);
 const ovl = (a, x0, z0, x1, z1, p = 0) => a.x1 >= x0 - p && a.x0 <= x1 + p && a.z1 >= z0 - p && a.z0 <= z1 + p;
 const LAKE_CLS = new Set(['lake', 'pond', 'reservoir', 'basin']);
+// Cells (x0 + i cell, z0 + j cell) of an n x n grid inside flat polygon P, the same cells as testing each with pointInPoly: per row the
+// edge crossings xc are the same floats pointInPoly compares against (x < xc), so the count of crossings past x, from the sorted row, has
+// the same parity. One pass over the outline per row instead of per cell (a big map land-use polygon took 107 ms on a fast laptop).
+// Rings (with inclusive boxes x0..z1 and flat pts) on one grid row z: hit(x) answers arr.some(o => inBox(o, x, z) && pointInPoly(x, z, o.pts))
+// for x rising along the row, from each ring's sorted crossings (same floats and parity as above)
+export function ringRow(arr, z) {
+  const R = [];
+  for (const o of arr) {
+    if (!(z >= o.z0 && z <= o.z1)) continue;
+    const P = o.pts, xs = [];
+    for (let i = 0, k = P.length - 2; i < P.length; k = i, i += 2) { const xi = P[i], zi = P[i + 1], xj = P[k], zj = P[k + 1]; if ((zi > z) !== (zj > z)) xs.push((xj - xi) * (z - zi) / (zj - zi) + xi); }
+    if (xs.length) R.push({ o, xs: xs.sort((u, v) => u - v), p: 0 });
+  }
+  return x => { let hit = false; for (const r of R) { const xs = r.xs; while (r.p < xs.length && xs[r.p] <= x) r.p++; if (!hit && (xs.length - r.p) & 1 && x >= r.o.x0 && x <= r.o.x1) hit = true; } return hit; };
+}
+export function scanInside(b, P, x0, z0, n, cell, fn) {
+  const xs = [];
+  for (let j = Math.max(0, Math.ceil((b.z0 - z0) / cell)), j1 = Math.min(n - 1, Math.floor((b.z1 - z0) / cell)); j <= j1; j++) {
+    const z = z0 + j * cell; xs.length = 0;
+    for (let i = 0, k = P.length - 2; i < P.length; k = i, i += 2) { const xi = P[i], zi = P[i + 1], xj = P[k], zj = P[k + 1]; if ((zi > z) !== (zj > z)) xs.push((xj - xi) * (z - zi) / (zj - zi) + xi); }
+    if (!xs.length) continue;
+    xs.sort((u, v) => u - v);
+    for (let i = Math.max(0, Math.ceil((b.x0 - x0) / cell)), i1 = Math.min(n - 1, Math.floor((b.x1 - x0) / cell)), p = 0; i <= i1; i++) {
+      const x = x0 + i * cell; while (p < xs.length && xs[p] <= x) p++;
+      if ((xs.length - p) & 1) fn(j * n + i, x, z);
+    }
+  }
+}
 // [BLDG-B] OSM ways closed to motor vehicles that the national road tiles carry as car roads (gpu-a shots-1214-k: the Odongdo causeway in
 // Yeosu drawn as a 4-lane road with a centre line). [OSM way id, name, lat, lon, ...] from OpenStreetMap (ODbL, Overpass 2026-12-12):
 // way 61958321 highway=service, motor_vehicle=no, motorcar=no, foot=yes, bicycle=yes, name 오동도로. The part of a tile road (class 1 to 4)
@@ -1045,10 +1073,15 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulO
     const nL = lakes.length, par = Array.from({ length: nL }, (_, i) => i);
     const find = i => (par[i] === i ? i : (par[i] = find(par[i])));
     const unite = (a, b) => { a = find(a); b = find(b); if (a !== b) par[b] = a; };
-    const sampleW = (w, ds, fb) => {
+    // async: a big lake (Bomun, Andong) tests every cell of its box against long outlines, so rows break every 8 ms like the rest (same samples, same order)
+    const sampleW = async (w, ds, fb) => {
       const gx0 = Mx(w.x0, x0), gx1 = Mn(w.x1, x1), gz0 = Mx(w.z0, z0), gz1 = Mn(w.z1, z1);
-      if (gx1 >= gx0 && gz1 >= gz0) {
-        scan(w, (q, wx, wz) => { if (hitP(w.o, wx, wz) && !hitP(w.h, wx, wz)) ds.push(heights[q]); });
+      if (gx1 >= gx0 && gz1 >= gz0 && ovl(w, x0, z0, x1, z1)) {
+        for (let j = Mx(0, Mc((w.z0 - z0) / cell)), j1 = Mn(n - 1, Mf((w.z1 - z0) / cell)); j <= j1; j++) {
+          await brk();
+          const wz = z0 + j * cell, hO = ringRow(w.o, wz), hH = ringRow(w.h, wz);
+          for (let i = Mx(0, Mc((w.x0 - x0) / cell)), i1 = Mn(n - 1, Mf((w.x1 - x0) / cell)); i <= i1; i++) { const wx = x0 + i * cell; if (hO(wx) & !hH(wx)) ds.push(heights[j * n + i]); }
+        }
       }
       for (const or of w.o) {
         const sx = (or.x1 - or.x0) / 8, sz = (or.z1 - or.z0) / 8;
@@ -1068,7 +1101,7 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulO
       }
     };
     const rawY = new Float32Array(nL);
-    for (let i = 0; i < nL; i++) { const ds = [], fb = []; sampleW(lakes[i], ds, fb); rawY[i] = computeLakeLevel(ds.length ? ds : fb); }
+    for (let i = 0; i < nL; i++) { await brk(); const ds = [], fb = []; await sampleW(lakes[i], ds, fb); rawY[i] = computeLakeLevel(ds.length ? ds : fb); }
     const polyNear = (a, b) => {
       for (const oa of a.o) for (const ob of b.o) {
         if (!ovl(oa, ob.x0, ob.z0, ob.x1, ob.z1, 10)) continue;
@@ -1087,6 +1120,7 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulO
       if (id) { if (idFirst.has(id)) unite(idFirst.get(id), i); else idFirst.set(id, i); }
     }
     for (let i = 0; i < nL; i++) for (let j = i + 1; j < nL; j++) {
+      if (j === i + 1) await brk();
       if (find(i) === find(j) || Ma(rawY[i] - rawY[j]) > 9.5) continue;
       if (ovl(lakes[i], lakes[j].x0, lakes[j].z0, lakes[j].x1, lakes[j].z1, 10) && (polyNear(lakes[i], lakes[j]) || polyNear(lakes[j], lakes[i]))) unite(i, j);
     }
@@ -1094,11 +1128,12 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulO
     for (let i = 0; i < nL; i++) { const r = find(i); (groups.get(r) || groups.set(r, []).get(r)).push(lakes[i]); }
     const lakeLvl = new Map();
     for (const ws of groups.values()) {
+      await brk();
       let ly;
       for (const w of ws) if (w.id && lakeYC.has(w.id)) { ly = lruG(lakeYC, w.id); break; }
       if (ly === undefined) {
         const ds = [], fb = [];
-        for (const w of ws) sampleW(w, ds, fb);
+        for (const w of ws) await sampleW(w, ds, fb);
         ly = computeLakeLevel(ds.length ? ds : fb);
       }
       for (const w of ws) { lakeLvl.set(w, ly); if (w.id) lruS(lakeYC, w.id, ly, 512); }
@@ -1113,11 +1148,12 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulO
     if (!mvts.length) sgApply(); // no map tiles (offline, blocked): satellite ground still applies
     for (const m of mvts) {
       await brk();
-      for (const z of m.z) { const cv = ZK_COV[z.zk] || 0; if (z.zk === 11) { /* residential land use keeps WorldCover gardens, fields and woods */ scan(z, (q, wx, wz) => { if (cover[q] !== 3 && !hasL[q] && pip(wx, wz, z.pts)) cover[q] = cv; }); continue; } scan(z, (q, wx, wz) => { if (cover[q] !== 3 && pip(wx, wz, z.pts)) cover[q] = cv; }); }
+      for (const z of m.z) { await brk(); const cv = ZK_COV[z.zk] || 0; if (!ovl(z, x0, z0, x1, z1)) continue; if (z.zk === 11) { /* residential land use keeps WorldCover gardens, fields and woods */ scanInside(z, z.pts, x0, z0, n, cell, q => { if (cover[q] !== 3 && !hasL[q]) cover[q] = cv; }); continue; } scanInside(z, z.pts, x0, z0, n, cell, q => { if (cover[q] !== 3) cover[q] = cv; }); }
       // Satellite ground classes win over the map's school, pitch, parking and plaza zones; built-up green only greens plain urban ground
       sgApply();
       for (const b of m.b) stamp(b.cx, b.cz, 1, 0, 1);
       for (const w of m.w) {
+        await brk();
         const ly = lakeLvl.get(w);
         if (ly !== undefined) {
           const inL = (px, pz) => hitP(w.o, px, pz) && !hitP(w.h, px, pz);
@@ -1139,15 +1175,20 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulO
             }
           });
         } else {
-          scan(w, (q, wx, wz) => {
-            if (!hitP(w.o, wx, wz) || hitP(w.h, wx, wz)) return;
-            cover[q] = 3;
-            if (!w.sea) inlandW[q] = 1;
-            else if (heights[q] >= 6) seaDem[q] = 1;
-            // the sea lies at 0 m: a coarse DEM over narrow harbour channels and lagoon mouths reads the banks, bridges and quays
-            // (Sokcho Cheongcho mouth 6 to 14 m, shots-1214-p/r) and held the water as a raised slab hiding the shore beyond
-            heights[q] = w.sea || heights[q] < 6 ? 0 : heights[q] - 1.1;
-          });
+          if (ovl(w, x0, z0, x1, z1)) for (let j = Mx(0, Mc((w.z0 - z0) / cell)), j1 = Mn(n - 1, Mf((w.z1 - z0) / cell)); j <= j1; j++) {
+            // rows of the same cells as scan(w) with hitP, from each ring's row crossings (ringRow): sea and river outlines are long
+            const wz = z0 + j * cell, hO = ringRow(w.o, wz), hH = ringRow(w.h, wz);
+            for (let i = Mx(0, Mc((w.x0 - x0) / cell)), i1 = Mn(n - 1, Mf((w.x1 - x0) / cell)); i <= i1; i++) {
+              const q = j * n + i, wx = x0 + i * cell;
+              if (!hO(wx) || hH(wx)) continue;
+              cover[q] = 3;
+              if (!w.sea) inlandW[q] = 1;
+              else if (heights[q] >= 6) seaDem[q] = 1;
+              // the sea lies at 0 m: a coarse DEM over narrow harbour channels and lagoon mouths reads the banks, bridges and quays
+              // (Sokcho Cheongcho mouth 6 to 14 m, shots-1214-p/r) and held the water as a raised slab hiding the shore beyond
+              heights[q] = w.sea || heights[q] < 6 ? 0 : heights[q] - 1.1;
+            }
+          }
         }
       }
       for (const ww of m.ww) {
@@ -1161,7 +1202,7 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulO
     }
     await brk();
     // Tidal flats (OSM wetland=tidalflat) lie seaward of the coastline, so they replace open sea water after the water pass.
-    for (const m of mvts) for (const z of m.z) if (z.zk === 9) scan(z, (q, wx, wz) => { if (cover[q] === 3 && !inlandW[q] && pip(wx, wz, z.pts)) { cover[q] = 9; heights[q] = .35; } });
+    for (const m of mvts) for (const z of m.z) if (z.zk === 9) { if (!ovl(z, x0, z0, x1, z1)) continue; await brk(); scanInside(z, z.pts, x0, z0, n, cell, q => { if (cover[q] === 3 && !inlandW[q]) { cover[q] = 9; heights[q] = .35; } }); }
     // Building bump cut (see bumpD above), now on the final cover, scaled by the built share of the 7 x 7 cells around: a large OSM park, wood
     // or field (Daegu Dalseong) keeps its hill and its edge tapers, while a pocket park inside a cut block follows the ground down (a one-cell
     // 13 m spike in Mokpo old town otherwise). Water cells are never cut.
@@ -1185,6 +1226,7 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulO
         else if (!shoreB[q] && heights[q] > maxLy + 2.6) heights[q] = maxLy + 2.6 + (heights[q] - maxLy - 2.6) * .35;
       }
     }
+    await brk();
     const bltM = new Uint8Array(n * n);
     // Reclaim coastal sea/tidal land under buildings (+25m) and non-bridge Juso roads (+30m) without erasing inland MVT lakes.
     for (const sk of sks) if (sk) for (const b of sk.blds) {
@@ -1232,10 +1274,12 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulO
         }
       }
     }
+    await brk();
     // [BLDG-B] stall lines off roads (clearLaneStalls above): official and OSM roads of class 1..6, not bridges
     { const L = []; for (const rs of rSlots) if (rs) for (const r of rs) if (!(r.flags & RFLAG_BRIDGE) && r.c >= 1) L.push([r.pts, r.w]);
       for (const m of mvts) for (const r of m.r) if (!(r.fl & RFLAG_BRIDGE) && r.c >= 1 && r.c <= 6) L.push([r.pts, r.w]);
       clearLaneStalls(cover, n, cell, x0, z0, L); }
+    await brk();
     // Offline WorldCover river cells also clear for roads and buildings stored in the 12 neighbouring 500 m slots (a road can cross into this tile from them).
     if (lcRiv.some(v => v)) {
       const ring = []; for (let b = -1; b <= 2; b++) for (let a = -1; a <= 2; a++) if (a < 0 || a > 1 || b < 0 || b > 1) ring.push([tx * 2 + a, tz * 2 + b]);
@@ -1257,17 +1301,22 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulO
         for (let jj = Mx(0, Mf((b.z0 - 6 - z0) / cell)); jj <= Mn(n - 1, Mc((b.z1 + 6 - z0) / cell)); jj++) for (let ii = Mx(0, Mf((b.x0 - 6 - x0) / cell)); ii <= Mn(n - 1, Mc((b.x1 + 6 - x0) / cell)); ii++) { const q = jj * n + ii; if (lcRiv[q]) dry(q); }
       }
     }
+    await brk();
     smoothRiver(n, cover, heights, inlandW, lakeYG, bltM);
+    await brk();
     // roads from the 12 neighbouring 500 m slots too (a road there can reach this tile's halo), so both tiles of a seam carve the same cells
     let anyRiv = false; for (let q = 0; q < n * n && !anyRiv; q++) anyRiv = cover[q] === 3 && !!inlandW[q] && lakeYG[q] < -1e8;
     if (anyRiv) {
       const ring = []; for (let b = -1; b <= 2; b++) for (let a = -1; a <= 2; a++) if (a < 0 || a > 1 || b < 0 || b > 1) ring.push(readRoadSlot(tx * 2 + a, tz * 2 + b));
       const rw = []; for (const rs of [...rSlots, ...await Promise.all(ring)]) if (rs) for (const r of rs) if (!(r.flags & RFLAG_BRIDGE)) for (let k = 0; k + 3 < r.pts.length; k += 2) rw.push([r.pts[k], r.pts[k + 1], r.pts[k + 2], r.pts[k + 3], r.w * .5]);
       carveStreams(n, cell, x0, z0, cover, heights, hPre, inlandW, lakeYG, rw);
+      await brk();
     }
+    await brk();
     shoreSand(n, cover, heights, inlandW, lakeYG, bltM, lcW);
     folkGround(n, cell, x0, z0, cover, heroEx());
     folkYards(n, cell, x0, z0, cover, heroEx());
+    await brk();
     // Build clipped flat polygonal reflective lake water mesh for this 1km terrain tile (1 Draw Call)
     const tx0 = tx * TERRAIN_TILE_SIZE, tz0 = tz * TERRAIN_TILE_SIZE, tx1 = tx0 + TERRAIN_TILE_SIZE, tz1 = tz0 + TERRAIN_TILE_SIZE;
     const lPos = [], lIdx = [];
@@ -1281,6 +1330,7 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulO
         triangulateLakePoly(w.o, w.h, ly, clip, lPos, lIdx);
       }
     }
+    await brk();
     if (north?.terrainAt(tx, tz)) throw new DOMException('Region changed', 'AbortError');
     if (lPos.length) {
       let bx0 = 1e9, by0 = 1e9, bz0 = 1e9, bx1 = -1e9, by1 = -1e9, bz1 = -1e9;
@@ -1303,6 +1353,7 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulO
         }
       }
     }
+    await brk();
     terracePads(tx, tz, heights, cover, noDem, atlas?.cfg?.pads || []);
     return encodeTerrainTile({ tx, tz, cell, n, halo, heights, cover });
   }
@@ -1320,6 +1371,9 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulO
       return lruS(chC, `${tx},${tz}`, { raw, signs: [] }, 96);
     }
     const [mvts, sk, rSlot] = await Promise.all([mvtBox(cx0 - 25, cz0 - 25, cx1 + 25, cz1 + 25, sig), readSlot(tx, tz), readRoadSlot(tx, tz)]);
+    // same 8 ms breaks as buildTerrain: a dense city chunk (Daegu centre) took 121 ms in one task after its inputs arrived
+    let tS = performance.now();
+    const brk = async () => { if (performance.now() - tS > 8) { await yieldT(); tS = performance.now(); } };
     const roads = [], rGrid = new Map(), seenS = new Set(), rgK = (x, z) => x * 100003 + z;
     const regRoadSeg = (ax, az, bx, bz, c, fl) => {
       if (!(fl & RFLAG_BRIDGE) && c <= 4) for (let gx = Mf(Mn(ax, bx) / 28), x1 = Mf(Mx(ax, bx) / 28); gx <= x1; gx++)
@@ -1371,7 +1425,9 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulO
       return 0;
     };
     const bCands = [], seenB = new Set(), markB = (x, z) => seenB.add(`${Mr(x / 5)},${Mr(z / 5)}`);
+    await brk();
     for (const b of sk?.blds || []) {
+      await brk();
       if (hitsRoad(b, 2, 1)) continue;
       markB(b.cx, b.cz);
       bCands.push({ h: b.h, k: b.k, flags: b.flags, pts: b.pts, cx: b.cx, cz: b.cz, x0: b.x0, z0: b.z0, x1: b.x1, z1: b.z1, score: b.h * 4 + Mn(700, b.a) + 25 });
@@ -1380,6 +1436,7 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulO
     const inH = hanokXZ.some(([hx, hz, r2]) => (cx0 + 250 - hx) ** 2 + (cz0 + 250 - hz) ** 2 <= r2);
     for (const m of mvts) for (const b of m.b) {
       if (b.cx < cx0 || b.cx >= cx1 || b.cz < cz0 || b.cz >= cz1) continue;
+      await brk();
       if (seenB.has(`${Mr(b.cx / 5)},${Mr(b.cz / 5)}`)) continue;
       if (bCands.some(o => ovl(o, b.x0 - 2, b.z0 - 2, b.x1 + 2, b.z1 + 2) && ((b.cx - o.cx) ** 2 + (b.cz - o.cz) ** 2 < 20 || pip(b.cx, b.cz, o.pts)))) continue;
       if (hitsRoad(b, 4, 0)) continue;
@@ -1400,6 +1457,7 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulO
       bCands.push({ h, k: kind, hEst: b.rh > 6.5 ? 0 : 1, flags: packRoofFlags(kind === 3 && h >= 28 && rs < .55 ? BFLAG_GLASS : 0, ri), pts: [...b.pts], score: h * 4 + Mn(600, b.a) });
     }
     // 서울 밖 히어로(불국사, 화성행궁 등 kr 전용 GLB) 배제 구역 안 전국 건물은 뺀다 (서울 청크의 audit-conflicts --fix와 같은 판정)
+    await brk();
     const hx = heroEx().filter(e => e.x + e.r > cx0 && e.x - e.r < cx1 && e.z + e.r > cz0 && e.z - e.r < cz1);
     if (hx.length) for (let i = bCands.length; i--;) {
       const b = bCands[i], P = b.pts; let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9, mx = 0, mz = 0;
@@ -1448,6 +1506,7 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulO
     };
     for (const s of sk?.signs || []) addSign(s[0], s[1], s[3], s[4]);
     for (const m of mvts) for (const [px, pz, cat, nm] of m.p) addSign(px, pz, cat, nm);
+    await brk();
     folkLanes(roads, heroEx());
     if (owner !== north && north?.owns(tx, tz)) throw new DOMException('Region changed', 'AbortError');
     return lruS(chC, `${tx},${tz}`, { raw: encodeChunk(tx, tz, bCands, await nodeRoads(roads)), signs }, 96);

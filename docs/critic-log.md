@@ -541,7 +541,7 @@
 3. 깨진 가게 영어 이름 (4 -> 7)
    - 바꾼 것 (`public/i18n/i18n.js` shopEn, `data-ps`): 가게 이름은 따로 읽는다. 외래어, 가게 종류 말, 상표 글자 이름 약 400개 조각으로 나누고(모르는 음절은 흩지 않고 한 덩어리), 'X점'은 X branch(붙은 이름 안에서도), 'OO네'는 OO's, 간판 자료가 11자에서 잘린 끝 1, 2음절은 뺀다. HUD와 가게 E 안내가 같은 길을 쓴다. 시험 11개 추가 (`tests/i18n-place-names.mjs`).
    - 잰 값: 비평의 10개(Misteo Beuriz Coffee 등) 10/10 고침. 최종 깃들기 20번의 실제 목표 이름에서 깨진 것 1/20(Coffee Dienei, 그 뒤 DNA 추가로 0). 5개 구 가게 이름 무작위 50개는 아직 약 10/50이 외래어 로마자(Paseutoereu, Aseuteuronomeos 등)라 비평 기준 3/50은 못 넘었다.
-4. 영어 시작 화면의 한글 직업, 구 이름: 시작 카드 고르기(`public/npc/who-pick.js`)가 `translate="no"`로 번역을 막고 있었다. 직업은 번역, 구는 data-pl. 홈 '오늘의 목적지' 카드 이름도 data-pl과 영어 사전(서울대(샤정문) 등 5개). 시작 화면 한글 5조각 -> 0(직업 61종, 구 이름 node 확인).
+4. 영어 시작 화면의 한글 직업, 구 이름: 시작 카드 고르기(`public/npc/who-pick.js`)가 `translate="no"`로 번역을 막고 있었다. 같은 때 다른 스레드가 main에서 같은 곳을 코드 안 번역(__i18n.tr, place)으로 고쳐, 병합에서 그쪽을 따랐다. 홈 '오늘의 목적지' 카드는 쉼표 뒤 빈칸을 넣어 place로 읽고('성수,서울숲' -> 'Seongsu, Seoul Forest'), 영어 사전에 서울대(샤정문) 등 5개를 더했다. 직업 61종과 구 이름은 node에서 모두 영어.
 5. 작은 것: 수다 목표의 사람 찾기 반경 150 -> 300 m, 폰 HUD "resting , Arrived"의 빈칸(flex gap) 없앰, 이미 임금을 받은 근무에 다시 깃들면 "✓ wage for this shift already paid".
 
 ### 돌아보기

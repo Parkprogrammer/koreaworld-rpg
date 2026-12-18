@@ -176,15 +176,16 @@ export function decoder(T,buf) {
   const dv=new DataView(buf), length=dv.getUint32(0,true), base=4+length;
   const directory=new Map(JSON.parse(new TextDecoder().decode(new Uint8Array(buf,4,length))).map(p=>[p.key,p]));
   const linear=Array.from({length:256},(_,i)=>new T.Color(i*0x010101).r);
-  function geo([offset,count],shine) {
+  function geo([offset,count],shine,detail) {
+    const data=detail||dv;
     const g=new T.BufferGeometry(), pos=new Float32Array(count*3), col=new Float32Array(count*3), uv=new Float32Array(count*2);
-    for(let i=0,k=base+offset;i<count;i++,k+=13){
+    for(let i=0,k=(detail?0:base)+offset;i<count;i++,k+=13){
       for(let j=0;j<3;j++){
-        pos[3*i+j]=dv.getInt16(k+j*2,true)*.02;
-        col[3*i+j]=linear[dv.getUint8(k+6+j)];
+        pos[3*i+j]=data.getInt16(k+j*2,true)*.02;
+        col[3*i+j]=linear[data.getUint8(k+6+j)];
       }
-      uv[2*i]=dv.getUint16(k+9,true)/65535;
-      uv[2*i+1]=dv.getUint16(k+11,true)/65535;
+      uv[2*i]=data.getUint16(k+9,true)/65535;
+      uv[2*i+1]=data.getUint16(k+11,true)/65535;
     }
     g.setAttribute('position',new T.BufferAttribute(pos,3));
     g.setAttribute('color',new T.BufferAttribute(col,3));
@@ -272,13 +273,18 @@ function distant(T,group,material,blocks) {
 }
 
 // Four faces on Pyongyang Station and two above the Kaeson entrance.
-// Only the hands move. Both clocks show the same minute as the HUD.
+// Only the hands move. Every dial follows the minute shown on the HUD.
 function stationClock(T,group,site) {
-  const metro=site.key==='kaesonMetro', faces=metro?2:4;
-  const hands=new T.InstancedMesh(new T.BoxGeometry(1,1,1),new T.MeshBasicMaterial({color:0x282823}),faces*2);
+  const metro=site.key==='kaesonMetro', coastal=site.key==='chongjinStation';
+  const faces=metro?2:coastal?1:4, height=metro?13.61:coastal?10.81:33;
+  const radii=metro?[.65,.91]:coastal?[.85,1.23]:[1.56,2.26];
+  const scale=metro ? .47 : coastal ? .55 : 1;
+  const metal=new T.MeshBasicMaterial({color:coastal?0x23292b:0x282823});
+  const hands=new T.InstancedMesh(new T.BoxGeometry(1,1,1),metal,faces*2);
   const o=new T.Object3D(), up=new T.Vector3(0,1,0);
   hands.position.set(site.x,site.y,site.z); hands.rotation.y=-site.r;
-  hands.name=metro?'Kaeson clock':'Station clock'; group.add(hands);
+  hands.name=metro?'Kaeson clock':coastal?'Chongjin clock':'Station clock';
+  group.add(hands);
   let last=-1;
   return (pos,hour)=>{
     hands.visible=Math.hypot(pos.x-site.x,pos.z-site.z)<860;
@@ -287,12 +293,12 @@ function stationClock(T,group,site) {
     last=minute;
     for(let f=0;f<faces;f++)for(let k=0;k<2;k++) {
       const angle=minute*2*PI/(k?60:720);
-      const radius=metro ? (k ? .91 : .65) : (k ? 2.26 : 1.56);
-      const rot=metro?-(f+.5)*PI:-f*PI/2;
-      const x=metro ? (f?12.7:13.34)+.185+k*.055 : 8.03+k*.065;
-      o.position.set(x,(metro?13.61:33)+cos(angle)*radius/2,-sin(angle)*radius/2).applyAxisAngle(up,rot);
+      const radius=radii[k];
+      const rot=metro?-(f+.5)*PI:coastal?-PI/2:-f*PI/2;
+      const x=metro ? (f?12.7:13.34)+.185+k*.055 : coastal ? 10.52+k*.055 : 8.03+k*.065;
+      o.position.set(x,height+cos(angle)*radius/2,-sin(angle)*radius/2).applyAxisAngle(up,rot);
       o.rotation.set(-angle,rot,0,'YXZ');
-      o.scale.set(metro ? .05 : .085,radius,(k ? .116 : .19)*(metro ? .47 : 1));
+      o.scale.set(metro||coastal ? .05 : .085,radius,(k ? .116 : .19)*scale);
       o.updateMatrix(); hands.setMatrixAt(f*2+k,o.matrix);
     }
     hands.instanceMatrix.needsUpdate=true;
@@ -305,25 +311,84 @@ function stationClock(T,group,site) {
 function finishes(T,regional,station,art,ink) {
   const stone=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,map:paint(T,false,regional,station,art,ink),
     emissive:0xfff7e7,emissiveMap:paint(T,true,regional,station,art,ink),emissiveIntensity:0});
-  let metal;
+  let metal,patina;
   return { stone, users:0,
-    cast() {
+    cast(weathered) {
+      if(weathered){
+        patina ||= new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,metalness:.36,roughness:.5,emissive:0x466663});
+        return [stone,patina];
+      }
       metal ||= new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,metalness:.29,roughness:.42,emissive:0x80452a,emissiveIntensity:.32});
       return [stone,metal];
     },
     reflect(hour){
-      if(metal)metal.emissiveIntensity=.035+.31*Math.max(0,cos((hour-12)*PI/13));
+      if(!metal&&!patina)return;
+      const light=.035+.31*Math.max(0,cos((hour-12)*PI/13));
+      if(metal)metal.emissiveIntensity=light;
+      if(patina)patina.emissiveIntensity=.71*light;
     },
     close(){
       stone.map.dispose();
       stone.emissiveMap.dispose();
       stone.dispose();
       metal?.dispose();
+      patina?.dispose();
     },
   };
 }
 
-export function createPyongyang({ scene, sites, collider, blocks, models, name = '평양', art, station, registerTread, shared, ink }) {
+// Water takes its own section of the existing stone atlas. Only the near
+// model has a moving stream. Its fog, daylight and shadows still come from
+// the same Lambert shader, with no extra mesh, pass or texture.
+function waterfall(stone,[left,bottom,width,height,crest]) {
+  const water=stone.clone(),time={value:0};
+  const area={value:new Float32Array([left,bottom,width,height])};
+  water.customProgramCacheKey=()=>'north-falls';
+  water.onBeforeCompile=shader=>{
+    Object.assign(shader.uniforms,{kpTime:time,kpPatch:area,kpCrest:{value:crest}});
+    // Mark whole triangles in the vertex shader. Each rock face uses UVs
+    // outside the jet's patch, including neighbouring cells of the atlas.
+    shader.vertexShader=`
+      uniform vec4 kpPatch;
+      uniform float kpCrest;
+      varying vec3 kpDrop;
+    `+shader.vertexShader.replace('#include <uv_vertex>',`
+      #include <uv_vertex>
+      vec2 edge = abs(uv-kpPatch.xy-.5*kpPatch.zw)-.5*kpPatch.zw;
+      float falling = step(max(edge.x,edge.y), .00002);
+      // Approximate time since the lip under gravity, with some initial
+      // speed. Ribbons stretch over the long, steep parts of the channel.
+      float flight = sqrt(.09 + .204*max(0.,kpCrest-position.y));
+      kpDrop = vec3(flight, position.x*.59 + position.z*.21, falling);
+    `);
+    shader.fragmentShader=`
+      uniform float kpTime;
+      uniform vec4 kpPatch;
+      varying vec3 kpDrop;
+    `+shader.fragmentShader.replace('#include <map_fragment>',`
+      #include <map_fragment>
+      if(kpDrop.z>.9999) {
+        vec2 st = (vMapUv-kpPatch.xy)/kpPatch.zw;
+        float t = (kpTime-kpDrop.x)*6.2831853;
+        float bend = sin(t*.71+kpDrop.y*2.15);
+        float mainFlow = t*1.19+kpDrop.y*.41+.42*bend;
+        // Fold the sample inside the painted strip to avoid sampling
+        // an adjacent sign. Blend back some stationary spray.
+        vec2 stream = vec2(clamp(st.x+.043*bend,.02,.98),.5+.469*sin(mainFlow));
+        vec4 jet = texture2D(map,kpPatch.xy+kpPatch.zw*stream);
+        float froth = .078*sin(mainFlow*2.)+.05*sin(t*2.61-kpDrop.y*.86);
+        diffuseColor.rgb = mix(diffuseColor.rgb,diffuse*jet.rgb,.58)*(1.+froth);
+      }
+    `);
+  };
+  water.onBeforeRender=()=>{
+    time.value=performance.now()*.001%100;
+    water.emissiveIntensity=stone.emissiveIntensity;
+  };
+  return water;
+}
+
+export function createPyongyang({ scene, sites, collider, blocks, models, detail, name = '평양', art, station, registerTread, shared, ink }) {
   const T=globalThis.__game.THREE, group=new T.Group();
   group.name=name;
   const { directory, geo }=decoder(T,models);
@@ -337,11 +402,13 @@ export function createPyongyang({ scene, sites, collider, blocks, models, name =
     const r=p.angle*PI/180;
     const boxes=collisions({...p,r},spec.colliders);
     for(const index of spec.treads || [])registerTread?.(boxes[index]);
+    for(const index of spec.lofts || [])boxes[index].walkableRoof=true;
     shapes.push(...boxes);
     return { ...p, spec, r };
   });
+  const reduced=objects.some(p=>p.spec.flow) && globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
   collider.addExtra(shapes);
-  const terminal=objects.find(p=>p.key==='station'||p.key==='kaesonMetro');
+  const terminal=objects.find(p=>p.key==='station'||p.key==='kaesonMetro'||p.key==='chongjinStation');
   const clock=terminal && stationClock(T,group,terminal);
   const skyline=blocks ? distant(T,group,material,blocks) : null;
   group.visible=false;
@@ -369,13 +436,26 @@ export function createPyongyang({ scene, sites, collider, blocks, models, name =
       material.emissiveIntensity=Math.max(.09,Math.min(1,Math.abs(hour-12)-5.65))*.95;
       for (const p of objects) {
         const d=Math.hypot(pos.x-p.x,pos.z-p.z);
-        const level=d<(p.key==='rungrado'?1400:p.near||870)?'near':d<(p.h>=130?7500:4200)?'far':null;
-        if(level===p.level)continue;
-        p.level=level;
-        if(p.mesh){group.remove(p.mesh);p.mesh.geometry.dispose();p.mesh=null;}
+        const fine=p.spec.detail;
+        const data=fine && detail?.get(fine.hash)?.data;
+        const ready=!fine || data?.byteLength===fine.count*13;
+        const level=ready && d<(p.near||870)?'near':d<(p.h>=130?7500:4200)?'far':null;
+        const flowing=p.spec.flow && level==='near' && !reduced?.matches;
+        if(level===p.level && flowing===p.flowing)continue;
+        p.level=level;p.flowing=flowing;
+        if(p.mesh) {
+          group.remove(p.mesh);
+          p.mesh.geometry.dispose();
+          if(p.spec.flow && p.mesh.material!==material)p.mesh.material.dispose();
+          p.mesh=null;
+        }
         if(!level)continue;
-        const shine=p.spec[level+'Shine'];
-        const mesh=p.mesh=new T.Mesh(geo(p.spec[level],shine),shine==null?material:palette.cast());
+        const high=level==='near' && fine;
+        const shine=high?fine.shine:p.spec[level+'Shine'];
+        let finish=shine==null?material:palette.cast(p.key==='chollima'||p.key==='samjiShore');
+        if(flowing)finish=waterfall(material,p.spec.flow);
+        const range=high?[0,fine.count]:p.spec[level];
+        const mesh=p.mesh=new T.Mesh(geo(range,shine,high?data:null),finish);
         mesh.position.set(p.x,p.y,p.z);mesh.rotation.y=-p.r;
         mesh.name=p.name;mesh.receiveShadow=true;mesh.castShadow=level==='near';
         group.add(mesh);

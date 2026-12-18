@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import * as T from 'three';
-import { STYLES, STY, styPose, styOf, pickStyle, phoneShare, crowdPerson, walkStyleShader, nearPose, bakeArmStyles, BAKED, BAKE_WIDTH, strideOf, paceOf, neutralPhases, switchOk, ROWS, styBlend, pushesStroller, seatPhoneOn, pullsTrolley } from '../public/npc/walk-style.js';
+import { STYLES, STY, styPose, styOf, pickStyle, phoneShare, crowdPerson, walkStyleShader, nearPose, bakeArmStyles, BAKED, BAKE_WIDTH, strideOf, paceOf, neutralPhases, switchOk, ROWS, styBlend, pushesStroller, seatPhoneOn, pullsTrolley, seatCross, shopBag, smokes, smokeBeat, sleeveShare, longSleeve, SLEEVE, coupleHold, PAD, padOf, MASK, maskShare, masked } from '../public/npc/walk-style.js';
 
 // 1. 인코딩: 자세 경계(0.5)와 번호가 그대로 남는다
 for (let s = 0; s < 16; s++) for (const q of [0, .2, .49, .4999, .5, .51, .8, .99]) for (const mode of [-1, 0, 1, 2]) {
@@ -223,6 +223,47 @@ assert.ok(freezing.f('rub') + freezing.f('warm') > .3 && mild.f('rub') + mild.f(
   const f = share(true, false), m = share(false, false), fm = share(true, true);
   assert.ok(Math.abs(f - .3) < .03 && m < .12 && fm > f, 'trolley shares ' + f + ' ' + m + ' ' + fm);
   for (let i = 0; i < 2000; i++) { const sd = Math.imul(i + 1, 2654435761) >>> 0; assert.ok(!pullsTrolley(sd, 72, true, 11, true, 'errand_shop', true) && !pullsTrolley(sd, 72, true, 21, false, 'errand_shop', true) && !pullsTrolley(sd, 40, true, 11, false, 'errand_shop', true) && !pullsTrolley(sd, 72, true, 11, false, 'commute_transit', false)); }
+}
+// 다리 꼬기: 여자가 남자보다 많이, 노인과 아이는 적게, 위 다리는 오른쪽이 조금 많다
+{
+  const share = (age, f) => { let k = 0, r = 0, n = 0; for (let i = 0; i < 400; i++) for (let t = 0; t < 270; t += 7) { n++; const x = seatCross(Math.imul(i + 1, 2654435761) >>> 0, age, f, t); k += x ? 1 : 0; r += x === 2 ? 1 : 0; } return [k / n, r / Math.max(1, k)]; };
+  const [w, wr] = share(35, true), [m] = share(35, false), [o] = share(78, true), [c] = share(8, false);
+  assert.ok(Math.abs(w - .45) < .05 && Math.abs(m - .3) < .05 && o < .2 && c < .1 && wr > .5 && wr < .7, 'leg crossing shares ' + [w, m, o, c, wr]);
+}
+// 장 본 봉지: 시장은 55% 안팎이 비닐봉지(검정이 많음), 시장 밖 장보기는 30% 안팎이 장바구니, 비, 밤, 다른 활동은 0
+{
+  const kinds = (act, market) => { const n = [0, 0, 0, 0]; for (let i = 0; i < 20000; i++) n[shopBag(Math.imul(i + 1, 2654435761) >>> 0, act, market, 11, false)]++; return n.map(x => x / 20000); };
+  const m = kinds('errand_shop', true), e = kinds('errand_shop', false), w = kinds('commute_transit', false);
+  assert.ok(Math.abs(1 - m[0] - .55) < .03 && m[1] > m[2] && m[3] === 0 && Math.abs(e[3] - .3) < .03 && e[1] + e[2] === 0 && w[0] === 1, 'shop bag shares ' + m + ' ' + e);
+  for (let i = 0; i < 2000; i++) { const sd = Math.imul(i + 1, 2654435761) >>> 0; assert.ok(!shopBag(sd, 'errand_shop', true, 11, true) && !shopBag(sd, 'errand_shop', true, 22, false)); }
+}
+// 흡연: 성인 남자 30%, 여자 6% 안팎(국민건강영양조사 2023 궐련 흡연율 남 32.4, 여 6.3에 맞춘 추정), 미성년 0. 11초 주기로 손이 입에 갔다가 내려오고, 연기는 그 뒤 2초
+{
+  let m = 0, f = 0, y = 0; for (let i = 0; i < 20000; i++) { const sd = Math.imul(i + 1, 2654435761) >>> 0; m += smokes(sd, 40, true) ? 1 : 0; f += smokes(sd, 40, false) ? 1 : 0; y += smokes(sd, 17, true) ? 1 : 0; }
+  assert.ok(Math.abs(m / 2e4 - .3) < .02 && Math.abs(f / 2e4 - .06) < .01 && y === 0, 'smoking shares ' + [m, f, y]);
+  const up = smokeBeat(1)[0], down = smokeBeat(5)[0], puff = smokeBeat(3)[1];
+  assert.ok(up === 1 && down === 0 && puff > .4 && puff < .6 && smokeBeat(1)[1] < 0 && smokeBeat(-10)[0] >= 0, 'smoke beat ' + [up, down, puff]);
+}
+// 긴소매: 체감 8도 아래 모두, 간절기 85%, 여름 12%. 군중 셰이더와 근거리 아바타가 같은 해시로 같은 사람을 고른다
+{
+  assert.ok(sleeveShare(-3) === 1 && sleeveShare(15) === .85 && sleeveShare(28) === .12 && sleeveShare(NaN, 12) === 1 && sleeveShare(NaN, 7) === .12, 'sleeve share');
+  const share = v => { SLEEVE.value = v; let k = 0; for (let i = 0; i < 20000; i++) { const h = Math.imul(i + 1, 2654435761) >>> 0; k += longSleeve([(h & 0xffffff) * (i & 1 ? -1 : 1), 0, (Math.imul(h, 0x9e3779b1) >>> 8) * (i & 2 ? -1 : 1)]) ? 1 : 0; } return k / 20000; };
+  const m = share(.85), s = share(.12), w = share(1); SLEEVE.value = 1;
+  assert.ok(Math.abs(m - .85) < .03 && Math.abs(s - .12) < .03 && w === 1 && !longSleeve(null), 'long sleeve hash ' + [m, s, w]);
+  const sh = { uniforms: {}, vertexShader: '#include <common>\nvoid bM(int b,int y0){}\nint _k=int(aCls+.5);bc=_k==1?_lk(aLk.x):x;\n#include <begin_vertex>\ntransformed=vec3(dot(_r0,_p4),dot(_r1,_p4),dot(_r2,_p4));', fragmentShader: '' };
+  walkStyleShader(sh, { value: null, image: {} }, 9);
+  assert.ok(sh.uniforms.uSlv === SLEEVE && sh.vertexShader.includes('mod(abs(aLk.z),997.)') && sh.vertexShader.includes('uniform float uSlv;uniform float uPad;') && sh.uniforms.uPad === PAD && sh.vertexShader.includes('transformed+=normal*uPad'), 'sleeve shader patch');
+  assert.ok(sh.uniforms.uMsk === MASK && sh.vertexShader.includes('if(_k==8&&!_msk||'), 'mask shader patch');
+  assert.ok(sh.vertexShader.includes(`_k==9&&_sty()!=${STY.call}&&_sty()!=${STY.screen})transformed=vec3(0.,1.2,0.)`), 'phone shown only for call and screen walkers');
+  assert.ok(maskShare(-2, 12) === .1 && maskShare(25, 7) === .05 && Math.abs(maskShare(-2, 12, 2) - .3) < 1e-9 && Math.abs(maskShare(-2, 12, 3) - .45) < 1e-9, "mask share");
+  { MASK.value = .1; let k = 0; for (let i = 0; i < 20000; i++) { const h = Math.imul(i + 1, 2654435761) >>> 0; k += masked([h & 0xffffff, Math.imul(h, 0x85ebca6b) >>> 8, 0]) ? 1 : 0; } assert.ok(Math.abs(k / 2e4 - .1) < .02, 'mask hash share ' + k / 2e4); }
+  assert.ok(padOf(-2) === .022 && padOf(15) === .006 && padOf(28) === 0 && padOf(NaN, 1) === .022, 'winter padding');
+}
+// 연인 손잡기: 젊은 남녀 쌍의 45%가 연인, 그중 시간의 65% 동안 손을 잡는다. 같은 성, 나이 차 큰 쌍, 출퇴근은 0
+{
+  let k = 0, n = 0; for (let i = 0; i < 4000; i++) for (let t = 0; t < 160; t += 9) { n++; k += coupleHold(Math.imul(i + 1, 2654435761) >>> 0, Math.imul(i + 7, 40503) >>> 0, 27, 29, true, false, 'social_chat', t) ? 1 : 0; }
+  assert.ok(Math.abs(k / n - .45 * .65) < .03, 'couple hold share ' + k / n);
+  for (let i = 0; i < 500; i++) { const a = Math.imul(i + 1, 2654435761) >>> 0, b = Math.imul(i + 3, 97) >>> 0; assert.ok(!coupleHold(a, b, 27, 29, true, true, 'social_chat', 5) && !coupleHold(a, b, 22, 38, true, false, 'social_chat', 5) && !coupleHold(a, b, 27, 29, true, false, 'commute_transit', 5) && !coupleHold(a, b, 52, 50, true, false, 'park_leisure', 5)); }
 }
 console.log('[PASS] walk styles: encoding, phone share', phone.toFixed(3), 'cold pockets', cold(STY.pocket).toFixed(3), 'joint gap', worstGap.toFixed(4), 'leg gap', legGap.toFixed(4), 'sink', sink.toFixed(3), 'm, bake', bakeMs.toFixed(0), 'ms');
 console.log('  switch pop wrist (m) any phase', popAny.toFixed(3), 'neutral', popOk.toFixed(3));

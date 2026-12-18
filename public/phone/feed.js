@@ -174,6 +174,12 @@ export async function create(G) {
       const c = npc.who?.(u), pool = J.sg?.[v[3] ? 'ph' : 'n']; if (!c?.anchors || !pool?.length) continue;
       out.push({ id: 'g' + u + day(), c, sit: sitOf(c), at: now - 3e4 - hs('g' + u) % 18e5, t: fill(pick(pool, 'sg' + u + day()), { ...vars(c), p: v[1] || v[2] || '' }), tag: v[1] || '' });
     }
+    // 7) 문 앞 쪽지(public/god/visit.js): 오늘이나 어제 쪽지와 귤을 두고 간 사람이 그걸 보고 올리는 글 (누가 두고 갔는지는 모른다)
+    const yd = new Date(Date.now() + 9 * 36e5 - 864e5).toISOString().slice(0, 10);
+    for (const [u, v] of Object.entries(god().vt || {}).filter(([, v]) => v?.[1] === 'note' && (v[0] === day() || v[0] === yd)).slice(-2)) {
+      const c = npc.who?.(u), pool = J.nt?.[/아파트/.test(c?.housing_type || '') ? 'apt' : 'door']; if (!c?.anchors || !pool?.length) continue;
+      out.push({ id: 'n' + u + v[0], c, sit: sitOf(c), at: now - (v[0] === day() ? 2e5 : 5e6) - hs('n' + u) % 9e5, t: fill(pick(pool, 'nt' + u), vars(c)) });
+    }
     const seen = new Set();
     return out.filter(p => !seen.has(p.id) && seen.add(p.id)).sort((a, b) => b.at - a.at);
   }
@@ -193,6 +199,13 @@ export async function create(G) {
     const w = n?.whereNow?.(c);
     if (!w || w.home || !O) {
       const h = +G.clockH?.() || 0, rows = (c.plan || []).filter(r => r[3] !== 'home'), r = rows.find(r => r[0] > h) || rows[0], t = r ? `${String(Math.floor(r[0] % 24)).padStart(2, '0')}:${String(Math.round((r[0] % 1) * 60) % 60).padStart(2, '0')}` : '';
+      // 집에 있으면 집 앞까지 안내하고, 도착하면 초인종 카드 (public/god/visit.js). 집 자리를 모르면 나오는 시각만 알려 준다
+      const hm = c.anchors?.home;
+      if (hm && O && J.ui.gohome) {
+        ui.setNav({ name: c.displayName, x: (hm.lon - O.lon) * O.kx, z: -(hm.lat - O.lat) * O.kz }); ui.close();
+        import(new URL('god/visit.js', document.baseURI).href).then(V => V.arm(c)).catch(() => {});
+        return ui.toast?.(fill(J.ui.gohome, { n: c.displayName, t }));
+      }
       return ui.toast?.(fill(J.ui.athome, { n: c.displayName, t }));
     }
     ui.setNav({ name: c.displayName, x: (w.lon - O.lon) * O.kx, z: -(w.lat - O.lat) * O.kz }); ui.close();

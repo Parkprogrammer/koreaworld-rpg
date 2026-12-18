@@ -262,7 +262,7 @@ function paintTemples(g,lamps) {
     const x=4+63*(i%4),y=140+38*Math.floor(i/4);
     box(x-2,y-2,62,38,'#be9259');box(x,y,58,34,i===0?'#552622':i===5?'#e7ceb1':'#29201f');
     g.fillStyle=i===5?'#35201e':'#fff3da';
-    g.font='bold '+(i===11?16:18)+'px serif';
+    g.font='bold '+(i===11?16:18)+'px "Noto Serif CJK KR",Batang,AppleMyungjo,serif';
     if(i===11)for(let j=0;j<4;j++)g.fillText(s[j],x+20+18*(j%2),y+9+16*Math.floor(j/2));
     else g.fillText(s,x+29,y+17);
   });
@@ -323,7 +323,7 @@ function paintEast(g, lamps) {
     fill(x+4,203,120,50,'#d3ad66');
     fill(x+6,205,116,46,'#171f2b');
     g.textAlign='center'; g.textBaseline='middle';
-    g.font='bold 34px serif'; g.fillStyle='#edd995'; g.fillText(text,x+64,228);
+    g.font='bold 34px "Noto Serif CJK KR",Batang,AppleMyungjo,serif'; g.fillStyle='#edd995'; g.fillText(text,x+64,228);
   }
 }
 
@@ -486,7 +486,7 @@ function paintKumgang(g,lamps) {
   g.fillRect(170,94,83,42);
   g.textAlign='center';
   g.textBaseline='middle';
-  g.font='bold 16px serif';
+  g.font='bold 16px "Noto Serif CJK KR",Batang,AppleMyungjo,serif';
   g.fillStyle='#fff8e5';
   // Right-to-left horizontal names and the square plaque of Taeungbo Hall.
   for(let j=0;j<2;j++){
@@ -600,7 +600,7 @@ function paintFalls(g, lamps) {
       const x=35*rand(),y=128*rand();
       stroke('#7a664755',.79,x+12,y-7,x+9,y+6,x+6,y+10,x,y+28);
     }
-    g.font='bold 35px serif';g.textAlign='center';g.textBaseline='middle';
+    g.font='bold 35px "Noto Serif CJK KR",Batang,AppleMyungjo,serif';g.textAlign='center';g.textBaseline='middle';
     for(const [i,ch] of Array.from('彌勒佛').entries()){
       const y=21+39*i;
       g.fillStyle='#f0e4cd';g.fillText(ch,23,y+1,40);
@@ -624,7 +624,7 @@ function paintFalls(g, lamps) {
   });
   for(const [y,name]of [[202,'殿光普'],[229,'亭瀑觀']])panel(184,y,70,25,'#b68b55',()=>{
     fill(1,1,68,23,'#173032');
-    g.font='bold 19px serif';g.fillStyle='#ffdfa1';g.textAlign='center';g.textBaseline='middle';
+    g.font='bold 19px "Noto Serif CJK KR",Batang,AppleMyungjo,serif';g.fillStyle='#ffdfa1';g.textAlign='center';g.textBaseline='middle';
     g.fillText(name,35,13,64);
   });
 }

@@ -141,15 +141,16 @@ function plazaNet(site) {
 }
 // The DEM cannot resolve individual terraces or temple courts. Apply the
 // documented absolute levels in order, on the same 10 m grid on both sides
-// of every seam. A rotated pad is feathered into the unmodified hillside.
+// of every seam. An optional slope follows the long approach to a bridge.
+// Rotated surfaces are feathered into the unmodified hillside.
 function siteGrades(sites) {
   const cells=new Map();
-  for(const p of sites)for(const [x,z,w,d,y,f=0,a=0] of [...(p.pads||[]),...(p.clear||[])]){
+  for(const p of sites)for(const [x,z,w,d,y,f=0,a=0,slope=0] of [...(p.pads||[]),...(p.clear||[])]){
     const yaw=p.angle*Math.PI/180,r=yaw+a*Math.PI/180;
     const cx=p.x+x*Math.cos(yaw)-z*Math.sin(yaw),cz=p.z+x*Math.sin(yaw)+z*Math.cos(yaw);
     const c=Math.cos(r),s=Math.sin(r),bw=w/2,bd=d/2;
     const rx=Math.abs(c)*bw+Math.abs(s)*bd+f,rz=Math.abs(s)*bw+Math.abs(c)*bd+f;
-    const pad={cx,cz,c,s,bw,bd,y,f,rx,rz};
+    const pad={cx,cz,c,s,bw,bd,y,f,rx,rz,slope};
     for(let i=floor((cx-rx-20)/T);i<=floor((cx+rx+20)/T);i++)
       for(let j=floor((cz-rz-20)/T);j<=floor((cz+rz+20)/T);j++){
         const k=keyOf(i,j);
@@ -169,18 +170,20 @@ function siteGrades(sites) {
   function grade(tx,tz,x0,z0,n,h,cover,wet){
     const list=cells.get(keyOf(tx,tz));
     if(!list)return;
-    for(const {cx,cz,c,s,bw,bd,y,f,rx,rz} of list) {
+    for(const {cx,cz,c,s,bw,bd,y,f,rx,rz,slope} of list) {
       if(y==null)continue;
       const i0=Math.max(0,Math.ceil((cx-rx-x0)/10)),i1=Math.min(n-1,floor((cx+rx-x0)/10));
       const j0=Math.max(0,Math.ceil((cz-rz-z0)/10)),j1=Math.min(n-1,floor((cz+rz-z0)/10));
       for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){
         const dx=x0+10*i-cx,dz=z0+10*j-cz,k=j*n+i;
-        const dist=Math.hypot(Math.max(0,Math.abs(dx*c+dz*s)-bw),Math.max(0,Math.abs(dz*c-dx*s)-bd));
+        const along=dx*c+dz*s;
+        const dist=Math.hypot(Math.max(0,Math.abs(along)-bw),Math.max(0,Math.abs(dz*c-dx*s)-bd));
         if(dist>=f)continue;
         const t=dist/f;
         if(dist===0){cover[k]=0;wet[k]=0;}
         else if(cover[k]===3)continue;
-        h[k]=y+(h[k]-y)*t*t*(3-2*t);
+        const target=slope?y+slope*Math.max(-bw,Math.min(bw,along)):y;
+        h[k]=target+(h[k]-target)*t*t*(3-2*t);
       }
     }
   }
@@ -246,13 +249,13 @@ function terrainReader(tile, bank, grade) {
 export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadHeritage, land, ...overview }) {
   // These files ship in the site build, including when the older KR chunks have an R2 origin.
   const controller = new AbortController(), { signal } = controller;
-  const get = async name => {
-    const response = await fetch('north/' + name + '.bin', { signal });
+  const get = async (name,cancel=signal) => {
+    const response = await fetch('north/' + name + '.bin', { signal:cancel });
     if (!response.ok) throw Error('North tile ' + response.status);
     return response;
   };
-  const file = async name => {
-    const r = await get(name);
+  const file = async (name,cancel) => {
+    const r = await get(name,cancel);
     return inflate(r.body || new Blob([await r.arrayBuffer()]).stream());
   };
   const [meta, surf] = await Promise.all([file('atlas').then(b => JSON.parse(td.decode(b))), file('surface').then(surface)]);
@@ -288,7 +291,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadHer
     return { x, z, lat, lon, countryCode: 'KP' };
   };
   const regions = meta.cities.map(([sigungu, en, a, o]) => ({ ...at(a, o), sido: '북한', sigungu, en }));
-  const sites = meta.sites.map(p => ({ ...p, ...at(p.lat, p.lon) }));
+  const sites = meta.sites.map(p => ({ ...p, ...at(p.lat, p.lon), near:p.key==='rungrado'?1400:p.near||870 }));
   const bank = land.embankment(sites.find(p=>p.key==='square'));
   const {grade,blocked,clearTrees,filterProps}=siteGrades(sites);
   // Index only explicitly authored platforms and treads. The same four
@@ -359,6 +362,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadHer
     unha: [38.992369,125.72903,36.6,-.4], island:[38.989802,125.743178,9,-.08],
     ryomyong: [39.059094,125.761317,313,-.33], park: [39.043849,125.755136,91.1,-.1],
     river: [39.019016,125.7561927,103,-.105],
+    launch: [39.01457514,125.75485747,78.7,.283],
     kwaksan: [39.6846435,125.0792739,3.4,-.128],
     goeup: [39.6070951,125.3080657,68.4,-.096],
     friendship: [40.1117987,124.397072,313.5,-.06],
@@ -384,8 +388,40 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadHer
   const districts = new Map();
   for (const p of sites) {
     const name = p.pack ? 'KP '+p.pack : p.city || '평양';
-    if (!districts.has(name)) districts.set(name, { name, pack:p.pack, sites: [] });
+    if (!districts.has(name)) districts.set(name, { name, pack:p.pack, sites: [], detail:new Map() });
     districts.get(name).sites.push(p);
+  }
+  // Keep the low-detail model and its walkable surfaces available during
+  // every transition. An early turn back usually reuses the same vertices.
+  function releaseDetail(d) {
+    for(const job of d.detail.values())job.controller?.abort();
+    d.detail.clear();
+  }
+  function approach(d,x,z,work) {
+    for(const p of d.sites) {
+      const hash=meta.detail?.[p.key];
+      if(!hash)continue;
+      let job=d.detail.get(hash);
+      if((p.x-x)**2+(p.z-z)**2>(p.near+(job?575:225))**2){
+        job?.controller?.abort();
+        d.detail.delete(hash);
+        continue;
+      }
+      if(!job) {
+        job={controller:new AbortController()};
+        d.detail.set(hash,job);
+        job.task=file('detail/'+hash,job.controller.signal).then(buf=>{
+          if(d.detail.get(hash)!==job)return;
+          job.data=new DataView(buf);
+          job.controller=null;
+        }).catch(e=>{
+          if(d.detail.get(hash)!==job)return;
+          d.detail.delete(hash);
+          if(!signal.aborted)console.warn(e);
+        });
+      }
+      if(!job.data)work.push(job.task);
+    }
   }
   let river, panel;
   function stationArt() {
@@ -421,6 +457,10 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadHer
     culture:{file:'north-culture.js',plain:{},panel:{}},
     regional:{file:'north-regional.js',plain:{},panel:{}},
     sights:{file:'north-sights.js',plain:{},panel:{}},
+    landscape:{file:'north-landscape.js',plain:{},panel:{}},
+    outings:{file:'north-outings.js',plain:{},panel:{}},
+    grounds:{file:'north-grounds.js',plain:{},panel:{}},
+    relics:{file:'north-relics.js',plain:{},panel:{}},
   };
   let lastX=Infinity,lastZ=Infinity;
   // A trip can put several independently loaded districts in sight. Wait for
@@ -440,19 +480,22 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadHer
           releaseTreads(d);
           d.city=null;
         }
+        if(d.detail.size)releaseDetail(d);
         d.task=null;
         continue;
       }
+      approach(d,x,z,work);
       if (d.task){work.push(d.task);continue;}
       const palette=palettes[d.sites[0]?.finish];
       const station=d.sites.find(s=>['station','kwaksan','goeup','sinuiju'].includes(s.key));
-      const panel=station || d.sites.some(s=>s.key==='pyArena'||s.key==='kumsusan');
+      const panel=station || d.sites.some(s=>s.key==='pyArena'||s.key==='kumsusan'||
+        s.key==='jongjuStation'||s.key==='unjonStation');
       const task=Promise.all([loadScenery(), capital && file('skyline'),
         d.pack ? file(d.pack) : modelData(capital?'models':'cities'),
         panel && stationArt(), d.pack && loadHeritage?.(palette?.file||'heritage.js')]).then(([m,buf,models,art,paint])=>{
         if (signal.aborted || d.task!==task)return;
         d.city=m.createPyongyang({
-          scene, name:d.name, sites:d.sites, collider, models, blocks:buf && JSON.parse(td.decode(buf)),
+          scene, name:d.name, sites:d.sites, collider, models, detail:d.detail, blocks:buf && JSON.parse(td.decode(buf)),
           art, registerTread:b=>registerTread(b,d), station:station?.name.slice(0,-1),
           shared:d.pack && (palette ? (panel?palette.panel:palette.plain) : shared), ink:paint?.paintHeritage,
         });
@@ -460,6 +503,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadHer
         if(d.task===task) {
           d.task=null;
           releaseTreads(d);
+          releaseDetail(d);
           if(!signal.aborted)console.warn(e);
         }
       });
@@ -497,7 +541,10 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadHer
       river?.dispose();
       panel?.then(bitmap => bitmap?.close());
       vehicles?.dispose();
-      for (const d of districts.values()) d.city?.dispose();
+      for (const d of districts.values()) {
+        d.city?.dispose();
+        releaseDetail(d);
+      }
       districts.clear();
       treads.clear();
     },

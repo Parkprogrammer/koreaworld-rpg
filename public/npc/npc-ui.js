@@ -184,7 +184,12 @@ export function nearLeisure(n, act, a, here, memo) {
   if (d <= lim) return a;
   const key = act + (base === h ? 'h' : 'p');
   if (memo?.key === key && memo.src === a) return memo.a;
-  const f = lim * .9 / d, lbl = base === h ? String(h.label || '').replace(/\s*\d+층.*$/, '') : '';
+  // The stand-in sits on the line toward the far place; across the Han that line runs over the river, so step back toward
+  // the base until the point is dry (cover 3 is water).
+  const g = globalThis.__game, O = g?.manifest?.origin, wet = (la, lo) => !!O && g.coverAt?.((lo - O.lon) * O.kx, (O.lat - la) * O.kz) === 3;
+  let f = lim * .9 / d;
+  for (let k = 0; k < 18 && f > 0 && wet(base.lat + (a.lat - base.lat) * f, base.lon + (a.lon - base.lon) * f); k++) f = Math.max(0, f - .05);
+  const lbl = base === h ? String(h.label || '').replace(/\s*\d+층.*$/, '') : '';
   const c = { lat: base.lat + (a.lat - base.lat) * f, lon: base.lon + (a.lon - base.lon) * f, label: (lbl || here?.label) ? (lbl || here.label) + ' 동네' : '이 동네', est: 1 };
   if (memo) Object.assign(memo, { key, src: a, a: c });
   return c;
