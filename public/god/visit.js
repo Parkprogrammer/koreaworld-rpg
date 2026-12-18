@@ -182,12 +182,14 @@ async function note(g, n, head) {
 }
 
 // 문을 연 사람이 집 앞에 나와 플레이어를 보고 선다 (npc.js 손님 목록, public/npc 손님 규칙: 집 안이나 가게 안이면 그리지 않고, 남의 목록은 지우지 않는다).
-//   자리는 플레이어에게서 집 쪽으로 1.6 m (실제 현관 자리는 자료에 없어 단순화). 20초 지나거나 플레이어가 12 m 넘게 떠나면 들어간다
+//   자리는 집 쪽 건물 벽 앞 (실제 현관 자리는 자료에 없어 단순화, 벽을 못 찾으면 플레이어 앞 1.6 m). 20초 지나거나 플레이어가 12 m 넘게 떠나면 들어간다
 function atDoor(g, n) {
   const N = g.npc, P = g.st?.pos; if (!N || !P || g.home?.room || N.guestOnly || N.guests?.length) return;
   const h = xz(n.anchors.home.lat, n.anchors.home.lon); let dx = h[0] - P.x, dz = h[1] - P.z, l = Math.hypot(dx, dz);
   if (l < 2) { const y = g.st.camYaw || 0; dx = -Math.sin(y); dz = -Math.cos(y); l = 1; }
-  const x = P.x + dx / l * 1.6, z = P.z + dz / l * 1.6, q = { npc: n, id: n.uuid, x, z, y: g.heightAt?.(x, z) ?? P.y, yaw: Math.atan2(P.x - x, P.z - z), mode: 'stand', p: 0 };
+  // 집 쪽으로 0.5 m씩 가며 건물 벽(지붕 높이가 땅보다 2 m 넘게 높은 곳)을 찾아 그 앞 0.7 m에 세운다. 벽이 12 m 안에 없으면 플레이어 앞 1.6 m
+  let r = 1.6; for (let t = 1; t <= Math.min(12, l); t += 0.5) { const sx = P.x + dx / l * t, sz = P.z + dz / l * t; if ((g.surfaceAt?.(sx, sz) ?? 0) - (g.heightAt?.(sx, sz) ?? 0) > 2) { r = Math.max(1.2, t - 0.7); break; } }
+  const x = P.x + dx / l * r, z = P.z + dz / l * r, q = { npc: n, id: n.uuid, x, z, y: g.heightAt?.(x, z) ?? P.y, yaw: Math.atan2(P.x - x, P.z - z), mode: 'stand', p: 0 };
   const list = [q]; N.guests = list;
   const t0 = performance.now(), tm = setInterval(() => {
     const p = g.st?.pos; if (N.guests !== list) return clearInterval(tm);
