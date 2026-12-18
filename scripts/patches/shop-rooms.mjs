@@ -6,7 +6,7 @@ export function applyShopRooms({ shop, ui }) {
   const glsl = text => text.trim().replace(/^ +/gm, '');
   if (!['shop_rough', 'shop_rooms_albedo'].includes(ui.pbr[2])) throw Error('Shop texture slot changed');
   ui.pbr[2] = 'shop_rooms_albedo';
-  ui.hk.find(h => h[0] === 'shop')[1] = 'shop-rooms-v4-t62';
+  ui.hk.find(h => h[0] === 'shop')[1] = 'shop-rooms-v5-t62';
 
   // Remove the old dormant pseudo-letter program. The real sign atlas owns all text.
   shop[0][1] = shop[0][1].split('float shSeg(')[0].split('float shStrip(')[0].trimEnd() + '\n' + glsl(`
@@ -102,7 +102,10 @@ export function applyShopRooms({ shop, ui }) {
         if(k>=0&&k<10)kind=(int(round(k<5?vColor.g:vColor.b))>>((k%5)*4))&15;
       }
       #endif
-      float id=kind==0?(h3<.48?13.:14.):float(kind-1);
+      // Tenant unknown: a rough mix of what Seoul street floors hold (estimate: food and cafes,
+      // shops, clinics and offices, then lobbies), not one lobby repeated down the street.
+      float hR=t45Sample(shCl.x,shCl.y,37);
+      float id=kind>0?float(kind-1):hR<.17?8.:hR<.29?0.:hR<.39?9.:hR<.45?2.:hR<.51?6.:hR<.55?4.:hR<.60?7.:hR<.65?10.:hR<.69?11.:hR<.72?5.:hR<.84?13.:14.;
       float fade=1.-S(.055,.18,max(fw.x,fw.y));
       float gain=.69+.37*h1;
       vec3 room=mix(vec3(.145,.118,.087),vec3(.226,.207,.174),h8);
@@ -127,7 +130,7 @@ export function applyShopRooms({ shop, ui }) {
       float jamb=S(.19,.52,min(recess,bayW-recess));
       float rim=S(.2,.55,edge)*S(.22,.57,y)*(1.-.48*S(2.09,3.09,y));
       float coat=1.-S(.012,.071,abs(y-1.101));
-      float frost=kind==0?step(.52,h1)*(1.-S(.91,1.66,y))*.48:0.;
+      float frost=id>12.5?step(.52,h1)*(1.-S(.91,1.66,y))*.48:0.;
       float stripe=max(step(.66,h3)*coat*.46,door*shStrip(y-1.125,.019,fwY)*.5);
       vec3 tint=mix(vec3(1.,.978,.914),vec3(.884,.959,1.),h5);
       shRoom=room*tint*gain*(.54+.46*rim)*(1.-fresnel*.85)*(1.-stripe-frost);
