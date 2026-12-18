@@ -99,6 +99,8 @@ export function createSpeedHumps({ THREE }, scene) {
       }
     }
     mesh.count = n; mesh.instanceMatrix.needsUpdate = true;
+    // drawn only when some of it can be in view: the sphere around this rebuild's humps (same pixels, one draw call less when they are all behind the camera)
+    if (n) { mesh.computeBoundingSphere(); mesh.frustumCulled = true; }
     if (n && !mesh.parent) scene.add(mesh); else if (!n && mesh.parent) mesh.removeFromParent();
     return !cold;
   }
