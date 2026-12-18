@@ -1,6 +1,8 @@
 {
   "내 위치가 한반도 권역 밖이라 갈 수 없어요": "Your location is outside the Korean Peninsula map.",
   "남한": "South Korea",
+  "전차": "Tram",
+  "{0} 전차 {1}": "{0} tram {1}",
   "지역 이동 안내": "Region change",
   "휴전선을 넘어 북한으로 이동하시겠습니까?": "Cross the armistice line into North Korea?",
   "넘어가면 북한 지도와 주변 지형을 불러옵니다. 취소하면 지금 위치에 머뭅니다.": "Crossing will load the North Korea map and nearby terrain. Cancel to stay here.",
