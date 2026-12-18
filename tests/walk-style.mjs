@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import * as T from 'three';
-import { STYLES, STY, styPose, styOf, pickStyle, phoneShare, crowdPerson, walkStyleShader, nearPose, bakeArmStyles, BAKED, BAKE_WIDTH, strideOf, paceOf, neutralPhases, switchOk, ROWS, styBlend, pushesStroller, seatPhoneOn } from '../public/npc/walk-style.js';
+import { STYLES, STY, styPose, styOf, pickStyle, phoneShare, crowdPerson, walkStyleShader, nearPose, bakeArmStyles, BAKED, BAKE_WIDTH, strideOf, paceOf, neutralPhases, switchOk, ROWS, styBlend, pushesStroller, seatPhoneOn, pullsTrolley } from '../public/npc/walk-style.js';
 
 // 1. 인코딩: 자세 경계(0.5)와 번호가 그대로 남는다
 for (let s = 0; s < 16; s++) for (const q of [0, .2, .49, .4999, .5, .51, .8, .99]) for (const mode of [-1, 0, 1, 2]) {
@@ -205,6 +205,13 @@ assert.ok(freezing.f('rub') + freezing.f('warm') > .3 && mild.f('rub') + mild.f(
   const share = age => { let k = 0, n = 0; for (let i = 0; i < 400; i++) for (let t = 0; t < 300; t += 7) { n++; k += seatPhoneOn(Math.imul(i + 1, 2654435761) >>> 0, age, t) ? 1 : 0; } return k / n; };
   const y = share(24), o = share(75);
   assert.ok(Math.abs(y - .65) < .05 && Math.abs(o - .12) < .04 && y > o, 'seat phone shares ' + y + ' ' + o);
+}
+// 장바구니 끌개: 60세 이상 장보는 여자 30% 안팎, 남자는 적게, 시장 골목은 더 많이, 다른 활동, 비, 밤, 젊은 층은 0
+{
+  const share = (female, market) => { let k = 0; for (let i = 0; i < 20000; i++) k += pullsTrolley(Math.imul(i + 1, 2654435761) >>> 0, 72, female, 11, false, 'errand_shop', market) ? 1 : 0; return k / 20000; };
+  const f = share(true, false), m = share(false, false), fm = share(true, true);
+  assert.ok(Math.abs(f - .3) < .03 && m < .12 && fm > f, 'trolley shares ' + f + ' ' + m + ' ' + fm);
+  for (let i = 0; i < 2000; i++) { const sd = Math.imul(i + 1, 2654435761) >>> 0; assert.ok(!pullsTrolley(sd, 72, true, 11, true, 'errand_shop', true) && !pullsTrolley(sd, 72, true, 21, false, 'errand_shop', true) && !pullsTrolley(sd, 40, true, 11, false, 'errand_shop', true) && !pullsTrolley(sd, 72, true, 11, false, 'commute_transit', false)); }
 }
 console.log('[PASS] walk styles: encoding, phone share', phone.toFixed(3), 'cold pockets', cold(STY.pocket).toFixed(3), 'joint gap', worstGap.toFixed(4), 'leg gap', legGap.toFixed(4), 'sink', sink.toFixed(3), 'm, bake', bakeMs.toFixed(0), 'ms');
 console.log('  switch pop wrist (m) any phase', popAny.toFixed(3), 'neutral', popOk.toFixed(3));
