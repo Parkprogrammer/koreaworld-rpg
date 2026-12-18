@@ -184,8 +184,10 @@ function laneTable(e, list, deck) {
   }
   // Too few surveyed bins: keep the estimated lanes for the whole edge.
   if (counts.length < max(2, e.L/BIN*.3)) return null;
+  // Lower median: a pocket as long as the through part must not count as a
+  // through lane (lane 0 would then be the pocket for every car).
   counts.sort((a,b) => a-b);
-  const n = counts[counts.length >> 1], ref = new Float64Array(n);
+  const n = counts[(counts.length-1) >> 1], ref = new Float64Array(n);
   let m = 0;
   for (const b of bins) if (b && b.length === n) { m++; for (let i = 0; i < n; i++) ref[i] += b[i]; }
   for (let i = 0; i < n; i++) ref[i] /= m;
@@ -231,7 +233,7 @@ function laneTable(e, list, deck) {
   };
   // pk: a surveyed left-turn pocket. A left turner in lane 0 moves into it
   // from s0 (see speed below); before s0 its row is lane 0's own centre.
-  if (pk) pk.at = s => read(pk.row, s);
+  if (pk) { pk.at = s => read(pk.row, s); pk.l0 = s => read(P[0], s); }
   // Fractional lanes (a scooter filtering between lanes 0 and 1) read lane 0.
   return { n, pk, at(s, lane) { return read(P[max(0, min(lane | 0, n-1))], s); } };
 }
@@ -275,6 +277,53 @@ function pocket(e, raw, lane0) {
   }
   for (let k = 0; k < K; k++) row[k] = k < k0 ? lane0[k] : min(k > k1 ? row[k1] : row[k], lane0[k]-.5);
   return { s0: k0*BIN, row };
+}
+
+// What the pocket is for, read from the surveyed lane links themselves:
+// the tiles have no arrows, but the links that leave the pocket lane at the
+// stop line do turn. Follow every branch from the pocket lane over the
+// junction (up to 150 m) and record how it ends: 1 left, 2 U-turn, 4 on
+// straight ahead. A pocket with no link out of it keeps 3 (an estimate).
+// heads: link start points on a 2 m grid, built once per bind.
+function pocketKind(e, pk, links, heads) {
+  const p = e.pts, ex = p.at(-2), ez = p.at(-1), hx = e.dx1, hz = e.dz1;
+  const seen = new Set(), todo = [];
+  let kind = 0;
+  for (let i = floor(ex/2)-22; i <= floor(ex/2)+22; i++)
+    for (let j = floor(ez/2)-22; j <= floor(ez/2)+22; j++)
+      for (const r of heads.get(i*100003+j) || []) {
+        // The pocket lane itself, or a turn link starting where it ends
+        // (the survey does not always join them).
+        const [x,z,X,Z] = links[r], len = hypot(X-x,Z-z);
+        if (len < .5) continue;
+        const al = (x-ex)*hx+(z-ez)*hz, off = (z-ez)*hx-(x-ex)*hz, s = min(e.L, e.L+al);
+        const f = ((X-x)*hx+(Z-z)*hz)/len, g = ((X-x)*hz-(Z-z)*hx)/len;
+        if (al < -40 || al > 12 || s < pk.s0 || !(f > .8 && al < 2 || g > .2 && f > -.2 && al > -25)) continue;
+        const po = pk.at(s);
+        if (abs(off-po) < 1.2 && abs(off-po) < abs(off-pk.l0(s))-.6) { seen.add(r); todo.push([r,0,null]); }
+      }
+  // A branch that has turned left runs on 25 m more: a U-turn keeps
+  // turning, a left turn straightens out on the cross street.
+  while (todo.length && seen.size < 400) {
+    const [r, d, t] = todo.pop(), [x,z,X,Z] = links[r], len = hypot(X-x,Z-z) || 1;
+    const ux = (X-x)/len, uz = (Z-z)/len, F = ux*hx+uz*hz, G = ux*hz-uz*hx;
+    if (G < -.7) continue;
+    const turned = t ?? (G > .7 || F < -.7 ? d : null);
+    let next = false;
+    if (d+len < 150 && (turned == null || d+len < turned+25))
+      for (let i = floor(X/2)-1; i <= floor(X/2)+1; i++)
+        for (let j = floor(Z/2)-1; j <= floor(Z/2)+1; j++)
+          for (const q of heads.get(i*100003+j) || []) {
+            const [a,b,A,B] = links[q], l = hypot(A-a,B-b);
+            if (seen.has(q) || l < .3 || hypot(a-X,b-Z) > .8 || ((A-a)*ux+(B-b)*uz)/l < .3) continue;
+            seen.add(q); todo.push([q,d+len,turned]); next = true;
+          }
+    if (next) continue;
+    if (F < -.5) kind |= 2;
+    else if (G > .5) kind |= 1;
+    else if (F > .9 && (X-ex)*hx+(Z-ez)*hz > 20) kind |= 4;
+  }
+  return kind || 3;
 }
 
 function hold(row, end, range) {
@@ -401,6 +450,7 @@ function bind(graph, x, z, data, touched, stopRem) {
   // would get the same surveyed lanes, and their entry gates are separate,
   // so cars entered both side by side into one lane. Keep their estimates.
   const pair = new Map();
+  let heads;
   for (const e of rows.keys()) if (e.u >= 0 && e.v >= 0) {
     const k = e.u*1048576+e.v;
     pair.set(k, (pair.get(k) || 0)+1);
@@ -408,6 +458,17 @@ function bind(graph, x, z, data, touched, stopRem) {
   for (const [e,row] of rows) {
     if (row.ln && pair.get(e.u*1048576+e.v) > 1) row.ln = null;
     const L = !row.deck && graph.lights[e.el], hd = { zones:row.zones, ln:row.ln && laneTable(e,row.ln,row.deck) };
+    if (hd.ln?.pk) {
+      if (!heads) {
+        heads = new Map();
+        for (let r = 0; r < links.length; r++) {
+          const k = floor(links[r][0]/2)*100003+floor(links[r][1]/2);
+          if (!heads.has(k)) heads.set(k, []);
+          heads.get(k).push(r);
+        }
+      }
+      hd.ln.pk.kind = pocketKind(e,hd.ln.pk,links,heads);
+    }
     if (L && !(L.dup >= 0)) {
       const station = hold(row,e.L,min(40,(L[7] || 12)+18));
       // stopRem also identifies sharp forks. Preserve their extra queue
@@ -460,7 +521,57 @@ function limit(e, s, half, speed) {
   return speed;
 }
 
+// One carriageway drawn as two map lines between the same two junctions.
+// Same direction: two edges with separate entry gates let cars drive into
+// one lane side by side, so the later copy takes no new cars (cf, as a
+// car-free street; a bus route on it keeps it). Opposite one-way lines
+// snapped onto one ramp met head-on on the same centre: both keep right of
+// the shared line (sh) like a two-way road. Lines are only taken as one
+// when three points of each lie within 2.5 m of the other (an estimate).
+// Other edges between the same two junctions in the same direction share
+// one entry gate (gk) in the core.
+function near2(e, o) {
+  let sum = 0;
+  for (const f of [.25,.5,.75]) {
+    const t = e.L*f, c = e.cumLen;
+    let i = 1;
+    while (i < c.length-1 && c[i] < t) i++;
+    const p = e.pts, u = (t-c[i-1])/((c[i]-c[i-1]) || 1);
+    const x = p[2*i-2]+(p[2*i]-p[2*i-2])*u, z = p[2*i-1]+(p[2*i+1]-p[2*i-1])*u, q = o.pts;
+    let d = Infinity;
+    for (let k = 0; k+3 < q.length; k += 2) {
+      const ax = q[k], az = q[k+1], dx = q[k+2]-ax, dz = q[k+3]-az, l = dx*dx+dz*dz || 1;
+      const w = max(0, min(1, ((x-ax)*dx+(z-az)*dz)/l));
+      d = min(d, hypot(ax+dx*w-x, az+dz*w-z));
+    }
+    sum += d;
+  }
+  return sum/3 < 2.5;
+}
+export function sharedRoads(graph) {
+  const by = new Map(), out = { dup:0, shared:0, gate:0 };
+  for (const e of graph.edges || []) {
+    if (e.dead || e.ys || e.u < 0 || e.v < 0 || e.u === e.v) continue;
+    for (const k of [e.u*1048576+e.v, e.v*1048576+e.u]) for (const o of by.get(k) || []) {
+      if (o.ys || o.cf || e.cf) continue;
+      // Two separate carriageways between the same junctions (main and
+      // collector lanes) start from one node: one entry gate for both.
+      if (o.u === e.u && !(near2(e,o) && near2(o,e))) { e.gk = o.gk ??= o.id; out.gate++; continue; }
+      if (!near2(e,o) || !near2(o,e)) continue;
+      if (o.u === e.u) {
+        const keep = e.b && !o.b ? e : o;
+        (keep === e ? o : e).cf = 1; out.dup++;
+      } else if ((e.ow || e.sep) && (o.ow || o.sep) && !e.sh) { e.sh = o.sh = 1; out.shared++; }
+    }
+    const k = e.u*1048576+e.v;
+    if (!by.has(k)) by.set(k, []);
+    by.get(k).push(e);
+  }
+  return out;
+}
+
 export function hdTraffic(graph, stopRem, refresh, near = hdNear) {
+  graph.shared ??= sharedRoads(graph);
   let generation, lastX, lastZ, request = 0, disposed = false;
   const touched = new Set();
   function clear() {
@@ -493,7 +604,9 @@ export function hdTraffic(graph, stopRem, refresh, near = hdNear) {
       const s = ag.motion[0], half = ag.len*.5;
       const pk = e.hd?.ln?.pk;
       if (ag.pk && (ag.pk !== e || !pk || ag.lane !== 0 || ag.turn !== 1)) ag.pk = null;
+      // A U-turn leaves on a road heading back; any other left exit is a left.
       if (pk && !ag.pk && ag.turn === 1 && ag.lane === 0 && ag.nf === e && !ag.sr && !ag.pursuit &&
+          pk.kind & (ag.nx && ag.nx.dx0*e.dx1+ag.nx.dz0*e.dz1 < -.7 ? 2 : 1) &&
           s > pk.s0-8 && e.L-s > 8 && pocketFree(pk,e,ag,s)) ag.pk = e;
       if (ag.pk) { (pk.q ||= new Set()).add(ag); if (e.L-s > 35) ag.sig = 1; }
       sp = limit(e,s,half,sp);

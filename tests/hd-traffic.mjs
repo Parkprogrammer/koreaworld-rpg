@@ -116,7 +116,25 @@ for (const [x,z,regional] of [[0,0,false],[175000,267000,true]]) {
   assert.ok(!c.pk && !d.pk, 'through car and an early car stay in lane 0');
   a.turn = 0; hd.speed(a,e,15);
   assert.ok(!a.pk, 'a changed route leaves the pocket');
+  assert.equal(ln.pk.kind, 3, 'no link out of the pocket: left or U (estimate)');
   hd.dispose();
+  // The links leaving the pocket over the junction tell what it is for.
+  const kindOf = async out => {
+    const gk = junction(0,0,false), ek = gk.edges.find(e => e.el === 0 && e.dx1 === 1);
+    const h = hdTraffic(gk,estimate,() => {},async () => ({links:[...links, ...out]}));
+    await h.update(0,0,0);
+    const k = ek.hd?.ln?.pk?.kind, left = {motion:[60],len:4.5,turn:1,lane:0,nf:ek,edge:ek,active:true,nx:{dx0:0,dz0:-1}};
+    const u = {...left, nx:{dx0:-1,dz0:0}};
+    h.speed(left,ek,15); const lp = left.pk === ek;
+    left.pk = null; left.turn = 0; h.speed(left,ek,15);
+    h.speed(u,ek,15);
+    h.dispose();
+    return [k, lp, u.pk === ek];
+  };
+  assert.deepEqual(await kindOf([[-5,0,0,-4,1,0],[0,-4,1,-30,1,0]]), [1,true,false], 'left pocket: left turners only');
+  assert.deepEqual(await kindOf([[-5,0,-1,-3,1,0],[-1,-3,-1,-7,1,0],[-1,-7,-4,-10,1,0],[-4,-10,-20,-10,1,0]]), [2,false,true], 'U-turn pocket: U-turners only');
+  assert.deepEqual(await kindOf([[-5,0,10,0,1,0],[10,0,30,0,1,0]]), [4,false,false], 'through lane on the left: no turner moves in');
+  assert.deepEqual(await kindOf([[-5,0,0,-4,1,0],[0,-4,1,-30,1,0],[-5,0,-1,-3,1,0],[-1,-3,-1,-7,1,0],[-1,-7,-4,-10,1,0],[-4,-10,-20,-10,1,0]]), [3,true,true], 'left and U arrows');
   const g2 = junction(0,0,false), x = g2.edges.find(e => e.el === 0 && e.dx1 === 1);
   for (const o of g2.edges) o.c = 0;
   const hd2 = hdTraffic(g2,estimate,() => {},async () => ({links, stops:[[-17,.5,-17,7]], crossings:[[-9,0,1,0,6,2]]}));

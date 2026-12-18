@@ -1,7 +1,7 @@
 // 차선 규율 점검: 거리 교통 차가 차로를 지키는지 잰다. 차로 경계에 걸친 표본, 6초 넘게 걸친 표본, 중앙선 침범,
 // 차로 변경 횟수와 위치(신호 정지선 앞 30 m 안, 교차로 안), 그리고 정밀도로지도(국토지리정보원 A2 차로 링크) 실제 차로 중심과의 거리.
 // 좌회전 전용차로(포켓) 사용률, 고속도로,다리 간선의 실제 차로 중심 비율과 그려진 차도 밖 비율, 차체 겹침 쌍도 센다.
-// Usage: node tests/lane-discipline.mjs (LD_SPOTS=a,b or x:z, LD_FRAMES=n, LD_DEBUG=1, LD_PK=1 pocket lines, LD_EDGE=id,id lane/drawn road cross sections, LD_OVN=n)
+// Usage: node tests/lane-discipline.mjs (LD_SPOTS=a,b or x:z, LD_FRAMES=n, LD_DEBUG=1, LD_PK=1 pocket lines, LD_EDGE=id,id lane/drawn road cross sections, LD_OVN=n, LD_PKY=1 surveyed turn paths, LD_PKX=1 edges near a pocket end, LD_AG=edge ids agent states, LD_OFF=1 off-road rows, LD_PKDBG=edge ids)
 // 고속도로 비교(2026-12-18): LD_SPOTS=-7000:1000,-8000:2000,5000:3000,-14000:-2000,15000:0,3000:5000,0:7000,12000:3000,8000:1000
 //   기존 차로 중심 24%, 차선 위 52%, 차도 밖 2.1% -> 정밀도로지도 차로 67%, 19%, 1.0%.
 // 준비 부분(청크 차도 판정, 모의 fetch)은 tests/traffic-drive.mjs와 같다.
@@ -18,6 +18,7 @@ import { createRealChunkReader } from './helpers/real-chunks.mjs';
 import '../scripts/lib/world-static.mjs';
 import '../scripts/lib/han-river.mjs';
 globalThis.postMessage = (...a) => globalThis.self?.postMessage(...a);
+if (process.env.LD_PKDBG) globalThis.__pkDbg = new Set(process.env.LD_PKDBG.split(",").map(Number));
 
 const trafficMeta = JSON.parse(fs.readFileSync('public/data/traffic-meta.json', 'utf8'));
 const worldStatic = JSON.parse(fs.readFileSync('public/data/world-static.json', 'utf8'));
@@ -149,9 +150,17 @@ try {
       if (k === 150 && process.env.LD_DEBUG) {
         let ln = 0, dk = 0, pk = 0, dkAll = 0; const xs = new Set();
         for (const e of traffic.graph.edges) { if (Math.hypot(e.mx - x, e.mz - z) > 450) continue; const d = e.c === 0 || e.bridge || e.ys; if (d) dkAll++; if (!e.hd?.ln) continue; ln++; if (d) dk++; if (e.hd.ln.pk) { pk++; if (xs.size < 6) xs.add(e.id + ':' + Math.round(e.L) + '@' + e.hd.ln.pk.s0); } }
-        console.log('HDLN', name, { ln, deckLn: dk, deckEdges: dkAll, pockets: pk, eg: [...xs] });
-        if (process.env.LD_PK) for (const e of traffic.graph.edges) if (e.hd?.ln?.pk && Math.hypot(e.mx - x, e.mz - z) < 450) { const ex = (traffic.graph.nodes?.[e.v]?.[3] || []).map(id => traffic.graph.edges[id]).filter(c => c.v !== e.u).map(c => turnOf(e, c)); console.log('PKE', e.id, Math.round(e.L), 's0', e.hd.ln.pk.s0, 'n', e.hd.ln.n, 'el', e.el, 'ow', e.ow | 0, 'sep', e.sep | 0, 'exits', ex.join(','), 'cars', traffic.agents.filter(a => a.active && a.edge === e).length); }
+        console.log('HDLN', name, traffic.graph.shared, { ln, deckLn: dk, deckEdges: dkAll, pockets: pk, eg: [...xs], nHist: traffic.graph.edges.filter(e => e.hd?.ln && Math.hypot(e.mx - x, e.mz - z) < 450).reduce((h, e) => (h[e.hd.ln.n] = (h[e.hd.ln.n] || 0) + 1, h), {}) });
+        if (process.env.LD_PK) for (const e of traffic.graph.edges) if (e.hd?.ln?.pk && Math.hypot(e.mx - x, e.mz - z) < 450) { const ex = (traffic.graph.nodes?.[e.v]?.[3] || []).map(id => traffic.graph.edges[id]).filter(c => c.v !== e.u).map(c => turnOf(e, c)); if (process.env.LD_PKY) { const [ex, ez] = [e.pts.at(-2), e.pts.at(-1)], hx = e.dx1, hz = e.dz1, lx = hz, lz = -hx; let L = 0, U = 0; for (const [ax, az, bx, bz] of hd.links) { const ll = Math.hypot(bx - ax, bz - az); if (ll < .5) continue; const ux = (bx - ax) / ll, uz = (bz - az) / ll, al = (ax - ex) * hx + (az - ez) * hz, lt = (ax - ex) * lx + (az - ez) * lz; const sr = e.sr ?? 15, pl = -e.hd.ln.pk.at(e.L - sr), l0 = -e.hd.ln.at(e.L - sr, 0); const f = ux * hx + uz * hz, g = ux * lx + uz * lz; if (al > -sr - 8 && al < -sr + 14 && f > .2 && g > .2) { if (Math.abs(lt - pl) < 2) L++; else if (Math.abs(lt - l0) < 1.6) U++; } } const ex2 = (traffic.graph.nodes?.[e.v]?.[3] || []).map(id => traffic.graph.edges[id]).filter(c => c.v !== e.u).map(c => turnOf(e, c)); const tails = []; for (const [ax, az, bx, bz] of hd.links) { const ll = Math.hypot(bx - ax, bz - az); if (ll < .5) continue; const ux = (bx - ax) / ll, uz = (bz - az) / ll, al = (ax - ex) * hx + (az - ez) * hz, lt = (ax - ex) * lx + (az - ez) * lz; const sr = e.sr ?? 15, pl = -e.hd.ln.pk.at(e.L - sr); const f = ux * hx + uz * hz, g = ux * lx + uz * lz; if (!(al > -sr - 8 && al < -sr + 14 && f > .2 && g > .2 && Math.abs(lt - pl) < 2)) continue;
+            let cx = bx, cz = bz, dx = ux, dz = uz; for (let st = 0; st < 25; st++) { let nb = null, bd = .7; for (const q of hd.links) { const d = Math.hypot(q[0] - cx, q[1] - cz); const ql = Math.hypot(q[2] - q[0], q[3] - q[1]); if (d < bd && ql > .3 && ((q[2] - q[0]) * dx + (q[3] - q[1]) * dz) / ql > .5) { bd = d; nb = q; } } if (!nb) break; const ql = Math.hypot(nb[2] - nb[0], nb[3] - nb[1]); dx = (nb[2] - nb[0]) / ql; dz = (nb[3] - nb[1]) / ql; cx = nb[2]; cz = nb[3]; if (dx * lx + dz * lz > .9 || dx * hx + dz * hz < -.9) break; }
+            const F = dx * hx + dz * hz, G = dx * lx + dz * lz, kind = G > .7 ? 'LEFT' : F < -.7 ? 'UTURN' : 'other';
+            const cand = []; for (const c of traffic.graph.edges) { if (c.dead) continue; const p = c.pts; for (let i = 0; i + 3 < p.length; i += 2) { const sx = p[i + 2] - p[i], sz = p[i + 3] - p[i + 1], sl = Math.hypot(sx, sz); if (sl < .1 || (sx * dx + sz * dz) / sl < .8) continue; const t = ((cx - p[i]) * sx + (cz - p[i + 1]) * sz) / sl; if (t < -5 || t > sl + 5) continue; const d = Math.abs((cx - p[i]) * sz - (cz - p[i + 1]) * sx) / sl; if (d < 9) { const nd = (n) => { const N = traffic.graph.nodes[n]; return N ? Math.round(Math.hypot(N[0] - ex, N[1] - ez)) : -1; }; cand.push(c.id + '/lat' + d.toFixed(0) + '/s' + Math.round(c.cumLen[i / 2] + t) + '/L' + Math.round(c.L) + '/u' + c.u + ':' + nd(c.u) + 'm/c' + c.c); break; } } }
+            tails.push(kind + '[' + cand.join(',') + ']'); }
+          console.log('PKY', name, e.id, 'hdLeft', L, 'hdU', U, 'graphLeft', ex2.includes(1) ? 1 : 0, 'el', e.el, 'v', e.v, 'tails', [...new Set(tails)].join(' ')); }
+        if (process.env.LD_PKX) { const [ex, ez] = [e.pts.at(-2), e.pts.at(-1)], near = []; for (const c of traffic.graph.edges) { if (c === e || c.dead) continue; for (let i = 0; i < c.pts.length; i += 2) { const d = Math.hypot(c.pts[i] - ex, c.pts[i + 1] - ez); if (d < 45) { const cr = e.dx1 * (c.pts[i + 1] - ez) - e.dz1 * (c.pts[i] - ex); near.push(c.id + '/c' + c.c + '/u' + c.u + '/v' + c.v + '/d' + Math.round(d) + '/i' + i / 2 + '/' + (c.pts.length / 2) + '/lat' + Math.round(-cr)); break; } } } console.log('PKX', e.id, 'end', Math.round(ex), Math.round(ez), 'v', e.v, 'dir', e.dx1.toFixed(2), e.dz1.toFixed(2), near.join(' ')); }
+          console.log('PKE', e.id, Math.round(e.L), 's0', e.hd.ln.pk.s0, 'kind', e.hd.ln.pk.kind, 'n', e.hd.ln.n, 'el', e.el, 'ow', e.ow | 0, 'sep', e.sep | 0, 'exits', ex.join(','), 'cars', traffic.agents.filter(a => a.active && a.edge === e).length); }
       }
+      if (process.env.LD_AG && k % 150 === 0) for (const a of traffic.agents) if (a.active && process.env.LD_AG.split(',').includes(String(a.edge?.id))) console.log('AG', k, a.slot, a.kind, a.edge.id, a.lane, a.motion[0].toFixed(1), a.motion[1].toFixed(1), 'who', a._who, a._wr?.kind ?? (typeof a._wr), a._wr?.edge?.id, 'nx', a.nx?.id, 'sig', a.sig, 'spawnN', a.spawnN, 'stT', (a.stT ?? a.stuckT ?? '').toString().slice(0,5), Object.keys(a).filter(k => /^(bk|blk|wait|hold|yl|stop)/.test(k)).map(k => k + '=' + String(a[k]).slice(0,10)).join(' '));
       if (k === 150 && process.env.LD_EDGE) for (const id of process.env.LD_EDGE.split(',')) {
         const e = traffic.graph.edges[+id];
         for (const f of [0.2, 0.5, 0.77]) {
@@ -160,7 +169,7 @@ try {
           let road = ''; for (let o = -16; o <= 16; o += 1) road += classify(cx - tz * o, cz + tx * o) === 1 ? '#' : classify(cx - tz * o, cz + tx * o) === 2 ? '.' : ' ';
           const hdo = [];
           for (const [ax, az, bx, bz] of hd.links) { const ll = Math.hypot(bx - ax, bz - az); if (ll < .5 || ((bx - ax) * tx + (bz - az) * tz) / ll < .94) continue; const u = (cx - ax) * (bx - ax) / ll + (cz - az) * (bz - az) / ll; if (u < 0 || u > ll) continue; const qx = ax + (bx - ax) * u / ll, qz = az + (bz - az) * u / ll, o = -(qx - cx) * tz + (qz - cz) * tx; if (Math.abs(o) < 16 && Math.abs((qx - cx) * tx + (qz - cz) * tz) < 2) hdo.push(o.toFixed(1)); }
-          console.log('EDGE', id, 'c', e.c, 'w', e.w, 'sep', e.sep, 'ow', e.ow | 0, 's', Math.round(sS), '|' + road + '| -16..16', 'hd', hdo.sort((a, b) => a - b).join(','), 'lanes', [0, 1, 2, 3].slice(0, X.laneCount(e)).map(l => X.laneOff(e, l, 1.9, sS).toFixed(1)).join(','), 'tbl', e.hd?.ln ? [0, 1, 2, 3].slice(0, e.hd.ln.n).map(l => e.hd.ln.at(sS, l).toFixed(1)).join(',') : '-');
+          console.log('EDGE', id, 'ri', e.ri, 'pts', e.pts.map(Math.round).join(','), 'c', e.c, 'w', e.w, 'sep', e.sep, 'ow', e.ow | 0, 's', Math.round(sS), '|' + road + '| -16..16', 'hd', hdo.sort((a, b) => a - b).join(','), 'lanes', [0, 1, 2, 3].slice(0, X.laneCount(e)).map(l => X.laneOff(e, l, 1.9, sS).toFixed(1)).join(','), 'tbl', e.hd?.ln ? [0, 1, 2, 3].slice(0, e.hd.ln.n).map(l => e.hd.ln.at(sS, l).toFixed(1)).join(',') : '-');
         }
       }
       if (k < 150) continue;
@@ -202,7 +211,7 @@ try {
         r.n++;
         // 그려진 차도(청크 도로, 고가 상판 포함) 밖에 차 중심이 있나
         const xw = e.c === 0 || e.bridge;
-        if (classify(m[4], m[6], 1) !== 1) { r.off = (r.off || 0) + 1; if (xw) r.xOff = (r.xOff || 0) + 1; }
+        if (classify(m[4], m[6], 1) !== 1) { r.off = (r.off || 0) + 1; if (process.env.LD_OFF) console.log("OFF", name, a.kind, e.id, e.c, e.sh | 0, e.cf | 0, e.gk ?? "-", Math.round(s), a.lane, a.lo.toFixed(1)); if (xw) r.xOff = (r.xOff || 0) + 1; }
         if (xw) r.xN = (r.xN || 0) + 1;
         if (HG.size) {
           let bd = 9;
