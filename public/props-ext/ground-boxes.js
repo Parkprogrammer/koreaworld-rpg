@@ -116,7 +116,7 @@ function cabinetGeometry(THREE) {
 
 export function createGroundBoxes({ THREE }, scene) {
   const G = () => globalThis.__game, per = new Map(), o3 = new THREE.Object3D(), col = new THREE.Color();
-  let guAt = null, mesh = null, key = '', dead = 0, colls = [];
+  let guAt = null, mesh = null, key = '', dead = 0, colls = [], more = 0;
   fetch(new URL('data/seoul-district-boundaries.json', document.baseURI)).then(r => r.json()).then(j => { guAt = districtIndex(j); key = ''; }, () => {});
   const toLL = (x, z) => { const o = G()?.manifest?.origin; return o ? [o.lat - z / o.kz, o.lon + x / o.kx] : null; };
   // one chunk's box slots, computed once: per slot the fitting shifts [x, y, z, yaw, collider, tint], at least 30 m apart.
@@ -173,6 +173,8 @@ export function createGroundBoxes({ THREE }, scene) {
   }
   // solid street furniture already standing there (baked hydrants, benches, bike racks, bins: collider prop obstacles), checked
   //   along the box at the moment of drawing because those rows follow the player too
+  // take a set of this module's colliders out of the shared list in one pass (same order as splicing them one by one)
+  const drop = (ex, cs) => { if (!cs.length) return; const S = new Set(cs); let j = 0; for (let i = 0; i < ex.length; i++) if (!S.has(ex[i])) ex[j++] = ex[i]; ex.length = j; };
   const blocked = (coll, b) => { const ux = Math.cos(b[3]), uz = -Math.sin(b[3]); for (const t of [-.6, 0, .6]) if (coll.hits?.({ x: b[0] + ux * t, z: b[2] + uz * t }, .65)) return true; return false; };
   function rebuild(px, pz) {
     const g = G(), avoid = [];
@@ -181,13 +183,15 @@ export function createGroundBoxes({ THREE }, scene) {
     for (const s of g?.busStops?.stops || []) avoid.push([s.x, s.z, 5]);
     // take this module's own boxes out of the collider first: the clearance check below must not see them
     const coll = g.streamer.collider, ex = coll.extra;
-    for (const c of colls) { const i = ex.indexOf(c); if (i >= 0) ex.splice(i, 1); }
+    drop(ex, colls);
     colls = [];
-    const list = [];
+    const list = [], t0 = performance.now();
     // street trees and lamps are placed a moment after the chunks: wait for them so a box never lands on one
     let cold = !(g?.streetlights?.version > 0);
     for (let tx = Math.floor((px - R) / 500); tx <= Math.floor((px + R) / 500); tx++) for (let tz = Math.floor((pz - R) / 500); tz <= Math.floor((pz + R) / 500); tz++) {
       if (!g.streamer.isChunkLoaded?.(tx, tz)) continue;
+      // a new chunk's slots take a few ms each: past 4 ms in this call the rest wait for the quick retry (a moment later, same result)
+      if (!per.has(tx + ',' + tz) && performance.now() - t0 > 4) { cold = true; more = 1; continue; }
       const a = chunkBoxes(tx, tz);
       if (!a) { cold = true; continue; }
       for (const alt of a) {
@@ -214,21 +218,23 @@ export function createGroundBoxes({ THREE }, scene) {
     if (n && !mesh.parent) scene.add(mesh); else if (!n && mesh.parent) mesh.removeFromParent();
     return !cold;
   }
-  const tick = setInterval(() => {
+  const run = () => {
     if (dead || !guAt) return;
     const g = G(), P = g?.st?.pos;
     if (!P || !g.streamer?.roadsOfChunk) return;
     const k = Math.round(P.x / 80) + ',' + Math.round(P.z / 80) + ',' + (g.streamer.committedCount >> 3) + ',' + (g.streetlights?.version | 0);
     if (k === key) return;
-    key = k;
+    key = k; more = 0;
     if (!rebuild(P.x, P.z)) key = '';
-  }, 1000);
+    if (more) setTimeout(run, 50);
+  };
+  const tick = setInterval(run, 1000);
   return {
     get count() { return mesh?.count || 0; },
     dispose() {
       dead = 1; clearInterval(tick);
       const ex = G()?.streamer?.collider?.extra;
-      if (ex) for (const c of colls) { const i = ex.indexOf(c); if (i >= 0) ex.splice(i, 1); }
+      if (ex) drop(ex, colls);
       if (mesh) { mesh.removeFromParent(); mesh.geometry.dispose(); mesh.material.dispose(); }
     },
   };

@@ -2,14 +2,15 @@
 //   1. City gas risers (도시가스 배관) on low-rise housing. Gas pipes above ground run on the outside wall and are painted yellow by rule;
 //      a villa or multi-family house has a riser by a corner of the wall that faces the alley, a small row of gas meters at 1.6 to 2.0 m
 //      (the legal meter height band) fed from a header pipe, and a short branch into the wall at each upper floor.
+//   1b. Rain downpipes by a wall end and air conditioner outdoor units on brackets at upper floors of the same walls (wallKit).
 //   2. Traffic convex mirrors (도로반사경) at blind alley mouths: a round mirror with an orange rim on a 2.6 m post at the corner where an
 //      alley meets another neighbourhood street, turned toward the driver coming out of the alley.
 //   Where: buildings 5.5 to 17.5 m from ground to roof with a 50 to 600 m2 footprint whose wall faces an alley or local street (class 4
 //   to 6) and not a main road; mirrors at ends of class 4 and 5 ways that meet a class 3 to 5 street at more than 50 degrees.
 //   Positions, shares (about 70 % of such houses, half of such mouths), meter counts and sizes are estimates: no public data lists them.
-//   Drawing: two instanced meshes (+2 draw calls within 160 m), no shadows. Mirror posts are solid (rotated boxes in the collider extra
-//   list); pipes and meters sit on the wall and are not. Out of the main bundle (public/props-ext, loaded by sign-extras.js).
-const R = 160, RM = 200, MAXB = 6000, MAXM = 160;
+//   Drawing: the shared street box pool (box-pool.js) and one mirror mesh (+1 draw call of its own within 200 m). Mirror posts are
+//   solid (rotated boxes in the collider extra list); pipes and meters sit on the wall and are not. Out of the main bundle (public/props-ext, loaded by sign-extras.js).
+const R = 160, RM = 200, MAXB = 9000, MAXM = 160, forceLow = new URLSearchParams(globalThis.location?.search).get('lowspec') === '1';
 export const hash = (a, b) => { let h = (Math.imul(a | 0, 374761393) + Math.imul(b | 0, 668265263)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 export const isBldg = b => !b.tank && !b.ledge && b.bx === undefined && b.pts?.length >= 6;
 export const pip = (x, z, P) => { let c = false; for (let i = 0, n = P.length / 2, j = n - 1; i < n; j = i++) { const xi = P[i * 2], zi = P[i * 2 + 1], xj = P[j * 2], zj = P[j * 2 + 1]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) c = !c; } return c; };
@@ -78,6 +79,55 @@ export function riser(P, g, top, cls, inOther, seed) {
   return null;
 }
 
+// rain downpipe and air conditioner outdoor units on the same kind of wall (villa or small house facing an alley): one downpipe by a
+//   wall end (85 %), and on each upper floor a 40 % chance of an outdoor unit hung on a steel bracket at floor level (below the windows)
+//   with its refrigerant pipe into the wall. Boxes as riser(): [x, y above ground, z, sx, sy, sz, colour, ux, uz]; avoid: [[x, z]] riser spots
+export function wallKit(P, top, g, cls, inOther, seed, avoid = []) {
+  const n = P.length >> 1;
+  let s = 0;
+  for (let i = 0; i < n; i++) { const j = (i + 1) % n; s += P[i * 2] * P[j * 2 + 1] - P[j * 2] * P[i * 2 + 1]; }
+  const area = Math.abs(s) / 2, h = top - g;
+  if (area < 40 || area > 900 || h < 5.5 || h > 20) return null;
+  const sg = s < 0 ? -1 : 1, i0 = Math.floor(hash(seed, 25) * n), B = [];
+  for (let q = 0; q < n; q++) {
+    const i = (i0 + q) % n, j = (i + 1) % n, xi = P[i * 2], zi = P[i * 2 + 1], dx = P[j * 2] - xi, dz = P[j * 2 + 1] - zi, L = Math.hypot(dx, dz);
+    if (L < 4) continue;
+    const ux = dx / L, uz = dz / L, nx = sg * uz, nz = -sg * ux, mx = xi + dx / 2, mz = zi + dz / 2;
+    let c = 9;
+    for (const e of [1.5, 3, 4.5, 6]) c = Math.min(c, cls(mx + nx * e, mz + nz * e, .6));
+    if (c < 4 || c > 6) continue;
+    const at = (t, y, o, sx, sy, sz, col) => B.push([xi + ux * t + nx * o, y, zi + uz * t + nz * o, sx, sy, sz, col, ux, uz]);
+    const near = t => avoid.some(([x, z]) => Math.hypot(xi + ux * t - x, zi + uz * t - z) < 1.1);
+    // downpipe: the wall end without the gas riser and with no neighbour against it
+    if (hash(seed, 21) < .85) {
+      for (const t of hash(seed, 22) < .5 ? [.14, L - .14] : [L - .14, .14]) {
+        if (near(t) || inOther(xi + ux * t + nx * .3, zi + uz * t + nz * .3)) continue;
+        at(t, (h - .25) / 2 + .12, .07, .09, h - .5, .09, 4);    // pipe
+        at(t, h - .25, .12, .16, .16, .2, 4);                    // outlet box under the parapet
+        at(t, .12, .16, .09, .09, .22, 4);                       // shoe turning out at the foot
+        for (let y = 1.5; y < h - .6; y += 2.2) at(t, y, .03, .14, .03, .06, 1); // clamps
+        avoid.push([xi + ux * t, zi + uz * t]);
+        break;
+      }
+    }
+    const fl = Math.max(1, Math.round((h - .9) / 3.1)), fh = (h - .9) / fl;
+    for (let f = 1; f < fl; f++) {
+      if (hash(seed, 30 + f) >= .4) continue;
+      const t = L * (.25 + .5 * hash(seed, 40 + f));
+      if (t < .7 || t > L - .7 || near(t) || inOther(xi + ux * t + nx * .5, zi + uz * t + nz * .5)) continue;
+      const y = f * fh + .1;
+      at(t, y + .3, .34, .78, .55, .28, 5);                      // casing
+      at(t + .1, y + .3, .485, .42, .42, .012, 3);               // fan grille
+      for (const a of [-.3, .3]) { at(t + a, y - .02, .25, .04, .04, .5, 1); at(t + a, y + .12, .02, .04, .3, .04, 1); } // bracket arms and wall plates
+      at(t - .44, y + .45, .2, .04, .04, .3, 4);                 // pipes out of the side back to the wall
+      at(t - .62, y + .45, .05, .36, .05, .05, 4);               // along the wall into the sleeve
+      avoid.push([xi + ux * t, zi + uz * t]);
+    }
+    break;
+  }
+  return B.length ? B : null;
+}
+
 // a mirror spot at one end of an alley way: [x, z, yaw] or null. end/prev: the last two points (end is at the junction)
 export function mirrorSpot(end, prev, w, cls, crossAt, free, seed) {
   const dx = end[0] - prev[0], dz = end[1] - prev[1], L = Math.hypot(dx, dz);
@@ -121,11 +171,13 @@ function mirrorGeometry(THREE) {
   return merge(THREE, parts);
 }
 
+import { boxPool } from './box-pool.js';
 export function createAlleyLife({ THREE }, scene) {
   const G = () => globalThis.__game, perR = new Map(), perM = new Map(), o3 = new THREE.Object3D(), col = new THREE.Color(), m4 = new THREE.Matrix4();
   const X = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3();
   const COL = [[.93, .76, .1], [.6, .62, .6], [.75, .12, .08], [.12, .13, .14], [.78, .79, .76], [.92, .92, .9]];
   let pipes = null, mirrors = null, key = '', dead = 0, colls = [], job = null, raf = 0;
+  const PM = new Float32Array(MAXB * 16), PC = new Float32Array(MAXB * 3);
   const chunkKey = (tx, tz) => tx + ',' + tz;
   // per chunk: risers (box lists) and mirror spots, computed once in small steps (a dense chunk holds 1,500 buildings)
   function* compute(tx, tz) {
@@ -143,8 +195,10 @@ export function createAlleyLife({ THREE }, scene) {
       if (!isBldg(b)) continue;
       const cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2, gy = H(cx, cz);
       if (!(gy > -1e4)) continue;
-      const B = riser(b.pts, gy, b.top, cls, (x, z) => inB(x, z, b), Math.round(cx * 4) * 7919 + Math.round(cz * 4));
+      const sd = Math.round(cx * 4) * 7919 + Math.round(cz * 4), B = riser(b.pts, gy, b.top, cls, (x, z) => inB(x, z, b), sd);
       if (B) { const y0 = Math.min(H(B[0][0], B[0][2]), gy); for (const q of B) q[1] += y0; R0.push([cx, cz, B]); }
+      const K = wallKit(b.pts, b.top, gy, cls, (x, z) => inB(x, z, b), sd, B ? [[B[0][0], B[0][2]]] : []);
+      if (K) { const y0 = Math.min(H(K[0][0], K[0][2]), gy); for (const q of K) q[1] += y0; R0.push([cx, cz, K]); }
     }
     yield;
     // alley mouths: ends of class 4 and 5 ways that meet another street (class 3 to 5) at a real angle
@@ -168,8 +222,7 @@ export function createAlleyLife({ THREE }, scene) {
     for (const c of colls) { const i = ex.indexOf(c); if (i >= 0) ex.splice(i, 1); }
     colls = [];
     if (!pipes) {
-      const geo = new THREE.BoxGeometry(1, 1, 1);
-      pipes = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial(), MAXB); pipes.name = 'alley-gas'; pipes.frustumCulled = false;
+      pipes = boxPool(THREE, scene);
       mirrors = new THREE.InstancedMesh(mirrorGeometry(THREE), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .35, metalness: .2 }), MAXM); mirrors.name = 'alley-mirrors'; mirrors.frustumCulled = false;
     }
     // street trees, lamps and bus shelters follow the player: a mirror post never stands in one
@@ -177,15 +230,17 @@ export function createAlleyLife({ THREE }, scene) {
     for (const t of g.streamer.boulevardTrees || []) avoid.push([t.x, t.z, 1.1]);
     for (const l of g.streetlights?.lamps || []) avoid.push([l.x, l.z, .6]);
     for (const s of g.busStops?.stops || []) avoid.push([s.x, s.z, 4]);
+    // phones on the low tier draw the wall pieces only within 100 m (they are small; about 12 triangles each)
+    const RR = forceLow || g.mobile?.lowSpecActive ? 100 : R;
     let n = 0, m = 0;
     for (let tx = Math.floor((px - RM) / 500); tx <= Math.floor((px + RM) / 500); tx++) for (let tz = Math.floor((pz - RM) / 500); tz <= Math.floor((pz + RM) / 500); tz++) {
       for (const [cx, cz, B] of perR.get(chunkKey(tx, tz)) || []) {
-        if ((cx - px) ** 2 + (cz - pz) ** 2 > R * R || n + B.length > MAXB) continue;
+        if ((cx - px) ** 2 + (cz - pz) ** 2 > RR * RR || n + B.length > MAXB) continue;
         for (const [x, y, z, sx, sy, sz, c, ux, uz] of B) {
           // local x along the wall, z out of it (basis kept right handed so faces stay outward)
           Z.set(-uz, 0, ux); X.crossVectors(Y, Z);
           m4.makeBasis(X, Y, Z).scale(o3.scale.set(sx, sy, sz)).setPosition(x, y, z);
-          pipes.setMatrixAt(n, m4); pipes.setColorAt(n++, col.setRGB(...COL[c]));
+          m4.toArray(PM, n * 16); PC.set(COL[c], n * 3); n++;
         }
       }
       for (const [x, z, yaw] of perM.get(chunkKey(tx, tz)) || []) {
@@ -198,7 +253,8 @@ export function createAlleyLife({ THREE }, scene) {
       }
     }
     if (colls.length) ex.push(...colls);
-    for (const [mesh, c] of [[pipes, n], [mirrors, m]]) {
+    pipes.set('alley-life', PM, PC, n);
+    for (const [mesh, c] of [[mirrors, m]]) {
       mesh.count = c; mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
       if (c && !mesh.parent) scene.add(mesh); else if (!c && mesh.parent) mesh.removeFromParent();
     }
@@ -234,12 +290,13 @@ export function createAlleyLife({ THREE }, scene) {
     if (!raf) raf = requestAnimationFrame(pump);
   }, 1000);
   return {
-    get count() { return [pipes?.count || 0, mirrors?.count || 0]; },
+    get count() { return [pipes?.count || 0, mirrors?.count || 0]; }, // pipes: the shared box pool total
     dispose() {
       dead = 1; clearInterval(tick); cancelAnimationFrame(raf);
       const ex = G()?.streamer?.collider?.extra;
       if (ex) for (const c of colls) { const i = ex.indexOf(c); if (i >= 0) ex.splice(i, 1); }
-      for (const m of [pipes, mirrors]) if (m) { m.removeFromParent(); m.geometry.dispose(); m.material.dispose(); }
+      if (pipes) { pipes.clear('alley-life'); pipes.release(); }
+      for (const m of [mirrors]) if (m) { m.removeFromParent(); m.geometry.dispose(); m.material.dispose(); }
     },
   };
 }

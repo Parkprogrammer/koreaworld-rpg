@@ -457,7 +457,9 @@ export function makeMap(manifest, streamer = null, cfg) {
   big.onclick = e => {
     const r = big.getBoundingClientRect(); if (!(r.width > 0 && r.height > 0)) return;
     const dm = dimsOf(SCOPES[scope]);
-    emit((e.clientX - r.left) / r.width * dm.w / dm.s + dm.b.x0, (e.clientY - r.top) / r.height * dm.h / dm.s + dm.b.z0);
+    const x = (e.clientX - r.left) / r.width * dm.w / dm.s + dm.b.x0, z = (e.clientY - r.top) / r.height * dm.h / dm.s + dm.b.z0;
+    for (const f of window.__mapHits || []) { const h = f(x, z, dm.w / dm.s / r.width); if (h) return emit(h.x, h.z, h.label); } // 번들 밖 층의 점 누르기 (public/god/heart.js)
+    emit(x, z);
   };
   function dot(g, x, y, r) { g.fillStyle = '#ef4444'; g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.stroke(); g.fillStyle = '#fff'; g.beginPath(); g.arc(x, y, r * .35, 0, 7); g.fill(); }
   const onWheel = e => {

@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import * as T from 'three';
-import { STYLES, STY, styPose, styOf, pickStyle, phoneShare, crowdPerson, walkStyleShader, nearPose, bakeArmStyles, BAKED, BAKE_WIDTH, strideOf, paceOf, neutralPhases, switchOk, ROWS, styBlend } from '../public/npc/walk-style.js';
+import { STYLES, STY, styPose, styOf, pickStyle, phoneShare, crowdPerson, walkStyleShader, nearPose, bakeArmStyles, BAKED, BAKE_WIDTH, strideOf, paceOf, neutralPhases, switchOk, ROWS, styBlend, pushesStroller } from '../public/npc/walk-style.js';
 
 // 1. 인코딩: 자세 경계(0.5)와 번호가 그대로 남는다
 for (let s = 0; s < 16; s++) for (const q of [0, .2, .49, .4999, .5, .51, .8, .99]) for (const mode of [-1, 0, 1, 2]) {
@@ -192,6 +192,14 @@ assert.ok(manual.f('stretch') + manual.f('hips') > desk.f('stretch') + desk.f('h
 assert.ok(sad.f('breathe') > happy.f('breathe') + .06 && sad.look < happy.look, 'low mood sighs and looks around less');
 const freezing = cues(z5, { tempC: -8 }), mild = cues(z5, { tempC: 15 });
 assert.ok(freezing.f('rub') + freezing.f('warm') > .3 && mild.f('rub') + mild.f('warm') === 0, 'cold hands get rubbed and warmed ' + (freezing.f('rub') + freezing.f('warm')));
+// 유모차: 28~42세 낮 산책 인구의 4% 안팎, 출퇴근, 비, 밤, 다른 나이는 0
+{
+  let n = 0, k = 0;
+  for (let i = 0; i < 20000; i++) { const sd = (Math.imul(i + 1, 2654435761) >>> 0); n++; k += pushesStroller(sd, 33, 14, false, 'park_leisure') ? 1 : 0; }
+  assert.ok(k / n > .025 && k / n < .055, 'stroller share ' + k / n);
+  for (let i = 0; i < 4000; i++) { const sd = (Math.imul(i + 1, 2654435761) >>> 0);
+    assert.ok(!pushesStroller(sd, 33, 8, false, 'commute_transit') && !pushesStroller(sd, 33, 14, true, 'park_leisure') && !pushesStroller(sd, 33, 21, false, 'park_leisure') && !pushesStroller(sd, 60, 14, false, 'park_leisure') && !pushesStroller(sd, 15, 14, false, 'park_leisure'), 'no stroller off hours, rain, commute, other ages'); }
+}
 console.log('[PASS] walk styles: encoding, phone share', phone.toFixed(3), 'cold pockets', cold(STY.pocket).toFixed(3), 'joint gap', worstGap.toFixed(4), 'leg gap', legGap.toFixed(4), 'sink', sink.toFixed(3), 'm, bake', bakeMs.toFixed(0), 'ms');
 console.log('  switch pop wrist (m) any phase', popAny.toFixed(3), 'neutral', popOk.toFixed(3));
 console.log('  idle habits self-touch anxious/calm', anx.self.toFixed(2), calm.self.toFixed(2), 'look extra/intro', extra.look.toFixed(2), intro.look.toFixed(2));
