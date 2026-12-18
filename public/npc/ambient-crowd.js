@@ -76,6 +76,7 @@ export function createAmbientSim(N, rand = Math.random) {
   const id = c => c._ai || (c._ai = ++cid);
   const chainOk = (E, c) => !E.ok || E.ok(c);
   const OG = new Map(); // other people grid (near citizens, player)
+  const ordA = [], ordK = new Float64Array(N), byKey = (p, q) => ordK[p] - ordK[q]; let ogF = 0;
 
   // Point and tangent at arc length t on chain c. g is a segment hint, returns the segment.
   const P = { x: 0, z: 0, tx: 1, tz: 0 };
@@ -323,13 +324,22 @@ export function createAmbientSim(N, rand = Math.random) {
   function interact(dt, E) {
     nOrd = 0;
     for (let i = 0; i < N; i++) if (ch[i] && (st[i] === WALK || st[i] === STOP || st[i] === WAIT)) order[nOrd++] = i;
-    const key = i => ch[i]._ai * 1e5 + s[i];
-    const a = Array.prototype.slice.call(order, 0, nOrd).sort((p, q) => key(p) - key(q));
-    for (let k = 0; k < a.length; k++) order[k] = a[k];
-    OG.clear();
+    // same order as sorting by (chain, s) directly: the key of each person is worked out once, not at every comparison
+    ordA.length = nOrd;
+    for (let k = 0; k < nOrd; k++) { const i = order[k]; ordA[k] = i; ordK[i] = ch[i]._ai * 1e5 + s[i]; }
+    ordA.sort(byKey);
+    for (let k = 0; k < nOrd; k++) order[k] = ordA[k];
+    // cell lists are kept and emptied by a frame stamp (L.f) so no list is allocated every frame
+    if (OG.size > 4096) OG.clear();
+    const fr = ++ogF;
     const oth = E.oth, no = E.nOth | 0;
     const gk = (gx, gz) => gx * 65536 + gz;
-    for (let k = 0; k < no; k++) { const q = gk(floor(oth[k * 2] / 2) + 32768, floor(oth[k * 2 + 1] / 2) + 32768); const L = OG.get(q); L ? L.push(k) : OG.set(q, [k]); }
+    for (let k = 0; k < no; k++) {
+      const q = gk(floor(oth[k * 2] / 2) + 32768, floor(oth[k * 2 + 1] / 2) + 32768);
+      let L = OG.get(q); if (!L) OG.set(q, L = []);
+      if (L.f !== fr) { L.f = fr; L.length = 0; }
+      L.push(k);
+    }
     // under umbrellas people keep wider gaps: canopies about 1 m across (gk 1 dry)
     const uk = E.umb > 0 ? 1.45 : 1;
     for (let k = 0; k < nOrd; k++) {
@@ -351,7 +361,7 @@ export function createAmbientSim(N, rand = Math.random) {
       if (no) {
         const fx = sin(yaw[i]), fz = cos(yaw[i]), gx = floor((x[i] + fx * .8) / 2) + 32768, gz = floor((z[i] + fz * .8) / 2) + 32768;
         for (let ax = -1; ax <= 1; ax++) for (let az = -1; az <= 1; az++) {
-          const L = OG.get(gk(gx + ax, gz + az)); if (!L) continue;
+          const L = OG.get(gk(gx + ax, gz + az)); if (!L || L.f !== fr) continue;
           for (const q of L) {
             const ox = oth[q * 2] - x[i], oz = oth[q * 2 + 1] - z[i], ah = ox * fx + oz * fz, lt = -ox * fz + oz * fx;
             if (ah > -.3 && ah < 2.2 && abs(lt) < .7 && ah < gap) { gap = max(0, ah); lead = -1; blocked = true; blockLat = lt; }

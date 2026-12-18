@@ -271,7 +271,7 @@ export function createTunnels({ assetUrl, st, streamer, surfaceAt, traffic, tele
   }
   // 진입로 안에 놓인 소품(가로등, 볼라드, 가로수 덮개 등) 숨기기: 인스턴스 위치가 진입로 노면 안이면 크기 0
   // 행렬이 바뀐 메시만 다시 보고, 매 프레임 움직이는 메시(차량, 보행자: 0.4 초 사이 버전이 여러 번 오름)는 멈출 때까지 건너뛴다
-  const seen = new WeakMap();
+  const seen = new WeakMap(), UNSEEN = [-9, 0];
   // 인스턴스 메시 목록은 0.4 초마다 새로 모으고, 버전 확인은 매 프레임 (소품이 다시 놓인 그 프레임에 숨김)
   // 한 프레임에 4 ms까지만 보고, 다 못 보면 다음 프레임에 이어서 본다(빠르게 날 때 소품이 한꺼번에 다시 놓이면 수십 ms 걸렸다)
   let ims = [], hi = 0;
@@ -293,15 +293,19 @@ export function createTunnels({ assetUrl, st, streamer, surfaceAt, traffic, tele
       }
       cur = null; seen.set(o, [v, 0]); return true;
     };
+    // 시계는 메시를 실제로 훑은 뒤에만 본다: 버전만 확인하고 넘어가는 메시(대부분)마다 보면 그 값이 검사보다 비쌌다
+    let spent = !!cur;
     if (cur && !scan(cur.o, cur.i, cur.v)) return;
-    for (let c = 0; c < ims.length && performance.now() - t0 < 4; c++) {
+    for (let c = 0; c < ims.length; c++) {
+      if (spent) { if (performance.now() - t0 >= 4) break; spent = false; }
       const o = ims[hi = (hi + 1) % ims.length];
       // 바뀌지 않았으면 그대로, 많이 바뀌는 중이면 멈출 때까지 기다렸다가 본다
-      const im = o.instanceMatrix, last = seen.get(o) ?? [-9, 0];
+      const im = o.instanceMatrix, last = seen.get(o) ?? UNSEEN;
       if (im.version === last[0] && !last[1]) continue;
       if (im.version - last[0] > 3 && last[0] >= 0) { seen.set(o, [im.version, 1]); continue; }
       if (last[1] && !full) continue;
       seen.set(o, [im.version, 0]);
+      spent = true;
       if (!scan(o, 0, im.version)) return;
     }
   }
