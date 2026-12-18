@@ -8,6 +8,7 @@ import { treeSeason, seasonTint } from '../../src/season.js';
 import * as runtimeThree from '../../src/three-ns.js';
 import { ambRand, classWeight, createAmbientSim } from '../../public/npc/ambient-crowd.js';
 import * as land from '../../public/app-ext/north-land.js';
+import { verifyShelters } from './verify-stops.mjs';
 import { facade, verifyCounters } from './verify-fronts.mjs';
 import { loadNorth } from '../../public/app-ext/north-world.js';
 import { service } from '../../public/app-ext/north-transit.js';
@@ -43,6 +44,7 @@ for (const layer of layers) {
 }
 assert.equal(all.size,0);
 console.log(active.size,'verified pages');
+const movingParts=new Map();
 const crowns=new Map();
 const streams = new Map(), platforms=new Map(), details=new Map(), counts=new Map();
 for(const s of atlas.sites) {
@@ -76,6 +78,18 @@ for (const [key,wanted] of streams) {
       assert.equal(extra.length,count*13);
     }
     counts.set(entry.key,[entry.far[1],entry.near[1]]);
+    if(entry.motion){
+      assert.equal(entry.key,'kaesonPark');
+      assert.equal(entry.motion.length,4);
+      let end=0;
+      for(const {start,pivot,axis,period} of entry.motion){
+        assert.ok(start%3===0 && start>end && start<entry.near[1]);
+        assert.ok([...pivot,...axis,period].every(Number.isFinite));
+        assert.ok(Math.abs(Math.hypot(...axis)-1)<.0001);
+        end=start;
+      }
+      movingParts.set(entry.key,entry.motion);
+    }
     if(entry.leaves) {
       assert.ok(!entry.farShine && !entry.nearShine);
       for(const [i,n] of entry.leaves.entries()){
@@ -262,9 +276,10 @@ let arenaPanels=0,palacePanels=0,stationPanels=0;
 const local = await loadNorth({ toXZ:xy, scene, land,
   loadScenery:()=>import('../../public/app-ext/pyongyang.js'),
   loadTransit:()=>import('../../public/app-ext/north-transit.js'),
+  loadStops:()=>import('../../public/app-ext/north-stops.js'),
   loadHeritage:async name=>{
-    const {paintHeritage}=await import('../../public/app-ext/'+name);
-    return {paintHeritage(g,cell,lamps,art) {
+    const {paintHeritage,animateRides}=await import('../../public/app-ext/'+name);
+    return {animateRides,paintHeritage(g,cell,lamps,art) {
       const painted=paintHeritage(g,cell,lamps,art);
       if(name==='north-regional.js' && cell===15 && art && painted)arenaPanels++;
       if(name==='north-sights.js' && cell===15 && art && painted)palacePanels++;
@@ -318,6 +333,7 @@ const collider={ addExtra: list => boxes.push(...list), removeExtra(list) {
 }
 assert.equal(sites.goeup.footprintEstimated,true);
 assert.equal(requests.includes('north/station-art.webp'),false);
+assert.equal(requests.includes('north/stops.bin'),false,'Mountain approach must not load city shelters');
 for (const id of ['kaesimTemple','namdae','station','square','walkway','wonsan','friendship','kwaksan','goeup','ryugyong']) {
   const p=sites[id], city=p.city || '평양';
   await local.prime(p.x,p.z,collider);
@@ -686,6 +702,50 @@ for(const p of heritage) {
     await checkStairs(p,nearby,0,37.5,19,2.04);
     await checkStairs(p,nearby,-3.7,-26.5,-17.1,2.04);
   }
+  if(p.key==='kaesonPark') {
+    const parts=movingParts.get(p.key);
+    const {towerHeight,animateRides}=await import('../../public/app-ext/north-places.js');
+    assert.equal(obj.children.length,4);
+    const {position}=obj.geometry.attributes;
+    let end=obj.geometry.drawRange.count;
+    for(const part of obj.children) {
+      assert.equal(part.geometry.attributes.position,position);
+      assert.equal(part.geometry.drawRange.start,end);
+      end+=part.geometry.drawRange.count;
+      assert.ok(part.geometry.boundingSphere.radius>1);
+    }
+    assert.equal(end,position.count);
+    const demo=new THREE.Mesh(obj.geometry,obj.material);
+    const tick=animateRides(THREE,demo,parts);
+    let last=7;
+    for(let i=0;i<=32*60;i++){
+      tick(i/60);
+      const y=towerHeight(i/60);
+      assert.ok(y>=7 && y<=44 && Math.abs(y-last)<.35);
+      last=y;
+      demo.children.forEach((part,k)=>{
+        const pivot=new THREE.Vector3(...parts[k].pivot);
+        const target=pivot.clone();
+        if(!parts[k].period)target.y=y;
+        part.updateMatrix();
+        assert.ok(pivot.applyMatrix4(part.matrix).distanceTo(target)<.0001);
+      });
+    }
+    assert.equal(towerHeight(0),7);
+    assert.equal(towerHeight(26),44);
+    for(const part of demo.children)part.geometry.dispose();
+    let freed=0;
+    for(const part of obj.children)part.geometry.addEventListener('dispose',()=>freed++);
+    motion.matches=true;
+    local.update({x,z},new Map(),collider);
+    const park=scene.getObjectByName(p.name);
+    assert.equal(freed,4);
+    assert.equal(park.children.length,0);
+    assert.equal(park.geometry.drawRange.count,Infinity);
+    motion.matches=false;
+    local.update({x,z},new Map(),collider);
+    assert.equal(scene.getObjectByName(p.name).children.length,4);
+  }
   if(p.key==='chongjinStation') {
     const clock=scene.getObjectByName('Chongjin clock');
     assert.equal(clock.count,2);
@@ -859,6 +919,15 @@ assert.equal(local.deck(...world(sites.mansu,0,28)),undefined);
 assert.equal(scene.children.length,0);
 assert.ok(scene.children.every(group=>!group.visible));
 assert(!requests.includes('north/cars.bin'));
+const stops=JSON.parse(inflate('stops'));
+verifyShelters(stops,atlas);
+const [sx,sz]=stops[0].map(v=>v/100);
+await local.prime(sx,sz,collider);
+assert.ok(scene.getObjectByName('KP street shelter')?.count);
+assert.equal(requests.filter(p=>p==='north/stops.bin').length,1);
+local.update({x:0,z:0},new Map(),collider);
+assert.equal(boxes.length,0);
+assert.equal(scene.children.length,0);
 const lines=JSON.parse(inflate('transit'));
 assert.deepEqual(lines.map(l=>l.line),[1,2,3,0,0]);
 assert.equal(lines.reduce((a,b)=>a+b.stops.length,0),102);

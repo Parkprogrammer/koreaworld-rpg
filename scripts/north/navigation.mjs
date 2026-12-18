@@ -12,6 +12,10 @@ const atlas=JSON.parse(world('atlas'));
 const { cities,places,sites }=atlas;
 // Announce the detail files at crossing so a nearby facade and the
 // district silhouette can download together on a cold arrival.
+// Include only occupied half-kilometre cells. The 3D shelters and exact
+// coordinates are separate and requested on approach to a matching cell.
+const stops=JSON.parse(world('stops'));
+atlas.stopCells=[...new Set(stops.map(([x,z])=>Math.floor(x/50000)*65536+Math.floor(z/50000)))].sort((a,b)=>a-b);
 atlas.detail={};
 for(const pack of new Set(sites.map(s=>s.pack||(s.city?'cities':'models')))){
   const data=world(pack);
