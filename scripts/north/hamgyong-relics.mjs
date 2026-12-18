@@ -470,7 +470,10 @@ function limb(m,nodes,n,phase=0,white=0) {
 
 // Each billow is a separate lobed crown. Breaks in the lower canopy
 // expose the three old stems and the outward sweep of the lateral limbs.
-function crown(m,x,y,z,w,h,d,a,col) {
+function crown(m,...shape) {
+  m.foliage(()=>billow(m,...shape));
+}
+function billow(m,x,y,z,w,h,d,a,col) {
   const n=m.near?7:5;
   // Fit the irregular outermost sprays to the recorded 40 m by 50 m spread.
   x*=.983;w*=.983;z*=.971;d*=.971;
@@ -494,6 +497,9 @@ function crown(m,x,y,z,w,h,d,a,col) {
 
 // Short sprays carry the broad split fan leaves grouped on a spur.
 function fans(m,p,a,h) {
+  m.foliage(()=>fanSprays(m,p,a,h));
+}
+function fanSprays(m,p,a,h) {
   for(let j=0;j<4;j++) {
     const u=a+j*2.4,b=.15+.1*sin(a+j);
     const q=(v,r)=>[p[0]+r*cos(u+v),p[1]+b-r*(.67+.22*cos(j)),p[2]+r*sin(u+v)];
@@ -506,6 +512,28 @@ function fans(m,p,a,h) {
   }
 }
 
+// Sparse, upturned whips at the tips of old boughs. The wood must
+// form a connected silhouette in winter even at the coarser level.
+function forks(m,end,a,seed,h) {
+  const offset=(p,u,r,y)=>[p[0]+r*cos(u),p[1]+y,p[2]+1.22*r*sin(u)];
+  for(const side of sides){
+    const angle=a+side*(.62+.36*sin(seed));
+    const span=3.94+.47*cos(seed+side);
+    const high=h*(.57+side*.26+.07*sin(seed*5));
+    const mid=offset(end,angle,span*.61,high*.32);
+    const tip=offset(mid,angle+.33*side,span*.31,high*.68);
+    if(!m.near){
+      m.beam(end,tip,.171,0x523d32,3);
+      continue;
+    }
+    limb(m,[[...end,.145],[...mid,.092],[...tip,.026]],4,angle+.54);
+    const a1=angle-side*1.07;
+    const twig=offset(mid,a1,1.56+.26*cos(seed),high*.52);
+    m.beam(mid,twig,.089,0x614839,3);
+    m.beam(twig,offset(twig,a1+.36,.56,.83),.048,0x5d4839,3);
+    m.beam(mix(mid,tip,.69),offset(tip,angle-side*.72,.92,.11),.051,0x694c3a,3);
+  }
+}
 function ginkgo(m) {
   const ground=0x72834c;
   if(m.near){
@@ -568,8 +596,9 @@ function ginkgo(m) {
       const a=i*TAU/n+.234*j+.09*sin(i*3.9);
       const x=cos(a)*rx,z=sin(a)*rz,t=y+sin(4*a+j)*1.03;
       const k=((round((a-.61)*3/TAU)%3)+3)%3;
-      const [X,Y,Z]=stems[k][j+2];
-      const start=[X,Y-1.45+.4*cos(i),Z],end=[x,t,z];
+      const stem=stems[k],end=[x,t,z];
+      const start=mix(stem[j+1],stem[j+2],.65+.09*cos(i)).slice(0,3);
+      forks(m,end,a,5*i+j,h);
       const p=mix(start,end,.43),q=mix(start,end,.77);
       p[0]+=cos(a+.9);p[2]+=sin(a+.9);
       q[1]+=.94*cos(i*2.12);
@@ -582,7 +611,7 @@ function ginkgo(m) {
           m.beam(p,e,.183,0x503f2d,5);
           crown(m,...e,4.52,4.68,5.13,a*.673,tint(color,.963));
         }
-      } else if(j===0)m.beam(start,end,.45,0x493528,4);
+      } else m.beam(start,end,.56-.071*j,0x493528,4);
       if(j||!m.near)continue;
       // Splayed, drooping ends frame the lower trunk but keep headroom.
       for(const s of sides) {
@@ -602,11 +631,17 @@ function ginkgo(m) {
       m.ring(v[0],v[2],.047,.045,v[1]-.35,.091,.086,v[1]+.12,0x88684b,6);
     }
   }
+  for(const stem of stems){
+    const p=stem.at(-1).slice(0,3),a=Math.atan2(-p[2],-p[0]);
+    const q=[p[0]*.32,37.39,p[2]*.47];
+    limb(m,[[...p,.176],[...q,.132],[.52*p[0],40.85,.27*p[2],.032]],m.near?5:3,a+.24);
+    forks(m,q,a,a*3,3.74);
+  }
   crown(m,0,36.28,0,6.22,4.72,7.17,.82,0xddee95);
   if(m.near)for(let j=0;j<16;j++){
     const a=j*TAU/16,r=2.58+.39*cos(a*3);
     const p=[r*cos(a),5.13+1.62*sin(a*3),r*sin(a)];
-    const q=[p[0]*.65,p[1]+1.28,p[2]*.65];
+    const q=[p[0]*.38,p[1]+1.28,p[2]*.38];
     m.beam(p,q,.074,0x493524);
     if(j%3!==0)crown(m,p[0],p[1]+.23,p[2],.67,.621,.48,a,0xe3f9ba);
     fans(m,p,a,.58);

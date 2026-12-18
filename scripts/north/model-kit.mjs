@@ -113,7 +113,20 @@ export class Model {
       this.face(add(a,u),add(a,v),add(b,v),add(b,u),color);
     }
   }
+  // Append deciduous crowns to the same vertex stream as the wood. One
+  // draw range can then omit every leaf without a separate winter asset.
+  foliage(draw) {
+    const solid=this.data;
+    this.data=this.leaves??=[];
+    try {draw();} finally {this.data=solid;}
+  }
   finish() {
+    const leaf=this.leaves?.length?this.data.length/6:-1;
+    if(leaf>=0) {
+      if(this.shine!=null)throw Error('Overlapping finish ranges '+this.site.key);
+      this.data=this.data.concat(this.leaves);
+      this.leaf=leaf;
+    }
     const b=Buffer.alloc(this.data.length/6*13);
     for(let i=0,k=0;i<this.data.length;i+=6,k+=13){
       const [x,y,z,color,u,v]=this.data.slice(i,i+6);
@@ -130,6 +143,7 @@ export class Model {
     let end=0;
     for(let i=0;i<b.length;i+=39) {
       if(i===shine*13)this.shine=end/13;
+      if(i===leaf*13)this.leaf=end/13;
       const a=b.readUIntLE(i,6), c=b.readUIntLE(i+13,6), d=b.readUIntLE(i+26,6);
       if(a===c || c===d || d===a)continue;
       const delta=k=>b.readInt16LE(i+k+13)-b.readInt16LE(i+k);
@@ -177,6 +191,7 @@ export function packModels(sites, recipes, writeDetail) {
       recipes[site.key](m);
       const bytes=m.finish();
       entry[near?'near':'far']=[offset,bytes.length/13];
+      if(m.leaf!=null)(entry.leaves??=[])[near?1:0]=m.leaf;
       if(m.shine!=null)entry[near?'nearShine':'farShine']=m.shine;
       if(near)entry.colliders=m.obstacles;
       if(near && m.treads.length)entry.treads=m.treads;
