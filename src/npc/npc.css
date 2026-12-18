@@ -270,6 +270,9 @@ body.mb-touch #hud #hud-me:not([hidden]) { display: block; }
 body.mb-touch #hud:not(.xp) #hud-th, body.mb-touch #hud:not(.xp) #hud-me :is(.hm-p, .hm-n, .hm-c) { display: none; }
 body.mb-touch #hud:not(.xp) #hud-me .hm-v { display: inline; }
 body.mb-touch #hud:not(.xp) #hud-me .hm-a { padding-right: 13px; }
+body.mb-touch #hud:not(.xp) #hud-me .hm-a { display: flex; align-items: baseline; gap: 4px; }
+body.mb-touch #hud:not(.xp) #hud-me .hm-a > * { flex: none; }
+body.mb-touch #hud:not(.xp) #hud-me .hm-a > .hm-t { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 body.mb-touch #hud:not(.xp) #hud-me .hm-k { display: none; }
 body.mb-touch #hud.xp #hud-me > div { white-space: normal; }
 /* 펼친 장소 카드가 길어지면 그 자리의 안내 카드와 말풍선은 잠시 숨기고(9초), 알림은 카드 바로 아래로 (--hudb: src/main.js) */
