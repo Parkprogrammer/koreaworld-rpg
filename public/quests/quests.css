@@ -55,4 +55,5 @@ body:not(.mb-touch) #quest-hud { left: 12px; top: 132px; width: min(300px, 28vw)
 body.ui-modal #quest-hud { visibility: hidden; }
 body.mb-touch #quest-hud { top: calc(58px + var(--mb-t)); left: calc(8px + var(--mb-l)); max-width: min(300px, 100vw - 136px); }
 #quest-hud button[data-qact=auto] { background: #fbbf24; color: #172033; }
+#quest-hud[data-hotkey=Z] button[data-qact=auto]::after { content: 'Z'; margin-left: 6px; padding: 0 4px; border: 1px solid #92400e70; border-radius: 4px; }
 #quest-hud button:active { transform: scale(.96); }

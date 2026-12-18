@@ -1068,10 +1068,12 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
       const dx = nav.x - P.x, dz = nav.z - P.z, d = H(dx, dz), y = st.camYaw;
       const near = appointment?.near || nav.near;
       if (travel) {
-        const label = G.map.moving() ? '이동 중지' : '자동 이동';
+        const label = G.map.moving(nav) ? '이동 중지' : '자동 이동';
+        const key = D.pointerLockElement && G.map.travelTarget?.() === nav ? 'Z' : '';
+        if (travel.dataset.hotkey !== key) travel.dataset.hotkey = key;
         if (travel.dataset.label !== label) { travel.dataset.label = label; travel.textContent = label; }
       }
-      if (near ? d < 6 && near() : d < 25 && !G.map?.walkRoute?.() && (st.mode !== 'fly' || !G.map?.moving?.())) {
+      if (near ? d < 6 && near() && !G.map?.flyingTo?.(nav) : d < 25 && !G.map?.moving?.(nav)) {
         const line = appointment ? '약속 장소예요. 만나서 직접 말을 걸어 보세요.' :
           near ? '가까이에 있어요. 직접 말을 걸어 보세요.' : f('arrived', { n: nav.name });
         if (!nav.quiet) toast(line);

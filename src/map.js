@@ -1,4 +1,5 @@
 // 미니맵, 다중 스케일 큰 지도 ([서울, 수도권, 전국] + Zero-Hitch 지형 크롭 + 실시간 스트리밍 도로/라벨 + 초성 검색)
+import { placePin } from './map-pins.js';
 import { bounds, coverAt, getTerrainOverview, KOREA_WORLD_BOUNDS, mkCv, mkEl, n3 } from './streamer.js';
 import { SEOUL_DISTRICTS, SEOUL_DONGS, SEOUL_HERO_LANDMARKS } from './districts.js';
 
@@ -220,6 +221,9 @@ export function makeMap(manifest, streamer = null, cfg) {
   // 목적지 선택 공용 모드(자동 비행, 자동 주행): pickDest(제목) 동안 큰 지도 클릭, 검색 칩, Enter가 순간이동 대신 목적지를 돌려준다.
   let pickRes = null; const hintEl = wrap.querySelector('.hint'), hint0 = hintEl?.innerHTML;
   const emit = (x, z, label = '') => { const r = pickRes; pickRes = null; api.toggleBig(); if (r) r(api.dest = { x, z, label }); else api.onPick?.(x, z); };
+  let bigGoals;
+  const goals = () => [[api.mission?.(),'#f59e0b'],[api.phoneGoal,'#2563eb'],[api.dest,'#e73545']]
+    .filter(([g])=>g && Number.isFinite(g.x+g.z));
   let lastP = 0, lastX = NaN, lastZ = NaN, lastY = NaN, lastCY = NaN, lastM = '', fanG = null, stamp = 0, bigX, bigZ, bigCX, bigCZ;
   const api = {
     phoneGoal: null,
@@ -306,43 +310,49 @@ export function makeMap(manifest, streamer = null, cfg) {
         const r = _pL[i], lm = r.kind === S[18], [qx, qy] = pt(r.x, r.z);
         txt(mg, r.text, qx, qy, `${lm ? 800 : 700} ${lm ? 20 : 18}${FONT}`, 3.5, C[lm ? 10 : 9], C[lm ? 4 : r.kind === S[19] ? 11 : r.kind === 'peak' ? 12 : 14]);
       }
-      mg.save(); mg.translate(hR, hR + oy); mg.rotate(PI - yaw + ang);
-      mg.fillStyle = C[st.mode === 'drive' ? 21 : st.mode === 'fly' ? 22 : 20]; mg.strokeStyle = '#fff'; mg.lineWidth = 3;
-      mg.beginPath(); mg.moveTo(0, -16); mg.lineTo(11, 12); mg.lineTo(0, 6); mg.lineTo(-11, 12); mg.closePath(); mg.stroke(); mg.fill(); mg.restore();
       if (!fanG) { fanG = mg.createRadialGradient(0, 0, 0, 0, 0, 120); fanG.addColorStop(0, S[10]); fanG.addColorStop(1, S[11]); }
       mg.save(); mg.translate(hR, hR + oy); mg.rotate(ang - camYaw);
       mg.fillStyle = fanG; mg.beginPath(); mg.moveTo(0, 0); mg.arc(0, 0, 120, -PI / 2 - .5, -PI / 2 + .5); mg.closePath(); mg.fill(); mg.restore();
       // Keep separate channels so a call never erases a mission or a taxi fare.
-      const route = api.walkRoute?.();
-      const mark = (goal, color) => {
-        if (!goal || !Number.isFinite(goal.x + goal.z)) return;
-        const [x, y] = pt(goal.x, goal.z);
-        const dx = x - hR, dz = y - hR - oy, d = Mh(dx, dz);
-        const ux = dx / (d || 1), uz = dz / (d || 1);
-        // Ray from the player to the circular rim, including the driving offset.
-        const limit = Math.sqrt((hR - 30) ** 2 - (ux * oy) ** 2) - uz * oy;
-        const r = Mn(d, limit);
-        mg.save(); mg.translate(hR, hR + oy); mg.rotate(Math.atan2(dz, dx));
-        mg.strokeStyle = color; mg.lineWidth = 7; mg.setLineDash([10, 12]);
-        if (route?.pts && route.x === goal.x && route.z === goal.z) {
-          mg.save(); mg.setTransform(1, 0, 0, 1, 0, 0);
-          mg.beginPath(); mg.moveTo(hR, hR + oy);
-          for (let i = route.i; i < route.pts.length; i++) mg.lineTo(...pt(...route.pts[i]));
-          mg.stroke(); mg.restore();
-        } else if (r > 52) { mg.beginPath(); mg.moveTo(26, 0); mg.lineTo(r - 24, 0); mg.stroke(); }
-        mg.setLineDash([]); mg.translate(r, 0);
-        mg.beginPath();
-        if (d > limit) { mg.moveTo(24, 0); mg.lineTo(-16, -20); mg.lineTo(-9, 0); mg.lineTo(-16, 20); mg.closePath(); }
-        else { mg.rotate(PI / 4 - Math.atan2(dz, dx)); mg.rect(-15, -15, 30, 30); }
-        mg.strokeStyle = '#132238'; mg.lineWidth = 10; mg.stroke();
-        mg.strokeStyle = '#fff'; mg.lineWidth = 5; mg.stroke(); mg.fillStyle = color; mg.fill(); mg.restore();
-      };
-      const tracking = !!(api.mission?.() || api.phoneGoal || api.dest);
+      const route = api.walkRoute?.(), list = goals();
+      const tracking = list.length>0;
       if (mini.parentElement?.classList.contains('tracking') !== tracking)
-        mini.parentElement?.classList.toggle('tracking', tracking);
-      mark(api.dest, '#e73545');
-      mark(api.mission?.(), '#f59e0b');
-      mark(api.phoneGoal, '#2563eb');
+        mini.parentElement?.classList.toggle('tracking',tracking);
+      if (tracking) {
+        const used = [[(hR-20)*sa,-(hR-20)*ca]];
+        const pins = list.map(([g,color]) => {
+          const [x,y] = pt(g.x,g.z);
+          const pin = placePin(x-hR,y-hR,oy,hR-30,used);
+          mg.save();
+          mg.strokeStyle = color;
+          mg.lineWidth = 6;
+          mg.setLineDash([10,12]);
+          mg.beginPath(); mg.moveTo(hR,hR+oy);
+          if (route?.pts && api.moving?.(g)) {
+            for (let i=route.i;i<route.pts.length;i++) mg.lineTo(...pt(...route.pts[i]));
+          } else if (pin.off) mg.lineTo(hR+pin.x,hR+pin.y);
+          else mg.lineTo(x,y);
+          mg.stroke();
+          if (!pin.off) {
+            mg.setLineDash([]); mg.lineWidth = 4;
+            mg.beginPath(); mg.moveTo(x,y); mg.lineTo(hR+pin.x,hR+pin.y); mg.stroke();
+          }
+          mg.restore();
+          return [pin,color];
+        });
+        for (const [p,color] of pins) {
+          mg.save(); mg.translate(hR+p.x,hR+p.y); mg.rotate(p.off ? p.angle : PI/4);
+          mg.beginPath();
+          if (p.off) { mg.moveTo(24,0); mg.lineTo(-16,-20); mg.lineTo(-9,0); mg.lineTo(-16,20); mg.closePath(); }
+          else mg.rect(-15,-15,30,30);
+          mg.strokeStyle = '#132238'; mg.lineWidth = 10; mg.stroke();
+          mg.strokeStyle = '#fff'; mg.lineWidth = 5; mg.stroke(); mg.fillStyle = color; mg.fill();
+          mg.restore();
+        }
+      }
+      mg.save(); mg.translate(hR, hR + oy); mg.rotate(PI - yaw + ang);
+      mg.fillStyle = C[st.mode === 'drive' ? 21 : st.mode === 'fly' ? 22 : 20]; mg.strokeStyle = '#fff'; mg.lineWidth = 3;
+      mg.beginPath(); mg.moveTo(0, -16); mg.lineTo(11, 12); mg.lineTo(0, 6); mg.lineTo(-11, 12); mg.closePath(); mg.stroke(); mg.fill(); mg.restore();
       mg.fillStyle = C[23]; mg.font = 'bold 24' + FONT; mg.fillText('N', hR + (hR - 20) * sa, hR - (hR - 20) * ca);
     },
     toggleBig(st = curSt) {
@@ -358,11 +368,12 @@ export function makeMap(manifest, streamer = null, cfg) {
       }
     },
     drawBig(st = curSt, force = false) {
+      const list = goals(), pins = list.map(([g,c])=>[c,Mr(g.x),Mr(g.z)]).join();
       if (st) {
         if (!st.pos || !Number.isFinite(st.pos.x) || !Number.isFinite(st.pos.z)) return;
         curSt = st; const { x, z } = st.pos, { x: cx, z: cz } = st.car?.pos || st.pos;
-        if (!force && x === bigX && z === bigZ && cx === bigCX && cz === bigCZ) return;
-        bigX = x; bigZ = z; bigCX = cx; bigCZ = cz; syncExt(st);
+        if (!force && pins === bigGoals && x === bigX && z === bigZ && cx === bigCX && cz === bigCZ) return;
+        bigGoals = pins; bigX = x; bigZ = z; bigCX = cx; bigCZ = cz; syncExt(st);
       } else bigX = undefined;
       const base = ensureBigBase(scope);
       if (big.width !== base.w || big.height !== base.h) { big.width = base.w; big.height = base.h; }
@@ -373,8 +384,17 @@ export function makeMap(manifest, streamer = null, cfg) {
         if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.z)) continue;
         bg.fillStyle = col; bg.strokeStyle = '#fff'; bg.lineWidth = 4; bg.beginPath(); bg.arc(X(p.x), Z(p.z), r, 0, 7); bg.fill(); bg.stroke();
       }
-      for (const goal of [api.dest, api.mission?.(), api.phoneGoal])
-        if (goal && Number.isFinite(goal.x + goal.z)) dot(bg, X(goal.x), Z(goal.z), scope === S[23] ? 8 : 13);
+      // Concentric markers keep both colours when two goals share a street.
+      const dots = [], size = scope === S[23] ? 8 : 13;
+      for (const [g,color] of list) {
+        const x = X(g.x), y = Z(g.z);
+        const close = dots.find(p=>Mh(x-p.x,y-p.y)<size*1.65);
+        if (close) close.colors.push(color);
+        else dots.push({ x,y,colors:[color] });
+      }
+      for (const {x,y,colors} of dots) {
+        for (let i=colors.length-1;i>=0;i--) dot(bg,x,y,size*(1+i*.72),colors[i]);
+      }
     },
     dispose() {
       big.removeEventListener('wheel', onWheel);
@@ -389,7 +409,7 @@ export function makeMap(manifest, streamer = null, cfg) {
     const dm = dimsOf(SCOPES[scope]);
     emit((e.clientX - r.left) / r.width * dm.w / dm.s + dm.b.x0, (e.clientY - r.top) / r.height * dm.h / dm.s + dm.b.z0);
   };
-  function dot(g, x, y, r) { g.fillStyle = '#ef4444'; g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.stroke(); g.fillStyle = '#fff'; g.beginPath(); g.arc(x, y, r * .35, 0, 7); g.fill(); }
+  function dot(g, x, y, r, color) { g.fillStyle = color; g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.stroke(); g.fillStyle = '#fff'; g.beginPath(); g.arc(x, y, r * .35, 0, 7); g.fill(); }
   const onWheel = e => {
     if (!api.bigOpen) return;
     e.preventDefault();

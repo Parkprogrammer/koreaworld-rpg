@@ -110,8 +110,9 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
   function upHud(force = false) {
     if (!actM) { hudEl.style.display = 'none'; hSig = ''; return; }
     const m = actM, dx = m.x - P.x, dz = m.z - P.z, d = Mr(Mh(dx, dz));
-    const moving = window.__game?.map?.moving?.();
-    const sig = `${moving}|${m.kind}|${m.phase}|${d >> 2}|${m.stopsHit || 0}|${Mr(m.busDist || 0)}`;
+    const moving = window.__game?.map?.moving?.(m);
+    const key = !!D.pointerLockElement && window.__game?.map?.travelTarget?.() === m;
+    const sig = `${key}|${moving}|${m.kind}|${m.phase}|${d >> 2}|${m.stopsHit || 0}|${Mr(m.busDist || 0)}`;
     if (!force && sig === hSig) return; hSig = sig;
     const dir = Q.dirs[Mr(((Mat(dx, -dz) * 180 / PI) + 360) % 360 / 45) % 8], dist = d < 1e3 ? `${d}m` : `${(d / 1e3).toFixed(1)}km`;
     const ab = (a, l) => fmt(Q.actBtn, { a, l }), pk = m.phase === QI[18], fa = m.fare?.toLocaleString();
@@ -125,6 +126,7 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
     }[m.kind]?.() || '';
     btns += ab('cancel', QB.cancel); hudEl.style.display = 'block'; hTitle.textContent = m.title; hDist.textContent = dist; hBody.innerHTML = desc;
     if (hActM !== btns) hActs.innerHTML = hActM = btns;
+    if (key !== !!hudEl.dataset?.hotkey) hudEl.dataset.hotkey = key ? 'Z' : '';
   }
 
   hudEl.onclick = e => {
@@ -307,6 +309,8 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
     if (!actM || (hudT += dt) < .22) return;
     const stepTime = hudT; hudT = 0;
     const m = actM, d = Mh(m.x - P.x, m.z - P.z);
+    // A flight can pass over a target before it reaches the pavement.
+    if (window.__game?.map?.flyingTo?.(m)) return upHud();
     if (m.kind === QI[15] || m.kind === QI[14]) {
       const isT = m.kind === QI[15];
       if (m.phase === QI[18] && d <= (isT ? 26 : 24)) {

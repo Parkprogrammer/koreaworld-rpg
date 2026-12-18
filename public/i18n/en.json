@@ -13164,6 +13164,7 @@
 "{t}이라 {a}이에요. 지금은 잠깐 얘기할 수 있어요.": "It’s {t}, so I’m {a}. I have a moment to talk.",
 "안녕! 난 지금 {a}이야.": "Hey! I’m {a} right now.",
 "안녕하세요! 저는 지금 {a}이에요.": "Hello! I’m {a} right now.",
+"자동 주행을 시작하지 못했어요.": "Couldn’t start auto drive.",
 "자동 이동": "Auto travel",
 "이동 중지": "Stop",
 "통화 종료": "End call",
