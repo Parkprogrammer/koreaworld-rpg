@@ -2352,11 +2352,25 @@ export function createNpcManager(
       // 아이는 보호자 곁에 그대로 둔다. 건널목 대기 줄에서는 나란히 선다
       const grp = g && !g.ab && a.cmp && g.wt > 1 && g.wt < 99 && !g.sit && !g.xg && !g._crossWalk && !a.sit;
       // 손잡고 걷기 (추정): 8살 이하 아이는 우산, 유모차가 없으면 보호자 왼쪽(빈손 쪽)에 붙어 손을 잡는다
-      a.hih = !!(g && !g.ab && isKid(a.npc) && (a.npc.age ?? 9) <= 8 && !a.sit && !g.sit && !g.strl && !(a.soloCanopy || a.sharedCanopy || a.passGrip || g.soloCanopy || g.sharedCanopy || g.passGrip || g.liftGrip));
+      a.hih = !!(g && !g.ab && isKid(a.npc) && (a.npc.age ?? 9) <= 8 && !(a.kdash > simT) && !a.sit && !g.sit && !g.strl && !(a.soloCanopy || a.sharedCanopy || a.passGrip || g.soloCanopy || g.sharedCanopy || g.passGrip || g.liftGrip));
       if (a.hih) g.hihK = a, g.hihT = simT;
       // 아이와 걷는 보호자는 아이 걸음에 맞추고, 아이가 1.2 m 넘게 처지면 점점 늦추고 6 m 넘게 처지면 서서 기다린다 (어른이 아이와 걸으면 느려진다; 크기는 추정)
       if (g && !g.ab && isKid(a.npc)) { const lag = -((a.x - g.x) * sin(g.yaw) + (a.z - g.z) * cos(g.yaw)); if (!(g._kidT === simT) || lag > g._kidLag) { g._kidLag = lag; g._kidSpd = a.spd0 || a.spd; } g._kidT = simT; }
+      // 앞질러 뛰어가기 (추정): 4~11살 아이는 15~40초마다 셋에 한 번꼴로(5살 이하는 다섯에 한 번, 잡은 손을 놓고) 보호자보다 3.5 m 앞이 될 곳(보호자 걸음 3.5초 거리를 더함)으로 초속 2.8 m로 뛰어가 기다린다.
+      // 보호자가 그 자리를 지나거나 길을 건너기 시작하면 다시 곁으로 온다. 비, 건널목, 기다리는 중에는 안 한다
+      if (g && !g.ab && isKid(a.npc) && !a.sit && !g.sit) {
+        const ag = a.npc.age ?? 9;
+        if (!(a.kdN > simT)) {
+          a.kdN = simT + 15 + (a.hs0 >>> 3) % 26;
+          if (ag >= 4 && ag <= 11 && !isR && !g.xg && !g._crossWalk && !a.xg && !(g.wt > 0) && (Math.imul(a.hs0 ^ floor(simT), 2654435761) >>> 0) % 100 < (ag <= 5 ? 20 : 35)) {
+            const f = 3.5 + 3.5 * min(1.5, g.spd || 0), x = g.x + sin(g.yaw) * f + cos(g.yaw) * (a.ks || 1) * .4, z = g.z + cos(g.yaw) * f - sin(g.yaw) * (a.ks || 1) * .4;
+            if (swOk(x, z, 2)) { a.kdX = x; a.kdZ = z; a.kdash = simT + 7; }
+          }
+        }
+        if (a.kdash > simT && ((g.x - a.kdX) * sin(g.yaw) + (g.z - a.kdZ) * cos(g.yaw) > -.6 || g.xg || g._crossWalk || a.xg)) a.kdash = 0;
+      }
       if (rw) {} else if (grp) [tx, tz] = chatXY(g, a);
+      else if (g && !g.ab && a.kdash > simT) { tx = a.kdX; tz = a.kdZ; }
       else if (a.hih) { tx = g.x - sin(g.yaw) * .12 + cos(g.yaw) * .42; tz = g.z - cos(g.yaw) * .12 - sin(g.yaw) * .42; if (!swOk(tx, tz, 2)) [tx, tz] = kidXY(g, 1); }
       else if (g && !g.ab) [tx, tz] = kidXY(g, a.soloCanopy && g.soloCanopy ? a.ks * 1.8 : a.ks); // 둘 다 우산을 쓰면 우산이 겹치지 않게 옆으로 더 벌어져 걷는다
       else { cacheWayTarget(a, stillPlayer); tx = a._tx; tz = a._tz; }
@@ -2620,7 +2634,7 @@ export function createNpcManager(
         // A narrow bollard gap needs a more precise launch point.
         if (rem > .34 || rem > .08 && (a._arc || a._np?.meal || a._np?.back || !a.vi && a._np?.via?.[6]?.site)) {
           lx = (tx - a.x) / rem; lz = (tz - a.z) / rem;
-          let speed = rw ? min(5.4, max(a.spd, rem * .85)) : g ? max(a.spd, min(max(g.spd * 1.15, isKid(a.npc) && rem > 2.5 ? 2 : 0), rem * 1.1)) :
+          let speed = rw ? min(5.4, max(a.spd, rem * .85)) : g ? max(a.spd, min(max(g.spd * 1.15, isKid(a.npc) && rem > 2.5 ? (a.kdash > simT ? 2.8 : 2) : 0), rem * 1.1)) :
             a._np?.speed || streetPace(a, dt, wxm === 'snow' || isR || icy || snowL, walking && dp < 2.6, lx, lz);
           if (!g && a._kidT > simT - .5) { const lg = a._kidLag; speed = min(speed, (a._kidSpd || speed) * 1.05) * (lg > 1.2 ? max(.4, 1 - (lg - 1.2) * .25) : 1); if (lg > 6 && !a.xg) a.wt = max(a.wt || 0, .5); }
           const sideBySide = clearWalk && canPass && dp < 3.6 && (a.rainBit === FRIEND_STREET || a.rainBit === MEET_STREET && a.afterMeet) &&
@@ -2675,6 +2689,7 @@ export function createNpcManager(
       else if (arriving || glance) faceGuest(a,playerPos,simT,dt,isR || wxm === 'snow',tk || glance);
       else if (hl || tk || a.plazaLook) { lx = px - a.x; lz = pz - a.z; lk = a.plazaLook ? 3 : 5; }
       else if (a.restYaw != null && a.wt > 0 && !a.xg) { lx = sin(a.restYaw); lz = cos(a.restYaw); lk = 3; }
+      else if (g && a.kdash > simT && !mv) { lx = g.x - a.x; lz = g.z - a.z; lk = 4; } // 앞질러 와서는 돌아서 보호자를 본다
       if (!(a.wt > 0)) { a.restYaw = null; a.ph = 0; }
       const busy = mv || kr || a.plazaLook || a.st?.peer || nc || tk || gr || hl || spc || arriving || glance || linger || a.wv > 0;
       if (a.snackAt != null) {
