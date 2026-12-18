@@ -2,7 +2,7 @@
 // The UV cells match scripts/north/model-kit.mjs. Every window, surface pattern and sign is drawn locally.
 const { sin, cos, PI } = Math;
 const size = 256;
-function paint(THREE, lamps) {
+function paint(THREE, lamps, regional) {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = size*4;
   const g = canvas.getContext('2d');
@@ -96,6 +96,27 @@ function paint(THREE, lamps) {
         line(128+89*sin(t),128-89*cos(t),128+106*sin(t),128-106*cos(t),'#202a30',6);
       }
       line(128,128,64,94,'#252a27',9); line(128,128,201,82,'#252a27',6);
+    } else if(cell===10 && regional) {
+      // This city atlas has no tower flame. Use the cell for weathered
+      // stonework and trailing ivy on the Kaesong gate, in local UV space.
+      if (!lamps) {
+        fill(0,0,256,256,'#777363');
+        for(let j=0;j<13;j++)for(let i=-1;i<11;i++){
+          const x=i*24+(j%2)*12,y=j*20;
+          fill(x,y,23,19,['#aba89b','#aca799','#989787','#b4b09e'][rnd()*4|0]);
+          fill(x,y,23,1,'#d6d2c5');
+        }
+        for(let i=0;i<120;i++) {
+          let x=rnd()*259;
+          const h=(.16+.84*rnd())*(66+Math.min(135,x*1.27)+37*sin(x*.15));
+          for (let y=0;y<h;y+=2.9) {
+            x+=rnd()*3.8-2;
+            const r=1.12+2.3*rnd(),u=x+rnd()*8-4;
+            circle(u,y+1.34,r*1.29,'#202d1e8f');
+            circle(u,y,r,['#667143','#546239','#485232','#85854f','#72794d'][rnd()*5|0]);
+          }
+        }
+      }
     } else if(cell===10){
       fill(0,0,size,size,lamps?'#ffea92':'#fff6df');
       for(let j=0;j<8;j++)fill(j*32,0,4,256,'#ffe7bf91');
@@ -196,19 +217,20 @@ function distant(T,group,material,blocks) {
   };
 }
 
-export function createPyongyang({ scene, sites, collider, blocks, models }) {
+export function createPyongyang({ scene, sites, collider, blocks, models, name = '평양' }) {
   const T=globalThis.__game.THREE, group=new T.Group();
-  group.name='평양';
+  group.name=name;
   const { directory, geo }=decoder(T,models);
-  const material=new T.MeshLambertMaterial({ vertexColors:true,side:T.DoubleSide,map:paint(T,false),
-    emissive:0xfff7e7,emissiveMap:paint(T,true),emissiveIntensity:0 });
+  const material=new T.MeshLambertMaterial({ vertexColors:true,side:T.DoubleSide,map:paint(T,false,!blocks),
+    emissive:0xfff7e7,emissiveMap:paint(T,true,!blocks),emissiveIntensity:0 });
   const objects=sites.map(p=>{
     const spec=directory.get(p.key);
     const r=p.angle*PI/180;
     collider.addExtra(collisions({...p,r},spec.colliders));
     return { ...p, spec, r };
   });
-  const skyline=distant(T,group,material,blocks);
+  const skyline=blocks ? distant(T,group,material,blocks) : null;
+  group.visible=false;
   scene.add(group);
   return {
     update(pos, loaded) {
@@ -229,7 +251,7 @@ export function createPyongyang({ scene, sites, collider, blocks, models }) {
         mesh.name=p.name;mesh.receiveShadow=true;mesh.castShadow=level==='near';
         group.add(mesh);
       }
-      skyline(pos,loaded);
+      skyline?.(pos,loaded);
     },
   };
 }

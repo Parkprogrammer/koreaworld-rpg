@@ -24,7 +24,9 @@ const x = -2213, z = 9467;
 const coll = { hasRoad: () => false, roadAt: () => 0, sidewalkAt: () => -Infinity, kindAt: () => 1, push: () => null };
 const camera = new THREE.PerspectiveCamera(60, 16 / 9, .5, 4000);
 camera.position.set(x, 2, z);
-globalThis.__game = { env: { tod: 'noon' }, hour: 12, camera };
+// Keep the same sedan eligible at noon and at dusk in the controlled bend
+// fixture. The live weekend rush curve can retire this slot at 18:00 KST.
+globalThis.__game = { env: { tod: 'noon' }, hour: 12, weekday: 3, camera };
 const st = { pos: new THREE.Vector3(x, 0, z), mode: 'walk', yaw: 0, vy: 0, onGround: true };
 const scene = new THREE.Scene();
 const stream = { ways:[], committedCount:0, roadWaysAround(){ return this.ways; } };

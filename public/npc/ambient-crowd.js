@@ -121,16 +121,15 @@ export function createAmbientSim(N, rand = Math.random) {
   const s = F(), lat = F(), latT = F(), rr = F(), v0 = F(), v = F(), tm = F(), fade = F(), x = F(), y = F(), z = F(), yaw = F(), ph = F(), yT = F(), yG = F(), cap = F(), ev = F(), hd = F(), hdT = F(), hdA = F(), sdT = F(), pvT = F();
   const hl = new Uint8Array(N), tp = new Uint8Array(N), hlT = new Float32Array(N), dr = new Uint8Array(N), drX = new Float32Array(N), drZ = new Float32Array(N), d = new Int8Array(N), st = new Uint8Array(N), sg = new Int16Array(N), fdir = new Int8Array(N), mate = new Int16Array(N).fill(-1), gait = new Int8Array(N), sd = new Int8Array(N);
   const seed = new Uint32Array(N), arch = new Uint8Array(N), order = new Int32Array(N), okey = new Float64Array(N);
-  const byKey = (p, q) => okey[p] - okey[q] || p - q;
+  // the comparator returns small integers only (a double result is boxed on every call)
+  const byKey = (p, q) => okey[p] < okey[q] ? -1 : okey[p] > okey[q] ? 1 : p - q;
   let live = 0, cid = 0, cands = [], candW = [], candT = 0, target = 0, sinceCand = 1e9, nOrd = 0, frameN = 0;
   const stats = { hails: 0, taxis: 0, boarded: 0, plaza: 0, n: 0, walk: 0, wait: 0, cross: 0, stop: 0, target: 0, spawned: 0, left: 0, crossings: 0, redStarts: 0, turned: 0, dodged: 0, jumps: 0 };
   const ob = [];
   const id = c => c._ai || (c._ai = ++cid);
   const chainOk = (E, c) => !E.ok || E.ok(c);
-  const OG = new Map(); // other people grid (near citizens, player)
-  let ogF = 0;
-  const inOrd = new Uint8Array(N);
-  const OGH = new Uint8Array(4096), OGC = new Uint8Array(4096), oh = (gx, gz) => (gx * 73 ^ gz * 151) & 4095;
+  const inOrd = new Uint8Array(N), OGC = new Uint8Array(4096), oh = (gx, gz) => (gx * 73 ^ gz * 151) & 4095;
+  const OG = new Map(), OGT = new Map(); let ON = new Int32Array(0); // other people grid (near citizens, player): first and last index per cell, next index
 
   // Point and tangent at arc length t on chain c. g is a segment hint, returns the segment.
   const P = { x: 0, z: 0, tx: 1, tz: 0 };
@@ -394,26 +393,22 @@ export function createAmbientSim(N, rand = Math.random) {
     for (let k = 0; k < nOrd; k++) { const i = order[k]; if (inOrd[i] === 1) { order[m++] = i; inOrd[i] = 2; } }
     for (let i = 0; i < N; i++) if (inOrd[i] === 1) order[m++] = i;
     nOrd = m;
-    if (bad) order.subarray(0, nOrd).sort(byKey);
+    if (bad) { nOrd = 0; for (let i = 0; i < N; i++) if (inOrd[i]) order[nOrd++] = i; order.subarray(0, nOrd).sort(byKey); } // a NaN key: exactly the old path
     else for (let k = 1; k < nOrd; k++) {
       const i = order[k], ki = okey[i]; let q = k - 1;
       for (; q >= 0; q--) { const j = order[q], kj = okey[j]; if (kj < ki || kj === ki && j < i) break; order[q + 1] = j; }
       order[q + 1] = i;
     }
-    // cell lists are kept and emptied by a frame stamp (L.f) so no list is allocated every frame
-    if (OG.size > 4096) OG.clear();
-    const fr = ++ogF;
-    OGC.fill(0); OGH.fill(0); // which cells hold anybody this frame (hashed): most walkers have nobody near and skip the nine map lookups
+    OG.clear(); OGT.clear();
+    OGC.fill(0); // 16 m cells within 4.9 m of any other person (hashed)
     const oth = E.oth, no = E.nOth | 0;
-    const gk = (gx, gz) => gx * 65536 + gz;
+    // 2 m cells as small integer keys (cells 65 km apart share a key; the distance tests below drop them), people per cell as a list in index order
+    const gk = (gx, gz) => (gx & 32767) * 32768 + (gz & 32767);
+    if (ON.length < no) ON = new Int32Array(no * 2);
+    for (let k = 0; k < no; k++) { const q = gk(floor(oth[k * 2] / 2) + 32768, floor(oth[k * 2 + 1] / 2) + 32768), t = OGT.get(q); ON[k] = -1; if (t === undefined) OG.set(q, k); else ON[t] = k; OGT.set(q, k); }
     for (let k = 0; k < no; k++) {
-      const cx = floor(oth[k * 2] / 2) + 32768, cz = floor(oth[k * 2 + 1] / 2) + 32768, q = gk(cx, cz);
-      OGH[oh(cx, cz)] = 1;
-      { const ox = oth[k * 2], oz = oth[k * 2 + 1], a0 = floor((ox - 4.9) / 16), a1 = floor((ox + 4.9) / 16), b0 = floor((oz - 4.9) / 16), b1 = floor((oz + 4.9) / 16);
-        OGC[oh(a0, b0)] = 1; if (a1 !== a0) OGC[oh(a1, b0)] = 1; if (b1 !== b0) { OGC[oh(a0, b1)] = 1; if (a1 !== a0) OGC[oh(a1, b1)] = 1; } }
-      let L = OG.get(q); if (!L) OG.set(q, L = []);
-      if (L.f !== fr) { L.f = fr; L.length = 0; }
-      L.push(k);
+      const ox = oth[k * 2], oz = oth[k * 2 + 1], a0 = floor((ox - 4.9) / 16), a1 = floor((ox + 4.9) / 16), b0 = floor((oz - 4.9) / 16), b1 = floor((oz + 4.9) / 16);
+      OGC[oh(a0, b0)] = 1; if (a1 !== a0) OGC[oh(a1, b0)] = 1; if (b1 !== b0) { OGC[oh(a0, b1)] = 1; if (a1 !== a0) OGC[oh(a1, b1)] = 1; }
     }
     // under umbrellas people keep wider gaps: canopies about 1 m across (gk 1 dry)
     const uk = E.umb > 0 ? 1.45 : 1;
@@ -440,9 +435,8 @@ export function createAmbientSim(N, rand = Math.random) {
       if (no && OGC[oh(floor(x[i] / 16), floor(z[i] / 16))]) {
         const fx = sin(yaw[i]), fz = cos(yaw[i]), gx = floor((x[i] + fx * .8) / 2) + 32768, gz = floor((z[i] + fz * .8) / 2) + 32768;
         for (let ax = -1; ax <= 1; ax++) for (let az = -1; az <= 1; az++) {
-          if (!OGH[oh(gx + ax, gz + az)]) continue;
-          const L = OG.get(gk(gx + ax, gz + az)); if (!L || L.f !== fr) continue;
-          for (const q of L) {
+          const h0 = OG.get(gk(gx + ax, gz + az)); if (h0 === undefined) continue;
+          for (let q = h0; q >= 0; q = ON[q]) {
             const ox = oth[q * 2] - x[i], oz = oth[q * 2 + 1] - z[i], ah = ox * fx + oz * fz, lt = -ox * fz + oz * fx;
             if (ah > -.3 && ah < 2.2 && abs(lt) < .7 && ah < gap) { gap = max(0, ah); lead = -1; blocked = true; blockLat = lt; }
           }

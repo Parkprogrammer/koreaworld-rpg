@@ -1,5 +1,7 @@
 import { PI, sin, cos, TAU, DEG, TEX, abs, tint, turn } from './model-kit.mjs';
 
+import { promenade } from './embankment.mjs';
+
 const white=0xe5dfd0, edge=0xf7efdd, shade=0xb7b6ab, bronze=0x6c4d3e, recess=0x374755;
 const side=[-1,1];
 
@@ -108,6 +110,7 @@ function muse(m,x,z,w,d,y,s) {
 }
 
 export function square(m) {
+  promenade(m);
   const grey=0xb1ada1;
   const pavement=(a,b,z,c)=>{
     m.wall([a,.10,c],[b,.10,c],[a,.10,z],[b,.10,z],0xcac3b8,TEX.paving,12,16);

@@ -70,6 +70,9 @@ def road_spec(t):
         default = 4.5 if link else max(3.6, default * .62)
     if c < 6 and 1 <= lanes <= 12:
         default = lanes * (3.5 if c == 0 else 3.25) + (.8 if c < 4 else .3)
+    # The Yalu bridge shares its 14 m truss with the adjacent railway.
+    if not lanes and t.get('bridge') == 'yes' and t.get('wikidata') == 'Q317453':
+        default = 5.6
     width = num(t.get('width'))
     return c, one, round(10 * (width if .6 <= width <= 60 else default)), bool(.6 <= width <= 60)
 
@@ -77,7 +80,11 @@ def road_spec(t):
 def lines(db):
     bounds = project(country())
     geom.prepare(bounds)
-    for kind, tag, data in db.execute("SELECT kind,tags,shape FROM features WHERE kind IN ('road','rail')"):
+    for fid, kind, tag, data in db.execute("SELECT id,kind,tags,shape FROM features WHERE kind IN ('road','rail')"):
+        # The shared road/rail truss and the two halves of the sea walk
+        # own these surfaces. The generic viaduct would sit above the rails.
+        if fid in ('w288979790', 'w148256117', 'w300974596'):
+            continue
         t = json.loads(tag)
         if t.get('tunnel', 'no') != 'no' or t.get('location') == 'underground':
             continue
