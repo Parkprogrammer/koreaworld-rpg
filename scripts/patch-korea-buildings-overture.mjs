@@ -143,7 +143,7 @@ export function resolveHeight(kind, hRaw, fl, area, aspect, cx, cz) {
   return { h: Math.max(3.5, Math.min(465, h)), est };
 }
 const ROOF_LOW = [1, 2, 6, 8, 9, 15], ROOF_MID = [1, 3, 4, 5, 10, 14];
-function pickRoofAndGlass(kind, h, cx, cz) {
+export function pickRoofAndGlass(kind, h, cx, cz) {
   const rs = rnd(Math.round(cz * 5), Math.round(cx * 2));
   const roofIdx = kind === 6 ? (rs < 0.6 ? 11 : 9) : (kind === 2 ? ROOF_LOW : ROOF_MID)[Math.floor(rs * 6) % 6];
   return { roofIdx, glass: kind === 3 && h >= 26 && rs < 0.55 ? 1 : 0 };
