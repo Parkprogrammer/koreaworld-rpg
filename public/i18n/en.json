@@ -912,7 +912,7 @@
   "{0} {1} 문을 열어요 (가상)": "{0} {1} opens (virtual)",
   "{0} {1} 발견: {2} ({3}/{4}) +{5} XP": "{0} Found in {1}: {2} ({3}/{4}) +{5} XP",
   "{0} {1} 선택": "Select {0} {1}",
-  "{0} {1} 시간, {2}(으)로 가 볼까요?": "It's {1} {0}, shall we go to {2}?",
+  "{0} {1} 시간, {2}(으)로 가 볼까요?": "{1} ({0}). Shall we go to {2}?",
   "{0} {1} 알바 지원: 가게에 가면 근무가 시작됩니다 (시급 {2})": "{0} Applied for a part time job at {1}: go to the shop to start (hourly {2})",
   "{0} {1} 일자리가 이번 주 {2}개 {3}.": "{0} {1} jobs {3} by {2} this week.",
   "{0} {1} 호출!": "{0} {1} called!",
@@ -2575,7 +2575,7 @@
   "동네 놀이터 뛰놀기, 간식 사 먹기, 강아지 구경": "Running around the neighborhood playground, buying snacks, watching dogs",
   "동네 단골 분식집 탐방": "Exploring the neighborhood's regular snack bars",
   "동네 사랑방": "Neighborhood lounge",
-  "동네 산책": "Walk around the neighborhood",
+  "동네 산책": "Neighborhood walk",
   "동네 산책 중": "Taking a walk around the neighborhood",
   "동네 산책과 휴식": "Neighborhood walks and rest",
   "동네 생활체육 모임": "Neighborhood sports club",
@@ -12979,10 +12979,11 @@
   "상업지구": "commercial district",
   "오늘은 이미 알바를 했어요. 하루에 한 번만 일할 수 있어요": "You already did a part time shift today. You can work once a day.",
   "{0}은(는) 지금 문을 닫았거나 근무가 끝나기 전에 닫아요. 영업 시간에 지원해 주세요": "{0} is closed now or closes before the shift would end. Apply during opening hours.",
-  "지금은 근무를 시작할 수 없어요 (오늘 이미 일했거나 가게가 닫았어요)": "You can't start the shift now (you already worked today or the shop has closed).",
+  "지금은 근무를 시작할 수 없어요 (오늘 이미 일했거나, 가게가 닫았거나, 본업 시간이에요)": "You can't start the shift now (you already worked today, the shop is closed, or it's time for your main job)",
   "지하철, 버스 앱": "Subway, bus apps",
   "걷기와 대중교통": "Walking and transit",
   "가까운 곳은 걸어가고, 먼 곳은 휴대폰(I)의 지하철, 버스 앱으로 갑니다.": "Walk to nearby places. For far ones, use the subway and bus apps on the phone (I).",
   "가까운 곳은 걸어가고, 먼 곳은 휴대폰 버튼의 지하철, 버스 앱으로 갑니다.": "Walk to nearby places. For far ones, use the subway and bus apps behind the phone button.",
-  "운동": "Exercise"
+  "운동": "Exercise",
+  "💼 {0}까지 일할 시간이라 지금은 알바를 할 수 없어요. 일이 끝난 뒤나 쉬는 날에 지원해 주세요": "💼 You're due at work until {0}, so you can't take a part time shift now. Apply after work or on a day off"
 }
