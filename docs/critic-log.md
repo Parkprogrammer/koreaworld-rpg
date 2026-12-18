@@ -393,7 +393,7 @@
 영역 점수 (10차 -> 11차, 비평): 처음 5분 5->5, 폰 UI 5->6, PC UI 5->5, 시민 생활 5->5, 이동 5->4, 돈과 보상 4->4, 반응과 마감 5->5.
 
 ### 번들
-- 전 399.1 KB / 400 KB. 검색 창 본체(createSearchManager)를 `public/app-ext/search.js`로, 실제 신호와 버스정류장 합치기(fuseSignals, parseSeoulSignals, fuseBusStops)를 이미 신호와 함께 받던 `public/traffic-ext/regional.js`로 옮겼다. 동작은 그대로 (서울 신호 8445개, 실제 정류장 4127곳, 검색 결과 같음). 후 395.1 KB. 새 코드는 모두 번들 밖.
+- 전 399.1 KB / 400 KB. 검색 창 본체(createSearchManager)를 `public/app-ext/search.js`로, 실제 신호와 버스정류장 합치기(fuseSignals, parseSeoulSignals, fuseBusStops)를 이미 신호와 함께 받던 `public/traffic-ext/regional.js`로 옮겼다. 동작은 그대로 (서울 신호 8445개, 실제 정류장 4127곳, 검색 결과 같음). 후 395.1 KB, main의 GLTF 지연 로더와 합친 뒤 388.0 KB. 새 코드는 모두 번들 밖.
 
 ### 약점 1. 택시 앱이 시민이 가야 할 곳을 모름 (3점)
 - 전: 강남역 2줄(둘 다 0 m), 합정 13줄 모두 1 km 안 기본요금. 목표, 집, 직장이 없음.
