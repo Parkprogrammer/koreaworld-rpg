@@ -153,7 +153,7 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
     $(g.hidden ? 'ui-goal-shelf' : 'ui-goal-slot').append(card);
     const line = g.done ? '도착 완료, 10,000원 받음' : '도착 보상 10,000원';
     card.innerHTML = `<div><small>오늘의 목적지${s.ds > 1 ? ` <em>🔥 ${s.ds}일 연속</em>` : ''}</small>
-      <b>${esc(g.label)}${g.done ? '' : ` <span>${g.distance}</span>`}</b><small>${line}</small></div>
+      <b><span data-pl>${esc(g.label.replace(/,(?=\S)/g, ', '))}</span>${g.done ? '' : ` <span>${g.distance}</span>`}</b><small>${line}</small></div>
       <div class="ui-acts">${g.done ? '<button type="button" class="ui-b pri" data-k="KeyJ">다음 퀘스트</button>'
         : '<button type="button" class="ui-b pri" data-a="mark">목적지 보기</button>'}
         <button type="button" class="ui-b" data-a="goal">${g.hidden ? '홈에 표시' : '목표 숨기기'}</button></div>`;

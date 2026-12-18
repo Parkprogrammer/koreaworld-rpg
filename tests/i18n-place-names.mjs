@@ -68,6 +68,10 @@ const r13 = hn.map(n => I.place(n, 'Building'));
 assert.ok(!r13.some(v => /Lee Biseu|Noh Botel|Sin World|Hospital Hospital|Boo Ttikeu/.test(v)), 'r13 banned names');
 const euShare = r13.filter(v => /[A-Z][a-z]*eu [A-Z]/.test(v)).length / hn.length;
 assert.ok(euShare < .03, `-eu chunk share ${(euShare * 100).toFixed(1)}%`);
+// 14차 비평: HUD와 E 안내의 가게 이름 (data-ps, I.shop). 외래어 조각, 'X점' 지점, 'OO네', 슈퍼마켓
+const SH = { 미스터브리즈커피: 'Mr. Breeze Coffee', 무인플러스마트: 'Self-service Plus Mart', 프린트카페서울과기대점: 'Print Cafe Seoul Tech Univ. branch', 총각네야채가게장미: 'Chonggak’s Veg Shop Jangmi', 동훈이네과일: 'Donghun’s Fruit', 슈퍼마켓: 'Supermarket', 타코벨: 'Taco Bell', 샌드프레소: 'Sandpresso', 아티제: 'Artisee', 빽다방: 'Paik’s Coffee', '신세계백화점 강남점': 'Shinsegae Department Store Gangnam branch' };
+for (const [k, v] of Object.entries(SH)) assert.equal(I.shop(k), v, k);
+assert.ok(!/[가-힣]/.test(I.shop('본죽엔비빔밥카페역삼특')) && /Bibimbap Cafe Yeoksam$/.test(I.shop('본죽엔비빔밥카페역삼특')), I.shop('본죽엔비빔밥카페역삼특'));
 // 역 이름 줄기는 사람 이름이 아니다 (Noh Ryangjin)
 assert.equal(I.tr('노량진역 120m'), 'Noryangjin Stn. 120m');
 // 직업은 문장 가운데서 소문자

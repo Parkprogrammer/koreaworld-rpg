@@ -80,16 +80,16 @@ export async function mount() {
     const h = m ? m.h : c.bl[bi][0], hh = `${Math.floor(h)}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}`, act = J.act[c.acts[bi]];
     return `<button type="button" class="wh-c${cur ? ' on' : ''}" role="option" aria-selected="${cur}" data-u="${c.u}">`
       + `<span class="a"><i>${c.em || ''}</i><span>${esc(c.nm)}</span></span>`
-      + `<span class="o"><span>${c.age}세</span>, ${/^무직$|^$/.test(c.occ || '') ? '<span>동네 주민</span>' : `<span translate="no">${esc(c.occ)}</span>`}</span>`
+      + `<span class="o"><span>${c.age}세</span>, ${/^무직$|^$/.test(c.occ || '') ? '<span>동네 주민</span>' : `<span>${esc(c.occ)}</span>`}</span>`
       + `<span class="w"><span>${hh}</span> <span>${esc(AK[act === 'lunch_local' && h < 10 ? 'breakfast_local' : act === 'lunch_local' && h >= 16 ? 'dinner_local' : act] || '외출 중')}</span></span>`
-      + (c.hard ? `<span class="h">💭 <span>${esc(c.hard)}</span></span>` : `<span class="w" translate="no">${esc(c.gu)}</span>`)
+      + (c.hard ? `<span class="h">💭 <span>${esc(c.hard)}</span></span>` : `<span class="w"><span data-pl>${esc(c.gu)}</span></span>`)
       + '</button>';
   };
   const paint = () => {
     if (self) { cs.innerHTML = `<div class="wh-me"><b>✨ <span translate="no">${esc(S.n)}</span></b><span>${continuing ? '저장한 시민으로 이어합니다.' : '새 시민으로 시작합니다. 이 기기에만 저장됩니다.'}</span></div>`; return; }
     if (regional && api.bs.u === regional.uuid && !window.__spawnPick) {
       const n = regional;
-      cs.innerHTML = `<div class="wh-me" translate="no"><b>${esc(n.displayName)}, ${n.age}</b><span>${esc(n.region)}</span><span>${esc(n.occupation)}, ${esc(n.hobbies_and_interests)}</span></div>`;
+      cs.innerHTML = `<div class="wh-me"><b><span data-pn>${esc(n.displayName)}</span>, ${n.age}</b><span data-pl>${esc(n.region)}</span><span><span>${esc(n.occupation)}</span>, <span translate="no">${esc(n.hobbies_and_interests)}</span></span></div>`;
     } else cs.innerHTML = shown.length ? shown.map(card).join('') : '<div class="wh-e">찾는 시민이 없습니다</div>';
     for (const b of el.querySelectorAll('.wh-t button')) b.classList.toggle('on', b.dataset.a === mode);
   };

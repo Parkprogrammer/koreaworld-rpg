@@ -84,7 +84,8 @@ export function makeMap(manifest, streamer = null, cfg) {
   for (const d of SEOUL_DISTRICTS || []) { const [x, z] = toXZ(d.lat, d.lon); if (inB(x, z)) addPool(S[14] + d.name, d.name, d.name, d.en || '서울', 'a', x, z); }
 
   const MAX_L = 6, _pL = Array(MAX_L).fill(null), _pS = new Float32Array(MAX_L);
-  const mini = $(S[0]), mg = mini.getContext('2d', { alpha: false }), big = $(S[1]), bg = big.getContext('2d'), wrap = $(S[2]);
+  // 14차: 미니맵 캔버스를 불투명(alpha:false)으로 두면 Chrome 합성기가 원 안 정사각형을 '가림' 영역으로 보고, 일부 GPU 경로(ANGLE)에서 y가 뒤집혀 화면 오른쪽 위 3D 화면을 검게 지웠다
+  const mini = $(S[0]), mg = mini.getContext('2d'), big = $(S[1]), bg = big.getContext('2d'), wrap = $(S[2]);
   const enC = new Map();
   const placeText = t => {
     const I = globalThis.window?.__i18n;
