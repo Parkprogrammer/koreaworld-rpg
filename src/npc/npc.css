@@ -257,7 +257,21 @@ body.mb-touch #npc-pill { display: none !important; }
 }
 
 .npc-msg.old { opacity: .55; }
-#hud:not(.xp) :is(#hud-me, #hud-th) { display: none !important; }
+/* 9차: 지금 할 일 한 줄(.hm-a: 그림, 일과, 거리, 방향)은 늘 보인다. PC는 다음 줄(.hm-n)까지 두 줄, 누구(.hm-c)와 생각은 마우스를 올릴 때.
+   폰은 한 줄과 ▾만, 카드를 누르면(.xp) 장소, 다음, 누구, 생각까지 9초 */
+#hud-me > div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#hud-me .hm-a { color: #fde68a; font-weight: 700; }
+#hud-me .hm-d { color: #fff; }
+#hud-me .hm-a { position: relative; padding-right: 2px; }
+body:not(.mb-touch) #hud-me .hm-a { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+#hud-me .hm-v { display: none; position: absolute; right: 0; top: 0; font-style: normal; opacity: .85; }
+#hud:not(.xp):not(:hover) #hud-th, #hud:not(:hover):not(.xp) #hud-me .hm-c { display: none; }
+body.mb-touch #hud #hud-me:not([hidden]) { display: block; }
+body.mb-touch #hud:not(.xp) #hud-th, body.mb-touch #hud:not(.xp) #hud-me :is(.hm-p, .hm-n, .hm-c) { display: none; }
+body.mb-touch #hud:not(.xp) #hud-me .hm-v { display: inline; }
+body.mb-touch #hud:not(.xp) #hud-me .hm-a { padding-right: 13px; }
+body.mb-touch #hud:not(.xp) #hud-me .hm-k { display: none; }
+body.mb-touch #hud.xp #hud-me > div { white-space: normal; }
 /* 펼친 장소 카드가 길어지면 그 자리의 안내 카드와 말풍선은 잠시 숨기고(9초), 알림은 카드 바로 아래로 (--hudb: src/main.js) */
 body.mb-touch:has(#hud.xp #hud-me:not([hidden])) :is(#ui-coach, #god-vg, #npc-life, #god-wish:not(.min)) { visibility: hidden !important; }
 body.mb-touch.mb-land:has(#hud.xp #hud-me:not([hidden])) :is(#god-wish, #npc-life-btn, #life-pill) { visibility: hidden !important; }
@@ -277,3 +291,6 @@ body.mb-port #npc-prompt {
 body.mb-port #npc-prompt.apology b { display: inline-block; max-width: calc(100% - 72px); vertical-align: bottom; overflow: hidden; text-overflow: ellipsis; }
 body.mb-port:has(.ci-prompt[style*="block"]) #npc-prompt { bottom: calc(232px + var(--mb-b)); }
 body.mb-land:has(.ci-prompt[style*="block"]) #npc-prompt { bottom: calc(124px + var(--mb-b)); }
+/* 9차: 폰 장소 카드에 지금 할 일 한 줄이 늘 붙어 카드가 한 줄(약 17px) 길다. 그 아래 알림, 안내, 수배 줄도 그만큼 내린다 (속도판이 뜨면 카드가 숨어 그대로) */
+body.mb-touch:has(#hud #hud-me:not([hidden])):not(:has(#speed[style*="block"])) { --mb-stack: calc(72px + var(--mb-t) + var(--mb-wanted, 0px)); }
+body.mb-touch:has(#hud #hud-me:not([hidden])):not(:has(#speed[style*="block"])) #wanted:not([hidden]) { top: calc(72px + var(--mb-t)); }

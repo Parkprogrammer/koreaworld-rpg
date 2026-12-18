@@ -167,7 +167,17 @@ export async function createEconomy({ G, toast = () => {}, toLL, gu: guAt, regio
     }
     return out.sort((a, b) => a.d - b.d).slice(0, 8);
   }
+  // 9차: 알바 4시간이면 깃든 시민의 시계도 4시간 흐른다 (가게 앞 1분 동안 이미 흐른 몫은 빼고). 한 사람이 하루 한 번,
+  //   가게 문을 연 시간(위 손님 곡선이 시작과 끝 시각 모두 0.1 이상)에만. 하루는 깃든 시민의 하루(life.done, 자정에 바뀜), 아니면 한국 날짜
+  const jobKey = 'seoulworld-rpg.parttime.v1', jobDays = new WeakSet();
+  const lifeNow = () => (typeof G.npc === 'function' ? G.npc() : G.npc)?.life;
+  const clk = () => { const h = G.clockH?.(); return h >= 0 ? h % 24 : kstNow().h; };
+  const workedToday = () => { const l = lifeNow(); if (l?.done) return jobDays.has(l.done); try { return +localStorage.getItem(jobKey) === kstNow().day; } catch { return false; } };
+  const markWorked = () => { const l = lifeNow(); if (l?.done) jobDays.add(l.done); else try { localStorage.setItem(jobKey, String(kstNow().day)); } catch {} };
+  const shopOpen = o => { const p = HOURS[o.id] || HOURS.TRADE, h = Math.floor(clk()); return p[h % 24] >= .1 && p[(h + o.hours - 1) % 24] >= .1; };
   function takeJob(o) {
+    if (workedToday()) return toast('오늘은 이미 알바를 했어요. 하루에 한 번만 일할 수 있어요'), false;
+    if (!shopOpen(o)) return toast(`${o.name}은(는) 지금 문을 닫았거나 근무가 끝나기 전에 닫아요. 영업 시간에 지원해 주세요`), false;
     job = { ...o, t0: 0, left: 60 };
     G.phone?.().then(p => p.setNav?.({ name: o.name, x: o.x, z: o.z })).catch(() => {});
     toast(`${o.icon} ${o.name} 알바 지원: 가게에 가면 근무가 시작됩니다 (시급 ${won(o.hourly)})`);
@@ -175,12 +185,13 @@ export async function createEconomy({ G, toast = () => {}, toLL, gu: guAt, regio
   function tickJob(dt) {
     if (!job) return;
     const P = G.st.pos, d = Math.hypot(job.x - P.x, job.z - P.z);
-    if (!job.t0) { if (d < 25) { job.t0 = Date.now(); toast(`⏱️ ${job.name}에서 근무 시작: ${job.hours}시간 (1분 동안 가게 근처에 있어 주세요)`); } return; }
+    if (!job.t0) { if (d < 25) { if (workedToday() || !shopOpen(job)) { toast('지금은 근무를 시작할 수 없어요 (오늘 이미 일했거나 가게가 닫았어요)'); job = null; return; } job.t0 = Date.now(); job.h0 = clk(); toast(`⏱️ ${job.name}에서 근무 시작: ${job.hours}시간 (1분 동안 가게 근처에 있어 주세요)`); } return; }
     if (d > 60) { toast('가게를 떠나서 근무가 취소됐어요'); job = null; return; }
-    job.left -= dt;
+    job.left = 60 - (Date.now() - job.t0) / 1e3; // 벽시계로 1분 (느린 화면에서 타이머가 띄엄띄엄 돌아도 늘어지지 않게)
     if (job.left <= 0) {
       const pay = job.hourly * job.hours; G.quests?.addWon?.(pay);
-      sv.work.n++; sv.work.won += pay; save();
+      sv.work.n++; sv.work.won += pay; save(); markWorked();
+      const done = ((clk() - job.h0 + 24) % 24) * 60; (typeof G.npc === 'function' ? G.npc() : G.npc)?.advClock?.(Math.max(0, Math.round(job.hours * 60 - done)));
       toast(`💵 근무 끝: ${won(pay)} 입금 (시급 ${won(job.hourly)} x ${job.hours}시간)`); job = null;
     }
   }
