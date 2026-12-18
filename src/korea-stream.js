@@ -39,6 +39,14 @@ export const krPublic = k => k && new Proxy(k, { get: (t, p) => p === 'buildChun
 const { min: Mn, max: Mx, floor: Mf, ceil: Mc, round: Mr, abs: Ma, hypot: Mh, PI, atan, exp, log, tan, cos, sin } = Math;
 const TD = new TextDecoder();
 const yieldT = () => new Promise(r => setTimeout(r, 0));
+// One 8 ms budget shared by every terrain tile and chunk build: a macro tile arriving resolves dozens of waiting builds in the same task,
+// and a budget per build let them add up (95 ms on a fast laptop). The first break of a slice sets the deadline and a timer that clears
+// it; timers run in order, so the clear comes before any build that yielded after it.
+let kDl = 0;
+const kBrk = async () => {
+  const now = performance.now();
+  if (!kDl) { kDl = now + 8; setTimeout(() => { kDl = 0; }, 0); } else if (now > kDl) await yieldT();
+};
 const l2x = (lo, z) => (lo + 180) / 360 * (1 << z), l2y = (la, z) => { const r = la * PI / 180; return (1 - log(tan(r) + 1 / cos(r)) / PI) / 2 * (1 << z); };
 const t2lo = (x, z) => x / (1 << z) * 360 - 180, t2la = (y, z) => { const n = PI - 2 * PI * y / (1 << z); return 180 / PI * atan(.5 * (exp(n) - exp(-n))); };
 const rArea = r => { let s = 0; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) s += r[j] * r[i + 1] - r[i] * r[j + 1]; return s; };
@@ -907,8 +915,7 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulO
     //   takes 100 ms or more (Gyeongju arrival: a 0.6 s frame on a fast laptop). Start in a task of its own and hand the frame back about
     //   every 8 ms at the phase and row breaks below; the result is the same, only spread over frames.
     await yieldT();
-    let tS = performance.now();
-    const brk = async () => { if (performance.now() - tS > 8) { await yieldT(); tS = performance.now(); } };
+    const brk = kBrk;
     // 40 m WorldCover cells drawn on the 10 m terrain grid: a nearest lookup gave stair-step blocks. Each sample now takes a
     // tent-weighted vote (radius 1.25 cells) over the 4x4 nearby cells at a gently warped point, so class edges follow smooth, organic curves.
     const lcRaw = (gi, gj) => {
@@ -1372,8 +1379,7 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulO
     }
     const [mvts, sk, rSlot] = await Promise.all([mvtBox(cx0 - 25, cz0 - 25, cx1 + 25, cz1 + 25, sig), readSlot(tx, tz), readRoadSlot(tx, tz)]);
     // same 8 ms breaks as buildTerrain: a dense city chunk (Daegu centre) took 121 ms in one task after its inputs arrived
-    let tS = performance.now();
-    const brk = async () => { if (performance.now() - tS > 8) { await yieldT(); tS = performance.now(); } };
+    const brk = kBrk;
     const roads = [], rGrid = new Map(), seenS = new Set(), rgK = (x, z) => x * 100003 + z;
     const regRoadSeg = (ax, az, bx, bz, c, fl) => {
       if (!(fl & RFLAG_BRIDGE) && c <= 4) for (let gx = Mf(Mn(ax, bx) / 28), x1 = Mf(Mx(ax, bx) / 28); gx <= x1; gx++)
