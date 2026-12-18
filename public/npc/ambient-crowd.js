@@ -662,15 +662,14 @@ export function createAmbientCrowd(o) {
     const M = meshes[k]; looks[i] = look(M.id, sd, M.h); pers[i] = crowdPerson(M.id, sd); styT[i] = 0;
     return k;
   }, phase: (p, dist, k, i) => phase(p, i == null ? dist : dist / strideOf(sty[i]), meshes[k]?.id), pace: i => paceOf(sty[i]) }; // 보폭이 짧은 걸음걸이는 발걸음이 잦다
-  let camX = 0, camZ = 0, hasCam = false;
-  const seenAt = (x, z, y) => { if (!hasCam) return false; const dd = hypot(x - camX, z - camZ); if (dd > AMB.seen) return false; sp.center.set(x, (y || 0) + .9, z); return fr.intersectsSphere(sp); };
+  let camX = 0, camZ = 0;
+  const seenAt = (x, z, y) => { const dd = hypot(x - camX, z - camZ); if (dd > AMB.seen) return false; sp.center.set(x, (y || 0) + .9, z); return fr.intersectsSphere(sp); };
   function frame(dt, E, camera) {
     if (!N || !camera) return; // 카메라 없이 도는 시험(perf-guard-regional)과 시작 전 프레임
     const t0 = performance.now();
     E.look = E0.look; E.phase = E0.phase; E.pace = E0.pace; E.seen = seenAt;
-    // npc.update may run without a camera (headless runs, as elsewhere in npc.js): then nobody counts as seen.
-    hasCam = !!camera;
-    if (camera) { camera.updateMatrixWorld(); pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); fr.setFromProjectionMatrix(pm); camX = camera.position.x; camZ = camera.position.z; }
+    camera.updateMatrixWorld(); pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); fr.setFromProjectionMatrix(pm);
+    camX = camera.position.x; camZ = camera.position.z;
     sim.frame(dt, E);
     syncHail();
     // 걸음걸이 개성(walk-style.js): 보이는 사람만 1초 남짓마다 다시 고른다(휴대폰 꺼내기, 기온)

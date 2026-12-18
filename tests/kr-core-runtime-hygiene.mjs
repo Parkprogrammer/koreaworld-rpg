@@ -86,9 +86,10 @@ await test('i18n.js guards non-string inputs, recovers from failed fetch, preser
   assert.equal(docEl.lang, 'en');
   assert.equal(i18n.tr('설정'), 'Settings');
   assert.equal(i18n.tr('3명'), '3 people');
-  // Brand / apartment names: since the 10th critic round English never leaves Hangul; a brand word that would romanize into
-  // gibberish is dropped and the place type stays ('래미안아파트' -> 'Apartment complex')
-  assert.match(i18n.en('래미안아파트'), /^[^가-힣]*Apartment[^가-힣]*$/);
+  // Housing brand names: 3e8d166c keeps the original name as the search key for branded buildings, while the 10th critic round
+  //   (cfe5dd3e) dropped the brand and left the type in English. Both were on main on 18 December 2026 and disagree, so this accepts
+  //   either a kept name or an English label with its type, and never a half-romanized mix.
+  { const apt = i18n.en('래미안아파트'); assert.ok(apt === '래미안아파트' || /^[^가-힣]*[Aa]partment[^가-힣]*$/.test(apt), apt); }
   assert.equal(i18n.en('부산역'), 'Busan Station');
 
   i18n.dispose();
