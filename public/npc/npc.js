@@ -1146,11 +1146,15 @@ export function createNpcManager(
       return sw;
     }
 
+    // A weather refresh may rank a crowd walker for a named slot. Keep that
+    // identity on the same walk instead of respawning it at a new address.
+    const skipCore = keepWalk ? new Set(unavailable || []) : unavailable;
+    if (keepWalk) for (const a of crowd) skipCore.add(a.npc.uuid);
     // Only a scheduled, previously met artist can take a named slot here.
     // Reuse the actor across refreshes so a half-played tune is not lost.
     const atGate = d2(px,pz,gateX,gateZ) < 110 && wKey !== NK[26] && weather?.mode !== 'snow';
     for (const npc of regCur ? regCur.pool : citizens) {
-      if (unavailable?.has(npc.uuid)) continue;
+      if (skipCore?.has(npc.uuid)) continue;
       const tk = trk?.n === npc; if (tk && trk.in || atHome(npc, h)) continue;
       const sw = weightAt(npc, npc.districtShort), tg = tk && trk.ex || sw.target, ax = toX(tg.lon), az = toZ(tg.lat);
       if (atGate && sw.activity === 'park_leisure' && !tk && !hide.has(npc.uuid) &&
@@ -1196,7 +1200,7 @@ export function createNpcManager(
         return g ? { ...r, _c: g._c, _f: g._f, zone: g.zone, _p: g._p } : r;
       }).filter(r => r.npc.uuid !== ux?.life?.n?.uuid && !hide.has(r.npc.uuid));
     }
-    if (unavailable) roster = roster.filter(r => !unavailable.has(r.npc.uuid));
+    if (skipCore) roster = roster.filter(r => !skipCore.has(r.npc.uuid));
     for (const r of roster) {
       if (next.length >= coreCap || byId.has(r.npc.uuid)) continue;
       const prev = liveAct.get(r.npc.uuid);
@@ -1232,7 +1236,7 @@ export function createNpcManager(
     // 관계(routines.json rel): 같은 활동 시간인 친구, 동료, 이웃 한 명이 옆에서 함께 걷는다. 표: templates.json cw
     for (const ld of [...next]) {
       const ok = !ld.rehearsal && !ld.cmp && !isKid(ld.npc) && T.cw[ld.activity], [u] = ok && ld.npc.rel?.find(([u, k]) => ok.includes(k) && !byId.has(u) && planAt(findNpc(u), h)?.[2] === ld.activity) || [];
-      if (!u || next.length >= coreCap || unavailable?.has(u)) continue;
+      if (!u || next.length >= coreCap || skipCore?.has(u)) continue;
       const R = findNpc(u), pv = liveAct.get(u), ks = hashString(u) & 1 ? 1.7 : -1.7, [x, z] = kidXY(ld, ks);
       const ag = pv?.cmp === ld.npc.uuid && dpOf(pv) <= 215 ? pv : swOk(x, z, 2) && mkA(pickCitizenArchetype(R), hashString(u), { ch: ld.ch, pts: ld.pts, vi: ld.vi, d: ld.d, ln: ld.ln, x, z, sw: ld.sw, yaw: ld.yaw, zone: ld.zone, ks, _tv: -1 }, { gu: R.districtShort || curGu, activity: ld.activity, npc: R, spawnTag: ld.spawnTag, weight: ld.weight, target: ld.target, regime: ld.regime, placeLabel: ld.placeLabel, cmp: ld.npc.uuid });
       if (ag) { liveAct.set(u, ag); byId.set(u, ag); next.push(ag); }
@@ -1371,6 +1375,7 @@ export function createNpcManager(
     // The distance and sidewalk filters leave holes in the original slot numbers.
     // Keep returning residents, then fill accepted slots from unused local IDs.
     const reserved = new Set(), used = new Set(byId.keys());
+    if (keepWalk) for (const a of [...active,...crowd]) used.add(a.npc.uuid);
     if (unavailable) for (const u of unavailable) used.add(u);
     for (const a of liveCr.values()) if (a.npc?.uuid) used.add(a.npc.uuid);
     if (sim?.censusOn) {

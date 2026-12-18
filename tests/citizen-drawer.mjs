@@ -1191,7 +1191,7 @@ try {
       await page.locator('#ph-chat .cb:not(.me):not(.dots)').first().waitFor();
       assert.equal(await page.locator('#ph-say').inputValue(),'나중에 쓸 말');
       assert.equal(await page.locator('#ph-chat+.chips [data-check-in]').count(),0);
-      // the phone is still open here and the first-play layout hides the wish chip under a modal (body.ui-modal): read the text it will show once the phone closes
+      // the wish chip hides under an open phone (body.ui-modal, first-play UI): so read its text, not what is drawn
       assert.match(await page.locator('#god-wish .chip').textContent(),/문자를 보냈습니다/);
       assert.equal(await page.evaluate(()=>window.encounter.post()),undefined);
       assert.deepEqual(await stats(),[1,1,0,1]);

@@ -137,14 +137,21 @@ assert.equal(river[1],3);
 assert.ok(river[2] > 0);
 assert.ok(island[0] < 16 && island[1] !== 3);
 assert.ok(peak[0] > 2600);
+assert.equal(w.north.walls(0,0),undefined);
+assert.equal(w.north.skipProps('hanok-roofs',0,0),false);
+const profiles=new Set();
 for (const p of w.north.regions) {
   assert.equal(w.detectRegion(p.lat,p.lon).countryCode,'KP',p.sigungu);
   const tx = Math.floor(p.x/500), tz = Math.floor(p.z/500);
   assert(w.hasLandChunk(tx, tz));
   const c = decodeChunk((await w.buildChunk(tx,tz)).raw);
   assert(c.buildings.length || c.roads.length, p.sigungu);
+  assert.ok(w.north.walls(tx,tz)?.endsWith('/north-homes.js'));
+  assert.ok(w.north.skipProps('hanok-roofs',tx,tz));
+  for(const b of c.buildings) profiles.add(b.flags>>>6);
   if (p.en === 'Pyongyang') console.log(p.en,c.buildings.length,c.roads.length);
 }
+for(const shape of [0,1,2])assert.ok(profiles.has(shape),'missing roof profile '+shape);
 const sites = Object.fromEntries(w.north.sites.map(s=>[s.key,s]));
 function world(p,u,v) {
   const a=p.angle*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
@@ -262,7 +269,7 @@ assert.equal(requests.filter(p=>p==='north/cities.bin').length,1);
 assert.equal(requests.filter(p=>p==='north/models.bin').length,1);
 assert.ok(boxes.length && boxes.every(p=>p.x0<p.x1 && p.z0<p.z1 && Number.isFinite(p.top)));
 const heritage=Object.values(sites).filter(s=>s.pack);
-assert.ok(heritage.length>=37);
+assert.ok(heritage.length>=56);
 // Check every corner and the interior of broad walking surfaces against
 // the terrain triangles the player sees, including adjacent terrain tiles.
 const fields=new Map();
@@ -280,6 +287,14 @@ async function checkApproach(p,x,z,y,yaw,pitch) {
   const focus=y+1.6;
   const floorAt=async (x,z)=>Math.max(local.deck(x,z)??-Infinity,await groundAt(x,z));
   const eye=Math.max(focus+7*Math.sin(pitch),await floorAt(x+dx,z+dz)+.8);
+  // A gate lintel, tree trunk or lantern can also hide the player even
+  // when the terrain and staircase are completely clear.
+  scene.updateMatrixWorld(true);
+  const ray=new THREE.Raycaster(), delta=new THREE.Vector3(-dx,focus-eye,-dz);
+  ray.far=delta.length()-.15;
+  ray.set(new THREE.Vector3(x+dx,eye,z+dz),delta.normalize());
+  const hit=ray.intersectObjects(scene.children,true).find(h=>h.object.visible && h.object.parent.visible);
+  assert.ok(!hit,'Object between camera and player at '+p.key+' '+hit?.object.name);
   for(let i=1;i<16;i++){
     const t=i/16;
     assert.ok(await floorAt(x+t*dx,z+t*dz)<focus+(eye-focus)*t-.1,'Obscured approach '+p.key);
