@@ -16,7 +16,6 @@ export const hash = (a, b) => { let h = (Math.imul(a | 0, 374761393) + Math.imul
 // cover kinds: [length along the road, width across, name]
 export const KIND = [[.66, .66, 'manhole'], [.9, .42, 'grate'], [.75, .75, 'vault'], [.6, 1, 'warning'], [1, .3, 'guide'], [2, 1, 'patch']];
 import { paintedCrossings } from '../npc/crosswalk.js';
-const drain = it => { let r; while (!(r = it.next()).done); return r.value || []; };
 
 // tactile pads of one painted crossing end: [x, z, yaw, kind, along, across] or null
 //   paved(x, z) -> pavement height or null (pavement, not road or paint, no building, no solid furniture)
@@ -98,17 +97,37 @@ export function createRoadCovers({ THREE }, scene) {
     EX = M; per.clear(); key = '';
   }, () => { EX = new Map(); });
   const nearExit = (x, z) => { for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const [ex, ez] of EX?.get((Math.floor(x / 20) + a) + ',' + (Math.floor(z / 20) + b)) || []) if ((ex - x) ** 2 + (ez - z) ** 2 < 36) return true; return false; };
+  // one chunk at a time, in about 4 ms slices (a fresh chunk with many roads and zebras took 60 to 120 ms in one task after a teleport,
+  //   measured on a Mac with the Long Animation Frames API); the result is the same as computing it in one go
+  let job = null, lastP = null;
+  function pump() {
+    const t0 = performance.now();
+    while (job && performance.now() - t0 < 4) {
+      const r = job.it.next();
+      if (r.done) { const ok = !!r.value; if (ok) per.set(job.k, r.value); job = null; key = ''; if (ok && lastP && !dead) rebuild(lastP.x, lastP.z); }
+    }
+    if (job && !dead) setTimeout(pump, 16);
+  }
+  // (a chunk whose collider cells were not warm yet ends without a result and is tried again on the next 1 s tick)
   function chunkCovers(tx, tz) {
     const k = tx + ',' + tz;
     if (per.has(k)) return per.get(k);
-    const g = G(), st = g.streamer, coll = st.collider;
+    const g = G(), st = g.streamer;
     if (!st.isChunkLoaded?.(tx, tz) || !EX) return null;
+    if (!job) { job = { k, it: coversGen(tx, tz) }; setTimeout(pump, 0); }
+    return null;
+  }
+  function* coversGen(tx, tz) {
+    const g = G(), st = g.streamer, coll = st.collider;
     const out = [];
+    let nS = 0;
     for (const w of st.roadsOfChunk(tx, tz) || []) {
       const p0 = w.pts?.[0];
       if (!p0) continue;
+      yield;
       for (let [x, z, yaw, kind, l0, b0] of coverSpots(w, Math.round(p0[0] * 4) * 7919 + Math.round(p0[1] * 4))) {
         if (x < tx * 500 || x >= tx * 500 + 500 || z < tz * 500 || z >= tz * 500 + 500) continue;
+        if (!(++nS & 15)) yield;
         if (coll.warmAt && coll.warmAt(x, z, .3) === false) return null;
         if (kind === 1) {
           // a grate lies along the drawn kerb, not the way's centreline (they part where the road bends or widens): find the kerb 1.2 m
@@ -147,12 +166,12 @@ export function createRoadCovers({ THREE }, scene) {
     const pk = coll.hasRoad?.(tx, tz);
     if (pk) {
       const paved = (x, z) => { const y = coll.sidewalkAt(x, z); return y > -1e8 && coll.kindAt(x, z) !== 1 && !(coll.roofAt?.(x, z, 1e9) > -1e8) && !coll.hits?.({ x, z }, .12) ? y : null; };
-      for (const bar of drain(paintedCrossings(pk))) for (const dir of [-1, 1]) for (const [x, z, y, yaw, kind, a, b] of tactileEnd(bar, dir, paved, (x, z) => !coll.hits?.({ x, z }, .45) && !nearExit(x, z)) || []) {
+      const bars = (yield* paintedCrossings(pk)) || [];
+      for (const bar of bars) for (const dir of (yield, [-1, 1])) for (const [x, z, y, yaw, kind, a, b] of tactileEnd(bar, dir, paved, (x, z) => !coll.hits?.({ x, z }, .45) && !nearExit(x, z)) || []) {
         if (x < tx * 500 || x >= tx * 500 + 500 || z < tz * 500 || z >= tz * 500 + 500) continue;
         out.push([x, y + .012, z, yaw, kind, a, b]);
       }
     }
-    per.set(k, out);
     return out;
   }
   function make() {
@@ -239,7 +258,7 @@ diffuseColor.rgb = c;`);
     for (const k of per.keys()) { const [a, b] = k.split(',').map(Number); if (!sr.isChunkLoaded?.(a, b)) per.delete(k); }
     const k = Math.round(P.x / 50) + ',' + Math.round(P.z / 50) + ',' + (sr.committedCount >> 3);
     if (k === key) return;
-    key = k;
+    key = k; lastP = { x: P.x, z: P.z };
     if (!rebuild(P.x, P.z)) key = '';
   }, 1000);
   return {

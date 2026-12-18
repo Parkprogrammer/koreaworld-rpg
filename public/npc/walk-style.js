@@ -418,3 +418,6 @@ export const MASK = { value: .1 };
 export const masked = lk => !!lk && ((Math.abs(lk[0]) % 983) * .0113 + (Math.abs(lk[1]) % 977) * .0097) % 1 < MASK.value;
 // 이 사람(군중 aLk 세 값)이 지금 긴소매인가: 셰이더와 같은 해시라 20 m에서 근거리 아바타로 바뀌어도 같다
 export const longSleeve = lk => !!lk && ((Math.abs(lk[2]) % 997) * .0137 + (Math.abs(lk[0]) % 991) * .0071) % 1 < SLEEVE.value;
+
+// 일행 걸음 배 (Moussaid 외 2010, PLoS ONE 5(4) e10047, 낮은 밀도 직선 맞춤 v = 1.26 - .04 n m/s): 혼자(n 1) 대비, 따라오는 동료 c명이면 n = c + 1. 6명 넘으면 더 느려지지 않게 둔다
+export const grpPace = c => c > 0 ? (1.26 - .04 * (Math.min(c, 5) + 1)) / 1.22 : 1;
