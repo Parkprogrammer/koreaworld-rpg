@@ -146,7 +146,7 @@ try {
     assert.ok(r.cars >= 15, `${r.name}: too few cars near the player (${r.cars})`);
     assert.equal(r.launch, 0, `${r.name}: ${r.launch} frames above the launch acceleration cap (max ${r.maxAcc} m/s²)`);
     // 고친 뒤 60초에 한 곳당 건너뜀 0~8회, 급회전 0~12회(교차로 안 곡선 끝). 고치기 전 같은 측정은 55~120회, 30~100회였다.
-    assert.ok(r.jump <= 25, `${r.name}: ${r.jump} sideways jumps in ${SECS} s`);
+    assert.ok(r.jump <= 12, `${r.name}: ${r.jump} sideways jumps in ${SECS} s`);
     assert.ok(r.spin <= 30, `${r.name}: ${r.spin} body spins above 11 degrees a frame in ${SECS} s`);
     // 신림은 고치기 전 3분에 283회(60초에 약 90회) 제자리 유턴했다.
     assert.ok(r.uturn <= 3, `${r.name}: ${r.uturn} turn-backs onto the reverse edge in ${SECS} s`);

@@ -335,9 +335,9 @@ function finishes(T,regional,station,art,ink) {
 // Water takes its own section of the existing stone atlas. Only the near
 // model has a moving stream. Its fog, daylight and shadows still come from
 // the same Lambert shader, with no extra mesh, pass or texture.
-function waterfall(T,stone,[left,bottom,width,height,crest]) {
+function waterfall(stone,[left,bottom,width,height,crest]) {
   const water=stone.clone(),time={value:0};
-  const area={value:new T.Vector4(left,bottom,width,height)};
+  const area={value:new Float32Array([left,bottom,width,height])};
   water.customProgramCacheKey=()=>'north-falls';
   water.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,{kpTime:time,kpPatch:area,kpCrest:{value:crest}});
@@ -448,7 +448,7 @@ export function createPyongyang({ scene, sites, collider, blocks, models, detail
         const high=level==='near' && fine;
         const shine=high?fine.shine:p.spec[level+'Shine'];
         let finish=shine==null?material:palette.cast(p.key==='chollima');
-        if(flowing)finish=waterfall(T,material,p.spec.flow);
+        if(flowing)finish=waterfall(material,p.spec.flow);
         const range=high?[0,fine.count]:p.spec[level];
         const mesh=p.mesh=new T.Mesh(geo(range,shine,high?data:null),finish);
         mesh.position.set(p.x,p.y,p.z);mesh.rotation.y=-p.r;

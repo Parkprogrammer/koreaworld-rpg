@@ -385,6 +385,14 @@ export function createNpcManager(
     // c7 includes steps, tracks and mountain paths. Only admit screened
     // park walks. A changed centreline no longer matches the table.
     const paths = !reg && T.sp.parkPaths?.[k], low = !reg && T.sp.lowDeck?.[k];
+    // Park walks not in the screened table: a class 7 way at least 2.5 m wide whose middle and both ends lie in park green (grass
+    // cover, or tree and grass all round at 40 m) below 55 m (no hill or mountain trails), on dry land. Steps and steep pieces
+    // are still cut by the grade check below. Lets the citizens you can talk to walk Han river and city park paths
+    const green = (x, z) => { const v = coverAt(x, z); return v === 1 || v === 2; };
+    const inPark = (x, z) => coverAt(x, z) === 2 || green(x, z) && green(x + 40, z) + green(x - 40, z) + green(x, z + 40) + green(x, z - 40) >= 3;
+    const parkWalk = w => { if (w.c !== 7 || !(w.w >= 2.5) || w.bridge || !(w.pts?.length > 1)) return null; const P = w.pts, m = P[P.length >> 1];
+      for (const [x, z] of [P[0], m, P.at(-1)]) if (!inPark(x, z) || heightAt(x, z) >= 55 || rfA(x, z) > -1e9) return null;
+      return { auto: 1 }; };
     let gap = 0;
     yield;
     let nW = 0;
@@ -417,8 +425,9 @@ export function createNpcManager(
       if (w.c < 1 || w.bridge || w.ys || !(w.pts?.length > 1)) continue;
       // footways and service lanes the near tier leaves out (parks, apartment yards; OSM footways and paths are class 7 in the chunks):
       // the far crowd walks them (ambient-crowd yardChains screens out steps, woods and lone trails)
-      if (!reg && w.c >= 5 && !w.plaza && !(paths && paths[hashString(w.pts)])) fw.push(w);
-      const path = w.plaza || paths && w.c === 7 && w.w >= 2.5 && paths[hashString(w.pts)];
+      const listed = paths && paths[hashString(w.pts)], auto = !reg && !paths && !w.plaza && parkWalk(w); // chunks with a screened table keep only it
+      if (!reg && w.c >= 5 && !w.plaza && !listed && !auto) fw.push(w);
+      const path = w.plaza || paths && w.c === 7 && w.w >= 2.5 && listed || auto;
       if (w.c > 6 && !path) continue;
       const pw = w.c > 4, P = w.pts, hw = w.w * .5, cands = pw ? [[hw * .4, .2]] : w.c <= 1 ? [[hw + 1.9, .46], [hw + .9, .18]] : w.c <= 3 ? [[hw + 1.45, .34], [hw + .9, .18]] : [[hw + .9, .18]];
       const deck = !path && low && low.includes(hashString(P));
@@ -427,7 +436,7 @@ export function createNpcManager(
         const flush = () => {
           if (raw.length >= 3 && rLen >= 11) {
             const [mx, mz, my] = raw[raw.length >> 1];
-            if (floor(mx / CS) === tx && floor(mz / CS) === tz && (!path || d2(mx,mz,path[0],path[1]) < 90)) {
+            if (floor(mx / CS) === tx && floor(mz / CS) === tz && (!path || path.auto || d2(mx,mz,path[0],path[1]) < 90)) {
               let fb = 0, nb = 0, cv = 0, rc = 0, cc = 0;
               near.length = 0; bSt++;
               for (let gx = bc(mx - 75); gx <= bc(mx + 75); gx++) for (let gz = bc(mz - 75); gz <= bc(mz + 75); gz++) for (const i of BG.get(gx * 65536 + gz) || []) if (bS[i] !== bSt) { bS[i] = bSt; near.push(i); }
