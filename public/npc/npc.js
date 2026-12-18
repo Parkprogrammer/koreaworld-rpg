@@ -1788,7 +1788,11 @@ export function createNpcManager(
       a.ph = a.wt >= 5.3 && r < b[1] * .25;
       a.restYaw = a.yaw + (a.hs0 & 1 ? 1 : -1) * (.65 + r * 2);
       // 가게 구경: 장보기, 놀러 나온 길, 쉬는 길에 길가 보도에서 서면 차도 쪽이 아니라 건물(가게 유리창) 쪽을 본다 (그동안은 좌우 아무 쪽)
-      const ks = /errand|social|leisure|cafe|lunch|park/.test(a.activity || '') && a.ch && a.pts === a.ch.p && a.vi > 0 && kerbSide(a.ch);
+      // 보행자 거리(명동처럼 차도가 없는 길)는 양옆 7 m 안에서 먼저 닿는 건물 지붕 쪽을 본다
+      const br = /errand|social|leisure|cafe|lunch|park/.test(a.activity || '') && a.ch && a.pts === a.ch.p && a.vi > 0;
+      let ks = br && kerbSide(a.ch);
+      if (br && !ks) { const P = a.pts, i = min(a.vi, (P.length >> 1) - 1) * 2, dx = P[i] - P[i - 2], dz = P[i + 1] - P[i - 1], L = hy(dx, dz) || 1, nx = -dz / L, nz = dx / L;
+        for (let q = 1.5; q <= 7 && !ks; q += 1.4) ks = rfA(a.x + nx * q, a.z + nz * q) > -1e8 ? -1 : rfA(a.x - nx * q, a.z - nz * q) > -1e8 ? 1 : 0; }
       if (ks) { const P = a.pts, i = min(a.vi, (P.length >> 1) - 1) * 2, dx = P[i] - P[i - 2], dz = P[i + 1] - P[i - 1], L = hy(dx, dz); if (L > .3) a.restYaw = atan2(dz / L * ks, -dx / L * ks) + (((a.hs0 >>> 3) + (simT | 0)) % 7 - 3) * .12; }
       // 벤치에 앉기 (public/npc/npc-places.js seat): 쉬는 활동이면 근처 빈 벤치로 걸어가 앉는다
       if (a.st = pl?.seat(a, seatClear) || pl?.door?.(a, effH())) { a.wt += 6 + r * 30; a.ph = 0; }
