@@ -760,6 +760,9 @@ export function createNpcManager(
           }
           if (!pm) pairC.set(A, pm = new Map());
           pm.set(B, lk);
+          // Each new pair samples roofs, pavements and lanes along the gap: hand the slice back so the queue's 1 to 2 ms budget holds
+          // (eight chains of new pairs took up to 8 ms in one step on a fresh street). Same links, finished a frame or two later.
+          yield;
         }
         for (let q = 0; q < lk.length; q += 3) {
           const ea = lk[q], eb = lk[q + 1], cr = lk[q + 2], la = edges.get(A)[ea ? 'n1' : 'n0'], lb = edges.get(B)[eb ? 'n1' : 'n0'];
