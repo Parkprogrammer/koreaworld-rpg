@@ -52,6 +52,7 @@ export const CAFE_R = 400;
 let CI = null, ciP = null;
 export const setShopRules = j => { CI = j ? { ...j, openDay: j.openDay || null, re: j.shop.map(([k, re]) => [k, re && new RegExp(re, 'i')]) } : null; };
 export const loadShopRules = () => ciP ||= fetch(new URL('data/city-interact.json', D.baseURI)).then(r => r.json()).then(setShopRules, () => { ciP = null; });
+export const shopRules = () => CI;
 export function shopKind(name, cat) {
   if (!CI || typeof name !== 'string') return '';
   let hit = CI.re.find(([, re]) => !re || re.test(name));

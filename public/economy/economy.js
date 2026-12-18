@@ -6,6 +6,9 @@ import * as C from './econ-core.js';
 import { bokOf, isRestDay, lunarPhase } from '../lib/kr-holidays.js';
 import { dayType } from '../lib/shop-hours.js';
 import * as JR from './job-rules.js';
+import * as SH from './job-shift.js';
+import { loadShopRules, shopRules, shopKind } from '../npc/leisure-places.js';
+import { mealBoard } from '../lib/meal-options.js';
 
 const D = document, U = p => new URL(p, D.baseURI).href;
 const EPOCH = Date.parse('2026-11-30T00:00:00+09:00'), KEY = 'seoulworld-rpg.econ.v1';
@@ -161,13 +164,14 @@ export async function createEconomy({ G, toast = () => {}, toLL, gu: guAt, regio
     for (const r of rows) {
       const s = C.shopSector(r[4], r[3]), id = B.sectors[s]; if (!HOURS[id] || id === 'HEALTH') continue;
       const i = (g < 0 ? 0 : g) * S + s, tight = st.V[i] / Math.max(1, st.E[i]);
-      if (C.u01('job', r[4], wk) > 0.04 + tight * 4) continue; // posts scale with the sector's open posts in this district
+      const rc = SH.recall(sv.work.rep?.[r[4]], kstNow().day); // 13차: 일해 본 가게는 그 사람을 기억한다
+      if (rc === 'no' || (rc !== 'again' && C.u01('job', r[4], wk) > 0.04 + tight * 4)) continue; // posts scale with the sector's open posts in this district
       const base = B.shopWage[s] * st.w[s] / (209 * 12) * (B.guWage[g] || 1) * (0.95 + 0.3 * C.u01('pay', r[4]));
       const hourly = Math.max(pol.minWage, R(base / 10) * 10), d = Math.hypot(r[0] - P.x, r[1] - P.z);
       if (JR.barred(lifeNow()?.n?.age, r[4], 12, 4) === 'venue' || JR.barred(lifeNow()?.n?.age, r[4], 12, 4) === 'child') continue; // 그 나이에 일할 수 없는 곳은 공고에서 뺀다
-      out.push({ name: r[4], x: r[0], z: r[1], cat: r[3], id, sector: B.short[s], icon: ICON[id], hourly, hours: 4, d });
+      out.push({ name: r[4], x: r[0], z: r[1], cat: r[3], id, sector: B.short[s], icon: ICON[id], hourly, hours: 4, d, again: rc === 'again' });
     }
-    return out.sort((a, b) => a.d - b.d).slice(0, 8);
+    return out.sort((a, b) => b.again - a.again || a.d - b.d).slice(0, 8);
   }
   // 9차: 알바 4시간이면 깃든 시민의 시계도 4시간 흐른다 (가게 앞 1분 동안 이미 흐른 몫은 빼고). 한 사람이 하루 한 번,
   //   가게 문을 연 시간(위 손님 곡선이 시작과 끝 시각 모두 0.1 이상)에만. 하루는 깃든 시민의 하루(life.done, 자정에 바뀜), 아니면 한국 날짜
@@ -195,21 +199,40 @@ export async function createEconomy({ G, toast = () => {}, toLL, gu: guAt, regio
     if (de) return toast(`💼 ${hm(de)}까지 일할 시간이라 지금은 알바를 할 수 없어요. 일이 끝난 뒤나 쉬는 날에 지원해 주세요`), false;
     if (workedToday()) return toast('오늘은 이미 알바를 했어요. 하루에 한 번만 일할 수 있어요'), false;
     if (!shopOpen(o)) return toast(`${o.name}은(는) 지금 문을 닫았거나 근무가 끝나기 전에 닫아요. 영업 시간에 지원해 주세요`), false;
-    job = { ...o, t0: 0, left: 60 };
+    job = { ...o, t0: 0, left: 60 }; loadShopRules();
     G.phone?.().then(p => p.setNav?.({ name: o.name, x: o.x, z: o.z, quiet: 1 })).catch(() => {});
     toast(`${o.icon} ${o.name} 알바 지원: 가게에 가면 근무가 시작됩니다 (시급 ${won(o.hourly)})`);
   }
   const busyWord = j => { const g = guOf(j.x, j.z), p = HOURS[j.id] || HOURS.TRADE, h = (j.h0 + JR.span(j.hours) * (1 - Math.max(0, j.left) / 60)) % 24, v = p[Math.floor(h)] * dayF(kstNow().day, Math.max(0, g), j.id); return v < 0.25 ? '한산' : v < 0.6 ? '보통' : v < 0.9 ? '붐빔' : '아주 붐빔'; };
+  // 13차: 근무 1분 동안 그 가게 손님 곡선만큼 손님이 오고, 가게 메뉴판에서 주문한다 (job-shift.js). 시급은 그대로
+  const menuOf = j => { const J = shopRules(), k = J ? shopKind(j.name, j.cat) : ''; return (J && (mealBoard(J, k, j.name) || J.menu?.[k] || (j.id === 'FOOD' ? J.board?.food : null))) || []; }; // 종류를 모르는 음식점은 흔한 밥집 메뉴판 (추정)
+  function startShift(j) {
+    const g = Math.max(0, guOf(j.x, j.z)), p = HOURS[j.id] || HOURS.TRADE, day = kstNow().day;
+    j.cu = SH.planShift({ seed: j.name + ':' + day, h0: j.h0, hours: j.hours, breakMin: JR.breakMin(j.hours), busyAt: h => p[Math.floor(h) % 24] * dayF(day, g, j.id), menu: menuOf(j) });
+    j.ci = 0; j.served = 0; j.sales = 0; j.close = null; j.open = -1;
+  }
+  function stepShift(j, el) {
+    if (!j.cu) return;
+    if (j.open >= 0 && el > j.cu[j.open].t + SH.WAIT_S) { j.close?.(); j.close = null; j.open = -1; toast('🚶 손님이 기다리다 갔어요'); }
+    const c = j.cu[j.ci];
+    if (j.open < 0 && c && el >= c.t) {
+      const i = j.ci++; j.open = i;
+      j.close = SH.orderCard(D, { head: `🧾 ${hm(c.h)} 손님 ${i + 1}/${j.cu.length}`, item: c.item || '계산해 주세요', price: c.price ? won(c.price) : '', verb: c.item ? '주문 받기' : '계산하기' }, () => { j.served++; j.sales += c.price; j.open = -1; j.close = null; });
+    }
+  }
   function tickJob(dt) {
     if (!job) return;
     const P = G.st.pos, d = Math.hypot(job.x - P.x, job.z - P.z);
-    if (!job.t0) { if (d < 25) { const me = lifeNow()?.n; if (workedToday() || !shopOpen(job) || jobBar(job, me) || (!freeJob(me) && dutyEnd(me, clk(), job.hours))) { toast('지금은 근무를 시작할 수 없어요 (오늘 이미 일했거나, 가게가 닫았거나, 본업 시간이거나, 나이 제한에 걸려요)'); job = null; return; } job.t0 = Date.now(); job.h0 = clk(); toast(`⏱️ ${job.name}에서 근무 시작: ${job.hours}시간과 쉬는 시간 ${R(JR.breakMin(job.hours))}분 (1분 동안 가게 근처에 있어 주세요)`); } return; }
-    if (d > 60) { toast('가게를 떠나서 근무가 취소됐어요'); job = null; return; }
+    if (!job.t0) { if (d < 25) { const me = lifeNow()?.n; if (workedToday() || !shopOpen(job) || jobBar(job, me) || (!freeJob(me) && dutyEnd(me, clk(), job.hours))) { toast('지금은 근무를 시작할 수 없어요 (오늘 이미 일했거나, 가게가 닫았거나, 본업 시간이거나, 나이 제한에 걸려요)'); job = null; return; } job.t0 = Date.now(); job.h0 = clk(); startShift(job); toast(`⏱️ ${job.name}에서 근무 시작: ${job.hours}시간과 쉬는 시간 ${R(JR.breakMin(job.hours))}분 (1분 동안 가게 근처에 있어 주세요)`); } return; }
+    if (d > 60) { toast('가게를 떠나서 근무가 취소됐어요'); job.close?.(); job = null; return; }
+    stepShift(job, (Date.now() - job.t0) / 1e3);
     job.left = 60 - (Date.now() - job.t0) / 1e3; // 벽시계로 1분 (느린 화면에서 타이머가 띄엄띄엄 돌아도 늘어지지 않게)
     if (job.left <= 0) {
       const gross = job.hourly * job.hours, ins = JR.insurance(gross, lifeNow()?.n?.age), pay = gross - ins; G.quests?.addWon?.(pay);
+      job.close?.(); const cn = job.cu?.length || 0, gr = SH.grade(job.served || 0, cn); (sv.work.rep ||= {})[job.name] = { d: kstNow().day, g: gr }; { const ks = Object.keys(sv.work.rep); if (ks.length > 40) delete sv.work.rep[ks[0]]; }
       sv.work.n++; sv.work.won += pay; save(); markWorked(); { const l = lifeNow(); if (l?.done && freeJob(l.n)) l.ptDay = l.done; }
       const done = ((clk() - job.h0 + 24) % 24) * 60; (typeof G.npc === 'function' ? G.npc() : G.npc)?.advClock?.(Math.max(0, Math.round(JR.span(job.hours) * 60 - done)));
+      if (cn) { const sv2 = job.served || 0, sl = won(job.sales || 0); toast(gr === 'good' ? `🧾 손님 ${cn}명 가운데 ${sv2}명을 맞았어요 (판 금액 ${sl}). 사장님이 다음에도 와 달래요` : gr === 'bad' ? `🧾 손님 ${cn}명 가운데 ${sv2}명을 맞았어요 (판 금액 ${sl}). 놓친 손님이 많아 한동안 이 가게 공고는 안 보여요` : `🧾 손님 ${cn}명 가운데 ${sv2}명을 맞았어요 (판 금액 ${sl}). 사장님이 수고했대요`); }
       toast(ins ? `💵 근무 끝: ${won(pay)} 입금 (시급 ${won(job.hourly)} x ${job.hours}시간, 고용보험료 ${won(ins)} 뺌)` : `💵 근무 끝: ${won(pay)} 입금 (시급 ${won(job.hourly)} x ${job.hours}시간)`); job = null;
     }
   }
@@ -306,8 +329,8 @@ export async function createEconomy({ G, toast = () => {}, toLL, gu: guAt, regio
     const head = job ? card(`⏱️ ${esc(job.name)}`, job.t0 ? `<small>근무 중, ${Math.max(0, R(job.left))}초 남음</small><br><small>${hm(job.h0 + JR.span(job.hours) * (1 - Math.max(0, job.left) / 60))} <span>가게 손님</span>: <span>${busyWord(job)}</span></small>` : `<small>가게로 가면 근무가 시작돼요 (${R(Math.hypot(job.x - G.st.pos.x, job.z - G.st.pos.z))}m)</small>`) : '';
     const o = offers(), pol = now().policy;
     const row = u.row || ((e, t, s, r) => `<div>${e} ${t} ${s} ${r}</div>`);
-    return head + (o.map(x => row(x.icon, x.name, `시급 ${won(x.hourly)}, ${x.hours}시간 ${man(x.hourly * x.hours)}`, job ? R(x.d) + 'm' : '지원', () => { if (!job) { takeJob(x); u.refresh(); } })).join('') || card('구인 공고', '<small>지금 이 근처에는 공고가 없어요. 번화가로 가 보세요.</small>'))
-      + `<small style="opacity:.7">최저임금 ${won(pol.minWage)}. 4시간 근무에는 쉬는 시간 30분이 붙고 고용보험료 0.9%를 떼요. 공고 수는 이 구의 업종별 빈 일자리에 따라 바뀝니다. 지금까지 ${sv.work.n}번, ${won(sv.work.won)} 벌었어요.</small>`;
+    return head + (o.map(x => row(x.again ? '⭐' : x.icon, x.name, `시급 ${won(x.hourly)}, ${x.hours}시간 ${man(x.hourly * x.hours)}`, job ? R(x.d) + 'm' : '지원', () => { if (!job) { takeJob(x); u.refresh(); } })).join('') || card('구인 공고', '<small>지금 이 근처에는 공고가 없어요. 번화가로 가 보세요.</small>'))
+      + `<small style="opacity:.7">⭐는 잘 일해서 다시 와 달라는 가게예요. 최저임금 ${won(pol.minWage)}. 4시간 근무에는 쉬는 시간 30분이 붙고 고용보험료 0.9%를 떼요. 공고 수는 이 구의 업종별 빈 일자리에 따라 바뀝니다. 지금까지 ${sv.work.n}번, ${won(sv.work.won)} 벌었어요.</small>`;
   }
   const app = { id: 'econ', e: '📊', l: '경제', c: '#0f766e', render };
   (G.phoneApps ||= []).push(app); // the phone picks it up on its next home screen render

@@ -26,3 +26,39 @@ assert.match(eco, /pay = gross - ins; G\.quests\?\.addWon\?\.\(pay\)/);
 assert.match(eco, /JR\.span\(job\.hours\) \* 60 - done/);
 assert.match(eco, /p\[Math\.floor\(clk\(\) \+ JR\.span\(o\.hours\) - \.01\) % 24\] >= \.1/, 'the shop must stay open through the break too');
 console.log('[PASS] part time labour rules: no work under 15, no night work under 18, no banned venues under 19, 30 min break on 4 hours (4.5 h on the clock), employment insurance 370 won on 41,280 won');
+
+// 13차: 근무 1분 동안 손님이 그 가게 손님 곡선만큼 오고 메뉴판에서 주문한다 (public/economy/job-shift.js)
+{
+  const S = await import('../public/economy/job-shift.js');
+  const J = JSON.parse(fs.readFileSync('public/data/city-interact.json', 'utf8')), menu = J.board.food;
+  const FOOD = [.05, .03, .02, .01, .01, .02, .06, .15, .25, .3, .4, .7, 1, .8, .45, .4, .45, .7, .95, .9, .7, .45, .25, .12]; // economy.js HOURS.FOOD
+  const plan = h0 => S.planShift({ seed: '혜화칼국수:1', h0, hours: 4, breakMin: 30, busyAt: h => FOOD[Math.floor(h) % 24], menu });
+  const lunch = plan(11), dawn = plan(6.5);
+  assert.ok(lunch.length > dawn.length && lunch.length >= 4 && lunch.length <= 7, `lunch ${lunch.length} dawn ${dawn.length}`);
+  assert.equal(dawn.length >= S.MIN_N, true, 'a quiet shift still has a customer or two');
+  assert.deepEqual(plan(11), lunch, 'same shop and day, same customers');
+  for (const p of [lunch, dawn]) {
+    for (let i = 0; i < p.length; i++) {
+      const c = p[i];
+      assert.ok(c.t >= 0 && c.t + S.WAIT_S <= 60 + 1e-6, 'inside the minute ' + c.t);
+      if (i) assert.ok(c.t >= p[i - 1].t + S.WAIT_S, 'one customer at a time');
+      const brk = [2 / 4.5 * 60, 2.5 / 4.5 * 60]; assert.ok(c.t + S.WAIT_S <= brk[0] + 1.01 || c.t >= brk[1] - 1e-6, 'nobody during the break ' + c.t);
+      assert.ok(menu.some(m => m[0] === c.item && m[1] === c.price && c.price > 0), 'a real menu row ' + c.item);
+    }
+  }
+  assert.equal(S.planShift({ seed: 'x', h0: 14, hours: 4, breakMin: 30, busyAt: () => .5, menu: [] })[0].item, '', 'no menu: just the till');
+  assert.equal(S.grade(5, 6), 'good'); assert.equal(S.grade(3, 6), 'ok'); assert.equal(S.grade(2, 6), 'bad'); assert.equal(S.grade(0, 0), 'ok');
+  assert.equal(S.recall({ d: 100, g: 'good' }, 120), 'again'); assert.equal(S.recall({ d: 100, g: 'good' }, 140), '');
+  assert.equal(S.recall({ d: 100, g: 'bad' }, 103), 'no'); assert.equal(S.recall({ d: 100, g: 'bad' }, 107), ''); assert.equal(S.recall(null, 1), '');
+  // 카드: 1 키나 단추로 한 번만 받는다
+  const mk = () => { const el = { style: { setProperty() {} }, setAttribute() {}, remove() { el.isConnected = false; }, isConnected: true, getClientRects: () => [1], querySelector: () => el.btn, btn: {} }; return el; };
+  let made; const D = { getElementById: id => (id === 'job-order' ? null : 1), createElement: () => (made = mk()), body: { appendChild() {} }, head: { appendChild() {} }, activeElement: null };
+  const ls = []; globalThis.addEventListener = (k, f) => ls.push(f); globalThis.removeEventListener = (k, f) => ls.splice(ls.indexOf(f), 1);
+  let n = 0; S.orderCard(D, { head: 'h', item: '칼국수', price: '10,000원', verb: '주문 받기' }, () => n++);
+  assert.match(made.innerHTML, /칼국수/); assert.match(made.innerHTML, /<kbd>1<\/kbd>/);
+  const ev = code => ({ code, preventDefault() {}, stopImmediatePropagation() {} });
+  ls[0](ev('Digit2')); assert.equal(n, 0); ls[0](ev('Digit1')); assert.equal(n, 1); assert.equal(ls.length, 0, 'key handler removed after serving');
+  made.btn.onclick(); assert.equal(n, 1, 'served once');
+  assert.match(eco, /stepShift\(job, \(Date\.now\(\) - job\.t0\) \/ 1e3\)/); assert.match(eco, /rc === 'no' \|\|/);
+  console.log(`[PASS] shift work: ${lunch.length} customers on an 11:00 noodle shop shift, ${dawn.length} at 06:30, real menu rows, one at a time, none during the break; the shop remembers good and bad shifts`);
+}
