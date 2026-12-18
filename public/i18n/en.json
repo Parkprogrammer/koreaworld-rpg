@@ -13439,5 +13439,11 @@
   "{n} 씨가 있는 곳으로 길 안내를 시작해요 (일과로 추정한 자리)": "Directions to where {n} is (estimated from their routine)",
   "{n} 씨가 보여요. 이제 그 사람을 따라 안내해요": "{n} is in sight. Directions now follow them",
   "빛이 닿은 구": "Districts lit",
-  "{0}에 처음 빛이 닿았어요 ({1}/25)": "Light reached {0} for the first time ({1}/25)"
+  "{0}에 처음 빛이 닿았어요 ({1}/25)": "Light reached {0} for the first time ({1}/25)",
+  "다음 도울 사람 찾기": "Find the next person to help",
+  "집에 있음": "At home",
+  "집에 있어요, {0}에 나와요": "at home, heads out at {0}",
+  "{n} 씨는 지금 집에 있어요. {t}쯤 밖에 나오면 찾아가 보세요": "{n} is at home right now. Try around {t} when they head out",
+  "서울 25구 모두에 빛이 닿았어요. 이제 당신은 서울을 밝힌 신입니다": "Light has reached all 25 districts of Seoul. You are now the god who lit Seoul",
+  "서울을 밝힌 신": "The god who lit Seoul"
 }

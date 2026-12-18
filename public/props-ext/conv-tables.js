@@ -6,7 +6,7 @@
 //   Where: the street face of the building that holds the shop point (shop-ac.js frontFace), sets 2.6 m apart along the face around the
 //   shop point, only where 0.7 to 3.8 m in front of the wall is free ground (a walking strip stays) and not at a crossing landing (no road, building or baked solid furniture); 1 to 3 sets
 //   by how many fit. In heavy rain or snow the parasols are folded (closed canopy).
-//   Drawing: two instanced meshes, furniture (vertex colours) and parasol canopies (instance colours), +2 draw calls within R.
+//   Drawing: one instanced mesh (vertex colours; the instance colour tints only the canopy), +1 draw call within R.
 //   Tables are solid (collider extra). Out of the main bundle (public/props-ext, loaded by sign-extras.js).
 import { hash, isBldg, pip } from './alley-life.js';
 import { frontFace } from './shop-ac.js';
@@ -15,8 +15,8 @@ export const isConv = name => /^(CU(?![A-Za-z])|GS25|GS 25|세븐일레븐|7-?EL
 const lin = c => c.map(v => v ** 2.2);
 export const CANOPY = [lin([.16, .45, .3]), lin([.16, .32, .62]), lin([.72, .16, .14]), lin([.9, .9, .88])];
 function furnitureGeometry(THREE) {
-  const P = [], C = [], I = [];
-  const add = (g, x, y, z, c, ry = 0) => { const n = g.index ? g.toNonIndexed() : g; if (ry) n.rotateY(ry); n.translate(x, y, z); const p = n.attributes.position.array, o = P.length / 3; for (let i = 0; i < p.length; i++) P.push(p[i]); for (let i = 0; i < p.length / 3; i++) { C.push(...c); I.push(o + i); } if (n !== g) g.dispose(); n.dispose(); };
+  const P = [], C = [], I = [], T = [];
+  const add = (g, x, y, z, c, ry = 0, tint = 0) => { const n = g.index ? g.toNonIndexed() : g; if (ry) n.rotateY(ry); n.translate(x, y, z); const p = n.attributes.position.array, o = P.length / 3; for (let i = 0; i < p.length; i++) P.push(p[i]); for (let i = 0; i < p.length / 3; i++) { C.push(...c); T.push(tint); I.push(o + i); } if (n !== g) g.dispose(); n.dispose(); };
   const B = (w, h, d, x, y, z, c, ry) => add(new THREE.BoxGeometry(w, h, d), x, y + h / 2, z, c, ry);
   const tab = lin([.93, .93, .9]), leg = lin([.85, .85, .83]), chair = lin([.9, .9, .88]), pole = lin([.75, .75, .74]), base = lin([.25, .25, .27]);
   // table 0.8 m square, 0.72 m high, four legs; parasol pole through the middle on a weighted base
@@ -31,22 +31,23 @@ function furnitureGeometry(THREE) {
     B(.44, .42, .04, s * (d + .2), .46, c * (d + .2), chair, ry);
     for (const a of [-.19, .19]) for (const b of [-.18, .18]) B(.035, .42, .035, s * (d + b) + c * a, 0, c * (d + b) - s * a, chair, ry);
   }
+  // canopy: an eight sided low cone 2.2 m across, rim at 2.05 m, both sides drawn (two cones, one turned inside out); the only part
+  //   tinted by the instance colour (aTint 1); folded in the shader into a slim 1 m sleeve (uFold)
+  const cone = new THREE.CylinderGeometry(.04, 1.1, .38, 8, 1, true);
+  add(cone.clone(), 0, 2.24, 0, [1, 1, 1], 0, 1);
+  const inner = cone.clone(); inner.scale(-1, 1, 1); add(inner, 0, 2.235, 0, [1, 1, 1], 0, 1); cone.dispose();
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
   g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
+  g.setAttribute('aTint', new THREE.Float32BufferAttribute(T, 1));
   g.setIndex(I); g.computeVertexNormals();
-  return g;
-}
-// canopy: an eight sided low cone 2.2 m across, rim at 2.05 m (open); a folded one is a tall thin cone (scale x/z .12, y 3)
-function canopyGeometry(THREE) {
-  const g = new THREE.CylinderGeometry(.04, 1.1, .38, 8, 1, true);
-  g.translate(0, 2.05 + .19, 0);
   return g;
 }
 
 export function createConvTables({ THREE }, scene) {
   const G = () => globalThis.__game, shops = new Map(), per = new Map(), o3 = new THREE.Object3D(), col = new THREE.Color();
-  let furn = null, can = null, key = '', dead = 0, colls = [];
+  let furn = null, key = '', dead = 0, colls = [];
+  const uFold = { value: 0 };
   const chunkShops = (tx, tz) => {
     const k = tx + ',' + tz;
     if (!shops.has(k)) { shops.set(k, null); Promise.resolve(G()?.streamer?.shopsAt?.(tx, tz)).then(a => { shops.set(k, a || []); key = ''; }, () => shops.set(k, [])); }
@@ -101,12 +102,19 @@ export function createConvTables({ THREE }, scene) {
     for (const c of colls) { const i = ex.indexOf(c); if (i >= 0) ex.splice(i, 1); }
     colls = [];
     if (!furn) {
-      furn = new THREE.InstancedMesh(furnitureGeometry(THREE), new THREE.MeshLambertMaterial({ vertexColors: true }), MAX); furn.name = 'conv-tables'; furn.frustumCulled = false; furn.castShadow = true;
-      can = new THREE.InstancedMesh(canopyGeometry(THREE), new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), MAX); can.name = 'conv-parasols'; can.frustumCulled = false; can.castShadow = true;
-      can.setColorAt(0, col.set(1, 1, 1));
+      const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+      mat.onBeforeCompile = sh => {
+        sh.uniforms.uFold = uFold;
+        sh.vertexShader = 'attribute float aTint;\nuniform float uFold;\n' + sh.vertexShader
+          .replace('#include <color_vertex>', 'vColor = vec4(1.0);\n#ifdef USE_COLOR\nvColor.rgb *= color;\n#endif\n#ifdef USE_INSTANCING_COLOR\nvColor.rgb *= mix(vec3(1.), instanceColor.rgb, aTint);\n#endif')
+          .replace('#include <begin_vertex>', '#include <begin_vertex>\nfloat fk = uFold * aTint;\ntransformed.xz *= mix(1., .1, fk);\ntransformed.y = mix(transformed.y, 2.43 - (2.43 - transformed.y) * 2.6, fk);');
+      };
+      mat.customProgramCacheKey = () => 'conv-tables-tint';
+      furn = new THREE.InstancedMesh(furnitureGeometry(THREE), mat, MAX); furn.name = 'conv-tables'; furn.frustumCulled = false; furn.castShadow = true;
+      furn.setColorAt(0, col.set(1, 1, 1));
     }
     // folded in rain or snow (__game.weather.mode)
-    const fold = /rain|snow|storm|shower/i.test(String(g.weather?.mode || ''));
+    uFold.value = /rain|snow|storm|shower/i.test(String(g.weather?.mode || '')) ? 1 : 0;
     let n = 0, cold = false;
     for (let tx = Math.floor((px - R) / 500); tx <= Math.floor((px + R) / 500); tx++) for (let tz = Math.floor((pz - R) / 500); tz <= Math.floor((pz + R) / 500); tz++) {
       const U = chunkSets(tx, tz);
@@ -114,14 +122,12 @@ export function createConvTables({ THREE }, scene) {
       for (const [x, y, z, yaw, c, cl] of U) {
         if ((x - px) ** 2 + (z - pz) ** 2 > R * R || n >= MAX) continue;
         o3.position.set(x, y - .01, z); o3.rotation.set(0, yaw, 0); o3.scale.set(1, 1, 1); o3.updateMatrix();
-        furn.setMatrixAt(n, o3.matrix);
-        if (fold) { o3.scale.set(.1, 2.4, .1); o3.position.y = y - .01 - 2.24 * 1.4; o3.updateMatrix(); }
-        can.setMatrixAt(n, o3.matrix); can.setColorAt(n++, col.setRGB(...CANOPY[c]));
+        furn.setMatrixAt(n, o3.matrix); furn.setColorAt(n++, col.setRGB(...CANOPY[c]));
         colls.push(cl);
       }
     }
     if (colls.length) ex.push(...colls);
-    for (const m of [furn, can]) { m.count = n; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; if (n && !m.parent) scene.add(m); else if (!n && m.parent) m.removeFromParent(); }
+    for (const m of [furn]) { m.count = n; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; if (n && !m.parent) scene.add(m); else if (!n && m.parent) m.removeFromParent(); }
     return !cold;
   }
   const tick = setInterval(() => {
@@ -140,7 +146,7 @@ export function createConvTables({ THREE }, scene) {
       dead = 1; clearInterval(tick);
       const ex = G()?.streamer?.collider?.extra;
       if (ex) for (const c of colls) { const i = ex.indexOf(c); if (i >= 0) ex.splice(i, 1); }
-      for (const m of [furn, can]) if (m) { m.removeFromParent(); m.geometry.dispose(); m.material.dispose(); m.dispose?.(); }
+      for (const m of [furn]) if (m) { m.removeFromParent(); m.geometry.dispose(); m.material.dispose(); m.dispose?.(); }
     },
   };
 }

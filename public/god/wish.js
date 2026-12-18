@@ -470,7 +470,11 @@ export async function start({ n, sit, v, npc, fill, onDone, hr }) {
     big = 0; upChip(); el.classList.add('ok'); wm.innerHTML = `<small>${esc(fill(L(J.ui.done), v))}</small><span translate="no">${esc(fill(L(byText ? result : w.r), v))}</span><em>${esc(fill(L(J.ui.xp), { x: xp }))}</em>${bn > 1 ? `<small>🤝 ${esc(fill(L(bn === 3 ? J.ui.bondUp : J.ui.bondLv), { n: v.n, b: Math.min(bn, 3) }))}</small>` : ''}<small>${esc(fill(L(J.ui.today), { c: s.wd[day()], g: J.goal }))}</small>${gl ? `<small>🎉 ${esc(gl)}</small>` : ''}`;
     onDone?.(e);
     // 마음의 파문(public/god/ripple.js): 기분이 곁의 친구, 이웃, 식구에게 번진다 (Fowler와 Christakis 2008 모형 추정)
-    import(U('god/ripple.js')).then(R => R.onWish(n).then(h => { if (!h || cur !== me || !wm.isConnected) return; wm.insertAdjacentHTML('beforeend', h); const b = wm.querySelector('[data-hop]'); b?.addEventListener('click', e => { e.stopPropagation(); b.disabled = true; b.textContent = '🕊️ …'; R.hop(b.dataset.hop).then(ok => { if (!ok && b.isConnected) b.disabled = false; }); }); })).catch(() => {});
+    import(U('god/ripple.js')).then(R => R.onWish(n).then(h => { if (!h || cur !== me || !wm.isConnected) return; wm.insertAdjacentHTML('beforeend', h); const b = wm.querySelector('[data-hop]'); b?.addEventListener('click', e => { e.stopPropagation(); b.disabled = true; b.textContent = '🕊️ …'; R.hop(b.dataset.hop).then(ok => { if (!ok && b.isConnected) b.disabled = false; }); });
+      // 다음 도울 사람: 마음 보기를 켜고 큰 지도를 연다 (파란 점을 누르면 그 사람이 목적지)
+      const nx = D.createElement('button'); nx.type = 'button'; nx.className = 'hop nx'; nx.textContent = '💗 ' + L('다음 도울 사람 찾기'); wm.append(nx);
+      nx.addEventListener('click', e => { e.stopPropagation(); const g = window.__game; import(U('god/heart.js')).then(H => { if (!H.state().on) window.__heart?.(); setTimeout(() => g?.map && !g.map.bigOpen && g.map.toggleBig(g.st), 2500); }); nx.remove(); });
+    })).catch(() => {});
     setTimeout(() => { if (cur !== me) return; wm.innerHTML = ''; el.classList.remove('ok'); box.result = ''; upChip(); }, 12000); // 큰 소원이 끝나도 작은 소원은 남는다
   };
   // 가게와 시민 대화가 보내는 활동. 깃든 사람 자신의 장면 선택(u가 그 사람)은 세지 않는다
