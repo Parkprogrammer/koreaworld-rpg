@@ -79,6 +79,7 @@ export function createAmbientSim(N, rand = Math.random) {
   const chainOk = (E, c) => !E.ok || E.ok(c);
   const OG = new Map(); // other people grid (near citizens, player)
   let ogF = 0;
+  const OGH = new Uint8Array(4096), oh = (gx, gz) => (gx * 73 ^ gz * 151) & 4095;
 
   // Point and tangent at arc length t on chain c. g is a segment hint, returns the segment.
   const P = { x: 0, z: 0, tx: 1, tz: 0 };
@@ -332,10 +333,12 @@ export function createAmbientSim(N, rand = Math.random) {
     // cell lists are kept and emptied by a frame stamp (L.f) so no list is allocated every frame
     if (OG.size > 4096) OG.clear();
     const fr = ++ogF;
+    OGH.fill(0); // which cells hold anybody this frame (hashed): most walkers have nobody near and skip the nine map lookups
     const oth = E.oth, no = E.nOth | 0;
     const gk = (gx, gz) => gx * 65536 + gz;
     for (let k = 0; k < no; k++) {
-      const q = gk(floor(oth[k * 2] / 2) + 32768, floor(oth[k * 2 + 1] / 2) + 32768);
+      const cx = floor(oth[k * 2] / 2) + 32768, cz = floor(oth[k * 2 + 1] / 2) + 32768, q = gk(cx, cz);
+      OGH[oh(cx, cz)] = 1;
       let L = OG.get(q); if (!L) OG.set(q, L = []);
       if (L.f !== fr) { L.f = fr; L.length = 0; }
       L.push(k);
@@ -363,6 +366,7 @@ export function createAmbientSim(N, rand = Math.random) {
       if (no) {
         const fx = sin(yaw[i]), fz = cos(yaw[i]), gx = floor((x[i] + fx * .8) / 2) + 32768, gz = floor((z[i] + fz * .8) / 2) + 32768;
         for (let ax = -1; ax <= 1; ax++) for (let az = -1; az <= 1; az++) {
+          if (!OGH[oh(gx + ax, gz + az)]) continue;
           const L = OG.get(gk(gx + ax, gz + az)); if (!L || L.f !== fr) continue;
           for (const q of L) {
             const ox = oth[q * 2] - x[i], oz = oth[q * 2 + 1] - z[i], ah = ox * fx + oz * fz, lt = -ox * fz + oz * fx;
