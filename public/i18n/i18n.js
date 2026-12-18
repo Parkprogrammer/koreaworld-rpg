@@ -430,10 +430,9 @@
     if (typeof s !== 'string' || !s) return '';
     const exactName = exact.get(sq(s));
     if (exactName != null) return exactName;
-    // Keep the original search key for mixed and branded building names.
-    // Display labels still use the English place dictionary and type suffix.
-    if (keepKo(s) && BRAND.test(s)) return s;
-    const value = romanize(s, 1);
+    // Include both the romanized name and the building type in English
+    // search. Preserve the original key only for a bare generic fallback.
+    const value = romanize(s, 1).replace(/\bapartment complex\b/g, 'Apartment Complex');
     return PTYPE.some(([, generic]) => value === generic) ? s : value;
   }
   window.__i18n = {
