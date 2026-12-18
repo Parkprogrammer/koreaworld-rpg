@@ -474,6 +474,9 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
     return { u, d, kt, ms, sm, rk, sc, br };
   };
   return {
+    // far crowd (ambient-crowd.js): nightlife district weight at x, z (1 inside .7 ntR, 0 past 1.3 ntR) and the umbrella kit
+    nightW(x, z) { let w = 0; for (const [a, b] of nts) w = max(w, min(1, max(0, (1.3 * K.ntR - hypot(a - x, b - z)) / (.6 * K.ntR)))); return w; },
+    umbKit: () => ({ mesh: K.umbrellaMesh, stride: K.umbrellaStride, colors: K.umb, share: () => umbShare() / 100 }),
     stallSlot, freeWalker, marketWalks, marketAisle, vendorKey, skyAt, skyWalk, skyTurn, skyStep,
     stepBench, slideBench,
     seat(a, clear) {
