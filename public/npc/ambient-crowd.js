@@ -245,8 +245,9 @@ export function createAmbientSim(N, rand = Math.random) {
   const openSide = c => c.c <= 1 && (c.zn === 'subway' || c.zn === 'commercial');
   function room(c) {
     if (c._wr !== undefined) return;
-    const b = latBase(c), op = openSide(c); let r = 0, l = 0, n = 0;
-    if (EE?.width) for (const f of [.25, .5, .75]) { at(c, c.l * f, 0); const w = EE.width(P.x, P.z, -P.tz, P.tx, op); if (w) { n++; r = max(r, w[0]); l = max(l, w[1]); } }
+    const b = latBase(c), op = openSide(c); let r = 1e9, l = 1e9, n = 0;
+    // the narrowest of the samples: a setback or square at one point must not carry the spread into the buildings along the rest
+    if (EE?.width) for (const f of [.15, .38, .62, .85]) { at(c, c.l * f, 0); const w = EE.width(P.x, P.z, -P.tz, P.tx, op); if (w) { n++; r = min(r, w[0]); l = min(l, w[1]); } }
     c._wr = n ? max(b, min(10, r - .5)) : b; c._wl = n ? max(b, min(10, l - .5)) : b; c._pv = n > 0;
     // the kerb side: trees, poles and the tactile strip take the metre or so next to the carriageway, so walkers keep 1.2 m off
     // it (estimated furnishing zone); c._kz is that strip, used by people who step to the kerb on purpose (taxi hails)
