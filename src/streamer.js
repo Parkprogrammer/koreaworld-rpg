@@ -709,7 +709,7 @@ export class ChunkCollider {
   constructor() {
     this.quads = quadsOf; this.byChunk = new Map(); this._n = new Map();
     this._overhang = new Map(); this._cells = new Map();
-    this._p = new Map(); this._g = new Map(); this._pg = new Map(); this._wq = []; this._c = []; this._lastRoad = {}; this._walkSlots = []; this._rh = {};
+    this._p = new Map(); this._g = new Map(); this._pg = new Map(); this._wq = []; this._c = []; this._lastRoad = {}; this._rh = {};
     this._l = []; this._bg = new WeakMap(); this._h = { nx: 0, nz: 0, b: null }; this.extra = []; this.propObstacles = null; this.lastRoof = null;
   }
   _nk(k) { const c = k.indexOf(','); return cKey(+k.slice(0, c), +k.slice(c + 1)); }
@@ -719,7 +719,7 @@ export class ChunkCollider {
     if (list?.length) { this.byChunk.set(key, list); this._n.set(nk, list); } else { this.byChunk.delete(key); this._n.delete(nk); }
   }
   setRoad(key, pk, roads) {
-    this._lastRoad.ck = NaN; this._walkSlots.length = 0;
+    this._lastRoad.ck = NaN;
     const nk = this._nk(key); this._g.delete(nk); this._pg.delete(nk);
     if (pk?.idx?.length) { this._p.set(nk, pk); this._wq.push(nk); } else this._p.delete(nk);
     // 일부 진입로는 원본 청크에서 수백 m 튀어나온다. 먼 차로의 20 m 칸만
@@ -854,31 +854,32 @@ export class ChunkCollider {
     }
     return best;
   }
-  // Reuse the pavement triangle list only while the same cell occupies
-  // this slot. Heights are still tested at each individual coordinate.
-  _walkOffsets(cell, slot) {
-    const offsets = this._walkSlots[slot] ??= [];
-    if (offsets.cell !== cell) {
-      const {s, d} = cell;
-      let count = 0;
-      if (d) for (let i = 0; i < s.length; i += 3) {
-        const detail = d[s[i] / 3];
-        if (detail >= 1 && detail <= 2) offsets[count++] = i;
+  // Pedestrians alternate between cells. Keep [start, end, detail] runs
+  // on the cell so setRoad discards them with the mesh. Never cache heights.
+  _walkRuns({s, d}) {
+    const runs = [];
+    if (d) for (let i = 0; i < s.length;) {
+      const start = i, detail = d[s[i] / 3];
+      i += 3;
+      if (detail >= 1 && detail <= 2) {
+        while (i < s.length && d[s[i] / 3] === detail) i += 3;
+        runs.push(start, i, detail);
       }
-      offsets.cell = cell;
-      offsets.length = count;
     }
-    return offsets;
+    return runs;
   }
   sidewalkAt(x, z, maxD = 1) {
     let best = -Infinity;
     if (maxD <= 2) {
-      let slot = 0;
-      for (const cell of this._rc(x, z)) for (const i of this._walkOffsets(cell, slot++)) {
-        const {p,s,d} = cell, a = s[i];
-        if (d[a / 3] > maxD) continue;
-        const y = triHitY(p, a, s[i + 1], s[i + 2], x, z);
-        if (y > best) best = y;
+      for (const cell of this._rc(x, z)) {
+        const {p, s} = cell, runs = cell.walk ??= this._walkRuns(cell);
+        for (let j = 0; j < runs.length; j += 3) {
+          if (runs[j + 2] > maxD) continue;
+          for (let i = runs[j]; i < runs[j + 1]; i += 3) {
+            const y = triHitY(p, s[i], s[i + 1], s[i + 2], x, z);
+            if (y > best) best = y;
+          }
+        }
       }
       return best;
     }

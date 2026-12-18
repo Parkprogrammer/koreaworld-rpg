@@ -1,7 +1,7 @@
 // 차선 규율 점검: 거리 교통 차가 차로를 지키는지 잰다. 차로 경계에 걸친 표본, 6초 넘게 걸친 표본, 중앙선 침범,
 // 차로 변경 횟수와 위치(신호 정지선 앞 30 m 안, 교차로 안), 그리고 정밀도로지도(국토지리정보원 A2 차로 링크) 실제 차로 중심과의 거리.
 // 좌회전 전용차로(포켓) 사용률, 고속도로,다리 간선의 실제 차로 중심 비율과 그려진 차도 밖 비율, 차체 겹침 쌍도 센다.
-// Usage: node tests/lane-discipline.mjs (LD_SPOTS=a,b or x:z, LD_FRAMES=n, LD_DEBUG=1, LD_PK=1 pocket lines, LD_EDGE=id,id lane/drawn road cross sections, LD_OVN=n, LD_PKY=1 surveyed turn paths, LD_PKX=1 edges near a pocket end, LD_AG=edge ids agent states, LD_OFF=1 off-road rows, LD_PKDBG=edge ids)
+// Usage: node tests/lane-discipline.mjs (LD_SPOTS=a,b or x:z, LD_FRAMES=n, LD_DEBUG=1, LD_PK=1 pocket lines, LD_EDGE=id,id lane/drawn road cross sections, LD_OVN=n, LD_PKY=1 surveyed turn paths, LD_PKX=1 edges near a pocket end, LD_AG=edge ids agent states, LD_OFF=1 off-road rows, LD_PKDBG=edge ids, LD_MOV=n straddle rows of cars moving sideways)
 // 고속도로 비교(2026-12-18): LD_SPOTS=-7000:1000,-8000:2000,5000:3000,-14000:-2000,15000:0,3000:5000,0:7000,12000:3000,8000:1000
 //   기존 차로 중심 24%, 차선 위 52%, 차도 밖 2.1% -> 정밀도로지도 차로 67%, 19%, 1.0%.
 // 준비 부분(청크 차도 판정, 모의 fetch)은 tests/traffic-drive.mjs와 같다.
@@ -194,11 +194,12 @@ try {
         if (!t || t.sn !== a.spawnN) { t = { sn: a.spawnN, e, lane: a.lane, st: 0 }; tr.set(a, t); }
         // lane change on the same edge
         if (t.e === e && t.lane !== a.lane) {
-          r.lc++;
+          r.lc++; t.lcS = s;
           const L = traffic.graph.lights[e.el];
           if (L && e.L - s < 30) { r.lcLate++; if (process.env.LD_DEBUG) console.log('LATE', name, a.kind, e.id, Math.round(e.L), 'rem', Math.round(e.L - s), t.lane, '->', a.lane, 'n', X.laneCount(e), 'turn', a.turn, 'swT', +(a.swT || 0).toFixed(1), 'ot', a.otE === e, 'sr', a.sr, 'hl', !!a.hl, 'rw', !!e.rw, 'v', a.motion[1].toFixed(1)); }
           if (s < 12 || e.L - s < 12) r.lcBox++;
         }
+        if (t.e !== e) t.lcS = null;
         t.e = e; t.lane = a.lane;
         r.km += m[1] / 30 / 1000; if (e.ri >= SIDE0) r.sideKm = (r.sideKm || 0) + m[1] / 30 / 1000; // 동네 간선(side-roads.json)에서 달린 거리
         if (k % 15) continue;
@@ -243,6 +244,7 @@ try {
           if (cl != null && lo - hw < cl - 0.3) { r.centre++; if (process.env.LD_DEBUG && (r.cN = (r.cN || 0) + 1) <= 6) console.log('C', name, a.kind, e.id, e.w, n, c.map(v => v.toFixed(1)).join(','), 'lo', lo.toFixed(2), 'want', want.toFixed(2), 'lane', a.lane, 'swT', +(a.swT || 0).toFixed(1), 'ot', a.otE === e, 'sh', !!a.shiftE, 's', Math.round(s), Math.round(e.L), 'cr', e.cr?.toFixed(1), 'cl', e.cl?.toFixed(1)); }
         }
         if (strad && process.env.LD_DEBUG) { const tgt = Math.abs(lo - want) < 0.3 ? 'TGT' : 'MOV'; (r.why ??= {})[tgt + ':' + a.kind] = (r.why[tgt + ':' + a.kind] || 0) + 1; if (tgt === 'TGT' && (r.dbgN = (r.dbgN || 0) + 1) <= 4) console.log('T', name, a.kind, e.id, e.w, e.sep | 0, e.ow | 0, n, c.map(v => v.toFixed(1)).join(','), 'lo', lo.toFixed(2), 'wid', a.wid, 'lane', a.lane); }
+        if (strad && process.env.LD_MOV && Math.abs(lo - want) >= 0.3 && (r.mvN = (r.mvN || 0) + 1) <= +process.env.LD_MOV) console.log('MOV', name, a.kind, e.id, Math.round(e.L), Math.round(s), 'lane', a.lane, 'lo', lo.toFixed(2), 'want', want.toFixed(2), 'lv', (a.lv || 0).toFixed(2), 'lcAgo', t.e === e && t.lcS != null ? Math.round(s - t.lcS) : '-', 'swT', +(a.swT || 0).toFixed(1), 'ot', a.otE === e, 'sh', !!a.shiftE, 'le', a._le === e, 'v', m[1].toFixed(1), 'n', n, c.map(v => v.toFixed(1)).join(','));
         if (strad) { r.strad++; t.st += 0.5; if (t.st > 6) r.longStrad++; } else t.st = 0;
       }
     }

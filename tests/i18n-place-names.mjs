@@ -1,0 +1,49 @@
+// 11차 비평 W2: 영어 장소 이름 (public/i18n/i18n.js __i18n.place, tr). 시민 앵커 이름표, 지하철역, 호텔 이름을 실제 자료에서 모아
+// 한글 0, 겹친 역(Station Station), 지구를 구로 읽음, 고속터미널 같은 뜻 있는 역 이름의 로마자, 종류 말만 남은 이름 0건, 역 이름은 #near 와 같음
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+const root = new URL('../', import.meta.url);
+const J = f => JSON.parse(fs.readFileSync(new URL(f, root), 'utf8'));
+const dict = J('public/i18n/en.json'), win = { __i18nStrict: false };
+const ctx = vm.createContext({ window: win, document: { documentElement: { lang: 'en', nodeType: 0 }, baseURI: 'http://x/' }, MutationObserver: class { observe() {} disconnect() {} takeRecords() { return []; } }, URL, fetch: async () => ({ ok: true, json: async () => dict }) });
+vm.runInContext(fs.readFileSync(new URL('public/i18n/i18n.js', root), 'utf8'), ctx);
+await win.__i18n.enable();
+const I = win.__i18n;
+// 시민 앵커 (서울 25개 구, 8개 구가 비평 표본: 성동, 강남, 종로, 마포, 영등포, 용산, 중랑, 광진)
+const cits = J('public/data/npc/seoul-citizens.json').citizens;
+const labels = new Set();
+for (const c of cits) for (const a of Object.values(c.anchors || {})) a?.label && labels.add(a.label);
+const eight = /성동|강남|종로|마포|영등포|용산|중랑|광진/;
+assert.ok(cits.filter(c => eight.test(c.districtShort)).length >= 40);
+// 지하철역 이름표와 비평에 나온 것
+const stations = J('public/data/subway-stations.json').stations.map(s => s.name);
+for (const s of stations) labels.add(s + '역');
+for (const s of ['종로3가역', '여의도 금융업무지구', '서울역역', '고속터미널역', '동대문역사문화공원역', '어린이대공원역', '강남역 사거리', '여의도역', '여의도동', '잠실,송파 상업지구', '성수동 크리에이티브 지구']) labels.add(s);
+const BAD = /Station Station|Geumyung|eommuji|Sageori|Teomineol|yeoksamunhwa|Eorinidae|^Hotel( \d+)?$|Yeoui-do/;
+const bad = [];
+for (const k of labels) {
+  const v = I.place(k);
+  if (/[가-힣]/.test(v) || BAD.test(v) || (/-gu$/.test(v) && !/구$/.test(k))) bad.push(k + ' => ' + v);
+}
+assert.deepEqual(bad, [], 'bad place names: ' + bad.slice(0, 12).join(' | '));
+// 역 이름표 = #near 의 역 이름 ('{0}역 {1}m' -> '{0} Stn. {1}m'), 줄기가 같아야 한다
+const diff = [];
+for (const s of stations) { const a = I.place(s + '역').replace(/ Station$/, ''), b = I.tr(s.replace(/역$/, '') + '역 120m').replace(/ Stn\. 120m$/, ''); /* #near: '{0}역 {1}m' */ if (a !== b) diff.push(`${s}: ${a} / ${b}`); }
+assert.deepEqual(diff, [], 'station label differs from #near: ' + diff.slice(0, 8).join(' | '));
+assert.equal(I.place('종로3가역'), 'Jongno 3-ga Station');
+assert.equal(I.place('고속터미널역'), 'Express Bus Terminal Station');
+assert.equal(I.place('서울역역'), 'Seoul Station');
+assert.equal(I.place('여의도 금융업무지구'), 'Yeouido financial business district');
+assert.equal(I.place('강남역 사거리'), 'Gangnam Station Intersection');
+assert.equal(I.place('마포구'), 'Mapo-gu');
+assert.equal(I.place('경기도'), 'Gyeonggi-do');
+assert.equal(I.place('상업지역'), 'commercial area');
+// 택시 줄(건물 이름, 기본 종류 'Building'): 종류 말만 남지 않는다
+const TYPES = /^(?:Hotel|Building|Tower|Center|Plaza|Mall|Residences|Officetel|Apartment complex|Office park)(?: \d+)?$/;
+const m = J('public/chunks/manifest.json'), names = [...m.namedBuildings.map(b => b[3]), ...m.places.map(p => p.name)];
+const bare = names.filter(n => /[가-힣]/.test(n)).map(n => [n, I.place(n, 'Building')]).filter(([, v]) => TYPES.test(v) || /[가-힣]/.test(v));
+assert.deepEqual(bare.slice(0, 10), [], 'bare type or Hangul: ' + bare.slice(0, 10).map(x => x.join(' => ')).join(' | '));
+// 직업은 문장 가운데서 소문자
+assert.equal(I.tr('소규모 상점 경영자 일, 오늘 안에 끝낼 수 있을까.'), 'Can I finish the small shop owner work today?');
+console.log(`[PASS] i18n place names: ${labels.size} anchor and station labels, ${stations.length} stations match #near, ${names.length} taxi place names without a bare type word`);

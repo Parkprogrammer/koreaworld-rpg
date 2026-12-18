@@ -304,6 +304,7 @@ export function create({ g, nav, data: J, ui, coll, toast, find, active, contact
   addEventListener('keydown', kd, true); addEventListener('pointerdown', pd, true);
   go(false);
 
+  let lateK = null;
   const think = c => {
     const { n, b, an, h, d, done, rain } = c, nx = n.plan.find(r => r[0] >= b[1]) || n.plan[0], rel = n.rel?.find(r => r[1] !== 'n');
     const v = { h: n.anchors.home.label, p: an.label, o: n.occupation, g: n.districtShort, t: clk(h), a: ui.ak[meal(nx[2], nx[0])] || nx[2], nt: clk(nx[0]), r: max(1, round(b[1] - h)), f: rel && find(rel[0])?.displayName || '이웃' };
@@ -311,7 +312,11 @@ export function create({ g, nav, data: J, ui, coll, toast, find, active, contact
     if (task?.say) return task.say;
     // 10차 비평: '늦었다, 서둘러야지'는 정해진 시각에 가야 하는 일(일, 일터로 가는 출근길)에만. 산책, 카페, 이웃 만나기, 퇴근길, 그날 일 대신 알바를 한 날은 아님
     const duty = b[2] === 'work_focus' || (b[2] === 'commute_transit' && b[3] !== 'home' && !n.plan.some(r => r[2] === 'work_focus' && r[1] <= b[0]));
-    if (!done && duty && !c.pt && d > 300 && h - b[0] > (b[1] - b[0]) * .4) pool.push(C.late, C.late);
+    if (!done && duty && !c.pt && d > 300 && h - b[0] > (b[1] - b[0]) * .4) {
+      // 11차 비평: 오후에 늦은 직장인도 늦었다는 생각이 먼저 (이 일과에서 처음 한 번은 바로, 그다음은 돌아가며)
+      if (lateK !== b[0] + b[2]) { lateK = b[0] + b[2]; return fill(C.late, v); }
+      pool.push(C.late, C.late);
+    }
     if (rain) pool.push(...C.rain);
     if (h >= 22 || h < 5) pool.push(...C.night);
     const fm = C.fam.find(([k]) => (n.family_type || '').includes(k)); if (fm) pool.push(fm[1]);
