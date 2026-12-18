@@ -235,11 +235,11 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     // Looking up the same person again must not cancel their accepted call.
     if (appointment && appointment.u === follow) p = appointment;
     else { appointment?.release(); appointment = null; }
-    if (nav && G.map.dest === nav) G.map.clearDest();
+    if (nav && G.map?.dest === nav) G.map.clearDest();
     nav = p && (p.live ? p : { name:p.name,x:p.x,z:p.z,quiet:p.quiet });
     if (p?.route) {
       nav.label = p.name; nav.daily = !!p.daily;
-      G.map.dest = nav;
+      if (G.map) G.map.dest = nav;
     }
     navEl.style.display = nav ? 'grid' : 'none';
     if (!nav) return;
@@ -1118,7 +1118,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
           near ? '가까이에 있어요. 직접 말을 걸어 보세요.' : f('arrived', { n: nav.name });
         if (!nav.quiet) toast(line);
         speak(near ? line : f('vArr', { n: nav.name }));
-        if (G.map.dest === nav) G.map.clearDest();
+        if (G.map?.dest === nav) G.map.clearDest();
         nav = null; navEl.style.display = 'none'; refresh();
       }
       else {

@@ -194,7 +194,7 @@ export function createMotion(THREE, opt = {}) {
     }
   }
 
-  function buildP(ins, sitDy, nod) {
+  function buildP(ins, sitDy, nod, laugh = 0, lauT = 0) {
     clrP();
     const { fallW: fw, jumpW: jw, sitW: sw, t } = mo, lw = mo.landT > 0 ? Ms(PI * Mn(1, mo.landT / mo.landD)) : 0;
     if (fw > .01) {
@@ -216,6 +216,7 @@ export function createMotion(THREE, opt = {}) {
     const tr = mo.turn * (1 - fw);
     addP(1, { to: [.03 * mo.moveW + .09 * mo.runW, .12 * tr, -.16 * tr * (.4 + mo.runW)], hd: [-.02 * mo.runW, .3 * tr, 0] });
     if (nod) { P.to[0] += .035 * nod; P.hd[0] += .16 * nod; }
+    if (laugh > .01) { const b = Ms(lauT * 28) * .5 + .5; P.to[0] -= (.05 + .03 * b) * laugh; P.hd[0] -= (.16 + .06 * b) * laugh; } // 웃음: 젖히고 들썩임
     if (mo.listenPitch) P.hd[0] += mo.listenPitch * (1 - mo.idleW);
     if (mo.listenYaw) P.hd[1] += mo.listenYaw * (1 - mo.idleW);
     // 가만히: 숨쉬기, 몸무게 옮기기, 가끔 두리번, 잔동작
@@ -389,6 +390,7 @@ export function createMotion(THREE, opt = {}) {
     }
   }
 
+  const BAG_Z = Math.PI / 2;
   function holdItem(ins, citizen, width) {
     const { item, w:root } = ins, { cane, drop } = item;
     const upper = ins.pb[1], elbow = ins.pb[3], wrist = ins.pb[13];
@@ -458,6 +460,13 @@ export function createMotion(THREE, opt = {}) {
       if (Ma(turn) > PI) turn -= Math.round(turn / (2 * PI)) * (2 * PI);
       item.rotation.set(item.rotation.x, turn * sit, 0, 'YXZ');
     }
+    // 비를 맞으며 걸으면 가방을 머리 위로 눕혀 든다: 가방 손은 머리 오른쪽 위, 가방은 머리 위를 가로지르고 다른 손이 끝을 받친다
+    const sb = !cane && !sit && !table ? ins.bagSh || 0 : 0;
+    item.rotation.z = sb * BAG_Z;
+    if (sb > .01) {
+      ins.pb[9].getWorldPosition(_p2).addScaledVector(_Up, .24 * k).addScaledVector(_Rt, -.15 * k).addScaledVector(_Fw, -.02 * k);
+      goal.x += (_p2.x - goal.x) * sb; goal.z += (_p2.z - goal.z) * sb; y += (_p2.y - y) * sb;
+    }
     goal.y = y;
     // Knuckles down along the strap, palm toward the leg.
     const pitch = table ? ease(.204, -.21, sit) : .204 + (cane ? .35*sit : (.18+.2*swing)*carry);
@@ -468,7 +477,7 @@ export function createMotion(THREE, opt = {}) {
     hand.setFromRotationMatrix(_m.makeBasis(bend,dir,_ax.crossVectors(bend,dir)));
     goal.sub(_p2.set(0,.123*k,-.029*k).applyQuaternion(hand));
     // Lead with the elbow while the cane is swinging under the table.
-    arm.raise = (table ? (cane ? .05 : .38) : .77)*sit + (cane ? (table ? 2.6 : .3) : 1.35)*sit*(1-sit);
+    arm.raise = (table ? (cane ? .05 : .38) : .77)*sit + (cane ? (table ? 2.6 : .3) : 1.35)*sit*(1-sit) + .6*sb;
     const spread = table ? (cane ? .19 : .52) : (cane ? .46 : .34);
     if (!reach(upper,elbow,wrist,arm,goal,1,-.65+spread*sit)) return;
     if (!arm.active) {
@@ -842,6 +851,8 @@ export function createMotion(THREE, opt = {}) {
     const size = ins.w.scale.y, arm = (ins.wsArm ||= [armPose(), armPose()])[i];
     aL.getWorldPosition(arm.start); wL.getWorldQuaternion(arm.hand);
     hd.getWorldPosition(_tg).addScaledVector(_Up, .27 * size).addScaledVector(_Fw, .07 * size).addScaledVector(_Rt, S[i] * .05 * size);
+    // 가방을 머리 위로 든 사람은 이 손으로 가방 끝을 받친다
+    if (ins.bagSh > .01) _tg.lerp(hd.getWorldPosition(_p2).addScaledVector(_Up, .24 * size).addScaledVector(_Rt, .15 * size).addScaledVector(_Fw, .06 * size), ins.bagSh);
     arm.raise = .6;
     reach(aL, fL, wL, arm, _tg, w, S[i] * .8);
     arm.raise = 0;
@@ -954,7 +965,7 @@ export function createMotion(THREE, opt = {}) {
     const p = !seated && (mo.pivot || !citizen && (mo.arrive || mo.moveW > .01 && !mo.air && !mo.landT && !mo.hitT && mo.swW < .01
       && ins.ac?.idle?.isRunning?.() && (ins.ac.walk?.isRunning?.() || ins.ac.run?.isRunning?.())
       && (ins.plant ||= { angle: [0,0], lift: [0,0], sway: 0, drop: 0 })));
-    const on = buildP(ins, sitDy, citizen ? citizen.nodWeight : mo.listenNod);
+    const on = buildP(ins, sitDy, citizen ? citizen.nodWeight : mo.listenNod, citizen?.lauW, citizen?.lauT);
     if (p) {
       if (citizen) {
         // The street rig already carries its full world transform. Apply
@@ -1476,6 +1487,8 @@ function walkStyle(THREE, ins, a, motion, walking, dt) {
   const umbrella = a.soloCanopy || a.sharedCanopy || a.passGrip || a.liftGrip || ins.rainArm?.down;
   // 우산 없이 비를 맞으며 걸으면 한 손을 이마 위로 올려 가린다 (가방이 있으면 빈손, 통화 중이면 하지 않음)
   ins.shW = (ins.shW || 0) + ((a.wet && walking && !umbrella && a.ws !== STY.call && a.ws !== STY.screen && !a.cane ? 1 : 0) - (ins.shW || 0)) * Mn(1, dt * 3);
+  // 가방을 든 사람 절반쯤(추정)은 손 대신 가방을 머리 위로 든다
+  ins.bagSh = ins.item && !ins.item.cane && ins.item.name === 'citizen-carry' && ((a.hs0 >>> 3) % 20) < 11 ? ins.shW : 0;
   // 화면 보며 걷기: 1~4.3초 구간을 되풀이해 두 번 넘기고 다시 처음으로
   const phone = walking && ins.wsShow === STY.screen && !umbrella && !a.snack && !mo.fid;
   mo.walkPhone = Mx(0, Mn(1, (mo.walkPhone || 0) + (phone ? dt * 2.5 : -dt * 3)));

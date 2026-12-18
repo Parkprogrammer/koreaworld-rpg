@@ -2,7 +2,7 @@
 // Far street crowd (public/npc/ambient-crowd.js): density target, keep right, walk light, spacing, cost. Synthetic pavement grid.
 // node tests/ambient-crowd.mjs
 import assert from 'node:assert/strict';
-import { createAmbientSim, weidmann, AMB, nightKeep, plazaChains, yardChains } from '../public/npc/ambient-crowd.js';
+import { createAmbientSim, weidmann, AMB, nightKeep, plazaChains, yardChains, parkPerM } from '../public/npc/ambient-crowd.js';
 
 let sd = 12345; const rand = () => ((sd = (sd * 1103515245 + 12345) >>> 0) / 4294967296);
 // A 4 x 4 block grid (120 m blocks), pavement both sides of every street, crossings at every corner.
@@ -209,10 +209,12 @@ assert.ok(AMB.rIn === 0 && AMB.rOut <= 260, 'no hole around the player, reach bo
   for (const c of Y) { assert.equal(c.zn, 'park'); for (let k = 0; k < c.p.length; k += 2) { const x = c.p[k], z = c.p[k + 1]; assert.ok(!pond(x, z), 'not through the pond'); assert.ok(!(x < 1 && z > Z + 40.5 && z < Z + 43.5), 'not up the steps'); assert.ok(Math.abs(z - Z) > 2.4, 'not on the pavement line'); } }
   assert.ok(!Y.some(c => c.p[0] < -200), 'a lone footway far from any street stays out');
   assert.ok(base._pz?.length >= 2 && Y.some(c => c.hp0 || c.hp1), 'joined to the pavement');
-  let q = 9; const r = () => ((q = (q * 1103515245 + 12345) >>> 0) / 4294967296), m = createAmbientSim(60, r);
-  const E8 = { ...E, nets: [{ chs: [base] }, { chs: Y }], px: 0, pz: Z + 30, nOth: 0, car: null, density: c => c.yd ? .05 : .2, walk: () => false, pave: () => true, ground };
   let inPark = 0, n = 0;
+  for (const seed of [9, 11, 13]) { // a few walkers decide the share, so average three runs
+  let q = seed; const r = () => ((q = (q * 1103515245 + 12345) >>> 0) / 4294967296), m = createAmbientSim(60, r);
+  const E8 = { ...E, nets: [{ chs: [base] }, { chs: Y }], px: 0, pz: Z + 30, nOth: 0, car: null, density: c => c.yd ? .05 : .2, walk: () => false, pave: () => true, ground };
   for (let f = 0; f < 3000; f++) { m.frame(dt, E8); if (f < 600 || f % 15) continue; for (let i = 0; i < m.N; i++) if (m.ch[i] && m.st[i] === 1) { n++; if (m.z[i] - Z > 6) inPark++; } }
+  }
   console.log(`[ambient] park: ${Y.length} footway paths (${spans.join(', ')}), ${(inPark / n * 100).toFixed(1)}% of walkers inside the park`);
   assert.ok(inPark > n * .03, 'people walk in the park');
 }
@@ -224,5 +226,23 @@ assert.ok(AMB.rIn === 0 && AMB.rOut <= 260, 'no hole around the player, reach bo
   let worst = -9, n = 0; for (let f = 0; f < 1500; f++) { m.frame(dt, E9); if (f > 300) for (let i = 0; i < m.N; i++) if (m.ch[i] && m.st[i] === 1) { n++; worst = Math.max(worst, m.lat[i]); } }
   console.log(`[ambient] kerb strip: ${n} walker-frames, nearest to the kerb ${(3 - worst).toFixed(2)} m from it`);
   assert.ok(3 - worst >= 1.15, 'walkers keep out of the kerb strip');
+}
+{ // park visitors: Han river parks average about .036 people per metre of path on an open hour (estimate from visit counts)
+  let sum = 0; for (let h = 0; h < 24; h++) sum += (5 * parkPerM(h, 0, 10, 0) + 2 * parkPerM(h, 1, 10, 0)) / 7; // November: month factor 1
+  const mean = sum / 24;
+  console.log(`[ambient] park paths: mean ${mean.toFixed(3)} per m, Sun 16 h May ${parkPerM(16, 1, 4, 0).toFixed(3)}, Wed 3 h Dec ${parkPerM(3, 0, 11, 0).toFixed(4)}`);
+  assert.ok(mean > .025 && mean < .05, 'park mean near the visit count estimate');
+  assert.ok(parkPerM(16, 1, 4, 0) > 3 * parkPerM(16, 0, 11, 0) && parkPerM(3, 0, 11, 0) < .002, 'busy spring weekends, empty winter nights');
+  assert.ok(parkPerM(16, 1, 4, 1) < parkPerM(16, 1, 4, 0) * .3 && parkPerM(16, 1, 4, 0) < AMB.cap.alley, 'rain thins it; under the path cap');
+}
+{ // groups of three (lunch coworkers): walk level, one shoulder width apart, nobody inside another
+  let q = 21; const r = () => ((q = (q * 1103515245 + 12345) >>> 0) / 4294967296), m = createAmbientSim(90, r);
+  const c = chain([-120, 2600, 120, 2600], 1), E3 = { ...E, nets: [{ chs: [c] }], px: 0, pz: 2600, nOth: 0, car: null, density: () => .5, pairs: .5, trio: 1, walk: () => false, width: () => [4, 4] };
+  let n = 0, near = 0, lev = 0;
+  for (let f = 0; f < 1200; f++) { m.frame(dt, E3); if (f < 300 || f % 10) continue;
+    for (let i = 0; i < m.N; i++) { const L = m.g3?.[i]; if (L === undefined || L < 0 || !m.ch[i] || m.st[i] !== 1 || m.st[L] !== 1) continue;
+      n++; const g = Math.hypot(m.x[i] - m.x[L], m.z[i] - m.z[L]); if (g < .4) near++; if (Math.abs(m.s[i] - m.s[L]) < .3) lev++; } }
+  console.log(`[ambient] threes: ${m.stats.trios} formed, ${n} samples, ${near} under .4 m, ${(lev / n * 100).toFixed(0)}% level with the leader`);
+  assert.ok(m.stats.trios >= 5 && n > 100 && near < n * .01 && lev > .5 * n, 'threes walk abreast (a moment closer when the leader steps round someone)');
 }
 console.log('[ambient] ok');

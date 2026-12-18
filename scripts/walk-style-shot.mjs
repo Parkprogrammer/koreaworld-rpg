@@ -28,7 +28,7 @@ try {
     return fs.existsSync(file) ? route.fulfill({ path: file }) : route.fulfill({ status: 404, body: '' });
   });
   await page.goto('http://localhost/');
-  await page.evaluate(([m, b]) => { globalThis.WS_MODE = m; globalThis.WS_BLEND = b; }, [+(process.env.WS_MODE ?? 1), process.env.WS_BLEND ? process.env.WS_BLEND.split(",").map(Number) : [0, 0]]);
+  await page.evaluate(([m, b, gp]) => { globalThis.WS_MODE = m; globalThis.WS_BLEND = b; globalThis.WS_GRIP = gp; }, [+(process.env.WS_MODE ?? 1), process.env.WS_BLEND ? process.env.WS_BLEND.split(",").map(Number) : [0, 0], process.env.WS_GRIP ? process.env.WS_GRIP.split(",").map(Number) : null]);
   await page.evaluate(async ([arch, phases, yaw]) => {
     const T = await import('three'), { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
     const { blendPoses } = await import('/npc/gait.js'), geo = (await import('/npc/npc-geo.js')).create(T);
@@ -63,7 +63,8 @@ try {
       const k = r * 16 + s;
       o.position.set((s - 7.5) * .95, -r * 2.05, 0); o.rotation.y = yaw; o.updateMatrix(); m.setMatrixAt(k, o.matrix);
       m.setColorAt(k, new T.Color(.5, .56, .66));
-      an.setXYZ(k, ph, mode + .38 * ws.styPose(.2, s, blend[0], blend[1]), ai); // WS_MODE 0 = 서 있기, WS_BLEND=p,w 직전 스타일과 섞기
+      an.setXYZ(k, ph, mode + .38 * ws.styPose(.2, s, blend[0], blend[1]), ai);
+      if (globalThis.WS_GRIP) { const [gx, gy, gz] = globalThis.WS_GRIP; fa.setW(k, Math.round(gx * 160 + 96) * 65536 + Math.round(gy * 128) * 256 + Math.round(gz * 160 + 96)); } // WS_GRIP=x,y,z 빈손 IK 목표 (모형 m) // WS_MODE 0 = 서 있기, WS_BLEND=p,w 직전 스타일과 섞기
     } });
     const scene = new T.Scene(); scene.add(m, new T.HemisphereLight(0xffffff, 0x8a8480, .9));
     const L = new T.DirectionalLight(0xffffff, 1.1); L.position.set(3, 6, 8); scene.add(L);

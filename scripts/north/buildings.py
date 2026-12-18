@@ -8,14 +8,19 @@ from pathlib import Path
 import re
 import sqlite3
 import struct
+import zlib
+from scipy.ndimage import uniform_filter
 import numpy as np
 import shapely as geom
-from sources import KX, KZ, LAT, LON, MACRO, OUT, HERE
+from sources import KX, KZ, LAT, LON, MACRO, OUT, HERE, HERITAGE
 from heights import Heights
 from streets import num, write_macro
 from terrain import central
 
 EXCLUDE = {r[1] for r in json.loads((HERE / 'landmarks.json').read_text())}
+for site in HERITAGE:
+    EXCLUDE.add(site['id'])
+    EXCLUDE.update(site.get('exclude', []))
 # Square perimeter, reviewing terrace, two museums and Kwaksan's signal tower.
 EXCLUDE.update(('w119268977','w594258033','w594289526','r2637289','r6150373','w1571869391',
                 'w594260893','w594260895','w594323369','w594323370'))
@@ -132,6 +137,44 @@ def components(p, parts, records, h, source):
         yield piece, h, source
 
 
+def nearby_fields(gx, gz):
+    """Share of cropland and built surface in a roughly 200 m neighbourhood."""
+    fn = OUT / f't_{gx}_{gz}.bin'
+    if not fn.is_file():
+        return None
+    raw = zlib.decompress(fn.read_bytes(), -15)
+    magic, _, step = struct.unpack_from('<4sHH', raw)
+    if magic != b'KPT1':
+        raise ValueError(fn)
+    n = MACRO//step+1
+    cover = np.frombuffer(raw, 'u1', n*n, offset=len(raw)-n*n).reshape(n,n)
+    # Group on a common 40 m grid even where the central terrain is denser.
+    a = cover[::40//step, ::40//step]
+    return tuple(uniform_filter((a == code).astype('f4'), 5, mode='nearest') for code in (11, 0))
+
+
+def roof_form(t, area, h, kind, color, village):
+    """0 flat or ordinary, 1 gable, 2 hip, 3 barrel. Never override a shape tag."""
+    tag = t.get('roof:shape')
+    if tag:
+        return {'gabled': 1, 'hipped': 2, 'half-hipped': 2, 'hipped-and-gabled': 2,
+                'pyramidal': 2, 'round': 3}.get(tag, 0)
+    if t.get('building') == 'greenhouse':
+        return 3
+    if kind == 6:
+        return int(h <= 10 and area >= 26)
+    if kind == 2 and h <= 10.5 and area >= 18:
+        if color in (8,15):
+            return 2
+        if village or t.get('building') in ('detached', 'house', 'bungalow'):
+            return 2 if color in (3,5,6,7) and area > 78 else 1
+        if color in (6,9,11) and h < 8:
+            return 1
+    if kind == 0 and village and h <= 8:
+        return 1
+    return 0
+
+
 def build(tile):
     gx, gz = tile
     rows = db.execute("""SELECT id,kind,tags,shape FROM features WHERE gx=? AND gz=?
@@ -157,8 +200,17 @@ def build(tile):
     stats = Counter()
     slots = defaultdict(list)
     core = central(gx, gz)
-    roof_path = Path(f'roofs/{gx}_{gz}.npy' if core else f'roofs/regional_{gx}_{gz}.npy')
-    roofs = np.load(roof_path) if core or roof_path.is_file() else None
+    roofs = np.load(f'roofs/{gx}_{gz}.npy') if core else None
+    density = nearby_fields(gx,gz)
+    # Sort order is stable for the two vintages of footprint. Reject evidence
+    # outside the polygon, including holes, then test the final clipped part.
+    with np.load(f'roofs/observed_{gx}_{gz}.npz') as cache:
+        if int(cache['count']) != len(primary)+len(extra):
+            raise ValueError('Run regional_roofs.py again for this building inventory')
+        ids, sx, sz, colors = (cache[k] for k in ('i','x','z','color'))
+    valid = geom.contains_xy(polygons[ids], sx, sz)
+    ids, sx, sz, colors = (a[valid] for a in (ids, sx, sz, colors))
+    candidates = np.searchsorted(ids, np.arange(len(primary)+len(extra)+1))
     far = []
     for i in primary + extra:
         fid = rows[i][0]
@@ -198,6 +250,12 @@ def build(tile):
                             roof = int(roofs[row, col])
                             if roof:
                                 stats['spectralRoof' if core else 'regionalRoof'] += 1
+                    if not roof and poly.area >= 65:
+                        for obs in range(candidates[i], candidates[i+1]):
+                            if geom.contains_xy(poly, sx[obs], sz[obs]):
+                                roof = int(colors[obs])
+                                stats['nativeRoof'] += 1
+                                break
                     kind = kind_of(t, size[i], elev)
                     # Small courtyard houses in the photographed Kaesong old town.
                     # A dark roof class is a visual estimate, never an individual
@@ -216,7 +274,20 @@ def build(tile):
                     glass = t.get('building:material') == 'glass'
                     elev = min(max(elev, 3.5), 465)
                     code = round(2*elev) if elev <= 90 else 180 + round((elev-90)/5)
-                    hd = len(pts) | (kind << 4) | (glass << 7) | (roof << 8) | ((source != 'height') << 12)
+                    village = False
+                    if density is not None and kind in (0,2):
+                        u = min(400, max(0, round((cx-gx*MACRO)/40)))
+                        v = min(400, max(0, round((cz-gz*MACRO)/40)))
+                        village = density[0][v,u] >= .12 or density[1][v,u] < .50
+                    shape = roof_form(t, size[i], elev, kind, roof, village)
+                    estimated = not t.get('roof:shape')
+                    stats[('flatOrOther','gabled','hipped','barrel')[shape]] += 1
+                    if not estimated:
+                        stats['shapeTag'] += 1
+                    # KP-only SKRB extension. Bits 13,14 select the profile,
+                    # bit 15 distinguishes inference from a mapped roof shape.
+                    hd = (len(pts) | (kind << 4) | (glass << 7) | (roof << 8) |
+                          ((source != 'height') << 12) | (shape << 13) | (estimated << 15))
                     buf = struct.pack(f'<HBB{len(pts)*2}H', hd, code, 0, *(v for p in pts for v in p))
                     slots[(tz & 31)*32+(tx & 31)].append(buf)
                     seen = True
