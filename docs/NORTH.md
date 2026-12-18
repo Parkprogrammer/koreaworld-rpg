@@ -20,9 +20,9 @@ Trams in Pyongyang, Wonsan and Chongjin use track geometry and stops from ten di
 
 Search for **Kwaksan Station** or **Koup Station** for a platform view. The two buildings at Kwaksan follow mapped outlines. At Koup, only the track node is mapped. The position and extent of the hall are estimated from the alignment of the tracks and a light strip in Sentinel-2 tile 51SXD in June and September 2025 and May 2026. The atlas marks this with `footprintEstimated`.
 
-쌍초상은 [평양역](https://commons.wikimedia.org/?curid=99548530), [곽산역](https://commons.wikimedia.org/?curid=131802587), [고읍역](https://commons.wikimedia.org/?curid=131802588)에서만 사용한다. 사진의 배치를 참고해 새로 만든 고정 삽화다. 평양역의 시계는 게임 시각을 가리킨다. 중앙광장 강 쪽 두 박물관의 열주와 옥상 장식은 2014년, 두 청사와 낮은 관람석은 2018년과 2019년 사진을 참고했다. 시기에 따라 바뀌는 문구와 장식은 사진에서 확인되는 일부만 표현했다.
+쌍초상은 [평양역](https://commons.wikimedia.org/?curid=99548530), [곽산역](https://commons.wikimedia.org/?curid=131802587), [고읍역](https://commons.wikimedia.org/?curid=131802588), [신의주청년역](https://commons.wikimedia.org/wiki/File:Sinuiju_Station.jpg)에서 사용한다. 신의주에서는 선로 쪽 벽에 둔다. 사진의 배치를 참고해 새로 만든 고정 삽화다. 평양역과 개선역의 시계는 게임 시각을 가리킨다. 중앙광장 강 쪽 두 박물관의 열주와 옥상 장식은 2014년, 두 청사와 낮은 관람석은 2018년과 2019년 사진을 참고했다. 시기에 따라 바뀌는 문구와 장식은 사진에서 확인되는 일부만 표현했다.
 
-The paired panels are original, static illustrations placed only at the three stations linked above. The clock at Pyongyang Station follows game time. Views from 2014 inform the colonnades and rooftop panels of the two river galleries. The two opposing office buildings and low stands use references from 2018 and 2019. Some signs and ornaments changed over time. Only selected legible inscriptions are represented.
+The paired panels are original, static illustrations at the four stations linked above. In Sinuiju they face the platforms. The clocks at Pyongyang and Kaeson stations follow game time. Views from 2014 inform the colonnades and rooftop panels of the two river galleries. The two opposing office buildings and low stands use references from 2018 and 2019. Some signs and ornaments changed over time. Only selected legible inscriptions are represented.
 
 [거리 사진 자료 / Street references](NORTH_PHOTOS.md)
 
@@ -66,9 +66,9 @@ The combined OSM and Overture derived vector database is available under ODbL 1.
 
 ## 표현 범위와 오차 / Evidence and limits
 
-건물 외곽선에서 만든 입체 1,252,989개에는 한 건물의 여러 부분도 포함된다. 지붕색은 지도에 기록된 값을 우선한다. 평양 주변의 계절별 분광 자료로 82,684개를, Sentinel-2 영상 23장의 원래 10 m 격자로 504,729개를 분류했다. 두 번째 방식은 구름, 그림자, 물, 눈 등을 거르고 65 m² 이상인 건물에서 화소 중심이 원래 외곽선과 잘라낸 부분 안에 함께 들어가야 한다. 10 m 화소 안에 지붕 두 개나 마당이 섞일 수 있다. 개성 구시가지 일부는 사진에 맞춰 회색 계열을 짙은 기와색으로 보정했다.
+건물 외곽선에서 만든 입체 1,252,936개에는 한 건물의 여러 부분도 포함된다. 지붕색은 지도에 기록된 값을 우선한다. 평양 주변의 계절별 분광 자료로 82,677개를, Sentinel-2 영상 23장의 원래 10 m 격자로 504,717개를 분류했다. 두 번째 방식은 구름, 그림자, 물, 눈 등을 거르고 65 m² 이상인 건물에서 화소 중심이 원래 외곽선과 잘라낸 부분 안에 함께 들어가야 한다. 10 m 화소 안에 지붕 두 개나 마당이 섞일 수 있다. 개성 구시가지 일부는 사진에 맞춰 회색 계열을 짙은 기와색으로 보정했다.
 
-The 1,252,989 volumes include separate parts of larger buildings. Tagged roof colours take precedence. Seasonal spectral data around Pyongyang supplied 82,684 classifications. Native 10 m pixels from 23 Sentinel-2 scenes supplied 504,729 more. The second method masks clouds, shadow, water and snow and requires at least 65 m² of roof with the pixel centre inside both the source outline and the clipped part. A pixel can still include two roofs or a yard. Some grey roofs in old Kaesong receive a darker tile colour based on street photographs.
+The 1,252,936 volumes include separate parts of larger buildings. Tagged roof colours take precedence. Seasonal spectral data around Pyongyang supplied 82,677 classifications. Native 10 m pixels from 23 Sentinel-2 scenes supplied 504,717 more. The second method masks clouds, shadow, water and snow and requires at least 65 m² of roof with the pixel centre inside both the source outline and the clipped part. A pixel can still include two roofs or a yard. Some grey roofs in old Kaesong receive a darker tile colour based on street photographs.
 
 지붕 형태 태그가 있는 입체는 7,744개다. 나머지는 건물 용도와 높이, 면적, 지붕색, 주변 약 200 m의 농지와 시가지 비율로 추정했다. 북한 건물 레코드의 13번과 14번 비트는 평지붕 및 기타, 맞배, 우진각, 둥근 지붕을 구분하고 15번 비트는 추정을 표시한다. 12번 비트는 높이 추정 여부다. 주택의 회벽, 문 색과 방향, 굴뚝, 공동주택 발코니, 전통 지붕의 세부는 외관 추정이다.
 

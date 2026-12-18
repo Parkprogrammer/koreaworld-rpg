@@ -43,7 +43,9 @@ const streams = new Map(), platforms=new Map();
 for(const s of atlas.sites) {
   const key=s.pack || (s.city?'cities':'models');
   if(!streams.has(key))streams.set(key,[]);
-  streams.get(key).push(s.key);
+  const group=streams.get(key);
+  if(group.length)assert.equal(s.finish,atlas.sites.find(p=>p.key===group[0]).finish,key);
+  group.push(s.key);
 }
 assert.equal(new Set(atlas.sites.map(s=>s.key)).size,atlas.sites.length);
 for (const [key,wanted] of streams) {
@@ -171,6 +173,12 @@ for (let z=shore[0][1]+1;z<shore.at(-1)[1];z+=3) {
   assert.equal(w.north.deck(...world(sites.square,front(z)-3,z)),7.2);
   assert.equal(w.north.deck(...world(sites.square,front(z)+2,z)),undefined);
 }
+// City and mountain shortcuts land at the same authored approaches as
+// their detailed entries. Coordinate links still use the original position.
+for(const [name,a,b,key] of [['개성',37.9717,126.5528,'namdae'],['백두산',41.9934,128.0783,'janggunPeak']]){
+  const s=sites[key];
+  assert.deepEqual(w.north.view(name,...xy(a,b)),w.north.view(s.name,s.x,s.z));
+}
 for (const s of w.north.sites) {
   const p=w.north.view(s.name,s.x,s.z);
   if (s.pack)assert.ok(p && s.estimated && s.en && s.city,s.name);
@@ -200,7 +208,7 @@ globalThis.createImageBitmap=async blob=>{
 const local = await loadNorth({ toXZ:xy, scene, land,
   loadScenery:()=>import('../../public/app-ext/pyongyang.js'),
   loadTransit:()=>import('../../public/app-ext/north-transit.js'),
-  loadHeritage:()=>import('../../public/app-ext/heritage.js') });
+  loadHeritage:name=>import('../../public/app-ext/'+name) });
 const collider={ addExtra: list => boxes.push(...list), removeExtra(list) {
   for (const b of list) { assert.ok(boxes.includes(b)); boxes.splice(boxes.indexOf(b),1); }
 } };
@@ -210,8 +218,11 @@ for (const id of ['namdae','station','square','walkway','wonsan','friendship','k
   const p=sites[id], city=p.city || '평양';
   await local.prime(p.x,p.z,collider);
   local.update(p,new Map(),collider);
-  assert.deepEqual(scene.children.filter(v=>v.visible && !v.name.startsWith('KP ')).map(v=>v.name),[city]);
+  assert.deepEqual(scene.children.filter(v=>v.visible && !v.name.startsWith('KP ')).map(v=>v.name),p.pack?[]:[city]);
   if(id==='namdae'){
+    assert(requests.includes('north/kae-city.bin'));
+    assert(!requests.includes('north/summit.bin'));
+    assert(!requests.includes('north/sinuiju.bin'));
     assert(!requests.includes('north/hamhung.bin'));
     assert(!requests.includes('north/mansu.bin'));
   }
@@ -269,7 +280,8 @@ assert.equal(requests.filter(p=>p==='north/cities.bin').length,1);
 assert.equal(requests.filter(p=>p==='north/models.bin').length,1);
 assert.ok(boxes.length && boxes.every(p=>p.x0<p.x1 && p.z0<p.z1 && Number.isFinite(p.top)));
 const heritage=Object.values(sites).filter(s=>s.pack);
-assert.ok(heritage.length>=56);
+assert.ok(heritage.length>=77);
+assert.ok(heritage.filter(s=>s.finish==='culture').length>=21);
 // Check every corner and the interior of broad walking surfaces against
 // the terrain triangles the player sees, including adjacent terrain tiles.
 const fields=new Map();
@@ -313,6 +325,21 @@ async function checkSurface(p) {
     }
   }
 }
+// Start outside the stairs and walk both ways, including the first and
+// last riser. The two Yonggwang entrances descend below the pavement.
+async function checkStairs(p,collider,x,start,end,change) {
+  let prev,first;
+  for(let i=0;i<=480;i++){
+    const f=1-Math.abs(240-i)/240;
+    const [u,v]=world(p,x,start+(end-start)*f);
+    const h=local.deck(u,v)??await groundAt(u,v);
+    if(!i)first=prev=h;
+    assert.ok(Math.abs(h-prev)<.235,'riser '+[p.key,i,h,prev]);
+    assert(!collider.push({x:u,z:v},.35,prev+.5),'stair obstacle '+[p.key,x,i]);
+    if(i===240)assert.ok(Math.abs(h-first-change)<.13,'landing '+[p.key,h,first,change]);
+    prev=h;
+  }
+}
 for(const p of heritage) {
   const [x,z,yaw,pitch]=local.view(p.name,p.x,p.z);
   await local.prime(x,z,collider);
@@ -331,6 +358,25 @@ for(const p of heritage) {
     assert.equal(obj.geometry.groups.length,2);
     assert.ok(obj.material[1].isMeshStandardMaterial);
     assert.equal(local.deck(...world(p,0,28)),p.y+.06);
+  }
+  if(p.key==='kaesonMetro') {
+    const clock=scene.getObjectByName('Kaeson clock');
+    assert.equal(clock.count,4);
+    const dial=clock.instanceMatrix.array.slice();
+    displayHour=16.35;
+    local.update({x,z},new Map(),collider);
+    for(let i=0;i<4;i++) {
+      const offset=i*16;
+      assert.notDeepEqual(clock.instanceMatrix.array.slice(offset,offset+16),dial.slice(offset,offset+16));
+    }
+    displayHour=12;
+    await checkStairs(p,nearby,0,37.5,19,2.04);
+    await checkStairs(p,nearby,-3.7,-26.5,-17.1,2.04);
+  }
+  if(p.key==='puhungMetro')await checkStairs(p,nearby,-.88,26,16.8,.8);
+  if(p.key==='yonggwangMetro') {
+    await checkStairs(p,nearby,.75,17,3.5,-2.82);
+    await checkStairs(p,nearby,.75,-20,-11.3,-2.82);
   }
   if(p.key==='jangdok') assert.equal(local.deck(x,z),p.y);
   await checkSurface(p);
