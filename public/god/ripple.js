@@ -97,6 +97,8 @@ export async function onWish(n) {
     god().sv(); g.ensureQuests?.().then(q => q.addXp?.(30 * nw.length, 0), () => {});
     const k = Object.keys(s.gl).length;
     setTimeout(() => g.toast?.(`🌟 ${L(`${nw.join(', ')}에 처음 빛이 닿았어요 (${k}/25)`)} +${30 * nw.length} XP`), 3200);
+    // 25구를 다 밝히면 한 번: 서울을 밝힌 신 (메뉴 제목 옆 표시), 큰 경험치
+    if (k >= 25 && !s.g25) { s.g25 = dy; god().sv(); g.ensureQuests?.().then(q => q.addXp?.(250, 0), () => {}); setTimeout(() => g.toast?.(`🌟 ${L('서울 25구 모두에 빛이 닿았어요. 이제 당신은 서울을 밝힌 신입니다')} +250 XP`), 7000); }
   }
   const nm = x => `<span translate="no">${esc(L(x.name))}</span>`;
   if (!touched.length) return `<small class=rp>🌊 ${esc(L(t1.some(t => P1[t.k] > 0) ? '이번엔 곁으로 번지지 않았어요. 가까이 사는 친구와 이웃에게 잘 번집니다' : '곁에 가까운 친구나 이웃이 없어 번질 곳이 없었어요'))}</small>`;
