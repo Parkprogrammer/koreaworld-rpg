@@ -421,6 +421,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadHer
     culture:{file:'north-culture.js',plain:{},panel:{}},
     regional:{file:'north-regional.js',plain:{},panel:{}},
     sights:{file:'north-sights.js',plain:{},panel:{}},
+    landscape:{file:'north-landscape.js',plain:{},panel:{}},
   };
   let lastX=Infinity,lastZ=Infinity;
   // A trip can put several independently loaded districts in sight. Wait for
