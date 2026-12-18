@@ -37,7 +37,7 @@ const profile = {
   'traffic-crane': [0, 0, 0, 0, 0, 0, 0, 0],
   'traffic-post': [0.08, 0.789, 0.816, 4, 0.149, 0.684, -0.838, 0.45],
 };
-const light = `#ifndef TGLB
+const moving = `#ifndef TGLB
 float px=min(length(dFdx(vViewPosition)),length(dFdy(vViewPosition)));
 float distanceToEye=length(vViewPosition);
 if(n>.02&&slot<uLens[0].w&&distanceToEye>58.){
@@ -57,11 +57,16 @@ if(n>.02&&slot<uLens[0].w&&distanceToEye>58.){
 
 // Only accept the previous deployed attenuation or the current one. Preserve
 // custom bus, weather and paint chunks around this block verbatim.
-const prior = light.replace('float distanceToEye=length(vViewPosition);\n', '')
+// A packed aSig value of 24 belongs to a parked vehicle. The shared
+// fragment shader already computes pkd for the close head and tail lights.
+const parked = moving.replace('vec3 led=vNose', 'vec3 led=(vNose')
+  .replace('stop*2.3);', 'stop*2.3))*pkd;');
+const prior = moving.replace('float distanceToEye=length(vViewPosition);\n', '')
   .replace('/distanceToEye', '/length(vViewPosition)').replaceAll('distanceToEye', 'abs(vNose)')
   .replace('vec3(.98,.98,1.)*3.15*n', 'vec3(1.,.95,.84)*3.15*n');
 export function updateRoadLenses(data) {
   const V = data.veh;
+  const light = V[3].includes('pkd=1.-step(23.5,mod(vS,32.))') ? parked : moving;
   for (const [kind,,,count] of data.agentSpec) {
     if (profile['traffic-' + kind]?.[3] !== count) throw Error('check lamp profile ' + kind);
   }
