@@ -49,7 +49,7 @@ export function yardTile(input) {
   return {before:out[0],after:out[1]};
 }
 
-// Same point collapse as hide-buildings.mjs. Keeping the 16 previous
+// Same point collapse as hide-buildings.mjs. Keeping the previous
 // rings allows a dry run or a full restore without rewriting neighbours.
 export function yardChunk(input) {
   const {tx,tz,buildings,roads} = decodeChunk(input);

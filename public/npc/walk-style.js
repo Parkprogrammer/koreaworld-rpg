@@ -359,8 +359,9 @@ export function walkStyleShader(sh, styleTex, archCount) {
     sh.uniforms.uSlv = SLEEVE; sh.uniforms.uPad = PAD; sh.uniforms.uMsk = MASK;
     sh.vertexShader = sh.vertexShader.replace(KK, KK + 'bool _slv=_k==1&&(_b0==7||_b0==8||_b0==11||_b0==12)&&fract(mod(abs(aLk.z),997.)*.0137+mod(abs(aLk.x),991.)*.0071)<uSlv;bool _msk=fract(mod(abs(aLk.x),983.)*.0113+mod(abs(aLk.y),977.)*.0097)<uMsk;')
       .replace(SK, 'bc=_k==1?(_slv?(aLk.y<0.?vec3(.94,.86,.68):instanceColor.rgb):_lk(aLk.x)):')
+      // 휴대폰(분류 9, npc-geo): 통화와 화면 보기 걸음일 때만 왼손에 보인다
       // 겨울옷 부피: 윗옷과 긴소매를 본 공간 법선 쪽으로 uPad(m)만큼 부풀린다 (PAD, 추정)
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nif(_k==3||_slv)transformed+=normal*uPad;if(_k==8&&!_msk)transformed=vec3(0.,1.2,0.);')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\nif(_k==3||_slv)transformed+=normal*uPad;if(_k==8&&!_msk||_k==9&&_sty()!=${STY.call}&&_sty()!=${STY.screen})transformed=vec3(0.,1.2,0.);`)
       .replace('#include <common>', '#include <common>\nuniform float uSlv;uniform float uPad;uniform float uMsk;');
   }
   const hasFade = sh.vertexShader.includes('attribute vec4 aFade;');
