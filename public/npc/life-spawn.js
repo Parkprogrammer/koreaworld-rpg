@@ -17,7 +17,9 @@ export function spotAt(n, h, near) {
 }
 
 // (x, z) 둘레에서 서 있을 보도 한 점. 충돌 칸이 아직 없으면 null
-export function sidewalkNear(col, x, z, R = 80, hAt) {
+//   wet(u, v): water (cover 3). Ground there is the river bed, so the loose fallback never stands on it (a Banpo Han park
+//   anchor put the possessed body in the river, swimming).
+export function sidewalkNear(col, x, z, R = 80, hAt, wet) {
   if (!col?.kindAt) return null;
   const free = (u, v) => !col.push?.({ x: u, z: v }, .4) && !col.inTrafficLane?.(u, v, Math.max(col.sidewalkAt?.(u, v) ?? -Infinity, hAt?.(u, v) ?? 0));
   let loose = null;
@@ -26,7 +28,7 @@ export function sidewalkNear(col, x, z, R = 80, hAt) {
     for (let j = 0; j < k; j++) {
       const a = j / k * Math.PI * 2, u = x + Math.sin(a) * r, v = z + Math.cos(a) * r, kind = col.kindAt(u, v, true);
       if (kind === 2 && free(u, v)) return { x: u, z: v, r, kind };
-      if (!loose && kind === 0 && free(u, v) && [0, 1, 2, 3].every(q => col.kindAt(u + Math.sin(q * 1.571) * 1.2, v + Math.cos(q * 1.571) * 1.2, true) !== 1)) loose = { x: u, z: v, r, kind };
+      if (!loose && kind === 0 && !wet?.(u, v) && free(u, v) && [0, 1, 2, 3].every(q => col.kindAt(u + Math.sin(q * 1.571) * 1.2, v + Math.cos(q * 1.571) * 1.2, true) !== 1)) loose = { x: u, z: v, r, kind };
     }
   }
   return loose;
@@ -42,7 +44,9 @@ export async function placeAt(g, x, z) {
   const C = v => Math.floor(v / 500), wait = () => new Promise(r => setTimeout(r, 100));
   for (let k = 0; k < 40 && col?.hasRoad && !col.hasRoad(C(x), C(z)); k++) await wait();
   for (let k = 0; k < 20 && col?.roadReady?.(x, z, 90) === false; k++) await wait();
-  const s = sidewalkNear(col, x, z, 80, g.heightAt);
+  const wet = g.coverAt && ((u, v) => g.coverAt(u, v) === 3);
+  // Nothing dry within 80 m (an anchor out on the river): look further before standing on the anchor itself.
+  const s = sidewalkNear(col, x, z, 80, g.heightAt, wet) || (wet?.(x, z) ? sidewalkNear(col, x, z, 300, g.heightAt, wet) : null);
   if (s && (s.r > .5)) await g.teleport(s.x, s.z);
   return s || { x, z, r: 0, kind: col?.kindAt?.(x, z, true) ?? -1 };
 }
