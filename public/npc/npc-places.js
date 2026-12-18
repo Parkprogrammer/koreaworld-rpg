@@ -893,6 +893,6 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
         if (m.instanceColor) m.instanceColor.needsUpdate = true;
       }
     },
-    dispose() { dry=false; pr?.u.dispose(); if (pr) for (const m of [pr.u, pr.d, pr.kt, pr.ms, pr.sm, pr.rk, pr.sc, pr.br]) { scene.remove(m); m.geometry.dispose(); m.material.dispose(); } pr = null; },
+    dispose() { dry=false; pr?.u.dispose(); if (pr) for (const m of [pr.u, pr.d, pr.kt, pr.ms, pr.sm, pr.rk, pr.sc, pr.br, pr.st, pr.tl]) { scene.remove(m); m.geometry.dispose(); m.material.dispose(); } pr = null; },
   };
 }
