@@ -94,7 +94,7 @@ export async function toggle(force) {
   }
   return on;
 }
-// 서울 전체 (큰 지도 M): 거리 시민 모두의 마음 상태를 지금 시각 일과 자리(spotAt, 깃들 때 쓰는 규칙과 같음)에 찍는다.
+// 서울 전체 (큰 지도 M): 거리 시민 모두의 마음 상태를 지금 거리에 나온다면 설 자리(npc.whereNow, 거리 명단과 같은 목표)에 찍는다. 집에 있는 사람은 뺀다.
 //   찾아가서 도울 사람이 어디 있는지 보이게 한다. 자리는 일과표로 추정한 곳이라 실제 그 사람의 걸음과 다를 수 있다.
 export function cityNeed(cs, stateOf, spot, mine, me) {
   const out = [];
@@ -113,7 +113,7 @@ async function cityList() {
   const LS = await import(U('npc/life-spawn.js')).catch(() => null);
   const s = god().s, dy = kday(), mine = u => s.lx?.[u]?.[2] >= dy || s.rp?.[u]?.[0] === dy || s.w?.[u] === dy;
   const h = +g.clockH?.() >= 0 ? +g.clockH() : (new Date(Date.now() + 9 * 36e5).getUTCHours() + new Date().getUTCMinutes() / 60);
-  const list = cityNeed(npc.citizens, n => { try { return S.PY.state(n); } catch { return null; } }, n => LS?.spotAt?.(n, h) || n.anchors?.home, mine, npc.life?.n?.uuid);
+  const list = cityNeed(npc.citizens, n => { try { return S.PY.state(n); } catch { return null; } }, n => { if (npc.whereNow) { const w = npc.whereNow(n); return w && !w.home ? w : null; } return LS?.spotAt?.(n, h) || n.anchors?.home; }, mine, npc.life?.n?.uuid);
   CM = { t: performance.now(), list }; return list;
 }
 const xz = (lat, lon) => { const O = G()?.manifest?.origin; return O && Number.isFinite(+lat) ? [(+lon - O.lon) * O.kx, -(+lat - O.lat) * O.kz] : null; };
