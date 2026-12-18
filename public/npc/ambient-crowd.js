@@ -602,7 +602,7 @@ export function createAmbientCrowd(o) {
   const { THREE, scene, G, mat, archs, animName, look, phase, low, umb } = o;
   const N = low ? 0 : (o.max || 360);
   const sim = createAmbientSim(N);
-  const meshes = [], looks = new Array(N).fill(null), pers = new Array(N).fill(null), sty = new Uint8Array(N), styN = new Uint8Array(N), styT = new Float32Array(N);
+  const meshes = [], looks = new Array(N).fill(null), pers = new Array(N).fill(null), sty = new Uint8Array(N), styN = new Uint8Array(N), styP = new Uint8Array(N), styB = new Float32Array(N), styT = new Float32Array(N);
   let styClock = 0;
   // archetype index ranges in the merged index
   const kd = G.attributes.aKd.array, idx = G.index?.array;
@@ -701,8 +701,9 @@ export function createAmbientCrowd(o) {
       const fresh = styT[i] === 0;
       if (styT[i] <= styClock && pers[i]) { styT[i] = styClock + 1 + (i & 7) * .06; sctx.umbrella = holder; styN[i] = pickStyle(pers[i], sctx); }
       // 팔다리가 몸 옆을 지날 때만 바꿔 튀지 않게 (walk-style.js switchOk)
-      if (styN[i] !== sty[i] && (fresh || switchOk(M.id, ph[i], gait[i] === 1))) sty[i] = styN[i];
-      M.an.array[k * 3 + 1] = gait[i] + (gait[i] >= 0 ? .38 * styPose(0, sty[i]) : 0); M.an.array[k * 3 + 2] = arch[i] + .19 + .19 * .2;
+      if (styN[i] !== sty[i] && (fresh || switchOk(M.id, ph[i], gait[i] === 1))) { styP[i] = sty[i]; styB[i] = fresh ? 0 : 1; sty[i] = styN[i]; }
+      if (styB[i] > 0) styB[i] = max(0, styB[i] - dt * 2.5); // 0.4초 섞기
+      M.an.array[k * 3 + 1] = gait[i] + (gait[i] >= 0 ? .38 * styPose(0, sty[i], styP[i], styB[i]) : 0); M.an.array[k * 3 + 2] = arch[i] + .19 + .19 * .2;
       M.am.array[k] = f;
       if (M.la && L.lk) M.la.array.set(L.lk, k * 3);
       // umbrella in the hand: to the side and forward, over the couple when shared
