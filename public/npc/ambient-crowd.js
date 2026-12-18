@@ -210,7 +210,7 @@ export const zoneCap = c => c.zn === 'residential' ? AMB.cap.residential : c.c >
 export function createAmbientSim(N, rand = Math.random) {
   const ch = new Array(N).fill(null), pv = new Array(N).fill(null), path = new Array(N).fill(null), nx = new Array(N).fill(null), px = new Array(N).fill(null);
   const F = () => new Float32Array(N);
-  const s = F(), lat = F(), latT = F(), rr = F(), v0 = F(), v = F(), tm = F(), fade = F(), x = F(), y = F(), z = F(), yaw = F(), ph = F(), yT = F(), yG = F(), cap = F(), ev = F(), hd = F(), hdT = F(), hdA = F(), sdT = F(), pvT = F(), nxW = F(), nzW = F();
+  const s = F(), lat = F(), latT = F(), rr = F(), v0 = F(), v = F(), tm = F(), fade = F(), x = F(), y = F(), z = F(), yaw = F(), ph = F(), yT = F(), yG = F(), cap = F(), ev = F(), hd = F(), hdT = F(), hdA = F(), sdT = F(), pvT = F(), nxW = F(), nzW = F(), stk = F();
   const hl = new Uint8Array(N), tp = new Uint8Array(N), hlT = new Float32Array(N), dr = new Uint8Array(N), drX = new Float32Array(N), drZ = new Float32Array(N), d = new Int8Array(N), st = new Uint8Array(N), sg = new Int16Array(N), fdir = new Int8Array(N), mate = new Int16Array(N).fill(-1), g3 = new Int16Array(N).fill(-1), gait = new Int8Array(N), sd = new Int8Array(N);
   const seed = new Uint32Array(N), arch = new Uint8Array(N), order = new Int32Array(N), okey = new Float64Array(N), inO = new Uint8Array(N), far = new Uint8Array(N), vxS = new Float32Array(N), vzS = new Float32Array(N);
   // the comparator returns small integers only (a double result is boxed on every call)
@@ -289,7 +289,7 @@ export function createAmbientSim(N, rand = Math.random) {
     // late at night in nightlife districts some people have had a few drinks: slower, a gentle sway (E.tipsy share, estimated)
     tp[i] = E.tipsy > 0 && !old && rand() < E.tipsy ? 1 : 0; if (tp[i]) v0[i] *= .8; hl[i] = 0;
     rr[i] = rand() < AMB.keepRight ? .1 + rand() * .9 : (rand() * 2 - 1) * .8;
-    mate[i] = -1; g3[i] = -1; ph[i] = rand(); gait[i] = 1; cap[i] = 9;
+    mate[i] = -1; g3[i] = -1; stk[i] = 0; ph[i] = rand(); gait[i] = 1; cap[i] = 9;
     place(i, c, t, dir, E);
     fade[i] = fadeIn ? 0 : 1; fdir[i] = 1;
     arch[i] = look ? look(i, seed[i], old) : 0;
@@ -563,7 +563,7 @@ export function createAmbientSim(N, rand = Math.random) {
     const ex = E.px, ez = E.pz, R2 = 75 * 75; // only where it can be seen up close (bodies passing through each other read at street distance)
     for (let i = 0; i < N; i++) if (ch[i] && fade[i] > .3 && (x[i] - ex) ** 2 + (z[i] - ez) ** 2 < R2) { const q = shk(floor(x[i]), floor(z[i])); SN[i] = SH[q]; SH[q] = i; }
     for (let k = 0; k < nOrd; k++) {
-      const i = order[k]; if (st[i] !== WALK || fade[i] <= .3 || (i ^ frameN) & 1 || (x[i] - ex) ** 2 + (z[i] - ez) ** 2 >= R2) continue; // half of them a frame
+      const i = order[k]; if ((st[i] !== WALK && st[i] !== WAIT) || fade[i] <= .3 || (i ^ frameN) & 1 || (x[i] - ex) ** 2 + (z[i] - ez) ** 2 >= R2) continue; // half of them a frame
       const gx = floor(x[i]), gz = floor(z[i])
       let pl = 0;
       for (let ax = -1; ax <= 1; ax++) for (let az = -1; az <= 1; az++) {
@@ -573,7 +573,7 @@ export function createAmbientSim(N, rand = Math.random) {
           pl += (ox * nxW[i] + oz * nzW[i]) / dd * (sR - dd);
         }
       }
-      if (pl) latT[i] = clampLat(ch[i], lat[i] + pl * 1.6);
+      if (pl) { if (st[i] === WAIT) lat[i] = latT[i] = clampLat(ch[i], lat[i] + pl * .5); else latT[i] = clampLat(ch[i], lat[i] + pl * 1.6); } // a waiting crowd at the kerb shuffles apart
     }
   }
 
@@ -663,6 +663,10 @@ export function createAmbientSim(N, rand = Math.random) {
       const S = st[i];
       if (S === WALK) {
         stats.walk++;
+        // a jam (a narrow path blocked by someone standing, a short dead-end piece): after 6 s at a standstill a walker gives up the
+        // way, out of sight it leaves, in sight it turns back (as people do), so a queue never grows without end
+        if (v[i] < .05 && !(mate[i] >= 0 && mate[mate[i]] === i && mate[i] < i) && g3[i] < 0) { if ((stk[i] += dl) > 6) { stk[i] = 0; stats.unjam = (stats.unjam || 0) + 1; if (!seen(i, E)) leave(i); else { d[i] = -d[i]; latT[i] = d[i] * rr[i] * latMax(ch[i], d[i] * rr[i]); v[i] = v0[i] * .5; } } }
+        else stk[i] = 0;
         sg[i] = at(ch[i], s[i], sg[i]);
         const tx = P.x - P.tz * lat[i], tz = P.z + P.tx * lat[i], k = min(1, dl * 7);
         const ox = x[i], oz = z[i]; nxW[i] = -P.tz; nzW[i] = P.tx;
@@ -815,7 +819,7 @@ export function createAmbientCrowd(o) {
   const fr = new THREE.Frustum(), pm = new THREE.Matrix4(), sp = new THREE.Sphere(new THREE.Vector3(), 1.4), col = new THREE.Color();
   let ms = 0, visible = 0, spentT = 0; // spentT: all ms spent in frame() (tests take the far crowd out of the citizen budget)
   const E0 = { look: (i, sd, old) => {
-    const k = o.pick ? o.pick(sd, old, usable) : usable[sd % usable.length];
+    const k = o.pick ? o.pick(sd, old, usable, sim.x[i], sim.z[i]) : usable[sd % usable.length];
     const M = meshes[k]; looks[i] = look(M.id, sd, M.h); pers[i] = crowdPerson(M.id, sd); styT[i] = 0;
     return k;
   }, phase: (p, dist, k, i) => phase(p, i == null ? dist : dist / strideOf(sty[i]), meshes[k]?.id), pace: i => paceOf(sty[i]) }; // 보폭이 짧은 걸음걸이는 발걸음이 잦다
