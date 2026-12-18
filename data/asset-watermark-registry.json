@@ -4,8 +4,8 @@
   "repo": "https://github.com/yj-yu/koreaworld-rpg",
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
-  "totalAssets": 1759,
-  "layer2Assets": 1654,
+  "totalAssets": 1763,
+  "layer2Assets": 1658,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -9337,6 +9337,35 @@
       ]
     },
     {
+      "path": "models/heroes/gangnam-city.glb",
+      "watermarkId": "models/heroes/gangnam-city.glb",
+      "sha256": "eba3bdf0ebcef4ea18c6980c67d36afbfb943ba954701db67cf3a12f0a0cc640",
+      "bytes": 992060,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1786,
+      "matchedBits": 1612,
+      "matchRate": 0.902576,
+      "zScore": 34.0266,
+      "tris": 15652,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0024729385,
+            0.0024729385,
+            0.0024729385
+          ],
+          "t": [
+            -14.8797646,
+            -0.94759047,
+            -82.1785889
+          ]
+        }
+      ]
+    },
+    {
       "path": "models/heroes/gangnam-crossing.glb",
       "watermarkId": "models/heroes/gangnam-crossing.glb",
       "sha256": "40ee647dc4b9f34e74f2f3645f8630e8a5051b7b776f0ddef00a67b266e0664f",
@@ -9419,6 +9448,35 @@
       ]
     },
     {
+      "path": "models/heroes/gangnam-pagoda.glb",
+      "watermarkId": "models/heroes/gangnam-pagoda.glb",
+      "sha256": "547f62a75566c7cec553bab0b266d06774e2cd69b8e649b41c9cf58654dad30d",
+      "bytes": 1535432,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 3542,
+      "matchedBits": 3225,
+      "matchRate": 0.910503,
+      "zScore": 48.8619,
+      "tris": 27522,
+      "quantTransforms": [
+        {
+          "s": [
+            0.00265684561,
+            0.00265684561,
+            0.00265684561
+          ],
+          "t": [
+            -17.5828228,
+            0.100109451,
+            -101.652931
+          ]
+        }
+      ]
+    },
+    {
       "path": "models/heroes/gangnam-seocho.glb",
       "watermarkId": "models/heroes/gangnam-seocho.glb",
       "sha256": "e8dd6ff01ec6f83fda65b45f6c6cbb7f619a3acad52da21e16c54a3605391641",
@@ -9472,6 +9530,35 @@
             -55.7020416,
             -0.168501616,
             -17.6076279
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/gangnam-starplex.glb",
+      "watermarkId": "models/heroes/gangnam-starplex.glb",
+      "sha256": "dd38b9f9b1ac4dd364a3f3fe7a2c5af23075bd9a3faeffb14c7d5657a6905b68",
+      "bytes": 1105252,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 2059,
+      "matchedBits": 1730,
+      "matchRate": 0.840214,
+      "zScore": 30.8752,
+      "tris": 17382,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0028818401,
+            0.0028818401,
+            0.0028818401
+          ],
+          "t": [
+            -17.7976379,
+            -1.20589757,
+            -94.3644562
           ]
         }
       ]
@@ -9542,6 +9629,35 @@
             -20.247839,
             -1.75138152,
             -58.9889984
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/gangnam-yuhwa.glb",
+      "watermarkId": "models/heroes/gangnam-yuhwa.glb",
+      "sha256": "ba1cbe8d8db8f5f2906eae146aeee385d2e5f85da8a03804af91bb243ce3655f",
+      "bytes": 935472,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1716,
+      "matchedBits": 1571,
+      "matchRate": 0.915501,
+      "zScore": 34.424,
+      "tris": 14310,
+      "quantTransforms": [
+        {
+          "s": [
+            0.00160732924,
+            0.00160732924,
+            0.00160732924
+          ],
+          "t": [
+            -17.0367928,
+            -0.025941601,
+            -52.8178253
           ]
         }
       ]

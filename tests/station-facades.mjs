@@ -52,6 +52,9 @@ assert.ok(discs.attributes.uv1);
 const station = await load('gangnam-crossing'), avenue = await load('gangnam-avenue');
 const south = await load('gangnam-south'), meritz = await load('meritz-tower');
 const seocho = await load('gangnam-seocho'), yeoksam = await load('gangnam-yeoksam');
+const pagoda = await load('gangnam-pagoda'), city = await load('gangnam-city');
+const starplex = await load('gangnam-starplex'), yuhwa = await load('gangnam-yuhwa');
+const blocks = [station,avenue,south,seocho,yeoksam,pagoda,city,starplex,yuhwa];
 const dial = station.byName('Station dial');
 assert.equal(dial.geometry.index.count,36*3);
 const map = dial.material.map, uv = dial.geometry.attributes.uv;
@@ -65,7 +68,7 @@ for (let i=0; i<uv.count; i++) {
 }
 assert.ok(centre);
 assert.ok(station.byName('Station screens').geometry.attributes.uv1);
-for (const block of [station,avenue,south,seocho,yeoksam]) {
+for (const block of blocks) {
   assert.ok(block.byName('Sky glazing').geometry.attributes.uv1);
   assert.ok(block.site.approxDims && block.site.approxFacade);
 }
@@ -78,7 +81,7 @@ for (const [owner,i,x,z] of [[south,0,51,1],[south,1,36,34],[yeoksam,0,-15,-38]]
 // Every service housing must sit on the same deck that the worker supplies.
 // Include the larger upper outlines above the entrances at 372, 374 and 376.
 let rooms = 0;
-for (const model of [station,avenue,south,seocho,yeoksam]) {
+for (const model of blocks) {
   for (const rect of model.site.coll.filter(Array.isArray)) {
     const [x0,x1,z0,z1,h,,base] = rect;
     const ray = model.cast((x0+x1)/2,h+1,(z0+z1)/2);
@@ -87,7 +90,7 @@ for (const model of [station,avenue,south,seocho,yeoksam]) {
     rooms++;
   }
 }
-assert.equal(rooms,32);
+assert.equal(rooms,54);
 
 // The north-facing LED at number 364 is a portrait display. Check actual
 // transformed vertices in metres, regardless of the street rotation.
@@ -103,6 +106,34 @@ for (const offset of [-4.81,4.81]) {
   assert.ok(depth(10.1,38.26+offset) > depth(12.85,38.26+offset)+.26);
 }
 assert.ok(depth(12.85,38.26)>depth(14.41,38.26)+.22);
+
+// Check luminous area after export, counting the whole length of each
+// curved return. UV seams must not add another face to the panel.
+function displays(model, specs) {
+  const mesh = model.byName('Station screens'), { attributes, index } = mesh.geometry;
+  assert.ok(attributes.uv1);
+  const at = i => new Vector3().fromBufferAttribute(attributes.position,index.getX(i))
+    .applyMatrix4(mesh.matrixWorld);
+  const areas = new Map(specs.map(([height])=>[height,0]));
+  for (let i=0;i<index.count;i+=3) {
+    const a = at(i), b = at(i+1), c = at(i+2);
+    const span = Math.max(a.y,b.y,c.y)-Math.min(a.y,b.y,c.y);
+    const key = [...areas.keys()].find(h=>Math.abs(h-span)<.025);
+    assert.ok(key, model.site.id+' panel '+span);
+    areas.set(key,areas.get(key)+b.sub(a).cross(c.sub(a)).length()/2);
+  }
+  for (const [height,length] of specs) close(areas.get(height)/height,length,.065);
+}
+displays(pagoda,[[17.34,13.09]]);
+displays(city,[[8.6,24.4],[8,28]]);
+displays(starplex,[[20,11.2],[12,25]]);
+const panelRoof = city.site.coll.find(box=>box.pts?.length===12);
+close(city.cast(-11.862,55,57.01)[0].point.y,panelRoof.h,.14);
+for (const [i,h] of [[248,30],[252,39.8]]) {
+  const lot = decodeChunk(raw('c_8_14')).buildings[i];
+  close(lot.h,h);
+  assert.equal(lot.hEst,0);
+}
 
 // Load all the GLBs before giving the real worker a local fetch bridge.
 globalThis.fetch = async p => p.endsWith('.json') ? Response.json(JSON.parse(read(p))) :
@@ -137,8 +168,8 @@ function openCrown() {
 // traffic lanes. Include the adjoining cell across the avenue.
 const streetTiles = ['8_14','8_15','9_15'].map(key=>decodeChunk(raw('c_'+key)));
 const pins = manifest.namedBuildings.filter(([x,z,,,px,pz]) =>
-  Math.hypot(x-4376.57,z-7605.62)<450 && Number.isFinite(px+pz));
-assert.equal(pins.length,33);
+  Math.hypot(x-4376.57,z-7605.62)<510 && Number.isFinite(px+pz));
+assert.equal(pins.length,55);
 assert.equal(new Set(pins.map(p=>p[3])).size,pins.length);
 for (const [cx,cz,,label,x,z] of pins) {
   let nearest = Infinity;
@@ -163,7 +194,10 @@ for (const [cx,cz,,label,x,z] of pins) {
 const distant = decodeHLOD(raw('hlod'));
 let inspected = 0;
 for (const [key,heights,owners] of [
-  ['8,14',{101:94.6,102:94.6},[[avenue,[101,102,322,323]]]],
+  ['8,14',{101:94.6,102:94.6},[
+    [avenue,[101,102,322,323]], [pagoda,[21,23,24,26,28,29]], [city,[254,255,256,257,318,321]],
+    [starplex,[248,249,250,251,252]], [yuhwa,[14,15,16,18,19]],
+  ]],
   ['8,15',{27:99.9,30:77.8,106:72.2,110:98.8},[
     [station,[21,26,27,28,29,30,32,96,97,98,99,100,101,109]],
     [meritz,[104]], [south,[33,85,106,108,110]], [seocho,[86,87,88,89]],
@@ -220,5 +254,5 @@ for (const [key,heights,owners] of [
     inspected++;
   }
 }
-assert.ok(inspected>=105);
+assert.ok(inspected>=180);
 console.log('Station architecture and sign mounts OK',inspected);
