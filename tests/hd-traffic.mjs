@@ -5,9 +5,11 @@ import { readFileSync } from 'node:fs';
 import '../scripts/lib/han-river.mjs';
 import makeRoadArrows from '../public/app-ext/road-arrows.js';
 import { MEDIANS } from '../public/structs/road-paint.js';
-import { buildRoadGraph, signalPhaseState, parseSeoulSignals } from '../src/traffic/index.js';
+import { buildRoadGraph, signalPhaseState } from '../src/traffic/index.js';
+import { parseSeoulSignals } from '../public/traffic-ext/regional.js';
 import { hdNear } from '../public/traffic-ext/hd-roads.js';
 import { hdTraffic } from '../public/traffic-ext/hd-traffic.js';
+const noControl = e => !e.hd || !e.hd.zones.length && e.hd.fallback == null && !e.hd.mid && !e.hd.control;
 
 function junction(x,z,regional) {
   const graph = buildRoadGraph([
@@ -90,6 +92,59 @@ for (const [x,z,regional] of [[0,0,false],[175000,267000,true]]) {
   hd.dispose();
 }
 
+// Surveyed lanes and a left-turn pocket. Eastbound two-way approach (the
+// lane offset is right of the centre line): through lanes at 3.2 and 6.5 m, a
+// pocket opening left of lane 0 (on the old centre line) with a taper from
+// 55 m and full from 45 m.
+// A deck or expressway takes the same lane centres but no pocket or control.
+{
+  const g = junction(0,0,false), e = g.edges.find(e => e.el === 0 && e.dx1 === 1);
+  const lane = (z,a,b) => { const out = []; for (let x = a; x < b; x += 10) out.push([x,z,x+10,z,1,0]); return out; };
+  const links = [...lane(3.2,-100,-5), ...lane(6.5,-100,-5), [-55,2.3,-45,0,1,0], ...lane(0,-45,-5)];
+  const hd = hdTraffic(g,estimate,() => {},async () => ({links}));
+  await hd.update(0,0,0);
+  const ln = e.hd?.ln;
+  assert.ok(ln && ln.n === 2, 'two surveyed through lanes');
+  assert.ok(Math.abs(ln.at(30,0)-3.2) < .05 && Math.abs(ln.at(30,1)-6.5) < .05);
+  assert.ok(ln.pk && ln.pk.s0 >= 40 && ln.pk.s0 <= 50, 'pocket start '+ln.pk?.s0);
+  assert.ok(Math.abs(ln.pk.at(85)) < .3, 'pocket centre '+ln.pk.at(85));
+  close(ln.pk.at(10),ln.at(10,0));
+  const car = (s,turn,lane=0) => ({motion:[s],len:4.5,turn,lane,nf:e,edge:e,active:true});
+  const a = car(60,1), b = car(62,1), c = car(70,0), d = car(30,1);
+  hd.speed(a,e,15); hd.speed(b,e,15); hd.speed(c,e,15); hd.speed(d,e,15);
+  assert.ok(a.pk === e, 'left turner enters the pocket');
+  assert.ok(!b.pk, 'no second car alongside in the pocket');
+  assert.ok(!c.pk && !d.pk, 'through car and an early car stay in lane 0');
+  a.turn = 0; hd.speed(a,e,15);
+  assert.ok(!a.pk, 'a changed route leaves the pocket');
+  assert.equal(ln.pk.kind, 3, 'no link out of the pocket: left or U (estimate)');
+  hd.dispose();
+  // The links leaving the pocket over the junction tell what it is for.
+  const kindOf = async out => {
+    const gk = junction(0,0,false), ek = gk.edges.find(e => e.el === 0 && e.dx1 === 1);
+    const h = hdTraffic(gk,estimate,() => {},async () => ({links:[...links, ...out]}));
+    await h.update(0,0,0);
+    const k = ek.hd?.ln?.pk?.kind, left = {motion:[60],len:4.5,turn:1,lane:0,nf:ek,edge:ek,active:true,nx:{dx0:0,dz0:-1}};
+    const u = {...left, nx:{dx0:-1,dz0:0}};
+    h.speed(left,ek,15); const lp = left.pk === ek;
+    left.pk = null; left.turn = 0; h.speed(left,ek,15);
+    h.speed(u,ek,15);
+    const t = {...left, motion:[62], turn:0, nx:{dx0:1,dz0:0}, pk:null}; left.pk = null; h.speed(t,ek,15);
+    h.dispose();
+    return [k, lp, u.pk === ek, t.pk === ek];
+  };
+  assert.deepEqual(await kindOf([[-5,0,0,-4,1,0],[0,-4,1,-30,1,0]]), [1,true,false,false], 'left pocket: left turners only');
+  assert.deepEqual(await kindOf([[-5,0,-1,-3,1,0],[-1,-3,-1,-7,1,0],[-1,-7,-4,-10,1,0],[-4,-10,-20,-10,1,0]]), [2,false,true,false], 'U-turn pocket: U-turners only');
+  assert.deepEqual(await kindOf([[-5,0,10,0,1,0],[10,0,30,0,1,0]]), [4,false,false,true], 'through lane on the left: through traffic only');
+  assert.deepEqual(await kindOf([[-5,0,0,-4,1,0],[0,-4,1,-30,1,0],[-5,0,-1,-3,1,0],[-1,-3,-1,-7,1,0],[-1,-7,-4,-10,1,0],[-4,-10,-20,-10,1,0]]), [3,true,true,false], 'left and U arrows');
+  const g2 = junction(0,0,false), x = g2.edges.find(e => e.el === 0 && e.dx1 === 1);
+  for (const o of g2.edges) o.c = 0;
+  const hd2 = hdTraffic(g2,estimate,() => {},async () => ({links, stops:[[-17,.5,-17,7]], crossings:[[-9,0,1,0,6,2]]}));
+  await hd2.update(0,0,0);
+  assert.ok(x.hd?.ln?.n === 2 && !x.hd.ln.pk && noControl(x), 'expressway lanes without ground controls');
+  hd2.dispose();
+}
+
 // A C1-only tile can place a nearby head without a new controller.
 {
   const g = junction(0,0,true), L = g.lights[0];
@@ -145,13 +200,14 @@ for (const [x,z,regional] of [[0,0,false],[175000,267000,true]]) {
   const bridge = hd.update(0,0,2);
   pending[4](sample(0,0));
   await bridge;
-  assert.ok(!e.hd);
+  // A deck may take surveyed lane centres (e.hd.ln), never ground controls.
+  assert.ok(noControl(e));
   e.bridge = false;
   e.c = 0;
   const viaduct = hd.update(0,0,3);
   pending[5](sample(0,0));
   await viaduct;
-  assert.ok(!e.hd,'a riverside expressway must ignore controls on a street beneath it');
+  assert.ok(noControl(e),'a riverside expressway must ignore controls on a street beneath it');
   e.c = 2;
   const offline = hd.update(0,0,4);
   hd.dispose();
@@ -177,7 +233,7 @@ for (const [x,z,regional] of [[0,0,false],[175000,267000,true]]) {
       for (const [a,b] of e.hd.zones) close(speed(e,(a+b)/2),30/3.6);
     }
     for (const e of deck) {
-      assert.ok(!e.hd, 'ground controls on viaduct '+e.ri);
+      assert.ok(noControl(e), 'ground controls on viaduct '+e.ri);
       for (let s=0; s<e.L; s++) close(speed(e,s),15);
     }
   }

@@ -12,8 +12,8 @@ import { wanted, lifeText } from './traffic/street-life.js';
 import { FleetSpecs } from './fleet/specs.js';
 import './mobile-touch.css';
 import './avatar/avatar.css';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { createSearchManager, parseExternalMapInput } from './search/index.js';
+import { GLTFLoader } from './gltf-lazy.js';
+import { createSearchManager, parseExternalMapInput, loadSearchBody } from './search/index.js';
 import { createTrafficManager, loadTrafficPack } from './traffic/index.js';
 import { createStreetlights } from './props/streetlights.js';
 import { createBusStops } from './props/bus-stops.js';
@@ -194,8 +194,14 @@ export function createLazy(A) {
     traffic: async () => {
       setFleetSpecs(worldStatic.fleetSpecs);
       // 터널,지하차도 차로(scripts/add-tunnel-map-roads.mjs)를 mapRoads 뒤에 붙여 AI 차량이 터널로 지나간다
-      const [, tr] = await Promise.all([loadTrafficPack(assetUrl('models/traffic-pack.fmb')), fetch(assetUrl('data/tunnel-roads.json')).then(r => r.json()).catch(() => [])]);
-      R.traffic = createTrafficManager({ ...base, surfaceAt, manifest: tr.length ? { ...manifest, mapRoads: manifest.mapRoads.concat(tr) } : manifest, sampleTerrainPair, st, onToast: toast, busLines: worldStatic.busLines, onRideChange: r => {
+      // 그 뒤에 끊긴 지도 도로선을 그려진 차도를 따라 잇는 선(scripts/link-map-road-gaps.mjs)을 붙인다: 차가 길 조각 위에서 제자리 유턴을 되풀이하지 않는다
+      // 그 뒤에 동네 간선(c3, scripts/build-side-roads.mjs)을 붙인다: 좌회전 포켓이 실제로 꺾어 드는 길
+      const lj = u => fetch(u).then(r => r.json()).then(j => (Array.isArray(j?.roads) && j.ow?.length === j.roads.length ? j : null)).catch(() => null);
+      const [, tr, lk0, sd, tl] = await Promise.all([loadTrafficPack(assetUrl('models/traffic-pack.fmb')), fetch(assetUrl('data/tunnel-roads.json')).then(r => r.json()).catch(() => []), lj(assetUrl('data/road-links.json')), lj(assetUrl('data/side-roads.json')), lj(assetUrl('data/turn-links.json'))]);
+      // 마지막에 정밀도로지도 좌회전 연결선(scripts/build-turn-links.mjs)
+      const lk = lk0 && sd ? [sd, tl].reduce((a, b) => b ? { roads: a.roads.concat(b.roads), ow: a.ow + b.ow } : a, lk0) : lk0;
+      const trafficManifest = tr.length || lk ? { ...manifest, mapRoads: manifest.mapRoads.concat(tr, lk?.roads || []), mapOW: lk && manifest.mapOW ? manifest.mapOW + '0'.repeat(tr.length) + lk.ow : manifest.mapOW } : manifest;
+      R.traffic = createTrafficManager({ ...base, surfaceAt, manifest: trafficManifest, sampleTerrainPair, st, onToast: toast, busLines: worldStatic.busLines, onRideChange: r => {
         getPerson().visible = !r && st.mode !== 'drive';
         if (r && !R.city) import(/* @vite-ignore */ new URL('journey/bus-ride-ui.js', document.baseURI).href)
           .then(m => m.ridePanel(window.__game, toast).start())
@@ -250,7 +256,7 @@ export function createLazy(A) {
       R.npc = (await extMod('npc')).createNpcManager(scene, camera, detectSeoulDistrictStrict, manifest, heightAt, coverAt, streamer, coll, st, env, weather, isLow, toast);
       await R.npc.readyPromise; return R.npc;
     },
-    search: () => (R.search = createSearchManager({ manifest, st, teleport: safeTeleport, onToast: toast, bridges, map, streamer })),
+    search: async () => (await loadSearchBody(), R.search = createSearchManager({ manifest, st, teleport: safeTeleport, onToast: toast, bridges, map, streamer })),
     community: async () => (R.community = (await extMod('community')).createCommunityManager({ manifest, st, streamer, map, teleport: safeTeleport, onToast: toast })),
     async shot(lat, lon, heading = 0, eye = 2.2, pitch = 0, fov = 75, snap = 20) {
       let [x, z] = toXZ(lat, lon);

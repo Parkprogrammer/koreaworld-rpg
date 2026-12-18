@@ -25,6 +25,8 @@ body:has(#ui-nearby[open]) #ui-nearby{z-index:27}
 #journey-post:not(.on){display:none}
 #journey-post.on{padding:8px 12px;border-radius:10px}
 #journey-post button{font:inherit;color:#fff;background:#28579d;cursor:pointer;border:none;border-radius:9px;padding:5px 10px}
+/* 9차: 세로 폰에서 하루 장면 카드가 뜬 14초 동안은 그 카드 하나만: 안내(일시 정지, public/ui/menu.js)와 가까운 시민 줄은 잠시 숨김 (펼친 소원은 장면 카드를 숨기는 기존 규칙) */
+body.mb-port:has(#god-vg) :is(#ui-coach,#npc-pill){visibility:hidden!important}
 .sd-on{touch-action:none;cursor:grab}.sd-on.sd-drag{cursor:grabbing;transition:none!important;box-shadow:0 0 0 2px #a78bfa,0 12px 30px #000a!important}
 .sd-on .sd-grip{position:absolute;top:3px;left:50%;width:26px;height:3px;margin-left:-13px;border-radius:2px;background:#ffffff38;pointer-events:none}
 body.mb-touch #god-vg,body.mb-touch #god-q,body.mb-touch #god-me-peek,body.mb-touch #city-quiz{width:min(206px,54vw)!important;padding:8px 9px 7px!important;font-size:11px!important;line-height:1.4!important;border-radius:11px!important;max-height:none!important}

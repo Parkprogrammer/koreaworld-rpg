@@ -40,7 +40,7 @@ assert.equal(q('사진명소').length, PHOTO_DATA.cities.reduce((n, c) => n + c.
 assert.ok(q('맛 지도').includes('서문시장') && q('KTX 강릉선').includes('강릉역'));
 
 // 3. 고리: 검색 init 에서 번들 밖 모듈을 받고, 바로 순간이동(teleportByInput)은 그것을 기다림
-const src = readFileSync(new URL('src/search/index.js', root), 'utf8');
+const src = readFileSync(new URL('public/app-ext/search.js', root), 'utf8'); // 검색 창 본체 (번들 밖)
 assert.ok(src.includes("jp = import(/* @vite-ignore */ new URL('journey/search-index.js', doc.baseURI).href).then(m => { m.journeyRows(xz).map(pushDb); op && draw(); }).catch(() => {});"));
 assert.ok(/const teleportByInput = async txt => \{[\s\S]{0,200}init\(\); await jp;/.test(src), 'teleportByInput waits for the rows');
 assert.ok(existsSync(new URL('public/journey/search-index.js', root)));

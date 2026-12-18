@@ -1,0 +1,257 @@
+// Original parametric landmarks. Only nearby districts request this renderer and the baked model streams.
+// The UV cells match scripts/north/model-kit.mjs. Every window, surface pattern and sign is drawn locally.
+const { sin, cos, PI } = Math;
+const size = 256;
+function paint(THREE, lamps, regional) {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size*4;
+  const g = canvas.getContext('2d');
+  const fill = (x,y,w,h,c) => { g.fillStyle=c; g.fillRect(x,y,w,h); };
+  const circle = (x,y,r,c) => {
+    g.beginPath(); g.arc(x,y,r,0,2*PI); g.fillStyle=c; g.fill();
+  };
+  const line = (x,y,u,v,color,w=1) => {
+    g.beginPath(); g.moveTo(x,y); g.lineTo(u,v);
+    g.strokeStyle=color; g.lineWidth=w; g.stroke();
+  };
+  const label = (text,x,y,s,c) => {
+    g.fillStyle=c; g.textAlign='center'; g.textBaseline='middle';
+    g.font='bold '+s+'px sans-serif'; g.fillText(text,x,y);
+  };
+  let seed=42;
+  const rnd = () => (seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296;
+  for(let cell=0;cell<16;cell++){
+    g.save();
+    g.translate(cell%4*size,Math.floor(cell/4)*size);
+    g.beginPath(); g.rect(0,0,size,size); g.clip();
+    fill(0,0,size,size,lamps?'#000':'#fff');
+    if([1,2,3,4,5,6,12,13,14,15].includes(cell)) {
+      for(let i=0;i<8;i++)for(let j=0;j<8;j++) {
+        const x=i*32,y=j*32,r=rnd(),lit=r>.79;
+        if (lamps) {
+          if (cell===1 && r>.945) fill(x+1,y+1,29,29,'#7497ad');
+          if ((cell===2||cell===12||cell===14) && lit) fill(x+6,y+6,20,17,r>.9?'#f2b863':'#cbd7c8');
+          if (cell===13 && r>.63) fill(x+4,y+5,24,21,'#f39247');
+          continue;
+        }
+        if(cell===1) {
+          // Cool reflective curtain wall, spandrel band and thin aluminium joints.
+          fill(x,y,32,32,r>.7?'#9dbed4':r>.42?'#9cb9d4':'#97b4cd');
+          fill(x+1,y+2,29,24,'#fff1');
+          fill(x,y+26,32,5,'#24344540');
+          fill(x,y+31,32,1,'#293d4b88'); fill(x,y,1,32,'#2f415a7a');
+          fill(x+1,y,1,32,'#f4f9ff6b');
+        } else if(cell===2||cell===12||cell===13){
+          const office=cell===2, frame=cell===13, margin=office?3:5, w=32-margin*2;
+          fill(x,y,32,32,r>.56?'#faf8f2':'#fffcf6');
+          fill(x,y+31,32,1,'#d5d1c8');
+          fill(x+margin-1,y+4,w+2,office?24:21,'#6e7370');
+          fill(x+margin,y+5,w,office?22:19,r<.2?'#4f5b64':r<.6?'#455764':'#5c6f79');
+          fill(x+margin,y+5,w,4,'#0c141c44');
+          fill(x+margin,y+8,w,2,'#c4d6e224');
+          fill(x+15,y+5,1.6,office?22:19,'#aca497');
+          fill(x+margin-2,y+(office?27:24),w+4,1.7,'#efe9dc');
+          if(frame) for(let k=0;k<4;k++)fill(x+margin+k*6,y+5,.8,19,'#945d47');
+        } else if(cell===3||cell===5) {
+          const a=cell===3 && j%2?-16:0;
+          for(const xx of [x+a,x+a+256]) {
+            const paving=cell===5;
+            const b=lightStone(paving ? .38+r*.23 : r);
+            fill(xx,y,32,32,b);
+            fill(xx,y,32,1.1,paving?'#85817c4c':'#85827b85');
+            fill(xx,y,1.1,32,paving?'#8c8b873b':'#8c8b8770');
+            fill(xx,y+1.1,32,1.2,paving?'#fff4':'#ffffffba');
+          }
+        } else if(cell===4) {
+          fill(x,y,32,32,'#e9eceb'); fill(x,y+28,32,4,'#b3bcbc');
+          fill(x,y,4,32,'#929d9d'); fill(x+4,y,4,32,'#fff'); fill(x+8,y,5,32,'#c8ccce');
+        } else if(cell===6) {
+          fill(x,y,32,32,r>.27?'#e6ebed':'#dce4e7'); fill(x,y,1.3,32,'#5b666a'); fill(x,y,32,1.4,'#7a8186');
+          fill(x+1,y,1,32,'#f9faff');
+        } else if(cell===14) {
+          fill(x,y,32,32,'#c9deda');
+          fill(x,y+6,32,20,r>.68?'#599188':r>.29?'#45857e':'#3a676a');
+          fill(x,y+6,32,5,'#112c3558');
+          for(let u=1;u<32;u+=10)fill(x+u,y+6,1.7,20,'#b3d9d1');
+          fill(x,y,32,6,'#f8f9f2'); fill(x,y+25,32,4,'#fff');
+          fill(x,y+29,32,3,'#c4d2cd'); fill(x,y+2,32,1,'#738e8c');
+        } else if(cell===15) {
+          fill(x,y,32,32,'#eeefed'); fill(x,y,1.7,32,'#888b84');
+        }
+      }
+    } else if(cell===7) {
+      if(!lamps) fill(0,0,size,size,'#c9beb0');
+      for (let j=0;j<2;j++) {
+        g.save(); g.translate(128,77+j*115); g.scale(1.77,1);
+        label(j?'체':'주',0,0,91,lamps?'#d27922':'#daa244'); g.restore();
+      }
+    } else if(cell===8) {
+      if(!lamps)fill(0,0,size,size,'#4d3225');
+      g.save(); g.translate(128,128); g.scale(.65,1.85); label('평 양',0,0,113,'#ffdf90'); g.restore();
+    } else if(cell===9) {
+      if(!lamps)fill(0,0,size,size,'#9b8e77');
+      circle(128,128,125,'#323736'); circle(128,128,113,lamps?'#ad8851':'#ece6ce');
+      for(let i=0;i<12;i++) {
+        const t=PI*i/6;
+        line(128+89*sin(t),128-89*cos(t),128+106*sin(t),128-106*cos(t),'#202a30',6);
+      }
+      line(128,128,64,94,'#252a27',9); line(128,128,201,82,'#252a27',6);
+    } else if(cell===10 && regional) {
+      // This city atlas has no tower flame. Use the cell for weathered
+      // stonework and trailing ivy on the Kaesong gate, in local UV space.
+      if (!lamps) {
+        fill(0,0,256,256,'#777363');
+        for(let j=0;j<13;j++)for(let i=-1;i<11;i++){
+          const x=i*24+(j%2)*12,y=j*20;
+          fill(x,y,23,19,['#aba89b','#aca799','#989787','#b4b09e'][rnd()*4|0]);
+          fill(x,y,23,1,'#d6d2c5');
+        }
+        for(let i=0;i<120;i++) {
+          let x=rnd()*259;
+          const h=(.16+.84*rnd())*(66+Math.min(135,x*1.27)+37*sin(x*.15));
+          for (let y=0;y<h;y+=2.9) {
+            x+=rnd()*3.8-2;
+            const r=1.12+2.3*rnd(),u=x+rnd()*8-4;
+            circle(u,y+1.34,r*1.29,'#202d1e8f');
+            circle(u,y,r,['#667143','#546239','#485232','#85854f','#72794d'][rnd()*5|0]);
+          }
+        }
+      }
+    } else if(cell===10){
+      fill(0,0,size,size,lamps?'#ffea92':'#fff6df');
+      for(let j=0;j<8;j++)fill(j*32,0,4,256,'#ffe7bf91');
+    } else if(cell===11){
+      if(!lamps)fill(0,0,size,size,'#cbbeac');
+      label('1945',128,63,94,'#b77b38'); label('1925',128,190,94,'#b77b38');
+    }
+    g.restore();
+  }
+  const texture=new THREE.CanvasTexture(canvas);
+  texture.colorSpace=THREE.SRGBColorSpace;
+  texture.anisotropy=4;
+  return texture;
+}
+
+function lightStone(r) { const v=224+Math.round(r*29); return 'rgb('+v+','+v+','+(v-2)+')'; }
+
+function decoder(T,buf) {
+  const dv=new DataView(buf), length=dv.getUint32(0,true), base=4+length;
+  const directory=new Map(JSON.parse(new TextDecoder().decode(new Uint8Array(buf,4,length))).map(p=>[p.key,p]));
+  const linear=Array.from({length:256},(_,i)=>new T.Color(i*0x010101).r);
+  function geo([offset,count]) {
+    const g=new T.BufferGeometry(), pos=new Float32Array(count*3), col=new Float32Array(count*3), uv=new Float32Array(count*2);
+    for(let i=0,k=base+offset;i<count;i++,k+=13){
+      for(let j=0;j<3;j++){
+        pos[3*i+j]=dv.getInt16(k+j*2,true)*.02;
+        col[3*i+j]=linear[dv.getUint8(k+6+j)];
+      }
+      uv[2*i]=dv.getUint16(k+9,true)/65535;
+      uv[2*i+1]=dv.getUint16(k+11,true)/65535;
+    }
+    g.setAttribute('position',new T.BufferAttribute(pos,3));
+    g.setAttribute('color',new T.BufferAttribute(col,3));
+    g.setAttribute('uv',new T.BufferAttribute(uv,2));
+    g.computeVertexNormals(); g.computeBoundingSphere();
+    return g;
+  }
+  return { directory, geo };
+}
+
+function collisions(p,rects) {
+  const c=cos(p.r),s=sin(p.r);
+  return rects.map(([top,low,...ring])=>{
+    const pts=new Float32Array(ring.length);
+    let x0=Infinity,z0=Infinity,x1=-Infinity,z1=-Infinity;
+    for(let i=0;i<ring.length;i+=2){
+      const x=pts[i]=p.x+c*ring[i]-s*ring[i+1],z=pts[i+1]=p.z+c*ring[i+1]+s*ring[i];
+      x0=Math.min(x0,x);x1=Math.max(x1,x);z0=Math.min(z0,z);z1=Math.max(z1,z);
+    }
+    return { pts,x0,z0,x1,z1,top:top+p.y,low:low==null?undefined:low+p.y,name:p.name,_landmark:true };
+  });
+}
+
+// Distant buildings are drawn from the same measured footprints as the streamer's near meshes.
+// A 500 m block disappears from this draw as soon as its full chunk is committed.
+function distant(T,group,material,blocks) {
+  const geometry=new T.BoxGeometry(1,1,1);
+  const uv=geometry.attributes.uv, norm=geometry.attributes.normal;
+  const colors=new Float32Array(norm.count*3).fill(1);
+  for(let i=0;i<uv.count;i++){
+    if(Math.abs(norm.getY(i))>.5){
+      uv.setXY(i,.1,.9);
+      colors.fill(.57,i*3,i*3+3);
+    } else uv.setXY(i,.502+uv.getX(i)*.246,.752+uv.getY(i)*.246);
+  }
+  geometry.setAttribute('color',new T.BufferAttribute(colors,3));
+  const districts=Object.entries(blocks).map(([key,rows])=>{
+    const [x,z]=key.split(',').map(v=>Number(v)*500+250);
+    return { key, rows, x,z };
+  });
+  const mesh=new T.InstancedMesh(geometry,material,districts.reduce((s,p)=>s+p.rows.length,0));
+  const obj=new T.Object3D(), tint=new T.Color();
+  const shades=[0xe3d6bb,0xd9e6d9,0xe7cebc,0xc5d3d7,0xe6ddbf,0xd5d2c7,0xcad0c9];
+  mesh.name='Pyongyang distant blocks';
+  mesh.frustumCulled=false; mesh.count=0;
+  group.add(mesh);
+  let lastX=-Infinity,lastZ=-Infinity,lastKeys='';
+  return ({x,z},loaded)=>{
+    const keys=Array.from(loaded.keys()).join('|');
+    if(Math.hypot(x-lastX,z-lastZ)<170&&keys===lastKeys)return;
+    lastX=x;lastZ=z;lastKeys=keys;
+    let i=0;
+    for(const p of districts){
+      const ds=(x-p.x)**2+(z-p.z)**2;
+      if(ds>4600**2||loaded.has(p.key)) continue;
+      for(const [bx,bz,y,w,d,h,r] of p.rows){
+        if (ds>3000**2&&h<32) continue;
+        obj.position.set(bx,y+h/2-3,bz);
+        obj.rotation.y=-r*PI/180;
+        obj.scale.set(w,h+6,d);
+        obj.updateMatrix();
+        mesh.setMatrixAt(i,obj.matrix);
+        mesh.setColorAt(i++,tint.setHex(shades[Math.abs(bx*13+bz*19)%shades.length]));
+      }
+    }
+    mesh.count=i; mesh.instanceMatrix.needsUpdate=true;
+    if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;
+  };
+}
+
+export function createPyongyang({ scene, sites, collider, blocks, models, name = '평양' }) {
+  const T=globalThis.__game.THREE, group=new T.Group();
+  group.name=name;
+  const { directory, geo }=decoder(T,models);
+  const material=new T.MeshLambertMaterial({ vertexColors:true,side:T.DoubleSide,map:paint(T,false,!blocks),
+    emissive:0xfff7e7,emissiveMap:paint(T,true,!blocks),emissiveIntensity:0 });
+  const objects=sites.map(p=>{
+    const spec=directory.get(p.key);
+    const r=p.angle*PI/180;
+    collider.addExtra(collisions({...p,r},spec.colliders));
+    return { ...p, spec, r };
+  });
+  const skyline=blocks ? distant(T,group,material,blocks) : null;
+  group.visible=false;
+  scene.add(group);
+  return {
+    update(pos, loaded) {
+      const center=sites[0];
+      group.visible=Math.hypot(pos.x-center.x,pos.z-center.z)<15500;
+      if(!group.visible)return;
+      const hour=globalThis.__game.clockH?.() ?? 12;
+      material.emissiveIntensity=Math.max(0,Math.min(1,Math.abs(hour-12)-5.65))*.95;
+      for (const p of objects) {
+        const d=Math.hypot(pos.x-p.x,pos.z-p.z);
+        const level=d<(p.key==='rungrado'?1400:870)?'near':d<(p.h>=130?7500:4200)?'far':null;
+        if(level===p.level)continue;
+        p.level=level;
+        if(p.mesh){group.remove(p.mesh);p.mesh.geometry.dispose();p.mesh=null;}
+        if(!level)continue;
+        const mesh=p.mesh=new T.Mesh(geo(p.spec[level]),material);
+        mesh.position.set(p.x,p.y,p.z);mesh.rotation.y=-p.r;
+        mesh.name=p.name;mesh.receiveShadow=true;mesh.castShadow=level==='near';
+        group.add(mesh);
+      }
+      skyline?.(pos,loaded);
+    },
+  };
+}

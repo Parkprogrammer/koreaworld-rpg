@@ -1,0 +1,58 @@
+// Gas risers on villa walls and convex mirrors at alley mouths (public/props-ext/alley-life.js)
+//  1. a 4 storey villa whose long wall faces an alley gets a yellow riser by a wall end, a meter row at the legal 1.6 to 2.0 m band and a
+//     branch into the wall at each upper floor; every box hugs that wall (within 0.3 m) and none goes inside the footprint
+//  2. no riser on a wall that faces a main road, on a tower, on a big block, or when a neighbour building stands against that wall end
+//  3. a mirror stands at the corner of the alley mouth, off every road surface, facing back up the alley; none when the corner is not free
+// Run: node tests/alley-life.mjs
+import assert from 'node:assert/strict';
+import { riser, mirrorSpot, segGrid, pip } from '../public/props-ext/alley-life.js';
+
+// a 10 x 12 m villa, alley (class 5, 4 m wide) along its south wall at z = 14, local street (class 4) along x = -3
+const P = [0, 0, 10, 0, 10, 12, 0, 12];
+const ways = { '0,0': [{ c: 5, w: 4, pts: [[-3, 14], [60, 14]] }, { c: 4, w: 6, pts: [[-3, -40], [-3, 60]] }] };
+const cls = segGrid((a, b) => ways[a + ',' + b] || [], 0, 0);
+assert.equal(cls(20, 14, .5), 5); assert.equal(cls(-3, 5, .5), 4); assert.equal(cls(20, 30, .5), 9);
+let made = 0, fails = 0;
+for (let seed = 0; seed < 400; seed++) {
+  const B = riser(P, 0, 13.3, cls, () => false, seed);
+  if (!B) continue;
+  made++;
+  const ys = B.filter(b => b[6] === 1).map(b => b[1]);
+  assert.ok(ys.length >= 1 && ys.length <= 4, 'meter count');
+  for (const y of ys) assert.ok(y - .15 >= 1.55 && y + .15 <= 2.05, 'meter height ' + y);
+  assert.equal(B.filter(b => b[6] === 0 && b[4] > 5).length, 1, 'one tall riser');
+  assert.equal(B.filter(b => b[6] === 0 && b[3] > .5 && b[1] > 4).length, 3, 'a branch at each of the 3 upper floors');
+  for (const [x, , z] of B) {
+    if (pip(x, z, P)) fails++;
+    const d = Math.min(Math.abs(z - 12), Math.abs(z), Math.abs(x), Math.abs(x - 10));
+    assert.ok(d < .3, 'box hugs the wall ' + d.toFixed(2));
+  }
+}
+assert.equal(fails, 0, 'no box inside the footprint');
+assert.ok(made > 220 && made < 340, 'about 70 % of houses ' + made);
+// main road frontage, tower, big block, neighbour against the wall
+const main = segGrid(() => [{ c: 2, w: 20, pts: [[-40, 22], [60, 22]] }, { c: 2, w: 20, pts: [[-12, -40], [-12, 60]] }], 0, 0);
+for (let seed = 0; seed < 50; seed++) {
+  assert.equal(riser(P, 0, 13.3, main, () => false, seed), null, 'main road frontage');
+  assert.equal(riser(P, 0, 40, cls, () => false, seed), null, 'tower');
+  assert.equal(riser([0, 0, 40, 0, 40, 30, 0, 30], 0, 13, cls, () => false, seed), null, 'big block');
+  assert.equal(riser(P, 0, 13.3, cls, () => true, seed), null, 'neighbour against the wall');
+}
+// mirror: alley (class 5, 4 m) running north and ending at z = 0 on an east-west local street (class 4, 6 m)
+const W = { '0,0': [{ c: 5, w: 4, pts: [[0, 40], [0, 0]] }, { c: 4, w: 6, pts: [[-60, -3], [60, -3]] }] };
+const mc = segGrid((a, b) => W[a + ',' + b] || [], 0, 0);
+const cross = (x, z, ux, uz) => (Math.abs(uz) > .6 && Math.abs(z + 3) < 3.5 ? W['0,0'][1] : null);
+let ms = 0;
+for (let seed = 0; seed < 200; seed++) {
+  const s = mirrorSpot([0, 0], [0, 10], 4, mc, cross, () => true, seed);
+  if (!s) continue;
+  ms++;
+  const [x, z, yaw] = s;
+  assert.equal(mc(x, z, .15), 9, 'off the road surfaces');
+  assert.ok(Math.abs(Math.abs(x) - 2.35) < .01 && z > 3 && z < 4.5, 'at the mouth corner ' + x.toFixed(2) + ',' + z.toFixed(2));
+  assert.ok(Math.cos(yaw) > .8, 'faces up the alley');
+  assert.equal(mirrorSpot([0, 0], [0, 10], 4, mc, cross, () => false, seed), null, 'corner taken');
+}
+assert.ok(ms > 70 && ms < 130, 'about half of the mouths ' + ms);
+assert.equal(mirrorSpot([0, 0], [0, 10], 4, mc, () => null, () => true, 3), null, 'no street at the end');
+console.log('PASS alley-life', { risers: made, mirrors: ms });

@@ -43,7 +43,7 @@ export function noderizeWays(R, OW) {
     A.push(r.slice()); O.push(OW[i]);
   });
   const G = new Map(), ins = A.map(() => []);
-  let bd2 = null, rj = 0;
+  let bd2 = null, rj = 0, xr = 0;
   A.forEach((r, a) => { for (let j = 2; j + 3 < r.length; j += 2) for (let gx = Mfloor(Mmin(r[j], r[j + 2]) / 50); gx <= Mfloor(Mmax(r[j], r[j + 2]) / 50); gx++) for (let gz = Mfloor(Mmin(r[j + 1], r[j + 3]) / 50); gz <= Mfloor(Mmax(r[j + 1], r[j + 3]) / 50); gz++) { const k = cellKey(gx, gz); (G.get(k) || G.set(k, []).get(k)).push(a, j); } });
   // T junctions first (moves an end), then crossings
   A.forEach((r, a) => { for (const e of [2, r.length - 2]) {
@@ -54,9 +54,13 @@ export function noderizeWays(R, OW) {
     const edge = r[0] > 0 && x % 500 !== 0 && z % 500 !== 0 &&
       (Mabs(x - cx * 50 - 25) > 21 || Mabs(z - cz * 50 - 25) > 21);
     let joined = false;
+    const o0 = e === 2 ? 4 : r.length - 4, ex = x - r[o0], ez = z - r[o0 + 1], el = Mhypot(ex, ez) || 1;
     for (const [b, j] of pairs(G.get(cellKey(cx, cz)))) {
       if (b === a) continue;
       const q = A[b], p = segProj(x, z, q[j], q[j + 1], q[j + 2], q[j + 3]), L = Msqrt(p[4]);
+      // 고속도로(c 0)는 평면 교차가 없다: 그 중앙선 위에서 비스듬히 끊긴 시내 길(고가, 지하 통로가 그 자리에서 나뉜 것)은 고속도로에 잇지 않는다.
+      // 진출입로처럼 45도 안으로 나란히 닿는 끝만 잇는다 (아래 ramp joins과 같은 기준)
+      if (!q[0] && r[0] > 0 && Mabs(ex * (q[j + 2] - q[j]) + ez * (q[j + 3] - q[j + 1])) / el / (L || 1) <= 0.7) { xr++; continue; }
       if (p[3] < .01) joined = true;
       if (p[3] < bd && p[0] * L > 3 && (1 - p[0]) * L > 3) { bd = p[3]; best = [b, j, p[0], p[1], p[2]]; }
     }
@@ -81,7 +85,9 @@ export function noderizeWays(R, OW) {
     // [BLDG-B] ramp joins: the Juso data has no interchange ramps, and city roads that feed an expressway (c 0, one centreline for both
     // directions) end at its edge, 10 to 25 m from the line, so the expressway was an island in the regional graph (Gumi: 0 joins). A city
     // line end within the expressway half width + 14 m of it, running within 45 deg of it, joins the expressway line there (graph only).
-    if (!best && r[0] > 0) {
+    // Back lanes (c 4) are never slip roads: two 3.4 m lanes 24 m from Gyeongbu near Cheonan were joined to it and took expressway cars
+    // off at 100 km/h. (A c1..c3 end already on a junction still joins: that is how most city roads reach the expressway here.)
+    if (!best && r[0] > 0 && r[0] <= 3) {
       const o = e === 2 ? 4 : r.length - 4, ux = x - r[o], uz = z - r[o + 1], ul = Mhypot(ux, uz) || 1;
       for (let gx = -1; gx <= 1; gx++) for (let gz = -1; gz <= 1; gz++) for (const [b, j] of pairs(G.get(cellKey(Mfloor(x / 50) + gx, Mfloor(z / 50) + gz)))) {
         const q = A[b]; if (q[0] !== 0 || b === a) continue;
@@ -108,7 +114,7 @@ export function noderizeWays(R, OW) {
       ins[a].push([j, t, x, z]); ins[b].push([m, u, x, z]);
     }
   }
-  noderizeWays.rampJoins = rj;
+  noderizeWays.rampJoins = rj; noderizeWays.crossSkips = xr;
   return [A.map((r, a) => { if (!ins[a].length) return r; ins[a].sort((p, q) => p[0] - q[0] || p[1] - q[1]); const o = [r[0], r[1], r[2], r[3]]; let n = 0; for (let j = 2; j + 3 < r.length; j += 2) { for (; n < ins[a].length && ins[a][n][0] === j; n++) o.push(ins[a][n][2], ins[a][n][3]); o.push(r[j + 2], r[j + 3]); } return o; }), O];
 }
 function* pairs(L) { if (L) for (let i = 0; i < L.length; i += 2) yield [L[i], L[i + 1]]; }
@@ -1386,3 +1392,125 @@ export function createQueues({ graph, arm, pickLane, buildRoadGraph, hashSeed, a
   }
   return { attach, approaches, join, opposite, speed, note, fitsPair };
 }
+
+// [번들 밖] 서울 실제 신호(data/seoul-signals.bin)와 버스정류장(seoul-transit-points.bin)을 도로 그래프에 합치는 일. src/traffic/index.js
+// createTrafficManager 가 이 모듈과 자료를 함께 받은 뒤 부른다 (2026-12-18 번들 예산 때문에 옮김, 동작은 그대로)
+export function parseSeoulSignals(buf) {
+  if (!buf || buf.byteLength < 16) return null;
+  const dv = new DataView(buf instanceof ArrayBuffer ? buf : buf.buffer, buf.byteOffset || 0, buf.byteLength);
+  if (dv.getUint8(0) !== 83 || dv.getUint8(1) !== 83 || dv.getUint8(2) !== 73 || dv.getUint8(3) !== 71) return null;
+  if (dv.getUint16(4, true) !== 1) return null;
+  const stepM = dv.getUint16(6, true) / 1000, count = dv.getUint32(8, true);
+  if (!count || dv.byteLength < 16 + count * 6) return null;
+  const offX = 16, offZ = offX + count * 2, offF = offZ + count * 2, offY = offF + count;
+  const xs = new Float32Array(count), zs = new Float32Array(count), flags = new Uint8Array(count), yaws = new Float32Array(count);
+  const kAng = Math.PI / 256;
+  for (let i = 0; i < count; i++) {
+    xs[i] = dv.getInt16(offX + i * 2, true) * stepM;
+    zs[i] = dv.getInt16(offZ + i * 2, true) * stepM;
+    flags[i] = dv.getUint8(offF + i);
+    yaws[i] = dv.getUint8(offY + i) * kAng;
+  }
+  return { count, xs, zs, flags, yaws };
+}
+
+// 실제 서울 버스정류장(Overture, ODbL)을 버스 통행 간선(e.b)의 우측 진행 방향 엣지에 붙인다.
+// 매칭이 하나라도 되면 역,구청 기반 임시 정류장을 실제 정류장으로 교체한다. 엣지당 정류장 1개(가장 가까운 것).
+export function fuseBusStops(graph, pts, BUS) {
+  if (!graph || !pts?.count) return 0;
+  const { edges, edgeBuckets, busStops } = graph, BUCKET = 250, best = new Map();
+  for (let i = 0; i < pts.count; i++) {
+    if (pts.kinds[i] !== BUS) continue;
+    const x = pts.xs[i], z = pts.zs[i];
+    let be = null, bd = Infinity, bs = 0;
+    eachNear(edgeBuckets, Mfloor(x / BUCKET), Mfloor(z / BUCKET), eid => {
+      const e = edges[eid], P = e.pts;
+      if (!e.b || e.bridge || e.L < 40) return;
+      const lim = e.w / 2 + 9;
+      for (let j = 0; j + 3 < P.length; j += 2) {
+        const ax = P[j], az = P[j + 1], dx = P[j + 2] - ax, dz = P[j + 3] - az, L2 = dx * dx + dz * dz;
+        if (L2 < 1) continue;
+        const t = Mmax(0, Mmin(1, ((x - ax) * dx + (z - az) * dz) / L2)), px = x - ax - dx * t, pz = z - az - dz * t, d2 = px * px + pz * pz;
+        // 우측통행: 정류장은 진행 방향 오른쪽 법선 (−dz, dx) 쪽에 있어야 한다
+        if (d2 >= bd || d2 > lim * lim || px * -dz + pz * dx <= 0) continue;
+        bd = d2; be = e; bs = e.cumLen[j >> 1] + t * Msqrt(L2);
+      }
+    });
+    if (!be) continue;
+    const prev = best.get(be.id);
+    if (!prev || bd < prev.d2) best.set(be.id, { d2: bd, s: bs, i });
+  }
+  if (!best.size) return 0;
+  for (const e of edges) { e.stopS = -1; e.sn = ''; }
+  busStops.length = 0;
+  for (const [eid, m] of best) {
+    const e = edges[eid];
+    e.stopS = Mmax(18, Mmin(e.L - 30, Mmax(30, m.s)));
+    e.sn = pts.nameOf(m.i) || '정류소';
+    busStops.push({ name: e.sn, edgeId: eid, x: pts.xs[m.i], z: pts.zs[m.i], real: 1 });
+  }
+  graph.busStopsVersion = (graph.busStopsVersion || 0) + 1;
+  return busStops.length;
+}
+
+export function fuseSignals(parsed, { lights, edges, nodes, edgeBuckets, corridorOffset, SIGNAL_FLAG }) {
+    if (!parsed?.count) return 0;
+    const CELL = 50, grid = new Map();
+    const put = (x, z, lid) => { const k = cellKey(Mfloor(x / CELL), Mfloor(z / CELL)); let a = grid.get(k); if (!a) grid.set(k, a = []); a.push(lid); };
+    for (let i = 0; i < lights.length; i++) put(lights[i][0], lights[i][1], i);
+    const { count, xs, zs, flags, yaws } = parsed;
+    let added = 0;
+    for (let i = 0; i < count; i++) {
+      const rx = xs[i], rz = zs[i], fl = flags[i], yaw = yaws[i], spanM = 6 + (fl >> 4) * 2;
+      let match = -1, bestD2 = 1024;
+      eachNear(grid, Mfloor(rx / CELL), Mfloor(rz / CELL), lid => {
+        const L = lights[lid], d2 = (L[0] - rx) ** 2 + (L[1] - rz) ** 2;
+        if (d2 < bestD2) { bestD2 = d2; match = lid; }
+      });
+      if (match >= 0) {
+        const L = lights[match];
+        L[6] = (L[6] & ~(SIGNAL_FLAG.LEFT_ARROW | SIGNAL_FLAG.DIAGONAL)) | (fl & (SIGNAL_FLAG.LEFT_ARROW | SIGNAL_FLAG.DIAGONAL | SIGNAL_FLAG.MAJOR_4WAY | SIGNAL_FLAG.PED_LIGHT));
+        L[4] = corridorOffset(L[0], L[1], L[6]);
+        L[7] = Mmax(L[7] || 10, spanM);
+        L[8] = -2; L.real = 1;
+      } else {
+        const lid = lights.length;
+        const f = fl & 15;
+        lights.push(Object.assign([rx, rz, Math.sin(yaw), Math.cos(yaw), corridorOffset(rx, rz, f), null, f, spanM, -2], { real: 1 }));
+        put(rx, rz, lid);
+        added++;
+      }
+    }
+    // 실데이터와 짝이 없는 추정 신호(큰 교차로의 군더더기)는 80m 안 실제 신호로 합친다.
+    for (const L of lights) if (!L.real) eachNear(grid, Mfloor(L[0] / CELL), Mfloor(L[1] / CELL), lid => { const R = lights[lid]; if (R.real && !(L.dup >= 0) && (R[0] - L[0]) ** 2 + (R[1] - L[1]) ** 2 < 6400) L.dup = lid; }, 2);
+    // Bind unlinked road edges ending near newly fused real intersections so AI obeys them
+    if (added && edges.length) {
+      const bound = new Set();
+      for (const e of edges) {
+        if (e.el >= 0 && !(lights[e.el].dup >= 0)) { bound.add(e.el); continue; }
+        const v = nodes[e.v];
+        if (!v) continue;
+        let match = e.el >= 0 ? lights[e.el].dup : -1, bestD2 = 784;
+        eachNear(grid, Mfloor(v[0] / CELL), Mfloor(v[1] / CELL), lid => {
+          const L = lights[lid], d2 = (L[0] - v[0]) ** 2 + (L[1] - v[1]) ** 2;
+          if (d2 < bestD2) { bestD2 = d2; match = L.dup >= 0 ? L.dup : lid; }
+        });
+        if (match >= 0) { const L = lights[match]; e.el = match; e.ea = Mabs(e.dx1 * L[2] + e.dz1 * L[3]) >= 0.65 ? 0 : 1; bound.add(match); }
+      }
+      // 교차로가 아닌 길 중간 횡단보도 신호: 지나가는 엣지에 정지 지점(e.ms)을 단다.
+      for (let lid = 0; lid < lights.length; lid++) {
+        const L = lights[lid];
+        if (!L.real || bound.has(lid)) continue;
+        eachNear(edgeBuckets, Mfloor(L[0] / 250), Mfloor(L[1] / 250), eid => {
+          const e = edges[eid], P = e.pts;
+          if (e.ys) return;
+          for (let j = 0; j + 3 < P.length; j += 2) {
+            const p = segProj(L[0], L[1], P[j], P[j + 1], P[j + 2], P[j + 3]), s = e.cumLen[j >> 1] + p[0] * Msqrt(p[4]);
+            if (p[3] < (e.w * 0.5 + 9) ** 2 && s > 12 && s < e.L - 4) { (e.ms ||= []).push([s, lid, Mabs((P[j + 2] - P[j]) * L[2] + (P[j + 3] - P[j + 1]) * L[3]) >= 0.65 * Msqrt(p[4]) ? 0 : 1]); break; }
+          }
+        });
+      }
+    }
+    return count;
+}
+

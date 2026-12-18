@@ -24,7 +24,9 @@ import { claimed } from './key-claims.js';
 import './ui/ui.css';
 
 const D = document, $ = id => D.getElementById(id), V3 = (x, y, z) => new THREE.Vector3(x, y, z);
-const bar = $('bar').firstElementChild, setP = v => { bar.style.width = Mn(100, Mr(v * 100)) + '%'; };
+const bar = $('bar').firstElementChild, ldEl = $('loading'), ldPct = $('ld-pct');
+// 로딩 화면: 막대 너비, 퍼센트 글자, 지도 해안선이 그려진 정도(--ld-p)를 함께 올린다.
+const setP = v => { const n = Mn(100, Mr(v * 100)) + '%'; bar.style.width = n; if (ldPct) ldPct.textContent = n; ldEl?.style.setProperty('--ld-p', Mn(1, v).toFixed(3)); };
 const nextFrame = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
 
 const renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: true, powerPreference: 'high-performance' });
@@ -493,7 +495,7 @@ function updateFly(dt) {
   if (skimY != null && (skimT -= dt) < 0) { skimT = 25; toast('🌊 수면 스치기! 물보라를 일으키며 날아요'); }
   const cl = coll.roadCeilAt(P.x, P.z, pY - 1, P.y + .8); if (P.y + .8 > cl) { P.y = Mx(g + 1, cl - .8); if (st.flyVel.y > 0) st.flyVel.y = 0; }
   if (nearSkyline) coll.push(P, .6, P.y);
-  P.y = Mn(P.y, 2500); clampW(P);
+  P.y = Mn(P.y, Mx(2500, g + 500)); clampW(P);
   const hv = Mh(st.flyVel.x, st.flyVel.z); if (hv > 1) st.yaw = Mat(st.flyVel.x, st.flyVel.z);
   person.position.copy(P); person.rotation.set(0, st.yaw, 0); person.rotateX(Mn(1.3, hv / 30));
   const u = person.userData, k = Mn(1, st.flyVel.length() / 60);
@@ -612,8 +614,7 @@ streamer.update(P, null, true, camera); zones.update(P); updateHud(1);
 
 setP(1);
 $(HP[18]).textContent = fmt(UI.st[5], { b: manifest.stats.buildings.toLocaleString(), c: manifest.stats.chunkCount, k: Mr((manifest.stats?.initialBootBytes || manifest.stats?.initial3x3Bytes || 0) / 1024), m: Mr(performance.now() - bootT0) });
-const stBtn = $(HP[17]); stBtn.style.display = 'block';
-$(HP[16]).classList.add('ready');
+const stBtn = $(HP[17]); stBtn.style.display = 'block'; ldEl?.classList.add('ld-ready');
 $('ld-scene').textContent = '준비 완료';
 stBtn.onclick = () => {
   // 시민을 고르는 동안 가려진 도시를 매 프레임 그리거나 조작하지 않는다.
@@ -630,8 +631,12 @@ function enterCity(pk, bs, named, loading) {
   const prepare = async ready => {
     if (pk && Number.isFinite(pk.lat) && Number.isFinite(pk.lon)) {
       const [x, z] = toXZ(pk.lat, pk.lon);
-      const moved = teleport(x, z).then(() => toast(HP[3] + (pk.label || $(HP[12])?.textContent || T[27])));
+      const moved = safeTeleport(x, z).then(() => toast(HP[3] + (pk.label || $(HP[12])?.textContent || T[27])));
       await Promise.all([moved, named?.ready]);
+      const view = streamer.korea?.north?.view(pk.label, x, z);
+      if (view && Mh(view[0]-x,view[1]-z)<2) {
+        st.camYaw = view[2]; st.yaw = st.camYaw + PI; st.camPitch = view[3];
+      }
     } else if (bs) {
       // run() requests the same manager and can prepare controls while its models load.
       const m = await import(/* @vite-ignore */ new URL('npc/npc-spawn.js', D.baseURI).href);

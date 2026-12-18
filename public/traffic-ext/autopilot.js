@@ -160,14 +160,57 @@ export function createAutopilot(X) {
   // 간선 i의 목표 차로: 다음 회전에 맞춘다. 도착 간선(또는 도착 직전 간선)은 끝 차로(길가에 세우기).
   // 그 간선에서 차체가 차도 안에 드는 차로 범위 [lo, hi] (지도 차로 수가 그려진 차도보다 넓은 곳). 주변 청크가 있을 때 한 번 재서 둔다.
   // 골목(al) 간선은 차로가 없다: 그려진 길 가운데로 다닌다(좁은 이면도로에서 실제로 그렇게 다닌다).
-  const LO = (e, l, w, s) => e.al ? 0 : X.laneOff(e, l, w, s);
+  // 차로 중심을 그려진 차도에 맞춘다: 차로 표(정밀도로지도나 지도 폭)가 그려진 차도와 어긋나 차체 한쪽이 차도 밖이면 1.2 m까지 안쪽으로 옮긴다.
+  // 5 m 칸마다 한 번 재고(간선에 기억) 칸 사이는 잇는다. 장애물을 비켜 간 바깥 차로나 끝이 좁아지는 차로에서 차도 밖을 달리던 것을 막는다.
+  // 차로 범위(laneRange)는 옮기기 전 값으로 잰다. 청크가 아직 없어 어디에도 맞지 않으면 기억하지 않는다.
+  const o7 = new Float64Array(6), m2 = [0], RFD = [0.3, -0.3, 0.6, -0.6, 0.9, -0.9, 1.2, -1.2];
+  function rfBin(e, b, lo, w) {
+    const c = e._rf ||= new Map(), k = b * 8192 + ((lo * 4 + 4096) | 0) * 2 + (w > 2.1 ? 1 : 0);
+    let v = c.get(k);
+    if (v !== undefined) return v;
+    m2[0] = min(e.L, b * 5); X.sample(e, m2, o7);
+    const tx = o7[2], tz = o7[3], hw = w * 0.5 - 0.1;
+    const ok = d => { const x = o7[0] - tz * (lo + d), z = o7[1] + tx * (lo + d); return X.road(x - tz * hw, z + tx * hw) && X.road(x + tz * hw, z - tx * hw); };
+    if (ok(0)) v = 0; else { v = null; for (const d of RFD) if (ok(d)) { v = d; break; } }
+    if (v === null) return 0;
+    c.set(k, v); return v;
+  }
+  const roadFit = (e, s, lo, w) => { if (e.id < 0 || !X.road) return lo; const b = max(0, s / 5), b0 = b | 0, f = b - b0, v0 = rfBin(e, b0, lo, w); return lo + (f > 0.01 ? v0 + (rfBin(e, b0 + 1, lo, w) - v0) * f : v0); };
+  const LOr = (e, l, w, s) => e.al ? 0 : l === 0 && AP.pkE === e ? pkOff(e, w, s) : X.laneOff(e, l, w, s);
+  const LO = (e, l, w, s) => e.al ? 0 : l === 0 && AP.pkE === e ? pkOff(e, w, s) : roadFit(e, s, X.laneOff(e, l, w, s), w);
+  // 좌회전 전용차로(정밀도로지도에서 찾은 포켓, hd-traffic.js pocket): 좌회전할 1차로 차는 포켓이 비었으면 그 테이퍼를 따라 들어간다.
+  // 포켓 중심이 그려진 차도 밖이면(중앙 분리대를 넓게 그린 곳) 차체가 차도 안에 드는 데까지만 옮긴다(교통 차의 laneMin과 같은 뜻).
+  function pkOff(e, w, s) {
+    const pk = e.hd?.ln?.pk, l0 = X.laneOff(e, 0, w, s);
+    if (!pk) return l0;
+    const c = pk.ap ||= [], k = max(0, floor(s / 5)), sc = k * 5 + 2.5, p0 = pk.at(sc), hw = w * 0.5 + 0.3;
+    if (c[k] == null) {
+      let o = p0;
+      for (; o < X.laneOff(e, 0, w, sc); o += 0.25) { pt(e, sc, o); if (X.road(o6[0] + o6[3] * hw, o6[1] - o6[2] * hw)) break; }
+      pt(e, sc, X.laneOff(e, 0, w, sc));
+      // 1차로조차 차도 밖으로 나오면 청크가 아직 없다: 저장하지 않고 다음에 다시 잰다.
+      if (!X.road(o6[0], o6[1])) return l0;
+      c[k] = max(0, o - p0);
+    }
+    return min(l0, pk.at(s) + c[k] + l0 - e.hd.ln.at(s, 0));
+  }
+  // 포켓 안 다른 차(교통 차 pk.q, 같은 표를 쓴다)와 나란히 겹치면 들어가지 않는다. 플레이어 차도 그 표에 넣어 교통 차가 옆으로 끼지 않게 한다.
+  function pkFree(pk, e, s, len) {
+    for (const o of pk.q || []) {
+      if (!o.active || o.edge !== e || o.pk !== e) { pk.q.delete(o); continue; }
+      if (o === AP.pkO) continue;
+      const d = o.motion[0] - s;
+      if (d > -(o.len + len) * .5 - 2 && d < (o.len + len) * .5 + 4) return false;
+    }
+    return true;
+  }
   function laneRange(e) {
     if (e._lr) return e._lr;
     const n = X.laneCount(e), hw = wid() * 0.5 - 0.3;
     let lo = -1, hi = -1;
     for (let l = 0; l < n; l++) {
       let ok = true;
-      for (const f of [0.3, 0.5, 0.7]) { const s = e.L * f; pt(e, s, LO(e, l, wid(), s)); const nx = -o6[3], nz = o6[2]; if (!X.road(o6[0] + nx * hw, o6[1] + nz * hw) || !X.road(o6[0] - nx * hw, o6[1] - nz * hw)) { ok = false; break; } }
+      for (const f of [0.3, 0.5, 0.7]) { const s = e.L * f; pt(e, s, LOr(e, l, wid(), s)); const nx = -o6[3], nz = o6[2]; if (!X.road(o6[0] + nx * hw, o6[1] + nz * hw) || !X.road(o6[0] - nx * hw, o6[1] - nz * hw)) { ok = false; break; } }
       if (ok) { if (lo < 0) lo = l; hi = l; }
     }
     return lo < 0 ? [0, n - 1] : (e._lr = [lo, hi]);
@@ -192,6 +235,7 @@ export function createAutopilot(X) {
   function wantLane(i) { const t = turnAt(i), n = X.laneCount(E(i)), w = wantLane0(i); return fitLane(E(i), busFit(E(i), w, w === n - 1 && (t === 2 || AP.dest && i >= AP.path.length - 2 || (E(i + 1) && E(i + 1).L - OFF(i + 1) < 70 && turnAt(i + 1) === 2)) && E(i).L - (i === AP.k ? AP.s : OFF(i)) < 60)); }
   function wantLane0(i) {
     const e = E(i), n = X.laneCount(e), t = turnAt(i);
+    AP.wm = 1;
     if (n < 2) return 0;
     if (AP.dest && (i === AP.path.length - 1 || i === AP.path.length - 2 && AP.goalS < 120)) return n - 1;
     if (t === 1) return 0;
@@ -199,6 +243,7 @@ export function createAutopilot(X) {
     const t2 = E(i + 1) && E(i + 1).L - OFF(i + 1) < 70 ? turnAt(i + 1) : 0;
     if (t2 === 1) return 0;
     if (t2 === 2) return n - 1;
+    AP.wm = 0; // 회전,도착이 없는 직진 구간의 평소 차로(꼭 가야 하는 차로는 아니다)
     return min(n - 1, n > 2 ? 1 : 0);
   }
   // 간선 i(i > k)에 들어설 때의 차로: 돈 쪽 가장자리, 직진은 이어 받는다.
@@ -215,6 +260,18 @@ export function createAutopilot(X) {
     if (!e || !n || e.ys || n.ys) return 0;
     const dot = e.dx1 * AP.ix[i + 1] + e.dz1 * AP.iz[i + 1];
     return dot < 0.985 && dot > -0.5 ? min(11, (e.L - OFF(i)) * 0.45, (n.L - OFF(i + 1)) * 0.45) : 0;
+  }
+  // 지금 간선의 횡 위치 계획(AP.lc): 차로를 옮기거나 간선에 들어설 때 그 순간의 횡 위치 l0(s0)에서 목표 차로 중심까지
+  // 정해진 길이 len 동안 옮기고, 그 뒤로는 차로 중심을 그대로 따른다. 예전에는 매 프레임 지금 횡 위치에서 다시 곡선을 그려
+  // 목표에 다가갈수록 옮기는 속도가 줄어(쫓아가는 꼬리) 차로 변경이 수백 m 늘어지고 그동안 차선을 밟고 달렸다(광화문 15%).
+  const latPlan = (e, s, tgt) => { const P = AP.lc; return P && P.e === e ? P.l0 + (tgt - P.l0) * sm((s - P.s0) / P.len) : tgt; };
+  // 실제 차로 변경 시간은 대개 3~6초(Toledo, Zohar 2007 평균 약 4.6초): 3.5초 거리로 옮기되 옮길 폭이 작으면 줄인다.
+  // 저속 굽은 길에서는 뒤 모서리가 연석을 넘지 않게 18 m 이상. 장애물을 비켜 갈 때는 짧게(2초).
+  function planLat(e, tgt, rem) {
+    const d = abs(tgt - AP.lat), urgent = AP.ov?.st || AP.nud || AP.lc?.e === e && fitLane(e, AP.lc.lane) !== AP.lc.lane, curved = AP.v < 6 && e.dx0 * e.dx1 + e.dz0 * e.dz1 < .99;
+    let len = urgent ? max(6, AP.v * 2) : max(curved ? 18 : 10, AP.v * 3.5 * min(1, max(0.45, d / 3.2)));
+    len = max(6, min(len, rem - 3));
+    AP.lc = { e, s0: AP.s, l0: AP.lat, len, lane: AP.lane, nud: AP.nud };
   }
   // 기준 경로에서 차 위치(AP.s)부터 d 미터 앞 점: o6. W.i, W.s(그 간선 위 위치), W.end(경로 끝)
   const W = { i: 0, s: 0, end: false };
@@ -233,12 +290,7 @@ export function createAutopilot(X) {
         // 지금 간선에서는 현재 횡 위치에서 목표 차로까지 부드럽게 옮긴다(차로 변경,복귀 궤적).
         // 다음 간선들은 앞 간선 끝 차로 위치에서 이어 받아 부드럽게 옮긴다(간선마다 폭,차로 수가 달라 차로 중심이 옆으로 뛰는 곳).
         let lo = tgt;
-        if (i === AP.k) {
-          // On a curved city block a low-speed lane change needs enough road
-          // length for the rear corner to clear the kerb before steering back.
-          const sweep = AP.v < 6 && e.dx0 * e.dx1 + e.dz0 * e.dz1 < .99 ? 18 : max(5, AP.v * 3.2);
-          lo = AP.lat + (tgt - AP.lat) * sm((s - AP.s) / sweep);
-        }
+        if (i === AP.k) lo = latPlan(e, s, tgt);
         else if (!(i > 0 && cornerR(i - 1) > 0)) { const pe = E(i - 1), p0 = LO(pe, laneAt(i - 1), wid(), pe.L); lo = p0 + (tgt - p0) * sm((s - OFF(i)) / max(15, AP.v * 3)); }
         pt(e, s, lo); W.i = i; W.s = s;
         return W;
@@ -251,8 +303,7 @@ export function createAutopilot(X) {
   // 간선 i 끝 R 앞(차로 오프셋)과 간선 i+1 들어선 곳에서 R 뒤를 잇는 2차 베지어, t는 0..1
   function bez(i, t, wi, ws) {
     const e = E(i), n = E(i + 1), R = cornerR(i), nx = AP.ix[i + 1], nz = AP.iz[i + 1], s1 = OFF(i + 1) + R;
-    const sweep = AP.v < 6 && e.dx0 * e.dx1 + e.dz0 * e.dz1 < .99 ? 18 : max(5, AP.v * 3.2);
-    const la = i === AP.k ? AP.lat + (LO(e, AP.lane, wid(), e.L - R) - AP.lat) * sm((e.L - R - AP.s) / sweep) : LO(e, laneAt(i), wid(), e.L - R);
+    const la = i === AP.k ? (AP.s >= e.L - R ? AP.lat : latPlan(e, e.L - R, LO(e, AP.lane, wid(), e.L - R))) : LO(e, laneAt(i), wid(), e.L - R);
     pt(e, e.L - R, la); const ax = o6[0], az = o6[1];
     pt(n, s1, LO(n, laneAt(i + 1), wid(), s1)); const qx = o6[0], qz = o6[1];
     const det = e.dx1 * nz - e.dz1 * nx, u = abs(det) > 0.05 ? ((qx - ax) * nz - (qz - az) * nx) / det : -1, ok = u > 0 && u < 3 * R;
@@ -485,6 +536,8 @@ export function createAutopilot(X) {
     if (!AP.on || !p || sqrt(p[2]) > n.w * 0.5 + 4) { BAN.delete(e.id); Object.assign(AP, keep); c.ai = c.ai || { st: 0, a: 0, b: 0 }; }
   }
   function set(on = !AP.on, gx, gz) {
+    if (AP.pkO) AP.pkO.active = false;
+    AP.pkE = null;
     const c = X.st?.car;
     if (!on || !c || X.st.mode !== 'drive') { if (AP.on) X.toast(on ? 'apNo' : 'apOff'); AP.on = false; if (c) c.ai = null; return false; }
     const fx = -sin(c.yaw), fz = -cos(c.yaw);
@@ -512,7 +565,7 @@ export function createAutopilot(X) {
     AP.pl = AP.lane;
     let len = -AP.s; for (let i = 0; i < AP.path.length; i++) len += AP.path[i].L - OFF(i);
     if (AP.dest) len -= AP.path[AP.path.length - 1].L - AP.goalS;
-    Object.assign(AP, { rv: null, sbT: 0, sb: Infinity, sw: Infinity, on: true, nud: null, goL: null, done: 0, t: 0, aD: 0, pw: 0, hold: null, rorT: 0, rorK: -1, lvT: 0, ov: null, kt: null, ktN: 0, t0: 0 });
+    Object.assign(AP, { lc: null, pn: null, rv: null, sbT: 0, sb: Infinity, sw: Infinity, on: true, nud: null, goL: null, done: 0, t: 0, aD: 0, pw: 0, hold: null, rorT: 0, rorK: -1, lvT: 0, ov: null, kt: null, ktN: 0, t0: 0 });
     c.ai = { st: 0, a: 0, b: 0 }; c.onTakeover = () => { AP.on = false; X.toast('apOff'); };
     X.toast(AP.dest ? 'apGo' : 'apOn', { d: (max(0, len) / 1000).toFixed(1) });
     return true;
@@ -535,11 +588,13 @@ export function createAutopilot(X) {
   // MOBIL(Kesting, Treiber, Helbing 2007) 차로 변경 판단. 안전: 옮긴 뒤 새 뒤차가 B_SAFE보다 세게 밟지 않고 앞뒤 간격이 남는다.
   // 이득: 내 가속 이득 + 공손함 p x (새 뒤차 손해 + 옛 뒤차 이득) > 문턱. 꼭 가야 하는 차로(회전,도착)는 안전만 본다.
   const B_SAFE = 3, POLITE = 0.3, A_TH = 0.25;
-  function mobil(tOff, x, z, fx, fz, v, sp, v0, must, cur) {
+  // force: 차도 밖이나 버스전용 차로처럼 있어선 안 될 차로에서 나오는 변경. 실제 끼어들기처럼 뒤차가 조금 더 세게(4.5 m/s2까지) 줄이게 둔다.
+  function mobil(tOff, x, z, fx, fz, v, sp, v0, must, cur, force) {
     const [f, b] = nbLane(tOff, x, z, fx, fz, sp);
+    if (force) AP.mg = b && b[0] < 1.5 && b[0] > -(sp.length || 4.6) ? { v: b[1], s: AP.s } : null;
     if (f && f[0] < 1.5 || b && b[0] < 1.5) return false;
     const bNew = b ? idm(b[1], v, b[0], b[2].maxSpeed || v0) : 0;
-    if (bNew < -B_SAFE) return false;
+    if (bNew < -B_SAFE * (force ? 1.5 : 1)) return false;
     if (must) return true;
     const aNew = idm(v, f ? f[1] : v0, f ? f[0] : 1e9, v0), aOld = idm(v, cur ? cur[1] : v0, cur ? cur[0] : 1e9, v0);
     const bOld = b ? idm(b[1], f ? f[1] : b[1], b[0] + (f ? f[0] + sp.length : 1e9), b[2].maxSpeed || v0) : 0;
@@ -572,7 +627,7 @@ export function createAutopilot(X) {
     if (AP.rv || AP.kt) s = 3;
     else {
       const t0 = turnAt(AP.k), tp = AP.k > 0 && AP.s < OFF(AP.k) + cornerR(AP.k - 1) + 3 ? turnAt(AP.k - 1) : 0;
-      if (tp) s = tp; else if (t0 && rem < 40 + spd * 2) s = t0;
+      if (tp) s = tp; else if (AP.pn) s = AP.pn.l > AP.lane ? 2 : 1; else if (t0 && rem < 40 + spd * 2) s = t0;
       else { const d = LO(e, AP.lane, wid(), AP.s) + (AP.nud && AP.s < AP.nud[1] ? AP.nud[0] : 0) - AP.lat; if (abs(d) > 0.5) s = d > 0 ? 2 : 1; }
     }
     if (s) { AP.sig = s; AP.sigT = 1; } else if ((AP.sigT -= dt) <= 0) AP.sig = 0;
@@ -617,6 +672,14 @@ export function createAutopilot(X) {
       else { AP.tT = 8; if (++AP.tN > 3) AP.tail = 0; }
     }
     const nL = X.laneCount(e), rem = e.L - AP.s;
+    {
+      const pk = e.hd?.ln?.pk, L = sp.length || 4.6;
+      if (AP.pkE && (AP.pkE !== e || !pk || AP.lane !== 0 || turnAt(AP.k) !== 1)) { AP.pkO.active = false; AP.pkE = null; }
+      if (!AP.pkE && pk && !e.al && AP.lane === 0 && turnAt(AP.k) === 1 && AP.s > pk.s0 - 8 && rem > 8 && pkFree(pk, e, AP.s, L)) {
+        AP.pkE = e; AP.pkO = { active: true, edge: e, pk: e, motion: [AP.s], len: L };
+      }
+      if (AP.pkE) { AP.pkO.motion[0] = AP.s; (pk.q ||= new Set()).add(AP.pkO); }
+    }
     AP.cte = AP.lat - LO(e, min(AP.lane, nL - 1), wid(), AP.s);
     // 길에서 많이 벗어나면(밀리거나 사고, 길 없는 곳에서 켬) 천천히 길로 돌아가고, 30 m 넘게 3초면 지금 자리에서 다시 경로를 짠다.
     const far = p[2] > 100;
@@ -629,13 +692,26 @@ export function createAutopilot(X) {
     let want = AP.ov ? AP.ov.l : wantLane(AP.k);
     if (want > nL - 1) want = nL - 1;
     if (AP.lane > nL - 1) AP.lane = nL - 1;
+    // 진로를 바꾸기 전에 방향지시등을 먼저 켠다(도로교통법 시행령 별표 2: 일반도로는 바꾸려는 지점 30 m 앞). 켠 뒤 lead초가 지나야 옮긴다.
+    // 교차로 60 m 안처럼 남은 길이 짧으면 1초. 장애물을 비켜 가는 차로 변경(ov.st, 막힌 앞차)은 기다리지 않는다.
+    if (AP.pn) AP.pn.t += dt;
+    const sLead = rem < 60 ? 1 : min(3, max(1.5, 30 / max(spd, 1)));
     if (want !== AP.lane && (rem > 18 || spd < 3 && rem > 7) && (AP.k === 0 || AP.s > OFF(AP.k) + cornerR(AP.k - 1) + 2)) {
       const step = AP.lane + (want > AP.lane ? 1 : -1), tOff = LO(e, step, wid(), AP.s) - AP.lat;
-      if (mobil(tOff, c.pos.x, c.pos.z, fx, fz, spd, sp, lim(e), true)) AP.lane = step;
-    }
+      // 그려진 차도 밖 차로(laneRange 밖)에서 돌아오는 변경도 비켜 가기처럼 기다리지 않는다.
+      if (!AP.pn || AP.pn.l !== step || AP.pn.d) AP.pn = { l: step, t: AP.ov || fitLane(e, AP.lane) !== AP.lane ? sLead : 0 };
+      if (AP.pn.t >= sLead && mobil(tOff, c.pos.x, c.pos.z, fx, fz, spd, sp, lim(e), true, null, fitLane(e, AP.lane) !== AP.lane || busFit(e, AP.lane, false) !== AP.lane)) { AP.lane = step; AP.pn = null; }
+    } else if (AP.pn && !AP.pn.d) AP.pn = null;
     // --- 조향: pure pursuit, 앞을 볼 거리는 속도에 비례
     // 고정 장애물을 피해 여러 차로를 가로지를 때는 저속에서도 조향 여유가 필요하다.
     // 차가 아직 원래 차로에 있으면 옆 차로로 옮길 조향을 일찍 시작한다.
+    // 횡 위치 계획: 간선이 바뀌거나, 목표 차로,비켜 가기가 바뀌거나, 밀려서 계획에서 1 m 넘게 벗어나면 지금 자리에서 다시 잡는다.
+    {
+      const nud = AP.nud && AP.s < AP.nud[1] ? AP.nud[0] : 0, tg = LO(e, AP.lane, wid(), AP.s) + nud, P = AP.lc;
+      // 모퉁이를 도는 중(앞뒤 곡선 구간)에는 간선 횡거리가 뜻이 없으므로 벗어남으로 다시 잡지 않는다.
+      const bend = AP.s > e.L - cornerR(AP.k) - 1 || AP.k > 0 && AP.s < OFF(AP.k) + cornerR(AP.k - 1);
+      if (!P || P.e !== e || P.lane !== AP.lane || P.nud !== AP.nud || !bend && abs(latPlan(e, AP.s, tg) - AP.lat) > 1) planLat(e, tg, rem);
+    }
     const dodge = AP.ov?.st && abs(AP.cte) > 3 && AP.s < AP.ov.s;
     const Ld = dodge ? max(3.5, min(28, 2 + spd * .72)) : max(e.al ? 4 : 6, min(28, 4.5 + spd * 0.55));
     if (!ref(Ld)) return;
@@ -695,6 +771,9 @@ export function createAutopilot(X) {
     //   HOLD_MAX초 서 있어도 못 옮기면(옆 줄이 서로 비켜 주기를 기다리며 멈춘 경우) 예전처럼 그대로 꺾는다(추정)
     { const tk = turnAt(AP.k), wl = min(nL - 1, wantLane(AP.k)); const hold = tk && !AP.ov && rem - hl > 1 && (tk === 2 ? AP.lane < wl : AP.lane > wl); AP.hT = hold ? (AP.hT || 0) + (spd < 0.5 ? dt : 0) : 0; if (hold && AP.hT < HOLD_MAX) stops.push([max(0.3, rem - hl - 5), 0, 0.5]); }
     // 음주단속 검문(traffic-ext/roadworks.js z.chk): 경찰관 옆(CHK_ME 5 m 안)에 서서 감지기 검사가 끝날 때(zn.told)까지 기다린다
+    // 나와야 할 차로(차도 밖, 버스전용)에서 옆 차로 차와 나란히 달려 틈이 없으면 그 차보다 조금 느리게 해 뒤로 빠진 다음 들어간다.
+    // 같은 속도로 나란히 가면 영영 못 들어간다(종로3가 229에서 100 m 넘게 나란히 감).
+    if (AP.mg && AP.s - AP.mg.s < 3 && AP.pn) stops.push([max(4, spd * 0.8), max(0, AP.mg.v - 2.5), 0.5]); else AP.mg = null;
     { const cz = chkStop(globalThis.__game?.traffic?.roadworks?.zones, rx, rz, ns, STEP); if (cz != null) stops.push([max(0, cz - hl), 0, 0.3]); }
     // 신호: 정지선(교차로 끝 노드에서 가장 넓은 팔 반폭 + 7 m 앞), 중간 횡단보도 신호
     let rr = -AP.s - hl, firstStop = Infinity;
@@ -833,17 +912,29 @@ export function createAutopilot(X) {
     }
     else if (AP.sw < Infinity) cap(AP.sw - hl, 4);
     // 재량 차로 변경(MOBIL): 꼭 가야 할 차로가 없고(직진 구간, 다음 회전까지 150 m 넘게), 교차로 밖이며 0.5초마다. 오른쪽 차로에 약간 더 점수(우측 통행).
-    if ((AP.mT = (AP.mT || 0) + dt) > 0.5 && !AP.ov && !inJ && nL > 1 && want === AP.lane && rem > 60 && spd > 4) {
+    // 이득이 보이면 먼저 방향지시등을 켜고(pn.d), lead초 뒤 다시 따져 그래도 이득이고 안전할 때 옮긴다. 아니면 등을 끈다.
+    AP.lcT = AP.lcE === e && AP.lcl !== AP.lane ? 0 : (AP.lcT || 0) + dt; AP.lcE = e; AP.lcl = AP.lane;
+    const mOk = !AP.ov && !inJ && nL > 1 && want === AP.lane && rem > 60 && spd > 4 && AP.lcT > 8; // 재량 변경은 마지막 차로 변경 8초 뒤부터
+    if (AP.pn?.d && (!mOk || AP.pn.t > sLead + 2)) AP.pn = null;
+    if ((AP.mT = (AP.mT || 0) + dt) > 0.5 && mOk) {
       AP.mT = 0;
       const cur = lead && lead[3].kind === 0 && !lead[4] ? [lead[0], lead[1]] : null;
-      for (const l of [AP.lane + 1, AP.lane - 1]) {
+      for (const l of AP.pn?.d ? [AP.pn.l] : [AP.lane + 1, AP.lane - 1]) {
         if (l < 0 || l >= nL || !canPass(e, l)) continue;
-        if (mobil(LO(e, l, wid(), AP.s) - AP.lat, c.pos.x, c.pos.z, fx, fz, spd, sp, v0, false, cur)) { AP.ov = { l, s: AP.s - 1e9 }; AP.lane = l; AP.mobN = (AP.mobN || 0) + 1; break; }
+        if (mobil(LO(e, l, wid(), AP.s) - AP.lat, c.pos.x, c.pos.z, fx, fz, spd, sp, v0, false, cur)) {
+          if (!AP.pn) { AP.pn = { l, t: 0, d: 1 }; break; }
+          if (AP.pn.t >= sLead) { AP.ov = { l, s: AP.s - 1e9, s0: AP.s }; AP.lane = l; AP.mobN = (AP.mobN || 0) + 1; AP.pn = null; }
+          break;
+        } else if (AP.pn?.d) AP.pn = null;
       }
     }
     // 재량으로 옮긴 차로는 다음 간선이나 꼭 가야 할 차로가 생기면 풀린다.
-    if (AP.ov && AP.ov.s < -1e8 && wantLane(AP.k) !== AP.ov.l) AP.ov = null;
-    if (AP.ov && AP.s > AP.ov.s + 45 && AP.ov.s > -1e8) AP.ov = null;
+    // 평소 차로(직진 구간 기본값)와 다를 뿐이면 앞지른 뒤 200 m 또는 간선 끝까지 그 차로를 지킨다. 예전에는 옮기자마자 평소 차로로
+    // 되돌아가 한 간선에서 차로를 7번 오갔다(광화문 세종대로, 5회/km).
+    if (AP.ov && AP.ov.s < -1e8) { const w = wantLane(AP.k); if (w !== AP.ov.l && (AP.wm || AP.s > AP.ov.s0 + 200)) AP.ov = null; }
+    // 비켜 간 차로가 그려진 차도 밖(laneRange 밖)이면 장애물을 지나자마자(차 길이와 여유 15 m) 놓고 바로 돌아간다.
+    // 예전에는 45 m를 그 차로로 달린 뒤에도 옆 차로 틈을 기다리며 중앙 쪽 차도 밖에 100 m 넘게 머물렀다(종로3가 229).
+    if (AP.ov && AP.ov.s > -1e8 && AP.s > AP.ov.s + (AP.ov.st && fitLane(e, AP.ov.l) !== AP.ov.l ? 15 : 45)) AP.ov = null;
     if (AP.nud && AP.s > AP.nud[1]) AP.nud = null;
     // --- IDM: 자유 주행 항 + 앞 대상마다 간격 항, 가장 작은 가속도
     // 희망 속도보다 빠르면 IIDM(Treiber, Kesting 2013)처럼 편안한 감속 B_COMF 안에서 줄인다(원래 IDM의 (v/v0)^4는 급제동이 된다).

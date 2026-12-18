@@ -6,7 +6,7 @@
 //     이동 시간만큼 시계를 앞당긴다. 사용자가 직접 방향키를 누르거나 폰 조이스틱을 잡으면 꺼진다.
 //   생각 말풍선: 지금 활동, 다음 일정, 날씨, 가족, 친구 관계로 시민의 속마음을 30초마다 3초 동안 보여 준다.
 // 문구와 수치: public/data/npc/life.json
-import { SECONDS_PER_HOUR, hourSeconds } from './daily-life.js';
+import { SECONDS_PER_HOUR, hourSeconds, walkLate } from './daily-life.js';
 import { baseHeight, heightScale } from '../avatar/look.js';
 import { logSpend } from '../lib/spend-log.js';
 const { atan2, hypot, PI, round, max, min, sin, cos, random } = Math;
@@ -304,12 +304,19 @@ export function create({ g, nav, data: J, ui, coll, toast, find, active, contact
   addEventListener('keydown', kd, true); addEventListener('pointerdown', pd, true);
   go(false);
 
+  let lateK = null;
   const think = c => {
     const { n, b, an, h, d, done, rain } = c, nx = n.plan.find(r => r[0] >= b[1]) || n.plan[0], rel = n.rel?.find(r => r[1] !== 'n');
     const v = { h: n.anchors.home.label, p: an.label, o: n.occupation, g: n.districtShort, t: clk(h), a: ui.ak[meal(nx[2], nx[0])] || nx[2], nt: clk(nx[0]), r: max(1, round(b[1] - h)), f: rel && find(rel[0])?.displayName || '이웃' };
     const C = J.c, pool = [];
     if (task?.say) return task.say;
-    if (!done && d > 300 && h - b[0] > (b[1] - b[0]) * .4) pool.push(C.late, C.late);
+    // 10차 비평: '늦었다, 서둘러야지'는 정해진 시각에 가야 하는 일(일, 일터로 가는 출근길)에만. 산책, 카페, 이웃 만나기, 퇴근길, 그날 일 대신 알바를 한 날은 아님
+    const duty = b[2] === 'work_focus' || (b[2] === 'commute_transit' && b[3] !== 'home' && !n.plan.some(r => r[2] === 'work_focus' && r[1] <= b[0]));
+    if (!done && duty && !c.pt && d > 300 && h - b[0] > (b[1] - b[0]) * .4) {
+      // 11차 비평: 오후에 늦은 직장인도 늦었다는 생각이 먼저 (이 일과에서 처음 한 번은 바로, 그다음은 돌아가며)
+      if (lateK !== b[0] + b[2]) { lateK = b[0] + b[2]; return fill(C.late, v); }
+      pool.push(C.late, C.late);
+    }
     if (rain) pool.push(...C.rain);
     if (h >= 22 || h < 5) pool.push(...C.night);
     const fm = C.fam.find(([k]) => (n.family_type || '').includes(k)); if (fm) pool.push(fm[1]);
@@ -338,7 +345,13 @@ export function create({ g, nav, data: J, ui, coll, toast, find, active, contact
   const place = () => {
     const bs = box.style;
     if (tch()) {
-      const tops = ['god-wish', 'npc-life-btn', 'life-pill', 'mb-stick'].map(i => D.getElementById(i)).filter(e => e?.checkVisibility?.({ opacityProperty: true, visibilityProperty: true })).map(e => e.getBoundingClientRect().top).filter(t => t > 0);
+      // On a phone the expanded wish already hides the bubble. Reserve the
+      // closed chip position, so closing it cannot leave a thought above the
+      // panel in the guide's row while the guide fades back in.
+      const tops = ['god-wish', 'npc-life-btn', 'life-pill', 'mb-stick'].map(i => D.getElementById(i))
+        .filter(e => e?.checkVisibility?.({ opacityProperty: true, visibilityProperty: true }) &&
+          (e.id !== 'god-wish' || e.classList.contains('min')))
+        .map(e => e.getBoundingClientRect().top).filter(t => t > 0);
       // 소원 알약은 늦게 뜨거나 비었다가 자라므로, 없어도 그 자리(자동 생활 단추 위 30 px 띄운 한 줄)를 비워 둔다
       const bt = btn.getBoundingClientRect().top; if (bt > 0) tops.push(bt - 42);
       const top = tops.length ? Math.min(...tops) : innerHeight - 200;
@@ -382,7 +395,7 @@ export function create({ g, nav, data: J, ui, coll, toast, find, active, contact
     if (!q.t) return strollStart(me, q.do?.far ? 60 : 30, q.do?.far ? 160 : 80);
     const d = hypot(q.t.x - p.x, q.t.z - p.z);
     // 1.2 km 안은 걷는다(서울 시민 도보 통행 대부분이 이 안). 운동, 산책, 반려견 산책 칸은 걷는 것이 그 일이라 타지 않는다
-    const late = /commute|work/.test(c.b[2]) && d > 400 && d / 1.4 > (c.b[1] - c.h) * hourSeconds();
+    const late = /commute|work/.test(c.b[2]) && d > 400 && walkLate(d, c.b[1] - c.h); // 걷는 동안 시계는 걸은 거리로 흐른다 (daily-life.js)
     if ((d > A.walkR || late) && !/exercise_run|park_leisure|dog_walk/.test(c.b[2])) return ride(me, q, c, d);
     lastLeg(me,c);
   }

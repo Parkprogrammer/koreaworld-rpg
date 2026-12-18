@@ -223,7 +223,7 @@ const {
     assert.equal(mgr.open, false, 'GPS teleport closes the search window');
     assert.equal(JSON.stringify(store), s0, 'GPS position is not saved to the recent list');
     assert.ok(gOpt && gOpt.enableHighAccuracy === false && gOpt.timeout === 1e4, 'low accuracy, 10 s timeout');
-    for (const [f, msg] of [[ok => ok({ coords: { latitude: 35.6812, longitude: 139.7671 } }), '내 위치가 대한민국 밖이라 갈 수 없어요'], [(ok, er) => er({ code: 1 }), '위치 권한이 꺼져 있어요. 브라우저 설정에서 허용하면 내 위치로 갈 수 있어요'], [(ok, er) => er({ code: 3 }), '내 위치를 찾는 데 시간이 너무 걸렸어요. 다시 해 보세요'], [(ok, er) => er({ code: 2 }), '내 위치를 찾지 못했어요. 잠시 뒤 다시 해 보세요']]) {
+    for (const [f, msg] of [[ok => ok({ coords: { latitude: 35.6812, longitude: 139.7671 } }), '내 위치가 한반도 권역 밖이라 갈 수 없어요'], [(ok, er) => er({ code: 1 }), '위치 권한이 꺼져 있어요. 브라우저 설정에서 허용하면 내 위치로 갈 수 있어요'], [(ok, er) => er({ code: 3 }), '내 위치를 찾는 데 시간이 너무 걸렸어요. 다시 해 보세요'], [(ok, er) => er({ code: 2 }), '내 위치를 찾지 못했어요. 잠시 뒤 다시 해 보세요']]) {
       mgr.openModal(); geo(f); rt.onclick({ target: gBtn }); await tick();
       assert.equal(teleports.length, n0 + 1, 'no teleport on GPS failure'); assert.equal(toasts.at(-1), msg); assert.equal(mgr.open, true, 'window stays open on failure');
     }

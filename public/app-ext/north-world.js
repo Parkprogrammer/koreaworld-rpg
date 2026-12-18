@@ -1,0 +1,318 @@
+// KP terrain, city index and scenery. Only the map and terrain horizon span both datasets.
+// The KR atlas, place lists, administrative identifiers and population pools stay unchanged.
+const M = 16000, T = 1000, C = 500, floor = Math.floor;
+const keyOf = (gx, gz) => gx + '_' + gz;
+const td = new TextDecoder();
+
+// Rough facade colours from street photographs. The RGB swatches use the same
+// building class numbers and sRGB space as the worker. No KR tables are modified.
+const walls = {
+  0: [[.92,.86,.79],[.81,.82,.78],[.90,.88,.83],[.84,.77,.68],[.68,.80,.78]],
+  1: [[.96,.92,.84],[.68,.84,.79],[.94,.79,.70],[.83,.88,.91],[.93,.89,.78],[.76,.84,.89],[.91,.87,.83]],
+  2: [[.90,.87,.81],[.78,.74,.67],[.90,.86,.83],[.72,.77,.74],[.91,.89,.82],[.81,.74,.70]],
+  3: [[.71,.78,.83],[.82,.86,.83],[.78,.84,.83],[.94,.85,.76]],
+  4: [[.86,.78,.70],[.89,.88,.85],[.85,.81,.74]],
+  5: [[.89,.86,.80],[.74,.73,.68]],
+  6: [[.66,.70,.75],[.84,.81,.76]],
+  7: [[.83,.80,.74],[.72,.79,.80]],
+};
+// Exclude inferred KR layouts (including automatically filled forecourts).
+// A Seoul trip can keep using the same prop generators and their caches.
+const localProps = new Set(['apt-blocks','apt-grounds','apt-lots','apt-night','block-yards',
+  'school-yards','school-yards-clock','rooftop-signs','corner-stores','terminal-bays',
+  'rural-stops','market-arcades','ktx-forecourts','station-fronts','station-skins','church-lights-neon']);
+
+async function inflate(stream) {
+  return new Response(stream.pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer();
+}
+
+function cache(read, cap) {
+  const memo = new Map();
+  return key => {
+    let p = memo.get(key);
+    if (p) memo.delete(key);
+    else p = read(key).catch(e => { if (memo.get(key) === p) memo.delete(key); throw e; });
+    memo.set(key, p);
+    if (memo.size > cap) memo.delete(memo.keys().next().value);
+    return p;
+  };
+}
+
+function surface(buf) {
+  const data = new DataView(buf);
+  if (data.getUint32(0, true) !== 0x3149504b) throw Error('Invalid KPI1');
+  const x0 = data.getInt32(4, true), z0 = data.getInt32(8, true);
+  const nx = data.getUint16(12, true), nz = data.getUint16(14, true), n = nx * nz;
+  const h = new Int16Array(buf, 16, n), lc = new Uint8Array(buf, 16 + 2*n, n);
+  const owned = new Uint8Array(buf, 16 + 3*n, n*4);
+  const province = new Uint8Array(buf, 16 + 7*n, n*64);
+  const at = (x, z, values, mult) => {
+    const i = floor((x-x0)*mult/2000), j = floor((z-z0)*mult/2000);
+    return i < 0 || j < 0 || i >= nx*mult || j >= nz*mult ? 0 : values[j*nx*mult + i];
+  };
+  const terrainAt = (tx, tz) => !!at(tx*T, tz*T, owned, 2);
+  const codeAt = (x, z) => at(x, z, province, 8);
+  function merge(ov) {
+    const { cell } = ov, di = (ov.x0-x0)/cell, dj = (ov.z0-z0)/cell;
+    const dx = di + ov.nx, dz = dj + ov.nz, heights = new Float32Array(dx*dz);
+    const cover = new Uint8Array(dx*dz).fill(3);
+    for (let j = 0; j < ov.nz; j++) {
+      const q = (j+dj)*dx + di;
+      heights.set(ov.heights.subarray(j*ov.nx, (j+1)*ov.nx), q);
+      cover.set(ov.cover.subarray(j*ov.nx, (j+1)*ov.nx), q);
+    }
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+      const x = x0+i*cell, z = z0+j*cell, q = j*dx+i, k = j*nx+i;
+      if (codeAt(x, z) || (cover[q] === 3 && terrainAt(x/T, z/T))) {
+        heights[q] = h[k] * .1;
+        cover[q] = lc[k];
+      }
+    }
+    return { ...ov, x0, z0, nx: dx, nz: dz, heights, cover };
+  }
+  return { codeAt, terrainAt, merge };
+}
+
+function field(buf) {
+  const dv = new DataView(buf);
+  if (dv.getUint32(0, true) !== 0x3154504b) throw Error('Invalid KPT1');
+  const cell = dv.getUint16(4, true), res = dv.getUint16(6, true), n = M/cell+1;
+  const u8 = new Uint8Array(buf, 8), values = new Int16Array(n*n);
+  for (let j = 0, k = 0; j < n; j++) {
+    let delta = 0;
+    for (let i = 0; i < n; i++, k++) {
+      delta += (u8[k] | u8[k+n*n] << 8) << 16 >> 16;
+      values[k] = delta + (j ? values[k-n] : 0);
+    }
+  }
+  return { cell, res, n, values, cover: u8.subarray(2*n*n) };
+}
+
+// Same 10 m world grid in every halo. Inland water is a separate reflective surface.
+// Ocean cells use the game's sea plane. Never lift a wet bank above adjacent dry land.
+function inland(x0, z0, n, h, cover, wet) {
+  let lo = Infinity, hi = -Infinity;
+  const pos = [], idx = [], refs = new Int32Array(h.length);
+  function vertex(k) {
+    if (refs[k]) return refs[k]-1;
+    let y = wet[k];
+    if (!y) {
+      let v = 0;
+      for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) v = Math.max(v, wet[k+j*n+i]);
+      y = Math.min(h[k]-.12, v);
+    }
+    lo = Math.min(lo, y);
+    hi = Math.max(hi, y);
+    refs[k] = pos.length/3+1;
+    pos.push(x0 + k%n*10, y, z0 + floor(k/n)*10);
+    return refs[k]-1;
+  }
+  for (let j = 2; j < n-3; j++) for (let i = 2; i < n-3; i++) {
+    const q = j*n+i;
+    if (!(wet[q] || wet[q+1] || wet[q+n] || wet[q+n+1])) continue;
+    const a = vertex(q), b = vertex(q+1), c = vertex(q+n), d = vertex(q+n+1);
+    idx.push(a, c, b, b, c, d);
+  }
+  if (!idx.length) return null;
+  return { pos: new Float32Array(pos), idx: new Uint32Array(idx),
+    bs: [x0+520, (lo+hi)/2, z0+520, Math.hypot(500, 500, (hi-lo)/2)] };
+}
+
+function terrainReader(tile, bank) {
+  return async function terrain(tx, tz) {
+    const x0 = tx*T-20, z0 = tz*T-20, n = 105;
+    const quay = tx>=-109 && tx<=-108 && tz>=-162 && tz<=-161;
+    const gx = floor(x0/M), gz = floor(z0/M);
+    const sx = floor((x0+1040)/M)-gx, sz = floor((z0+1040)/M)-gz;
+    const tiles = [];
+    for (let j = 0; j <= sz; j++) for (let i = 0; i <= sx; i++) tiles.push(tile(keyOf(gx+i, gz+j)));
+    const grid = await Promise.all(tiles);
+    const heights = new Float32Array(n*n), cover = new Uint8Array(n*n).fill(3), wet = new Float32Array(n*n);
+    let anyWet = false;
+    for (let j = 0, q = 0; j < n; j++) for (let i = 0; i < n; i++, q++) {
+      const x = x0+i*10, z = z0+j*10, a = floor(x/M), b = floor(z/M);
+      const f = grid[(b-gz)*(sx+1)+(a-gx)];
+      if (!f) continue;
+      const u = x-a*M, v = z-b*M, w = f.n, s = f.res, y = f.values;
+      const fx = u/f.cell, fz = v/f.cell, ix = floor(fx), iz = floor(fz), k = iz*w+ix;
+      const dx = fx-ix, dz = fz-iz;
+      const value = ((y[k]*(1-dx)+y[k+1]*dx)*(1-dz) + (y[k+w]*(1-dx)+y[k+w+1]*dx)*dz)*.5;
+      const c = cover[q] = f.cover[Math.round(v/s)*(M/s+1)+Math.round(u/s)];
+      if (c !== 3) {
+        heights[q] = Math.max(1, value);
+      } else if (value > .3) {
+        // Use the low bank sample to avoid the DSM sloping onto a quay.
+        const level = Math.min(y[k], y[k+1], y[k+w], y[k+w+1]) * .5;
+        if (level > .3) {
+          wet[q] = level;
+          heights[q] = level - 1.1;
+          anyWet = true;
+        }
+      }
+    }
+    if (quay) for (let j=0,k=0;j<n;j++) for(let i=0;i<n;i++,k++)
+      bank.grade(x0+10*i,z0+10*j,heights,cover,wet,k);
+    return { heights, cover, lake: anyWet || quay ? inland(x0, z0, n, heights, cover, wet) : null };
+  };
+}
+
+export async function loadNorth({ toXZ, scene, loadScenery, land, ...overview }) {
+  // These files ship in the site build, including when the older KR chunks have an R2 origin.
+  const get = async name => {
+    const response = await fetch('north/' + name + '.bin');
+    if (!response.ok) throw Error('North tile ' + response.status);
+    return response;
+  };
+  const file = async name => {
+    const r = await get(name);
+    return inflate(r.body || new Blob([await r.arrayBuffer()]).stream());
+  };
+  const [meta, surf] = await Promise.all([file('atlas').then(b => JSON.parse(td.decode(b))), file('surface').then(surface)]);
+  const kinds = ['t', 'r', 'rw', 'm'], cells = new Map();
+  for (const row of meta.pages) {
+    for (let i = 1, offset = 0; i < row.length; i += 4) {
+      const key = kinds[row[i]]+'_'+keyOf(row[i+1], row[i+2]);
+      cells.set(key, [row[0], offset, row[i+3]]);
+      offset = row[i+3];
+    }
+  }
+  const page = cache(async name => (await get('p_'+name)).blob(), 12);
+  const fetchTile = async (kind, key) => {
+    const ref = cells.get(kind+'_'+key);
+    if (!ref) return null;
+    const [name, a, b] = ref;
+    return inflate((await page(name)).slice(a, b).stream());
+  };
+  const terrainField = cache(async k => {
+    const buf = await fetchTile('t', k);
+    return buf && field(buf);
+  }, 8);
+  const relief = scene && overview.horizon && land.createRelief({ scene, field: terrainField, surf, water, ...overview });
+  const vectors = cache(async k => {
+    const buf = await fetchTile(k[0], k.slice(2));
+    if (!buf) return null;
+    const dv = new DataView(buf);
+    if (dv.getUint32(0, true) !== (k[0] === 'm' ? 0x42524b53 : 0x52524b53)) throw Error('Invalid SKR');
+    return { dv, u8: new Uint8Array(buf) };
+  }, 16);
+  const at = (lat, lon) => {
+    const [x, z] = toXZ(lat, lon);
+    return { x, z, lat, lon, countryCode: 'KP' };
+  };
+  const regions = meta.cities.map(([sigungu, en, a, o]) => ({ ...at(a, o), sido: '북한', sigungu, en }));
+  const sites = meta.sites.map(p => ({ ...p, ...at(p.lat, p.lon) }));
+  const bank = land.embankment(sites.find(p=>p.key==='square'));
+  const pier = land.shoreDeck(sites);
+  const crossing = sites.find(p=>p.key==='friendship');
+  const truss = crossing && { x:crossing.x, z:crossing.z, y:crossing.y,
+    c:Math.cos(crossing.angle*Math.PI/180), s:Math.sin(crossing.angle*Math.PI/180) };
+  const places = meta.places.map(([name, en, a, o, kind]) => ({ ...at(a, o), name, en, kind, sub: '북한' }))
+    .concat(sites.map(p => ({ ...p, sub: '북한 '+(p.city || '평양시'), kind: 'l' })));
+  const detect = (x, z) => {
+    const code = surf.codeAt(x, z);
+    if (!code) return null;
+    let sigungu = meta.provinces[code] || '', bd = 12000, nearPlace = null, nearDistM = 18000;
+    for (const r of regions) {
+      const d = Math.hypot(x-r.x, z-r.z);
+      if (d < bd && surf.codeAt(r.x, r.z) === code) { bd = d; sigungu = r.sigungu; }
+    }
+    for (const p of places) {
+      const d = Math.hypot(x-p.x, z-p.z);
+      if (d < nearDistM) { nearDistM = d; nearPlace = p; }
+    }
+    return { sido: '북한', sigungu, countryCode: 'KP', label: ('북한 '+sigungu).trim(), nearPlace, nearDistM };
+  };
+  // Street-level arrivals use a clear approach on a mapped road. Flight and raw coordinate links
+  // keep the requested point. The original mapped position is also used for the map and distance.
+  const approaches = {
+    square: [39.019318,125.754338,283,-.075], study: [39.019637,125.752639,283,-.145],
+    ryugyong: [39.033702,125.733382,323.5,-.395], juche: [39.017841,125.76213,100,-.44],
+    arch: [39.043811,125.75323,357.3,-.25], rungrado: [39.048222,125.772541,56.5,-.12],
+    station: [39.00547,125.73776,242.9,-.14], koryo: [39.009369,125.738473,243.8,-.29],
+    yanggakdo: [38.998161,125.748871,64.9,-.32], theatre: [39.008336,125.751807,285.7,-.13],
+    taedong: [39.023171,125.756718,177.5,-.1], tv: [39.04802,125.757786,20.9,-.34],
+    science: [38.990493,125.711823,170.6,-.16], atom: [38.991305,125.71023,149.3,-.22],
+    unha: [38.992369,125.72903,36.6,-.4], island:[38.989802,125.743178,9,-.08],
+    ryomyong: [39.059094,125.761317,313,-.33], park: [39.043849,125.755136,91.1,-.1],
+    river: [39.019016,125.7561927,103,-.105],
+    namdae: [37.9715493,126.5565915,352,-.118],
+    friendship: [40.1117987,124.397072,313.5,-.06],
+    walkway: [39.1754139,127.4294073,73,-.04],
+    wonsan: [39.1722413,127.4344845,37.6,-.045],
+  };
+  function view(name, x, z) {
+    const p = sites.find(s => s.name === name && Math.hypot(x-s.x, z-s.z) < 12);
+    if (!p && !surf.codeAt(x, z)) return;
+    if (name === '백두산') return [x, z, .89, .24];
+    const k = /^(평양|평양시|북한 평양시)$/.test(name) ? 'square'
+      : /^(개성|개성시)$/.test(name) ? 'namdae'
+      : /^(원산|원산시)$/.test(name) ? 'walkway'
+      : /^(신의주|신의주시)$/.test(name) ? 'friendship'
+      : name === '대동강' || p?.key === 'ship' ? 'river'
+      : name === '려명거리' || p?.key.startsWith('ryomyong') ? 'ryomyong'
+      : name === '미래과학자거리' ? 'unha' : p?.key;
+    if (!approaches[k]) return;
+    const [lat,lon,heading,pitch] = approaches[k];
+    return [...toXZ(lat,lon), -heading*Math.PI/180, pitch];
+  }
+  const districts = new Map();
+  for (const p of sites) {
+    const name = p.city || '평양';
+    if (!districts.has(name)) districts.set(name, { name, sites: [] });
+    districts.get(name).sites.push(p);
+  }
+  let river;
+  const modelData = cache(file, 2);
+  // Winter Sentinel-2 observations show the main Taedong channel remaining
+  // open even with snow on the banks. Keep weather, time and wave inputs live.
+  function water(tx, tz, mat) {
+    const dx = (tx+.5)*T-regions[0].x, dz = (tz+.5)*T-regions[0].z;
+    if (Math.abs(dx)>12000 || Math.abs(dz)>15000) return;
+    if (!river) {
+      river = mat.clone();
+      const ice = { get value() {
+        const month = new Date(Date.now()+9*3600000).getUTCMonth();
+        return mat.uniforms.uIce.value * (month === 0 ? .43 : month === 1 ? .32 : .15);
+      } };
+      river.uniforms = { ...mat.uniforms, uIce: ice };
+    }
+    return river;
+  }
+  function primeCity(x, z, collider) {
+    if (!scene) return;
+    for (const d of districts.values()) {
+      const capital = d.name === '평양', center = d.sites[0];
+      if ((center.x-x)**2+(center.z-z)**2 > (capital ? 15000 : 6500)**2) continue;
+      return d.task ||= Promise.all([loadScenery(), capital && file('skyline'), modelData(capital ? 'models' : 'cities')])
+        .then(([m, buf, models]) => d.city = m.createPyongyang({
+          scene, name:d.name, sites:d.sites, collider, models, blocks:buf && JSON.parse(td.decode(buf)),
+        })).catch(e => { d.task = null; console.warn(e); });
+    }
+  }
+  return {
+    ...surf, regions, places, sites, routes: meta.roads, relief, detect, view, water,
+    prime(x,z,collider) {
+      return Promise.all([relief?.update(x,z),primeCity(x,z,collider)]);
+    },
+    skipProps(name, tx, tz) { return localProps.has(name) && this.owns(tx, tz); },
+    // A single deck datum for both the mapped road and the railway truss.
+    crossing(tx,tz) {
+      if (truss && Math.abs((tx+.5)*C-truss.x)<700 && Math.abs((tz+.5)*C-truss.z)<640) return truss;
+    },
+    walls(tx, tz) { return this.owns(tx, tz) ? walls : undefined; },
+    has: (x, z) => !!surf.codeAt(x, z),
+    owns: (tx, tz) => tz < -260 ? surf.terrainAt(tx >> 1, tz >> 1)
+      : !!(surf.codeAt(tx*C, tz*C) || surf.codeAt(tx*C+250, tz*C) ||
+           surf.codeAt(tx*C, tz*C+250) || surf.codeAt(tx*C+250, tz*C+250)),
+    macro: (kind, tx, tz) => vectors(kind+'_'+keyOf(tx >> 5, tz >> 5)),
+    terrain: terrainReader(terrainField, bank),
+    deck(x,z) { return bank.deck(x,z) ?? pier(x,z); },
+    railTiles: meta.tiles.rw,
+    rail: async key => JSON.parse(td.decode(await fetchTile('rw', key))),
+    update(pos, loaded, collider) {
+      relief?.update(pos.x,pos.z);
+      primeCity(pos.x,pos.z,collider);
+      for (const d of districts.values()) d.city?.update(pos, loaded);
+    },
+  };
+}

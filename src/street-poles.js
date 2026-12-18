@@ -13,7 +13,8 @@
 // Copy-First: 차단 판정(isBlocked)은 src/props/streetlights.js 구조를 따른다.
 // 청크별 캐시,3×3 무효화,충돌체 색인,프레임당 1청크,InstancedMesh 관리는 공용 src/street-props.js, 여기엔 배치,지오메트리,전선만
 import * as THREE from './three-ns.js';
-import { SEOUL_HERO_LANDMARKS, heroLandmarkExclusion, inHeroLandmarkExclusion, TIME_MACHINE_RECONSTRUCTIONS } from './districts.js';
+import { SEOUL_HERO_LANDMARKS, heroLandmarkExclusion, heroExclusionIndex, TIME_MACHINE_RECONSTRUCTIONS } from './districts.js';
+import { HAN_RIVER_SPINE } from './hanriver.js';
 import { createStreetProps, pip, hash, CELL, segD, run, mergeParts, gridSteps, warm, Mmax, Mmin, Mabs, Mhypot, Matan2, Mfloor } from './street-props.js';
 
 // 상수는 지역 const(최소화 때 숫자로 접힘), 객체는 도구,검사용 export(번들에서 안 쓰이면 제거됨)
@@ -129,11 +130,21 @@ function* addWires(poles, bAt) {
 export function createStreetPoles(o) { // o를 공용부에 그대로(...o), 새로 넘어가는 키는 heightAt뿐이고 이 compute는 ctx H를 안 씀
   const { scene, manifest, heightAt, coverAt } = o;
   // 공원,잔디,모래밭 한가운데 길(한강공원 산책로 등)엔 전봇대가 없다: 사방 10,20m 8곳 중 6곳 이상이 숲(1),잔디(2),모래(8),갯벌(9),습지(10)이고 잔디가 한 곳이라도 있으면 생략(숲만인 산동네 골목은 그대로)
-  const park = (x, z) => { if (!coverAt) return false; let n = 0, g = 0; for (const [a, b] of [[10, 0], [-10, 0], [0, 10], [0, -10], [20, 0], [-20, 0], [0, 20], [0, -20]]) { const c = coverAt(x + a, z + b); if (c === 2) g++; if (c === 1 || c === 2 || c > 7 && c < 11) n++; } return n > 5 && g > 0; };
+  //   땅 색은 길 폭 + 6m 안을 도시(0)로 칠해 두어 공원 길 바로 옆은 잔디로 안 잡힌다: 잔디 3곳 이상이거나, 잔디가 있고 60,120m 안에 물(3)이 있으면(강,하천 둔치 공원) 생략
+  const park = (x, z) => { if (!coverAt) return false; let n = 0, g = 0, w = 0; for (const [a, b] of [[10, 0], [-10, 0], [0, 10], [0, -10], [20, 0], [-20, 0], [0, 20], [0, -20]]) { const c = coverAt(x + a, z + b); if (c === 2) g++; if (c === 1 || c === 2 || c > 7 && c < 11) n++; if (coverAt(x + a * 6, z + b * 6) === 3) w++; } return g > 2 || g > 0 && (n > 5 || w > 0); };
   const maxCount = 1500;
   const { lat, lon, kx, kz } = manifest.origin;
   const toX = v => (v - lon) * kx, toZ = v => (lat - v) * kz;
-  const landmarks = SEOUL_HERO_LANDMARKS.map(l => heroLandmarkExclusion(l, toX, toZ));
+  // 한강 둔치 공원(강 폭/2 + 150 m 띠 안, 땅 13 m 아래: 둔치 5 ~ 18 m, 둑 너머 시가지 14 ~ 25 m)엔 가공 전선이 없다(가로등,공원등만)
+  //   여의도 섬은 계획 시가지라 배전선이 모두 땅속이다(위도 37.5175 ~ 37.5325, 경도 126.913 ~ 126.947 상자, 추정 경계)
+  let HS = null;
+  const han = (x, z) => {
+    if (x > toX(126.913) && x < toX(126.947) && z > toZ(37.5325) && z < toZ(37.5175)) return true;
+    if (HS?.s !== HAN_RIVER_SPINE) HS = { s: HAN_RIVER_SPINE, p: HAN_RIVER_SPINE.map(([a, b, w]) => [toX(b), toZ(a), w / 2 + 150]) };
+    for (let i = 1, P = HS.p; i < P.length; i++) if (segD(x, z, P[i - 1][0], P[i - 1][1], P[i][0], P[i][1]) < Mmax(P[i - 1][2], P[i][2])) return heightAt(x, z) < 13;
+    return false;
+  };
+  const inLm = heroExclusionIndex(SEOUL_HERO_LANDMARKS.map(l => heroLandmarkExclusion(l, toX, toZ)));
   const campuses = (manifest.zones || []).map(z => z.poly).filter(p => p?.length >= 6);
   const gates = TIME_MACHINE_RECONSTRUCTIONS.map(g => ({ x: toX(g.lon), z: toZ(g.lat) }));
   // 전선: LineSegments 1개(기본 LineBasicMaterial, DC +1), 정점 버퍼는 최대치로 한 번 할당 후 drawRange로 개수 조절
@@ -151,8 +162,10 @@ export function createStreetPoles(o) { // o를 공용부에 그대로(...o), 새
     ...o, geometry: buildPoleGeometry(), morph: 'tr', alias: 'poles', maxCount, radius: [320, 200], move: 90,
     *compute({ own, roads, bAt, ter }) {
       // 충돌체(0.4m 여유로 안,가장자리, streamer collider.push와 같은 반경),지형,랜드마크,캠퍼스,궁궐 정문
-      const isBlocked = (x, z) => !ter(x, z) || park(x, z) ||
-        landmarks.some(l => inHeroLandmarkExclusion(l, x, z, 0.4)) ||
+      // Utility lines stop outside the central square and river promenade.
+      const isBlocked = (x, z) => !ter(x, z) || park(x, z) || han(x, z) ||
+        (Mabs(x + 108084) < 294 && Mabs(z + 161209) < 166) ||
+        inLm(x, z, 0.4) ||
         campuses.some(p => pip(x, z, p)) ||
         gates.some(q => Mabs(x - q.x) < 14 && Mabs(z - q.z) < 6) ||
         bAt(x, z).some(b => x > b.x0 - 0.4 && x < b.x1 + 0.4 && z > b.z0 - 0.4 && z < b.z1 + 0.4 && (pip(x, z, b.pts) || edge(x, z, b.pts)));

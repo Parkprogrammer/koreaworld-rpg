@@ -53,6 +53,10 @@ export function createStreetTraffic() {
       // 굽은 길은 곡선 속도(e.vc, traffic-ext/regional.js curveKmh)까지
       let v = min(e.vl || FREE[c], e.vc || 1e9) + min(1.5, (ag._b - 13) * 0.5);
       // 지방 고속도로(법정 100)에서 대형 화물, 특수, 건설기계는 80 km/h (도로교통법 시행규칙 제19조 1항 3호)
+      // 다음 길이 더 느리면(제한속도, 곡선) 길이 바뀌는 순간 브레이크를 밟지 않고 1.5 m/s²로 미리 줄인다(추정).
+      // 예전에는 간선이 바뀌는 프레임에 목표 속도가 한 번에 내려가 10 m/s² 넘게 급제동했다(traffic-natural brake).
+      const nx = ag.nx;
+      if (nx && nx !== e) { const vn = min(nx.vl || FREE[Math.min(4, Math.max(0, nx.c | 0))], nx.vc || 1e9) + min(1.5, (ag._b - 13) * 0.5); if (vn < v) v = min(v, Math.sqrt(vn * vn + 3 * max(0, e.L - m[0]))); }
       if (e.kr && !e.c && HEAVY.has(ag.kind)) v = min(v, HEAVY_V);
       if (ag._ps) { ag.maxSpeed = max(1.2, min(v, Math.sqrt(3 * max(0, ag._ps - m[0])))); continue; }
       if (ag.isBus) v = min(v, 16);
@@ -70,6 +74,7 @@ export function createStreetTraffic() {
   // 경찰 단속: 순찰 중인 경찰차가 가끔 같은 길 앞차를 길가에 세우고 뒤에 붙어 서서 경광등과 비상등을 켠다(30~40초). 빈도는 추정.
   const pulls = new Set();
   let pullT = 0;
+  // 고속도로(c0)에는 갓길이 없어 차로 한가운데 세우게 되므로 단속하지 않는다 (갓길 정차는 단순화로 뺌)
   function stops(tr, dt) {
     for (const q of pulls) {
       const { pc, car, e, n1, n2 } = q, done = () => { pulls.delete(q); pc._ps = car._ps = 0; pc.hl = car.hl = null; };
@@ -86,7 +91,7 @@ export function createStreetTraffic() {
     const P = G().st?.pos;
     if (!P || pulls.size || tr.wanted?.level > 0 || tr.wanted > 0) return;
     for (const pc of tr.agents) {
-      if (!pc.police || !pc.active || !pc.edge || pc.pursuit || pc.sr || pc.edge.ys || pc.motion[2] > 0 || hash(pc.slot, floor(clock)) > 0.04) continue;
+      if (!pc.police || !pc.active || !pc.edge || !pc.edge.c || pc.pursuit || pc.sr || pc.edge.ys || pc.motion[2] > 0 || hash(pc.slot, floor(clock)) > 0.04) continue;
       const e = pc.edge, pm = pc.motion;
       if ((pm[4] - P.x) ** 2 + (pm[6] - P.z) ** 2 > 160000 || e.L - pm[0] < 90) continue;
       const car = tr.agents.find(a => a !== pc && a.active && a.edge === e && !a.isBus && !a.emg && !a.police && !a.hl && !a._ps && a !== tr.riding?.agent && a.motion[2] <= 0 && a.motion[0] - pm[0] > 8 && a.motion[0] - pm[0] < 40);

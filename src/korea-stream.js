@@ -499,7 +499,7 @@ export const nodeRoads = async roads => {
   // triangles (patchy junction surface, Seomyeon 35.15767,129.05908, gpu-a 1211-d)
   return keep.concat(A.map((a, i) => ({ ...O[i], pts: dropTiny(a, 2) })).filter(r => r.pts.length >= 4));
 };
-export function createKoreaStreamer({ scene, manifest, assetUrl, seoulOv, seoulTilesByNum, terrainDetailInstaller }) {
+export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seoulTilesByNum, terrainDetailInstaller }) {
   const O = manifest.origin, KB = KOREA_WORLD_BOUNDS;
   const toXZ = (la, lo) => [(lo - O.lon) * O.kx, -(la - O.lat) * O.kz], toLL = (x, z) => [O.lat - z / O.kz, O.lon + x / O.kx];
   let kov = null, atlas = null, horizon = null, mvtTpl = null, tplP = null, gHex = 0, sCtx = null;
@@ -543,7 +543,7 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, seoulOv, seoulT
         }
       }),
     });
-    return { ...r, qW, qH, sq, mT: new Set(), qC: new Uint8Array(qW * qH) };
+    return { ...r, qW, qH, sq, source: ov, mT: new Set(), qC: new Uint8Array(qW * qH) };
   }
 
   function setTileMasked(tx, tz, masked) {
@@ -554,15 +554,26 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, seoulOv, seoulT
     if (qi < 0 || qi >= h.qW || qj < 0 || qj >= h.qH) return;
     const q = qj * h.qW + qi; if (h.sq[q]) return;
     const prev = h.qC[q], next = h.qC[q] = Mx(0, prev + (masked ? 1 : -1));
-    if ((prev >= 4) === (next >= 4)) return;
+    if (north?.relief?.mask(tx, tz, masked, q) || (prev >= 4) === (next >= 4)) return;
     ovSeg(h, q * 6, 6, next >= 4);
     h.iA.needsUpdate = true;
   }
 
+  let north;
+  const northURL = globalThis.process?.versions?.node
+    ? import.meta.url.replace(/\/src\/.*$/, '/public/app-ext/north-world.js')
+    : new URL('app-ext/north-world.js', document.baseURI).href;
+  // Keep public feature modules independent. The city renderer is requested
+  // only on approach, with the same base URL as the map in Node and browsers.
+  const northPart = name => import(/* @vite-ignore */ new URL(name, northURL).href);
   const readyP = Promise.all([
     fetch(assetUrl(KOREA_OVERVIEW_URL)).then(r => (r.ok ? r.arrayBuffer() : null)).catch(() => null),
     fetch(assetUrl(KOREA_ATLAS_URL)).then(r => (r.ok ? r.json() : null)).catch(() => null),
-  ]).then(([ovBuf, at]) => {
+    Promise.all([import(/* @vite-ignore */ northURL), northPart('north-land.js')])
+      .then(([m, land]) => m.loadNorth({ toXZ, scene, land, lakeMat, loadScenery: () => northPart('pyongyang.js'),
+        horizon: () => horizon, hook: terrainDetailInstaller, build: buildOvMesh, segment: ovSeg })).catch(() => null),
+  ]).then(([ovBuf, at, kp]) => {
+    north = kp;
     if (at) {
       atlas = at; const C = at.cfg;
       if (C) {
@@ -576,7 +587,11 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, seoulOv, seoulT
       const st = at.sgTiles || []; for (let i = 0; i < st.length; i += 2) sgSet.add(`${st[i]}_${st[i + 1]}`);
       const rt = at.rTiles || []; for (let i = 0; i < rt.length; i += 2) rSet.add(`${rt[i]}_${rt[i + 1]}`);
     }
-    if (ovBuf) horizon = buildHorizon(kov = decodeTerrainOverview(ovBuf));
+    if (ovBuf) {
+      kov = decodeTerrainOverview(ovBuf);
+      if (north) kov = north.merge(kov);
+      horizon = buildHorizon(kov);
+    }
     return { kov, atlas };
   });
 
@@ -586,7 +601,7 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, seoulOv, seoulT
   const hasLandChunk = (tx, tz) => {
     const cx = tx * CHUNK_SIZE + 250, cz = tz * CHUNK_SIZE + 250;
     if (cx < KB.x0 || cx > KB.x1 || cz < KB.z0 || cz > KB.z1) return false;
-    if (!kov) return true;
+    if (!kov || north?.owns(tx, tz)) return true;
     const ci = Mr((cx - kov.x0) / kov.cell), cj = Mr((cz - kov.z0) / kov.cell);
     for (let dj = -2; dj <= 2; dj++) for (let di = -2; di <= 2; di++) {
       const i = ci + di, j = cj + dj; if (i >= 0 && j >= 0 && i < kov.nx && j < kov.nz && kov.cover[j * kov.nx + i] !== 3) return true;
@@ -640,7 +655,7 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, seoulOv, seoulT
   const pedR = r => (pedF ||= pedWay(O))(r);
   const readRoadSlot = async (tx, tz) => {
     await readyP;
-    const m = await getRoadMacro(tx >> 5, tz >> 5); if (!m) return null;
+    const m = north?.owns(tx, tz) ? await north.macro('r', tx, tz) : await getRoadMacro(tx >> 5, tz >> 5); if (!m) return null;
     const { u8, dv } = m, sl = ((tz & 31) << 5) | (tx & 31), o0 = dv.getUint32(4 + sl * 4, true), o1 = dv.getUint32(8 + sl * 4, true);
     if (o1 <= o0 + 2) return null;
     let o = o0; const ox = tx * CHUNK_SIZE + 250, oz = tz * CHUNK_SIZE + 250, nr = dv.getUint16(o, true), out = new Array(nr); o += 2;
@@ -653,7 +668,7 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, seoulOv, seoulT
   };
   const readSlot = async (tx, tz) => {
     await readyP;
-    const m = await getMacro(tx >> 5, tz >> 5); if (!m) return null;
+    const m = north?.owns(tx, tz) ? await north.macro('m', tx, tz) : await getMacro(tx >> 5, tz >> 5); if (!m) return null;
     const { u8, dv } = m, sl = ((tz & 31) << 5) | (tx & 31), o0 = dv.getUint32(4 + sl * 4, true), o1 = dv.getUint32(8 + sl * 4, true);
     if (o1 <= o0 + 2) return null;
     let o = o0; const cx0 = tx * CHUNK_SIZE, cz0 = tz * CHUNK_SIZE, dc = (q, b) => Mr((b - 250 + q / 64) * 10) * .1;
@@ -675,7 +690,7 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, seoulOv, seoulT
         }
         cx /= nv; cz /= nv;
       }
-      blds[k] = { h, k: kd, flags, pts, cx, cz, x0, z0, x1, z1, a: (x1 - x0) * (z1 - z0) };
+      blds[k] = { h, k: kd, hEst: hd >> 12 & 1, flags, pts, cx, cz, x0, z0, x1, z1, a: (x1 - x0) * (z1 - z0) };
     }
     const ns = o < o1 ? u8[o++] : 0, signs = [];
     for (let k = 0; k < ns && o + 6 <= o1; k++) {
@@ -805,6 +820,11 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, seoulOv, seoulT
   async function buildTerrain(tx, tz, sig, fast = false) {
     await readyP;
     const n = 105, cell = 10, halo = 2, x0 = tx * TERRAIN_TILE_SIZE - 20, z0 = tz * TERRAIN_TILE_SIZE - 20, x1 = x0 + 1040, z1 = z0 + 1040, zm = fast ? 12 : 14;
+    if (north?.terrainAt(tx, tz)) {
+      const { heights, cover, lake } = await north.terrain(tx, tz);
+      lruS(lakeC, `${tx},${tz}`, lake, 128);
+      return encodeTerrainTile({ tx, tz, cell, n, halo, heights, cover });
+    }
     const land = !fast && hasLandChunk(tx * 2, tz * 2);
     // WorldCover sea fallback (no map tiles: offline, blocked, or a fast tile, which never reads them) and its no-DEM shore easing run on
     // fast tiles too: without them a fast tile drew a lagoon or harbour as paved land 1.7 m up while the full tile drew sea at 0, a grey
@@ -1247,6 +1267,10 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, seoulOv, seoulT
   const buildChunk = (tx, tz, sig) => cached(chC, chI, `${tx},${tz}`, async () => {
     await readyP;
     const cx0 = tx * CHUNK_SIZE, cz0 = tz * CHUNK_SIZE, cx1 = cx0 + CHUNK_SIZE, cz1 = cz0 + CHUNK_SIZE;
+    if (north?.owns(tx, tz)) {
+      const [slot, roads] = await Promise.all([readSlot(tx, tz), readRoadSlot(tx, tz)]);
+      return lruS(chC, `${tx},${tz}`, { raw: encodeChunk(tx, tz, slot?.blds || [], await nodeRoads(roads || [])), signs: [] }, 96);
+    }
     const [mvts, sk, rSlot] = await Promise.all([mvtBox(cx0 - 25, cz0 - 25, cx1 + 25, cz1 + 25, sig), readSlot(tx, tz), readRoadSlot(tx, tz)]);
     const roads = [], rGrid = new Map(), seenS = new Set(), rgK = (x, z) => x * 100003 + z;
     const regRoadSeg = (ax, az, bx, bz, c, fl) => {
@@ -1411,6 +1435,8 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, seoulOv, seoulT
   }
 
   function detectRegion(lat, lon) {
+    const kp = north?.detect(...toXZ(lat, lon));
+    if (kp) return kp;
     if (!regXZ.length) return null;
     const [x, z] = toXZ(lat, lon); let best = null, bd = 1e9, nearP = null, pd = 18e3;
     for (const r of regXZ) { const d = Mh(x - r.x, z - r.z); if (d < bd) { bd = d; best = r; } }
@@ -1420,9 +1446,9 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, seoulOv, seoulT
   }
 
   return {
-    readyP, get kov() { return kov; }, get atlas() { return atlas; }, get places() { return placeXZ; }, get regions() { return regXZ; },
+    readyP, get north() { return north; }, get kov() { return kov; }, get atlas() { return atlas; }, get places() { return placeXZ; }, get regions() { return regXZ; },
     macroHeightAt, macroCoverAt, inKoreaTile, hasLandChunk, setTileMasked,
-    setGroundFill: hex => { gHex = hex; horizon?.mat?.emissive.setHex(hex); },
+    setGroundFill: hex => { gHex = hex; horizon?.mat?.emissive.setHex(hex); north?.relief?.light(hex); },
     buildTerrain, buildChunk, krSigns, krPublic, patchChunk, detectRegion,
     getLakeData: (tx, tz) => lruG(lakeC, `${tx},${tz}`) || null,
     roadNamesAt, get nameRev() { return nameRev; },

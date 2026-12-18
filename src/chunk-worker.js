@@ -70,7 +70,7 @@ function geo(d) {
   };
   return {
     p, t,
-    v: (x, y, z, nx, ny, nz, col, D = d, s = .06, w = .06) => (p.push(x, y, z), n.push(nx, ny, nz), c.push(...col), u.push(s, w), dt?.push(D), p.length / 3 - 1),
+    v: (x, y, z, nx, ny, nz, col, D = d, s = .06, w = .06) => (p.push(x, y, z), n.push(nx, ny, nz), c.push(col[0], col[1], col[2]), u.push(s, w), dt?.push(D), p.length / 3 - 1),
     q: (a, b, e, f) => (t(a, b, e), t(a, e, f)),
     k: tr => {
       if (!i.length) return null;
@@ -114,13 +114,14 @@ function inPoly(x, z, P, m = 0) {
 }
 
 function grid25() {
-  const m = {}, f = x => fl(x / 25), S = KC[1];
+  // Map: 음수나 큰 정수 키는 객체에서 문자열 속성이 되어 느리다.
+  const m = new Map(), f = x => fl(x / 25), S = KC[1];
   return [
     (ax, az, bx, bz, o, p = 0) => {
       for (let i = f(min(ax, bx) - p); i <= f(max(ax, bx) + p); i++)
-        for (let j = f(min(az, bz) - p); j <= f(max(az, bz) + p); j++) (m[i * S + j] ||= []).push(o);
+        for (let j = f(min(az, bz) - p), k, a; j <= f(max(az, bz) + p); j++) (a = m.get(k = i * S + j)) ? a.push(o) : m.set(k, [o]);
     },
-    (x, z) => m[f(x) * S + f(z)] || [],
+    (x, z) => m.get(f(x) * S + f(z)) || [],
   ];
 }
 
@@ -156,7 +157,7 @@ function segN(P, i) {
 }
 const rect4 = (x, z, a, b, ux, uz) => PROFILE[9].flatMap(([s, t]) => [x + s * a * ux - t * b * uz, z + s * a * uz + t * b * ux]);
 
-function buildChunkMesh({buffer:buf, lod, arch:skip, nbBufs, xw, hd}) {
+function buildChunkMesh({buffer:buf, lod, arch:skip, nbBufs, xw, hd, walls, crossing}) {
   const isNear = lod == 'near', ch = decodeChunk(buf), noWallDetail = 1e4;
   const wallB = geo(noWallDetail), glassB = geo(), shopB = geo(), detB = geo(noWallDetail), roadB = geo(0);
   const dbox = (...a) => box(detB, ...a), yAt = (Y, i, x, z) => Y[i] ?? ht(x, z) + Y;
@@ -319,7 +320,7 @@ function buildChunkMesh({buffer:buf, lod, arch:skip, nbBufs, xw, hd}) {
     const ov = norm && hitC(I.bldgColors, cx, cz), os = i => ov.slice(i, i + 3);
     const era = ERA ? ERA[bIdx] : 0;
     const glass = ov ? ov[12] == 4 : norm && procGlass(flags, k, eraNoCurtain(era) ? 0 : h, r2); // 높이 0: 절차적 유리 규칙(h ≥ 20, 40)만 끄고 데이터 유리 플래그는 그대로
-    const pal = glass ? TB[0] : norm && eraPalette(TB[18], era, k) || TB[2][k] || TB[2][0];
+    const pal = glass ? TB[0] : norm && eraPalette(TB[18], era, k) || (walls || TB[2])[k] || TB[2][0];
     const roofIdx = unpackRoofIndex(flags), rp = roofIdx && I.roofPalette[roofIdx];
     const roofIsGiwa = palaceGate || (k == 2 && KC[0] >> roofIdx & 1);
     const gA = (a1 - a0) / 2, gB = (w1 - w0) / 2, wm = w0 + gB, gw = roofIsGiwa && !palaceGate && h <= 8 && abs(s) > 6.4 * gA * gB && gA >= gB && gB <= 5 && gB >= 1.5;
@@ -732,7 +733,7 @@ function buildChunkMesh({buffer:buf, lod, arch:skip, nbBufs, xw, hd}) {
       if (!isLow) SM?.g?.(ys,dist,g,maskHan && P);
       // 갈라지기 전 차로 폭이 겹친 곳은 같은 높이 표본을 차량과 충돌 면에 함께 쓴다.
       if (tot) smoothDeck(ys, dist, tot, isLow, PROFILE[17]?.[sk(P[0], 1) + '/' + sk(P[last], 1)]);
-      SM?.h?.(P,ys,r);
+      SM?.h?.(P,ys,r,crossing);
       return [ys, endC, isLow];
     }
   }
@@ -790,6 +791,8 @@ function buildChunkMesh({buffer:buf, lod, arch:skip, nbBufs, xw, hd}) {
         let q = [], qLen = 0, qW = 0;
         const flush = () => {
           if (q.length > 1 && qLen >= 3) {
+            // 교차로 귀퉁이: 곡선 연석과 보도를 깔고 띠 끝을 곡선 시작점까지 줄인다 (public/structs/sidewalk-corners.js)
+            q = SM?.sw?.(q, s, qW, hw, ry, rCol, wi, street, hitsBldg, nbHit) || q;
             const start = roadB.p.length, e = AR[11].map(([a, b]) => [s * (hw + a), b]);
             ribbon(q, qW, ry + .13, TB[6], 1, 0, s * (hw + qW * .5), s);
             extrude(q, ry, s > 0 ? e : e.reverse(), TB[7]);
@@ -840,6 +843,7 @@ function buildChunkMesh({buffer:buf, lod, arch:skip, nbBufs, xw, hd}) {
       const v = roadB.v(vx, ht(vx, vz) + dy, vz, 0, 1, 0, col, 2, u, wv);
       if (iz && ix) { const a = v - nxC - 2; roadB.q(a, a + 1, v, v - 1); }
     }
+    SM?.zx?.(p0x, p0z, dx, dz, hw, dy, dLen); // 곡선 연석 귀퉁이에 닿는 횡단보도는 연석까지 늘린다
   };
   for (let i = 0; i < xw?.length; i += 6) { const [x, z, dx, dz, hw, c] = xw.subarray(i, i + 6); pad(x, z, dx, dz, hw, RY[c] + .022, 3.6, [hw / 30, 0, 0]); }
   if (isNear) {

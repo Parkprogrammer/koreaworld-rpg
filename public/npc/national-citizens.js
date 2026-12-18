@@ -5,6 +5,7 @@ import { sampleKoPersona } from './ko-personas.js';
 import { regionalize } from './regional-citizen.js';
 import { hashString } from './core.js';
 import { isRestDay } from '../lib/kr-holidays.js';
+import { varyDay } from './work-day.js';
 
 export function createDirectory({ areas, origin }, tables, { citizens }, routines, pool) {
   const exits = new Map(pool.c);
@@ -22,12 +23,14 @@ export function createDirectory({ areas, origin }, tables, { citizens }, routine
     const names = new Set();
     return adults.map(base => {
       const uuid = 'national:' + area.key + ':' + base.uuid, seed = hashString(uuid);
-      const planW = routines.plans[base.uuid], planR = routines.plansRest[base.uuid];
+      const planR = routines.plansRest[base.uuid];
       const traits = sampleKoPersona(tables, { sido: area.sido, sex: base.sex, age: base.age,
-        seed, employed: planW.some(row => row[2] === 'work_focus') });
+        seed, employed: routines.plans[base.uuid].some(row => row[2] === 'work_focus') });
       const point = i => xy(area.stops[(seed + i) % area.stops.length]);
       const n = regionalize(base, { sido: area.sido, sigungu: area.district, ...point(0) },
         [], {}, hashString, [], names);
+      // 직업별 출근 시각과 사람마다의 차이 (work-day.js, 생활시간조사 기반 단순화): 이 지역 직업과 id로
+      const planW = varyDay(routines.plans[base.uuid], { uuid, age: base.age, occupation: traits.occupation });
       const { home, work, leisure, shelter } = n.anchors;
       for (const [i, anchor] of [home, work, leisure, shelter].entries()) Object.assign(anchor, point(i));
       // Keep the local cast ID for this area only. Saves keep their original key.

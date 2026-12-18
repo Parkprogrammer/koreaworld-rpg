@@ -40,6 +40,8 @@ body.mb-touch #god-wish .hd{width:28px;height:28px;line-height:28px}
 /* 8차: 낮은 가로 화면에서 펼친 소원은 왼쪽 줄에 자리가 없어 화면 위로 잘렸다. 위치판 아래 가운데에 펼친다 */
 body.mb-touch.mb-land #god-wish:not(.min){left:50%;bottom:auto;top:calc(56px + var(--mb-t,0px));transform:translateX(-50%);max-width:min(300px,38vw);max-height:calc(100vh - 70px);max-height:calc(100dvh - 70px);overflow:auto;touch-action:pan-y;overscroll-behavior:contain}
 body.mb-land #god-wish .sd-grip{pointer-events:auto;touch-action:none}
+/* 9차: 장소 카드에 지금 할 일 한 줄이 늘 붙어 카드가 약 17px 길다. 그만큼 아래에서 펼친다 */
+body.mb-touch.mb-land:has(#hud #hud-me:not([hidden])) #god-wish:not(.min){top:calc(74px + var(--mb-t,0px));max-height:calc(100dvh - 200px - var(--mb-t,0px) - var(--mb-b,0px))}
 @media(min-width:740px){
   /* 왼쪽 조이스틱, 오른쪽 상황 버튼과 아래쪽 탑승 안내 사이에 큰 소원과 작은 소원을 나란히 놓는다. */
   body.mb-touch.mb-land #god-wish:not(.min){
