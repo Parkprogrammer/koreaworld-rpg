@@ -187,6 +187,20 @@ export function yardChains(net, A, budgetMs = Infinity) {
 
 // Weidmann (1993) speed at density rho (people per m2), as a factor of the free speed.
 export const weidmann = rho => rho <= .05 ? 1 : max(.08, 1 - exp(-1.913 * (1 / rho - 1 / 5.4)));
+// Park visitors per metre of park path, by hour. Street density comes from where people live and work, which leaves big parks
+// nearly empty, so park paths get a floor from visit counts instead. Base: the Han river parks log roughly 70 to 80 million
+// visits a year over about 40 km2 (Seoul city counts), about 2 h a visit and some 20 km of path per km2, so about .036 people per
+// metre on an average open hour. Hour shape, weekend lift, season and rain are estimates.
+const PK_H = [.15, .08, .04, .03, .03, .1, .45, .7, .6, .55, .7, .9, 1.1, 1.25, 1.4, 1.55, 1.6, 1.6, 1.55, 1.4, 1.15, .85, .55, .3];
+const PK_M = [.45, .5, .8, 1.25, 1.4, 1.2, 1.15, 1.15, 1.25, 1.4, 1, .55];
+const PK_MEAN = PK_H.reduce((a, b) => a + b, 0) / 24;
+export function parkPerM(h, wkEnd, month, rain) {
+  const i = ((floor(h) % 24) + 24) % 24, f = h - floor(h), sh = PK_H[i] + (PK_H[(i + 1) % 24] - PK_H[i]) * f;
+  // winter evenings empty out early, summer nights stay busy along the river (estimated)
+  const m = PK_M[((month | 0) % 12 + 12) % 12], eve = h >= 19 || h < 5 ? (m < .7 ? .5 : m > 1.1 ? 1.25 : 1) : 1;
+  return .036 * sh / PK_MEAN * (wkEnd ? 1.6 : .75) * m * eve * (rain ? .25 : 1);
+}
+
 export const classWeight = c => AMB.classW[min(7, max(0, c | 0))] || .5;
 export const zoneCap = c => c.zn === 'residential' ? AMB.cap.residential : c.c > 4 ? AMB.cap.alley : c.c <= 1 ? AMB.cap.main : AMB.cap.side;
 

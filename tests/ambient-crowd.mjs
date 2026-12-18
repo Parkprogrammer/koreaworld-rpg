@@ -2,7 +2,7 @@
 // Far street crowd (public/npc/ambient-crowd.js): density target, keep right, walk light, spacing, cost. Synthetic pavement grid.
 // node tests/ambient-crowd.mjs
 import assert from 'node:assert/strict';
-import { createAmbientSim, weidmann, AMB, nightKeep, plazaChains, yardChains } from '../public/npc/ambient-crowd.js';
+import { createAmbientSim, weidmann, AMB, nightKeep, plazaChains, yardChains, parkPerM } from '../public/npc/ambient-crowd.js';
 
 let sd = 12345; const rand = () => ((sd = (sd * 1103515245 + 12345) >>> 0) / 4294967296);
 // A 4 x 4 block grid (120 m blocks), pavement both sides of every street, crossings at every corner.
@@ -224,5 +224,13 @@ assert.ok(AMB.rIn === 0 && AMB.rOut <= 260, 'no hole around the player, reach bo
   let worst = -9, n = 0; for (let f = 0; f < 1500; f++) { m.frame(dt, E9); if (f > 300) for (let i = 0; i < m.N; i++) if (m.ch[i] && m.st[i] === 1) { n++; worst = Math.max(worst, m.lat[i]); } }
   console.log(`[ambient] kerb strip: ${n} walker-frames, nearest to the kerb ${(3 - worst).toFixed(2)} m from it`);
   assert.ok(3 - worst >= 1.15, 'walkers keep out of the kerb strip');
+}
+{ // park visitors: Han river parks average about .036 people per metre of path on an open hour (estimate from visit counts)
+  let sum = 0; for (let h = 0; h < 24; h++) sum += (5 * parkPerM(h, 0, 10, 0) + 2 * parkPerM(h, 1, 10, 0)) / 7; // November: month factor 1
+  const mean = sum / 24;
+  console.log(`[ambient] park paths: mean ${mean.toFixed(3)} per m, Sun 16 h May ${parkPerM(16, 1, 4, 0).toFixed(3)}, Wed 3 h Dec ${parkPerM(3, 0, 11, 0).toFixed(4)}`);
+  assert.ok(mean > .025 && mean < .05, 'park mean near the visit count estimate');
+  assert.ok(parkPerM(16, 1, 4, 0) > 3 * parkPerM(16, 0, 11, 0) && parkPerM(3, 0, 11, 0) < .002, 'busy spring weekends, empty winter nights');
+  assert.ok(parkPerM(16, 1, 4, 1) < parkPerM(16, 1, 4, 0) * .3 && parkPerM(16, 1, 4, 0) < AMB.cap.alley, 'rain thins it; under the path cap');
 }
 console.log('[ambient] ok');
