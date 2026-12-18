@@ -465,7 +465,7 @@ function createSubwaySystem({ scene, origin = SEOUL_ORIGIN, heightAt, sampleTerr
       if (nearSt && nearD < 45 && !mOpen) {
         if (pSt !== nearSt) { pSt = nearSt; prEl.textContent = fmt(META[document.body.classList.contains('mb-touch') ? 'promptT' : 'prompt'], { n: nearSt.labelName, ls: nearSt.lines.map(lineLbl).join(',') }); }
         if (!pShw) { pShw = true; prEl.style.display = 'block'; }
-      } else if (pShw) { pShw = false; prEl.style.display = 'none'; }
+      } else if (pShw) { pShw = false; pSt = null; prEl.style.display = 'none'; prEl.textContent = ''; } // 숨길 때 글도 비운다 (11차 비평: 숨은 안내가 먼 역 이름을 들고 있음)
     }
     if (cutOn && actSt) {
       trT = (trT + dt) % 11;

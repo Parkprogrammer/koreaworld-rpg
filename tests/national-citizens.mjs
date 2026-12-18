@@ -25,7 +25,7 @@ for (const area of d.regions) {
     if (!area.stops) continue;
     assert.equal(n.province,area.sido);
     assert.equal(n.streetId, ['kr',area.sido,area.district,n.base].join(':'));
-    assert.ok(n.hobbies_and_interests && n.plan === routines.plans[n.base]);
+    assert.ok(n.hobbies_and_interests && n.plan === n.planW && n.plan.length); // 출근 시각은 work-day.js 가 직업과 id로 옮긴다
     assert.ok(n.plan.every(row => n.anchors[row[3]]));
     assert.ok(n.persona.includes(area.district));
     districts.add(n.region);
