@@ -491,6 +491,9 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
     };
     function next() {
       if (guideStep >= steps.length - 1) return;
+      // 깃든 몸이면 걷기와 둘러보기 뒤에 바로 끝낸다: 첫 이야기와 오늘의 소원(시작 카드가 약속한 것)은 안내가 닫혀야 시작되고,
+      //   마지막 단계(메뉴 열기)는 매일 목적지라는 다른 목표로 이끌었다 (2차 매력 비평). 메뉴는 화면 위 단추로 늘 보인다
+      if (guideStep === 1 && G()?.npc?.life?.n) return finishGuide();
       guideStep++;
       show();
       coach.classList.add('pass');

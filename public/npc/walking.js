@@ -72,12 +72,13 @@ export function pedestrianFlow(canStep) {
     const oncoming = a.marketWalk && visitor.headingX*fx + visitor.headingZ*fz < -.88;
     let meet = 0, queueAt = 0, queueSide = 1.65;
     let turn = 0, brake = 1, offset = 0, facing = false, stopped = null, tq = null;
+    const ext = a.strl ? .7 : 0; // 유모차를 미는 사람은 유모차 앞에서부터 앞사람과의 거리를 잰다
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
       for (let q = heads[cell(x + i, z + j)]; q; q = q.next) {
-        if (q === me || q.y != null && me.y != null && abs(q.y - me.y) > 1.5) continue;
+        if (q === me || q.own === me || q.y != null && me.y != null && abs(q.y - me.y) > 1.5) continue; // own: 내 유모차, 끌개
         if (q === visitor && (!a.ch?.sky && (!a.marketWalk || a.ch?.c !== 6) || !canStop(a) || a._rd || a._np || a._g ||
             a._escort || a.cmp || shoulder || a.afterMeet?.room || !sameLevel(a,q))) continue;
-        const dx = q.x - me.x, dz = q.z - me.z, ahead = dx * fx + dz * fz;
+        const dx = q.x - me.x - fx * ext, dz = q.z - me.z - fz * ext, ahead = dx * fx + dz * fz;
         if (ahead <= 0 || dx * dx + dz * dz > 16) continue;
         if (oncoming && q !== visitor && !q.vx && !q.vz) {
           const gap = (q.x-visitor.x)*visitor.headingZ - (q.z-visitor.z)*visitor.headingX;

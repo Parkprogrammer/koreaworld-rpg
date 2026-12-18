@@ -81,6 +81,8 @@ const LEISURE = new Set(['park_leisure', 'dog_walk', 'night_fountain', 'social_c
 // 유모차 미는 사람 (추정): 28~42세 중 일과 출퇴근, 운동, 반려견 산책이 아닌 사람의 4%, 낮 9~19시, 비 안 올 때.
 // 서울 0~2세 아이는 약 11만 명(주민등록, 2025)이고 28~42세는 약 220만 명이라 열에 한 명꼴로 어린 아이 부모. 그중 지금 밖에서 유모차를 미는 몫은 게임 추정
 export const pushesStroller = (seed, age, hour, rain, activity) => !rain && hour >= 9 && hour < 19 && age >= 28 && age <= 42 && ((seed >>> 13) % 100) < 4 && !/commute|work|exercise|hike|dog_walk|run/.test(activity || '');
+// 장바구니 끌개 (추정): 60세 이상이 장보러 나왔을 때 여자 30%, 남자 8%, 시장 골목이면 1.5배. 낮 8~19시, 비 안 올 때
+export const pullsTrolley = (seed, age, female, hour, rain, activity, market) => !rain && hour >= 8 && hour < 19 && age >= 60 && (market || activity === 'errand_shop') && ((seed >>> 17) % 100) < (female ? 30 : 8) * (market ? 1.5 : 1);
 // 앉아서 휴대폰 보는 시간 몫 (추정): 젊을수록 길다. 사람마다 150초 주기에서 그만큼 화면을 보고 나머지는 쉬며 둘러본다
 export const seatPhoneShare = age => age < 13 ? .2 : age < 30 ? .65 : age < 45 ? .55 : age < 60 ? .4 : age < 70 ? .25 : .12;
 export const seatPhoneOn = (seed, age, t) => ((t + (seed & 255) * .59) % 150) < 150 * seatPhoneShare(age);

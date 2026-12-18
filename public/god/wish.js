@@ -16,7 +16,7 @@ const CSS = `#god-wish{position:fixed;left:12px;bottom:206px;z-index:11;max-widt
 color:#f1f5f9;font:600 12px/1.4 system-ui,-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;box-shadow:0 4px 14px #0005;pointer-events:none;transition:opacity .3s,border-color .3s}
 #god-wish small{display:block;color:#fbbf24;font-size:10.5px;font-weight:800;letter-spacing:.04em}#god-wish em{font-style:normal;color:#c4b5fd;font-weight:700;margin-left:4px}
 #god-wish .au{pointer-events:auto;cursor:pointer;display:block;margin-top:4px;padding:3px 9px;border:0;border-radius:99px;background:#7c3aed;color:#fff;font:700 11px system-ui,sans-serif}#god-wish .au.on{background:#475569}
-body:has(#bigmap[style*="flex"]) #god-wish{display:none}#god-wish.ok{border-color:#4ade80aa}#god-wish .rp{color:#fde68a;font-weight:600;letter-spacing:0;margin-top:3px}#god-wish .hop{display:block;margin-top:5px;min-height:34px;padding:6px 10px;border-radius:9px;border:1px solid #fde68a88;background:#fde68a1f;color:#fde68a;font:inherit;font-weight:700;cursor:pointer;text-align:left}#god-wish .hop:hover{background:#fde68a33}#god-wish .hop:disabled{opacity:.6;cursor:wait}#god-wish.ok small{color:#4ade80}body.photo-mode #god-wish{display:none}
+body:has(#bigmap[style*="flex"]) #god-wish{display:none}#god-wish.ok{border-color:#4ade80aa}#god-wish.first.min{outline:2px solid #fde68a;outline-offset:3px;animation:gwPulse 1.6s ease-in-out infinite}@keyframes gwPulse{50%{outline-color:#fde68a22}}#god-wish .rp{color:#fde68a;font-weight:600;letter-spacing:0;margin-top:3px}#god-wish .hop{display:block;margin-top:5px;min-height:34px;padding:6px 10px;border-radius:9px;border:1px solid #fde68a88;background:#fde68a1f;color:#fde68a;font:inherit;font-weight:700;cursor:pointer;text-align:left}#god-wish .hop:hover{background:#fde68a33}#god-wish .hop:disabled{opacity:.6;cursor:wait}#god-wish.ok small{color:#4ade80}body.photo-mode #god-wish{display:none}
 body.mb-touch #god-wish{left:8px;bottom:calc(env(safe-area-inset-bottom,0px) + 274px);max-width:58vw;font-size:11.5px}
 body.mb-touch.mb-land #god-wish{bottom:calc(env(safe-area-inset-bottom,0px) + 224px)}
 #god-wish{padding-right:30px}#god-wish .hd{pointer-events:auto;cursor:pointer;position:absolute;top:3px;right:3px;width:24px;height:24px;border:0;border-radius:8px;background:#ffffff14;color:#e9d5ff;font:800 14px/24px system-ui,sans-serif;padding:0}
@@ -187,12 +187,15 @@ export async function start({ n, sit, v, npc, fill, onDone, hr }) {
     const focused = el.contains(D.activeElement);
     if (m) box.photos?.close();
     el.classList.toggle('min', !!m);
+    if (!m && !s.wo) { s.wo = 1; el.classList.remove('first'); }
     chip.setAttribute('aria-expanded', String(!m));
     s.wh = m ? 1 : 0; god().sv(); upChip();
     if (focused) (m ? chip : hide).focus({ preventScroll: true });
   };
   // 기본은 작은 버튼으로 접혀 있다(화면을 가리지 않게). 데스크톱에서 펼쳐 둔 사람만 다음에도 펼친 채, 폰은 늘 접힌 채 시작
   if (s.wh !== 0 || D.body.classList.contains('mb-touch')) el.classList.add('min');
+  // 처음 받는 소원: 한 번 펼쳐 볼 때까지 칩이 천천히 빛난다 (새 플레이어가 소원이 어디 있는지 찾게)
+  if (!s.wo) el.classList.add('first');
   chip.setAttribute('aria-expanded', String(!el.classList.contains('min')));
   el.addEventListener('keydown', e => {
     if (e.key === ' ' || e.key === 'Enter') e.stopPropagation();
