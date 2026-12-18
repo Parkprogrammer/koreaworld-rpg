@@ -8,8 +8,8 @@
 //   Where: buildings 5.5 to 17.5 m from ground to roof with a 50 to 600 m2 footprint whose wall faces an alley or local street (class 4
 //   to 6) and not a main road; mirrors at ends of class 4 and 5 ways that meet a class 3 to 5 street at more than 50 degrees.
 //   Positions, shares (about 70 % of such houses, half of such mouths), meter counts and sizes are estimates: no public data lists them.
-//   Drawing: two instanced meshes (+2 draw calls within 160 m), no shadows. Mirror posts are solid (rotated boxes in the collider extra
-//   list); pipes and meters sit on the wall and are not. Out of the main bundle (public/props-ext, loaded by sign-extras.js).
+//   Drawing: the shared street box pool (box-pool.js) and one mirror mesh (+1 draw call of its own within 200 m). Mirror posts are
+//   solid (rotated boxes in the collider extra list); pipes and meters sit on the wall and are not. Out of the main bundle (public/props-ext, loaded by sign-extras.js).
 const R = 160, RM = 200, MAXB = 9000, MAXM = 160, forceLow = new URLSearchParams(globalThis.location?.search).get('lowspec') === '1';
 export const hash = (a, b) => { let h = (Math.imul(a | 0, 374761393) + Math.imul(b | 0, 668265263)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 export const isBldg = b => !b.tank && !b.ledge && b.bx === undefined && b.pts?.length >= 6;
@@ -171,11 +171,13 @@ function mirrorGeometry(THREE) {
   return merge(THREE, parts);
 }
 
+import { boxPool } from './box-pool.js';
 export function createAlleyLife({ THREE }, scene) {
   const G = () => globalThis.__game, perR = new Map(), perM = new Map(), o3 = new THREE.Object3D(), col = new THREE.Color(), m4 = new THREE.Matrix4();
   const X = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3();
   const COL = [[.93, .76, .1], [.6, .62, .6], [.75, .12, .08], [.12, .13, .14], [.78, .79, .76], [.92, .92, .9]];
   let pipes = null, mirrors = null, key = '', dead = 0, colls = [], job = null, raf = 0;
+  const PM = new Float32Array(MAXB * 16), PC = new Float32Array(MAXB * 3);
   const chunkKey = (tx, tz) => tx + ',' + tz;
   // per chunk: risers (box lists) and mirror spots, computed once in small steps (a dense chunk holds 1,500 buildings)
   function* compute(tx, tz) {
@@ -220,8 +222,7 @@ export function createAlleyLife({ THREE }, scene) {
     for (const c of colls) { const i = ex.indexOf(c); if (i >= 0) ex.splice(i, 1); }
     colls = [];
     if (!pipes) {
-      const geo = new THREE.BoxGeometry(1, 1, 1);
-      pipes = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial(), MAXB); pipes.name = 'alley-gas'; pipes.frustumCulled = false;
+      pipes = boxPool(THREE, scene);
       mirrors = new THREE.InstancedMesh(mirrorGeometry(THREE), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .35, metalness: .2 }), MAXM); mirrors.name = 'alley-mirrors'; mirrors.frustumCulled = false;
     }
     // street trees, lamps and bus shelters follow the player: a mirror post never stands in one
@@ -239,7 +240,7 @@ export function createAlleyLife({ THREE }, scene) {
           // local x along the wall, z out of it (basis kept right handed so faces stay outward)
           Z.set(-uz, 0, ux); X.crossVectors(Y, Z);
           m4.makeBasis(X, Y, Z).scale(o3.scale.set(sx, sy, sz)).setPosition(x, y, z);
-          pipes.setMatrixAt(n, m4); pipes.setColorAt(n++, col.setRGB(...COL[c]));
+          m4.toArray(PM, n * 16); PC.set(COL[c], n * 3); n++;
         }
       }
       for (const [x, z, yaw] of perM.get(chunkKey(tx, tz)) || []) {
@@ -252,7 +253,8 @@ export function createAlleyLife({ THREE }, scene) {
       }
     }
     if (colls.length) ex.push(...colls);
-    for (const [mesh, c] of [[pipes, n], [mirrors, m]]) {
+    pipes.set('alley-life', PM, PC, n);
+    for (const [mesh, c] of [[mirrors, m]]) {
       mesh.count = c; mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
       // drawn only when some of it can be in view: the sphere around this rebuild's instances (same pixels, one draw call less when it is all behind the camera)
       if (c) { mesh.computeBoundingSphere(); mesh.frustumCulled = true; }
@@ -290,12 +292,13 @@ export function createAlleyLife({ THREE }, scene) {
     if (!raf) raf = requestAnimationFrame(pump);
   }, 1000);
   return {
-    get count() { return [pipes?.count || 0, mirrors?.count || 0]; },
+    get count() { return [pipes?.count || 0, mirrors?.count || 0]; }, // pipes: the shared box pool total
     dispose() {
       dead = 1; clearInterval(tick); cancelAnimationFrame(raf);
       const ex = G()?.streamer?.collider?.extra;
       if (ex) for (const c of colls) { const i = ex.indexOf(c); if (i >= 0) ex.splice(i, 1); }
-      for (const m of [pipes, mirrors]) if (m) { m.removeFromParent(); m.geometry.dispose(); m.material.dispose(); }
+      if (pipes) { pipes.clear('alley-life'); pipes.release(); }
+      for (const m of [mirrors]) if (m) { m.removeFromParent(); m.geometry.dispose(); m.material.dispose(); }
     },
   };
 }

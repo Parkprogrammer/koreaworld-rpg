@@ -22,7 +22,7 @@
 // The sim part (createAmbientSim) has no THREE and no DOM so it can be tested in node (tests/ambient-crowd.mjs).
 
 import { hypot } from '../lib/hyp.js'; // Math.hypot와 같은 값, 호출마다 배열을 만들지 않음
-const { abs, min, max, exp, floor, ceil, atan2, cos, sin, round } = Math;
+const { abs, min, max, exp, floor, ceil, atan2, cos, sin, round, sqrt } = Math;
 const FREE = 0, WALK = 1, WAIT = 2, CROSS = 3, STOP = 4;
 // own random stream (mulberry32): the far crowd steps by a time budget, so drawing from Math.random shifted every other system's
 // random sequence by machine speed (a seeded test of a friend walk passed or failed by run)
@@ -215,7 +215,7 @@ export function createAmbientSim(N, rand = Math.random) {
   const seed = new Uint32Array(N), arch = new Uint8Array(N), order = new Int32Array(N), okey = new Float64Array(N), inO = new Uint8Array(N), far = new Uint8Array(N), vxS = new Float32Array(N), vzS = new Float32Array(N);
   // the comparator returns small integers only (a double result is boxed on every call)
   const byKey = (p, q) => okey[p] < okey[q] ? -1 : okey[p] > okey[q] ? 1 : p - q, ordOk = i => ch[i] && (st[i] === WALK || st[i] === STOP || st[i] === WAIT);
-  let live = 0, cid = 0, cands = [], candW = [], candT = 0, target = 0, sinceCand = 1e9, nOrd = 0, frameN = 0;
+  let live = 0, cid = 0, cands = [], candW = [], candD = [], capped = false, candT = 0, target = 0, sinceCand = 1e9, nOrd = 0, frameN = 0;
   const stats = { hails: 0, taxis: 0, boarded: 0, plaza: 0, n: 0, walk: 0, wait: 0, cross: 0, stop: 0, target: 0, spawned: 0, left: 0, crossings: 0, redStarts: 0, turned: 0, dodged: 0, jumps: 0 };
   const ob = [];
   const id = c => c._ai || (c._ai = ++cid);
@@ -309,7 +309,7 @@ export function createAmbientSim(N, rand = Math.random) {
 
   // Chains within reach and their weight (people). Rebuilt every 2 s or when the nets change.
   function candidates(E) {
-    cands = []; candW = []; candT = 0;
+    cands = []; candW = []; candD = []; candT = 0;
     const R = AMB.rOut;
     for (const net of E.nets) for (const c of net.chs) {
       if (!(c.l > 0) || !c.u || !chainOk(E, c)) continue;
@@ -318,10 +318,13 @@ export function createAmbientSim(N, rand = Math.random) {
       const dd = hypot(dx, dz); if (dd > r) continue;
       const rho = min(zoneCap(c) * (E.capF ? E.capF(c) : 1), E.density(c)); if (!(rho > 0)) continue; // capF: night share of the cap
       const inside = min(1, max(.15, (R - dd) / c.l + .5)), w = rho * c.l * inside;
-      cands.push(c); candW.push(w); candT += w;
+      cands.push(c); candW.push(w); candT += w; candD.push(dd);
     }
     target = min(N, round(candT));
     stats.target = target; stats.want = round(candT); // before the cap
+    // over the cap: fill the near streets first (beyond 120 m people are a few pixels tall), the outer ring thinned to 30% at 200 m
+    capped = candT > N * 1.05;
+    if (capped) { candT = 0; for (let k = 0; k < cands.length; k++) { const dd = candD[k]; candW[k] *= dd < 120 ? 1 : max(.3, 1 - (dd - 120) / 115); candT += candW[k]; } }
   }
   function pickChain() {
     let r = rand() * candT;
@@ -504,7 +507,7 @@ export function createAmbientSim(N, rand = Math.random) {
     for (let k = 0; k < nOrd; k++) {
       const i = order[k];
       if (st[i] !== WALK) { v[i] = 0; continue; }
-      if (far[i] && (i ^ frameN) & 1) continue; // stepped next frame (frame lod)
+      if (far[i] && (i + frameN) & (far[i] - 1)) continue; // stepped on a later frame (frame lod)
       const c = ch[i], di = d[i];
       let gap = 99, lead = -1, cnt = 0, oncoming = 0;
       for (let q = k + 1, dir = 1; ; q += dir) {
@@ -549,7 +552,7 @@ export function createAmbientSim(N, rand = Math.random) {
         }
       } else if (!oncoming) latT[i] += (di * rr[i] * latMax(c, di * rr[i]) - latT[i]) * min(1, dt * .5);
       if (oncoming && !blocked) latT[i] = lat[i] + di * .45 * uk;
-      const dI = far[i] ? dt * 2 : dt;
+      const dI = far[i] ? dt * far[i] : dt;
       if (sdT[i] > 0) sdT[i] -= dI;
       v[i] += max(-3 * dI, min(dI, vc - v[i]));
       if (v[i] < 0) v[i] = 0;
@@ -632,15 +635,19 @@ export function createAmbientSim(N, rand = Math.random) {
       const dd = hypot(x[i] - E.px, z[i] - E.pz);
       // walkers past 50 m (walking): the full step every other frame at twice the time; in between they glide on at their last
       // velocity and stride phase (vxS, vzS), so the motion stays smooth at about half the cost
-      const lod = dd > 50 && st[i] === WALK && !hl[i] && fade[i] >= 1 && mate[i] < 0 && g3[i] < 0; far[i] = lod ? 1 : 0;
-      if (lod && (i ^ frameN) & 1) {
+      // past 110 m (a few pixels tall) every fourth frame
+      const lod = dd > 50 && st[i] === WALK && !hl[i] && fade[i] >= 1 && mate[i] < 0 && g3[i] < 0, lk = lod ? dd > 110 ? 4 : 2 : 1; far[i] = lod ? lk : 0;
+      if (lod && (i + frameN) & (lk - 1)) {
         stats.walk++; const ex = vxS[i] * dt, ez = vzS[i] * dt; x[i] += ex; z[i] += ez;
         const e = hypot(ex, ez); if (e > 1e-5) ph[i] = E.phase ? E.phase(ph[i], e, arch[i], i) : (ph[i] + e * .7) % 1;
         continue;
       }
-      const dl = lod ? dt * 2 : dt;
+      const dl = dt * lk;
       if (dd > AMB.rOut + 25 || !chainOk(E, ch[i]) && st[i] !== CROSS) { free(i); continue; }
       if (over > 0 && fdir[i] > 0 && st[i] === WALK && !seen(i, E)) { leave(i); over--; }
+      // over the cap the outer ring keeps its thinner share: walkers who drift past 150 m turn off unseen (a doorway, a side
+      // street) about once a minute, and their places respawn by the weights above, mostly near the player
+      else if (capped && dd > 150 && fdir[i] > 0 && st[i] === WALK && mate[i] < 0 && g3[i] < 0 && ((seed[i] + frameN) % 1800) < lk && !seen(i, E)) leave(i);
       fade[i] += fdir[i] * dl / (fdir[i] > 0 ? 1.4 : .9);
       if (fade[i] <= 0 && fdir[i] < 0) { free(i); continue; }
       if (fade[i] > 1) fade[i] = 1;
@@ -812,7 +819,7 @@ export function createAmbientCrowd(o) {
     Object.assign(m, { count: 0, visible: false, castShadow: true, frustumCulled: false, name: 'ambient-umbrellas' });
     m.setColorAt(0, new THREE.Color(1, 1, 1));
     scene.add(m);
-    U = { m, n: 0 };
+    U = { m, n: 0, cl: [] };
   }
   const byte = v => min(255, max(0, round(v)));
   const up = (a, n) => { a.clearUpdateRanges(); a.addUpdateRange(0, n * a.itemSize); a.needsUpdate = true; };
@@ -878,10 +885,21 @@ export function createAmbientCrowd(o) {
           // hand in the instance's local frame (crowdGrip in npc-places.js, walking clip so no pose tilt)
           const lx = (cy * (gx - x[i]) - sy * (gz - z[i])) / w, ly = (gy - .77 - y[i]) / hs, lz = (sy * (gx - x[i]) + cy * (gz - z[i])) / w;
           gw = (lx >= 0 ? 1 : -1) * (byte(lx * 160 + 96) * 65536 + byte(ly * 128) * 256 + byte(lz * 160 + 96));
+          // People lean the shaft back toward the head so the crown sits over it (canopy a little forward into the rain, or
+          // between the two when shared). The hand keeps the handle (.77 m below the crown): turn the canopy about the handle.
+          const cl = sh ? sgn * .25 : sgn * .05, cf = .1 + max(0, hM - 1.68) * .2, hx = gx, hy = gy - .77, hz = gz;
+          let ux = x[i] + cy * cl + sy * cf - hx, uz = z[i] - sy * cl + cy * cf - hz;
+          const hl = hypot(ux, uz), lim = .77 * .42; if (hl > lim) { ux *= lim / hl; uz *= lim / hl; } // at most about 25 degrees
+          const uy = sqrt(.5929 - ux * ux - uz * uz) / .77; ux /= .77; uz /= .77;
+          // local x: the walker's right made square to the leaned shaft, z = x cross up
+          const rd = cy * ux - sy * uz; let rx = cy - rd * ux, ry = -rd * uy, rz = -sy - rd * uz; const rn = hypot(rx, ry, rz); rx /= rn; ry /= rn; rz /= rn;
           const u = U.n++, ue = U.m.instanceMatrix.array, uq = u * 16;
-          ue[uq] = cy; ue[uq + 1] = 0; ue[uq + 2] = -sy; ue[uq + 3] = 0; ue[uq + 4] = 0; ue[uq + 5] = 1; ue[uq + 6] = 0; ue[uq + 7] = 0;
-          ue[uq + 8] = sy; ue[uq + 9] = 0; ue[uq + 10] = cy; ue[uq + 11] = 0; ue[uq + 12] = gx; ue[uq + 13] = gy; ue[uq + 14] = gz; ue[uq + 15] = 1;
-          U.m.setColorAt(u, col.setHex(umb.colors?.[(sd >>> 11) % (umb.colors?.length || 1)] ?? 0x1f2937));
+          ue[uq] = rx; ue[uq + 1] = ry; ue[uq + 2] = rz; ue[uq + 3] = 0; ue[uq + 4] = ux; ue[uq + 5] = uy; ue[uq + 6] = uz; ue[uq + 7] = 0;
+          ue[uq + 8] = ry * uz - rz * uy; ue[uq + 9] = rz * ux - rx * uz; ue[uq + 10] = rx * uy - ry * ux; ue[uq + 11] = 0;
+          ue[uq + 12] = hx + .77 * ux; ue[uq + 13] = hy + .77 * uy; ue[uq + 14] = hz + .77 * uz; ue[uq + 15] = 1;
+          // canopy colour converted to linear once per colour (setHex runs the sRGB curve on every call)
+          const ci = (sd >>> 11) % (umb.colors?.length || 1), uc = U.cl[ci] || (U.cl[ci] = (col.setHex(umb.colors?.[ci] ?? 0x1f2937), [col.r, col.g, col.b]));
+          const ua = U.m.instanceColor; if (ua) ua.array.set(uc, u * 3); else U.m.setColorAt(u, col.setRGB(uc[0], uc[1], uc[2]));
         }
       }
       M.fa.array[k * 4 + 3] = gw; if (gw) M.gw = 2;

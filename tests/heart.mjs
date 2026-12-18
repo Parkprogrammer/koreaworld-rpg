@@ -1,7 +1,7 @@
 // 마음 보기 (public/god/heart.js): 빛 규칙과 피드와 같은 '힘든 사람' 정의, 영어 문구
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { tone, NEED, R, MAX, cityNeed, nearDot } from '../public/god/heart.js';
+import { tone, NEED, R, MAX, cityNeed, nearDot, nextOut, hhmm } from '../public/god/heart.js';
 
 assert.equal(tone('lonely', false, false), 1);
 assert.equal(tone('lonely', true, false), 2, 'relieved today is gold');
@@ -23,4 +23,8 @@ for (const k of ['힘든 사람', '마음이 풀린 사람', '일과로 추정�
 // 점 누르기: 화면 16 px 안 가장 가까운 점
 const dots = [{ lat: 0, lon: 0, id: 1 }, { lat: 0, lon: 10, id: 2 }], toXZ = (la, lo) => [lo, la];
 assert.equal(nearDot(dots, 9, 0, 1, toXZ)[0].id, 2); assert.equal(nearDot(dots, 5, 30, 1, toXZ), null); assert.equal(nearDot(dots, 5, 30, 3, toXZ)[0].id, 1);
+// 집에 있는 사람이 나오는 시각
+const pn = { plan: [[0, 7.5, 'sleep', 'home'], [7.5, 8.25, 'commute_transit', 'work'], [8.25, 18, 'work_focus', 'work'], [18, 24, 'home_rest', 'home']] };
+assert.equal(nextOut(pn, 3), 7.5); assert.equal(nextOut(pn, 20), 7.5); assert.equal(nextOut(pn, 7.6), 8.25); assert.equal(hhmm(7.5), '07:30'); assert.equal(hhmm(8.25), '08:15');
+for (const k of ['집에 있음', '집에 있어요, {0}에 나와요']) assert.ok(en[k], k);
 console.log('heart ok');

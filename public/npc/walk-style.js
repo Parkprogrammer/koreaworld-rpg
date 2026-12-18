@@ -78,6 +78,9 @@ const LEISURE = new Set(['park_leisure', 'dog_walk', 'night_fountain', 'social_c
 
 // p: { seed, age, male, b5:[O,C,E,A,N] (z), mood 0~3 (0 가장 나쁨), activity, carry, cane, rush }
 // c: { tempC, hour, rain, t (게임 초), umbrella }
+// 유모차 미는 사람 (추정): 28~42세 중 일과 출퇴근, 운동, 반려견 산책이 아닌 사람의 4%, 낮 9~19시, 비 안 올 때.
+// 서울 0~2세 아이는 약 11만 명(주민등록, 2025)이고 28~42세는 약 220만 명이라 열에 한 명꼴로 어린 아이 부모. 그중 지금 밖에서 유모차를 미는 몫은 게임 추정
+export const pushesStroller = (seed, age, hour, rain, activity) => !rain && hour >= 9 && hour < 19 && age >= 28 && age <= 42 && ((seed >>> 13) % 100) < 4 && !/commute|work|exercise|hike|dog_walk|run/.test(activity || '');
 export function pickStyle(p, c = {}) {
   const seed = p.seed >>> 0, age = Number.isFinite(+p.age) ? +p.age : 35, male = !!p.male;
   const [O = 0, C = 0, E = 0, A = 0, N = 0] = p.b5 || [];
