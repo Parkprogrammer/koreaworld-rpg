@@ -1147,8 +1147,13 @@ export function createNpcManager(
     const next = [], placed = [], byId = new Map(), candMap = new Map(), hasA = a => slots.has(a);
     for (const a of cr) if (!a.ab) placed.push([a.x, a.z]);
     // 운동은 도로 상태를 보고 가속하므로 다른 활동처럼 보행 배수를 미리 곱하지 않는다.
-    const streetActivity = (sp,c,seed,n,fallback) => wKey !== NK[26] && (pl?.act(sp.x,sp.z,h,seed) ||
-      c?.c === 7 && 'park_leisure' || fallback || planAt(n,h)?.[2]);
+    // someone whose plan says home but who is out on a shopping or station street is on the way, or out for the evening:
+    // shopping, a cafe, a meal, friends, or heading home late (by the hour, estimated), not resting at home
+    const outNotHome = (a, c, seed) => a !== 'home_rest' || !/com|sub/.test(c?.zn || '') ? a :
+      h >= 11 && h < 14 ? (seed % 3 ? 'lunch_local' : 'errand_shop') : h >= 17 && h < 22 ? ['errand_shop', 'cafe_break', 'lunch_local', 'social_chat'][seed % 4] :
+      h >= 22 || h < 5 ? (seed % 3 ? 'commute_transit' : 'social_chat') : (seed % 2 ? 'errand_shop' : 'commute_transit');
+    const streetActivity = (sp,c,seed,n,fallback) => wKey !== NK[26] && outNotHome(pl?.act(sp.x,sp.z,h,seed) ||
+      c?.c === 7 && 'park_leisure' || fallback || planAt(n,h)?.[2], c, seed >>> 0);
     const walkFactor = act => act === 'exercise_run' ? 1 : T.ib[act]?.[0] || 1;
     const mkA = (arch, hs0, sp, ex, sm = 1) => {
       const slot = slots.get(arch), hs = realHs(ex?.npc, ex?.npc?.uuid ? hashString(ex.npc.uuid) : hs0, slot?.h || 1.68), [lat, lon] = toLL(sp.x, sp.z, 5);

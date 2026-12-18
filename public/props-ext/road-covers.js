@@ -90,12 +90,19 @@ export function coverSpots(w, seed) {
 
 export function createRoadCovers({ THREE }, scene) {
   const G = () => globalThis.__game, per = new Map(), o3 = new THREE.Object3D();
-  let mesh = null, key = '', dead = 0;
+  let mesh = null, key = '', dead = 0, EX = null;
+  // subway exit points (public/data/subway-stations.json): a guide strip stops short of an exit structure (its walls are not solid colliders)
+  fetch(new URL('data/subway-stations.json', document.baseURI)).then(r => r.json()).then(j => {
+    const o = G()?.manifest?.origin || { lat: 37.5665, lon: 126.978, kx: 88237.38, kz: 110950 }, M = new Map();
+    for (const st of j.stations || []) for (const e of st.exits || []) { const x = (e[1] - o.lon) * o.kx, z = -(e[0] - o.lat) * o.kz, k = Math.floor(x / 20) + ',' + Math.floor(z / 20); (M.get(k) || M.set(k, []).get(k)).push([x, z]); }
+    EX = M; per.clear(); key = '';
+  }, () => { EX = new Map(); });
+  const nearExit = (x, z) => { for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const [ex, ez] of EX?.get((Math.floor(x / 20) + a) + ',' + (Math.floor(z / 20) + b)) || []) if ((ex - x) ** 2 + (ez - z) ** 2 < 36) return true; return false; };
   function chunkCovers(tx, tz) {
     const k = tx + ',' + tz;
     if (per.has(k)) return per.get(k);
     const g = G(), st = g.streamer, coll = st.collider;
-    if (!st.isChunkLoaded?.(tx, tz)) return null;
+    if (!st.isChunkLoaded?.(tx, tz) || !EX) return null;
     const out = [];
     for (const w of st.roadsOfChunk(tx, tz) || []) {
       const p0 = w.pts?.[0];
@@ -120,7 +127,7 @@ export function createRoadCovers({ THREE }, scene) {
     const pk = coll.hasRoad?.(tx, tz);
     if (pk) {
       const paved = (x, z) => { const y = coll.sidewalkAt(x, z); return y > -1e8 && coll.kindAt(x, z) !== 1 && !(coll.roofAt?.(x, z, 1e9) > -1e8) && !coll.hits?.({ x, z }, .12) ? y : null; };
-      for (const bar of drain(paintedCrossings(pk))) for (const dir of [-1, 1]) for (const [x, z, y, yaw, kind, a, b] of tactileEnd(bar, dir, paved, (x, z) => !coll.hits?.({ x, z }, .45)) || []) {
+      for (const bar of drain(paintedCrossings(pk))) for (const dir of [-1, 1]) for (const [x, z, y, yaw, kind, a, b] of tactileEnd(bar, dir, paved, (x, z) => !coll.hits?.({ x, z }, .45) && !nearExit(x, z)) || []) {
         if (x < tx * 500 || x >= tx * 500 + 500 || z < tz * 500 || z >= tz * 500 + 500) continue;
         out.push([x, y + .012, z, yaw, kind, a, b]);
       }
