@@ -95,12 +95,15 @@ assert.ok(AMB.rIn === 0 && AMB.rOut <= 260, 'no hole around the player, reach bo
     assert.ok(m1.stats.turned > 5 && m1.stats.left === 0, `dead end in view: turned ${m1.stats.turned}, left ${m1.stats.left}`); }
   // a wide pavement (6 m on the +lat side, 1 m on the other, measured by E.width): people spread over it instead of one file
   { let q4 = 7; const r4 = () => ((q4 = (q4 * 1103515245 + 12345) >>> 0) / 4294967296); const m4 = createAmbientSim(60, r4);
-    const c4 = chain([-60, 1300, 60, 1300]), E4 = { ...E, nets: [{ chs: [c4] }], px: 0, pz: 1300, nOth: 0, car: null, density: () => .5, width: () => [6, 1] };
+    // +lat side (+z for an eastbound line) has 6 m of pavement; E.pave says the pavement ends 3 m out along the east half
+    const c4 = chain([-60, 1300, 60, 1300]), E4 = { ...E, nets: [{ chs: [c4] }], px: 0, pz: 1300, nOth: 0, car: null, density: () => .5, width: () => [6, 1],
+      pave: (x, z) => x < 0 ? z < 1300 + 6 && z > 1299 : z < 1300 + 3 && z > 1299 };
     for (let f = 0; f < 30 * 40; f++) m4.frame(dt, E4);
-    const lats = []; for (let i = 0; i < m4.N; i++) if (m4.ch[i] && m4.st[i] === 1) lats.push(m4.lat[i]);
-    const wide = lats.filter(v => v > 1.5).length, over = lats.filter(v => v < -.9 || v > 4.1).length;
-    console.log(`[ambient] wide pavement: ${lats.length} walking, ${wide} more than 1.5 m to the wide side, ${over} off the pavement`);
-    assert.ok(lats.length > 20 && wide > lats.length * .25 && over === 0, 'people spread over a wide pavement and stay on it'); }
+    const lats = [], east = []; for (let i = 0; i < m4.N; i++) if (m4.ch[i] && m4.st[i] === 1) { lats.push(m4.lat[i]); if (m4.x[i] > 8) east.push(m4.lat[i]); }
+    const wide = lats.filter(v => v > 1.5).length, over = lats.filter(v => v < -.9 || v > 5.6).length, offE = east.filter(v => v > 3.3).length;
+    console.log(`[ambient] wide pavement: ${lats.length} walking, ${wide} more than 1.5 m to the wide side, ${over} off the measured width, east half ${east.length} with ${offE} beyond the 3 m pavement`);
+    assert.ok(lats.length > 20 && wide > lats.length * .25 && over === 0, 'people spread over a wide pavement and stay on it');
+    assert.ok(east.length > 5 && offE <= east.length * .15, 'where the pavement narrows people come back toward the line'); }
   // the player's car driving along a busy pavement: people just ahead of it stop and move aside (the player sits in the car)
   { let q3 = 5; const r3 = () => ((q3 = (q3 * 1103515245 + 12345) >>> 0) / 4294967296); const m3 = createAmbientSim(40, r3);
     const c3 = chain([-60, 900, 60, 900]), E3 = { ...E, nets: [{ chs: [c3] }], px: 0, pz: 900, nOth: 0, car: null, density: () => .3 };

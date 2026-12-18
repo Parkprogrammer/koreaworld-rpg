@@ -47,7 +47,7 @@ export const zoneCap = c => c.zn === 'residential' ? AMB.cap.residential : c.c >
 export function createAmbientSim(N, rand = Math.random) {
   const ch = new Array(N).fill(null), pv = new Array(N).fill(null), path = new Array(N).fill(null), nx = new Array(N).fill(null), px = new Array(N).fill(null);
   const F = () => new Float32Array(N);
-  const s = F(), lat = F(), latT = F(), rr = F(), v0 = F(), v = F(), tm = F(), fade = F(), x = F(), y = F(), z = F(), yaw = F(), ph = F(), yT = F(), yG = F(), cap = F(), ev = F(), hd = F(), hdT = F(), hdA = F(), sdT = F();
+  const s = F(), lat = F(), latT = F(), rr = F(), v0 = F(), v = F(), tm = F(), fade = F(), x = F(), y = F(), z = F(), yaw = F(), ph = F(), yT = F(), yG = F(), cap = F(), ev = F(), hd = F(), hdT = F(), hdA = F(), sdT = F(), pvT = F();
   const d = new Int8Array(N), st = new Uint8Array(N), sg = new Int16Array(N), fdir = new Int8Array(N), mate = new Int16Array(N).fill(-1), gait = new Int8Array(N), sd = new Int8Array(N);
   const seed = new Uint32Array(N), arch = new Uint8Array(N), order = new Int32Array(N);
   let live = 0, cid = 0, cands = [], candW = [], candT = 0, target = 0, sinceCand = 1e9, nOrd = 0, frameN = 0;
@@ -70,15 +70,17 @@ export function createAmbientSim(N, rand = Math.random) {
     return g;
   }
   // Lateral room on a chain. The chain line is not the middle of the pavement (it follows the kerb at a fixed offset), so the
-  // pavement on each side is measured once per chain (E.width: metres of pavement along +lat and -lat), else by road class.
-  // People keep .5 m off either edge and spread over a wide pavement instead of filing along one line.
+  // pavement on each side is measured once per chain at three points (E.width: metres of pavement along +lat and -lat, the
+  // widest counts, so a station plaza beside the kerb is used too), else by road class. People keep .5 m off the edge and
+  // spread over a wide pavement instead of filing along one line; each walker checks its own spot once a second (E.pave)
+  // and pulls back where the pavement narrows.
   const latBase = c => c.c <= 3 ? .8 : c.c === 4 ? .6 : .55;
   let EE = null;
   function room(c) {
     if (c._wr !== undefined) return;
-    const b = latBase(c); let w = null;
-    if (EE?.width) { at(c, c.l * .5, 0); w = EE.width(P.x, P.z, -P.tz, P.tx); }
-    c._wr = w ? max(b, min(4, w[0] - .5)) : b; c._wl = w ? max(b, min(4, w[1] - .5)) : b;
+    const b = latBase(c); let r = 0, l = 0, n = 0;
+    if (EE?.width) for (const f of [.25, .5, .75]) { at(c, c.l * f, 0); const w = EE.width(P.x, P.z, -P.tz, P.tx); if (w) { n++; r = max(r, w[0]); l = max(l, w[1]); } }
+    c._wr = n ? max(b, min(10, r - .5)) : b; c._wl = n ? max(b, min(10, l - .5)) : b; c._pv = n > 0;
   }
   const latMax = (c, sgn) => c._wr === undefined ? latBase(c) : sgn < 0 ? c._wl : c._wr;
   const clampLat = (c, v) => max(-latMax(c, -1), min(latMax(c, 1), v));
@@ -111,7 +113,7 @@ export function createAmbientSim(N, rand = Math.random) {
     seed[i] = (rand() * 4294967295) >>> 0;
     const old = rand() < (E.oldShare ?? .17);
     v0[i] = ((old ? 1.05 : 1.34) + (rand() - .5) * .36) * (E.hurry || 1);
-    rr[i] = rand() < AMB.keepRight ? .3 + rand() * .7 : (rand() * 2 - 1) * .8;
+    rr[i] = rand() < AMB.keepRight ? .1 + rand() * .9 : (rand() * 2 - 1) * .8;
     mate[i] = -1; ph[i] = rand(); gait[i] = 1; cap[i] = 9;
     place(i, c, t, dir, E);
     fade[i] = fadeIn ? 0 : 1; fdir[i] = 1;
@@ -248,8 +250,14 @@ export function createAmbientSim(N, rand = Math.random) {
       if ((tm[i] -= dt) <= 0) { st[i] = WALK; gait[i] = 1; latT[i] = d[i] * rr[i] * latMax(c, d[i] * rr[i]); }
       return;
     }
-    // walking along the chain
+    // walking along the chain; off the measured pavement (a plaza that ended, a kiosk) the lateral aim comes back toward the line
     latT[i] = clampLat(c, latT[i]);
+    if (c._pv && EE?.pave && (pvT[i] -= dt) <= 0) {
+      pvT[i] = .8 + rand() * .4; at(c, s[i], sg[i]);
+      const b = latBase(c), lt = latT[i];
+      if (abs(lt) > b && !EE.pave(P.x - P.tz * lt, P.z + P.tx * lt)) latT[i] = abs(lt) * .5 > b ? lt * .5 : (lt < 0 ? -b : b);
+      if (abs(lat[i]) > b + .2 && !EE.pave(x[i], z[i])) latT[i] = lat[i] < 0 ? -b : b;
+    }
     lat[i] += max(-.7 * dt, min(.7 * dt, latT[i] - lat[i]));
     s[i] += d[i] * v[i] * dt;
     if (s[i] < 0 || s[i] > c.l) {
