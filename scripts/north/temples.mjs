@@ -16,7 +16,7 @@ function patch(x,y,w,h) {
 }
 const brass=patch(3.5,4,53,129), lattice=patch(61.5,4,53,129), transom=patch(66,10,44,75);
 const lotus=patch(121,4,128,32), endgrain=patch(121,41,128,20), corbel=patch(120,67,46,63);
-const ceramic=patch(171,67,80,64);
+const ceramic=patch(171,67,80,24);
 function panel(m,x,z,w,y,t,uv,c=0xffffff) {
   m.face([x-w/2,y,z],[x+w/2,y,z],[x+w/2,t,z],[x-w/2,t,z],c,TEX.arch,uv);
 }

@@ -697,14 +697,16 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulO
   };
   const readSlot = async (tx, tz) => {
     await readyP;
-    const m = north?.owns(tx, tz) ? await north.macro('m', tx, tz) : await getMacro(tx >> 5, tz >> 5); if (!m) return null;
+    const kp = north?.owns(tx, tz), m = kp ? await north.macro('m', tx, tz) : await getMacro(tx >> 5, tz >> 5); if (!m) return null;
     const { u8, dv } = m, sl = ((tz & 31) << 5) | (tx & 31), o0 = dv.getUint32(4 + sl * 4, true), o1 = dv.getUint32(8 + sl * 4, true);
     if (o1 <= o0 + 2) return null;
     let o = o0; const cx0 = tx * CHUNK_SIZE, cz0 = tz * CHUNK_SIZE, dc = (q, b) => Mr((b - 250 + q / 64) * 10) * .1;
     const nb = dv.getUint16(o, true), blds = new Array(nb); o += 2;
     for (let k = 0; k < nb; k++) {
       const hd = dv.getUint16(o, true), h8 = u8[o + 2], ay = u8[o + 3], nv = hd & 15, kd = hd >>> 4 & 7; o += 4;
-      const h = h8 <= 180 ? Mx(3.5, h8 * .5) : 90 + (h8 - 180) * 5, flags = packRoofFlags(hd >>> 7 & 1 ? BFLAG_GLASS : 0, hd >>> 8 & 15);
+      // KP has 16 roof swatches. Bits 4 and 5 carry the roof profile to its worker module.
+      const h = h8 <= 180 ? Mx(3.5, h8 * .5) : 90 + (h8 - 180) * 5;
+      const flags = packRoofFlags(hd >>> 7 & 1 ? BFLAG_GLASS : 0, (hd >>> 8 & 15) | (kp ? (hd >>> 13 & 3) << 4 : 0));
       let pts, cx = 0, cz = 0, x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
       if (!nv) {
         cx = dc(dv.getUint16(o, true), cx0); cz = dc(dv.getUint16(o + 2, true), cz0);
