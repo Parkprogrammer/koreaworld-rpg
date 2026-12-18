@@ -210,7 +210,7 @@ export const zoneCap = c => c.zn === 'residential' ? AMB.cap.residential : c.c >
 export function createAmbientSim(N, rand = Math.random) {
   const ch = new Array(N).fill(null), pv = new Array(N).fill(null), path = new Array(N).fill(null), nx = new Array(N).fill(null), px = new Array(N).fill(null);
   const F = () => new Float32Array(N);
-  const s = F(), lat = F(), latT = F(), rr = F(), v0 = F(), v = F(), tm = F(), fade = F(), x = F(), y = F(), z = F(), yaw = F(), ph = F(), yT = F(), yG = F(), cap = F(), ev = F(), hd = F(), hdT = F(), hdA = F(), sdT = F(), pvT = F();
+  const s = F(), lat = F(), latT = F(), rr = F(), v0 = F(), v = F(), tm = F(), fade = F(), x = F(), y = F(), z = F(), yaw = F(), ph = F(), yT = F(), yG = F(), cap = F(), ev = F(), hd = F(), hdT = F(), hdA = F(), sdT = F(), pvT = F(), nxW = F(), nzW = F();
   const hl = new Uint8Array(N), tp = new Uint8Array(N), hlT = new Float32Array(N), dr = new Uint8Array(N), drX = new Float32Array(N), drZ = new Float32Array(N), d = new Int8Array(N), st = new Uint8Array(N), sg = new Int16Array(N), fdir = new Int8Array(N), mate = new Int16Array(N).fill(-1), gait = new Int8Array(N), sd = new Int8Array(N);
   const seed = new Uint32Array(N), arch = new Uint8Array(N), order = new Int32Array(N), okey = new Float64Array(N), inO = new Uint8Array(N), far = new Uint8Array(N), vxS = new Float32Array(N), vzS = new Float32Array(N);
   // the comparator returns small integers only (a double result is boxed on every call)
@@ -221,6 +221,8 @@ export function createAmbientSim(N, rand = Math.random) {
   const id = c => c._ai || (c._ai = ++cid);
   const chainOk = (E, c) => !E.ok || (c._okF === frameN ? c._ok : (c._okF = frameN, c._ok = E.ok(c))); // once a chain a frame
   const OG = new Map(), OGT = new Map(); let ON = new Int32Array(0); // other people grid (near citizens, player): first and last index per cell, next index
+  const SH = new Int32Array(1024); let SN = new Int32Array(0); // far walkers by 1 m cell, hashed into 1024 buckets (separation pass; a shared bucket only costs a distance test)
+  const shk = (gx, gz) => (Math.imul(gx, 73856093) ^ Math.imul(gz, 19349663)) & 1023;
 
   // Point and tangent at arc length t on chain c. g is a segment hint, returns the segment.
   const P = { x: 0, z: 0, tx: 1, tz: 0 };
@@ -378,6 +380,10 @@ export function createAmbientSim(N, rand = Math.random) {
     const pts = [x[i], z[i]];
     if (l[3]?.length >= 4) for (let k = 0; k < l[3].length; k += 2) pts.push(l[3][k], l[3][k + 1]);
     pts.push(bx + (rand() - .5) * .8, bz + (rand() - .5) * .8);
+    // keep to the right on the zebra (the same keep-right habit as on the pavement, up to 1.2 m off the line), so the two flows pass
+    // each other instead of walking through; Seoul crossings are 4 m wide or more
+    { const ex = pts.at(-2) - pts[0], ez = pts.at(-1) - pts[1], L = hypot(ex, ez) || 1, o = rr[i] * 1.2, ox = -ez / L * o, oz = ex / L * o;
+      for (let k = 2; k < pts.length; k += 2) { pts[k] += ox; pts[k + 1] += oz; } }
     path[i] = { pts, k: 0, l, c };
     st[i] = CROSS; stats.crossings++;
     if (E.red?.(pts[0], pts[1], pts.at(-2) - pts[0], pts.at(-1) - pts[1])) stats.redStarts++;
@@ -546,6 +552,26 @@ export function createAmbientSim(N, rand = Math.random) {
       v[i] += max(-3 * dI, min(dI, vc - v[i]));
       if (v[i] < 0) v[i] = 0;
     }
+    // bodies apart across chains (junctions, a square path beside the pavement, the two ends of a crossing) and oncoming people on
+    // one chain: the chain pass above only sees people on the same chain. Under .55 m centre to centre (about a shoulder width and
+    // a little), a walker steers off along its chain normal. 1 m cells, people standing or crossing
+    // count as obstacles
+    const sR = E.umb > 0 ? 1 : .55; // umbrellas: canopies about 1 m across
+    SH.fill(-1); if (SN.length < N) SN = new Int32Array(N * 2);
+    for (let i = 0; i < N; i++) if (ch[i] && fade[i] > .3) { const q = shk(floor(x[i]), floor(z[i])); SN[i] = SH[q]; SH[q] = i; }
+    for (let k = 0; k < nOrd; k++) {
+      const i = order[k]; if (st[i] !== WALK || fade[i] <= .3 || (i ^ frameN) & 1) continue; // half of them a frame
+      const gx = floor(x[i]), gz = floor(z[i])
+      let pl = 0;
+      for (let ax = -1; ax <= 1; ax++) for (let az = -1; az <= 1; az++) {
+        for (let j = SH[shk(gx + ax, gz + az)]; j >= 0; j = SN[j]) {
+          if (j === i || mate[i] === j && mate[j] === i) continue;
+          const ox = x[i] - x[j], oz = z[i] - z[j], dd = hypot(ox, oz); if (dd >= sR || dd < 1e-4) continue;
+          pl += (ox * nxW[i] + oz * nzW[i]) / dd * (sR - dd);
+        }
+      }
+      if (pl) latT[i] = clampLat(ch[i], lat[i] + pl * 1.6);
+    }
   }
 
   // the player's car on or beside the pavement: people within reach jump aside and stop (estimated reach 7 m ahead of the car)
@@ -623,7 +649,7 @@ export function createAmbientSim(N, rand = Math.random) {
         stats.walk++;
         sg[i] = at(ch[i], s[i], sg[i]);
         const tx = P.x - P.tz * lat[i], tz = P.z + P.tx * lat[i], k = min(1, dl * 7);
-        const ox = x[i], oz = z[i];
+        const ox = x[i], oz = z[i]; nxW[i] = -P.tz; nzW[i] = P.tx;
         x[i] += (tx - x[i]) * k; z[i] += (tz - z[i]) * k;
         // props, the player and the near citizens: the carjack avoid() through a proxy, every third frame near the player
         if (av && dd < avR && i % 3 === phase3) {
