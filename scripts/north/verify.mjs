@@ -384,7 +384,8 @@ assert.equal(requests.filter(p=>p==='north/cities.bin').length,1);
 assert.equal(requests.filter(p=>p==='north/models.bin').length,1);
 assert.ok(boxes.length && boxes.every(p=>p.x0<p.x1 && p.z0<p.z1 && Number.isFinite(p.top)));
 const heritage=Object.values(sites).filter(s=>s.pack);
-assert.ok(heritage.length>=134);
+assert.ok(heritage.length>=149);
+assert.ok(heritage.filter(s=>s.finish==='outings').length>=15);
 assert.ok(heritage.filter(s=>s.finish==='landscape').length>=20);
 assert.ok(heritage.filter(s=>s.finish==='sights').length>=19);
 assert.ok(heritage.filter(s=>s.finish==='culture').length>=21);
@@ -670,11 +671,33 @@ for(const p of heritage) {
       [8.08,z,3.928],[8.78,0,3.928],[17.55,0,.08]
     ]);
   }
+  if(p.key==='bipaBridge') {
+    for(const [u,v] of [[154.65,-24.77],[206.715,-16.23]]){
+      const pt=world(p,u,v);
+      assert.equal(local.codeAt(...pt),13);
+      assert.equal(local.deck(...pt),2.44);
+      assert.equal(local.detect(...pt).countryCode,'KP');
+    }
+    assert.equal(local.deck(...world(p,154.65,-44.77)),undefined);
+    await crossSite(p,nearby,[[-149,30.88,-.14],[-147.4,30.75,0],[-107.25,23,0],
+      [-38.24,5.73,0],[-9.4,1.37,0],[20,-3.07,0],[49.22,-7.49,0],[114.72,-22.43,0],
+      [154.65,-24.77,0],[258.78,-7.69,0],[297,-5.28,0],[319,-3.9,0],
+      [322,-3.7,-.14],[391.27,8.11,8.16],[425.49,10.83,12.95],[489.73,-2.78,21.94]]);
+    // The coarser land polygon used to cut off the road here. Require
+    // the centre of both approaches to meet the ordinary road surface.
+    for(const [u,v] of [[-148,30.8],[320,-3.8],[338.84,-2.65],[391.27,8.11]]){
+      const [x,z]=world(p,u,v);
+      assert(traffic.some(r=>{
+        const t=r.len2?Math.min(1,Math.max(0,((x-r.u)*r.dx+(z-r.v)*r.dz)/r.len2)):0;
+        return Math.hypot(x-r.u-t*r.dx,z-r.v-t*r.dz)<.25;
+      }),'Broken road at Bipa Island '+[u,v]);
+    }
+  }
   if(p.key==='jangdok') assert.equal(local.deck(x,z),p.y);
   if(p.walks)await checkPromenades(p,nearby,x,z,traffic);
   await checkSurface(p);
   await checkApproach(p,x,z,y,yaw,pitch);
-  if(['pakyon','kuryongFalls','okryuValley','sangwon','ullim'].includes(p.key)){
+  if(['pakyon','kuryongFalls','okryuValley','sangwon','ullim','suyang','rimyongsu'].includes(p.key)){
     assert.equal(obj.material.customProgramCacheKey(),'north-falls');
     const shader={...THREE.ShaderLib.lambert,uniforms:{}};
     obj.material.onBeforeCompile(shader);
