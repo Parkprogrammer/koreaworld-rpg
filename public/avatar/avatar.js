@@ -177,10 +177,12 @@ function surface(m) {
   const prev = m.onBeforeCompile, key = m.customProgramCacheKey();
   const hair = isHair(m.name), skin = isSkin(m.name);
   const finish = V3(skin ? .024 : hair ? .046 : .012, skin ? .034 : hair ? .042 : .029, skin ? 1 : 0);
-  m.customProgramCacheKey = () => 'koop-surface-' + key;
+  const padU = m.userData.padU; // 겨울옷 부피 (거리 시민 윗옷만, 미터 uniform: npc walk-style PAD)
+  m.customProgramCacheKey = () => 'koop-surface-' + (padU ? 'pad-' : '') + key;
   m.onBeforeCompile = sh => {
     prev.call(m,sh);
     sh.uniforms.uFinish = {value:finish};
+    if (padU) { sh.uniforms.uPad = padU; sh.vertexShader = 'uniform float uPad;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed += normal * uPad;'); }
     sh.fragmentShader = 'uniform vec3 uFinish;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', `
       vec3 v = isOrthographic ? vec3(0.,0.,1.) : normalize(vViewPosition);
       #if NUM_DIR_LIGHTS > 0
@@ -534,11 +536,11 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
   // A street or shop can see thousands of different outfits. Only keep
   // their dyes while a cached double owns them. The wardrobe is separate.
   const doubleC = new Map();
-  const dye = (owner, src, hex, dk, trim = '') => {
+  const dye = (owner, src, hex, dk, trim = '', padU = null) => {
     const dyes = owner.dyes, cache = dyes ? doubleC : paintC;
-    const k = `${src.uuid}|${hex || ''}${dk ? 'd' : ''}|${trim}`;
+    const k = `${src.uuid}|${hex || ''}${dk ? 'd' : ''}|${trim}${padU ? '|p' : ''}`;
     let m = cache.get(k);
-    if (!m) { m = src.clone(); if (hex && m.color) { m.color.set(hex); if (dk) m.color.multiplyScalar(.72); } if (trim) tailor(m, trim); nightOf(m); cache.set(k, m); }
+    if (!m) { m = src.clone(); if (padU) m.userData.padU = padU; if (hex && m.color) { m.color.set(hex); if (dk) m.color.multiplyScalar(.72); } if (trim) tailor(m, trim); nightOf(m); cache.set(k, m); }
     if (dyes) { dyes.push(k); m.dyeUsers = (m.dyeUsers || 0)+1; }
     return m;
   };
@@ -1001,10 +1003,10 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
       const field = p.trim === 'work' && p[x.sl]?.startsWith('m-worker-');
       const ms = x.src.map((s, i) => isSkin(s.name) ? paintFor(s, sk, reT(4, s.name))
         : (x.sl === 'top' && p.top.endsWith('-suit-top') && (s.name === 'White' || s.name === 'Tie')) ? s
-        : (x.sl === AVC[32] ? hasH && isHair(s.name) : i === x.mn || field && s.name === 'Brown') ? paintFor(s, field ? fieldColors[s.name] || hex : hex, 0, x.sl === 'top' && !field ? p.trim : '')
+        : (x.sl === AVC[32] ? hasH && isHair(s.name) : i === x.mn || field && s.name === 'Brown') ? paintFor(s, field ? fieldColors[s.name] || hex : hex, 0, x.sl === 'top' && !field ? p.trim : '', x.sl === 'top' ? ins.padU : null)
           : (x.sl === AVC[32] && ins.sp && ((p.face && isEye(s.name) && i !== x.mn) || (bw && reT(5, s.name)))) ? hideMat : s);
       x.m.material = ms.length > 1 ? ms : ms[0];
-      if (x.sl === 'top' && x.m.geometry.userData.slv && ms.length === 1 && isSkin(x.src[0].name) && p.sleeve) x.m.material = [ms[0], paintFor(x.src[0], hex, 0)];
+      if (x.sl === 'top' && x.m.geometry.userData.slv && ms.length === 1 && isSkin(x.src[0].name) && p.sleeve) x.m.material = [ms[0], paintFor(x.src[0], hex, 0, '', ins.padU)];
     }
     if (!deferFace) faceTex(ins);
   }
@@ -1807,12 +1809,13 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
   // 재생 속도 = 실제 속도 / 제 속도라야 발이 미끄러지지 않는다. 너무 빠르거나 느리면 보폭을 바꾸는 게 맞으므로 범위를 둔다
   const clipRate = (ins, spd, run) => clipRateOf(ins?.p?.body, spd, run, ins?.w.scale.z / ins?.sc0);
   // 근접 시민과 함께하기 캐릭터도 플레이어와 같은 뼈 비율과 꾸미기 값을 사용한다.
-  async function makeDouble(raw, { stillNeeded, carry, batchOutfit, deferFace = false, sleeve = false } = {}) {
+  async function makeDouble(raw, { stillNeeded, carry, batchOutfit, deferFace = false, sleeve = false, pad = null } = {}) {
     await ensureReady();
     if (stillNeeded && !stillNeeded()) return null;
     const p = normalize(raw ?? ldJ(SKEY) ?? prof), ins = await buildInst(p, stillNeeded), fs = p.fs ?? 1, ns = p.ns ?? 1;
     if (sleeve) p.sleeve = true; // 겨울 거리 시민: 반팔 윗옷 위에 긴소매 (npc-avatars가 정한다)
     if (!ins) return null;
+    ins.padU = pad; // 겨울옷 부피 uniform {value: m} (npc walk-style PAD). 플레이어와 쌍둥이는 null
     if (ins.sp) for (const x of ins.pc) if (x.sl === AVC[32] && x.m.isSkinnedMesh && x.src.length === 1 && isSkin(x.src[0].name) && x.m.geometry.userData.bty !== undefined || x.g0) await sliceG(shapedGeoG(x.m, x.g0 || x.m.geometry, ins.sp, fs, ns));
     live.add(ins); await gap();
     if (!live.has(ins)) return null;
