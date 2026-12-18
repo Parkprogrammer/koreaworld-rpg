@@ -6,9 +6,10 @@
 //   Where: on the wall of the building that holds the shop point, on the face nearest to it that opens on a pavement, 1.6 to 2.4 m to
 //   one side of the point (the door side is unknown), 0.22 m off the wall, only on a face with a road within 10 m and 1.8 m of free
 //   ground in front; never on a road, in a building or in baked solid furniture, and at least 2.5 m from another unit.
-//   Drawing: one instanced mesh with a merged vertex coloured unit (+1 draw call within 200 m); units are solid (collider extra).
+//   Drawing: 12 boxes per unit in the shared street box pool (box-pool.js, no draw call of its own); units are solid (collider extra).
 //   Out of the main bundle (public/props-ext, loaded by sign-extras.js).
 import { hash, isBldg, pip } from './alley-life.js';
+import { boxPool } from './box-pool.js';
 const R = 200, MAX = 700;
 export const share = cat => (cat === 0 ? .45 : cat <= 5 ? .3 : 0);
 // the wall face of building P nearest to (x, z) that fronts a street: free ground at 0.6 and 1.8 m out and a road surface within 10 m
@@ -32,28 +33,25 @@ export function frontFace(P, x, z, isPave, isRoad) {
   }
   return best;
 }
-function unitGeometry(THREE) {
-  const P = [], C = [], I = [];
-  const B = (w, h, d, x, y, z, c) => { const g = new THREE.BoxGeometry(w, h, d).toNonIndexed(); g.translate(x, y + h / 2, z); const p = g.attributes.position.array, o = P.length / 3; for (let i = 0; i < p.length; i++) P.push(p[i]); for (let i = 0; i < p.length / 3; i++) { C.push(...c); I.push(o + i); } g.dispose(); };
-  // local x along the wall, +z out of the wall, y up; unit 0.86 x 0.62 x 0.3 on a 0.12 m stand
-  const steel = [.25, .26, .27], body = [.86, .86, .84], dark = [.1, .11, .12];
-  for (const a of [-.36, .36]) { B(.04, .12, .34, a, 0, .17, steel); }
-  B(.86, .62, .3, 0, .12, .17, body);
-  B(.46, .46, .01, .12, .2, .325, [.22, .23, .24]);      // fan grille
-  for (let k = 0; k < 5; k++) B(.46, .012, .012, .12, .23 + k * .09, .332, [.55, .56, .56]); // grille bars
-  B(.08, .08, .02, .12, .39, .335, dark);                 // fan hub
-  B(.14, .5, .01, -.3, .18, .325, [.7, .7, .68]);         // side panel seam
-  B(.04, .04, .24, -.34, .58, -.08, [.8, .8, .78]);       // pipes into the wall (the wall is 0.2 m behind the origin)
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
-  g.setAttribute('color', new THREE.Float32BufferAttribute(C.map(v => v ** 2.2), 3));
-  g.setIndex(I); g.computeVertexNormals();
-  return g;
-}
+// the unit as boxes in local space (x along the wall, +z out of it, origin 0.2 m off the wall on the ground):
+//   [w, h, d, x, y (bottom), z, linear rgb]; 0.86 x 0.62 x 0.3 on a 0.12 m stand, fan grille with bars, pipes into the wall
+const lin = c => c.map(v => v ** 2.2);
+export const UNIT = (() => {
+  const steel = lin([.25, .26, .27]), body = lin([.86, .86, .84]), dark = lin([.1, .11, .12]), L = [];
+  for (const a of [-.36, .36]) L.push([.04, .12, .34, a, 0, .17, steel]);
+  L.push([.86, .62, .3, 0, .12, .17, body]);
+  L.push([.46, .46, .01, .12, .2, .325, lin([.22, .23, .24])]);
+  for (let k = 0; k < 5; k++) L.push([.46, .012, .012, .12, .23 + k * .09, .332, lin([.55, .56, .56])]);
+  L.push([.08, .08, .02, .12, .39, .335, dark]);
+  L.push([.14, .5, .01, -.3, .18, .325, lin([.7, .7, .68])]);
+  L.push([.04, .04, .24, -.34, .58, -.08, lin([.8, .8, .78])]);
+  return L;
+})();
 
 export function createShopAc({ THREE }, scene) {
-  const G = () => globalThis.__game, shops = new Map(), per = new Map(), o3 = new THREE.Object3D();
-  let mesh = null, key = '', dead = 0, colls = [];
+  const G = () => globalThis.__game, shops = new Map(), per = new Map(), o3 = new THREE.Object3D(), lm = new THREE.Matrix4(), V = new THREE.Vector3(), Q = new THREE.Quaternion(), S = new THREE.Vector3();
+  const BM = new Float32Array(MAX * UNIT.length * 16), BC = new Float32Array(MAX * UNIT.length * 3);
+  let mesh = null, key = '', dead = 0, colls = [], count = 0;
   const chunkShops = (tx, tz) => {
     const k = tx + ',' + tz;
     if (!shops.has(k)) { shops.set(k, null); Promise.resolve(G()?.streamer?.shopsAt?.(tx, tz)).then(a => { shops.set(k, a || []); key = ''; }, () => shops.set(k, [])); }
@@ -105,8 +103,8 @@ export function createShopAc({ THREE }, scene) {
     const g = G(), ex = g.streamer.collider.extra;
     for (const c of colls) { const i = ex.indexOf(c); if (i >= 0) ex.splice(i, 1); }
     colls = [];
-    if (!mesh) { mesh = new THREE.InstancedMesh(unitGeometry(THREE), new THREE.MeshLambertMaterial({ vertexColors: true }), MAX); mesh.name = 'shop-ac'; mesh.frustumCulled = false; mesh.castShadow = true; }
-    let n = 0, cold = false, t0 = performance.now();
+    mesh ||= boxPool(THREE, scene);
+    let n = 0, nb = 0, cold = false, t0 = performance.now();
     for (let tx = Math.floor((px - R) / 500); tx <= Math.floor((px + R) / 500); tx++) for (let tz = Math.floor((pz - R) / 500); tz <= Math.floor((pz + R) / 500); tz++) {
       if (!per.has(tx + ',' + tz) && performance.now() - t0 > 6) { cold = true; continue; }
       const U = chunkUnits(tx, tz);
@@ -114,12 +112,12 @@ export function createShopAc({ THREE }, scene) {
       for (const [x, y, z, yaw, c] of U) {
         if ((x - px) ** 2 + (z - pz) ** 2 > R * R || n >= MAX) continue;
         o3.position.set(x, y - .01, z); o3.rotation.set(0, yaw, 0); o3.updateMatrix();
-        mesh.setMatrixAt(n++, o3.matrix); colls.push(c);
+        for (const [w, h, d, bx, by, bz, rgb] of UNIT) { lm.compose(V.set(bx, by + h / 2, bz), Q.identity(), S.set(w, h, d)).premultiply(o3.matrix).toArray(BM, nb * 16); BC.set(rgb, nb * 3); nb++; }
+        n++; colls.push(c);
       }
     }
     if (colls.length) ex.push(...colls);
-    mesh.count = n; mesh.instanceMatrix.needsUpdate = true;
-    if (n && !mesh.parent) scene.add(mesh); else if (!n && mesh.parent) mesh.removeFromParent();
+    mesh.set('shop-ac', BM, BC, nb); count = n;
     return !cold;
   }
   const tick = setInterval(() => {
@@ -133,12 +131,12 @@ export function createShopAc({ THREE }, scene) {
     if (!rebuild(P.x, P.z)) key = '';
   }, 1000);
   return {
-    get count() { return mesh ? mesh.count : 0; },
+    get count() { return count; },
     dispose() {
       dead = 1; clearInterval(tick);
       const ex = G()?.streamer?.collider?.extra;
       if (ex) for (const c of colls) { const i = ex.indexOf(c); if (i >= 0) ex.splice(i, 1); }
-      if (mesh) { mesh.removeFromParent(); mesh.geometry.dispose(); mesh.material.dispose(); mesh.dispose?.(); }
+      if (mesh) { mesh.clear('shop-ac'); mesh.release(); }
     },
   };
 }
