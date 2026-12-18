@@ -1,5 +1,5 @@
 // 자동 주행(Z) 점검: 플레이어 차가 실제 청크 차도 안에서, 차로 가운데로, 신호를 지키고, 다른 차와 겹치지 않고 목적지까지 간다.
-// Usage: node tests/autopilot-drive.mjs   (AP_ALL=1 10곳, AP_ONLY=이름 한 곳만, AP_DEBUG=1 자세히, AP_HB=1 급제동 위치, AP_PATH=1 경로)
+// Usage: node tests/autopilot-drive.mjs   (AP_ALL=1 10곳, AP_ONLY=이름(쉼표로 여러 곳), AP_DEBUG=1 자세히, AP_HB=1 급제동 위치, AP_PATH=1 경로)
 // 차량 물리는 src/fleet/index.js updateGroundVehicle의 지상 주행 식을 그대로 옮겨 쓴다(경사,건물 충돌 제외).
 
 import assert from 'node:assert/strict';
@@ -158,7 +158,7 @@ try {
   const all = [['강남역', [4377, 7606], 1200, 1500], ['신촌', 1300, -700], ['종로3가', 1800, 300], ['광화문', -900, 1700], ['골목 도착', [4377, 7606], 900, 700, 'in'], ['골목 출발', 'place:신촌', 900, -400, 'out'],
     ['서울대입구', 1400, -900], ['여의도', 1500, 900], ['잠실', -1600, 600], ['사당', -1200, -1100]]
     .map(t => t.length === 3 ? [t[0], place(t[0]), t[1], t[2]] : typeof t[1] === 'string' ? [t[0], place(t[1].slice(6)), ...t.slice(2)] : t);
-  const trips = all.filter(t => process.env.AP_ONLY ? t[0] === process.env.AP_ONLY : process.env.AP_ALL || all.indexOf(t) < 6);
+  const trips = all.filter(t => process.env.AP_ONLY ? process.env.AP_ONLY.split(',').includes(t[0]) : process.env.AP_ALL || all.indexOf(t) < 6);
   // 큰길(교통 그래프 c0..2)에서 minD..minD+80 m 떨어진 골목(c3,c4) 꼭짓점 중 (cx, cz)에 가장 가까운 것: [x, z, 방향x, 방향z]
   const alleyPoint = (cx, cz, minD) => {
     const X = traffic.apm.X, C = [];
@@ -308,7 +308,7 @@ try {
       }
       n++;
       if (!nearNode && Math.abs(v) > 1 && AP.lane === 0 && traffic.apm.X.laneCount(e) > 1 && traffic.apm.busOf(e) & 1) busT += 0.2; // 중앙 버스전용차로 주행(표본 0.2초마다, 막힌 길 비켜 가기 포함, 보고만 한다)
-      if (bad && !nearNode) { off++; if (side) walk++; if (process.env.AP_DEBUG && off < +(process.env.AP_OFFN || 8)) console.log(name, 'off', e.id, Math.round(car.pos.x), Math.round(car.pos.z), Math.round(AP.s), Math.round(e.L), v.toFixed(1), JSON.stringify(AP.kt), JSON.stringify(AP.rv), AP.ktN, 'lane', AP.lane, 'ov', JSON.stringify(AP.ov)?.slice(0, 80), 'nud', AP.nud, 'pk', AP.pkE?.id, 'lo', (car.pos.x - 0).toFixed(0)); }
+      if (bad && !nearNode) { off++; if (side) walk++; if (process.env.AP_DEBUG && off < +(process.env.AP_OFFN || 8)) console.log(name, 'off', e.id, Math.round(car.pos.x), Math.round(car.pos.z), Math.round(AP.s), Math.round(e.L), v.toFixed(1), JSON.stringify(AP.kt), JSON.stringify(AP.rv), AP.ktN, 'lane', AP.lane, 'ov', JSON.stringify(AP.ov)?.slice(0, 80), 'nud', AP.nud, 'pk', AP.pkE?.id, 'lat', AP.lat?.toFixed(2), 'LO0', traffic.apm.X.laneOff(e, 0, AP.s).toFixed(2), 'LO1', traffic.apm.X.laneOff(e, 1, AP.s).toFixed(2), 'n', traffic.apm.X.laneCount(e)); }
       if (!nearNode && Math.abs(v) > 2) {
         const dev = Math.abs(AP.cte); latSum += dev; latMax = Math.max(latMax, dev);
       }

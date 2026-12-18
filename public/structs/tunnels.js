@@ -271,16 +271,23 @@ export function createTunnels({ assetUrl, st, streamer, surfaceAt, traffic, tele
   }
   // 진입로 안에 놓인 소품(가로등, 볼라드, 가로수 덮개 등) 숨기기: 인스턴스 위치가 진입로 노면 안이면 크기 0
   // 행렬이 바뀐 메시만 다시 보고, 매 프레임 움직이는 메시(차량, 보행자: 0.4 초 사이 버전이 여러 번 오름)는 멈출 때까지 건너뛴다
-  const seen = new WeakMap(), UNSEEN = [-9, 0];
+  const seen = new WeakMap();
   // 인스턴스 메시 목록은 0.4 초마다 새로 모으고, 버전 확인은 매 프레임 (소품이 다시 놓인 그 프레임에 숨김)
   // 한 프레임에 4 ms까지만 보고, 다 못 보면 다음 프레임에 이어서 본다(빠르게 날 때 소품이 한꺼번에 다시 놓이면 수십 ms 걸렸다)
-  let ims = [], hi = 0;
+  let ims = [], hi = 0, sV = [], sB = [];
   let cur = null;
+  // the state of each listed mesh also lives in arrays beside ims (no WeakMap lookup or array per mesh per frame); the WeakMap
+  // keeps it across the 0.4 s list rebuilds
+  const mark = (o, v, b, c = ims[hi] === o ? hi : ims.indexOf(o)) => { seen.set(o, [v, b]); if (c >= 0) { sV[c] = v; sB[c] = b; } };
   function hideProps(full) {
     if (!scene || !grid.size && !inT) return;
     // The far skyline is already masked by near tiles. Its packed draw
     // slots move with the view and must not receive persistent prop edits.
-    if (full) { ims = []; scene.traverse(o => { if (o.isInstancedMesh && o.name !== 'seoul-skyline') ims.push(o); }); }
+    if (full) {
+      ims = []; scene.traverse(o => { if (o.isInstancedMesh && o.name !== 'seoul-skyline') ims.push(o); });
+      sV.length = sB.length = ims.length;
+      for (let c = 0; c < ims.length; c++) { const l = seen.get(ims[c]); sV[c] = l ? l[0] : -9; sB[c] = l ? l[1] : 0; }
+    }
     const t0 = performance.now();
     // 인스턴스가 많은 메시(원거리 상자 2만여 개 등) 하나를 한 번에 훑으면 17 ms까지 걸려, 64개마다 시간을 보고 넘으면 다음 호출에서 이어 간다
     const scan = (o, i, v) => {
@@ -291,22 +298,18 @@ export function createTunnels({ assetUrl, st, streamer, surfaceAt, traffic, tele
         if (!a[k] && !a[k + 1] && !a[k + 2]) continue;
         if (rampY(wx, wz, Infinity) < Infinity || (inT && segY(inT.G, wx, wz) != null)) { for (let j = 0; j < 11; j++) a[k + j] = 0; if (im.version === v) im.needsUpdate = true, v++; else im.needsUpdate = true; }
       }
-      cur = null; seen.set(o, [v, 0]); return true;
+      cur = null; mark(o, v, 0); return true;
     };
-    // 시계는 메시를 실제로 훑은 뒤에만 본다: 버전만 확인하고 넘어가는 메시(대부분)마다 보면 그 값이 검사보다 비쌌다
-    let spent = !!cur;
     if (cur && !scan(cur.o, cur.i, cur.v)) return;
-    for (let c = 0; c < ims.length; c++) {
-      if (spent) { if (performance.now() - t0 >= 4) break; spent = false; }
+    for (let c = 0; c < ims.length && ((c & 15) || performance.now() - t0 < 4); c++) {
       const o = ims[hi = (hi + 1) % ims.length];
       // 바뀌지 않았으면 그대로, 많이 바뀌는 중이면 멈출 때까지 기다렸다가 본다
-      const im = o.instanceMatrix, last = seen.get(o) ?? UNSEEN;
-      if (im.version === last[0] && !last[1]) continue;
-      if (im.version - last[0] > 3 && last[0] >= 0) { seen.set(o, [im.version, 1]); continue; }
-      if (last[1] && !full) continue;
-      seen.set(o, [im.version, 0]);
-      spent = true;
-      if (!scan(o, 0, im.version)) return;
+      const ver = o.instanceMatrix.version, lv = sV[hi], lb = sB[hi];
+      if (ver === lv && !lb) continue;
+      if (ver - lv > 3 && lv >= 0) { if (ver !== lv || !lb) mark(o, ver, 1, hi); continue; }
+      if (lb && !full) continue;
+      mark(o, ver, 0, hi);
+      if (!scan(o, 0, ver)) return;
     }
   }
   let cd = 0, tHole = 0, trip, firstMask = true, pend = [];

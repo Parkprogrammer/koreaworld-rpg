@@ -1036,7 +1036,7 @@ const FIT_TILT = new Set(['palace-kr-hwaseong-haenggung']);
 let groundFitP = null, groundFitErr = '';
 // 받기 실패는 기억하지 않음(다음 시도 때 다시 받음), 까닭은 groundFitErr(항목 e.fitErr로 보임)
 const groundFit = () => (groundFitP ||= Promise.resolve().then(() => import(/* @vite-ignore */ new URL('props/landmark-ground.js', document.baseURI).href)).then(m => m.make(THREE)).catch(err => { groundFitErr = String(err?.message || err); return (groundFitP = null); }));
-const getGltfLoader = () => (gltfLoaderP ||= Promise.all([import('three/addons/loaders/GLTFLoader.js'), import(/* @vite-ignore */ new URL('lib/meshopt_decoder.js', document.baseURI).href)]).then(([{ GLTFLoader }, { MeshoptDecoder }]) => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).register(p => ({
+const getGltfLoader = () => (gltfLoaderP ||= Promise.all([import('../gltf-lazy.js'), import(/* @vite-ignore */ new URL('lib/meshopt_decoder.js', document.baseURI).href)]).then(([{ GLTFLoader }, { MeshoptDecoder }]) => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).register(p => ({
   name: 'shareTex',
   loadTexture(i) {
     const t = p.json.textures[i], u = p.json.images[t.source].uri;
@@ -1341,6 +1341,7 @@ export function createLandmarkManager({
   const _sphere = new THREE.Sphere();
 
   const entries = [];
+  let SR = new Float64Array(0), SX = SR, SZ = SR, sK = 0;
   const footprints = [], viewWalls = [];
 
   for (const meta of SEOUL_TOP15_META) {
@@ -1525,6 +1526,7 @@ export function createLandmarkManager({
     });
   }
   function loadNear(e) {
+    if (e._li >= 0) SR[e._li] = 0;
     if (!e.nearPromise) {
       const gen = e.nearGen;
       e.nearPromise = (e.glb
@@ -1636,7 +1638,6 @@ export function createLandmarkManager({
   function ensureNear(pos) {
     if (disposed || !pos) return Promise.resolve([]);
     const jobs = [];
-    liveN = -1; // 다른 지점 기준으로 받기 시작한 항목도 다음 update가 보도록 전체 훑기
     for (const e of entries) {
       if (Math.hypot(e.x - pos.x, e.z - pos.z) < e.nearRadius * nk() + e.pre) jobs.push(loadNear(e));
     }
@@ -1676,8 +1677,6 @@ export function createLandmarkManager({
 
   function nk() { return nearScale?.() || 1; }
   let fitTick = 0;
-  const LIVE_SLACK = 250, live = [];
-  let liveX = NaN, liveZ = NaN, liveK = 0, liveN = -1;
   function update(pos, camera = null, elapsed = 0) {
     fitTick++;
     if (disposed || !pos) return;
@@ -1693,22 +1692,23 @@ export function createLandmarkManager({
     }
 
     const px = pos.x, pz = pos.z, now = performance.now(), k = nk();
-    // 멀리 있어 아무 일도 없는 항목(원거리 실루엣 없음, 받는 중 아님, 미리 받기와 충돌 외곽 반경 밖)은 건너뛴다.
-    // 기준점에서 LIVE_SLACK 넘게 움직이거나 반경 배율이 바뀌면 전체를 한 번 훑으며 목록을 다시 만든다: 그 프레임의 처리 내용은 전과 같다.
-    const scanAll = !(Math.hypot(px - liveX, pz - liveZ) < LIVE_SLACK) || k !== liveK || liveN !== entries.length;
-    if (scanAll) { liveX = px; liveZ = pz; liveK = k; liveN = entries.length; live.length = 0; }
-    const n = scanAll ? entries.length : live.length;
-    for (let j = 0; j < n; j++) {
-      const i = scanAll ? j : live[j];
+    // Idle far entries sleep until the player leaves a circle that keeps them idle (same result, no per-entry object reads)
+    if (SR.length !== entries.length || k !== sK) { SR = new Float64Array(entries.length); SX = new Float64Array(SR.length); SZ = new Float64Array(SR.length); sK = k; }
+    for (let i = 0; i < entries.length; i++) {
+      const r = SR[i];
+      if (r > 0) { const qx = px - SX[i], qz = pz - SZ[i]; if (qx * qx + qz * qz < r * r) continue; SR[i] = 0; }
       const e = entries[i];
       const dx = e.x - px, dz = e.z - pz;
       const distanceSquared = dx * dx + dz * dz;
-      if (scanAll && (e.farMesh || e.nearPromise || distanceSquared < (Math.max(e.nearRadius * k + e.pre, e.nearRadius + 1500) + LIVE_SLACK) ** 2)) live.push(i);
       const nr = e.nearRadius * k, isNear = distanceSquared < nr * nr;
       if (e.collF === 1 && distanceSquared < (e.nearRadius + 1500) ** 2 && !(e.collRetry > now)) loadColl(e, now);
 
       const pre = nr + e.pre;
-      if (!e.farMesh && !e.nearPromise && distanceSquared >= pre * pre) continue;
+      if (!e.farMesh && !e.nearPromise && distanceSquared >= pre * pre) {
+        const d = Math.sqrt(distanceSquared), r = Math.min(d - pre, e.collF === 1 || e.collF === 2 ? d - e.nearRadius - 1500 : 1e9) - 1;
+        if (r > 0) { SR[i] = r; SX[i] = px; SZ[i] = pz; e._li = i; }
+        continue;
+      }
       // A regional terrain tile can start at zoom 12 or the overview and
       // later be replaced by zoom 14. Re-seat its near rigid GLBs on the
       // existing staggered fit tick, including the roof and collision tops.

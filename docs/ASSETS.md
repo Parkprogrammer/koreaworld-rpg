@@ -2,6 +2,12 @@
 
 New model or texture? See [CONTRIBUTING-ASSETS.md](CONTRIBUTING-ASSETS.md) for budgets, license rules and the `contributions/assets/` manifest. This page lists where the assets and data already in the game come from. Generator scripts in `scripts/` are the detailed record for each file.
 
+### North Korea / 북한
+
+[North Korea and Pyongyang](NORTH.md) lists KP sources, dates, attribution, transformations and limits. The vector database is under ODbL 1.0. Elevation and land cover have separate terms.
+
+[북한 지도와 평양 외관](NORTH.md)에 북한 자료의 출처, 시점, 저작권, 가공 방법과 한계를 정리했다. 벡터 데이터베이스는 ODbL 1.0을 따르며 고도와 피복은 별도 조건을 적용한다.
+
 ### Palace walk / 광화문에서 흥례문까지
 
 The models `gwanghwamun-square.glb` and `palace-gyeongbokgung.glb` in `public/models/heroes/` are original KO-OP artwork (CC-BY-SA-4.0). The mapped layouts use Overture Maps Foundation and OpenStreetMap contributors (ODbL). The [Woldae stairs](https://commons.wikimedia.org/wiki/File:Gwanghwamun_Woldae(20240413)_1.jpg), [Haechi Madang at night](https://commons.wikimedia.org/wiki/File:Nightview_of_the_Gwanghwamun_Square_2024.jpg) and [inner gate](https://commons.wikimedia.org/wiki/File:경복궁_광화문_내부_(1).jpg) are visual references. No image pixels were imported. Rebuild via `scripts/gwanghwamun/build-square.sh`, `scripts/blender/gen_palaces.py` and `scripts/palaces/apply_palace_meta.py`.
@@ -121,7 +127,7 @@ The original MP3 files were loudness normalized with FFmpeg in two passes (`loud
 
 ## 3D models made for this project (CC-BY-SA-4.0)
 
-Everything else under `public/models/` (including `public/models/heroes/` and `public/models/arch/`) and `public/zones/*.glb` is original geometry built by scripts in this repository (Blender `scripts/blender/*.py`, Node `scripts/gen-*.mjs`), with vertex colors or the shared atlas `public/models/arch/atlas.png`. These own-work 3D models are licensed under `CC-BY-SA-4.0` with attribution `KO-OP (yj-yu/koreaworld-rpg)` (source code and generator scripts remain MIT). Apart from the CC0 models listed above, no third-party meshes, logos or brand artwork are embedded.
+Everything else under `public/models/` (including `public/models/heroes/` and `public/models/arch/`) and `public/zones/*.glb` is original geometry built by scripts in this repository (Blender `scripts/blender/*.py`, Node `scripts/gen-*.mjs`), with vertex colors or the shared atlas `public/models/arch/atlas.png`. These own-work 3D models are licensed under `CC-BY-SA-4.0` with attribution `KO-OP (yj-yu/koreaworld-rpg)` (source code and generator scripts are licensed under `AGPL-3.0-or-later`). Apart from the CC0 models listed above, no third-party meshes, logos or brand artwork are embedded.
 
 | Group | Files | Placement data | Notes |
 |---|---|---|---|
@@ -133,7 +139,7 @@ Everything else under `public/models/` (including `public/models/heroes/` and `p
 | Satellite model and rocket map marker in the space scene | `public/space/space.js` (built in code) | | One generic box and solar panel shape for every satellite, not modeled on a specific spacecraft; sizes are enlarged for viewing |
 | Vehicles | `public/models/*-pack.fmb` | | Generic vehicles with generic names, not modeled on specific products |
 | Gas station canopies | `public/models/gas-canopy-*.glb` | Overture places | Plain canopy, no logos |
-| Campus plaza | `public/zones/snu-gate-plaza.glb` | OSM | The floor inlay uses the Seoul National University emblem (`data/zone-src/snu_seal.webp`, from the university's public UI download, used with the university's knowledge for this depiction). It is not covered by the MIT or CC-BY-SA-4.0 license and must not be reused elsewhere |
+| Campus plaza | `public/zones/snu-gate-plaza.glb` | OSM | The floor inlay uses the Seoul National University emblem (`data/zone-src/snu_seal.webp`, from the university's public UI download, used with the university's knowledge for this depiction). It is not covered by the AGPL-3.0-or-later or CC-BY-SA-4.0 license and must not be reused elsewhere |
 | SNU Gwanak detailed buildings | `public/zones/snu-buildings.glb` | `yj-yu/gwanak-rpg` (`campus.json`, MIT), baked by `scripts/bake-snu-buildings.py` | Procedural geometry and canvas textures for 13 dongs (60, 62, 62-1, 64, 70, 72, 73, 103, 129, 151, 223, 301, 302). Source SHA is recorded in `public/zones/snu.json` and GLB asset extras. Unverified facade details and heights carry estimates from the source generators |
 
 ### Egg Yellow in Bongcheon / 봉천동 에그옐로우

@@ -111,6 +111,7 @@ const consumers = {
   'tunnel-roads.json': ['src/lazy-entry.js'],
   'road-links.json': ['src/lazy-entry.js'],
   'side-roads.json': ['src/lazy-entry.js'],
+  'turn-links.json': ['src/lazy-entry.js'],
   'community.json': ['src/worker-init-data.js'],
   'fleet-meta.json': ['src/fleet/models.js'],
   'apt-dong-numbers.json': ['public/props-ext/sign-extras.js'],

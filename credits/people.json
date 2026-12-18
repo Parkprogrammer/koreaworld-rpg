@@ -187,17 +187,35 @@
       ]
     },
     {
+      "id": "seunghoonator-png",
+      "name": "seunghoonator-png",
+      "github": "seunghoonator-png",
+      "kind": "human",
+      "match": ["e6bc775dd93f754a"],
+      "notes": [
+        {
+          "date": "2026-12-18",
+          "en": "Thank you for halving the cost of pedestrian sidewalk height lookups with results proven identical over 84,561 replayed queries, and for connecting the east walk of Gwanghwamun Square to the real sidewalk.",
+          "ko": "보행자 보도 높이 조회 비용을 절반으로 줄이고 8만 4561건을 다시 재생해 결과가 같음을 확인해 주셨고, 광화문광장 동쪽 보행로를 실제 보도와 이어 주셔서 고맙습니다."
+        }
+      ]
+    },
+    {
       "id": "pilab-mac",
       "name": "PILab asset machine",
       "kind": "machine",
       "owner": "yj-yu",
-      "match": ["2d9f3e399ec42d31"]
+      "match": [
+        "2d9f3e399ec42d31"
+      ]
     },
     {
       "id": "claude",
       "name": "Claude (AI agent)",
       "kind": "ai",
-      "match": ["cd29c5ac348a026a"],
+      "match": [
+        "cd29c5ac348a026a"
+      ],
       "notes": [
         {
           "date": "2026-12-16",
@@ -210,7 +228,9 @@
       "id": "github-actions",
       "name": "GitHub Actions",
       "kind": "bot",
-      "match": ["e7cd911927c7d1ac"]
+      "match": [
+        "e7cd911927c7d1ac"
+      ]
     }
   ]
 }

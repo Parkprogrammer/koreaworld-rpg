@@ -1,7 +1,7 @@
 // 서울대 관악캠퍼스: gwanak-rpg에서 내보낸 에셋(public/snu/*.glb)을 실제 자리에 놓는다
 // 캠퍼스에서 2.5 km 안으로 들어오면 그때부터 받는다 (첫 화면 무게를 늘리지 않게)
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { GLTFLoader } from './gltf-lazy.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { heightAt } from './world.js';

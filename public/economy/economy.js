@@ -175,22 +175,32 @@ export async function createEconomy({ G, toast = () => {}, toLL, gu: guAt, regio
   const workedToday = () => { const l = lifeNow(); if (l?.done) return jobDays.has(l.done); try { return +localStorage.getItem(jobKey) === kstNow().day; } catch { return false; } };
   const markWorked = () => { const l = lifeNow(); if (l?.done) jobDays.add(l.done); else try { localStorage.setItem(jobKey, String(kstNow().day)); } catch {} };
   const shopOpen = o => { const p = HOURS[o.id] || HOURS.TRADE, h = Math.floor(clk()); return p[h % 24] >= .1 && p[(h + o.hours - 1) % 24] >= .1; };
+  // 10차 비평: 일하는 사람이 근무 시간(지금부터 4시간 안에 일이나 출근길)에 알바를 잡지 않는다. 무직, 학생, 은퇴, 구직중은 된다
+  const freeJob = n => !n || /무직|학생|은퇴|구직|없음/.test(n.occupation || '') || n.age < 19;
+  const dutyEnd = (n, h, hours) => {
+    const rs = (n?.plan || []).filter(r => r[2] === 'work_focus' || (r[2] === 'commute_transit' && r[3] !== 'home' && !n.plan.some(q => q[2] === 'work_focus' && q[1] <= r[0])));
+    const hit = rs.filter(r => [h, h + 24, h - 24].some(x => r[0] < x + hours && r[1] > x));
+    return hit.length ? Math.max(...n.plan.filter(r => r[2] === 'work_focus' && r[0] >= Math.min(...hit.map(q => q[0]))).map(r => r[1]).concat(hit.map(r => r[1]))) : 0;
+  };
+  const hm = x => String(Math.floor(x % 24)).padStart(2, '0') + ':' + String(Math.round(x % 1 * 60) % 60).padStart(2, '0');
   function takeJob(o) {
+    const me = lifeNow()?.n, de = !freeJob(me) && dutyEnd(me, clk(), o.hours);
+    if (de) return toast(`💼 ${hm(de)}까지 일할 시간이라 지금은 알바를 할 수 없어요. 일이 끝난 뒤나 쉬는 날에 지원해 주세요`), false;
     if (workedToday()) return toast('오늘은 이미 알바를 했어요. 하루에 한 번만 일할 수 있어요'), false;
     if (!shopOpen(o)) return toast(`${o.name}은(는) 지금 문을 닫았거나 근무가 끝나기 전에 닫아요. 영업 시간에 지원해 주세요`), false;
     job = { ...o, t0: 0, left: 60 };
-    G.phone?.().then(p => p.setNav?.({ name: o.name, x: o.x, z: o.z })).catch(() => {});
+    G.phone?.().then(p => p.setNav?.({ name: o.name, x: o.x, z: o.z, quiet: 1 })).catch(() => {});
     toast(`${o.icon} ${o.name} 알바 지원: 가게에 가면 근무가 시작됩니다 (시급 ${won(o.hourly)})`);
   }
   function tickJob(dt) {
     if (!job) return;
     const P = G.st.pos, d = Math.hypot(job.x - P.x, job.z - P.z);
-    if (!job.t0) { if (d < 25) { if (workedToday() || !shopOpen(job)) { toast('지금은 근무를 시작할 수 없어요 (오늘 이미 일했거나 가게가 닫았어요)'); job = null; return; } job.t0 = Date.now(); job.h0 = clk(); toast(`⏱️ ${job.name}에서 근무 시작: ${job.hours}시간 (1분 동안 가게 근처에 있어 주세요)`); } return; }
+    if (!job.t0) { if (d < 25) { const me = lifeNow()?.n; if (workedToday() || !shopOpen(job) || (!freeJob(me) && dutyEnd(me, clk(), job.hours))) { toast('지금은 근무를 시작할 수 없어요 (오늘 이미 일했거나, 가게가 닫았거나, 본업 시간이에요)'); job = null; return; } job.t0 = Date.now(); job.h0 = clk(); toast(`⏱️ ${job.name}에서 근무 시작: ${job.hours}시간 (1분 동안 가게 근처에 있어 주세요)`); } return; }
     if (d > 60) { toast('가게를 떠나서 근무가 취소됐어요'); job = null; return; }
     job.left = 60 - (Date.now() - job.t0) / 1e3; // 벽시계로 1분 (느린 화면에서 타이머가 띄엄띄엄 돌아도 늘어지지 않게)
     if (job.left <= 0) {
       const pay = job.hourly * job.hours; G.quests?.addWon?.(pay);
-      sv.work.n++; sv.work.won += pay; save(); markWorked();
+      sv.work.n++; sv.work.won += pay; save(); markWorked(); { const l = lifeNow(); if (l?.done && freeJob(l.n)) l.ptDay = l.done; }
       const done = ((clk() - job.h0 + 24) % 24) * 60; (typeof G.npc === 'function' ? G.npc() : G.npc)?.advClock?.(Math.max(0, Math.round(job.hours * 60 - done)));
       toast(`💵 근무 끝: ${won(pay)} 입금 (시급 ${won(job.hourly)} x ${job.hours}시간)`); job = null;
     }
