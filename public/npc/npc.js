@@ -70,6 +70,7 @@ export function createNpcManager(
   const homeIn = new Map(), atHome = (n, h) => homeIn.get(n.uuid) === planAt(n, h)?.[0];
   // 지방 도시 시민(npc/regional-citizen.js): 서울 시민 묶음을 그 지역 이름,동네,장소로 바꾼 묶음. refreshActive 가 지역마다 정함
   let regCur = null, inNorth = false;
+  let tradMk = []; // 전통시장 가운데 (data/seoul-markets.json): 장 본 봉지, 끌개 몫에 쓴다
   const northAt = (x, z) => !!streamer.korea?.north?.has(x, z);
   // The KP layer has only anonymous pavement walkers. Keep the KR residents, their
   // social data, names, density and regional schedules out of the northern scene.
@@ -344,6 +345,8 @@ export function createNpcManager(
     const an = g.yaw + k * 1.05, x = g.x + sin(an) * 1.05, z = g.z + cos(an) * 1.05;
     return swOk(x, z, 2) ? [x, z] : kidXY(g, a.ks);
   };
+  // 전통시장 160 m 안에서 출퇴근, 일이 아닌 사람 (시장 보러 온 사람으로 본다, 추정)
+  const inTradMk = a => !/commute|work/.test(a.activity || '') && tradMk.some(([x, z]) => d2(x, z, a.x, a.z) < 160);
   const kidXY = (g, ks = 1) => {
     const x = g.x - sin(g.yaw) * .8 + cos(g.yaw) * .52 * ks, z = g.z - cos(g.yaw) * .8 - sin(g.yaw) * .52 * ks;
     return swOk(x, z, 2) ? [x, z] : [g.x - sin(g.yaw) * .95, g.z - cos(g.yaw) * .95];
@@ -2823,8 +2826,8 @@ export function createNpcManager(
         a.sph = a.sit && !a.stall && seatPhoneOn(a.hs0, n?.age ?? 30, simT); // 벤치에 앉으면 꽤 많은 시간 휴대폰을 본다 (추정, 근거리 아바타는 두 손, 군중은 빈손 하나로 든다)
         a.strl = !a.stall && (a.sit ? !!a.strl : a.arch !== 'kr-senior-m' && pushesStroller(a.hs0, n?.age ?? 0, h, isR, a.activity)); // 앉아 쉬는 동안에도 유모차는 옆에 세워 둔다
         a.wet = isR && !(a.soloCanopy || a.sharedCanopy || a.passGrip || a.liftGrip) && !a.sit; // 우산 없이 비를 맞는 중 (근거리 아바타는 손으로 머리를 가린다)
-        a.trl = !a.stall && !a.strl && (a.sit ? !!a.trl : pullsTrolley(a.hs0, n?.age ?? 0, n?.sex !== T.ch.sx[0], h, isR, a.activity, !!a.marketWalk)); // 장바구니 끌개 (walk-style.js, 추정)
-        a.sbg = !a.stall && !a.strl && !a.trl ? shopBag(a.hs0, a.activity, !!a.marketWalk, h, isR) : 0; // 장 본 봉지 (walk-style.js, 추정)
+        a.trl = !a.stall && !a.strl && (a.sit ? !!a.trl : pullsTrolley(a.hs0, n?.age ?? 0, n?.sex !== T.ch.sx[0], h, isR, a.activity, inTradMk(a))); // 장바구니 끌개 (walk-style.js, 추정)
+        a.sbg = !a.stall && !a.strl && !a.trl ? shopBag(a.hs0, a.activity, inTradMk(a), h, isR) : 0; // 장 본 봉지 (walk-style.js, 추정)
         // 한잔한 사람 (추정): 금토 밤 번화가에서 먼 군중과 같은 몫(ambE.tipsy, 22시 넘어 늘어 새벽 1시 무렵 가장 많음). 20~65세, 사람마다 고정
         a.tps = !a.stall && !a.sit && !a.strl && (n?.age ?? 30) >= 20 && (n?.age ?? 30) <= 65 && (Math.imul(a.hs0, 0x27d4eb2d) >>> 0) % 1000 < (ambE.tipsy || 0) * 1000;
         a.wsN = a.sit ? 0 : pickStyle({ seed: a.hs0, age: n?.age, male: n?.sex === T.ch.sx[0], b5: a.b5, mood: a.md, activity: a.activity, carry: !!a.carry || a.strl || a.trl || !!a.sbg || a.hih || a.hihT > simT - .5, cane: a.arch === 'kr-senior-m' || a.strl || a.trl || a.hih || a.hihT > simT - .5, rush: a._rush || a._brisk },
@@ -3203,6 +3206,7 @@ export function createNpcManager(
       regCap = m.createRegionalCap(p => fetch(assetUrl(p)).then(r => (r.ok ? r.arrayBuffer().then(inflate) : null)), cells => { if (dens?.addCells?.(cells)) lastKey = ''; });
     })
     .catch(e => console.warn('[npc] regional crowd off', e.message)), null);
+  getJ('data/seoul-markets.json').then(j => { if (!disposed && Array.isArray(j)) tradMk = j.filter(m => m?.c).map(m => [toX(m.c[1]), toZ(m.c[0])]); }).catch(() => {});
   // 시민 생활 밀도: NPC 준비와 독립 로드(실패해도 기존 군중 휴리스틱 유지). 도착하면 다음 갱신에 반영
   Promise.all([getJ('data/citizens/capacity.bin', 'arrayBuffer'), getJ('data/citizens/curves.json')])
     .then(([b, c]) => { if (!disposed) { dens = createCitizenDensity(b, c); lastKey = ''; } return import(/* @vite-ignore */ new URL('npc/npc-sim.js', D.baseURI).href).then(m => { if (!disposed) { sim = m.create(b, {
