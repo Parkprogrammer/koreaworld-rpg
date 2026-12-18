@@ -330,7 +330,6 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadHer
     river: [39.019016,125.7561927,103,-.105],
     kwaksan: [39.6846435,125.0792739,3.4,-.128],
     goeup: [39.6070951,125.3080657,68.4,-.096],
-    namdae: [37.9715493,126.5565915,352,-.118],
     friendship: [40.1117987,124.397072,313.5,-.06],
     walkway: [39.1754139,127.4294073,73,-.04],
     wonsan: [39.1722413,127.4344845,37.6,-.045],
@@ -338,15 +337,15 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadHer
   function view(name, x, z) {
     const p = sites.find(s => s.name === name && Math.hypot(x-s.x, z-s.z) < 12);
     if (!p && !surf.codeAt(x, z)) return;
-    if (name === '백두산') return [x, z, .89, .24];
-    const k = /^(평양|평양시|북한 평양시)$/.test(name) ? 'square'
+    const k = name==='백두산' ? 'janggunPeak'
+      : /^(평양|평양시|북한 평양시)$/.test(name) ? 'square'
       : /^(개성|개성시)$/.test(name) ? 'namdae'
       : /^(원산|원산시)$/.test(name) ? 'walkway'
       : /^(신의주|신의주시)$/.test(name) ? 'friendship'
       : name === '대동강' || p?.key === 'ship' ? 'river'
       : name === '려명거리' || p?.key.startsWith('ryomyong') ? 'ryomyong'
       : name === '미래과학자거리' ? 'unha' : p?.key;
-    const entry = p?.view || approaches[k];
+    const entry = p?.view || approaches[k] || sites.find(s=>s.key===k)?.view;
     if (!entry) return;
     const [lat,lon,heading,pitch] = entry;
     return [...toXZ(lat,lon), -heading*Math.PI/180, pitch];
@@ -383,7 +382,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadHer
     }
     return river;
   }
-  const shared={};
+  const shared={},culture={},stationPaint={};
   let lastX=Infinity,lastZ=Infinity;
   // A trip can put several independently loaded districts in sight. Wait for
   // all of them at spawn, reuse neighbouring paints and release old geometry,
@@ -406,15 +405,16 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadHer
         continue;
       }
       if (d.task){work.push(d.task);continue;}
-      const station=d.sites.find(s=>['station','kwaksan','goeup'].includes(s.key));
+      const second=d.sites[0]?.finish==='culture';
+      const station=d.sites.find(s=>['station','kwaksan','goeup','sinuiju'].includes(s.key));
       const task=Promise.all([loadScenery(), capital && file('skyline'),
         d.pack ? file(d.pack) : modelData(capital?'models':'cities'),
-        station && stationArt(), d.pack && loadHeritage?.()]).then(([m,buf,models,art,paint])=>{
+        station && stationArt(), d.pack && loadHeritage?.(second?'north-culture.js':'heritage.js')]).then(([m,buf,models,art,paint])=>{
         if (signal.aborted || d.task!==task)return;
         d.city=m.createPyongyang({
           scene, name:d.name, sites:d.sites, collider, models, blocks:buf && JSON.parse(td.decode(buf)),
           art, registerTread:b=>registerTread(b,d), station:station?.name.slice(0,-1),
-          shared:d.pack && shared, ink:paint?.paintHeritage,
+          shared:d.pack && (station?stationPaint:second?culture:shared), ink:paint?.paintHeritage,
         });
       }).catch(e=>{
         if(d.task===task) {
