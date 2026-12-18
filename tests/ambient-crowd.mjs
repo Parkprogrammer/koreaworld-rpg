@@ -2,7 +2,7 @@
 // Far street crowd (public/npc/ambient-crowd.js): density target, keep right, walk light, spacing, cost. Synthetic pavement grid.
 // node tests/ambient-crowd.mjs
 import assert from 'node:assert/strict';
-import { createAmbientSim, weidmann, AMB, nightKeep, plazaChains, yardChains, parkPerM } from '../public/npc/ambient-crowd.js';
+import { createAmbientSim, weidmann, AMB, nightKeep, plazaChains, yardChains, parkPerM, RAIL_HUBS, railHubPeople } from '../public/npc/ambient-crowd.js';
 
 let sd = 12345; const rand = () => ((sd = (sd * 1103515245 + 12345) >>> 0) / 4294967296);
 // A 4 x 4 block grid (120 m blocks), pavement both sides of every street, crossings at every corner.
@@ -256,4 +256,13 @@ console.log('[ambient] ok');
   for (const i of kids) if (m.ch[i]) { const j = m.mate[i]; if (j >= 0 && m.mate[j] === i && !kids.has(j)) withAdult++; else alone++; }
   console.log(`[ambient] children: ${withAdult} with an adult, ${alone} alone, escorted ${m.stats.escorted}`);
   assert.ok(withAdult > 5 && alone <= withAdult * .1, 'children walk with an adult');
+}
+// rail terminals: travellers on the street by the hour (estimated users a day x hour share x street share x 150 s)
+{
+  const [, , n, sh] = RAIL_HUBS[0], at = h => railHubPeople(n, sh, h, false);
+  let day = 0; for (let h = 0; h < 24; h += .25) day += at(h) * .25;
+  console.log(`[ambient] Seoul Station street travellers: 08:20 ${at(8.33).toFixed(0)}, 03:00 ${at(3).toFixed(1)}, person-hours a day ${day.toFixed(0)}`);
+  assert.ok(at(8.33) > 100 && at(8.33) < 300, 'Seoul Station morning travellers on the street');
+  assert.equal(at(3), 0, 'no trains at 3 a.m.');
+  assert.ok(Math.abs(day - n * sh * 150 / 3600) < 1, 'the day sums to users x street share x 150 s');
 }
