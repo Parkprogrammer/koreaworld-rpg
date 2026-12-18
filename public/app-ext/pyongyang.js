@@ -134,7 +134,7 @@ function paint(THREE, lamps, regional) {
 
 function lightStone(r) { const v=224+Math.round(r*29); return 'rgb('+v+','+v+','+(v-2)+')'; }
 
-function decoder(T,buf) {
+export function decoder(T,buf) {
   const dv=new DataView(buf), length=dv.getUint32(0,true), base=4+length;
   const directory=new Map(JSON.parse(new TextDecoder().decode(new Uint8Array(buf,4,length))).map(p=>[p.key,p]));
   const linear=Array.from({length:256},(_,i)=>new T.Color(i*0x010101).r);
@@ -223,16 +223,29 @@ export function createPyongyang({ scene, sites, collider, blocks, models, name =
   const { directory, geo }=decoder(T,models);
   const material=new T.MeshLambertMaterial({ vertexColors:true,side:T.DoubleSide,map:paint(T,false,!blocks),
     emissive:0xfff7e7,emissiveMap:paint(T,true,!blocks),emissiveIntensity:0 });
+  const shapes=[];
   const objects=sites.map(p=>{
     const spec=directory.get(p.key);
     const r=p.angle*PI/180;
-    collider.addExtra(collisions({...p,r},spec.colliders));
+    shapes.push(...collisions({...p,r},spec.colliders));
     return { ...p, spec, r };
   });
+  collider.addExtra(shapes);
   const skyline=blocks ? distant(T,group,material,blocks) : null;
   group.visible=false;
   scene.add(group);
   return {
+    dispose() {
+      scene.remove(group);
+      collider.removeExtra?.(shapes);
+      group.traverse(item=>{
+        item.geometry?.dispose();
+        if(item.isInstancedMesh)item.dispose();
+      });
+      material.map.dispose();
+      material.emissiveMap.dispose();
+      material.dispose();
+    },
     update(pos, loaded) {
       const center=sites[0];
       group.visible=Math.hypot(pos.x-center.x,pos.z-center.z)<15500;
