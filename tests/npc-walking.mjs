@@ -390,5 +390,9 @@ console.log('[PASS] Live zebra, kerbs, height separation, vehicle gaps and cross
     minD = Math.min(minD, Math.hypot(walker.x - prop.x, walker.z - prop.z));
   }
   assert.ok(minD > .4, 'oncoming walker steers around the stroller ' + minD.toFixed(2));
+  // 벤치 앞에 세워 둔 유모차(앉은 부모, 움직이지 않음)도 비켜 간다
+  { const fl = pedestrianFlow(() => true), w2 = { x: 4, y: 0, z: .05, ch }, parked = { x: 0, y: 0, z: 0 }; let m2 = Infinity;
+    for (let i = 0; i < 180; i++) { fl.frame([w2, parked], dt); if (i === 0) parked._walk.own = parked; const sw = fl.steer(w2, -1, 0, 1.3, dt); w2.x += sw.fx * sw.scale * 1.3 * dt; w2.z += sw.fz * sw.scale * 1.3 * dt; m2 = Math.min(m2, Math.hypot(w2.x, w2.z)); }
+    assert.ok(m2 > .4 && w2.x < -1, 'walker passes a parked stroller ' + m2.toFixed(2) + ' ' + w2.x.toFixed(1)); }
   console.log('[PASS] strollers: others pass around, the pusher keeps going (min gap ' + minD.toFixed(2) + ' m)');
 }

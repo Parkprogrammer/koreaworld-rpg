@@ -1097,7 +1097,7 @@ export function createMotion(THREE, opt = {}) {
     // 계산을 마친 뒤 폭을 돌려놔도 손과 화면의 상대 위치는 유지된다.
     const scale = ins.w.scale, sx = scale.x, sz = scale.z;
     const wsReach = wsW > .01 && (wsK === STY.behind || wsK === STY.call || wsK === STY.pocket); // 가방은 오른손: 뒷짐은 왼손만, 통화는 원래 왼손
-    if (ins.item || p || seated || snack || wsReach || ins.stW > .01 || ins.tlW > .01 || ins.hhW > .01 || mo.readF || mo.fid?.k === 'phone' || mo.fid?.k === 'sleeve') scale.x = scale.z = scale.y;
+    if (ins.item || p || seated || snack || wsReach || ins.stW > .01 || ins.tlW > .01 || ins.hhW > .01 || ins.sbW > .01 || mo.readF || mo.fid?.k === 'phone' || mo.fid?.k === 'sleeve') scale.x = scale.z = scale.y;
     ins.w.updateMatrixWorld(true);
     feet.forEach(([l, f, socket], i) => {
       _r[i].copy(l.matrixWorld).invert().multiply(f.matrixWorld);
@@ -1136,7 +1136,8 @@ export function createMotion(THREE, opt = {}) {
     if (ins.stW > .01 && citizen && !canopy && !seated) pushStroller(ins, ins.stW, S);
     if (ins.tlW > .01 && citizen && !canopy && !seated) pullTrolley(ins, ins.tlW, S);
     if (ins.hhW > .01 && ins.hhH && citizen && !canopy && !seated) holdHands(ins, ins.hhH, citizen.hih ? 1 : 0, ins.hhW, S);
-    if (ins.tkW > .01 && citizen && !canopy && !(ins.stW > .5) && !(ins.tlW > .5) && !(ins.hhW > .5)) talkHand(ins, ins.tkW, S, ins.tkB || 0);
+    else if (ins.sbW > .01 && ins.sbH && citizen && !canopy && !seated) holdHands(ins, ins.sbH, 0, ins.sbW, S); // 장 본 봉지: 왼손을 봉지 손잡이 점으로
+    if (ins.tkW > .01 && citizen && !canopy && !(ins.stW > .5) && !(ins.tlW > .5) && !(ins.hhW > .5) && !(ins.sbW > .5)) talkHand(ins, ins.tkW, S, ins.tkB || 0);
     if (ins.shW > .01 && citizen && !canopy) shieldHead(ins, ins.shW * mo.moveW, S);
     if (mo.fid?.k === 'warm' && !canopy) { const u = mo.fid.t / FIDS.warm[0]; warmHands(ins, sm(u * 4) * sm((1 - u) * 4) * mo.idleW, S); }
     else if (ins.callPhone) ins.callPhone.visible = false;
@@ -1549,7 +1550,9 @@ function walkStyle(THREE, ins, a, motion, walking, dt) {
   ins.stW = (ins.stW || 0) + ((a.strl && !a.sit ? 1 : 0) - (ins.stW || 0)) * Mn(1, dt * 3);
   ins.tlW = (ins.tlW || 0) + ((a.trl && !a.sit ? 1 : 0) - (ins.tlW || 0)) * Mn(1, dt * 3);
   ins.hhW = (ins.hhW || 0) + ((a.hH && !a.sit ? 1 : 0) - (ins.hhW || 0)) * Mn(1, dt * 4);
-  if (a.hH) ins.hhH = a.hH; // 손을 놓을 때는 마지막 점에서 풀어 내린다
+  if (a.hH) ins.hhH = a.hH;
+  ins.sbW = (ins.sbW || 0) + ((a.sbH && !a.sit ? 1 : 0) - (ins.sbW || 0)) * Mn(1, dt * 4);
+  if (a.sbH) ins.sbH = a.sbH; // 손을 놓을 때는 마지막 점에서 풀어 내린다
   ins.sphW = (ins.sphW || 0) + ((a.sph && a.sit && a.st?.tableYaw == null && !a.spoon && !a.snack && !(a.talkT > 0) ? 1 : 0) - (ins.sphW || 0)) * Mn(1, dt * 2.5);
   { const mo = motion.mo, x = a.xl && a.sit && mo.sitW > .9 && ins.p?.legs !== 'f-formal-legs' && !mo.turn?.sitting ? 1 : 0; // 다리 꼬기 (치마는 손 자리 때문에 뺀다)
     if (x && a.xl - 1 !== mo.crossTop && mo.crossW > .02) mo.crossW = Mx(0, mo.crossW - dt * 1.2); else { if (x) mo.crossTop = a.xl - 1; mo.crossW = (mo.crossW || 0) + (x - (mo.crossW || 0)) * Mn(1, dt * 1.6); } }

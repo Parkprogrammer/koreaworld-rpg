@@ -8,7 +8,7 @@ import { createTaxiDemand } from './taxi-demand.js';
 const { abs: Mabs, floor: Mfloor, round: Mround, min: Mmin, max: Mmax, hypot: Mhypot, sqrt: Msqrt } = Math;
 // same cell key and segment projection as src/props/streetlight-placement.js key and src/streamer.js segProj
 const cellKey = (i, j) => i * 100003 + j;
-const eachNear = (m, gx, gz, fn, r = 1) => { for (let dx = -r; dx <= r; dx++) for (let dz = -r; dz <= r; dz++) for (const v of m.get(cellKey(gx + dx, gz + dz)) || []) fn(v); };
+const eachNear = (m, gx, gz, fn, r = 1) => { for (let dx = -r; dx <= r; dx++) for (let dz = -r; dz <= r; dz++) { const a = m.get(cellKey(gx + dx, gz + dz)); if (a) for (const v of a) fn(v); } };
 // [t, x, z, d2, L2] of (x, z) projected on segment a-b
 const segProj = (x, z, ax, az, bx, bz) => { const dx = bx - ax, dz = bz - az, L = dx * dx + dz * dz, t = L ? Mmax(0, Mmin(1, ((x - ax) * dx + (z - az) * dz) / L)) : 0, px = ax + dx * t, pz = az + dz * t; return [t, px, pz, (x - px) ** 2 + (z - pz) ** 2, L]; };
 
@@ -1419,6 +1419,15 @@ export function parseSeoulSignals(buf) {
   return { count, xs, zs, flags, yaws };
 }
 
+// bounding box [x0, z0, x1, z1] of an edge's points, kept while its point array stays the same
+const eBox = new WeakMap();
+function edgeBox(e) {
+  const P = e.pts; let b = eBox.get(e);
+  if (b && b[4] === P) return b;
+  let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+  for (let j = 0; j + 1 < P.length; j += 2) { const x = P[j], z = P[j + 1]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z; }
+  eBox.set(e, b = [x0, z0, x1, z1, P]); return b;
+}
 // 실제 서울 버스정류장(Overture, ODbL)을 버스 통행 간선(e.b)의 우측 진행 방향 엣지에 붙인다.
 // 매칭이 하나라도 되면 역,구청 기반 임시 정류장을 실제 정류장으로 교체한다. 엣지당 정류장 1개(가장 가까운 것).
 export function fuseBusStops(graph, pts, BUS) {
@@ -1506,12 +1515,18 @@ export function fuseSignals(parsed, { lights, edges, nodes, edgeBuckets, corrido
       for (let lid = 0; lid < lights.length; lid++) {
         const L = lights[lid];
         if (!L.real || bound.has(lid)) continue;
-        eachNear(edgeBuckets, Mfloor(L[0] / 250), Mfloor(L[1] / 250), eid => {
+        const x = L[0], z = L[1];
+        eachNear(edgeBuckets, Mfloor(x / 250), Mfloor(z / 250), eid => {
           const e = edges[eid], P = e.pts;
           if (e.ys) return;
+          // every point of the edge lies in its box, so a light farther than the reach from the box matches no segment (same answer, no scan)
+          const lim = (e.w * 0.5 + 9) ** 2, bb = edgeBox(e), ox = x < bb[0] ? bb[0] - x : x > bb[2] ? x - bb[2] : 0, oz = z < bb[1] ? bb[1] - z : z > bb[3] ? z - bb[3] : 0;
+          if (ox * ox + oz * oz > lim) return;
           for (let j = 0; j + 3 < P.length; j += 2) {
-            const p = segProj(L[0], L[1], P[j], P[j + 1], P[j + 2], P[j + 3]), s = e.cumLen[j >> 1] + p[0] * Msqrt(p[4]);
-            if (p[3] < (e.w * 0.5 + 9) ** 2 && s > 12 && s < e.L - 4) { (e.ms ||= []).push([s, lid, Mabs((P[j + 2] - P[j]) * L[2] + (P[j + 3] - P[j + 1]) * L[3]) >= 0.65 * Msqrt(p[4]) ? 0 : 1]); break; }
+            // segProj inline (same arithmetic, no array per segment)
+            const ax = P[j], az = P[j + 1], dx = P[j + 2] - ax, dz = P[j + 3] - az, Ls = dx * dx + dz * dz, t = Ls ? Mmax(0, Mmin(1, ((x - ax) * dx + (z - az) * dz) / Ls)) : 0, px = ax + dx * t, pz = az + dz * t;
+            const s = e.cumLen[j >> 1] + t * Msqrt(Ls);
+            if ((x - px) ** 2 + (z - pz) ** 2 < lim && s > 12 && s < e.L - 4) { (e.ms ||= []).push([s, lid, Mabs(dx * L[2] + dz * L[3]) >= 0.65 * Msqrt(Ls) ? 0 : 1]); break; }
           }
         });
       }
