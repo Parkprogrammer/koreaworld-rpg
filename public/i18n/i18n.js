@@ -130,7 +130,9 @@
     // A key written for the whole text ("🏆 {0} 도시철도 역 수집 완성! +{1} XP, {2}원") comes first: its own Korean covers most of the text,
     // so splitting at "!" or ", " (where a short pattern such as "🏆 {0}!" would romanize the rest as a name) is not tried
     if (!exact.has(t)) { const hc = (t.match(/[가-힣]/g) || []).length, w = hc && look(t, Math.ceil(hc * 0.6)); if (w && !HAN.test(w)) return (em && lastP && !lastP.re.source.startsWith('^' + esc(em[1].trim())) && emx()) || w; }
-    if (em) { const x = emx(); if (x) return x; }
+    // A key that itself starts with this pictograph and fits the whole line comes before stripping it: '🌇 해넘이 도장: {0} ({1}/{2}) +{3} XP'
+    //   read 'sunset Dojang: ..' word by word, because its own Korean is under 60 % of the line once a place name fills {0}.
+    if (em) { const w = look(t); if (w && !HAN.test(w) && lastP && lastP.re.source.startsWith('^' + esc(em[1].trim()))) return w; const x = emx(); if (x) return x; }
     // 키 자체가 쉼표를 품고 줄 전체에 맞으면(한글 6자 이상) 문장, 쉼표로 나누기보다 먼저 ('{0} {1} 시간, {2}(으)로 가 볼까요?'가 '동네' 뒤에서 잘려 'It's Jung Walk', 10차 비평)
     if (!exact.has(t) && t.includes(', ')) { const w0 = look(t); if (w0 && !HAN.test(w0) && lastP && lastP.h >= 6 && /, /.test(lastP.re.source)) return w0; }
     // Several sentences in one text node (citizen talk, news): when every sentence has its own entry, use those.
