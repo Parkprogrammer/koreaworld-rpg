@@ -1835,7 +1835,7 @@ export function createNpcManager(
   // People per chunk = outdoor people x pavement share by zone; split over the chunk's chains by l x v x road class; all estimated.
   const AMB_KID = /child/, AMB_OLD = /senior/;
   function ambFrame(dt, px, pz, h, wKey, low) {
-    if ((low && !inNorth) || !ambG || disposed || globalThis.__koopNoAmbient) { amb?.hide(); return; }
+    if ((low && !inNorth) || !ambG || disposed || globalThis.__koopNoAmbient) { amb?.hide(); ambGh.length = 0; return; } // 숨긴 먼 군중이 보이지 않는 장애물로 남지 않게
     if (!amb) {
       // wait for npc-places (umbrella kit, nightlife districts) a few seconds; without it the crowd still runs, dry and plain
       if (!pl && (ambWait += dt) < 8) return;
@@ -2473,7 +2473,7 @@ export function createNpcManager(
       }
       // 개인 공간: 낯선 플레이어가 0.85 m 안에 멈춰 서 있으면 사람마다 다른 시간(외향, 우호면 오래, 신경증이면 빨리) 뒤에 반 걸음 비키고 쳐다본다.
       // 우호성이 낮거나 신경증이 높으면 얼굴을 찡그린다. 거리와 시간은 추정 (Hall 1966 개인 거리 0.45~1.2 m)
-      if (walking && pvS < .3 && dp < .85 && !a.sit && !a.st && !a.kdT && !a.cmp && !(a.talkT > 0) && !a.hl && !(a.spT > simT - 4) && a.npc && !((pAff.get(a.npc.uuid) || 0) > .3) && sameLevel(a, playerPos)) {
+      if (walking && pvS < .3 && dp < .85 && !a.sit && !a.st && !a.kdT && !a.cmp && !(a.talkT > 0) && !a.hl && !(a.spT > simT - 4) && a.npc && !((pAff.get(a.npc.uuid) || 0) > .1) && !saved[a.npc.uuid]?.bond && !a.bondUntil && !a.afterMeet && !(a.gm > simT) && sameLevel(a, playerPos)) { // 아는 사람, 친구, 약속 상대는 가까이 서도 비키지 않는다
         const [, , E = 0, A = 0, N = 0] = a.b5 || [];
         if ((a.psT = (a.psT || 0) + dt) > cl(1.4 + .3 * E + .2 * A - .35 * N, .5, 2.6)) {
           const ax = (a.x - px) / max(dp, .05), az = (a.z - pz) / max(dp, .05), sd = a.hs0 & 1 ? 1 : -1, c = Math.cos(.7 * sd), s2 = Math.sin(.7 * sd);
@@ -2483,7 +2483,7 @@ export function createNpcManager(
       } else a.psT = 0;
       // 부딪힘: 걷는 플레이어가 빠르게 몸을 부딪치면 밀려 비틀하고 돌아보며 한마디 한다 (아는 사이면 웃어넘긴다)
       const dh = flyH || walking && pvS > 1.3 ? hy(a.x - px, a.z - pz) : Infinity;
-      if (walking && pvS > 1.3 && dh < .62 && !(a.bkT > simT - 4) && !a.sit && !a.kdT && a.npc && sameLevel(a,playerPos)) {
+      if (walking && pvS > 1.3 && dh < .62 && !(a.bkT > simT - 4) && !(a._sbs > simT - .5) && !a.sit && !a.kdT && a.npc && sameLevel(a,playerPos)) {
         const k = a.wt > 99 ? 0 : .3 / max(dh, .1); a.x += (a.x - px) * k; a.z += (a.z - pz) * k; a.bkT = simT; a.wt = max(a.wt || 0, 1.1); a.ph = 0;
         const stamp = deed(a.npc.uuid, 'b');
         const af = pAff.get(a.npc.uuid) || 0, B = ui.rc?.b; if (B) { a.gm = simT + 2.6; a.gl = B[af > .3 ? 2 : (a.mo || 0) < 0 || (a.b5?.[3] ?? (a.hs0 % 3 ? 1 : -1)) < -.5 ? 1 : 0][a.hs0 % 2]; }
@@ -2527,9 +2527,10 @@ export function createNpcManager(
           lx = (tx - a.x) / rem; lz = (tz - a.z) / rem;
           let speed = rw ? min(5.4, max(a.spd, rem * .85)) : g ? max(a.spd, min(g.spd * 1.15, rem * 1.1)) :
             a._np?.speed || streetPace(a, dt, wxm === 'snow' || isR || icy || snowL, walking && dp < 2.6, lx, lz);
-          const sideBySide = clearWalk && canPass && dp < 2.4 && (a.rainBit === FRIEND_STREET || a.rainBit === MEET_STREET && a.afterMeet) &&
+          const sideBySide = clearWalk && canPass && dp < 3.6 && (a.rainBit === FRIEND_STREET || a.rainBit === MEET_STREET && a.afterMeet) &&
             (a.gm === a.bondUntil && a.gm > simT || a.strollUntil > simT || pair.actor === a) &&
             (a.bondRead || a.bondUntil > simT) && saved[a.npc.uuid]?.bond?.revision === a.bondRevision;
+          if (sideBySide) a._sbs = simT; // 나란히 걷는 친구와 어깨가 스치는 것은 부딪힘이 아니다
           if (sideBySide)
             speed = pair.match(a,speed,playerPos,dxP,dzP,lx,lz,simT,dt);
           else if (canPass && pair.actor === a)
