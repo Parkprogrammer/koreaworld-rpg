@@ -1917,7 +1917,7 @@ export function createNpcManager(
       const todo = nets.find(n => !n._pzOk || n.fw?.length && !n._ydOk);
       if (todo) {
         // about 1 ms a frame (a dense station net is several ms of ground lookups in one go); then the park and yard footways
-        const t0 = performance.now(), r = !todo._pzOk ? ambM.plazaChains(todo.chs, ambE.pave, ambE.ground, Math.random, .8) : ambM.yardChains(todo, ambYd, .8);
+        const t0 = performance.now(), r = !todo._pzOk ? ambM.plazaChains(todo.chs, ambE.pave, ambE.ground, todo._pzR ||= ambM.ambRand(todo.chs.length * 7919 + (todo.chs[0]?.p?.[0] | 0)), .8) : ambM.yardChains(todo, ambYd, .8);
         (todo._pzc ||= []).push(...r); if (!r.more) todo._pzOk ? todo._ydOk = 1 : todo._pzOk = 1;
         ambPzMs = max(ambPzMs * .9, performance.now() - t0); ambE.pzMs = ambPzMs;
       }
