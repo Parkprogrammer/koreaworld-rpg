@@ -10,12 +10,15 @@ import sqlite3
 import struct
 import numpy as np
 import shapely as geom
-from sources import KX, KZ, LAT, LON, MACRO, OUT, HERE
+from sources import KX, KZ, LAT, LON, MACRO, OUT, HERE, HERITAGE
 from heights import Heights
 from streets import num, write_macro
 from terrain import central
 
 EXCLUDE = {r[1] for r in json.loads((HERE / 'landmarks.json').read_text())}
+for site in HERITAGE:
+    EXCLUDE.add(site['id'])
+    EXCLUDE.update(site.get('exclude', []))
 # Square perimeter, reviewing terrace, two museums and Kwaksan's signal tower.
 EXCLUDE.update(('w119268977','w594258033','w594289526','r2637289','r6150373','w1571869391',
                 'w594260893','w594260895','w594323369','w594323370'))

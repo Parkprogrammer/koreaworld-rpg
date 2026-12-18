@@ -1,0 +1,777 @@
+// Historic Monuments and Sites in Kaesong. The OSM buildings and paths locate
+// the courts. Dimensions and bay counts refer to UNESCO nomination 1278rev,
+// figs. 16-19, 23-24 and 29. Roof returns, sculptures and levels are estimates.
+import { PI, DEG, sin, cos, TEX, tint } from './model-kit.mjs';
+
+const sides=[-1,1], ivory=0xe9e0cc, wood=0x694032, red=0x8b392e, dark=0x482820;
+const tile=0x535959, jade=0x345951, stone=0xb4aa97, base=0x908675, white=0xffffff;
+const cells={
+  gate:[4,4,71,126], lotus:[76,4,115,126], lattice:[120,4,159,126], floor:[164,4,202,126],
+  bridge:[207,4,252,126], beam:[4,131,125,161], tablet:[132,131,252,161],
+  wall:[4,166,126,206], end:[132,166,251,199], rafters:[4,211,125,252], academy:[131,205,252,228], ginkgo:[131,230,252,252]
+};
+
+// Match Model.vertex's inset, with positive V pointing up.
+function paint(m,a,b,c,d,name,colour=white) {
+  const [l,t,r,h]=cells[name], uv=(x,y)=>[(x/256-.009)/.982,1-(y/256-.009)/.982];
+  m.face(a,b,c,d,colour,TEX.station,[uv(l,h),uv(r,h),uv(r,t),uv(l,t)]);
+}
+function panel(m,x,z,y,w,h,name,colour) {
+  const a=x-w/2,b=x+w/2;
+  paint(m,[a,y,z],[b,y,z],[b,y+h,z],[a,y+h,z],name,colour);
+}
+function paving(m,x,z,w,d,y,c=stone,unit=.6,tex=TEX.paving) {
+  if(!m.near)tex=0;
+  const a=x-w/2,b=x+w/2,l=z+d/2,r=z-d/2;
+  m.wall([a,y,l],[b,y,l],[a,y,r],[b,y,r],c,tex,w/unit,d/unit);
+}
+function court(m,x,z,w,d,bottom,y,c) {
+  m.box(x,z,w,d,bottom,y,base,m.near?TEX.stone:0,1.05,.48,c);
+  m.tread(x,z,w,d,y);
+}
+function run(m,x,z,u,v,f) {
+  const len=Math.hypot(x-u,z-v);
+  m.frame((x+u)/2,(z+v)/2,Math.atan2(v-z,u-x),()=>f(len));
+}
+// The upper end meets the landing at (x,z). Identical runs drive the
+// visible stone nosings and the collision plates, including rotated flights.
+function stairs(m,x,z,w,d,lo,hi,n,rail=true) {
+  const a=x-w/2,b=x+w/2;
+  if(!m.near){
+    m.face([a,lo,z+d],[b,lo,z+d],[b,hi,z],[a,hi,z],stone);
+    return;
+  }
+  for(let i=0;i<n;i++) {
+    const y=hi-i*(hi-lo)/n,l=hi-(i+1)*(hi-lo)/n,p=z+d*i/n,q=z+d*(i+1)/n;
+    m.face([a,y,q],[b,y,q],[b,y,p],[a,y,p],i%2?0xc2b9a7:0xbcb4a3);
+    m.face([a,l,q],[b,l,q],[b,y,q],[a,y,q],i%2?0x9b917e:base);
+    m.tread(x,(p+q)/2,w,q-p,y);
+  }
+  for(const u of [a,b]){
+    m.tri([u,lo,z],[u,lo,z+d],[u,hi,z],base);
+    if(rail)m.beam([u,lo+.17,z+d],[u,hi+.19,z],.2,0xcac1b1);
+  }
+}
+function wall(m,x,z,u,v,y,h=1.78) {
+  run(m,x,z,u,v,w=>{
+    m.box(0,0,w,.4,y-.92,y+h,m.near?base:0xc1baab,m.near?TEX.stone:0,.75,.38);
+    m.rect(0,0,w,.4,y+h+.25);
+    for(const s of sides){
+      if(m.near){
+        const n=Math.ceil(w/3.6);
+        for(let i=0;i<n;i++)panel(m,w*((i+.5)/n-.5),s*.24,y+.48,w/n,h-.48,'wall');
+      }
+      m.face([-w/2,y+h,s*.38],[w/2,y+h,s*.38],[w/2,y+h+.24,0],[-w/2,y+h+.24,0],tile);
+    }
+    if(m.near)m.beam([-w/2,y+h+.24,0],[w/2,y+h+.24,0],.12,0x414441);
+  });
+}
+
+// A gabled roof has a full bargeboard. In the hipped variant the lower
+// courses wrap around the side and stop below an exposed red gable.
+function roof(m,w,d,y,rise,hip=false) {
+  if(!m.near){
+    const a=w/2,b=d/2,r=hip?a*.75:a;
+    for(const s of sides){
+      m.face([-a,y,b*s],[a,y,b*s],[r,y+rise,0],[-r,y+rise,0],tile);
+      m.tri([a*s,y,b],[a*s,y,-b],[r*s,y+rise,0],hip?tile:wood);
+    }
+    return;
+  }
+  const a=w/2,b=d/2,c=hip?Math.min(b*.48,a*.37):0;
+  const n=Math.max(4,Math.ceil(a/2.4)*2);
+  const rows=[0,.24,.48,.76,1];
+  const lift=Math.min(.68,rise*(hip?.19:.085));
+  const high=t=>y+rise*(.42*t+.58*t*t);
+  const span=t=>a-c*Math.min(1,t/.48);
+  const e=(u,t)=>lift*Math.pow(Math.abs(u),5)*(1-t*.65);
+  const front=(s,u,t)=>[span(t)*u,high(t)+e(u,t),s*b*(1-t)];
+  const side=(s,u,t)=>[s*span(t),high(t)+e(1,t)*(Math.pow(Math.abs(u),4)*(1-t/.48)+t/.48),u*b*(1-t)];
+  const below=([x,h,z],v)=>[x,h-v,z];
+  function lip(a,b,u,v){
+    const p=below(a,.27),q=below(b,.27);
+    paint(m,p,q,b,a,'end');
+    const inside=([x,h,z])=>[x,Math.min(y-.21,h-.36),z];
+    paint(m,p,q,inside(v),inside(u),'rafters');
+  }
+  for(const s of sides){
+    for(let j=0;j<rows.length-1;j++){
+      const t=rows[j],r=rows[j+1];
+      for(let i=0;i<n;i++){
+        const l=2*i/n-1,k=2*(i+1)/n-1;
+        const p=front(s,l,t),q=front(s,k,t),u=front(s,l,r),v=front(s,k,r);
+        m.face(p,q,v,u,tint(tile,.98+t*.23),TEX.tile);
+        if(!j)lip(p,q,u,v);
+      }
+      if(t<.48&&hip){
+        for(let i=0;i<4;i++){
+          const l=i/2-1,k=l+.5;
+          const p=side(s,l,t),q=side(s,k,t),u=side(s,l,r),v=side(s,k,r);
+          m.face(p,q,v,u,tile,TEX.tile);
+          if(!j)lip(p,q,u,v);
+        }
+      }
+      for(const f of sides){
+        const p=front(f,s,t),q=front(f,s,r);
+        m.beam(p,q,Math.min(.24,rise*.11),hip&&t<.48?0xb5b4a8:tile);
+        if(!hip||t>=.48)m.beam(below(p,.15),below(q,.15),.14,ivory);
+        if(!hip||t>=.48){
+          const edge=front(f,s,hip?.48:0);
+          const knot=[edge[0],edge[1]-.29,0];
+          m.tri(knot,p,q,red);
+          if(t===(hip?.48:0)){
+            m.tri(knot,p,below(p,.29),wood);
+            m.beam(knot,below(p,.22),.18,dark);
+          }
+        }
+      }
+    }
+    const peak=front(s,s,1),p=front(s,s,hip?.48:0);
+    m.beam([peak[0],p[1]-.25,0],peak,.18,wood);
+    m.beam(peak,[peak[0]+s*.18,peak[1]+.23,0],.18,tile);
+  }
+  const nRidge=4;
+  for(let i=0;i<nRidge;i++){
+    const p=front(1,2*i/nRidge-1,1),q=front(1,2*(i+1)/nRidge-1,1);
+    m.beam(p,q,Math.min(.29,rise*.12),0x555753);
+  }
+  const u=span(.24),v=b*.76;
+  m.face([-u,y-.21,v],[u,y-.21,v],[u,y-.21,-v],[-u,y-.21,-v],dark);
+}
+
+function post(m,x,z,y,h,r=.19,plinth=.24) {
+  const n=m.near?7:4;
+  m.ring(x,z,r,r,y,r*.91,r*.91,y+h,red,n,null);
+  if(m.near){
+    m.box(x,z,r*2.35,r*2.35,y,y+plinth,stone);
+    m.box(x,z,r*2.3,r*2.3,y+h-.4,y+h-.27,wood);
+    m.beam([x,y+h-.32,z],[x,y+h-.32,z+Math.sign(z)*r*2.4],r*1.5,jade);
+    m.box(x,z,r*4,r*2.9,y+h-.29,y+h-.14,red);
+  }
+  m.rect(x,z,2*r,2*r,y+h);
+}
+function tie(m,w,d,y,bays,h=.38) {
+  for(const s of sides){
+    m.box(0,s*d/2,w+.55,.25,y-h,y,wood);
+    if(!m.near)continue;
+    for(let i=0;i<bays;i++)panel(m,w*((i+.5)/bays-.5),s*(d/2+.15),y-h+.02,w/bays,h-.04,'beam');
+  }
+}
+function gate(m,x,z,y,w,d,arch=false) {
+  m.frame(x,z,0,()=>{
+    const h=arch?3.02:2.88+w*.052,b=w/3;
+    court(m,0,0,w+.84,d+.78,y-.4,y+.06,stone);
+    for(const s of sides){
+      const a=b*s;
+      // Closed side leaves and the two leaves folded back in the clear centre.
+      m.box(a,0,b,.16,y+.06,y+h,red);
+      m.rect(a,0,b,.16,y+h);
+      m.box(w*s/2,0,.17,d,y+.06,y+h,ivory);
+      m.rect(w*s/2,0,.17,d,y+h);
+      for(const f of sides){
+        post(m,a-b/2,f*d/2,y+.06,h,.19,arch?.66:.35);
+        post(m,a+b/2,f*d/2,y+.06,h,.19,arch?.66:.35);
+        if(m.near)for(const k of sides)panel(m,a+k*b*.25,f*.11,y+.09,-k*b*.495,h-.48,'gate');
+      }
+      if(m.near){
+        m.box(s*(b*.5-.13),-b*.24,.1,b*.48,y+.06,y+h-.24,red);
+        m.rect(s*(b*.5-.13),-b*.24,.1,b*.48,y+h-.24);
+      }
+    }
+    tie(m,w,d,y+h,3);
+    if(arch){
+      for(const s of sides)m.frame(b*s,0,0,()=>roof(m,b+.54,d+1.7,y+h+.03,1.06));
+      roof(m,b+1.26,d+1.94,y+h+.36,1.38);
+      m.box(0,d/2+.16,b*.74,.1,y+h-.54,y+h-.08,wood);
+      panel(m,0,d/2+.24,y+h-.52,b*.72,.42,'tablet');
+    }else roof(m,w+1.66,d+2.06,y+h+.15,1.34+d*.13);
+  });
+}
+function room(m,x,z,y,w,d,h,bays,ritual=false) {
+  m.box(x,z,w,d,y,y+h,ivory);
+  m.rect(x,z,w,d,y+h);
+  if(!m.near)return;
+  const b=w/bays;
+  for(const f of sides){
+    m.box(x,z+f*d/2,w,.11,y,y+.18,wood);
+    if(m.near)m.box(x,z+f*d/2,w,.13,y+h*.75,y+h*.75+.1,wood);
+    for(let j=0;j<=bays;j++){
+      const u=x+j*b-w/2;
+      m.box(u,z+f*d/2,.14,.17,y,y+h,wood);
+      if(j===bays||f<0)continue;
+      if(ritual){
+        for(let k=0;k<4;k++)panel(m,u+(k+.5)*b/4,z+d/2+.11,y+.19,b/4,h-.31,'lotus');
+      }else{
+        for(let k=0;k<2;k++)panel(m,u+b*(.34+.32*k),z+d/2+.11,y+.25,b*.32,h-.53,'lattice');
+      }
+    }
+    for(const r of [.18,h*.62])m.box(x+f*w/2,z,.12,d,y+r,y+r+.12,wood);
+  }
+}
+function hall(m,w,d,y,bays,h,rise,type) {
+  const open=type==='lecture',temple=type==='temple',main=temple||open,b=w/bays;
+  if(!m.near&&!main){
+    m.box(0,0,w,d,y,y+h,0xcebfae);
+    roof(m,w+2.14,d+2.35,y+h,rise,type==='academy');
+    return;
+  }
+  const columns=type==='academy'||open;
+  const porch=main?2.03:type==='row'?1.16:1.32;
+  const front=d/2,back=-d/2;
+  // Keep the three middle bays of the lecture halls clear in both directions.
+  if(columns){
+    for(const f of sides)room(m,f*(w-b)/2,-porch/2,y,b-.22,d-porch,h-.34,1);
+    if(m.near)for(const f of sides)for(const s of sides)
+      post(m,f*(w/2-b),s*d*.245,y,h,.16,.16);
+  }else{
+    const z=temple?-.18:-porch*.5;
+    room(m,0,z,y,w-.18,d+2*z,h-.28,bays,temple);
+  }
+  for(let i=0;i<=bays;i++) {
+    const x=-w/2+i*b;
+    post(m,x,front,y,h,main?.225:.15);
+    if(columns||temple)post(m,x,back,y,h,main?.205:.15);
+    if(main&&m.near){
+      m.beam([x,y+h+.06,back-.63],[x,y+h+.06,front+.63],.29,jade);
+      m.beam([x,y+h+.12,back*.5],[x,y+h+.12,front*.5],.34,red);
+    }
+  }
+  tie(m,w,d,y+h,bays);
+  for(const f of sides) {
+    m.box(f*w/2,0,.27,d,y+h-.28,y+h,wood);
+    if(main)m.box(f*w/2,0,.19,.17,y,y+h,wood);
+  }
+  if(m.near&&open){
+    // Exposed cross ties and green rafters visible when walking through the hall.
+    for(let i=0;i<6;i++){
+      const x0=w*(i/6-.5),x1=x0+w/6,t=y+h-.04;
+      paint(m,[x0,t,front],[x1,t,front],[x1,t,back],[x0,t,back],'rafters',0xbab39d);
+    }
+    for(const s of sides)for(const a of [.5,1.5]){
+      const x=s*b*a;
+      m.frame(x,0,PI/2,()=>tie(m,d-.49,.26,y+h-.05,3,.33));
+      if(a===.5)for(const f of sides)post(m,x,f*d*.245,y,h-.18,.155,.17);
+    }
+    for(const s of sides)for(const f of sides){
+      const x=s*b*.5,z=f*d*.245;
+      m.frame(x,z,0,()=>{
+        m.box(0,0,.79,.71,y,y+1.51,ivory);
+        m.box(0,0,.84,.76,y,y+.27,jade);
+        m.box(0,0,.84,.76,y+1.45,y+1.55,wood);
+        m.rect(0,0,.84,.76,y+1.55);
+      });
+    }
+  }
+  if(m.near&&columns)for(let i=1;i<bays-1;i++)
+    paint(m,[-w/2+b*i,y+.02,front],[-w/2+b*(i+1),y+.02,front],[-w/2+b*(i+1),y+.02,back],[-w/2+b*i,y+.02,back],'floor');
+  const aw=main?(temple?4.48:3.7):2.14,ad=main?4.16:2.35;
+  roof(m,w+aw,d+ad,y+h+.23,rise,temple||type==='academy');
+}
+function wing(m,x,z,angle,y,w,d,bays,type='row') {
+  m.frame(x,z,angle*DEG,()=>{
+    court(m,0,0,w+1,d+.96,y-.5,y+.18,stone);
+    hall(m,w,d,y+.18,bays,2.54,1.69,type);
+  });
+}
+
+// Separate, irregular lobes keep the old trees' crowns above the paths.
+function tree(m,x,z,y,h,c) {
+  const r=h*.032;
+  m.ring(x,z,r*1.45,r*1.32,y-.52,r*.64,r*.67,y+h*.61,0x665442,7,null);
+  m.rect(x,z,r*2,r*2,y+h*.54);
+  if(!m.near){
+    m.ring(x,z,h*.26,h*.27,y+h*.51,h*.17,h*.16,y+h*.94,c,6);
+    return;
+  }
+  const count=5;
+  for(let i=0;i<count;i++){
+    const t=i*2.4+z, u=x+(i?h*.16*cos(t):0),v=z+(i?h*.18*sin(t):0);
+    const height=y+h*(i?.64+.06*cos(i):.82),a=h*.185;
+    if(m.near)m.beam([x,y+h*.34,z],[u,height,v],r*.8,0x645241,5);
+    const color=tint(c,1+sin(t)*.09);
+    m.ring(u,v,a*.32,a*.33,height-a*.77,a,a,height,color,7,null);
+    m.ring(u,v,a,a,height,a*.5,a*.46,height+a*.74,tint(color,1.05),7,tint(color,1.12));
+  }
+}
+function marker(m,x,z,y,h,w,c=base) {
+  m.box(x,z,w*1.4,w*.75,y-.35,y+.15,stone);
+  m.box(x,z,w,w*.45,y+.15,y+h,c);
+  m.rect(x,z,w,w*.45,y+h);
+}
+function plaque(m,x,z,y,kind) {
+  m.frame(x,z,0,()=>{
+    marker(m,1.13,0,y,1.35,.29,0xbcb7aa);
+    m.box(0,0,1.71,.92,y-.09,y+.14,base);
+    m.box(0,0,1.35,.66,y+.14,y+.82,stone);
+    m.box(0,0,1.61,.76,y+.82,y+.95,base);
+    m.box(0,0,1.39,.48,y+.95,y+2.08,0xc3bdad);
+    m.rect(0,0,1.66,.8,y+2.08);
+    if(!m.near)return;
+    panel(m,0,.27,y+1.78,1.25,.24,kind);
+    const p=[[0,.25],[.16,.47],[0,.71],[-.16,.47]].map(([x,h])=>[x,y+h,.35]);
+    m.face(...p,base);
+    for(let i=0;i<8;i++){
+      const v=y+1.68-i*.085,w=i===7?.43:.63;
+      m.face([-w,v,.27],[w,v,.27],[w,v+.033,.27],[-w,v+.033,.27],i<2?red:0x696360);
+    }
+  });
+}
+function stoneSeats(m,x,z) {
+  m.disc(x,z,.32,0,.82,base,8);
+  m.disc(x,z,1.04,.82,.99,stone,12);
+  m.rect(x,z,1.67,1.67,1);
+  for(let i=0;i<5;i++){
+    const u=x+1.5*cos(i*PI*.4),v=z+1.5*sin(i*PI*.4);
+    m.ring(u,v,.27,.27,0,.21,.21,.39,base,7);
+    m.disc(u,v,.33,.39,.49,stone,7);
+    m.rect(u,v,.58,.58,.55);
+  }
+}
+function pagoda(m,x,z,y,h,n) {
+  const b=h*.35,k=n===3?.145:.119;
+  m.box(x,z,b*1.46,b*1.46,y-.52,y+h*.038,base);
+  m.box(x,z,b,b,y+h*.035,y+h*k,stone);
+  m.box(x,z,b*1.12,b*1.12,y+h*k,y+h*(k+.035),base);
+  m.rect(x,z,b*1.28,b*1.28,y+h);
+  let p=y+h*(k+.035);
+  for(let i=0;i<n;i++) {
+    const s=1-.51*i/n,a=b*s,v=h*.725*(i?1:1.55)/(n+.55);
+    m.box(x,z,a*.58,a*.58,p,p+v*.66,i%2?0xa89e8f:stone);
+    m.box(x,z,a*.93,a*.93,p+v*.65,p+v*.76,base);
+    m.ring(x,z,a*.71,a*.71,p+v*.76,a*.4,a*.4,p+v,stone,4,stone,PI/4);
+    if(m.near)for(const e of sides)for(const f of sides) {
+      const u=x+e*a*.25,l=z+f*a*.25;
+      m.box(u,l,.1,.1,p,p+v*.65,0xc1b7a5);
+    }
+    p+=v;
+  }
+  m.ring(x,z,b*.125,b*.125,p,.05,.05,y+h,base,8);
+}
+// Stele plinths and the relief heads flanking Taesong's steps.
+function carving(m,x,z,y,s) {
+  const head=(u,v,a,b,r,h,c)=>m.ring(x+u*s,z+v*s,a*s,b*s,y+r*s,a*s*.78,b*s*.82,y+h*s,c,8);
+  head(0,0,.36,.48,.03,.48,base);
+  head(0,.21,.36,.4,.34,.75,stone);
+  head(0,.49,.3,.28,.46,.64,0xc8bda9);
+  m.rect(x,z+.12*s,.58*s,s,y+.77*s);
+  if(m.near){
+    for(const t of sides){
+      head(t*.17,.51,.081,.08,.61,.69,wood);
+      head(t*.255,.35,.085,.095,.63,.76,0x7c7467);
+      head(t*.255,.35,.048,.051,.72,.78,0xc2bcae);
+      m.beam([x+t*.21*s,y+.67*s,z+.08*s],[x+t*.31*s,y+.86*s,z-.06*s],.13*s,base);
+    }
+    m.box(x,z+.683*s,.36*s,.14*s,y+.39*s,y+.43*s,0x625d54);
+  }
+}
+function stoneGarden(m) {
+  // Puril, Hungguk and Hyonhwa pagodas, Wontong stupa and Hyonhwa stele.
+  const y=1.2;
+  pagoda(m,-105.8,38.3,y,7.2,5);
+  pagoda(m,-93.2,15.9,y,4.8,3);
+  pagoda(m,-103.1,-35.8,y,8.6,7);
+  m.frame(-102.2,-29.5,0,()=>{
+    m.box(0,0,2.1,2.1,y-.36,y+.22,base);
+    m.ring(0,0,.91,.91,y+.2,.46,.46,y+.68,stone,8);
+    m.ring(0,0,.46,.46,y+.68,.77,.77,y+1.31,base,8);
+    m.disc(0,0,.61,y+1.31,y+2.35,stone,8);
+    m.ring(0,0,1.01,1.01,y+2.35,.25,.25,y+2.83,base,8);
+    m.ring(0,0,.22,.22,y+2.83,.04,.04,y+3.28,stone,8);
+    m.rect(0,0,1.9,1.9,y+3.1);
+  });
+  m.frame(-93.8,-21.3,-PI/2,()=>{
+    marker(m,0,0,y,3.52,1.33,0x736f68);
+    carving(m,0,.71,y,.89);
+    m.box(0,0,1.64,.81,y+3.52,y+3.77,stone);
+    m.ring(0,0,1.14,.55,y+3.77,.68,.36,y+4.13,base,4,stone,PI/4);
+  });
+  // A well and an octagonal stone lantern on the way back to the campus.
+  m.disc(-113,-1.5,1.21,y-.46,y+.43,base,10);
+  m.disc(-113,-1.5,.88,y+.43,y+.45,0x37464a,10);
+  m.rect(-113,-1.5,2.18,2.18,y+.5);
+  m.frame(-64,43.2,0,()=>{
+    m.disc(0,0,.93,-.35,.29,base,8);
+    m.ring(0,0,.85,.85,.29,.34,.34,.74,stone,8);
+    m.disc(0,0,.29,.74,1.93,base,8);
+    m.ring(0,0,.34,.34,1.93,.72,.72,2.26,stone,8);
+    for(const e of sides)for(const f of sides)m.box(.32*e,.32*f,.19,.19,2.26,3.05,stone);
+    m.ring(0,0,.95,.95,3.05,.24,.24,3.52,base,8);
+    m.ring(0,0,.24,.24,3.52,.05,.05,3.93,stone,8);
+    m.rect(0,0,1.66,1.66,3.8);
+  });
+}
+
+function serviceRoof(m,x,z,y,w,d,azimuth) {
+  m.frame(x,z,azimuth*DEG,()=>{
+    m.box(0,0,w-.94,d-1.06,y-.42,y+2.51,ivory);
+    m.rect(0,0,w-.94,d-1.06,y+2.51);
+    if(m.near){
+      const n=Math.ceil(w/3.4),b=(w-.94)/n;
+      for(let i=0;i<n;i++){
+        const x=b*(i-(n-1)/2);
+        m.box(x-b/2,0,.13,d-.97,y,y+2.44,wood);
+        panel(m,x,d/2-.5,y+.32,b*.62,1.82,'lattice');
+      }
+      m.box(0,0,w-.92,d-.98,y+2.23,y+2.48,wood);
+    }
+    roof(m,w,d,y+2.5,1.23);
+  });
+}
+function serviceYard(m,y) {
+  // Six mapped buildings. The first, fifth and sixth turn a corner.
+  serviceRoof(m,-47,-13,y,15.4,5.54,-1.5);
+  serviceRoof(m,-52.2,-7,y,8.5,4.86,88.5);
+  serviceRoof(m,-50,-24.3,y,11.2,5.37,-88.2);
+  serviceRoof(m,-37.4,-39.35,y,10.87,5.1,3.8);
+  serviceRoof(m,-37.6,-46.5,y,8.9,3.4,1);
+  serviceRoof(m,-49.78,-39.2,y,14,3.97,-88.3);
+  serviceRoof(m,-46.9,-43.39,y,4.94,5.3,1.7);
+  serviceRoof(m,-47.2,16.69,0,11.7,5.86,-1.4);
+  serviceRoof(m,-50.6,19.47,0,3.2,4.8,88.6);
+  serviceRoof(m,-43.1,20.4,0,5.4,3.44,88.6);
+  wall(m,-55.7,-49,-55.7,-23,y);
+  wall(m,-55.7,-20,-55.7,8,y);
+  wall(m,-55.7,8,-55.7,28,0);
+  wall(m,-55.7,28,-31.6,28,0);
+  wall(m,-31,-49,-31,-19,y);
+  wall(m,-31,-16,-31,8,y);
+  stairs(m,-35,8.2,3,3.3,0,y,8);
+}
+
+export function songgyungwan(m) {
+  const upper=1.48, shrine=upper+1.08, earth=0xc7bda6;
+  // The three gates and the centre aisle gradually shift west going uphill.
+  court(m,1.46,44.6,66.3,72.8,-1.62,0,earth);
+  court(m,-43.68,18.12,24.1,19.84,-1.62,0,earth);
+  court(m,-11.1,-30.4,89.2,77.2,-.75,upper,earth);
+  run(m,1.1,10.56,3.1,81,w=>paving(m,0,0,w,2.37,.03,0x938f83));
+  paving(m,1.1,10.56,38.25,1.96,.04);
+  stairs(m,3.1,81,10.38,2.35,-1.19,0,7);
+  for(const x of [1.35,4.85])m.beam([x,-1.04,83.35],[x,.15,81],.21,stone);
+  m.frame(3.2,75.4,-1.9*DEG,()=>gate(m,0,0,0,10.34,4.07));
+  wall(m,-31.6,77.9,-1.98,77.65,0);
+  wall(m,8.38,77.28,34.49,77,0);
+  wall(m,34.49,77,34.49,8.2,0);
+  wall(m,-31.56,77.9,-31.56,53,0);
+  wall(m,-31.56,50,-31.56,8.2,0);
+  m.frame(-31.69,51.5,PI/2,()=>stairs(m,0,0,2.7,2.7,-1.19,0,7));
+  wall(m,33.23,8.2,33.23,-69,upper);
+  wall(m,-55.7,-49,-48.6,-49,upper);
+  wall(m,-48.6,-49,-48.6,-69,upper);
+  wall(m,-48.6,-69,33.23,-69,upper);
+  marker(m,-4,81.86,-1.19,2.04,.89);
+  if(m.near){
+    m.box(-4,82.08,.7,.06,-.82,.62,0x384240);
+    m.box(10.48,82.026,1.23,.08,-.94,.43,0xbeb7a7);
+    plaque(m,-8.5,41.66,0,'ginkgo');
+    stoneSeats(m,-17.7,43.1);
+    stoneSeats(m,18.6,43.12);
+  }
+  marker(m,10.48,81.67,-1.19,1.87,1.49);
+  wing(m,28.5,27.15,88.2,0,29,5.48,9);
+  wing(m,-25.9,29.8,-92.6,0,26.4,5.48,9);
+
+  // Myongryun Hall. Three short flights meet the broad timber floor.
+  for(const x of [-4.47,1.1,6.82])stairs(m,x,8.2,3.2,2.72,0,upper,8);
+  for(const x of [-18,20.2])stairs(m,x,8.2,3.74,2.94,0,upper,8);
+  paving(m,.88,1.1,20.72,13.84,upper+.035);
+  court(m,0,0,19.87,9.97,upper,upper+.18,wood);
+  hall(m,19.3,9.34,upper+.18,5,3.34,3.79,'lecture');
+  wing(m,-19,-.1,0,upper,6.25,3.58,3);
+  wing(m,18.05,-1.04,.1,upper,5.74,3.78,3);
+  wall(m,-31,-13.7,-27.98,-13.7,upper);
+  wall(m,-21.7,-13.7,-3.05,-13.7,upper);
+  wall(m,4.05,-13.7,23,-13.7,upper);
+  wall(m,29,-13.7,33.23,-13.7,upper);
+  gate(m,.51,-13.65,upper,7.06,3.27);
+  for(const f of sides){
+    wing(m,f<0?-24.95:26.25,f<0?-30.65:-32.4,f<0?-89:91,upper,34.26,4.54,11);
+    if(m.near){
+      paving(m,.72+f*2.36,-32.04,2.62,15.28,upper+.02,0x9a994f,1,TEX.paint);
+      paving(m,.72+f*10.92,-19.96,19.6,3.52,upper+.02,0x9a994f,1,TEX.paint);
+      paving(m,.72+f*13.02,-39.68,15.44,1.86,upper+.04);
+    }
+  }
+  paving(m,.72,-23.48,1.98,32.31,upper+.06,0x888678);
+  paving(m,.72,-23.04,42.27,2.06,upper+.04,0xada796);
+
+  // Taesong Hall. A granite terrace, two carved heads and paired side stairs.
+  court(m,1.2,-51.6,22.25,19.1,upper,shrine,0xbab19f);
+  for(const x of [-6.29,.72,8.05])stairs(m,x,-42.05,2.27,2.42,upper,shrine,6,false);
+  for(const f of sides){
+    m.frame(1.2+f*11.125,-43.49,-f*PI/2,()=>stairs(m,0,0,2.15,2.1,upper,shrine,6,false));
+    carving(m,.89+f*3.86,-38.4,upper,1.05);
+  }
+  m.frame(1.2,-52.05,0,()=>{
+    court(m,0,0,15.93,10.9,shrine,shrine+.16,stone);
+    hall(m,14.69,9.75,shrine+.16,5,2.68,4.35,'temple');
+  });
+  wing(m,-38.96,-62.17,.4,upper,9.6,4.56,3);
+  wall(m,-48.6,-51.5,-41.2,-51.5,upper);
+  wall(m,-36.76,-51.5,-33.1,-51.5,upper);
+  serviceYard(m,upper);
+  stoneGarden(m);
+  for(const [x,z,h,c] of [[-8.6,69,13,0x788237],[14,67,12,0x68803b],[-11.7,38,20,0x6c8036],
+    [13.4,34.7,30,0x798436],[-15.7,57,9,0x827f3a],[23.6,58,9.4,0x567640]])tree(m,x,z,0,h,c);
+  tree(m,-15.3,-34.6,upper,6.1,0x50663a);
+  tree(m,17,-32.1,upper,5.3,0x516935);
+}
+
+// The bridge survey shows four irregular spans and the end posts splayed
+// outwards. The closed rectangle of stone rails diverts the player south.
+function graniteBridge(m) {
+  const xs=[-4.175,-2.6,-.73,1.44,3.27,4.175];
+  const ys=[0,.073,.17,.115,.046,0];
+  for(const z of [-1.27,0,1.27])for(const x of xs.slice(1,5)){
+    m.box(x,z,.32,.51,-1.16,-.29,base);
+    m.box(x,z,.49,.66,-.44,-.21,0x968f80);
+  }
+  for(let i=0;i<5;i++){
+    const a=xs[i],b=xs[i+1],u=ys[i],v=ys[i+1];
+    for(let j=0;j<8;j++){
+      const l=-1.68+j*.42,r=l+.42;
+      const c=tint(stone,1+sin(i*3+j*5)*.05);
+      const p=[a,u,l],q=[b,v,l],t=[b,v,r],s=[a,u,r];
+      m.face(p,q,t,s,c);
+      if(m.near) {
+        m.face(s,t,[b,v-.3,r],[a,u-.29,r],base);
+        if(!j)m.face(q,p,[a,u-.29,l],[b,v-.3,l],base);
+        for(const [x,y] of [[a,u],[b,v]])if(Math.abs(x)>4)
+          m.face([x,y,l],[x,y,r],[x,y-.3,r],[x,y-.3,l],base);
+      }
+    }
+    m.tread((a+b)/2,0,b-a,3.36,(u+v)/2);
+  }
+  function pier(x,z,y){
+    m.box(x,z,.54,.55,y-.04,y+.4,base);
+    m.box(x,z,.33,.32,y+.4,y+.68,stone);
+    m.ring(x,z,.164,.164,y+.68,.139,.139,y+1.14,0xc0b8a5,6);
+    m.ring(x,z,.153,.153,y+1.14,.046,.046,y+1.24,stone,6);
+    return [x,y+.66,z];
+  }
+  const rows=[
+    [[-3.64,-1.23,.02],[-.86,-1.23,.16],[1.78,-1.19,.1],[3.46,-1.2,.03]],
+    [[-3.48,1.2,.03],[-.84,1.2,.16],[1.56,1.2,.11],[3.26,1.2,.04]]
+  ].map(row=>row.map(p=>pier(...p)));
+  function rail(a,b){
+    m.beam(a,b,.243,0xb7b19f,6);
+    run(m,a[0],a[2],b[0],b[2],w=>m.rect(0,0,w+.13,.32,1.01));
+  }
+  for(const row of rows)for(let i=0;i<3;i++)rail(row[i],row[i+1]);
+  for(const i of [0,3]){
+    const p=rows[0][i],q=rows[1][i],r=pier((p[0]+q[0])*.5,0,.03);
+    rail(p,r);rail(r,q);
+  }
+  // Three abutting lanes of broad granite flags on the parallel 1780 bridge.
+  for(let i=0;i<5;i++){
+    const a=xs[i],b=xs[i+1],u=ys[i]*.72,v=ys[i+1]*.72;
+    m.tread((a+b)/2,3.17,b-a,1.88,(u+v)/2);
+    for(let j=0;j<3;j++){
+      const z=2.23+(j+.5)*(1.88/3);
+      m.beam([a,u-.111,z],[b,v-.111,z],.226,base);
+      const r=z+.312,l=z-.312;
+      m.face([a,u,r],[b,v,r],[b,v,l],[a,u,l],tint(stone,1.03+.033*cos(i+j)));
+      if(j!==1){
+        const s=j===0?l:r;
+        m.face([a,u,s],[b,v,s],[b,v-.24,s],[a,u-.24,s],base);
+      }
+    }
+    if(i){
+      m.box(a,3.17,.35,1.44,-1.2,u-.25,base);
+      m.box(a,3.17,.55,1.88,u-.38,u-.21,stone);
+    }
+  }
+}
+function pavilion(m,x,z,y) {
+  m.frame(x,z,0,()=>{
+    marker(m,0,0,y,1.3,.58,0x685e55);
+    m.box(0,-.78,2.03,.18,y,y+2.23,red);
+    for(const s of sides){
+      m.box(s*.92,0,.18,1.53,y,y+2.23,red);
+      post(m,s*.92,.77,y,2.23,.122);
+    }
+    m.rect(0,0,2.06,1.53,y+2.3);
+    tie(m,1.87,1.54,y+2.17,1,.24);
+    roof(m,2.92,2.62,y+2.23,.89);
+  });
+}
+function tortoise(m,x,y,h) {
+  m.frame(x,0,0,()=>{
+    m.box(0,0,2.46,3.4,y,y+.19,stone);
+    m.ring(0,0,1.09,1.51,y+.17,1.17,1.51,y+.53,0xb7af9f,12);
+    m.ring(0,0,1.21,1.54,y+.52,1.1,1.37,y+.72,0xc5beac,12);
+    m.ring(0,0,1.11,1.42,y+.72,.52,.51,y+1.18,stone,12);
+    if(m.near)for(const f of sides)for(const e of sides){
+      m.ring(.82*e,1.07*f,.31,.42,y+.18,.26,.33,y+.48,stone,7);
+      for(let k=-1;k<=1;k++)m.beam([.82*e+k*.1,y+.29,1.27*f],[.88*e+k*.12,y+.21,1.49*f],.074,base);
+    }
+    carving(m,0,1.39,y+.28,1.22);
+    // North and south tablets have the same width and different heights.
+    const p=y+1.17;
+    m.box(0,0,1.25,.79,p-.06,p+.13,stone);
+    m.box(0,0,.94,.48,p+.13,p+.13+h,0x343637);
+    const t=p+.13+h;
+    m.box(0,0,1.41,.83,t,t+.13,stone);
+    for(const f of sides){
+      m.beam([0,t+.2,0],[f*.92,t+.37,0],.22,stone);
+      m.face([-1,t+.34,f*.59],[1,t+.34,f*.59],[1,t+.59,0],[-1,t+.59,0],base);
+      m.tri([f,t+.34,.59],[f,t+.34,-.59],[f,t+.59,0],stone);
+    }
+    m.rect(0,.23,2.4,3.8,t+.55);
+  });
+}
+function pairOfStelae(m) {
+  const floor=2.61, posts=5.98;
+  court(m,0,0,12,7.77,1.67,floor,0xb6ab93);
+  tortoise(m,2.7,floor,3.17);
+  tortoise(m,-2.7,floor,3.58);
+  // Timber screens admit light between thin uprights behind the two stelae.
+  for(const s of sides){
+    for(const x of [-5.39,0,5.39])post(m,x,s*3.28,floor,posts,.21,.4);
+    m.box(0,3.28*s,10.85,.18,floor,floor+.51,ivory);
+    m.rect(0,3.28*s,10.85,.22,floor+posts);
+    m.box(5.39*s,0,.19,6.62,floor,floor+.51,ivory);
+    m.rect(5.39*s,0,.2,6.62,floor+posts);
+    if(m.near){
+      for(const h of [1.74,3.32,4.84]){
+        m.box(0,3.28*s,10.83,.12,floor+h,floor+h+.1,wood);
+        m.box(5.39*s,0,.12,6.6,floor+h,floor+h+.1,wood);
+      }
+      function bars(w,z){
+        for(let i=-w/2+.14;i<w/2;i+=.262){
+          const a=floor+.49,b=floor+5.66;
+          m.face([i,a,z],[i+.065,a,z],[i+.065,b,z],[i,b,z],wood);
+        }
+      }
+      for(const x of [-2.68,2.68])post(m,x,s*3.28,floor,posts,.148,.4);
+      bars(10.78,s*3.28);
+      m.frame(0,0,PI/2,()=>bars(6.56,s*5.39));
+    }
+  }
+  tie(m,10.78,6.56,floor+posts,4,.55);
+  roof(m,14.91,10.07,floor+posts+.19,2.62,true);
+  stairs(m,0,3.885,4.6,1.9,1.79,floor,5);
+}
+
+export function sonjuk(m) {
+  // The channel sits below the 10 m terrain mesh. Both granite aprons
+  // restore the banks, leaving an uninterrupted road to the west.
+  court(m,-7.17,0,5.99,38,-2.85,0,0xb6ad95);
+  court(m,-10.84,0,1.35,38,-1.41,-.1,stone);
+  court(m,13.13,0,17.91,38,-2.84,0,0x9c9c6a);
+  paving(m,-7.1,0,5.73,37.94,.023,0xc7c3b5);
+  paving(m,8.7,0,9,37.94,.023,0xb8b4a3);
+  paving(m,17.57,-.51,8.6,11.04,.034,0xbab29c);
+  m.face([-4.21,-.89,-17.76],[-4.21,-.89,17.7],[4.21,-.89,17.7],[4.21,-.89,-17.76],0x506f68);
+  for(const f of sides){
+    if(m.near){
+      for(let i=f<0?0:16;i<(f<0?16:31);i++){
+        const u=2.28*sin(i*8),v=-15+i*1.02;
+        const l=.36+cos(i)*.13;
+        m.tri([u,-.866,v],[u+l,-.866,v+.055],[u-l*.7,-.866,v+.16],i%2?0x658078:0x43635e);
+      }
+      for(let i=-13;i<=13;i++)if(i<-1||i>3)
+        m.box(f*4.28,i*1.28,.21,.42,-.03,.13,0xcec8ba);
+    }
+    // The shallow channel remains visible below the flags.
+    m.rect(0,f<0?-9.9:11.67,7.98,f<0?16.27:14.79,.79);
+  }
+  if(m.near)graniteBridge(m);
+  else{
+    m.box(0,0,8.4,3.36,-.32,.08,stone);
+    m.box(0,3.17,8.4,1.88,-.29,.04,stone);
+    for(const s of sides)m.box(0,s*1.2,7.2,.24,.1,.82,base);
+  }
+
+  pavilion(m,11.65,-8.57,0);
+  pavilion(m,20.33,-8.48,0);
+  for(const [x,z,h] of [[13.1,-6.68,1.26],[10.12,-6.7,1.4],[8.49,-7.3,1.37],[5.99,-7.2,1.14]])
+    marker(m,x,z,0,h,.51);
+  marker(m,7.3,-7.18,0,1.52,.62,0xb0938a);
+  panel(m,7.3,-7.012,.2,.61,1.28,'bridge');
+  tree(m,15.45,-6.34,0,8.7,0x60783e);
+  tree(m,20.33,7.1,0,7.4,0x6a7334);
+
+  m.frame(-54,-2.1,4.5*DEG,()=>{
+    const y=1.79;
+    court(m,0,0,37,26,-.16,y,0x98975a);
+    paving(m,1,0,32,3.18,y+.026,0xc1b9a3);
+    for(const s of sides){
+      wall(m,-18,s*12.5,15,s*12.5,y);
+      wall(m,15,s*12.5,15,s*4.17,y);
+      for(let i=0;i<3;i++)tree(m,-13+i*11,9.66*s,y,6.76+cos(i)*1.5,0x526936);
+      if(m.near)for(let i=0;i<7;i++){
+        const x=-4+i*2.44;
+        m.ring(x,2.37*s,.72,.66,y-.12,.83,.78,y+.45,0x536738,7,null);
+        m.ring(x,2.37*s,.83,.78,y+.45,.45,.39,y+.87,0x5c713d,7);
+      }
+    }
+    wall(m,-18,-12.5,-18,12.5,y);
+    m.frame(15,0,-PI/2,()=>gate(m,0,0,y,8.2,4.05));
+    m.frame(-9.18,.43,-PI/2,()=>pairOfStelae(m));
+  });
+}
+
+export function sungyang(m) {
+  // The main axis climbs the hillside. The dormitories occupy the middle
+  // terrace and the path continues through the central bays of the hall.
+  const first=-3.3,second=-2.08,third=-.26,upper=3.09;
+  const sand=0xbdb194, centre=-.22;
+  court(m,0,29.02,32.4,11.64,-5.2,first,sand);
+  stairs(m,centre,34.84,5.43,2.49,-4.56,first,7);
+  gate(m,centre,31.38,first,6.38,2.25,true);
+  plaque(m,4.54,35.4,-4.56,'academy');
+  for(const f of sides)wall(m,centre+f*3.24,32.29,f*16.15,32.3,first);
+  paving(m,centre,29.05,2.91,11.5,first+.023,stone);
+
+  court(m,0,15.81,32.4,11.54,-5.14,second,sand);
+  for(const x of [-4,centre,3.56])stairs(m,x,21.58,2.15,2.58,first,second,7);
+  wing(m,11.5,16.2,89.7,second,10.23,3.14,5);
+  wing(m,-11.44,15.66,-90.4,second,11.18,3.83,6);
+  paving(m,centre,15.86,2.56,11.53,second+.021,0xbeb69d);
+
+  court(m,0,.74,32.4,12.28,-3.96,third,0xb8a987);
+  for(const x of [-5.43,centre,5.28])stairs(m,x,6.88,x===centre?2.47:1.88,3.74,second,third,10);
+  m.frame(.38,1.56,0,()=>{
+    court(m,0,0,13.73,7.28,third,third+.17,wood);
+    hall(m,12.78,6.4,third+.17,5,2.87,2.46,'academy');
+  });
+
+  // Fig. 23 shows three independent flights from the rear of the lecture
+  // court. Retaining walls stop at each opening, including the two side ways.
+  court(m,0,-22.78,32.4,20.26,-.88,upper,0xb2a786);
+  const openings=[-9.9,centre,9.32];
+  // Retained ground between the three flights, stepped along the slope.
+  function garden(x,v){
+    for(let i=0;i<4;i++){
+      const top=third+(i+1)*.8375;
+      court(m,(x+v)/2,-6.31-i*1.815,v-x,1.82,-.84,top,i%2?0x78814e:0x82875c);
+    }
+  }
+  let left=-16.16;
+  for(const x of openings) {
+    const w=x===centre?2.28:1.85;
+    garden(left,x-w/2-.09);
+    wall(m,left,-12.74,x-w/2,-12.74,upper,1.44);
+    stairs(m,x,-12.65,w,7.27,third,upper,19);
+    left=x+w/2;
+  }
+  garden(left,16.16);
+  wall(m,left,-12.74,16.16,-12.74,upper,1.44);
+  for(const f of sides){
+    const x=f*16.1;
+    marker(m,x*.87,-10.55,2.25,1.77,.65);
+    for(const [a,b,y] of [[32.3,21.57,first],[21.57,6.87,second],[6.87,-5.4,third],[-12.65,-32.82,upper]])
+      wall(m,x,a,x,b,y,1.68);
+    for(let i=0;i<4;i++)wall(m,x,-5.4-1.81*i,x,-7.21-1.81*i,third+(i+1)*.84,1.54);
+  }
+  wall(m,-16.12,-32.82,16.12,-32.82,upper,1.67);
+  // The surveyed plan gives 9.745 m across four irregular bays.
+  court(m,-.09,-22.34,13.45,8.25,upper,upper+.72,stone);
+  for(const x of [-4,0,4.04])stairs(m,x,-18.215,1.47,1.54,upper,upper+.72,4);
+  m.frame(-.09,-22.34,-.1*DEG,()=>hall(m,9.745,4.83,upper+.72,4,2.85,2.13,'shrine'));
+  tree(m,-10.2,27.2,first,10.7,0x536837);
+  tree(m,11.64,28.6,first,8.68,0x47673a);
+  tree(m,-11.26,-25.13,upper,7.49,0x607b41);
+  tree(m,12.75,-28.34,upper,8.18,0x546840);
+}

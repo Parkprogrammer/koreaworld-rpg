@@ -169,6 +169,11 @@ export async function create(G) {
       const en = globalThis.window?.__i18n?.on, nm = x => (en || v[2] === 'nd' || String(x).length !== 3 ? x : String(x).slice(1)), tpl = pick(pool, 'rp' + u + day());
       out.push({ id: 'r' + u + day(), c, ps: c !== real, sit: c === real ? sitOf(c) : 'good', at: now - 6e4 - hs(u) % 36e5, t: fill(jo(tpl, { f: nm(from), v: nm(v[7] || from) }), { ...vars(c), f: nm(from), v: nm(v[7] || from) }), was: 3 });
     }
+    // 6) 목격담(public/god/sighting.js): 오늘 당신이 낮게 나는 것을 올려다본 시민의 글 (최대 2개)
+    for (const [u, v] of Object.entries(god().sg || {}).filter(([, v]) => v?.[0] === day()).slice(-2)) {
+      const c = npc.who?.(u), pool = J.sg?.[v[3] ? 'ph' : 'n']; if (!c?.anchors || !pool?.length) continue;
+      out.push({ id: 'g' + u + day(), c, sit: sitOf(c), at: now - 3e4 - hs('g' + u) % 18e5, t: fill(pick(pool, 'sg' + u + day()), { ...vars(c), p: v[1] || v[2] || '' }), tag: v[1] || '' });
+    }
     const seen = new Set();
     return out.filter(p => !seen.has(p.id) && seen.add(p.id)).sort((a, b) => b.at - a.at);
   }
