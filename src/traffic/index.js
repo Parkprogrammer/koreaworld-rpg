@@ -2039,7 +2039,7 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
     unseen: (x, z) => unseen(x, z, rkPX, rkPZ),
     nearCitizen: (x, z, r) => {
       let b = null, bd = r * r; const g = Mceil(r / OB);
-      for (let i = -g; i <= g; i++) for (let j = -g; j <= g; j++) for (const o of obGrid.get(obKey(Mfloor(x / OB) + i, Mfloor(z / OB) + j)) || []) {
+      for (let i = -g; i <= g; i++) for (let j = -g; j <= g; j++) for (const o of obAt(obKey(Mfloor(x / OB) + i, Mfloor(z / OB) + j)) || []) {
         const a = o.ref, d = (o.x - x) ** 2 + (o.z - z) ** 2;
         if (o.kind === 4 && a?.isCrowd && !a._rd && !a.ab && !a.st && !(a.wt > 0) && !a.hl && d < bd) { bd = d; b = a; }
       }
@@ -2106,7 +2106,7 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
   };
   const lgCtx = { kerbLane, stopLines, redCap: (sp, d, L, ax, v) => redCap(sp, d, L, ax, v), unseen: (x, z) => unseen(x, z, lgPX, lgPZ), dist: (x, z) => Mhypot(x - lgPX, z - lgPZ), pose: restPose, cars: (x, z, r) => {
     const out = [], g = Mceil(r / OB);
-    for (let i = -g; i <= g; i++) for (let j = -g; j <= g; j++) for (const o of obGrid.get(obKey(Mfloor(x / OB) + i, Mfloor(z / OB) + j)) || []) {
+    for (let i = -g; i <= g; i++) for (let j = -g; j <= g; j++) for (const o of obAt(obKey(Mfloor(x / OB) + i, Mfloor(z / OB) + j)) || []) {
       if (o.kind || (o.x - x) ** 2 + (o.z - z) ** 2 > r * r) continue;
       const m = o.ref.motion; out.push({ x: m[4], z: m[6], yaw: Matan2(m[7], m[8]), speed: m[1], len: o.ref.len, wid: o.ref.wid });
     }
@@ -2465,12 +2465,14 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
   // 공사로 막은 길가 차로(합류 구간 30 m 앞부터 끝 10 m 뒤까지)에는 차를 대지 않는다. 택배 트럭이 라바콘 안 굴착기 자리에 섰다(대구).
   const inWorks = (e, s) => { const z = e.rw?.z; if (!z) return false; const S = e.rw.o + s; return S > z.s0 - 30 && S < z.s3 + 10; };
   const RL = { rl: 1 }, RS = { rl: 2 }, RS_STOP = 1.5, RS_GO = 10, OB = 10, obGrid = new Map(), obPool = [], obKey = (i, j) => ((i & 0x7fff) << 15) | (j & 0x7fff);
+  // 빈 칸이 대부분이라 차마다 앞 칸 9 ~ 49개를 Map에서 찾는 값이 컸다: 칸 키 해시 비트표(OBH)로 빈 칸은 Map을 보지 않는다(답은 같다). 쓴 칸만 지운다
+  const OBH = new Uint8Array(65536), obH = k => (k ^ (k >>> 13)) & 65535, obUsed = [], obAt = k => OBH[obH(k)] ? obGrid.get(k) : undefined;
   let obN = 0, pursueX = 0, pursueZ = 0;
   function addOb(x, y, z, r, kind, ref, vx = 0, vz = 0) {
     const o = obPool[obN] ||= { x: 0, y: 0, z: 0, r: 0, kind: 0, ref: null, vx: 0, vz: 0 };
     obN++; o.x = x; o.y = y; o.z = z; o.r = r; o.kind = kind; o.ref = ref; o.vx = vx; o.vz = vz;
     const k = obKey(Mfloor(x / OB), Mfloor(z / OB));
-    let a = obGrid.get(k); if (!a) obGrid.set(k, a = []); a.push(o);
+    let a = obGrid.get(k); if (!a) obGrid.set(k, a = []); if (!a.length) { obUsed.push(a); OBH[obH(k)] = 1; } a.push(o);
   }
   // kind: 0 AI 차, 1 차도 위 보행자, 2 걷는 플레이어, 3 플레이어 차, 4 인도 위 보행자(차를 막지 않는다)
   // 같은 쪽으로 가는 플레이어 차보다 이 차가 앞서 있으면(합류,나란히 달리다 앞선 차) 플레이어 차 때문에 서지 않는다(서로 기다리는 교착 방지).
@@ -2480,7 +2482,7 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
     const cx = Mfloor((x + tx * look * 0.5) / OB), cz = Mfloor((z + tz * look * 0.5) / OB), rr = look > 34 ? 3 : look > 14 ? 2 : 1;
     let who = -1, whoV = 0;
     for (let gx = cx - rr; gx <= cx + rr; gx++) for (let gz = cz - rr; gz <= cz + rr; gz++) {
-      const arr = obGrid.get(obKey(gx, gz));
+      const arr = obAt(obKey(gx, gz));
       if (!arr) continue;
       for (let i = 0; i < arr.length; i++) {
         const o = arr[i];
@@ -2692,7 +2694,7 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
   const boxFull = (ag, from, to) => {
     const m = ag.motion, tx = m[7], tz = m[8];
     for (let d = from; d <= to; d += OB) {
-      const arr = obGrid.get(obKey(Mfloor((m[4] + tx * d) / OB), Mfloor((m[6] + tz * d) / OB)));
+      const arr = obAt(obKey(Mfloor((m[4] + tx * d) / OB), Mfloor((m[6] + tz * d) / OB)));
       if (arr) for (const o of arr) if (o.kind === 0 && o.ref !== ag && o.ref.motion[1] < 2 && o.ref.motion[7] * tx + o.ref.motion[8] * tz > 0.7) {
         const dx = o.x - m[4], dz = o.z - m[6], al = dx * tx + dz * tz;
         if (al > from && al < to && Mabs(dx * tz - dz * tx) < 2) {
@@ -2765,7 +2767,7 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
       const ca = lw ? Mmin(28, (e.L - m[0]) / 2 + 3) : 26, c0 = laneRight(e, m[0] + ca) + 2 + 3 * lw, gx = Mfloor((x + tx * ca - tz * c0) / OB), gz = Mfloor((z + tz * ca + tx * c0) / OB);
       // the wider reach looks over 5 x 5 cells
       const gn = lw ? 5 : 3, go = gn >> 1;
-      for (let i = 0; i < gn * gn; i++) for (const o of obGrid.get(obKey(gx + i % gn - go, gz + ((i / gn) | 0) - go)) || []) {
+      for (let i = 0; i < gn * gn; i++) for (const o of obAt(obKey(gx + i % gn - go, gz + ((i / gn) | 0) - go)) || []) {
         const a = o.ref, dx = o.x - x, dz = o.z - z, al = dx * tx + dz * tz, lat = dz * tx - dx * tz, cr = laneRight(e, m[0] + al);
         if (o.kind === 4 && a?.isCrowd && !a._rd && !a.ab && !a.st && al > aMin && al < (lw ? 45 : 36) && m[0] + al < eEnd - (lw ? 6 : 25) && lat > cr && lat < cr + lr && hashSeed(ag.slot, Mfloor(simTime)) < lp) {
           // 승객 쪽으로 가로지를 모든 차로를 확인한 뒤, 승차 후에도 바깥 차로에서 출발한다.
@@ -2822,7 +2824,7 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
       if (lead.lo - goal < (lead.wid + ag.wid) * .5 + .2 || ag.lane > 0 && !laneFree(ag, e, ag.lane - 1)) return false;
     }
     const m = ag.motion, x = m[4], z = m[6], tx = m[7], tz = m[8];
-    for (let d = 0; d <= 40; d += OB) for (const o of obGrid.get(obKey(Mfloor((x + tx * d) / OB), Mfloor((z + tz * d) / OB))) || []) {
+    for (let d = 0; d <= 40; d += OB) for (const o of obAt(obKey(Mfloor((x + tx * d) / OB), Mfloor((z + tz * d) / OB))) || []) {
       if (o.kind === 3 ? -Msin(st.car.yaw) * tx - Mcos(st.car.yaw) * tz > -0.5 : o.kind !== 0 || o.ref === ag || o.ref.motion[7] * tx + o.ref.motion[8] * tz > -0.5) continue;
       const dx = o.x - x, dz = o.z - z, a = dx * tx + dz * tz, l = dz * tx - dx * tz;
       if (a > 0 && a < 45 && l < -1 && l > -6) return false;
@@ -2831,7 +2833,7 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
   }
   function laneFree(ag, e, lane) {
     const m = ag.motion, x = m[4], z = m[6], tx = m[7], tz = m[8], t = laneOffset(e, lane, ag.wid, m[0]) - ag.lo;
-    for (let i = 0; i < 9; i++) for (const o of obGrid.get(obKey(Mfloor(x / OB) + i % 3 - 1, Mfloor(z / OB) + ((i / 3) | 0) - 1)) || []) {
+    for (let i = 0; i < 9; i++) for (const o of obAt(obKey(Mfloor(x / OB) + i % 3 - 1, Mfloor(z / OB) + ((i / 3) | 0) - 1)) || []) {
       // 플레이어 차(kind 3)도 본다: 자동 주행으로 나란히 달리는 플레이어 차로 밀고 들어오지 않게
       const q = o.kind === 3 ? PCB : o.kind ? null : o.ref;
       if (!q || q === ag || !o.kind && q.motion[7] * tx + q.motion[8] * tz < 0.7) continue;
@@ -3547,7 +3549,8 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
       if (krN && (scene?.userData?.xsV | 0) !== krV) regionalBuses();
       updateLightColors();
     }
-    obGrid.forEach(a => { a.length = 0; }); obN = 0;
+    for (let i = 0; i < obUsed.length; i++) obUsed[i].length = 0;
+    obUsed.length = 0; OBH.fill(0); obN = 0;
     if (obGrid.size > 4000) obGrid.clear();
     const lvl = wanted.level, drive = st?.mode === 'drive' && playerCarPos && !st.car?.raceLock, car = drive ? st.car : null;
     refreshParked(px, pz);
@@ -3848,7 +3851,7 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
     flash: L => nightFlash && L?.fl ? 1 : 0,
     crossClear: (L, ea) => signalPhaseState(L, simTime, 1 - ea, _sigOut).veh === SIGNAL_VEH.RED && !_sigOut.ped && !phaseFlash,
     obs: (x, z, r, f) => {
-      for (let i = Mfloor((x - r) / OB); i <= Mfloor((x + r) / OB); i++) for (let j = Mfloor((z - r) / OB); j <= Mfloor((z + r) / OB); j++) for (const o of obGrid.get(obKey(i, j)) || []) f(o);
+      for (let i = Mfloor((x - r) / OB); i <= Mfloor((x + r) / OB); i++) for (let j = Mfloor((z - r) / OB); j <= Mfloor((z + r) / OB); j++) for (const o of obAt(obKey(i, j)) || []) f(o);
       // 골목,갓길 주차 차량(장애물 격자에 없다)도 멈춘 차로 본다
       for (const q of parked) { const m = q.motion; if ((m[4] - x) ** 2 + (m[6] - z) ** 2 < r * r) { apPO.x = m[4]; apPO.z = m[6]; apPO.y = m[5]; apPO.ref = q; f(apPO); } }
     },
