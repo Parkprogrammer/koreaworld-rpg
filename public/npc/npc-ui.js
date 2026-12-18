@@ -176,7 +176,8 @@ export const dutyNow = (n, b) => !!b && (b[2] === 'work_focus' || (b[2] === 'com
 export function nearLeisure(n, act, a, here, memo) {
   const h = n?.anchors?.home;
   if (!a || !h || a === h || !NEARA.test(act)) return a;
-  const lim = n.age >= 75 ? 1000 : 2000, base = here && mll(here, h) > lim ? here : h, d = mll(base, a);
+  // 75세 이상은 늘 집 둘레 (11차 비평: 집에서 먼 곳에 있으면 지금 자리를 기준으로 해 더 멀리 걷게 됨)
+  const lim = n.age >= 75 ? 1000 : 2000, base = here && n.age < 75 && mll(here, h) > lim ? here : h, d = mll(base, a);
   if (d <= lim) return a;
   const key = act + (base === h ? 'h' : 'p');
   if (memo?.key === key && memo.src === a) return memo.a;

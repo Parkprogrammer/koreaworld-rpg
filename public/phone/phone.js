@@ -291,7 +291,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
   const taxiFare = p => taxiInfo(p).fare;
   // 깃든 시민의 자리: [아이콘, 이름표, {name, x, z}]. 지금 할 일(npc-ui life.goal), 집, 직장 순. 50 m 안에 겹치면 앞 줄에 이름표만 더한다
   const taxiPins = () => {
-    const L = G.npc?.()?.life, an = L?.n?.anchors; if (!an) return [];
+    const L = (typeof G.npc === 'function' ? G.npc() : G.npc)?.life, an = L?.n?.anchors; if (!an) return [];
     const out = [], add = (e, lb, a) => {
       if (!a) return; const [x, z] = a.x != null ? [a.x, a.z] : Number.isFinite(a.lat) ? toXZ(a.lat, a.lon) : []; if (!Number.isFinite(x)) return;
       const o = out.find(r => H(r[2].x - x, r[2].z - z) < 50); if (o) return void (o[1] += ', ' + lb);
@@ -678,7 +678,8 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
       const pre = pin.map(([e, lb, p]) => row(e, nm(p.name, '') || lb, `${lb}<span>, </span>${dir(p)}${T.dirSfx}`, dist(dd(p)) + '<br>' + taxiEx(p), () => callTaxi(p), 1)).join('');
       // 걸어갈 곳(300 m 안)은 1줄까지, 고정 줄과 같은 곳은 빼고, 5줄이 안 되면 8 km까지 넓혀 찾는다
       const pk = l => { let w = 0; return l.filter(([d, p]) => (d >= 300 || w++ < 1) && !pin.some(([, , a]) => H(a.x - p.x, a.z - p.z) < 50)); };
-      return placeRows(callTaxi, taxiEx, l => { const a = pk(l); return a.length + pin.length >= 5 || q ? a : pk(once(find(q, 30, 8e3))); }, pre);
+      // 역 앞처럼 300 m 안에 이름 있는 건물이 30곳 넘게 모인 곳은 가까운 30곳이 모두 걸어갈 곳이라 더 넓게 뽑아 거른다 (11차 비평: 강남역 2줄)
+      return placeRows(callTaxi, taxiEx, l => { if (q) return pk(l); const a = pk(once(find(q, 400))).slice(0, 25); return a.length + pin.length >= 5 ? a : pk(once(find(q, 400, 8e3))).slice(0, 25); }, pre);
     }], // 첫 택시 요금이 바로 보이게
     food: [() => {
       if (order) { const s = (order.t - performance.now()) / 1e3; return card(f('ordering', { s: esc(order.s) }), m(`${esc(order.m)}, ${won(order.p)}`) + arr(T.foodEta, `<em>${s > 0 ? (s >= 60 ? F(s / 60) + T.min + ' ' : '') + F(s % 60) + T.sec : T.soon}</em>`)); }
@@ -1050,5 +1051,5 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
   }, 100);
   tm.textContent = kst();
 
-  return { toggle, close, go, writeTo, setNav, addApp, call: startCall, contact, get open() { return open; }, get nav() { return nav; } };
+  return { toggle, close, go, writeTo, setNav, addApp, call: startCall, contact, get open() { return open; }, get nav() { return nav; }, get trip() { return trip; }, taxiFare };
 }
