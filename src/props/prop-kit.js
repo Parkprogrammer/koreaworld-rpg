@@ -4,7 +4,7 @@ import * as THREE from '../three-ns.js';
 import { InstancedBufferAttribute } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { pointInPoly } from '../streamer.js';
-import { SEOUL_HERO_LANDMARKS, heroLandmarkExclusion, inHeroLandmarkExclusion, TIME_MACHINE_RECONSTRUCTIONS } from '../districts.js';
+import { SEOUL_HERO_LANDMARKS, heroLandmarkExclusion, heroExclusionIndex, TIME_MACHINE_RECONSTRUCTIONS } from '../districts.js';
 
 export const TOD_GLOW = { sunset: 0.6, night: 1 };
 
@@ -12,13 +12,13 @@ export const TOD_GLOW = { sunset: 0.6, night: 1 };
 export function makeBlocker(manifest, streamer, coll, margin, collR = () => 0.3) {
   const { lat, lon, kx, kz } = manifest.origin;
   const toX = v => (v - lon) * kx, toZ = v => (lat - v) * kz;
-  const landmarks = SEOUL_HERO_LANDMARKS.map(l => heroLandmarkExclusion(l, toX, toZ));
+  const inLm = heroExclusionIndex(SEOUL_HERO_LANDMARKS.map(l => heroLandmarkExclusion(l, toX, toZ)));
   const campuses = (manifest.zones || []).map(zone => zone.poly).filter(poly => poly?.length >= 6);
   const gates = TIME_MACHINE_RECONSTRUCTIONS.map(g => ({ x: toX(g.lon), z: toZ(g.lat) }));
   const probe = { x: 0, z: 0 };
   return (x, z, clearance = margin) => {
     if (!streamer.hasTerrainAt(x, z) ||
-        landmarks.some(l => inHeroLandmarkExclusion(l, x, z, clearance)) ||
+        inLm(x, z, clearance) ||
         campuses.some(poly => pointInPoly(x, z, poly)) ||
         gates.some(g => Math.abs(x - g.x) < 14 && Math.abs(z - g.z) < 6)) return true;
     probe.x = x;
