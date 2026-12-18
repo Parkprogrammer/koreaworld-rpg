@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import * as T from 'three';
-import { STYLES, STY, styPose, styOf, pickStyle, phoneShare, crowdPerson, walkStyleShader, nearPose, bakeArmStyles, BAKED, BAKE_WIDTH, strideOf, paceOf, neutralPhases, switchOk, ROWS, styBlend, pushesStroller, seatPhoneOn, pullsTrolley, seatCross, shopBag, smokes, smokeBeat, sleeveShare, longSleeve, SLEEVE } from '../public/npc/walk-style.js';
+import { STYLES, STY, styPose, styOf, pickStyle, phoneShare, crowdPerson, walkStyleShader, nearPose, bakeArmStyles, BAKED, BAKE_WIDTH, strideOf, paceOf, neutralPhases, switchOk, ROWS, styBlend, pushesStroller, seatPhoneOn, pullsTrolley, seatCross, shopBag, smokes, smokeBeat, sleeveShare, longSleeve, SLEEVE, coupleHold } from '../public/npc/walk-style.js';
 
 // 1. 인코딩: 자세 경계(0.5)와 번호가 그대로 남는다
 for (let s = 0; s < 16; s++) for (const q of [0, .2, .49, .4999, .5, .51, .8, .99]) for (const mode of [-1, 0, 1, 2]) {
@@ -253,6 +253,12 @@ assert.ok(freezing.f('rub') + freezing.f('warm') > .3 && mild.f('rub') + mild.f(
   const sh = { uniforms: {}, vertexShader: '#include <common>\nvoid bM(int b,int y0){}\nbc=_k==1?_lk(aLk.x):x;transformed=vec3(dot(_r0,_p4),dot(_r1,_p4),dot(_r2,_p4));', fragmentShader: '' };
   walkStyleShader(sh, { value: null, image: {} }, 9);
   assert.ok(sh.uniforms.uSlv === SLEEVE && sh.vertexShader.includes('mod(abs(aLk.z),997.)') && sh.vertexShader.includes('uniform float uSlv;'), 'sleeve shader patch');
+}
+// 연인 손잡기: 젊은 남녀 쌍의 45%가 연인, 그중 시간의 65% 동안 손을 잡는다. 같은 성, 나이 차 큰 쌍, 출퇴근은 0
+{
+  let k = 0, n = 0; for (let i = 0; i < 4000; i++) for (let t = 0; t < 160; t += 9) { n++; k += coupleHold(Math.imul(i + 1, 2654435761) >>> 0, Math.imul(i + 7, 40503) >>> 0, 27, 29, true, false, 'social_chat', t) ? 1 : 0; }
+  assert.ok(Math.abs(k / n - .45 * .65) < .03, 'couple hold share ' + k / n);
+  for (let i = 0; i < 500; i++) { const a = Math.imul(i + 1, 2654435761) >>> 0, b = Math.imul(i + 3, 97) >>> 0; assert.ok(!coupleHold(a, b, 27, 29, true, true, 'social_chat', 5) && !coupleHold(a, b, 22, 38, true, false, 'social_chat', 5) && !coupleHold(a, b, 27, 29, true, false, 'commute_transit', 5) && !coupleHold(a, b, 52, 50, true, false, 'park_leisure', 5)); }
 }
 console.log('[PASS] walk styles: encoding, phone share', phone.toFixed(3), 'cold pockets', cold(STY.pocket).toFixed(3), 'joint gap', worstGap.toFixed(4), 'leg gap', legGap.toFixed(4), 'sink', sink.toFixed(3), 'm, bake', bakeMs.toFixed(0), 'ms');
 console.log('  switch pop wrist (m) any phase', popAny.toFixed(3), 'neutral', popOk.toFixed(3));

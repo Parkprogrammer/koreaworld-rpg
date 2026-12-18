@@ -90,6 +90,12 @@ export const seatPhoneOn = (seed, age, t) => ((t + (seed & 255) * .59) % 150) < 
 // 전통시장 가게는 비닐봉지를 주고(1 검정, 2 흰색), 대형마트와 슈퍼는 2019년부터 일회용 비닐봉지를 못 줘서 장바구니(3)를 든다
 export const shopBag = (seed, activity, market, hour, rain) => rain || hour < 8 || hour >= 21 || !(market || activity === 'errand_shop') || ((seed >>> 19) % 100) >= (market ? 55 : 30) ? 0 : market ? ((seed >>> 5) % 10 < 7 ? 1 : 2) : 3;
 // 흡연 (현재 흡연율: 성인 남자 약 30%, 여자 약 6%, 국민건강영양조사 2023 근사). 19세 이상, 사람마다 고정
+// 연인 손잡기 (추정): 19~39살 남녀 둘이 일, 출퇴근이 아닌 길을 같이 걸으면 그중 45%를 연인으로 보고(쌍마다 해시), 연인은 80초 주기의 65% 동안 손을 잡는다
+export const coupleHold = (sa, sb, ageA, ageB, maleA, maleB, activity, t) => {
+  if (maleA === maleB || !(ageA >= 19 && ageA <= 39 && ageB >= 19 && ageB <= 39) || Math.abs(ageA - ageB) > 8 || /commut|work|exercise|run|hike/.test(activity || '')) return false;
+  const h = Math.imul((sa ^ sb) >>> 0, 0x85ebca6b) >>> 0;
+  return h % 1000 < 450 && (((t + (h >>> 12) % 80) % 80) + 80) % 80 < 52;
+};
 export const smokes = (seed, age, male) => age >= 19 && ((Math.imul(seed ^ 0x5bd1e995, 0x9e3779b1) >>> 0) % 1000) < (male ? 300 : 60);
 // 담배 한 모금 주기 11초 (추정): 0~1.8초 손을 입에(빨기), 1.8~2.4초 내림, 2~4초 내뿜음. 반환 [손이 입에 간 정도 0~1, 내뿜음 진행 0~1 또는 -1]
 export const smokeBeat = t => { const u = ((t % 11) + 11) % 11, k = u < .5 ? u / .5 : u < 1.8 ? 1 : u < 2.4 ? 1 - (u - 1.8) / .6 : 0, s = k * k * (3 - 2 * k); return [s, u >= 2 && u < 4 ? (u - 2) / 2 : -1]; };
