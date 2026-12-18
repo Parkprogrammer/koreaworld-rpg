@@ -5,12 +5,14 @@
 //   1b. Rain downpipes by a wall end and air conditioner outdoor units on brackets at upper floors of the same walls (wallKit).
 //   2. Traffic convex mirrors (도로반사경) at blind alley mouths: a round mirror with an orange rim on a 2.6 m post at the corner where an
 //      alley meets another neighbourhood street, turned toward the driver coming out of the alley.
+//   3. Crime prevention CCTV poles (방범용 CCTV) with an emergency bell and a yellow notice at alley junctions in dense villa blocks
+//      (cctvSpot; about 30 % of class 5 and 6 alley ends, estimate). They share the mirror mesh: instance colour r selects the part.
 //   Where: buildings 5.5 to 17.5 m from ground to roof with a 50 to 600 m2 footprint whose wall faces an alley or local street (class 4
 //   to 6) and not a main road; mirrors at ends of class 4 and 5 ways that meet a class 3 to 5 street at more than 50 degrees.
 //   Positions, shares (about 70 % of such houses, half of such mouths), meter counts and sizes are estimates: no public data lists them.
-//   Drawing: the shared street box pool (box-pool.js) and one mirror mesh (+1 draw call of its own within 200 m). Mirror posts are
+//   Drawing: the shared street box pool (box-pool.js) and one mirror and CCTV mesh (+1 draw call of its own within 200 m). Mirror posts are
 //   solid (rotated boxes in the collider extra list); pipes and meters sit on the wall and are not. Out of the main bundle (public/props-ext, loaded by sign-extras.js).
-const R = 160, RM = 200, MAXB = 9000, MAXM = 160, forceLow = new URLSearchParams(globalThis.location?.search).get('lowspec') === '1';
+const R = 160, RM = 200, MAXB = 9000, MAXM = 300, CCTV_P = .3, forceLow = new URLSearchParams(globalThis.location?.search).get('lowspec') === '1';
 export const hash = (a, b) => { let h = (Math.imul(a | 0, 374761393) + Math.imul(b | 0, 668265263)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 export const isBldg = b => !b.tank && !b.ledge && b.bx === undefined && b.pts?.length >= 6;
 export const pip = (x, z, P) => { let c = false; for (let i = 0, n = P.length / 2, j = n - 1; i < n; j = i++) { const xi = P[i * 2], zi = P[i * 2 + 1], xj = P[j * 2], zj = P[j * 2 + 1]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) c = !c; } return c; };
@@ -144,40 +146,111 @@ export function mirrorSpot(end, prev, w, cls, crossAt, free, seed) {
   return null;
 }
 
+// a crime prevention CCTV pole at one end of a residential alley: [x, z, yaw] or null (yaw turns local +z toward the junction).
+// Share CCTV_P of qualifying ends in dense blocks (dense: >= 8 buildings within about 30 m). Estimate: Seoul publishes camera
+// counts per district, not pole positions; poles stand at alley junctions in villa blocks, often 2 to 4 cameras per pole.
+export function cctvSpot(end, prev, w, cls, crossAt, free, seed, dense) {
+  const dx = end[0] - prev[0], dz = end[1] - prev[1], L = Math.hypot(dx, dz);
+  if (L < 3 || !dense || hash(seed, 31) >= CCTV_P) return null;
+  const ux = dx / L, uz = dz / L, X = crossAt(end[0] + ux * 1.5, end[1] + uz * 1.5, ux, uz);
+  if (!X || X.c < 3) return null;
+  const back = X.w / 2 + 1.1, side = w / 2 + .3;
+  // the opposite corner to the one a mirror would take first, so the two rarely compete
+  for (const sd of hash(seed, 22) < .5 ? [-1, 1] : [1, -1]) {
+    const x = end[0] - ux * back - uz * side * sd, z = end[1] - uz * back + ux * side * sd;
+    if (cls(x, z, .2) < 9 || !free(x, z)) continue;
+    return [x, z, Math.atan2(end[0] - x, end[1] - z)];
+  }
+  return null;
+}
+
+// parts: [geometry, rgb, part (0 mirror, 1 CCTV pole), night glow 0..1, sign uv (true: keep the plate uv on the sign atlas)]
 const merge = (THREE, parts) => {
-  const P = [], C = [], I = [];
-  for (const [g, rgb] of parts) {
-    const g2 = g.index ? g.toNonIndexed() : g, p = g2.attributes.position.array, o = P.length / 3;
+  const P = [], C = [], U = [], A = [], L = [], I = [];
+  for (const [g, rgb, part = 0, glow = 0, sign = false] of parts) {
+    const g2 = g.index ? g.toNonIndexed() : g, p = g2.attributes.position.array, uv = g2.attributes.uv?.array, o = P.length / 3;
     for (let i = 0; i < p.length; i++) P.push(p[i]);
-    for (let i = 0; i < p.length / 3; i++) C.push(...rgb), I.push(o + i);
+    for (let i = 0; i < p.length / 3; i++) {
+      C.push(...rgb); A.push(part); L.push(glow); I.push(o + i);
+      // everything but the sign samples the white strip at the bottom of the atlas
+      if (sign && uv) U.push(uv[i * 2], .1 + .9 * uv[i * 2 + 1]); else U.push(.5, .03);
+    }
     if (g2 !== g) g2.dispose();
     g.dispose();
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
   g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
+  g.setAttribute('aPart', new THREE.Float32BufferAttribute(A, 1));
+  g.setAttribute('aGlow', new THREE.Float32BufferAttribute(L, 1));
   g.setIndex(I); g.computeVertexNormals();
   return g;
 };
 // convex mirror: local +z = the way the mirror faces, y up from the ground
-function mirrorGeometry(THREE) {
-  const parts = [], add = (g, rgb) => parts.push([g, rgb]);
+function mirrorParts(THREE, parts) {
+  const add = (g, rgb) => parts.push([g, rgb, 0]);
   const post = new THREE.CylinderGeometry(.038, .042, 2.62, 6); post.translate(0, 1.31, 0); add(post, [.62, .63, .62]);
   for (const y of [.35, .75, 1.15]) { const b = new THREE.CylinderGeometry(.044, .044, .2, 6); b.translate(0, y, 0); add(b, [.95, .38, .05]); }
   const arm = new THREE.BoxGeometry(.05, .05, .2); arm.translate(0, 2.3, .08); add(arm, [.5, .5, .5]);
   const back = new THREE.CylinderGeometry(.4, .37, .09, 14); back.rotateX(Math.PI / 2); back.translate(0, 2.3, .2); add(back, [.95, .4, .06]);
   const face = new THREE.SphereGeometry(.62, 14, 3, 0, Math.PI * 2, 0, .62); face.rotateX(Math.PI / 2); face.translate(0, 2.3, -.27); add(face, [.78, .84, .9]);
   const hood = new THREE.CylinderGeometry(.43, .43, .1, 7, 1, true, -Math.PI / 2, Math.PI); hood.rotateX(Math.PI / 2); hood.rotateZ(Math.PI / 2); hood.translate(0, 2.3, .29); add(hood, [.95, .4, .06]);
-  return merge(THREE, parts);
 }
-
+// crime prevention CCTV pole (방범용 CCTV): local +z points at the junction, y up from the ground. Silver pole with a yellow
+// reflective sleeve, emergency bell box at hand height, yellow notice plate, cabinet, and an arm with two box cameras looking
+// along the street (one each way) plus a smoked dome. At night the camera IR rings and the bell lamp glow a dim red.
+function cctvParts(THREE, parts) {
+  const add = (g, rgb, glow = 0, sign = false) => parts.push([g, rgb, 1, glow, sign]);
+  const box = (sx, sy, sz, x, y, z, rgb, glow) => { const b = new THREE.BoxGeometry(sx, sy, sz); b.translate(x, y, z); add(b, rgb, glow); return b; };
+  const pole = new THREE.CylinderGeometry(.06, .075, 5.3, 8); pole.translate(0, 2.65, 0); add(pole, [.66, .68, .7]);
+  const sleeve = new THREE.CylinderGeometry(.082, .082, .8, 8); sleeve.translate(0, .6, 0); add(sleeve, [.97, .78, .06]);
+  for (const y of [.35, .65, .95]) { const r = new THREE.CylinderGeometry(.084, .084, .09, 8); r.translate(0, y, 0); add(r, [.08, .08, .08]); }
+  // emergency bell: yellow box, red push button, speaker grille, small lamp on top
+  box(.24, .42, .11, 0, 1.45, .12, [.98, .76, .05]);
+  const btn = new THREE.CylinderGeometry(.045, .045, .03, 10); btn.rotateX(Math.PI / 2); btn.translate(0, 1.4, .185); add(btn, [.85, .08, .06], .5);
+  box(.14, .05, .01, 0, 1.56, .18, [.2, .2, .2]);
+  const lamp = new THREE.CylinderGeometry(.04, .045, .08, 8); lamp.translate(0, 1.7, .12); add(lamp, [.9, .2, .15], 1);
+  // notice plate (sign atlas on the front), plain back
+  const plate = new THREE.PlaneGeometry(.56, .64); plate.translate(0, 2.65, .1); add(plate, [1, 1, 1], 0, true);
+  box(.58, .66, .02, 0, 2.65, .085, [.5, .52, .54]);
+  // equipment cabinet and the top arm
+  box(.28, .4, .16, 0, 3.45, -.14, [.72, .74, .74]);
+  box(.06, .06, .75, 0, 5.15, .34, [.6, .62, .64]);
+  for (const sd of [-1, 1]) {
+    box(.04, .16, .04, sd * .12, 5.08, .62, [.5, .5, .5]);
+    // box camera along the street (local x), tilted down
+    const cam = new THREE.BoxGeometry(.32, .12, .13); cam.rotateZ(-sd * .28); cam.translate(sd * .2, 4.96, .62); add(cam, [.93, .94, .94]);
+    const hood = new THREE.BoxGeometry(.3, .015, .17); hood.rotateZ(-sd * .28); hood.translate(sd * .2, 5.03, .62); add(hood, [.85, .86, .86]);
+    const ir = new THREE.CylinderGeometry(.05, .05, .02, 10); ir.rotateZ(Math.PI / 2); ir.rotateZ(-sd * .28); ir.translate(sd * .37, 4.91, .62); add(ir, [.12, .1, .1], .8);
+  }
+  const dome = new THREE.SphereGeometry(.1, 10, 5, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2); dome.translate(0, 5.06, .74); add(dome, [.16, .17, .19]);
+  box(.2, .05, .2, 0, 5.1, .74, [.9, .9, .9]);
+}
+function propGeometry(THREE) { const parts = []; mirrorParts(THREE, parts); cctvParts(THREE, parts); return merge(THREE, parts); }
+// sign atlas: yellow 방범용 CCTV notice on top, a white strip at the bottom for every other part
+function signTexture(THREE) {
+  const cv = document.createElement('canvas'); cv.width = 224; cv.height = 280;
+  const x = cv.getContext('2d'), F = '"Noto Sans KR","Noto Sans CJK KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif';
+  x.fillStyle = '#fff'; x.fillRect(0, 0, 224, 280);
+  x.fillStyle = '#f2c200'; x.fillRect(0, 0, 224, 252);
+  x.fillStyle = '#111'; x.fillRect(10, 10, 204, 74);
+  x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.fillStyle = '#f2c200'; x.font = 'bold 58px ' + F; x.fillText('CCTV', 112, 49, 190);
+  x.fillStyle = '#111'; x.font = 'bold 44px ' + F; x.fillText('녹화중', 112, 122, 200);
+  x.font = 'bold 22px ' + F; x.fillText('범죄예방 방범용', 112, 168, 200);
+  x.font = '17px ' + F; x.fillText('비상시 비상벨을 누르세요', 112, 200, 204);
+  x.fillText('관할 구청 통합관제센터', 112, 226, 204);
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  return t;
+}
 import { boxPool } from './box-pool.js';
 export function createAlleyLife({ THREE }, scene) {
-  const G = () => globalThis.__game, perR = new Map(), perM = new Map(), o3 = new THREE.Object3D(), col = new THREE.Color(), m4 = new THREE.Matrix4();
+  const G = () => globalThis.__game, perR = new Map(), perM = new Map(), perC = new Map(), o3 = new THREE.Object3D(), col = new THREE.Color(), m4 = new THREE.Matrix4();
   const X = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3();
   const COL = [[.93, .76, .1], [.6, .62, .6], [.75, .12, .08], [.12, .13, .14], [.78, .79, .76], [.92, .92, .9]];
-  let pipes = null, mirrors = null, key = '', dead = 0, colls = [], job = null, raf = 0;
-  const PM = new Float32Array(MAXB * 16), PC = new Float32Array(MAXB * 3);
+  let pipes = null, mirrors = null, lamp = null, key = '', dead = 0, colls = [], job = null, raf = 0;
+  const night = { value: 0 }, PM = new Float32Array(MAXB * 16), PC = new Float32Array(MAXB * 3);
   const chunkKey = (tx, tz) => tx + ',' + tz;
   // per chunk: risers (box lists) and mirror spots, computed once in small steps (a dense chunk holds 1,500 buildings)
   function* compute(tx, tz) {
@@ -203,9 +276,12 @@ export function createAlleyLife({ THREE }, scene) {
     yield;
     // alley mouths: ends of class 4 and 5 ways that meet another street (class 3 to 5) at a real angle
     const M0 = [], ways = [];
-    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const w of st.roadsOfChunk(tx + a, tz + b) || []) if (!w.bridge && !w.ys && w.c <= 5) ways.push(w);
-    const crossAt = (x, z, ux, uz) => { for (const w of ways) { if (w.c < 3) continue; const P = w.pts; for (let i = 0; i + 1 < P.length; i++) { const ax = P[i][0], az = P[i][1], bx = P[i + 1][0], bz = P[i + 1][1], l = Math.hypot(bx - ax, bz - az) || 1; if (Math.abs(((bx - ax) * ux + (bz - az) * uz) / l) < .64 && segD(x, z, ax, az, bx, bz) < (w.w || 4) / 2 + .5) return w; } } return null; };
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const w of st.roadsOfChunk(tx + a, tz + b) || []) if (!w.bridge && !w.ys && w.c <= 6) ways.push(w);
+    const crossUpTo = mx => (x, z, ux, uz) => { for (const w of ways) { if (w.c < 3 || w.c > mx) continue; const P = w.pts; for (let i = 0; i + 1 < P.length; i++) { const ax = P[i][0], az = P[i][1], bx = P[i + 1][0], bz = P[i + 1][1], l = Math.hypot(bx - ax, bz - az) || 1; if (Math.abs(((bx - ax) * ux + (bz - az) * uz) / l) < .64 && segD(x, z, ax, az, bx, bz) < (w.w || 4) / 2 + .5) return w; } } return null; };
+    const crossAt = crossUpTo(5), crossAt6 = crossUpTo(6);
     const free = (x, z) => !inB(x, z, null) && !coll.hits?.({ x, z }, .3);
+    const dense = (x, z) => { let n = 0; for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) for (const q of BG.get((Math.floor(x / 20) + a) * 4099 + Math.floor(z / 20) + b) || []) if (Math.abs((q.x0 + q.x1) / 2 - x) < 30 && Math.abs((q.z0 + q.z1) / 2 - z) < 30 && ++n >= 8) return true; return false; };
+    const C0 = [];
     for (const w of st.roadsOfChunk(tx, tz) || []) {
       if (w.bridge || w.ys || !(w.c === 4 || w.c === 5) || w.pts.length < 2) continue;
       const P = w.pts, n = P.length;
@@ -215,7 +291,19 @@ export function createAlleyLife({ THREE }, scene) {
         if (s && !M0.some(q => (q[0] - s[0]) ** 2 + (q[1] - s[1]) ** 2 < 36)) M0.push(s);
       }
     }
-    perR.set(chunkKey(tx, tz), R0); perM.set(chunkKey(tx, tz), M0);
+    // CCTV poles at the ends of class 5 and 6 alleys (one per junction: none within 25 m of another, 3 m of a mirror)
+    for (const w of st.roadsOfChunk(tx, tz) || []) {
+      if (w.bridge || w.ys || !(w.c === 5 || w.c === 6) || (w.w || 4) > 7 || w.pts.length < 2) continue;
+      const P = w.pts, n = P.length;
+      for (const [e, p] of [[P[0], P[1]], [P[n - 1], P[n - 2]]]) {
+        if (e[0] < tx * 500 || e[0] >= tx * 500 + 500 || e[1] < tz * 500 || e[1] >= tz * 500 + 500) continue;
+        const sd = Math.round(e[0] * 4) * 7919 + Math.round(e[1] * 4);
+        if (hash(sd, 31) >= CCTV_P) continue;
+        const s = cctvSpot(e, p, w.w || 4, cls, crossAt6, free, sd, dense(e[0], e[1]));
+        if (s && !C0.some(q => (q[0] - s[0]) ** 2 + (q[1] - s[1]) ** 2 < 625) && !M0.some(q => (q[0] - s[0]) ** 2 + (q[1] - s[1]) ** 2 < 9)) C0.push(s);
+      }
+    }
+    perR.set(chunkKey(tx, tz), R0); perM.set(chunkKey(tx, tz), M0); perC.set(chunkKey(tx, tz), C0);
   }
   function draw(px, pz) {
     const g = G(), coll = g.streamer.collider, ex = coll.extra, H = g.heightAt;
@@ -223,7 +311,19 @@ export function createAlleyLife({ THREE }, scene) {
     colls = [];
     if (!pipes) {
       pipes = boxPool(THREE, scene);
-      mirrors = new THREE.InstancedMesh(mirrorGeometry(THREE), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .35, metalness: .2 }), MAXM); mirrors.name = 'alley-mirrors'; mirrors.frustumCulled = false;
+      // mirrors and CCTV poles share one mesh (one draw call): instance colour r picks the part, other parts collapse to a point
+      const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .4, metalness: .2, map: signTexture(THREE) });
+      mat.onBeforeCompile = sh => {
+        sh.uniforms.uNight = night;
+        sh.vertexShader = 'attribute float aPart;\nattribute float aGlow;\nvarying float vGlow;\n' + sh.vertexShader
+          .replace('#include <color_vertex>', '#include <color_vertex>\n#ifdef USE_INSTANCING_COLOR\nvColor.rgb = color.rgb;\n#endif\nvGlow = aGlow;')
+          .replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_INSTANCING_COLOR\nif (abs(aPart - instanceColor.r) > .5) transformed = vec3(0.);\n#endif');
+        sh.fragmentShader = 'uniform float uNight;\nvarying float vGlow;\n' + sh.fragmentShader
+          .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(1., .12, .08) * vGlow * uNight * 1.6;');
+      };
+      mat.customProgramCacheKey = () => 'alley-props-v2';
+      mirrors = new THREE.InstancedMesh(propGeometry(THREE), mat, MAXM); mirrors.name = 'alley-mirrors'; mirrors.frustumCulled = false;
+      mirrors.setColorAt(0, col.setRGB(0, 0, 0));
     }
     // street trees, lamps and bus shelters follow the player: a mirror post never stands in one
     const avoid = [];
@@ -232,7 +332,7 @@ export function createAlleyLife({ THREE }, scene) {
     for (const s of g.busStops?.stops || []) avoid.push([s.x, s.z, 4]);
     // phones on the low tier draw the wall pieces only within 100 m (they are small; about 12 triangles each)
     const RR = forceLow || g.mobile?.lowSpecActive ? 100 : R;
-    let n = 0, m = 0;
+    let n = 0, m = 0, nc = 0;
     for (let tx = Math.floor((px - RM) / 500); tx <= Math.floor((px + RM) / 500); tx++) for (let tz = Math.floor((pz - RM) / 500); tz <= Math.floor((pz + RM) / 500); tz++) {
       for (const [cx, cz, B] of perR.get(chunkKey(tx, tz)) || []) {
         if ((cx - px) ** 2 + (cz - pz) ** 2 > RR * RR || n + B.length > MAXB) continue;
@@ -247,13 +347,22 @@ export function createAlleyLife({ THREE }, scene) {
         if ((x - px) ** 2 + (z - pz) ** 2 > RM * RM || m >= MAXM || avoid.some(([ax, az, r]) => (ax - x) ** 2 + (az - z) ** 2 < r * r)) continue;
         const y = H(x, z);
         o3.position.set(x, y - .03, z); o3.rotation.set(0, yaw, 0); o3.scale.set(1, 1, 1); o3.updateMatrix();
-        mirrors.setMatrixAt(m++, o3.matrix);
+        mirrors.setColorAt(m, col.setRGB(0, 0, 0)); mirrors.setMatrixAt(m++, o3.matrix);
         const h = .1, pts = new Float32Array([x - h, z - h, x + h, z - h, x + h, z + h, x - h, z + h]);
         colls.push({ pts, x0: x - h, z0: z - h, x1: x + h, z1: z + h, top: y + 2.7, amirror: 1 });
+      }
+      for (const [x, z, yaw] of perC.get(chunkKey(tx, tz)) || []) {
+        if ((x - px) ** 2 + (z - pz) ** 2 > RM * RM || m >= MAXM || avoid.some(([ax, az, r]) => (ax - x) ** 2 + (az - z) ** 2 < r * r)) continue;
+        const y = H(x, z);
+        o3.position.set(x, y - .03, z); o3.rotation.set(0, yaw, 0); o3.scale.set(1, 1, 1); o3.updateMatrix();
+        mirrors.setColorAt(m, col.setRGB(1, 0, 0)); mirrors.setMatrixAt(m++, o3.matrix); nc++;
+        const h = .12, pts = new Float32Array([x - h, z - h, x + h, z - h, x + h, z + h, x - h, z + h]);
+        colls.push({ pts, x0: x - h, z0: z - h, x1: x + h, z1: z + h, top: y + 5.3, acctv: 1 });
       }
     }
     if (colls.length) ex.push(...colls);
     pipes.set('alley-life', PM, PC, n);
+    scene.userData.alleyLife = { boxes: n, mirrors: m - nc, cctv: nc };
     for (const [mesh, c] of [[mirrors, m]]) {
       mesh.count = c; mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
       if (c && !mesh.parent) scene.add(mesh); else if (!c && mesh.parent) mesh.removeFromParent();
@@ -281,8 +390,11 @@ export function createAlleyLife({ THREE }, scene) {
     if (dead) return;
     const g = G(), P = g?.st?.pos, st = g?.streamer;
     if (!P || !st?.roadsOfChunk || !st.collider?.byChunk || !g.heightAt) return;
+    // night glow follows the street lights
+    lamp ||= scene.getObjectByName?.('streetlight-pools') || null;
+    night.value = lamp?.material?.uniforms?.uGlow?.value || 0;
     // forget chunks that were unloaded (their collider list is gone), so a rebuilt chunk is computed again
-    for (const k of perR.keys()) { const [a, b] = k.split(',').map(Number); if (!st.isChunkLoaded?.(a, b)) { perR.delete(k); perM.delete(k); } }
+    for (const k of perR.keys()) { const [a, b] = k.split(',').map(Number); if (!st.isChunkLoaded?.(a, b)) { perR.delete(k); perM.delete(k); perC.delete(k); } }
     const k = Math.round(P.x / 40) + ',' + Math.round(P.z / 40) + ',' + (st.committedCount >> 3);
     if (k === key || job) return;
     key = k;
@@ -296,7 +408,7 @@ export function createAlleyLife({ THREE }, scene) {
       const ex = G()?.streamer?.collider?.extra;
       if (ex) for (const c of colls) { const i = ex.indexOf(c); if (i >= 0) ex.splice(i, 1); }
       if (pipes) { pipes.clear('alley-life'); pipes.release(); }
-      for (const m of [mirrors]) if (m) { m.removeFromParent(); m.geometry.dispose(); m.material.dispose(); }
+      for (const m of [mirrors]) if (m) { m.removeFromParent(); m.geometry.dispose(); m.material.map?.dispose(); m.material.dispose(); }
     },
   };
 }
