@@ -61,10 +61,10 @@ const T = {
   share: '이 순간 공유',
   shared: '{n} 씨 집에 찾아가 안부를 물었어요',
   back: '🌅 다시 오셨네요',
-  backN: '전에 도운 사람 {0}명 가운데 {1}명은 요즘 괜찮아요.',
-  again: '{0} 씨는 다시 힘들어 보여요 ({1}).',
+  backN: '도운 사람 {0}명 중 {1}명은 요즘 괜찮아요.',
+  again: '{0} 씨는 다시 힘들어해요 ({1}).',
   goAgain: '💙 {0} 씨 다시 찾아가기',
-  feed: '📰 소식 피드에서 그 뒤 이야기 보기',
+  feed: '📰 피드에서 근황 보기',
   close: '닫기',
 };
 export const TEXTS = { TALK, T };
@@ -214,11 +214,10 @@ export async function welcome() {
   if (!npc || !PY) return;
   const ps = us.map(u => npc.who?.(u)).filter(Boolean).map(n => { let st = null; try { st = PY.state(n); } catch {} return { n, sit: st?.t?.sit }; });
   if (!ps.length) return;
-  const bad = ps.filter(p => H.NEED.has(p.sit)), a = bad[0], k = Object.keys(s.gl || {}).length;
+  const bad = ps.filter(p => H.NEED.has(p.sit)), a = bad[0];
   const why = a && (PY.why?.(a.n)?.[0] || '');
   let h = `<div class="k">${esc(L(T.back))}</div><p class="t" translate="no">${esc(L(T.backN.replace('{0}', ps.length).replace('{1}', ps.length - bad.length)))}</p>`;
   if (a) h += `<p class="r" translate="no">${esc(L(T.again).replace('{0}', L(a.n.displayName)).replace('{1}', L(why || '마음이 버거움')))}</p>`;
-  if (k) h += `<div class="m">${esc(L('빛이 닿은 구 {0}/25').replace('{0}', k))}</div>`;
   const yd = new Date(Date.now() + 9 * 36e5 - 864e5).toISOString().slice(0, 10), ws = s.ws;
   if (ws?.d === yd && ws.n >= 1) { WJ ||= await fetch(U('data/god/wishes.json')).then(r => r.json()).catch(() => null); h += `<p class="r">${esc(L('🔥 {0}일 연속 하루 목표를 채웠어요. 오늘도 {1}명을 도우면 이어져요.').replace('{0}', ws.n).replace('{1}', WJ?.goal || 3))}</p>`; }
   const ch = [...(a ? [{ t: L(T.goAgain).replace('{0}', L(a.n.displayName)), go: () => seekAgain(g, npc, a.n) }] : []), { t: L(T.feed), go: () => g.phone?.().then(ph => { if (!ph.open) ph.toggle(); ph.go('feed'); }) }];

@@ -90,6 +90,12 @@ export const seatPhoneOn = (seed, age, t) => ((t + (seed & 255) * .59) % 150) < 
 // 전통시장 가게는 비닐봉지를 주고(1 검정, 2 흰색), 대형마트와 슈퍼는 2019년부터 일회용 비닐봉지를 못 줘서 장바구니(3)를 든다
 export const shopBag = (seed, activity, market, hour, rain) => rain || hour < 8 || hour >= 21 || !(market || activity === 'errand_shop') || ((seed >>> 19) % 100) >= (market ? 55 : 30) ? 0 : market ? ((seed >>> 5) % 10 < 7 ? 1 : 2) : 3;
 // 흡연 (현재 흡연율: 성인 남자 약 30%, 여자 약 6%, 국민건강영양조사 2023 근사). 19세 이상, 사람마다 고정
+// 연인 손잡기 (추정): 19~39살 남녀 둘이 일, 출퇴근이 아닌 길을 같이 걸으면 그중 45%를 연인으로 보고(쌍마다 해시), 연인은 80초 주기의 65% 동안 손을 잡는다
+export const coupleHold = (sa, sb, ageA, ageB, maleA, maleB, activity, t) => {
+  if (maleA === maleB || !(ageA >= 19 && ageA <= 39 && ageB >= 19 && ageB <= 39) || Math.abs(ageA - ageB) > 8 || /commut|work|exercise|run|hike/.test(activity || '')) return false;
+  const h = Math.imul((sa ^ sb) >>> 0, 0x85ebca6b) >>> 0;
+  return h % 1000 < 450 && (((t + (h >>> 12) % 80) % 80) + 80) % 80 < 52;
+};
 export const smokes = (seed, age, male) => age >= 19 && ((Math.imul(seed ^ 0x5bd1e995, 0x9e3779b1) >>> 0) % 1000) < (male ? 300 : 60);
 // 담배 한 모금 주기 11초 (추정): 0~1.8초 손을 입에(빨기), 1.8~2.4초 내림, 2~4초 내뿜음. 반환 [손이 입에 간 정도 0~1, 내뿜음 진행 0~1 또는 -1]
 export const smokeBeat = t => { const u = ((t % 11) + 11) % 11, k = u < .5 ? u / .5 : u < 1.8 ? 1 : u < 2.4 ? 1 - (u - 1.8) / .6 : 0, s = k * k * (3 - 2 * k); return [s, u >= 2 && u < 4 ? (u - 2) / 2 : -1]; };
@@ -347,6 +353,9 @@ export function switchOk(id, phase, walking = true) {
 export function walkStyleShader(sh, styleTex, archCount) {
   if (!styleTex || !sh.vertexShader.includes('void bM(int b')) return;
   sh.uniforms.uW = styleTex; sh.uniforms.uSw = SWAY;
+  // 긴소매: 반팔 원형(작업복, 캐주얼 윗옷)의 팔 맨살(피부 분류이면서 팔 본 7, 8, 11, 12)을 윗옷 색으로 칠한다. uSlv = 지금 긴소매 몫(sleeveShare), 사람마다 해시
+  const SK = 'bc=_k==1?_lk(aLk.x):';
+  if (sh.vertexShader.includes(SK)) { sh.uniforms.uSlv = SLEEVE; sh.vertexShader = sh.vertexShader.replace(SK, 'bc=_k==1?((_b0==7||_b0==8||_b0==11||_b0==12)&&fract(mod(abs(aLk.z),997.)*.0137+mod(abs(aLk.x),991.)*.0071)<uSlv?(aLk.y<0.?vec3(.94,.86,.68):instanceColor.rgb):_lk(aLk.x)):').replace('#include <common>', '#include <common>\nuniform float uSlv;'); }
   const hasFade = sh.vertexShader.includes('attribute vec4 aFade;');
   const wrap = `uniform sampler2D uW;uniform float uSw[16];
 void bM0(int b,int y0,int y1,float f,out vec4 r0,out vec4 r1,out vec4 r2);
@@ -387,3 +396,9 @@ if(aAnim.y>-.5&&_sty()==${STY.shuffle}){float _kq0=_b0>=1&&_b0<=13?1.:0.,_kq1=_b
 if(_ka>0.){float _kc=cos(_ka),_kn=sin(_ka),_ky=transformed.y-${pivot};transformed.yz=vec2(${pivot}+_ky*_kc-transformed.z*_kn,_ky*_kn+transformed.z*_kc);}}`);
 }
 const SWAY = { value: STYLES.map(s => s[5]) };
+// 긴소매 몫 (추정): 체감온도 8도 아래(겨울옷 철, look.js TEMP_SEA와 같은 경계)는 모두, 8~23도는 85%, 23도 이상은 12%(사무실 셔츠, 햇빛 가리개 토시)
+// 실황이나 평년 체감온도가 없으면 달로 (11~3월 겨울, 6~8월 여름: look.js seasonOf)
+export const sleeveShare = (t, mo) => !Number.isFinite(t) ? (mo >= 11 || mo <= 3 ? 1 : mo >= 6 && mo <= 8 ? .12 : .85) : t < 8 ? 1 : t < 23 ? .85 : .12;
+export const SLEEVE = { value: 1 };
+// 이 사람(군중 aLk 세 값)이 지금 긴소매인가: 셰이더와 같은 해시라 20 m에서 근거리 아바타로 바뀌어도 같다
+export const longSleeve = lk => !!lk && ((Math.abs(lk[2]) % 997) * .0137 + (Math.abs(lk[0]) % 991) * .0071) % 1 < SLEEVE.value;
