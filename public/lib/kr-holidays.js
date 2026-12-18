@@ -82,7 +82,8 @@ export function holyDay(t = Date.now()) {
   const k = kstDate(t), md = k.m * 100 + k.d;
   return md === 1224 ? { k: 0, w: [19, 24] } : md === 1225 ? { k: 0, w: [9.5, 14] } : isBuddhaDay(t) ? { k: 1, w: [9, 21] } : null;
 }
-export function isRestDay(t = Date.now()) { const k = kstDate(t); return k.wd === 0 || k.wd === 6 || yearHolidays(k.y).has(k.key); }
+// A check that pins the day with __game.weekday (0 Sunday .. 6 Saturday) gets that day when no time is given.
+export function isRestDay(t) { const w = globalThis.__game?.weekday; if (t == null && Number.isInteger(w)) return w % 6 === 0; const k = kstDate(t ?? Date.now()); return k.wd === 0 || k.wd === 6 || yearHolidays(k.y).has(k.key); }
 // 월급날: 매달 PAY_DOM일(가장 흔한 날, 추정). 그날이 토, 일, 공휴일이면 앞당겨 그 전 평일에 준다 (많은 회사의 관행, 추정)
 export const PAY_DOM = 25;
 const payMemo = new Map();
