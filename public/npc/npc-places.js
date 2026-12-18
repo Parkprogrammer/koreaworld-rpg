@@ -460,6 +460,12 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
     // 강아지: 몸통, 머리, 주둥이, 귀 대신 꼬리, 다리 4개 (원점 = 발바닥 가운데, +z 앞)
     const L = .17, d = mk(merge([[new B(.17, .15, .4), 0, .27, 0, 1], [new B(.14, .14, .15), 0, .38, .24, 1], [new B(.08, .07, .09), 0, .35, .34, .8], [new B(.03, .03, .14), 0, .34, -.24, 1],
       ...[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([sx, sz]) => [new B(.045, L + .02, .045), sx * .06, L / 2, sz * .14, .85])]), 24);
+    // 유모차 (원점 = 바닥 가운데, +z 앞, 손잡이는 뒤 z -.32 높이 .98): 바퀴 넷, 옆 프레임, 바구니 시트, 등받이 위 차양(뒤쪽 반구, 앞이 열림), 아래 장바구니. 천은 인스턴스 색, 프레임과 바퀴는 어둡게
+    const Wh = (r, x, z) => [new C(r, r, .04, 10).rotateZ(PI / 2), x, r, z, .16];
+    const st = mk(merge([Wh(.11, -.22, -.22), Wh(.11, .22, -.22), Wh(.08, -.2, .3), Wh(.08, .2, .3),
+      ...[-1, 1].map(sx => [new B(.025, .025, .78).rotateX(.95), sx * .21, .66, -.08, .3]), ...[-1, 1].map(sx => [new B(.025, .025, .6), sx * .21, .2, .04, .3]),
+      [new C(.016, .016, .46, 6).rotateZ(PI / 2), 0, .98, -.32, .25], [new B(.4, .3, .5), 0, .5, .06, 1], [new B(.4, .3, .06).rotateX(.5), 0, .72, -.2, .95],
+      [new THREE.SphereGeometry(.22, 10, 6, PI, PI, 0, PI / 2).scale(.9, 1, 1.1), 0, .64, .02, .9], [new B(.36, .1, .4), 0, .2, .02, .35]]), 16);
     // 자선냄비: 다리 3개 + 빨간 냄비 + 위 팻말 (원점 = 바닥 가운데). 인스턴스 색이 빨강, 다리는 어둡게
     // 마스크: 얼굴 앞 납작한 상자 (원점 = 마스크 가운데). 눈사람: 공 두 개 + 코 (원점 = 바닥)
     const S = THREE.SphereGeometry, ms = mk(merge([[new B(.11, .07, .03), 0, 0, 0, 1]]), 120), sm = mk(merge([[new S(.42, 10, 8), 0, .4, 0, 1], [new S(.28, 10, 8), 0, 1.02, 0, 1], [new C(.02, .045, .16, 6).rotateX(PI / 2), 0, 1.04, .3, .9]]), 8);
@@ -473,7 +479,7 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
       vertexShader: 'varying float vA;varying vec3 vN;void main(){vA=instanceColor.r;vN=normalize(normalMatrix*mat3(instanceMatrix)*normal);gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}',
       fragmentShader: 'uniform float uK;varying float vA;varying vec3 vN;void main(){gl_FragColor=vec4(vec3(.93),uK*(1.-vA)*smoothstep(0.,.2,vA)*pow(abs(vN.z),1.5)*.6);}' }), 96);
     br.name = 'npc-breath'; br.count = 0; br.frustumCulled = false; br.renderOrder = 2; for (let i = 0; i < 96; i++) br.setColorAt(i, col.setRGB(0, 0, 0)); scene.add(br);
-    return { u, d, kt, ms, sm, rk, sc, br };
+    return { u, d, kt, ms, sm, rk, sc, br, st };
   };
   return {
     // far crowd (ambient-crowd.js): nightlife district weight at x, z (1 inside .7 ntR, 0 past 1.3 ntR) and the umbrella kit
@@ -753,7 +759,7 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
           }
         }
       }
-      const w = wx(), sn = w === 'snow', ps = parasolOn(K.psol, w), PS = K.psol, ub = umbShare(); let nu = 0, nd = 0, nk = 0, nm = 0, ns = 0, nr = 0, nb = 0;
+      const w = wx(), sn = w === 'snow', ps = parasolOn(K.psol, w), PS = K.psol, ub = umbShare(); let nt = 0, nu = 0, nd = 0, nk = 0, nm = 0, ns = 0, nr = 0, nb = 0;
       const bK = breathK(globalThis.__game?.weather?.liveData?.tempC); pr.br.material.uniforms.uK.value = bK;
       const onset=dry && rain;
       dry=!!(!rain && all?.length);
@@ -766,7 +772,7 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
         if (a.passGrip && (!rain || a.y == null || a.kdT > 0 || a.ab || a.sit)) a.passGrip = null;
         if (a.y == null || a.kdT > 0 || a.ab) continue;
         // In mild weather most pedestrians have no props or breath to draw.
-        if (!gear && !solo && a.activity !== 'dog_walk' && !a._cid?.startsWith('dl:') &&
+        if (!gear && !solo && a.activity !== 'dog_walk' && !a.strl && !a._cid?.startsWith('dl:') &&
             !a._cid?.startsWith('sn:') && !a._cid?.startsWith('sa:')) continue;
         const sy = Math.sin(a.yaw), cy = Math.cos(a.yaw), q = hs(a._cid || a.npc?.uuid || 'x');
         if (nr < 8 && a._cid?.startsWith('dl:') && a.pts?.length === 4) {
@@ -781,7 +787,7 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
         if (bK > 0 && nb < 96) { const per = /run|jog/.test(a.activity || '') ? 2 : 4, ph = (bT / per + (q & 1023) / 1024) % 1 / BR_EX; // 입김 (마스크 쓴 사람도 위로 새어 나오는 것으로 같이 둠)
           if (ph < 1) { const hh = a.hM || 1.6, f = hh * .07 + ph * .3; m4.makeScale(.12 + ph * .3, .1 + ph * .22, .12 + ph * .3).setPosition(a.x + sy * f, a.y + hh * (a.sit ? .66 : .86) + ph * .08, a.z + cy * f); pr.br.setMatrixAt(nb, m4); pr.br.setColorAt(nb++, col.setRGB(ph, 0, 0)); } }
         if (ns < 8 && a._cid?.startsWith('sn:') && a._cid.endsWith(':0')) { m4.makeRotationY(a.yaw + PI).setPosition(a.x + sy * 1.1, a.y, a.z + cy * 1.1); pr.sm.setMatrixAt(ns, m4); pr.sm.setColorAt(ns++, col.setHex(0xf8fafc)); }
-        const sun = !rain && ps && !a.sit && !a.stall && (q >>> 3) % 100 < PS.p; // 양산 (K.psol, 추정)
+        const sun = !rain && ps && !a.strl && !a.sit && !a.stall && (q >>> 3) % 100 < PS.p; // 양산 (K.psol, 추정)
         const shared = rain && a.sharedCanopy?.weight > 0 && a.sharedCanopy;
         const underAwning = a.stall && a._cid === a.stall;
         const open=rain && (q >>> 5) % 100 < ub || sun || shared || a.passGrip || sn && q % 10 < 3 && !a._cid?.startsWith('sn:');
@@ -866,6 +872,7 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
           pr.u.setColorAt(slot, col.setHex(a.shade ? PS.c[q % PS.c.length] : K.umb[q % K.umb.length]));
         } else if (a.passGrip) a.passGrip = null;
         if (nk < 8 && a._cid?.startsWith('sa:') && a._cid.endsWith(':0')) { m4.makeRotationY(a.yaw).setPosition(a.x + sy * .65, a.y, a.z + cy * .65); pr.kt.setMatrixAt(nk, m4); pr.kt.setColorAt(nk++, col.setHex(0xc8102e)); }
+        if (a.strl && !a.sit && nt < 16) { m4.makeRotationY(a.yaw).setPosition(a.x + sy * .7, a.y, a.z + cy * .7); pr.st.setMatrixAt(nt, m4); pr.st.setColorAt(nt++, col.setHex([0x1e3a5f, 0x52525b, 0xd6c7a1, 0x27272a, 0x6b7a5a, 0x9f1239][(q >>> 4) % 6])); }
         if (a.activity === 'dog_walk' && nd < 24) {
           const bob = Math.abs(Math.sin((a.p || 0) * PI * 4)) * .03;
           m4.makeRotationY(a.yaw).setPosition(a.x + cy * .55 + sy * .6, a.y + bob, a.z - sy * .55 + cy * .6); pr.d.setMatrixAt(nd, m4); pr.d.setColorAt(nd++, col.setHex(K.dog[q % K.dog.length]));
@@ -875,7 +882,7 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
       const me = globalThis.__game?.st;
       if (bK > 0 && nb < 96 && me?.mode === 'walk' && me.pos && all) { const ph = (bT / 4 + .5) % 1 / BR_EX, f = .12 + ph * .3;
         if (ph < 1) { m4.makeScale(.12 + ph * .3, .1 + ph * .22, .12 + ph * .3).setPosition(me.pos.x + sin(me.yaw) * f, me.pos.y + 1.47 + ph * .08, me.pos.z + cos(me.yaw) * f); pr.br.setMatrixAt(nb, m4); pr.br.setColorAt(nb++, col.setRGB(ph, 0, 0)); } }
-      for (const [m, n] of [[pr.u, nu], [pr.d, nd], [pr.kt, nk], [pr.ms, nm], [pr.sm, ns], [pr.rk, nr], [pr.sc, nr], [pr.br, nb]]) {
+      for (const [m, n] of [[pr.u, nu], [pr.d, nd], [pr.kt, nk], [pr.ms, nm], [pr.sm, ns], [pr.rk, nr], [pr.sc, nr], [pr.br, nb], [pr.st, nt]]) {
         m.count = n; m.visible = n > 0;
         if (!n) continue;
         m.instanceMatrix.needsUpdate = true;
