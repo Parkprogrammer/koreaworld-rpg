@@ -195,8 +195,10 @@ export function createLazy(A) {
       setFleetSpecs(worldStatic.fleetSpecs);
       // 터널,지하차도 차로(scripts/add-tunnel-map-roads.mjs)를 mapRoads 뒤에 붙여 AI 차량이 터널로 지나간다
       // 그 뒤에 끊긴 지도 도로선을 그려진 차도를 따라 잇는 선(scripts/link-map-road-gaps.mjs)을 붙인다: 차가 길 조각 위에서 제자리 유턴을 되풀이하지 않는다
-      const [, tr, lk] = await Promise.all([loadTrafficPack(assetUrl('models/traffic-pack.fmb')), fetch(assetUrl('data/tunnel-roads.json')).then(r => r.json()).catch(() => []),
-        fetch(assetUrl('data/road-links.json')).then(r => r.json()).then(j => (Array.isArray(j?.roads) && j.ow?.length === j.roads.length ? j : null)).catch(() => null)]);
+      // 그 뒤에 동네 간선(c3, scripts/build-side-roads.mjs)을 붙인다: 좌회전 포켓이 실제로 꺾어 드는 길
+      const lj = u => fetch(u).then(r => r.json()).then(j => (Array.isArray(j?.roads) && j.ow?.length === j.roads.length ? j : null)).catch(() => null);
+      const [, tr, lk0, sd] = await Promise.all([loadTrafficPack(assetUrl('models/traffic-pack.fmb')), fetch(assetUrl('data/tunnel-roads.json')).then(r => r.json()).catch(() => []), lj(assetUrl('data/road-links.json')), lj(assetUrl('data/side-roads.json'))]);
+      const lk = lk0 && sd ? { roads: lk0.roads.concat(sd.roads), ow: lk0.ow + sd.ow } : lk0;
       const trafficManifest = tr.length || lk ? { ...manifest, mapRoads: manifest.mapRoads.concat(tr, lk?.roads || []), mapOW: lk && manifest.mapOW ? manifest.mapOW + '0'.repeat(tr.length) + lk.ow : manifest.mapOW } : manifest;
       R.traffic = createTrafficManager({ ...base, surfaceAt, manifest: trafficManifest, sampleTerrainPair, st, onToast: toast, busLines: worldStatic.busLines, onRideChange: r => {
         getPerson().visible = !r && st.mode !== 'drive';
