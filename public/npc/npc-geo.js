@@ -108,6 +108,20 @@ export function create(THREE) {
     }
     if (mOk) for (let k = 0; k < MC - 1; k++) I.push(mb + k, mb + k + 1, mb + MC + k + 1, mb + k, mb + MC + k + 1, mb + MC + k);
     else { const keep = mb - nv0; P.length = keep * 3; N.length = keep * 3; Cc.length = keep * 3; U.length = keep * 2; K.length = keep; }
+    // 마스크(분류 8): 눈 아래부터 턱 위까지 얼굴 표면을 따르는 흰 패치(9 x 6 격자). 쓴 사람만 보이고(셰이더 walk-style uMsk), 아니면 머리 속으로 넣는다.
+    // 머리 본(5)에만 붙어 고개를 돌려도 얼굴에서 뜨지 않는다 (예전 npc-places 마스크는 따로 놓아 떴다)
+    const kb = nv0 + P.length / 3, KX = 9, KY = 6, mx0 = dx + h * .085, yB = eyeY - h * .085; let kOk = 0, yA = eyeY - h * .34;
+    // 긴 머리로 머리 높이를 넓게 잡은 여자 원형은 턱이 더 위에 있다: 아래 끝 가운데가 얼굴에 닿을 때까지 올린다 (입보다 아래까지만)
+    for (let q = 0; q < 8 && !surf(cx, yA - h * .021); q++) yA += h * .02;
+    kOk = !!surf(cx, yA - h * .021) && yA < eyeY - h * .22;
+    for (let r = 0; r < KY && kOk; r++) for (let k = 0; k < KX; k++) {
+      const u = k / (KX - 1) * 2 - 1, v = r / (KY - 1), x = cx + u * mx0, y = yA + (yB - yA) * v - (1 - u * u) * h * .02 * (v > .99 ? 0 : 1) + (v > .99 ? -Math.abs(u) * h * .04 : 0), sf0 = surf(x, y);
+      let sf = sf0, xs = x; for (let q = 0; q < 6 && !sf; q++) { xs = cx + (xs - cx) * .85; sf = surf(xs, y); } // 얼굴 가장자리 밖이면 가운데 쪽으로 당긴다
+      if (!sf) { kOk = 0; break; }
+      P.push(xs, y, sf[0] + .0055); N.push(0, 0, 1); Cc.push(.93, .94, .95); U.push(5 * 256 + 5, 1.001); K.push(8); // uv.y 1.001: 머리 본 하나, 머리 중심(pivot) 계산에서는 빠진다
+    }
+    if (kOk) { for (let r = 0; r < KY - 1; r++) for (let k = 0; k < KX - 1; k++) { const a = kb + r * KX + k; I.push(a, a + 1, a + KX + 1, a, a + KX + 1, a + KX); } }
+    else { const keep = kb - nv0; P.length = keep * 3; N.length = keep * 3; Cc.length = keep * 3; U.length = keep * 2; K.length = keep; }
     const catF = (a, b) => { const o = new Float32Array(a.length + b.length); o.set(a); o.set(b, a.length); return o; };
     const g2 = new THREE.BufferGeometry();
     g2.setAttribute('position', new THREE.BufferAttribute(catF(pos, P), 3));

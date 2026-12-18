@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import * as T from 'three';
-import { STYLES, STY, styPose, styOf, pickStyle, phoneShare, crowdPerson, walkStyleShader, nearPose, bakeArmStyles, BAKED, BAKE_WIDTH, strideOf, paceOf, neutralPhases, switchOk, ROWS, styBlend, pushesStroller, seatPhoneOn, pullsTrolley, seatCross, shopBag, smokes, smokeBeat, sleeveShare, longSleeve, SLEEVE, coupleHold, PAD, padOf } from '../public/npc/walk-style.js';
+import { STYLES, STY, styPose, styOf, pickStyle, phoneShare, crowdPerson, walkStyleShader, nearPose, bakeArmStyles, BAKED, BAKE_WIDTH, strideOf, paceOf, neutralPhases, switchOk, ROWS, styBlend, pushesStroller, seatPhoneOn, pullsTrolley, seatCross, shopBag, smokes, smokeBeat, sleeveShare, longSleeve, SLEEVE, coupleHold, PAD, padOf, MASK, maskShare, masked } from '../public/npc/walk-style.js';
 
 // 1. 인코딩: 자세 경계(0.5)와 번호가 그대로 남는다
 for (let s = 0; s < 16; s++) for (const q of [0, .2, .49, .4999, .5, .51, .8, .99]) for (const mode of [-1, 0, 1, 2]) {
@@ -253,6 +253,9 @@ assert.ok(freezing.f('rub') + freezing.f('warm') > .3 && mild.f('rub') + mild.f(
   const sh = { uniforms: {}, vertexShader: '#include <common>\nvoid bM(int b,int y0){}\nint _k=int(aCls+.5);bc=_k==1?_lk(aLk.x):x;\n#include <begin_vertex>\ntransformed=vec3(dot(_r0,_p4),dot(_r1,_p4),dot(_r2,_p4));', fragmentShader: '' };
   walkStyleShader(sh, { value: null, image: {} }, 9);
   assert.ok(sh.uniforms.uSlv === SLEEVE && sh.vertexShader.includes('mod(abs(aLk.z),997.)') && sh.vertexShader.includes('uniform float uSlv;uniform float uPad;') && sh.uniforms.uPad === PAD && sh.vertexShader.includes('transformed+=normal*uPad'), 'sleeve shader patch');
+  assert.ok(sh.uniforms.uMsk === MASK && sh.vertexShader.includes('if(_k==8&&!_msk)'), 'mask shader patch');
+  assert.ok(maskShare(-2, 12) === .1 && maskShare(25, 7) === .05 && Math.abs(maskShare(-2, 12, 2) - .3) < 1e-9 && Math.abs(maskShare(-2, 12, 3) - .45) < 1e-9, "mask share");
+  { MASK.value = .1; let k = 0; for (let i = 0; i < 20000; i++) { const h = Math.imul(i + 1, 2654435761) >>> 0; k += masked([h & 0xffffff, Math.imul(h, 0x85ebca6b) >>> 8, 0]) ? 1 : 0; } assert.ok(Math.abs(k / 2e4 - .1) < .02, 'mask hash share ' + k / 2e4); }
   assert.ok(padOf(-2) === .022 && padOf(15) === .006 && padOf(28) === 0 && padOf(NaN, 1) === .022, 'winter padding');
 }
 // 연인 손잡기: 젊은 남녀 쌍의 45%가 연인, 그중 시간의 65% 동안 손을 잡는다. 같은 성, 나이 차 큰 쌍, 출퇴근은 0

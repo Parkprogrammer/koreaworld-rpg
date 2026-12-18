@@ -356,12 +356,12 @@ export function walkStyleShader(sh, styleTex, archCount) {
   // 긴소매: 반팔 원형(작업복, 캐주얼 윗옷)의 팔 맨살(피부 분류이면서 팔 본 7, 8, 11, 12)을 윗옷 색으로 칠한다. uSlv = 지금 긴소매 몫(sleeveShare), 사람마다 해시
   const SK = 'bc=_k==1?_lk(aLk.x):', KK = 'int _k=int(aCls+.5);';
   if (sh.vertexShader.includes(SK) && sh.vertexShader.includes(KK)) {
-    sh.uniforms.uSlv = SLEEVE; sh.uniforms.uPad = PAD;
-    sh.vertexShader = sh.vertexShader.replace(KK, KK + 'bool _slv=_k==1&&(_b0==7||_b0==8||_b0==11||_b0==12)&&fract(mod(abs(aLk.z),997.)*.0137+mod(abs(aLk.x),991.)*.0071)<uSlv;')
+    sh.uniforms.uSlv = SLEEVE; sh.uniforms.uPad = PAD; sh.uniforms.uMsk = MASK;
+    sh.vertexShader = sh.vertexShader.replace(KK, KK + 'bool _slv=_k==1&&(_b0==7||_b0==8||_b0==11||_b0==12)&&fract(mod(abs(aLk.z),997.)*.0137+mod(abs(aLk.x),991.)*.0071)<uSlv;bool _msk=fract(mod(abs(aLk.x),983.)*.0113+mod(abs(aLk.y),977.)*.0097)<uMsk;')
       .replace(SK, 'bc=_k==1?(_slv?(aLk.y<0.?vec3(.94,.86,.68):instanceColor.rgb):_lk(aLk.x)):')
       // 겨울옷 부피: 윗옷과 긴소매를 본 공간 법선 쪽으로 uPad(m)만큼 부풀린다 (PAD, 추정)
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nif(_k==3||_slv)transformed+=normal*uPad;')
-      .replace('#include <common>', '#include <common>\nuniform float uSlv;uniform float uPad;');
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nif(_k==3||_slv)transformed+=normal*uPad;if(_k==8&&!_msk)transformed=vec3(0.,1.2,0.);')
+      .replace('#include <common>', '#include <common>\nuniform float uSlv;uniform float uPad;uniform float uMsk;');
   }
   const hasFade = sh.vertexShader.includes('attribute vec4 aFade;');
   const wrap = `uniform sampler2D uW;uniform float uSw[16];
@@ -410,5 +410,10 @@ export const SLEEVE = { value: 1 };
 // 겨울옷 부피 (추정): 체감 8도 아래는 패딩, 코트로 윗옷이 2.2 cm 두껍게, 간절기 .6 cm, 여름 0. 군중 셰이더와 근거리 아바타(outfit-batch PAD)가 같은 값을 쓴다
 export const padOf = (t, mo) => { const s = sleeveShare(t, mo); return s >= 1 ? .022 : s > .5 ? .006 : 0; };
 export const PAD = { value: .022 };
+// 마스크 (추정): 거리에서 마스크 쓴 몫. 겨울(긴소매 철) 10%, 그 밖 5%, 미세먼지 나쁨이면 +20%p, 매우 나쁨 +35%p (환경부 행동요령에 따르는 사람이 는다고 본 추정)
+export const maskShare = (t, mo, air = 0) => Math.min(.6, (sleeveShare(t, mo) >= 1 ? .1 : .05) + (air >= 3 ? .35 : air >= 2 ? .2 : 0));
+export const MASK = { value: .1 };
+// 셰이더 _msk와 같은 해시: 20 m에서 근거리 아바타로 바뀌어도 마스크가 같다
+export const masked = lk => !!lk && ((Math.abs(lk[0]) % 983) * .0113 + (Math.abs(lk[1]) % 977) * .0097) % 1 < MASK.value;
 // 이 사람(군중 aLk 세 값)이 지금 긴소매인가: 셰이더와 같은 해시라 20 m에서 근거리 아바타로 바뀌어도 같다
 export const longSleeve = lk => !!lk && ((Math.abs(lk[2]) % 997) * .0137 + (Math.abs(lk[0]) % 991) * .0071) % 1 < SLEEVE.value;
