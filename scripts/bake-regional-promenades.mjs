@@ -43,8 +43,17 @@ const T0 = (() => { for (const f of fs.readdirSync(path.join(ROOT, 'public/korea
 const CELL = T0.cell, SPAN = T0.n * CELL;
 const cls = (x, z) => { const gx = Math.floor(x / SPAN), gz = Math.floor(z / SPAN), t = tile(gx, gz); if (!t) return 255; return t.u8[8 + Math.floor((z - gz * SPAN) / t.cell) * t.n + Math.floor((x - gx * SPAN) / t.cell)]; };
 const r1 = v => Math.round(v * 10) / 10;
+// OSM beach outlines (data/osm-beaches.json, natural=beach via Overture base/land, ODbL): WorldCover's 40 m cells average a beach under
+//   about 40 m wide into built-up or water, so Yeongildae came out 480 m long (OSM 990 m) and Gwangalli 815 m. A point inside the
+//   outline of the beach being traced counts as sand.
+const OSMB = (() => { const f = path.join(ROOT, 'data/osm-beaches.json'); return fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')).beaches : {}; })();
+const inRing = (R, x, z) => { let c = false; for (let i = 0, j = R.length - 1; i < R.length; j = i++) { const [xi, zi] = R[i], [xj, zj] = R[j]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) c = !c; } return c; };
+let RING = null;
+const clsB = (x, z) => (RING && inRing(RING, x, z) ? SAND : cls(x, z));
 
 function beach(b) {
+  RING = OSMB[b.id] ? OSMB[b.id].ring.map(([lo, la]) => toXZ(la, lo)) : null;
+  const cls = clsB;
   const [sx, sz] = toXZ(...b.seed), ci = x => Math.floor(x / CELL), key = (i, j) => i + ',' + j;
   // nearest sand cell touching water, then the connected sand cells
   let start = null;
