@@ -302,7 +302,7 @@ if (weatherRun) {
   const cast = () => [...npc.active,...npc.crowd];
   let same=0,core=0,extra=0,worst=0,retarget=0;
   for(const [mode,t] of [['snow',-6],['rain',-6],['snow',-6],['clear',6],['rain',12]]) {
-    const old = new Map(cast().map(a=>[a.npc.uuid, {a,x:a.x,z:a.z,target:a.target}]));
+    const old = new Map(cast().map(a=>[a.npc.uuid, {a,x:a.x,z:a.z,target:a.target,crowd:!!a.isCrowd}]));
     const before=npc.refreshCount;
     weather.mode=mode; weather.liveData.tempC=t;
     for(let i=0;i<5;i++)tick();
@@ -313,6 +313,7 @@ if (weatherRun) {
     for(const a of next) {
       const p=old.get(a.npc.uuid);
       if(!p) continue;
+      assert.equal(!!a.isCrowd,p.crowd,'do not recast a walker in the other pool on a weather refresh');
       const d=Math.hypot(a.x-p.x,a.z-p.z);
       assert.ok(d<1,a.npc.displayName+' moved '+d.toFixed(2)+' m in five frames');
       assert.ok(p.a===a,'keep the rig and gait state for the same person');
