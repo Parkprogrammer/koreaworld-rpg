@@ -43,7 +43,7 @@ export function noderizeWays(R, OW) {
     A.push(r.slice()); O.push(OW[i]);
   });
   const G = new Map(), ins = A.map(() => []);
-  let bd2 = null, rj = 0;
+  let bd2 = null, rj = 0, xr = 0;
   A.forEach((r, a) => { for (let j = 2; j + 3 < r.length; j += 2) for (let gx = Mfloor(Mmin(r[j], r[j + 2]) / 50); gx <= Mfloor(Mmax(r[j], r[j + 2]) / 50); gx++) for (let gz = Mfloor(Mmin(r[j + 1], r[j + 3]) / 50); gz <= Mfloor(Mmax(r[j + 1], r[j + 3]) / 50); gz++) { const k = cellKey(gx, gz); (G.get(k) || G.set(k, []).get(k)).push(a, j); } });
   // T junctions first (moves an end), then crossings
   A.forEach((r, a) => { for (const e of [2, r.length - 2]) {
@@ -54,9 +54,13 @@ export function noderizeWays(R, OW) {
     const edge = r[0] > 0 && x % 500 !== 0 && z % 500 !== 0 &&
       (Mabs(x - cx * 50 - 25) > 21 || Mabs(z - cz * 50 - 25) > 21);
     let joined = false;
+    const o0 = e === 2 ? 4 : r.length - 4, ex = x - r[o0], ez = z - r[o0 + 1], el = Mhypot(ex, ez) || 1;
     for (const [b, j] of pairs(G.get(cellKey(cx, cz)))) {
       if (b === a) continue;
       const q = A[b], p = segProj(x, z, q[j], q[j + 1], q[j + 2], q[j + 3]), L = Msqrt(p[4]);
+      // 고속도로(c 0)는 평면 교차가 없다: 그 중앙선 위에서 비스듬히 끊긴 시내 길(고가, 지하 통로가 그 자리에서 나뉜 것)은 고속도로에 잇지 않는다.
+      // 진출입로처럼 45도 안으로 나란히 닿는 끝만 잇는다 (아래 ramp joins과 같은 기준)
+      if (!q[0] && r[0] > 0 && Mabs(ex * (q[j + 2] - q[j]) + ez * (q[j + 3] - q[j + 1])) / el / (L || 1) <= 0.7) { xr++; continue; }
       if (p[3] < .01) joined = true;
       if (p[3] < bd && p[0] * L > 3 && (1 - p[0]) * L > 3) { bd = p[3]; best = [b, j, p[0], p[1], p[2]]; }
     }
@@ -81,7 +85,9 @@ export function noderizeWays(R, OW) {
     // [BLDG-B] ramp joins: the Juso data has no interchange ramps, and city roads that feed an expressway (c 0, one centreline for both
     // directions) end at its edge, 10 to 25 m from the line, so the expressway was an island in the regional graph (Gumi: 0 joins). A city
     // line end within the expressway half width + 14 m of it, running within 45 deg of it, joins the expressway line there (graph only).
-    if (!best && r[0] > 0) {
+    // Back lanes (c 4) are never slip roads: two 3.4 m lanes 24 m from Gyeongbu near Cheonan were joined to it and took expressway cars
+    // off at 100 km/h. (A c1..c3 end already on a junction still joins: that is how most city roads reach the expressway here.)
+    if (!best && r[0] > 0 && r[0] <= 3) {
       const o = e === 2 ? 4 : r.length - 4, ux = x - r[o], uz = z - r[o + 1], ul = Mhypot(ux, uz) || 1;
       for (let gx = -1; gx <= 1; gx++) for (let gz = -1; gz <= 1; gz++) for (const [b, j] of pairs(G.get(cellKey(Mfloor(x / 50) + gx, Mfloor(z / 50) + gz)))) {
         const q = A[b]; if (q[0] !== 0 || b === a) continue;
@@ -108,7 +114,7 @@ export function noderizeWays(R, OW) {
       ins[a].push([j, t, x, z]); ins[b].push([m, u, x, z]);
     }
   }
-  noderizeWays.rampJoins = rj;
+  noderizeWays.rampJoins = rj; noderizeWays.crossSkips = xr;
   return [A.map((r, a) => { if (!ins[a].length) return r; ins[a].sort((p, q) => p[0] - q[0] || p[1] - q[1]); const o = [r[0], r[1], r[2], r[3]]; let n = 0; for (let j = 2; j + 3 < r.length; j += 2) { for (; n < ins[a].length && ins[a][n][0] === j; n++) o.push(ins[a][n][2], ins[a][n][3]); o.push(r[j + 2], r[j + 3]); } return o; }), O];
 }
 function* pairs(L) { if (L) for (let i = 0; i < L.length; i += 2) yield [L[i], L[i + 1]]; }
