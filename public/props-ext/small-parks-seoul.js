@@ -6,9 +6,10 @@
 //   - benches 2.2 m in from the edge facing in, 2 + 1 per 1,500 m2 (at most 8), 8 m apart,
 //   - trees along the edge every 7 m, 1.8 m in (zelkova 70 %, pine 30 %), a few inside on a 9 m grid, on the shared street tree pools.
 //   A spot is used only if it is inside the outline, off roads, buildings and baked solid furniture, and nearly flat (0.3 m under a yard, 0.4 m under a pergola).
-//   Drawing: one unit box instanced mesh with instance colours (+1 draw call within R), trees add no draw calls. Posts are solid.
+//   Drawing: the shared street box pool (box-pool.js, no draw call of its own), trees on the street tree pools (none either). Posts are solid.
 //   Out of the main bundle (public/props-ext, loaded by sign-extras.js).
 import { hash, isBldg, pip } from './alley-life.js';
+import { boxPool } from './box-pool.js';
 const R = 380, MAXB = 9000;
 const lin = c => c.map(v => v ** 2.2);
 const TIMBER = lin([.5, .32, .2]), WOOD = lin([.55, .38, .22]), IRON = lin([.18, .18, .2]), DIRT = lin([.56, .47, .36]);
@@ -41,6 +42,7 @@ export function createSmallParksSeoul({ THREE }, scene) {
   const G = () => globalThis.__game, per = new Map();
   const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), QP = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), RX = new THREE.Vector3(1, 0, 0), V = new THREE.Vector3(), S = new THREE.Vector3(), C = new THREE.Color();
   let PK = [], mesh = null, key = '', tkey = '', dead = 0, colls = [], freeT = [];
+  const BM = new Float32Array(MAXB * 16), BC = new Float32Array(MAXB * 3);
   const stats = scene.userData.smallParks = { parks: 0, yards: 0, pergolas: 0, benches: 0, trees: 0, last: [], maxMs: 0 };
   fetch(new URL('data/seoul-small-parks.json', document.baseURI)).then(r => r.json()).then(j => {
     PK = (j.p || []).map(([nm, a, P], i) => { let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity; for (let k = 0; k < P.length; k += 2) { x0 = Math.min(x0, P[k]); x1 = Math.max(x1, P[k]); z0 = Math.min(z0, P[k + 1]); z1 = Math.max(z1, P[k + 1]); } return { i, nm, P, x0, z0, x1, z1, cx: (x0 + x1) / 2, cz: (z0 + z1) / 2 }; });
@@ -164,10 +166,7 @@ export function createSmallParksSeoul({ THREE }, scene) {
     const g = G(), ex = g.streamer.collider.extra;
     for (const c of colls) { const i = ex.indexOf(c); if (i >= 0) ex.splice(i, 1); }
     colls = [];
-    if (!mesh) {
-      mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial(), MAXB);
-      mesh.name = 'small-parks-seoul'; mesh.frustumCulled = false; mesh.castShadow = true; mesh.setColorAt(0, C.set(1, 1, 1));
-    }
+    mesh ||= boxPool(THREE, scene);
     let cold = false, n = 0;
     const T = [], ids = [];
     for (const pk of PK) {
@@ -178,14 +177,13 @@ export function createSmallParksSeoul({ THREE }, scene) {
       for (const b of it.boxes) {
         if (n >= MAXB) break;
         Q.setFromAxisAngle(UP, b[3]); if (b[8]) Q.multiply(QP.setFromAxisAngle(RX, b[8]));
-        mesh.setMatrixAt(n, M4.compose(V.set(b[0], b[1], b[2]), Q, S.set(b[4], b[5], b[6])));
-        mesh.setColorAt(n++, C.setRGB(...b[7]));
+        M4.compose(V.set(b[0], b[1], b[2]), Q, S.set(b[4], b[5], b[6])).toArray(BM, n * 16);
+        BC.set(b[7], n * 3); n++;
       }
       T.push(...it.trees); colls.push(...it.coll);
     }
     if (colls.length) ex.push(...colls);
-    mesh.count = n; mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-    if (n && !mesh.parent) scene.add(mesh); else if (!n && mesh.parent) mesh.removeFromParent();
+    mesh.set('small-parks', BM, BC, n);
     const tk = ids.join(',');
     if (tk !== tkey) { tkey = tk; plant(T); }
     return !cold;
@@ -201,13 +199,13 @@ export function createSmallParksSeoul({ THREE }, scene) {
     if (!rebuild(P.x, P.z)) key = '';
   }, 1000);
   return {
-    get count() { return mesh ? mesh.count : 0; },
+    get count() { return mesh ? mesh.count : 0; }, // the shared box pool total
     dispose() {
       dead = 1; clearInterval(tick); cancelAnimationFrame(raf); jobs.clear();
       const ex = G()?.streamer?.collider?.extra;
       if (ex) for (const c of colls) { const i = ex.indexOf(c); if (i >= 0) ex.splice(i, 1); }
       for (const f of freeT) f(); freeT = [];
-      if (mesh) { mesh.removeFromParent(); mesh.geometry.dispose(); mesh.material.dispose(); mesh.dispose?.(); }
+      if (mesh) { mesh.clear('small-parks'); mesh.release(); }
     },
   };
 }
