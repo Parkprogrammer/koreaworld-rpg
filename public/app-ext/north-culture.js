@@ -475,7 +475,7 @@ function paintUphill(g,lamps) {
     rect(x+1.5,66,.9,65,'#f0e7d3');
   }
   const words=['庵元上','閣星七','臺影佛','殿光普','樓風淸','殿眞應','閣爐香','閣神山'];
-  g.textAlign='center';g.textBaseline='middle';g.font='bold 21px serif';
+  g.textAlign='center';g.textBaseline='middle';g.font='bold 21px "Noto Serif CJK KR",Batang,AppleMyungjo,serif';
   words.forEach((s,i)=>{
     const x=4+80*(i%2),y=138+29*Math.floor(i/2),pale=i===3||i===6;
     rect(x-1,y-1,78,29,'#b28549');
