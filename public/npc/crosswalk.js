@@ -70,7 +70,8 @@ function onBar(p,x,z) {
   const dx=x-p.x, dz=z-p.z;
   return abs(dx*p.ux+dz*p.uz)<=p.w+.03 && abs(dx*p.uz-dz*p.ux)<=p.depth-.12;
 }
-export const onCrossing=(p,x,z)=>p.p ? onBar(p.p,x,z) || onBar(p.q,x,z) : onBar(p,x,z);
+// ext: the pad's run-on to a curved corner kerb past the paint (connect)
+export const onCrossing=(p,x,z)=>(p.p ? onBar(p.p,x,z) || onBar(p.q,x,z) : onBar(p,x,z)) || p.ext>0 && onBar({...p,w:p.ext},x,z);
 
 // Find room to wait well behind each kerb, then sample the whole route.
 // Keep the two ends on the ground. Never join a deck to the road below.
@@ -79,10 +80,16 @@ function landing(bar,dir,sidewalk,floorOk) {
   // The crossing axis can meet a corner cut out of a sidewalk. Move
   // inside the marked width, never onto the stop line beside it.
   const reach=min(1.3,bar.depth-.57);
-  for (const side of [0,reach,-reach]) {
-    for (const t of [w+.1,w-.8,w-1.7]) {
-      const px=x+dir*t*ux-side*uz, pz=z+dir*t*uz+side*ux;
-      if (sidewalk(px,pz)<=-1e8) continue;
+  // A curved corner kerb (public/structs/sidewalk-corners.js) can stand a
+  // few metres past the zebra's end; the pad runs on under it, so look
+  // that far too, after the usual spots.
+  const at=(t,side)=>[x+dir*t*ux-side*uz,z+dir*t*uz+side*ux];
+  // the run-on must be paved all the way (pad or pavement), never bare road
+  const paved=(t,side)=>{ for (let k=w; k<t; k+=.2) if (sidewalk(...at(k,side),2)<=-1e8) return false; return true; };
+  for (const T of [[w+.1,w-.8,w-1.7],[w+.8,w+1.6,w+2.6,w+3.8]]) for (const side of [0,reach,-reach]) {
+    for (const t of T) {
+      const [px,pz]=at(t,side);
+      if (sidewalk(px,pz)<=-1e8 || t>w+.5 && !paved(t,side)) continue;
       const ax=px+dir*.65*ux, az=pz+dir*.65*uz, y=sidewalk(ax,az);
       if (floorOk(ax,az,y) && sidewalk(ax+dir*.22*ux,az+dir*.22*uz)>-1e8)
         return [ax,az,y];
@@ -174,6 +181,10 @@ export function* zebraLinks(nets, all, grid, key, edges, sidewalk, roof, height,
       for(const site of approaches) if(abs(site.x-p.x)<.02 && abs(site.z-p.z)<.02) kerbLip(p,site);
       return;
     }
+    // a landing past the paint's end (curved corner kerb) walks on over the
+    // pad's run-on, so the crossing reaches that far
+    const reachW=max(...[a,b].map(q=>abs((q[0]-p.x)*p.ux+(q[1]-p.z)*p.uz)-.6));
+    if (reachW>p.w) p={...p,ext:reachW};
     if (hypot(a[0]-b[0],a[1]-b[1])>34 || !clear(a,b,p)) return;
     const l=nearest(a), r=l && nearest(b);
     if (!r) return;
@@ -252,4 +263,54 @@ export function crossingClear(a, traffic, go, mx,mz,dx,dz) {
   }
   a._np.speed=speed;
   return true;
+}
+
+// A curved corner kerb lets a pavement chain run on round the corner past
+// the zebra's landing, so the crossing no longer starts at a chain end.
+// Split the chain there: the main piece ends at the landing, the short
+// corner piece keeps the turn onto the other street.
+export function cutAtZebras(chs, bars) {
+  if (!bars?.length) return;
+  const n0 = chs.length;
+  for (const b of bars) for (const dir of [-1, 1]) {
+    const lx = b.x + dir * (b.w + 1) * b.ux, lz = b.z + dir * (b.w + 1) * b.uz;
+    for (let k = 0; k < n0; k++) {
+      const c = chs[k];
+      if (c.c > 4 || c.trail || c.l < 14 || abs(c.x - lx) > c.l + 10 || abs(c.z - lz) > c.l + 10) continue;
+      const P = c.p, n = P.length >> 1;
+      let best = 1.5, bs = -1;
+      for (let i = 0; i + 1 < n; i++) {
+        const ax = P[2 * i], az = P[2 * i + 1], dx = P[2 * i + 2] - ax, dz = P[2 * i + 3] - az, L2 = dx * dx + dz * dz;
+        if (!L2) continue;
+        const t = max(0, min(1, ((lx - ax) * dx + (lz - az) * dz) / L2)), d = hypot(ax + dx * t - lx, az + dz * t - lz);
+        if (d < best) { best = d; bs = c.u[i] + (c.u[i + 1] - c.u[i]) * t; }
+      }
+      // only a short corner piece past the landing, at either end
+      if (bs < 0) continue;
+      const e = bs < 7 ? 0 : c.l - bs < 7 ? 1 : -1, cut = e ? c.l - bs : bs;
+      if (e < 0 || cut < 2.5 || c.l - cut < 10) continue;
+      const stub = { ...c, ...piece(c, e ? bs : 0, e ? c.l : bs), n0: [], n1: [] };
+      if (e) stub.y0 = c.y1; else stub.y1 = c.y0;
+      Object.assign(c, piece(c, e ? 0 : bs, e ? bs : c.l));
+      chs.push(stub);
+    }
+  }
+}
+// the part of chain c between arc lengths s0 and s1
+function piece(c, s0, s1) {
+  const P = c.p, n = P.length >> 1, pts = [], out = [];
+  for (let i = 0; i < n; i++) pts.push([P[2 * i], P[2 * i + 1], c.u[i]]);
+  const at = s => {
+    let i = 0; while (i + 2 < n && pts[i + 1][2] < s) i++;
+    const a = pts[i], b = pts[i + 1], t = (s - a[2]) / max(1e-6, b[2] - a[2]);
+    return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+  };
+  out.push(at(s0));
+  for (const q of pts) if (q[2] > s0 + .3 && q[2] < s1 - .3) out.push([q[0], q[1]]);
+  out.push(at(s1));
+  const p = [], u = [0];
+  let l = 0;
+  out.forEach((q, i) => { p.push(q[0], q[1]); if (i) u.push(l += hypot(q[0] - out[i - 1][0], q[1] - out[i - 1][1])); });
+  const m = at((s0 + s1) / 2);
+  return { p, u, l, x: m[0], z: m[1] };
 }
