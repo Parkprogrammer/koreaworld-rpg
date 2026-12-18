@@ -144,18 +144,20 @@ export function createFerries({ THREE, scene, assetUrl }) {
   }).catch(e => console.warn('[ferries]', e));
 
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0.05 });
-  const mk = (G, cap, name) => {
+  // one copy per draw kind (instanced, instanced with colours, plain): one shared material made three rebuild its shader key per draw
+  const mats = [mat, mat.clone(), mat.clone()];
+  const mk = (G, cap, name, M = mat) => {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(G.p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(G.c, 3)); g.computeVertexNormals();
-    const m = new THREE.InstancedMesh(g, mat, cap); m.name = name; m.count = 0; m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    const m = new THREE.InstancedMesh(g, M, cap); m.name = name; m.count = 0; m.frustumCulled = false; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     scene.add(m); return m;
   };
-  const FM = mk(carFerry(), 4, 'regional-car-ferries'), CM = mk(car(), 120, 'regional-ferry-cars');
+  const FM = mk(carFerry(), 4, 'regional-car-ferries'), CM = mk(car(), 120, 'regional-ferry-cars', mats[1]);
   // slipways: 6 ends x SLIP_SEG quads, degenerate (all at 0) until laid
   const SV = 6 * SLIP_SEG * 6, sg = new THREE.BufferGeometry(), sPos = new Float32Array(SV * 3), sCol = new Float32Array(SV * 3);
   for (let k = 0; k < SV; k++) sCol.set([0.56, 0.56, 0.54], k * 3);
   sg.setAttribute('position', new THREE.BufferAttribute(sPos, 3)); sg.setAttribute('color', new THREE.BufferAttribute(sCol, 3)); sg.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(SV * 3).fill(0).map((_, i) => i % 3 === 1 ? 1 : 0), 3));
-  const SM = new THREE.Mesh(sg, mat); SM.name = 'regional-ferry-slipways'; SM.frustumCulled = false; SM.visible = false; scene.add(SM);
+  const SM = new THREE.Mesh(sg, mats[2]); SM.name = 'regional-ferry-slipways'; SM.frustumCulled = false; SM.visible = false; scene.add(SM);
   const laid = new Set();
   CM.instanceColor = iba(THREE, new Float32Array(120 * 3).fill(1), 3);
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), S1 = new THREE.Vector3(1, 1, 1), Yax = new THREE.Vector3(0, 1, 0);
@@ -259,7 +261,7 @@ export function createFerries({ THREE, scene, assetUrl }) {
     api.stats = { routes: R.length, ferries: nf, cars: nc, queued, aboard, hour: h, on };
   };
   api.meshes = [FM, CM, SM];
-  api.dispose = () => { disposed = true; for (const m of [FM, CM, SM]) { scene.remove(m); m.geometry.dispose(); } mat.dispose(); };
+  api.dispose = () => { disposed = true; for (const m of [FM, CM, SM]) { scene.remove(m); m.geometry.dispose(); } mats.forEach(m => m.dispose()); };
   if (globalThis.__game) globalThis.__game.ferries = api;
   return api;
 }
