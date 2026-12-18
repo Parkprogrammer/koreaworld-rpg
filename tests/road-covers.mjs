@@ -24,5 +24,25 @@ for (let seed = 0; seed < 300; seed++) {
 assert.ok(gr / 300 > 30 && gr / 300 < 40, 'grates per 500 m ' + (gr / 300).toFixed(1));
 assert.ok((mh + vt) / 300 > 9 && (mh + vt) / 300 < 12.5, 'covers per 500 m ' + ((mh + vt) / 300).toFixed(1));
 assert.ok(vt / (mh + vt) > .18 && vt / (mh + vt) < .32, 'vault share');
-assert.equal(KIND.length, 3);
+assert.equal(KIND.length, 6);
+// repair patches: c4/c5 ways only, about one per 35 m x 55 %, inside the carriageway
+{
+  let n = 0, bad = 0;
+  for (let k = 0; k < 200; k++) for (const q of coverSpots({ c: 5, w: 5, pts: [[0, 0], [350, 0]] }, k * 7919 + 3)) if (q[3] === 5) { n++; if (Math.abs(q[1]) + q[5] / 2 > 2.5 + 1e-6) bad++; }
+  assert.ok(n / 200 > 3.5 && n / 200 < 7, 'patches per 350 m alley ' + n / 200);
+  assert.equal(bad, 0, 'patch inside the road');
+  assert.equal(coverSpots({ c: 2, w: 12, pts: [[0, 0], [300, 0]] }, 5).filter(q => q[3] === 5).length, 0, 'no patches on arterials');
+}
+// tactile paving: a straight crossing (axis +x, half length 5, zebra 3.6 wide) with pavement beyond |x| > 5.2
+{
+  const { tactileEnd } = await import('../public/props-ext/road-covers.js');
+  const paved = (x, z) => Math.abs(x) > 5.2 && Math.abs(x) < 12 ? .15 : null, bar = { x: 0, z: 0, ux: 1, uz: 0, w: 5, depth: 3.6 };
+  const [pad, guide] = tactileEnd(bar, 1, paved);
+  assert.equal(pad[4], 3); assert.ok(Math.abs(pad[0] - 5.9) < .11 && Math.abs(pad[1]) < 1e-6, 'pad 0.3 m behind the kerb, 0.6 m deep');
+  assert.ok(Math.abs(pad[6] - 3.2) < 1e-6, 'pad about as wide as the zebra');
+  assert.equal(guide[4], 4); assert.ok(guide[5] >= .9 && guide[5] <= 2.4 + 1e-6 && guide[0] > pad[0], 'guide strip leads into the pavement');
+  const [p2] = tactileEnd(bar, -1, paved); assert.ok(p2[0] < -5.5, 'other end');
+  assert.equal(tactileEnd(bar, 1, () => null), null, 'no pavement, no pad');
+  assert.equal(tactileEnd(bar, 1, paved, () => false).length, 1, 'no guide strip into an obstacle');
+}
 console.log('road-covers: PASS', { grates: gr, manholes: mh, vaults: vt });

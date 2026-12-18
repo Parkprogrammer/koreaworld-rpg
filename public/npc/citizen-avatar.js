@@ -38,7 +38,9 @@ export function lookFor(n, arch, seed, heightM) {
   const { bw, acc } = avatar;
   const colors = n?.local ? { ...archAvatar(n, arch, {}, look, seed).colors, ...avatar.colors } : avatar.colors;
   // 손가방은 모두가 들지 않는다: 빈손이거나 등에 가방을 멘 사람도 많다 (비율은 추정). 숨기면 원경 군중 메쉬에서도 함께 숨긴다(피부 채널 음수)
-  const bag = n?.local ? undefined : hands[arch], noBag = !!bag && arch !== 'kr-senior-m' && (!!acc?.back || ((seed >>> 11) % 100) >= (CARRY_P[arch] ?? 1) * 100);
+  // 지팡이 (추정): 65세 이상 남자 모두가 아니라 65~74세 5%, 75~84세 18%, 85세 이상 40%만 짚는다 (노인실태조사의 보행보조기 사용이 열에 한 명 남짓인 것에 맞춘 연령별 추정)
+  const caneP = a => a < 75 ? .05 : a < 85 ? .18 : .4;
+  const bag = n?.local ? undefined : hands[arch], noBag = !!bag && (arch === 'kr-senior-m' ? ((seed >>> 11) % 100) >= caneP(+n?.age || 72) * 100 : !!acc?.back || ((seed >>> 11) % 100) >= (CARRY_P[arch] ?? 1) * 100);
   const skin = packLin(colors.skin);
   return { avatar, look, carry: noBag ? undefined : bag, bagHand: noBag || undefined, wf: WIDTH[bw + 2] || 1, c: parseInt(colors.top.slice(1), 16),
     // Hair sign selects the ivory sleeve on the instanced jacket. _lk takes abs.
