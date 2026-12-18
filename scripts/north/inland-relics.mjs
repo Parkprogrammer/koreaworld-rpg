@@ -421,6 +421,34 @@ function fieldTrail(m,points) {
   }
 }
 
+// Dongam's sloping track turns across the diagonal of several 10 m cells.
+// Local centre, lateral vector and three terrain samples in centimetres.
+// The shoulders sink into the slope. Neighbouring panels share an edge.
+function ridgePath(m) {
+  const sections=[
+    [-190,1906,-115,-8,-10,-10,-10],[-195,1977,-116,-8,-10,-10,-10],[-200,2048,-116,-8,-10,-10,-10],
+    [-205,2120,-117,-8,-10,-10,-10],[-209,2191,-117,-8,-10,-10,-10],[-214,2262,-118,-8,-10,-10,-10],
+    [-219,2334,-118,-8,-10,-10,-11],[-223,2405,-119,-8,-10,-10,-14],[-228,2476,-116,-30,-11,-14,-17],
+    [-257,2537,-109,-52,-16,-18,-19],[-287,2597,-109,-53,-20,-22,-23],[-316,2658,-110,-53,-24,-26,-27],
+    [-345,2718,-110,-55,-28,-30,-31],[-379,2784,-110,-57,-34,-34,-35],[-413,2849,-110,-57,-41,-38,-40],
+    [-447,2915,-111,-57,-47,-43,-44],[-481,2980,-105,-68,-55,-47,-48],[-519,3027,-95,-78,-59,-51,-50],
+    [-557,3074,-94,-77,-62,-54,-54],[-596,3120,-92,-76,-65,-58,-58],[-634,3167,-91,-74,-68,-61,-59],
+    [-674,3216,-86,-70,-71,-65,-59],[-714,3265,-81,-66,-74,-66,-59],[-754,3314,-74,-63,-84,-79,-72],
+    [-797,3363,-59,-52,-102,-97,-91],[-840,3412,-44,-39,-119,-115,-110],[-883,3461,-30,-26,-135,-133,-130]
+  ];
+  let last;
+  for(const [i,[x,z,u,v,a,b,c]] of sections.entries()){
+    const row=[-1,-.78,0,.78,1].map(t=>{
+      const soil=b+(t<0?a-b:c-b)*abs(t);
+      const offset=i===sections.length-1?-7:abs(t)===1?-5:t===0?5:3;
+      return [(x+u*t)/100,(soil+offset)/100,(z+v*t)/100];
+    });
+    if(last)for(let j=0;j<4;j++)
+      quad(m,last[j],row[j],row[j+1],last[j+1],j===0||j===3?0xb7a581:0xd6c5a0,silt);
+    last=row;
+  }
+}
+
 export function sunchonDongam(m) {
   tumulus(m);
   // A line of chipped stones, partially buried along the western side.
@@ -447,10 +475,7 @@ export function sunchonDongam(m) {
     [17.489,18.564,2.124,-.064],[19.086,14.13,1.932,-.087],[18.671,-3.581,2.231,-.058],
     [19.009,-13.85,1.967,-.092],[17.31,-18.538,2.151,-.059],[10.061,-19.01,1.971,-.083],
     [-6.848,-18.566,1.961,-.063],[-18.58,-18.946,2.012,-.094]]);
-  // Follow the sloping edge of the 10 m terrain cells. The low end fades
-  // into the field before the player reaches the outer path.
-  fieldTrail(m,[[-1.905,19.056,2.104,-.032],[-2.282,24.763,2.177,-.119],[-3.451,27.183,2.237,-.269],
-    [-4.811,29.804,2.274,-.446],[-6.338,31.669,2.139,-.574],[-7.541,33.144,1.773,-.925]]);
+  ridgePath(m);
   // Low patches of tufts and crushed straw leave walking room outside.
   for(let i=0;i<mound.length;i++){
     const a=mound[i],b=mound[(i+1)%mound.length];

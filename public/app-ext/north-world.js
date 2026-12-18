@@ -465,6 +465,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
     relics:{file:'north-relics.js',plain:{},panel:{}},
     places:{file:'north-places.js',plain:{},panel:{}},
     monuments:{file:'north-monuments.js',plain:{},panel:{}},
+    courts:{file:'north-courts.js',plain:{},panel:{}},
   };
   let lastX=Infinity,lastZ=Infinity;
   const stopCells=new Set(meta.stopCells);
@@ -522,7 +523,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
       const palette=palettes[d.sites[0]?.finish];
       const station=d.sites.find(s=>['station','kwaksan','goeup','sinuiju'].includes(s.key));
       const panel=station || d.sites.some(s=>s.key==='pyArena'||s.key==='kumsusan'||
-        s.key==='jongjuStation'||s.key==='unjonStation');
+        s.key==='jongjuStation'||s.key==='unjonStation'||s.key==='aprilHall');
       const task=Promise.all([loadScenery(), capital && file('skyline'),
         d.pack ? file(d.pack) : modelData(capital?'models':'cities'),
         panel && stationArt(), d.pack && loadHeritage?.(palette?.file||'heritage.js')]).then(([m,buf,models,art,paint])=>{
