@@ -2422,17 +2422,20 @@ export function createNpcManager(
       // (now, .25 and .5 s on) still missed the flash that ends steady again at 10.5 s on no-arrow lights (src/traffic/index.js
       // signalFlash, tests/ped-walk-steady.mjs)
       let leavingKerb = false;
-      if (a.xg) a._crossWalk = true; else a._lrOn = 0;
+      if (a.xg) a._crossWalk = true; else a._lrOn = a._red = 0;
       if (a.xg && !(a.wt >= .05)) {
         const [mx, mz, dx, dz] = a.xg === 1 ? [(a.x + tx) / 2, (a.z + tz) / 2, tx - a.x, tz - a.z] : a.xg;
         if (walkSignal(mx,mz,dx,dz) && (!a._np?.via && !a._np?.meal || crossingClear(a, globalThis.__game?.traffic, pedGo, mx, mz, dx, dz))) {
-          leavingKerb = true;
+          // 파란불로 바뀐 순간 모두 함께 떠나지 않는다: 반응 .4~1.8초, 화면을 보던 사람은 .8초 더 (보행자 출발 지연 관찰의 크기만 따른 추정)
+          // 좌우 살피기는 파란불을 본 그 순간(기다리던 사람) 또는 바로 내려설 때 시작한다
+          if (a._red) { a._red = 0; a.wt = .4 + ((a.hs0 >>> 3) % 15) * .1 + (a.ws === STY.screen ? .8 : 0); }
+          else leavingKerb = true;
           if (!a._lrOn) { a._lrOn = 1; a.lrT = crossLook(a.hs0, a.npc?.age, a.ws === STY.screen) ? simT : -1e9; }
         } else {
           // A vehicle can block the zebra for a whole 55 s cycle. Return
           // along the approach instead of waiting forever or stepping out.
           if (a._np?.via && simT - a._np.since > 57) finishCrossing(a, true);
-          a.wt = .3;
+          a.wt = .3; a._red = 1;
         }
       }
       const nc = a.talkT > 0 && a.w, spc = a.specT > 0, hl = a.hl && !ride, gr = a.grT > 0 && a.grW;
