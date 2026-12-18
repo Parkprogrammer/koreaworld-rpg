@@ -1,0 +1,18 @@
+// 마음 보기 (public/god/heart.js): 빛 규칙과 피드와 같은 '힘든 사람' 정의, 영어 문구
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { tone, NEED, R, MAX } from '../public/god/heart.js';
+
+assert.equal(tone('lonely', false, false), 1);
+assert.equal(tone('lonely', true, false), 2, 'relieved today is gold');
+assert.equal(tone('good', false, true), 2, 'helped or reached by you is gold');
+assert.equal(tone('fine', false, false), 0, 'people who are fine get no light');
+// 피드(public/phone/feed.js)의 힘든 사람과 같은 상태여야 피드에서 본 사람을 거리에서도 같은 색으로 찾는다
+const feed = fs.readFileSync('public/phone/feed.js', 'utf8'), m = /const NEED = new Set\((\[[^\]]+\])\)/.exec(feed);
+assert.deepEqual([...NEED].sort(), JSON.parse(m[1].replace(/'/g, '"')).sort());
+assert.ok(R >= 100 && R <= 200 && MAX <= 60);
+const en = JSON.parse(fs.readFileSync('public/i18n/en.json', 'utf8'));
+for (const k of ['마음 보기', '마음 보기 끔', '둘레 {0}m에 힘든 사람 {1}명, 마음이 풀린 사람 {2}명', '가장 가까운 사람', 'E로 말을 걸어 보세요']) assert.ok(en[k], k);
+const src = fs.readFileSync('public/god/heart.js', 'utf8');
+for (const w of src.match(/WHY = \{[^}]+\}/)[0].match(/'[가-힣 ]+'/g)) assert.ok(en[w.slice(1, -1)], w);
+console.log('heart ok');

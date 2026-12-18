@@ -12,7 +12,29 @@ The KP dataset has independent terrain, structures, roads and rail. Its geograph
 
 Choose **North Korea** on the start map, then a city. The approaches in Pyongyang, Kaesong, Sinuiju and Wonsan face the central square, south gate, railway bridge and sea walk. In-game search covers 28 cities plus individual sights. Try Taedong River, Pyongyang Station, Mirae Scientists Street and Ryomyong Street. Pedestrians provide ambient movement and carry no resident records or demographic weights.
 
+평양, 원산, 청진의 전차는 OpenStreetMap에 등록된 10개 운행 방향의 선로와 정류장을 따른다. 외관, 배차 간격, 속도, 정차 시간은 장면용 추정이다. 실제 시간표나 운행 여부를 나타내지 않는다.
+
+Trams in Pyongyang, Wonsan and Chongjin use track geometry and stops from ten directional OpenStreetMap route relations. Car bodies, frequency, speed and dwell time are visual estimates. Service availability and schedules are unverified.
+
+장소 검색에서 **곽산역**, **고읍역**을 고르면 승강장 쪽에서 역사를 바라본다. 곽산의 본관과 신호 건물은 OSM 외곽선을 따른다. 고읍은 선로 위의 역 지점만 있어서 2025년 6월과 9월, 2026년 5월 Sentinel-2 51SXD 영상의 밝은 띠와 선로 방향으로 본관의 중심과 길이를 추정했다. 지도에 `footprintEstimated`를 기록한다.
+
+Search for **Kwaksan Station** or **Koup Station** for a platform view. The two buildings at Kwaksan follow mapped outlines. At Koup, only the track node is mapped. The position and extent of the hall are estimated from the alignment of the tracks and a light strip in Sentinel-2 tile 51SXD in June and September 2025 and May 2026. The atlas marks this with `footprintEstimated`.
+
+쌍초상은 [평양역](https://commons.wikimedia.org/?curid=99548530), [곽산역](https://commons.wikimedia.org/?curid=131802587), [고읍역](https://commons.wikimedia.org/?curid=131802588)에서만 사용한다. 사진의 배치를 참고해 새로 만든 고정 삽화다. 평양역의 시계는 게임 시각을 가리킨다. 중앙광장 강 쪽 두 박물관의 열주와 옥상 장식은 2014년, 두 청사와 낮은 관람석은 2018년과 2019년 사진을 참고했다. 시기에 따라 바뀌는 문구와 장식은 사진에서 확인되는 일부만 표현했다.
+
+The paired panels are original, static illustrations placed only at the three stations linked above. The clock at Pyongyang Station follows game time. Views from 2014 inform the colonnades and rooftop panels of the two river galleries. The two opposing office buildings and low stands use references from 2018 and 2019. Some signs and ornaments changed over time. Only selected legible inscriptions are represented.
+
 [거리 사진 자료 / Street references](NORTH_PHOTOS.md)
+
+## 휴전선과 메모리 / Crossing and memory
+
+남한에서 시작할 때 북쪽 지형, 시설, 교통 자료를 받지 않는다. 전국 지도와 지명 검색에는 외곽선과 이름을 담은 작은 목록을 쓴다. 경계에 접근하면 250 m 간격의 분류표로 이동할 지역을 판단한다. 게임 경계는 행정구역 자료를 바탕으로 그린 근삿값이다. 실제 휴전선이나 통행 가능 구간을 안내하지 않는다.
+
+남한에서 경계를 넘을 때 한 번 확인하고 동의해야 북한 자료를 받는다. 거절하면 이동 전 위치를 유지한다. 북한에서 바로 시작할 때나 북한 안에서 이동할 때에는 묻지 않는다. 남한으로 바로 이동하면 북한 지형, 특별 건물, 전차와 해당 충돌 영역을 해제한다. 연속 이동 중에는 경계에서 750 m 정도 여유를 두어 양쪽 지도가 반복해서 바뀌는 현상을 줄였다. 브라우저가 받은 파일의 캐시는 브라우저에서 관리한다.
+
+Starting in KR skips the KP terrain, structures and transit. The country map and text search use a small directory of names and an outline. A 250 m cell table checks destinations near the frontier. These approximate administrative cells are for gameplay only. They cannot locate the real armistice line or identify legal crossings.
+
+Travelling from KR to KP asks for confirmation before starting the world download. Cancel keeps the previous position. Direct starts in KP and trips within KP skip the prompt. Jumping back to KR releases the additional terrain, landmark meshes, trams and colliders. Continuous travel allows about 750 m of overlap to reduce repeated loads along the edge. The browser manages its own HTTP cache.
 
 ## 자료와 이용 조건 / Sources and permissions
 
@@ -38,9 +60,9 @@ The combined OSM and Overture derived vector database is available under ODbL 1.
 
 ## 표현 범위와 오차 / Evidence and limits
 
-건물 외곽선에서 만든 입체 1,253,249개에는 한 건물의 여러 부분도 포함된다. 지붕색은 태그를 우선한다. 화질과 피복 조건을 통과한 위성 화소로 평양 82,724개, 나머지 여섯 도시 51,490개를 분류했다. 10 m 화소는 작은 집이나 이웃 지붕을 함께 담을 수 있다. 개성 구시가지의 일부 낮은 집은 사진에 보이는 어두운 기와를 참고해 표현했다. 지표 고도는 40 m 간격으로 다시 표본화했다. 난간, 처마, 돌계단, 교량 부재와 야간 조명은 외관 추정이다.
+건물 외곽선에서 만든 입체 1,253,236개에는 한 건물의 여러 부분도 포함된다. 지붕색은 태그를 우선한다. 화질과 피복 조건을 통과한 위성 화소로 평양 82,717개, 나머지 여섯 도시 51,490개를 분류했다. 10 m 화소는 작은 집이나 이웃 지붕을 함께 담을 수 있다. 개성 구시가지의 일부 낮은 집은 사진에 보이는 어두운 기와를 참고해 표현했다. 지표 고도는 40 m 간격으로 다시 표본화했다. 난간, 처마, 돌계단, 교량 부재와 야간 조명은 외관 추정이다.
 
-The 1,253,249 rendered volumes include separate parts of larger buildings. Tagged roof colours take precedence. Satellite samples passed quality and land-cover filters for 82,724 volumes near Pyongyang and 51,490 in the six other cities. A 10 m pixel may include two roofs. Some small low buildings in the old town of Kaesong receive dark tile roofs by analogy with street photographs. Elevation is resampled to a 40 m grid. Railings, eaves, stairs, bridge members and lighting are estimates.
+The 1,253,236 rendered volumes include separate parts of larger buildings. Tagged roof colours take precedence. Satellite samples passed quality and land-cover filters for 82,717 volumes near Pyongyang and 51,490 in the six other cities. A 10 m pixel may include two roofs. Some small low buildings in the old town of Kaesong receive dark tile roofs by analogy with street photographs. Elevation is resampled to a 40 m grid. Railings, eaves, stairs, bridge members and lighting are estimates.
 
 평양 높이 추정기는 인접한 1.5 km 구역을 함께 제외하는 5분할 검증을 한다. OSM 높이 또는 층수에 3.1 m를 곱한 대용값과 비교한 절대 오차 중앙값은 9,173개에서 3.55 m다. 기존 높이 추정값이 있던 4,488개에서는 8.65 m에서 3.41 m로 줄었다. 60 m 이상 556개에서는 23.93 m로 오차가 크다.
 
@@ -69,12 +91,17 @@ python "$tools/calibrate.py"
 python "$tools/buildings.py" --jobs 2
 python "$tools/atlas.py"
 node "$tools/models.mjs"
+python "$tools/transit.py"
+node "$tools/transit-models.mjs"
+node "$tools/navigation.mjs"
 node "$tools/verify.mjs"
 ```
 
-`atlas.py`와 `models.mjs`는 게임이 직접 읽는 `public/north/`에 결과를 넣는다. 원본과 중간 산출물은 작업 폴더에 남긴다. `coverage.json`은 재생성할 때 수량과 오차를 확인하는 파일이다. 배포에는 지도 목록, 목록에 연결된 타일, 지형, 외곽선, 스카이라인과 모델 두 묶음이 함께 필요하다. `--central`은 기존 캐시 일부를 갱신할 때만 쓴다.
+`atlas.py`와 `models.mjs`는 게임이 직접 읽는 `public/north/`에 결과를 넣는다. 원본과 중간 산출물은 작업 폴더에 남긴다. `coverage.json`은 재생성할 때 수량과 오차를 확인하는 파일이다. 배포에는 지도 목록, 목록에 연결된 타일, 지형, 외곽선, 스카이라인과 모델, 전차 노선과 차량 묶음이 함께 필요하다. `--central`은 기존 캐시 일부를 갱신할 때만 쓴다.
 
-`atlas.py` and `models.mjs` write the runtime assets to `public/north/`. Source and working files remain in the cache. Check counts and errors in `coverage.json` after each rebuild. Ship the atlas, every referenced page, surface grid, outline, skyline and both model packs together. Only use `--central` to refresh a populated cache.
+`atlas.py` and `models.mjs` write the runtime assets to `public/north/`. Source and working files remain in the cache. Check counts and errors in `coverage.json` after each rebuild. Ship the atlas, every referenced page, surface grid, outline, skyline and the scenery, route and tram packs together. Only use `--central` to refresh a populated cache.
+
+`node scripts/north/navigation.mjs`는 배포용 `public/data/frontier.bin`과 `public/data/peninsula.json`을 다시 만든다. / Regenerate the navigation files with this command whenever the map changes.
 
 도로 폭은 태그와 차로 수를 우선하고 값이 빠진 곳에만 유형별 너비를 쓴다. 지하 철도는 외관에서 제외한다. 건물 높이의 기초값은 중심점과 외접 사각형의 크기가 일치하는 3D-GloBFP 후보에서 얻는다.
 

@@ -122,13 +122,12 @@ for (const found of [null, other, { ...selected, plan: null }, { ...selected, pl
   assert.equal(cards.length, 0);
 }
 
-// A slow teleport must not replace a citizen chosen since the transfer began.
+// A citizen chosen while the body moves to its activity spot (12th round: liveAs places the body) cancels the old card.
 {
-  const f = setup(selected);
-  f.game.st.pos.x = 100;
-  f.game.teleport = async () => f.npc.liveAs(other);
+  const f = setup(selected), first = f.npc.liveAs.bind(f.npc);
+  f.npc.liveAs = n => { first(n); if (n === selected) first(other); };
   await f.start(() => assert.fail('cancelled spawn signalled ready'));
-  assert.deepEqual(f.calls, [other.uuid]);
+  assert.deepEqual(f.calls, [selected.uuid, other.uuid]);
   assert.equal(cards.length, 0);
 }
 
@@ -148,7 +147,7 @@ for (const valid of [false, true]) {
       assert.equal(f.npc.life.n, n);
       queueMicrotask(() => f.npc.liveAs(other));
     });
-  assert.deepEqual(transfers, valid ? [[129, -35, '부산']] : []);
+  assert.deepEqual(transfers, []); // 12차: 역 출구로 먼저 옮기지 않는다. liveAs가 그 시각 일과 자리로 옮긴다
   assert.deepEqual(f.calls, valid ? [n.uuid, other.uuid] : []);
   assert.equal(f.notices.length, valid ? 0 : 1);
 }

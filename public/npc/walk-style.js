@@ -38,16 +38,26 @@ export const STY = Object.fromEntries(STYLES.map((s, i) => [s[0], i]));
 
 // aAnim.y 소수부(.38 * q)에 스타일 번호를 함께 담는다. 자세 q는 64단계로 두고 0.5 경계를 지킨다.
 // 셰이더: u = f / .38 * 64, 자세 = u / 64, 번호 = int(fract(u) * 16).
-export function styPose(q, s = 0) {
+// 스타일을 바꿀 때는 직전 스타일 p와 섞는 무게 w(1에서 0으로, 8단계)를 같은 소수부 아래 자리에 담는다: u = Q + (s + (p + (w8 + .5) / 8) / 16) / 16
+// float32 정밀도: y가 2 근처여도 w 단계의 1/6보다 작은 오차 (tests/walk-style.mjs)
+export function styPose(q, s = 0, p = s, w = 0) {
   q = Math.min(.999, Math.max(0, +q || 0));
   const Q = q < .5 ? Math.min(31, Math.floor(q * 64)) : Math.min(63, Math.max(32, Math.round(q * 64)));
-  return (Q + ((s & 15) + .5) / 16) / 64;
+  const w8 = w > 0 && p !== s ? Math.min(7, Math.max(1, Math.round(w * 7))) : 0;
+  return (Q + ((s & 15) + ((w8 ? p & 15 : s & 15) + (w8 + .5) / 8) / 16) / 16) / 64;
 }
 export function styOf(y) {
   const f = y - Math.floor(y + .5);
   if (!(f > 0)) return 0;
   const u = f / .38 * 64;
   return Math.floor((u - Math.floor(u)) * 16) & 15;
+}
+// 섞는 중인 직전 스타일과 무게 [p, w]
+export function styBlend(y) {
+  const f = y - Math.floor(y + .5);
+  if (!(f > 0)) return [0, 0];
+  const u = f / .38 * 64, a = (u - Math.floor(u)) * 16, b = (a - Math.floor(a)) * 16;
+  return [Math.floor(b) & 15, Math.floor((b - Math.floor(b)) * 8) / 7];
 }
 
 // 결정적 난수: 같은 사람은 같은 선택을 한다 (0~1)
@@ -80,6 +90,8 @@ export function pickStyle(p, c = {}) {
     const share = phoneShare(age) * (c.rain ? .5 : 1) * (p.rush ? .6 : 1);
     if (hr(seed ^ slot * 2654435761, 3) < share) return hr(seed, 4) < callShare(age) ? STY.call : STY.screen;
   }
+  // 우산 없이 비를 맞으면 걸음을 재촉한다 (손으로 머리를 가리는 것은 근거리 아바타가 따로)
+  if (c.rain && !c.umbrella && age < 75 && !p.cane) return STY.brisk;
   // 뒷짐: 어르신, 특히 남자가 산책할 때 (추정)
   if (age >= 60 && !p.cane && !p.carry) {
     const s = (male ? .14 : .04) * (LEISURE.has(act) ? 2.3 : 1) * (age >= 70 ? 1.3 : 1);
@@ -144,6 +156,7 @@ export function nearPose(s, phase) {
 // 셰이더는 원래 뼈 대신 구운 행을 읽기만 한다. 정점 비용은 그대로다.
 // 지팡이(kr-senior-m 오른팔)는 원래 걸음 그대로, 가방 든 오른팔(아키타입 기본 소품)은 흔들기를 0.6배로 줄이고 자세를 잡지 않는다.
 export const BAKED = [5, 7, 8, 9, 11, 12, 13, 14, 15, 16, 17, 18, 19];
+export const ROWS = 20; // 스타일 x 아키타입마다 걷기 16장면 + 서 있기 4장면
 const CW = BAKED.length * 3;
 const CARRY = new Set(['kr-office-m', 'kr-office-f', 'kr-youth-f', 'kr-senior-f']);
 // 3x4 행 우선 아핀 행렬
@@ -222,10 +235,10 @@ const pitch = a => [1, 0, 0, 0, Math.cos(a), -Math.sin(a), 0, Math.sin(a), Math.
 // raw: 섞지 않고 원래 걷기 행만 채운다(굽는 동안 쓸 자리 표시, 빠름). styles: 이번에 구울 번호들(나눠 굽기)
 export function bakeArmStyles(bones, texWidth, ids, joints, { out, styles, arches, raw = false, cache = {} } = {}) {
   const NA = ids.length;
-  out ||= new Float32Array(CW * 4 * 16 * NA * 16);
+  out ||= new Float32Array(CW * 4 * ROWS * NA * 16);
   const M = (row, b) => { const o = (row * texWidth + b * 3) * 4; return bones.subarray(o, o + 12); };
   if (raw) {
-    for (const s of styles || STYLES.keys()) for (let ar = 0; ar < NA; ar++) for (let c = 0; c < 16; c++) for (const [k, b] of BAKED.entries()) out.set(M(ar * 48 + c, b), (((s * NA + ar) * 16 + c) * CW + k * 3) * 4);
+    for (const s of styles || STYLES.keys()) for (let ar = 0; ar < NA; ar++) for (let c = 0; c < ROWS; c++) for (const [k, b] of BAKED.entries()) out.set(M(ar * 48 + c, b), (((s * NA + ar) * ROWS + c) * CW + k * 3) * 4);
     return out;
   }
   const rigs = cache.rigs ||= ids.map((_, ar) => rig(M, ar, joints, texWidth)), relC = cache.rel ||= new Map();
@@ -234,17 +247,18 @@ export function bakeArmStyles(bones, texWidth, ids, joints, { out, styles, arche
   for (const s of styles || STYLES.keys()) for (const ar of arches || ids.keys()) {
     const [, swL0, swR0, rn, [pwL, pwR], , stride, , poseName, nod] = STYLES[s], base = ar * 48, yi = base + 16;
     const R = rigs?.[ar], carry = CARRY.has(ids[ar]);
-    for (let c = 0; c < 16; c++) {
-      const row = (s * NA + ar) * 16 + c;
+    for (let c = 0; c < ROWS; c++) {
+      // 0~15 걷기, 16~19 서 있기(Idle): 서 있을 때는 흔들기와 보폭 없이 자세(주머니, 뒷짐, 휴대폰)와 고개만 입힌다
+      const row = (s * NA + ar) * ROWS + c, still = c >= 16;
       // 사슬: [첫 뼈의 부모, 뼈들, 흔들기, 달리기 섞기, 자세 무게, 자세 행렬 맵]
       const headPose = R && nod ? { 5: around(M(yi, 5), pitch(nod), xf(M(yi, 4), R.J[5])) } : null;
       const call = poseName === 'call', pose = R?.pose[poseName];
       const chains = [
         [4, [5], 0, 0, nod ? 1 : 0, headPose, false, false, 'n' + nod],
-        [6, [7, 8, 9], swL0, rn, pwL, call ? null : pose, false, call, poseName],
-        [10, [11, 12, 13], swR0 * (carry ? .6 : 1), rn, carry || ids[ar] === 'kr-senior-m' ? 0 : pwR, pose, ids[ar] === 'kr-senior-m', false, poseName],
-        [0, [14, 15, 16], stride, 0, 0, null, false],
-        [0, [17, 18, 19], stride, 0, 0, null, false],
+        [6, [7, 8, 9], still ? 1 : swL0, still ? 0 : rn, pwL, call ? null : pose, false, call, poseName],
+        [10, [11, 12, 13], still ? 1 : swR0 * (carry ? .6 : 1), still ? 0 : rn, carry || ids[ar] === 'kr-senior-m' ? 0 : pwR, pose, ids[ar] === 'kr-senior-m', false, poseName],
+        [0, [14, 15, 16], still ? 1 : stride, 0, 0, null, false],
+        [0, [17, 18, 19], still ? 1 : stride, 0, 0, null, false],
       ];
       for (const [pb, list, sw, rn2, pw, P, keep, callRow, pk] of chains) {
         let X = M(base + c, pb), Pp = callRow ? M(base + 20, pb) : M(yi, pb);
@@ -310,14 +324,20 @@ export function walkStyleShader(sh, styleTex, archCount) {
   const hasFade = sh.vertexShader.includes('attribute vec4 aFade;');
   const wrap = `uniform sampler2D uW;uniform float uSw[16];
 void bM0(int b,int y0,int y1,float f,out vec4 r0,out vec4 r1,out vec4 r2);
-int _sty(){float f=aAnim.y-floor(aAnim.y+.5);if(f<=0.)return 0;return int(fract(f/.38*64.)*16.)&15;}
-void bM(int b,int y0,int y1,float f,out vec4 r0,out vec4 r1,out vec4 r2){
-int c=y0-(y0/48)*48;
-if(c<16&&(b==5||b>=7&&b!=10)${hasFade ? '&&(b<7||b>13||aFade.w==0.)' : ''}){
-int ya=(_sty()*${archCount | 0}+y0/48)*16,x=(b==5?0:b<10?b-6:b-7)*3,c1=y1-(y1/48)*48;
+float _sf(){float f=aAnim.y-floor(aAnim.y+.5);return f<=0.?0.:fract(f/.38*64.)*16.;}
+int _sty(){return int(_sf())&15;}
+vec2 _stp(){float b=fract(_sf())*16.;return vec2(float(int(b)&15),floor(fract(b)*8.)/7.);}
+void _bw(int x,int ya,int c,int c1,float f,out vec4 r0,out vec4 r1,out vec4 r2){
 r0=mix(texelFetch(uW,ivec2(x,ya+c),0),texelFetch(uW,ivec2(x,ya+c1),0),f);
 r1=mix(texelFetch(uW,ivec2(x+1,ya+c),0),texelFetch(uW,ivec2(x+1,ya+c1),0),f);
-r2=mix(texelFetch(uW,ivec2(x+2,ya+c),0),texelFetch(uW,ivec2(x+2,ya+c1),0),f);
+r2=mix(texelFetch(uW,ivec2(x+2,ya+c),0),texelFetch(uW,ivec2(x+2,ya+c1),0),f);}
+void bM(int b,int y0,int y1,float f,out vec4 r0,out vec4 r1,out vec4 r2){
+int c=y0-(y0/48)*48;
+if(c<${ROWS}&&(b==5||b>=7&&b!=10)${hasFade ? '&&(b<7||b>13||aFade.w==0.)' : ''}){
+int ar=y0/48,x=(b==5?0:b<10?b-6:b-7)*3,c1=y1-(y1/48)*48;
+_bw(x,(_sty()*${archCount | 0}+ar)*${ROWS},c,c1,f,r0,r1,r2);
+vec2 _pw=_stp();
+if(_pw.y>0.){vec4 q0,q1,q2;_bw(x,(int(_pw.x)*${archCount | 0}+ar)*${ROWS},c,c1,f,q0,q1,q2);r0=mix(r0,q0,_pw.y);r1=mix(r1,q1,_pw.y);r2=mix(r2,q2,_pw.y);}
 return;}
 bM0(b,y0,y1,f,r0,r1,r2);
 }
@@ -326,7 +346,7 @@ void bM0(int b`;
   const pivot = sh.vertexShader.includes('vec3 _h3=') ? '_h3.z' : '.95';
   sh.vertexShader = sh.vertexShader.replace('transformed=vec3(dot(_r0,_p4),dot(_r1,_p4),dot(_r2,_p4));',
     `transformed=vec3(dot(_r0,_p4),dot(_r1,_p4),dot(_r2,_p4));
-if(aAnim.y>.5&&aAnim.y<1.5){float _sa=uSw[_sty()];
+if(aAnim.y>.5&&aAnim.y<1.5){vec2 _sp=_stp();float _sa=mix(uSw[_sty()],uSw[int(_sp.x)],_sp.y);
 if(_sa!=0.){float _sq0=_b0>=1&&_b0<=13?1.:0.,_sq1=_b1>=1&&_b1<=13?1.:0.;_sa*=sin(6.2832*fract(aAnim.x))*(_b1==_b0?_sq0:_w0*_sq0+(1.-_w0)*_sq1);
 float _sc=cos(_sa),_sn=sin(_sa);vec2 _sd=vec2(transformed.x,transformed.y-${pivot});transformed.xy=vec2(_sd.x*_sc-_sd.y*_sn,${pivot}+_sd.x*_sn+_sd.y*_sc);}}`);
 }
