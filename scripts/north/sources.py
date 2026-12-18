@@ -18,6 +18,7 @@ OUT = Path('tiles')  # Intermediate 16 km cells, outside the served asset tree.
 ORIGIN = json.loads((PUBLIC / 'chunks/manifest.json').read_text())['origin']
 LAT, LON, KX, KZ = (ORIGIN[k] for k in ('lat', 'lon', 'kx', 'kz'))
 FILES = json.loads((HERE / 'sources.json').read_text())
+HERITAGE = json.loads((HERE / 'heritage.json').read_text())
 MACRO = 16_000
 SCENES = ('S2B_51SYD_20260514_0_L2A', 'S2C_51SYD_20250921_0_L2A')
 

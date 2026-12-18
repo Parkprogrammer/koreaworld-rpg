@@ -115,7 +115,27 @@ export class Model {
       b[k+6]=color>>16; b[k+7]=color>>8; b[k+8]=color;
       b.writeUInt16LE(round(u*65535),k+9); b.writeUInt16LE(round(v*65535),k+11);
     }
-    return b;
+    if(!this.site.pack)return b;
+    // Hair, fingers, chains and overlapping stonework can collapse onto
+    // the same points at 2 cm precision. Keep the first opaque face only.
+    // Vertex offsets for the separately shaded bronze use this same stream.
+    const seen=new Set(), shine=this.shine;
+    let end=0;
+    for(let i=0;i<b.length;i+=39) {
+      if(i===shine*13)this.shine=end/13;
+      const a=b.readUIntLE(i,6), c=b.readUIntLE(i+13,6), d=b.readUIntLE(i+26,6);
+      if(a===c || c===d || d===a)continue;
+      const delta=k=>b.readInt16LE(i+k+13)-b.readInt16LE(i+k);
+      const side=k=>b.readInt16LE(i+k+26)-b.readInt16LE(i+k);
+      const u=delta(0),v=delta(2),w=delta(4),x=side(0),y=side(2),z=side(4);
+      if(u*y===v*x && w*x===u*z && v*z===w*y)continue;
+      const key=[a,c,d].sort((a,b)=>a-b).join('/');
+      if(seen.has(key))continue;
+      seen.add(key);
+      if(end!==i)b.copyWithin(end,i,i+39);
+      end+=39;
+    }
+    return b.subarray(0,end);
   }
 }
 function floor4(i) { return i>>2; }
@@ -130,6 +150,7 @@ export function packModels(sites, recipes) {
       recipes[site.key](m);
       const bytes=m.finish();
       entry[near?'near':'far']=[offset,bytes.length/13];
+      if(m.shine!=null)entry[near?'nearShine':'farShine']=m.shine;
       if(near)entry.colliders=m.obstacles;
       if(near && m.treads.length)entry.treads=m.treads;
       offset+=bytes.length;

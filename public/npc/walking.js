@@ -67,7 +67,7 @@ export function pedestrianFlow(canStep) {
     me.intentX = fx; me.intentZ = fz;
     const oncoming = a.marketWalk && visitor.headingX*fx + visitor.headingZ*fz < -.88;
     let meet = 0, queueAt = 0, queueSide = 1.65;
-    let turn = 0, brake = 1, offset = 0, facing = false, stopped = null;
+    let turn = 0, brake = 1, offset = 0, facing = false, stopped = null, tq = null;
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
       for (let q = heads[cell(x + i, z + j)]; q; q = q.next) {
         if (q === me || q.y != null && me.y != null && abs(q.y - me.y) > 1.5) continue;
@@ -91,7 +91,7 @@ export function pedestrianFlow(canStep) {
         const strength = min(1, (.95 - miss) * 1.5) / (.45 + t);
         if (strength > abs(turn)) {
           turn = side > .1 ? -strength : strength;
-          offset = abs(side);
+          offset = abs(side); tq = q;
           facing = q.headingX * fx + q.headingZ * fz < -.6;
           stopped = q.headingX === 0 && q.headingZ === 0 && !q.vx && !q.vz ? q : null;
         }
@@ -106,6 +106,13 @@ export function pedestrianFlow(canStep) {
     // 마주칠 지점 곁에 손님이 서 있다면 둘 사이의 좁은 틈을 피한다.
     if (meet && queueAt && abs(queueAt - meet*speed) < 1.25)
       turn = queueSide > 0 ? -abs(turn) : abs(turn);
+    // Keep the side first chosen to pass a moving walker. Re-deciding from
+    // the new positions each frame let both sidestep the same way and stall
+    // face to face for seconds (the sidewalk shuffle).
+    if (turn && tq && !stopped) {
+      if (me.avQ === tq) turn = abs(turn) * me.avS;
+      else { me.avQ = tq; me.avS = turn > 0 ? 1 : -1; }
+    } else if (!turn) me.avQ = null;
     let side = 0;
     if (!stopped || !me.headingX && !me.headingZ) me.passX = null;
     if (turn) {
@@ -416,7 +423,13 @@ export function rainWalk(paved, remembers = () => false, dry = false) {
         if (gap < .72) return min(speed,1.04);
       }
     }
-    if (across < .56 || across > 1.35 || abs(ahead) > 1.6) return speed;
+    // A friend who fell a few steps behind (stepping round an oncoming
+    // walker) hurries to catch up rather than giving up on the walk.
+    if (across > 1.35 || ahead > 3.4 || ahead < -1.6) return speed;
+    // Someone passing on the far side can squeeze the friend in toward the
+    // player. Keep matching steps and drift back out to shoulder room
+    // instead of letting the pair fall apart (game estimate).
+    if (across < .56) shoulder = (x*fz > z*fx ? 1 : -1) * .22;
     // During a sidestep the along-path component can be much smaller
     // than the actual stride. Braking by that fraction each frame stalls
     // high refresh displays before the two walkers have come alongside.

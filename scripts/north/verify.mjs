@@ -12,7 +12,7 @@ import { possible, regionTravel } from '../../src/region-travel.js';
 const { seaWalk, shore, front } = land;
 import { createKoreaStreamer } from '../../src/korea-stream.js';
 import { decodeChunk, decodeTerrainTile } from '../../src/chunk-decode.js';
-import { ChunkCollider } from '../../src/streamer.js';
+import { ChunkCollider, sampleTri } from '../../src/streamer.js';
 const read = path => readFileSync(new URL('../../public/' + path, import.meta.url));
 // Check every content-addressed shard, including the ones outside the demo cities.
 const inflate = name => inflateRawSync(read('north/'+name+'.bin'));
@@ -39,18 +39,39 @@ for (const layer of layers) {
 }
 assert.equal(all.size,0);
 console.log(active.size,'verified pages');
-for (const [key,regions] of [['models',false],['cities',true]]) {
+const streams = new Map(), platforms=new Map();
+for(const s of atlas.sites) {
+  const key=s.pack || (s.city?'cities':'models');
+  if(!streams.has(key))streams.set(key,[]);
+  streams.get(key).push(s.key);
+}
+assert.equal(new Set(atlas.sites.map(s=>s.key)).size,atlas.sites.length);
+for (const [key,wanted] of streams) {
   const models = inflate(key), start=4+models.readUInt32LE(0);
   const entries = JSON.parse(models.subarray(4,start));
-  const wanted = atlas.sites.filter(s=>!!s.city===regions).map(s=>s.key);
   assert.deepEqual(entries.map(e=>e.key),wanted);
   let bytes=0;
   for (const entry of entries) {
+    if(entry.treads)platforms.set(entry.key,entry.treads.map(i=>entry.colliders[i]));
     for (const [offset,count] of [entry.far,entry.near]) {
       assert.equal(offset,bytes);
       assert.ok(count>0 && count%3===0);
+      if(key!=='models' && key!=='cities') {
+        // Quantisation must not erase fine reliefs or leave a zero normal.
+        for(let i=start+offset,end=i+count*13;i<end;i+=39){
+          const u=models.readInt16LE(i),v=models.readInt16LE(i+2),w=models.readInt16LE(i+4);
+          const a=models.readInt16LE(i+13)-u,b=models.readInt16LE(i+15)-v,c=models.readInt16LE(i+17)-w;
+          const x=models.readInt16LE(i+26)-u,y=models.readInt16LE(i+28)-v,z=models.readInt16LE(i+30)-w;
+          if(a*y===b*x && c*x===a*z && b*z===c*y)assert.fail('Collapsed face '+entry.key);
+        }
+      }
       bytes+=count*13;
     }
+    if(entry.nearShine!=null)for(const level of ['near','far']){
+      const k=entry[level+'Shine'];
+      assert.ok(k>0 && k<entry[level][1] && !(k%3));
+    }
+    for(const t of entry.treads || [])assert.equal(entry.colliders[t].length,10);
     for(const [top,low,...xy] of entry.colliders) {
       assert.ok(Number.isFinite(top) && (low==null || low<top) && xy.length>=6 && xy.length%2===0 && xy.every(Number.isFinite));
     }
@@ -145,6 +166,7 @@ for (let z=shore[0][1]+1;z<shore.at(-1)[1];z+=3) {
 }
 for (const s of w.north.sites) {
   const p=w.north.view(s.name,s.x,s.z);
+  if (s.pack)assert.ok(p && s.estimated && s.en && s.city,s.name);
   if (p) assert.ok(p.every(Number.isFinite) && w.north.has(...p),s.name);
 }
 for (const [nx,nz] of [[-112,-161],[-111,-161],[-108,-161],[-112,-162],[-111,-162],
@@ -170,7 +192,8 @@ globalThis.createImageBitmap=async blob=>{
 };
 const local = await loadNorth({ toXZ:xy, scene, land,
   loadScenery:()=>import('../../public/app-ext/pyongyang.js'),
-  loadTransit:()=>import('../../public/app-ext/north-transit.js') });
+  loadTransit:()=>import('../../public/app-ext/north-transit.js'),
+  loadHeritage:()=>import('../../public/app-ext/heritage.js') });
 const collider={ addExtra: list => boxes.push(...list), removeExtra(list) {
   for (const b of list) { assert.ok(boxes.includes(b)); boxes.splice(boxes.indexOf(b),1); }
 } };
@@ -180,7 +203,11 @@ for (const id of ['namdae','station','square','walkway','wonsan','friendship','k
   const p=sites[id], city=p.city || '평양';
   await local.prime(p.x,p.z,collider);
   local.update(p,new Map(),collider);
-  assert.deepEqual(scene.children.filter(v=>v.visible).map(v=>v.name),[city]);
+  assert.deepEqual(scene.children.filter(v=>v.visible && !v.name.startsWith('KP ')).map(v=>v.name),[city]);
+  if(id==='namdae'){
+    assert(!requests.includes('north/hamhung.bin'));
+    assert(!requests.includes('north/mansu.bin'));
+  }
   const obj=scene.getObjectByName(p.name);
   assert.ok(obj?.geometry.boundingSphere.radius>1,p.name);
   assert.ok(Math.hypot(obj.position.x-p.x,obj.position.z-p.z)<.01);
@@ -234,7 +261,71 @@ assert.equal(requests.filter(p=>p==='north/station-art.webp').length,1);
 assert.equal(requests.filter(p=>p==='north/cities.bin').length,1);
 assert.equal(requests.filter(p=>p==='north/models.bin').length,1);
 assert.ok(boxes.length && boxes.every(p=>p.x0<p.x1 && p.z0<p.z1 && Number.isFinite(p.top)));
+const heritage=Object.values(sites).filter(s=>s.pack);
+assert.ok(heritage.length>=37);
+// Check every corner and the interior of broad walking surfaces against
+// the terrain triangles the player sees, including adjacent terrain tiles.
+const fields=new Map();
+let samples=0;
+async function groundAt(x,z) {
+  const tx=Math.floor(x/1000),tz=Math.floor(z/1000),id=tx+'_'+tz;
+  if(!fields.has(id))fields.set(id,decodeTerrainTile(await w.buildTerrain(tx,tz)));
+  const f=fields.get(id);
+  return sampleTri(f.heights,f.n,f.n,f.x0,f.z0,f.cell,x,z,f.cover);
+}
+// The third-person camera starts seven metres behind the player. A clear
+// spawn can still put a crest between the character and the camera.
+async function checkApproach(p,x,z,y,yaw,pitch) {
+  const range=7*Math.cos(pitch),dx=range*Math.sin(yaw),dz=range*Math.cos(yaw);
+  const focus=y+1.6;
+  const floorAt=async (x,z)=>Math.max(local.deck(x,z)??-Infinity,await groundAt(x,z));
+  const eye=Math.max(focus+7*Math.sin(pitch),await floorAt(x+dx,z+dz)+.8);
+  for(let i=1;i<16;i++){
+    const t=i/16;
+    assert.ok(await floorAt(x+t*dx,z+t*dz)<focus+(eye-focus)*t-.1,'Obscured approach '+p.key);
+  }
+}
+async function checkSurface(p) {
+  for(const [top,,x,z,a,b,,,u,v] of platforms.get(p.key)||[]){
+    const n=Math.ceil(Math.hypot(a-x,b-z)/4),m=Math.ceil(Math.hypot(u-x,v-z)/4);
+    assert.ok(n>0 && m>0,p.key);
+    for(let i=0;i<=n;i++)for(let j=0;j<=m;j++){
+      const [px,pz]=world(p,x+(a-x)*i/n+(u-x)*j/m,z+(b-z)*i/n+(v-z)*j/m);
+      const y=local.deck(px,pz),ground=await groundAt(px,pz);
+      if(!local.has(px,pz) || !(y>=p.y+top-.001 && ground<=y+.03))
+        assert.fail('Inaccessible platform '+[p.key,px,pz,ground,y,p.y+top]);
+      samples++;
+    }
+  }
+}
+for(const p of heritage) {
+  const [x,z,yaw,pitch]=local.view(p.name,p.x,p.z);
+  await local.prime(x,z,collider);
+  local.update({x,z},new Map(),collider);
+  const obj=scene.getObjectByName(p.name);
+  assert.ok(obj?.geometry.boundingSphere.radius>1,p.key);
+  assert.equal(obj.parent.name,'KP '+p.pack);
+  assert.ok(obj.parent.visible);
+  const field=decodeTerrainTile(await w.buildTerrain(Math.floor(x/1000),Math.floor(z/1000)));
+  const y=local.deck(x,z) ?? sampleTri(field.heights,field.n,field.n,field.x0,field.z0,field.cell,x,z,field.cover);
+  assert.ok(Number.isFinite(y));
+  const nearby=new ChunkCollider();
+  nearby.addExtra(boxes);
+  assert(!nearby.push({x,z},.35,y+.5),'blocked view '+[p.key,x,z,y]);
+  if(p.key==='mansu'){
+    assert.equal(obj.geometry.groups.length,2);
+    assert.ok(obj.material[1].isMeshStandardMaterial);
+    assert.equal(local.deck(...world(p,0,28)),p.y+.06);
+  }
+  if(p.key==='jangdok') assert.equal(local.deck(x,z),p.y);
+  await checkSurface(p);
+  await checkApproach(p,x,z,y,yaw,pitch);
+}
+console.log(heritage.length,'heritage entrances,',samples,'platform samples and',streams.size,'model files verified');
 local.update({x:0,z:0},new Map(),collider);
+assert.equal(boxes.length,0);
+assert.equal(local.deck(...world(sites.mansu,0,28)),undefined);
+assert.equal(scene.children.length,0);
 assert.ok(scene.children.every(group=>!group.visible));
 assert(!requests.includes('north/cars.bin'));
 const lines=JSON.parse(inflate('transit'));
