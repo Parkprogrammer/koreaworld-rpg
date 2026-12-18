@@ -193,11 +193,6 @@ function laneTable(e, list, deck) {
   for (let i = 0; i < n; i++) ref[i] /= m;
   // A deck or expressway table must sit on its own carriageway.
   if (deck && (n > 6 || ref.some(v => abs(v) > e.w*.5+1.5))) return null;
-  // A partial survey must not narrow an expressway: where the surveyed lanes
-  // leave more than a full lane width of the drawn carriageway unused, keep
-  // the estimate. Gyeongbu near Cheonan got 2 surveyed lanes between
-  // 3-lane estimated edges and traffic fell from 70 to 59 km/h at the neck.
-  if (deck && n*3.4 < (e.ow || e.sep ? e.w : e.w*.5)-3.4) return null;
   // Lane i keeps its place across the edge: in every bin it takes the
   // surveyed centre nearest to its mean offset. Counting from the left in
   // each bin renumbered the lanes wherever a turn pocket opened on the
