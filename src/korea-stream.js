@@ -38,6 +38,7 @@ export const krPublic = k => k && new Proxy(k, { get: (t, p) => p === 'buildChun
 
 const { min: Mn, max: Mx, floor: Mf, ceil: Mc, round: Mr, abs: Ma, hypot: Mh, PI, atan, exp, log, tan, cos, sin } = Math;
 const TD = new TextDecoder();
+const yieldT = () => new Promise(r => setTimeout(r, 0));
 const l2x = (lo, z) => (lo + 180) / 360 * (1 << z), l2y = (la, z) => { const r = la * PI / 180; return (1 - log(tan(r) + 1 / cos(r)) / PI) / 2 * (1 << z); };
 const t2lo = (x, z) => x / (1 << z) * 360 - 180, t2la = (y, z) => { const n = PI - 2 * PI * y / (1 << z); return 180 / PI * atan(.5 * (exp(n) - exp(-n))); };
 const rArea = r => { let s = 0; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) s += r[j] * r[i + 1] - r[i] * r[j + 1]; return s; };
@@ -874,6 +875,12 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulO
       Promise.all(lcs),
       Promise.all(sgs),
     ]);
+    // The rest is pure computation on these inputs. Tiles that waited on the same DEM requests resume in one microtask run, and each
+    //   takes 100 ms or more (Gyeongju arrival: a 0.6 s frame on a fast laptop). Start in a task of its own and hand the frame back about
+    //   every 8 ms at the phase and row breaks below; the result is the same, only spread over frames.
+    await yieldT();
+    let tS = performance.now();
+    const brk = async () => { if (performance.now() - tS > 8) { await yieldT(); tS = performance.now(); } };
     // 40 m WorldCover cells drawn on the 10 m terrain grid: a nearest lookup gave stair-step blocks. Each sample now takes a
     // tent-weighted vote (radius 1.25 cells) over the 4x4 nearby cells at a gently warped point, so class edges follow smooth, organic curves.
     const lcRaw = (gi, gj) => {
@@ -903,12 +910,13 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulO
     // there a 2 km sea cell within 4 km lets WorldCover water stand in for the sea instead of the h < 4 test.
     const noDem = new Uint8Array(n * n); let anyNoDem = false;
     const seaN = new Map(), seaNear = (wx, wz) => { const k = Mr(wx / 2000) * 4096 + Mr(wz / 2000); let v = seaN.get(k); if (v === undefined) { v = false; for (let b = -2; b <= 2 && !v; b++) for (let a = -2; a <= 2; a++) if (macroCoverAt(wx + a * 2000, wz + b * 2000) === 3) { v = true; break; } seaN.set(k, v); } return v; };
-    for (let j = 0; j < n; j++) for (let i = 0, wz = z0 + j * cell; i < n; i++) {
+    for (let j = 0; j < n; j++) { if ((j & 15) === 15) await brk(); for (let i = 0, wz = z0 + j * cell; i < n; i++) {
       const wx = x0 + i * cell, q = j * n + i, [la, lo] = toLL(wx, wz), dh = sampleH16(dMap, zm, la, lo), fw = dh === null ? fbW(wx, wz) : null, h = dh ?? fw[0], mc = macroCoverAt(wx, wz);
       // a cell fully inside a hill patch counts as DEM ground (the offline coast easing below must not pull it down to the shore)
       if (dh === null && fw[1] < 1) { noDem[q] = 1; anyNoDem = true; }
       if (h <= .12 && mc === 3) cover[q] = 3; else { heights[q] = Mx(0, h); /* no OSM map tiles (offline, blocked): WorldCover water near sea level stands in for the sea */ const l = lcAt(wx, wz); if (l === 13) { lcW[q] = 1; if (!mvts.length && seaFb && (h < 4 || dh === null && seaNear(wx, wz))) { cover[q] = 3; heights[q] = 0; continue; } } cover[q] = l < 13 ? (hasL[q] = 1, l) : mc === 3 ? 2 : mc; }
-    }
+    } }
+    await brk();
     // [BLDG-C] Building bumps (gpu-a shots-1215-k: Daegu Dongseongno ds1 63.3 m against 48 to 53 m around, 36 m within 60 m; Gwangju Chungjang-ro
     // cr2 65.9 m against 52 to 56 m, the road rising like a mound). The terrarium DEM here is SRTM, a radar surface model: dense city blocks read
     // as 75 to 100 m wide mounds 15 to 35 m high. A grey opening (minimum then maximum over a (2 BUMP_R + 1) sample square, 180 m, then a 60 m box
@@ -952,6 +960,7 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulO
         if (w > 0) bumpD[q] = w * (heights[q] - Mx(0, heights[q] - BUMP_MAX, o));
       }
     }
+    await brk();
     // Same offline case: overview heights left the land 50 m above that sea. Ease no-DEM land down to 2 m over 800 m from the fallback sea,
     // with the distance taken on the global 40 m WorldCover grid (margin 880 m), so neighbouring tiles agree at their seams.
     // Every offline coastal tile runs it, also one with no fallback sea of its own: easing only the tiles that had sea left 50 m cliffs
@@ -1103,6 +1112,7 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulO
     const sgApply = () => { if (sgOn) for (let q = 0; q < n * n; q++) { const v = sgq[q]; if (v && cover[q] !== 3) { if (v >= 20) cover[q] = v - 4; else if (v !== 8 && v !== 10) cover[q] = SG_COV[v]; else if (!cover[q]) { cover[q] = SG_COV[v]; sgG[q] = 1; } } } };
     if (!mvts.length) sgApply(); // no map tiles (offline, blocked): satellite ground still applies
     for (const m of mvts) {
+      await brk();
       for (const z of m.z) { const cv = ZK_COV[z.zk] || 0; if (z.zk === 11) { /* residential land use keeps WorldCover gardens, fields and woods */ scan(z, (q, wx, wz) => { if (cover[q] !== 3 && !hasL[q] && pip(wx, wz, z.pts)) cover[q] = cv; }); continue; } scan(z, (q, wx, wz) => { if (cover[q] !== 3 && pip(wx, wz, z.pts)) cover[q] = cv; }); }
       // Satellite ground classes win over the map's school, pitch, parking and plaza zones; built-up green only greens plain urban ground
       sgApply();
@@ -1149,6 +1159,7 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulO
         }
       }
     }
+    await brk();
     // Tidal flats (OSM wetland=tidalflat) lie seaward of the coastline, so they replace open sea water after the water pass.
     for (const m of mvts) for (const z of m.z) if (z.zk === 9) scan(z, (q, wx, wz) => { if (cover[q] === 3 && !inlandW[q] && pip(wx, wz, z.pts)) { cover[q] = 9; heights[q] = .35; } });
     // Building bump cut (see bumpD above), now on the final cover, scaled by the built share of the 7 x 7 cells around: a large OSM park, wood
@@ -1158,6 +1169,7 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulO
       for (let q = 0; q < n * n; q++) ex[q] = inlandW[q] || cover[q] === 3 || !BUMP_COV.has(cover[q]) ? 1 : 0;
       for (let k = 0; k < 2; k++) { const A = k ? t : ex, B = k ? ex : t; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { let v = 0, c = 0; for (let d = -3; d <= 3; d++) { const a = (k ? j : i) + d; if (a < 0 || a >= n) continue; v += A[k ? a * n + i : j * n + a]; c++; } B[j * n + i] = v / c; } }
       for (let q = 0; q < n * n; q++) if (bumpD[q] && !inlandW[q] && cover[q] !== 3) heights[q] -= bumpD[q] * (1 - ex[q]); }
+    await brk();
     // Retain low shoreline/dam embankment cells and ease SRTM hillside spikes bordering flat inland lakes
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
       const q = j * n + i;

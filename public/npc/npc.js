@@ -1994,13 +1994,22 @@ export function createNpcManager(
     // pavement on each side of the chain line (metres along +lat and -lat, .7 m steps to 12 m), null when the line is not on pavement.
     // open: paved urban ground with no building and no carriageway counts too (tower setbacks, station squares; cover 0, roofAt none)
     width: (x, z, nx, nz, open) => {
+      // alleys without pavements (open 2: chain classes 5 and up on the road surface): people use the whole lane between the
+      // walls, not a strip down the middle; up to 5 m each way, never into a marked traffic lane or under a roof
+      if (open === 2 && coll.kindAt?.(x, z) === 1 && !coll.inTrafficLane?.(x, z, heightAt(x, z))) {
+        const ok = (u, v) => { const k = coll.kindAt(u, v); return (k === 1 || k === 2) && !(rfA(u, v) > -1e9) && !coll.inTrafficLane?.(u, v, heightAt(u, v)); };
+        let a = 0, b = 0;
+        while (a < 5 && ok(x + nx * (a + .5), z + nz * (a + .5))) a += .5;
+        while (b < 5 && ok(x - nx * (b + .5), z - nz * (b + .5))) b += .5;
+        return [a, b];
+      }
       if (!coll.kindAt || coll.kindAt(x, z) !== 2) return null;
       let a = 0, b = 0;
       while (a < 12 && ambE.pave(x + nx * (a + .7), z + nz * (a + .7), open)) a += .7;
       while (b < 12 && ambE.pave(x - nx * (b + .7), z - nz * (b + .7), open)) b += .7;
       return [a, b];
     },
-    pave: (x, z, open) => { const k = coll.kindAt?.(x, z); return k === 2 || !!open && k === 0 && coverAt?.(x, z) === 0 && !(rfA(x, z) > -1e9); },
+    pave: (x, z, open) => { const k = coll.kindAt?.(x, z); return k === 2 || open === 2 ? (k === 1 || k === 2) && !(rfA(x, z) > -1e9) && !coll.inTrafficLane?.(x, z, heightAt(x, z)) : !!open && k === 0 && coverAt?.(x, z) === 0 && !(rfA(x, z) > -1e9); },
     ground: (x, z) => { const y = swA(x, z); return y > -1e8 ? y : heightAt(x, z); },
     walk: (mx, mz, dx, dz, x, z, y) => {
       if (!walkSignal(mx, mz, dx, dz)) return false;
