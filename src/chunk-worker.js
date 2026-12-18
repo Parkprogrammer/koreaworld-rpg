@@ -696,12 +696,6 @@ function buildChunkMesh({buffer:buf, lod, arch:skip, nbBufs, xw, hd, walls, cros
   };
   function profileFor(r, P) {
     const c = r.c;
-    // Keep the road on the same span as the adjacent rail and steelwork.
-    // Ordinary road bridges and all other chunks keep the terrain profile.
-    if (crossing && c === 1 && P.every(([x,z]) => {
-      const a=x-crossing.x,b=z-crossing.z;
-      return abs(a*crossing.c+b*crossing.s)<485 && abs(b*crossing.c-a*crossing.s+2.45)<.48;
-    })) return [P.map(()=>crossing.y),[[false,null],[false,null]],false];
     let tot = 0; const dist = [0], n = P.length, last = n - 1;
     for (let i = 1; i < n; i++) dist.push(tot += sl(P, i));
     const exp = r.x, tier = r.l;
@@ -739,7 +733,7 @@ function buildChunkMesh({buffer:buf, lod, arch:skip, nbBufs, xw, hd, walls, cros
       if (!isLow) SM?.g?.(ys,dist,g,maskHan && P);
       // 갈라지기 전 차로 폭이 겹친 곳은 같은 높이 표본을 차량과 충돌 면에 함께 쓴다.
       if (tot) smoothDeck(ys, dist, tot, isLow, PROFILE[17]?.[sk(P[0], 1) + '/' + sk(P[last], 1)]);
-      SM?.h?.(P,ys,r);
+      SM?.h?.(P,ys,r,crossing);
       return [ys, endC, isLow];
     }
   }
