@@ -73,12 +73,13 @@ export function menu() {
     + today()
     + `<div class="gd-row">${POWERS.map(p => `<button type="button" data-gp="${p[0]}" class="${a[p[0]] ? '' : 'off'}" title="${esc(p[2] + ', ' + (a[p[0]] ? p[3] : p[4]))}" aria-label="${esc(p[2])}">${p[1]}</button>`).join('')}</div>`
     + `<div class="gd-next">${nx ? `<span>다음 권능</span> <b>${nx[1]} ${esc(nx[2])}</b>, <span>${esc(nx[4])}</span>` : '<span>모든 권능이 깨어났습니다. 이제 이 세상을 조금 낫게 만들 차례입니다.</span>'}</div>`
-    + `<div class="gd-me"><button type="button" data-gme="r">🪞 <span>나의 성격 리포트</span></button>${g().s.m ? '<button type="button" data-gme="r">🧍 <span>나의 분신 있음</span></button>' : ''}<label><input type="checkbox" data-gq ${g().s.q !== 0 ? 'checked' : ''}> <span>장면 질문과 성격 문항 받기</span></label></div>`;
+    + `<div class="gd-me"><button type="button" data-gme="r">🪞 <span>나의 성격 리포트</span></button>${g().s.dl?.length ? `<button type="button" data-gdl>📔 <span>일기장</span> ${g().s.dl.length}</button>` : ''}${g().s.m ? '<button type="button" data-gme="r">🧍 <span>나의 분신 있음</span></button>' : ''}<label><input type="checkbox" data-gq ${g().s.q !== 0 ? 'checked' : ''}> <span>장면 질문과 성격 문항 받기</span></label></div>`;
   if (box.dataset.on) return;
   box.dataset.on = 1;
   box.addEventListener('change', e => { if (e.target.matches('[data-gq]')) { g().s.q = e.target.checked ? 1 : 0; g().sv?.(); } });
   box.addEventListener('click', e => {
     if (e.target.closest('[data-gmap]')) { const G = window.__game; G?.ui?.close?.(); G?.map && !G.map.bigOpen && G.map.toggleBig(G.st); return; }
+    if (e.target.closest('[data-gdl]')) { window.__game?.ui?.close?.(); import(new URL('god/night.js', D.baseURI).href).then(m => setTimeout(m.book, 350)).catch(() => {}); return; }
     if (e.target.closest('[data-gme]')) { import(new URL('god/me.js', D.baseURI).href).then(m => m.report()).catch(() => {}); return; }
     const b = e.target.closest('[data-gp]'); if (!b) return;
     const act = POWERS.find(p => p[0] === b.dataset.gp)[5], v = act.slice(2);

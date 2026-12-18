@@ -26,13 +26,16 @@ export const T = {
   e3: '오늘도 버거웠다. 내일은 조금 나을까.',
   e4: '별일 없는 하루. 그래도 나쁘지 않았다.',
   e5: '누군가에게 조금은 힘이 됐으면 좋겠다.',
+  e6: '내일은 마음도 좀 가벼웠으면.',
   share: '공유하기',
   next: '내일 도울 사람',
   bye: '잘 자요',
+  book: '📔 일기장',
+  none: '아직 쓴 일기가 없어요. 깃든 사람의 밤 10시가 지나면 한 장씩 쌓여요.',
 };
 
 /** 일기 줄 만들기 (순수 함수, tests/night.mjs).
- *  c: { uuid, dy, s(god 상태), sit0, sit, need(Set), log([[시각, 글]]), tom([시각, 일정 이름] 내일 첫 일정), name(u) } */
+ *  c: { uuid, dy, s(god 상태), sit0, sit, need(Set), mood(나의 생활 기분 점수), log([[시각, 글]]), tom([시각, 일정 이름] 내일 첫 일정), name(u) } */
 export function diary(c) {
   const s = c.s || {}, out = [];
   const wished = s.w?.[c.uuid] === c.dy, tr = s.t?.[c.uuid];
@@ -48,15 +51,17 @@ export function diary(c) {
     if (out.length >= 4) break;
     if (!t || seen.has(t) || /깃들|possess/i.test(t)) continue; seen.add(t); out.push(['log', t]);
   }
-  const was = c.need?.has(c.sit0), now = c.need?.has(c.sit);
-  const mind = was && !now ? 'eased' : now ? 'still' : '';
+  // 그날 기분(나의 생활 c.mood, 욕구로 정해지는 순간 기분)과 마음(psyche, 오래 가는 상태)은 엇갈릴 수 있다: 그대로 적는다
+  const was = c.need?.has(c.sit0), now = c.need?.has(c.sit), fine = c.mood >= 60;
+  const mind = was && !now ? 'eased' : now ? (fine ? 'still2' : 'still') : '';
   const helped = out.some(l => l[0] === 'open' || l[0] === 'note' || l[0] === 'intercom');
-  const end = wished ? (now ? 'e2' : 'e1') : now ? 'e3' : mind === 'eased' ? 'e1' : helped ? 'e5' : 'e4';
+  const end = wished ? (now ? 'e2' : 'e1') : now ? (helped ? 'e5' : fine ? 'e6' : 'e3') : mind === 'eased' ? 'e1' : helped ? 'e5' : 'e4';
   return { lines: out, mind, end, tom: c.tom || null };
 }
 
 // 생활 일기 글은 '😋 맛있는 한 끼'처럼 그림 글자가 앞에 붙는다: 글만 번역
 const lg = v => { const m = /^([^\s가-힣]+)\s(.+)$/u.exec(v); return m ? `${m[1]} ${L(m[2])}` : L(v); };
+const line = ([k, v]) => k === 'log' ? lg(v) : k === 'wish' ? L(T.wish).replace('{0}', L(v)) : L(T[k]).replace('{0}', L(v));
 let shownFor = '';
 /** vignette.js가 15초마다 부른다. n: 깃든 시민, sit0: 깃들 때 마음, tomorrow: 내일 첫 일정 글 */
 export async function check(n, sit0, tomorrow) {
@@ -67,12 +72,10 @@ export async function check(n, sit0, tomorrow) {
   const [V, PY, H, npc] = await Promise.all([import(U('god/visit.js')), import(U('npc/psyche.js')).then(m => m.load(D.baseURI)).catch(() => null), import(U('god/heart.js')), g.ensureNpc?.()]).catch(() => []);
   if (!V || g.npc?.life?.n !== n) { shownFor = ''; return; }
   let sit = ''; try { sit = PY?.state(n)?.t?.sit || ''; } catch {}
-  const d = diary({ uuid: n.uuid, dy, s, sit0, sit, need: H.NEED, log: g.life?.state?.log, tom: tomorrow, name: u => npc?.who?.(u)?.displayName });
+  const d = diary({ uuid: n.uuid, dy, s, sit0, sit, need: H.NEED, log: g.life?.state?.log, mood: g.life?.mood?.()?.score, tom: tomorrow, name: u => npc?.who?.(u)?.displayName });
   const nm = L(n.displayName);
-  const li = d.lines.map(([k, v]) => k === 'log' ? lg(v) : k === 'wish' ? L(T.wish).replace('{0}', L(v)) : L(T[k]).replace('{0}', L(v)));
-  // 그날 기분(나의 생활, 욕구로 정해지는 순간 기분)과 마음(psyche, 오래 가는 상태)은 다를 수 있다: 둘이 엇갈리면 그대로 적는다
-  const mood = g.life?.mood?.()?.score;
-  if (d.mind) li.push(L(T[d.mind === 'still' && mood >= 60 ? 'still2' : d.mind]));
+  const li = d.lines.map(line);
+  if (d.mind) li.push(L(T[d.mind]));
   let html = `<div class="k" translate="no">${esc(L(T.kick).replace('{0}', nm))}</div><div class="t" translate="no">${li.map(x => `<div>- ${esc(x)}</div>`).join('')}</div><p class="r" translate="no">${esc(L(T[d.end]))}</p>`;
   if (d.tom) html += `<div class="m" translate="no">${esc(L(T.tom).replace('{0}', `${d.tom[0]} ${L(d.tom[1])}`))}</div>`;
   const ch = [
@@ -84,6 +87,13 @@ export async function check(n, sit0, tomorrow) {
   if (el) { el.classList.add('nt'); if (!D.getElementById('god-nt-css')) { const st = D.createElement('style'); st.id = 'god-nt-css'; st.textContent = '#god-vg.nt .c{grid-template-columns:1fr 1fr auto}#god-vg.nt .c kbd{display:none}#god-vg.nt .t div{margin:1px 0}'; D.head.appendChild(st); } }
   // 정말 보였으면 오늘은 끝 (가려졌으면 다음 15초에 다시)
   await new Promise(r => setTimeout(r, 1500));
-  if (el?.isConnected && el.getClientRects().length && !D.querySelector('#koop-bd, #ui-menu.open, body.map-open')) { const nd = s.nd ||= {}; nd[n.uuid] = dy; for (const k of Object.keys(nd)) if (nd[k] !== dy) delete nd[k]; god().sv(); }
+  if (el?.isConnected && el.getClientRects().length && !D.querySelector('#koop-bd, #ui-menu.open, body.map-open')) { const nd = s.nd ||= {}; nd[n.uuid] = dy; const dl = s.dl ||= []; dl.push([dy, n.displayName, d.end, d.lines.slice(0, 2)]); if (dl.length > 20) dl.shift(); for (const k of Object.keys(nd)) if (nd[k] !== dy) delete nd[k]; god().sv(); }
   else { el?.remove(); shownFor = ''; }
+}
+
+/** 일기장 (권능 메뉴 단추): 지금까지 깃든 사람들의 밤 일기, 최근 6장 */
+export async function book() {
+  const s = god().s, dl = (s.dl || []).slice(-6).reverse(), V = await import(U('god/visit.js'));
+  const html = `<div class="k">${esc(L(T.book))} ${s.dl?.length || 0}</div>` + (dl.length ? dl.map(([dy, nm, end, ls]) => `<div class="t" translate="no"><b>${esc(dy.slice(5).replace('-', '/'))} ${esc(L(nm))}</b>${(ls || []).map(x => `<div>- ${esc(line(x))}</div>`).join('')}<div class="m">${esc(L(T[end] || ''))}</div></div>`).join('') : `<p class="t">${esc(L(T.none))}</p>`);
+  const el = await V.sideCard(html, [], () => {}, '닫기'); el?.classList.add('nt');
 }
