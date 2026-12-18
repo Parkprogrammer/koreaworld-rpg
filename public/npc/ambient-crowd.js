@@ -231,6 +231,9 @@ export function createAmbientSim(N, rand = Math.random) {
     const b = latBase(c), op = openSide(c); let r = 0, l = 0, n = 0;
     if (EE?.width) for (const f of [.25, .5, .75]) { at(c, c.l * f, 0); const w = EE.width(P.x, P.z, -P.tz, P.tx, op); if (w) { n++; r = max(r, w[0]); l = max(l, w[1]); } }
     c._wr = n ? max(b, min(10, r - .5)) : b; c._wl = n ? max(b, min(10, l - .5)) : b; c._pv = n > 0;
+    // the kerb side: trees, poles and the tactile strip take the metre or so next to the carriageway, so walkers keep 1.2 m off
+    // it (estimated furnishing zone); c._kz is that strip, used by people who step to the kerb on purpose (taxi hails)
+    if (n && c.c <= 4 && EE?.kerb) { at(c, c.l * .5, 0); const k = EE.kerb(P.x, P.z, -P.tz, P.tx), m = c.c <= 3 ? 1.2 : .8; if (k > 0) { const w = max(.15, min(c._wr, r - m)); c._kz = c._wr - w; c._wr = w; } else if (k < 0) { const w = max(.15, min(c._wl, l - m)); c._kz = c._wl - w; c._wl = w; } }
   }
   const latMax = (c, sgn) => c._wr === undefined ? latBase(c) : sgn < 0 ? c._wl : c._wr;
   const clampLat = (c, v) => max(-latMax(c, -1), min(latMax(c, 1), v));
@@ -443,7 +446,7 @@ export function createAmbientSim(N, rand = Math.random) {
       // late night by a main or side road: hail a taxi at the kerb, facing the traffic (E.hail by hour and district, estimated)
       if (E.hail > 0 && c.c <= 3 && rand() < E.hail) {
         st[i] = STOP; hl[i] = 1; hlT[i] = rand() * 3; tm[i] = 25 + rand() * 70; gait[i] = 0; stats.hails++;
-        { const k = kerb(c, E); latT[i] = k * latMax(c, k); }
+        { const k = kerb(c, E); latT[i] = k * (latMax(c, k) + (c._kz || 0)); }
       }
       else if (r < (busy ? AMB.stopRate : AMB.stopRate * .4) * 30 * (E.stopMul || 1)) {
         st[i] = STOP; tm[i] = (3 + rand() * 9) * (E.stopMul > 1 ? 1.6 : 1); gait[i] = rand() < .4 && !E.umb ? -1 : 0; // no phone pose under an umbrella

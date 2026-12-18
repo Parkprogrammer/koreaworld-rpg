@@ -216,4 +216,13 @@ assert.ok(AMB.rIn === 0 && AMB.rOut <= 260, 'no hole around the player, reach bo
   console.log(`[ambient] park: ${Y.length} footway paths (${spans.join(', ')}), ${(inPark / n * 100).toFixed(1)}% of walkers inside the park`);
   assert.ok(inPark > n * .03, 'people walk in the park');
 }
+// the kerb side keeps a furnishing strip (trees, poles, tactile paving): walkers stay 1.2 m off the carriageway, hailers go to it
+{
+  const Z = 12000, c = Object.assign(chain([-80, Z, 80, Z], 2), { zn: 'commercial' });
+  let q = 21; const r = () => ((q = (q * 1103515245 + 12345) >>> 0) / 4294967296), m = createAmbientSim(60, r);
+  const E9 = { ...E, nets: [{ chs: [c] }], px: 0, pz: Z, nOth: 0, car: null, density: () => .4, walk: () => false, width: () => [3, 3], kerb: () => 1, pave: () => true };
+  let worst = -9, n = 0; for (let f = 0; f < 1500; f++) { m.frame(dt, E9); if (f > 300) for (let i = 0; i < m.N; i++) if (m.ch[i] && m.st[i] === 1) { n++; worst = Math.max(worst, m.lat[i]); } }
+  console.log(`[ambient] kerb strip: ${n} walker-frames, nearest to the kerb ${(3 - worst).toFixed(2)} m from it`);
+  assert.ok(3 - worst >= 1.15, 'walkers keep out of the kerb strip');
+}
 console.log('[ambient] ok');

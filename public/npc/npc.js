@@ -443,6 +443,17 @@ export function createNpcManager(
               if (pw ? rfA(tx2, tz2) <= -1e8 && coverAt(tx2, tz2) !== 3 : y2 > -1e8 && swA(tx2 + nx * .22, tz2 + nz * .22) > -1e8 && swA(tx2 - nx * .22, tz2 - nz * .22) > -1e8 && rfA(tx2, tz2) <= -1e8 && coverAt(tx2, tz2) !== 3) { vx = tx2; vz = tz2; sy = y2; lw = w2; break; }
             }
             if (deck && sy > -1e8 && lowHeadroom(vx, vz)) sy = -1e9;
+            // the through zone, not the kerb: Seoul pavements keep trees, poles and tactile paving in the metre or so beside the
+            // carriageway (estimated 1.6 m on main roads, 1 m on side streets), so the line moves out when the pavement has room
+            if (!pw && !path && sy > -1e8 && coll.kindAt) {
+              const K = w.c <= 3 ? 1.6 : 1; let dk = 0;
+              while (dk < K && coll.kindAt(vx - nx * (dk + .3), vz - nz * (dk + .3)) === 2) dk += .3;
+              if (dk < K) {
+                let ro = 0; while (ro < 3 && coll.kindAt(vx + nx * (ro + .3), vz + nz * (ro + .3)) === 2) ro += .3;
+                const sh = max(0, min(K - dk, ro - 1.3));
+                if (sh > .05) { const y2 = swA(vx + nx * sh, vz + nz * sh); if (y2 > -1e8 && abs(y2 - sy) < .3) { vx += nx * sh; vz += nz * sh; sy = y2; } }
+              }
+            }
             if (sy <= -1e8) { if (reg && raw.length) gap = 1; else flush(); continue; }
             const last = raw.at(-1), ds = last ? d2(vx, vz, last[0], last[1]) : 0;
             if (last && (ds > (gap ? GAP_MAX : 9.5) || (ds > .4 && abs(sy - last[2]) / ds > .145) || (gap && !sideOk(last[0], last[1], vx, vz, ds, 1)))) flush();
@@ -1531,6 +1542,22 @@ export function createNpcManager(
     }
   }
 
+  // Out of the kerb strip: after stepping round someone or a fixture, a walker on a street pavement drifts back off the metre
+  // beside the carriageway (trees, poles, tactile paving; estimated) at up to .5 m/s, except on the last stretch to a crossing.
+  // The road side of a chain is probed once (c._ks: +1 on the left of the chain direction, -1 right, 0 none).
+  function kerbStrip(a, nV, dt) {
+    const c = a.ch, P = a.pts; if (!c || P !== c.p || c.c > 4 || !coll.kindAt || a.vi <= 0 || a.vi >= nV - 1) return;
+    if (c._ks === undefined) {
+      const m = (P.length >> 2) << 1, dx = P[m + 2] - P[m], dz = P[m + 3] - P[m + 1], L = hy(dx, dz) || 1, nx = -dz / L, nz = dx / L;
+      c._ks = 0; for (let r = 1.5; r <= 9 && !c._ks; r += 1.5) c._ks = coll.kindAt(P[m] + nx * r, P[m + 1] + nz * r) === 1 ? 1 : coll.kindAt(P[m] - nx * r, P[m + 1] - nz * r) === 1 ? -1 : 0;
+    }
+    if (!c._ks) return;
+    const i = a.vi * 2, dx = P[i] - P[i - 2], dz = P[i + 1] - P[i - 1], L = hy(dx, dz); if (L < .3) return;
+    const nx = -dz / L * c._ks, nz = dx / L * c._ks, m = c.c <= 3 ? 1.1 : .7;
+    if (coll.kindAt(a.x + nx * m, a.z + nz * m) === 2) return;
+    const st = .5 * dt; if (swOk(a.x - nx * st, a.z - nz * st, 1)) { a.x -= nx * st; a.z -= nz * st; }
+  }
+
   function cacheWayTarget(a,visitor) {
     const P = a.pts, nV = P.length >> 1, vi = cl(a.vi, 0, nV - 1);
     if (a._tv === vi) return;
@@ -1914,7 +1941,7 @@ export function createNpcManager(
   // footing for the park and yard footways (ambient-crowd yardChains): ground, not water, no roof, not a traffic lane (footway surfaces
   // are road kind 1 too, so the lane detail decides); trees only on
   // the flat (park groves under 55 m; hill and mountain trails above stay out)
-  const ambYd = { CS, ground: (x, z) => ambE.ground(x, z), foot: (x, z) => { const cv = coverAt?.(x, z), r = cv === 3 ? 'water' : rfA(x, z) > -1e9 ? 'roof' : (coll.inTrafficLane ? coll.inTrafficLane(x, z, heightAt(x, z)) : coll.kindAt?.(x, z) === 1) ? 'road' : cv === 1 && heightAt(x, z) >= 55 ? 'hill' : ''; if (r && ambYd.dbg) ambYd.dbg[r] = (ambYd.dbg[r] || 0) + 1; return !r; }, park: (x, z) => coverAt?.(x, z) === 2 };
+  const ambYd = { CS, ground: (x, z) => ambE.ground(x, z), foot: (x, z) => { const cv = coverAt?.(x, z), r = cv === 3 ? 'water' : rfA(x, z) > -1e9 ? 'roof' : (coll.inTrafficLane ? coll.inTrafficLane(x, z, heightAt(x, z)) : coll.kindAt?.(x, z) === 1) ? 'road' : cv === 1 && heightAt(x, z) >= 55 ? 'hill' : ''; if (r && ambYd.dbg) ambYd.dbg[r] = (ambYd.dbg[r] || 0) + 1; return !r; }, park: (x, z) => coverAt?.(x, z) === 2, kind: (x, z) => coll.kindAt?.(x, z) };
   const ambE = {
     nets: [], yd: ambYd, px: 0, pz: 0, oldShare: .17, netsChanged: false, hurry: 1, oth: ambOth, nOth: 0, avoid: null, car: null,
     ok: c => !!hRd(c.tx, c.tz),
@@ -2516,6 +2543,7 @@ export function createNpcManager(
           }
           a.x += lx * stp; a.z += lz * stp;
           mv = stp > 0;
+          if (mv && !rw && !g && !leavingKerb && !a.xg && !a._crossWalk && !a._np && !sideBySide && pair.actor !== a) kerbStrip(a, nV, dt);
         } else if (a._arc) {
           // The original waypoint still lies ahead of the detour.
           // 가로 시설물 뒤에 또 장애물이 있으면 다음 걸음부터 다시 검사한다.
