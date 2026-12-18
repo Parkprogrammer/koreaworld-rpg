@@ -13175,5 +13175,8 @@
   "대모산입구": "Daemosan",
   "태릉입구": "Taereung",
   "보라매공원": "Boramae Park",
-  "솔밭공원": "Solbat Park"
+  "솔밭공원": "Solbat Park",
+  "⏱️ {0}에서 근무 시작: {1}시간과 쉬는 시간 {2}분. 함께하는 세상이라 실제 시간으로 흘러요. 가게를 떠나면 일한 만큼 받고 끝나요": "⏱️ Shift started at {0}: {1} hours plus a {2} minute break. This is the shared world, so it runs in real time. Leave the shop and you are paid for the time worked",
+  "💵 근무 끝: {0} 입금 (시급 {1}, {2}분 일함, 고용보험료 {3} 뺌)": "💵 Shift done: {0} paid (hourly {1}, {2} minutes worked, less {3} employment insurance)",
+  "근무 중, {0}분 남음": "On shift, {0} min left"
 }

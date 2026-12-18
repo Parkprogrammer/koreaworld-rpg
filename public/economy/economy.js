@@ -203,12 +203,12 @@ export async function createEconomy({ G, toast = () => {}, toLL, gu: guAt, regio
     G.phone?.().then(p => p.setNav?.({ name: o.name, x: o.x, z: o.z, quiet: 1 })).catch(() => {});
     toast(`${o.icon} ${o.name} 알바 지원: 가게에 가면 근무가 시작됩니다 (시급 ${won(o.hourly)})`);
   }
-  const busyWord = j => { const g = guOf(j.x, j.z), p = HOURS[j.id] || HOURS.TRADE, h = (j.h0 + JR.span(j.hours) * (1 - Math.max(0, j.left) / 60)) % 24, v = p[Math.floor(h)] * dayF(kstNow().day, Math.max(0, g), j.id); return v < 0.25 ? '한산' : v < 0.6 ? '보통' : v < 0.9 ? '붐빔' : '아주 붐빔'; };
+  const busyWord = j => { const g = guOf(j.x, j.z), p = HOURS[j.id] || HOURS.TRADE, h = (j.h0 + JR.span(j.hours) * (1 - Math.max(0, j.left) / j.total)) % 24, v = p[Math.floor(h)] * dayF(kstNow().day, Math.max(0, g), j.id); return v < 0.25 ? '한산' : v < 0.6 ? '보통' : v < 0.9 ? '붐빔' : '아주 붐빔'; };
   // 13차: 근무 1분 동안 그 가게 손님 곡선만큼 손님이 오고, 가게 메뉴판에서 주문한다 (job-shift.js). 시급은 그대로
   const menuOf = j => { const J = shopRules(), k = J ? shopKind(j.name, j.cat) : ''; return (J && (mealBoard(J, k, j.name) || J.menu?.[k] || (j.id === 'FOOD' ? J.board?.food : null))) || []; }; // 종류를 모르는 음식점은 흔한 밥집 메뉴판 (추정)
   function startShift(j) {
     const g = Math.max(0, guOf(j.x, j.z)), p = HOURS[j.id] || HOURS.TRADE, day = kstNow().day;
-    j.cu = SH.planShift({ seed: j.name + ':' + day, h0: j.h0, hours: j.hours, breakMin: JR.breakMin(j.hours), busyAt: h => p[Math.floor(h) % 24] * dayF(day, g, j.id), menu: menuOf(j) });
+    j.cu = SH.planShift({ seed: j.name + ':' + day, h0: j.h0, hours: j.hours, breakMin: JR.breakMin(j.hours), secs: j.total, perHour: j.rt ? SH.LIVE_PER_HOUR : SH.PER_HOUR, busyAt: h => p[Math.floor(h) % 24] * dayF(day, g, j.id), menu: menuOf(j) });
     j.ci = 0; j.served = 0; j.sales = 0; j.close = null; j.open = -1;
   }
   function stepShift(j, el) {
@@ -220,21 +220,31 @@ export async function createEconomy({ G, toast = () => {}, toLL, gu: guAt, regio
       j.close = SH.orderCard(D, { head: `🧾 ${hm(c.h)} 손님 ${i + 1}/${j.cu.length}`, item: c.item || '계산해 주세요', price: c.price ? won(c.price) : '', verb: c.item ? '주문 받기' : '계산하기' }, () => { j.served++; j.sales += c.price; j.open = -1; j.close = null; });
     }
   }
+  // 14차: 멀티플레이(접속 중)는 시계가 현실 시각이라 근무도 실제 시간으로 흐른다. 4시간 근무는 실제 4시간 30분이고,
+  //   가게를 떠나면 그때까지 일한 분만큼 받고 끝난다 (1분 미만은 없던 일). 혼자 할 때는 이제까지처럼 1분에 한 근무.
+  const liveNow = () => G.online?.hour != null;
+  function endShift(el) {
+    const full = !job.rt || el >= job.total - .5, ph = full ? job.hours : SH.paidHours(el, job.hours, JR.breakMin(job.hours)), mins = Math.floor(ph * 60 + 1e-6);
+    job.close?.();
+    if (!full && mins < 1) { toast('가게를 떠나서 근무가 취소됐어요'); job = null; return; }
+    const gross = full ? job.hourly * job.hours : Math.floor(job.hourly * mins / 60 / 10) * 10, ins = JR.insurance(gross, lifeNow()?.n?.age), pay = gross - ins; G.quests?.addWon?.(pay);
+    const cn = full ? job.cu?.length || 0 : job.ci || 0, gr = SH.grade(job.served || 0, cn); (sv.work.rep ||= {})[job.name] = { d: kstNow().day, g: gr }; { const ks = Object.keys(sv.work.rep); if (ks.length > 40) delete sv.work.rep[ks[0]]; }
+    sv.work.n++; sv.work.won += pay; save(); markWorked(); { const l = lifeNow(); if (l?.done && freeJob(l.n)) l.ptDay = l.done; }
+    if (!job.rt) { const done = ((clk() - job.h0 + 24) % 24) * 60; (typeof G.npc === 'function' ? G.npc() : G.npc)?.advClock?.(Math.max(0, Math.round(JR.span(job.hours) * 60 - done))); }
+    if (cn) { const sv2 = job.served || 0, sl = won(job.sales || 0); toast(gr === 'good' ? `🧾 손님 ${cn}명 가운데 ${sv2}명을 맞았어요 (판 금액 ${sl}). 사장님이 다음에도 와 달래요` : gr === 'bad' ? `🧾 손님 ${cn}명 가운데 ${sv2}명을 맞았어요 (판 금액 ${sl}). 놓친 손님이 많아 한동안 이 가게 공고는 안 보여요` : `🧾 손님 ${cn}명 가운데 ${sv2}명을 맞았어요 (판 금액 ${sl}). 사장님이 수고했대요`); }
+    if (full) toast(ins ? `💵 근무 끝: ${won(pay)} 입금 (시급 ${won(job.hourly)} x ${job.hours}시간, 고용보험료 ${won(ins)} 뺌)` : `💵 근무 끝: ${won(pay)} 입금 (시급 ${won(job.hourly)} x ${job.hours}시간)`);
+    else toast(`💵 근무 끝: ${won(pay)} 입금 (시급 ${won(job.hourly)}, ${mins}분 일함, 고용보험료 ${won(ins)} 뺌)`);
+    job = null;
+  }
   function tickJob(dt) {
     if (!job) return;
     const P = G.st.pos, d = Math.hypot(job.x - P.x, job.z - P.z);
-    if (!job.t0) { if (d < 25) { const me = lifeNow()?.n; if (workedToday() || !shopOpen(job) || jobBar(job, me) || (!freeJob(me) && dutyEnd(me, clk(), job.hours))) { toast('지금은 근무를 시작할 수 없어요 (오늘 이미 일했거나, 가게가 닫았거나, 본업 시간이거나, 나이 제한에 걸려요)'); job = null; return; } job.t0 = Date.now(); job.h0 = clk(); startShift(job); toast(`⏱️ ${job.name}에서 근무 시작: ${job.hours}시간과 쉬는 시간 ${R(JR.breakMin(job.hours))}분 (1분 동안 가게 근처에 있어 주세요)`); } return; }
-    if (d > 60) { toast('가게를 떠나서 근무가 취소됐어요'); job.close?.(); job = null; return; }
-    stepShift(job, (Date.now() - job.t0) / 1e3);
-    job.left = 60 - (Date.now() - job.t0) / 1e3; // 벽시계로 1분 (느린 화면에서 타이머가 띄엄띄엄 돌아도 늘어지지 않게)
-    if (job.left <= 0) {
-      const gross = job.hourly * job.hours, ins = JR.insurance(gross, lifeNow()?.n?.age), pay = gross - ins; G.quests?.addWon?.(pay);
-      job.close?.(); const cn = job.cu?.length || 0, gr = SH.grade(job.served || 0, cn); (sv.work.rep ||= {})[job.name] = { d: kstNow().day, g: gr }; { const ks = Object.keys(sv.work.rep); if (ks.length > 40) delete sv.work.rep[ks[0]]; }
-      sv.work.n++; sv.work.won += pay; save(); markWorked(); { const l = lifeNow(); if (l?.done && freeJob(l.n)) l.ptDay = l.done; }
-      const done = ((clk() - job.h0 + 24) % 24) * 60; (typeof G.npc === 'function' ? G.npc() : G.npc)?.advClock?.(Math.max(0, Math.round(JR.span(job.hours) * 60 - done)));
-      if (cn) { const sv2 = job.served || 0, sl = won(job.sales || 0); toast(gr === 'good' ? `🧾 손님 ${cn}명 가운데 ${sv2}명을 맞았어요 (판 금액 ${sl}). 사장님이 다음에도 와 달래요` : gr === 'bad' ? `🧾 손님 ${cn}명 가운데 ${sv2}명을 맞았어요 (판 금액 ${sl}). 놓친 손님이 많아 한동안 이 가게 공고는 안 보여요` : `🧾 손님 ${cn}명 가운데 ${sv2}명을 맞았어요 (판 금액 ${sl}). 사장님이 수고했대요`); }
-      toast(ins ? `💵 근무 끝: ${won(pay)} 입금 (시급 ${won(job.hourly)} x ${job.hours}시간, 고용보험료 ${won(ins)} 뺌)` : `💵 근무 끝: ${won(pay)} 입금 (시급 ${won(job.hourly)} x ${job.hours}시간)`); job = null;
-    }
+    if (!job.t0) { if (d < 25) { const me = lifeNow()?.n; if (workedToday() || !shopOpen(job) || jobBar(job, me) || (!freeJob(me) && dutyEnd(me, clk(), job.hours))) { toast('지금은 근무를 시작할 수 없어요 (오늘 이미 일했거나, 가게가 닫았거나, 본업 시간이거나, 나이 제한에 걸려요)'); job = null; return; } job.t0 = Date.now(); job.h0 = clk(); job.rt = liveNow(); job.total = job.rt ? JR.span(job.hours) * 3600 : 60; startShift(job); toast(job.rt ? `⏱️ ${job.name}에서 근무 시작: ${job.hours}시간과 쉬는 시간 ${R(JR.breakMin(job.hours))}분. 함께하는 세상이라 실제 시간으로 흘러요. 가게를 떠나면 일한 만큼 받고 끝나요` : `⏱️ ${job.name}에서 근무 시작: ${job.hours}시간과 쉬는 시간 ${R(JR.breakMin(job.hours))}분 (1분 동안 가게 근처에 있어 주세요)`); } return; }
+    const el = (Date.now() - job.t0) / 1e3; // 벽시계로 (느린 화면에서 타이머가 띄엄띄엄 돌아도 늘어지지 않게)
+    if (d > 60) { if (job.rt) return endShift(el); toast('가게를 떠나서 근무가 취소됐어요'); job.close?.(); job = null; return; }
+    stepShift(job, el);
+    job.left = job.total - el;
+    if (job.left <= 0) endShift(el);
   }
 
   // 구, 도 경계를 넘을 때의 소득, 월세 통계는 알림 줄에 올리지 않는다 (누른 일의 답과 도착 알림을 막았음, 4차 비평).
@@ -326,7 +336,7 @@ export async function createEconomy({ G, toast = () => {}, toLL, gu: guAt, regio
   }
   function viewJob(u) {
     const card = u.card || ((h, b) => `<div class=card><h4>${h}</h4>${b}</div>`);
-    const head = job ? card(`⏱️ ${esc(job.name)}`, job.t0 ? `<small>근무 중, ${Math.max(0, R(job.left))}초 남음</small><br><small>${hm(job.h0 + JR.span(job.hours) * (1 - Math.max(0, job.left) / 60))} <span>가게 손님</span>: <span>${busyWord(job)}</span></small>` : `<small>가게로 가면 근무가 시작돼요 (${R(Math.hypot(job.x - G.st.pos.x, job.z - G.st.pos.z))}m)</small>`) : '';
+    const head = job ? card(`⏱️ ${esc(job.name)}`, job.t0 ? (job.rt ? `<small>근무 중, ${Math.max(0, Math.ceil(job.left / 60))}분 남음</small>` : `<small>근무 중, ${Math.max(0, R(job.left))}초 남음</small>`) + `<br><small>${hm(job.h0 + JR.span(job.hours) * (1 - Math.max(0, job.left) / job.total))} <span>가게 손님</span>: <span>${busyWord(job)}</span></small>` : `<small>가게로 가면 근무가 시작돼요 (${R(Math.hypot(job.x - G.st.pos.x, job.z - G.st.pos.z))}m)</small>`) : '';
     const o = offers(), pol = now().policy;
     const row = u.row || ((e, t, s, r) => `<div>${e} ${t} ${s} ${r}</div>`);
     return head + (o.map(x => row(x.again ? '⭐' : x.icon, x.name, `시급 ${won(x.hourly)}, ${x.hours}시간 ${man(x.hourly * x.hours)}`, job ? R(x.d) + 'm' : '지원', () => { if (!job) { takeJob(x); u.refresh(); } })).join('') || card('구인 공고', '<small>지금 이 근처에는 공고가 없어요. 번화가로 가 보세요.</small>'))

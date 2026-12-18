@@ -59,6 +59,23 @@ console.log('[PASS] part time labour rules: no work under 15, no night work unde
   const ev = code => ({ code, preventDefault() {}, stopImmediatePropagation() {} });
   ls[0](ev('Digit2')); assert.equal(n, 0); ls[0](ev('Digit1')); assert.equal(n, 1); assert.equal(ls.length, 0, 'key handler removed after serving');
   made.btn.onclick(); assert.equal(n, 1, 'served once');
-  assert.match(eco, /stepShift\(job, \(Date\.now\(\) - job\.t0\) \/ 1e3\)/); assert.match(eco, /rc === 'no' \|\|/);
+  assert.match(eco, /stepShift\(job, el\)/); assert.match(eco, /rc === 'no' \|\|/);
   console.log(`[PASS] shift work: ${lunch.length} customers on an 11:00 noodle shop shift, ${dawn.length} at 06:30, real menu rows, one at a time, none during the break; the shop remembers good and bad shifts`);
+}
+
+// 14차: 멀티플레이(시계가 현실 시각)에서는 근무도 실제 시간으로. 떠나면 일한 분만큼 받는다
+{
+  const S = await import('../public/economy/job-shift.js');
+  assert.equal(S.paidHours(30 * 60, 4, 30), .5); assert.equal(S.paidHours(2 * 3600, 4, 30), 2);
+  assert.equal(S.paidHours(2.25 * 3600, 4, 30), 2, 'the break is not paid'); assert.equal(S.paidHours(3 * 3600, 4, 30), 2.5);
+  assert.equal(S.paidHours(9 * 3600, 4, 30), 4, 'never more than the agreed hours');
+  const live = S.planShift({ seed: 'x:1', h0: 11, hours: 4, breakMin: 30, secs: 4.5 * 3600, perHour: S.LIVE_PER_HOUR, busyAt: () => .8, menu: [['칼국수', 10000]] });
+  assert.ok(live.length >= 30 && live.length <= 4 * S.LIVE_PER_HOUR, 'real time shift customers ' + live.length);
+  for (let i = 1; i < live.length; i++) assert.ok(live[i].t - live[i - 1].t >= S.WAIT_S);
+  assert.ok(live.every(c => c.t < 2 * 3600 || c.t >= 2.5 * 3600 - 1e-6), 'none during the real 30 minute break');
+  assert.ok(Math.abs(live[5].h - (11 + live[5].t / 3600)) < 1e-6, 'the card shows the real time of day');
+  assert.match(eco, /job\.rt = liveNow\(\); job\.total = job\.rt \? JR\.span\(job\.hours\) \* 3600 : 60/);
+  assert.match(eco, /if \(d > 60\) \{ if \(job\.rt\) return endShift\(el\);/);
+  assert.match(eco, /if \(!job\.rt\) \{ const done = /, 'no clock jump in multiplayer');
+  console.log(`[PASS] multiplayer shift in real time: ${live.length} customers over 4.5 real hours at a busy shop, paid by the minute on leaving, break unpaid`);
 }

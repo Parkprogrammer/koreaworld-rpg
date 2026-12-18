@@ -5,15 +5,17 @@
 //   잘 맞으면 그 가게 공고가 다시 뜨고, 절반도 못 받으면 한동안 뜨지 않는다 (놀이 규칙, 추정).
 //   근무 한가운데 쉬는 시간(job-rules.js breakMin)에는 손님을 받지 않는다. 한 시간에 맞는 손님 수(0 ~ 3명)는 놀이 간격에 맞춘 단순화.
 const h32 = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
+// 멀티플레이는 근무가 실제 시간으로 흐른다 (economy.js): 그때는 한 시간에 LIVE_PER_HOUR 명까지 (가장 붐빌 때 5분에 한 명, 추정)
+export const LIVE_PER_HOUR = 12;
 export const WAIT_S = 8, PER_HOUR = 3, MIN_N = 2, GOOD = .8, BAD = .5, BAD_DAYS = 7, GOOD_DAYS = 30;
 /** 근무 계획: [{ t: 근무 시작 뒤 초(0 ~ secs), h: 그때 시각, item, price }]. busyAt(h) 는 그 시각의 붐빔(0 ~ 1 남짓), menu 는 [[이름, 값], ...] */
-export function planShift({ seed = '', h0, hours, breakMin = 0, secs = 60, busyAt, menu }) {
+export function planShift({ seed = '', h0, hours, breakMin = 0, secs = 60, busyAt, menu, perHour = PER_HOUR }) {
   const span = hours + breakMin / 60, b0 = hours / 2, b1 = b0 + breakMin / 60, out = [];
   const items = (menu || []).filter(m => m && m[1] > 0);
   const slots = [];
   for (let k = 0; k < hours; k++) { const a = k < b0 ? k : k + breakMin / 60; slots.push([a, a + 1]); } // 쉬는 시간을 건너뛴 일하는 한 시간들
   slots.forEach(([a, b], k) => {
-    const n = Math.max(0, Math.min(PER_HOUR, Math.round(busyAt((h0 + a + .5) % 24) * PER_HOUR)));
+    const n = Math.max(0, Math.min(perHour, Math.round(busyAt((h0 + a + .5) % 24) * perHour)));
     for (let j = 0; j < n; j++) out.push({ at: a + (j + .15 + .7 * (h32(seed + k + ':' + j) % 100) / 100) / n * (b - a) });
   });
   // 한산한 시간에도 한두 명은 온다
@@ -61,3 +63,5 @@ export function orderCard(D, { head, item, price, verb, ms = WAIT_S * 1e3 }, onS
   el.querySelector('button').onclick = serve;
   return close;
 }
+/** 실제 시간 근무에서 el 초 일하고 나올 때 임금을 받는 시간(시): 가운데 쉬는 시간은 빼고, 약속한 시간까지만 */
+export const paidHours = (elS, hours, breakMin = 0) => { const t = elS / 3600, b0 = hours / 2, b1 = b0 + breakMin / 60; return Math.max(0, Math.min(hours, Math.min(t, b0) + Math.max(0, t - b1))); };
