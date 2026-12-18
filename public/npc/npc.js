@@ -331,6 +331,10 @@ export function createNpcManager(
     if (total > demand) for (let i = 0; i < ws.length; i++) ws[i] *= demand / total;
     return [ws, demand];
   };
+  const chatXY = (g, ks = 1) => {
+    const an = g.yaw + (ks < 0 ? -1 : 1) * 1.05, x = g.x + sin(an) * 1.05, z = g.z + cos(an) * 1.05;
+    return swOk(x, z, 2) ? [x, z] : kidXY(g, ks);
+  };
   const kidXY = (g, ks = 1) => {
     const x = g.x - sin(g.yaw) * .8 + cos(g.yaw) * .52 * ks, z = g.z - cos(g.yaw) * .8 - sin(g.yaw) * .52 * ks;
     return swOk(x, z, 2) ? [x, z] : [g.x - sin(g.yaw) * .95, g.z - cos(g.yaw) * .95];
@@ -2230,6 +2234,10 @@ export function createNpcManager(
       const rw = !ride?.m && ride?.ag === a, g = !cr && (a.cmp || isKid(a.npc) && a.npc.guardianUuid) ? liveAct.get(a.cmp || a.npc.guardianUuid) : null, nV = a.pts.length >> 1;
       let tx, tz;
       if (rw) { tx = px - 1.3; tz = pz - 1.3; }
+      // 일행이 1초 넘게 서 있으면(가게 앞, 약속 장소) 뒤를 따르던 동료는 비스듬히 앞으로 나와 1.05 m 거리에서 마주 본다(F-formation, Kendon 1990).
+      // 아이는 보호자 곁에 그대로 둔다. 건널목 대기 줄에서는 나란히 선다
+      const grp = g && !g.ab && a.cmp && g.wt > 1 && g.wt < 99 && !g.sit && !g.xg && !g._crossWalk && !a.sit;
+      if (rw) {} else if (grp) [tx, tz] = chatXY(g, a.ks);
       else if (g && !g.ab) [tx, tz] = kidXY(g, a.ks);
       else { cacheWayTarget(a, stillPlayer); tx = a._tx; tz = a._tz; }
       const rem = d2(tx, tz, a.x, a.z);
@@ -2463,6 +2471,10 @@ export function createNpcManager(
         // 이야기할 때는 서로 1.1~1.3 m까지 다가선다 (아는 사이 대화 거리, Hall 1966 개인 거리; 정확한 한국 값은 추정)
         const d = hy(a.w.x - a.x, a.w.z - a.z), ux = (a.w.x - a.x) / d, uz = (a.w.z - a.z) / d, stp = min(d - 1.2, a.spd * .8 * dt);
         if (stp > 0 && swOk(a.x + ux * stp, a.z + uz * stp, 1)) { a.x += ux * stp; a.z += uz * stp; mv = true; lx = ux; lz = uz; lk = 7; a.talkT = max(a.talkT, 1.2); }
+      }
+      else if (grp && !nc && !hl && !tk) {
+        if (rem > .3) { const stp = min(rem - .25, max(.5, a.spd * .7) * dt); lx = (tx - a.x) / rem; lz = (tz - a.z) / rem; a.x += lx * stp; a.z += lz * stp; mv = true; lk = 6; }
+        else { lx = g.x - a.x; lz = g.z - a.z; lk = 4; }
       }
       else if (a.st?.trail && a.wt > 0) mv = pl.stepBench(a,dt,nc || hl || tk,turnStride);
       else if (a.st && a.wt > 0 && !nc && !hl && !tk) {
