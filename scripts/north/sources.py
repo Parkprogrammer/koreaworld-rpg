@@ -10,7 +10,7 @@ import numpy as np
 import osmium
 import pyarrow.dataset as ds
 import shapely as geom
-from shapely.affinity import affine_transform
+from shapely.affinity import affine_transform, rotate
 
 HERE = Path(__file__).resolve().parent
 PUBLIC = HERE.parents[1] / 'public'
@@ -168,12 +168,23 @@ def extract():
 
 def landmarks(db):
     for key, osm_id, ko, en, height, elevation, angle, *region in json.loads((HERE / 'landmarks.json').read_text()):
-        row = db.execute("SELECT lat,lon,shape FROM features WHERE id=? AND kind IN ('building','ground')", (osm_id,)).fetchone()
+        # Koup is mapped only at the track. Estimate the hall in the bright strip
+        # parallel to it on three 10 m Sentinel-2 observations, offset NE.
+        estimate = key == 'goeup'
+        kinds = ('point', 'point') if estimate else ('building', 'ground')
+        row = db.execute("SELECT lat,lon,shape FROM features WHERE id=? AND kind IN (?,?)",
+                         (osm_id, *kinds)).fetchone()
         if not row:
             raise ValueError(f'Missing footprint {osm_id}')
         lat, lon, raw = row
-        shape = project(geom.from_wkb(raw))
+        if estimate:
+            lat, lon = lat + 26 / KZ, lon + 26 / KX
+            x, z = (lon - LON) * KX, (LAT - lat) * KZ
+            shape = rotate(geom.box(x - 31, z - 5, x + 31, z + 5), angle)
+        else:
+            shape = project(geom.from_wkb(raw))
         yield dict(key=key, id=osm_id, name=ko, en=en, lat=round(lat, 7), lon=round(lon, 7),
+                   **({'footprintEstimated': True} if estimate else {}),
                    h=height, y=elevation, angle=angle, **({'city': region[0]} if region else {})), shape
 
 

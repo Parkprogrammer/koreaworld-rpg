@@ -636,9 +636,10 @@ export function createCarjack(g) {
       const v = headPoint.project(camera);
       if (v.z < 1 && abs(v.x) < 1.1 && abs(v.y) < 1.1) {
         bubble.textContent = n.say; bubble.style.display = 'block';
-        if (n.width == null) n.width = (bubble.offsetWidth || 0) * .5 + 6;
-        bubble.style.left = 'clamp(' + n.width + 'px,' + ((v.x + 1) * 50) + '%,calc(100% - ' + n.width + 'px))';
-        bubble.style.top = 'max(40px,' + ((1 - v.y) * 50) + '%)';
+        // 번역 후 말풍선 너비가 변한다. 현재 너비로 화면 가장자리와 하단 조작부를 피한다.
+        bubble.style.left = '0';
+        bubble.style.transform = 'translate(clamp(6px, calc(' + ((v.x + 1) * 50) + 'vw - 50%), calc(100vw - 100% - 6px)), -100%)';
+        bubble.style.top = 'clamp(min(150px, 40vh), ' + ((1 - v.y) * 50) + '%, max(48vh, 100vh - 208px))';
       } else bubble.style.display = 'none';
     } else bubble.style.display = 'none';
   }

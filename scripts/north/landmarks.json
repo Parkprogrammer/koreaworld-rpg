@@ -27,5 +27,7 @@
   ["namdae", "w140485611", "개성 남대문", "Namdaemun, Kaesong", 14.8, 38.5, -11.9, "개성시"],
   ["friendship", "w1119773889", "조중친선다리", "Sino-Korean Friendship Bridge", 17, 8.1, 42.28, "신의주시"],
   ["walkway", "w301136627", "원산 해상산책로", "Wonsan sea walk", 7, 3.2, 0, "원산시"],
-  ["wonsan", "w300974549", "원산 부두", "Wonsan pier", 4, 3.2, -52.43, "원산시"]
+  ["wonsan", "w300974549", "원산 부두", "Wonsan pier", 4, 3.2, -52.43, "원산시"],
+  ["kwaksan", "w1571869392", "곽산역", "Kwaksan Station", 11.6, 10.5, 1.7, "곽산군"],
+  ["goeup", "n2299365656", "고읍역", "Koup Station", 9.4, 7.55, 47.4, "정주시"]
 ]
