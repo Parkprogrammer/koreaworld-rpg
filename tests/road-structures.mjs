@@ -39,6 +39,10 @@ for (let k = 0, n = dv.getUint32(4, true), o = 8; k < n; k++) {
   }
 }
 for (const [i, nm] of Object.entries(pending)) items[i].nm = nm;
+// A lower-level wall of the station ramp cannot also rise 2.5 m above the square.
+assert.ok(!items.some(({ t, P, w }) => t === 10 && w > 1.5 &&
+  P.some(([x,z]) => x === -88.7 && z === -609) && P.some(([x,z]) => x === -87 && z === -533)),
+'duplicate upper wall at Haechi Madang');
 const cnt = t => items.filter(i => i.t == t).length;
 assert.ok(cnt(0) >= 150, `footbridge decks ${cnt(0)}`);
 assert.ok(cnt(1) >= cnt(0), `stairs ${cnt(1)}`);

@@ -6,6 +6,7 @@
 //   주의: 상판 고도(waterY+14 / 잠수교 waterY+5.5)와 램프 경사는 시각용 추정치(estimated)이며 실측 종단도가 아님.
 import fs from 'node:fs';
 import { bends, offsetAt } from '../src/han-geo.js';
+import { hangangSupports } from './lib/hangang-rail.mjs';
 import { spans } from '../public/props-ext/han-tracks.js';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -300,6 +301,18 @@ for (const [name, la1, lo1, la2, lo2, width, style] of HAN_BRIDGES) {
   if (name === '한강대교') Object.assign(decks[0], {
     sA:-5, yA:17.1, sa:225, gA:.08, sb:820, sB:1071, yB:16, gB:4.2/57
   });
+  // Dongjak south continues above Olympic-daero. OSM 931397910 (layer 1)
+  // and 931397909 (layer 2) cross 202520121, 65370628 and 1509433296.
+  // Follow the existing line 4 approach anchors with the same estimated
+  // road-to-track offset as the span. Keep both rail paths unchanged.
+  if (name === '동작대교') Object.assign(decks[0],{
+    yA:22.9, gA:(decks[0].D-22.9)/(decks[0].sa-decks[0].sA), viaductA:true
+  });
+  // Banpo south continues onto two explicit viaducts over Olympic-daero.
+  // Apply grade-banpo.mjs first. Preserve the northern and Jamsu profiles.
+  if (name === '반포대교') Object.assign(decks[0],{
+    sA:129, yA:24.3, gA:(decks[0].D-24.3)/(decks[0].sa-129), viaductA:true
+  });
   // Dongho: both abutments continue above the expressways. Approximate
   // the through lanes of A2239B144018..21 and A2238C850003/4/40/41
   // by a level truss and short tie-ins, retaining the two rail anchors.
@@ -354,7 +367,8 @@ const packed = out.map(b => [STYLE.indexOf(b.style), b.w, b.x1, b.z1, +b.ux.toFi
 // 출처: src/han-bridges-src.js 스파인,양단 좌표(순서 동일), public/chunks 10m DEM 타일(국토지리정보원 DEM 가공, 공공누리 1유형), 청크 건물(OSM/Overture ODbL)
 // 상판 고도와 램프 경사는 실측 종단도가 아닌 시각용 추정치(estimated). 진단 리포트: audit/han-bridges.json
 // packed: [style(0 beam,1 arch,2 cable,3 truss,4 double), w, x1, z1, ux, uz, sw0, sw1, (D, sA, yA, sa, sb, sB, yB) × decks]
-const body = JSON.stringify({ spine: HAN_RIVER_SPINE, bridges: HAN_BRIDGES, packed, rail: spans(packed, bends, offsetAt) }) + '\n';
+const rail = spans(packed, bends, offsetAt);
+const body = JSON.stringify({ spine: HAN_RIVER_SPINE, bridges: HAN_BRIDGES, packed, rail, hangang: hangangSupports(packed,rail) }) + '\n';
 fs.writeFileSync(path.join(ROOT, 'public/data/han-river.json'), body);
 fs.mkdirSync(path.join(ROOT, 'audit'), { recursive: true });
 fs.writeFileSync(path.join(ROOT, 'audit/han-bridges.json'), JSON.stringify({

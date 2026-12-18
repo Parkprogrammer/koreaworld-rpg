@@ -374,10 +374,28 @@
       "id": "63-building",
       "name": "63빌딩",
       "gu": "영등포구",
-      "lat": 37.5194,
-      "lon": 126.9403,
+      "lat": 37.519811,
+      "lon": 126.940283,
       "h": 249,
-      "exclusionRadius": 48
+      "exclusionRadius": 48,
+      "exclusionOutline": [
+        [
+          -31.694,
+          3.769
+        ],
+        [
+          10.979,
+          -29.97
+        ],
+        [
+          31.694,
+          -3.769
+        ],
+        [
+          -10.979,
+          29.97
+        ]
+      ]
     },
     {
       "id": "ifc-parc1",
@@ -3294,71 +3312,135 @@
       "lat": 37.478695,
       "lon": 127.011852,
       "h": 46,
-      "exclusionRadius": 94,
+      "exclusionRadius": 270,
       "exclusionOutline": [
         [
-          -50.64,
-          -71.19
+          -79,
+          -68
         ],
         [
-          -19.64,
-          -88.52
+          38,
+          -105
         ],
         [
-          15.35,
-          -94.53
+          62,
+          -39
         ],
         [
-          35.57,
-          -61.38
+          125,
+          -61
         ],
         [
-          40.7,
-          -22.88
+          135,
+          -95
         ],
         [
-          31.11,
-          -11.01
+          111,
+          -163
         ],
         [
-          39.11,
-          11.62
+          148,
+          -176
         ],
         [
-          47.12,
-          34.25
+          169,
+          -116
         ],
         [
-          61.26,
-          29.24
+          214,
+          -131
         ],
         [
-          66.26,
-          43.39
+          219,
+          -115
         ],
         [
-          -41.21,
-          81.4
+          241,
+          -122
         ],
         [
-          -54.55,
-          43.69
+          254,
+          -87
         ],
         [
-          -45.12,
-          40.36
+          232,
+          -79
         ],
         [
-          -64.13,
-          -13.38
+          241,
+          -54
         ],
         [
-          -43.39,
-          -20.72
+          224,
+          -48
         ],
         [
-          -47.39,
-          -32.03
+          232,
+          -25
+        ],
+        [
+          212,
+          -18
+        ],
+        [
+          216,
+          -6
+        ],
+        [
+          182,
+          6
+        ],
+        [
+          176,
+          -11
+        ],
+        [
+          136,
+          -15
+        ],
+        [
+          128,
+          4
+        ],
+        [
+          82,
+          20
+        ],
+        [
+          71,
+          -3
+        ],
+        [
+          36,
+          9
+        ],
+        [
+          45,
+          35
+        ],
+        [
+          61,
+          29
+        ],
+        [
+          66,
+          43
+        ],
+        [
+          -41,
+          81
+        ],
+        [
+          -55,
+          44
+        ],
+        [
+          -45,
+          40
+        ],
+        [
+          -62,
+          -8
         ]
       ]
     },
@@ -4563,7 +4645,7 @@
       "gu": "중구",
       "lat": 37.56505,
       "lon": 126.97965,
-      "h": 14.3,
+      "h": 17.66,
       "exclusionRadius": 75,
       "exclusionPoly": [
         [
@@ -26377,7 +26459,7 @@
       "gu": "중구",
       "lat": 37.5670418,
       "lon": 126.9760362,
-      "h": 19.1,
+      "h": 22.9,
       "exclusionRadius": 39,
       "exclusionPoly": [
         [
@@ -26476,7 +26558,7 @@
       "gu": "중구",
       "lat": 37.5653777,
       "lon": 126.9727072,
-      "h": 25,
+      "h": 19.71,
       "exclusionRadius": 23,
       "exclusionPoly": [
         [
@@ -26515,7 +26597,7 @@
       "gu": "중구",
       "lat": 37.5591572,
       "lon": 126.9674763,
-      "h": 28.4,
+      "h": 22.88,
       "exclusionRadius": 20,
       "exclusionPoly": [
         [
@@ -31405,10 +31487,10 @@
       "id": "jecheon-cheongpung-hanbyeongnu",
       "name": "제천 청풍 한벽루",
       "gu": "제천",
-      "lat": 37.004938,
-      "lon": 128.171711,
+      "lat": 37.0049283,
+      "lon": 128.1715693,
       "h": 8.4,
-      "exclusionRadius": 11,
+      "exclusionRadius": 14,
       "kr": 1,
       "est": 1
     },
@@ -31515,8 +31597,8 @@
       "id": "namwon-gwanghallu",
       "name": "남원 광한루",
       "gu": "남원",
-      "lat": 35.403955,
-      "lon": 127.379771,
+      "lat": 35.4039449,
+      "lon": 127.3797228,
       "h": 12,
       "exclusionRadius": 16,
       "kr": 1,
@@ -42864,10 +42946,13 @@
     "ak-hongdae": 19.78,
     "timestream": 31.7,
     "egg-yellow": 41.8,
+    "kt-gwanghwamun-west": 37.05,
     "government-seoul": 40.2,
+    "lotte-world-mall": 14.218,
+    "lotte-world-mall-west": 18.451,
     "lotte-tower": 18.02,
     "namsan-tower": 260.3,
-    "63-building": 14.99,
+    "63-building": 13.14,
     "ifc-parc1": 13.53,
     "parc1": 20.25,
     "gwanghwamun": 36.6,
@@ -42908,7 +42993,7 @@
     "gyeonghuigung": 53.84,
     "changgyeonggung": 37.01,
     "jongmyo": 38.04,
-    "seoullo-7017": 42.68,
+    "seoullo-7017": 42.441,
     "fki-tower": 13.12,
     "gfc-tower": 46.49,
     "posco-center": 33.37,
@@ -42936,19 +43021,20 @@
     "sangsangmadang": 24.89,
     "national-folk-museum": 48.2,
     "kyobo-tower": 19.6,
+    "seoul-dragon-city": 17,
     "yongsan-station": 15.21,
     "lotte-hotel-jamsil": 16.5,
     "sarang-church": 32.37,
     "shinsegae-main": 47.11,
     "kyobo-gwanghwamun": 38.64,
-    "bank-of-korea": 46.81,
+    "bank-of-korea": 46.63,
     "jongno-tower": 40.67,
     "seodaemun-prison": 60.54,
     "samsung-seocho": 20.6,
     "kbs-yeouido": 12.53,
     "lg-twin-towers": 16.18,
     "noryangjin-fish-market": 17.6,
-    "sema-seosomun": 44.81,
+    "sema-seosomun": 44.49,
     "seoul-arts-center": 76.88,
     "doota-mall": 28.15,
     "national-palace-museum": 38,
@@ -42962,7 +43048,7 @@
     "gwanghwamun-square": 38,
     "seoul-plaza": 41.36,
     "cheonggye-plaza": 39.7,
-    "myeongdong-street": 48.68,
+    "myeongdong-street": 48.56029,
     "gangnam-street": 27.4,
     "yeouido-park-street": 18.23,
     "insadong-street": 37.4,
@@ -43124,8 +43210,8 @@
     "hanyang-wall-38": 34.9,
     "hanyang-wall-39": 45.7,
     "church-anglican": 43.6,
-    "church-jeongdong": 39.77,
-    "church-yakhyeon": 44.43,
+    "church-jeongdong": 39.21,
+    "church-yakhyeon": 43.83,
     "church-kr-jeondong": 50.52,
     "haeundae-street": 7.92,
     "seomyeon-street": 14.82,
@@ -43208,7 +43294,7 @@
     "iksan-wanggungri-pagoda": 29.1,
     "imsil-jingusa-lantern": 210.88,
     "jangheung-borimsa-south-pagoda": 107.23,
-    "jecheon-cheongpung-hanbyeongnu": 205.09,
+    "jecheon-cheongpung-hanbyeongnu": 205.82,
     "jeju-bultapsa-pagoda": 66.62,
     "jeongseon-najeon-station": 353.99,
     "jeungpyeong-namhari-pagoda": 145.57,
@@ -43218,7 +43304,7 @@
     "muju-hanpungnu": 196.14,
     "mungyeong-gaeun-station": 146.99,
     "naju-dongjeom-flagpole": 15.02,
-    "namwon-gwanghallu": 101.06,
+    "namwon-gwanghallu": 101.08,
     "nonsan-gwanchoksa-stone-lantern": 49.49,
     "okcheon-yongamsa-twin-pagodas": 354.84,
     "pohang-bogyeongsa-pagoda": 105.63,
@@ -44200,7 +44286,49 @@
     "ancient-geoje-okpo-victory": 31.77,
     "wangsimni-station": 21.8,
     "cheongnyangni-station": 21.47,
-    "yeongdeungpo-station": 17.12
+    "yeongdeungpo-station": 17.12,
+    "hapjeong-mecenat-homes": 20.34,
+    "hapjeong-seah-tower": 21.4767,
+    "yongsan-summit-residence": 18.29,
+    "hapjeong-mapohangang": 19.3,
+    "hapjeong-mapohangang-2": 21.964,
+    "yeongdeungpo-times-square": 15.1,
+    "samseong-parnas": 28,
+    "dundun-dongdaemun": 29.42,
+    "goodmorning-city": 27.46,
+    "samseong-artium": 26.76,
+    "samseong-plaza": 22.93216,
+    "coex-north": 25.10009,
+    "gangnam-gt-tower": 22.897,
+    "coex-north-plaza": 25.62518,
+    "urban-hive": 24.36,
+    "ipark-tower": 20.356,
+    "samseong-hyundai": 30.4,
+    "samseong-ipark": 43.65,
+    "yeongdong-works": 17.9,
+    "samseong-gbc": 2,
+    "myeongdong-theater": 44.85485,
+    "myeongdong-station-cinema": 52.31132,
+    "myeongdong-arcades": 48.29999923706055,
+    "samseong-superior": 28.91778,
+    "seoul-post-tower": 48.6,
+    "aloft-myeongdong": 46.518,
+    "hoehyeon-entrances": 46.6,
+    "myeongdong-noon-square": 48.49511,
+    "myeongdong-screen": 45.36857,
+    "bok-head-office": 46.68000030517578,
+    "hanjin-main": 46.21444,
+    "ibis-myeongdong": 46.7272,
+    "namdaemun-skybridge": 45.6506,
+    "lotte-young-plaza": 45.3894,
+    "avenuel-main": 46.5,
+    "centerpoint-myeongdong": 46.10625,
+    "seoul-city-tower": 44.099,
+    "mallidong-plaza": 31.98,
+    "yunseul-manridong": 27.5042,
+    "grand-central": 44.103,
+    "mojeongyo": 39.9,
+    "korean-history-museum": 37.2524
   },
   "jumpSpots": [
     [

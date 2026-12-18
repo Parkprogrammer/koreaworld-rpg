@@ -45,3 +45,23 @@ export function parkingClearZones(roadLists, crossingsBuf) {
     hit: (x, z, fx, fz, hl, hd) => { const a = grid.get(Math.floor(x / 50) + ',' + Math.floor(z / 50)); return !!a && a.some(p => hitOne(x, z, fx, fz, hl, hd, p)); },
   };
 }
+
+// A revised crossing can cover an old simulated parking space. Keep the
+// stable ordering, headings and models in ALPK, including empty tiles.
+// Match the 4.7 x 1.9 m envelope used by bake-alley-parking.mjs.
+export function clearParkedTile(bytes, tx, tz, clear) {
+  const count = bytes.readUInt32LE(4);
+  if (bytes.toString('ascii', 0, 4) !== 'ALPK' || bytes.length !== 8 + count * 6)
+    throw new Error('Invalid ALPK tile');
+  let kept = 0;
+  const out = Buffer.from(bytes);
+  for (let offset = 8; offset < bytes.length; offset += 6) {
+    const x = tx * 2000 + bytes.readUInt16LE(offset) * .05;
+    const z = tz * 2000 + bytes.readUInt16LE(offset + 2) * .05;
+    const yaw = bytes[offset + 4] * Math.PI / 128;
+    if (clear.hit(x, z, Math.sin(yaw), Math.cos(yaw), 2.35, .95)) continue;
+    bytes.copy(out, 8 + kept++ * 6, offset, offset + 6);
+  }
+  out.writeUInt32LE(kept, 4);
+  return out.subarray(0, 8 + kept * 6);
+}

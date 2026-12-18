@@ -41,6 +41,11 @@ for (const s of J('public/data/subway-stations.json').stations) {
   add(s.name, EN_FIX[s.name] || en(s.name), s.lat, s.lon, s.lines.length >= 2 ? 2 : 1);
 }
 
+// 서울시 교차로 원자료의 예술의전당 앞 교차로를 목적지로 사용한다.
+for (const [name, district, lat, lon] of J('public/data/seoul-intersections-raw.json').rows) {
+  if (name === '예술의전당' && district === '서초구') add(name, 'Seoul Arts Center', lat, lon, 1);
+}
+
 const file = path.join(ROOT, 'public/data/guide-sign-dests.json');
 fs.writeFileSync(file, JSON.stringify(out) + '\n');
 console.log(`[guide-sign-dests] ${out.length} destinations -> ${path.relative(ROOT, file)}`);

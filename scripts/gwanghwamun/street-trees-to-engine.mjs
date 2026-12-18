@@ -18,6 +18,7 @@ const meta = JSON.parse(fs.readFileSync(META, 'utf8'));
 let changed = 0;
 for (const f of fs.readdirSync(DIR).filter(f => f.endsWith(ALL ? '.glb' : '-street.glb'))) {
   const id = f.replace(/\.glb$/, ''); if (only.length && !only.includes(id)) continue;
+  if (id === 'myeongdong-street') continue; // treePts are already fitted from the stall layout.
   const doc = await io.read(path.join(DIR, f)), trees = [];
   for (const node of doc.getRoot().listNodes()) {
     const mesh = node.getMesh(); if (!mesh) continue;

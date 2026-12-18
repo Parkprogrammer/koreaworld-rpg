@@ -53,9 +53,49 @@ body.mb-touch #city-quiz .qz-o{gap:3px!important}body.mb-touch #city-quiz .qz-o 
 body.mb-touch #god-wish{font-size:10.5px!important;padding:4px 9px!important;max-width:48vw!important}
 /* 낮은 가로 화면의 소원은 오른쪽 장면 카드 앞에서 줄바꿈한다. */
 body.mb-land #god-wish.min{max-width:min(300px,36vw)!important}
+/* 소원을 읽는 동안 생각은 장소 카드에 남겨 두고, 질문은 남은 응답 시간과 함께 보류한다. */
+body.mb-touch:has(#god-wish:not(.min)) :is(#npc-life,#god-q){visibility:hidden!important}
+/* 가로 화면에서는 왼쪽 생활 버튼과 소원, 오른쪽 조작부 사이를 쓴다. */
+body.mb-touch.mb-land:has(#npc-life-btn,#god-wish) #god-q{
+  left:calc(min(300px,36vw) + 16px + var(--mb-l,0px))!important;
+  width:min(272px,calc(100vw - min(300px,36vw) - 172px - var(--mb-l,0px) - var(--mb-r,0px)))!important;
+  box-sizing:border-box;overflow:auto!important;touch-action:pan-y;overscroll-behavior:contain;
+  max-height:calc(100dvh - 180px - var(--mb-t,0px) - var(--mb-b,0px))!important
+}
+/* 질문은 역의 결제, 가게의 상호작용과 장소 설명을 읽는 동안 시간을 쓰지 않는다. */
+body.mb-touch:has(.ci-prompt[style*="block"],#hud.xp) #god-q{visibility:hidden!important}
+/* 상황 버튼은 오른쪽에서 220px, 버튼 폭은 46px. 그 왼쪽에 8px 여백을 둔다. */
+body.mb-touch.mb-land:has(#mb-ctx > *) #god-q{
+  --q-room:calc(100vw - 274px - var(--mb-l,0px) - var(--mb-r,0px));
+  --q-start:clamp(140px,var(--q-room) - 206px,min(316px,36vw + 16px));
+  left:calc(var(--mb-l,0px) + var(--q-start))!important;
+  width:min(272px,calc(var(--q-room) - var(--q-start)))!important
+}
+@media(max-width:779px){
+  /* 소원 알약보다 아래, 조이스틱과 상황 버튼 사이다. */
+  body.mb-touch.mb-land:has(#mb-ctx > *) #god-q{
+    top:calc(100dvh - 216px - var(--mb-b,0px))!important;
+    max-height:204px!important;padding-inline:5px!important;box-sizing:border-box;overflow:auto!important
+  }
+  body.mb-land #god-q .c{gap:2px}
+}
+body.mb-land #god-q .sd-grip{pointer-events:auto;touch-action:none}
+body.mb-land #god-q .sd-grip::after{content:"";position:absolute;inset:-3px -18px -10px}
 body.mb-touch #hud.xp #near{white-space:normal;overflow-wrap:anywhere}
 /* 낮은 가로 화면에서는 알림을 양쪽 조작부 사이, 탑승 버튼 아래의 첫 안내 자리로 보낸다. */
 @media(min-width:740px) and (max-height:420px){
+  /* Leave the joystick and the context column free even for long citizen names. */
+  body.mb-land #npc-prompt {
+    left:calc(50% - 68px + (var(--mb-l,0px) - var(--mb-r,0px)) / 2);
+    box-sizing:border-box;max-width:calc(100vw - 424px - var(--mb-l,0px) - var(--mb-r,0px));
+    white-space:normal;overflow-wrap:anywhere;line-height:1.25;padding:6px 10px
+  }
+  /* The wish already scrolls. Reserve two lines above the transit action. */
+  body.mb-land:has(#npc-prompt[style*="block"]) #god-wish:not(.min){
+    box-sizing:border-box;max-height:calc(100dvh - 238px - var(--mb-t,0px) - var(--mb-b,0px))
+  }
+  /* Override the expanded citizen HUD top inset in npc.css. Bottom stays fixed. */
+  body.mb-land:has(#npc-life-btn):has(#hud.xp #hud-me) #toast,
   body.mb-land:has(#npc-life-btn):has(#hud.xp) #toast,
   body.mb-land:has(#npc-life-btn):not(:has(#hud.xp)) :is(#toast,.nw-here){
     top:auto!important;bottom:calc(4px + var(--mb-b,0px))!important;left:calc(144px + var(--mb-l,0px))!important;
@@ -92,7 +132,7 @@ function down(target, x, y, id) {
   const el = target?.closest?.(SEL); if (!el || !el.dataset.sd || /^(INPUT|SELECT|TEXTAREA)$/.test(target.tagName)) return;
   // 폰에서 선택지나 소원이 아래로 넘치면 본문은 스크롤하고 손잡이로만 옮긴다.
   if (id[0] === 't' && ((el.id === 'god-vg' && D.body.classList.contains('mb-port')) ||
-      (el.id === 'god-wish' && D.body.classList.contains('mb-land'))) &&
+      ((el.id === 'god-wish' || el.id === 'god-q') && D.body.classList.contains('mb-land'))) &&
       !target.closest('.sd-grip') && el.scrollHeight > el.clientHeight) return;
   const r = el.getBoundingClientRect(); drag = { el, g: CARDS[el.id], id, sx: x, sy: y, ox: r.left, oy: r.top, moved: false };
 }

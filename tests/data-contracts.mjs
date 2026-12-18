@@ -55,7 +55,8 @@ const buildConsumers = {
   'speed-limits.json': ['public/carjack/street-traffic.js'],
   'bus-lane-roads.json': ['public/traffic-ext/autopilot.js'],
   // 첫 시작 랜덤 시민 빙의 스폰 표 (index.html 부팅 스크립트가 받음, scripts/build-spawn-pool.mjs)
-  'npc/spawn-pool.json': ['index.html'],
+  'npc/spawn-pool.json': ['index.html', 'public/npc/national-citizens.js'],
+  'npc/citizen-areas.json': ['public/npc/national-citizens.js'],
   // 시작 화면 '누구에게 깃들까' 카드 (public/npc/who-pick.js, scripts/build-who-pick.mjs)
   'npc/who-pick.json': ['public/npc/who-pick.js'],
   'junction-gantries.json': ['public/structs/tunnels.js'],
@@ -77,7 +78,7 @@ const buildConsumers = {
   'god/wishes.json': ['public/god/wish.js'],
   // 폰 피드: 시뮬레이션 세계의 창 (번들 밖 public/phone/feed.js)
   'phone-feed.json': ['public/phone/feed.js'],
-  'npc/ko-personas-tables.json': ['public/npc/npc-sim.js'],
+  'npc/ko-personas-tables.json': ['public/npc/national-citizens.js', 'public/npc/npc-sim.js'],
   'npc/korea-capacity.json': ['public/npc/npc-sim.js'],
   // 서울 밖 대도시 맥박: news.js가 korea.json pulses 목록으로 'data/news/pulse-' + id 를 읽는다
   'news/pulse-busan.json': ['scripts/bake-korea-pulses.mjs'],
@@ -92,6 +93,8 @@ const buildConsumers = {
   'economy/national.json': ['public/economy/economy.js', 'public/npc/npc-sim.js'],
   // 서울시 교차로 원자료 -> intersections.json(신호등 교차로명판)
   'seoul-intersections-raw.json': ['scripts/build-intersections.mjs'],
+  // 폰 AI 신의 시선 앱 및 외부 에이전트용 저장소/한국 통계 컨텍스트
+  'repo-context.json': ['public/phone/ai.js'],
 };
 for (const [file, paths] of Object.entries(buildConsumers)) for (const path of paths) assert.ok(read(path).toString().includes(`${file}'`), `${path} must read data/${file}`);
 const consumers = {
@@ -106,6 +109,7 @@ const consumers = {
   'cheonggyecheon.json': ['src/seoul-boot.js'],
   'citizens/curves.json': ['public/npc/npc.js'],
   'tunnel-roads.json': ['src/lazy-entry.js'],
+  'road-links.json': ['src/lazy-entry.js'],
   'community.json': ['src/worker-init-data.js'],
   'fleet-meta.json': ['src/fleet/models.js'],
   'apt-dong-numbers.json': ['public/props-ext/sign-extras.js'],
@@ -278,7 +282,10 @@ assert.ok(rows(json('hanriver-parks.json'), p => text(p.id) && text(p.name) && t
 const seoulStreams = json('seoul-streams.json');
 assert.ok(rows(seoulStreams, s => text(s.id) && text(s.name) && tuple(s.c, 2) && [s.s, s.l].every(points => Array.isArray(points) && points.length > 0 && points.every(point => tuple(point, 3)))));
 const seoulMarkets = json('seoul-markets.json');
-assert.ok(rows(seoulMarkets, m => text(m.id) && text(m.name) && tuple(m.c, 2) && [m.a, m.m, m.s].every(points => Array.isArray(points) && points.length > 0 && points.every(point => tuple(point, 3)))));
+assert.ok(rows(seoulMarkets, m => text(m.id) && text(m.name) && tuple(m.c, 2) &&
+  (m.id === 'myeongdong-central'
+    ? rows(m.v, p => tuple(p, 3)) && [m.a, m.m, m.s].every(points => Array.isArray(points) && points.length === 0)
+    : [m.a, m.m, m.s].every(points => Array.isArray(points) && points.length > 0 && points.every(point => tuple(point, 3))))));
 const seoulCommunity = json('seoul-community-props.json');
 const communityKeys = ['f', 'w', 'p', 'd', 'b', 't', 'g', 's', 'a', 'r', 'h', 'u', 'l', 'o', 'e', 'n', 'k', 'C', 'v', 'q', 'x', 'i', 'm', 'j', 'y', 'z', 'B', 'D', 'F', 'S', 'K', 'H', 'R', 'P', 'G', 'W', 'U', 'L', 'T', 'M', 'O', 'E', 'A', 'Z', 'V', 'X', 'I', 'Q', 'N', 'Y', 'J', 'S5', 'E6', 'F6', 'S6', 'W6', 'D6', 'B6', 'T6', 'P6', 'L7', 'H7', 'C7', 'G7', 'M7', 'N7', 'P7', 'D7', 'W8', 'T8', 'C8', 'G8', 'S8', 'M8', 'L8', 'R8', 'M9', 'H9', 'T9', 'G9', 'B9', 'C0', 'Q0', 'B0', 'V0', 'D0', 'T0', 'P1', 'N1', 'H1', 'R1', 'B2', 'S2', 'M2', 'C2', 'K3', 'B3', 'W3', 'R3', 'S3', 'W4', 'G4', 'T4', 'C4', 'B4', 'P4'];
 assert.ok(rows(seoulCommunity, s => text(s.id) && text(s.name) && tuple(s.c, 2) &&
@@ -398,6 +405,8 @@ const binaries = files('public/data/arch-inst', /\.bin$/);
 const binaryNames = binaries.map(path => path.split('/').at(-1));
 assert.deepEqual(binaryNames.sort(), Object.keys(archive.chunks).map(name => name.slice(2)).sort());
 let sample, recordCount = 0, byteCount = 0, assignmentOffset = 0;
+const seoul = JSON.parse(read('public/chunks/manifest.json'));
+let tileBytes = 0, tileRoads = 0, signCount = 0, signFiles = 0;
 for (const [name, ref] of Object.entries(archive.chunks).sort(([, a], [, b]) => a.offset - b.offset || a.count - b.count)) {
   const [tx, tz] = name.slice(2, -4).split('_').map(Number);
   const chunk = read('public/chunks/' + name);
@@ -406,6 +415,19 @@ for (const [name, ref] of Object.entries(archive.chunks).sort(([, a], [, b]) => 
   assignmentOffset += ref.count;
   assert.equal(chunk.readUInt32LE(0), CHUNK_MAGIC, name);
   assert.equal(chunk.readUInt16LE(4), CHUNK_VERSION, name);
+  const tile = seoul.chunks[tx + ',' + tz];
+  const sync = name + ' (run node scripts/sync-chunk-index.mjs --write)';
+  assert.equal(tile.file, name, sync);
+  assert.equal(tile.bytes, chunk.length, sync);
+  assert.equal(tile.b, chunk.readUInt16LE(10), sync);
+  assert.equal(tile.r, chunk.readUInt16LE(12), sync);
+  tileBytes += tile.bytes;
+  tileRoads += tile.r;
+  if (tile.sFile) {
+    assert.equal(tile.s, JSON.parse(read('public/chunks/' + tile.sFile)).length, sync);
+    signCount += tile.s;
+    signFiles++;
+  }
   assert.equal(instance.toString('ascii', 0, 4), 'ARCH', name);
   assert.equal(instance.readUInt16LE(4), 2, name);
   assert.equal(instance.readUInt16LE(6), 48, name);
@@ -431,6 +453,11 @@ for (const [name, ref] of Object.entries(archive.chunks).sort(([, a], [, b]) => 
   if (!sample && n >= 2) sample = { tx, tz, instance, chunk };
 }
 assert.equal(assignmentOffset, assignments.length);
+assert.equal(seoul.stats.totalChunkBytes, tileBytes);
+assert.equal(seoul.stats.roads, tileRoads);
+assert.equal(seoul.stats.signs, signCount);
+assert.equal(seoul.stats.signChunks, signFiles);
+assert.equal(seoul.stats.buildings, assignmentOffset);
 for (const [id, count] of residualCounts) {
   assert.equal(count, catalog.archetypes.find(a => a.id === id).activatedAdditional, 'residual archetype ' + id);
 }

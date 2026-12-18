@@ -142,7 +142,7 @@ async function run(label, search) {
       st.flushCommits(0); st.drainDisposals(); fakeRender(scene, st.root, cam);
       await tick();
       const s = st.stats(), z = s.zeroHitch || {};
-      calm = i > 8 && !s.queued && !s.inFlight && !s.commitQueueLen && !z.signQueue && !z.pendingDisposals && !z.signFetching ? calm + 1 : 0;
+      calm = i > 8 && !s.queued && !s.inFlight && !s.commitQueueLen && !z.signQueue && !z.pendingDisposals && !z.signFetching && !st.pendingUploads ? calm + 1 : 0;
       if (calm > 3) return;
     }
     throw new Error('settle 시간 초과');

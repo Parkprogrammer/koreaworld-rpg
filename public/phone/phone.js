@@ -3,6 +3,9 @@
 // (public/data/seoul-*-real.json, 없으면 OSM 노선 번호와 배차 간격 예상치). 버스 도착 시간과 자전거 수는 예상치다.
 // Vite 번들 밖 모듈(public/llm, public/interact와 같은 방식): 처음 폰을 꺼낼 때 한 번 받는다. 자전거에 쓰는 three.js 클래스 7개만 main.js가 넘겨 준다(트리셰이킹 유지).
 // 화면 문구와 요금표는 public/data/phone.json.
+// Keep the optional analysis connector dormant, independent of citizen chat.
+const analysisEnabled = false;
+const unavailable = id => id === 'ai' && !analysisEnabled;
 const D = document, mkEl = (t, p, par) => { const e = D.createElement(t); if (p) Object.assign(e, p); par?.appendChild(e); return e; };
 const ldJ = (k, fb) => { try { return JSON.parse(localStorage.getItem(k)) ?? fb; } catch { return fb; } }, svJ = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 const fmt = (s, v) => String(s || '').replace(/\{(\w+)\}/g, (_, k) => v[k] ?? ''), U = p => new URL(p, D.baseURI).href;
@@ -52,6 +55,8 @@ const parseSTPT = ab => {
 export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport, toggleCar, ws = {} }) {
   D.head.appendChild(mkEl('link', { rel: 'stylesheet', href: U('phone/phone.css') }));
   const J = await fetch(new URL('data/phone.json', D.baseURI)).then(r => r.json()), T = J.t, FA = J.fare, f = (k, v) => fmt(T[k], v);
+  J.apps = J.apps.filter(([id]) => !unavailable(id));
+  J.dock = J.dock.filter(id => !unavailable(id));
   const won = n => n.toLocaleString() + T.won, dist = m => (m < 1e3 ? R(m) + 'm' : (m / 1e3).toFixed(1) + 'km');
   const mmss = s => (s < 60 ? `<em>${s < 45 ? T.soon : F(s) + T.sec}</em>` : `<em>${F(s / 60)}${T.min}</em> ${F(s % 60)}${T.sec}`);
   const st = G.st, P = st.pos, O = G.manifest.origin, toXZ = (la, lo) => [(lo - O.lon) * O.kx, -(la - O.lat) * O.kz];
@@ -76,7 +81,24 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
   sv.msgs ||= []; sv.shots ||= [];
   // 연락처, 메시지, 집, 전화번호는 지금 깃든 몸의 것이다 (public/god/body.js). 사진, 소리, 배경 같은 설정은 신(플레이어)의 것으로 남는다
   addEventListener('koop:body-save', save);
-  addEventListener('koop:body', () => { const o = ldJ(KEY, {}); for (const k of ['ct', 'msgs', 'unread', 'home', 'num', 'fam']) { if (o[k] === undefined) delete sv[k]; else sv[k] = o[k]; } sv.ct ||= []; sv.msgs ||= []; delete sv.lastTap; save(); try { refresh(); } catch {} });
+  let owner = 0, chatU = null, typing = null;
+  addEventListener('koop:body', () => {
+    ++owner;
+    chatU = typing = null;
+    const o = ldJ(KEY, {});
+    for (const k of ['ct','msgs','unread','home','num','fam']) {
+      if (o[k] === undefined) delete sv[k]; else sv[k] = o[k];
+    }
+    sv.ct ||= []; sv.msgs ||= []; delete sv.lastTap; save();
+    if (appointment || nav?.present) setNav(null);
+    if (pfU) pfClose();
+    const hadCall = !!call;
+    if (hadCall) endCall();
+    // Even a closed phone keeps its DOM. Replace the previous person's
+    // messages and draft even when the text field still has focus.
+    if (cur === 'msg' || hadCall) render();
+    else refresh();
+  });
   const dd = p => H(p.x - P.x, p.z - P.z), dir = p => J.dir[(R(atan2(p.x - P.x, P.z - P.z) / (PI / 4)) + 12) % 8];
   const near = (arr, n, r = Infinity) => arr.map(p => [dd(p), p]).filter(a => a[0] < r).sort((a, b) => a[0] - b[0]).slice(0, n);
   const msg = (from, t, u) => { sv.msgs.unshift({ from, t, u, at: Date.now() }); sv.msgs.length = N(sv.msgs.length, 30); sv.unread = (sv.unread || 0) + 1; save(); };
@@ -173,56 +195,58 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
   };
   const menuOf = n => J.menu.find(m => !m[0] || new RegExp(m[0], 'i').test(n));
 
-  // 음악: Web Audio로 코드 진행, 베이스, 멜로디, 드럼을 실시간 합성한다 (음원 파일 없음).
-  let ac = null, out = null, mus = null, vol = sv.vol ?? .5;
-  const hz = m => 440 * 2 ** ((m - 69) / 12);
-  const tone = (f, t, d, type, v) => {
-    const o = ac.createOscillator(), e = ac.createGain(); o.type = type; o.frequency.value = f;
-    e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(v, t + .02); e.gain.exponentialRampToValueAtTime(.0008, t + d);
-    o.connect(e).connect(out); o.start(t); o.stop(t + d + .05);
+  // 곡을 고른 뒤에만 음원을 받는다. 차량에서 켠 곡도 같은 재생기에 나타난다.
+  let ac = null, mus = null, vol = sv.vol ?? .5, music = null, musicP = null, musicError = false;
+  const warmMusic = () => {
+    musicError = false;
+    if (!musicP) musicP = import(U('phone/music.js')).then(mod => {
+      music = mod.musicApp({ view, T, visible: () => open && cur === 'music' && !call, volume(v) { sv.vol = vol = v; save(); }, changed(now) {
+        const prev = mus;
+        mus = now;
+        if (open && !cur && !call && prev?.i !== now?.i) refresh();
+      } });
+      if (cur === 'music') refresh();
+    }).catch(() => {
+      musicP = null; musicError = true;
+      if (cur === 'music') refresh();
+    });
+    return wait;
   };
-  let nz = null;
-  const hit = (t, d, v, hp) => {
-    nz ||= (() => { const b = ac.createBuffer(1, ac.sampleRate * .3, ac.sampleRate), c = b.getChannelData(0); for (let i = 0; i < c.length; i++) c[i] = Math.random() * 2 - 1; return b; })();
-    const s = ac.createBufferSource(), f = ac.createBiquadFilter(), e = ac.createGain(); s.buffer = nz; f.type = 'highpass'; f.frequency.value = hp;
-    e.gain.setValueAtTime(v, t); e.gain.exponentialRampToValueAtTime(.0008, t + d); s.connect(f).connect(e).connect(out); s.start(t); s.stop(t + d);
-  };
-  const kick = t => { const o = ac.createOscillator(), e = ac.createGain(); o.frequency.setValueAtTime(130, t); o.frequency.exponentialRampToValueAtTime(42, t + .16); e.gain.setValueAtTime(.5, t); e.gain.exponentialRampToValueAtTime(.001, t + .22); o.connect(e).connect(out); o.start(t); o.stop(t + .25); };
-  // 곡 사이(SONG_S 초마다 한 곡이 끝난 셈): 지역 상식이 켜졌으면(기본 켜짐) 9초 소리를 줄이고 koop:song-break. 광역시면 여정 라디오 칸에 그 도시 사실 한 가지(journey/trivia-core.js)
-  const SONG_S = 150;
-  const songBreak = name => {
-    const o = out; o.gain.setTargetAtTime(vol * .15, ac.currentTime, .4);
-    setTimeout(() => { if (out === o && mus) o.gain.setTargetAtTime(vol * .5, ac.currentTime, .6); }, 9000);
-    globalThis.dispatchEvent?.(new CustomEvent('koop:song-break', { detail: { song: name } }));
-  };
-  const playMusic = i => {
-    stopMusic(); ac ||= globalThis.__koopAC ||= new AudioContext(); ac.resume();
-    out = ac.createGain(); out.gain.value = vol * .5; out.connect(ac.destination);
-    const [name, bpm, wave, prog, scale, sw] = J.music[i], e8 = 30 / bpm; let t = ac.currentTime + .08, n = 0, seed = 7, t0 = ac.currentTime;
-    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    mus = { i, name, id: setInterval(() => {
-      if (ac.currentTime - t0 >= SONG_S) { t0 = ac.currentTime; if (sv.triv !== 0) songBreak(name); }
-      while (t < ac.currentTime + .35) {
-        const ch = prog[F(n / 16) % prog.length], b = n % 16, sv8 = b % 2 ? e8 * (sw - .5) * .6 : 0, tt = t + sv8;
-        if (!b) for (const m of ch) tone(hz(m), tt, e8 * 15, wave === 'sawtooth' ? 'triangle' : wave, .045);
-        if (b % 4 === 0) tone(hz(ch[0] - 24), tt, e8 * 3.4, 'sine', .22);
-        if (b % 2 === 0 && rnd() < .55) { const r = ch[0] + 12, deg = scale[F(rnd() * scale.length)]; tone(hz(r + deg), tt, e8 * (1 + F(rnd() * 3)), wave, .05); }
-        if (b % 8 === 0) kick(tt); if (b % 8 === 4) hit(tt, .18, .16, 1200); hit(tt, .05, b % 2 ? .035 : .06, 6000);
-        t += e8; n++;
-      }
-    }, 90) };
-    toast('🎵 ' + name); refresh();
-  };
-  const stopMusic = () => { if (!mus) return; clearInterval(mus.id); out?.gain.setTargetAtTime(0, ac.currentTime, .08); mus = null; refresh(); };
 
   // 배달: 주문 후 거리만큼 기다리면 도착
   let pick = null, order = null;
-  // 미니맵 위 길안내, 카메라 기준 방향 화살표.
-  let nav = null;
-  const navEl = mkEl('div', { id: 'ph-nav', innerHTML: '<i>⬆</i><span></span><small></small><button type="button"></button>' }, D.body);
-  const travel = navEl.lastChild;
-  travel.onclick = () => { G.map.travel(nav); travel.blur(); };
-  const setNav = p => { nav = p && (p.live ? p : { name: p.name, x: p.x, z: p.z, meet: p.meet }); G.map.phoneGoal = nav; navEl.style.display = nav ? 'flex' : 'none'; if (nav) { nav.th = J.vTh.findIndex(t => t < dd(nav)); toast(f('navGo', { n: nav.name })); speak(f('vStart', { n: nav.name, d: dist(dd(nav)).replace('km', T.vKm).replace('m', T.vM) })); } };
+  // 길안내: 화면 위쪽 나침반 칩, 카메라 기준 방향 화살표.
+  // A route, a message or a preview cannot create or fulfil a promise.
+  // Only the accepted call can, for one visit and one body.
+  let nav = null, appointment = null;
+  const expired = () => {
+    const h = gameHour();
+    return !appointment.here() || h != null && (h < appointment.start || h >= appointment.end);
+  };
+  addEventListener('koop:face-talk', e => {
+    if (appointment && appointment.u === e.detail && appointment.near() && !expired()) {
+      appointment.met();
+      setNav(null); cnt('meet'); toast(T.met);
+    }
+  });
+  const navEl = mkEl('div', { id: 'ph-nav', innerHTML: '<i>⬆</i><span></span><small></small><time></time>' }, D.body);
+  const travel = G.map?.travel && mkEl('button', { type:'button', textContent:'자동 이동' }, navEl);
+  if (travel) travel.onclick = () => { G.map.travel(nav); travel.blur(); };
+  const setNav = (p,follow) => {
+    // Looking up the same person again must not cancel their accepted call.
+    if (appointment && appointment.u === follow) p = appointment;
+    else { appointment?.release(); appointment = null; }
+    nav = p && (p.live ? p : { name:p.name,x:p.x,z:p.z });
+    if (G.map) G.map.phoneGoal = nav;
+    navEl.style.display = nav ? 'grid' : 'none';
+    if (!nav) return;
+    navEl.children[1].textContent = nav.name;
+    navEl.children[2].textContent = dist(dd(nav));
+    navEl.children[3].textContent = p.near && p.end != null ? '~' + hm(p.end) : '';
+    nav.th = J.vTh.findIndex(t => t < dd(nav));
+    if (!p.near) toast(f('navGo', { n: nav.name }));
+    speak(f('vStart', { n: nav.name, d: dist(dd(nav)).replace('km', T.vKm).replace('m', T.vM) }));
+  };
 
   // 따릉이: 걷기 속도를 자전거 속도로 바꾸고(walking.js st.bike) 발 아래에 자전거를 붙인다(st.onWalk).
   let bikeM = null; const wheels = [];
@@ -304,7 +328,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
   };
 
   // 화면 틀
-  const root = mkEl('div', { id: 'ph', innerHTML: '<div class=ph-b><div class=ph-s><div class=ph-st><span></span><span>5G 🔋</span></div><div class=ph-nt role=status></div><div class=ph-v></div><div class=ph-hb></div></div></div>' }, D.body);
+  const root = mkEl('div', { id: 'ph', inert: true, innerHTML: '<div class=ph-b><div class=ph-s><div class=ph-st><span></span><span>5G 🔋</span></div><div class=ph-nt role=status></div><div class=ph-v></div><div class=ph-hb></div></div></div>' }, D.body);
   const scr = root.querySelector('.ph-s'), view = root.querySelector('.ph-v'), tm = root.querySelector('.ph-st span');
   let open = false, cur = null, acts = [], q = '';
   const A = fn => (acts.push(fn), acts.length - 1);
@@ -326,37 +350,82 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
   const npcR = () => need('npc', () => G.ensureNpc().then(n => n.readyPromise.then(() => n)));
   const face = n => n.age < 14 ? '🧒' : n.age >= 62 ? (n.sex === '여자' ? '👵' : '👴') : n.sex === '여자' ? '👩' : '👨';
   const ago = t => { const s = (Date.now() - t) / 1e3; return s < 60 ? T.now : s < 3600 ? F(s / 60) + T.minAgo : s < 86400 ? F(s / 3600) + T.hrAgo : F(s / 86400) + T.dayAgo; };
-  let chatU = null, typing = 0;
   sv.ct ||= [];
   const lastOf = u => sv.ct.find(c => c.u === u)?.l;
-  const remember = (u, l) => { const n = G.npc?.who(u); if (!n) return; const { r, rang } = sv.ct.find(c => c.u === u) || {}; sv.ct = [{ u, rang, n: n.displayName, l: String(l).slice(0, 40), at: Date.now(), ...(r ? { r } : {}) }, ...sv.ct.filter(c => c.u !== u)].slice(0, 20); /* 관계(r)는 대화해도 남는다 */ save(); achCheck(); };
+  const remember = (u, l) => { const n = G.npc?.who(u); if (!n) return; const r = sv.ct.find(c => c.u === u)?.r; sv.ct = [{ u, n: n.displayName, l: String(l).slice(0, 40), at: Date.now(), ...(r ? { r } : {}) }, ...sv.ct.filter(c => c.u !== u)].slice(0, 20); /* 관계(r)는 대화해도 남는다 */ save(); achCheck(); };
   const drawChat = () => {
     const box = view.querySelector('#ph-chat'); if (!box) return;
     const ms = G.npc?.chatLog?.(chatU) || [];
     box.innerHTML = ms.map(x => `<div class="cb${x.r ? ' me' : ''}${x.o ? ' old' : ''}">${esc(x.t)}</div>`).join('') + (typing ? '<div class="cb dots"><i></i><i></i><i></i></div>' : '');
     box.scrollTop = box.scrollHeight;
   };
-  const say = async t => {
-    t = String(t || '').trim(); const u = chatU, npc = G.npc; if (!t || typing || !u || !npc) return;
-    typing = 1; const inp = view.querySelector('#ph-say'); if (inp) inp.value = '';
-    const p = npc.chat(u, t); drawChat(); await p.catch(() => {}); typing = 0;
-    const ms = npc.chatLog(u); remember(u, ms.at(-1)?.t || t); if (chatU === u) drawChat();
+  async function exchange(u, text) {
+    const who = owner, turn = typing = {};
+    try {
+      const npc = G.npc || await G.ensureNpc();
+      await npc.readyPromise;
+      if (who !== owner || !text && turn !== typing) return;
+      const reply = npc.chat(u,text);
+      if (turn === typing) drawChat();
+      await reply;
+      if (who !== owner) return;
+      const last = npc.chatLog(u).at(-1);
+      if (last) remember(u,last.t);
+    } catch {
+      if (who !== owner || turn !== typing || chatU !== u) return;
+      const input = view.querySelector('#ph-say');
+      if (text && input && !input.value) input.value = text;
+      toast('메시지를 주고받지 못했어요. 다시 시도해 주세요.');
+    } finally {
+      if (turn === typing) {
+        typing = null;
+        if (chatU === u) {
+          drawChat();
+          if (!G.wishTalk?.(u)) view.querySelector('[data-check-in]')?.remove();
+        }
+      }
+    }
+  }
+  const say = t => {
+    t = String(t || '').trim(); if (!t || typing || !chatU) return;
+    const inp = view.querySelector('#ph-say'); if (inp) inp.value = '';
+    return exchange(chatU,t);
   };
-  const openChat = async u => {
-    chatU = u; typing = 1; if (cur !== 'msg') go('msg'); else render();
-    const npc = await G.ensureNpc(); await npc.readyPromise; await npc.chat(u).catch(() => {}); typing = 0;
-    remember(u, npc.chatLog(u).at(-1)?.t || ''); if (chatU === u) drawChat();
+  const openChat = (u, preview = false) => {
+    if (cur !== 'msg') go('msg');
+    chatU = u; render();
+    // The first look at a friendship isn't a sent message or an opt-in to calls.
+    if (!preview) return exchange(u);
   };
+  function writeTo(u) {
+    if (open || call || typing || G.npc?.open || !G.wishTalk?.(u)) return false;
+    go('msg');
+    openChat(u,true);
+    return true;
+  }
   // 브라우저 AI(선택): 켜면 시민 서랍과 같은 설정을 쓰고, 모델을 받는 동안은 미리 써둔 대사로 답한다.
   let lmOn = false; G.ensureNpc?.().then(n => n.lm?.()).then(v => { lmOn = !!v; }, () => {});
   const lmT = async () => { const n = G.npc; if (!n?.lm) return; lmOn = !!(await n.lm(!lmOn)); lmOn && toast(T.aiHint); render(); };
   const chatView = () => {
-    const n = G.npc?.who(chatU); if (!n) return wait;
+    const u = chatU, npc = G.npc, n = npc?.who(u); if (!n) return wait;
+    // Friends on a nearby break can be asked directly in the existing
+    // message strip. Opening the thread alone sends nothing.
+    const sp = !nav && !appointment && !trip && !npc.open && npc.friendIds?.().includes(u) && npc.meetingSpot?.(u);
+    const wish = G.wishTalk?.(u);
+    const check = wish ? `<button class="on" data-check-in data-k=${A(() => {
+      // Opening the thread and sending this line are distinct actions.
+      // A half-written draft stays in the input.
+      if (!typing && u === chatU && G.wishTalk?.(u) === wish) return exchange(u,wish.ask);
+    })}>${esc(wish.ask)}</button>` : '';
+    const question = sp && f(sp.again ? 'meetAgain' : 'meetAsk',{p:sp.name});
+    const ask = sp ? `<button class="on" data-k=${A(() => {
+      if (chatU !== u || call || typing || !G.npc?.friendIds?.().includes(u)) return;
+      agreeToMeet(u,n,sp,question);
+    })}>${esc(question)}</button>` : '';
     setTimeout(drawChat);
     return `<button class=chd data-k=${A(() => profile(chatU))}><i>${face(n)}</i><span><b>${esc(n.displayName)}</b><small>${esc(n.occupation || '')}, ${esc(n.districtShort || '')}</small></span><em>${T.pfOpen}</em></button>`
       + `<button class="lmb${lmOn ? ' on' : ''}" data-k=${A(lmT)}>${lmOn ? T.aiOn : T.aiOff}</button>`
-      + '<div id=ph-chat></div><div class=chips>' + J.qr.map(x => `<button data-k=${A(() => say(x))}>${esc(x)}</button>`).join('') + '</div>'
-      + btn('다시 걸기', () => startCall(chatU, true), 'k')
+      + '<div id=ph-chat></div><div class=chips>' + check + ask + `<button data-k=${A(() => startCall(chatU, 'out'))}>다시 걸기</button>` + J.qr.map(x => `<button data-k=${A(() => say(x))}>${esc(x)}</button>`).join('') + '</div>'
       + `<div class=cin><input id=ph-say placeholder="${T.sayPh}" autocomplete=off maxlength=120><button data-k=${A(() => say(view.querySelector('#ph-say')?.value))}>${T.send}</button></div>`;
   };
 
@@ -367,14 +436,19 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
   function profile(u) {
     const npc = G.npc, n = npc?.who(u); if (!n) return;
     pfU = u; pacts = [];
+    const friend = npc.friendIds?.().includes(u);
     const a = npc.aff(u), ag = npc.active.find(x => x.npc.uuid === u), an = n.anchors || {}, li = (k, v) => v ? `<div class=li><span>${k}</span><b>${esc(v)}</b></div>` : '';
-    const ll = an.leisure, meet = ag ? () => setNav({ live: 1, name: n.displayName, get x() { return ag.x; }, get z() { return ag.z; } })
+    const ll = an.leisure, meet = ag ? () => setNav({
+      live:1, name:n.displayName, get x() { return ag.x; }, get z() { return ag.z; },
+      present:() => ag.npc?.uuid === u && npc.active.includes(ag),
+      near:() => npc.canMeet?.(ag),
+    },u)
       : ll && (() => { const [x, z] = toXZ(ll.lat, ll.lon); setNav({ name: ll.label, x, z }); });
     const rel = (n.rel || []).map(([v, k]) => { const o = npc.who(v); return o ? `<button data-p=${PA(() => profile(v))}>${esc(J.rk[k] || '')} ${esc(o.displayName)}</button>` : ''; }).join('');
     pf.innerHTML = `<div class=hd><b>${T.pfT}</b><button data-p=${PA(pfClose)}>✕</button></div><div class=bd>`
       + `<div class=top><i>${face(n)}</i><div><b>${esc(n.displayName)}</b><small>${f('pfSub', { a: n.age, s: esc(n.sex), d: esc(n.districtShort) })}</small><small>${esc(n.occupation || '')}</small></div></div>`
-      + `<div class=aff><span>${T.relL[a >= .5 ? 2 : a > .08 ? 1 : 0]}</span><div><i style="width:${X(4, R(a * 100))}%"></i></div></div>`
-      + '<div class=btns>' + pb(T.pfChat, () => { openChat(u); }, 'b') + (meet ? pb(ag ? T.pfMeet : T.pfLeisure, () => { meet(); refresh(); }) : '') + pb(T.pfMore, () => { pfClose(); close(); G.openNpc(u); }) + '</div>'
+      + `<div class=aff><span>${friend ? J.rk.f : T.relL[a >= .5 ? 2 : a > .08 ? 1 : 0]}</span><div><i style="width:${X(4, R(a * 100))}%"></i></div></div>`
+      + '<div class=btns>' + pb(T.pfChat, () => { pfClose(); openChat(u,friend); }, 'b') + (meet ? pb(ag ? T.pfMeet : T.pfLeisure, shut(meet)) : '') + pb(T.pfMore, () => { pfClose(); close(); G.openNpc(u); }) + '</div>'
       + li(T.pfHome, an.home?.label) + li(T.pfWork, an.work?.label) + li(T.pfLeis, ll?.label) + li(T.pfMar, n.marital_status) + li(T.pfFam, n.family_type) + li(T.pfHouse, n.housing_type) + li(T.pfEdu, n.education_level)
       + (rel ? `<h5>${T.pfRel}</h5><div class=rl>${rel}</div>` : '')
       + [['pfAbout', n.persona], ['pfHob', n.hobbies_and_interests], ['pfJob', n.professional_persona], ['pfFood', n.culinary_persona]].map(([k, v]) => v ? `<h5>${T[k]}</h5><p>${esc(v)}</p>` : '').join('')
@@ -622,10 +696,15 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
         });
       }).join('')) + note(T.homeNote);
     }],
-    music: [() => (mus ? `<div class="card mus"><div class=eq><i></i><i></i><i></i><i></i><i></i></div><b>${esc(mus.name)}</b>${btn(T.stop, stopMusic, 'k')}</div>` : '')
-      + h4(T.stations) + J.music.map((x, i) => row(mus?.i === i ? '🔊' : '🎵', x[0], x[1] + ' BPM', '', () => playMusic(i))).join('')
-      + `<button class="row sw${sv.triv !== 0 ? ' on' : ''}" role=switch aria-checked=${sv.triv !== 0} data-k=${A(() => { sv.triv = sv.triv === 0 ? 1 : 0; save(); refresh(); })}><span class=t><b>${esc(T.triv)}</b><small>${esc(T.trivNote)}</small></span><i></i></button>`
-      + `${h4(T.vol)}<input type=range min=0 max=1 step=.05 value=${vol} id=ph-vol style="padding:0;height:24px">` + note(T.musicNote)],
+    music: [() => {
+      const toggleTrivia = () => {
+        sv.triv = sv.triv === 0 ? 1 : 0; save(); refresh();
+        view.querySelector('[role=switch]')?.focus({ preventScroll: true });
+      };
+      const settings = `<button class="row sw${sv.triv !== 0 ? ' on' : ''}" role=switch aria-checked=${sv.triv !== 0} data-k=${A(toggleTrivia)}><span class=t><b>${esc(T.triv)}</b><small>${esc(T.trivNote)}</small></span><i></i></button>`
+        + note(T.musicNote);
+      return music ? music.html(settings) : (musicError ? btn(T.musicLoad, () => { warmMusic(); refresh(); }) : warmMusic()) + settings;
+    }],
     job: [() => {
       const Q = quests(); if (!Q) return wait;
       const a = Q.activeMission, dn = Q.state.jobsDone || {}, back = !a && Q.returnOffer;
@@ -648,8 +727,18 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     }],
     msg: [() => {
       const npc = npcR(); if (chatU) return npc ? chatView() : wait;
-      const act = (G.npc?.active || []).filter(a => a.npc).slice(0, 8), seen = new Set(act.map(a => a.npc.uuid)), ct = sv.ct.filter(c => !seen.has(c.u));
-      return h4(T.near) + (act.map(({ npc: n, x, z }) => row(face(n), n.displayName, esc(lastOf(n.uuid) || n.occupation || n.districtShort || ''), dist(H(x - P.x, z - P.z)), () => openChat(n.uuid))).join('') || m(npc === undefined ? T.loading : T.noNpc))
+      const friends = (npc?.friendIds?.() || []).filter(u => u !== npc.life?.n?.uuid)
+        .map(u => npc.who(u)).filter(n => n?.age >= 19);
+      const seen = new Set(friends.map(n => n.uuid));
+      const act = (G.npc?.active || []).filter(a => a.npc && !seen.has(a.npc.uuid)).slice(0, 8);
+      for (const a of act) seen.add(a.npc.uuid);
+      const ct = sv.ct.filter(c => !seen.has(c.u));
+      const known = friends.map(n => {
+        const a = npc.active.find(a => a.npc?.uuid === n.uuid);
+        return row(face(n),n.displayName,esc(lastOf(n.uuid) || n.occupation || ''),
+          a ? dist(H(a.x-P.x,a.z-P.z)) : esc(n.districtShort),() => npc.who(n.uuid) ? openChat(n.uuid,true) : refresh());
+      }).join('');
+      return (known ? h4(J.rk.f) + known : '') + h4(T.near) + (act.map(({ npc: n, x, z }) => row(face(n), n.displayName, esc(lastOf(n.uuid) || n.occupation || n.districtShort || ''), dist(H(x - P.x, z - P.z)), () => openChat(n.uuid))).join('') || m(npc === undefined ? T.loading : T.noNpc))
         + (ct.length ? h4(T.contacts) + ct.map(c => row('💬', c.n, esc(c.l), ago(c.at), () => openChat(c.u))).join('') : '')
         + (npc ? btn(T.npcList, shut(() => G.openNpc()), 'k') : '') + h4(T.inbox)
         + (sv.msgs.map(x => `<div class=bub${x.u ? ` data-k=${A(() => openChat(x.u))}` : ''}><b>${esc(x.from)}</b><br>${esc(x.t)}${note(new Date(x.at).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }))}</div>`).join('') || note(T.noMsg));
@@ -692,21 +781,41 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
       return `<div class=card><h4>${T.achT2}</h4>${m(f('achSum', { a: dn, b: J.ach.length }))}<div class=bar><i style="width:${R(dn / J.ach.length * 100)}%"></i></div></div>`
         + J.ach.map(([id, e, n, d, k, g, w]) => { const ok = sv.ach.includes(id), v = N(achVal(k), g); return `<div class="ach${ok ? ' ok' : ''}"><i>${ok ? e : '🔒'}</i><span><b>${esc(n)}</b><small>${esc(d)}</small><div class=bar><i style="width:${R(v / g * 100)}%"></i></div></span><em>${ok ? '✓' : `${v}/${g}`}${w ? `<br><small>${won(w)}</small>` : ''}</em></div>`; }).join('');
     }],
+    citizens: [() => btn('<span>전국</span> <span>깃들기</span>', async () => {
+      try {
+        const { pickCitizen } = await import('../npc/citizen-picker.js');
+        if (!open || cur !== 'citizens') return;
+        await pickCitizen(async (person, point) => {
+          const npc = await G.ensureNpc();
+          await npc.readyPromise;
+          const n = await npc.resolveCitizen(person.uuid);
+          if (!n || n.uuid !== person.uuid) throw Error('Missing citizen');
+          await npc.liveAs(n, 1, point.h);
+          if (npc.life?.n !== n) throw Error('Citizen switch rejected');
+          close();
+          const o = G.manifest.origin;
+          await safeTeleport((point.lon-o.lon)*o.kx, (o.lat-point.lat)*o.kz, point.stn);
+        }, G.npc?.life?.n?.uuid);
+      } catch { toast('선택한 시민의 일과를 불러오지 못했어요.'); }
+    }, 'b') + btn(T.npcList, shut(() => G.openNpc()), 'k')],
     // 피드: 시뮬레이션 세계를 들여다보는 창(public/phone/feed.js, 처음 열 때 받음)
     feed: [() => FD ? FD.render(ui, { profile, face }) : (fdLoad(), card(T.loading, ''))],
+    // AI 신의 시선: Claude, GPT, Gemini, 모두의 AI 호환, 5080 서버 백본, 오프라인 분석(public/phone/ai.js, 처음 열 때 받음)
+    ai: [() => AI ? AI.render(ui) : (aiLoad(), card(T.loading, ''))],
     // 도시 시뮬레이션 앱(시정, 경제, 인구, 사회실험, 만약에, 트윈)은 홈 화면에 흩지 않고 이 폴더 하나에 모은다
     sims: [() => `<div class="ph-g fold">${J.apps.filter(a => SIMS.includes(a[0])).map(icon).join('')}</div>` + note(T.simsNote)],
   };
-  let FD = null, fdP = null;
+  let FD = null, fdP = null, AI = null, aiP = null;
   const fdLoad = () => fdP ||= import(new URL('phone/feed.js', D.baseURI).href).then(m => m.create(G)).then(x => { FD = x; refresh(); }, e => { fdP = null; console.warn('[feed]', e); });
+  const aiLoad = () => aiP ||= import(new URL('phone/ai.js', D.baseURI).href).then(m => m.create(G, { toast, closePhone: () => close(), openPhoneAi: () => go('ai') })).then(x => { AI = x; refresh(1); }, e => { aiP = null; console.warn('[ai]', e); });
   const SIMS = ['gov', 'econ', 'pop', 'social', 'whatif', 'twin'];
 
   // 다른 번들 밖 모듈이 앱을 붙인다: { id, e, l, c, render(ui) -> html, live?, badge?() } (G.phoneApps에 넣거나 addApp)
-  const ext = {}, ui = { A, btn, row, card, m, note, h4, esc, dist, dd, dir, setNav: p => { setNav(p); refresh(); }, refresh: () => refresh(), go: id => go(id), close: () => close(), toast };
-  const addApp = d => { if (!d?.id || ext[d.id] || APPS[d.id]) return; ext[d.id] = d; APPS[d.id] = [() => d.render(ui)]; if (!J.apps.some(a => a[0] === d.id)) J.apps.push([d.id, d.e, d.l, d.c]); if (open && !cur) render(); };
+  const ext = {}, ui = { A, btn, row, card, m, note, h4, esc, dist, dd, dir, setNav: p => { setNav(p); refresh(); }, refresh: force => refresh(force), go: id => go(id), close: () => close(), toast };
+  const addApp = d => { if (!d?.id || unavailable(d.id) || ext[d.id] || APPS[d.id]) return; ext[d.id] = d; APPS[d.id] = [() => d.render(ui)]; if (!J.apps.some(a => a[0] === d.id)) J.apps.push([d.id, d.e, d.l, d.c]); if (open && !cur) render(); };
   for (const d of G.phoneApps || []) addApp(d);
   const camFx = () => { G.renderer.domElement.style.filter = open && cur === 'cam' && !call ? J.camF[sv.fx || 0][2].replace('none', '') : ''; };
-  const icon = ([id, e, l, c]) => `<button class=ph-a data-k=${A(() => go(id))}><i style="--c:${c}">${e}${id === 'msg' && sv.unread ? `<b class=bd>${sv.unread}</b>` : id === 'music' && mus ? '<b class=bd>♪</b>' : id === 'food' && order ? '<b class=bd>🛵</b>' : ext[id]?.badge?.() ? `<b class=bd>${ext[id].badge()}</b>` : ''}</i><span>${l}</span></button>`;
+  const icon = ([id, e, l, c]) => `<button class=ph-a data-k=${A(() => go(id))}><i style="--c:${c}">${e}${id === 'msg' && sv.unread ? `<b class=bd>${sv.unread}</b>` : id === 'citizens' && G.npc?.unread ? `<b class=bd>${G.npc.unread}</b>` : id === 'music' && mus ? '<b class=bd>♪</b>' : id === 'food' && order ? '<b class=bd>🛵</b>' : ext[id]?.badge?.() ? `<b class=bd>${ext[id].badge()}</b>` : ''}</i><span>${l}</span></button>`;
   function render() {
     view.classList.remove('in'); // 'in'이 남아 있으면 다시 그릴 때마다 등장 애니메이션(투명에서 시작)이 반복돼 깜빡인다. 앱을 열 때만 go()가 다시 붙인다
     acts = []; scr.classList.toggle('app', !!cur || !!call); camFx(); scr.style.background = cur || call ? '' : J.wall[sv.wall || 0];
@@ -718,37 +827,50 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
       return;
     }
     if (!cur) {
+      if (!musicP && !musicError && document.body.classList.contains('music-active')) warmMusic();
       (G.phoneApps || []).forEach(addApp);
       const w = G.weather?.liveData, Q = data.q, sm = s => `<small>${s}</small>`;
-      view.innerHTML = `<div class=ph-w><div class=big>${kst()}</div>${sm(esc($('where')?.textContent || '') + (w?.tempC != null ? `, ${R(w.tempC)}° ${esc(G.weather.skyLabel || G.weather.label || '')}${w.live ? '' : ` (<span>${esc(T.wxNorm)}</span>)`}` : ''))}${Q ? sm('💳 ' + won(Q.state.won)) : ''}${nav ? sm(`🧭 ${esc(nav.name)} ${dist(dd(nav))}`) : ''}${mus ? sm(f('nowPlay', { n: esc(mus.name) })) : ''}</div><div class=ph-g>`
+      view.innerHTML = `<div class=ph-w><div class=big>${kst()}</div>${sm(esc($('where')?.textContent || '') + (w?.tempC != null ? `, ${R(w.tempC)}° ${esc(G.weather.skyLabel || G.weather.label || '')}${w.live ? '' : ` (<span>${esc(T.wxNorm)}</span>)`}` : ''))}${Q ? sm('💳 ' + won(Q.state.won)) : ''}${nav ? sm(`🧭 ${esc(nav.name)} ${dist(dd(nav))}`) : ''}</div><div class=ph-g>${mus ? `<button class=ph-now data-k=${A(() => go('music'))} aria-label="${J.apps.find(a => a[0] === 'music')[2]} ${f('nowPlay', { n: esc(mus.name) })}"><i class=mu-art aria-hidden=true style="background-position:${mus.i*20}% center"></i><span lang=en>${esc(mus.name)}</span></button>` : ''}`
         + J.apps.filter(a => !J.dock.includes(a[0]) && !SIMS.includes(a[0]) && (a[0] !== 'sims' || J.apps.some(b => SIMS.includes(b[0])))).map(icon).join('') + '</div><div class=ph-dk>' + J.dock.map(id => icon(J.apps.find(a => a[0] === id))).join('') + '</div>';
       return;
     }
     const [fn, list] = APPS[cur];
-    const cv = cur === 'msg' && chatU;
-    view.innerHTML = `<div class=ph-h><button data-k=${A(cv ? () => { chatU = null; render(); } : () => go(null))}>${cv ? T.msgBack : T.home}</button><b>${J.apps.find(a => a[0] === cur)[2]}</b></div><div class="ph-c${cv ? ' cv' : ''}">${fn()}</div>`;
+    const cv = (cur === 'msg' && chatU) || cur === 'ai';
+    view.innerHTML = `<div class=ph-h><button data-k=${A(cur === 'msg' && chatU ? () => { chatU = null; render(); } : () => go(null))}>${cur === 'msg' && chatU ? T.msgBack : T.home}</button><b>${J.apps.find(a => a[0] === cur)[2]}</b></div><div class="ph-c${cv ? ' cv' : ''}">${fn()}</div>`;
     const si = view.querySelector('#ph-say'); if (si) si.onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); say(si.value); } };
     const inp = view.querySelector('#ph-q'), L = view.querySelector('#ph-l');
     if (L) { const up = () => { L.innerHTML = list(); }; up(); inp.oninput = () => { q = inp.value; up(); }; }
-    const vr = view.querySelector('#ph-vol'); if (vr) vr.oninput = () => { vol = sv.vol = +vr.value; save(); if (out) out.gain.value = vol * .5; };
+    if (cur === 'music') music?.bind();
+    else {
+      const vr = view.querySelector('#ph-vol');
+      if (vr) vr.oninput = () => {
+        vol = sv.vol = +vr.value; save();
+        // The car may already be playing before the music app is opened.
+        globalThis.dispatchEvent?.(new CustomEvent('koop:music-volume', { detail: vol }));
+      };
+    }
     if (cur === 'msg' && sv.unread) { sv.unread = 0; save(); }
   }
-  function refresh() {
-    if (!open || call || (view.contains(D.activeElement) && D.activeElement.tagName === 'INPUT')) return;
-    const y = view.querySelector('.ph-c')?.scrollTop || 0; render(); const c = view.querySelector('.ph-c'); if (c) c.scrollTop = y;
+  function refresh(force) {
+    if (call || !open || (!force && view.contains(D.activeElement) && /^(INPUT|TEXTAREA|SELECT)$/.test(D.activeElement.tagName))) return;
+    const area = cur ? '.ph-c' : '.ph-g';
+    const y = view.querySelector(area)?.scrollTop || 0;
+    render();
+    const c = view.querySelector(area); if (c) c.scrollTop = y;
   }
-  const go = id => { if (!open) toggle(true); if (id !== cur) chatU = null; cur = id; q = ''; render(); view.classList.remove('in'); void view.offsetWidth; view.classList.add('in'); clearTimeout(go.t); go.t = setTimeout(() => view.classList.remove('in'), 260); };
+  const go = id => { if (unavailable(id)) return; if (!open) toggle(true); if (id !== cur) chatU = null; cur = id; q = ''; render(); view.classList.remove('in'); void view.offsetWidth; view.classList.add('in'); clearTimeout(go.t); go.t = setTimeout(() => view.classList.remove('in'), 260); };
+  // Allow native Space activation before the game consumes the jump key.
+  view.onkeydown = e => { if (e.code === 'Space' && e.target.closest('.ph-mu button, .ph-now')) e.stopPropagation(); };
   view.onclick = e => { const b = e.target.closest('[data-k]'); if (b && !b.disabled) acts[+b.dataset.k]?.(); };
   // 아래 홈 막대: 앱 안이면 홈으로, 홈이면 폰을 내린다. 폰 밖 세상을 짧게 누르면(끌어 시점 돌리기 말고) 내린다
   const hb = root.querySelector('.ph-hb'); hb.setAttribute('role', 'button'); hb.setAttribute('aria-label', T.hbar);
-  hb.onclick = () => cur ? go(null) : close();
+  hb.onclick = () => cur && !call ? go(null) : close();
   let tap = null;
   addEventListener('pointerdown', e => { tap = open && (e.target.id === 'c' || e.target.id === 'mb-look-zone') ? [e.clientX, e.clientY, e.timeStamp] : null; }, true);
   addEventListener('pointerup', e => { if (tap && open && e.timeStamp - tap[2] < 400 && Math.hypot(e.clientX - tap[0], e.clientY - tap[1]) < 12) close(); tap = null; }, true);
 
   function toggle(on = !open) {
-    if (!on && call) { call.restore = true; hang(call.s === 'ring'); }
-    open = on; root.classList.toggle('on', open); D.body.classList.toggle('ui-modal', open);
+    open = on; root.inert = !open; root.classList.toggle('on', open); D.body.classList.toggle('ui-modal', open);
     if (open) {
       D.exitPointerLock?.(); if (G.interact?.open) G.interact.close(); // 택시, 가게 창이 열린 채 폰이 위에 겹쳐 떠서 창이 둘이 되던 것
       // 통신사 가입 선물은 플레이어(신)에게 한 번만: 표시는 신 저장소(__god.s.gift)에. 몸마다 폰 저장소가 바뀌어 몸을 옮길 때마다 받던 것 (7차 비평)
@@ -756,15 +878,25 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
       if (!got()) G.ensureQuests().then(Q => { if (!got() && Q.addWon(FA.gift)) { sv.gift = 1; if (gd?.s) { gd.s.gift = 1; gd.sv?.(); } msg(T.telco, T.giftMsg); } data.q = Q; refresh(); });
       else quests();
       render();
-    } else { if (view.contains(D.activeElement)) D.activeElement.blur(); camFx(); }
+    } else {
+      if (call) hang(call.s === 'ring');
+      if (view.contains(D.activeElement)) D.activeElement.blur();
+      camFx();
+    }
     return open;
   }
-  function close() { toggle(false); pfClose(); }
+  function close() { toggle(false); pfClose(); AI?.closeWide?.(); }
 
   // 시민 전화와 문자: 대화한 적 있는(친밀도 있는) 시민이 가끔 먼저 연락한다. 전화는 만날 장소를 정하고, 가면 대화가 이어진다.
   let call = null, ringI = 0, rg = null;
+  // Answering ends the ringtone, but the caller still has audio focus.
+  function callFocus(active) {
+    D.body.classList.toggle('phone-call', active);
+    globalThis.dispatchEvent?.(new CustomEvent('koop:music-focus', { detail: { reason: 'call', active } }));
+  }
   const ring = on => {
-    clearInterval(ringI); root.classList.toggle('ring', !!on); if (!on) return;
+    clearInterval(ringI); root.classList.toggle('ring', !!on);
+    if (!on) { if (rg) rg.gain.value = 0; return; }
     try {
       ac ||= globalThis.__koopAC ||= new AudioContext(); ac.resume(); rg ||= ac.createGain(); rg.gain.value = .1 * (vol + .3); rg.connect(ac.destination);
       const beep = () => { const t = ac.currentTime; for (const [fq, dt] of [[988, 0], [1319, .12], [988, .5], [1319, .62]]) { const o = ac.createOscillator(), e = ac.createGain(); o.frequency.value = fq; e.gain.setValueAtTime(0, t + dt); e.gain.linearRampToValueAtTime(1, t + dt + .01); e.gain.exponentialRampToValueAtTime(.001, t + dt + .11); o.connect(e).connect(rg); o.start(t + dt); o.stop(t + dt + .13); } };
@@ -772,20 +904,24 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     } catch {}
   };
   const spot = n => { const an = n.anchors || {}, c = (an.leisure?.lat || an.work?.lat ? [an.leisure, an.work] : [an.home]).filter(a => a?.lat).map(a => { const [x, z] = toXZ(a.lat, a.lon); return { name: a.label, x, z }; }); return c.sort((a, b) => dd(a) - dd(b))[0]; };
-  function startCall(u, outgoing = false) {
-    const n = G.npc?.who(u); if (!n || call) return false;
-    const place = spot(n), at = Date.now();
-    const invite = !outgoing && place?.name && sv.lastTopic !== -1 && Math.random() < .2;
+  function startCall(u, kind = 'meeting', automatic = false) {
+    if (call || appointment || trip || pfU || G.npc?.open || (nav && kind !== 'out')) return false;
+    const n = G.npc?.who?.(u), sp = kind === 'meeting' && n && G.npc.meetingSpot?.(u);
+    if (!n || (kind === 'meeting' && !sp)) return false;
+    const at = Date.now();
     const topics = J.talk.map((_, i) => i).filter(i => i !== sv.lastTopic);
-    const topic = invite ? -1 : topics[F(Math.random() * topics.length)];
-    const lines = invite ? [fmt(J.calls[F(Math.random() * J.calls.length)], { p: place.name, d: n.districtShort })] : J.talk[topic];
-    sv.lastTopic = topic;
-    sv.lastRing = at;
-    const ct = sv.ct.find(c => c.u === u);
-    if (ct) ct.rang = at;
-    save();
-    call = { u, n, s: 'ring', sp: invite && place, lines, at, log: [], restore: open };
-    if (outgoing) answer(call);
+    const topic = sp ? -1 : topics[F(Math.random() * topics.length)];
+    const lines = sp ? [fmt(sp.again ? T.meetAgain : J.calls[F(Math.random() * J.calls.length)], {p:sp.name})] : J.talk[topic];
+    // Only unsolicited calls use up the automatic caller's cooldown.
+    if (automatic) {
+      sv.lastTopic = topic;
+      sv.lastRing = at;
+      sv.rings = [{ u, at }, ...(sv.rings || []).filter(r => r.u !== u && at - r.at < 90 * 60000)];
+      save();
+    }
+    call = {u,n,s:'ring',sp,lines,at,log:[],restore:open};
+    callFocus(true);
+    if (kind === 'out') answer(call);
     else { if (!open) toggle(true); else render(); ring(1); }
     return true;
   }
@@ -793,12 +929,31 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     c.s = 'on'; c.at = Date.now(); ring(0); cnt('call');
     c.log.push([false, c.lines[0]]); speak(c.lines[0]); render();
   }
+  function endCall() {
+    ring(0); call = null; callFocus(false);
+  }
   function hang(miss) {
-    if (!call) return; const c = call; ring(0); call = null;
-    if (sv.voice) window.speechSynthesis?.cancel();
+    if (!call) return; const c = call; endCall();
     if (miss) msg('📞 ' + c.n.displayName, T.missed, c.u);
     else if (c.log.length > 1) remember(c.u, c.log.at(-1)[1]);
-    if (c.restore) render(); else toggle(false);
+    if (sv.voice) window.speechSynthesis?.cancel();
+    if (open && !c.restore) toggle(false);
+    if (open) render(); else view.textContent = '';
+  }
+  const acceptMeeting = c => {
+    if (call !== c || c.s !== 'on') return;
+    hang();
+    agreeToMeet(c.u,c.n,c.sp);
+  };
+  function agreeToMeet(u,n,sp,question) {
+    const p = G.npc?.meetingSpot?.(u,sp.end);
+    if (!p || nav || appointment || trip || G.npc.open || p.x !== sp.x || p.z !== sp.z || p.name !== sp.name || p.start !== sp.start)
+      return toast('일정이 바뀌었어요. 다음에 만나요.');
+    const reply = f(question && p.again ? 'meetBack' : 'promise',{p:p.name,t:hm(p.end)});
+    const visit = p.wait(question,reply);
+    close(); setNav(visit); appointment = {...visit,u};
+    if (question) remember(u,reply);
+    else msg('📞 ' + n.displayName, reply, u);
   }
   async function reply(c, text, scripted) {
     text = text?.trim();
@@ -828,25 +983,32 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     if (c.s === 'ring') return head + `<div class=cbt><button class=no data-k=${A(() => hang(1))}>📵<span>${T.decline}</span></button><button class=yes data-k=${A(() => answer(c))}>📞<span>${T.accept}</span></button></div></div>`;
     const preset = i => btn(c.lines[i], () => reply(c, c.lines[i], c.lines[i + 1]), 'k');
     const choices = c.log.length > 1 ? '' : !c.sp ? preset(1) + preset(3)
-      : btn(f('meetGo', { p: esc(c.sp.name), d: dist(dd(c.sp)) }), () => {
-        setNav({ ...c.sp, meet: c.u }); msg('📞 ' + n.displayName, f('promise', { p: c.sp.name }), c.u); hang(); close();
-      }, 'g') + btn('지금은 어려워요', () => reply(c, '지금은 어려워요', '알겠어요. 다음에 시간 맞을 때 봐요.'), 'k');
-    return head + '<div class=dialog aria-live=polite>' + c.log.map(([me, t]) => `<div class="cb${me ? ' me' : ''}">${esc(t)}</div>`).join('')
+      : btn(f('meetGo', { p: esc(c.sp.name), d: dist(dd(c.sp)) }) + ' (~' + hm(c.sp.end) + ')', () => acceptMeeting(c), 'g')
+        + btn(T.later, () => hang(), 'k');
+    return head + '<div class=dialog aria-live=polite>' + c.log.map(([me, t]) => `<div class="cq cb${me ? ' me' : ''}">${esc(t)}</div>`).join('')
       + (c.busy ? '<div class=cb>...</div>' : '') + '</div>' + choices
       + `<form class=cin><input maxlength=120 autocomplete=off placeholder="${T.sayPh}" ${c.busy ? 'disabled' : ''}><button>${T.send}</button></form>`
       + btn('통화 종료', () => hang(), 'end') + '</div>';
   };
   const contact = () => {
-    const npc = G.npc; if (sv.dnd || !npc?.who || call || trip || !sv.ct.length) return;
-    const cs = sv.ct.filter(c => npc.aff(c.u) > .02 && npc.who(c.u)); if (!cs.length) return;
-    const c = cs[F(Math.random() * cs.length)], n = npc.who(c.u);
-    const now = Date.now(), closeFriend = npc.aff(c.u) >= .6 || c.r === 'f';
-    const hour = gameHour() ?? (new Date().getUTCHours() + 9) % 24;
-    const canRing = hour >= 9 && hour < 22 && !G.map.moving() && !open && !D.hidden && !D.body.classList.contains('ui-modal') && st.mode === 'walk'
-      && !G.map?.bigOpen && now - (sv.lastRing || 0) >= 15 * 60000
-      && now - (c.rang || 0) >= (closeFriend ? 25 : 90) * 60000;
-    if (canRing && Math.random() < (closeFriend ? .45 : .1)) startCall(c.u);
-    else { const L = (c.r && J.relT?.[c.r]) || J.texts, t = fmt(L[F(Math.random() * L.length)], { p: spot(n)?.name || n.districtShort, d: n.districtShort }); /* 원래 알던 사이(친구, 동료, 이웃)는 그 사이다운 문자 */ msg('💬 ' + n.displayName, t, c.u); remember(c.u, t); toast(f('newText', { n: n.displayName })); refresh(); }
+    const npc = G.npc; if (sv.dnd || !npc?.who || call || appointment || trip) return;
+    const cs = sv.ct.filter(c => npc.aff(c.u) > .02 && npc.who(c.u));
+    const now = Date.now(), hour = gameHour() ?? (new Date().getUTCHours() + 9) % 24;
+    const friends = new Set(npc.friendIds?.() || []);
+    const ids = [...new Set([...friends,...cs.map(c=>c.u)])];
+    if (ids.length && hour >= 9 && hour < 22 && !G.map?.moving?.() && !open && !nav && !npc.open
+      && !D.hidden && !D.body.classList.contains('ui-modal') && (G.st.mode || 'walk') === 'walk'
+      && !G.map?.bigOpen && now - (sv.lastRing || 0) >= 15 * 60000) {
+      const u = ids[F(Math.random() * ids.length)], ct = sv.ct.find(c => c.u === u);
+      const closeFriend = friends.has(u) || npc.aff(u) >= .6 || ct?.r === 'f';
+      if (now - (sv.rings?.find(r => r.u === u)?.at || 0) >= (closeFriend ? 25 : 90) * 60000 && Math.random() < (closeFriend ? .45 : .1)) {
+        if (sv.lastTopic !== -1 && Math.random() < .2 && startCall(u, 'meeting', true)) return;
+        if (startCall(u, 'talk', true)) return;
+      }
+    }
+    if (cs.length && Math.random() < .55) {
+      const c = cs[F(Math.random() * cs.length)], n = npc.who(c.u);
+      const L = (c.r && J.relT?.[c.r]) || J.texts, t = fmt(L[F(Math.random() * L.length)], { p: spot(n)?.name || n.districtShort, d: n.districtShort }); /* 원래 알던 사이(친구, 동료, 이웃)는 그 사이다운 문자 */ msg('💬 ' + n.displayName, t, c.u); remember(c.u, t); toast(f('newText', { n: n.displayName })); refresh(); }
   };
   sv.nextC = X(sv.nextC || 0, Date.now() + 6e5); save();
   // 함께 사는 가족의 문자 (body.js familyOf: 가구 유형에서 추정한 호칭). 그 시각(게임 시계)에 어울리는 말만, 12 ~ 25분에 한 번
@@ -861,25 +1023,43 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     msg(f('famFrom', { n: nm }), t); toast(f('newText', { n: nm })); refresh();
   };
   sv.nextF = X(sv.nextF || 0, Date.now() + 15e4);
-  G.ensureUi?.().then(u => { u.addBusy?.(() => open || !!pfU); u.addHelp?.('📱 스마트폰', T.help); }, () => {});
+  G.ensureUi?.().then(u => { u.addBusy?.(() => open || !!pfU || !!AI?.isWideOpen?.()); u.addHelp?.('📱 스마트폰', T.help); }, () => {});
   addEventListener('keydown', e => {
+    if (D.getElementById('citizen-picker')) return;
+    if (e.code === 'Escape' && AI?.isWideOpen?.()) { AI.closeWide(); return; }
     if (e.code === 'Escape' && pfU) { pfClose(); return; }
     if (!open) return;
     if (e.code === 'Escape') close();
-    else if (e.code === 'Backspace' && D.activeElement?.tagName !== 'INPUT' && cur) { go(null); e.preventDefault(); }
+    else if (e.code === 'Backspace' && cur && (D.activeElement?.type === 'range' || !/^(INPUT|TEXTAREA|SELECT)$/.test(D.activeElement?.tagName || ''))) { go(null); e.preventDefault(); }
   });
 
   // 0.1초마다 길안내 화살표, 1초마다 시계와 실시간 앱(도착 시간) 갱신.
   let tk = 0;
   setInterval(() => {
+    if (appointment && !(tk % 10) && expired()) {
+      setNav(null); toast('일정이 바뀌었어요. 다음에 만나요.'); refresh();
+    }
+    if (appointment && !nav && dd(appointment) >= 25) setNav(null);
+    if (nav?.present && !nav.present()) {
+      setNav(null); toast('지금은 근처에 없어요.'); refresh();
+    }
     if (nav) {
       const dx = nav.x - P.x, dz = nav.z - P.z, d = H(dx, dz), y = st.camYaw;
-      if (d < 25 && !G.map.walkRoute() && (st.mode !== 'fly' || !G.map.moving())) { const mt = nav.meet; toast(f('arrived', { n: nav.name })); speak(f('vArr', { n: nav.name })); setNav(null); if (mt) { cnt('meet'); toast(T.met); openChat(mt); } refresh(); }
-      else {
+      const near = appointment?.near || nav.near;
+      if (travel) {
         const label = G.map.moving() ? '이동 중지' : '자동 이동';
         if (travel.dataset.label !== label) { travel.dataset.label = label; travel.textContent = label; }
+      }
+      if (near ? d < 6 && near() : d < 25 && !G.map?.walkRoute?.() && (st.mode !== 'fly' || !G.map?.moving?.())) {
+        const line = appointment ? '약속 장소예요. 만나서 직접 말을 걸어 보세요.' :
+          near ? '가까이에 있어요. 직접 말을 걸어 보세요.' : f('arrived', { n: nav.name });
+        toast(line);
+        speak(near ? line : f('vArr', { n: nav.name }));
+        nav = null; if (G.map) G.map.phoneGoal = null; navEl.style.display = 'none'; refresh();
+      }
+      else {
         navEl.firstChild.style.transform = `rotate(${atan2(dx * cos(y) - dz * sin(y), -dx * sin(y) - dz * cos(y))}rad)`;
-        navEl.children[1].textContent = nav.name; navEl.children[2].textContent = dist(d);
+        navEl.children[2].textContent = dist(d);
         const th = J.vTh[nav.th]; if (th && d < th) { nav.th++; speak(f('vDist', { d: th >= 1e3 ? th / 1e3 + T.vKm : th + T.vM, r: relDir(atan2(dx * cos(y) - dz * sin(y), -dx * sin(y) - dz * cos(y))) })); }
       }
     }
@@ -889,7 +1069,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     if (order && performance.now() > order.t) { toast(f('foodDone', { s: order.s, m: order.m })); msg(T.food, f('foodMsg', { s: order.s, m: order.m, p: won(order.p) })); cnt('food'); order = null; refresh(); }
     if (++tk % 10) return;
     tm.textContent = kst();
-    if (open && !call && (/sub|bus|bike|taxi|food/.test(cur) || ext[cur]?.live)) refresh();
+    if (open && (/sub|bus|bike|taxi|food/.test(cur) || ext[cur]?.live)) refresh();
     if (call) { if (call.s === 'ring' && Date.now() - call.at > 2e4) hang(1); else if (open && call.s === 'on') view.querySelector('.call > small').textContent = duration(call); }
     if (Date.now() > sv.nextC) { sv.nextC = Date.now() + (6e5 + Math.random() * 6e5); save(); contact(); }
     if (Date.now() > sv.nextF) { sv.nextF = Date.now() + (72e4 + Math.random() * 78e4); save(); famText(); }
@@ -917,5 +1097,5 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
   }, 100);
   tm.textContent = kst();
 
-  return { toggle, close, go, setNav, addApp, call: startCall, contact, get open() { return open; }, get nav() { return nav; } };
+  return { toggle, close, go, writeTo, setNav, addApp, call: startCall, contact, get open() { return open; }, get nav() { return nav; } };
 }

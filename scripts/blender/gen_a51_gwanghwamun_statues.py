@@ -10,7 +10,7 @@ paired with `farShapes["gwanghwamun-statues"]` in `public/data/landmarks-meta.js
 
 Elevation & Grounding:
   - Midpoint anchor DEM = 37.74 m.
-  - King Sejong site DEM = 37.79 m (range 37.70..37.99 m) -> local plaza deck at y = +0.18 m with -2.50 m granite skirt.
+  - King Sejong site DEM = 37.79 m (range 37.70..37.99 m) -> paving DEM +0.127 m, throne starts at +4.38 m.
   - Admiral Yi site DEM  = 38.10 m (range 38.02..38.41 m) -> local plaza deck at y = +0.46 m with -2.50 m granite skirt.
   - Both monuments face South (+Z) down Sejong-daero and stay strictly clear of the east carriageway and west Sejong Center.
 
@@ -188,7 +188,9 @@ class BucketBuilder:
                 line.append(v)
                 height = max(0, (p.z - (1 if king else 2)) / (3.4 if king else 9))
                 lamps = 9 if king else 2
-                falloff = .143 / (1 + height * 1.51)
+                # The plinth of the admiral has two pools of light at its
+                # base. Preserve the change of slope between stone courses.
+                falloff = (.143 if king else .40) / (1 + height * 1.51)
                 beam = 1 - .57 * (1 - height)**3 * math.cos(lamps * math.tau * t)
                 self.lamp_levels[v] = .028 + falloff * beam * (1 if front else .53)
         for i in range(count):
@@ -326,19 +328,26 @@ class BucketBuilder:
             # The loader switches off emission in daylight. At night, each loop
             # samples a row in one tiny light ramp at the baked intensity.
             uv = mesh.uv_layers.new(name="Uplight")
-            key = Vector((-.54, -.674, -.482)).normalized()
-            fill = Vector((.83, -.32, -.24)).normalized()
+            # A golden key from below, steeper side grazing light, and a
+            # faint return on the brow. Store all three in the existing UV.
+            key = Vector((-.56, -.82, -.35)).normalized()
+            fill = Vector((.88, -.22, -.37)).normalized()
+            sky = Vector((.17, -.47, .86)).normalized()
             for i, normal in enumerate(mesh.corner_normals):
                 index = mesh.loops[i].vertex_index
+                tint = 0
                 if levels:
                     level = levels[index]
+                    if isinstance(level, tuple):
+                        level, tint = level
                 else:
                     n = normal.vector
                     light = max(0, n.dot(key))
                     rim = max(0, n.dot(fill))
                     ao = max(vert_cols[index][:3]) ** .52
-                    level = min(1, ao * (.03 + .61*light + .29*rim + .52*light**9))
-                uv.data[i].uv = ((round(level*31)+.5)/32, (row+.5)/3)
+                    bounce = max(0, n.dot(sky))
+                    level = min(1, ao * (.026 + .61*light + .36*rim + .135*bounce + .58*light**11))
+                uv.data[i].uv = ((round(level*31)+.5)/32, (row+.5-tint)/3)
             tex = nt.nodes.new("ShaderNodeTexImage")
             tex.image = wash
             nt.links.new(tex.outputs["Color"], bsdf.inputs["Emission Color"])
@@ -468,10 +477,10 @@ def winged_throne(g, y, z):
     g.box(0, y, z, 4.10, .11, 3.90, OCHRE)
     g.box(0, y+.11, z+.58, 3.20, .49, 2.64, ROYAL, .79)
     g.box(0, y+.60, z+.58, 3.27, .075, 2.71, GILT)
-    for i in range(-2, 3):
-        g.box(i*.62, y+.153, z+1.91, .58, .39, .062, ROYAL, .97, cap_bot=True)
-        g.box(i*.62, y+.193, z+1.952, .49, .31, .027, OCHRE, 1.16, cap_bot=True)
-        g.ellipsoid(i*.62, y+.35, z+1.976, .095, .095, .031, 8, 4, GILT)
+    for i in (-1.5, -.5, .5, 1.5):
+        g.box(i*.78, y+.153, z+1.91, .74, .39, .062, ROYAL, .97, cap_bot=True)
+        g.box(i*.78, y+.193, z+1.952, .64, .31, .027, OCHRE, 1.16, cap_bot=True)
+        g.ellipsoid(i*.78, y+.35, z+1.976, .188, .134, .031, 8, 3, ROYAL, .79)
     g.box(0, y+.12, z-.77, 3.85, 1.92, 2.16, OCHRE, .83)
     g.box(0, y+1.98, z-.77, 3.94, .17, 2.25, GILT)
     g.box(0, y+2.15, z-1.55, 3.65, 1.39, .33, ROYAL, .82)
@@ -585,7 +594,7 @@ def king_figure(g, y, z):
     for j in range(-5, 6):
         a = .241*j
         king.detail(GILT, (1.111*math.sin(a), 2.87, .035+.917*math.cos(a)),
-                    (.107, .077, .063), 1, 8, 4)
+                    (.107, .077, .063), .92, 6, 3)
     for s in (-1, 1):
         king.line(GILT, [(.341*s, 4.616, .277), (.411*s, 4.491, .467),
                          (.253*s, 4.225, .719), (.047*s, 4.081, .772)], [.067, .071, .052, .031])
@@ -596,13 +605,13 @@ def king_figure(g, y, z):
                           (3.218, .445, .697, .14, 1.312*s, .119, .93),
                           (3.855, .452, .678, -.018, 1.224*s, .072, 1),
                           (4.172, .389, .575, -.081, 1.135*s, .035, 1.1),
-                          (4.374, .231, .411, -.077, .962*s)], n=24, folds=6)
+                          (4.374, .231, .411, -.077, .962*s)], n=20, folds=6)
         king.form(ROYAL, [(2.208+.448*lift, .146, .337, .637, 1.246*s, .082, .72),
                           (2.405+.424*lift, .31, .54, .718, 1.30*s, .13, .85),
                           (2.827+.313*lift, .401, .71, .703, 1.317*s, .112, .89),
                           (3.188+.436*lift, .371, .716, .724, 1.324*s, .094, .96),
                           (3.397+.472*lift, .301, .574, .82, 1.343*s, .079, 1.12),
-                          (3.484+.617*lift, .108, .364, .939, 1.345*s)], n=24, folds=6)
+                          (3.484+.617*lift, .108, .364, .939, 1.345*s)], n=20, folds=6)
         if lift:
             king.line(ROYAL, [(-1.354, 3.432, .632), (-1.346, 3.669, 1.097), (-1.396, 3.904, 1.414),
                               (-1.416, 4.026, 1.531)], [.334, .355, .309, .248], 1.02, 16)
@@ -612,23 +621,33 @@ def king_figure(g, y, z):
                                   (-1.089, 3.436-i*.17, 1.175-i*.108)], [.014, .041, .053, .014], .89)
         cy = 3.154 + .852*lift
         cx = (1.308+.105*lift)*s
-        king.detail(OCHRE, (cx, cy, 1.329+.167*lift), (.273, .251, .106), .73)
+        king.detail(OCHRE, (cx, cy, 1.329+.167*lift), (.273, .251, .106), .73, 8, 4)
         king.line(GILT, [(cx+.251*math.cos(a), cy+.221*math.sin(a), 1.37+.166*lift+.035*math.sin(a))
-                         for a in (math.tau*j/16 for j in range(16))], .039, loop=True)
+                         for a in (math.tau*j/16 for j in range(16))], .039, n=5, loop=True)
     # Raised roundel, concentric piping and curling relief on the chest.
-    king.detail(OCHRE, (0, 3.656, .765), (.585, .58, .123), 1.49, 24, 8)
+    king.detail(OCHRE, (0, 3.656, .765), (.585, .58, .123), 1.43, 20, 6)
     for r in (.564, .507):
-        king.line(GILT, [(r*math.cos(i*.25*math.pi/4), 3.656+r*math.sin(i*.25*math.pi/4), .812)
-                        for i in range(32)], .019, loop=True)
-    for i in range(9):
-        a = i*math.tau/9
-        king.line(GILT, [(r*math.sin(a+t), 3.656+r*math.cos(a+t), .899-.237*r*r)
-                        for t, r in [(0, .24), (.085, .351), (.228, .444), (.464, .418),
-                                    (.492, .329), (.332, .311), (.281, .387)]],
-                  [.013, .026, .027, .026, .022, .016, .011], .87, 5)
-    king.line(GILT, [(.175*math.cos(a), 3.658+.175*math.sin(a), .89)
-                    for a in (j*math.tau/16 for j in range(16))], .025, .88, 5, True)
-    king.detail(GILT, (0, 3.659, .885), (.086, .083, .041))
+        king.line(GILT, [(r*math.cos(i*math.tau/24), 3.656+r*math.sin(i*math.tau/24), .812)
+                        for i in range(24)], .019, .76, n=4, loop=True)
+    # A low, curled relief under the collar. The contours hug the convex
+    # roundel, keeping the chased lines visible without casting thick hoops.
+    def chase(points, width):
+        king.line(ROYAL, [(u, 3.656+v, .772+.123*math.sqrt(max(0, 1-(u*u+v*v)/.338)))
+                         for u, v in points], width, 1.11, 4)
+    chase([(.32, .062), (.204, -.008), (.081, .039), (-.074, -.143), (-.174, -.157),
+           (-.263, -.091), (-.239, .032), (-.103, .13), (.073, .177), (.182, .257),
+           (.146, .37), (.008, .418), (-.177, .378), (-.346, .219), (-.414, .033),
+           (-.354, -.211), (-.163, -.356), (.114, -.376), (.304, -.274), (.388, -.11),
+           (.304, -.14), (.218, -.251), (.093, -.231), (-.01, -.243)],
+          [.011, .043, .033, .046, .037, .052, .042, .038, .043, .051, .045,
+           .034, .036, .035, .042, .036, .033, .043, .033, .022, .031, .027, .021, .011])
+    for side in (-1, 1):
+        chase([(side*u, v) for u, v in ((.112, .287), (.179, .179), (.302, .233), (.355, .14),
+                                         (.287, .095), (.268, .157))],
+              [.018, .029, .019, .023, .017, .009])
+        chase([(side*u, v) for u, v in ((.065, -.11), (.119, -.214), (.18, -.18))],
+              [.018, .019, .007])
+    king.detail(GILT, (.135, 3.73, .888), (.038, .036, .036), .9, 6, 4)
     king.detail(ROYAL, (0, 4.642, -.027), (.348, .391, .369), .85)
     portrait(Casting(g, y+5.125, z+.028, .959), True)
     # Layered cap with the two high, swept wing lobes of the ikseongwan.
@@ -812,12 +831,8 @@ def standing_figure(g, y, z):
 
 
 # Hand-drawn inscription paths on a 10 by 10 grid. Each digit pair is one
-# (column, row). The same carving conforms to either pedestal's front slope.
+# (column, row) of the vertical Hanja inscription.
 INSCRIPTIONS = {
-    "세": "212407 2437 4353 5158 8188",
-    "종": "1171 4113 4173 4345 0585 362728395968675636",
-    "대": "31010636 5158 5484 8188",
-    "왕": "11314233130211 2325 0555 7075 7292 362728395968675636",
     "忠": "1215858212 4046 1709 36384878 4657 7789",
     "武": "1131 0282 505466788988 2343 2327 1525 1518 0847 7181",
     "公": "3104 6184 4418 1877 5689",
@@ -851,28 +866,190 @@ def lettering(stone, text, x, y, z, size, pitch, slope, vertical=False):
                            project(x1-dy+dx*.44, y1+dx+dy*.44), project(x0-dy-dx*.44, y0+dx-dy*.44), color)
 
 
+# Photographic references for the inset face, dotted vowels, dark instrument
+# plinths and recessed lamps. Profiles are approximate and authored in metres.
+# https://www.theseoulguide.com/statue-of-king-sejong-the-great/
+# https://commons.wikimedia.org/wiki/File:King_sejong_the_great_gwanghwamun_square_police-859145.jpg
+# https://commons.wikimedia.org/wiki/File:Gatekeeper_Patrol_(수문장_순라의식)_-_panoramio_-_골뱅이_(1).jpg
+def royal_inscription(stone, y, z):
+    """Draw 세종대왕 in the early Hangul style on the stone itself, without a font."""
+    black = (*hex_rgb(0x262323), 1)
+    # Coordinates are relative to the centre of each character, in hundredths
+    # of the glyph height. Both large circles in 왕 have hollow counters.
+    def point(u, v):
+        h = v * .0085
+        return stone._v((cx + u*.0085, y + h, z - h*.06), black)
+
+    def oval(u, v, rx=8, ry=8, hollow=False):
+        count = 14 if hollow else 8
+        def ring(r):
+            return [point(u+(rx-r)*math.cos(math.tau*i/count),
+                          v+(ry-r)*math.sin(math.tau*i/count)) for i in range(count)]
+        outer = ring(0)
+        if hollow:
+            inner = ring(9)
+            for i in range(count):
+                stone.bm.faces.new((outer[i-1], outer[i], inner[i], inner[i-1]))
+        else:
+            stone.bm.faces.new(outer)
+
+    def bar(u, v, x, h):
+        a = math.atan2(h-v, x-u) + math.pi*.5
+        stone.bm.faces.new([point(i+4.8*math.cos(t), j+4.8*math.sin(t))
+                            for i, j, start in ((u, v, a), (x, h, a+math.pi))
+                            for t in (start, start+math.pi/3, start+2*math.pi/3, start+math.pi)])
+
+    for letter, cx in zip("세종대왕", (-1.6935, -.5645, .5645, 1.6935)):
+        if letter == '세':
+            bar(-46, -25, -22, 22)
+            bar(-22, 22, 0, -25)
+            oval(7, 2)
+            bar(21, 31, 21, -31)
+            bar(40, 31, 40, -31)
+        elif letter == '종':
+            bar(-35, 41, 35, 41)
+            bar(-33, 11, 0, 32)
+            bar(0, 32, 33, 11)
+            oval(0, 11, 7, 6)
+            bar(-43, -1, 43, -1)
+            bar(0, -11, 0, -15)
+            oval(0, -33, 22, 19, True)
+        elif letter == '대':
+            bar(-40, 22, -3, 22)
+            bar(-35, 22, -35, -23)
+            bar(-35, -23, -3, -23)
+            bar(14, 31, 14, -30)
+            oval(28, 0)
+            bar(42, 31, 42, -30)
+        else:
+            oval(-27, 30, 21, 18, True)
+            oval(-27, 6, 7, 6)
+            bar(-49, -5, -2, -5)
+            bar(15, 42, 15, -9)
+            oval(33, 18)
+            bar(0, -13, 0, -17)
+            oval(0, -35, 22, 19, True)
+
+
+def plaza_height(x):
+    # Local fit to the paved surface DEM + .127, at the measured break in
+    # gradient near world x=-100. Used only by the lamps and buried sockets.
+    return .187 - (x+.7)*(.02 if x < -.7 else .01)
+
+
 def sejong_base(stone, light, y, z):
-    # Long sloping stone courses below the narrower square seat slab.
+    """Three stone courses and a splayed, recessed central inscription bay."""
+    # At grade the two wings come together at a shallow sill. The shoulder
+    # stones turn into the inset as they climb. Front, flanks and corners share
+    # positions and have individual shading and night falloff.
+    front = z+2.88
+    foot, bay_start, crown = y+.29, y+1.25, y+3.32
+
+    shoe = y+.13
+
+    def profile(h, lip=False):
+        t = (h-foot)/(crown-foot)
+        half = 5.90-1.22*t
+        a = 2.23+1.41*t
+        face = z + 4.42-1.42*t
+        b = z - 7.0 + 1.23*t
+        if h == shoe:
+            half, face, b = 5.715, z+4.235, z-6.815
+        inner = front - .06*(h-y-2.27) if lip else face
+        return [(-half, face), (-a, face), (-a+.115, inner), (a-.115, inner),
+                (a, face), (half, face), (half, b), (-half, b), (-half, face)]
+
+    def row(h0, h1, tone, lip=False, sill=False, seam=False):
+        low, high = profile(h0, lip), profile(h1, lip or sill)
+        for i, divisions in enumerate((3, 1, 6, 1, 3, 6, 1, 6)):
+            # The unlit back shares the granite material with the buried skirt.
+            m = stone if i == 6 else light
+            wall = i in (5, 7)
+            recess = i in (1, 3) and lip
+            # Sample the row of flush lamps only on the shoe and
+            # the foot. Above this the individual cones blend into one wash.
+            footlight = h0 <= foot
+            count = 1 if seam or sill else divisions
+            if footlight:
+                count = (3, 1, 8, 1, 3, 6, 1, 6)[i]
+            panel = i == 2 and lip
+            # The middle four monumental blocks have plumb joints. No joint
+            # crosses a letter. This bay spans the two upper stone courses.
+            if panel and h0 > bay_start:
+                continue
+            if panel and h0 == bay_start:
+                top, top_h = profile(crown, True), crown
+            else:
+                top, top_h = high, h1
+
+            def vertex(corners, h, u, shade):
+                (x0, z0), (x1, z1) = corners[i:i+2]
+                x, wz = x0 + u*(x1-x0), z0 + u*(z1-z0)
+                if panel and count > 1 and 0 < u < 1:
+                    x = (u*count-3)*1.129
+                # Penumbra under the overhang and at the inner corners.
+                if panel:
+                    shade *= 1.05 - .22*(2*u-1)**6
+                if recess:
+                    shade *= .43 if u == (1 if i == 1 else 0) else .79
+                v = m._v((x, h, wz), (*hex_rgb(0xd8d3ca, shade*tone), 1))
+                if m is light:
+                    ht = max(0, (h-foot)/(crown-foot))
+                    # V moves from the stone row toward the existing amber
+                    # row. Interpolation is baked into the Sejong masonry UVs
+                    # only. The shared 32x3 texture and lamp colour stay fixed.
+                    pulse = math.cos(math.tau*((wz-z+7)/1.88 if wall else x/1.2))
+                    base = .21+.64*(1-ht)**1.6
+                    wash = base + .14*pulse*math.exp(-8*ht)
+                    if panel:
+                        wash = .45 - .10*(2*u-1)**4 - .13*ht
+                    if wall:
+                        wash *= .95
+                    if recess or seam:
+                        wash *= .60
+                    if h == shoe:
+                        wash *= .32
+                    m.lamp_levels[v] = (wash, .86-.64*ht)
+                return v
+
+            for j in range(count):
+                lo, hi = j/count, (j+1)/count
+                shade = .96 if footlight else .963 + .037*math.cos(i*1.76+j*3.2+h0*6.3)
+                # Thin, flush grout. The slab and joint use common coordinates,
+                # including at grazing angles. No floating decals or z fighting.
+                span = count*1.129 if panel else max(.2, math.dist(low[i], low[i+1]))
+                w = .016/span if j and not footlight else 0
+                for a, b, c in ((lo, lo+w, .32), (lo+w, hi, shade)):
+                    if b <= a:
+                        continue
+                    m.bm.faces.new((vertex(low, h0, a, c*.90), vertex(low, h0, b, c*.90),
+                                    vertex(top, top_h, b, c), vertex(top, top_h, a, c)))
+
+    # Grounded shoe with an undercut. The plaza is continuous between this
+    # foundation and the three separate instrument plinths.
+    stone.box(0, SKIRT_Y, z-1.29, 11.43, y+.13-SKIRT_Y, 11.05, SKIRT_GRANITE, .84, cap_top=False)
+    row(shoe, foot, .68)
+    row(foot, y+.71, .84)
+    row(y+.71, y+.77, .66, sill=True)
+    row(y+.77, y+1.23, .87, lip=True)
+    row(y+1.23, bay_start, .35, lip=True, seam=True)
+    row(bay_start, y+2.30, .95, lip=True)
+    row(y+2.30, y+2.32, .32, lip=True, seam=True)
+    row(y+2.32, crown, .96, lip=True)
+    stone.frustum_box(0, crown, z-1.385, 9.36, 8.77, 9.065, 8.47, .19, GRANITE_MAIN, .91, cap_bot=True)
+    # Seat base and dark joints between the granite blocks.
     centre = z-.80
-    stone.box(0, y+.68, centre, 9.88, .153, 7.82, GRANITE_MID)
-    for j in range(3):
-        w = 9.88-.86*j
-        d = 7.82-.54*j
-        h = y+.833+.89*j
-        stone.frustum_box(0, h, centre, w, d, w-.85, d-.53, .875, GRANITE_LIGHT, .93+.027*j, wash=light)
-        stone.box(0, h+.874, centre, w-.86, .016, d-.54, GRANITE_MID)
-        for k in range(-4, 5):
-            lower, upper = w*k/9.1, (w-.85)*k/9.1
-            stone.quad((lower-.009, h, centre+d*.5+.009), (lower+.009, h, centre+d*.5+.009),
-                       (upper+.009, h+.875, centre+(d-.53)*.5+.009),
-                       (upper-.009, h+.875, centre+(d-.53)*.5+.009), GRANITE_MID)
-    stone.frustum_box(0, y+3.503, centre, 5.75, 5.26, 5.75, 5.26, .592, GRANITE_MID, wash=light)
-    stone.box(0, y+4.095, centre, 5.86, .105, 5.35, GRANITE_MAIN)
-    lettering(stone, "세종대왕", 0, y+2.465, centre+3.44, .818, 1.062, .303)
+    stone.frustum_box(0, y+3.51, centre, 5.75, 5.26, 5.75, 5.26, .585, GRANITE_MID, .77, wash=light)
+    for k in range(-2, 3):
+        stone.box(k*.96, y+3.512, centre+2.63, .019, .58, .018, SKIRT_GRANITE, .66)
+    stone.box(0, y+4.095, centre, 5.86, .105, 5.35, GRANITE_MAIN, .9)
+    royal_inscription(stone, y+2.27, front+.016)
     for k in range(-4, 5):
-        light.box(k*1.15, y+.683, z+3.444, .294, .044, .151, DAY_WARM_LED)
-    for s in (-1, 1):
-        light.box(s*3.222, y+3.503, centre, .149, .052, 4.68, DAY_WARM_LED)
+        x = k*1.2
+        light.bm.faces.new([light._v((x+.112*math.sin(a), plaza_height(x)+.016, z+5.53+.112*math.cos(a)),
+                                     (*hex_rgb(DAY_WARM_LED, .72), 1))
+                            for a in (i*math.tau/8 for i in range(8))])
+
 
 
 def admiral_base(stone, light, y, z):
@@ -896,6 +1073,116 @@ def admiral_base(stone, light, y, z):
         light.box(s*1.368, y+10.148, z+1.652, .554, .056, .091, DAY_WARM_LED)
 
 
+def instrument_metal(bucket, x, y, z, profile, facings=16):
+    """Spin a section including its inside wall, from the outer foot to the well."""
+    rings = []
+    for r, h, tint, shade in profile:
+        color = (*hex_rgb(tint, shade), 1)
+        rings.append([bucket._v((x+r*math.sin(i*math.tau/facings), y+h,
+                                 z+r*math.cos(i*math.tau/facings)), color) for i in range(facings)])
+    bucket.join_rings(rings)
+
+
+def instruments(stone, bronze, gold, z):
+    # Viewed north: dial on the left, celestial rings on the right.
+    # https://www.theseoulguide.com/wp-content/uploads/2013/09/king_sejong_and_gwanghwamun_gate_on_gwanghwamun_square_in_seoul.jpg
+    # Preserve the existing three socket locations. Dimensions and detail of
+    # the displays approximate the photos. The instruments are static.
+    def plinth(x, z, w):
+        y = plaza_height(x)
+        stone.box(x, y-.19, z, w-.12, .265, w-.12, 0x282522, .75, cap_top=False)
+        stone.frustum_box(x, y+.075, z, w-.12, w-.12, w, w, .091, 0x413d37, cap_top=False)
+        stone.box(x, y+.166, z, w, .112, w, 0x252622, cap_top=False)
+        stone.frustum_box(x, y+.278, z, w, w, w-.035, w-.035, .019, 0x46433d)
+        return y + .297
+
+    # Angbuilgu. A raised, hollow bowl with four curved legs, a lip that
+    # stands proud of the casting and a shadow pointer inside it.
+    x, cx = -3.7, 3.7
+    y = plinth(x, z, 1.58)
+    for s in (-1, 1):
+        bronze.box(x+s*.426, y, z, .114, .058, .94, BRONZE_LIGHT)
+        for t in (-1, 1):
+            bronze.tube_path([(x+s*r, y+h, z+t*r) for r, h in
+                              ((.427, .04), (.437, .141), (.409, .262), (.439, .424), (.481, .625))],
+                             [.057, .037, .050, .043, .065], 5, 0xac7f49)
+    instrument_metal(bronze, x, y, z, [
+        (.074, .091, BRONZE_DARK, .65), (.28, .14, BRONZE_MAIN, .95), (.431, .26, 0x93683a, 1),
+        (.536, .44, 0xa6733e, 1), (.55, .576, 0x926437, .77), (.749, .594, BRONZE_MAIN, 1),
+        (.75, .637, 0xd2a663, 1.16), (.521, .637, BRONZE_LIGHT, 1.12), (.461, .403, BRONZE_MAIN, .84),
+        (.312, .249, 0x93683a, .82), (.09, .146, BRONZE_MAIN, .77)])
+    gold.tube_path([(x, y+.227, z+.302), (x, y+.61, z-.148)], [.039, .011], 5, GOLD_MAIN)
+
+    # Cheugugi. Split stone block, drip lip and two bronze collars on an open
+    # barrel. Its rim stays below the inscription at pedestrian eye height.
+    gz = z+.40
+    y = plinth(0, gz, 1.36)
+    stone.box(0, y, gz, .58, .422, .58, 0xb2aea4, .95, cap_top=False)
+    stone.frustum_box(0, y+.422, gz, .58, .58, .531, .531, .042, GRANITE_MAIN)
+    instrument_metal(bronze, 0, y+.46, gz, [
+        (.191, 0, BRONZE_DARK, 1), (.194, .07, 0xb49259, 1), (.176, .081, 0x967243, .78),
+        (.176, .403, BRONZE_LIGHT, 1), (.189, .416, 0xb7975f, 1), (.189, .45, BRONZE_MAIN, 1),
+        (.177, .46, 0x926734, 1), (.177, .544, 0x9b7848, .95), (.191, .557, GOLD_MAIN, .95),
+        (.19, .58, GOLD_BRIGHT, 1), (.152, .58, BRONZE_LIGHT, 1), (.152, .084, BRONZE_DARK, .42)], 12)
+
+    # Honcheoneui. Inclined concentric hoops, a central globe and four
+    # supports that leave the lower hemisphere visible at street level.
+    y = plinth(cx, z, 1.75)
+    cy = y+.966
+    for s in (-1, 1):
+        bronze.box(cx+s*.55, y, z, .143, .053, 1.23, BRONZE_LIGHT)
+        for t in (-1, 1):
+            bronze.tube_path([(cx+s*r, y+h, z+t*r) for r, h in
+                              ((.55, .04), (.59, .206), (.536, .58), (.556, .94))],
+                             [.061, .038, .051, .068], 5, 0x916731)
+    for radius, tilt, bearing, thickness, col in [
+            (.797, 0, 0, .057, 0xd2a663), (.711, 90, 0, .037, 0x957142),
+            (.703, 90, 90, .031, BRONZE_LIGHT), (.565, 38, 22, .028, GOLD_MAIN),
+            (.47, 65, -39, .027, 0xb8945b)]:
+        t, a = math.radians(tilt), math.radians(bearing)
+        u = Vector((math.cos(a), 0, math.sin(a)))
+        v = Vector((-math.sin(a)*math.cos(t), math.sin(t), math.cos(a)*math.cos(t)))
+        points = [Vector((cx, cy, z)) + radius*(math.cos(p)*u+math.sin(p)*v)
+                  for p in (math.tau*k/20 for k in range(20))]
+        bronze.tube_path(points, thickness, 4, col, closed=True)
+    bronze.tube_path([(cx, cy-.426, z+.544), (cx, cy+.426, z-.544)], .023, 5, BRONZE_MAIN)
+    gold.ellipsoid(cx, cy, z, .155, .155, .155, 10, 5, 0xcc9655)
+
+
+
+def bronze_patina(gold):
+    """Bake the open-sky fraction of the casting before joining the admiral.
+
+    This gives deep folds and the space underneath the book enough contrast
+    under flat mobile lighting. Only the regular vertex colour is exported.
+    """
+    from mathutils.bvhtree import BVHTree
+    bm = gold.bm
+    bm.normal_update()
+    tree = BVHTree.FromBMesh(bm)
+    directions = []
+    for i in range(48):
+        h, a = (i+.5)/24-1, i*math.pi*(3-math.sqrt(5))
+        r = math.sqrt(1-h*h)
+        directions.append(Vector((r*math.cos(a), r*math.sin(a), h)))
+    for vertex in bm.verts:
+        normal = vertex.normal
+        origin = vertex.co + normal*.006
+        total = occlusion = 0
+        for direction in directions:
+            weight = normal.dot(direction)
+            if weight <= 0:
+                continue
+            total += weight
+            distance = tree.ray_cast(origin, direction, 1.4)[3]
+            if distance is not None:
+                occlusion += weight*(1-distance/1.4)**.7
+        shade = 1 - .155*round(4*occlusion/max(total, .001))
+        r, g, b, _ = gold.vcols[vertex]
+        gold.vcols[vertex] = (r*shade, g*shade, b*shade, 1)
+
+
+
 def build_king_sejong(granite, bronze, gold, em_warm):
     """
     Seated Bronze King Sejong the Great Monument at (0, SEJONG_Y, SEJONG_Z), facing South (+Z).
@@ -905,45 +1192,10 @@ def build_king_sejong(granite, bronze, gold, em_warm):
     zc = SEJONG_Z
     yb = SEJONG_Y
 
-    # Deep -2.50 m granite skirt & broad 3-tier ceremonial stepped plaza pad (13.6 m x 17.6 m)
-    granite.box(0.0, SKIRT_Y, zc + 1.8, 13.6, yb - SKIRT_Y + 0.16, 17.6, SKIRT_GRANITE, 0.94, cap_top=True)
-    granite.box(0.0, yb + 0.16, zc + 1.4, 12.6, 0.24, 16.0, GRANITE_MAIN, 1.00, cap_top=True)
-    granite.box(0.0, yb + 0.40, zc - 0.3, 10.4, 0.28, 11.4, GRANITE_LIGHT, 1.03, cap_top=True)
-
     sejong_base(granite, em_warm, yb, zc)
-
     king_figure(gold, yb + 4.20, zc - 0.85)
-
-    # Front Joseon Scientific Instruments Terrace (lz = zc + 7.2 m)
-    zi = zc + 7.20
-    # West (lx = -3.7): Honcheoneui (Celestial Armillary Sphere)
-    granite.box(-3.7, yb + 0.40, zi, 1.85, 0.29, 1.85, GRANITE_MAIN, 1.02, cap_top=True)
-    em_warm.box(-3.7, yb + 0.69, zi, 1.60, 0.06, 1.60, DAY_WARM_LED, 1.02, cap_top=True)
-    bronze.cyl(-3.7, yb + 0.75, zi, 0.42, 0.42, 0.28, 0.28, 0.527, 12, BRONZE_DARK, 0.98)
-    # Three intersecting celestial armillary rings (24-segment tubes)
-    rc = yb + 2.035
-    rad_a = 0.78
-    ring_h = [(-3.7 + rad_a * math.cos(k * math.tau / 24), rc, zi + rad_a * math.sin(k * math.tau / 24)) for k in range(24)]
-    ring_v1 = [(-3.7 + rad_a * math.cos(k * math.tau / 24), rc + rad_a * math.sin(k * math.tau / 24), zi) for k in range(24)]
-    ring_v2 = [(-3.7, rc + rad_a * math.sin(k * math.tau / 24), zi + rad_a * math.cos(k * math.tau / 24)) for k in range(24)]
-    gold.tube_path(ring_h, 0.046, 5, GOLD_MAIN, 1.06, closed=True)
-    bronze.tube_path(ring_v1, 0.046, 5, BRONZE_LIGHT, 1.04, closed=True)
-    bronze.tube_path(ring_v2, 0.039, 5, BRONZE_MAIN, 1.00, closed=True)
-    gold.ellipsoid(-3.7, rc, zi, 0.16, 0.16, 0.16, 12, 6, GOLD_BRIGHT, 1.10)
-
-    # Center (lx = 0.0): Cheugugi (Joseon Rain Gauge)
-    granite.box(0.0, yb + 0.40, zi + 0.4, 1.50, 0.13, 1.50, GRANITE_MAIN, 1.02, cap_top=True)
-    granite.box(0.0, yb + 0.53, zi + 0.4, 0.63, 0.433, 0.63, GRANITE_MID)
-    bronze.cyl(0.0, yb + 0.963, zi + 0.4, 0.176, 0.176, 0.176, 0.176, 0.50, 14, BRONZE_LIGHT, cap_top=False)
-    gold.cyl(0.0, yb + 1.44, zi + 0.4, 0.19, 0.19, 0.19, 0.19, 0.03, 14, GOLD_MAIN, cap_top=False)
-
-    # East (lx = +3.7): Angbuilgu (Hemispherical Sundial)
-    granite.box(3.7, yb + 0.40, zi, 1.85, 0.29, 1.85, GRANITE_MAIN, 1.02, cap_top=True)
-    em_warm.box(3.7, yb + 0.69, zi, 1.60, 0.06, 1.60, DAY_WARM_LED, 1.02, cap_top=True)
-    bronze.cyl(3.7, yb+.75, zi, .41, .41, .33, .33, .219, 16, BRONZE_DARK)
-    bronze.cyl(3.7, yb+.969, zi, .33, .33, .584, .584, .386, 20, BRONZE_MAIN, cap_top=False)
-    gold.cyl(3.7, yb+1.355, zi, .612, .612, .612, .612, .057, 20, GOLD_MAIN, cap_top=False)
-    gold.tube_path([(3.7, yb+1.02, zi+.25), (3.7, yb+1.493, zi-.18)], [.041, .016], 6, GOLD_BRIGHT)
+    bronze_patina(gold)
+    instruments(granite, bronze, gold, zc+7.20)
 
 
 def build_admiral_yi(granite, bronze, gold, water, em_warm, em_cyan):
@@ -1018,9 +1270,9 @@ def main():
 
     granite = BucketBuilder("Granite_Pedestal_Pool",     roughness=0.78, metallic=0.04)
     bronze  = BucketBuilder("Bronze_Statues_Sculptures", roughness=0.44, metallic=0.33,
-                            emissive_rgb=(1, 1, 1), emissive_strength=1.0)
+                            emissive_rgb=(1, 1, 1), emissive_strength=2.125)
     gold    = BucketBuilder("Gold_Gilt_Relief",          roughness=0.39, metallic=0.39,
-                            emissive_rgb=(1, 1, 1), emissive_strength=0.91)
+                            emissive_rgb=(1, 1, 1), emissive_strength=1.875)
     water   = BucketBuilder("Fountain_Water_Pool",       roughness=0.12, metallic=0.56)
     em_warm = BucketBuilder("Night_Glow_Warm_Uplights",  roughness=0.78, metallic=0.04,
                             emissive_rgb=(1, 1, 1), emissive_strength=2.15)
@@ -1033,10 +1285,14 @@ def main():
     # One sRGB ramp per finish (aged metal, gilding, stone) in one embedded PNG.
     wash = bpy.data.images.new("Uplight", width=32, height=3, alpha=False)
     palette = []
-    for tint in ((1, .96, .86), (1, .835, .602), (1, .944, .844)):
+    # Cooler highlights on the ridges. Leave the neutral stone row and
+    # the amber spill at the foot of the inscription on their old exposure.
+    for row, tint in enumerate(((1, .865, .62), (1, .808, .49), (1, .944, .844))):
         for i in range(32):
-            value = (i / 31) ** .55
-            palette.extend([c * value for c in tint] + [1])
+            t = i / 31
+            value = t ** (.69 if row == 0 else .72 if row == 1 else .55)
+            glint = .59 * (1 - (1-t)**2) if row < 2 else 0
+            palette.extend([(c + glint * (1-c)) * value for c in tint] + [1])
     wash.pixels[:] = palette
     wash.pack()
     objs = [granite.to_object(), bronze.to_object(wash, 0), gold.to_object(wash, 1),

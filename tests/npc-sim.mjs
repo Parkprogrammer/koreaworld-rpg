@@ -970,6 +970,23 @@ await test('11c. Quiet same-gu neighbor greeting micro-pause enforces distance, 
   // Cooldown (<18s) blocks re-greeting; after >=18s they can greet again
   assert.equal(stepNeighborGreeting(pair, 35, 0.016), 0, 'Must respect >=18s cooldown');
   assert.equal(stepNeighborGreeting(pair, 38.1, 0.016), 1, 'Should allow greeting once >=18s cooldown elapsed');
+
+  // A later, closer person must not take the place of an earlier eligible
+  // partner. Do not claim the same partner twice or greet across a viaduct.
+  const local = (i,x,y=0) => ({ ...mk(i,x,0,'종로구'), y });
+  const block = [local(1,0),local(2,.01,5),local(3,2.3),local(4,.1),local(5,.15)];
+  assert.equal(stepNeighborGreeting(block,80,.016),2);
+  assert.deepEqual(block.map(a=>a.grW?.hs0), [3,undefined,1,5,4]);
+  assert.equal(block[0].grT, (120 + ((1 ^ 3 ^ 0 ^ 2 ^ 4) % 61)) / 100);
+  assert.equal(stepNeighborGreeting([local(6,0)],90,.016),0);
+  const fallback = [local(7,0),local(8,0)];
+  for (const a of fallback) { delete a.x; delete a.z; a.lat=37.57; a.lon=126.98; }
+  assert.equal(stepNeighborGreeting(fallback,100,.016),1,'geographic fallback after a smaller crowd');
+  const sparse = Array.from({length:96},(_,i)=>local(i,i*7));
+  let reads = 0;
+  sparse.forEach((a,i)=>Object.defineProperty(a,'x',{ get(){ reads++; return i*7; } }));
+  assert.equal(stepNeighborGreeting(sparse,120,.016),0);
+  assert.ok(reads<=sparse.length*2, 'position reads must scale with the number of walkers');
 });
 
 // ---------------------------------------------------------------------------

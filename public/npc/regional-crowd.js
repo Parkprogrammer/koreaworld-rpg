@@ -436,7 +436,7 @@ const HOME_BATCH = 64;
 function* gBuild(graph) {
   let o = gIx.get(graph);
   if (o?.done) return o;
-  if (!o) { o = { E: [], at: new Map(), line: new Map(), off: new Map(), i: 0, done: false }; gIx.set(graph, o); }
+  if (!o) { o = { E: [], nearby: new Map(), at: new Map(), line: new Map(), off: new Map(), i: 0, done: false }; gIx.set(graph, o); }
   const all = graph.edges;
   while (o.i < all.length) {
     for (const n = Math.min(all.length, o.i + HOME_BATCH); o.i < n; o.i++) {
@@ -478,18 +478,18 @@ function* offLineGen(G, e, dir, s, ok, warm) {
       D.push([C[j][0], C[j][1], tx, tz]);
     }
     o = [];
-    let di = 0;
     for (const [cx, cz, tx, tz] of D) {
-      if (di) yield;
-      di++;
+      yield;
       // the walkable spot nearest the offset d (side s): pavement first, then open ground (a lane: anything not under a roof); open
       // ground within 2 m ends the search
       let x = cx - tz * d * s, z = cz + tx * d * s, best = 9;
       if (ok) for (let k = 0; k <= HOME_ADAPT * 2 && best > 0 && !(best === 1 && k > 4); k++) {
+        // Two terrain probes per step, even at a completely blocked curb.
+        if (k && !(k & 1)) yield;
         const dd = d + (k & 1 ? 1 : -1) * Math.ceil(k / 2); if (dd < (lane ? 0 : e.w / 2 - HOME_ADAPT) || dd < 0) continue;
         const qx = cx - tz * dd * s, qz = cz + tx * dd * s;
-        if (warm) while (!warm(qx, qz)) yield;
-        const q = ok(qx, qz), r = lane ? (q >= 0 ? 0 : 9) : q === 2 ? 0 : q === 0 ? 1 : 9;
+        if (warm) while (!warm(qx, qz, lane)) yield;
+        const q = ok(qx, qz, lane), r = lane ? (q >= 0 ? 0 : 9) : q === 2 ? 0 : q === 0 ? 1 : 9;
         if (r < best) { best = r; x = qx; z = qz; }
       }
       if (!o.length || Math.hypot(x - o[o.length - 2], z - o[o.length - 1]) > 0.3) o.push(x, z);
@@ -508,11 +508,11 @@ function* walkOkGen(G, k, pts, ok, lit, lane, warm) {
     outer: for (let i = 2; i < pts.length; i += 2) {
       const ax = pts[i - 2], az = pts[i - 1], L = Math.hypot(pts[i] - ax, pts[i + 1] - az), n = Math.max(1, Math.ceil(L / HOME_STEP));
       for (let t = i === 2 ? 0 : 1; t <= n; t++) {
-        if (sc && (sc & 1) === 0) yield;
+        if ((sc & 1) === 0) yield;
         sc++;
         const x = ax + (pts[i] - ax) * t / n, z = az + (pts[i + 1] - az) * t / n;
-        if (warm) while (!warm(x, z)) yield;
-        const q = ok(x, z);
+        if (warm) while (!warm(x, z, lane)) yield;
+        const q = ok(x, z, lane);
         if (q === -2) { v = false; break outer; }
         if (q === -1) { roof += L / n; if (roof > HOME_ROOF) { v = false; break outer; } continue; }
         roof = 0;
@@ -537,10 +537,21 @@ export function* homeSearch(graph, x, z, hk, ok, lit, warm, goal) {
   // the nearest points of the HOME_SNAP_N nearest walkable edges within HOME_SNAP, with the walker's side of each (relative to u to v)
   // Gather destination lanes in the same pass. Two uninterrupted scans used to run
   // before the first search yield, even when the graph index was already warm.
+  // Riders exiting in the same 256 m cell reuse an ordered shortlist. A long
+  // edge can be snapped near its end even when its centre is beyond HOME_MAX.
+  // Publish only a complete scan. Other searches may run between yields.
+  const cx = Math.floor(x / 256), cz = Math.floor(z / 256), cell = cx + ',' + cz;
+  const cached = G.nearby.get(cell), edges = cached || G.E, nearby = cached || [];
   const cand = [], goals = new Set();
-  for (let j = 0; j < G.E.length; j++) {
+  for (let j = 0; j < edges.length; j++) {
     if (j && j % HOME_BATCH === 0) yield;
-    const e = G.E[j], ax = Math.abs(e.mx - x), az = Math.abs(e.mz - z);
+    const e = edges[j], mx = e.mx, mz = e.mz;
+    if (!cached) {
+      const limit = 128 + Math.max(HOME_MAX, e.L / 2 + HOME_SNAP);
+      if (Math.abs(mx - (cx * 256 + 128)) > limit || Math.abs(mz - (cz * 256 + 128)) > limit) continue;
+      nearby.push(e);
+    }
+    const ax = Math.abs(mx - x), az = Math.abs(mz - z);
     if (e.c >= HOME_CLASS && ax <= HOME_MAX && az <= HOME_MAX) {
       const dist = Math.hypot(ax, az);
       if (dist >= HOME_MIN && dist <= HOME_MAX) goals.add(e);
@@ -554,6 +565,10 @@ export function* homeSearch(graph, x, z, hk, ok, lit, warm, goal) {
       if (d < bd) { bd = d; b = [d, e, i >> 1, t, (-dz * (x - P[i]) + dx * (z - P[i + 1])) >= 0 ? 1 : -1]; }
     }
     if (b) cand.push(b);
+  }
+  if (!cached && !G.nearby.has(cell)) {
+    if (G.nearby.size >= 8) G.nearby.delete(G.nearby.keys().next().value);
+    G.nearby.set(cell, nearby);
   }
   if (!cand.length) return null;
   cand.sort((p, q) => p[0] - q[0]);
@@ -589,11 +604,19 @@ export function* homeSearch(graph, x, z, hk, ok, lit, warm, goal) {
       if (e2 === e && nb.length > 1) continue;
       const dir2 = e2.u === node ? 1 : -1;
       for (const s2 of [s, -s]) {
-        const l2 = yield* offLineGen(G, e2, dir2, s2, ok, warm), k2 = skey(e2, dir2, s2), lk = [ex, ez, l2[0], l2[1]], c2 = c + Math.hypot(lk[2] - ex, lk[3] - ez);
+        // The junction crossing adds nonnegative distance. Avoid probing it
+        // if even a zero-length crossing cannot improve this directed side.
+        const k2 = skey(e2, dir2, s2), destination = goals.has(e2);
+        if (destination ? found.some(f => f[1] === e2) : cost.get(k2) <= c + e2.L) continue;
+        if (G.line.get('w' + k2) === false) continue;
+        const l2 = yield* offLineGen(G, e2, dir2, s2, ok, warm);
+        const c2 = c + Math.hypot(l2[0] - ex, l2[1] - ez);
+        if (!destination && cost.get(k2) <= c2 + e2.L) continue;
+        const lk = [ex, ez, l2[0], l2[1]];
         yield;
         if (!(yield* walkOkGen(G, 'l' + k + ':' + k2, lk, ok, lit, false, warm))) continue;
         if (!(yield* walkOkGen(G, 'w' + k2, l2, ok, lit, e2.c >= HOME_CLASS, warm))) continue;
-        if (goals.has(e2)) { if (!found.some(f => f[1] === e2)) found.push([k, e2, dir2, s2, 0]); continue; }
+        if (destination) { found.push([k, e2, dir2, s2, 0]); continue; }
         go(e2, dir2, s2, c2 + e2.L, k);
       }
     }
@@ -669,20 +692,22 @@ function homeward(stats) {
     // out of view, else on along the lanes (homeOn); after HOME_T s hidden once out of view; done ones go to the pool
     frame(now, ctx, pool, walkers) {
       if (now !== hmNow) { hmNow = now; hmLeft = HOME_MS; }
-      const t0 = performance.now();
-      while (Q.length && performance.now() - t0 < hmLeft) {
-        const q = Q[0], r = q.it.next();
-        if (!r.done) continue;
-        Q.shift();
-        const wi = walkers.findIndex(w => w.a === q.a), w = r.value;
-        if (wi < 0) { stats.homeLate = (stats.homeLate || 0) + 1; continue; }
-        if (!w || w.pts.length < 4) { stats.homeNo = (stats.homeNo || 0) + 1; continue; }
-        const a = q.a; walkers.splice(wi, 1);
-        Object.assign(a, { pts: [a.x, a.z, ...w.pts], vi: 1, d: 1, ch: null, pCh: null, _g: 0, _tv: -1 });
-        L.push({ a, t: now, w, hk: q.hk, x0: a.x, z0: a.z, on: 0 }); stats.home = (stats.home || 0) + 1;
+      if (Q.length && hmLeft > 0) {
+        const t0 = performance.now();
+        while (Q.length && performance.now() - t0 < hmLeft) {
+          const q = Q[0], r = q.it.next();
+          if (!r.done) continue;
+          Q.shift();
+          const wi = walkers.findIndex(w => w.a === q.a), w = r.value;
+          if (wi < 0) { stats.homeLate = (stats.homeLate || 0) + 1; continue; }
+          if (!w || w.pts.length < 4) { stats.homeNo = (stats.homeNo || 0) + 1; continue; }
+          const a = q.a; walkers.splice(wi, 1);
+          Object.assign(a, { pts: [a.x, a.z, ...w.pts], vi: 1, d: 1, ch: null, pCh: null, _g: 0, _tv: -1 });
+          L.push({ a, t: now, w, hk: q.hk, x0: a.x, z0: a.z, on: 0 }); stats.home = (stats.home || 0) + 1;
+        }
+        // homeMsMax: the longest search slice of a frame (one state can run over the budget)
+        const dt = performance.now() - t0; hmLeft = Math.max(0, hmLeft - dt); if (dt > (stats.homeMsMax || 0)) stats.homeMsMax = dt;
       }
-      // homeMsMax: the longest search slice of a frame (one state can run over the budget)
-      const dt = performance.now() - t0; hmLeft = Math.max(0, hmLeft - dt); if (dt > (stats.homeMsMax || 0)) stats.homeMsMax = dt;
       // searches whose walker is gone (hidden, or dropped by the npc manager)
       for (let i = Q.length - 1; i >= 0; i--) if (!walkers.some(w => w.a === Q[i].a)) { Q.splice(i, 1); stats.homeLate = (stats.homeLate || 0) + 1; }
       for (let i = L.length - 1; i >= 0; i--) {
@@ -702,6 +727,22 @@ function homeward(stats) {
 // A flow handed an empty list is leaving the area. It must release
 // everyone, even when the other flow already has a full roster.
 const noCrowd = new Set();
+const idle = q => !q.ab && !q.ch?.sky && !q.st && !q._rd && !(q.wt > 0);
+// A turn of the camera should not move the passer-by at your shoulder
+// to a distant exit. Protect a short walking radius (estimated metres)
+// when casting a background passenger, never on a real boarding or return.
+function backgroundWalker(crowd, ctx) {
+  let pick, best = 16 * 16, shopping = 0;
+  for (const q of crowd || []) {
+    if (!idle(q)) continue;
+    // 적은 정원에서는 시장 보행자 세 명까지 먼 출구로 빌려 보내지 않는다.
+    // 정류장과 계단 앞의 실제 승하차, 기존 승객의 복귀는 그대로 둔다.
+    if (q.marketWalk && crowd.length<=7 && q.ch?.c===6 && ++shopping<=3) continue;
+    const d = (q.x - ctx.px) ** 2 + (q.z - ctx.pz) ** 2;
+    if (d > best && ctx.unseen(q.x, q.z)) { pick = q; best = d; }
+  }
+  return pick;
+}
 const roster = (crowd, ctx) => crowd?.length ? ctx?.liveCrowd || new Set(crowd) : noCrowd;
 const RIDE_R = 14, RIDE_MAX = 6, RIDE_OUT = 0.7, RIDE_NEAR = 160, RIDE_WALK = 1.3, BOARD_S = 2.6, RIDE_HOLD = 25;
 // Freeze the destination when the passenger boards. Population-clock and
@@ -812,6 +853,7 @@ export function createBusRiders(opt = {}) {
     calls.delete(ag);
   }
   function frame(dt, now, agents, crowd, ctx0) {
+    if (agents.length === 0 && !calls.size && !pool.length && !walkers.length && !hw.L.length && !hw.Q.length) return;
     const ctx = withEnv(ctx0, api.env);
     const live = roster(crowd, api.env);
     hw.cap = Math.max(2, Math.round((crowd?.length || 0) * HOME_CAP));
@@ -839,7 +881,7 @@ export function createBusRiders(opt = {}) {
         const door = [m[4] + fx * fo + rx * out, m[6] + fz * fo + rz * out], rear = [m[4] + fx * ro + rx * (1.25 + 0.3), m[6] + fz * ro + rz * (1.25 + 0.3)];
         c = { t0: now, spawn: ag.spawnN, door: ag.doorAt, board: [], alight: [], nb: 0, na: 0, near: 0, q: 0, qd: -1 };
         // boarders: idle citizens near the front door, queue first, then nearest
-        const near = (crowd || []).filter(a => !a.ab && !a.st && !(a.wt > 99 && a.activity !== 'commute_transit') && !a._rd && Math.hypot(a.x - door[0], a.z - door[1]) < RIDE_R)
+        const near = (crowd || []).filter(a => !a.ab && !a.ch?.sky && !a.st && !(a.wt > 99 && a.activity !== 'commute_transit') && !a._rd && Math.hypot(a.x - door[0], a.z - door[1]) < RIDE_R)
           .sort((a, b) => (b.activity === 'commute_transit') - (a.activity === 'commute_transit') || Math.hypot(a.x - door[0], a.z - door[1]) - Math.hypot(b.x - door[0], b.z - door[1]));
         c.near = near.length; c.q = near.filter(a => a.activity === 'commute_transit').length;
         for (const q of crowd || []) if (q.activity === 'commute_transit' && !q._rd) { const d = Math.hypot(q.x - door[0], q.z - door[1]); if (c.qd < 0 || d < c.qd) c.qd = Math.round(d); }
@@ -858,7 +900,7 @@ export function createBusRiders(opt = {}) {
         for (let k = 0; k < Math.max(na, exits.length); k++) {
           const passenger = exits[k], g = passenger?.goal;
           let a = passenger?.a;
-          if (!a) a = (crowd || []).find(q => !q.ab && !q.st && !q._rd && !(q.wt > 0) && ctx.unseen(q.x, q.z));
+          if (!a) a = backgroundWalker(crowd, ctx);
           if (!a) break;
           save(a); a._rd = 2; a.ab = 1; a.st = 0;
           const p1 = [rear[0] + rx * 2.2, rear[1] + rz * 2.2];
@@ -986,6 +1028,8 @@ export function createMetroFlow(opt = {}) {
   const acc = new Map(), pool = [], walkers = [], downs = [];
   const stats = { up: 0, down: 0, entrances: 0 }, hw = homeward(stats);
   function frame(dt, now, mx, crowd, ctx0) {
+    // An unloaded entrance can still have passengers coming or going. Drain them first.
+    if (!mx?.length && !pool.length && !walkers.length && !downs.length && !hw.L.length && !hw.Q.length) { stats.entrances = 0; return; }
     const ctx = withEnv(ctx0, api.env), live = roster(crowd, api.env);
     hw.cap = Math.max(2, Math.round((crowd?.length || 0) * HOME_CAP));
     for (const L of [pool, walkers, downs, hw.L]) for (let i = L.length - 1; i >= 0; i--) if (!live.has(L[i].a)) { restoreRb(L[i].a); L.splice(i, 1); }
@@ -1003,7 +1047,7 @@ export function createMetroFlow(opt = {}) {
       if (t[0] >= 1) {
         t[0] -= 1;
         let a = pool.shift()?.a;
-        if (!a) a = (crowd || []).find(q => !q.ab && !q.st && !q._rd && !(q.wt > 0) && ctx.unseen(q.x, q.z));
+        if (!a) a = backgroundWalker(crowd, ctx);
         if (a) {
           saveRb(a);
           const h = (stats.up * 2654435761) >>> 0, L = 12 + (h % 7), x0 = m.mx + fx * -1.2, z0 = m.mz + fz * -1.2, x1 = m.mx + fx * 3, z1 = m.mz + fz * 3;
@@ -1018,11 +1062,11 @@ export function createMetroFlow(opt = {}) {
       // down: an idle passer-by within 12 m walks into the mouth (hidden 1 m inside, at the top of the stairs); with none, a borrowed
       // citizen starts 12 to 18 m out on the pavement where nobody sees it appear and walks in
       if (t[1] >= 1) {
-        let a = (crowd || []).filter(q => !q.ab && !q.st && !q._rd && !(q.wt > 0) && Math.hypot(q.x - m.mx, q.z - m.mz) < 12)
+        let a = (crowd || []).filter(q => idle(q) && Math.hypot(q.x - m.mx, q.z - m.mz) < 12)
           .sort((p, q) => Math.hypot(p.x - m.mx, p.z - m.mz) - Math.hypot(q.x - m.mx, q.z - m.mz))[0];
         const h = (stats.down * 2246822519 + 7) >>> 0, L = 12 + (h % 7), sx = m.mx + fx * (3 + L), sz = m.mz + fz * (3 + L);
         if (!a && ctx.unseen(sx, sz)) {
-          a = pool.shift()?.a || (crowd || []).find(q => !q.ab && !q.st && !q._rd && !(q.wt > 0) && ctx.unseen(q.x, q.z));
+          a = pool.shift()?.a || backgroundWalker(crowd, ctx);
           if (a) { saveRb(a); Object.assign(a, { x: sx, z: sz, y: null, ab: 0, wt: 0, _tv: -1, yaw: m.yaw }); }
         }
         if (a) { t[1] -= 1; saveRb(a); a._rd = 5; a.st = { x: m.mx - fx * 1, z: m.mz - fz * 1, y: m.y, yaw: m.yaw, s: 1, h: 1 }; a.wt = 25; downs.push({ a, t: now }); }
@@ -1073,8 +1117,8 @@ export const TERM_NEAR = 170, TERM_MAX = 2, TERM_QMAX = 10, TERM_BOARD = 18, TER
 export function createTerminalFlow() {
   const Q = new Map(), pool = [], walkers = [], seenArr = new Map();
   const stats = { bays: 0, joined: 0, boarded: 0, alighted: 0, maxQueue: 0, departures: [] };
-  const idle = q => !q.ab && !q.st && !q._rd && !(q.wt > 0);
   function frame(dt, now, tb, crowd, ctx) {
+    if (!tb?.length && !Q.size && !pool.length && !walkers.length) return;
     const live = roster(crowd, ctx);
     // (an alighting walker has no citizen until its turn: a null a is kept)
     for (const L of [pool, walkers]) for (let i = L.length - 1; i >= 0; i--) if (L[i].a && !live.has(L[i].a)) { restoreRb(L[i].a); L.splice(i, 1); }
@@ -1107,7 +1151,7 @@ export function createTerminalFlow() {
         let a = (crowd || []).filter(v => idle(v) && Math.hypot(v.x - b.x, v.z - b.z) < 30).sort((u, v) => Math.hypot(u.x - b.x, u.z - b.z) - Math.hypot(v.x - b.x, v.z - b.z))[0];
         const sx = b.x - b.fx * 20, sz = b.z - b.fz * 20;
         if (!a && ctx.unseen(sx, sz)) {
-          a = pool.shift()?.a || (crowd || []).find(v => idle(v) && ctx.unseen(v.x, v.z));
+          a = pool.shift()?.a || backgroundWalker(crowd, ctx);
           if (a) { saveRb(a); Object.assign(a, { x: sx, z: sz, y: null, ab: 0, wt: 0, _tv: -1, yaw }); }
         }
         if (a) { saveRb(a); a._rd = 6; q.line.push(a); stats.joined++; }
@@ -1147,7 +1191,7 @@ export function createTerminalFlow() {
       if (!w.a) {
         if (now < w.at) continue;
         const b = w.b; if (!nearSet.has(b)) { walkers.splice(i, 1); continue; }
-        const a = pool.shift()?.a || (crowd || []).find(v => idle(v) && ctx.unseen(v.x, v.z));
+        const a = pool.shift()?.a || backgroundWalker(crowd, ctx);
         if (!a) { walkers.splice(i, 1); continue; }
         saveRb(a);
         const x0 = b.dx === b.dx ? b.dx : b.x, z0 = b.dz === b.dz ? b.dz : b.z;
@@ -1183,7 +1227,6 @@ export const waitTarget = (h, hk, we = false, ev = 1) => Math.min(WAIT_MAX, Math
 export function createShelterWait(riders) {
   const S = new Map(), pool = [], walkers = [], calls = new Map();
   const stats = { shelters: 0, joined: 0, boarded: 0, gaveUp: 0, maxWait: 0, calls: 0, perCall: [] };
-  const idle = q => !q.ab && !q.st && !q._rd && !(q.wt > 0);
   const hash = (x, z) => (Math.imul(Math.round(x * 2), 0x9e3779b1) ^ Math.imul(Math.round(z * 2), 0x85ebca6b)) >>> 0;
   let tick = 0;
   function release(a) { a._bus = null; restoreRb(a); }
@@ -1198,6 +1241,11 @@ export function createShelterWait(riders) {
     calls.delete(ag);
   }
   function frame(dt, now, h, shelters, agents, crowd, ctx) {
+    if (!shelters?.length && !agents?.length && !S.size && !calls.size && !pool.length && !walkers.length) {
+      // An empty scene still advances the one-second refresh cadence.
+      if ((tick -= dt) <= 0) { tick = 1; stats.shelters = 0; }
+      return;
+    }
     const live = roster(crowd, ctx);
     for (const L of [pool, walkers]) for (let i = L.length - 1; i >= 0; i--) if (!live.has(L[i].a)) { restoreRb(L[i].a); L.splice(i, 1); }
     for (const q of S.values()) for (let i = q.line.length - 1; i >= 0; i--) if (!live.has(q.line[i])) { release(q.line[i]); q.line.splice(i, 1); }
@@ -1224,7 +1272,7 @@ export function createShelterWait(riders) {
         let a = (crowd || []).filter(v => idle(v) && Math.hypot(v.x - q.x, v.z - q.z) < 35).sort((u, v) => Math.hypot(u.x - q.x, u.z - q.z) - Math.hypot(v.x - q.x, v.z - q.z))[0];
         const sd = (q.hk + stats.joined) & 1 ? 1 : -1, sx = q.x + q.ux * 18 * sd + q.nx * 0.2, sz = q.z + q.uz * 18 * sd + q.nz * 0.2;
         if (!a && ctx.unseen(sx, sz)) {
-          a = pool.shift()?.a || (crowd || []).find(v => idle(v) && ctx.unseen(v.x, v.z));
+          a = pool.shift()?.a || backgroundWalker(crowd, ctx);
           if (a) { saveRb(a); Object.assign(a, { x: sx, z: sz, y: null, ab: 0, wt: 0, _tv: -1, yaw: Math.atan2(-q.ux * sd, -q.uz * sd) }); }
         }
         if (a) { saveRb(a); a._rd = 10; a._wt0 = now; a._wh = (Math.imul(a.hs0 | 0, 0x27d4eb2d) ^ stats.joined) >>> 0; q.line.push(a); stats.joined++; }

@@ -2,9 +2,19 @@ import assert from 'node:assert/strict';
 import { citizenMemory, greetingWitness, exchangeNews, confideOnce, introduceNeighbour, localPair, MAX_PEOPLE, TTL } from '../public/npc/citizen-memory.js';
 import { memoryStorage } from '../public/npc/memory-storage.js';
 import { canApologize, settleBump, introductionTie } from '../public/npc/citizen-ties.js';
-import { recallLine, witnessLine, streetIntroduction, promiseTurn, promiseHint, promiseReplies, promiseWelcome, streetPromise, rumourTurn } from '../public/npc/memory-lines.js';
+import { homeWords, recallLine, witnessLine, streetIntroduction, promiseTurn, promiseHint, promiseReplies, promiseWelcome, streetPromise, rumourTurn } from '../public/npc/memory-lines.js';
 import { SocialEngine, stepNeighborGreeting } from '../public/npc/core.js';
 
+// The biography, address row and first memory share these two fields.
+for (const [label,kind,part] of [
+  ['마포구 서교동 3층 다세대주택','다세대주택','3층 다세대주택'],
+  ['마포구 서교동 6층 오피스텔','주택 이외의 거처','6층 오피스텔'],
+  ['마포구 서교동','아파트','아파트']
+]) {
+  const n = {anchors:{home:{label}},housing_type:kind};
+  assert.deepEqual(homeWords(n),{hl:'마포구 서교동',housing_type:part});
+  assert.equal(n.anchors.home.label,label);
+}
 const j = citizenMemory();
 const [a,b,c,d,e] = ['Min','Jun','Sun','Yu','Ha'].map((displayName,i) => ({
   uuid:'census:'+i, displayName, age:28, occupation:'student', districtShort:'Mapo', anchors:{home:{lat:37,lon:127}}
@@ -237,6 +247,26 @@ for (const state of [{y:12},{xg:1},{_crossWalk:true},{ab:1},{kdT:2},{y:.55}]) {
   assert.equal(stepNeighborGreeting(actors,6,1/60),1);
   assert.equal(actors[0].grW,actors[target]);
   assert.equal(greetingWitness(m,actors,actors[0],{x:0,y:0,z:0},60101),actors[target].npc.uuid);
+}
+// An agreed appointment holds the actual actor, not other waiting
+// pedestrians. No phantom exchange, cooldown or affinity for either order.
+for (const i of [0,1]) {
+  const actors = [a,b,c].map((npc,x) => ({npc,x,z:0,wt:20}));
+  const held = actors[i], social = new SocialEngine();
+  held.meetUntil = 20;
+  const tick = {agents:actors,natural3d:1,todHour:19.9,now:10};
+  const [talk] = social.stepSocialTick(tick).encounters;
+  assert.equal(talk.sp,actors[1-i]);
+  assert.equal(talk.li,actors[2]);
+  assert.equal(social.edges.size,1);
+  assert.equal(social.feed.length,1);
+  if (i) delete held.meetUntil;
+  else held.wt = 0;
+  held.chatGap = 1.2;
+  assert.equal(social.stepSocialTick({...tick,now:10.25}).encounters.length,0,'a farewell cannot start a second conversation');
+  assert.equal(social.edges.size,1);
+  held.chatGap = 0;
+  assert.equal(social.stepSocialTick({...tick,now:11}).encounters[0].li,actors[1]);
 }
 assert.equal(localPair(waiting,positions,place,60102,3)[1].npc,family);
 assert.equal(localPair(waiting,positions,place,60102,2)[1].npc,worker);

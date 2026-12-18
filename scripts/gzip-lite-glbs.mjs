@@ -11,13 +11,10 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 
 const ROOT = path.resolve(import.meta.dirname, '..'), DIST = path.resolve(process.argv[2] || path.join(ROOT, 'dist'));
-const meta = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/data/rooftop-props-meta.json'), 'utf8'));
-const archDir = path.join(DIST, 'models/arch');
-const names = [...new Set([...meta.files, 'seoul-traffic', 'seoul-bus', 'seoul-traffic-2', 'seoul-signal', 'wall-ac-unit-polyhaven', ...['child-boy', 'child-girl', 'office-f', 'office-m', 'senior-f', 'senior-m', 'worker', 'youth-f', 'youth-m'].map(n => 'citizens/kr-' + n)])];
-if (fs.existsSync(archDir)) for (const f of fs.readdirSync(archDir)) if (f.endsWith('.glb')) names.push('arch/' + f.slice(0, -4));
+import { liteGeometryPaths } from './lib/lite-geometry-paths.mjs';
 let n = 0, a = 0, b = 0;
-for (const f of names) {
-  const p = path.join(DIST, 'models', f + '.glb');
+for (const f of liteGeometryPaths(ROOT, DIST)) {
+  const p = path.join(DIST, f);
   if (!fs.existsSync(p)) continue;
   const raw = fs.readFileSync(p);
   if (raw[0] === 0x1f && raw[1] === 0x8b) continue; // 이미 gzip

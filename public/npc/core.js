@@ -338,6 +338,7 @@ export function freeProfile(arch, person, pool, seed, used) {
 export const HB = [96, 103, 110, 116, 122, 128, 133, 139, 145, 151, 159, 165, 169, 171, 173, 174], HG = [95, 102, 109, 115, 121, 127, 133, 139, 146, 152, 156, 158, 160, 160, 160, 161];
 export const HM = [174, 174, 172, 170, 167, 164], HF = [161, 161, 159, 157, 155, 151];
 export const realHs = (n, h0, mh) => {
+  if (n?.streetId) h0 = hashString(n.streetId);
   const z = cl((((h0 >>> 4) & 255) + ((h0 >>> 12) & 255) + ((h0 >>> 20) & 255)) / 255 - 1.5, -1.5, 1.5) * 2, f = n?.sex === T.ch.sx[1];
   if (!n) return .96 + (h0 % 8) * .01;
   const age = cl(+n.age || 35, 3, 99), cm = age < 19 ? (f ? HG : HB)[cl(Math.round(age) - 3, 0, 15)] * (1 + z * .025) : (f ? HF : HM)[cl(Math.floor(age / 10) - 2, 0, 5)] + z * 5.4;
@@ -369,30 +370,33 @@ export function pickCrowdArchetype(d, h, w, seed, av = T.ar, z = '') {
   return av[0];
 }
 
-const greetingCandidates = [], greetingGroups = [];
+const greetingCandidates = [], greetingGroups = [], greetingX = [], greetingZ = [];
 export function stepNeighborGreeting(ag = [], now = 0, dt = 0, o = {}) {
   const md = !import.meta.env?.PROD ? (o.maxDistM ?? 2.3) : 2.3, cd = !import.meta.env?.PROD ? (o.cooldownSec ?? 18) : 18, mp = !import.meta.env?.PROD ? (o.maxPairs ?? 2) : 2;
   let n = 0;
-  const ok = a => a && canStop(a) && !(a.hl || a.grT || a.talkT || a.specT || a.wt) && ((!import.meta.env?.PROD && !a.pts) || a.pts.length > 2) && now - (a.grCd ?? -1e9) >= cd && (a.gu || (!import.meta.env?.PROD && a.npc?.districtShort));
+  const ok = a => a && canStop(a) && !(a.hl || a.grT || a.talkT || a.specT || a.wt || a.afterMeet || a.chatGap > 0) && ((!import.meta.env?.PROD && !a.pts) || a.pts.length > 2) && now - (a.grCd ?? -1e9) >= cd && (a.gu || (!import.meta.env?.PROD && a.npc?.districtShort));
   for (const a of ag) if (a?.grT > 0 && !(a.grT = mx(0, a.grT - dt))) a.grW = null;
-  greetingCandidates.length = greetingGroups.length = 0;
+  // Snapshot only positions. A greeting can claim a later candidate in this same pass.
+  let count = 0;
   for (let i = 0; i < ag.length; i++) {
-    const group = ok(ag[i]);
-    if (group) { greetingCandidates.push(i); greetingGroups.push(group); }
+    const a = ag[i], group = ok(a);
+    if (!group) continue;
+    greetingCandidates[count] = i; greetingGroups[count] = group;
+    greetingX[count] = a.x; greetingZ[count++] = a.z;
   }
   // Keep the original pair order and indexes, including the indexes used by the seed.
-  for (let k = 0; k < greetingCandidates.length && n < mp; k++) {
-    const i = greetingCandidates[k], a = ag[i], ga = greetingGroups[k], planar = fin(a.x);
+  for (let k = 0; k < count && n < mp; k++) {
+    const i = greetingCandidates[k], a = ag[i], ga = greetingGroups[k], x = greetingX[k], z = greetingZ[k], planar = fin(x);
     if (a.grT) continue;
-    for (let l = k + 1; l < greetingCandidates.length; l++) {
+    for (let l = k + 1; l < count; l++) {
+      if (planar && fin(greetingX[l]) && (Math.abs(x - greetingX[l]) > md || Math.abs(z - greetingZ[l]) > md)) continue;
       if (greetingGroups[l] !== ga) continue;
       const j = greetingCandidates[l], b = ag[j];
-      if (b.grT || (planar && fin(b.x) && (Math.abs(a.x - b.x) > md || Math.abs(a.z - b.z) > md)) || !(distAg(a, b) <= md) || !sameLevel(a,b)) continue;
+      if (b.grT || !(distAg(a, b) <= md) || !sameLevel(a,b)) continue;
       a.grT = b.grT = (120 + (((a.hs0 ^ b.hs0 ^ i ^ j ^ ~~(now / cd)) >>> 0) % 61)) / 100;
       a.grW = b; b.grW = a; a.grCd = b.grCd = now; n++; break;
     }
   }
-  greetingCandidates.length = greetingGroups.length = 0;
   return n;
 }
 
@@ -498,7 +502,8 @@ export class SocialEngine {
     const ag = o.agents || [], now = o.now || 0, wallNow = num(o.wallNow, now), rng = (!import.meta.env?.PROD && o.rng) || this._r, maxP = o.maxPairs ?? 3, enc = [], evs = !import.meta.env?.PROD ? [] : null, busy = new Set();
     const { _cd: cd, _s: s, feed } = this, at = this.journal ? this.journal.active(wallNow) : this._topic, todKo = todKoOf(o.todHour ?? 12.5);
     const knows = id => this.hasTopic(id, at, wallNow), recent = id => this.knownTopic(id, wallNow);
-    const ok = x => x && !busy.has(x.npc.uuid) && x.activity !== 'home_rest' && !(x.talkT > 0) && (!o.natural3d || canStop(x));
+    const ok = x => x && !busy.has(x.npc.uuid) && x.activity !== 'home_rest' && !(x.talkT > 0) &&
+      (!o.natural3d || canStop(x) && !x.afterMeet && !(x.chatGap > 0 || x.wt > 0 && x.meetUntil > o.todHour));
     for (let i = 0; i < ag.length && enc.length < maxP; i++) if (ok(ag[i])) {
       for (let j = i + 1; j < ag.length && enc.length < maxP; j++) if (ok(ag[j])) {
         const a = ag[i], b = ag[j], au = a.npc.uuid, bu = b.npc.uuid, k = pK(au, bu), d = distAg(a, b);

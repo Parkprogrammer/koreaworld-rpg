@@ -190,6 +190,7 @@ for (const c of builtChunks) {
   assert.equal(pos.length, nvAll * 3, `${c.label}: unexpected vertex count`);
   assert.equal(mesh.geometry.index.count, niAll, `${c.label}: unexpected index count`);
   for (const k of ['color', 'uv', 'aSgEm']) assert.equal(mesh.geometry.attributes[k].count, nvAll, `${c.label}: ${k} count`);
+  assert.deepEqual(mesh.userData.signInfo.map(s => s[7]), placed.filter(it => it[6] < 5).map(it => it[6]), 'retain the visible floor of each tenant');
   const lg = c.tx === -10 && gBlds.find(b => pip(-4813.4, 1153.2, b.pts));
   if (c.tx === -10) {
     assert.ok(lg, 'LG Palace footprint');
@@ -268,6 +269,12 @@ for (const c of builtChunks) {
   }
   assert.ok(tMesh && tMesh.geometry.attributes.position.count === nvAll);
   assert.equal(tMesh.material, mesh.material, 'all chunks share one sign material');
+  for (const k of ['signNames', 'signInfo', 'spots', 'rects']) {
+    assert.deepEqual(tMesh.userData[k], mesh.userData[k], `time slicing preserves ${k}`);
+  }
+  const sphere = tMesh.geometry.boundingSphere.clone();
+  tMesh.geometry.computeBoundingSphere();
+  assert.deepEqual(sphere, tMesh.geometry.boundingSphere, 'batched bounds match the engine exactly');
   task.dispose();
   mesh.geometry.dispose();
   tMesh.geometry.dispose();

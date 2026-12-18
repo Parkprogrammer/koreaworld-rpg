@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Adds the road underpasses under rail station houses (scripts/lib/station-underpasses.mjs, estimated) to public/data/road-structures.bin
 // without the Overture input that scripts/build-road-structures.mjs needs (raw/overture is not in every checkout): reads the baked file,
-// drops any items it added before (same type and first point), appends the items (after the baked ones, so the name appendix indices
-// stay valid) and writes the file back. build-road-structures.mjs adds the same items on a full rebake.
+// checks for the complete approach and appends only a missing run. Other items and
+// their name indices remain in place. build-road-structures.mjs adds these on a full rebake.
 // Ground heights: the same DEM sampler as build-road-structures.mjs (height tiles, else the overview).
 // Then run node scripts/add-tunnel-map-roads.mjs so the traffic graph drives through the covered sections.
 // Usage: node scripts/add-station-underpasses.mjs [--check]   (--check: exit 1 if the file would change)
@@ -10,6 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { decodeTerrainTile, decodeTerrainOverview, terrainTileCoords } from '../src/chunk-format.js';
+import { hasBakedRun } from './lib/baked-run.mjs';
 import { stationUnderpassItems } from './lib/station-underpasses.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), CH = path.join(ROOT, 'public/chunks'), OUT = path.join(ROOT, 'public/data/road-structures.bin');
@@ -46,13 +47,8 @@ for (let k = 0, n = dv.getUint32(4, true); k < n; k++) {
 }
 const names = [];
 for (let k = 0, n = dv.getUint16(o, true), p = o + 2; k < n; k++) { const i = dv.getUint16(p, true), len = src[p + 2]; names.push([i, src.subarray(p + 3, p + 3 + len)]); p += 3 + len; }
-// replace earlier copies of ours (only ever at the end, after every named item)
 const add = stationUnderpassItems(ht).map(it => ({ type: it.type, w10: Math.round(it.w * 10), P: it.P.map(([x, z]) => [Math.round(x * 10), Math.round(z * 10)]), Y: it.Y.map(y => Math.round(y * 10)) }));
-const same = (a, b) => a.type === b.type && Math.hypot(a.P[0][0] - b.P[0][0], a.P[0][1] - b.P[0][1]) <= 5;
-let keep = items.length; while (keep > 0 && add.some(a => same(a, items[keep - 1]))) keep--;
-const lastNamed = names.reduce((m, [i]) => Math.max(m, i), -1);
-if (keep <= lastNamed) throw new Error('an earlier underpass item sits before a named item: rebake road-structures first');
-const all = [...items.slice(0, keep), ...add];
+const all = hasBakedRun(items, add, 'Station underpasses') ? items : items.concat(add);
 // write
 let bytes = 8; for (const it of all) bytes += 4 + it.P.length * 10;
 bytes += 2 + names.reduce((s, [, b]) => s + 3 + b.length, 0);
@@ -67,4 +63,4 @@ for (const [i, b] of names) { q = buf.writeUInt16LE(i, q); q = buf.writeUInt8(b.
 const changed = !buf.equals(src), info = add.map(it => `type ${it.type} ${it.P.length} pts y ${it.Y[0] / 10}..${it.Y.at(-1) / 10}`).join('; ');
 if (CHECK) { console.log(`[station-underpasses] --check: ${add.length} items, ${changed ? 'WOULD CHANGE' : 'same'} (${info})`); process.exit(changed ? 1 : 0); }
 if (changed) fs.writeFileSync(OUT, buf);
-console.log(`[station-underpasses] ${add.length} items ${changed ? 'written' : 'already there'} (${items.length - keep} replaced), ${all.length} items in all: ${info}`);
+console.log(`[station-underpasses] ${add.length} items ${changed ? 'written' : 'already there'}, ${all.length} items in all: ${info}`);

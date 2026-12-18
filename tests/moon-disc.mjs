@@ -17,4 +17,20 @@ M.set(q); M.frame(cam); const L = M.mesh.material.uniforms.uL.value; assert.ok(L
 M.set(null); assert.equal(M.mesh.visible, false); M.set(full, .3); assert.equal(M.mesh.material.uniforms.uK.value, .3);
 const env = fs.readFileSync('src/environment.js', 'utf8');
 assert.match(env, /moon\.set\(p0\.id === 'night' \? mn : null, 1 - ocv\);/); assert.match(env, /sunDrift\(dt\); moon\.frame\(camera\);/); assert.match(env, /if \(moon\.on\) moon\.set\(sunAt\?\.moon, 1 - o\);/);
+// At Seoul Plaza, before any animation step, the old disc filled the
+// entire width of City Hall. Exercise both a cold night and a second site.
+const view = new THREE.PerspectiveCamera(65, 16/9, .3, 24e3);
+const live = createMoonDisc(view);
+for (const [x,z] of [[-7,86],[-71,75],[7308,6353]]) {
+  view.position.set(x,42,z);
+  live.set(null);
+  live.set(full);
+  assert.ok(live.mesh.visible);
+  const d = live.mesh.position.distanceTo(view.position);
+  assert.ok(Math.abs(d-MOON_D)<.001,'moon must be positioned before the first frame');
+  const diameter = 360/Math.PI * Math.atan(live.mesh.geometry.parameters.width/(2*d));
+  assert.ok(Math.abs(diameter-.75)<1e-5);
+  assert.ok(live.mesh.material.uniforms.uL.value.z>.97);
+}
+live.dispose();
 M.dispose(); console.log('moon-disc OK');

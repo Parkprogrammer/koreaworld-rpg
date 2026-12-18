@@ -1,4 +1,5 @@
 // 서울시 버스 노선,배차 기반 AI 시내버스 + 도로 그래프 기반 AI 차량 및 신호등 연동
+import { inCgcBand } from '../cheonggyecheon.js';
 import roundabouts from './roundabouts.json' with { type: 'json' };
 import { busDisplay } from './bus-display.js';
 import { BOARD_RADIUS, WAVE_RADIUS, canWaveToBus, waveToBus, stepBusDoors, frameBusExit } from './bus-call.js';
@@ -246,11 +247,17 @@ export function viaductEdges(s, id = -1) {
   return out;
 }
 
+// A narrowing fork has moving lane centres even along a straight arm.
+const forkLane = e => e.taperEnd || e.forkEnd || e.forkStart;
 // 횡가속도 2 m/s²를 가정한 추정 속도, 최대 30 km/h.
 const ringSpeed = e => Mmin(8.33, Msqrt(2 * e.ring));
 export function turnOf(e, n) {
   if (e.slipRight != null && n?.id === e.slipRight) return 2;
   if (e.ring && n) return n.ring ? 0 : 2;
+  if (n && n === e.krMain) return 0;
+  // An acute fork can run almost back along the approach without
+  // sharing its start node. Never interpret its small sine as straight.
+  if (e.ow && n && !e.ys && !n.ys && (n.ow || n.sep) && e.dx1 * n.dx0 + e.dz1 * n.dz0 < -.9) return 1;
   const r = n ? n.dx0 * -e.dz1 + n.dz0 * e.dx1 : 0;
   return r > 0.4 ? 2 : r < -0.4 || (e.u >= 0 && n?.v === e.u) ? 1 : 0;
 }
@@ -276,7 +283,7 @@ function mkEdge(id, u, v, c, w, pts, ys, ring = 0) {
     id, u, v, c, w, pts, ys, ring, cumLen, L, mx: (pts[0] + pts[k - 2]) * 0.5, mz: (pts[1] + pts[k - 1]) * 0.5,
     dx0: (pts[2] - pts[0]) / l0, dz0: (pts[3] - pts[1]) / l0, dx1: (pts[k - 2] - pts[k - 4]) / l1, dz1: (pts[k - 1] - pts[k - 3]) / l1,
     b: c <= 2 && (!ys || w >= 6.5), bridge: false, el: -1, ea: 0, stopS: -1, sn: '',
-    ri: -1, sep: 0, ow: 0, crA: null, clA: null, cr: 0, cl: 0, ib: false, ibL: null, ibR: 0, icr: null, // 나중에 붙는 필드를 미리 두어 모든 간선이 한 모양(객체 안 슬롯)을 쓴다
+    ri: -1, sep: 0, ow: 0, crA: null, crRaw: null, clA: null, cr: 0, cl: 0, ib: false, ibL: null, ibR: 0, icr: null, // 나중에 붙는 필드를 미리 두어 모든 간선이 한 모양(객체 안 슬롯)을 쓴다
   };
 }
 
@@ -321,7 +328,7 @@ export function buildRoadGraph(mapRoads, places, zones, mapOW, mapW, opt) {
     for (let i = 2; i + 1 < r.length; i += 2) { const k = k4(r[i], r[i + 1]); if (!seen.has(k)) { seen.add(k); cellTouch.set(k, (cellTouch.get(k) || 0) + 1); } }
   } });
   for (const road of extra) { roads.push(road); rOW.push('1'); rI.push(-1); }
-  for (const road of links) { roads.push(road); rOW.push('1'); rI.push(-2); }
+  for (const road of links) if (!road.exit) { roads.push(road); rOW.push('1'); rI.push(-2); }
   const nodeAt = (x, z, cls, ring = 0) => {
     const gx = Mround(x / 5), gz = Mround(z / 5);
     let bi = -1, bd = 49;
@@ -396,25 +403,34 @@ export function buildRoadGraph(mapRoads, places, zones, mapOW, mapW, opt) {
           P[0] === -3228 && P[1] === 5616 && P[n-2] === -2943 && P[n-1] === 5455)) {
         e.cr = e.cl = w * .5;
       }
+      // Where viaducts or ramps overlap ground roads, a top-down collider
+      // cannot identify which lane is usable. Prefer a surveyed side fit.
+      const sides = opt?.laneBounds?.[ri];
+      if (ow && sides) { [e.cl,e.cr] = sides; e.fitted = 1; }
       e.bridge = h === 1; e.ri = ri; if (ow) ow[1] ? e.sep = ow[1] : e.ow = 1;
       edges.push(e); nodes[e.u][3].push(e.id);
     }
   };
   // 회전부는 7 m보다 짧은 호가 있어 일반 노드 병합 전에 등록한다.
   for (const [p, radius] of ringOf) nodeAt(p[2], p[3], p[0], radius);
+  const addLink = (P, i, ow = true) => {
+    const c = P[0], ring = ringOf.get(P);
+    pushPair(nodeAt(P[2], P[3], c, ring), nodeAt(P.at(-2), P.at(-1), c, ring),
+      c, P[1], P.slice(2), ow ? [1, 0] : null, i, ring);
+  };
   roads.forEach((P, ri) => {
-    const i = rI[ri], ring = ringOf.get(P);
-    if (ring || i === -2) {
-      const u = nodeAt(P[2], P[3], P[0], ring), v = nodeAt(P.at(-2), P.at(-1), P[0], ring);
-      pushPair(u, v, P[0], P[1], P.slice(2), [1, 0], i, ring);
-      return;
-    }
+    const i = rI[ri];
+    if (ringOf.has(P) || i === -2) return addLink(P, i);
     let run = [P[2], P[3]], u = nodeAt(P[2], P[3], P[0]);
     for (let i = 4; i + 1 < P.length; i += 2) {
       const x = P[i], z = P[i + 1];
       run.push(x, z);
       if (i + 2 >= P.length || (cellTouch.get(k4(x, z)) || 0) >= 2) {
         const v = nodeAt(x, z, P[0]);
+        // At Seoul Arts Center the 5.4 m connector (12014) folds into the
+        // next northbound node. Include the last bend on both incoming paths.
+        if (x === 3088 && z === 9469 && (rI[ri] === 12017 || rI[ri] === 12020) &&
+            nodes[v][0] === 3086 && nodes[v][1] === 9464) run.push(3086,9464);
         pushPair(u, v, P[0], P[1], run, oneWay[ri], rI[ri]);
         u = v; run = [x, z];
       }
@@ -434,9 +450,10 @@ export function buildRoadGraph(mapRoads, places, zones, mapOW, mapW, opt) {
   // c_-2_10에서 c_-3_9까지 이촌동 진출입로. 이촌지하차도와 교차하는
   // 지상로는 청크의 차로 방향대로 이촌로에 이어 급회전을 피한다.
   if (mapRoads?.[1341]?.[2]===-1077 && mapRoads[1342]?.at(-2)===-957) {
-    const link=(w,p,ow=true)=>{
-      restored.push([3,w,...p]);
-      pushPair(nodeAt(p[0],p[1],3),nodeAt(p.at(-2),p.at(-1),3),3,w,p,ow?[1,0]:null,-4);
+    const link=(w,p,ow)=>{
+      const road = [3,w,...p];
+      restored.push(road);
+      addLink(road, -4, ow);
     };
     link(7.9,[-957,5166,-976,5156,-1062,5108,-1077,5100]);
     link(12.6,[-1077,5100,-1088,5088,-1104,5064,-1124,5030,-1138,5007],false);
@@ -444,11 +461,20 @@ export function buildRoadGraph(mapRoads, places, zones, mapOW, mapW, opt) {
     link(7.9,[-1213,4951,-1187,4972,-1172,4981,-1151,4998,-1138,5007]);
     link(15.8,[-1349,4912,-1213,4951],false);
   }
+  // Append cross-tile exits after existing roads to keep their IDs stable.
+  for (const {exit} of links) if (exit) { roads.push(exit); addLink(exit, -2); }
+  // 청크로 복원한 일방통행 차도. 기존 교차로, 터널과 보정 간선의 순서를 보존한다.
+  for (const [i, road] of opt?.oneWayLinks?.entries() || []) {
+    roads.push(road); restored.push(road); addLink(road, -5 - i);
+  }
   // 넓은 일방로와 다른 길이 만나는 갈림길은 지도에서 한 점으로 합쳐진다.
   // 차도 안쪽이 겹치는 쪽은 두 중심선의 수직 거리까지만 왼쪽 차로로 쓴다.
   for (const e of edges) if ((e.ow || e.sep) && !e.ring && e.w >= 8) for (const id of nodes[e.v][3]) {
     const c = edges[id];
     if (c.ring || c.v === e.u || c.w < 8) continue;
+    // Keep the approach's lateral speed cap through the first curved,
+    // divided exit. Its own curb samples still set the lane positions.
+    if (e.fitted && c.sep && c.pts.length > 4 && !c.fitted) c.afterFit = 1;
     const d = e.dx1 * c.dx0 + e.dz1 * c.dz0, sn = e.dx1 * c.dz0 - e.dz1 * c.dx0;
     // 분리도로 안쪽 차로가 양방향 진출로를 침범하는 급각 합류부는
     // 진입 쪽만 좁힌다. 진출로는 이미 중앙선 오른쪽으로 주행한다.
@@ -488,6 +514,13 @@ export function buildRoadGraph(mapRoads, places, zones, mapOW, mapW, opt) {
     // 맞은편 진입로가 출구 오른쪽에 붙으면 연석 탐색에 그 차도까지 잡힌다.
     // 분리도로의 바깥 차로는 지도에 있는 반폭을 넘지 않게 한다.
     if (c.sep && d < -0.75 && sn > 0.18) c.forkOuter = true;
+    // Where a divided exit opens on the right, end the approach at
+    // the angle bisector. The exit keeps its mapped width. If both
+    // sides narrow, laneRight keeps the outside open for long turns.
+    if (!e.ys && !c.ys && (c.ow || c.sep) && d < -.866 && sn > .18) {
+      const slope = sn / (1 - d);
+      e.taperEnd = Mmin(e.taperEnd ?? 1, slope);
+    }
   }
   const inCampus = (x, z) => (zones || []).some(({ poly: P }) => {
     if (!P || P.length < 6 || !pointInPoly(x, z, P)) return false;
@@ -497,7 +530,7 @@ export function buildRoadGraph(mapRoads, places, zones, mapOW, mapW, opt) {
   const candNodes = [], candGrid = new Map();
   // [BLDG-B] opt.arms (regional graphs only): count a junction's arms over incoming edges too. OSM dual carriageways come one way
   // (Tangjeong by Cheonan-Asan station, 2026-12-13), so their junction nodes have 2 outgoing edges and never took a light.
-  // An incoming edge is an arm pointing back along it; arms within 25 degrees are one arm. Seoul's graph does not pass opt.
+  // An incoming edge is an arm pointing back along it; arms within 25 degrees are one arm. Seoul does not set opt.arms.
   // Only nodes with a one-way arm in (no edge back to where it came from) and a two-way side road use this; the others keep the
   // out-edge rule, so junctions of one-way carriageways only (Busan New Port's container roads, tests/regional-port-freight.mjs)
   // get the lights they had before.
@@ -538,7 +571,13 @@ export function buildRoadGraph(mapRoads, places, zones, mapOW, mapW, opt) {
     eachNear(candGrid, Mfloor(nd[0] / 40), Mfloor(nd[1] / 40), o => {
       if (!used[o[5]] && (o[0] - nd[0]) ** 2 + (o[1] - nd[1]) ** 2 < 1444) { used[o[5]] = 1; cl.push(o); sx += o[0]; sz += o[1]; cnt++; }
     });
-    const cx = sx / cnt, cz = sz / cnt, e0 = edges[nd[3][0]], ang0 = Matan2(e0.dx0, e0.dz0), lid = lights.length;
+    const cx = sx / cnt, cz = sz / cnt, e0 = edges[nd[3][0]], lid = lights.length;
+    let opposite;
+    if (inL && nd[3].length >= 4) for (const id of nd[3]) {
+      const e = edges[id];
+      if (e.c <= 2 && e.w >= e0.w * .8 && e.dx0*e0.dx0 + e.dz0*e0.dz0 < (opposite ? opposite.dx0*e0.dx0 + opposite.dz0*e0.dz0 : -.8)) opposite=e;
+    }
+    const ang0 = opposite ? Matan2(e0.dx0-opposite.dx0,e0.dz0-opposite.dz0) : Matan2(e0.dx0,e0.dz0);
     for (const c of cl) { c[4] = lid; for (const eid of c[3]) maxW = Mmax(maxW, edges[eid].w); }
     const flags = SIGNAL_FLAG.LEFT_ARROW | SIGNAL_FLAG.MAJOR_4WAY | SIGNAL_FLAG.PED_LIGHT;
     const spanM = Mmax(11, maxW * 0.65 + 4);
@@ -548,7 +587,7 @@ export function buildRoadGraph(mapRoads, places, zones, mapOW, mapW, opt) {
   const BUCKET = 250, edgeBuckets = new Map(), busStops = [];
   for (const e of edges) {
     const lid = nodes[e.v][4];
-    if (lid >= 0) { const L = lights[lid]; e.el = lid; e.ea = Mabs(e.dx1 * L[2] + e.dz1 * L[3]) >= 0.65 ? 0 : 1; }
+    if (lid >= 0) { const L = lights[lid]; e.el = lid; e.ea = Mabs(e.dx1 * L[2] + e.dz1 * L[3]) >= (inL ? Math.SQRT1_2 : 0.65) ? 0 : 1; }
     pushMap(edgeBuckets, kF(e.mx, e.mz, BUCKET), e.id);
   }
   for (const st of places || []) if (st.kind === 'station' || st.kind === 'gu') {
@@ -616,6 +655,20 @@ function sampleEdgeAt(e, motion, out) {
   const s0 = C[idx], seg = Mmax(0.01, C[idx + 1] - s0), t = (clamped - s0) / seg;
   const ax = P[idx * 2], az = P[idx * 2 + 1], bx = P[idx * 2 + 2], bz = P[idx * 2 + 3];
   out[0] = ax + (bx - ax) * t; out[1] = az + (bz - az) * t; out[2] = (bx - ax) / seg; out[3] = (bz - az) / seg;
+  // A lane away from the road's centre would otherwise jump sideways at
+  // every polyline vertex (1 m for a lane 3 m out on a 20 degree bend).
+  // Interpolate its normals between midpoints on every road.
+  if (C.length > 2) {
+    const j = idx + (t < .5 ? -1 : 1);
+    if (j >= 0 && j + 1 < C.length) {
+      // Adjacent arc segments can differ by a factor of twenty.
+      const i = 2 * j, len = C[j + 1] - C[j] || 1;
+      const f = Mabs(t - .5) * (e.ring ? 2 * seg / (seg + len) : 1), r = f / len;
+      const x = out[2] * (1-f) + (P[i+2] - P[i]) * r, z = out[3] * (1-f) + (P[i+3] - P[i+1]) * r;
+      const l = Mhypot(x, z) || 1;
+      out[2] = x / l; out[3] = z / l;
+    }
+  }
   if (e.ys) { out[4] = e.ys[idx] + (e.ys[idx + 1] - e.ys[idx]) * t; out[5] = (e.ys[idx + 1] - e.ys[idx]) / seg; }
 }
 
@@ -681,12 +734,19 @@ export function signalPhaseState(L, t, ax, out = _phaseScratch) {
   return out;
 }
 
-export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainPair, coverAt, streamer, coll, st, onToast, onRideChange, busLines, isLowSpec }) {
+// At a sunken stream the same X/Z serves the lower walk and the bridge.
+// Sample the pavement beside the crossing. Never lift signs on other streets.
+export function signalFooting(x,z,ground,walk,surfaceAt) {
+  const base = walk > -1e8 && Mabs(walk-ground) < 2.2 ? walk : ground;
+  return surfaceAt && inCgcBand(x,z,.8) ? Mmax(base,surfaceAt(x,z,ground,5.6)) : base;
+}
+
+export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sampleTerrainPair, coverAt, streamer, coll, st, onToast, onRideChange, busLines, isLowSpec }) {
   if (busLines) SEOUL_BUS_LINES = busLines;
   if (onToast) wanted.setToast(onToast);
   const breakables = createBreakables({ scene, st, onHit: spd => st?.car?.onHit?.(Math.min(6, spd * 0.3)) });
   const lowSpec = !!isLowSpec?.();
-  const TM = getTrafficMeta(), graph = buildRoadGraph(manifest?.mapRoads, manifest?.places, manifest?.zones, manifest?.mapOW, manifest?.mapW);
+  const TM = getTrafficMeta(), graph = buildRoadGraph(manifest?.mapRoads, manifest?.places, manifest?.zones, manifest?.mapOW, manifest?.mapW, manifest);
   if (TM.help) globalThis.__game?.ui?.addHelp?.(...TM.help);
   const { nodes, edges, lights, busStops, edgeBuckets } = graph, ROAD_SURF_Y = TM.roadY || [];
   const motionFields = Object.fromEntries((TM.motion || []).map((name, i) => [name, { enumerable: true, get() { return this.motion[i]; }, set(v) { this.motion[i] = v; } }]));
@@ -698,6 +758,13 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
     let y = e?.bridge ? bridgeSurfaceAt(x, z, 4.7, f ? r + 2.8 : Infinity) : null;
     if (y !== null) return y;
     y = streamer?.deckHeightAt?.(cx, cz, r, 2.8, tx, tz, f && r > gh + 2 ? 7 : 1.5);
+    // A roundabout and its approaches can run directly beneath a
+    // parallel viaduct. Prefer pavement on the lower road even when
+    // the deck descends into the ordinary step-up range.
+    if (y > gh + .5 && (nodes[e?.u]?.ring || nodes[e?.v]?.ring)) {
+      const road = coll?.roadAt(x, z, gh + 1.5, gh);
+      if (road > gh - 1.5) return road;
+    }
     if (y > -1e8) return y;
     y = coll?.roadAt(x, z, f ? r + 2.4 : gh + 1.5, r);
     if (!(y > -1e8)) y = gh + roadLift(e);
@@ -712,17 +779,34 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
   const refreshViaducts = (px, pz, force) => {
     const cc = streamer?.committedCount ?? 0, had = vEdges.length;
     if (!streamer?.roadWaysAround || (!force && cc === lastVC)) return;
-    lastVC = cc; vEdges.length = 0;
+    const before = had ? share : 0;
+    lastVC = cc; vEdges.length = 0; mixX = Infinity;
     for (const s of streamer.roadWaysAround(px, pz, 550)) if (s.ys && s.c <= 4 && s.w >= 4.5) {
       let list = decks.get(s);
       if (!list) {
         list = viaductEdges(s, deckId);
         deckId -= list.length;
+        // Deck IDs are allocated in chunk load order. Derive a stable
+        // direction-specific seed without changing routing or merge IDs.
+        if (!krN) for (const e of list) e.krSeed = (hashSeed(Mround(e.pts[0]), Mround(e.pts[1])) * 4294967296 ^
+          hashSeed(Mround(e.mx), Mround(e.mz)) * 4294967296) >>> 0;
         decks.set(s, list);
       }
       for (const e of list) vEdges.push(e);
     }
-    if (!force && !had && vEdges.length) for (let i = 1; i < agents.length; i += 2) { const a = agents[i]; if (a !== ridingAgent && !a.edge?.ys && (!a.active || canRetire(a, px, pz))) spawnAgent(a, px, pz, i + 1); }
+    // The first tile may lie outside the spawn ring. As nearer links
+    // arrive only move hidden slots newly assigned to this level.
+    if (!force && vEdges.length && (!had || !krN && vEdges.length > had && deckShare(px, pz) > before)) for (let i = 0; i < agents.length; i++) {
+      const a = agents[i];
+      if (a === ridingAgent || a.edge?.ys || a.active && !canRetire(a, px, pz)) continue;
+      if (krN || a.isBus || a.hw || a.fz || a.police || a.emg) {
+        if (had || !(i & 1)) continue;
+      } else {
+        const u = deckSeed(px, pz, i + 1);
+        if (a.hl || a.run || a.sch || a.ns || a.off || u < before || u >= deckShare(px, pz)) continue;
+      }
+      spawnAgent(a, px, pz, i + 1);
+    }
   };
   const root = Object.assign(new THREE.Group(), { name: 'seoul-ai-traffic' });
   scene.add(root);
@@ -823,7 +907,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
     const m = base.clone(), uA = { value: A }, uW = { value: uB }, uZ = { value: zM < 2.3 ? zM - 0.3 : 0 }, f = base.onBeforeCompile;
     // MeshStandardMaterial.copy resets defines. Preserve the GLB paint mask on detailed vehicle trim.
     if (base.defines.TGLB) m.defines.TGLB = base.defines.TGLB;
-    m.onBeforeCompile = s => { f(s); s.uniforms.uA = uA; s.uniforms.uW = uW; s.uniforms.uZ = uZ; if (g.busRows) s.uniforms.uBusRows.value = g.busRows; };
+    m.onBeforeCompile = s => { f(s); s.uniforms.uA = uA; s.uniforms.uW = uW; s.uniforms.uZ = uZ; s.uniforms.uLens = { value: TM.roadLens?.[name] || [0,0,0,0,0,0,0,0] }; if (g.busRows) s.uniforms.uBusRows.value = g.busRows; };
     m.uZ = uZ.value;
     m.wR = uB[1] || 0.33; m.wA = A; m.wB = wb;
     return finishCar(m, g, name);
@@ -901,7 +985,8 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
     // im은 차 칸별 자료(행렬, 색, aSig)로만 쓰고 그리지 않는다(빈 칸, 뒤쪽 차의 삼각형을 그리지 않음, DC 같음).
     const rg = new THREE.BufferGeometry(), rs = new Float32Array(tot);
     for (const n in im.geometry.attributes) if (n !== 'aSig' && n !== 'aHid') rg.setAttribute(n, im.geometry.attributes[n]);
-    rg.setIndex(im.geometry.index); rg.setAttribute('aSig', new InstancedBufferAttribute(rs, 1));
+    rg.setIndex(im.geometry.index); rg.setAttribute('aPool', new InstancedBufferAttribute(new Int16Array(tot * 4), 4));
+    rg.setAttribute('aSig', new InstancedBufferAttribute(rs, 1));
     if (isBus) rg.busRows = [busOrd, cnt];
     im.rIM = makeIM(rg, wheelMat(trafficMat, rg, im.name), tot, im.name + '-lo', 1); im.wR = im.rIM.material.wR; im.wB = im.rIM.material.wB; im.rIM.sigA = rs; im.rIM.count = 0; im.visible = false;
     meshList.push(im);
@@ -921,9 +1006,9 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
       if (isBus) busOrd++;
       motion[8] = 1; motion[11] = motion[12] = motion[13] = NaN;
       const ag = {
-        kind: k, model, slot: i, im, isBus, bi: isBus ? busOrd - 1 : -1, lineNo: r?.no || '', lineName: r?.name || '', headwayMin: r?.headwayMin || 0, l0: r || null, edge: null,
+        kind: k, model, slot: i, order: agents.length, im, isBus, bi: isBus ? busOrd - 1 : -1, lineNo: r?.no || '', lineName: r?.name || '', headwayMin: r?.headwayMin || 0, l0: r || null, edge: null,
         maxSpeed: (vmax || 13) + (isBus ? 0 : ((i * 7) % 5) * 0.6), active: false, off: i >= cap, c0: i >= cap, police: k === 'police', hw, fz: fx?.z || 0, emg: k === 'ambulance' || k === 'firetruck', len, wid,
-        lane: 0, otT: 0, otL: 0, otE: null, lo: NaN, sa: 0, bp: 0, br: 0, _br: 0, pv: NaN, py: NaN, blockT: 0, blockRecycle: 0, honkCd: 0, pursuit: false, swT: 0, stuckT: 0, sig: 0, sigT: 0, rtW: 0, turn: 0, pt: 0, cv: null, brk: false,
+        lane: 0, otT: 0, otL: 0, otE: null, shiftE: null, rampExit: null, lo: NaN, sa: 0, bp: 0, br: 0, _br: 0, pv: NaN, py: NaN, blockT: 0, blockRecycle: 0, honkCd: 0, pursuit: false, swT: 0, stuckT: 0, sig: 0, sigT: 0, rtW: 0, turn: 0, pt: 0, cv: null, jq: null, brk: false,
         jrT: 0, jrF: 0, // [BLDG-B] rush hour recycle time and queue start flag (declared here so the agents keep one shape)
         // [BLDG-B] intercity express coach (traffic-ext/intercity.js): coach slots 4 and up run only the estimated routes between the metro
         //   cities on the expressways; icK route direction, icX / icZ its destination city (steering at junctions)
@@ -1100,6 +1185,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
       q.busRows = lowSpec ? [0, busN] : im.rIM.geometry.busRows;
       if (lowSpec) busBatch = im;
       wheelQ.push(im);
+      q.setAttribute('aPool', new InstancedBufferAttribute(new Int16Array(HI_N * 4), 4));
       q.setAttribute('aSig', new InstancedBufferAttribute(sa, 1)); h.count = 0; h.sigA = sa;
       h.setColorAt(0, _col.setHex(0xffffff));
       im.hi = [q, h.material]; im.hiIM = h;
@@ -1116,6 +1202,22 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
     return simTime - viewTime < .5 && _fr.intersectsSphere(_sp.set(_pos.set(m[4], m[5] + 1, m[6]), a.len * .5 + 2));
   };
   const canRetire = (a, x, z) => unseen(a.motion[4], a.motion[6], x, z) && !inShot(a);
+  // These draw buffers are repacked from slot zero on every camera pass.
+  // The current prefix supersedes any pending write (also for shared buses).
+  // Leave the source/parking slots alone: those are updated sparsely.
+  function uploadPrefix(attr, count) {
+    if (!count) return;
+    attr.clearUpdateRanges();
+    if (count < attr.count) attr.addUpdateRange(0, count * attr.itemSize);
+    attr.needsUpdate = true;
+  }
+  function publishCars(mesh, count) {
+    mesh.count = count;
+    beams?.paint?.(mesh, count, uploadPrefix);
+    uploadPrefix(mesh.instanceMatrix, count);
+    uploadPrefix(mesh.geometry.attributes.aSig, count);
+    if (mesh.instanceColor) uploadPrefix(mesh.instanceColor, count);
+  }
   function syncHi(cx, cz, cam = globalThis.__game?.camera) {
     syX = cx; syZ = cz;
     if (cam) viewTime = simTime, _fr.setFromProjectionMatrix(_fm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
@@ -1166,10 +1268,10 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
           r.sigA[n++] = im.sigA[i] + 32 * i;
         }
       }
-      r.count = n; r.instanceMatrix.needsUpdate = true; r.geometry.attributes.aSig.needsUpdate = true; if (C) r.instanceColor.needsUpdate = true;
-      if (h && (j || h.count)) { h.count = j; h.instanceMatrix.needsUpdate = true; h.geometry.attributes.aSig.needsUpdate = true; if (HC) h.instanceColor.needsUpdate = true; }
+      publishCars(r, n);
+      if (h && (j || h.count)) publishCars(h, j);
     }
-    if (riders?.count) riders.instanceMatrix.needsUpdate = true;
+    if (riders) uploadPrefix(riders.instanceMatrix, riders.count);
     const PM = poleMesh.instanceMatrix.array, QM = poleR.instanceMatrix.array;
     let n = 0;
     for (let i = 0; i < poleMesh.count; i++) {
@@ -1178,7 +1280,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
       for (let k = 0; k < 16; k++) QM[n * 16 + k] = PM[o + k];
       n++;
     }
-    poleR.count = n; poleR.instanceMatrix.needsUpdate = true;
+    poleR.count = n; uploadPrefix(poleR.instanceMatrix, n);
   }
 
   function fuseRealSignals(parsed) {
@@ -1248,7 +1350,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
   // [BLDG-A] V64 CF: car-free downtown streets (traffic-ext/car-free.js): their regional edges are flagged e.cf (no car spawns on one or
   //   turns into one; buses keep their routes), no parked cars on them. The graph itself is built as before (same edges and ids)
   let plK = 1, plT = 0; /* 지방 자리 몫(regional.js placeK) */
-  let RX = null, CF = null, FX = null, fxP = null, EM = null, emP = null, EMs = null, emsP = null, wetK = 1, brK = 1, hdK = 1, hbK = 1, jamL = 0, jamK = 0, jamP = false, jamA = false, jamR = false, _jamSp = 0, _jamF = 0, airL = 0;
+  let rush, RX = null, CF = null, FX = null, fxP = null, EM = null, emP = null, EMs = null, emsP = null, wetK = 1, brK = 1, hdK = 1, hbK = 1, jamL = 0, jamK = 0, jamP = false, jamA = false, jamR = false, _jamSp = 0, _jamF = 0, airL = 0;
   let beams, beamsP;
   const rxUrl = typeof document < 'u' ? new URL('traffic-ext/regional.js', document.baseURI).href : new URL(['..', '..', 'public', 'traffic-ext', 'regional.js'].join('/'), import.meta.url).href;
   // [BLDG-B] 어린이보호구역 30 km/h (도로교통법 제12조): 서울은 붉은 노면과 같은 근사 사각형(public/data/school-zones.json, 학교 면 + 18 m),
@@ -1272,7 +1374,12 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
   const readySignals = Promise.all([fetch(assetUrl('data/seoul-signals.bin'))
     .then(r => (r.ok ? r.arrayBuffer() : null))
     .then(ab => (ab ? fuseRealSignals(parseSeoulSignals(ab)) : 0))
-    .catch(() => 0), import(/* @vite-ignore */ rxUrl).then(m => { RX = m; }, () => {}),
+    .catch(() => 0), import(/* @vite-ignore */ rxUrl)
+    // Pages can still serve a previous traffic module during an update.
+    .then(m => m.createQueues ? m : import(/* @vite-ignore */ rxUrl + '?q=1')).then(m => {
+      rush = m.createQueues({ graph, arm, pickLane, buildRoadGraph, hashSeed, agents, laneCount, laneOffset, stopRem, turnOf, usesKerbLane, laneFits, chooseNextEdge, signalPhaseState, unseen });
+      RX = m;
+    }, () => {}),
     import(/* @vite-ignore */ rxUrl.replace('regional.js', 'car-free.js')).then(m => m.loadCarFree()).then(c => { CF = c; }, () => {})]).then(([v]) => v);
   // 서울 밖(전국 청크): 근경 청크 도로(주소 도로 + OSM 골목)로 같은 규칙의 그래프를 만들어 서울 그래프 뒤에 붙인다. 신호는 간선(c 1, 2)
   // 교차로에 추정(서울 같은 실제 신호 자료 없음), 일방은 OSM 표시(roadSegs o)와 나란한 짝 선 추정. 버스는 서울 노선뿐이라 붙이지 않는다.
@@ -1378,33 +1485,8 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
     KB.clear(); edges.length = E0; nodes.length = N0; lights.length = L0; krJC.length = krJB.length = krJA.length = krJR.length = krAP.length = 0;
     nodes.push([0, 0, 9, [], -1, N0]);
     if (!n) return regionalBuses();
-    const [WR, WO] = RX.noderizeWays(W.map(s => [s.c, s.w, ...s.pts.flat()]), W.map(s => s.o ? '1' : 0)), g = buildRoadGraph(WR, null, null, WO, undefined, { arms: 1 }), E1 = edges.length, N1 = nodes.length, by = g.lights.map(() => []), map = [];
-    // 서울 규칙(간선이 닿는 3갈래 이상)은 실제 신호와 합쳐 군더더기를 지우지만 여기는 자료가 없어, 간선(c 1, 2)과 집산로(c 3 이하)가 엇갈리는 곳만 둔다
-    for (const e of g.edges) if (e.el >= 0) by[e.el].push(e);
-    g.lights.forEach((L, i) => { if (by[i].some(a => a.c <= 2 && by[i].some(b => b.c <= 3 && Mabs(a.dx1 * b.dx1 + a.dz1 * b.dz1) < 0.72))) map[i] = lights.push(Object.assign(L, { est: 1 })) - 1; });
-    for (const d of g.nodes) { d[3] = d[3].map(i => i + E1); d[4] = map[d[4]] ?? -1; d[5] += N1; nodes.push(d); }
-    for (const e of g.edges) {
-      e.id += E1; e.u += N1; e.v += N1; e.b = false; e.kr = 1; e.el = map[e.el] ?? -1; e.cf = CF ? CF.edgeCarFree(e.pts, e.c) : 0;
-      // [BLDG-B] rush hour congestion zone weight of this edge (traffic-ext/regional.js jamZone)
-      e.jw = RX.jamZone ? RX.jamZone(e.mx, e.mz, manifest.origin) : 0;
-      e.jc = e.jw && e.el >= 0 && e.L >= 30 && RX.jamCore ? RX.jamCore(e.pts[e.pts.length - 2], e.pts[e.pts.length - 1], manifest.origin) : 0;
-      if (e.jc) krJC.push(e);
-      // [BLDG-B] big arterials in the ARTS cities (regional.js jamArterial): slower at the peaks wherever they run; their signal
-      // approaches (e.ja 1) take arterial queue starts (ART_SPAWN)
-      const aw = RX.jamArterial ? RX.jamArterial(e.mx, e.mz, e.c, e.w, manifest.origin) : 0;
-      if (aw > e.jw) e.jw = aw;
-      e.ja = aw && !e.jc && e.el >= 0 && e.L >= 30 ? 1 : 0;
-      if (e.ja) krJA.push(e);
-      const k = cellKey(Mfloor(e.mx / 250), Mfloor(e.mz / 250)); (edgeBuckets.get(k) || edgeBuckets.set(k, []).get(k)).push(e.id); KB.add(k); edges.push(e);
-    }
-    RX.edgeLimits?.(edges, E1); /* 지방 길 법정 속도 e.vl(carjack/street-traffic.js flow가 씀) */
-    // [BLDG-B] urban expressway on-ramps (regional.js isOnRamp): e.jr marks them (queue starts, the merge hold in advanceAgentSpeed);
-    // they and the expressway edges into and out of their merge node take the congestion weight RAMP_JW
-    if (RX.isOnRamp) {
-      const mn = new Set();
-      for (const e of g.edges) if (e.c === 1 && e.w <= RX.RAMP_W) for (const id of nodes[e.v][3]) { const f = edges[id]; if (f && RX.isOnRamp(e, f)) { e.jr = 1; e.jrT = 0; e.jw = Mmax(e.jw, RX.RAMP_JW); krJR.push(e); mn.add(e.v); break; } }
-      if (mn.size) for (const f of g.edges) if (f.c === 1 && f.w >= RX.RAMP_MAIN_W && (mn.has(f.u) || mn.has(f.v))) f.jw = Mmax(f.jw, RX.RAMP_JW);
-    }
+    const E1 = edges.length;
+    rush.attach(W, manifest.origin, CF, KB, krJC, krJA, krJR, krJB);
     // [BLDG-B] airport approach roads (regional.js airRoutes: e.ap 1 in, 2 out) and the flight level now (the placement below runs
     //   before the next update sets it)
     if (RX.airRoutes && RX.airportNear(px, pz, manifest.origin)) for (const e of RX.airRoutes(edges, E1, manifest.origin)) if (!e.cf) krAP.push(e);
@@ -1413,17 +1495,6 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
     // respawn path never places a car within 220 m in front of the camera: city streets stayed empty for many seconds (Seomyeon 0 cars
     // 5 s after arrival). Place every car like a teleport does (in view allowed), and for 6 s, while near chunks keep arriving and the graph
     // grows, fill the cars that found no edge yet the same way.
-    // [BLDG-B] busiest core approaches per junction (regional.js JAM_BUSY) and the edge a full approach spills back onto (e.jup)
-    if (krJC.length && RX.JAM_BUSY) {
-      const byJ = new Map(); for (const e of krJC) (byJ.get(e.jc) || byJ.set(e.jc, []).get(e.jc)).push(e);
-      for (const A of byJ.values()) { A.sort((a, b) => a.c - b.c || b.w - a.w || b.L - a.L); for (const e of A.slice(0, RX.JAM_BUSY)) { e.jb = 1; krJB.push(e); } }
-      for (const e of krJB) {
-        let best = null, bd = 0.5;
-        for (let i = E1; i < edges.length; i++) { const f = edges[i]; if (f.v !== e.u || f.u === e.v || f.L < 30 || f.c > 4) continue; const d = f.dx1 * e.dx0 + f.dz1 * e.dz0; if (d > bd) { bd = d; best = f; } }
-        e.jup = best;
-        if (best) best.ju = 1;
-      }
-    }
     regionalBuses(); pkX = NaN;
     // [BLDG-B] cars on retired edges (reviewer 1211 item 1): the old edge is dead with its signal binding cleared, and a cached next edge
     // (ag.nx) could still lead into another dead edge and run the junction. Move each such car onto the new edge under it going the same
@@ -1461,27 +1532,63 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
   // Use the same distance along the road for visibility and placement.
   const spawnS = (e, salt, approach) => {
     const run = approach && e.rw ? e.rw.z.s0 - e.rw.o : 0;
-    return (run >= 30 ? Mmin(e.L, run) : e.L) * (0.15 + 0.65 * hashSeed(salt, e.id));
+    return (run >= 30 ? Mmin(e.L, run) : e.L) * (0.15 + 0.65 * hashSeed(salt, e.krSeed ?? e.id));
+  };
+
+  // Estimate nearby drivable lane metres from road geometry. A short link
+  // crossing the search radius must not take half the local vehicle slots.
+  // Rotate a low-discrepancy sequence by road bucket so contiguous fleet
+  // slots do not repeatedly favor one level on a small budget.
+  const deckSeed = (x, z, salt) => (hashSeed(Mfloor(x / 250), Mfloor(z / 250)) + salt * .61803398875) % 1;
+  let mixX = Infinity, mixZ = 0, share = 0;
+  const deckShare = (x, z) => {
+    const near = SPAWN_R[0] ** 2, far = SPAWN_R[1] ** 2;
+    if ((x - mixX) ** 2 + (z - mixZ) ** 2 <= near) return share;
+    mixX = x; mixZ = z;
+    const mass = e => {
+      if (e.cf || !e.ys && e.L < 22 || (e.mx - x) ** 2 + (e.mz - z) ** 2 > (SPAWN_R[1] + e.L * .5) ** 2) return 0;
+      const P = e.pts;
+      let size = 0;
+      for (let j = 1; j < e.cumLen.length; j++) {
+        const L = e.cumLen[j] - e.cumLen[j - 1], n = Mceil(L / 40), p = j * 2;
+        for (let i = 0; i < n; i++) {
+          const t = (i + .5) / n, dx = P[p - 2] * (1 - t) + P[p] * t - x, dz = P[p - 1] * (1 - t) + P[p + 1] * t - z;
+          const d = dx * dx + dz * dz;
+          if (d >= near && d <= far) size += L / n * (1.25 - d / far);
+        }
+      }
+      return size && !e.ys && !e.bridge && coverAt?.(e.mx, e.mz) === 3 ? 0 : size * laneCount(e);
+    };
+    let upper = 0, street = 0;
+    for (const e of vEdges) upper += e.vm = mass(e);
+    if (upper) eachNear(edgeBuckets, Mfloor(x / 250), Mfloor(z / 250), i => street += mass(edges[i]), Mceil(SPAWN_R[1] / 250));
+    return share = upper ? upper / (street + upper) : 0;
   };
   function pickSpawnEdge(px, pz, wantBus, salt, ring = wantBus ? (krN && krR.length ? BUS_RK : BUS_R) : SPAWN_R, hw, zn) {
     _candEdges.length = 0;
     const lo2 = ring[0] ** 2, hi2 = ring[1] ** 2, ca = (st?.camYaw ?? (st?.yaw ?? 0) - PI) + PI, fx = Msin(ca), fz = Mcos(ca);
+    // A long arterial can extend into the ring even when its midpoint is outside.
+    // Use the same seeded chainage as placement. Half the arc length bounds
+    // distance to the midpoint of the chord, even for a winding polyline.
+    const local = !krN && !wantBus && !hw && !zn && ring === SPAWN_R;
+    let d2, inside = 0, mass = 0, inner;
     const ok = e => {
       let dx = e.mx - px, dz = e.mz - pz;
-      if (e.rw && !wantBus && !hw && !zn) {
+      if (local || e.rw && !wantBus && !hw && !zn) {
+        const r = ring[1] + e.L * .5;
+        if (dx * dx + dz * dz > r * r) return false;
         _cp[0] = spawnS(e, salt, true);
         sampleEdgeAt(e, _cp, _cp);
         dx = _cp[0] - px; dz = _cp[1] - pz;
       }
-      const d2 = dx * dx + dz * dz;
+      d2 = dx * dx + dz * dz;
       if (d2 < lo2 || d2 > hi2) return false;
       return anyView || d2 > 48400 || (dx * fx + dz * fz) < 0.35 * Msqrt(d2);
     };
     // [BLDG-B] rush hour queues: most cars that respawn near a congestion zone start in the queue of an approach into its centre that
     // is red now (regional.js JAM_SPAWN, JAM_CORE; krJC lists those approaches, so this skips the edge scan below)
     if (jamP && !wantBus && !hw && !zn && krJC.length && (_jamF || hashSeed(salt, 31) < jamL * RX.JAM_SPAWN)) {
-      for (const e of krJB) if (!e.dead && ok(e) && signalPhaseState(lights[e.el], simTime, e.ea, _sigOut).veh >= 0.45) _candEdges.push(e);
-      if (!_candEdges.length) for (const e of krJC) if (!e.dead && ok(e) && signalPhaseState(lights[e.el], simTime, e.ea, _sigOut).veh >= 0.45) _candEdges.push(e);
+      rush.approaches(simTime, krJB, krJC, ok, _candEdges);
       if (_candEdges.length) { _jamSp = 1; return _candEdges[Mfloor(hashSeed(Mround(px) + salt * 97, Mround(pz) + salt * 53) * _candEdges.length)]; }
     }
     // [BLDG-B] evening and morning rush on the big arterials of the ARTS cities: a share of the respawns starts in the queue of an
@@ -1502,10 +1609,32 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
     }
     // [BLDG-B] regional coaches start on their terminal loops (planRegionalCoaches spawn edges) when one is out of view
     if (hw && krCS.length) { for (const e of krCS) if (!e.dead && ok(e)) _candEdges.push(e); if (_candEdges.length) return _candEdges[Mfloor(hashSeed(Mround(px) + salt * 97, Mround(pz) + salt * 53) * _candEdges.length)]; }
-    if (vEdges.length && (salt & 1)) for (const e of vEdges) if ((!wantBus || e.b) && !(hw && e.c) && (!zn || (FX ? FX.edgeOk(zn, e) : zn === 'sweep')) && ok(e)) _candEdges.push(e);
+    if (vEdges.length && local) {
+      const weight = deckShare(px, pz), u = deckSeed(px, pz, salt);
+      if (u < weight) {
+        let sum = 0;
+        for (const e of vEdges) if (e.vm && ok(e)) { _candEdges.push(e); sum += e.vm; }
+        let pick = sum * (u / weight);
+        for (const e of _candEdges) if ((pick -= e.vm) < 0) return e;
+      }
+    } else if (vEdges.length && (salt & 1)) for (const e of vEdges) if ((!wantBus || e.b) && !(hw && e.c) && (!zn || (FX ? FX.edgeOk(zn, e) : zn === 'sweep')) && ok(e)) _candEdges.push(e);
     if (!_candEdges.length && edges.length) {
       const r = Mceil(ring[1] / 250);
-      const scan = fn => eachNear(edgeBuckets, Mfloor(px / 250), Mfloor(pz / 250), id => { const e = edges[id]; if (fn(e)) { let k = e.kr && !e.c && !wantBus && !hw && !zn && RX?.HW_SPAWN ? Mmax(2, Mround(e.L / 1000 * RX.HW_SPAWN)) : 1 + (e.c <= 2 && !wantBus); while (k--) _candEdges.push(e); } }, r);
+      const scan = fn => eachNear(edgeBuckets, Mfloor(px / 250), Mfloor(pz / 250), id => {
+        const e = edges[id];
+        if (!fn(e)) return;
+        let k = e.kr && !e.c && !wantBus && !hw && !zn && RX?.HW_SPAWN ? Mmax(2, Mround(e.L / 1000 * RX.HW_SPAWN)) : 1 + (e.c <= 2 && !wantBus);
+        // At arrival, short outer links can outvote both sides of a long avenue.
+        // Keep one inner street sample weighted by road length and distance at
+        // the accepted spawn point. The outer ring still feeds arriving traffic.
+        if (local && anyView && d2 <= 48400 && !e.cf) {
+          const w = k * Mmin(e.L, 220) / d2;
+          inside += k;
+          mass += w;
+          if (mass * hashSeed(salt + 43, e.id) < w) inner = e;
+        }
+        while (k--) _candEdges.push(e);
+      }, r);
       scan(e => (!wantBus || e.b) && !(hw && e.c) && (!zn || (FX ? FX.edgeOk(zn, e) : zn === 'sweep')) && e.L >= 22 && ok(e) && (e.bridge || coverAt?.(e.mx, e.mz) !== 3));
       if (!_candEdges.length && wantBus) scan(e => e.c <= 3 && !e.kr && e.L >= 20 && ok(e));
     }
@@ -1520,9 +1649,13 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
       if (rb >= 0) { let w = 0; for (const e of _candEdges) if (e.nbs && rb in e.nbs) _candEdges[w++] = e; _candEdges.length = w; }
     }
     if (!_candEdges.length) return null;
-    // [BLDG-A] V64 a car does not start on a car-free edge: the next open candidate after the hashed one (the list and the hash stay as
-    //   before, so only a pick that hit a car-free edge changes)
     const n = _candEdges.length, i0 = Mfloor(hashSeed(Mround(px) + salt * 97, Mround(pz) + salt * 53) * n);
+
+    // 60-220 m covers a quarter of the ring's area. Leave well-served
+    // streets alone. Below that, aim for ~2/5 of arrivals on inner roads,
+    // accounting for their existing votes in the regular draw.
+    if (inner && inside * 4 < n && hashSeed(salt, 29) * (n - inside) < n * .42 - inside) return inner;
+    // [BLDG-A] V64 Skip car-free edges in the original draw, keeping its order.
     if (wantBus || !_candEdges[i0].cf) return _candEdges[i0];
     for (let k = 1; k < n; k++) if (!_candEdges[(i0 + k) % n].cf) return _candEdges[(i0 + k) % n];
     return null;
@@ -1579,6 +1712,12 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
     }
     // 오른쪽 연석 15m 표본 하나만 튀는 값(버스베이,횡단보도 섬 등으로 한 번만 잘못 잰 곳)은 앞뒤 값의 중간값으로 바꾼다.
     for (const A of [R]) for (let k = 1; k < N; k++) { const p = A[k - 1], q = A[k + 1], v = A[k]; if (Mabs(p - q) < 2 && Mabs(v - p) > 4 && Mabs(v - q) > 4) A[k] = (p + q) * 0.5; }
+    // 골목 어귀에서는 연석선이 한 표본만 0.5~4 m 바깥(골목 안)으로 물러난다. 앞뒤 연석이 이어져 있으면(차 1 m 이내) 그 선을 따른다:
+    // 끝 차로가 골목마다 어귀 쪽으로 1 m쯤 휘었다 돌아왔고, 그 자리에 선 버스는 모퉁이 보도에 걸쳤다(노원).
+    // 자동 주행(apX.laneOff)은 골목으로 꺾어 들어갈 때 어귀의 실제 폭을 쓰므로 고치기 전 값을 crRaw에 남긴다.
+    let raw = null;
+    for (let k = 1; k < N; k++) { const p = R[k - 1], q = R[k + 1], hi = Mmax(p, q); if (Mabs(p - q) < 1 && R[k] > hi + .5) { raw ??= R.slice(); R[k] = hi; } }
+    e.crRaw = raw;
     // 일방로가 옆길과 붙어 지도 반폭을 넘다가 한 구간 만에 4m 이상
     // 좁아지면 앞쪽 연석으로 미리 맞춘다. 바깥 차로가 보도를 타지 않게 한다.
     if (e.ow) for (let k = 0; k + 1 < N; k++) {
@@ -1604,10 +1743,12 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
   // s(간선 위 거리)를 주면 그 지점의 실제 차도 폭, 없으면 간선 대표값. 양방향 도로는 지도 선과 그려진 차도 중심이
   // 어긋난 곳이 있어 실제 양쪽 보도 사이 가운데를 중앙선으로 본다.
   // 짝 없는 일방로는 청크 도로선(차도 중심)과 3m 안에서 맞춘 선이라 오른쪽도 w/2+1m를 넘지 않는다(합류부 옆 램프까지 재는 것 방지).
-  const laneRight = (e, s) => Mmin(e.slipLimit ?? 1e9, e.forkOuter ? e.w * 0.5 : e.ow ? e.w * 0.5 + 1 : 1e9, s >= 0 && e.crA ? curbAt(e.crA, e, s) : e.cr || e.w * 0.5);
+  const laneRight = (e, s) => Mmin(s >= 0 && e.taperEnd && !e.forkEnd ? Mmax(0, e.L - s) * e.taperEnd : 1e9,
+    e.slipLimit ?? 1e9, e.forkOuter ? e.w * 0.5 : e.ow ? e.w * 0.5 + 1 : 1e9, s >= 0 && e.crA ? curbAt(e.crA, e, s) : e.cr || e.w * 0.5);
   const laneLeft = (e, s) => (s >= 0 && e.clA ? curbAt(e.clA, e, s) : e.cl || e.w * 0.5);
   const laneSpan = (e, s, L = laneLeft(e, s)) => {
     if (e.ys) return -e.w * 0.5;
+    if (e.sh) return 0; // 한 차도에 겹쳐 그려진 반대 방향 일방 선(hd-traffic.js sharedRoads): 선 오른쪽만 쓴다
     if (!e.sep && !e.ow) return L < 0 ? -L : (laneRight(e, s) - L) * 0.5;
     if (s >= 0 && e.forkStart) L = Mmin(L, s * e.forkStart);
     if (s >= 0 && e.forkEnd) L = Mmin(L, (e.L - s) * e.forkEnd);
@@ -1615,9 +1756,19 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
   };
   const tlS = [0, 0];
   // e.nl: OSM 차로 수(public/carjack/street-traffic.js가 채움). 그린 차도 폭보다 많을 수는 없다
-  const laneCount = e => (e.ys && !e.ow ? 1 : Mmax(1, Mmin(e.nl || 4, 4, Mround((laneRight(e) - laneSpan(e)) / 3.4))));
+  // e.hd.ln: 정밀도로지도 차로 중심(public/traffic-ext/hd-traffic.js, 플레이어 근처 간선만). 있으면 차로 수와 횡 위치를 그대로 따른다.
+  const laneCount = e => (e.hd?.ln ? Mmin(6, e.hd.ln.n) : e.ys && !e.ow ? 1 : Mmax(1, Mmin(e.nl || 4, 4, Mround((laneRight(e) - laneSpan(e)) / 3.4))));
   const laneMin = (e, wid, s) => (e.sep || e.ys || e.ow ? laneSpan(e, s) : -laneLeft(e, s)) + wid * 0.5 + 0.3;
   const laneOffset = (e, lane, wid = 1.9, s = -1) => {
+    // 조사된 차로들이 그려진 차도 밖으로 0.6 m 넘게 나가면(지도와 차도가 몇 m 어긋난 간선) 간격은 그대로 두고 넘친 만큼 통째로 차도 안으로 옮긴다.
+    // 예전에는 차도 가장자리 한계에 두 차로가 함께 눌려 한 줄로 겹쳤다(올림픽대로 서쪽 11288, 버스가 서 있는 줄 위로 들어감).
+    if (s >= 0 && e.hd?.ln) {
+      const L = e.hd.ln, v = L.at(s, lane);
+      if (v != null) {
+        const a = L.at(s, 0) - laneMin(e, wid, s) + 0.6, b = L.at(s, L.n - 1) - laneRight(e, s) + wid * 0.5 - 0.3;
+        return v - (a < 0 && b < 0 ? Mmax(a, b) : b > 0 && a > 0 ? Mmin(a, b) : 0);
+      }
+    }
     const a = laneSpan(e, s), b = s < 0 ? laneRight(e, s) : Mmin(laneRight(e, Mmax(0, s - 5)), laneRight(e, s), laneRight(e, s + 5)), h = wid * 0.5 + 0.3, n0 = laneCount(e);
     // 차도가 좁아지는 곳은 차로 수를 줄여(바깥 차로가 안쪽으로 합류) 나란히 겹치지 않는다.
     const n = s >= 0 && n0 > 1 ? Mmax(1, Mmin(n0, Mfloor((b - a) / 3))) : n0;
@@ -1626,16 +1777,19 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
     const lo = laneMin(e, wid, s), hi = b - h;
     return lo > hi ? (lo + hi) * 0.5 : Mmax(lo, Mmin(hi, o));
   };
+  // 좌회전 전용차로(정밀도로지도 차로에서 찾은 포켓, hd-traffic.js pocket): 들어간 차(ag.pk)는 그 중심을 따른다.
+  const ownOff = (ag, e, s) => ag.pk === e && e.hd?.ln?.pk ? e.hd.ln.pk.at(s) + laneOffset(e, 0, ag.wid, s) - e.hd.ln.at(s, 0) : laneOffset(e, ag.lane, ag.wid, s);
   // 다음 간선 차로: 직진은 타던 차로를 이어 가고(새로 나타날 때만 무작위), 회전 직후는 돈 쪽 가장자리 차로.
   const _lp = new Float64Array(8);
   const laneP = (ag, e, s, lane, l = laneOffset(e, lane, ag.wid, s)) => { _lp[0] = s; sampleEdgeAt(e, _lp, _lp); _lp[6] = _lp[0] - _lp[3] * l; _lp[7] = _lp[1] + _lp[2] * l; };
+  // Streamed decks are directional too, but have no graph node (v = -1).
   // 넓은 일방도로 자체가 왼쪽으로 꺾이면 모든 차량을 안쪽 한 차로로 모으지 않는다.
-  const wideLeft = (e, n) => e.ow && n.ow && e.w >= 16 && n.w >= 16 && nodes[e.v][3].length === 1 &&
+  const wideLeft = (e, n) => e.ow && n.ow && e.w >= 16 && n.w >= 16 && nodes[e.v]?.[3].length === 1 &&
     e.dx1 * n.dx0 + e.dz1 * n.dz0 < .25;
   // 폭이 비슷한 일방도로가 오른쪽으로 굽는 곳은 출구가 하나뿐이다.
   // 차량을 모두 끝 차로로 보내면 옆 차로의 차체를 가로지른다.
   const rightBend = (e, n) => e.ow && (n.ow || n.sep) && e.w >= 10 && n.w >= 10 &&
-    (n.ow ? e.w === n.w : Mabs(e.w - n.w) <= 1.5) && !e.ring && !n.ring && nodes[e.v][3].length === 1 &&
+    (n.ow ? e.w === n.w : Mabs(e.w - n.w) <= 1.5) && !e.ring && !n.ring && nodes[e.v]?.[3].length === 1 &&
     e.dx1 * n.dx0 + e.dz1 * n.dz0 > -.25 && e.dx1 * n.dz0 - e.dz1 * n.dx0 > .45;
   const usesKerbLane = ag => ag.isBus || ag.kind === 'truck' || ag.fz || ag.kind === 'delivery';
   function pickLane(ag, e, keep, from = ag.edge) {
@@ -1649,8 +1803,8 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
     if (usesKerbLane(ag)) return n - 1;
     if (keep) return Mmin(n - 1, ag.lane);
     // 지방 고속도로: 1차로는 앞지르기 차로, 고속버스 같은 대형 승합은 오른쪽 차로(도로교통법 시행규칙 제16조 별표 9)
-    if (e.kr && !e.c && n > 1) return ag.hw ? n - 1 : 1 + Mfloor(hashSeed(ag.slot * 31 + ag.kind.length, e.id) * (n - 1));
-    return Mmin(n - 1, Mfloor(hashSeed(ag.slot * 31 + ag.kind.length, e.id) * n));
+    if (e.kr && !e.c && n > 1) return ag.hw ? n - 1 : 1 + Mfloor(hashSeed(ag.slot * 31 + ag.kind.length, e.krSeed ?? e.id) * (n - 1));
+    return Mmin(n - 1, Mfloor(hashSeed(ag.slot * 31 + ag.kind.length, e.krSeed ?? e.id) * n));
   }
 
   // [BLDG-B] a taxi dropping its hail (gave up, drove past, respawned or retired) releases the citizen it called to its door: the door point is on
@@ -1679,7 +1833,10 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
     const hs = vanEve > 0 && !ag.fz && (ag.kind === 'kcar_box' || ag.kind === 'truck') && hashSeed(salt, 11) < 0.9 * vanEve;
     const e = at ? at[0] : ag.off ? null : ag.ic ? icStart(ag, px, pz) : (hs && pickSpawnEdge(px, pz, false, salt, ring, false, 'home')) || pickSpawnEdge(px, pz, ag.isBus, salt, ring, ag.hw, ag.fz);
     if (!e || !tries && noHw(ag, e)) { ag.active = false; ag.edge = null; return writeInstanceMatrix(ag); }
-    if (tries && !at && (e.forkFrom != null && e.el >= 0 && edges[e.forkFrom].el === e.el || noHw(ag, e) || tries > 2 && (ag.police || ag.emg) && e.kr && !e.c))
+    // A through truck should not start in a two-way alley too narrow for a
+    // passing car. Keep home delivery rounds and the rural fallback.
+    const single = e.kr && !e.ow && ag.kind==='truck' && !ag.fz && !hs && e.w<ag.wid+PCB.wid+.6;
+    if (tries && !at && (tries>2 && single || e.forkFrom != null && e.el >= 0 && edges[e.forkFrom].el === e.el || noHw(ag, e) || tries > 2 && (ag.police || ag.emg) && e.kr && !e.c))
       return spawnAgent(ag, px, pz, salt + 17, ring, tries - 1);
     const m = ag.motion;
     if (ag.isBus) { if (e.kr) { ag.krt = krPick(e, ag); ag.kri = krR[ag.krt]?.seq?.indexOf(e) ?? -1; } busLine(ag, e); }
@@ -1688,11 +1845,12 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
     // [BLDG-B] a private car respawning in a rental-car zone (regional.js rentalShare) takes a rental body colour, given back when it
     //   respawns as an own car (rc0: its palette colour)
     if (RENT_K.has(ag.kind) && RX?.rentalShare) { const w = e.kr && hashSeed(salt, 47) < RX.rentalShare(e.mx, e.mz, manifest.origin); if (w || ag.rc0 != null) { if (ag.rc0 == null) ag.rc0 = ag.im.getColorAt(ag.slot, _col).getHex(); ag.im.setColorAt(ag.slot, _col.setHex(w ? RX.RENT_COLS[Mfloor(hashSeed(salt, 53) * RX.RENT_COLS.length)] : ag.rc0)); ag.im.instanceColor.needsUpdate = true; ag.rent = w ? 1 : 0; if (!w) ag.rc0 = null; } }
-    ag.edge = e; ag.active = true; ag._u = !e.ys; ag.spawnN = (ag.spawnN || 0) + 1; ag.lane = pickLane(ag, e); ag.rtW = ag.turn = ag.pt = ag.sig = 0; ag.cv = ag.hl = null; ag.sr = ag.emg && !anyView && hashSeed(salt, 7) < 0.3; ag.lo = NaN; ag.sa = ag.bp = ag.br = 0; ag.pv = ag.py = NaN; ag.swT = ag.stuckT = ag.blockT = ag.respawn = ag.blockRecycle = 0; ag.bx = -1; ag.bt = 1e9;
+    ag.edge = e; ag.active = true; ag._u = !e.ys; ag.spawnN = (ag.spawnN || 0) + 1; ag.lane = pickLane(ag, e); ag.rtW = ag.turn = ag.pt = ag.sig = 0; ag.cv = ag.jq = ag.hl = ag.shiftE = ag.rampExit = null; ag.sr = ag.emg && !anyView && hashSeed(salt, 7) < 0.3; ag.lo = NaN; ag.sa = ag.bp = ag.br = 0; ag.pv = ag.py = NaN; ag.swT = ag.stuckT = ag.blockT = ag.respawn = ag.blockRecycle = 0; ag.bx = -1; ag.bt = 1e9;
     if (ag.sr) barNow(ag);
     m[0] = spawnS(e, salt, !ag.isBus && !ag.hw && !ag.fz); m[1] = ag.maxSpeed * 0.6; m[2] = 0; m[3] = 5; m[11] = NaN;
     const jq = _jamSp && !at && (e.el >= 0 || e.jr) && !inBox(e);
     _jamSp = 0; ag.jrG = null;
+    if (e.kr && !ag.isBus) { ag.nf = ag.rc = ag.n2e = ag.nx = ag.otE = null; ag.sigT = ag.rw = ag.otT = 0; }
     // Start regional service on approach. A new bus has no previous stop to cool down from.
     if (ag.isBus && e.kr && !at) {
       m[3] = 0;
@@ -1717,26 +1875,33 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
     if (e.rw) RW.spawn(ag, e, m[0]);
     // 신호 교차로 앞에 나타나면 정지선보다 앞에, 정지선 앞에서 설 수 있는 속도로 시작한다(나타나자마자 적신호를 지나치지 않게).
     if (!at && e.el >= 0 && !inBox(e)) { m[0] = Mmin(m[0], Mmax(0, e.L - stopRem(e) - ag.len * 0.5 - 3)); m[1] = Mmin(m[1], Msqrt(6 * Mmax(0, e.L - stopRem(e) - m[0] - 3))); }
-    // [BLDG-B] rush hour queue start (regional.js JAM_SPAWN): standing at the tail of the queue in its lane on a signal approach (at the
-    // stop line when the lane is empty), bumper to bumper (1.6 m less JAM_GAP); the overlap check below then skips the cars of this queue
-    // a spill edge is used only out of view and 60 m or more away at its end (where its queue stands)
-    const ok2 = (f, px, pz) => { const n = f.pts.length, x = f.pts[n - 2], z = f.pts[n - 1]; return Mhypot(x - px, z - pz) > 60 && unseen(x, z, px, pz); };
-    // Start a busy approach's queue in the kerb lane. Cars can still change lanes for their turn.
-    // Once the queue reaches the upstream junction, extend it onto the preceding block (e.jup).
-    let qe = e;
-    if (jq) {
-      const tailOf = (E, ln) => { let t = (E.el >= 0 ? Mmax(0, E.L - stopRem(E) - ag.len * 0.5 - 0.5) : E.jr ? E.L - RX.RAMP_STOP - ag.len * 0.5 : E.L - 1) + ag.len * 0.5 + 1.6 - RX.JAM_GAP; for (const o of agents) if (o !== ag && o.active && o.edge === E && o.lane === ln) t = Mmin(t, o.motion[0] - o.len * 0.5); return t - 1.6 + RX.JAM_GAP - ag.len * 0.5; };
-      if (e.jb) ag.lane = laneCount(e) - 1;
-      let s0 = tailOf(e, ag.lane);
-      const up = e.jup;
-      if (s0 <= ag.len && up && !up.dead && !up.rw && !e.rw) { const ln = Mmin(ag.lane, laneCount(up) - 1), t = tailOf(up, ln); if (t > ag.len && ok2(up, px, pz)) { qe = up; s0 = t; ag.lane = ln; ag.edge = up; ag.lo = NaN; } }
-      if (s0 > ag.len) { m[0] = s0; m[1] = 0; } else if (tries) return spawnAgent(ag, px, pz, salt + 17, ring, tries - 1);
+    // Queue joins can land on the preceding block. Reject both blocks when
+    // there is no room, and let the next try use a different approach.
+    const qe = jq && rush.join(ag, e, px, pz);
+    if (jq && !qe) {
+      ag.jrF = _jamF;
+      if (tries) { e.refused = simTime; return spawnAgent(ag, px, pz, salt + 17, ring, tries - 1); }
+      ag.active = false; ag.edge = null;
+      return writeInstanceMatrix(ag);
     }
     updateAgentPose(ag, 1);
+    // Check the final lane offset and stop-line clamp. The ordinary
+    // player cone cannot exclude all visible lanes under an aerial camera.
+    let blocked = false;
+    if (!krN && !at && !ring && !ag.isBus && !ag.hw && !ag.fz) {
+      const d = (m[4] - px) ** 2 + (m[6] - pz) ** 2;
+      blocked = d < SPAWN_R[0] ** 2 || d > SPAWN_R[1] ** 2 || !anyView && inShot(ag);
+    }
     // 다른 차와 겹치는 자리에는 나타나지 않는다.
-    for (const o of agents) if (o !== ag && o.active && o.edge && !(jq && o.edge === qe && (o.lane !== ag.lane || o.motion[0] - o.len * 0.5 > m[0])) && Mabs(o.motion[4] - m[4]) < 10 && Mabs(o.motion[6] - m[6]) < 10 && (!o.edge.ys && !e.ys || Mabs(o.motion[5] - m[5]) < 3.5)) {
-      if (tries && !at) return spawnAgent(ag, px, pz, salt + 17, ring, tries - 1);
-      ag.active = false; ag.edge = null; writeInstanceMatrix(ag); return false;
+    if (!blocked) for (const o of agents) if (o !== ag && o.active && o.edge && !(jq && (o.edge === qe && (o.lane !== ag.lane || o.motion[0] - o.len * 0.5 > m[0]) ||
+        ((qe !== e && o.edge === e) || (qe === e && o.edge === e.jup)) && e.jup?.el < 0 && e.jup.dx1 * e.dx0 + e.jup.dz1 * e.dz0 > .96 &&
+        Mhypot(o.motion[4]-m[4],o.motion[6]-m[6]) > (o.len+ag.len)*.5)) && Mabs(o.motion[4] - m[4]) < 10 && Mabs(o.motion[6] - m[6]) < 10 && (!o.edge.ys && !e.ys || Mabs(o.motion[5] - m[5]) < 3.5)) {
+      if (jq && rush.opposite(qe, ag, o)) continue;
+      blocked = true; break;
+    }
+    if (blocked) {
+      if (tries && !at) { ag.jrF = _jamF; return spawnAgent(ag, px, pz, salt + 17, ring, tries - 1); }
+      ag.active = false; ag.edge = null; ag.jrF=_jamF; writeInstanceMatrix(ag); return false;
     }
     return true;
   }
@@ -2030,28 +2195,56 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
     let best = null, bs = -Infinity;
     const tryC = (c, maxD, minDot, cy, maxDy) => {
       if (c === cur || (ag.isBus && !c.b) || c.cf && !cur.cf && !ag.isBus) return;
-      const d = Mhypot(c.pts[0] - ex, c.pts[1] - ez), dot = cur.dx1 * c.dx0 + cur.dz1 * c.dz0, sc = dot - d * 0.08;
-      if (d < maxD && dot > minDot && Mabs(cy - ey) <= maxDy && sc > bs) { bs = sc; best = c; }
+      // At a ramp end the nearby grid covers 750 m across. Sample the road
+      // surface only for a link that could actually win the 15 m handoff.
+      const dx = c.pts[0] - ex, dz = c.pts[1] - ez;
+      if (Mabs(dx) >= maxD || Mabs(dz) >= maxD) return;
+      const dot = cur.dx1 * c.dx0 + cur.dz1 * c.dz0;
+      if (!(dot > minDot)) return;
+      const d = Mhypot(dx, dz), sc = dot - d * 0.08;
+      if (!(d < maxD && sc > bs)) return;
+      if (cy === null) cy = surfY(c, c.pts[0], c.pts[1], ey, c.dx0, c.dz0);
+      if (Mabs(cy - ey) <= maxDy) { bs = sc; best = c; }
     };
     if (cur.dead) { eachNear(edgeBuckets, Mfloor(ex / 250), Mfloor(ez / 250), id => tryC(edges[id], 9, -1.01, ey, 9)); return best; }
     if (cur.ys || (vEdges.length && !ag._u && m[5] > heightAt(ex, ez) + 1.8)) {
       for (const c of vEdges) tryC(c, 8, cur.ys ? 0.2 : 0.55, c.ys[0], 1.6);
       if (best || cur.ys) {
-        if (!best) eachNear(edgeBuckets, Mfloor(ex / 250), Mfloor(ez / 250), id => { const c = edges[id]; tryC(c, 15, 0.35, surfY(c, c.pts[0], c.pts[1], ey, c.dx0, c.dz0), 2.2); });
+        if (!best) eachNear(edgeBuckets, Mfloor(ex / 250), Mfloor(ez / 250), id => tryC(edges[id], 15, 0.35, null, 2.2));
         return best;
       }
     }
     const nd = nodes[cur.v];
     if (!nd?.[3].length) return null;
+    // The grade at the junction can differ from the car's current level
+    // up to 150 m uphill. Do not reject the through road for this slope.
+    const deck = vEdges.length && !ag._u && !cur.kr && (cur.ow || cur.sep)
+      ? streamer?.deckHeightAt?.(ex, ez, m[5], 2.8, cur.dx1, cur.dz1, 0) : -Infinity;
+    const level = deck > -1e8 ? deck : m[5];
     // [BLDG-A] V51 container truck trip (traffic-ext/freight.js portTrip: terminal to an expressway IC and back), null until loaded
     const pT = ag.fz === 'port' ? FX?.portTrip?.(ag, ex, ez) : null;
     // [BLDG-A] V64 car-free exits do not count: a car at a node whose other exits are all car-free turns back as at a dead end
     let nOpen = nd[3].length;
     if (!ag.isBus && !cur.cf) for (const eid of nd[3]) if (edges[eid].cf) nOpen--;
+    // A port container truck must never leave the regional freight network.
+    // Prefer a forward c0..2 edge, but permit the reverse edge at a dead end
+    // instead of accepting an alley merely because it is the only forward arm.
+    const portMax = ag.fz === 'port' ? (pT ? 2 : 0) : -1;
+    const portForward = portMax >= 0 && nd[3].some(eid => {
+      const e = edges[eid];
+      return e.v !== cur.u && e.kr && e.c <= portMax && !(ok && !ok(e)) && !e.cf;
+    });
     for (const eid of nd[3]) {
       const c = edges[eid];
-      if (c.v === cur.u && nOpen > 1 && !ag.pursuit || ok && !ok(c) || c.cf && !cur.cf && !ag.isBus || nOpen > 1 && noHw(ag, c)) continue;
-      let sc = cur.dx1 * c.dx0 + cur.dz1 * c.dz0 + (ag.isBus ? (c.b ? 1.8 : -1.5) : ag.hw ? (c.c ? -2 : 2) : ag.fz === 'rural' ? (c.c >= 4 ? 2 : -2) : c.c <= 3 ? 0.35 : 0) + (hashSeed(c.id, ag.slot + Mfloor(simTime)) - 0.5) * 0.55;
+      if (portMax >= 0 && (!c.kr || c.c > portMax) ||
+          c.v === cur.u && nOpen > 1 && !ag.pursuit && (portMax < 0 || portForward) ||
+          ok && !ok(c) || c.cf && !cur.cf && !ag.isBus || nOpen > 1 && noHw(ag, c)) continue;
+      // Following the tangent indefinitely can trap a vehicle inside a ring.
+      let sc = (cur.ring ? 0 : cur.dx1*c.dx0 + cur.dz1*c.dz0) + (ag.isBus ? (c.b ? 1.8 : -1.5) : ag.hw ? (c.c ? -2 : 2) : ag.fz === 'rural' ? (c.c >= 4 ? 2 : -2) : c.c <= 3 ? 0.35 : 0) + (hashSeed(c.krSeed ?? c.id, ag.slot + Mfloor(simTime)) - 0.5) * 0.55;
+      // Avoid turning straight back into the other half of the same residential cul-de-sac.
+      // A genuine delivery, bus stop or pursuit may still call there.
+      if (cur.kr && c.c>=3 && nOpen>1 && nodes[cur.u][3].length===1 && !ag.isBus && !ag.pursuit && !ag.sr && !ag.fz &&
+          !nodes[c.v]?.[3].some(id=>edges[id].v!==c.u && !edges[id].dead && !edges[id].cf)) sc -= 2;
       // [BLDG-B] intercity coach: the edge heading most towards its destination city
       if (ag.ic) { const k = c.pts.length, hx = c.pts[k - 2] - c.pts[0], hz = c.pts[k - 1] - c.pts[1], tx = ag.icX - c.pts[0], tz = ag.icZ - c.pts[1]; sc += 1.5 * (hx * tx + hz * tz) / ((Mhypot(hx, hz) || 1) * (Mhypot(tx, tz) || 1)); }
       // Prefer local delivery streets at junctions, but keep the only exit usable.
@@ -2071,7 +2264,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
         const k = c.pts.length, ox = pursueX - c.pts[0], oz = pursueZ - c.pts[1], od = Mhypot(ox, oz) || 1;
         sc += 2.6 * ((c.pts[k - 2] - c.pts[0]) * ox + (c.pts[k - 1] - c.pts[1]) * oz) / ((c.L || 1) * od) - (c.v === cur.u ? 0.6 : 0);
       } else if (graph.tb?.has(cur.id * 1048576 + c.id)) sc -= 6; // OSM 회전 금지(public/carjack/street-traffic.js가 채움)
-      if (!ag._u && streamer?.deckHeightAt && Mabs(surfY(c, c.pts[0] + c.dx0 * 6, c.pts[1] + c.dz0 * 6, Infinity, c.dx0, c.dz0) - m[5]) > 2.8) sc -= 10;
+      if (!ag._u && streamer?.deckHeightAt && Mabs(surfY(c, c.pts[0] + c.dx0 * 6, c.pts[1] + c.dz0 * 6, Infinity, c.dx0, c.dz0) - level) > 2.8) sc -= 10;
       if (sc > bs) { bs = sc; best = c; }
     }
     return best;
@@ -2132,7 +2325,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
       if (!hs?.length) continue;
       for (let hi = 0; hi < hs.length && activeHeadCount < MAX_HEADS; hi++) {
         const [ax, mx, mz, yaw] = hs[hi], gh = heightAt(mx, mz);
-        const sw = coll?.sidewalkAt?.(mx, mz), my = (sw > -1e8 && Mabs(sw - gh) < 2.2) ? sw : gh;
+        const my = signalFooting(mx, mz, gh, coll?.sidewalkAt?.(mx, mz), surfaceAt);
         const h = activeHeadCount++;
         headL[h] = L; headA[h] = ax;
         // [BLDG-B] outside Seoul (no Seoul chunk here) the plate shows the OSM name of the crossing way (korea-stream roadNamesAt) or
@@ -2206,6 +2399,9 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
   function initSpawn(px, pz) {
     refreshViaducts(px, pz, 1);
     anyView = true;
+    // A full teleport respawns every slot. Only this visit's accepted
+    // positions should reserve space, not the outgoing traffic snapshot.
+    if (!krN) for (const a of agents) a.active = false;
     for (let i = 0; i < agents.length; i++) spawnAgent(agents[i], px, pz, i + 1);
     anyView = false; tpFresh = 2;
     for (const im of meshList) im.instanceMatrix.needsUpdate = true;
@@ -2266,6 +2462,8 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
   // 앞을 막는 것들(다른 차, 보행자, 플레이어, 플레이어 차)을 10m 격자에 넣고, 차마다 진행 방향 부채꼴 안만 본다.
   // 장애물 격자 키는 Smi(작은 정수) 범위로 접는다: i * 100003 + j는 서울 밖에서 2^30을 넘어 조회마다 숫자 상자를 만들었다.
   // 327 km마다 같은 칸이 되지만, 쓰는 곳마다 실제 거리로 다시 거르므로 결과는 같다.
+  // 공사로 막은 길가 차로(합류 구간 30 m 앞부터 끝 10 m 뒤까지)에는 차를 대지 않는다. 택배 트럭이 라바콘 안 굴착기 자리에 섰다(대구).
+  const inWorks = (e, s) => { const z = e.rw?.z; if (!z) return false; const S = e.rw.o + s; return S > z.s0 - 30 && S < z.s3 + 10; };
   const RL = { rl: 1 }, RS = { rl: 2 }, RS_STOP = 1.5, RS_GO = 10, OB = 10, obGrid = new Map(), obPool = [], obKey = (i, j) => ((i & 0x7fff) << 15) | (j & 0x7fff);
   let obN = 0, pursueX = 0, pursueZ = 0;
   function addOb(x, y, z, r, kind, ref, vx = 0, vz = 0) {
@@ -2278,7 +2476,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
   // 같은 쪽으로 가는 플레이어 차보다 이 차가 앞서 있으면(합류,나란히 달리다 앞선 차) 플레이어 차 때문에 서지 않는다(서로 기다리는 교착 방지).
   const aheadOfPlayer = (x, z, tx, tz) => { const c = st?.car; if (!c) return false; const fx = -Msin(c.yaw), fz = -Mcos(c.yaw); return fx * tx + fz * tz > 0.3 && (x - c.pos.x) * fx + (z - c.pos.z) * fz > 0; };
   function aheadLimit(ag, sp) {
-    const m = ag.motion, x = m[4], z = m[6], y = m[5], tx = m[7], tz = m[8], hw = ag.edge?.kr && !ag.edge.c, look = Mmin(hw ? 60 : 30, 7 + m[1] * (hw ? 1.6 : 1.25) + ag.len * 0.5); /* 고속도로는 HW_GAP_K 간격만큼 멀리 */
+    const m = ag.motion, x = m[4], z = m[6], y = m[5], tx = m[7], tz = m[8], hw = ag.edge?.kr && !ag.edge.c, look = Mmin(hw ? 60 : 42, 7 + m[1] * (hw ? 1.6 : 2.2) + ag.len * 0.5); /* 고속도로는 HW_GAP_K 간격만큼 멀리. 도심도 3 m/s²로 앞차 속도까지 줄일 거리만큼 본다 */
     const cx = Mfloor((x + tx * look * 0.5) / OB), cz = Mfloor((z + tz * look * 0.5) / OB), rr = look > 34 ? 3 : look > 14 ? 2 : 1;
     let who = -1, whoV = 0;
     for (let gx = cx - rr; gx <= cx + rr; gx++) for (let gz = cz - rr; gz <= cz + rr; gz++) {
@@ -2290,18 +2488,26 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
         const dx = o.x - x, dz = o.z - z;
         let along = dx * tx + dz * tz;
         const lat = Mabs(dx * tz - dz * tx);
-        // Keep the queue ordered until the lead car leaves the shared lane. Turning in
-        // opposite directions can put its centre outside the follower's forward cone.
-        if (jamK && !o.kind && ag.turn && o.ref.turn && ag.turn !== o.ref.turn &&
-            ag.edge === o.ref.edge && ag.lane === o.ref.lane && o.ref.motion[0] > m[0]) {
-          const space = o.ref.motion[0] - m[0] - (ag.len + o.ref.len) * .5 - 1.6 + jamK * RX.JAM_GAP;
+        // A bend or an unfinished lane change can hide a lead car outside
+        // the forward cone. Keep the queue ordered along the shared lane.
+        if (jamK && !o.kind && !ag.cv?.[7] && (ag.edge.ju && ag.edge.el < 0 && ag.nx === o.ref.edge && !ag.turn && ag.lane === o.ref.lane ||
+            ag.edge === o.ref.edge && (ag.lane === o.ref.lane ? o.ref.motion[0] > m[0] :
+              ag.edge.jc && ag.nx && ag.nx === o.ref.nx &&
+              (o.ref.bx === ag.edge.el ? o.ref.motion[0] > m[0] || o.ref.motion[0] === m[0] && o.ref.lane < ag.lane :
+                !ag.turn && !o.ref.turn && ag.bx !== ag.edge.el &&
+                ag.edge.L - o.ref.motion[0] < stopRem(ag.edge) + o.ref.len*.5 + 1 &&
+                (ag.edge.zip == null ? ag.lane>o.ref.lane : ag.edge.zip===ag.lane)) &&
+              pickLane(ag,ag.nx,1) === pickLane(o.ref,ag.nx,1)))) {
+          const space = o.ref.motion[0] + (ag.edge === o.ref.edge ? 0 : ag.edge.L) - m[0] - (ag.len + o.ref.len) * .5 - 1.6 + jamK * RX.JAM_GAP;
           const cap = Mmax(0, space * 1.15 * hdK);
           if (cap < sp) { sp = cap; who = 0; whoV = 9; ag._wr = o.ref; }
         }
         // 우회전 합류에서는 이미 교차로를 통과 중인 직진차가 현재 시선 뒤에
         // 있어도 외측 차로를 선점한다. 차체가 꺾이기 전에 합류점 앞에 여유를 둔다.
-        if (!o.kind && ag.turn === 2 && ag.edge !== o.ref.edge && o.ref.edge?.v === ag.edge.v &&
-            !o.ref.turn && o.ref.bx >= 0 && o.ref.bt < ag.bt && ag.nx && ag.nx === o.ref.nx &&
+        // A surveyed U-turn at an unsignalled merge also yields to through traffic.
+        if (!o.kind && ag.turn && ag.edge !== o.ref.edge && o.ref.edge?.v === ag.edge.v &&
+            !o.ref.turn && (ag.turn === 2 && o.ref.bx >= 0 && o.ref.bt < ag.bt || ag.edge.fitted && ag.bx < 0) &&
+            ag.nx && ag.nx === o.ref.nx &&
             pickLane(ag,ag.nx,1) === pickLane(o.ref,ag.nx,1)) {
           const left = ag.edge.L - m[0], om = o.ref.motion;
           const front = o.ref.edge.L - om[0] - o.ref.len * .5;
@@ -2317,8 +2523,37 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
         if (o.kind === 3) { const pf = -Msin(st.car.yaw), pz = -Mcos(st.car.yaw), cs = Mabs(pf * tx + pz * tz), sn = Mabs(pf * tz - pz * tx); pR = sn * PCB.len * 0.5 + cs * PCB.wid * 0.5; pL = cs * PCB.len * 0.5 + sn * PCB.wid * 0.5; }
         // 차도 위 보행자는 횡단 중 한 걸음 더 움직일 수 있어 차체 옆 1.5m를 비운다(추정).
         const lim = ag.wid * 0.5 + (o.kind === 0 ? o.ref.wid * 0.5 + 0.35 : o.kind === 3 ? pR + 0.35 : o.kind === 1 ? 1.5 : o.r + 0.55);
+        // A one-way ramp is about to become the opposing half of our
+        // road. Let its inner lane clear the taper before entering it.
+        if (!o.kind && ag.nx?.ow && ag.nf === ag.edge && ag.edge.u >= 0 &&
+            o.ref.edge?.ys && o.ref.lo < 0 && o.ref.nf === o.ref.edge &&
+            o.ref.nx?.u === ag.edge.v && o.ref.nx.v === ag.edge.u &&
+            ag.nx.dx0*o.ref.edge.dx1 + ag.nx.dz0*o.ref.edge.dz1 < -.5 &&
+            ag.edge.L - m[0] > ag.len*.5 && o.ref.edge.L - o.ref.motion[0] < o.ref.motion[1]*1.8) {
+          const cap = Mmax(0, ag.edge.L - m[0] - ag.len*.5 - 1.6);
+          if (cap < sp) { sp = cap; who = 0; whoV = 9; ag._wr = o.ref; }
+        }
+        // Parallel approaches to the same fork can turn across each
+        // other as the deck ends. Yield on approach, before both noses
+        // enter the conflict. Diverging lanes need no extra gap.
+        if (!o.kind && ag.nx?.u >= 0 && ag.nx !== o.ref.nx && ag.nx.u === o.ref.nx?.u &&
+            ag.edge !== o.ref.edge && (ag.edge.ys || o.ref.edge?.ys) &&
+            ag.nf === ag.edge && o.ref.nf === o.ref.edge &&
+            ag.edge.L - m[0] < look && o.ref.edge?.L - o.ref.motion[0] < look &&
+            o.ref.motion[7]*tx + o.ref.motion[8]*tz > .8) {
+          const cr = ag.nx.dx0*o.ref.nx.dz0 - ag.nx.dz0*o.ref.nx.dx0;
+          if (cr*(tx*dz - tz*dx) < 0 && lat < lim + Mabs(cr)*(ag.len+o.ref.len)*.5) {
+            const p = ag.nx.pts;
+            const front = Mhypot(x-p[0],z-p[1]) - Mhypot(o.x-p[0],o.z-p[1]) + (o.ref.len-ag.len)*.5;
+            if (front > .25 || front >= -.25 && ag.order > o.ref.order) {
+              const cap = Mmax(0, ag.edge.L - m[0] - ag.len*.5 - 1.6);
+              if (cap < sp) { sp = cap; who = 0; whoV = 9; ag._wr = o.ref; }
+            }
+            continue;
+          }
+        }
         // 나란히 겹친 두 차(합류 직후)는 번호 큰 쪽이 서서 떨어진다. 교차로 노드에서 겹치면 다음 간선에 먼저 올라선 차가 간다.
-        if (along <= 0.3) { const oe = o.ref?.edge; if (o.kind || along < -0.3 || lat > lim || o.ref.motion[7] * tx + o.ref.motion[8] * tz < 0.5 || (oe && oe !== ag.edge ? oe.v === ag.edge.u : ag.slot < o.ref.slot)) continue; along = 0.31; }
+        if (along <= 0.3) { const oe = o.ref?.edge; if (o.kind || along < -0.3 || lat > lim || o.ref.motion[7] * tx + o.ref.motion[8] * tz < 0.5 || (oe && oe !== ag.edge ? oe.v === ag.edge.u : (ag.slot < o.ref.slot || ag.slot === o.ref.slot && ag.order < o.ref.order))) continue; along = 0.31; }
         if (along > look + o.r + 8) continue;
         if (o.kind === 0) {
           const om = o.ref.motion, ox = om[7], oz = om[8], dot = ox * tx + oz * tz, cr = tx * oz - tz * ox;
@@ -2331,15 +2566,27 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
           // 긴 차는 중심이 연결로를 벗어나기 전부터 앞부분이 반대 차로를 덮는다.
           // 이미 회전 중이고 분기점에 더 가까운 차의 확정된 출구도 확인한다.
           const exit = ag.edge.forkExit;
-          const crossing = dot < -0.3 && exit != null && o.ref.lo > 0 && (
+          // Yield to a turn already committed to the inside of a fork.
+          const crossing = ag.edge.forkEnd && ag.edge.sr && o.ref.cv && o.ref.edge !== ag.edge &&
+            o.ref.nf === o.ref.edge && o.ref.edge?.v === ag.edge.v && o.ref.nx?.forkStart && o.ref.bt < ag.bt &&
+            ag.edge.dx1 * o.ref.nx.dx0 + ag.edge.dz1 * o.ref.nx.dz0 < -.75 ||
+            dot < -0.3 && exit != null && o.ref.lo > 0 && (
             exit === o.ref.edge?.id && om[0] < ag.edge.sr ||
             o.ref.cv && o.ref.nf === o.ref.edge && o.ref.nx?.id === exit &&
             o.ref.edge !== ag.edge && o.ref.edge.v === ag.edge.v && o.ref.edge.L - om[0] < ag.edge.L - m[0]);
-          if (dot < -0.5 && !leaving && !crossing && lat > (ag.wid + o.ref.wid) * 0.5 - 0.4) continue;
+          const ramp = ag.edge.ys || o.ref.edge?.ys;
+          // An oblique lane crossing at the same level is not oncoming traffic.
+          if (dot < -0.5 && !leaving && !crossing && !(ramp && Mabs(cr)>.5 && Mabs(o.y-y)<1.8) && lat > (ag.wid + o.ref.wid) * 0.5 - 0.4) continue;
           // 교차,합류하는 차: 교차로에 먼저 들어간 차가 우선(들어간 순서는 하나로 정해져 서로 기다리는 고리가 생기지 않는다).
           // 둘 다 밖이면 만나는 점에 먼저 닿는 차, 같으면 번호 작은 차. 우선이면 무시, 아니면 그 점 앞에서 선다.
           if (crossing) along = Mmax(0.31, Mmin(along, ag.edge.L - m[0] - ag.edge.sr * 0.85 + o.ref.len * 0.5 + 0.6));
           else if (leaving) along = Mmax(0.31, along - 1);
+          // Two roads sharing a ramp exit converge even if the lead car's
+          // centre is still beyond the cone. Project its full body first.
+          else if (ramp && dot > .55 && ag.edge !== o.ref.edge &&
+                   (ag.nx && (ag.nx === o.ref.edge || ag.nx === o.ref.nx) ||
+                    ag.edge.ys && o.ref.edge?.ys && dot>.92 && cr*(tx*dz-tz*dx)<0) &&
+                   lat < lim + Mabs(cr)*Mmax(ag.len,o.ref.len)*.5) along -= Mabs(cr)*o.ref.wid*.5;
           // 같은 차로에서 먼저 굽은 길에 들어간 차는 옆에서 끼어드는 차가 아니다.
           // 앞차가 회전 중이어도 차간 거리를 지킨다.
           else if (o.ref.cv && ag.lane === o.ref.lane && ag.nx?.sep && rightBend(ag.edge, ag.nx) &&
@@ -2350,9 +2597,11 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
             if (b < -o.ref.len * 0.5 - ag.wid || a > look + 4 || a < -ag.len) continue;
             const ta = a / Mmax(m[1], 1), tb = b / Mmax(om[1], 1);
             // 우선권이 있어도 출구에 정지한 차체가 내 경로를 가리면 기다린다.
-            const stopped = om[1] < 0.3 && ag.edge.el >= 0 && ag.edge.el === o.ref.edge?.el && o.ref.edge.u === ag.edge.v &&
-              lat < (ag.wid + Mabs(dot) * o.ref.wid + Mabs(cr) * o.ref.len) * 0.5 + 0.25;
-            if (!stopped && b > -ag.wid && (bt !== obt ? bt < obt : ta < tb - 0.3 || (Mabs(ta - tb) <= 0.3 && ag.slot < o.ref.slot))) continue;
+            const side = (ag.wid + Mabs(dot) * o.ref.wid + Mabs(cr) * o.ref.len) * .5 + .25;
+            // Exclude a waiting car only when its entire projected body clears this lane.
+            if (ag.edge.ring && !om[1] && o.ref.edge?.v === ag.edge.v && !o.ref.edge.ring && lat > side) continue;
+            const stopped = om[1] < 0.3 && ag.edge.el >= 0 && ag.edge.el === o.ref.edge?.el && o.ref.edge.u === ag.edge.v && lat < side;
+            if (!stopped && b > -ag.wid && (bt !== obt ? bt < obt : ta < tb - 0.3 || (Mabs(ta - tb) <= 0.3 && (ag.slot < o.ref.slot || ag.slot === o.ref.slot && ag.order < o.ref.order)))) continue;
             along = Mmax(0.31, a);
           } else if (along > look + o.r) continue;
           else if (lat > lim) {
@@ -2360,17 +2609,36 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
             // 왕십리에서 앞차 옆까지 가속한 뒤 차로 수가 줄며 멈춘 배달차 위로 미끄러졌다.
             // 같은 차로의 직진차도 연석 폭을 따라 차로 중심이 옮겨진다. 굽은 길에서
             // 시선만 벗어난 경우는 빼고 실제 횡위치도 벌어졌을 때 앞차 위치를 확인한다.
-            if (dot < .92 || o.ref.edge !== ag.edge || ag.swT > 0 ||
-                ag.lane === o.ref.lane && (ag.turn || o.ref.turn || om[0] <= m[0] || Mabs(ag.lo - o.ref.lo) <= lim) ||
-                Mabs(laneOffset(ag.edge, ag.lane, ag.wid, om[0]) - o.ref.lo) > lim) continue;
+            // 차로를 옮기는 중이면 옮겨 갈 차로의 앞차를 본다. 회전 차로로 옮기던 차가 그 차로에 서 있는 차를
+            // 옆으로 벌어져 있다고 지나쳐 나란히 다가간 뒤 차체를 겹쳐 섰다(광화문 일방 연결로, 신호 대기 택시 옆 트럭).
+            const into = ag.shiftE === ag.edge && ag.lane === o.ref.lane && o.ref.edge === ag.edge && om[0] > m[0] && dot >= .92 && !(ag.swT > 0) &&
+              Mabs(ownOff(ag, ag.edge, om[0]) - o.ref.lo) <= lim;
+            if (!into && (dot < .92 || o.ref.edge !== ag.edge || ag.swT > 0 ||
+                ag.lane === o.ref.lane && (ag.pk === ag.edge) === (o.ref.pk === ag.edge) && (ag.turn || o.ref.turn || om[0] <= m[0] || Mabs(ag.lo - o.ref.lo) <= lim) ||
+                Mabs(ownOff(ag, ag.edge, om[0]) - o.ref.lo) > lim)) continue;
           }
+        } else if (o.kind === 1 && lat > lim && m[1] < 2 && along < ag.len * 0.5 + 6 && (dx * tz - dz * tx > 0 ? -1 : 1) * (o.vx * tz - o.vz * tx) * 4 > lat - lim) {
+          // 서 있거나 막 움직이려는 차는 내 앞길 쪽으로 걸어오는 차도 위 보행자가 4초 안에 닿을 거리면 출발하지 않는다(추정).
+          // 가속이 실제만큼 느려지자 보행자가 다가오는 횡단보도로 출발했다가 그 위에 멈춰 섰다(서울대입구 우회전 차).
         } else if (lat > lim || along > look + o.r || o.kind === 3 && (-Msin(st.car.yaw) * tx - Mcos(st.car.yaw) * tz < -0.5 && lat > ag.wid * 0.5 + pR - 0.4 || aheadOfPlayer(x, z, tx, tz) || ag.blockT > 5 && lat > ag.wid * 0.5 + 1.3)) continue;
         // (마주 오는 플레이어 차가 옆 차로로 비켜 있으면 막힌 것으로 보지 않는다: 서서 기다리다 그쪽으로 비켜 가며 들이받았다.)
         // (플레이어 차 때문에 5초 넘게 섰는데 그 차가 내 앞길 정면이 아니라 옆으로 비켜 있으면 붙어서 지나간다. 서로 기다리는 고리를 푼다.)
         // [BLDG-B] tighter standing gap in a congestion zone at rush hour (regional.js JAM_GAP)
         const gap = along - ag.len * 0.5 - (o.kind === 0 ? o.ref.len * 0.5 : o.kind === 3 ? pL : o.r) - 1.6 + (jamK ? jamK * RX.JAM_GAP : 0);
         // 젖은 길은 앞차와 거리를 1.5배, 눈 20 mm나 얼음, 짙은 안개(wetSpeed 50/100)면 3배 둔다 (빗길 50% 더, 눈길과 빙판 3배 안전거리 권고, hdK, 추정)
-        const lim2 = gap <= 0 ? 0 : Mmin(sp, gap * (o.kind === 0 ? (hw && RX?.HW_GAP_K || 1.15) * (ag.edge?.bridge ? hbK : ag.edge?.tun ? 1 : hdK) : 0.9));
+        const gk = o.kind === 0 ? (hw && RX?.HW_GAP_K || 1.15) * (ag.edge?.bridge ? hbK : ag.edge?.tun ? 1 : hdK) : 0.9;
+        let lim2 = gap <= 0 ? 0 : Mmin(sp, gap * gk);
+        // 느린 앞차는 일찍 알아채고 편한 감속(3 m/s², 추정)으로 그 속도까지 줄인다. 예전에는 간격만 보아(0.87초) 앞차 20 m 뒤에서야
+        // 시속 48 km에서 8 m/s²로 급제동했다(traffic-natural brake, 잠실 앞 버스).
+        // 앞차가 달리고 있으면 간격이 조금 짧아도 한 번에 서지 않고 앞차 속도에서 모자란 간격만큼(1.5초에 메움) 덜 낸다(추정).
+        // 끼어든 차나 굽은 길에서 늦게 보인 앞차 뒤에서 앞차보다 느린데도 10 m/s² 넘게 급제동했다(신촌).
+        if (o.kind === 0 && gap > 0) {
+          const q = o.ref.motion, vL = Mmax(0, q[1] * (q[7] * tx + q[8] * tz));
+          if (vL > 2 && gap > 1) lim2 = Mmax(lim2, Mmin(sp, vL + (gap - vL / gk) / 1.5));
+          if (vL < m[1] && !(ag.swT > 0)) lim2 = Mmin(lim2, Msqrt(vL * vL + 6 * gap)); /* 비켜 가는 중이면 간격 규칙만 */
+        }
+        // 둘 다 선 채 서로를 앞차로 보면(같은 노드에서 갈라지는 두 길 입구에 나란히 겹친 차) 순번이 앞선 쪽이 먼저 간다.
+        if (o.kind === 0 && o.ref._wr === ag && o.ref._who === 0 && o.ref.motion[1] < .3 && m[1] < .3 && (ag.slot < o.ref.slot || ag.slot === o.ref.slot && ag.order < o.ref.order)) continue;
         if (lim2 < sp) {
           sp = lim2; who = o.kind; ag._wr = o.ref;
           whoV = o.kind === 0 ? (o.ref.motion[2] > 0 ? 0 : 9) : o.kind === 1 ? (o.ref.kdT > 0 ? 0 : 9) : o.kind === 3 ? Mabs(st?.car?.speed || 0) : 0;
@@ -2397,9 +2665,27 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
   // d: 정지선까지 남은 거리(앞 범퍼). 빨강,노랑이면 서되, 6m/s² 넘게 밟아야 하면(딜레마 구간) 그대로 지나간다.
   // 정지 신호: 황색은 6m/s² 안에 설 수 있을 때만 서고(딜레마 구간은 지나감), 적색은 12m/s² 급제동까지 써서 선다.
   // 좌회전 화살표가 있는 교차로는 직진 신호에 좌회전 차가, 좌회전 화살표에 직진 차가 기다린다(비보호 좌회전 없음). turn -1은 회전 모름.
-  const redCap = (sp, d, L, ea, v, turn = -1) => {
+  const arm = (L,e) => 2*e.ea + +(e.ea ? e.dx1*L[3]-e.dz1*L[2] > 0 : e.dx1*L[2]+e.dz1*L[3] > 0);
+  const redCap = (sp, d, L, ea, v, turn = -1, e, clearing) => {
+    // Keep a pair that fits moving across the junction. Still obey the next
+    // red light and all gap, pedestrian and blocked-exit checks.
+    if (L.est && !clearing && d > 12 && d < 140 && sp > 2.8 && !nightFlash && !(L[6] & SIGNAL_FLAG.DIAGONAL)) {
+      const phase = (simTime+L[4]+ea*CYCLE_STD*.5)%CYCLE_STD;
+      if (phase>=CYCLE_STD*.5) {
+        const wait = CYCLE_STD-phase + (turn===1 && L[6]&1 ? 10.5 : 0);
+        sp = Mmin(sp,Mmax(2.8,d / wait,v-.18));
+      }
+    }
     if (!(d > -1 && d < 60)) return sp;
     const s = signalPhaseState(L, simTime, ea, _sigOut).veh, arrow = turn >= 0 && turn !== 2 && (L[6] ?? 1) & 1;
+    // A simultaneous phase switches from through-green directly to a red
+    // main lens with a left arrow. Brake ahead of that change if we cannot
+    // reach the stop line even under a normal acceleration of 2 m/s².
+    if (L.est && arrow && turn===0 && s===SIGNAL_VEH.GREEN_LEFT && d>0 && d<v*v/5+1.5) {
+      const remain=14.5-((simTime+L[4])%(L[6]&SIGNAL_FLAG.DIAGONAL?CYCLE_DIAG:CYCLE_STD)-ea*21);
+      if (d>remain*(v+remain)) sp=Mmin(sp,Msqrt(5*Mmax(0,d-.3)));
+    }
+    if (L.est && arrow && (glbSignalReady && s === SIGNAL_VEH.RED_LEFT && turn === 1 || s === SIGNAL_VEH.GREEN_LEFT && turn === 0 && !(L.left === simTime && L.wait & 1 << arm(L,e)))) return sp;
     return (s >= 0.45 || arrow && (turn === 1 ? s === 0 : s === 0.25)) && d > v * v / (s > 0.9 ? 24 : 12) - 1 ? Mmin(sp, d < 0.5 ? 0 : Msqrt(5 * d)) : sp;
   };
   // 꼬리 물기 금지: 정지선 너머 교차로 출구 쪽에 서 있는 차가 차 한 대 길이 안에 있으면 초록이어도 정지선에서 기다린다.
@@ -2409,7 +2695,25 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
       const arr = obGrid.get(obKey(Mfloor((m[4] + tx * d) / OB), Mfloor((m[6] + tz * d) / OB)));
       if (arr) for (const o of arr) if (o.kind === 0 && o.ref !== ag && o.ref.motion[1] < 2 && o.ref.motion[7] * tx + o.ref.motion[8] * tz > 0.7) {
         const dx = o.x - m[4], dz = o.z - m[6], al = dx * tx + dz * tz;
-        if (al > from && al < to && Mabs(dx * tz - dz * tx) < 2) return true;
+        if (al > from && al < to && Mabs(dx * tz - dz * tx) < 2) {
+          // Past the merge, the receiving lane can curve away from this ray.
+          // Do not turn an adjacent queue into a red light on a clear lane.
+          const e=o.ref.edge, s=o.ref.motion[0];
+          // A queue already beyond the box on another arm must not
+          // block a turn away from that arm.
+          const n=ag.nx;
+          if (ag.edge.jc && ag.turn && n && e!==n && e?.u===ag.edge.v &&
+              s>lights[ag.edge.el][7]-1 && Mabs((o.x-n.pts[0])*n.dz0-(o.z-n.pts[1])*n.dx0)>
+              (n.w+o.ref.len)*.5+1 && !(entS.get(entryKey(n,pickLane(ag,n,1))) < stopRem(ag.edge)+ag.len+1))
+            continue;
+          if (ag.edge.jc && !ag.turn && e===ag.nx && e.w>=ag.edge.w &&
+              e.dx0*tx+e.dz0*tz>.97 && s>9+(o.ref.len+ag.len)*.5) {
+            const lane=pickLane(ag,e,1);
+            if (o.ref.lane!==lane && Mabs(laneOffset(e,lane,ag.wid,s)-o.ref.lo)>(o.ref.wid+ag.wid)*.5+.4)
+              continue;
+          }
+          return true;
+        }
       }
     }
     return false;
@@ -2428,7 +2732,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
   // 야간 점멸 교차로(L.fl, nightFlash)는 보행등이 꺼져 신호 없는 건널목처럼 건넌다
   const pedGo = (x, z, dx, dz, ahead = 0, steady = 0) => {
     const L = pedLight(x, z);
-    return !L || nightFlash && L.fl || signalPhaseState(L, simTime + ahead, Mabs(dx * L[2] + dz * L[3]) >= 0.65 * Mhypot(dx, dz) ? 0 : 1, _sigOut).ped > 0.9 && !(steady && phaseFlash);
+    return !L || nightFlash && L.fl || signalPhaseState(L, simTime + ahead, Mabs(dx * L[2] + dz * L[3]) >= (L.est ? Math.SQRT1_2 : .65) * Mhypot(dx,dz) ? 0 : 1, _sigOut).ped > 0.9 && !(steady && phaseFlash);
   };
   // 빈 택시: 앞 오른쪽 인도에서 손 흔드는 시민을 보면 깜빡이 켜고 연석에 붙여 서고, 그 사람이 걸어와 타면 떠난다.
   function hail(ag, e, sp, dt) {
@@ -2454,7 +2758,10 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
       // Check again before a slow taxi passes the next short station frontage.
       ag.hc = lw ? .5 : 2;
       // 택배,배달 트럭과 오토바이: 가끔 길가에 비상등 켜고 20~40초 세워 둔다(뒤차는 옆으로 비켜 간다).
-      if (ag.kind !== 'taxi') { if (e.L - m[0] > 75 && hashSeed(ag.slot * 13, Mfloor(simTime / 2)) < 0.06) ag.hl = { a: null, s: m[0] + 25, t: 0 }; return sp; }
+      if (ag.kind !== 'taxi') {
+        // No random 20-40 s unloading on a queued arterial or the receiving lane of its junction.
+        if (jamP && (e.jc || e.ju || e.jw && e.c <= 2)) return sp;
+        if (e.L - m[0] > 75 && !inWorks(e, m[0] + 25) && hashSeed(ag.slot * 13, Mfloor(simTime / 2)) < 0.06) ag.hl = { a: null, s: m[0] + 25, t: 0 }; return sp; }
       const ca = lw ? Mmin(28, (e.L - m[0]) / 2 + 3) : 26, c0 = laneRight(e, m[0] + ca) + 2 + 3 * lw, gx = Mfloor((x + tx * ca - tz * c0) / OB), gz = Mfloor((z + tz * ca + tx * c0) / OB);
       // the wider reach looks over 5 x 5 cells
       const gn = lw ? 5 : 3, go = gn >> 1;
@@ -2463,7 +2770,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
         if (o.kind === 4 && a?.isCrowd && !a._rd && !a.ab && !a.st && al > aMin && al < (lw ? 45 : 36) && m[0] + al < eEnd - (lw ? 6 : 25) && lat > cr && lat < cr + lr && hashSeed(ag.slot, Mfloor(simTime)) < lp) {
           // 승객 쪽으로 가로지를 모든 차로를 확인한 뒤, 승차 후에도 바깥 차로에서 출발한다.
           // 두 택시가 같은 승객이나 같은 정차 공간(진출입 여유 포함 약 9m)을 잡지 않는다.
-          if (agents.some(q => q.active && q.hl?.a && (q.hl.a === a || q.edge === e && Mabs(q.hl.s - m[0] - al) < 9))) continue;
+          if (inWorks(e, m[0] + al) || agents.some(q => q.active && q.hl?.a && (q.hl.a === a || q.edge === e && Mabs(q.hl.s - m[0] - al) < 9))) continue;
           const outer = laneCount(e) - 1;
           for (let l = ag.lane + 1; l <= outer; l++) if (!laneFree(ag, e, l)) return sp;
           ag.lane = outer;
@@ -2476,7 +2783,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
     if (!a) {
       if (d > 0.5) return ag.sig = 2, Mmin(sp, Mmax(1.2, Msqrt(3 * d)));
       if (m[1] > 0.3) return 0;
-      m[2] = 20 + hashSeed(ag.slot, e.id) * 20; ag.sig = 3; ag.hl = null; ag.hc = 90; return 0;
+      m[2] = 20 + hashSeed(ag.slot, e.krSeed ?? e.id) * 20; ag.sig = 3; ag.hl = null; ag.hc = 90; return 0;
     }
     if (a._rd || a.ab || d < -4 || (h.t += m[1] < 0.3 ? dt : 0) > 12) {
       // 승차나 취소 직후에는 실제 도달한 차로에서 출발한다.
@@ -2507,11 +2814,13 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
   const PCB = { len: 4.8, wid: 2 };
   // 비켜 갈 쪽(왼쪽 1~6 m, 앞 45 m)에 마주 오는 차(플레이어 차 포함)가 없나
   function oncomingFree(ag) {
-    // A kerbside stop can fill the entire alley. Even with no oncoming
-    // traffic, the passing car's leftmost legal centre must clear the truck.
+    // Check the passing line actually used below. Even on a wide road
+    // a stopped vehicle may be too far from the kerb to clear it.
     const lead = ag._who === 0 && ag._wr;
-    if (lead?.ns && lead.edge === ag.edge && lead.motion[2] > 0 &&
-        lead.lo - laneMin(ag.edge, ag.wid, lead.motion[0]) < (lead.wid + ag.wid) * .5 + .2) return false;
+    if (lead && lead.edge === ag.edge && lead.motion[2] > 0) {
+      const e = ag.edge, s = lead.motion[0], goal = Mmax(laneMin(e, ag.wid, s), laneOffset(e, ag.lane, ag.wid, s) - 2.8);
+      if (lead.lo - goal < (lead.wid + ag.wid) * .5 + .2 || ag.lane > 0 && !laneFree(ag, e, ag.lane - 1)) return false;
+    }
     const m = ag.motion, x = m[4], z = m[6], tx = m[7], tz = m[8];
     for (let d = 0; d <= 40; d += OB) for (const o of obGrid.get(obKey(Mfloor((x + tx * d) / OB), Mfloor((z + tz * d) / OB))) || []) {
       if (o.kind === 3 ? -Msin(st.car.yaw) * tx - Mcos(st.car.yaw) * tz > -0.5 : o.kind !== 0 || o.ref === ag || o.ref.motion[7] * tx + o.ref.motion[8] * tz > -0.5) continue;
@@ -2527,23 +2836,34 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
       const q = o.kind === 3 ? PCB : o.kind ? null : o.ref;
       if (!q || q === ag || !o.kind && q.motion[7] * tx + q.motion[8] * tz < 0.7) continue;
       const dx = o.x - x, dz = o.z - z;
+      // Cars already shifting into this lane have reserved their space
+      // even when their bodies are still between the two lane centres.
+      if (!o.kind && q.edge === e && q.lane === lane && (jamK || q.shiftE === e) &&
+          Mabs(m[0] - q.motion[0]) < (ag.len + q.len) * .5 + 2.5) return false;
       if (Mabs(dx * tx + dz * tz) < (ag.len + q.len) * 0.5 + 2.5 && Mabs(dz * tx - dx * tz - t) < (ag.wid + q.wid) * 0.5 + 0.2) return false;
     }
     return true;
   }
+  // 발진 가속도 상한(m/s², 추정): 긴 차(버스, 화물, 특수 6.5 m 이상)와 1 t 트럭, 청소차 1.3, 이륜 3.2, 승용 2.6, 긴급 출동 3.5, 추격 6
+  const launchAcc = ag => ag.pursuit ? 6 : ag.sr ? 3.5 : ag.isBus || ag.hw || ag.len >= 6.5 || ag.kind === 'truck' || ag.kind === 'garbage' ? 1.3 : ag.wid < 1.3 ? 3.2 : 2.6;
   function advanceAgentSpeed(ag, e, dt) {
     const m = ag.motion;
     let sp = ag.pursuit ? 23 : ag.sr ? 17 : ag.maxSpeed;
     // [BLDG-B] coaches keep their 22 m/s for expressways (c 0); on city roads (terminal loops) 14 m/s
     if (ag.hw && e.c) sp = Mmin(sp, 14);
     if (e.ring) sp = Mmin(sp, ringSpeed(e));
+    if (ag.cv?.[11]) sp = Mmin(sp, 3.5); /* 유턴 곡선을 도는 중 */
+    else if (ag.cv?.[12]) sp = Mmin(sp, Mmax(ag.cv[12], m[1] - .3)); /* 처음 도는 곡선: 곡선 안에서는 3.6 m/s²까지만 줄인다(아래 12/s 추종) */
     // [BLDG-B] rush hour congestion near the big regional junctions (jamL by hour, e.jw by place; traffic-ext/regional.js jamSpeed)
     jamK = congestion(ag, e);
-    if (jamK) sp = RX.jamSpeed(sp, jamK);
+    if (jamK) {
+      sp = rush.speed(ag, e, sp, jamP, jamK);
+    }
     if (e.kr && e.c <= 2 && tolls?.active && !ag.pursuit && !ag.sr && !ag.emg) sp = tolls.limit(sp, m);
     // [BLDG-B] rain and snow: 20/100 slower, live visibility under 100 m or 20 mm of snow: 50/100 (traffic-ext/regional.js wetSpeed, Road Traffic Act rule 19)
     if (brK < 1 && !ag.pursuit && !ag.sr && !ag.emg && !ag.police) sp *= e.bridge ? brK : e.tun ? 1 : wetK; /* 터널 안은 마른 길(19조는 젖은 노면) */
     if (!ag.pursuit && !ag.sr && !ag.emg && !ag.police && schoolZone(e)) sp = Mmin(sp, SZ_V);
+    else if (!ag.pursuit && !ag.sr && !ag.emg && !ag.police && ag.nx && ag.nx !== e && e.L - m[0] < 60 && schoolZone(ag.nx)) sp = Mmin(sp, Msqrt(SZ_V * SZ_V + 3 * (e.L - m[0]))); /* 보호구역 앞에서 미리 1.5 m/s²로 */
     const sS = ag.isBus ? e.stopS : ag.hw && !ag.ic ? e.ts : 0;
     const bayCap = ag.hw && !ag.ic && TB && sS > 0 && m[3] <= 0 && m[0] <= sS && m[0] > sS - 40
       ? TB.approach(ag, e) : Infinity;
@@ -2565,21 +2885,58 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
     // 교차로 회전: 다음 간선을 미리 골라 꺾이는 각도만큼 진입 전에 줄인다(직진 18, 직각 5m/s).
     const rem = e.L - m[0], hl = ag.len * 0.5, v = m[1];
     // 다음 길은 150m 앞에서 미리 골라(회전 차로로 옮길 거리 확보) 깜빡이와 차로 변경을 일찍 시작한다.
-    if (!ag.pursuit && ag.nf !== e && rem < 150) { ag.nf = e; ag.nx = ag.n2e === e && ag.n2 ? ag.n2 : chooseNextEdge(ag, e); ag.n2 = ag.nx?.L < 30 ? chooseNextEdge(ag, ag.nx) : null; ag.n2e = ag.nx; ag.turn = turnOf(e, ag.nx); }
+    if (!ag.pursuit && ag.nf !== e && rem < 150) { ag.nf = e; ag.nx = ag.n2e === e && ag.n2 ? ag.n2 : chooseNextEdge(ag, e); ag.n2 = ag.nx?.L < 60 ? chooseNextEdge(ag, ag.nx) : null; /* 60 m 안 다음 간선이면 그다음 회전과 신호도 미리 본다 */ ag.n2e = ag.nx; ag.turn = turnOf(e, ag.nx);
+      // A driver already on the median side of an unlit feeder should
+      // plan the protected left before driving past a full through queue.
+      const to=ag.nx;
+      if (jamP && !ag.lane && !ag.turn && !ag.isBus && !ag.sr && !ag.fz && !ag.police && !ag.emg &&
+          to?.jb && e===to.jup && e.el<0 && laneCount(to)>=3 && (lights[to.el][6]&1) && !ag.n2)
+        ag.n2=chooseNextEdge(ag,to,c=>c.v!==to.u && turnOf(to,c)===1 && !graph.tb?.has(to.id*1048576+c.id));
+    }
     // 정지선 12m 앞까지 회전 차로(좌회전 1차로, 우회전 끝 차로)에 못 들어갔으면 지금 차로에서 갈 수 있는 길로 바꾼다.
     if (ag.turn && rem < 12 && ag.rc !== e && ag.nf === e && ag.nx?.v !== e.u && !ag.pursuit && !ag.sr) {
       ag.rc = e;
       const n = laneCount(e);
-      if (!laneFits(e, ag.turn, ag.lane, n)) { const alt = chooseNextEdge(ag, e, c => laneFits(e, turnOf(e, c), ag.lane, n)); if (alt) ag.nx = alt, ag.n2 = alt.L < 30 ? chooseNextEdge(ag, alt) : null, ag.n2e = alt, ag.turn = turnOf(e, alt); }
+      if (!laneFits(e, ag.turn, ag.lane, n)) { const alt = chooseNextEdge(ag, e, c => laneFits(e, turnOf(e, c), ag.lane, n)); if (alt) ag.nx = alt, ag.n2 = alt.L < 60 ? chooseNextEdge(ag, alt) : null, ag.n2e = alt, ag.turn = turnOf(e, alt); }
     }
     if (rem < 60 && !ag.pursuit) {
-      if (!e.ring && ag.nx?.ring) {
-        const vc = circulating.has(e.v) ? 0 : ringSpeed(ag.nx);
-        sp = Mmin(sp, Msqrt(vc * vc + 5 * Mmax(0, rem - hl - 1)));
+      const dest = ag.nx;
+      if (dest) {
+        const dot = e.dx1 * dest.dx0 + e.dz1 * dest.dz0;
+        if (!e.ring && dest.ring) {
+          // Leave the full outer lane clear. Once already committed,
+          // physical lead-car checks govern the merge.
+          const edge = laneRight(dest), vc = rem > edge && circulating.has(e.v) ? 0 : ringSpeed(dest);
+          sp = Mmin(sp, Msqrt(vc * vc + 5 * Mmax(0, rem - hl - 1 - edge + Mmin(0, dot) * e.w)));
+        }
+        // 막다른 길 유턴은 시속 9 km로 돈다(추정). 곡선이 시작되는 자리(길 끝 약 5 m 앞)까지 줄인다.
+        // 거의 곧은 이음(10도 이내)은 줄이지 않고, 20도까지는 그 사이를 잇는다. 예전에는 곧게 이어지는 고속도로에서도 간선 끝마다
+        // 시속 65 km로 줄였다가 한순간에 되올렸다(가속이 실제만큼 느려지자 평균 속도가 시속 76에서 57 km로 내려가 드러남).
+        // 고속도로에는 유턴이 없다. 불러온 도로망 끝에 닿아 되돌아갈 수밖에 없는 차는 보이지 않는 곳에서 다른 자리의 차로 바꾼다.
+        if (e.kr && !e.c && dest.v === e.u && dest.u === e.v && dot < -.9 && !ag.respawn && ag !== ridingAgent) ag.respawn = 1;
+        const vb = 5 + 13 * Mmax(0, dot) ** 3;
+        const vc = dest.v === e.u && dest.u === e.v && dot < -.9 && !e.ring ? 2.5 : dot > .985 ? 99 : dot > .94 ? vb + (dot - .94) / .045 * (30 - vb) : vb;
+        sp = Mmin(sp, Msqrt(vc * vc + 5 * Mmax(0, rem - (vc < 3 ? 8 : 3))));
+        // 다음 간선이 짧으면 그 끝의 회전도 지금부터 줄인다: 예전에는 34 m 간선에 들어서는 순간 끝 회전 속도로 급제동했다(신촌).
+        const n2 = ag.n2e === dest && ag.n2;
+        if (n2 && n2 !== e && dest.L < 60 && !(n2.v === dest.u && n2.u === dest.v)) {
+          const d2 = dest.dx1 * n2.dx0 + dest.dz1 * n2.dz0, v2 = d2 > .985 ? 99 : 5 + 13 * Mmax(0, d2) ** 3;
+          if (v2 < 30) sp = Mmin(sp, Msqrt(v2 * v2 + 5 * Mmax(0, rem + dest.L - 3)));
+        }
+        const cc = !ag.cv && e.cvc?.get(dest.id * 8 + ag.lane);
+        if (cc && cc[0] < 30) sp = Mmin(sp, Msqrt(cc[0] * cc[0] + 5 * Mmax(0, rem - cc[1])));
       }
-      if (ag.nx) { const vc = 5 + 13 * Mmax(0, e.dx1 * ag.nx.dx0 + e.dz1 * ag.nx.dz0) ** 3; sp = Mmin(sp, Msqrt(vc * vc + 5 * Mmax(0, rem - 3))); }
       // 다음 길 입구에 다른 차 꽁무니가 걸려 있으면(합류 지점) 들어가지 않고 이 길 끝에서 기다린다(차가 겹쳐 쌓이지 않음).
-      if (ag.nx && entS.get(entryKey(ag.nx, ag.nx.ys && ag.nx.ow ? pickLane(ag, ag.nx, 1) : 0)) < hl + 1) sp = Mmin(sp, Msqrt(3 * Mmax(0, rem - hl - 0.5)));
+      const gate = dest ? entryKey(dest, dest.ys && dest.ow || dest.kr && !dest.ow && dest.w >= 10 ? pickLane(ag, dest, 1) : 0) : -1;
+      if (dest && entS.get(gate) < hl + 1) {
+        // On a wide corner the turning bus has already passed the entrance
+        // in world space. The next car at the line is waiting for its tail.
+        const clear = e.kr && ag.turn && ag.cv &&
+          (m[4] - dest.pts[0]) * dest.dx0 + (m[6] - dest.pts[1]) * dest.dz0 > hl + 1;
+        // 입구에 걸린 차가 달리고 있으면 그 속도만큼은 따라 들어간다(둘 다 같은 감속도로 서면 닿지 않는 속도).
+        // 예전에는 앞차가 교차점을 지나는 순간마다 뒤차가 정지 곡선으로 급히 줄였다가 0.3초 뒤 다시 급가속했다(서울대입구 3분 783회).
+        if (!clear) { const lead = entV.get(gate) || 0; sp = Mmin(sp, Msqrt(lead * lead + 3 * Mmax(0, rem - hl - 0.5))); }
+      }
     }
     // 교차로를 빠져나가면(신호 중심에서 멀어지면) 진입 순번을 지운다.
     // 회전할 쪽 차로로 미리 옮긴다: 깜빡이를 1.2초 켠 뒤 한 차로씩. 회전 35m 앞부터 회전 쪽 깜빡이.
@@ -2588,7 +2945,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
       // 사이렌 켠 긴급차가 뒤에서 오면 맨 오른쪽 차로로 비키고, 이미 거기면 천천히 간다.
       const n = laneCount(e), y = !ag.sr && sirs.length > 0 && sirs.some(o => { const q = o.motion, dx = m[4] - q[4], dz = m[6] - q[6], al = dx * q[7] + dz * q[8]; return o !== ag && al > 2 && al < 50 && Mabs(dx * q[8] - dz * q[7]) < 7 && m[7] * q[7] + m[8] * q[8] > 0.6; }), o = ag._who === 0 && ag._wr, om = o && o.motion;
       // 앞차가 한참 느리거나(버스, 쓰레기차) 길가에 서 있으면 2초 뒤 옆 차로로 앞지른다.
-      ag.otT = o && !ag.turn && n > 1 && rem > 50 && o.lane === ag.lane && (om[2] > 0 || om[1] > 1 && om[1] < ag.maxSpeed * 0.55) ? ag.otT + dt : Mmax(0, ag.otT - dt * 0.5);
+      ag.otT = o && !ag.turn && n > 1 && rem > 50 && o.lane === ag.lane && (om[2] > 0 || jamK < .3 && om[1] > 1 && om[1] < ag.maxSpeed * 0.55) ? ag.otT + dt : Mmax(0, ag.otT - dt * 0.5);
       if (ag.otT > 2 && ag.otE !== e) ag.otE = e, ag.otL = ag.lane > 0 ? ag.lane - 1 : ag.lane + 1, ag.otT = 0;
       if (ag.otE === e && (ag.turn || ag.lane === ag.otL || rem < 30)) ag.otE = null;
       // 분리도로 합류는 먼저 오른쪽 빈틈을 찾고, 진입 때까지 확보한 차로를 유지한다.
@@ -2596,7 +2953,22 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
       let want = y || ag.hl?.a ? n - 1 : follow ? ag.lane : ag.turn === 2 ? n - 1 : ag.turn === 1 ? 0 : ag.isBus || ag.kind === 'truck' || ag.fz ? n - 1 : ag.otE === e ? ag.otL : !ag.lane && e.kr && !e.c && n > 1 ? 1 : ag.lane; /* 고속도로 1차로는 앞지른 뒤 비움 */
       if (e.rw) want = RW.want(ag, e, m[0], want);
       if (y && ag.lane === n - 1 && n > 1) sp = Mmin(sp, 5);
-      if (want !== ag.lane && rem > 12 && ag.lane % 1 === 0) { ag.sig = want > ag.lane ? 2 : 1; if ((ag.sigT += dt) > 1.2 && laneFree(ag, e, ag.lane + (want > ag.lane ? 1 : -1))) ag.lane += want > ag.lane ? 1 : -1, ag.sigT = 0; }
+      // 신호 교차로 정지선 앞 30 m는 진로변경 제한선(실선) 구간이라 옮기지 않는다(긴 간선만, 짧은 간선은 12 m).
+      // 깜빡이는 옮기기 전 30 m(시행령 별표 2) 또는 1.5~3초, 교차로 60 m 안은 1.2초.
+      if (want !== ag.lane && rem > (e.el >= 0 && e.L > 90 && !y ? 30 : 12) && ag.lane % 1 === 0) {
+        ag.sig = want > ag.lane ? 2 : 1;
+        // A signal can outlast the approach. The curve already ends in
+        // a fixed lane. Keep that lane until we arrive, then check its
+        // neighbour from the actual exit position before moving across.
+        if ((ag.sigT += dt) > (rem < 60 || y || ag.hl?.a ? 1.2 : Mmin(3, Mmax(1.5, 30 / Mmax(v, 1)))) &&
+            (!jamK || m[1] > .5 || y || ag.otE === e || ag.hl?.a || e.rw) &&
+            !ag.cv && (!ag.shiftE && !e.afterFit && !e.ring && !jamK || Mabs(laneOffset(e, ag.lane, ag.wid, m[0]) - ag.lo) < 1.2) &&
+            laneFree(ag, e, ag.lane + (want > ag.lane ? 1 : -1))) {
+          ag.lane += want > ag.lane ? 1 : -1;
+          ag.shiftE = e;
+          ag.sigT = 0;
+        }
+      }
       else { ag.sigT = 0; if (rem < 35 && ag.turn) ag.sig = ag.turn; }
     }
     if (m[0] < 8 && ag.pt) ag.sig = ag.pt;
@@ -2608,13 +2980,33 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
         // 정지선을 통과한 뒤 같은 교차로 안의 짧은 연결로에 중복된 신호로 다시 세우지 않는다.
         // 다음 교차로, 또는 아직 정지선을 지나지 않은 차량은 계속 검사한다.
         if (pass && e.sep && x.sep && x.el === e.el && ag.bx === e.el && x.L <= Mmax(26, lights[x.el][7] + 10)) continue;
+        // 앞 간선에서 이 신호의 정지선을 이미 넘었으면 교차로 안 간선에서 같은 신호로 다시 서지 않는다(부산 서면: 경찰차가 상자 한가운데 24초 섬).
+        if (!pass && ag.bx === x.el && ag.bxE && ag.bxE !== e && ag.bxE.v === e.u) continue;
+        // 다른 신호의 정지선을 넘어 그 교차로 상자 안에 있으면, 상자 안에 그려진 다음 신호의 정지선에서 서지 않고 빠져나간다.
+        if (!pass && ag.bx >= 0 && ag.bx !== x.el && lights[ag.bx] && Mhypot(m[4] - lights[ag.bx][0], m[6] - lights[ag.bx][1]) < lights[ag.bx][7] - 6) continue;
         const d = base + x.L - stopRem(x) - m[0] - hl, sp0 = sp;
-        if (!base && d < 0 && ag.bx !== x.el) { ag.bx = x.el; ag.bt = simTime + ag.slot * 1e-4; }
+        // 정지선이 뒤로 옮겨지면(정밀도로지도 정지선을 늦게 읽음) 옛 선에 서 있던 차가 새 선을 넘은 채 적색을 만난다.
+        // 그 차를 교차로에 들어선 것으로 보지 않고 그 자리에서 녹색을 기다린다(적색 우회전은 아래 규칙대로).
+        // 달리던 차도 남은 14 m 안에 6 m/s²로 설 수 있으면 선다(교차로 상자에 들어가지 않는다).
+        if (!base && d < 0 && d > -14 && ag.bx !== x.el && v * v < 12 * (d + 14) && ag.turn !== 2 && !ag.sr &&
+            signalPhaseState(lights[x.el], simTime, x.ea, _sigOut).veh === SIGNAL_VEH.RED) { sp = 0; continue; }
+        if (!base && d < 0 && ag.bx !== x.el) {
+          if (x.jc && !ag.turn) x.zip = ag.lane;
+          ag.bx = x.el; ag.bxE = e;
+          ag.bt = simTime + ag.slot * 1e-4;
+          ag.releasePair = jamP && x.jc && !ag.turn && rush.fitsPair(ag, x, jamK);
+        }
         // 정차 완료는 이 간선을 떠날 때까지 유지한다. 출발 직후 속도가 올라도 다시 1.5초씩 멈추지 않는다.
         // 적색 우회전은 교차 방향 차량과 양쪽 횡단보도(점멸 포함)에 양보하고 약 15km/h로 서행한다(추정).
         const nd = nodes[e.v], n = ag.nx;
         const ownS = !base ? signalPhaseState(lights[x.el], simTime, x.ea, _sigOut).veh : -1;
         if (!base && ownS !== SIGNAL_VEH.RED) ag.rtW = 0;
+        // At estimated intersections the simultaneous signal switches straight
+        // to left-only. A through car whose bumper has crossed on green should
+        // clear the conflict point rather than claim priority while stopped.
+        if (!base && x.jc && !ag.turn && d < 0 && ownS === SIGNAL_VEH.RED_LEFT && v > .3 &&
+            ag.bx === x.el && ag.bt < simTime &&
+            signalPhaseState(lights[x.el], ag.bt, x.ea, _sigOut).veh === SIGNAL_VEH.GREEN_LEFT) continue;
         const rt = !base && ag.turn === 2 && n && d < 3 && ownS === SIGNAL_VEH.RED &&
           (ag.rtW > 1.5 || (v > 0.3 ? (ag.rtW = 0) : (ag.rtW += dt) > 1.5)) &&
           signalPhaseState(lights[x.el], simTime, 1 - x.ea, _sigOut).veh === SIGNAL_VEH.RED && !_sigOut.ped &&
@@ -2625,11 +3017,13 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
         else {
           // 짧은 연결로에서는 앞 간선에서 이미 정지선을 만난다. 현재 경로의 출구까지 확정된 경우 회전 신호를 따른다.
           const exit = pass === 1 && ag.nf === e && ag.n2e === x && ag.n2?.u === x.v ? ag.n2 : null;
-          const turn = base ? exit && exit.v !== x.u ? turnOf(x, exit) : -1 : n?.v === e.u ? -1 : ag.turn;
-          const c = redCap(sp, d, lights[x.el], x.ea, v, turn);
+          const turn = base ? exit && exit.v !== x.u ? turnOf(x, exit) : -1 : n?.v === e.u && !(x.kr && (lights[x.el][6]&1)) ? -1 : ag.turn;
+          const c = redCap(sp, d, lights[x.el], x.ea, v, turn, x, ag.releasePair && ag.bx >= 0 && ag.bx !== x.el);
           sp = ag.sr && c < sp ? Mmin(sp, 7) : c;
         }
-        if (sp === sp0 && !ag.sr && d > -1 && d < 25 && boxFull(ag, d + hl + 2, d + hl + stopRem(x) * 2 + ag.len + 4)) sp = Mmin(sp, d < 0.5 ? 0 : Msqrt(5 * d));
+        if (sp === sp0 && !ag.sr && d > -1 && d < 25 &&
+            (!base && d >= 0 && n?.t === simTime && n.tail & 1 << pickLane(ag,n,1) ||
+             boxFull(ag, d + hl + 2, d + hl + stopRem(x) * 2 + ag.len + 4))) sp = Mmin(sp, d < 0.5 ? 0 : Msqrt(5 * d));
       } }
       if (e.ms && !ag.sr) for (let k = 0; k < e.ms.length; k++) { const q = e.ms[k]; sp = redCap(sp, (e.hd?.mid?.get(q) ?? q[0] - 3.7) - m[0] - hl, lights[q[1]], q[2], v); } // 구조 분해 없이(차마다 프레임마다 할당하지 않게)
     }
@@ -2652,7 +3046,16 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
     if (ag.ns && NS) sp = NS.speed(ag, e, m[0], sp, dt, simTime);
     if (ag !== ridingAgent) sp = aheadLimit(ag, sp);
     // 서 있던 차는 출발할 수 있게 돼도 0.5~1.1초 뒤에 움직인다(신호가 바뀌면 앞차부터 차례로 출발).
-    if (m[1] < 0.3 && sp > 1 && !ag.sr && !ag.pursuit && (ag.rw = (ag.rw || 0) + dt) < 0.5 + (ag.slot % 4) * 0.2 + (jamK && ag._who === 0 ? jamK * RX.JAM_START : 0)) sp = 0; else if (m[1] >= 0.3) ag.rw = 0;
+    // A low sedan lets the next driver see the queue move beyond it.
+    // Behind a tall or box-bodied vehicle, wait for the normal bumper gap.
+    const screened = ag._who===0 && (ag.lane===laneCount(e)-1 || !ag._wr?.model?.startsWith('sedan'));
+    if (jamK>.3 && screened && m[1]<.1 && !ag.rw && !ag.sr && !ag.pursuit &&
+        ag._wr?.motion?.[1]>.1 && sp<jamK * RX.JAM_GAP * 1.15 * hdK) sp=0;
+    if (m[1] < .3 && sp > (jamK && ag._who === 0 ? .1 : 1) && !ag.sr && !ag.pursuit) {
+      if (!ag.rw) ag.startWait = .5 + ag.slot % 4 * .2 + (jamK && ag._who === 0 ? jamK * RX.JAM_START * (screened ? 1 : .5) : 0)
+            + (jamK>.3 && (ag.isBus || ag.kind==='truck') ? .5 : 0);
+      if ((ag.rw = (ag.rw || 0) + dt) < ag.startWait) sp = 0;
+    } else if (m[1]>=.3 || jamK>.3 && sp<=.1) ag.rw=0;
     // 멈춰 있는 장애물(사고 차, 쓰러진 사람, 서 있는 플레이어 차)은 안쪽(중앙선 쪽)으로 비켜 지나간다.
     ag.stuckT = sp < 0.5 && ag._who >= 0 && ag._whoV < 0.8 ? (ag.stuckT || 0) + dt : 0;
     // 플레이어 차(3)는 신호 대기 줄에 선 것일 수 있어 8초(자동 주행 중이면 비키지 않음, 마주 보고 섰으면 3초), 비켜 갈 반대쪽에 마주 오는 차가 있으면 기다린다.
@@ -2664,7 +3067,8 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
       ag.swT -= dt;
       // 추월 시간이 끝나도 원래 차로가 차 있으면 빈틈이 생길 때까지 복귀를 미룬다.
       if (ag.swT <= 0 && ag.lane > 0 && !laneFree(ag, e, ag.lane)) ag.swT = 0.25;
-      const out = Mabs(ag.lo - laneOffset(e, ag.lane, ag.wid, m[0])) > 1.6;
+      // A new lane target can be to our left. Only count actual leftward clearance.
+      const out = laneOffset(e, ag.lane, ag.wid, m[0]) - ag.lo > 1.6;
       sp = Mmin(Mmax(sp, ag._who >= 0 && ag._whoV < 0.8 && !(ag._who === 3 && ag._whoH) ? (out ? 4 : 0.35) : sp), 7);
     }
     // 차끼리는 절대 겹치지 않는다. 오래 막힌 차(교착)는 플레이어에게서 멀면 다른 곳에 다시 나타난다.
@@ -2699,11 +3103,37 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
     }
     if (bayCap < sp) sp = bayCap;
     ag.brk = sp < m[1] - 0.4 || m[1] < 0.3;
-    m[1] += (sp - m[1]) * Mmin(1, dt * (sp < m[1] ? 12 : 5.5));
+    const dv = (sp - m[1]) * Mmin(1, dt * (sp < m[1] ? 12 : 5.5));
+    // 가속은 차종의 발진 가속도(launchAcc, 추정)까지만. 제동은 겹침을 막는 안전 장치라 그대로 둔다.
+    // 예전에는 목표 속도를 0.18초 시정수로 따라가 신호가 바뀌면 정지 상태에서 0.5초 만에 시속 47 km가 됐다.
+    m[1] += jamK > .3 && !ag.sr && !ag.pursuit ? Mmin(dv, dt * (ag.isBus || ag.kind === 'truck' ? 1.2 : 2)) : Mmin(dv, dt * launchAcc(ag));
     if (m[1] < 0.05 && sp === 0) m[1] = 0;
-    m[0] += m[1] * dt;
+    // The two map endpoints need not coincide. Carry the actual distance
+    // driven across the join instead of consuming the gap in one frame.
+    const cv = ag.cv;
+    let step = m[1] * dt;
+    if (cv?.[8] < 1) {
+      // Part of the last step can already be on the outgoing straight.
+      const left = cv[7] ? Mmax(0, cv[6] - m[0]) / cv[8] : step;
+      step -= Mmin(step, left) * (1 - cv[8]);
+    }
+    m[0] += step;
   }
 
+  // 길가에 붙어 설 때의 연석선: 차체 앞, 가운데, 뒤와 앞뒤 15 m(연석 측정 간격)에서 가장 좁은 값.
+  // 골목 어귀에서는 연석선이 골목 안으로 물러나 있어, 그 값만 쓰면 버스가 골목 입구로 들어가 모퉁이 보도에 걸쳐 섰다(노원).
+  const kerbSide = (e, s, len) => Mmin(laneRight(e, s - len * 0.5), laneRight(e, s), laneRight(e, s + len * 0.5), laneRight(e, Mmax(0, s - 15)), laneRight(e, Mmin(e.L, s + 15)));
+  // 곡선 ag.cv(2차, c[8]이면 3차 보정)의 최대 곡률: 9점 꺾임각 / 구간 길이.
+  function cvBend(c) {
+    let px = 0, pz = 0, qx = 0, qz = 0, k = 0;
+    for (let i = 0; i <= 8; i++) {
+      const t = i / 8, u = 1 - t, a = c[8] ? 2 * t * t * u : 0;
+      const x = u * u * c[0] + 2 * t * u * c[2] + t * t * c[4] + a * (c[9] || 0), z = u * u * c[1] + 2 * t * u * c[3] + t * t * c[5] + a * (c[10] || 0);
+      if (i > 1) { const ax = px - qx, az = pz - qz, bx = x - px, bz = z - pz, la = Mhypot(ax, az), lb = Mhypot(bx, bz); if (la > .01 && lb > .01) k = Mmax(k, Mabs(Matan2(ax * bz - az * bx, ax * bx + az * bz)) / ((la + lb) * .5)); }
+      qx = px; qz = pz; px = x; pz = z;
+    }
+    return k;
+  }
   function updateAgentPose(ag, near = false, dt = 0) {
     const m = ag.motion, e = ag.edge;
     // 멈춘 차: 지난 프레임에 자리,차로,방향,높이가 다 맞춰졌고 바뀐 입력이 없으면 그대로 둔다(신호 대기 줄의 차가 많다)
@@ -2712,15 +3142,37 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
     sampleEdgeAt(e, m, _sampleOut);
     if (near && !e.cr) curbOf(e);
     // 버스는 정류장 40m 앞부터 연석 쪽으로 붙어 선다.
-    const sK = ag.isBus ? e.stopS : ag.hw && !ag.ic ? e.ts : 0, l0 = sK > 0 && m[0] > sK - 40 && m[0] < sK + 8 || ag.kb > simTime || ag.hl && ag.hl.s - m[0] < 40 ? Mmin(laneRight(e, m[0] - ag.len * 0.5), laneRight(e, m[0]), laneRight(e, m[0] + ag.len * 0.5)) - ag.wid * 0.5 - 0.3 : laneOffset(e, ag.lane, ag.wid, m[0]), lt = ag.swT > 0 ? Mmin(l0, Mmax(laneMin(e, ag.wid, m[0]), l0 - 2.8)) : l0;
+    const sK = ag.isBus ? e.stopS : ag.hw && !ag.ic ? e.ts : 0, l0 = sK > 0 && m[0] > sK - 40 && m[0] < sK + 8 || ag.kb > simTime || ag.hl && ag.hl.s - m[0] < 40 ? kerbSide(e, m[0], ag.len) - ag.wid * 0.5 - 0.3 : ownOff(ag, e, m[0]), lt = ag.swT > 0 ? Mmin(l0, Mmax(laneMin(e, ag.wid, m[0]), l0 - 2.8)) : l0;
     // 합류 직전까지 차로를 옮기고 있다면 횡속도를 제한하고 현재 위치에서 회전을 시작한다.
     const merging = ag.turn === 2 && ag.nx?.sep && rightBend(e, ag.nx);
     const lo0 = ag.lo;
+    // Do not snap across most of a lane while pulling out or returning.
+    if (ag.swT > 0 || ag.otE === e && ag.lane === ag.otL) ag.shiftE = e;
+    else if (ag.shiftE && (!dt || ag.shiftE !== e || Mabs(lt - ag.lo) <= 1.2)) ag.shiftE = null;
     // 승객에게 접근하는 택시는 목표 차로가 멀어도 아래의 횡속도 제한으로만 옮긴다.
-    if (!Number.isFinite(ag.lo) || !dt || e.ys && !e.ow) ag.lo = lt;
+    if (!Number.isFinite(ag.lo) || !dt || e.ys && !e.ow) { ag.lo = lt; ag.lv = 0; }
+    // 곧게 이어지는 두 길의 차로 중심이 옆으로 어긋나면(지도선 위치, 폭 차이) 예전에는 10 m 남짓한 S자 곡선(jm)으로 옮겨
+    // 시속 50 km에서 횡가속이 30 m/s²까지 튀었다(traffic-natural, 서울대입구 14717). 이제 길이 바뀌는 순간 지금 차체 자리를
+    // 새 길 기준 옆 위치로 다시 재고, 아래 횡속도 제한(최대 2.2 m/s, 2.5 m/s²)으로 천천히 차로 중심에 붙는다.
+    else if (ag._le !== e && ag._le?.v === e.u && !ag.cv && m[0] < 3 && m[7] * _sampleOut[2] + m[8] * _sampleOut[3] > .97) {
+      const l = -(m[4] - _sampleOut[0]) * _sampleOut[3] + (m[6] - _sampleOut[1]) * _sampleOut[2];
+      if (Mabs(l - ag.lo) > .2 && Mabs(l - ag.lo) < 3) ag.lo = l;
+    }
+    ag._le = e;
     // 호출 종료 후 3초 동안에도 횡속도 제한을 유지한다.
-    else if (!merging && !ag.hl?.a && !(ag.kind === 'taxi' && ag.hc > 27)) ag.lo = Mmax(lt - 1.2, Mmin(lt + 1.2, ag.lo));
-    if (dt) { const r = dt * (ag.swT > 0 ? 1.2 : Mmin(1.8, 0.3 + m[1] * 0.35)); ag.lo += Mmax(-r, Mmin(r, lt - ag.lo)); }
+    // 차로 중심이 1.2 m 넘게 멀어지면(연석 폭이 바뀌는 곳 등) 예전에는 그 안쪽으로 한 프레임에 옮겼다(옆으로 1.4 m 건너뜀).
+    // 이제는 옆으로 빨리 붙되(초속 3.5 m까지, 속도의 0.3배) 이어서 움직인다. 차도 밖으로는 아래 연석 한계가 막는다.
+    const far = !(!Number.isFinite(ag.lo) || !dt || e.ys && !e.ow) && !e.ring && !e.ys && !e.fitted && !e.afterFit && !forkLane(e) && !ag.shiftE && !merging && !ag.hl?.a && !(ag.kind === 'taxi' && ag.hc > 27) && Mabs(lt - ag.lo) > 1.2;
+    // 서 있는 차는 옆으로 미끄러지지 않는다(예전에는 정지 중에도 초속 0.3 m로 옆 차로에 들어갔다). 시속 4 km부터는 예전과 같다.
+    // 옆 속도(ag.lv)도 한 번에 붙거나 멈추지 않는다: 횡가속 2 m/s²(멀리 벗어났으면 2.5, 손님 앞으로 붙는 택시는 4) 안에서 붙고 남은 거리에 맞춰 줄여 차로 중심에 선다.
+    // 예전에는 옆 속도가 0에서 최고로 바로 뛰어 차로를 바꾸기 시작하고 끝날 때 차체가 툭 꺾였다(traffic-natural latAcc).
+    if (dt) {
+      const b = Mmin(1.8, Mmin(0.3, m[1] * 0.3) + m[1] * 0.35), vm = ag.swT > 0 ? 1.2 : far ? Mmax(b, Mmin(2.2, m[1] * 0.2)) : b, err = lt - ag.lo, AL = ag.hl?.a ? 4 : ag.swT > 0 ? 3 : far ? 2.5 : 2; // 연석 한계는 아래 줄이 지키므로 멀리 벗어나도 초속 2.2 m까지만 옆으로
+      const want = Math.sign(err) * Mmin(vm, Msqrt(1.6 * AL * Mabs(err)));
+      let lv = ag.lv || 0; lv += Mmax(-AL * dt, Mmin(AL * dt, want - lv));
+      const step = lv * dt;
+      if (err > 0 ? step >= err : err < 0 ? step <= err : true) { ag.lo = lt; ag.lv = 0; } else { ag.lo += step; ag.lv = lv; }
+    }
     { const lm = laneMin(e, ag.wid, m[0]), hm = laneRight(e, m[0]) - ag.wid * 0.5 - 0.3; if (lm <= hm) ag.lo = Mmax(lm, Mmin(hm, ag.lo)); }
     let tx = _sampleOut[2], tz = _sampleOut[3];
     const cx = _sampleOut[0], cz = _sampleOut[1];
@@ -2728,19 +3180,85 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
     let x = cx - tz * lo, z = cz + tx * lo;
     // 교차로 회전: 진입 차로 R m 앞에서 나갈 차로 R m 뒤까지 2차 베지어 곡선으로 돈다(모서리에서 꺾이지 않음).
     const n = ag.nx;
-    if (!ag.cv && dt && n && ag.nf === e && !e.ys && !n.ys) {
+    if (!ag.cv && dt && n && ag.nf === e) {
+      const deck = e.ys || n.ys, bend = deck || n.ring;
       const dot = e.dx1 * n.dx0 + e.dz1 * n.dz0;
       // 급각 우회전에서 두 바깥 차로의 교점은 도로 중심선의 교점보다 앞에 있다.
       // 차로를 바꾸는 순간 뒤차 쪽으로 건너뛰지 않도록 회전 구간을 늘린다.
       const tight = dot <= -.5 && dot > -.8 && e.ow && n.sep && ag.turn === 2 && !e.ring && !n.ring && e.L >= 40 && n.L >= 40;
       // 거의 직진이어도 분리도로에서 양방향 도로로 나가면 차로 중심이 옆으로 이동한다.
-      const join = dot >= .97 && (e.forkEnd && !n.ow && !n.sep && ag.lane > 0 || e.slipRight != null && (e.slipRight === n.id || n.slipLimit));
-      const R = Mmin(tight || ag.turn === 1 && wideLeft(e, n) ? 18 : 9, e.L * 0.45, n.L * 0.45);
-      if (R > 2 && (join || dot < 0.97) && (dot > -0.5 || tight) && e.L - m[0] < R) {
-        laneP(ag, e, e.L - R, ag.lane, merging ? lo : undefined); const ax = _lp[6], az = _lp[7];
-        laneP(ag, n, R, pickLane(ag, n, 1)); const qx = _lp[6], qz = _lp[7], det = e.dx1 * n.dz0 - e.dz1 * n.dx0;
-        const u = Mabs(det) > 0.05 ? ((qx - ax) * n.dz0 - (qz - az) * n.dx0) / det : -1, ok = !join && u > 0 && u < 3 * R;
-        ag.cv = [ax, az, ok ? ax + e.dx1 * u : (ax + qx) / 2, ok ? az + e.dz1 * u : (az + qz) / 2, qx, qz, R, 0];
+      // Surveyed lane centres may move sideways even when both axes line up.
+      let join = deck || dot >= .97 && (e.forkEnd || e.taperEnd || n.forkStart || e.fitted || n.fitted || e.jc && e.w !== n.w || e.ju && n.jc && dot < .9999 || e.slipRight != null && (e.slipRight === n.id || n.slipLimit));
+      // A long bus needs room for the tail to clear the through lane
+      // before it finishes a shallow turn onto a one-way branch.
+      // Also allow that clearance entering a surveyed U-turn from a
+      // divided approach. The return merge keeps its normal radius.
+      let R = Mmin(deck ? (dot > .97 ? 9 : 5) : tight || ag.turn === 1 && (wideLeft(e, n) || ag.isBus && e.sep && n.ow && e.fitted && n.fitted) ? 18 :
+        ag.isBus && dot > .75 && n.ow && ag.turn === 2 ? 9 + ag.len * .5 : 9, e.L * 0.45, n.L * 0.45);
+      // The intersection of two outside lanes can be well before the road node.
+      // Keep both tangent handles forward, with room for the tail, and turn only
+      // after the front bumper has crossed the line. Respect both short links.
+      // 곧게 이어지며 옆으로 옮겨 가는 합류(join)는 속도에 맞춰 길게 옮긴다: 예전에는 시속 45 km에서도 18 m 안에서 3 m를 옮겨 횡가속이 16 m/s²였다(잠실 17824).
+      if (join && !deck && dot >= .97) R = Mmax(R, Mmin(m[1] * 1.6, e.L * .45, n.L * .45));
+      const corner = e.kr && n.kr && !e.ow && !n.ow && ag.turn===2 && dot>-.5 && dot<.97;
+      if (corner && e.L-m[0]<e.w+ag.len+n.w) {
+        const s=e.dx1*n.dz0-e.dz1*n.dx0;
+        if (s>.05) {
+          const a=laneOffset(e,ag.lane,ag.wid,e.L), b=laneOffset(n,pickLane(ag,n,1),ag.wid,0);
+          const r=Mmax(a-b*dot,b-a*dot)/s+Mmax(5,ag.len);
+          R=Mmax(R,Mmin(r,e.L*.45,n.L*.45,stopRem(e)+ag.len*.5-.5));
+        }
+      }
+      // 직진으로 이어지는 두 길의 차로 어긋남은 곡선 없이 길이 바뀔 때 옆 위치를 다시 재서 천천히 옮긴다(위 ag._le).
+      // 막다른 길 끝의 유턴(되돌아가는 간선으로 넘어감): 예전에는 길 끝에서 한 프레임에 180도 돌아 반대 차로로 건너뛰었다.
+      // 길 끝 앞에서 나란한 두 차로 사이를 U자(3차 곡선)로 돈다. 곡선은 진행 방향으로 0.75h만큼 나갔다 돌아오므로 그만큼 앞에서 시작한다.
+      // 차로 간격이 좁아도 회전 반경이 2.7 m는 되게 h를 잡는다(소형차 최소 회전 반경 4.5~5.5 m보다 작다: 한 번에 도는 단순화, 추정).
+      const back = n.v === e.u && n.u === e.v && dot < -.9 && !e.ring && !n.ring && !deck && !ag.pursuit;
+      if (back) {
+        const h = Mmax(3.6, (laneOffset(e, ag.lane, ag.wid, e.L) + laneOffset(n, pickLane(ag, n, 1), ag.wid, 0)) * .667);
+        const Ru = Mmin(.75 * h + ag.len * .5, e.L * .45);
+        if (e.L - m[0] < Ru) {
+          laneP(ag, e, e.L - Ru, ag.lane, lo);
+          const ax = _lp[6], az = _lp[7], ux = _lp[2], uz = _lp[3];
+          laneP(ag, n, Ru, pickLane(ag, n, 1));
+          const c = ag.cv = [ax, az, ax + ux * h, az + uz * h, _lp[6], _lp[7], Ru, 0, 1, 0, 0, 1];
+          c[9] = _lp[6] + ux * h - c[2]; c[10] = _lp[7] + uz * h - c[3]
+        }
+      }
+      else if (R > 2 && (join || dot < 0.97) && (dot > -0.5 || tight || n.ring) && e.L - m[0] < R) {
+        laneP(ag, e, e.L - R, ag.lane, deck || e.ring || ag.shiftE || ag.pk === e || merging || e.fitted || e.afterFit || e.taperEnd || e.forkEnd || Mabs(lo - lt) > .1 ? lo : undefined); /* 옆으로 옮기던 중이면 지금 자리에서 시작(곡선 첫 프레임에 옆으로 건너뛰지 않게) */
+        // A bend within R metres puts the endpoint on a different
+        // tangent from the graph node. Use the sampled lane tangent.
+        const ax = _lp[6], az = _lp[7], tx = bend || e.fitted ? _lp[2] : e.dx1, tz = bend || e.fitted ? _lp[3] : e.dz1;
+        if (near && (deck || n.afterFit)) curbOf(n);
+        laneP(ag, n, R, pickLane(ag, n, 1));
+        const qx = _lp[6], qz = _lp[7], dx = bend || n.fitted ? _lp[2] : n.dx0, dz = bend || n.fitted ? _lp[3] : n.dz0, det = tx * dz - tz * dx;
+        // 두 접선의 교점이 나갈 점보다 앞에 있으면(나갈 점에 뒤로 들어가는 곡선) 교점 대신 두 점의 가운데를 쓴다:
+        // 곡선 끝에서 차가 뒤를 보다가 한 프레임에 170도 돌아섰다.
+        const u = Mabs(det) > 0.05 ? ((qx - ax) * dz - (qz - az) * dx) / det : -1, ok = !join && u > 0 && u < 3 * R &&
+          (qx - ax - tx * u) * dx + (qz - az - tz * u) * dz > 0 &&
+          (!corner || (tx*(qz-az)-tz*(qx-ax))/det>0);
+        ag.cv = [ax, az, ok ? ax + tx * u : (ax + qx) / 2, ok ? az + tz * u : (az + qz) / 2, qx, qz, R, 0];
+        // 두 접선이 만나지 않으면(차로 어긋남을 잇는 곳, 짧은 연결로) 예전에는 두 점을 직선으로 이어 곡선 양 끝에서 차체가 20도까지
+        // 한 번에 꺾였다(traffic-natural latAcc, 강남역). 고가 램프와 같이 두 접선을 다 지키는 3차 곡선으로 잇는다(속도 보정 없이).
+        if (!ok && !deck) {
+          const h = Mhypot(qx - ax, qz - az) * .5, c = ag.cv;
+          c[2] = ax + tx*h; c[3] = az + tz*h; c[8] = 1;
+          c[9] = qx - dx*h - c[2]; c[10] = qz - dz*h - c[3];
+        }
+        if (deck) {
+          // Use both sampled lane tangents. Storing the second handle as a
+          // delta lets the existing quadratic evaluator trace a cubic ramp.
+          const h = Mhypot(qx - ax, qz - az) * .5, c = ag.cv;
+          c[2] = ax + tx*h; c[3] = az + tz*h;
+          c[8] = R / Mmax(R, h);
+          const into = m[0] - e.L + R;
+          if (into <= m[1] * dt) m[0] -= into*(1-c[8]);
+          c[9] = qx - dx*h - c[2]; c[10] = qz - dz*h - c[3];
+        }
+        // 곡선의 가장 굽은 곳에서 횡가속 3.5 m/s²를 넘지 않는 속도(추정, 도심 교차로 회전에서 운전자가 받아들이는 횡가속 3~4 m/s², 아무리 급해도 시속 14 km까지는 낸다)를 재어 간선에 남긴다.
+        // 다음 차부터는 곡선 앞에서 미리 줄인다(위 rem < 60). 예전에는 각도만 보아 반경 10 m 남짓한 연결로를 시속 50 km로 돌았다.
+        if (!deck) { const c = ag.cv, k = cvBend(c); ag.cv[12] = k > 0 ? Mmax(4, Msqrt(3.5 / k)) : 99; (e.cvc ||= new Map()).set(n.id * 8 + ag.lane, [ag.cv[12], R]); }
       }
     }
     const cv = ag.cv;
@@ -2748,12 +3266,24 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
       const t = cv[7] ? (cv[6] + m[0]) / (2 * cv[6]) : (m[0] - e.L + cv[6]) / (2 * cv[6]);
       if (t < 0 || t >= 1 || cv[7] && m[0] > cv[6]) ag.cv = null;
       else {
-        const k = 1 - t, gx = k * (cv[2] - cv[0]) + t * (cv[4] - cv[2]), gz = k * (cv[3] - cv[1]) + t * (cv[5] - cv[3]), gl = Mhypot(gx, gz) || 1;
+        const k = 1 - t;
+        let gx = k * (cv[2] - cv[0]) + t * (cv[4] - cv[2]), gz = k * (cv[3] - cv[1]) + t * (cv[5] - cv[3]);
         x = k * k * cv[0] + 2 * t * k * cv[2] + t * t * cv[4]; z = k * k * cv[1] + 2 * t * k * cv[3] + t * t * cv[5];
-        tx = gx / gl; tz = gz / gl; ag.lo = lt;
+        if (cv[8]) {
+          // Quadratic with a moving middle control point. b is half
+          // the derivative of a, matching gx and gz above.
+          const a = 2*t*t*k, b = t*(2-3*t);
+          x += a*cv[9]; z += a*cv[10];
+          gx += b*cv[9]; gz += b*cv[10];
+        }
+        const gl = Mhypot(gx, gz) || 1;
+        tx = gx / gl; tz = gz / gl;
+        // A bus may enter its stop approach during this curve. Start its
+        // sideways movement from the lane where the curve actually ends.
+        ag.lo = cv[7] && e.fitted ? laneOffset(e, ag.lane, ag.wid, cv[6]) : lt; ag.lv = 0;
         // 급회전 도중 출구 청크가 로드되면 처음 잡은 차로 끝과 실제 연석이
         // 달라질 수 있다. 출구 쪽 절반에서 위치와 접선을 함께 보간한다.
-        if (cv[7] && cv[6] > 9) {
+        if (cv[7]) { /* 짧은 곡선도 맞춘다: 출구 차로 폭이 변하는 곳에서 곡선 끝에 0.4 m 옆으로 튀었다(홍대입구) */
           laneP(ag, e, cv[6], ag.lane);
           const dx = _lp[6] - cv[4], dz = _lp[7] - cv[5], u = 2 * t - 1;
           const f = u * u * (3 - 2 * u), df = 6 * u * (1 - u);
@@ -2769,12 +3299,12 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
     // 차로를 옮길 때는 옆으로 미끄러지지 않고 옮기는 쪽으로 차체를 튼다.
     const lv = dt && !cv && lo0 === lo0 ? Mmax(-2, Mmin(2, (ag.lo - lo0) / dt)) : 0, yw = Matan2(tx, tz) - Matan2(lv, Mmax(3, m[1])), dy = Matan2(Msin(yw - m[9]), Mcos(yw - m[9]));
     m[9] = dt && Mabs(dy) < 2 ? m[9] + dy * Mmin(1, dt * (2.5 + m[1] * 0.5)) : yw;
-    let rise;
+    let rise, y;
     if (e.ys) {
-      // 고가 정점 높이(ys)는 선 데이터라 실제 상판과 1m 넘게 어긋나는 구간이 있다. 가까운 차는 상판 높이에 맞춘다.
-      let y = _sampleOut[4];
-      if (near && streamer?.deckHeightAt) { const dk = streamer.deckHeightAt(x, z, y, 2.8, tx, tz, 0); if (dk > -1e8 && Mabs(dk - y) < 2) y = dk; }
-      m[5] = y; rise = _sampleOut[5] * 1.8;
+      // The worker emits the same profile for this deck and its mesh.
+      // Sampling all nearby roads can pick a different ramp at a fork.
+      y = _sampleOut[4];
+      rise = _sampleOut[5] * 1.8;
     }
     else {
       const ax = x + tx * 1.8, az = z + tz * 1.8;
@@ -2792,11 +3322,17 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
           ag._hE = e; ag._hK = streamer?.committedCount; ag._hx = x; ag._hz = z; ag._h0 = terrainPair[0]; ag._h1 = terrainPair[1];
         }
       }
-      // 겹친 상판 사이에서 높이가 프레임마다 튀지 않게, 움직인 거리에 비례한 만큼만 따라간다.
-      let y = terrainPair[0];
-      if (dt && Number.isFinite(m[5])) { const mx = 0.25 + m[1] * dt * 0.4; y = m[5] + Mmax(-mx, Mmin(mx, y - m[5])); }
-      m[5] = y; rise = terrainPair[1] - m[5];
+      y = terrainPair[0];
     }
+    // Match incoming and outgoing surfaces on both sides of a deck seam.
+    const surface = y;
+    if (dt && Number.isFinite(m[5])) {
+      const ramp = e.ys || ag.nf === e && ag.nx?.ys || e === ag.rampExit && m[0] < 12;
+      const mx = ramp ? dt * (1 + m[1] * .2) : 0.25 + m[1] * dt * 0.4;
+      y = m[5] + Mmax(-mx, Mmin(mx, y - m[5]));
+    }
+    m[5] = y;
+    if (!e.ys) rise = terrainPair[1] - y;
     rise = Mmax(-0.6, Mmin(0.6, rise));
     if (m[11] !== rise) { m[11] = rise; m[10] = -Matan2(rise, 1.8); }
     // 차체 기울기(가까운 차만): 제동하면 앞이 숙고 출발하면 뒤가 앉으며, 굽은 길에서는 바깥쪽으로 기운다.
@@ -2809,7 +3345,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
       if (Mabs(ag.bp) < 1e-4) ag.bp = 0; if (Mabs(ag.br) < 1e-4) ag.br = 0;
     }
     writeInstanceMatrix(ag);
-    if (dt && !m[1] && !ag.cv && Mabs(lt - ag.lo) < 1e-4 && Mabs(dy) < 1e-4 && (e.ys || m[5] === terrainPair[0])) { ag._pz = m[0]; ag._pE = e; ag._pL = ag.lane; ag._pH = ag.hl; ag._pN = ag.nx; ag._pC = e.crA; ag._pK = streamer?.committedCount; }
+    if (dt && !m[1] && !ag.cv && Mabs(lt - ag.lo) < 1e-4 && Mabs(dy) < 1e-4 && y === surface) { ag._pz = m[0]; ag._pE = e; ag._pL = ag.lane; ag._pH = ag.hl; ag._pN = ag.nx; ag._pC = e.crA; ag._pK = streamer?.committedCount; }
   }
 
   // 플레이어 차와 AI 차의 충돌: 서로 겹치면 플레이어 차를 밀어내고 속도를 잃게 한다. AI 차는 잠시 서서 경적을 울린다.
@@ -2978,8 +3514,8 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
   //   the night density, the off ones near the player lingering for a minute)
   // [BLDG-A] V53 vanEve: evening home-delivery weight near Busan and Daegu homes (traffic-ext/freight.js homeAt), 0 elsewhere
   let respawnBudget = 0, rushH = NaN, cyc = null, cycS = null, cycSP = null, tpFresh = 0, vanEve = 0, vanWas = 0;
-  const entryKey = (e, lane) => e.id * 8 + (e.ys && e.ow ? lane : 0);
-  const sirs = [], entS = new Map(), circulating = new Set();
+  const entryKey = (e, lane) => e.id * 8 + (e.ys && e.ow || e.kr && !e.ow && e.w >= 10 ? lane : 0);
+  const sirs = [], entS = new Map(), entV = new Map(), circulating = new Set();
   function update(dt, playerPos, playerCarPos, npc) {
     curbBudget = 40;
     uNight.value = todN(); uVSnow.value = vSnowOf();
@@ -3014,20 +3550,24 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
     const lvl = wanted.level, drive = st?.mode === 'drive' && playerCarPos && !st.car?.raceLock, car = drive ? st.car : null;
     refreshParked(px, pz);
     if (car) for (const q of parked) if ((q.motion[4] - px) ** 2 + (q.motion[6] - pz) ** 2 < 64) collidePlayerCar(q, car);
-    sirs.length = 0; entS.clear(); circulating.clear();
+    sirs.length = 0; entS.clear(); entV.clear(); circulating.clear();
     for (let i = 0; i < agents.length; i++) {
       const ag = agents[i];
       if (!ag.active || !ag.edge) continue;
       if (ag.sr || ag.pursuit) sirs.push(ag);
       // 진입 차량은 약 2초 안에 합류점에 닿을 회전 차량에 양보한다.
       if (ag.edge.ring) markCirculating(ag, circulating);
-      const key = entryKey(ag.edge, ag.lane), rs = ag.motion[0] - ag.len * 0.5; if (!(entS.get(key) <= rs)) entS.set(key, rs);
+      if (ag.edge.kr) rush.note(ag, simTime, jamP);
+      const key = entryKey(ag.edge, ag.lane), rs = ag.motion[0] - ag.len * 0.5; if (!(entS.get(key) <= rs)) { entS.set(key, rs); entV.set(key, ag.motion[2] > 0 ? 0 : ag.motion[1]); }
       if (ag !== ridingAgent) addOb(ag.motion[4], ag.motion[5], ag.motion[6], 0, 0, ag);
     }
-    if (npc) for (const list of [npc.active, npc.crowd]) if (list) for (let i = 0; i < list.length; i++) {
+    if (npc) for (const list of [npc.active, npc.crowd, npc.ambOb]) if (list) for (let i = 0; i < list.length; i++) {
       const a = list[i];
       if (!a || a.ab || !(Mabs(a.x - px) < 450 && Mabs(a.z - pz) < 450)) continue;
-      addOb(a.x, a.y ?? py, a.z, 0.45, coll?.sidewalkAt?.(a.x, a.z) > -1e8 ? 4 : 1, a);
+      // 걷는 속도는 지난 프레임 위치와의 차이로 잰다(앞길로 걸어오는 사람을 차가 미리 본다).
+      const fresh = simTime - a._obT < 0.25 && dt > 0, vx = fresh ? (a.x - a._obX) / dt : 0, vz = fresh ? (a.z - a._obZ) / dt : 0;
+      a._obT = simTime; a._obX = a.x; a._obZ = a.z;
+      addOb(a.x, a.y ?? py, a.z, 0.45, coll?.sidewalkAt?.(a.x, a.z) > -1e8 ? 4 : 1, a, vx, vz);
     }
     // [BLDG-B] regional taxi ranks (traffic-ext/regional.js createTaxiRanks), after the citizens are in the grid
     if (taxiRk && krN) { rkPX = px; rkPZ = pz; taxiRk.frame(dt, simTime, rkCtx); }
@@ -3187,8 +3727,9 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
       if (ag.isBus && ag.off && ag.active && ag.edge?.kr && !ag.respawn && d2 > 40000) ag.respawn = 2;
       // [BLDG-B] rush hour queues: with the player near a congestion zone, a car 150 m away off the zone's core approaches is sent back
       // (when out of view) about once a JAM_RECYCLE s at full level, and starts in a queue (pickSpawnEdge, regional.js)
-      if ((jamP || jamA || jamR) && ag.active && !ag.respawn && !ag.isBus && !ag.hw && !ag.police && !ag.emg && !ag.fz && !ag.edge?.jc && !ag.edge?.ju && !ag.edge?.ja && !ag.edge?.jr && d2 > 22500 && simTime > (ag.jrT || 0)) {
-        ag.jrT = simTime + RX.JAM_RECYCLE * 0.5; if (hashSeed(ag.slot, Mfloor(simTime)) < jamL * 0.5) ag.respawn = ag.jrF = 1;
+      if ((jamP || jamA || jamR) && ag.active && !ag.respawn && !ag.isBus && !ag.hw && !ag.police && !ag.emg && !ag.fz && (!ag.edge?.jc || !ag.edge?.jb && !ag.run && !ag.hl && !ag.sr && ag.bx>=0 &&
+          m[1]>2 && (m[4]-px)*m[7]+(m[6]-pz)*m[8]>0 && ag.edge.L - m[0] > stopRem(ag.edge)+ag.len) && !ag.edge?.ju && !ag.edge?.ja && !ag.edge?.jr && d2 > 22500 && simTime > (ag.jrT || 0) && (ag.bx < 0 || ag.edge?.el !== ag.bx && ag.motion[0] > (lights[ag.bx]?.[7]||0) + ag.len)) {
+        ag.jrT = simTime + RX.JAM_RECYCLE * 0.5; if (jamP && canRetire(ag,px,pz) || hashSeed(ag.slot, Mfloor(simTime)) < jamL * 0.5) ag.respawn = ag.jrF = 1;
       }
       // 3은 운전 가능한 차로 즉시 교체된 원본 인스턴스다.
       const retire = ag.respawn || ag.blockRecycle;
@@ -3213,6 +3754,8 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
       if (ag.fz === 'port' && !ag.pT && FX?.stats.portTerminals) FX.portTrip(ag, m[4], m[6], m[7], m[8]);
       m[3] = Mmax(0, m[3] - dt);
       if (m[2] > 0) {
+        // A pause invalidates the old passing gap. Ease back from the actual stop.
+        if (ag.swT > 0) { ag.swT = ag.stuckT = 0; ag.shiftE = ag.edge; }
         if (ag.isBus) stepBusDoors(ag, dt, simTime);
         else m[2] = Mmax(0, m[2] - dt);
         m[1] = 0; if (!m[2]) ag.sig = 0;
@@ -3237,6 +3780,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
           if (ag.turn && !ag.pursuit && !ag.sr && next.v !== e.u && laneCount(e) > 1) tlS[0]++, tlS[1] += !laneFits(e, ag.turn, ag.lane, laneCount(e));
           if (ag.hl?.a) ag.hl.s -= e.L;
           if (ag.isBus) ag.servedStop = false;
+          ag.rampExit = e.ys && next;
           m[0] = Mmax(0, m[0] - e.L); ag.edge = next; const pl = ag.lane; ag.lane = pickLane(ag, next, 1, e); if (next.rw) RW.spawn(ag, next, m[0], pl); ag.pt = ag.turn; ag.rtW = ag.turn = 0; if (ag.cv) ag.cv[7] = 1;
         }
         ag._fd = d2 > 62500; updateAgentPose(ag, d2 < 810000, dt);
@@ -3269,7 +3813,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
     breakables.update(dt, px, pz);
     for (const im of meshList) im.instanceMatrix.needsUpdate = true;
     syncHi(px, pz);
-    if (uNight.value > .05 && !beamsP) beamsP = import(/* @vite-ignore */ rxUrl.replace('regional.js', 'headlamps.js')).then(m => { if (!disposed) beams = m.headlamps(THREE, root, lowSpec, uNight); }, () => {});
+    if (uNight.value > .05 && !beamsP) beamsP = import(/* @vite-ignore */ rxUrl.replace('regional.js', 'headlamps.js')).then(m => { if (!disposed) beams = m.headlamps(THREE, root, lowSpec, uNight, TM.roadLens, InstancedBufferAttribute); }, () => {});
     beams?.update(agents, px, pz);
     // 추운 날 배기 김(traffic-ext/exhaust.js, 기온은 게임 시각 기온)
     const xT = globalThis.__game?.weather?.liveData?.tempC;
@@ -3292,7 +3836,12 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
     spec: id => FleetSpecs[id], tb: () => graph.tb, toast: (k, o) => onToast?.(lifeText(k, o)),
     edgesNear: (x, z, f, r) => eachNear(edgeBuckets, Mfloor(x / 250), Mfloor(z / 250), f, r),
     next: e => (AG.motion[5] = st?.car?.pos?.y || 0, chooseNextEdge(AG, e)), turnOf, laneCount, sample: sampleEdgeAt, inBox, stopRem,
-    laneOff: (e, l, w, s) => (e.cr || e.ys || curbOf(e), laneOffset(e, l, w, s)),
+    laneOff: (e, l, w, s) => {
+      e.cr || e.ys || curbOf(e);
+      const A = e.crA, raw = e.crRaw;
+      if (!raw) return laneOffset(e, l, w, s);
+      e.crA = raw; const v = laneOffset(e, l, w, s); e.crA = A; return v;
+    },
     sig: (L, ea) => signalPhaseState(L, simTime, ea, _sigOut).veh,
     flash: L => nightFlash && L?.fl ? 1 : 0,
     crossClear: (L, ea) => signalPhaseState(L, simTime, 1 - ea, _sigOut).veh === SIGNAL_VEH.RED && !_sigOut.ped && !phaseFlash,

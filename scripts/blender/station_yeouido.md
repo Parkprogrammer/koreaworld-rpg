@@ -35,9 +35,12 @@
 
 ## 형태 참고
 
-- [파크원과 더현대 서울 거리 사진](https://en.wikipedia.org/wiki/File:The_Hyundai_Seoul_Yeoui-dong_1.jpg)에서 쌍기둥, 은색 설비동, 수평 차양과 적색 트러스의 비례를 살폈다.
-- [동작대교 야경](https://commons.wikimedia.org/wiki/File:Yeouido_seen_from_Dongjak_Bridge_at_night_20240115_02.jpg)과 [여의도 원경](https://commons.wikimedia.org/wiki/File:Yeouido2025.jpg)에서 타워 높이 차이와 붉은 수직 유도등, 옥상 윤곽을 대조했다.
+- [파크원과 더현대 서울 거리 사진](https://en.wikipedia.org/wiki/File:The_Hyundai_Seoul_Yeoui-dong_1.jpg)에서 쌍기둥, 은색 설비동, 수평 차양과 적색 트러스의 비례를 살폈다. [매장 내부 사진](https://commons.wikimedia.org/wiki/File:The_Hyundai_Seoul_Yeoui-dong_3.jpg)의 따뜻한 조명색을 참고했다.
+- [동작대교 야경](https://commons.wikimedia.org/wiki/File:Yeouido_seen_from_Dongjak_Bridge_at_night_20240115_02.jpg)과 [여의도 원경](https://commons.wikimedia.org/wiki/File:Yeouido2025.jpg)에서 타워 높이 차이와 붉은 수직 조명, 옥상 윤곽을 대조했다.
+- [당산철교 야경](https://commons.wikimedia.org/wiki/File:Dangsan_Railway_Bridge_Night_View.jpg)과 [같은 쪽에서 본 낮의 타워군](https://commons.wikimedia.org/wiki/File:Yeouido_view_20240528.jpg)에서 IFC 사선 유리면의 따뜻한 격자 조명과 파크원의 차가운 창빛을 비교했다.
+- [동작대교에서 본 석양](https://commons.wikimedia.org/wiki/File:Yeouido_sunset_seen_from_Dongjak_Bridge_20230726.jpg)에서 IFC 최상단 헬리패드의 실루엣과 기울어진 지붕을 대조했다.
 - [IFC 공식 평면 안내](https://www.ifcseoul.com/ko/BD_04_00.asp)와 [배치도](https://www.ifcseoul.com/img/com/img_floor_plans.jpg)에서 세 타워와 호텔 옥상, 두 출입동의 방향을 확인했다.
+- [IFC 서울 건물 개요](https://www.ifcseoul.com/ko/BD_01_00.asp)의 로비 높이와 대리석, 커튼월 사진을 참고했다.
 - [IFC 외관](https://en.wikipedia.org/wiki/File:International_Finance_Center_Seoul.jpg), [헬리패드 지지대](https://en.wikipedia.org/wiki/File:Seoul_IFC_-_panoramio.jpg), [IFC몰 유리 입면](https://en.wikipedia.org/wiki/File:TWO_IFC_Tower_Seoul.jpg), [세 타워 사면](https://commons.wikimedia.org/wiki/File:IFC_Seoul_3.jpg)을 참고했다.
 
 사진은 형태 참고용으로만 열람했다. 모델 안에는 사진, 지도 텍스처나 외부 3D 자산이 없다.
@@ -45,20 +48,56 @@ Blender에서 유리, 외장재, 야간 발광 세 종류를 각각 한 메시�
 구운 연출이다. 게임의 기존 `syncGlb`가 밤과 일몰에 발광 세기를 조정한다.
 입면의 정확한 창 수, 층별 사용 현황, 기둥 단면과 실제 매장 동선은 재현 범위 밖이다.
 
-## 재생성
+## 입면과 야경 / Facades and lighting
+
+한강 쪽에서 보면 유리벽에 조금 떠 있는 창은 멀리서 겹쳐 보이거나 사라질 수 있다.
+이 모델은 창과 층 사이 패널을 나란히 잇는다. 같은 재질이 이어지는 방은 한 면으로 그린다.
+IFC 윗부분은 가로층을 따라 좁아지는 창과 사선 유리면을 맞췄다.
+사선 격자에는 저녁에 호박색 불이 들어온다. 파크원의 붉은 모서리 조명은
+강재 자체에 적용하고 유리창이 기둥 뒤로 겹치지 않게 했다.
+단차가 있는 설비동에는 층별로 계단참을 표현했다.
+더현대 서울과 페어몬트 저층 사이에서는 두 외벽에 닿지 않도록 차양과 돌출부를 줄였다.
+
+창의 점등 구역, 격자의 발광 폭과 밝기, 쇼윈도 너비와 설비동 내부는 사진을 바탕으로 정한 연출이다.
+측정한 실내 조명이나 현재 입주 상태를 뜻하지 않는다. 초원거리 단순 형상으로 전환된 뒤에는
+이 조명이 보이지 않는다.
+
+The two model origins, building footprints and heights follow the site plan above.
+Rooms and spandrels share edges so the view across the river does not depend on resolving
+centimetres of depth between overlapping panes. Adjacent rooms with the same material
+share one face. The night view from Dangsan shows a warm diagonal pattern on the upper
+IFC glazing. The Dongjak sunset shows the sloping crown and raised landing deck.
+At IFC the windows taper around the folded upper glass. At Parc.1 the red
+lights use the exposed faces of the corner columns. Glazing stops at the steel so office
+lights stay out of the columns. Silver stair cores have individual landings.
+Recessed fins fit the narrow joint between The Hyundai Seoul and Fairmont.
+
+The distribution of lights, intensity, shop window widths and internal layouts are artistic
+estimates based on the facade and night photographs above. They do not represent measured
+illumination or live occupancy. Distant fallback silhouettes omit the illuminated windows.
+
+## 재생성 / Rebuild
 
 저장소 루트에서 Blender 4.3.2와 Noto Sans CJK Bold가 설치된 환경을 사용한다.
 기본 출력은 `public/models/heroes`이며 `--` 뒤에 별도 출력 디렉터리를 지정할 수 있다.
 
 ```sh
 blender -b -t 1 --python-exit-code 1 -P scripts/blender/station_yeouido.py
-node scripts/compress-heroes.mjs public/models/heroes/ifc-parc1.glb public/models/heroes/parc1.glb
 node scripts/fit-yeouido.mjs
 node scripts/fit-yeouido.mjs --check
 node tests/station-yeouido.mjs
+node scripts/watermark-assets.mjs --file public/models/heroes/ifc-parc1.glb --check
+node scripts/watermark-assets.mjs --file public/models/heroes/parc1.glb --check
 ```
 
-압축 후 저장소의 모델 워터마크 절차를 따른다. 청크 재생성 후에도 `node scripts/fit-yeouido.mjs`를
+내보내기는 두 GLB를 함께 압축하고 개별 워터마크를 넣는다. 통합 시 저장소의 워터마크 레지스트리를 갱신한다. 청크 재생성 후에도 `node scripts/fit-yeouido.mjs`를
 실행한다. `--check`는 메타데이터와 청크의 일치 여부만 검사한다.
 전용 검사는 내보낸 GLB의 충돌 경계와 보도 간격, 옥상 위치와 원거리 대체 형상,
 야간 발광과 모델 크기를 확인한다. 프레임 속도나 광원 품질은 인게임에서 따로 비교한다.
+
+
+Use Blender 4.3.2, the Noto Sans CJK Bold font and the repository's Node dependencies.
+The generator compresses both GLBs and watermarks each before replacing the outputs.
+Pass an alternate directory after `--` to preview elsewhere. The watermark registry
+is updated separately during integration. Run the placement script after rebuilding
+Seoul chunks. Its check mode reads the existing site metadata and original parcels.

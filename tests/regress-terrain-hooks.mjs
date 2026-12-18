@@ -68,7 +68,7 @@ try {
   assert.equal(weather.snow, 0);
   assert.equal(shader.uniforms.uWet.value, 1);
   assert.equal(shader.uniforms.uSnow.value, 0);
-  assert.ok(Math.abs(roadMat.metalness - 0.2) < 1e-6, 'rain must boost road metalness');
+  assert.equal(roadMat.metalness, 0.02, 'rain must leave asphalt metalness unchanged');
 
   weather.dispose();
   assert.equal(weather.wet, 0);

@@ -413,7 +413,6 @@ function createWeatherSystem({ scene, origin = SEOUL_ORIGIN, streamer = null, on
     wet = mv(wet, tW); snow = mv(snow, tS);
     const gw = Math.max(wet, wetCover); // 땅은 비 그친 뒤 마르는 중인 물기도 (하늘, 교통 감속은 내리는 비만)
     streamer?.setWeatherPbr?.(gw, Math.max(snow, snowCover, frost)); // 땅의 눈은 쌓인 눈도 (하늘은 내리는 눈만 흐리게, main.js)
-    if (streamer?.mats?.road) streamer.mats.road.metalness = .02 + gw * .18;
   };
 
   function getWindVector(x, y, z, out = _sw) {

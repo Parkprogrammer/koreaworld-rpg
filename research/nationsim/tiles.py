@@ -126,6 +126,25 @@ def neighborhood(tx: int, tz: int, r: int = 1) -> list[tuple[int, int]]:
     return [(tx + dx, tz + dz) for dz in range(-r, r + 1) for dx in range(-r, r + 1)]
 
 
+_OCCUPIED_BINCOUNT_SPAN = 2_000_000
+
+
+def _normalize_tiles(want_keys, r: int = 0) -> list[tuple[int, int]]:
+    """Normalize (tx, tz) tuples or 'tx_tz' strings and optionally expand by Chebyshev radius r."""
+    base: list[tuple[int, int]] = []
+    for k in want_keys:
+        if isinstance(k, str):
+            base.append(parse_key(k))
+        else:
+            base.append((int(k[0]), int(k[1])))
+    if not base:
+        return []
+    if r > 0:
+        return sorted({(tx + dx, tz + dz) for tx, tz in base
+                       for dx in range(-r, r + 1) for dz in range(-r, r + 1)})
+    return sorted(set(base))
+
+
 class TileIndex:
     """Agents sorted by the tile under their position at time t (built on the engine backend)."""
 
@@ -135,11 +154,83 @@ class TileIndex:
         self.t = engine.now if t is None else float(t)
         x, z = engine.positions(self.t)
         self.x, self.z = x, z
+        self._pos_x = None
+        self._pos_z = None
+        self._covered_codes: frozenset[int] | None = None
         tx = B.cast(B.floor(x / TILE_M), "i64")
         tz = B.cast(B.floor(z / TILE_M), "i64")
         key = (tx + _OFF) * (2 * _OFF) + (tz + _OFF)
         self.order = B.argsort(key)
         self.keys = key[self.order]
+
+    @classmethod
+    def for_tiles(cls, engine, want_keys, t: float | None = None, ring: int = 0, pad: int = 0) -> "TileIndex":
+        """Build a compact TileIndex containing ONLY agents inside want_keys (optionally expanded by
+        ring/pad tiles). Filtering and stable sorting stay on engine.B, freeing full-N positions."""
+        B: Backend = engine.B
+        self = cls.__new__(cls)
+        self.B, self.engine = B, engine
+        self.t = engine.now if t is None else float(t)
+        self.x = None
+        self.z = None
+        r = max(int(ring), int(pad))
+        expanded = _normalize_tiles(want_keys, r)
+        if not expanded:
+            self.order = B.empty_i64()
+            self.keys = B.empty_i64()
+            self._pos_x = B.zeros(0, "f64")
+            self._pos_z = B.zeros(0, "f64")
+            self._covered_codes = frozenset()
+            return self
+        want_codes_np = np.array(sorted({self._code(tx, tz) for tx, tz in expanded}), np.int64)
+        self._covered_codes = frozenset(int(c) for c in want_codes_np)
+        if getattr(engine, "n", 1) == 0:
+            self.order = B.empty_i64()
+            self.keys = B.empty_i64()
+            self._pos_x = B.zeros(0, "f64")
+            self._pos_z = B.zeros(0, "f64")
+            return self
+        x, z = engine.positions(self.t)
+        tx = B.cast(B.floor(x / TILE_M), "i64")
+        tz = B.cast(B.floor(z / TILE_M), "i64")
+        min_tx = min(a for a, _ in expanded)
+        max_tx = max(a for a, _ in expanded)
+        min_tz = min(b for _, b in expanded)
+        max_tz = max(b for _, b in expanded)
+        in_box = (tx >= min_tx) & (tx <= max_tx) & (tz >= min_tz) & (tz <= max_tz)
+        cand = B.nonzero(in_box)
+        if int(cand.shape[0]) == 0:
+            self.order = B.empty_i64()
+            self.keys = B.empty_i64()
+            self._pos_x = B.zeros(0, "f64")
+            self._pos_z = B.zeros(0, "f64")
+            return self
+        cand_keys = (tx[cand] + _OFF) * (2 * _OFF) + (tz[cand] + _OFF)
+        dense = len(expanded) == (max_tx - min_tx + 1) * (max_tz - min_tz + 1)
+        if not dense:
+            wc = B.asarray(want_codes_np)
+            pos = B.searchsorted(wc, cand_keys, "left")
+            pos_c = B.minimum(pos, len(want_codes_np) - 1)
+            keep = B.nonzero(wc[pos_c] == cand_keys)
+            if int(keep.shape[0]) == 0:
+                self.order = B.empty_i64()
+                self.keys = B.empty_i64()
+                self._pos_x = B.zeros(0, "f64")
+                self._pos_z = B.zeros(0, "f64")
+                return self
+            cand = cand[keep]
+            cand_keys = cand_keys[keep]
+        sub_order = B.argsort(cand_keys)
+        self.order = cand[sub_order]
+        self.keys = cand_keys[sub_order]
+        self._pos_x = x[self.order]
+        self._pos_z = z[self.order]
+        return self
+
+    def _xz_for(self, pos_dev, ids):
+        if self._pos_x is not None:
+            return self._pos_x[pos_dev], self._pos_z[pos_dev]
+        return self.x[ids], self.z[ids]
 
     def _code(self, tx: int, tz: int) -> int:
         return (tx + _OFF) * (2 * _OFF) + (tz + _OFF)
@@ -153,6 +244,8 @@ class TileIndex:
 
     def bounds(self, tiles: list[tuple[int, int]]) -> np.ndarray:
         """[len(tiles), 2] host array of (lo, hi) ranges into self.order, one device to host transfer."""
+        if not tiles:
+            return np.zeros((0, 2), np.int64)
         B = self.B
         codes = B.asarray(np.array([self._code(tx, tz) for tx, tz in tiles], np.int64))
         lo = B.searchsorted(self.keys, codes, "left")
@@ -165,6 +258,50 @@ class TileIndex:
         u, c = B.unique_counts(self.keys)
         u, c = B.to_numpy(u), B.to_numpy(c)
         return [(int(k // (2 * _OFF) - _OFF), int(k % (2 * _OFF) - _OFF), int(n)) for k, n in zip(u, c)]
+
+    @classmethod
+    def occupied_top(cls, engine, limit: int = 256, t: float | None = None) -> list[tuple[int, int, int]]:
+        return occupied_top(engine, limit=limit, t=t)
+
+
+def occupied_top(engine, limit: int = 256, t: float | None = None) -> list[tuple[int, int, int]]:
+    """Top `limit` occupied tiles (tx, tz, count) computed on engine.B, transferring <= limit pairs D2H.
+    Breaks ties by ascending (tx, tz), matching sorted(TileIndex(engine).occupied(), key=lambda t: -t[2])."""
+    lim = int(limit)
+    if lim <= 0 or getattr(engine, "n", 1) == 0:
+        return []
+    B: Backend = engine.B
+    t_val = engine.now if t is None else float(t)
+    x, z = engine.positions(t_val)
+    tx = B.cast(B.floor(x / TILE_M), "i64")
+    tz = B.cast(B.floor(z / TILE_M), "i64")
+    if int(tx.shape[0]) == 0:
+        return []
+    min_tx, max_tx = int(B.item(tx.min())), int(B.item(tx.max()))
+    min_tz, max_tz = int(B.item(tz.min())), int(B.item(tz.max()))
+    w = max_tx - min_tx + 1
+    h = max_tz - min_tz + 1
+    span = w * h
+    if 0 < span <= _OCCUPIED_BINCOUNT_SPAN:
+        flat = (tx - min_tx) * h + (tz - min_tz)
+        counts = B.bincount(flat, minlength=span)
+        nz = B.nonzero(counts > 0)
+        if int(nz.shape[0]) == 0:
+            return []
+        c = counts[nz]
+        k = min(lim, int(nz.shape[0]))
+        top_idx = B.argsort(-c)[:k]
+        top_flat = B.to_numpy(nz[top_idx])
+        top_cnt = B.to_numpy(c[top_idx])
+        return [(int(f // h + min_tx), int(f % h + min_tz), int(n)) for f, n in zip(top_flat, top_cnt)]
+    key = (tx + _OFF) * (2 * _OFF) + (tz + _OFF)
+    u, c = B.unique_counts(key[B.argsort(key)])
+    k = min(lim, int(u.shape[0]))
+    top_idx = B.argsort(-c)[:k]
+    top_u = B.to_numpy(u[top_idx])
+    top_c = B.to_numpy(c[top_idx])
+    return [(int(code // (2 * _OFF) - _OFF), int(code % (2 * _OFF) - _OFF), int(n))
+            for code, n in zip(top_u, top_c)]
 
 
 PATH_RING = 3   # path_tiles: a transit agent can be listed in tiles within this many tiles of its straight line tile
@@ -192,6 +329,9 @@ def encode_tiles(index: TileIndex, tiles: list[tuple[int, int]], include: str = 
         want = set(tiles)
         query = sorted({(tx + dx, tz + dz) for tx, tz in tiles for dx in range(-PATH_RING, PATH_RING + 1)
                         for dz in range(-PATH_RING, PATH_RING + 1)})
+    cov = getattr(index, "_covered_codes", None)
+    if cov is not None and any(index._code(tx, tz) not in cov for tx, tz in query):
+        index = TileIndex.for_tiles(eng, query, t=index.t)
     lohi = index.bounds(query)
     sizes = [int(h - lo) for lo, h in lohi]
     out: dict[str, bytes] = {}
@@ -203,7 +343,9 @@ def encode_tiles(index: TileIndex, tiles: list[tuple[int, int]], include: str = 
                                           agent_scale, np.zeros(0, IDENT) if ident else None)
         return out
     pos = np.concatenate([np.arange(lo, h, dtype=np.int64) for lo, h in lohi])
-    ids = index.order[B.asarray(pos)]
+    pos_dev = B.asarray(pos)
+    ids = index.order[pos_dev]
+    ix, iz = index._xz_for(pos_dev, ids)
     sg = eng.segments(ids)
     cols = ("fx", "fz", "tx", "tz", "t0", "t1", "act", "dest")
     extra = [eng.pop.home_x[ids], eng.pop.home_z[ids], eng.pop.work_x[ids], eng.pop.work_z[ids],
@@ -211,7 +353,7 @@ def encode_tiles(index: TileIndex, tiles: list[tuple[int, int]], include: str = 
     if travel is not None:
         extra.append(sg["day"])
     packed = B.to_numpy(B.stack1([B.cast(sg[k], "f64") for k in cols] + [B.cast(ids, "f64"),
-                        B.cast(eng.pop.arch[ids], "f64"), B.cast(index.x[ids], "f64"), B.cast(index.z[ids], "f64")]
+                        B.cast(eng.pop.arch[ids], "f64"), B.cast(ix, "f64"), B.cast(iz, "f64")]
                         + [B.cast(v, "f64") for v in extra]))
     host = {k: packed[:, i] for i, k in enumerate(cols)}
     if ident:

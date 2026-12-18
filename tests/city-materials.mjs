@@ -1,4 +1,6 @@
 // Fragment hook costs are source-level bounds, not counts of machine instructions.
+import { prepareLandmarkMaterial, softenHighlights } from '../src/surface-highlights.js';
+import { MeshStandardMaterial, ShaderLib } from 'three';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 const sh = JSON.parse(readFileSync(new URL('../public/data/streamer-shaders.json', import.meta.url)));
@@ -16,6 +18,85 @@ const mean = values => values.reduce((a, v) => a + v, 0) / values.length;
 const sample = f => Array.from({ length: 1024 }, (_, i) => f((i + .5) / 1024));
 const variance = values => { const m = mean(values); return mean(values.map(x => (x - m) ** 2)); };
 
+// Exercise the scalar terrain expressions from the renderer. The parking
+// surface mask must survive distance fading. Only grain fades with distance.
+{
+  const terrain = sh.terrain[1], rough = sh.terrain[2];
+  assert.ok(terrain.includes('lotAsphalt=tAs;') && terrain.includes('lotGroove=paving*'));
+  // Stone joints must flatten puddles even after the fine grain texture
+  // has faded. Read the field mask from the actual terrain hook.
+  const field = terrain.match(/float lotStone=([^;]+);/)[1];
+  const stone = new Function('S','tU','tAs','tN','uFw','return '+field);
+  assert.equal(stone(smooth,1,0,{y:1},.18),1);
+  assert.equal(stone(smooth,1,1,{y:1},.18),0);
+  assert.equal(stone(smooth,0,0,{y:1},.18),0);
+  assert.equal(stone(smooth,1,0,{y:.6},.18),0);
+  assert.equal(stone(smooth,1,0,{y:1},1.5),0);
+  assert.ok(terrain.includes('lotGroove=max(lotGroove,lotStone*mortar)'));
+  assert.ok(rough.includes('wetGround,uWet),.55,trSn),mix(.45,.18,uNight),wM)'));
+  const expr = rough.slice(rough.indexOf('float lotPool='), rough.indexOf('roughnessFactor='));
+  const response = new Function('S', 'mix', 'max', 'tMs', 'tMi', 'lotGroove', 'lotAsphalt', 'tU', 'gM', 'tRk',
+    expr.replaceAll('float ', 'const ') + 'return wetGround;');
+  const wet = (noise, asphalt, gap = 0, urban = 1, rock = 0) =>
+    response(smooth, mix, Math.max, noise, noise, gap, asphalt, urban, rock, rock);
+  for (const n of sample(x => x)) {
+    assert.ok(.38 <= wet(n, 1) && wet(n, 1) < wet(n, 0) && wet(n, 0) <= .70);
+    assert.equal(wet(n, 0, 1), wet(0, 0));
+    assert.equal(wet(n, 0, 0, 0), .28);
+    assert.equal(wet(n, 0, 0, 1, 1), .22);
+  }
+  assert.ok(wet(0, 0) - wet(1, 0) > .15);
+  assert.ok(wet(0, 1) - wet(1, 1) > .12);
+  const walk = sh.road[1][1];
+  assert.ok(walk.includes('if(isWalk>.5)rdPud*=') && walk.includes('walkHeight='));
+  assert.ok(walk.includes('float rdDrain=gtr*(.26+.08*mac)'));
+  assert.ok(walk.includes('S(.50,.70,mac+rdPud)'));
+  const roadPool = (macro, wheel, gutter) => smooth(.50, .70,
+    macro + wheel * .23 + gutter * (.26 + .08 * macro));
+  assert.equal(roadPool(.42, 0, 0), 0, 'the road crown keeps a textured rain film');
+  assert.ok(roadPool(.42, 1, 0) > .8, 'wheel depressions retain standing water');
+  assert.equal(roadPool(.42, 0, 1), 1, 'curb gutters retain standing water');
+  assert.ok(sh.road[3][1].includes('dFdx(stHeight)'));
+}
+
+// Sample the baked response, including the boundaries between puddles,
+// wet asphalt and rough paving. A wet pavement must retain its grain.
+{
+  const rough = sh.road[2][1];
+  const film = rough.match(/rdFilm=mix\(([.\d]+),([.\d]+),rdPud\)/);
+  const paving = Number(rough.match(/mix\(([.\d]+),rdFilm,stRoad\),uWet\)/)?.[1]);
+  assert.ok(film && paving >= .55 && paving < .82);
+  const wet = Number(film[1]), pool = Number(film[2]);
+  assert.ok(pool >= .25 && pool < wet && wet < paving);
+  assert.ok(wet >= .58, 'ordinary wet asphalt must not become a mirror');
+  assert.ok(sh.ui.mats.glass.mt <= .05 && sh.ui.mats.glass.r >= .28);
+  for (const [key, mask] of [['wall','wWm'], ['px','gPm'], ['shop','shG']]) {
+    const value = (index) => Number(sh[key][index][1].match(new RegExp(',([.0-9]+)[^,]*,' + mask + '[)]'))?.[1]);
+    assert.ok(value(2) >= (key === 'shop' ? .28 : .18) && value(3) <= .05, key + ' pane response');
+  }
+  const shader = { fragmentShader: ShaderLib.standard.fragmentShader };
+  softenHighlights(shader, 'road');
+  const src = shader.fragmentShader;
+  const start = src.indexOf('vec3 glint ='), end = src.indexOf('}', start);
+  assert.ok(start > src.indexOf('#include <lights_fragment_end>') && end < src.indexOf('vec3 outgoingLight'));
+  const knee = src.slice(start, end);
+  assert.ok(knee.includes('directSpecular *= gain') && knee.includes('indirectSpecular *= gain'));
+  assert.doesNotMatch(knee, /Diffuse|emissive/i);
+  for (const name of ['Jonggak_Glazing', 'CurtainWall']) {
+    const pane = new MeshStandardMaterial({ name, roughness: .25, metalness: .49 });
+    prepareLandmarkMaterial(pane);
+    assert.equal(pane.metalness, .04);
+    assert.equal(pane.roughness, .25);
+    const materialShader = { fragmentShader: ShaderLib.standard.fragmentShader };
+    pane.onBeforeCompile(materialShader);
+    assert.ok(materialShader.fragmentShader.includes('directSpecular *= gain'));
+    assert.notEqual(materialShader.fragmentShader, shader.fragmentShader);
+  }
+  const stone = new MeshStandardMaterial({ name: 'DressedGranite', roughness: .84, metalness: .02 });
+  prepareLandmarkMaterial(stone);
+  assert.equal(stone.onBeforeCompile, MeshStandardMaterial.prototype.onBeforeCompile);
+}
+
 // On a vertical pane the reflected upward component equals minus the eye vector's y.
 for (const [hook, eye] of [['wall', 'wEye'], ['px', 'gEye']]) {
   assert.ok(sh[hook][1][1].includes('(.62+.56*S(-.16,.4,-' + eye + '.y))'));
@@ -24,6 +105,35 @@ assert.ok(sh.px[4][1].includes('pmd*(.78-fr*.5)'), 'keep a glass layer on near i
 assert.ok(sh.hlod[1].includes('mix(.3808,hG,hA)') && sh.hlod[1].includes('(hR-.5)*hA'));
 assert.ok(Math.abs(.68 * .56 - .3808) < 1e-6, 'resolved and averaged window area match');
 assert.ok(sh.wall[2][1].includes('.58,wLod)') && sh.wall[4][1].includes('.65*(1.-wLod)'));
+
+// At the Donhwamun-ro corner a pixel spans ~.2-.4 bays, but only ~.06
+// floors. An all-axis cutoff at .18 removed even the horizontal rails.
+// Use the actual GLSL dimensions and integrate a bay at 8 subpixel offsets.
+{
+  const glass = sh.px[1][1];
+  const read = re => glass.match(re)?.[1].split(',').map(Number);
+  const widths = read(/vec3 width=vec3\(([.\d,]+)\)/);
+  const rows = glass.match(/vec3 dist=abs\(pu\.xyy-\(fl==0\.\?vec3\(([.\d,]+)\):vec3\(([.\d,]+)\)\)\)/);
+  const lo = read(/vec2 detail=1\.-S\(vec2\(([.\d,]+)\)/);
+  const hi = read(/vec2 detail=1\.-S\(vec2\([.\d,]+\),vec2\(([.\d,]+)\),gFw\)/);
+  assert.ok(widths && rows && lo && hi && glass.includes('gPm*=open;'), 'green glass grid masks lit rooms');
+  const centersByFloor = rows.slice(1).map(r => r.split(',').map(Number));
+  assert.deepEqual(centersByFloor, [[0,.035,.775],[0,.055,.195]]);
+  assert.ok(glass.includes('min(min(width,pitch),.5*(width+pitch)-min(dist,1.-dist))') &&
+    glass.includes('joint=cover.x*detail.x') && glass.includes('rails=(cover.y+cover.z)*detail.y'));
+  for (const centers of centersByFloor) for (let i = 0; i < 3; i++) {
+    const axis = i ? 1 : 0, width = widths[i];
+    const gain = f => 1 - smooth(lo[axis], hi[axis], f);
+    assert.ok(gain(i ? .06 : .24) > .75 && gain(.5) === 0, 'keep resolved lines, fade at two pixels');
+    for (const n of [4, 7, 16, 32]) for (let k = 0; k < 8; k++) {
+      const line = Array.from({length:n}, (_, j) => {
+        const d = Math.abs(fract((j + k / 8) / n - centers[i] + .5) - .5);
+        return n * Math.max(0, Math.min(width, 1 / n, .5 * (width + 1 / n) - d));
+      });
+      assert.ok(Math.abs(mean(line) - width) < 1e-6, 'stable coverage as the camera moves');
+    }
+  }
+}
 
 // Integrate an entire marking period at different pixel footprints. Distant dashes
 // should converge to the paint fraction without changing average brightness.

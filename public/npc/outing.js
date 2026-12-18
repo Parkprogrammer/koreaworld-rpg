@@ -5,7 +5,22 @@ const noPins = [];
 const usable = a => a && Number.isFinite(a.lat) && Number.isFinite(a.lon) &&
   a.lat > 32 && a.lat < 40 && a.lon > 124 && a.lon < 133;
 const key = a => Math.round(a.lat * 1e5) * 1e8 + Math.round(a.lon * 1e5);
-const pin = (p,kind) => ({lat:p.lat,lon:p.lon,label:p.label || p.name,kind,key:key(p)});
+const stationEntrance = {lat:37.55481,lon:126.9714608};
+const venues = new WeakMap();
+// Both the daily schedule and the player's walk use the east entrance.
+// Keep the original venue for saved outings and nearby recommendations.
+export function placeStationGuide(n) {
+  const p = n.anchors?.leisure;
+  if (p?.label !== '서울역' || venues.has(p)) return;
+  n.anchors.leisure = {...p,...stationEntrance};
+  venues.set(n.anchors.leisure,p);
+}
+function pin(p,kind) {
+  const stop = {lat:p.lat,lon:p.lon,label:p.label || p.name,kind,key:key(p)};
+  if (p.label === '서울역') stop.arrival = stationEntrance;
+  if (p.id === 'seoul-station-street') stop.arrival = {lat:37.5558826,lon:126.9719935};
+  return stop;
+}
 const green = /숲길|숲 전망대|거울연못|공원|해수욕장|산책로|수목원|해변$/;
 const street = /시장|먹자골목|카페 골목|한옥마을|광장$/;
 // About twenty minutes at 4.8 km/h before detours. These are bearings,
@@ -70,6 +85,125 @@ const returns = {
     finish:'경기장에서 여기까지 걷고 나면 꼭 앙코르 한 곡 더 들은 기분이었어요.'
   }
 };
+// Follow the northern pavement down the stairs and under the arch.
+// Distances are game tolerances. Heights and corners are fitted to the model.
+// x, z, foot height, reach, label on the existing walking compass.
+const bank = [
+  [0,-300,39.7,6,'광장'],
+  [28,-305.85,39.85,1.15,'광장'],
+  [54,-305.75,39.8,1.2,'북쪽 계단'],
+  [65.8,-306.18,39.96,.7,'북쪽 계단'],
+  [65.8,-302.6,40.12,.45,'북쪽 계단'],
+  [79.87,-302.25,35.3,.45,'북쪽 계단'],
+  [81,-300.81,35.3,1,'물가'],
+  [100,-299.8,35.4,1.4,'물가'],
+  [114.2,-299.06,35.4,1.4,'다리 밑'],
+  [136.2,-297.75,35.4,1.45,'물가']
+];
+function waterway(plaza,bridge) {
+  if (!usable(plaza) || !usable(bridge)) return;
+  return [
+    {...pin(bridge,'detour'), label:'모전교 물가', via:bank,
+      ask:'청계광장에서 걸어 볼래요',
+      start:'청계광장 북쪽 계단으로 내려가세요. 모전교를 지나서 뒤돌아보면 돌 아치가 보여요.',
+      finish:'뒤돌아보셨어요? 전 저녁에 모전교 아치에 불이 들어올 때가 좋아요.'},
+    {...pin(plaza,'detour'), via:bank.slice().reverse(),
+      ask:'모전교에서 돌아갈래요',
+      start:'이번엔 다리 밑에서 물을 거슬러 걸어 보세요. 북쪽 계단을 올라가면 청계광장이에요.',
+      finish:'물가를 걷다 올라오니 같은 광장도 훨씬 넓어 보이죠?'}
+  ];
+}
+
+// Use the unobstructed mouth of the bridge and the paved reach from
+// gen_mojeongyo.py. Both side pavements extend well beyond the road.
+const onBridge = p => p && p.x >= 99.65 && p.x <= 128.8 && Math.abs(p.y-40.2) <= .8 &&
+  p.z > bank[3][1]+1.65 && p.z < -280;
+
+// The bridge deck is nearly five metres higher. The opposite bank has
+// the same height, but is well outside this strip around the lower path.
+function northWalk(p) {
+  const a = bank[6], b = bank.at(-1);
+  if (!p || p.x < 56 || p.x > 164) return false;
+  const t = (p.x-a[0])/(b[0]-a[0]);
+  return Math.abs(p.z-a[1]-t*(b[1]-a[1])) <= 3.4 &&
+    Math.abs(p.y-a[2]-Math.max(0,Math.min(1,t))*(b[2]-a[2])) <= .16;
+}
+
+// Start at the next turn in the chosen direction, never at the opposite
+// end of the path. Only a launch or a change of location needs this scan.
+export function entryCorner(via,p) {
+  const back = via[0] === bank.at(-1);
+  const ix = i => back ? via.length-1-i : i;
+  if (!p) return 0;
+  // The landing between the two stair flights is level for 1.2 m.
+  const a = bank[4], b = bank[5], t = (p.x-a[0])/(b[0]-a[0]);
+  if (t >= -.12 && t <= 1 && Math.abs(p.z-a[1]-t*(b[1]-a[1])) < .96 &&
+      Math.abs(p.y-a[2]-t*(b[2]-a[2])) < .6) return ix(back ? 4 : 5);
+  if (northWalk(p)) {
+    const x = Math.max(bank[6][0],Math.min(bank.at(-1)[0],p.x));
+    return via.findIndex(g => back ? g[0] <= x : g[0] >= x);
+  }
+  if (onBridge(p)) return ix(3);
+  if (p.x >= bank[1][0] && p.x <= 164 && Math.abs(p.y-bank[3][2]) <= .85 &&
+      Math.abs(p.z-bank[3][1]) <= 2) {
+    const i = p.x < bank[2][0] ? 2 : 3;
+    return ix(back && p.x < bank[i][0] ? i-1 : i);
+  }
+  return ix(0);
+}
+
+// The south pavement has no verified crossing to the north steps here.
+// Keep the chosen guide and destination without pointing through the river.
+export function waterHint(p) {
+  if (onBridge(p)) return '모전교 북쪽 끝으로';
+  if (p && p.y < 36 && p.x >= 56 && p.x <= 164 &&
+      p.z > bank.at(-1)[1]+4 && p.z < -276) return '청계광장 지상에서 출발';
+}
+
+// A private suggestion from this guide. Keep their regular walk available.
+export function nextWaterway(route,o,pos) {
+  if (!route.water || o?.origin !== route.first.key || o.favorite !== 'street' ||
+      o.street !== route.street.key || o.sent || o.returning || o.detour?.ref) return;
+  const p = continuation(route,o);
+  if (o.detour && !p?.via) return;
+  if (o.next !== 'street' && !(o.next === 'detour' && p && o.streetEnd === p.key)) return;
+  const [out,back] = route.water;
+  const path = p && o.streetEnd !== p.key ? p : p === out ? back : out;
+  // Without a position callers are inspecting the saved route only.
+  return path === back && pos !== undefined && !northWalk(pos) ? out : path;
+}
+
+// Keep the foot of the stairs separate from street level above it.
+// The water sits 20 to 30 cm below the lower pavement.
+export function atCorner(distance, p, gate, ride) {
+  if (!(Math.abs(p.y-gate[2]) <= (gate[2] < 36 ? .16 : .85))) return false;
+  if (distance <= gate[3]) return true;
+  // Let people round a corner slightly wide if they are already past
+  // the turn. Keep the start and destination fixed on their own level.
+  if (!ride || distance > 1.2) return false;
+  const i = ride.corner, a = ride.via[i-1], b = ride.via[i+1];
+  if (!a || !b) return false;
+  const x = p.x-gate[0], z = p.z-gate[1], dx = b[0]-gate[0], dz = b[1]-gate[1];
+  return x*(gate[0]-a[0])+z*(gate[1]-a[1]) >= 0 || x*dx+z*dz > .4*Math.hypot(dx,dz);
+}
+
+// Store the remaining length when passing each corner.
+// A local path has only ten points and is shared between guides.
+export function nextCorner(ride, i) {
+  const gate = ride.via[i];
+  if (!gate) return false;
+  ride.gate = gate;
+  ride.corner = i;
+  ride.x = gate[0];
+  ride.z = gate[1];
+  ride.left = 0;
+  for (let j=i+1; j<ride.via.length; j++) {
+    const a = ride.via[j-1], b = ride.via[j];
+    ride.left += Math.hypot(a[0]-b[0],a[1]-b[1]);
+  }
+  return true;
+}
+
 function crossesHan(a,b) {
   const spine = globalThis.__game?.hanRiver?.spine, o = globalThis.__game?.manifest?.origin;
   if (!spine || !o) return false;
@@ -100,8 +234,10 @@ function closest(origin,pins,skip) {
 
 export function destinations(n, pins = globalThis.__koopLib?.Dist?.SEOUL_HERO_LANDMARKS || noPins) {
   const old = cache.get(n), spine = globalThis.__game?.hanRiver?.spine;
-  if (old?.pins === pins && old.anchors === n.anchors && old.spine === spine) return old.route;
-  const {leisure,home} = n.anchors || {};
+  const landmarks = globalThis.__game?.landmarks;
+  if (old?.pins === pins && old.anchors === n.anchors && old.spine === spine && old.landmarks === landmarks) return old.route;
+  const {leisure:activity,home} = n.anchors || {};
+  const leisure = venues.get(activity) || activity;
   // Some census residents reuse the home point. Never publish a home, or
   // a generated neighbourhood placeholder, as a place to visit.
   let first = usable(leisure) && leisure.label && !/ 동네 공원$/.test(leisure.label) &&
@@ -129,19 +265,23 @@ export function destinations(n, pins = globalThis.__koopLib?.Dist?.SEOUL_HERO_LA
       (route.later ||= {})[k] = {...pin(end,'detour'),story,
         reverse:{...pin(end,'reverse'),...returns[end.id]}};
     }
+    if (choices.street?.id === 'seoul-plaza' || choices.street?.id === 'gwanghwamun-square')
+      route.water = waterway(pins.find(p => p.id === 'cheonggye-plaza'),landmarks?.get?.('mojeongyo'));
   }
-  cache.set(n,{pins,anchors:n.anchors,spine,route});
+  cache.set(n,{pins,anchors:n.anchors,spine,landmarks,route});
   return route;
 }
 
 function continuation(route,o) {
-  const d = o?.detour, p = route.later?.[d?.kind];
+  const d = o?.detour, p = route.later?.[d?.kind] ||
+    (!d?.ref && d?.kind === 'street' && route.water?.find(q => q.key === d.pin));
   if (p && o.origin === route.first.key && route[d.kind].key === d.start && p.key === d.pin) return p;
 }
 export function reverseStart(route,o) {
   const k = o?.favorite, p = route.later?.[k]?.reverse;
   if (p && o[k+'Shared'] === p.key && favorite(route,o)) return p;
 }
+export const walkingPoint = pin => pin?.arrival || pin;
 export function selectedStop(route,o) {
   if (!o || o.origin !== route.first?.key) return route.first;
   if (o.next === 'reverse') return reverseStart(route,o) || route.first;
@@ -221,6 +361,36 @@ const liked = {
 const visited = (r,o,k) => !!r[k] && r[k].key === o[k];
 const favorite = (r,o) => o?.origin === r.first?.key && o?.favorite &&
   visited(r,o,o.favorite) && r[o.favorite];
+// A nearby public place can set the bearing of a short post-meal walk.
+// This is not a trip to the pin. Only try connected, loaded pavement on
+// this level. The ordinary walker still decides the path and crossings.
+export function familiarStep(route, o, p, coll, toX, toZ) {
+  const pin = favorite(route,o);
+  if (!pin || selectedStop(route,o) !== pin || !coll?.sidewalkAt || !toX || !toZ) return;
+  const goal = walkingPoint(pin), start = walkingPoint(route.first);
+  const dx = toX(goal.lon)-p.x, dz = toZ(goal.lat)-p.z, d = Math.hypot(dx,dz);
+  if (!(d > 25 && d <= 1000) || d > 160 &&
+      Math.hypot(toX(start.lon)-p.x,toZ(start.lat)-p.z) > 160) return;
+  if (coll.roadReady?.(p.x,p.z,57) === false) return;
+  const y = coll.sidewalkAt(p.x,p.z);
+  if (!Number.isFinite(y) || !(Math.abs(y-p.y) < .5)) return;
+  const bearing = Math.atan2(dx,dz);
+  let best, gain = 4;
+  for (const offset of [0,1,-1,2,-2,3,-3,1.5,-1.5]) {
+    const a = bearing + offset * Math.PI/8, ux = Math.sin(a), uz = Math.cos(a);
+    let prev = y;
+    for (let i = 2; i <= 16; i += 2) {
+      const x = p.x + i*ux, z = p.z + i*uz, h = coll.sidewalkAt(x,z);
+      if (!Number.isFinite(h) || Math.abs(h-prev) > .5) break;
+      const closer = d - Math.hypot(dx-i*ux,dz-i*uz);
+      if (i >= 8 && closer > gain) { best = {x,z,y:h,pin}; gain = closer; }
+      prev = h;
+    }
+    if (gain >= 12) break;
+  }
+  return best;
+}
+
 // After an introduction the first place named by the second person is
 // different from the first person's. Show the actual destinations instead.
 export function directionLabel(route,o,text) {
@@ -231,10 +401,14 @@ export function directionLabel(route,o,text) {
 }
 // Reuse only the guide's current map pins. Do not look up landmarks in a frame.
 export function outingWelcome(route,o,distance) {
-  if (route?.first?.label !== '홍대입구' || !(distance <= 120)) return;
+  const place = route?.first?.label;
+  const plaza = place === '서울역' && route.street?.arrival;
+  if (!plaza && place !== '홍대입구') return;
+  if (!(distance <= (plaza ? 65 : 120))) return;
   const stop = favorite(route,o);
   if (!stop || selectedStop(route,o) !== stop) return;
-  const line = reverseStart(route,o)?.hello ||
+  if (plaza && stop !== route.street) return;
+  const line = plaza ? '광장 좋으셨죠? 옛 서울역 시계 앞 어때요?' : reverseStart(route,o)?.hello ||
     (stop.label === '연남동 경의선숲길' ? '오늘도 연남동 옛 기찻길 따라 걸으실래요?' :
     stop.label === '홍대 걷고싶은거리' ? '오늘도 걷고싶은거리로 기타 소리 들으러 가세요?' : '');
   if (line) return {line,event:{type:'outing',action:'welcome',origin:o.origin,kind:stop.kind,pin:stop.key}};
@@ -248,7 +422,7 @@ export function outingReplies(route,o) {
   const reactions = here ? Object.keys(likes).filter(k => visited(route,o,k) &&
     (!fav || (current.kind === k && current !== fav))) : [];
   const extra = continuation(route,o);
-  return [...reactions.map(k => likes[k]), ...(extra && extra !== current ? ['친구가 알려 준 곳으로'] : []),
+  return [...reactions.map(k => likes[k]), ...(extra && !extra.via && extra !== current ? ['친구가 알려 준 곳으로'] : []),
     ...kinds.filter(k => route[k] && current?.kind !== k).map(k => choices[k])];
 }
 export function reverseWalk(route,o,alreadyHere) {
@@ -260,10 +434,17 @@ export function reverseWalk(route,o,alreadyHere) {
     action:'reverse',kind,start:route[kind].key,pin:p.key,here:alreadyHere};
 }
 
-export function outingTurn(text, greeting, route, o, question, atStop = false) {
+export function outingTurn(text, greeting, route, o, question, atStop = false, pos) {
   const t = text.trim().replace(/[.!?~。！？]+$/u,'').trim();
   const stop = selectedStop(route,o);
   const fav = favorite(route,o);
+  const path = !greeting && nextWaterway(route,o,pos);
+  if (path && t === path.ask) {
+    const again = path === route.water[0] && route.water.some(p => p.key === o.streetEnd);
+    const line = again ? '지난번 모전교 아치 기억나세요? 청계광장 북쪽 계단으로 내려가면 그 길이에요.' : path.start;
+    if (stop === path) return {line};
+    return {line,action:'waterway',start:o.street,pin:path.key,ref:o.at};
+  }
   if (!greeting && (text === question || /^Any restaurants or walking paths you often go to nearby$/i.test(t))) {
     if (atStop && stop) {
       const other = stop === route.walk ? route.street : route.walk || route.street;
@@ -281,7 +462,7 @@ export function outingTurn(text, greeting, route, o, question, atStop = false) {
     const options = outingReplies(route,o);
     if (!o.fresh) return {line:`${o.visited} 얘기죠? 다음에 그쪽을 지나면 오늘 대화가 생각날 것 같아요.`};
     if (extra && stop === extra && extra.label === o.visited)
-      return {line:extra.story[o.repeat ? 3 : 2],action:'notice'};
+      return {line:extra.finish || extra.story[o.repeat ? 3 : 2],action:'notice'};
     if (stop?.kind === 'reverse' && o.visited === stop.label && fav)
       return {line:stop.back,action:'notice',kind:fav.kind,pin:fav.key};
     const back = o.returning && reverseStart(route,o);
@@ -319,12 +500,13 @@ export function outingTurn(text, greeting, route, o, question, atStop = false) {
     return {line,action:'notice'};
   }
   if (greeting) return;
-  if (extra && /^(친구가 알려 준 곳으로|back to the friend['’]s pick)$/i.test(t))
+  if (extra && !extra.via && /^(친구가 알려 준 곳으로|back to the friend['’]s pick)$/i.test(t))
     return {line:`${extra.label} 쪽으로 다시 안내할게요.`,action:'detour',pin:extra.key};
   const kind = Object.keys(likes).find(k => liked[k].test(t));
   if (kind && visited(route,o,kind)) {
     const p = route[kind];
-    const line = p.label === o.visited ?
+    const line = kind === 'street' && route.water && !o.detour ?
+      '저도 광장을 좋아해요. 청계광장에서 물가로 내려가는 길도 아세요?' : p.label === o.visited ?
       `다음에 ${route.first.label}에 오시면 제가 먼저 ${p.label} 쪽을 추천할게요.` :
       `${p.label} 쪽이 더 좋으셨군요. 다음에도 기억할게요. 그쪽으로 길안내를 바꿨어요.`;
     return {line,action:'prefer',kind,pin:p.key};

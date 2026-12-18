@@ -70,7 +70,7 @@ function geo(d) {
   };
   return {
     p, t,
-    v: (x, y, z, nx, ny, nz, col, D = d, s = .06, w = .06) => (p.push(x, y, z), n.push(nx, ny, nz), c.push(...col), u.push(s, w), dt?.push(D), p.length / 3 - 1),
+    v: (x, y, z, nx, ny, nz, col, D = d, s = .06, w = .06) => (p.push(x, y, z), n.push(nx, ny, nz), c.push(col[0], col[1], col[2]), u.push(s, w), dt?.push(D), p.length / 3 - 1),
     q: (a, b, e, f) => (t(a, b, e), t(a, e, f)),
     k: tr => {
       if (!i.length) return null;
@@ -91,7 +91,7 @@ function quad(B, V, nx, ny, nz, c, d) {
 const wq = (B, xa, za, xb, zb, y0, y1, nx, nz, c, d, u1, v0, v1 = v0, u0) =>
   quad(B, [[xa, y0, za, u0, v0], [xb, y0, zb, u1, v0], [xb, y1, zb, u1, v1], [xa, y1, za, u0, v1]], nx, 0, nz, c, d);
 
-function box(B, cx, y, cz, w, h, d, c, ux = 1, uz = 0, det) {
+function box(B, cx, y, cz, w, h, d, c, ux = 1, uz = 0, det, closed = det < 0) {
   const C = rect4(cx, cz, w / 2, d / 2, ux, uz), N = [-uz, ux, ux, uz, uz, -ux, -ux, -uz], y1 = y + h;
   for (let k = 0; k < 4; k++) {
     const a = ((5 - k) & 3) * 2, b = ((4 - k) & 3) * 2;
@@ -99,7 +99,8 @@ function box(B, cx, y, cz, w, h, d, c, ux = 1, uz = 0, det) {
   }
   const cp = (cy, ny, f) => quad(B, AR[0].map(i => [C[i * 2], cy, C[i * 2 + 1]]), 0, ny, 0, mul(c, f), det);
   cp(y1, 1, .8);
-  if (det < 0) cp(y, -1, .56);
+  // Close projecting trims without a negative detail code (reserved for giwa on walls).
+  if (closed) cp(y, -1, .56);
 }
 
 function inPoly(x, z, P, m = 0) {
@@ -113,13 +114,14 @@ function inPoly(x, z, P, m = 0) {
 }
 
 function grid25() {
-  const m = {}, f = x => fl(x / 25), S = KC[1];
+  // Map: 음수나 큰 정수 키는 객체에서 문자열 속성이 되어 느리다.
+  const m = new Map(), f = x => fl(x / 25), S = KC[1];
   return [
     (ax, az, bx, bz, o, p = 0) => {
       for (let i = f(min(ax, bx) - p); i <= f(max(ax, bx) + p); i++)
-        for (let j = f(min(az, bz) - p); j <= f(max(az, bz) + p); j++) (m[i * S + j] ||= []).push(o);
+        for (let j = f(min(az, bz) - p), k, a; j <= f(max(az, bz) + p); j++) (a = m.get(k = i * S + j)) ? a.push(o) : m.set(k, [o]);
     },
-    (x, z) => m[f(x) * S + f(z)] || [],
+    (x, z) => m.get(f(x) * S + f(z)) || [],
   ];
 }
 
@@ -269,6 +271,8 @@ function buildChunkMesh({buffer:buf, lod, arch:skip, nbBufs, xw, hd}) {
     if (hanok?.length == ch.buildings.length && hanok[bIdx] == 1 && h <= 5.5) { veto.push(bIdx); continue; }
     let gmin = INF, gmax = -INF, gsum = 0, cx = 0, cz = 0, s = 0, bl = 0, ax = 0, az = 0, EL = [];
     const [x0, z0, x1, z1] = polyBB(P);
+    // hideBuildings preserves ids by collapsing every corner to one point. Do not emit an invisible bollard.
+    if (x0 === x1 && z0 === z1) continue;
     for (let i = 0; i < n; i++) {
       const x = P[i * 2], z = P[i * 2 + 1], g = ht(x, z);
       gmin = min(gmin, g); gmax = max(gmax, g); gsum += g; cx += x; cz += z;
@@ -325,13 +329,13 @@ function buildChunkMesh({buffer:buf, lod, arch:skip, nbBufs, xw, hd}) {
     const ovDet = ov && ov[12] < 4 ? (5 + ov[12]) * 1e3 : 0;
     let rc = ov && ov[6] >= 0 ? os(6) : lin(palaceGate ? PALETTE[5] : rp ? rp.map(v => min(1, v * jt(hr(7, 7)))) : TB[3][k == 2 && r > .35 ? 1 + fl(rnd(round(cz), 7) * 2) : r > .7 ? 3 : 0]);
     const W = glass && isNear ? glassB : wallB, b0w = PROFILE[12][k];
-    const bay = glass || k == 6 && h >= 12 ? 1.6 : b0w < 0 ? -b0w : b0w * (.8 + .35 * hr(13, 13));
+    const bay = (dm >> 12 & 255) / 10 || (glass || k == 6 && h >= 12 ? 1.6 : b0w < 0 ? -b0w : b0w * (.8 + .35 * hr(13, 13)));
     const floor = glass ? 3.8 : PROFILE[3][k], h9 = h >= 9 && h < 20;
     // 단층(3 m 이상, 30 m2 넘는) 길가 건물도 1층 가게 앞면: 위층 창 한 줄만 있으면 반쯤 묻힌 건물처럼 보였다 (왕십리동, 2026-12-12)
     const shopOK = !palaceGate && isNear && (h >= 6.5 || h >= 3 && abs(s) > 30 || k == 3 && abs(s) > 60) && (k & 3) > 1;
     const detailFacade = isNear && !isFill && !roofIsGiwa && h >= 6 && top - base > 6, dfN = detailFacade && !glass;
     const facadeTop = detailFacade ? top - .9 : top, facadeH = facadeTop - gc;
-    const rows = max(1, round(facadeH / floor));
+    const rows = (dm >> 4 & 255) || max(1, round(facadeH / floor));
     const floorA = k == 2 && h < 6 && facadeH < 3.96 && facadeH > 2.4 ? floor : facadeH > floor * .6 ? facadeH / rows : floor;
     const slabW = k == 1 && h >= 15 && !glass && n >= 4 && gB > 2 && gA / gB >= 1.8 ? gB * 2 : 0;
     const balc = dfN && k == 1 && h >= 15;
@@ -374,43 +378,49 @@ function buildChunkMesh({buffer:buf, lod, arch:skip, nbBufs, xw, hd}) {
         const mx = (xi + xj) * .5, mz = (zi + zj) * .5;
         const fr = (d, c = k == 3 ? 6 : 4, p = 2) => onRoad(mx + nx * d, mz + nz * d, p, c);
         if ((k != 2 || fr(4, 3) || fr(10, 3) || hr(11, 11) < .22) && (fr(4) || fr(10) || fr(16, 4, 1))) {
-          let c = fl(rR(mx, mz) * 7);
           // Anchor the door to the street-facing wall. A large building's
           // centre can sit a storey above or below its downhill shops.
           // Keep up to 2.6 m of clearance under low roofs. Compress the
           // shop texture to fit the available height instead of clipping
           // the bottom of the doorway. Roof and collision bounds stay put.
           const b0 = clamp(ht(mx, mz), base, max(gc, facadeTop - 2.6));
-          const sc = lin(TB[1][c]), st = min(b0 + 4.2, top - .6, facadeTop), sb = max(1, round(L / 4.5));
+          const st = min(b0 + 4.2, top - .6, facadeTop), sb = max(1, round(L / 4.5));
           if (k == 6) {
             eq(wallB, base, st - 1.1, PALETTE[7]); eq(wallB, st - 1.1, st, PALETTE[8]);
             for (let f = 1; f < sb; f++) edgeQuad(wallB, f / sb - .18 / L, f / sb + .18 / L, .03, base, st - 1.1, PALETTE[9]);
           } else {
-            quad(shopB, [[xi, b0, zi, u0, lightV], [xj, b0, zj, u0 + sb, lightV], [xj, st, zj, u0 + sb, 1 + lightV], [xi, st, zi, u0, 1 + lightV]], nx, L / sb / 500, nz, sc);
-            const sa = max(1.6 / L, .5 - 6 / L), sp = .2 - sa * .4;
+            quad(shopB, [[xi, b0, zi, u0, lightV], [xj, b0, zj, u0 + sb, lightV], [xj, st, zj, u0 + sb, 1 + lightV], [xi, st, zi, u0, 1 + lightV]], nx, L / sb / 500, nz, lin(TB[1][fl(rR(mx, mz) * 7)]));
+            const sa = max(1.6 / L, .5 - 6 / L);
             // 지방 벽돌 상가(scripts/patches/regional-walls.mjs r12Rg: 서울 상자 밖, 회청색 rb < −.075, 씨앗 해시 t45Sample(sd,−29,−31) < .6 = 씨앗 비트표 0x6578bc8,
-            //   k=3은 lightV >> 10 = 씨앗 + 1이라 한 칸 민 표 0xcaf1790)로 셰이더가 벽돌로 바꾸는 건물엔 유리 외벽용 2~4층 색 가로 간판 없음
+            //   k=3은 lightV >> 10 = 씨앗 + 1이라 한 칸 민 표 0xcaf1790)로 셰이더가 벽돌로 바꾸는 건물엔 금속 층띠 생략
             if (k == 3 && L > 5.2 && r2 < .5 && !glass && !((abs(cx + 250) > 19050 || abs(cz - 700) > 15600) && wc[2] - wc[0] > .075 * (wc[0] + wc[1] + wc[2]) && 0xcaf1790 >> (lightV >> 10) & 1) && !seq(48).some(q => inB(...ep(sa + (1 - 2 * sa) * q / 48, .15)))) {
               (SG ||= []).push(i);
-              for (let f = 1; f < 4 && f < rows - 1; f++) {
-                const y = gc + (f + .8) * floorA, h = rR(mx * f, mz) * 7;
-                const a = sa + h % 1 * sp, b = 1 - sa - rR(mz, mx * f) * sp;
-                const D = b - a, g = rR(mz * f, mx) * 3, w = D * (.35 + g % 1 * .45);
-                const e = a + D * .1 + (D * .8 - w) * fl(g) / 2;
-                if (y <= max(...[a, b, (a + b) / 2].map(t => ht(...ep(t, .1)))) + 2.6) continue;
-                c = (c + 1 + fl(h) % 6) % 7;
-                edgeQuad(detB, a, b, .1, y, y + .4 * floorA, lin(TB[1][c]));
-                edgeQuad(detB, e, e + w, .13, y + .08 * floorA, y + .32 * floorA, lin(TB[1][c % 6 > 2 ? 6 : 4]), noWallDetail, w * L, -2, -1);
+              // 추정한 상가 층띠. 창칸 경계와 층선에 맞추고 유리 글자(벽 앞 2cm)는 가리지 않는다.
+              // 상호와 옥상 간판은 간판 모듈에서만 붙인다. 1층 상점과 실외기 여유 폭은 그대로 둔다.
+              const a = ceil(sa * bays) / bays;
+              if (rows > 2 && a < .5) {
+                // 원점에서 131km 밖은 Float32 간격이 1.56cm 이상이다. 돌출을 늘리되
+                // signs.js의 2층, 3층 창문 글자 높이와 겹치는 층띠는 생략한다.
+                const far = max(abs(cx), abs(cz)) > 13e4, depth = far ? .06 : .015;
+                const clear = max(st, ...[a, .5, 1 - a].map(t => ht(...ep(t, depth)) + 2.6));
+                const metal = wc.map(v => (.14 + .34 * v) * shade);
+                const section = [[-.12, 0, mul(metal, .36)], [-.06, depth, metal], [.09, 0, mul(metal, 1.22)]];
+                for (let f = 2; f < 5 && f < rows; f++) {
+                  const y = gc + f * floorA;
+                  if (y - .12 <= clear || far && (abs(y - st - 2.7) < .55 || abs(y - st - 5.5) < .55)) continue;
+                  const start = detB.p.length / 3;
+                  for (const [dy, d, c] of section) {
+                    const [x, z] = ep(a, d), [u, v] = ep(1 - a, d);
+                    const j = detB.v(x, y + dy, z, nx, 0, nz, c);
+                    detB.v(u, y + dy, v, nx, 0, nz, c);
+                    if (j > start) detB.q(j - 2, j - 1, j + 1, j);
+                  }
+                }
               }
             }
             eq(wallB, base, b0, mul(wc, shade), 0);
           }
           lo = st;
-          // 옥상 간판틀 판(2.4m) 앞면에 글자 줄(폭 70%,높이 1m, 판 앞 3cm), uv 표식(v -2~-1, u = 줄 길이 × 0.625)이라 벽 셰이더 글자가 정사각형 글자로 오려 냄(셰이더 수정 없음). 글자색 규칙은 판과 같음
-          if (k == 3 && h >= 12 && h < 26 && n < 6 && r2 > .8) {
-            const w = min(L * .6, 8), px = mx - nx * .6, pz = mz - nz * .6;
-            if (eachPt(rect4(px, pz, w * .5, .1, ux, uz), (x, z) => inP(x, z) && !inB(x, z, P))) { dbox(px, top + .8, pz, w, 2.4, .2, sc, ux, uz); const q = w * .35, ex = px + nx * .13, ez = pz + nz * .13; wq(detB, ex - ux * q, ez - uz * q, ex + ux * q, ez + uz * q, top + 1.5, top + 2.5, nx, nz, lin(TB[1][c % 6 > 2 ? 6 : 4]), noWallDetail, q * 1.25, -2, -1); for (const f of AR[8]) dbox(px + ux * w * f, top, pz + uz * w * f, .15, .8, .15, TB[15]); }
-          }
         }
       }
       const sideWall = pw || slabW > 0 && abs(dx * ax + dz * az) / L < .5 && L <= slabW * 1.25, nw = palaceGate || sideWall;
@@ -418,8 +428,10 @@ function buildChunkMesh({buffer:buf, lod, arch:skip, nbBufs, xw, hd}) {
       const uLo = nw ? sideWall && c0[0] - c0[2] > (c0[0] + c0[1] + c0[2]) / 8 ? -.06 : .06 : u0, uHi = nw ? .06 : u1;
       const gi = W == wallB ? ht(xi, zi) : 0, gj = W == wallB ? ht(xj, zj) : 0, gL = min(gi, gj) || gc;
       const aoY = gc + 3.2, ao = detailFacade && lo == base && aoY < facadeTop - .5;
-      const lb = ao && glass && h >= 20, fA = ao ? lb || .62 : 1, pil = ao && piloti;
-      const wv = (j, y, f = 1) => W.v(j ? xj : xi, y, j ? zj : zi, nx, 0, nz, mul(c0, f), ovDet || (y - (j ? gj : gi)), j ? uHi : uLo, (f === true ? 1.26 : (y - gc) / floorA) + lightV);
+      const lb = ao && glass && h >= 20, fA = ao && !lb ? .62 : 1, pil = ao && piloti;
+      // The lobby shade boundary is not a storey. Keep the vertical
+      // texture scale continuous even through the buried skirt.
+      const wv = (j, y, f = 1) => W.v(j ? xj : xi, y, j ? zj : zi, nx, 0, nz, mul(c0, f), ovDet || (y - (j ? gj : gi)), j ? uHi : uLo, (y - gc) / floorA + lightV);
       const A = pil ? -1 : wv(0, lo, fA), Bv = pil ? -1 : wv(1, lo, fA);
       let A2 = A, B2 = Bv;
       if (ao) {
@@ -460,6 +472,13 @@ function buildChunkMesh({buffer:buf, lod, arch:skip, nbBufs, xw, hd}) {
         eq(wallB, facadeTop, top, cc);
         if (dm) {
           const ac = mul(ac0, shade), ew = (a, b, o, y0, y1) => edgeQuad(wallB, a, b, o, y0, y1, ac);
+          // Registered near-only entrance trim, baked in worker-tables. No shop signs or extra colliders.
+          if (dm >>> 20) for (const [t, o, y, w, h, d, c] of TB[20]?.[dm >>> 20]?.[i] || []) {
+            if (d) {
+              const [x, z] = ep(t, o);
+              dbox(x, gc + y, z, w, h, d, c, ux, uz, undefined, 1);
+            } else edgeQuad(detB, t - w / L / 2, t + w / L / 2, o, gc + y, gc + y + h, c);
+          }
           if (dm & 1) ew(0, 1, 0, top, top + 1.35);
           if (dm & 2 && h >= 18 && L >= 4) for (const f of AR[3]) { const y = gc + facadeH * f; if (y > gc + 5 && y + 1.1 < facadeTop) ew(0, 1, .05, y, y + 1.05); }
           if (dm & 4 && L >= 6) { const w = .55 / L, y = max(lo, gc + 4.2); for (const a of [0, 1 - w]) ew(a, a + w, .05, y, top); }
@@ -651,24 +670,27 @@ function buildChunkMesh({buffer:buf, lod, arch:skip, nbBufs, xw, hd}) {
   const onGround = isNear ? (x, z, pad) => street(x, z, pad, -1) : null;
   const roadStep = isNear ? 3 : 12, sm = t => (t = clamp(t, 0, 1)) * t * (3 - 2 * t), elevList = [], [eAdd, eAt] = grid25();
   // 지도 꼭짓점이 몰린 곳에서도 일정한 거리로 상판을 고른다. 양 끝의 접속 높이는 고정한다.
-  const smoothDeck = (ys, dist, length, low) => {
-    const n = ceil(length / 3), a = [ys[0]];
-    for (let i = 1, j = 1; i < n; i++) {
-      const s = length * i / n;
-      while (dist[j] < s) j++;
-      a[i] = mix(ys[j - 1], ys[j], (s - dist[j - 1]) / (dist[j] - dist[j - 1]));
-    }
-    a.push(ys.at(-1));
-    for (let k = low ? 16 : 160; k--; ) {
-      let prev = a[0];
-      for (let i = 1; i < n; i++) {
-        const y = a[i];
-        a[i] = .25 * (prev + a[i + 1]) + .5 * y;
-        prev = y;
+  const smoothDeck = (ys, dist, length, low, a) => {
+    const n = a ? a.length - 1 : ceil(length / 3);
+    if (!a) {
+      a = [ys[0]];
+      for (let i = 1, j = 1; i < n; i++) {
+        const s = length * i / n;
+        while (dist[j] < s) j++;
+        a[i] = mix(ys[j - 1], ys[j], (s - dist[j - 1]) / (dist[j] - dist[j - 1]));
+      }
+      a.push(ys.at(-1));
+      for (let k = low ? 16 : 160; k--; ) {
+        let prev = a[0];
+        for (let i = 1; i < n; i++) {
+          const y = a[i];
+          a[i] = .25 * (prev + a[i + 1]) + .5 * y;
+          prev = y;
+        }
       }
     }
-    for (let i = 1; i + 1 < ys.length; i++) {
-      const u = dist[i] * n / length, j = min(n - 1, fl(u));
+    for (let i = 0; i < ys.length; i++) {
+      const u = dist[i] / length * n, j = min(n - 1, fl(u));
       ys[i] = mix(a[j], a[j + 1], u - j);
     }
   };
@@ -677,14 +699,15 @@ function buildChunkMesh({buffer:buf, lod, arch:skip, nbBufs, xw, hd}) {
     let tot = 0; const dist = [0], n = P.length, last = n - 1;
     for (let i = 1; i < n; i++) dist.push(tot += sl(P, i));
     const exp = r.x, tier = r.l;
-    const endC = [0, last].map((idx, e) => {
+    const E = [], ends = [0, last];
+    // 높이 상한 0인 교대는 주변 평균 지형 대신 접속 차로와 같은 지면에서 시작한다.
+    const endC = ends.map((idx, e) => {
       const p = P[idx], a = P[e ? idx - 1 : 0], b = P[e ? idx : 1], [ux, uz] = sdir(...a, ...b);
       const hy = maskHan ? hanHit(p[0], p[1], ux, uz, 1) : null;
-      return [exp ? !!(r.f & (e ? RFLAG_CONT1 : RFLAG_CONT0)) || hy != null : fromCenter(p) > 228 || brE[sk(p)]?.[0] > 1, hy];
+      const k = sk(p);
+      E[e] = SM?.e?.(k) ?? PROFILE[17]?.[k];
+      return [exp ? hy != null || E[e] !== 0 && !!(r.f & (e ? RFLAG_CONT1 : RFLAG_CONT0)) : fromCenter(p) > 228 || brE[k]?.[0] > 1, hy];
     });
-    const E = [0, last].map(i => SM?.e?.(sk(P[i])));
-    // 높이 상한 0인 교대는 주변 평균 지형 대신 접속 차로와 같은 지면에서 시작한다.
-    if (exp) for (const e of [0, 1]) if (E[e] === 0 && endC[e][1] == null) endC[e][0] = false;
     const c0 = endC[0][0], c1 = endC[1][0], isLow = exp ? tier == 3 && !c0 && !c1 : c > 0 && !(c0 && c1) && tot <= 45;
     if (exp ? (isLow ? tot >= 6 : tot >= 4 || c0 || c1) : (tot >= 22 || c0 || c1)) {
       const g = P.map(p => ht(...p)), d0 = P.map(p => datumAt(...p)), dy = isLow ? RY[c] : RY[0], wf = isLow ? 5.05 : 8.05;
@@ -703,12 +726,13 @@ function buildChunkMesh({buffer:buf, lod, arch:skip, nbBufs, xw, hd}) {
         const y = max(base + dy + deckH + (eh[0] - deckH) * (1 - w0) + (eh[1] - deckH) * (1 - w1), g[i] + dy + minCl * env);
         return wtr ? max(y, mix(g[i], wf, env)) : y;
       });
-      [0, last].forEach((i, e) => {
+      ends.forEach((i, e) => {
         const on = endC[e][0];
         ys[i] = max((on && !isLow ? d0[i] : g[i]) + dy + eh[e], on && ht(...P[i], 1) == 3 ? wf : -INF);
       });
       if (!isLow) SM?.g?.(ys,dist,g,maskHan && P);
-      if (tot) smoothDeck(ys, dist, tot, isLow);
+      // 갈라지기 전 차로 폭이 겹친 곳은 같은 높이 표본을 차량과 충돌 면에 함께 쓴다.
+      if (tot) smoothDeck(ys, dist, tot, isLow, PROFILE[17]?.[sk(P[0], 1) + '/' + sk(P[last], 1)]);
       SM?.h?.(P,ys,r);
       return [ys, endC, isLow];
     }
@@ -887,7 +911,8 @@ function buildChunkMesh({buffer:buf, lod, arch:skip, nbBufs, xw, hd}) {
   }
 
   const road = pk(roadB);
-  if (hd) SM?.hd?.(road, hd, transfers);
+  // Finalise road surfaces even when no HD tile is available.
+  SM?.hd?.(road, hd, transfers);
   const roadSegs = isNear ? ways.filter(w => w.c <= 7).map(({ c, w, b: bridge, pts, ys, s: sidewalkRuns, so, o }) => ({
     c, w, o, bridge, pts, ys, sidewalkRuns, sidewalkSide: 1,
     sidewalkSurfaces: so?.map((start, i) => road.pos.subarray(start, start + sidewalkRuns[i].length * 6)),

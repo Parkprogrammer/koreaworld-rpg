@@ -450,7 +450,7 @@ export const nightShow = r => { const s = routeShow(r); return r ? { no: 'N' + s
 // a coach (ag.hw) at its terminal stands 20 to 30 s
 // [BLDG-A] V36: on night service (nightBus below) a city bus stands 5 to 7 s: few riders (the street crowd is about 4 % of its peak after 23:00,
 // regional-crowd.js PED_SHARE), and the driver still waits for anyone walking up (regional-crowd.js WAIT_HOLDBUS)
-export const busDwell = (ag, e) => (ag._dw = ag.hw ? 20 + ((e.id * 13 + ag.slot * 7) % 11) : NB ? 5 + ((e.id * 31 + ag.slot * 17) % 3) : 8 + ((e.id * 31 + ag.slot * 17) % 7));
+export const busDwell = (ag, e) => (ag._dw = ag.hw ? 20 + (((e.krSeed ?? e.id) * 13 + ag.slot * 7) % 11) : NB ? 5 + (((e.krSeed ?? e.id) * 31 + ag.slot * 17) % 3) : 8 + (((e.krSeed ?? e.id) * 31 + ag.slot * 17) % 7));
 
 // [BLDG-A] V36 regional night buses (estimated: no night timetables in the repo). Many Korean cities run a few late-night city bus lines
 // (simya beoseu, often numbered N...) after the day lines stop. Here, from NIGHT_BUS_H[0] to NIGHT_BUS_H[1] (23:00 to 05:00 in-game):
@@ -1151,4 +1151,238 @@ export function cyclists(ctx) {
     get stats() { return C || CC ? { ...(C?.stats || {}), city: CC?.stats || null } : null; }, get inner() { return C; }, get city() { return CC; },
     dispose: () => { C?.dispose(); CC?.dispose(); },
   };
+}
+
+// A city's queues are built with its street graph. Reuse the manager's driver,
+// lane and signal rules and keep a private scratch object for phase readings.
+export function createQueues({ graph, arm, pickLane, buildRoadGraph, hashSeed, agents, laneCount, laneOffset, stopRem, turnOf, usesKerbLane, laneFits, chooseNextEdge, signalPhaseState, unseen }) {
+  const { nodes, edges, lights, edgeBuckets } = graph, _sigOut = {};
+  function attach(W, origin, CF, KB, krJC, krJA, krJR, krJB) {
+    const [WR, WO] = noderizeWays(W.map(s => [s.c, s.w, ...s.pts.flat()]), W.map(s => s.o ? '1' : 0)), g = buildRoadGraph(WR, null, null, WO, undefined, { arms: 1 }), E1 = edges.length, N1 = nodes.length, by = g.lights.map(() => []), map = [];
+    // 서울 규칙(간선이 닿는 3갈래 이상)은 실제 신호와 합쳐 군더더기를 지우지만 여기는 자료가 없어, 간선(c 1, 2)과 집산로(c 3 이하)가 엇갈리는 곳만 둔다
+    for (const e of g.edges) if (e.el >= 0) by[e.el].push(e);
+    g.lights.forEach((L, i) => { if (by[i].some(a => a.c <= 2 && by[i].some(b => b.c <= 3 && Mabs(a.dx1 * b.dx1 + a.dz1 * b.dz1) < 0.72))) map[i] = lights.push(Object.assign(L, { est: 1 })) - 1; });
+    for (const d of g.nodes) { d[3] = d[3].map(i => i + E1); d[4] = map[d[4]] ?? -1; d[5] += N1; nodes.push(d); }
+    for (const e of g.edges) {
+      // Preserve the local key for driver choices before appending this region
+      // to Seoul. Global edge IDs are for lookups, never a regional RNG seed.
+      e.krSeed = (hashSeed(Mround(e.pts[0]), Mround(e.pts[1])) * 4294967296 ^
+        hashSeed(Mround(e.mx), Mround(e.mz)) * 4294967296) >>> 0;
+      e.id += E1; e.u += N1; e.v += N1; e.b = false; e.kr = 1; e.el = map[e.el] ?? -1; e.cf = CF ? CF.edgeCarFree(e.pts, e.c) : 0;
+      // [BLDG-B] rush hour congestion zone weight of this edge (traffic-ext/regional.js jamZone)
+      e.jw = jamZone(e.mx, e.mz, origin);
+      e.jc = e.jw && e.el >= 0 && e.L >= 30 ? jamCore(e.pts[e.pts.length - 2], e.pts[e.pts.length - 1], origin) : 0;
+      if (e.jc) krJC.push(e);
+      // [BLDG-B] big arterials in the ARTS cities (regional.js jamArterial): slower at the peaks wherever they run; their signal
+      // approaches (e.ja 1) take arterial queue starts (ART_SPAWN)
+      const aw = jamArterial(e.mx, e.mz, e.c, e.w, origin);
+      if (aw > e.jw) e.jw = aw;
+      e.ja = aw && !e.jc && e.el >= 0 && e.L >= 30 ? 1 : 0;
+      if (e.ja) krJA.push(e);
+      const k = cellKey(Mfloor(e.mx / 250), Mfloor(e.mz / 250)); (edgeBuckets.get(k) || edgeBuckets.set(k, []).get(k)).push(e.id); KB.add(k); edges.push(e);
+    }
+    outlets(g.edges);
+    edgeLimits(edges, E1); /* 지방 길 법정 속도 e.vl(carjack/street-traffic.js flow가 씀) */
+    // [BLDG-B] urban expressway on-ramps (regional.js isOnRamp): e.jr marks them (queue starts, the merge hold in advanceAgentSpeed);
+    // they and the expressway edges into and out of their merge node take the congestion weight RAMP_JW
+    {
+      const mn = new Set();
+      for (const e of g.edges) if (e.c === 1 && e.w <= RAMP_W) for (const id of nodes[e.v][3]) { const f = edges[id]; if (f && isOnRamp(e, f)) { e.jr = 1; e.jrT = 0; e.jw = Mmax(e.jw, RAMP_JW); krJR.push(e); mn.add(e.v); break; } }
+      if (mn.size) for (const f of g.edges) if (f.c === 1 && f.w >= RAMP_MAIN_W && (mn.has(f.u) || mn.has(f.v))) f.jw = Mmax(f.jw, RAMP_JW);
+    }
+    feeders(E1, krJC, krJB);
+  }
+  function outlets(added) {
+    for (const e of added) if (e.el >= 0 && e.c <= 2 && !e.ow && nodes[e.v][3].length >= 4) {
+      let main, best = .8;
+      for (const id of nodes[e.v][3]) {
+        const c = edges[id], dot = e.dx1*c.dx0 + e.dz1*c.dz0;
+        if (dot > best) { main = c; best = dot; }
+      }
+      if (main && e.w === main.w && e.c === main.c && !main.ow) e.krMain = main;
+      // A narrowing or class change can still be the straight receiving arm.
+      // Keep krMain's stricter geometry for driving and turn classification.
+      if (e.jc && main && !main.cf && !main.dead && !turnOf(e,main)) e.outlet=main;
+    }
+  }
+  function feeders(E1, krJC, krJB) {
+    // [BLDG-B] busiest core approaches per junction (regional.js JAM_BUSY) and the edge a full approach spills back onto (e.jup)
+    if (krJC.length && JAM_BUSY) {
+      const byJ = new Map(), approaches = new Map();
+      for (const e of krJC) {
+        (byJ.get(e.jc) || byJ.set(e.jc, []).get(e.jc)).push(e);
+        (approaches.get(e.u) || approaches.set(e.u, []).get(e.u)).push(e);
+      }
+      for (let i = E1; i < edges.length; i++) {
+        const f = edges[i], dest = approaches.get(f.v);
+        if (!dest || f.L < 30 || f.c > 4) continue;
+        for (const e of dest) if (f.u !== e.v) {
+          const u = e.jup;
+          if (f.dx1 * e.dx0 + f.dz1 * e.dz0 > (u ? u.dx1 * e.dx0 + u.dz1 * e.dz0 : .5)) e.jup = f;
+        }
+      }
+      const feeder = e => +(e.jup?.el < 0);
+      for (const A of byJ.values()) {
+        A.sort((a,b) => a.c-b.c || b.w-a.w || feeder(b)-feeder(a) || nodes[b.v][3].length-nodes[a.v][3].length || b.L-a.L);
+        for (const e of A.slice(0, JAM_BUSY)) { e.jb = 1; krJB.push(e); if (e.jup) { e.jup.ju = 1; e.jup.jdest = e; } }
+      }
+    }
+  }
+  function approaches(simTime, krJB, krJC, ok, out) {
+    let minQ=Infinity;
+    for (const e of krJB) if (!e.dead && e.refused!==simTime && ok(e) && e.jup?.el < 0 && (e.queued===simTime || signalPhaseState(lights[e.el], simTime, e.ea, _sigOut).veh >= .45)) {
+      const room = e.jup.L-(lights[nodes[e.jup.u][4]]?.[7]||0);
+      // Count at most a green phase of movement, excluding both junction pads.
+      const d=e.outlet, n=laneCount(e), green=lights[e.el][6]&1 ? 14.5 : 17;
+      const roomOut=d?.el>=0 ? d.L-stopRem(d)-lights[e.el][7] : d?.L||e.L;
+      const outlet=Mmax(1,Mmin(JAM_V*green,roomOut)) * (d ? Mmin(n,laneCount(d))/n : 1);
+      const q = ((e.flowT===simTime ? e.flow : 0)-n) * outlet/(n*Mmax(1,room));
+      if (q<minQ) { out.length=0; minQ=q; }
+      if (q===minQ) out.push(e);
+    }
+    for (const e of krJB) if (!e.dead && e.refused!==simTime && ok(e) && e.jup?.el>=0 && (e.flowT!==simTime || e.flow < laneCount(e)-1 || !out.length) && signalPhaseState(lights[e.el], simTime, e.ea, _sigOut).veh >= 0.45) out.push(e);
+    if (!out.length) for (const e of krJC) if (!e.dead && ok(e) && signalPhaseState(lights[e.el], simTime, e.ea, _sigOut).veh >= 0.45) out.push(e);
+  }
+  const ok2 = (f, px, pz) => {
+    const n = f.pts.length, x = f.pts[n - 2], z = f.pts[n - 1];
+    return Mhypot(x - px, z - pz) > 60 && unseen(x, z, px, pz);
+  };
+  function join(ag, e, px, pz) {
+    const m = ag.motion;
+    let qe = e;
+    // A cruising taxi ready to accept a street hail needs the kerb lane. Retain it through an unlit seam.
+    const kerb = usesKerbLane(ag) || ag.kind === 'taxi' && !(ag.hc>0) && e.jb && (e.stopS>0 || e.nbs);
+    const tailOf = (E, ln) => { let t = (E.el >= 0 ? Mmax(0, E.L - stopRem(E) - ag.len * 0.5 - 0.5) : E.jr ? E.L - RAMP_STOP - ag.len * 0.5 : E.L - 1) + ag.len * 0.5 + 1.6 - JAM_GAP; for (const o of agents) if (o !== ag && o.active && o.edge === E && o.lane === ln) t = Mmin(t, o.motion[0] - o.len * 0.5); return t - 1.6 + JAM_GAP - ag.len * 0.5; };
+    // Fix a changing cross-section's intended branch before entering dense queues.
+    const leftRoute = e.jb && !e.krMain && e.jup?.el<0 && (lights[e.el][6]&1) && !kerb && !ag.sr && !ag.pursuit
+      ? chooseNextEdge(ag,e) : null;
+    const left = leftRoute && leftRoute.v!==e.u && turnOf(e,leftRoute)===1;
+    if (left) ag.lane=0;
+    else if (e.jb) {
+      const n=laneCount(e);
+      ag.lane = e.krMain && e.jup?.el >= 0 && n > 2 && !kerb ? Mmax(1,Mmin(n-2,ag.lane)) : n - 1;
+    }
+    let s0 = tailOf(e, ag.lane);
+    const up = e.jup;
+    const rear = up?.el < 0 ? 0 : ag.len * .5 + (lights[nodes[e.u][4]]?.[7] || 0);
+    if (s0 < rear) s0 = -1;
+    if (e.krMain && up?.el<0 && !kerb && !left && s0>=0) {
+      const n=laneCount(e);
+      for (let ln=n-2;ln>=1;ln--) {
+        const t=tailOf(e,ln);
+        if (t>s0 && !agents.some(o=>o!==ag && o.active && o.edge===up && o.lane===ln)) {
+          s0=t; ag.lane=ln;
+        }
+      }
+    }
+    if (up?.el<0 && s0 >= 0 && agents.some(o=>o!==ag && o.active && o.edge===up && o.lane===ag.lane)) s0=-1;
+    if (s0 < 0 && up && !up.dead && !up.rw && !e.rw && ok2(up, px, pz)) {
+      const outer = Mmin(ag.lane, laneCount(up) - 1);
+      const distribute = up.el<0 && !kerb && !left && e.krMain;
+      const skip = outer>1 && (lights[e.el][6]&1) && nodes[e.v][3].some(k=>edges[k].v!==e.u && turnOf(e,edges[k])===1);
+      if (up.el<0 && !kerb) for(let ln=outer-1; ln>=+skip;ln--) {
+        if (!agents.some(o=>o!==ag && o.active && o.edge===up && o.lane===ln)) {
+          const avail = tailOf(e,ln);
+          if (avail>=0 && avail>s0) { s0=avail; ag.lane=ln; if(!distribute)break; }
+        }
+      }
+      for (let ln = outer; (s0<0 || distribute && qe===up) && ln >= 0; ln--) {
+        let t = tailOf(up, ln);
+        if (up.el < 0) {
+          // Project the trailing bumper through the bend, using this lane's actual offset.
+          const sn = up.dx1 * e.dz0 - up.dz1 * e.dx0, dot = up.dx1 * e.dx0 + up.dz1 * e.dz0;
+          t = Mmin(t, up.L + (Mmin(tailOf(e,ln),0) - Mmax(0,sn) * laneOffset(up,ln,ag.wid,up.L)) / dot);
+        }
+        const L=lights[nodes[up.u][4]];
+        // The estimated crossing pad ends at widest half-width + 2 + 3.6 m
+        // (chunk-worker). Keep a standing bumper gap beyond it, not a pole radius.
+        const end = L?.est ? Mmax(6,(L[7]-4)/1.3+2)+3.6+1.6-JAM_GAP : L?.[7]||0;
+        if (t > ag.len * .5 + end && t>s0) {
+          qe = up; s0 = t; ag.lane = ln; ag.edge = up; ag.lo = NaN;
+          ag.nf = up; ag.nx = e; ag.n2 = null; ag.turn = turnOf(up, e);
+          if (!distribute) break;
+        }
+        if (kerb || ln===1 && skip) break;
+      }
+    }
+    if (s0 >= 0) {
+      m[0] = s0; m[1] = 0;
+      // Commit to the actual exit before waiting in a dense lane. A loaded van
+      // must not sweep across three occupied lanes to take a late protected left.
+      if (e.jb && e.jup?.el<0 && !ag.sr && !ag.pursuit) {
+        const nx = left ? leftRoute : chooseNextEdge(ag,e,c=>c.v!==e.u &&
+          !graph.tb?.has(e.id*1048576+c.id) && laneFits(e,turnOf(e,c),ag.lane,laneCount(e)));
+        if (nx) {
+          if(qe===e){ag.nf=e;ag.nx=nx;ag.turn=turnOf(e,nx);}
+          else{ag.n2e=e;ag.n2=nx;}
+        }
+      }
+      return qe;
+    }
+    return null;
+  }
+  function opposite(qe, ag, o) {
+    const m = ag.motion;
+    // The 10 m neighbourhood includes several lanes. On the other carriageway of this
+    // two-way segment, project the entire opposing body onto the queue's lateral axis.
+    if (!qe.ow && o.edge.u===qe.v && o.edge.v===qe.u) {
+      const p=o.motion, cos=m[7]*p[7]+m[8]*p[8], sin=m[7]*p[8]-m[8]*p[7];
+      if (cos<-.97 && Mabs((p[4]-m[4])*m[8]-(p[6]-m[6])*m[7]) > (ag.wid-o.wid*cos+o.len*Mabs(sin))*.5+.5) return true;
+    }
+    return false;
+  }
+  function speed(ag, e, sp, jamP, jamK) {
+    const m = ag.motion;
+    // An unlit two-lane collector outside the signal core also recovers on
+    // clear straights, subject to its posted speed and normal obstacle checks.
+    const free = jamP && e.c && (e.c<=2 || e.c===3 && e.w>=5.5 && !e.ow && e.el<0 && !e.ring) &&
+      !e.jb && !e.ju && !e.jr && !ag.isBus &&
+      m[0] > (lights[nodes[e.u][4]]?.[7] || e.w) + ag.len * .5;
+    // Clear exits recover gradually. The normal signal, braking, turning and gap limits still apply.
+    const crawl = jamSpeed(sp, jamK);
+    sp = free && crawl < 30 / 3.6 ? Mmin(sp, e.vc || e.vl || 14, 30 / 3.6, Msqrt(crawl*crawl + 5*Mmax(0,e.L-m[0]-(e.el>=0?stopRem(e)+ag.len+10:0)))) : crawl;
+    return sp;
+  }
+  function note(ag, simTime, jamP) {
+    const dest = ag.nx;
+    if (ag.edge.jc && ag.bx === ag.edge.el && dest?.el >= 0 && dest.el !== ag.bx &&
+        (dest.L - stopRem(dest) - lights[ag.bx][7] < ag.len * 3 || dest.w < ag.edge.w && ag.motion[1] < 2)) {
+      dest.tail = (dest.t === simTime ? dest.tail : 0) | 1 << pickLane(ag,dest,1);
+      dest.t = simTime;
+    }
+    const route = ag.edge.jb ? ag.edge : ag.edge.jdest;
+    if (route) {
+      route.flow = route.flowT===simTime ? route.flow+1 : 1; route.flowT=simTime;
+      if (ag.motion[1]<.5 && (ag.edge!==route || ag.motion[0]<route.L-stopRem(route))) route.queued=simTime;
+    }
+    const out = ag.edge.kr && lights[nodes[ag.edge.u][4]]?.[7];
+    if (out && ag.motion[0] < out + ag.len * 2 && (ag.motion[1] < 2 ||
+        jamP && ag.edge.el >= 0 && ag.edge.L - stopRem(ag.edge) - out < 3*ag.len && ag.motion[0] < out + ag.len*.5)) {
+      const q = ag.edge, slot = 1 << ag.lane;
+      q.tail = (q.t === simTime ? q.tail : 0) | slot;
+      q.t = simTime;
+    }
+    if (ag.edge.kr && ag.turn === 1 && ag.edge.el >= 0 && ag.edge.L - ag.motion[0] < 50) {
+      const L = lights[ag.edge.el];
+      L.wait = (L.left === simTime ? L.wait : 0) | 1 << (arm(L,ag.edge)^1);
+      L.left = simTime;
+    }
+  }
+  // If both cars can stand beyond the crossing, the leader can clear at
+  // normal speed without metering the pair for the next green. A single
+  // decision at entry, based on their real lengths and a free receiving lane.
+  function fitsPair(ag, e, jamK) {
+    const n = ag.nx;
+    if (!n || n !== e.krMain || n.el < 0 || e.dx1*n.dx0 + e.dz1*n.dz0 < .97) return false;
+    const end = n.L - stopRem(n);
+    let follower, front = end - .5;
+    for (const b of agents) if (b !== ag && b.active && b.lane === ag.lane) {
+      if (b.edge === n) front = Mmin(front, b.motion[0] - b.len*.5 - 1.6 + jamK*JAM_GAP);
+      else if (b.edge === e && b.motion[0] < ag.motion[0] &&
+               (!follower || b.motion[0] > follower.motion[0])) follower = b;
+    }
+    return follower && follower.nx === n && !follower.turn &&
+      front - lights[e.el][7] >= ag.len + follower.len + 1.6 - jamK*JAM_GAP;
+  }
+  return { attach, approaches, join, opposite, speed, note, fitsPair };
 }

@@ -5,7 +5,7 @@ import { decodeChunk, RFLAG_ONEWAY, RFLAG_BRIDGE } from '../src/chunk-decode.js'
 const dir = new URL('../public/chunks/', import.meta.url);
 const file = new URL('../src/traffic/roundabouts.json', import.meta.url);
 const { mapRoads } = JSON.parse(fs.readFileSync(new URL('manifest.json', dir)));
-const rings = new Map();
+const rings = new Map(), outgoing = new Map();
 const endpoint = (q, end) => end ? q.slice(-2) : q.slice(2, 4);
 const same = ([x, z], [a, b]) => Math.hypot(x - a, z - b) < 1.3;
 for (const name of fs.readdirSync(dir).sort()) {
@@ -15,10 +15,13 @@ for (const name of fs.readdirSync(dir).sort()) {
   for (const { c, w, flags, pts } of decodeChunk(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)).roads) {
     if (c > 2 || !(flags & RFLAG_ONEWAY) || flags & RFLAG_BRIDGE || pts.length < 4) continue;
     const p = Array.from(pts, x => Math.round(x * 10) / 10);
-    if (Math.hypot(p[0] - p.at(-2), p[1] - p.at(-1)) > 110) continue;
     const a = p.slice(0, 2).join(), z = p.slice(-2).join();
+    const row = { a, z, road: [c, +w.toFixed(1), ...p], tile:name };
+    if (!outgoing.has(a)) outgoing.set(a, []);
+    outgoing.get(a).push(row);
+    if (Math.hypot(p[0] - p.at(-2), p[1] - p.at(-1)) > 110) continue;
     if (!graph.has(a)) graph.set(a, []);
-    graph.get(a).push({ a, z, road: [c, +w.toFixed(1), ...p] });
+    graph.get(a).push(row);
   }
   function visit(path) {
     const end = path.at(-1).z, start = path[0].a;
@@ -61,6 +64,23 @@ for (const name of fs.readdirSync(dir).sort()) {
     rings.set(start, [Math.round(radius), links, ...arcs]);
   }
   for (const rows of graph.values()) for (const r of rows) visit([r]);
+}
+// Some outbound carriageways continue across a chunk boundary. Restore
+// only a single unambiguous forward continuation to a mapped road.
+for (const [, links, ...arcs] of rings.values()) {
+  const circle = new Set(arcs.map(q => q.slice(3,5).join()));
+  for (const k of circle) for (const a of outgoing.get(k) || []) {
+    const next = outgoing.get(a.z);
+    if (circle.has(a.z) || next?.length !== 1) continue;
+    const b = next[0], p = a.road, q = b.road;
+    if (a.tile === b.tile || circle.has(b.z) || p[0] !== q[0] || p[1] !== q[1]) continue;
+    if ((p.at(-2)-p.at(-4))*(q[4]-q[2]) + (p.at(-1)-p.at(-3))*(q[5]-q[3]) <= 0) continue;
+    const from = endpoint(p), mid = endpoint(q), to = endpoint(q, true);
+    if (!mapRoads.some(r => same(endpoint(r), to)) || mapRoads.some(r =>
+      same(endpoint(r), mid) || same(endpoint(r, true), mid) ||
+      same(endpoint(r), from) && same(endpoint(r, true), to))) continue;
+    links.push({ exit: [...p, ...q.slice(4)] });
+  }
 }
 const out = JSON.stringify([...rings.values()]) + '\n';
 console.log('Seoul roundabouts', rings.size, out.length);

@@ -82,6 +82,18 @@ Distance is measured in a straight line. Within 150 m, a “Sidewalk” arrow ca
 
 Each playable identity earns the original reward once per first destination. A new guide to the same place keeps their own memory. The separate ledger holds up to 192 coordinate pairs rounded to five decimals. When full, it stops awarding new bonuses.
 
+## 다시 걷는 길, 다시 찾은 자리 / Familiar ground
+
+홍대입구에서 친구를 만나 대화한 뒤 나란히 걸어 보세요. 함께 걸은 지점이 기억에 남습니다. 산책 후 1분 이상 지나고 일주일이 되기 전, 다른 날 그 지점에서 30m 안에 다시 만나면 친구가 먼저 인사할 수 있습니다. 둘 다 차도 밖에 있고 서로 보이며 대화할 여유가 있을 때만 한 번 인사합니다. 만나기로 한 약속이나 아직 풀지 못한 다툼이 우선입니다. 혼자 할 때는 잠을 자고 다음 날을 시작해도 됩니다.
+
+After meeting a friend in Hongdae, walk together. On a later day, the friend can recognize the spot within 30 m. Both people need to be off the road, in view and free to talk. An appointment or an unresolved argument takes priority. A shared walk can prompt one greeting after a minute and before seven days have passed. Sleeping until the next day also counts in solo play.
+
+카페나 식당에서는 같은 자리에 앉아 주문을 받고 결제하면 그 자리를 기억합니다. 순서는 상관없습니다. 같은 시민으로 다시 들어가면 빈자리일 때만 잠깐 알려 줍니다. 다른 손님도 그 자리를 이용합니다. 기기에는 현재 인물의 최근 네 곳만 남깁니다.
+
+At a cafe or restaurant, the seat becomes familiar once you receive and pay for your order, in either order. Come back as the same resident and the game briefly points out the seat if it is free. Other customers can take it. The local save remembers up to four venues per character.
+
+Run `node tests/npc-seoul-crossing.mjs --hongdae` for the street encounter and `node tests/shop-advice-run.mjs` for payment and seat memory.
+
 ## 저장과 한도 / Storage and limits
 
 - 현재 플레이하는 인물마다 브라우저에 최근 192명의 기록을 저장합니다. 대화와 소문 수신 모두 기록을 갱신합니다. 기존 채팅 기록은 별도로 관리합니다.

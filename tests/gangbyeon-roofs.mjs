@@ -23,7 +23,11 @@ assert.equal(buildings[96].pts.length, 122);
 assert.equal(buildings[96].h, 43.5);
 assert.ok(buildings[96].hEst);
 assert.equal(manifest.chunks['20,6'].maxH, Math.round(Math.max(...buildings.map(b => b.h))));
-assert.equal(manifest.chunks['20,6'].s, 245);
+// The old count of 245 omitted 47 records already in the tile on disk.
+const signs = json('chunks/s_20_6.json');
+assert.equal(signs.length, 292);
+assert.equal(new Set(signs.map(s => JSON.stringify(s))).size, signs.length);
+assert.equal(manifest.chunks['20,6'].s, signs.length);
 const sha = createHash('sha256').update(new Uint8Array(source)).digest('hex');
 assert.equal(json('data/arch-map/index.json').chunks['c_20_6.bin'].chunkSha256, sha);
 assert.equal(fs.readFileSync('public/data/arch-inst/20_6.bin').toString('hex', 16, 48), sha);

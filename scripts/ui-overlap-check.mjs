@@ -63,6 +63,17 @@ const PAGE = () => {
     return a > .05 || cs.backgroundImage !== 'none' || (cs.backdropFilter && cs.backdropFilter !== 'none') || (parseFloat(cs.borderTopWidth) > 0 && !/rgba\(.*, 0\)/.test(cs.borderTopColor)) || /^(IMG|SVG|CANVAS|VIDEO|svg)$/.test(e.tagName);
   };
   const vis = e => e.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+  const shown = selector => {
+    const el = D.querySelector(selector);
+    if (!el || !vis(el)) throw Error('missing or hidden ' + selector);
+    return el;
+  };
+  // A script can still .click() a button behind an unfinished introduction.
+  const press = selector => {
+    const el = shown(selector), r = el.getBoundingClientRect();
+    if (!el.contains(D.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2))) throw Error('covered ' + selector);
+    el.click();
+  };
   const name = e => (e.id ? '#' + e.id : e.tagName.toLowerCase() + (typeof e.className === 'string' && e.className ? '.' + e.className.trim().split(/\s+/)[0] : ''));
   // 투명 틀 안에서 실제로 칠해지는 부분(배경, 테두리, 글자, 그림)의 합집합
   const paintRect = (root) => {
@@ -175,7 +186,7 @@ const PAGE = () => {
     }
     return o;
   };
-  W.__uo = { boxes, overlaps, offscreen, cover, inner, clipped, seen: new Map(), off: new Map(), cut: new Map(), t0: performance.now(), tag: 'boot' };
+  W.__uo = { boxes, overlaps, offscreen, cover, inner, clipped, shown, press, seen: new Map(), off: new Map(), cut: new Map(), t0: performance.now(), tag: 'boot' };
   W.__uo.scan = () => {
     const bs = boxes(), t = Math.round((performance.now() - W.__uo.t0) / 100) / 10;
     for (const o of overlaps(bs)) { const k = [o.a, o.b].sort().join(' x '); if (!W.__uo.seen.has(k)) W.__uo.seen.set(k, { ...o, t, tag: W.__uo.tag }); }
@@ -411,8 +422,10 @@ async function runPoss(pw, vp) {
       await p.locator('#ld-who .wh-c').first().click();
       if (await p.locator('#ld-who input').isVisible()) throw new Error('Name input still active after picking a citizen');
     }
-    const selected = vp === 'sport' ? await p.evaluate(() => window.__bootSpawn?.u) : null;
-    if (vp === 'sport' && !selected) throw new Error('no citizen selected');
+    // Landscape also has a real selection. A slow introduction is not
+    // permission to switch to the first adult in the population.
+    const selected = await p.evaluate(() => window.__bootSpawn?.u);
+    if (!selected) throw new Error('no citizen selected');
     await p.evaluate(() => document.getElementById('start').click());
     await p.evaluate(PAGE);
     const setTag = tg => p.evaluate(x => { window.__uo.tag = x; }, tg);
@@ -422,27 +435,37 @@ async function runPoss(pw, vp) {
       res.samples.push({ tag, n: bs.length, cov });
       if (shots) await p.screenshot({ path: path.join(shots, `${vp}_${tag}.png`) }).catch(() => {});
     };
-    // 소개 카드에서 '이 사람으로 살기', 카드가 안 뜨면 게임 API로 깃든다
+    // 소개 카드가 늦더라도 시작할 때 골랐던 시민을 그대로 확인한다.
     await setTag('poss-card');
-    const card = await p.waitForFunction(() => document.querySelector('#koop-me button.y'), null, { timeout: 90000, polling: 250 }).then(() => true, () => false);
-    if (card) { await p.waitForTimeout(1200); await sample('poss-card'); await p.evaluate(() => document.querySelector('#koop-me button.y')?.click()); }
-    else if (!selected) await p.evaluate(() => { void window.__game.ensureNpc?.().then(n => n.readyPromise.then(() => n.liveAs(n.citizens.find(c => c.plan && c.age >= 20), 1))); }); // 기다리지 않는다 (evaluate에는 시간 제한이 없어 멈출 수 있다)
-    res.how = card ? 'card' : selected ? 'selection' : 'api';
-    // 모바일에서 첫 3D 프레임이 늦어져도 DOM과 실제 빙의 결과를 확인한다.
-    // 고른 시민이 있으면 임의의 다른 시민으로 대체해 성공 처리하지 않는다.
-    const ok = await p.waitForFunction(id => {
+    const choose = '#koop-me.on button.y';
+    const card = await p.waitForFunction(sel => document.querySelector(sel), choose, { timeout: 90000, polling: 250 }).then(() => true, () => false);
+    // liveAs installs controls before the introduction. Even when the card arrives
+    // in the second window we must confirm it before sampling the walking HUD.
+    const ok = await p.waitForFunction(([id, sel]) => {
       const n = window.__game?.npc?.life?.n;
       const btn = document.getElementById('npc-life-btn');
-      return (id ? n?.uuid === id : !!n) && !!btn?.onclick && !!btn.textContent;
-    }, selected, { timeout: 30000, polling: 250 }).then(() => true, () => false);
+      return n?.uuid === id && !!btn?.onclick && !!btn.textContent && !!document.querySelector(sel);
+    }, [selected, choose], { timeout: 30000, polling: 250 }).then(() => true, () => false);
     if (!ok) {
-      const state = await p.evaluate(() => ({
-        frames: window.__game.worldFrames, card: !!document.querySelector('#koop-me'),
+      const state = await p.evaluate(id => ({
+        same: window.__game.npc?.life?.n?.uuid === id,
+        control: !!document.getElementById('npc-life-btn')?.onclick,
+        frames: window.__game.worldFrames, card: !!document.querySelector('#koop-me.on'),
+        loading: document.getElementById('loading')?.style.display,
         loaded: !!window.__game.npc, possessed: !!window.__game.npc?.life?.n,
-      }));
+      }), selected);
       throw new Error('possession did not start for selected citizen ' + JSON.stringify(state));
     }
-    await p.waitForTimeout(6000); await sample('poss');
+    await p.waitForTimeout(1200); await sample('poss-card');
+    const frame = await p.evaluate(([id, sel]) => {
+      if (window.__game.npc.life?.n?.uuid !== id) throw Error('citizen changed before confirmation');
+      window.__uo.press(sel);
+      return window.__game.worldFrames;
+    }, [selected, choose]);
+    res.how = (card ? 'card' : 'late card') + ' at frame ' + frame;
+    await p.waitForTimeout(6000);
+    await p.evaluate(() => { window.__uo.shown('#npc-life-btn'); window.__uo.shown('#hud'); });
+    await sample('poss');
     // The three-line discovery card often expires before the first sample.
     if (vp === 'sland') await p.evaluate(() => {
       const btn = document.getElementById('npc-life-btn');
@@ -451,12 +474,25 @@ async function runPoss(pw, vp) {
       chip.className = 'gov-chip on';
       chip.style.cssText = 'width:354px;height:70px;transition:none';
       document.body.append(chip);
-      const a = btn.getBoundingClientRect(), b = chip.getBoundingClientRect();
-      chip.remove();
-      if (a.right > b.left && a.left < b.right && a.bottom > b.top && a.top < b.bottom)
-        throw new Error('district discovery card covers auto life');
+      try {
+        const b = chip.getBoundingClientRect();
+        for (const other of [btn, ...document.querySelectorAll('#life-pill, #mb-stick, #god-vg, #god-wish, #ui-coach, #npc-prompt')]) {
+          if (!other.checkVisibility({ visibilityProperty: true, opacityProperty: true })) continue;
+          const a = other.getBoundingClientRect();
+          if (a.right > b.left && a.left < b.right && a.bottom > b.top && a.top < b.bottom)
+            throw new Error('district discovery card covers ' + other.id);
+        }
+      } finally { chip.remove(); }
     });
-    await setTag('poss-walk'); await p.keyboard.down('KeyW'); await p.waitForTimeout(3000); await p.keyboard.up('KeyW'); await sample('poss-walk');
+    await setTag('poss-walk'); await p.keyboard.down('KeyW');
+    try {
+      // Software rendering can take the entire key hold to draw a single frame.
+      const f = await p.evaluate(() => window.__game.worldFrames);
+      await Promise.all([p.waitForTimeout(3000), p.waitForFunction(start =>
+        window.__game.worldFrames > start && window.__game.keys.has('KeyW'), f, { polling: 250, timeout: 30000 })]);
+      log('walk frames', f, await p.evaluate(() => window.__game.worldFrames));
+    } finally { await p.keyboard.up('KeyW'); }
+    await sample('poss-walk');
     // 생각 말풍선을 붙잡아 둔다 (긴 글로)
     await setTag('poss-think');
     // 말풍선이 스스로 자리를 고르면(box.say, 8차) 그 길로 띄우고, 없으면(예전 판) 글과 투명도를 직접 붙잡는다
@@ -467,15 +503,33 @@ async function runPoss(pw, vp) {
     await p.waitForTimeout(700); await sample('poss-think+toast');
     await p.evaluate(() => { const t = document.getElementById('toast'); if (t) t.style.opacity = 0; }); await p.waitForTimeout(500);
     // 소원 알약 누르기 (펼침)
-    await setTag('poss-wish'); res.wish = await p.evaluate(() => { const e = document.getElementById('god-wish'); e?.click(); return !!e; });
+    await setTag('poss-wish');
+    res.wish = await p.evaluate(() => {
+      window.__uo.press('#god-wish.min .chip');
+      return document.querySelector('#god-wish .chip').getAttribute('aria-expanded') === 'true';
+    });
+    if (!res.wish) throw Error('wish panel did not expand');
     await p.waitForTimeout(1000); await sample('poss-wish');
-    await p.evaluate(() => document.querySelector('#god-wish .hd')?.click()); await p.waitForTimeout(600); // 접기 단추
+    await p.evaluate(() => window.__uo.press('#god-wish:not(.min) .hd')); await p.waitForTimeout(600); // 접기 단추
     // 장소 카드 누르기 (자세히)
-    await setTag('poss-hud'); await p.evaluate(() => document.getElementById('hud')?.click()); await p.waitForTimeout(800); await sample('poss-hud');
+    await setTag('poss-hud');
+    res.hudTxt = await p.evaluate(touch => {
+      const u = window.__uo;
+      if (touch) {
+        u.press('#hud');
+        // The floating thought yields to other cards. It must still be readable
+        // inside the place card, even if the next frame misses its auto-close.
+        if (!u.shown('#hud.xp #hud-th').textContent.trim()) throw Error('empty thought in place card');
+        u.scan();
+      }
+      return u.shown('#hud').innerText.replace(/\s+/g, ' ').slice(0, 300);
+    }, touch);
+    await p.waitForTimeout(800); await sample('poss-hud');
     await setTag('poss-hud+toast'); await p.evaluate(() => { const t = document.getElementById('toast'); if (t) { t.textContent = 'UI overlap check toast message with the place card open'; t.style.opacity = 1; } });
     await p.waitForTimeout(700); await sample('poss-hud+toast');
     await p.evaluate(() => { const t = document.getElementById('toast'); if (t) t.style.opacity = 0; });
-    res.hudTxt = await p.evaluate(() => document.getElementById('hud')?.innerText.replace(/\s+/g, ' ').slice(0, 300));
+    const same = await p.evaluate(id => window.__game.npc.life?.n?.uuid === id, selected);
+    if (!same) throw new Error('the selected citizen changed during the walk');
     await p.evaluate(() => clearInterval(window.__uoTh));
     const r = await p.evaluate(() => ({ ov: [...window.__uo.seen.values()], off: [...window.__uo.off.values()], cut: [...window.__uo.cut.values()] }));
     res.overlaps = r.ov; res.off = r.off; res.cut = r.cut;
@@ -508,10 +562,10 @@ async function checkPatrol(pw) {
         const { showWanted } = await import(module), u = window.__uo;
         const q = id => document.getElementById(id);
         document.body.className = touch ? 'mb-touch ' + (innerWidth > innerHeight ? 'mb-land' : 'mb-port') : '';
-        q('where').textContent = 'Jongno, Seoul';
         q('spd-w').querySelector('.dn').textContent = 'Jongno';
         let hud = q('wanted'), max = 0;
         for (const drive of [false, true]) for (const english of [false, true]) {
+          q('where').textContent = english && innerWidth === 390 && innerHeight === 664 ? 'Seongsu-dong, Seong-dong-gu' : 'Jongno, Seoul';
           q('speed').style.display = drive ? 'block' : 'none';
           for (const state of ['wanted', 'stopOrder', 'processing', 'settled']) {
             const label = state === 'wanted' ? '' : labels[state];

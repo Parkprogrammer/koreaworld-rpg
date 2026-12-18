@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as THREE from 'three';
+import { paintLight } from '../public/traffic-ext/headlamps.js';
 import { setTrafficMeta } from '../src/props/streetlights.js';
 import { loadTrafficPack } from '../src/fleet/models.js';
 import { createTrafficManager } from '../src/traffic/index.js';
@@ -40,6 +41,12 @@ try {
     camera.updateMatrixWorld();
     scene.onBeforeRender(null, scene, camera);
   };
+  const checkUpload = mesh => {
+    for (const attr of [mesh.instanceMatrix,mesh.geometry.attributes.aSig,mesh.instanceColor]) {
+      const words = mesh.count * attr.itemSize;
+      assert.deepEqual(attr.updateRanges,words===attr.array.length ? [] : [{start:0,count:words}]);
+    }
+  };
   const matrix = new THREE.Matrix4(), color = new THREE.Color(0x37aeca);
   const put = (i, d) => im.setMatrixAt(i, matrix.makeTranslation(x, 0, z - d));
   im.instanceMatrix.array.fill(0);
@@ -51,12 +58,19 @@ try {
   assert.deepEqual([hi.count, lo.count], [12, 0]);
   // Zero-hitch hides a newly attached mesh until its shader is ready. During
   // that interval, an approaching car must stay visible in the low-detail batch.
+  const paint = paintLight({value:1}), street = {glow:1, lamps:[{hx:x+3,hz:z-19,y:0}]};
   for (const ready of [true, false, false, true]) {
     hi.visible = ready;
     point(1);
     assert.deepEqual([hi.count, lo.count], ready ? [1, 0] : [0, 1]);
     const drawn = ready ? hi : lo;
     assert.ok(drawn.visible);
+    checkUpload(drawn);
+    const pool = drawn.geometry.attributes.aPool;
+    assert.ok(pool.array instanceof Int16Array && pool.itemSize === 4 && pool.count >= drawn.count);
+    paint(drawn,drawn.count,()=>{},street);
+    assert.deepEqual([...pool.array.subarray(0,3)], [3*512,Math.round(9.91*512),512]);
+    assert.ok(pool.array[3]>0);
     assert.equal(drawn.instanceMatrix.array[14], z - 20);
     assert.equal(drawn.sigA[0], 12 * 32 + 3.25);
     assert.deepEqual(drawn.instanceColor.array.slice(0, 3), im.instanceColor.array.slice(36, 39));
@@ -66,12 +80,14 @@ try {
     point(1);
     assert.deepEqual([hi.count, lo.count], distance < 140 ? [1, 0] : [0, 1], 'visible sedan at ' + distance);
     const visible = hi.count ? hi : lo;
+    checkUpload(visible);
     assert.equal(visible.instanceMatrix.array[14], z - distance);
     assert.equal(visible.sigA[0], 12 * 32 + 3.25);
     assert.deepEqual(visible.instanceColor.array.slice(0, 3), im.instanceColor.array.slice(36, 39));
   }
   point(-1);
   assert.deepEqual([hi.count, lo.count], [12, 0]);
+  checkUpload(hi);
   console.log('[PASS] camera turn, 140 m vehicle LOD, signal and color continuity, high-detail triangles per sedan', hi.geometry.index.count / 3);
 } finally {
   traffic.dispose();

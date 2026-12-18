@@ -15,6 +15,7 @@
  * Usage: node scripts/build-cheonggyecheon.mjs [--check]
  */
 import fs from 'node:fs';
+import { underMojeon } from './lib/mojeongyo.mjs';
 import path from 'node:path';
 import { decodeChunk, decodeTerrainTile, RFLAG_BRIDGE } from '../src/chunk-format.js';
 
@@ -119,9 +120,9 @@ const out = {
   s: S.map(([x, z], i) => { const [nx, nz] = nrm(i); return [r1(x), r1(z), r1(L2[i]), r1(R2[i]), r1(yTop[i]), r1(hAt(x + nx * (L2[i] + 15), z + nz * (L2[i] + 15))), r1(hAt(x - nx * (R2[i] + 15), z - nz * (R2[i] + 15)))]; }),
   cross: merged.map(([a, b]) => [r1(a), r1(b)]),
 };
-const txt = JSON.stringify(out);
+const level = underMojeon(out), txt = JSON.stringify(level);
 const lenKm = (N - 1) * STEP / 1000, narrowed = out.s.filter(r => r[2] + r[3] < targetW(r[0]) - 1).length;
-console.log(`[cheonggyecheon] ${N} samples (${lenKm.toFixed(2)} km), ${merged.length} crossings, ${narrowed} samples narrowed by roads, ${txt.length} B`);
+console.log(`[cheonggyecheon] ${N} samples (${lenKm.toFixed(2)} km), ${level.cross.length} street masks, ${narrowed} samples narrowed by roads, ${txt.length} B`);
 if (CHECK) {
   const cur = fs.existsSync(OUT) ? fs.readFileSync(OUT, 'utf8') : '';
   if (cur !== txt) { console.error('[cheonggyecheon] --check: stale, run node scripts/build-cheonggyecheon.mjs'); process.exit(1); }

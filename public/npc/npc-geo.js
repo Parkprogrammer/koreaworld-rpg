@@ -101,7 +101,7 @@ export function create(THREE) {
   // 겉모습 분류(플레이어 아바타와 같은 외형 규칙 public/avatar/look.js를 인스턴스마다 칠하려고): 1 피부, 2 머리카락, 3 윗옷, 4 아래옷,
   // 6 볼터치(피부색에서 만든다), 7 안경테, 0 그대로(신발, 가방, 셔츠 깃, 넥타이 등). 아키타입 GLB는 정점 색이 재질마다 한 가지라
   // 본과 색으로 나눈다: 피부는 살구색 비율, 머리카락은 머리 본(5)에서 가장 많은 피부 아닌 색, 윗옷은 몸통과 팔 본, 아래옷은 다리 본에서 가장 많은 색.
-  // 정장처럼 위아래 색이 같으면 모두 윗옷으로 칠해 늘 한 벌로 맞는다
+  // 정장도 재킷과 바지의 원본 색을 분리한다. 구형 파일에서 두 색이 같으면 한 벌로 보인다.
   const classify = (col, uv, n) => {
     const out = new Float32Array(n), key = i => (Math.round(col[i * 3] * 255) << 16) | (Math.round(col[i * 3 + 1] * 255) << 8) | Math.round(col[i * 3 + 2] * 255);
     const bone = i => Math.min(19, Math.round(uv[i * 2]) >> 8);

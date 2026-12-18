@@ -1,0 +1,2140 @@
+"""Unified RTX 5080 workstation GPU simulation server backbone (single-port HTTP + RFC 6455 WebSocket).
+
+Builds directly on the existing NationSim engine (engine.py, tiles.py, server.py, fanout.py, minds_bridge.py)
+and connects optionally to research/seoulsim/society/mind-service.mjs for L1/L3 citizen minds and chat.
+
+Key properties:
+- Pure Python 3.12 stdlib asyncio HTTP + RFC 6455 WebSocket server on a single TCP port (zero crash when the
+  optional `websockets` package is absent; reports availability in /healthz and /api/stats).
+- Hardware profiles tailored for a single 16 GB VRAM RTX 5080 (Blackwell sm_120, CUDA 12.8+, PyTorch 2.7+):
+  rtx5080-balanced (default, 2M agents, 5 GB VRAM cap, leaves ~10+ GB for a local LLM),
+  rtx5080-mega (10M agents, 11 GB VRAM cap), and rtx5080-dev (200k agents, fast boot, auto CUDA/NumPy).
+- Adaptive active/idle simulation loop: fast ticks when >= 1 client is connected, quiet background ticks when
+  idle, with instant asyncio.Event wakeup on first client connect.
+- Periodic atomic JSON checkpointing (--state-dir, temp file + os.replace) plus clean flush on SIGTERM/SIGINT.
+- Single-port HTTP API (/healthz, /api/stats, /api/world, POST /api/chat) + backward-compatible WebSocket
+  (/ and /ws: NSIM binary tiles, sub, agent, hot, stats, world, chat) with CORS and optional --token auth.
+
+All simulation outputs are model estimates based on synthetic or calibrated population schedules, not real-time
+census counts or predictions.
+"""
+from __future__ import annotations
+
+import argparse
+import asyncio
+import base64
+import concurrent.futures
+import hashlib
+import hmac
+import importlib.util
+import json
+import math
+import os
+import signal
+import struct
+import subprocess
+import sys
+import threading
+import time
+import traceback
+import urllib.parse
+import urllib.request
+from pathlib import Path
+
+import numpy as np
+
+if __package__ in (None, ""):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from nationsim import population, regions, talk, tiles  # noqa: E402
+from nationsim.backend import Backend  # noqa: E402
+from nationsim.clock import WorldClock  # noqa: E402
+from nationsim.engine import Engine  # noqa: E402
+from nationsim.fanout import MAX_SUB, Client, Fanout, parse_sub, raise_nofile  # noqa: E402
+from nationsim.plans import ACT_NAMES  # noqa: E402
+from nationsim.server import TileHub  # noqa: E402
+
+RTX5080_TOTAL_VRAM_GB = 16.0
+WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
+CU128_INSTALL_CMD = "pip install --upgrade torch --index-url https://download.pytorch.org/whl/cu128"
+WORLD_DISCLAIMER = (
+    "Model estimate based on synthetic or calibrated population schedules, "
+    "not a real-time census or prediction."
+)
+
+PROFILES: dict[str, dict] = {
+    "rtx5080-balanced": {
+        "agents": 2_000_000,
+        "backend": "torch",
+        "device": "cuda",
+        "calib": "kosis",
+        "detail": "metro",
+        "paths": True,
+        "path_codec": "delta",
+        "path_workers": 4,
+        "travel": "table",
+        "tick": 0.25,
+        "rate": 1.0,
+        "idle_tick": 2.0,
+        "vram_limit_gb": 5.0,
+        "est_vram_gb": 1.4,
+        "description": "RTX 5080 16 GB balanced (2M citizens, ~10+ GB free for local 4B-8B LLM)",
+    },
+    "rtx5080-mega": {
+        "agents": 10_000_000,
+        "backend": "torch",
+        "device": "cuda",
+        "calib": "kosis",
+        "detail": "metro",
+        "paths": False,
+        "path_codec": "delta",
+        "path_workers": 0,
+        "travel": "table",
+        "tick": 0.5,
+        "rate": 0.5,
+        "idle_tick": 5.0,
+        "vram_limit_gb": 11.0,
+        "est_vram_gb": 5.0,
+        "description": "RTX 5080 16 GB mega (10M nationwide citizens on a single GPU)",
+    },
+    "rtx5080-dev": {
+        "agents": 200_000,
+        "backend": "auto",
+        "device": None,
+        "calib": "none",
+        "detail": "none",
+        "paths": False,
+        "path_codec": "raw",
+        "path_workers": 0,
+        "travel": "line",
+        "tick": 0.25,
+        "rate": 2.0,
+        "idle_tick": 2.0,
+        "vram_limit_gb": 2.0,
+        "est_vram_gb": 0.6,
+        "description": "Fast development and test profile (200k agents, auto CUDA or NumPy CPU)",
+    },
+}
+
+
+def has_websockets_pkg() -> bool:
+    """True when the optional third-party `websockets` package is importable."""
+    try:
+        return importlib.util.find_spec("websockets") is not None
+    except Exception:
+        return False
+
+
+# ------------------------------------------------------------------------------ GPU preflight & telemetry
+def _query_nvidia_smi() -> dict | None:
+    try:
+        r = subprocess.run(
+            [
+                "nvidia-smi",
+                "--query-gpu=name,memory.total,memory.free,memory.used,compute_cap",
+                "--format=csv,noheader,nounits",
+            ],
+            capture_output=True,
+            text=True,
+            timeout=3.0,
+            check=False,
+        )
+        if r.returncode != 0 or not r.stdout.strip():
+            return None
+        line = r.stdout.strip().splitlines()[0]
+        parts = [p.strip() for p in line.split(",")]
+        if len(parts) < 5:
+            return None
+        cap_parts = parts[4].split(".")
+        cap_str = f"sm_{cap_parts[0]}{cap_parts[1]}" if len(cap_parts) == 2 else parts[4]
+        return {
+            "source": "nvidia-smi",
+            "name": parts[0],
+            "vram_total_mb": round(float(parts[1]), 1),
+            "vram_free_mb": round(float(parts[2]), 1),
+            "vram_used_mb": round(float(parts[3]), 1),
+            "compute_cap": cap_str,
+        }
+    except Exception:
+        return None
+
+
+def preflight_gpu(
+    backend: str = "auto",
+    device: str | None = None,
+    vram_limit_gb: float = 0.0,
+    allow_cpu_fallback: bool = False,
+    torch_mod=None,
+    nvidia_smi_fn=None,
+) -> dict:
+    """Inspect PyTorch CUDA / nvidia-smi, enforce optional VRAM fraction, verify sm_120 kernel execution,
+    and decide the effective (backend, device) pair with actionable guidance on mismatch."""
+    smi_fn = _query_nvidia_smi if nvidia_smi_fn is None else nvidia_smi_fn
+    if torch_mod is None:
+        try:
+            import torch as _torch
+            torch_mod = _torch
+        except Exception:
+            torch_mod = None
+
+    info: dict = {
+        "ok": True,
+        "requested_backend": backend,
+        "requested_device": device,
+        "backend": backend,
+        "device": device,
+        "fallback": False,
+        "torch_version": getattr(torch_mod, "__version__", None) if torch_mod is not None else None,
+        "cuda_version": getattr(getattr(torch_mod, "version", None), "cuda", None) if torch_mod is not None else None,
+        "cuda_available": False,
+        "gpu": None,
+        "vram_limit_gb": float(vram_limit_gb or 0.0),
+        "vram_fraction": None,
+        "warnings": [],
+        "guidance": None,
+        "error": None,
+    }
+
+    wants_cuda = (backend == "auto" and device != "cpu") or (backend == "torch" and (device is None or str(device).startswith("cuda")))
+    smi_info = None
+
+    if backend == "numpy":
+        info["backend"] = "numpy"
+        info["device"] = None
+        return info
+
+    cuda_avail = bool(torch_mod is not None and hasattr(torch_mod, "cuda") and torch_mod.cuda.is_available())
+    info["cuda_available"] = cuda_avail
+
+    if cuda_avail:
+        dev_idx = 0
+        if isinstance(device, str) and ":" in device:
+            try:
+                dev_idx = int(device.split(":", 1)[1])
+            except ValueError:
+                dev_idx = 0
+        try:
+            name = str(torch_mod.cuda.get_device_name(dev_idx))
+            cap = torch_mod.cuda.get_device_capability(dev_idx)
+            cap_str = f"sm_{cap[0]}{cap[1]}"
+            props = torch_mod.cuda.get_device_properties(dev_idx)
+            total_b = int(getattr(props, "total_memory", 0))
+            free_b, mem_total_b = (0, total_b)
+            if hasattr(torch_mod.cuda, "mem_get_info"):
+                try:
+                    free_b, mem_total_b = torch_mod.cuda.mem_get_info(dev_idx)
+                except Exception:
+                    free_b, mem_total_b = 0, total_b
+            total_b = max(total_b, int(mem_total_b))
+            gpu = {
+                "source": "torch.cuda",
+                "index": dev_idx,
+                "name": name,
+                "compute_cap": cap_str,
+                "vram_total_mb": round(total_b / (1024 * 1024), 1),
+                "vram_free_mb": round(free_b / (1024 * 1024), 1),
+                "vram_allocated_mb": round(float(torch_mod.cuda.memory_allocated(dev_idx)) / (1024 * 1024), 1)
+                if hasattr(torch_mod.cuda, "memory_allocated") else 0.0,
+                "vram_reserved_mb": round(float(torch_mod.cuda.memory_reserved(dev_idx)) / (1024 * 1024), 1)
+                if hasattr(torch_mod.cuda, "memory_reserved") else 0.0,
+                "vram_limit_gb": float(vram_limit_gb or 0.0),
+            }
+            info["gpu"] = gpu
+
+            if wants_cuda:
+                if vram_limit_gb and vram_limit_gb > 0 and total_b > 0 and hasattr(torch_mod.cuda, "set_per_process_memory_fraction"):
+                    frac = min(0.95, max(0.05, (float(vram_limit_gb) * (1024 ** 3)) / float(total_b)))
+                    torch_mod.cuda.set_per_process_memory_fraction(frac, dev_idx)
+                    info["vram_fraction"] = round(frac, 4)
+
+                arch_list = []
+                if hasattr(torch_mod.cuda, "get_arch_list"):
+                    try:
+                        arch_list = list(torch_mod.cuda.get_arch_list() or [])
+                    except Exception:
+                        arch_list = []
+                # Blackwell sm_120 check + live kernel probe
+                dev_str = device or f"cuda:{dev_idx}" if dev_idx else "cuda"
+                probe_err = None
+                if cap[0] >= 12 and arch_list and not any(a.startswith(f"sm_{cap[0]}") or a.startswith("compute_12") for a in arch_list):
+                    probe_err = f"PyTorch build {info['torch_version']} lacks {cap_str} kernels (arch_list={arch_list})"
+                else:
+                    try:
+                        t = torch_mod.arange(1024, device=dev_str)
+                        s = int((t + 1).sum().item())
+                        if s != 1024 * 1025 // 2:
+                            probe_err = f"CUDA kernel sanity sum mismatch: {s}"
+                    except Exception as ex:
+                        probe_err = f"{type(ex).__name__}: {ex}"
+
+                if probe_err is not None:
+                    guidance = (
+                        f"CUDA kernel verification failed on {name} ({cap_str}): {probe_err}. "
+                        f"For RTX 5080 Blackwell ({cap_str}), install PyTorch 2.7+ with CUDA 12.8: {CU128_INSTALL_CMD}"
+                    )
+                    info["guidance"] = guidance
+                    if allow_cpu_fallback or backend == "auto":
+                        info["warnings"].append(guidance)
+                        info["backend"] = "numpy"
+                        info["device"] = None
+                        info["fallback"] = True
+                        return info
+                    info["ok"] = False
+                    info["error"] = probe_err
+                    return info
+
+                info["backend"] = "torch"
+                info["device"] = device or "cuda"
+                return info
+        except Exception as ex:
+            err = f"CUDA preflight error: {type(ex).__name__}: {ex}"
+            guidance = f"{err}. For RTX 5080 Blackwell (sm_120), install PyTorch 2.7+ with CUDA 12.8: {CU128_INSTALL_CMD}"
+            info["guidance"] = guidance
+            if allow_cpu_fallback or backend == "auto":
+                info["warnings"].append(guidance)
+                info["backend"] = "numpy"
+                info["device"] = None
+                info["fallback"] = True
+                return info
+            info["ok"] = False
+            info["error"] = err
+            return info
+
+    # CUDA not available via PyTorch
+    smi_info = smi_fn()
+    if smi_info is not None:
+        info["gpu"] = smi_info
+
+    if backend == "torch" and device == "cpu":
+        if torch_mod is not None:
+            info["backend"] = "torch"
+            info["device"] = "cpu"
+            return info
+        msg = "PyTorch CPU backend requested but torch is not installed."
+        if allow_cpu_fallback:
+            info["warnings"].append(msg + " Falling back to NumPy CPU.")
+            info["backend"] = "numpy"
+            info["device"] = None
+            info["fallback"] = True
+            return info
+        info["ok"] = False
+        info["error"] = msg
+        info["guidance"] = f"Install PyTorch 2.7+ with CUDA 12.8: {CU128_INSTALL_CMD}"
+        return info
+
+    if wants_cuda:
+        reason = (
+            "PyTorch is not installed."
+            if torch_mod is None
+            else "PyTorch CUDA is unavailable (torch.cuda.is_available() is False)."
+        )
+        if smi_info is not None:
+            reason += f" Detected GPU via nvidia-smi: {smi_info['name']} ({smi_info['compute_cap']})."
+        guidance = f"{reason} For RTX 5080 (sm_120), install PyTorch 2.7+ with CUDA 12.8: {CU128_INSTALL_CMD}"
+        info["guidance"] = guidance
+        if allow_cpu_fallback or backend == "auto":
+            info["warnings"].append(guidance + " Falling back to NumPy CPU.")
+            info["backend"] = "numpy"
+            info["device"] = None
+            info["fallback"] = True
+            return info
+        info["ok"] = False
+        info["error"] = reason
+        return info
+
+    info["backend"] = "numpy"
+    info["device"] = None
+    return info
+
+
+def live_gpu_telemetry(base_gpu: dict | None, vram_limit_gb: float = 0.0) -> dict | None:
+    """Refresh live torch.cuda memory counters when running on CUDA."""
+    if base_gpu is None:
+        return None
+    out = dict(base_gpu)
+    out["vram_limit_gb"] = float(vram_limit_gb or 0.0)
+    try:
+        import torch
+        if torch.cuda.is_available():
+            idx = int(out.get("index", 0))
+            out["vram_allocated_mb"] = round(float(torch.cuda.memory_allocated(idx)) / (1024 * 1024), 1)
+            out["vram_reserved_mb"] = round(float(torch.cuda.memory_reserved(idx)) / (1024 * 1024), 1)
+            if hasattr(torch.cuda, "max_memory_allocated"):
+                out["vram_peak_allocated_mb"] = round(float(torch.cuda.max_memory_allocated(idx)) / (1024 * 1024), 1)
+            if hasattr(torch.cuda, "mem_get_info"):
+                free_b, total_b = torch.cuda.mem_get_info(idx)
+                out["vram_free_mb"] = round(float(free_b) / (1024 * 1024), 1)
+                out["vram_total_mb"] = round(float(total_b) / (1024 * 1024), 1)
+    except Exception:
+        pass
+    return out
+
+
+# ------------------------------------------------------------------------------ Pure stdlib RFC 6455 WS
+def _unmask(data: bytes, mask: bytes) -> bytes:
+    if not data:
+        return b""
+    if len(data) >= 64:
+        a = np.frombuffer(data, dtype=np.uint8)
+        m = np.frombuffer(mask, dtype=np.uint8)
+        return np.bitwise_xor(a, m[np.arange(len(a)) & 3]).tobytes()
+    return bytes(b ^ mask[i & 3] for i, b in enumerate(data))
+
+
+def _encode_ws_frame(opcode: int, payload: bytes, fin: bool = True) -> bytes:
+    b0 = (0x80 if fin else 0x00) | (opcode & 0x0F)
+    n = len(payload)
+    if n < 126:
+        hdr = bytes((b0, n))
+    elif n < 65536:
+        hdr = struct.pack("!BBH", b0, 126, n)
+    else:
+        hdr = struct.pack("!BBQ", b0, 127, n)
+    return hdr + payload
+
+
+def ws_accept_key(client_key: str) -> str:
+    key = client_key.strip()
+    if not key or any(ord(ch) < 0x21 or ord(ch) > 0x7E for ch in key):
+        raise ValueError("invalid Sec-WebSocket-Key")
+    digest = hashlib.sha1((key + WS_GUID).encode("ascii")).digest()
+    return base64.b64encode(digest).decode("ascii")
+
+
+class StdlibWS:
+    """RFC 6455 WebSocket adapter over asyncio StreamReader/StreamWriter.
+
+    Intentionally omits `.transport` so Fanout._writable() returns False and routes all outgoing frames
+    through `await ws.send(...)` without ever importing `websockets`.
+    """
+
+    def __init__(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter, max_size: int = 65536):
+        self._reader = reader
+        self._writer = writer
+        self._max_size = int(max_size)
+        self._send_lock = asyncio.Lock()
+        self.closed = False
+        peer = writer.get_extra_info("peername")
+        self.remote_address = tuple(peer[:2]) if isinstance(peer, (tuple, list)) and len(peer) >= 2 else ("", 0)
+
+    async def _write_frame(self, opcode: int, payload: bytes):
+        if self.closed:
+            raise ConnectionResetError("websocket closed")
+        frame = _encode_ws_frame(opcode, payload, fin=True)
+        async with self._send_lock:
+            if self.closed:
+                raise ConnectionResetError("websocket closed")
+            self._writer.write(frame)
+            await self._writer.drain()
+
+    async def send(self, data: str | bytes):
+        if isinstance(data, str):
+            await self._write_frame(0x1, data.encode("utf-8"))
+        elif isinstance(data, (bytes, bytearray, memoryview)):
+            await self._write_frame(0x2, bytes(data))
+        else:
+            raise TypeError(f"unsupported ws payload type: {type(data).__name__}")
+
+    async def close(self, code: int = 1000, reason: str = "", timeout: float = 0.5):
+        if self.closed:
+            return
+        self.closed = True
+        payload = struct.pack("!H", int(code)) + reason.encode("utf-8")[:123]
+
+        async def _flush_close():
+            async with self._send_lock:
+                self._writer.write(_encode_ws_frame(0x8, payload, fin=True))
+                await self._writer.drain()
+
+        try:
+            await asyncio.wait_for(_flush_close(), timeout=min(1.0, max(0.05, float(timeout))))
+        except Exception:
+            pass
+        finally:
+            try:
+                self._writer.close()
+            except Exception:
+                pass
+
+    async def _read_frame(self) -> tuple[bool, int, bytes] | None:
+        try:
+            hdr = await self._reader.readexactly(2)
+        except (asyncio.IncompleteReadError, ConnectionError, OSError):
+            return None
+        b0, b1 = hdr[0], hdr[1]
+        if b0 & 0x70:
+            await self.close(1002, "rsv bits set")
+            return None
+        fin = bool(b0 & 0x80)
+        opcode = b0 & 0x0F
+        masked = bool(b1 & 0x80)
+        if not masked:
+            await self.close(1002, "unmasked client frame")
+            return None
+        length = b1 & 0x7F
+        try:
+            if length == 126:
+                length = struct.unpack("!H", await self._reader.readexactly(2))[0]
+            elif length == 127:
+                length = struct.unpack("!Q", await self._reader.readexactly(8))[0]
+                if length >= (1 << 63):
+                    await self.close(1002, "invalid length")
+                    return None
+        except (asyncio.IncompleteReadError, ConnectionError, OSError):
+            return None
+        if (opcode & 0x08) and (not fin or length > 125):
+            await self.close(1002, "invalid control frame")
+            return None
+        if length > self._max_size:
+            await self.close(1009, "message too big")
+            return None
+        try:
+            mask = await self._reader.readexactly(4)
+        except (asyncio.IncompleteReadError, ConnectionError, OSError):
+            return None
+        try:
+            payload = await self._reader.readexactly(length) if length else b""
+        except (asyncio.IncompleteReadError, ConnectionError, OSError):
+            return None
+        payload = _unmask(payload, mask)
+        return fin, opcode, payload
+
+    async def __aiter__(self):
+        frag_op: int | None = None
+        frag_chunks: list[bytes] = []
+        frag_size = 0
+        while not self.closed:
+            frame = await self._read_frame()
+            if frame is None:
+                break
+            fin, opcode, payload = frame
+            # Control frames (may appear between fragmented data frames)
+            if opcode == 0x8:
+                await self.close(1000, "")
+                break
+            if opcode == 0x9:
+                try:
+                    await self._write_frame(0xA, payload[:125])
+                except Exception:
+                    break
+                continue
+            if opcode == 0xA:
+                continue
+            # Data frames
+            if opcode in (0x1, 0x2):
+                if frag_op is not None:
+                    await self.close(1002, "unexpected data frame during fragmentation")
+                    break
+                if fin:
+                    if opcode == 0x1:
+                        try:
+                            yield payload.decode("utf-8")
+                        except UnicodeDecodeError:
+                            await self.close(1007, "invalid utf-8")
+                            break
+                    else:
+                        yield payload
+                else:
+                    frag_op = opcode
+                    frag_chunks = [payload]
+                    frag_size = len(payload)
+            elif opcode == 0x0:
+                if frag_op is None:
+                    await self.close(1002, "unexpected continuation frame")
+                    break
+                frag_size += len(payload)
+                if frag_size > self._max_size:
+                    await self.close(1009, "message too big")
+                    break
+                frag_chunks.append(payload)
+                if fin:
+                    full = b"".join(frag_chunks)
+                    op = frag_op
+                    frag_op = None
+                    frag_chunks = []
+                    frag_size = 0
+                    if op == 0x1:
+                        try:
+                            yield full.decode("utf-8")
+                        except UnicodeDecodeError:
+                            await self.close(1007, "invalid utf-8")
+                            break
+                    else:
+                        yield full
+            else:
+                await self.close(1002, "unsupported opcode")
+                break
+
+
+# ------------------------------------------------------------------------------ Mind Service HTTP helper
+class MindHttpProxy:
+    """Thin stdlib HTTP proxy for mind-service.mjs (GET /stats, POST /chat). Never raises."""
+
+    def __init__(self, url: str, timeout: float = 8.0, stats_timeout: float = 2.0):
+        self.url = url.rstrip("/")
+        self.timeout = float(timeout)
+        self.stats_timeout = float(stats_timeout)
+        self.errors = 0
+        self.connected = False
+        self.brain = ""
+        self.last_stats: dict | None = None
+
+    def probe_stats(self) -> dict | None:
+        if not self.url:
+            self.connected = False
+            return None
+        try:
+            req = urllib.request.Request(self.url + "/stats", method="GET")
+            with urllib.request.urlopen(req, timeout=self.stats_timeout) as r:
+                data = json.loads(r.read().decode("utf-8") or "{}")
+            self.connected = True
+            self.brain = str(data.get("brain") or "")
+            self.last_stats = data
+            return data
+        except Exception:
+            self.connected = False
+            self.errors += 1
+            return None
+
+    def chat(self, mid: str, t_hours: float, text: str, profile: dict | None = None) -> dict | None:
+        if not self.url:
+            return None
+        body = {"id": mid, "t": float(t_hours), "text": str(text)[:300]}
+        if profile:
+            body["profile"] = profile
+        try:
+            req = urllib.request.Request(
+                self.url + "/chat",
+                data=json.dumps(body).encode("utf-8"),
+                headers={"content-type": "application/json"},
+                method="POST",
+            )
+            with urllib.request.urlopen(req, timeout=self.timeout) as r:
+                data = json.loads(r.read().decode("utf-8") or "{}")
+            self.connected = True
+            return data
+        except Exception:
+            self.connected = False
+            self.errors += 1
+            return None
+
+
+# ------------------------------------------------------------------------------ Extended Fanout
+class BackboneFanout(Fanout):
+    """Fanout subclass adding async {"chat": ...} routing, order-independent JSON command dispatch,
+    and client count change notification for active/idle wakeup."""
+
+    def __init__(self, *args, on_chat=None, on_oracle=None, on_client_change=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.on_chat = on_chat
+        self.on_oracle = on_oracle
+        self.on_client_change = on_client_change
+
+    def _consume_ask_budget(self, c: Client, relay: bool) -> str | None:
+        rate, burst, cap = (
+            (self.relay_ask_per_s, self.relay_ask_per_s, self.relay_ask_inflight)
+            if relay
+            else (self.ask_per_s, self.ask_burst, self.ask_inflight)
+        )
+        now = time.monotonic()
+        c.atokens = min(burst, (burst if c.atokens is None else c.atokens) + (now - c.t_atokens) * rate)
+        c.t_atokens = now
+        if c.atokens < 1.0:
+            return "rate"
+        if c.asking >= cap:
+            return "busy"
+        c.atokens -= 1.0
+        c.asking += 1
+        return None
+
+    def _start_chat(self, c: Client, data: dict):
+        self.stats["ask_msgs"] += 1
+        rid = data.get("rid")
+        if self.on_chat is None:
+            self.stats["ask_rejected"] += 1
+            asyncio.ensure_future(
+                self._reply(c, {"chat": {"ok": False, "available": False, "error": "unsupported", "estimated": True}, "rid": rid})
+            )
+            return
+        relay = "relay" in data and self.relay_max_sub > 0 and c.peer in self.relay_hosts
+        err = self._consume_ask_budget(c, relay)
+        if err:
+            self.stats["ask_rejected"] += 1
+            asyncio.ensure_future(
+                self._reply(c, {"chat": {"ok": False, "available": False, "error": err, "estimated": True}, "rid": rid})
+            )
+            return
+        asyncio.ensure_future(self._answer_chat(c, data, rid))
+
+    async def _answer_chat(self, c: Client, req: dict, rid):
+        try:
+            payload = req.get("chat")
+            if not isinstance(payload, dict):
+                res = {"ok": False, "available": False, "error": "bad_request", "estimated": True}
+            else:
+                res = await self.on_chat(payload)
+        except Exception as e:
+            res = {"ok": False, "available": False, "error": type(e).__name__, "estimated": True}
+        finally:
+            c.asking -= 1
+        self.stats["ask_answered"] += 1
+        out = {"chat": res}
+        if rid is not None:
+            out["rid"] = rid
+        await self._reply(c, out)
+
+    def _start_oracle(self, c: Client, data: dict):
+        self.stats["ask_msgs"] += 1
+        rid = data.get("rid")
+        if self.on_oracle is None:
+            self.stats["ask_rejected"] += 1
+            asyncio.ensure_future(
+                self._reply(c, {"oracle": {"ok": False, "available": False, "error": "unsupported", "estimated": True}, "rid": rid})
+            )
+            return
+        relay = "relay" in data and self.relay_max_sub > 0 and c.peer in self.relay_hosts
+        err = self._consume_ask_budget(c, relay)
+        if err:
+            self.stats["ask_rejected"] += 1
+            asyncio.ensure_future(
+                self._reply(c, {"oracle": {"ok": False, "available": False, "error": err, "estimated": True}, "rid": rid})
+            )
+            return
+        asyncio.ensure_future(self._answer_oracle(c, data, rid))
+
+    async def _answer_oracle(self, c: Client, req: dict, rid):
+        try:
+            payload = req.get("oracle")
+            if not isinstance(payload, dict):
+                res = {"ok": False, "available": False, "error": "bad_request", "estimated": True}
+            else:
+                res = await self.on_oracle(payload)
+        except Exception as e:
+            res = {"ok": False, "available": False, "error": type(e).__name__, "estimated": True}
+        finally:
+            c.asking -= 1
+        self.stats["ask_answered"] += 1
+        out = {"oracle": res}
+        if rid is not None:
+            out["rid"] = rid
+        await self._reply(c, out)
+
+    async def handler(self, ws):
+        if len(self.clients) >= self.max_clients:
+            self.stats["rejected_full"] += 1
+            await ws.close(1013, "server full")
+            return
+        c = Client(ws, self._peer(ws))
+        c.tokens = self.sub_burst
+        self.clients[ws] = c
+        self.stats["connections"] += 1
+        if self.on_client_change is not None:
+            self.on_client_change(len(self.clients))
+        c.writer = asyncio.ensure_future(self._writer(c))
+        try:
+            async for msg in ws:
+                if not isinstance(msg, str):
+                    continue
+                try:
+                    data = json.loads(msg)
+                except Exception:
+                    continue
+                if not isinstance(data, dict):
+                    continue
+                if "stats" in data:
+                    await self._reply(c, {"stats": self.snapshot()})
+                    continue
+                if "agent" in data:
+                    self._ask(c, msg)
+                    continue
+                if "chat" in data:
+                    self._start_chat(c, data)
+                    continue
+                if "oracle" in data:
+                    self._start_oracle(c, data)
+                    continue
+                if "sub" in data:
+                    self.stats["sub_msgs"] += 1
+                    if not self._allow_sub(c):
+                        self.stats["sub_rejected"] += 1
+                        continue
+                    limit = self.max_sub
+                    if "relay" in data and self.relay_max_sub > 0 and c.peer in self.relay_hosts:
+                        c.relay = True
+                        limit = self.relay_max_sub
+                    keys = parse_sub(msg, limit)
+                    if keys is not None:
+                        self.subscribe(c, keys)
+                    continue
+                if self.on_command is not None:
+                    try:
+                        reply = self.on_command(data)
+                    except Exception:
+                        reply = None
+                    if reply is not None:
+                        await self._reply(c, reply)
+        except Exception:
+            pass
+        finally:
+            self._remove(c)
+            if self.on_client_change is not None:
+                self.on_client_change(len(self.clients))
+            if c.writer is not None:
+                c.writer.cancel()
+
+
+# ------------------------------------------------------------------------------ Unified Backbone Server
+CORS_HEADERS = (
+    "Access-Control-Allow-Origin: *\r\n"
+    "Access-Control-Allow-Methods: GET, POST, OPTIONS\r\n"
+    "Access-Control-Allow-Headers: Content-Type, Authorization\r\n"
+)
+
+HTTP_STATUS = {
+    200: "OK",
+    204: "No Content",
+    400: "Bad Request",
+    401: "Unauthorized",
+    404: "Not Found",
+    413: "Payload Too Large",
+    500: "Internal Server Error",
+    501: "Not Implemented",
+    503: "Service Unavailable",
+}
+
+
+class BackboneServer:
+    """Single-port HTTP + RFC 6455 WebSocket workstation simulation server."""
+
+    def __init__(
+        self,
+        hub: TileHub,
+        *,
+        profile: str = "rtx5080-balanced",
+        tick_real_s: float = 0.25,
+        idle_tick_s: float = 2.0,
+        heartbeat_s: float = 5.0,
+        max_sub: int = MAX_SUB,
+        relay_max_sub: int = 4096,
+        relay_hosts=("127.0.0.1", "::1"),
+        send_timeout: float = 10.0,
+        max_clients: int = 10000,
+        token: str = "",
+        preflight: dict | None = None,
+        vram_limit_gb: float = 0.0,
+        minds_url: str = "",
+        bridge=None,
+        state_dir: str = "",
+        checkpoint_every: float = 60.0,
+        seed: int = 2026,
+        oracle_provider: str = "auto",
+        oracle_url: str = "",
+        oracle_model: str = "",
+        repo_context_path: str = "",
+        log=print,
+    ):
+        self.hub = hub
+        self.profile = profile
+        self.tick_real_s = float(tick_real_s)
+        self.idle_tick_s = float(idle_tick_s)
+        self.heartbeat_s = float(heartbeat_s)
+        self.token = str(token or "")
+        self.preflight = preflight or {}
+        self.vram_limit_gb = float(vram_limit_gb or 0.0)
+        self.minds_url = str(minds_url or "").rstrip("/")
+        self.minds_proxy = MindHttpProxy(self.minds_url) if self.minds_url else None
+        self.bridge = bridge
+        self.state_dir = str(state_dir or "")
+        self.checkpoint_every = max(1.0, float(checkpoint_every))
+        self.seed = int(seed)
+        self.oracle_provider = str(oracle_provider or "auto").strip().lower()
+        self.oracle_url = str(oracle_url or "").strip().rstrip("/")
+        self.oracle_model = str(oracle_model or "").strip()
+        default_repo_ctx = Path(__file__).resolve().parents[2] / "public" / "data" / "repo-context.json"
+        self.repo_context_path = Path(repo_context_path) if repo_context_path else default_repo_ctx
+        self._repo_context: dict | None = self._load_repo_context()
+        self.log = log
+
+        self.websockets_pkg = has_websockets_pkg()
+        self.pool = concurrent.futures.ThreadPoolExecutor(1, thread_name_prefix="nsim-backbone")
+        self.http_pool = concurrent.futures.ThreadPoolExecutor(4, thread_name_prefix="nsim-http")
+        self.ckpt_pool = concurrent.futures.ThreadPoolExecutor(1, thread_name_prefix="nsim-ckpt")
+        self._ckpt_lock = threading.Lock()
+        self.fan = BackboneFanout(
+            max_sub=max_sub,
+            relay_max_sub=relay_max_sub,
+            relay_hosts=relay_hosts,
+            send_timeout=send_timeout,
+            max_clients=max_clients,
+            on_tiles_changed=self._on_tiles_changed,
+            extra_stats=self._extra_stats,
+            on_command=self._command,
+            on_ask=self._ask,
+            on_chat=self._chat,
+            on_oracle=self._oracle,
+            on_client_change=self._on_client_change,
+        )
+
+        self.mode = "idle"
+        self.hot: list[list] = []
+        self.hot_every_s = 10.0
+        self._hot_t = -1e9
+        self.tick_ms: list[float] = []
+        self.lag_ms_max = 0.0
+        self.t_start = time.monotonic()
+        self.sim = {
+            "ticks": 0,
+            "errors": 0,
+            "encoded_changed": 0,
+            "game_s": float(self.hub.engine.now),
+            "last_error": "",
+        }
+        self._activities: dict[str, int] = {name: 0 for name in ACT_NAMES}
+        self._stop: asyncio.Event | None = None
+        self._wake: asyncio.Event | None = None
+        self._http_writers: set[asyncio.StreamWriter] = set()
+
+        # Checkpoint metadata
+        self._ckpt_path = os.path.join(self.state_dir, "backbone-state.json") if self.state_dir else ""
+        self._ckpt_count = 0
+        self._ckpt_last_utc_ms: int | None = None
+        self._ckpt_restored_from: int | None = None
+        self._ckpt_last_mono = time.monotonic()
+        if self._ckpt_path:
+            try:
+                os.makedirs(self.state_dir, exist_ok=True)
+            except OSError as e:
+                self.log(f"nationsim warning: failed to create state_dir {self.state_dir}: {e}")
+            self._load_checkpoint_meta()
+
+    # -------------------------------------------------------------------------- state & telemetry
+    def _load_checkpoint_meta(self):
+        try:
+            with open(self._ckpt_path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+        except FileNotFoundError:
+            return
+        except Exception as e:
+            self.log(f"nationsim warning: ignoring corrupt checkpoint {self._ckpt_path}: {type(e).__name__}: {e}")
+            return
+        if not isinstance(data, dict):
+            self.log(f"nationsim warning: ignoring non-object checkpoint {self._ckpt_path}")
+            return
+        val = data.get("saved_utc_ms")
+        if isinstance(val, (int, float)) and not isinstance(val, bool) and math.isfinite(val):
+            self._ckpt_restored_from = int(val)
+        elif val is not None:
+            self.log(f"nationsim warning: ignoring invalid saved_utc_ms in checkpoint {self._ckpt_path}")
+
+    def _checkpoint_payload(self) -> dict:
+        gt = self.hub.clock.from_game_seconds(self.sim["game_s"])
+        return {
+            "version": 1,
+            "saved_utc_ms": int(time.time() * 1000.0),
+            "profile": self.profile,
+            "seed": self.seed,
+            "agents": int(self.hub.engine.n),
+            "agent_scale": float(self.hub.agent_scale),
+            "clock": {
+                "origin_utc_ms": int(self.hub.clock.origin_utc_ms),
+                "game_s": round(float(gt.game_s), 3),
+                "day": int(gt.day),
+                "hour": round(float(gt.hour), 4),
+                "weekday": int(gt.weekday),
+            },
+            "ticks": int(self.sim["ticks"]),
+            "activities": dict(self._activities),
+            "hot_tiles": self.hot[:32],
+            "minds": {
+                "url": self.minds_url,
+                "connected": bool(self.minds_proxy and self.minds_proxy.connected),
+                "brain": self.minds_proxy.brain if self.minds_proxy else "",
+            },
+            "estimated": True,
+        }
+
+    def save_checkpoint(self) -> bool:
+        if not self._ckpt_path:
+            return False
+        tmp = f"{self._ckpt_path}.{os.getpid()}.{threading.get_ident()}.tmp"
+        with self._ckpt_lock:
+            try:
+                os.makedirs(self.state_dir, exist_ok=True)
+                payload = self._checkpoint_payload()
+                with open(tmp, "w", encoding="utf-8") as f:
+                    json.dump(payload, f, ensure_ascii=False, indent=2, sort_keys=True)
+                    f.flush()
+                    os.fsync(f.fileno())
+                os.replace(tmp, self._ckpt_path)
+                self._ckpt_count += 1
+                self._ckpt_last_utc_ms = payload["saved_utc_ms"]
+                self._ckpt_last_mono = time.monotonic()
+                return True
+            except OSError:
+                try:
+                    if os.path.exists(tmp):
+                        os.unlink(tmp)
+                except OSError:
+                    pass
+                return False
+
+    def _on_client_change(self, count: int):
+        prev = self.mode
+        self.mode = "active" if count > 0 else "idle"
+        if prev == "idle" and self.mode == "active" and self._wake is not None:
+            self._wake.set()
+
+    def _on_tiles_changed(self):
+        if self.fan.subs and self._wake is not None:
+            self._wake.set()
+
+    def _gpu_info(self) -> dict | None:
+        return live_gpu_telemetry(self.preflight.get("gpu"), self.vram_limit_gb)
+
+    def _minds_info(self) -> dict:
+        base = {
+            "configured": bool(self.minds_url),
+            "url": self.minds_url,
+            "connected": bool(self.minds_proxy and self.minds_proxy.connected),
+            "brain": self.minds_proxy.brain if self.minds_proxy else "",
+            "errors": self.minds_proxy.errors if self.minds_proxy else 0,
+        }
+        if self.bridge is not None:
+            base.update(self.bridge.snapshot())
+        return base
+
+    def _extra_stats(self) -> dict:
+        t = sorted(self.tick_ms[-600:])
+        out = {
+            "profile": self.profile,
+            "mode": self.mode,
+            "backend": str(self.hub.engine.B),
+            "agents": int(self.hub.engine.n),
+            "tick_real_s": self.tick_real_s,
+            "idle_tick_s": self.idle_tick_s,
+            "sim_ticks": self.sim["ticks"],
+            "sim_errors": self.sim["errors"],
+            "last_error": self.sim["last_error"],
+            "tick_ms_p50": round(t[len(t) // 2], 2) if t else 0.0,
+            "tick_ms_max": round(t[-1], 2) if t else 0.0,
+            "tick_ms_p99": round(t[min(len(t) - 1, int(len(t) * 0.99))], 2) if t else 0.0,
+            "loop_lag_ms_max": round(self.lag_ms_max, 2),
+            "game_s": round(self.sim["game_s"], 1),
+            "tiles_changed": self.sim["encoded_changed"],
+            "engine_reinits": self.hub.reinits,
+            "relay_clients": sum(1 for c in self.fan.clients.values() if c.relay),
+            "gpu": self._gpu_info(),
+            "checkpoint": {
+                "path": self._ckpt_path,
+                "count": self._ckpt_count,
+                "last_saved_utc_ms": self._ckpt_last_utc_ms,
+                "restored_from_utc_ms": self._ckpt_restored_from,
+            },
+            "minds": self._minds_info(),
+            "oracle": self._oracle_info(),
+            "websockets_pkg": self.websockets_pkg,
+        }
+        return out
+
+    def _healthz_payload(self) -> dict:
+        return {
+            "ok": True,
+            "status": "ok",
+            "profile": self.profile,
+            "mode": self.mode,
+            "backend": str(self.hub.engine.B),
+            "gpu": self._gpu_info(),
+            "agents": int(self.hub.engine.n),
+            "clients": len(self.fan.clients),
+            "uptime_s": round(time.monotonic() - self.t_start, 3),
+            "websockets_pkg": self.websockets_pkg,
+            "auth": bool(self.token),
+        }
+
+    def _build_world_snapshot(self) -> dict:
+        gt = self.hub.clock.from_game_seconds(self.sim["game_s"])
+        return {
+            "clock": {
+                "utc_ms": round(self.hub.clock.utc_ms(gt.game_s), 1),
+                "game_s": round(float(gt.game_s), 3),
+                "day": int(gt.day),
+                "hour": round(float(gt.hour), 4),
+                "weekday": int(gt.weekday),
+                "weekend": bool(gt.weekend),
+                "origin_utc_ms": int(self.hub.clock.origin_utc_ms),
+                "real_ms_per_game_second": float(self.hub.clock.real_ms_per_game_second),
+            },
+            "agents": int(self.hub.engine.n),
+            "agent_scale": float(self.hub.agent_scale),
+            "activities": dict(self._activities),
+            "hot_tiles": self.hot[:32],
+            "minds_connected": bool(self.minds_proxy and self.minds_proxy.connected),
+            "mode": self.mode,
+            "profile": self.profile,
+            "estimated": True,
+            "disclaimer": WORLD_DISCLAIMER,
+        }
+
+    # -------------------------------------------------------------------------- commands, ask, chat
+    def _command(self, req: dict):
+        if "hot" in req:
+            n = max(1, min(int(req["hot"]), len(self.hot) or 1))
+            out = {"hot": self.hot[:n]}
+            if "rid" in req:
+                out["rid"] = req["rid"]
+            return out
+        if "world" in req:
+            out = {"world": self._build_world_snapshot()}
+            if "rid" in req:
+                out["rid"] = req["rid"]
+            return out
+        return None
+
+    async def _ask(self, req: dict) -> dict:
+        try:
+            i = int(req["agent"])
+        except (KeyError, TypeError, ValueError):
+            return {"agent": None, "error": "bad id"}
+        loop = asyncio.get_running_loop()
+        if self.bridge is not None:
+            from nationsim.minds_bridge import mind_profile
+            b = self.bridge
+            info = await loop.run_in_executor(self.pool, b.info, i)
+            if info is None:
+                return {"agent": None, "error": "unknown id"}
+            b.stats["l3_asks"] += 1
+            profile = mind_profile(info, self.hub.regions)
+            snap = await loop.run_in_executor(b.net, b.l3_call, int(info["id"]), float(info["game_s"]), profile)
+            if snap is None:
+                b.stats["mind_errors"] += 1
+            return {"agent": await loop.run_in_executor(self.pool, b.l3_finish, info, snap)}
+        info = await loop.run_in_executor(self.pool, lambda: talk.agent_info(self.hub.engine, self.hub.regions, i))
+        return {"agent": info} if info is not None else {"agent": None, "error": "unknown id"}
+
+    async def _chat(self, payload: dict) -> dict:
+        from nationsim.minds_bridge import agent_of, mind_id, mind_profile
+
+        raw_id = payload.get("id")
+        text = payload.get("text")
+        extra_profile = payload.get("profile") if isinstance(payload.get("profile"), dict) else None
+        valid_int_id = isinstance(raw_id, int) and not isinstance(raw_id, bool) and raw_id >= 0
+        valid_str_id = isinstance(raw_id, str) and raw_id.strip() != ""
+        if not (valid_int_id or valid_str_id) or not isinstance(text, str) or not text.strip():
+            return {
+                "ok": False,
+                "available": False,
+                "id": raw_id,
+                "mind_id": None,
+                "reply": None,
+                "error": "bad_request",
+                "estimated": True,
+            }
+
+        agent_idx: int | None = None
+        if valid_int_id:
+            agent_idx = raw_id
+            mid = mind_id(agent_idx)
+        else:
+            s_id = raw_id.strip()
+            if s_id.isascii() and s_id.isdigit():
+                agent_idx = int(s_id)
+                mid = mind_id(agent_idx)
+            else:
+                mid = s_id
+                agent_idx = agent_of(s_id)
+
+        if self.minds_proxy is None:
+            return {
+                "ok": False,
+                "available": False,
+                "id": raw_id,
+                "mind_id": mid,
+                "reply": None,
+                "error": "minds_unavailable",
+                "estimated": True,
+            }
+
+        loop = asyncio.get_running_loop()
+        profile: dict | None = dict(extra_profile) if extra_profile else None
+
+        def _build_prof():
+            t_hours = float(self.hub.engine.now) / 3600.0
+            base_prof = None
+            if agent_idx is not None and 0 <= agent_idx < int(self.hub.engine.n):
+                if self.bridge is not None:
+                    info = self.bridge.info(agent_idx)
+                else:
+                    info = talk.agent_info(self.hub.engine, self.hub.regions, agent_idx)
+                if info is not None:
+                    base_prof = mind_profile(info, self.hub.regions)
+            if base_prof is not None and profile is not None:
+                merged = dict(base_prof)
+                merged.update(profile)
+                return t_hours, merged
+            return t_hours, (base_prof if base_prof is not None else profile)
+
+        t_hours, final_profile = await loop.run_in_executor(self.pool, _build_prof)
+        res = await loop.run_in_executor(
+            self.http_pool,
+            lambda: self.minds_proxy.chat(mid, t_hours, text.strip(), final_profile),
+        )
+        if not isinstance(res, dict) or not isinstance(res.get("reply"), str):
+            return {
+                "ok": False,
+                "available": False,
+                "id": raw_id,
+                "mind_id": mid,
+                "reply": None,
+                "error": "minds_unavailable",
+                "estimated": True,
+            }
+        return {
+            "ok": True,
+            "available": True,
+            "id": raw_id,
+            "mind_id": mid,
+            "reply": res["reply"],
+            "knows": bool(res.get("knows", False)),
+            "memories": list(res.get("memories") or []),
+            "estimated": True,
+        }
+
+    # -------------------------------------------------------------------------- AI Oracle & Context API
+    def _load_repo_context(self) -> dict | None:
+        try:
+            if self.repo_context_path.is_file():
+                with open(self.repo_context_path, "r", encoding="utf-8") as f:
+                    data = json.load(f)
+                if isinstance(data, dict):
+                    return data
+        except Exception:
+            pass
+        return None
+
+    def _oracle_resolve_upstream(self, model_override: str = "") -> tuple[str, str, str, str]:
+        """Resolve (provider, url, model, api_key) strictly from server config and env vars."""
+        prov = self.oracle_provider or "auto"
+        env_generic = os.environ.get("KOOP_ORACLE_API_KEY", "").strip()
+        env_anthropic = os.environ.get("ANTHROPIC_API_KEY", "").strip()
+        env_openai = os.environ.get("OPENAI_API_KEY", "").strip()
+
+        if prov == "auto":
+            if self.oracle_url:
+                prov = "anthropic" if "/messages" in self.oracle_url else "openai-compat"
+            elif env_anthropic:
+                prov = "anthropic"
+            elif env_openai:
+                prov = "openai"
+            else:
+                prov = "local"
+
+        if prov == "anthropic":
+            url = self.oracle_url or "https://api.anthropic.com/v1/messages"
+            model = model_override or self.oracle_model or "claude-sonnet-4-6"
+            key = env_generic or env_anthropic
+            return ("claude", url, model, key)
+        if prov == "openai":
+            url = self.oracle_url or "https://api.openai.com/v1/chat/completions"
+            model = model_override or self.oracle_model or "gpt-4o"
+            key = env_generic or env_openai
+            return ("openai", url, model, key)
+        if prov in ("openai-compat", "compat", "ollama", "vllm"):
+            base = self.oracle_url or "http://127.0.0.1:11434/v1"
+            url = base if base.endswith("/chat/completions") else (base + "/chat/completions" if base.endswith("/v1") else base + "/v1/chat/completions")
+            model = model_override or self.oracle_model or "qwen2.5:7b"
+            key = env_generic or env_openai
+            return ("compat", url, model, key)
+        return ("local", "", "backbone-local-v1", "")
+
+    def _oracle_info(self) -> dict:
+        prov, url, model, key = self._oracle_resolve_upstream()
+        return {
+            "provider": prov,
+            "model": model,
+            "upstream_configured": prov != "local" and (bool(key) or prov == "compat"),
+            "has_repo_context": self._repo_context is not None,
+            "url_host": urllib.parse.urlsplit(url).netloc if url else "",
+        }
+
+    def _build_context_snapshot(self) -> dict:
+        return {
+            "ok": True,
+            "world": self._build_world_snapshot(),
+            "repo_context": self._repo_context,
+            "oracle": self._oracle_info(),
+            "estimated": True,
+            "disclaimer": WORLD_DISCLAIMER,
+        }
+
+    def _oracle_local_reply(self, prompt: str, scope: str, world: dict) -> str:
+        rc = self._repo_context or {}
+        ki = rc.get("koreaIssues") or {}
+        ext = (ki.get("extinctionAndAging") or {}).get("measured") or {}
+        seoul = (ki.get("seoulCityStructure") or {}).get("measured") or {}
+        twin = (rc.get("digitalTwin") or {}).get("measured") or {}
+        acts = world.get("activities") or {}
+        act_str = ", ".join(f"{k}={v}" for k, v in acts.items())
+        clk = world.get("clock") or {}
+        lines = [
+            f"[RTX 5080 백본 진단, 관점: {scope}]",
+            f"실시간 시뮬레이션 [모형 추정]: 에이전트 {world.get('agents', 0):,}명 (축척 {world.get('agent_scale', 1.0):.1f}), "
+            f"게임 시각 {clk.get('hour', 0):.1f}시, 활동 분포({act_str}).",
+        ]
+        if scope == "repo":
+            lines.append(
+                f"KO-OP 디지털 트윈 [실측]: 건물 {twin.get('buildings', 0):,}개, 도로 {twin.get('roads', 0):,}개, "
+                f"높이 실측 비율 {twin.get('heightSurveyedSharePct', '-')}% (추정 {twin.get('heightEstimatedCount', 0):,}개), "
+                f"등록 랜드마크 {twin.get('landmarksRegistered', 0):,}곳."
+            )
+        elif scope == "city":
+            facts = seoul.get("publicSafetyAndCareFacts") or {}
+            lines.append(
+                f"서울 도시 안전 [실측]: 반지하 {facts.get('semiBasementHouseholdsSeoul', 0):,}가구 중 100mm 침수 우려 "
+                f"{facts.get('semiBasementFlood100mm', 0):,}가구, 스마트 안부확인 {facts.get('smartCheckInHouseholdsSeoul', 0):,}가구, "
+                f"무더위쉼터 {facts.get('coolingSheltersSeoul2025', 0):,}곳."
+            )
+        else:
+            lines.append(
+                f"대한민국 구조 지표 [실측]: 전국 {ext.get('sigunguCount', 228)}개 시군구 중 소멸위험 "
+                f"{ext.get('extinctionRiskUnits', '-')}곳(고위험 {ext.get('highRiskUnits', '-')}곳), "
+                f"65세 이상 {ext.get('age65SharePct', '-')}%, 병원 0곳 시군구 {ext.get('zeroOvertureHospitalUnits', '-')}곳."
+            )
+        lines.append(
+            f"질문 요약: {prompt[:160]}. 서버에 ANTHROPIC_API_KEY, OPENAI_API_KEY 또는 로컬 --oracle-url(Ollama, vLLM)을 설정하면 "
+            "이 실시간 시뮬레이션과 리포 컨텍스트로 LLM이 직접 답합니다."
+        )
+        return "\n\n".join(lines)
+
+    @staticmethod
+    def _sanitize_oracle_text(text: str, max_len: int = 4000) -> str:
+        s = str(text or "").replace("\u2013", ",").replace("\u2014", ",").replace("\u00B7", ",").strip()
+        return s[:max_len]
+
+    def _oracle_http_call(
+        self,
+        prov: str,
+        url: str,
+        model: str,
+        api_key: str,
+        system_prompt: str,
+        messages: list[dict],
+        max_tokens: int,
+    ) -> tuple[bool, str, str]:
+        try:
+            if prov == "claude":
+                body = json.dumps({
+                    "model": model,
+                    "max_tokens": max_tokens,
+                    "system": system_prompt,
+                    "messages": messages,
+                }).encode("utf-8")
+                headers = {
+                    "Content-Type": "application/json",
+                    "x-api-key": api_key,
+                    "anthropic-version": "2023-06-01",
+                }
+            else:
+                body = json.dumps({
+                    "model": model,
+                    "max_tokens": max_tokens,
+                    "temperature": 0.4,
+                    "messages": [{"role": "system", "content": system_prompt}, *messages],
+                }).encode("utf-8")
+                headers = {"Content-Type": "application/json"}
+                if api_key:
+                    headers["Authorization"] = f"Bearer {api_key}"
+            req = urllib.request.Request(url, data=body, headers=headers, method="POST")
+            with urllib.request.urlopen(req, timeout=30.0) as r:
+                raw = json.loads(r.read().decode("utf-8") or "{}")
+            if prov == "claude":
+                blocks = [b.get("text", "") for b in (raw.get("content") or []) if isinstance(b, dict) and b.get("type") == "text"]
+                reply = self._sanitize_oracle_text("\n".join(blocks))
+            else:
+                ch = (raw.get("choices") or [{}])[0]
+                msg = ch.get("message") if isinstance(ch, dict) else {}
+                reply = self._sanitize_oracle_text((msg or {}).get("content") or (ch.get("text") if isinstance(ch, dict) else ""))
+            if not reply:
+                return False, "", "empty_reply"
+            return True, reply, str(raw.get("model") or model)
+        except urllib.error.HTTPError as e:
+            return False, "", f"upstream_http_{e.code}"
+        except Exception as e:
+            return False, "", f"upstream_{type(e).__name__}"
+
+    async def _oracle(self, payload: dict) -> dict:
+        prompt = payload.get("prompt")
+        if not isinstance(prompt, str) or not prompt.strip():
+            return {"ok": False, "error": "bad_request", "reply": None, "estimated": True}
+        prompt = prompt.strip()[:2000]
+        scope = str(payload.get("scope") or "nation").strip().lower()
+        if scope not in ("nation", "city", "repo"):
+            scope = "nation"
+        model_override = str(payload.get("model") or "").strip()[:120]
+        max_tokens = payload.get("max_tokens", 900)
+        try:
+            max_tokens = max(64, min(2048, int(max_tokens)))
+        except (TypeError, ValueError):
+            max_tokens = 900
+
+        world = self._build_world_snapshot()
+        prov, url, model, api_key = self._oracle_resolve_upstream(model_override)
+
+        if prov == "local" or (prov in ("claude", "openai") and not api_key):
+            return {
+                "ok": True,
+                "provider": "backbone-local",
+                "model": "backbone-local-v1",
+                "scope": scope,
+                "reply": self._oracle_local_reply(prompt, scope, world),
+                "world_clock": world.get("clock"),
+                "estimated": True,
+            }
+
+        client_sys = payload.get("system")
+        sys_parts = []
+        if isinstance(client_sys, str) and client_sys.strip():
+            sys_parts.append(client_sys.strip()[:8000])
+        else:
+            sys_parts.append(
+                "당신은 KO-OP(koreaworld-rpg) 한국 디지털 트윈 시뮬레이터의 신의 시선 조언자입니다. "
+                "실측 통계와 모형 추정을 반드시 구분하고, 실존 정치인 이름이나 상용 브랜드 없이 담백하게 답하세요."
+            )
+        sys_parts.append(
+            f"[실시간 서버 백본 상태, 모형 추정] profile={world['profile']}, agents={world['agents']}, "
+            f"hour={world['clock']['hour']}, activities={json.dumps(world['activities'], ensure_ascii=False)}"
+        )
+        system_prompt = "\n\n".join(sys_parts)
+
+        hist_in = payload.get("history") if isinstance(payload.get("history"), list) else []
+        messages = []
+        for item in hist_in[-10:]:
+            if isinstance(item, dict) and item.get("role") in ("user", "assistant") and isinstance(item.get("content"), str) and item["content"].strip():
+                messages.append({"role": item["role"], "content": item["content"].strip()[:2000]})
+        messages.append({"role": "user", "content": prompt})
+
+        loop = asyncio.get_running_loop()
+        ok, reply, used_model = await loop.run_in_executor(
+            self.http_pool,
+            lambda: self._oracle_http_call(prov, url, model, api_key, system_prompt, messages, max_tokens),
+        )
+        if not ok:
+            return {
+                "ok": True,
+                "provider": "backbone-local",
+                "model": "backbone-local-v1",
+                "scope": scope,
+                "fallback_reason": used_model,
+                "reply": self._oracle_local_reply(prompt, scope, world),
+                "world_clock": world.get("clock"),
+                "estimated": True,
+            }
+        return {
+            "ok": True,
+            "provider": prov,
+            "model": used_model,
+            "scope": scope,
+            "reply": reply,
+            "world_clock": world.get("clock"),
+            "estimated": True,
+        }
+
+    # -------------------------------------------------------------------------- simulation loop
+    def _work(self, game_s: float, keys: list[str], now_real: float) -> tuple[dict[str, bytes], float]:
+        t0 = time.perf_counter()
+        self.hub.advance(game_s)
+        eng = self.hub.engine
+        B = eng.B
+        # Device-side 6-bin activity histogram (48 bytes D2H)
+        if int(eng.n) > 0:
+            act_counts = B.to_numpy(B.bincount(B.cast(eng.s["act"], "i64"), minlength=6))[:6]
+            self._activities = {name: int(act_counts[idx]) for idx, name in enumerate(ACT_NAMES)}
+        else:
+            self._activities = {name: 0 for name in ACT_NAMES}
+        if now_real - self._hot_t >= self.hot_every_s:
+            occ = tiles.occupied_top(eng, limit=256)
+            self.hot = [[tiles.tile_key(tx, tz), n] for tx, tz, n in occ]
+            self._hot_t = now_real
+        out = self.hub.encode_changed(keys, now_real) if keys else {}
+        self.hub.forget(set(keys))
+        if self.bridge is not None:
+            self.bridge.l1_step(keys, now_real)
+        self.sim["game_s"] = float(eng.now)
+        return out, (time.perf_counter() - t0) * 1000.0
+
+    async def _sim_loop(self):
+        loop = asyncio.get_running_loop()
+        while not self._stop.is_set():
+            t_iter = time.monotonic()
+            started_mode = self.mode
+            err_backoff = 0.0
+            try:
+                keys = self.fan.tile_keys()
+                game_s = self.hub.clock.now().game_s
+                changed, ms = await loop.run_in_executor(self.pool, self._work, game_s, keys, time.monotonic())
+                self.sim["ticks"] += 1
+                self.sim["game_s"] = game_s
+                self.tick_ms.append(ms)
+                if len(self.tick_ms) > 2400:
+                    del self.tick_ms[:1200]
+                for k, blob in changed.items():
+                    self.fan.publish(k, blob)
+                self.sim["encoded_changed"] += len(changed)
+                self.fan.forget([k for k in list(self.fan.cache) if k not in self.fan.subs])
+                if self._ckpt_path and (time.monotonic() - self._ckpt_last_mono) >= self.checkpoint_every:
+                    await loop.run_in_executor(self.ckpt_pool, self.save_checkpoint)
+            except Exception as e:
+                self.sim["errors"] += 1
+                self.sim["last_error"] = f"{type(e).__name__}: {e}"
+                self.log("tick error: " + "".join(traceback.format_exception_only(type(e), e)).strip())
+                err_backoff = min(10.0, self.sim["errors"] * 0.5)
+
+            if err_backoff == 0.0 and started_mode == "idle" and self.mode == "active":
+                self._wake.clear()
+                continue
+
+            if err_backoff == 0.0 and self._wake.is_set():
+                self._wake.clear()
+                if self.mode == "active":
+                    continue
+
+            interval = self.tick_real_s if self.mode == "active" else self.idle_tick_s
+            wait_s = max(0.0, t_iter + interval + err_backoff - time.monotonic())
+            if wait_s <= 0.0:
+                if self.mode == "active":
+                    self._wake.clear()
+                continue
+            stop_task = asyncio.ensure_future(self._stop.wait())
+            wake_task = asyncio.ensure_future(self._wake.wait()) if err_backoff == 0.0 else None
+            waiters = [stop_task] + ([wake_task] if wake_task is not None else [])
+            try:
+                done, pending = await asyncio.wait(waiters, timeout=wait_s, return_when=asyncio.FIRST_COMPLETED)
+                for p in pending:
+                    p.cancel()
+                if pending:
+                    await asyncio.gather(*pending, return_exceptions=True)
+                if wake_task is not None and wake_task in done:
+                    self._wake.clear()
+            except asyncio.CancelledError:
+                for w in waiters:
+                    w.cancel()
+                raise
+
+    async def _minds_probe_loop(self):
+        if self.minds_proxy is None:
+            return
+        loop = asyncio.get_running_loop()
+        while not self._stop.is_set():
+            await loop.run_in_executor(self.http_pool, self.minds_proxy.probe_stats)
+            try:
+                await asyncio.wait_for(self._stop.wait(), 15.0)
+            except asyncio.TimeoutError:
+                pass
+
+    async def _heartbeat(self):
+        while not self._stop.is_set():
+            try:
+                await asyncio.wait_for(self._stop.wait(), self.heartbeat_s)
+            except asyncio.TimeoutError:
+                pass
+            if self._stop.is_set():
+                break
+            msg = json.dumps({"hb": round(self.sim["game_s"] * 1000.0), "n": len(self.fan.clients), "mode": self.mode})
+            targets = [c for c in list(self.fan.clients.values()) if not c.closed]
+            if targets:
+                await asyncio.gather(
+                    *(asyncio.wait_for(c.ws.send(msg), 2.0) for c in targets),
+                    return_exceptions=True,
+                )
+
+    async def _lag_probe(self):
+        while not self._stop.is_set():
+            t = time.monotonic()
+            await asyncio.sleep(0.1)
+            self.lag_ms_max = max(self.lag_ms_max, (time.monotonic() - t - 0.1) * 1000.0)
+
+    # -------------------------------------------------------------------------- HTTP + WS connection handler
+    def _authorized(self, headers: dict[str, str], query: dict[str, list[str]]) -> bool:
+        if not self.token:
+            return True
+        tok_b = self.token.encode("utf-8")
+        auth = headers.get("authorization", "")
+        if auth.lower().startswith("bearer "):
+            cand = auth[7:].strip()
+            if hmac.compare_digest(cand.encode("utf-8"), tok_b):
+                return True
+        for qtok in query.get("token", []):
+            if hmac.compare_digest(qtok.encode("utf-8"), tok_b):
+                return True
+        return False
+
+    async def _read_chunked_body(
+        self, reader: asyncio.StreamReader, max_bytes: int = 65536, timeout: float = 10.0
+    ) -> tuple[bytes | None, int, str]:
+        deadline = time.monotonic() + float(timeout)
+        buf = bytearray()
+        while True:
+            rem = deadline - time.monotonic()
+            if rem <= 0.0:
+                raise asyncio.TimeoutError()
+            try:
+                line = await asyncio.wait_for(reader.readuntil(b"\r\n"), timeout=rem)
+            except (asyncio.IncompleteReadError, asyncio.LimitOverrunError):
+                return None, 400, "bad_chunked_encoding"
+            raw_line = line[:-2]
+            if b"\r" in raw_line or b"\n" in raw_line:
+                return None, 400, "bad_chunked_encoding"
+            size_part, *ext = raw_line.split(b";", 1)
+            size_tok = size_part.rstrip(b" \t") if ext else size_part
+            if not size_tok or len(size_tok) > 16 or any(c not in b"0123456789abcdefABCDEF" for c in size_tok):
+                return None, 400, "bad_chunked_encoding"
+            chunk_len = int(size_tok, 16)
+            if chunk_len == 0:
+                trailer_bytes = 0
+                while True:
+                    rem = deadline - time.monotonic()
+                    if rem <= 0.0:
+                        raise asyncio.TimeoutError()
+                    try:
+                        tline = await asyncio.wait_for(reader.readuntil(b"\r\n"), timeout=rem)
+                    except (asyncio.IncompleteReadError, asyncio.LimitOverrunError):
+                        return None, 400, "bad_chunked_encoding"
+                    if tline == b"\r\n":
+                        return bytes(buf), 200, ""
+                    raw_tline = tline[:-2]
+                    if b"\r" in raw_tline or b"\n" in raw_tline:
+                        return None, 400, "bad_chunked_encoding"
+                    trailer_bytes += len(tline)
+                    if trailer_bytes > 8192:
+                        return None, 413, "payload_too_large"
+            if len(buf) + chunk_len > max_bytes:
+                return None, 413, "payload_too_large"
+            rem = deadline - time.monotonic()
+            if rem <= 0.0:
+                raise asyncio.TimeoutError()
+            try:
+                buf.extend(await asyncio.wait_for(reader.readexactly(chunk_len), timeout=rem))
+            except asyncio.IncompleteReadError:
+                return None, 400, "bad_chunked_encoding"
+            rem = deadline - time.monotonic()
+            if rem <= 0.0:
+                raise asyncio.TimeoutError()
+            try:
+                crlf = await asyncio.wait_for(reader.readexactly(2), timeout=rem)
+            except asyncio.IncompleteReadError:
+                return None, 400, "bad_chunked_encoding"
+            if crlf != b"\r\n":
+                return None, 400, "bad_chunked_encoding"
+
+    async def _send_http_json(self, writer: asyncio.StreamWriter, status: int, body: dict | None):
+        reason = HTTP_STATUS.get(status, "OK")
+        if status == 204 or body is None:
+            raw = f"HTTP/1.1 {status} {reason}\r\n{CORS_HEADERS}Content-Length: 0\r\nConnection: close\r\n\r\n".encode("ascii")
+        else:
+            payload = json.dumps(body, ensure_ascii=False).encode("utf-8")
+            head = (
+                f"HTTP/1.1 {status} {reason}\r\n"
+                f"Content-Type: application/json; charset=utf-8\r\n"
+                f"{CORS_HEADERS}"
+                f"Content-Length: {len(payload)}\r\n"
+                f"Connection: close\r\n\r\n"
+            ).encode("ascii")
+            raw = head + payload
+        writer.write(raw)
+        await writer.drain()
+
+    async def _handle_conn(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter):
+        close_writer = True
+        self._http_writers.add(writer)
+        try:
+            raw_head = await asyncio.wait_for(reader.readuntil(b"\r\n\r\n"), timeout=10.0)
+            if len(raw_head) > 16384:
+                await self._send_http_json(writer, 413, {"ok": False, "error": "headers_too_large"})
+                return
+            lines = raw_head.decode("iso-8859-1").split("\r\n")
+            req_line = lines[0].split(" ")
+            if len(req_line) < 2:
+                await self._send_http_json(writer, 400, {"ok": False, "error": "bad_request"})
+                return
+            method, target = req_line[0].upper(), req_line[1]
+            headers: dict[str, str] = {}
+            for line in lines[1:]:
+                if not line:
+                    continue
+                if ":" in line:
+                    k, v = line.split(":", 1)
+                    lk = k.strip().lower()
+                    lv = v.strip()
+                    if lk == "transfer-encoding" and lk in headers:
+                        headers[lk] = f"{headers[lk]}, {lv}"
+                    else:
+                        headers[lk] = lv
+
+            parsed = urllib.parse.urlsplit(target)
+            path = parsed.path or "/"
+            query = urllib.parse.parse_qs(parsed.query)
+
+            if method == "OPTIONS":
+                await self._send_http_json(writer, 204, None)
+                return
+
+            if method == "GET" and path == "/healthz":
+                await self._send_http_json(writer, 200, self._healthz_payload())
+                return
+
+            # WebSocket upgrade on / or /ws
+            if (
+                method == "GET"
+                and path in ("/", "/ws")
+                and headers.get("upgrade", "").lower() == "websocket"
+                and "sec-websocket-key" in headers
+            ):
+                if not self._authorized(headers, query):
+                    await self._send_http_json(writer, 401, {"ok": False, "error": "unauthorized"})
+                    return
+                try:
+                    accept = ws_accept_key(headers["sec-websocket-key"])
+                except (ValueError, UnicodeEncodeError):
+                    await self._send_http_json(writer, 400, {"ok": False, "error": "bad_request"})
+                    return
+                handshake = (
+                    "HTTP/1.1 101 Switching Protocols\r\n"
+                    "Upgrade: websocket\r\n"
+                    "Connection: Upgrade\r\n"
+                    f"Sec-WebSocket-Accept: {accept}\r\n\r\n"
+                ).encode("ascii")
+                writer.write(handshake)
+                await writer.drain()
+                ws = StdlibWS(reader, writer, max_size=65536)
+                self._http_writers.discard(writer)
+                close_writer = False
+                try:
+                    await self.fan.handler(ws)
+                finally:
+                    await ws.close(1000, "")
+                return
+
+            # Protected /api/* routes
+            if path.startswith("/api/"):
+                if not self._authorized(headers, query):
+                    await self._send_http_json(writer, 401, {"ok": False, "error": "unauthorized"})
+                    return
+
+            if method == "GET" and path == "/api/stats":
+                await self._send_http_json(writer, 200, self.fan.snapshot())
+                return
+
+            if method == "GET" and path == "/api/world":
+                await self._send_http_json(writer, 200, self._build_world_snapshot())
+                return
+
+            if method == "GET" and path == "/api/context":
+                await self._send_http_json(writer, 200, self._build_context_snapshot())
+                return
+
+            if method == "POST" and path in ("/api/chat", "/api/oracle"):
+                max_body = 131072 if path == "/api/oracle" else 65536
+                te = headers.get("transfer-encoding", "").lower()
+                te_codings = [c.strip() for c in te.split(",") if c.strip()]
+                if te_codings:
+                    if te_codings != ["chunked"]:
+                        await self._send_http_json(
+                            writer,
+                            501,
+                            {"ok": False, "available": False, "error": "unsupported_transfer_encoding", "estimated": True},
+                        )
+                        return
+                    body_bytes, err_code, err_name = await self._read_chunked_body(reader, max_bytes=max_body, timeout=10.0)
+                    if body_bytes is None:
+                        await self._send_http_json(
+                            writer,
+                            err_code,
+                            {"ok": False, "available": False, "error": err_name, "estimated": True},
+                        )
+                        return
+                elif "transfer-encoding" in headers:
+                    await self._send_http_json(
+                        writer,
+                        400,
+                        {"ok": False, "available": False, "error": "bad_request", "estimated": True},
+                    )
+                    return
+                else:
+                    try:
+                        clen = int(headers.get("content-length", "0"))
+                    except ValueError:
+                        await self._send_http_json(writer, 400, {"ok": False, "available": False, "error": "bad_content_length", "estimated": True})
+                        return
+                    if clen < 0 or clen > max_body:
+                        await self._send_http_json(writer, 413, {"ok": False, "available": False, "error": "payload_too_large", "estimated": True})
+                        return
+                    body_bytes = await asyncio.wait_for(reader.readexactly(clen), timeout=10.0) if clen else b"{}"
+                try:
+                    payload = json.loads(body_bytes.decode("utf-8") or "{}")
+                except Exception:
+                    await self._send_http_json(writer, 400, {"ok": False, "available": False, "error": "invalid_json", "estimated": True})
+                    return
+                if not isinstance(payload, dict):
+                    await self._send_http_json(writer, 400, {"ok": False, "available": False, "error": "bad_request", "estimated": True})
+                    return
+                if path == "/api/oracle":
+                    res = await self._oracle(payload)
+                    code = 200 if res.get("ok") else (400 if res.get("error") == "bad_request" else 503)
+                else:
+                    res = await self._chat(payload)
+                    code = 200 if res.get("ok") else (400 if res.get("error") == "bad_request" else 503)
+                await self._send_http_json(writer, code, res)
+                return
+
+            await self._send_http_json(writer, 404, {"ok": False, "error": "not_found"})
+        except (asyncio.IncompleteReadError, asyncio.LimitOverrunError, asyncio.TimeoutError, ConnectionError, OSError):
+            pass
+        except Exception:
+            try:
+                await self._send_http_json(writer, 500, {"ok": False, "error": "internal_error"})
+            except Exception:
+                pass
+        finally:
+            self._http_writers.discard(writer)
+            if close_writer:
+                try:
+                    writer.close()
+                    await writer.wait_closed()
+                except Exception:
+                    pass
+
+    def stop(self):
+        if self._stop is not None:
+            self._stop.set()
+        if self._wake is not None:
+            self._wake.set()
+
+    async def run(self, host: str, port: int, ready=None):
+        self._stop = asyncio.Event()
+        self._wake = asyncio.Event()
+        loop = asyncio.get_running_loop()
+        for sig in (signal.SIGINT, signal.SIGTERM):
+            try:
+                loop.add_signal_handler(sig, self.stop)
+            except (NotImplementedError, RuntimeError):
+                pass
+
+        # Initial synchronous warm tick so /api/world and hot_tiles are immediately populated
+        try:
+            self._work(self.hub.clock.now().game_s, [], time.monotonic())
+        except Exception:
+            pass
+
+        srv_kw = {"reuse_address": True} if os.name == "posix" else {}
+        srv = await asyncio.start_server(self._handle_conn, host, port, **srv_kw)
+        bound = srv.sockets[0].getsockname()[1] if srv.sockets else port
+        if ready:
+            ready(bound)
+
+        tasks = [
+            asyncio.ensure_future(f())
+            for f in (self._sim_loop, self._heartbeat, self._lag_probe, self._minds_probe_loop)
+        ]
+        try:
+            await self._stop.wait()
+        finally:
+            for t in tasks:
+                t.cancel()
+            await asyncio.gather(*tasks, return_exceptions=True)
+            clients = list(self.fan.clients.values())
+            if clients:
+                await asyncio.gather(
+                    *(c.ws.close(1001, "server shutting down") for c in clients),
+                    return_exceptions=True,
+                )
+            srv.close()
+            for w in list(self._http_writers):
+                try:
+                    w.close()
+                except Exception:
+                    pass
+            if hasattr(srv, "close_clients"):
+                srv.close_clients()
+            try:
+                await asyncio.wait_for(srv.wait_closed(), timeout=2.0)
+            except (asyncio.TimeoutError, TimeoutError):
+                pass
+            if self.bridge is not None:
+                try:
+                    self.bridge.save()
+                except Exception:
+                    pass
+            self.ckpt_pool.shutdown(wait=True, cancel_futures=True)
+            if self._ckpt_path:
+                self.save_checkpoint()
+            self.pool.shutdown(wait=True, cancel_futures=True)
+            self.http_pool.shutdown(wait=True, cancel_futures=True)
+
+
+# ------------------------------------------------------------------------------ CLI & Hub builder
+def build_args(argv=None):
+    ap = argparse.ArgumentParser(description="NationSim RTX 5080 single-port HTTP + WebSocket simulation backbone")
+    ap.add_argument("--profile", choices=tuple(PROFILES), default="rtx5080-balanced",
+                    help="RTX 5080 hardware preset (default: rtx5080-balanced)")
+    ap.add_argument("--agents", type=int, default=None, help="override profile agent count")
+    ap.add_argument("--seed", type=int, default=2026)
+    ap.add_argument("--backend", choices=("auto", "numpy", "torch"), default=None)
+    ap.add_argument("--device", default=None)
+    ap.add_argument("--calib", choices=("none", "kosis"), default=None)
+    ap.add_argument("--detail", choices=("none", "metro"), default=None)
+    ap.add_argument("--paths", dest="paths", action="store_true", default=None)
+    ap.add_argument("--no-paths", dest="paths", action="store_false")
+    ap.add_argument("--path-codec", choices=("raw", "delta"), default=None)
+    ap.add_argument("--path-workers", type=int, default=None)
+    ap.add_argument("--travel", choices=("line", "table"), default=None)
+    ap.add_argument("--tick", type=float, default=None, help="active mode real seconds per simulation step")
+    ap.add_argument("--idle-tick", type=float, default=None, help="idle mode real seconds per simulation step")
+    ap.add_argument("--rate", type=float, default=None, help="max tile pushes per real second")
+    ap.add_argument("--vram-limit-gb", type=float, default=None, help="per-process CUDA VRAM cap in GB")
+    ap.add_argument("--host", default="127.0.0.1")
+    ap.add_argument("--port", type=int, default=8765)
+    ap.add_argument("--token", default="", help="optional bearer/query auth token (or NSIM_TOKEN env var)")
+    ap.add_argument("--heartbeat", type=float, default=5.0)
+    ap.add_argument("--max-clients", type=int, default=10000)
+    ap.add_argument("--max-records", type=int, default=4096)
+    ap.add_argument("--relay-max-sub", type=int, default=4096)
+    ap.add_argument("--send-timeout", type=float, default=10.0)
+    ap.add_argument("--origin-utc-ms", type=int, default=0)
+    ap.add_argument("--no-ident", action="store_true")
+    ap.add_argument("--synthetic", default="", help="WxH synthetic regions instead of Korea (for fast tests)")
+    ap.add_argument("--personas", default="", help="optional KO-Personas dataset specifier")
+    ap.add_argument("--allow-cpu-fallback", action="store_true",
+                    help="fall back cleanly to NumPy CPU if CUDA is unavailable or sm_120 fails")
+    ap.add_argument("--preflight-only", action="store_true",
+                    help="print GPU/VRAM diagnostic JSON and exit 0")
+    ap.add_argument("--minds", default="", help="mind-service.mjs base URL (e.g. http://127.0.0.1:8787)")
+    ap.add_argument("--minds-every", type=float, default=10.0)
+    ap.add_argument("--minds-l1", type=int, default=64)
+    ap.add_argument("--minds-nudge", type=float, default=0.35)
+    ap.add_argument("--state-dir", default="", help="directory for atomic backbone-state.json checkpoints")
+    ap.add_argument("--checkpoint-every", type=float, default=60.0)
+    ap.add_argument(
+        "--oracle-provider",
+        choices=("auto", "anthropic", "openai", "openai-compat", "local"),
+        default="auto",
+        help="server-side AI oracle provider for POST /api/oracle (keys read only from env vars)",
+    )
+    ap.add_argument("--oracle-url", default="", help="optional upstream LLM URL for /api/oracle (e.g. local Ollama/vLLM)")
+    ap.add_argument("--oracle-model", default="", help="optional default LLM model for /api/oracle")
+    ap.add_argument("--repo-context", default="", help="optional path to repo-context.json")
+    return ap.parse_args(argv)
+
+
+def resolve_config(a) -> dict:
+    """Merge selected profile defaults with explicit CLI overrides."""
+    p = dict(PROFILES[a.profile])
+    cfg = dict(p)
+    cfg["profile"] = a.profile
+    cfg["seed"] = a.seed
+    cfg["host"] = a.host
+    cfg["port"] = a.port
+    cfg["token"] = a.token or os.environ.get("NSIM_TOKEN", "")
+    cfg["heartbeat"] = a.heartbeat
+    cfg["max_clients"] = a.max_clients
+    cfg["max_records"] = a.max_records
+    cfg["relay_max_sub"] = a.relay_max_sub
+    cfg["send_timeout"] = a.send_timeout
+    cfg["origin_utc_ms"] = a.origin_utc_ms
+    cfg["no_ident"] = a.no_ident
+    cfg["synthetic"] = a.synthetic
+    cfg["personas"] = a.personas
+    cfg["allow_cpu_fallback"] = bool(a.allow_cpu_fallback or a.profile == "rtx5080-dev" or (a.backend == "auto"))
+    cfg["minds"] = a.minds
+    cfg["minds_every"] = a.minds_every
+    cfg["minds_l1"] = a.minds_l1
+    cfg["minds_nudge"] = a.minds_nudge
+    cfg["state_dir"] = a.state_dir
+    cfg["checkpoint_every"] = a.checkpoint_every
+    cfg["oracle_provider"] = a.oracle_provider
+    cfg["oracle_url"] = a.oracle_url or os.environ.get("KOOP_ORACLE_URL", "")
+    cfg["oracle_model"] = a.oracle_model or os.environ.get("KOOP_ORACLE_MODEL", "")
+    cfg["repo_context"] = a.repo_context
+
+    for key in (
+        "agents", "backend", "device", "calib", "detail", "paths",
+        "path_codec", "path_workers", "travel", "tick", "idle_tick",
+        "rate", "vram_limit_gb",
+    ):
+        val = getattr(a, key, None)
+        if val is not None:
+            cfg[key] = val
+
+    # Synthetic fast-test safety: disable Korea-only files unless explicitly requested
+    if cfg["synthetic"]:
+        if a.paths is None:
+            cfg["paths"] = False
+        if a.travel is None:
+            cfg["travel"] = "line"
+        if a.calib is None:
+            cfg["calib"] = "none"
+        if a.detail is None:
+            cfg["detail"] = "none"
+    return cfg
+
+
+def make_backbone_hub(cfg: dict, pre: dict, log=print) -> tuple[TileHub, object | None]:
+    if cfg["synthetic"]:
+        w, h = (int(v) for v in cfg["synthetic"].lower().split("x"))
+        R = regions.synthetic(w, h)
+    else:
+        det = cfg["detail"]
+        R = regions.load_korea(
+            calib=None if cfg["calib"] == "none" else cfg["calib"],
+            **({} if det == "none" else {"detail": det}),
+        )
+
+    if cfg["personas"]:
+        pop = population.load_ko_personas(cfg["personas"], R, n=cfg["agents"] if cfg["agents"] > 0 else None, seed=cfg["seed"])
+    else:
+        pop = population.build(R, cfg["agents"], cfg["seed"])
+
+    clock = WorldClock(origin_utc_ms=cfg["origin_utc_ms"])
+
+    travel_arg = cfg["travel"]
+    if travel_arg == "table":
+        from nationsim import travel as travel_mod
+        if not travel_mod.DEFAULT_PATH.exists():
+            log(f"nationsim warning: {travel_mod.DEFAULT_PATH} missing, falling back to travel=line")
+            travel_arg = "line"
+
+    eng = Engine(
+        pop,
+        Backend(pre["backend"], pre["device"]),
+        clock=clock,
+        t_start=clock.now().game_s,
+        travel=travel_arg,
+    )
+
+    paths = None
+    if cfg["paths"]:
+        from nationsim import roadpath
+        if not roadpath.DEFAULT_PATH.exists():
+            log(f"nationsim warning: {roadpath.DEFAULT_PATH} missing, continuing with paths disabled")
+        else:
+            nw = min(8, max(0, int(cfg["path_workers"])))
+            if nw:
+                from nationsim.pathpool import PathPool
+                paths = PathPool(nw)
+            else:
+                paths = roadpath.RoadPaths.load()
+            paths.path_codec = cfg["path_codec"]
+
+    bridge = None
+    if cfg["minds"]:
+        from nationsim.minds_bridge import MindClient, MindsBridge, MindsTileHub
+        hub = MindsTileHub(
+            eng,
+            clock,
+            push_every=1.0 / max(float(cfg["rate"]), 1e-3),
+            agent_scale=pop.meta["agent_scale"],
+            max_records=cfg["max_records"],
+            ident=not cfg["no_ident"],
+            regions=R,
+            paths=paths,
+        )
+        mstate = os.path.join(cfg["state_dir"], "minds-state.json") if cfg["state_dir"] else ""
+        bridge = MindsBridge(
+            hub,
+            MindClient(cfg["minds"]),
+            every_s=cfg["minds_every"],
+            l1_max=cfg["minds_l1"],
+            nudge=cfg["minds_nudge"],
+            state_path=mstate,
+        )
+    else:
+        hub = TileHub(
+            eng,
+            clock,
+            push_every=1.0 / max(float(cfg["rate"]), 1e-3),
+            agent_scale=pop.meta["agent_scale"],
+            max_records=cfg["max_records"],
+            ident=not cfg["no_ident"],
+            regions=R,
+            paths=paths,
+        )
+    return hub, bridge
+
+
+def main(argv=None):
+    a = build_args(argv)
+    cfg = resolve_config(a)
+    pre = preflight_gpu(
+        backend=cfg["backend"],
+        device=cfg["device"],
+        vram_limit_gb=cfg["vram_limit_gb"],
+        allow_cpu_fallback=cfg["allow_cpu_fallback"],
+    )
+
+    if a.preflight_only:
+        out = dict(pre)
+        out["profile"] = cfg["profile"]
+        out["profile_spec"] = PROFILES[cfg["profile"]]
+        out["websockets_pkg"] = has_websockets_pkg()
+        print(json.dumps(out, indent=2, ensure_ascii=False), flush=True)
+        return
+
+    for w in pre.get("warnings", []):
+        print(f"nationsim warning: {w}", file=sys.stderr, flush=True)
+
+    if not pre["ok"]:
+        if pre.get("guidance"):
+            print(f"nationsim error: {pre['guidance']}", file=sys.stderr, flush=True)
+        else:
+            print(f"nationsim error: {pre.get('error', 'GPU preflight failed')}", file=sys.stderr, flush=True)
+        raise SystemExit(2)
+
+    raise_nofile()
+    t0 = time.perf_counter()
+    hub, bridge = make_backbone_hub(cfg, pre, log=lambda m: print(m, file=sys.stderr, flush=True))
+    build_s = time.perf_counter() - t0
+
+    srv = BackboneServer(
+        hub,
+        profile=cfg["profile"],
+        tick_real_s=cfg["tick"],
+        idle_tick_s=cfg["idle_tick"],
+        heartbeat_s=cfg["heartbeat"],
+        relay_max_sub=cfg["relay_max_sub"],
+        send_timeout=cfg["send_timeout"],
+        max_clients=cfg["max_clients"],
+        token=cfg["token"],
+        preflight=pre,
+        vram_limit_gb=cfg["vram_limit_gb"],
+        minds_url=cfg["minds"],
+        bridge=bridge,
+        state_dir=cfg["state_dir"],
+        checkpoint_every=cfg["checkpoint_every"],
+        seed=cfg["seed"],
+        oracle_provider=cfg["oracle_provider"],
+        oracle_url=cfg["oracle_url"],
+        oracle_model=cfg["oracle_model"],
+        repo_context_path=cfg["repo_context"],
+        log=lambda m: print(m, file=sys.stderr, flush=True),
+    )
+
+    def ready(bound_port):
+        print(
+            f"nationsim backbone listening http://{cfg['host']}:{bound_port} "
+            f"ws://{cfg['host']}:{bound_port} profile={cfg['profile']} "
+            f"agents={hub.engine.n} backend={hub.engine.B} build_s={build_s:.2f}",
+            flush=True,
+        )
+
+    try:
+        asyncio.run(srv.run(cfg["host"], cfg["port"], ready=ready))
+    finally:
+        if hasattr(hub.paths, "close"):
+            hub.paths.close()
+    s = srv.fan.snapshot()
+    print(
+        f"nationsim backbone stopped ticks={s['sim_ticks']} errors={s['sim_errors']} delivered={s['delivered']}",
+        flush=True,
+    )
+
+
+if __name__ == "__main__":
+    main()

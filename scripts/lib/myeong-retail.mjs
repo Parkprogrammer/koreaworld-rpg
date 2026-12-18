@@ -1,0 +1,163 @@
+// Offline retail cladding shared by neighbouring parcels on Namdaemun-ro.
+// Tangent distances, heights and offsets are in metres. Only the uploaded
+// mesh is quantised. Day and night coordinates share a single PNG texture.
+import assert from 'node:assert/strict';
+import { Document, NodeIO } from '@gltf-transform/core';
+import { EXTMeshoptCompression, KHRMeshQuantization } from '@gltf-transform/extensions';
+import { MeshoptEncoder } from 'meshoptimizer';
+import { Color, ShapeUtils, Vector2, Vector3 } from 'three';
+import sharp from 'sharp';
+import { watermarkGlbBuffer } from './glb-watermark.mjs';
+
+export function displayAtlas(width,height){
+  const stride=width*2;
+  const pixels=Buffer.alloc(stride*height*3);
+  const rects=new Map();
+  function cell(name,x,y,w,h,paint){
+    assert.ok(x>=0 && y>=0 && x+w<=width && y+h<=height && w>4 && h>4);
+    assert.ok(!rects.has(name));
+    for(const {x:i,y:j,w:a,h:b} of rects.values())
+      assert.ok(x+w<=i || y+h<=j || x>=i+a || y>=j+b,'overlapping '+name);
+    rects.set(name,{x,y,w,h});
+    // Extend by two texels to keep bilinear filtering inside each material.
+    for(let j=0;j<h;j++)for(let i=0;i<w;i++){
+      const ix=Math.max(0,Math.min(w-5,i-2)),iy=Math.max(0,Math.min(h-5,j-2));
+      const u=(ix+.5)/(w-4),v=(iy+.5)/(h-4);
+      const [day,night]=paint(u,v,ix,iy);
+      const offset=3*((y+j)*stride+x+i);
+      pixels.set(day,offset); pixels.set(night,offset+width*3);
+    }
+  }
+  function uv(name,l=0,r=1,b=1,t=0){
+    const {x,y,w,h}=rects.get(name);
+    return [[l,b],[l,t],[r,t],[r,b]].map(([u,v])=>[(x+2+u*(w-4))/stride,(y+2+v*(h-4))/height]);
+  }
+  const png=()=>sharp(pixels,{raw:{width:stride,height,channels:3}})
+    .png({palette:true,colours:192,dither:0,compressionLevel:9}).toBuffer();
+  return {cell,uv,png};
+}
+
+export function retailMesh(id,x0,z0,windows={}){
+  const doc=new Document(),buffer=doc.createBuffer(),scene=doc.createScene();
+  doc.getRoot().setDefaultScene(scene);
+  doc.createExtension(KHRMeshQuantization).setRequired(true);
+  doc.createExtension(EXTMeshoptCompression).setRequired(true);
+  const scale=windows.unitsPerMetre??400, palette=new Map();
+  assert.ok(Number.isSafeInteger(scale) && scale>0,'positive integer units per metre');
+  const batch=(label,r,m)=>({
+    name:id+'-'+label,
+    mat:doc.createMaterial(label).setRoughnessFactor(r).setMetallicFactor(m),
+    vertices:new Map(),pos:[],norm:[],cols:[],day:[],night:[],idx:[],
+  });
+  const stone=batch('frame',.64,.11), glass=batch('windows',windows.roughness??.38,windows.metallic??.13);
+  if(windows.receiveShadow)glass.mat.setExtras({receiveShadow:true});
+  if(windows.opacity!=null){
+    assert.ok(windows.opacity>0 && windows.opacity<1);
+    glass.mat.setAlphaMode('BLEND').setBaseColorFactor([1,1,1,windows.opacity]);
+  }
+  // Optional single-sided clear panes over an opaque, emissive interior.
+  // Keep both original batches and material indices intact for other models.
+  let panes;
+  if(windows.panelOpacity!=null){
+    const alpha=windows.panelOpacity;
+    assert.ok(Number.isFinite(alpha) && alpha>0 && alpha<1,'panel opacity');
+    panes=batch('panes',.21,.09);
+    panes.mat.setAlphaMode('BLEND').setBaseColorFactor([1,1,1,alpha]);
+  }
+  function pane(points,color){
+    assert.ok(panes && !Array.isArray(color),'set panelOpacity for plain glass');
+    emit(panes,points,color);
+  }
+  function face(points,material){
+    emit(Array.isArray(material)?glass:stone,points,material);
+  }
+  function emit(b,points,material){
+    const textured=b===glass;
+    const [a,p,q]=points.map(v=>new Vector3(...v));
+    const normal=p.sub(a).cross(q.sub(a)).normalize();
+    assert.ok(normal.lengthSq()>.99);
+    const encode=n=>n.toArray().map(v=>Math.round(v*127));
+    const flat=encode(normal);
+    const ids=points.map(([x,y,z],i)=>{
+      const xyz=[x-x0,y,z-z0].map(v=>Math.round(v*scale));
+      const uv=textured?material[i]:null;
+      // Organic forms can reuse a continuous vertex normal and tint. Flat
+      // frames and all textured panels keep their original vertex layout.
+      const sample=typeof material==='function'?material(x,y,z,normal):null;
+      const color=sample?.color??material,dir=sample?encode(sample.normal):flat;
+      const key=xyz.join()+'|'+dir.join()+'|'+(uv?uv.join():color);
+      if(b.vertices.has(key))return b.vertices.get(key);
+      const index=b.pos.length/3;
+      b.vertices.set(key,index);
+      b.pos.push(...xyz);
+      b.norm.push(...dir);
+      if(uv){
+        b.day.push(Math.round(65535*uv[0]),Math.round(65535*uv[1]));
+        b.night.push(Math.round(65535*(uv[0]+.5)),Math.round(65535*uv[1]));
+      }else{
+        if(!palette.has(color))palette.set(color,new Color(color).toArray().map(v=>Math.round(255*v)));
+        b.cols.push(...palette.get(color));
+      }
+      return index;
+    });
+    assert.equal(new Set(ids).size,ids.length,'degenerate hardware');
+    b.idx.push(ids[0],ids[1],ids[2]);
+    if(ids.length===4)b.idx.push(ids[0],ids[2],ids[3]);
+  }
+  // Point order is clockwise when seen on a map (z grows south).
+  function strip([x,z],[u,v]){
+    const length=Math.hypot(u-x,v-z),dx=(u-x)/length,dz=(v-z)/length;
+    const p=(s,y,d=0)=>[x+dx*s+dz*d,y,z+dz*s-dx*d];
+    const surface=(l,r,y,Y,d,c)=>face([p(l,y,d),p(l,Y,d),p(r,Y,d),p(r,y,d)],c);
+    const cap=(l,r,y,d,D,c)=>face([p(l,y,d),p(r,y,d),p(r,y,D),p(l,y,D)],c);
+    const end=(s,y,Y,d,D,c)=>face([p(s,y,d),p(s,Y,d),p(s,Y,D),p(s,y,D)],c);
+    function extrusion(l,r,y,Y,d,D,c,top=c,under=c){
+      surface(l,r,y,Y,D,c);
+      cap(l,r,Y,d,D,top);
+      cap(l,r,y,D,d,under);
+      end(l,y,Y,d,D,c);
+      end(r,y,Y,D,d,c);
+    }
+    return {length,dx,dz,p,surface,cap,end,extrusion};
+  }
+  function roof(points,y,c){
+    const outline=points.map(p=>new Vector2(...p));
+    for(const [a,b,d] of ShapeUtils.triangulateShape(outline,[])){
+      const at=i=>[points[i][0],y,points[i][1]];
+      face([at(a),at(d),at(b)],c);
+    }
+  }
+  function block(x0,x1,z0,z1,y,Y,c,top=c){
+    const pts=[[x0,z0],[x1,z0],[x1,z1],[x0,z1]];
+    for(let i=0;i<4;i++){
+      const side=strip(pts[i],pts[(i+1)%4]);
+      side.surface(0,side.length,y,Y,0,c);
+    }
+    face([[x0,Y,z0],[x0,Y,z1],[x1,Y,z1],[x1,Y,z0]],top);
+  }
+  async function finish(image){
+    const texture=doc.createTexture(id+' interior').setMimeType('image/png').setImage(image);
+    glass.mat.setBaseColorTexture(texture).setEmissiveTexture(texture).setEmissiveFactor([1,1,1]);
+    glass.mat.getEmissiveTextureInfo().setTexCoord(1);
+    for(const b of panes?[stone,glass,panes]:[stone,glass]){
+      assert.ok(b.pos.every(n=>Number.isInteger(n) && Math.abs(n)<32768) && b.pos.length/3<65536);
+      const accessor=(values,type='VEC3')=>doc.createAccessor().setBuffer(buffer).setType(type).setArray(values);
+      const primitive=doc.createPrimitive().setMaterial(b.mat)
+        .setIndices(accessor(new Uint16Array(b.idx),'SCALAR'))
+        .setAttribute('POSITION',accessor(new Int16Array(b.pos)))
+        .setAttribute('NORMAL',accessor(new Int8Array(b.norm)).setNormalized(true));
+      if(b===glass){
+        assert.equal(b.day.length,b.pos.length*2/3);
+        for(const [i,uv] of [b.day,b.night].entries())
+          primitive.setAttribute('TEXCOORD_'+i,accessor(new Uint16Array(uv),'VEC2').setNormalized(true));
+      }else primitive.setAttribute('COLOR_0',accessor(new Uint8Array(b.cols)).setNormalized(true));
+      scene.addChild(doc.createNode(b.name).setScale([1/scale,1/scale,1/scale])
+        .setMesh(doc.createMesh(b.name).addPrimitive(primitive)));
+    }
+    await MeshoptEncoder.ready;
+    const io=new NodeIO().registerExtensions([KHRMeshQuantization,EXTMeshoptCompression])
+      .registerDependencies({'meshopt.encoder':MeshoptEncoder});
+    return watermarkGlbBuffer(await io.writeBinary(doc),'models/heroes/'+id+'.glb');
+  }
+  return {face,pane,strip,roof,block,finish};
+}

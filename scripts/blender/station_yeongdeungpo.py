@@ -8,12 +8,15 @@ See data/transit/rail-station-houses.json, -13,11 #287 and public/rail/s_-2_1.js
 The railway renderer owns the piers and the existing 26.4 to 30.4 m deck.
 OSM and Overture data, ODbL. Reference only:
 https://commons.wikimedia.org/wiki/File:서울특별시_영등포역.jpg (2025-03-15)
-https://commons.wikimedia.org/wiki/File:영등포역사.JPG (entrance and curved soffit)
+Upper hangul, English and hanja, brushed window reveals, red glazed lintel,
+stair bay, perforated truss surround and the four horizontal window strips.
+https://commons.wikimedia.org/wiki/File:영등포역사.JPG (an earlier entrance view)
+Two staggered rows of circular spots, rolled lining and raised steel trim.
+The canopy and claret transom are an interpretation across the two dates.
 https://commons.wikimedia.org/wiki/File:Ydpsta04.jpg (paired strip lights and
 ribbed lining only, their location and dimensions here are estimates)
-Four projecting window bands, the blue name and the glazed stair bay are
-visible on the west wing. Upper heights, returns, east wing, supports and
-lights are estimates. The light panel is original static artwork.
+Blue station lettering is set in plain type. Upper heights, returns, east
+wing, supports and light positions are estimates. The light panel is original static artwork.
 """
 import json
 import math
@@ -24,7 +27,7 @@ import bpy
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts/blender"))
-from sky_hyperion import Plane, Surface
+from sky_hyperion import Plane, Surface, linear
 
 OUT = ROOT / "public/models/heroes/yeongdeungpo-station.glb"
 ORIGIN = -6238, 5562
@@ -44,8 +47,10 @@ stone = Surface("Station_tiles", .75, .025)
 glass = Surface("Recessed_glass", .23, .32)
 metal = Surface("Window_frames", .4, .51)
 warm = Surface("Night_Glow_Arcade", .31, .05, (.86,.53,.23))
-cool = Surface("Night_Glow_Concourse", .30, .06, (.28,.45,.65))
-sign = Surface("Night_Glow_Letters", .40, .05, (.64,.79,1.0))
+cool = Surface("Night_Glow_Concourse", .30, .06, (.38,.53,.74))
+# The display, circular spots and station names share a cool lamp batch.
+# Spend the sixth draw on lower-intensity light behind the glazing.
+bounce = Surface("Night_Glow_Bounce", .42, .08, (.14,.094,.052))
 
 
 def world(u, y, v):
@@ -74,7 +79,20 @@ def building(outline, bottom, top, color):
             stone.add([world(outline[i][0],y,outline[i][1]) for i in order], color,gain)
 
 
-def curtain(p, x, y, w, h, d, nx, ny, *, lit=False):
+def fin(p, x, y, d, w, h, color):
+    # Only three faces of a recessed mullion are exposed between the rails.
+    a,b = x-w/2,x+w/2
+    p.panel(metal,a,b,y,y+h,d+.117,color)
+    for u,c,e in ((a,d-.022,d+.117),(b,d+.117,d-.022)):
+        metal.add([p(u,y,c),p(u,y,e),p(u,y+h,e),p(u,y+h,c)],color,.67)
+
+
+def reflected(p, a, b, y, top, d, low, high):
+    p.panel(glass,a,b,y,top,d,low)
+    glass.colors[-4:] = [linear(c,k) for c,k in ((low,.71),(low,1),(high,1),(high,.92))]
+
+
+def curtain(p, x, y, w, h, d, nx, ny, *, lit=False, west=False):
     """Set glass back from the outer frame and split the coloured transoms."""
     pitch, rise = w/nx,h/ny
     p.box(metal,x,y,d-.075,w+.12,h,.12,INK)
@@ -89,11 +107,35 @@ def curtain(p, x, y, w, h, d, nx, ny, *, lit=False):
             zone = (i//3+round(x*3)+j*j*11+round(y)*3)%9
             if lit and (zone in (0,1,5) or (ny == 1 and zone == 7)):
                 surf = cool if zone == 5 else warm
+                if i%3 == 2 and zone != 5:
+                    surf = bounce
                 pane = 0x72878c if zone == 5 else 0x807f73
-            p.panel(surf,u,u+pitch,b,b+rise,d,pane)
-            p.panel(glass,u,u+pitch,b+rise*.72,b+rise,d+.012,0x32495b)
-        p.box(metal,u,y,d+.047,.093 if i%3==0 else .048,h,.14,RAIL if i%3==0 else INK)
-    p.box(metal,x+w/2,y,d+.047,.093,h,.14,RAIL)
+            if surf is glass:
+                reflected(p,u,u+pitch,b,b+rise,d,pane,0x9bb0be)
+            else:
+                p.panel(surf,u,u+pitch,b,b+rise,d,pane)
+                # Glare at the ceiling, with shaded partitions beyond the glass.
+                stop = b+rise*(.14+.086*(k%4))
+                reflected(p,u,u+pitch,b,stop,d+.022,INK,0x496069)
+                if zone%2:
+                    p.panel(bounce,u,u+pitch*.23,stop,b+rise*.73,d+.03,0x4b5d61)
+                if zone == 0:
+                    p.panel(bounce,u,u+pitch,b+rise*.47,b+rise*.62,d+.04,0x728187)
+                if k%3 == 0:
+                    p.panel(metal,u+.16,u+pitch*.65,b+.25,stop+.37,d+.057,INK)
+            reflected(p,u,u+pitch,b+rise*.72,b+rise,d+.028,0x334b5b,0x71848f)
+            if west:
+                # Dark inner gaskets behind the broad exterior alloy fins.
+                p.panel(metal,u+.077,u+.114,b,b+rise,d+.061,INK)
+                p.panel(metal,u,u+pitch,b+rise*.53,b+rise*.55,d+.067,INK)
+                if i%3 == 1:
+                    p.panel(metal,u+.51*pitch,u+.54*pitch,b,b+rise,d+.063,INK)
+                if ny > 1 and (j+i//3)%3 == 0:
+                    p.panel(bounce,u+.13,u+pitch-.06,b+.84,b+rise*.52,d+.049,0x6b7679)
+                if k%5 in (1,3):
+                    p.panel(cool,u+.16,u+pitch-.19,b+rise*.67,b+rise*.7,d+.082,0x9aa9ae)
+        fin(p,u,y,d,.093 if i%3==0 else .048,h,RAIL if i%3==0 else INK)
+    fin(p,x+w/2,y,d,.093,h,RAIL)
     for j in range(ny):
         b = y+j*rise
         p.box(metal,x,b,d+.057,w,.094,.17,RAIL)
@@ -119,6 +161,22 @@ def frame(p, left, right, bottom, top, d):
         p.box(metal,(left+right)/2,y,d,right-left,.14,.36,RAIL)
 
 
+def downlight(p, x, y, d, slope):
+    """Flush circular spot, with a dark rim against the bright steel."""
+    def rim(radius, lift):
+        pts = []
+        for k in range(10):
+            a = 2*math.pi*k/10
+            u,v = radius*math.cos(a),radius*math.sin(a)
+            pts.append(p(x+u, y+lift+v*slope, d+v))
+        return pts
+
+    # Winding points down, towards the traveller.
+    metal.add(rim(.225,-.041),INK)
+    metal.add(rim(.177,-.056),RAIL)
+    cool.add(rim(.135,-.066),CAP)
+
+
 def marquee(p):
     # Rolled metal soffit and end cheeks below the media bay.
     # The low lip is still above the subway shelter roofs.
@@ -132,11 +190,45 @@ def marquee(p):
             pts = [p(x,ya,za),p(x,yb,zb),p(x,8.39,zb),p(x,8.39,za)]
             metal.add(pts if x<0 else pts[::-1],RAIL)
         p.box(metal,0,ya-.035,za,24.79,.056,.065,RAIL)
+        # Narrow longitudinal seams follow the rolled centre of the lining.
+        for i in range(-6,7):
+            x = i*1.76
+            metal.add([p(x-.034,ya-.024,za),p(x+.034,ya-.024,za),
+                       p(x+.034,yb-.024,zb),p(x-.034,yb-.024,zb)],INK,.78)
     p.box(metal,0,7.08,.11,24.78,1.31,2.72,0x7e898e)
     p.box(metal,0,8.36,1.4,25.2,.18,5.55,CAP)
-    for i in range(-5,6):
-        p.box(warm,i*2.17,7.033,.66,.58,.08,.58,GLOW)
+    for i in range(-6,7):
+        x = i*1.76
+        metal.add([p(x-.034,7.055,-.05),p(x+.034,7.055,-.05),
+                   p(x+.034,7.055,1.47),p(x-.034,7.055,1.47)],INK)
+        # Slender brackets set back from the cap below the media panel.
+        p.box(metal,x,8.54,3.78,.096,.46,.13,RAIL)
+        p.panel(metal,x-.04,x+.04,8.51,8.96,3.85,INK)
+    for i in range(-3,4):
+        downlight(p,i*3.52,7.129,2.19,.149)
+    for i in range(-3,3):
+        downlight(p,(i+.5)*3.52,7.08,.87,0)
     p.box(cool,0,8.28,4.04,24.83,.08,.075,0xc9ecee)
+    p.box(metal,0,8.89,3.79,24.34,.113,.20,RAIL)
+    p.box(metal,0,8.54,3.67,24.41,.36,.063,0x647783)
+
+    # Red glazed strip above the marquee in the street elevation. Keep the
+    # existing name, railway slab and all ground-level approaches untouched.
+    p.box(metal,0,8.52,.65,16.41,1.77,1.12,INK)
+    for i in range(14):
+        a = (i-7)*1.16
+        reflected(p,a,a+1.136,8.58,10.25,1.237,0x662b37,
+                  (0x8e4446,0xae5247,0x9b4544)[i%3])
+        fin(p,a,8.55,1.25,.058,1.74,RAIL)
+        if i%4 in (0,1):
+            p.panel(bounce,a+.09,a+.39,8.62,10.07,1.263,0x974038)
+    p.box(metal,0,9.35,1.282,16.48,.05,.113,RAIL)
+    for x in (-12.23,12.23):
+        for u in (x-.067,x+.067):
+            metal.add([p(u,5.86,.21),p(u,7.18,3.04),p(u,7.22,2.73),
+                       p(u,6.09,.21)][::1 if u < x else -1],RAIL)
+        metal.add([p(x-.067,5.86,.21),p(x+.067,5.86,.21),
+                   p(x+.067,7.18,3.04),p(x-.067,7.18,3.04)],INK)
 
 
 def strip_lights(p, x, d, width, piers):
@@ -202,8 +294,16 @@ def concourse(u, v, w, text, columns):
     p.box(metal,0,5.0,-8,w,.19,14.7,0x626766)
     p.box(metal,0,4.87,-.32,w,.13,1.2,BRASS)
     p.box(warm,0,4.86,.28,w-.3,.076,.062,GLOW)
-    p.letters(metal,text,8.42,6.01,.24,INK)
-    p.letters(cool,text,8.42,6.10,.35,BLUE)
+    # Cream tile lintel, with deep cut lines behind the original blue name.
+    for i in range(-9,10):
+        a = i*(w/19)
+        p.panel(stone,a-.021,a+.021,5.01,7.16,.246,JOINT)
+    p.panel(stone,-w/2,w/2,5.96,5.999,.25,JOINT)
+    p.letters(metal,text,7.51,5.91,.30,INK)
+    p.letters(cool,text,7.51,5.98,.39,BLUE)
+    for i in range(-5,6):
+        a = i*w/11
+        p.panel(bounce,a-.79,a+.79,6.957,7.039,.287,CAP)
     # Long lines of downlights and exposed rafters above the open walk.
     for t in range(7):
         z = -.9-t*2.28
@@ -214,6 +314,27 @@ def concourse(u, v, w, text, columns):
                 continue
             p.box(warm,x,4.77,z,1.87,.07,.23,GLOW)
     undercroft(p,w,v,piers)
+
+
+def vestibule(p, x, w, active):
+    # Remain on the plinth itself, with no new geometry in the walking gaps.
+    l,r = x-w*.416,x+w*.416
+    p.panel(metal,l,r,3.14,3.29,.279,INK)
+    p.panel(bounce,l,r,3.29,3.42,.257,0x707f82)
+    p.panel(glass,l,r,1.23,1.36,.24,0x88979b)
+    if active:
+        for sign in (-1,1):
+            u = x+sign*w*.12
+            fin(p,u,.85,.224,.068,1.07,BRASS)
+        p.panel(cool,l+.12,r-.12,3.02,3.10,.29,0xa9babd)
+    for h in (5.09,7.04):
+        p.panel(metal,l,r,h,h+.088,.128,RAIL)
+    for m in range(-1,2):
+        x0 = x+m*w*.24
+        p.panel(metal,x0-.041,x0+.041,5.1,8.74,.157,INK)
+    if active:
+        p.panel(bounce,l+.14,x,5.19,6.99,.106,0x646e73)
+        p.panel(warm,l+.16,x-.02,6.81,6.92,.143,0xa39179)
 
 
 def arcade():
@@ -232,7 +353,9 @@ def arcade():
                 p.box(metal,x,.39,.19,bay-.26,.13,.38,BRASS)
                 p.box(warm,x,4.3,.22,bay-.33,.082,.1,GLOW)
                 p.box(stone,x-bay/2,-2.36,.095,.32,11.65,.26,STONE)
-                p.panel(glass,x-bay*.42,x+bay*.42,5,8.74,.09,0x344856)
+                reflected(p,x-bay*.42,x+bay*.42,5,8.74,.09,0x344856,0x617488)
+                if p.tx < -.68 or abs(p.tz) > .95:
+                    vestibule(p,x,bay,(i+round(p.x))%3 != 0)
             p.box(stone,w*.5,4.42,.095,w,.32,.39,CAP)
     tile = json.loads((ROOT / "public/rail/s_-2_1.json").read_text())
     deck = next(row for row in tile["h"]["-7,5"] if row[0][:2] == [-61841,57097])
@@ -259,10 +382,24 @@ def poster(p):
             if 0<i<7 and 0<j<10:
                 continue
             x,y = -5.58+i*1.395,13+j*1.3
+            p.panel(bounce,x+.05,x+1.33,y+.04,y+1.26,2.051,0xaca08c)
             for x0,x1 in ((x,x+.67),(x+1.34,x+.67)):
                 metal.add([p(x0,y,2.07),p(x0+.05,y,2.07),
                            p(x1+.05,y+1.3,2.07),p(x1,y+1.3,2.07)],0xc7b395)
             p.panel(metal,x,x+1.38,y,y+.061,2.09,0xb9afae)
+            p.panel(metal,x+.31,x+.352,y,y+1.30,2.072,0xc2b096)
+            p.panel(metal,x+1.06,x+1.102,y,y+1.30,2.072,0xc2b096)
+    # Connect the perforated frame back to its supports, visible from below.
+    for j in range(-4,5):
+        x = j*1.37
+        p.box(metal,x,12.946,1.17,.084,.108,1.76,RAIL)
+        p.box(metal,x,13.07,2.102,.055,14.19,.051,0xb1a48e)
+    for side in (-1,1):
+        x = side*5.46
+        for i in range(7):
+            y = 13.1+2.01*i
+            metal.add([p(x,y,.24),p(x,y+.13,.24),p(x,y+1.48,1.7),
+                       p(x,y+1.34,1.7)][::side],RAIL)
     frame(p,-4.3,4.3,14.42,26,2.24)
     p.panel(glass,-4.24,4.24,14.43,26,2.21,0x162842)
     for i,col in enumerate((0xdb7661,0xcf635b,0x9e4f56,0x783d60,0x5d3657,
@@ -288,12 +425,18 @@ def poster(p):
         w = .42+.17*i
         p.panel(warm,x-w,x+w,y,y+.06,2.35,0xfbaf66)
     p.panel(metal,-4.25,4.25,17.87,18.06,2.37,0x8c9ca6)
-    p.panel(sign,-4.25,4.25,18.14,18.78,2.41,0xe6edf5)
+    p.panel(cool,-4.25,4.25,18.14,18.78,2.41,0xe6edf5)
     for i in range(16):
         x = -4.12+i*.52
         p.panel(glass,x,x+.35,18.36,18.62,2.46,0x1d3457)
-    p.letters(sign,"서울",1.8,24.71,2.33,CAP)
-    p.letters(sign,"SEOUL",1.6,23.98,2.33,CAP)
+    p.panel(bounce,-4.24,4.24,17.68,17.83,2.32,0xaf7354)
+    for i in range(8):
+        x = 1.29+.14*math.cos(i*2.3)
+        y = 14.58+.29*i
+        w = .33+.073*i
+        p.panel(bounce,x-w,x+w,y,y+.109,2.315,0x836577)
+    p.letters(cool,"서울",1.8,24.71,2.33,CAP)
+    p.letters(cool,"SEOUL",1.6,23.98,2.33,CAP)
 
 
 def envelope():
@@ -343,7 +486,7 @@ def west_wing(pts):
     (u,v),(u2,v2) = pts[5:7]
     span = math.hypot(u2-u,v2-v)
     p = Plane(world,u2,v2,(u-u2)/span,(v-v2)/span)
-    curtain(p,4.16,9.31,8.08,26.8,.64,6,8)
+    curtain(p,4.16,9.31,8.08,26.8,.64,6,8,west=True)
     frame(p,.07,8.23,9.22,36.11,.74)
     for i in range(4):
         b = 10.77+i*6.27
@@ -351,15 +494,24 @@ def west_wing(pts):
             p.box(metal,x,b,.22,.54,3.3,.21,INK)
             p.panel(glass,x-.19,x+.19,b+.095,b+3.235,.347,0x587181)
         p.box(metal,26.9,b-.1,.62,31.04,3.5,1.05,0x65777e)
-        curtain(p,26.9,b,30.92,3.28,1.22,16,1,lit=i in (0,2))
+        curtain(p,26.9,b,30.92,3.28,1.22,16,1,lit=i in (0,2),west=True)
         frame(p,11.45,42.35,b-.035,b+3.28,1.32)
         p.box(metal,26.9,b-.18,.71,31.23,.18,1.46,INK)
         p.box(warm,26.9,b-.17,1.46,30.65,.06,.09,GLOW)
     sign_plane = Plane(p,20.3,.0)
-    sign_plane.letters(metal,"영 등 포 역",13.2,35.13,.17,INK)
-    sign_plane.letters(cool,"영 등 포 역",13.2,35.22,.34,BLUE)
-    sign_plane.letters(cool,"Yeongdeungpo Station",13.16,33.66,.34,BLUE)
+    sign_plane.letters(metal,"영 등 포 역",13.2,35.96,.17,INK)
+    sign_plane.letters(cool,"영 등 포 역",13.2,36.05,.34,BLUE)
+    # Lift both lines clear of the top projecting window seen from the road.
+    Plane(sign_plane,-1.99).letters(cool,"Yeongdeungpo Station",9.32,34.19,.51,BLUE)
+    Plane(sign_plane,4.87).letters(cool,"永登浦驛",3.39,34.24,.51,BLUE)
     poster(Plane(p,21.72,0))
+    # The three small front luminaires are visible on the rounded west return.
+    for i in range(3):
+        x = 38.74+i*1.13
+        p.box(metal,x,9.17,.48,.18,.39,.92,INK)
+        p.box(metal,x,9.39,.77,.58,.53,.65,0x3f4851)
+        cool.add([p(x+.217*math.cos(a*math.pi/5),9.654+.20*math.sin(a*math.pi/5),1.117)
+                  for a in range(10)],CAP)
 
 
 def east_wing(pts):
@@ -413,7 +565,7 @@ def build(output):
     east_wing(pts)
     arcade()
     roof()
-    budget = {batch.name: batch.emit() for batch in (stone,glass,metal,warm,cool,sign)}
+    budget = {batch.name: batch.emit() for batch in (stone,glass,metal,warm,cool,bounce)}
     print("Yeongdeungpo",budget,sum(budget.values()),"triangles")
     bpy.ops.export_scene.gltf(
         filepath=str(output), export_format="GLB", export_yup=True,

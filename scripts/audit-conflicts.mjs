@@ -11,7 +11,7 @@ import {
 import { sliverReason, minAreaRect, SLIVER_RULES } from '../src/footprint-metrics.js';
 import { SEOUL_ORIGIN, SEOUL_HERO_LANDMARKS, inHeroLandmarkExclusion, overlapsHeroLandmark } from '../src/districts.js';
 import { CONFLICT_CELL_M, conflictCellKey, heroConflictExclusions, indexConflictBounds, isAuditedRoad, isBridgeRoad } from './lib/conflict-geometry.mjs';
-import { carriageIndex, carriageFraction, isOnCarriageway, propHostTest } from './lib/carriageway-buildings.mjs';
+import { centresOverlap, carriageIndex, carriageFraction, isOnCarriageway, isHiddenFootprint, propHostTest } from './lib/carriageway-buildings.mjs';
 import './lib/world-static.mjs'; // [JS-DIET] SEOUL_HERO_LANDMARKS ← public/data/world-static.json
 
 const FIX = process.argv.includes('--fix');
@@ -130,7 +130,7 @@ async function auditChunks() {
           if (o.id <= a.id || seen.has(o.id)) continue;
           seen.add(o.id);
           if (o.x1 < a.x0 || o.x0 > a.x1 || o.z1 < a.z0 || o.z0 > a.z1) continue;
-          if (pip(a.cx, a.cz, o.P) || pip(o.cx, o.cz, a.P)) {
+          if (centresOverlap(a, o)) {
             bb.push({
               a: a.id, b: o.id,
               chunks: [a.ck, o.ck],
@@ -200,6 +200,9 @@ async function auditChunks() {
   const bc = [];
   const lmc = [];
   for (const b of B) {
+    // Same point-only records as the worker and the sliver check below.
+    // Keep them in B so the building ids in reports and --fix stay stable.
+    if (isHiddenFootprint(b.P)) continue;
     const czId = inCampus(b.cx, b.cz, 0);
     if (czId) bc.push({ building: b.id, chunk: b.ck, zone: czId, at: [Math.round(b.cx), Math.round(b.cz)] });
     for (const lm of lmExclusions) {
@@ -215,7 +218,7 @@ async function auditChunks() {
   const slByReason = {};
   for (const b of B) {
     // 역 출구로 바꾼 상자(scripts/build-station-exits.mjs): 꼭짓점을 한 점으로 모아 숨긴 것이라 파편이 아님
-    if (b.P.every((v, i) => v === b.P[i & 1])) continue;
+    if (isHiddenFootprint(b.P)) continue;
     const reason = sliverReason(b.P, b.h);
     if (!reason) continue;
     sl.push({ building: b.id, chunk: b.ck, reason, h: +b.h.toFixed(1), A: +b.A.toFixed(1), at: [Math.round(b.cx), Math.round(b.cz)] });

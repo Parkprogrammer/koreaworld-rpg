@@ -110,6 +110,8 @@ function unpackProfile(a, bi) {
       [570,17.72],[640,18.65],[670,18.8],[900,18.8],[976,19.4],[1013,19.4],
       [1025,19.05],[1040,18.2],[d.sB,d.yB]];
   }
+  // Dongjak south. Both side ramps leave the deck at the abutment.
+  if (bi===12) decks[0].exits=[[-42,-13],[-42,-26]];
   // Dongho south: the east entry and west exit cross opposite deck
   // edges at different stations. Share both openings with hanriver.js.
   if (bi===15) decks[0].exits=[[156,191],[51,82]];

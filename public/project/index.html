@@ -57,10 +57,12 @@ section{padding:54px 0;border-bottom:1px solid var(--line)}
 .steps li:not(:last-child):after{content:"→";position:absolute;right:0;top:12px;color:var(--red);font-size:22px}
 .steps p{font-size:15px}
 ol{padding:0}
-.band{display:grid;grid-template-columns:repeat(3,1fr);text-align:center;font-size:14px;font-weight:600;color:white}
-.band div{padding:12px 5px;background:#21354d}
-.band div+div{background:#395975}
-.band div:last-child{background:#526f88}
+.band{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;background:var(--paper);font-size:14px;font-weight:600}
+.band a{position:relative;isolation:isolate;background:#1b2534;color:#fff}
+.band img{aspect-ratio:1.4;object-fit:cover;transition:filter .2s}
+.band a:hover img,.band a:focus-visible img{filter:brightness(1.14)}
+.band span{position:absolute;inset:auto 0 0;padding:30px 12px 8px;background:linear-gradient(transparent,#020710de)}
+.band a:focus-visible{outline:3px solid var(--red);outline-offset:2px;z-index:1}
 .bar{gap:12px;font-size:14px;margin:8px 0}
 .bar span{width:76px}
 .bar div{flex:1}
@@ -92,7 +94,7 @@ footer p{margin-top:18px}
  .stats{grid-template-columns:1fr 1fr;gap:18px 8px;margin-top:22px}
  dt{font-size:13px}section,.closing{padding:36px 0}
  .map img{max-width:400px;margin:auto}.map figure,.results article+article{margin-top:30px}
- .band{font-size:12px}td,th{font-size:13px}
+ .band{font-size:12px}.band span{padding:22px 6px 6px;line-height:1.35}.band img{aspect-ratio:.86}td,th{font-size:13px}
 }
 </style>
 </head>
@@ -111,16 +113,16 @@ footer p{margin-top:18px}
 </div>
 <figure id="street-ko">
 <div class="panorama" id="street">
-<img src="img/hq-gwanghwamun-noon.webp" alt="Gwanghwamun">
+<img src="img/hq-gwanghwamun-noon.webp" alt="Gwanghwamun and the steps of Woldae">
 <img src="img/hq-river-sunset.webp" alt="Han River">
 <img src="img/hq-hongdae.webp" alt="Hongdae">
 </div>
-<figcaption><b>FIG. 01</b><span lang="ko">광화문의 낮, 한강의 노을, 홍대의 밤. 브라우저에서 렌더링한 게임 장면입니다.</span><span lang="en">Daylight at Gwanghwamun, sunset on the Han and night in Hongdae. All three scenes were rendered in the browser.</span></figcaption>
+<figcaption><b>FIG. 01</b><span lang="ko">광화문 월대의 낮, 한강의 노을, 홍대의 밤. 같은 도시를 브라우저에서 세 번 담았습니다.</span><span lang="en">The steps of Gwanghwamun by day, the Han at sunset and Hongdae at night. Three views of Seoul rendered in the browser.</span></figcaption>
 </figure>
 <dl id="numbers" class="stats">
 <div><dt><span lang="ko">지도 건물</span><span lang="en">Building records</span></dt><dd>9,007,300</dd></div>
 <div><dt><span lang="ko">상점 간판</span><span lang="en">Shop signs</span></dt><dd>1,227,475</dd></div>
-<div><dt><span lang="ko">랜드마크</span><span lang="en">Landmark sites</span></dt><dd data-atlas-count>1410</dd></div>
+<div><dt><span lang="ko">랜드마크</span><span lang="en">Landmark sites</span></dt><dd data-atlas-count>1456</dd></div>
 <div><dt><span lang="ko">정책 모형 시군구</span><span lang="en">Local governments</span></dt><dd>228</dd></div>
 </dl>
 <section id="overview" class="pair">
@@ -143,7 +145,7 @@ footer p{margin-top:18px}
 </section>
 <section id="landmarks">
 <small>02 / LANDMARK ATLAS</small>
-<h2><span lang="ko">전국 랜드마크 <span data-atlas-count>1410</span>곳</span><span lang="en"><span data-atlas-count>1410</span> landmark sites across Korea</span></h2>
+<h2><span lang="ko">전국 랜드마크 <span data-atlas-count>1456</span>곳</span><span lang="en"><span data-atlas-count>1456</span> landmark sites across Korea</span></h2>
 <figure><landmark-atlas></landmark-atlas>
 <figcaption><b>FIG. 03</b><span lang="ko">북쪽부터 한 칸에 한 곳씩 담았습니다. 일부 장소는 같은 모델을 사용하며, 긴 거리는 한 구간을 확대했습니다.</span><span lang="en">Each tile shows one site, ordered from north to south. Some sites share a model. Long streets are shown in detail.</span></figcaption></figure>
 </section>
@@ -157,12 +159,16 @@ footer p{margin-top:18px}
 <li><small>03 / WORKER</small><h3><span lang="ko">주변 불러오기</span><span lang="en">Stream nearby tiles</span></h3><p><span lang="ko">이동 방향에 따라 필요한 구역을 골라 별도 스레드에서 해석합니다.</span><span lang="en">Select tiles along the route and decode them in a Web Worker.</span></p></li>
 <li><small>04 / RENDER</small><h3><span lang="ko">거리별 묘사</span><span lang="en">Render by distance</span></h3><p><span lang="ko">가까운 건물은 자세히 그리고 먼 곳은 윤곽만 남깁니다.</span><span lang="en">Draw nearby details and simplify distant geometry.</span></p></li>
 </ol>
-<div class="band"><div><span lang="ko">근경 / 간판과 출입구</span><span lang="en">Near / Storefronts</span></div><div><span lang="ko">중경 / 건물 외벽</span><span lang="en">Mid / Facades</span></div><div><span lang="ko">원경 / 도시 윤곽</span><span lang="en">Far / Skyline</span></div></div>
-<figcaption><b>FIG. 04</b><span lang="ko">지도 처리 과정과 거리별 표현 단계</span><span lang="en">Map pipeline and levels of detail</span></figcaption>
+<div class="band">
+<a href="img/samseong-entry.webp"><img loading="lazy" src="img/samseong-entry.webp" width="896" height="504" alt=""><span lang="ko">근경 / 코엑스</span><span lang="en">Near / COEX</span></a>
+<a href="img/samseong-parnas.webp"><img loading="lazy" src="img/samseong-parnas.webp" width="960" height="635" alt=""><span lang="ko">중경 / 파르나스</span><span lang="en">Mid / Parnas</span></a>
+<a href="img/samseong-skyline.webp"><img loading="lazy" src="img/samseong-skyline.webp" width="896" height="553" alt=""><span lang="ko">원경 / 영동대로</span><span lang="en">Far / Skyline</span></a>
+</div>
+<figcaption><b>FIG. 04</b><span lang="ko">삼성역 일대를 가까이서부터 멀리까지 바라봤습니다. 사진을 참고해 창 간격과 건물 윤곽을 맞추고, 먼 건물은 불 켜진 층을 무늬로 표현했습니다.</span><span lang="en">Samseong Station at three distances. Reference photographs guide window spacing and rooflines. At a distance, a simple pattern suggests lit floors.</span></figcaption>
 </figure>
 <article id="vision" style="margin-top:32px">
 <h3><span lang="ko">화면 밖의 사람들은 무엇을 할까요?</span><span lang="en">What happens beyond the camera?</span></h3>
-<p><span lang="ko">시민의 생활과 3D 표현은 따로 계산합니다. 서울은 기본 6만 명, 다른 지역은 주변 인구에 따라 3천~1만 2천 명의 일과를 모의합니다. 홍대에서 신혜란 씨가 알려 준 숲길을 걷고 친구 이준엽 씨를 통해 연남동 카페 골목을 발견해 보세요. 혜란 씨에게 그 얘기를 들려주면 다음 산책은 골목에서 시작할 수 있습니다.</span><span lang="en">Daily routines run separately from 3D animation. The default simulation covers 60,000 people in Seoul and 3,000 to 12,000 in a local area elsewhere. In Hongdae, Shin Hye-ran shows you the old railway path. Her friend Lee Jun-yeop points you to a cafe alley. Tell Hye-ran about it, and your next walk can start there.</span></p>
+<p><span lang="ko">서울에서는 기본 6만 명, 다른 지역에서는 주변 인구에 따라 3천~1만 2천 명의 일과를 모의합니다. 화면에 보이는 사람만 자세히 그립니다. 친구와 나란히 걸어 카페에 들어가면 같은 탁자에서 이야기를 이어갈 수 있습니다. 다음에 그 길에서 마주치면 친구가 함께한 산책을 떠올리며 먼저 인사하기도 합니다.</span><span lang="en">We simulate daily routines for 60,000 residents in Seoul by default and 3,000 to 12,000 in other local areas. Only nearby people need detailed animation. Walk to a café with a friend and carry on the conversation at a shared table. Meet on that street another day and your friend may remember the walk and greet you first.</span></p>
 <a href="https://github.com/yj-yu/koreaworld-rpg/blob/main/docs/research/LIVING-CITY-ARCHITECTURE.md"><span lang="ko">시민 시뮬레이션 설계</span><span lang="en">Citizen architecture</span> ↗</a>
 <a href="https://github.com/yj-yu/koreaworld-rpg/blob/main/docs/CITIZEN-MEMORY.md"><span lang="ko">이웃이 기억하는 인사와 장소</span><span lang="en">The greetings and places neighbors remember</span> ↗</a>
 </article>
@@ -246,6 +252,6 @@ openSource();
 addEventListener('hashchange',openSource);
 </script>
 <!-- /i18n:skip -->
-<script src="atlas.js?v=244e01b7123e"></script>
+<script src="atlas.js?v=759d1d8f14e3"></script>
 </body>
 </html>

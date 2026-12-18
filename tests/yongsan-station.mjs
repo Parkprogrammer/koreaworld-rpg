@@ -4,7 +4,10 @@ import fs from 'node:fs';
 import { DoubleSide, Raycaster, Scene, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from '../public/lib/meshopt_decoder.js';
-import { decodeTerrainOverview, decodeTerrainTile } from '../src/chunk-format.js';
+import { polygonArea, sliverReason } from '../src/footprint-metrics.js';
+import { decodeChunk, decodeTerrainOverview, decodeTerrainTile } from '../src/chunk-format.js';
+import { createWalking } from '../src/walking.js';
+import { createWalkCamera } from '../public/structs/walk-camera.js';
 import { ChunkCollider, sampleTri } from '../src/streamer.js';
 import { SEOUL_ORIGIN as origin } from '../src/districts.js';
 import { createRealChunkReader } from './helpers/real-chunks.mjs';
@@ -29,6 +32,15 @@ try {
   const { x, z, ry } = station, c = Math.cos(ry), s = Math.sin(ry);
   const world = (u, v) => ({ x: x + c * u + s * v, z: z - s * u + c * v });
   assert.ok(station.farMesh && station.approxDims && station.footprints.length);
+  station.farMesh.updateMatrixWorld();
+  function silhouette(u, v) {
+    const p = world(u, v);
+    const ray = new Raycaster(new Vector3(p.x, station.y+55, p.z), new Vector3(0,-1,0));
+    return (ray.intersectObject(station.farMesh)[0]?.point.y ?? -Infinity) - station.y;
+  }
+  assert.ok(silhouette(0, 0) > 38, 'vault above the tracks');
+  assert.ok(silhouette(-22, 90) > 37, 'round entrance crown');
+  assert.ok(silhouette(-5, 107) < 31, 'round entrance has no square corner');
   // 충돌체만 열고 GLB 바닥이 출구를 덮는 경우도 검사한다.
   const bytes = fs.readFileSync('public/' + station.glb);
   const { scene } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(
@@ -73,12 +85,14 @@ try {
   const base = sampleTri(t.heights, t.n, t.n, t.x0, t.z0, t.cell, x, z, t.cover);
   const up = new Raycaster(new Vector3(), new Vector3(0, 1, 0), 0, 3);
   const ahead = new Raycaster();
+  const plaza = new ChunkCollider();
   let ramp = 0;
 
   for (const tx of [-3, -2]) for (const tz of [7, 8]) {
     const tile = (i, j) => file('height_' + (Math.floor(tx / 2) + i) + '_' + (Math.floor(tz / 2) + j));
     const a = tx & 1 ? 1 : -1, b = tz & 1 ? 1 : -1;
     const chunk = load(tx, tz, { demBuf: tile(0, 0), extraDemBufs: [tile(a, 0), tile(0, b), tile(a, b)] });
+    plaza.setChunk(tx + ',' + tz, chunk.coll);
     for (const { pts, w, ys, bridge } of chunk.roads) {
       if (bridge && ys) for (let i = 0; i < pts.length; i++) {
         const [px, pz] = pts[i], u = (px - x) * c - (pz - z) * s, v = (px - x) * s + (pz - z) * c;
@@ -109,6 +123,145 @@ try {
       buildings++;
     }
   }
+  // 1번 출구부터 OSM 406447428을 따른 폭 2.6 m의 지상 통로.
+  // 시각적인 계단은 바로 옆이다. GLB만 검사하면 별도 청크의 주택을 놓친다.
+  const [lat, lon] = exits.find(a => a[3] === '1');
+  assert.ok(!plaza.hits({ x: (lon - origin.lon) * origin.kx, z: (origin.lat - lat) * origin.kz }, 2), 'streamed building at exit 1');
+  for (let v = 61; v <= 98; v += .25) {
+    const u = -69.48 + .033 * (v - 92.66);
+    assert.ok(!plaza.hits(world(u, v), 1.3), 'station approach ' + v);
+  }
+  for (let u = -64; u <= -46; u++) for (let v = 68; v <= 98; v++) {
+    assert.ok(!plaza.hits(world(u, v), .75), 'building in visual stairs ' + [u, v]);
+  }
+  // 패션파크와 광장이 공유하는 OSM 492722395 / 926264165 경계.
+  // 잘못 들어갔던 주택이 쇼윈도와 46 m 보행로를 가리지 않아야 한다.
+  const walk = new Raycaster(new Vector3(), new Vector3(-s, 0, -c), 0, 5);
+  for (let u = 4; u <= 50; u += .25) {
+    const v = 106.957 - .07475 * u;
+    assert.ok(plaza.hits(world(u, v - .35), .28), 'shop backing ' + u);
+    for (const d of [.55, 2, 4]) {
+      const p = world(u, v + d);
+      assert.ok(!plaza.hits(p, .35) && !coll.hits(p, .35), 'plaza obstruction ' + [u, d]);
+    }
+    if (u % 2) continue;
+    const p = world(u, v + 4);
+    walk.ray.origin.set(p.x, 1.7, p.z);
+    const hit = walk.intersectObject(scene, true)[0];
+    assert.ok(hit && Math.abs(hit.distance - 4) < .25, 'shopfront alignment ' + u);
+  }
+  // 면적이 0인 두 점을 중앙 건물 안에 남기면 역 앞을 걸을 수 있어도
+  // 건물 중첩 검사에 실패한다. 세 구획은 두 이음선만 공유해야 한다.
+  const tile = decodeChunk(file('c_-3_8'));
+  let prev;
+  for (const i of [195, 196, 193]) {
+    const { pts, h } = tile.buildings[i];
+    assert.ok(polygonArea(pts) > 19 && !sliverReason(pts, h), 'invalid hall bay ' + i);
+    const u = j => (pts[j] - x) * c - (pts[j + 1] - z) * s;
+    assert.ok(Math.min(u(0), u(6)) > Math.max(u(2), u(4)) + 4, 'inverted hall bay ' + i);
+    if (prev) assert.deepEqual(Array.from(pts.slice(2, 6)), prev, 'hall seam ' + i);
+    prev = [pts[0], pts[1], pts[6], pts[7]];
+  }
+  // ?arch=1 모드의 주거 인스턴스도 같은 자리를 다시 막으면 안 된다.
+  const arch = fs.readFileSync('public/data/arch-inst/-3_8.bin');
+  for (let o = 48; o < arch.length; o += 28) {
+    assert.ok(![188, 189, 193, 195, 196, 199].includes(arch.readUInt16LE(o + 26)), 'old footprint on the plaza');
+  }
+  // Two anonymous house boxes used to cover OSM plaza 926264165. Keep their
+  // tile indices, but only the model's low planter and metal units can collide.
+  const front = decodeChunk(file('c_-3_8'));
+  for (const [i, u, v, h] of [[188,-32.7,128.15,.5], [189,-1.36,116.66,1.82]]) {
+    const b = front.buildings[i], p = world(u, v);
+    assert.equal(b.pts.length, 2, 'house or point collider in plaza ' + i);
+    assert.ok(!plaza.hits(p, .35) && coll.hits(p, .35), 'only station base ' + i);
+    assert.ok(coll.push({ ...p }, .35, station.y + h - .1), 'base collision ' + i);
+    assert.ok(!coll.push({ ...p }, .35, station.y + h + .2), 'no old house above base ' + i);
+  }
+  // Walk in front of the concourse and turn towards the crossing, including
+  // the margin of the nearest point of the old footprint.
+  for (let i = 0; i <= 96; ++i) {
+    for (const p of [world(-53 + i*.5,113.45), world(-21,113.45+i*.2)]) {
+      assert.ok(!coll.hits(p, 1.3) && !plaza.hits(p, 1.3), 'forecourt passage ' + i);
+    }
+  }
+  // GLB만 열어 보면 계단이 온전해도 실제 시민은 평지로 들어가 사라질 수 있다.
+  // 54개 디딤판에 경사면을 대고, 양쪽 계단참과 문 앞에서의 회전도 확인한다.
+  const lanes = [-62.5, -57.3, -52, -48.35, -46.25];
+  const down = new Raycaster(new Vector3(), new Vector3(0, -1, 0), 0, 11);
+  const ground = (a, b) => sampleTri(t.heights, t.n, t.n, t.x0, t.z0, t.cell, a, b, t.cover);
+  const support = (a, b, y, step) => Math.max(ground(a, b), lm.platformAt(a, b, y, step));
+  for (const [key, list] of plaza.byChunk) coll.setChunk(key, list);
+  for (let i = 0; i < 54; i++) {
+    const v = 95.25 - .5 * i - 1.5 * Math.floor(i / 18);
+    for (const u of lanes) {
+      const p = world(u, v);
+      down.ray.origin.set(p.x, 10, p.z);
+      const tread = down.intersectObject(scene, true)[0];
+      assert.ok(tread && Math.abs(support(p.x, p.z) - station.y - tread.point.y) < .012,
+        'step out of reach at ' + [i, u]);
+    }
+  }
+  for (const u of [-65.1, -60, -54.7, -49.4, -47.3, -45.2]) {
+    for (const v of [94, 89, 84, 77, 71, 66]) {
+      const p = world(u, v);
+      assert.ok(coll.push(p, .35, support(p.x, p.z) + .5), 'open rail at ' + [u, v]);
+    }
+  }
+  for (let u = -64.5; u < -45.7; u += .25) {
+    const p = world(u, 64), y = support(p.x, p.z);
+    assert.ok(Math.abs(y - station.y - 9.25) < .01 && !coll.push(p, .35, y + .5), 'upper landing ' + u);
+  }
+  // 1번 출구 지상 통행 때는 낮은 시야를 막지 않아야 한다. 위에서는
+  // 유리문 모서리와 기둥을 향하는 사선 카메라도 실제 메시와 대조한다.
+  for (const [u, v, angle] of [[-64.45, 64, 56], [-46.25, 65, -40], [-64.45, 74, 44], [-46.25, 74, -48], [-69, 65, 0]]) {
+    const a = ry + angle * Math.PI / 180, p = world(u, v);
+    const target = new Vector3(p.x, support(p.x, p.z) + 1.6, p.z);
+    const eye = target.clone().add(new Vector3(-Math.sin(a) * 6.73, 1.93, -Math.cos(a) * 6.73));
+    createWalkCamera(coll)(eye, target, 1 / 30);
+    const d = eye.distanceTo(target);
+    // 출구는 7m 유지. 계단참은 유리문까지 3m, 옆 기둥 샘플은 중심선상 여유가 1.1m다.
+    assert.ok(d > (u === -69 ? 6.9 : v === 74 ? 1 : 3), 'camera too close at ' + [u, v]);
+    const sight = new Raycaster(eye, target.clone().sub(eye).normalize(), .12, d);
+    sight.ray.origin.y -= station.y;
+    assert.equal(sight.intersectObject(scene, true).length, 0, 'occluded at ' + [u, v]);
+  }
+  // 이동은 실제 키 입력 경로를 양방향으로 밟는다. 이 구간은 위에서
+  // 차도와 청크 보도가 계단에 겹치지 않는 것을 별도로 검사했다.
+  const person = { position: new Vector3(), rotation: { set() {} },
+    userData: Object.fromEntries(['la', 'ra', 'll', 'rl'].map(k => [k, { rotation: {} }])) };
+  for (const u of lanes) {
+    const start = world(u, 98);
+    const pos = new Vector3(start.x, ground(start.x, start.z), start.z);
+    const st = { pos, vy: 0, yaw: 0, walkPhase: 0, camYaw: ry, onGround: true };
+    const keys = new Set(['KeyW']);
+    const { updateWalk } = createWalking([coll, st, {}, {}, keys, new Vector3()],
+      [ground, support, () => {}, () => person], {});
+    for (const dir of [1, -1]) {
+      if (dir < 0) {
+        const target = pos.clone();
+        target.y += 1.6;
+        const eye = target.clone().add(new Vector3(-s * 6.73, 1.93, -c * 6.73));
+        createWalkCamera(coll)(eye, target, 1 / 30);
+        const v = (eye.x - x) * s + (eye.z - z) * c;
+        assert.ok(v > 62.09 && eye.distanceTo(target) > 1.5, 'camera through upper doors ' + u);
+        keys.add('ShiftLeft');
+        st.camYaw += Math.PI;
+      }
+      const speed = dir > 0 ? 1.4 : 5, n = Math.ceil(34 * 30 / speed);
+      for (let i = 0; i < n; ++i) {
+        const before = pos.y, level = support(pos.x, pos.z);
+        updateWalk(34 / (speed * n));
+        const next = support(pos.x, pos.z);
+        // 5 m/s × 31.33% / 30 Hz. 하행은 중력에 의해 발이 바닥을 뒤따른다.
+        assert.ok(Math.abs(next - level) < .053 && Math.abs(pos.y - next) < .05, 'stair surface ' + [u, dir, i]);
+        assert.ok(st.onGround && Math.abs(pos.y - before) < .08, 'step jump ' + [u, dir, i]);
+      }
+      const end = world(u, dir > 0 ? 64 : 98);
+      assert.ok(Math.hypot(pos.x - end.x, pos.z - end.z, pos.y - support(end.x, end.z)) < .01,
+        'stair route ' + [u, dir]);
+    }
+  }
   assert.ok(roads && buildings && ramp > 30);
   console.log('[PASS] Yongsan Station', { exits: exits.length, roads, buildings, ramp });
 } finally { lm.dispose(); }
+assert.equal(coll.viewWalls, undefined, 'discard the station camera walls');

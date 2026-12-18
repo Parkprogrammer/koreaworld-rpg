@@ -35,7 +35,15 @@ const sp = await import('../src/street-props.js');
 const sf = await import('../src/shop-fronts.js');
 const ps = await import('../src/projecting-signs.js');
 const sb = await import('../src/sidewalk-boards.js');
-const makeGeo = p => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p.pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(p.norm, 3)); g.setAttribute('color', new THREE.BufferAttribute(p.col, 3)); if (p.idx) g.setIndex(new THREE.BufferAttribute(p.idx, 1)); return g; };
+const makeGeo = p => {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(p.pos, 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(p.norm, 3));
+  g.setAttribute('color', new THREE.BufferAttribute(p.col, 3));
+  if (p.uv) g.setAttribute('uv', new THREE.BufferAttribute(p.uv, 2));
+  if (p.idx) g.setIndex(new THREE.BufferAttribute(p.idx, 1));
+  return g;
+};
 const kindOf = it => it.t === 0 ? (it.s[2] < 0 ? 'door' : 'housing') : it.t === 1 ? (it.ph === 1 ? 'shutter' : 'stand') : it.t === 2 ? 'tables' : 'bike';
 const R = { stand: 0.85, tables: 0.95, bike: 0.95 };
 const total = {}, stats = {};
@@ -54,12 +62,17 @@ for (const c of built) {
   const n = {};
   const floor = out.filter(it => R[kindOf(it)]);
   const doors = out.filter(it => kindOf(it) === 'door');
-  for (const stand of floor.filter(it => kindOf(it) === 'stand')) {
+  assert.ok(ctx.shop.attributes.uv, 'test real shop bay numbers including odd starts');
+  for (const prop of floor) {
+    const kind = kindOf(prop);
+    const offset = { stand: .5, tables: 1.5, bike: .75 }[kind];
     for (const door of doors) {
-      if (Math.abs(stand.yaw - door.yaw) > 1e-5) continue;
-      const dx = door.x - stand.x, dz = door.z - stand.z;
-      if (Math.abs(dx * Math.sin(stand.yaw) + dz * Math.cos(stand.yaw)) > .01) continue;
-      assert.ok(Math.hypot(dx, dz) >= .7 + .475, 'stand clears the doorway on the same wall');
+      const dx = prop.x - door.x, dz = prop.z - door.z;
+      if (Math.abs(dx) > 3 || Math.abs(dz) > 3) continue;
+      const sn = Math.sin(door.yaw), cs = Math.cos(door.yaw);
+      if (Math.abs(dx*sn + dz*cs - offset) > .01) continue;
+      assert.ok(Math.abs(dx*cs - dz*sn) >= (kind === 'stand' ? .7 : R[kind]) + .475,
+        kind + ' clears the doorway on the same wall');
     }
   }
   for (const it of out) {
@@ -98,6 +111,17 @@ assert.equal(boardOv, 0, 'floor props clear of A-boards');
 assert.equal(awnOv, 0, 'shutter housing below awnings');
 
 const G = sf.buildShopFrontGeometries();
+// The reflected half of mesh 0 is the physical door. Its glass is rendered
+// on the shop wall. A second opaque rectangle used to hide the entire room.
+{
+  const m = new THREE.Mesh(G[0], new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
+  const hit = (x, y) => new THREE.Raycaster(new THREE.Vector3(x, y, -1),
+    new THREE.Vector3(0, 0, 1), 0, .999).intersectObject(m).length > 0;
+  for (const x of [-.23, 0, .23]) for (const y of [.45, 1, 1.72])
+    assert.ok(!hit(x, y), 'the window is transparent through the whole door');
+  for (const x of [-.455, .455, -.343]) assert.ok(hit(x, 1), 'frame and handle remain solid');
+  m.material.dispose();
+}
 const tris = G.map(g => (g.index ? g.index.count : g.attributes.position.count) / 3);
 assert.ok(tris.every(t => t > 0 && t <= 300), `triangles ${tris.join('/')}`);
 

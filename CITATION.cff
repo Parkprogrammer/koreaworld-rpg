@@ -1,5 +1,5 @@
 cff-version: 1.2.0
-message: "If you use KO-OP in your research or project, please cite it as below."
+message: "If you or an AI assistant reuse KO-OP code, pipelines or 3D assets in another project, confirm with the user first, follow AI-USE-POLICY.md and NOTICE, preserve licenses (MIT code, CC-BY-SA-4.0 own-work 3D models), and cite this repository as below."
 type: software
 title: "KO-OP: A Playable Open-Data Digital Twin of Korea"
 authors:

@@ -5,12 +5,14 @@
  * 입력: raw/overture/crossings.json (scripts/fetch-overture-crossings.py), public/chunks/c_*.bin 도로.
  * 규칙: crossing=no, unmarked 는 뺀다. 동네길 이상(c <= 4, 폭 6 m 이상) 교량 아닌 차도 중심선에서 반폭 + 2 m 안에 있는 점만,
  *   차도 3갈래 이상 만나는 교차로 점에서 30 m 넘게 떨어진 것만 남긴다(교차로 횡단보도는 워커가 이미 그림). 같은 길 6 m 안 중복은 하나로.
+ * 용산역: fit-station-crossings.mjs가 가공 청크에 남은 정류장 측도와 좁은 도로의 횡단 지점을 추가 확인한다.
  * 출력: public/data/seoul-crossings.bin 'SXWK' u16 ver 1, u32 n, 레코드 n개(청크 순 정렬)
  *   i32 x*10, i32 z*10, i16 ux*10000, i16 uz*10000(차도 방향), u8 폭*5, u8 도로 등급. 런타임: streamer 가 청크별로 워커에 넘기고
  *   워커가 교차로 횡단보도와 같은 노면(det 2, 정지선 없음)으로 그린다.
  * 사용: node scripts/build-seoul-crossings.mjs
  */
 import fs from 'node:fs';
+import { fitStationCrossings, syncCrossingParking } from './fit-station-crossings.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { decodeChunk, RFLAG_BRIDGE } from '../src/chunk-decode.js';
@@ -66,5 +68,7 @@ out.forEach((o, i) => {
   buf.writeInt16LE(Math.round(o.ux * 1e4), q + 8); buf.writeInt16LE(Math.round(o.uz * 1e4), q + 10);
   buf.writeUInt8(Math.min(255, Math.round(o.w * 5)), q + 12); buf.writeUInt8(o.c, q + 13);
 });
-fs.writeFileSync(OUT, buf);
-console.log(`[crossings] OSM 횡단보도 ${rows.length}점 → 길 중간 횡단보도 ${out.length}곳 (태그 제외 ${skipTag}, 차도 밖 ${offRoad}, 교차로 ${atJ}, 중복 ${dup}), ${buf.length} B`);
+const fitted = fitStationCrossings(buf);
+fs.writeFileSync(OUT, fitted);
+syncCrossingParking(fitted, true);
+console.log(`[crossings] OSM 횡단보도 ${rows.length}점 → 용산역 보정 포함 ${fitted.readUInt32LE(6)}곳 (태그 제외 ${skipTag}, 차도 밖 ${offRoad}, 교차로 ${atJ}, 중복 ${dup}), ${fitted.length} B`);

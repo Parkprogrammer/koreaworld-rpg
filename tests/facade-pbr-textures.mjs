@@ -39,7 +39,8 @@ assert.ok('villa_brick_albedo'.endsWith('o') && !'facade_detail_atlas'.endsWith(
 assert.ok(UI.pbr.every(n => n[0] !== 'b' || n.startsWith('bark')), 'only bark gets the 2.5x vertical repeat');
 assert.ok(UI.pbrB.some(r => JSON.stringify(r) === JSON.stringify([0, 'uR01Fac', 'tR01BrickA', 'tR01At', 13, 14])));
 for (const k of ['uR01Fac', 'tR01BrickA', 'tR01At']) assert.ok(UI.r01[0].split(',').includes(k), `wall uniform ${k}`);
-assert.ok(UI.hk.some(h => h[0] === 'wall' && h[1] === 'r01-wall-detail-v5-t45'), 'wall program cache key bumped');
+assert.ok(UI.hk.some(h => h[0] === 'wall' && h[1] === 'r01-wall-detail-v6-t45'), 'wall program cache key bumped');
+assert.ok(UI.hk.some(h => h[0] === 'glass' && h[1] === 'seoul-parallax-glass-v4-t45'), 'glass program cache key bumped');
 
 // 3. No new materials, hooks or draw calls: the wall material samples two more textures, nothing else is created
 assert.deepEqual(Object.keys(UI.mats), ['wall', 'glass', 'shop', 'road', 'tree0', 'tree1', 'trunk']);

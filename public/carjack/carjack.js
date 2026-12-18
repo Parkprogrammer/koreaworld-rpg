@@ -528,7 +528,6 @@ export function createCarjack(g) {
       const r = random();
       if (r < 0.45) { const won = 1000 * (1 + ((random() * 30) | 0)); G().quests?.addWon?.(won); toast(fmt(T.cash, { w: won.toLocaleString() })); }
       else if (r < 0.7) toast(pick(ITEMS));
-      radioOn(-2);
     }, 1400);
   }
 
@@ -892,57 +891,38 @@ export function createCarjack(g) {
     camera.position.copy(eye); camera.lookAt(look.add(eye));
   }
 
-  // ---- 6. 차 라디오 (R): 웹오디오로 그 자리에서 만드는 짧은 반복곡, 외부 음원 없음 ----
-  const STATIONS = [
-    { n: '📻 남산 시티팝 FM 95.3', bpm: 106, root: 50, prog: [[0, 4, 7, 11], [-3, 0, 4, 7], [2, 5, 9, 12], [-5, -1, 2, 5]], scale: [0, 2, 4, 7, 9, 11], lead: 'triangle', drums: 1 },
-    { n: '📻 한강 트로트 104.1', bpm: 132, root: 45, prog: [[0, 3, 7], [5, 8, 12], [7, 11, 14], [0, 3, 7]], scale: [0, 3, 5, 7, 10], lead: 'square', drums: 2 },
-    { n: '📻 관악 로파이 88.8', bpm: 78, root: 48, prog: [[0, 3, 7, 10], [5, 8, 12, 15], [-2, 2, 5, 9], [3, 7, 10, 14]], scale: [0, 3, 5, 7, 10], lead: 'sine', drums: 3 },
-  ];
-  let ac = null, out = null, noise = null, station = -1, nextT = 0, step = 0, melody = null, timer = null;
-  const hz = n => 440 * 2 ** ((n - 69) / 12);
-  function tone(type, n, t, len, vol, dest = out) {
-    const o = ac.createOscillator(), gn = ac.createGain();
-    o.type = type; o.frequency.value = hz(n); gn.gain.setValueAtTime(0, t); gn.gain.linearRampToValueAtTime(vol, t + 0.012); gn.gain.exponentialRampToValueAtTime(0.0008, t + len);
-    o.connect(gn).connect(dest); o.start(t); o.stop(t + len + 0.02);
-  }
-  function hit(kind, t) {
-    if (kind === 'k') { const o = ac.createOscillator(), gn = ac.createGain(); o.frequency.setValueAtTime(130, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.14); gn.gain.setValueAtTime(0.5, t); gn.gain.exponentialRampToValueAtTime(0.001, t + 0.22); o.connect(gn).connect(out); o.start(t); o.stop(t + 0.25); return; }
-    const s = ac.createBufferSource(), f = ac.createBiquadFilter(), gn = ac.createGain();
-    s.buffer = noise; f.type = 'highpass'; f.frequency.value = kind === 'h' ? 7000 : 1500;
-    gn.gain.setValueAtTime(kind === 'h' ? 0.07 : 0.22, t); gn.gain.exponentialRampToValueAtTime(0.001, t + (kind === 'h' ? 0.05 : 0.16));
-    s.connect(f).connect(gn).connect(out); s.start(t); s.stop(t + 0.2);
-  }
-  function schedule() {
-    if (!ac || station < 0) return;
-    const S = STATIONS[station], q = 60 / S.bpm / 4;
-    while (nextT < ac.currentTime + 0.25) {
-      const bar = (step >> 4) & 3, s16 = step & 15, ch = S.prog[bar], t = nextT;
-      if (s16 === 0 || (S.drums !== 2 && s16 === 8)) for (const c of ch) tone(S.drums === 3 ? 'sine' : 'triangle', S.root + 12 + c, t, q * 7, 0.05);
-      if (S.drums === 2 ? s16 % 4 === 0 : [0, 6, 8, 14].includes(s16)) tone('sawtooth', S.root - 12 + ch[S.drums === 2 && s16 % 8 ? 2 : 0], t, q * 2.5, 0.09);
-      if (S.drums === 2) { if (s16 % 4 === 0) hit('k', t); if (s16 % 4 === 2) hit('h', t); }
-      else { if (s16 === 0 || s16 === 10) hit('k', t); if (s16 === 4 || s16 === 12) hit('s', t); if (s16 % 2 === 0 && S.drums === 1) hit('h', t); if (S.drums === 3 && s16 % 4 === 2) hit('h', t); }
-      const mn = melody[step & 63]; if (mn != null) tone(S.lead, S.root + 24 + mn, t, q * (S.drums === 3 ? 3 : 1.8), S.lead === 'square' ? 0.03 : 0.05);
-      nextT += q; step++;
-    }
+  // ---- 6. 라디오(R). 운전할 때 재생기만 미리 준비하고, 청취를 선택하기 전에는
+  // 음원을 받지 않는다. 폰에서 직접 고른 음악은 차에서 내려도 유지한다.
+  let station = -1, radio = null, tuning = null, dial = 0, warmed = false;
+  function prepareRadio() {
+    // An offline import must not retry at the frame rate. The radio button can retry.
+    warmed = true;
+    if (!tuning) tuning = import(new URL('music/player.js', D.baseURI).href).then(m => {
+      const sound = m.soundtrack();
+      sound.listen((s, timeOnly) => {
+        if (timeOnly) return;
+        station = s.owner === 'radio' && s.intent ? s.index : -1;
+        if (s.owner === 'radio' && (s.status === 'failed' || s.status === 'resume')) toast('라디오를 다시 눌러 주세요.');
+      });
+      return radio = { sound, tracks: m.tracks };
+    }).catch(() => { tuning = null; });
+    return tuning;
   }
   function radioOn(i) {
-    if (i === -1 || (i === -2 && station >= 0)) { if (i === -1 && station >= 0) { station = -1; clearInterval(timer); timer = null; } return; }
-    try {
-      ac ||= globalThis.__koopAC ||= new (window.AudioContext || window.webkitAudioContext)();
-      if (!out) {
-        out = ac.createGain(); out.gain.value = 0.16; const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 5200; out.connect(lp).connect(ac.destination); out.lp = lp;
-        noise = ac.createBuffer(1, ac.sampleRate * 0.3, ac.sampleRate); const d = noise.getChannelData(0); for (let k = 0; k < d.length; k++) d[k] = random() * 2 - 1;
-      }
-      ac.resume?.();
-    } catch { return; }
-    station = i === -2 ? (random() * STATIONS.length) | 0 : i;
-    if (station >= STATIONS.length) { station = -1; clearInterval(timer); timer = null; toast(T.radioOff); return; }
-    const S = STATIONS[station];
-    out.lp.frequency.value = S.drums === 3 ? 1400 : 5200;
-    melody = Array.from({ length: 64 }, (_, k) => (random() < (k % 4 === 0 ? 0.7 : 0.3) ? S.scale[(random() * S.scale.length) | 0] + (random() < 0.2 ? 12 : 0) : null));
-    nextT = ac.currentTime + 0.05; step = 0;
-    if (!timer) timer = setInterval(schedule, 60);
-    toast(S.n);
+    if (i === -2) { if (!warmed) prepareRadio(); return; }
+    const token = ++dial;
+    if (i < 0) {
+      if (radio?.sound.state().owner === 'radio') radio.sound.stop();
+      return;
+    }
+    const play = () => {
+      if (token !== dial || st.mode !== 'drive') return;
+      if (!radio) { toast('라디오를 다시 눌러 주세요.'); return; }
+      if (i >= radio.tracks.length) { radio.sound.stop(); toast(T.radioOff); return; }
+      radio.sound.start(i, 'radio', true);
+      toast('📻 ' + radio.tracks[i][1]);
+    };
+    if (radio) play(); else prepareRadio().then(play);
   }
 
   // ---- 모바일 버튼: 1인칭(C), 라디오(R). 탈취(F)는 화면 안내 버튼과 기존 차 버튼이 맡는다 ----
@@ -1280,6 +1260,7 @@ export function createCarjack(g) {
       if ((obsT -= dt) <= 0 || !fast && hypot(P.x - obsX, P.z - obsZ) > 18) { obsT = 0.4; rebuildObs(); }
       steerNpcs(lastDt);
       stepCoast(lastDt); stepNpc(lastDt);
+      if (st.mode === 'drive' && !warmed && D.baseURI) prepareRadio();
       if (st.mode !== 'drive' && station >= 0) radioOn(-1);
       if ((scanT -= dt) <= 0) {
         scanT = 0.15; near = st.mode === 'walk' && !st.seat && !tr()?.wanted?.held ? nearest() : null;

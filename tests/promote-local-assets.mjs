@@ -2,7 +2,7 @@
 // Verifies all 106 promoted Korean Blender GLBs (slots 43..148: 6 + 10 Batch 2 + 12 Batch 3 + 12 Batch 4 + 12 Batch 5 + 8 Batch 6 + 8 Batch 7 + 8 Batch 8 + 5 Batch 9 + 6 Batch 10 + 4 Batch 11 + 4 Batch 12 + 5 Batch 13 + 6 Batch 14),
 // valid GLB headers, shader day/night emissive hygiene, real-chunk/HDEM/building/wall-contact/
 // road/bridge/landmark/water/slope/existing-prop 0-conflict audit, runtime instancing &
-// collision obstacles, low-spec 0 DC hiding, and dispose() 0 GPU leaks.
+// collision obstacles, low-spec bench proximity, and dispose() 0 GPU leaks.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -682,7 +682,7 @@ assert.equal(wave28Hits, 0, `Wave 28 Track 1 A63-A70 exclusion zone intrusions=$
 assert.equal(wave29Hits, 0, `Wave 29 hero exclusion zone intrusions=${wave29Hits}`);
 assert.equal(wave30Hits, 0, `Wave 30 hero exclusion zone intrusions=${wave30Hits}`);
 
-// ── 3. Live createRooftopProps runtime placement, obstacles, lowspec 0 DC & dispose() 0 GPU leaks ──
+// ── 3. Live createRooftopProps runtime placement, obstacles, lowspec seats & dispose() 0 GPU leaks ──
 const scene = new THREE.Scene();
 const coll = new ChunkCollider();
 let low = false;
@@ -738,11 +738,29 @@ try {
   const [prevLat,prevLon] = community.find(s => s.id === 'yangjaecheon').y[0];
   assert.ok(!coll.push({x:toX(prevLon),z:toZ(prevLat)}, .3, .5), 'stale park collision after teleport');
 
-  // Low-spec mode must hide all 106 meshes (0 DC) and clear obstacles
+  // On low quality a usable bench still needs its seat and its obstacle.
+  // Verify the actual Yeouido instances and the empty view after leaving.
   low = true;
-  props.update(1, { x: toX(126.9222), z: toZ(37.5262) }, 'night');
-  for (const m of meshes) assert.equal(m.visible, false, `lowspec hides ${m.name} (0 DC)`);
-  assert.equal(coll.propObstacles, null, 'lowspec clears obstacles');
+  const park = { x: toX(126.9222), z: toZ(37.5262) };
+  props.update(1, park, 'night');
+  const slots = [15,69,148].map(i=>meta.files[i]);
+  let seats = 0;
+  for (const m of scene.children.filter(m=>m.visible)) {
+    assert.ok(slots.includes(m.name), 'unexpected low quality prop '+m.name);
+    assert.ok(m.count>0);
+    for (let j=0; j<m.count; j++) {
+      const at = j*16, a = m.instanceMatrix.array;
+      const x = a[at+12], z = a[at+14];
+      assert.ok(Math.hypot(x-park.x,z-park.z)<30, 'distant seat at low quality');
+      assert.ok(coll.push({x,z}, .30, a[at+13]+.06), 'visible seat lacks collision');
+      seats++;
+    }
+  }
+  assert.ok(seats > 0 && seats <= 4, 'keep up to four nearby seats');
+  assert.equal(coll.propObstacles.length, seats, 'no invisible seat collisions');
+  props.update(1, {x:park.x+10000,z:park.z+10000}, 'night');
+  assert.ok(scene.children.every(m=>!m.visible), 'empty view uses zero prop draws');
+  assert.equal(coll.propObstacles, null, 'no stale collisions after leaving the park');
 
   // Dispose must release every tracked GPU resource exactly once (0 leaks)
   const disposed = new Map();
@@ -758,4 +776,4 @@ try {
   globalThis.fetch = originalFetch;
 }
 
-console.log(`[PASS] Wave 16+20..32 promoted 106 local GLBs (Wave 16=${wave16Total} + Batch 2=${batch2Total} + Batch 3=${batch3Total} + Batch 4=${batch4Total} + Batch 5=${batch5Total} + Batch 6=${batch6Total} + Batch 7=${batch7Total} + Batch 8=${batch8Total} + Batch 9=${batch9Total} + Batch 10=${batch10Total} + Batch 11=${batch11Total} + Batch 12=${batch12Total} + Batch 13=${batch13Total} + Batch 14=${batch14Total} [W4=${counts.W4}, G4=${counts.G4}, T4=${counts.T4}, C4=${counts.C4}, B4=${counts.B4}, P4=${counts.P4}] = ${totalAll} instances, 0 conflicts, 0 wall-float, 0 float, lowspec 0 DC, dispose 0 leaks)`);
+console.log(`[PASS] Wave 16+20..32 promoted 106 local GLBs (Wave 16=${wave16Total} + Batch 2=${batch2Total} + Batch 3=${batch3Total} + Batch 4=${batch4Total} + Batch 5=${batch5Total} + Batch 6=${batch6Total} + Batch 7=${batch7Total} + Batch 8=${batch8Total} + Batch 9=${batch9Total} + Batch 10=${batch10Total} + Batch 11=${batch11Total} + Batch 12=${batch12Total} + Batch 13=${batch13Total} + Batch 14=${batch14Total} [W4=${counts.W4}, G4=${counts.G4}, T4=${counts.T4}, C4=${counts.C4}, B4=${counts.B4}, P4=${counts.P4}] = ${totalAll} instances, 0 conflicts, 0 wall-float, 0 float, lowspec up to four seats and 0 DC away, dispose 0 leaks)`);

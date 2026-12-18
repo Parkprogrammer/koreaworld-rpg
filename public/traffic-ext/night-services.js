@@ -38,7 +38,7 @@ export const works = (kind, c) => (kind === 'garbage' ? c >= 3 : c >= 1 && c <= 
 export function pickNext(kind, cur, outs, seed) {
   const C = outs.filter(c => c && !c.dead && !c.ys && c.v !== cur.u && c.L > 15);
   if (kind === 'garbage') {
-    for (const k of [4, 3]) { const L = C.filter(c => c.c === k); if (L.length) return L[Math.floor(rh(seed, cur.id) * L.length)]; }
+    for (const k of [4, 3]) { const L = C.filter(c => c.c === k); if (L.length) return L[Math.floor(rh(seed, cur.krSeed ?? cur.id) * L.length)]; }
     return null;
   }
   let best = null, bd = 0.5;

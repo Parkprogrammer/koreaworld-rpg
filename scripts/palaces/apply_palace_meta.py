@@ -10,6 +10,9 @@ import json, math, os, sys
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 BUILD = os.path.join(ROOT, 'build/palaces')
+# Standalone Blender models and their collision shapes are maintained together.
+with open(os.path.join(ROOT, 'scripts/palaces/standalone.txt')) as f:
+    STANDALONE = frozenset(f.read().split())
 WS_PATH = os.path.join(ROOT, 'public/data/world-static.json')
 LM_PATH = os.path.join(ROOT, 'public/data/landmarks-meta.json')
 NAMES = {
@@ -132,7 +135,7 @@ def merge_keep_order(old, new, key, pre='palace-'):
 def main():
     ws = json.load(open(WS_PATH))
     lm = json.load(open(LM_PATH))
-    keep = lambda k: not k.startswith('palace-') or bool(ONLY) and not k[len('palace-'):].startswith(ONLY)  # 접두 모드: 접두 밖 궁역은 그대로
+    keep = lambda k: k in STANDALONE or not k.startswith('palace-') or bool(ONLY) and not k[len('palace-'):].startswith(ONLY)  # 접두 모드: 접두 밖 궁역은 그대로
     heroes = [h for h in ws['heroLandmarks'] if keep(h['id'])]
     metas = [m for m in lm['meta'] if keep(m['id'])]
     far = {k: v for k, v in lm['farShapes'].items() if keep(k)}
@@ -141,7 +144,7 @@ def main():
     redo = {n for p, (n, _) in NAMES.items() if not ONLY or p.startswith(ONLY)}
     circles = [c for c in tc['circles'] if not (str(c[3] if len(c) > 3 else '').startswith(TC_TAG) and (not ONLY or str(c[3])[len(TC_TAG):] in redo))]
     for pid, (name, gu) in NAMES.items():
-        if ONLY and not pid.startswith(ONLY): continue
+        if 'palace-' + pid in STANDALONE or (ONLY and not pid.startswith(ONLY)): continue
         bp, mp = os.path.join(BUILD, pid + '.json'), os.path.join(BUILD, pid + '.meta.json')
         if not (os.path.exists(bp) and os.path.exists(mp) and os.path.exists(os.path.join(ROOT, f'public/models/heroes/palace-{pid}.glb'))):
             print('skip', pid); continue
@@ -161,6 +164,8 @@ def main():
         if pid.startswith('kr-') and not pid.startswith('kr-hanok-'): circles += tree_circles(pid, d, name)  # 한옥마을은 원이 너무 많아 뺌
         metas.append({'id': hid, 'r': round(r), **({'fitTilt': 1} if hid in FIT_TILT else {}), 'far': True, 'near': round(700 + r), 'approxDims': True,
                       'glb': f'models/heroes/{hid}.glb', 'ry': 0, 'emissiveNight': 1.5, 'coll': m['coll']})
+        if pid == 'gyeongbokgung' and m.get('plat'):
+            metas[-1].update(plat=m['plat'], walkSlope=1)
         shapes = []
         for f in m['far']:
             if f[0] == 'b':

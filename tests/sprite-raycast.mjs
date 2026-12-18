@@ -32,6 +32,30 @@ assert.ok(pick.intersectObject(scene, true).every(h => !h.object.isSprite), 'lab
 const bare = new THREE.Scene(); bare.add(new THREE.Sprite(new THREE.SpriteMaterial())); const ce = console.error; console.error = () => {};
 assert.throws(() => new THREE.Raycaster(new THREE.Vector3(0, 5, 0), new THREE.Vector3(0, -1, 0)).intersectObject(bare, true), /matrixWorld/); console.error = ce;
 
+// An async shader backend must not walk the light tree once per place.
+// The single scene submission still includes all hidden sprites and variants.
+{
+  const calls = [], sprites = [], world = new THREE.Scene();
+  const renderer = {
+    extensions: { has: () => true }, properties: { get: () => ({}) },
+    compile(root) {
+      calls.push(root);
+      root.traverse(o => { if (o.isSprite) sprites.push(o); });
+      return [];
+    },
+  };
+  const batch = createZeroHitch({renderer,scene:world,camera});
+  const {labels} = batch.createPlaceLabels(places,() => 5);
+  batch.prewarmShaders([new THREE.MeshBasicMaterial()]);
+  assert.deepEqual(calls,[world]);
+  assert.deepEqual(sprites,labels);
+  world.updateMatrixWorld(true);
+  for (const s of labels) assert.ok(s.position.equals(new THREE.Vector3().setFromMatrixPosition(s.matrixWorld)));
+  world.add(new THREE.Mesh());
+  assert.equal(calls.length,2,'late arrivals still warm independently');
+  batch.dispose();
+}
+
 // 2. every Sprite construction in src/ and public/ (bundled and lazy modules) marks its sprite display-only: per file, as many no-op raycasts as Sprite constructions
 const files = [];
 const walk = d => { for (const n of readdirSync(d)) { const p = d + '/' + n; if (n === 'node_modules' || n === 'vendor' || n === 'chunks' || n === 'korea' || n === 'data' || n === 'models') continue; const st = statSync(p); if (st.isDirectory()) walk(p); else if (/\.(m?js)$/.test(n) && !/\.min\.js$/.test(n)) files.push(p); } };

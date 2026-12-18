@@ -1,5 +1,6 @@
 // Inspect the deployed Lotte World Tower geometry, including its open crown.
 import assert from 'node:assert/strict';
+import '../scripts/lib/world-static.mjs';
 import { readFileSync as read } from 'node:fs';
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
@@ -52,7 +53,7 @@ const probes = [485, 515, 533, 540.78, 548].map(y => {
 });
 const tmp = new Vector3();
 const lit = new Set(['Jamsil_Glass', 'Jamsil_Crown']);
-let draws = 0, triangles = 0, top = -Infinity, clearance = Infinity, foundations = 0;
+let glazing = 0, draws = 0, triangles = 0, top = -Infinity, clearance = Infinity, foundations = 0;
 for (const node of root.listNodes()) {
   if (!node.getMesh()) continue;
   const m = new Matrix4().fromArray(node.getWorldMatrix());
@@ -81,8 +82,24 @@ for (const node of root.listNodes()) {
         clearance = Math.min(clearance, y + y0 - ground(x, z));
       }
     }
+    // Individual floor lines disappeared across the lake when an entire
+    // half-shell occupied one wide UV strip. Check the decoded triangles on
+    // both sides of the fold. A single face must never span that UV seam.
+    const map = mat.getName() === 'Jamsil_Glass' && mat.getEmissiveTexture();
+    const uv = p.getAttribute('TEXCOORD_0');
     for (let i = 0; i < indices.length; i += 3) {
       const a = points[indices[i]], b = points[indices[i+1]], c = points[indices[i+2]];
+      if (map && Math.min(a.y,b.y,c.y) > 10) {
+        const dy = Math.max(a.y,b.y,c.y)-Math.min(a.y,b.y,c.y);
+        const tex = [0,1,2].map(j => uv.getElement(indices[i+j],[]));
+        // The narrow service joint uses a separate bottom strip.
+        if (!tex.every(([u,v]) => v > .93 && u > .062 && u < .126)) {
+          const span = k => Math.max(...tex.map(t => t[k]))-Math.min(...tex.map(t => t[k]));
+          const pitch = span(1)*map.getSize()[1]/dy;
+          assert.ok(span(0) < .014 && pitch > 3.3 && pitch < 3.55, 'shaft UV pitch ' + pitch);
+          glazing++;
+        }
+      }
       if (Math.max(a.y, b.y, c.y) < 485) continue;
       for (const probe of probes) {
         if (probe.ray.intersectTriangle(a, b, c, false, tmp)) probe.hit = true;
@@ -95,5 +112,36 @@ assert.ok(foundations > 0 && tiles.size === 4);
 assert.ok(Number.isFinite(clearance) && clearance > 3.25, 'Canopy over pedestrian path: ' + clearance);
 assert.ok(Math.abs(top - site.h) < .05);
 assert.equal(lit.size, 0);
+assert.equal(glazing, 2720);
 assert.ok(draws === 3 && triangles <= 20000 && bytes.length <= 320 * 1024);
-console.log('[PASS] Jamsil', { draws, triangles, bytes: bytes.length, top, y0, clearance });
+// Use the production far assembler. A single taper ending at the right
+// height can still lose both wings and narrow the top to a 5 m needle.
+const oldFetch = globalThis.fetch;
+let far;
+try {
+  globalThis.fetch = async url => new Response(read('public/' + url));
+  const { LandmarkAssembler } = await import('../src/landmarks/index.js');
+  far = new LandmarkAssembler();
+} finally {
+  globalThis.fetch = oldFetch;
+}
+for (const [op, ...args] of farShapes[id]) {
+  assert.ok(op === 'f' || op === 'b');
+  far[op === 'f' ? 'frustum' : 'box']('glass', ...args);
+}
+const verts = far.b.glass.pos;
+assert.ok(verts.length / 9 <= 192 && verts.every(Number.isFinite));
+const along = new Vector3(-axis.z, 0, axis.x);
+function cuts(y, offset = 0) {
+  const ray = new Ray(axis.clone().multiplyScalar(-80).setY(y).addScaledVector(along, offset), axis);
+  const a = new Vector3(), b = new Vector3(), c = new Vector3();
+  for (let i = 0; i < verts.length; i += 9) {
+    if (ray.intersectTriangle(a.fromArray(verts, i), b.fromArray(verts, i + 3),
+      c.fromArray(verts, i + 6), false, tmp)) return true;
+  }
+  return false;
+}
+assert.deepEqual([485, 515, 533, 540.9, 548].map(y => cuts(y)), [true, false, false, true, false]);
+assert.ok(cuts(548, -9) && cuts(548, 9) && !cuts(548, 13), 'far crown width');
+
+console.log('[PASS] Jamsil', { draws, triangles, glazing, bytes: bytes.length, top, y0, clearance, far: verts.length / 9 });

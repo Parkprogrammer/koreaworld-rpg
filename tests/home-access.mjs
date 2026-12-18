@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import * as THREE from 'three';
+import * as THREE from '../src/three-ns.js';
+import { parseGlbGeometries } from '../src/glb-lite.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { homeGeometry, homeHit } from '../public/home/home.js';
 
 const catalog = JSON.parse(readFileSync(new URL('../public/data/life-ui.json', import.meta.url)));
 const ITEMS = Object.fromEntries(catalog.items.map(row => [row[0], row]));
-const { build } = homeGeometry(THREE, ITEMS, () => new THREE.MeshBasicMaterial());
+const { build, fabrics } = homeGeometry(THREE, ITEMS, () => new THREE.MeshBasicMaterial());
 
 // Traverse the same collision boxes as keyboard and touch controls, starting at the actual spawn.
 function reachable(home) {
@@ -37,9 +39,149 @@ function checkOpening(home, x, z, dx, dz, length = 0.6) {
   assert.deepEqual(hits.map(h => h.object.name), [], 'Geometry obstructs doorway');
 }
 
+// Same viewpoints, materials and buffers as the home renderer. A working
+// interaction alone cannot detect a bookshelf sealed behind a solid front.
+function checkFurniture(home, type, full) {
+  const ray = new THREE.Raycaster();
+  function first(x, y, z, dx, dy, dz) {
+    ray.ray.origin.set(x, y, z); ray.ray.direction.set(dx, dy, dz); ray.far = 1;
+    return ray.intersectObject(home.group)[0];
+  }
+
+  const large = type === 'apt84', single = type === 'studio';
+  const shelf = home.spots.find(s => s.id === 'shelf');
+  if (single) assert(home.group.getObjectByName('home-wall'), 'Studio must use the wallpaper selection');
+  for (let row = 0; row < (single ? 1 : large ? 5 : 4); row++) {
+    let visible = 0;
+    for (let j = -6; j <= 6; j++) {
+      const u = j * 0.047, y = 0.15 + row * (large ? 0.388 : 0.435);
+      const hit = single ? first(-1.2, 1.84, 2.4 + u, -1, 0, 0)
+        : large ? first(shelf.x + u, y, shelf.z, 0, 0, -1) : first(shelf.x, y, shelf.z + u, 1, 0, 0);
+      if (hit?.object.name === 'home-paint') visible++;
+    }
+    assert(visible >= 6, `${type} book spines are hidden on shelf ${row + 1}`);
+  }
+  const chair = home.spots.find(s => s.id === 'desk').seat;
+  const stand = first(chair.x, 0.84, chair.z, Math.sin(chair.yaw), 0, Math.cos(chair.yaw));
+  assert.equal(stand?.object.name, 'home-black', `${type} monitor is floating`);
+  const [x, z] = single ? [-1.62, -1.25] : large ? [1, -4.19] : [1.5, -2.8];
+  const sink = first(x + 0.095, 0.98, z, 0, -1, 0);
+  assert(sink?.object.name === 'home-steel' && sink.point.y < 0.78 && sink.point.y > 0.64, `${type} counter closes the sink`);
+
+  checkBuffers(home, type, full);
+}
+
+function checkBuffers(home, type, full) {
+  let triangles = 0, bytes = 0;
+  for (const { geometry: g } of home.group.children) {
+    assert(g.index?.array.every(i => i < g.attributes.position.count), 'Invalid shared furniture vertex');
+    triangles += g.index.count / 3; bytes += g.index.array.byteLength;
+    for (const a of Object.values(g.attributes)) {
+      assert(a.array.every(Number.isFinite));
+      bytes += a.array.byteLength;
+    }
+  }
+  // Previous triangle, draw and unindexed attribute counts for these fixtures.
+  const [empty, stocked, defaultCalls, fullCalls] = { studio: [30520, 33480, 34, 37], villa: [72026, 75574, 42, 44], apt59: [83942, 87490, 44, 45], apt84: [123670, 138644, 44, 45] }[type];
+  const budget = full ? stocked : empty;
+  assert(triangles <= budget && bytes <= budget * 3 * 44 / 2, `${type} geometry exceeds its budget`);
+  assert(home.group.children.length <= (full ? fullCalls : defaultCalls));
+}
+
+// Use the production GLB decoder, including the two differently tinted beds
+// which share an atlas and a single draw. No fetch, timers or DOM needed.
+const packs = {}, requests = [];
+const library = {
+  assetUrl: path => new URL('../public/' + path, import.meta.url),
+  async loadGlbGeometries(url) {
+    const bytes = readFileSync(url);
+    const doc = JSON.parse(bytes.toString('utf8', 20, 20 + bytes.readUInt32LE(12)));
+    const dining = url.pathname.endsWith('-dining.glb');
+    if (dining) assert.deepEqual(doc.meshes.map(m => m.name).sort(), ['chair', 'couple', 'family']);
+    else assert.equal(doc.meshes.length, 1);
+    for (const m of doc.meshes) {
+      assert.equal(m.primitives.length, 1);
+      const { attributes: a, indices } = m.primitives[0], acc = doc.accessors;
+      assert.equal(acc[indices].componentType, 5123);
+      assert.equal(acc[a.COLOR_0].componentType, 5121);
+      assert(acc[a.COLOR_0].normalized && acc[a.COLOR_0].type === 'VEC4');
+    }
+    const kit = parseGlbGeometries(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length));
+    Object.assign(packs, kit);
+    requests.push(bytes.length);
+    return kit;
+  },
+  mergeGeometries,
+};
+
+// A late table must replace (not overlay) the provisional set. Both sets
+// need the same support under every seat and beneath serveMeal's dishes.
+function checkDining(home, type, loaded) {
+  const models = home.group.children.filter(o => o.name === 'home-dining');
+  assert.equal(models.length, 1);
+  const seats = home.spots.filter(s => s.id.startsWith('chair')).map(s => s.seat);
+  const small = type === 'studio' || type === 'villa';
+  assert.equal(seats.length, small ? 2 : 4);
+  const ray = new THREE.Raycaster(new THREE.Vector3(), new THREE.Vector3(0, -1, 0));
+  function support(x, z, y) {
+    ray.ray.origin.set(x, 1.05, z);
+    const top = ray.intersectObject(models[0])[0]?.point.y;
+    assert(Math.abs(top - y) < .002, type + ' dining height ' + top + ' at ' + x + ', ' + z);
+  }
+  for (const { x, z, yaw, h } of seats) {
+    support(x, z, h);
+    support(x, z - Math.cos(yaw) * .19, .865);
+  }
+  for (const u of [-.15, 0, .16, .18]) support(home.table.x + u, home.table.z - .22, home.table.h);
+  const geo = models[0].geometry;
+  if (loaded) {
+    const table = small ? packs.couple : packs.family;
+    assert.equal(geo.index.count, table.index.count + packs.chair.index.count * seats.length);
+  }
+  return geo;
+}
+
+async function checkFurnishings(home, type, full) {
+  const provisional = checkDining(home, type, false);
+  const duvet = home.group.getObjectByName('home-duvet'), fallback = duvet.geometry;
+  if (type === 'studio' && !full) {
+    assert.equal(fabrics(type, {}), undefined);
+    await fabrics(type, { ...library, async loadGlbGeometries() { throw new Error('offline'); } })(() => home);
+    await fabrics(type, { ...library, loadGlbGeometries: async () => ({ chair: {} }) })(() => home);
+    await fabrics(type, library)(() => null); // player already outside
+    assert.equal(home.group.getObjectByName('home-dining').geometry, provisional);
+    assert.equal(duvet.geometry, fallback);
+  }
+  const count = home.group.children.length;
+  await fabrics(type, library)(() => home);
+  assert.equal(home.group.children.length, count);
+  assert.notEqual(duvet.geometry, fallback);
+  assert.notEqual(checkDining(home, type, true), provisional);
+  assert.equal(requests.length, type === 'studio' ? 2 : 3);
+  const n = packs.duvet.attributes.position.count, single = type === 'studio';
+  assert.equal(duvet.geometry.attributes.position.count, n * (single ? 1 : 2));
+  const color = duvet.geometry.attributes.color.array;
+  assert(full ? color[0] > color[2] : color[0] < color[2], 'Double bed purchase tint lost');
+  if (!single && full) assert(color[n * 3] < color[n * 3 + 2], 'Second bed should stay blue');
+
+  const ray = new THREE.Raycaster();
+  for (const spot of home.spots) {
+    const sofa = spot.id.startsWith('sofa');
+    if (!sofa && !spot.lie) continue;
+    const { x, z, h } = sofa ? spot.seat : spot.lie;
+    ray.ray.origin.set(x, 1, z); ray.ray.direction.set(0, -1, 0);
+    const hit = ray.intersectObject(sofa ? home.group.getObjectByName('home-cushion') : duvet)[0];
+    assert(hit && Math.abs(hit.point.y - h) <= 0.012, type + '/' + spot.id);
+  }
+  checkBuffers(home, type, full);
+}
+
+
 for (const type of ['studio', 'villa', 'apt59', 'apt84']) {
   for (const items of [[], Object.keys(ITEMS)]) {
     const home = build({ type, items });
+    checkFurniture(home, type, !!items.length);
+    await checkFurnishings(home, type, !!items.length);
     assert.deepEqual(reachable(home), [], `${type} with ${items.length} items has unreachable interactions`);
     if (type === 'apt84' || type === 'apt59') checkOpening(home, 1.85, 2.8, 0, 1, 0.58);
     if (type === 'studio') checkOpening(home, -0.8, -2.1, 1, 0);
@@ -58,4 +200,5 @@ for (const type of ['studio', 'villa', 'apt59', 'apt84']) {
     }
   }
 }
+assert(requests.reduce((sum, n) => sum + n, 0) < 400000);
 console.log('[PASS] Home access, 4 floor plans with default and full furnishings');

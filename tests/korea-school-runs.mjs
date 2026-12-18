@@ -150,13 +150,33 @@ for (const g of G) assert.ok(yardDist(g.y, g.x, g.z) < 60, 'gate by its yard');
 // the player by the first gate, looking along its road
 const g0 = G[0]; st.pos.set(g0.x + 25, 0, g0.z + 25);
 const stops = [], over = [], runs = new Map();
+// A truck used to commit to the stopped parent's lane during its
+// turn. Its visible body was still following the first lane and then
+// jumped 3.67 m sideways as soon as the curve ended.
+const bends = new Map();
+let exits = 0, largest = 0;
 let maxVans = 0;
 for (let k = 0; k < 600 * 30; k++) {
   T.update(1 / 30, st.pos, null, null);
   if (k % 30 === 29) await new Promise(r => setTimeout(r, 1));
   const A = T.agents.filter(a => a.active);
+  // Include the approach before a driver pulls up at a gate.
+  const gateRoads = new Set(A.filter(a=>a.sch || runs.has(a)).map(a=>a.edge));
   maxVans = Math.max(maxVans, A.filter(a => a.kind === 'schoolvan').length);
   for (const a of A) {
+    const b = bends.get(a);
+    if (b && b.spawn === a.spawnN && b.edge === a.edge) {
+      const m = a.motion, extra = Math.hypot(m[4]-b.x,m[6]-b.z) - m[1]/30;
+      if (!a.cv) {
+        exits++;
+        largest = Math.max(largest,extra);
+        assert.ok(extra < .6, 'turn exit jump '+a.kind+' '+extra+' m');
+      }
+    }
+    if (a.cv?.[7] && gateRoads.has(a.edge)) bends.set(a,{
+      edge:a.edge, spawn:a.spawnN, x:a.motion[4], z:a.motion[6]
+    });
+    else if (b) bends.delete(a);
     // Slots repeat across vehicle types. Track the actual agent and its current spawn.
     let run = runs.get(a);
     if (run && run.spawn !== a.spawnN) { runs.delete(a); run = null; }
@@ -179,6 +199,8 @@ for (let k = 0; k < 600 * 30; k++) {
   const R = A.filter(a => runs.has(a));
   for (const a of R) for (const b of A) if (b !== a && b.edge === a.edge && Math.abs(a.motion[0] - b.motion[0]) < (a.len + b.len) / 2 - 0.5 && Math.abs(a.lo - b.lo) < (a.wid + b.wid) / 2 - 0.3) over.push([k, a.kind, b.kind, a.motion[0] | 0, b.motion[0] | 0]);
 }
+assert.ok(exits>0,'no turn exits observed on the gate roads');
+console.log('[info] curve exits on gate roads', exits, 'max excess travel (m)', largest.toFixed(2));
 const s1 = { ...SR().stats };
 const vs = stops.filter(s => s.kind === 'schoolvan'), cs = stops.filter(s => s.kind !== 'schoolvan');
 console.log(`[info] 10 min, Wednesday 08:12: ${JSON.stringify(s1)}; most vans running ${maxVans}; stops ${vs.length} vans (dwell ${vs.map(s => s.dwell.toFixed(0)).join(',')} s), ${cs.length} cars (${[...new Set(cs.map(s => s.kind))].join(',')}); front to gate ${stops.map(s => s.d.toFixed(1)).join(',')} m; overlaps ${over.length}`);

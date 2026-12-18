@@ -17,17 +17,40 @@ export function turnStride(a, x, z, dt) {
   return t * t * (3 - 2 * t);
 }
 
+// The detailed rig can nod from any posture. The crowd shader has one
+// signed lean channel, with 1.25 times that angle applied to the head.
+// Add the nod in radians so crossing from upright to stooped stays smooth.
+export function stepPosture(a, now, stoop, lift) {
+  const q = a.pq = stoop > lift ? .5 + .49 * stoop : .49 * lift;
+  if (a.nodAt == null || a.nodAt <= now - .64 || a.nodAt > now) {
+    a.nodWeight = 0;
+    return q;
+  }
+  const pulse = Math.sin((now - a.nodAt) * Math.PI / .64);
+  a.nodWeight = pulse * pulse;
+  const lean = (q < .5 ? -q * .14 : (q - .5) * .44) + .156 * a.nodWeight;
+  return lean < 0 ? -lean / .14 : Math.min(.99, .5 + lean / .44);
+}
+
+// A park seat includes half a metre of travel. Keep the shorter blend
+// for an in-place pose that has no approach, e.g. a conversation table.
+const fadeLength = (m, n, s) => m === -2 || n === -2 ? (s?.trail ? .73 : .38) : m === -3 || n === -3 ? .21 : .16;
+
 // Distance travelled after steering, before any route reset. The thresholds
 // and blend times are estimates. Both crowd clips share the same support leg.
 export function stepGait(a, distance, dt, moving, idleMode = 0) {
   const v = moving && dt > 0 ? distance / dt : 0;
-  const old = a.gaitMode;
+  if (!moving && idleMode === -3) {
+    a.waveAge = (a.waveAge || 0) + dt;
+    if (a.waveAge > 1.44) idleMode = 0;
+  } else if (a.waveAge) a.waveAge = 0;
+  const old = a.gaitMode ?? (idleMode === -3 ? 0 : undefined);
   const run = v > (old === 2 ? 2.25 : 2.65) || (old === 2 && !distance && a._pace > 2.25);
   const mode = moving ? (run ? 2 : 1) : idleMode;
   if (old !== mode && old != null) {
     // Reversing the same pair also reverses the smoothstep clock. One
     // stationary steering frame must not turn a full stride into an idle.
-    const duration = mode === -2 || old === -2 ? .38 : .16;
+    const duration = fadeLength(mode, old, a.st);
     a.fadeTime = a.fadeMode === mode ? Math.max(0, duration - a.fadeTime) : 0;
     // Only two poses fit the crowd texture. If a third arrives while
     // yielding, keep the dominant pose as the source of the next blend.
@@ -39,14 +62,25 @@ export function stepGait(a, distance, dt, moving, idleMode = 0) {
   a.gaitMode = mode;
   a.gaitSpeed = v;
   if (moving) {
-    a.p = stepWalkPhase(a.p, run ? distance * .6 : distance, a.arch, a.hs * (a.wf || 1));
+    a.p = stepWalkPhase(a.p, run ? distance * .6 : distance, a.arch, a.hs * (a.wf || 1) * (run ? 1 : a.wsK || 1)); // a.wsK: 걸음걸이 보폭 배(walk-style.js)
     if (a.fadeMode > 0) a.fadePhase = a.p;
+  } else if (mode === -2) {
+    // The four seated rows support a seat from .37 to .64 m before body scaling.
+    const h = (a.st?.seatHeight || .462) / (a.hs || 1);
+    a.idlePhase = Math.min(.75, Math.max(0, (h - .37) / .36));
+  } else if (mode === -3) {
+    // The four rows are lift, reach, then the inner and outer edges.
+    // Play the edges twice, retrace the lift, and rest before the cue ends.
+    const t = a.waveAge;
+    a.idlePhase = t < .33 ? Math.max(0, (t - .21) / .48) : t < .53 ? .25 + (t - .33) / .80 :
+      t < 1.19 ? .625 - .125 * Math.cos((t - .53) * 19) : (1.44 - t) * 2;
   } else {
-    a.idlePhase = ((a.idlePhase ?? a.p ?? 0) + dt * (mode === -3 ? 1.5 : .45)) % 1;
+    a.idlePhase = ((a.idlePhase ?? a.p ?? 0) + dt * .45) % 1;
   }
   if (a.fadeMode != null) {
     a.fadeTime += dt;
-    const t = Math.min(1, a.fadeTime / (mode === -2 || a.fadeMode === -2 ? .38 : .16));
+    const t = Math.min(1, a.fadeTime / fadeLength(mode, a.fadeMode, a.st));
+    if (a.st?.rest && a.st.trail) a.st.seatPhase = mode === -2 ? t : 1-t;
     a.fadeWeight = 1 - t * t * (3 - 2 * t);
     if (t >= 1) a.fadeMode = null;
   }
@@ -55,6 +89,7 @@ export function stepGait(a, distance, dt, moving, idleMode = 0) {
 
 // Row indices in the existing bone texture. No extra mesh or draw per pose.
 export function writeFade(a, attr, k, arch) {
+  if (attr.itemSize === 4) attr.setW(k,0); // A slot may now be dry or indoors.
   const m = a.fadeMode;
   if (m == null) { attr.setZ(k, 0); return; }
   const n = m > 0 ? 16 : 4, base = arch * 48 + (m === 2 ? 32 : m === 1 ? 0 : 16 - m * 4);
@@ -65,9 +100,9 @@ export function writeFade(a, attr, k, arch) {
 
 // Mix the same two poses for normals and positions. Only transitioning
 // instances fetch the extra rows, after the merged-mesh archetype check.
-export function blendPoses(sh) {
+export function blendPoses(sh, grip) {
   sh.vertexShader = sh.vertexShader
-    .replace('attribute vec3 aAnim;', 'attribute vec3 aAnim; attribute vec3 aFade;')
+    .replace('attribute vec3 aAnim;', 'attribute vec3 aAnim; attribute vec4 aFade;')
     .replace('objectNormal=normalize(vec3(dot(_r0.xyz', `
 if(aFade.z>0.){
   int row=int(aFade.x), nextRow=int(aFade.y);
@@ -80,8 +115,58 @@ if(aFade.z>0.){
     r0=mix(s0,r0,_w0); r1=mix(s1,r1,_w0); r2=mix(s2,r2,_w0);
   }
   _r0=mix(_r0,r0,aFade.z); _r1=mix(_r1,r1,aFade.z); _r2=mix(_r2,r2,aFade.z);
+  // Clear the slats with the bag before placing it beside the hip.
+  // Rows 24 to 27 are the seated clip. The bag follows wrist 13.
+  int clip=row%48, model=row/48;
+  if((aAnim.y==-2.||(clip>=24&&clip<28))&&(model==1||model==3||model==8)){
+    float lift=.36*aFade.z*(1.-aFade.z);
+    _r1.w+=lift*(_b0==13 ? 1. : _b0==12 ? .5 : 0.);
+  }
 }
 objectNormal=normalize(vec3(dot(_r0.xyz`);
+  // Only the occupied arm uses these seven baked texels. Each clip
+  // contributes its shoulder position during a fade. Both keep the same
+  // wrist anchor. A straight translation would shorten the forearm on a run.
+  if (grip) sh.vertexShader = sh.vertexShader.replace('void bM(', `
+mat3 axes(vec3 y){
+  vec3 z=normalize(vec3(0.,-y.z,y.y));
+  return mat3(normalize(cross(y,z)),y,z);
+}
+void bM(`).replace('int x=b*3;', `
+int x=b*3;
+int upper=aFade.w>0.?7:11;
+if(aFade.w!=0. && b>=upper && b<upper+3){
+  int n=2*(y0/48)+(upper==7?0:1);
+  ivec2 base=ivec2((n%8)*7,432+n/8);
+  int v=int(abs(aFade.w));
+  vec3 hand=vec3(float((v>>16)-96)/160.,float((v>>8)&255)/128.,float((v&255)-96)/160.);
+  vec4 wrist=texelFetch(uB,base+ivec2(2,0),0);
+  if(b==upper+2){
+    float tip=max(0.,wrist.w-position.y);
+    r0=texelFetch(uB,base+ivec2(4,0),0); r1=texelFetch(uB,base+ivec2(5,0),0); r2=texelFetch(uB,base+ivec2(6,0),0);
+    r0.w+=hand.x-sign(aFade.w)*.76*tip; r1.w+=hand.y; r2.w+=hand.z-1.12*tip;
+    return;
+  }
+  vec4 a=texelFetch(uB,base,0), e=texelFetch(uB,base+ivec2(1,0),0);
+  vec3 start;
+  for(int j=0;j<3;j++){
+    int u=upper*3+j;
+    start[j]=dot(mix(texelFetch(uB,ivec2(u,y0),0),texelFetch(uB,ivec2(u,y1),0),f),vec4(a.xyz,1.));
+  }
+  vec3 end=hand-texelFetch(uB,base+ivec2(3,0),0).xyz;
+  float d=max(.001,length(end-start)), t=(a.w*a.w-e.w*e.w+d*d)/ (2.*d);
+  vec3 dir=(end-start)/d, pole=vec3(.48*sign(aFade.w),-1.,-.6);
+  t=d>a.w+e.w ? d*a.w/(a.w+e.w) : clamp(t,-a.w,a.w);
+  vec3 elbow=start+dir*t+normalize(pole-dir*dot(dir,pole))*sqrt(max(0.,a.w*a.w-t*t));
+  vec3 src=b==upper?a.xyz:e.xyz, dst=b==upper?start:elbow;
+  vec3 to=b==upper?(elbow-start)/a.w:(end-elbow)/e.w;
+  mat3 R=axes(to)*transpose(axes(normalize((b==upper?e.xyz:wrist.xyz)-src)));
+  vec3 p=dst-R*src;
+  R=transpose(R);
+  r0=vec4(R[0],p.x); r1=vec4(R[1],p.y); r2=vec4(R[2],p.z);
+  return;
+}
+`);
 }
 
 // Estimated pauses, in real seconds. One cue per rest, then a quiet gap.
@@ -103,7 +188,10 @@ export function idleCue(a, dt, busy, wet, hour) {
     a.restIn = .4 + r % 47 * .1;
     return 'none';
   }
-  a.restIn = 9 + r % 11;
+  // 성격(Big Five z, a.b5 = [O, C, E, A, N]): 불안이 높으면 목, 머리, 소매를 만지는 자기 접촉이 잦고(자기 적응 동작, Ekman과 Friesen 1969; Waxer 1977),
+  // 외향적이면 두리번거리고 몸을 자주 고쳐 서며, 성실하면 시계를 자주 본다. 방향만 문헌을 따르고 크기는 추정이다
+  const [O = 0, C = 0, E = 0, , N = 0] = a.b5 || [];
+  a.restIn = (9 + r % 11) * Math.min(1.3, Math.max(.7, 1 - .1 * E - .1 * N + .05 * C));
   if (a.wt < 2.5) return 'none';
   let k;
   if (wet) k = r % 2 ? 'sleeve' : 'look';
@@ -112,7 +200,13 @@ export function idleCue(a, dt, busy, wet, hour) {
   else if (a.wt >= 5.3 && (a.ph || (a._rd === 10 || a._rd === 6) && r % 3 === 0)) k = 'phone';
   else if (a.activity === 'commute_transit' || a._rd) k = 'watch';
   else if (a.activity === 'park_leisure' && hour >= 11 && hour < 16) k = 'shade';
-  else k = ['neck', 'look', 'hips', 'scratch', 'sleeve'][r % 5];
+  else {
+    const W = [['neck', 1 + .45 * N], ['scratch', .8 + .45 * N], ['sleeve', .8 + .3 * N], ['look', 1 + .5 * E + .2 * O], ['hips', 1 + .4 * E - .2 * N], ['breathe', .5 - .2 * E], ['watch', .3 + .5 * C]];
+    let sum = 0;
+    for (const w of W) sum += w[2] = Math.max(.08, w[1]);
+    let x = (n & 65535) / 65536 * sum;
+    k = W.find(w => (x -= w[2]) < 0)?.[0] || 'look';
+  }
   if (k === a.lastCue) k = k === 'look' ? 'breathe' : 'look';
   a.lastCue = k;
   a.cueEnd = a.restIn - (k === 'phone' ? 5.2 : 4);

@@ -64,4 +64,26 @@ assert.equal(count, rings.length);
 assert.ok(count >= 9);
 assert.equal(seen.size, rings.reduce((n, r) => n + r.length - 2, 0));
 assert.equal(buildRoadGraph([[1, 8, 0, 0, 50, 0]]).edges.length, 2);
+
+// A pair of circles must have a path back to a road outside the pair.
+// The northbound carriageway is split between two worker tiles.
+const link = edges.find(e=>e.pts[0]===5056 && e.pts[1]===1660 && nodes[e.v].ring);
+assert.ok(link && nodes[link.u].ring);
+const reachesRoad = origin => {
+  const visit = new Set([origin]);
+  for (const id of visit) for (const ix of nodes[id][3]) {
+    const e=edges[ix];
+    if (nodes[e.v].ring) visit.add(e.v);
+    else if (nodes[e.v][3].some(j=>edges[j].v!==id)) return e;
+  }
+};
+for (const v of [link.u,link.v]) {
+  const exit=reachesRoad(v);
+  assert.ok(exit?.ow && exit.L>180 && exit.L<205,'the two circles only feed each other');
+  assert.ok(edges.filter(e=>e.ri===-4||e.ri===-3).every(e=>e.id<exit.id), 'do not renumber restored links');
+  const p=exit.pts;
+  assert.ok(Math.hypot(p[0]-5040.3,p[1]-1578.3)<.1);
+  assert.ok(Math.hypot(p.at(-2)-4992.6,p.at(-1)-1395.2)<.1);
+  assert.ok(!nodes[exit.v][3].some(i=>edges[i].v===exit.u),'do not add the wrong way');
+}
 console.log('PASS', count, 'roundabouts,', seen.size, 'arcs, deck direction and turns');

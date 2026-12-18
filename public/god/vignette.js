@@ -35,15 +35,20 @@ body.mb-touch #god-vg{left:auto;right:calc(64px + var(--mb-r,0px));width:min(250
 body.mb-touch #god-vg.on{transform:none}body.mb-touch #god-vg .t{font-size:12px}
 body.mb-land #god-vg{top:calc(10px + var(--mb-t,0px));right:calc(274px + var(--mb-r,0px));max-height:calc(100vh - 185px);max-height:calc(100dvh - 185px)}
 /* 8차: 폰 세로는 시계 아래부터(위치판, 시계와 겹치던 것), 가로는 오른쪽 버튼 줄 왼쪽까지. 소원을 펼친 동안은 잠시 숨긴다 */
-body.mb-touch:has(#god-wish:not(.min)) #god-vg{visibility:hidden}`;
+body.mb-touch:has(#god-wish:not(.min)) #god-vg{visibility:hidden}
+body.ui-modal #god-vg,body:has(#npc-drawer.open,#ui-menu.open,#ph.on) #god-vg{display:none}`;
 
-let J = null, PY = null, run = null;
+let J = null, PY = null, run = null, dismiss;
+function discard() {
+  dismiss?.();
+  D.getElementById('god-vg')?.remove();
+}
 const NEEDV = new Set(['lonely', 'st_work', 'st_money', 'st_family', 'st_health', 'st_study', 'busy', 'low']);
 const god = () => window.__god || { s: {}, sv() {} };
 const trace = () => (god().s.t ||= {});
 
 export const asking = () => god().s.q !== 0;
-export function setAsking(on) { const g = god(); g.s.q = on ? 1 : 0; g.sv(); if (!on) D.getElementById('god-vg')?.remove(); }
+export function setAsking(on) { const g = god(); g.s.q = on ? 1 : 0; g.sv(); if (!on) discard(); }
 // 고른 선택은 성격 추정의 상황판단 문항으로 남는다 (public/god/b5.js, 장면 번호와 고른 번호만): s.b.sjt = [[장면 id, 고른 번호], ...]
 function record(sid, i, rtMs) {
   const g = god(), b = g.s.b ||= {}, a = b.sjt ||= []; a.push([sid, i]); if (a.length > 400) a.shift(); g.sv();
@@ -62,29 +67,34 @@ function record(sid, i, rtMs) {
 
 // 화면 오른쪽에 작게 뜨는 카드. 게임을 멈추지 않고(마우스 잠금, 멈춤 안 함) 시간이 지나면 저절로 닫힌다.
 function card(html, choices, onPick, sid) {
-  D.getElementById('god-vg')?.remove();
+  discard();
+  const owner = run;
   if (!D.getElementById('god-vg-css')) { const s = D.createElement('style'); s.id = 'god-vg-css'; s.textContent = CSS; D.head.appendChild(s); }
   const ms = choices ? 14000 : 6000;
   const shownAt = performance.now();
   const el = D.createElement('div'); el.id = 'god-vg'; el.setAttribute('role', choices ? 'dialog' : 'status'); el.style.setProperty('--d', ms + 'ms');
   el.innerHTML = html + (choices ? `<div class="c">${choices.map((c, i) => `<button type="button" data-i="${i}"><kbd>${i + 1}</kbd><span translate="no">${esc(c)}</span></button>`).join('')}<button type="button" class="s" data-i="-1">${esc(J.ui.skip)}</button></div>`
     + `<div class="f"><label><input type="checkbox" checked> <span>${esc(J.ui.ask)}</span></label><span class="h">${esc(J.ui.hint)}</span></div>` : '') + '<i class="tb"></i>';
-  D.body.appendChild(el); requestAnimationFrame(() => el.classList.add('on'));
+  D.body.appendChild(el); requestAnimationFrame(() => open && el.classList.add('on'));
   let open = true;
-  const close = () => { if (!open) return; open = false; clearTimeout(auto); removeEventListener('keydown', kd, true); el.classList.remove('on'); setTimeout(() => el.remove(), 300); };
+  const close = () => { if (!open) return; open = false; dismiss = null; clearTimeout(auto); removeEventListener('keydown', kd, true); el.classList.remove('on'); setTimeout(() => el.remove(), 300); };
+  const blocked = () => !open || !el.isConnected || !asking() || !owner?.current() ||
+    owner.npc.open || D.hidden || !el.getClientRects().length || getComputedStyle(el).visibility === 'hidden';
   const kd = e => {
+    if (blocked()) return;
     if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(D.activeElement?.tagName || '')) return;
     if (e.code === 'Digit0') { e.preventDefault(); e.stopImmediatePropagation(); close(); setAsking(false); return; }
     const i = /^Digit[1-3]$/.test(e.code) ? +e.code[5] - 1 : null;
     if (i == null || i >= choices.length) return; e.preventDefault(); e.stopImmediatePropagation(); pick(i);
   };
-  const pick = i => { const rtMs = Math.round(performance.now() - shownAt); close(); if (i >= 0 && sid) record(sid, i, rtMs); onPick?.(i); };
+  const pick = i => { if (blocked()) return; const rtMs = Math.round(performance.now() - shownAt); close(); if (i >= 0 && sid) record(sid, i, rtMs); onPick?.(i); };
   if (choices) {
     addEventListener('keydown', kd, true);
     el.querySelector('.c').onclick = e => { const b = e.target.closest('[data-i]'); b && pick(+b.dataset.i); };
-    el.querySelector('.f input').onchange = e => { if (!e.target.checked) { close(); setAsking(false); } };
+    el.querySelector('.f input').onchange = e => { if (!blocked() && !e.target.checked) setAsking(false); };
   } else el.style.pointerEvents = 'none';
   const auto = setTimeout(close, ms); // 고르지 않고 지나가면 아무것도 바꾸지 않는다
+  dismiss = close;
   return close;
 }
 const G = () => window.__game;
@@ -109,14 +119,20 @@ const atHour = (s, hr) => (s.mo == null || inMo(s.mo)) && (s.wd == null || s.wd 
 const pickOne = (a, n, salt, hr) => { const c = hr == null ? a : a?.filter(s => atHour(s, hr)); return c?.length ? c[((n.uuid.charCodeAt(1) || 0) + salt) % c.length] : null; };
 
 // 선택 하나의 결과: 생활 활동, 외로움 풀기, 지갑, 흔적
-async function apply(n, ch, v) {
+async function apply(me, ch, v, kick) {
+  const n = me.n;
   const fx = ch.fx || {};
   if (fx.act) dispatchEvent(new CustomEvent('koop:act', { detail: { fx: fx.act, u: n.uuid, n: n.displayName } }));
   if (fx.comfort && PY) PY.comfort(n);
   let paid = 0;
-  if (fx.won) paid = await G()?.ensureQuests?.().then(q => q.addWon(fx.won) ? fx.won : 0, () => 0) || 0;
-  if (ch.e) { const t = trace(); t[n.uuid] = [day(), fill(ch.e, v)]; const k = Object.keys(t); if (k.length > 300) delete t[k[0]]; god().sv(); }
-  return paid;
+  // A completed wish is the day's remembered event. Keep the immediate
+  // response to this choice without replacing that memory or its epilogue.
+  if (ch.e && god().s.w?.[n.uuid] !== day()) {
+    me.e = fill(ch.e, v);
+    const t = trace(); t[n.uuid] = [day(), me.e]; const k = Object.keys(t); if (k.length > 300) delete t[k[0]]; god().sv();
+  }
+  if (fx.won) paid = await G()?.ensureQuests?.().then(q => me.current() && q.addWon(fx.won) ? fx.won : 0, () => 0) || 0;
+  if (me.current() && asking()) result(kick, ch, v, paid);
 }
 function result(kick, ch, v, paid) {
   card(`<div class="k">${esc(kick)}</div><p class="r" translate="no">${esc(fill(ch.r, v))}</p>${paid ? `<div class="w">${esc(fill(J.ui.won, { m: paid.toLocaleString() }))}</div>` : ''}`);
@@ -125,18 +141,25 @@ function result(kick, ch, v, paid) {
 /** 새로 깃든 순간. n: 시민 객체. h: 그 사람 시계(시) */
 export async function start(n, h) {
   if (!n || !n.plan || n.age < 19 || !asking()) return;
+  const npc = await G()?.ensureNpc?.(), life = npc?.life;
+  if (life?.n !== n || run?.life === life) return;
   J ||= await fetch(U('data/god/vignettes.json')).then(r => r.json());
   PY ||= await import(U('npc/psyche.js')).then(m => m.load(D.baseURI)).catch(() => null);
-  const npc = await G()?.ensureNpc?.(); if (!npc || npc.life?.n !== n) return;
+  if (npc.life !== life || run?.life === life || !asking()) return;
   run?.stop();
   const k0 = npc.life?.k || '', hr = h ?? (parseFloat(k0) || 12), v = vars(n, npc, hr);
   const st = PY ? PY.state(n) : null, sit = st ? (st.r.relief && st.p.lonely ? 'relief' : st.t.sit) : 'ok';
   const prev = trace()[n.uuid], today = prev?.[0] === day();
-  const me = { n, k: k0, t0: Date.now(), beats: 0, f: null, e: null, stop: null };
+  // The same citizen can be entered twice. Bind to this specific life,
+  // including the time while the wish module is still loading.
+  let tm;
+  const me = { n, npc, life, k: k0, t0: Date.now(), beats: 0, f: null, e: null,
+    current: () => run === me && npc.life === life,
+    stop() { clearInterval(tm); if (run === me) { run = null; discard(); } } };
   run = me;
   // 오늘의 소원(wish.js): 마음 상태에 맞는 소원 하나. 플레이어가 세상에서 직접 해 주면 이루어지고, 떠난 뒤 한 줄에도 남는다
-  const ws = await import(U('god/wish.js')).then(W => W.start({ n, sit, v, npc, fill, hr, onDone: e => { me.e = e; } })).catch(() => null);
-  if (run !== me) return;
+  const ws = await import(U('god/wish.js')).then(W => me.current() && W.start({ n, sit, v, npc, fill, hr, onDone: e => { me.e = e; } })).catch(() => null);
+  if (!me.current() || !asking()) return me.stop();
   const head = `<div class="k">${esc(J.ui.k0)}</div><div class="m"><span>${esc(J.ui.mind)}</span>: <span translate="no">${esc(fill(J.mind[sit] || J.mind.ok, v))}</span>${st ? `, <span>삶의 만족</span> ${st.p.ls}/10` : ''}</div>`
     + (NEEDV.has(sit) && PY?.why ? ((y) => y.length ? `<div class="m"><span>${esc(J.ui.why)}</span>: <span translate="no">${esc(y.map(x => window.__i18n?.tr?.(x) ?? x).join(', '))}</span></div>` : '')(PY.why(n)) : '')
     + (prev ? `<div class="bk" translate="no">${esc(fill(J.ui.back, { ...v, e: prev[1] }))}</div>` : '')
@@ -145,15 +168,15 @@ export async function start(n, h) {
   const ok = J.open[sit] ? sit : sit === 'relief' ? 'fine' : 'ok', sc = !today && pickOne(J.open[ok], n, 0, hr);
   if (sc) card(head + `<p class="t" translate="no">${esc(fill(sc.t, v))}</p>`, sc.c.map(c => fill(c.l, v)), async i => {
     const ch = sc.c[i]; if (!ch) return;
-    me.f = ch.f; me.e = fill(ch.e, v); result(J.ui.k0, ch, v, await apply(n, ch, v));
+    me.f = ch.f; await apply(me, ch, v, J.ui.k0);
   }, sc && `open.${ok}.${J.open[ok].indexOf(sc)}`);
   else if (prev || ws) card(head);
   // 깃든 동안: 15초에 한 번 일과가 바뀌었는지만 본다. 떠나면 에필로그 한 줄.
-  const tm = setInterval(() => {
+  tm = setInterval(() => {
     const L = npc.life;
-    if (!L || L.n !== n) { me.stop(); if (!L || !L.n) card(`<div class="k">${esc(J.ui.k2)}</div><p class="r" translate="no">${esc(fill(J.ui.left, { ...v, e: me.e || J.ui.none }))}</p>${me.f ? `<div class="bk" translate="no">${esc(fill(me.f, v))}</div>` : ''}`); return; } // 다음 장면 전에 떠나도 고른 일의 뒷이야기(f)는 보여 준다
+    if (!me.current()) { me.stop(); if (asking() && !L?.n) card(`<div class="k">${esc(J.ui.k2)}</div><p class="r" translate="no">${esc(fill(J.ui.left, { ...v, e: me.e || J.ui.none }))}</p>${me.f ? `<div class="bk" translate="no">${esc(fill(me.f, v))}</div>` : ''}`); return; } // 다음 장면 전에 떠나도 고른 일의 뒷이야기(f)는 보여 준다
     if (!me.k) { me.k = L.k; return; }
-    if (D.hidden || !asking() || D.getElementById('god-vg') || me.beats >= 2 || L.k === me.k || Date.now() - me.t0 < (me.beats ? 18e4 : 9e4)) return;
+    if (D.hidden || npc.open || D.body.classList.contains('ui-modal') || !asking() || D.getElementById('god-vg') || me.beats >= 2 || L.k === me.k || Date.now() - me.t0 < (me.beats ? 18e4 : 9e4)) return;
     me.k = L.k;
     const hh = parseFloat(L.k) || 12, ak = String(L.k).replace(/^[\d.]+/, ''), key = /exercise|hike|dog/.test(ak) ? 'outdoor' : ak === 'home_rest' && hh < 19 ? '' : ak === 'lunch_local' && (hh < 10 || hh >= 16) ? '' : ak; // 점심 장면은 점심때만
     const b = key && pickOne(J.beat[key], n, me.beats + 1, hh); if (!b) return;
@@ -162,8 +185,7 @@ export async function start(n, h) {
     const fol = me.f ? `<div class="bk" translate="no">${esc(fill(me.f, v2))}</div>` : ''; me.f = null;
     card(`<div class="k" translate="no">${esc(kick)}</div>${fol}<p class="t" translate="no">${esc(fill(b.t, v2))}</p>`, b.c.map(c => fill(c.l, v2)), async i => {
       const ch = b.c[i]; if (!ch) return;
-      me.e = fill(ch.e, v2); result(kick, ch, v2, await apply(n, ch, v2));
+      await apply(me, ch, v2, kick);
     }, `beat.${key}.${J.beat[key].indexOf(b)}`);
   }, 15e3);
-  me.stop = () => { clearInterval(tm); if (run === me) run = null; };
 }

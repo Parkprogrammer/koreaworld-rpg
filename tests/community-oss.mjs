@@ -150,7 +150,7 @@ const rd = rel => fs.readFileSync(path.join(ROOT, rel), 'utf8');
       const full = path.join(dir, ent.name);
       if (ent.isDirectory()) {
         if (!SKIP_DIRS.has(ent.name)) walk(full);
-      } else if (ent.isFile() && (TEXT_EXTS.has(path.extname(ent.name).toLowerCase()) || ent.name === 'LICENSE')) {
+      } else if (ent.isFile() && (TEXT_EXTS.has(path.extname(ent.name).toLowerCase()) || ent.name === 'LICENSE' || ent.name === 'NOTICE')) {
         const txt = fs.readFileSync(full, 'utf8');
         if (hasAiPunct(txt)) offenders.push(path.relative(ROOT, full));
       }
@@ -165,6 +165,38 @@ const rd = rel => fs.readFileSync(path.join(ROOT, rel), 'utf8');
   assert.equal(fixAiPunct('지하철\u00b7버스'), '지하철,버스');
   assert.equal(fixAiPunct('const [x,,z] = p; // a \u2014 b'), 'const [x,,z] = p; // a, b');
   console.log(`[PASS] 5. Zero ${AI_PUNCT_NAMES} characters across all repository text files`);
+}
+
+// 6. AI Reuse, Human-Confirmation Citation Policy & Crawler Opt-Out Integrity
+{
+  for (const rel of [
+    'AI-USE-POLICY.md',
+    'NOTICE',
+    'CITATION.cff',
+    'llms.txt',
+    'public/llms.txt',
+    'public/robots.txt',
+    'public/ai.txt',
+    'public/.well-known/tdmrep.json',
+  ]) {
+    assert.ok(fs.existsSync(path.join(ROOT, rel)), `Missing AI reuse / attribution file: ${rel}`);
+  }
+  assert.match(rd('AI-USE-POLICY.md'), /CC-BY-SA-4\.0/);
+  assert.match(rd('AI-USE-POLICY.md'), /명시적 확인/);
+  assert.match(rd('NOTICE'), /KO-OP/);
+  assert.match(rd('llms.txt'), /AI-USE-POLICY\.md/);
+  assert.match(rd('public/robots.txt'), /GPTBot/);
+  assert.match(rd('public/robots.txt'), /ClaudeBot/);
+  assert.match(rd('public/ai.txt'), /Disallow: \*\.glb/);
+  const tdm = JSON.parse(rd('public/.well-known/tdmrep.json'));
+  assert.ok(Array.isArray(tdm) && tdm[0]['tdm-reservation'] === 1, 'tdmrep.json must declare tdm-reservation: 1');
+  const html = rd('index.html');
+  assert.match(html, /name="robots"\s+content="noai, noimageai"/);
+  assert.match(html, /name="tdm-reservation"\s+content="1"/);
+  const hdr = rd('public/_headers');
+  assert.match(hdr, /X-Robots-Tag:\s*noai, noimageai/);
+  assert.match(hdr, /TDM-Reservation:\s*1/);
+  console.log('[PASS] 6. AI reuse, human-confirmation citation policy, NOTICE, robots.txt, ai.txt & W3C TDM reservation verified');
 }
 
 console.log('=== ALL OPEN-SOURCE COMMUNITY PIPELINE TESTS PASSED ===');

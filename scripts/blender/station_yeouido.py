@@ -1,8 +1,10 @@
 """IFC Seoul and Parc1. See station_yeouido.md for input sources and rebuild."""
 import math
 import random
+import subprocess
 import sys
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import bpy
 from mathutils import Vector
@@ -11,10 +13,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from station_yeouido_plan import C, S, HEIGHTS, IFC, PARC, ROOF, rect
 
 ROOT = Path(__file__).resolve().parents[2]
-DEST = Path(sys.argv[sys.argv.index("--") + 1]) if "--" in sys.argv else ROOT / "public/models/heroes"
+DEST = Path(sys.argv[sys.argv.index("--") + 1]).resolve() if "--" in sys.argv else ROOT / "public/models/heroes"
 FONT = "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc"
 TRIM = "c1cdd0"
-JOINT = "213a50"
 CHARCOAL = "475462"
 RED = "c72438"
 DARK_RED = "801b30"
@@ -24,7 +25,8 @@ IVORY = "e6e6de"
 # The same single-material batching approach as campus_city.py. Rotate about
 # the landmark's original anchor, then convert game Y-up to Blender Z-up.
 def tint(color, value):
-    return tuple(min(1, value * int(color[i:i+2], 16) / 255) for i in (0, 2, 4)) + (1,)
+    # Five-bit steps keep adjacent glazed bays compact after mesh compression.
+    return tuple(min(255, 8*round(value*int(color[i:i+2], 16)/8))/255 for i in (0, 2, 4)) + (1,)
 
 
 class Batch:
@@ -65,7 +67,7 @@ class Batch:
         bsdf.inputs["Metallic"].default_value = self.metal
         if self.lit:
             bsdf.inputs["Emission Color"].default_value = (*self.lit, 1)
-            bsdf.inputs["Emission Strength"].default_value = 1
+            bsdf.inputs["Emission Strength"].default_value = 2.6 if self.name == "BeaconGlow" else 1
         mesh.materials.append(mat)
         bpy.context.collection.objects.link(bpy.data.objects.new(self.name, mesh))
 
@@ -87,12 +89,14 @@ class Wall:
     def pane(self, x0, x1, y0, y1, z, color, batch=None, gain=1):
         self.face([(x0, y0, z), (x1, y0, z), (x1, y1, z), (x0, y1, z)], color, batch, gain)
 
-    def box(self, x0, x1, y0, y1, z0, z1, color, batch=None):
+    def box(self, x0, x1, y0, y1, z0, z1, color, batch=None, front=True, back=True):
         a = [(x0, y0, z0), (x1, y0, z0), (x1, y0, z1), (x0, y0, z1)]
         b = [(x, y1, z) for x, y, z in a]
         self.face(a, color, batch, .68)
         self.face(b[::-1], color, batch)
         for i in range(4):
+            if (i == 3 and not front) or (i == 1 and not back):
+                continue
             self.face([a[i], a[i-1], b[i-1], b[i]], color, batch, (.98, .91, .98, 1)[i])
 
     def sign(self, text, x, y, z, width, color, batch=None):
@@ -151,37 +155,56 @@ def lattice(w, y0, y1, step, color, depth=.17, width=.095):
 
 
 def windows(w, y0, y1, rows, tone, kind="office"):
-    """Reflective spandrels, vision glass, occupied clusters and mullions.
+    """Build a single opaque skin from contiguous glazed rooms and spandrels.
 
-    Day/night cues share exactly the same geometry. The existing time-of-day
-    hook modulates three emissive materials, there are no live window objects.
+    At river distances a few centimetres of offset are below depth precision.
+    There is no second glass wall immediately behind the lit rooms. The existing
+    five batches still handle all reflections, warm rooms and cool offices.
     """
     hotel = kind == "hotel"
     dy = (y1-y0)/rows
     n = max(1, round(w.w/(3.6 if hotel else 1.62)))
     dx = w.w/n
-    gain = rand.uniform(.91, 1.02)
+    phase = rand.random()*math.tau
     for i in range(rows):
-        y = y0+dy*i
-        mech = not hotel and (i in (rows//3, 2*rows//3) or i == rows-1)
-        grad = gain*(.73+.34*min(1, i/rows*1.65))*rand.uniform(.958, 1.05)
-        w.pane(0, w.w, y, y+dy, 0, tone, glass, (.58 if mech else grad))
-        w.pane(0, w.w, y, y+dy*.18, .047, tone, glass, grad*.76)
-        w.pane(0, w.w, y, y+.115, .11, JOINT)
+        y, top = y0+dy*i, y0+dy*(i+1)
+        mech = not hotel and i in (rows//3, 2*rows//3, rows-1)
+        # A reflected skyline near the foot, sky above. Let the dark bands of
+        # the steel-framed towers read more strongly than those at IFC.
+        grad = .71 + .38*min(1, 1.7*i/rows) + .042*math.cos(phase+.26*i)
+        sill = y + dy*(.36 if hotel else .39)
+        shade = .75 if kind == "parc" else .86
+        w.pane(0, w.w, y, sill, 0, tone, glass, (grad*shade, grad*shade, grad*.60, grad*.60))
         if mech:
-            w.pane(0, w.w, y+dy*.52, y+dy*.52+.09, .079, TRIM)
+            w.pane(0, w.w, sill, top, 0, tone, glass, (.53, .56, .73, .75))
+            w.pane(0, w.w, top-.13, top, .07, TRIM)
             continue
-        # One quad per lit room or shared bank of desks instead of one per pane.
-        probability = rand.uniform(.1, .44) if hotel else rand.choice((.04, .16, .26, .38))
+
+        # Groups on one floor share office lights. Individual hotel rooms
+        # are independent. Coalesce adjoining bays in the same batch.
+        density = rand.choice((.08, .18, .33, .40, .58, .72))
+        if hotel:
+            density = rand.uniform(.13, .47)
+        elif kind == "parc":
+            density += .12
+        runs = []
         j = 0
         while j < n:
-            k = min(n, j+(1 if hotel else rand.randint(1, 4)))
-            occupied = rand.random() < probability
-            if occupied or rand.random() < .24:
-                batch = (amber if hotel or rand.random() < .34 else cool) if occupied else glass
-                w.pane(j*dx+.065, k*dx-.065, y+dy*.24, y+dy*.92, .082, tone, batch,
-                       rand.uniform(.79, 1.2)*grad)
+            k = min(n, j+(1 if hotel else rand.randint(2, 5)))
+            batch = glass
+            if rand.random() < density:
+                batch = amber if rand.random() < (.83 if hotel else .28) else cool
+            if runs and runs[-1][1] is batch:
+                runs[-1] = (k, batch)
+            else:
+                runs.append((k, batch))
             j = k
+        left = 0
+        for k, batch in runs:
+            gain = grad * rand.choice((.93, .98, 1, 1.04))
+            w.pane(left, k*dx, sill, top, 0, tone, batch,
+                   (gain*.92, gain*.92, gain*1.05, gain*1.05))
+            left = k*dx
     for j in range(n+1):
         x = j*dx
         thick = hotel or j % 4 == 0
@@ -189,19 +212,106 @@ def windows(w, y0, y1, rows, tone, kind="office"):
         w.pane(max(0, x-f), min(w.w, x+f), y0, y1, .145, TRIM if thick else CHARCOAL)
 
 
-def lobby(w, head, ground, tone="537487", deep=False):
-    w.pane(0, w.w, ground-5.8, head, 0, tone, glass, (.63, .65, .92, 1.12))
+def crystal(w, start, rim, rows, shade):
+    """A fan of folded glass facets on the upper part of an IFC bevel."""
+    rise = round(rows*.46)
+    low = start + (rim-start)*rise/rows
+    windows(w, start, low, rise, shade)
+    # Interpolate ribs on the actual lower and upper rings. A widening
+    # bevel has angled edges even before the glass is folded.
+    def pt(k, t, depth=0):
+        a = w.p(w.w*(.43+.14*k), low, depth)
+        b = w.p(w.w*k, rim, depth)
+        return tuple(l+(r-l)*t for l, r in zip(a, b))
+
+    # The side panes narrow to a point. Align their floors with the
+    # neighbouring facade without painting over the opaque centre fan.
+    count = rows-rise
+    for side in (0, 1):
+        def wing(t):
+            a = w.p(side*w.w, low+(rim-low)*t, 0)
+            b = pt(side, t)
+            return (b, a) if side else (a, b)
+
+        for row in range(count):
+            t, s, end = row/count, (row+.39)/count, (row+1)/count
+            band = [*wing(t), *wing(s)[::-1]]
+            glass.face(band, shade, (.77, .81, .67, .71))
+            a, b = wing(s)
+            c, d = wing(end)
+            room = glass
+            if end < .94 and (row+side*3)%7 in (1, 2, 5):
+                room = cool if row%3 else amber
+            if row == count-1:
+                glass.face([a, b, c], shade, (1, 1.05, 1.15))
+            else:
+                room.face([a, b, d, c], shade, (.93, .89, 1.09, 1.05))
+    # The night view from Dangsan shows a warm lattice on the upper
+    # bevels. Split each sheet along its diagonal. Glazing and lit ribs
+    # meet edge to edge so that neither disappears behind the other.
+    for i, gain in enumerate((.81, .93, 1.08, .98, .89)):
+        u, v = i/5, (i+1)/5
+        for j in range(4):
+            t, s = j/4, (j+1)/4
+            a, b, c, d = pt(u, t), pt(v, t), pt(v, s), pt(u, s)
+            low_gain, high_gain = gain*(.79+t*.35), gain*(.79+s*.35)
+            band = .055
+            if (i+j)%2:
+                e, f = pt(v-band, t), pt(u+band, s)
+                centre, left, right = [e, b, f, d], [a, e, d], [b, c, f]
+            else:
+                e, f = pt(u+band, t), pt(v-band, s)
+                centre, left, right = [a, e, c, f], [e, b, c], [a, f, d]
+            glass.face(left, "a1bfd4", (low_gain, low_gain, high_gain))
+            glass.face(right, "a1bfd4", (low_gain, high_gain, high_gain))
+            amber.face(centre, "a1bfd4", (low_gain, low_gain, high_gain, high_gain))
+    for j in range(6):
+        beam(pt(j/5, 0, .18), pt(j/5, 1, .18), .123, CHARCOAL)
+    for j in range(1, 16):
+        t = j/16
+        metal.face([pt(0, t, .24), pt(1, t, .24), pt(1, t+.002, .24), pt(0, t+.002, .24)], "698093")
+
+
+def display_windows(w, n, base, top, tone):
+    """Glimpses of the warm shop floor through the two long mall frontages."""
+    sill, transom = base+1.07, base+3.13
+    w.pane(0, w.w, base-5.8, sill, 0, tone, glass, (.52, .64, .7, .78))
+    w.pane(0, w.w, transom, top, 0, tone, glass, (.81, .84, .92, 1.14))
+    step, prev = w.w/n, 0
+    for i in range(n):
+        mid = (i+.5)*step
+        span = step*(.19, .12, .22, .095)[i % 4]
+        w.pane(prev, mid-span, sill, transom, 0, tone, glass)
+        w.pane(mid-span, mid+span, sill, transom, 0, "879892", amber, (.67, .82, 1, .98))
+        prev = mid+span
+    w.pane(prev, w.w, sill, transom, 0, tone, glass)
+
+
+def lobby(w, head, ground, tone="537487", deep=False, lip=.35, retail=False):
+    if deep:
+        # Reflected light under the tall lobby soffit, broken by stone piers.
+        n = max(1, round(w.w/6.5))
+        if retail:
+            display_windows(w, n, ground, head-2.1, tone)
+        else:
+            w.pane(0, w.w, ground-5.8, head-2.1, 0, tone, glass, (.52, .64, .89, 1.14))
+        for i in range(n):
+            left, right = w.w*i/n, w.w*(i+1)/n
+            w.pane(left, left+.82, head-2.1, head-.4, 0, CHARCOAL)
+            w.pane(left+.82, right, head-2.1, head-1.35, 0, "a2b7ba", amber)
+            w.pane(left+.82, right, head-1.35, head-.4, 0, tone, glass)
+    else:
+        w.pane(0, w.w, ground-5.8, head, 0, tone, glass, (.63, .65, .92, 1.12))
     width = .11 if deep else .077
     lattice(w, ground-4.6, head, 1.73, TRIM, .115, width)
     for y in (ground+.7, ground+3.5, head-1.1):
         if y < head:
             w.pane(0, w.w, y, y+.094, .14, CHARCOAL)
     if deep:
-        n = max(1, round(w.w/6.5))
         for i in range(n):
             x = (i+.5)*w.w/n
-            w.box(x-.14, x+.14, ground-4.3, head, -.045, .34, TRIM)
-    w.box(.02, w.w-.02, head-.4, head, -.08, .35, CHARCOAL)
+            w.box(x-.14, x+.14, ground-4.3, head, -.045, min(.34, lip), TRIM, back=False)
+    w.box(.02, w.w-.02, head-.4, head, -.08, lip, CHARCOAL, back=False)
 
 
 def door(w, x, y, name, width=12, overhang=3.7):
@@ -210,12 +320,12 @@ def door(w, x, y, name, width=12, overhang=3.7):
     w.pane(x-s, x+s, y-3.6, y+4.35, .41, "213344", glass)
     for k in (-1, 1):
         m = x+k*(s+1.65)/2
-        w.pane(m-(s-2)/2, m+(s-2)/2, y-2.4, y+3.45, .49, "658080", amber, .78)
+        w.pane(m-(s-2)/2, m+(s-2)/2, y+3.03, y+3.45, .55, "658080", amber, .78)
         for edge in (1.65, s):
             p = x+k*edge
             w.box(p-.073, p+.073, y-3.5, y+4.33, .32, .72, TRIM)
         beam(w.p(x+k*(s-.32), y+6.7, .08), w.p(x+k*(s-.32), y+4.61, overhang-.15), .058, TRIM)
-        w.pane(m-(s-2)/2, m+(s-2)/2, y-2.3, y+3.12, .55, "607981", glass)
+        w.pane(m-(s-2)/2, m+(s-2)/2, y-2.3, y+3.03, .55, "607981", glass)
         w.pane(m-(s-2)/2, m+(s-2)/2, y+1.31, y+1.39, .62, "c3d5d6")
         for j in (-1, 0, 1):
             v = m+j*(s-2)/3
@@ -250,13 +360,14 @@ def helipad(x, z, h, a, b):
     inner = ring(.78)
     roof(outer, h, "637e7e")
     for i, w in enumerate(edges(outer)):
-        w.pane(0, w.w, h-1.25, h, 0, TRIM)
-        w.pane(0, w.w, h-.77, h-.58, .04, CHARCOAL)
+        marker = 0 if i % 5 else min(1.65, w.w)
+        if marker:
+            w.pane(0, marker, h-1.25, h, 0, RED, redlight)
+        if marker < w.w:
+            w.pane(marker, w.w, h-1.25, h, 0, TRIM, gain=(.44, .48, 1, 1))
         u, v = inner[i]
         r, s = inner[i-1]
         beam((u, h-.94, v), ((r+u+2*x)/4, h-7, (s+v+2*z)/4), .18, TRIM)
-        if i % 5 == 0:
-            w.pane(0, .39, h-.5, h-.12, .08, RED, redlight)
     metal.face([(u, h-1.24, v) for u, v in outer[::-1]], "60717b")
     for w in edges(inner):
         w.face([(0, h+.04, 0), (w.w, h+.04, 0), (w.w, h+.04, -.35), (0, h+.04, -.35)], IVORY)
@@ -307,36 +418,20 @@ def ifc_tower(key, rows, podium, top, rake, cut, door_wall, ground):
         k = (i+1) % len(ring)
         w = Fold((ring[i], ring[k]), (top[i], top[k]), start, rim)
         shade = ("91b3ce", "9ab9cd", "86a8c3", "819cb3", "7294b3", "87afc9")[i]
-        windows(w, start, rim, rows, shade)
         if i == cut:
-            # A faceted reflector flares above the dark band halfway up.
-            # Diagonal ribs and fine cross ties are baked into the skin.
-            xx, yy = w.w, rim-.12
-            low = start+(rim-start)*.46
-            w.face([(0, yy, .25), (.43*xx, low, .25), (.57*xx, low, .25), (xx, yy, .25)],
-                   "95afc4", glass, (1.02, .78, .84, 1.17))
-            for j in range(6):
-                w.stroke((xx*(.43+.14*j/5), low), (xx*j/5, yy), .24, .31, "c8d0d2")
-            for j in range(1, 13):
-                t = j/13
-                l = .43*xx*(1-t)
-                y = low+(yy-low)*t
-                w.pane(l, xx-l, y, y+.14, .34, "485f72")
-            for j in range(1, 8):
-                a, b = j/8, (j+1)/8
-                w.stroke((.43*xx*(1-a), low+(yy-low)*a), (xx*(1-.43*(1-b)), low+(yy-low)*b),
-                         .15, .37, "d0d9dc")
+            crystal(w, start, rim, rows, shade)
+        else:
+            windows(w, start, rim, rows, shade)
         for x in (0, w.w):
             w.pane(x-.11, x+.11, start, rim, .23, TRIM)
         # The crown plane, with the actual saw-cut top edge of the facade.
         p = Wall(top[i], top[k])
         t0, t1 = ceiling-rake[i], ceiling-rake[k]
-        p.face([(0, rim, 0), (p.w, rim, 0), (p.w, t1, 0), (0, t0, 0)], shade, glass, .84)
+        p.face([(0, rim, 0), (p.w, rim, 0), (p.w, t1-.58, 0), (0, t0-.58, 0)], shade, glass, .84)
+        p.face([(0, t0-.58, 0), (p.w, t1-.58, 0), (p.w, t1, 0), (0, t0, 0)], TRIM)
         for j in range(1, int(p.w/1.65)):
             x = j*1.65
             p.pane(x-.045, x+.045, rim, t0+(t1-t0)*x/p.w, .145, TRIM)
-        p.stroke((0, t0-.3), (p.w, t1-.3), .62, .16, TRIM)
-        p.stroke((0, t0-.22), (p.w, t1-.22), .135, .2, "cddbe5", cool)
     # Recess a flat plant deck inside the rim. Show its inner parapet above.
     roof(top, rim, "687685")
     for i, w in enumerate(edges(top)):
@@ -428,25 +523,33 @@ def flared(key, i, fraction):
 def ifc():
     ifc_tower("ONE", 32, 11, flared("ONE", 4, .91), [0, 9, 11, 12, 5, 0], 4, 0, 2.4)
     ifc_tower("TWO", 29, 10, IFC["TWO"], [8, 0, 4, 10, 12, 11], 0, 4, 2.7)
-    ifc_tower("THREE", 55, 12, flared("THREE", 1, .31), [6, 5, 3, 0, 2, 4], -1, 2, 3.4)
+    ifc_tower("THREE", 55, 12, flared("THREE", 1, .31), [6, 5, 3, 0, 2, 4], 1, 2, 3.4)
     conrad()
     pavilion("NORTH", [2, 0, 2, 5], 0, 1.2)
     pavilion("SOUTH", [6, 2, 1, 0, 4, 5, 6, 6], 1, 6.2)
 
+PARC_POST = 4.2
+PARC_LOBBY = 10.6
+
+
 def mega_corner(w, x, base, top, inward, rows):
     """Stove-enamelled steel wings flank a glazed vertical services slot."""
     # Deep reveals, external corner lights and exposed return bracing.
-    x0, x1 = sorted((x+inward*.22, x+inward*4.2))
-    w.pane(x0, x1, base-2.2, top, .23, "495f76", glass)
+    x0, x1 = sorted((x, x+inward*PARC_POST))
+    head = base+PARC_LOBBY
+    w.pane(x0, x1, base-2.2, head, .23, "495f76", glass)
+    w.pane(x0, x1, head, top, 0, "495f76", glass)
     # Orient the section on the left or right end of the same building edge.
     def span(l, r):
         return (l, r) if inward > 0 else (w.w-r, w.w-l)
     for l, r in ((.18, 1.13), (3.19, 4.36)):
         a, b = span(l, r)
-        w.box(a, b, base-3, top, -.15, 1.02, DARK_RED)
-        w.box(a-.18, b+.18, base-3, top+.27, .87, 1.19, RED)
-        m = (a+b)/2
-        w.pane(m-.50, m+.50, base+3, top+.16, 1.24, "ed4451", redlight)
+        w.box(a, b, base-3, top, -.15, 1.02, DARK_RED, front=False, back=False)
+        # The front of the enamelled strip itself carries the red glow.
+        # Do not lay a coplanar strip over a complete solid front.
+        w.box(a-.18, b+.18, base-3, top+.27, .87, 1.19, RED, front=False)
+        w.pane(a-.18, b+.18, base-3, base+3, 1.19, DARK_RED)
+        w.pane(a-.18, b+.18, base+3, top+.27, 1.19, "ca1935", redlight, (.89, .94, 1.13, 1.04))
     a, b = span(1.14, 3.19)
     for j in range(2, rows, 2):
         y = base+((top-base)/rows)*j
@@ -463,7 +566,7 @@ def mega_corner(w, x, base, top, inward, rows):
 def parc_tower(key, floors):
     ring = PARC[key]
     base, _ = HEIGHTS[key]
-    head, crown = base+10.6, ROOF[key]-10
+    head, crown = base+PARC_LOBBY, ROOF[key]-10
     x, z = (-29.4 if key == "PARC1" else 40.9), -164.9
     # Wide plate faces the park, the stepped silver service zone faces the mall.
     # Adjacent towers follow the same structural logic and different storey counts.
@@ -475,8 +578,15 @@ def parc_tower(key, floors):
             door(w, w.w*.5, -5.2 if key == "PARC1" else -4.8, "PARC1" if key == "PARC1" else "NH Tower")
         if (i, key) in ((0, "PARC1"), (6, "NH")):
             door(w, w.w*.52, base, "TOWER 1" if i == 0 else "TOWER 2")
-        if i != 3:
-            windows(w, head, h, floors-(7 if service else 0), "879eb8" if not service else "a1b9cc")
+        # End the offices at the columns, leaving the service slots dark.
+        # Bright rooms behind the steel otherwise bleed through at distance.
+        if not service:
+            left = 0 if i == 5 else PARC_POST
+            right = w.w if i == 1 else w.w-PARC_POST
+            facade = Wall(w.p(left, 0, 0)[::2], w.p(right, 0, 0)[::2])
+            windows(facade, head, h, floors, "8aa6bf", "parc")
+        elif i != 3:
+            windows(w, head, h, floors-7, "a1b9cc", "parc")
         if i in (1, 5):
             mega_corner(w, w.w if i == 5 else 0, base, crown+1.9, -1 if i == 5 else 1, floors)
         if i in (0, 6, 7):
@@ -493,18 +603,23 @@ def parc_tower(key, floors):
                                          (23.6, crown-17, 5.3), (30.3, crown-32, 8.1)]:
                 l, r = dx-span/2, dx+span/2
                 depth = 1.24 if dx < 14 or dx > 26 else 2.35
-                w.box(l, r, head, elevation, -6.3, depth, "b4bfcb")
-                for j in range(1, 6):
-                    v = l+(r-l)*j/6
-                    w.pane(v-.067, v+.067, head, elevation, depth+.056, IVORY)
-                w.pane(dx-1.3, dx+1.3, head, elevation, depth+.09, "4d6883", glass)
-                w.pane(dx-.05, dx+.05, head, elevation, depth+.14, TRIM)
+                # Stairwell slots stay legible all the way down the shaft.
+                # The dark sill and the lit landing share an edge rather than
+                # fighting for depth at long views from the Han.
+                w.box(l, r, head, elevation, -6.3, depth, "b4bfcb", front=False)
+                for a, b in ((l, dx-1.38), (dx+1.38, r)):
+                    w.pane(a, b, head, elevation, depth, "b4bfcb", metal, (.83, .72, .98, 1.08))
+                    w.pane(a+.12, a+.26, head, elevation, depth+.09, IVORY)
                 n = round((elevation-head)/4.45)
                 for row in range(n):
                     y = head+row*(elevation-head)/n
-                    w.pane(l, r, y, y+.21, depth+.2, "627589")
-                    if row % 7 == 2:
-                        w.pane(dx-.87, dx+.87, y+.64, y+3.4, depth+.24, "7295a9", cool)
+                    top = head+(row+1)*(elevation-head)/n
+                    w.pane(dx-1.38, dx+1.38, y, y+1.93, depth, "405a73", glass)
+                    w.pane(l, r, y, y+.16, depth+.072, "718395")
+                    on = (row+int(dx)) % (13 if dx in (6.4, 23.6) else 4)
+                    light = (cool if row % 5 else amber) if on else glass
+                    w.pane(dx-1.38, dx+1.38, y+1.93, top, depth, "7592a8", light)
+                w.pane(dx-.07, dx+.07, head, elevation, depth+.14, TRIM)
     # Cap both the service volume and the elevated main plate. A glazed return
     # closes the notch behind the lower block, so the roof reads correctly above.
     roof(ring[2:6], crown-34, "98a5b3")
@@ -542,7 +657,7 @@ def outriggers(w, x, cap):
 def hyundai():
     ring, h = PARC["HYUNDAI"], ROOF["HYUNDAI"]
     for i, w in enumerate(edges(ring)):
-        lobby(w, 6.1, -1.5, "89a2a6", True)
+        lobby(w, 6.1, -1.5, "89a2a6", True, lip=.17 if i == 1 else .35, retail=i in (0, 2))
         if i >= 3:
             w.pane(0, w.w, 6.1, h, 0, "aebbbd")
             for j in range(20):
@@ -557,7 +672,10 @@ def hyundai():
             w.pane(lo+.16, hi-.16, 6.2, 26.2, .1, "cad7d9", metal, (.91, .96, 1.16, 1.12))
             for k in range(12):
                 y = 6.45+k*1.71
-                w.box(lo+.22, hi-.22, y, y+.23, .1, .59, IVORY)
+                # Between the mall and Fairmont there is just 41 cm at
+                # the narrowest point. Recess the fins below the hotel roof.
+                depth = .17 if i == 1 and j < 2 and y < 19.2 else .59
+                w.box(lo+.22, hi-.22, y, y+.23, .1, depth, IVORY, back=False)
                 w.pane(lo+.22, hi-.22, y-.22, y-.06, .17, "9dacae")
             for k in range(5):
                 y = 27.2+k*1.44
@@ -566,7 +684,7 @@ def hyundai():
                 x = lo+(hi-lo)*k/9
                 w.pane(x-.09, x+.09, 26.2, 36, .35, IVORY)
                 if k % 3 == 1:
-                    w.pane(x+.15, x+(hi-lo)/9-.14, 28.95, 29.46, .17, "94aeaf", amber)
+                    w.pane(x+.15, x+(hi-lo)/9-.14, 28.86, 29.98, .17, "94aeaf", amber)
             # Overhanging screened mechanical floor with a deep shadow underside.
             w.box(lo+.06, hi-.06, 35.8, 44.1, -.32, 1.45, IVORY)
             for k in range(11):
@@ -612,13 +730,13 @@ def fairmont():
     ring = PARC["FAIRMONT"]
     h = ROOF["FAIRMONT"]
     for i, w in enumerate(edges(ring)):
-        lobby(w, 7.6, -1.8)
+        lobby(w, 7.6, -1.8, lip=.17 if i == len(ring)-1 else .35)
         if i == 3:
             door(w, w.w*.45, -1.25, "FAIRMONT", 14, 5.1)
         w.pane(0, w.w, 7.6, 19.2, 0, "8a9fa8", glass)
         lattice(w, 7.6, 19.2, 1.4, IVORY)
         for y in (8.1, 13.8, 18.65):
-            w.pane(0, w.w, y, y+.35, .21, TRIM)
+            w.pane(0, w.w, y, y+.35, .12 if i == len(ring)-1 else .21, TRIM)
     roof(ring, 19.2)
     slab = [(-32, 66.8), (-32, 80.8), (-4.4, 80.8)] + ring[5:10] + [(24.4, 74.8), (24.4, 62.6),
             (12.7, 62.6), (9.3, 60.3), (4.3, 59.5), (-1.8, 60.9), (-6, 65.5)]
@@ -630,35 +748,51 @@ def fairmont():
         if i in (0, 1, 7, 8, 13, 14):
             for side in (.12, .9):
                 x = w.w*side
-                w.box(x-.47, x+.47, 12, h+.2, -.02, .55, RED)
-                w.pane(x-.071, x+.071, 19.3, h, .62, RED, redlight)
+                w.box(x-.47, x+.47, 12, h+.2, -.02, .55, RED, front=False)
+                w.pane(x-.47, x+.47, 12, 19.3, .55, RED)
+                w.pane(x-.47, x+.47, 19.3, h+.2, .55, RED, redlight)
     roof(slab, h)
 
 
-def main():
+def export(ident, out):
     global metal, glass, cool, amber, redlight, rand
-    for ident in ("ifc-parc1", "parc1"):
-        bpy.ops.wm.read_factory_settings(use_empty=True)
-        rand = random.Random(ident)
-        metal = Batch("AnodisedAluminium", .44, .28)
-        glass = Batch("InsulatedGlass", .225, .37)
-        cool = Batch("OfficeGlow", .255, .27, (.32, .356, .395))
-        amber = Batch("LobbyGlow", .27, .24, (.445, .31, .185))
-        redlight = Batch("BeaconGlow", .365, .17, (.49, .017, .028))
-        if ident == "ifc-parc1":
-            ifc()
-        else:
-            parc_tower("PARC1", 69)
-            parc_tower("NH", 53)
-            hyundai()
-            fairmont()
-        for batch in (metal, glass, cool, amber, redlight):
-            batch.emit()
-        bpy.ops.export_scene.gltf(
-            filepath=str(DEST / (ident+".glb")), export_format="GLB",
-            export_yup=True, export_apply=True, export_normals=True,
-            export_attributes=True, export_texcoords=False,
-            export_lights=False, export_cameras=False, export_animations=False)
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    rand = random.Random(ident)
+    metal = Batch("AnodisedAluminium", .44, .28)
+    glass = Batch("InsulatedGlass", .225, .37)
+    cool = Batch("OfficeGlow", .255, .27, (.82, .865, .97))
+    amber = Batch("LobbyGlow", .27, .24, (1, .53, .195) if ident == "ifc-parc1" else (.97, .655, .37))
+    redlight = Batch("BeaconGlow", .365, .17, (1, .009, .033))
+    if ident == "ifc-parc1":
+        ifc()
+    else:
+        parc_tower("PARC1", 69)
+        parc_tower("NH", 53)
+        hyundai()
+        fairmont()
+    for batch in (metal, glass, cool, amber, redlight):
+        batch.emit()
+    bpy.ops.export_scene.gltf(
+        filepath=str(out), export_format="GLB",
+        export_yup=True, export_apply=True, export_normals=True,
+        export_attributes=True, export_texcoords=False,
+        export_lights=False, export_cameras=False, export_animations=False)
+
+
+def main():
+    DEST.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=DEST) as temp:
+        files = []
+        for ident in ("ifc-parc1", "parc1"):
+            out = Path(temp) / (ident+".glb")
+            export(ident, out)
+            files.append(out)
+        subprocess.run(["node", "scripts/compress-heroes.mjs", *files], cwd=ROOT, check=True)
+        for path in files:
+            subprocess.run(["node", "scripts/watermark-assets.mjs", "--file", path,
+                            "--id", "models/heroes/"+path.name], cwd=ROOT, check=True)
+        for path in files:
+            path.replace(DEST/path.name)
 
 
 if __name__ == "__main__":

@@ -4,6 +4,7 @@ import { SkyProbe } from './sky-probe.js';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { presetSun, nightMoon, daySun } from './sun-pos.js';
 import { createMoonDisc } from './moon-disc.js';
+import { cloudSky } from './sky-clouds.js';
 
 let TOD_PRESETS = [], SKY_FRAG = '';
 export const setTodPresets = l => (TOD_PRESETS = Array.isArray(l) ? l : []);
@@ -12,7 +13,7 @@ export const setSkyFrag = s => { if (s) SKY_FRAG = s; };
 const QO = ['high', 'med', 'low', 'ultra'], QL = { high: '고화질', med: '중화질', low: '저화질', ultra: '최고화질' };
 const G = {
   noon: [0, 2.46, 0xb8d9ff, 0, .64, .28, 0xc0d4e8, 0, 0, .08],
-  sunset: [0xff9b52, 2.65, 0x8d9ec8, 0x6c6066, .9, .44, 0xc69d8e, .5, .004, .22],
+  sunset: [0xffb476, 2.65, 0xa6b8dc, 0x81716a, .9, .44, 0xb88989, .56, .004, .26],
   night: [0, .72, 0, 0, .76, .58],
 };
 
@@ -68,14 +69,21 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
   let qTok = 0, todIndex = 0, cutaway = false, qualityIdx = 0, envRT = null, disposed = false;
   const skyglow = { value: 0 }, hAmt = { value: .08 }, ovc = { value: 0 };
   Object.assign(sky.material.uniforms, { uCitySkyglow: skyglow, uHa: hAmt, uOvc: ovc });
-  if (SKY_FRAG) sky.material.fragmentShader = 'uniform float uCitySkyglow,uHa,uOvc;\n' + sky.material.fragmentShader.replace('#include <tonemapping_fragment>', SKY_FRAG);
+  // Vite already folded the four cloud layers into the shared sky source.
+  if (SKY_FRAG) {
+    const src = sky.material.fragmentShader;
+    const packed = typeof __PACKED_SKY__ !== 'undefined' && __PACKED_SKY__;
+    sky.material.fragmentShader = (packed ? src : cloudSky(src))
+      .replace('#include <tonemapping_fragment>', SKY_FRAG);
+  }
   sky.material.needsUpdate = true;
   const defMieG = sky.material.uniforms.mieDirectionalG.value;
   const clearDensity = sky.material.uniforms.cloudDensity?.value ?? 0;
 
   const pmrem = new SkyProbe(renderer), envScene = new THREE.Scene(), envSky = new Sky();
   envSky.scale.setScalar(10);
-  if (SKY_FRAG) { Object.assign(envSky.material.uniforms, { uCitySkyglow: { value: 0 }, uHa: hAmt, uOvc: ovc }); envSky.material.fragmentShader = 'uniform float uCitySkyglow,uHa,uOvc;\n' + envSky.material.fragmentShader.replace('#include <tonemapping_fragment>', SKY_FRAG); }
+  envSky.material.uniforms.time = sky.material.uniforms.time;
+  if (SKY_FRAG) { Object.assign(envSky.material.uniforms, { uCitySkyglow: { value: 0 }, uHa: hAmt, uOvc: ovc }); envSky.material.fragmentShader = sky.material.fragmentShader; }
   const envGroundMat = new THREE.MeshBasicMaterial({ color: 0x4e4c48, side: THREE.DoubleSide });
   const envGround = new THREE.Mesh(new THREE.PlaneGeometry(18, 18).rotateX(-Math.PI / 2), envGroundMat);
   envGround.position.y = -2;
@@ -89,7 +97,7 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
   const envNightDome = new THREE.Mesh(new THREE.SphereGeometry(4.2, 16, 12), envNightMat);
   envNightDome.visible = false;
   envScene.add(envSky, envGround, envNightDome);
-  const moon = createMoonDisc(); scene.add(moon.mesh); // 밤하늘 달 원반(src/moon-disc.js)
+  const moon = createMoonDisc(camera); scene.add(moon.mesh); // 밤하늘 달 원반(src/moon-disc.js)
   // 밤하늘 별(public/lib/star-sky.js, 처음 밤이 될 때 불러옴): 게임 시각과 위치의 실제 별자리, 도시 빛, 달빛, 구름 따라 보이는 별만
   let stars = null, starsP = null, starMod = null;
   // 밤 하늘 지평선 도시 빛(uCitySkyglow): 서울, 광역시 도심 1, 먼 산골 0 쪽으로(star-sky cityGlow, 자연 하늘 대비 100배면 1, 추정). 불러오기 전엔 1
@@ -288,6 +296,8 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
   }
 
   function recordFrame(dt) {
+    // 구름은 천천히 흘려 보내고 반사맵은 다음 날씨 변화 때만 같은 시각으로 굽는다.
+    sky.material.uniforms.time.value += .15 * Math.min(dt, .16);
     fts[ftIdx] = dt * 1e3; ftIdx = (ftIdx + 1) % BUF; if (ftCount < BUF) ftCount++;
     if ((sunT += dt) > (sunAt && sunAt.lat == null ? 2 : 30)) { sunT = 0; sunCheck(); } sunDrift(dt); moon.frame(camera); stars?.frame(camera, renderer.getPixelRatio?.() || 1); // 시작 때 위치가 아직 없으면 2초마다
     const now = performance.now(); if (now - lastHud < 350) return;

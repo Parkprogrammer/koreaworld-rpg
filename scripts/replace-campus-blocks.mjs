@@ -1,5 +1,5 @@
-// Replace the solid footprint under a real passage with the Blender model's
-// separate supports. Keep chunk and building indices intact for saved links.
+// Remove generic buildings replaced by detailed campus models.
+// Keep chunk and building indices intact for saved links.
 // Reapply after regenerating the source chunks. --check never writes.
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -11,6 +11,8 @@ const ROOT = path.resolve(import.meta.dirname, '..');
 const read = f => readFileSync(path.join(ROOT, 'public/chunks', f));
 const manTxt = read('manifest.json').toString(), manifest = JSON.parse(manTxt);
 const replacements = [
+  // Yonsei Appenzeller Hall, OSM way 246156116, is part of the Underwood model.
+  ['-7,0', 98, 10.5, -3443.142, 65.7, 12],
   // Hongmun Hall bridges the vehicle lane and two footpaths at Hongik.
   ['-10,3', 89, 64.8, -4683.86, 1564.136, 25],
   // Estimated tiled roof at Sejong University. The gate has three openings.
@@ -56,7 +58,7 @@ if (kept.length !== towers.length) {
 // and the independently streamed tiles. In particular, the generated stair
 // lobby would otherwise stand in the middle opening of the Sejong gate.
 const props = JSON.parse(read('bake-meta.json')).names;
-for (const [name, x, z] of [['villa-stair-entry', 8610.8, 1820.6], ['building-glass-canopy', -4713, 1560.6]]) {
+for (const [name, x, z] of [['commercial-awning', -3431.8, 68.9], ['villa-stair-entry', 8610.8, 1820.6], ['building-glass-canopy', -4713, 1560.6]]) {
   for (const file of ['bake.json', `bake_${Math.floor(x / 1000)}_${Math.floor(z / 1000)}.json`]) {
     const text = read(file).toString();
     const row = JSON.parse(text).find(([i, u, , v]) => props[i] === name && u === x && v === z);

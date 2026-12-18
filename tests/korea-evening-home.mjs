@@ -127,16 +127,37 @@ const RC = await import('../public/npc/regional-crowd.js');
   const graph = { edges }, open = () => 0;
   for (const pass of ['cold', 'warm']) {
     const it = RC.homeSearch(graph, 0, 1, 1, open);
-    let r;
+    let r, total = 0;
     do {
       reads = 0;
       r = it.next();
+      total += reads;
       assert.ok(reads <= 256, `${pass} search read ${reads} edge centres without yielding`);
     } while (!r.done);
+    if (pass === 'warm') assert.ok(total <= 20, 'a second rider rescanned distant roads');
     assert.deepEqual(r.value.pts.slice(0, 2), [0, 1]);
     assert.equal(r.value.e, edges[2], 'the lane exactly 80 m away is eligible');
     assert.deepEqual(r.value.g, [80, 1]);
   }
+  // A different exit at the far side of the same cell still has its own destinations.
+  const other = RC.homePath(graph, 254, 1, 1, open);
+  assert.deepEqual(other.g, RC.homePath({ edges }, 254, 1, 1, open).g);
+}
+// A wide road with no usable curb. Count collision probes between generator yields.
+{
+  const edges = [0, 1].map(id => ({
+    id, u: id, v: id + 1, kr: true, c: id ? 4 : 1, w: id ? 4 : 26, L: 64,
+    mx: id * 64 + 32, mz: 0, pts: [id * 64, 0, id * 64 + 64, 0],
+  }));
+  let probes = 0, peak = 0, r;
+  const it = RC.homeSearch({ edges }, 0, 1, 1, () => { probes++; return -2; });
+  do {
+    probes = 0;
+    r = it.next();
+    peak = Math.max(peak, probes);
+  } while (!r.done);
+  assert.equal(r.value, null);
+  assert.ok(peak > 0 && peak <= 2, `blocked sidewalk checked ${peak} points without yielding`);
 }
 // stops, shelters and metro canopies
 const { createKoreaStops } = await import('../public/props-ext/korea-stops.js');

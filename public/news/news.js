@@ -37,6 +37,8 @@ const mdOf = t => kstDay(t).md;
 
 // 하루치 사건 목록 (순수 함수, 테스트에서도 쓴다). J = events.json, PU = pulse.json, MK = 시장 목록
 export function dayEvents(t, J, PU, MK = [], toXZ = (la, lo) => [lo, la], KR = null) {
+  // 기존 거리 GLB에만 붙는 주문 지점은 별도의 전통시장 행사가 없다.
+  MK = MK.filter(m => m.id !== 'myeongdong-central');
   const K = kstDay(t), out = [], T = J.t, at = (h, mi = 0) => K.t0 + h * H + mi * 6e4;
   const add = e => { e.id ||= e.k + ':' + K.key + ':' + out.length; out.push(e); };
   const pt = (la, lo) => { const [x, z] = toXZ(la, lo); return { x, z }; };
@@ -615,7 +617,7 @@ export async function createNews({ G, toast = () => {}, toXZ, THREE }) {
 
   const api = {
     get active() { return actNow(); }, today, dayEvents: t => dayEvents(t, J, PU, MK, toXZ, KR), pulse: (t = now()) => pulseAt(PU, t, isRestDay(t)),
-    crowd, gather, jamAt, openApp, appDef,
+    crowd, gather, jamAt, openApp, appDef, now, // now: the news clock (setTime moves it), the winter market in the square follows it too
     // 다른 모듈(경제, 행정, 인구 시뮬레이션 등)이 소식을 올린다. x, z, r, crowd, jam을 주면 세계에도 반영된다
     post(o) {
       if (!o?.n) return null;

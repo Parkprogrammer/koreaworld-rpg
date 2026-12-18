@@ -137,7 +137,7 @@ L = lambda x, z, y: (x - AX, y, z - AZ)
 C_CURB = 0xc9c4ba; C_CURB_D = 0x8f8b84; C_CAP = 0xd8d3c9; C_SOIL = 0x5a4a38; C_GRASS2 = 0x5d7d3e
 C_POLE = 0x55585c; C_POLE_L = 0x7d8186; C_WOOD = 0x9a7550; C_LARCH = 0x8a6a4c; C_BARK = 0x5b4636
 C_LEAF = [0x4f7a3a, 0x5a8540, 0x46703a, 0x638c45]; C_PINE = [0x2f5232, 0x355a36, 0x2b4a2e]; C_PINE_BARK = 0x7a4f35
-C_WATER = 0x4f8aa6; C_JET = 0xd6ecf3; C_POT = [0x6d6a66, 0x8a6f5a, 0x3f4347, 0xa39d92]
+C_POT = [0x6d6a66, 0x8a6f5a, 0x3f4347, 0xa39d92]
 
 
 def quad(acc, a, b, c, d, col, up, uvs=None):
@@ -430,41 +430,15 @@ else:
         a = 2 * math.pi * k / 10
         box(GLOW, sx + 4.0 * math.cos(a), sz + 4.0 * math.sin(a), 0.3, 0.3, H(sx, sz) + 0.34, H(sx, sz) + 0.36, 0xfff0d0)
     PLAT.append({'pts': [[round(sx + 4.2 * math.cos(2 * math.pi * k / 12) - AX, 2), round(sz + 4.2 * math.sin(2 * math.pi * k / 12) - AZ, 2)] for k in range(12)], 'h': round(Hmax(Point(sx, sz).buffer(4.2)) + 0.34, 2)})
-    # 캔들분수: 얕은 수반 + 세 줄 물기둥 + 수반 테두리 3색 조명 (위치, 크기 추정)
-    fy = Hmax(fpool) + 0.0
-    prism(STONE, list(fpool.exterior.coords)[:-1], lambda x, z: H(x, z) + 0.02, fy + 0.42, C_CURB, top=False)
-    inner = fpool.buffer(-0.45, join_style=2)
-    tri_fill(STONE, fpool.difference(inner), lambda x, z: fy + 0.42, C_CAP)
-    tri_fill(WATER, inner, lambda x, z: fy + 0.36, C_WATER)
-    for row, zz in enumerate(np.linspace(fz0 + 1.6, fz1 - 1.6, 3)):
-        for xx in np.arange(fx0 + 1.4, fx1 - 1.0, 1.6):
-            hgt = 1.6 if row == 1 else 1.1
-            cyl(WATER, xx, zz, 0.09, 0.03, fy + 0.36, fy + 0.36 + hgt, C_JET, n=6, top=False)
-            blob(WATER, xx, fy + 0.4, zz, 0.28, 0.08, 0.28, C_JET, jit=0.3, sub=0)
-            cyl(GLOW, xx, zz, 0.14, 0.14, fy + 0.34, fy + 0.37, 0xfff0d0, n=6)
+    # 캔들분수의 기존 석재 수반 위치, 충돌 유지
+    fy = Hmax(fpool)
     COLL.append([round(fx0 - AX, 2), round(fx1 - AX, 2), round(fz0 - AZ, 2), round(fz1 - AZ, 2), round(fy + 0.42, 2)])
-    # 팔석담과 2단 폭포: 청계천 수로 머리(public/data/cheonggyecheon.json 첫 점, 도로보다 depth m 낮은 석축 수로) 벽에서
-    # 광장 높이 → 중간 단 → 수로 물길로 떨어지는 2단 낙수. 머리 벽, 중간 단, 팔석담 8도석은 이 GLB가 그린다 (너비, 단 높이 추정).
-    wf = LAY['falls']; hx = CG['s'][0][0]; hz = CG['s'][0][1]; czn, czs = hz - CG['s'][0][3], hz + CG['s'][0][2]
-    top = CG['s'][0][4] - DEMY + LIFT; flo = top - CG['depth']; wz0, wz1 = wf['z']; lx = hx + wf['ledge']
-    ymid = flo + (top - flo) * 0.5
-    box(STONE, hx - 0.3, (czn + czs) / 2, 0.6, czs - czn, flo - 0.3, top + 0.06, 0x8f8a80)                     # 머리 석축 벽
-    box(STONE, (hx + lx) / 2, (wz0 + wz1) / 2, lx - hx, wz1 - wz0 + 1.2, flo - 0.3, ymid - 0.05, 0x6f6c66)          # 중간 단
-    box(WATER, (hx + lx) / 2, (wz0 + wz1) / 2, lx - hx - 0.2, wz1 - wz0, ymid - 0.05, ymid + 0.02, C_WATER)      # 중간 단 물
-    for xa, ya, yb in ((hx + 0.02, top, ymid), (lx + 0.02, ymid, flo + 0.12)):
-        quad(WATER, L(xa, wz0, ya), L(xa, wz1, ya), L(xa + 0.25, wz1, yb), L(xa + 0.25, wz0, yb), C_JET, (1, 0.2, 0))   # 낙수 막
-        box(WATER, xa + 0.6, (wz0 + wz1) / 2, 0.9, wz1 - wz0, yb - 0.02, yb + 0.07, 0xe8f4f8)                          # 물보라
-        box(GLOW, xa - 0.03, (wz0 + wz1) / 2, 0.04, wz1 - wz0 - 0.4, ya - 0.14, ya - 0.06, 0xbfe6ff)                   # 낙수 윗턱 조명
-    stone_cols = [0xb9b2a6, 0x8e8a83, 0xa59a8a, 0x7d7a74, 0xc2b8a8, 0x96887a, 0xaaa59c, 0x847d70]
-    k = 0
-    for zz in (wz0 - 1.0, wz1 + 1.0):                                                                           # 팔석담: 폭포 양옆 8도석
-        for i in range(4):
-            px = hx + 0.9 + i * 1.5
-            box(STONE, px, zz + rng.uniform(-0.3, 0.3), rng.uniform(1.0, 1.4), rng.uniform(0.9, 1.3), flo + 0.2, flo + 0.4 + rng.uniform(0.6, 1.6) * (1 - i * 0.15), stone_cols[k], yaw=rng.uniform(-0.3, 0.3)); k += 1
-    # 수로 머리 위 난간 (광장 끝)
-    for zz in np.arange(czn + 0.3, czs, 1.6):
-        cyl(STONE, hx - 0.35, zz, 0.04, 0.04, top + 0.06, top + 1.1, 0xb8bcc0, n=5, top=False)
-    box(STONE, hx - 0.35, (czn + czs) / 2, 0.08, czs - czn, top + 1.06, top + 1.12, 0xb8bcc0)
+    # 팔석담과 2단 폭포. 청계천 첫 점의 실제 수면과 산책로에 맞춘다.
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import cheonggye_falls
+    cheonggye_falls.build(STONE, WATER, L, box, cyl, DEMY, CG, LAY, fy)
+    hx, hz, left, right, level = CG['s'][0][:5]
+    czn, czs, top = hz - right, hz + left, level - DEMY + LIFT
     COLL.append([round(hx - 0.6 - AX, 2), round(hx - AX, 2), round(czn - AZ, 2), round(czs - AZ, 2), round(top + 1.1, 2)])
     # 화강석 벤치 (광장 남북 가장자리, 위치 추정)
     for bx, bz in LAY['benches']:
@@ -505,6 +479,8 @@ def make_obj(name, acc, mat, textured=False):
     bm = bmesh.new(); bm.from_mesh(me)
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.002)
     bm.to_mesh(me); bm.free()
+    if acc is WATER and cascade:
+        cheonggye_falls.spray_normals(me)
     ob = bpy.data.objects.new(name, me)
     bpy.context.scene.collection.objects.link(ob)
     return ob
@@ -532,17 +508,24 @@ def material(name, img=None, rough=0.8, metal=0.0, emissive=None):
 
 for ob in list(bpy.context.scene.objects): bpy.data.objects.remove(ob)
 pfx = 'seoulplaza' if AREA == 'seoul-plaza' else 'cheonggyeplaza'
+cascade = AREA == 'cheonggye-plaza'
+if cascade:
+    stone_mat, water_mat = cheonggye_falls.materials(STONE, material, texture)
+else:
+    stone_mat = material('Plaza_Stone', None, 0.82)
+    water_mat = material('Plaza_Water', None, 0.12, 0.25)
 obs = [make_obj(pfx + '_pave', PAVE, material('Plaza_Pave', texture(pfx + '_pave', 512, pave_px), 0.86), True),
        make_obj(pfx + '_lawn', LAWN, material('Plaza_Lawn', texture(pfx + '_lawn', 256, lawn_px), 0.95), True) if LAWN.f else None,
-       make_obj(pfx + '_stone', STONE, material('Plaza_Stone', None, 0.82)),
-       make_obj(pfx + '_water', WATER, material('Plaza_Water', None, 0.12, 0.25)),
+       make_obj(pfx + '_stone', STONE, stone_mat, cascade),
+       make_obj(pfx + '_water', WATER, water_mat, cascade),
        make_obj(pfx + '_glow', GLOW, material('Plaza_Glow_Emissive', None, 0.4, emissive=0xffe2b0))]
 bpy.ops.object.select_all(action='DESELECT')
 for ob in obs:
     if ob: ob.select_set(True)
 bpy.ops.export_scene.gltf(filepath=OUT, export_format='GLB', use_selection=True, export_yup=True, export_apply=True,
-                          export_normals=True, export_texcoords=True, export_materials='EXPORT', export_image_format='JPEG',
-                          export_jpeg_quality=82, export_image_quality=82, export_vertex_color='ACTIVE', export_all_vertex_colors=False)
+                          export_normals=True, export_texcoords=True, export_materials='EXPORT', export_image_format='WEBP' if cascade else 'JPEG',
+                          export_jpeg_quality=82, export_image_quality=66 if cascade else 82, export_vertex_color='ACTIVE', export_all_vertex_colors=False,
+                          export_extras=cascade)
 faces = {k: len(a.f) for k, a in (('pave', PAVE), ('lawn', LAWN), ('stone', STONE), ('water', WATER), ('glow', GLOW))}
 lat, lon = O['lat'] - AZ / O['kz'], O['lon'] + AX / O['kx']
 excl = excl_src.simplify(0.3)

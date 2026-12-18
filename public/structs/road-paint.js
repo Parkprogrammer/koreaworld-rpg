@@ -44,3 +44,324 @@ export function neighbourCrossings(at,dist) {
     return d;
   };
 }
+
+// ASEM Tower crossing during the Yeongdong-daero works. On the two
+// separated carriageways the old boxes stop in traffic. Only extend
+// their original survey axes to the current kerbs. Keep the HDR1
+// records, elevation, two staggered pairs and distances to stop bars.
+// tests/road-paint.mjs reprojects all six rows on the source paths.
+function workZone(ch,hd) {
+  // Mojeongyo. See scripts/fit-mojeongyo-crossings.mjs. Preserve the HD traffic layer.
+  if(hd && ch?.tx===0 && ch.tz===-1 && medianSignature(ch,hd)===3106347879)return {
+    ...hd,crossings:Object.assign(hd.crossings.slice(),{
+      3:[100.912705,-275.680409,0.99578,0.091769,8.1,2.354324],
+      4:null,
+      5:[123.232918,-273.271562,0.994297,0.106646,8.3,2.382492],
+      6:null,
+      7:[126.186671,-309.160736,-0.997224,-0.074461,6.55,2.404115],
+      8:null,
+      9:[104.759511,-310.054841,-0.999581,-0.028949,5.9,1.3],
+      10:[101.764919,-310.141568,-0.999581,-0.028949,5.9,1.3],
+      12:[115.308861,-321.6704,0.026685,-0.999644,3.95,1],
+      13:[115.239933,-319.088256,0.026685,-0.999644,3.95,1.1],
+      14:[112.520313,-260.681581,0.04378,-0.999041,4.5,2.390094],
+      15:null
+    }),stops:Object.assign(hd.stops.slice(),{
+      12:[94.139897,-268.672373,95.53479,-283.808234],
+      16:[116.233987,-254.060078,108.241657,-254.410314],
+      18:[134.49336,-314.60733,133.592378,-302.54092]
+    })
+  };
+  if(!hd || ch?.tx!==14 || ch.tz!==12 || medianSignature(ch,hd)!==3493406944)return;
+  const crossings=hd.crossings.slice(), stops=hd.stops.slice();
+  for(const [i,d,r] of [[34,-9.2485,11.01],[35,-8.8257,11.01],[36,8.9366,11.03],[37,-9.5027,11.04]]) {
+    const [x,z,u,v,,h]=crossings[i];
+    crossings[i]=[x+v*d,z-u*d,u,v,r,h];
+  }
+  stops[24]=[7407.897,6119.281,7427.371,6111.159];
+  stops[25]=[7370.948,6095.726,7351.629,6104.210];
+  return {...hd,crossings,stops};
+}
+
+// At a shallow urban fork the through lanes must keep their dashes.
+// Clip only the two facing kerb lines, where they enter the other carriageway.
+// The centre-dash bits are unused on ordinary one-way roads.
+export function forkEdges(hd,ch) {
+  const fit=ch && MEDIANS[ch.tx]?.[ch.tz];
+  const rows=hd && (fit ? medianSignature(ch,hd)===fit[0] : ch?.tx===0 && ch.tz===19) && new Map();
+  const windows=rows && Array.isArray(fit?.[10]) && fit[10];
+  let extra;
+  const arms=new Map();
+  function add(P,r,base) {
+    if(rows && (fit ? r.f===2 && !r.beforeClip : r.c===1 || r.c===4))
+      rows.set(paintKey(r.c,r.w,r.f,r.pts),[base,P.length]);
+    if (!r.o || !r.c || r.c>2 || r.u || r.v || r.b || r.t || r.beforeClip || r.w<=7 || r.w>=12.9) return;
+    for(const s of [1,-1]) {
+      const n=s>0?0:r.pts.length-1,[x,z]=r.pts[n],[u,v]=r.pts[n+s];
+      const len=Math.hypot(u-x,v-z);
+      if(len<10) continue;
+      const k=x+','+z+','+s, group=arms.get(k)||[];
+      group.push({x,z,dx:(u-x)/len,dz:(v-z)/len,len,edge:r.w/2-.52,s,
+        i:base+(s>0?0:3*(P.length-1))+1});
+      arms.set(k,group);
+    }
+  }
+  function apply(road) {
+    const {pos,col}=road;
+    if(rows) {
+      if(fit)(fit[11]?corridor:paired)(rows,fit,road,extra);
+      else sadang(rows,hd,road);
+    }
+    for(const pair of arms.values()) {
+      if(pair.length!==2) continue;
+      const [a,b]=pair,d=a.dx*b.dx+a.dz*b.dz,h=a.dx*b.dz-a.dz*b.dx;
+      if(d<.78 || d>.965) continue;
+      const u=(a.edge*d+b.edge+.52)/Math.abs(h),v=(b.edge*d+a.edge+.52)/Math.abs(h);
+      if(u+1.6>a.len || v+1.6>b.len) continue;
+      cut(a,u,Math.sign(h));cut(b,v,-Math.sign(h));
+    }
+    function cut({i,s,x,z,dx,dz,len},end,side) {
+      for(let j=0;j<Math.ceil(len/3);j++,i+=s*3) {
+        const t=(pos[3*i]-x)*dx+(pos[3*i+2]-z)*dz;
+        const level=Math.min(3,Math.round(1.5+(end-t)*.67));
+        if (level<=0) break;
+        const k=3*(i-s*side)+2;
+        col[k]=(col[k]|0)|(level<<6);
+      }
+    }
+  }
+  // Two cross sections per window. Reserve them before packing the arrays
+  // so the worker never needs a second copy of a tile or extra triangles.
+  const reserve=windows && (B=>{
+    if(!fit[1].every((k,r)=>rows.get(k)?.[1]===windows[r][0]))return;
+    extra=B.p.length/3;
+    for(const [r,[,a,b]] of windows.entries())for(const row of [a,b]){
+      const start=rows.get(fit[1][r])[0]+3*row;
+      for(let j=start;j<start+3;j++)
+        B.v(B.p[3*j],B.p[3*j+1],B.p[3*j+2],0,1,0,[0,0,0]);
+    }
+  });
+  return {add,apply,reserve:reserve||null,marks:workZone(ch,hd)};
+}
+
+// Sadang. A short east arm ends inside the northbound roadway. Two HD
+// 501/111 chains run straight past it. The 22 and 15.6 m bus ribbons
+// overlap, so use one transverse paint frame on both. Keep all mesh,
+// collision and outer turn geometry. Match the complete original paths.
+function sadang(roads,hd,{pos,col,uv,detail}) {
+  const keys=[962218763,2574403871,2027883435,779270477,2892074347];
+  if(!keys.every(k=>roads.has(k)))return;
+  const inRoad=(x,z,u,v)=>Math.min(x,u)<357 && Math.max(x,u)>317 &&
+    Math.min(z,v)<9775 && Math.max(z,v)>9610;
+  if(hd.stops?.some(a=>a && inRoad(...a)) || hd.crossings?.some(a=>{
+    if(!a)return false;
+    const [x,z,,,w,h]=a,r=Math.hypot(w,h);
+    return inRoad(x-r,z-r,x+r,z+r);
+  }))return;
+  const stop=hd.stops?.find(a=>a && a[0]===339.4 && a[1]===9608.6 && a[2]===342.6 && a[3]===9608.8);
+  if(!stop || !hd.lanes)return;
+  for(const s of [1,-1]) {
+    let end=9610,last;
+    const lanes=[];
+    for(const a of hd.lanes) if(a && a[4]===501 && a[5]===111 &&
+       Math.abs(a[0]-336)<5 && Math.abs(a[2]-336)<5 && (a[3]-a[1])*s>0)
+      lanes.push(s>0?a:[a[2],a[3],a[0],a[1]]);
+    for(const [x,z,u,v] of lanes.sort((a,b)=>a[1]-b[1])) {
+      if(v<=end || (last===undefined?z>end:z!==end || x!==last))continue;
+      end=v; last=u;
+    }
+    if(end<9775)return;
+  }
+  for(const key of keys.slice(0,3)) {
+    const [i,n]=roads.get(key), step=key===2027883435 ? 3 : 5;
+    for(let j=i;j<i+n*step;j+=step){
+      const row=pos[3*(j+(step>>1))+2];
+      for(let m=0;m<step;m++){
+        const h=j+m,x=pos[3*h],z=pos[3*h+2],dz=z-9660.9;
+        // Outer kerbs from the three straight source segments. Ease
+        // back to the separated section at the HD 91 merge (z=9726.5).
+        const east=353.4-(dz<0?1/75.4:1.3/38.8)*dz,west=320.4-3.8/121.8*(z-9586.9);
+        const b=Math.min(1,Math.max(0,(z-9672.3)/54.2)), mid=(east+west)/2;
+        const center=mid+(east-21.5-mid)*b*b*(3-2*b);
+        uv[2*h]=3.52*(x-center)/(x<center?center-west:east-center);
+        uv[2*h+1]=(9785-row)/5;
+        // 17.6 m median to kerb, four HD through lanes per direction.
+        detail[h]=176*16+2+4/32;
+        if(step===3 ? m>0 : m>=(z<9620?2:3))
+          col[3*h+1]=Math.min(1,Math.max(0,Math.min(z-stop[3]+10.85,9786.7-z)/24));
+      }
+    }
+  }
+}
+
+// Offline fits from scripts/build-road-medians.mjs. Change neither the
+// route graph nor the two overlapping road surfaces. Invalidate the fit
+// if a side street, island, stop or even one HD centre segment changes.
+// Rows start with a tile checksum, path keys, origin and unit axis.
+// Then either paired widths and windows, or a corridor profile and
+// masks for existing projected dashes. HD links are checked offline.
+export const MEDIANS={
+  14:{13:[798755415,[2344292750,3640270382],7030.1,6846.3,.3981158,.9173352,107,3,
+    [[45.11,112.558,-5.702,.0057422,10.7,0,2]],null,[[44,11,40,1137],[98,30,59,1233]]]},
+  "-1":{"-2":[3110636208,[24620080,2295332707,2451313982,4119216388],
+    -81.3,-930.9,0.02189544,0.99976027,196.199,-3.65358,-0.00488337,-0.0047064,0.7432881,
+    [872956892,[[134,5,1553],[53,3,881],[43,3,1153.125],[15,3,1009.125]],67,254,270,266.15,75,88.5,246.4,220,6.59,
+      [[111,28],[217,0],[270,28]],[[102,28],[144,0],[177,16],[183,0],[214.5,8],[270,28]],
+      [[81,108,-1,1.2,0,0.04],[145,179,-14,-12,0.75,0],[179,210,-11,-9,-0.93,0.03]]]]},
+  "-12":{19:[3662814837,[2979103663,952757524],
+    -5552.519,9853.588,-.9866702,.1627326,67,2,[[0,99.594,0,0,6.816,-.0028011,1.5]]]},
+  "-7":{12:[3460404580,[3026765541,3898871425,1910096454],
+    -3338.5,6447.7,.0418855,-.9991224,55,2,
+    [[11.4,77.717,-3.488,.0041417,7.303,0,3],[109.117,156.484,-1.171,-.022663,7.345,0,3]],0]}
+};
+export function medianSignature(ch,hd) {
+  let h=0;
+  for(const r of ch.roads)
+    h=Math.imul(h^paintKey(r.c,r.w,r.flags,r.pts),16777619);
+  for(const a of [hd.stops,hd.crossings,hd.bumps,hd.lanes]) {
+    if(!a)return;
+    for(const row of a) {
+      if(!row)return;
+      for(const v of row)h=Math.imul(h^Math.round(v*1e4),16777619);
+    }
+  }
+  return h>>>0;
+}
+function paired(roads,[,keys,x,z,dx,dz,half,count,sections,clip,windows],{pos,uv,col,detail,idx},extra) {
+  if(windows && extra==null)return;
+  const sides=keys.map(k=>roads.get(k)),edge=half*.02;
+  for(const [r,side] of sides.entries()) {
+    if(!side)return;
+    const [base,N]=side,[,from,to,expected]=windows?.[r]||[N,0,N-1];
+    const [i,n]=sides[r]=[base+3*from,to-from+1];
+    for(let j=i;j<i+3*n;j++){
+      if(windows && detail[j]!==expected)return;
+      if((detail[j]&15)!==1 || col[j*3+2]>=4 ||
+        (detail[j]%1 && detail[j]%1!==count/32))return;
+    }
+  }
+  // A single ribbon can continue past both ends of this approach. Share
+  // positions but never interpolate material flags across the cut.
+  if(windows)for(const [i,n] of sides)for(const lo of [i,i+3*(n-1)]){
+    for(let j=lo;j<lo+3;j++){
+      const t=extra+j-lo;
+      detail[t]=detail[j];
+      uv.set(uv.subarray(2*j,2*j+2),2*t);
+      col.set(col.subarray(3*j,3*j+3),3*t);
+      col[3*t+1]=0;
+    }
+    for(let k=0;k<idx.length;k+=3){
+      const a=idx[k],b=idx[k+1],c=idx[k+2];
+      if(lo===i ? Math.min(a,b,c)>=lo : Math.max(a,b,c)<lo+3)continue;
+      for(let t=k;t<k+3;t++)if(idx[t]>=lo&&idx[t]<lo+3)idx[t]+=extra-lo;
+    }
+    extra+=3;
+  }
+  for(const [i,n] of sides)for(let j=i;j<i+3*n;j++){
+    const X=pos[j*3]-x,Z=pos[j*3+2]-z,s=X*dx+Z*dz,t=Z*dx-X*dz;
+    if(clip!=null && s<clip+3){
+      if(s>=clip)col[j*3+1]=0;
+      continue;
+    }
+    let best=-Infinity,active;
+    for(const w of sections){
+      const dist=Math.min(s-w[0],w[1]-s);
+      if(dist>best){best=dist;active=w;}
+    }
+    const [,,mid,rate,radius,growth,fade]=active;
+    const u=edge*(t-mid-s*rate)/(radius+s*growth);
+    uv[2*j]=clip==null?u:Math.min(edge,Math.max(-edge,u));
+    uv[2*j+1]=s*.2;
+    detail[j]=half*16+count/32;
+    col[j*3+1]=Math.min(1,Math.max(0,(best*fade+10.3)/24));
+  }
+}
+
+// Only the middle of a long avenue belongs to this fit. Verify the original
+// HD divider slots before writing, including at the projection budget cap.
+function corridor(roads,[,keys,x,z,dx,dz,turn,mid,before,after,k,controls],{pos,uv,col,detail}) {
+  const [sig,sizes,start,cut,end,exit,north,enter,stop,taper,phase,positive,negative,shifts]=controls;
+  const sides=keys.map(key=>roads.get(key));
+  let slots=0;
+  for(const [r,[n,step,code]] of sizes.entries()){
+    const side=sides[r];
+    if(!side||side[1]!==n)return;
+    for(let j=side[0];j<side[0]+step*n;j++){
+      if(detail[j]!==code)return;
+      slots=Math.imul(slots^(col[3*j+2]|0),16777619);
+    }
+  }
+  if((slots>>>0)!==sig)return;
+  for(const [r,[i,n]] of sides.entries()){
+    const step=sizes[r][1];
+    for(let j=i;j<i+step*n;j++){
+      const X=pos[j*3]-x,Z=pos[j*3+2]-z,s=X*dx+Z*dz,d=Z*dx-X*dz;
+      if(s<start||s>end)continue;
+      const b=3*j+1;
+      if(r===3){if(s>north)col[b]=0;continue;}
+      if(r===2||s>cut){
+        col[b]=Math.max(0,Math.min(col[b],(10.3+(s-exit)*3)/24));
+        continue;
+      }
+      const center=mid+(s-turn)*(s<turn?before:after);
+      uv[2*j]=(d-center)*k*.2;
+      uv[2*j+1]=(s+phase)*.2;
+      detail[j]=1552.125;
+      const gate=Math.min(s-enter,(r?taper:stop)-s);
+      col[b]=Math.min(1,Math.max(0,(10.3+gate*2.6)/24));
+      // G encodes distance, not colour. Lower the kerb at the entrance
+      // while keeping J above 13.5 at the last divider so it stays dashed.
+      if(r && Math.abs(s-turn)<6.2){
+        if((j-i)%step===1)col[b]=1.11;
+        if((j-i)%step===0&&Math.abs(s-turn)<4)col[b]=.065;
+      }
+      for(const [to,mask] of d>-2?positive:negative)if(s<to){col[b+1]=mask;break;}
+    }
+  }
+  // Only end phase on existing HD strips. Never move or hide a triangle.
+  for(let j=Math.max(0,detail.length-4096);j<detail.length;j++)if(detail[j]===4){
+    const X=pos[j*3]-x,Z=pos[j*3+2]-z,s=X*dx+Z*dz,d=Z*dx-X*dz;
+    for(const [a,b,l,h,v,slope] of shifts)
+      if(s>a&&s<b&&d>l&&d<h)uv[j*2+1]+=v+slope*(s-a);
+  }
+}
+
+// Verified SXWK patches. Each drop pairs a mapped crossing with one conflicting
+// estimate. Lifts in mm at the left, middle and right of a sloping road.
+export const CROSSING_FITS={
+  // Yongsan station. OSM 849367528 crosses both halves of Hangang-daero
+  // 23-gil once. The 5.2 m side arm produces a second bar and zebra.
+  '-3':{8:{
+    drop:[[1822098058,3512329336],[3181425960,1486808344]],
+    lift:[[4043300066,[42,37,0]],[673977927,[0,10,10]]]
+  }}
+};
+
+// scripts/fit-station-crossings.mjs checks diagonal corners, width, length
+// and stop/one-way flags. The near worker uses 3 columns x 4 rows here.
+export function fitCrossings(road,start,{drop,lift}) {
+  const {detail:d,uv,pos:p,col:c}=road, pads=new Map();
+  for(let i=start;i+11<d.length;i++) {
+    if(d[i]!==2 || uv[2*i]>=0 || uv[2*i+1]!==0 || uv[2*i+2]!==0)continue;
+    const j=i+11;
+    if(d[j]!==2 || uv[2*j]!==-uv[2*i])continue;
+    const type=+(c[3*i+1]>.5)+2*(c[3*i+2]>.5);
+    const key=paintKey(2,uv[2*j],type,[p[3*i],p[3*i+2],p[3*j],p[3*j+2],uv[2*j+1]]);
+    pads.set(key,i);
+    i=j;
+  }
+  for(const [key,mm] of lift){
+    const i=pads.get(key);
+    if(i!=null)for(let k=0;k<12;k++)p[3*(i+k)+1]+=mm[k%3]*.001;
+  }
+  // Missing survey or mismatched pair: retain the original estimates.
+  if(!drop.every(([real])=>pads.has(real)))return;
+  for(const [,key] of drop){
+    const i=pads.get(key), ix=road.idx;
+    if(i==null)continue;
+    const k=ix.indexOf(i);
+    if(k<0 || k+36>ix.length || !ix.subarray(k,k+36).every(v=>v>=i && v<i+12))continue;
+    ix.copyWithin(k,k+36);
+    road.idx=ix.subarray(0,ix.length-36);
+  }
+}

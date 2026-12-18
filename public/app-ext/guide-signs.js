@@ -72,34 +72,165 @@ function faceDests(D, g, face) {
   return [s, r.length ? r : f(20, 60, s)];
 }
 
+// 삼성역 서쪽 테헤란로. 구운 행은 행선지 조회 기준을 유지하고 실제로 빈 중앙분리대에 한 기둥만 세운다.
+// 사진과 차도 검사, 추정 치수는 docs/samseong-guide-sign.md 참고. 좌표는 기둥 중심, 판은 북쪽 차로 위.
+const mast = { x: 7308.04, y: 28.7, z: 6475.9, yaw: -1.13 };
+const OFFSET = -4.85, HALF = 1.45;
+const onMast = r => r[0] === 7 && r[1] === 7393.2 && r[3] === 6451.1 && r[4] === mast.yaw ? mast : null;
+
+// 간판 글자와 한 번에 그린다. 첫 방문 때 한 번 만든 뒤 주변 안내판이 바뀌면 글자만 이어 붙인다.
+function samseongFrame(atlas) {
+  const P = [], U = [], I = [], C = [], E = [], uv = atlas.solidUv([]);
+  const c = Math.cos(mast.yaw), s = Math.sin(mast.yaw);
+  const steel = [.35, .405, .43], dark = [.085, .106, .129], zinc = [.55, .59, .60];
+  const white = [.91, .95, .89], field = [.006, .182, .078];
+  function face(col, pts, glow = 0) {
+    const i = P.length / 3;
+    for (const [x, y, z] of pts) {
+      P.push(mast.x + x * c + z * s, mast.y + y, mast.z - x * s + z * c);
+      U.push(...uv); C.push(...col); E.push(glow);
+    }
+    for (let j = 1; j + 1 < pts.length; j++) I.push(i, i + j, i + j + 1);
+  }
+  const solid = (a, b, col) => {
+    face(col, a); face(col, b.slice().reverse());
+    for (let i = 0, j = a.length - 1; i < a.length; j = i++)
+      face(col, [a[j], b[j], b[i], a[i]]);
+  };
+  const box = (x, y, z, w, h, d, col) => {
+    const ring = dy => [[-1,-1],[1,-1],[1,1],[-1,1]].map(([u,v]) => [x+u*w/2, y+dy, z+v*d/2]);
+    solid(ring(-h/2), ring(h/2), col);
+  };
+  const tube = (x, y, u, v, r, t, col, z = 0) => {
+    const L = Math.hypot(u-x, v-y);
+    const ring = (cx, cy, rad) => Array.from({length:8}, (_, i) => {
+      const a = i * Math.PI / 4, k = Math.cos(a) * rad / L;
+      return [cx+(v-y)*k, cy-(u-x)*k, z+Math.sin(a)*rad];
+    });
+    solid(ring(x, y, r), ring(u, v, t), col);
+  };
+
+  // 사진 속 기둥 곁 낮은 관목과 연석. 두 차도 사이에 들어가는 부분만 표시한다.
+  const bed = [[-.52,-1.65],[-.26,-1.99],[1.48,-1.99],[1.73,-1.66],
+    [1.73,3.05],[1.46,3.36],[-.25,3.36],[-.52,3]];
+  const ring = (k,h) => bed.map(([x,z]) => [.6+(x-.6)*k, h, .68+(z-.68)*k]);
+  solid(ring(1,-.21), ring(1,.12), [.36,.355,.326]);
+  face([.079,.06,.044], ring(.91,.137).reverse());
+  const hedge = [];
+  for (let i=0; i<=8; i++) {
+    const z=-1.76+i*.61, w=(i===0 || i===8) ? .36 : .472+.03*Math.cos(i*3);
+    const h=.616+.054*Math.sin(i*9.7);
+    hedge.push([[1.08-w,.135],[1.08-w,h-.12],[.80,h],[1.33,h+.019],[1.08+w,h-.1],[1.08+w,.135]]
+      .map(([x,y]) => [x,y,z]));
+  }
+  const leaves = [[.035,.064,.023],[.051,.088,.027],[.072,.121,.037]];
+  face(leaves[0],hedge[0]);
+  face(leaves[0],hedge[8].slice().reverse());
+  for (let i=1; i<hedge.length; i++) {
+    const a=hedge[i-1], b=hedge[i];
+    for (let j=0; j<5; j++) face(leaves[[0,1,2,1,0][j]], [a[j],b[j],b[j+1],a[j+1]]);
+  }
+
+  // 콘크리트 기초와 볼트, 상부로 가늘어지는 강관, 두 가로대와 인장재.
+  box(0, -.07, 0, .86, .56, .86, [.33, .32, .29]);
+  box(0, .25, 0, .65, .08, .65, dark);
+  for (const x of [-.24,.24]) for (const z of [-.24,.24]) box(x, .33, z, .075, .08, .075, zinc);
+  tube(0, .29, 0, 9.55, .168, .103, steel);
+  tube(0, .29, 0, .49, .233, .202, dark);
+  for (const y of [6.62,8.36]) {
+    tube(0, y-.16, 0, y+.16, .18, .18, dark);
+    tube(0, y, -2.07, y, .113, .077, zinc);
+    box(-1.97, y, 0, .20, .34, .27, steel);
+  }
+  tube(0, 9.25, 0, 9.57, .141, .141, dark);
+  for (const x of [-2.27,-6.35]) {
+    tube(0, 9.43, x, 8.86, .037, .037, zinc);
+    box(x, 8.85, 0, .21, .135, .19, dark);
+  }
+  box(OFFSET, PANEL_Y, 0, 4*HALF, 2.64, .22, dark);
+  box(OFFSET, 8.85, 0, 4*HALF+.04, .048, .32, steel);
+  for (const side of [-1,1]) {
+    // 운전자 기준 세로 두 줄씩. 판 테두리와 차로 화살표도 같은 아틀라스의 흰 칸 사용.
+    const rect = (x, y, z, w, h, col) => face(col, [[-1,-1],[1,-1],[1,1],[-1,1]].map(([u,v]) =>
+      [x + side*u*w/2, y + v*h/2, side*z]), .58);
+    rect(OFFSET, PANEL_Y, .115, 4*HALF-.035, 2.60, white);
+    for (const x of [OFFSET-HALF, OFFSET+HALF]) {
+      rect(x, PANEL_Y, .125, 2*HALF-.104, 2.46, field);
+      rect(x, 6.62, .136, .125, .205, white);
+      face(white, [[x,6.36,side*.136],[x+side*.236,6.52,side*.136],[x-side*.236,6.52,side*.136]], .58);
+    }
+  }
+  // 기둥의 발판과 관목만 보행을 막는다. 판 아래 차도에는 충돌체를 두지 않는다.
+  function footprint(x0,x1,z0,z1,h) {
+    const pts = [], X = [], Z = [];
+    for (const [u,v] of [[x0,z0],[x1,z0],[x1,z1],[x0,z1]]) {
+      const x = mast.x+c*u+s*v, z = mast.z-s*u+c*v;
+      pts.push(x,z); X.push(x); Z.push(z);
+    }
+    return { pts, x0:Math.min(...X), x1:Math.max(...X), z0:Math.min(...Z), z1:Math.max(...Z), top:mast.y+h };
+  }
+  const obstacles = [footprint(-.32,.32,-.32,.32,9.57), footprint(.61,1.55,-1.76,3.12,.67)];
+  return { P, U, I, C, E, obstacles };
+}
+
 // host(): 문형 표지판 InstancedMesh(행 7). 글자 메시를 그 자식으로 달아 표시,숨김,저사양 처리를 그대로 따름
 function createGuideSigns(host, toX, toZ) {
-  let D = null, mesh = null, key = '';
+  let D = null, mesh = null, key = '', pending = null, frame = null, mounted = false;
   const atlas = getSignAtlas(), uv = [0, 0, 0, 0];
-  J['data/guide-sign-dests.json']().then(r => r.json()).then(rows => { D = rows.map(r => [...r, toX(r[3]), toZ(r[2])]); }).catch(() => {});
+  J['data/guide-sign-dests.json']().then(r => r.json()).then(rows => {
+    D = rows.map(r => [...r, toX(r[3]), toZ(r[2])]);
+    if (pending) { draw(pending); pending = null; }
+  }).catch(() => {});
 
+  function draw(gs) {
+    const k = (D ? '+' : '-') + gs.map(g => `${g.x | 0},${g.z | 0}`).join(), H = host();
+    if (k === key) return;
+    key = k;
+    mesh?.removeFromParent(); mesh?.geometry.dispose(); mesh = null;
+    if (!gs.length || !H || (!D && !mounted)) return;
+    const body = mounted && frame;
+    const P = body ? body.P.slice() : [], U = body ? body.U.slice() : [], I = body ? body.I.slice() : [];
+    if (D) for (const g of gs) for (const face of [1, -1]) {
+      const s = Math.sin(g.yaw), c = Math.cos(g.yaw), nx = s * face, nz = c * face;
+      faceDests(D, g, face).forEach((ds, pi) => {
+        if (g.mount) {
+          // 위치와 방위는 원래 행으로 조회. 가까운 곳과 먼 곳을 국문, 영문 한 쌍씩 쌓는다.
+          const x = OFFSET + HALF * (pi ? face : -face);
+          const cx = mast.x + c * x + nx * .154, cz = mast.z - s * x + nz * .154;
+          ds.forEach(([ko, en], j) => {
+            const y = mast.y + 8.155 - j * .99;
+            line(atlas, uv, P, U, I, ko, cx, cz, nx, nz, 1.26, y, .54);
+            line(atlas, uv, P, U, I, en, cx, cz, nx, nz, 1.26, y - .36, .34);
+          });
+          return;
+        }
+        // 이 면을 보는 사람의 오른쪽 = 로컬 +x*face, 왼쪽 판 = 직진, 오른쪽 판 = 우회전
+        const lx = PANEL_X * (pi ? 1 : -1) * face * g.sx, cx = g.x + c * lx + nx * FACE_Z, cz = g.z - s * lx + nz * FACE_Z, y = g.y + PANEL_Y, hw = FIELD_HW * g.sx;
+        if (!ds.length) return;
+        line(atlas, uv, P, U, I, ds.map(d => d[0]).join('   '), cx, cz, nx, nz, hw, y + .4, .62);
+        line(atlas, uv, P, U, I, ds.map(d => d[1]).join('    '), cx, cz, nx, nz, hw, y + .05, .3);
+      });
+    }
+    H.add(mesh = legendMesh(atlas, P, U, I, 'guide-sign-legends'));
+    if (body) {
+      mesh.geometry.attributes.color.array.set(body.C);
+      mesh.geometry.attributes.aSgEm.array.set(body.E);
+    }
+  }
   return {
-    // gs: [{ x, y, z, yaw, sx }] 이번 rebuild 의 표지판들
-    update(gs) {
-      const k = gs.map(g => `${g.x | 0},${g.z | 0}`).join(), H = host();
-      if (!D || k == key) return;
-      key = k;
-      mesh?.removeFromParent(); mesh?.geometry.dispose(); mesh = null;
-      if (!gs.length || !H) return;
-      const P = [], U = [], I = [];
-      for (const g of gs) for (const face of [1, -1]) {
-        const s = Math.sin(g.yaw), c = Math.cos(g.yaw), nx = s * face, nz = c * face;
-        faceDests(D, g, face).forEach((ds, pi) => {
-          // 이 면을 보는 사람의 오른쪽 = 로컬 +x*face, 왼쪽 판 = 직진, 오른쪽 판 = 우회전
-          const lx = PANEL_X * (pi ? 1 : -1) * face * g.sx, cx = g.x + c * lx + nx * FACE_Z, cz = g.z - s * lx + nz * FACE_Z, y = g.y + PANEL_Y, hw = FIELD_HW * g.sx;
-          if (!ds.length) return;
-          line(atlas, uv, P, U, I, ds.map(d => d[0]).join('   '), cx, cz, nx, nz, hw, y + .4, .62);
-          line(atlas, uv, P, U, I, ds.map(d => d[1]).join('    '), cx, cz, nx, nz, hw, y + .05, .3);
-        });
+    fit: onMast,
+    get mounted() { return mounted; },
+    update(gs, obstacles) {
+      mounted = !!host() && gs.some(g => g.mount);
+      if (mounted) {
+        frame ||= samseongFrame(atlas);
+        obstacles.push(...frame.obstacles);
       }
-      H.add(mesh = legendMesh(atlas, P, U, I, 'guide-sign-legends'));
+      // 행선지 자료가 늦게 와도 현재 위치에 머무는 동안 바로 글자를 표시한다.
+      if (!D) pending = gs;
+      draw(gs);
     },
-    dispose() { mesh?.removeFromParent(); mesh?.geometry.dispose(); mesh = D = null; },
+    dispose() { mesh?.removeFromParent(); mesh?.geometry.dispose(); mesh = frame = pending = D = null; },
   };
 }
 return { createRoofBillboards, createAptNumbers, createBridgeNames, createTowerNames, pickDests, faceDests, createGuideSigns };

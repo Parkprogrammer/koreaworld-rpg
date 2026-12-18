@@ -56,12 +56,25 @@ export const bakeRow = (slot, [x, y, z, yaw, sx = 1, sy = 1, sz = 1]) => {
   return r;
 };
 
+// OSM 7143825285 is a facility point, not a freestanding building on
+// Yunseul's mirrors. The public entrance is against the Seoullo office.
+// https://blog.naver.com/bluesoso/224476237676
+// Keep drinking fountain 13714484604 at its mapped position. The apron is
+// 31.057 m there, so round the foot down to 31.0 m, not the DEM at 30.7 m.
+// Match only these two decimetre keys, including on fresh Overture bakes.
+export function fitYunseulFixtures(name, rows) {
+  if (name === 'public-toilet') return rows.filter(([x, , z]) => r1(x) !== -823.6 || r1(z) !== 1206.9);
+  if (name !== 'park-drinking-fountain-illustrative-drain-grid') return rows;
+  return rows.map(r => r1(r[0]) === -821.8 && r1(r[2]) === 1216.3 ? [r[0], 31, ...r.slice(2)] : r);
+}
+
 // part: 한 슬롯을 여러 스크립트가 나눠 구울 때(예: 소화전 11 = 골목 + 큰길 C107) 행 끝에 이름표를 붙여 그 이름표 행만 교체.
 //   이름표는 빌드 원본 bake.json에만 있고 런타임 1km 타일 파일에선 뺌(런타임 행 형식 그대로). part 없으면 예전처럼 이름표 없는 행 = 기본 몫
 const partOf = r => typeof r[r.length - 1] == 'string' ? r[r.length - 1] : undefined, bare = r => partOf(r) === undefined ? r : r.slice(0, -1);
 export function bakeSlot(name, rows, { dir, check = argv.includes('--check'), part } = {}) {
   const slot = FILES.indexOf(name);
   if (slot < 0) throw new Error(`[bake] FILES에 '${name}' 없음, src/props/rooftop-props.js FILES 끝에 추가`);
+  rows = fitYunseulFixtures(name, rows);
   const { PUB, MAN } = ctx(dir);
   // lock: regen-bldg-derived runs independent bakes in parallel; bakeSlot reads bake.json, swaps its slot, then writes it with the tiles and index,
   //   without serializing, a later writer would wipe an earlier one's slot (lost update), and a --check could see a write half done. Directory lock (mkdir is atomic); one older than 10 minutes counts as left by a crashed run and is removed.

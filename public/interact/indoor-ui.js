@@ -2,7 +2,7 @@
 // 큰 지도, 자동 비행, 낙하산, 1인칭)를 숨기고 막고, 늘 보이는 아래 줄(어디인지, 밖으로 나가기 등)을 보여 준다.
 // critic(): 실내에서 바깥 버튼이 보이거나, 바깥 키로 실내를 벗어나거나, 실내 버튼끼리 겹치면 문제로 적는다 (빈 배열이어야 함).
 import { indoorDock } from './indoor-dock.js';
-export const OUT_IDS = ['fleet-btn', 'race-btn', 'ui-tips', 'keys', 'mini', 'bigmap', 'mb-btn-car', 'mb-btn-fly', 'mb-btn-subway', 'mb-btn-auto', 'mb-btn-veh-cycle', 'mb-btn-descend', 'mb-btn-jump', 'mb-btn-boost'];
+export const OUT_IDS = ['fleet-btn', 'race-btn', 'ui-tips', 'ui-coach', 'keys', 'mini', 'bigmap', 'mb-btn-car', 'mb-btn-fly', 'mb-btn-subway', 'mb-btn-auto', 'mb-btn-veh-cycle', 'mb-btn-descend', 'mb-btn-jump', 'mb-btn-boost'];
 export const OUT_KEYS = ['KeyF', 'KeyB', 'KeyV', 'KeyY', 'KeyU', 'KeyL', 'KeyG', 'KeyM', 'KeyX', 'KeyP', 'KeyZ', 'KeyC', 'Space'];
 const vis = el => !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden' && !el.hidden;
 const over = (a, b) => { const r = a.getBoundingClientRect(), q = b.getBoundingClientRect(); return r.left < q.right && q.left < r.right && r.top < q.bottom && q.top < r.bottom; };

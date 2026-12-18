@@ -101,7 +101,20 @@ const totalM = markets.reduce((s, m) => s + m.m.length, 0);
 const totalS = markets.reduce((s, m) => s + m.s.length, 0);
 const totalAll = totalA + totalM + totalS;
 assert.ok(totalAll >= 55 && totalAll <= 80, `total market props=${totalAll} must be within 55..80`);
+const md = markets.filter(m => m.id === 'myeongdong-central');
+assert.equal(md.length,1);
+assert.ok(md[0].v.length > 0);
+const coords = new Set();
+for (const [x,z,yaw] of md[0].v) {
+  assert.ok(x >= 510 && x <= 630 && z >= 279 && z <= 650 && Number.isFinite(yaw));
+  assert.ok(!coords.has(x+','+z));
+  coords.add(x+','+z);
+}
 for (const m of markets) {
+  if (m === md[0]) {
+    assert.deepEqual([m.a,m.m,m.s],[[],[],[]], 'already in the street GLB');
+    continue;
+  }
   assert.ok(m.a.length >= 1 && m.m.length >= 1 && m.s.length >= 1, `${m.id} must have stalls, mirrors, and signs`);
 }
 
@@ -293,6 +306,37 @@ try {
   assert.equal(signMesh.visible, false, 'lowspec hides standing signs (0 DC)');
   assert.equal(coll.propObstacles, null, 'lowspec clears obstacles');
 
+  // The street GLB streams separately. Neither its visibility nor its
+  // replacement should allocate another mesh, even on a low-end device.
+  const [mx,mz,yaw] = md[0].v[0];
+  const lookup = () => scene.userData.myeongdongStalls(mx,mz);
+  const root = new THREE.Group(), mesh = new THREE.Mesh(stallMesh.geometry,stallMesh.material);
+  root.name = 'seoul-hero-landmarks'; scene.add(root);
+  assert.equal(lookup(),undefined);
+  for (const lite of [true,false,true]) {
+    low = lite;
+    const street = new THREE.Group();
+    street.name = 'lm-near-myeongdong-street'; root.add(street);
+    assert.equal(lookup(),undefined);
+    street.add(mesh);
+    props.update(.2, { x:mx,z:mz },'night');
+    const marker = lookup();
+    assert.ok(marker?.isObject3D && !marker.isMesh && !marker.parent);
+    assert.equal(marker.count, md[0].v.length);
+    assert.equal(lookup(),marker);
+    const a = marker.instanceMatrix.array;
+    assert.ok(Math.hypot(mx-a[12],mz-a[14],heightAt(mx,mz)-a[13],Math.sin(yaw)-a[8],Math.cos(yaw)-a[10]) < .001);
+    assert.equal(scene.userData.myeongdongStalls(0,0),undefined);
+    for (const obj of [mesh, street, root]) {
+      obj.visible = false; assert.equal(lookup(),undefined);
+      obj.visible = true; assert.equal(lookup(),marker);
+    }
+    root.remove(street); street.clear();
+    assert.equal(lookup(),undefined);
+  }
+  scene.remove(root);
+  assert.equal(lookup(),undefined);
+
   // Dispose must release every geometry, InstancedMesh, and material exactly once (0 GPU leaks)
   const disposed = new Map();
   const tracked = new Set([
@@ -304,6 +348,7 @@ try {
   for (const r of tracked) r.addEventListener('dispose', () => disposed.set(r, (disposed.get(r) || 0) + 1));
   props.dispose();
   props.dispose();
+  assert.equal(scene.userData.myeongdongStalls,undefined);
   assert.equal(scene.children.length, 0, 'dispose removes all meshes from scene');
   assert.equal(disposed.size, tracked.size, 'every tracked GPU resource disposed');
   assert.ok([...disposed.values()].every(n => n === 1), 'every resource disposed exactly once');

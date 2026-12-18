@@ -37,7 +37,15 @@ NIGHT_FILL.forEach((v, i) => assert.ok(v > cf[i] && v < .5, 'night fill above th
 
 // 2. 실제 아바타: 낮, 밤, 다시 낮
 const skins = { casual: new THREE.Group() }, mgr = AV.createAvatarManager({ st: {}, skins });
-assert.ok(await mgr.ensureReady());
+const scheduler = globalThis.scheduler;
+let yields = 0;
+globalThis.scheduler = { async yield() { yields++; } };
+try { assert.ok(await mgr.ensureReady()); }
+finally {
+  if (scheduler) globalThis.scheduler = scheduler;
+  else delete globalThis.scheduler;
+}
+assert.ok(yields > 0, 'yield while building the first outfit even with a cold GLB cache');
 globalThis.__game = { env: { tod: 'noon' } };
 const doubles = [];
 for (const arch of Object.keys(ARCH).slice(0, 4)) {

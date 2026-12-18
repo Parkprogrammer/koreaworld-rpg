@@ -1,5 +1,6 @@
 // 서울 핵심 랜드마크 히어로 모델 Top 15 (7종 공유 PBR 재질 버킷, 테이퍼/돔/처마/트러스 복합 조형, 2-Tier LOD, Zero-GC, 무누수)
 import * as THREE from '../three-ns.js';
+import { prepareLandmarkMaterial } from '../surface-highlights.js';
 import { warmObj } from '../zero-hitch.js';
 import { updateParkRide } from './park-motion.js';
 import { tex } from '../shell-pool.js'; // 멀티 드로우 텍스처 공유(부팅 streamer 청크)
@@ -125,7 +126,9 @@ function createSharedMaterials(glassTex) {
     if (ns != null) o.normalScale = new THREE.Vector2(ns, ns);
     if (env != null) o.envMapIntensity = env;
     if (k === 'glass') { o.map = glassTex.map; o.emissiveMap = glassTex.emissiveMap; }
+    if (k === 'metal') o.roughness = Math.max(.42, roughness);
     out[k] = new THREE.MeshStandardMaterial(o);
+    if (k === 'glass' || k === 'metal') prepareLandmarkMaterial(out[k], k === 'glass');
   }
   installLandmarkStoneAshlar(out.stone);
   return out;
@@ -720,6 +723,16 @@ export const {
   SEONGSU_TOWERS_SPEC, EUNPYEONG_HANOK_SPEC,
 } = LM.specs;
 
+// The unversioned metadata can outlive the hashed JS in a browser cache.
+// Adapt the old two-roof layout before building any landmark platforms.
+if (BOSINGAK_SPEC?.roof1 && !BOSINGAK_SPEC.roof) {
+  const b = BOSINGAK_SPEC;
+  b.roof = { ...b.roof1, h: 4.25 };
+  b.steps = [2.12, .38, 10, .18];
+  b.c2x = b.c1x;
+  b.c2z = b.c1z;
+}
+
 export function peaceGateBlockPts(s, inset = 0) {
   const o = PEACE_GATE_SPEC, hd = o.halfD - inset, x0 = o.passHW + inset;
   const pts = [[s * x0, -hd]];
@@ -841,8 +854,6 @@ const HERO_REGIONS = {
   'seokjojeon': loadCityHall,
   'daehanmun': loadCityHall,
   'cheongwadae': loadCityHall,
-  'changdeokgung-donhwamun': loadJongno,
-  'changdeokgung': loadJongno,
   'bosingak': loadJongno,
   'cgp-gate': loadJongno,
   'namsan-tower': loadNamsan,
@@ -853,7 +864,6 @@ const HERO_REGIONS = {
   'peace-gate': loadSoutheast,
   'kspo-dome': loadSoutheast,
   'jamsil-stadium': loadSoutheast,
-  'sac': loadSoutheast,
   'sebit': loadSoutheast,
   'dmc-mbc': loadWest,
   'worldcup': loadWest,
@@ -871,7 +881,28 @@ function buildFarSilhouette(id, mat) {
   const A = new LandmarkAssembler();
   const shapes = LM.farShapes[id];
   if (shapes) {
-    for (const [op, ...args] of shapes) A[FAR_OP[op]]('glass', ...args);
+    // A positive wall tag measures V down from the eaves, a negative tag up from
+    // the foot of a multi-part building so the courses meet at the seams.
+    // Reserve negative U bands 64 units apart in the existing UV buffer.
+    const walls = LM.skyline?.walls[id], { uv, nor } = A.b.glass;
+    let i = 0;
+    for (const [op, ...args] of shapes) {
+      const start = uv.length, finish = walls?.[i++];
+      A[FAR_OP[op]]('glass', ...args);
+      if (!finish) continue;
+      for (let j = start; j < uv.length; j += 6) {
+        if (Math.abs(nor[j * 1.5 + 1]) > .5) continue; // no caps
+        // A box can have a different finish on each two-triangle face.
+        const tag = Array.isArray(finish) ? finish[Math.floor((j - start) / 12)] : finish;
+        if (!tag) continue;
+        const offset = Math.abs(tag) * 64 + 32 + (tag === 7 ? 0 : uv[j + 2] * .5);
+        for (let k = j; k < j + 6; k += 2) {
+          uv[k] -= offset;
+          uv[k + 1] = tag < 0 ? uv[k + 1] + args[1] / UV_METRIC
+            : args[op === 'b' ? 4 : 7] / UV_METRIC - uv[k + 1];
+        }
+      }
+    }
   } else if (id === 'hyperion') {
     for (const [cx, cz, w, d, h, dy, ry] of HYPERION_TOWERS) A.box('glass', cx, dy - 5, cz, w, h + 5, d, ry, 0x9db2c6);
   } else if (id === 'gocheok-dome') {
@@ -1030,9 +1061,15 @@ function buildLandmarkFootprints(lm, gy) {
   const { id, x, z, h } = lm;
   if (lm.coll) {
     const ry = lm.ry || 0;
-    const surfaces = lm.coll.map(c => Array.isArray(c)
-      ? rotPolyFootprint(x, z, c[0], c[1], c[2], c[3], c[5] ?? ry, gy + (c[4] ?? h))
-      : localPolyFootprint(x, z, c.pts, c.ry ?? ry, gy + (c.h ?? h)));
+    const surfaces = lm.coll.map(c => {
+      const rect = Array.isArray(c), low = rect ? c[6] : c.low;
+      const fp = rect
+        ? rotPolyFootprint(x, z, c[0], c[1], c[2], c[3], c[5] ?? ry, gy + (c[4] ?? h))
+        : localPolyFootprint(x, z, c.pts, c.ry ?? ry, gy + (c.h ?? h));
+      // The optional lower edge, like the top, is relative to the landmark.
+      if (low != null) fp.low = gy + low;
+      return fp;
+    });
     if (lm.walkableRoof) for (const fp of surfaces) fp.walkableRoof = true;
     return surfaces;
   }
@@ -1223,6 +1260,7 @@ export function createLandmarkManager({
   coll = null,
   // 저사양(모바일)에서는 상세 메시 반경을 줄여 draw call과 메모리를 아낀다. 밖은 원거리 실루엣(배치 1개)
   nearScale = null,
+  shadowMap = null,
   zeroHitch = null,
   pbrSource = null,
   onToast = null,
@@ -1242,6 +1280,15 @@ export function createLandmarkManager({
       .replace('#include <emissivemap_fragment>', LM.ashlar.glowFrag);
   };
   const farMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.25 });
+  prepareLandmarkMaterial(farMat);
+  if (LM.skyline) {
+    const shade = farMat.onBeforeCompile;
+    farMat.defines.USE_UV = '';
+    farMat.onBeforeCompile = shader => {
+      shade(shader);
+      shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', LM.skyline.lights);
+    };
+  }
   const allMats = [...Object.values(mats), farMat];
 
   // Poly Haven CC0 PBR 노멀/거칠기 아틀라스 공유 바인딩 (추가 VRAM 0, 추가 Draw Call 0, 무누수 분리)
@@ -1273,7 +1320,16 @@ export function createLandmarkManager({
   root.name = 'seoul-hero-landmarks';
   scene.add(root);
 
-  // Only the Blue House needs a separate roof tint. Other gates bake lighting into their GLBs.
+  // Bosingak's painted timber and tiles share one draw. Keep their own
+  // colours in the night wash instead of adding flat amber to every surface.
+  const bellPaint = mats.heritage.clone();
+  bellPaint.onBeforeCompile = shader => {
+    const tag = '#include <emissivemap_fragment>';
+    shader.fragmentShader = shader.fragmentShader.replace(tag, tag + '\ntotalEmissiveRadiance *= vColor.rgb;');
+  };
+  for (const slot of ['normalMap', 'roughnessMap']) bindSharedPbr(bellPaint, slot, bellPaint[slot]);
+  allMats.push(bellPaint);
+
   const blueRoofMaterial = mats.heritage.clone();
   blueRoofMaterial.emissive.setHex(0x193d78);
   for (const slot of ['normalMap', 'roughnessMap']) bindSharedPbr(blueRoofMaterial, slot, blueRoofMaterial[slot]);
@@ -1285,7 +1341,7 @@ export function createLandmarkManager({
   const _sphere = new THREE.Sphere();
 
   const entries = [];
-  const footprints = [];
+  const footprints = [], viewWalls = [];
 
   for (const meta of SEOUL_TOP15_META) {
     const loadRegion = HERO_REGIONS[meta.id];
@@ -1322,7 +1378,7 @@ export function createLandmarkManager({
       boundR: Math.max(meta.r, meta.h * 0.55) + 30,
       nearGroup,
       farMesh,
-      heritageMaterial: meta.id === 'cheongwadae' ? blueRoofMaterial : mats.heritage,
+      heritageMaterial: meta.id === 'cheongwadae' ? blueRoofMaterial : meta.id === 'bosingak' ? bellPaint : mats.heritage,
       loadRegion,
       nearLoaded: false,
       nearFetched: false, // 한 번이라도 빌더를 받아 조립했는지 (LRU 해제 후에도 유지, 지연 로딩 검증용)
@@ -1330,14 +1386,32 @@ export function createLandmarkManager({
       nearGen: 0,         // 해제 세대: 해제 전 시작된 지연 조립 결과가 늦게 도착해도 다시 붙지 않게 한다
       evictions: 0,
     };
+    if (meta.id === 'bosingak') {
+      const { ry, baseD, D, steps: [half, run, count, rise] } = BOSINGAK_SPEC;
+      const { R } = localFrame(null, ry);
+      // Rotate each walkable tread with the plinth. The public approach
+      // stops at the existing footprint, not inside the bell enclosure.
+      entry.plat = Array.from({length:count}, (_, i) => {
+        const z = baseD / 2 + .2 + i * run;
+        return { pts: R([[-half,z],[half,z],[half,z+run],[-half,z+run]]), h: D - i * rise };
+      });
+    }
     entries.push(entry);
 
     // 배포본은 큰 충돌 외곽(coll, JSON 1500자+)을 data/lm-coll/<id>.json으로 빼 두고 collF = 1을 단다(scripts/pack-chunks-v2.mjs): 가까워지면 loadColl이 받아 만든다
     // [BLDG-D 1213-m 1b] 7d8762e2d에서 이 받기가 빠져 배포본 하회 1,2,4,5 등은 coll 없이 기본 28 m 상자 충돌 + 지형 맞춤 안 됨이었음. 받기 전에는 충돌 없음(기본 상자 안 만듦)
     entry.footprints = meta.collF ? [] : buildLandmarkFootprints(entry, demY);
     footprints.push(...entry.footprints);
+    // 실제로 가리는 면만. 높은 출입문이 지상 통로를 막지 않게 한다.
+    if (meta.viewWalls) {
+      entry.viewWalls = meta.viewWalls.map(([left, right, front, back, low, high]) => ({
+        ...rotPolyFootprint(x, z, left, right, front, back, entry.ry || 0, demY + high), low: demY + low,
+      }));
+      viewWalls.push(...entry.viewWalls);
+    }
   }
 
+  if (coll && viewWalls.length) coll.viewWalls = viewWalls;
   if (coll && footprints.length) {
     coll.addExtra(footprints);
   }
@@ -1393,7 +1467,7 @@ export function createLandmarkManager({
 
   function syncGlb(e) {
     if (!e.glbMats) return;
-    const k = lastTodId === 'night' ? 1 : lastTodId === 'sunset' ? 0.55 : 0;
+    const k = lastTodId === 'night' ? 1 : lastTodId === 'sunset' ? 0.55 : e.emissiveDay || 0;
     for (const m of e.glbMats) {
       if (m._em) m.emissiveIntensity = m._em * k;
       const tr = cutaway || !!m._oTr;
@@ -1409,11 +1483,13 @@ export function createLandmarkManager({
     return e;
   }
   function clearNear(e) {
-    e.treeFree?.(); e.treeFree = null;
+    if (e.groves) for (const g of e.groves) g.free();
+    e.groves = null;
     if (e.glb) { disposeGlb(e.nearGroup); e.glbMats = null; }
     else for (const child of e.nearGroup.children) child.geometry.dispose();
     e.nearGroup.removeFromParent();
     e.nearGroup.clear();
+    e.viewBox = null;
     if (e.ride) e.carriage = null;
     e.fit = null;
     e.fitMs = null;
@@ -1452,7 +1528,14 @@ export function createLandmarkManager({
     if (!e.nearPromise) {
       const gen = e.nearGen;
       e.nearPromise = (e.glb
-        ? getGltfLoader().then(l => l.loadAsync(e.glb)).then(gltf => warmObj(gltf.scene).then(() => gltf)).then(gltf => {
+        ? getGltfLoader().then(l => l.loadAsync(e.glb)).then(async gltf => {
+          gltf.scene.traverse(o => {
+            if (!o.isMesh) return;
+            for (const m of [].concat(o.material)) {
+              if (m && m.onBeforeCompile === THREE.MeshStandardMaterial.prototype.onBeforeCompile) prepareLandmarkMaterial(m);
+            }
+          });
+          await warmObj(gltf.scene);
           const g = gltf.scene;
           if (disposed || gen !== e.nearGen) { disposeGlb(g); return e; }
           g.updateMatrixWorld(true);
@@ -1473,7 +1556,8 @@ export function createLandmarkManager({
                 m._em ||= e.emissiveNight ?? (m.emissiveIntensity || 1.6);
               } else if (m.emissiveIntensity) m.emissiveIntensity = 0;
             }
-            o.castShadow = o.receiveShadow = !glow;
+            // A baked pool of light on a surface still needs the day shadow pass.
+            o.castShadow = o.receiveShadow = !glow || o.material?.userData?.receiveShadow === true;
             e.nearGroup.add(o);
             if (e.ride && o.name === 'Ride') e.carriage = o;
           }
@@ -1485,12 +1569,39 @@ export function createLandmarkManager({
           // [BLDG-D 1213-m] 못 맞춘 까닭도 e.fitErr에 남기고(맞춤 모듈 받기 실패, coll 없음, prepare 빈 결과), 모듈 받기 실패면 가까이 있는 동안 update가 120프레임마다 다시 시도(e.fitMs)
           if (FIT_TILT.has(e.id)) e.fitTilt = 1;
           if (FIT_ID.test(e.id) || e.id.startsWith('palace-hanok-bukchon-') || e.fitTilt || e.fitProps) { if (e.coll?.length > 1 || e.collF) { e.fitMs = ms; tryFit(e, gen); } else e.fitErr = 'coll < 2'; }
+          // Tall GLBs often span the entire vertical frustum despite being
+          // off screen horizontally. Reuse loader bounds, never scan vertices.
+          else if (shadowMap && !e.water && !e.ride && ms.length && !gltf.animations.length &&
+                   ms.every(o => o.geometry.boundingBox && !o.isSkinnedMesh && !o.isInstancedMesh && !o.morphTargetInfluences)) {
+            e.viewBox = new THREE.Box3().setFromObject(e.nearGroup).expandByScalar(.25);
+          }
           // 거리 히어로의 나무(meta.treePts = [x, z, 높이] 지역 좌표, meta.trees = 수종, scripts/gwanghwamun/street-trees-to-engine.mjs)는 엔진 가로수 풀에 세운다 (Draw Call 증가 없음)
           if (e.treePts?.length && pbrSource?.addTrees) {
-            const n = e.treePts.length, m = new Float32Array(n * 16), lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
-            e.treePts.forEach(([lx, lz, th], i) => { const x = e.x + lx, z = e.z + lz, y = heightAt(x, z), h = (th + 1.5) * (.94 + (i * 7 % 5) * .03), r = i * 2.4, cs = Math.cos(r) * h, sn = Math.sin(r) * h;
-              m.set([cs, 0, -sn, 0, 0, h, 0, 0, sn, 0, cs, 0, x, y, z, 1], i * 16); [x, y, z].forEach((v, k) => { lo[k] = Math.min(lo[k], v - h); hi[k] = Math.max(hi[k], v + h); }); });
-            e.treeFree = pbrSource.addTrees(e.trees || 'zelk', m, [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2, Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) / 2]);
+            // Group a long park by sightline. Keep the original index for each
+            // tree's height and rotation, even when neighbouring groups are culled.
+            const cells = new Map();
+            e.treePts.forEach(([x,z], i) => {
+              const k = e.treePts.length > 32 ? Math.floor(x/128) + ',' + Math.floor(z/128) : '';
+              if (!cells.has(k)) cells.set(k, []);
+              cells.get(k).push(i);
+            });
+            e.groves = [];
+            for (const indices of cells.values()) {
+              const m = new Float32Array(indices.length*16);
+              const bounds = new THREE.Box3(), pt = new THREE.Vector3();
+              let pad = 0;
+              indices.forEach((i,j) => {
+                const [dx,dz,th] = e.treePts[i], x = e.x+dx, z = e.z+dz, y = heightAt(x,z);
+                const h = (th+1.5)*(.94+(i*7%5)*.03), r = i*2.4, cs = Math.cos(r)*h, sn = Math.sin(r)*h;
+                m.set([cs,0,-sn,0,0,h,0,0,sn,0,cs,0,x,y,z,1], j*16);
+                bounds.expandByPoint(pt.set(x,y,z));
+                pad = Math.max(h,pad);
+              });
+              const {center, radius} = bounds.getBoundingSphere(new THREE.Sphere());
+              const bs = [...center, radius+pad], free = pbrSource.addTrees(e.trees || 'zelk', m, bs);
+              if (free.group) free.group.visible = false;
+              e.groves.push({free, bs});
+            }
           }
           return attachNear(e);
         })
@@ -1535,10 +1646,12 @@ export function createLandmarkManager({
     if (!preset) return;
     lastTodId = preset.id || 'noon';
     nightGlowTint.value = lastTodId === 'night' ? 1 : 0;
+    if (LM.skyline) farMat.emissive.setScalar(lastTodId === 'sunset' ? .35 : nightGlowTint.value);
     mats.glass.emissiveIntensity = (preset.glassGlow ?? 0.06) * 1.15;
     mats.stone.emissiveIntensity = lastTodId === 'night' ? 0.14 : lastTodId === 'sunset' ? 0.04 : 0.0;
     mats.metal.emissiveIntensity = lastTodId === 'night' ? 0.09 : lastTodId === 'sunset' ? 0.03 : 0.0;
     mats.heritage.emissiveIntensity = lastTodId === 'night' ? 0.24 : lastTodId === 'sunset' ? 0.12 : 0.0;
+    bellPaint.emissiveIntensity = lastTodId === 'night' ? .66 : lastTodId === 'sunset' ? .38 : .18;
     blueRoofMaterial.emissiveIntensity = lastTodId === 'night' ? 0.32 : lastTodId === 'sunset' ? 0.14 : 0;
     mats.glow.emissiveIntensity = lastTodId === 'night' ? 1.85 : lastTodId === 'sunset' ? 1.15 : lastTodId === 'morning' ? 0.35 : 0.18;
     for (const e of entries) syncGlb(e);
@@ -1586,12 +1699,17 @@ export function createLandmarkManager({
 
       const pre = nr + e.pre;
       if (!e.farMesh && !e.nearPromise && distanceSquared >= pre * pre) continue;
-      if (isNear && !e.water && !e.demSynced && heightAt) {
+      // A regional terrain tile can start at zoom 12 or the overview and
+      // later be replaced by zoom 14. Re-seat its near rigid GLBs on the
+      // existing staggered fit tick, including the roof and collision tops.
+      if (isNear && !e.water && (!e.demSynced || e.kr && !e.fit && (fitTick + i) % 30 === 0) && heightAt) {
         if (!hasTerrainAt || hasTerrainAt(e.x, e.z)) {
           const liveY = heightAt(e.x, e.z);
           const deltaY = liveY - e.y;
-          for (const fp of e.footprints) fp.top += deltaY;
+          if (deltaY) for (const fp of e.footprints) { fp.top += deltaY; if (fp.low != null) fp.low += deltaY; }
+          if (deltaY && e.viewWalls) for (const w of e.viewWalls) { w.top += deltaY; w.low += deltaY; }
           e.y = liveY;
+          if (e.viewBox) { e.viewBox.min.y += deltaY; e.viewBox.max.y += deltaY; }
           e.nearGroup.position.y = liveY + (e.yOff || 0);
           if (e.farMesh) e.farMesh.position.y = liveY + (e.yOff || 0);
           e.demSynced = true;
@@ -1618,12 +1736,22 @@ export function createLandmarkManager({
       let inView = true;
       const isFar = !showNear && e.farMesh && distanceSquared < e.farRadius * e.farRadius;
       if (frustum && (showNear || isFar)) {
-        _sphere.center.set(e.x, e.y + e.h * 0.5, e.z);
-        _sphere.radius = e.boundR;
-        inView = frustum.intersectsSphere(_sphere);
+        // Offscreen buildings can cast shadows into view. Fall back to
+        // the original sphere for shadow maps, moving models and far LOD.
+        if (showNear && e.viewBox && !shadowMap.enabled) inView = frustum.intersectsBox(e.viewBox);
+        else {
+          _sphere.center.set(e.x, e.y + e.h * 0.5, e.z);
+          _sphere.radius = e.boundR;
+          inView = frustum.intersectsSphere(_sphere);
+        }
       }
 
       e.nearGroup.visible = showNear && inView;
+      // Keep street trees at either end of a long avenue when the player is
+      // close to that end. Trees have their own bounds, outside the GLB box.
+      if (e.groves) for (const {free,bs} of e.groves) if (free.group)
+        free.group.visible = e.groves.length === 1 ? showNear
+          : (px-bs[0])**2+(pz-bs[2])**2 < (nr+bs[3])**2;
       if (e.nearGroup.visible && e.carriage) updateParkRide(e.carriage, e.ride, elapsed);
       if (e.farMesh) {
         e.farMesh.visible = isFar && inView;
@@ -1658,6 +1786,7 @@ export function createLandmarkManager({
     glassTex.emissiveMap?.dispose?.();
     for (const m of allMats) m.dispose();
     if (coll?.extra) {
+      if (coll.viewWalls === viewWalls) delete coll.viewWalls;
       for (const fp of footprints) {
         const index = coll.extra.indexOf(fp);
         if (index !== -1) coll.extra.splice(index, 1);
@@ -1665,21 +1794,22 @@ export function createLandmarkManager({
     }
   }
 
-  // 보행 단(meta.plat): 광화문 월대, 화단 앉음턱, 벤치 상면. 로컬 다각형(ry 0), slope면 남북 기울기 [y0, dy/dz, 앵커 z], d면 지형 + d (광장 판석)
+  // 보행 단(meta.plat): 광화문 월대, 화단 앉음턱, 벤치 상면. 로컬 다각형(ry 0), slope면 [y0, dy/dz, z 보정, 선택 dy/dx], d면 지형 + d (광장 판석)
   const platE = entries.filter(e => e.plat);
-  function platformAt(x, z, curY = Infinity, step = 2.8) {
+  function platformAt(x, z, curY = Infinity, step = 2.8, groundOnly = false) {
     let best = -Infinity;
     for (const e of platE) {
       const lx = x - e.x, lz = z - e.z;
       if (lx * lx + lz * lz > e.r * e.r) continue;
       for (const { pts, h, slope: s, d } of e.plat) {
+        if (groundOnly && !(s && e.walkSlope) && (d == null || d < 0 || d > .55)) continue;
         let inside = false;
         for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
           const [ax, az] = pts[i], [bx, bz] = pts[j];
           if ((az > lz) !== (bz > lz) && lx < (bx - ax) * (lz - az) / (bz - az) + ax) inside = !inside;
         }
         if (!inside) continue;
-        const y = d != null ? heightAt(x, z) + d : e.y + (s ? s[0] + s[1] * (lz + s[2]) : h);
+        const y = d != null ? heightAt(x, z) + d : e.y + (s ? s[0] + s[1] * (lz + s[2]) + (s[3] || 0) * lx : h);
         if (y <= curY + step && y > best) best = y;
       }
     }

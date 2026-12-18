@@ -33,8 +33,9 @@ export function decodeTile(buf) {
   const dv = new DataView(buf);
   if (dv.getUint32(0, true) !== 0x4d49534e || dv.getUint8(4) !== 1 || dv.getUint16(6, true) !== REC) throw new Error('not an NSIM v1 tile');
   const tx = dv.getInt32(8, true), tz = dv.getInt32(12, true), snapMs = dv.getFloat64(16, true), count = dv.getUint32(24, true);
-  const ox = tx * TILE, oz = tz * TILE, density = [], recs = new Array(count), fl = dv.getUint8(5), io = HEADER + count * REC;
+  const ox = tx * TILE, oz = tz * TILE, density = [], fl = dv.getUint8(5), io = HEADER + count * REC;
   if (io > buf.byteLength || (fl & 8 && io + count * 10 > buf.byteLength)) throw new Error('truncated NSIM tile records');
+  const recs = new Array(count);
   let po = io + (fl & 8 ? count * 10 : 0), withPath = [];
   const T = [], S = [], vr = () => { let v = 0, s = 1, b; do { b = dv.getUint8(po++); v += (b & 127) * s; s *= 128; } while (b > 127); return v; };
   const zz = (v = vr()) => (v & 1 ? -(v + 1) / 2 : v / 2), mt = q => Math.floor((dv.getInt16(q, true) + 5) / 10);
@@ -121,24 +122,157 @@ export function underAt(rec, nowMs) {
   return !!rec.ug && !!rec.path && rec.path.length >= 6 && f < 1 && rec.ug[seek(rec.path, f) / 3] === 1;
 }
 
+function normWs(u) {
+  let s = typeof u === 'string' ? u.trim() : '';
+  if (!s || s === '0') return '';
+  if (/^https:\/\//i.test(s)) s = 'wss://' + s.slice(8);
+  else if (/^http:\/\//i.test(s)) s = 'ws://' + s.slice(7);
+  else if (/^wss?:\/\//i.test(s)) s = s.replace(/^wss?:/i, p => p.toLowerCase());
+  else return '';
+  try {
+    const p = new URL(s);
+    return (p.protocol === 'ws:' || p.protocol === 'wss:') && p.host ? s : '';
+  } catch {
+    return '';
+  }
+}
+
+function wsConnectUrl(wsStr, tok) {
+  const t = typeof tok === 'string' ? tok.trim() : '';
+  if (!t || !wsStr) return wsStr;
+  try {
+    const u = new URL(wsStr);
+    if (!u.searchParams.has('token')) u.searchParams.set('token', t);
+    return u.href;
+  } catch {
+    return wsStr;
+  }
+}
+
+function httpOrigin(wsStr) {
+  if (!wsStr) return '';
+  try {
+    const u = new URL(wsStr);
+    if (u.protocol === 'ws:') u.protocol = 'http:';
+    else if (u.protocol === 'wss:') u.protocol = 'https:';
+    else return '';
+    return u.origin;
+  } catch {
+    return '';
+  }
+}
+
+function authHeaders(wsStr, tok) {
+  let t = '';
+  let hasUrlToken = false;
+  if (wsStr) {
+    try {
+      const sp = new URL(wsStr).searchParams;
+      if (sp.has('token')) {
+        hasUrlToken = true;
+        t = (sp.get('token') || '').trim();
+      }
+    } catch { /* ignore */ }
+  }
+  if (!hasUrlToken) t = typeof tok === 'string' ? tok.trim() : '';
+  return t ? { Authorization: `Bearer ${t}` } : {};
+}
+
 /**
  * Subscribe to the 3x3 tiles around the player. Never throws into the caller.
  * opts: wsUrl, staticBase (`${staticBase}/nsim_${tx}_${tz}_${hour}.bin`, or with pack: true one hour pack
  * `${staticBase}/nsim_h${hour}.bin` fetched once per game hour and cached), getPlayerXZ() -> [x, z] or {x, z},
- * nowMs() -> UTC ms (default Date.now), clock: { originUtcMs, realMsPerGameSecond, originWeekday }.
+ * nowMs() -> UTC ms (default Date.now), clock: { originUtcMs, realMsPerGameSecond, originWeekday },
+ * reconnect (default true when wsUrl is set), reconnectBaseMs (default 1000), reconnectMaxMs (default 30000),
+ * token (optional bearer/query auth token for backbone.py --token).
  * Returns { segmentsNear(x, z, radiusM) -> [{ id, activity, archetype, x, z, hx, hz, wx, wz, age, path, under }],
  * agent(id) -> latest segment of one agent or null (for click or talk; scans the cached tiles, call it on demand only),
  * ask(id, ms = 4000) -> Promise of the server's facts about one agent (talk.py: archetype, region, today's plan, day
  * context) or null (static mode, no link, timeout, refused); one {"agent": id, "rid": n} text request per call,
+ * status() -> { mode, wsUrl, connected, retries, tiles, lastSnapMs },
+ * world(ms = 4000) -> Promise of server world snapshot over WS or GET /api/world fallback, or null,
+ * chat(id, text, ms = 8000) -> Promise of citizen chat reply over WS or POST /api/chat fallback, or null,
+ * setServer(newWsUrl, { persist = false, token } = {}) -> switch/reconnect/disconnect server at runtime and return status(),
  * clock() -> gameClock(now), busy() -> true while the first tiles of the current area are still on their way,
  * agentScale(), stop() }. hx, hz, wx, wz, age are undefined when the tile has no identity block, path without a path block,
  * under (true while in the subway) without an underground block.
  * Static hourly tiles hold one baked day; their times are shifted to the current game day.
  */
-export function start({ wsUrl, staticBase, pack = false, getPlayerXZ, nowMs = Date.now, clock = {} } = {}) {
+export function start({
+  wsUrl = '',
+  staticBase,
+  pack = false,
+  getPlayerXZ,
+  nowMs = Date.now,
+  clock = {},
+  reconnect = true,
+  reconnectBaseMs = 1000,
+  reconnectMaxMs = 30000,
+  token = '',
+} = {}) {
   const tiles = new Map();
-  let ws = null, center = '', hour = -1, timer = 0, logged = false, stopped = false, useStatic = !wsUrl, inflight = 0, subT = 0, packH = -1, packP = null, rid = 0;
-  const asks = new Map(), done = (r, v) => { asks.get(r)?.(v); asks.delete(r); }, fail = () => { for (const r of [...asks.keys()]) done(r, null); };
+  const baseMs = Number.isFinite(reconnectBaseMs) && reconnectBaseMs > 0 ? reconnectBaseMs : 1000;
+  const maxMs = Number.isFinite(reconnectMaxMs) && reconnectMaxMs >= baseMs ? reconnectMaxMs : Math.max(30000, baseMs);
+  let activeToken = typeof token === 'string' ? token.trim() : '';
+  let activeWsUrl = normWs(wsUrl);
+  let ws = null, center = '', hour = -1, timer = 0, reconnTimer = 0, retries = 0, lastSnapMs = null, gen = 0;
+  let logged = false, stopped = false, useStatic = !activeWsUrl, inflight = 0, subT = 0, packH = -1, packP = null, rid = 0;
+  const pending = new Map();
+  const aborts = new Set();
+
+  const done = (r, v) => {
+    const e = pending.get(r);
+    if (!e) return;
+    pending.delete(r);
+    clearTimeout(e.t);
+    e.ok(v);
+  };
+  const fail = () => { for (const r of [...pending.keys()]) done(r, null); };
+  const sendReq = (payload, key, ms) => {
+    const r = ++rid;
+    const waitMs = Number.isFinite(ms) && ms > 0 ? ms : 4000;
+    return new Promise((ok) => {
+      const t = setTimeout(() => done(r, null), waitMs);
+      pending.set(r, { key, ok, t });
+      try {
+        ws.send(JSON.stringify({ ...payload, rid: r }));
+      } catch {
+        done(r, null);
+      }
+    });
+  };
+  const httpJson = async (path, opts, ms, acceptStructured503 = false) => {
+    if (stopped || !activeWsUrl || typeof fetch !== 'function') return null;
+    const origin = httpOrigin(activeWsUrl);
+    if (!origin) return null;
+    const myGen = gen;
+    const waitMs = Number.isFinite(ms) && ms > 0 ? ms : 4000;
+    const ac = typeof AbortController === 'function' ? new AbortController() : null;
+    if (ac) aborts.add(ac);
+    const t = setTimeout(() => { try { ac?.abort(); } catch { /* ignore */ } }, waitMs);
+    try {
+      const headers = Object.assign({}, opts?.headers, authHeaders(activeWsUrl, activeToken));
+      const r = await fetch(origin + path, Object.assign({}, opts, { headers, signal: ac?.signal }));
+      if (!r || stopped || myGen !== gen || ac?.signal?.aborted) return null;
+      if (r.ok) {
+        const body = await r.json();
+        if (stopped || myGen !== gen || ac?.signal?.aborted) return null;
+        return body;
+      }
+      if (acceptStructured503 && r.status === 503) {
+        const body = await r.json();
+        if (stopped || myGen !== gen || ac?.signal?.aborted) return null;
+        if (body && typeof body === 'object' && body.available === false) return body;
+      }
+      return null;
+    } catch {
+      return null;
+    } finally {
+      clearTimeout(t);
+      if (ac) aborts.delete(ac);
+    }
+  };
+
   const log = (e) => { if (!logged) { logged = true; console.warn('[nationsim] feed disabled or degraded:', e?.message || e); } };
   const gameNow = () => gameMsFromUtc(nowMs(), clock);
   const around = () => {
@@ -147,33 +281,135 @@ export function start({ wsUrl, staticBase, pack = false, getPlayerXZ, nowMs = Da
     return keys;
   };
   // shift: whole game days between the tile snapshot and now (static tiles are one baked day; live tiles 0)
-  const put = (buf) => { const t = decodeTile(buf); t.shift = Math.round((gameNow() - t.snapMs) / 864e5) * 864e5; tiles.set(`${t.tx}_${t.tz}`, t); subT = 0; };
+  const put = (buf) => {
+    const t = decodeTile(buf);
+    t.shift = Math.round((gameNow() - t.snapMs) / 864e5) * 864e5;
+    lastSnapMs = t.snapMs;
+    tiles.set(`${t.tx}_${t.tz}`, t);
+    subT = 0;
+  };
   const seg = (rec, x, z, now) => ({ id: rec.id, activity: ACT[rec.act] || 'home', archetype: rec.arch, x, z, hx: rec.hx, hz: rec.hz, wx: rec.wx, wz: rec.wz, age: rec.age, path: rec.path, ...(rec.ug && { under: underAt(rec, now) }) });
   const prune = (keys) => { for (const k of tiles.keys()) if (!keys.includes(k)) tiles.delete(k); };
   const fetchStatic = (keys, h) => {
     if (!staticBase) return;
+    const myGen = gen;
     if (pack) { // one request per game hour; a tile change inside the hour slices the cached pack
-      if (packH !== h) { packH = h; packP = fetch(`${staticBase}/nsim_h${h}.bin`).then(r => (r.ok ? r.arrayBuffer() : null)).then(b => b && unpackHour(b)); }
+      if (packH !== h || !packP) {
+        const ac = typeof AbortController === 'function' ? new AbortController() : null;
+        if (ac) aborts.add(ac);
+        packH = h;
+        const p = fetch(`${staticBase}/nsim_h${h}.bin`, ac ? { signal: ac.signal } : undefined)
+          .then(r => (!r || !r.ok || stopped || myGen !== gen || ac?.signal?.aborted ? null : r.arrayBuffer()))
+          .then(b => {
+            if (b && !stopped && myGen === gen && !ac?.signal?.aborted) return unpackHour(b);
+            if (packP === p) { packH = -1; packP = null; }
+            return null;
+          })
+          .catch((e) => {
+            if (packP === p) { packH = -1; packP = null; }
+            if (!stopped && myGen === gen && !ac?.signal?.aborted) log(e);
+            return null;
+          })
+          .finally(() => {
+            if (ac) aborts.delete(ac);
+          });
+        packP = p;
+      }
       inflight++;
-      packP.then(m => { if (m && !stopped && h === hour) for (const k of keys) { const b = m.get(k); if (b) put(b); } }).catch(log).finally(() => inflight--);
+      packP.then(m => {
+        if (m && !stopped && useStatic && myGen === gen && h === hour) {
+          for (const k of keys) { const b = m.get(k); if (b) put(b); }
+        }
+      }).catch(log).finally(() => inflight--);
       return;
     }
     for (const k of keys) {
+      const ac = typeof AbortController === 'function' ? new AbortController() : null;
+      if (ac) aborts.add(ac);
       inflight++;
-      fetch(`${staticBase}/nsim_${k}_${h}.bin`).then(r => (r.ok ? r.arrayBuffer() : null))
-        .then(b => { if (b && !stopped) put(b); }).catch(log).finally(() => inflight--);
+      fetch(`${staticBase}/nsim_${k}_${h}.bin`, ac ? { signal: ac.signal } : undefined)
+        .then(r => (!r || !r.ok || stopped || myGen !== gen || ac?.signal?.aborted ? null : r.arrayBuffer()))
+        .then(b => { if (b && !stopped && useStatic && myGen === gen && !ac?.signal?.aborted && h === hour) put(b); })
+        .catch((e) => { if (!stopped && myGen === gen && !ac?.signal?.aborted) log(e); })
+        .finally(() => {
+          inflight--;
+          if (ac) aborts.delete(ac);
+        });
     }
   };
-  const toStatic = (e) => { if (e) log(e); useStatic = true; ws = null; center = ''; fail(); };
+  const status = () => ({
+    mode: stopped || !activeWsUrl ? 'static' : (ws && ws.readyState === 1 ? 'live' : (reconnTimer || ws?.readyState === 0 ? 'reconnecting' : 'static')),
+    wsUrl: activeWsUrl,
+    connected: !stopped && !!ws && ws.readyState === 1,
+    retries,
+    tiles: tiles.size,
+    lastSnapMs,
+  });
+  const dropSocket = (err) => {
+    ws = null;
+    subT = 0;
+    fail();
+    if (err) log(err);
+    useStatic = true;
+    center = '';
+    hour = -1;
+    if (!stopped && staticBase) poll();
+    if (!stopped && activeWsUrl && reconnect && !reconnTimer) {
+      const exp = Math.min(maxMs, baseMs * (2 ** Math.min(retries, 10)));
+      const jitter = 0.8 + Math.random() * 0.4;
+      retries++;
+      reconnTimer = setTimeout(() => {
+        reconnTimer = 0;
+        if (!stopped && activeWsUrl) connect();
+      }, Math.max(10, Math.round(exp * jitter)));
+    }
+  };
   const connect = () => {
+    if (stopped || !activeWsUrl) return;
+    if (reconnTimer) { clearTimeout(reconnTimer); reconnTimer = 0; }
+    let sock;
     try {
-      ws = new WebSocket(wsUrl);
-      ws.binaryType = 'arraybuffer';
-      ws.onopen = () => { center = ''; poll(); };
-      ws.onmessage = (ev) => { try { if (typeof ev.data !== 'string') put(ev.data); else if (ev.data.startsWith('{"agent"')) { const m = JSON.parse(ev.data); done(m.rid, m.agent || null); } } catch (e) { log(e); } };
-      ws.onerror = () => { if (!stopped) toStatic(new Error('websocket error')); };
-      ws.onclose = () => { if (!stopped) toStatic(null); };
-    } catch (e) { toStatic(e); }
+      sock = new WebSocket(wsConnectUrl(activeWsUrl, activeToken));
+      ws = sock;
+      sock.binaryType = 'arraybuffer';
+    } catch (e) {
+      dropSocket(e);
+      return;
+    }
+    sock.onopen = () => {
+      if (stopped || ws !== sock) return;
+      retries = 0;
+      logged = false;
+      useStatic = false;
+      center = '';
+      subT = Date.now();
+      poll();
+    };
+    sock.onmessage = (ev) => {
+      if (stopped || ws !== sock) return;
+      try {
+        if (typeof ev.data !== 'string') {
+          if (ev.data instanceof ArrayBuffer) put(ev.data);
+          else if (ArrayBuffer.isView(ev.data)) put(ev.data.buffer.slice(ev.data.byteOffset, ev.data.byteOffset + ev.data.byteLength));
+          return;
+        }
+        const m = JSON.parse(ev.data);
+        if (!m || typeof m !== 'object' || m.rid === undefined) return;
+        const e = pending.get(m.rid);
+        if (e) done(m.rid, m[e.key] ?? null);
+      } catch (e) {
+        log(e);
+      }
+    };
+    sock.onerror = () => {
+      if (stopped || ws !== sock) return;
+      dropSocket(new Error('websocket error'));
+      try { sock.close(); } catch { /* ignore */ }
+    };
+    sock.onclose = () => {
+      if (stopped || ws !== sock) return;
+      dropSocket(null);
+    };
   };
   function poll() {
     try {
@@ -217,12 +453,75 @@ export function start({ wsUrl, staticBase, pack = false, getPlayerXZ, nowMs = Da
     },
     ask(id, ms = 4000) {
       if (useStatic || stopped || ws?.readyState !== 1) return Promise.resolve(null);
-      const r = ++rid;
-      return new Promise((ok) => { asks.set(r, ok); setTimeout(() => done(r, null), ms); try { ws.send(JSON.stringify({ agent: id, rid: r })); } catch { done(r, null); } });
+      return sendReq({ agent: id }, 'agent', ms);
+    },
+    status,
+    world(ms = 4000) {
+      if (stopped || !activeWsUrl) return Promise.resolve(null);
+      if (ws && ws.readyState === 1) return sendReq({ world: 1 }, 'world', ms);
+      return httpJson('/api/world', { method: 'GET' }, ms, false);
+    },
+    chat(id, text, ms = 8000) {
+      if (stopped || !activeWsUrl) return Promise.resolve(null);
+      const payload = { id, text: String(text ?? '') };
+      if (ws && ws.readyState === 1) return sendReq({ chat: payload }, 'chat', ms);
+      return httpJson('/api/chat', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(payload),
+      }, ms, true);
+    },
+    setServer(newWsUrl, { persist = false, token } = {}) {
+      if (stopped) return status();
+      gen++;
+      if (reconnTimer) { clearTimeout(reconnTimer); reconnTimer = 0; }
+      const prev = ws;
+      ws = null;
+      try { prev?.close(); } catch { /* ignore */ }
+      fail();
+      for (const ac of aborts) { try { ac.abort(); } catch { /* ignore */ } }
+      aborts.clear();
+      retries = 0;
+      center = '';
+      hour = -1;
+      packH = -1;
+      packP = null;
+      subT = 0;
+      logged = false;
+      tiles.clear();
+      lastSnapMs = null;
+      if (token !== undefined) activeToken = typeof token === 'string' ? token.trim() : '';
+      activeWsUrl = normWs(newWsUrl);
+      useStatic = !activeWsUrl;
+      if (persist) {
+        try {
+          if (typeof localStorage !== 'undefined') {
+            if (activeWsUrl) localStorage.setItem('nationsim', activeWsUrl);
+            else localStorage.removeItem('nationsim');
+          }
+        } catch { /* ignore */ }
+      }
+      if (activeWsUrl) connect();
+      else poll();
+      return status();
     },
     clock: () => gameClock(nowMs(), clock),
     busy: () => inflight > 0 || (!useStatic && (!ws || ws.readyState === 0 || (subT > 0 && Date.now() - subT < 3000))),
     agentScale: () => { for (const t of tiles.values()) return t.agentScale; return 1; },
-    stop() { stopped = true; clearInterval(timer); try { ws?.close(); } catch { /* ignore */ } tiles.clear(); fail(); },
+    stop() {
+      stopped = true;
+      gen++;
+      if (timer) { clearInterval(timer); timer = 0; }
+      if (reconnTimer) { clearTimeout(reconnTimer); reconnTimer = 0; }
+      const prev = ws;
+      ws = null;
+      try { prev?.close(); } catch { /* ignore */ }
+      for (const ac of aborts) { try { ac.abort(); } catch { /* ignore */ } }
+      aborts.clear();
+      packH = -1;
+      packP = null;
+      tiles.clear();
+      fail();
+    },
   };
 }

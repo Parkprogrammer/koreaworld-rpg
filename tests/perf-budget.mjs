@@ -218,8 +218,8 @@ assert.ok(
   `Core entry JS gzip ${(entryGzip / 1024).toFixed(1)} KB exceeded 60 KB target`
 );
 assert.ok(
-  workerGzip < 16.2 * 1024, // Includes shared imports on a cold worker load. 16.1 -> 16.2 KB (2026-12-12): low deck parapets open over ground carriageway lanes (+20 B) on top of the era palettes. 2026-12-12 also: bridge parapets open where a low deck lies over a ground carriageway lane (rails no longer wall off lanes at ramp splits, about +20 B). 15.9 -> 16.1 KB (2026-12-12): building completion era facade palettes (eraPalette, eraNoCurtain in src/chunk-decode.js, about +150 B; the sidecar decoder stays on the main thread) pick wall colours from the building register year and structure. 15.8 -> 15.9 KB (2026-12-12): 'SEO3' chunk decoder (header byte planes, first-point deltas, about +100 B) makes chunk downloads about 7% smaller than SEO2. 15.7 -> 15.8 KB (2026-12-11): light cone trees in Mid chunks (forest no longer ends in a line at the Near radius). 15.5 -> 15.6 KB (2026-12-10): real mid-block crosswalks (xw pads). 15.6 -> 15.7 KB (2026-12-11): 'SEO2' varint chunk decoder (+80 B) cuts chunk downloads about 25%.
-  `chunk-worker with shared geometry JS gzip ${(workerGzip / 1024).toFixed(1)} KB exceeded 16.2 KB budget`
+  workerGzip < 16.3 * 1024, // Includes shared imports on a cold worker load. 16.2 -> 16.3 KB (2026-12-17): grid25 on a Map and three explicit colour pushes per vertex (+28 B) cut chunk build CPU in the worker by about 18% with byte-identical output. 16.1 -> 16.2 KB (2026-12-12): low deck parapets open over ground carriageway lanes (+20 B) on top of the era palettes. 2026-12-12 also: bridge parapets open where a low deck lies over a ground carriageway lane (rails no longer wall off lanes at ramp splits, about +20 B). 15.9 -> 16.1 KB (2026-12-12): building completion era facade palettes (eraPalette, eraNoCurtain in src/chunk-decode.js, about +150 B; the sidecar decoder stays on the main thread) pick wall colours from the building register year and structure. 15.8 -> 15.9 KB (2026-12-12): 'SEO3' chunk decoder (header byte planes, first-point deltas, about +100 B) makes chunk downloads about 7% smaller than SEO2. 15.7 -> 15.8 KB (2026-12-11): light cone trees in Mid chunks (forest no longer ends in a line at the Near radius). 15.5 -> 15.6 KB (2026-12-10): real mid-block crosswalks (xw pads). 15.6 -> 15.7 KB (2026-12-11): 'SEO2' varint chunk decoder (+80 B) cuts chunk downloads about 25%.
+  `chunk-worker with shared geometry JS gzip ${(workerGzip / 1024).toFixed(1)} KB exceeded 16.3 KB budget`
 );
 assert.ok(
   bootCoreGzip < BUDGET.maxCoreGzipBytes,
@@ -261,7 +261,7 @@ console.log(
 );
 console.log(
   `[PASS] Dist hygiene & gzip budget: ${entryJs} gzip=${(entryGzip / 1024).toFixed(1)} KB (< 60 KB), ` +
-  `worker=${(workerGzip / 1024).toFixed(1)} KB (< 16.2 KB), bootJS=${(bootCoreGzip / 1024).toFixed(1)} KB (< 300 KB), ` +
+  `worker=${(workerGzip / 1024).toFixed(1)} KB (< 16.3 KB), bootJS=${(bootCoreGzip / 1024).toFixed(1)} KB (< 300 KB), ` +
   `totalJS=${(totalJsGzip / 1024).toFixed(1)} KB (< ${TOTAL_JS_GUARD_KB} KB)${vendorJs.length ? ' [' + vendorJs.join(', ') + ']' : ''}, no dist/data/world.json`
 );
 
@@ -330,6 +330,16 @@ polling = """
         // [SENTINEL-08b] 청크 GPU 자원은 프레임 예산 안 지연 해제 → 계측 직전 큐를 비워 실누수만 집계
         // 진행 표시: 브라우저 게이트가 멈출 때 어느 단계인지 CI 로그에 남긴다 (python이 [perf] 콘솔을 stderr로 흘림)
         window.__perfMark = window.__perfMark || (s => { window.__perfLast = s; console.log('[perf] ' + Math.round(performance.now() / 1000) + 's ' + s); });
+        // A CPU queue can be empty while the nearest chunks still have GPU
+        // jobs. Inspect the full scene, including the last material and signs.
+        const renderReady = async () => {
+          for (let frame = 0; frame < 100; frame++) {
+            g.renderer.render(g.scene, g.camera);
+            if (!g.streamer.pendingUploads) return;
+            await delay(0);
+          }
+          throw new Error('Pending GPU uploads after 100 frames: ' + g.streamer.pendingUploads);
+        };
         const memSnap = () => { window.__game?.streamer?.drainDisposals?.(); return { ...window.__game.renderer.info.memory }; };
         const streamingIdle = stats => stats.inFlight === 0 && stats.queued === 0
           && stats.commitQueueLen === 0 && stats.zeroHitch.signQueue === 0
@@ -399,11 +409,14 @@ flight_scenario = """async () => {
           });
           window.__perfMark?.('flight leg ' + legs.length + ' done');
         }
+        g.keys.delete('KeyW');
+        g.keys.delete('ShiftLeft');
+        // Ticks 597..599 follow the last explicit render. Include their pending
+        // GPU presentation in the last leg, before unmetered landing work.
+        if (g.streamer.pendingUploads) await renderReady();
         g.streamer.setSpikeLabel(null);
         g.st.fpsCap = fpsCap0;
         window.__perfMark?.('flight legs done');
-        g.keys.delete('KeyW');
-        g.keys.delete('ShiftLeft');
         g.setMode('walk');
         g.st.flyVel.set(0, 0, 0);
         g.st.pos.y = g.heightAt(g.st.pos.x, g.st.pos.z);
@@ -413,10 +426,15 @@ flight_scenario = """async () => {
           g.streamer.flushCommits(0);
           return streamingIdle(g.streamer.stats());
         });
+        if (!settled) throw new Error('Flight streaming did not settle: ' + JSON.stringify(g.streamer.stats()));
+        if (g.streamer.pendingUploads) await renderReady();
+        g.streamer.drainDisposals();
         const stats = g.streamer.stats();
-        if (!settled) throw new Error('Flight streaming did not settle: ' + JSON.stringify(stats));
         const worst = legs.reduce((m, l) => Math.max(m, l.maxCommitMs), 0);
-        return { legs, maxCommitMs: worst, overBudgetFrames: legs.reduce((s, l) => s + l.overBudgetFrames, 0),
+        const commit = e => e.name.startsWith('commit-spike-');
+        const measures = performance.getEntriesByType('measure').filter(commit).map(e => [e.name, e.duration]);
+        const markCount = performance.getEntriesByType('mark').filter(commit).length;
+        return { legs, measures, markCount, maxCommitMs: worst, overBudgetFrames: legs.reduce((s, l) => s + l.overBudgetFrames, 0),
                  commits: legs.reduce((s, l) => s + l.commits, 0), pendingDisposals: stats.zeroHitch.pendingDisposals };
     }"""
 
@@ -433,95 +451,101 @@ def union_ms(iv, a, b):
     if cur: tot += cur[1] - cur[0]
     return tot / 1000
 
-def attribute_spikes(res, evs):
-    # The enclosing Chrome task also runs physics, traffic and sometimes rendering.
-    # Use thread timestamps on the two marks bracketing flushCommits itself.
-    opened, wins, starts, spans = {}, [], {}, {}
-    for e in sorted((e for e in evs if str(e.get("name", "")).startswith("commit-spike-")), key=lambda e: e["ts"]):
-        name, _, edge = e["name"].partition("/")
-        key = (e["pid"], e["tid"], name)
-        if edge:
+def attribute_spikes(res, evs, complete):
+    # UserTiming measures in the page are the ledger. A missing async b/e
+    # trace event must neither erase an overrun nor turn a measured CPU span
+    # into CPU = wall. Pair the /start and /end marks by invocation and thread.
+    starts, ends, gc = {}, {}, {}
+    for e in evs:
+        name, thread = e["name"], (e["pid"], e["tid"])
+        if name.startswith("commit-spike-"):
+            label, _, edge = name.partition("/")
             if edge == "start":
-                starts[key] = e
-            elif edge == "end" and key in starts:
-                s = starts.pop(key)
-                if "tts" in s and "tts" in e and s["tts"] < e["tts"]:
-                    spans[key] = (s["tts"], e["tts"])
-            continue
-        k = key, json.dumps(e.get("id", e.get("id2")), sort_keys=True)
-        if e.get("ph") in ("b", "B"):
-            opened[k] = e
-        elif e.get("ph") in ("e", "E") and k in opened:
-            s0 = opened.pop(k)
-            wins.append((key, s0["ts"], e["ts"]))
-    xs = [e for e in evs if e.get("ph") == "X" and "dur" in e]
-    gc = [e for e in xs if "GC" in e["name"] or "Scavenge" in e["name"]]
+                starts[label] = (thread, e.get("tts"))
+            elif edge == "end":
+                ends[label] = (thread, e.get("tts"))
+        elif "tts" in e and "tdur" in e and ("GC" in name or "Scavenge" in name):
+            gc.setdefault(thread, []).append((e["tts"], e["tts"] + e["tdur"]))
+    expected = res.pop("markCount")
+    res["traceMarks"] = [len(starts) + len(ends), expected]
+    res["traced"] = bool(complete and starts and starts.keys() == ends.keys() and 2 * len(starts) == expected)
     for leg in res["legs"]:
         leg["spikes"] = []
-    for key, a, b in wins:
-        pid, tid, name = key
+    for name, wall in res.pop("measures"):
         li = int(name.partition(":")[0].rsplit("-", 1)[1])
-        wall = (b - a) / 1000
-        # Chrome can round the time origin and performance.now() independently.
-        # Match by process, thread, leg and invocation. Missing CPU data costs full wall time.
+        thread, start = starts.get(name, (None, None))
+        other, end = ends.get(name, (None, None))
         cpu, gc_ms, attributed = None, 0, wall
-        if key in spans:
-            start, end = spans[key]
-            gc_cpu = [(e["tts"], e["tts"] + e["tdur"]) for e in gc
-                      if e["pid"] == pid and e["tid"] == tid and "tts" in e and "tdur" in e]
-            gc_ms = union_ms(gc_cpu, start, end)
+        if thread == other and start is not None and end is not None and start < end:
             cpu = (end - start) / 1000
+            gc_ms = union_ms(gc.get(thread, []), start, end)
             attributed = min(wall, max(0.0, cpu - gc_ms))
-        if 0 <= li < len(res["legs"]):
-            res["legs"][li]["spikes"].append({"wallMs": round(wall, 2), "commitCpuMs": None if cpu is None else round(cpu, 2),
-                                              "gcMs": round(gc_ms, 2), "attributedMs": round(attributed, 2)})
+        # Missing or ambiguous thread time is always charged at full wall cost.
+        res["legs"][li]["spikes"].append({"wallMs": round(wall, 3), "commitCpuMs": cpu,
+                                          "gcMs": gc_ms, "attributedMs": round(attributed, 3)})
     for leg in res["legs"]:
-        # 트레이스에 표시되지 않은 예산 초과(최대치와 맞는 창 없음)는 벽시계 그대로 귀속 (보수적)
-        if leg["maxCommitMs"] > ${BUDGET.maxFlightCommitMs} and not any(s["wallMs"] >= leg["maxCommitMs"] - 0.2 for s in leg["spikes"]):
-            leg["spikes"].append({"wallMs": leg["maxCommitMs"], "commitCpuMs": None, "gcMs": 0, "attributedMs": leg["maxCommitMs"]})
-        att = [s["attributedMs"] for s in leg["spikes"]]
-        within = leg["maxCommitMs"] if leg["maxCommitMs"] <= ${BUDGET.maxFlightCommitMs} else 0
-        leg["maxCommitCpuMs"] = round(max(att + [within]), 2)
+        maximum = leg["maxCommitMs"]
+        if maximum > ${BUDGET.maxFlightCommitMs} and not any(abs(s["wallMs"] - maximum) < .01 for s in leg["spikes"]):
+            leg["spikes"].append({"wallMs": maximum, "commitCpuMs": None, "gcMs": 0, "attributedMs": maximum})
+        within = maximum if maximum <= ${BUDGET.maxFlightCommitMs} else 0
+        leg["maxCommitCpuMs"] = max([s["attributedMs"] for s in leg["spikes"]] + [within])
     res["maxCommitCpuMs"] = max(l["maxCommitCpuMs"] for l in res["legs"])
-    res["traced"] = len(xs) > 0
 
 def check_spike_matching():
-    # Two clock readings can differ by more than 100 us, even for the same mark.
-    events = []
-    for seq, cpu in enumerate((260, 2200, None)):
+    # No CDP async measure windows. The largest pause is a deschedule; a
+    # shorter real CPU overrun must still fail even when its trace is partial.
+    events, measures = [], []
+    for seq, (wall, cpu) in enumerate(((3.3, 260), (2.4, 2200), (2, 1900))):
         name = "commit-spike-0:" + str(seq)
-        t = 1000 + seq * 3000
-        events.extend([dict(pid=1, tid=2, name=name, ph="b", ts=t),
-                       dict(pid=1, tid=2, name=name, ph="e", ts=t + 2400),
-                       dict(pid=1, tid=2, name=name + "/start", ph="I", ts=t + 130, tts=t)])
-        if cpu is not None:
-            events.append(dict(pid=1, tid=2, name=name + "/end", ph="I", ts=t + 2520, tts=t + cpu))
-    result = {"legs": [{"maxCommitMs": 2.4}]}
-    attribute_spikes(result, events)
-    # Preserve real CPU overruns and charge the entire interval for an incomplete pair.
-    assert [s["attributedMs"] for s in result["legs"][0]["spikes"]] == [0.26, 2.2, 2.4]
+        t = 1000 + seq * 4000
+        measures.append([name, wall])
+        events.extend([dict(pid=1, tid=2, name=name + "/start", ts=t + 130, tts=t),
+                       dict(pid=1, tid=2, name=name + "/end", ts=t + wall * 1000 + 120, tts=t + cpu)])
+    def check(evs, complete=True):
+        result = {"legs": [{"maxCommitMs": 3.3}], "measures": measures, "markCount": 6}
+        attribute_spikes(result, evs, complete)
+        return result["traced"], [s["attributedMs"] for s in result["legs"][0]["spikes"]]
+    assert check(events) == (True, [0.26, 2.2, 1.9])
+    assert check(events[:2] + events[4:]) == (False, [0.26, 2.4, 1.9])
+    assert check(events[:-1]) == (False, [0.26, 2.2, 2])
+    assert not check(events, False)[0]
+    events[-1]["tid"] = 3
+    assert check(events)[1][-1] == 2
+    # Subtract only the union of nested GC intervals on the same thread.
+    events.extend(dict(pid=1, tid=tid, name="V8.GC", tts=5000, tdur=us)
+                  for tid, us in [(2, 180), (2, 100), (3, 1700)])
+    assert check(events)[1][1] == 2.02
 
 check_spike_matching()
 
 def measure_flight(browser):
-    # Fresh worker and chunk caches; CDP trace (thread CPU + V8 GC) to attribute over-budget frames.
     page = open_game(browser)
     try:
         load_game(page)
         cdp = page.context.new_cdp_session(page)
-        evs, done = [], []
-        cdp.on("Tracing.dataCollected", lambda d: evs.extend(d["value"]))
+        evs, done, usage = [], [], []
+        def collect(data):
+            for e in data["value"]:
+                name = e.get("name", "")
+                if (name.startswith("commit-spike-") and "/" in name) or (
+                        e.get("ph") == "X" and ("GC" in name or "Scavenge" in name)):
+                    evs.append(e)
+        cdp.on("Tracing.dataCollected", collect)
         cdp.on("Tracing.tracingComplete", lambda d: done.append(d))
-        # 느린 CI에서는 비행이 한 시간을 넘는다. toplevel과 세부 GC까지 받으면 Chrome 기록 버퍼가 차서 커밋 표시가 빠지고,
-        # 빠진 구간은 CPU 시간 대신 벽시계로 매겨진다. 판정에 쓰는 커밋 표시와 V8.GC* 구간만 기록한다.
-        cdp.send("Tracing.start", {"categories": "blink.user_timing,v8", "transferMode": "ReportEvents"})
+        cdp.on("Tracing.bufferUsage", lambda d: usage.append(d.get("percentFull", 0)))
+        # Do not fill long software-rendered traces with unrelated top-level tasks.
+        cdp.send("Tracing.start", {"transferMode": "ReportEvents", "bufferUsageReportingInterval": 10000,
+            "traceConfig": {"recordMode": "recordUntilFull", "traceBufferSizeInKb": 131072,
+                "includedCategories": ["blink.user_timing", "v8"], "excludedCategories": ["*"]}})
         res = page.evaluate(flight_scenario)
         cdp.send("Tracing.end")
         t_end = time.time()
         while not done and time.time() - t_end < 300:
             page.wait_for_timeout(200)
-        attribute_spikes(res, evs)
         res["traceLost"] = not done or bool(done[0].get("dataLossOccurred"))
+        attribute_spikes(res, evs, not res["traceLost"])
+        print("[perf] flight trace marks, expected:", res["traceMarks"], "buffer peak:", max(usage, default=0),
+              "completion:", done, file=sys.stderr, flush=True)
         return res
     finally:
         page.close()
@@ -545,7 +569,7 @@ def measure_mobile(browser):
               return streamingIdle(current) && current.near >= 4 && current.terrainLoaded >= 1 && current;
             });
             if (!stats) throw new Error('T50 City Hall mobile streaming did not settle: ' + JSON.stringify(g.streamer.stats()));
-            g.renderer.render(g.scene, g.camera);
+            await renderReady();
             return {
               calls: g.renderer.info.render.calls, near: stats.near, mid: stats.mid,
               viewport: [innerWidth, innerHeight], deviceDpr: devicePixelRatio,
@@ -578,7 +602,7 @@ with sync_playwright() as p:
           return stats.near >= 4 && stats.terrainLoaded >= 1;
         });
         g.tick(5, 1/60);
-        g.renderer.render(g.scene, g.camera);
+        await renderReady();
         const s0 = g.streamer.stats();
         const perf0 = g.perf;
         const calls0 = g.renderer.info.render.calls;
@@ -669,7 +693,7 @@ with sync_playwright() as p:
         window.__perfMark?.("거리뷰 시점 __game.shot 점검 (서울대입구역 사거리 관악로 남쪽)");
         const shotInfo = await g.shot(37.4793, 126.9527, 189);
         g.tick(2, 1/60);
-        g.renderer.render(g.scene, g.camera);
+        await renderReady();
         const callsShot = g.renderer.info.render.calls;
         g.endShot();
 
@@ -765,6 +789,7 @@ with sync_playwright() as p:
           }
           return { ok: violations === 0, violations, maskedVerified, visibleVerified, spillMasked };
         };
+        if (g.streamer.pendingUploads) await renderReady();
         const hlodSnuCheck = checkHlodMasking();
 
         // 선점 취소(preempt) + 동시성 상한 + 청크/DEM 2회 왕복 GPU 무누수 검증
@@ -810,6 +835,7 @@ with sync_playwright() as p:
         await drainChunkCycle(0, 0);
         const postPreempt = g.streamer.stats();
         const postPreemptSnuActive = !!g.zones.get('snu')?.active;
+        if (g.streamer.pendingUploads) await renderReady();
         const hlodCityCheck = checkHlodMasking();
 
         const crossShotInfo = await g.shot(37.4793, 126.9527, 189);
@@ -1125,7 +1151,7 @@ with sync_playwright() as p:
     first = measure_flight(browser)
     flight_attempts = [first]
     # Remeasure (fresh page) only when the trace was lost; spikes are attributed via thread CPU, not retried away.
-    if not first.get("traced"):
+    if not first["traced"] and not first["traceMarks"][0]:
         flight_attempts.append(measure_flight(browser))
     print("[perf] mobile", file=sys.stderr, flush=True)
     mobile = measure_mobile(browser)
@@ -1241,7 +1267,12 @@ try {
   const flight = report.flightAttempts.at(-1);
   assert.ok(report.flightAttempts.every(attempt => attempt.commits > 0),
     `SENTINEL-04 flight did not exercise streaming commits: ${JSON.stringify(report.flightAttempts)}`);
-  assert.ok(flight.traced, 'SENTINEL-08b flight trace (thread CPU / GC attribution) was not captured');
+  for (const run of report.flightAttempts) {
+    for (const leg of run.legs) for (const sp of leg.spikes) if (sp.commitCpuMs != null)
+      assert.ok(sp.attributedMs <= BUDGET.maxFlightCommitMs, `SENTINEL-08b measured CPU overrun: ${JSON.stringify(sp)}`);
+  }
+  assert.ok(flight.traced, 'SENTINEL-08b incomplete Chrome thread CPU / GC trace: '
+    + JSON.stringify({ lost: flight.traceLost, marksAndExpected: flight.traceMarks }));
   assert.ok(flight.maxCommitCpuMs <= BUDGET.maxFlightCommitMs,
     `SENTINEL-08b 500km/h 3-pass flight commit cost exceeded ${BUDGET.maxFlightCommitMs} ms${flight.traceLost ? ' (Chrome trace incomplete, missing spikes charged at wall time)' : ''}: ${JSON.stringify(flight.legs)}`);
   for (const [i, leg] of flight.legs.entries()) {
