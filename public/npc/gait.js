@@ -198,6 +198,7 @@ export function idleCue(a, dt, busy, wet, hour, tempC) {
   let k;
   if (wet) k = r % 2 ? 'sleeve' : 'look';
   else if (a.activity === 'exercise_run' || a.activity === 'hike') k = r % 2 ? 'breathe' : 'stretch';
+  else if (a.restCue) { a.restCue = 0; k = r % 3 ? 'breathe' : 'hips'; } // 쉬어 가는 어르신: 숨 고르기나 허리에 손
   else if (a.npc?.age < 13) k = r % 2 ? 'bounce' : 'look';
   else if (a.wt >= 5.3 && (a.ph || (a._rd === 10 || a._rd === 6) && r % 3 === 0)) k = 'phone';
   else if (a.activity === 'commute_transit' || a._rd) k = 'watch';
