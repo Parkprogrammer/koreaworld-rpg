@@ -77,7 +77,7 @@ export const callShare = age => age < 30 ? .14 : age < 40 ? .28 : age < 50 ? .45
 const LEISURE = new Set(['park_leisure', 'dog_walk', 'night_fountain', 'social_chat', 'errand_shop']);
 
 // p: { seed, age, male, b5:[O,C,E,A,N] (z), mood 0~3 (0 가장 나쁨), activity, carry, cane, rush }
-// c: { tempC, hour, rain, t (게임 초), umbrella }
+// c: { tempC, hour, rain, t (게임 초), umbrella, wait (건널목 신호 기다림) }
 // 유모차 미는 사람 (추정): 28~42세 중 일과 출퇴근, 운동, 반려견 산책이 아닌 사람의 4%, 낮 9~19시, 비 안 올 때.
 // 서울 0~2세 아이는 약 11만 명(주민등록, 2025)이고 28~42세는 약 220만 명이라 열에 한 명꼴로 어린 아이 부모. 그중 지금 밖에서 유모차를 미는 몫은 게임 추정
 export const pushesStroller = (seed, age, hour, rain, activity) => !rain && hour >= 9 && hour < 19 && age >= 28 && age <= 42 && ((Math.imul(seed ^ 0x2c1b3c6d, 0x297a2d39) >>> 0) % 100) < 4 && !/commute|work|exercise|hike|dog_walk|run/.test(activity || '');
@@ -121,7 +121,8 @@ export function pickStyle(p, c = {}) {
   // 휴대폰: 40초 단위로 꺼내고 넣는다. 비 오는 날 우산을 들면 줄어든다.
   if (!p.cane && !c.umbrella) {
     const slot = Math.floor(((c.t || 0) + hr(seed, 2) * 40) / 40);
-    const share = phoneShare(age) * (c.rain ? .5 : 1) * (p.rush ? .6 : 1);
+    // 신호를 기다리는 동안은 1.25배 (서울 건널목 관찰: 건너는 중 16.4%, 기다리는 중 20.5%). 빨간불에 꺼냈다가 파란불이 되면 넣는 사람이 생긴다
+    const share = phoneShare(age) * (c.rain ? .5 : 1) * (p.rush ? .6 : 1) * (c.wait ? 1.25 : 1);
     if (hr(seed ^ slot * 2654435761, 3) < share) return hr(seed, 4) < callShare(age) ? STY.call : STY.screen;
   }
   // 우산 없이 비를 맞으면 걸음을 재촉한다 (손으로 머리를 가리는 것은 근거리 아바타가 따로)

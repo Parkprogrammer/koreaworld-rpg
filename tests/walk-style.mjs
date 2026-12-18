@@ -298,3 +298,8 @@ assert.ok(grpPace(0) === 1 && Math.abs(grpPace(1) - 1.18 / 1.22) < 1e-9 && grpPa
   assert.ok(k > .8 && o > .55 && o < .65 && a > .35 && a < .45 && s < .17 && crossLook(42, 35) === crossLook(42, 35), 'cross look shares ' + [k, o, a, s]);
   const src = fs.readFileSync(new URL('../public/npc/npc.js', import.meta.url), 'utf8');
   assert.ok(src.includes('a.lrT = crossLook(') && /lr < 1\.35 && !a\.sit\) ht = lr < \.7 \? \.95 : -\.85/.test(src), 'npc.js looks left then right on stepping off'); }
+// 신호 기다리는 동안 휴대폰 몫 1.25배 (16.4% 건너는 중 대 20.5% 기다리는 중)
+{ let w = 0, m = 0; for (let i = 0; i < 6000; i++) { const p = { seed: i * 2654435761 >>> 0, age: 30, male: i & 1, b5: [0, 0, 0, 0, 0], mood: 2, activity: 'errand_shop' }, ph = s => s === STY.call || s === STY.screen;
+    m += ph(pickStyle(p, { t: 100 })); w += ph(pickStyle(p, { t: 100, wait: true })); }
+  assert.ok(w / m > 1.15 && w / m < 1.35, 'waiting phone ratio ' + w / m);
+  assert.ok(fs.readFileSync(new URL('../public/npc/npc.js', import.meta.url), 'utf8').includes('wait: !!(a.xg && a.wt > 0)'), 'npc.js passes wait'); }
