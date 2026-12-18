@@ -8,7 +8,8 @@
 //  2. the real citizen manager at the two Gyeongpo points (scene harness of tests/regional-night-crowd.mjs), Wednesday 14, 20, 23 h and
 //     Friday 20 h: at 20 h at least 4 people within 80 m at each point and 12 at the two (before: 0), most on the promenade; fewer at
 //     14 h and at most 3 at 23 h; under 1 ms a frame
-// Run: node tests/regional-beach-walkers.mjs (checks 0, 1 and both places as child processes); node tests/regional-beach-walkers.mjs lat lon
+//  3. walkers use the mapped Sokcho and Songjeong promenades on weekday and Friday evenings
+// Run: node tests/regional-beach-walkers.mjs (checks 0 to 3); node tests/regional-beach-walkers.mjs lat lon
 import { spawnSync } from 'node:child_process';
 if (!process.argv[2]) {
   const assert = (await import('node:assert/strict')).default, fs = await import('node:fs');
@@ -18,7 +19,7 @@ if (!process.argv[2]) {
   const pairs = a => { const o = []; for (let i = 0; i + 1 < a.length; i += 2) o.push([a[i], a[i + 1]]); return o; };
   const len = P => P.reduce((s, p, i) => s + (i ? Math.hypot(p[0] - P[i - 1][0], p[1] - P[i - 1][1]) : 0), 0);
   // 0. data
-  for (const id of ['haeundae', 'gwangalli', 'gyeongpo', 'yeongildae', 'ilsan']) {
+  for (const id of ['haeundae', 'gwangalli', 'gyeongpo', 'yeongildae', 'ilsan', 'sokcho', 'songjeong']) {
     const b = prom.beaches.find(q => q.id === id); assert.ok(b, `beach ${id}`);
     assert.ok(b.paths.reduce((s, p) => s + len(pairs(p)), 0) >= 300, `${id} line length`);
   }
@@ -39,14 +40,14 @@ if (!process.argv[2]) {
   assert.equal(M.promChains(L, 5, 5, 500, ok, y).length, 0, 'none away from the lines');
   assert.ok(M.PROM_WD[20] > M.PROM_WD[14] && M.PROM_WE[20] > M.PROM_WE[14] && M.PROM_WD.length === 24 && M.PROM_WE.length === 24, 'evening above the afternoon');
   console.log('[PASS] 0. data, 1. promChains');
-  // 2. both Gyeongpo points
-  const out = {};
-  for (const [name, la, lo] of [['gb0', 37.8045, 128.9085], ['gb1', 37.8065, 128.9075]]) {
-    const r = spawnSync(process.execPath, [new URL(import.meta.url).pathname, String(la), String(lo)], { encoding: 'utf8', maxBuffer: 1 << 26 });
+  function observe(name, la, lo) {
+    const r = spawnSync(process.execPath, [import.meta.filename, String(la), String(lo)], { encoding: 'utf8', maxBuffer: 1 << 26 });
     const m = /^RES (.*)$/m.exec(r.stdout);
     assert.ok(m, `${name}: ${r.stderr.slice(-1500)}`);
-    out[name] = JSON.parse(m[1]);
+    return JSON.parse(m[1]);
   }
+  // 2. both Gyeongpo points
+  const out = { gb0: observe('gb0', 37.8045, 128.9085), gb1: observe('gb1', 37.8065, 128.9075) };
   let sum = 0;
   for (const [name, R] of Object.entries(out)) {
     for (const k of ['3 20', '5 20']) { assert.ok(R[k].in80 >= 4, `${name} ${k}: ${R[k].in80} within 80 m`); assert.ok(R[k].prom * 2 >= R[k].people, `${name} ${k}: most on the promenade (${R[k].prom} of ${R[k].people})`); }
@@ -57,6 +58,14 @@ if (!process.argv[2]) {
   }
   assert.ok(sum >= 12, `${sum} within 80 m at the two points at 20 h`);
   console.log('[PASS] 2. people (placed, within 80 m, on the promenade): ' + JSON.stringify(out));
+  for (const [id, lat, lon] of [['sokcho', 38.18882, 128.60498], ['songjeong', 35.17786, 129.19831]]) {
+    const result = observe(id, lat, lon);
+    for (const t of ['3 20', '5 20']) {
+      const { in80, prom } = result[t];
+      assert.ok(in80 >= 4 && prom >= 4, `${id} ${t}: ${in80} within 80 m, ${prom} on promenade chains`);
+      console.log(`[PASS] 3. ${id} ${t}: ${in80} within 80 m, ${prom} on promenade chains`);
+    }
+  }
   console.log('=== REGIONAL BEACH WALKERS TESTS PASSED ===');
   process.exit(0);
 }

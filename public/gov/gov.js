@@ -119,9 +119,11 @@ export async function createGov(G = window.__game) {
 
   function renderGu() {
     const gi = guSel, g = data.gus[gi], e = now.gus[gi], here = gi === playerGu();
+    const income = G?.econ?.gu?.(g.code)?.hhIncomeMonth;
     const dongs = [...g.dongs].sort((a, b) => b[1] - a[1]);
     const rank = [...now.gus].sort((a, b) => b.sat - a.sat).findIndex(x => x.code === g.code) + 1;
     return `<div class=gv-card><div class=gv-row>${gauge(e.sat)}<div class=gv-g1><h3>${esc(g.name)} ${here ? '<span class=gv-here>지금 여기</span>' : ''}</h3>
+      ${income ? `<p><span>가구 소득 월 ${manW(income)}만원</span> <small>모형 추정</small></p>` : ''}
       <p>모형 지지율 <b>${pc(e.approval)}</b>, 서울 25개 구 중 만족도 <b>${rank}위</b></p>
       <p>${e.top ? `주요 불만 <b class=gv-bad>${COMPLAINT[e.top]}</b>` : '두드러진 불만 없음'}${e.best ? `, 강점 <b class=gv-good>${COMPLAINT[e.best].replace(/ 부족| 과밀| 혼잡| 인력| 접근| 창구/, '')}</b>` : ''}</p></div></div>
       ${here ? '' : `<button class=gv-btn data-go=${gi}>이 구로 이동</button>`}</div>
@@ -322,16 +324,16 @@ export async function createGov(G = window.__game) {
 
   // 구 카드 ------------------------------------------------------------------------------------------------------
   // 6차 (사용자: 없애기보다 잘 정리): 구 알림 칩, 📊 구 소득 알림, '새 자치구 발견'을 카드 하나로. 이번 세션에 그 구에 처음 들어갈 때 한 번,
-  // 알림 칸이 비었을 때 보이는 시간으로 4.5초. 첫 줄 구 이름(새로 발견했으면 보상), 둘째 줄 가구 소득, 만족도, 모형 지지율. 누르면 시정 대시보드
+  // Only the discovery and its reward are transient. Statistics live in the district view.
   const chip = D.createElement('button'); chip.id = 'gov-chip'; chip.type = 'button'; chip.className = 'gov-chip'; D.body.appendChild(chip);
   let chipT = 0, card = null; const seen = new Set(), disc = new Map();
   chip.onclick = () => { chip.classList.remove('on'); card = null; chip.blur(); curGu >= 0 ? show('gu', curGu) : show('gu', undefined, playerUnit()); };
   function toast(t) { chip.innerHTML = esc(t); chip.classList.add('on'); clearTimeout(chipT); chipT = setTimeout(() => chip.classList.remove('on'), 4000); }
   const slotBusy = () => { const b = D.body.classList; return b.contains('ui-modal') || b.contains('photo-mode') || !!D.querySelector('#toast[style*="opacity: 1"], #god-wake, #god-q') || (b.contains('mb-port') && !!D.querySelector('#ui-coach.open')); };
   const manW = v => Math.round(v / 1e4).toLocaleString('ko-KR');
-  function makeCard(key, name, e, inc) {
+  function makeCard(key, name) {
     const d = disc.get(name); disc.delete(name);
-    return { key, name, t: performance.now(), vis: 0, d: !!d, html: `<b>🏛️ ${esc(name)}</b>${d ? `<em>${esc(d)}</em>` : ''}<span class=gv-l>${inc ? `<span>가구 소득 월 ${manW(inc)}만원</span>` : ''}<span style="color:${satCol(e.sat)}">만족 ${e.sat.toFixed(0)}</span><span>지지 ${pc(e.approval)}</span></span>` };
+    return { key, name, t: performance.now(), vis: 0, d: !!d, html: `<b>${esc(name)} ›</b>${d ? `<em>${esc(d)}</em>` : ''}` };
   }
   // 알림 칸이 빌 때까지 기다렸다가(30초, 발견 보상이 붙은 카드는 버리지 않음) 보이는 시간만 센다
   setInterval(() => {
@@ -353,16 +355,16 @@ export async function createGov(G = window.__game) {
     if (open && tab === 'gu' && guSel === prev) { guSel = gi; render(); }
     const nm = data.gus[gi].name, first = prev < 0 && !wasOut;
     if (seen.has(nm) || sv.chip === 0 || (first && !disc.has(nm))) { seen.add(nm); return; } // 시작한 구는 환영 알림이 있어 건너뜀 (발견 보상이 있으면 보임)
-    seen.add(nm); card = makeCard('g' + gi, nm, now.gus[gi], G?.econ?.gu?.(data.gus[gi].code)?.hhIncomeMonth);
+    seen.add(nm); card = makeCard('g' + gi, nm);
   }
   // 서울 밖 시군구: 처음 들어갈 때 한 번
   function onUnit(ui) {
     const key = 'u' + ui; if (ui < 0 || key === curKey) return; const first = !curKey; curKey = key;
-    const u = K.units[ui], e = nNow.units[ui];
+    const u = K.units[ui];
     emit({ id: 'enter', t: Date.now(), text: `${unitName(ui)} 진입`, guName: u.name, sido: u.sido });
     if (open && tab === 'gu' && unitSel >= 0) { unitSel = ui; render(); }
     if (first || sv.chip === 0 || seen.has(key)) return;
-    seen.add(key); card = makeCard(key, unitName(ui), e, 0);
+    seen.add(key); card = makeCard(key, unitName(ui));
   }
   setInterval(() => { if (!G?.st?.pos) return; const g = playerGu(); if (g >= 0) { curKey = curKey && curKey[0] === 'u' ? 'g' : curKey; onGu(g); } else { curGu = -1; onUnit(playerUnit()); } }, 1500);
 

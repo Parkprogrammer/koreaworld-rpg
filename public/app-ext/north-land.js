@@ -144,6 +144,7 @@ export function createRelief({ scene, horizon, field, surf, build, segment, hook
   }
 
   return {
+    dispose() { desired = task = null; swap(null); },
     update(x,z) {
       if (!scene || !horizon()) return;
       const a=floor(x/2000), b=floor(z/2000);
@@ -152,7 +153,8 @@ export function createRelief({ scene, horizon, field, surf, build, segment, hook
       desired=key;
       if (!key) { swap(null); task=null; return; }
       task=load(a,b,key).catch(err=>{
-        if (desired === key) desired = undefined;
+        if (desired !== key) return;
+        desired = undefined;
         console.warn('KP terrain overview',err);
       });
       return task;

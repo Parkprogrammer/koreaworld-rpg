@@ -9,6 +9,7 @@ import { SEOUL_DONGS, SEOUL_HERO_LANDMARKS, detectSeoulDistrictStrict } from './
 import { afterStartPaint, firstFrames, hideStandIn, startWhenReady } from './startup.js';
 import { createEnvironment } from './environment.js';
 import { makeMap } from './map.js';
+import { regionTravel } from './region-travel.js';
 import { makeSuit, setThrust, capsuleGeo } from './suit.js';
 import { buildHanRiverSystem, HAN_BRIDGES } from './hanriver.js';
 import { sessionTime } from './session-time.js';
@@ -185,7 +186,7 @@ const getLazy = once(() => import('./lazy-entry.js').then(m => m.createLazy([
   clampW, isLow, toast, getPerson, setSkinMode, setMode, toggleCar, triggerActionG, teleport, safeTeleport,
   mergeSubwayStations, getRoofProgress, updateCamera, updateHud, fleet, traffic, avatar, weather, subway,
   quests, zones, landmarks, () => univOnline, ensureFleet, a => { streetProps = a; }, () => streetProps,
-  assetUrl, () => getJ('data/subway-stations.json'), toXZ, WB, velVec, _shotP, p => { photo = p; },
+  assetUrl, () => getJ('data/subway-stations.json'), toXZ, WB, velVec, _shotP, p => { photo = p; }, border,
 ])));
 const ensKeys = UI.ensK.split(','), ensFns = ensKeys.map(k => once(() => getLazy().then(L => L[k]())));
 const [ensureFleet, ensureAvatar, ensureTraffic, ensureWeather, ensureSubway, ensureQuests, ensureMobile, ensureRooftops, ensureRacing, ensureZones, ensureSearch, ensureCommunity] = ensFns;
@@ -236,16 +237,23 @@ const hudBottom = () => {
   const h = $('hud');
   if (h.classList.contains('xp')) document.body.style.setProperty('--hudb', Math.ceil(h.getBoundingClientRect().bottom + 12) + 'px');
 };
+$('hud').onkeydown = e => {
+  if (e.key === ' ' || e.key === 'Enter') {
+    e.preventDefault(); e.stopPropagation(); $('hud').click();
+  }
+};
 $('hud').onclick = () => {
-  if (!tch()) return;
-  const h = $('hud');
-  h.classList.add('xp');
-  hudBottom();
+  const h = $('hud'), expand = h.classList.toggle('xp');
+  h.setAttribute('aria-expanded', expand);
   clearTimeout(h.xt);
-  h.xt = setTimeout(() => h.classList.remove('xp'), $('hud-me') ? 9e3 : 4e3);
+  if (!expand) return;
+  hudBottom();
+  h.xt = setTimeout(() => {
+    h.classList.remove('xp'); h.setAttribute('aria-expanded', 'false');
+  }, $('hud-me') ? 9e3 : 5e3);
 };
 if (typeof ResizeObserver !== 'undefined') new ResizeObserver(hudBottom).observe($('hud'));
-map.onSearch = q => { if (map.bigOpen) map.toggleBig(st); openSearch(q); };
+map.onSearch = (q, pick) => ensureSearch().then(s => s.openModal(q, pick), () => pick?.(null));
 $('menu-btn').onclick = $('mb-menu').onclick = e => { ensureUi().then(u => u.open()); e.currentTarget.blur(); };
 $('mb-search').onclick = () => openSearch(); $('mb-phone').onclick = () => $('phone-btn')?.click(); $('mini').onclick = () => D.body.classList.contains('mb-touch') && map.toggleBig(st);
 [openSearch, () => fleet.toggleGarage(), () => ensureRacing().then(r => r.toggleModal()), () => quests.toggle(), openNpc, () => openCommunity(), phoneT].forEach((fn, i) => { const b = $(UI.mBtn[i]); if (b) b.onclick = () => { fn(); b.blur(); }; });
@@ -276,7 +284,7 @@ const kH = [
   () => (R.npc?.open ? R.npc.closeDrawer() : R.interact?.use() || ensureNpc().then(n => n.interactNearest())),
   () => toggleCar(), () => traffic.toggleBusRide(), () => fleet.toggleGarage(),
   () => ensureRacing().then(r => r.toggleModal()), () => subway.toggleModal(), () => quests.toggle(),
-  e => !e?.shiftKey && !C.raceMode && weather.cycleWeather(), () => fleet.toggleSiren(), triggerActionG, () => map.toggleBig(st),
+  e => !e?.shiftKey && !C.raceMode && weather.cycleWeather(), () => fleet.toggleSiren(), triggerActionG, e => !e?.shiftKey && map.toggleBig(st),
   e => (e.shiftKey ? avatar.toggleWardrobe() : swapSkin()), () => env.cycleTod(), () => env.toggleCutaway(),
   () => env.cycleQuality(), e => { e.preventDefault(); env.togglePerf(); },
   () => { const e = $(HP[6]).style; e.display = e.display === 'none' ? '' : 'none'; }, () => closeModals(1),
@@ -286,12 +294,12 @@ const kH = [
 const keyActions = Object.fromEntries(UI.kMap.map((k, i) => [k, kH[i]]));
 
 addEventListener('keydown', e => {
-  if (e.repeat) return;
+  if (e.repeat || border.busy) return;
   // 여정 모듈이 지금 맡은 키(물가의 Shift+K 등)는 본 게임 키로 쓰지 않음(src/key-claims.js)
   if (claimed(e)) return;
   if (suitCine.on && !/^(Shift|Control|Alt|Meta)/.test(e.code)) { suitCine.skip(); return; }
   if (D.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(D.activeElement.tagName)) { if (e.code === 'Escape') { D.activeElement.blur(); closeModals(0); } return; }
-  if ((e.key === '/' || e.code === 'Slash') && !(e.ctrlKey || e.metaKey || e.altKey)) { e.preventDefault(); openSearch(); return; }
+  if ((e.key === '/' || e.code === 'Slash') && !(e.ctrlKey || e.metaKey || e.altKey)) { e.preventDefault(); map.bigOpen ? map.searchPlaces('') : openSearch(); return; }
   if (/^Key[EFG]$/.test(e.code) && D.body.classList.contains('ui-modal') && !R.npc?.open) return void ($('ph')?.classList.contains('on') && toast('📱 폰을 닫으면 (Esc) 차와 행동 키를 쓸 수 있어요')); // 창이 열려 있으면 세상 행동 키(E, F, G)는 무시, 폰이면 폰 알림 줄에 한 줄 안내
   keys.add(e.code);
   if (e.code === 'KeyR' && R.racing?.handleKey(e.code)) return;
@@ -340,6 +348,8 @@ function toastNext(cut) {
   toastT = 0; toastCur = '';
   for (let i = toastQ.length; i--;) if (performance.now() - toastQ[i][1] > 15e3 || !suitCine.on && STALE.test(toastQ[i][0])) toastQ.splice(i, 1);
   if (!toastQ.length) return;
+  if (!ph && !toastQ[0][2] && !REWARD.test(toastQ[0][0]) && $('ui-coach')?.classList.contains('open'))
+    return void (toastT = setTimeout(toastNext, 500));
   if (!ph && (b.contains('ui-modal') && b.contains('mb-touch') || $('god-wake'))) return void (toastT = setTimeout(toastNext, 500));
   toastEl = ph || $(HP[8]); if (!toastEl) return;
   const q = toastQ.shift(); toastEl.textContent = toastCur = q[0]; toastPri = q[2]; toastHud = !ph; toastEl.style.opacity = 1; toastAt = performance.now();
@@ -347,7 +357,11 @@ function toastNext(cut) {
   const ms = Mx(rd, toastQ.length ? 1500 : 2200); toastEnd = toastAt + ms; toastT = setTimeout(toastNext, ms);
 }
 
-const kHint = D.querySelector('#keys .k-hint'), kHint0 = kHint?.innerHTML;
+const dock = $('keys');
+function syncDock() {
+  const mode = st.mode === 'drive' && fleet.isAircraft ? 'air' : traffic.riding ? 'ride' : st.mode;
+  if (dock.dataset.mode !== mode) dock.dataset.mode = mode;
+}
 function setMode(m, launching = false) {
   if (m === st.mode) return;
   st.modeAt = performance.now(); // 성격 질문 카드(public/god/me.js)가 모드를 바꾼 뒤 20초 쉬고, 떠 있던 카드는 닫는다
@@ -372,8 +386,9 @@ function setMode(m, launching = false) {
     toast(fmt(hint, { n: sp.name, i: sp.icon }));
   }
   st.mode = m;
+  syncDock();
   const [ml, mc] = UI.m[m === 'walk' ? 0 : m === 'fly' ? 3 : fleet.isAircraft ? 2 : 1], me = $(HP[9]);
-  me.textContent = ml; me.style.background = mc; if (kHint) kHint.innerHTML = m === 'fly' ? '<b>Z</b>자동 비행 <b>Space/C</b>상승,하강 <b>Shift</b>가속, 높이 날면 마하 3' : kHint0; $(HP[10]).style.display = m === 'walk' ? 'none' : 'block'; person.visible = m !== 'drive';
+  me.textContent = ml; me.style.background = mc; $(HP[10]).style.display = m === 'walk' ? 'none' : 'block'; person.visible = m !== 'drive';
 }
 
 function toggleCar(force = false) {
@@ -390,7 +405,11 @@ function toggleCar(force = false) {
 }
 
 const syncP = () => { person.position.copy(P); updateCamera(1 / 60); };
-async function teleport(x, z) {
+const border = regionTravel(streamer, () => {
+  keys.clear(); velVec.set(0, 0, 0); st.flyVel.set(0, 0, 0); C.speed = 0;
+}, toast);
+async function teleport(x, z, prepared = false) {
+  if (prepared !== true && border.needed(x,z) && !await border.travel(x,z)) return false;
   st.tpFrom = [P.x, P.z, performance.now()]; // 출발점: public/journey 철도 여행 카드
   if (st.mode === 'drive') setMode('walk');
   fleet.stowParachute(true);
@@ -404,11 +423,29 @@ async function teleport(x, z) {
   await ensureLandmarks(); await R.landmarks?.ensureNear?.(P);
   landmarks.update(P, camera, clock.elapsedTime); updateHud(1); map.drawMini(st, camera, true);
 }
-async function safeTeleport(x, z, label) {
+let changingWorld = false;
+async function safeTeleport(x, z, label, lat, lon, options) {
+  if (border.busy || changingWorld) return false;
   tmp.set(x, 0, z); clampW(tmp);
-  const tx = tmp.x, tz = tmp.z;
-  if (!inCore(tx, tz)) await streamer.ensureInitial(tx, tz);
-  await teleport(tx, tz);
+  let tx = tmp.x, tz = tmp.z;
+  // Keep the previous position stationary until the destination is committed.
+  // Otherwise the first frame after loading KP immediately unloads it in KR.
+  const transition = border.needed(tx,tz);
+  if (transition) changingWorld = true;
+  try {
+    if (transition && !await border.travel(tx,tz,options?.spawn)) return false;
+    if (options?.approach && st.mode !== 'fly') {
+      const view = streamer.korea?.north?.view(label,tx,tz);
+      if (view) {
+        [tx, tz, st.camYaw, st.camPitch] = view;
+        st.yaw = st.camYaw - PI;
+      }
+    }
+    if (!inCore(tx, tz)) await streamer.ensureInitial(tx, tz);
+    await teleport(tx, tz, true);
+  } finally {
+    if (transition) changingWorld = false;
+  }
   if (st.mode !== 'fly') {
     const g = surfaceAt(P.x, P.z), roof = coll.roofAt(P.x, P.z, Infinity);
     if (roof > g + .5) { const r = streamer.nearestRoad(P.x, P.z, 55); if (r) P.set(r.x, surfaceAt(r.x, r.z), r.z); else P.y = roof; }
@@ -418,7 +455,10 @@ async function safeTeleport(x, z, label) {
   }
   toast(HP[3] + (label || $(HP[12])?.textContent || T[27])); // 📍로 시작해 줄 맨 앞에 선다. 좌표 숫자는 알림에 쓰지 않는다
 }
-map.onPick = (x, z) => { safeTeleport(x, z); };
+map.suggest = q => ensureSearch().then(s => s.suggest(q)).catch(() => []);
+map.preview = (...args) => ensureUi().then(ui => ui.preview(...args));
+map.onPick = (x, z, label, row) => map.preview({ x, z, label, detail: row?.[1] }, () => map.toggleBig(),
+  row && (() => ensureSearch().then(s => s.visit(row))));
 
 // 예전 오른쪽 위 '서울 전역 바로 가기' 목록은 화면에서 뺐다(기획 결정). 같은 곳은 검색(/)과 지도에서 찾는다
 window.__jumpSpots = [
@@ -550,6 +590,8 @@ let spdWs = '';
 const spdW = (dn, gu) => { if (dn + '|' + gu === spdWs) return; spdWs = dn + '|' + gu; const e = $('spd-w'); if (e) { e.firstChild.textContent = dn; e.lastChild.textContent = gu; } };
 function updateHud(dt) {
   if ((hudT += dt) < .25) return; hudT = 0;
+  // 버스 승하차와 차고에서 항공기로 교체할 때는 모드가 바뀌지 않는다.
+  syncDock();
   const { x, z } = P, [lat, lon] = toLL(x, z), gu = detectSeoulDistrictStrict(lat, lon)?.name || null;
   let ns = null, nd = Infinity;
   for (const p of stations) { const d = Mh(p.x - x, p.z - z); if (d < nd) { nd = d; ns = p; } }
@@ -596,6 +638,7 @@ streamer.update(P, null, true, camera); zones.update(P); updateHud(1);
 setP(1);
 $(HP[18]).textContent = fmt(UI.st[5], { b: manifest.stats.buildings.toLocaleString(), c: manifest.stats.chunkCount, k: Mr((manifest.stats?.initialBootBytes || manifest.stats?.initial3x3Bytes || 0) / 1024), m: Mr(performance.now() - bootT0) });
 const stBtn = $(HP[17]); stBtn.style.display = 'block'; ldEl?.classList.add('ld-ready');
+$('ld-scene').textContent = '준비 완료';
 stBtn.onclick = () => {
   // 시민을 고르는 동안 가려진 도시를 매 프레임 그리거나 조작하지 않는다.
   const loading = $(HP[16]);
@@ -611,7 +654,7 @@ function enterCity(pk, bs, named, loading) {
   const prepare = async ready => {
     if (pk && Number.isFinite(pk.lat) && Number.isFinite(pk.lon)) {
       const [x, z] = toXZ(pk.lat, pk.lon);
-      const moved = safeTeleport(x, z).then(() => toast(HP[3] + (pk.label || $(HP[12])?.textContent || T[27])));
+      const moved = safeTeleport(x, z, pk.label, pk.lat, pk.lon, { spawn:true });
       await Promise.all([moved, named?.ready]);
       const view = streamer.korea?.north?.view(pk.label, x, z);
       if (view && Mh(view[0]-x,view[1]-z)<2) {
@@ -651,12 +694,31 @@ function enterCity(pk, bs, named, loading) {
 let fpsT = 0, frames = 0; univOnline = createUnivOnline({ scene, st, onToast: toast, deps: { makePerson, makeSuit, camera, keys, teleport: safeTeleport, vehicleModel: id => ensureFleet().then(f => f.model(id)), isAircraft: () => fleet.isAircraft, heightAt, getPerson, setMode, map, nearestRoad: (x, z, r) => streamer.nearestRoad(x, z, r) } });
 
 function stepWorld(dt, fdt, live) {
+  if (border.busy || changingWorld) return;
+  const prevX=P.x, prevY=P.y, prevZ=P.z;
   syncTime();
   if (suitCine.on) { suitCine.update(dt, st); dt *= .3; } // 변신 중 세상은 슬로모션
   mobile.update(dt, fdt);
   if (traffic.wanted?.held && st.mode === 'walk' && !st.seat && st.onGround) velVec.set(0, 0, 0);
   else if (st.mode === 'walk' && !traffic.riding && !suitCine.on) updateWalk(dt); else if (st.mode === 'fly') updateFly(dt);
-  fleet.update(dt, keys, velVec); R.racing?.update(dt, env.tod); traffic.update(dt, P, C.pos, R.npc); avatar.update(dt, st, fleet, velVec);
+  fleet.update(dt, keys, velVec); R.racing?.update(dt, env.tod); traffic.update(dt, P, C.pos, R.npc);
+  if (border.needed(P.x,P.z,true)) {
+    const target = P.clone();
+    P.set(prevX,prevY,prevZ);
+    if (st.mode === 'drive') C.pos.copy(P);
+    border.travel(target.x,target.z).then(ok => {
+      if (ok) {
+        P.copy(target);
+        if (st.mode !== 'fly') P.y = surfaceAt(P.x,P.z,P.y);
+        if (st.mode === 'drive') C.pos.copy(P);
+      } else {
+        if (autoFly.on) stopAF();
+        if (C.ai) { C.ai = null; C.onTakeover?.(); }
+      }
+    });
+    return;
+  }
+  avatar.update(dt, st, fleet, velVec);
   if (live && st.mode === 'drive') $(HP[15]).textContent = Ma(Mr(C.speed * 3.6));
   if (flightFx.update(dt, st.mode === 'fly', P, st.flyVel, skimY, FLY_MAX, env.tod === 'night')) toast('💥 소닉붐! 베이퍼 콘 (마하 0.82)');
   updateCamera(dt); flightFx.shakeCam(camera); streamer.update(P, velVec, false, camera); zones.update(P); landmarks.update(P, camera, clock.elapsedTime);

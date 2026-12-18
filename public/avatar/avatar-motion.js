@@ -836,6 +836,16 @@ export function createMotion(THREE, opt = {}) {
   // 뒷짐(두 손을 허리 뒤에서 포갬)과 통화(왼손을 귀에): 손목 목표점으로 팔을 푼다. 팔꿈치는 뒤, 바깥쪽.
   // 추운 날 서서 입김으로 손 녹이기: 모은 두 손을 입 앞 4~6 cm로 올리고, 오가며 살짝 비빈다
   // 말하며 손짓: 한 손을 허리 앞 25 cm, 옆으로 15 cm에 들고 말 마디(b)마다 손목을 들었다 내린다. 가방이 있으면 왼손
+  function shieldHead(ins, w, S) {
+    const [aL, aR, fL, fR, , , , , , hd, , , wL, wR] = ins.pb, i = 0;
+    if (!aL || !fL || !wL || !hd || w < .01) return;
+    const size = ins.w.scale.y, arm = (ins.wsArm ||= [armPose(), armPose()])[i];
+    aL.getWorldPosition(arm.start); wL.getWorldQuaternion(arm.hand);
+    hd.getWorldPosition(_tg).addScaledVector(_Up, .27 * size).addScaledVector(_Fw, .07 * size).addScaledVector(_Rt, S[i] * .05 * size);
+    arm.raise = .6;
+    reach(aL, fL, wL, arm, _tg, w, S[i] * .8);
+    arm.raise = 0;
+  }
   function talkHand(ins, w, S, b) {
     const [aL, aR, fL, fR, uL, uR, , , , , , , wL, wR] = ins.pb, i = ins.item ? 0 : 1;
     if (!aL || !aR || !fL || !fR || !wL || !wR || !uL || !uR) return;
@@ -1053,6 +1063,7 @@ export function createMotion(THREE, opt = {}) {
     const canopy = citizen?.passGrip || citizen?.sharedCanopy || citizen?.soloCanopy || (!lift?.blocked && lift);
     if (wsReach && !canopy) styleReach(ins, wsK, wsW, S);
     if (ins.tkW > .01 && citizen && !canopy) talkHand(ins, ins.tkW, S, ins.tkB || 0);
+    if (ins.shW > .01 && citizen && !canopy) shieldHead(ins, ins.shW * mo.moveW, S);
     if (mo.fid?.k === 'warm' && !canopy) { const u = mo.fid.t / FIDS.warm[0]; warmHands(ins, sm(u * 4) * sm((1 - u) * 4) * mo.idleW, S); }
     else if (ins.callPhone) ins.callPhone.visible = false;
     if (canopy && !seated && !ins.item) holdUmbrella(ins,canopy,sx);
@@ -1463,6 +1474,8 @@ function walkStyle(THREE, ins, a, motion, walking, dt) {
   const S = ins.wsS ||= [, S0[1], S0[2], S0[3], , , S0[6]], ks = Mn(1, dt * 2.5);
   for (const i of [1, 2, 3, 6]) S[i] += (S0[i] - S[i]) * ks;
   const umbrella = a.soloCanopy || a.sharedCanopy || a.passGrip || a.liftGrip || ins.rainArm?.down;
+  // 우산 없이 비를 맞으며 걸으면 한 손을 이마 위로 올려 가린다 (가방이 있으면 빈손, 통화 중이면 하지 않음)
+  ins.shW = (ins.shW || 0) + ((a.wet && walking && !umbrella && a.ws !== STY.call && a.ws !== STY.screen && !a.cane ? 1 : 0) - (ins.shW || 0)) * Mn(1, dt * 3);
   // 화면 보며 걷기: 1~4.3초 구간을 되풀이해 두 번 넘기고 다시 처음으로
   const phone = walking && ins.wsShow === STY.screen && !umbrella && !a.snack && !mo.fid;
   mo.walkPhone = Mx(0, Mn(1, (mo.walkPhone || 0) + (phone ? dt * 2.5 : -dt * 3)));

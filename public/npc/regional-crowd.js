@@ -199,7 +199,9 @@ export const PED_WALKS_EXTRA = [['Chungjang-ro', 35.1500, 126.9140, 550, [0]],
   // walking down it): the OSM pedestrian ways of car-free.json (Jungang-ro 164beon-gil, the Euneungjeongi street, and the lanes east
   // of it toward Daejeon station) and car-free-more.json wMore. The circle holds the street (36.3271 to 36.3294, 127.4277 to 127.4290)
   // and the east lanes (to 127.4325). ESTIMATED
-  ['Eunhaeng-dong', 36.3290, 127.4300, 450, [0]]];
+  ['Eunhaeng-dong', 36.3290, 127.4300, 450, [0]],
+  // Chuncheon Myeongdong-gil and its pedestrian side streets. Estimated shopping radius.
+  ['Chuncheon Myeongdong-gil', 37.8785, 127.72625, 280, [0]]];
 const pedAll = () => [...PED_WALKS.map(q => [...q, [0]]), ...PED_WALKS_MORE, ...PED_WALKS_EXTRA];
 // and PED_CAP more people in view inside the circle while the shops are open (PED_OPEN to PED_CLOSE h; at() ped). ESTIMATED
 export const PED_CAP = 16, PED_OPEN = 10, PED_CLOSE = 22;
@@ -1023,6 +1025,18 @@ export const metroUpRate = (h, wkEnd) => (!wkEnd && h >= 17.5 && h < METRO_EVE ?
 // 다름(일반적인 운행 시간을 어림한 추정). 그 밖에는 출입구가 닫혀(셔터) 아무도 드나들지 않음
 export const METRO_HOURS = { down: [5.25, 24], up: [5.6, 24.75] };
 export const metroOpen = (h, way, late = 0) => { if (!Number.isFinite(h)) return 1; const [a, b] = METRO_HOURS[way], x = h < 3 ? h + 24 : h; return x >= a && x < Math.max(b, late) ? 1 : 0; };
+// Seoul exits come up in waves: a train empties at the platform and its passengers reach the street some 35 s later (stairs and
+// gates), most within the first minute. Headways follow app-ext/subway.js metroSchedule (3 min at the weekday peaks, 5.5 off
+// peak, 7 weekends, 8 to 9 late). Two trains (one each way) per station, phases hashed from a 400 m cell so the exits of one
+// station mostly share them; a quarter of the people coming up is steady (transfers, slow walkers). Shape and delay estimated.
+export const PULSE = { delay: 35, span: 60, steady: .25 };
+export const seoulHeadway = (h, wkEnd) => { const x = ((h % 24) + 24) % 24; if (!wkEnd && ((x >= 7.5 && x < 9) || (x >= 18 && x < 20))) return 3; if (x < 7 || x >= 22.5) return wkEnd ? 9 : 8; return wkEnd ? 7 : 5.5; };
+export function metroPulse(m, now, h, wkEnd) {
+  const H = seoulHeadway(h, wkEnd) * 60, hk = (Math.imul(Math.floor(m.mx / 400), 0x9e3779b1) ^ Math.imul(Math.floor(m.mz / 400), 0x85ebca6b)) >>> 0, pk = 2 * H / PULSE.span;
+  let f = 0;
+  for (let s = 0; s < 2; s++) { const ph = ((hk >>> (s * 11)) & 2047) / 2048 * H, age = ((now + ph) % H + H) % H - PULSE.delay; if (age >= 0 && age < PULSE.span) f += pk * (1 - age / PULSE.span); }
+  return PULSE.steady + (1 - PULSE.steady) * f / 2;
+}
 // opt.rate(m, ctx) -> [up, down] people a minute for one entrance (station doors after a train, createStationFlow below); default metroRate
 export function createMetroFlow(opt = {}) {
   const acc = new Map(), pool = [], walkers = [], downs = [];
@@ -1042,7 +1056,7 @@ export function createMetroFlow(opt = {}) {
       const hk = (Math.imul(Math.round(m.x * 10), 0x9e3779b1) ^ Math.imul(Math.round(m.z * 10), 0x85ebca6b)) >>> 0;
       // start phases hashed from the place (reproducible), each way in [0, 1)
       const t = (acc.get(k) || [(hk & 1023) / 1024, ((hk >>> 10) & 1023) / 1024])
-        .map((v, i) => v + (opt.rate ? opt.rate(m, ctx)[i] / 60 : (i ? r0 : rU) * metroEvent(m) * (opt.k || 1)) * dt);
+        .map((v, i) => v + (opt.rate ? opt.rate(m, ctx)[i] / 60 : (i ? r0 : rU * (opt.pulse ? metroPulse(m, now, ctx.h, ctx.wkEnd) : 1)) * metroEvent(m) * (opt.k || 1)) * dt);
       // up: from 1.2 m inside the canopy (top of the stairs) out of the mouth, then 12 to 18 m along the pavement
       if (t[0] >= 1) {
         t[0] -= 1;
