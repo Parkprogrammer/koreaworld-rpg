@@ -784,7 +784,7 @@ export function createAmbientCrowd(o) {
   const N = low ? 0 : (o.max || 360);
   const sim = createAmbientSim(N, ambRand(o.seed ?? 0x5eed));
   const meshes = [], looks = new Array(N).fill(null), pers = new Array(N).fill(null), sty = new Uint8Array(N), styN = new Uint8Array(N), styP = new Uint8Array(N), styB = new Float32Array(N), styT = new Float32Array(N);
-  let styClock = 0;
+  let styClock = 0, umbOn = false, umbT = -1e9, umbS = 0;
   // archetype index ranges in the merged index
   const kd = G.attributes.aKd.array, idx = G.index?.array;
   const ranges = [];
@@ -864,7 +864,10 @@ export function createAmbientCrowd(o) {
     const gm = globalThis.__game, wx = gm?.weather, sctx = { tempC: wx?.liveData?.tempC, hour: +gm?.hour || 12, rain: wx?.mode === 'rain', t: styClock };
     for (const M of meshes) if (M) M.k = 0;
     const { x, y, z, yaw, ph, gait, fade, arch, ch, hd, seed, mate } = sim, rIn = AMB.rIn, band = AMB.band;
-    const share = U ? E.umb || 0 : 0; if (U) U.n = 0;
+    // rain starting or stopping: people open (or fold) their umbrellas over the next minute or so, not all on the same frame
+    const wet = U ? E.umb || 0 : 0; if (U) U.n = 0;
+    if ((wet > 0) !== umbOn) { umbOn = wet > 0; umbT = styClock < 3 ? -1e9 : styClock; if (wet > 0) umbS = wet; }
+    const share = umbOn ? wet : umbS, umbAge = styClock - umbT;
     visible = 0;
     for (let i = 0; i < N; i++) {
       if (!ch[i] || fade[i] <= 0) continue;
@@ -883,7 +886,7 @@ export function createAmbientCrowd(o) {
       M.an.array[k * 3] = (ph[i] - floor(ph[i])) + (abs(h) > .01 ? 1 + round((max(-1.2, min(1.2, h)) + 1.2) * 100) : 0);
       // umbrella: share of people by the rain rate (umbShare), a couple shares the leader's
       const sd = seed[i], m2 = mate[i], fol = m2 >= 0 && m2 < i && mate[m2] === i, pair = m2 >= 0 && mate[m2] === i;
-      const holder = share > 0 && (sd >>> 5) % 100 < share * 100 && !(fol && sim.shareUmb(m2));
+      const late = umbAge < 2 + ((sd >>> 17) % 64) * .9, holder = share > 0 && (umbOn ? !late : late) && (sd >>> 5) % 100 < share * 100 && !(fol && sim.shareUmb(m2));
       const fresh = styT[i] === 0;
       if (styT[i] <= styClock && pers[i]) { styT[i] = styClock + 1 + (i & 7) * .06; sctx.umbrella = holder; styN[i] = pickStyle(pers[i], sctx); }
       // 팔다리가 몸 옆을 지날 때만 바꿔 튀지 않게 (walk-style.js switchOk)

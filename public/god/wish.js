@@ -477,6 +477,9 @@ export async function start({ n, sit, v, npc, fill, onDone, hr }) {
       // 다음 도울 사람: 마음 보기를 켜고 큰 지도를 연다 (파란 점을 누르면 그 사람이 목적지)
       const nx = D.createElement('button'); nx.type = 'button'; nx.className = 'hop nx'; nx.textContent = '💗 ' + L('다음 도울 사람 찾기'); wm.append(nx);
       nx.addEventListener('click', e => { e.stopPropagation(); const g = window.__game; import(U('god/heart.js')).then(H => { if (!H.state().on) window.__heart?.(); setTimeout(() => g?.map && !g.map.bigOpen && g.map.toggleBig(g.st), 2500); }); nx.remove(); });
+      // 나누고 싶은 순간: 지금 화면에 한 줄을 얹은 공유 카드 (public/share/share.js, 올리는 건 플레이어가 직접)
+      const sh = D.createElement('button'); sh.type = 'button'; sh.className = 'hop nx'; sh.textContent = '📸 ' + L('이 순간 공유'); wm.append(sh);
+      sh.addEventListener('click', e => { e.stopPropagation(); const k = Object.keys(god().s.gl || {}).length; window.__game?.ensureUi?.().then(u => u.share?.(`${L('{0} 씨의 소원을 들어줬어요').replace('{0}', L(n.displayName))} 💗${k ? ` ${L('빛이 닿은 구 {0}/25').replace('{0}', k)}` : ''}`)); });
     })).catch(() => {});
     setTimeout(() => { if (cur !== me) return; wm.innerHTML = ''; el.classList.remove('ok'); box.result = ''; upChip(); }, 12000); // 큰 소원이 끝나도 작은 소원은 남는다
   };
