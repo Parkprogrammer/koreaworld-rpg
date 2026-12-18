@@ -154,7 +154,7 @@ function terrainReader(fetchTile) {
   };
 }
 
-export async function loadNorth({ toXZ, scene }) {
+export async function loadNorth({ toXZ, scene, loadScenery }) {
   // These files ship in the site build, including when the older KR chunks have an R2 origin.
   const get = async name => {
     const response = await fetch('north/' + name + '.bin');
@@ -254,7 +254,7 @@ export async function loadNorth({ toXZ, scene }) {
   }
   function prime(x, z, collider) {
     if (!scene || Math.abs(x-regions[0].x) > 14000 || Math.abs(z-regions[0].z) > 14000) return;
-    return task ||= Promise.all([import('./pyongyang.js'), file('skyline'), file('models')])
+    return task ||= Promise.all([loadScenery(), file('skyline'), file('models')])
       .then(([m, buf, models]) => city = m.createPyongyang({ scene, sites, collider, models, blocks: JSON.parse(td.decode(buf)) }))
       .catch(e => { task = null; console.warn(e); });
   }
