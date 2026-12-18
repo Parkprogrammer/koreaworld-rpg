@@ -24,7 +24,15 @@ for (let seed = 0; seed < 300; seed++) {
 assert.ok(gr / 300 > 30 && gr / 300 < 40, 'grates per 500 m ' + (gr / 300).toFixed(1));
 assert.ok((mh + vt) / 300 > 9 && (mh + vt) / 300 < 12.5, 'covers per 500 m ' + ((mh + vt) / 300).toFixed(1));
 assert.ok(vt / (mh + vt) > .18 && vt / (mh + vt) < .32, 'vault share');
-assert.equal(KIND.length, 5);
+assert.equal(KIND.length, 6);
+// repair patches: c4/c5 ways only, about one per 35 m x 55 %, inside the carriageway
+{
+  let n = 0, bad = 0;
+  for (let k = 0; k < 200; k++) for (const q of coverSpots({ c: 5, w: 5, pts: [[0, 0], [350, 0]] }, k * 7919 + 3)) if (q[3] === 5) { n++; if (Math.abs(q[1]) + q[5] / 2 > 2.5 + 1e-6) bad++; }
+  assert.ok(n / 200 > 3.5 && n / 200 < 7, 'patches per 350 m alley ' + n / 200);
+  assert.equal(bad, 0, 'patch inside the road');
+  assert.equal(coverSpots({ c: 2, w: 12, pts: [[0, 0], [300, 0]] }, 5).filter(q => q[3] === 5).length, 0, 'no patches on arterials');
+}
 // tactile paving: a straight crossing (axis +x, half length 5, zebra 3.6 wide) with pavement beyond |x| > 5.2
 {
   const { tactileEnd } = await import('../public/props-ext/road-covers.js');
