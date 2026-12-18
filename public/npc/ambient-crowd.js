@@ -43,6 +43,18 @@ export const AMB = {
   churn: 1 / 240,  // doorway exits per second of walking (estimated)
 };
 
+// Seoul rail terminals: people walking between the station doors and the street (bus transfer, offices, hotels) on top of
+// the building based density, which counts no travellers. [lat, lon, station users a day, share leaving by the street].
+// Users a day are rounded estimates from Korail station figures as reported (Seoul about 100k, Yongsan, Yeongdeungpo,
+// Cheongnyangni, Suseo less); the street share is a guess (many change to the subway underground). All estimated.
+export const RAIL_HUBS = [[37.5547, 126.9707, 1e5, .45], [37.5298, 126.9648, 6e4, .35], [37.5156, 126.9073, 4e4, .35], [37.5804, 127.0469, 3.5e4, .35], [37.4876, 127.1016, 4e4, .35]];
+const RAIL_H = [0, 0, 0, 0, 0, .01, .035, .065, .08, .07, .06, .06, .06, .06, .06, .06, .065, .07, .075, .065, .055, .045, .035, .02], RAIL_S = RAIL_H.reduce((a, b) => a + b, 0);
+// people from one hub on the street within about 220 m at hour h: users x hour share x street share x 150 s each
+export function railHubPeople(perDay, share, h, wkEnd) {
+  const i = floor(((h % 24) + 24) % 24), f = h - floor(h), r = (RAIL_H[i] * (1 - f) + RAIL_H[(i + 1) % 24] * f) / RAIL_S;
+  return perDay * (wkEnd ? 1.1 : 1) * r * share * 150 / 3600;
+}
+
 // Night: what share of a chunk's evening (20:30) outdoor people is still on the street at hour h (estimated, simplified).
 // The offline day curves (citizen-density curves.json) send nearly everyone home by 22:00, but nightlife districts stay busy past
 // midnight (bars, clubs, last trains, taxis) and Friday and Saturday nights run later. Rows: hour 21..29 (29 = 5 a.m.).
@@ -215,7 +227,7 @@ export function createAmbientSim(N, rand = Math.random) {
   const seed = new Uint32Array(N), arch = new Uint8Array(N), order = new Int32Array(N), okey = new Float64Array(N), inO = new Uint8Array(N), far = new Uint8Array(N), vxS = new Float32Array(N), vzS = new Float32Array(N);
   // the comparator returns small integers only (a double result is boxed on every call)
   const byKey = (p, q) => okey[p] < okey[q] ? -1 : okey[p] > okey[q] ? 1 : p - q, ordOk = i => ch[i] && (st[i] === WALK || st[i] === STOP || st[i] === WAIT);
-  let live = 0, cid = 0, cands = [], candW = [], candT = 0, target = 0, sinceCand = 1e9, nOrd = 0, frameN = 0;
+  let live = 0, cid = 0, cands = [], candW = [], candD = [], capped = false, candT = 0, target = 0, sinceCand = 1e9, nOrd = 0, frameN = 0;
   const stats = { hails: 0, taxis: 0, boarded: 0, plaza: 0, n: 0, walk: 0, wait: 0, cross: 0, stop: 0, target: 0, spawned: 0, left: 0, crossings: 0, redStarts: 0, turned: 0, dodged: 0, jumps: 0 };
   const ob = [];
   const id = c => c._ai || (c._ai = ++cid);
@@ -244,7 +256,7 @@ export function createAmbientSim(N, rand = Math.random) {
   const latBase = c => c.c <= 3 ? .8 : c.c === 4 ? .6 : .55;
   let EE = null;
   // open paving beside the line (setbacks, station squares) counts only along main roads in station and commercial zones
-  const openSide = c => c.c <= 1 && (c.zn === 'subway' || c.zn === 'commercial');
+  const openSide = c => c.c >= 5 && !c.yd && !c.plaza && !c.trail ? 2 : c.c <= 1 && (c.zn === 'subway' || c.zn === 'commercial');
   function room(c) {
     if (c._wr !== undefined) return;
     const b = latBase(c), op = openSide(c); let r = 1e9, l = 1e9, n = 0;
@@ -309,7 +321,7 @@ export function createAmbientSim(N, rand = Math.random) {
 
   // Chains within reach and their weight (people). Rebuilt every 2 s or when the nets change.
   function candidates(E) {
-    cands = []; candW = []; candT = 0;
+    cands = []; candW = []; candD = []; candT = 0;
     const R = AMB.rOut;
     for (const net of E.nets) for (const c of net.chs) {
       if (!(c.l > 0) || !c.u || !chainOk(E, c)) continue;
@@ -318,10 +330,14 @@ export function createAmbientSim(N, rand = Math.random) {
       const dd = hypot(dx, dz); if (dd > r) continue;
       const rho = min(zoneCap(c) * (E.capF ? E.capF(c) : 1), E.density(c)); if (!(rho > 0)) continue; // capF: night share of the cap
       const inside = min(1, max(.15, (R - dd) / c.l + .5)), w = rho * c.l * inside;
-      cands.push(c); candW.push(w); candT += w;
+      cands.push(c); candW.push(w); candT += w; candD.push(dd);
     }
-    target = min(N, round(candT));
+    const NC = min(N, E.capN || N); // the render side lowers the cap when the far crowd runs over its time (capN)
+    target = min(NC, round(candT));
     stats.target = target; stats.want = round(candT); // before the cap
+    // over the cap: fill the near streets first (beyond 120 m people are a few pixels tall), the outer ring thinned to 30% at 200 m
+    capped = candT > NC * 1.05;
+    if (capped) { candT = 0; for (let k = 0; k < cands.length; k++) { const dd = candD[k]; candW[k] *= dd < 120 ? 1 : max(.3, 1 - (dd - 120) / 115); candT += candW[k]; } }
   }
   function pickChain() {
     let r = rand() * candT;
@@ -504,7 +520,7 @@ export function createAmbientSim(N, rand = Math.random) {
     for (let k = 0; k < nOrd; k++) {
       const i = order[k];
       if (st[i] !== WALK) { v[i] = 0; continue; }
-      if (far[i] && (i ^ frameN) & 1) continue; // stepped next frame (frame lod)
+      if (far[i] && (i + frameN) & (far[i] - 1)) continue; // stepped on a later frame (frame lod)
       const c = ch[i], di = d[i];
       let gap = 99, lead = -1, cnt = 0, oncoming = 0;
       for (let q = k + 1, dir = 1; ; q += dir) {
@@ -549,7 +565,7 @@ export function createAmbientSim(N, rand = Math.random) {
         }
       } else if (!oncoming) latT[i] += (di * rr[i] * latMax(c, di * rr[i]) - latT[i]) * min(1, dt * .5);
       if (oncoming && !blocked) latT[i] = lat[i] + di * .45 * uk;
-      const dI = far[i] ? dt * 2 : dt;
+      const dI = far[i] ? dt * far[i] : dt;
       if (sdT[i] > 0) sdT[i] -= dI;
       v[i] += max(-3 * dI, min(dI, vc - v[i]));
       if (v[i] < 0) v[i] = 0;
@@ -610,8 +626,11 @@ export function createAmbientSim(N, rand = Math.random) {
       if (ch[i] || st[i] !== FREE) continue;
       const c = pickChain(), t = spawnPoint(c, E, fresh); if (t < 0) { budget--; continue; }
       spawn(i, c, t, pickDir(c, E), E, !first, E.look); budget--;
-      if (rand() < (E.pairs ?? AMB.pairs) && live < target) for (let j = i + 1; j < N; j++) if (!ch[j] && st[j] === FREE) {
-        spawn(j, c, t, d[i], E, !first, E.look);
+      // young children are not out alone away from the school gates: a parent or grandparent walks with them, at the child's pace
+      const esc = !!E.escort?.(i); if (E.escort && !esc && E.kidAt?.(i)) stats.kidsFree = (stats.kidsFree || 0) + 1;
+      if ((esc || rand() < (E.pairs ?? AMB.pairs)) && live < target) for (let j = i + 1; j < N; j++) if (!ch[j] && st[j] === FREE) {
+        spawn(j, c, t, d[i], E, !first, esc ? E.lookAdult : E.look);
+        if (esc) { v0[i] = min(v0[i], 1.15); stats.escorted = (stats.escorted || 0) + 1; }
         mate[j] = i; mate[i] = j; v0[j] = v0[i]; rr[i] = .65; rr[j] = .05;
         lat[i] = latT[i] = d[i] * .65 * latMax(c, d[i]); lat[j] = latT[j] = d[i] * .05;
         // a third (coworkers going to lunch, friends out at night: E.trio of the pairs, estimated) walks on the leader's other side
@@ -632,15 +651,19 @@ export function createAmbientSim(N, rand = Math.random) {
       const dd = hypot(x[i] - E.px, z[i] - E.pz);
       // walkers past 50 m (walking): the full step every other frame at twice the time; in between they glide on at their last
       // velocity and stride phase (vxS, vzS), so the motion stays smooth at about half the cost
-      const lod = dd > 50 && st[i] === WALK && !hl[i] && fade[i] >= 1 && mate[i] < 0 && g3[i] < 0; far[i] = lod ? 1 : 0;
-      if (lod && (i ^ frameN) & 1) {
+      // past 110 m (a few pixels tall) every fourth frame
+      const lod = dd > 50 && st[i] === WALK && !hl[i] && fade[i] >= 1 && mate[i] < 0 && g3[i] < 0, lk = lod ? dd > 110 ? 4 : 2 : 1; far[i] = lod ? lk : 0;
+      if (lod && (i + frameN) & (lk - 1)) {
         stats.walk++; const ex = vxS[i] * dt, ez = vzS[i] * dt; x[i] += ex; z[i] += ez;
         const e = hypot(ex, ez); if (e > 1e-5) ph[i] = E.phase ? E.phase(ph[i], e, arch[i], i) : (ph[i] + e * .7) % 1;
         continue;
       }
-      const dl = lod ? dt * 2 : dt;
+      const dl = dt * lk;
       if (dd > AMB.rOut + 25 || !chainOk(E, ch[i]) && st[i] !== CROSS) { free(i); continue; }
       if (over > 0 && fdir[i] > 0 && st[i] === WALK && !seen(i, E)) { leave(i); over--; }
+      // over the cap the outer ring keeps its thinner share: walkers who drift past 150 m turn off unseen (a doorway, a side
+      // street) about once a minute, and their places respawn by the weights above, mostly near the player
+      else if (capped && dd > 150 && fdir[i] > 0 && st[i] === WALK && mate[i] < 0 && g3[i] < 0 && ((seed[i] + frameN) % 1800) < lk && !seen(i, E)) leave(i);
       fade[i] += fdir[i] * dl / (fdir[i] > 0 ? 1.4 : .9);
       if (fade[i] <= 0 && fdir[i] < 0) { free(i); continue; }
       if (fade[i] > 1) fade[i] = 1;
@@ -761,7 +784,7 @@ export function createAmbientCrowd(o) {
   const N = low ? 0 : (o.max || 360);
   const sim = createAmbientSim(N, ambRand(o.seed ?? 0x5eed));
   const meshes = [], looks = new Array(N).fill(null), pers = new Array(N).fill(null), sty = new Uint8Array(N), styN = new Uint8Array(N), styP = new Uint8Array(N), styB = new Float32Array(N), styT = new Float32Array(N);
-  let styClock = 0;
+  let styClock = 0, umbOn = false, umbT = -1e9, umbS = 0;
   // archetype index ranges in the merged index
   const kd = G.attributes.aKd.array, idx = G.index?.array;
   const ranges = [];
@@ -817,18 +840,23 @@ export function createAmbientCrowd(o) {
   const byte = v => min(255, max(0, round(v)));
   const up = (a, n) => { a.clearUpdateRanges(); a.addUpdateRange(0, n * a.itemSize); a.needsUpdate = true; };
   const fr = new THREE.Frustum(), pm = new THREE.Matrix4(), sp = new THREE.Sphere(new THREE.Vector3(), 1.4), col = new THREE.Color();
-  let ms = 0, visible = 0, spentT = 0; // spentT: all ms spent in frame() (tests take the far crowd out of the citizen budget)
-  const E0 = { look: (i, sd, old) => {
-    const k = o.pick ? o.pick(sd, old, usable, sim.x[i], sim.z[i]) : usable[sd % usable.length];
+  let ms = 0, visible = 0, spentT = 0, capN = N; // spentT: all ms spent in frame() (tests take the far crowd out of the citizen budget)
+  let kidSolo = false; // the last look picked was a child out alone (not by a school gate at school-out)
+  const lookAs = (i, sd, old, adult) => {
+    const k = o.pick ? o.pick(sd, old, usable, sim.x[i], sim.z[i], adult) : usable[sd % usable.length];
     const M = meshes[k]; looks[i] = look(M.id, sd, M.h); pers[i] = crowdPerson(M.id, sd); styT[i] = 0;
+    kidSolo = !adult && /child/.test(M.id) && !o.pick?.school;
     return k;
-  }, phase: (p, dist, k, i) => phase(p, i == null ? dist : dist / strideOf(sty[i]), meshes[k]?.id), pace: i => paceOf(sty[i]) }; // 보폭이 짧은 걸음걸이는 발걸음이 잦다
+  };
+  const E0 = { look: (i, sd, old) => lookAs(i, sd, old, false), lookAdult: (i, sd, old) => lookAs(i, sd, old, true), escort: () => kidSolo, kidAt: i => /child/.test(meshes[sim.arch[i]]?.id || ''), phase: (p, dist, k, i) => phase(p, i == null ? dist : dist / strideOf(sty[i]), meshes[k]?.id), pace: i => paceOf(sty[i]) * (umbOn && styClock - umbT < 90 && caught(i) ? 1.22 : 1) };
+  // caught by the rain: in the first minute and a half, people with no umbrella yet (still getting it out, or none at all) walk faster
+  const caught = i => { const sd = sim.seed[i], a = styClock - umbT; return a < 2 + ((sd >>> 17) % 64) * .9 || (sd >>> 5) % 100 >= umbS * 100; }; // 보폭이 짧은 걸음걸이는 발걸음이 잦다
   let camX = 0, camZ = 0;
   const seenAt = (x, z, y) => { const dd = hypot(x - camX, z - camZ); if (dd > AMB.seen) return false; sp.center.set(x, (y || 0) + .9, z); return fr.intersectsSphere(sp); };
   function frame(dt, E, camera) {
     if (!N || !camera) return; // 카메라 없이 도는 시험(perf-guard-regional)과 시작 전 프레임
     const t0 = performance.now();
-    E.look = E0.look; E.phase = E0.phase; E.pace = E0.pace; E.seen = seenAt;
+    E.look = E0.look; E.lookAdult = E0.lookAdult; E.escort = E0.escort; E.kidAt = E0.kidAt; E.phase = E0.phase; E.pace = E0.pace; E.seen = seenAt;
     camera.updateMatrixWorld(); pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); fr.setFromProjectionMatrix(pm);
     camX = camera.position.x; camZ = camera.position.z;
     sim.frame(dt, E);
@@ -838,7 +866,10 @@ export function createAmbientCrowd(o) {
     const gm = globalThis.__game, wx = gm?.weather, sctx = { tempC: wx?.liveData?.tempC, hour: +gm?.hour || 12, rain: wx?.mode === 'rain', t: styClock };
     for (const M of meshes) if (M) M.k = 0;
     const { x, y, z, yaw, ph, gait, fade, arch, ch, hd, seed, mate } = sim, rIn = AMB.rIn, band = AMB.band;
-    const share = U ? E.umb || 0 : 0; if (U) U.n = 0;
+    // rain starting or stopping: people open (or fold) their umbrellas over the next minute or so, not all on the same frame
+    const wet = U ? E.umb || 0 : 0; if (U) U.n = 0;
+    if ((wet > 0) !== umbOn) { umbOn = wet > 0; umbT = styClock < 3 ? -1e9 : styClock; if (wet > 0) umbS = wet; }
+    const share = umbOn ? wet : umbS, umbAge = styClock - umbT;
     visible = 0;
     for (let i = 0; i < N; i++) {
       if (!ch[i] || fade[i] <= 0) continue;
@@ -857,7 +888,7 @@ export function createAmbientCrowd(o) {
       M.an.array[k * 3] = (ph[i] - floor(ph[i])) + (abs(h) > .01 ? 1 + round((max(-1.2, min(1.2, h)) + 1.2) * 100) : 0);
       // umbrella: share of people by the rain rate (umbShare), a couple shares the leader's
       const sd = seed[i], m2 = mate[i], fol = m2 >= 0 && m2 < i && mate[m2] === i, pair = m2 >= 0 && mate[m2] === i;
-      const holder = share > 0 && (sd >>> 5) % 100 < share * 100 && !(fol && sim.shareUmb(m2));
+      const late = umbAge < 2 + ((sd >>> 17) % 64) * .9, holder = share > 0 && (umbOn ? !late : late) && (sd >>> 5) % 100 < share * 100 && !(fol && sim.shareUmb(m2));
       const fresh = styT[i] === 0;
       if (styT[i] <= styClock && pers[i]) { styT[i] = styClock + 1 + (i & 7) * .06; sctx.umbrella = holder; styN[i] = pickStyle(pers[i], sctx); }
       // 팔다리가 몸 옆을 지날 때만 바꿔 튀지 않게 (walk-style.js switchOk)
@@ -910,6 +941,8 @@ export function createAmbientCrowd(o) {
     }
     if (U) { const m = U.m; m.count = U.n; m.visible = U.n > 0; if (U.n) { up(m.instanceMatrix, U.n); if (m.instanceColor) up(m.instanceColor, U.n); } }
     const tq = performance.now() - t0; ms = ms * .95 + tq * .05; spentT += tq;
+    // hold the far crowd near .5 ms a frame: a slow machine draws fewer of them (never under 300), a fast one up to the cap
+    capN = ms > .6 ? max(300, capN - 1) : ms < .45 ? min(N, capN + 1) : capN; E.capN = capN;
   }
   function hide() { for (const M of meshes) if (M) M.m.visible = false; if (U) U.m.visible = false; }
   function dispose() { for (const M of meshes) if (M) { scene.remove(M.m); M.m.geometry.dispose(); M.m.dispose?.(); } if (U) { scene.remove(U.m); U.m.geometry.dispose(); U.m.material.dispose(); U.m.dispose?.(); } amat.dispose(); sim.clear(); }

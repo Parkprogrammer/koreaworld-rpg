@@ -5,7 +5,7 @@
 //   road within 25 m of that exit, 8 to 20 m along the kerb from the exit, 0.7 m in from the kerb, only where the pavement leaves at
 //   least 2 m clear behind the booth, away from crossing landings and junction corners, trees, lamps, bus stops and baked street furniture. Which stations have one, the
 //   kind (55 % shoe booths) and the spot are estimates: the city's booth list is not in the project data.
-//   Drawing: one instanced mesh per kind (+2 draw calls within 350 m), name band from a canvas. Booths are solid (collider extra list).
+//   Drawing: one instanced mesh for both kinds (+1 draw call within 350 m; instance colour r picks the kind), name band from a canvas. Booths are solid (collider extra list).
 //   Out of the main bundle (public/props-ext, loaded by sign-extras.js).
 const R = 350, MAX = 64;
 export const hash = (a, b) => { let h = (Math.imul(a | 0, 374761393) + Math.imul(b | 0, 668265263)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
@@ -67,22 +67,14 @@ function bandCanvas() {
   return c;
 }
 
-export function createStreetKiosks({ THREE }, scene) {
-  const G = () => globalThis.__game, o3 = new THREE.Object3D(), per = new Map();
-  let S = null, meshes = null, key = '', dead = 0, colls = [];
-  fetch(new URL('data/subway-stations.json', document.baseURI)).then(r => r.json()).then(j => { S = j.stations || []; key = ''; }, () => {});
-  const toXZ = (lat, lon) => { const o = G()?.manifest?.origin; return o ? [(lon - o.lon) * o.kx, -(lat - o.lat) * o.kz] : null; };
-  // the booth spot for one station, once its chunk and roads are in: [x, y, z, yaw, kind, collider] or false
-  function spot(st) {
-    if (per.has(st.id)) return per.get(st.id);
-    const p = pick(st.id, st.exits?.length);
-    if (!p) { per.set(st.id, false); return false; }
-    const g = G(), sr = g.streamer, coll = sr.collider, e = st.exits[p[0]], xz = toXZ(e[0], e[1]);
-    if (!xz || !sr.isChunkLoaded?.(Math.floor(xz[0] / 500), Math.floor(xz[1] / 500))) return null;
-    if (coll.warmAt && coll.warmAt(xz[0], xz[1], 2) === false) return null;
+// a spot on the pavement of the nearest class 0 to 2 road within 25 m of xz for a box of size [along the kerb, depth, height]:
+//   [x, y, z, yaw (local +z faces the road), opt.kind, collider] or false (none), null (roads not in yet: try again later).
+//   opt.along: offsets along the kerb from the point nearest xz to try in order. Shared with winter-stalls.js.
+export function kerbSpot(g, xz, size, opt = {}) {
+  const sr = g.streamer, coll = sr.collider;
     const segs = sr.roadSegsAround(xz[0], xz[1], 25, 2);
-    if (!segs.length) { per.set(st.id, false); return false; }
-    const [l, d, hh] = SIZE[p[1]], H = g.heightAt;
+    if (!segs.length) return false;
+    const [l, d, hh] = size, H = g.heightAt;
     // pavement: not carriageway, not inside a building or baked furniture (wide pavements and plazas are often plain paved ground)
     const free = (x, z) => coll.kindAt(x, z) !== 1 && !coll.hits?.({ x, z }, .15) && g.coverAt?.(x, z) !== 3;
     const yAt = (x, z) => { const y = coll.sidewalkAt(x, z); return y > -1e8 ? y : H(x, z); };
@@ -94,7 +86,7 @@ export function createStreetKiosks({ THREE }, scene) {
     if (s) {
       const dx = s.bx - s.ax, dz = s.bz - s.az, L = Math.hypot(dx, dz), ux = dx / L, uz = dz / L, t = (xz[0] - s.ax) * ux + (xz[1] - s.az) * uz;
       const side = (xz[0] - s.ax) * -uz + (xz[1] - s.az) * ux > 0 ? 1 : -1, nx = -uz * side, nz = ux * side;
-      for (const a of [10, -10, 14, -14, 18, -18, 8, -8, 20, -20]) {
+      for (const a of opt.along || [10, -10, 14, -14, 18, -18, 8, -8, 20, -20]) {
         const cx = s.ax + ux * (t + a), cz = s.az + uz * (t + a), at = q => [cx + nx * q, cz + nz * q];
         let k = -1;
         for (let q = Math.max(1, s.w / 2 - 2); q < s.w / 2 + 4; q += .25) if (coll.kindAt(...at(q)) !== 1 && coll.kindAt(...at(q - .25)) === 1) { k = q; break; }
@@ -117,10 +109,45 @@ export function createStreetKiosks({ THREE }, scene) {
         [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([u, v], i) => { pts[i * 2] = bx + ux * u * l / 2 + nx * v * d / 2; pts[i * 2 + 1] = bz + uz * u * l / 2 + nz * v * d / 2; });
         let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
         for (let i = 0; i < 8; i += 2) { x0 = Math.min(x0, pts[i]); x1 = Math.max(x1, pts[i]); z0 = Math.min(z0, pts[i + 1]); z1 = Math.max(z1, pts[i + 1]); }
-        best = [bx, y, bz, yaw, p[1], { pts, x0, z0, x1, z1, top: y + hh, kiosk: 1 }];
+        best = [bx, y, bz, yaw, opt.kind, { pts, x0, z0, x1, z1, top: y + hh, [opt.tag]: 1 }];
         break;
       }
     }
+    return best || false;
+}
+
+// both booth kinds in one geometry with an aPart attribute (0 news stand, 1 shoe booth)
+function both(THREE) {
+  const G = [booth(THREE, 0), booth(THREE, 1)], out = new THREE.BufferGeometry(), A = {}, I = [], part = [];
+  let o = 0;
+  for (const [k, g] of G.entries()) {
+    for (const [nm, a] of Object.entries(g.attributes)) (A[nm] ||= { s: a.itemSize, v: [] }).v.push(...a.array);
+    for (const i of g.index.array) I.push(i + o);
+    for (let i = 0; i < g.attributes.position.count; i++) part.push(k);
+    o += g.attributes.position.count;
+    g.dispose();
+  }
+  for (const [nm, a] of Object.entries(A)) out.setAttribute(nm, new THREE.Float32BufferAttribute(a.v, a.s));
+  out.setAttribute('aPart', new THREE.Float32BufferAttribute(part, 1));
+  out.setIndex(I);
+  return out;
+}
+
+export function createStreetKiosks({ THREE }, scene) {
+  const G = () => globalThis.__game, o3 = new THREE.Object3D(), per = new Map(), C1 = new THREE.Color();
+  let S = null, meshes = null, key = '', dead = 0, colls = [];
+  fetch(new URL('data/subway-stations.json', document.baseURI)).then(r => r.json()).then(j => { S = j.stations || []; key = ''; }, () => {});
+  const toXZ = (lat, lon) => { const o = G()?.manifest?.origin; return o ? [(lon - o.lon) * o.kx, -(lat - o.lat) * o.kz] : null; };
+  // the booth spot for one station, once its chunk and roads are in: [x, y, z, yaw, kind, collider] or false
+  function spot(st) {
+    if (per.has(st.id)) return per.get(st.id);
+    const p = pick(st.id, st.exits?.length);
+    if (!p) { per.set(st.id, false); return false; }
+    const g = G(), sr = g.streamer, coll = sr.collider, e = st.exits[p[0]], xz = toXZ(e[0], e[1]);
+    if (!xz || !sr.isChunkLoaded?.(Math.floor(xz[0] / 500), Math.floor(xz[1] / 500))) return null;
+    if (coll.warmAt && coll.warmAt(xz[0], xz[1], 2) === false) return null;
+    const best = kerbSpot(g, xz, SIZE[p[1]], { kind: p[1], tag: 'kiosk' });
+    if (best === null) return null;
     per.set(st.id, best || false);
     return best || false;
   }
@@ -135,8 +162,17 @@ export function createStreetKiosks({ THREE }, scene) {
     if (!meshes) {
       const tex = new THREE.CanvasTexture(bandCanvas()); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
       const mat = new THREE.MeshLambertMaterial({ vertexColors: true, map: tex });
-      mat.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', '#ifdef USE_MAP\nif (vMapUv.x >= 0.) diffuseColor *= texture2D(map, vMapUv);\n#endif'); };
-      meshes = [0, 1].map(k => { const m = new THREE.InstancedMesh(booth(THREE, k), mat, MAX); m.name = 'street-kiosks-' + k; m.frustumCulled = false; m.castShadow = true; return m; });
+      // both kinds in one mesh (one draw call): instance colour r is the kind, the other kind's vertices collapse to a point
+      mat.onBeforeCompile = s => {
+        s.vertexShader = 'attribute float aPart;\n' + s.vertexShader
+          .replace('#include <color_vertex>', '#include <color_vertex>\n#ifdef USE_INSTANCING_COLOR\nvColor.rgb = color.rgb;\n#endif')
+          .replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_INSTANCING_COLOR\nif (abs(aPart - instanceColor.r) > .5) transformed = vec3(0.);\n#endif');
+        s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', '#ifdef USE_MAP\nif (vMapUv.x >= 0.) diffuseColor *= texture2D(map, vMapUv);\n#endif');
+      };
+      mat.customProgramCacheKey = () => 'street-kiosks-v2';
+      const m = new THREE.InstancedMesh(both(THREE), mat, MAX * 2); m.name = 'street-kiosks'; m.frustumCulled = false; m.castShadow = true;
+      m.setColorAt(0, new THREE.Color(0, 0, 0));
+      meshes = [m];
     }
     const n = [0, 0];
     let cold = !(g.streetlights?.version > 0);
@@ -146,14 +182,15 @@ export function createStreetKiosks({ THREE }, scene) {
       const b = spot(st);
       if (b === null) { cold = true; continue; }
       if (!b || (b[0] - px) ** 2 + (b[2] - pz) ** 2 > R * R || avoid.some(([ax, az, r]) => (ax - b[0]) ** 2 + (az - b[2]) ** 2 < r * r)) continue;
-      const m = meshes[b[4]];
+      const m = meshes[0];
       if (n[b[4]] >= MAX) continue;
       o3.position.set(b[0], b[1] - .02, b[2]); o3.rotation.set(0, b[3], 0); o3.updateMatrix();
-      m.setMatrixAt(n[b[4]]++, o3.matrix);
+      const i = n[0] + n[1]; n[b[4]]++;
+      m.setMatrixAt(i, o3.matrix); m.setColorAt(i, C1.setRGB(b[4], 0, 0));
       colls.push(b[5]);
     }
     if (colls.length) ex.push(...colls);
-    meshes.forEach((m, k) => { m.count = n[k]; m.instanceMatrix.needsUpdate = true; if (n[k] && !m.parent) scene.add(m); else if (!n[k] && m.parent) m.removeFromParent(); });
+    { const m = meshes[0], c = n[0] + n[1]; m.count = c; m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; if (c && !m.parent) scene.add(m); else if (!c && m.parent) m.removeFromParent(); }
     return !cold;
   }
   const tick = setInterval(() => {
@@ -167,7 +204,7 @@ export function createStreetKiosks({ THREE }, scene) {
     if (!rebuild(P.x, P.z)) key = '';
   }, 1000);
   return {
-    get count() { return meshes ? meshes[0].count + meshes[1].count : 0; },
+    get count() { return meshes ? meshes[0].count : 0; },
     dispose() {
       dead = 1; clearInterval(tick);
       const ex = G()?.streamer?.collider?.extra;

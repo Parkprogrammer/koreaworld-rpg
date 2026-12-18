@@ -8,13 +8,24 @@ const world = name => inflateRawSync(read(url('north/'+name+'.bin')));
 const grid=world('surface');
 const nx=grid.readUInt16LE(12)*8, nz=grid.readUInt16LE(14)*8;
 const bytes=grid.subarray(16+7*nx*nz/64);
-const { cities,places,sites }=JSON.parse(world('atlas'));
-// The 250 m coastline misses narrow piers and the ends of the western
-// breakwaters. Add only cells touched by their actual walkable edges.
+const atlas=JSON.parse(world('atlas'));
+const { cities,places,sites }=atlas;
+// Announce the detail files at crossing so a nearby facade and the
+// district silhouette can download together on a cold arrival.
+atlas.detail={};
+for(const pack of new Set(sites.map(s=>s.pack||(s.city?'cities':'models')))){
+  const data=world(pack);
+  for(const e of JSON.parse(data.subarray(4,4+data.readUInt32LE())))
+    if(e.detail)atlas.detail[e.key]=e.detail.hash;
+}
+write(url('north/atlas.bin'),deflateRawSync(Buffer.from(JSON.stringify(atlas)),{level:9}));
+// The 250 m coastline misses piers, breakwaters and the Bipa crossing.
+// Add only cells touched by their actual walkable edges.
 // Water and the southern region table are independent of this travel mask.
 const x0=grid.readInt32LE(4), z0=grid.readInt32LE(8);
 const { origin:o }=JSON.parse(read(url('chunks/manifest.json')));
-for(const p of sites.filter(s=>['walkway','jangdok','wsLocks'].includes(s.key))) {
+const shores={walkway:7,jangdok:7,wsLocks:14,bipaBridge:13}; // Kangwon, Nampo, Rason
+for(const p of sites.filter(s=>shores[s.key])) {
   const r=p.angle*Math.PI/180, c=Math.cos(r), s=Math.sin(r);
   const east=(p.lon-o.lon)*o.kx-x0, south=(o.lat-p.lat)*o.kz-z0;
   const line=(x,z,a,b)=>{
@@ -22,7 +33,7 @@ for(const p of sites.filter(s=>['walkway','jangdok','wsLocks'].includes(s.key)))
     for(let k=0;k<=n;k++) {
       const u=x+(a-x)*k/n, v=z+(b-z)*k/n;
       const i=Math.floor((east+c*u-s*v)/250), j=Math.floor((south+s*u+c*v)/250);
-      bytes[j*nx+i] ||= p.key==='wsLocks'?14:7; // Nampo or Kangwon
+      bytes[j*nx+i] ||= shores[p.key];
     }
   };
   if(p.key==='walkway'){

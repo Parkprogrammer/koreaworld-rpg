@@ -153,7 +153,7 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
     $(g.hidden ? 'ui-goal-shelf' : 'ui-goal-slot').append(card);
     const line = g.done ? '도착 완료, 10,000원 받음' : '도착 보상 10,000원';
     card.innerHTML = `<div><small>오늘의 목적지${s.ds > 1 ? ` <em>🔥 ${s.ds}일 연속</em>` : ''}</small>
-      <b>${esc(g.label)}${g.done ? '' : ` <span>${g.distance}</span>`}</b><small>${line}</small></div>
+      <b><span translate="no">${esc(window.__i18n?.place?.(g.label) ?? g.label)}</span>${g.done ? '' : ` <span>${g.distance}</span>`}</b><small>${line}</small></div>
       <div class="ui-acts">${g.done ? '<button type="button" class="ui-b pri" data-k="KeyJ">다음 퀘스트</button>'
         : '<button type="button" class="ui-b pri" data-a="mark">목적지 보기</button>'}
         <button type="button" class="ui-b" data-a="goal">${g.hidden ? '홈에 표시' : '목표 숨기기'}</button></div>`;
@@ -405,9 +405,10 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
     }, 'image/png');
   }
   // 공유 카드: 지금 화면을 바로 복사해 두고(다음 프레임이면 지워진다) 번들 밖 share 모듈을 읽어 후기와 함께 연다
-  function share() {
+  // review: 장면 한 줄을 미리 채운다 (소원, 집 찾아가기 같은 순간에서 부를 때, public/god/visit.js)
+  function share(review) {
     const c = snap(), cp = D.createElement('canvas'); cp.width = c.width; cp.height = c.height; cp.getContext('2d').drawImage(c, 0, 0);
-    import(/* @vite-ignore */ new URL('share/share.js', D.baseURI).href).then(m => m.openShare({ shot: cp, where: where(), toast })).catch(() => toast('공유 창을 열지 못했습니다'));
+    import(/* @vite-ignore */ new URL('share/share.js', D.baseURI).href).then(m => m.openShare({ shot: cp, where: where(), toast, review: typeof review === 'string' ? review : '' })).catch(() => toast('공유 창을 열지 못했습니다'));
   }
   pb.addEventListener('click', e => {
     const a = e.target.closest('button')?.dataset.p; if (!a) return;
@@ -491,6 +492,9 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
     };
     function next() {
       if (guideStep >= steps.length - 1) return;
+      // 깃든 몸이면 걷기와 둘러보기 뒤에 바로 끝낸다: 첫 이야기와 오늘의 소원(시작 카드가 약속한 것)은 안내가 닫혀야 시작되고,
+      //   마지막 단계(메뉴 열기)는 매일 목적지라는 다른 목표로 이끌었다 (2차 매력 비평). 메뉴는 화면 위 단추로 늘 보인다
+      if (guideStep === 1 && G()?.npc?.life?.n) return finishGuide();
       guideStep++;
       show();
       coach.classList.add('pass');
@@ -524,7 +528,7 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
   }
 
   return {
-    open, close, startGuide, settings: s, photo, preview, daily,
+    open, close, startGuide, settings: s, photo, preview, daily, share,
     get isOpen() { return isOpen; },
     addHelp(title, rows) { extra.push([title, rows]); if (isOpen && tab === 'help') render(); },
     addBusy: fn => busy.push(fn),

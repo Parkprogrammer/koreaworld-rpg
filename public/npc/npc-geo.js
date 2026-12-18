@@ -20,9 +20,30 @@ export function create(THREE) {
     for (let i = 0; i < nv0; i++) if (isH(i) && abs(pos[i * 3 + 1] - eyeY) < h * .2) { xS += pos[i * 3]; xN++; }
     const cx = xN ? xS / xN : 0;
     // 앞(+z)에서 본 (x, y) 자리의 머리 표면 z와 그 자리 피부색 (없으면 NaN)
+    // xy box of each head triangle, widened by 1e-3 of its span: a point the barycentric test below accepts (u, v, w >= -1e-4) lies within
+    // 2e-4 of the span past the box, so skipping the others gives the same answer with far fewer tests (setup was 190 ms on a slow PC)
+    const tb = new Float64Array(tris.length / 3 * 4);
+    for (let t = 0, o = 0; t < tris.length; t += 3, o += 4) {
+      const a = tris[t] * 3, b = tris[t + 1] * 3, d = tris[t + 2] * 3;
+      const x0 = Math.min(pos[a], pos[b], pos[d]), x1 = Math.max(pos[a], pos[b], pos[d]), y0 = Math.min(pos[a + 1], pos[b + 1], pos[d + 1]), y1 = Math.max(pos[a + 1], pos[b + 1], pos[d + 1]);
+      const mx = (x1 - x0) * 1e-3 + 1e-9, my = (y1 - y0) * 1e-3 + 1e-9;
+      tb[o] = x0 - mx; tb[o + 1] = x1 + mx; tb[o + 2] = y0 - my; tb[o + 3] = y1 + my;
+    }
+    // 24 x 24 grid over those boxes; each cell lists its triangles in index order, so the scan order (and the first of equal z) is unchanged
+    let gx0 = Infinity, gx1 = -Infinity, gy0 = Infinity, gy1 = -Infinity;
+    for (let o = 0; o < tb.length; o += 4) { if (tb[o] < gx0) gx0 = tb[o]; if (tb[o + 1] > gx1) gx1 = tb[o + 1]; if (tb[o + 2] < gy0) gy0 = tb[o + 2]; if (tb[o + 3] > gy1) gy1 = tb[o + 3]; }
+    const GN = 24, gsx = GN / ((gx1 - gx0) || 1), gsy = GN / ((gy1 - gy0) || 1), gc = v => v < 0 ? 0 : v >= GN ? GN - 1 : v | 0, cells = Array.from({ length: GN * GN }, () => []);
+    for (let t = 0, o = 0; t < tris.length; t += 3, o += 4) {
+      const i0 = gc((tb[o] - gx0) * gsx), i1 = gc((tb[o + 1] - gx0) * gsx), j0 = gc((tb[o + 2] - gy0) * gsy), j1 = gc((tb[o + 3] - gy0) * gsy);
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) cells[j * GN + i].push(t);
+    }
     const surf = (x, y) => {
       let best = -9, c = null;
-      for (let t = 0; t < tris.length; t += 3) {
+      if (!(x >= gx0 && x <= gx1 && y >= gy0 && y <= gy1)) return null;
+      const cl = cells[gc((y - gy0) * gsy) * GN + gc((x - gx0) * gsx)];
+      for (let q = 0; q < cl.length; q++) {
+        const t = cl[q], o = t / 3 * 4;
+        if (x < tb[o] || x > tb[o + 1] || y < tb[o + 2] || y > tb[o + 3]) continue;
         const a = tris[t] * 3, b = tris[t + 1] * 3, d = tris[t + 2] * 3;
         const ax = pos[a], ay = pos[a + 1], bx = pos[b], by = pos[b + 1], qx = pos[d], qy = pos[d + 1];
         const den = (by - qy) * (ax - qx) + (qx - bx) * (ay - qy); if (abs(den) < 1e-9) continue;
