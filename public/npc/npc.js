@@ -2374,6 +2374,8 @@ export function createNpcManager(
       else if (a.hih) { tx = g.x - sin(g.yaw) * .12 + cos(g.yaw) * .42; tz = g.z - cos(g.yaw) * .12 - sin(g.yaw) * .42; if (!swOk(tx, tz, 2)) [tx, tz] = kidXY(g, 1); }
       else if (g && !g.ab) [tx, tz] = kidXY(g, a.soloCanopy && g.soloCanopy ? a.ks * 1.8 : a.ks); // 둘 다 우산을 쓰면 우산이 겹치지 않게 옆으로 더 벌어져 걷는다
       else { cacheWayTarget(a, stillPlayer); tx = a._tx; tz = a._tz; }
+      // 한잔한 사람은 가는 쪽 좌우로 70 cm쯤 천천히 갈지자로 걷는다 (건널목, 일행 따라가기 중에는 곧게)
+      if (a.tps && !g && !a.xg && !a._crossWalk && tx != null) { const dx = tx - a.x, dz = tz - a.z, L = hy(dx, dz); if (L > 3) { const o = .7 * sin(simT * .45 + (a.hs0 & 63)) / L; tx += dz * o; tz -= dx * o; } }
       const rem = d2(tx, tz, a.x, a.z);
       // [BLDG-B] crowd citizens are made without wt (mkA, isCrowd): `undefined < .05` is false, so they crossed without looking at the
       // pedestrian light; a missing wt counts as 0
@@ -2756,6 +2758,9 @@ export function createNpcManager(
       if (a.kdT > 0) {
         o3.position.set(a.x, gy, a.z); o3.rotation.set(a.kdR, a.yaw, 0);
         o3.scale.set(width, a.hs, width); o3.updateMatrix();
+      } else if (a.tps && !a.sit) { // 한잔한 사람: 발을 축으로 몸이 좌우로 천천히 흔들린다
+        o3.position.set(a.x, gy, a.z); o3.rotation.set(0, a.yaw, .05 * sin(simT * 1.6 + (a.hs0 & 63)), 'YXZ');
+        o3.scale.set(width, a.hs, width); o3.updateMatrix();
       } else {
         const c = cos(a.yaw) * width, s = sin(a.yaw) * width;
         o3.matrix.set(c, 0, s, a.x, 0, a.hs, 0, gy, -s, 0, c, a.z, 0, 0, 0, 1);
@@ -2820,6 +2825,8 @@ export function createNpcManager(
         a.wet = isR && !(a.soloCanopy || a.sharedCanopy || a.passGrip || a.liftGrip) && !a.sit; // 우산 없이 비를 맞는 중 (근거리 아바타는 손으로 머리를 가린다)
         a.trl = !a.stall && !a.strl && (a.sit ? !!a.trl : pullsTrolley(a.hs0, n?.age ?? 0, n?.sex !== T.ch.sx[0], h, isR, a.activity, !!a.marketWalk)); // 장바구니 끌개 (walk-style.js, 추정)
         a.sbg = !a.stall && !a.strl && !a.trl ? shopBag(a.hs0, a.activity, !!a.marketWalk, h, isR) : 0; // 장 본 봉지 (walk-style.js, 추정)
+        // 한잔한 사람 (추정): 금토 밤 번화가에서 먼 군중과 같은 몫(ambE.tipsy, 22시 넘어 늘어 새벽 1시 무렵 가장 많음). 20~65세, 사람마다 고정
+        a.tps = !a.stall && !a.sit && !a.strl && (n?.age ?? 30) >= 20 && (n?.age ?? 30) <= 65 && (Math.imul(a.hs0, 0x27d4eb2d) >>> 0) % 1000 < (ambE.tipsy || 0) * 1000;
         a.wsN = a.sit ? 0 : pickStyle({ seed: a.hs0, age: n?.age, male: n?.sex === T.ch.sx[0], b5: a.b5, mood: a.md, activity: a.activity, carry: !!a.carry || a.strl || a.trl || !!a.sbg || a.hih || a.hihT > simT - .5, cane: a.arch === 'kr-senior-m' || a.strl || a.trl || a.hih || a.hihT > simT - .5, rush: a._rush || a._brisk },
           { tempC: weather?.liveData?.tempC, hour: h, rain: isR, t: simT, umbrella: !!(a.soloCanopy || a.sharedCanopy || a.passGrip || a.liftGrip) });
       }
@@ -2829,7 +2836,7 @@ export function createNpcManager(
       if (a.wsB > 0) a.wsB = Math.max(0, a.wsB - dt * 2.5);
       // 보폭과 속도(STYLES 6, 7열): 다리 동작 폭이 줄면 같은 거리에 발걸음이 잦아지고(gait.js), 휴대폰을 보면 조금 느려진다. 바뀔 때는 1초쯤에 걸쳐 따라간다
       a.wsK = strideOf(a.ws); a.wsV = (a.wsV ?? 1) + (paceOf(a.ws) - (a.wsV ?? 1)) * Math.min(1, dt * 1.2);
-      a.spd = a.spd0 * (1 + .06 * up - .1 * a.sq) * wxV * a.wsV * (a.strl ? .9 : a.trl ? .93 : 1); // 유모차를 밀면 10%, 끌개를 끌면 7% 느리게 (추정)
+      a.spd = a.spd0 * (1 + .06 * up - .1 * a.sq) * wxV * a.wsV * (a.strl ? .9 : a.trl ? .93 : 1) * (a.tps ? .8 : 1); // 유모차를 밀면 10%, 끌개를 끌면 7%, 한잔하면 20% 느리게 (추정)
       slot.r[k * 3] = (phase - floor(phase)) + (abs(a.hdY) > .01 ? 1 + round((cl(a.hdY, -1.2, 1.2) + 1.2) * 100) : 0); slot.r[k * 3 + 1] = a.gaitMode;
       writeFade(a, slot.fade, k, slot.i);
       // 말하는 쪽은 빈손을 허리 앞 25 cm로 들고 말 마디마다 까딱인다 (근거리 talkHand와 같은 자리). 군중 메쉬는 우산 손 IK 칸(aFade.w, 양수 = 빈손)을 쓴다
