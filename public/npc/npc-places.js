@@ -460,6 +460,13 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
     // 강아지: 몸통, 머리, 주둥이, 귀 대신 꼬리, 다리 4개 (원점 = 발바닥 가운데, +z 앞)
     const L = .17, d = mk(merge([[new B(.17, .15, .4), 0, .27, 0, 1], [new B(.14, .14, .15), 0, .38, .24, 1], [new B(.08, .07, .09), 0, .35, .34, .8], [new B(.03, .03, .14), 0, .34, -.24, 1],
       ...[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([sx, sz]) => [new B(.045, L + .02, .045), sx * .06, L / 2, sz * .14, .85])]), 24);
+    // 마스크: 얼굴 앞 납작한 상자 (원점 = 마스크 가운데). 눈사람: 공 두 개 + 코 (원점 = 바닥)
+    const S = THREE.SphereGeometry, ms = mk(merge([[new B(.11, .07, .03), 0, 0, 0, 1]]), 120), sm = mk(merge([[new S(.42, 10, 8), 0, .4, 0, 1], [new S(.28, 10, 8), 0, 1.02, 0, 1], [new C(.02, .045, .16, 6).rotateX(PI / 2), 0, 1.04, .3, .9]]), 8);
+    // 배달 기사 장비: 헬멧(원점 = 머리 위) + 등 배달 상자. 오토바이: 바퀴 둘, 발판, 앞 기둥과 핸들, 안장, 뒤 상자 (원점 = 바닥, +z 앞)
+    const rk = mk(merge([[new S(.15, 10, 8), 0, 0, 0, 1], [new B(.36, .34, .3), 0, -.62, -.27, 1.1]]), 8);
+    const sc = mk(parkedScooter(THREE), 8);
+    scooterPaint(sc.material);
+    const kt = mk(merge([...[0, 2.09, 4.19].map(a => [new C(.015, .015, .95, 4), Math.sin(a) * .22, .47, Math.cos(a) * .22, .2]), [new C(.2, .17, .28, 12), 0, .78, 0, 1], [new B(.34, .2, .03), 0, 1.06, 0, 1.15]]), 8);
     // 유모차 (원점 = 바닥 가운데, +z 앞, 손잡이는 뒤 z -.32 높이 .98): 바퀴 넷, 옆 프레임, 바구니 시트, 등받이 위 차양(뒤쪽 반구, 앞이 열림), 아래 장바구니. 천은 인스턴스 색, 프레임과 바퀴는 어둡게
     const Wh = (r, x, z) => [new C(r, r, .04, 10).rotateZ(PI / 2), x, r, z, .16];
     const st = mk(merge([Wh(.11, -.22, -.22), Wh(.11, .22, -.22), Wh(.08, -.2, .3), Wh(.08, .2, .3),
@@ -470,13 +477,6 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
     const tlA = .443, tl = mk(merge([Wh(.1, -.17, 0), Wh(.1, .17, 0), ...[-1, 1].map(sx => [new B(.022, .88, .022).rotateX(tlA), sx * .15, .5, .19, .3]),
       [new C(.016, .016, .36, 6).rotateZ(PI / 2), 0, .9, .38, .2], [new B(.32, .48, .22).rotateX(tlA), 0, .44, .06, 1], [new B(.32, .03, .2), 0, .07, -.05, .3]]), 16);
     // 자선냄비: 다리 3개 + 빨간 냄비 + 위 팻말 (원점 = 바닥 가운데). 인스턴스 색이 빨강, 다리는 어둡게
-    // 마스크: 얼굴 앞 납작한 상자 (원점 = 마스크 가운데). 눈사람: 공 두 개 + 코 (원점 = 바닥)
-    const S = THREE.SphereGeometry, ms = mk(merge([[new B(.11, .07, .03), 0, 0, 0, 1]]), 120), sm = mk(merge([[new S(.42, 10, 8), 0, .4, 0, 1], [new S(.28, 10, 8), 0, 1.02, 0, 1], [new C(.02, .045, .16, 6).rotateX(PI / 2), 0, 1.04, .3, .9]]), 8);
-    // 배달 기사 장비: 헬멧(원점 = 머리 위) + 등 배달 상자. 오토바이: 바퀴 둘, 발판, 앞 기둥과 핸들, 안장, 뒤 상자 (원점 = 바닥, +z 앞)
-    const rk = mk(merge([[new S(.15, 10, 8), 0, 0, 0, 1], [new B(.36, .34, .3), 0, -.62, -.27, 1.1]]), 8);
-    const sc = mk(parkedScooter(THREE), 8);
-    scooterPaint(sc.material);
-    const kt = mk(merge([...[0, 2.09, 4.19].map(a => [new C(.015, .015, .95, 4), Math.sin(a) * .22, .47, Math.cos(a) * .22, .2]), [new C(.2, .17, .28, 12), 0, .78, 0, 1], [new B(.34, .2, .03), 0, 1.06, 0, 1.15]]), 8);
     // 입김: 부드러운 공(원점 = 공 가운데), 인스턴스 색 r에 내쉼 진행(0..1)을 실어 셰이더가 흐리게
     const br = new THREE.InstancedMesh(new S(.5, 8, 6), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uK: { value: 0 } },
       vertexShader: 'varying float vA;varying vec3 vN;void main(){vA=instanceColor.r;vN=normalize(normalMatrix*mat3(instanceMatrix)*normal);gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}',
@@ -893,6 +893,6 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
         if (m.instanceColor) m.instanceColor.needsUpdate = true;
       }
     },
-    dispose() { dry=false; pr?.u.dispose(); if (pr) for (const m of [pr.u, pr.d, pr.kt, pr.ms, pr.sm, pr.rk, pr.sc, pr.br]) { scene.remove(m); m.geometry.dispose(); m.material.dispose(); } pr = null; },
+    dispose() { dry=false; pr?.u.dispose(); if (pr) for (const m of [pr.u, pr.d, pr.kt, pr.ms, pr.sm, pr.rk, pr.sc, pr.br, pr.st, pr.tl]) { scene.remove(m); m.geometry.dispose(); m.material.dispose(); } pr = null; },
   };
 }
