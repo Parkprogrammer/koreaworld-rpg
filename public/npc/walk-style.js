@@ -86,6 +86,10 @@ export const pullsTrolley = (seed, age, female, hour, rain, activity, market) =>
 // 앉아서 휴대폰 보는 시간 몫 (추정): 젊을수록 길다. 사람마다 150초 주기에서 그만큼 화면을 보고 나머지는 쉬며 둘러본다
 export const seatPhoneShare = age => age < 13 ? .2 : age < 30 ? .65 : age < 45 ? .55 : age < 60 ? .4 : age < 70 ? .25 : .12;
 export const seatPhoneOn = (seed, age, t) => ((t + (seed & 255) * .59) % 150) < 150 * seatPhoneShare(age);
+// 앉아서 다리 꼬기 (추정): 앉은 시간 중 다리를 꼰 몫. 관찰 연구는 자주 꼰다는 방향만 준다(성인 절반 이상이 습관적으로 꼰다).
+// 사람마다 90초 주기에서 그만큼 꼬았다가 풀고, 위에 올리는 다리는 오른쪽이 조금 많다. 0 안 꼼, 1 왼다리 위, 2 오른다리 위
+export const seatCrossShare = (age, female) => age < 13 ? .05 : age < 70 ? (female ? .45 : .3) : .15;
+export const seatCross = (seed, age, female, t) => ((t + (seed >>> 8 & 255) * .37) % 90) < 90 * seatCrossShare(age, female) ? ((seed >>> 16) % 10 < 6 ? 2 : 1) : 0;
 export function pickStyle(p, c = {}) {
   const seed = p.seed >>> 0, age = Number.isFinite(+p.age) ? +p.age : 35, male = !!p.male;
   const [O = 0, C = 0, E = 0, A = 0, N = 0] = p.b5 || [];

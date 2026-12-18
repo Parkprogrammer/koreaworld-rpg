@@ -12,7 +12,7 @@ import { onlineHour, advanceLife } from './daily-life.js';
 import { schedulePace, streetPace, tempWalk, wxWalk } from './pace.js';
 import { idleCue, stepGait, stepPosture, writeFade, blendPoses, turnStride } from './gait.js';
 import { laugh, LAUGH_R } from './laugh-sound.js';
-import { pickStyle, styPose, walkStyleShader, bakeArmStyles, neutralPhases, switchOk, BAKE_WIDTH, ROWS, STY, strideOf, paceOf, pushesStroller, seatPhoneOn, pullsTrolley } from './walk-style.js';
+import { pickStyle, styPose, walkStyleShader, bakeArmStyles, neutralPhases, switchOk, BAKE_WIDTH, ROWS, STY, strideOf, paceOf, pushesStroller, seatPhoneOn, pullsTrolley, seatCross } from './walk-style.js';
 import { hypot as hy } from '../lib/hyp.js';
 // 시민(NPC) 관리자. Vite 번들 밖 모듈(lazy-entry의 extMod('npc')로 처음 쓸 때 받는다). 번들 함수와 three.js는 globalThis.__koopLib로 받고, CSS는 번들에 남는다.
 const { THREE, SEOUL_DONGS, assetUrl, segProj, mkEl, ldJ, svJ, n3, getSh, loadGlbGeometries, wanted, lifeText, FleetSpecs, T3 } = globalThis.__koopLib;
@@ -2795,6 +2795,7 @@ export function createNpcManager(
         const n = a.npc;
         a.wsT = simT + .8 + (a.hs0 & 7) * .05;
         // 유모차 미는 사람 (walk-style.js pushesStroller, 추정). 가게 일 하는 사람과 앉은 사람은 빼고, 정해지면 그 사람은 계속 민다
+        a.xl = a.sit && !a.stall && a.st?.tableYaw == null ? seatCross(a.hs0, n?.age ?? 30, n?.sex !== T.ch.sx[0], simT) : 0; // 벤치에서 다리 꼬기 (추정)
         a.sph = a.sit && !a.stall && seatPhoneOn(a.hs0, n?.age ?? 30, simT); // 벤치에 앉으면 꽤 많은 시간 휴대폰을 본다 (추정, 근거리 아바타만 그림)
         a.strl = !a.stall && !a.sit && a.arch !== 'kr-senior-m' && pushesStroller(a.hs0, n?.age ?? 0, h, isR, a.activity);
         a.wet = isR && !(a.soloCanopy || a.sharedCanopy || a.passGrip || a.liftGrip) && !a.sit; // 우산 없이 비를 맞는 중 (근거리 아바타는 손으로 머리를 가린다)
