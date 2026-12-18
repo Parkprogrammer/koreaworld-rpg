@@ -815,9 +815,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
           if (!n || n.uuid !== person.uuid) throw Error('Missing citizen');
           await npc.liveAs(n, 1, point.h);
           if (npc.life?.n !== n) throw Error('Citizen switch rejected');
-          close();
-          const o = G.manifest.origin;
-          await safeTeleport((point.lon-o.lon)*o.kx, (o.lat-point.lat)*o.kz, point.stn);
+          close(); // 몸은 liveAs가 그 시각 일과 자리 둘레 보도로 옮긴다 (12차)
         }, G.npc?.life?.n?.uuid);
       } catch { toast('선택한 시민의 일과를 불러오지 못했어요.'); }
     }, 'b') + btn(T.npcList, shut(() => G.openNpc()), 'k')],

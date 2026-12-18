@@ -85,6 +85,13 @@ export function makeMap(manifest, streamer = null, cfg) {
 
   const MAX_L = 6, _pL = Array(MAX_L).fill(null), _pS = new Float32Array(MAX_L);
   const mini = $(S[0]), mg = mini.getContext('2d', { alpha: false }), big = $(S[1]), bg = big.getContext('2d'), wrap = $(S[2]);
+  const enC = new Map();
+  const placeText = t => {
+    const I = globalThis.window?.__i18n;
+    if (!I?.on || !/[가-힣]/.test(t)) return t;
+    if (!enC.has(t)) enC.set(t, I.place(t));
+    return enC.get(t);
+  };
   const txt = (g, t, x, y, f, lw, sc, fc) => { g.font = f; g.lineWidth = lw; g.strokeStyle = sc; g.strokeText(t, x, y); g.fillStyle = fc; g.fillText(t, x, y); };
   const strokeR = (g, list, X, Z, sc, sw, fc, fw) => {
     g.beginPath();
@@ -159,6 +166,7 @@ export function makeMap(manifest, streamer = null, cfg) {
     const placed = [], scale = Mx(1, W / (big.clientWidth || W), H / (big.clientHeight || H));
     const tryL = (tx, tz, t, col, bgC, sz, b = 800) => {
       const size = Mr(sz * scale), font = `${b} ${size}${FONT}`;
+      t = placeText(t);
       g.font = font;
       const w = g.measureText(t).width / 2 + 5 * scale, h = size / 2 + 4 * scale;
       if (tx < w || tx > W - w || tz < h || tz > H - h ||
@@ -347,7 +355,7 @@ export function makeMap(manifest, streamer = null, cfg) {
       for (let i = 0; i < MAX_L && _pL[i]; i++) {
         const r = _pL[i], lm = r.kind === S[18], [qx, qy] = pt(r.x, r.z);
         const font = mg.font = `${lm ? 800 : 700} ${size}${FONT}`;
-        const label = compact ? r.text.split(',')[0] : r.text;
+        const label = placeText(compact ? r.text.split(',')[0] : r.text);
         const w = mg.measureText(label).width / 2 + 6, h = size / 2 + 5;
         const x = Math.max(w + 10, Math.min(R - w - 10, qx));
         for (const y of [qy, qy - h - 20, qy + h + 20]) {

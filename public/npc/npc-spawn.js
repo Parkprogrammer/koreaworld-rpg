@@ -3,6 +3,7 @@
 // 시민으로 살아보기(npc-ui liveAs)를 조용히 시작하고, 누구인지, 지금 무엇을 하러 어디로 가는지 소개 카드를 띄운다.
 // 스폰 자리는 역 출구 앞 보도라서 건물 안, 차도, 물 위에 떨어지지 않는다. 카드의 한 번 누르기로 내 모습으로 돌아간다.
 // 9차: 영어 화면에서는 직업, 구, 장소는 사전과 로마자로(data-pl), 한국어 소개 글(페르소나)은 숨긴다.
+import { nearLeisure } from './npc-ui.js';
 const D = document, esc = s => String(s ?? '').replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
 // 페르소나 첫 문장 (데이터가 중간에 잘려 있으면 마지막 쉼표까지만, 끝에 …)
 const pers = t => { t = String(t).split(/(?<=[.!?])\s/)[0]; if (!/…$/.test(t)) return t; let k = -1; for (const m of t.matchAll(/(?:며|고|서|으로|지만|는데),?\s/g)) if (m.index > 12) k = m.index + m[0].trimEnd().length; return (k > 0 ? t.slice(0, k).replace(/,$/, '') : t.slice(0, t.lastIndexOf(' '))) + '…'; };
@@ -54,17 +55,11 @@ export async function run(G, bs, toast, onReady) {
     toast?.('선택한 시민의 일과를 불러오지 못했어요.');
     return;
   }
-  // 시작 화면에서 다른 시민을 고르면(public/npc/who-pick.js) 부팅 때 받아 둔 자리와 다르므로 그 사람의 역 출구 앞으로 옮긴다
-  if (national) {
-    const o = G.manifest.origin;
-    await G.safeTeleport((bs.lon-o.lon)*o.kx, (o.lat-bs.lat)*o.kz, bs.stn);
-  } else { const O = G.manifest.origin, y = bs.hd * Math.PI / 180, x = (bs.lon - O.lon) * O.kx - Math.sin(y) * 3.2, z = (O.lat - bs.lat) * O.kz - Math.cos(y) * 3.2;
-    if (Math.hypot(x - G.st.pos.x, z - G.st.pos.z) > 60) await G.teleport?.(x, z); }
+  // 12차 비평: 몸은 역 출구가 아니라 그 시각 일과의 자리 둘레 보도에서 시작한다. liveAs가 옮긴다 (public/npc/life-spawn.js)
+  //   (부팅은 그 자리에서 가까운 역 출구 앞에서 하므로 옮기는 거리는 1.2 km 안팎)
   if (npc.life) return;
-  const arrival = {}, st = G.st, x = st.pos.x, z = st.pos.z;
+  const arrival = {}, st = G.st;
   await npc.liveAs(n, 1, bs.h, arrival);
-  // 캐시된 구버전은 외모까지 기다린 뒤에 돌아온다. 새 버전은 실패 시
-  // 명시적으로 null을 줘 같은 사람에게 다시 깃든 생활도 구별한다.
   const life = 'life' in arrival ? arrival.life : npc.life;
   const current = () => npc.life === life;
   if (life?.n !== n || !current()) return;
@@ -78,8 +73,12 @@ export async function run(G, bs, toast, onReady) {
   const busy = () => st.mode && st.mode !== 'walk' || D.body.classList.contains('ui-modal') ||
     D.body.classList.contains('photo-mode') || G.map?.bigOpen || G.ui?.isOpen ||
     npc.open || G.avatar?.wardrobeOpen || D.getElementById?.('ph')?.classList.contains('on');
-  const b = n.plan.find(r => bs.h >= r[0] && bs.h < r[1]) || n.plan[0], an = n.anchors[b[3]] || n.anchors.home;
-  const O = G.manifest.origin, ax = (an.lon - O.lon) * O.kx, az = (O.lat - an.lat) * O.kz, d = Math.round(Math.hypot(ax - st.pos.x, az - st.pos.z));
+  const x = st.pos.x, z = st.pos.z; // 옮긴 뒤의 자리 (여기서 30 m 넘게 움직이면 카드를 닫는다)
+  const b = n.plan.find(r => bs.h >= r[0] && bs.h < r[1]) || n.plan[0], an0 = n.anchors[b[3]] || n.anchors.home;
+  // 카드의 거리는 HUD(npc-ui lifeStep)와 같은 목표(여가면 nearLeisure 대체 자리)에서, 옮긴 뒤의 자리로 잰다
+  const O = G.manifest.origin, here = { lat: O.lat - z / O.kz, lon: O.lon + x / O.kx };
+  const an = nearLeisure(n, b[2], an0, here, null) || an0;
+  const ax = (an.lon - O.lon) * O.kx, az = (O.lat - an.lat) * O.kz, d = Math.round(Math.hypot(ax - st.pos.x, az - st.pos.z));
   const hh = `${Math.floor(bs.h)}:${String(Math.floor((bs.h % 1) * 60)).padStart(2, '0')}`;
 
   // 강림 연출 (public/god/descend.js): 하늘에서 빛이 내려와 이 사람에게 깃든 뒤에 소개 카드를 띄운다

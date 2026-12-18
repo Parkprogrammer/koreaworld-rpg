@@ -228,7 +228,7 @@ export function beginOrder(g, wallet, will, shop, c, planned, act) {
       logSpend(shop.icon, shop.name, price);
       now.paid?.(shop, planned);
       act(fx, { icon: shop.icon, k: shop.k, autoOrder: true });
-      if (planned) now.fin?.(shop.name || shop.item[0]);
+      if (planned) now.fin?.(shop.name || shop.item[0], price);
       return true;
     },
   };
@@ -318,9 +318,9 @@ export function create({ g, nav, data: J, ui, coll, toast, find, active, contact
       pool.push(C.late, C.late);
     }
     if (rain) pool.push(...C.rain);
-    if (h >= 22 || h < 5) pool.push(...C.night);
+    if ((h >= 22 || h < 5) && b[2] !== 'work_focus') pool.push(...C.night); // 12차: 밤 근무 중에 '들어가야겠다'는 생각은 하지 않는다
     const fm = C.fam.find(([k]) => (n.family_type || '').includes(k)); if (fm) pool.push(fm[1]);
-    pool.push(...(J.th[c.sleeping ? 'sleep' : meal(b[2], b[0])] || J.th[b[2]] || J.th.home_rest));
+    pool.push(...(J.th[c.sleeping ? (h >= 7 && h < 19 && J.th.daySleep ? 'daySleep' : 'sleep') : meal(b[2], b[0])] || J.th[b[2]] || J.th.home_rest)); // 밤 근무 뒤 낮잠은 하루 끝 생각이 아니다 (12차)
     return fill(pool[pick++ % pool.length], v);
   };
 
