@@ -57,6 +57,7 @@ export function createNpcManager(
   const ringGeo = new THREE.TorusGeometry(.11, .014, 6, 20).rotateX(1.85), ringMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: .85, depthWrite: false });
   const ringMesh = Object.assign(new THREE.Mesh(ringGeo, ringMat), { visible: false });
 
+  let ambG = null, ambArs = null, amb = null, ambP = null, ambKey = '', ambLen = new Map(), ambRho = new Map(), ambNets = null;
   let cMat, boneTex = null, citizens = [], active = [], crowd = [], nearest = null, sel = null, open = false, ready = false, disposed = false, curGu = '';
   let streetHour = -1;
   let lastBody, lastPX = 1e9, lastPZ = 1e9, lastKey = '', warmed = false, simT = 0, unread = 0, ride = null, trk = null, trkT = 0, hmT = 0;
@@ -1768,6 +1769,61 @@ export function createNpcManager(
     return 0;
   }
 
+  // Far street crowd (ambient-crowd.js): many walkers on the same pavement graph, density from the living population fit.
+  // Per chunk people per metre = outdoor people x pavement share / chain length, times the chain weight; all estimated.
+  const AMB_KID = /child/, AMB_OLD = /senior/;
+  function ambFrame(dt, px, pz, h, wKey, low) {
+    if (low || !ambG || disposed || globalThis.__koopNoAmbient) { amb?.hide(); return; }
+    if (!amb) {
+      ambP ||= import('./ambient-crowd.js').then(m => {
+        if (disposed || !ambG) return;
+        const ids = ambArs.map(a => a.id), kids = ids.map((id, k) => AMB_KID.test(id) ? k : -1).filter(k => k >= 0), old = ids.map((id, k) => AMB_OLD.test(id) ? k : -1).filter(k => k >= 0);
+        amb = m.createAmbientCrowd({ THREE, scene, G: ambG, mat: cMat, archs: ambArs.map(a => ({ id: a.id, h: a.heightM || 1.68 })), animName: NID[10],
+          look: (id, sd, hM) => { const hs = .93 + (sd % 15) * .01; return { hs, ...lookFor(null, id, sd, hM * hs) }; },
+          phase: (p, dist, id) => stepWalkPhase(p, dist, id, 1),
+          // seniors and kids by the hour's group mix (citizen-density groupMixAt), else office, youth and workers
+          pick: (sd, oldP, usable) => {
+            const kd = ambKids > 0 && (sd % 1000) / 1000 < ambKids, pool = (oldP ? old : kd ? kids : usable.filter(k => !kids.includes(k) && !old.includes(k))).filter(k => usable.includes(k));
+            return (pool.length ? pool : usable)[(sd >>> 4) % (pool.length || usable.length)];
+          } });
+        ambE.amb = m.AMB;
+      }, e => { console.warn('[amb] off', e.message); ambP = null; ambG = null; });
+      return;
+    }
+    const nets = sidewalks.active(floor(px / CS), floor(pz / CS)), wkEnd = isWeekend();
+    const key = `${~~(h * 4)}:${wKey}:${wkEnd}:${nets.length}`;
+    if (key !== ambKey || nets !== ambNets && nets.length !== ambNets?.length) {
+      // chain length per chunk and the chunk density, once per quarter hour or net change
+      ambKey = key; ambLen.clear(); ambRho.clear(); ambE.netsChanged = true;
+      for (const n of nets) for (const c of n.chs) { const k = c.tx + ',' + c.tz; ambLen.set(k, (ambLen.get(k) || 0) + c.l * (c.v || .5)); }
+      const rain = wKey === NK[26] ? .7 : 1, mul = min(2.5, max(1, pl?.mul?.(px, pz, h, wkEnd) || 1));
+      let kidW = 0, oldW = 0, nW = 0;
+      for (const [k, L] of ambLen) {
+        const [tx, tz] = k.split(',').map(Number), out = dens ? dens.outdoorAt(tx, tz, h, wkEnd) : 600 * (h > 6 && h < 23 ? 1 : .1);
+        ambRho.set(k, out * (ambE.amb?.share ?? .45) * outF(h) * rain * mul / max(400, L));
+        const g = dens?.groupMixAt(tx, tz, h, wkEnd); if (g) { kidW += g[3]; oldW += g[4]; nW++; }
+      }
+      ambKids = nW ? kidW / nW * .6 : .04; ambE.oldShare = nW ? oldW / nW : .17;
+    }
+    ambNets = nets;
+    ambE.nets = nets; ambE.px = px; ambE.pz = pz;
+    amb.frame(dt, ambE, camera);
+    ambE.netsChanged = false;
+  }
+  let ambKids = .04;
+  const ambCross = { x: 0, z: 0, y: 0, spd: 1.35, _np: {} };
+  const ambE = {
+    nets: [], px: 0, pz: 0, oldShare: .17, netsChanged: false, amb: null,
+    ok: c => !!hRd(c.tx, c.tz),
+    density: c => (ambRho.get(c.tx + ',' + c.tz) || 0) * (c.v || .5) * (c.c > 4 ? .6 : c.c === 7 ? .5 : 1),
+    ground: (x, z) => { const y = swA(x, z); return y > -1e8 ? y : heightAt(x, z); },
+    walk: (mx, mz, dx, dz, x, z, y) => {
+      if (!walkSignal(mx, mz, dx, dz)) return false;
+      ambCross.x = x; ambCross.z = z; ambCross.y = y; ambCross._np = {};
+      return crossingClear(ambCross, globalThis.__game?.traffic, pedGo, mx, mz, dx, dz);
+    },
+    red: (mx, mz, dx, dz) => !!pedGo && !pedGo(mx, mz, dx, dz, 0, 0),
+  };
   const indoor = [];
   // 실내와 거리에서 근접 한도와 캐시를 공유한다. 외출하는 가족만 거리 시민과 함께 고른다.
   function drawNear(dt, all, pos, low, speaker) {
@@ -1857,7 +1913,7 @@ export function createNpcManager(
       shade?.hide();
       if (guests.length) drawNear(dt, indoor, guestOnly ? playerPos : null, low);
       else nearAv?.hideAll();
-      finishDraw(low);
+      finishDraw(low); amb?.hide();
       contact = null; offering = false; courtesy.reset(); umbrella.reset(); stroll.reset();
       ringMesh.visible = false; pl?.props(); show(promptEl, 0); show(bub, 0); syncPill(false);
       if (ride?.guide) delete ride.guide;
@@ -2540,6 +2596,7 @@ export function createNpcManager(
         isR || wxm === 'snow' ? 1 : weather?.cloudO || 0);
     } else shade?.hide();
     finishDraw(low);
+    ambFrame(dt, px, pz, h, wKey, low);
 
     if (song) {
       const a = song.actor;
@@ -2666,6 +2723,7 @@ export function createNpcManager(
     disposed = true; ready = false; removeEventListener('koop:act',rememberSupport); sim?.dispose(); historyStore.dispose(); removeEventListener('koop:body',changeBody); nearAv?.dispose(); pl?.dispose(); setNav(0); closeDrawer(); removeEventListener('keydown', onKey, true);
     for (const s of batches) { scene.remove(s.m); s.m.dispose(); s.g.dispose(); s.m.customDepthMaterial?.dispose(); }
     batches.length = 0; slots.clear(); guMap.clear(); guC.length = subPts.length = hubPts.length = 0; scene.remove(ringMesh);
+    amb?.dispose(); amb = null;
     [cMat, boneTex, ringGeo, ringMat].forEach(x => x?.dispose?.()); cMat = boneTex = uB.value = null;
     [promptEl, tickerEl, drawerEl, bub, pillEl].forEach(x => x.remove());
     active.length = crowd.length = social.feed.length = 0;
@@ -2832,7 +2890,7 @@ export function createNpcManager(
       an.setUsage(THREE.DynamicDrawUsage); G.setAttribute(NID[10], an); m.setColorAt(0, tmpCol.setHex(0xffffff));
       const l = G.attributes.aCls ? new Float32Array(cap * 3) : null, la = l && new m.instanceMatrix.constructor(l, 3);
       if (la) { la.setUsage(THREE.DynamicDrawUsage); G.setAttribute('aLk', la); }
-      merged = m; scene.add(m); // merged를 먼저: scene.add 때 미리 컴파일(zero-hitch)하므로 접기(fold)가 셰이더에 들어가 있어야 한다
+      merged = m; ambG = G; ambArs = ars; scene.add(m); // merged를 먼저: scene.add 때 미리 컴파일(zero-hitch)하므로 접기(fold)가 셰이더에 들어가 있어야 한다
       gs.forEach((g, idx) => g && (g.dispose(), slots.set(ars[idx].id, { i: idx, h: ars[idx].heightM || 1.68, g: G, m, a: an, r, b, n: 0, c, cap, l, la })));
     } else ars.forEach((a, idx) => {
       const g = gs[idx]; if (!g) return;
@@ -2919,6 +2977,7 @@ export function createNpcManager(
     lm: async o => (await uxP, ux?.lm(o)),
     liveAs: async (...args) => (await readyPromise, await uxP, ux?.liveAs(...args)), get life() { return ux?.life; }, get regionalCrowd() { return lastRc; }, get rcFlows() { return { ride: regRide, metro: regMet, metroSeoul: metS, rideSeoul: rideS }; },
     // Only report published paths. Cached neighbours can still be missing their crossings.
+    get ambient() { return amb; }, get ambOb() { return amb?.ob; },
     get walkNets() { return sidewalks.active(floor(lastPX / CS), floor(lastPZ / CS)); },
     // [BLDG-B] console: (await __game.ensureNpc()).countInView() -> people placed, in the camera view within 120 m, and why none would show
     countInView() {

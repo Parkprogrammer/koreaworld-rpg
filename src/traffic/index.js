@@ -3502,7 +3502,7 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
       const key = entryKey(ag.edge, ag.lane), rs = ag.motion[0] - ag.len * 0.5; if (!(entS.get(key) <= rs)) { entS.set(key, rs); entV.set(key, ag.motion[2] > 0 ? 0 : ag.motion[1]); }
       if (ag !== ridingAgent) addOb(ag.motion[4], ag.motion[5], ag.motion[6], 0, 0, ag);
     }
-    if (npc) for (const list of [npc.active, npc.crowd]) if (list) for (let i = 0; i < list.length; i++) {
+    if (npc) for (const list of [npc.active, npc.crowd, npc.ambOb]) if (list) for (let i = 0; i < list.length; i++) {
       const a = list[i];
       if (!a || a.ab || !(Mabs(a.x - px) < 450 && Mabs(a.z - pz) < 450)) continue;
       // 걷는 속도는 지난 프레임 위치와의 차이로 잰다(앞길로 걸어오는 사람을 차가 미리 본다).
