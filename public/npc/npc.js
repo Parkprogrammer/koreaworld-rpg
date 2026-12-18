@@ -1586,13 +1586,18 @@ export function createNpcManager(
   // Out of the kerb strip: after stepping round someone or a fixture, a walker on a street pavement drifts back off the metre
   // beside the carriageway (trees, poles, tactile paving; estimated) at up to .5 m/s, except on the last stretch to a crossing.
   // The road side of a chain is probed once (c._ks: +1 on the left of the chain direction, -1 right, 0 none).
-  function kerbStrip(a, nV, dt) {
-    const c = a.ch, P = a.pts; if (!c || P !== c.p || c.c > 4 || !coll.kindAt || a.vi <= 0 || a.vi >= nV - 1) return;
+  function kerbSide(c) {
+    const P = c.p;
     if (c._ks === undefined) {
+      if (!coll.kindAt || c.c > 4 || P.length < 4) return c._ks = 0;
       const m = (P.length >> 2) << 1, dx = P[m + 2] - P[m], dz = P[m + 3] - P[m + 1], L = hy(dx, dz) || 1, nx = -dz / L, nz = dx / L;
       c._ks = 0; for (let r = 1.5; r <= 9 && !c._ks; r += 1.5) c._ks = coll.kindAt(P[m] + nx * r, P[m + 1] + nz * r) === 1 ? 1 : coll.kindAt(P[m] - nx * r, P[m + 1] - nz * r) === 1 ? -1 : 0;
     }
-    if (!c._ks) return;
+    return c._ks;
+  }
+  function kerbStrip(a, nV, dt) {
+    const c = a.ch, P = a.pts; if (!c || P !== c.p || c.c > 4 || !coll.kindAt || a.vi <= 0 || a.vi >= nV - 1) return;
+    if (!kerbSide(c)) return;
     const i = a.vi * 2, dx = P[i] - P[i - 2], dz = P[i + 1] - P[i - 1], L = hy(dx, dz); if (L < .3) return;
     const nx = -dz / L * c._ks, nz = dx / L * c._ks, m = c.c <= 3 ? 1.1 : .7;
     if (coll.kindAt(a.x + nx * m, a.z + nz * m) === 2) return;
@@ -1782,6 +1787,9 @@ export function createNpcManager(
       a.wt = b[2] + Math.random() * (b[3] - b[2]);
       a.ph = a.wt >= 5.3 && r < b[1] * .25;
       a.restYaw = a.yaw + (a.hs0 & 1 ? 1 : -1) * (.65 + r * 2);
+      // 가게 구경: 장보기, 놀러 나온 길, 쉬는 길에 길가 보도에서 서면 차도 쪽이 아니라 건물(가게 유리창) 쪽을 본다 (그동안은 좌우 아무 쪽)
+      const ks = /errand|social|leisure|cafe|lunch|park/.test(a.activity || '') && a.ch && a.pts === a.ch.p && a.vi > 0 && kerbSide(a.ch);
+      if (ks) { const P = a.pts, i = min(a.vi, (P.length >> 1) - 1) * 2, dx = P[i] - P[i - 2], dz = P[i + 1] - P[i - 1], L = hy(dx, dz); if (L > .3) a.restYaw = atan2(dz / L * ks, -dx / L * ks) + (((a.hs0 >>> 3) + (simT | 0)) % 7 - 3) * .12; }
       // 벤치에 앉기 (public/npc/npc-places.js seat): 쉬는 활동이면 근처 빈 벤치로 걸어가 앉는다
       if (a.st = pl?.seat(a, seatClear) || pl?.door?.(a, effH())) { a.wt += 6 + r * 30; a.ph = 0; }
       // 담배 한 대 (추정): 흡연자가 일하다, 쉬다, 먹고 나서 멈추면 반쯤은 그 자리에서 40~70초 피운다. 공원, 아이 곁, 비 오는 날은 안 피운다
