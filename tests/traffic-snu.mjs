@@ -87,7 +87,8 @@ try {
   setTrafficMeta(trafficMeta);
   setFleetSpecs(worldStatic.fleetSpecs);
   await loadFleetTrafficPack('models/traffic-pack.fmb');
-  globalThis.__game = { env: { tod: 'noon' } };
+  // Match the weekday noon scenario of traffic-signals, independent of the KST date of the run.
+  globalThis.__game = { env: { tod: 'noon' }, weekday: 3 };
   const st = { pos: new THREE.Vector3(), mode: 'walk', yaw: 0, vy: 0, onGround: true };
   const traffic = createTrafficManager({ scene: new THREE.Scene(), manifest, heightAt: () => 0, coverAt: () => 0, coll, st, busLines: worldStatic.busLines });
   await traffic.readySignals;
