@@ -45,6 +45,34 @@ const rArea = r => { let s = 0; for (let i = 0, j = r.length - 2; i < r.length; 
 const lruS = (m, k, v, c) => (m.delete(k), m.set(k, v), lruCap(m, c), v);
 const ovl = (a, x0, z0, x1, z1, p = 0) => a.x1 >= x0 - p && a.x0 <= x1 + p && a.z1 >= z0 - p && a.z0 <= z1 + p;
 const LAKE_CLS = new Set(['lake', 'pond', 'reservoir', 'basin']);
+// Cells (x0 + i cell, z0 + j cell) of an n x n grid inside flat polygon P, the same cells as testing each with pointInPoly: per row the
+// edge crossings xc are the same floats pointInPoly compares against (x < xc), so the count of crossings past x, from the sorted row, has
+// the same parity. One pass over the outline per row instead of per cell (a big map land-use polygon took 107 ms on a fast laptop).
+// Rings (with inclusive boxes x0..z1 and flat pts) on one grid row z: hit(x) answers arr.some(o => inBox(o, x, z) && pointInPoly(x, z, o.pts))
+// for x rising along the row, from each ring's sorted crossings (same floats and parity as above)
+export function ringRow(arr, z) {
+  const R = [];
+  for (const o of arr) {
+    if (!(z >= o.z0 && z <= o.z1)) continue;
+    const P = o.pts, xs = [];
+    for (let i = 0, k = P.length - 2; i < P.length; k = i, i += 2) { const xi = P[i], zi = P[i + 1], xj = P[k], zj = P[k + 1]; if ((zi > z) !== (zj > z)) xs.push((xj - xi) * (z - zi) / (zj - zi) + xi); }
+    if (xs.length) R.push({ o, xs: xs.sort((u, v) => u - v), p: 0 });
+  }
+  return x => { let hit = false; for (const r of R) { const xs = r.xs; while (r.p < xs.length && xs[r.p] <= x) r.p++; if (!hit && (xs.length - r.p) & 1 && x >= r.o.x0 && x <= r.o.x1) hit = true; } return hit; };
+}
+export function scanInside(b, P, x0, z0, n, cell, fn) {
+  const xs = [];
+  for (let j = Math.max(0, Math.ceil((b.z0 - z0) / cell)), j1 = Math.min(n - 1, Math.floor((b.z1 - z0) / cell)); j <= j1; j++) {
+    const z = z0 + j * cell; xs.length = 0;
+    for (let i = 0, k = P.length - 2; i < P.length; k = i, i += 2) { const xi = P[i], zi = P[i + 1], xj = P[k], zj = P[k + 1]; if ((zi > z) !== (zj > z)) xs.push((xj - xi) * (z - zi) / (zj - zi) + xi); }
+    if (!xs.length) continue;
+    xs.sort((u, v) => u - v);
+    for (let i = Math.max(0, Math.ceil((b.x0 - x0) / cell)), i1 = Math.min(n - 1, Math.floor((b.x1 - x0) / cell)), p = 0; i <= i1; i++) {
+      const x = x0 + i * cell; while (p < xs.length && xs[p] <= x) p++;
+      if ((xs.length - p) & 1) fn(j * n + i, x, z);
+    }
+  }
+}
 // [BLDG-B] OSM ways closed to motor vehicles that the national road tiles carry as car roads (gpu-a shots-1214-k: the Odongdo causeway in
 // Yeosu drawn as a 4-lane road with a centre line). [OSM way id, name, lat, lon, ...] from OpenStreetMap (ODbL, Overpass 2026-12-12):
 // way 61958321 highway=service, motor_vehicle=no, motorcar=no, foot=yes, bicycle=yes, name 오동도로. The part of a tile road (class 1 to 4)
@@ -1051,7 +1079,8 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulO
       if (gx1 >= gx0 && gz1 >= gz0 && ovl(w, x0, z0, x1, z1)) {
         for (let j = Mx(0, Mc((w.z0 - z0) / cell)), j1 = Mn(n - 1, Mf((w.z1 - z0) / cell)); j <= j1; j++) {
           await brk();
-          for (let i = Mx(0, Mc((w.x0 - x0) / cell)), i1 = Mn(n - 1, Mf((w.x1 - x0) / cell)); i <= i1; i++) { const wx = x0 + i * cell, wz = z0 + j * cell; if (hitP(w.o, wx, wz) && !hitP(w.h, wx, wz)) ds.push(heights[j * n + i]); }
+          const wz = z0 + j * cell, hO = ringRow(w.o, wz), hH = ringRow(w.h, wz);
+          for (let i = Mx(0, Mc((w.x0 - x0) / cell)), i1 = Mn(n - 1, Mf((w.x1 - x0) / cell)); i <= i1; i++) { const wx = x0 + i * cell; if (hO(wx) & !hH(wx)) ds.push(heights[j * n + i]); }
         }
       }
       for (const or of w.o) {
@@ -1119,7 +1148,7 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulO
     if (!mvts.length) sgApply(); // no map tiles (offline, blocked): satellite ground still applies
     for (const m of mvts) {
       await brk();
-      for (const z of m.z) { await brk(); const cv = ZK_COV[z.zk] || 0; if (z.zk === 11) { /* residential land use keeps WorldCover gardens, fields and woods */ scan(z, (q, wx, wz) => { if (cover[q] !== 3 && !hasL[q] && pip(wx, wz, z.pts)) cover[q] = cv; }); continue; } scan(z, (q, wx, wz) => { if (cover[q] !== 3 && pip(wx, wz, z.pts)) cover[q] = cv; }); }
+      for (const z of m.z) { await brk(); const cv = ZK_COV[z.zk] || 0; if (!ovl(z, x0, z0, x1, z1)) continue; if (z.zk === 11) { /* residential land use keeps WorldCover gardens, fields and woods */ scanInside(z, z.pts, x0, z0, n, cell, q => { if (cover[q] !== 3 && !hasL[q]) cover[q] = cv; }); continue; } scanInside(z, z.pts, x0, z0, n, cell, q => { if (cover[q] !== 3) cover[q] = cv; }); }
       // Satellite ground classes win over the map's school, pitch, parking and plaza zones; built-up green only greens plain urban ground
       sgApply();
       for (const b of m.b) stamp(b.cx, b.cz, 1, 0, 1);
@@ -1146,15 +1175,20 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulO
             }
           });
         } else {
-          scan(w, (q, wx, wz) => {
-            if (!hitP(w.o, wx, wz) || hitP(w.h, wx, wz)) return;
-            cover[q] = 3;
-            if (!w.sea) inlandW[q] = 1;
-            else if (heights[q] >= 6) seaDem[q] = 1;
-            // the sea lies at 0 m: a coarse DEM over narrow harbour channels and lagoon mouths reads the banks, bridges and quays
-            // (Sokcho Cheongcho mouth 6 to 14 m, shots-1214-p/r) and held the water as a raised slab hiding the shore beyond
-            heights[q] = w.sea || heights[q] < 6 ? 0 : heights[q] - 1.1;
-          });
+          if (ovl(w, x0, z0, x1, z1)) for (let j = Mx(0, Mc((w.z0 - z0) / cell)), j1 = Mn(n - 1, Mf((w.z1 - z0) / cell)); j <= j1; j++) {
+            // rows of the same cells as scan(w) with hitP, from each ring's row crossings (ringRow): sea and river outlines are long
+            const wz = z0 + j * cell, hO = ringRow(w.o, wz), hH = ringRow(w.h, wz);
+            for (let i = Mx(0, Mc((w.x0 - x0) / cell)), i1 = Mn(n - 1, Mf((w.x1 - x0) / cell)); i <= i1; i++) {
+              const q = j * n + i, wx = x0 + i * cell;
+              if (!hO(wx) || hH(wx)) continue;
+              cover[q] = 3;
+              if (!w.sea) inlandW[q] = 1;
+              else if (heights[q] >= 6) seaDem[q] = 1;
+              // the sea lies at 0 m: a coarse DEM over narrow harbour channels and lagoon mouths reads the banks, bridges and quays
+              // (Sokcho Cheongcho mouth 6 to 14 m, shots-1214-p/r) and held the water as a raised slab hiding the shore beyond
+              heights[q] = w.sea || heights[q] < 6 ? 0 : heights[q] - 1.1;
+            }
+          }
         }
       }
       for (const ww of m.ww) {
@@ -1168,7 +1202,7 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulO
     }
     await brk();
     // Tidal flats (OSM wetland=tidalflat) lie seaward of the coastline, so they replace open sea water after the water pass.
-    for (const m of mvts) for (const z of m.z) if (z.zk === 9) { await brk(); scan(z, (q, wx, wz) => { if (cover[q] === 3 && !inlandW[q] && pip(wx, wz, z.pts)) { cover[q] = 9; heights[q] = .35; } }); }
+    for (const m of mvts) for (const z of m.z) if (z.zk === 9) { if (!ovl(z, x0, z0, x1, z1)) continue; await brk(); scanInside(z, z.pts, x0, z0, n, cell, q => { if (cover[q] === 3 && !inlandW[q]) { cover[q] = 9; heights[q] = .35; } }); }
     // Building bump cut (see bumpD above), now on the final cover, scaled by the built share of the 7 x 7 cells around: a large OSM park, wood
     // or field (Daegu Dalseong) keeps its hill and its edge tapers, while a pocket park inside a cut block follows the ground down (a one-cell
     // 13 m spike in Mokpo old town otherwise). Water cells are never cut.
@@ -1278,10 +1312,9 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulO
       carveStreams(n, cell, x0, z0, cover, heights, hPre, inlandW, lakeYG, rw);
       await brk();
     }
+    await brk();
     shoreSand(n, cover, heights, inlandW, lakeYG, bltM, lcW);
-    await brk();
     folkGround(n, cell, x0, z0, cover, heroEx());
-    await brk();
     folkYards(n, cell, x0, z0, cover, heroEx());
     await brk();
     // Build clipped flat polygonal reflective lake water mesh for this 1km terrain tile (1 Draw Call)
