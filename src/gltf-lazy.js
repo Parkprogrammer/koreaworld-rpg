@@ -1,0 +1,15 @@
+// GLTFLoader with the same calls the game uses (new, setMeshoptDecoder, register, loadAsync, parseAsync), loaded on first use from
+// public/lib/gltf-loader.js (out of the JS bundle, scripts/build-gltf-ext.mjs). Node scripts and tests get three's own loader.
+import G from './gltf-three.js';
+let P = null;
+const real = () => P ||= globalThis.document?.baseURI
+  ? (globalThis.__koopGL = G, import(/* @vite-ignore */ new URL('lib/gltf-loader.js', document.baseURI).href))
+  : import(/* @vite-ignore */ ['three', 'addons/loaders/GLTFLoader.js'].join('/'));
+export class GLTFLoader {
+  constructor(m) { this.m = m; this.q = []; }
+  setMeshoptDecoder(d) { this.q.push(l => l.setMeshoptDecoder(d)); return this; }
+  register(f) { this.q.push(l => l.register(f)); return this; }
+  get l() { return this.p ||= real().then(M => { const l = new M.GLTFLoader(this.m); for (const f of this.q) f(l); return l; }); }
+  loadAsync(u, p) { return this.l.then(l => l.loadAsync(u, p)); }
+  parseAsync(d, p) { return this.l.then(l => l.parseAsync(d, p)); }
+}

@@ -1752,7 +1752,9 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
     if (!e.sep && !e.ow) return L < 0 ? -L : (laneRight(e, s) - L) * 0.5;
     if (s >= 0 && e.forkStart) L = Mmin(L, s * e.forkStart);
     if (s >= 0 && e.forkEnd) L = Mmin(L, (e.L - s) * e.forkEnd);
-    return Mmax(-L, -(e.sep || e.w) * 0.5);
+    const m = Mmax(-L, -(e.sep || e.w) * 0.5);
+    // 정밀도로지도 1차로가 두 일방 지도선 가운데보다 왼쪽이면(맞은편도 조사 차로를 따를 때, hd-traffic.js medians) 그 차로까지 쓴다(연석 안에서).
+    return s >= 0 && e.hd?.lm && e.sep ? Mmax(-L, 1 - e.sep, Mmin(m, e.hd.ln.at(s, 0) - 1.6)) : m;
   };
   const tlS = [0, 0];
   // e.nl: OSM 차로 수(public/carjack/street-traffic.js가 채움). 그린 차도 폭보다 많을 수는 없다
@@ -2976,7 +2978,9 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
       else { ag.sigT = 0; if (rem < 35 && ag.turn) ag.sig = ag.turn; }
     }
     if (m[0] < 8 && ag.pt) ag.sig = ag.pt;
-    if (e.hd || ag.nx?.hd) sp = HD.speed(ag, e, sp);
+    if (e.hd || ag.nx?.hd) { const pk0 = ag.pk; sp = HD.speed(ag, e, sp);
+      // 포켓 차로가 연석 한계에 눌려 1차로와 차 한 대 폭도 안 떨어지면(지도선과 차도가 어긋난 곳) 들어가지 않는다: 1차로 차와 나란히 겹친다(신촌 9460).
+      if (ag.pk === e && pk0 !== e) for (const q of [m[0], Mmax(m[0], e.L - 8)]) if (Mmax(laneMin(e, ag.wid, q), ownOff(ag, e, q)) > laneOffset(e, 0, ag.wid, q) - ag.wid - 0.4) { ag.pk = null; break; } }
     if (ag.bx >= 0) { const L = lights[ag.bx]; if (!L || Mhypot(m[4] - L[0], m[6] - L[1]) > Mmax(26, L[7] + 10)) ag.bx = -1, ag.bt = 1e9; }
     if (!ag.pursuit) {
       // 이 간선 끝의 신호, 또는 짧은 간선이라 정지선이 다음 간선(30m 안 짧은 간선 뒤면 그다음 간선)에 걸린 신호

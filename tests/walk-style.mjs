@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import * as T from 'three';
-import { STYLES, STY, styPose, styOf, pickStyle, phoneShare, crowdPerson, walkStyleShader, nearPose, bakeArmStyles, BAKED, BAKE_WIDTH, strideOf, paceOf } from '../public/npc/walk-style.js';
+import { STYLES, STY, styPose, styOf, pickStyle, phoneShare, crowdPerson, walkStyleShader, nearPose, bakeArmStyles, BAKED, BAKE_WIDTH, strideOf, paceOf, neutralPhases, switchOk } from '../public/npc/walk-style.js';
 
 // 1. 인코딩: 자세 경계(0.5)와 번호가 그대로 남는다
 for (let s = 0; s < 16; s++) for (const q of [0, .2, .49, .4999, .5, .51, .8, .99]) for (const mode of [-1, 0, 1, 2]) {
@@ -134,6 +134,23 @@ assert.match(sh.vertexShader, /int ya=\(_sty\(\)\*9\+y0\/48\)\*16/);
 assert.match(sh.vertexShader, /b==5\|\|b>=7&&b!=10/, 'head, arms and legs read the baked rows');
 assert.ok(sh.uniforms.uSw.value.length === 16 && sh.uniforms.uW);
 assert.ok((sh.vertexShader.match(/_h3\.z/g) || []).length >= 2, 'sway pivots at the waist');
+// 3b. 스타일을 바꾸는 순간 튀는 폭: 팔다리가 몸 옆을 지나는 위상(switchOk)에서 바꾸면 아무 때나 바꿀 때보다 손목이 덜 튄다(흔들기 폭만 다른 스타일끼리).
+// 달리기 팔(brisk, power)로 바뀔 때 팔꿈치 굽힘은 위상과 무관하게 7~11 cm 튄다(남은 약점).
+neutralPhases(f32, ba.texWidth, ids);
+const swingSt = (process.env.WS_SET || 'plain,reserved,lively,shuffle,stroll,low,tired,heavy,swagger').split(',').map(n => STY[n]);
+let popAny = 0, popOk = 0;
+const Wi = (s, ar, q, b) => { const c = q >> 2, f = (q & 3) / 4, A = W4(s, ar, c, b).elements, B = W4(s, ar, (c + 1) % 16, b).elements; return new T.Matrix4().fromArray(A.map((v, i) => v + (B[i] - v) * f)); };
+for (const [ar] of ids.entries()) for (let q = 0; q < 64; q++) {
+  let worst = 0;
+  for (const a of swingSt) for (const b of swingSt) for (const [b2, L, k] of [[9, true, 2], [13, false, 2]]) worst = Math.max(worst, jointAt(ar, L, k).applyMatrix4(Wi(a, ar, q, b2)).distanceTo(jointAt(ar, L, k).applyMatrix4(Wi(b, ar, q, b2))));
+  popAny = Math.max(popAny, worst);
+  if (switchOk(ids[ar], q / 64)) popOk = Math.max(popOk, worst);
+}
+assert.ok(popOk < .45 * popAny, `switch pop at the neutral phase ${popOk} vs any phase ${popAny}`);
+let okShare = 0; for (let i = 0; i < 1000; i++) okShare += switchOk('kr-office-m', i / 1000);
+assert.ok(okShare > 90 && okShare < 160, 'two windows per cycle ' + okShare);
+assert.ok(switchOk('kr-office-m', .37, false), 'standing switches at once');
+
 // 4. 걸음 밖 개성: 서 있을 때 버릇이 성격을 따른다 (불안 높으면 자기 접촉, 외향이면 두리번, 성실하면 시계)
 const { idleCue } = await import('../public/npc/gait.js');
 const cues = b5 => {
@@ -150,6 +167,7 @@ assert.ok(anx.self > calm.self + .12 && anx.gap < calm.gap, 'anxious people touc
 assert.ok(extra.look > intro.look + .1 && extra.gap < intro.gap, 'extraverts look around more');
 assert.ok(cons.watch > cues([0, -1.5, 0, 0, 0]).watch + .05, 'conscientious people check the time');
 console.log('[PASS] walk styles: encoding, phone share', phone.toFixed(3), 'cold pockets', cold(STY.pocket).toFixed(3), 'joint gap', worstGap.toFixed(4), 'leg gap', legGap.toFixed(4), 'sink', sink.toFixed(3), 'm, bake', bakeMs.toFixed(0), 'ms');
+console.log('  switch pop wrist (m) any phase', popAny.toFixed(3), 'neutral', popOk.toFixed(3));
 console.log('  idle habits self-touch anxious/calm', anx.self.toFixed(2), calm.self.toFixed(2), 'look extra/intro', extra.look.toFixed(2), intro.look.toFixed(2));
 console.log('  ankle stride (m):', JSON.stringify(ankle['kr-office-m']));
 console.log('  left wrist swing (m):', JSON.stringify(swingOf['kr-office-m']));
