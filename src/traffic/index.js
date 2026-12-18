@@ -955,6 +955,8 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
         // [BLDG-B] intercity express coach (traffic-ext/intercity.js): coach slots 4 and up run only the estimated routes between the metro
         //   cities on the expressways; icK route direction, icX / icZ its destination city (steering at junctions)
         ic: hw && i >= 4, icK: -1, icX: 0, icZ: 0,
+        // per-frame numbers written later, declared as numbers so every agent keeps one shape and the writes stay unboxed (NaN reads like the unset value there)
+        lv: 0, _pz: NaN, _pL: NaN, _pK: NaN, _hx: NaN, _hz: NaN, _h0: NaN, _h1: NaN, _hK: NaN, _whoV: NaN, rlT: NaN, rlW: NaN, startWait: NaN,
       };
       Object.defineProperty(ag, 'motion', { value: motion });
       Object.defineProperties(ag, motionFields);
@@ -2451,6 +2453,10 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
         if (along <= 0.3) { const oe = o.ref?.edge; if (o.kind || along < -0.3 || lat > lim || o.ref.motion[7] * tx + o.ref.motion[8] * tz < 0.5 || (oe && oe !== ag.edge ? oe.v === ag.edge.u : (ag.slot < o.ref.slot || ag.slot === o.ref.slot && ag.order < o.ref.order))) continue; along = 0.31; }
         if (along > look + o.r + 8) continue;
         if (o.kind === 0) {
+          // 고속도로(c 0)는 입체 교차라 평면 교차가 없다: 이어지지 않은 다른 등급 길(위를 지나는 고가, 아래 굴다리)의 차에게 양보하거나 서지 않는다
+          // (경부 천안 부근: 굴다리 길 차가 지날 때마다 컨테이너 트레일러가 고속도로 한가운데 섰다)
+          const oe = o.ref.edge, me = ag.edge;
+          if (oe && oe !== me && !oe.c !== !me.c && oe.u !== me.v && oe.v !== me.u && oe.u !== me.u && oe.v !== me.v && oe !== ag.nx && oe.u !== ag.nx?.v) continue;
           const om = o.ref.motion, ox = om[7], oz = om[8], dot = ox * tx + oz * tz, cr = tx * oz - tz * ox;
           // 급각 갈림길에서는 이미 나오는 차의 모서리가 진입 차로까지 차지한다.
           // 차체 길이와 폭을 진입 차로에 투영해 겹치면 들어가는 차가 1m 더 여유를 둔다.
@@ -2632,6 +2638,8 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
   // 빈 택시: 앞 오른쪽 인도에서 손 흔드는 시민을 보면 깜빡이 켜고 연석에 붙여 서고, 그 사람이 걸어와 타면 떠난다.
   function hail(ag, e, sp, dt) {
     const m = ag.motion, h = ag.hl, x = m[4], z = m[6], tx = m[7], tz = m[8];
+    // 고속도로, 도시고속도로(c0)에서는 정차 금지 (도로교통법 제64조): 손님 태우기, 짐 내리기로 세우지 않는다
+    if (!h && !e.c) return sp;
     if (!h) {
       // [BLDG-B] lw: the late fare weight here (traffic-ext/taxi-demand.js via regional.js demandAt, 0..1); an empty taxi there cruises
       //   looking for fares at most 14 - 6 lw m/s (about 9.5 m/s at Busan station at 22:30, where they passed at 14 to 16 m/s, too fast to
@@ -2717,6 +2725,12 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
       if (lead.lo - goal < (lead.wid + ag.wid) * .5 + .2 || ag.lane > 0 && !laneFree(ag, e, ag.lane - 1)) return false;
     }
     const m = ag.motion, x = m[4], z = m[6], tx = m[7], tz = m[8];
+    // 바로 뒤에 바짝 선 차가 비켜 갈 쪽에 있으면 꽁무니가 그 차 앞머리를 쓸고 지나간다: 뒤차가 빠질 때까지 기다린다 (학교 앞 정차, korea-school-runs)
+    const gl = Mmax(laneMin(ag.edge, ag.wid, m[0]), ag.lo - 2.8) - (ag.wid * .5 + 1.2);
+    for (let i = 0; i < 9; i++) for (const o of obAt(obKey(Mfloor(x / OB) + i % 3 - 1, Mfloor(z / OB) + ((i / 3) | 0) - 1)) || []) {
+      const q = !o.kind && o.ref; if (!q || q === ag || q.edge !== ag.edge) continue;
+      const g = m[0] - q.motion[0]; if (g > 0 && g < (ag.len + q.len) * .5 + .6 && q.lo < ag.lo - .3 && q.lo > gl) return false;
+    }
     for (let d = 0; d <= 40; d += OB) for (const o of obAt(obKey(Mfloor((x + tx * d) / OB), Mfloor((z + tz * d) / OB))) || []) {
       if (o.kind === 3 ? -Msin(st.car.yaw) * tx - Mcos(st.car.yaw) * tz > -0.5 : o.kind !== 0 || o.ref === ag || o.ref.motion[7] * tx + o.ref.motion[8] * tz > -0.5) continue;
       const dx = o.x - x, dz = o.z - z, a = dx * tx + dz * tz, l = dz * tx - dx * tz;

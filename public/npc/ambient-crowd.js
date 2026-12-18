@@ -196,13 +196,14 @@ export function createAmbientSim(N, rand = Math.random) {
   const s = F(), lat = F(), latT = F(), rr = F(), v0 = F(), v = F(), tm = F(), fade = F(), x = F(), y = F(), z = F(), yaw = F(), ph = F(), yT = F(), yG = F(), cap = F(), ev = F(), hd = F(), hdT = F(), hdA = F(), sdT = F(), pvT = F();
   const hl = new Uint8Array(N), tp = new Uint8Array(N), hlT = new Float32Array(N), dr = new Uint8Array(N), drX = new Float32Array(N), drZ = new Float32Array(N), d = new Int8Array(N), st = new Uint8Array(N), sg = new Int16Array(N), fdir = new Int8Array(N), mate = new Int16Array(N).fill(-1), gait = new Int8Array(N), sd = new Int8Array(N);
   const seed = new Uint32Array(N), arch = new Uint8Array(N), order = new Int32Array(N), okey = new Float64Array(N), inO = new Uint8Array(N), far = new Uint8Array(N), vxS = new Float32Array(N), vzS = new Float32Array(N);
-  const byKey = (p, q) => okey[p] - okey[q] || p - q, ordOk = i => ch[i] && (st[i] === WALK || st[i] === STOP || st[i] === WAIT);
+  // the comparator returns small integers only (a double result is boxed on every call)
+  const byKey = (p, q) => okey[p] < okey[q] ? -1 : okey[p] > okey[q] ? 1 : p - q, ordOk = i => ch[i] && (st[i] === WALK || st[i] === STOP || st[i] === WAIT);
   let live = 0, cid = 0, cands = [], candW = [], candT = 0, target = 0, sinceCand = 1e9, nOrd = 0, frameN = 0;
   const stats = { hails: 0, taxis: 0, boarded: 0, plaza: 0, n: 0, walk: 0, wait: 0, cross: 0, stop: 0, target: 0, spawned: 0, left: 0, crossings: 0, redStarts: 0, turned: 0, dodged: 0, jumps: 0 };
   const ob = [];
   const id = c => c._ai || (c._ai = ++cid);
   const chainOk = (E, c) => !E.ok || (c._okF === frameN ? c._ok : (c._okF = frameN, c._ok = E.ok(c))); // once a chain a frame
-  const OG = new Map(); // other people grid (near citizens, player)
+  const OG = new Map(), OGT = new Map(); let ON = new Int32Array(0); // other people grid (near citizens, player): first and last index per cell, next index
 
   // Point and tangent at arc length t on chain c. g is a segment hint, returns the segment.
   const P = { x: 0, z: 0, tx: 1, tz: 0 };
@@ -461,11 +462,13 @@ export function createAmbientSim(N, rand = Math.random) {
     for (let i = 0; i < N; i++) if (!inO[i] && el(i)) order[nOrd++] = i;
     for (let k = 0; k < nOrd; k++) { const i = order[k]; okey[i] = ch[i]._ai * 1e5 + s[i]; }
     for (let k = 1; k < nOrd; k++) { const i = order[k]; let q = k - 1; while (q >= 0 && byKey(order[q], i) > 0) { order[q + 1] = order[q]; q--; } order[q + 1] = i; }
-    OG.clear();
+    OG.clear(); OGT.clear();
     const oth = E.oth, no = E.nOth | 0;
-    const gk = (gx, gz) => gx * 65536 + gz;
+    // 2 m cells as small integer keys (cells 65 km apart share a key; the distance tests below drop them), people per cell as a list in index order
+    const gk = (gx, gz) => (gx & 32767) * 32768 + (gz & 32767);
+    if (ON.length < no) ON = new Int32Array(no * 2);
     let ox0 = 1e9, ox1 = -1e9, oz0 = 1e9, oz1 = -1e9; // their box: walkers outside it (most of them) skip the grid
-    for (let k = 0; k < no; k++) { const X = oth[k * 2], Z = oth[k * 2 + 1], q = gk(floor(X / 2) + 32768, floor(Z / 2) + 32768); const L = OG.get(q); L ? L.push(k) : OG.set(q, [k]);
+    for (let k = 0; k < no; k++) { const X = oth[k * 2], Z = oth[k * 2 + 1], q = gk(floor(X / 2) + 32768, floor(Z / 2) + 32768), t = OGT.get(q); ON[k] = -1; if (t === undefined) OG.set(q, k); else ON[t] = k; OGT.set(q, k);
       if (X < ox0) ox0 = X; if (X > ox1) ox1 = X; if (Z < oz0) oz0 = Z; if (Z > oz1) oz1 = Z; }
     // under umbrellas people keep wider gaps: canopies about 1 m across (gk 1 dry)
     const uk = E.umb > 0 ? 1.45 : 1;
@@ -491,8 +494,8 @@ export function createAmbientSim(N, rand = Math.random) {
       if (no && x[i] > ox0 - 4 && x[i] < ox1 + 4 && z[i] > oz0 - 4 && z[i] < oz1 + 4) {
         const fx = sin(yaw[i]), fz = cos(yaw[i]), gx = floor((x[i] + fx * .8) / 2) + 32768, gz = floor((z[i] + fz * .8) / 2) + 32768;
         for (let ax = -1; ax <= 1; ax++) for (let az = -1; az <= 1; az++) {
-          const L = OG.get(gk(gx + ax, gz + az)); if (!L) continue;
-          for (const q of L) {
+          const h0 = OG.get(gk(gx + ax, gz + az)); if (h0 === undefined) continue;
+          for (let q = h0; q >= 0; q = ON[q]) {
             const ox = oth[q * 2] - x[i], oz = oth[q * 2 + 1] - z[i], ah = ox * fx + oz * fz, lt = -ox * fz + oz * fx;
             if (ah > -.3 && ah < 2.2 && abs(lt) < .7 && ah < gap) { gap = max(0, ah); lead = -1; blocked = true; blockLat = lt; }
           }
@@ -690,7 +693,7 @@ export function createAmbientCrowd(o) {
   const { THREE, scene, G, mat, archs, animName, look, phase, low, umb } = o;
   const N = low ? 0 : (o.max || 360);
   const sim = createAmbientSim(N);
-  const meshes = [], looks = new Array(N).fill(null), pers = new Array(N).fill(null), sty = new Uint8Array(N), styN = new Uint8Array(N), styT = new Float32Array(N);
+  const meshes = [], looks = new Array(N).fill(null), pers = new Array(N).fill(null), sty = new Uint8Array(N), styN = new Uint8Array(N), styP = new Uint8Array(N), styB = new Float32Array(N), styT = new Float32Array(N);
   let styClock = 0;
   // archetype index ranges in the merged index
   const kd = G.attributes.aKd.array, idx = G.index?.array;
@@ -791,8 +794,9 @@ export function createAmbientCrowd(o) {
       const fresh = styT[i] === 0;
       if (styT[i] <= styClock && pers[i]) { styT[i] = styClock + 1 + (i & 7) * .06; sctx.umbrella = holder; styN[i] = pickStyle(pers[i], sctx); }
       // 팔다리가 몸 옆을 지날 때만 바꿔 튀지 않게 (walk-style.js switchOk)
-      if (styN[i] !== sty[i] && (fresh || switchOk(M.id, ph[i], gait[i] === 1))) sty[i] = styN[i];
-      M.an.array[k * 3 + 1] = gait[i] + (gait[i] >= 0 ? .38 * styPose(0, sty[i]) : 0); M.an.array[k * 3 + 2] = arch[i] + .19 + .19 * .2;
+      if (styN[i] !== sty[i] && (fresh || switchOk(M.id, ph[i], gait[i] === 1))) { styP[i] = sty[i]; styB[i] = fresh ? 0 : 1; sty[i] = styN[i]; }
+      if (styB[i] > 0) styB[i] = max(0, styB[i] - dt * 2.5); // 0.4초 섞기
+      M.an.array[k * 3 + 1] = gait[i] + (gait[i] >= 0 ? .38 * styPose(0, sty[i], styP[i], styB[i]) : 0); M.an.array[k * 3 + 2] = arch[i] + .19 + .19 * .2;
       M.am.array[k] = f;
       if (M.la && L.lk) M.la.array.set(L.lk, k * 3);
       // umbrella in the hand: to the side and forward, over the couple when shared

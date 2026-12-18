@@ -586,12 +586,12 @@
       ];
       const NORTH = [
         ['평양', 39.019318, 125.754338, 11, 4],
-        ['개성', 37.9717, 126.5528, 10, 4],
+        ['개성', 37.9715493, 126.5565915, 10, 4],
         ['해주', 38.0421, 125.7084, -10, 4],
         ['남포', 38.7367, 125.4115, -10, 4],
-        ['신의주', 40.0941, 124.3978, 10, 4],
+        ['신의주', 40.1117987, 124.397072, 10, 4],
         ['강계', 40.971, 126.5937, -10, 4],
-        ['원산', 39.1726, 127.4284, 10, 4],
+        ['원산', 39.1754139, 127.4294073, 10, 4],
         ['함흥', 39.9165, 127.5384, 10, 4],
         ['청진', 41.7868, 129.7964, 10, 4],
         ['백두산', 41.9934043, 128.0783021, -10, 4],
@@ -846,6 +846,8 @@
       setTimeout(() => gm('playlog.js').then(m => m.start()).catch(() => {}), 8000);
       // 작은 옆 카드 끌어 옮기기와 폰에서 작게(public/ui/side-dock.js)
       setTimeout(() => import(new URL('ui/side-dock.js', document.baseURI).href).then(m => m.start()).catch(() => {}), 1500);
+      // 마음의 파문(public/god/ripple.js): 남은 빛이 있을 때만 세상이 뜬 뒤 한 번 불러와 하늘과 지도에 건다
+      if (s.lx) { const rb = () => (window.__game && window.__game.scene ? gm('ripple.js').then(m => m.boot()).catch(() => {}) : setTimeout(rb, 3000)); setTimeout(rb, 7000); }
       if (s.m) { const bt = () => (window.__game && window.__game.scene ? gm('me.js').then(m => m.boot()).catch(() => {}) : setTimeout(bt, 3000)); setTimeout(bt, 6000); }
       addEventListener('koop:act', e => { if (e.detail?.fx === 'possess' && !e.detail.quiet) setTimeout(() => window.__game?.ensureNpc?.().then(n => { const c = n.life?.n; return c && gm('descend.js').then(m => m.play(window.__game, c.displayName)).catch(() => {}).then(() => n.life?.n === c && gm('vignette.js').then(m => m.start(c))); }).catch(() => {}), 1200); });
       const KM = { Slash: 'door', KeyM: 'door', KeyG: 'sky', KeyT: 'tod', KeyN: 'tod', KeyO: 'fix' }, SH = { KeyT: 'twin', KeyY: 'whatif', KeyI: 'gov', KeyU: 'social', KeyL: 'space' };

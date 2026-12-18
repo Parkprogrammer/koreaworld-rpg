@@ -175,6 +175,14 @@
     "https://overturemaps-us-west-2.s3.us-west-2.amazonaws.com/release/2026-12-16.0/theme=buildings/type=building/part-00509-94dfa5a3-130e-5f96-ad10-882dcbb91f3b-c000.zstd.parquet",
     "a1d7f2cf7f1b92b0632ffc27c298db86d494612b0f88359bdf991ae8b8ba3628"
   ],
+  "s2/S2A_52TFM_20260912_0_L2A-SCL.tif": [
+    "https://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2a-cogs/52/T/FM/2026/9/S2A_52TFM_20260912_0_L2A/SCL.tif",
+    "79426a46e2f5ae559e9bef7f49945aa95b731d5c7afd732558b94f215c1adcf1"
+  ],
+  "s2/S2A_52TFM_20260912_0_L2A-TCI.tif": [
+    "https://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2a-cogs/52/T/FM/2026/9/S2A_52TFM_20260912_0_L2A/TCI.tif",
+    "8012bb85a453fbd3c809a535bf60466684ffb2cfb7d2e620c066692093e1142b"
+  ],
   "s2/S2B_51SYD_20260514_0_L2A-B02.tif": [
     "https://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2a-cogs/51/S/YD/2026/5/S2B_51SYD_20260514_0_L2A/B02.tif",
     "0865e06909a085ccb5266f753dd74cbf93f5474579b9ce9147b6460c478b279b"
@@ -199,6 +207,30 @@
     "https://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2a-cogs/51/S/YD/2026/5/S2B_51SYD_20260514_0_L2A/TCI.tif",
     "325be8aedfe34c1fb257ceee5f38c25fdc65dff4f0b07a2fbf91f7d93bcc5792"
   ],
+  "s2/S2B_51TXE_20260904_0_L2A-SCL.tif": [
+    "https://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2a-cogs/51/T/XE/2026/9/S2B_51TXE_20260904_0_L2A/SCL.tif",
+    "664cb0bed6ec9c6917c51d88326618f84651a24eab4df5a05d7c9854ec6e70b7"
+  ],
+  "s2/S2B_51TXE_20260904_0_L2A-TCI.tif": [
+    "https://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2a-cogs/51/T/XE/2026/9/S2B_51TXE_20260904_0_L2A/TCI.tif",
+    "01126fb1c68f6f0bf06b38de4cd555dac3c1a2a59712454e3374b468e89c1de3"
+  ],
+  "s2/S2B_52SCJ_20260501_0_L2A-SCL.tif": [
+    "https://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2a-cogs/52/S/CJ/2026/5/S2B_52SCJ_20260501_0_L2A/SCL.tif",
+    "b2ca32875103175306fb9f3706f829aedec7fc5e69a65c8e6df9dbc0ff4257c8"
+  ],
+  "s2/S2B_52SCJ_20260501_0_L2A-TCI.tif": [
+    "https://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2a-cogs/52/S/CJ/2026/5/S2B_52SCJ_20260501_0_L2A/TCI.tif",
+    "d629edaac02f2c5de8766dd44d75aa0bc0bbc6a062936c8651f03cac8bbc6a08"
+  ],
+  "s2/S2B_52TCK_20250814_0_L2A-SCL.tif": [
+    "https://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2a-cogs/52/T/CK/2025/8/S2B_52TCK_20250814_0_L2A/SCL.tif",
+    "768145e817faa888ef2e4572636175b48f436916b273c4c121777267cc06d398"
+  ],
+  "s2/S2B_52TCK_20250814_0_L2A-TCI.tif": [
+    "https://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2a-cogs/52/T/CK/2025/8/S2B_52TCK_20250814_0_L2A/TCI.tif",
+    "521e0d5540c550939b1b717078ab244c47166153022a3f547c450d163f84e470"
+  ],
   "s2/S2C_51SYD_20250921_0_L2A-B02.tif": [
     "https://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2a-cogs/51/S/YD/2025/9/S2C_51SYD_20250921_0_L2A/B02.tif",
     "457f797be208c6cd3beb1d4b4984ba5d84054bee939b9e5a5db00effc7fbecfa"
@@ -222,5 +254,21 @@
   "s2/S2C_51SYD_20250921_0_L2A-TCI.tif": [
     "https://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2a-cogs/51/S/YD/2025/9/S2C_51SYD_20250921_0_L2A/TCI.tif",
     "75592534803b0be1154e961456c435fc06706194423fb862c78f0538137684ce"
+  ],
+  "s2/S2C_52SBH_20260916_0_L2A-SCL.tif": [
+    "https://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2a-cogs/52/S/BH/2026/9/S2C_52SBH_20260916_0_L2A/SCL.tif",
+    "0ba3a2ab37810c6bf50788d68bed98740ed8379b9db061e6e50d72acdfd6cd1d"
+  ],
+  "s2/S2C_52SBH_20260916_0_L2A-TCI.tif": [
+    "https://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2a-cogs/52/S/BH/2026/9/S2C_52SBH_20260916_0_L2A/TCI.tif",
+    "a6d97ff9d33c440c52fa12f8194a79b7f5e06e9963f99ce30d9d58e69c41f0bd"
+  ],
+  "s2/S2C_52TEM_20260602_0_L2A-SCL.tif": [
+    "https://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2a-cogs/52/T/EM/2026/6/S2C_52TEM_20260602_0_L2A/SCL.tif",
+    "b91b2effe268cce68adc6c8b6e3e6ca6834ee38ac253ee71ffd0855df73ff868"
+  ],
+  "s2/S2C_52TEM_20260602_0_L2A-TCI.tif": [
+    "https://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2a-cogs/52/T/EM/2026/6/S2C_52TEM_20260602_0_L2A/TCI.tif",
+    "36fc966ec51b5ba0c421feacb70d3e5d4aa30e68031327987806f342d2989be2"
   ]
 }
