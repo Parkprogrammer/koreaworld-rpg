@@ -219,6 +219,9 @@ export async function welcome() {
   const why = a && (PY.why?.(a.n)?.[0] || '');
   let h = `<div class="k">${esc(L(T.back))}</div><p class="t" translate="no">${esc(L(T.backN.replace('{0}', ps.length).replace('{1}', ps.length - bad.length)))}</p>`;
   if (a) h += `<p class="r" translate="no">${esc(L(T.again).replace('{0}', L(a.n.displayName)).replace('{1}', L(why || '마음이 버거움')))}</p>`;
+  // 지난밤 일기 한 줄 (god/night.js s.dl): 어제 끝맺은 하루가 오늘로 이어지게
+  const ld = (s.dl || []).at(-1);
+  if (ld && ld[0] < dy) { const Nt = await import(U('god/night.js')).catch(() => null); if (Nt?.T?.[ld[2]]) h += `<p class="r" translate="no">📔 ${esc(L(Nt.T.last).replace('{0}', L(ld[1])))} ${esc(L(Nt.T[ld[2]]))}</p>`; }
   const yd = new Date(Date.now() + 9 * 36e5 - 864e5).toISOString().slice(0, 10), ws = s.ws;
   if (ws?.d === yd && ws.n >= 1) { WJ ||= await fetch(U('data/god/wishes.json')).then(r => r.json()).catch(() => null); h += `<p class="r">${esc(L('🔥 {0}일 연속 하루 목표를 채웠어요. 오늘도 {1}명을 도우면 이어져요.').replace('{0}', ws.n).replace('{1}', WJ?.goal || 3))}</p>`; }
   const ch = [...(a ? [{ t: L(T.goAgain).replace('{0}', L(a.n.displayName)), go: () => seekAgain(g, npc, a.n) }] : []), { t: L(T.feed), go: () => g.phone?.().then(ph => { if (!ph.open) ph.toggle(); ph.go('feed'); }) }];

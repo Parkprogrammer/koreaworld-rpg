@@ -1283,7 +1283,7 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
   // 교차로에 추정(서울 같은 실제 신호 자료 없음), 일방은 OSM 표시(roadSegs o)와 나란한 짝 선 추정. 버스는 서울 노선뿐이라 붙이지 않는다.
   // 900 m 움직이거나 도로가 15 % 넘게 늘면 다시 만들고, 옛 간선은 dead로 남겨 그 위 차는 끝에서 가까운 새 간선으로 넘어간다.
   const E0 = edges.length, N0 = nodes.length, KB = new Set();
-  let L0 = -1, krX = NaN, krZ = NaN, krN = 0, krC = -1, kqX = NaN, kqZ = NaN, krF = 0, krR = [], krV = -1, krLiv = '', krW = new Set();
+  let krCc = -1, krCt = 0, krArr = -9, slicedGame = 0, L0 = -1, krX = NaN, krZ = NaN, krN = 0, krC = -1, kqX = NaN, kqZ = NaN, krF = 0, krR = [], krV = -1, krLiv = '', krW = new Set();
   // [BLDG-B] regional estimated bus routes (planRegionalBuses) from the stops korea-stops.js puts in scene.userData.xs, re-planned when the
   // regional graph is rebuilt or the stop set changes (xsV). Generic livery by city (two body colours picked by the sigungu name, no operator
   // or logo); Seoul colours come back with the Seoul graph.
@@ -1373,6 +1373,10 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
     jamL = RX?.jamLevel?.(trafficHour(npc), RX.weekdayNow?.()) || 0;
     const cc = streamer?.committedCount;
     if (L0 < 0 || !RX || !streamer?.roadWaysAround || cc === krC && Mhypot(px - kqX, pz - kqZ) < 100) return;
+    // In the first 6 s after a game teleport the city's chunks land a few at a time and each landing rebuilt the whole graph
+    // (20 to 70 ms each, Gwangju 2026-12-18). Once a first graph exists, wait until no chunk has landed for 0.6 s.
+    if (cc !== krCc) { krCc = cc; krCt = simTime; }
+    if (slicedGame && krN && simTime < krArr + 6 && simTime - krCt < .6) return;
     krC = cc; kqX = px; kqZ = pz;
     let seoul = 0;
     eachNear(edgeBuckets, Mfloor(px / 250), Mfloor(pz / 250), id => { if (id < E0) seoul = 1; }, 6);
@@ -1417,7 +1421,7 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
     if (!k0 || simTime < krF) {
       if (!k0) krF = simTime + 6;
       anyView = true;
-      for (let i = 0; i < agents.length; i++) { const a = agents[i]; if (a !== ridingAgent && (!k0 || !a.active || a.edge?.dead)) spawnAgent(a, px, pz, i + 1); }
+      spawnAll(px, pz, a => a !== ridingAgent && (!k0 || !a.active || a.edge?.dead));
       anyView = false;
     }
   };
@@ -2303,13 +2307,29 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
     m[12] = p; m[13] = m[9]; ag._br = ag.br; setM(im, ag.slot, m[4], m[5], m[6], p, m[9], _scale, ag.br);
   }
 
+  // Spawning every slot at once took 10 to 25 ms on a regional teleport, on top of the graph build (smooth-play thread, 2026-12-18:
+  // one 93 ms task headless, 125 to 220 ms on a Mac). A sliced teleport (onTeleport(pos, 1), the game's own teleport) queues the
+  // slots instead and update() spawns them in order with the same salts, about 4 ms a frame; a later full spawn replaces the queue.
+  let spQ = null, spSlice = 0;
+  function spawnAll(px, pz, pick) {
+    if (spSlice || slicedGame) { spQ = { px, pz, i: 0, pick }; return; }
+    for (let i = 0; i < agents.length; i++) if (!pick || pick(agents[i])) spawnAgent(agents[i], px, pz, i + 1);
+  }
+  function spawnSlice() {
+    const q = spQ, t0 = performance.now();
+    anyView = true;
+    while (q.i < agents.length && performance.now() - t0 < 4) { const i = q.i++, a = agents[i]; if (!q.pick || q.pick(a)) spawnAgent(a, q.px, q.pz, i + 1); }
+    anyView = false;
+    if (q.i >= agents.length && spQ === q) spQ = null;
+    for (const im of meshList) im.instanceMatrix.needsUpdate = true;
+  }
   function initSpawn(px, pz) {
     refreshViaducts(px, pz, 1);
     anyView = true;
     // A full teleport respawns every slot. Only this visit's accepted
     // positions should reserve space, not the outgoing traffic snapshot.
     if (!krN) for (const a of agents) a.active = false;
-    for (let i = 0; i < agents.length; i++) spawnAgent(agents[i], px, pz, i + 1);
+    spawnAll(px, pz, null);
     anyView = false; tpFresh = 2;
     for (const im of meshList) im.instanceMatrix.needsUpdate = true;
     lastLightPx = px; lastLightPz = pz;
@@ -3459,7 +3479,7 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
   //   that initSpawn placed before their off state was known (a teleport into a regional night put every car on the road, 2.5 times
   //   the night density, the off ones near the player lingering for a minute)
   // [BLDG-A] V53 vanEve: evening home-delivery weight near Busan and Daegu homes (traffic-ext/freight.js homeAt), 0 elsewhere
-  let respawnBudget = 0, rushH = NaN, cyc = null, cycS = null, cycSP = null, tpFresh = 0, vanEve = 0, vanWas = 0;
+  let tpQ = null, respawnBudget = 0, rushH = NaN, cyc = null, cycS = null, cycSP = null, tpFresh = 0, vanEve = 0, vanWas = 0;
   const entryKey = (e, lane) => e.id * 8 + (e.ys && e.ow || e.kr && !e.ow && e.w >= 10 ? lane : 0);
   const sirs = [], entS = new Map(), entV = new Map(), circulating = new Set();
   function update(dt, playerPos, playerCarPos, npc) {
@@ -3472,6 +3492,10 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
     }
     simTime += dt; ramCd -= dt; if (npc) npc.pedGo = pedGo; if (tpFresh) tpFresh--;
     const px = playerPos.x, py = playerPos.y, pz = playerPos.z;
+    // a sliced teleport builds the new graph on the third frame after landing (not inside the teleport task, and not on the first
+    // frame, which compiles shaders and wakes the crowd), then spawns in slices
+    if (tpQ && tpQ.f-- <= 0) { const q = tpQ; tpQ = null; spSlice = 1; refreshRegional(q.x, q.z, npc); initSpawn(q.x, q.z); spSlice = 0; if (spQ) spawnSlice(); }
+    else if (spQ) spawnSlice();
     const north = inNorth(px, pz);
     pursueX = px; pursueZ = pz;
     refreshViaducts(px, pz);
@@ -3832,7 +3856,7 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
   return {
     siren,
     root, graph, agents, parked, wanted, update, pedLight, pedGo, get restStops() { return RST; }, get lotGates() { return LG; }, autopilot, get autopiloting() { return !!APM?.on; }, get apm() { return APM; }, breakables, setBreakableLayers: l => breakables.setLayers(l), nearestBus, toggleBusRide, readySignals, readySignalGlb, readyBusStops, readyRoadNames, readyIntersections,
-    onTeleport(pos) { wanted.interrupt(); ridingAgent = null; lastLightPx = NaN; pkSX = pos.x; pkSZ = pos.z; pkX = NaN; refreshRegional(pos.x, pos.z); initSpawn(pos.x, pos.z); },
+    onTeleport(pos, sliced) { wanted.interrupt(); ridingAgent = null; lastLightPx = NaN; pkSX = pos.x; pkSZ = pos.z; pkX = NaN; spQ = null; if (sliced) { tpQ = { x: pos.x, z: pos.z, f: 2 }; slicedGame = graph.sliced = 1; krArr = simTime; return; } refreshRegional(pos.x, pos.z); initSpawn(pos.x, pos.z); },
     // 간선 끝 신호의 차량 신호값(SIGNAL_VEH), 신호 없으면 -1, 화살표가 있으면 음수 아닌 값에 +2
     tlS,
     vehOf(e) { const L = lights[e?.el]; return L ? signalPhaseState(L, simTime, e.ea, _sigOut).veh + ((L[6] ?? 1) & 1) * 2 : -1; },

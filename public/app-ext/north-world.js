@@ -247,7 +247,7 @@ function terrainReader(tile, bank, grade) {
   };
 }
 
-export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadHeritage, land, ...overview }) {
+export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadStops, loadHeritage, land, ...overview }) {
   // These files ship in the site build, including when the older KR chunks have an R2 origin.
   const controller = new AbortController(), { signal } = controller;
   const get = async (name,cancel=signal) => {
@@ -464,8 +464,36 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadHer
     grounds:{file:'north-grounds.js',plain:{},panel:{}},
     relics:{file:'north-relics.js',plain:{},panel:{}},
     places:{file:'north-places.js',plain:{},panel:{}},
+    monuments:{file:'north-monuments.js',plain:{},panel:{}},
   };
   let lastX=Infinity,lastZ=Infinity;
+  const stopCells=new Set(meta.stopCells);
+  let shelters,stopJob;
+  function closeToShelter(x,z) {
+    const cell=floor(x/C)*65536+floor(z/C);
+    for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)if(stopCells.has(cell+i*65536+j))return true;
+    return false;
+  }
+  function roadside(x,z,collider) {
+    if(shelters)return shelters.rebuild(x,z);
+    if(!loadStops || !stopCells.size)return;
+    if(!closeToShelter(x,z)) {
+      stopJob?.controller.abort();
+      stopJob=null;
+      return;
+    }
+    if(stopJob)return stopJob.task;
+    const job=stopJob={controller:new AbortController()};
+    job.task=Promise.all([loadStops(),file('stops',job.controller.signal)])
+      .then(([module,data])=>{
+        if(signal.aborted || stopJob!==job)return;
+        shelters=module.shelters({T:globalThis.__game.THREE,scene,collider,rows:JSON.parse(td.decode(data))});
+        shelters.rebuild(lastX,lastZ);
+      }).catch(error=>{
+        if(!signal.aborted && stopJob===job)console.warn('KP shelters',error);
+      }).finally(()=>{if(stopJob===job)stopJob=null;});
+    return job.task;
+  }
   // A trip can put several independently loaded districts in sight. Wait for
   // all of them at spawn, reuse neighbouring paints and release old geometry,
   // collider rings and walkable platforms together after leaving the area.
@@ -473,6 +501,8 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadHer
     if (!scene || signal.aborted) return;
     lastX=x;lastZ=z;
     const work=[];
+    const waiting=roadside(x,z,collider);
+    if(waiting)work.push(waiting);
     for (const d of districts.values()) {
       const capital=d.name==='평양';
       const reach=capital?15000:d.pack?(d.sites.some(p=>p.h>=35)?3100:1850):6500;
@@ -500,7 +530,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadHer
         d.city=m.createPyongyang({
           scene, name:d.name, sites:d.sites, collider, models, detail:d.detail, blocks:buf && JSON.parse(td.decode(buf)),
           art, registerTread:b=>registerTread(b,d), station:station?.name.slice(0,-1),
-          shared:d.pack && (palette ? (panel?palette.panel:palette.plain) : shared), ink:paint?.paintHeritage,
+          shared:d.pack && (palette ? (panel?palette.panel:palette.plain) : shared), ink:paint?.paintHeritage, animate:paint?.animateRides,
         });
       }).catch(e=>{
         if(d.task===task) {
@@ -544,6 +574,8 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadHer
       river?.dispose();
       panel?.then(bitmap => bitmap?.close());
       vehicles?.dispose();
+      stopJob?.controller.abort();
+      shelters?.dispose();
       for (const d of districts.values()) {
         d.city?.dispose();
         releaseDetail(d);
@@ -593,6 +625,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadHer
     update(pos, loaded, collider, treeSeason, seasonTint) {
       relief?.update(pos.x,pos.z);
       if((pos.x-lastX)**2+(pos.z-lastZ)**2>90**2)primeCity(pos.x,pos.z,collider);
+      else shelters?.rebuild(pos.x,pos.z);
       for (const d of districts.values()) d.city?.update(pos, loaded, treeSeason, seasonTint);
     },
   };

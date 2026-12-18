@@ -388,7 +388,7 @@ function waterfall(stone,[left,bottom,width,height,crest]) {
   return water;
 }
 
-export function createPyongyang({ scene, sites, collider, blocks, models, detail, name = '평양', art, station, registerTread, shared, ink }) {
+export function createPyongyang({ scene, sites, collider, blocks, models, detail, name = '평양', art, station, registerTread, shared, ink, animate }) {
   const T=globalThis.__game.THREE, group=new T.Group();
   group.name=name;
   const { directory, geo }=decoder(T,models);
@@ -406,7 +406,7 @@ export function createPyongyang({ scene, sites, collider, blocks, models, detail
     shapes.push(...boxes);
     return { ...p, spec, r };
   });
-  const reduced=objects.some(p=>p.spec.flow) && globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
+  const reduced=objects.some(p=>p.spec.flow||p.spec.motion) && globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
   collider.addExtra(shapes);
   const terminal=objects.find(p=>p.key==='station'||p.key==='kaesonMetro'||p.key==='chongjinStation');
   const clock=terminal && stationClock(T,group,terminal);
@@ -443,11 +443,17 @@ export function createPyongyang({ scene, sites, collider, blocks, models, detail
         const flowing=p.spec.flow && level==='near' && !reduced?.matches;
         const leaves=level && p.spec.leaves?.[level==='near'?1:0];
         const day=leaves && treeSeason?Math.floor((Date.now()+32400000)/86400000):0;
-        if(level===p.level && flowing===p.flowing && day===p.day)continue;
+        const moving=p.spec.motion && animate && level==='near' && !reduced?.matches;
+        if(level===p.level && flowing===p.flowing && day===p.day && moving===p.moving){
+          p.tick?.();
+          continue;
+        }
+        p.moving=moving;p.tick=null;
         p.level=level;p.flowing=flowing;p.day=day;
         if(p.mesh) {
           group.remove(p.mesh);
           p.mesh.geometry.dispose();
+          for(const part of p.mesh.children)part.geometry?.dispose();
           if(p.spec.flow && p.mesh.material!==material)p.mesh.material.dispose();
           p.mesh=null;
         }
@@ -458,6 +464,10 @@ export function createPyongyang({ scene, sites, collider, blocks, models, detail
         if(flowing)finish=waterfall(material,p.spec.flow);
         const range=high?[0,fine.count]:p.spec[level];
         const mesh=p.mesh=new T.Mesh(geo(range,shine,high?data:null),finish);
+        if(moving){
+          p.tick=animate(T,mesh,p.spec.motion);
+          p.tick();
+        }
         if(leaves && treeSeason){
           const s=treeSeason(Date.now(),p.lat,p.y);
           const g=mesh.geometry;

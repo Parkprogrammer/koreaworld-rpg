@@ -291,11 +291,12 @@ console.log('[ambient] ok');
     }
   }
   const S7 = m.stats;
-  console.log(`[ambient] tail: ${T7.live} (target ${S7.tailTarget}), full ${m.live}/${S7.target}, want ${S7.want}, hand in ${S7.handIn}, out ${S7.handOut}, jumps ${jumps}, inside ${inside}, off line ${off}/${samples}, ${(tms / (30 * 150 - 300)).toFixed(3)} ms/frame`);
+  console.log(`[ambient] tail: ${T7.live} (target ${S7.tailTarget}), full ${m.live}/${S7.target}, want ${S7.want}, hand in ${S7.handIn}, out ${S7.handOut}, faded ${S7.tailFade || 0}, turned ${S7.tailTurn || 0}, stops ${S7.tailStops || 0}, jumps ${jumps}, inside ${inside}, off line ${off}/${samples}, ${(tms / (30 * 150 - 300)).toFixed(3)} ms/frame`);
   assert.ok(T7.live > 150 && T7.live >= S7.tailTarget * .85, 'the outer ring is filled');
   assert.ok(m.live + T7.live > Math.min(S7.want, 560) * .85, 'full and tail walkers together come near the wanted density');
   assert.ok(S7.handIn > 5 && S7.handOut > 5, 'walkers are handed over both ways as the player walks');
   assert.equal(jumps, 0, 'tail walkers never jump');
+  assert.ok(S7.tailStops > 20, 'tail walkers stop now and then');
   assert.equal(inside, 0, 'no settled tail walker inside the hand-over distance');
   assert.ok(off <= samples * .01, 'tail walkers stay on the pavement lines');
 }
