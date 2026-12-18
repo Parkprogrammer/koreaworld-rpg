@@ -174,7 +174,7 @@ async function ring(g, n, k, st, head) {
 async function note(g, n, head) {
   const q = await g.ensureQuests?.().catch(() => null);
   if (!q?.addWon?.(-NOTE_WON)) return card(head + `<p class="t">${esc(L(T.poor))}</p>`);
-  const s = god().s; if (s.vt?.[n.uuid]?.[0] !== kday()) mark(n, 'note');
+  const s = god().s; if (s.vt?.[n.uuid]?.[0] !== kday() || s.vt[n.uuid][1] === 'intercom') mark(n, 'note'); // 인터폰 뒤에 남긴 쪽지도 쪽지로 (피드에 그 사람 글)
   (s.vs ||= {})[n.uuid] = kday(); god().sv();
   if (PY?.prof?.(n)?.lonely) PY.comfort(n); // 누군가 신경 써 준다는 것만으로도 (모형 추정)
   xp(g, 20); g.npc.advClock?.(5);
