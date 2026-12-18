@@ -22,7 +22,10 @@ export function make(THREE) {
   const segD = (x, z, ax, az, bx, bz) => { const dx = bx - ax, dz = bz - az, t = Math.max(0, Mmin(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); return Mhypot(x - ax - t * dx, z - az - t * dz); };
   const polyD = (x, z, P) => { if (inPoly(x, z, P)) return 0; let d = Infinity; for (let i = 0, j = P.length - 1; i < P.length; j = i++) d = Mmin(d, segD(x, z, P[j][0], P[j][1], P[i][0], P[i][1])); return d; };
   // e: 히어로 항목({ x, z, ry, scale, coll: [{ pts: [[lx, lz]], h }] }), meshes: nearGroup 자식 메시(행렬 = 그룹 좌표)
-  function prepare(e, meshes) {
+  // prepare in steps (a generator yields between meshes and every 256 pieces), so the landmark manager can spread a hanok village fit
+  // over frames (130 to 190 ms in one task at Gyeongju on a fast laptop); prepare runs it to the end, same result
+  function prepare(e, meshes) { const it = prepareSteps(e, meshes); let r; while (!(r = it.next()).done); return r.value; }
+  function* prepareSteps(e, meshes) {
     if (e.fitProps) return prepareProps(e, meshes);
     const coll = (e.coll || []).filter(c => c && !Array.isArray(c) && c.pts?.length >= 3);
     if (coll.length < 2) return null;
@@ -70,10 +73,12 @@ export function make(THREE) {
       for (let i = 0; i < n; i++) { const r = root(i); let s = sums.get(r); if (!s) sums.set(r, s = [0, 0, 0, sums.size]); s[0] += gp[i * 3]; s[1] += gp[i * 3 + 2]; s[2]++; cid[i] = s[3]; }
       // 조각 → 집: 가운데가 든 다각형, 아니면 가장 가까운 다각형
       const own = new Int32Array(sums.size);
-      for (const [, s] of sums) own[s[3]] = nearestPoly(s[0] / s[2], s[1] / s[2]);
+      let np = 0;
+      for (const [, s] of sums) { own[s[3]] = nearestPoly(s[0] / s[2], s[1] / s[2]); if ((++np & 255) === 0) yield; }
       for (let i = 0; i < n; i++) { const b = own[cid[i]], y = gp[i * 3 + 1]; if (y < anyLow[b]) anyLow[b] = y; if (y < base[b] && inPoly(gp[i * 3], gp[i * 3 + 2], coll[b].pts)) base[b] = y; }
       const arr = new Float32Array(orig);
       g.setAttribute('position', new THREE.BufferAttribute(arr, 3));
+      yield;
       parts.push({ g, arr, orig, dv, own, cid, n, ...(e.fitTilt ? { gxz: Float32Array.from({ length: n * 2 }, (_, k) => gp[(k >> 1) * 3 + (k & 1 ? 2 : 0)]) } : {}) });
     }
     for (let b = 0; b < nb; b++) if (base[b] === Infinity) base[b] = anyLow[b];
@@ -201,5 +206,5 @@ export function make(THREE) {
     else if (fps) F.coll.forEach((c, b) => { const fp = fps[e.coll.indexOf(c)]; if (fp) fp.top = baseY + (c.h ?? e.h) + F.delta[b] * s; });
     return true;
   }
-  return { prepare, lowGround, fitPlane };
+  return { prepare, prepareSteps, lowGround, fitPlane };
 }

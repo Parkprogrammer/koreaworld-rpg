@@ -24,9 +24,17 @@ Trams in Pyongyang, Wonsan and Chongjin use track geometry and stops from ten di
 
 Search for **Kwaksan Station** or **Koup Station** for a platform view. The two buildings at Kwaksan follow mapped outlines. At Koup, only the track node is mapped. The position and extent of the hall are estimated from the alignment of the tracks and a light strip in Sentinel-2 tile 51SXD in June and September 2025 and May 2026. The atlas marks this with `footprintEstimated`.
 
-쌍초상은 [평양역](https://commons.wikimedia.org/?curid=99548530), [곽산역](https://commons.wikimedia.org/?curid=131802587), [고읍역](https://commons.wikimedia.org/?curid=131802588), [신의주청년역](https://commons.wikimedia.org/wiki/File:Sinuiju_Station.jpg), [평양체육관](https://commons.wikimedia.org/?curid=62499418), [금수산태양궁전](https://commons.wikimedia.org/?curid=47776890) 정면에 사용한다. 신의주에서는 선로 쪽 벽에 둔다. 사진의 배치를 참고해 새로 만든 고정 삽화다. 평양역과 개선역의 시계는 게임 시각을 가리킨다. 중앙광장 강 쪽 두 박물관의 열주와 옥상 장식은 2014년, 두 청사와 낮은 관람석은 2018년과 2019년 사진을 참고했다. 시기에 따라 바뀌는 문구와 장식은 사진에서 확인되는 일부만 표현했다.
+쌍초상은 [평양역](https://commons.wikimedia.org/?curid=99548530), [곽산역](https://commons.wikimedia.org/?curid=131802587), [고읍역](https://commons.wikimedia.org/?curid=131802588), [신의주청년역](https://commons.wikimedia.org/wiki/File:Sinuiju_Station.jpg), [정주청년역](https://commons.wikimedia.org/?curid=99548303), [운전역](https://commons.wikimedia.org/?curid=115322769), [평양체육관](https://commons.wikimedia.org/?curid=62499418), [금수산태양궁전](https://commons.wikimedia.org/?curid=47776890) 정면에 사용한다. 신의주에서는 선로 쪽 벽에 둔다. 사진의 배치를 참고해 새로 만든 고정 삽화다. 평양역과 개선역, 청진청년역의 시계는 게임 시각을 가리킨다. 중앙광장 강 쪽 두 박물관의 열주와 옥상 장식은 2014년, 두 청사와 낮은 관람석은 2018년과 2019년 사진을 참고했다. 시기에 따라 바뀌는 문구와 장식은 사진에서 확인되는 일부만 표현했다.
 
-The paired panels are original, static illustrations at the four stations, the Indoor Stadium and Kumsusan Palace of the Sun linked above. In Sinuiju they face the platforms. The clocks at Pyongyang and Kaeson stations follow game time. Views from 2014 inform the colonnades and rooftop panels of the two river galleries. The two opposing office buildings and low stands use references from 2018 and 2019. Some signs and ornaments changed over time. Only selected legible inscriptions are represented.
+The paired panels are original, static illustrations at the six stations, the Indoor Stadium and Kumsusan Palace of the Sun linked above. In Sinuiju they face the platforms. The clocks at Pyongyang, Kaeson and Chongjin stations follow game time. Views from 2014 inform the colonnades and rooftop panels of the two river galleries. The two opposing office buildings and low stands use references from 2018 and 2019. Some signs and ornaments changed over time. Only selected legible inscriptions are represented.
+
+대동강 선착장과 유람선은 중앙광장 남쪽의 강변과 승선 계단으로 이어진다. 선체의 위치와 방향은 [작은 배](https://www.openstreetmap.org/way/304526013)와 [큰 배](https://www.openstreetmap.org/way/979388166)의 지도 윤곽을 따랐다. [2012년 대동강의 다른 선박 사진](https://commons.wikimedia.org/?curid=26360134)은 흰 난간과 접안 방식의 참고 자료다. 선실 외관, 계단과 부잔교는 추정했다. 두 배는 정박해 있다.
+
+Three boarding stairs connect the riverbank south of the square to the two moored vessels. Mapped outlines give their positions and bearings. The linked 2012 photograph of a different vessel on the Taedong informs the white rails and boarding arrangement. Cabins, stair geometry and the pontoon are estimates.
+
+지도에서 업종과 건물이 한 곳으로 좁혀지고 길을 향한 면이 있는 191곳에 진열창과 입체 간판을 달았다. [평양 외국문책방](https://www.youngpioneertours.com/pyongyang-foreign-language-bookstore/)은 사진에 있는 다섯 글자와 자주색 바탕, 금빛 글자를 그렸다. 나머지 190곳은 [잡화상점](https://commons.wikimedia.org/?curid=31720979), [리발관](https://commons.wikimedia.org/?curid=31720996), [진열창](https://commons.wikimedia.org/?curid=47776733), [약국](https://www.spnews.co.kr/news/articleView.html?idxno=86732) 등의 사진을 참고해 업종별로 표현했다. 출입구 위치와 색상은 추정이다. 실제 영업 여부는 알 수 없다.
+
+Street signs and display windows appear on 191 buildings where a mapped use could be matched to a single footprint with an open frontage. The five golden characters on a dark red sign at the Foreign Languages Bookshop follow the linked photograph. The other 190 locations use generic signs drawn from examples by trade. Door positions and colours are estimates. Business status is unknown. Only nearby buildings load the extra geometry. The facades have no shopping or economic simulation.
 
 [거리 사진 자료 / Street references](NORTH_PHOTOS.md)
 
@@ -86,13 +94,13 @@ The combined OSM and Overture derived vector database is available under ODbL 1.
 
 ## 표현 범위와 오차 / Evidence and limits
 
-건물 외곽선에서 만든 입체 1,252,620개에는 한 건물의 여러 부분도 포함된다. 지붕색은 지도에 기록된 값을 우선한다. 평양 주변의 계절별 분광 자료로 82,612개를, Sentinel-2 영상 23장의 원래 10 m 격자로 504,666개를 분류했다. 두 번째 방식은 구름, 그림자, 물, 눈 등을 거르고 65 m² 이상인 건물에서 화소 중심이 원래 외곽선과 잘라낸 부분 안에 함께 들어가야 한다. 10 m 화소 안에 지붕 두 개나 마당이 섞일 수 있다. 개성 구시가지 일부는 사진에 맞춰 회색 계열을 짙은 기와색으로 보정했다.
+건물 외곽선에서 만든 입체 1,252,575개에는 한 건물의 여러 부분도 포함된다. 지붕색은 지도에 기록된 값을 우선한다. 평양 주변의 계절별 분광 자료로 82,583개를, Sentinel-2 영상 23장의 원래 10 m 격자로 504,660개를 분류했다. 두 번째 방식은 구름, 그림자, 물, 눈 등을 거르고 65 m² 이상인 건물에서 화소 중심이 원래 외곽선과 잘라낸 부분 안에 함께 들어가야 한다. 10 m 화소 안에 지붕 두 개나 마당이 섞일 수 있다. 개성 구시가지 일부는 사진에 맞춰 회색 계열을 짙은 기와색으로 보정했다.
 
-The 1,252,620 volumes include separate parts of larger buildings. Tagged roof colours take precedence. Seasonal spectral data around Pyongyang supplied 82,612 classifications. Native 10 m pixels from 23 Sentinel-2 scenes supplied 504,666 more. The second method masks clouds, shadow, water and snow and requires at least 65 m² of roof with the pixel centre inside both the source outline and the clipped part. A pixel can still include two roofs or a yard. Some grey roofs in old Kaesong receive a darker tile colour based on street photographs.
+The 1,252,575 volumes include separate parts of larger buildings. Tagged roof colours take precedence. Seasonal spectral data around Pyongyang supplied 82,583 classifications. Native 10 m pixels from 23 Sentinel-2 scenes supplied 504,660 more. The second method masks clouds, shadow, water and snow and requires at least 65 m² of roof with the pixel centre inside both the source outline and the clipped part. A pixel can still include two roofs or a yard. Some grey roofs in old Kaesong receive a darker tile colour based on street photographs.
 
-지붕 형태 태그가 있는 입체는 7,741개다. 나머지는 건물 용도와 높이, 면적, 지붕색, 주변 약 200 m의 농지와 시가지 비율로 추정했다. 북한 건물 레코드의 13번과 14번 비트는 평지붕 및 기타, 맞배, 우진각, 둥근 지붕을 구분하고 15번 비트는 추정을 표시한다. 12번 비트는 높이 추정 여부다. 주택의 회벽, 문 색과 방향, 굴뚝, 공동주택 발코니, 전통 지붕의 세부는 외관 추정이다.
+지붕 형태 태그가 있는 입체는 7,739개다. 나머지는 건물 용도와 높이, 면적, 지붕색, 주변 약 200 m의 농지와 시가지 비율로 추정했다. 북한 건물 레코드의 13번과 14번 비트는 평지붕 및 기타, 맞배, 우진각, 둥근 지붕을 구분하고 15번 비트는 추정을 표시한다. 12번 비트는 높이 추정 여부다. 주택의 회벽, 문 색과 방향, 굴뚝, 공동주택 발코니, 전통 지붕의 세부는 외관 추정이다.
 
-A roof shape is tagged for 7,741 volumes. Other profiles use building type, height, area, colour and the share of cropland and built land in a roughly 200 m neighbourhood. In KP building records bits 13 and 14 distinguish flat or other, gable, hip and barrel. Bit 15 marks inferred shapes. Bit 12 records estimated height separately. Plaster, door colour and orientation, flues, balconies and tile details are estimates.
+A roof shape is tagged for 7,739 volumes. Other profiles use building type, height, area, colour and the share of cropland and built land in a roughly 200 m neighbourhood. In KP building records bits 13 and 14 distinguish flat or other, gable, hip and barrel. Bit 15 marks inferred shapes. Bit 12 records estimated height separately. Plaster, door colour and orientation, flues, balconies and tile details are estimates.
 
 [개성 골목](https://commons.wikimedia.org/?curid=39855393)에서 보이는 처마선과 목재를 참고해 기와로 추정한 지붕 중 네모난 집의 추녀 끝을 살짝 올렸다. [청산리](https://commons.wikimedia.org/?curid=31722924)와 [천삼리](https://commons.wikimedia.org/?curid=47775676)의 문틀과 문턱, [개성](https://commons.wikimedia.org/?curid=24690272)과 [원산](https://commons.wikimedia.org/?curid=31724825) 공동주택의 짧은 난간과 긴 회랑을 참고했다. 집마다 창과 계단실을 배치한 방식은 추정이다. 기와집 충돌면에서는 추녀의 작은 굴곡을 생략했다.
 
@@ -127,6 +135,7 @@ python "$tools/terrain.py" --jobs 2
 python "$tools/regional_roofs.py"
 python "$tools/calibrate.py"
 python "$tools/buildings.py" --jobs 2
+python "$tools/fronts.py"
 python "$tools/atlas.py"
 node "$tools/models.mjs"
 python "$tools/transit.py"

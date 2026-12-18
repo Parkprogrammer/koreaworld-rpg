@@ -69,7 +69,18 @@ import * as forest from './forested-relics.mjs';
 import * as tumuli from './koguryo-relics.mjs';
 import * as hyang from './hyang-relics.mjs';
 import * as songdo from './songdo-relics.mjs';
+import * as hamgyongSites from './hamgyong-relics.mjs';
+import * as westernTombs from './koguryo-west.mjs';
+import * as railHalls from './rail-halls.mjs';
+import * as hwanghaeSites from './hwanghae-relics.mjs';
+import * as diamondSites from './diamond-relics.mjs';
+import * as artsSites from './arts-places.mjs';
+import * as retail from './retail-places.mjs';
+import * as antiquity from './ancient-relics.mjs';
 const heritage = {
+  ...retail, ...antiquity,
+  ...hwanghaeSites, ...diamondSites, ...artsSites,
+  ...hamgyongSites, ...westernTombs, ...railHalls,
   ...capital, ...eastern, ...forest, ...tumuli, ...hyang, ...songdo,
   ...moran, ...rason, ...outings, ...plateau, ...pyongan,
   ...parks, ...hamgyong, ...peace, ...highland, ...northwest, ...ancientWest, ...ridge,

@@ -39,6 +39,14 @@ export const krPublic = k => k && new Proxy(k, { get: (t, p) => p === 'buildChun
 const { min: Mn, max: Mx, floor: Mf, ceil: Mc, round: Mr, abs: Ma, hypot: Mh, PI, atan, exp, log, tan, cos, sin } = Math;
 const TD = new TextDecoder();
 const yieldT = () => new Promise(r => setTimeout(r, 0));
+// One 8 ms budget shared by every terrain tile and chunk build: a macro tile arriving resolves dozens of waiting builds in the same task,
+// and a budget per build let them add up (95 ms on a fast laptop). The first break of a slice sets the deadline and a timer that clears
+// it; timers run in order, so the clear comes before any build that yielded after it.
+let kDl = 0;
+const kBrk = async () => {
+  const now = performance.now();
+  if (!kDl) { kDl = now + 8; setTimeout(() => { kDl = 0; }, 0); } else if (now > kDl) await yieldT();
+};
 const l2x = (lo, z) => (lo + 180) / 360 * (1 << z), l2y = (la, z) => { const r = la * PI / 180; return (1 - log(tan(r) + 1 / cos(r)) / PI) / 2 * (1 << z); };
 const t2lo = (x, z) => x / (1 << z) * 360 - 180, t2la = (y, z) => { const n = PI - 2 * PI * y / (1 << z); return 180 / PI * atan(.5 * (exp(n) - exp(-n))); };
 const rArea = r => { let s = 0; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) s += r[j] * r[i + 1] - r[i] * r[j + 1]; return s; };
@@ -907,8 +915,7 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulO
     //   takes 100 ms or more (Gyeongju arrival: a 0.6 s frame on a fast laptop). Start in a task of its own and hand the frame back about
     //   every 8 ms at the phase and row breaks below; the result is the same, only spread over frames.
     await yieldT();
-    let tS = performance.now();
-    const brk = async () => { if (performance.now() - tS > 8) { await yieldT(); tS = performance.now(); } };
+    const brk = kBrk;
     // 40 m WorldCover cells drawn on the 10 m terrain grid: a nearest lookup gave stair-step blocks. Each sample now takes a
     // tent-weighted vote (radius 1.25 cells) over the 4x4 nearby cells at a gently warped point, so class edges follow smooth, organic curves.
     const lcRaw = (gi, gj) => {
@@ -1371,6 +1378,8 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulO
       return lruS(chC, `${tx},${tz}`, { raw, signs: [] }, 96);
     }
     const [mvts, sk, rSlot] = await Promise.all([mvtBox(cx0 - 25, cz0 - 25, cx1 + 25, cz1 + 25, sig), readSlot(tx, tz), readRoadSlot(tx, tz)]);
+    // same 8 ms breaks as buildTerrain: a dense city chunk (Daegu centre) took 121 ms in one task after its inputs arrived
+    const brk = kBrk;
     const roads = [], rGrid = new Map(), seenS = new Set(), rgK = (x, z) => x * 100003 + z;
     const regRoadSeg = (ax, az, bx, bz, c, fl) => {
       if (!(fl & RFLAG_BRIDGE) && c <= 4) for (let gx = Mf(Mn(ax, bx) / 28), x1 = Mf(Mx(ax, bx) / 28); gx <= x1; gx++)
@@ -1422,7 +1431,9 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulO
       return 0;
     };
     const bCands = [], seenB = new Set(), markB = (x, z) => seenB.add(`${Mr(x / 5)},${Mr(z / 5)}`);
+    await brk();
     for (const b of sk?.blds || []) {
+      await brk();
       if (hitsRoad(b, 2, 1)) continue;
       markB(b.cx, b.cz);
       bCands.push({ h: b.h, k: b.k, flags: b.flags, pts: b.pts, cx: b.cx, cz: b.cz, x0: b.x0, z0: b.z0, x1: b.x1, z1: b.z1, score: b.h * 4 + Mn(700, b.a) + 25 });
@@ -1431,6 +1442,7 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulO
     const inH = hanokXZ.some(([hx, hz, r2]) => (cx0 + 250 - hx) ** 2 + (cz0 + 250 - hz) ** 2 <= r2);
     for (const m of mvts) for (const b of m.b) {
       if (b.cx < cx0 || b.cx >= cx1 || b.cz < cz0 || b.cz >= cz1) continue;
+      await brk();
       if (seenB.has(`${Mr(b.cx / 5)},${Mr(b.cz / 5)}`)) continue;
       if (bCands.some(o => ovl(o, b.x0 - 2, b.z0 - 2, b.x1 + 2, b.z1 + 2) && ((b.cx - o.cx) ** 2 + (b.cz - o.cz) ** 2 < 20 || pip(b.cx, b.cz, o.pts)))) continue;
       if (hitsRoad(b, 4, 0)) continue;
@@ -1451,6 +1463,7 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulO
       bCands.push({ h, k: kind, hEst: b.rh > 6.5 ? 0 : 1, flags: packRoofFlags(kind === 3 && h >= 28 && rs < .55 ? BFLAG_GLASS : 0, ri), pts: [...b.pts], score: h * 4 + Mn(600, b.a) });
     }
     // 서울 밖 히어로(불국사, 화성행궁 등 kr 전용 GLB) 배제 구역 안 전국 건물은 뺀다 (서울 청크의 audit-conflicts --fix와 같은 판정)
+    await brk();
     const hx = heroEx().filter(e => e.x + e.r > cx0 && e.x - e.r < cx1 && e.z + e.r > cz0 && e.z - e.r < cz1);
     if (hx.length) for (let i = bCands.length; i--;) {
       const b = bCands[i], P = b.pts; let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9, mx = 0, mz = 0;
@@ -1499,6 +1512,7 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulO
     };
     for (const s of sk?.signs || []) addSign(s[0], s[1], s[3], s[4]);
     for (const m of mvts) for (const [px, pz, cat, nm] of m.p) addSign(px, pz, cat, nm);
+    await brk();
     folkLanes(roads, heroEx());
     if (owner !== north && north?.owns(tx, tz)) throw new DOMException('Region changed', 'AbortError');
     return lruS(chC, `${tx},${tz}`, { raw: encodeChunk(tx, tz, bCands, await nodeRoads(roads)), signs }, 96);

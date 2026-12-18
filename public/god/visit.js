@@ -108,6 +108,7 @@ function tick() {
 }
 
 let PY = null, VG = null;
+export { card as sideCard }; // 오른쪽 작은 카드 (하루 일기 god/night.js도 쓴다)
 async function card(html, choices, onPick, skip = T.leave) {
   VG ||= await import(U('god/vignette.js')).catch(() => null);
   if (!D.getElementById('god-vg-css') && VG?.CSS) { const s = D.createElement('style'); s.id = 'god-vg-css'; s.textContent = VG.CSS; D.head.appendChild(s); }
@@ -142,7 +143,7 @@ async function arrive(g, n) {
   card(head + `<p class="t">${esc(L(where))}</p>`, [{ t: L(T.ring) }, { t: L(T.note) }], i => i === 0 ? ring(g, n, k, st, head) : note(g, n, head));
 }
 
-function mark(n, r) { const g = god(), s = g.s, v = s.vt ||= {}; delete v[n.uuid]; v[n.uuid] = [kday(), r]; const ks = Object.keys(v); if (ks.length > 200) delete v[ks[0]]; s.vn = (s.vn || 0) + (r === 'open' ? 1 : 0); g.sv(); }
+function mark(n, r) { const g = god(), s = g.s, v = s.vt ||= {}; delete v[n.uuid]; v[n.uuid] = [kday(), r, window.__game?.npc?.life?.n?.uuid || '']; /* 셋째: 그때 깃든 몸 (그 사람의 밤 일기, god/night.js) */ const ks = Object.keys(v); if (ks.length > 200) delete v[ks[0]]; s.vn = (s.vn || 0) + (r === 'open' ? 1 : 0); g.sv(); }
 const xp = (g, v) => g.ensureQuests?.().then(q => q.addXp?.(v, 0), () => {});
 
 async function ring(g, n, k, st, head) {

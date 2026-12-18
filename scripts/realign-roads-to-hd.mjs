@@ -24,7 +24,6 @@
  *   build-speed-limits, build-bus-lane-roads, build-side-roads, build-turn-links, build-road-paint, audits.
  * Usage: node scripts/realign-roads-to-hd.mjs [--dry-run] [--near=lat,lon,r] [--list]
  */
-import { MEDIANS } from '../public/structs/road-paint.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
@@ -32,7 +31,7 @@ import './lib/world-static.mjs';
 import { encodeChunk, decodeChunk, RFLAG_BRIDGE, RFLAG_ONEWAY } from '../src/chunk-format.js';
 import { SEOUL_HERO_LANDMARKS, inHeroLandmarkExclusion } from '../src/districts.js';
 import { heroConflictExclusions } from './lib/conflict-geometry.mjs';
-import { setHanBridgePacked, HAN_BRIDGE_PROFILES } from '../src/han-geo.js';
+import { pinTest } from './lib/road-pins.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const CH = path.join(ROOT, 'public/chunks'), MAN = path.join(CH, 'manifest.json'), HD = path.join(ROOT, 'public/data/hd');
@@ -117,26 +116,7 @@ for (const [ri, pts] of claims) { const g = new Map(); for (const p of pts) put(
 const heroEx = heroConflictExclusions(O, SEOUL_HERO_LANDMARKS), zonePolys = (manifest.zones || []).filter(z => z.poly?.length >= 6).map(z => z.poly);
 const pip = (x, z, P) => { let c = false; for (let i = 0, j = P.length - 2; i < P.length; j = i, i += 2) { const zi = P[i + 1], zj = P[j + 1]; if (zi > z !== zj > z && x < (P[j] - P[i]) * (z - zi) / (zj - zi) + P[i]) c = !c; } return c; };
 const blocked = (x, z) => heroEx.some(e => inHeroLandmarkExclusion(e, x, z, 4)) || zonePolys.some(P => pip(x, z, P));
-// Han bridge landings: ramps, decks and the ground under them are tuned together (build-han-bridges, levee, grade), so a
-// road within LAND m of a deck end stays where it is (moving one there sank the Hangang-daegyo landing 2.7 m).
-const LAND = 200, landings = [];
-{
-  const hr = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/data/han-river.json'), 'utf8'));
-  setHanBridgePacked(hr.packed);
-  for (const b of HAN_BRIDGE_PROFILES) for (const d of b.decks) for (const s of [d.sA, d.sB]) landings.push([b.x1 + b.ux * s, b.z1 + b.uz * s]);
-  // Mojeongyo over Cheonggyecheon: crossings hand-fitted on these exact ribbons (scripts/fit-mojeongyo-crossings.mjs)
-  landings.push([30, -330]);
-}
-// chunks whose road paint is hand-fitted to a signature of every road in the chunk (public/structs/road-paint.js:
-// Mojeongyo 0,-1, ASEM Tower 14,12, the MEDIANS forks and 0,19) keep all their roads
-const PAINT_FIT = new Set(['0,-1', '14,12', '0,19', ...Object.entries(MEDIANS).flatMap(([x, o]) => Object.keys(o).map(z => x + ',' + z))]);
-// chunks that hand-fitted site tests and fit scripts read (2026-12-18, found by logging which chunk and height tiles each
-// failing test opened after a full move): footways, station entrances, building bases and plazas fitted to the old roads
-// (Seoul Station, Seoullo, Hoehyeon, Namdaemun, Myeongdong, Jongno zebras, Hapjeong, SNU campus and Gwanak-ro, Seocho SAC,
-// Yeongdong-daero works, Taereung, the Grand Central frontage). Moving them needs a per-site refit, so they stay for now.
-const SITE_PINS = '-1,-1 -1,-2 -1,0 -1,1 -1,2 -1,3 -11,2 -11,3 -11,4 -11,5 -12,2 -12,3 -12,4 -12,5 -13,2 -13,3 -13,4 -13,5 -14,2 -14,3 -14,4 -14,5 -2,-1 -2,-2 -2,0 -2,1 -2,2 -2,3 -3,0 -3,1 -3,18 -3,19 -3,2 -3,20 -3,21 -3,22 -3,23 -3,24 -3,25 -3,3 -4,0 -4,1 -4,11 -4,17 -4,18 -4,19 -4,2 -4,20 -4,21 -4,22 -4,23 -4,24 -4,25 -4,3 -5,17 -5,18 -5,19 -5,20 -5,21 -5,22 -5,23 -5,24 -5,25 -5,26 -5,27 -6,17 -6,18 -6,19 -6,20 -6,21 -6,22 -6,23 -6,24 -6,25 -6,26 -6,27 -9,9 0,-1 0,-2 0,0 0,1 0,2 0,3 1,-1 1,-2 1,0 1,1 1,2 1,3 13,10 14,10 14,11 14,12 14,13 15,10 15,11 15,12 15,13 17,-12 2,-1 2,-2 2,0 2,1 2,2 2,3 3,-1 3,-2 3,0 3,1 3,2 3,3 6,18 6,19 7,18 7,19'.split(' ');
-for (const k of SITE_PINS) PAINT_FIT.add(k);
-const nearLanding = (x, z) => PAINT_FIT.has(Math.floor(x / 500) + ',' + Math.floor(z / 500)) || landings.some(([a, b]) => H(a - x, b - z) < LAND);
+const nearLanding = pinTest(ROOT);
 // water cover (height tiles, class 3): a move must not put more of a ground road over a stream or the river
 const cover = new Map();
 for (const f of fs.readdirSync(CH).filter(f => /^height_-?\d+_-?\d+\.bin$/.test(f))) {

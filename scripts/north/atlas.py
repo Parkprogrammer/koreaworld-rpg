@@ -111,6 +111,7 @@ def main():
     tiles, groups = pages()
     pack(DEST / 'atlas.bin', dict(country='KP', pages=groups, provinces=json.loads(Path('regions.json').read_text()),
          cities=cities, roads=net['roads'], sites=sites, tiles=tiles,
+         fronts=json.loads((OUT / 'front-cells.json').read_text()),
          places=[['백두산', 'Paektu Mountain', 41.9934043, 128.0783021, 'p'],
                  ['묘향산', 'Mount Myohyang', 40.0189157, 126.3337224, 'p'],
                  ['미래과학자거리', 'Mirae Scientists Street', 38.9953, 125.7335, 'l'],
