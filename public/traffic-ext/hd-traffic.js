@@ -320,7 +320,7 @@ function pocketKind(e, pk, links, heads) {
           }
     if (next) continue;
     if (F < -.5) kind |= 2;
-    else if (G > .5) kind |= 1;
+    else if (G > .5) { kind |= 1; pk.end ||= [X, Z]; }
     else if (F > .9 && (X-ex)*hx+(Z-ez)*hz > 20) kind |= 4;
   }
   return kind || 3;
@@ -603,10 +603,15 @@ export function hdTraffic(graph, stopRem, refresh, near = hdNear) {
     speed(ag,e,sp) {
       const s = ag.motion[0], half = ag.len*.5;
       const pk = e.hd?.ln?.pk;
-      if (ag.pk && (ag.pk !== e || !pk || ag.lane !== 0 || ag.turn !== 1)) ag.pk = null;
       // A U-turn leaves on a road heading back; any other left exit is a left.
-      if (pk && !ag.pk && ag.turn === 1 && ag.lane === 0 && ag.nf === e && !ag.sr && !ag.pursuit &&
-          pk.kind & (ag.nx && ag.nx.dx0*e.dx1+ag.nx.dz0*e.dz1 < -.7 ? 2 : 1) &&
+      // A lane added on the left that runs on over the junction (kind 4)
+      // takes through traffic, as drivers spread into it at the stop line.
+      // Off by default (globalThis.__hdThroughLanes): with it on, 29% of
+      // through cars used it, but the autopilot test then drifted onto
+      // pre-existing badly drawn lanes (Jongno edge 229, Gwanghwamun 1962).
+      const want = ag.turn === 1 ? (ag.nx && ag.nx.dx0*e.dx1+ag.nx.dz0*e.dz1 < -.7 ? 2 : 1) : ag.turn === 0 && ag.nx && globalThis.__hdThroughLanes ? 4 : 0;
+      if (ag.pk && (ag.pk !== e || !pk || ag.lane !== 0 || !(pk.kind & want))) ag.pk = null;
+      if (pk && !ag.pk && want & pk.kind && ag.lane === 0 && ag.nf === e && !ag.sr && !ag.pursuit &&
           s > pk.s0-8 && e.L-s > 8 && pocketFree(pk,e,ag,s)) ag.pk = e;
       if (ag.pk) { (pk.q ||= new Set()).add(ag); if (e.L-s > 35) ag.sig = 1; }
       sp = limit(e,s,half,sp);

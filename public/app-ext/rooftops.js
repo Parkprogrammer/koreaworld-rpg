@@ -332,6 +332,7 @@ function createRooftopProps({ scene, manifest, heightAt, streamer, coll, isLowSp
         put(obstacles,null,sl,x,streamHeight(sl,x,z,yaw)+o,z,yaw);
       }
     }
+    obstacles._v = (obstacles._v | 0) + 1; // 충돌 격자(streamer _bc)가 다시 만들어지게
     for (const i of [15,69,148]) {
       const m = meshes[i];
       if (m && (m.count = shN[i] | 0)) {
@@ -472,7 +473,7 @@ function createRooftopProps({ scene, manifest, heightAt, streamer, coll, isLowSp
     detail?.sync();
     streets?.sync();
     for (const m of meshes) if (m?.count && !m.streetBatch) m.computeBoundingSphere();
-    guide.update(gInfo.splice(0), obstacles);
+    guide.update(gInfo.splice(0), obstacles); obstacles._v = (obstacles._v | 0) + 1;
     lastX = px; lastZ = pz;
     const bi = biS, sn = sNames.slice();
     yield 1; roofBb.update(bi, sn);
@@ -536,7 +537,7 @@ function createRooftopProps({ scene, manifest, heightAt, streamer, coll, isLowSp
       if (stallSource && scene.userData.myeongdongStalls === stallSource) delete scene.userData.myeongdongStalls;
       stallSource = null;
       if (coll.propObstacles == obstacles) coll.propObstacles = null;
-      obstacles.length = 0; shM.length = 0; shN.length = 0; seats.length = 0; bk.length = 0; ix.clear(); sNames.length = 0; gInfo.length = 0; bInfo.length = 0;
+      obstacles.length = 0; obstacles._v = (obstacles._v | 0) + 1; shM.length = 0; shN.length = 0; seats.length = 0; bk.length = 0; ix.clear(); sNames.length = 0; gInfo.length = 0; bInfo.length = 0;
       detail?.dispose();
       streets?.dispose();
       meshes.forEach((m, i) => m && (scene.remove(m), m.geometry.dispose(), m.dispose(), meshes[i] = null));
