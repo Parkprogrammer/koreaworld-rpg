@@ -2,7 +2,7 @@
 // No screenshots, generated test doubles for geometry or local caches.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { Raycaster, Vector2, Vector3 } from 'three';
+import { Box3, Raycaster, Vector2, Vector3 } from 'three';
 import { decodeChunk, decodeHLOD, decodeTerrainOverview, ROOF_PALETTE } from '../src/chunk-format.js';
 import { loadWorkerData } from '../src/worker-init-data.js';
 import { pointInPoly } from '../src/streamer.js';
@@ -51,6 +51,7 @@ assert.ok(discs.attributes.uv1);
 
 const station = await load('gangnam-crossing'), avenue = await load('gangnam-avenue');
 const south = await load('gangnam-south'), meritz = await load('meritz-tower');
+const seocho = await load('gangnam-seocho'), yeoksam = await load('gangnam-yeoksam');
 const dial = station.byName('Station dial');
 assert.equal(dial.geometry.index.count,36*3);
 const map = dial.material.map, uv = dial.geometry.attributes.uv;
@@ -64,15 +65,30 @@ for (let i=0; i<uv.count; i++) {
 }
 assert.ok(centre);
 assert.ok(station.byName('Station screens').geometry.attributes.uv1);
-for (const block of [station,avenue,south]) {
+for (const block of [station,avenue,south,seocho,yeoksam]) {
   assert.ok(block.byName('Sky glazing').geometry.attributes.uv1);
   assert.ok(block.site.approxDims && block.site.approxFacade);
 }
-for (const [i,[x,z]] of [[0,[51,1]],[1,[36,34]]]) {
-  const plate = south.site.coll[i];
-  close(south.cast(x,150,z)[0].point.y,plate.h,.05);
-  close(south.cast(x,0,z,[0,1,0])[0].point.y,plate.low,.05);
+for (const [owner,i,x,z] of [[south,0,51,1],[south,1,36,34],[yeoksam,0,-15,-38]]) {
+  const plate = owner.site.coll[i];
+  close(owner.cast(x,150,z)[0].point.y,plate.h,.05);
+  close(owner.cast(x,0,z,[0,1,0])[0].point.y,plate.low,.05);
 }
+
+// The north-facing LED at number 364 is a portrait display. Check actual
+// transformed vertices in metres, regardless of the street rotation.
+const screen = yeoksam.byName('Station screens');
+assert.ok(screen.geometry.attributes.uv1);
+const span = new Box3().setFromObject(screen,true).getSize(new Vector3());
+close(Math.hypot(span.x,span.z),12.6,.05);
+close(span.y,17.3,.05);
+// Rays reach the glass through the semi-circular reveal, with the wider
+// opening at the spring line. Stone must project in front of both edges.
+const depth = (y,z) => yeoksam.cast(-26,y,z,[1,0,0])[0].distance;
+for (const offset of [-4.81,4.81]) {
+  assert.ok(depth(10.1,38.26+offset) > depth(12.85,38.26+offset)+.26);
+}
+assert.ok(depth(12.85,38.26)>depth(14.41,38.26)+.22);
 
 // Load all the GLBs before giving the real worker a local fetch bridge.
 globalThis.fetch = async p => p.endsWith('.json') ? Response.json(JSON.parse(read(p))) :
@@ -108,7 +124,7 @@ function openCrown() {
 const streetTiles = ['8_14','8_15','9_15'].map(key=>decodeChunk(raw('c_'+key)));
 const pins = manifest.namedBuildings.filter(([x,z,,,px,pz]) =>
   Math.hypot(x-4376.57,z-7605.62)<450 && Number.isFinite(px+pz));
-assert.equal(pins.length,24);
+assert.equal(pins.length,33);
 assert.equal(new Set(pins.map(p=>p[3])).size,pins.length);
 for (const [cx,cz,,label,x,z] of pins) {
   let nearest = Infinity;
@@ -132,13 +148,21 @@ for (const [cx,cz,,label,x,z] of pins) {
 
 const distant = decodeHLOD(raw('hlod'));
 let inspected = 0;
-for (const [tile,heights] of [[14,{101:94.6,102:94.6}],[15,{27:99.9,30:77.8,106:72.2,110:98.8}]]) {
-  const key = '8,' + tile, name = '8_' + tile;
+for (const [key,heights,owners] of [
+  ['8,14',{101:94.6,102:94.6},[[avenue,[101,102,322,323]]]],
+  ['8,15',{27:99.9,30:77.8,106:72.2,110:98.8},[
+    [station,[21,26,27,28,29,30,32,96,97,98,99,100,101,109]],
+    [meritz,[104]], [south,[33,85,106,108,110]], [seocho,[86,87,88,89]],
+  ]],
+  ['9,15',{407:85.5},[[yeoksam,[185,186,187,189,407]]]],
+]) {
+  const name = key.replace(',','_');
+  const models = new Map(owners.flatMap(([model,indices])=>indices.map(i=>[i,model])));
   const buffer = raw('c_'+name), data = decodeChunk(buffer);
   self.onmessage({ data:{ type:'build', lod:'near', key, buffer, demBuf:raw('height_4_7'),
     roofParts:manifest.roofParts[key] } });
   assert.ok(built.coll,built.message);
-  if (tile===15) openCrown();
+  if (key==='8,15') openCrown();
   for (const [i,h] of Object.entries(heights)) {
     const b = data.buildings[i], n = b.pts.length/2;
     close(b.h,h);
@@ -153,9 +177,8 @@ for (const [tile,heights] of [[14,{101:94.6,102:94.6}],[15,{27:99.9,30:77.8,106:
   for (const [f,t,hw,,low,top,kind] of signs) {
     if (kind<2 || kind===7) continue;
     const host = f[11], i = data.buildings.findIndex(b => b.pts[0]===host?.pts[0] && b.pts[1]===host?.pts[1]);
-    if (tile===14 ? ![101,102,322,323].includes(i) :
-      ![21,26,27,28,29,30,32,33,85,96,97,98,99,100,101,104,106,108,109,110].includes(i)) continue;
-    const owner = tile===14 ? avenue : i===104 ? meritz : [33,85,106,108,110].includes(i) ? south : station;
+    const owner = models.get(i);
+    if (!owner) continue;
     const normal = new Vector3(f[6],0,f[7]), along = new Vector3(f[8],0,f[9]);
     const mount = f[19] || 0;
     for (const a of (kind===5 ? [0] : [-.88,-.41,0,.41,.88])) for (const h of [low+.11,(low+top)/2,top-.11]) {
@@ -164,10 +187,10 @@ for (const [tile,heights] of [[14,{101:94.6,102:94.6}],[15,{27:99.9,30:77.8,106:
       const ray = new Raycaster(pt,normal.clone().negate(),0,1.27);
       const hit = ray.intersectObjects(owner.meshes)[0];
       const depth = hit ? 1.24-hit.distance : 0;
-      assert.ok(depth<mount+.019,[tile,i,kind,depth,mount].join(', '));
+      assert.ok(depth<mount+.019,[key,i,kind,depth,mount].join(', '));
     }
     inspected++;
   }
 }
-assert.ok(inspected>=70);
+assert.ok(inspected>=105);
 console.log('Station architecture and sign mounts OK',inspected);

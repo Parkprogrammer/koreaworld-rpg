@@ -2,7 +2,7 @@
 
 ## 한국어
 
-강남역은 지형과 주소를 가진 기존 건물에 외벽을 입힌다. 새 외벽의 층 높이는 보도와 지붕 사이에서 정하고 모서리는 이웃 면과 맞댄다. 대지와 1층 상점은 청크가 맡는다. 376번과 374번은 이전 건물보다 넓은 상층부를 따로 만들고 아래 통로는 열어 둔다. 메리츠타워는 공중의 빈 공간을 남기기 위해 업무층 위의 두 날개와 덮개를 따로 그린다.
+강남역은 지형과 주소를 가진 기존 건물에 외벽을 입힌다. 새 외벽의 층 높이는 보도와 지붕 사이에서 정하고 모서리는 이웃 면과 맞댄다. 대지와 1층 상점은 청크가 맡는다. 강남대로 376번, 374번, 372번은 이전 건물보다 넓은 상층부를 따로 만들고 아래 통로는 열어 둔다. 메리츠타워는 공중의 빈 공간을 남기기 위해 업무층 위의 두 날개와 덮개를 따로 그린다.
 
 여의도 LG 트윈타워는 강 쪽의 계단식 입면과 두 동 사이의 저층부를, FKI타워는 접힌 외벽과 회관, 연결 통로를 같은 좌표로 만든다. 압구정로데오역 갤러리아 서관은 두 모서리를 감싸는 유리 원판과 야간 발광에 서로 다른 UV 좌표를 쓴다.
 
@@ -10,7 +10,7 @@
 
 ## English
 
-In Gangnam, the chunk supplies the terrain, address, footprint, roof and street-level shops. Each facade meets the sidewalk and the existing roof. Upper floors at 376 and 374 span a larger outline above an open passage. At Meritz Tower the worker builds two wings and a suspended roof above the offices to keep the sky window open.
+In Gangnam, the chunk supplies the terrain, address, footprint, roof and street-level shops. Each facade meets the sidewalk and the existing roof. Upper floors at 376, 374 and 372 span a larger outline above an open passage. At Meritz Tower the worker builds two wings and a suspended roof above the offices to keep the sky window open.
 
 The LG Twin Towers use a stepped profile facing the river and a lower glazed link. FKI Tower, its folded facade, conference hall and bridge share one local frame. At Galleria West, by Apgujeong Rodeo Station, the glass discs wrap around both corners with separate UV coordinates for the daytime finish and night lighting.
 
@@ -31,6 +31,8 @@ blender -b --factory-startup --python-use-system-env --python-exit-code 1 -P scr
 blender -b --factory-startup --python-use-system-env --python-exit-code 1 -P scripts/blender/station_gangnam_crossing.py
 blender -b --factory-startup --python-use-system-env --python-exit-code 1 -P scripts/blender/station_gangnam_avenue.py
 blender -b --factory-startup --python-use-system-env --python-exit-code 1 -P scripts/blender/station_gangnam_south.py
+blender -b --factory-startup --python-use-system-env --python-exit-code 1 -P scripts/blender/station_gangnam_seocho.py
+blender -b --factory-startup --python-use-system-env --python-exit-code 1 -P scripts/blender/station_gangnam_yeoksam.py
 blender -b --factory-startup --python-use-system-env --python-exit-code 1 -P scripts/blender/block_meritz.py -- public/models/heroes/meritz-tower.glb
 node scripts/compress-heroes.mjs public/models/heroes/meritz-tower.glb
 node scripts/watermark-assets.mjs --all
@@ -49,3 +51,6 @@ node tests/gangnam-station.mjs
 * 건축물대장 공개 항목과 높이, building register heights. [343 GANGNAM](https://zippoom.com/부동산/서울-서초구-서초동-343GANGNAM/aecizu) 99.9 m, [AHN385](https://xn--hq1bk10a0wb12g.kr/building/1000000000000006488555/) 77.8 m, [Opus 407](https://zippoom.com/부동산/서울-서초구-서초동-오퍼스407/4kprwo) 94.6 m, [DS Tower](https://zippoom.com/부동산/서울-서초구-서초동-ds타워/fqrl0r) 94.6 m, [8258](https://zippoom.com/부동산/서울-강남구-역삼동-강남8258빌딩/ol40q5) 72.2 m, [K-Square Gangnam 2](https://zippoom.com/부동산/서울-강남구-역삼동-케이스퀘어강남2/45879w) 98.79 m. 청크에는 0.1 m 단위로 저장한다. Chunk values are rounded to 0.1 m.
 * 강남역 사거리 외관 참고, crossing elevations. [대각빌딩](https://junglim.com/daegak-building/), [미진프라자](https://data.si.re.kr/photo/06a07511db22000), [아라타워](https://www.ooh-wa.com/media/ooh-0356), [전광판 / Displays](https://motnt.kr/Article/?bmode=view&idx=13163569), [시계탑](https://drawingoffice.co.kr/building/742), [인춘재단](https://drawingoffice.co.kr/building/846), [강남A타워](https://cdn.zippoom.com/부동산/서울-강남구-역삼동-강남A타워/5ch676), [메디타워](https://www.drawingcorp.co.kr/office/201).
 * 강남대로 외관 참고, avenue elevations. [Meritz](https://www.keatingarchitecture.com/meritz-securities-tower), [Polycor](https://www.polycor.com/projects/meritz-tower/), [베어스텔](https://bdlogin.co.kr/rent/25290), [YBM](https://drawingoffice.co.kr/building/948), [글라스타워](https://www.drawingcorp.co.kr/building/748), [DS](https://drawingcorp.co.kr/building/95), [서초현대](https://kbland.kr/se/c/1702), [홍우](https://www.drawingcorp.co.kr/building/735), [준빌딩](https://www.bluepinrealty.co.kr/buildings/역삼동-준빌딩), [8258](https://joa-office.co.kr/건물/역삼동/825-8), [케이스퀘어](https://dbritz.kr/prime-assets/?bmode=view&idx=123393960).
+* 강남대로 남쪽, 건물 높이와 층수 / South of Gangnam Station, register heights and storeys. [DF](https://zippoom.com/부동산/서울-서초구-서초동-DFTower\(DF타워\)/x0g13t), [대우도씨에빛](https://zippoom.com/부동산/서울-서초구-서초동-대우도씨에빛/e52xdp), [363](https://zippoom.com/부동산/서울-서초구-서초동-363강남타워/89t2qr), [대우도씨에빛2](https://zippoom.com/부동산/서울-서초구-서초동-대우도씨에빛2/knt9gp/b), [화인](https://zippoom.com/부동산/서울-강남구-역삼동-FINETOWER/qhkq4t), [미왕](https://zippoom.com/부동산/서울-강남구-역삼동-미왕빌딩/bq42d0) 85.5 m, [대륭](https://zippoom.com/부동산/서울-강남구-역삼동-대륭강남타워/c5toiz), [370](https://heyzip.kr/building/1168010100108260023). 370번은 외관도 추정이다. The facade at 370 is an estimate.
+* 서초동 입면 / Seocho elevations. [DF](https://drawingoffice.co.kr/building/847), [대우도씨에빛](https://www.bluepinrealty.co.kr/buildings/서초동-대우도씨에빛), [363](https://www.drawingcorp.co.kr/building/625), [정림건축, 도씨에빛2](https://junglim.com/daewoo-dossie-bit-ii/). 옥외계단 배치와 후면 곡률은 추정이다. Stair layout and rear curvature are estimates.
+* 역삼동 입면 / Yeoksam elevations. [화인](https://drawingoffice.co.kr/building/1722), [동인](https://officefind.co.kr/역삼동826-22동인빌딩), [대륭](https://officefind.co.kr/역삼동826-20대륭강남타워), [미왕](https://www.drawingcorp.co.kr/building/728). [미왕 전광판 / Miwang display](https://adtype.work/gangnam-miwang-building-billboard-ad) 12.6 m x 17.3 m. 설치 높이는 추정이다. Mounting height is estimated.

@@ -4,8 +4,8 @@
   "repo": "https://github.com/yj-yu/koreaworld-rpg",
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
-  "totalAssets": 1757,
-  "layer2Assets": 1652,
+  "totalAssets": 1759,
+  "layer2Assets": 1654,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -9419,6 +9419,35 @@
       ]
     },
     {
+      "path": "models/heroes/gangnam-seocho.glb",
+      "watermarkId": "models/heroes/gangnam-seocho.glb",
+      "sha256": "876f0f83c9654de75054869614dc5b90c4cbf33599875557ce67c6d127f9b48e",
+      "bytes": 1188976,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1844,
+      "matchedBits": 1707,
+      "matchRate": 0.925705,
+      "zScore": 36.5611,
+      "tris": 16292,
+      "quantTransforms": [
+        {
+          "s": [
+            0.00227985089,
+            0.00227985089,
+            0.00227985089
+          ],
+          "t": [
+            -16.8663921,
+            0.0624378696,
+            -73.2923279
+          ]
+        }
+      ]
+    },
+    {
       "path": "models/heroes/gangnam-south.glb",
       "watermarkId": "models/heroes/gangnam-south.glb",
       "sha256": "f4f808ab11bffc03ed82be2dddd9b807460045f02bef6023de83231a99c6c439",
@@ -9484,6 +9513,35 @@
             -30.74017555680001,
             2.7885582956000006,
             -92.25025566400001
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/gangnam-yeoksam.glb",
+      "watermarkId": "models/heroes/gangnam-yeoksam.glb",
+      "sha256": "00bd626eea929b794a3a9df3cc871e0dc613d4789c58a113f76a2e45c713bc13",
+      "bytes": 1175660,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 2013,
+      "matchedBits": 1898,
+      "matchRate": 0.942871,
+      "zScore": 39.7401,
+      "tris": 18253,
+      "quantTransforms": [
+        {
+          "s": [
+            0.00171211059,
+            0.00171211059,
+            0.00171211059
+          ],
+          "t": [
+            -20.247839,
+            -1.75138152,
+            -58.9889984
           ]
         }
       ]

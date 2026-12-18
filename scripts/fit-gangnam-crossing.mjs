@@ -35,6 +35,15 @@ const south = {
   ...intersection, id: 'gangnam-south', name: '강남역 남쪽 강남대로', gu: '강남구',
   h: 102, r: 114, glb: 'models/heroes/gangnam-south.glb', coll: [],
 };
+const west = {
+  ...intersection, id: 'gangnam-seocho', name: '강남대로 서초동', h: 110, r: 94,
+  glb: 'models/heroes/gangnam-seocho.glb', coll: [],
+};
+const east = {
+  ...intersection, id: 'gangnam-yeoksam', name: '강남대로 역삼동', gu: '강남구',
+  h: 96, r: 80, hostChunk: [9, 15], glb: 'models/heroes/gangnam-yeoksam.glb', coll: [],
+};
+const westHosts = new Set([86, 87, 88, 89]);
 const southHosts = new Set([33, 85, 106, 108, 110]);
 const sources = new Map([
   // index, ring digest, original height in dm, optional replacement in dm
@@ -47,6 +56,10 @@ const sources = new Map([
   [32, ['2045555925fb6d53', 838]],
   [33, ['eb2a82c5677cb363', 981]], // Seocho Hyundai Tower
   [85, ['130e0b04482af091', 826]], // Hongwoo
+  [86, ['129707539b19e510', 1022]], // DF Tower
+  [87, ['a1356214fed7ff83', 1018]], // Dossie Bit I
+  [88, ['ee3a7eafc5ee100a', 687]], // 363 Gangnam Tower
+  [89, ['976c3c32250131fc', 898]], // Dossie Bit II
   [96, ['d7a1d63da13d883a', 406]],
   [97, ['c22c1e96b09ad9ee', 576]],
   [98, ['0771ae58ef0092a7', 533]],
@@ -65,8 +78,15 @@ const north = new Map([
   [322, ['1760f4eb887ca45a', 569]], // Gangnam-daero 408
   [323, ['012a9f8cbfd013dd', 822]], // Gangnam-daero 406
 ]);
-// The two northern entries share indices with other lots in 8,15.
-// Use the street number for those two in the exported Blender plan.
+const eastern = new Map([
+  [185, ['397828f31880a190', 901]], // Daeryung Gangnam Tower
+  [186, ['8afbc6123c2b69cb', 189]], // Dongin
+  [187, ['3d256e4e766a2ec9', 240]], // Gangnam-daero 370
+  [189, ['3b2c1fa26430731c', 681]], // Fine Tower
+  [407, ['9e65333d051586b0', 630, 855]], // Miwang
+]);
+// Use distinct street numbers for lots with overlapping chunk indices.
+const eastId = i => i === 407 ? 364 : i;
 const northId = i => i === 101 ? 411 : i === 102 ? 407 : i;
 const arch = edit('data/arch-map/index.json');
 function checkLots(key, sources) {
@@ -104,14 +124,19 @@ function checkLots(key, sources) {
   edits.set(path, () => inst);
   return decodeChunk(Uint8Array.from(buf).buffer).buildings;
 }
-const buildings = checkLots('8_15', sources);
-const northernBuildings = checkLots('8_14', north);
+const sections = [
+  ['8,15', sources, i => i, i => westHosts.has(i) ? west : southHosts.has(i) ? south : intersection],
+  ['8,14', north, northId, () => avenue],
+  ['9,15', eastern, eastId, () => east],
+];
 const manifest = edit('chunks/manifest.json');
 const { lat, lon, kx, kz } = manifest.origin;
 const x0 = (intersection.lon - lon) * kx, z0 = (lat - intersection.lat) * kz;
 const c = Math.cos(intersection.ry), s = Math.sin(intersection.ry);
-south.lat = intersection.lat - 172*c/kz;
-south.lon = intersection.lon + 172*s/kx;
+for (const [site, x, z] of [[south, 0, 172], [west, -44, 308], [east, 46, 293]]) {
+  site.lat = intersection.lat - (z*c-x*s)/kz;
+  site.lon = intersection.lon + (x*c+z*s)/kx;
+}
 
 function plan(i, rows, center) {
   const { h, pts } = rows[i];
@@ -134,9 +159,16 @@ function plan(i, rows, center) {
   const roof = Math.max(Math.min(sum/n, heightAt(cx,cz)) + h, crest + 2.6);
   return { cx, cz, ring, street, h, top: roof - base };
 }
-const lots = {};
-for (const i of sources.keys()) lots[i] = plan(i, buildings, southHosts.has(i) ? south : intersection);
-for (const i of north.keys()) lots[northId(i)] = plan(i, northernBuildings, avenue);
+const lots = {}, hosts = {};
+for (const [key, indices, alias, center] of sections) {
+  const rows = checkLots(key.replace(',', '_'), indices);
+  for (const i of indices.keys()) {
+    const id = alias(i);
+    assert.ok(!hosts[id], 'Repeated lot ' + id);
+    hosts[id] = rows[i];
+    lots[id] = plan(i, rows, center(i));
+  }
+}
 
 // Retain the surveyed ground-floor units and the service kiosk behind 8258.
 // Above the retail floors the new office plates are wider. The side return
@@ -152,6 +184,25 @@ for (const [id, outline, sill] of [
   site.upper = { ring: pts, low };
   south.coll.push({ pts, low, h: site.top });
 }
+// Fine Tower has a narrower entrance and a continuous glazed upper plate.
+// The two stair runs sit parallel and perpendicular to the Dossie Bit II lot.
+const fine = lots[189];
+fine.upper = { ring: [[-16.8,-57.98],[19.33,-57.98],[19.33,-32.57],[-16.8,-32.57]],
+  low: fine.top-fine.h+9.8 };
+east.coll.push({ pts: fine.upper.ring, low: fine.upper.low, h: fine.top });
+// The four arcade columns stand under the overhang, away from the doors.
+for (const i of [1,5]) {
+  const [x,z] = fine.ring[i], [x1,z1] = fine.ring[i+1];
+  const dx = x1-x, dz = z1-z, span = Math.hypot(dx,dz);
+  for (const t of [.15,.85]) {
+    const cx = x+t*dx+2.32*dz/span, cz = z+t*dz-2.32*dx/span;
+    const pts = [[-.32,-.32],[.32,-.32],[.32,.32],[-.32,.32]].map(([u,v]) =>
+      [cx+(u*dx-v*dz)/span, cz+(u*dz+v*dx)/span]);
+    east.coll.push({ pts, h:fine.upper.low });
+  }
+}
+west.coll.push({ pts: [[15.42,54.52],[17.68,54.52],[17.68,64.14],[15.42,64.14]], h: lots[89].street[1]+4.29 },
+  { pts: [[-10.51,47.18],[-7.87,47.18],[-7.87,54.71],[-10.51,54.71]], h: lots[89].street[5]+.89 });
 if (process.argv.includes('--plan')) {
   console.log(JSON.stringify(lots));
   process.exit(0);
@@ -167,20 +218,20 @@ const entries = {
   85: ['홍우빌딩',3], 96: ['시계탑빌딩',23], 97: ['이즈타워',1], 98: ['인춘재단빌딩',5],
   99: ['강남A타워',3], 100: ['메디타워',0], 101: ['미진프라자',2], 104: ['메리츠타워',2],
   106: ['강남8258빌딩',1], 108: ['준빌딩',1], 109: ['강남센터빌딩',10], 110: ['케이스퀘어 강남2',4],
+  86: ['디에프타워',9], 87: ['대우도씨에빛',0], 88: ['363강남타워',4], 89: ['대우도씨에빛2',1],
+  185: ['대륭강남타워',1], 186: ['동인빌딩',1], 187: ['강남대로 370',6], 189: ['화인타워',3],
+  364: ['미왕빌딩',6],
   322: ['YBM강남센터',1], 323: ['글라스타워',1], 407: ['오퍼스407',3], 411: ['DS타워',7],
 };
 for (const [id,[label,edge]] of Object.entries(entries)) {
-  const site = lots[id], n = Number(id);
-  const rows = n === 407 ? northernBuildings[102] : n === 411 ? northernBuildings[101] :
-    n >= 322 ? northernBuildings[n] : buildings[n];
-  const p = rows.pts, i = 2*edge, j = (i+2)%p.length;
+  const site = lots[id], p = hosts[id].pts, i = 2*edge, j = (i+2)%p.length;
   const dx = p[j]-p[i], dz = p[j+1]-p[i+1], step = 1.8/Math.hypot(dx,dz);
   const px = Math.round(10*((p[i]+p[j])/2 + dz*step))/10;
   const pz = Math.round(10*((p[i+1]+p[j+1])/2 - dx*step))/10;
   const hits = manifest.namedBuildings.filter(([x,z]) => Math.hypot(x-site.cx,z-site.cz)<4);
   assert.ok(hits.length<=1);
   const row = hits[0] || [Math.round(site.cx),Math.round(site.cz)];
-  assert.ok(!hits[0] || [label,'동양화재 신사옥','강남센타'].includes(row[3]),id);
+  assert.ok(!hits[0] || [label,'동양화재 신사옥','강남센타','DF Tower(DF타워)','363강남빌딩'].includes(row[3]),id);
   row.splice(2,4,Math.round(site.h),label,px,pz);
   if (!hits[0]) manifest.namedBuildings.push(row);
 }
@@ -209,19 +260,22 @@ const mounts = {
   26: { 1:69, 2:69, 3:55 }, 27: { 0:35, 1:31 }, 28: { 1:36 },
   29: { 5:27 }, 30: { 5:66 }, 32: { 0:19, 1:47, 2:19, 3:47 },
   85: { 1:23, 2:23, 3:23 },
+  86: { 3:21, 15:35 }, 87: { 2:21, 6:24 }, 88: { 3:18, 4:21, 5:18 },
+  89: { 1:21, 5:85 },
   96: { 12:43, 23:22 }, 97: { 1:68, 12:19, 13:19, 14:19, 16:19 },
   98: { 0:24, 1:21, 5:51, 7:37, 9:21 },
   99: { 2:23, 4:23 }, 100: { 0:63, 1:23, 2:23, 3:43 },
   101: { 2:30, 3:30, 5:30, 6:26, 7:66 }, 104: { 2:67 }, 106: { 1:39 },
   108: { 0:39, 1:60, 3:14 }, 109: { 10:45 }, 110: { 0:39, 1:39 },
+  185: { 1:22 }, 187: { 5:43 }, 189: { 6:61 },
   323: { 1:68 },
 };
 manifest.signMountCm ??= {};
-for (const [key,indices,all] of [['8,15',sources,buildings], ['8,14',north,northernBuildings]]) {
+for (const [key, indices, alias] of sections) {
   const rows = manifest.signMountCm[key] = {};
   for (const i of indices.keys()) {
-    const p = all[i].pts;
-    for (const [edge, cm] of Object.entries(mounts[key === '8,14' ? northId(i) : i] || {})) {
+    const p = hosts[alias(i)].pts;
+    for (const [edge, cm] of Object.entries(mounts[alias(i)] || {})) {
       const id = Math.round(p[2*edge]*10) + ',' + Math.round(p[2*edge+1]*10);
       assert.ok(!(id in rows) && !id.includes('NaN'));
       rows[id] = cm;
@@ -233,7 +287,7 @@ const skyline = read('chunks/hlod.bin');
 const blocks = decodeHLOD(Uint8Array.from(skyline).buffer);
 assert.ok(skyline.equals(Buffer.from(encodeHLOD(blocks))), 'HLOD layout changed');
 assert.equal(blocks.length, manifest.hlod.blocks);
-for (const [i, previous] of [[27,473], [407,533], [411,568]]) {
+for (const [i, previous] of [[27,473], [364,630], [407,533], [411,568]]) {
   const { cx, cz, h } = lots[i];
   const hits = blocks.filter(b => Math.hypot(b.cx - cx, b.cz - cz) < 6);
   assert.equal(hits.length, 1);
@@ -263,7 +317,7 @@ manifest.hlod.bytes = manifest.stats.hlodBytes = lod.length;
 edits.set('chunks/hlod.bin', () => lod);
 
 const meta = edit('data/landmarks-meta.json'), world = edit('data/world-static.json');
-for (const site of [intersection, avenue, south]) {
+for (const site of [intersection, avenue, south, west, east]) {
   assert.ok(!world.heroLandmarks.some(m => m.id === site.id));
   const existing = meta.meta.filter(m => m.id === site.id);
   assert.ok(existing.length <= 1 && (!existing.length || existing[0].glb === site.glb));
@@ -281,15 +335,28 @@ const names = edit('data/tower-names.json');
 for (let i = names.length - 1; i >= 0; i--) {
   const [x, z, , , , , , title] = names[i];
   const id = { '아라타워': 21, '이즈타워': 97, '통영빌딩': 26, '대각빌딩': 29, '미진프라자': 101, '강남센터빌딩': 109, '메리츠타워': 104,
-    '서초현대타워주상복합': 33, '홍우빌딩': 85 }[title];
+    '서초현대타워주상복합': 33, '홍우빌딩': 85, '에이플러스에셋타워': 86, '덕흥빌딩': 88,
+    '대륭강남타워': 185, '화인타워': 189 }[title];
   if (id && Math.hypot(x - lots[id].cx, z - lots[id].cz) < 11) names.splice(i, 1);
 }
 // The old building name on the map predates the tower at number 374.
-const sign = edit('chunks/s_8_15.json').find(([x,z,,kind]) => x === 4493.4 && z === 7807 && kind === 6);
+const signs = edit('chunks/s_8_15.json');
+const sign = signs.find(([x,z,,kind]) => x === 4493.4 && z === 7807 && kind === 6);
 assert.ok(['형제빌딩', '케이스퀘어 강남2'].includes(sign[4]));
 sign[4] = '케이스퀘어 강남2';
+const old363 = signs.find(([x,z,,kind]) => x === 4446.8 && z === 7912.9 && kind === 6);
+assert.ok(['덕흥빌딩', '363강남타워'].includes(old363[4]));
+old363[4] = '363강남타워';
+const old369 = signs.find(([x,z,,kind]) => x === 4455.6 && z === 7870.6 && kind === 4);
+assert.ok(['에이플러스에셋타워', '디에프타워'].includes(old369[4]));
+old369[4] = '디에프타워';
 const en = read('i18n/en.json').toString(), dict = JSON.parse(en);
 const labels = {
+  [east.name]: 'Gangnam-daero, Yeoksam-dong', [west.name]: 'Gangnam-daero, Seocho-dong',
+  '디에프타워': 'DF Tower', '대우도씨에빛': 'Daewoo Dossie Bit', '대우도씨에빛2': 'Daewoo Dossie Bit II',
+  '363강남타워': '363 Gangnam Tower', '대륭강남타워': 'Daeryung Gangnam Tower',
+  '동인빌딩': 'Dongin Building', '강남대로 370': '370 Gangnam-daero',
+  '화인타워': 'Fine Tower', '미왕빌딩': 'Miwang Building',
   [south.name]: 'Gangnam-daero south of Gangnam Station',
   '강남A타워': 'Gangnam A Tower', '메디타워': 'Medi Tower', '오퍼스407': 'Opus 407', 'DS타워': 'DS Tower',
   '케이스퀘어 강남2': 'K-Square Gangnam 2', '준빌딩': 'Jun Building', '강남8258빌딩': 'Gangnam 8258 Building',
@@ -317,4 +384,4 @@ if (process.argv.includes('--check') && changed.length) {
   throw new Error('Gangnam Station out of sync in ' + changed.map(([file]) => file).join(', '));
 }
 for (const [file, bytes] of changed) writeFileSync(new URL('../public/' + file, import.meta.url), bytes);
-console.log('Gangnam Station, lots ' + (sources.size + north.size) + ', files changed ' + changed.length);
+console.log('Gangnam Station, lots ' + Object.keys(lots).length + ', files changed ' + changed.length);
