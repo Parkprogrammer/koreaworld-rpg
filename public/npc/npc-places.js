@@ -26,7 +26,7 @@ function passUmbrella(a,g,shared,side,forward,cy,sy,h,now,matrix) {
   // A pause can end sharing in one step. Return from the current pose,
   // including if the pair breaks up halfway through the handover.
   g.time = now;
-  g.exchange = !a.carry && g.tx*side < 0 ? Math.sign(side) : 0;
+  g.exchange = !held(a) && g.tx*side < 0 ? Math.sign(side) : 0;
   // Walking half a metre can take just a quarter second. Give each
   // arm time to lift and lower without slowing the actual walk.
   const step = dt / (g.tx*side < 0 ? 1 : .62);
@@ -40,7 +40,7 @@ function passUmbrella(a,g,shared,side,forward,cy,sy,h,now,matrix) {
   g.y += (a.y+g.ty-g.y)*k;
   const span = 1+.55*k, m = matrix.elements;
   m[0]*=span; m[2]*=span; m[8]*=span; m[10]*=span;
-  if (a.carry) {
+  if (held(a)) {
     const lower = k * min(.19,max(0,g.y-a.y-.77-h*.74));
     m[5] += lower/.56;
     g.y -= lower;
@@ -68,10 +68,12 @@ function crowdGrip(a, slot, grip, c, s) {
   const width = a.hs * (a.wf || 1), dx = grip.x-(m?.[k+12] ?? a.x), dz = grip.z-(m?.[k+14] ?? a.z);
   const x = (c*dx-s*dz)/width, y = (grip.y-.77-a._gy)/a.hs, z = (s*dx+c*dz)/width;
   const {y:cz,z:cy} = slot.pivot;
-  const side = a.carry || x>=0 ? 1 : -1;
+  const side = held(a) || x>=0 ? 1 : -1;
   const localY = cy + (y-cy)*ct + (z-cz)*st, localZ = cz - (y-cy)*st + (z-cz)*ct;
   slot.fade.setW(i,side*(byte(x*160+96)*65536 + byte(localY*128)*256 + byte(localZ*160+96)));
 }
+// 원경 군중 메쉬의 오른손은 가방을 숨겨도(빈손 시민, 상인) 쥔 모양이라 우산은 늘 다른 손으로
+const held = a => !!(a.carry || a.bagHand);
 const byte = x => min(255,max(0,Math.round(x)));
 
 // NPC 장소별 일상 (번들 밖 모듈, src/npc/index.js가 준비 뒤 한 번 불러옴. 실패하면 기존 군중 그대로)
@@ -799,7 +801,7 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
           // the shaft lateral enough to pass the brim and clear the face.
           const h = a.hM || 1.6, span=a.sit || a.passGrip || a.fadeMode===-2 ? 1 : min(1,h/1.33);
           const reach=max(.67*span,min(1,h*(a.wf || 1)/1.73));
-          const side = (a.carry || q & 1 ? .21 : -.21) * max(.78*span,reach) + beat[0]*span;
+          const side = (held(a) || q & 1 ? .21 : -.21) * max(.78*span,reach) + beat[0]*span;
           // Follow the hips through the same sit/stand fade as the body.
           // A fixed fraction of standing height puts a short user's grip
           // below the lap and the canopy through the head on entry.

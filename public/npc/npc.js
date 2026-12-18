@@ -1453,7 +1453,7 @@ export function createNpcManager(
         } else if (ag.arch !== 'kr-senior-m') {
           // 근무하는 상인의 가방만 원경과 근경에서 함께 내린다. 지팡이와 손님 짐은 그대로 둔다.
           ag.lk[0] = -Math.abs(ag.lk[0]);
-          ag.carry = undefined;
+          ag.carry = undefined; ag.bagHand = true;
         }
         keptCr.delete(cr[slot]._cid);
         cr[slot] = ag;
