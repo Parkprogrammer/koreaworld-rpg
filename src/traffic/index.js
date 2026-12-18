@@ -1752,7 +1752,9 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
     if (!e.sep && !e.ow) return L < 0 ? -L : (laneRight(e, s) - L) * 0.5;
     if (s >= 0 && e.forkStart) L = Mmin(L, s * e.forkStart);
     if (s >= 0 && e.forkEnd) L = Mmin(L, (e.L - s) * e.forkEnd);
-    return Mmax(-L, -(e.sep || e.w) * 0.5);
+    const m = Mmax(-L, -(e.sep || e.w) * 0.5);
+    // 정밀도로지도 1차로가 두 일방 지도선 가운데보다 왼쪽이면(맞은편도 조사 차로를 따를 때, hd-traffic.js medians) 그 차로까지 쓴다.
+    return s >= 0 && e.hd?.lm && e.sep ? Mmax(1 - e.sep, Mmin(m, e.hd.ln.at(s, 0) - 1.6)) : m;
   };
   const tlS = [0, 0];
   // e.nl: OSM 차로 수(public/carjack/street-traffic.js가 채움). 그린 차도 폭보다 많을 수는 없다
