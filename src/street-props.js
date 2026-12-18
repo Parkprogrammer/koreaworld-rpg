@@ -203,6 +203,7 @@ export function createStreetProps({ scene, streamer, coll, isLowSpec, heightAt, 
   }
   // 실제 재계산하는 청크만 이웃 목록 복사,격자 구축(리뷰 nit 2), 단계마다 yield(시간 분할)
   function* chunkJob(tx, tz, shop, rm, sig) { // rm: 이 청크 ±12m에 닿는 도로 메시 geometry(groundIndex용), 서명과 같은 목록
+    if (streamer.korea?.north?.skipProps(mesh.name, tx, tz)) return [];
     const k = `${tx},${tz}`, s = sig.slice(1, 37);
     let e = NB.get(k), r;
     if (!same(e?.s, s)) NB.set(k, e = { s, j: near(tx, tz) }); // 공용 3×3 입력

@@ -69,9 +69,12 @@
       if (p.h < hmin || !s.includes(p.lit)) continue;
       const m = p.re.exec(s);
       if (!m) continue;
+      if (p.lit === '역' && NOSTN.test(m[1] + '역') && !exact.has(sq(m[1]))) continue; // '상업지역'은 역 이름이 아니다
       if (m.slice(1).some((c, i) => (p.mult[p.names[i]] && !NUM.test(c)) || (p.strict && /\S\s+\S/.test(c.trim()) && !NUM.test(c)))) continue;
-      let v = p.v; lastP = p;
-      p.names.forEach((n, i) => { const c = m[i + 1]; v = v.split('{' + n + '}').join(p.mult[n] > 0 ? big(c, p.mult[n]) : part(c)); });
+      let v = p.v;
+      // 직업({o})이 문장 가운데 오면 소문자로 ('Can I finish the small shop owner work today?', 11차 비평). 고유명사처럼 보이는 것(대문자 둘 이상)은 그대로
+      p.names.forEach((n, i) => { const c = m[i + 1]; let x = p.mult[n] > 0 ? big(c, p.mult[n]) : part(c); if (n === 'o' && v.indexOf('{o}') > 0 && exact.has(sq(c)) && /^[A-Z][a-z]+(?: [a-z&]+)*$/.test(x)) x = x[0].toLowerCase() + x.slice(1); v = v.split('{' + n + '}').join(x); });
+      lastP = p; // 자리 채우기(part)가 안에서 look을 다시 불러 lastP를 바꾸므로 끝에 둔다 ('🌇 해넘이 도장: {0}..'가 그림 글자 떼기로 빠지던 것)
       return v.replace(/ {2,}/g, ' ').replace(/ ([,.)])/g, '$1').trim();
     }
     return null;
@@ -130,7 +133,8 @@
     // A key written for the whole text ("🏆 {0} 도시철도 역 수집 완성! +{1} XP, {2}원") comes first: its own Korean covers most of the text,
     // so splitting at "!" or ", " (where a short pattern such as "🏆 {0}!" would romanize the rest as a name) is not tried
     if (!exact.has(t)) { const hc = (t.match(/[가-힣]/g) || []).length, w = hc && look(t, Math.ceil(hc * 0.6)); if (w && !HAN.test(w)) return (em && lastP && !lastP.re.source.startsWith('^' + esc(em[1].trim())) && emx()) || w; }
-    if (em) { const x = emx(); if (x) return x; }
+    // 같은 그림 글자로 시작하는 키는 이름 자리가 길어도(한글 비율 기준에 못 미쳐도) 그림 글자 떼기보다 먼저 ('🌇 해넘이 도장: 강화 마니산 ..')
+    if (em) { const w2 = look(t, 3); if (w2 && !HAN.test(w2) && lastP?.re.source.startsWith('^' + esc(em[1].trim()))) return w2; const x = emx(); if (x) return x; }
     // 키 자체가 쉼표를 품고 줄 전체에 맞으면(한글 6자 이상) 문장, 쉼표로 나누기보다 먼저 ('{0} {1} 시간, {2}(으)로 가 볼까요?'가 '동네' 뒤에서 잘려 'It's Jung Walk', 10차 비평)
     if (!exact.has(t) && t.includes(', ')) { const w0 = look(t); if (w0 && !HAN.test(w0) && lastP && lastP.h >= 6 && /, /.test(lastP.re.source)) return w0; }
     // Several sentences in one text node (citizen talk, news): when every sentence has its own entry, use those.
@@ -211,25 +215,45 @@
     });
     return o;
   }
-  const SUF = [[/특별자치도$/, ' Special Self-Governing Province'], [/특별자치시$/, ' Special Self-Governing City'], [/광역시$/, ' Metropolitan City'], [/특별시$/, ' Special City'], [/(?<=[가-힣]{2})도$/, '-do'], [/역$/, ' Station'], [/입구$/, ' Entrance'], [/빌딩$/, ' Building'], [/타워$/, ' Tower'], [/대교$/, ' Bridge'], [/시장$/, ' Market'], [/광장$/, ' Plaza'], [/공원$/, ' Park'], [/대학교$/, ' University'], [/터널$/, ' Tunnel'], [/궁$/, 'gung Palace'], [/병원$/, ' Hospital'], [/마트$/, ' Mart'], [/약국$/, ' Pharmacy'], [/식당$/, ' Restaurant'], [/편의점$/, ' Convenience Store'], [/정육점$/, ' Butcher'], [/꽃집$/, ' Flower Shop'], [/서점$/, ' Bookstore'], [/(?<=[가-힣]{2})문고$/, ' Books'], [/베이커리$/, ' Bakery'], [/(?<=[가-힣]{2})슈퍼$/, ' Supermarket'], [/반찬$/, ' Side Dishes'], [/학교$/, ' School'], [/구$/, '-gu'], [/동$/, '-dong'], [/시$/, '-si'], [/군$/, '-gun'], [/읍$/, '-eup'], [/면$/, '-myeon'], [/(?<=[가-힣]{2})로$/, '-ro'], [/(?<=[가-힣]{2})길$/, '-gil']];
+  const SUF = [[/특별자치도$/, ' Special Self-Governing Province'], [/특별자치시$/, ' Special Self-Governing City'], [/광역시$/, ' Metropolitan City'], [/특별시$/, ' Special City'], [/(?<=^(?:경기|강원|제주|경상|전라|충청|평안|황해|함경|[가-힣]{2}[북남]))도$/, '-do'], [/사거리$/, ' Intersection'], [/(?<=[가-힣]{2})관광호텔$/, ' Tourist Hotel'], [/(?<=[가-힣]{2})호텔$/, ' Hotel'], [/오거리$/, ' Five-way Junction'], [/삼거리$/, ' Junction'], [/역$/, ' Station'], [/입구$/, ' Entrance'], [/빌딩$/, ' Building'], [/타워$/, ' Tower'], [/대교$/, ' Bridge'], [/시장$/, ' Market'], [/광장$/, ' Plaza'], [/공원$/, ' Park'], [/대학교$/, ' University'], [/터널$/, ' Tunnel'], [/궁$/, 'gung Palace'], [/병원$/, ' Hospital'], [/마트$/, ' Mart'], [/약국$/, ' Pharmacy'], [/식당$/, ' Restaurant'], [/편의점$/, ' Convenience Store'], [/정육점$/, ' Butcher'], [/꽃집$/, ' Flower Shop'], [/서점$/, ' Bookstore'], [/(?<=[가-힣]{2})문고$/, ' Books'], [/베이커리$/, ' Bakery'], [/(?<=[가-힣]{2})슈퍼$/, ' Supermarket'], [/반찬$/, ' Side Dishes'], [/학교$/, ' School'], [/구$/, '-gu'], [/동$/, '-dong'], [/시$/, '-si'], [/군$/, '-gun'], [/읍$/, '-eup'], [/면$/, '-myeon'], [/(?<=[가-힣]{2})로$/, '-ro'], [/(?<=[가-힣]{2})길$/, '-gil']];
   const SUR = { 김: 'Kim', 이: 'Lee', 박: 'Park', 최: 'Choi', 정: 'Jung', 강: 'Kang', 조: 'Cho', 윤: 'Yoon', 장: 'Jang', 임: 'Lim', 한: 'Han', 오: 'Oh', 서: 'Seo', 신: 'Shin', 권: 'Kwon', 황: 'Hwang', 안: 'Ahn', 송: 'Song', 류: 'Ryu', 유: 'Yoo', 전: 'Jeon', 홍: 'Hong', 고: 'Ko', 문: 'Moon', 양: 'Yang', 손: 'Son', 배: 'Bae', 백: 'Baek', 허: 'Heo', 노: 'Noh', 심: 'Shim', 하: 'Ha', 곽: 'Kwak', 성: 'Sung', 차: 'Cha', 주: 'Joo', 우: 'Woo', 구: 'Koo', 민: 'Min', 진: 'Jin', 나: 'Na', 지: 'Ji', 엄: 'Eom', 변: 'Byun', 채: 'Chae', 원: 'Won', 천: 'Cheon', 방: 'Bang', 공: 'Kong', 현: 'Hyun', 함: 'Ham', 염: 'Yeom', 여: 'Yeo', 석: 'Seok', 추: 'Choo', 도: 'Do', 소: 'So', 설: 'Seol', 선: 'Sun', 마: 'Ma', 길: 'Gil', 표: 'Pyo', 명: 'Myung', 기: 'Ki', 반: 'Ban', 왕: 'Wang', 금: 'Geum', 옥: 'Ok', 육: 'Yuk', 인: 'In', 맹: 'Maeng', 제: 'Je', 모: 'Mo', 남: 'Nam', 탁: 'Tak', 국: 'Kook', 어: 'Eo', 은: 'Eun', 편: 'Pyeon', 용: 'Yong', 예: 'Ye', 경: 'Kyung', 봉: 'Bong', 사: 'Sa', 부: 'Boo', 가: 'Ka', 복: 'Bok', 태: 'Tae', 목: 'Mok', 형: 'Hyung', 피: 'Pi', 두: 'Doo', 감: 'Kam', 음: 'Eum', 빈: 'Bin', 동: 'Dong', 온: 'On', 호: 'Ho', 범: 'Beom', 좌: 'Jwa', 팽: 'Paeng', 승: 'Seung', 간: 'Kan', 상: 'Sang', 시: 'Si', 갈: 'Gal', 위: 'Wi', 연: 'Yeon', 단: 'Dan', 견: 'Gyeon', 당: 'Dang' };
   const cap = x => x.charAt(0).toUpperCase() + x.slice(1);
   const FIX = { 경남공고: 'Gyeongnam Technical High School', 서울대입구: "Seoul Nat'l Univ.", 홍대입구: 'Hongik Univ.', 건대입구: 'Konkuk Univ.', 숙대입구: "Sookmyung Women's Univ.", 성신여대입구: "Sungshin Women's Univ.", 총신대입구: 'Chongshin Univ.', 서울: 'Seoul', 부산: 'Busan', 대구: 'Daegu', 인천: 'Incheon', 광주: 'Gwangju', 대전: 'Daejeon', 울산: 'Ulsan', 세종: 'Sejong', 경기: 'Gyeonggi', 강원: 'Gangwon', 충북: 'Chungbuk', 충남: 'Chungnam', 전북: 'Jeonbuk', 전남: 'Jeonnam', 경북: 'Gyeongbuk', 경남: 'Gyeongnam', 제주: 'Jeju', 종로: 'Jongno', 한강: 'Han River' };
   // Place type words inside a name ('혜화동 근무지', '성수동 크리에이티브 지구'): read as English words, never romanized (9th critic: Geunmuji, Saenghwalgwon)
-  const PW = { 지구: 'district', 업무지구: 'business district', 상업지구: 'commercial district', 근무지: 'workplace', 생활권: 'area', 일터: 'workplace', 집: 'home', 동네: 'neighborhood', 학교: 'school', 주택가: 'residential area', 단지: 'complex', 골목: 'alley', 거리: 'street', 시내: 'downtown', 상가: 'shops', 사무실: 'office', 오피스: 'office', 본관: 'main building', 캠퍼스: 'campus', 근처: 'nearby', 사옥: 'office building' };
+  const PW = { 및: 'and', 관광: 'tourist', 지구: 'district', 지역: 'area', 구역: 'zone', 상업: 'commercial', 주거: 'residential', 공업: 'industrial', 녹지: 'green', 금융업무지구: 'financial business district', 금융지구: 'financial district', 관광지구: 'tourist district', 산업지구: 'industrial district', 업무지구: 'business district', 사거리: 'Intersection', 오거리: 'Five-way Junction', 삼거리: 'Junction', 상업지구: 'commercial district', 근무지: 'workplace', 생활권: 'area', 일터: 'workplace', 집: 'home', 동네: 'neighborhood', 학교: 'school', 주택가: 'residential area', 단지: 'complex', 골목: 'alley', 거리: 'street', 시내: 'downtown', 상가: 'shops', 사무실: 'office', 오피스: 'office', 본관: 'main building', 캠퍼스: 'campus', 근처: 'nearby', 사옥: 'office building' };
+  // 역 이름: #near, 지하철 안내와 같은 표(en.json의 역 이름 줄기)로 읽고 ' Station'을 붙인다. '서울역역'처럼 겹친 역은 하나로
+  //   (11차 비평: 'Jongno3가역', 'Seoul Station Station', 'Gosokteomineol Station'). 지역, 구역, 무역 같은 낱말은 역 이름이 아니다
+  const STN = /^[가-힣\d.]*[가-힣\d]역+$/, NOSTN = /(?:상업|주거|공업|녹지|관할|개발|보호|금지|통제|위험|제한|관광|특별|흡연|금연|주차|해당|인근|이웃|해안|산간|농촌|도시|일부|피해|재난|격리|전)(?:지역|구역)$|^(?:지역|구역|영역|무역|권역|광역|해역|유역|전역|수역)$/;
+  function stnEn(w) {
+    const w1 = w.replace(/역+$/, '역'), st = w1.slice(0, -1);
+    const e0 = exact.get(st);
+    if (e0 != null && !HAN.test(e0) && e0.length < 40) return /Station$/.test(e0) ? e0 : e0 + ' Station';
+    if (NOSTN.test(w) && !/역역$/.test(w)) return null;
+    const ex = exact.get(w1); if (ex != null && !HAN.test(ex) && ex.length < 40) return ex.replace(/ Stn\.$/, ' Station').replace(/(?: Station)+$/, ' Station');
+    const g = /^([가-힣]+)(\d+)가$/.exec(st);
+    const r = g ? (FIX[g[1]] || cap(roman(g[1]))) + ' ' + g[2] + '-ga' : romanWord(st, 0, [st]);
+    return (r + ' Station').replace(/(?: Station)+$/, ' Station');
+  }
   function romanWord(w, i, all) {
     const m = /^([가-힣]+)(.*)$/.exec(w);
     if (!m) return w;
     if (FIX[m[1]]) return FIX[m[1]] + m[2];
     if (PW[m[1]]) return PW[m[1]] + m[2];
+    if (STN.test(m[1]) && !m[2]) { const r = stnEn(m[1]); if (r) return r; }
+    if (/^호텔[가-힣]{2,}$/.test(m[1])) return 'Hotel ' + romanWord(m[1].slice(2), 0, [m[1]]) + m[2]; // 호텔국도 -> Hotel Gukdo
+    // '금융업무지구', 'OO지구': 지구는 구(-gu)가 아니라 종류 말 (11차 비평: Geumyungeommuji-gu)
     const known = x => { const e = x.length >= 2 && exact.get(x); return e && !HAN.test(e) && e.length < 40 ? e : null; };
+    const za = NOSTN.test(m[1] + '') && /^([가-힣]+?)(지역|구역)$/.exec(m[1]); // '상업지역', '관할구역': 역 이름이 아니라 종류 말
+    if (za) { const a = PW[za[1]] || known(za[1]); return (a ? a.toLowerCase() : cap(roman(za[1]))) + (za[2] === '지역' ? ' area' : ' zone') + m[2]; }
+    const dz = /^([가-힣]+?)((?:업무|상업|관광|산업|금융)?지구)$/.exec(m[1]);
+    if (dz && dz[1].length >= 1 && !/^(?:지구)$/.test(m[1])) { const k2 = dz[1] + dz[2]; if (PW[k2]) return PW[k2] + m[2]; const a = known(dz[1]); return (a ? a : cap(roman(dz[1]))) + ' ' + PW[dz[2]] + m[2]; }
     // 사전에 있는 말이 사람 이름 규칙보다 먼저 ('서울숲'이 'Seo Ulsup'으로, 10차 비평)
     if (known(m[1])) return known(m[1]) + m[2];
     // 사전에 있는 두 말이 붙은 것 ('점심식사' -> 'Lunch meal', '서울숲코오롱..'은 아래 placeEn이 나눈다)
     if (!SUF.some(([re]) => re.test(m[1]))) for (let i = 2; i <= m[1].length - 2; i++) { const a = known(m[1].slice(0, i)), b = known(m[1].slice(i)); if (a && b && !/ /.test(a + b)) return a + ' ' + b.toLowerCase() + m[2]; }
     let k = m[1], tail = '';
     // A lone 2 to 4 syllable word that starts with a common surname reads as a person: Surname Given-name.
-    if (all.length <= 2 && k.length === 3 && SUR[k[0]] && !SUF.some(([re]) => re.test(k)) && !/[리로길문산천강섬봉]$/.test(k)) return SUR[k[0]] + ' ' + cap(roman(k.slice(1))) + m[2];
+    if (all.length <= 2 && k.length === 3 && SUR[k[0]] && !SUF.some(([re]) => re.test(k)) && !/[리로길문산천강섬봉도]$/.test(k)) return SUR[k[0]] + ' ' + cap(roman(k.slice(1))) + m[2];
     // Up to two suffixes, outer first: 서울대입구역 -> Seoul Nat'l Univ. + Station, 을지로입구역 -> Euljiro + Entrance + Station
     // After each suffix strip look the stem up in en.json too: 디지털미디어시티역 -> Digital Media City + Station
     for (let j = 0; j < 2 && !FIX[k] && !known(k); j++) { const f = SUF.find(([re]) => k.length >= 2 && re.test(k)); if (!f) break; tail = f[1] + tail; k = k.replace(f[0], ''); }
@@ -262,6 +286,7 @@
     const words = t.match(/[가-힣]+/g) || [];
     if (!words.length || words.length > 4 || words.join('').length > 14) return t;
     if (!force && words.some(w => NOTNAME.test(w) && !NAMEOK.test(w) && !/(?:구|동|시|군|읍|면|리|로|길|역|도|가|교|산|천|강|섬|봉|문|궁|사|원|관|장|센터|병원|공원|광장|시장|은행|우체국)$/.test(w))) return t;
+    t = t.replace(/[가-힣\d.]*[가-힣\d]역+(?![가-힣])/g, w => (STN.test(w) && stnEn(w)) || w);
     return t.replace(/([가-힣]+)(\d+)가(?![가-힣])/g, (_, w, n) => cap(roman(w)) + ' ' + n + '-ga').replace(/[가-힣][가-힣\d]*/g, (w, i) => romanWord(w, i, words));
   }
   // A place or person name the game marked (data-pl, data-pn): in English it is never left in Hangul.
@@ -284,11 +309,13 @@
   // dflt: 외래어 이름인데 종류 말(타워, 아파트..)이 없을 때 쓸 종류 ('Building'). 없으면 로마자
   function placeEn(t, dflt) {
     const t0 = sq(t), e0 = exact.get(t0);
-    if (e0 != null && !HAN.test(e0)) return e0;
+    if (e0 != null && !HAN.test(e0)) return STN.test(t0) ? e0.replace(/ Stn\.$/, ' Station') : e0;
     const out = []; let typed = 0;
-    const t1 = t0.replace(/\(주\)|㈜|주식회사/g, ' ').replace(/제?(\d+)동(?![가-힣])/g, ' Bldg $1').replace(/(\d+)단지/g, ' Complex $1').replace(/(\d+)\s?층(?![가-힣])/g, ' floor $1 ');
+    const t1 = t0.replace(/(\d+)\s?번\s?출구/g, ' Exit $1 ').replace(/(\d+)\s?구역(?![가-힣])/g, ' Zone $1 ').replace(/\(주\)|㈜|주식회사/g, ' ').replace(/제?(\d+)동(?![가-힣])/g, ' Bldg $1').replace(/(\d+)단지/g, ' Complex $1').replace(/(\d+)\s?층(?![가-힣])/g, ' floor $1 ');
     for (let w of t1.split(/\s+/)) {
       if (!w || !HAN.test(w)) { if (w) out.push(w); continue; }
+      const sw = STN.test(w) && stnEn(w);
+      if (sw) { out.push(sw); continue; }
       const e = PW[w] || dictW(w) || LW[w];
       if (e) { out.push(e); continue; }
       if (keepKo(w)) {
@@ -298,8 +325,11 @@
         let i = w.length - 2, pe = null;
         for (; i >= 2; i--) if ((pe = dictW(w.slice(0, i)))) break;
         const d = !pe && /^([가-힣]{1,3}?동)(?=[가-힣]{2})/.exec(w);
-        if (pe) out.push(pe); else if (d && !out.length) out.push(romanWord(d[1], 0, [d[1]]));
-        const ty = PTYPE.find(([re]) => re.test(w))?.[1] || dflt;
+        const dn = !pe && d && !out.length;
+        if (pe) out.push(pe); else if (dn) out.push(romanWord(d[1], 0, [d[1]]));
+        const tm = PTYPE.find(([re]) => re.test(w)), solo = t1.split(/\s+/).filter(x => HAN.test(x)).length === 1, ty = tm?.[1] || (solo ? dflt : '');
+        // 종류 말만 남기지 않는다: 사전 조각이 없으면 이름의 나머지를 로마자로 앞에 둔다 (11차 비평: 택시 줄 'Hotel', 'Hotel 2')
+        if (!pe && !dn && (ty || dflt)) { const st = (tm ? w.replace(tm[0], '') : w).replace(/^호텔/, '') || (/^(?:아파트|빌딩|빌라|오피스텔|호텔)$/.test(w) ? '' : w); if (st) out.push(cap(roman(st))); if (!ty) continue; }
         if (ty) { typed = 1; const t2 = out.length && / /.test(ty) ? ty.toLowerCase() : ty; if (!out.includes(t2)) out.push(t2); continue; }
         out.push(romanWord(pe ? w.slice(i) : w, 0, [w])); continue;
       }
@@ -394,11 +424,23 @@
     fmemo.clear();
   }
   // en: a place name in English for search ("Gyeongbokgung" finds 경복궁), dictionary first, else romanized; works in Korean mode too
+  // Search needs a distinct name. A generic display fallback such as "Apartment complex"
+  // would collapse every unrecognised housing brand into the same search result.
+  function searchName(s) {
+    if (typeof s !== 'string' || !s) return '';
+    const exactName = exact.get(sq(s));
+    if (exactName != null) return exactName;
+    // Keep the original search key for mixed and branded building names.
+    // Display labels still use the English place dictionary and type suffix.
+    if (keepKo(s) && BRAND.test(s)) return s;
+    const value = romanize(s, 1);
+    return PTYPE.some(([, generic]) => value === generic) ? s : value;
+  }
   window.__i18n = {
     enable, disable, dispose,
     tr: s => (on ? tr(s) : s),
     place: (s, dflt) => (on && typeof s === 'string' && HAN.test(s) ? placeEn(s, dflt) : s),
-    en: s => (typeof s === 'string' && s ? (exact.get(sq(s)) ?? romanize(s, 1)) : ''),
+    en: searchName,
     get on() { return on; },
   };
 })();

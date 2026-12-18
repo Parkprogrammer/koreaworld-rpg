@@ -1,0 +1,157 @@
+"""OSM roads and above-ground rail. Preserve junction, one-way and bridge topology."""
+from collections import Counter, defaultdict
+import json
+import math
+from pathlib import Path
+import re
+import sqlite3
+import struct
+import zlib
+import numpy as np
+import shapely as geom
+from sources import KX, KZ, LAT, LON, MACRO, OUT, country, project
+
+# Class defaults are visual estimates used only in the absence of tagged widths / lane counts.
+WIDTH = {'motorway': (0, 11), 'trunk': (0, 12), 'primary': (1, 14), 'secondary': (2, 10.5),
+         'tertiary': (3, 7), 'unclassified': (4, 5.6), 'residential': (4, 5.6),
+         'living_street': (4, 4.5), 'service': (5, 3.7), 'track': (5, 3.2),
+         'pedestrian': (6, 4), 'footway': (6, 2.1), 'cycleway': (6, 2.2),
+         'path': (7, 1.6), 'steps': (7, 2.4), 'bridleway': (7, 1.6)}
+
+
+def num(value):
+    match = re.match(r'^\s*(\d+(?:[.,]\d+)?)\s*(?:m|metres|meters)?\s*$', str(value))
+    return float(match[1].replace(',', '.')) if match else 0
+
+
+def write_macro(prefix, magic, tile, slots):
+    gx, gz = tile
+    offsets = [4104]
+    body = bytearray()
+    for i in range(1024):
+        records = slots.get(i)
+        if records:
+            body.extend(struct.pack('<H', len(records)))
+            body.extend(b''.join(records))
+        offsets.append(4104 + len(body))
+    header = struct.pack('<4s1025I', magic, *offsets)
+    (OUT / f'{prefix}_{gx}_{gz}.bin').write_bytes(zlib.compress(header + body, 9, wbits=-15))
+
+
+def split(p, step):
+    # Split only on chunk changes. Short segments whose midpoint owns the geometry
+    # follow the same rule as the game's other regional road segments.
+    start = 0
+    previous = None
+    for i, (a, b) in enumerate(zip(p, p[1:])):
+        tile = ((a[0] + b[0]) // (20 * step), (a[1] + b[1]) // (20 * step))
+        if previous and tile != previous:
+            yield previous, p[start:i+1], start > 0, True
+            start = i
+        previous = tile
+    if previous:
+        yield previous, p[start:], start > 0, False
+
+
+def road_spec(t):
+    kind = t['highway']
+    link = kind.endswith('_link')
+    base = kind.removesuffix('_link')
+    if base not in WIDTH:
+        return
+    c, default = WIDTH[base]
+    if c < 6 and (t.get('motor_vehicle') == 'no' or t.get('motorcar') == 'no'):
+        c, default = 6, 3
+    if t.get('footway') == 'crossing':
+        return
+    one = t.get('oneway', 'yes' if base == 'motorway' or t.get('junction') == 'roundabout' else '') in ('yes', '1', 'true', '-1')
+    lanes = num(t.get('lanes'))
+    if link or one:
+        default = 4.5 if link else max(3.6, default * .62)
+    if c < 6 and 1 <= lanes <= 12:
+        default = lanes * (3.5 if c == 0 else 3.25) + (.8 if c < 4 else .3)
+    width = num(t.get('width'))
+    return c, one, round(10 * (width if .6 <= width <= 60 else default)), bool(.6 <= width <= 60)
+
+
+def lines(db):
+    bounds = project(country())
+    geom.prepare(bounds)
+    for kind, tag, data in db.execute("SELECT kind,tags,shape FROM features WHERE kind IN ('road','rail')"):
+        t = json.loads(tag)
+        if t.get('tunnel', 'no') != 'no' or t.get('location') == 'underground':
+            continue
+        p = geom.transform(geom.from_wkb(data), lambda a: (a - [LON, LAT]) * [KX, -KZ])
+        if not bounds.contains(p):
+            p = p.intersection(bounds)
+        for line in geom.get_parts(p):
+            if line.geom_type == 'LineString' and line.length > .5:
+                yield kind, line, t
+
+
+def main():
+    OUT.mkdir(exist_ok=True)
+    roads = defaultdict(lambda: defaultdict(list))
+    rails = defaultdict(list)
+    highways = defaultdict(list)
+    totals = Counter()
+    db = sqlite3.connect('north.sqlite')
+    for kind, line, t in lines(db):
+        br = int(t.get('bridge', 'no') != 'no' and t.get('bridge') != 'abandoned')
+        if kind == 'rail':
+            c = int(t.get('railway') in ('tram', 'light_rail'))
+            state = 1 + (65 << 2) if br else 0
+            pts = np.rint(geom.get_coordinates(line.simplify(.3).segmentize(75)) * 10).astype(int).tolist()
+            for tile, p, _, _ in split(pts, MACRO):
+                buf = [*p[0], state]
+                for (ax, az), (bx, bz) in zip(p, p[1:]):
+                    buf.extend((bx-ax, bz-az, 0))
+                rails[tile].append([c, buf])
+            totals['railWays'] += 1
+            continue
+        spec = road_spec(t)
+        if spec is None:
+            continue
+        c, one, width, tagged = spec
+        totals['roadWays'] += 1
+        totals['bridgeWays'] += br
+        totals['widthTagged'] += tagged
+        if c <= 2 and not t['highway'].endswith('_link'):
+            highways[c].append(line)
+        # Keep the two shared endpoints and every intermediate intersection node.
+        pts = np.rint(geom.get_coordinates(line.segmentize(95)) * 10).astype(int).tolist()
+        if t.get('oneway') == '-1':
+            pts.reverse()
+        for (tx, tz), p, prev, nxt in split(pts, 500):
+            x, z = tx * 5000 + 2500, tz * 5000 + 2500
+            flags = br | (2 if one else 0)
+            if br:
+                flags |= 128 | (8 if prev else 0) | (16 if nxt else 0)
+                flags |= max(0, min(2, int(num(t.get('layer')) or 1) - 1)) << 5
+            values = []
+            for a, b in p:
+                if len(values) < 2 or (values[-2], values[-1]) != (a-x, b-z):
+                    values.extend((a-x, b-z))
+            if len(values) < 4:
+                continue
+            slot = (tz & 31) * 32 + (tx & 31)
+            roads[tx >> 5, tz >> 5][slot].append(struct.pack(f'<BBHH{len(values)}h', c, flags, width, len(values)//2, *values))
+            totals['roadRecords'] += 1
+    db.close()
+    for tile, slots in roads.items():
+        write_macro('r', b'SKRR', tile, slots)
+    for (gx, gz), tracks in rails.items():
+        packet = json.dumps({'t': tracks, 'm': [], 'p': []}, separators=(',', ':')).encode()
+        (OUT / f'rw_{gx}_{gz}.bin').write_bytes(zlib.compress(packet, 9, wbits=-15))
+    atlas = []
+    for c in sorted(highways):
+        for geom_line in geom.get_parts(geom.line_merge(geom.MultiLineString(highways[c]))):
+            if geom_line.length >= 500:
+                line = geom_line.simplify(110)
+                atlas.append([c, int((12, 14, 10)[c]), *np.rint(geom.get_coordinates(line)).astype(int).ravel().tolist()])
+    Path('network.json').write_text(json.dumps({'roads': atlas, 'totals': totals}, separators=(',', ':')))
+    print(totals, len(roads), len(rails), len(atlas))
+
+
+if __name__ == '__main__':
+    main()
