@@ -2533,8 +2533,7 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
           if (vL < m[1] && !(ag.swT > 0)) lim2 = Mmin(lim2, Msqrt(vL * vL + 6 * gap)); /* 비켜 가는 중이면 간격 규칙만 */
         }
         // 둘 다 선 채 서로를 앞차로 보면(같은 노드에서 갈라지는 두 길 입구에 나란히 겹친 차) 순번이 앞선 쪽이 먼저 간다.
-        // 서울 그래프에서만: 지방 길(e.kr)에서는 교문 앞에 선 등하교 차와 뒤차가 이 규칙으로 서로 겹쳤다(korea-school-runs).
-        if (o.kind === 0 && o.ref._wr === ag && o.ref._who === 0 && !ag.edge.kr && o.ref.motion[1] < .3 && m[1] < .3 && (ag.slot < o.ref.slot || ag.slot === o.ref.slot && ag.order < o.ref.order)) continue;
+        if (o.kind === 0 && o.ref._wr === ag && o.ref._who === 0 && o.ref.motion[1] < .3 && m[1] < .3 && (ag.slot < o.ref.slot || ag.slot === o.ref.slot && ag.order < o.ref.order)) continue;
         if (lim2 < sp) {
           sp = lim2; who = o.kind; ag._wr = o.ref;
           whoV = o.kind === 0 ? (o.ref.motion[2] > 0 ? 0 : 9) : o.kind === 1 ? (o.ref.kdT > 0 ? 0 : 9) : o.kind === 3 ? Mabs(st?.car?.speed || 0) : 0;
@@ -2718,6 +2717,12 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
       if (lead.lo - goal < (lead.wid + ag.wid) * .5 + .2 || ag.lane > 0 && !laneFree(ag, e, ag.lane - 1)) return false;
     }
     const m = ag.motion, x = m[4], z = m[6], tx = m[7], tz = m[8];
+    // 바로 뒤에 바짝 선 차가 비켜 갈 쪽에 있으면 꽁무니가 그 차 앞머리를 쓸고 지나간다: 뒤차가 빠질 때까지 기다린다 (학교 앞 정차, korea-school-runs)
+    const gl = Mmax(laneMin(ag.edge, ag.wid, m[0]), ag.lo - 2.8) - (ag.wid * .5 + 1.2);
+    for (let i = 0; i < 9; i++) for (const o of obAt(obKey(Mfloor(x / OB) + i % 3 - 1, Mfloor(z / OB) + ((i / 3) | 0) - 1)) || []) {
+      const q = !o.kind && o.ref; if (!q || q === ag || q.edge !== ag.edge) continue;
+      const g = m[0] - q.motion[0]; if (g > 0 && g < (ag.len + q.len) * .5 + .6 && q.lo < ag.lo - .3 && q.lo > gl) return false;
+    }
     for (let d = 0; d <= 40; d += OB) for (const o of obAt(obKey(Mfloor((x + tx * d) / OB), Mfloor((z + tz * d) / OB))) || []) {
       if (o.kind === 3 ? -Msin(st.car.yaw) * tx - Mcos(st.car.yaw) * tz > -0.5 : o.kind !== 0 || o.ref === ag || o.ref.motion[7] * tx + o.ref.motion[8] * tz > -0.5) continue;
       const dx = o.x - x, dz = o.z - z, a = dx * tx + dz * tz, l = dz * tx - dx * tz;
@@ -2783,8 +2788,7 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
     // 다음 길은 150m 앞에서 미리 골라(회전 차로로 옮길 거리 확보) 깜빡이와 차로 변경을 일찍 시작한다.
     if (!ag.pursuit && ag.nf !== e && rem < 150) { ag.nf = e; ag.nx = ag.n2e === e && ag.n2 ? ag.n2 : chooseNextEdge(ag, e); ag.n2 = ag.nx?.L < 60 ? chooseNextEdge(ag, ag.nx) : null; /* 60 m 안 다음 간선이면 그다음 회전과 신호도 미리 본다 */ ag.n2e = ag.nx; ag.turn = turnOf(e, ag.nx);
       // 넓은 교차로는 노드 둘(사이에 짧은 간선)로 그려져 좌회전이 두 칸에 걸친다: 짧은 간선 다음 회전이 이 길 기준으로도 같은 쪽이면 미리 그 회전 차로로 간다.
-      // 지방 그래프(e.kr)는 간선이 노드마다 끊겨 35 m 안 짧은 간선이 흔하다: 직진하는 차가 회전 중으로 취급되어 교문 앞에 선 차와 겹쳤다(korea-school-runs).
-      if (!ag.turn && !e.kr && ag.n2 && ag.nx.L < 35) { const t2 = turnOf(e, ag.n2); if (t2 && turnOf(ag.nx, ag.n2) === t2) ag.turn = t2; }
+      if (!ag.turn && ag.n2 && ag.nx.L < 35) { const t2 = turnOf(e, ag.n2); if (t2 && turnOf(ag.nx, ag.n2) === t2) ag.turn = t2; }
       // A driver already on the median side of an unlit feeder should
       // plan the protected left before driving past a full through queue.
       const to=ag.nx;
