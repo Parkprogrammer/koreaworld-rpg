@@ -55,7 +55,7 @@ Travelling from KR to KP asks for confirmation before starting the world downloa
 | [Copernicus DEM GLO-30](https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM) | 지표면 높이의 재투영, 평활화 / reprojected and filtered surface elevations | Copernicus DEM licence, see below |
 | [ESA WorldCover 2021 v200](https://doi.org/10.5281/zenodo.7254221) | 토지 피복 재분류 / reclassified land cover | © ESA WorldCover project 2021, CC BY 4.0. Contains modified Copernicus Sentinel data (2021) |
 | [Sentinel-2 L2A](https://registry.opendata.aws/sentinel-2-l2a-cogs/) | 평양 51SYD, 수목과 지붕 색 및 그림자 추정 / vegetation, roof colour and shadow evidence in Pyongyang | Contains modified Copernicus Sentinel data (2025, 2026). 2025-09-21 S2C and 2026-05-14 S2B |
-| [Sentinel-2 L2A](https://registry.opendata.aws/sentinel-2-l2a-cogs/) | 지붕색 보조 분류 / Regional roof samples | Contains modified Copernicus Sentinel data (2025, 2026). 개성 52SBH 2026-09-16, 원산 52SCJ 2026-05-01, 함흥 52TCK 2025-08-14, 청진 52TEM 2026-06-02, 신의주 51TXE 2026-09-04, 라선 52TFM 2026-09-12 |
+| [Sentinel-2 L2A](https://registry.opendata.aws/sentinel-2-l2a-cogs/) | 지붕색 보조 분류 / Regional roof samples | Contains modified Copernicus Sentinel data (2025, 2026). 23 scenes at 51SXC, 51SXD, 51SYB, 51SYC, 51SYD, 51TXE, 51TYE, 52SBH, 52SBJ, 52SCH, 52SCJ, 52TBL, 52TCK, 52TCL, 52TDK, 52TDL, 52TDM, 52TEL, 52TEM, 52TEN, 52TFM. [촬영일과 원본 / Dates and sources](../scripts/north/sources.json) |
 | [Building height of Asia in 3D-GloBFP](https://doi.org/10.5281/zenodo.12674244) | 건물 높이 추정치 / building height estimates | Yangzi Che et al. (2024), CC BY 4.0 |
 
 > produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA&#59; all rights reserved.
@@ -66,9 +66,17 @@ The combined OSM and Overture derived vector database is available under ODbL 1.
 
 ## 표현 범위와 오차 / Evidence and limits
 
-건물 외곽선에서 만든 입체 1,253,035개에는 한 건물의 여러 부분도 포함된다. 지붕색은 태그를 우선한다. 화질과 피복 조건을 통과한 위성 화소로 평양 82,685개, 나머지 여섯 도시 51,468개를 분류했다. 10 m 화소는 작은 집이나 이웃 지붕을 함께 담을 수 있다. 개성 구시가지의 일부 낮은 집은 사진에 보이는 어두운 기와를 참고해 표현했다. 지표 고도는 40 m 간격으로 다시 표본화했다. 난간, 처마, 돌계단, 교량 부재와 야간 조명은 외관 추정이다.
+건물 외곽선에서 만든 입체 1,252,989개에는 한 건물의 여러 부분도 포함된다. 지붕색은 지도에 기록된 값을 우선한다. 평양 주변의 계절별 분광 자료로 82,684개를, Sentinel-2 영상 23장의 원래 10 m 격자로 504,729개를 분류했다. 두 번째 방식은 구름, 그림자, 물, 눈 등을 거르고 65 m² 이상인 건물에서 화소 중심이 원래 외곽선과 잘라낸 부분 안에 함께 들어가야 한다. 10 m 화소 안에 지붕 두 개나 마당이 섞일 수 있다. 개성 구시가지 일부는 사진에 맞춰 회색 계열을 짙은 기와색으로 보정했다.
 
-The 1,253,035 rendered volumes include separate parts of larger buildings. Tagged roof colours take precedence. Satellite samples passed quality and land-cover filters for 82,685 volumes near Pyongyang and 51,468 in the six other cities. A 10 m pixel may include two roofs. Some small low buildings in the old town of Kaesong receive dark tile roofs by analogy with street photographs. Elevation is resampled to a 40 m grid. Railings, eaves, stairs, bridge members and lighting are estimates.
+The 1,252,989 volumes include separate parts of larger buildings. Tagged roof colours take precedence. Seasonal spectral data around Pyongyang supplied 82,684 classifications. Native 10 m pixels from 23 Sentinel-2 scenes supplied 504,729 more. The second method masks clouds, shadow, water and snow and requires at least 65 m² of roof with the pixel centre inside both the source outline and the clipped part. A pixel can still include two roofs or a yard. Some grey roofs in old Kaesong receive a darker tile colour based on street photographs.
+
+지붕 형태 태그가 있는 입체는 7,744개다. 나머지는 건물 용도와 높이, 면적, 지붕색, 주변 약 200 m의 농지와 시가지 비율로 추정했다. 북한 건물 레코드의 13번과 14번 비트는 평지붕 및 기타, 맞배, 우진각, 둥근 지붕을 구분하고 15번 비트는 추정을 표시한다. 12번 비트는 높이 추정 여부다. 주택의 회벽, 문 색과 방향, 굴뚝, 공동주택 발코니, 전통 지붕의 세부는 외관 추정이다.
+
+A roof shape is tagged for 7,744 volumes. Other profiles use building type, height, area, colour and the share of cropland and built land in a roughly 200 m neighbourhood. In KP building records bits 13 and 14 distinguish flat or other, gable, hip and barrel. Bit 15 marks inferred shapes. Bit 12 records estimated height separately. Plaster, door colour and orientation, flues, balconies and tile details are estimates.
+
+북한 건물을 그리는 모듈은 해당 구역의 건물을 처음 그릴 때 불러온다. 한 지붕의 용마루와 처마 높이는 근경과 중경에서 같다. 마당이 파인 집은 실제 외곽선을 따라 지붕을 나눈다. 경사진 지붕은 충돌면도 경사를 적용한다. 지표 고도는 기본 40 m 격자에 맞췄고 주요 지역에는 더 조밀한 격자를 쓴다. 난간, 처마, 돌계단, 교량 부재와 야간 조명은 추정이다.
+
+The building module loads with the first KP building job. Ridge and eave heights match across near and middle distance. Roof planes follow re-entrant corners around courtyards. The collision surface follows the roof slope. Elevation uses a 40 m base grid and a finer grid in selected areas. Railings, eaves, stone steps, bridge members and lighting are estimates.
 
 평양 높이 추정기는 인접한 1.5 km 구역을 함께 제외하는 5분할 검증을 한다. OSM 높이 또는 층수에 3.1 m를 곱한 대용값과 비교한 절대 오차 중앙값은 9,173개에서 3.55 m다. 기존 높이 추정값이 있던 4,488개에서는 8.65 m에서 3.41 m로 줄었다. 60 m 이상 556개에서는 23.93 m로 오차가 크다.
 

@@ -144,7 +144,7 @@ function apartments(m,side) {
     [[95.46,133.1,40,18],[74.181,95.456,26,11],[53.47,74.168,21,8]];
   for(const [lo,hi,h,rows] of parts){
     const u=(lo+hi)/2,w=hi-lo;
-    m.box(u,z,w,16.117,-4,h+1.43,red,TEX.dorm,2.335,h/rows,0x735954);
+    m.box(u,z,w,16.117,-4,h+1.43,red,TEX.office,2.335,h/rows,0x735954);
     m.rect(u,z,w,16.3,h+1.45);
     for(let i=1,n=m.near?rows:Math.ceil(rows/2);i<=n;i++){
       const y=1.428+h*i/n;
