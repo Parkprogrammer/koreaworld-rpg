@@ -2524,7 +2524,13 @@ export function createNpcManager(
       else if (a.st?.trail && a.wt > 0) mv = pl.stepBench(a,dt,nc || hl || tk,turnStride);
       else if (a.st && a.wt > 0 && !nc && !hl && !tk) {
         const s = a.st, r2 = d2(s.x, s.z, a.x, a.z);
-        if (r2 > .15) { const stp = min(r2, a.spd * dt); lx = (s.x - a.x) / r2; lz = (s.z - a.z) / r2; a.x += lx * stp; a.z += lz * stp; mv = true; lk = 6; a.wt += dt; }
+        if (r2 > .15) {
+          const stp = min(r2, a.spd * dt); lx = (s.x - a.x) / r2; lz = (s.z - a.z) / r2;
+          // 줄 끝이나 대화 자리로 갈 때 서 있는 사람을 뚫고 지나가지 않게 옆으로 비켜 간다 (멈추지는 않는다; 마지막 0.9 m는 곧장)
+          const sv = r2 > .9 && a._walk && flow.steer(a, lx, lz, a.spd, dt);
+          if (sv && (sv.fx * lx + sv.fz * lz) > .3 && swOk(a.x + sv.fx * stp, a.z + sv.fz * stp, 1)) { lx = sv.fx; lz = sv.fz; }
+          a.x += lx * stp; a.z += lz * stp; mv = true; lk = 6; a.wt += dt;
+        }
         else { a.x = s.x; a.z = s.z; if (!s.peer) a.y = s.y; a.sit = !s.s; if (s.h) a.ab = 1; lx = sin(s.yaw); lz = cos(s.yaw); lk = 4; }
       }
       else if (!ps && (rw ? rem > 2.1 : g ? rem > .35 : nV > 1)) {
@@ -2536,7 +2542,7 @@ export function createNpcManager(
           const sideBySide = clearWalk && canPass && dp < 3.6 && (a.rainBit === FRIEND_STREET || a.rainBit === MEET_STREET && a.afterMeet) &&
             (a.gm === a.bondUntil && a.gm > simT || a.strollUntil > simT || pair.actor === a) &&
             (a.bondRead || a.bondUntil > simT) && saved[a.npc.uuid]?.bond?.revision === a.bondRevision;
-          if (sideBySide) a._sbs = simT; // 나란히 걷는 친구와 어깨가 스치는 것은 부딪힘이 아니다
+          a._pairNow = sideBySide; if (sideBySide) a._sbs = simT; // 나란히 걷는 친구와 어깨가 스치는 것은 부딪힘이 아니다
           if (sideBySide)
             speed = pair.match(a,speed,playerPos,dxP,dzP,lx,lz,simT,dt);
           else if (canPass && pair.actor === a)

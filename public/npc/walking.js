@@ -27,12 +27,15 @@ export function retracePark(a, remaining) {
 export function pedestrianFlow(canStep) {
   const heads = new Array(64 * 64).fill(null), used = [];
   let prevDt = 0, cells = 0;
-  const visitor = {};
+  const visitor = {}, leads = new Set();
   function frame(people, dt, player, dx, dz) {
     // Most cells are empty even on a busy street. Retain the scratch storage.
     for (let i = 0; i < cells; ++i) heads[used[i]] = null;
     cells = 0;
     const limit = 36 * prevDt * prevDt, rate = prevDt > 0 ? 1 / prevDt : 0;
+    // Who walks with company: companions name their leader in a.cmp.
+    leads.clear();
+    for (const a of people) if (a.cmp && !a.ab) leads.add(a.cmp);
     for (const a of people) {
       if (a.ab) continue;
       const w = a._walk ??= { x: a.x, z: a.z };
@@ -40,6 +43,7 @@ export function pedestrianFlow(canStep) {
       const inv = dx * dx + dz * dz <= limit ? rate : 0;
       w.vx = dx * inv; w.vz = dz * inv;
       w.x = a.x; w.z = a.z; w.y = a.y;
+      w.pair = !!(a.cmp || a.npc && leads.has(a.npc.uuid) || a._pairNow);
       w.headingX = w.intentX; w.headingZ = w.intentZ;
       w.intentX = w.intentZ = 0;
       if (!heads[k]) used[cells++] = k;
@@ -85,10 +89,14 @@ export function pedestrianFlow(canStep) {
         const t = min(1.25, approach / (vx * vx + vz * vz));
         const mx = dx - vx * t, mz = dz - vz * t;
         const miss = sqrt(mx * mx + mz * mz);
-        if (miss >= .95) continue;
+        // A lone walker gives way to two walking abreast: it starts its
+        // sidestep wider and earlier, while the pair keeps most of its line
+        // (groups rarely split for one person; Moussaid et al. 2010).
+        const yieldTo = q.pair && !me.pair, keep = me.pair && !q.pair;
+        if (miss >= (yieldTo ? 1.3 : .95)) continue;
         const side = dz * fx - dx * fz;
         if (oncoming && q === visitor) meet = t;
-        const strength = min(1, (.95 - miss) * 1.5) / (.45 + t);
+        const strength = min(1, ((yieldTo ? 1.3 : .95) - miss) * 1.5) / (.45 + t) * (keep ? .4 : 1);
         if (strength > abs(turn)) {
           turn = side > .1 ? -strength : strength;
           offset = abs(side); tq = q;
