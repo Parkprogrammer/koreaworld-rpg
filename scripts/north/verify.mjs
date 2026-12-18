@@ -173,6 +173,12 @@ for (let z=shore[0][1]+1;z<shore.at(-1)[1];z+=3) {
   assert.equal(w.north.deck(...world(sites.square,front(z)-3,z)),7.2);
   assert.equal(w.north.deck(...world(sites.square,front(z)+2,z)),undefined);
 }
+// City and mountain shortcuts land at the same authored approaches as
+// their detailed entries. Coordinate links still use the original position.
+for(const [name,a,b,key] of [['개성',37.9717,126.5528,'namdae'],['백두산',41.9934,128.0783,'janggunPeak']]){
+  const s=sites[key];
+  assert.deepEqual(w.north.view(name,...xy(a,b)),w.north.view(s.name,s.x,s.z));
+}
 for (const s of w.north.sites) {
   const p=w.north.view(s.name,s.x,s.z);
   if (s.pack)assert.ok(p && s.estimated && s.en && s.city,s.name);
@@ -202,7 +208,7 @@ globalThis.createImageBitmap=async blob=>{
 const local = await loadNorth({ toXZ:xy, scene, land,
   loadScenery:()=>import('../../public/app-ext/pyongyang.js'),
   loadTransit:()=>import('../../public/app-ext/north-transit.js'),
-  loadHeritage:()=>import('../../public/app-ext/heritage.js') });
+  loadHeritage:name=>import('../../public/app-ext/'+name) });
 const collider={ addExtra: list => boxes.push(...list), removeExtra(list) {
   for (const b of list) { assert.ok(boxes.includes(b)); boxes.splice(boxes.indexOf(b),1); }
 } };
