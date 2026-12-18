@@ -87,7 +87,7 @@ try {
   setTrafficMeta(trafficMeta);
   setFleetSpecs(worldStatic.fleetSpecs);
   await loadFleetTrafficPack('models/traffic-pack.fmb');
-  globalThis.__game = { env: { tod: 'noon' } };
+  globalThis.__game = { env: { tod: 'noon' }, weekday: 3 }; // a fixed weekday: the result changed with weekend traffic density (Saturday and Sunday)
   const st = { pos: new THREE.Vector3(), mode: 'walk', yaw: 0, vy: 0, onGround: true };
   const traffic = createTrafficManager({ scene: new THREE.Scene(), manifest, heightAt: () => 0, coverAt: () => 0, coll, st, busLines: worldStatic.busLines });
   await traffic.readySignals;
