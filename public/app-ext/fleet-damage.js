@@ -11,7 +11,8 @@ function createCarDamage({ scene, st, onToast, onWreck }) {
   const geo = new THREE.SphereGeometry(0.5, 7, 5), mat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.62, depthWrite: false });
   const puffs = Object.assign(new THREE.InstancedMesh(geo, mat, N), { frustumCulled: false, name: 'car-damage-fx' });
   puffs.count = 0; puffs.setColorAt(0, new THREE.Color()); scene.add(puffs);
-  const P = Array.from({ length: N }, () => ({ t: 0, life: 1, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, s0: 1, s1: 2, c: new THREE.Color() }));
+  // every slot starts spent (t = life): with t 0 the first update drew all 72 as puffs at the world origin, and they stayed drawn for good once the player got out of the car within a second
+  const P = Array.from({ length: N }, () => ({ t: 1, life: 1, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, s0: 1, s1: 2, c: new THREE.Color() }));
   const m4 = new THREE.Matrix4(), col = new THREE.Color();
   let next = 0, emitT = 0, warned = 0, lastX = NaN, lastZ = NaN, wreckT = 0, burnT = 0;
   const car = () => st.car;
