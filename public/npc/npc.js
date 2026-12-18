@@ -1887,7 +1887,7 @@ export function createNpcManager(
   // People per chunk = outdoor people x pavement share by zone; split over the chunk's chains by l x v x road class; all estimated.
   const AMB_KID = /child/, AMB_OLD = /senior/; let ambAd = [.45, .05];
   function ambFrame(dt, px, pz, h, wKey, low) {
-    if ((low && !inNorth) || !ambG || disposed || globalThis.__koopNoAmbient) { amb?.hide(); ambGh.length = 0; return; } // 숨긴 먼 군중이 보이지 않는 장애물로 남지 않게
+    if (!ambG || disposed || globalThis.__koopNoAmbient || low && globalThis.__koopNoAmbientLow) { amb?.hide(); ambGh.length = 0; return; } // 숨긴 먼 군중이 보이지 않는 장애물로 남지 않게
     if (!amb) {
       // wait for npc-places (umbrella kit, nightlife districts) a few seconds; without it the crowd still runs, dry and plain
       if (!pl && (ambWait += dt) < 8) return;
@@ -2014,6 +2014,7 @@ export function createNpcManager(
     ambE.nOth = n >> 1;
     const cj = globalThis.__game?.cj; ambE.avoid = cj?.avoid ? cj.avoid : null;
     ambE.car = PC.on ? PC : null;
+    ambE.low = low && !inNorth; // phones: a small far crowd in three body types (ambient-crowd AMB.lowN)
     amb.frame(dt, ambE, camera);
     ambE.netsChanged = false;
     // and the near citizens step around the far walkers (walking.js flow grid): proxies within 60 m, heading from yaw while walking
@@ -2384,10 +2385,10 @@ export function createNpcManager(
       // 일행이 1초 넘게 서 있으면(가게 앞, 약속 장소) 뒤를 따르던 동료는 비스듬히 앞으로 나와 1.05 m 거리에서 마주 본다(F-formation, Kendon 1990).
       // 아이는 보호자 곁에 그대로 둔다. 건널목 대기 줄에서는 나란히 선다
       const grp = g && !g.ab && a.cmp && g.wt > 1 && g.wt < 99 && !g.sit && !g.xg && !g._crossWalk && !a.sit;
-      // 손잡고 걷기 (추정): 8살 이하 아이는 우산, 유모차가 없으면 보호자 왼쪽(빈손 쪽)에 붙어 손을 잡는다
+      // 손잡고 걷기 (추정): 8살 이하 아이(9~11살은 길을 건너는 동안만, 어린이 교통안전 교육의 손잡고 건너기)는 우산, 유모차가 없으면 보호자 왼쪽(빈손 쪽)에 붙어 손을 잡는다
       // 연인은 같은 손잡기를 쓴다 (walk-style.js coupleHold, 추정). 아이가 이미 그 손을 잡고 있으면 양보
       const cpl = !!(g && !g.ab && a.cmp && a.npc && g.npc && !isKid(a.npc) && !(g.hihK && g.hihK !== a && g.hihT > simT - .3) && coupleHold(a.hs0, g.hs0, a.npc.age, g.npc.age, a.npc.sex === T.ch.sx[0], g.npc.sex === T.ch.sx[0], g.activity, simT));
-      a.hih = !!(g && !g.ab && (isKid(a.npc) && (a.npc.age ?? 9) <= 8 && !(a.kdash > simT) || cpl) && !a.sit && !g.sit && !g.strl && !(a.soloCanopy || a.sharedCanopy || a.passGrip || g.soloCanopy || g.sharedCanopy || g.passGrip || g.liftGrip));
+      a.hih = !!(g && !g.ab && (isKid(a.npc) && ((a.npc.age ?? 9) <= 8 || (a.npc.age ?? 9) <= 11 && (a.xg || g.xg || a._crossWalk || g._crossWalk)) && !(a.kdash > simT) || cpl) && !a.sit && !g.sit && !g.strl && !(a.soloCanopy || a.sharedCanopy || a.passGrip || g.soloCanopy || g.sharedCanopy || g.passGrip || g.liftGrip));
       if (a.hih) g.hihK = a, g.hihT = simT;
       // 아이와 걷는 보호자는 아이 걸음에 맞추고, 아이가 1.2 m 넘게 처지면 점점 늦추고 6 m 넘게 처지면 서서 기다린다 (어른이 아이와 걸으면 느려진다; 크기는 추정)
       // 일행 걸음 (Moussaid 외 2010, PLoS ONE: 낮은 밀도에서 속도 = 1.26 - .04 x 일행 수 m/s): 리더는 따라오는 동료 수만큼 조금 느리게 걷는다 (2명 3%, 3명 7%). 아이와 걷는 보호자는 아래 아이 걸음 규칙
@@ -2637,6 +2638,8 @@ export function createNpcManager(
       // 하늘을 나는 플레이어 (게임적 허용, 40m 아래로 낮게 날 때만 시민을 그린다): 45m 안 사람 몇몇은 멈춰 올려다보고, 일부는 휴대폰으로 찍는다
       if (flyH && dh < 45 && canStop(a) && !(a.fr > simT - 40) && !a.sit && !a.st && !(a.wt > 99) && a.hs0 % 10 < 4) { a.fr = simT; a.wt = max(a.wt || 0, 3 + a.hs0 % 3); a.ph = a.hs0 % 3 < 2; }
       // 걷다 멈춰 문자 보내기 (추정): 화면 보며 걷던 사람은 평균 80초에 한 번꼴로 그 자리에 5~9초 서서 휴대폰을 두 손으로 본다. 일행, 건널목, 25초 안에 또는 하지 않는다
+      // 쉬어 가기 (추정): 75세 이상은 혼자 걷다가 평균 2분에 한 번꼴로 6~12초 멈춰 숨을 고른다 (노인 보행은 짧게 걷고 쉬기를 되풀이한다는 방향만 따름)
+      if (a.gaitMode === 1 && +a.npc?.age >= 75 && !g && !a.cmp && !a.sit && !a.st && !a.xg && !a._crossWalk && !a.strl && !(a.wt > 0) && !(a.rsS > simT - 40) && canStop(a) && Math.random() < dt / 120) { a.rsS = simT; a.wt = 6 + (a.hs0 % 7); a.ph = 0; a.restCue = 1; }
       if (a.gaitMode === 1 && a.ws === STY.screen && !g && !a.cmp && !a.sit && !a.st && !a.xg && !a._crossWalk && !a.strl && !a.trl && !(a.wt > 0) && !(a.txS > simT - 25) && canStop(a) && Math.random() < dt * .0125) { a.txS = simT; a.wt = 5.5 + (a.hs0 % 4); a.ph = 1; }
       if (a.wv > 0) a.wv -= dt;
       const ps = !rw && (glance || linger || a.plazaLook || nc || spc || tk || hl || gr || a.wt > 0 || a.wv > 0 || (g && (g.talkT > 0 || g.grT > 0 || g.wt > 0)));

@@ -290,3 +290,5 @@ assert.ok(grpPace(0) === 1 && Math.abs(grpPace(1) - 1.18 / 1.22) < 1e-9 && grpPa
   assert.ok(iceW > .33 && iceW < .47 && iceS > .7, 'iced share ' + [iceW, iceS]);
   assert.ok(!takeoutCup(5, 'cafe_break', 13, true, 35) && !takeoutCup(5, 'cafe_break', 13, false, 12) && !takeoutCup(5, 'cafe_break', 23, false, 35), 'no cups in rain, for kids, at night');
 }
+// 쉬어 가는 어르신: 멈춘 뒤 첫 버릇은 숨 고르기나 허리에 손, 한 번만
+{ const a = { hs0: 7, wt: 8, restCue: 1, restIn: 0, npc: { age: 80 } }; const k = idleCue(a, .1, false, false, 14); assert.ok((k === 'breathe' || k === 'hips') && !a.restCue, 'senior rest cue ' + k); }
