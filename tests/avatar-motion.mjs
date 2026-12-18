@@ -301,6 +301,14 @@ for (const body of ['m', 'f']) {
   assert.ok(!a.chatGaze && !ins.citizenMotion.mo.listenPitch, 'no inherited gaze on the cached rig');
   // The idle clip drives the other two joints. This unkeyed joint must return to rest.
   assert.ok(thumb[0].quaternion.equals(thumbBase), 'release supporting thumb after interruption');
+  // 짝다리: 오래 가만히 서 있으면 한쪽 무릎이 굽었다가 몇 초 뒤 반대쪽으로 바뀐다
+  {
+    mot.force = null; Object.assign(st, { onGround: true, vy: 0 }); st.lifeChat = false;
+    const kn = i => 2 * Math.acos(Math.min(1, Math.abs(ins.pb[6 + i].quaternion.w)));
+    let pos = 0, neg = 0;
+    for (let f = 0; f < 60 * 30; f++) { frame(1 / 60); if (f > 60 * 5 && f % 30 === 0) { const d = kn(0) - kn(1); if (d > .04) pos++; if (d < -.04) neg++; } }
+    assert.ok(pos > 3 && neg > 3, body + ' weight shifts from leg to leg while standing ' + pos + '/' + neg);
+  }
   console.log(`avatar-motion ${body}: ok (${new Set(seen).size} kinds of fidget in 70 s: ${[...new Set(seen)].join(", ")})`);
 }
 

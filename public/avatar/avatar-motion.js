@@ -224,6 +224,9 @@ export function createMotion(THREE, opt = {}) {
     const iw = mo.idleW;
     if (iw > .01) {
       addP(iw, { to: [Ms(t * 1.7) * .018, Ms(t * .31) * .035, Ms(t * .43) * .03], hd: [mo.lookC[1], mo.lookC[0], Ms(t * .37) * .02], a: both([.03 + Ms(t * 1.7) * .02, 0, .08]) });
+      // 짝다리: 오래 서 있으면 한쪽 다리에 몸무게를 싣고 다른 무릎을 살짝 굽히며 몸통은 받친 다리 쪽으로 기운다. 사람마다 7~14초에 한 번 바꾼다 (추정)
+      const per = 7 + ((ins.w?.id || 0) * 2654435761 >>> 0) % 8, sw2 = Mx(-1, Mn(1, Ms(2 * PI * (t / per + (ins.w?.id || 0) * .37)) * 3)), sh = iw * (mo.shiftW || 0) * (mo.fid ? .5 : 1) * (1 - (mo.sitW || 0));
+      if (sh > .01) addP(sh, { F: [.08 * Mx(0, sw2), .08 * Mx(0, -sw2)], K: [.3 * Mx(0, sw2), .3 * Mx(0, -sw2)], to: [0, 0, -.035 * sw2] });
       const fd = mo.fid && FIDS[mo.fid.k];
       if (fd) { const u = mo.fid.t / fd[0]; addP(iw * sm(mo.fid.t / .45) * sm((fd[0] - mo.fid.t) / .5), fd[1](u, mo.fid.t, mo.fid.s, ins)); }
     }
@@ -1376,6 +1379,8 @@ export function createMotion(THREE, opt = {}) {
     }
     const idle = grounded && !busy && !mo.readF && !mo.moving && !sitting && !mo.landT && !mo.hitT && !jumping && !falling;
     mo.still = idle ? mo.still + dt : 0;
+    // 짝다리 무게: 2.5초 넘게 가만히 서 있고 제자리 돌기 중이 아닐 때만 천천히 싣는다
+    mo.shiftW = ease(mo.shiftW || 0, idle && mo.still > 2.5 && !mo.pivot && !mo.arrive && Ma(mo.turn) < .03 && !state.lifeChat ? 1 : 0, dt * 1.5);
     if (state.gesture !== mo.hint) {
       mo.hint = state.gesture;
       if (idle && Object.hasOwn(FIDS, mo.hint)) {
