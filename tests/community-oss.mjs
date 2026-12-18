@@ -19,6 +19,8 @@ const rd = rel => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 {
   for (const reqFile of [
     'LICENSE',
+    'LICENSE-DATA.md',
+    'NOTICE',
     'CONTRIBUTING.md',
     'CODE_OF_CONDUCT.md',
     'SECURITY.md',
@@ -33,10 +35,11 @@ const rd = rel => fs.readFileSync(path.join(ROOT, rel), 'utf8');
   ]) {
     assert.ok(fs.existsSync(path.join(ROOT, reqFile)), `Missing open-source governance file: ${reqFile}`);
   }
-  assert.match(rd('LICENSE'), /MIT License/);
-  assert.match(rd('LICENSE'), /ODbL-1\.0/);
+  assert.match(rd('LICENSE'), /GNU AFFERO GENERAL PUBLIC LICENSE/);
+  assert.match(rd('LICENSE-DATA.md'), /ODbL-1\.0/);
+  assert.match(rd('LICENSE-DATA.md'), /CC-BY-SA-4\.0/);
   const pkg = JSON.parse(rd('package.json'));
-  assert.equal(pkg.license, 'MIT');
+  assert.equal(pkg.license, 'AGPL-3.0-or-later');
   assert.ok(pkg.scripts['contrib:new'] && pkg.scripts['contrib:build'] && pkg.scripts['contrib:check']);
 
   // Verify GitHub Issue Form IDs match in-game 1-click issue submission query params (region, coords, payload)
@@ -44,7 +47,7 @@ const rd = rel => fs.readFileSync(path.join(ROOT, rel), 'utf8');
   for (const fieldId of ['id: region', 'id: coords', 'id: payload']) {
     assert.ok(form.includes(fieldId), `world_contribution.yml must define ${fieldId} for in-game pre-fill`);
   }
-  console.log('[PASS] 1. Open-source governance files, MIT+ODbL split license, & GitHub Issue/PR templates verified');
+  console.log('[PASS] 1. Open-source governance files, AGPL-3.0+CC-BY-SA-4.0+ODbL split license, & GitHub Issue/PR templates verified');
 }
 
 // 2. Drop-in Contributions Directory Sync & Compilation
