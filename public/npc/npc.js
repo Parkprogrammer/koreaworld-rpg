@@ -1839,13 +1839,16 @@ export function createNpcManager(
       if (!pl && (ambWait += dt) < 8) return;
       ambP ||= import('./ambient-crowd.js').then(m => {
         if (disposed || !ambG) return;
-        const ids = ambArs.map(a => a.id), kids = ids.map((id, k) => AMB_KID.test(id) ? k : -1).filter(k => k >= 0), old = ids.map((id, k) => AMB_OLD.test(id) ? k : -1).filter(k => k >= 0);
+        const ids = ambArs.map(a => a.id), kids = ids.map((id, k) => AMB_KID.test(id) ? k : -1).filter(k => k >= 0), youth = ids.map((id, k) => /youth/.test(id) ? k : -1).filter(k => k >= 0), old = ids.map((id, k) => AMB_OLD.test(id) ? k : -1).filter(k => k >= 0);
         amb = m.createAmbientCrowd({ THREE, scene, G: ambG, mat: cMat, archs: ambArs.map(a => ({ id: a.id, h: a.heightM || 1.68 })), animName: NID[10], umb: pl?.umbKit?.(),
           look: (id, sd, hM) => { const hs = .93 + (sd % 15) * .01; return { hs, ...lookFor(null, id, sd, hM * hs) }; },
           phase: (p, dist, id) => stepWalkPhase(p, dist, id, 1),
           // seniors and kids by the hour's group mix (citizen-density groupMixAt), else office, youth and workers
-          pick: (sd, oldP, usable) => {
-            const kd = ambKids > 0 && (sd % 1000) / 1000 < ambKids, pool = (oldP ? old : kd ? kids : usable.filter(k => !kids.includes(k) && !old.includes(k))).filter(k => usable.includes(k));
+          // and by the school gates when school lets out (npc-places schoolOut: children by a primary school, students by a middle
+          // or high school, the same share as the near crowd there)
+          pick: (sd, oldP, usable, x, z) => {
+            const so = !oldP && pl?.schoolOut && x !== undefined ? pl.schoolOut(x, z, effH(), isWeekend()) : 0, sc = so && ((sd >>> 7) % 1000) / 1000 < (pl.scAr ?? .5);
+            const kd = so ? sc && so === 1 : ambKids > 0 && (sd % 1000) / 1000 < ambKids, pool = (oldP ? old : kd ? kids : sc ? youth : usable.filter(k => !kids.includes(k) && !old.includes(k))).filter(k => usable.includes(k));
             return (pool.length ? pool : usable)[(sd >>> 4) % (pool.length || usable.length)];
           } });
         ambM = m;
@@ -1902,7 +1905,9 @@ export function createNpcManager(
       if (night) { const t = h < 6 ? h + 24 : h; ambKids *= max(0, 22 - t); ambE.oldShare *= t > 23 ? .3 : .6; }
       ambE.pairs = .2 + .2 * nlP;
       // threes: weekday lunch in office and shopping streets (coworkers walk out together, 11:30 to 13:30), friends at night (estimated)
-      ambE.trio = (!wkEnd && h >= 11.5 && h < 13.5 ? .45 : .12) + .2 * nlP; ambE.stopMul = 1 + 1.5 * nlP; if (!isRain && nlP > 0) ambE.hurry = .92;
+      ambE.trio = (!wkEnd && h >= 11.5 && h < 13.5 ? .45 : .12) + .2 * nlP;
+      // students leave school in pairs and threes (estimated): near a gate at school-out more pairs and threes
+      if (pl?.schoolOut?.(px, pz, h, wkEnd)) { ambE.pairs = max(ambE.pairs, .45); ambE.trio = max(ambE.trio, .5); } ambE.stopMul = 1 + 1.5 * nlP; if (!isRain && nlP > 0) ambE.hurry = .92;
       ambE.umb = isRain ? pl?.umbKit?.().share?.() ?? 1 : 0;
       // late at night: people hail taxis at the kerb (Seoul late-night taxi shortage peaks 23 to 1 h in Gangnam, Hongdae,
       // Jongno) and some walk home tipsy. Chance per walking event and share of new walkers, by hour, estimated

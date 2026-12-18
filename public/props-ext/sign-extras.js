@@ -174,6 +174,9 @@ export function createTowerNames(deps, scene, heightAt) {
   // outdoor air conditioner units in front of real shops (shop-ac.js)
   let acu = null;
   import('./shop-ac.js').then(m => { if (!dead) acu = m.createShopAc(deps, scene); }, () => {});
+  // plastic tables and parasols in front of convenience stores (conv-tables.js)
+  let cvt = null;
+  import('./conv-tables.js').then(m => { if (!dead) cvt = m.createConvTables(deps, scene); }, () => {});
   // 소품 재배치 한 번에 다섯 모듈을 다 돌리면 한 프레임이 길어지므로 한 프레임에 하나씩 차례로 돌린다
   let q = [], raf = 0;
   const step = () => { raf = 0; const f = q.shift(); if (dead) return; f?.(); if (q.length) raf = requestAnimationFrame(step); };
@@ -181,7 +184,7 @@ export function createTowerNames(deps, scene, heightAt) {
     a.update(px, pz);
     q = [() => pw?.update(px, pz), () => bb?.update(px, pz), () => rw?.update(px, pz), () => ks?.update(px, pz), () => ex?.update(px, pz), () => rs?.update(px, pz), () => hb?.update(px, pz), () => ss?.update(px, pz), () => lg?.update(px, pz), () => pe?.update(px, pz), () => me?.update(px, pz)];
     if (!raf) raf = requestAnimationFrame(step);
-  }, dispose() { cancelAnimationFrame(raf); q = []; dead = 1; a.dispose(); sh?.dispose(); wf?.dispose(); delete scene.userData.railNear; pw?.dispose(); bb?.dispose(); rw?.dispose(); ks?.dispose(); ex?.dispose(); rs?.dispose(); hb?.dispose(); ss?.dispose(); lg?.dispose(); pe?.dispose(); me?.dispose(); kt?.dispose(); mp?.dispose(); nt?.dispose(); gb?.dispose(); sc?.dispose(); al?.dispose(); sz?.dispose(); kb?.dispose(); mg?.dispose(); sp?.dispose(); acu?.dispose(); scene.userData.trainsApi = null; } };
+  }, dispose() { cancelAnimationFrame(raf); q = []; dead = 1; a.dispose(); sh?.dispose(); wf?.dispose(); delete scene.userData.railNear; pw?.dispose(); bb?.dispose(); rw?.dispose(); ks?.dispose(); ex?.dispose(); rs?.dispose(); hb?.dispose(); ss?.dispose(); lg?.dispose(); pe?.dispose(); me?.dispose(); kt?.dispose(); mp?.dispose(); nt?.dispose(); gb?.dispose(); sc?.dispose(); al?.dispose(); sz?.dispose(); kb?.dispose(); mg?.dispose(); sp?.dispose(); acu?.dispose(); cvt?.dispose(); scene.userData.trainsApi = null; } };
 }
 function towerNames({ atlas, line, legendMesh }, scene, heightAt) {
   let D = [], mesh = null, key = '', raf = 0;
