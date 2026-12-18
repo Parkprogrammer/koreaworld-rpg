@@ -160,7 +160,33 @@ export function createAutopilot(X) {
   // 간선 i의 목표 차로: 다음 회전에 맞춘다. 도착 간선(또는 도착 직전 간선)은 끝 차로(길가에 세우기).
   // 그 간선에서 차체가 차도 안에 드는 차로 범위 [lo, hi] (지도 차로 수가 그려진 차도보다 넓은 곳). 주변 청크가 있을 때 한 번 재서 둔다.
   // 골목(al) 간선은 차로가 없다: 그려진 길 가운데로 다닌다(좁은 이면도로에서 실제로 그렇게 다닌다).
-  const LO = (e, l, w, s) => e.al ? 0 : X.laneOff(e, l, w, s);
+  const LO = (e, l, w, s) => e.al ? 0 : l === 0 && AP.pkE === e ? pkOff(e, w, s) : X.laneOff(e, l, w, s);
+  // 좌회전 전용차로(정밀도로지도에서 찾은 포켓, hd-traffic.js pocket): 좌회전할 1차로 차는 포켓이 비었으면 그 테이퍼를 따라 들어간다.
+  // 포켓 중심이 그려진 차도 밖이면(중앙 분리대를 넓게 그린 곳) 차체가 차도 안에 드는 데까지만 옮긴다(교통 차의 laneMin과 같은 뜻).
+  function pkOff(e, w, s) {
+    const pk = e.hd?.ln?.pk, l0 = X.laneOff(e, 0, w, s);
+    if (!pk) return l0;
+    const c = pk.ap ||= [], k = max(0, floor(s / 5)), sc = k * 5 + 2.5, p0 = pk.at(sc), hw = w * 0.5 + 0.3;
+    if (c[k] == null) {
+      let o = p0;
+      for (; o < X.laneOff(e, 0, w, sc); o += 0.25) { pt(e, sc, o); if (X.road(o6[0] + o6[3] * hw, o6[1] - o6[2] * hw)) break; }
+      pt(e, sc, X.laneOff(e, 0, w, sc));
+      // 1차로조차 차도 밖으로 나오면 청크가 아직 없다: 저장하지 않고 다음에 다시 잰다.
+      if (!X.road(o6[0], o6[1])) return l0;
+      c[k] = max(0, o - p0);
+    }
+    return min(l0, pk.at(s) + c[k] + l0 - e.hd.ln.at(s, 0));
+  }
+  // 포켓 안 다른 차(교통 차 pk.q, 같은 표를 쓴다)와 나란히 겹치면 들어가지 않는다. 플레이어 차도 그 표에 넣어 교통 차가 옆으로 끼지 않게 한다.
+  function pkFree(pk, e, s, len) {
+    for (const o of pk.q || []) {
+      if (!o.active || o.edge !== e || o.pk !== e) { pk.q.delete(o); continue; }
+      if (o === AP.pkO) continue;
+      const d = o.motion[0] - s;
+      if (d > -(o.len + len) * .5 - 2 && d < (o.len + len) * .5 + 4) return false;
+    }
+    return true;
+  }
   function laneRange(e) {
     if (e._lr) return e._lr;
     const n = X.laneCount(e), hw = wid() * 0.5 - 0.3;
@@ -493,6 +519,8 @@ export function createAutopilot(X) {
     if (!AP.on || !p || sqrt(p[2]) > n.w * 0.5 + 4) { BAN.delete(e.id); Object.assign(AP, keep); c.ai = c.ai || { st: 0, a: 0, b: 0 }; }
   }
   function set(on = !AP.on, gx, gz) {
+    if (AP.pkO) AP.pkO.active = false;
+    AP.pkE = null;
     const c = X.st?.car;
     if (!on || !c || X.st.mode !== 'drive') { if (AP.on) X.toast(on ? 'apNo' : 'apOff'); AP.on = false; if (c) c.ai = null; return false; }
     const fx = -sin(c.yaw), fz = -cos(c.yaw);
@@ -625,6 +653,14 @@ export function createAutopilot(X) {
       else { AP.tT = 8; if (++AP.tN > 3) AP.tail = 0; }
     }
     const nL = X.laneCount(e), rem = e.L - AP.s;
+    {
+      const pk = e.hd?.ln?.pk, L = sp.length || 4.6;
+      if (AP.pkE && (AP.pkE !== e || !pk || AP.lane !== 0 || turnAt(AP.k) !== 1)) { AP.pkO.active = false; AP.pkE = null; }
+      if (!AP.pkE && pk && !e.al && AP.lane === 0 && turnAt(AP.k) === 1 && AP.s > pk.s0 - 8 && rem > 8 && pkFree(pk, e, AP.s, L)) {
+        AP.pkE = e; AP.pkO = { active: true, edge: e, pk: e, motion: [AP.s], len: L };
+      }
+      if (AP.pkE) { AP.pkO.motion[0] = AP.s; (pk.q ||= new Set()).add(AP.pkO); }
+    }
     AP.cte = AP.lat - LO(e, min(AP.lane, nL - 1), wid(), AP.s);
     // 길에서 많이 벗어나면(밀리거나 사고, 길 없는 곳에서 켬) 천천히 길로 돌아가고, 30 m 넘게 3초면 지금 자리에서 다시 경로를 짠다.
     const far = p[2] > 100;

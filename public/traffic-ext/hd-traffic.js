@@ -59,10 +59,13 @@ function segments({ edges, edgeBuckets }, x, z, signalEdge) {
     for (let j = floor(z / 250) - 6; j <= floor(z / 250) + 6; j++)
       for (const id of edgeBuckets.get(i * 100003 + j) || []) {
         const e = edges[id];
-        if (e.dead || e.c === 0 || e.bridge || e.ys || e.tun || e.ring) continue;
-        if (!e.kr && elevated.has(deckKey(e))) continue;
+        if (e.dead || e.tun || e.ring) continue;
+        // Expressways, bridges and decks (dk) take surveyed lane centres only.
+        // The tiles carry no height, so a stop bar, crossing or speed of the
+        // road below must never bind to a deck above it (or the reverse).
+        const dk = e.c === 0 || !!e.bridge || !!e.ys || !e.kr && elevated.has(deckKey(e));
         const p = e.pts;
-        if (signalEdge && e.el >= 0 && abs(p.at(-2)-x) <= radius+40 && abs(p.at(-1)-z) <= radius+40) signalEdge(e);
+        if (signalEdge && !dk && e.el >= 0 && abs(p.at(-2)-x) <= radius+40 && abs(p.at(-1)-z) <= radius+40) signalEdge(e);
         for (let k = 0; k + 3 < p.length; k += 2) {
           const ax = p[k], az = p[k+1], bx = p[k+2], bz = p[k+3];
           if (min(ax,bx) > x+radius+40 || max(ax,bx) < x-radius-40 ||
@@ -70,7 +73,7 @@ function segments({ edges, edgeBuckets }, x, z, signalEdge) {
           const len = hypot(bx-ax, bz-az);
           if (!len) continue;
           const dx = (bx-ax)/len, dz = (bz-az)/len, right = e.ow || e.sep ? 0 : e.w/4;
-          const seg = { e, x:ax-dz*right, z:az+dx*right, dx, dz, len, base:e.cumLen[k/2] };
+          const seg = { e, x:ax-dz*right, z:az+dx*right, dx, dz, len, base:e.cumLen[k/2], deck:dk };
           for (let u = floor(max(x-radius-40,min(ax,bx)-40)/40); u <= floor(min(x+radius+40,max(ax,bx)+40)/40); u++)
             for (let v = floor(max(z-radius-40,min(az,bz)-40)/40); v <= floor(min(z+radius+40,max(az,bz)+40)/40); v++) {
               const cell = u*100003+v;
@@ -87,6 +90,7 @@ function segments({ edges, edgeBuckets }, x, z, signalEdge) {
 // transverse axis, including on oblique and curved approaches.
 function project(grid, x, z, ux, uz, width, depth, visit) {
   for (const a of grid.get(key(x,z)) || []) {
+    if (a.deck) continue;
     const dot = a.dx*ux+a.dz*uz;
     if (abs(dot) < .86) continue;
     const t = ((x-a.x)*ux+(z-a.z)*uz)/dot;
@@ -105,7 +109,7 @@ function lanes(grid, rows, state) {
     const cx = x+dx/2, cz = z+dz/2;
     let best, bestD = Infinity, station;
     for (const a of grid.get(key(cx,cz)) || []) {
-      if (a.dx*dx+a.dz*dz < .94*len) continue;
+      if (a.deck || a.dx*dx+a.dz*dz < .94*len) continue;
       const t = (cx-a.x)*a.dx + (cz-a.z)*a.dz;
       if (t < -1 || t > a.len+1) continue;
       const d = abs((cx-a.x)*a.dz-(cz-a.z)*a.dx);
@@ -134,23 +138,28 @@ function centres(grid, rows, state) {
     const ux = (X-x)/len, uz = (Z-z)/len;
     for (let t = min(2,len/2); t < len; t += 4) {
       const px = x+ux*t, pz = z+uz*t;
-      let best, bestD = Infinity, station, off;
+      // A ground approach keeps every sample it can claim, as before decks
+      // took part. A deck or expressway takes only samples no ground road
+      // could claim: without heights a lane under a viaduct is ambiguous.
+      let best, bestD = Infinity, station, off, deck, deckD = Infinity, deckS, deckO;
       for (const a of grid.get(key(px,pz)) || []) {
         if (a.dx*ux+a.dz*uz < .94) continue;
         const u = (px-a.x)*a.dx + (pz-a.z)*a.dz;
         if (u < -1 || u > a.len+1) continue;
         const l = (pz-a.z)*a.dx - (px-a.x)*a.dz, d = abs(l);
-        if (d < bestD && d <= min(7, a.e.w*(a.e.ow || a.e.sep ? .5 : .25)+1)) {
-          bestD = d; best = a.e; station = a.base+u; off = l + (a.e.ow || a.e.sep ? 0 : a.e.w/4);
-        }
+        if (d > min(7, a.e.w*(a.e.ow || a.e.sep ? .5 : .25)+1)) continue;
+        const o = l + (a.e.ow || a.e.sep ? 0 : a.e.w/4);
+        if (a.deck) { if (d < deckD) { deckD = d; deck = a.e; deckS = a.base+u; deckO = o; } }
+        else if (d < bestD) { bestD = d; best = a.e; station = a.base+u; off = o; }
       }
       if (best) (state(best).ln ||= []).push(station, off);
+      else if (deck) { const r = state(deck); r.deck = 1; (r.ln ||= []).push(deckS, deckO); }
     }
   }
 }
-function laneTable(e, list) {
+function laneTable(e, list, deck) {
   if (globalThis.__noHdLn) return null;
-  const bins = [];
+  const bins = [], raw = [];
   for (let i = 0; i < list.length; i += 2) {
     const k = floor(list[i]/BIN);
     if (k < 0 || k*BIN > e.L) continue;
@@ -169,6 +178,7 @@ function laneTable(e, list) {
     }
     let ok = true;
     for (let i = 1; i < out.length; i++) if (out[i]-out[i-1] < 2.4) ok = false;
+    raw[k] = out;
     bins[k] = ok ? Float32Array.from(out) : null;
     if (ok) counts.push(out.length);
   }
@@ -179,6 +189,8 @@ function laneTable(e, list) {
   let m = 0;
   for (const b of bins) if (b && b.length === n) { m++; for (let i = 0; i < n; i++) ref[i] += b[i]; }
   for (let i = 0; i < n; i++) ref[i] /= m;
+  // A deck or expressway table must sit on its own carriageway.
+  if (deck && (n > 6 || ref.some(v => abs(v) > e.w*.5+1.5))) return null;
   // Lane i keeps its place across the edge: in every bin it takes the
   // surveyed centre nearest to its mean offset. Counting from the left in
   // each bin renumbered the lanes wherever a turn pocket opened on the
@@ -212,10 +224,56 @@ function laneTable(e, list) {
       row[k] = sum/wt;
     }
   }
-  return { n, at(s, lane) {
-    const row = P[min(lane, n-1)], f = max(0, min(K-1, s/BIN-.5)), k = floor(f), t = f-k;
+  const pk = deck ? null : pocket(e, raw, P[0]);
+  const read = (row, s) => {
+    const f = max(0, min(K-1, s/BIN-.5)), k = floor(f), t = f-k;
     return k+1 < K ? row[k] + (row[k+1]-row[k])*t : row[k];
-  } };
+  };
+  // pk: a surveyed left-turn pocket. A left turner in lane 0 moves into it
+  // from s0 (see speed below); before s0 its row is lane 0's own centre.
+  if (pk) pk.at = s => read(pk.row, s);
+  return { n, pk, at(s, lane) { return read(P[min(lane, n-1)], s); } };
+}
+
+// Left-turn pocket (좌회전 전용차로): an extra surveyed lane opening left of
+// lane 0 and running on to the end of the approach. Korean junction design
+// opens it with a taper and keeps it 30 to 60 m or more. The lane table above
+// maps every bin to the through lanes, so this extra lane is otherwise lost.
+// Being left of lane 0 at a junction approach is taken as a left (or U)
+// turn lane. The survey's own arrows are not in the tiles: an estimate.
+// raw holds every bin's merged centres, taper bins included, and lane0 is
+// lane 0's filled and smoothed row. The pocket row starts on lane 0 and
+// follows the surveyed taper out, so a car moving in follows the paint.
+function pocket(e, raw, lane0) {
+  const K = lane0.length, row = new Float32Array(K).fill(NaN);
+  let k1 = -1, k0 = -1;
+  for (let k = min(K, raw.length)-1, gap = 0; k >= 0; k--) {
+    let v = -Infinity;
+    for (const o of raw[k] || []) if (o < lane0[k]-.9 && o > v) v = o;
+    if (v > -Infinity) { row[k] = v; if (k1 < 0) k1 = k; k0 = k; gap = 0; }
+    else if (k1 >= 0 && (raw[k] || ++gap > 2)) break;
+  }
+  // The links stop at the stop line (or before the crossing).
+  if (k1 < 0 || e.L-(k1+1)*BIN > 30 || (k1-k0+1)*BIN < 20) return null;
+  // A full lane width somewhere, not a kerb line or a wider lane 0.
+  let wide = 0;
+  for (let k = k0; k <= k1; k++) if (lane0[k]-row[k] >= 2.6) wide++;
+  if (wide*BIN < 10) return null;
+  let last = k0;
+  for (let k = k0+1; k <= k1; k++) if (row[k] === row[k]) {
+    for (let j = last+1; j < k; j++) row[j] = row[last]+(row[k]-row[last])*(j-last)/(k-last);
+    last = k;
+  }
+  // Widen monotonically: the taper only opens towards the stop line.
+  for (let k = k0+1; k <= k1; k++) row[k] = min(row[k], row[k-1]+.15);
+  const src = row.slice();
+  for (let k = k0; k <= k1; k++) {
+    let sum = 0, wt = 0;
+    for (let d = -1; d <= 1; d++) if (k+d >= k0 && k+d <= k1) { sum += src[k+d]*(2-abs(d)); wt += 2-abs(d); }
+    row[k] = sum/wt;
+  }
+  for (let k = 0; k < K; k++) row[k] = k < k0 ? lane0[k] : min(k > k1 ? row[k1] : row[k], lane0[k]-.5);
+  return { s0: k0*BIN, row };
 }
 
 function hold(row, end, range) {
@@ -338,8 +396,17 @@ function bind(graph, x, z, data, touched, stopRem) {
   for (const [x,z,u,v,w,d] of bumps) project(grid,x,z,u,v,w,d,
     (e,s,_,r) => state(e).zones.push([s-r,s+r,15/3.6]));
   if (abs(x-7385)<radius+40 && abs(z-6123)<radius+40) fitDetour(rows,graph.lights);
+  // Two graph edges between the same nodes (one carriageway drawn twice)
+  // would get the same surveyed lanes, and their entry gates are separate,
+  // so cars entered both side by side into one lane. Keep their estimates.
+  const pair = new Map();
+  for (const e of rows.keys()) if (e.u >= 0 && e.v >= 0) {
+    const k = e.u*1048576+e.v;
+    pair.set(k, (pair.get(k) || 0)+1);
+  }
   for (const [e,row] of rows) {
-    const L = graph.lights[e.el], hd = { zones:row.zones, ln:row.ln && laneTable(e,row.ln) };
+    if (row.ln && pair.get(e.u*1048576+e.v) > 1) row.ln = null;
+    const L = !row.deck && graph.lights[e.el], hd = { zones:row.zones, ln:row.ln && laneTable(e,row.ln,row.deck) };
     if (L && !(L.dup >= 0)) {
       const station = hold(row,e.L,min(40,(L[7] || 12)+18));
       // stopRem also identifies sharp forks. Preserve their extra queue
@@ -367,6 +434,19 @@ function bind(graph, x, z, data, touched, stopRem) {
     if (hd.fallback != null || hd.mid || hd.zones.length || hd.ln) { touched.add(e); e.hd = hd; }
   }
   anchorHeads(approaches,signals,touched);
+}
+
+// Room in the pocket beside and just ahead of this car. Its occupants are
+// tracked here (pk.q) so the core needs no extra list. A full pocket
+// leaves the car in lane 0, queueing behind it as drivers really do.
+function pocketFree(pk, e, ag, s) {
+  if (!pk.q) return true;
+  for (const o of pk.q) {
+    if (!o.active || o.edge !== e || o.pk !== e) { pk.q.delete(o); continue; }
+    const d = o.motion[0]-s;
+    if (d > -(o.len+ag.len)*.5-2 && d < (o.len+ag.len)*.5+4) return false;
+  }
+  return true;
 }
 
 // Estimated 2.5 m/s² approach braking, held until the rear axle clears.
@@ -410,6 +490,11 @@ export function hdTraffic(graph, stopRem, refresh, near = hdNear) {
     },
     speed(ag,e,sp) {
       const s = ag.motion[0], half = ag.len*.5;
+      const pk = e.hd?.ln?.pk;
+      if (ag.pk && (ag.pk !== e || !pk || ag.lane !== 0 || ag.turn !== 1)) ag.pk = null;
+      if (pk && !ag.pk && ag.turn === 1 && ag.lane === 0 && ag.nf === e && !ag.sr && !ag.pursuit &&
+          s > pk.s0-8 && e.L-s > 8 && pocketFree(pk,e,ag,s)) ag.pk = e;
+      if (ag.pk) { (pk.q ||= new Set()).add(ag); if (e.L-s > 35) ag.sig = 1; }
       sp = limit(e,s,half,sp);
       return ag.nf === e && e.L-s < 80 ? limit(ag.nx,s-e.L,half,sp) : sp;
     },
