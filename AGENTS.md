@@ -56,7 +56,7 @@ The exception covers the player's powers, not the world they act on. The citizen
 
 1. Work on a branch. While working, run only the tests for what you changed.
 2. Before pushing: `npm run check`, then `npm run perf:quick` if code or assets changed, `node scripts/audit-conflicts.mjs` if buildings, roads or campuses changed, and `npm run smoke` for anything that touches boot or gameplay.
-3. When checks pass, merge into `main` and push. The maintainer has asked for this without waiting for approval. If a check fails, fix it first; never skip or disable a test to get green.
+3. Never push to `main` directly. Open a pull request and merge it only after its Quality Gate CI (`verify` and `browser`) has passed on the current head, merged with the latest `main`. No human approval is needed once it is green (the maintainer's request, 18 December 2026: direct pushes broke `main` nine times in one day). If a check fails, fix it first; never skip or disable a test to get green. The scheduled workflows (contribution ledger, asset sync) are the only direct writers.
 4. Visual or content quality must never drop for the sake of speed, and speed must not drop for new features. If you cannot keep both, say so and propose a way.
 5. UI changes always think of convenience: every tap gets visible feedback, hiding something never loses information the player needs, fewer steps, and `npm run ui:overlap` shows 0 overlaps.
 6. Tidying the UI means gathering things into one small place that opens when needed, not deleting them. Before removing a feature or a piece of information, find a compact spot for it (a badge, one line in a card, a tap to expand).
@@ -129,7 +129,7 @@ KO-OP는 나를 이해하고 세상을 이해하게 되는 시뮬레이터를 �
 
 1. 브랜치에서 작업하고, 작업 중에는 바꾼 기능의 시험만 돌립니다.
 2. 푸시 전에 `npm run check`, 코드나 에셋을 바꿨다면 `npm run perf:quick`, 건물, 도로, 캠퍼스를 바꿨다면 `node scripts/audit-conflicts.mjs`, 시작이나 플레이에 닿는 변경이면 `npm run smoke`.
-3. 검사를 통과하면 승인을 기다리지 않고 `main`에 머지하고 푸시합니다 (관리자의 요청). 실패하면 먼저 고칩니다. 통과시키려고 시험을 건너뛰거나 끄지 않습니다.
+3. `main`에 직접 푸시하지 않습니다. PR을 열고, 최신 `main`을 병합한 현재 커밋에서 Quality Gate CI(`verify`와 `browser`)가 통과한 뒤에만 병합합니다. 통과하면 사람의 승인은 기다리지 않습니다 (관리자의 요청, 2026년 12월 18일: 직접 푸시로 하루에 `main`이 아홉 번 깨졌습니다). 실패하면 먼저 고칩니다. 통과시키려고 시험을 건너뛰거나 끄지 않습니다. 예약 워크플로(기여 원장, 에셋 동기화)만 직접 씁니다.
 4. 속도를 위해 화질이나 콘텐츠 품질을 낮추지 않고, 새 기능 때문에 속도를 낮추지도 않습니다. 둘 다 지킬 수 없으면 그렇다고 말하고 방법을 제안합니다.
 5. UI를 고칠 때는 항상 편의를 생각합니다. 누르면 눈에 보이는 반응이 있고, 숨겨도 필요한 정보는 잃지 않고, 단계는 줄이고, `npm run ui:overlap` 겹침 0건을 확인합니다.
 6. UI 정리는 없애기보다 한곳에 작게 모으고 필요할 때 펼치는 방식으로 합니다. 기능이나 정보를 빼기 전에 작은 자리(배지, 카드 한 줄, 눌러서 펼치기)를 먼저 찾습니다.
