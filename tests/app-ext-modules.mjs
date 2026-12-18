@@ -62,7 +62,9 @@ for (const f of walk('public/app-ext')) {
   // Public JS is loaded as-is. The browser has no import map for npm
   // packages, even inside a function that boots only near a campus.
   for (const [, spec] of rd(f).matchAll(/\bimport\s*\(\s*['"`]([^'"`]+)['"`]/g)) imps.push(spec);
-  assert.ok(imps.every(p => /^\.\/fleet-(wheels|aircraft|damage)\.js$/.test(p)), f + ' imports ' + imps);
+  // Siblings in public/app-ext only: the fleet parts, and any other module that is itself a file in this folder (north-world.js loads
+  //   ./pyongyang.js). Still no npm package, no src file and no path out of the folder.
+  assert.ok(imps.every(p => /^\.\/[\w-]+\.js$/.test(p) && fs.existsSync('public/app-ext/' + p.slice(2))), f + ' imports ' + imps);
   assert.ok(!/[\u00b7\u2013\u2014]/.test(rd(f)));
 }
 
