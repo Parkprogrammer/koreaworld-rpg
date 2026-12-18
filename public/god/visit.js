@@ -154,7 +154,7 @@ async function ring(g, n, k, st, head) {
   }
   mark(n, 'open'); (god().s.vs ||= {})[n.uuid] = dy; atDoor(g, n); countHelp(g);
   // 인연: 소원처럼 다른 날 다시 찾아올수록 깊어진다 (s.b, 소식 피드에 그 뒤 이야기가 이어진다)
-  const B = god().s.b ||= {}; if (B[n.uuid]?.[1] !== dy) { const bn = (B[n.uuid]?.[0] || 0) + 1; delete B[n.uuid]; B[n.uuid] = [bn, dy]; }
+  const B = god().s.b ||= {}; if (B[n.uuid]?.[1] !== dy) { const bn = (B[n.uuid]?.[0] || 0) + 1; delete B[n.uuid]; B[n.uuid] = [bn, dy]; if (bn === 3) bondUp(g, n); }
   god().sv();
   if (PY) PY.comfort(n);
   xp(g, 40);
@@ -248,4 +248,10 @@ async function countHelp(g) {
     setTimeout(() => g.toast?.(`🎉 ${L(WJ.ui.goal).replace('{s}', ws.n).replace('{x}', gx).replace('{w}', WJ.goalWon.toLocaleString())}`), 2500);
   } else setTimeout(() => g.toast?.(`🙏 ${L('오늘 도운 사람 {0}/{1}명').replace('{0}', wd[dy]).replace('{1}', WJ.goal)}`), 2500);
   god().sv();
+}
+
+// 인연(같은 사람을 다른 날 세 번 도움)이 생긴 순간: 소원과 같은 문구로 알리고 공유를 권한다
+async function bondUp(g, n) {
+  WJ ||= await fetch(U('data/god/wishes.json')).then(r => r.json()).catch(() => null); if (!WJ?.ui?.bondUp) return;
+  setTimeout(() => g.toast?.(`🤝 ${L(WJ.ui.bondUp.replace('{n}', '{0}')).replace('{0}', L(n.displayName))}`), 5000);
 }
