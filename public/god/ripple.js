@@ -92,6 +92,12 @@ export async function onWish(n) {
   prune(rp, 400); god().sv();
   if (touched.length) g.ensureQuests?.().then(q => q.addXp?.(10 * touched.length, 0), () => {});
   threads(n, touched); sky(true);
+  const nw = litGu(s, npc.citizens || [], dy);
+  if (nw.length) {
+    god().sv(); g.ensureQuests?.().then(q => q.addXp?.(30 * nw.length, 0), () => {});
+    const k = Object.keys(s.gl).length;
+    setTimeout(() => g.toast?.(`🌟 ${L(`${nw.join(', ')}에 처음 빛이 닿았어요 (${k}/25)`)} +${30 * nw.length} XP`), 3200);
+  }
   const nm = x => `<span translate="no">${esc(L(x.name))}</span>`;
   if (!touched.length) return `<small class=rp>🌊 ${esc(L(t1.some(t => P1[t.k] > 0) ? '이번엔 곁으로 번지지 않았어요. 가까이 사는 친구와 이웃에게 잘 번집니다' : '곁에 가까운 친구나 이웃이 없어 번질 곳이 없었어요'))}</small>`;
   const hp = hopPick(touched, npc.life?.n);
@@ -111,6 +117,16 @@ export async function hop(u) {
   const s = god().s; s.hn = (s.hn || 0) + 1; god().sv();
   await npc.liveAs(c);
   return npc.life?.n === c;
+}
+// 서울 25구 빛 모으기 (평생 기록 s.gl[구] = 처음 날짜): 도운 사람과 마음이 번진 사람이 사는 구. 거리 시민은 구마다 5명이라 모든 구에 닿을 수 있다.
+//   예전 기록(s.lx, s.rp)도 시민 명단에서 구를 찾아 채운다. 돌려주는 값: 이번에 새로 밝혀진 구
+export function litGu(s, cs, dy) {
+  const gl = s.gl ||= {}, by = new Map(cs.map(c => [c.uuid, c.districtShort])), nw = [];
+  for (const u of [...Object.keys(s.lx || {}), ...Object.keys(s.rp || {})]) {
+    const gu = by.get(u) || by.get(String(u).split(':')[0]); if (!gu || gl[gu]) continue;
+    gl[gu] = dy; nw.push(gu);
+  }
+  return nw;
 }
 const prune = (o, m) => { const k = Object.keys(o); for (const x of k.slice(0, Math.max(0, k.length - m))) delete o[x]; };
 
@@ -238,11 +254,11 @@ export function drawMap(bg, X, Z) {
     bg.fillStyle = core; bg.strokeStyle = ring; bg.lineWidth = (r0 > 5 ? 2.5 : 1.5) * k; bg.beginPath(); bg.arc(q[0], q[1], r, 0, 7); bg.fill(); bg.stroke();
   }
   // 왼쪽 위 한 줄 범례: 무엇인지와 수
-  const t = `✦ ${L('마음의 빛')}: ${L('도운 사람')} ${Ls.big.length}, ${L('번진 사람')} ${Ls.small.length}`;
+  const ng = Object.keys(god().s.gl || {}).length, t = `✦ ${L('마음의 빛')}: ${L('도운 사람')} ${Ls.big.length}, ${L('번진 사람')} ${Ls.small.length}${ng ? `, ${L('빛이 닿은 구')} ${ng}/25` : ''}`;
   bg.font = `700 ${15 * k}px system-ui,-apple-system,sans-serif`; const w = bg.measureText(t).width;
   bg.fillStyle = '#1c1530d9'; bg.beginPath(); bg.roundRect?.(10 * k, 10 * k, w + 20 * k, 28 * k, 10 * k); bg.fill(); bg.fillStyle = '#fde68a'; bg.fillText(t, 20 * k, 29 * k);
   bg.restore();
 }
 
 /** 시작할 때(index.html 권능 스크립트): 남은 빛이 있으면 하늘과 지도에 건다 */
-export function boot() { sky(); }
+export function boot() { sky(); G()?.ensureNpc?.().then(n => { const s = god().s; if (litGu(s, n.citizens || [], kday()).length) god().sv(); }).catch(() => {}); }
