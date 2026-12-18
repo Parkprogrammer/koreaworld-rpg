@@ -435,4 +435,10 @@ export const masked = lk => !!lk && ((Math.abs(lk[0]) % 983) * .0113 + (Math.abs
 export const longSleeve = lk => !!lk && ((Math.abs(lk[2]) % 997) * .0137 + (Math.abs(lk[0]) % 991) * .0071) % 1 < SLEEVE.value;
 
 // 일행 걸음 배 (Moussaid 외 2010, PLoS ONE 5(4) e10047, 낮은 밀도 직선 맞춤 v = 1.26 - .04 n m/s): 혼자(n 1) 대비, 따라오는 동료 c명이면 n = c + 1. 6명 넘으면 더 느려지지 않게 둔다
+// 건너기 전 좌우 살피기 (추정): 어린이(학교 교통안전 교육) 85%, 65세 이상 60%, 그 밖 40%, 화면을 보며 걷는 사람은 그 몫의 1/3
+// (주의 분산 보행자는 좌우를 덜 살핀다는 관찰 연구의 방향만 따름; 몫 자체는 추정). 사람마다 정해진 버릇이라 seed 해시
+export const crossLook = (seed, age = 35, screen = false) => {
+  const s = (age < 13 ? .85 : age >= 65 ? .6 : .4) * (screen ? 1 / 3 : 1);
+  return hr(seed >>> 0, 31) < s;
+};
 export const grpPace = c => c > 0 ? (1.26 - .04 * (Math.min(c, 5) + 1)) / 1.22 : 1;
