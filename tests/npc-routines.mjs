@@ -135,7 +135,8 @@ assert.match(fs.readFileSync('public/npc/npc-ui.js', 'utf8'), /function liveAs\(
   let day = new Date(2026, 11, 10), wxv = '';
   const objs = { 'market-stall-awning': mk(1, [[10, 10]]), 'park-bench-lamp': mk(3, [[0, 0], [5, 0], [10, 0]]), 'bus-stops': mk(1, [[20, -20]]) }, added = [];
   const THREE = await import('three');
-  const pl = await create({ getJ: async p => JSON.parse(fs.readFileSync('public/' + p, 'utf8')), toX, toZ, scene: { getObjectByName: n => objs[n], add: m => added.push(m), remove() {} }, ar: AR, THREE, ok: (x, z) => (x * 7 + z * 3) % 5 < 2.5, now: () => day, wx: () => wxv, pg: () => ({ '0,0': [[250, 250, .3, 40, -25], [251, 250, 1, 40, 25], [252, 250, 2, 30, 20], [253, 250, 0, 45, -30]] }) });
+  const scn = { getObjectByName: n => objs[n], add: m => added.push(m), remove() {}, userData: {} };
+  const pl = await create({ getJ: async p => JSON.parse(fs.readFileSync('public/' + p, 'utf8')), toX, toZ, scene: scn, ar: AR, THREE, ok: (x, z) => (x * 7 + z * 3) % 5 < 2.5, now: () => day, wx: () => wxv, pg: () => ({ '0,0': [[250, 250, .3, 40, -25], [251, 250, 1, 40, 25], [252, 250, 2, 30, 20], [253, 250, 0, 45, -30]] }) });
   const [sl, so] = PL.st[0], sx = toX(so), sz = toZ(sl);
   assert.ok(pl.mul(sx, sz, 8, false) > 1.5 && pl.mul(sx + 4000, sz + 4000, 8, false) >= 1 && pl.mul(sx, sz, 8, true) < 1.5, 'rush multiplier at stations on weekdays only');
   { const W0 = globalThis.__game, m = (g, h0) => { globalThis.__game = { ...(W0 || {}), ...g }; const v = pl.mul(sx, sz, h0, false); globalThis.__game = W0; return v; };
@@ -208,6 +209,12 @@ assert.match(fs.readFileSync('public/npc/npc-ui.js', 'utf8'), /function liveAs\(
     globalThis.__game.weather = { feelsC: 35 }; assert.ok(!Array.from({ length: 300 }, (_, i) => pl.act(hx, hz, 19, i * 977)).some(Boolean), 'no joggers in a heat wave'); delete globalThis.__game; }
   pl.props([{ x: 0, y: 0, z: 0, yaw: 0, hM: 1.7, activity: 'dog_walk', npc: { uuid: 'a' } }, { x: 3, y: 0, z: 0, yaw: 1, hM: 1.6, activity: 'cafe_break', npc: { uuid: 'b' } }], true);
   const [um, dg, ms, sm, , , kt] = added; assert.ok(added.length === 11 && added[10].name === 'npc-breath' && added[10].count === 0 && um.count === 2 && dg.count === 1 && um.visible && kt.count === 0 && !kt.visible, 'umbrellas in rain, dog beside walker');
+  // 비 오는 날 정류장 지붕 아래 서 있는 사람은 우산을 접고, 지붕 밖이나 걸어 지나가는 사람은 쓴다
+  { scn.userData.xsS = [{ x: 300, z: 300, tx: 1, tz: 0 }];
+    const ppl = dx => Array.from({ length: 24 }, (_, i) => ({ x: 300 + (i % 8) - 3.5 + dx, y: 0, _gy: 0, z: 300 + (i >> 3) * .3 - .3, yaw: 0, hM: 1.7, gaitMode: 0, npc: { uuid: 'sh' + i } }));
+    pl.props(ppl(0), true); const under = added[0].count; pl.props(ppl(9), true); const out = added[0].count;
+    const walk = ppl(0).map(a => ({ ...a, gaitMode: 1 })); pl.props(walk, true); const pass = added[0].count;
+    assert.ok(under === 0 && out > 5 && pass === out, 'umbrellas folded under a shelter roof ' + [under, out, pass]); scn.userData.xsS = null; }
   // 앉아 쉬는 부모의 유모차와 장 본 봉지는 사라지지 않고 옆에 놓인다
   pl.props([{ x: 0, y: 0, _gy: 0, z: 0, yaw: 0, hM: 1.7, sit: 1, strl: true, npc: { uuid: 'p' } }, { x: 4, y: 0, _gy: 0, z: 0, yaw: 0, hM: 1.6, sit: 1, sbg: 1, npc: { uuid: 'q' } }], false);
   assert.ok(added[7].count === 1 && added[9].count === 1 && added[7].visible && added[9].visible, 'parked stroller and bag beside a seated parent');

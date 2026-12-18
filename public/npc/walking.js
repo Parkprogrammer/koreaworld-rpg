@@ -112,6 +112,8 @@ export function pedestrianFlow(canStep) {
           brake = min(brake, max(0, (ahead - .62) / .95));
       }
     }
+    // 유모차 앞이 서 있는 사람에 닿으면 멈춰 버리지 않고 천천히 틀어 돌아간다 (밀던 사람이 핸들을 꺾어 비켜 가듯)
+    if (ext && stopped && turn) brake = max(brake, .3);
     // 마주칠 지점 곁에 손님이 서 있다면 둘 사이의 좁은 틈을 피한다.
     if (meet && queueAt && abs(queueAt - meet*speed) < 1.25)
       turn = queueSide > 0 ? -abs(turn) : abs(turn);
