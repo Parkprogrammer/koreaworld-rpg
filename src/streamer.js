@@ -69,7 +69,7 @@ export function chunkTerrainOffsets(tx, tz) {
   return [[0, 0], [x, 0], [0, z], tx === -8 && tz === 11 ? [1, 0] : [x, z]];
 }
 let lTx = 1e9, lTz = 1e9, lTile = null;
-export const KOREA_WORLD_BOUNDS = { x0: -220000, x1: 440000, z0: -124000, z1: 504000 };
+export const KOREA_WORLD_BOUNDS = { x0: -256000, x1: 440000, z0: -624000, z1: 504000 };
 export const getTerrainOverview = () => OV;
 export const getSh = () => SH;
 export const bounds = () => ({ x0: G.x0, z0: G.z0, x1: G.x0 + (G.nx - 1) * G.cell, z1: G.z0 + (G.nz - 1) * G.cell });
@@ -1588,7 +1588,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     const lakePk = b.lake || (!tSet.has(k) ? krMod?.getLakeData?.(tx, tz) : null);
     let lakeMesh = null;
     if (lakePk?.pos?.length) {
-      lakeMesh = new THREE.Mesh(makeLakeGeo(lakePk), lakeMat); lakeMesh.name = 'water';
+      lakeMesh = new THREE.Mesh(makeLakeGeo(lakePk), krMod?.north?.water(tx, tz, lakeMat) || lakeMat); lakeMesh.name = 'water';
       lakeMesh.renderOrder = 1; lakeMesh.receiveShadow = false; lakeMesh.castShadow = false;
       tGrp.add(lakeMesh);
     }
@@ -1724,7 +1724,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     xf.push(...nb);
     const paint = await hd;
     if (!i && !cCur(k, lod, tk)) return;
-    const b = await runW({ type: 'build', key: k, lod, roofParts: manifest.roofParts?.[k], buffer: cp, demBuf: dc, extraDemBufs: ex, arch: am?.mask, nbBufs: nb, xw, hd: paint }, xf);
+    const b = await runW({ type: 'build', key: k, lod, roofParts: manifest.roofParts?.[k], buffer: cp, demBuf: dc, extraDemBufs: ex, arch: am?.mask, nbBufs: nb, xw, hd: paint, walls: krMod?.north?.walls(m.tx, m.tz) }, xf);
     if (am) b.arch = am.drop(b.archVeto, b.archRoof);
     if (!i && (!cCur(k, lod, tk) || (hasP && farUnp(cMid(m.tx), cMid(m.tz), lodCfg.evictR)))) return cClr(k, tk);
     const p = { t: 0, k, m, lod, b, sg, i, tk, s: it.s ?? it.d ?? 0, y: upBytes(b) };
@@ -1774,6 +1774,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     if (due && fast && !cmtNx) cmtNx = true;
     else { cmtNx = false; flushCommits(1.8); if (due && fast) return; }
     if (!due) return;
+    krMod?.north?.update(pos, loaded, collider);
     lUpT = now; const wu = ++upSer;
     if (fwdCam?.isCamera) { fwdCam.getWorldDirection(_cDir); fwd = _cDir; }
     if (zeroHitch && lCam) { zeroHitch.updateFrustum(lCam); zeroHitch.cullChunkDetails(loaded, lCam, 520, isFast()); }
@@ -1855,7 +1856,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
       for (const j of cJ) n3((a, b) => { const g = getMeta(j.m.tx + a, j.m.tz + b); if (g) fetchRaw(g[0], g[1], false).catch(() => {}); });
       const tot = Mx(1, tJ.length + cJ.length); let done = 0;
       // 지형은 메인 스레드에서 만든다. 워커 시작과 겹치되 도로는 지형이 확정된 뒤에 붙인다.
-      await Promise.all([workersReady, ...tJ.map(j => runTJ(j, true).then(() => onP?.(++done / tot)))]);
+      await Promise.all([workersReady, krMod?.north?.prime(x, z, collider), ...tJ.map(j => runTJ(j, true).then(() => onP?.(++done / tot)))]);
       await Promise.all(cJ.map(j => runCJ(j, true).then(() => onP?.(++done / tot))));
       if (sH.length) await Promise.all(sH);
       flushCommits(0);

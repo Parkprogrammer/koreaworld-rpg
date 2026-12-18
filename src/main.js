@@ -514,7 +514,7 @@ function updateFly(dt) {
   if (skimY != null && (skimT -= dt) < 0) { skimT = 25; toast('🌊 수면 스치기! 물보라를 일으키며 날아요'); }
   const cl = coll.roadCeilAt(P.x, P.z, pY - 1, P.y + .8); if (P.y + .8 > cl) { P.y = Mx(g + 1, cl - .8); if (st.flyVel.y > 0) st.flyVel.y = 0; }
   if (nearSkyline) coll.push(P, .6, P.y);
-  P.y = Mn(P.y, 2500); clampW(P);
+  P.y = Mn(P.y, Mx(2500, g + 500)); clampW(P);
   const hv = Mh(st.flyVel.x, st.flyVel.z); if (hv > 1) st.yaw = Mat(st.flyVel.x, st.flyVel.z);
   person.position.copy(P); person.rotation.set(0, st.yaw, 0); person.rotateX(Mn(1.3, hv / 30));
   const u = person.userData, k = Mn(1, st.flyVel.length() / 60);
@@ -647,7 +647,8 @@ function enterCity(pk, bs, named, loading) {
   const prepare = async ready => {
     if (pk && Number.isFinite(pk.lat) && Number.isFinite(pk.lon)) {
       const [x, z] = toXZ(pk.lat, pk.lon);
-      const moved = teleport(x, z).then(() => toast(HP[3] + (pk.label || $(HP[12])?.textContent || T[27])));
+      if (Mh(x+108029, z+161204) < 150) { st.camYaw = 1.345; st.yaw = st.camYaw + PI; st.camPitch = -.075; }
+      const moved = safeTeleport(x, z).then(() => toast(HP[3] + (pk.label || $(HP[12])?.textContent || T[27])));
       await Promise.all([moved, named?.ready]);
     } else if (bs) {
       // run() requests the same manager and can prepare controls while its models load.
