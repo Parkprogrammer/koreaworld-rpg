@@ -14,7 +14,7 @@ const R = 220, RLOW = 140, MAX = 4500, GRATE = 25, HOLE = 45;
 const forceLow = new URLSearchParams(globalThis.location?.search).get('lowspec') === '1';
 export const hash = (a, b) => { let h = (Math.imul(a | 0, 374761393) + Math.imul(b | 0, 668265263)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 // cover kinds: [length along the road, width across, name]
-export const KIND = [[.66, .66, 'manhole'], [.9, .42, 'grate'], [.75, .75, 'vault'], [.6, 1, 'warning'], [1, .3, 'guide'], [2, 1, 'patch']];
+export const KIND = [[.66, .66, 'manhole'], [.9, .42, 'grate'], [.75, .75, 'vault'], [.6, 1, 'warning'], [1, .3, 'guide'], [2, 1, 'patch'], [6, .3, 'crack seal']];
 import { paintedCrossings } from '../npc/crosswalk.js';
 
 // tactile pads of one painted crossing end: [x, z, yaw, kind, along, across] or null
@@ -80,6 +80,17 @@ export function coverSpots(w, seed) {
         else { l = .6 + (kind - .8) * 2; b = 2 * hw - .5; o = 0; }
         if (b < .4) continue;
         out.push([ax + ux * t + nx * o, az + uz * t + nz * o, yaw, 5, l, b]);
+      }
+    }
+    // crack sealing (균열 실링): black tar lines poured into cracks on the main roads (c1 to c3), mostly along the wheel paths, some across
+    //   a lane; about one per 30 m of road (estimate)
+    if (w.c >= 1 && w.c <= 3 && hw >= 3) {
+      const ph4 = hash(seed, 72) * 30;
+      for (let s = Math.ceil((s0 - ph4) / 30) * 30 + ph4; s < s0 + L; s += 30) {
+        const h = hash(seed + Math.round(s), 73), t = s - s0 + (hash(seed + Math.round(s), 74) - .5) * 14, o = (hash(seed + Math.round(s), 75) * 2 - 1) * (hw - 1.2);
+        if (h < .3 || t < 6 || t > L - 6) continue;
+        if (h < .75) { const l = 3 + h * 6; if (t - l / 2 < 2 || t + l / 2 > L - 2) continue; out.push([ax + ux * t + nx * o, az + uz * t + nz * o, yaw + (h - .5) * .12, 6, l, .3]); }
+        else out.push([ax + ux * t + nx * o, az + uz * t + nz * o, yaw + Math.PI / 2 + (h - .87) * .6, 6, 2.2 + h * 1.2, .3]);
       }
     }
     s0 += L;
@@ -149,7 +160,7 @@ export function createRoadCovers({ THREE }, scene) {
           const sd = K[0][2], ix = -nx * sd, iz = -nz * sd, mx = (K[0][0] + K[1][0]) / 2 + ix * .26, mz = (K[0][1] + K[1][1]) / 2 + iz * .26;
           x = mx; z = mz; yaw = Math.atan2(-kz / kl, kx / kl);
         }
-        const [l, b] = l0 ? [l0, b0] : KIND[kind], ca = Math.cos(yaw), sa = Math.sin(yaw), ys = [], pad = kind === 5 ? .05 : .25;
+        const [l, b] = l0 ? [l0, b0] : KIND[kind], ca = Math.cos(yaw), sa = Math.sin(yaw), ys = [], pad = kind >= 5 ? .05 : .25;
         let ok = true;
         // corners plus 0.25 m (2 cm across a grate, which lies against the kerb): road surface everywhere, no paint (zebra, stop bar), level within 8 cm
         for (const [u, v] of [[0, 0], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
@@ -159,7 +170,7 @@ export function createRoadCovers({ THREE }, scene) {
           ys.push(y);
         }
         if (!ok || Math.max(...ys) - Math.min(...ys) > (kind === 5 ? .1 : .08)) continue;
-        out.push(kind === 5 ? [x, Math.max(...ys) + .008, z, yaw, kind, l, b] : [x, ys[0] + .018, z, yaw, kind]);
+        out.push(kind === 6 ? [x, (Math.max(...ys) + Math.min(...ys)) / 2 + .02, z, yaw, kind, l, b] : kind === 5 ? [x, Math.max(...ys) + .008, z, yaw, kind, l, b] : [x, ys[0] + .018, z, yaw, kind]);
       }
     }
     // tactile paving at both ends of every drawn zebra in this chunk
@@ -203,6 +214,13 @@ if (vK < .5) {
   float bar = step(.5, fract(q.x * 14.));
   c = frame > .5 ? mix(iron, top, .4) : mix(gap, top * .85, bar);
   c = mix(c, rust, .25 * n * (1. - bar));
+} else if (vK > 5.5) {
+  // crack seal: a wandering black tar line, about 6 cm wide, a little glossy
+  float wob = .07 * sin(q.x * 2.3 + vS.x) + .035 * sin(q.x * 7.1 + vS.x * 3.);
+  float d = abs(q.y - wob), wd = .028 + .012 * h2(floor(vec2(q.x * 6., vS.x)));
+  float endf = smoothstep(vS.x * .5, vS.x * .5 - .4, abs(q.x));
+  if (d > wd * endf) discard;
+  c = vec3(.012, .012, .013);
 } else if (vK > 4.5) {
   // repair patch: newer (darker) or older (greyer) asphalt, black tar seal along the cut, a little grain
   vec2 a = abs(q) / (vS * .5), e = (vS * .5 - abs(q));

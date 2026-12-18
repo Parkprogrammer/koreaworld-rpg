@@ -5,6 +5,7 @@ const keyOf = (gx, gz) => gx + '_' + gz;
 const td = new TextDecoder();
 
 const walls=new URL('north-homes.js',import.meta.url).href;
+const shops=new URL('north-fronts.js',import.meta.url).href;
 // Exclude inferred KR layouts (including automatically filled forecourts).
 // A Seoul trip can keep using the same prop generators and their caches.
 const localProps = new Set(['apt-blocks','apt-grounds','apt-lots','apt-night','block-yards',
@@ -123,7 +124,7 @@ function plazaNet(site) {
       if(i)u.push(l+=Math.hypot(x-line[i-2],z-line[i-1]));
     }
     const x=(p[0]+p.at(-2))/2,z=(p[1]+p.at(-1))/2;
-    const ch={p,u,l,x,z,tx:floor(x/C),tz:floor(z/C),c:4,v:1.3,plaza:true,kp:true,
+    const ch={p,u,l,x,z,tx:floor(x/C),tz:floor(z/C),c:4,v:1.3,plaza:true,kp:true,groundDelay:.075,
       _wr:.59,_wl:.59,n0:[],n1:[]};
     for(const e of [0,1]){
       const id=e?line.slice(-2).join():line.slice(0,2).join();
@@ -290,6 +291,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadHer
     const [x, z] = toXZ(lat, lon);
     return { x, z, lat, lon, countryCode: 'KP' };
   };
+  const shopCells = new Set((meta.fronts || []).map(([tx,tz])=>tx*65536+tz));
   const regions = meta.cities.map(([sigungu, en, a, o]) => ({ ...at(a, o), sido: '북한', sigungu, en }));
   const sites = meta.sites.map(p => ({ ...p, ...at(p.lat, p.lon), near:p.key==='rungrado'?1400:p.near||870 }));
   const bank = land.embankment(sites.find(p=>p.key==='square'));
@@ -461,6 +463,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadHer
     outings:{file:'north-outings.js',plain:{},panel:{}},
     grounds:{file:'north-grounds.js',plain:{},panel:{}},
     relics:{file:'north-relics.js',plain:{},panel:{}},
+    places:{file:'north-places.js',plain:{},panel:{}},
   };
   let lastX=Infinity,lastZ=Infinity;
   // A trip can put several independently loaded districts in sight. Wait for
@@ -574,7 +577,9 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadHer
     crossing(tx,tz) {
       if (truss && Math.abs((tx+.5)*C-truss.x)<700 && Math.abs((tz+.5)*C-truss.z)<640) return truss;
     },
-    walls(tx, tz) { return this.owns(tx, tz) ? walls : undefined; },
+    walls(tx, tz) {
+      if(this.owns(tx,tz))return shopCells.has(tx*65536+tz)?shops:walls;
+    },
     has: (x, z) => !!surf.codeAt(x, z),
     owns: (tx, tz) => tz < -260 ? surf.terrainAt(tx >> 1, tz >> 1)
       : !!(surf.codeAt(tx*C, tz*C) || surf.codeAt(tx*C+250, tz*C) ||
@@ -585,10 +590,10 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadHer
     deck(x,z) { return bank.deck(x,z) ?? pier(x,z) ?? footing(x,z); },
     railTiles: meta.tiles.rw,
     rail: async key => JSON.parse(td.decode(await fetchTile('rw', key))),
-    update(pos, loaded, collider) {
+    update(pos, loaded, collider, treeSeason, seasonTint) {
       relief?.update(pos.x,pos.z);
       if((pos.x-lastX)**2+(pos.z-lastZ)**2>90**2)primeCity(pos.x,pos.z,collider);
-      for (const d of districts.values()) d.city?.update(pos, loaded);
+      for (const d of districts.values()) d.city?.update(pos, loaded, treeSeason, seasonTint);
     },
   };
 }
