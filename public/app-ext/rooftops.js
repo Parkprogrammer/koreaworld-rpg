@@ -165,6 +165,10 @@ function createRooftopProps({ scene, manifest, heightAt, streamer, coll, isLowSp
       .replace('#include <emissivemap_fragment>', meta.frag || '#include <emissivemap_fragment>');
   };
 
+  // The multi-draw pages get their own copy of this material: shared with the instancers, three rebuilt its shader key twice a frame
+  // (batching on, then off). Same settings and onBeforeCompile, so the same program is reused.
+  let bmat = null;
+  const bm = () => bmat ||= Object.assign(mat.clone(), { onBeforeCompile: mat.onBeforeCompile });
   const meshes = [];
   // A sparse batch can straddle the street while every prop lies outside
   // the camera. Refine Three's aggregate sphere only for small batches.
@@ -450,12 +454,12 @@ function createRooftopProps({ scene, manifest, heightAt, streamer, coll, isLowSp
     // geometry before publishing the next positions and collision grid.
     if (streets === undefined && S.some(row => row[0] < 43)) {
       streets = tex && renderer?.extensions?.has('WEBGL_multi_draw')
-        ? detailPage(scene, mat, meshes, 0, 43, 2048, 'seoul-street-furniture') : null;
+        ? detailPage(scene, bm(), meshes, 0, 43, 2048, 'seoul-street-furniture') : null;
       if (over()) yield;
     }
     if (community && detail === undefined) {
       detail = tex && renderer?.extensions?.has('WEBGL_multi_draw')
-        ? detailPage(scene, mat, meshes, 43, 43 + meta.ck.length, 512, 'seoul-street-details') : null;
+        ? detailPage(scene, bm(), meshes, 43, 43 + meta.ck.length, 512, 'seoul-street-details') : null;
       if (over()) yield;
     }
     shN.length = 0;
@@ -544,7 +548,7 @@ function createRooftopProps({ scene, manifest, heightAt, streamer, coll, isLowSp
       streets?.dispose();
       meshes.forEach((m, i) => m && (scene.remove(m), m.geometry.dispose(), m.dispose(), meshes[i] = null));
       guide.dispose(); roofBb.dispose(); aptN.dispose(); brN.dispose(); twN.dispose();
-      mat.dispose();
+      mat.dispose(); bmat?.dispose();
     },
   };
 }
