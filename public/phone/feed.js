@@ -189,7 +189,7 @@ export async function create(G) {
   // 찾아가기: 거리에 이미 있으면 그 사람을 따라가는 길 안내, 아니면 거리 명단이 그 사람을 세울 자리(npc.whereNow)로. 집에 있으면 알려만 준다
   function seek(p, ui) {
     const n = G.npc, c = p.c, ag = n?.active?.find(a => a.npc?.uuid === c.uuid), O = G.manifest?.origin;
-    if (ag) { ui.setNav({ live: 1, name: c.displayName, get x() { return ag.x; }, get z() { return ag.z; }, present: () => n.active.includes(ag) }); ui.close(); return; }
+    if (ag) { ui.setNav({ live: 1, name: c.displayName, get x() { return ag.x; }, get z() { return ag.z; }, present: () => n.active.includes(ag), near: () => n.canMeet?.(ag) ?? true }); ui.close(); return; }
     const w = n?.whereNow?.(c);
     if (!w || w.home || !O) {
       const h = +G.clockH?.() || 0, rows = (c.plan || []).filter(r => r[3] !== 'home'), r = rows.find(r => r[0] > h) || rows[0], t = r ? `${String(Math.floor(r[0] % 24)).padStart(2, '0')}:${String(Math.round((r[0] % 1) * 60) % 60).padStart(2, '0')}` : '';
@@ -203,7 +203,7 @@ export async function create(G) {
       const ph = await G.phone?.().catch(() => null), nv = ph?.nav;
       if (!nv || nv.name !== c.displayName || nv.live || Date.now() - t0 > 36e5) return clearInterval(skT);
       const a = n.active?.find(a => a.npc?.uuid === c.uuid); if (!a) return;
-      clearInterval(skT); ph.setNav({ live: 1, name: c.displayName, get x() { return a.x; }, get z() { return a.z; }, present: () => n.active.includes(a) }, c.uuid);
+      clearInterval(skT); ph.setNav({ live: 1, name: c.displayName, get x() { return a.x; }, get z() { return a.z; }, present: () => n.active.includes(a), near: () => n.canMeet?.(a) ?? true }, c.uuid);
       ui.toast?.(fill(J.ui.spot, { n: c.displayName }));
     }, 1000);
   }
