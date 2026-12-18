@@ -36,6 +36,10 @@ The [site guide](NORTH_HERITAGE.md) lists search names and photographic referenc
 
 The [reference list](NORTH_REFERENCES.csv) groups maps, photographs and survey records by site. The models focus on exteriors. Unseen elevations and details are estimates. Walk behind the signing tables at the Armistice Museum or cross the upper galleries and lower passages at Kyongsong and Jongbang.
 
+박연폭포, 구룡폭포, 옥류동, 룡연폭포와 울림폭포는 가까이 다가가면 물줄기가 움직인다. 사진에서 보이는 바위와 물길을 따라 그렸고 물이 떨어지는 속도와 수량은 추정했다. 기기에서 동작 줄이기를 켜면 같은 물줄기를 정지 상태로 볼 수 있다.
+
+The streams at Pakyon Falls, Kuryong Falls, Okryu Valley, Ryongyon Falls and Ullim Falls move at close range. Photographs guide the shape of the rocks and channels. Flow speed and volume are estimates. Enabling reduced motion on the device keeps the water still.
+
 ## 휴전선과 메모리 / Crossing and memory
 
 남한에서 시작할 때 북쪽 지형, 시설, 교통 자료를 받지 않는다. 전국 지도와 지명 검색에는 외곽선과 이름을 담은 작은 목록을 쓴다. 경계에 접근하면 250 m 간격의 분류표로 이동할 지역을 판단한다. 게임 경계는 행정구역 자료를 바탕으로 그린 근삿값이다. 실제 휴전선이나 통행 가능 구간을 안내하지 않는다.
@@ -45,6 +49,10 @@ The [reference list](NORTH_REFERENCES.csv) groups maps, photographs and survey r
 Starting in KR skips the KP terrain, structures and transit. The country map and text search use a small directory of names and an outline. A 250 m cell table checks destinations near the frontier. These approximate administrative cells are for gameplay only. They cannot locate the real armistice line or identify legal crossings.
 
 Travelling from KR to KP asks for confirmation before starting the world download. Cancel keeps the previous position. Direct starts in KP and trips within KP skip the prompt. Jumping back to KR releases the additional terrain, landmark meshes, trams and colliders. Continuous travel allows about 750 m of overlap to reduce repeated loads along the edge. The browser manages its own HTTP cache.
+
+북한 안에서도 멀리 있는 명소는 먼저 윤곽과 충돌 경계, 보행면을 불러온다. 가까이 가면 처마, 조각과 외벽의 세부 형태를 불러온다. 발판은 그대로 유지한다. 진행 방향을 바꾸면 멀어진 건물의 세부 파일 요청을 취소하고, 남한에 돌아가면 남은 요청과 모델도 정리한다.
+
+In KP the game first loads silhouettes, collision boundaries and walking surfaces for distant sites. It fetches the detailed eaves, sculpture and facades on approach. The walking surfaces stay in place. Leaving a site cancels pending detail requests once it is out of range. Returning to KR clears the remaining requests and models.
 
 북한의 행인은 이름, 가구나 인구 통계 없이 주변 보도와 광장을 걷는 배경 인물이다. 광장의 동선은 건물과 계단의 배치를 따라 추정했다. 차도 가장자리와 보행로 중심선 사이에 1.1m 이상을 두고, 보행 폭 안에서 단차와 충돌을 검사한다. 두만강역 앞 93호선은 폭 표기가 없어 사진의 계단과 도로 배치를 기준으로 왕복 6m로 추정했다. 보행자 수는 시간대와 화면 성능에 따라 달라지며 실제 유동 인구를 나타내지 않는다. 남한 주민에게 적용하는 생활 계획과 집계에는 포함하지 않는다.
 
@@ -123,7 +131,9 @@ node "$tools/verify.mjs"
 
 `atlas.py` and `models.mjs` write the runtime assets to `public/north/`. Source and working files remain in the cache. Check counts and errors in `coverage.json` after each rebuild. Ship the atlas, every referenced page, surface grid, outline, skyline and the scenery, route and tram packs together. Only use `--central` to refresh a populated cache.
 
-`node scripts/north/navigation.mjs`는 배포용 `public/data/frontier.bin`과 `public/data/peninsula.json`을 다시 만든다. / Regenerate the navigation files with this command whenever the map changes.
+모델이나 지도가 바뀌면 `models.mjs` 다음에 `navigation.mjs`를 실행한다. `public/north/detail/`에 있는 근거리 파일의 해시를 `atlas.bin`에 넣고 `public/data/frontier.bin`과 `public/data/peninsula.json`을 다시 만든다. 세부 모델과 목록을 함께 배포한다.
+
+After any model or map change, run `navigation.mjs` after `models.mjs`. It indexes the hashes of the near models in `public/north/detail/` in `atlas.bin` and rebuilds `public/data/frontier.bin` and `public/data/peninsula.json`. Ship the detail files with the index.
 
 도로 폭은 태그와 차로 수를 우선하고 값이 빠진 곳에만 유형별 너비를 쓴다. 지하 철도는 외관에서 제외한다. 건물 높이의 기초값은 중심점과 외접 사각형의 크기가 일치하는 3D-GloBFP 후보에서 얻는다.
 

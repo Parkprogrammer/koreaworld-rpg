@@ -1,6 +1,7 @@
 // Build original parametric geometry. See docs/NORTH.md for source measurements and estimates.
-import { readFileSync, writeFileSync } from 'node:fs';
-import { inflateRawSync } from 'node:zlib';
+import { mkdirSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { deflateRawSync, inflateRawSync } from 'node:zlib';
 import { packModels } from './model-kit.mjs';
 import * as riverfront from './riverfront.mjs';
 import * as towers from './towers.mjs';
@@ -66,13 +67,26 @@ const heritage = {
   ...culture, ...ruins, ...coast, ...village, ...exhibition, ...hwang,
   ...historic, ...kaesong, ...temples, ...tombs, ...east, ...west, ...hill, ...ring,
 };
+const detailDir=new URL('../../public/north/detail/',import.meta.url);
+mkdirSync(detailDir,{recursive:true});
+const active=new Set();
+function writeDetail(bytes){
+  const data=deflateRawSync(bytes,{level:9});
+  const digest=createHash('sha256').update(data).digest('hex').slice(0,16);
+  active.add(digest+'.bin');
+  writeFileSync(file('detail/'+digest),data);
+  return digest;
+}
 const packs = [...new Set(sites.map(p=>p.pack).filter(Boolean))];
 for (const [key, group, recipes] of [
   ['models', sites.filter(s => !s.city), { ...riverfront, ...towers, ...venues, ...streetscape }],
   ['cities', sites.filter(s => s.city && !s.pack), { ...regional, ...stations }],
   ...packs.map(key => [key, sites.filter(s => s.pack===key), heritage]),
 ]) {
-  const data = packModels(group, recipes);
+  const data = packModels(group, recipes, writeDetail);
   writeFileSync(file(key), data);
   console.log(key, 'bytes', data.length);
+}
+for(const f of readdirSync(detailDir)){
+  if(/^[0-9a-f]{16}\.bin$/.test(f)&&!active.has(f))unlinkSync(new URL(f,detailDir));
 }

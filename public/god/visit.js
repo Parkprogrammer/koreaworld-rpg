@@ -28,6 +28,8 @@ export function tie(n, me, met) {
 export const opens = (uuid, day, k) => hs(`${uuid}|${day}|door`) < (OPEN[k] ?? OPEN.stranger);
 
 // 장면 글 (짧고 구체적인 일상 말투). 앞은 처지(psyche sit)별 문 연 뒤 이야기
+// 문 앞에서 보낸 시간(분): 외롭거나 버거운 사람과는 길게, 바쁜 사람과는 짧게
+export const MIN = { lonely: 40, low: 30, st_family: 25, st_money: 20, st_work: 20, st_health: 15, st_study: 15, busy: 5, x: 10 };
 const TALK = {
   lonely: '{n} 씨가 문을 빼꼼 열어요. "어... 들어오실래요? 차라도 한 잔." 이야기가 길어졌어요.',
   low: '{n} 씨가 문을 열어요. 별말은 없었지만 현관에 같이 앉아 한참 있었어요. "와 줘서 고마워요."',
@@ -140,17 +142,18 @@ const xp = (g, v) => g.ensureQuests?.().then(q => q.addXp?.(v, 0), () => {});
 async function ring(g, n, k, st, head) {
   const dy = kday();
   if (!opens(n.uuid, dy, k)) {
-    mark(n, 'intercom'); xp(g, 10);
+    mark(n, 'intercom'); xp(g, 10); g.npc.advClock?.(2);
     const el = await card(head + `<p class="r" translate="no">${esc(L(T.intercom))}</p>`, [{ t: L(T.note) }], i => i === 0 && note(g, n, head));
     return el;
   }
-  mark(n, 'open'); (god().s.vs ||= {})[n.uuid] = dy;
+  mark(n, 'open'); (god().s.vs ||= {})[n.uuid] = dy; atDoor(g, n);
   // 인연: 소원처럼 다른 날 다시 찾아올수록 깊어진다 (s.b, 소식 피드에 그 뒤 이야기가 이어진다)
   const B = god().s.b ||= {}; if (B[n.uuid]?.[1] !== dy) { const bn = (B[n.uuid]?.[0] || 0) + 1; delete B[n.uuid]; B[n.uuid] = [bn, dy]; }
   god().sv();
   if (PY) PY.comfort(n);
   xp(g, 40);
   const sit = st?.t?.sit, line = TALK[sit] || TALK.x;
+  g.npc.advClock?.(MIN[sit] ?? MIN.x); // 이야기한 만큼 시간이 간다 (깃든 몸의 시계, 분, 추정)
   const el = await card(head + `<p class="r" translate="no">${esc(tl(line, n.displayName))}</p><div class="w">+40 XP</div><div class="m">${esc(L(T.later))}</div><div class="c"><button type="button" class="sh">📸 ${esc(L(T.share))}</button></div>`);
   // 나누고 싶은 순간: 그 집 앞 화면에 한 줄을 얹은 공유 카드 (public/share/share.js, 올리는 건 플레이어가 직접)
   el.querySelector('.sh')?.addEventListener('click', e => { e.stopPropagation(); const k = Object.keys(god().s.gl || {}).length; g.ensureUi?.().then(u => u.share?.(`${tl(T.shared, n.displayName)} 💗${k ? ` ${L('빛이 닿은 구 {0}/25').replace('{0}', k)}` : ''}`)); });
@@ -168,6 +171,20 @@ async function note(g, n, head) {
   const s = god().s; if (s.vt?.[n.uuid]?.[0] !== kday()) mark(n, 'note');
   (s.vs ||= {})[n.uuid] = kday(); god().sv();
   if (PY?.prof?.(n)?.lonely) PY.comfort(n); // 누군가 신경 써 준다는 것만으로도 (모형 추정)
-  xp(g, 20);
+  xp(g, 20); g.npc.advClock?.(5);
   card(head + `<p class="r" translate="no">${esc(/아파트/.test(n.housing_type || '') ? tl(T.notedApt, n.displayName) : L(T.noted))}</p><div class="w">-${L('{0}원').replace('{0}', '3,000')} +20 XP</div>`);
+}
+
+// 문을 연 사람이 집 앞에 나와 플레이어를 보고 선다 (npc.js 손님 목록, public/npc 손님 규칙: 집 안이나 가게 안이면 그리지 않고, 남의 목록은 지우지 않는다).
+//   자리는 플레이어에게서 집 쪽으로 1.6 m (실제 현관 자리는 자료에 없어 단순화). 20초 지나거나 플레이어가 12 m 넘게 떠나면 들어간다
+function atDoor(g, n) {
+  const N = g.npc, P = g.st?.pos; if (!N || !P || g.home?.room || N.guestOnly || N.guests?.length) return;
+  const h = xz(n.anchors.home.lat, n.anchors.home.lon); let dx = h[0] - P.x, dz = h[1] - P.z, l = Math.hypot(dx, dz);
+  if (l < 2) { const y = g.st.camYaw || 0; dx = -Math.sin(y); dz = -Math.cos(y); l = 1; }
+  const x = P.x + dx / l * 1.6, z = P.z + dz / l * 1.6, q = { npc: n, id: n.uuid, x, z, y: g.heightAt?.(x, z) ?? P.y, yaw: Math.atan2(P.x - x, P.z - z), mode: 'stand', p: 0 };
+  const list = [q]; N.guests = list;
+  const t0 = performance.now(), tm = setInterval(() => {
+    const p = g.st?.pos; if (N.guests !== list) return clearInterval(tm);
+    if (!p || performance.now() - t0 > 20000 || Math.hypot(p.x - x, p.z - z) > 12) { clearInterval(tm); if (N.guests === list && !g.home?.room && !N.guestOnly) N.guests = []; }
+  }, 500);
 }

@@ -19,7 +19,8 @@ function uv(x,y,w,h) {
   const pt=(a,b)=>[(a/256-.009)/.982,1-(b/256-.009)/.982];
   return [pt(x,y+h),pt(x+w,y+h),pt(x+w,y),pt(x,y)];
 }
-const vein=uv(4,132,92,120), current=uv(102,132,31,120), ripples=uv(186,132,66,42);
+const jet=[TEX.dorm,102,132,31,120];
+const vein=uv(4,132,92,120), current=uv(...jet.slice(1)), ripples=uv(186,132,66,42);
 const dragon=uv(186,180,66,18), pogwang=uv(185.5,203,67,23), kwanphokBoard=uv(185.5,230,67,23);
 const rock=(m,p,c)=>m.face(...p,c,TEX.dorm,vein);
 const lake=(m,p,c)=>m.face(...p,c,TEX.dorm,ripples);
@@ -126,6 +127,7 @@ function sections(path,vertical=false) {
 }
 
 function stream(m,path,vertical=false) {
+  m.jet=jet;
   const section=sections(path,vertical),n=m.near?8:3;
   const rows=section.map((pt,j)=>table(n+1,i=>{
     const u=2*i/n-1;
