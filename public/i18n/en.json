@@ -12985,5 +12985,8 @@
   "가까운 곳은 걸어가고, 먼 곳은 휴대폰(I)의 지하철, 버스 앱으로 갑니다.": "Walk to nearby places. For far ones, use the subway and bus apps on the phone (I).",
   "가까운 곳은 걸어가고, 먼 곳은 휴대폰 버튼의 지하철, 버스 앱으로 갑니다.": "Walk to nearby places. For far ones, use the subway and bus apps behind the phone button.",
   "운동": "Exercise",
-  "💼 {0}까지 일할 시간이라 지금은 알바를 할 수 없어요. 일이 끝난 뒤나 쉬는 날에 지원해 주세요": "💼 You're due at work until {0}, so you can't take a part time shift now. Apply after work or on a day off"
+  "💼 {0}까지 일할 시간이라 지금은 알바를 할 수 없어요. 일이 끝난 뒤나 쉬는 날에 지원해 주세요": "💼 You're due at work until {0}, so you can't take a part time shift now. Apply after work or on a day off",
+  "🎯 지금 할 일": "🎯 Current goal",
+  "🏠 집": "🏠 Home",
+  "💼 직장": "💼 Work"
 }

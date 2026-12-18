@@ -906,6 +906,8 @@ export function create(X) {
     const rest = localStay(life,b,px,pz,S.curGu);
     if (life.nlK !== b[0] + b[2]) { life.nlK = b[0] + b[2]; life.nl = {}; const [la, lo] = toLL(px, pz); life.nlP = { lat: la, lon: lo, label: S.curGu }; }
     const an = rest || nearLeisure(n, b[2], n.anchors[b[3]], life.nlP, life.nl) || n.anchors.home, tx = rest?.x ?? toX(an.lon), tz = rest?.z ?? toZ(an.lat), d = round(d2(tx, tz, px, pz)), k = b[0] + b[2];
+    // 폰 택시 앱이 맨 위에 '지금 할 일' 자리를 둔다 (11차 비평: 택시가 시민이 가야 할 곳을 모름)
+    life.goal = { name: an.label || rest?.label || '', x: tx, z: tz, act: b[2], est: an.est };
     life.atBed = life.sleeping && d <= 45;
     const title = meal(b[2],b[0]);
     const ak = activityName[title] || ui.ak[title] || b[2];
