@@ -14,16 +14,36 @@ import { xz, segD, cellOf, inPoly } from './lib/korea-cells.mjs';
 
 // [BLDG-B] --set more: raw/osm/ped-streets-more-korea.json -> public/props/ped-streets-more-data.js (PED_STREETS_MORE), street numbers
 //   from MORE0 on (after the four of ped-streets-data.js, which this run leaves alone). Cheongju Seongan-gil (gpu-a shots-1215-d)
-const MORE = process.argv.includes('--set') && process.argv[process.argv.indexOf('--set') + 1] === 'more', MORE0 = 4;
-const ROOT = path.resolve(import.meta.dirname, '..'), RAW = path.join(ROOT, MORE ? 'raw/osm/ped-streets-more-korea.json' : 'raw/osm/ped-streets-korea.json'), OUT = path.join(ROOT, MORE ? 'public/props/ped-streets-more-data.js' : 'public/props/ped-streets-data.js'), CHECK = process.argv.includes('--check');
-if (!fs.existsSync(RAW)) { console.log('[ped-streets] raw/osm/ped-streets-korea.json 없음 (건너뜀)'); process.exit(0); }
-const J = JSON.parse(fs.readFileSync(RAW, 'utf8'));
+// --set chuncheon needs no raw download. Reuse the same OSM pedestrian lines as the traffic graph.
+const set = process.argv.includes('--set') ? process.argv[process.argv.indexOf('--set') + 1] : '';
+if (!['', 'more', 'chuncheon'].includes(set)) throw new Error('Expected --set more or --set chuncheon');
+const suffix = set ? '-' + set : '', first = set === 'chuncheon' ? 5 : set === 'more' ? 4 : 0;
+const ROOT = path.resolve(import.meta.dirname, '..'), OUT = path.join(ROOT, 'public/props/ped-streets' + suffix + '-data.js'), CHECK = process.argv.includes('--check');
 const KEEP = new Set(['pedestrian', 'living_street', 'footway', 'path', 'secondary', 'tertiary']);
+function streets() {
+  if (set !== 'chuncheon') {
+    const raw = path.join(ROOT, 'raw/osm/ped-streets' + suffix + '-korea.json');
+    if (!fs.existsSync(raw)) { console.log('[ped-streets] ' + path.relative(ROOT, raw) + ' 없음 (건너뜀)'); process.exit(0); }
+    const J = JSON.parse(fs.readFileSync(raw, 'utf8'));
+    return J.ids.map(id => [id, J.streets[id].filter(w => KEEP.has(w.hw) && !w.area).map(w => w.g.map(p => xz(...p)))]);
+  }
+  // Myeongdong-gil and Geumgang-ro 62beon-gil. Only follow the connected pedestrian
+  // ways from the junction of OSM 812783537 and 940957463, not the separate courtyard.
+  const { w } = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/traffic-ext/car-free.json'), 'utf8'));
+  const points = [xz(127.7260246, 37.8783706)], ways = new Set();
+  for (const [x, z] of points) for (const r of w) {
+    if (r[0] !== 0 || ways.has(r)) continue;
+    if (Math.min(Math.hypot(x - r[1], z - r[2]), Math.hypot(x - r.at(-2), z - r.at(-1))) > .2) continue;
+    ways.add(r);
+    points.push([r[1], r[2]], r.slice(-2));
+  }
+  if (!ways.size) throw new Error('Chuncheon pedestrian junction missing');
+  return [['chuncheon', [...ways].map(r => Array.from({ length: (r.length - 1) / 2 }, (_, i) => r.slice(2 * i + 1, 2 * i + 3)))]];
+}
 const r1 = v => Math.round(v * 10) / 10, r3 = v => Math.round(v * 1000) / 1000;
 const P = [], E = [], st = {};
-for (const [si0, id] of J.ids.entries()) {
-  const si = si0 + (MORE ? MORE0 : 0);
-  const ways = J.streets[id].filter(w => KEEP.has(w.hw) && !w.area).map(w => w.g.map(p => xz(...p)));
+for (const [si0, [id, ways]] of streets().entries()) {
+  const si = si0 + first;
   let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
   for (const W of ways) for (const [x, z] of W) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
   // 도로 토막 [ax, az, bx, bz, hw, c], 건물
@@ -70,7 +90,19 @@ for (const [si0, id] of J.ids.entries()) {
     for (let i = 0; i < n; i++) {
       const x = ax + ux * l * (i + 0.5) / n, z = az + uz * l * (i + 0.5) / n;
       if (cross(x, z) || covered(x, z, ux, uz) || inB(x, z)) continue;
-      placed.push({ x, z, ux, uz, len: l / n, hw, c, k: k++ });
+      if (set !== 'chuncheon') {
+        placed.push({ x, z, ux, uz, len: l / n, hw, c, k: k++ });
+        continue;
+      }
+      // The market walls come within centimetres of the tile centreline.
+      // Trim only the obstructed side, keeping the paving inside the road.
+      const blocked = d => [-.5, 0, .5].some(t => inB(x + ux * t * l / n - uz * d, z + uz * t * l / n + ux * d));
+      let left = -hw, right = hw;
+      while (left < right && blocked(left)) left += .2;
+      while (right > left && blocked(right)) right -= .2;
+      const shift = (left + right) / 2, half = (right - left) / 2;
+      if (half < 1 || [shift - .45, shift, shift + .45].some(blocked)) continue;
+      placed.push({ x: x - uz * shift, z: z + ux * shift, ux, uz, len: l / n, hw: half, c, k: k++ });
     }
   }
   // 끝
@@ -86,7 +118,7 @@ for (const [si0, id] of J.ids.entries()) {
   E.push(...ends);
   st[id] = { pieces: placed.length, m: Math.round(placed.reduce((a, q) => a + q.len, 0)), ends: ends.length, ground: placed.filter(q => q.c === 7).length };
 }
-const body = `// scripts/bake-ped-streets.mjs 출력(손으로 고치지 않음). OSM(ODbL) 거리 선 + 전국 길,건물 타일, 자리만(이름 글 없음)\n// p: [x, z, yaw, len, hw, c, 거리 번호, 조각 순번], e(끝): [x, z, yaw(밖으로), hw, c, 거리 번호]\nexport const PED_STREETS${MORE ? '_MORE' : ''} = ${JSON.stringify({ p: P, e: E })};\n`;
+const body = `// scripts/bake-ped-streets.mjs 출력(손으로 고치지 않음). OSM(ODbL) 거리 선 + 전국 길,건물 타일, 자리만(이름 글 없음)\n// p: [x, z, yaw, len, hw, c, 거리 번호, 조각 순번], e(끝): [x, z, yaw(밖으로), hw, c, 거리 번호]\nexport const PED_STREETS${set ? '_' + set.toUpperCase() : ''} = ${JSON.stringify({ p: P, e: E })};\n`;
 if (CHECK) { const cur = fs.existsSync(OUT) ? fs.readFileSync(OUT, 'utf8') : ''; if (cur !== body) { console.error('[ped-streets] --check: ' + path.relative(ROOT, OUT) + ' differs from the bake'); process.exit(1); } console.log('[ped-streets] --check ok'); }
 else fs.writeFileSync(OUT, body);
 console.log(`[ped-streets] ${JSON.stringify(st)} -> ${P.length} pieces, ${E.length} ends (${(body.length / 1024).toFixed(1)} KB)`);
