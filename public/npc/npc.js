@@ -11,6 +11,7 @@ import { exchangeNews, confideOnce, introduceNeighbour, localPair, canWaveBack, 
 import { onlineHour, advanceLife } from './daily-life.js';
 import { schedulePace, streetPace, tempWalk, wxWalk } from './pace.js';
 import { idleCue, stepGait, stepPosture, writeFade, blendPoses, turnStride } from './gait.js';
+import { pickStyle, styPose, walkStyleShader, bakeArmStyles, STY } from './walk-style.js';
 import { hypot as hy } from '../lib/hyp.js';
 // 시민(NPC) 관리자. Vite 번들 밖 모듈(lazy-entry의 extMod('npc')로 처음 쓸 때 받는다). 번들 함수와 three.js는 globalThis.__koopLib로 받고, CSS는 번들에 남는다.
 const { THREE, SEOUL_DONGS, assetUrl, segProj, mkEl, ldJ, svJ, n3, getSh, loadGlbGeometries, wanted, lifeText, FleetSpecs, T3 } = globalThis.__koopLib;
@@ -58,7 +59,7 @@ export function createNpcManager(
   const ringMesh = Object.assign(new THREE.Mesh(ringGeo, ringMat), { visible: false });
 
   let ambG = null, ambArs = null, amb = null, ambP = null, ambKey = '', ambLen = new Map(), ambRho = new Map(), ambNets = null;
-  let cMat, boneTex = null, citizens = [], active = [], crowd = [], nearest = null, sel = null, open = false, ready = false, disposed = false, curGu = '';
+  let cMat, boneTex = null, styleTex = null, citizens = [], active = [], crowd = [], nearest = null, sel = null, open = false, ready = false, disposed = false, curGu = '';
   let streetHour = -1;
   let lastBody, lastPX = 1e9, lastPZ = 1e9, lastKey = '', warmed = false, simT = 0, unread = 0, ride = null, trk = null, trkT = 0, hmT = 0;
   const homeIn = new Map(), atHome = (n, h) => homeIn.get(n.uuid) === planAt(n, h)?.[0];
@@ -2522,7 +2523,7 @@ export function createNpcManager(
           if (abs(rr) < 2) { ht = cl(rr, -1.05, 1.05); a.chat = 1; if (g) { g._bd = a; g._bdT = simT + .25; } }
         } else if (mv && ((simT * .11 + (a.hs0 % 97) / 97) % 1) < .08) ht = (a.hs0 >>> 2) & 1 ? .65 : -.65;
       }
-      if (a.gesture === 'phone') ht = 0;
+      if (a.gesture === 'phone' || a.wsPh && a.gaitMode > 0) ht = 0;
       a.hdY = (a.hdY || 0) + (ht - (a.hdY || 0)) * min(1, dt * 3.5);
       if (a.snack) a.hdY = cl(a.hdY,-.25,.25);
       if (a._av) a.eyeYaw = ht - a.hdY;
@@ -2540,12 +2541,20 @@ export function createNpcManager(
       // 날씨와 시간: 비에는 움츠리고 서두르고, 눈길에는 움츠리고 조심조심, 바람에는 어깨를 웅크린다. 한밤중에는 지쳐서 처지고 느려진다
       const sq = max(cl(a.sq + wxS, 0, 1), gr ? .9 * max(0, sin(min(a.grT, 1.5) * 2.1)) : 0), up = a.up * (wxS ? .3 : 1);
       const crowdPose = stepPosture(a, simT, sq, up);
+      // 걸음걸이 개성(walk-style.js): 나이, 성별, 성격, 기분, 활동, 기온, 휴대폰 사용으로 1초마다 고른다. 우산과 손잡이를 잡으면 팔은 그쪽이 맡는다
+      if (!(a.wsT > simT)) {
+        const n = a.npc;
+        a.wsT = simT + .8 + (a.hs0 & 7) * .05;
+        a.ws = a.sit ? 0 : pickStyle({ seed: a.hs0, age: n?.age, male: n?.sex === T.ch.sx[0], b5: a.b5, mood: a.md, activity: a.activity, carry: !!a.carry, cane: a.arch === 'kr-senior-m', rush: a._rush || a._brisk },
+          { tempC: weather?.liveData?.tempC, hour: h, rain: isR, t: simT, umbrella: !!(a.soloCanopy || a.sharedCanopy || a.passGrip || a.liftGrip) });
+        a.wsPh = a.ws === STY.call || a.ws === STY.screen;
+      }
       a.spd = a.spd0 * (1 + .06 * up - .1 * a.sq) * wxV;
       slot.r[k * 3] = (phase - floor(phase)) + (abs(a.hdY) > .01 ? 1 + round((cl(a.hdY, -1.2, 1.2) + 1.2) * 100) : 0); slot.r[k * 3 + 1] = a.gaitMode;
       writeFade(a, slot.fade, k, slot.i);
       // 표정(aAnim.z 소수부): 오늘 기분으로 입꼬리. 말 거는 상대나 인사할 때는 더 웃는다
       const ms = a.ang > simT ? -.9 : cl((a.mo || 0) * (isR || wxS > .2 ? .4 : 1) + (hl || nc || tk || gr || a.nodWeight || a.wv > 0 ? .5 : a.chat ? .3 : 0), -.99, .99);
-      slot.r[k * 3 + 1] += a.sit ? 0 : .38 * crowdPose; slot.r[k * 3 + 2] = slot.i + (ms >= 0 ? .19 * ms : .19 - .19 * ms);
+      slot.r[k * 3 + 1] += a.sit ? 0 : .38 * styPose(crowdPose, a.ws); slot.r[k * 3 + 2] = slot.i + (ms >= 0 ? .19 * ms : .19 - .19 * ms);
       if (a.st && !(a.wt > 0)) { pl?.free(a.st.k); a.st = a.sit = 0; }
       if (dp < bestD && (!walking || sameLevel(a,playerPos))) { bestD = dp; bestA = a; }
       if (reserved && walking && !ride && dp < 6 && ux?.atMeeting(a.npc)) visitor = a;
@@ -2763,7 +2772,7 @@ export function createNpcManager(
     for (const s of batches) { scene.remove(s.m); s.m.dispose(); s.g.dispose(); s.m.customDepthMaterial?.dispose(); }
     batches.length = 0; slots.clear(); guMap.clear(); guC.length = subPts.length = hubPts.length = 0; scene.remove(ringMesh);
     amb?.dispose(); amb = null;
-    [cMat, boneTex, ringGeo, ringMat].forEach(x => x?.dispose?.()); cMat = boneTex = uB.value = null;
+    [cMat, boneTex, styleTex, ringGeo, ringMat].forEach(x => x?.dispose?.()); cMat = boneTex = styleTex = uB.value = null;
     [promptEl, tickerEl, drawerEl, bub, pillEl].forEach(x => x.remove());
     active.length = crowd.length = social.feed.length = 0;
     sidewalks.clear();
@@ -2895,9 +2904,26 @@ export function createNpcManager(
     for (let i = 0; i < i16.length; i++) f32[i] = i16[i] / qs;
     boneTex = new DataTexture(f32, ba.texWidth || 60, (ba.texHeight || 180) + (grip ? 3 : 0), RGBAFormat, FloatType);
     boneTex.minFilter = boneTex.magFilter = NearestFilter; boneTex.generateMipmaps = boneTex.flipY = false; boneTex.needsUpdate = true; uB.value = boneTex;
+    // 걸음걸이 개성: 스타일별 팔 뼈 행을 한 번 구워 둔다(walk-style.js). 관절 좌표(grip 행)가 있는 새 템플릿에서만
+    let uW = null;
+    if (grip && ba.framesPerArchetype === 48) {
+      // 먼저 원래 걷기 행으로 채우고(수 ms), 스타일은 프레임을 나눠 구운 뒤 한 번만 다시 올린다(한 번에 굽기 약 0.1초, 멈춤 방지)
+      const NA = ars.length, ids = ars.map(a => a.id), joints = f32.subarray(i16.length), data = bakeArmStyles(f32, ba.texWidth, ids, joints, { raw: true });
+      const wt = new DataTexture(data, 18, 16 * NA * 16, RGBAFormat, FloatType);
+      wt.minFilter = wt.magFilter = NearestFilter; wt.generateMipmaps = wt.flipY = false; wt.needsUpdate = true; uW = { value: wt, NA };
+      styleTex = wt;
+      (async () => {
+        for (let s = 0; s < 16; s++) {
+          await new Promise(r => (globalThis.requestIdleCallback || setTimeout)(r, { timeout: 500 }));
+          if (disposed || styleTex !== wt) return;
+          bakeArmStyles(f32, ba.texWidth, ids, joints, { out: data, styles: [s] });
+        }
+        wt.needsUpdate = true;
+      })();
+    }
     cMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .76, metalness: .02 }); cMat.userData.uT = uT;
     let merged = null; // 병합 경로면 정점 접기 주입
-    cMat.onBeforeCompile = sh => { sh.uniforms.uN = uN; sh.uniforms.uB = uB; sh.uniforms.uT = uT; ui.gl.forEach((p, i) => { const k = NT[i < 4 ? 2 : 3]; sh[k] = sh[k].replace(...p); }); blendPoses(sh, grip); GX?.blink?.(sh); if (GX?.look && uHP.value.length) { sh.uniforms.uHP = uHP; GX.look(sh); } if (merged) fold(sh, ''); };
+    cMat.onBeforeCompile = sh => { sh.uniforms.uN = uN; sh.uniforms.uB = uB; sh.uniforms.uT = uT; ui.gl.forEach((p, i) => { const k = NT[i < 4 ? 2 : 3]; sh[k] = sh[k].replace(...p); }); blendPoses(sh, grip); GX?.blink?.(sh); if (GX?.look && uHP.value.length) { sh.uniforms.uHP = uHP; GX.look(sh); } if (uW) walkStyleShader(sh, uW, uW.NA); if (merged) fold(sh, ''); };
     citizens = data.citizens || []; for (const c of citizens) { placeStationGuide(c); c.planW = c.plan = rt.plans?.[c.uuid]; c.planR = rt.plansRest?.[c.uuid]; rt.homes?.[c.uuid] && Object.assign(c.anchors.home, rt.homes[c.uuid]); c.rel = rt.rel?.[c.uuid]; }
     loadNamed(citizens);
     S.outingHost = social.journal.lastGuide(findNpc);
