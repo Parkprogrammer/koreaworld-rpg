@@ -464,6 +464,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
     grounds:{file:'north-grounds.js',plain:{},panel:{}},
     relics:{file:'north-relics.js',plain:{},panel:{}},
     places:{file:'north-places.js',plain:{},panel:{}},
+    monuments:{file:'north-monuments.js',plain:{},panel:{}},
   };
   let lastX=Infinity,lastZ=Infinity;
   const stopCells=new Set(meta.stopCells);

@@ -191,7 +191,7 @@ const getLazy = once(() => import('./lazy-entry.js').then(m => m.createLazy([
 const ensKeys = UI.ensK.split(','), ensFns = ensKeys.map(k => once(() => getLazy().then(L => L[k]())));
 const [ensureFleet, ensureAvatar, ensureTraffic, ensureWeather, ensureSubway, ensureQuests, ensureMobile, ensureRooftops, ensureRacing, ensureZones, ensureSearch, ensureCommunity] = ensFns;
 const ensureLandmarks = once(() => Promise.all([import('./landmarks/index.js'), streamer.ensurePbrTextures()]).then(([{ createLandmarkManager }]) => {
-  R.landmarks = createLandmarkManager({ scene, shadowMap: renderer.shadowMap, origin: O, heightAt, hasTerrainAt: streamer.hasTerrainAt, coll, zeroHitch, pbrSource: streamer, onToast: toast, nearScale: () => isLow() ? .6 : 1 });
+  R.landmarks = createLandmarkManager({ scene, shadowMap: renderer.shadowMap, origin: O, heightAt, hasTerrainAt: streamer.hasTerrainAt, coll, zeroHitch, pbrSource: streamer, onToast: toast, nearScale: () => isLow() ? .6 : 1, mergeParts: () => isLow() });
   env?.syncLandmarks?.(); return R.landmarks.ensureNear(P);
 }).then(() => (R.landmarks.update(P, camera, clock.elapsedTime), R.landmarks)));
 const ensureNpc = () => (R.npc ? Promise.resolve(R.npc) : (npcP ||= getLazy().then(L => L.npc())));
@@ -416,7 +416,7 @@ async function teleport(x, z, prepared = false) {
   if (Mh(x - P.x, z - P.z) > 1800) { warmFrames.rearm(6); streamer.preempt(x, z); }
   const snapY = () => { const y = surfaceAt(P.x, P.z); coll.push(P, .4, y + .5); P.y = surfaceAt(P.x, P.z) + (st.mode === 'fly' ? 40 : 0); };
   P.set(x, 0, z); snapY(); st.vy = 0; velVec.set(0, 0, 0); syncP();
-  streamer.update(P, null, true, camera); zones.update(P); traffic.onTeleport(P); quests?.onTeleport?.(P); subway.refreshHeights?.(P);
+  streamer.update(P, null, true, camera); zones.update(P); traffic.onTeleport(P, 1); quests?.onTeleport?.(P); subway.refreshHeights?.(P);
   snapY(); syncP(); updateHud(1);
   await ensureZones();
   if (zones?.ensureAt && zones?.activeAt?.(x, z)) { await zones.ensureAt(x, z); P.y = surfaceAt(P.x, P.z) + (st.mode === 'fly' ? 40 : 0); syncP(); }

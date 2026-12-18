@@ -617,6 +617,9 @@ export function hdTraffic(graph, stopRem, refresh, near = hdNear) {
       lastX = x; lastZ = z; generation = version;
       try {
         const data = await near(x,z,radius);
+        // Binding a whole area takes 7 to 28 ms (regional teleport, 2026-12-18): in the game (graph.sliced, set by its teleport) run
+        // it in a task of its own, not inside the frame whose update asked for it. Tests that tick without yielding keep it inline.
+        if (graph.sliced) await new Promise(r => setTimeout(r));
         if (id !== request) return;
         clear();
         if (data) bind(graph,x,z,data,touched,stopRem);

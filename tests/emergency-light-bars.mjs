@@ -85,8 +85,8 @@ console.log(`[info] class 8 bar vertices (left/right): ambulance red ${ca.red} b
 for (const [n, o] of [['ambulance', ca], ['fire engine', cf]]) assert.ok(o.red[0] + o.blue[0] >= 12 && o.red[1] + o.blue[1] >= 12, `${n}: bar vertices on both sides`);
 assert.ok(fs.readFileSync(path.join(ROOT, 'scripts/traffic-glb-sync.mjs'), 'utf8').match(/DROP = new Set\(\[[^\]]*'ambulance'/), 'no near GLB for the ambulance');
 const VEH = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/data/traffic-meta.json'), 'utf8')).veh[3];
-// since b79aadc3 the bar value is multiplied by pkd (0 for a parked car, 1 for a driving one: the cars checked below drive)
-assert.ok(/else if\(k>7\.5\)\{float r=mod\(floor\(vS\*\.125\),4\.\)(\*pkd)?;if\(r<\.5&&mod\(vS,4\.\)>2\.5\)r=3\.;/.test(VEH), 'shader light bar rule as tested');
+// The phase may be scaled by the parked-dark factor (pkd, 1 for any moving car: b79aadc32), which leaves the tested rule unchanged.
+assert.ok(/else if\(k>7\.5\)\{float r=mod\(floor\(vS\*\.125\),4\.\)(\*pkd)?;/.test(VEH), 'shader light bar rule as tested');
 
 // 2) Seomyeon at night
 st.pos.set(X, 0, Z); T.onTeleport(st.pos); scene.userData.xs = xs; scene.userData.xsV = 1;

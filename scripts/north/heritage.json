@@ -1389,7 +1389,7 @@
   {
     "key": "mansugyoStore", "id": "w1050227688", "name": "만수교고기상점", "en": "Mansugyo Meat Shop",
     "lat": 39.041247, "lon": 125.74065005, "h": 16.78, "y": 9.23, "angle": -131, "city": "평양시", "pack": "mansugyo-shop",
-    "view": [39.04135724, 125.7409344, 199.544, -0.25], "near": 335,
+    "view": [39.04122128, 125.74108962, 265.711, -0.248], "near": 335,
     "pads": [[0, 10.5, 107, 46, 9.23, 7.5]],
     "finish": "places"
   },
@@ -1513,5 +1513,169 @@
     "pads": [[0, 6, 87, 48, 4.5, 11]],
     "clear": [[0, 8.4, 72, 40]],
     "finish": "places"
+  },
+  {
+    "key": "chilgolChurch", "id": "w832150487", "name": "칠골교회", "en": "Chilgol Church",
+    "lat": 39.03188475, "lon": 125.6752934, "h": 12.34, "y": 16.3, "angle": 42.5, "city": "평양시", "pack": "chilgol",
+    "view": [39.0317353, 125.6750722, 53.77, -0.134], "near": 335,
+    "pads": [[0, 7, 38, 58, 16.3, 11.7]],
+    "exclude": ["w1064375949", "w1064375950", "w1064375951", "w1064375952", "w1064375953", "w1064375954", "w1064375956", "w1064375957"],
+    "finish": "monuments"
+  },
+  {
+    "key": "taedongFish", "id": "w725445234", "name": "평양대동강수산물식당", "en": "Pyongyang Taedonggang Fish Restaurant",
+    "lat": 39.03660715, "lon": 125.77107105, "h": 18.56, "y": 12.85, "angle": 122.9, "city": "평양시", "pack": "taedong-fish",
+    "view": [39.0363163, 125.7714003, 332.66, -0.143], "near": 335,
+    "pads": [[0, -18.6, 148, 38, 12.85, 10.1], [0, 49.45, 76, 16.6, 7.0, 9.15]],
+    "exclude": ["w1147375723"],
+    "finish": "monuments"
+  },
+  {
+    "key": "stampMuseum", "id": "w411428122", "name": "조선우표박물관", "en": "Korean Stamp Museum",
+    "lat": 39.00748675, "lon": 125.7367362, "h": 11.54, "y": 11.8, "angle": -83.4, "city": "평양시", "pack": "stamps",
+    "view": [39.007564, 125.736966, 222.98, -0.185], "near": 335,
+    "pads": [[0.84, 11.99, 31, 23.48, 11.8, 6.76]],
+    "finish": "monuments"
+  },
+  {
+    "key": "anhakTombs", "id": "geonames-13712446", "name": "평양 안학동 고분군", "en": "Anhak-dong Tombs",
+    "lat": 39.063303, "lon": 125.845391, "h": 4.76, "y": 35.4, "angle": -26.4, "city": "평양시 대성구역", "pack": "anhak-tombs",
+    "view": [39.0630347, 125.8453257, 332.394, -0.094], "near": 208,
+    "pads": [[-17, 3, 108, 76, 35.307, 13, 90, -0.031]],
+    "finish": "monuments"
+  },
+  {
+    "key": "suyangWall", "id": "s2-suyang-fortress", "name": "해주 수양산성 남벽과 문지", "en": "South Wall and Gate Ruins of Suyang Fortress",
+    "lat": 38.062471, "lon": 125.75531, "h": 5.18, "y": 354.8, "angle": 29, "city": "황해남도 해주시", "pack": "suyang-wall",
+    "view": [38.0623583, 125.7552072, 28.534, -0.314], "near": 256,
+    "pads": [[0, 0, 58, 80, 354.8, 20, 90, -0.25]],
+    "finish": "monuments"
+  },
+  {
+    "key": "yonanWall", "id": "s2-yonan-wall", "name": "연안읍성 남벽", "en": "South Wall of Yonan Town Fortress",
+    "lat": 37.9021591, "lon": 126.1565107, "h": 1.67, "y": 20, "angle": -22, "city": "황해남도 연안군", "pack": "yonan",
+    "view": [37.9020835, 126.1564946, 17.659, 0.054], "near": 146,
+    "pads": [[0, 0, 62, 32, 20, 10, 0, 0.072]],
+    "finish": "monuments"
+  },
+  {
+    "key": "cheonghaeWall", "id": "geonames-2039699", "name": "북청 청해토성 서반성", "en": "Western Enclosure of Chonghae Earthen Fortress",
+    "lat": 40.151015, "lon": 128.4254581, "h": 2.55, "y": 4, "angle": -13.33, "city": "함경남도 북청군", "pack": "chonghae",
+    "view": [40.1506014, 128.4234683, 78.932, -0.012], "near": 434,
+    "pads": [[-168, 0, 39, 382, 4, 17], [0, 170, 348, 39, 4, 15], [0, -170, 348, 39, 4, 15], [-167, 0, 87, 44, 4, 13], [132, -128, 48, 92, 4, 14]],
+    "finish": "monuments"
+  },
+  {
+    "key": "taedongCinema", "id": "w290024109", "name": "대동문영화관", "en": "Taedongmun Cinema",
+    "lat": 39.0246591, "lon": 125.7558315, "h": 20.74, "y": 15.875, "angle": 102.69, "city": "평양시", "pack": "taedong-cinema",
+    "view": [39.0248998, 125.7553264, 149.8, -0.375], "near": 332,
+    "pads": [[-1.8, 3, 60.7, 110.2, 15.875, 12.1]],
+    "finish": "monuments"
+  },
+  {
+    "key": "railMuseum", "id": "w115527472", "name": "철도성혁명사적관", "en": "Pyongyang Railway Museum",
+    "lat": 39.0007837, "lon": 125.742331, "h": 22.34, "y": 11.21, "angle": 61.59, "city": "평양시", "pack": "rail-museum",
+    "view": [39.000321, 125.7419265, 19.7, -0.169], "near": 366,
+    "pads": [[0.4, 8.5, 116, 83, 11.21, 11.6], [0, 57.5, 81, 45.4, 10.331, 11.8]],
+    "finish": "monuments"
+  },
+  {
+    "key": "giftHall", "id": "w236677339", "name": "국가선물관", "en": "National Gift Exhibition",
+    "lat": 39.03004685, "lon": 125.6334217, "h": 23, "y": 54.37, "angle": -48.79, "city": "평양시", "pack": "gift-hall",
+    "view": [39.029576, 125.6342975, 300.4, -0.158], "near": 442,
+    "pads": [[0.6, 1.6, 98.64, 129.8, 54.37, 19.36], [2.8, 103.8, 74, 61.6, 51.872, 14.23]],
+    "finish": "monuments"
+  },
+  {
+    "key": "filmStudio", "id": "w120751054", "name": "조선예술영화촬영소", "en": "Korea Film Studio",
+    "lat": 39.0715754, "lon": 125.7147151, "h": 30.66, "y": 21.616, "angle": 92.19, "city": "평양시", "pack": "film-studio",
+    "view": [39.0715288, 125.7140687, 82.5, -0.157], "near": 588,
+    "pads": [[0, -0.5, 76.4, 62.8, 21.616, 13.76], [7.12, 79.61, 105.42, 65.8, 19.524, 15.35, 90, -0.037], [-329.22, -94.51, 184.42, 84.84, 34.829, 16.17, -52.044]],
+    "exclude": ["w986061977", "w986061978", "w986061982", "w986061983", "w986061984", "w986061985", "w986061986", "w986061987", "w986061988", "w986061989", "w986062012", "w986062013", "w986062014", "w986062015", "w986062073"],
+    "finish": "monuments"
+  },
+  {
+    "key": "hangnim", "id": "geonames-13692064", "name": "장연 학림사 터 오층석탑과 사적비", "en": "Five-storey Pagoda and Stele at Hakrimsa, Jangyon",
+    "lat": 38.2925, "lon": 124.97771, "h": 5.78, "y": 119.62, "angle": -25, "city": "장연군", "pack": "hangnim",
+    "view": [38.2924191, 124.9777382, 344.5, -0.166], "near": 374,
+    "pads": [[0, 0.8, 42, 39, 119.5, 23]],
+    "finish": "monuments"
+  },
+  {
+    "key": "pukso", "id": "w1097382889", "name": "개성 나성 북소문터 (송도문)", "en": "Pukso Gate Ruins, Kaesong Outer Wall (Songdo Gate)",
+    "lat": 38.00368385, "lon": 126.5622752, "h": 4.67, "y": 255.62, "angle": 54.3, "city": "개성시", "pack": "pukso",
+    "view": [38.003645, 126.5621623, 78.6, -0.014], "near": 409,
+    "pads": [[0, 1.1, 59, 46, 255.5, 24]],
+    "finish": "monuments"
+  },
+  {
+    "key": "yurung", "id": "w906458957", "name": "개성 유릉", "en": "Yurung Royal Tomb, Kaesong",
+    "lat": 37.9376815, "lon": 126.54903485, "h": 4, "y": 91.12, "angle": 7, "city": "개성시", "pack": "yurung",
+    "view": [37.9375569, 126.5489873, 17.4, -0.105], "near": 384,
+    "pads": [[0, 6.66, 43, 54, 91, 28]],
+    "finish": "monuments"
+  },
+  {
+    "key": "kuwall", "id": "geonames-13689244", "name": "구월산성 북쪽 능선 성벽 (일부 추정)", "en": "Kuwol Mountain Fortress, North Ridge (partial interpretation)",
+    "lat": 38.499, "lon": 125.26143, "h": 4.2, "y": 903.62, "angle": -39, "city": "은률군", "pack": "kuwall",
+    "view": [38.4990703, 125.2613797, 178.8, -0.059], "near": 408,
+    "pads": [[0, 0, 70, 39, 903.5, 23]],
+    "finish": "monuments"
+  },
+  {
+    "key": "paekhwaStupas", "id": "w562315315", "name": "금강산 백화암부도군", "en": "Paekhwa Hermitage Stupa Field, Mount Kumgang",
+    "lat": 38.62891432, "lon": 128.06777185, "h": 5.41, "y": 620.5, "angle": 180, "city": "금강군", "pack": "paekhwa",
+    "view": [38.6290241, 128.0677916, 188.83, -0.058], "near": 335,
+    "pads": [[0, 0, 39.6, 47.6, 620.5, 20.8]],
+    "clear": [[17, 17, 29, 6]],
+    "finish": "monuments"
+  },
+  {
+    "key": "changsongSchool", "id": "w398056905", "name": "창성향교", "en": "Changsong Hyanggyo, Confucian School",
+    "lat": 40.45455541, "lon": 125.22041914, "h": 8.48, "y": 255.5, "angle": 0, "city": "창성군", "pack": "changsong",
+    "view": [40.4542054, 125.2204513, 343.56, -0.272], "near": 335,
+    "pads": [[-1.45, -0.568, 58, 75, 254.708, 28, 90, -0.071], [-1.45, 29.473, 58, 28, 253.162, 17]],
+    "exclude": ["w398056906", "w398056907", "w398056908", "w398056909"],
+    "clear": [[18.899, 89.19, 105, 15.82, null, 0, 74.59]],
+    "finish": "monuments"
+  },
+  {
+    "key": "kanggyeHall", "id": "w807933727", "name": "강계아사 동헌", "en": "Kanggye Magistrate’s Hall",
+    "lat": 40.9717914, "lon": 126.59531075, "h": 10.264, "y": 313.75, "angle": -7.8, "city": "강계시", "pack": "kanggye-hall",
+    "view": [40.9716393, 126.5951232, 43.69, -0.193], "near": 335,
+    "pads": [[0, 0, 44.76, 31.24, 313.68, 8.4]],
+    "finish": "monuments"
+  },
+  {
+    "key": "kangwonTheatre", "id": "w90890940", "name": "원산 강원도립극장", "en": "Kangwon Provincial Theatre",
+    "lat": 39.1684824, "lon": 127.434107, "h": 19.78, "y": 3.36, "angle": -143.4, "city": "원산시", "pack": "kangwon-theatre",
+    "view": [39.168957, 127.434819, 234.1, -0.162], "near": 491,
+    "pads": [[0, 17.2, 128, 112, 3.36, 12], [0, 73, 117, 31, 3.36, 9]],
+    "clear": [[0, 22.7, 114, 125]],
+    "finish": "monuments"
+  },
+  {
+    "key": "masikryongHotel", "id": "w722992581", "name": "마식령호텔", "en": "Masikryong Hotel",
+    "lat": 39.0626163, "lon": 127.25138, "h": 37.02, "y": 651.45, "angle": 1.2, "city": "원산시", "pack": "masikryong",
+    "view": [39.0620458, 127.2507243, 31.4, -0.184], "near": 596,
+    "pads": [[48, -60, 85, 27, 642.95, 12, 118], [28, -12, 34, 47, 648.21, 14], [-79.31, 27.55, 51, 31, 649.28, 19], [-18.4, 38.4, 127, 64, 651.45, 19], [-74.5, 55.22, 44, 24, 651.45, 14]],
+    "clear": [[-25, 34, 161, 76], [31, -31, 48, 110], [53, -67, 54, 47]],
+    "finish": "monuments"
+  },
+  {
+    "key": "rajinHotel", "id": "w447947690", "name": "라진려관", "en": "Rajin Hotel",
+    "lat": 42.2410911, "lon": 130.3080743, "h": 27.7, "y": 14.16, "angle": 34.35, "city": "라선시", "pack": "rajin-hotel",
+    "view": [42.2408981, 130.3077966, 27.35, -0.194], "near": 508,
+    "pads": [[-3.82, 2.6, 150, 57, 14.16, 17], [-9.42, 30.52, 99, 17, 14.16, 12]],
+    "clear": [[-3.82, 0, 140, 47], [-13.8, 23.61, 91, 27]],
+    "finish": "monuments"
+  },
+  {
+    "key": "songdowonLake", "id": "w506559796", "name": "송도원 연못과 산책길", "en": "Songdowon Pond and Promenade",
+    "lat": 39.1876277, "lon": 127.4088121, "h": 31.54, "y": 1.5, "angle": 60.1, "city": "원산시", "pack": "songdowon",
+    "view": [39.187504, 127.408097, 74.1, -0.145], "near": 549,
+    "pads": [[1, 2.6, 121, 70, 1.5, 9], [2.8, 62, 117.6, 65.6, 1.5, 8], [61.33, 51.18, 26.8, 25.4, 1.5, 8], [110.5, 28.81, 19.7, 17.1, 1.5, 6, -24]],
+    "clear": [[0, 21, 108, 104], [84, 41, 73, 29]],
+    "finish": "monuments"
   }
 ]
