@@ -1062,6 +1062,8 @@ export function createMetroFlow(opt = {}) {
         t[0] -= 1;
         let a = pool.shift()?.a;
         if (!a) a = backgroundWalker(crowd, ctx);
+        // a train wave can outrun the people free to borrow: keep up to 4 waiting for the next free one (Seoul pulse only)
+        if (!a && opt.pulse) t[0] = Math.min(t[0] + 1, 4);
         if (a) {
           saveRb(a);
           const h = (stats.up * 2654435761) >>> 0, L = 12 + (h % 7), x0 = m.mx + fx * -1.2, z0 = m.mz + fz * -1.2, x1 = m.mx + fx * 3, z1 = m.mz + fz * 3;

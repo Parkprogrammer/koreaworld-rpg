@@ -4,13 +4,18 @@
 // 옥상 광고판(seoul-rooftop-sign, rooftop-props 슬롯 19, 위치 자체가 절차적 추정) 판면 글자: 그 건물 주변 25m 안 실제 상가 간판 상호 하나(입주 상호라는 근거 없음, 추정)
 //   판면(glb): 로컬 z = 0.5, x ±4.42, y 1.92~5.36. bs: [{ x, y, z, yaw, s }], names: [[x, z, , name], ...] (간판 메시 userData.signInfo)
 export function createRoofBillboards({ atlas, line, legendMesh }, host) {
-  let mesh = null, key = '';
+  let mesh = null, kx = new Int32Array(0), kn = -1, kl = -1;
   const uv = [0, 0, 0, 0];
   return {
     update(bs, names) {
-      const k = bs.map(b => `${b.x | 0},${b.z | 0}`).join() + names.length, H = host();
-      if (k == key) return;
-      key = k;
+      // Same answer as comparing the joined "x,z" list plus names.length, without building strings on every rooftop rebuild
+      const H = host(), n = bs.length;
+      let same = n === kl && names.length === kn;
+      for (let i = 0; same && i < n; i++) same = kx[2 * i] === (bs[i].x | 0) && kx[2 * i + 1] === (bs[i].z | 0);
+      if (same) return;
+      if (kx.length < 2 * n) kx = new Int32Array(2 * n + 64);
+      for (let i = 0; i < n; i++) { kx[2 * i] = bs[i].x | 0; kx[2 * i + 1] = bs[i].z | 0; }
+      kl = n; kn = names.length;
       mesh?.removeFromParent(); mesh?.geometry.dispose(); mesh = null;
       if (!bs.length || !names.length || !H) return;
       const P = [], U = [], I = [], used = new Set();
