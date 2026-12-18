@@ -836,7 +836,7 @@ export function createMotion(THREE, opt = {}) {
     const [aL, aR, fL, fR, uL, uR, , , to, hd, , , wL, wR] = ins.pb;
     if (!aL || !aR || !fL || !fR || !wL || !wR || !uL || !uR || !hd) return;
     const hip = uL.getWorldPosition(ins.wsHip ||= V3()).add(uR.getWorldPosition(_p2)).multiplyScalar(.5), size = ins.w.scale.y;
-    const arms = k === STY.behind ? [0, 1] : [0];
+    const arms = k === STY.behind && !ins.item ? [0, 1] : [0];
     for (const i of arms) {
       const arm = (ins.wsArm ||= [armPose(), armPose()])[i], [u, l, wr] = i ? [aR, fR, wR] : [aL, fL, wL];
       u.getWorldPosition(arm.start);
@@ -889,6 +889,7 @@ export function createMotion(THREE, opt = {}) {
     }
     let sitDy = 0, shift = 0;
     let wsW = 0;
+    const wsK = ins.wsShow ?? citizen?.ws; // 지금 보여 주는 스타일 (walkStyle이 바꿀 때 풀었다 잡는다)
     if (seated) {
       mo.seatStyle = citizen ? citizen.hs0 & 3 : 1;
       const hips = (uL.getWorldPosition(_p1).y + uR.getWorldPosition(_p2).y) * .5;
@@ -926,8 +927,9 @@ export function createMotion(THREE, opt = {}) {
       if (citizen.driverSeat) addP(citizen.driverSeat, { F: [1.36, 1.36], K: [1.1, 1.1], a: both([.13, .85, .65]) });
       if (citizen.knock) addP(1, { a: [[.12, 0, .14], [.15, .72 + .53 * citizen.knock, .96, .65]], to: [.13, -.12, 0] });
       // 걸음걸이 개성: 주머니, 뒷짐, 통화, 파워워킹 팔과 몸 흔들림 (걷는 동안만)
-      wsW = citizen.ws && !seated && !citizen.knock ? mo.moveW * (1 - mo.runW) : 0;
-      const wsP = wsW > .01 && nearPose(citizen.ws, citizen.p || 0);
+      wsW = wsK && !seated && !citizen.knock ? mo.moveW * (1 - mo.runW) * (ins.wsFade ?? 1) : 0;
+      let wsP = wsW > .01 && nearPose(wsK, citizen.p || 0);
+      if (wsP?.a?.[1] && ins.item) wsP = { ...wsP, a: [wsP.a[0], null] }; // 가방 든 오른손은 주머니에 넣지 않는다
       if (wsP) addP(wsW, wsP);
       const q = citizen.pq || 0, lean = citizen.spoon ? .16*citizen.spoon.lift**3 : q < .5 ? -q * .14 : (q - .5) * .44;
       P.to[0] += lean;
@@ -970,7 +972,7 @@ export function createMotion(THREE, opt = {}) {
     // 회전 축을 추출하면 손끝이 화면 바깥으로 간다. 휴대폰도 같은 부모라
     // 계산을 마친 뒤 폭을 돌려놔도 손과 화면의 상대 위치는 유지된다.
     const scale = ins.w.scale, sx = scale.x, sz = scale.z;
-    const wsReach = wsW > .01 && !ins.item && (citizen.ws === STY.behind || citizen.ws === STY.call);
+    const wsReach = wsW > .01 && (wsK === STY.behind || wsK === STY.call); // 가방은 오른손: 뒷짐은 왼손만, 통화는 원래 왼손
     if (ins.item || p || seated || snack || wsReach || mo.readF || mo.fid?.k === 'phone' || mo.fid?.k === 'sleeve') scale.x = scale.z = scale.y;
     ins.w.updateMatrixWorld(true);
     feet.forEach(([l, f, socket], i) => {
@@ -1005,7 +1007,7 @@ export function createMotion(THREE, opt = {}) {
     const lift=citizen?.liftGrip;
     if (lift) lift.blocked=!!(snack && (ins.item || lift.right));
     const canopy = citizen?.passGrip || citizen?.sharedCanopy || citizen?.soloCanopy || (!lift?.blocked && lift);
-    if (wsReach && !canopy) styleReach(ins, citizen.ws, wsW, S);
+    if (wsReach && !canopy) styleReach(ins, wsK, wsW, S);
     else if (ins.callPhone) ins.callPhone.visible = false;
     if (canopy && !seated && !ins.item) holdUmbrella(ins,canopy,sx);
     const idlePhone = mo.fid?.k === 'phone' && mo.idleW > .01, walkPhone = !idlePhone && mo.walkPhone > .01;
@@ -1348,7 +1350,7 @@ export function stepCitizenMotion(THREE, ins, dt, spd, clip, a) {
   }
   const key = clip || (moving ? run ? 'run' : 'walk' : 'idle');
   const scale = ins.w.scale.z / (ins.sc0 || 1);
-  const rate = !clip && moving ? clipRateOf(ins.p.body, spd, +run, scale * (run ? 1 : STYLES[a.ws | 0]?.[6] || 1)) : 1;
+  const rate = !clip && moving ? clipRateOf(ins.p.body, spd, +run, scale * (run ? 1 : ins.wsS?.[6] || 1)) : 1;
   const pq = ins.pq ||= ins.pb.map(b => b?.quaternion.clone());
   for (let i = 0; i < pq.length; i++) ins.pb[i]?.quaternion.copy(pq[i]);
   restoreGrip(ins);
@@ -1399,10 +1401,19 @@ function clipQ(ins, key, bone, t, out) {
   return it ? out.fromArray(it.evaluate(t)) : null;
 }
 function walkStyle(THREE, ins, a, motion, walking, dt) {
-  const mo = motion.mo, S = STYLES[a.ws | 0] || STYLES[0];
+  // 자세(뒷짐, 주머니, 통화 손, 몸 기울기)는 옛 스타일을 0.3초에 걸쳐 풀고 새 스타일을 0.3초에 걸쳐 잡는다
+  const want = a.ws | 0;
+  if (ins.wsShow === undefined) { ins.wsShow = want; ins.wsF = 1; }
+  if (want !== ins.wsShow) { ins.wsF -= dt * 3.3; if (ins.wsF <= 0) { ins.wsF = 0; ins.wsShow = want; } }
+  else ins.wsF = Mn(1, ins.wsF + dt * 3.3);
+  ins.wsFade = ins.wsF * ins.wsF * (3 - 2 * ins.wsF);
+  const mo = motion.mo, S0 = STYLES[a.ws | 0] || STYLES[0];
+  // 팔 흔들기, 달리기 팔, 보폭은 스타일이 바뀌어도 0.4초쯤에 걸쳐 따라가 튀지 않는다
+  const S = ins.wsS ||= [, S0[1], S0[2], S0[3], , , S0[6]], ks = Mn(1, dt * 2.5);
+  for (const i of [1, 2, 3, 6]) S[i] += (S0[i] - S[i]) * ks;
   const umbrella = a.soloCanopy || a.sharedCanopy || a.passGrip || a.liftGrip || ins.rainArm?.down;
   // 화면 보며 걷기: 1~4.3초 구간을 되풀이해 두 번 넘기고 다시 처음으로
-  const phone = walking && a.ws === STY.screen && !umbrella && !a.snack && !mo.fid;
+  const phone = walking && ins.wsShow === STY.screen && !umbrella && !a.snack && !mo.fid;
   mo.walkPhone = Mx(0, Mn(1, (mo.walkPhone || 0) + (phone ? dt * 2.5 : -dt * 3)));
   if (mo.walkPhone > 0) mo.walkPhoneT = mo.walkPhoneT >= 1 && mo.walkPhoneT < 4.3 ? mo.walkPhoneT + dt : 1;
   const w = mo.moveW * (1 - mo.runW);
