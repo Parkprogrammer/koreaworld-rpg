@@ -103,10 +103,10 @@ const {
   const origFetch = globalThis.fetch;
 
   const store = {};
-  globalThis.localStorage = new Proxy(store, {
-    get: (t, k) => t[k],
-    set: (t, k, v) => ((t[k] = String(v)), true),
-  });
+  globalThis.localStorage = {
+    getItem: k => store[k] ?? null,
+    setItem: (k, v) => { store[k] = String(v); },
+  };
   globalThis.fetch = async () => ({ json: async () => [] });
   globalThis.document = {
     body: makeEl('body'),
@@ -133,13 +133,14 @@ const {
     const st = { pos: { x: 0, z: 0 } };
     const teleports = [];
     const toasts = [];
+    const map = {};
     const mgr = createSearchManager({
       manifest,
       st,
       teleport: async (x, z, label, lat, lon) => { teleports.push({ x, z, label, lat, lon }); st.pos.x = x; st.pos.z = z; },
       onToast: msg => toasts.push(msg),
       bridges: [],
-      map: {
+      map: Object.assign(map, {
         pool: [
           { n: '서울역', s: '', c: 'l', x: -584, z: 1178 },
           { n: '왕십리역', s: '', c: 's', x: 5268, z: 555 },
@@ -148,7 +149,7 @@ const {
         ],
         ext: (a, o, n) => [buildNaverMapUrl(a, o), buildKakaoMapUrl(a, o, n)],
         mk: matchKorean,
-      },
+      }),
     });
 
     // Open modal with empty input -> quick-jump <nav> inside #sw-list & copy button inside #sw-cur
@@ -260,6 +261,34 @@ const {
     assert.equal(st.camYaw, 1);
     await mgr.teleportByInput('서울역');
     assert.deepEqual([st.pos.x, st.pos.z], [-584, 1178]);
+    // Live UI injects the preview. Only an explicit travel action may move the player.
+    const enter = (ime = false) => inp.onkeydown({ key: 'Enter', isComposing: ime, preventDefault() {} });
+    const before = teleports.length, history = JSON.stringify(store);
+    let preview, picked;
+    map.preview = (place, leave, visit) => { preview = { place, leave, visit }; };
+    mgr.openModal('  '); enter();
+    assert.equal((await mgr.teleportByInput('  ')).ok, false);
+    assert.equal(preview, undefined);
+    assert.equal(mgr.open, true);
+    inp.value = '광화문'; inp.oninput(); enter(true);
+    assert.equal(preview, undefined);
+    enter();
+    assert.equal(preview.place.label, (await mgr.suggest('광화문'))[0][0]);
+    assert.equal(mgr.open, true);
+    preview.leave();
+    assert.equal(teleports.length, before);
+    assert.equal(JSON.stringify(store), history);
+    mgr.openModal('서울역', dest => { picked = dest; }); enter();
+    assert.equal(picked.label, '서울역');
+    assert.equal(teleports.length, before);
+    mgr.openModal('강남역'); enter();
+    assert.equal(teleports.length, before);
+    preview.leave(); await preview.visit();
+    assert.equal(teleports.length, before + 1);
+    assert.equal(teleports.at(-1).label, '강남역');
+    assert.equal(JSON.parse(store.sw_test_recent)[0][0], '강남역');
+    console.log('[PASS] Empty input, Korean composition, preview, picker, travel and recents');
+
     console.log('[PASS] Go to my location: inside Korea teleports without saving, outside/denied/timeout/unavailable toast');
   } finally {
     delete globalThis.__jumpSpots;

@@ -44,8 +44,8 @@ const src = readFileSync(new URL('public/app-ext/search.js', root), 'utf8'); // 
 assert.ok(src.includes("jp = import(/* @vite-ignore */ new URL('journey/search-index.js', doc.baseURI).href).then(m => { m.journeyRows(xz).map(pushDb); op && draw(); }).catch(() => {});"));
 assert.ok(/const teleportByInput = async txt => \{[\s\S]{0,200}init\(\); await jp;/.test(src), 'teleportByInput waits for the rows');
 assert.ok(existsSync(new URL('public/journey/search-index.js', root)));
-// 지도 장소(map.pool, korea-atlas)와 이름이 같은 것은 검색이 먼저 들어온 것을 둠(pushDb 의 seen): 지도 쪽 이름은 그대로
-assert.ok(src.includes('const pushDb = row => { if (!seen.has(row[0]))'));
+// 같은 자료를 다시 받아도 한 번만 넣는다. 동명 장소의 거리별 구분은 nav-search-nationwide에서 검증한다.
+assert.match(src, /const key = row\.join\('\|'\);\s*if \(!seen\.has\(key\)\) \{ seen\.add\(key\); db\.push\(row\); \}/);
 
 // 4. 영어 화면: 이름과 부제 모두
 const dict = JSON.parse(readFileSync(new URL('public/i18n/en.json', root), 'utf8'));

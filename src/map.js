@@ -85,7 +85,14 @@ export function makeMap(manifest, streamer = null, cfg) {
 
   const MAX_L = 6, _pL = Array(MAX_L).fill(null), _pS = new Float32Array(MAX_L);
   const mini = $(S[0]), mg = mini.getContext('2d', { alpha: false }), big = $(S[1]), bg = big.getContext('2d'), wrap = $(S[2]);
-  const enC = new Map(), txt = (g, t, x, y, f, lw, sc, fc) => { const I = window.__i18n; if (I?.on && /[가-힣]/.test(t)) t = enC.get(t) ?? (enC.set(t, I.place(t)), enC.get(t)); /* 영어 화면: 지도 글자도 영어 (12차 비평) */ g.font = f; g.lineWidth = lw; g.strokeStyle = sc; g.strokeText(t, x, y); g.fillStyle = fc; g.fillText(t, x, y); };
+  const enC = new Map();
+  const placeText = t => {
+    const I = globalThis.window?.__i18n;
+    if (!I?.on || !/[가-힣]/.test(t)) return t;
+    if (!enC.has(t)) enC.set(t, I.place(t));
+    return enC.get(t);
+  };
+  const txt = (g, t, x, y, f, lw, sc, fc) => { g.font = f; g.lineWidth = lw; g.strokeStyle = sc; g.strokeText(t, x, y); g.fillStyle = fc; g.fillText(t, x, y); };
   const strokeR = (g, list, X, Z, sc, sw, fc, fw) => {
     g.beginPath();
     for (const r of list) { g.moveTo(X(r[2]), Z(r[3])); for (let i = 4; i + 1 < r.length; i += 2) g.lineTo(X(r[i]), Z(r[i + 1])); }
@@ -131,7 +138,7 @@ export function makeMap(manifest, streamer = null, cfg) {
 
   function ensureBigBase(sc = scope) {
     const hit = bigBases.get(sc); if (hit) return hit;
-    const dm = dimsOf(SCOPES[sc] || B), { b: MB, s: scS, w: W, h: H, px } = dm, X = x => (x - MB.x0) * scS, Z = z => (z - MB.z0) * scS, isKr = sc === S[23], isSe = sc === S[21];
+    const dm = dimsOf(SCOPES[sc] || B), { b: MB, s: scS, w: W, h: H } = dm, X = x => (x - MB.x0) * scS, Z = z => (z - MB.z0) * scS, isKr = sc === S[23], isSe = sc === S[21];
     const [cv, g] = mkCv(W, H, { alpha: false });
     g.fillStyle = C[isSe ? 0 : 1]; g.fillRect(0, 0, W, H);
     const drawLc = lc => g.drawImage(lc.c, 0, 0, lc.cw, lc.ch, X(lc.x0), Z(lc.z0), lc.cw * lc.step * scS, lc.ch * lc.step * scS);
@@ -155,19 +162,27 @@ export function makeMap(manifest, streamer = null, cfg) {
       g.closePath(); g.stroke(); g.setLineDash([]);
     }
     g.textAlign = 'center'; g.textBaseline = 'middle';
+    // 실제 표시 크기로 글자 폭과 여백을 계산한다. 바탕 지도에 한 번만 그린다.
+    const placed = [], scale = Mx(1, W / (big.clientWidth || W), H / (big.clientHeight || H));
+    const tryL = (tx, tz, t, col, bgC, sz, b = 800) => {
+      const size = Mr(sz * scale), font = `${b} ${size}${FONT}`;
+      t = placeText(t);
+      g.font = font;
+      const w = g.measureText(t).width / 2 + 5 * scale, h = size / 2 + 4 * scale;
+      if (tx < w || tx > W - w || tz < h || tz > H - h ||
+          placed.some(q => Ma(q.x - tx) < q.w + w && Ma(q.y - tz) < q.h + h)) return;
+      placed.push({ x: tx, y: tz, w, h });
+      txt(g, t, tx, tz, font, 3 * scale, bgC, col);
+    };
     if (isSe) {
-      const fP = Mx(10, Mr(24 * px)), fS = Mx(9, Mr(15 * px)), fL = Mx(10, Mr(19 * px));
-      for (const p of merged) if (p.kind !== 'place' || /동$/.test(p.name)) {
-        const bf = p.kind === 'place' || p.kind === 'gu';
-        txt(g, pTxt(p), X(p.x), Z(p.z), `${bf ? 800 : 700} ${bf ? fP : fS}${FONT}`, Mx(2, 3.5 * px), C[9], C[{ [S[19]]: 11, peak: 12, [S[20]]: 13 }[p.kind] || 14]);
+      for (const p of merged) if (p.kind === 'gu') tryL(X(p.x), Z(p.z), p.name, C[14], C[9], 13);
+      // 첫 지름길과 같은 순서로 주요 명소를 놓고, 좁은 화면에서는 구 이름에 여백을 남긴다.
+      for (const l of lmPins.slice(0, W / scale < 480 ? 8 : 40))
+        if (inB(l.x, l.z)) tryL(X(l.x), Z(l.z), S[17] + l.name.split(',')[0], C[4], C[10], 11);
+      for (const p of merged) if (p.kind !== 'gu' && (p.kind !== 'place' || /동$/.test(p.name))) {
+        tryL(X(p.x), Z(p.z), pTxt(p), C[{ [S[19]]: 11, peak: 12, [S[20]]: 13 }[p.kind] || 14], C[9], 11, 700);
       }
-      for (const l of lmPins) if (inB(l.x, l.z)) txt(g, S[17] + l.name, X(l.x), Z(l.z), `800 ${fL}${FONT}`, Mx(2, 4 * px), C[10], C[4]);
     } else {
-      const placed = [], gap = isKr ? 36 : 42;
-      const tryL = (tx, tz, t, col, bgC, sz, b = 800) => {
-        if (tx < 18 || tx > W - 18 || tz < 14 || tz > H - 14 || placed.some(q => Ma(q[0] - tx) < gap && Ma(q[1] - tz) < 17)) return;
-        placed.push([tx, tz]); txt(g, t, tx, tz, `${b} ${sz}${FONT}`, 3.2, bgC, col);
-      };
       tryL(X(0), Z(0), S[12], C[15], C[10], isKr ? 14 : 16, 900);
       const py = krRegions.find(r => r.countryCode === 'KP');
       if (py && inBox(MB, py.x, py.z)) tryL(X(py.x), Z(py.z), py.sigungu, C[15], C[10], 13, 900);
@@ -176,7 +191,7 @@ export function makeMap(manifest, streamer = null, cfg) {
       for (const r of krRegions) if (inBox(MB, r.x, r.z))
         tryL(X(r.x), Z(r.z), isKr ? r.sigungu.split(' ')[0] : r.sigungu, C[19], C[9], isKr ? 10.5 : 11.5, 700);
     }
-    const entry = { cv, ...dm }; bigBases.set(sc, entry); return entry;
+    const entry = { cv, ...dm, viewW: big.clientWidth, viewH: big.clientHeight }; bigBases.set(sc, entry); return entry;
   }
 
   const scBtns = [...D.querySelectorAll(S[3])];
@@ -197,19 +212,24 @@ export function makeMap(manifest, streamer = null, cfg) {
   const syncExt = st => { if (nv && st && Number.isFinite(st.pos?.x) && Number.isFinite(st.pos?.z)) [nv.href, kk.href] = ext(O.lat - st.pos.z / O.kz, O.lon + st.pos.x / O.kx); };
   let searchUI = null;
   if (inp && chips) {
-    $(S[8]).onclick = () => api.onSearch?.(inp.value.trim());
-    const renderChips = () => {
+    $(S[8]).onclick = () => api.searchPlaces(inp.value.trim());
+    let revision = 0;
+    const renderChips = async () => {
+      const q = inp.value.trim(), id = ++revision;
       chips.replaceChildren();
-      const ms = pool.filter(it => mk(it.key, inp.value)).slice(0, 8);
-      for (const m of ms) mkEl('button', { type: 'button', textContent: m.label, onclick: () => emit(m.x, m.z, m.label) }, chips);
-      return ms;
+      const show = (label, x, z, row) => mkEl('button', { type: 'button', textContent: label, onclick: () => emit(x, z, label, row) }, chips);
+      if (!q) return pool.slice(0, 8).forEach(m => show(m.n, m.x, m.z));
+      const rows = await api.suggest(q);
+      if (revision === id && api.bigOpen) for (const row of rows.slice(0, 8)) show(row[0], row[3], row[4], row);
     };
     inp.onkeydown = e => {
       e.stopPropagation();
+      if (e.isComposing || e.keyCode === 229) return;
       if (e.key === 'Escape') api.toggleBig();
       else if (e.key === 'Enter') {
-        const q = inp.value.trim(), m = renderChips()[0];
-        if (m && !/https?:|naver|kakao|google|@|\d\s*,/i.test(q)) emit(m.x, m.z, m.label); else if (q) api.onSearch?.(q);
+        e.preventDefault();
+        const q = inp.value.trim();
+        if (q) api.searchPlaces(q);
       }
     };
     inp.onkeyup = e => e.stopPropagation(); inp.oninput = renderChips;
@@ -219,13 +239,36 @@ export function makeMap(manifest, streamer = null, cfg) {
 
   // 목적지 선택 공용 모드(자동 비행, 자동 주행): pickDest(제목) 동안 큰 지도 클릭, 검색 칩, Enter가 순간이동 대신 목적지를 돌려준다.
   let pickRes = null; const hintEl = wrap.querySelector('.hint'), hint0 = hintEl?.innerHTML;
-  const emit = (x, z, label = '') => { const r = pickRes; pickRes = null; api.toggleBig(); if (r) r(api.dest = { x, z, label }); else api.onPick?.(x, z); };
+  const emit = (x, z, label = '', row) => {
+    if (!pickRes) return api.onPick?.(x, z, label, row);
+    const resolve = pickRes;
+    pickRes = null; api.toggleBig();
+    resolve(api.dest = { x, z, label });
+  };
   let lastP = 0, lastX = NaN, lastZ = NaN, lastY = NaN, lastCY = NaN, lastM = '', fanG = null, stamp = 0, bigX, bigZ, bigCX, bigCZ;
   const api = {
     dest: null, clearDest() { api.dest = null; },
+    searchPlaces(q) {
+      // 지도를 닫기 전에 목적지 선택을 검색창으로 넘긴다.
+      const resolve = pickRes;
+      pickRes = null;
+      if (api.bigOpen) api.toggleBig();
+      api.onSearch?.(q, resolve ? dest => {
+        if (dest) api.dest = dest;
+        resolve(dest);
+      } : null);
+    },
     pickDest(title) {
       if (api.bigOpen) api.toggleBig();
-      return new Promise(r => { pickRes = r; api.toggleBig(); if (hintEl) hintEl.textContent = '🎯 ' + title + ': 지도를 누르거나 장소를 검색하세요 (Esc 취소)'; });
+      return new Promise(r => {
+        pickRes = r; api.toggleBig();
+        if (hintEl) {
+          const action = D.createElement('span');
+          action.textContent = title;
+          hintEl.replaceChildren(action, D.body.classList.contains('mb-touch')
+            ? ' / 지도에서 선택하거나 검색하세요. ✕로 취소' : ' / 지도에서 선택하거나 검색하세요. Esc로 취소');
+        }
+      });
     },
     bigOpen: false, onPick: null, onSearch: null, onExtend: null, pool, ext, mk, extendKorea, syncCommunity, setScope,
     addRoadLinks(links) {
@@ -301,9 +344,27 @@ export function makeMap(manifest, streamer = null, cfg) {
         }
       });
       mg.textAlign = 'center'; mg.textBaseline = 'middle';
+      // Canvas pixels: reserve the player, compass and active route before fitting labels.
+      const boxes = [[hR, hR + oy, 20, 22], [hR + (hR - 20) * sa, hR - (hR - 20) * ca, 14, 16]];
+      const ds = api.dest;
+      if (ds && Number.isFinite(ds.x) && Number.isFinite(ds.z)) {
+        const [x, y] = pt(ds.x, ds.z), d = Mx(1, Mh(x - hR, y - hR) / (hR - 14));
+        boxes.push([hR + (x - hR) / d, hR + (y - hR) / d, 14, 14]);
+      }
+      const compact = D.body.classList.contains('mb-touch'), size = compact ? 41 : 25;
       for (let i = 0; i < MAX_L && _pL[i]; i++) {
         const r = _pL[i], lm = r.kind === S[18], [qx, qy] = pt(r.x, r.z);
-        txt(mg, r.text, qx, qy, `${lm ? 800 : 700} ${lm ? 20 : 18}${FONT}`, 3.5, C[lm ? 10 : 9], C[lm ? 4 : r.kind === S[19] ? 11 : r.kind === 'peak' ? 12 : 14]);
+        const font = mg.font = `${lm ? 800 : 700} ${size}${FONT}`;
+        const label = placeText(compact ? r.text.split(',')[0] : r.text);
+        const w = mg.measureText(label).width / 2 + 6, h = size / 2 + 5;
+        const x = Math.max(w + 10, Math.min(R - w - 10, qx));
+        for (const y of [qy, qy - h - 20, qy + h + 20]) {
+          if (Mh(Math.abs(x - hR) + w, Math.abs(y - hR) + h) > hR - 4 ||
+              boxes.some(([bx, by, bw, bh]) => Math.abs(x - bx) < w + bw && Math.abs(y - by) < h + bh)) continue;
+          boxes.push([x, y, w, h]);
+          txt(mg, label, x, y, font, 5, C[lm ? 10 : 9], C[lm ? 4 : r.kind === S[19] ? 11 : r.kind === 'peak' ? 12 : 14]);
+          break;
+        }
       }
       mg.save(); mg.translate(hR, hR + oy); mg.rotate(PI - yaw + ang);
       mg.fillStyle = C[st.mode === 'drive' ? 21 : st.mode === 'fly' ? 22 : 20]; mg.strokeStyle = '#fff'; mg.lineWidth = 3;
@@ -311,12 +372,13 @@ export function makeMap(manifest, streamer = null, cfg) {
       if (!fanG) { fanG = mg.createRadialGradient(0, 0, 0, 0, 0, 120); fanG.addColorStop(0, S[10]); fanG.addColorStop(1, S[11]); }
       mg.save(); mg.translate(hR, hR + oy); mg.rotate(ang - camYaw);
       mg.fillStyle = fanG; mg.beginPath(); mg.moveTo(0, 0); mg.arc(0, 0, 120, -PI / 2 - .5, -PI / 2 + .5); mg.closePath(); mg.fill(); mg.restore();
-      const ds = api.dest; if (ds && Number.isFinite(ds.x) && Number.isFinite(ds.z)) { let [dx, dz] = pt(ds.x, ds.z); dx -= hR; dz -= hR; const dl = Mh(dx, dz), lim = Mx(1, hR - 14); if (dl > lim) { dx *= lim / dl; dz *= lim / dl; } dot(mg, hR + dx, hR + dz, 9); }
+      if (ds && Number.isFinite(ds.x) && Number.isFinite(ds.z)) dot(mg, boxes[2][0], boxes[2][1], 9);
       mg.fillStyle = C[23]; mg.font = 'bold 24' + FONT; mg.fillText('N', hR + (hR - 20) * sa, hR - (hR - 20) * ca);
     },
     toggleBig(st = curSt) {
       if (st) curSt = st;
       api.bigOpen = !api.bigOpen; wrap.style.display = api.bigOpen ? 'flex' : 'none';
+      D.body.classList.toggle('map-open', api.bigOpen);
       if (!api.bigOpen) { if (hintEl) hintEl.innerHTML = hint0; if (pickRes) { const r = pickRes; pickRes = null; r(null); } }
       if (api.bigOpen) {
         syncCommunity();
@@ -346,12 +408,21 @@ export function makeMap(manifest, streamer = null, cfg) {
       if (api.dest && Number.isFinite(api.dest.x) && Number.isFinite(api.dest.z)) dot(bg, X(api.dest.x), Z(api.dest.z), scope === S[23] ? 8 : 13);
     },
     dispose() {
+      D.body.classList.remove('map-open');
+      resize?.disconnect();
       big.removeEventListener('wheel', onWheel);
       for (const e of bigBases.values()) { e.cv.width = 0; e.cv.height = 0; }
       bigBases.clear(); rGrid.clear(); lGrid.clear(); fanG = null;
       if (pickRes) { const r = pickRes; pickRes = null; r(null); }
     },
   };
+  // 기기 회전이나 검색 결과로 지도의 표시 크기가 달라지면 현재 축척만 다시 계산한다.
+  const resize = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => {
+    const b = bigBases.get(scope);
+    if (!api.bigOpen || !b || b.viewW === big.clientWidth && b.viewH === big.clientHeight) return;
+    bigBases.delete(scope); api.drawBig(curSt, true);
+  }) : null;
+  resize?.observe(big);
   wrap.querySelector('.map-x').onclick = () => api.bigOpen && api.toggleBig();
   big.onclick = e => {
     const r = big.getBoundingClientRect(); if (!(r.width > 0 && r.height > 0)) return;
