@@ -2,7 +2,7 @@
 // Far street crowd (public/npc/ambient-crowd.js): density target, keep right, walk light, spacing, cost. Synthetic pavement grid.
 // node tests/ambient-crowd.mjs
 import assert from 'node:assert/strict';
-import { createAmbientSim, weidmann, AMB, nightKeep, plazaChains } from '../public/npc/ambient-crowd.js';
+import { createAmbientSim, weidmann, AMB, nightKeep, plazaChains, yardChains } from '../public/npc/ambient-crowd.js';
 
 let sd = 12345; const rand = () => ((sd = (sd * 1103515245 + 12345) >>> 0) / 4294967296);
 // A 4 x 4 block grid (120 m blocks), pavement both sides of every street, crossings at every corner.
@@ -194,5 +194,26 @@ assert.ok(AMB.rIn === 0 && AMB.rOut <= 260, 'no hole around the player, reach bo
     for (let i = 0; i < m.N; i++) if (m.ch[i] && m.st[i] === 1) { n++; const dz = m.z[i] - Z; if (dz > 10) deep++; if (!(Math.abs(dz) < 3 || pave(m.x[i], m.z[i], true))) off++; } }
   console.log(`[ambient] square: ${P.length} paths, ${m.stats.plaza} turned off the road onto them, ${(deep / n * 100).toFixed(1)}% of walkers more than 10 m into the square, ${off} off the paving`);
   assert.ok(m.stats.plaza > 20 && deep > n * .08 && off === 0, 'people use the square and stay on the paving');
+}
+// a park beside the street: footways in (OSM class 6) become far crowd paths; a pond and a flight of steps cut them, and people walk them
+{
+  const Z = 8000, base = Object.assign(chain([-100, Z, 100, Z], 3), { zn: 'park', v: .6 });
+  const pond = (x, z) => x > 20 && x < 40 && z > Z + 74 && z < Z + 86, ground = (x, z) => z > Z + 40 + 1e-6 && x < 1 ? min3(z - Z - 40) : 0;
+  function min3(t) { return Math.min(3, t * .75); } // steps: 3 m up over 4 m at z 40..44 on the north leg
+  const fw = [{ c: 6, w: 2.4, pts: [[0, Z + 3], [0, Z + 80], [60, Z + 80], [60, Z + 3]] }, { c: 6, w: 2.4, pts: [[-300, Z + 300], [-260, Z + 300]] }];
+  const net = { tx: 0, tz: Math.floor(Z / 500), chs: [base], fw }, A = { CS: 500, ground: (x, z) => ground(x, z), foot: (x, z) => !pond(x, z) };
+  base.tx = 0; base.tz = net.tz;
+  const Y = yardChains(net, A);
+  const spans = Y.map(c => `${c.l.toFixed(0)} m`);
+  assert.ok(Y.length >= 3, `park footways ${Y.length} (${spans})`);
+  for (const c of Y) { assert.equal(c.zn, 'park'); for (let k = 0; k < c.p.length; k += 2) { const x = c.p[k], z = c.p[k + 1]; assert.ok(!pond(x, z), 'not through the pond'); assert.ok(!(x < 1 && z > Z + 40.5 && z < Z + 43.5), 'not up the steps'); assert.ok(Math.abs(z - Z) > 2.4, 'not on the pavement line'); } }
+  assert.ok(!Y.some(c => c.p[0] < -200), 'a lone footway far from any street stays out');
+  assert.ok(base._pz?.length >= 2 && Y.some(c => c.hp0 || c.hp1), 'joined to the pavement');
+  let q = 9; const r = () => ((q = (q * 1103515245 + 12345) >>> 0) / 4294967296), m = createAmbientSim(60, r);
+  const E8 = { ...E, nets: [{ chs: [base] }, { chs: Y }], px: 0, pz: Z + 30, nOth: 0, car: null, density: c => c.yd ? .05 : .2, walk: () => false, pave: () => true, ground };
+  let inPark = 0, n = 0;
+  for (let f = 0; f < 3000; f++) { m.frame(dt, E8); if (f < 600 || f % 15) continue; for (let i = 0; i < m.N; i++) if (m.ch[i] && m.st[i] === 1) { n++; if (m.z[i] - Z > 6) inPark++; } }
+  console.log(`[ambient] park: ${Y.length} footway paths (${spans.join(', ')}), ${(inPark / n * 100).toFixed(1)}% of walkers inside the park`);
+  assert.ok(inPark > n * .03, 'people walk in the park');
 }
 console.log('[ambient] ok');

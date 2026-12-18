@@ -338,6 +338,7 @@ export function makeMap(manifest, streamer = null, cfg) {
       bg.drawImage(base.cv, 0, 0);
       if (!st) return;
       const X = x => (x - base.b.x0) * base.s, Z = z => (z - base.b.z0) * base.s;
+      for (const f of window.__mapLayers || []) try { f(bg, X, Z, scope); } catch {} // 번들 밖 층 (public/god/ripple.js 마음의 빛)
       for (const [col, r, p] of [[C[20], scope === S[23] ? 10 : 15, st.pos], [C[21], scope === S[23] ? 6 : 9, st.car?.pos || st.pos]]) {
         if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.z)) continue;
         bg.fillStyle = col; bg.strokeStyle = '#fff'; bg.lineWidth = 4; bg.beginPath(); bg.arc(X(p.x), Z(p.z), r, 0, 7); bg.fill(); bg.stroke();
