@@ -9,7 +9,8 @@ import struct
 import zlib
 import numpy as np
 import shapely as geom
-from sources import KX, KZ, LAT, LON, MACRO, OUT, country, project
+from shapely.ops import substring
+from sources import KX, KZ, LAT, LON, MACRO, OUT, country, project, HERITAGE
 
 # Class defaults are visual estimates used only in the absence of tagged widths / lane counts.
 WIDTH = {'motorway': (0, 11), 'trunk': (0, 12), 'primary': (1, 14), 'secondary': (2, 10.5),
@@ -53,7 +54,7 @@ def split(p, step):
         yield previous, p[start:], start > 0, False
 
 
-def road_spec(t):
+def road_spec(t, fid=None):
     kind = t['highway']
     link = kind.endswith('_link')
     base = kind.removesuffix('_link')
@@ -70,6 +71,13 @@ def road_spec(t):
         default = 4.5 if link else max(3.6, default * .62)
     if c < 6 and 1 <= lanes <= 12:
         default = lanes * (3.5 if c == 0 else 3.25) + (.8 if c < 4 else .3)
+    # The Yalu bridge shares its 14 m truss with the adjacent railway.
+    if not lanes and t.get('bridge') == 'yes' and t.get('wikidata') == 'Q317453':
+        default = 5.6
+    # The unmarked approach at Tumangang station passes the entrance steps.
+    # Estimate two 3 m lanes from the apron. Respect explicit survey values.
+    if fid == 'w1568665854' and not lanes:
+        default = 6
     width = num(t.get('width'))
     return c, one, round(10 * (width if .6 <= width <= 60 else default)), bool(.6 <= width <= 60)
 
@@ -77,16 +85,32 @@ def road_spec(t):
 def lines(db):
     bounds = project(country())
     geom.prepare(bounds)
-    for kind, tag, data in db.execute("SELECT kind,tags,shape FROM features WHERE kind IN ('road','rail')"):
+    authored = {'w288979790', 'w148256117', 'w300974596'}
+    trimmed = {}
+    for site in HERITAGE:
+        authored.update(site.get('ways', []))
+        trimmed.update(site.get('trim', {}))
+    for fid, kind, tag, data in db.execute("SELECT id,kind,tags,shape FROM features WHERE kind IN ('road','rail')"):
+        # Authored decks and paths replace the overlapping generic surface.
+        if fid in authored:
+            continue
         t = json.loads(tag)
         if t.get('tunnel', 'no') != 'no' or t.get('location') == 'underground':
             continue
         p = geom.transform(geom.from_wkb(data), lambda a: (a - [LON, LAT]) * [KX, -KZ])
-        if not bounds.contains(p):
+        if fid in trimmed:
+            # Preserve the two land approaches to the barrage up to the
+            # surveyed nodes where the elevated tracks and deck take over.
+            p = geom.LineString(list(p.coords)[slice(*trimmed[fid])])
+        # The coarse shore cuts right across Bipa Island. Keep the road on
+        # the ridge, ending it where the modelled approach meets the bank.
+        if fid == 'w98326628':
+            p = substring(p, 0, p.length - 61.1)
+        elif not bounds.contains(p):
             p = p.intersection(bounds)
         for line in geom.get_parts(p):
             if line.geom_type == 'LineString' and line.length > .5:
-                yield kind, line, t
+                yield fid, kind, line, t
 
 
 def main():
@@ -96,7 +120,7 @@ def main():
     highways = defaultdict(list)
     totals = Counter()
     db = sqlite3.connect('north.sqlite')
-    for kind, line, t in lines(db):
+    for fid, kind, line, t in lines(db):
         br = int(t.get('bridge', 'no') != 'no' and t.get('bridge') != 'abandoned')
         if kind == 'rail':
             c = int(t.get('railway') in ('tram', 'light_rail'))
@@ -109,7 +133,7 @@ def main():
                 rails[tile].append([c, buf])
             totals['railWays'] += 1
             continue
-        spec = road_spec(t)
+        spec = road_spec(t, fid)
         if spec is None:
             continue
         c, one, width, tagged = spec

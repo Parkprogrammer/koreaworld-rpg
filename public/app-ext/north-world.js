@@ -4,23 +4,14 @@ const M = 16000, T = 1000, C = 500, floor = Math.floor;
 const keyOf = (gx, gz) => gx + '_' + gz;
 const td = new TextDecoder();
 
-// Rough facade colours from street photographs. The RGB swatches use the same
-// building class numbers and sRGB space as the worker. No KR tables are modified.
-const walls = {
-  0: [[.92,.86,.79],[.81,.82,.78],[.90,.88,.83],[.84,.77,.68],[.68,.80,.78]],
-  1: [[.96,.92,.84],[.68,.84,.79],[.94,.79,.70],[.83,.88,.91],[.93,.89,.78],[.76,.84,.89],[.91,.87,.83]],
-  2: [[.90,.87,.81],[.78,.74,.67],[.90,.86,.83],[.72,.77,.74],[.91,.89,.82],[.81,.74,.70]],
-  3: [[.71,.78,.83],[.82,.86,.83],[.78,.84,.83],[.94,.85,.76]],
-  4: [[.86,.78,.70],[.89,.88,.85],[.85,.81,.74]],
-  5: [[.89,.86,.80],[.74,.73,.68]],
-  6: [[.66,.70,.75],[.84,.81,.76]],
-  7: [[.83,.80,.74],[.72,.79,.80]],
-};
+const walls=new URL('north-homes.js',import.meta.url).href;
+const shops=new URL('north-fronts.js',import.meta.url).href;
 // Exclude inferred KR layouts (including automatically filled forecourts).
 // A Seoul trip can keep using the same prop generators and their caches.
 const localProps = new Set(['apt-blocks','apt-grounds','apt-lots','apt-night','block-yards',
   'school-yards','school-yards-clock','rooftop-signs','corner-stores','terminal-bays',
-  'rural-stops','market-arcades','ktx-forecourts','station-fronts','station-skins','church-lights-neon']);
+  'hanok-roofs','hanok-lanes','metal-roofs','giwa-ridges','roof-life','shop-fronts',
+  'town-fronts','roof-clutter','villa-windows','rural-stops','market-arcades','ktx-forecourts','station-fronts','station-skins','church-lights-neon']);
 
 async function inflate(stream) {
   return new Response(stream.pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer();
@@ -118,10 +109,109 @@ function inland(x0, z0, n, h, cover, wet) {
     bs: [x0+520, (lo+hi)/2, z0+520, Math.hypot(500, 500, (hi-lo)/2)] };
 }
 
-function terrainReader(fetchTile) {
-  const tile = cache(async k => field(await fetchTile('t', k)), 8);
+// A few modelled approaches have no sidewalk graph. Anchor their footpaths
+// to the same local frame as the actual plaza, including its rotation.
+// The anonymous crowd uses arc lengths and links at matching endpoints.
+function plazaNet(site) {
+  const yaw=site.angle*Math.PI/180,c=Math.cos(yaw),s=Math.sin(yaw);
+  const ends=new Map();
+  const chs=site.walks.map(line=>{
+    const p=[],u=[0];
+    let l=0;
+    for(let i=0;i<line.length;i+=2) {
+      const x=line[i],z=line[i+1];
+      p.push(site.x+c*x-s*z,site.z+s*x+c*z);
+      if(i)u.push(l+=Math.hypot(x-line[i-2],z-line[i-1]));
+    }
+    const x=(p[0]+p.at(-2))/2,z=(p[1]+p.at(-1))/2;
+    const ch={p,u,l,x,z,tx:floor(x/C),tz:floor(z/C),c:4,v:1.3,plaza:true,kp:true,groundDelay:.075,
+      _wr:.59,_wl:.59,n0:[],n1:[]};
+    for(const e of [0,1]){
+      const id=e?line.slice(-2).join():line.slice(0,2).join();
+      if(!ends.has(id))ends.set(id,[]);
+      const links=ends.get(id);
+      for(const [other,j] of links) {
+        ch[e?'n1':'n0'].push([other,j,false]);
+        other[j?'n1':'n0'].push([ch,e,false]);
+      }
+      links.push([ch,e]);
+    }
+    return ch;
+  });
+  return {site:site.key,chs,_pzOk:1};
+}
+// The DEM cannot resolve individual terraces or temple courts. Apply the
+// documented absolute levels in order, on the same 10 m grid on both sides
+// of every seam. An optional slope follows the long approach to a bridge.
+// Rotated surfaces are feathered into the unmodified hillside.
+function siteGrades(sites) {
+  const cells=new Map();
+  for(const p of sites)for(const [x,z,w,d,y,f=0,a=0,slope=0] of [...(p.pads||[]),...(p.clear||[])]){
+    const yaw=p.angle*Math.PI/180,r=yaw+a*Math.PI/180;
+    const cx=p.x+x*Math.cos(yaw)-z*Math.sin(yaw),cz=p.z+x*Math.sin(yaw)+z*Math.cos(yaw);
+    const c=Math.cos(r),s=Math.sin(r),bw=w/2,bd=d/2;
+    const rx=Math.abs(c)*bw+Math.abs(s)*bd+f,rz=Math.abs(s)*bw+Math.abs(c)*bd+f;
+    const pad={cx,cz,c,s,bw,bd,y,f,rx,rz,slope};
+    for(let i=floor((cx-rx-20)/T);i<=floor((cx+rx+20)/T);i++)
+      for(let j=floor((cz-rz-20)/T);j<=floor((cz+rz+20)/T);j++){
+        const k=keyOf(i,j);
+        if(!cells.has(k))cells.set(k,[]);
+        cells.get(k).push(pad);
+      }
+  }
+  const blocked=(x,z,margin=1.25)=>{
+    const list=cells.get(keyOf(floor(x/T),floor(z/T)));
+    if(!list)return false;
+    for(const {cx,cz,c,s,bw,bd} of list) {
+      const dx=x-cx,dz=z-cz;
+      if(Math.abs(dx*c+dz*s)<=bw+margin && Math.abs(dz*c-dx*s)<=bd+margin)return true;
+    }
+    return false;
+  };
+  function grade(tx,tz,x0,z0,n,h,cover,wet){
+    const list=cells.get(keyOf(tx,tz));
+    if(!list)return;
+    for(const {cx,cz,c,s,bw,bd,y,f,rx,rz,slope} of list) {
+      if(y==null)continue;
+      const i0=Math.max(0,Math.ceil((cx-rx-x0)/10)),i1=Math.min(n-1,floor((cx+rx-x0)/10));
+      const j0=Math.max(0,Math.ceil((cz-rz-z0)/10)),j1=Math.min(n-1,floor((cz+rz-z0)/10));
+      for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){
+        const dx=x0+10*i-cx,dz=z0+10*j-cz,k=j*n+i;
+        const along=dx*c+dz*s;
+        const dist=Math.hypot(Math.max(0,Math.abs(along)-bw),Math.max(0,Math.abs(dz*c-dx*s)-bd));
+        if(dist>=f)continue;
+        const t=dist/f;
+        if(dist===0){cover[k]=0;wet[k]=0;}
+        else if(cover[k]===3)continue;
+        const target=slope?y+slope*Math.max(-bw,Math.min(bw,along)):y;
+        h[k]=target+(h[k]-target)*t*t*(3-2*t);
+      }
+    }
+  }
+  // A hedge or a lamp inferred for a through road must not stand inside
+  // a pavilion, a flight of steps or a photo-documented open court.
+  function clearTrees(built) {
+    if(!cells.has(keyOf(built.tx>>1,built.tz>>1)))return;
+    for(const key of ['trees0Mats','trees1Mats']){
+      const a=built[key];
+      if(!a)continue;
+      let end=0;
+      for(let i=0;i<a.length;i+=16){
+        if(blocked(a[i+12],a[i+14],3.1))continue;
+        if(end!==i)a.copyWithin(end,i,i+16);
+        end+=16;
+      }
+      if(end!==a.length)built[key]=end?a.subarray(0,end):null;
+    }
+  }
+  const filterProps=items=>items?.filter(p=>!blocked(p.x,p.z));
+  return {grade,blocked,clearTrees,filterProps};
+}
+
+function terrainReader(tile, bank, grade) {
   return async function terrain(tx, tz) {
     const x0 = tx*T-20, z0 = tz*T-20, n = 105;
+    const quay = tx>=-109 && tx<=-108 && tz>=-162 && tz<=-161;
     const gx = floor(x0/M), gz = floor(z0/M);
     const sx = floor((x0+1040)/M)-gx, sz = floor((z0+1040)/M)-gz;
     const tiles = [];
@@ -150,19 +240,23 @@ function terrainReader(fetchTile) {
         }
       }
     }
-    return { heights, cover, lake: anyWet ? inland(x0, z0, n, heights, cover, wet) : null };
+    if (quay) for (let j=0,k=0;j<n;j++) for(let i=0;i<n;i++,k++)
+      bank.grade(x0+10*i,z0+10*j,heights,cover,wet,k);
+    grade(tx,tz,x0,z0,n,heights,cover,wet);
+    return { heights, cover, lake: anyWet || quay ? inland(x0, z0, n, heights, cover, wet) : null };
   };
 }
 
-export async function loadNorth({ toXZ, scene, loadScenery }) {
+export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadStops, loadHeritage, land, ...overview }) {
   // These files ship in the site build, including when the older KR chunks have an R2 origin.
-  const get = async name => {
-    const response = await fetch('north/' + name + '.bin');
+  const controller = new AbortController(), { signal } = controller;
+  const get = async (name,cancel=signal) => {
+    const response = await fetch('north/' + name + '.bin', { signal:cancel });
     if (!response.ok) throw Error('North tile ' + response.status);
     return response;
   };
-  const file = async name => {
-    const r = await get(name);
+  const file = async (name,cancel) => {
+    const r = await get(name,cancel);
     return inflate(r.body || new Blob([await r.arrayBuffer()]).stream());
   };
   const [meta, surf] = await Promise.all([file('atlas').then(b => JSON.parse(td.decode(b))), file('surface').then(surface)]);
@@ -181,6 +275,11 @@ export async function loadNorth({ toXZ, scene, loadScenery }) {
     const [name, a, b] = ref;
     return inflate((await page(name)).slice(a, b).stream());
   };
+  const terrainField = cache(async k => {
+    const buf = await fetchTile('t', k);
+    return buf && field(buf);
+  }, 8);
+  const relief = scene && overview.horizon && land.createRelief({ scene, field: terrainField, surf, water, ...overview });
   const vectors = cache(async k => {
     const buf = await fetchTile(k[0], k.slice(2));
     if (!buf) return null;
@@ -192,10 +291,52 @@ export async function loadNorth({ toXZ, scene, loadScenery }) {
     const [x, z] = toXZ(lat, lon);
     return { x, z, lat, lon, countryCode: 'KP' };
   };
+  const shopCells = new Set((meta.fronts || []).map(([tx,tz])=>tx*65536+tz));
   const regions = meta.cities.map(([sigungu, en, a, o]) => ({ ...at(a, o), sido: '북한', sigungu, en }));
-  const sites = meta.sites.map(p => ({ ...p, ...at(p.lat, p.lon) }));
+  const sites = meta.sites.map(p => ({ ...p, ...at(p.lat, p.lon), near:p.key==='rungrado'?1400:p.near||870 }));
+  const bank = land.embankment(sites.find(p=>p.key==='square'));
+  const {grade,blocked,clearTrees,filterProps}=siteGrades(sites);
+  // Index only explicitly authored platforms and treads. The same four
+  // points drive both floor contact and collision, even after rotation.
+  const treads = new Map();
+  const cell=(x,z)=>floor(x/16)*65536+floor(z/16);
+  function registerTread(b,owner) {
+    const [x,z,a,c,,,d,e] = b.pts;
+    const w=Math.hypot(a-x,c-z),h=Math.hypot(d-x,e-z);
+    // Derive both axes from the long edge. Quantizing the short edge of a
+    // narrow 300 m deck to centimetres would displace its far end.
+    const ux=w>=h?(a-x)/w:(e-z)/h, uz=w>=h?(c-z)/w:(x-d)/h;
+    const t={owner,x,z,ux,uz,vx:-uz,vz:ux,w,h,top:b.top};
+    for(let i=floor(b.x0/16);i<=floor(b.x1/16);i++)for(let j=floor(b.z0/16);j<=floor(b.z1/16);j++) {
+      const k=i*65536+j;
+      if(!treads.has(k))treads.set(k,[]);
+      treads.get(k).push(t);
+    }
+  }
+  function releaseTreads(owner){
+    for(const [k,list] of treads){
+      if(!list.some(t=>t.owner===owner))continue;
+      const rest=list.filter(t=>t.owner!==owner);
+      if(rest.length)treads.set(k,rest);
+      else treads.delete(k);
+    }
+  }
+  function footing(x,z) {
+    const list=treads.get(cell(x,z));
+    if(!list)return;
+    let height;
+    for(const t of list) {
+      const u=(x-t.x)*t.ux+(z-t.z)*t.uz, v=(x-t.x)*t.vx+(z-t.z)*t.vz;
+      if(u>=-.023 && v>=-.023 && u<=t.w+.023 && v<=t.h+.023 && !(height>=t.top)) height=t.top;
+    }
+    return height;
+  }
+  const pier = land.shoreDeck(sites);
+  const crossing = sites.find(p=>p.key==='friendship');
+  const truss = crossing && { x:crossing.x, z:crossing.z, y:crossing.y,
+    c:Math.cos(crossing.angle*Math.PI/180), s:Math.sin(crossing.angle*Math.PI/180) };
   const places = meta.places.map(([name, en, a, o, kind]) => ({ ...at(a, o), name, en, kind, sub: '북한' }))
-    .concat(sites.map(p => ({ ...p, sub: '북한 평양시', kind: 'l' })));
+    .concat(sites.map(p => ({ ...p, sub: '북한 '+(p.city || '평양시'), kind: 'l' })));
   const detect = (x, z) => {
     const code = surf.codeAt(x, z);
     if (!code) return null;
@@ -216,27 +357,85 @@ export async function loadNorth({ toXZ, scene, loadScenery }) {
     square: [39.019318,125.754338,283,-.075], study: [39.019637,125.752639,283,-.145],
     ryugyong: [39.033702,125.733382,323.5,-.395], juche: [39.017841,125.76213,100,-.44],
     arch: [39.043811,125.75323,357.3,-.25], rungrado: [39.048222,125.772541,56.5,-.12],
-    station: [39.00547,125.73776,242.9,-.14], koryo: [39.009369,125.738473,243.8,-.29],
+    station: [39.00547,125.73776,242.9,-.14], koryo: [39.009361,125.738453,243.8,-.29],
     yanggakdo: [38.998161,125.748871,64.9,-.32], theatre: [39.008336,125.751807,285.7,-.13],
-    taedong: [39.023171,125.756718,177.5,-.1], tv: [39.04802,125.757786,20.9,-.34],
+    tv: [39.04802,125.757786,20.9,-.34],
     science: [38.990493,125.711823,170.6,-.16], atom: [38.991305,125.71023,149.3,-.22],
     unha: [38.992369,125.72903,36.6,-.4], island:[38.989802,125.743178,9,-.08],
     ryomyong: [39.059094,125.761317,313,-.33], park: [39.043849,125.755136,91.1,-.1],
-    river: [39.01908,125.75577,103,-.085],
+    river: [39.019016,125.7561927,103,-.105],
+    launch: [39.01457514,125.75485747,78.7,.283],
+    kwaksan: [39.6846435,125.0792739,3.4,-.128],
+    goeup: [39.6070951,125.3080657,68.4,-.096],
+    friendship: [40.1117987,124.397072,313.5,-.06],
+    walkway: [39.1754139,127.4294073,73,-.04],
+    wonsan: [39.1722413,127.4344845,37.6,-.045],
   };
   function view(name, x, z) {
-    if (!surf.codeAt(x, z)) return;
-    if (name === '백두산') return [x, z, .89, .24];
-    let p = sites.find(s => s.name === name && Math.hypot(x-s.x, z-s.z) < 12);
-    const k = /^(평양|평양시|북한 평양시)$/.test(name) ? 'square'
+    const p = sites.find(s => s.name === name && Math.hypot(x-s.x, z-s.z) < 12);
+    if (!p && !surf.codeAt(x, z)) return;
+    const k = name==='백두산' ? 'janggunPeak'
+      : /^(평양|평양시|북한 평양시)$/.test(name) ? 'square'
+      : /^(개성|개성시)$/.test(name) ? 'namdae'
+      : /^(원산|원산시)$/.test(name) ? 'walkway'
+      : /^(신의주|신의주시)$/.test(name) ? 'friendship'
       : name === '대동강' || p?.key === 'ship' ? 'river'
       : name === '려명거리' || p?.key.startsWith('ryomyong') ? 'ryomyong'
       : name === '미래과학자거리' ? 'unha' : p?.key;
-    if (!approaches[k]) return;
-    const [lat,lon,heading,pitch] = approaches[k];
+    const entry = p?.view || approaches[k] || sites.find(s=>s.key===k)?.view;
+    if (!entry) return;
+    const [lat,lon,heading,pitch] = entry;
     return [...toXZ(lat,lon), -heading*Math.PI/180, pitch];
   }
-  let city, task, river;
+  const districts = new Map();
+  for (const p of sites) {
+    const name = p.pack ? 'KP '+p.pack : p.city || '평양';
+    if (!districts.has(name)) districts.set(name, { name, pack:p.pack, sites: [], detail:new Map() });
+    districts.get(name).sites.push(p);
+  }
+  // Keep the low-detail model and its walkable surfaces available during
+  // every transition. An early turn back usually reuses the same vertices.
+  function releaseDetail(d) {
+    for(const job of d.detail.values())job.controller?.abort();
+    d.detail.clear();
+  }
+  function approach(d,x,z,work) {
+    for(const p of d.sites) {
+      const hash=meta.detail?.[p.key];
+      if(!hash)continue;
+      let job=d.detail.get(hash);
+      if((p.x-x)**2+(p.z-z)**2>(p.near+(job?575:225))**2){
+        job?.controller?.abort();
+        d.detail.delete(hash);
+        continue;
+      }
+      if(!job) {
+        job={controller:new AbortController()};
+        d.detail.set(hash,job);
+        job.task=file('detail/'+hash,job.controller.signal).then(buf=>{
+          if(d.detail.get(hash)!==job)return;
+          job.data=new DataView(buf);
+          job.controller=null;
+        }).catch(e=>{
+          if(d.detail.get(hash)!==job)return;
+          d.detail.delete(hash);
+          if(!signal.aborted)console.warn(e);
+        });
+      }
+      if(!job.data)work.push(job.task);
+    }
+  }
+  let river, panel;
+  function stationArt() {
+    // A small, static pair of original paintings. No panels on unrelated
+    // civic buildings or on a station without a photographic reference.
+    if (!globalThis.createImageBitmap) return;
+    return panel ||= fetch('north/station-art.webp', { signal })
+      .then(r => { if (!r.ok) throw Error('Station panel '+r.status); return r.blob(); })
+      .then(b => createImageBitmap(b))
+      .catch(e => { if (!signal.aborted) console.warn(e); panel = null; });
+  }
+  const modelData = cache(file, 2);
   // Winter Sentinel-2 observations show the main Taedong channel remaining
   // open even with snow on the banks. Keep weather, time and wave inputs live.
   function water(tx, tz, mat) {
@@ -252,27 +451,182 @@ export async function loadNorth({ toXZ, scene, loadScenery }) {
     }
     return river;
   }
-  function prime(x, z, collider) {
-    if (!scene || Math.abs(x-regions[0].x) > 14000 || Math.abs(z-regions[0].z) > 14000) return;
-    return task ||= Promise.all([loadScenery(), file('skyline'), file('models')])
-      .then(([m, buf, models]) => city = m.createPyongyang({ scene, sites, collider, models, blocks: JSON.parse(td.decode(buf)) }))
-      .catch(e => { task = null; console.warn(e); });
+  const courts=sites.filter(s=>s.walks?.length).map(p=>({p}));
+  const shared={};
+  // Packs with the same drawn finishes can share diffuse and night maps.
+  // Keep packs using a paired panel separate, regardless of arrival order.
+  const palettes={
+    culture:{file:'north-culture.js',plain:{},panel:{}},
+    regional:{file:'north-regional.js',plain:{},panel:{}},
+    sights:{file:'north-sights.js',plain:{},panel:{}},
+    landscape:{file:'north-landscape.js',plain:{},panel:{}},
+    outings:{file:'north-outings.js',plain:{},panel:{}},
+    grounds:{file:'north-grounds.js',plain:{},panel:{}},
+    relics:{file:'north-relics.js',plain:{},panel:{}},
+    places:{file:'north-places.js',plain:{},panel:{}},
+    monuments:{file:'north-monuments.js',plain:{},panel:{}},
+  };
+  let lastX=Infinity,lastZ=Infinity;
+  const stopCells=new Set(meta.stopCells);
+  let shelters,stopJob;
+  function closeToShelter(x,z) {
+    const cell=floor(x/C)*65536+floor(z/C);
+    for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)if(stopCells.has(cell+i*65536+j))return true;
+    return false;
+  }
+  function roadside(x,z,collider) {
+    if(shelters)return shelters.rebuild(x,z);
+    if(!loadStops || !stopCells.size)return;
+    if(!closeToShelter(x,z)) {
+      stopJob?.controller.abort();
+      stopJob=null;
+      return;
+    }
+    if(stopJob)return stopJob.task;
+    const job=stopJob={controller:new AbortController()};
+    job.task=Promise.all([loadStops(),file('stops',job.controller.signal)])
+      .then(([module,data])=>{
+        if(signal.aborted || stopJob!==job)return;
+        shelters=module.shelters({T:globalThis.__game.THREE,scene,collider,rows:JSON.parse(td.decode(data))});
+        shelters.rebuild(lastX,lastZ);
+      }).catch(error=>{
+        if(!signal.aborted && stopJob===job)console.warn('KP shelters',error);
+      }).finally(()=>{if(stopJob===job)stopJob=null;});
+    return job.task;
+  }
+  // A trip can put several independently loaded districts in sight. Wait for
+  // all of them at spawn, reuse neighbouring paints and release old geometry,
+  // collider rings and walkable platforms together after leaving the area.
+  function primeCity(x, z, collider) {
+    if (!scene || signal.aborted) return;
+    lastX=x;lastZ=z;
+    const work=[];
+    const waiting=roadside(x,z,collider);
+    if(waiting)work.push(waiting);
+    for (const d of districts.values()) {
+      const capital=d.name==='평양';
+      const reach=capital?15000:d.pack?(d.sites.some(p=>p.h>=35)?3100:1850):6500;
+      const limit=(reach+(d.task?900:0))**2;
+      if (!d.sites.some(p=>(p.x-x)**2+(p.z-z)**2<limit)) {
+        if(d.city) {
+          d.city.dispose();
+          releaseTreads(d);
+          d.city=null;
+        }
+        if(d.detail.size)releaseDetail(d);
+        d.task=null;
+        continue;
+      }
+      approach(d,x,z,work);
+      if (d.task){work.push(d.task);continue;}
+      const palette=palettes[d.sites[0]?.finish];
+      const station=d.sites.find(s=>['station','kwaksan','goeup','sinuiju'].includes(s.key));
+      const panel=station || d.sites.some(s=>s.key==='pyArena'||s.key==='kumsusan'||
+        s.key==='jongjuStation'||s.key==='unjonStation');
+      const task=Promise.all([loadScenery(), capital && file('skyline'),
+        d.pack ? file(d.pack) : modelData(capital?'models':'cities'),
+        panel && stationArt(), d.pack && loadHeritage?.(palette?.file||'heritage.js')]).then(([m,buf,models,art,paint])=>{
+        if (signal.aborted || d.task!==task)return;
+        d.city=m.createPyongyang({
+          scene, name:d.name, sites:d.sites, collider, models, detail:d.detail, blocks:buf && JSON.parse(td.decode(buf)),
+          art, registerTread:b=>registerTread(b,d), station:station?.name.slice(0,-1),
+          shared:d.pack && (palette ? (panel?palette.panel:palette.plain) : shared), ink:paint?.paintHeritage, animate:paint?.animateRides,
+        });
+      }).catch(e=>{
+        if(d.task===task) {
+          d.task=null;
+          releaseTreads(d);
+          releaseDetail(d);
+          if(!signal.aborted)console.warn(e);
+        }
+      });
+      work.push(d.task=task);
+    }
+    return Promise.all(work);
+  }
+  // Do not load vehicle meshes in a city until the railway renderer
+  // publishes an actual surface tram track. Keep the last request if the
+  // player moves again before the modules arrive.
+  let vehicles, preparing, pending;
+  function tramTracks(tracks, x, z) {
+    if(!scene || !loadTransit || signal.aborted) return;
+    if(vehicles) return vehicles.rebuild(tracks,x,z);
+    if(!tracks.length){pending=null;return;}
+    pending=[tracks,x,z];
+    return preparing ||= Promise.all([loadScenery(),loadTransit(),file('transit'),file('cars')])
+      .then(([models,rides,data,cars])=>{
+        if(signal.aborted)return;
+        vehicles=rides.streetcars({ T:globalThis.__game.THREE,scene,decode:models.decoder,
+          lines:JSON.parse(td.decode(data)),cars });
+        if(pending)vehicles.rebuild(...pending);
+        pending=null;
+      }).catch(error=>{
+        preparing=null;
+        if(!signal.aborted)console.warn('KP trams',error);
+      });
   }
   return {
-    ...surf, regions, places, sites, routes: meta.roads, prime, detect, view, water,
+    dispose() {
+      if (signal.aborted) return;
+      controller.abort();
+      pending = null;
+      relief?.dispose();
+      river?.dispose();
+      panel?.then(bitmap => bitmap?.close());
+      vehicles?.dispose();
+      stopJob?.controller.abort();
+      shelters?.dispose();
+      for (const d of districts.values()) {
+        d.city?.dispose();
+        releaseDetail(d);
+      }
+      districts.clear();
+      treads.clear();
+    },
+    addPromenades(nets,x,z) {
+      for(const court of courts) {
+        const {p}=court;
+        // The plaza cannot be visible outside this range. Build each network
+        // once, preserving the crowd's chain identity across frames.
+        if((x-p.x)**2+(z-p.z)**2<540**2 && districts.get('KP '+p.pack)?.city)
+          nets.push(court.net ||= plazaNet(p));
+      }
+    },
+    tramTracks,
+    get vehicles() { return vehicles; },
+    ...surf, regions, places, sites, routes: meta.roads, relief, detect, view, water,
+    async warm(x,z) {
+      // Stage the destination page before leaving the previous position.
+      // Missing ocean cells can be empty, HTTP failures must be retryable.
+      const k = keyOf(floor(x/M),floor(z/M));
+      await Promise.all([terrainField(k),vectors('m_'+k),vectors('r_'+k)]);
+    },
+    prime(x,z,collider) {
+      return Promise.all([relief?.update(x,z),primeCity(x,z,collider)]);
+    },
     skipProps(name, tx, tz) { return localProps.has(name) && this.owns(tx, tz); },
-    walls(tx, tz) { return this.owns(tx, tz) ? walls : undefined; },
+    // A single deck datum for both the mapped road and the railway truss.
+    crossing(tx,tz) {
+      if (truss && Math.abs((tx+.5)*C-truss.x)<700 && Math.abs((tz+.5)*C-truss.z)<640) return truss;
+    },
+    walls(tx, tz) {
+      if(this.owns(tx,tz))return shopCells.has(tx*65536+tz)?shops:walls;
+    },
     has: (x, z) => !!surf.codeAt(x, z),
     owns: (tx, tz) => tz < -260 ? surf.terrainAt(tx >> 1, tz >> 1)
       : !!(surf.codeAt(tx*C, tz*C) || surf.codeAt(tx*C+250, tz*C) ||
            surf.codeAt(tx*C, tz*C+250) || surf.codeAt(tx*C+250, tz*C+250)),
     macro: (kind, tx, tz) => vectors(kind+'_'+keyOf(tx >> 5, tz >> 5)),
-    terrain: terrainReader(fetchTile),
+    terrain: terrainReader(terrainField, bank, grade),
+    blocked,clearTrees,filterProps,
+    deck(x,z) { return bank.deck(x,z) ?? pier(x,z) ?? footing(x,z); },
     railTiles: meta.tiles.rw,
     rail: async key => JSON.parse(td.decode(await fetchTile('rw', key))),
-    update(pos, loaded, collider) {
-      if (!city) { prime(pos.x, pos.z, collider); return; }
-      city.update(pos, loaded);
+    update(pos, loaded, collider, treeSeason, seasonTint) {
+      relief?.update(pos.x,pos.z);
+      if((pos.x-lastX)**2+(pos.z-lastZ)**2>90**2)primeCity(pos.x,pos.z,collider);
+      else shelters?.rebuild(pos.x,pos.z);
+      for (const d of districts.values()) d.city?.update(pos, loaded, treeSeason, seasonTint);
     },
   };
 }

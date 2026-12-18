@@ -15,6 +15,8 @@ export const SCOPE = {
   'seoulworld-rpg.life.v1': '*',
   'seoulworld-rpg.phone.v1': ['ct', 'msgs', 'unread', 'home', 'num', 'fam'],
   'seoulworld.quests.v1': ['won'],
+  // 깃들어 일한 시간의 임금(public/npc/life-pay.js)은 다음 월급날 실수령에서 먼저 받은 몫으로 뺀다 (두 번 받지 않게)
+  'seoulworld-rpg.wage.v1': '*',
   'seoulworld-rpg.spend.v1': '*',
   'seoulsim.nim.key.mem': '*',
   'seoulsim.nim.key.citizen-memory': '*',
@@ -194,17 +196,17 @@ export function walletOf(n, now = Date.now()) {
  * 떠나 있던 h 시간 동안의 통장 (단순화): 날짜가 바뀔 때마다 생활비 하루치(주거비 뺀 몫)가 나가고,
  * 1일에 주거비, 월급날(25일, 쉬는 날이면 앞당김)에 실수령 월급이 들어오고 그중 저축 몫은 바로 빠진다. 바닥나면 더 쓰지 않는다(카드 결제는 다루지 않음).
  */
-export function settleWallet(n, won, h, now = Date.now()) {
+export function settleWallet(n, won, h, now = Date.now(), adv = 0) {
   const { net, C, save, housingShare, gross, sp, rentIdx, regId, head } = monthOf(n, now), w0 = Number.isFinite(won) ? won : walletOf(n, now);
   let w = w0, inc = 0, sav = 0, out = 0, pay = 0, ye = 0; const liv = onLivelihood(n); /* ye: 연말정산과 명절 상여를 합친 월급 외 몫 */
   const start = now - Math.min(h, 92 * 24) * 36e5;
   for (let t = Math.ceil((start + 9 * 36e5) / 864e5) * 864e5 - 9 * 36e5; t <= now; t += 864e5) { // KST 자정마다
     const d = kd(t).d;
-    if (liv ? isBenefitDay(t) : isPayDay(t)) { const y = (kd(t).m + 1 === YEAR_END.m && gross > 0 ? yearEnd(gross, (n.uuid || n.name || '') + ':' + kd(t).y) : 0) + hiSettle(gross, n.uuid || n.name || '', kd(t).y, kd(t).m + 1) + holBonus(gross, n.uuid || n.name || '', kd(t).y, kd(t).m + 1).won + eitcOf(gross, sp, gross > 0, kd(t).m + 1) + propTax(n.housing_type, rentIdx, n.uuid || n.name || '', kd(t).m + 1) + resTax(regId, kd(t).m + 1, head) + caOf(n, familyOf(n), regId, t); w += net - save + y; inc += net + y; sav += save; if (w < 0) { sav += w; w = 0; } pay++; ye += y; } /* 추가 납부가 남은 돈보다 크면 저축에서 */
+    if (liv ? isBenefitDay(t) : isPayDay(t)) { const y = (kd(t).m + 1 === YEAR_END.m && gross > 0 ? yearEnd(gross, (n.uuid || n.name || '') + ':' + kd(t).y) : 0) + hiSettle(gross, n.uuid || n.name || '', kd(t).y, kd(t).m + 1) + holBonus(gross, n.uuid || n.name || '', kd(t).y, kd(t).m + 1).won + eitcOf(gross, sp, gross > 0, kd(t).m + 1) + propTax(n.housing_type, rentIdx, n.uuid || n.name || '', kd(t).m + 1) + resTax(regId, kd(t).m + 1, head) + caOf(n, familyOf(n), regId, t); const a = Math.min(Math.max(0, adv), net); adv -= a; w += net - save + y - a; inc += net + y - a; sav += save; if (w < 0) { sav += w; w = 0; } pay++; ye += y; } /* 추가 납부가 남은 돈보다 크면 저축에서 */
     let o = C * (1 - housingShare) / 30 + (d === 1 ? C * housingShare : 0); o = Math.min(o, Math.max(0, w)); w -= o; out += o;
   }
   const R = x => Math.round(x / 100) * 100;
-  return { w: R(w), inc: R(inc), save: R(sav), out: R(out), pay, days: h / 24, ye: R(ye) };
+  return { w: R(w), inc: R(inc), save: R(sav), out: R(out), pay, days: h / 24, ye: R(ye), adv: Math.max(0, Math.round(adv)) };
 }
 // 함께 사는 가족 (가구 유형 문자열에서, 이름 없이 폰에 저장된 호칭으로). 데이터에 가구원 개인은 없으므로 추정이다
 const FAM = [[/배우자/, 'sp'], [/자녀/, 'ch'], [/손자녀/, 'gc'], [/어머니|편부모|부모/, 'mo'], [/아버지|부모/, 'fa'], [/형제자매/, 'sb'], [/친인척/, 'rl']];
@@ -249,7 +251,7 @@ export function switchTo(id, n = null, ctx = {}) {
   if (cur(ls) === id) return { prev: id, fresh: false, away: 0, same: true };
   dispatchEvent(new CustomEvent('koop:body-save'));
   const r = swap(ls, id, () => n && seedOf(n, ctx), Date.now(), n && id !== 'me' ? (d, h) => {
-    if (h < 1) return null; const q = d['seoulworld.quests.v1'] ||= {}, x = settleWallet(n, q.won, h); q.won = x.w; return x;
+    if (h < 1) return null; const q = d['seoulworld.quests.v1'] ||= {}, wg = d['seoulworld-rpg.wage.v1'], x = settleWallet(n, q.won, h, undefined, wg?.adv || 0); q.won = x.w; if (wg?.adv) { d['seoulworld-rpg.wage.v1'] = { ...wg, adv: x.adv }; x.ad = wg.adv - x.adv; } return x;
   } : null);
   dispatchEvent(new CustomEvent('koop:body', { detail: { id, prev: r.prev, n, fresh: r.fresh, away: r.away } }));
   return r;

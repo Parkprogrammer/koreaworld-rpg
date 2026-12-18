@@ -17,7 +17,7 @@ const fill = (s, v) => String(window.__i18n?.tr?.(s) ?? s).replace(/\{(\w+)\}(�
   const q = x.charCodeAt(x.length - 1) - 0xAC00, bat = q >= 0 && q < 11172 ? q % 28 : 0;
   return x + JO[j][bat && !(j === '로' && bat === 8) ? 1 : 0];
 });
-const CSS = `#god-vg{position:fixed;right:14px;top:46%;transform:translate(10px,-50%);z-index:45;width:min(292px,42vw);padding:11px 12px 9px;border-radius:14px;
+export const CSS = `#god-vg{position:fixed;right:14px;top:46%;transform:translate(10px,-50%);z-index:45;width:min(292px,42vw);padding:11px 12px 9px;border-radius:14px;
 background:linear-gradient(165deg,#221a35e8,#0e131ceb);color:#e5e7eb;box-shadow:0 10px 30px #0008;border:1px solid #c4b5fd2b;font:500 12px/1.5 system-ui,-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;opacity:0;transition:opacity .25s,transform .25s;overflow:hidden}
 #god-vg.on{opacity:1;transform:translate(0,-50%)}#god-vg .k{font-size:10.5px;font-weight:800;letter-spacing:.05em;color:#c4b5fd}#god-vg .m{font-size:10.5px;color:#94a3b8;margin-top:1px}
 #god-vg .bk{margin:6px 0 0;padding:5px 8px;border-radius:8px;background:#ffffff0d;color:#fde68a;font-size:11px}#god-vg .t{margin:6px 0 0;color:#f1f5f9;font-size:12.5px}
@@ -41,7 +41,7 @@ body.ui-modal #god-vg,body:has(#npc-drawer.open,#ui-menu.open,#ph.on) #god-vg{di
 let J = null, PY = null, run = null, dismiss;
 function discard() {
   dismiss?.();
-  D.getElementById('god-vg')?.remove();
+  D.querySelector('#god-vg:not(.vs)')?.remove(); // 집 앞 카드(visit.js)는 그쪽이 닫는다
 }
 const NEEDV = new Set(['lonely', 'st_work', 'st_money', 'st_family', 'st_health', 'st_study', 'busy', 'low']);
 const god = () => window.__god || { s: {}, sv() {} };
@@ -67,6 +67,7 @@ function record(sid, i, rtMs) {
 
 // 화면 오른쪽에 작게 뜨는 카드. 게임을 멈추지 않고(마우스 잠금, 멈춤 안 함) 시간이 지나면 저절로 닫힌다.
 function card(html, choices, onPick, sid) {
+  if (D.querySelector('#god-vg.vs')) return () => {}; // 집 앞 카드(public/god/visit.js)가 떠 있으면 장면은 건너뛴다
   discard();
   const owner = run;
   if (!D.getElementById('god-vg-css')) { const s = D.createElement('style'); s.id = 'god-vg-css'; s.textContent = CSS; D.head.appendChild(s); }
@@ -175,6 +176,8 @@ export async function start(n, h) {
   tm = setInterval(() => {
     const L = npc.life;
     if (!me.current()) { me.stop(); if (asking() && !L?.n) card(`<div class="k">${esc(J.ui.k2)}</div><p class="r" translate="no">${esc(fill(J.ui.left, { ...v, e: me.e || J.ui.none }))}</p>${me.f ? `<div class="bk" translate="no">${esc(fill(me.f, v))}</div>` : ''}`); return; } // 다음 장면 전에 떠나도 고른 일의 뒷이야기(f)는 보여 준다
+    // 하루 일기 (god/night.js): 그 사람 시계가 밤 10시를 넘기면 오늘을 한 장으로 끝맺는다
+    { const hc = G()?.clockH?.(); if (hc >= 22 || hc < 4) { const r = n.plan?.find(x => x[0] >= 5 && x[2] !== 'home_rest'), tom = r && J.ak[r[2]] ? [`${Math.floor(r[0])}:${String(Math.round(r[0] % 1 * 60)).padStart(2, '0')}`, J.ak[r[2] === 'lunch_local' && r[0] < 10 ? 'breakfast_local' : r[2]]] : null; import(U('god/night.js')).then(Nt => Nt.check(n, sit, tom)).catch(() => {}); return; } }
     if (!me.k) { me.k = L.k; return; }
     if (D.hidden || npc.open || D.body.classList.contains('ui-modal') || !asking() || D.getElementById('god-vg') || me.beats >= 2 || L.k === me.k || Date.now() - me.t0 < (me.beats ? 18e4 : 9e4)) return;
     me.k = L.k;

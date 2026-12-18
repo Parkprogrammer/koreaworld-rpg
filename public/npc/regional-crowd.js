@@ -199,7 +199,9 @@ export const PED_WALKS_EXTRA = [['Chungjang-ro', 35.1500, 126.9140, 550, [0]],
   // walking down it): the OSM pedestrian ways of car-free.json (Jungang-ro 164beon-gil, the Euneungjeongi street, and the lanes east
   // of it toward Daejeon station) and car-free-more.json wMore. The circle holds the street (36.3271 to 36.3294, 127.4277 to 127.4290)
   // and the east lanes (to 127.4325). ESTIMATED
-  ['Eunhaeng-dong', 36.3290, 127.4300, 450, [0]]];
+  ['Eunhaeng-dong', 36.3290, 127.4300, 450, [0]],
+  // Chuncheon Myeongdong-gil and its pedestrian side streets. Estimated shopping radius.
+  ['Chuncheon Myeongdong-gil', 37.8785, 127.72625, 280, [0]]];
 const pedAll = () => [...PED_WALKS.map(q => [...q, [0]]), ...PED_WALKS_MORE, ...PED_WALKS_EXTRA];
 // and PED_CAP more people in view inside the circle while the shops are open (PED_OPEN to PED_CLOSE h; at() ped). ESTIMATED
 export const PED_CAP = 16, PED_OPEN = 10, PED_CLOSE = 22;
@@ -1023,6 +1025,18 @@ export const metroUpRate = (h, wkEnd) => (!wkEnd && h >= 17.5 && h < METRO_EVE ?
 // 다름(일반적인 운행 시간을 어림한 추정). 그 밖에는 출입구가 닫혀(셔터) 아무도 드나들지 않음
 export const METRO_HOURS = { down: [5.25, 24], up: [5.6, 24.75] };
 export const metroOpen = (h, way, late = 0) => { if (!Number.isFinite(h)) return 1; const [a, b] = METRO_HOURS[way], x = h < 3 ? h + 24 : h; return x >= a && x < Math.max(b, late) ? 1 : 0; };
+// Seoul exits come up in waves: a train empties at the platform and its passengers reach the street some 35 s later (stairs and
+// gates), most within the first minute. Headways follow app-ext/subway.js metroSchedule (3 min at the weekday peaks, 5.5 off
+// peak, 7 weekends, 8 to 9 late). Two trains (one each way) per station, phases hashed from a 400 m cell so the exits of one
+// station mostly share them; a quarter of the people coming up is steady (transfers, slow walkers). Shape and delay estimated.
+export const PULSE = { delay: 35, span: 60, steady: .25 };
+export const seoulHeadway = (h, wkEnd) => { const x = ((h % 24) + 24) % 24; if (!wkEnd && ((x >= 7.5 && x < 9) || (x >= 18 && x < 20))) return 3; if (x < 7 || x >= 22.5) return wkEnd ? 9 : 8; return wkEnd ? 7 : 5.5; };
+export function metroPulse(m, now, h, wkEnd) {
+  const H = seoulHeadway(h, wkEnd) * 60, hk = (Math.imul(Math.floor(m.mx / 400), 0x9e3779b1) ^ Math.imul(Math.floor(m.mz / 400), 0x85ebca6b)) >>> 0, pk = 2 * H / PULSE.span;
+  let f = 0;
+  for (let s = 0; s < 2; s++) { const ph = ((hk >>> (s * 11)) & 2047) / 2048 * H, age = ((now + ph) % H + H) % H - PULSE.delay; if (age >= 0 && age < PULSE.span) f += pk * (1 - age / PULSE.span); }
+  return PULSE.steady + (1 - PULSE.steady) * f / 2;
+}
 // opt.rate(m, ctx) -> [up, down] people a minute for one entrance (station doors after a train, createStationFlow below); default metroRate
 export function createMetroFlow(opt = {}) {
   const acc = new Map(), pool = [], walkers = [], downs = [];
@@ -1042,12 +1056,14 @@ export function createMetroFlow(opt = {}) {
       const hk = (Math.imul(Math.round(m.x * 10), 0x9e3779b1) ^ Math.imul(Math.round(m.z * 10), 0x85ebca6b)) >>> 0;
       // start phases hashed from the place (reproducible), each way in [0, 1)
       const t = (acc.get(k) || [(hk & 1023) / 1024, ((hk >>> 10) & 1023) / 1024])
-        .map((v, i) => v + (opt.rate ? opt.rate(m, ctx)[i] / 60 : (i ? r0 : rU) * metroEvent(m) * (opt.k || 1)) * dt);
+        .map((v, i) => v + (opt.rate ? opt.rate(m, ctx)[i] / 60 : (i ? r0 : rU * (opt.pulse ? metroPulse(m, now, ctx.h, ctx.wkEnd) : 1)) * metroEvent(m) * (opt.k || 1)) * dt);
       // up: from 1.2 m inside the canopy (top of the stairs) out of the mouth, then 12 to 18 m along the pavement
       if (t[0] >= 1) {
         t[0] -= 1;
         let a = pool.shift()?.a;
         if (!a) a = backgroundWalker(crowd, ctx);
+        // a train wave can outrun the people free to borrow: keep up to 4 waiting for the next free one (Seoul pulse only)
+        if (!a && opt.pulse) t[0] = Math.min(t[0] + 1, 4);
         if (a) {
           saveRb(a);
           const h = (stats.up * 2654435761) >>> 0, L = 12 + (h % 7), x0 = m.mx + fx * -1.2, z0 = m.mz + fz * -1.2, x1 = m.mx + fx * 3, z1 = m.mz + fz * 3;
@@ -1223,8 +1239,12 @@ export function createTerminalFlow() {
 // Same borrowing as the bus riders (saveRb / restoreRb). Estimated behaviour (no ridership or stop-level demand data).
 export const WAIT_NEAR = 140, WAIT_SH = 5, WAIT_MAX = 4, WAIT_PEAK = 4, WAIT_DOOR = 16, WAIT_LONG = 240, WAIT_HOLD = 60, WAIT_HOLDBUS = 8;
 // ev: 행사 인파 배율(evCrowd, 경기 끝나고 가까운 정류장에 줄이 길어짐, 추정), 줄은 여전히 WAIT_MAX까지
-export const waitTarget = (h, hk, we = false, ev = 1) => Math.min(WAIT_MAX, Math.floor(WAIT_PEAK * pedDensity(h, we) * ev * (0.6 + (hk % 5) * 0.2) + ((hk >>> 5) % 10) / 10));
-export function createShelterWait(riders) {
+// Seoul city buses: about 4.4 million boardings a day over some 11,000 stops (Seoul bus statistics, rounded), so a stop takes on
+// roughly 400 a day, 25 to 40 an hour at the commute peaks; with several routes calling every few minutes about 3 to 6 people wait
+// at once, more at the trunk stops. WAIT_SEOUL: [peak, cap]; estimated
+export const WAIT_SEOUL = [6, 7];
+export const waitTarget = (h, hk, we = false, ev = 1, pk = WAIT_PEAK, mx = WAIT_MAX) => Math.min(mx, Math.floor(pk * pedDensity(h, we) * ev * (0.6 + (hk % 5) * 0.2) + ((hk >>> 5) % 10) / 10));
+export function createShelterWait(riders, opt = {}) {
   const S = new Map(), pool = [], walkers = [], calls = new Map();
   const stats = { shelters: 0, joined: 0, boarded: 0, gaveUp: 0, maxWait: 0, calls: 0, perCall: [] };
   const hash = (x, z) => (Math.imul(Math.round(x * 2), 0x9e3779b1) ^ Math.imul(Math.round(z * 2), 0x85ebca6b)) >>> 0;
@@ -1258,7 +1278,7 @@ export function createShelterWait(riders) {
         if (S.has(k)) continue;
         const tl = Math.hypot(s.tx, s.tz) || 1, ux = s.tx / tl, uz = s.tz / tl, nx = -uz, nz = ux, hk = hash(s.x, s.z);
         // stand spots: along the shelter (or around the pole, 2.3 m back along the road, 0.9 m toward it), on the pavement if one is
-        const base = s.k === 2 ? [[-2.3, -0.2], [-3.4, -0.2], [-1.2, -0.2], [-4.5, -0.2]] : s.k === 1 ? [[-1, -0.2], [1, -0.2], [0, 0.3], [-2.2, -0.4]] : [[-2.4, -0.3], [-0.8, -0.3], [0.8, -0.3], [2.4, -0.3]];
+        const base = s.k === 2 ? [[-2.3, -0.2], [-3.4, -0.2], [-1.2, -0.2], [-4.5, -0.2]] : s.k === 1 ? [[-1, -0.2], [1, -0.2], [0, 0.3], [-2.2, -0.4]] : [[-2.4, -0.3], [-0.8, -0.3], [0.8, -0.3], [2.4, -0.3]].concat(opt.seoul ? [[-3.8, -0.6], [3.8, -0.6], [-1.6, -1.1], [1.6, -1.1]] : []); // Seoul: past the ends and toward the kerb when it fills
         const slots = base.map(([u, v]) => { for (const dv of [0, 0.5, -0.5]) { const x = s.x + ux * u + nx * (v + dv), z = s.z + uz * u + nz * (v + dv); if (!ctx.ok || ctx.ok(x, z)) return [x, z]; } return [s.x + ux * u + nx * v, s.z + uz * u + nz * v]; });
         S.set(k, { x: s.x, z: s.z, ux, uz, nx, nz, hk, slots, line: [], t: 2 + hk % 4, yaw: Math.atan2(-nx, -nz) });
       }
@@ -1266,7 +1286,7 @@ export function createShelterWait(riders) {
       stats.shelters = keep.size;
     }
     for (const q of S.values()) {
-      const want = waitTarget(h, q.hk, !!ctx.we, evCrowd(q.x, q.z));
+      const want = opt.seoul ? waitTarget(h, q.hk, !!ctx.we, evCrowd(q.x, q.z), WAIT_SEOUL[0], WAIT_SEOUL[1]) : waitTarget(h, q.hk, !!ctx.we, evCrowd(q.x, q.z));
       if ((q.t -= dt) <= 0 && q.line.length < want) {
         q.t = 5 + (q.hk + stats.joined) % 5;
         let a = (crowd || []).filter(v => idle(v) && Math.hypot(v.x - q.x, v.z - q.z) < 35).sort((u, v) => Math.hypot(u.x - q.x, u.z - q.z) - Math.hypot(v.x - q.x, v.z - q.z))[0];
@@ -1283,7 +1303,7 @@ export function createShelterWait(riders) {
     for (const [ag,c] of calls) if (!busInService(ag, c.spawn) || ag.doorAt !== c.at || !agents?.includes(ag)) close(ag,c);
     // a regional bus standing at a shelter takes on its riders through the front door
     for (const ag of agents || []) {
-      const m = ag.motion, dw = ag.isBus && busInService(ag, ag.spawnN) && ag.edge?.kr && m[2] > 0 && ag._dw > 0;
+      const m = ag.motion, dw = ag.isBus && busInService(ag, ag.spawnN) && ag.edge && !ag.edge.kr === !!opt.seoul && m[2] > 0 && ag._dw > 0;
       let c = calls.get(ag);
       if (!dw) { if (c) close(ag,c); continue; }
       if (!c) {
@@ -1315,6 +1335,9 @@ export function createShelterWait(riders) {
       }
     }
     // everyone waiting stands in a spot under the shelter; a long wait ends in a walk off along the pavement
+    // 버스가 정류장에 서 있으면 타지 않을 사람도 그 버스(앞문) 쪽을 본다 (번호를 확인하는 눈길)
+    const atQ = new Map();
+    for (const c of calls.values()) if (c.q) atQ.set(c.q, c.door);
     for (const q of S.values()) {
       let k = 0;
       for (let i = q.line.length - 1; i >= 0; i--) {
@@ -1326,7 +1349,17 @@ export function createShelterWait(riders) {
           walkers.push({ a, t: now, end: [x2, z2] });
         }
       }
-      for (const a of q.line) { if (a._rd !== 10) continue; const [x, z] = q.slots[k++ % q.slots.length]; a.st = { x, z, y: a.y, yaw: q.yaw, s: 1 }; a.wt = 60; }
+      // 기다리는 사람은 차도를 똑바로 보며 줄 맞춰 서지 않는다: 열에 일곱은 버스가 오는 쪽(우측 통행이라 차도를 보고 왼쪽)으로 20~60도 돌아서고,
+      // 나머지는 앞이나 조금 오른쪽을 본다. 자리도 사람마다 길 따라 +-15 cm, 차도 쪽으로 +-10 cm 어긋난다 (각도와 폭은 추정)
+      for (const a of q.line) {
+        if (a._rd !== 10) continue;
+        const [x0, z0] = q.slots[k++ % q.slots.length], h = Math.imul(a._wh ^ a._wh >>> 16, 0x45d9f3b) >>> 0, j = (h >>> 3) % 100 / 100, du = ((h >>> 10) % 31 - 15) / 100, dn = ((h >>> 15) % 21 - 10) / 100;
+        const x = x0 + q.ux * du + q.nx * dn, z = z0 + q.uz * du + q.nz * dn, ok = !ctx.ok || ctx.ok(x, z);
+        if (a.st?.qk !== q || a.st.x !== (ok ? x : x0)) a.st = { x: ok ? x : x0, z: ok ? z : z0, y: a.y, yaw: q.yaw + (j < .7 ? .35 + .7 * j : -.35 + .5 * j), s: 1, qk: q };
+        const door = atQ.get(q), y0 = q.yaw + (j < .7 ? .35 + .7 * j : -.35 + .5 * j);
+        a.st.yaw = door ? Math.atan2(door[0] - a.st.x, door[1] - a.st.z) : y0;
+        a.wt = 60;
+      }
     }
     for (let i = walkers.length - 1; i >= 0; i--) { const w = walkers[i], a = w.a; if (Math.hypot(a.x - w.end[0], a.z - w.end[1]) < 0.8 || now - w.t > 30) { a.ab = 1; walkers.splice(i, 1); pool.push({ a, t: now }); } }
     for (let i = pool.length - 1; i >= 0; i--) { const p = pool[i], r = p.a._rb; if (now - p.t > WAIT_HOLD && (!r || ctx.unseen(r.x, r.z))) { restoreRb(p.a); pool.splice(i, 1); } }

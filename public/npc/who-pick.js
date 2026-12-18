@@ -13,7 +13,7 @@ const D = document, U = p => new URL(p, D.baseURI).href;
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
 const AK = {
   commute_transit: '출퇴근길', work_focus: '일하는 중', lunch_local: '점심 먹으러', breakfast_local: '아침 먹으러', dinner_local: '저녁 먹으러', park_leisure: '동네 산책', social_chat: '이웃 만나러',
-  errand_shop: '장보기, 볼일', cafe_break: '카페에서 쉬기', dog_walk: '반려견 산책', exercise_run: '운동하러', hike: '등산 가는 길',
+  errand_shop: '장보기, 볼일', cafe_break: '카페에서 쉬기', dog_walk: '반려견 산책', exercise_run: '운동하러', hike: '등산 가는 길', home_rest: '집에서 쉬는 중',
 };
 const HARD = { lonely: '외로움', busy: '시간에 쫓김', low: '지침' }, hardOf = s => HARD[s] || (/^st_/.test(s) ? '스트레스' : '');
 const NK = 'seoulworld-rpg.who.v1'; // 지난번 고른 방법과 내 이름
@@ -80,16 +80,18 @@ export async function mount() {
     const h = m ? m.h : c.bl[bi][0], hh = `${Math.floor(h)}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}`, act = J.act[c.acts[bi]];
     return `<button type="button" class="wh-c${cur ? ' on' : ''}" role="option" aria-selected="${cur}" data-u="${c.u}">`
       + `<span class="a"><i>${c.em || ''}</i><span>${esc(c.nm)}</span></span>`
-      + `<span class="o"><span>${c.age}세</span>, ${/^무직$|^$/.test(c.occ || '') ? '<span>동네 주민</span>' : `<span translate="no">${esc(c.occ)}</span>`}</span>`
+      + `<span class="o"><span>${c.age}세</span>, ${/^무직$|^$/.test(c.occ || '') ? '<span>동네 주민</span>' : `<span translate="no">${esc(T(c.occ))}</span>`}</span>`
       + `<span class="w"><span>${hh}</span> <span>${esc(AK[act === 'lunch_local' && h < 10 ? 'breakfast_local' : act === 'lunch_local' && h >= 16 ? 'dinner_local' : act] || '외출 중')}</span></span>`
-      + (c.hard ? `<span class="h">💭 <span>${esc(c.hard)}</span></span>` : `<span class="w" translate="no">${esc(c.gu)}</span>`)
+      + (c.hard ? `<span class="h">💭 <span>${esc(c.hard)}</span></span>` : `<span class="w" translate="no">${esc(PL(c.gu))}</span>`)
       + '</button>';
   };
+  // 영어 모드: 직업은 사전, 구와 이름은 로마자 (translate="no"라 화면 번역기가 손대지 않으니 여기서 바꾼다)
+  const T = x => globalThis.__i18n?.tr?.(x) ?? x, PL = x => globalThis.__i18n?.place?.(x) ?? x;
   const paint = () => {
     if (self) { cs.innerHTML = `<div class="wh-me"><b>✨ <span translate="no">${esc(S.n)}</span></b><span>${continuing ? '저장한 시민으로 이어합니다.' : '새 시민으로 시작합니다. 이 기기에만 저장됩니다.'}</span></div>`; return; }
     if (regional && api.bs.u === regional.uuid && !window.__spawnPick) {
       const n = regional;
-      cs.innerHTML = `<div class="wh-me" translate="no"><b>${esc(n.displayName)}, ${n.age}</b><span>${esc(n.region)}</span><span>${esc(n.occupation)}, ${esc(n.hobbies_and_interests)}</span></div>`;
+      cs.innerHTML = `<div class="wh-me" translate="no"><b>${esc(PL(n.displayName))}, ${n.age}</b><span>${esc(PL(n.region))}</span><span>${esc(T(n.occupation))}, ${esc(T(n.hobbies_and_interests))}</span></div>`;
     } else cs.innerHTML = shown.length ? shown.map(card).join('') : '<div class="wh-e">찾는 시민이 없습니다</div>';
     for (const b of el.querySelectorAll('.wh-t button')) b.classList.toggle('on', b.dataset.a === mode);
   };

@@ -145,7 +145,7 @@ export const roadDepth = { polygonOffset: true, polygonOffsetFactor: -2, polygon
 
 // Apply before prewarming so the first visible frame uses the right program.
 // GLBs can contain painted masonry and luminous signs alongside the glass.
-const facade = shader => softenHighlights(shader, 'wall');
+export const facade = shader => softenHighlights(shader, 'wall');
 export function prepareLandmarkMaterial(m, glass = /glass|glazing|curtainwall/i.test(m.name), time) {
   if (!m.isMeshStandardMaterial) return;
   if (m.userData?.roadSurface === true) Object.assign(m, roadDepth);

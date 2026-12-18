@@ -482,6 +482,7 @@ export function create(capBuf, o = {}) {
   function updateMeetings(all) {
     for (let i = meetings.length - 1; i >= 0; i--) {
       const m = meetings[i], { a, b, sa, sb } = m;
+      if (m.c && (m.c.st !== m.sc || interrupted(m.c) || !all.includes(m.c))) { if (m.c.st === m.sc) { m.c.st = 0; m.c.wt = 0; } m.c = null; }
       const present = a.st === sa && b.st === sb && a.npc === m.na && b.npc === m.nb &&
         !interrupted(a) && !interrupted(b) && all.includes(a) && all.includes(b);
       if (present && so.t < m.until) {
@@ -500,7 +501,8 @@ export function create(capBuf, o = {}) {
         }
       }
       m.closed = true;
-      for (const [p, seat] of [[a, sa], [b, sb]]) {
+      for (const [p, seat] of [[a, sa], [b, sb], [m.c, m.sc]]) {
+        if (!p) continue;
         if (p.st !== seat) continue;
         p.st = 0; p.wt = 0;
       }
@@ -562,6 +564,29 @@ export function create(capBuf, o = {}) {
       o.shareNews?.(a.npc,b.npc);
       const topic = h % Lk.c.length;
       so.say.push({ a, walkWith: b, s: Lk.c[topic].replace('{g}', a.npc.districtShort || '동네'), t0: so.t }, { a: b, walkWith: a, s: Lk.d[topic], t0: so.t + (J.gap || 1.9) });
+    }
+    // 셋이 되는 대화: 이야기 중인 두 사람 곁(6 m 안)을 지나던 아는 사람이 다가와 삼각형으로 선다 (F-formation, Kendon 1990).
+    // 두 사람도 셋의 가운데를 보도록 돌아선다. 끼어드는 확률은 관계별 만남 확률의 절반 (추정)
+    for (const m of meetings) {
+      if (!m.talking || m.c || m.joinT > so.t || so.t > m.until - 2.5) continue;
+      m.joinT = so.t + 2;
+      const { a, b } = m, mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2, d = Math.hypot(b.x - a.x, b.z - a.z) || 1, nx = -(b.z - a.z) / d, nz = (b.x - a.x) / d;
+      for (const c of L) {
+        if (c === a || c === b || !free(c, so.t) || (c.x - mx) ** 2 + (c.z - mz) ** 2 > 36) continue;
+        const k = tie(c.npc.sim, a.npc.sim) || tie(c.npc.sim, b.npc.sim);
+        if (!k || (mix(c.hs0 | 0, Math.floor(so.t / 2)) % 1000) / 1000 >= (J.p[k] ?? .5) * .5) continue;
+        const sd = (c.x - mx) * nx + (c.z - mz) * nz < 0 ? -1 : 1, r = Math.sqrt(Math.max(.5, 1.21 - d * d / 4));
+        const x = mx + nx * sd * r, z = mz + nz * sd * r;
+        if (o.ok && !o.ok(x, z) || !clearPath(c, { x, z, y: c.y }, Math.max(.4, Math.hypot(x - c.x, z - c.z)))) continue;
+        const cx = (a.x + b.x + x) / 3, cz = (a.z + b.z + z) / 3;
+        c.st = m.sc = { x, z, yaw: Math.atan2(cx - x, cz - z), s: 1, peer: a };
+        m.sa.yaw = Math.atan2(cx - a.x, cz - a.z); m.sb.yaw = Math.atan2(cx - b.x, cz - b.z);
+        m.until += 2.5; a.wt += 2.5; b.wt += 2.5; c.wt = m.until - so.t + .25; c._mt = so.t; m.c = c; so.n[k]++;
+        // 끼어든 사람도 한마디 거든다 (그 관계의 맞장구 대사 하나)
+        const Lk = J.lines[k], h = mix(c.hs0 | 0, Math.floor(so.t));
+        if (Lk?.d?.length) so.say.push({ a: c, s: Lk.d[h % Lk.d.length].replace('{n}', a.npc.displayName.slice(1)).replace('{g}', c.npc.districtShort || '동네'), t0: so.t + 1.4, meeting: m });
+        break;
+      }
     }
     so.live = meetings.length * 2;
     let room = (J.maxMeet || 4) - (so.live >> 1);

@@ -6,6 +6,74 @@
 
 The KP dataset has independent terrain, structures, roads and rail. Its geographic records never count towards the KR administrative, resident, population or economic tables. Footprint counts describe source coverage only. The dates, completeness and precision vary by source. Boundary masks approximate which dataset to render.
 
+## 게임에서 둘러보기 / Explore
+
+시작 지도에서 **북한**을 누른 뒤 도시를 고른다. 평양은 중앙광장, 개성은 남대문, 신의주는 철교, 원산은 해상산책로에서 시작한다. 게임 안의 장소 검색에는 28개 도시와 개별 명소가 있다. 평양에서 대동강, 평양역, 미래과학자거리, 려명거리를 찾아볼 수 있다. 북한의 보행자는 장면용 더미다. 실제 주민이나 인구 분포를 나타내지 않는다.
+
+Choose **North Korea** on the start map, then a city. The approaches in Pyongyang, Kaesong, Sinuiju and Wonsan face the central square, south gate, railway bridge and sea walk. In-game search covers 28 cities plus individual sights. Try Taedong River, Pyongyang Station, Mirae Scientists Street and Ryomyong Street. Pedestrians provide ambient movement and carry no resident records or demographic weights.
+
+장소 검색(`/`)에서 입력란을 비우고 북한의 **명소 더보기**를 누르면 현재 위치에서 가까운 순서대로 볼 수 있다. 주제를 눌러 목록을 좁힌 뒤 장소를 고른다. 개성 바로가기는 남대문, 백두산 바로가기는 장군봉 천지 전망길로 이어진다. 목록은 지도에 쓰는 지명 자료를 공유하며 남쪽에서 북쪽으로 이동하기 전에 확인을 받는다.
+
+Open search (`/`) with an empty field and choose **More sights** in the North Korea row. Results start with the nearest locations. Select a topic and then a site. The Kaesong shortcut goes to the south gate and the Paektu shortcut to the lake outlook on Changgun Peak. Browsing uses the map's directory of names. Travel from the south still requires confirmation.
+
+평양, 원산, 청진의 전차는 OpenStreetMap에 등록된 10개 운행 방향의 선로와 정류장을 따른다. 외관, 배차 간격, 속도, 정차 시간은 장면용 추정이다. 실제 시간표나 운행 여부를 나타내지 않는다.
+
+Trams in Pyongyang, Wonsan and Chongjin use track geometry and stops from ten directional OpenStreetMap route relations. Car bodies, frequency, speed and dwell time are visual estimates. Service availability and schedules are unverified.
+
+OpenStreetMap에서 지붕이 표시된 승강장 319곳 중 보도와 지형을 확인할 수 있는 207곳에 차양을 세웠다. 무궤도전차 표시는 119곳, 버스 표시는 88곳이며 의자가 기록된 다섯 곳에는 긴 의자도 놓았다. [평양 정면 사진](https://commons.wikimedia.org/?curid=31721003), [모퉁이 사진](https://commons.wikimedia.org/?curid=179205627)과 [거리의 두 칸 차양](https://www.tongilnews.com/news/articleView.html?idxno=124787)을 바탕으로 외형을 추정했다. 풍경화는 직접 그렸다. 정류소와 가까워지면 그림과 모형을 불러온다.
+
+Of 319 explicitly roofed platforms on OpenStreetMap, 207 had room for shelters on the sampled ground. Of these, 119 carry a trolleybus tag and 88 a bus tag. Five have a mapped bench. The linked images inform the two frame styles. The paintings are original. The layout and materials are estimates and give no indication of current service. Geometry and artwork load only near relevant cells.
+
+장소 검색에서 **곽산역**, **고읍역**을 고르면 승강장 쪽에서 역사를 바라본다. 곽산의 본관과 신호 건물은 OSM 외곽선을 따른다. 고읍은 선로 위의 역 지점만 있어서 2025년 6월과 9월, 2026년 5월 Sentinel-2 51SXD 영상의 밝은 띠와 선로 방향으로 본관의 중심과 길이를 추정했다. 지도에 `footprintEstimated`를 기록한다.
+
+Search for **Kwaksan Station** or **Koup Station** for a platform view. The two buildings at Kwaksan follow mapped outlines. At Koup, only the track node is mapped. The position and extent of the hall are estimated from the alignment of the tracks and a light strip in Sentinel-2 tile 51SXD in June and September 2025 and May 2026. The atlas marks this with `footprintEstimated`.
+
+쌍초상은 [평양역](https://commons.wikimedia.org/?curid=99548530), [곽산역](https://commons.wikimedia.org/?curid=131802587), [고읍역](https://commons.wikimedia.org/?curid=131802588), [신의주청년역](https://commons.wikimedia.org/wiki/File:Sinuiju_Station.jpg), [정주청년역](https://commons.wikimedia.org/?curid=99548303), [운전역](https://commons.wikimedia.org/?curid=115322769), [평양체육관](https://commons.wikimedia.org/?curid=62499418), [금수산태양궁전](https://commons.wikimedia.org/?curid=47776890) 정면에 사용한다. 신의주에서는 선로 쪽 벽에 둔다. 사진의 배치를 참고해 새로 만든 고정 삽화다. 평양역과 개선역, 청진청년역의 시계는 게임 시각을 가리킨다. 중앙광장 강 쪽 두 박물관의 열주와 옥상 장식은 2014년, 두 청사와 낮은 관람석은 2018년과 2019년 사진을 참고했다. 시기에 따라 바뀌는 문구와 장식은 사진에서 확인되는 일부만 표현했다.
+
+The paired panels are original, static illustrations at the six stations, the Indoor Stadium and Kumsusan Palace of the Sun linked above. In Sinuiju they face the platforms. The clocks at Pyongyang, Kaeson and Chongjin stations follow game time. Views from 2014 inform the colonnades and rooftop panels of the two river galleries. The two opposing office buildings and low stands use references from 2018 and 2019. Some signs and ornaments changed over time. Only selected legible inscriptions are represented.
+
+대동강 선착장과 유람선은 중앙광장 남쪽의 강변과 승선 계단으로 이어진다. 선체의 위치와 방향은 [작은 배](https://www.openstreetmap.org/way/304526013)와 [큰 배](https://www.openstreetmap.org/way/979388166)의 지도 윤곽을 따랐다. [2012년 대동강의 다른 선박 사진](https://commons.wikimedia.org/?curid=26360134)은 흰 난간과 접안 방식의 참고 자료다. 선실 외관, 계단과 부잔교는 추정했다. 두 배는 정박해 있다.
+
+Three boarding stairs connect the riverbank south of the square to the two moored vessels. Mapped outlines give their positions and bearings. The linked 2012 photograph of a different vessel on the Taedong informs the white rails and boarding arrangement. Cabins, stair geometry and the pontoon are estimates.
+
+지도에서 업종과 건물이 한 곳으로 좁혀지고 길을 향한 면이 있는 191곳에 진열창과 입체 간판을 달았다. [평양 외국문책방](https://www.youngpioneertours.com/pyongyang-foreign-language-bookstore/)은 사진에 있는 다섯 글자와 자주색 바탕, 금빛 글자를 그렸다. 나머지 190곳은 [잡화상점](https://commons.wikimedia.org/?curid=31720979), [리발관](https://commons.wikimedia.org/?curid=31720996), [진열창](https://commons.wikimedia.org/?curid=47776733), [약국](https://www.spnews.co.kr/news/articleView.html?idxno=86732) 등의 사진을 참고해 업종별로 표현했다. 출입구 위치와 색상은 추정이다. 실제 영업 여부는 알 수 없다.
+
+Street signs and display windows appear on 191 buildings where a mapped use could be matched to a single footprint with an open frontage. The five golden characters on a dark red sign at the Foreign Languages Bookshop follow the linked photograph. The other 190 locations use generic signs drawn from examples by trade. Door positions and colours are estimates. Business status is unknown. Only nearby buildings load the extra geometry. The facades have no shopping or economic simulation.
+
+[거리 사진 자료 / Street references](NORTH_PHOTOS.md)
+
+### 유적과 문화 경관 / Historic sites and cultural landscapes
+
+[지역별 명소와 자료](NORTH_HERITAGE.md)에서 검색 이름과 현장 사진 출처를 볼 수 있다. 만수대대기념비의 계단, 개성민속려관의 개울 양쪽 골목, 강서삼묘 입구와 묘향산 보현사 마당은 걸어서 둘러볼 수 있다. 지역에 다가갈 때만 그곳의 세부 모형을 읽는다. 멀어지면 장면과 충돌 영역, 보행면을 함께 해제한다.
+
+The [site guide](NORTH_HERITAGE.md) lists search names and photographic references. Walk the steps on Mansu Hill, the lanes on both sides of the stream at the Kaesong Folk Hotel, the approach to the Kangso tombs or the court of Pohyon Temple. Site packs load on approach. Moving away releases the geometry, collision shapes and walking surfaces together.
+
+[전체 자료 목록](NORTH_REFERENCES.csv)에서 명소별 지도, 현장 사진과 실측 자료를 찾을 수 있다. 외관을 중심으로 만들었으며 사진이 없는 면과 세부는 추정했다. 정전협정조인장은 탁자 뒤까지, 경성읍성 남문과 정방루는 아래 통로와 위층 마루를 걸을 수 있다.
+
+The [reference list](NORTH_REFERENCES.csv) groups maps, photographs and survey records by site. The models focus on exteriors. Unseen elevations and details are estimates. Walk behind the signing tables at the Armistice Museum or cross the upper galleries and lower passages at Kyongsong and Jongbang.
+
+박연폭포, 구룡폭포, 옥류동, 룡연폭포, 울림폭포, 수양산폭포와 리명수폭포는 가까이 다가가면 물줄기가 움직인다. 사진에서 보이는 바위와 물길을 따라 그렸고 물이 떨어지는 속도와 수량은 추정했다. 기기에서 동작 줄이기를 켜면 같은 물줄기를 정지 상태로 볼 수 있다.
+
+The streams at Pakyon Falls, Kuryong Falls, Okryu Valley, Ryongyon Falls, Ullim Falls, Suyang Falls and Rimyongsu Falls move at close range. Photographs guide the shape of the rocks and channels. Flow speed and volume are estimates. Enabling reduced motion on the device keeps the water still.
+
+## 휴전선과 메모리 / Crossing and memory
+
+남한에서 시작할 때 북쪽 지형, 시설, 교통 자료를 받지 않는다. 전국 지도와 지명 검색에는 외곽선과 이름을 담은 작은 목록을 쓴다. 경계에 접근하면 250 m 간격의 분류표로 이동할 지역을 판단한다. 게임 경계는 행정구역 자료를 바탕으로 그린 근삿값이다. 실제 휴전선이나 통행 가능 구간을 안내하지 않는다.
+
+남한에서 경계를 넘을 때 한 번 확인하고 동의해야 북한 자료를 받는다. 거절하면 이동 전 위치를 유지한다. 북한에서 바로 시작할 때나 북한 안에서 이동할 때에는 묻지 않는다. 남한으로 바로 이동하면 북한 지형, 특별 건물, 전차와 해당 충돌 영역을 해제한다. 연속 이동 중에는 경계에서 750 m 정도 여유를 두어 양쪽 지도가 반복해서 바뀌는 현상을 줄였다. 브라우저가 받은 파일의 캐시는 브라우저에서 관리한다.
+
+Starting in KR skips the KP terrain, structures and transit. The country map and text search use a small directory of names and an outline. A 250 m cell table checks destinations near the frontier. These approximate administrative cells are for gameplay only. They cannot locate the real armistice line or identify legal crossings.
+
+Travelling from KR to KP asks for confirmation before starting the world download. Cancel keeps the previous position. Direct starts in KP and trips within KP skip the prompt. Jumping back to KR releases the additional terrain, landmark meshes, trams and colliders. Continuous travel allows about 750 m of overlap to reduce repeated loads along the edge. The browser manages its own HTTP cache.
+
+북한 안에서도 멀리 있는 명소는 먼저 윤곽과 충돌 경계, 보행면을 불러온다. 가까이 가면 처마, 조각과 외벽의 세부 형태를 불러온다. 발판은 그대로 유지한다. 진행 방향을 바꾸면 멀어진 건물의 세부 파일 요청을 취소하고, 남한에 돌아가면 남은 요청과 모델도 정리한다.
+
+In KP the game first loads silhouettes, collision boundaries and walking surfaces for distant sites. It fetches the detailed eaves, sculpture and facades on approach. The walking surfaces stay in place. Leaving a site cancels pending detail requests once it is out of range. Returning to KR clears the remaining requests and models.
+
+북한의 행인은 이름, 가구나 인구 통계 없이 주변 보도와 광장을 걷는 배경 인물이다. 광장의 동선은 건물과 계단의 배치를 따라 추정했다. 차도 가장자리와 보행로 중심선 사이에 1.1m 이상을 두고, 보행 폭 안에서 단차와 충돌을 검사한다. 두만강역 앞 93호선은 폭 표기가 없어 사진의 계단과 도로 배치를 기준으로 왕복 6m로 추정했다. 보행자 수는 시간대와 화면 성능에 따라 달라지며 실제 유동 인구를 나타내지 않는다. 남한 주민에게 적용하는 생활 계획과 집계에는 포함하지 않는다.
+
+Anonymous walkers in KP follow sidewalks and estimated paths through plazas. Checks allow at least 1.1 m between the plaza paths' centre lines and the edges of driving lanes. They also sample steps and obstacles across the walking strip. The unmarked stretch of Route 93 at Tumangang station has an estimated width of 6 m based on the entrance apron and steps. The number of walkers varies with the time of day and the performance setting. They represent no census count. They have no name or household and stay outside KR residents' schedules and statistics.
+
 ## 자료와 이용 조건 / Sources and permissions
 
 원본 URL과 SHA-256은 [자료 목록](../scripts/north/sources.json)에 고정했다. 원자료, 웹 사진, 위성 사진은 재배포하지 않는다. 아래 자료에서 형상, 분류와 추정값을 만들었다.
@@ -19,6 +87,7 @@ The KP dataset has independent terrain, structures, roads and rail. Its geograph
 | [Copernicus DEM GLO-30](https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM) | 지표면 높이의 재투영, 평활화 / reprojected and filtered surface elevations | Copernicus DEM licence, see below |
 | [ESA WorldCover 2021 v200](https://doi.org/10.5281/zenodo.7254221) | 토지 피복 재분류 / reclassified land cover | © ESA WorldCover project 2021, CC BY 4.0. Contains modified Copernicus Sentinel data (2021) |
 | [Sentinel-2 L2A](https://registry.opendata.aws/sentinel-2-l2a-cogs/) | 평양 51SYD, 수목과 지붕 색 및 그림자 추정 / vegetation, roof colour and shadow evidence in Pyongyang | Contains modified Copernicus Sentinel data (2025, 2026). 2025-09-21 S2C and 2026-05-14 S2B |
+| [Sentinel-2 L2A](https://registry.opendata.aws/sentinel-2-l2a-cogs/) | 지붕색 보조 분류 / Regional roof samples | Contains modified Copernicus Sentinel data (2025, 2026). 23 scenes at 51SXC, 51SXD, 51SYB, 51SYC, 51SYD, 51TXE, 51TYE, 52SBH, 52SBJ, 52SCH, 52SCJ, 52TBL, 52TCK, 52TCL, 52TDK, 52TDL, 52TDM, 52TEL, 52TEM, 52TEN, 52TFM. [촬영일과 원본 / Dates and sources](../scripts/north/sources.json) |
 | [Building height of Asia in 3D-GloBFP](https://doi.org/10.5281/zenodo.12674244) | 건물 높이 추정치 / building height estimates | Yangzi Che et al. (2024), CC BY 4.0 |
 
 > produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA&#59; all rights reserved.
@@ -27,7 +96,29 @@ OSM과 Overture를 결합한 파생 벡터 데이터베이스는 ODbL 1.0을 따
 
 The combined OSM and Overture derived vector database is available under ODbL 1.0. Elevation and land-cover layers retain their separate terms above.
 
-## 자료 인덱스 생성 / Building the source index
+## 표현 범위와 오차 / Evidence and limits
+
+건물 외곽선에서 만든 입체 1,252,451개에는 한 건물의 여러 부분도 포함된다. 지붕색은 지도에 기록된 값을 우선한다. 평양 주변의 계절별 분광 자료로 82,521개를, Sentinel-2 영상 23장의 원래 10 m 격자로 504,644개를 분류했다. 두 번째 방식은 구름, 그림자, 물, 눈 등을 거르고 65 m² 이상인 건물에서 화소 중심이 원래 외곽선과 잘라낸 부분 안에 함께 들어가야 한다. 10 m 화소 안에 지붕 두 개나 마당이 섞일 수 있다. 개성 구시가지 일부는 사진에 맞춰 회색 계열을 짙은 기와색으로 보정했다.
+
+The 1,252,451 volumes include separate parts of larger buildings. Tagged roof colours take precedence. Seasonal spectral data around Pyongyang supplied 82,521 classifications. Native 10 m pixels from 23 Sentinel-2 scenes supplied 504,644 more. The second method masks clouds, shadow, water and snow and requires at least 65 m² of roof with the pixel centre inside both the source outline and the clipped part. A pixel can still include two roofs or a yard. Some grey roofs in old Kaesong receive a darker tile colour based on street photographs.
+
+지붕 형태 태그가 있는 입체는 7,739개다. 나머지는 건물 용도와 높이, 면적, 지붕색, 주변 약 200 m의 농지와 시가지 비율로 추정했다. 북한 건물 레코드의 13번과 14번 비트는 평지붕 및 기타, 맞배, 우진각, 둥근 지붕을 구분하고 15번 비트는 추정을 표시한다. 12번 비트는 높이 추정 여부다. 주택의 회벽, 문 색과 방향, 굴뚝, 공동주택 발코니, 전통 지붕의 세부는 외관 추정이다.
+
+A roof shape is tagged for 7,739 volumes. Other profiles use building type, height, area, colour and the share of cropland and built land in a roughly 200 m neighbourhood. In KP building records bits 13 and 14 distinguish flat or other, gable, hip and barrel. Bit 15 marks inferred shapes. Bit 12 records estimated height separately. Plaster, door colour and orientation, flues, balconies and tile details are estimates.
+
+[개성 골목](https://commons.wikimedia.org/?curid=39855393)에서 보이는 처마선과 목재를 참고해 기와로 추정한 지붕 중 네모난 집의 추녀 끝을 살짝 올렸다. [청산리](https://commons.wikimedia.org/?curid=31722924)와 [천삼리](https://commons.wikimedia.org/?curid=47775676)의 문틀과 문턱, [개성](https://commons.wikimedia.org/?curid=24690272)과 [원산](https://commons.wikimedia.org/?curid=31724825) 공동주택의 짧은 난간과 긴 회랑을 참고했다. 집마다 창과 계단실을 배치한 방식은 추정이다. 기와집 충돌면에서는 추녀의 작은 굴곡을 생략했다.
+
+The lifted corners on some rectangular hipped roofs and the timber below them follow [a lane in Kaesong](https://commons.wikimedia.org/?curid=39855393). Door frames and thresholds draw on [Chongsan-ri](https://commons.wikimedia.org/?curid=31722924) and [Chonsam-ri](https://commons.wikimedia.org/?curid=47775676). Short balconies and long galleries reflect apartment blocks in [Kaesong](https://commons.wikimedia.org/?curid=24690272) and [Wonsan](https://commons.wikimedia.org/?curid=31724825). Individual windows and stairwells are estimates. Roof collision follows the primary slopes and omits the slight curl of the eaves.
+
+북한 건물을 그리는 모듈은 해당 구역의 건물을 처음 그릴 때 불러온다. 한 지붕의 용마루와 처마 높이는 근경과 중경에서 같다. 마당이 파인 집은 실제 외곽선을 따라 지붕을 나눈다. 경사진 지붕은 충돌면도 경사를 적용한다. 지표 고도는 기본 40 m 격자에 맞췄고 주요 지역에는 더 조밀한 격자를 쓴다. 난간, 처마, 돌계단, 교량 부재와 야간 조명은 추정이다.
+
+The building module loads with the first KP building job. Ridge and eave heights match across near and middle distance. Roof planes follow re-entrant corners around courtyards. The collision surface follows the roof slope. Elevation uses a 40 m base grid and a finer grid in selected areas. Railings, eaves, stone steps, bridge members and lighting are estimates.
+
+평양 높이 추정기는 인접한 1.5 km 구역을 함께 제외하는 5분할 검증을 한다. OSM 높이 또는 층수에 3.1 m를 곱한 대용값과 비교한 절대 오차 중앙값은 9,173개에서 3.55 m다. 기존 높이 추정값이 있던 4,488개에서는 8.65 m에서 3.41 m로 줄었다. 60 m 이상 556개에서는 23.93 m로 오차가 크다.
+
+Five-fold validation holds out 1.5 km blocks of Pyongyang together. The reference is a tagged OSM height or a floor count times 3.1 m. Median absolute error is 3.55 m across 9,173 examples. For the 4,488 matches to a height prior, the median drops from 8.65 m to 3.41 m. The 556 examples at least 60 m tall have a median error of 23.93 m. Individual towers need separate evidence.
+
+## 게임 파일 만들기 / Build the game files
 
 Python 3.11 이상과 시스템 libarchive가 필요하다. 저장소 밖에 전용 작업 폴더를 만든다. 첫 실행은 수 GB를 내려받고 검증한다. 같은 위치에서 다시 실행하면 원본을 재검증하고 north.sqlite의 features 표를 다시 만든다. 보관 기한이 지난 배포본은 동일한 해시의 캐시를 사용한다.
 
@@ -44,7 +135,27 @@ export OPENBLAS_NUM_THREADS=1
 python "$tools/sources.py"
 python "$tools/heights.py"
 python "$tools/streets.py"
+python "$tools/terrain.py" --jobs 2
+python "$tools/regional_roofs.py"
+python "$tools/calibrate.py"
+python "$tools/buildings.py" --jobs 2
+python "$tools/fronts.py"
+python "$tools/atlas.py"
+python "$tools/shelters.py"
+node "$tools/models.mjs"
+python "$tools/transit.py"
+node "$tools/transit-models.mjs"
+node "$tools/navigation.mjs"
+node "$tools/verify.mjs"
 ```
+
+`atlas.py`와 `models.mjs`는 게임이 직접 읽는 `public/north/`에 결과를 넣는다. 원본과 중간 산출물은 작업 폴더에 남긴다. `coverage.json`은 재생성할 때 수량과 오차를 확인하는 파일이다. 배포에는 지도 목록, 목록에 연결된 타일, 지형, 외곽선, 스카이라인과 모델, 전차 노선과 차량 묶음이 함께 필요하다. `--central`은 기존 캐시 일부를 갱신할 때만 쓴다.
+
+`atlas.py` and `models.mjs` write the runtime assets to `public/north/`. Source and working files remain in the cache. Check counts and errors in `coverage.json` after each rebuild. Ship the atlas, every referenced page, surface grid, outline, skyline and the scenery, route and tram packs together. Only use `--central` to refresh a populated cache.
+
+모델이나 지도가 바뀌면 `models.mjs` 다음에 `navigation.mjs`를 실행한다. `public/north/detail/`에 있는 근거리 파일의 해시를 `atlas.bin`에 넣고 `public/data/frontier.bin`과 `public/data/peninsula.json`을 다시 만든다. 세부 모델과 목록을 함께 배포한다.
+
+After any model or map change, run `navigation.mjs` after `models.mjs`. It indexes the hashes of the near models in `public/north/detail/` in `atlas.bin` and rebuilds `public/data/frontier.bin` and `public/data/peninsula.json`. Ship the detail files with the index.
 
 도로 폭은 태그와 차로 수를 우선하고 값이 빠진 곳에만 유형별 너비를 쓴다. 지하 철도는 외관에서 제외한다. 건물 높이의 기초값은 중심점과 외접 사각형의 크기가 일치하는 3D-GloBFP 후보에서 얻는다.
 

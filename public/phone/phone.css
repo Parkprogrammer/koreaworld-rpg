@@ -1,6 +1,6 @@
 /* 인게임 스마트폰 (I 키), 왼쪽에서 밀려 나오는 폰과 도시 앱 */
-#ph { position: fixed; left: 18px; top: calc(50% + 34px); width: 300px; height: min(620px, calc(100vh - 120px)); z-index: 40; transform: translate(-360px, -46%) rotate(-4deg); opacity: 0; transition: transform .34s cubic-bezier(.2, .9, .25, 1.15), opacity .2s; pointer-events: none; font-family: Pretendard Variable, system-ui, sans-serif; user-select: none; }
-#ph.on { transform: translate(0, -50%) rotate(0); opacity: 1; pointer-events: auto; }
+#ph { position: fixed; left: 18px; top: calc(50% + 34px); width: 300px; height: min(620px, calc(100vh - 120px)); z-index: 40; translate: 0 -50%; transform: translateX(-360px) rotate(-4deg); opacity: 0; transition: transform .34s cubic-bezier(.2, .9, .25, 1.15), opacity .2s; pointer-events: none; font-family: Pretendard Variable, system-ui, sans-serif; user-select: none; }
+#ph.on { transform: translateX(0) rotate(0); opacity: 1; pointer-events: auto; }
 #ph:not(.on) { transition: none; } /* 닫을 때는 바로 사라진다 (밑의 HUD가 다시 보일 때 반쯤 남은 폰과 겹치지 않게) */
 #ph .ph-b { position: absolute; inset: 0; border-radius: 42px; padding: 10px; background: linear-gradient(145deg, #3a3f4a, #14161b 40%, #2a2e36); box-shadow: 0 0 0 1.5px #555b66, 0 24px 60px rgba(0, 0, 0, .6), inset 0 0 2px rgba(255, 255, 255, .4); }
 #ph .ph-s { position: relative; height: 100%; border-radius: 33px; overflow: hidden; color: #f8fafc; display: flex; flex-direction: column; background: radial-gradient(90% 55% at 85% 100%, rgba(236, 72, 153, .45), transparent 70%), radial-gradient(120% 80% at 15% 0%, #2563eb 0%, #1e1b4b 48%, #0b1020 100%); }
@@ -144,7 +144,7 @@ body.mb-port #ph-nav {
 #ph .cq { margin: 26px 0 10px; font-size: 15px; line-height: 1.5; font-weight: 600; }
 #ph .call .btn { width: 100%; }
 #ph.ring.on { animation: phRing .5s infinite; }
-@keyframes phRing { 0%, 100% { transform: translate(0, -50%) rotate(0); } 25% { transform: translate(0, -50%) rotate(-1.2deg); } 75% { transform: translate(0, -50%) rotate(1.2deg); } }
+@keyframes phRing { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-1.2deg); } 75% { transform: rotate(1.2deg); } }
 #ph .bar { height: 5px; border-radius: 3px; background: rgba(255, 255, 255, .1); overflow: hidden; margin-top: 5px; } #ph .bar i { display: block; height: 100%; background: #facc15; }
 #ph .ach { display: flex; align-items: center; gap: 10px; padding: 8px 4px; border-bottom: 1px solid rgba(255, 255, 255, .06); font-size: 12.5px; opacity: .75; }
 #ph .ach.ok { opacity: 1; } #ph .ach > i { font-style: normal; font-size: 22px; width: 30px; text-align: center; } #ph .ach span { flex: 1; min-width: 0; }
@@ -447,6 +447,55 @@ body.mb-touch #ph .ph-hb::before { top: -20px; bottom: -20px; }
   }
 }
 
+/* One scrolling launcher between the agenda and the fixed dock. */
+#ph .ph-v:has(.ph-launch) { overflow: hidden; }
+#ph .ph-v > .ph-g.ph-launch { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 6px; padding: 14px 12px; flex: 1; }
+#ph .ph-launch .ph-folder, #ph .ph-back, #ph .ph-agenda { all: unset; box-sizing: border-box; cursor: pointer; font-size: 13px; font-weight: 700; }
+#ph .ph-launch .ph-folder { grid-column: span 2; display: flex; align-items: center; min-height: 52px; padding: 8px 10px; gap: 7px; background: #10182daa; border: 1px solid #ffffff30; border-radius: 15px; }
+#ph .ph-folder small { margin-left: auto; color: #ccdae8; font-size: 11px; }
+#ph .ph-folder span { overflow-wrap: anywhere; }
+@media (pointer: coarse) and (orientation: portrait) {
+  #ph .ph-launch .ph-folder { padding-inline: 6px; gap: 4px; font-size: 12px; }
+  #ph .ph-launch .ph-folder svg { width: 16px; }
+}
+@media (pointer: coarse) and (orientation: portrait) and (max-width: 359px) {
+  #ph .ph-launch .ph-folder svg { display: none; }
+  #ph .ph-v .ph-dk .ph-a i, #ph .ph-v .ph-launch .ph-a i { width: 34px; height: 34px; }
+  #ph .ph-v .ph-dk .ph-a { font-size: 9px; }
+}
+#ph .ph-folder svg { color: #9fddff; width: 21px; flex-shrink: 0; }
+#ph .ph-folder:nth-of-type(2) svg { color: #92f5c6; }
+#ph .ph-folder:nth-of-type(3) svg { color: #e2bfff; }
+#ph .ph-folder:nth-of-type(4) svg { color: #ffda9d; }
+#ph .ph-label, #ph .ph-back { grid-column: 1/-1; color: #eef4ff; font-size: 12px; }
+#ph .ph-label { padding: 4px 2px 0; }
+#ph .ph-back { background: #ffffff1c; border-radius: 12px; padding: 0 12px; min-height: 40px; }
+#ph .ph-v .ph-w { margin: 10px 12px 0; padding: 12px 14px; border-radius: 17px; background: #0a172c90; border: 1px solid #ffffff29; }
+#ph .ph-local { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px; font-size: 11px; color: #eef4ff; }
+#ph .ph-local > span { overflow-wrap: anywhere; }
+#ph .ph-agenda { display: grid; width: 100%; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 8px; padding: 6px 0; margin-top: 6px; border-top: 1px solid #ffffff26; min-height: 48px; }
+#ph .ph-agenda small { grid-column: 1/-1; color: #a7dcfe; }
+#ph .ph-agenda strong, #ph .ph-agenda span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#ph .ph-agenda span { font-size: 12px; font-weight: 600; max-width: 90px; }
+#ph .ph-a svg { width: 55%; height: 55%; color: white; }
+#ph .ph-v .ph-dk { padding: 8px 4px; border-radius: 21px; background: #09162a90; border: 1px solid #ffffff29; }
+#ph .ph-dk .ph-a { gap: 4px; font-size: 10.5px; color: #fff; }
+#ph .ph-dk .ph-a i, #ph .ph-launch .ph-a i { width: 42px; height: 42px; border-radius: 14px; background: linear-gradient(155deg, #ffffff35, #03102636), color-mix(in srgb, var(--c) 77%, #122342); }
+#ph .ph-v :is(.ph-back,.ph-folder,.ph-a,.ph-agenda):hover { background-color: #ffffff26; border-radius: 12px; }
+#ph .ph-v button:focus-visible, #ph .ph-hb:focus-visible { outline: 2px solid #a5edff; outline-offset: -2px; }
+#ph .ph-v :is(.ph-back,.ph-folder,.ph-a,.ph-agenda):active { transform: scale(.96); }
+@media (min-height: 775px) and (pointer: coarse) {
+  #ph .ph-v > .ph-launch { padding-top: 22px; row-gap: 16px; }
+  #ph .ph-launch .ph-folder { min-height: 66px; }
+  #ph .ph-dk .ph-a i, #ph .ph-launch .ph-a i { width: 46px; height: 46px; }
+}
+@media (max-height: 560px) {
+  #ph .ph-v > .ph-launch { padding: 7px 10px; gap: 6px; }
+  #ph .ph-launch .ph-folder { min-height: 42px; }
+  #ph .ph-dk .ph-a i, #ph .ph-launch .ph-a i { width: 32px; height: 32px; border-radius: 10px; }
+  #ph .ph-v .ph-dk { padding: 5px 4px; }
+  #ph .ph-v .ph-w { display: none; }
+}
 body:not(.mb-touch) #ph-nav { left: auto; top: auto; right: 12px; bottom: 272px; transform: none; max-width: min(408px, 45vw); }
 @media (max-width: 1120px), (max-height: 600px) {
   body:not(.mb-touch) #ph-nav { bottom: 210px; }

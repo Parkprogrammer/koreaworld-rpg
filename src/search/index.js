@@ -37,6 +37,9 @@ export const rankSearchMatch = (item, q, distKm = 0, enText = '') => {
   const n0 = (item[0] || '').toLowerCase().replace(/\s+/g, ''), st = item[2] === 's';
   const rn = item.rm ?? (item.rm = ltn(romanizeKo(item[0] || '')) || ''), et = enText ? ltn(enText) || '' : '';
   if (n0 === qn || item[2] === 'a' && n0 === qn + '시' || (ql && (rn === ql || et === ql))) return distKm;
+  // '광화문, 경복궁'처럼 묶인 명소도 각 이름이 일치하면 건물의 접두사보다 앞에 둔다.
+  if (qn && n0.includes(',') && n0.split(',').includes(qn))
+    return 5e5 + (item[1] ? 0 : 1e5) + Math.min(100, n0.length) * 1000 + distKm;
   if (n0.startsWith(qn) || (qn && toChoseong(n0).startsWith(qn)) || (ql && (rn.startsWith(ql) || et.startsWith(ql)))) return 1e6 + (st ? 5e5 : 0) + distKm;
   if (matchKorean(item[0], q) || (ql && (rn.includes(ql) || et.includes(ql)))) return 2e6 + (st ? 2e5 : 0) + distKm;
   return 3e6 + distKm;
@@ -67,7 +70,8 @@ export const formatShareLocation = (n, a, o) => `${n || 'SeoulWorld'} (${a.toFix
 
 // 검색 창 본체는 번들 밖 public/app-ext/search.js (번들 줄이기 2026-12-18). 게임은 loadSearchBody() 를 기다린 뒤 만들고, node 테스트는 여기서 미리 받는다
 const appExtUrl = n => (globalThis.process?.versions?.node ? import.meta.url.replace(/\/src\/.*$/, '/public/app-ext/') + n : new URL('app-ext/' + n, document.baseURI).href);
+const loadGuide = () => import(/* @vite-ignore */ appExtUrl('north-guide.js'));
 let B, bP;
-export const loadSearchBody = () => (bP ||= import(/* @vite-ignore */ appExtUrl('search.js')).then(m => (B = m.default({ getSh, fmt, ldJ, svJ, romanizeKo, parseExternalMapInput, rankSearchMatch, inKorea, QUICK_JUMPS, KOREA_QUICK_JUMPS, NORTH_JUMPS }))));
+export const loadSearchBody = () => (bP ||= import(/* @vite-ignore */ appExtUrl('search.js')).then(m => (B = m.default({ getSh, fmt, ldJ, svJ, romanizeKo, parseExternalMapInput, rankSearchMatch, inKorea, QUICK_JUMPS, KOREA_QUICK_JUMPS, NORTH_JUMPS, loadGuide }))));
 if (!import.meta.env?.PROD) await loadSearchBody();
 export function createSearchManager(o) { return B.createSearchManager(o); }
