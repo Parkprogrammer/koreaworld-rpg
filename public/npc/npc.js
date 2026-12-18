@@ -2286,7 +2286,7 @@ export function createNpcManager(
       // 아이는 보호자 곁에 그대로 둔다. 건널목 대기 줄에서는 나란히 선다
       const grp = g && !g.ab && a.cmp && g.wt > 1 && g.wt < 99 && !g.sit && !g.xg && !g._crossWalk && !a.sit;
       if (rw) {} else if (grp) [tx, tz] = chatXY(g, a);
-      else if (g && !g.ab) [tx, tz] = kidXY(g, a.ks);
+      else if (g && !g.ab) [tx, tz] = kidXY(g, a.soloCanopy && g.soloCanopy ? a.ks * 1.8 : a.ks); // 둘 다 우산을 쓰면 우산이 겹치지 않게 옆으로 더 벌어져 걷는다
       else { cacheWayTarget(a, stillPlayer); tx = a._tx; tz = a._tz; }
       const rem = d2(tx, tz, a.x, a.z);
       // [BLDG-B] crowd citizens are made without wt (mkA, isCrowd): `undefined < .05` is false, so they crossed without looking at the
