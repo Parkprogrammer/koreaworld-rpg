@@ -212,7 +212,7 @@ export function drawMap(bg, X, Z) {
   const Ls = lights(); if (!Ls.big.length && !Ls.small.length) return;
   const P = (lat, lon) => { const q = xz(lat, lon); return q && [X(q[0]), Z(q[1])]; };
   // 지도의 장소 점(주황)과 섞이지 않게: 넓은 금빛 번짐 위에 흰 테두리 별점, 선은 굵고 밝게
-  const k = Math.max(1, bg.canvas.width / 700); // 큰 지도 캔버스는 화면보다 커서 줄여 보인다: 그만큼 키운다
+  const cw = bg.canvas.getBoundingClientRect?.().width || 700, k = Math.max(1, bg.canvas.width / cw); // 큰 지도 캔버스는 화면에 줄여 보인다: 보이는 크기 기준으로 키운다
   bg.save(); bg.lineCap = 'round';
   for (const [w, col] of [[5, '#00000055'], [2.5, '#fde047dd']]) { bg.lineWidth = w * k; bg.strokeStyle = col; for (const [a, b, c, d] of Ls.links) { const p = P(a, b), q = P(c, d); if (!p || !q) continue; bg.beginPath(); bg.moveTo(p[0], p[1]); bg.lineTo(q[0], q[1]); bg.stroke(); } }
   for (let [L, r0, core, ring] of [[Ls.small, 4.5, '#fbbf24', '#fff'], [Ls.big, 7.5, '#fff7cc', '#f59e0b']]) for (const p of L) {
