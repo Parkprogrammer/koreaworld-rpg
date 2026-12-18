@@ -45,7 +45,8 @@ const coll = { hasRoad: () => false, roadAt: () => 0, sidewalkAt: () => -Infinit
 
 setTrafficMeta(trafficMeta);
 await loadTrafficPack('models/traffic-pack.fmb');
-globalThis.__game = { env: { tod: 'noon' } };
+// a fixed weekday: at weekend density no car was left on a stale edge and step 3 failed every Saturday and Sunday
+globalThis.__game = { env: { tod: 'noon' }, weekday: 3 };
 const st = { pos: new THREE.Vector3(BX, 0, BZ), mode: 'walk', yaw: 0, vy: 0, onGround: true };
 const T = createTrafficManager({ scene: new THREE.Scene(), manifest, heightAt: () => 0, coverAt: () => 0, coll, st, streamer, busLines: worldStatic.busLines });
 await T.readySignals;
