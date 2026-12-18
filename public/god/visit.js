@@ -152,9 +152,9 @@ async function ring(g, n, k, st, head) {
     const el = await card(head + `<p class="r" translate="no">${esc(L(T.intercom))}</p>`, [{ t: L(T.note) }], i => i === 0 && note(g, n, head));
     return el;
   }
-  mark(n, 'open'); (god().s.vs ||= {})[n.uuid] = dy; atDoor(g, n);
+  mark(n, 'open'); (god().s.vs ||= {})[n.uuid] = dy; atDoor(g, n); countHelp(g);
   // 인연: 소원처럼 다른 날 다시 찾아올수록 깊어진다 (s.b, 소식 피드에 그 뒤 이야기가 이어진다)
-  const B = god().s.b ||= {}; if (B[n.uuid]?.[1] !== dy) { const bn = (B[n.uuid]?.[0] || 0) + 1; delete B[n.uuid]; B[n.uuid] = [bn, dy]; }
+  const B = god().s.b ||= {}; if (B[n.uuid]?.[1] !== dy) { const bn = (B[n.uuid]?.[0] || 0) + 1; delete B[n.uuid]; B[n.uuid] = [bn, dy]; if (bn === 3) bondUp(g, n); }
   god().sv();
   if (PY) PY.comfort(n);
   xp(g, 40);
@@ -174,7 +174,7 @@ async function ring(g, n, k, st, head) {
 async function note(g, n, head) {
   const q = await g.ensureQuests?.().catch(() => null);
   if (!q?.addWon?.(-NOTE_WON)) return card(head + `<p class="t">${esc(L(T.poor))}</p>`);
-  const s = god().s; if (s.vt?.[n.uuid]?.[0] !== kday() || s.vt[n.uuid][1] === 'intercom') mark(n, 'note'); // 인터폰 뒤에 남긴 쪽지도 쪽지로 (피드에 그 사람 글)
+  const s = god().s; if (s.vt?.[n.uuid]?.[0] !== kday() || s.vt[n.uuid][1] === 'intercom') { mark(n, 'note'); countHelp(g); } // 인터폰 뒤에 남긴 쪽지도 쪽지로 (피드에 그 사람 글)
   (s.vs ||= {})[n.uuid] = kday(); god().sv();
   if (PY?.prof?.(n)?.lonely) PY.comfort(n); // 누군가 신경 써 준다는 것만으로도 (모형 추정)
   xp(g, 20); g.npc.advClock?.(5);
@@ -217,6 +217,8 @@ export async function welcome() {
   let h = `<div class="k">${esc(L(T.back))}</div><p class="t" translate="no">${esc(L(T.backN.replace('{0}', ps.length).replace('{1}', ps.length - bad.length)))}</p>`;
   if (a) h += `<p class="r" translate="no">${esc(L(T.again).replace('{0}', L(a.n.displayName)).replace('{1}', L(why || '마음이 버거움')))}</p>`;
   if (k) h += `<div class="m">${esc(L('빛이 닿은 구 {0}/25').replace('{0}', k))}</div>`;
+  const yd = new Date(Date.now() + 9 * 36e5 - 864e5).toISOString().slice(0, 10), ws = s.ws;
+  if (ws?.d === yd && ws.n >= 1) { WJ ||= await fetch(U('data/god/wishes.json')).then(r => r.json()).catch(() => null); h += `<p class="r">${esc(L('🔥 {0}일 연속 하루 목표를 채웠어요. 오늘도 {1}명을 도우면 이어져요.').replace('{0}', ws.n).replace('{1}', WJ?.goal || 3))}</p>`; }
   const ch = [...(a ? [{ t: L(T.goAgain).replace('{0}', L(a.n.displayName)), go: () => seekAgain(g, npc, a.n) }] : []), { t: L(T.feed), go: () => g.phone?.().then(ph => { if (!ph.open) ph.toggle(); ph.go('feed'); }) }];
   const el = await card(h, ch, i => Promise.resolve(ch[i]?.go()).catch(e => console.warn('[visit] welcome', e)), T.close);
   // 정말 보였을 때만 오늘 본 것으로 친다 (다른 화면에 가려졌으면 조금 뒤 다시)
@@ -232,4 +234,24 @@ async function seekAgain(g, npc, n) {
   if (ag) return ph.setNav({ live: 1, name: n.displayName, get x() { return ag.x; }, get z() { return ag.z; }, present: () => npc.active.includes(ag), near: () => npc.canMeet?.(ag) ?? true });
   if (w && !w.home) return ph.setNav(at(w.lat, w.lon));
   const hm = n.anchors?.home; if (!hm) return; ph.setNav(at(hm.lat, hm.lon)); arm(n);
+}
+
+// 하루 목표(wishes.json goal명): 집 찾아가기(문이 열렸거나 쪽지를 남김)도 소원처럼 '오늘 도운 사람'에 센다. 채우면 연속 일수 보너스 (wish.js와 같은 규칙)
+let WJ = null;
+async function countHelp(g) {
+  WJ ||= await fetch(U('data/god/wishes.json')).then(r => r.json()).catch(() => null); if (!WJ) return;
+  const s = god().s, dy = kday(), wd = s.wd ||= {}; wd[dy] = (wd[dy] || 0) + 1; for (const k of Object.keys(wd)) if (k !== dy) delete wd[k];
+  if (wd[dy] === WJ.goal) {
+    const y = new Date(Date.now() + 9 * 36e5 - 864e5).toISOString().slice(0, 10), ws = s.ws ||= { d: '', n: 0 };
+    ws.n = ws.d === y ? ws.n + 1 : 1; ws.d = dy; const gx = WJ.goalXp * Math.min(ws.n, 5);
+    g.ensureQuests?.().then(q => q.addXp?.(gx, WJ.goalWon), () => {});
+    setTimeout(() => g.toast?.(`🎉 ${L(WJ.ui.goal).replace('{s}', ws.n).replace('{x}', gx).replace('{w}', WJ.goalWon.toLocaleString())}`), 2500);
+  } else setTimeout(() => g.toast?.(`🙏 ${L('오늘 도운 사람 {0}/{1}명').replace('{0}', wd[dy]).replace('{1}', WJ.goal)}`), 2500);
+  god().sv();
+}
+
+// 인연(같은 사람을 다른 날 세 번 도움)이 생긴 순간: 소원과 같은 문구로 알리고 공유를 권한다
+async function bondUp(g, n) {
+  WJ ||= await fetch(U('data/god/wishes.json')).then(r => r.json()).catch(() => null); if (!WJ?.ui?.bondUp) return;
+  setTimeout(() => g.toast?.(`🤝 ${L(WJ.ui.bondUp.replace('{n}', '{0}')).replace('{0}', L(n.displayName))}`), 5000);
 }
