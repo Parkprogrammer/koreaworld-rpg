@@ -13,6 +13,7 @@ const mouth = [];
 for (let i = n; i < g.attributes.position.count; i++) if (u[i * 2 + 1] > 15) mouth.push(i); else if (u[i * 2 + 1] > 5) lid.push(i);
 assert.equal(mouth.length, 14, 'mouth strip 7 x 2');
 for (const i of mouth) { const c = u[i * 2 + 1] - 20; assert.ok(c >= 0 && c <= 6 && Number.isInteger(c), 'mouth column index'); assert.ok(p[i * 3 + 1] < 1.55 && p[i * 3 + 2] > .09, 'mouth sits low on the face front'); }
+{ const c = g.attributes.aCls.array; let k8 = 0; for (let i = n; i < c.length; i++) if (c[i] === 8) { k8++; assert.ok(p[i * 3 + 1] < 1.55 && p[i * 3 + 2] > .03 && u[i * 2 + 1] > 1 && u[i * 2 + 1] < 1.01, 'mask patch on the lower face, out of the head pivot'); } assert.equal(k8, 104, 'mask patch 13 x 8'); }
 assert.ok(lid.length >= 30, 'eye and shine vertices carry the lid mark: ' + lid.length);
 for (const i of lid) { const ey = u[i * 2 + 1] - 10; assert.ok(Math.abs(p[i * 3 + 1] - ey) < .05, 'mark holds the eye height'); assert.ok(ey > 1.44 && ey < 1.66); }
 for (let i = 0; i < n; i++) assert.equal(u[i * 2 + 1], 1, 'skin vertices keep their bone weight');

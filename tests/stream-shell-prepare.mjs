@@ -2,6 +2,9 @@ import { createTilePresentation } from '../src/tile-presentation.js';
 import assert from 'node:assert/strict';
 import { Group, Mesh, MeshBasicMaterial, Object3D, PerspectiveCamera, Scene } from 'three';
 import { createShellPool } from '../src/shell-pool.js';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { threeLeanPlugin } from '../scripts/vite-three-lean.mjs';
 
 const scene = new Scene(), root = new Group(), material = new MeshBasicMaterial();
 const pool = createShellPool(root, scene);
@@ -37,6 +40,28 @@ const drawPass = () => {
 // Newly created GL pages are not available until the next scene pass.
 const drain = () => { drawPass(); drawPass(); };
 const first = pool.prepare('wall', material, true, true, pack(3), new Object3D(), false).next().value;
+// The production renderer can discard an empty batch before it binds an
+// index. A cold page cannot publish a range until that binding happens.
+{
+  const file = fileURLToPath(import.meta.resolve('three/src/renderers/WebGLRenderer.js'));
+  const code = threeLeanPlugin().transform(readFileSync(file, 'utf8'), file).code;
+  const start = code.indexOf('this.renderBufferDirect = function');
+  const end = code.indexOf('const frontFaceCW', start);
+  assert.ok(start > 0 && end > start);
+  const attrs = new Map(), api = {};
+  new Function('attributes', code.slice(start, end) + 'return true; };').call(api, attrs);
+  const page = root.children[0], g = page.geometry;
+  const needsBinding = () => api.renderBufferDirect(camera, scene, g, material, page, null) === true;
+  assert.equal(page._multiDrawCount, 0);
+  assert.ok(needsBinding(), 'first pass must create the index even with no published ranges');
+  attrs.set(g.index, {});
+  assert.ok(!needsBinding(), 'skip a cached page with no ranges in view');
+  attrs.clear();
+  assert.ok(needsBinding(), 'restore the binding after a context reset');
+  g.index.isGLBufferAttribute = true;
+  assert.ok(!needsBinding(), 'a pre-uploaded empty page needs no setup');
+  delete g.index.isGLBufferAttribute;
+}
 const large = pack(32769), proxy = new Object3D();
 proxy.visible = false;
 const cancelled = pool.prepare('wall', material, true, true, large, proxy, true);

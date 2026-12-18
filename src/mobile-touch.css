@@ -3,7 +3,6 @@
    오른쪽 아래 상황별 원형 버튼. 시점은 오른쪽 화면을 끌어 돌린다(오른쪽 스틱은 숨김). 노치,홈바 안전 영역을 지킨다. */
 :root { --mb-t: env(safe-area-inset-top, 0px); --mb-b: env(safe-area-inset-bottom, 0px); --mb-l: env(safe-area-inset-left, 0px); --mb-r: env(safe-area-inset-right, 0px); }
 body.mb-touch { overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
-body.mb-touch #keys, body.mb-touch #credit, body.mb-touch #jump, body.mb-touch #topbar { display: none !important; }
 
 /* 위쪽: 메뉴, 위치판, 미니맵, 검색 */
 #mb-top { display: none; }
@@ -97,6 +96,10 @@ body.mb-touch #bigmap { justify-content: flex-start; gap: 6px; padding: calc(10p
 body.mb-touch #map-search-bar { width: calc(100% - 104px); }
 body.mb-touch #map-inp, body.mb-touch #map-nv, body.mb-touch #map-kk { display: none; }
 body.mb-touch #map-search-bar .mp-b { padding: 10px 12px; }
+body.mb-port #bigmap { justify-content: safe center; gap: 12px; }
+body.mb-port #map-chips { display: grid; grid-template-rows: auto auto; grid-auto-flow: column; justify-content: start; overflow-x: auto; flex-shrink: 0; scrollbar-width: thin; touch-action: pan-x; }
+body.mb-port #map-chips button { white-space: nowrap; }
+body.mb-touch #bigmap .hint { text-align: center; line-height: 1.45; word-break: keep-all; }
 body.mb-touch #bigmap canvas { min-height: 0; flex: 0 1 auto; max-width: 100%; max-height: calc(100vh - 210px); object-fit: contain; }
 body.mb-land #map-chips { display: none; }
 body.mb-land #bigmap canvas { max-height: calc(100vh - 92px); }
@@ -138,6 +141,13 @@ body.mb-land #toast, body.mb-land #god-wake, body.mb-land #god-q, body.mb-land #
 }
 body.mb-port #ui-coach { width: calc(100vw - 124px - var(--mb-l) - var(--mb-r)) !important; }
 body.mb-touch #god-wake { width: auto; }
+body.mb-touch #npc-life-btn::after { content: ""; position: absolute; inset: -6px 0; }
+body.mb-touch #npc-life-btn:active { filter: brightness(1.35); }
+/* 낮은 가로 화면에서 일정 버튼 위에 권능 이름과 설명을 두 줄로 모은다. */
+body.mb-land #god-wake { grid-template-columns: auto auto 1fr; padding: 6px 10px; gap: 2px 8px; line-height: 1.25; }
+body.mb-land #god-wake i { grid-row: 1 / 3; font-size: 22px; }
+body.mb-land #god-wake b { font-size: 13px; }
+body.mb-land #god-wake p { grid-column: 2 / -1; }
 body.mb-touch #toast { transition: none; }
 body.mb-touch:has(#god-wake) :is(#toast, #god-q, #seoul-metro-prompt, .nw-here, .gov-chip), body.mb-port:has(#god-wake) #ui-coach,
 body.mb-touch:has(#toast[style*="opacity: 1"]) :is(#god-q, #seoul-metro-prompt, .nw-here, .gov-chip), body.mb-port:has(#toast[style*="opacity: 1"]) #ui-coach,

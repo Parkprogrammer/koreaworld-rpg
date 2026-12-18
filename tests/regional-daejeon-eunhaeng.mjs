@@ -174,7 +174,7 @@ for (const [id, la, lo] of STREET) {
   const R = JSON.parse(m[1]);
   for (const k of ['3 20', '5 20']) { assert.ok(R[k].in80 >= 6, `${id} ${k}: ${R[k].in80} within 80 m`); assert.ok(R[k].prom >= 8, `${id} ${k}: ${R[k].prom} on the street chains`); }
   assert.ok(R['3 14'].in80 >= 8, `${id} 14 h: ${R['3 14'].in80}`); assert.ok(R['3 23'].in80 <= 3, `${id}: quiet at 23 h`);
-  for (const v of Object.values(R)) assert.ok(v.ms < 1, `${id}: ${v.ms} ms a frame`);
+  for (const v of Object.values(R)) assert.ok(v.ms < 1 && !(v.amb >= .7), `${id}: ${v.ms} ms a frame (far crowd ${v.amb} ms, own budget .7)`);
   crowd.push(`${id} 14 h ${R['3 14'].in80}, 20 h ${R['3 20'].in80} within 80 m (${R['3 20'].prom} on the street chains)`);
 }
 console.log('[PASS] 6. crowd: ' + crowd.join(', '));

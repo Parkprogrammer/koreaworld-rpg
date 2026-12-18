@@ -18,6 +18,7 @@ const dst = (a, b) => sqrt((a[0]-b[0])**2+(a[1]-b[1])**2), mix = (a, b, t) => a 
 const lp = (a, b, t) => [mix(a[0], b[0], t), mix(a[1], b[1], t)];
 const eachPt = (A, f) => A.every((x, i) => i & 1 || f(x, A[i + 1]));
 const mkC = (pts, x0, z0, x1, z1, top, o) => ({ pts, x0, z0, x1, z1, top, ...o });
+const bounds = () => [INF, INF, INF, -INF, -INF, -INF];
 const bMid = b => [0, 1, 2].map(i => (b[i] + b[i+3]) * .5);
 let I = { hanBridges: [], roofPalette: [], bldgColors: [], treeClear: [] }, activeTiles = [], TB = [], PALETTE, PROFILE, KC, AR, SM;
 
@@ -48,8 +49,8 @@ function sampleT(t, x, z, cov, cl) {
   const e = KC[2];
   if (cl) fx = clamp(fx, 0, nx - e), fz = clamp(fz, 0, nz - e);
   else if (fx < 0 || fz < 0 || fx > nx - e || fz > nz - e) return null;
-  const i = fl(fx), j = fl(fz), u = fx - i, v = fz - j, H = t.heights, o = j * nx + i;
-  return quadH(H[o], H[o + 1], H[o + nx], H[o + nx + 1], u, v, quadFlip(H, t.cover, o, nx));
+  const i = fl(fx), j = fl(fz), H = t.heights, o = j * nx + i;
+  return quadH(H[o], H[o + 1], H[o + nx], H[o + nx + 1], fx - i, fz - j, quadFlip(H, t.cover, o, nx));
 }
 function ht(x, z, cov) {
   // A road can extend into the next terrain tile. The first tile's two
@@ -79,7 +80,7 @@ function geo(d) {
     k: mk => {
       if (!i.length) return null;
       const pos = mk(p);
-      const b = [INF, INF, INF, -INF, -INF, -INF]; let k = 0, r = 0;
+      const b = bounds(); let k = 0, r = 0;
       for (; k < pos.length; k++) { const j = k % 3; b[j] = min(b[j], pos[k]); b[j + 3] = max(b[j + 3], pos[k]); }
       const [cx, cy, cz] = bMid(b);
       // Compare squared distances first. One square root per mesh, including
@@ -92,7 +93,7 @@ function geo(d) {
 
 function quad(B, V, nx, ny, nz, c, d) {
   const I = V.map(([x, y, z, u, w]) => B.v(x, y, z, nx, ny, nz, c, d, u, w));
-  if (V[3]) B.q(I[0], I[1], I[2], I[3]); else B.t(I[0], I[1], I[2]);
+  (V[3] ? B.q : B.t)(...I);
 }
 const wq = (B, xa, za, xb, zb, y0, y1, nx, nz, c, d, u1, v0, v1 = v0, u0) =>
   quad(B, [[xa, y0, za, u0, v0], [xb, y0, zb, u1, v0], [xb, y1, zb, u1, v1], [xa, y1, za, u0, v1]], nx, 0, nz, c, d);
@@ -112,7 +113,7 @@ function box(B, cx, y, cz, w, h, d, c, ux = 1, uz = 0, det, closed = det < 0) {
 function inPoly(x, z, P, m = 0) {
   let inside = false;
   for (let i = 0, j = P.length - 2; i < P.length; j = i, i += 2) {
-    const xi = P[i], zi = P[i+1], xj = P[j], zj = P[j+1];
+    const xi = P[i], zi = P[i + 1], xj = P[j], zj = P[j + 1];
     if ((zi > z) != (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) inside = !inside;
     if (m && segDist(x, z, xi, zi, xj, zj) < m) return false;
   }
@@ -158,12 +159,12 @@ function segDist(x, z, ax, az, bx, bz) {
 
 const sl = (P, i) => dst(P[i], P[i - 1]);
 function segN(P, i) {
-  const a = P[i-1] || P[i], b = P[i+1] || P[i], [ux, uz] = sdir(a[0], a[1], b[0], b[1]);
+  const a = P[i - 1] || P[i], b = P[i + 1] || P[i], [ux, uz] = sdir(a[0], a[1], b[0], b[1]);
   return [-uz, ux];
 }
 const rect4 = (x, z, a, b, ux, uz) => PROFILE[9].flatMap(([s, t]) => [x + s * a * ux - t * b * uz, z + s * a * uz + t * b * ux]);
 
-function buildChunkMesh({buffer:buf, lod, arch:skip, nbBufs, xw, hd, walls}) {
+function buildChunkMesh({buffer:buf, lod, arch:skip, nbBufs, xw, hd, walls, crossing}) {
   const isNear = lod == 'near', ch = decodeChunk(buf), noWallDetail = 1e4;
   const wallB = geo(noWallDetail), glassB = geo(), shopB = geo(), detB = geo(noWallDetail), roadB = geo(0);
   const dbox = (...a) => box(detB, ...a), yAt = (Y, i, x, z) => Y[i] ?? ht(x, z) + Y;
@@ -322,12 +323,13 @@ function buildChunkMesh({buffer:buf, lod, arch:skip, nbBufs, xw, hd, walls}) {
     const palaceGate = atCh(PG0) && abs(cx + PG0[2]) < 2 && abs(cz + PG0[3]) < 2 &&
       abs(x1 - x0 - PG0[4]) < 1 && abs(z1 - z0 - PG0[5]) < 1;
     const gc = ht(cx, cz), base = gmin - 1.2, top = max(min(gsum / n, gc) + h, gmax + 2.6);
+    if (walls?.(b, wallB, isNear && detB, coll, base, top, ht, box, quad, earcut, ax, az, a0, w0, a1, w1, I.roofPalette)) continue;
     const r = hr(3, 3), r2 = rR(cz * 5, cx * 2), norm = !palaceGate && !isFill, jt = x => .93 + x * .14;
     const ov = norm && hitC(I.bldgColors, cx, cz), os = i => ov.slice(i, i + 3);
     const era = ERA ? ERA[bIdx] : 0;
     const glass = ov ? ov[12] == 4 : norm && procGlass(flags, k, eraNoCurtain(era) ? 0 : h, r2); // 높이 0: 절차적 유리 규칙(h ≥ 20, 40)만 끄고 데이터 유리 플래그는 그대로
     const pal = glass ? TB[0] : norm && eraPalette(TB[18], era, k) || (walls || TB[2])[k] || TB[2][0];
-    const roofIdx = unpackRoofIndex(flags), rp = roofIdx && I.roofPalette[roofIdx];
+    const roofIdx = unpackRoofIndex(flags) & (walls ? 15 : 63), rp = roofIdx && I.roofPalette[roofIdx];
     const roofIsGiwa = palaceGate || (k == 2 && KC[0] >> roofIdx & 1);
     const gA = (a1 - a0) / 2, gB = (w1 - w0) / 2, wm = w0 + gB, gw = roofIsGiwa && !palaceGate && h <= 8 && abs(s) > 6.4 * gA * gB && gA >= gB && gB <= 5 && gB >= 1.5;
     const tw = (hr(17, 19) - .5) * -.04, tv0 = jt(r2), ac0 = ov && os(9), dm = ov ? ov[13] : 0;
@@ -338,7 +340,7 @@ function buildChunkMesh({buffer:buf, lod, arch:skip, nbBufs, xw, hd, walls}) {
     const bay = (dm >> 12 & 255) / 10 || (glass || k == 6 && h >= 12 ? 1.6 : b0w < 0 ? -b0w : b0w * (.8 + .35 * hr(13, 13)));
     const floor = glass ? 3.8 : PROFILE[3][k], h9 = h >= 9 && h < 20;
     // 단층(3 m 이상, 30 m2 넘는) 길가 건물도 1층 가게 앞면: 위층 창 한 줄만 있으면 반쯤 묻힌 건물처럼 보였다 (왕십리동, 2026-12-12)
-    const shopOK = !palaceGate && isNear && (h >= 6.5 || h >= 3 && abs(s) > 30 || k == 3 && abs(s) > 60) && (k & 3) > 1;
+    const shopOK = !walls && !palaceGate && isNear && (h >= 6.5 || h >= 3 && abs(s) > 30 || k == 3 && abs(s) > 60) && (k & 3) > 1;
     const detailFacade = isNear && !isFill && !roofIsGiwa && h >= 6 && top - base > 6, dfN = detailFacade && !glass;
     const facadeTop = detailFacade ? top - .9 : top, facadeH = facadeTop - gc;
     const rows = (dm >> 4 & 255) || max(1, round(facadeH / floor));
@@ -742,7 +744,7 @@ function buildChunkMesh({buffer:buf, lod, arch:skip, nbBufs, xw, hd, walls}) {
       if (!isLow) SM?.g(ys,dist,g,maskHan && P);
       // 갈라지기 전 차로 폭이 겹친 곳은 같은 높이 표본을 차량과 충돌 면에 함께 쓴다.
       if (tot) smoothDeck(ys, dist, tot, isLow, PROFILE[17]?.[sk(P[0], 1) + '/' + sk(P[last], 1)]);
-      SM?.h(P,ys,r);
+      SM?.h?.(P,ys,r,crossing);
       return [ys, endC, isLow];
     }
   }
@@ -769,7 +771,7 @@ function buildChunkMesh({buffer:buf, lod, arch:skip, nbBufs, xw, hd, walls}) {
       } else for (let k = 1; k <= m; k++) P.push(lp(a, b, k / m));
     }
     if (P.length < 2) continue;
-    const rCol = lin(TB[4][atCh(TR0) && c == 7 && pts.every(([x, z]) => x >= TR0[2] && x <= TR0[3] && z >= TR0[4] && z <= TR0[5]) ? 6 : c == 7 && pts.every(([x, z]) => ht(x, z, 1) % 6 != 1 || ht(x, z) < 15) ? 5 : c]); // 숲(cover 1, 7) 밖 보행로(도시, DDP,여의도공원 같은 도심 공원)와 강변 둔치(해발 15m 미만)는 흙색 대신 포장색, 산길만 흙
+    const rCol = lin(TB[4][c != 7 ? c : atCh(TR0) && pts.every(([x, z]) => x >= TR0[2] && x <= TR0[3] && z >= TR0[4] && z <= TR0[5]) ? 6 : pts.every(([x, z]) => ht(x, z, 1) % 6 != 1 || ht(x, z) < 15) ? 5 : c]); // 숲(cover 1, 7) 밖 보행로(도시, DDP,여의도공원 같은 도심 공원)와 강변 둔치(해발 15m 미만)는 흙색 대신 포장색, 산길만 흙
     const bz = r.u ? 2 : r.v ? 6 : 0, rFlg = r.o | bz | (r.t ? 4 : 0) | (c == 0 && !bz || r.b) * 8; // 버스 2 = 중앙, 2|4 = 가로변(회전교차로와 겹치지 않음)
     const rCode = c <= 4 && w >= 5 ? clamp(round(w * 5), 10, 200) * 16 + rFlg : 0;
     const ry = r.y;
@@ -898,8 +900,8 @@ function buildChunkMesh({buffer:buf, lod, arch:skip, nbBufs, xw, hd, walls}) {
   }
 
   // Mid 청크도 40% 밀도로 나무를 낸다(모두 trees0, streamer가 가벼운 원뿔로 그림): 가까운 반경 밖에서 숲이 직선으로 끊기지 않게
-  const trees0 = [], trees1 = [], tb = [INF, INF, INF, -INF, -INF, -INF];
-  if (activeTiles.length || I.overview) {
+  const trees0 = [], trees1 = [], tb = bounds();
+  if (activeTiles.length) {
     const { cell = 10, x0: gX0 = hcx0, z0: gZ0 = hcz0 } = I.grid || {}, fi = (v, o) => fl((v - o) / cell);
     for (let j = fi(hcz0, gZ0), j1 = fi(hcz0 + 500, gZ0); j <= j1; j++) for (let i = fi(hcx0, gX0), i1 = fi(hcx0 + 500, gX0); i <= i1; i++) {
       const gx = gX0 + i * cell, gz = gZ0 + j * cell, cv = ht(gx, gz, 1);
@@ -910,7 +912,7 @@ function buildChunkMesh({buffer:buf, lod, arch:skip, nbBufs, xw, hd, walls}) {
       // 수관이 차도에 걸리지 않게: 소나무 원뿔 밑면 0.28h, 느티,은행 구 0.38h (streamer-shaders tGeo)
       const f1 = cv == 1, pine = f1 && rnd(i + 1, j) < .55, th = (f1 ? 10 : 6.5) + rnd(i, j + 1) * (f1 ? 8 : 5), cr = max(2, th * (pine ? .28 : .38));
       if (x < hcx0 || x >= hcx0 + 500 || z < hcz0 || z >= hcz0 + 500 || hitC(I.treeClear, x, z) || onRoad(x, z, cr) || haloHit(x, z, cr) || hitsBldg(x, z)) continue;
-      if (ht(x, z, 1) == 3 || ht(x + 4, z, 1) == 3 || ht(x - 4, z, 1) == 3 || ht(x, z + 4, 1) == 3 || ht(x, z - 4, 1) == 3) continue;
+      if (ht(x, z, 1) == 3 || [-4, 4].some(d => ht(x + d, z, 1) == 3 || ht(x, z + d, 1) == 3)) continue;
       const y = ht(x, z);
       if (y > 560 && rnd(i, j + 3) < .6) continue;
       const rot = rnd(i + 2, j) * 6.28, c = Mcos(rot) * th, sn = Msin(rot) * th, pad = th * .65 + 2;
@@ -943,7 +945,7 @@ function buildChunkMesh({buffer:buf, lod, arch:skip, nbBufs, xw, hd, walls}) {
   }, transfers];
 }
 
-self.onmessage = ({ data: m }) => {
+self.onmessage = async ({ data: m }) => {
   const { type: tp, id, key } = m, pm = (o, t) => self.postMessage(o, t);
   if (tp == 'init') {
     for (const k in m) if (m[k] != null) I[k] = m[k];
@@ -953,6 +955,8 @@ self.onmessage = ({ data: m }) => {
   }
   if (tp != 'build') return;
   try {
+    // Only KP chunks carry this URL. Await before binding the job's DEM.
+    if (m.walls) m.walls = (await import(/* @vite-ignore */ m.walls)).default;
     activeTiles = [m.demBuf, ...(m.extraDemBufs || [])].filter(Boolean).map(b => decodeTerrainTile(b, 1));
     const [res, tr] = buildChunkMesh(m);
     pm({ type: 'built', id, key, ...res }, tr);

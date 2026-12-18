@@ -26,7 +26,7 @@ for (const n of citizens) {
   assert.equal(q.wf, WIDTH[p.bw + 2]);
   assert.ok(Math.abs(baseHeight(p.body) * heightScale(p) - h) < 1e-6);
   assert.equal(q.c, parseInt(p.colors.top.slice(1), 16));
-  assert.deepEqual(q.lk, [packLin(p.colors.skin), (p.trim === 'varsity' ? -1 : 1) * packLin(p.colors.hair), (p.acc.glasses ? -1 : 1) * packLin(p.colors.bottom)]);
+  assert.deepEqual(q.lk, [(q.bagHand ? -1 : 1) * packLin(p.colors.skin), (p.trim === 'varsity' ? -1 : 1) * packLin(p.colors.hair), (p.acc.glasses ? -1 : 1) * packLin(p.colors.bottom)]);
   for (const k of ['face', 'brow', 'cheek', 'mouth']) assert.ok(ui[k + 's'][p[k]]);
   assert.ok(meta.faceShape[p.fs] && meta.noseShape[p.ns] != null);
   faces.add([p.face, p.brow, p.cheek, p.mouth, p.fs, p.ns].join('.'));
@@ -963,7 +963,8 @@ for (const [i, seatHeight] of [.4389, .51975].entries()) {
   const d = await mgr.makeDouble(a.avatar), root = d.obj, skin = root.getObjectByName('Cube037');
   const joints = skin.skeleton.bones.map(b => /^(LowerArm|Wrist|Index|Middle|Ring|Pinky|Thumb)/.test(b.name));
   const hand = meshPanel(skin, k => joints[skin.geometry.attributes.skinIndex.getX(k)]);
-  const panels = ['Cube016_1','Cube016','avatar-acc'].map(n => meshPanel(root.getObjectByName(n)));
+  // The school bag depends on the hour and weekday (citizen-avatar packOff), so check it only when worn.
+  const panels = ['Cube016_1','Cube016','avatar-acc'].map(n => root.getObjectByName(n)).filter(Boolean).map(m => meshPanel(m));
   const shirt = root.getObjectByName('Cube037_1'), parts = shirt.skeleton.bones.map(b => b.name);
   panels.push(meshPanel(shirt, k => !parts[shirt.geometry.attributes.skinIndex.getX(k)].includes('Arm')));
   assert.ok(hand.faces.length && panels.every(p => p.faces.length));
@@ -1009,7 +1010,8 @@ const canopy = scene.children[0], mat = new THREE.Matrix4(), dt = 1/30;
 for (const [arch,color] of Object.entries({
   'kr-office-m':0x2a201b,'kr-office-f':0x5a3c2e,'kr-youth-f':0xebe3d2,'kr-senior-f':0x6d4862,'kr-senior-m':0x593822,
 })) {
-  const npc = citizens.find(n=>pickCitizenArchetype(n)===arch);
+  // A person who carries the bag (some go empty handed or carry a backpack).
+  const npc = citizens.find(n=>pickCitizenArchetype(n)===arch && lookFor(n,arch,hashString(n.uuid),1.68).carry);
   const seed = hashString(npc.uuid), hM = 1.68*realHs(npc,seed,1.68);
   const pos = new THREE.Vector3(113,14,-270);
   const a = {arch,npc,hM,...pos,_gy:pos.y,yaw:1.7,_walk:{},p:.35,gesture:'none',...lookFor(npc,arch,seed,hM)};

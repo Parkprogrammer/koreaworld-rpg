@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as THREE from 'three';
-import { createAutopilot, followingBrake, steeringLimit, turnClearance } from '../public/traffic-ext/autopilot.js';
+import { createAutopilot, alleyStop, followingBrake, steeringLimit, turnClearance } from '../public/traffic-ext/autopilot.js';
 import { signalPhaseState, signalFlash, SIGNAL_FLAG, SIGNAL_VEH, createTrafficManager } from '../src/traffic/index.js';
 import { setTrafficMeta } from '../src/props/streetlights.js';
 import { loadTrafficPack as loadFleetTrafficPack } from '../src/fleet/models.js';
@@ -15,6 +15,17 @@ import { createRealChunkReader } from './helpers/real-chunks.mjs';
 import '../scripts/lib/world-static.mjs';
 import '../scripts/lib/han-river.mjs';
 globalThis.postMessage = (...a) => globalThis.self?.postMessage(...a);
+
+// 골목에서 세 번에 나눠 돌 때 보통 제동과 장애물 앞 긴급제동을 구분한다.
+for (const dt of [1/60, 1/30, .1]) {
+  const v = 2.2, brake = 16;
+  const { distance, pedal } = alleyStop(v, dt, brake, false);
+  const decel = brake * 1.4 * pedal;
+  assert.ok(decel > 0 && decel <= 4);
+  assert.ok(distance >= v * dt + v * v / (2 * decel) - 1e-6);
+  assert.equal(alleyStop(v, dt, brake, true).pedal, 1);
+  assert.equal(alleyStop(-v, dt, brake, true).pedal, 0);
+}
 
 // 신촌에서 앞차가 차로에 들어온 순간. 앞차가 즉시 8 m/s²로 제동한다고 가정한다.
 {

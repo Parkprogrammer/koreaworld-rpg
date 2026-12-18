@@ -3,12 +3,13 @@
 // 시민으로 살아보기(npc-ui liveAs)를 조용히 시작하고, 누구인지, 지금 무엇을 하러 어디로 가는지 소개 카드를 띄운다.
 // 스폰 자리는 역 출구 앞 보도라서 건물 안, 차도, 물 위에 떨어지지 않는다. 카드의 한 번 누르기로 내 모습으로 돌아간다.
 // 9차: 영어 화면에서는 직업, 구, 장소는 사전과 로마자로(data-pl), 한국어 소개 글(페르소나)은 숨긴다.
+import { nearLeisure } from './npc-ui.js';
 const D = document, esc = s => String(s ?? '').replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
 // 페르소나 첫 문장 (데이터가 중간에 잘려 있으면 마지막 쉼표까지만, 끝에 …)
 const pers = t => { t = String(t).split(/(?<=[.!?])\s/)[0]; if (!/…$/.test(t)) return t; let k = -1; for (const m of t.matchAll(/(?:며|고|서|으로|지만|는데),?\s/g)) if (m.index > 12) k = m.index + m[0].trimEnd().length; return (k > 0 ? t.slice(0, k).replace(/,$/, '') : t.slice(0, t.lastIndexOf(' '))) + '…'; };
 const AK = {
   commute_transit: '출퇴근길', work_focus: '일하는 중', lunch_local: '점심 먹으러 가는 길', breakfast_local: '아침 먹으러 가는 길', dinner_local: '저녁 먹으러 가는 길', park_leisure: '동네 산책', social_chat: '이웃 만나러 가는 길',
-  rain_shelter: '비 피하는 중', errand_shop: '장보기, 볼일', cafe_break: '카페에서 쉬기', dog_walk: '반려견 산책', exercise_run: '운동하러 가는 길', hike: '등산 가는 길', night_fountain: '밤 산책',
+  rain_shelter: '비 피하는 중', errand_shop: '장보기, 볼일', cafe_break: '카페에서 쉬기', dog_walk: '반려견 산책', exercise_run: '운동하러 가는 길', hike: '등산 가는 길', night_fountain: '밤 산책', home_rest: '집에서 쉬는 중', // 13차: 집에서 쉬는데 '외출 중'
 };
 const meal = (k, h) => k === 'lunch_local' && h < 10 ? 'breakfast_local' : k === 'lunch_local' && h >= 16 ? 'dinner_local' : k; // 식사 칸 이름은 시각으로 (아침 10시 전, 저녁 16시 뒤)
 const CSS = `#koop-me{position:fixed;left:50%;top:max(84px,calc(env(safe-area-inset-top,0px) + 76px));transform:translate(-50%,-8px);z-index:45;width:min(400px,92vw);padding:16px 18px 14px;border-radius:18px;
@@ -20,7 +21,8 @@ background:linear-gradient(160deg,#1b2333f2,#0e131cf5);color:#e5e7eb;box-shadow:
 #koop-me .b{display:flex;gap:8px;margin-top:12px}#koop-me button{all:unset;cursor:pointer;flex:1;text-align:center;padding:9px 10px;border-radius:10px;font-weight:800;font-size:13px;background:#ffffff14;color:#e5e7eb}
 #koop-me button.y{background:#f8fafc;color:#0b0f16}#koop-me button:hover{filter:brightness(1.12)}body.photo-mode #koop-me{display:none}html[lang=en] #koop-me .p{display:none}
 body.mb-touch #koop-me{top:auto;bottom:calc(env(safe-area-inset-bottom,0px) + 16px);transform:translate(-50%,8px)}body.mb-touch #koop-me.on{transform:translate(-50%,0)}
-#koop-bd{position:fixed;inset:0;z-index:44;background:#0000;transition:background .3s}#koop-bd.on{background:#00000047}body.photo-mode #koop-bd{display:none}
+#koop-bd{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;z-index:44;background:#0000;transition:background .3s}#koop-bd.on{background:#00000047}#koop-bd::backdrop{background:transparent}
+#koop-me button:focus-visible{outline:3px solid #7dd3fc;outline-offset:2px}
 /* 메뉴의 모달 감지보다 카드가 먼저 뜰 수 있다. 이 스타일은 배경과 함께 사라진다. */
 body.mb-touch:not(.photo-mode) :is(#mb-root,#mb-top,#npc-life-btn,#life-pill,#hud,#toast){visibility:hidden!important}
 #koop-me{max-height:calc(100vh - 16px);max-height:calc(100dvh - 16px);overflow:auto;box-sizing:border-box}
@@ -53,17 +55,11 @@ export async function run(G, bs, toast, onReady) {
     toast?.('선택한 시민의 일과를 불러오지 못했어요.');
     return;
   }
-  // 시작 화면에서 다른 시민을 고르면(public/npc/who-pick.js) 부팅 때 받아 둔 자리와 다르므로 그 사람의 역 출구 앞으로 옮긴다
-  if (national) {
-    const o = G.manifest.origin;
-    await G.safeTeleport((bs.lon-o.lon)*o.kx, (o.lat-bs.lat)*o.kz, bs.stn);
-  } else { const O = G.manifest.origin, y = bs.hd * Math.PI / 180, x = (bs.lon - O.lon) * O.kx - Math.sin(y) * 3.2, z = (O.lat - bs.lat) * O.kz - Math.cos(y) * 3.2;
-    if (Math.hypot(x - G.st.pos.x, z - G.st.pos.z) > 60) await G.teleport?.(x, z); }
+  // 12차 비평: 몸은 역 출구가 아니라 그 시각 일과의 자리 둘레 보도에서 시작한다. liveAs가 옮긴다 (public/npc/life-spawn.js)
+  //   (부팅은 그 자리에서 가까운 역 출구 앞에서 하므로 옮기는 거리는 1.2 km 안팎)
   if (npc.life) return;
-  const arrival = {}, st = G.st, x = st.pos.x, z = st.pos.z;
+  const arrival = {}, st = G.st;
   await npc.liveAs(n, 1, bs.h, arrival);
-  // 캐시된 구버전은 외모까지 기다린 뒤에 돌아온다. 새 버전은 실패 시
-  // 명시적으로 null을 줘 같은 사람에게 다시 깃든 생활도 구별한다.
   const life = 'life' in arrival ? arrival.life : npc.life;
   const current = () => npc.life === life;
   if (life?.n !== n || !current()) return;
@@ -77,8 +73,12 @@ export async function run(G, bs, toast, onReady) {
   const busy = () => st.mode && st.mode !== 'walk' || D.body.classList.contains('ui-modal') ||
     D.body.classList.contains('photo-mode') || G.map?.bigOpen || G.ui?.isOpen ||
     npc.open || G.avatar?.wardrobeOpen || D.getElementById?.('ph')?.classList.contains('on');
-  const b = n.plan.find(r => bs.h >= r[0] && bs.h < r[1]) || n.plan[0], an = n.anchors[b[3]] || n.anchors.home;
-  const O = G.manifest.origin, ax = (an.lon - O.lon) * O.kx, az = (O.lat - an.lat) * O.kz, d = Math.round(Math.hypot(ax - st.pos.x, az - st.pos.z));
+  const x = st.pos.x, z = st.pos.z; // 옮긴 뒤의 자리 (여기서 30 m 넘게 움직이면 카드를 닫는다)
+  const b = n.plan.find(r => bs.h >= r[0] && bs.h < r[1]) || n.plan[0], an0 = n.anchors[b[3]] || n.anchors.home;
+  // 카드의 거리는 HUD(npc-ui lifeStep)와 같은 목표(여가면 nearLeisure 대체 자리)에서, 옮긴 뒤의 자리로 잰다
+  const O = G.manifest.origin, here = { lat: O.lat - z / O.kz, lon: O.lon + x / O.kx };
+  const an = nearLeisure(n, b[2], an0, here, null) || an0;
+  const ax = (an.lon - O.lon) * O.kx, az = (O.lat - an.lat) * O.kz, d = Math.round(Math.hypot(ax - st.pos.x, az - st.pos.z));
   const hh = `${Math.floor(bs.h)}:${String(Math.floor((bs.h % 1) * 60)).padStart(2, '0')}`;
 
   // 강림 연출 (public/god/descend.js): 하늘에서 빛이 내려와 이 사람에게 깃든 뒤에 소개 카드를 띄운다
@@ -94,18 +94,22 @@ export async function run(G, bs, toast, onReady) {
     await new Promise(requestAnimationFrame);
   if (!current() || left()) return;
   const s = D.createElement('style'); s.textContent = CSS; D.head.appendChild(s);
-  const el = D.createElement('div'); el.id = 'koop-me'; el.setAttribute('role', 'dialog');
+  const el = D.createElement('div'); el.id = 'koop-me';
   // 처음 한 번만 프롤로그 (docs/STORY.md): 당신은 바깥에서 온 신이고, 시민에게 깃들어야 세상을 만질 수 있다
   const god = window.__god, pro = god && !god.s.i;
   if (pro) { god.s.i = 1; god.sv(); }
-  el.innerHTML = (pro ? `<p class="g">이 한국은 공공데이터로 지은 시뮬레이션입니다. 당신은 그 바깥에서 왔습니다. 몸이 없어 시민 한 사람에게 깃들어야 세상을 만질 수 있고, 깃들어 지내는 동안 권능이 하나씩 깨어납니다.</p>` : '')
-    + `<div class="k">오늘 당신이 깃든 사람</div><h3 data-pn>${esc(n.displayName)}</h3>`
+  el.innerHTML = (pro ? `<p class="g">이 사람의 하루를 살며 소원 하나를 들어주세요. 곧 왼쪽 아래에 ⭐ 소원이 떠요. 걷거나 ‘일정 따라가기’로 움직여요.</p>` : '')
+    + `<div class="k">오늘 당신이 깃든 사람</div><h3 id="koop-name" data-pn>${esc(n.displayName)}</h3>`
     + `<div class="s"><span>${n.age}세</span>, ${/^무직$|^$/.test(n.occupation || '') ? '<span>동네 주민</span>' : `<span>${esc(n.occupation)}</span>`}, <span data-pl>${esc(n.districtShort)}</span></div>`
     + (n.persona ? `<p class="p" translate="no">${esc(pers(n.persona))}</p>` : '')
     + `<div class="n"><i>🕒</i><b><span>${hh}</span> <span>${esc(AK[meal(b[2], bs.h)] || '외출 중')}</span></b><small><span data-pl>${esc(an.label)}</span> <span>${d < 120 ? '바로 이 근처' : d.toLocaleString() + 'm 앞'}</span></small></div>`
     + `<div class="b"><button type="button" class="y">이 사람으로 살기</button><button type="button">내 모습으로 시작</button></div>`;
   // 8차: 카드는 고를 때까지 기다리는 창이라 뒤를 살짝 어둡게 덮는다 (폰에서 카드가 조이스틱, 버튼과 겹쳐 보이던 것). 바깥을 누르면 이 사람으로 산다
-  const bd = D.createElement('div'); bd.id = 'koop-bd'; bd.append(el); D.body.appendChild(bd);
+  const bd = D.createElement('dialog'); bd.id = 'koop-bd'; bd.setAttribute('aria-labelledby', 'koop-name');
+  bd.append(el); D.body.appendChild(bd);
+  G.keys?.clear();
+  G.mobile?.clearVirtualInputs?.();
+  bd.showModal?.();
   let open = true;
   G.ensureUi?.().then(u => u?.addBusy?.(() => open)).catch(() => {});
   D.exitPointerLock?.();
@@ -114,7 +118,7 @@ export async function run(G, bs, toast, onReady) {
     if (!current()) return close(true);
     el.classList.add('on'); bd.classList.add('on');
   });
-  const close = keep => {
+  const close = (keep, lock = true) => {
     if (!open) return; open = false; el.classList.remove('on'); setTimeout(() => { bd.remove(); s.remove(); }, 300); // 카드가 사라지는 0.3초 동안도 뒤를 덮어 둔다 (반쯤 보이는 카드가 버튼과 겹쳐 보이지 않게)
     removeEventListener('keydown', kd, true);
     clearInterval(mv);
@@ -122,17 +126,31 @@ export async function run(G, bs, toast, onReady) {
     if (!keep) void npc.liveAs(void 0);
     else {
       toast?.('💡 할 일은 왼쪽 위 장소 카드 아래 줄에 늘 보여요. 카드를 누르면(PC는 마우스를 올리면) 장소와 이 사람 정보가 펼쳐져요');
-      setTimeout(() => {
-        if (current()) import(new URL('god/vignette.js', D.baseURI).href).then(m => current() && m.start(n, bs.h)).catch(() => {});
-      }, 4000);
+      // 선택 시간이 있는 첫 이야기는 안내와 메뉴가 끝난 뒤 시작한다.
+      const story = () => {
+        if (!current()) return;
+        if (D.hidden || busy() || D.getElementById?.('god-wake') || D.getElementById?.('ui-coach')?.classList.contains('open')) {
+          setTimeout(story, 1000);
+          return;
+        }
+        import(new URL('god/vignette.js', D.baseURI).href).then(m => current() && m.start(n, bs.h)).catch(() => {});
+      };
+      setTimeout(story, 4000);
     }
-    if (!matchMedia('(pointer: coarse)').matches) G.renderer?.domElement?.requestPointerLock?.()?.catch?.(() => {});
+    if (lock && G.ui?.settings?.guide && !matchMedia('(pointer: coarse)').matches)
+      G.renderer?.domElement?.requestPointerLock?.()?.catch?.(() => {});
   };
   // 고르지 않고 움직이거나(30 m) 순간이동, 집,가게에 들어가면 이미 깃든 상태 그대로 받아들인 것으로 보고 닫는다. 예전엔 카드가 수영, 비행, 집 안까지 화면 아래를 계속 가렸다
   const mv = setInterval(() => { if (!current() || left()) close(true); }, 500);
-  const kd = e => { if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(e.key === 'Enter'); } };
-  addEventListener('keydown', kd, true);
   const [yes, no] = el.querySelectorAll('button');
+  // 모달 아래의 검색, 이동, 메뉴 단축키를 막는다. 시민을 떠나는 선택은 두 번째 버튼뿐이다.
+  const kd = e => {
+    e.stopImmediatePropagation();
+    if (e.key === 'Escape') { e.preventDefault(); close(true, false); }
+    if (e.key === 'Tab') { e.preventDefault(); (D.activeElement === yes ? no : yes).focus(); }
+  };
+  addEventListener('keydown', kd, true);
+  bd.oncancel = e => { e.preventDefault(); close(true, false); };
   yes.onclick = () => close(true); no.onclick = () => close(false);
   bd.onclick = e => { if (e.target === bd) close(true); };
 }

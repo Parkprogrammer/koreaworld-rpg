@@ -228,7 +228,7 @@ export function beginOrder(g, wallet, will, shop, c, planned, act) {
       logSpend(shop.icon, shop.name, price);
       now.paid?.(shop, planned);
       act(fx, { icon: shop.icon, k: shop.k, autoOrder: true });
-      if (planned) now.fin?.(shop.name || shop.item[0]);
+      if (planned) now.fin?.(shop.name || shop.item[0], price);
       return true;
     },
   };
@@ -284,7 +284,7 @@ export function create({ g, nav, data: J, ui, coll, toast, find, active, contact
   btn.onclick = () => {
     if (!on) g.mobile?.clearVirtualInputs?.();
     go(!on && !MV.some(k => keys.has(k)));
-    toast?.(on ? fill(A.on, { 0: last?.n.displayName || '' }) : A.off);
+    toast?.(on ? fill(tch() ? A.touch : A.on, { 0: last?.n.displayName || '' }) : A.off);
   };
   // 사용자가 직접 움직이면 자동 생활을 끈다 (가상 W와 구분: isTrusted 키 입력만)
   const kd = e => {
@@ -318,9 +318,9 @@ export function create({ g, nav, data: J, ui, coll, toast, find, active, contact
       pool.push(C.late, C.late);
     }
     if (rain) pool.push(...C.rain);
-    if (h >= 22 || h < 5) pool.push(...C.night);
+    if ((h >= 22 || h < 5) && b[2] !== 'work_focus') pool.push(...C.night); // 12차: 밤 근무 중에 '들어가야겠다'는 생각은 하지 않는다
     const fm = C.fam.find(([k]) => (n.family_type || '').includes(k)); if (fm) pool.push(fm[1]);
-    pool.push(...(J.th[c.sleeping ? 'sleep' : meal(b[2], b[0])] || J.th[b[2]] || J.th.home_rest));
+    pool.push(...(J.th[c.sleeping ? (h >= 7 && h < 19 && J.th.daySleep ? 'daySleep' : 'sleep') : meal(b[2], b[0])] || J.th[b[2]] || J.th.home_rest)); // 밤 근무 뒤 낮잠은 하루 끝 생각이 아니다 (12차)
     return fill(pool[pick++ % pool.length], v);
   };
 
@@ -345,7 +345,13 @@ export function create({ g, nav, data: J, ui, coll, toast, find, active, contact
   const place = () => {
     const bs = box.style;
     if (tch()) {
-      const tops = ['god-wish', 'npc-life-btn', 'life-pill', 'mb-stick'].map(i => D.getElementById(i)).filter(e => e?.checkVisibility?.({ opacityProperty: true, visibilityProperty: true })).map(e => e.getBoundingClientRect().top).filter(t => t > 0);
+      // On a phone the expanded wish already hides the bubble. Reserve the
+      // closed chip position, so closing it cannot leave a thought above the
+      // panel in the guide's row while the guide fades back in.
+      const tops = ['god-wish', 'npc-life-btn', 'life-pill', 'mb-stick'].map(i => D.getElementById(i))
+        .filter(e => e?.checkVisibility?.({ opacityProperty: true, visibilityProperty: true }) &&
+          (e.id !== 'god-wish' || e.classList.contains('min')))
+        .map(e => e.getBoundingClientRect().top).filter(t => t > 0);
       // 소원 알약은 늦게 뜨거나 비었다가 자라므로, 없어도 그 자리(자동 생활 단추 위 30 px 띄운 한 줄)를 비워 둔다
       const bt = btn.getBoundingClientRect().top; if (bt > 0) tops.push(bt - 42);
       const top = tops.length ? Math.min(...tops) : innerHeight - 200;

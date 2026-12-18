@@ -1,13 +1,128 @@
 // Build original parametric geometry. See docs/NORTH.md for source measurements and estimates.
-import { readFileSync, writeFileSync } from 'node:fs';
-import { inflateRawSync } from 'node:zlib';
+import { mkdirSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { deflateRawSync, inflateRawSync } from 'node:zlib';
 import { packModels } from './model-kit.mjs';
 import * as riverfront from './riverfront.mjs';
 import * as towers from './towers.mjs';
 import * as venues from './venues.mjs';
+import * as regional from './regional.mjs';
+import * as stations from './stations.mjs';
 import * as streetscape from './streetscape.mjs';
+import * as historic from './py-heritage.mjs';
+import * as kaesong from './kae-heritage.mjs';
+import * as temples from './temples.mjs';
+import * as tombs from './royal-tombs.mjs';
+import * as east from './east-heritage.mjs';
+import * as west from './west-heritage.mjs';
+import * as hill from './mansu.mjs';
+import * as ring from './founding.mjs';
 const file = name => new URL('../../public/north/' + name + '.bin', import.meta.url);
 const { sites } = JSON.parse(inflateRawSync(readFileSync(file('atlas'))));
-const result = packModels(sites, { ...riverfront, ...towers, ...venues, ...streetscape });
-writeFileSync(file('models'), result);
-console.log('model bytes', result.length);
+import * as culture from './py-cultural.mjs';
+import * as ruins from './kae-ruins.mjs';
+import * as coast from './east-views.mjs';
+import * as village from './kae-hanok.mjs';
+import * as exhibition from './hyang-exhibition.mjs';
+import * as hwang from './hwang-heritage.mjs';
+import * as daesong from './daesong.mjs';
+import * as westTemples from './west-temples.mjs';
+import * as diamond from './kumgang.mjs';
+import * as koguryo from './koguryo-sites.mjs';
+import * as valley from './kae-pass.mjs';
+import * as falls from './east-falls.mjs';
+import * as palaces from './py-palaces.mjs';
+import * as paektu from './paektu.mjs';
+import * as kaecity from './kae-civic.mjs';
+import * as uphill from './mountain-paths.mjs';
+import * as amrok from './amrok.mjs';
+import * as murals from './mural-tombs.mjs';
+import * as metro from './metro-entrances.mjs';
+import * as arena from './py-arena.mjs';
+import * as northeast from './northeast.mjs';
+import * as walls from './kae-walls.mjs';
+import * as monastery from './mountain-east.mjs';
+import * as sariwon from './sariwon.mjs';
+import * as relics from './west-relics.mjs';
+import * as galleries from './py-galleries.mjs';
+import * as ports from './east-ports.mjs';
+import * as lanes from './kae-lanes.mjs';
+import * as trails from './kumgang-trails.mjs';
+import * as westCivic from './west-civic.mjs';
+import * as sanctuaries from './py-sanctuaries.mjs';
+import * as palace from './kumsusan.mjs';
+import * as parks from './py-parks.mjs';
+import * as hamgyong from './hamgyong-heritage.mjs';
+import * as peace from './kae-peace.mjs';
+import * as highland from './highland-sights.mjs';
+import * as northwest from './northwest-heritage.mjs';
+import * as ancientWest from './ancient-west.mjs';
+import * as ridge from './mansu-ridge.mjs';
+import * as moran from './moran-relics.mjs';
+import * as rason from './northeast-coast.mjs';
+import * as outings from './hwanghae-outings.mjs';
+import * as plateau from './plateau.mjs';
+import * as pyongan from './pyongan-relics.mjs';
+import * as capital from './capital-places.mjs';
+import * as eastern from './eastern-relics.mjs';
+import * as forest from './forested-relics.mjs';
+import * as tumuli from './koguryo-relics.mjs';
+import * as hyang from './hyang-relics.mjs';
+import * as songdo from './songdo-relics.mjs';
+import * as hamgyongSites from './hamgyong-relics.mjs';
+import * as westernTombs from './koguryo-west.mjs';
+import * as railHalls from './rail-halls.mjs';
+import * as hwanghaeSites from './hwanghae-relics.mjs';
+import * as diamondSites from './diamond-relics.mjs';
+import * as artsSites from './arts-places.mjs';
+import * as retail from './retail-places.mjs';
+import * as antiquity from './ancient-relics.mjs';
+import * as leisure from './leisure-places.mjs';
+import * as southwest from './southwest-relics.mjs';
+import * as inland from './inland-relics.mjs';
+import * as easttown from './easttown-relics.mjs';
+import * as riverSites from './river-places.mjs';
+import * as fortSites from './forts-relics.mjs';
+import * as showSites from './show-places.mjs';
+import * as hwangSites from './hwang-relics.mjs';
+import * as templeSites from './temple-relics.mjs';
+import * as coastSites from './coast-places.mjs';
+const heritage = {
+  ...riverSites, ...fortSites, ...showSites, ...hwangSites, ...templeSites, ...coastSites,
+  ...leisure, ...southwest, ...inland, ...easttown,
+  ...retail, ...antiquity,
+  ...hwanghaeSites, ...diamondSites, ...artsSites,
+  ...hamgyongSites, ...westernTombs, ...railHalls,
+  ...capital, ...eastern, ...forest, ...tumuli, ...hyang, ...songdo,
+  ...moran, ...rason, ...outings, ...plateau, ...pyongan,
+  ...parks, ...hamgyong, ...peace, ...highland, ...northwest, ...ancientWest, ...ridge,
+  ...galleries, ...ports, ...lanes, ...trails, ...westCivic, ...sanctuaries, ...palace,
+  ...arena, ...northeast, ...walls, ...monastery, ...sariwon, ...relics,
+  ...palaces, ...paektu, ...kaecity, ...uphill, ...amrok, ...murals, ...metro,
+  ...daesong, ...westTemples, ...diamond, ...koguryo, ...valley, ...falls,
+  ...culture, ...ruins, ...coast, ...village, ...exhibition, ...hwang,
+  ...historic, ...kaesong, ...temples, ...tombs, ...east, ...west, ...hill, ...ring,
+};
+const detailDir=new URL('../../public/north/detail/',import.meta.url);
+mkdirSync(detailDir,{recursive:true});
+const active=new Set();
+function writeDetail(bytes){
+  const data=deflateRawSync(bytes,{level:9});
+  const digest=createHash('sha256').update(data).digest('hex').slice(0,16);
+  active.add(digest+'.bin');
+  writeFileSync(file('detail/'+digest),data);
+  return digest;
+}
+const packs = [...new Set(sites.map(p=>p.pack).filter(Boolean))];
+for (const [key, group, recipes] of [
+  ['models', sites.filter(s => !s.city), { ...riverfront, ...towers, ...venues, ...streetscape }],
+  ['cities', sites.filter(s => s.city && !s.pack), { ...regional, ...stations }],
+  ...packs.map(key => [key, sites.filter(s => s.pack===key), heritage]),
+]) {
+  const data = packModels(group, recipes, writeDetail);
+  writeFileSync(file(key), data);
+  console.log(key, 'bytes', data.length);
+}
+for(const f of readdirSync(detailDir)){
+  if(/^[0-9a-f]{16}\.bin$/.test(f)&&!active.has(f))unlinkSync(new URL(f,detailDir));
+}

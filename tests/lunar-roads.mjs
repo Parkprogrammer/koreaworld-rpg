@@ -12,7 +12,7 @@ assert.equal(lunarRoads(true, at('2027-02-07') + 6e3), LUNAR_ROADS.kr[2]);
 assert.equal(lunarRoads(false, at('2027-03-02')), 1);
 assert.ok(LUNAR_ROADS.seoul[2] < LUNAR_ROADS.kr[2] && LUNAR_ROADS.seoul[1] < 1 && LUNAR_ROADS.kr[0] === 1, 'Seoul empties most');
 globalThis.__game = { weekday: 3 }; assert.equal(lunarPhase(at('2027-02-07')), 0, 'pinned weekday checks ignore the holiday'); delete globalThis.__game;
-assert.match(fs.readFileSync('src/traffic/index.js', 'utf8'), /if \(RX\?\.lunarRoads\) dn \*= RX\.lunarRoads\(krN > 0\);/);
+assert.match(fs.readFileSync('src/traffic/index.js', 'utf8'), /if \((?:!north && )?RX\?\.lunarRoads\) dn \*= RX\.lunarRoads\(krN > 0\);/);
 console.log('[PASS] Seollal and Chuseok city roads');
 // 명절 특별수송: 고속버스 운행 약 10% 늘림 (intercity.js LUNAR_EXTRA)
 {

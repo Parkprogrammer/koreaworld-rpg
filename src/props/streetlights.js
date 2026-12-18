@@ -67,7 +67,7 @@ export function createPropBlocker({ manifest, streamer, coll }) {
   const probe = { x: 0, z: 0 };
   // lit: 캠퍼스 존이 내준 간선 차도의 가로등. 캠퍼스 경계 안이라는 이유로는 막지 않는다.
   return (x, z, c = 0.45, lit = false) => {
-    if (!streamer.hasTerrainAt(x, z) || inLm(x, z, c) ||
+    if (!streamer.hasTerrainAt(x, z) || inLm(x, z, c) || streamer.korea?.north?.blocked?.(x,z,c) ||
         (!lit && camps.some(([p, a, b, c, d]) => x >= a && x <= b && z >= c && z <= d && pointInPoly(x, z, p))) || gates.some(g => Mabs(x - g.x) < 14 && Mabs(z - g.z) < 6)) return true;
     probe.x = x; probe.z = z;
     return coll.hits ? coll.hits(probe, Mmax(0.45, c)) : !!coll.push(probe, Mmax(0.45, c));
@@ -208,8 +208,10 @@ export function createStreetlights({ scene, manifest, heightAt, coverAt, streame
     stepJob(sync ? Infinity : 3);
   }
   function stepJob(ms) {
-    const t0 = performance.now(); let r;
-    while (!(r = job.g.next()).done) if (performance.now() - t0 > ms) return;
+    // the frame's shared placement deadline (src/street-props.js F): when other placement layers already used it, one step only
+    const t0 = performance.now(), F = globalThis.__koopF ||= { end: 0, tok: 0, at: 0 }, end = ms === Infinity ? Infinity : F.end || (queueMicrotask(() => { F.end = 0; }), F.end = t0 + ms);
+    let r;
+    while (!(r = job.g.next()).done) if (performance.now() > end) return;
     const { x, z } = job; job = null; apply(r.value, x, z);
   }
   function apply(lamps, x, z) {

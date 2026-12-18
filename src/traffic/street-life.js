@@ -73,7 +73,9 @@ export const wanted = {
 
 // ---- 경적 (WebAudio 합성, 파일 없음) ----
 let ctx = null;
-export function honk(dist = 20) {
+// 경적이 울린 자리와 시각(ms): 거리 시민이 그쪽으로 고개를 돌린다 (public/npc/npc.js). 소리가 꺼져 있어도 남긴다
+export function honk(dist = 20, x, z) {
+  if (Number.isFinite(x)) globalThis.__koopHonk = { x, z, t: performance.now() };
   const vol = 0.12 * (1 - dist / 110), AC = typeof window !== 'undefined' && window.AudioContext;
   if (vol < 0.01 || !AC) return;
   try {

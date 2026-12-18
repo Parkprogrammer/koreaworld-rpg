@@ -16,7 +16,7 @@ const CSS = `#god-wish{position:fixed;left:12px;bottom:206px;z-index:11;max-widt
 color:#f1f5f9;font:600 12px/1.4 system-ui,-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;box-shadow:0 4px 14px #0005;pointer-events:none;transition:opacity .3s,border-color .3s}
 #god-wish small{display:block;color:#fbbf24;font-size:10.5px;font-weight:800;letter-spacing:.04em}#god-wish em{font-style:normal;color:#c4b5fd;font-weight:700;margin-left:4px}
 #god-wish .au{pointer-events:auto;cursor:pointer;display:block;margin-top:4px;padding:3px 9px;border:0;border-radius:99px;background:#7c3aed;color:#fff;font:700 11px system-ui,sans-serif}#god-wish .au.on{background:#475569}
-#god-wish.ok{border-color:#4ade80aa}#god-wish.ok small{color:#4ade80}body.photo-mode #god-wish{display:none}
+body:has(#bigmap[style*="flex"]) #god-wish{display:none}#god-wish.ok{border-color:#4ade80aa}#god-wish.first.min{outline:2px solid #fde68a;outline-offset:3px;animation:gwPulse 1.6s ease-in-out infinite}@keyframes gwPulse{50%{outline-color:#fde68a22}}#god-wish .rp{color:#fde68a;font-weight:600;letter-spacing:0;margin-top:3px}#god-wish .hop{display:block;margin-top:5px;min-height:34px;padding:6px 10px;border-radius:9px;border:1px solid #fde68a88;background:#fde68a1f;color:#fde68a;font:inherit;font-weight:700;cursor:pointer;text-align:left}#god-wish .hop:hover{background:#fde68a33}#god-wish .hop:disabled{opacity:.6;cursor:wait}#god-wish.ok small{color:#4ade80}body.photo-mode #god-wish{display:none}
 body.mb-touch #god-wish{left:8px;bottom:calc(env(safe-area-inset-bottom,0px) + 274px);max-width:58vw;font-size:11.5px}
 body.mb-touch.mb-land #god-wish{bottom:calc(env(safe-area-inset-bottom,0px) + 224px)}
 #god-wish{padding-right:30px}#god-wish .hd{pointer-events:auto;cursor:pointer;position:absolute;top:3px;right:3px;width:24px;height:24px;border:0;border-radius:8px;background:#ffffff14;color:#e9d5ff;font:800 14px/24px system-ui,sans-serif;padding:0}
@@ -181,18 +181,22 @@ export async function start({ n, sit, v, npc, fill, onDone, hr }) {
   duo.innerHTML = `<span>${esc(L('두 컷'))}</span><span>${esc(L('동네 두 컷'))}</span>`;
   el.appendChild(duo);
   let SM = null, big = 0;
-  const upChip = () => { const c = big + (SM?.count() || 0); chip.textContent = box.result || `⭐ ${L(J.ui.chip)}${c ? ' ' + c : ''}${box.t && big ? ': ' + box.t : ''}`; };
+  // 8차 비평: '소원 4'는 무엇을 센 수인지 몰랐다. 큰 소원이 있으면 그 내용만, 작은 소원은 +N으로
+  const upChip = () => { const sm = SM?.count() || 0; chip.textContent = box.result || (box.t && big ? `⭐ ${L(J.ui.chip1 || J.ui.chip)}: ${box.t}${sm ? ` (+${sm})` : ''}` : `⭐ ${L(J.ui.chip)}${sm ? ' ' + sm : ''}`); };
   const hide = el.querySelector('.hd');
   const setMin = m => {
     const focused = el.contains(D.activeElement);
     if (m) box.photos?.close();
     el.classList.toggle('min', !!m);
+    if (!m && !s.wo) { s.wo = 1; el.classList.remove('first'); }
     chip.setAttribute('aria-expanded', String(!m));
     s.wh = m ? 1 : 0; god().sv(); upChip();
     if (focused) (m ? chip : hide).focus({ preventScroll: true });
   };
   // 기본은 작은 버튼으로 접혀 있다(화면을 가리지 않게). 데스크톱에서 펼쳐 둔 사람만 다음에도 펼친 채, 폰은 늘 접힌 채 시작
   if (s.wh !== 0 || D.body.classList.contains('mb-touch')) el.classList.add('min');
+  // 처음 받는 소원: 한 번 펼쳐 볼 때까지 칩이 천천히 빛난다 (새 플레이어가 소원이 어디 있는지 찾게)
+  if (!s.wo) el.classList.add('first');
   chip.setAttribute('aria-expanded', String(!el.classList.contains('min')));
   el.addEventListener('keydown', e => {
     if (e.key === ' ' || e.key === 'Enter') e.stopPropagation();
@@ -236,7 +240,8 @@ export async function start({ n, sit, v, npc, fill, onDone, hr }) {
   }
   if (G()) G().wishAt = Number.isFinite(at?.x) ? at : null; // 택시 행선지 (interact/city-interact.js taxi)
   G()?.ensureQuests?.().then(q => { me.won0 = q.state.won; }, () => {});
-  const dirOf = (x, z, p) => L(J.ui.dirs[Math.round(((Math.atan2(x - p.x, p.z - z) * 57.3 + 360) % 360) / 45) & 7]);
+  // 10차 비평 (폰): '14m 동'의 동이 동네 이름(○○동)처럼 읽혔다. 위쪽 일정 줄처럼 화살표를 붙인다 (북쪽 기준)
+  const dirOf = (x, z, p) => { const k = Math.round(((Math.atan2(x - p.x, p.z - z) * 57.3 + 360) % 360) / 45) & 7; return '↑↗→↘↓↙←↖'[k] + ' ' + L(J.ui.dirs[k]); };
   // 거리나 남은 시간이 바뀔 때만 새로 그리고 키보드로 고른 버튼을 유지한다.
   let sub0 = '', lastHtml = '';
   const show = sub => {
@@ -452,6 +457,11 @@ export async function start({ n, sit, v, npc, fill, onDone, hr }) {
     if (w.comfort || bn >= 2) import(U('npc/psyche.js')).then(m => m.load(D.baseURI)).then(P => {
       if (npc.life === life) P.comfort(n);
     }).catch(() => {});
+    // 답장: 안부, 인사, 고민, 기분 나누기 소원은 1분쯤 뒤 그 사람에게서 문자가 온다 (깃든 몸의 폰, 같은 몸일 때만)
+    if (w.rp) { const r0 = (n.rel || []).find(x => x[1] === (w.to === 'nb' ? 'n' : w.to)), fr = r0 && npc.who?.(r0[0]);
+      // 실제로 마주쳤을 때(30m 안에 그 사람이 있었음)나 문자로 끝냈을 때만: 그 동네만 걷고 못 만났는데 답장이 오던 것 (10차 비평)
+      const P = G()?.st?.pos, ag = fr && npc.active?.find(a => a.npc === fr), saw = byText || (ag && P && Math.hypot(ag.x - P.x, ag.z - P.z) < 30);
+      if (fr && saw) setTimeout(() => { if (npc.life !== life) return; G()?.phone?.().then(ph => { if (npc.life !== life || !ph?.inbox) return; ph.inbox('💬 ' + L(fr.displayName), L(w.rp), fr.uuid); G()?.toast?.('💬 ' + L('{0}의 답장이 왔어요').replace('{0}', L(fr.displayName))); }).catch(() => {}); }, 60000); }
     const result = byText ? (w.to === 'f' ? '{f}에게 문자를 보냈습니다' : '{nb}에게 문자를 보냈습니다') : w.e;
     const e = fill(result, v), t = s.t ||= {}; t[n.uuid] = [day(), e];
     if (w.p && !byText) { const fp = s.fp ||= {}; fp[n.uuid] = [day(), fill(w.p, v)]; const k2 = Object.keys(fp); if (k2.length > 100) delete fp[k2[0]]; } // 피드에 그 사람이 쓰는 글(public/phone/feed.js)
@@ -469,7 +479,16 @@ export async function start({ n, sit, v, npc, fill, onDone, hr }) {
     box.result = '✓ ' + e;
     big = 0; upChip(); el.classList.add('ok'); wm.innerHTML = `<small>${esc(fill(L(J.ui.done), v))}</small><span translate="no">${esc(fill(L(byText ? result : w.r), v))}</span><em>${esc(fill(L(J.ui.xp), { x: xp }))}</em>${bn > 1 ? `<small>🤝 ${esc(fill(L(bn === 3 ? J.ui.bondUp : J.ui.bondLv), { n: v.n, b: Math.min(bn, 3) }))}</small>` : ''}<small>${esc(fill(L(J.ui.today), { c: s.wd[day()], g: J.goal }))}</small>${gl ? `<small>🎉 ${esc(gl)}</small>` : ''}`;
     onDone?.(e);
-    setTimeout(() => { if (cur !== me) return; wm.innerHTML = ''; el.classList.remove('ok'); box.result = ''; upChip(); }, 12000); // 큰 소원이 끝나도 작은 소원은 남는다
+    // 마음의 파문(public/god/ripple.js): 기분이 곁의 친구, 이웃, 식구에게 번진다 (Fowler와 Christakis 2008 모형 추정)
+    import(U('god/ripple.js')).then(R => R.onWish(n).then(h => { if (!h || cur !== me || !wm.isConnected) return; wm.insertAdjacentHTML('beforeend', h); const b = wm.querySelector('[data-hop]'); b?.addEventListener('click', e => { e.stopPropagation(); b.disabled = true; b.textContent = '🕊️ …'; R.hop(b.dataset.hop).then(ok => { if (!ok && b.isConnected) b.disabled = false; }); });
+      // 다음 도울 사람: 마음 보기를 켜고 큰 지도를 연다 (파란 점을 누르면 그 사람이 목적지)
+      const nx = D.createElement('button'); nx.type = 'button'; nx.className = 'hop nx'; nx.textContent = '💗 ' + L('다음 도울 사람 찾기'); wm.append(nx);
+      nx.addEventListener('click', e => { e.stopPropagation(); const g = window.__game; import(U('god/heart.js')).then(H => { if (!H.state().on) window.__heart?.(); setTimeout(() => g?.map && !g.map.bigOpen && g.map.toggleBig(g.st), 2500); }); nx.remove(); });
+      // 나누고 싶은 순간: 지금 화면에 한 줄을 얹은 공유 카드 (public/share/share.js, 올리는 건 플레이어가 직접)
+      const sh = D.createElement('button'); sh.type = 'button'; sh.className = 'hop nx'; sh.textContent = '📸 ' + L('이 순간 공유'); wm.append(sh);
+      sh.addEventListener('click', e => { e.stopPropagation(); const k = Object.keys(god().s.gl || {}).length; window.__game?.ensureUi?.().then(u => u.share?.(`${L('{0} 씨의 소원을 들어줬어요').replace('{0}', L(n.displayName))} 💗${k ? ` ${L('빛이 닿은 구 {0}/25').replace('{0}', k)}` : ''}`)); });
+    })).catch(() => {});
+    setTimeout(() => { if (cur !== me) return; wm.innerHTML = ''; el.classList.remove('ok'); box.result = ''; upChip(); }, 24000); // 큰 소원이 끝나도 작은 소원은 남는다 (다음 사람 찾기, 공유 단추를 누를 시간)
   };
   // 가게와 시민 대화가 보내는 활동. 깃든 사람 자신의 장면 선택(u가 그 사람)은 세지 않는다
   const onAct = e => { const d = e.detail || {}; if (!me.done && w.k === 'act' && w.fx.includes(d.fx) && d.u !== n.uuid) finish(); };
