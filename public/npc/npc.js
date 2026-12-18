@@ -12,7 +12,7 @@ import { onlineHour, advanceLife } from './daily-life.js';
 import { schedulePace, streetPace, tempWalk, wxWalk } from './pace.js';
 import { idleCue, stepGait, stepPosture, writeFade, blendPoses, turnStride } from './gait.js';
 import { laugh, LAUGH_R } from './laugh-sound.js';
-import { pickStyle, styPose, walkStyleShader, bakeArmStyles, neutralPhases, switchOk, BAKE_WIDTH, ROWS, STY, strideOf, paceOf, pushesStroller, seatPhoneOn, pullsTrolley, seatCross, shopBag } from './walk-style.js';
+import { pickStyle, styPose, walkStyleShader, bakeArmStyles, neutralPhases, switchOk, BAKE_WIDTH, ROWS, STY, strideOf, paceOf, pushesStroller, seatPhoneOn, pullsTrolley, seatCross, shopBag, smokes, smokeBeat } from './walk-style.js';
 import { hypot as hy } from '../lib/hyp.js';
 // 시민(NPC) 관리자. Vite 번들 밖 모듈(lazy-entry의 extMod('npc')로 처음 쓸 때 받는다). 번들 함수와 three.js는 globalThis.__koopLib로 받고, CSS는 번들에 남는다.
 const { THREE, SEOUL_DONGS, assetUrl, segProj, mkEl, ldJ, svJ, n3, getSh, loadGlbGeometries, wanted, lifeText, FleetSpecs, T3 } = globalThis.__koopLib;
@@ -1784,6 +1784,9 @@ export function createNpcManager(
       a.restYaw = a.yaw + (a.hs0 & 1 ? 1 : -1) * (.65 + r * 2);
       // 벤치에 앉기 (public/npc/npc-places.js seat): 쉬는 활동이면 근처 빈 벤치로 걸어가 앉는다
       if (a.st = pl?.seat(a, seatClear) || pl?.door?.(a, effH())) { a.wt += 6 + r * 30; a.ph = 0; }
+      // 담배 한 대 (추정): 흡연자가 일하다, 쉬다, 먹고 나서 멈추면 반쯤은 그 자리에서 40~70초 피운다. 공원, 아이 곁, 비 오는 날은 안 피운다
+      else if (a.npc && !isKid(a.npc) && a.zone !== 'park' && !a.cmp && !a.strl && !a.trl && /work|cafe|lunch|social|dinner|errand|night|bar/.test(a.activity || '') && weather?.mode !== 'rain' && smokes(a.hs0, a.npc.age ?? 30, a.npc.sex === T.ch.sx[0]) && Math.random() < .45) {
+        a.smk = simT - (a.hs0 & 7); a.wt = max(a.wt, 40 + (a.hs0 % 31)); a.ph = 0; }
       else if (a.marketWalk && a.ch?.c === 6 && !a._rd && !a._np && canStop(a) && pl.marketAisle(market,a.x,a.z)) {
         // 구경하려 서는 곳만 통행로에서 양옆으로 한정한다.
         a.wt = a.ph = 0; a.restYaw = null;
@@ -2704,7 +2707,7 @@ export function createNpcManager(
       else if (hl || tk || a.plazaLook) { lx = px - a.x; lz = pz - a.z; lk = a.plazaLook ? 3 : 5; }
       else if (a.restYaw != null && a.wt > 0 && !a.xg) { lx = sin(a.restYaw); lz = cos(a.restYaw); lk = 3; }
       else if (g && a.kdash > simT && !mv) { lx = g.x - a.x; lz = g.z - a.z; lk = 4; } // 앞질러 와서는 돌아서 보호자를 본다
-      if (!(a.wt > 0)) { a.restYaw = null; a.ph = 0; }
+      if (!(a.wt > 0)) { a.restYaw = null; a.ph = 0; a.smk = 0; }
       const busy = mv || kr || a.plazaLook || a.st?.peer || nc || tk || gr || hl || spc || arriving || glance || linger || a.wv > 0;
       if (a.snackAt != null) {
         if (isR || wxm === 'snow') {
@@ -2856,7 +2859,7 @@ export function createNpcManager(
       if (a.wet && mv && a._av == null && cMat?.userData.grip && slot.fade.itemSize === 4 && a.ws !== STY.call && a.ws !== STY.screen && a.arch !== 'kr-senior-m' && !isKid(a.npc))
         slot.fade.setW(k, Math.round(.07 * 160 + 96) * 65536 + Math.round(min(1.95, (a.hM || 1.65) / (a.hs || 1) * .99) * 128) * 256 + Math.round(.13 * 160 + 96));
       // 손잡고 걷기: 보호자 왼손(빈손, 양수)과 아이 오른손(음수)이 둘 사이 한 점에서 만난다. 근거리 아바타는 같은 점을 a.hH로 받는다
-      a.sbH = null;
+      a.sbH = null; a.smH = null; a.smP = null;
       const hk = a.hih ? a : a.hihK?.hih && a.hihT > simT - .3 && liveAct.get(a.hihK.npc?.uuid) === a.hihK ? a.hihK : null, hg = hk && (hk === a ? g : a);
       a.hH = null;
       if (hk && hg) {
@@ -2891,6 +2894,13 @@ export function createNpcManager(
       else if (a.sph && a.sit && !mv && a._av == null && cMat?.userData.grip && slot.fade.itemSize === 4 && !(a.soloCanopy || a.sharedCanopy || a.passGrip || a.liftGrip)) {
         const hs = a.hs || 1, b = .012 * Math.sin(simT * .9 + (a.hs0 & 31));
         slot.fade.setW(k, Math.round(min(.99, .06 / hs) * 160 + 96) * 65536 + Math.round(min(1.95, ((a.st?.seatHeight ?? .45) + .36 + b) / hs) * 128) * 256 + Math.round(min(.99, .3 / hs) * 160 + 96));
+      }
+      // 담배: 빈손(왼쪽)이 허리 앞(쉼)과 입(한 모금) 사이를 오간다. 근거리 아바타와 연기(npc-places)도 a.smH, a.smP를 쓴다
+      else if (a.smk && !mv && !a.sit) {
+        const [kk, p] = smokeBeat(simT - a.smk), s0 = sin(a.yaw), c0 = cos(a.yaw), hs = a.hs || 1, hM = a.hM || 1.65;
+        const X = (.13 - .08 * kk) * hs, Z = (.2 - .05 * kk) * hs, Y = hM * (.56 + .29 * kk);
+        a.smH = { x: a.x + c0 * X + s0 * Z, y: (a._gy ?? a.y ?? 0) + Y, z: a.z - s0 * X + c0 * Z }; a.smP = p >= 0 ? p : null;
+        if (a._av == null && cMat?.userData.grip && slot.fade.itemSize === 4 && !(a.soloCanopy || a.sharedCanopy || a.passGrip || a.liftGrip)) slot.fade.setW(k, Math.round(min(.99, X / hs) * 160 + 96) * 65536 + Math.round(min(1.95, Y / hs) * 128) * 256 + Math.round(cl(Z / hs, -.6, .99) * 160 + 96));
       }
       else if (nc && a.say && !mv && !a.sit && a._av == null && cMat?.userData.grip && slot.fade.itemSize === 4 && !(a.soloCanopy || a.sharedCanopy || a.passGrip || a.liftGrip)) {
         const b = Math.max(0, Math.sin(simT * 5.3 + (a.hs0 & 63))) ** 2;

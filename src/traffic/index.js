@@ -586,6 +586,14 @@ export function buildRoadGraph(mapRoads, places, zones, mapOW, mapW, opt) {
   }
   // 빌드 전용 격자는 반환되는 clearRoad 클로저가 같은 스코프를 붙잡아 남으므로 비운다(약 4MB)
   [cellTouch, nodeGrid, segG, candGrid].map(m => m.clear());
+  // 곧게 이어지는 두 간선은 맞닿는 점에서 같은 방향(두 방향의 평균)을 쓴다: 바깥 차로가 꺾인 이음매에서 앞뒤로 건너뛰지 않게 (중앙선에서 6 m 떨어진 차로가 6도 꺾임에서 0.7 m)
+  const inE = new Map();
+  for (const e of edges) if (e) { let a = inE.get(e.v); if (!a) inE.set(e.v, a = []); a.push(e); }
+  for (const o of edges) if (o) {
+    let b = null, bd = .96;
+    for (const i of inE.get(o.u) || []) { const d = i.dx1 * o.dx0 + i.dz1 * o.dz0; if (d > bd && i.u !== o.v) { bd = d; b = i; } }
+    if (b && !b.j1) { const x = b.dx1 + o.dx0, z = b.dz1 + o.dz0, l = Mhypot(x, z); o.j0 = b.j1 = [x / l, z / l]; }
+  }
   return { nodes, edges, lights, busStops, edgeBuckets, maskedHanEdges, clearRoad, restored };
 }
 
@@ -605,12 +613,16 @@ function sampleEdgeAt(e, motion, out) {
     if (j >= 0 && j + 1 < C.length) {
       // Adjacent arc segments can differ by a factor of twenty.
       const i = 2 * j, len = C[j + 1] - C[j] || 1;
-      const f = Mabs(t - .5) * (e.ring ? 2 * seg / (seg + len) : 1), r = f / len;
+      // Blend only within 15 m of the vertex: over half of a long segment the normal (and the body) turned far off the
+      // segment the car actually follows, a 15 deg crab on a 62 m piece with the lane 5 m off the line (Yeouido 13733).
+      const f = e.ring ? Mabs(t - .5) * 2 * seg / (seg + len) : Mmax(0, .5 - (t < .5 ? t : 1 - t) * seg / (2 * Mmin(15, seg * .5, len * .5))), r = f / len;
       const x = out[2] * (1-f) + (P[i+2] - P[i]) * r, z = out[3] * (1-f) + (P[i+3] - P[i+1]) * r;
       const l = Mhypot(x, z) || 1;
       out[2] = x / l; out[3] = z / l;
     }
   }
+  const J = idx ? null : t < .5 ? e.j0 : null, K = idx + 2 < C.length || t < .5 ? null : e.j1, Q = J || K;
+  if (Q) { const f = Mmax(0, 1 - (J ? t : 1 - t) * seg / Mmin(10, seg * .5)), x = out[2] * (1 - f) + Q[0] * f, z = out[3] * (1 - f) + Q[1] * f, l = Mhypot(x, z) || 1; out[2] = x / l; out[3] = z / l; }
   if (e.ys) { out[4] = e.ys[idx] + (e.ys[idx + 1] - e.ys[idx]) * t; out[5] = (e.ys[idx + 1] - e.ys[idx]) / seg; }
 }
 
@@ -2523,7 +2535,9 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
                 ag.lane === o.ref.lane && (ag.pk === ag.edge) === (o.ref.pk === ag.edge) && (ag.turn || o.ref.turn || om[0] <= m[0] || Mabs(ag.lo - o.ref.lo) <= lim) ||
                 Mabs(ownOff(ag, ag.edge, om[0]) - o.ref.lo) > lim)) continue;
           }
-        } else if (o.kind === 1 && lat > lim && m[1] < 2 && along < ag.len * 0.5 + 6 && (dx * tz - dz * tx > 0 ? -1 : 1) * (o.vx * tz - o.vz * tx) * 4 > lat - lim) {
+        } else if (o.kind === 1 && lat > lim && along > 0 && along < look + o.r && (dx * tz - dz * tx > 0 ? -1 : 1) * (o.vx * tz - o.vz * tx) * (m[1] < 2 ? along < ag.len * 0.5 + 6 ? 4 : 0 : Mmax(0, along - ag.len * 0.5) / m[1] + 1) > lat - lim) {
+          // A moving car also keeps out of the path of a crossing walker who reaches its lane before it has passed plus 1 s
+          // (a 서울대입구 bus at 41 km/h drove through a walker who stepped in from 4 m beside its lane, estimate).
           // 서 있거나 막 움직이려는 차는 내 앞길 쪽으로 걸어오는 차도 위 보행자가 4초 안에 닿을 거리면 출발하지 않는다(추정).
           // 가속이 실제만큼 느려지자 보행자가 다가오는 횡단보도로 출발했다가 그 위에 멈춰 섰다(서울대입구 우회전 차).
         } else if (lat > lim || along > look + o.r || o.kind === 3 && (-Msin(st.car.yaw) * tx - Mcos(st.car.yaw) * tz < -0.5 && lat > ag.wid * 0.5 + pR - 0.4 || aheadOfPlayer(x, z, tx, tz) || ag.blockT > 5 && lat > ag.wid * 0.5 + 1.3)) continue;
@@ -2869,9 +2883,9 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
       let want = y || ag.hl?.a ? n - 1 : follow ? ag.lane : ag.turn === 2 ? n - 1 : ag.turn === 1 ? 0 : ag.isBus || ag.kind === 'truck' || ag.fz ? n - 1 : ag.otE === e ? ag.otL : !ag.lane && e.kr && !e.c && n > 1 ? 1 : ag.lane; /* 고속도로 1차로는 앞지른 뒤 비움 */
       if (e.rw) want = RW.want(ag, e, m[0], want);
       if (y && ag.lane === n - 1 && n > 1) sp = Mmin(sp, 5);
-      // 신호 교차로 정지선 앞 30 m는 진로변경 제한선(실선) 구간이라 옮기지 않는다(긴 간선만, 짧은 간선은 12 m).
+      // 신호 교차로 정지선 앞 30 m는 진로변경 제한선(실선) 구간이라 옮기지 않는다(짧은 간선에서 회전 차로로 가야 하는 차만 12 m까지).
       // 깜빡이는 옮기기 전 30 m(시행령 별표 2) 또는 1.5~3초, 교차로 60 m 안은 1.2초.
-      if (want !== ag.lane && rem > (e.el >= 0 && e.L > 90 && !y ? 30 : 12) && ag.lane % 1 === 0) {
+      if (want !== ag.lane && rem > (e.el >= 0 && (e.L > 90 || !ag.turn) && !y ? 30 : 12) && ag.lane % 1 === 0) {
         ag.sig = want > ag.lane ? 2 : 1;
         // A signal can outlast the approach. The curve already ends in
         // a fixed lane. Keep that lane until we arrive, then check its
@@ -3091,7 +3105,8 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
       const step = lv * dt;
       if (err > 0 ? step >= err : err < 0 ? step <= err : true) { ag.lo = lt; ag.lv = 0; } else { ag.lo += step; ag.lv = lv; }
     }
-    { const lm = laneMin(e, ag.wid, m[0]), hm = laneRight(e, m[0]) - ag.wid * 0.5 - 0.3; if (lm <= hm) ag.lo = Mmax(lm, Mmin(hm, ag.lo)); }
+    // 길이 바뀐 직후 4 m 안에서는 연석 한계로 한 프레임에 0.35 m까지만 당긴다: 좁아지는 다음 길로 넘어가며 옆으로 1 m 넘게 건너뛰던 것 (traffic-smooth)
+    { const lm = laneMin(e, ag.wid, m[0]), hm = laneRight(e, m[0]) - ag.wid * 0.5 - 0.3; if (lm <= hm) { const c = Mmax(lm, Mmin(hm, ag.lo)) - ag.lo; ag.lo += m[0] < 4 && dt ? Mmax(-.35, Mmin(.35, c)) : c; } }
     let tx = _sampleOut[2], tz = _sampleOut[3];
     const cx = _sampleOut[0], cz = _sampleOut[1];
     let lo = ag.lo;
