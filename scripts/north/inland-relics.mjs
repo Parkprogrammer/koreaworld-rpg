@@ -447,7 +447,10 @@ export function sunchonDongam(m) {
     [17.489,18.564,2.124,-.064],[19.086,14.13,1.932,-.087],[18.671,-3.581,2.231,-.058],
     [19.009,-13.85,1.967,-.092],[17.31,-18.538,2.151,-.059],[10.061,-19.01,1.971,-.083],
     [-6.848,-18.566,1.961,-.063],[-18.58,-18.946,2.012,-.094]]);
-  fieldTrail(m,[[-1.905,19.056,2.104,-.032],[-2.282,24.763,2.177,-.077],[-4.811,29.804,2.274,-.196],[-7.541,33.144,1.773,-1.328]]);
+  // Follow the sloping edge of the 10 m terrain cells. The low end fades
+  // into the field before the player reaches the outer path.
+  fieldTrail(m,[[-1.905,19.056,2.104,-.032],[-2.282,24.763,2.177,-.119],[-3.451,27.183,2.237,-.269],
+    [-4.811,29.804,2.274,-.446],[-6.338,31.669,2.139,-.574],[-7.541,33.144,1.773,-.925]]);
   // Low patches of tufts and crushed straw leave walking room outside.
   for(let i=0;i<mound.length;i++){
     const a=mound[i],b=mound[(i+1)%mound.length];

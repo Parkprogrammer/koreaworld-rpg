@@ -443,7 +443,8 @@ assert.ok(boxes.length && boxes.every(p=>p.x0<p.x1 && p.z0<p.z1 && Number.isFini
 const heritage=Object.values(sites).filter(s=>s.pack);
 assert.ok(heritage.length>=184);
 assert.ok(heritage.filter(s=>s.finish==='relics').length>=18);
-assert.ok(heritage.filter(s=>s.finish==='places').length>=6);
+assert.ok(heritage.filter(s=>s.finish==='places').length>=19);
+assert.ok(heritage.filter(s=>s.finish==='monuments').length>=22);
 assert.ok(crowns.get('kumyaGinkgo')?.every(v=>v>0));
 assert.ok(heritage.filter(s=>s.finish==='grounds').length>=17);
 assert.ok(heritage.filter(s=>s.finish==='outings').length>=15);
@@ -701,6 +702,24 @@ for(const p of heritage) {
     displayHour=12;
     await checkStairs(p,nearby,0,37.5,19,2.04);
     await checkStairs(p,nearby,-3.7,-26.5,-17.1,2.04);
+  }
+  if (p.key==='anhakTombs') {
+    await crossSite(p,nearby,[[-18.4,24.1,-0.742],[-18.4,10.2,-0.307],[-25.3,11.42,-0.363],[-29.54,9.96,-0.33],[-29.54,6.32,-0.213]]);
+    await crossSite(p,nearby,[[-18.4,15.4,-0.47],[-18.33,4.17,-0.118],[-18.71,-10.32,0.333]]);
+  }
+  if (p.key==='suyangWall') {
+    await crossSite(p,nearby,[[-1.85,17.58,-4.382],[-1.85,1.35,-0.254],[2.716,-7.62,1.996],[2.72,-14.15,3.562]]);
+    await crossSite(p,nearby,[[2.72,-13.34,3.359],[-11.38,-14.53,3.62],[-10.82,-1.45,4.432],[-19.63,-1.35,4.432]]);
+    await crossSite(p,nearby,[[2.72,-13.34,3.359],[14.3,-12.65,3.166],[14.6,-1.6,3.328],[5.61,-1.71,3.328],[5.62,2.24,3.328],[1.21,2.24,3.328]]);
+  }
+  if (p.key==='yonanWall') {
+    await crossSite(p,nearby,[[0.4,-10.74,0.038],[0.4,-7.7,0.496],[0.4,-4.6,1.281],[0.4,-0.91,1.668]]);
+    await crossSite(p,nearby,[[-17.72,-1.46,0.372],[0.68,-1.46,1.668],[18.87,-1.46,2.964]]);
+  }
+  if (p.key==='cheonghaeWall') {
+    await crossSite(p,nearby,[[-192,0,0],[-137,0,0]]);
+    await crossSite(p,nearby,[[-180.72,38,0],[-162.7,38,0]]);
+    await crossSite(p,nearby,[[-177.43,169,0],[-154.21,169,1.95]]);
   }
   if(p.key==='kaesonPark') {
     const parts=movingParts.get(p.key);

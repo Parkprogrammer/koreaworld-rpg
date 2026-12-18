@@ -81,7 +81,14 @@ import * as leisure from './leisure-places.mjs';
 import * as southwest from './southwest-relics.mjs';
 import * as inland from './inland-relics.mjs';
 import * as easttown from './easttown-relics.mjs';
+import * as riverSites from './river-places.mjs';
+import * as fortSites from './forts-relics.mjs';
+import * as showSites from './show-places.mjs';
+import * as hwangSites from './hwang-relics.mjs';
+import * as templeSites from './temple-relics.mjs';
+import * as coastSites from './coast-places.mjs';
 const heritage = {
+  ...riverSites, ...fortSites, ...showSites, ...hwangSites, ...templeSites, ...coastSites,
   ...leisure, ...southwest, ...inland, ...easttown,
   ...retail, ...antiquity,
   ...hwanghaeSites, ...diamondSites, ...artsSites,
