@@ -76,10 +76,12 @@ export function createAmbientSim(N, rand = Math.random) {
   // and pulls back where the pavement narrows.
   const latBase = c => c.c <= 3 ? .8 : c.c === 4 ? .6 : .55;
   let EE = null;
+  // open paving beside the line (setbacks, station squares) counts only along main roads in station and commercial zones
+  const openSide = c => c.c <= 1 && (c.zn === 'subway' || c.zn === 'commercial');
   function room(c) {
     if (c._wr !== undefined) return;
-    const b = latBase(c); let r = 0, l = 0, n = 0;
-    if (EE?.width) for (const f of [.25, .5, .75]) { at(c, c.l * f, 0); const w = EE.width(P.x, P.z, -P.tz, P.tx); if (w) { n++; r = max(r, w[0]); l = max(l, w[1]); } }
+    const b = latBase(c), op = openSide(c); let r = 0, l = 0, n = 0;
+    if (EE?.width) for (const f of [.25, .5, .75]) { at(c, c.l * f, 0); const w = EE.width(P.x, P.z, -P.tz, P.tx, op); if (w) { n++; r = max(r, w[0]); l = max(l, w[1]); } }
     c._wr = n ? max(b, min(10, r - .5)) : b; c._wl = n ? max(b, min(10, l - .5)) : b; c._pv = n > 0;
   }
   const latMax = (c, sgn) => c._wr === undefined ? latBase(c) : sgn < 0 ? c._wl : c._wr;
@@ -254,9 +256,9 @@ export function createAmbientSim(N, rand = Math.random) {
     latT[i] = clampLat(c, latT[i]);
     if (c._pv && EE?.pave && (pvT[i] -= dt) <= 0) {
       pvT[i] = .8 + rand() * .4; at(c, s[i], sg[i]);
-      const b = latBase(c), lt = latT[i];
-      if (abs(lt) > b && !EE.pave(P.x - P.tz * lt, P.z + P.tx * lt)) latT[i] = abs(lt) * .5 > b ? lt * .5 : (lt < 0 ? -b : b);
-      if (abs(lat[i]) > b + .2 && !EE.pave(x[i], z[i])) latT[i] = lat[i] < 0 ? -b : b;
+      const b = latBase(c), lt = latT[i], op = openSide(c);
+      if (abs(lt) > b && !EE.pave(P.x - P.tz * lt, P.z + P.tx * lt, op)) latT[i] = abs(lt) * .5 > b ? lt * .5 : (lt < 0 ? -b : b);
+      if (abs(lat[i]) > b + .2 && !EE.pave(x[i], z[i], op)) latT[i] = lat[i] < 0 ? -b : b;
     }
     lat[i] += max(-.7 * dt, min(.7 * dt, latT[i] - lat[i]));
     s[i] += d[i] * v[i] * dt;

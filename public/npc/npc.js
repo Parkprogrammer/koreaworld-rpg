@@ -1845,15 +1845,16 @@ export function createNpcManager(
     flow: c => ambFlow.get(c.tx + ',' + c.tz) || null,
     // which side of the chain is the kerb (carriageway within 3.5 m): +1 for the +lat side (-tz, tx), else -1
     kerb: (x, z, nx, nz) => coll.kindAt?.(x + nx * 3.5, z + nz * 3.5) === 1 ? 1 : coll.kindAt?.(x - nx * 3.5, z - nz * 3.5) === 1 ? -1 : 0,
-    // pavement on each side of the chain line (metres along +lat and -lat, .7 m steps to 12 m), null when the line is not on pavement
-    width: (x, z, nx, nz) => {
+    // pavement on each side of the chain line (metres along +lat and -lat, .7 m steps to 12 m), null when the line is not on pavement.
+    // open: paved urban ground with no building and no carriageway counts too (tower setbacks, station squares; cover 0, roofAt none)
+    width: (x, z, nx, nz, open) => {
       if (!coll.kindAt || coll.kindAt(x, z) !== 2) return null;
       let a = 0, b = 0;
-      while (a < 12 && coll.kindAt(x + nx * (a + .7), z + nz * (a + .7)) === 2) a += .7;
-      while (b < 12 && coll.kindAt(x - nx * (b + .7), z - nz * (b + .7)) === 2) b += .7;
+      while (a < 12 && ambE.pave(x + nx * (a + .7), z + nz * (a + .7), open)) a += .7;
+      while (b < 12 && ambE.pave(x - nx * (b + .7), z - nz * (b + .7), open)) b += .7;
       return [a, b];
     },
-    pave: (x, z) => coll.kindAt?.(x, z) === 2,
+    pave: (x, z, open) => { const k = coll.kindAt?.(x, z); return k === 2 || !!open && k === 0 && coverAt?.(x, z) === 0 && !(rfA(x, z) > -1e9); },
     ground: (x, z) => { const y = swA(x, z); return y > -1e8 ? y : heightAt(x, z); },
     walk: (mx, mz, dx, dz, x, z, y) => {
       if (!walkSignal(mx, mz, dx, dz)) return false;
