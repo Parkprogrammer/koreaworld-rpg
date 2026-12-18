@@ -13,7 +13,7 @@ import { FleetSpecs } from './fleet/specs.js';
 import './mobile-touch.css';
 import './avatar/avatar.css';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { createSearchManager, parseExternalMapInput } from './search/index.js';
+import { createSearchManager, parseExternalMapInput, loadSearchBody } from './search/index.js';
 import { createTrafficManager, loadTrafficPack } from './traffic/index.js';
 import { createStreetlights } from './props/streetlights.js';
 import { createBusStops } from './props/bus-stops.js';
@@ -256,7 +256,7 @@ export function createLazy(A) {
       R.npc = (await extMod('npc')).createNpcManager(scene, camera, detectSeoulDistrictStrict, manifest, heightAt, coverAt, streamer, coll, st, env, weather, isLow, toast);
       await R.npc.readyPromise; return R.npc;
     },
-    search: () => (R.search = createSearchManager({ manifest, st, teleport: safeTeleport, onToast: toast, bridges, map, streamer })),
+    search: async () => (await loadSearchBody(), R.search = createSearchManager({ manifest, st, teleport: safeTeleport, onToast: toast, bridges, map, streamer })),
     community: async () => (R.community = (await extMod('community')).createCommunityManager({ manifest, st, streamer, map, teleport: safeTeleport, onToast: toast })),
     async shot(lat, lon, heading = 0, eye = 2.2, pitch = 0, fov = 75, snap = 20) {
       let [x, z] = toXZ(lat, lon);
