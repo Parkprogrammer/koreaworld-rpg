@@ -71,9 +71,10 @@
       if (!m) continue;
       if (p.lit === '역' && NOSTN.test(m[1] + '역') && !exact.has(sq(m[1]))) continue; // '상업지역'은 역 이름이 아니다
       if (m.slice(1).some((c, i) => (p.mult[p.names[i]] && !NUM.test(c)) || (p.strict && /\S\s+\S/.test(c.trim()) && !NUM.test(c)))) continue;
-      let v = p.v; lastP = p;
+      let v = p.v;
       // 직업({o})이 문장 가운데 오면 소문자로 ('Can I finish the small shop owner work today?', 11차 비평). 고유명사처럼 보이는 것(대문자 둘 이상)은 그대로
       p.names.forEach((n, i) => { const c = m[i + 1]; let x = p.mult[n] > 0 ? big(c, p.mult[n]) : part(c); if (n === 'o' && v.indexOf('{o}') > 0 && exact.has(sq(c)) && /^[A-Z][a-z]+(?: [a-z&]+)*$/.test(x)) x = x[0].toLowerCase() + x.slice(1); v = v.split('{' + n + '}').join(x); });
+      lastP = p; // 자리 채우기(part)가 안에서 look을 다시 불러 lastP를 바꾸므로 끝에 둔다 ('🌇 해넘이 도장: {0}..'가 그림 글자 떼기로 빠지던 것)
       return v.replace(/ {2,}/g, ' ').replace(/ ([,.)])/g, '$1').trim();
     }
     return null;
@@ -132,7 +133,8 @@
     // A key written for the whole text ("🏆 {0} 도시철도 역 수집 완성! +{1} XP, {2}원") comes first: its own Korean covers most of the text,
     // so splitting at "!" or ", " (where a short pattern such as "🏆 {0}!" would romanize the rest as a name) is not tried
     if (!exact.has(t)) { const hc = (t.match(/[가-힣]/g) || []).length, w = hc && look(t, Math.ceil(hc * 0.6)); if (w && !HAN.test(w)) return (em && lastP && !lastP.re.source.startsWith('^' + esc(em[1].trim())) && emx()) || w; }
-    if (em) { const x = emx(); if (x) return x; }
+    // 같은 그림 글자로 시작하는 키는 이름 자리가 길어도(한글 비율 기준에 못 미쳐도) 그림 글자 떼기보다 먼저 ('🌇 해넘이 도장: 강화 마니산 ..')
+    if (em) { const w2 = look(t, 3); if (w2 && !HAN.test(w2) && lastP?.re.source.startsWith('^' + esc(em[1].trim()))) return w2; const x = emx(); if (x) return x; }
     // 키 자체가 쉼표를 품고 줄 전체에 맞으면(한글 6자 이상) 문장, 쉼표로 나누기보다 먼저 ('{0} {1} 시간, {2}(으)로 가 볼까요?'가 '동네' 뒤에서 잘려 'It's Jung Walk', 10차 비평)
     if (!exact.has(t) && t.includes(', ')) { const w0 = look(t); if (w0 && !HAN.test(w0) && lastP && lastP.h >= 6 && /, /.test(lastP.re.source)) return w0; }
     // Several sentences in one text node (citizen talk, news): when every sentence has its own entry, use those.
@@ -428,6 +430,9 @@
     if (typeof s !== 'string' || !s) return '';
     const exactName = exact.get(sq(s));
     if (exactName != null) return exactName;
+    // Keep the original search key for mixed and branded building names.
+    // Display labels still use the English place dictionary and type suffix.
+    if (keepKo(s) && BRAND.test(s)) return s;
     const value = romanize(s, 1);
     return PTYPE.some(([, generic]) => value === generic) ? s : value;
   }
