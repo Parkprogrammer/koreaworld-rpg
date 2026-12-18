@@ -147,7 +147,7 @@ const consumers = {
   'seoul-dongs.json': ['src/seoul-boot.js'],
   // 서울 소방서, 119안전센터 응급 출동(src/traffic/index.js, 번들 밖 public/carjack/carjack.js 도 읽음)
   'seoul-emergency.json': ['src/traffic/index.js'],
-  'seoul-markets.json': ['public/news/news.js', 'src/props/rooftop-props.js'],
+  'seoul-markets.json': ['public/news/news.js', 'public/npc/npc.js', 'src/props/rooftop-props.js'],
   'school-zones.json': ['src/streamer.js', 'src/traffic/index.js'],
   'market-gates-seoul.json': ['public/props-ext/market-gates-seoul.js'],
   'seoul-small-parks.json': ['public/props-ext/small-parks-seoul.js'],
