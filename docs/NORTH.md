@@ -26,6 +26,12 @@ The paired panels are original, static illustrations placed only at the three st
 
 [거리 사진 자료 / Street references](NORTH_PHOTOS.md)
 
+### 유적과 문화 경관 / Historic sites and cultural landscapes
+
+[지역별 명소와 자료](NORTH_HERITAGE.md)에서 검색 이름과 현장 사진 출처를 볼 수 있다. 만수대대기념비의 계단, 개성민속려관의 개울 양쪽 골목, 강서삼묘 입구와 묘향산 보현사 마당은 걸어서 둘러볼 수 있다. 지역에 다가갈 때만 그곳의 세부 모형을 읽는다. 멀어지면 장면과 충돌 영역, 보행면을 함께 해제한다.
+
+The [site guide](NORTH_HERITAGE.md) lists search names and photographic references. Walk the steps on Mansu Hill, the lanes on both sides of the stream at the Kaesong Folk Hotel, the approach to the Kangso tombs or the court of Pohyon Temple. Site packs load on approach. Moving away releases the geometry, collision shapes and walking surfaces together.
+
 ## 휴전선과 메모리 / Crossing and memory
 
 남한에서 시작할 때 북쪽 지형, 시설, 교통 자료를 받지 않는다. 전국 지도와 지명 검색에는 외곽선과 이름을 담은 작은 목록을 쓴다. 경계에 접근하면 250 m 간격의 분류표로 이동할 지역을 판단한다. 게임 경계는 행정구역 자료를 바탕으로 그린 근삿값이다. 실제 휴전선이나 통행 가능 구간을 안내하지 않는다.
@@ -60,9 +66,9 @@ The combined OSM and Overture derived vector database is available under ODbL 1.
 
 ## 표현 범위와 오차 / Evidence and limits
 
-건물 외곽선에서 만든 입체 1,253,236개에는 한 건물의 여러 부분도 포함된다. 지붕색은 태그를 우선한다. 화질과 피복 조건을 통과한 위성 화소로 평양 82,717개, 나머지 여섯 도시 51,490개를 분류했다. 10 m 화소는 작은 집이나 이웃 지붕을 함께 담을 수 있다. 개성 구시가지의 일부 낮은 집은 사진에 보이는 어두운 기와를 참고해 표현했다. 지표 고도는 40 m 간격으로 다시 표본화했다. 난간, 처마, 돌계단, 교량 부재와 야간 조명은 외관 추정이다.
+건물 외곽선에서 만든 입체 1,253,035개에는 한 건물의 여러 부분도 포함된다. 지붕색은 태그를 우선한다. 화질과 피복 조건을 통과한 위성 화소로 평양 82,685개, 나머지 여섯 도시 51,468개를 분류했다. 10 m 화소는 작은 집이나 이웃 지붕을 함께 담을 수 있다. 개성 구시가지의 일부 낮은 집은 사진에 보이는 어두운 기와를 참고해 표현했다. 지표 고도는 40 m 간격으로 다시 표본화했다. 난간, 처마, 돌계단, 교량 부재와 야간 조명은 외관 추정이다.
 
-The 1,253,236 rendered volumes include separate parts of larger buildings. Tagged roof colours take precedence. Satellite samples passed quality and land-cover filters for 82,717 volumes near Pyongyang and 51,490 in the six other cities. A 10 m pixel may include two roofs. Some small low buildings in the old town of Kaesong receive dark tile roofs by analogy with street photographs. Elevation is resampled to a 40 m grid. Railings, eaves, stairs, bridge members and lighting are estimates.
+The 1,253,035 rendered volumes include separate parts of larger buildings. Tagged roof colours take precedence. Satellite samples passed quality and land-cover filters for 82,685 volumes near Pyongyang and 51,468 in the six other cities. A 10 m pixel may include two roofs. Some small low buildings in the old town of Kaesong receive dark tile roofs by analogy with street photographs. Elevation is resampled to a 40 m grid. Railings, eaves, stairs, bridge members and lighting are estimates.
 
 평양 높이 추정기는 인접한 1.5 km 구역을 함께 제외하는 5분할 검증을 한다. OSM 높이 또는 층수에 3.1 m를 곱한 대용값과 비교한 절대 오차 중앙값은 9,173개에서 3.55 m다. 기존 높이 추정값이 있던 4,488개에서는 8.65 m에서 3.41 m로 줄었다. 60 m 이상 556개에서는 23.93 m로 오차가 크다.
 
