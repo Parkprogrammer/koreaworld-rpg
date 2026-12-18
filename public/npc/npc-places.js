@@ -796,7 +796,9 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
         const sun = !rain && ps && !a.strl && !a.trl && !a.sit && !a.stall && (q >>> 3) % 100 < PS.p; // 양산 (K.psol, 추정)
         const shared = rain && a.sharedCanopy?.weight > 0 && a.sharedCanopy;
         const underAwning = a.stall && a._cid === a.stall;
-        const open=rain && (q >>> 5) % 100 < ub || sun || shared || a.passGrip || sn && q % 10 < 3 && !a._cid?.startsWith('sn:');
+        // 버스 정류장 지붕 아래 서 있으면 우산을 접는다 (서울 쉘터 7.9 x 1.9 m 지붕, src/props/bus-stops.js xsS. 지나가는 사람은 그대로 쓴다)
+        const xs = rain && !(a.gaitMode > 0) && !a.sit && scene.userData?.xsS, underRoof = !!xs && xs.some(r => { const dx = a.x - r.x, dz = a.z - r.z; if (dx * dx + dz * dz > 25) return false; const u = dx * r.tx + dz * r.tz, v = dz * r.tx - dx * r.tz + .1; return Math.abs(u) < 3.9 && Math.abs(v) < .95; });
+        const open=shared || a.passGrip || !underRoof && (rain && (q >>> 5) % 100 < ub || sun || sn && q % 10 < 3 && !a._cid?.startsWith('sn:'));
         // Changing weather can interrupt the fold. Reverse from the current
         // phase, but never borrow a chair pose or a two-person exchange.
         const free=!a.sit && !a.snack && a.fadeMode!==-2 && !a.passGrip && !shared;
