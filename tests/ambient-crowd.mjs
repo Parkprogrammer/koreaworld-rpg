@@ -246,3 +246,14 @@ assert.ok(AMB.rIn === 0 && AMB.rOut <= 260, 'no hole around the player, reach bo
   assert.ok(m.stats.trios >= 5 && n > 100 && near < n * .01 && lev > .5 * n, 'threes walk abreast (a moment closer when the leader steps round someone)');
 }
 console.log('[ambient] ok');
+// children out alone (not at a school gate) get a parent beside them at the child's pace
+{
+  let q = 55; const r = () => ((q = (q * 1103515245 + 12345) >>> 0) / 4294967296), m = createAmbientSim(120, r);
+  let kid = false; const kids = new Set();
+  const E6 = { ...E, density: () => .4, pairs: 0, look: (i, sd) => { kid = sd % 5 === 0; if (kid) kids.add(i); else kids.delete(i); return kid ? 1 : 0; }, lookAdult: (i) => { kid = false; kids.delete(i); return 0; }, escort: () => kid };
+  for (let f = 0; f < 300; f++) m.frame(dt, E6);
+  let alone = 0, withAdult = 0;
+  for (const i of kids) if (m.ch[i]) { const j = m.mate[i]; if (j >= 0 && m.mate[j] === i && !kids.has(j)) withAdult++; else alone++; }
+  console.log(`[ambient] children: ${withAdult} with an adult, ${alone} alone, escorted ${m.stats.escorted}`);
+  assert.ok(withAdult > 5 && alone <= withAdult * .1, 'children walk with an adult');
+}
