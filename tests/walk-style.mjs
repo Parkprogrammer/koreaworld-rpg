@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import * as T from 'three';
-import { STYLES, STY, styPose, styOf, pickStyle, phoneShare, crowdPerson, walkStyleShader, nearPose, bakeArmStyles, ARM_BONES } from '../public/npc/walk-style.js';
+import { STYLES, STY, styPose, styOf, pickStyle, phoneShare, crowdPerson, walkStyleShader, nearPose, bakeArmStyles, BAKED, BAKE_WIDTH, strideOf, paceOf } from '../public/npc/walk-style.js';
 
 // 1. 인코딩: 자세 경계(0.5)와 번호가 그대로 남는다
 for (let s = 0; s < 16; s++) for (const q of [0, .2, .49, .4999, .5, .51, .8, .99]) for (const mode of [-1, 0, 1, 2]) {
@@ -55,12 +55,12 @@ const f32 = new Float32Array(raw.length + 720);
 for (let i = 0; i < raw.length; i++) f32[i] = raw[i] / ba.quantScale;
 for (let i = 0; i < tpl.grip.length; i++) f32[raw.length + i] = tpl.grip[i] / ba.quantScale;
 const t0 = performance.now(), baked = bakeArmStyles(f32, ba.texWidth, ids, f32.subarray(raw.length)), bakeMs = performance.now() - t0;
-assert.equal(baked.length, 18 * 4 * 16 * ids.length * 16);
+assert.equal(baked.length, BAKE_WIDTH * 4 * 16 * ids.length * 16);
 assert.ok(bakeMs < 400, 'bake time ' + bakeMs);
 const M4 = (row, b) => { const o = (row * ba.texWidth + b * 3) * 4; return new T.Matrix4().set(...f32.subarray(o, o + 12), 0, 0, 0, 1); };
-const W4 = (s, ar, c, b) => { const o = (((s * ids.length + ar) * 16 + c) * 18 + ARM_BONES.indexOf(b) * 3) * 4; return new T.Matrix4().set(...baked.subarray(o, o + 12), 0, 0, 0, 1); };
+const W4 = (s, ar, c, b) => { const o = (((s * ids.length + ar) * 16 + c) * BAKE_WIDTH + BAKED.indexOf(b) * 3) * 4; return new T.Matrix4().set(...baked.subarray(o, o + 12), 0, 0, 0, 1); };
 // plain에 가방도 지팡이도 없으면 원래 걷기 행과 같다
-for (let c = 0; c < 16; c++) for (const b of ARM_BONES) assert.ok(W4(0, ids.indexOf('kr-youth-m'), c, b).equals(M4(ids.indexOf('kr-youth-m') * 48 + c, b)), 'plain is the raw walk');
+for (let c = 0; c < 16; c++) for (const b of BAKED) assert.ok(W4(0, ids.indexOf('kr-youth-m'), c, b).equals(M4(ids.indexOf('kr-youth-m') * 48 + c, b)), 'plain is the raw walk');
 for (let c = 0; c < 16; c++) for (const b of [11, 12, 13]) assert.ok(W4(STY.lively, ids.indexOf('kr-senior-m'), c, b).equals(M4(ids.indexOf('kr-senior-m') * 48 + c, b)), 'cane arm untouched');
 // 관절 위치(바인드 공간)는 grip 행의 어깨, 팔꿈치, 손목
 const jointAt = (ar, L, k) => { const n2 = 2 * ar + (L ? 0 : 1), o = raw.length + (Math.floor(n2 / 8) * ba.texWidth + n2 % 8 * 7 + k) * 4; return new T.Vector3(f32[o], f32[o + 1], f32[o + 2]); };
@@ -79,6 +79,47 @@ for (const [ar, id] of ids.entries()) for (let s = 0; s < 16; s++) {
   (swingOf[id] ||= {})[STYLES[s][0]] = +(hi - lo).toFixed(3);
 }
 assert.ok(worstGap < .006, 'arm joints stay attached, worst gap ' + worstGap);
+// 다리와 머리: 관절(원래 장면들에서 최소제곱으로 구한 점)이 붙어 있고, 보폭 배 순서대로 발목이 앞뒤로 움직이며, 발이 바닥에 크게 묻히지 않는다
+const jLS = (ar, p, c) => {
+  const A = new T.Matrix3().set(0, 0, 0, 0, 0, 0, 0, 0, 0), v = new T.Vector3(), m = new Array(9).fill(0);
+  for (let f = 0; f < 20; f++) { const P = M4(ar * 48 + f, p).elements, C = M4(ar * 48 + f, c).elements; for (let r = 0; r < 3; r++) { const a = [P[r] - C[r], P[4 + r] - C[4 + r], P[8 + r] - C[8 + r]], b = C[12 + r] - P[12 + r]; for (let i = 0; i < 3; i++) { v.setComponent(i, v.getComponent(i) + a[i] * b); for (let k = 0; k < 3; k++) m[i * 3 + k] += a[i] * a[k]; } } }
+  return v.applyMatrix3(A.set(...m).invert());
+};
+let legGap = 0, sink = 0;
+const ankle = {};
+for (const [ar, id] of ids.entries()) {
+  const J = { 5: jLS(ar, 4, 5), 15: jLS(ar, 14, 15), 16: jLS(ar, 15, 16), 18: jLS(ar, 17, 18), 19: jLS(ar, 18, 19) };
+  let raw0 = Infinity;
+  for (let c = 0; c < 16; c++) raw0 = Math.min(raw0, J[16].clone().applyMatrix4(M4(ar * 48 + c, 16)).y, J[19].clone().applyMatrix4(M4(ar * 48 + c, 19)).y);
+  for (let s = 0; s < 16; s++) {
+    let lo = Infinity, hi = -Infinity, low = Infinity;
+    for (let c = 0; c < 16; c++) {
+      for (const [p, b] of [[4, 5], [15, 16], [18, 19]]) { const P = b === 5 ? M4(ar * 48 + c, 4) : W4(s, ar, c, p); legGap = Math.max(legGap, J[b].clone().applyMatrix4(P).distanceTo(J[b].clone().applyMatrix4(W4(s, ar, c, b)))); }
+      const a = J[16].clone().applyMatrix4(W4(s, ar, c, 16)), b2 = J[19].clone().applyMatrix4(W4(s, ar, c, 19));
+      lo = Math.min(lo, a.z); hi = Math.max(hi, a.z); low = Math.min(low, a.y, b2.y);
+    }
+    sink = Math.max(sink, raw0 - low);
+    (ankle[id] ||= {})[STYLES[s][0]] = +(hi - lo).toFixed(3);
+  }
+}
+assert.ok(legGap < .01, 'leg and head joints stay attached, worst gap ' + legGap);
+assert.ok(sink < .03, 'feet sink below the raw walk by at most 3 cm, got ' + sink);
+for (const [id, w] of Object.entries(ankle)) assert.ok(w.power > w.plain && w.plain > w.screen && w.screen > w.shuffle, id + ' stride order ' + JSON.stringify(w));
+for (let s = 0; s < 16; s++) assert.ok(Math.abs(strideOf(s) * 1 - STYLES[s][6]) < 1e-9 && paceOf(s) <= 1 && paceOf(s) > .8);
+// 자세 행: 주머니 손은 엉덩이 옆, 뒷짐 손은 등 뒤, 화면 손은 가슴 앞, 화면 볼 때 고개를 숙인다
+const om = ids.indexOf('kr-youth-m');
+const wristAt = (s, L, c = 4) => jointAt(om, L, 2).applyMatrix4(W4(s, om, c, L ? 9 : 13));
+const shoulderAt = L => jointAt(om, L, 0).applyMatrix4(M4(om * 48 + 16, L ? 7 : 11));
+for (const L of [true, false]) {
+  const sh0 = shoulderAt(L), pk = wristAt(STY.pocket, L), bh = wristAt(STY.behind, L);
+  assert.ok(pk.y < sh0.y - .3 && pk.y > wristAt(0, L).y - .05 && pk.z > sh0.z - .05 && Math.abs(pk.x) < Math.abs(sh0.x) + .06, 'pocket hand at the hip ' + pk.toArray());
+  assert.ok(bh.z < sh0.z - .08 && bh.y < sh0.y - .25 && Math.abs(bh.x) < Math.abs(sh0.x), 'hands behind the back ' + bh.toArray());
+}
+const sc = wristAt(STY.screen, true), sh0 = shoulderAt(true);
+assert.ok(sc.z > sh0.z + .15 && sc.y > wristAt(0, true).y + .15 && sc.y < sh0.y, 'screen hand in front of the chest ' + sc.toArray());
+const nose = (s, c = 4) => new T.Vector3(0, 0, 1).transformDirection(W4(s, om, c, 5));
+if (process.env.WS_DBG) console.log('nose', nose(STY.screen).toArray(), nose(0).toArray(), nose(STY.low).toArray());
+assert.ok(nose(STY.screen).y < nose(STY.plain).y - .25, 'head down over the screen');
 for (const [id, w] of Object.entries(swingOf)) {
   assert.ok(w.lively > w.plain && w.plain > w.reserved && w.reserved > w.shuffle && w.shuffle > w.pocket, id + ' swing order ' + JSON.stringify(w));
   assert.ok(w.pocket < .3 * w.plain && w.behind < .3 * w.plain, id + ' still hands');
@@ -90,7 +131,25 @@ const geo = (await import('../public/npc/npc-geo.js')).create(T);
 blendPoses(sh, true); geo.blink(sh); geo.look(sh); walkStyleShader(sh, { value: null }, ids.length);
 assert.match(sh.vertexShader, /void bM0\(int b,int y0,int y1,float f,out vec4 r0,out vec4 r1,out vec4 r2\)\{\nint x=b\*3;\nint upper=/, 'grip code stays in the raw fetch');
 assert.match(sh.vertexShader, /int ya=\(_sty\(\)\*9\+y0\/48\)\*16/);
+assert.match(sh.vertexShader, /b==5\|\|b>=7&&b!=10/, 'head, arms and legs read the baked rows');
 assert.ok(sh.uniforms.uSw.value.length === 16 && sh.uniforms.uW);
 assert.ok((sh.vertexShader.match(/_h3\.z/g) || []).length >= 2, 'sway pivots at the waist');
-console.log('[PASS] walk styles: encoding, phone share', phone.toFixed(3), 'cold pockets', cold(STY.pocket).toFixed(3), 'joint gap', worstGap.toFixed(4), 'm, bake', bakeMs.toFixed(0), 'ms');
+// 4. 걸음 밖 개성: 서 있을 때 버릇이 성격을 따른다 (불안 높으면 자기 접촉, 외향이면 두리번, 성실하면 시계)
+const { idleCue } = await import('../public/npc/gait.js');
+const cues = b5 => {
+  const n = {}; let t = 0, waits = 0;
+  for (let p = 0; p < 300; p++) {
+    const a = { hs0: p * 7919 + 1, wt: 30, b5, activity: 'shopping', npc: { age: 35 } };
+    for (let i = 0; i < 40; i++) { a.restIn = 0; const k = idleCue(a, .1, false, false, 15); if (k !== 'none') { n[k] = (n[k] || 0) + 1; t++; waits += a.restIn; } }
+  }
+  const f = k => (n[k] || 0) / t;
+  return { self: f('neck') + f('scratch') + f('sleeve'), look: f('look') + f('hips'), watch: f('watch'), gap: waits / t };
+};
+const calm = cues([0, 0, 0, 0, -1.5]), anx = cues([0, 0, 0, 0, 1.5]), intro = cues([0, 0, -1.5, 0, 0]), extra = cues([0, 0, 1.5, 0, 0]), cons = cues([0, 1.5, 0, 0, 0]);
+assert.ok(anx.self > calm.self + .12 && anx.gap < calm.gap, 'anxious people touch themselves more and fidget sooner ' + JSON.stringify([anx, calm]));
+assert.ok(extra.look > intro.look + .1 && extra.gap < intro.gap, 'extraverts look around more');
+assert.ok(cons.watch > cues([0, -1.5, 0, 0, 0]).watch + .05, 'conscientious people check the time');
+console.log('[PASS] walk styles: encoding, phone share', phone.toFixed(3), 'cold pockets', cold(STY.pocket).toFixed(3), 'joint gap', worstGap.toFixed(4), 'leg gap', legGap.toFixed(4), 'sink', sink.toFixed(3), 'm, bake', bakeMs.toFixed(0), 'ms');
+console.log('  idle habits self-touch anxious/calm', anx.self.toFixed(2), calm.self.toFixed(2), 'look extra/intro', extra.look.toFixed(2), intro.look.toFixed(2));
+console.log('  ankle stride (m):', JSON.stringify(ankle['kr-office-m']));
 console.log('  left wrist swing (m):', JSON.stringify(swingOf['kr-office-m']));

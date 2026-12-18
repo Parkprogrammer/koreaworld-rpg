@@ -429,19 +429,19 @@ export function createAmbientSim(N, rand = Math.random) {
         const mx = x[i] - ox, mz = z[i] - oz, ml = hypot(mx, mz);
         if (ml > 1e-4) { const ty = atan2(mx, mz), dy = atan2(sin(ty - yaw[i]), cos(ty - yaw[i])); yaw[i] += dy * min(1, dt * 6); }
         gait[i] = v[i] > .12 ? 1 : 0;
-        ph[i] = E.phase ? E.phase(ph[i], ml, arch[i]) : (ph[i] + ml * .7) % 1;
+        ph[i] = E.phase ? E.phase(ph[i], ml, arch[i], i) : (ph[i] + ml * .7) % 1;
       } else if (S === WAIT) {
         stats.wait++;
         sg[i] = at(ch[i], s[i], sg[i]);
         const tx = P.x - P.tz * lat[i], tz = P.z + P.tx * lat[i], k = min(1, dt * 3);
         const ox = x[i], oz = z[i]; x[i] += (tx - x[i]) * k; z[i] += (tz - z[i]) * k;
         const ml = hypot(x[i] - ox, z[i] - oz);
-        if (ml > .01 * dt * 60) { gait[i] = 1; ph[i] = E.phase ? E.phase(ph[i], ml, arch[i]) : (ph[i] + ml * .7) % 1; } else gait[i] = 0;
+        if (ml > .01 * dt * 60) { gait[i] = 1; ph[i] = E.phase ? E.phase(ph[i], ml, arch[i], i) : (ph[i] + ml * .7) % 1; } else gait[i] = 0;
         // face the crossing
         const l = nx[i]; if (l) { const p = l[0].p, j = l[1] === -1 ? 2 * l[4] : l[1] ? p.length - 2 : 0, ty = atan2(p[j] - x[i], p[j + 1] - z[i]); yaw[i] += atan2(sin(ty - yaw[i]), cos(ty - yaw[i])) * min(1, dt * 4); }
       } else if (S === CROSS) {
         stats.cross++; gait[i] = 1;
-        ph[i] = E.phase ? E.phase(ph[i], v[i] * dt, arch[i]) : (ph[i] + v[i] * dt * .7) % 1;
+        ph[i] = E.phase ? E.phase(ph[i], v[i] * dt, arch[i], i) : (ph[i] + v[i] * dt * .7) % 1;
         ob.push(i);
       } else {
         stats.stop++;
@@ -480,7 +480,7 @@ export function createAmbientSim(N, rand = Math.random) {
 
 // Rendering: the citizen merged geometry split by archetype (drawRange on shared buffers, so no copy), one InstancedMesh per
 // archetype, the citizen material with a screen door fade. Per instance culling against the camera frustum.
-import { pickStyle, styPose, crowdPerson } from './walk-style.js';
+import { pickStyle, styPose, crowdPerson, strideOf } from './walk-style.js';
 
 export function createAmbientCrowd(o) {
   const { THREE, scene, G, mat, archs, animName, look, phase, low } = o;
@@ -531,7 +531,7 @@ export function createAmbientCrowd(o) {
     const k = o.pick ? o.pick(sd, old, usable) : usable[sd % usable.length];
     const M = meshes[k]; looks[i] = look(M.id, sd, M.h); pers[i] = crowdPerson(M.id, sd); styT[i] = 0;
     return k;
-  }, phase: (p, dist, k) => phase(p, dist, meshes[k]?.id) };
+  }, phase: (p, dist, k, i) => phase(p, i == null ? dist : dist / strideOf(sty[i]), meshes[k]?.id) }; // 보폭이 짧은 걸음걸이는 발걸음이 잦다
   let camX = 0, camZ = 0;
   const seenAt = (x, z, y) => { const dd = hypot(x - camX, z - camZ); if (dd > AMB.seen) return false; sp.center.set(x, (y || 0) + .9, z); return fr.intersectsSphere(sp); };
   function frame(dt, E, camera) {

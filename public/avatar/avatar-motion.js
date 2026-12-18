@@ -1348,7 +1348,7 @@ export function stepCitizenMotion(THREE, ins, dt, spd, clip, a) {
   }
   const key = clip || (moving ? run ? 'run' : 'walk' : 'idle');
   const scale = ins.w.scale.z / (ins.sc0 || 1);
-  const rate = !clip && moving ? clipRateOf(ins.p.body, spd, +run, scale) : 1;
+  const rate = !clip && moving ? clipRateOf(ins.p.body, spd, +run, scale * (run ? 1 : STYLES[a.ws | 0]?.[6] || 1)) : 1;
   const pq = ins.pq ||= ins.pb.map(b => b?.quaternion.clone());
   for (let i = 0; i < pq.length; i++) ins.pb[i]?.quaternion.copy(pq[i]);
   restoreGrip(ins);
@@ -1406,8 +1406,15 @@ function walkStyle(THREE, ins, a, motion, walking, dt) {
   mo.walkPhone = Mx(0, Mn(1, (mo.walkPhone || 0) + (phone ? dt * 2.5 : -dt * 3)));
   if (mo.walkPhone > 0) mo.walkPhoneT = mo.walkPhoneT >= 1 && mo.walkPhoneT < 4.3 ? mo.walkPhoneT + dt : 1;
   const w = mo.moveW * (1 - mo.runW);
-  if (!walking || w < .01 || umbrella || !ins.ac?.walk) return;
+  if (!walking || w < .01 || !ins.ac?.walk) return;
   const T = ins.wsQ ||= [new THREE.Quaternion(), new THREE.Quaternion(), new THREE.Quaternion()];
+  // 보폭: 넓적다리와 정강이 회전을 Idle 쪽으로 줄이거나 늘린다. 발걸음 빠르기는 clipRateOf에 같은 배를 넘겨 발이 미끄러지지 않게 맞춘다
+  const k = 1 + (S[6] - 1) * w;
+  if (Ma(k - 1) > .005) for (const bi of [4, 5, 6, 7]) {
+    const b = ins.pb[bi], idle = b && clipQ(ins, 'idle', b, 0, T[0]);
+    if (idle) b.quaternion.copy(idle).multiply(qPow(T[2].copy(idle).invert().multiply(b.quaternion), k));
+  }
+  if (umbrella) return;
   const walk = ins.ac.walk, wd = walk.getClip().duration, rd = ins.ac.run?.getClip().duration;
   const runT = rd ? ((walk.time / wd + .4) % 1) * rd : 0;
   for (const side of [0, 1]) {

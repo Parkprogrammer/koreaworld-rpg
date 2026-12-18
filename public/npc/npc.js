@@ -11,7 +11,7 @@ import { exchangeNews, confideOnce, introduceNeighbour, localPair, canWaveBack, 
 import { onlineHour, advanceLife } from './daily-life.js';
 import { schedulePace, streetPace, tempWalk, wxWalk } from './pace.js';
 import { idleCue, stepGait, stepPosture, writeFade, blendPoses, turnStride } from './gait.js';
-import { pickStyle, styPose, walkStyleShader, bakeArmStyles, STY } from './walk-style.js';
+import { pickStyle, styPose, walkStyleShader, bakeArmStyles, BAKE_WIDTH, STY, strideOf, paceOf } from './walk-style.js';
 import { hypot as hy } from '../lib/hyp.js';
 // 시민(NPC) 관리자. Vite 번들 밖 모듈(lazy-entry의 extMod('npc')로 처음 쓸 때 받는다). 번들 함수와 three.js는 globalThis.__koopLib로 받고, CSS는 번들에 남는다.
 const { THREE, SEOUL_DONGS, assetUrl, segProj, mkEl, ldJ, svJ, n3, getSh, loadGlbGeometries, wanted, lifeText, FleetSpecs, T3 } = globalThis.__koopLib;
@@ -2549,7 +2549,9 @@ export function createNpcManager(
           { tempC: weather?.liveData?.tempC, hour: h, rain: isR, t: simT, umbrella: !!(a.soloCanopy || a.sharedCanopy || a.passGrip || a.liftGrip) });
         a.wsPh = a.ws === STY.call || a.ws === STY.screen;
       }
-      a.spd = a.spd0 * (1 + .06 * up - .1 * a.sq) * wxV;
+      // 보폭과 속도(STYLES 6, 7열): 다리 동작 폭이 줄면 같은 거리에 발걸음이 잦아지고(gait.js), 휴대폰을 보면 조금 느려진다. 바뀔 때는 1초쯤에 걸쳐 따라간다
+      a.wsK = strideOf(a.ws); a.wsV = (a.wsV ?? 1) + (paceOf(a.ws) - (a.wsV ?? 1)) * Math.min(1, dt * 1.2);
+      a.spd = a.spd0 * (1 + .06 * up - .1 * a.sq) * wxV * a.wsV;
       slot.r[k * 3] = (phase - floor(phase)) + (abs(a.hdY) > .01 ? 1 + round((cl(a.hdY, -1.2, 1.2) + 1.2) * 100) : 0); slot.r[k * 3 + 1] = a.gaitMode;
       writeFade(a, slot.fade, k, slot.i);
       // 표정(aAnim.z 소수부): 오늘 기분으로 입꼬리. 말 거는 상대나 인사할 때는 더 웃는다
@@ -2904,19 +2906,21 @@ export function createNpcManager(
     for (let i = 0; i < i16.length; i++) f32[i] = i16[i] / qs;
     boneTex = new DataTexture(f32, ba.texWidth || 60, (ba.texHeight || 180) + (grip ? 3 : 0), RGBAFormat, FloatType);
     boneTex.minFilter = boneTex.magFilter = NearestFilter; boneTex.generateMipmaps = boneTex.flipY = false; boneTex.needsUpdate = true; uB.value = boneTex;
-    // 걸음걸이 개성: 스타일별 팔 뼈 행을 한 번 구워 둔다(walk-style.js). 관절 좌표(grip 행)가 있는 새 템플릿에서만
+    // 걸음걸이 개성: 스타일별 머리, 팔, 다리 뼈 행을 한 번 구워 둔다(walk-style.js). 관절 좌표(grip 행)가 있는 새 템플릿에서만
     let uW = null;
     if (grip && ba.framesPerArchetype === 48) {
-      // 먼저 원래 걷기 행으로 채우고(수 ms), 스타일은 프레임을 나눠 구운 뒤 한 번만 다시 올린다(한 번에 굽기 약 0.1초, 멈춤 방지)
+      // 먼저 원래 걷기 행으로 채우고(수 ms), 스타일은 스타일 하나 x 아키타입 절반씩(조각마다 약 2~8 ms) 나눠 구운 뒤 한 번만 다시 올린다(한 번에 굽기 약 0.12초, 멈춤 방지)
       const NA = ars.length, ids = ars.map(a => a.id), joints = f32.subarray(i16.length), data = bakeArmStyles(f32, ba.texWidth, ids, joints, { raw: true });
-      const wt = new DataTexture(data, 18, 16 * NA * 16, RGBAFormat, FloatType);
+      const wt = new DataTexture(data, BAKE_WIDTH, 16 * NA * 16, RGBAFormat, FloatType);
       wt.minFilter = wt.magFilter = NearestFilter; wt.generateMipmaps = wt.flipY = false; wt.needsUpdate = true; uW = { value: wt, NA };
       styleTex = wt;
       (async () => {
-        for (let s = 0; s < 16; s++) {
+        const cache = {};
+        const half = NA >> 1, parts = [[...Array(half).keys()], [...Array(NA - half).keys()].map(i => i + half)];
+        for (let s = 0; s < 16; s++) for (const arches of parts) {
           await new Promise(r => (globalThis.requestIdleCallback || setTimeout)(r, { timeout: 500 }));
           if (disposed || styleTex !== wt) return;
-          bakeArmStyles(f32, ba.texWidth, ids, joints, { out: data, styles: [s] });
+          bakeArmStyles(f32, ba.texWidth, ids, joints, { out: data, styles: [s], arches, cache });
         }
         wt.needsUpdate = true;
       })();
