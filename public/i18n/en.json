@@ -13345,5 +13345,8 @@
   "공원이나 광장에서 주변 활동을 열고 원하는 놀이를 골라요.": "In parks and plazas, open Nearby activities and pick a game.",
   "엽서 저장": "Save postcard",
   "멈춘 뒤 시작을 누르세요": "Stand still, then tap Start",
-  "아래 칸에 닿을 때 차기": "Tap to kick in the lower zone"
+  "아래 칸에 닿을 때 차기": "Tap to kick in the lower zone",
+  "(깃들어 사는 동안 먼저 받은 {v} 뺌)": "({v} already paid while you lived as them)",
+  "깃들어 사는 동안 먼저 받은 임금 {v}는 이번 월급에서 빠졌어요.": "{v} already paid while you lived as them was taken out of this pay.",
+  "{0}시간, +{1}원": "{0} h, +{1} won"
 }
