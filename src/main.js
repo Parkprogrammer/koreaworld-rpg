@@ -9,6 +9,7 @@ import { SEOUL_DONGS, SEOUL_HERO_LANDMARKS, detectSeoulDistrictStrict } from './
 import { afterStartPaint, firstFrames, hideStandIn, startWhenReady } from './startup.js';
 import { createEnvironment } from './environment.js';
 import { makeMap } from './map.js';
+import { regionTravel } from './region-travel.js';
 import { makeSuit, setThrust, capsuleGeo } from './suit.js';
 import { buildHanRiverSystem, HAN_BRIDGES } from './hanriver.js';
 import { sessionTime } from './session-time.js';
@@ -185,7 +186,7 @@ const getLazy = once(() => import('./lazy-entry.js').then(m => m.createLazy([
   clampW, isLow, toast, getPerson, setSkinMode, setMode, toggleCar, triggerActionG, teleport, safeTeleport,
   mergeSubwayStations, getRoofProgress, updateCamera, updateHud, fleet, traffic, avatar, weather, subway,
   quests, zones, landmarks, () => univOnline, ensureFleet, a => { streetProps = a; }, () => streetProps,
-  assetUrl, () => getJ('data/subway-stations.json'), toXZ, WB, velVec, _shotP, p => { photo = p; },
+  assetUrl, () => getJ('data/subway-stations.json'), toXZ, WB, velVec, _shotP, p => { photo = p; }, border,
 ])));
 const ensKeys = UI.ensK.split(','), ensFns = ensKeys.map(k => once(() => getLazy().then(L => L[k]())));
 const [ensureFleet, ensureAvatar, ensureTraffic, ensureWeather, ensureSubway, ensureQuests, ensureMobile, ensureRooftops, ensureRacing, ensureZones, ensureSearch, ensureCommunity] = ensFns;
@@ -286,7 +287,7 @@ const kH = [
 const keyActions = Object.fromEntries(UI.kMap.map((k, i) => [k, kH[i]]));
 
 addEventListener('keydown', e => {
-  if (e.repeat) return;
+  if (e.repeat || border.busy) return;
   // 여정 모듈이 지금 맡은 키(물가의 Shift+K 등)는 본 게임 키로 쓰지 않음(src/key-claims.js)
   if (claimed(e)) return;
   if (suitCine.on && !/^(Shift|Control|Alt|Meta)/.test(e.code)) { suitCine.skip(); return; }
@@ -390,7 +391,11 @@ function toggleCar(force = false) {
 }
 
 const syncP = () => { person.position.copy(P); updateCamera(1 / 60); };
-async function teleport(x, z) {
+const border = regionTravel(streamer, () => {
+  keys.clear(); velVec.set(0, 0, 0); st.flyVel.set(0, 0, 0); C.speed = 0;
+}, toast);
+async function teleport(x, z, prepared = false) {
+  if (prepared !== true && border.needed(x,z) && !await border.travel(x,z)) return false;
   st.tpFrom = [P.x, P.z, performance.now()]; // 출발점: public/journey 철도 여행 카드
   if (st.mode === 'drive') setMode('walk');
   fleet.stowParachute(true);
@@ -404,11 +409,29 @@ async function teleport(x, z) {
   await ensureLandmarks(); await R.landmarks?.ensureNear?.(P);
   landmarks.update(P, camera, clock.elapsedTime); updateHud(1); map.drawMini(st, camera, true);
 }
-async function safeTeleport(x, z, label) {
+let changingWorld = false;
+async function safeTeleport(x, z, label, lat, lon, options) {
+  if (border.busy || changingWorld) return false;
   tmp.set(x, 0, z); clampW(tmp);
-  const tx = tmp.x, tz = tmp.z;
-  if (!inCore(tx, tz)) await streamer.ensureInitial(tx, tz);
-  await teleport(tx, tz);
+  let tx = tmp.x, tz = tmp.z;
+  // Keep the previous position stationary until the destination is committed.
+  // Otherwise the first frame after loading KP immediately unloads it in KR.
+  const transition = border.needed(tx,tz);
+  if (transition) changingWorld = true;
+  try {
+    if (transition && !await border.travel(tx,tz,options?.spawn)) return false;
+    if (options?.approach && st.mode !== 'fly') {
+      const view = streamer.korea?.north?.view(label,tx,tz);
+      if (view) {
+        [tx, tz, st.camYaw, st.camPitch] = view;
+        st.yaw = st.camYaw - PI;
+      }
+    }
+    if (!inCore(tx, tz)) await streamer.ensureInitial(tx, tz);
+    await teleport(tx, tz, true);
+  } finally {
+    if (transition) changingWorld = false;
+  }
   if (st.mode !== 'fly') {
     const g = surfaceAt(P.x, P.z), roof = coll.roofAt(P.x, P.z, Infinity);
     if (roof > g + .5) { const r = streamer.nearestRoad(P.x, P.z, 55); if (r) P.set(r.x, surfaceAt(r.x, r.z), r.z); else P.y = roof; }
@@ -611,7 +634,7 @@ function enterCity(pk, bs, named, loading) {
   const prepare = async ready => {
     if (pk && Number.isFinite(pk.lat) && Number.isFinite(pk.lon)) {
       const [x, z] = toXZ(pk.lat, pk.lon);
-      const moved = safeTeleport(x, z).then(() => toast(HP[3] + (pk.label || $(HP[12])?.textContent || T[27])));
+      const moved = safeTeleport(x, z, pk.label, pk.lat, pk.lon, { spawn:true });
       await Promise.all([moved, named?.ready]);
       const view = streamer.korea?.north?.view(pk.label, x, z);
       if (view && Mh(view[0]-x,view[1]-z)<2) {
@@ -651,12 +674,31 @@ function enterCity(pk, bs, named, loading) {
 let fpsT = 0, frames = 0; univOnline = createUnivOnline({ scene, st, onToast: toast, deps: { makePerson, makeSuit, camera, keys, teleport: safeTeleport, vehicleModel: id => ensureFleet().then(f => f.model(id)), isAircraft: () => fleet.isAircraft, heightAt, getPerson, setMode, map, nearestRoad: (x, z, r) => streamer.nearestRoad(x, z, r) } });
 
 function stepWorld(dt, fdt, live) {
+  if (border.busy || changingWorld) return;
+  const prevX=P.x, prevY=P.y, prevZ=P.z;
   syncTime();
   if (suitCine.on) { suitCine.update(dt, st); dt *= .3; } // 변신 중 세상은 슬로모션
   mobile.update(dt, fdt);
   if (traffic.wanted?.held && st.mode === 'walk' && !st.seat && st.onGround) velVec.set(0, 0, 0);
   else if (st.mode === 'walk' && !traffic.riding && !suitCine.on) updateWalk(dt); else if (st.mode === 'fly') updateFly(dt);
-  fleet.update(dt, keys, velVec); R.racing?.update(dt, env.tod); traffic.update(dt, P, C.pos, R.npc); avatar.update(dt, st, fleet, velVec);
+  fleet.update(dt, keys, velVec); R.racing?.update(dt, env.tod); traffic.update(dt, P, C.pos, R.npc);
+  if (border.needed(P.x,P.z,true)) {
+    const target = P.clone();
+    P.set(prevX,prevY,prevZ);
+    if (st.mode === 'drive') C.pos.copy(P);
+    border.travel(target.x,target.z).then(ok => {
+      if (ok) {
+        P.copy(target);
+        if (st.mode !== 'fly') P.y = surfaceAt(P.x,P.z,P.y);
+        if (st.mode === 'drive') C.pos.copy(P);
+      } else {
+        if (autoFly.on) stopAF();
+        if (C.ai) { C.ai = null; C.onTakeover?.(); }
+      }
+    });
+    return;
+  }
+  avatar.update(dt, st, fleet, velVec);
   if (live && st.mode === 'drive') $(HP[15]).textContent = Ma(Mr(C.speed * 3.6));
   if (flightFx.update(dt, st.mode === 'fly', P, st.flyVel, skimY, FLY_MAX, env.tod === 'night')) toast('💥 소닉붐! 베이퍼 콘 (마하 0.82)');
   updateCamera(dt); flightFx.shakeCam(camera); streamer.update(P, velVec, false, camera); zones.update(P); landmarks.update(P, camera, clock.elapsedTime);

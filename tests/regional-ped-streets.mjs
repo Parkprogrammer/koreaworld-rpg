@@ -1,5 +1,5 @@
 // 지방 도심 보행 거리(public/props/ped-streets.js + ped-streets-data.js) 검사 (node tests/regional-ped-streets.mjs)
-//  1. 굽기 --check, 자료: 네 거리(동성로, 광복로, 충장로, 은행동) 바닥 250 m 이상, 끝 4곳 이상씩, 자료에 글(한글) 없음
+//  1. 굽기 --check, 자료: 동성로, 광복로, 충장로, 은행동, 성안길, 춘천 명동길 바닥 250 m 이상, 끝 4곳 이상씩, 자료에 글(한글) 없음
 //  2. 조각 청크마다 워커 빌드(3 × 3) + placeSteps: 결정적, 유한; 거리마다 화분대 6, 의자 4, 가로등 6, 볼라드 8 이상;
 //     소품,볼라드 자리가 건물 밖, 차도(등급 ≤ 5) 0.15 m 밖, 지상 선로 2 m 밖; 가로등 현수기 판이 글 없는 색 상자(단색 instanceColor);
 //     바닥 판(가운데가 건물 안인 조각은 없음) 윗면이 판 가운데 지반 + 도로 높이 이상; 바닥 조각 가운데가 건물 안인 것 2% 이하
@@ -9,13 +9,21 @@ import fs from 'node:fs';
 import path from 'node:path';
 import * as THREE from 'three';
 import { WORKER_TABLES, ROAD_Y } from '../src/worker-tables.js';
+import { roadDepth } from '../src/surface-highlights.js';
 import { ROOF_PALETTE, CHUNK_SIZE } from '../src/chunk-format.js';
 import { ChunkCollider } from '../src/streamer.js';
 import { pathToFileURL } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { railOf, segD } from '../scripts/lib/korea-cells.mjs';
 import { createKoreaStreamer } from '../src/korea-stream.js';
-import { PED_STREETS } from '../public/props/ped-streets-data.js';
+import { PED_STREETS as original } from '../public/props/ped-streets-data.js';
+import { PED_STREETS_MORE } from '../public/props/ped-streets-more-data.js';
+import { PED_STREETS_CHUNCHEON } from '../public/props/ped-streets-chuncheon-data.js';
+import { IDS, slotsOf } from '../public/props/ped-streets.js';
+import * as RC from '../public/npc/regional-crowd.js';
+
+const data = [original, PED_STREETS_MORE, PED_STREETS_CHUNCHEON];
+const PED_STREETS = { p: data.flatMap(d => d.p), e: data.flatMap(d => d.e) };
 
 const manifest = JSON.parse(fs.readFileSync('public/chunks/manifest.json', 'utf8'));
 const O = manifest.origin;
@@ -23,10 +31,30 @@ const ab = b => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength);
 // 1
 execFileSync(process.execPath, ['scripts/bake-ped-streets.mjs', '--check'], { stdio: 'pipe' });
 { const t = fs.readFileSync('public/props/ped-streets-data.js', 'utf8'); assert.ok(!/[가-힣]/.test(t.slice(t.indexOf('export const'))), 'no text in the data'); }
-const IDS = ['dongseong', 'gwangbok', 'chungjang', 'eunhaeng'];
-for (let s = 0; s < 4; s++) {
+execFileSync(process.execPath, ['scripts/bake-ped-streets.mjs', '--set', 'chuncheon', '--check'], { stdio: 'pipe' });
+assert.deepEqual(IDS, ['dongseong', 'gwangbok', 'chungjang', 'eunhaeng', 'seongan', 'chuncheon']);
+assert.deepEqual(slotsOf(), slotsOf(PED_STREETS.p, PED_STREETS.e), 'shops reserve all street furniture slots');
+for (let s = 0; s < IDS.length; s++) {
   const m = PED_STREETS.p.filter(q => q[6] === s).reduce((a, q) => a + q[3], 0), e = PED_STREETS.e.filter(q => q[5] === s).length;
   assert.ok(m >= 250 && e >= 4, `${IDS[s]}: ${m.toFixed(0)} m paving, ${e} ends`);
+}
+{
+  const { p, e } = PED_STREETS_CHUNCHEON;
+  assert.ok(p.every(q => q[6] === 5) && e.every(q => q[5] === 5));
+  assert.ok(p.reduce((m, q) => m + q[3], 0) >= 600, 'Chuncheon paving length');
+  const toXZ = (la, lo) => [(lo - O.lon) * O.kx, (O.lat - la) * O.kz];
+  const [x, z] = toXZ(37.87837, 127.72602);
+  const cf = JSON.parse(fs.readFileSync('public/traffic-ext/car-free.json', 'utf8'));
+  const lines = RC.pedLines(cf.w, O).filter(l => l.P.some(([a, b]) => Math.hypot(a - x, b - z) < 300));
+  for (const [a, b] of p) assert.ok(lines.some(l => l.P.some((q, i) => i && segD(a, b, ...l.P[i - 1], ...q) < 3)), 'paving near a car-free path');
+  const crowd = RC.createRegionalCrowd({ markets: [], hours: [8, 16] }, toXZ);
+  const street = h => crowd.at(x, z, h, 1, 3).ped;
+  assert.equal(street(10), 'Chuncheon Myeongdong-gil');
+  assert.equal(street(21), street(10));
+  assert.equal(street(9), null);
+  assert.equal(street(22), null);
+  assert.equal(crowd.at(x, z + 500, 14, 1, 3).ped, null);
+  assert.ok(RC.promChains(lines, Math.floor(x / 500), Math.floor(z / 500), 500, () => true, () => 0).length >= 4);
 }
 assert.deepEqual(ROAD_Y.slice(0, 8), [0.115, 0.110, 0.105, 0.100, 0.095, 0.090, 0.075, 0.065], 'ROAD_Y copy in ped-streets.js');
 // 2. 워커 빌드
@@ -86,11 +114,15 @@ for (const c of built) {
     assert.ok(!inB(p.x, p.z) && !rd(p.x, p.z, 0.15, 5), `${p.k} clear of buildings and the carriageway at ${p.x.toFixed(1)},${p.z.toFixed(1)}`);
     assert.ok(!onRail(p.x, p.z, 2), `${p.k} off the track bed`);
   }
-  for (const [x, z, , , hw, cl] of PS.of(c.tx, c.tz).p) {
+  for (const [x, z, yaw, len, hw, cl, street] of PS.of(c.tx, c.tz).p) {
     nPieces++; if (inB(x, z)) { inBPieces++; assert.ok(!out.some(it => it.x === x && it.z === z), 'no slab with the centre in a building'); continue; }
     const slab = out.find(it => it.x === x && it.z === z && it.s[1] === 0.3);
     assert.ok(slab, 'paving slab for every piece');
-    assert.ok(slab.y + 0.15 >= H(x, z) + ROADY[cl] + 0.03 - 0.02, 'slab top above the road surface');
+    assert.ok(Math.abs(slab.y + 0.15 - H(x, z) - ROADY[cl] - 0.03) < 1e-6, 'slab follows the road height');
+    assert.ok(Math.abs((slab.bank || 0) + 0.003 * Math.cos(yaw) + 0.002 * Math.sin(yaw)) < 1e-6, 'slab follows the cross slope');
+    if (street === 5) for (const u of [-0.45, 0, 0.45]) for (const v of [-0.3, 0, 0.3]) {
+      assert.ok(!inB(x + Math.sin(yaw) * len * u - Math.cos(yaw) * v, z + Math.cos(yaw) * len * u + Math.sin(yaw) * v), 'Chuncheon walking line clear of buildings');
+    }
     assert.ok(Math.abs(slab.s[0] - 2 * hw) < 1e-9, 'slab spans the street width');
   }
 }
@@ -108,6 +140,7 @@ async function runtime(chunks) {
   const layer = PS.create({ scene, streamer: streamerOf(), coll: cc, isLowSpec: () => false, heightAt: () => 0, manifest: { origin: O, chunks } });
   for (let f = 0; f < 3000 && (f < 10 || layer.busy); f++) { layer.update(1 / 60, p0); await new Promise(r => setImmediate(r)); }
   const res = { count: layer.mesh.count, items: layer.items.length, name: layer.mesh.name };
+  for (const [k, v] of Object.entries(roadDepth)) assert.equal(layer.mesh.material[k], v, 'paving matches the road depth bias');
   layer.dispose();
   assert.equal(scene.children.length, 0, 'dispose');
   return res;

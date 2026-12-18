@@ -6,6 +6,9 @@ import { inflateRawSync } from 'node:zlib';
 import * as THREE from 'three';
 import * as land from '../../public/app-ext/north-land.js';
 import { loadNorth } from '../../public/app-ext/north-world.js';
+import { service } from '../../public/app-ext/north-transit.js';
+import { locate } from '../../public/app-ext/crossing.js';
+import { possible, regionTravel } from '../../src/region-travel.js';
 const { seaWalk, shore, front } = land;
 import { createKoreaStreamer } from '../../src/korea-stream.js';
 import { decodeChunk, decodeTerrainTile } from '../../src/chunk-decode.js';
@@ -62,6 +65,14 @@ globalThis.fetch = async path => {
 const manifest = JSON.parse(read('chunks/manifest.json'));
 const w = createKoreaStreamer({ manifest, assetUrl: s => s, scene: null });
 await w.readyP;
+const original = w.kov;
+assert.equal(w.north, null);
+assert.equal(requests.filter(url=>url.startsWith('north/')).length,0);
+assert.equal(w.detectRegion(37.57,126.98)?.countryCode === 'KP', false);
+const [first,second]=await Promise.all([w.enableNorth(),w.enableNorth()]);
+assert.ok(first === second && w.north === first);
+assert.equal(requests.filter(url=>url==='north/surface.bin').length,1);
+assert.ok(w.kov.nx*w.kov.nz > original.nx*original.nz);
 const o = manifest.origin, xy = (lat, lon) => [(lon-o.lon)*o.kx, (o.lat-lat)*o.kz];
 const sample = async (a, b) => {
   const [x,z] = xy(a,b), tx = Math.floor(x/1000), tz = Math.floor(z/1000);
@@ -70,6 +81,23 @@ const sample = async (a, b) => {
   return [heights[q],cover[q],w.getLakeData(tx,tz)?.pos?.length || 0];
 };
 assert.ok(w.north);
+const inside=await locate(), grid=inflate('surface');
+const x0=grid.readInt32LE(4), z0=grid.readInt32LE(8);
+const nx=8*grid.readUInt16LE(12), nz=8*grid.readUInt16LE(14);
+const start=16+7*nx*nz/64;
+// Every cell, including islands and the holes between them. An overzealous
+// coarse reject would let a player cross the line without asking.
+for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){
+  const x=x0+i*250,z=z0+j*250, owned=!!grid[start+j*nx+i];
+  if(inside(x,z)!==owned || (owned&&!possible(x+249,z+249)))
+    assert.fail('Unreachable border cell '+[x,z]);
+}
+const pins=JSON.parse(read('data/peninsula.json'));
+assert.deepEqual(pins.cities,atlas.cities);
+assert.deepEqual(pins.places.map(r=>r[0]),[...atlas.places.map(r=>r[0]),...atlas.sites.map(p=>p.name)]);
+for (const [, ,a,b] of [...pins.cities,...pins.places]) assert.ok(inside(...xy(a,b)));
+for(const p of [[37.57,126.98],[38.205,128.591],[37.89,126.742],[38.15,127.308],[37.96,124.68],[37.66,125.7]])
+  assert.ok(!inside(...xy(...p)),p);
 assert.equal(w.north.regions.length,28);
 assert.equal(w.regions.length,134);
 assert.equal(w.places.length,97);
@@ -133,8 +161,11 @@ const ctx = new Proxy({}, { get:()=>()=>{} });
 globalThis.document = { createElement:()=>({ getContext:()=>ctx }) };
 globalThis.__game = { THREE };
 const local = await loadNorth({ toXZ:xy, scene, land,
-  loadScenery:()=>import('../../public/app-ext/pyongyang.js') });
-const collider={ addExtra: list => boxes.push(...list) };
+  loadScenery:()=>import('../../public/app-ext/pyongyang.js'),
+  loadTransit:()=>import('../../public/app-ext/north-transit.js') });
+const collider={ addExtra: list => boxes.push(...list), removeExtra(list) {
+  for (const b of list) { assert.ok(boxes.includes(b)); boxes.splice(boxes.indexOf(b),1); }
+} };
 for (const id of ['square','namdae','walkway','wonsan','friendship','ryugyong']) {
   const p=sites[id], city=p.city || '평양';
   await local.prime(p.x,p.z,collider);
@@ -149,5 +180,92 @@ assert.equal(requests.filter(p=>p==='north/models.bin').length,1);
 assert.ok(boxes.length && boxes.every(p=>p.x0<p.x1 && p.z0<p.z1 && Number.isFinite(p.top)));
 local.update({x:0,z:0},new Map(),collider);
 assert.ok(scene.children.every(group=>!group.visible));
+assert(!requests.includes('north/cars.bin'));
+const lines=JSON.parse(inflate('transit'));
+assert.deepEqual(lines.map(l=>l.line),[1,2,3,0,0]);
+assert.equal(lines.reduce((a,b)=>a+b.stops.length,0),102);
+for (const row of lines) {
+  const r=service(row);
+  assert.deepEqual(row.path.slice(0,2),row.path.slice(-2),'loop must close');
+  assert.ok(r.length>10000 && r.length<25000);
+  for(let i=0;i<row.path.length-2;i+=2) {
+    const segment=Math.hypot(row.path[i+2]-row.path[i],row.path[i+3]-row.path[i+1]);
+    assert.ok(segment>0,'zero length link');
+  }
+  for (const mark of row.stops) {
+    const p=mark/10,t=r.timeAt(p);
+    assert.ok(Math.abs(r.distance(t-6)-p)<.01,'tram dwells at the stop');
+    assert.ok(Math.abs(r.distance(t+3)-p-3.96)<.03,'pull away without snapping');
+  }
+  for (let i=0;i<921;i++) {
+    const d=r.length*(i+.3)/921;
+    assert.ok(Math.abs(r.distance(r.timeAt(d))-d)<1e-5);
+    assert.ok(r.xy(d).every(Number.isFinite));
+  }
+}
+// Three independent articulated sections stay on the rail when the terrain
+// changes. An obsolete async response must not bring back a hidden fleet.
+const run=service(lines[0]), station={x:-109435.53,z:-159653.7};
+const {miss,arc}=run.nearest(station.x,station.z);
+assert.ok(miss<40);
+const sampleTrack=Array.from({length:171},(_,k)=>[...run.xy(arc-142+k*2),12+k*.005,0,k*2]);
+const args=[[sampleTrack],station.x,station.z];
+const preparing=local.tramTracks(...args);
+local.tramTracks([],0,0);
+await preparing;
+local.vehicles.frame(0,station);
+const fleet=scene.getObjectByName('KP streetcars');
+assert.equal(fleet.children.length,0);
+local.tramTracks(...args);
+local.vehicles.frame(10,station);
+const parts=fleet.children.filter(m=>m.visible && m.name.startsWith('평양시'));
+assert.equal(parts.length,3);
+const before=parts[0].position.clone();
+for(let k=1;k<=100;k++)local.vehicles.frame(10+k*20,station);
+assert.ok(before.distanceTo(parts[0].position)>10);
+for(const mesh of parts)assert.ok(mesh.position.y>12 && mesh.position.y<14);
+local.tramTracks([],0,0);
+assert.ok(!fleet.children.some(m=>m.visible));
+local.dispose();
+assert.equal(scene.children.length,0);
+assert.equal(boxes.length,0);
+w.disableNorth();
+assert.equal(w.kov,original);
+assert.equal(w.north,null);
+assert.notEqual(w.detectRegion(39.0197,125.7533)?.countryCode,'KP');
 assert(!requests.some(path => path.startsWith('http')));
+let prompts=0, consent=false, enters=0, loads=0, pauses=0;
+const demo={
+  korea:{
+    async enableNorth(){ enters++; this.north={warm:()=>{}}; },
+    disableNorth(){ this.north=null; }
+  },
+  enableKorea(){return this.korea;},
+  ensureInitial(){loads++;}
+};
+const gate=regionTravel(demo,()=>pauses++,assert.fail,async()=>({
+  locate:()=>inside,
+  async confirmCrossing(enter){
+    prompts++;
+    assert.ok(gate.busy);
+    if(!consent)return false;
+    await enter(); return true;
+  }
+}));
+const pyongyang=xy(39.019,125.754), se=xy(37.566,126.978);
+assert.equal(gate.needed(...se),false);
+assert.equal(gate.needed(...pyongyang),true);
+assert.equal(await gate.travel(...pyongyang),false);
+assert.equal(enters+loads,0);
+consent=true;
+const trip=gate.travel(...pyongyang);
+assert.equal(await gate.travel(...pyongyang),false);
+assert.equal(await trip,true);
+assert.equal(gate.needed(...xy(37.9717,126.5528)),false);
+assert.equal(gate.needed(...se),true);
+assert.equal(await gate.travel(...se),true);
+assert.equal(demo.korea.north,null);
+assert.equal(gate.needed(...pyongyang),true);
+assert.equal(await gate.travel(...pyongyang,true),true);
+assert.deepEqual([prompts,enters,loads,pauses],[2,2,2,2]);
 console.log('North offline checks passed');

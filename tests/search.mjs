@@ -1,5 +1,6 @@
 // Unit tests for Spotlight '/' UX polish: Quick-Jump Showcase Chips, 1-Click Naver Map Copy Link & Modal Interactions
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 
 registerHooks({
@@ -121,8 +122,14 @@ const {
   });
 
   try {
-    globalThis.__jumpSpots = [['강변테크노마트', 10357, 3486, -1.107]];
-    const manifest = { origin: { lat: 37.5665, lon: 126.9780, kx: 88255, kz: 110950 }, zones: [] };
+    const data = path => JSON.parse(readFileSync(new URL('../public/' + path, import.meta.url), 'utf8'));
+    const { lat, lon, kx, kz } = data('chunks/manifest.json').origin;
+    const en = data('i18n/en.json');
+    const walks = data('data/world-static.json').jumpSpots
+      .filter(([name]) => /해변 산책로$| 보행 거리$/.test(name))
+      .map(([name, , lo, la, yaw]) => [name, (lo - lon) * kx, (lat - la) * kz, yaw]);
+    globalThis.__jumpSpots = [['강변테크노마트', 10357, 3486, -1.107], ...walks];
+    const manifest = { origin: { lat, lon, kx, kz }, zones: [] };
     const st = { pos: { x: 0, z: 0 } };
     const teleports = [];
     const toasts = [];
@@ -230,6 +237,20 @@ const {
       await mgr.teleportByInput(name);
       assert.deepEqual([st.pos.x, st.pos.z], [x, z]);
       assert.equal(Math.sign(Math.sin(st.camYaw)), facing);
+    }
+    // Real walking destinations use the same pins for search, daily goals and random trips.
+    for (const [term, min] of [['해변산책로', 7], ['보행거리', 6]]) {
+      mgr.openModal(term);
+      const group = walks.filter(([name]) => name.replaceAll(' ', '').endsWith(term));
+      assert.ok(group.length >= min, term);
+      for (const [name, x, z, yaw] of group) {
+        assert.ok(ls.innerHTML.includes(name), name);
+        assert.ok(en[name] && !/[가-힣]/.test(en[name]), name);
+        assert.ok([x, z, yaw].every(Number.isFinite), name);
+        const result = await mgr.teleportByInput(name.replaceAll(' ', ''));
+        assert.equal(result.label, name);
+        assert.deepEqual([st.pos.x, st.pos.z, st.camYaw], [x, z, yaw], name);
+      }
     }
     await mgr.teleportByInput('강변테크노마트');
     assert.deepEqual([st.pos.x, st.pos.z, st.camYaw], [10357, 3486, -1.107]);
