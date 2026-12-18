@@ -571,6 +571,7 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulO
     fetch(assetUrl(KOREA_ATLAS_URL)).then(r => (r.ok ? r.json() : null)).catch(() => null),
     Promise.all([import(/* @vite-ignore */ northURL), northPart('north-land.js')])
       .then(([m, land]) => m.loadNorth({ toXZ, scene, land, lakeMat, loadScenery: () => northPart('pyongyang.js'),
+        loadTransit: () => northPart('north-transit.js'),
         horizon: () => horizon, hook: terrainDetailInstaller, build: buildOvMesh, segment: ovSeg })).catch(() => null),
   ]).then(([ovBuf, at, kp]) => {
     north = kp;

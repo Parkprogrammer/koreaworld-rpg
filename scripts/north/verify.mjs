@@ -6,6 +6,7 @@ import { inflateRawSync } from 'node:zlib';
 import * as THREE from 'three';
 import * as land from '../../public/app-ext/north-land.js';
 import { loadNorth } from '../../public/app-ext/north-world.js';
+import { service } from '../../public/app-ext/north-transit.js';
 const { seaWalk, shore, front } = land;
 import { createKoreaStreamer } from '../../src/korea-stream.js';
 import { decodeChunk, decodeTerrainTile } from '../../src/chunk-decode.js';
@@ -133,7 +134,8 @@ const ctx = new Proxy({}, { get:()=>()=>{} });
 globalThis.document = { createElement:()=>({ getContext:()=>ctx }) };
 globalThis.__game = { THREE };
 const local = await loadNorth({ toXZ:xy, scene, land,
-  loadScenery:()=>import('../../public/app-ext/pyongyang.js') });
+  loadScenery:()=>import('../../public/app-ext/pyongyang.js'),
+  loadTransit:()=>import('../../public/app-ext/north-transit.js') });
 const collider={ addExtra: list => boxes.push(...list) };
 for (const id of ['square','namdae','walkway','wonsan','friendship','ryugyong']) {
   const p=sites[id], city=p.city || '평양';
@@ -149,5 +151,51 @@ assert.equal(requests.filter(p=>p==='north/models.bin').length,1);
 assert.ok(boxes.length && boxes.every(p=>p.x0<p.x1 && p.z0<p.z1 && Number.isFinite(p.top)));
 local.update({x:0,z:0},new Map(),collider);
 assert.ok(scene.children.every(group=>!group.visible));
+assert(!requests.includes('north/cars.bin'));
+const lines=JSON.parse(inflate('transit'));
+assert.deepEqual(lines.map(l=>l.line),[1,2,3,0,0]);
+assert.equal(lines.reduce((a,b)=>a+b.stops.length,0),102);
+for (const row of lines) {
+  const r=service(row);
+  assert.deepEqual(row.path.slice(0,2),row.path.slice(-2),'loop must close');
+  assert.ok(r.length>10000 && r.length<25000);
+  for(let i=0;i<row.path.length-2;i+=2) {
+    const segment=Math.hypot(row.path[i+2]-row.path[i],row.path[i+3]-row.path[i+1]);
+    assert.ok(segment>0,'zero length link');
+  }
+  for (const mark of row.stops) {
+    const p=mark/10,t=r.timeAt(p);
+    assert.ok(Math.abs(r.distance(t-6)-p)<.01,'tram dwells at the stop');
+    assert.ok(Math.abs(r.distance(t+3)-p-3.96)<.03,'pull away without snapping');
+  }
+  for (let i=0;i<921;i++) {
+    const d=r.length*(i+.3)/921;
+    assert.ok(Math.abs(r.distance(r.timeAt(d))-d)<1e-5);
+    assert.ok(r.xy(d).every(Number.isFinite));
+  }
+}
+// Three independent articulated sections stay on the rail when the terrain
+// changes. An obsolete async response must not bring back a hidden fleet.
+const run=service(lines[0]), station={x:-109435.53,z:-159653.7};
+const {miss,arc}=run.nearest(station.x,station.z);
+assert.ok(miss<40);
+const sampleTrack=Array.from({length:171},(_,k)=>[...run.xy(arc-142+k*2),12+k*.005,0,k*2]);
+const args=[[sampleTrack],station.x,station.z];
+const preparing=local.tramTracks(...args);
+local.tramTracks([],0,0);
+await preparing;
+local.vehicles.frame(0,station);
+const fleet=scene.getObjectByName('KP streetcars');
+assert.equal(fleet.children.length,0);
+local.tramTracks(...args);
+local.vehicles.frame(10,station);
+const parts=fleet.children.filter(m=>m.visible && m.name.startsWith('평양시'));
+assert.equal(parts.length,3);
+const before=parts[0].position.clone();
+for(let k=1;k<=100;k++)local.vehicles.frame(10+k*20,station);
+assert.ok(before.distanceTo(parts[0].position)>10);
+for(const mesh of parts)assert.ok(mesh.position.y>12 && mesh.position.y<14);
+local.tramTracks([],0,0);
+assert.ok(!fleet.children.some(m=>m.visible));
 assert(!requests.some(path => path.startsWith('http')));
 console.log('North offline checks passed');

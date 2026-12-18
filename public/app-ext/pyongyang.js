@@ -134,7 +134,7 @@ function paint(THREE, lamps, regional) {
 
 function lightStone(r) { const v=224+Math.round(r*29); return 'rgb('+v+','+v+','+(v-2)+')'; }
 
-function decoder(T,buf) {
+export function decoder(T,buf) {
   const dv=new DataView(buf), length=dv.getUint32(0,true), base=4+length;
   const directory=new Map(JSON.parse(new TextDecoder().decode(new Uint8Array(buf,4,length))).map(p=>[p.key,p]));
   const linear=Array.from({length:256},(_,i)=>new T.Color(i*0x010101).r);

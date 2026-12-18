@@ -156,7 +156,7 @@ function terrainReader(tile, bank) {
   };
 }
 
-export async function loadNorth({ toXZ, scene, loadScenery, land, ...overview }) {
+export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, land, ...overview }) {
   // These files ship in the site build, including when the older KR chunks have an R2 origin.
   const get = async name => {
     const response = await fetch('north/' + name + '.bin');
@@ -289,7 +289,29 @@ export async function loadNorth({ toXZ, scene, loadScenery, land, ...overview })
         })).catch(e => { d.task = null; console.warn(e); });
     }
   }
+  // Do not load vehicle meshes in a city until the railway renderer
+  // publishes an actual surface tram track. Keep the last request if the
+  // player moves again before the modules arrive.
+  let vehicles, preparing, pending;
+  function tramTracks(tracks, x, z) {
+    if(!scene || !loadTransit) return;
+    if(vehicles) return vehicles.rebuild(tracks,x,z);
+    if(!tracks.length){pending=null;return;}
+    pending=[tracks,x,z];
+    return preparing ||= Promise.all([loadScenery(),loadTransit(),file('transit'),file('cars')])
+      .then(([models,rides,data,cars])=>{
+        vehicles=rides.streetcars({ T:globalThis.__game.THREE,scene,decode:models.decoder,
+          lines:JSON.parse(td.decode(data)),cars });
+        if(pending)vehicles.rebuild(...pending);
+        pending=null;
+      }).catch(error=>{
+        preparing=null;
+        console.warn('KP trams',error);
+      });
+  }
   return {
+    tramTracks,
+    get vehicles() { return vehicles; },
     ...surf, regions, places, sites, routes: meta.roads, relief, detect, view, water,
     prime(x,z,collider) {
       return Promise.all([relief?.update(x,z),primeCity(x,z,collider)]);
