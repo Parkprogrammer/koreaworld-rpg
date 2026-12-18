@@ -24,7 +24,10 @@
  * Writes chunk files, arch-inst SHA headers, arch-map chunkSha256, manifest bytes, bake.json and its tiles.
  * Afterwards: close-road-gaps, snap-map-roads --ow-only (mapW), sync-chunk-index --write, build-road-paint --write,
  *   build-twin-validation, then the road and traffic tests.
- * Usage: node scripts/narrow-roads-to-hd.mjs [--dry-run] [--list] [--audit]
+ * Usage: node scripts/narrow-roads-to-hd.mjs [--shops] [--dry-run] [--list] [--audit]; NR_WHY=<chunk x,z>:<road index> prints
+ *   why one road was left, NR_LIST=n lists more.
+ * Status 2026-12-18: the default step is on main; --shops passes every data check but tips the traffic-drive red-light
+ *   count from 5 to 8 of 798 (limit 7) through one extra side street it lets build-side-roads join, so it waits.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -36,7 +39,11 @@ import { pinTest } from './lib/road-pins.mjs';
 const ROOT = path.resolve(import.meta.dirname, '..');
 const CH = path.join(ROOT, 'public/chunks'), MAN = path.join(CH, 'manifest.json'), HD = path.join(ROOT, 'public/data/hd');
 const INST_DIR = path.join(ROOT, 'public/data/arch-inst'), ARCH_MAP = path.join(ROOT, 'public/data/arch-map/index.json');
-const argv = process.argv.slice(2), DRY = argv.includes('--dry-run'), AUDIT = argv.includes('--audit');
+const argv = process.argv.slice(2), DRY = argv.includes('--dry-run'), AUDIT = argv.includes('--audit'), SHOPS = argv.includes('--shops');
+// --shops: one-way class 1 and 2 slip roads of at most 2 lanes with buildings beside them (the second step). The freed
+// strip between the new pavement and the shops is paved with class 6 strips (drawn as paving, walkable, never over a
+// carriageway or a building), since the chunk worker draws a fixed pavement width (PROFILE[5]: 4, 4, 3, 3 m).
+const SW = [4, 4, 3, 3], SHOP_MAX_W = 10.5;
 const STEP = 5, COVER = .85, PCT = .85, HALF_LANE = 1.75, SHOULDER = [2, 1, 1], MIN_CUT = 3, MIN_W = 6;
 const manifest = JSON.parse(fs.readFileSync(MAN, 'utf8'));
 const ab = b => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength);
@@ -97,7 +104,7 @@ const roads = [];
 for (const c of chunks) c.dec.roads.forEach((r, i) => {
   if (r.c > 2 || r.flags & (RFLAG_BRIDGE | 128 | 0x60) || r.w < MIN_W + MIN_CUT || r.pts.length < 4) return;
   const ow = !!(r.flags & RFLAG_ONEWAY);
-  if (r.c > 0 && !ow) return;
+  if (r.c > 0 && !ow || SHOPS && r.c === 0) return;
   const P = r.pts, hw = r.w / 2, S = [];
   let pin = false, bld = false;
   for (let k = 0; k + 3 < P.length; k += 2) {
@@ -106,7 +113,7 @@ for (const c of chunks) c.dec.roads.forEach((r, i) => {
     for (let t = Math.min(l / 2, 2); t < l; t += STEP) {
       const px = ax + ux * t, pz = az + uz * t;
       if (pinned(px, pz)) pin = true;
-      if (r.c > 0 && !bld) for (const s of [1, -1]) for (const d of [8, 16]) if (inBld(px - uz * s * (hw + d), pz + ux * s * (hw + d))) bld = true;
+      if (r.c > 0 && !bld) for (const s of [1, -1]) for (const d of SHOPS ? [8, 16, 24, 32] : [8, 16]) if (inBld(px - uz * s * (hw + d), pz + ux * s * (hw + d))) bld = true;
       const lat = [];
       for (let gx = Math.floor((px - hw - 4) / G); gx <= Math.floor((px + hw + 4) / G); gx++)
         for (let gz = Math.floor((pz - hw - 4) / G); gz <= Math.floor((pz + hw + 4) / G); gz++)
@@ -153,14 +160,15 @@ const stat = { chains: 0, cover: 0, pin: 0, bld: 0, small: 0, join: 0, narrowed:
 const plan = [];
 const pct = (a, p) => { const b = [...a].sort((x, y) => x - y); return b[Math.min(b.length - 1, Math.floor(b.length * p))]; };
 for (const list of chains.values()) {
+  if (process.env.NR_WHY && list.some(o => o.c.ck + ":" + o.i === process.env.NR_WHY)) { const S = list.flatMap(o => o.S), hit = S.filter(v => v >= 0); console.log("why", list.map(o => o.c.ck + ":" + o.i + " c" + o.r.c + " w" + o.r.w + (o.pin ? " pin" : "") + (o.bld ? " bld" : "")).join(", "), "cover", (hit.length / S.length).toFixed(2), "p85", pct(hit, PCT), "runsOn", list.some(runsOn)); }
   stat.chains++;
   const S = list.flatMap(o => o.S), hit = S.filter(v => v >= 0);
-  if (S.length < 6 || hit.length < COVER * S.length) { stat.cover++; continue; }
+  if (S.length < 6 || hit.length < (SHOPS ? .7 : COVER) * S.length) { stat.cover++; continue; }
   if (list.some(o => o.pin)) { stat.pin++; continue; }
-  if (list.some(o => o.bld)) { stat.bld++; continue; }
+  if (SHOPS ? !list.some(o => o.bld) : list.some(o => o.bld)) { stat.bld++; continue; }
   if (list.some(runsOn)) { stat.join++; continue; }
   const c = Math.min(...list.map(o => o.r.c)), w0 = Math.max(...list.map(o => o.r.w)), w = Math.round(2 * (pct(hit, PCT) + HALF_LANE + SHOULDER[c]) * 10) / 10;
-  if (w0 - w < MIN_CUT || w < MIN_W) { stat.small++; continue; }
+  if (w0 - w < MIN_CUT || w < MIN_W || SHOPS && w > SHOP_MAX_W) { stat.small++; continue; }
   stat.narrowed++; stat.roads += list.length; stat.km += S.length * STEP / 1000; stat.cut += (w0 - w) * S.length * STEP;
   plan.push({ list, w0, w });
 }
@@ -182,7 +190,7 @@ for (const list of chains.values()) {
   }
 }
 console.log(`[narrow-roads-to-hd] chains ${stat.chains}: thin survey ${stat.cover}, pinned ${stat.pin}, buildings near ${stat.bld}, runs on into a kept road ${stat.join}, small change ${stat.small}, would step down against a wider road ${stat.step || 0}; narrowed ${stat.narrowed} chains (${stat.roads} pieces, ${stat.km.toFixed(1)} km), mean cut ${(stat.cut / Math.max(1, stat.km * 1000)).toFixed(1)} m, carriageway area removed ${(stat.cut / 1e6).toFixed(2)} km2`);
-if (argv.includes('--list')) for (const p of plan.sort((a, b) => (b.w0 - b.w) - (a.w0 - a.w)).slice(0, 30)) {
+if (argv.includes('--list')) for (const p of plan.sort((a, b) => (b.w0 - b.w) - (a.w0 - a.w)).slice(0, +(process.env.NR_LIST || 30))) {
   const O = manifest.origin, [x, z] = p.list[0].a;
   console.log(JSON.stringify({ lat: +(O.lat - z / O.kz).toFixed(5), lon: +(O.lon + x / O.kx).toFixed(5), ck: p.list[0].c.ck, ri: p.list[0].i, c: p.list[0].r.c, w0: p.w0, w: p.w }));
 }
@@ -191,7 +199,7 @@ if (AUDIT || DRY || !plan.length) process.exit(0);
 // strips removed on each side, for the baked props
 const strips = new Map();
 for (const p of plan) for (const o of p.list) {
-  const w0 = o.r.w, w1 = Math.min(w0, p.w); o.r.w = w1;
+  const w0 = o.r.w, w1 = Math.min(w0, p.w); o.r.w = w1; o.w0 = w0;
   const P = o.r.pts, cut = (w0 - w1) / 2;
   for (let k = 0; k + 3 < P.length; k += 2) {
     const ax = P[k], az = P[k + 1], bx = P[k + 2], bz = P[k + 3], L = H(bx - ax, bz - az); if (L < .3) continue;
@@ -202,6 +210,56 @@ for (const p of plan) for (const o of p.list) {
   }
 }
 const dirty = new Set(plan.flatMap(p => p.list.map(o => o.c)));
+if (SHOPS) {
+  // carriageways (class 0 to 4, ground) with their final widths
+  const cw = new Map();
+  for (const c of chunks) for (const r of c.dec.roads) {
+    if (r.c > 4 || r.flags & (RFLAG_BRIDGE | 0x60)) continue;
+    const P = r.pts;
+    for (let k = 0; k + 3 < P.length; k += 2) {
+      const sg = [P[k], P[k + 1], P[k + 2], P[k + 3], r.w / 2, r], pad = r.w / 2 + 2;
+      for (let x = Math.floor((Math.min(P[k], P[k + 2]) - pad) / G); x <= Math.floor((Math.max(P[k], P[k + 2]) + pad) / G); x++)
+        for (let z = Math.floor((Math.min(P[k + 1], P[k + 3]) - pad) / G); z <= Math.floor((Math.max(P[k + 1], P[k + 3]) + pad) / G); z++) put(cw, gk(x, z), sg);
+    }
+  }
+  const sd = (x, z, a, b, c, d) => { const dx = c - a, dz = d - b, L = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - a) * dx + (z - b) * dz) / L)); return H(a + dx * t - x, b + dz * t - z); };
+  const onCw = (x, z, pad) => (cw.get(gk(Math.floor(x / G), Math.floor(z / G))) || []).some(s => sd(x, z, s[0], s[1], s[2], s[3]) < s[4] + pad);
+  let strips = 0, len = 0;
+  for (const p of plan) for (const o of p.list) {
+    const r = o.r, P = r.pts, hw = r.w / 2, hw0 = o.w0 / 2;
+    // the chunk worker draws no pavement on a one-way class 1 or 2 road that ends on another road and has no building
+    // 8 or 16 m beyond its edge (src/chunk-worker.js noSw); then the paving starts at the kerb
+    const ends = [[P[0], P[1]], [P.at(-2), P.at(-1)]].some(([x, z]) => onCw(x, z, 3) && (cw.get(gk(Math.floor(x / G), Math.floor(z / G))) || []).some(s => s[5] !== r && sd(x, z, s[0], s[1], s[2], s[3]) < s[4] + 3));
+    const noSw = h => ends && !Array.from({ length: P.length / 2 }, (_, i) => i).some(i => i % 3 == 0 && [1, -1].some(sg => [8, 16].some(d => {
+      const k = Math.min(i, P.length / 2 - 2), ux = P[2 * k + 2] - P[2 * k], uz = P[2 * k + 3] - P[2 * k + 1], l = H(ux, uz) || 1;
+      return inBld(P[2 * i] - uz / l * sg * (h + d), P[2 * i + 1] + ux / l * sg * (h + d));
+    })));
+    const sw = SW[r.c], inner = noSw(hw) ? hw + .05 : hw + sw - .3, outer = hw0 + (noSw(hw0) ? 0 : sw);
+    if (outer - inner < 1) continue;
+    const off = (inner + outer) / 2, wid = Math.round((outer - inner) * 10) / 10;
+    for (const side of [1, -1]) {
+      let run = [];
+      const flush = () => {
+        let L = 0; for (let i = 1; i < run.length; i++) L += H(run[i][0] - run[i - 1][0], run[i][1] - run[i - 1][1]);
+        if (run.length >= 2 && L >= 6) { o.c.dec.roads.push({ c: 6, w: wid, flags: 0, pts: new Float32Array(run.flat()) }); strips++; len += L; }
+        run = [];
+      };
+      for (let k = 0; k + 3 < P.length; k += 2) {
+        const ax = P[k], az = P[k + 1], bx = P[k + 2], bz = P[k + 3], l = H(bx - ax, bz - az); if (l < .3) continue;
+        const ux = (bx - ax) / l, uz = (bz - az) / l, nx = -uz * side, nz = ux * side;
+        for (let t = 0; t <= l + 1e-6; t += 2) {
+          const x = ax + ux * t, z = az + uz * t, at = d => [x + nx * d, z + nz * d];
+          const ok = [inner + .3, off, outer - .2].every(d => { const [qx, qz] = at(d); return !onCw(qx, qz, .2) && !inBld(qx, qz); })
+            && [4, 8, 12, 16, 20].some(d => inBld(...at(outer + d)));
+          if (ok) { const q = at(off); if (!run.length || H(q[0] - run.at(-1)[0], q[1] - run.at(-1)[1]) > .5) run.push(q); } else flush();
+        }
+        // a vertex where the road bends starts a new strip, so an offset strip never cuts a corner
+        flush();
+      }
+    }
+  }
+  console.log(`[narrow-roads-to-hd] paved strips behind the pavement: ${strips}, ${(len / 1000).toFixed(1)} km`);
+}
 const archMap = JSON.parse(fs.readFileSync(ARCH_MAP, 'utf8'));
 for (const ch of dirty) {
   const raw = Buffer.from(encodeChunk(ch.dec.tx, ch.dec.tz, ch.dec.buildings, ch.dec.roads));
