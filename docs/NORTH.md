@@ -32,6 +32,10 @@ The paired panels are original, static illustrations at the six stations, the In
 
 Three boarding stairs connect the riverbank south of the square to the two moored vessels. Mapped outlines give their positions and bearings. The linked 2012 photograph of a different vessel on the Taedong informs the white rails and boarding arrangement. Cabins, stair geometry and the pontoon are estimates.
 
+지도에서 업종과 건물이 한 곳으로 좁혀지고 길을 향한 면이 있는 191곳에 진열창과 입체 간판을 달았다. [평양 외국문책방](https://www.youngpioneertours.com/pyongyang-foreign-language-bookstore/)은 사진에 있는 다섯 글자와 자주색 바탕, 금빛 글자를 그렸다. 나머지 190곳은 [잡화상점](https://commons.wikimedia.org/?curid=31720979), [리발관](https://commons.wikimedia.org/?curid=31720996), [진열창](https://commons.wikimedia.org/?curid=47776733), [약국](https://www.spnews.co.kr/news/articleView.html?idxno=86732) 등의 사진을 참고해 업종별로 표현했다. 출입구 위치와 색상은 추정이다. 실제 영업 여부는 알 수 없다.
+
+Street signs and display windows appear on 191 buildings where a mapped use could be matched to a single footprint with an open frontage. The five golden characters on a dark red sign at the Foreign Languages Bookshop follow the linked photograph. The other 190 locations use generic signs drawn from examples by trade. Door positions and colours are estimates. Business status is unknown. Only nearby buildings load the extra geometry. The facades have no shopping or economic simulation.
+
 [거리 사진 자료 / Street references](NORTH_PHOTOS.md)
 
 ### 유적과 문화 경관 / Historic sites and cultural landscapes
@@ -90,9 +94,9 @@ The combined OSM and Overture derived vector database is available under ODbL 1.
 
 ## 표현 범위와 오차 / Evidence and limits
 
-건물 외곽선에서 만든 입체 1,252,578개에는 한 건물의 여러 부분도 포함된다. 지붕색은 지도에 기록된 값을 우선한다. 평양 주변의 계절별 분광 자료로 82,584개를, Sentinel-2 영상 23장의 원래 10 m 격자로 504,660개를 분류했다. 두 번째 방식은 구름, 그림자, 물, 눈 등을 거르고 65 m² 이상인 건물에서 화소 중심이 원래 외곽선과 잘라낸 부분 안에 함께 들어가야 한다. 10 m 화소 안에 지붕 두 개나 마당이 섞일 수 있다. 개성 구시가지 일부는 사진에 맞춰 회색 계열을 짙은 기와색으로 보정했다.
+건물 외곽선에서 만든 입체 1,252,575개에는 한 건물의 여러 부분도 포함된다. 지붕색은 지도에 기록된 값을 우선한다. 평양 주변의 계절별 분광 자료로 82,583개를, Sentinel-2 영상 23장의 원래 10 m 격자로 504,660개를 분류했다. 두 번째 방식은 구름, 그림자, 물, 눈 등을 거르고 65 m² 이상인 건물에서 화소 중심이 원래 외곽선과 잘라낸 부분 안에 함께 들어가야 한다. 10 m 화소 안에 지붕 두 개나 마당이 섞일 수 있다. 개성 구시가지 일부는 사진에 맞춰 회색 계열을 짙은 기와색으로 보정했다.
 
-The 1,252,578 volumes include separate parts of larger buildings. Tagged roof colours take precedence. Seasonal spectral data around Pyongyang supplied 82,584 classifications. Native 10 m pixels from 23 Sentinel-2 scenes supplied 504,660 more. The second method masks clouds, shadow, water and snow and requires at least 65 m² of roof with the pixel centre inside both the source outline and the clipped part. A pixel can still include two roofs or a yard. Some grey roofs in old Kaesong receive a darker tile colour based on street photographs.
+The 1,252,575 volumes include separate parts of larger buildings. Tagged roof colours take precedence. Seasonal spectral data around Pyongyang supplied 82,583 classifications. Native 10 m pixels from 23 Sentinel-2 scenes supplied 504,660 more. The second method masks clouds, shadow, water and snow and requires at least 65 m² of roof with the pixel centre inside both the source outline and the clipped part. A pixel can still include two roofs or a yard. Some grey roofs in old Kaesong receive a darker tile colour based on street photographs.
 
 지붕 형태 태그가 있는 입체는 7,739개다. 나머지는 건물 용도와 높이, 면적, 지붕색, 주변 약 200 m의 농지와 시가지 비율로 추정했다. 북한 건물 레코드의 13번과 14번 비트는 평지붕 및 기타, 맞배, 우진각, 둥근 지붕을 구분하고 15번 비트는 추정을 표시한다. 12번 비트는 높이 추정 여부다. 주택의 회벽, 문 색과 방향, 굴뚝, 공동주택 발코니, 전통 지붕의 세부는 외관 추정이다.
 
@@ -131,6 +135,7 @@ python "$tools/terrain.py" --jobs 2
 python "$tools/regional_roofs.py"
 python "$tools/calibrate.py"
 python "$tools/buildings.py" --jobs 2
+python "$tools/fronts.py"
 python "$tools/atlas.py"
 node "$tools/models.mjs"
 python "$tools/transit.py"

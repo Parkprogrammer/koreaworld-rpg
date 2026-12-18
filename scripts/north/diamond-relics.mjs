@@ -377,16 +377,21 @@ function spray(m,x,z,y,w,h,key,c,branch=false) {
 }
 
 function pine(m,x,z,y,h,key,red=false) {
+  const crown=(...args)=>red?m.foliage(()=>spray(m,...args)):spray(m,...args);
   const s=h/9, lean=.76*noise(key);
   const at=t=>[x+t*lean,y+t*h,z+sin(key)*.52*t];
   const bark=red?0x714d39:0x52443a,leaves=red?
-    [0xb9793d,0xac4628,0xc98a39,0x915631,0xa74d25,0xce7636]:
+    [0x5d8039,0x516a2d,0x638e3b,0x567130,0x59722b,0x788b36]:
     [0x3d623b,0x4f733e,0x315339,0x356047,0x486431,0x588342];
   m.beam(at(-.19),at(.823),max(.136,.251*s),bark,m.near?6:3);
   m.rect(x,z,max(.25,.391*s),max(.25,.391*s),y+h*.81);
   if(!m.near){
     const [u,b,v]=at(.706);
-    spray(m,u,v,b,2.28*s,h*.553,key,leaves[1],true);
+    if(red)for(let i=0;i<5;i++) {
+      const a=key+i*2.407;
+      m.beam(at(.36+.084*i),[u+1.65*s*cos(a),b+(.75*i-1.14)*s,v+1.65*s*sin(a)],.154*s,bark,3);
+    }
+    crown(u,v,b,2.28*s,h*.553,key,leaves[1],true);
     return;
   }
   for(let i=0;i<4;i++){
@@ -399,11 +404,15 @@ function pine(m,x,z,y,h,key,red=false) {
     const [u,b,v]=at(t),r=s*(1.544-.951*f+.321*noise(key+i));
     const p=[u+cos(a)*r,b+s*(.563+.256*noise(i)),v+sin(a)*r];
     m.beam(at(t-.079),p,.147*s,bark,4);
-    spray(m,p[0],p[2],p[1],s*(1.836-.812*f),s*(red?1.75:1.24),key+i,leaves[i%6],true);
+    if(red)for(const sign of [-1,1]){
+      const u=a+.68*sign;
+      m.beam(p,[p[0]+.72*s*cos(u),p[1]+s*(1.03+.25*sign),p[2]+.72*s*sin(u)],.067*s,bark,3);
+    }
+    crown(p[0],p[2],p[1],s*(1.836-.812*f),s*(red?1.75:1.24),key+i,leaves[i%6],true);
     if(i%3!==2){
       const q=[p[0]-.893*s*sin(a),p[1]-.352*s,p[2]+.893*s*cos(a)];
       m.beam(at(t),q,.096*s,bark,3);
-      spray(m,q[0],q[2],q[1],s*(1.282-.477*f),.918*s,key+2*i+.31,leaves[(i+3)%6],true);
+      crown(q[0],q[2],q[1],s*(1.282-.477*f),.918*s,key+2*i+.31,leaves[(i+3)%6],true);
     }
   }
 }

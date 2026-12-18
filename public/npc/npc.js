@@ -12,7 +12,7 @@ import { onlineHour, advanceLife } from './daily-life.js';
 import { schedulePace, streetPace, tempWalk, wxWalk } from './pace.js';
 import { idleCue, stepGait, stepPosture, writeFade, blendPoses, turnStride } from './gait.js';
 import { laugh, LAUGH_R } from './laugh-sound.js';
-import { pickStyle, styPose, walkStyleShader, bakeArmStyles, neutralPhases, switchOk, BAKE_WIDTH, ROWS, STY, strideOf, paceOf, pushesStroller, seatPhoneOn, pullsTrolley, seatCross, shopBag, smokes, smokeBeat, SLEEVE, sleeveShare, coupleHold, PAD, padOf, MASK, maskShare, grpPace } from './walk-style.js';
+import { pickStyle, styPose, walkStyleShader, bakeArmStyles, neutralPhases, switchOk, BAKE_WIDTH, ROWS, STY, strideOf, paceOf, pushesStroller, seatPhoneOn, pullsTrolley, seatCross, shopBag, smokes, smokeBeat, SLEEVE, sleeveShare, coupleHold, PAD, padOf, MASK, maskShare, grpPace, takeoutCup } from './walk-style.js';
 import { hypot as hy } from '../lib/hyp.js';
 // 시민(NPC) 관리자. Vite 번들 밖 모듈(lazy-entry의 extMod('npc')로 처음 쓸 때 받는다). 번들 함수와 three.js는 globalThis.__koopLib로 받고, CSS는 번들에 남는다.
 const { THREE, SEOUL_DONGS, assetUrl, segProj, mkEl, ldJ, svJ, n3, getSh, loadGlbGeometries, wanted, lifeText, FleetSpecs, T3 } = globalThis.__koopLib;
@@ -54,7 +54,7 @@ export function createNpcManager(
 ) {
   const NC = getSh().ui.npc, NID = NC.id, NCOL = NC.c, NK = NC.k, NT = NC.t, KEY = NID[0];
   const getKey = () => { try { return sessionStorage[KEY] || ''; } catch { return ''; } };
-  const { lat: oLat, lon: oLon, kx, kz } = manifest.origin, uN = { value: 0 }, uB = { value: null }, uT = { value: 0 }, uHP = { value: [] }; let slvT = -1e9;
+  const { lat: oLat, lon: oLon, kx, kz } = manifest.origin, uN = { value: 0 }, uB = { value: null }, uT = { value: 0 }, uHP = { value: [] }; let slvT = -1e9, coldS = 0;
   // 마음 모형(psyche.js): 자세와 걸음 빠르기에 쓴다. 못 받으면 나이로만 정한다
   let PY = null;
   const toX = lo => (lo - oLon) * kx, toZ = la => -(la - oLat) * kz, toLL = (x, z, n = 4) => [rd(oLat - z / kz, n), rd(oLon + x / kx, n)];
@@ -1887,14 +1887,14 @@ export function createNpcManager(
   // People per chunk = outdoor people x pavement share by zone; split over the chunk's chains by l x v x road class; all estimated.
   const AMB_KID = /child/, AMB_OLD = /senior/; let ambAd = [.45, .05];
   function ambFrame(dt, px, pz, h, wKey, low) {
-    if ((low && !inNorth) || !ambG || disposed || globalThis.__koopNoAmbient) { amb?.hide(); ambGh.length = 0; return; } // 숨긴 먼 군중이 보이지 않는 장애물로 남지 않게
+    if (!ambG || disposed || globalThis.__koopNoAmbient || low && globalThis.__koopNoAmbientLow) { amb?.hide(); ambGh.length = 0; return; } // 숨긴 먼 군중이 보이지 않는 장애물로 남지 않게
     if (!amb) {
       // wait for npc-places (umbrella kit, nightlife districts) a few seconds; without it the crowd still runs, dry and plain
       if (!pl && (ambWait += dt) < 8) return;
       ambP ||= import('./ambient-crowd.js').then(m => {
         if (disposed || !ambG) return;
         const ids = ambArs.map(a => a.id), kids = ids.map((id, k) => AMB_KID.test(id) ? k : -1).filter(k => k >= 0), youth = ids.map((id, k) => /youth/.test(id) ? k : -1).filter(k => k >= 0), work = ids.map((id, k) => /worker/.test(id) ? k : -1).filter(k => k >= 0), office = ids.map((id, k) => /office/.test(id) ? k : -1).filter(k => k >= 0), old = ids.map((id, k) => AMB_OLD.test(id) ? k : -1).filter(k => k >= 0);
-        amb = m.createAmbientCrowd({ THREE, scene, G: ambG, mat: cMat, max: 600, archs: ambArs.map(a => ({ id: a.id, h: a.heightM || 1.68 })), animName: NID[10], umb: pl?.umbKit?.(),
+        amb = m.createAmbientCrowd({ THREE, scene, G: ambG, mat: cMat, max: 600, tail: 800, archs: ambArs.map(a => ({ id: a.id, h: a.heightM || 1.68 })), animName: NID[10], umb: pl?.umbKit?.(),
           look: (id, sd, hM) => { const hs = .93 + (sd % 15) * .01; return { hs, ...lookFor(null, id, sd, hM * hs) }; },
           phase: (p, dist, id) => stepWalkPhase(p, dist, id, 1),
           // seniors and kids by the hour's group mix (citizen-density groupMixAt), else office, youth and workers
@@ -2014,6 +2014,7 @@ export function createNpcManager(
     ambE.nOth = n >> 1;
     const cj = globalThis.__game?.cj; ambE.avoid = cj?.avoid ? cj.avoid : null;
     ambE.car = PC.on ? PC : null;
+    ambE.low = low && !inNorth; // phones: a small far crowd in three body types (ambient-crowd AMB.lowN)
     amb.frame(dt, ambE, camera);
     ambE.netsChanged = false;
     // and the near citizens step around the far walkers (walking.js flow grid): proxies within 60 m, heading from yaw while walking
@@ -2183,7 +2184,7 @@ export function createNpcManager(
     const sp = sunPhase(h, oLat - pz / kz, oLon + px / kx); // 시민 불빛: 그 날 실제 해 진 뒤 밤, 지기 1시간 전부터 저녁
     uN.value = tod === 'night' || sp === 'night' ? 1 : tod === 'sunset' || sp === 'sunset' ? .35 : 0;
     uT.value = performance.now() / 1e3 % 1e4;
-    if (!(abs(uT.value - slvT) < 5)) { slvT = uT.value; const fc = weather?.liveOn || weather?.climOn ? weather.feelsC : NaN, mo = new Date(Date.now() + 324e5).getUTCMonth() + 1; SLEEVE.value = sleeveShare(fc, mo); PAD.value = padOf(fc, mo); const pm = weather?.liveOn || weather?.climOn ? weather.liveData?.pm25 : null; MASK.value = maskShare(fc, mo, pm > 75 ? 3 : pm > 35 ? 2 : 0); } // 긴소매 몫 (walk-style.js, 추정)
+    if (!(abs(uT.value - slvT) < 5)) { slvT = uT.value; const fc = weather?.liveOn || weather?.climOn ? weather.feelsC : NaN, mo = new Date(Date.now() + 324e5).getUTCMonth() + 1; SLEEVE.value = sleeveShare(fc, mo); PAD.value = padOf(fc, mo); const pm = weather?.liveOn || weather?.climOn ? weather.liveData?.pm25 : null; MASK.value = maskShare(fc, mo, pm > 75 ? 3 : pm > 35 ? 2 : 0); coldS = fc < -8 ? .22 : fc < 0 ? .13 : fc < 5 ? .05 : fc >= 5 ? 0 : mo === 12 || mo <= 2 ? .08 : 0; } // 긴소매 몫 (walk-style.js, 추정). 추위에는 어깨를 웅크리고 고개를 묻는다 (체감 5도, 0도, 영하 8도 아래, 추정)
     const routesChanged = coll.sidewalkAt && sidewalks.tick(tx0, tz0, low);
     sim?.warm(tx0, tz0, isWeekend());
     if (routesChanged || low !== lastLow || key !== lastKey || marketChanged(px,pz) || lastBody !== ux?.life?.n || d2(px, pz, lastPX, lastPZ) > 55) refreshActive(px, pz, tod, wMode);
@@ -2368,7 +2369,7 @@ export function createNpcManager(
       !ux?.life?.sleeping && !globalThis.__game?.traffic?.riding);
     const pvS = dt > 0 && moved < 5 ? moved / dt : 0, alt = (playerPos.y || py) - py, flyH = st?.mode === 'fly' && alt > 4; pvX = px; pvZ = pz;
     const stillPlayer = walking && !pvS && st?.onGround!==false && playerPos;
-    const wxm = weather?.mode, icy = !!weather?.icy, snowL = (weather?.snowCover ?? 0) >= 1 /* 3 cm 넘게 쌓인 눈길도 조심조심(추정) */, late = h >= 23 || h < 5, wxS = (isR ? .18 : wxm === 'snow' ? .25 : wxm === 'wind' ? .15 : 0) + (late ? .12 : 0), wxW = wxWalk(isR, wxm, icy, snowL), wxV = (wxW === 1 ? tempWalk(weather?.liveData?.tempC) : wxW) * (late ? .94 : 1);
+    const wxm = weather?.mode, icy = !!weather?.icy, snowL = (weather?.snowCover ?? 0) >= 1 /* 3 cm 넘게 쌓인 눈길도 조심조심(추정) */, late = h >= 23 || h < 5, wxS = (isR ? .18 : wxm === 'snow' ? .25 : wxm === 'wind' ? .15 : 0) + (late ? .12 : 0) + coldS, wxW = wxWalk(isR, wxm, icy, snowL), wxV = (wxW === 1 ? tempWalk(weather?.liveData?.tempC) : wxW) * (late ? .94 : 1);
     const acc = a => (a.hl ? NCOL[0] : a.talkT > 0 ? NCOL[1] : a.specT > 0 ? NCOL[2] : at && !a.isCrowd && social.hasTopic(a.npc.uuid, at) ? NCOL[3] : 0);
 
     for (const a of all) {
@@ -2636,6 +2637,8 @@ export function createNpcManager(
       }
       // 하늘을 나는 플레이어 (게임적 허용, 40m 아래로 낮게 날 때만 시민을 그린다): 45m 안 사람 몇몇은 멈춰 올려다보고, 일부는 휴대폰으로 찍는다
       if (flyH && dh < 45 && canStop(a) && !(a.fr > simT - 40) && !a.sit && !a.st && !(a.wt > 99) && a.hs0 % 10 < 4) { a.fr = simT; a.wt = max(a.wt || 0, 3 + a.hs0 % 3); a.ph = a.hs0 % 3 < 2; }
+      // 걷다 멈춰 문자 보내기 (추정): 화면 보며 걷던 사람은 평균 80초에 한 번꼴로 그 자리에 5~9초 서서 휴대폰을 두 손으로 본다. 일행, 건널목, 25초 안에 또는 하지 않는다
+      if (a.gaitMode === 1 && a.ws === STY.screen && !g && !a.cmp && !a.sit && !a.st && !a.xg && !a._crossWalk && !a.strl && !a.trl && !(a.wt > 0) && !(a.txS > simT - 25) && canStop(a) && Math.random() < dt * .0125) { a.txS = simT; a.wt = 5.5 + (a.hs0 % 4); a.ph = 1; }
       if (a.wv > 0) a.wv -= dt;
       const ps = !rw && (glance || linger || a.plazaLook || nc || spc || tk || hl || gr || a.wt > 0 || a.wv > 0 || (g && (g.talkT > 0 || g.grT > 0 || g.wt > 0)));
       let mv = false, lx = 0, lz = 0, lk = 0;
@@ -2864,7 +2867,7 @@ export function createNpcManager(
         a.strl = !a.stall && (a.sit ? !!a.strl : a.arch !== 'kr-senior-m' && pushesStroller(a.hs0, n?.age ?? 0, h, isR, a.activity)); // 앉아 쉬는 동안에도 유모차는 옆에 세워 둔다
         a.wet = isR && !(a.soloCanopy || a.sharedCanopy || a.passGrip || a.liftGrip) && !a.sit; // 우산 없이 비를 맞는 중 (근거리 아바타는 손으로 머리를 가린다)
         a.trl = !a.stall && !a.strl && (a.sit ? !!a.trl : pullsTrolley(a.hs0, n?.age ?? 0, n?.sex !== T.ch.sx[0], h, isR, a.activity, inTradMk(a))); // 장바구니 끌개 (walk-style.js, 추정)
-        a.sbg = !a.stall && !a.strl && !a.trl ? shopBag(a.hs0, a.activity, inTradMk(a), h, isR) : 0; // 장 본 봉지 (walk-style.js, 추정)
+        a.sbg = !a.stall && !a.strl && !a.trl ? shopBag(a.hs0, a.activity, inTradMk(a), h, isR) || (a.sit ? 0 : takeoutCup(a.hs0, a.activity, h, isR, n?.age, SLEEVE.value >= 1)) : 0; // 장 본 봉지, 테이크아웃 컵 (walk-style.js, 추정)
         // 한잔한 사람 (추정): 금토 밤 번화가에서 먼 군중과 같은 몫(ambE.tipsy, 22시 넘어 늘어 새벽 1시 무렵 가장 많음). 20~65세, 사람마다 고정
         a.tps = !a.stall && !a.sit && !a.strl && (n?.age ?? 30) >= 20 && (n?.age ?? 30) <= 65 && (Math.imul(a.hs0, 0x27d4eb2d) >>> 0) % 1000 < (ambE.tipsy || 0) * 1000;
         a.wsN = a.sit ? 0 : pickStyle({ seed: a.hs0, age: n?.age, male: n?.sex === T.ch.sx[0], b5: a.b5, mood: a.md, activity: a.activity, carry: !!a.carry || a.strl || a.trl || !!a.sbg || a.hih || a.hihT > simT - .5, cane: a.arch === 'kr-senior-m' && !!a.carry || a.strl || a.trl || a.hih || a.hihT > simT - .5, rush: a._rush || a._brisk },
@@ -2910,8 +2913,8 @@ export function createNpcManager(
         slot.fade.setW(k, Math.round(.1 * 160 + 96) * 65536 + Math.round(min(1.95, (a.hM || 1.65) / (a.hs || 1) * .58) * 128) * 256 + Math.round(.36 * 160 + 96));
       // 장 본 봉지: 빈손(왼쪽)을 몸 옆 21 cm, 키의 47% 높이에 내려 들고 걸을 때 팔은 조금만 흔든다(무거운 봉지). 근거리 아바타와 봉지 모양(npc-places)도 같은 점 a.sbH를 쓴다
       else if (a.sbg && !a.sit && !a.hih && !(a.hihT > simT - .5) && !(a.soloCanopy || a.sharedCanopy || a.passGrip || a.liftGrip)) {
-        const s0 = sin(a.yaw), c0 = cos(a.yaw), hs = a.hs || 1, X = .21 * hs, Z = .02 * hs + (mv ? .035 * sin(6.2832 * phase) : 0), Y = .47 * (a.hM || 1.65);
-        a.sbS = mv ? .14 * sin(6.2832 * phase - .6) : 0;
+        const cup = a.sbg >= 4, s0 = sin(a.yaw), c0 = cos(a.yaw), hs = a.hs || 1, X = (cup ? .19 : .21) * hs, Z = (cup ? .09 : .02) * hs + (mv ? (cup ? .015 : .035) * sin(6.2832 * phase) : 0), Y = (cup ? .53 : .47) * (a.hM || 1.65);
+        a.sbS = mv && !cup ? .14 * sin(6.2832 * phase - .6) : 0; // 컵은 팔꿈치를 조금 굽혀 몸 옆 앞에 들고 흔들지 않는다
         a.sbH = { x: a.x + c0 * X + s0 * Z, y: (a._gy ?? a.y ?? 0) + Y, z: a.z - s0 * X + c0 * Z };
         if (a._av == null && cMat?.userData.grip && slot.fade.itemSize === 4) slot.fade.setW(k, Math.round(min(.99, X / hs) * 160 + 96) * 65536 + Math.round(min(1.95, Y / hs) * 128) * 256 + Math.round(cl(Z / hs, -.6, .99) * 160 + 96));
       }

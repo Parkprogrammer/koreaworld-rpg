@@ -89,6 +89,15 @@ export const seatPhoneOn = (seed, age, t) => ((t + (seed & 255) * .59) % 150) < 
 // 장 본 봉지 (추정): 전통시장 근처를 걷는 사람의 55%, 그 밖에서 장보러 나온 사람의 30%가 빈손에 봉지를 든다. 낮 8~21시, 비 안 올 때.
 // 전통시장 가게는 비닐봉지를 주고(1 검정, 2 흰색), 대형마트와 슈퍼는 2019년부터 일회용 비닐봉지를 못 줘서 장바구니(3)를 든다
 export const shopBag = (seed, activity, market, hour, rain) => rain || hour < 8 || hour >= 21 || !(market || activity === 'errand_shop') || ((seed >>> 19) % 100) >= (market ? 55 : 30) ? 0 : market ? ((seed >>> 5) % 10 < 7 ? 1 : 2) : 3;
+// 테이크아웃 커피 컵 (추정): 성인 한 해 커피 약 400잔(한국 2023 근사)에 들고 다니는 문화. 20~64세, 비 오면 없음.
+// 점심 뒤(12시 반~14시 반) 일터로 돌아가거나 쉬는 사람 30%, 아침 출근길(8~10시) 15%, 카페 들른 사람 45%, 그 밖 낮 4%. 사람마다 고정 해시.
+// 아이스(4)와 따뜻한 컵(5): 추운 철(체감 8도 아래)에도 아이스가 40%, 그 밖 75% (이른바 얼죽아, 추정). shopBag과 같은 손(왼쪽)과 소품을 쓴다
+export const takeoutCup = (seed, activity, hour, rain, age, cold) => {
+  if (rain || !(age >= 20 && age < 65) || hour < 7.5 || hour >= 21) return 0;
+  const p = activity === 'cafe_break' ? 45 : hour >= 12.5 && hour < 14.5 && /work_focus|lunch_local|commute_transit/.test(activity) ? 30 : hour < 10 && /work_focus|commute_transit/.test(activity) ? 15 : 4;
+  const h = Math.imul(seed ^ 0x6a09e667, 0x85ebca6b) >>> 0;
+  return h % 100 >= p ? 0 : ((h >>> 8) % 100 < (cold ? 40 : 75) ? 4 : 5);
+};
 // 흡연 (현재 흡연율: 성인 남자 약 30%, 여자 약 6%, 국민건강영양조사 2023 근사). 19세 이상, 사람마다 고정
 // 연인 손잡기 (추정): 19~39살 남녀 둘이 일, 출퇴근이 아닌 길을 같이 걸으면 그중 45%를 연인으로 보고(쌍마다 해시), 연인은 80초 주기의 65% 동안 손을 잡는다
 export const coupleHold = (sa, sb, ageA, ageB, maleA, maleB, activity, t) => {

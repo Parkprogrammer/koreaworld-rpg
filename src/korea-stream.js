@@ -722,6 +722,7 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulO
   const readRoadSlot = async (tx, tz) => {
     await readyP;
     const m = north?.owns(tx, tz) ? await north.macro('r', tx, tz) : await getRoadMacro(tx >> 5, tz >> 5); if (!m) return null;
+    await kBrk(); // a macro tile resolves every slot read waiting on it in one task
     const { u8, dv } = m, sl = ((tz & 31) << 5) | (tx & 31), o0 = dv.getUint32(4 + sl * 4, true), o1 = dv.getUint32(8 + sl * 4, true);
     if (o1 <= o0 + 2) return null;
     let o = o0; const ox = tx * CHUNK_SIZE + 250, oz = tz * CHUNK_SIZE + 250, nr = dv.getUint16(o, true), out = new Array(nr); o += 2;
@@ -735,6 +736,7 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulO
   const readSlot = async (tx, tz) => {
     await readyP;
     const kp = north?.owns(tx, tz), m = kp ? await north.macro('m', tx, tz) : await getMacro(tx >> 5, tz >> 5); if (!m) return null;
+    await kBrk();
     const { u8, dv } = m, sl = ((tz & 31) << 5) | (tx & 31), o0 = dv.getUint32(4 + sl * 4, true), o1 = dv.getUint32(8 + sl * 4, true);
     if (o1 <= o0 + 2) return null;
     let o = o0; const cx0 = tx * CHUNK_SIZE, cz0 = tz * CHUNK_SIZE, dc = (q, b) => Mr((b - 250 + q / 64) * 10) * .1;
@@ -1378,6 +1380,7 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulO
       return lruS(chC, `${tx},${tz}`, { raw, signs: [] }, 96);
     }
     const [mvts, sk, rSlot] = await Promise.all([mvtBox(cx0 - 25, cz0 - 25, cx1 + 25, cz1 + 25, sig), readSlot(tx, tz), readRoadSlot(tx, tz)]);
+    await kBrk();
     // same 8 ms breaks as buildTerrain: a dense city chunk (Daegu centre) took 121 ms in one task after its inputs arrived
     const brk = kBrk;
     const roads = [], rGrid = new Map(), seenS = new Set(), rgK = (x, z) => x * 100003 + z;
