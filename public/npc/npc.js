@@ -1770,7 +1770,7 @@ export function createNpcManager(
   }
 
   // Far street crowd (ambient-crowd.js): many walkers on the same pavement graph, density from the living population fit.
-  // Per chunk people per metre = outdoor people x pavement share / chain length, times the chain weight; all estimated.
+  // People per chunk = outdoor people x pavement share by zone; split over the chunk's chains by l x v x road class; all estimated.
   const AMB_KID = /child/, AMB_OLD = /senior/;
   function ambFrame(dt, px, pz, h, wKey, low) {
     if (low || !ambG || disposed || globalThis.__koopNoAmbient) { amb?.hide(); return; }
@@ -1786,36 +1786,73 @@ export function createNpcManager(
             const kd = ambKids > 0 && (sd % 1000) / 1000 < ambKids, pool = (oldP ? old : kd ? kids : usable.filter(k => !kids.includes(k) && !old.includes(k))).filter(k => usable.includes(k));
             return (pool.length ? pool : usable)[(sd >>> 4) % (pool.length || usable.length)];
           } });
-        ambE.amb = m.AMB;
+        ambM = m;
       }, e => { console.warn('[amb] off', e.message); ambP = null; ambG = null; });
       return;
     }
     const nets = sidewalks.active(floor(px / CS), floor(pz / CS)), wkEnd = isWeekend();
     const key = `${~~(h * 4)}:${wKey}:${wkEnd}:${nets.length}`;
     if (key !== ambKey || nets !== ambNets && nets.length !== ambNets?.length) {
-      // chain length per chunk and the chunk density, once per quarter hour or net change
-      ambKey = key; ambLen.clear(); ambRho.clear(); ambE.netsChanged = true;
-      for (const n of nets) for (const c of n.chs) { const k = c.tx + ',' + c.tz; ambLen.set(k, (ambLen.get(k) || 0) + c.l * (c.v || .5)); }
+      // people per chunk and the chain weight sum per chunk, once per quarter hour or net change
+      ambKey = key; ambLen.clear(); ambRho.clear(); ambFlow.clear(); ambE.netsChanged = true;
+      const share = ambM.AMB.share, cw = ambM.classWeight, zs = new Map();
+      for (const n of nets) for (const c of n.chs) {
+        const k = c.tx + ',' + c.tz, w = c.l * (c.v || .5) * cw(c.c);
+        ambLen.set(k, (ambLen.get(k) || 0) + w);
+        const z = zs.get(k) || zs.set(k, { w: 0, s: 0 }).get(k); z.w += w; z.s += w * (share[c.zn] ?? ambM.AMB.shareOther);
+      }
       const rain = wKey === NK[26] ? .7 : 1, mul = min(2.5, max(1, pl?.mul?.(px, pz, h, wkEnd) || 1));
       let kidW = 0, oldW = 0, nW = 0;
-      for (const [k, L] of ambLen) {
-        const [tx, tz] = k.split(',').map(Number), out = dens ? dens.outdoorAt(tx, tz, h, wkEnd) : 600 * (h > 6 && h < 23 ? 1 : .1);
-        ambRho.set(k, out * (ambE.amb?.share ?? .45) * outF(h) * rain * mul / max(400, L));
+      for (const [k, W] of ambLen) {
+        const [tx, tz] = k.split(',').map(Number), out = dens ? dens.outdoorAt(tx, tz, h, wkEnd) : 600 * (h > 6 && h < 23 ? 1 : .1), z = zs.get(k);
+        ambRho.set(k, out * (z.w ? z.s / z.w : .2) * outF(h) * rain * mul / max(500, W)); // people per unit chain weight
+        ambFlow.set(k, dens?.flowAt(tx, tz, h, wkEnd) || null);
         const g = dens?.groupMixAt(tx, tz, h, wkEnd); if (g) { kidW += g[3]; oldW += g[4]; nW++; }
       }
-      ambKids = nW ? kidW / nW * .6 : .04; ambE.oldShare = nW ? oldW / nW : .17;
+      ambKids = nW ? kidW / nW * .6 : .04; ambE.oldShare = nW ? oldW / nW : .17; ambE.hurry = rain < 1 ? 1.08 : 1;
     }
     ambNets = nets;
     ambE.nets = nets; ambE.px = px; ambE.pz = pz;
+    // other people the far walkers step around: the near citizens and the player
+    let n = 0; const O = ambOth;
+    O[n++] = px; O[n++] = pz;
+    for (const a of active) if (!a.ab && n < O.length - 1) { O[n++] = a.x; O[n++] = a.z; }
+    for (const a of crowd) if (!a.ab && n < O.length - 1) { O[n++] = a.x; O[n++] = a.z; }
+    ambE.nOth = n >> 1;
+    const cj = globalThis.__game?.cj; ambE.avoid = cj?.avoid ? cj.avoid : null;
+    ambE.car = PC.on ? PC : null;
     amb.frame(dt, ambE, camera);
     ambE.netsChanged = false;
+    // and the near citizens step around the far walkers (walking.js flow grid): proxies within 60 m, heading from yaw while walking
+    const S = amb.sim, WK = S.STATES.WALK, CR = S.STATES.CROSS; ambGh.length = 0;
+    for (let i = 0; i < S.N && ambGh.length < 96; i++) {
+      if (!S.ch[i] || S.fade[i] <= 0) continue;
+      const gx = S.x[i], gz = S.z[i]; if (abs(gx - px) > 60 || abs(gz - pz) > 60) continue;
+      const g = ambGhP[i] ||= { x: 0, y: 0, z: 0 }; g.x = gx; g.y = S.y[i]; g.z = gz;
+      const w = g._walk, mv = S.st[i] === WK || S.st[i] === CR; if (w) { w.intentX = mv ? sin(S.yaw[i]) : 0; w.intentZ = mv ? cos(S.yaw[i]) : 0; }
+      ambGh.push(g);
+    }
   }
-  let ambKids = .04;
+  let ambKids = .04, ambM = null;
+  const ambOth = new Float32Array(2 * 160), ambFlow = new Map();
+  const ambGh = [], ambGhP = [];
   const ambCross = { x: 0, z: 0, y: 0, spd: 1.35, _np: {} };
   const ambE = {
-    nets: [], px: 0, pz: 0, oldShare: .17, netsChanged: false, amb: null,
+    nets: [], px: 0, pz: 0, oldShare: .17, netsChanged: false, hurry: 1, oth: ambOth, nOth: 0, avoid: null, car: null,
     ok: c => !!hRd(c.tx, c.tz),
-    density: c => (ambRho.get(c.tx + ',' + c.tz) || 0) * (c.v || .5) * (c.c > 4 ? .6 : c.c === 7 ? .5 : 1),
+    // people per metre on a chain: the chunk's people per unit weight x the chain's weight per metre (v x class)
+    density: c => (ambRho.get(c.tx + ',' + c.tz) || 0) * (c.v || .5) * ambM.classWeight(c.c),
+    flow: c => ambFlow.get(c.tx + ',' + c.tz) || null,
+    // which side of the chain is the kerb (carriageway within 3.5 m): +1 for the +lat side (-tz, tx), else -1
+    kerb: (x, z, nx, nz) => coll.kindAt?.(x + nx * 3.5, z + nz * 3.5) === 1 ? 1 : coll.kindAt?.(x - nx * 3.5, z - nz * 3.5) === 1 ? -1 : 0,
+    // pavement on each side of the chain line (metres along +lat and -lat, .7 m steps to 7 m), null when the line is not on pavement
+    width: (x, z, nx, nz) => {
+      if (!coll.kindAt || coll.kindAt(x, z) !== 2) return null;
+      let a = 0, b = 0;
+      while (a < 7 && coll.kindAt(x + nx * (a + .7), z + nz * (a + .7)) === 2) a += .7;
+      while (b < 7 && coll.kindAt(x - nx * (b + .7), z - nz * (b + .7)) === 2) b += .7;
+      return [a, b];
+    },
     ground: (x, z) => { const y = swA(x, z); return y > -1e8 ? y : heightAt(x, z); },
     walk: (mx, mz, dx, dz, x, z, y) => {
       if (!walkSignal(mx, mz, dx, dz)) return false;
@@ -2078,7 +2115,7 @@ export function createNpcManager(
       if (L) { sp.gm = simT + 2.4; sp.gl = dl || L[ph % L.length]; }
     }
     const shopper = (market || garden) && walking && !ride && !st?.bike && !st?.inCar && !st?.seat && st?.onGround !== false && playerPos;
-    flow.frame(all, dt, shopper, px-pvX, pz-pvZ);
+    flow.frame(ambGh.length ? all.concat(ambGh) : all, dt, shopper, px-pvX, pz-pvZ);
     carFrame(); hitCd -= dt;
     for (const s of slots.values()) { s.n = s.c.k = 0; s.b.center.set(px, py + 2, pz); }
     let passReply = false, bestA = null, bestD = 1 / 0, talkA = null, talkD = 26, bubA = null, visibleEvent, visitor, bubD = quietMode ? 11 : 18.5, bx = 0, by = 0;

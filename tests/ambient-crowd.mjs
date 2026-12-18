@@ -63,5 +63,56 @@ assert.ok(weidmann(.1) > .97 && weidmann(2) < .65 && weidmann(4.5) < .15);
 // Determinism
 const run = () => { let q = 7; const r = () => ((q = (q * 1103515245 + 12345) >>> 0) / 4294967296); const m = createAmbientSim(64, r); T = 0; for (let f = 0; f < 600; f++) { T += dt; m.frame(dt, E); } return Array.from(m.x).join(); };
 assert.equal(run(), run(), 'same seed, same crowd');
-assert.ok(AMB.rIn >= 25 && AMB.rOut <= 260);
+assert.ok(AMB.rIn === 0 && AMB.rOut <= 260, 'no hole around the player, reach bounded');
+
+// Round 2: other people (near citizens, player) are stepped around; nobody appears or vanishes in view; stops go to the
+// building side; the commute flow sets the direction; the player's car scares people aside.
+{
+  let q = 99; const r = () => ((q = (q * 1103515245 + 12345) >>> 0) / 4294967296); const m = createAmbientSim(240, r);
+  const c0 = chs.find(c => c.ax === 'x' && c.r === 2 && c.k === 1 && c.s === 1); // a pavement through the middle
+  const ox = (c0.p[0] + c0.p[2]) / 2, oz = c0.p[1];
+  const E2 = { ...E, oth: new Float32Array([ox, oz]), nOth: 1, seen: () => true, kerb: () => 1, flow: () => [1, 0, .8], car: null };
+  T = 0; let minD = 9, stopLat = [], dirs = [0, 0];
+  for (let f = 0; f < 30 * 120; f++) {
+    T += dt; m.frame(dt, E2);
+    if (f < 30 * 10) continue;
+    for (let i = 0; i < m.N; i++) if (m.ch[i]) {
+      if (m.st[i] === 1) { const dd = Math.hypot(m.x[i] - ox, m.z[i] - oz); if (dd < minD) minD = dd; }
+      if (m.st[i] === 4 && f % 30 === 0) stopLat.push(m.lat[i]);
+      if (f % 30 === 0 && m.ch[i].ax === 'x' && m.st[i] === 1 && m.mate[i] < 0) dirs[m.d[i] > 0 ? 0 : 1]++;
+    }
+  }
+  const S2 = m.stats;
+  console.log(`[ambient] round 2: dodged ${S2.dodged}, min distance to the standing person ${minD.toFixed(2)} m, left in view ${S2.left}, turned ${S2.turned}, stops on building side ${stopLat.filter(v => v < 0).length}/${stopLat.length}, east/west ${dirs}`);
+  assert.ok(S2.dodged > 3 && minD > .3, 'walkers step around a person standing on the pavement');
+  assert.equal(S2.left, 0, 'nobody vanishes while in view');
+  assert.ok(stopLat.length > 3 && stopLat.filter(v => v < 0).length >= stopLat.length * .8, 'stops are by the building side (away from the kerb)');
+  assert.ok(dirs[0] > dirs[1] * 1.5, `commute flow biases the direction (${dirs})`);
+  // one dead-end pavement in view: people turn back at the ends instead of vanishing
+  { let q2 = 3; const r2 = () => ((q2 = (q2 * 1103515245 + 12345) >>> 0) / 4294967296); const m1 = createAmbientSim(30, r2);
+    const c1 = chain([-60, 500, 60, 500]); const E1 = { ...E, nets: [{ chs: [c1] }], pz: 500, seen: () => true, oth: null, nOth: 0 };
+    for (let f = 0; f < 30 * 90; f++) m1.frame(dt, E1);
+    assert.ok(m1.stats.turned > 5 && m1.stats.left === 0, `dead end in view: turned ${m1.stats.turned}, left ${m1.stats.left}`); }
+  // a wide pavement (6 m on the +lat side, 1 m on the other, measured by E.width): people spread over it instead of one file
+  { let q4 = 7; const r4 = () => ((q4 = (q4 * 1103515245 + 12345) >>> 0) / 4294967296); const m4 = createAmbientSim(60, r4);
+    const c4 = chain([-60, 1300, 60, 1300]), E4 = { ...E, nets: [{ chs: [c4] }], px: 0, pz: 1300, nOth: 0, car: null, density: () => .5, width: () => [6, 1] };
+    for (let f = 0; f < 30 * 40; f++) m4.frame(dt, E4);
+    const lats = []; for (let i = 0; i < m4.N; i++) if (m4.ch[i] && m4.st[i] === 1) lats.push(m4.lat[i]);
+    const wide = lats.filter(v => v > 1.5).length, over = lats.filter(v => v < -.9 || v > 4.1).length;
+    console.log(`[ambient] wide pavement: ${lats.length} walking, ${wide} more than 1.5 m to the wide side, ${over} off the pavement`);
+    assert.ok(lats.length > 20 && wide > lats.length * .25 && over === 0, 'people spread over a wide pavement and stay on it'); }
+  // the player's car driving along a busy pavement: people just ahead of it stop and move aside (the player sits in the car)
+  { let q3 = 5; const r3 = () => ((q3 = (q3 * 1103515245 + 12345) >>> 0) / 4294967296); const m3 = createAmbientSim(40, r3);
+    const c3 = chain([-60, 900, 60, 900]), E3 = { ...E, nets: [{ chs: [c3] }], px: 0, pz: 900, nOth: 0, car: null, density: () => .3 };
+    for (let f = 0; f < 300; f++) m3.frame(dt, E3);
+    E3.car = { x: -30, z: 900, fx: 1, fz: 0, v: 6 };
+    let ahead = 0, scared = 0, aside = 0;
+    for (let f = 0; f < 90; f++) {
+      E3.car.x += 6 * dt; E3.px = E3.car.x; m3.frame(dt, E3);
+      if (f < 20) continue;
+      for (let i = 0; i < m3.N; i++) if (m3.ch[i]) { const a = m3.x[i] - E3.car.x; if (a > 0 && a < 8) { ahead++; if (m3.st[i] === 4) scared++; if (Math.abs(m3.lat[i]) > .7) aside++; } }
+    }
+    console.log(`[ambient] car on the pavement: of ${ahead} walker-frames just ahead, ${scared} standing, ${aside} at the pavement edge`);
+    assert.ok(ahead > 20 && scared > ahead * .6 && aside > ahead * .6, 'a car on the pavement makes people stop and step aside'); }
+}
 console.log('[ambient] ok');
