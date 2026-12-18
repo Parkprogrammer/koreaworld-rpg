@@ -186,6 +186,15 @@ export async function create(G) {
     ui.refresh();
   }
   function possess(p, ui) { ui.close(); G.npc?.liveAs?.(p.c); }
+  // 찾아가기: 거리에 이미 있으면 그 사람을 따라가는 길 안내, 아니면 거리 명단이 그 사람을 세울 자리(npc.whereNow)로. 집에 있으면 알려만 준다
+  function seek(p, ui) {
+    const n = G.npc, c = p.c, ag = n?.active?.find(a => a.npc?.uuid === c.uuid), O = G.manifest?.origin;
+    if (ag) { ui.setNav({ live: 1, name: c.displayName, get x() { return ag.x; }, get z() { return ag.z; }, present: () => n.active.includes(ag) }); ui.close(); return; }
+    const w = n?.whereNow?.(c);
+    if (!w || w.home || !O) return ui.toast?.(fill(J.ui.athome, { n: c.displayName }));
+    ui.setNav({ name: c.displayName, x: (w.lon - O.lon) * O.kx, z: -(w.lat - O.lat) * O.kz }); ui.close();
+    ui.toast?.(fill(J.ui.sought, { n: c.displayName }));
+  }
 
   return {
     render(ui, X) {
@@ -212,6 +221,7 @@ export async function create(G) {
           + (need && yo.has(p.id) && PY?.why ? ((y) => y.length ? `<div class=fd-why><span>${esc(L(J.ui.why))}</span> <span translate="no">${esc(y.map(L).join(', '))}</span></div>` : '')(PY.why(c)) : '')
           + `<div class=fd-a><button data-k=${A(() => { lk ? delete sv.l[p.id] : (sv.l[p.id] = 1); save(); ui.refresh(); })}>${lk ? '❤️' : '🤍'}${likes ? ' ' + likes : ''}</button>`
           + `<button${cm ? ' disabled' : ''} data-k=${A(() => warm(p, ui))}>💬 ${esc(L(J.ui.warm))}${cm ? ' 1' : ''}</button>`
+          + (p.ps || !need || !J.ui.seek ? '' : `<button class=fd-p data-k=${A(() => seek(p, ui))}>📍 ${esc(L(J.ui.seek))}</button>`)
           + (p.ps ? '' : `<button class=fd-p data-k=${A(() => possess(p, ui))}>👤 ${esc(L(J.ui.possess))}</button>`) + '</div>'
           + (cm ? `<div class=fd-r><b>${esc(L(J.ui.me))}</b> <span translate="no">${esc(L(myC[hs('c' + p.id) % myC.length]))}</span><br><b translate="no">${esc(L(c.displayName))}</b> <span translate="no">${esc(L(rep[hs('r' + p.id) % rep.length]))}</span></div>` : '') + '</div>';
       }).join('');
