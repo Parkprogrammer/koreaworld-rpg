@@ -1900,7 +1900,9 @@ export function createNpcManager(
       // stroll and more people standing outside bars and shops (estimated)
       nlP = night ? pl?.nightW?.(px, pz) || 0 : 0;
       if (night) { const t = h < 6 ? h + 24 : h; ambKids *= max(0, 22 - t); ambE.oldShare *= t > 23 ? .3 : .6; }
-      ambE.pairs = .2 + .2 * nlP; ambE.stopMul = 1 + 1.5 * nlP; if (!isRain && nlP > 0) ambE.hurry = .92;
+      ambE.pairs = .2 + .2 * nlP;
+      // threes: weekday lunch in office and shopping streets (coworkers walk out together, 11:30 to 13:30), friends at night (estimated)
+      ambE.trio = (!wkEnd && h >= 11.5 && h < 13.5 ? .45 : .12) + .2 * nlP; ambE.stopMul = 1 + 1.5 * nlP; if (!isRain && nlP > 0) ambE.hurry = .92;
       ambE.umb = isRain ? pl?.umbKit?.().share?.() ?? 1 : 0;
       // late at night: people hail taxis at the kerb (Seoul late-night taxi shortage peaks 23 to 1 h in Gangnam, Hongdae,
       // Jongno) and some walk home tipsy. Chance per walking event and share of new walkers, by hour, estimated

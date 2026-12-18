@@ -211,7 +211,7 @@ export function createAmbientSim(N, rand = Math.random) {
   const ch = new Array(N).fill(null), pv = new Array(N).fill(null), path = new Array(N).fill(null), nx = new Array(N).fill(null), px = new Array(N).fill(null);
   const F = () => new Float32Array(N);
   const s = F(), lat = F(), latT = F(), rr = F(), v0 = F(), v = F(), tm = F(), fade = F(), x = F(), y = F(), z = F(), yaw = F(), ph = F(), yT = F(), yG = F(), cap = F(), ev = F(), hd = F(), hdT = F(), hdA = F(), sdT = F(), pvT = F(), nxW = F(), nzW = F();
-  const hl = new Uint8Array(N), tp = new Uint8Array(N), hlT = new Float32Array(N), dr = new Uint8Array(N), drX = new Float32Array(N), drZ = new Float32Array(N), d = new Int8Array(N), st = new Uint8Array(N), sg = new Int16Array(N), fdir = new Int8Array(N), mate = new Int16Array(N).fill(-1), gait = new Int8Array(N), sd = new Int8Array(N);
+  const hl = new Uint8Array(N), tp = new Uint8Array(N), hlT = new Float32Array(N), dr = new Uint8Array(N), drX = new Float32Array(N), drZ = new Float32Array(N), d = new Int8Array(N), st = new Uint8Array(N), sg = new Int16Array(N), fdir = new Int8Array(N), mate = new Int16Array(N).fill(-1), g3 = new Int16Array(N).fill(-1), gait = new Int8Array(N), sd = new Int8Array(N);
   const seed = new Uint32Array(N), arch = new Uint8Array(N), order = new Int32Array(N), okey = new Float64Array(N), inO = new Uint8Array(N), far = new Uint8Array(N), vxS = new Float32Array(N), vzS = new Float32Array(N);
   // the comparator returns small integers only (a double result is boxed on every call)
   const byKey = (p, q) => okey[p] < okey[q] ? -1 : okey[p] > okey[q] ? 1 : p - q, ordOk = i => ch[i] && (st[i] === WALK || st[i] === STOP || st[i] === WAIT);
@@ -289,7 +289,7 @@ export function createAmbientSim(N, rand = Math.random) {
     // late at night in nightlife districts some people have had a few drinks: slower, a gentle sway (E.tipsy share, estimated)
     tp[i] = E.tipsy > 0 && !old && rand() < E.tipsy ? 1 : 0; if (tp[i]) v0[i] *= .8; hl[i] = 0;
     rr[i] = rand() < AMB.keepRight ? .1 + rand() * .9 : (rand() * 2 - 1) * .8;
-    mate[i] = -1; ph[i] = rand(); gait[i] = 1; cap[i] = 9;
+    mate[i] = -1; g3[i] = -1; ph[i] = rand(); gait[i] = 1; cap[i] = 9;
     place(i, c, t, dir, E);
     fade[i] = fadeIn ? 0 : 1; fdir[i] = 1;
     arch[i] = look ? look(i, seed[i], old) : 0;
@@ -299,7 +299,8 @@ export function createAmbientSim(N, rand = Math.random) {
     if (!ch[i] && st[i] === FREE) return;
     ch[i] = pv[i] = path[i] = nx[i] = null; st[i] = FREE; fade[i] = 0; fdir[i] = 0; hl[i] = dr[i] = 0;
     if (mate[i] >= 0 && mate[mate[i]] === i) mate[mate[i]] = -1;
-    mate[i] = -1; live--;
+    mate[i] = -1; g3[i] = -1; live--;
+    for (let j = 0; j < N; j++) if (g3[j] === i) g3[j] = -1;
   }
   // a couple in the rain: about half share one umbrella held by the leader (estimated), walking closer
   const shareUmb = m => (seed[m] >>> 9 & 3) < 2;
@@ -345,6 +346,7 @@ export function createAmbientSim(N, rand = Math.random) {
     // a companion follows the leader's choice
     const m = mate[i];
     if (m >= 0 && m < i && mate[m] === i) for (const l of links) if (l === nx[m] || l === path[m]?.l || l[0] === ch[m]) return l;
+    const L3 = g3[i]; if (L3 >= 0) for (const l of links) if (l === nx[L3] || l === path[L3]?.l || l[0] === ch[L3]) return l;
     const tx = end ? c.p.at(-2) - c.p.at(-4) : c.p[0] - c.p[2], tz = end ? c.p.at(-1) - c.p.at(-3) : c.p[1] - c.p[3], tl = hypot(tx, tz) || 1;
     for (const l of links) {
       const B = l[0];
@@ -566,7 +568,7 @@ export function createAmbientSim(N, rand = Math.random) {
       let pl = 0;
       for (let ax = -1; ax <= 1; ax++) for (let az = -1; az <= 1; az++) {
         for (let j = SH[shk(gx + ax, gz + az)]; j >= 0; j = SN[j]) {
-          if (j === i || mate[i] === j && mate[j] === i) continue;
+          if (j === i || mate[i] === j && mate[j] === i || g3[i] === j || g3[j] === i || g3[i] >= 0 && g3[i] === mate[j] || g3[j] >= 0 && g3[j] === mate[i]) continue;
           const ox = x[i] - x[j], oz = z[i] - z[j], dd = hypot(ox, oz); if (dd >= sR || dd < 1e-4) continue;
           pl += (ox * nxW[i] + oz * nzW[i]) / dd * (sR - dd);
         }
@@ -612,6 +614,11 @@ export function createAmbientSim(N, rand = Math.random) {
         spawn(j, c, t, d[i], E, !first, E.look);
         mate[j] = i; mate[i] = j; v0[j] = v0[i]; rr[i] = .65; rr[j] = .05;
         lat[i] = latT[i] = d[i] * .65 * latMax(c, d[i]); lat[j] = latT[j] = d[i] * .05;
+        // a third (coworkers going to lunch, friends out at night: E.trio of the pairs, estimated) walks on the leader's other side
+        if (E.trio > 0 && rand() < E.trio && live < target) for (let k = j + 1; k < N; k++) if (!ch[k] && st[k] === FREE) {
+          spawn(k, c, t, d[i], E, !first, E.look); g3[k] = i; v0[k] = v0[i]; lat[k] = latT[k] = lat[i]; s[k] = max(0, min(c.l, s[i] - d[i] * .9)); stats.trios = (stats.trios || 0) + 1;
+          break;
+        }
         break;
       }
     }
@@ -625,7 +632,7 @@ export function createAmbientSim(N, rand = Math.random) {
       const dd = hypot(x[i] - E.px, z[i] - E.pz);
       // walkers past 50 m (walking): the full step every other frame at twice the time; in between they glide on at their last
       // velocity and stride phase (vxS, vzS), so the motion stays smooth at about half the cost
-      const lod = dd > 50 && st[i] === WALK && !hl[i] && fade[i] >= 1 && mate[i] < 0; far[i] = lod ? 1 : 0;
+      const lod = dd > 50 && st[i] === WALK && !hl[i] && fade[i] >= 1 && mate[i] < 0 && g3[i] < 0; far[i] = lod ? 1 : 0;
       if (lod && (i ^ frameN) & 1) {
         stats.walk++; const ex = vxS[i] * dt, ez = vzS[i] * dt; x[i] += ex; z[i] += ez;
         const e = hypot(ex, ez); if (e > 1e-5) ph[i] = E.phase ? E.phase(ph[i], e, arch[i], i) : (ph[i] + e * .7) % 1;
@@ -642,6 +649,14 @@ export function createAmbientSim(N, rand = Math.random) {
         // follower keeps beside the leader, unless stepping around somebody (sdT)
         s[i] = s[m]; d[i] = d[m]; v[i] = v[m];
         lat[i] += max(-.7 * dl, min(.7 * dl, (sdT[i] > 0 ? latT[i] : lat[m] - d[m] * (E.umb > 0 ? shareUmb(m) ? .5 : .95 : .6)) - lat[i]));
+      } else if (g3[i] >= 0 && ch[g3[i]] === ch[i] && st[g3[i]] === WALK && st[i] === WALK && sdT[i] <= 0) {
+        // the third keeps level with the leader, one shoulder width past it (the pair's other side)
+        // (or past the pair's second, or a step behind the leader when the pavement has no room for three abreast)
+        const L3 = g3[i], c3 = ch[i], w3 = E.umb > 0 ? .95 : .62, fits = u => abs(u) <= .8 * latMax(c3, u < 0 ? -1 : 1);
+        const a3 = lat[L3] + d[L3] * w3, b3 = lat[L3] - d[L3] * 2 * w3, tl = fits(a3) ? a3 : fits(b3) ? b3 : null;
+        d[i] = d[L3]; v[i] = v[L3]; const sT = tl === null || abs(tl - lat[i]) > .3 ? s[L3] - d[L3] * .9 : s[L3]; // level only once beside (no sliding through the leader)
+        s[i] = max(0, min(c3.l, s[i] + (sT + d[L3] * v[L3] * .4 - s[i]) * min(1, dl * 2.5))); // eased, no jumps along
+        lat[i] += max(-.7 * dl, min(.7 * dl, clampLat(c3, tl === null ? lat[L3] : tl) - lat[i]));
       } else step(i, dl, E);
       if (!ch[i]) continue;
       if (E.car && dd < 60) carScare(i, E, dl);
@@ -726,7 +741,7 @@ export function createAmbientSim(N, rand = Math.random) {
     N, frame, stats, ob, shareUmb, hl, tp, dr,
     // the traffic's taxi called this hailer to its door (x, z), or let them go (null); board: they got in
     door(i, X, Z) { if (!hl[i] || st[i] !== STOP) return; if (X == null) { dr[i] = 0; return; } dr[i] = 1; drX[i] = X; drZ[i] = Z; },
-    board(i) { if (!ch[i]) return; stats.boarded++; free(i); }, st, x, y, z, yaw, ph, gait, fade, arch, seed, ch, d, lat, s, v, v0, mate, hd,
+    board(i) { if (!ch[i]) return; stats.boarded++; free(i); }, st, x, y, z, yaw, ph, gait, fade, arch, seed, ch, d, lat, s, v, v0, mate, g3, hd,
     get live() { return live; }, get target() { return target; },
     clear() { for (let i = 0; i < N; i++) if (ch[i]) free(i); stats.spawned = 0; sinceCand = 1e9; },
     STATES: { FREE, WALK, WAIT, CROSS, STOP },
