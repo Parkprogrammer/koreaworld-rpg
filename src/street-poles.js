@@ -151,7 +151,9 @@ export function createStreetPoles(o) { // o를 공용부에 그대로(...o), 새
     ...o, geometry: buildPoleGeometry(), morph: 'tr', alias: 'poles', maxCount, radius: [320, 200], move: 90,
     *compute({ own, roads, bAt, ter }) {
       // 충돌체(0.4m 여유로 안,가장자리, streamer collider.push와 같은 반경),지형,랜드마크,캠퍼스,궁궐 정문
+      // Utility lines stop outside the central square and river promenade.
       const isBlocked = (x, z) => !ter(x, z) || park(x, z) ||
+        (Mabs(x + 108084) < 294 && Mabs(z + 161209) < 166) ||
         inLm(x, z, 0.4) ||
         campuses.some(p => pip(x, z, p)) ||
         gates.some(q => Mabs(x - q.x) < 14 && Mabs(z - q.z) < 6) ||

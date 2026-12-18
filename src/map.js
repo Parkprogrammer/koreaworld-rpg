@@ -68,7 +68,7 @@ export function makeMap(manifest, streamer = null, cfg) {
   let roadSeen = new Int32Array(Mx(64, roadRecs.length));
   const clsB = Array.from({ length: 9 }, () => []);
   const addLbl = (x, z, text, kind, pri) => { const id = labelRecs.length; labelRecs.push({ x, z, text, kind, pri }); pushG(lGrid, Mf(x / LC) * 100003 + Mf(z / LC), id); };
-  const addPool = (label, key, n, s, c, x, z) => { if (!poolSeen.has(n)) { poolSeen.add(n); pool.push({ label, key, n, s, c, x, z }); } };
+  const addPool = (label, key, n, s, c, x, z, en) => { if (!poolSeen.has(n)) { poolSeen.add(n); pool.push({ label, key, n, s, c, x, z, en }); } };
   const pTxt = p => p.kind === S[19] ? p.name + '역' : p.kind === 'peak' ? S[16] + p.name : p.name;
   for (const l of lmPins) if (inB(l.x, l.z)) {
     addLbl(l.x, l.z, S[17] + l.name, S[18], 0);
@@ -106,16 +106,20 @@ export function makeMap(manifest, streamer = null, cfg) {
     if (!kr || krAttached) return false;
     if (kr.kov) kovLc = mkCov(kr.kov, KOREA_WORLD_BOUNDS);
     if (kr.atlas) {
-      krAttached = true; krRoads = kr.atlas.roads || []; krPlaces = kr.places || []; krRegions = kr.regions || [];
+      krAttached = true;
+      const north = kr.north;
+      krRoads = (kr.atlas.roads || []).concat(north?.routes || []);
+      krPlaces = (kr.places || []).concat(north?.places || []);
+      krRegions = (kr.regions || []).concat(north?.regions || []);
       for (const r of krRoads) idxRoad(r, 8e3);
       roadSeen = new Int32Array(Mx(64, roadRecs.length));
       for (const p of krPlaces) {
-        addPool((KICO[p.kind] || S[13]) + p.name, `${p.name} ${p.sub}`, p.name, p.sub, p.kind, p.x, p.z);
+        addPool((KICO[p.kind] || S[13]) + p.name, `${p.name} ${p.sub} ${p.en || ''}`, p.name, p.sub, p.kind, p.x, p.z, p.en);
         addLbl(p.x, p.z, (p.kind === 'p' ? S[16] : p.kind === 'l' ? S[17] : '') + p.name.split(',')[0].trim(), KKIND[p.kind] || 'place', p.kind === 'l' ? 1 : 2);
       }
       for (const r of krRegions) {
-        const full = `${r.sido} ${r.sigungu}`;
-        addPool(S[15] + full, full, full, r.sido, 'a', r.x, r.z);
+        const full = r.countryCode === 'KP' ? r.sigungu : `${r.sido} ${r.sigungu}`;
+        addPool(S[15] + full, full + (r.en ? ' '+r.en : ''), full, r.sido, 'a', r.x, r.z, r.en);
         addLbl(r.x, r.z, r.sigungu, 'place', 3);
       }
       bigBases.delete(S[22]); bigBases.delete(S[23]);
@@ -165,6 +169,8 @@ export function makeMap(manifest, streamer = null, cfg) {
         placed.push([tx, tz]); txt(g, t, tx, tz, `${b} ${sz}${FONT}`, 3.2, bgC, col);
       };
       tryL(X(0), Z(0), S[12], C[15], C[10], isKr ? 14 : 16, 900);
+      const py = krRegions.find(r => r.countryCode === 'KP');
+      if (py && inBox(MB, py.x, py.z)) tryL(X(py.x), Z(py.z), py.sigungu, C[15], C[10], 13, 900);
       for (const p of krPlaces) if (inBox(MB, p.x, p.z))
         tryL(X(p.x), Z(p.z), (p.kind === 'l' ? S[17] : p.kind === 'p' ? S[16] : '') + p.name.split(',')[0].trim(), C[{ l: 16, s: 17, p: 18 }[p.kind] || 5], C[10], isKr ? 11 : 12);
       for (const r of krRegions) if (inBox(MB, r.x, r.z))

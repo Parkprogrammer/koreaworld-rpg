@@ -195,6 +195,11 @@
     .ld-map { position: relative; display: flex; flex-direction: column; align-items: stretch; gap: 12px; min-width: 0; justify-self: center; width: min(100%, calc(min(70vh, 660px) * .957)); }
     .ld-map-hd { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding-top: 10px; border-top: 1px solid var(--ld-line); font-size: 10.5px; font-weight: 600; letter-spacing: .18em; text-transform: uppercase; color: var(--ld-faint); }
     .ld-map-hd span:last-child { color: var(--ld-mute); letter-spacing: 0; text-transform: none; font-size: 11.5px; font-weight: 500; }
+    .ld-scope { display:flex; gap:2px; padding:3px; border-radius:9px; background:#ffffff0b; border:1px solid var(--ld-line); }
+    .ld-scope button { color:var(--ld-mute); background:none; border:0; font:inherit; font-size:12px; letter-spacing:0; padding:6px 14px; border-radius:6px; cursor:pointer; }
+    .ld-scope button:hover { background:#ffffff12; color:white; }
+    .ld-scope button[aria-pressed=true] { color:#111827; background:var(--ld-gold); }
+    .ld-map .ld-map-hd { align-items:center; }
     #kr-svg { width: 100%; height: auto; display: block; overflow: visible; cursor: crosshair; user-select: none; -webkit-tap-highlight-color: transparent; }
     #kr-svg .grat line { stroke: rgba(244, 241, 234, .08); stroke-width: 1; stroke-dasharray: 2 7; }
     #kr-svg .grat text { fill: var(--ld-faint); font: 500 10.5px ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .04em; }
@@ -202,6 +207,7 @@
     #kr-svg .halo { fill: none; stroke: rgba(96, 150, 240, .13); stroke-width: 9; stroke-linejoin: round; }
     #kr-svg .coast { fill: none; stroke: rgba(244, 241, 234, .82); stroke-width: 1.35; stroke-linejoin: round; stroke-dasharray: .738; stroke-dashoffset: calc(.738 * (1 - var(--ld-p, 0))); transition: stroke-dashoffset .7s ease; } /* 점선은 섬마다 새로 시작한다. .738은 본토 해안선이 전체 길이에서 차지하는 몫이라, 본토가 100%에 맞춰 다 그려진다. */
     #loading.ld-ready #kr-svg .land, #kr-svg:hover .land { opacity: 1; }
+    #kr-svg.kp .coast { stroke-dasharray: none; }
     #kr-svg .pin { cursor: pointer; }
     #kr-svg .pin circle { fill: var(--ld-gold); stroke: rgba(242, 192, 120, .26); stroke-width: 5; paint-order: stroke; transition: fill .14s, stroke .14s; }
     #kr-svg .pin:hover circle { fill: #fff; stroke: rgba(255, 255, 255, .35); }
@@ -333,7 +339,7 @@
     <canvas id="bigc"></canvas><div class="hint"><span class="hk">서울, 수도권, 전국 어디든 누르면 실시간 스트리밍 이동, 휠 확대/축소, M / Esc 닫기</span><span class="ht">지도를 누르면 그곳으로 실시간 이동, 오른쪽 위 ✕로 닫기</span></div>
     <button type="button" class="map-x" aria-label="지도 닫기">✕</button>
   </div>
-  <div id="sw-srch" style="display:none" data-k="seoulworld_recent_tp_v1" data-f="subway-stations,seoul-parks,racing-circuits" data-oob="대한민국 권역(33.02~38.68°N, 124.48~131.97°E) 밖 좌표입니다" data-nom="https://nominatim.openstreetmap.org/search?format=json&limit=8&countrycodes=kr&viewbox=126.70,37.75,127.25,37.35&accept-language=ko&q="><div class="sw-card">
+  <div id="sw-srch" style="display:none" data-k="seoulworld_recent_tp_v1" data-f="subway-stations,seoul-parks,racing-circuits" data-oob="한반도 권역(33.02~43.1°N, 124.1~131.97°E) 밖 좌표입니다" data-nom="https://nominatim.openstreetmap.org/search?format=json&limit=8&countrycodes=kr,kp&viewbox=124.1,43.1,131.97,33.02&accept-language=ko&q="><div class="sw-card">
     <div class="sw-top"><span class="ico">🔍</span><input id="sw-inp" type="search" autocomplete="off" placeholder="서울,전국 장소,초성(ㄱㄴㅇ, ㅍㄱㅇ, ㅎㅇㄷ) 또는 네이버,카카오,구글 지도 URL / 좌표" /><button id="sw-x" type="button">Esc</button></div>
     <div class="sw-tabs"><button id="sw-t0" type="button" data-t="a" class="on">전체</button><button type="button" data-t="l">랜드마크,명소</button><button type="button" data-t="s">역,KTX</button><button type="button" data-t="p">산,바다,공원</button><button type="button" data-t="u">대학</button></div>
     <div class="sw-hint"><div>💡 서울 중심 + 전국 실시간 스트리밍, 네이버,카카오,구글 지도 링크나 좌표 붙여넣기 → 3D 순간이동</div><span id="sw-st">전국 즉시 검색</span></div>
@@ -535,7 +541,7 @@
         <div class="ld-cta"><button id="start">누군가의 하루 살아보기</button></div>
       </div>
       <div class="ld-map">
-        <svg id="kr-svg" viewBox="0 0 550.1 575" role="img" aria-label="대한민국 스폰 위치 선택 지도">
+        <svg id="kr-svg" viewBox="0 0 550.1 575" role="img" aria-label="한반도 시작 위치 선택 지도">
           <defs><linearGradient id="kr-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4f1ea" stop-opacity=".13"/><stop offset="1" stop-color="#f4f1ea" stop-opacity=".04"/></linearGradient></defs>
           <g class="grat" aria-hidden="true">
             <line x1="0" y1="475" x2="550" y2="475"/><text x="2" y="470">34°N</text><line x1="0" y1="375" x2="550" y2="375"/><text x="2" y="370">35°N</text><line x1="0" y1="275" x2="550" y2="275"/><text x="2" y="270">36°N</text><line x1="0" y1="175" x2="550" y2="175"/><text x="2" y="170">37°N</text><line x1="0" y1="75" x2="550" y2="75"/><text x="2" y="70">38°N</text>
@@ -549,17 +555,24 @@
             <circle class="dot" r="5.5"/>
           </g>
         </svg>
-        <div class="ld-map-hd"><span>KOREA SPAWN MAP</span><span>클릭해 시작 위치 선택</span></div>
+        <div class="ld-map-hd">
+          <div class="ld-scope" role="group" aria-label="시작 지역">
+            <button type="button" id="ld-south" aria-pressed="true">남한</button>
+            <button type="button" id="ld-north" aria-pressed="false">북한</button>
+          </div>
+          <span id="ld-hint">클릭해 시작 위치 선택</span>
+        </div>
       </div>
     </div>
     <div id="ld-src">지도 © OpenStreetMap 기여자 (ODbL), 고도 AWS Terrain Tiles, 토지피복 ESA WorldCover 2021 (CC BY 4.0), 재질 Poly Haven (CC0), 건물 바닥 보강 © Overture Maps Foundation (ODbL), 공공데이터 서울 열린데이터광장, 행정안전부, 소상공인시장진흥공단 (공공누리 제1유형), 시민 특성 NVIDIA Nemotron-Personas-Korea (CC BY 4.0), 오픈소스 MIT</div>
   </div>
   <script>
     (() => {
-      const K = 80.9017, L0 = 124.4, A0 = 38.75, inKR = (a, b) => a >= 33.05 && a <= 38.68 && b >= 124.5 && b <= 131.95;
+      let L0 = 124.4, A0 = 38.75, northern = false;
+      const K = 80.9017, inKR = (a, b) => a >= 33.02 && a <= 43.1 && b >= 124.1 && b <= 131.97;
       const toXY = (lat, lon) => [(lon - L0) * K, (A0 - lat) * 100];
       const toLL = (x, y) => [A0 - y / 100, L0 + x / K];
-      const PINS = [
+      const SOUTH = [
         ['서울대입구역', 37.4812, 126.9527, 10, 5],
         ['광화문', 37.5759, 126.9769, 10, -8],
         ['인천 송도', 37.3925, 126.6388, -74, 5],
@@ -571,6 +584,20 @@
         ['부산', 35.1587, 129.1604, 10, 5],
         ['제주', 33.4996, 126.5312, 12, 5],
       ];
+      const NORTH = [
+        ['평양', 39.019318, 125.754338, 11, 4],
+        ['개성', 37.9717, 126.5528, 10, 4],
+        ['해주', 38.0421, 125.7084, -10, 4],
+        ['남포', 38.7367, 125.4115, -10, 4],
+        ['신의주', 40.0941, 124.3978, 10, 4],
+        ['강계', 40.971, 126.5937, -10, 4],
+        ['원산', 39.1726, 127.4284, 10, 4],
+        ['함흥', 39.9165, 127.5384, 10, 4],
+        ['청진', 41.7868, 129.7964, 10, 4],
+        ['백두산', 41.9934043, 128.0783021, -10, 4],
+        ['라선', 42.2497, 130.3113, -10, 4],
+      ];
+      let PINS = SOUTH;
       const svg = document.getElementById('kr-svg'), pinsG = document.getElementById('kr-pins'), ret = document.getElementById('kr-reticle');
       const locEl = document.getElementById('ld-loc'), rstBtn = document.getElementById('ld-rst'), gpsBtn = document.getElementById('ld-gps'), stBtn = document.getElementById('start');
       let manual = false, bs;
@@ -602,7 +629,8 @@
         });
       }
       const defLbl = () => bs?.u?.startsWith('national:') ? bs.nm + ' (' + bs.stn + ')' : bs ? (bs.nm ? bs.nm + ' (' + bs.stn + '역 근처)' : '랜덤 시민 (' + bs.stn + '역 근처)') : bs === undefined && window.__bootSpawnP ? '랜덤 시민 고르는 중…' : '서울대입구역 (기본)';
-      const setPick = (lat, lon, label, isDef) => {
+      const setPick = (lat, lon, label, isDef, north = !isDef && (lat > 38.68 || (lat > 37.86 && lon < 126.69))) => {
+        if (north !== northern) setMap(north);
         const [x, y] = toXY(lat, lon);
         ret.setAttribute('transform', 'translate(' + x.toFixed(1) + ',' + y.toFixed(1) + ')');
         if (isDef) {
@@ -619,16 +647,46 @@
         window.dispatchEvent(new CustomEvent('ld:pick', { detail: { def: !!isDef } }));
       };
       const NS = 'http://www.w3.org/2000/svg';
-      PINS.forEach(([name, lat, lon, dx, dy], i) => {
+      const showPins = () => PINS.forEach(([name, lat, lon, dx, dy], i) => {
         const [x, y] = toXY(lat, lon), g = document.createElementNS(NS, 'g');
         g.setAttribute('class', 'pin'); g.setAttribute('transform', 'translate(' + x.toFixed(1) + ',' + y.toFixed(1) + ')');
         const c = document.createElementNS(NS, 'circle'); c.setAttribute('r', i === 0 ? '3.6' : '3');
         // 왼쪽 이름표는 끝을 점에 맞춰 영어 이름이 길어도 점을 덮지 않는다
         const t = document.createElementNS(NS, 'text'); t.setAttribute('x', dx < 0 ? -9 : dx); t.setAttribute('y', dy); if (dx < 0) t.setAttribute('text-anchor', 'end'); t.textContent = name;
         g.append(c, t);
-        g.addEventListener('click', e => { e.stopPropagation(); manual = true; setPick(lat, lon, name, false); });
+        g.addEventListener('click', e => { e.stopPropagation(); manual = true; setPick(lat, lon, name, false, northern); });
         pinsG.appendChild(g);
       });
+      const land = svg.querySelector('#kr-land'), grat = svg.querySelector('.grat'), southD = land.getAttribute('d');
+      const southBtn = document.getElementById('ld-south'), northBtn = document.getElementById('ld-north');
+      let outline;
+      function setMap(n) {
+        svg.classList.toggle('kp', n);
+        northern = n; PINS = n ? NORTH : SOUTH; L0 = n ? 124 : 124.4; A0 = n ? 43.25 : 38.75;
+        northBtn.setAttribute('aria-pressed', n); southBtn.setAttribute('aria-pressed', !n);
+        document.getElementById('ld-hint').textContent = n ? '외관 재현, 배경 시민만 등장' : '클릭해 시작 위치 선택';
+        land.setAttribute('d', n ? '' : southD);
+        if (n) {
+          outline ||= fetch(new URL('north/outline.svgpath', document.baseURI)).then(r => r.ok ? r.text() : '');
+          outline.then(d => { if (northern) land.setAttribute('d', d); }).catch(() => { outline = null; });
+        }
+        grat.querySelectorAll('text').forEach((t,i) => {
+          const east = t.textContent.endsWith('E'), v = +t.textContent.slice(0, -2);
+          if (east) t.setAttribute('x', (v-L0)*K + 5);
+          else t.setAttribute('y', (A0-i-(n ? 38 : 34))*100 - 5);
+        });
+        grat.querySelectorAll('line').forEach((l, i) => {
+          const east = l.getAttribute('x1') === l.getAttribute('x2');
+          const labels = grat.querySelectorAll('text'), t = labels[i];
+          if (east) l.setAttribute('x1', +t.getAttribute('x')-5), l.setAttribute('x2', +t.getAttribute('x')-5);
+          else l.setAttribute('y1', +t.getAttribute('y')+5), l.setAttribute('y2', +t.getAttribute('y')+5);
+          if (!east) t.textContent = (n ? 38 : 34) + i + '°N';
+        });
+        pinsG.replaceChildren(); showPins();
+      }
+      showPins();
+      northBtn.addEventListener('click', () => { manual = true; setPick(NORTH[0][1], NORTH[0][2], NORTH[0][0], false, true); });
+      southBtn.addEventListener('click', () => { manual = true; rstBtn.click(); });
       svg.addEventListener('click', e => {
         const r = svg.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * 550.1, y = (e.clientY - r.top) / r.height * 575;
         let best = null, bd = 20;
@@ -637,10 +695,10 @@
           if (d < bd) { bd = d; best = i; }
         }
         manual = true;
-        if (best != null) return setPick(PINS[best][1], PINS[best][2], PINS[best][0], false);
+        if (best != null) return setPick(PINS[best][1], PINS[best][2], PINS[best][0], false, northern);
         const [lat, lon] = toLL(x, y);
         if (!inKR(lat, lon)) return;
-        setPick(lat, lon, '', false);
+        setPick(lat, lon, '', false, northern);
       });
       const askGps = silent => {
         if (!navigator.geolocation) { if (!silent) locEl.textContent = 'GPS 미지원'; return; }
