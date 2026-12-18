@@ -248,7 +248,8 @@ if (PLACE === 'Seomyeon') for (const edge of [false,true]) {
       assert.ok(held.xg && held.x===x && held.z===z,'remain at the kerb on red');
     }
     T.setSimTime(green);
-    for(let i=0;i<12 && held.xg;i++) step();
+    // Walkers held on red react to the green after .4 to 2.6 s (npc.js a._red), so allow 3.3 s
+    for(let i=0;i<100 && held.xg;i++) step();
     assert.ok(!held.xg && held._crossWalk,'resume when clear');
   }
   T.setSimTime(initial);
@@ -277,7 +278,7 @@ const walk = n => { for (let k=0; k<n; k++) npc.update(1/60, st.pos, env.tod, 'c
 walk(30);
 assert.equal(walker.x, X+1, 'red light');
 green = true;
-walk(60);
+walk(84); // includes the .4 s reaction to the green for hs0 1 (npc.js a._red)
 assert.ok(walker.x > X+1.6 && walker._crossWalk, 'green light starts the walk without a greeting pause');
 assert.equal(journal.recall(id).promise.wave, 0, 'the daily greeting was not spent in the road');
 walk(90);

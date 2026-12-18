@@ -762,10 +762,12 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
         return row(face(n),n.displayName,esc(lastOf(n.uuid) || n.occupation || ''),
           a ? dist(H(a.x-P.x,a.z-P.z)) : esc(n.districtShort),() => npc.who(n.uuid) ? openChat(n.uuid,true) : refresh());
       }).join('');
-      return (known ? h4(J.rk.f) + known : '') + h4(T.near) + (act.map(({ npc: n, x, z }) => row(face(n), n.displayName, esc(lastOf(n.uuid) || n.occupation || n.districtShort || ''), dist(H(x - P.x, z - P.z)), () => openChat(n.uuid))).join('') || m(npc === undefined ? T.loading : T.noNpc))
+      // 30분 안에 온 메시지(친구 답장, 결제 알림)는 맨 위에: 주변 시민 목록 아래에 묻혀 못 보던 것 (10차 비평)
+      const fresh = x => Date.now() - x.at < 18e5, top = sv.msgs.filter(fresh).slice(0, 3);
+      return (top.length ? h4(T.inbox) + top.map(x => `<div class=bub${x.u ? ` data-k=${A(() => openChat(x.u))}` : ''}><b>${esc(x.from)}</b><br>${esc(x.t)}${note(new Date(x.at).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }))}</div>`).join('') : '') + (known ? h4(J.rk.f) + known : '') + h4(T.near) + (act.map(({ npc: n, x, z }) => row(face(n), n.displayName, esc(lastOf(n.uuid) || n.occupation || n.districtShort || ''), dist(H(x - P.x, z - P.z)), () => openChat(n.uuid))).join('') || m(npc === undefined ? T.loading : T.noNpc))
         + (ct.length ? h4(T.contacts) + ct.map(c => row('💬', c.n, esc(c.l), ago(c.at), () => openChat(c.u))).join('') : '')
         + (npc ? btn(T.npcList, shut(() => G.openNpc()), 'k') : '') + h4(T.inbox)
-        + (sv.msgs.map(x => `<div class=bub${x.u ? ` data-k=${A(() => openChat(x.u))}` : ''}><b>${esc(x.from)}</b><br>${esc(x.t)}${note(new Date(x.at).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }))}</div>`).join('') || note(T.noMsg));
+        + (sv.msgs.filter(x => !fresh(x)).map(x => `<div class=bub${x.u ? ` data-k=${A(() => openChat(x.u))}` : ''}><b>${esc(x.from)}</b><br>${esc(x.t)}${note(new Date(x.at).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }))}</div>`).join('') || note(T.noMsg));
     }],
     wx: [() => {
       const w = need('wx', () => G.ensureWeather()); if (!w) return wait;
@@ -1161,5 +1163,6 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
   }, 100);
   tm.textContent = kst();
 
-  return { toggle, close, go, writeTo, setNav, addApp, call: startCall, contact, get open() { return open; }, get nav() { return nav; }, get trip() { return trip; }, taxiFare };
+  // inbox(from, 글, uuid): 다른 모듈이 깃든 몸의 메시지함에 한 통 넣는다 (소원을 들어준 뒤 친구의 답장, god/wish.js)
+  return { toggle, close, go, writeTo, setNav, addApp, call: startCall, contact, inbox: (from, t, u) => msg(from, t, u), get open() { return open; }, get nav() { return nav; }, get trip() { return trip; }, taxiFare };
 }

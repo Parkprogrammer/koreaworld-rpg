@@ -50,6 +50,7 @@ export function createSpeedHumps({ THREE }, scene) {
   const zoneAt = (x, z) => Z.some(q => Math.abs(q[0] - x) < 400 && Math.abs(q[1] - z) < 400 && inZone(q, x, z));
   // humps of one chunk: [[x, y, z, yaw, width]] or null
   function chunkHumps(tx, tz) {
+    if (G().streamer.korea?.north?.owns(tx, tz)) return [];
     const k = tx + ',' + tz;
     if (per.has(k)) return per.get(k);
     const g = G(), st = g.streamer, coll = st.collider;

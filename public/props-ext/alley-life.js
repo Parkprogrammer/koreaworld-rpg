@@ -559,6 +559,8 @@ export function createAlleyLife({ THREE }, scene) {
     for (let tx = Math.floor((px - RM) / 500); tx <= Math.floor((px + RM) / 500); tx++) for (let tz = Math.floor((pz - RM) / 500); tz <= Math.floor((pz + RM) / 500); tz++) {
       const k = chunkKey(tx, tz);
       if (perR.has(k) || !st.isChunkLoaded?.(tx, tz)) continue;
+      // Match the road chunk, even with the player on the other side of the border.
+      if (st.korea?.north?.owns(tx, tz)) continue;
       if (!st.collider.byChunk.get(k)) continue;
       yield* compute(tx, tz);
     }
