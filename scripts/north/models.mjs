@@ -24,7 +24,14 @@ import * as coast from './east-views.mjs';
 import * as village from './kae-hanok.mjs';
 import * as exhibition from './hyang-exhibition.mjs';
 import * as hwang from './hwang-heritage.mjs';
+import * as daesong from './daesong.mjs';
+import * as westTemples from './west-temples.mjs';
+import * as diamond from './kumgang.mjs';
+import * as koguryo from './koguryo-sites.mjs';
+import * as valley from './kae-pass.mjs';
+import * as falls from './east-falls.mjs';
 const heritage = {
+  ...daesong, ...westTemples, ...diamond, ...koguryo, ...valley, ...falls,
   ...culture, ...ruins, ...coast, ...village, ...exhibition, ...hwang,
   ...historic, ...kaesong, ...temples, ...tombs, ...east, ...west, ...hill, ...ring,
 };

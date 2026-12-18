@@ -1,10 +1,12 @@
 // Shared atlas for nearby sites. All the patterns, panels and lettering are
 // drawn here, without shipping photographs, fonts or fetching images at play time.
 export function paintHeritage(g,cell,lamps) {
+  if(cell===12){paintPass(g,lamps);paintFalls(g,lamps);return true;}
   const draw=cell===7?paintPyGates:cell===8?paintKae:cell===9?paintEast:
     cell===11?paintTemples:cell===13?paintPanel:cell===14?paintHwang:cell===15?paintHanok:null;
   if(!draw)return false;
   draw(g,lamps);
+  if(cell===11)paintKumgang(g,lamps);
   return true;
 }
 
@@ -475,4 +477,154 @@ function paintHanok(g,lamps){
     const x=127+j*16;
     rect(x,170,10,86,edge);rect(x+1,170,8,86,wood);
   }
+}
+
+// Additional plaques in the lower 42 pixels of the temple glaze patch, cell 11.
+function paintKumgang(g,lamps) {
+  if(lamps)return;
+  g.fillStyle='#2c2220';
+  g.fillRect(170,94,83,42);
+  g.textAlign='center';
+  g.textBaseline='middle';
+  g.font='bold 16px serif';
+  g.fillStyle='#fff8e5';
+  // Right-to-left horizontal names and the square plaque of Taeungbo Hall.
+  for(let j=0;j<2;j++){
+    const row=j?'殿師藥殿雄':'庵德普寶大';
+    for(let i=0;i<5;i++)g.fillText(row[i],179+16*i,104+20*j,15.5);
+  }
+}
+
+// The upper half of cell 12 belongs to the Pakyon valley.
+function paintPass(g,lamps){
+  const red='#793a2b',jade='#345e55',gold='#d9ae68',umber='#4c3027',dark='#201e1c',bone='#e5dbbe';
+  function rect(x,y,w,h,c){g.fillStyle=c;g.fillRect(x,y,w,h);}
+  function dot(x,y,r,c){g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.fillStyle=c;g.fill();}
+  function text(s,x,y,h,c){
+    g.fillStyle=c;g.font='bold '+h+'px "Noto Serif CJK KR",serif';
+    g.textAlign='center';g.textBaseline='middle';g.fillText(s,x,y);
+  }
+  if(lamps){rect(245,114,10,11,'#ffac44');return;}
+  rect(1,2,254,123,umber);
+  // A carved floral leaf and a quieter paper grille.
+  for(const x of [2,44]){
+    rect(x,3,40,120,'#784532');rect(x+3,6,34,114,umber);
+    rect(x+5,8,30,85,x===2?'#252622':'#c0c3a2');
+    for(let i=0;i<5;i++)rect(x+6.5+i*6,8,1.5,85,'#674532');
+    for(let j=0;j<12;j++)rect(x+5,10+j*7.3,30,1.4,'#744c32');
+    rect(x+5,98,30,20,x===2?'#693b2b':'#794733');
+    rect(x+5,98,30,1.4,'#b48454');
+  }
+  for(let j=0;j<6;j++)for(let i=0;i<2;i++){
+    const x=14+i*15,y=14.6+j*14.3;
+    for(let k=0;k<4;k++){
+      const a=(k+j*.5)*Math.PI/2;
+      dot(x+4*Math.cos(a),y+4*Math.sin(a),2.8,j%2?'#638677':'#b08656');
+      dot(x+3*Math.cos(a),y+3*Math.sin(a),1.5,j%2?'#306258':'#8a4333');
+    }
+    dot(x,y,2.1,gold);
+  }
+  for(const x of [14,22,30]){dot(x,109,5,jade);dot(x,107,3.5,gold);dot(x,107,2,red);}
+  rect(86,3,80,29,'#261f1c');rect(88,5,76,25,'#3c2d29');
+  text('殿雄大',126,17,21,bone);
+  rect(86,33,80,21,jade);rect(86,36,80,15,'#214840');
+  for(const x of [96,156]){
+    for(const [k,c] of [gold,red,bone,jade].entries())dot(x,43,9-2*k,c);
+    for(let j=0;j<6;j++)dot(x+6*Math.cos(j*1.047),43+6*Math.sin(j*1.047),1.18,bone);
+  }
+  for(const x of [109,139])for(const [i,c] of [gold,red,bone].entries())rect(x+i*2,34,2,19,c);
+  rect(86,55,80,21,dark);rect(86,77,80,47,'#58392a');
+  for(let i=0;i<5;i++){
+    const x=94+16*i;
+    dot(x,62,7,'#9b998a');dot(x,62,5,'#404442');dot(x,62,3.4,'#686962');
+    dot(x,72,3.2,bone);dot(x,72,1.8,'#976842');
+    rect(x-5,77,10,47,'#254037');rect(x-4,77,8,47,'#427667');
+    for(const y of [78,106]){rect(x-4,y,8,2,gold);rect(x-4,y+2,8,6,red);}
+  }
+  // The two classical lines recorded on the western shore.
+  rect(168,3,34,121,'#aaa18f');
+  for(let i=0;i<7;i++){
+    text('飛流直下三千尺'[i],193,14+16*i,15,'#493f35');
+    text('疑是銀河落九天'[i],177,14+16*i,15,'#493f35');
+  }
+  rect(204,3,50,121,'#c9dee0');
+  for(let j=0;j<180;j++){
+    const x=204+j*17%48,y=4+j*59%116;
+    rect(x,y,.8+j%3,Math.min(123-y,6+(j*23)%28),['#e5f2f3','#a6bec5','#eff9f4','#dbe5e3','#fbffff'][j%5]);
+  }
+  rect(245,114,10,11,'#fff4c0');
+}
+
+// Lower half of the waterfalls cell. Granite, water, rock carving and painted eaves.
+function paintFalls(g, lamps) {
+  if(lamps)return;
+  let seed=223;
+  const rand=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
+  const fill=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x,y,w,h);};
+  const stroke=(c,w,...p)=>{
+    g.beginPath();g.moveTo(p[0],p[1]);
+    for(let i=2;i<p.length;i+=2)g.lineTo(p[i],p[i+1]);
+    g.strokeStyle=c;g.lineWidth=w;g.stroke();
+  };
+  const panel=(x,y,w,h,c,paint)=>{
+    g.save();g.translate(x,y);
+    g.beginPath();g.rect(0,0,w,h);g.clip();fill(0,0,w,h,c);
+    paint();g.restore();
+  };
+  panel(2,130,96,124,'#eadfd0',()=>{
+    for(let i=0;i<85;i++){
+      const x=rand()*113,y=rand()*138;
+      stroke(i%2?'#5b413015':'#ffffff39',2+rand()*10,x,y,x-4,y+19,x-17,y+62);
+    }
+    for(let i=0;i<1250;i++)fill(96*rand(),124*rand(),.9,1.8,i%3?'#3f372626':'#ffffff9e');
+    for(let i=0;i<12;i++){
+      let x=rand()*103,y=rand()*125;
+      const dx=i%4?-.32:1,dy=i%4?1:-.23;
+      for(let j=0;j<7;j++){
+        const u=x+6*dx+rand()*4-2,v=y+6*dy+rand()*5-2.5;
+        stroke('#fff5d67d',1.2,x+1,y,u+1,v);stroke('#40332170',.9,x,y,u,v);
+        x=u;y=v;
+      }
+    }
+  });
+  panel(100,130,35,124,'#b5d8e4',()=>{
+    for(let i=0;i<81;i++){
+      const x=rand()*35,y=rand()*165-59;
+      stroke(i%4?'#ffffff8c':'#608fac52',.6+rand()*1.4,x,y,x+.6,y+19,x-.9,y+57);
+    }
+    for(let i=0;i<285;i++)fill(rand()*34,rand()*122,1,2,'#ffffff96');
+  });
+  panel(137,130,45,124,'#d4c6b4',()=>{
+    for(let i=0;i<540;i++)fill(45*rand(),124*rand(),.9,1.6,i%3?'#4b3e322e':'#ffffff97');
+    for(let i=0;i<9;i++){
+      const x=35*rand(),y=128*rand();
+      stroke('#7a664755',.79,x+12,y-7,x+9,y+6,x+6,y+10,x,y+28);
+    }
+    g.font='bold 35px serif';g.textAlign='center';g.textBaseline='middle';
+    for(const [i,ch] of Array.from('彌勒佛').entries()){
+      const y=21+39*i;
+      g.fillStyle='#f0e4cd';g.fillText(ch,23,y+1,40);
+      g.fillStyle='#988572';g.fillText(ch,22,y,40);
+    }
+    stroke('#988572',1.6,29,108,29,121);
+  });
+  panel(184,130,70,46,'#c2e3da',()=>{
+    for(let i=0;i<135;i++){
+      const x=rand()*76-5,y=rand()*46;
+      stroke(i%2?'#ffffff68':'#14606349',.4+rand(),x,y,x+4,y-.45,x+rand()*12+3,y+.48);
+    }
+  });
+  panel(184,178,70,22,'#94a5a1',()=>{
+    for(const s of [-1,1]){
+      const curve=[35,11,35+9*s,6,35+18*s,15,35+23*s,14,35+30*s,7];
+      stroke('#763729',6,...curve);stroke('#ecd5a2',4,...curve);stroke('#356a65',2,...curve);
+      for(let j=1;j<9;j++)fill(35+3.5*j*s,4+3*(j%4),1.6,1.6,'#ead09d');
+      fill(32+4*s,9,4,4,'#763729');fill(33+4*s,9,1.5,1.5,'#ffda75');
+    }
+  });
+  for(const [y,name]of [[202,'殿光普'],[229,'亭瀑觀']])panel(184,y,70,25,'#b68b55',()=>{
+    fill(1,1,68,23,'#173032');
+    g.font='bold 19px serif';g.fillStyle='#ffdfa1';g.textAlign='center';g.textBaseline='middle';
+    g.fillText(name,35,13,64);
+  });
 }

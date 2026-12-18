@@ -669,6 +669,8 @@ function slopeTop(b, x, z) {
   const r = b.ridge; if (!r) return b.top;
   const dx = r[2] - r[0], dz = r[3] - r[1], L = Mh(dx, dz) || 1, ux = dx / L, uz = dz / L, qx = x - r[0], qz = z - r[1], a = qx * ux + qz * uz;
   const perp = Ma(qx * uz - qz * ux) / r[5], end = r[6] ? Mx(0, -a, a - L) / r[6] : 0, e = Mn(1, Mx(perp, end)), h = L / 2, u = Ma(a - h), U = h + r[6];
+  // Rounded greenhouse spans use an elliptical cross section, not a gable.
+  if (r[7]) return b.top - r[4] * (1 - Msq(1 - e*e));
   if (!b.gw) return b.top - r[4] * e;
   return b.top - (r[4] + .18) * e + .3 * (end > perp ? perp : (qx * uz - qz * ux) * (a - h) < 0 ? Mn(u / U, perp) : Mx(0, u - h * (1 - perp)) / U) + (perp * r[5] < .15 && a > -.15 && a < L + .15 ? .3 : 0);
 }
