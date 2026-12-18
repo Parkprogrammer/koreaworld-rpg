@@ -39,6 +39,7 @@ export const AMB = {
   band: 1,
   rOut: 200,       // simulated and drawn up to here
   seen: 110,       // within this distance nobody appears or vanishes in view
+  lowN: 90,        // phones and low spec machines: at most this many, three body types (three draw calls), no outer ring
   tIn: 130,        // the light outer ring (tail) lives past here; the full walkers fill the streets inside it
   tHand: 122,      // a tail walker coming nearer than this becomes a full walker (same look, place and pace)
   cOut: 145,       // a full walker going further than this becomes a tail walker
@@ -997,6 +998,9 @@ export function createAmbientCrowd(o) {
     meshes[k] = { m, an, am, la, fa, k: 0, h: a.h || 1.68, id: a.id, gw: 0 };
   });
   const usable = meshes.map((m, k) => m ? k : -1).filter(k => k >= 0);
+  // low spec: an office worker, a young adult and a senior (one draw call each), so a phone gets a street crowd within its budget
+  const lowUse = [/office/, /youth/, /senior/].map(r => usable.find(k => r.test(meshes[k].id))).filter(k => k != null);
+  let lowOn = false;
   // Umbrellas in the rain: the near tier's canopy (npc-places k.umbrellaMesh), one InstancedMesh, held in the same baked grip
   // as the near citizens (aFade.w: hand position packed for the arm reach in gait.js blendPoses). Sway from k.umbrellaStride.
   let U = null;
@@ -1017,7 +1021,7 @@ export function createAmbientCrowd(o) {
   let ms = 0, visible = 0, spentT = 0, capN = N, tcap = TN >> 1, wv = 16, lastW = 0; // spentT: all ms spent in frame() (tests take the far crowd out of the citizen budget)
   let kidSolo = false; // the last look picked was a child out alone (not by a school gate at school-out)
   const lookAs = (i, sd, old, adult) => {
-    const k = o.pick ? o.pick(sd, old, usable, sim.x[i], sim.z[i], adult) : usable[sd % usable.length];
+    const U2 = lowOn && lowUse.length ? lowUse : usable, k = o.pick ? o.pick(sd, old, U2, sim.x[i], sim.z[i], adult) : U2[sd % U2.length];
     const M = meshes[k]; looks[i] = look(M.id, sd, M.h); pers[i] = crowdPerson(M.id, sd); styT[i] = 0;
     kidSolo = !adult && /child/.test(M.id) && !o.pick?.school;
     return k;
@@ -1069,6 +1073,9 @@ export function createAmbientCrowd(o) {
     // draws fewer) and by the far crowd's own time (under about .8 ms with the full walkers)
     { const now = performance.now(); if (lastW) { const iv = now - lastW; if (iv < 250) wv = wv * .97 + iv * .03; } lastW = now;
       const f = globalThis.__koopTail; tcap = f != null ? min(TN, +f) : wv > 24 || ms > .85 ? max(0, tcap - 3) : wv < 19 && ms < .75 ? min(TN, tcap + 1) : tcap; E.tcap = tcap; }
+    // low spec on or off: start again with the other set of body types
+    if (!!E.low !== lowOn) { lowOn = !!E.low; sim.clear(); }
+    if (lowOn) { tcap = 0; E.tcap = 0; E.capN = min(capN, AMB.lowN); }
     E.tlook = E0.tlook; E.tkid = E0.tkid; E.adopt = E0.adopt; E.toTail = E0.toTail;
     E.look = E0.look; E.lookAdult = E0.lookAdult; E.escort = E0.escort; E.kidAt = E0.kidAt; E.phase = E0.phase; E.pace = E0.pace; E.seen = seenAt;
     camera.updateMatrixWorld(); pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); fr.setFromProjectionMatrix(pm);
@@ -1159,7 +1166,7 @@ export function createAmbientCrowd(o) {
     if (U) { const m = U.m; m.count = U.n; m.visible = U.n > 0; if (U.n) { up(m.instanceMatrix, U.n); if (m.instanceColor) up(m.instanceColor, U.n); } }
     const tq = performance.now() - t0; ms = ms * .95 + tq * .05; spentT += tq;
     // hold the far crowd near .5 ms a frame: a slow machine draws fewer of them (never under 300), a fast one up to the cap
-    capN = ms > .6 ? max(300, capN - 1) : ms < .45 ? min(N, capN + 1) : capN; E.capN = capN;
+    capN = ms > .6 ? max(300, capN - 1) : ms < .45 ? min(N, capN + 1) : capN; E.capN = lowOn ? min(capN, AMB.lowN) : capN;
   }
   function hide() { for (const M of meshes) if (M) M.m.visible = false; if (U) U.m.visible = false; }
   function dispose() { for (const M of meshes) if (M) { scene.remove(M.m); M.m.geometry.dispose(); M.m.dispose?.(); } if (U) { scene.remove(U.m); U.m.geometry.dispose(); U.m.material.dispose(); U.m.dispose?.(); } amat.dispose(); sim.clear(); }
