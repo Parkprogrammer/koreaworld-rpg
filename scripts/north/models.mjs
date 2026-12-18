@@ -30,7 +30,15 @@ import * as diamond from './kumgang.mjs';
 import * as koguryo from './koguryo-sites.mjs';
 import * as valley from './kae-pass.mjs';
 import * as falls from './east-falls.mjs';
+import * as palaces from './py-palaces.mjs';
+import * as paektu from './paektu.mjs';
+import * as kaecity from './kae-civic.mjs';
+import * as uphill from './mountain-paths.mjs';
+import * as amrok from './amrok.mjs';
+import * as murals from './mural-tombs.mjs';
+import * as metro from './metro-entrances.mjs';
 const heritage = {
+  ...palaces, ...paektu, ...kaecity, ...uphill, ...amrok, ...murals, ...metro,
   ...daesong, ...westTemples, ...diamond, ...koguryo, ...valley, ...falls,
   ...culture, ...ruins, ...coast, ...village, ...exhibition, ...hwang,
   ...historic, ...kaesong, ...temples, ...tombs, ...east, ...west, ...hill, ...ring,
