@@ -62,7 +62,12 @@ for (const f of walk('public/app-ext')) {
   // Public JS is loaded as-is. The browser has no import map for npm
   // packages, even inside a function that boots only near a campus.
   for (const [, spec] of rd(f).matchAll(/\bimport\s*\(\s*['"`]([^'"`]+)['"`]/g)) imps.push(spec);
-  assert.ok(imps.every(p => /^\.\/fleet-(wheels|aircraft|damage)\.js$/.test(p)), f + ' imports ' + imps);
+  if (f === 'public/app-ext/north-fronts.js') {
+    // The worker can decorate a mapped northern shop with the regional
+    // building renderer and its lookup table. Both are public siblings.
+    assert.deepEqual(imps, ['./north-homes.js', './north-shops.js']);
+    for (const p of imps) assert.ok(fs.existsSync(new URL('../public/app-ext/' + p, import.meta.url)));
+  } else assert.ok(imps.every(p => /^\.\/fleet-(wheels|aircraft|damage)\.js$/.test(p)), f + ' imports ' + imps);
   assert.ok(!/[\u00b7\u2013\u2014]/.test(rd(f)));
 }
 

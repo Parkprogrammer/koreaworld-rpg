@@ -89,6 +89,15 @@ export const seatPhoneOn = (seed, age, t) => ((t + (seed & 255) * .59) % 150) < 
 // 장 본 봉지 (추정): 전통시장 근처를 걷는 사람의 55%, 그 밖에서 장보러 나온 사람의 30%가 빈손에 봉지를 든다. 낮 8~21시, 비 안 올 때.
 // 전통시장 가게는 비닐봉지를 주고(1 검정, 2 흰색), 대형마트와 슈퍼는 2019년부터 일회용 비닐봉지를 못 줘서 장바구니(3)를 든다
 export const shopBag = (seed, activity, market, hour, rain) => rain || hour < 8 || hour >= 21 || !(market || activity === 'errand_shop') || ((seed >>> 19) % 100) >= (market ? 55 : 30) ? 0 : market ? ((seed >>> 5) % 10 < 7 ? 1 : 2) : 3;
+// 테이크아웃 커피 컵 (추정): 성인 한 해 커피 약 400잔(한국 2023 근사)에 들고 다니는 문화. 20~64세, 비 오면 없음.
+// 점심 뒤(12시 반~14시 반) 일터로 돌아가거나 쉬는 사람 30%, 아침 출근길(8~10시) 15%, 카페 들른 사람 45%, 그 밖 낮 4%. 사람마다 고정 해시.
+// 아이스(4)와 따뜻한 컵(5): 추운 철(체감 8도 아래)에도 아이스가 40%, 그 밖 75% (이른바 얼죽아, 추정). shopBag과 같은 손(왼쪽)과 소품을 쓴다
+export const takeoutCup = (seed, activity, hour, rain, age, cold) => {
+  if (rain || !(age >= 20 && age < 65) || hour < 7.5 || hour >= 21) return 0;
+  const p = activity === 'cafe_break' ? 45 : hour >= 12.5 && hour < 14.5 && /work_focus|lunch_local|commute_transit/.test(activity) ? 30 : hour < 10 && /work_focus|commute_transit/.test(activity) ? 15 : 4;
+  const h = Math.imul(seed ^ 0x6a09e667, 0x85ebca6b) >>> 0;
+  return h % 100 >= p ? 0 : ((h >>> 8) % 100 < (cold ? 40 : 75) ? 4 : 5);
+};
 // 흡연 (현재 흡연율: 성인 남자 약 30%, 여자 약 6%, 국민건강영양조사 2023 근사). 19세 이상, 사람마다 고정
 // 연인 손잡기 (추정): 19~39살 남녀 둘이 일, 출퇴근이 아닌 길을 같이 걸으면 그중 45%를 연인으로 보고(쌍마다 해시), 연인은 80초 주기의 65% 동안 손을 잡는다
 export const coupleHold = (sa, sb, ageA, ageB, maleA, maleB, activity, t) => {
@@ -184,6 +193,8 @@ export const BAKED = [5, 7, 8, 9, 11, 12, 13, 14, 15, 16, 17, 18, 19];
 export const ROWS = 20; // 스타일 x 아키타입마다 걷기 16장면 + 서 있기 4장면
 const CW = BAKED.length * 3;
 const CARRY = new Set(['kr-office-m', 'kr-office-f', 'kr-youth-f', 'kr-senior-f']);
+// 서 있을 때 팔짱 끼는 원형 (가방이나 지팡이를 드는 원형은 빼서 군중과 근거리 아바타가 같다)
+export const crossOk = arch => !!arch && !CARRY.has(arch) && arch !== 'kr-senior-m';
 // 3x4 행 우선 아핀 행렬
 const mul = (A, B, o = new Float64Array(12)) => { for (let r = 0; r < 3; r++) { for (let k = 0; k < 4; k++) o[r * 4 + k] = A[r * 4] * B[k] + A[r * 4 + 1] * B[4 + k] + A[r * 4 + 2] * B[8 + k]; o[r * 4 + 3] += A[r * 4 + 3]; } return o; };
 function inv(A) {
@@ -239,7 +250,7 @@ function rig(M, ar, joints, texWidth) {
   }
   for (const b of [5, 14, 15, 16, 17, 18, 19]) J[b] = jointLS(M, ar, PARENT[b], b);
   const yi = ar * 48 + 16, pose = {};
-  for (const [name, sides] of [['pocket', [6, 10]], ['behind', [6, 10]], ['screen', [6]]]) {
+  for (const [name, sides] of [['pocket', [6, 10]], ['behind', [6, 10]], ['screen', [6]], ['cross', [6, 10]]]) {
     const P = {};
     for (const sb of sides) {
       const UA = sb + 1, LA = sb + 2, WR = sb + 3, Mi = b => M(yi, b);
@@ -248,6 +259,8 @@ function rig(M, ar, joints, texWidth) {
       // 팔꿈치 방향과 손목 목표 (모델: +x 옆, +y 위, +z 앞)
       const [eDir, wGoal] = name === 'behind' ? [[side * .38, -.72, -.58], [side * .02 * L1, s[1] - 1.55 * L1, s[2] - .62 * L1]]
         : name === 'pocket' ? [[side * .3, -.94, -.16], [s[0] * .9, s[1] - 1.9 * L1, s[2] + .3 * L1]]
+        // 팔짱: 팔꿈치는 아래 조금 앞, 손목은 반대쪽 팔 앞까지 건너간다. 왼팔(side +)이 조금 더 앞에 와서 두 팔뚝이 겹치지 않는다
+        : name === 'cross' ? [[side * .3, -.85, .45], [-s[0] * .45, s[1] - .82 * L1, s[2] + (side > 0 ? .7 : .58) * L1]]
         : [[side * .16, -.93, .3], [s[0] * .25, s[1] - .78 * L1, s[2] + 1.15 * L1]];
       const eT = add(s, scl(nrm(eDir), L1)), R1 = rotTo(sub(e, s), sub(eT, s));
       for (const b of [UA, LA, WR]) P[b] = around(P[b] || Mi(b), R1, s);
@@ -284,10 +297,12 @@ export function bakeArmStyles(bones, texWidth, ids, joints, { out, styles, arche
       // 0~15 걷기, 16~19 서 있기(Idle): 서 있을 때는 흔들기와 보폭 없이 자세(주머니, 뒷짐, 휴대폰)와 고개만 입힌다
       const row = (s * NA + ar) * ROWS + c, still = c >= 16;
       // 사슬: [첫 뼈의 부모, 뼈들, 흔들기, 달리기 섞기, 자세 무게, 자세 행렬 맵]
+      // 팔짱 (추정): 조용한 걸음(reserved, 내향적인 사람)은 서 있을 때 팔짱을 낀다. 가방이나 지팡이를 든 원형은 빼고
+      const cross = still && s === STY.reserved && crossOk(ids[ar]) && R?.pose.cross;
       if (c === 0 || c === 16) chains = [
         [4, [5], 0, 0, nod ? 1 : 0, headPose, false, false, 'n' + nod],
-        [6, [7, 8, 9], still ? 1 : swL0, still ? 0 : rn, pwL, call ? null : pose, false, call, poseName],
-        [10, [11, 12, 13], still ? 1 : swR0 * (carry ? .6 : 1), still ? 0 : rn, carry || ids[ar] === 'kr-senior-m' ? 0 : pwR, pose, ids[ar] === 'kr-senior-m', false, poseName],
+        [6, [7, 8, 9], still ? 1 : swL0, still ? 0 : rn, cross ? 1 : pwL, cross || (call ? null : pose), false, call && !cross, cross ? 'cross' : poseName],
+        [10, [11, 12, 13], still ? 1 : swR0 * (carry ? .6 : 1), still ? 0 : rn, cross ? 1 : carry || ids[ar] === 'kr-senior-m' ? 0 : pwR, cross || pose, ids[ar] === 'kr-senior-m', false, cross ? 'cross' : poseName],
         [0, [14, 15, 16], still ? 1 : stride, 0, 0, null, false],
         [0, [17, 18, 19], still ? 1 : stride, 0, 0, null, false],
       ];

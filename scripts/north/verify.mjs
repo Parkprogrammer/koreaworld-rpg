@@ -4,9 +4,11 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { inflateRawSync } from 'node:zlib';
 import * as THREE from 'three';
+import { treeSeason, seasonTint } from '../../src/season.js';
 import * as runtimeThree from '../../src/three-ns.js';
 import { ambRand, classWeight, createAmbientSim } from '../../public/npc/ambient-crowd.js';
 import * as land from '../../public/app-ext/north-land.js';
+import { facade, verifyCounters } from './verify-fronts.mjs';
 import { loadNorth } from '../../public/app-ext/north-world.js';
 import { service } from '../../public/app-ext/north-transit.js';
 import { locate } from '../../public/app-ext/crossing.js';
@@ -41,6 +43,7 @@ for (const layer of layers) {
 }
 assert.equal(all.size,0);
 console.log(active.size,'verified pages');
+const crowns=new Map();
 const streams = new Map(), platforms=new Map(), details=new Map(), counts=new Map();
 for(const s of atlas.sites) {
   const key=s.pack || (s.city?'cities':'models');
@@ -73,6 +76,14 @@ for (const [key,wanted] of streams) {
       assert.equal(extra.length,count*13);
     }
     counts.set(entry.key,[entry.far[1],entry.near[1]]);
+    if(entry.leaves) {
+      assert.ok(!entry.farShine && !entry.nearShine);
+      for(const [i,n] of entry.leaves.entries()){
+        if(n==null)continue;
+        assert.ok(n>0 && n%3===0 && n<counts.get(entry.key)[i],entry.key);
+      }
+      crowns.set(entry.key,entry.leaves);
+    }
     for (const level of ['far','near']) {
       const [offset,count]=entry[level];
       const outside=level==='near' && extra;
@@ -187,7 +198,7 @@ for (const p of w.north.regions) {
   assert(w.hasLandChunk(tx, tz));
   const c = decodeChunk((await w.buildChunk(tx,tz)).raw);
   assert(c.buildings.length || c.roads.length, p.sigungu);
-  assert.ok(w.north.walls(tx,tz)?.endsWith('/north-homes.js'));
+  assert.equal(w.north.walls(tx,tz),facade(atlas,tx,tz));
   assert.ok(w.north.skipProps('hanok-roofs',tx,tz));
   for(const b of c.buildings) profiles.add(b.flags>>>6);
   if (p.en === 'Pyongyang') console.log(p.en,c.buildings.length,c.roads.length);
@@ -416,6 +427,8 @@ assert.ok(boxes.length && boxes.every(p=>p.x0<p.x1 && p.z0<p.z1 && Number.isFini
 const heritage=Object.values(sites).filter(s=>s.pack);
 assert.ok(heritage.length>=184);
 assert.ok(heritage.filter(s=>s.finish==='relics').length>=18);
+assert.ok(heritage.filter(s=>s.finish==='places').length>=6);
+assert.ok(crowns.get('kumyaGinkgo')?.every(v=>v>0));
 assert.ok(heritage.filter(s=>s.finish==='grounds').length>=17);
 assert.ok(heritage.filter(s=>s.finish==='outings').length>=15);
 assert.ok(heritage.filter(s=>s.finish==='landscape').length>=20);
@@ -550,6 +563,7 @@ async function checkPromenades(p,collider,px,pz,traffic) {
   assert.equal(net,lookup(),'walkers must retain the same network between frames');
   assert.equal(net.chs.length,p.walks.length);
   for(const [k,ch] of net.chs.entries()) {
+    assert.ok(ch.groundDelay>0 && ch.groundDelay<=.1);
     assert.ok(ch.kp && ch.l>0 && ch.u.at(-1)===ch.l && ch.p.length===ch.u.length*2);
     for(const links of [ch.n0,ch.n1])for(const [next,e,cross] of links) {
       assert.ok(!cross && net.chs.includes(next));
@@ -619,6 +633,30 @@ for(const p of heritage) {
   assert.equal(obj.parent.name,'KP '+p.pack);
   assert.equal(obj.geometry.attributes.position.count,counts.get(p.key)[1],'Missing near detail '+p.key);
   assert.ok(obj.parent.visible);
+  if(crowns.get(p.key)?.[1]) {
+    const cut=crowns.get(p.key)[1];
+    const original=obj.geometry.attributes.color.array;
+    const samples=new Set();
+    const season=(_,lat,h)=>{
+      const site=heritage.find(s=>crowns.has(s.key) && s.lat===lat && s.y===h);
+      assert.ok(site,'Unknown tree elevation '+[lat,h]);
+      samples.add(site.key);
+      return treeSeason(Date.UTC(2026,0,5),lat,h);
+    };
+    const show=fn=>{
+      local.update({x,z},new Map(),collider,fn,seasonTint);
+      return scene.getObjectByName(p.name).geometry;
+    };
+    const winter=show(season);
+    assert.ok(samples.has(p.key));
+    assert.equal(winter.drawRange.count,cut);
+    assert.equal(show(season),winter);
+    assert.equal(show().drawRange.count,Infinity);
+    const gold=show(()=>({k:'autumn',a:1})).attributes.color.array;
+    assert.deepEqual(original.subarray(0,cut*3),gold.subarray(0,cut*3));
+    assert.ok(gold[cut*3]>original[cut*3]);
+    assert.deepEqual(show().attributes.color.array,original);
+  }
   const field=decodeTerrainTile(await w.buildTerrain(Math.floor(x/1000),Math.floor(z/1000)));
   const y=local.deck(x,z) ?? sampleTri(field.heights,field.n,field.n,field.x0,field.z0,field.cell,x,z,field.cover);
   assert.ok(Number.isFinite(y));
@@ -872,6 +910,7 @@ assert.equal(closed,1);
 delete globalThis.createImageBitmap;
 assert.equal(scene.children.length,0);
 assert.equal(boxes.length,0);
+await verifyCounters(w,atlas,manifest);
 w.disableNorth();
 assert.equal(w.kov,original);
 assert.equal(w.north,null);
