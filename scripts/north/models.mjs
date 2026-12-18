@@ -8,11 +8,31 @@ import * as venues from './venues.mjs';
 import * as regional from './regional.mjs';
 import * as stations from './stations.mjs';
 import * as streetscape from './streetscape.mjs';
+import * as historic from './py-heritage.mjs';
+import * as kaesong from './kae-heritage.mjs';
+import * as temples from './temples.mjs';
+import * as tombs from './royal-tombs.mjs';
+import * as east from './east-heritage.mjs';
+import * as west from './west-heritage.mjs';
+import * as hill from './mansu.mjs';
+import * as ring from './founding.mjs';
 const file = name => new URL('../../public/north/' + name + '.bin', import.meta.url);
 const { sites } = JSON.parse(inflateRawSync(readFileSync(file('atlas'))));
+import * as culture from './py-cultural.mjs';
+import * as ruins from './kae-ruins.mjs';
+import * as coast from './east-views.mjs';
+import * as village from './kae-hanok.mjs';
+import * as exhibition from './hyang-exhibition.mjs';
+import * as hwang from './hwang-heritage.mjs';
+const heritage = {
+  ...culture, ...ruins, ...coast, ...village, ...exhibition, ...hwang,
+  ...historic, ...kaesong, ...temples, ...tombs, ...east, ...west, ...hill, ...ring,
+};
+const packs = [...new Set(sites.map(p=>p.pack).filter(Boolean))];
 for (const [key, group, recipes] of [
   ['models', sites.filter(s => !s.city), { ...riverfront, ...towers, ...venues, ...streetscape }],
-  ['cities', sites.filter(s => s.city), { ...regional, ...stations }],
+  ['cities', sites.filter(s => s.city && !s.pack), { ...regional, ...stations }],
+  ...packs.map(key => [key, sites.filter(s => s.pack===key), heritage]),
 ]) {
   const data = packModels(group, recipes);
   writeFileSync(file(key), data);
