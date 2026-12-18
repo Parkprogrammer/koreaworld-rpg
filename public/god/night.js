@@ -32,6 +32,7 @@ export const T = {
   bye: '잘 자요',
   book: '📔 일기장',
   last: '지난 일기, {0}:',
+  older: '이전 일기',
   none: '아직 쓴 일기가 없어요. 깃든 사람의 밤 10시가 지나면 한 장씩 쌓여요.',
 };
 
@@ -92,9 +93,10 @@ export async function check(n, sit0, tomorrow) {
   else { el?.remove(); shownFor = ''; }
 }
 
-/** 일기장 (권능 메뉴 단추): 지금까지 깃든 사람들의 밤 일기, 최근 6장 */
-export async function book() {
-  const s = god().s, dl = (s.dl || []).slice(-6).reverse(), V = await import(U('god/visit.js'));
-  const html = `<div class="k">${esc(L(T.book))} ${s.dl?.length || 0}</div>` + (dl.length ? dl.map(([dy, nm, end, ls]) => `<div class="t" translate="no"><b>${esc(dy.slice(5).replace('-', '/'))} ${esc(L(nm))}</b>${(ls || []).map(x => `<div>- ${esc(line(x))}</div>`).join('')}<div class="m">${esc(L(T[end] || ''))}</div></div>`).join('') : `<p class="t">${esc(L(T.none))}</p>`);
-  const el = await V.sideCard(html, [], () => {}, '닫기'); el?.classList.add('nt');
+/** 일기장 (권능 메뉴 단추): 지금까지 깃든 사람들의 밤 일기, 4장씩 (폰 카드 높이). pg: 몇 번째 묶음 (0 = 최근) */
+export async function book(pg = 0) {
+  const s = god().s, all = s.dl || [], end = all.length - pg * 4, dl = all.slice(Math.max(0, end - 4), Math.max(0, end)).reverse(), V = await import(U('god/visit.js'));
+  const html = `<div class="k">${esc(L(T.book))} ${all.length}</div>` + (dl.length ? dl.map(([dy, nm, e, ls]) => `<div class="t" translate="no"><b>${esc(dy.slice(5).replace('-', '/'))} ${esc(L(nm))}</b>${(ls || []).map(x => `<div>- ${esc(line(x))}</div>`).join('')}<div class="m">${esc(L(T[e] || ''))}</div></div>`).join('') : `<p class="t">${esc(L(T.none))}</p>`);
+  const more = end - 4 > 0, ch = more ? [{ t: '◀ ' + L(T.older) }] : [];
+  const el = await V.sideCard(html, ch, () => setTimeout(() => book(pg + 1), 350), '닫기'); el?.classList.add('nt');
 }
