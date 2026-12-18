@@ -166,7 +166,15 @@ export function friendship(m) {
     const a=start+k*span;
     m.box(a,0,4.1,14.4,-12,-2,0x858886,TEX.stone,2.5,2);
     m.box(a,0,5.3,15,-2.1,-1.36,0xb1aea2);
-    if(k===11)break;
+    if(k===11) {
+      // Close the end portal where the last pair of diagonal braces meet.
+      for(const s of faces) {
+        m.box(a,s*6.24,.67,.64,-.98,chord(0)+.2,steel);
+        m.beam([a,chord(0)-3.2,s*6.24],[a,chord(0),s*3.4],.42,steel);
+      }
+      m.box(a,0,.56,12.46,chord(0)-.26,chord(0)+.27,steel);
+      break;
+    }
     for(let j=0;j<8;j++) {
       const x=a+span*j/8, b=x+span/8, h=chord(j), t=chord(j+1);
       for(const s of faces) {
