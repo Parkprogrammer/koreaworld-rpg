@@ -955,6 +955,8 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
         // [BLDG-B] intercity express coach (traffic-ext/intercity.js): coach slots 4 and up run only the estimated routes between the metro
         //   cities on the expressways; icK route direction, icX / icZ its destination city (steering at junctions)
         ic: hw && i >= 4, icK: -1, icX: 0, icZ: 0,
+        // per-frame numbers written later, declared as numbers so every agent keeps one shape and the writes stay unboxed (NaN reads like the unset value there)
+        lv: 0, _pz: NaN, _pL: NaN, _pK: NaN, _hx: NaN, _hz: NaN, _h0: NaN, _h1: NaN, _hK: NaN, _whoV: NaN, rlT: NaN, rlW: NaN, startWait: NaN,
       };
       Object.defineProperty(ag, 'motion', { value: motion });
       Object.defineProperties(ag, motionFields);

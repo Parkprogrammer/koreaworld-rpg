@@ -611,9 +611,12 @@ function enterCity(pk, bs, named, loading) {
   const prepare = async ready => {
     if (pk && Number.isFinite(pk.lat) && Number.isFinite(pk.lon)) {
       const [x, z] = toXZ(pk.lat, pk.lon);
-      if (Mh(x+108029, z+161204) < 150) { st.camYaw = 1.345; st.yaw = st.camYaw + PI; st.camPitch = -.075; }
       const moved = safeTeleport(x, z).then(() => toast(HP[3] + (pk.label || $(HP[12])?.textContent || T[27])));
       await Promise.all([moved, named?.ready]);
+      const view = streamer.korea?.north?.view(pk.label, x, z);
+      if (view && Mh(view[0]-x,view[1]-z)<2) {
+        st.camYaw = view[2]; st.yaw = st.camYaw + PI; st.camPitch = view[3];
+      }
     } else if (bs) {
       // run() requests the same manager and can prepare controls while its models load.
       const m = await import(/* @vite-ignore */ new URL('npc/npc-spawn.js', D.baseURI).href);

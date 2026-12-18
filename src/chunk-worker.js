@@ -157,7 +157,7 @@ function segN(P, i) {
 }
 const rect4 = (x, z, a, b, ux, uz) => PROFILE[9].flatMap(([s, t]) => [x + s * a * ux - t * b * uz, z + s * a * uz + t * b * ux]);
 
-function buildChunkMesh({buffer:buf, lod, arch:skip, nbBufs, xw, hd, walls}) {
+function buildChunkMesh({buffer:buf, lod, arch:skip, nbBufs, xw, hd, walls, crossing}) {
   const isNear = lod == 'near', ch = decodeChunk(buf), noWallDetail = 1e4;
   const wallB = geo(noWallDetail), glassB = geo(), shopB = geo(), detB = geo(noWallDetail), roadB = geo(0);
   const dbox = (...a) => box(detB, ...a), yAt = (Y, i, x, z) => Y[i] ?? ht(x, z) + Y;
@@ -733,7 +733,7 @@ function buildChunkMesh({buffer:buf, lod, arch:skip, nbBufs, xw, hd, walls}) {
       if (!isLow) SM?.g?.(ys,dist,g,maskHan && P);
       // 갈라지기 전 차로 폭이 겹친 곳은 같은 높이 표본을 차량과 충돌 면에 함께 쓴다.
       if (tot) smoothDeck(ys, dist, tot, isLow, PROFILE[17]?.[sk(P[0], 1) + '/' + sk(P[last], 1)]);
-      SM?.h?.(P,ys,r);
+      SM?.h?.(P,ys,r,crossing);
       return [ys, endC, isLow];
     }
   }
