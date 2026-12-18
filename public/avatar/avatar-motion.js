@@ -145,6 +145,8 @@ export function createMotion(THREE, opt = {}) {
     rub: [2.2, (u, t) => ({ a: [[.05, .35 + Ms(t * 15) * .05, 1.9, .1, 1.2], [.05, .35 - Ms(t * 15) * .05, 1.9, .1, 1.2]], hd: [.22, 0, 0] })],
     // 입김으로 손 녹이기: 모은 두 손을 입 앞으로 올려 두 번 불고 내린다
     warm: [2.6, (u, t) => { const up = sm(u * 4) * sm((1 - u) * 4), puff = .5 - .5 * Mc(t * 7); return { hd: [.1 - .07 * puff * up, 0, 0], to: [.05 * up, 0, 0] }; }], // 손은 warmHands IK
+    // 하품: 고개와 윗몸을 젖혔다 돌아오고, 빈손으로 입을 가린다 (손은 yawnHand IK)
+    yawn: [3.4, u => { const o = sm(u * 3) * sm((1 - u) * 2.5); return { hd: [-.3 * o, 0, .05 * o], to: [-.06 * o, 0, 0], a: both([.12 * o, 0, 0]) }; }],
     hips: [2.8, () => ({ a: both([.58, -.15, 1.6, -.4, 1, 1.4]), to: [-.04, 0, .04] })],
     bounce: [1.9, (u, t) => { const b = .5 - .5 * Mc(t * 9); return { F: [.09 * b, .09 * b], K: [.2 * b, .2 * b], dy: -.04 * b, a: both([.08, .05 * b, .1]) }; }],
     shrug: [1.6, u => { const b = Ms(PI * Mn(1, u * 1.6)); return { a: both([.3 * b, .2 * b, .9 * b, 0, .3]), hd: [-.05 * b, 0, .08 * b] }; }],
@@ -941,6 +943,18 @@ export function createMotion(THREE, opt = {}) {
       arm.raise = undefined;
     }
   }
+  // 하품할 때 입 가리기: 빈손(가방을 들었으면 왼손, 아니면 오른손) 하나를 입 앞 3 cm로 올리고 손가락을 위로 편다
+  function yawnHand(ins, w, S) {
+    const [aL, aR, fL, fR, , , , , , hd, , , wL, wR] = ins.pb;
+    if (!aL || !aR || !fL || !fR || !wL || !wR || !hd || w < .01) return;
+    const i = ins.item ? 0 : 1, size = ins.w.scale.y, arm = (ins.wsArm ||= [armPose(), armPose()])[i], [u, l, wr] = i ? [aR, fR, wR] : [aL, fL, wL];
+    u.getWorldPosition(arm.start); wr.getWorldQuaternion(arm.hand);
+    _tg.copy(hd.getWorldPosition(ins.wsMouth ||= V3())).addScaledVector(_Up, -.085 * size).addScaledVector(_Fw, .105 * size).addScaledVector(_Rt, S[i] * .01 * size);
+    arm.raise = 0;
+    reach(u, l, wr, arm, _tg, w, S[i] * .12);
+    if (ins.pq?.[12 + i]) wr.quaternion.slerp(ins.pq[12 + i], w);
+    arm.raise = undefined;
+  }
   function styleReach(ins, k, w, S) {
     const [aL, aR, fL, fR, uL, uR, , , to, hd, , , wL, wR] = ins.pb;
     if (!aL || !aR || !fL || !fR || !wL || !wR || !uL || !uR || !hd) return;
@@ -1141,6 +1155,7 @@ export function createMotion(THREE, opt = {}) {
     else if (ins.smW > .01 && ins.smH && citizen && !canopy && !seated) holdHands(ins, ins.smH, 0, ins.smW, S); // 담배: 왼손이 허리 앞과 입 사이를 오간다
     if (ins.tkW > .01 && citizen && !canopy && !(ins.stW > .5) && !(ins.tlW > .5) && !(ins.hhW > .5) && !(ins.sbW > .5) && !(ins.smW > .5)) talkHand(ins, ins.tkW, S, ins.tkB || 0);
     if (ins.shW > .01 && citizen && !canopy) shieldHead(ins, ins.shW * mo.moveW, S);
+    if (mo.fid?.k === 'yawn' && !canopy) { const u = mo.fid.t / FIDS.yawn[0]; yawnHand(ins, sm(u * 4) * sm((1 - u) * 3) * mo.idleW, S); }
     if (mo.fid?.k === 'warm' && !canopy) { const u = mo.fid.t / FIDS.warm[0]; warmHands(ins, sm(u * 4) * sm((1 - u) * 4) * mo.idleW, S); }
     else if (ins.callPhone) ins.callPhone.visible = false;
     if (canopy && !seated && !ins.item) holdUmbrella(ins,canopy,sx);
