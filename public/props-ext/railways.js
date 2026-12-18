@@ -308,7 +308,12 @@ else if(vR.y>12. || vR.y< -16.) finishHall(diffuseColor.rgb,totalEmissiveRadianc
     for (let i = 0; i < L.length; i += 2) { const gx = L[i], gz = L[i + 1], cx = Math.max(gx * S, Math.min(px, gx * S + S)), cz = Math.max(gz * S, Math.min(pz, gz * S + S)); if ((cx - px) ** 2 + (cz - pz) ** 2 < R * R) o.push(gx + '_' + gz); }
     return o;
   };
-  const ktiles = (px, pz) => near(D.k, 16000, px, pz);
+  const northRail = () => window.__game?.streamer?.korea?.north;
+  const ktiles = (px, pz) => {
+    const kp = northRail(), tiles = near(D.k, 16000, px, pz);
+    if (kp) for (const key of near(kp.railTiles, 16000, px, pz)) tiles.push('kp:' + key);
+    return tiles;
+  };
   const nearYongsan = (x, z) => (x + 1154) ** 2 + (z - 4049) ** 2 < (R + 200) ** 2;
   let wangsimni = [], yongsan = [];
   const tracksOf = (px, pz) => {
@@ -714,7 +719,9 @@ else if(vR.y>12. || vR.y< -16.) finishHall(diffuseColor.rgb,totalEmissiveRadianc
       const kt = ktiles(px, pz);
       for (const t of kt) if (!KT.has(t)) {
         KT.set(t, null);
-        fetch(new URL(`korea/rw_${t}.json`, document.baseURI)).then(r => r.ok ? r.json() : null).then(j => { if (j && KT.has(t)) { KT.set(t, j); dirty = 1; kick(); } }, () => {});
+        const data = t.startsWith('kp:') ? northRail().rail(t.slice(3))
+          : fetch(new URL(`korea/rw_${t}.json`, document.baseURI)).then(r => r.ok ? r.json() : null);
+        data.then(j => { if (j && KT.has(t)) { KT.set(t, j); dirty = 1; kick(); } }, () => {});
       }
       // 멀어진 전국 타일은 버린다(메모리)
       if (KT.size > kt.length + 2) for (const t of KT.keys()) if (!kt.includes(t)) KT.delete(t);
