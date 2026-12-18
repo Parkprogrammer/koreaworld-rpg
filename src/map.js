@@ -199,18 +199,23 @@ export function makeMap(manifest, streamer = null, cfg) {
   let searchUI = null;
   if (inp && chips) {
     $(S[8]).onclick = () => api.searchPlaces(inp.value.trim());
-    const renderChips = () => {
+    let revision = 0;
+    const renderChips = async () => {
+      const q = inp.value.trim(), id = ++revision;
       chips.replaceChildren();
-      const ms = pool.filter(it => mk(it.key, inp.value)).slice(0, 8);
-      for (const m of ms) mkEl('button', { type: 'button', textContent: m.label, onclick: () => emit(m.x, m.z, m.label) }, chips);
-      return ms;
+      const show = (label, x, z, row) => mkEl('button', { type: 'button', textContent: label, onclick: () => emit(x, z, label, row) }, chips);
+      if (!q) return pool.slice(0, 8).forEach(m => show(m.n, m.x, m.z));
+      const rows = await api.suggest(q);
+      if (revision === id && api.bigOpen) for (const row of rows.slice(0, 8)) show(row[0], row[3], row[4], row);
     };
     inp.onkeydown = e => {
       e.stopPropagation();
+      if (e.isComposing || e.keyCode === 229) return;
       if (e.key === 'Escape') api.toggleBig();
       else if (e.key === 'Enter') {
-        const q = inp.value.trim(), m = renderChips()[0];
-        if (m && !/https?:|naver|kakao|google|@|\d\s*,/i.test(q)) emit(m.x, m.z, m.label); else if (q) api.searchPlaces(q);
+        e.preventDefault();
+        const q = inp.value.trim();
+        if (q) api.searchPlaces(q);
       }
     };
     inp.onkeyup = e => e.stopPropagation(); inp.oninput = renderChips;
@@ -220,7 +225,12 @@ export function makeMap(manifest, streamer = null, cfg) {
 
   // 목적지 선택 공용 모드(자동 비행, 자동 주행): pickDest(제목) 동안 큰 지도 클릭, 검색 칩, Enter가 순간이동 대신 목적지를 돌려준다.
   let pickRes = null; const hintEl = wrap.querySelector('.hint'), hint0 = hintEl?.innerHTML;
-  const emit = (x, z, label = '') => { const r = pickRes; pickRes = null; api.toggleBig(); if (r) r(api.dest = { x, z, label }); else api.onPick?.(x, z); };
+  const emit = (x, z, label = '', row) => {
+    if (!pickRes) return api.onPick?.(x, z, label, row);
+    const resolve = pickRes;
+    pickRes = null; api.toggleBig();
+    resolve(api.dest = { x, z, label });
+  };
   let lastP = 0, lastX = NaN, lastZ = NaN, lastY = NaN, lastCY = NaN, lastM = '', fanG = null, stamp = 0, bigX, bigZ, bigCX, bigCZ;
   const api = {
     dest: null, clearDest() { api.dest = null; },
@@ -320,9 +330,27 @@ export function makeMap(manifest, streamer = null, cfg) {
         }
       });
       mg.textAlign = 'center'; mg.textBaseline = 'middle';
+      // Canvas pixels: reserve the player, compass and active route before fitting labels.
+      const boxes = [[hR, hR + oy, 20, 22], [hR + (hR - 20) * sa, hR - (hR - 20) * ca, 14, 16]];
+      const ds = api.dest;
+      if (ds && Number.isFinite(ds.x) && Number.isFinite(ds.z)) {
+        const [x, y] = pt(ds.x, ds.z), d = Mx(1, Mh(x - hR, y - hR) / (hR - 14));
+        boxes.push([hR + (x - hR) / d, hR + (y - hR) / d, 14, 14]);
+      }
+      const compact = D.body.classList.contains('mb-touch'), size = compact ? 41 : 25;
       for (let i = 0; i < MAX_L && _pL[i]; i++) {
         const r = _pL[i], lm = r.kind === S[18], [qx, qy] = pt(r.x, r.z);
-        txt(mg, r.text, qx, qy, `${lm ? 800 : 700} ${lm ? 20 : 18}${FONT}`, 3.5, C[lm ? 10 : 9], C[lm ? 4 : r.kind === S[19] ? 11 : r.kind === 'peak' ? 12 : 14]);
+        const font = mg.font = `${lm ? 800 : 700} ${size}${FONT}`;
+        const label = compact ? r.text.split(',')[0] : r.text;
+        const w = mg.measureText(label).width / 2 + 6, h = size / 2 + 5;
+        const x = Math.max(w + 10, Math.min(R - w - 10, qx));
+        for (const y of [qy, qy - h - 20, qy + h + 20]) {
+          if (Mh(Math.abs(x - hR) + w, Math.abs(y - hR) + h) > hR - 4 ||
+              boxes.some(([bx, by, bw, bh]) => Math.abs(x - bx) < w + bw && Math.abs(y - by) < h + bh)) continue;
+          boxes.push([x, y, w, h]);
+          txt(mg, label, x, y, font, 5, C[lm ? 10 : 9], C[lm ? 4 : r.kind === S[19] ? 11 : r.kind === 'peak' ? 12 : 14]);
+          break;
+        }
       }
       mg.save(); mg.translate(hR, hR + oy); mg.rotate(PI - yaw + ang);
       mg.fillStyle = C[st.mode === 'drive' ? 21 : st.mode === 'fly' ? 22 : 20]; mg.strokeStyle = '#fff'; mg.lineWidth = 3;
@@ -330,7 +358,7 @@ export function makeMap(manifest, streamer = null, cfg) {
       if (!fanG) { fanG = mg.createRadialGradient(0, 0, 0, 0, 0, 120); fanG.addColorStop(0, S[10]); fanG.addColorStop(1, S[11]); }
       mg.save(); mg.translate(hR, hR + oy); mg.rotate(ang - camYaw);
       mg.fillStyle = fanG; mg.beginPath(); mg.moveTo(0, 0); mg.arc(0, 0, 120, -PI / 2 - .5, -PI / 2 + .5); mg.closePath(); mg.fill(); mg.restore();
-      const ds = api.dest; if (ds && Number.isFinite(ds.x) && Number.isFinite(ds.z)) { let [dx, dz] = pt(ds.x, ds.z); dx -= hR; dz -= hR; const dl = Mh(dx, dz), lim = Mx(1, hR - 14); if (dl > lim) { dx *= lim / dl; dz *= lim / dl; } dot(mg, hR + dx, hR + dz, 9); }
+      if (ds && Number.isFinite(ds.x) && Number.isFinite(ds.z)) dot(mg, boxes[2][0], boxes[2][1], 9);
       mg.fillStyle = C[23]; mg.font = 'bold 24' + FONT; mg.fillText('N', hR + (hR - 20) * sa, hR - (hR - 20) * ca);
     },
     toggleBig(st = curSt) {

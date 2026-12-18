@@ -17,7 +17,15 @@ export function clampDockPos(x, y, cardW, cardH, viewW, viewH) {
   return [cl(nx, 4, vw - cw - 4), cl(ny, 4, vh - Math.min(ch, vh * .6) - 4)];
 }
 
-const CSS = `.sd-on{touch-action:none;cursor:grab}.sd-on.sd-drag{cursor:grabbing;transition:none!important;box-shadow:0 0 0 2px #a78bfa,0 12px 30px #000a!important}
+const CSS = `
+@font-face{font-family:KoopActivity;src:url("ui/activity-icons.woff") format("woff");font-display:swap;unicode-range:U+1FA81,U+1FA9D,U+1FAA2,U+1FAA8,U+1FAB6-1FAB7,U+1FAE7}
+#ui-nearby, #ui-nearby > div > [id] button{font-family:KoopActivity,Pretendard Variable,system-ui,sans-serif}
+body:has(#ui-nearby[open],#journey-yut-board.on) :is(#life-pill,.gov-chip,#toast,#god-q,#god-vg,#god-wish,#ph-nav,.nw-here,#ui-tips,#city-banner){visibility:hidden!important}
+body:has(#ui-nearby[open]) #ui-nearby{z-index:27}
+#journey-post:not(.on){display:none}
+#journey-post.on{padding:8px 12px;border-radius:10px}
+#journey-post button{font:inherit;color:#fff;background:#28579d;cursor:pointer;border:none;border-radius:9px;padding:5px 10px}
+.sd-on{touch-action:none;cursor:grab}.sd-on.sd-drag{cursor:grabbing;transition:none!important;box-shadow:0 0 0 2px #a78bfa,0 12px 30px #000a!important}
 .sd-on .sd-grip{position:absolute;top:3px;left:50%;width:26px;height:3px;margin-left:-13px;border-radius:2px;background:#ffffff38;pointer-events:none}
 body.mb-touch #god-vg,body.mb-touch #god-q,body.mb-touch #god-me-peek,body.mb-touch #city-quiz{width:min(206px,54vw)!important;padding:8px 9px 7px!important;font-size:11px!important;line-height:1.4!important;border-radius:11px!important;max-height:none!important}
 body.mb-touch #god-vg{max-height:calc(100vh - 460px)!important;max-height:calc(100dvh - 460px)!important;overflow:auto!important}body.mb-land #god-vg{max-height:calc(100vh - 185px)!important;max-height:calc(100dvh - 185px)!important}
@@ -81,6 +89,7 @@ body.mb-touch.mb-land:has(#mb-ctx > *) #god-q{
 }
 body.mb-land #god-q .sd-grip{pointer-events:auto;touch-action:none}
 body.mb-land #god-q .sd-grip::after{content:"";position:absolute;inset:-3px -18px -10px}
+body:has(#koop-me) #npc-prompt{visibility:hidden!important}
 body.mb-touch #hud.xp #near{white-space:normal;overflow-wrap:anywhere}
 /* 낮은 가로 화면에서는 알림을 양쪽 조작부 사이, 탑승 버튼 아래의 첫 안내 자리로 보낸다. */
 @media(min-width:740px) and (max-height:420px){
@@ -167,12 +176,67 @@ function bindDrag() {
   D.addEventListener('visibilitychange', () => { if (D.hidden) cancelDrag(); });
 }
 
+// The individual activity cards own their buttons and keyboard listeners. Keep
+// those nodes intact when several games share a park or a city square.
+const games = new Set('jegi post yut kite fish busk picnic snow fire stone puddle bubble plane top pinwheel tuho meteor bell boat echo skip'.split(' ').map(k => 'journey-' + k));
+function activityTray() {
+  const tray = D.createElement('details');
+  tray.id = 'ui-nearby';
+  tray.innerHTML = '<summary><span>주변 활동</span><b></b></summary><div></div>';
+  const list = tray.lastElementChild, count = tray.querySelector('b');
+  D.body.appendChild(tray);
+  const update = () => {
+    const n = list.querySelectorAll(':scope > .on').length;
+    count.textContent = String(n);
+    tray.hidden = n === 0;
+    if (!n || D.getElementById('journey-yut-board')?.classList.contains('on')) tray.open = false;
+  };
+  const watch = new MutationObserver(update);
+  function attach(el) {
+    if (!games.has(el.id)) return;
+    list.appendChild(el);
+    watch.observe(el, { attributes: true, attributeFilter: ['class'] });
+    update();
+  }
+  for (const el of [...D.body.children]) attach(el);
+  update();
+  tray.addEventListener('toggle', () => { if (tray.open) D.exitPointerLock?.(); });
+  function reveal(card) {
+    for (const other of list.children) other.style.order = other === card ? '-1' : '';
+    tray.open = true;
+    list.scrollTop = 0;
+  }
+  list.addEventListener('click', e => {
+    const card = e.target.closest('[id^="journey-"]');
+    if (card && e.target.closest('button')) {
+      if (card.id === 'journey-yut' || card.id === 'journey-post') tray.open = false;
+      else reveal(card);
+    }
+  });
+  addEventListener('pointerdown', e => { if (tray.open && !tray.contains(e.target)) tray.open = false; }, true);
+  addEventListener('keydown', e => {
+    if (e.key === 'Escape' && tray.open) { e.stopImmediatePropagation(); tray.open = false; }
+    if (tray.hidden || !e.shiftKey || e.repeat || D.body.classList.contains('ui-modal')) return;
+    // The four timing games can also be started from the keyboard.
+    const id = { Space: 'jegi', KeyN: 'kite', KeyF: 'fish', KeyK: 'skip' }[e.code];
+    const card = id && list.querySelector('#journey-' + id + '.on');
+    if (card && [...(globalThis.__keyClaims || [])].some(claim => claim(e))) reveal(card);
+  }, true);
+  return attach;
+}
+
 export function start() {
   if (D.getElementById('sd-css')) return;
   const s = D.createElement('style'); s.id = 'sd-css'; s.textContent = CSS; D.head.appendChild(s);
   bindDrag();
   for (const id in CARDS) { const el = D.getElementById(id); if (el) hook(el); }
-  new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1 && CARDS[n.id]) hook(n); }).observe(D.body, { childList: true });
+  const attach = activityTray();
+  new MutationObserver(ms => {
+    for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1) {
+      if (CARDS[n.id]) hook(n);
+      else attach(n);
+    }
+  }).observe(D.body, { childList: true });
   addEventListener('resize', () => { for (const id in CARDS) { const el = D.getElementById(id); if (el?.dataset.sd) place(el, CARDS[id]); } });
 }
 /** 옮긴 자리를 처음 자리로 되돌린다 */

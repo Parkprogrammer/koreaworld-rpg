@@ -234,13 +234,20 @@ const hudBottom = () => {
   const h = $('hud');
   if (h.classList.contains('xp')) document.body.style.setProperty('--hudb', Math.ceil(h.getBoundingClientRect().bottom + 12) + 'px');
 };
+$('hud').onkeydown = e => {
+  if (e.key === ' ' || e.key === 'Enter') {
+    e.preventDefault(); e.stopPropagation(); $('hud').click();
+  }
+};
 $('hud').onclick = () => {
-  if (!tch()) return;
-  const h = $('hud');
-  h.classList.add('xp');
-  hudBottom();
+  const h = $('hud'), expand = h.classList.toggle('xp');
+  h.setAttribute('aria-expanded', expand);
   clearTimeout(h.xt);
-  h.xt = setTimeout(() => h.classList.remove('xp'), $('hud-me') ? 9e3 : 4e3);
+  if (!expand) return;
+  hudBottom();
+  h.xt = setTimeout(() => {
+    h.classList.remove('xp'); h.setAttribute('aria-expanded', 'false');
+  }, $('hud-me') ? 9e3 : 5e3);
 };
 if (typeof ResizeObserver !== 'undefined') new ResizeObserver(hudBottom).observe($('hud'));
 map.onSearch = (q, pick) => ensureSearch().then(s => s.openModal(q, pick), () => pick?.(null));
@@ -423,7 +430,10 @@ async function safeTeleport(x, z, label) {
   }
   toast(HP[3] + (label || $(HP[12])?.textContent || T[27])); // 📍로 시작해 줄 맨 앞에 선다. 좌표 숫자는 알림에 쓰지 않는다
 }
-map.onPick = (x, z) => { safeTeleport(x, z); };
+map.suggest = q => ensureSearch().then(s => s.suggest(q)).catch(() => []);
+map.preview = (...args) => ensureUi().then(ui => ui.preview(...args));
+map.onPick = (x, z, label, row) => map.preview({ x, z, label, detail: row?.[1] }, () => map.toggleBig(),
+  row && (() => ensureSearch().then(s => s.visit(row))));
 
 // 예전 오른쪽 위 '서울 전역 바로 가기' 목록은 화면에서 뺐다(기획 결정). 같은 곳은 검색(/)과 지도에서 찾는다
 window.__jumpSpots = [
