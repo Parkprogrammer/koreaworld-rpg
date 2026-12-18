@@ -23,5 +23,9 @@
   ["ryomyong35", "w1175556479", "려명거리 35층 살림집", "Ryomyong 35-storey tower", 140, 14, -34.5],
   ["ship", "w979388166", "대동강 유람선", "Taedong River cruise ship", 17, 2.5, 103.5],
   ["launch", "w304526013", "대동강 선착장", "Taedong River landing", 5, 2.5, 101.6],
-  ["park", "r2456022", "모란봉 경기장", "Moranbong stadium", 0, 22, 12.97]
+  ["park", "r2456022", "모란봉 경기장", "Moranbong stadium", 0, 22, 12.97],
+  ["namdae", "w140485611", "개성 남대문", "Namdaemun, Kaesong", 14.8, 38.5, -11.9, "개성시"],
+  ["friendship", "w1119773889", "조중친선다리", "Sino-Korean Friendship Bridge", 17, 8.1, 42.28, "신의주시"],
+  ["walkway", "w301136627", "원산 해상산책로", "Wonsan sea walk", 7, 3.2, 0, "원산시"],
+  ["wonsan", "w300974549", "원산 부두", "Wonsan pier", 4, 3.2, -52.43, "원산시"]
 ]

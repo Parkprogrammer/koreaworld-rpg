@@ -82,7 +82,8 @@ const before = new Set(act);
 // the walking player stands inside a block (650, 650), not on a junction: cars wait (and honk) for a person on the carriageway by design
 cc++; run(10, BX + 650, BZ + 650);
 assert.ok(G.edges.slice(base.edges).every(e => !e.dead), 'only live regional edges in the graph');
-assert.ok([...before].some(a => a.edge?.dead), 'some cars still on stale edges right after the rebuild');
+// the rebuild moves a car on a retired edge onto the new edge under it at once (regional.js remapRoad), or sends it back to respawn
+assert.ok(![...before].some(a => a.active && a.edge?.dead), 'no car left on a retired edge right after the rebuild');
 run(900);
 const stale = T.agents.filter(a => a.active && a.edge?.dead).length;
 assert.equal(stale, 0, `cars left on stale edges: ${stale}`);

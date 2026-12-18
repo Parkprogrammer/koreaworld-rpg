@@ -4,7 +4,7 @@ import { deflateRawSync } from 'node:zlib';
 export const { sin, cos, PI, sqrt, hypot, min, max, abs, round } = Math;
 export const DEG = PI/180, TAU = PI*2;
 export const TEX = { paint: 0, glass: 1, office: 2, stone: 3, tile: 4, paving: 5, panel: 6, tower: 7,
-  station: 8, clock: 9, flame: 10, arch: 11, dorm: 12, screen: 13, ryomyong: 14, rim: 15 };
+  station: 8, clock: 9, flame: 10, ivy: 10, arch: 11, dorm: 12, screen: 13, ryomyong: 14, rim: 15 };
 export const pt = (x, y, z) => [x, y, z];
 export const add = (p,q) => p.map((v,i) => v+q[i]);
 export const diff = (p,q) => p.map((v,i) => v-q[i]);
