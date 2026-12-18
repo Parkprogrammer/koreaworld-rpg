@@ -1969,7 +1969,7 @@ export function createNpcManager(
   }
   let ambKids = .04, ambM = null, ambWait = 0, ambPzK = null, ambPzL = null, ambPzMs = 0;
   const ambOth = new Float32Array(2 * 160), ambFlow = new Map(), ambCapF = new Map();
-  const ambGh = [], ambGhP = [];
+  const ambGh = [], ambGhP = [], propGh = [];
   const ambCross = { x: 0, z: 0, y: 0, spd: 1.35, _np: {} };
   // footing for the park and yard footways (ambient-crowd yardChains): ground, not water, no roof, not a traffic lane (footway surfaces
   // are road kind 1 too, so the lane detail decides); trees only on
@@ -2271,7 +2271,15 @@ export function createNpcManager(
       if (L) { sp.gm = simT + 2.4; sp.gl = dl || L[ph % L.length]; }
     }
     const shopper = (market || garden) && walking && !ride && !st?.bike && !st?.inCar && !st?.seat && st?.onGround !== false && playerPos;
-    flow.frame(ambGh.length ? all.concat(ambGh) : all, dt, shopper, px-pvX, pz-pvZ);
+    // 유모차와 끌개도 지나가는 사람이 비켜 가는 자리로 흐름 격자에 넣는다 (미는 사람 자신은 q.own으로 건너뜀)
+    propGh.length = 0;
+    for (const a of all) if ((a.strl || a.trl) && !a.sit && a._walk && propGh.length < 32) {
+      const s0 = sin(a.yaw), c0 = cos(a.yaw), p = a._pgh ||= { x: 0, y: 0, z: 0 };
+      if (a.strl) { p.x = a.x + s0 * .7; p.z = a.z + c0 * .7; } else { p.x = a.x + c0 * .22 - s0 * .58; p.z = a.z - s0 * .22 - c0 * .58; }
+      p.y = a.y; (p._walk ||= { x: p.x, z: p.z }).own = a._walk; if (p._walk.intentX === undefined) p._walk.intentX = p._walk.intentZ = 0;
+      propGh.push(p);
+    }
+    flow.frame(ambGh.length || propGh.length ? all.concat(ambGh, propGh) : all, dt, shopper, px-pvX, pz-pvZ);
     carFrame(); hitCd -= dt;
     for (const s of slots.values()) { s.n = s.c.k = 0; s.b.center.set(px, py + 2, pz); }
     let passReply = false, bestA = null, bestD = 1 / 0, talkA = null, talkD = 26, bubA = null, visibleEvent, visitor, bubD = quietMode ? 11 : 18.5, bx = 0, by = 0;
