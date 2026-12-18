@@ -2430,7 +2430,7 @@ export function createNpcManager(
         if (walkSignal(mx,mz,dx,dz) && (!a._np?.via && !a._np?.meal || crossingClear(a, globalThis.__game?.traffic, pedGo, mx, mz, dx, dz))) {
           // 파란불로 바뀐 순간 모두 함께 떠나지 않는다: 반응 .4~1.8초, 화면을 보던 사람은 .8초 더 (보행자 출발 지연 관찰의 크기만 따른 추정)
           // 좌우 살피기는 파란불을 본 그 순간(기다리던 사람) 또는 바로 내려설 때 시작한다
-          if (a._red) { a._red = 0; a.wt = .4 + ((a.hs0 >>> 3) % 15) * .1 + (a.ws === STY.screen ? .8 : 0); }
+          if (a._red) { a._red = 0; a.wt = .4 + ((((g && !g.ab ? g : a).hs0) >>> 3) % 15) * .1 + (a.ws === STY.screen && !g ? .8 : 0); } // 일행은 앞사람과 같은 때 함께 출발
           else leavingKerb = true;
           if (!a._lrOn) { a._lrOn = 1; a.lrT = crossLook(a.hs0, a.npc?.age, a.ws === STY.screen) ? simT : -1e9; }
         } else {
