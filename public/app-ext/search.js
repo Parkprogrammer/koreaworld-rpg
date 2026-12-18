@@ -1,6 +1,6 @@
 // 검색 창(/ 키, 🔎) 본체: 번들 밖 모듈 (번들 줄이기 2026-12-18). src/search/index.js(번들 안, 작음)가 의존성을 넘겨 make 를 부른다
 export default function make(__lib) {
-const { getSh, fmt, ldJ, svJ, romanizeKo, parseExternalMapInput, rankSearchMatch, inKorea, QUICK_JUMPS, KOREA_QUICK_JUMPS, NORTH_JUMPS } = __lib;
+const { getSh, fmt, ldJ, svJ, romanizeKo, parseExternalMapInput, rankSearchMatch, inKorea, QUICK_JUMPS, KOREA_QUICK_JUMPS, NORTH_JUMPS, loadGuide } = __lib;
 const _SR = getSh().ui.srch;
 const ltn = q => /[a-z]/i.test(q) && q.toLowerCase().replace(/[^a-z0-9]/g, '');
 function createSearchManager({ manifest, st, teleport, onToast, bridges, map, streamer }) {
@@ -86,19 +86,55 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
     }
     return results;
   };
+  let guide;
+  const row = (i,k) => fmt(SR.row, { a: k === ai ? ' class=a' : '', c: i[2], i: k, n: esc(i[0]), s: esc(i[1]), t: i[5] || '', d: dist(i).toFixed(1) });
   const draw = (q = inp.value.trim()) => {
+    if (guide) {
+      vw = guide.rows;
+      ls.innerHTML = guide.head + vw.map(row).join('');
+      return;
+    }
     const e = parseExternalMapInput(q);
     const recent = !q && tab === 'a' ? stg() : [];
     vw = e ? (e.ok ? [[e.label, fx(e.lat, e.lon), 'e', ...xz(e.lat, e.lon), e.source]] : [])
       : [...recent, ...find(q, tab).filter(i => !recent.some(r => r[0] === i[0] && Math.hypot(r[3] - i[3], r[4] - i[4]) < 5)), ...(q[1] ? nom : [])];
     if (ai >= vw.length) ai = 0;
-    const nav = (a, k, h, cls = '') => `<nav${cls}><b>${h}</b>${a.map((j, i) => `<button data-${k}=${i}>${j[0]}</button>`).join('')}</nav>`; // 머리글은 글자로 (CSS content는 영어로 바뀌지 않음)
-    ls.innerHTML = (q ? '' : '<button data-g=1>내 위치로 가기</button>' + nav(QUICK_JUMPS, 'q', '✨ 서울 명소') + nav(KOREA_QUICK_JUMPS, 'k', '🌏 수도권,전국', ' class=kr') + nav(NORTH_JUMPS, 'n', '북한', ' class=kr'))
+    const nav = (a, k, h, cls = '', end = '') => `<nav${cls}><b>${h}</b>${a.map((j, i) => `<button data-${k}=${i}>${j[0]}</button>`).join('')}${end}</nav>`; // 머리글은 글자로 (CSS content는 영어로 바뀌지 않음)
+    ls.innerHTML = (q ? '' : '<button data-g=1>내 위치로 가기</button>' + nav(QUICK_JUMPS, 'q', '✨ 서울 명소') + nav(KOREA_QUICK_JUMPS, 'k', '🌏 수도권,전국', ' class=kr') + nav(NORTH_JUMPS, 'n', '북한', ' class=kr', '<button data-tour=open>명소 더보기</button>'))
       + (e && !e.ok ? `<div><b>${ds.oob}</b></div>`
-        : vw.map((i, k) => fmt(SR.row, { a: k === ai ? ' class=a' : '', c: i[2], i: k, n: esc(i[0]), s: esc(i[1]), t: i[5] || '', d: dist(i).toFixed(1) })).join('') || (q ? '<p>검색 결과가 없어요. 네이버,카카오,구글 지도 URL이나 좌표를 붙여넣어 보세요</p>' : ''));
+        : vw.map(row).join('') || (q ? '<p>검색 결과가 없어요. 네이버,카카오,구글 지도 URL이나 좌표를 붙여넣어 보세요</p>' : ''));
     return e;
   };
+  async function tour(action) {
+    ai=0;
+    ls.scrollTop=0;
+    if(action==='close') {
+      guide=null;
+      draw();
+      ls.querySelector?.('[data-tour=open]')?.focus();
+      return;
+    }
+    if(action!=='open'){
+      guide=guide.select(+action);
+      draw();
+      ls.querySelector?.('[aria-pressed=true]')?.focus({preventScroll:true});
+      return;
+    }
+    const pending=guide={rows:[],head:'<nav class=kr><button data-tour=close>뒤로</button><b>명소 목록을 불러오는 중입니다.</b></nav>'};
+    draw();
+    try {
+      const [mod,sites]=await Promise.all([loadGuide(),map.destinations()]);
+      if(guide!==pending)return;
+      guide=mod.guideFor(sites,dist);
+    } catch {
+      if(guide!==pending)return;
+      guide={rows:[],head:'<nav class=kr><button data-tour=close>뒤로</button><b>명소 목록을 불러오지 못했습니다.</b><button data-tour=open>다시 시도</button></nav>'};
+    }
+    draw();
+    ls.querySelector?.('[aria-pressed=true],[data-tour=open]')?.focus({preventScroll:true});
+  }
   const upd = () => {
+    guide=null;
     ai = 0; nom = []; clearTimeout(nt);
     const q = inp.value.trim(), id = ++rid;
     map.destinations?.(q);
@@ -110,6 +146,7 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
   const set = (on, q, select) => {
     pick?.(null);
     pick = select;
+    guide=null;
     op = !!on; rt.className = op ? (pick ? 'open picking' : 'open') : ''; if (!op) return;
     init(); doc.exitPointerLock();
     const [a, o] = ll(pos.x, pos.z), w = wh.textContent;
@@ -139,7 +176,8 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
   };
   rt.onclick = e => {
     const b = e.target.closest('button'), d = b?.dataset, q = d?.n ? NORTH_JUMPS[d.n] : d?.k ? KOREA_QUICK_JUMPS[d.k] : d?.q && QUICK_JUMPS[d.q];
-    if (d?.t) tab = d.t, ai = 0, tb.className = '', (tb = b).className = 'on', draw(), inp.focus();
+    if (d?.tour) return tour(d.tour);
+    if (d?.t) guide = null, tab = d.t, ai = 0, tb.className = '', (tb = b).className = 'on', draw(), inp.focus();
     else if (d?.i) choose(vw[d.i]);
     else if (d?.g) gps();
     else if (q) choose([q[0], '', 'l', ...xz(q[1], q[2])]);
@@ -157,7 +195,7 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
     if (d && n) {
       ai = (ai + d + n) % n; draw();
       ls.querySelector?.('[data-i].a')?.scrollIntoView({ block: 'nearest' });
-    } else if (k === 'Enter' && inp.value.trim() && vw[ai]) choose(vw[ai]);
+    } else if (k === 'Enter' && (guide || inp.value.trim()) && vw[ai]) choose(vw[ai]);
   };
   const suggest = async q => {
     if (!q.trim()) return [];
