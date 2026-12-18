@@ -629,7 +629,7 @@ const lin = (hex, k = 1) => { _c.set(hex); return [_c.r * k, _c.g * k, _c.b * k]
 
 // 프랜차이즈 공용 간판: 판과 글자 대표색, 실제 간판의 표기(영문 워드마크면 영문), 글자 묶음별 색, 가로 색 띠.
 // 그림 로고(심벌 도형)는 그리지 않음. 자료는 public/data/sign-brands.json, streamer가 받아 setSignBrands로 넣음(번들 절약). 받기 전 간판은 기본 색
-// 값: [판, 글자, { t: 표기 또는 [[글자, 색], ...], s: [[아래, 위, 색], ...](판 높이 비율), w: 반폭 m, k: 글자 높이 비율 }] 또는 같은 브랜드의 다른 이름(문자열)
+// 값: [판, 글자, { t: 표기 또는 [[글자, 색], ...], s: [[아래, 위, 색], ...](판 높이 비율), w: 반폭 m, k: 글자 높이 비율, y: 글자 올림 비율, g: [[64칸 SVG 경로, 색], ...] 글자 앞 도형(겹쳐 그림) }] 또는 같은 브랜드의 다른 이름(문자열)
 let BRAND_STYLE = {};
 export const setSignBrands = o => {
   BRAND_STYLE = {};
@@ -679,7 +679,7 @@ export function countSignVerts(items) {
     const { style, sp } = signStyle(it);
     if (style === 'win') { v += 4 + n * 4; i += 6 + n * 6; continue; }
     if (sp?.ch) { n = 0; for (const ch of sp.ch) if (ch !== ' ') n++; }
-    const quads = (style === 'bar' ? 2 : sp ? 5 + (sp.s?.length || 0) : 6) + n * 3 + (pharmacy(it[7], it[8]) ? 2 : 0);
+    const quads = (style === 'bar' ? 2 : sp ? 5 + (sp.s?.length || 0) + (sp.g?.length || 0) : 6) + n * 3 + (pharmacy(it[7], it[8]) ? 2 : 0);
     v += quads * 4; i += quads * 6;
   }
   return [v, i];
@@ -803,11 +803,18 @@ export function bakeGlyphSign(B, it, atlas) {
   let lh = h * (bar ? .74 : sp?.k || .6), adv = 0;
   for (const s of slots) adv += atlas.adv(s);
   if (!chars.length || !(adv > 0)) return;
-  const avail = x1 - x0;
+  const gs = sp?.g ? h * .76 : 0, gw = gs * 1.12, avail = x1 - x0 - gw;
   let sx = 1;
   if (adv * lh > avail) { sx = Mmax(.62, avail / (adv * lh)); if (adv * lh * sx > avail) lh = avail / (adv * sx); }
   const q = lh / .78, lw = lh * sx;
-  let pen = (x0 + x1) * .5 - adv * lw * .5;
+  let pen = (x0 + x1) * .5 - adv * lw * .5 + gw * .5;
+  const yo = bar ? 0 : h * (sp?.y ?? .04);
+  for (let i = 0; gs && i < sp.g.length; i++) {
+    const s = atlas.glyph(sp.g[i][0]), gx = pen - gw;
+    if (!s) continue;
+    atlas.uv(s, _uv);
+    quad(B, cx, cz, nx, nz, frontD + .02 + i * .003, gx, gx + gs, ym + yo - gs * .5, ym + yo + gs * .5, _uv, lin(sp.g[i][1]), .8);
+  }
   const fD = bar ? .16 : frontD + .045, layers = bar ? [fD, fD - .04, fD - .09] : [fD, fD - .016, fD - .032];
   const em = halo ? .3 : NEON.test(name) ? 2 : 1;
   for (let k = 0; k < chars.length; k++) {
@@ -815,7 +822,7 @@ export function bakeGlyphSign(B, it, atlas) {
     pen += a * lw;
     if (!s || chars[k] === ' ') continue;
     atlas.uv(s, _uv);
-    const qx0 = cxk - q * sx * .5, qx1 = cxk + q * sx * .5, qy0 = ym - q * .5 + (bar ? 0 : h * (sp?.y ?? .04)), qy1 = qy0 + q;
+    const qx0 = cxk - q * sx * .5, qx1 = cxk + q * sx * .5, qy0 = ym - q * .5 + yo, qy1 = qy0 + q;
     const fc = sp?.co ? lin(sp.co[k]) : faceC, sc = sp?.co ? lin(sp.co[k], .28) : sideC;
     quad(B, cx, cz, nx, nz, layers[0], qx0, qx1, qy0, qy1, _uv, fc, em);
     quad(B, cx, cz, nx, nz, layers[1], qx0, qx1, qy0, qy1, _uv, sc, 0);
