@@ -192,12 +192,12 @@ export function embankment(site) {
     const v=c*dz-s*dx, u=c*dx+s*dz;
     if (v < -346 || v > 535 || u < 158 || u>321) return;
     const d=front(v)-u;
-    if (d<=5) {
+    if (d<=.3) {
       cover[k]=3; heights[k]=1.4; wet[k]=2.5;
       return;
     }
     if (d<31 || (u>165 && v>=-33 && v<=69)) cover[k]=0;
-    const base=level-.08;
+    const base=level-.018;
     if (d<=30) heights[k]=base;
     else if (Math.abs(v-18)<56) heights[k]=base+(12-base)*Math.min(1,(d-30)/72);
     else if (d<64) heights[k]=base+(heights[k]-base)*(d-30)/34;
@@ -212,4 +212,32 @@ export function embankment(site) {
     if (d>=0 && d<=20) return level;
   }
   return { grade,deck };
+}
+
+// Wonsan. Local coordinates from OSM w148256117 and w301136627. The first
+// span crosses open water. A single centreline drives geometry and footing.
+export const seaWalk = [
+  [-349.4,59.5],[-296.3,41.1],[-174,17.2],[-128,8.1],
+  [70,-30.5],[121,-41.1],[178.6,-31.4],[247.8,15.8],[297.6,19.2],
+];
+export function shoreDeck(sites) {
+  const line = sites.find(p => p.key === 'walkway'), pier = sites.find(p => p.key === 'wonsan');
+  if (!line || !pier) return () => undefined;
+  const c = Math.cos(pier.angle*Math.PI/180), s = Math.sin(pier.angle*Math.PI/180);
+  const pieces = seaWalk.slice(1).map(([x,z], k) => {
+    const [a,b] = seaWalk[k], d = Math.hypot(x-a,z-b);
+    return [line.x+a,line.z+b,(x-a)/d,(z-b)/d,d];
+  });
+  return (x,z) => {
+    if (Math.abs(x-line.x) > 355 || Math.abs(z-line.z) > 432) return;
+    const dx = x-pier.x, dz = z-pier.z;
+    if (Math.abs(c*dx+s*dz)<=45.5 && Math.abs(c*dz-s*dx)<=5.74) return pier.y;
+    if (Math.abs(z-line.z) > 63) return;
+    for (let i=0; i<pieces.length; i++) {
+      const [a,b,u,v,len] = pieces[i], r=x-a, t=z-b;
+      if (Math.abs(t*u-r*v)>2.04) continue;
+      const d=r*u+t*v;
+      if (d>=-.55 && d<=len+.55) return line.y;
+    }
+  };
 }

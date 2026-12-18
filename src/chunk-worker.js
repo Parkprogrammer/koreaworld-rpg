@@ -157,7 +157,7 @@ function segN(P, i) {
 }
 const rect4 = (x, z, a, b, ux, uz) => PROFILE[9].flatMap(([s, t]) => [x + s * a * ux - t * b * uz, z + s * a * uz + t * b * ux]);
 
-function buildChunkMesh({buffer:buf, lod, arch:skip, nbBufs, xw, hd, walls}) {
+function buildChunkMesh({buffer:buf, lod, arch:skip, nbBufs, xw, hd, walls, crossing}) {
   const isNear = lod == 'near', ch = decodeChunk(buf), noWallDetail = 1e4;
   const wallB = geo(noWallDetail), glassB = geo(), shopB = geo(), detB = geo(noWallDetail), roadB = geo(0);
   const dbox = (...a) => box(detB, ...a), yAt = (Y, i, x, z) => Y[i] ?? ht(x, z) + Y;
@@ -696,6 +696,12 @@ function buildChunkMesh({buffer:buf, lod, arch:skip, nbBufs, xw, hd, walls}) {
   };
   function profileFor(r, P) {
     const c = r.c;
+    // Keep the road on the same span as the adjacent rail and steelwork.
+    // Ordinary road bridges and all other chunks keep the terrain profile.
+    if (crossing && c === 1 && P.every(([x,z]) => {
+      const a=x-crossing.x,b=z-crossing.z;
+      return abs(a*crossing.c+b*crossing.s)<485 && abs(b*crossing.c-a*crossing.s+2.45)<.48;
+    })) return [P.map(()=>crossing.y),[[false,null],[false,null]],false];
     let tot = 0; const dist = [0], n = P.length, last = n - 1;
     for (let i = 1; i < n; i++) dist.push(tot += sl(P, i));
     const exp = r.x, tier = r.l;

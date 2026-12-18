@@ -1724,7 +1724,8 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     xf.push(...nb);
     const paint = await hd;
     if (!i && !cCur(k, lod, tk)) return;
-    const b = await runW({ type: 'build', key: k, lod, buffer: cp, demBuf: dc, extraDemBufs: ex, arch: am?.mask, nbBufs: nb, xw, hd: paint, walls: krMod?.north?.walls(m.tx, m.tz) }, xf);
+    const b = await runW({ type: 'build', key: k, lod, buffer: cp, demBuf: dc, extraDemBufs: ex, arch: am?.mask, nbBufs: nb, xw, hd: paint,
+      walls: krMod?.north?.walls(m.tx, m.tz), crossing: krMod?.north?.crossing?.(m.tx,m.tz) }, xf);
     if (am) b.arch = am.drop(b.archVeto, b.archRoof);
     if (!i && (!cCur(k, lod, tk) || (hasP && farUnp(cMid(m.tx), cMid(m.tz), lodCfg.evictR)))) return cClr(k, tk);
     const p = { t: 0, k, m, lod, b, sg, i, tk, s: it.s ?? it.d ?? 0, y: upBytes(b) };

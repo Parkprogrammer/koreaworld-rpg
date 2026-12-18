@@ -1,9 +1,58 @@
 // Offline integration check against the same fetch/decode/mesh input path as the game.
 import { strict as assert } from 'node:assert';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { inflateRawSync } from 'node:zlib';
+import * as THREE from 'three';
+import * as land from '../../public/app-ext/north-land.js';
+import { loadNorth } from '../../public/app-ext/north-world.js';
+const { seaWalk, shore, front } = land;
 import { createKoreaStreamer } from '../../src/korea-stream.js';
 import { decodeChunk, decodeTerrainTile } from '../../src/chunk-decode.js';
 const read = path => readFileSync(new URL('../../public/' + path, import.meta.url));
+// Check every content-addressed shard, including the ones outside the demo cities.
+const inflate = name => inflateRawSync(read('north/'+name+'.bin'));
+const atlas = JSON.parse(inflate('atlas'));
+const all = new Set(), active = new Set(), layers = ['t','r','rw','m'];
+for (const [hash,...row] of atlas.pages) {
+  const file = 'p_'+hash+'.bin', bytes = read('north/'+file);
+  assert.equal(createHash('sha256').update(bytes).digest('hex').slice(0,16), hash, file);
+  assert.equal(row.length%4,0);
+  let offset=0;
+  for(let i=0;i<row.length;i+=4) {
+    const [layer,x,z,end] = row.slice(i,i+4), key = [layers[layer],x,z].join('_');
+    assert.ok(layers[layer] && !all.has(key) && end>offset && end<=bytes.length,key);
+    all.add(key);
+    offset=end;
+  }
+  assert.equal(offset,bytes.length,file);
+  active.add(file);
+}
+assert.deepEqual(active,new Set(readdirSync(new URL('../../public/north/',import.meta.url)).filter(f=>f.startsWith('p_'))));
+for (const layer of layers) {
+  const a = atlas.tiles[layer];
+  for (let i=0;i<a.length;i+=2) assert(all.delete([layer,a[i],a[i+1]].join('_')));
+}
+assert.equal(all.size,0);
+console.log(active.size,'verified pages');
+for (const [key,regions] of [['models',false],['cities',true]]) {
+  const models = inflate(key), start=4+models.readUInt32LE(0);
+  const entries = JSON.parse(models.subarray(4,start));
+  const wanted = atlas.sites.filter(s=>!!s.city===regions).map(s=>s.key);
+  assert.deepEqual(entries.map(e=>e.key),wanted);
+  let bytes=0;
+  for (const entry of entries) {
+    for (const [offset,count] of [entry.far,entry.near]) {
+      assert.equal(offset,bytes);
+      assert.ok(count>0 && count%3===0);
+      bytes+=count*13;
+    }
+    for(const [top,low,...xy] of entry.colliders) {
+      assert.ok(Number.isFinite(top) && (low==null || low<top) && xy.length>=6 && xy.length%2===0 && xy.every(Number.isFinite));
+    }
+  }
+  assert.equal(bytes+start,models.length,key);
+}
 const requests = [];
 globalThis.fetch = async path => {
   requests.push(path);
@@ -46,12 +95,59 @@ for (const p of w.north.regions) {
   assert(c.buildings.length || c.roads.length, p.sigungu);
   if (p.en === 'Pyongyang') console.log(p.en,c.buildings.length,c.roads.length);
 }
-for (const nx of [-112,-111,-108]) for (const nz of [-161,-162]) {
+const sites = Object.fromEntries(w.north.sites.map(s=>[s.key,s]));
+function world(p,u,v) {
+  const a=p.angle*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
+  return [p.x+c*u-s*v,p.z+s*u+c*v];
+}
+for(let i=1;i<seaWalk.length;i++) {
+  const [x,z]=seaWalk[i-1], [a,b]=seaWalk[i];
+  for (let t=0;t<=1;t+=.03125) {
+    const p=world(sites.walkway,x+t*(a-x),z+t*(b-z));
+    assert.equal(w.north.deck(...p),sites.walkway.y);
+  }
+}
+assert.equal(w.north.deck(...world(sites.walkway,0,50)),undefined);
+assert.equal(w.north.deck(...world(sites.wonsan,42,5)),sites.wonsan.y);
+assert.equal(w.north.deck(...world(sites.wonsan,0,7)),undefined);
+for (let z=shore[0][1]+1;z<shore.at(-1)[1];z+=3) {
+  assert.equal(w.north.deck(...world(sites.square,front(z)-3,z)),7.2);
+  assert.equal(w.north.deck(...world(sites.square,front(z)+2,z)),undefined);
+}
+for (const s of w.north.sites) {
+  const p=w.north.view(s.name,s.x,s.z);
+  if (p) assert.ok(p.every(Number.isFinite) && w.north.has(...p),s.name);
+}
+for (const [nx,nz] of [[-112,-161],[-111,-161],[-108,-161],[-112,-162],[-111,-162],
+    [-108,-162],[-109,-162],[-109,-161],[39,-179],[40,-179],[-38,-46],[96,-491]]) {
   const [a,b,c] = await Promise.all([[nx,nz],[nx+1,nz],[nx,nz+1]].map(([x,z])=>w.buildTerrain(x,z).then(buf=>decodeTerrainTile(buf))));
   for (const prop of ['heights','cover']) for(let i=0;i<105;i++) for(let j=0;j<5;j++){
     assert.equal(a[prop][i*105+100+j],b[prop][i*105+j]);
     assert.equal(a[prop][(100+j)*105+i],c[prop][j*105+i]);
   }
 }
+// Exercise the actual Three.js geometry, switching from the capital to
+// smaller cities with no skyline layer, then leaving the map. Only paint is stubbed.
+const scene = new THREE.Scene(), boxes = [];
+const ctx = new Proxy({}, { get:()=>()=>{} });
+globalThis.document = { createElement:()=>({ getContext:()=>ctx }) };
+globalThis.__game = { THREE };
+const local = await loadNorth({ toXZ:xy, scene, land,
+  loadScenery:()=>import('../../public/app-ext/pyongyang.js') });
+const collider={ addExtra: list => boxes.push(...list) };
+for (const id of ['square','namdae','walkway','wonsan','friendship','ryugyong']) {
+  const p=sites[id], city=p.city || '평양';
+  await local.prime(p.x,p.z,collider);
+  local.update(p,new Map(),collider);
+  assert.deepEqual(scene.children.filter(v=>v.visible).map(v=>v.name),[city]);
+  const obj=scene.getObjectByName(p.name);
+  assert.ok(obj?.geometry.boundingSphere.radius>1,p.name);
+  assert.ok(Math.hypot(obj.position.x-p.x,obj.position.z-p.z)<.01);
+}
+assert.equal(requests.filter(p=>p==='north/cities.bin').length,1);
+assert.equal(requests.filter(p=>p==='north/models.bin').length,1);
+assert.ok(boxes.length && boxes.every(p=>p.x0<p.x1 && p.z0<p.z1 && Number.isFinite(p.top)));
+local.update({x:0,z:0},new Map(),collider);
+assert.ok(scene.children.every(group=>!group.visible));
 assert(!requests.some(path => path.startsWith('http')));
 console.log('North offline checks passed');

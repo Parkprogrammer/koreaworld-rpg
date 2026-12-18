@@ -81,7 +81,7 @@ export function promenade(m) {
         for(const s of [-1,1])m.box(x+3,z+1.5*s,.82,.21,y,y+.43,dark);
       }
     }
-    if (Math.abs(z-218)>36 && z<504) lamp(m,front(z)-2.7,z,y);
+    if (Math.abs(z-218)>36 && z<504) lamp(m,front(z)-2.7,z===19?9:z,y);
   }
   // Two gangways to the large boat and one to the smaller landing.
   for(const [z,len,drop] of [[185,18,1.95],[247,18,1.95],[510,12,2.92]]){
