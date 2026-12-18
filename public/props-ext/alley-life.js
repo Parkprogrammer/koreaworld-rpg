@@ -48,8 +48,8 @@ export function riser(P, g, top, cls, inOther, seed) {
     let c = 9;
     for (const e of [1.5, 3, 4.5, 6]) c = Math.min(c, cls(mx + nx * e, mz + nz * e, .6));
     if (c < 4 || c > 6) continue;
-    // riser 0.45 m in from one end of the wall; the meter row runs toward the middle
-    const fromEnd = hash(seed, 7) < .5, t = fromEnd ? L - .45 : .45, dir = fromEnd ? -1 : 1, rx = xi + ux * t, rz = zi + uz * t;
+    // riser 0.22 m in from one end of the wall; the meter row runs toward the middle
+    const fromEnd = hash(seed, 7) < .5, t = fromEnd ? L - .22 : .22, dir = fromEnd ? -1 : 1, rx = xi + ux * t, rz = zi + uz * t;
     if (inOther(rx + nx * .3, rz + nz * .3) || inOther(rx + ux * dir * 1.6 + nx * .3, rz + uz * dir * 1.6 + nz * .3)) continue;
     const fl = Math.max(1, Math.round((h - .9) / 3.1)), fh = (h - .9) / fl, B = [];
     const at = (a, y, o, sx, sy, sz, col) => B.push([rx + ux * dir * a + nx * o, y, rz + uz * dir * a + nz * o, sx, sy, sz, col, ux, uz]);
@@ -57,13 +57,19 @@ export function riser(P, g, top, cls, inOther, seed) {
     at(0, H / 2, .06, .055, H, .055, 0);                 // riser
     at(0, .05, .14, .055, .055, .2, 0);                   // service elbow out of the ground
     at(0, .95, .11, .11, .09, .1, 2);                     // ball valve with a red lever
-    const m = Math.min(4, Math.max(1, fl - (hash(seed, 9) < .4 ? 1 : 0))), hw = .17 + (m - 1) * .34;
-    at(hw / 2, 2.2, .06, hw + .03, .045, .045, 0);       // header to the meters
+    // meters in a 2 x 2 grid inside the 0.85 m between the wall end and the first window bay (bays are about 3.3 m, windows centred),
+    //   rows centred at 1.65 and 1.98 m; a header at 2.32 m feeds each meter through a drop pipe
+    const m = Math.min(4, Math.max(1, fl - (hash(seed, 9) < .4 ? 1 : 0)));
+    at(.26, 2.32, .06, .52, .045, .045, 0);              // header to the meters
     for (let k = 0; k < m; k++) {
-      const a = .34 + k * .34;
-      at(a, 2.07, .1, .03, .22, .03, 0);                  // drop to the meter
-      at(a, 1.78, .12, .26, .3, .17, 1);                  // meter body
-      at(a, 1.8, .21, .13, .06, .012, 3);                 // dial window
+      const a = k & 1 ? .47 : .2, y = k < 2 ? 1.98 : 1.65;
+      if (k < 2) at(a - .07, 2.23, .1, .028, .14, .028, 0); // inlet from the header
+      else at(a - .155, 1.96, .07, .028, .72, .028, 0);    // drop beside the upper meter
+      at(a + .07, y + .17, .1, .028, .06, .028, 0);        // outlet stub
+      at(a, y, .11, .26, .28, .16, 1);                      // meter body (grey steel case)
+      at(a, y - .02, .195, .2, .2, .012, 4);               // lighter front plate
+      at(a, y + .03, .203, .12, .055, .01, 3);             // dial window
+      at(a, y + .03, .209, .08, .022, .004, 5);            // counter digits strip
     }
     // a branch into the wall at each upper floor, just under the slab of the floor above
     for (let f = 1; f < fl; f++) { const y = f * fh + 2.25; at(.35, y, .06, .7, .045, .045, 0); at(.68, y, .03, .045, .045, .06, 0); }
@@ -118,7 +124,7 @@ function mirrorGeometry(THREE) {
 export function createAlleyLife({ THREE }, scene) {
   const G = () => globalThis.__game, perR = new Map(), perM = new Map(), o3 = new THREE.Object3D(), col = new THREE.Color(), m4 = new THREE.Matrix4();
   const X = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0), Z = new THREE.Vector3();
-  const COL = [[.93, .76, .1], [.66, .67, .64], [.75, .12, .08], [.12, .13, .14]];
+  const COL = [[.93, .76, .1], [.6, .62, .6], [.75, .12, .08], [.12, .13, .14], [.78, .79, .76], [.92, .92, .9]];
   let pipes = null, mirrors = null, key = '', dead = 0, colls = [], job = null, raf = 0;
   const chunkKey = (tx, tz) => tx + ',' + tz;
   // per chunk: risers (box lists) and mirror spots, computed once in small steps (a dense chunk holds 1,500 buildings)
