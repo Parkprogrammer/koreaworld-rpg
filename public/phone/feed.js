@@ -194,7 +194,17 @@ export async function create(G) {
     if (!w || w.home || !O) return ui.toast?.(fill(J.ui.athome, { n: c.displayName }));
     ui.setNav({ name: c.displayName, x: (w.lon - O.lon) * O.kx, z: -(w.lat - O.lat) * O.kz }); ui.close();
     ui.toast?.(fill(J.ui.sought, { n: c.displayName }));
+    // 다가가서 그 사람이 거리에 나타나면(거리 명단은 250 m 안쪽에서만 세운다) 그때부터 그 사람을 따라가는 안내로 바꾼다
+    clearInterval(skT); const t0 = Date.now();
+    skT = setInterval(async () => {
+      const ph = await G.phone?.().catch(() => null), nv = ph?.nav;
+      if (!nv || nv.name !== c.displayName || nv.live || Date.now() - t0 > 36e5) return clearInterval(skT);
+      const a = n.active?.find(a => a.npc?.uuid === c.uuid); if (!a) return;
+      clearInterval(skT); ph.setNav({ live: 1, name: c.displayName, get x() { return a.x; }, get z() { return a.z; }, present: () => n.active.includes(a) }, c.uuid);
+      ui.toast?.(fill(J.ui.spot, { n: c.displayName }));
+    }, 1000);
   }
+  let skT = 0;
 
   return {
     render(ui, X) {
