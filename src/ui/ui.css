@@ -248,3 +248,5 @@ body.mb-land #ui-menu .ui-sims { grid-template-columns: repeat(4, 1fr); }
 body.mb-land #ui-menu .ui-grid { grid-template-columns: repeat(5, 1fr); }
 body.mb-land #ui-menu #ui-god .gd-row { grid-template-columns: repeat(10, 1fr); }
 body.mb-land #ui-menu #ui-god .gd-row button { aspect-ratio: auto; height: 44px; }
+
+#mini.map-off:not(.tracking) { display: none; }

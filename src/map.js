@@ -216,6 +216,7 @@ export function makeMap(manifest, streamer = null, cfg) {
   const emit = (x, z, label = '') => { const r = pickRes; pickRes = null; api.toggleBig(); if (r) r(api.dest = { x, z, label }); else api.onPick?.(x, z); };
   let lastP = 0, lastX = NaN, lastZ = NaN, lastY = NaN, lastCY = NaN, lastM = '', fanG = null, stamp = 0, bigX, bigZ, bigCX, bigCZ;
   const api = {
+    phoneGoal: null,
     dest: null, clearDest() { api.dest = null; },
     pickDest(title) {
       if (api.bigOpen) api.toggleBig();
@@ -305,7 +306,37 @@ export function makeMap(manifest, streamer = null, cfg) {
       if (!fanG) { fanG = mg.createRadialGradient(0, 0, 0, 0, 0, 120); fanG.addColorStop(0, S[10]); fanG.addColorStop(1, S[11]); }
       mg.save(); mg.translate(hR, hR + oy); mg.rotate(ang - camYaw);
       mg.fillStyle = fanG; mg.beginPath(); mg.moveTo(0, 0); mg.arc(0, 0, 120, -PI / 2 - .5, -PI / 2 + .5); mg.closePath(); mg.fill(); mg.restore();
-      const ds = api.dest; if (ds && Number.isFinite(ds.x) && Number.isFinite(ds.z)) { let [dx, dz] = pt(ds.x, ds.z); dx -= hR; dz -= hR; const dl = Mh(dx, dz), lim = Mx(1, hR - 14); if (dl > lim) { dx *= lim / dl; dz *= lim / dl; } dot(mg, hR + dx, hR + dz, 9); }
+      // Keep separate channels so a call never erases a mission or a taxi fare.
+      const route = api.walkRoute?.();
+      const mark = (goal, color) => {
+        if (!goal || !Number.isFinite(goal.x + goal.z)) return;
+        const [x, y] = pt(goal.x, goal.z);
+        const dx = x - hR, dz = y - hR - oy, d = Mh(dx, dz);
+        const ux = dx / (d || 1), uz = dz / (d || 1);
+        // Ray from the player to the circular rim, including the driving offset.
+        const limit = Math.sqrt((hR - 30) ** 2 - (ux * oy) ** 2) - uz * oy;
+        const r = Mn(d, limit);
+        mg.save(); mg.translate(hR, hR + oy); mg.rotate(Math.atan2(dz, dx));
+        mg.strokeStyle = color; mg.lineWidth = 7; mg.setLineDash([10, 12]);
+        if (route?.pts && route.x === goal.x && route.z === goal.z) {
+          mg.save(); mg.setTransform(1, 0, 0, 1, 0, 0);
+          mg.beginPath(); mg.moveTo(hR, hR + oy);
+          for (let i = route.i; i < route.pts.length; i++) mg.lineTo(...pt(...route.pts[i]));
+          mg.stroke(); mg.restore();
+        } else if (r > 52) { mg.beginPath(); mg.moveTo(26, 0); mg.lineTo(r - 24, 0); mg.stroke(); }
+        mg.setLineDash([]); mg.translate(r, 0);
+        mg.beginPath();
+        if (d > limit) { mg.moveTo(24, 0); mg.lineTo(-16, -20); mg.lineTo(-9, 0); mg.lineTo(-16, 20); mg.closePath(); }
+        else { mg.rotate(PI / 4 - Math.atan2(dz, dx)); mg.rect(-15, -15, 30, 30); }
+        mg.strokeStyle = '#132238'; mg.lineWidth = 10; mg.stroke();
+        mg.strokeStyle = '#fff'; mg.lineWidth = 5; mg.stroke(); mg.fillStyle = color; mg.fill(); mg.restore();
+      };
+      const tracking = !!(api.mission?.() || api.phoneGoal || api.dest);
+      if (mini.parentElement?.classList.contains('tracking') !== tracking)
+        mini.parentElement?.classList.toggle('tracking', tracking);
+      mark(api.dest, '#e73545');
+      mark(api.mission?.(), '#f59e0b');
+      mark(api.phoneGoal, '#2563eb');
       mg.fillStyle = C[23]; mg.font = 'bold 24' + FONT; mg.fillText('N', hR + (hR - 20) * sa, hR - (hR - 20) * ca);
     },
     toggleBig(st = curSt) {
@@ -336,7 +367,8 @@ export function makeMap(manifest, streamer = null, cfg) {
         if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.z)) continue;
         bg.fillStyle = col; bg.strokeStyle = '#fff'; bg.lineWidth = 4; bg.beginPath(); bg.arc(X(p.x), Z(p.z), r, 0, 7); bg.fill(); bg.stroke();
       }
-      if (api.dest && Number.isFinite(api.dest.x) && Number.isFinite(api.dest.z)) dot(bg, X(api.dest.x), Z(api.dest.z), scope === S[23] ? 8 : 13);
+      for (const goal of [api.dest, api.mission?.(), api.phoneGoal])
+        if (goal && Number.isFinite(goal.x + goal.z)) dot(bg, X(goal.x), Z(goal.z), scope === S[23] ? 8 : 13);
     },
     dispose() {
       big.removeEventListener('wheel', onWheel);

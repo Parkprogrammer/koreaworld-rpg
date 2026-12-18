@@ -105,11 +105,12 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
   function upHud(force = false) {
     if (!actM) { hudEl.style.display = 'none'; hSig = ''; return; }
     const m = actM, dx = m.x - P.x, dz = m.z - P.z, d = Mr(Mh(dx, dz));
-    const sig = `${m.kind}|${m.phase}|${d >> 2}|${m.stopsHit || 0}|${Mr(m.busDist || 0)}`;
+    const moving = window.__game?.map?.moving?.();
+    const sig = `${moving}|${m.kind}|${m.phase}|${d >> 2}|${m.stopsHit || 0}|${Mr(m.busDist || 0)}`;
     if (!force && sig === hSig) return; hSig = sig;
     const dir = Q.dirs[Mr(((Mat(dx, -dz) * 180 / PI) + 360) % 360 / 45) % 8], dist = d < 1e3 ? `${d}m` : `${(d / 1e3).toFixed(1)}km`;
     const ab = (a, l) => fmt(Q.actBtn, { a, l }), pk = m.phase === QI[18], fa = m.fare?.toLocaleString();
-    let btns = ab('go', QB.go);
+    let btns = ab('auto', moving ? '이동 중지' : '자동 이동') + ab('go', QB.go);
     const desc = {
       [QI[15]]: () => fmt(pk ? QH.taxiPickup : QH.taxiDrop, { from: m.fromName, to: m.toName, dir, dist, fare: fa }),
       [QI[14]]: () => fmt(pk ? QH.delPickup : QH.delDrop, { shop: escapeLabel(m.shopName), to: escapeLabel(m.toName), dir, dist, fare: fa }),
@@ -123,7 +124,8 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
 
   hudEl.onclick = e => {
     const a = e.target?.dataset?.qact; if (!a || !actM) return;
-    if (a === 'go') {
+    if (a === 'auto') { window.__game?.map?.travel?.(actM); upHud(true); }
+    else if (a === 'go') {
       const entrance = actM.phase === QI[18] ? actM.entrance : actM.toEntrance;
       const offset = entrance ? 0 : 12;
       if (st.mode === 'walk' && Number.isFinite(entrance?.yaw)) {
