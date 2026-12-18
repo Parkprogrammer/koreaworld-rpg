@@ -1260,6 +1260,8 @@ export function createLandmarkManager({
   coll = null,
   // 저사양(모바일)에서는 상세 메시 반경을 줄여 draw call과 메모리를 아낀다. 밖은 원거리 실루엣(배치 1개)
   nearScale = null,
+  // 저사양에서 같은 셰이더 부품을 한 메시로 합칠지 (merge-glb.js)
+  mergeParts = null,
   shadowMap = null,
   zeroHitch = null,
   pbrSource = null,
@@ -1545,6 +1547,9 @@ export function createLandmarkManager({
               if (m && m.onBeforeCompile === THREE.MeshStandardMaterial.prototype.onBeforeCompile) prepareLandmarkMaterial(m);
             }
           });
+          // 저사양(휴대폰)은 같은 셰이더,같은 텍스처를 쓰는 부품을 한 번에 그린다(부품별 거칠기,금속성,발광색,UV 변환은 셰이더 배열, 화면 같음)
+          const mg = (globalThis.__koopLmMerge ?? (mergeParts?.() ? 1 : 0)) && !e.ride && !gltf.animations.length && !(FIT_ID.test(e.id) || e.id.startsWith('palace-hanok-bukchon-') || FIT_TILT.has(e.id) || e.fitProps);
+          const MM = mg ? await import('./merge-glb.js').catch(() => null) : null;
           await warmObj(gltf.scene);
           const g = gltf.scene;
           if (disposed || gen !== e.nearGen) { disposeGlb(g); return e; }
@@ -1571,6 +1576,7 @@ export function createLandmarkManager({
             e.nearGroup.add(o);
             if (e.ride && o.name === 'Ride') e.carriage = o;
           }
+          if (MM) e.merged = MM.mergeLandmarkGlb(e.nearGroup, gMats);
           e.glbMats = gMats;
           syncGlb(e);
           // meta fitProps(전주 한옥마을 거리 소품, gpu-a shots-1213-z 1)는 소품마다 앉힘(landmark-ground.js prepareProps)
