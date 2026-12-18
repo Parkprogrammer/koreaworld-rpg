@@ -267,16 +267,31 @@ assert.ok(heritage.length>=37);
 // the terrain triangles the player sees, including adjacent terrain tiles.
 const fields=new Map();
 let samples=0;
+async function groundAt(x,z) {
+  const tx=Math.floor(x/1000),tz=Math.floor(z/1000),id=tx+'_'+tz;
+  if(!fields.has(id))fields.set(id,decodeTerrainTile(await w.buildTerrain(tx,tz)));
+  const f=fields.get(id);
+  return sampleTri(f.heights,f.n,f.n,f.x0,f.z0,f.cell,x,z,f.cover);
+}
+// The third-person camera starts seven metres behind the player. A clear
+// spawn can still put a crest between the character and the camera.
+async function checkApproach(p,x,z,y,yaw,pitch) {
+  const range=7*Math.cos(pitch),dx=range*Math.sin(yaw),dz=range*Math.cos(yaw);
+  const focus=y+1.6;
+  const floorAt=async (x,z)=>Math.max(local.deck(x,z)??-Infinity,await groundAt(x,z));
+  const eye=Math.max(focus+7*Math.sin(pitch),await floorAt(x+dx,z+dz)+.8);
+  for(let i=1;i<16;i++){
+    const t=i/16;
+    assert.ok(await floorAt(x+t*dx,z+t*dz)<focus+(eye-focus)*t-.1,'Obscured approach '+p.key);
+  }
+}
 async function checkSurface(p) {
   for(const [top,,x,z,a,b,,,u,v] of platforms.get(p.key)||[]){
     const n=Math.ceil(Math.hypot(a-x,b-z)/4),m=Math.ceil(Math.hypot(u-x,v-z)/4);
     assert.ok(n>0 && m>0,p.key);
     for(let i=0;i<=n;i++)for(let j=0;j<=m;j++){
       const [px,pz]=world(p,x+(a-x)*i/n+(u-x)*j/m,z+(b-z)*i/n+(v-z)*j/m);
-      const tx=Math.floor(px/1000),tz=Math.floor(pz/1000),id=tx+'_'+tz;
-      if(!fields.has(id))fields.set(id,decodeTerrainTile(await w.buildTerrain(tx,tz)));
-      const f=fields.get(id),y=local.deck(px,pz);
-      const ground=sampleTri(f.heights,f.n,f.n,f.x0,f.z0,f.cell,px,pz,f.cover);
+      const y=local.deck(px,pz),ground=await groundAt(px,pz);
       if(!local.has(px,pz) || !(y>=p.y+top-.001 && ground<=y+.03))
         assert.fail('Inaccessible platform '+[p.key,px,pz,ground,y,p.y+top]);
       samples++;
@@ -284,7 +299,7 @@ async function checkSurface(p) {
   }
 }
 for(const p of heritage) {
-  const [x,z]=local.view(p.name,p.x,p.z);
+  const [x,z,yaw,pitch]=local.view(p.name,p.x,p.z);
   await local.prime(x,z,collider);
   local.update({x,z},new Map(),collider);
   const obj=scene.getObjectByName(p.name);
@@ -304,6 +319,7 @@ for(const p of heritage) {
   }
   if(p.key==='jangdok') assert.equal(local.deck(x,z),p.y);
   await checkSurface(p);
+  await checkApproach(p,x,z,y,yaw,pitch);
 }
 console.log(heritage.length,'heritage entrances,',samples,'platform samples and',streams.size,'model files verified');
 local.update({x:0,z:0},new Map(),collider);
