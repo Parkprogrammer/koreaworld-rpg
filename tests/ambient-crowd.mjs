@@ -163,4 +163,12 @@ assert.ok(AMB.rIn === 0 && AMB.rOut <= 260, 'no hole around the player, reach bo
   console.log(`[ambient] tipsy: mean sideways speed ${s0.toFixed(3)} m/s sober, ${s1.toFixed(3)} m/s tipsy`);
   assert.ok(s1 > s0 * 2 && s1 < .6, 'tipsy walkers sway gently');
 }
+// 휴대폰을 보는 사람은 느리다 (walk-style.js pace via E.pace)
+{
+  const speed = pace => { let q = 11; const r = () => ((q = (q * 1103515245 + 12345) >>> 0) / 4294967296), m = createAmbientSim(40, r); T = 0; const E2 = { ...E, pace: pace && (() => pace) }; let sum = 0, n = 0;
+    for (let f = 0; f < 400; f++) { T += dt; m.frame(dt, E2); if (f > 100) for (let i = 0; i < 40; i++) if (m.st[i] === 1 && m.v[i] > .2) { sum += m.v[i]; n++; } } return sum / n; };
+  const v1 = speed(0), v2 = speed(.86);
+  console.log(`[ambient] phone pace: ${v1.toFixed(2)} m/s, reading a phone ${v2.toFixed(2)} m/s`);
+  assert.ok(v2 < v1 * .92 && v2 > v1 * .8, 'phone walkers slow down');
+}
 console.log('[ambient] ok');

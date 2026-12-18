@@ -69,7 +69,7 @@ export function chunkTerrainOffsets(tx, tz) {
   return [[0, 0], [x, 0], [0, z], tx === -8 && tz === 11 ? [1, 0] : [x, z]];
 }
 let lTx = 1e9, lTz = 1e9, lTile = null;
-export const KOREA_WORLD_BOUNDS = { x0: -220000, x1: 440000, z0: -124000, z1: 504000 };
+export const KOREA_WORLD_BOUNDS = { x0: -256000, x1: 440000, z0: -624000, z1: 504000 };
 export const getTerrainOverview = () => OV;
 export const getSh = () => SH;
 export const bounds = () => ({ x0: G.x0, z0: G.z0, x1: G.x0 + (G.nx - 1) * G.cell, z1: G.z0 + (G.nz - 1) * G.cell });
@@ -702,7 +702,7 @@ export class ChunkCollider {
   constructor() {
     this.quads = quadsOf; this.byChunk = new Map(); this._n = new Map();
     this._overhang = new Map(); this._cells = new Map();
-    this._p = new Map(); this._g = new Map(); this._pg = new Map(); this._wq = []; this._c = []; this._lastRoad = {}; this._walkSlots = []; this._rh = {};
+    this._p = new Map(); this._g = new Map(); this._pg = new Map(); this._wq = []; this._c = []; this._lastRoad = {}; this._rh = {};
     this._l = []; this._bg = new WeakMap(); this._h = { nx: 0, nz: 0, b: null }; this.extra = []; this.propObstacles = null; this.lastRoof = null;
   }
   _nk(k) { const c = k.indexOf(','); return cKey(+k.slice(0, c), +k.slice(c + 1)); }
@@ -712,7 +712,7 @@ export class ChunkCollider {
     if (list?.length) { this.byChunk.set(key, list); this._n.set(nk, list); } else { this.byChunk.delete(key); this._n.delete(nk); }
   }
   setRoad(key, pk, roads) {
-    this._lastRoad.ck = NaN; this._walkSlots.length = 0;
+    this._lastRoad.ck = NaN;
     const nk = this._nk(key); this._g.delete(nk); this._pg.delete(nk);
     if (pk?.idx?.length) { this._p.set(nk, pk); this._wq.push(nk); } else this._p.delete(nk);
     // 일부 진입로는 원본 청크에서 수백 m 튀어나온다. 먼 차로의 20 m 칸만
@@ -847,31 +847,32 @@ export class ChunkCollider {
     }
     return best;
   }
-  // Reuse the pavement triangle list only while the same cell occupies
-  // this slot. Heights are still tested at each individual coordinate.
-  _walkOffsets(cell, slot) {
-    const offsets = this._walkSlots[slot] ??= [];
-    if (offsets.cell !== cell) {
-      const {s, d} = cell;
-      let count = 0;
-      if (d) for (let i = 0; i < s.length; i += 3) {
-        const detail = d[s[i] / 3];
-        if (detail >= 1 && detail <= 2) offsets[count++] = i;
+  // Pedestrians alternate between cells. Keep [start, end, detail] runs
+  // on the cell so setRoad discards them with the mesh. Never cache heights.
+  _walkRuns({s, d}) {
+    const runs = [];
+    if (d) for (let i = 0; i < s.length;) {
+      const start = i, detail = d[s[i] / 3];
+      i += 3;
+      if (detail >= 1 && detail <= 2) {
+        while (i < s.length && d[s[i] / 3] === detail) i += 3;
+        runs.push(start, i, detail);
       }
-      offsets.cell = cell;
-      offsets.length = count;
     }
-    return offsets;
+    return runs;
   }
   sidewalkAt(x, z, maxD = 1) {
     let best = -Infinity;
     if (maxD <= 2) {
-      let slot = 0;
-      for (const cell of this._rc(x, z)) for (const i of this._walkOffsets(cell, slot++)) {
-        const {p,s,d} = cell, a = s[i];
-        if (d[a / 3] > maxD) continue;
-        const y = triHitY(p, a, s[i + 1], s[i + 2], x, z);
-        if (y > best) best = y;
+      for (const cell of this._rc(x, z)) {
+        const {p, s} = cell, runs = cell.walk ??= this._walkRuns(cell);
+        for (let j = 0; j < runs.length; j += 3) {
+          if (runs[j + 2] > maxD) continue;
+          for (let i = runs[j]; i < runs[j + 1]; i += 3) {
+            const y = triHitY(p, s[i], s[i + 1], s[i + 2], x, z);
+            if (y > best) best = y;
+          }
+        }
       }
       return best;
     }
@@ -1586,7 +1587,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     const lakePk = b.lake || (!tSet.has(k) ? krMod?.getLakeData?.(tx, tz) : null);
     let lakeMesh = null;
     if (lakePk?.pos?.length) {
-      lakeMesh = new THREE.Mesh(makeLakeGeo(lakePk), lakeMat); lakeMesh.name = 'water';
+      lakeMesh = new THREE.Mesh(makeLakeGeo(lakePk), krMod?.north?.water(tx, tz, lakeMat) || lakeMat); lakeMesh.name = 'water';
       lakeMesh.renderOrder = 1; lakeMesh.receiveShadow = false; lakeMesh.castShadow = false;
       tGrp.add(lakeMesh);
     }
@@ -1722,7 +1723,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     xf.push(...nb);
     const paint = await hd;
     if (!i && !cCur(k, lod, tk)) return;
-    const b = await runW({ type: 'build', key: k, lod, buffer: cp, demBuf: dc, extraDemBufs: ex, arch: am?.mask, nbBufs: nb, xw, hd: paint }, xf);
+    const b = await runW({ type: 'build', key: k, lod, buffer: cp, demBuf: dc, extraDemBufs: ex, arch: am?.mask, nbBufs: nb, xw, hd: paint, walls: krMod?.north?.walls(m.tx, m.tz) }, xf);
     if (am) b.arch = am.drop(b.archVeto, b.archRoof);
     if (!i && (!cCur(k, lod, tk) || (hasP && farUnp(cMid(m.tx), cMid(m.tz), lodCfg.evictR)))) return cClr(k, tk);
     const p = { t: 0, k, m, lod, b, sg, i, tk, s: it.s ?? it.d ?? 0, y: upBytes(b) };
@@ -1772,6 +1773,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     if (due && fast && !cmtNx) cmtNx = true;
     else { cmtNx = false; flushCommits(1.8); if (due && fast) return; }
     if (!due) return;
+    krMod?.north?.update(pos, loaded, collider);
     lUpT = now; const wu = ++upSer;
     if (fwdCam?.isCamera) { fwdCam.getWorldDirection(_cDir); fwd = _cDir; }
     if (zeroHitch && lCam) { zeroHitch.updateFrustum(lCam); zeroHitch.cullChunkDetails(loaded, lCam, 520, isFast()); }
@@ -1853,7 +1855,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
       for (const j of cJ) n3((a, b) => { const g = getMeta(j.m.tx + a, j.m.tz + b); if (g) fetchRaw(g[0], g[1], false).catch(() => {}); });
       const tot = Mx(1, tJ.length + cJ.length); let done = 0;
       // 지형은 메인 스레드에서 만든다. 워커 시작과 겹치되 도로는 지형이 확정된 뒤에 붙인다.
-      await Promise.all([workersReady, ...tJ.map(j => runTJ(j, true).then(() => onP?.(++done / tot)))]);
+      await Promise.all([workersReady, krMod?.north?.prime(x, z, collider), ...tJ.map(j => runTJ(j, true).then(() => onP?.(++done / tot)))]);
       await Promise.all(cJ.map(j => runCJ(j, true).then(() => onP?.(++done / tot))));
       if (sH.length) await Promise.all(sH);
       flushCommits(0);

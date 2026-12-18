@@ -7,7 +7,8 @@ import { segD } from '../src/props/streetlight-placement.js';
 import { placeBusStops, stopAnchors, SHELTER_LEN, SHELTER_DEPTH, SIGN_DX, SIGN_DV, SIDEWALK_LIFT } from '../src/props/bus-stop-placement.js';
 import { createBusStops } from '../src/props/bus-stops.js';
 import { setTrafficMeta } from '../src/props/streetlights.js';
-import { buildRoadGraph, fuseRealBusStops } from '../src/traffic/index.js';
+import { buildRoadGraph } from '../src/traffic/index.js';
+import { fuseBusStops } from '../public/traffic-ext/regional.js';
 import { parseTransitPoints, TRANSIT_KIND } from '../src/transit-points.js';
 import { CHUNK_SIZE } from '../src/chunk-format.js';
 import { createRealChunkReader } from './helpers/real-chunks.mjs';
@@ -210,7 +211,7 @@ async function checkRealAnchors(all, label, minRatio) {
   let nBus = 0;
   for (let i = 0; i < pts.count; i++) if (pts.kinds[i] === TRANSIT_KIND.BUS) nBus++;
   assert.ok(nBus >= 8000, `expected 8000+ real Seoul bus stops, got ${nBus}`);
-  const fused = fuseRealBusStops(graph, pts);
+  const fused = fuseBusStops(graph, pts, TRANSIT_KIND.BUS);
   assert.equal(fused, graph.busStops.length);
   assert.ok(fused >= 2500, `only ${fused} real stops fused onto bus edges`);
   assert.ok(graph.busStops.every(s => s.real && graph.edges[s.edgeId].stopS >= 18), 'synthetic stops replaced');

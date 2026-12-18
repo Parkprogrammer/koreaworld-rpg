@@ -126,9 +126,9 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     ...(ws.heroLandmarks || []).map(l => { const [x, z] = toXZ(l.lat, l.lon); return { name: l.name, x, z, e: '⭐', k: T.landmark + (l.gu || '') }; }),
     ...(G.manifest.namedBuildings || []).map(b => ({ name: b[3], x: b[0], z: b[1], e: '🏢', k: T.bldg.trim(), h: R(b[2]) })), // 목록에는 높이를 쓰지 않는다 (거리와 헷갈림), 부동산 시세에만
   ];
-  const find = (q, n = 30) => {
+  const find = (q, n = 30, r = 3e3) => {
     q = norm(q);
-    if (!q) return near(allPlaces(), n, 3e3);
+    if (!q) return near(allPlaces(), n, r);
     const out = []; for (const p of allPlaces()) if (match(p.name, q)) out.push([dd(p), p]);
     return out.sort((a, b) => a[0] - b[0]).slice(0, n);
   };
@@ -234,14 +234,14 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     // Looking up the same person again must not cancel their accepted call.
     if (appointment && appointment.u === follow) p = appointment;
     else { appointment?.release(); appointment = null; }
-    nav = p && (p.live ? p : { name:p.name,x:p.x,z:p.z });
+    nav = p && (p.live ? p : { name:p.name,x:p.x,z:p.z,quiet:p.quiet }); // quiet: 부른 쪽이 이미 알림을 띄움 (알바 지원과 근무 시작, 10차 비평 알림 더미)
     navEl.style.display = nav ? 'grid' : 'none';
     if (!nav) return;
     navEl.children[1].textContent = nav.name;
     navEl.children[2].textContent = dist(dd(nav));
     navEl.lastChild.textContent = p.near && p.end != null ? '~' + hm(p.end) : '';
     nav.th = J.vTh.findIndex(t => t < dd(nav));
-    if (!p.near) toast(f('navGo', { n: nav.name }));
+    if (!p.near && !p.quiet) toast(f('navGo', { n: nav.name }));
     speak(f('vStart', { n: nav.name, d: dist(dd(nav)).replace('km', T.vKm).replace('m', T.vM) }));
   };
 
@@ -289,6 +289,17 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     return { fare, base: FA.taxi, baseM: 1600, stepM: 131, nightRate: G.env.tod === 'night' ? 1.2 : 1, platePrefix: '서울' };
   };
   const taxiFare = p => taxiInfo(p).fare;
+  // 깃든 시민의 자리: [아이콘, 이름표, {name, x, z}]. 지금 할 일(npc-ui life.goal), 집, 직장 순. 50 m 안에 겹치면 앞 줄에 이름표만 더한다
+  const taxiPins = () => {
+    const L = (typeof G.npc === 'function' ? G.npc() : G.npc)?.life, an = L?.n?.anchors; if (!an) return [];
+    const out = [], add = (e, lb, a) => {
+      if (!a) return; const [x, z] = a.x != null ? [a.x, a.z] : Number.isFinite(a.lat) ? toXZ(a.lat, a.lon) : []; if (!Number.isFinite(x)) return;
+      const o = out.find(r => H(r[2].x - x, r[2].z - z) < 50); if (o) return void (o[1] += ', ' + lb);
+      out.push([e, lb, { name: String(a.name ?? a.label ?? lb).replace(/\s*\d+층.*$/, '') || lb, x, z }]);
+    };
+    add('🎯', T.pinGoal, L.goal); add('🏠', T.pinHome, an.home); add('💼', T.pinWork, an.work);
+    return out;
+  };
   const callTaxi = p => {
     if (trip) return toast(T.taxiBusy);
     if (dd(p) < 300) return void (close(), setNav(p)); // 300m 안은 택시 대신 걸어서 길안내: 폰을 닫아 길이 보이게, 답은 화면 알림으로
@@ -336,9 +347,10 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
   const wait = card('', m(T.loading)), stnNav = n => ({ ...n, name: n.name + T.stnSfx });
   const lnB = (id, L) => `<span class=ln style="background:${L[id]?.color || '#64748b'}">${esc(String(id).replace('신분당', '신'))}</span>`;
   // 영어 화면: 장소 이름은 사전이나 로마자로 (번역기는 이름처럼 보이지 않는 이름을 한국어로 둠, 4차 비평: 택시 목적지 19곳 중 7곳 한국어)
-  const nm = t => (window.__i18n?.on && /[가-힣]/.test(t) ? window.__i18n.en(t) : t);
-  const once = l => { const s = new Set(); return l.filter(([, p]) => !s.has(nm(p.name)) && s.add(nm(p.name))); }; // 이름이 같은 곳은 가까운 하나만 (5차 비평)
-  const placeRows = (fn, extra, pick = l => l) => pick(once(find(q))).map(([d, p]) => row(p.e, nm(p.name), `${esc(p.k)}<span>, </span>${dir(p)}${T.dirSfx}`, dist(d) + (extra ? '<br>' + extra(p) : ''), () => fn(p), 1)).join('') || note(T.none);
+  // 10차 비평: 외래어 이름은 로마자 대신 사전 조각이나 종류('Building')로, 띄어쓰기만 다른 이름은 한 줄, 영어로 같아진 줄은 번호를 붙여 구분
+  const nm = (t, e) => { const I = window.__i18n; return I?.on && /[가-힣]/.test(t) ? (I.place ? I.place(t, e === '🏢' ? 'Building' : '') : I.en(t)) : t; };
+  const once = l => { const s = new Set(); return l.filter(([, p]) => { const k = p.name.replace(/\s+/g, ''); return !s.has(k) && s.add(k); }); }; // 이름이 같은 곳은 가까운 하나만 (5차 비평), 띄어쓰기만 다른 것도
+  const placeRows = (fn, extra, pick = l => l, pre = '') => { const n = new Map(); return pre + pick(once(find(q))).map(([d, p]) => { let t = nm(p.name, p.e); const k = t.replace(/\s+/g, '').toLowerCase(), c = (n.get(k) || 0) + 1; n.set(k, c); if (c > 1) t += ' ' + c; return row(p.e, t, `${esc(p.k)}<span>, </span>${dir(p)}${T.dirSfx}`, dist(d) + (extra ? '<br>' + extra(p) : ''), () => fn(p), 1); }).join('') || (pre ? '' : note(T.none)); };
   const search = ph => `<input id=ph-q placeholder="${ph}" value="${esc(q)}" autocomplete=off><div id=ph-l></div>`;
   const shut = fn => () => { close(); fn(); };
 
@@ -659,7 +671,16 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
       return (nav ? card(T.toNav, m(f('est', { n: esc(nav.name), f: won(taxiFare(nav)) })) + btn(T.callTaxi, () => callTaxi(nav), 'y')) : '')
         + search(T.taxiPh) + btn(T.myCar, shut(() => toggleCar(true)), 'k') + btn(T.garage, shut(() => G.fleet.toggleGarage(true)), 'k')
         + note(f('taxiNote', { r: r?.label || '서울', f: won(tr?.taxiBase ?? FA.taxi), bm: ((tr?.taxiBaseM ?? 1600) / 1000).toFixed(1), sm: tr?.taxiStepM ?? 131, np: R(((tr?.nightPeak ?? 1.4) - 1) * 100) }));
-    }, () => (trip ? '' : placeRows(callTaxi, p => dd(p) < 300 ? f('walkMin', { n: X(1, R(dd(p) / 75)) }) : won(taxiFare(p)), l => { let w = 0; return l.filter(([d]) => d >= 300 || w++ < 2); }))], // 걸어갈 곳은 2줄까지, 첫 택시 요금이 바로 보이게
+    }, () => {
+      if (trip) return '';
+      const pin = q ? [] : taxiPins(), taxiEx = p => dd(p) < 300 ? f('walkMin', { n: X(1, R(dd(p) / 75)) }) : won(taxiFare(p));
+      // 맨 위 고정 줄: 깃든 시민의 지금 할 일, 집, 직장 (11차 비평: 실제 택시 앱처럼 집과 회사가 먼저)
+      const pre = pin.map(([e, lb, p]) => row(e, nm(p.name, '') || lb, `${lb}<span>, </span>${dir(p)}${T.dirSfx}`, dist(dd(p)) + '<br>' + taxiEx(p), () => callTaxi(p), 1)).join('');
+      // 걸어갈 곳(300 m 안)은 1줄까지, 고정 줄과 같은 곳은 빼고, 5줄이 안 되면 8 km까지 넓혀 찾는다
+      const pk = l => { let w = 0; return l.filter(([d, p]) => (d >= 300 || w++ < 1) && !pin.some(([, , a]) => H(a.x - p.x, a.z - p.z) < 50)); };
+      // 역 앞처럼 300 m 안에 이름 있는 건물이 30곳 넘게 모인 곳은 가까운 30곳이 모두 걸어갈 곳이라 더 넓게 뽑아 거른다 (11차 비평: 강남역 2줄)
+      return placeRows(callTaxi, taxiEx, l => { if (q) return pk(l); const a = pk(once(find(q, 400))).slice(0, 25); return a.length + pin.length >= 5 ? a : pk(once(find(q, 400, 8e3))).slice(0, 25); }, pre);
+    }], // 첫 택시 요금이 바로 보이게
     food: [() => {
       if (order) { const s = (order.t - performance.now()) / 1e3; return card(f('ordering', { s: esc(order.s) }), m(`${esc(order.m)}, ${won(order.p)}`) + arr(T.foodEta, `<em>${s > 0 ? (s >= 60 ? F(s / 60) + T.min + ' ' : '') + F(s % 60) + T.sec : T.soon}</em>`)); }
       const S = shops(); if (S === undefined) return wait;
@@ -986,7 +1007,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
       if (near ? d < 6 && near() : d < 25) {
         const line = appointment ? '약속 장소예요. 만나서 직접 말을 걸어 보세요.' :
           near ? '가까이에 있어요. 직접 말을 걸어 보세요.' : f('arrived', { n: nav.name });
-        toast(line);
+        if (!nav.quiet) toast(line);
         speak(near ? line : f('vArr', { n: nav.name }));
         nav = null; navEl.style.display = 'none'; refresh();
       }
@@ -1030,5 +1051,5 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
   }, 100);
   tm.textContent = kst();
 
-  return { toggle, close, go, writeTo, setNav, addApp, call: startCall, contact, get open() { return open; }, get nav() { return nav; } };
+  return { toggle, close, go, writeTo, setNav, addApp, call: startCall, contact, get open() { return open; }, get nav() { return nav; }, get trip() { return trip; }, taxiFare };
 }

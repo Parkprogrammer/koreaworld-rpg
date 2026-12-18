@@ -5,7 +5,8 @@ import { readFileSync } from 'node:fs';
 import '../scripts/lib/han-river.mjs';
 import makeRoadArrows from '../public/app-ext/road-arrows.js';
 import { MEDIANS } from '../public/structs/road-paint.js';
-import { buildRoadGraph, signalPhaseState, parseSeoulSignals } from '../src/traffic/index.js';
+import { buildRoadGraph, signalPhaseState } from '../src/traffic/index.js';
+import { parseSeoulSignals } from '../public/traffic-ext/regional.js';
 import { hdNear } from '../public/traffic-ext/hd-roads.js';
 import { hdTraffic } from '../public/traffic-ext/hd-traffic.js';
 const noControl = e => !e.hd || !e.hd.zones.length && e.hd.fallback == null && !e.hd.mid && !e.hd.control;
@@ -128,7 +129,7 @@ for (const [x,z,regional] of [[0,0,false],[175000,267000,true]]) {
     h.speed(left,ek,15); const lp = left.pk === ek;
     left.pk = null; left.turn = 0; h.speed(left,ek,15);
     h.speed(u,ek,15);
-    globalThis.__hdThroughLanes = 1; const t = {...left, motion:[62], turn:0, nx:{dx0:1,dz0:0}, pk:null}; left.pk = null; h.speed(t,ek,15); delete globalThis.__hdThroughLanes;
+    const t = {...left, motion:[62], turn:0, nx:{dx0:1,dz0:0}, pk:null}; left.pk = null; h.speed(t,ek,15);
     h.dispose();
     return [k, lp, u.pk === ek, t.pk === ek];
   };
