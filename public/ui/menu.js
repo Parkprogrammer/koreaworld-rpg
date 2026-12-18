@@ -405,9 +405,10 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
     }, 'image/png');
   }
   // 공유 카드: 지금 화면을 바로 복사해 두고(다음 프레임이면 지워진다) 번들 밖 share 모듈을 읽어 후기와 함께 연다
-  function share() {
+  // review: 장면 한 줄을 미리 채운다 (소원, 집 찾아가기 같은 순간에서 부를 때, public/god/visit.js)
+  function share(review) {
     const c = snap(), cp = D.createElement('canvas'); cp.width = c.width; cp.height = c.height; cp.getContext('2d').drawImage(c, 0, 0);
-    import(/* @vite-ignore */ new URL('share/share.js', D.baseURI).href).then(m => m.openShare({ shot: cp, where: where(), toast })).catch(() => toast('공유 창을 열지 못했습니다'));
+    import(/* @vite-ignore */ new URL('share/share.js', D.baseURI).href).then(m => m.openShare({ shot: cp, where: where(), toast, review: typeof review === 'string' ? review : '' })).catch(() => toast('공유 창을 열지 못했습니다'));
   }
   pb.addEventListener('click', e => {
     const a = e.target.closest('button')?.dataset.p; if (!a) return;
@@ -527,7 +528,7 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
   }
 
   return {
-    open, close, startGuide, settings: s, photo, preview, daily,
+    open, close, startGuide, settings: s, photo, preview, daily, share,
     get isOpen() { return isOpen; },
     addHelp(title, rows) { extra.push([title, rows]); if (isOpen && tab === 'help') render(); },
     addBusy: fn => busy.push(fn),

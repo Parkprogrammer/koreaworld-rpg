@@ -108,6 +108,37 @@ function inland(x0, z0, n, h, cover, wet) {
     bs: [x0+520, (lo+hi)/2, z0+520, Math.hypot(500, 500, (hi-lo)/2)] };
 }
 
+// A few modelled approaches have no sidewalk graph. Anchor their footpaths
+// to the same local frame as the actual plaza, including its rotation.
+// The anonymous crowd uses arc lengths and links at matching endpoints.
+function plazaNet(site) {
+  const yaw=site.angle*Math.PI/180,c=Math.cos(yaw),s=Math.sin(yaw);
+  const ends=new Map();
+  const chs=site.walks.map(line=>{
+    const p=[],u=[0];
+    let l=0;
+    for(let i=0;i<line.length;i+=2) {
+      const x=line[i],z=line[i+1];
+      p.push(site.x+c*x-s*z,site.z+s*x+c*z);
+      if(i)u.push(l+=Math.hypot(x-line[i-2],z-line[i-1]));
+    }
+    const x=(p[0]+p.at(-2))/2,z=(p[1]+p.at(-1))/2;
+    const ch={p,u,l,x,z,tx:floor(x/C),tz:floor(z/C),c:4,v:1.3,plaza:true,kp:true,
+      _wr:.59,_wl:.59,n0:[],n1:[]};
+    for(const e of [0,1]){
+      const id=e?line.slice(-2).join():line.slice(0,2).join();
+      if(!ends.has(id))ends.set(id,[]);
+      const links=ends.get(id);
+      for(const [other,j] of links) {
+        ch[e?'n1':'n0'].push([other,j,false]);
+        other[j?'n1':'n0'].push([ch,e,false]);
+      }
+      links.push([ch,e]);
+    }
+    return ch;
+  });
+  return {site:site.key,chs,_pzOk:1};
+}
 // The DEM cannot resolve individual terraces or temple courts. Apply the
 // documented absolute levels in order, on the same 10 m grid on both sides
 // of every seam. A rotated pad is feathered into the unmodified hillside.
@@ -382,7 +413,15 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadHer
     }
     return river;
   }
-  const shared={},culture={},stationPaint={};
+  const courts=sites.filter(s=>s.walks?.length).map(p=>({p}));
+  const shared={};
+  // Packs with the same drawn finishes can share diffuse and night maps.
+  // Keep packs using a paired panel separate, regardless of arrival order.
+  const palettes={
+    culture:{file:'north-culture.js',plain:{},panel:{}},
+    regional:{file:'north-regional.js',plain:{},panel:{}},
+    sights:{file:'north-sights.js',plain:{},panel:{}},
+  };
   let lastX=Infinity,lastZ=Infinity;
   // A trip can put several independently loaded districts in sight. Wait for
   // all of them at spawn, reuse neighbouring paints and release old geometry,
@@ -405,16 +444,17 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadHer
         continue;
       }
       if (d.task){work.push(d.task);continue;}
-      const second=d.sites[0]?.finish==='culture';
+      const palette=palettes[d.sites[0]?.finish];
       const station=d.sites.find(s=>['station','kwaksan','goeup','sinuiju'].includes(s.key));
+      const panel=station || d.sites.some(s=>s.key==='pyArena'||s.key==='kumsusan');
       const task=Promise.all([loadScenery(), capital && file('skyline'),
         d.pack ? file(d.pack) : modelData(capital?'models':'cities'),
-        station && stationArt(), d.pack && loadHeritage?.(second?'north-culture.js':'heritage.js')]).then(([m,buf,models,art,paint])=>{
+        panel && stationArt(), d.pack && loadHeritage?.(palette?.file||'heritage.js')]).then(([m,buf,models,art,paint])=>{
         if (signal.aborted || d.task!==task)return;
         d.city=m.createPyongyang({
           scene, name:d.name, sites:d.sites, collider, models, blocks:buf && JSON.parse(td.decode(buf)),
           art, registerTread:b=>registerTread(b,d), station:station?.name.slice(0,-1),
-          shared:d.pack && (station?stationPaint:second?culture:shared), ink:paint?.paintHeritage,
+          shared:d.pack && (palette ? (panel?palette.panel:palette.plain) : shared), ink:paint?.paintHeritage,
         });
       }).catch(e=>{
         if(d.task===task) {
@@ -460,6 +500,15 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadHer
       for (const d of districts.values()) d.city?.dispose();
       districts.clear();
       treads.clear();
+    },
+    addPromenades(nets,x,z) {
+      for(const court of courts) {
+        const {p}=court;
+        // The plaza cannot be visible outside this range. Build each network
+        // once, preserving the crowd's chain identity across frames.
+        if((x-p.x)**2+(z-p.z)**2<540**2 && districts.get('KP '+p.pack)?.city)
+          nets.push(court.net ||= plazaNet(p));
+      }
     },
     tramTracks,
     get vehicles() { return vehicles; },
