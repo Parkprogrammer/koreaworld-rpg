@@ -156,10 +156,11 @@ function terrainReader(tile, bank) {
   };
 }
 
-export async function loadNorth({ toXZ, scene, loadScenery, land, ...overview }) {
+export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, land, ...overview }) {
   // These files ship in the site build, including when the older KR chunks have an R2 origin.
+  const controller = new AbortController(), { signal } = controller;
   const get = async name => {
-    const response = await fetch('north/' + name + '.bin');
+    const response = await fetch('north/' + name + '.bin', { signal });
     if (!response.ok) throw Error('North tile ' + response.status);
     return response;
   };
@@ -279,18 +280,57 @@ export async function loadNorth({ toXZ, scene, loadScenery, land, ...overview })
     return river;
   }
   function primeCity(x, z, collider) {
-    if (!scene) return;
+    if (!scene || signal.aborted) return;
     for (const d of districts.values()) {
       const capital = d.name === '평양', center = d.sites[0];
       if ((center.x-x)**2+(center.z-z)**2 > (capital ? 15000 : 6500)**2) continue;
       return d.task ||= Promise.all([loadScenery(), capital && file('skyline'), modelData(capital ? 'models' : 'cities')])
-        .then(([m, buf, models]) => d.city = m.createPyongyang({
+        .then(([m, buf, models]) => { if (!signal.aborted) d.city = m.createPyongyang({
           scene, name:d.name, sites:d.sites, collider, models, blocks:buf && JSON.parse(td.decode(buf)),
-        })).catch(e => { d.task = null; console.warn(e); });
+        }); }).catch(e => { d.task = null; if (!signal.aborted) console.warn(e); });
     }
   }
+  // Do not load vehicle meshes in a city until the railway renderer
+  // publishes an actual surface tram track. Keep the last request if the
+  // player moves again before the modules arrive.
+  let vehicles, preparing, pending;
+  function tramTracks(tracks, x, z) {
+    if(!scene || !loadTransit || signal.aborted) return;
+    if(vehicles) return vehicles.rebuild(tracks,x,z);
+    if(!tracks.length){pending=null;return;}
+    pending=[tracks,x,z];
+    return preparing ||= Promise.all([loadScenery(),loadTransit(),file('transit'),file('cars')])
+      .then(([models,rides,data,cars])=>{
+        if(signal.aborted)return;
+        vehicles=rides.streetcars({ T:globalThis.__game.THREE,scene,decode:models.decoder,
+          lines:JSON.parse(td.decode(data)),cars });
+        if(pending)vehicles.rebuild(...pending);
+        pending=null;
+      }).catch(error=>{
+        preparing=null;
+        if(!signal.aborted)console.warn('KP trams',error);
+      });
+  }
   return {
+    dispose() {
+      if (signal.aborted) return;
+      controller.abort();
+      pending = null;
+      relief?.dispose();
+      river?.dispose();
+      vehicles?.dispose();
+      for (const d of districts.values()) d.city?.dispose();
+      districts.clear();
+    },
+    tramTracks,
+    get vehicles() { return vehicles; },
     ...surf, regions, places, sites, routes: meta.roads, relief, detect, view, water,
+    async warm(x,z) {
+      // Stage the destination page before leaving the previous position.
+      // Missing ocean cells can be empty, HTTP failures must be retryable.
+      const k = keyOf(floor(x/M),floor(z/M));
+      await Promise.all([terrainField(k),vectors('m_'+k),vectors('r_'+k)]);
+    },
     prime(x,z,collider) {
       return Promise.all([relief?.update(x,z),primeCity(x,z,collider)]);
     },
