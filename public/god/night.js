@@ -19,6 +19,7 @@ export const T = {
   intercom: '{0} 씨한테 인터폰으로 안부만 물었다.',
   eased: '아침보다 마음이 조금 가볍다.',
   still: '마음은 아직 무겁다.',
+  still2: '기분은 괜찮았는데, 마음 한쪽은 아직 무겁다.',
   tom: '내일은 {0}.',
   e1: '오늘은 좀 괜찮은 하루였다.',
   e2: '바라던 걸 하나는 했다. 그거면 됐다.',
@@ -69,7 +70,9 @@ export async function check(n, sit0, tomorrow) {
   const d = diary({ uuid: n.uuid, dy, s, sit0, sit, need: H.NEED, log: g.life?.state?.log, tom: tomorrow, name: u => npc?.who?.(u)?.displayName });
   const nm = L(n.displayName);
   const li = d.lines.map(([k, v]) => k === 'log' ? lg(v) : k === 'wish' ? L(T.wish).replace('{0}', L(v)) : L(T[k]).replace('{0}', L(v)));
-  if (d.mind) li.push(L(T[d.mind]));
+  // 그날 기분(나의 생활, 욕구로 정해지는 순간 기분)과 마음(psyche, 오래 가는 상태)은 다를 수 있다: 둘이 엇갈리면 그대로 적는다
+  const mood = g.life?.mood?.()?.score;
+  if (d.mind) li.push(L(T[d.mind === 'still' && mood >= 60 ? 'still2' : d.mind]));
   let html = `<div class="k" translate="no">${esc(L(T.kick).replace('{0}', nm))}</div><div class="t" translate="no">${li.map(x => `<div>- ${esc(x)}</div>`).join('')}</div><p class="r" translate="no">${esc(L(T[d.end]))}</p>`;
   if (d.tom) html += `<div class="m" translate="no">${esc(L(T.tom).replace('{0}', `${d.tom[0]} ${L(d.tom[1])}`))}</div>`;
   const ch = [
