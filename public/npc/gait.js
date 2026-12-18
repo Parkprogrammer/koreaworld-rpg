@@ -172,7 +172,10 @@ if(aFade.w!=0. && b>=upper && b<upper+3){
 // Estimated pauses, in real seconds. One cue per rest, then a quiet gap.
 // Only choose when a pause begins, so a changing queue or clock cannot
 // restart a gesture every frame. Never extend a wait to finish a pose.
-export function idleCue(a, dt, busy, wet, hour) {
+// 직업 묶음 (시민 occupation 자유 문장): 책상 일, 몸 쓰는 일, 손님 맞는 일, 구직
+const JOB = [[/사무|비서|상담|프로그래머|전문가|변호사|컨설턴트|설계사|관리자|관제|연구원/, 'desk'], [/건설|청소|경비|포장|정비|조작원|운전원|설치|배달/, 'manual'], [/판매|서비스|영업|바텐더|모집인|접수/, 'serve']];
+const jobOf = o => !o ? '' : /구직|무직/.test(o) ? 'idle' : JOB.find(([r]) => r.test(o))?.[1] || '';
+export function idleCue(a, dt, busy, wet, hour, tempC) {
   if (busy || a.xg || a.sit || !(a.wt > 0)) {
     a.restIn = 0;
     return 'none';
@@ -201,9 +204,14 @@ export function idleCue(a, dt, busy, wet, hour) {
   else if (a.activity === 'commute_transit' || a._rd) k = 'watch';
   else if (a.activity === 'park_leisure' && hour >= 11 && hour < 16) k = 'shade';
   else {
-    const W = [['neck', 1 + .45 * N], ['scratch', .8 + .45 * N], ['sleeve', .8 + .3 * N], ['look', 1 + .5 * E + .2 * O], ['hips', 1 + .4 * E - .2 * N], ['breathe', .5 - .2 * E], ['watch', .3 + .5 * C]];
+    // 직업 버릇(추정): 책상 일은 목과 어깨를 풀고 시계를 보고, 몸 쓰는 일은 허리를 펴고 기지개, 손님 맞는 일은 주위를 살피고, 구직 중이면 한숨이 잦다.
+    // 기분이 가라앉으면 한숨(breathe)이 늘고 두리번은 준다. 추우면(3도 아래) 손을 비비거나 입김으로 녹인다
+    const j = a.job ??= jobOf(a.npc?.occupation), low = a.md === 0 ? 1 : 0, cold = tempC == null ? 0 : Math.min(1.5, Math.max(0, (3 - tempC) / 6));
+    const W = [['neck', 1 + .45 * N + (j === 'desk' ? .6 : 0)], ['scratch', .8 + .45 * N], ['sleeve', .8 + .3 * N], ['look', 1 + .5 * E + .2 * O + (j === 'serve' ? .5 : 0) - .4 * low],
+      ['hips', 1 + .4 * E - .2 * N + (j === 'manual' ? .5 : 0)], ['breathe', .5 - .2 * E + .8 * low + (j === 'idle' ? .4 : 0)], ['watch', .3 + .5 * C + (j === 'desk' ? .4 : 0)],
+      ['stretch', .12 + (j === 'manual' ? .5 : j === 'desk' ? .3 : 0)], ['rub', 2 * cold], ['warm', 1.6 * cold]];
     let sum = 0;
-    for (const w of W) sum += w[2] = Math.max(.08, w[1]);
+    for (const w of W) sum += w[2] = w[0] === 'rub' || w[0] === 'warm' ? w[1] : Math.max(.08, w[1]);
     let x = (n & 65535) / 65536 * sum;
     k = W.find(w => (x -= w[2]) < 0)?.[0] || 'look';
   }

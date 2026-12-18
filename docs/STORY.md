@@ -67,6 +67,7 @@
 - 알아서 하기: 소원 알림의 버튼을 누르면 소원 장소(친구, 쉬는 곳, 맞는 가게, 가까운 시민, 일터)까지 실제 길을 따라 인도 쪽으로 걸어갑니다. 700 m보다 멀면 가까운 찻길로 걸어가 차를 불러 자동 주행으로 가고, 차가 못 가면 버스나 지하철을 탄 것으로 칩니다. 시민도 지금 일과의 장소가 가까우면 갈림길마다 그쪽 길을 고릅니다. 도착하면 가게 메뉴를 열거나 시민에게 말을 걸고, 머무르거나 알바 앱을 엽니다. 고르는 것(메뉴, 대화)은 플레이어 몫이고, 직접 움직이면 바로 멈춥니다.
 - 작은 소원: 큰 소원 말고도 지금 몸 상태(배고픔, 피곤, 심심함, 외로움, 씻기, 지갑, 밤늦은 시각, 끼니때)에서 작은 바람이 두세 개 저절로 생깁니다. 안 해도 아무 일 없고, 해 주면 경험치가 조금 붙습니다. 소원 상자는 기본으로 한 줄 칩으로 접혀 있고 눌러야 펼쳐집니다.
 - 인연: 같은 사람의 소원을 다른 날 다시 들어주면 인연이 깊어집니다(최대 3). 깊어질수록 보너스 경험치가 커지고, 두 번째부터는 그 사람의 외로움도 함께 풀립니다(모형). 며칠 뒤 피드에 그 사람의 근황이 올라오고, 다시 힘들어졌으면 그렇게 씁니다. 다시 도울 이유가 됩니다.
+- 마음의 파문 (`public/god/ripple.js`): 소원을 이루면 그 사람의 기분이 곁으로 번집니다. 확률은 Fowler와 Christakis(2008, BMJ)가 20년 추적에서 잰 값입니다: 같은 건물 이웃 34%, 1.6 km 안에 사는 친구 25%, 함께 사는 배우자 8%, 두 다리 건너면 그 64%. 직장 동료와 멀리 사는 친구에게는 번지지 않습니다(연구에서 뚜렷한 효과 없음). 같은 성향끼리 어울린 효과가 섞였다는 반론이 있어 모형 추정이며, 번진 사람의 마음 모형 값은 바꾸지 않습니다. 이룬 순간 그 사람들 집 쪽으로 빛 알갱이가 뻗고, 도운 사람과 번진 사람의 집은 30일 동안 하늘(70 m 위에서)과 큰 지도에 금빛으로 남습니다. 번진 사람은 그날 폰 피드에 짧은 글을 씁니다. 거리 시민은 인구의 작은 표본이라 표본에 같은 건물 이웃이 없으면 옆집 사람 한 명을 추정으로 둡니다.
 - 왜 힘들까: 피드에서 힘든 사람의 글을 누르면, 그리고 깃든 순간 카드에 마음 모형이 그 사람을 힘들게 잡은 입력(혼자 삶, 연락하는 사람이 거의 없음, 주 52시간 넘게 일함, 긴 출퇴근, 또래보다 낮은 소득, 자기 시간 부족)을 두 개까지 보여 줍니다. 모형 추정이라고 밝힙니다. 누구를 도울지 고르면서 세상이 어떻게 돌아가는지 보게 됩니다.
 
 ## 나중에 (지금은 하지 않음)
@@ -80,5 +81,7 @@
 ## English summary
 
 KO-OP's Korea is a model rebuilt from real maps, buildings, roads and statistics, and its citizens live their days without knowing that. You come from outside. With no body of your own, you wake up inside a random citizen's day, and powers wake up the first time you use them: crossing the map, flying in the Sky Suit, changing the sky and the hour, seeing what the world is made of, peeking at a neighborhood's future, running a district's budget, finding people whom help reaches late, riding a rocket out to the solar system, and finally mending the world, the one power that is real, because a fix you report goes into this repository.
+
+Granting a wish also ripples outward. Using the effect sizes measured by Fowler and Christakis (BMJ 2008), the helped person's good mood reaches a next-door neighbor 34% of the time, a friend living within a mile 25%, a co-resident spouse 8%, and two steps away about 64% of that; coworkers and distant friends are not reached. It is a model estimate (the study's causal reading is disputed), shown as threads of light at the moment of the wish and as gold lights over the homes involved, visible from the sky and on the big map for 30 days.
 
 The god story is an excuse. Stepping into other people's days and granting their wishes shows you how people in this country actually live, and what kind of choices you make in their place. A simulator that helps you understand yourself and the world is where the whole project is heading ([VISION.md](VISION.md)). The tone stays light and warm, simulation results are shown as model estimates rather than prophecy, and the god can change the sky and the hour but not a person's mind.
