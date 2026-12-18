@@ -9,6 +9,7 @@ import struct
 import zlib
 import numpy as np
 import shapely as geom
+from shapely.ops import substring
 from sources import KX, KZ, LAT, LON, MACRO, OUT, country, project, HERITAGE
 
 # Class defaults are visual estimates used only in the absence of tagged widths / lane counts.
@@ -101,7 +102,11 @@ def lines(db):
             # Preserve the two land approaches to the barrage up to the
             # surveyed nodes where the elevated tracks and deck take over.
             p = geom.LineString(list(p.coords)[slice(*trimmed[fid])])
-        if not bounds.contains(p):
+        # The coarse shore cuts right across Bipa Island. Keep the road on
+        # the ridge, ending it where the modelled approach meets the bank.
+        if fid == 'w98326628':
+            p = substring(p, 0, p.length - 61.1)
+        elif not bounds.contains(p):
             p = p.intersection(bounds)
         for line in geom.get_parts(p):
             if line.geom_type == 'LineString' and line.length > .5:

@@ -577,7 +577,7 @@ function paintTrails(g,lamps) {
   // A small modern stone marker reports just the two published dimensions.
   rect(78,191,72,63,'#d3cab9');rect(80,193,68,59,'#ece5d7');
   g.textBaseline='middle';g.textAlign='center';
-  g.font='bold 17px serif';g.fillStyle='#4d4334';g.fillText('묘길상',114,205);
+  g.font='bold 17px "Noto Serif CJK KR",Batang,AppleMyungjo,serif';g.fillStyle='#4d4334';g.fillText('묘길상',114,205);
   line(84,217,144,217,1,'#756350');
   g.font='bold 11px sans-serif';g.fillText('높이 15m',114,226);g.fillText('너비 9.4m',114,241);
   // Short distance-free destination blades inspired by the actual posts.
