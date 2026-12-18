@@ -127,7 +127,8 @@ export function* gridSteps(items, box, C = CELL) { // C: 칸 크기(civic은 워
 //   처음 보일 때 올리면 renderer.info.memory가 배치가 끝나는 아무 프레임에 +1 → perf 'Avatar geometry leak +1' 간헐 실패(아바타 측정 두 시점 사이에 소품이 처음 보임)
 //   frustumCulled = false 동안(첫 렌더 전)은 숨기지 않음: 보임 갱신은 `count > 0 || !o.frustumCulled`
 export const warm = o => { o.visible = true; o.frustumCulled = false; o.onBeforeRender = () => { o.frustumCulled = true; delete o.onBeforeRender; }; };
-const F = { end: 0, tok: 0, at: 0 };
+// shared with streetlights and bus stops (src/props), so all placement jobs of one frame take the same few ms, not a few ms each
+const F = globalThis.__koopF ||= { end: 0, tok: 0, at: 0 };
 // 굶음 방지(재리뷰3 important 4): 예산이 없어 못 돈 모듈이 F.tok(차례표)을 잡으면, 다음 프레임엔 그 모듈이 돌 때까지 다른 모듈은 시작하지 않음
 //   → 호출 순서가 고정이어도 기다리는 모듈들이 차례로 첫 예산을 받음(라운드로빈). 차례 주인이 1초 넘게 update되지 않으면(해제,호출 중단) 차례표 무효
 const frameEnd = ms => F.end || (queueMicrotask(() => { F.end = 0; }), F.end = performance.now() + ms);
