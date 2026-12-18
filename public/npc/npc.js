@@ -11,6 +11,7 @@ import { exchangeNews, confideOnce, introduceNeighbour, localPair, canWaveBack, 
 import { onlineHour, advanceLife } from './daily-life.js';
 import { schedulePace, streetPace, tempWalk, wxWalk } from './pace.js';
 import { idleCue, stepGait, stepPosture, writeFade, blendPoses, turnStride } from './gait.js';
+import { laugh, LAUGH_R } from './laugh-sound.js';
 import { pickStyle, styPose, walkStyleShader, bakeArmStyles, neutralPhases, switchOk, BAKE_WIDTH, ROWS, STY, strideOf, paceOf, pushesStroller, seatPhoneOn } from './walk-style.js';
 import { hypot as hy } from '../lib/hyp.js';
 // 시민(NPC) 관리자. Vite 번들 밖 모듈(lazy-entry의 extMod('npc')로 처음 쓸 때 받는다). 번들 함수와 three.js는 globalThis.__koopLib로 받고, CSS는 번들에 남는다.
@@ -2315,7 +2316,11 @@ export function createNpcManager(
       if (nc && !a.say && a.w !== st?.pos && !(a.nodAt > simT - 1.6 - (a.hs0 % 5) * .25) && !(a.lauAt > simT - 2.2)) {
         // 맞장구 열 번에 한두 번은 웃음 (외향적일수록 자주; 비율은 추정)
         a.bcN = (a.bcN || 0) + 1;
-        if ((Math.imul(a.hs0 ^ a.bcN * 40503, 2654435761) >>> 0) % 100 < 10 + 8 * (a.b5?.[2] || 0)) a.lauAt = simT; else a.nodAt = simT;
+        if ((Math.imul(a.hs0 ^ a.bcN * 40503, 2654435761) >>> 0) % 100 < 10 + 8 * (a.b5?.[2] || 0)) {
+          a.lauAt = simT;
+          // 가까우면 웃음소리도 (laugh-sound.js, 말풍선과 같은 음절). 좌우는 카메라 오른쪽 축으로
+          if (dp < LAUGH_R && camera) { const e = camera.matrixWorld.elements; laugh(dp, { kind: a.hs0 % 3, male: a.npc?.sex === T.ch.sx[0], seed: a.hs0 >>> 5, old: (a.npc?.age || 0) >= 60, pan: ((a.x - px) * e[0] + (a.z - pz) * e[2]) / max(dp, 1) }); }
+        } else a.nodAt = simT;
       }
       if (a.chatNod) {
         if (nc && a.w === st?.pos) a.nodAt = simT;
