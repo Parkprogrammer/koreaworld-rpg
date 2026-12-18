@@ -85,6 +85,9 @@ def road_spec(t, fid=None):
 def lines(db):
     bounds = project(country())
     geom.prepare(bounds)
+    # These one-way roads meet in the open ground-level vault under the
+    # Arch of Triumph. The generic building colliders elsewhere are solid.
+    passages = {'w26401659', 'w285041896', 'w290012234', 'w290012236'}
     authored = {'w288979790', 'w148256117', 'w300974596'}
     trimmed = {}
     for site in HERITAGE:
@@ -95,7 +98,8 @@ def lines(db):
         if fid in authored:
             continue
         t = json.loads(tag)
-        if t.get('tunnel', 'no') != 'no' or t.get('location') == 'underground':
+        open_arch = kind == 'road' and fid in passages and t.get('tunnel') == 'building_passage'
+        if (t.get('tunnel', 'no') != 'no' and not open_arch) or t.get('location') == 'underground':
             continue
         p = geom.transform(geom.from_wkb(data), lambda a: (a - [LON, LAT]) * [KX, -KZ])
         if fid in trimmed:

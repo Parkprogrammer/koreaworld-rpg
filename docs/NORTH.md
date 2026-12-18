@@ -32,6 +32,10 @@ Search for **Kwaksan Station** or **Koup Station** for a platform view. The two 
 
 The paired panels are original, static illustrations at the six stations, the Indoor Stadium and Kumsusan Palace of the Sun linked above. In Sinuiju they face the platforms. The clocks at Pyongyang, Kaeson and Chongjin stations follow game time. Views from 2014 inform the colonnades and rooftop panels of the two river galleries. The two opposing office buildings and low stands use references from 2018 and 2019. Some signs and ornaments changed over time. Only selected legible inscriptions are represented.
 
+[평양 건축물 네 곳의 치수와 사진](NORTH_PHOTOS.md#pyongyang)에는 시계와 지붕, 청동 군상, 계단을 만들 때 대조한 자료가 있다. 인민대학습당 동쪽과 평양역 탑의 시계는 게임 시간을 가리킨다. 개선문 옆 계단으로 걸어가거나 중앙 홍예 아래 도로를 따라갈 수 있다. 주체사상탑 뒤쪽 돌문까지 광장에서 이어진다.
+
+[Dimensions and photos of four Pyongyang landmarks](NORTH_PHOTOS.md#pyongyang) document the clocks, roofs, bronze groups and stairs. The dials on the east front of the Study House and on the station tower show game time. Walk up the side stairs at the Arch of Triumph or follow the roads under its main arch. At the Juche Tower, the plaza extends to the rear stone arch.
+
 대동강 선착장과 유람선은 중앙광장 남쪽의 강변과 승선 계단으로 이어진다. 선체의 위치와 방향은 [작은 배](https://www.openstreetmap.org/way/304526013)와 [큰 배](https://www.openstreetmap.org/way/979388166)의 지도 윤곽을 따랐다. [2012년 대동강의 다른 선박 사진](https://commons.wikimedia.org/?curid=26360134)은 흰 난간과 접안 방식의 참고 자료다. 선실 외관, 계단과 부잔교는 추정했다. 두 배는 정박해 있다.
 
 Three boarding stairs connect the riverbank south of the square to the two moored vessels. Mapped outlines give their positions and bearings. The linked 2012 photograph of a different vessel on the Taedong informs the white rails and boarding arrangement. Cabins, stair geometry and the pontoon are estimates.

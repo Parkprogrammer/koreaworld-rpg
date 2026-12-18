@@ -184,7 +184,14 @@ def landmarks(db):
             shape = rotate(geom.box(x - 31, z - 5, x + 31, z + 5), angle)
         else:
             shape = project(geom.from_wkb(raw))
+        # Centre the modelled piers between the two carriageways. The mapped
+        # outer roof still defines the terrain pad, including its overhang.
+        if key == 'arch':
+            lon += 2.1 * math.cos(math.radians(angle)) / KX
+            lat -= 2.1 * math.sin(math.radians(angle)) / KZ
         yield dict(key=key, id=osm_id, name=ko, en=en, lat=round(lat, 7), lon=round(lon, 7),
+                   **({'axisEstimated': True} if key == 'arch' else {}),
+                   **({'clear': [[0, 0, 119, 127], [-91, 0, 64, 91]]} if key == 'juche' else {}),
                    **({'footprintEstimated': True} if estimate else {}),
                    h=height, y=elevation, angle=angle, **({'city': region[0]} if region else {})), shape
 
