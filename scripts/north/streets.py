@@ -9,7 +9,7 @@ import struct
 import zlib
 import numpy as np
 import shapely as geom
-from sources import KX, KZ, LAT, LON, MACRO, OUT, country, project
+from sources import KX, KZ, LAT, LON, MACRO, OUT, country, project, HERITAGE
 
 # Class defaults are visual estimates used only in the absence of tagged widths / lane counts.
 WIDTH = {'motorway': (0, 11), 'trunk': (0, 12), 'primary': (1, 14), 'secondary': (2, 10.5),
@@ -80,15 +80,23 @@ def road_spec(t):
 def lines(db):
     bounds = project(country())
     geom.prepare(bounds)
+    authored = {'w288979790', 'w148256117', 'w300974596'}
+    trimmed = {}
+    for site in HERITAGE:
+        authored.update(site.get('ways', []))
+        trimmed.update(site.get('trim', {}))
     for fid, kind, tag, data in db.execute("SELECT id,kind,tags,shape FROM features WHERE kind IN ('road','rail')"):
-        # The shared road/rail truss and the two halves of the sea walk
-        # own these surfaces. The generic viaduct would sit above the rails.
-        if fid in ('w288979790', 'w148256117', 'w300974596'):
+        # Authored decks and paths replace the overlapping generic surface.
+        if fid in authored:
             continue
         t = json.loads(tag)
         if t.get('tunnel', 'no') != 'no' or t.get('location') == 'underground':
             continue
         p = geom.transform(geom.from_wkb(data), lambda a: (a - [LON, LAT]) * [KX, -KZ])
+        if fid in trimmed:
+            # Preserve the two land approaches to the barrage up to the
+            # surveyed nodes where the elevated tracks and deck take over.
+            p = geom.LineString(list(p.coords)[slice(*trimmed[fid])])
         if not bounds.contains(p):
             p = p.intersection(bounds)
         for line in geom.get_parts(p):

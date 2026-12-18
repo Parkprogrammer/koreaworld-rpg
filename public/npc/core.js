@@ -52,9 +52,10 @@ const distOf = n => n?.districtShort || String(n?.district || T.pr.d.dist).repla
 const plOf = (a, n) => a.placeLabel || a.target?.label || distOf(n);
 const distAg = (a, b) => (fin(a.x) && fin(b.x) ? hy(a.x - b.x, a.z - b.z) : distanceMeters(a.lat, a.lon, b.lat, b.lon));
 
+let swMemo = new WeakMap();
 export function setNpcTemplates(tpl) {
   if (!tpl) return;
-  T = tpl; Object.assign(HONORIFIC_REGISTERS, tpl.reg); R = { npk: (tpl.npk || []).map(([p, l]) => [new RegExp(p), l]) };
+  T = tpl; swMemo = new WeakMap(); Object.assign(HONORIFIC_REGISTERS, tpl.reg); R = { npk: (tpl.npk || []).map(([p, l]) => [new RegExp(p), l]) };
   (tpl.ar || []).forEach((k, i) => {
     const [cadence, l0] = CG[arGrp(i)], strideLen = rd(l0 - ((i & 1) ^ (i > 4)) * 0.06, 2);
     ARCHETYPE_CADENCE[k] = { cadence, speed: rd(cadence * strideLen * 0.82, 2), strideLen };
@@ -280,7 +281,22 @@ export function stepTrack(t, h, w, lat, lon) {
   }
   return !t.in && t.ind && distanceMeters(lat, lon, a.lat, a.lon) <= 45 ? (t.in = 1, 2) : 0;
 }
+// The street roster asks this for thousands of citizens each time the player walks or drives 55 m, and the answer only changes when
+// one of its inputs does. Keep the last answer per citizen with those inputs (hour window and plan row, weather, zone, district,
+// event, the anchors it can point at, profile fields) and return it while they all match. Same object fields as computing anew.
+const samePf = (a, n) => { if (!a) return !T.pf; for (let i = 0; i < a.length; i++) if (a[i] !== n[T.pf[i]]) return false; return true; };
 export function computeSpawnWeight(n, c = {}) {
+  if (!n || typeof n !== 'object') return spawnWeight0(n, c);
+  const h = normH(c.todHour), br = todReg(h), pb = !isRainW(c.weather) && planAt(n, h), an = n.anchors, ak = T.sp.ak, M = swMemo.get(n);
+  if (M && M.T === T && M.br === br && M.pb === pb && M.w === c.weather && M.z === c.zoneType && M.g === c.district && M.e === c.activeEvent &&
+      M.an === an && (!an || M.a0 === an[ak[0]] && M.a1 === an[ak[1]] && M.a2 === an[ak[2]] && M.a3 === an[ak[3]] && M.a4 === (pb ? an[pb[3]] : undefined) && M.hm === an.home && M.wk === an.work) &&
+      M.age === n.age && M.oc === n.occupation && M.ht === n.housing_type && M.ds === n.districtShort && M.di === n.district && samePf(M.pf, n)) return M.r;
+  const r = spawnWeight0(n, c);
+  swMemo.set(n, { T, br, pb, w: c.weather, z: c.zoneType, g: c.district, e: c.activeEvent, an, a0: an?.[ak[0]], a1: an?.[ak[1]], a2: an?.[ak[2]], a3: an?.[ak[3]],
+    a4: pb && an ? an[pb[3]] : undefined, hm: an?.home, wk: an?.work, age: n.age, oc: n.occupation, ht: n.housing_type, ds: n.districtShort, di: n.district, pf: T.pf ? T.pf.map(k => n[k]) : null, r });
+  return r;
+}
+function spawnWeight0(n, c = {}) {
   const h = normH(c.todHour), isR = isRainW(c.weather), br = todReg(h), S = T.sp, W = S.w, [HM, WK, LE, SH] = S.ak, Z = S.z;
   const cat = occCat(n), age = num(n?.age, 35), an = n?.anchors || {}, d = distOf(n), ez = !import.meta.env?.PROD && !/auto|mix/.test(c.zoneType || 'auto') ? c.zoneType : '';
   let w = 1, ak = HM, ti = 0, cg = null;

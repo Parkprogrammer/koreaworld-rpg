@@ -208,7 +208,8 @@ export function createStreetProps({ scene, streamer, coll, isLowSpec, heightAt, 
     let e = NB.get(k), r;
     if (!same(e?.s, s)) NB.set(k, e = { s, j: near(tx, tz) }); // 공용 3×3 입력
     while (!e.v) (r = e.j.next()).done ? e.v = r.value : yield;
-    return yield* compute({ tx, tz, own: roadsOf(tx, tz), coll: collOf(tx, tz), ...e.v, shop, H: heightAt, ter, rm }); // compute는 모두 생성기(apt-numbers도 생성기로)
+    const items = yield* compute({ tx, tz, own: roadsOf(tx, tz), coll: collOf(tx, tz), ...e.v, shop, H: heightAt, ter, rm });
+    return streamer.korea?.north?.filterProps?.(items) || items; // compute는 모두 생성기(apt-numbers도 생성기로)
   }
   function* near(tx, tz) { // 이웃 목록 복사,건물 격자,길 색인(단계마다 yield, 시간 분할)
     const roads = [], blds = [];

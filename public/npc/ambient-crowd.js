@@ -24,6 +24,9 @@
 import { hypot } from '../lib/hyp.js'; // Math.hypot와 같은 값, 호출마다 배열을 만들지 않음
 const { abs, min, max, exp, floor, ceil, atan2, cos, sin, round } = Math;
 const FREE = 0, WALK = 1, WAIT = 2, CROSS = 3, STOP = 4;
+// own random stream (mulberry32): the far crowd steps by a time budget, so drawing from Math.random shifted every other system's
+// random sequence by machine speed (a seeded test of a friend walk passed or failed by run)
+export function ambRand(seed) { let t = seed >>> 0; return () => { t = (t + 0x6D2B79F5) >>> 0; let r = Math.imul(t ^ (t >>> 15), 1 | t); r = (r + Math.imul(r ^ (r >>> 7), 61 | r)) ^ r; return ((r ^ (r >>> 14)) >>> 0) / 4294967296; }; }
 
 export const AMB = {
   share: { commercial: .45, subway: .5, campus: .35, park: .3, residential: .15 }, // outdoor people on the pavements (estimated)
@@ -187,6 +190,20 @@ export function yardChains(net, A, budgetMs = Infinity) {
 
 // Weidmann (1993) speed at density rho (people per m2), as a factor of the free speed.
 export const weidmann = rho => rho <= .05 ? 1 : max(.08, 1 - exp(-1.913 * (1 / rho - 1 / 5.4)));
+// Park visitors per metre of park path, by hour. Street density comes from where people live and work, which leaves big parks
+// nearly empty, so park paths get a floor from visit counts instead. Base: the Han river parks log roughly 70 to 80 million
+// visits a year over about 40 km2 (Seoul city counts), about 2 h a visit and some 20 km of path per km2, so about .036 people per
+// metre on an average open hour. Hour shape, weekend lift, season and rain are estimates.
+const PK_H = [.15, .08, .04, .03, .03, .1, .45, .7, .6, .55, .7, .9, 1.1, 1.25, 1.4, 1.55, 1.6, 1.6, 1.55, 1.4, 1.15, .85, .55, .3];
+const PK_M = [.45, .5, .8, 1.25, 1.4, 1.2, 1.15, 1.15, 1.25, 1.4, 1, .55];
+const PK_MEAN = PK_H.reduce((a, b) => a + b, 0) / 24;
+export function parkPerM(h, wkEnd, month, rain) {
+  const i = ((floor(h) % 24) + 24) % 24, f = h - floor(h), sh = PK_H[i] + (PK_H[(i + 1) % 24] - PK_H[i]) * f;
+  // winter evenings empty out early, summer nights stay busy along the river (estimated)
+  const m = PK_M[((month | 0) % 12 + 12) % 12], eve = h >= 19 || h < 5 ? (m < .7 ? .5 : m > 1.1 ? 1.25 : 1) : 1;
+  return .036 * sh / PK_MEAN * (wkEnd ? 1.6 : .75) * m * eve * (rain ? .25 : 1);
+}
+
 export const classWeight = c => AMB.classW[min(7, max(0, c | 0))] || .5;
 export const zoneCap = c => c.zn === 'residential' ? AMB.cap.residential : c.c > 4 ? AMB.cap.alley : c.c <= 1 ? AMB.cap.main : AMB.cap.side;
 
@@ -231,6 +248,9 @@ export function createAmbientSim(N, rand = Math.random) {
     const b = latBase(c), op = openSide(c); let r = 0, l = 0, n = 0;
     if (EE?.width) for (const f of [.25, .5, .75]) { at(c, c.l * f, 0); const w = EE.width(P.x, P.z, -P.tz, P.tx, op); if (w) { n++; r = max(r, w[0]); l = max(l, w[1]); } }
     c._wr = n ? max(b, min(10, r - .5)) : b; c._wl = n ? max(b, min(10, l - .5)) : b; c._pv = n > 0;
+    // the kerb side: trees, poles and the tactile strip take the metre or so next to the carriageway, so walkers keep 1.2 m off
+    // it (estimated furnishing zone); c._kz is that strip, used by people who step to the kerb on purpose (taxi hails)
+    if (n && c.c <= 4 && EE?.kerb) { at(c, c.l * .5, 0); const k = EE.kerb(P.x, P.z, -P.tz, P.tx), m = c.c <= 3 ? 1.2 : .8; if (k > 0) { const w = max(.15, min(c._wr, r - m)); c._kz = c._wr - w; c._wr = w; } else if (k < 0) { const w = max(.15, min(c._wl, l - m)); c._kz = c._wl - w; c._wl = w; } }
   }
   const latMax = (c, sgn) => c._wr === undefined ? latBase(c) : sgn < 0 ? c._wl : c._wr;
   const clampLat = (c, v) => max(-latMax(c, -1), min(latMax(c, 1), v));
@@ -443,7 +463,7 @@ export function createAmbientSim(N, rand = Math.random) {
       // late night by a main or side road: hail a taxi at the kerb, facing the traffic (E.hail by hour and district, estimated)
       if (E.hail > 0 && c.c <= 3 && rand() < E.hail) {
         st[i] = STOP; hl[i] = 1; hlT[i] = rand() * 3; tm[i] = 25 + rand() * 70; gait[i] = 0; stats.hails++;
-        { const k = kerb(c, E); latT[i] = k * latMax(c, k); }
+        { const k = kerb(c, E); latT[i] = k * (latMax(c, k) + (c._kz || 0)); }
       }
       else if (r < (busy ? AMB.stopRate : AMB.stopRate * .4) * 30 * (E.stopMul || 1)) {
         st[i] = STOP; tm[i] = (3 + rand() * 9) * (E.stopMul > 1 ? 1.6 : 1); gait[i] = rand() < .4 && !E.umb ? -1 : 0; // no phone pose under an umbrella
@@ -692,7 +712,7 @@ import { pickStyle, styPose, crowdPerson, strideOf, paceOf, switchOk } from './w
 export function createAmbientCrowd(o) {
   const { THREE, scene, G, mat, archs, animName, look, phase, low, umb } = o;
   const N = low ? 0 : (o.max || 360);
-  const sim = createAmbientSim(N);
+  const sim = createAmbientSim(N, ambRand(o.seed ?? 0x5eed));
   const meshes = [], looks = new Array(N).fill(null), pers = new Array(N).fill(null), sty = new Uint8Array(N), styN = new Uint8Array(N), styP = new Uint8Array(N), styB = new Float32Array(N), styT = new Float32Array(N);
   let styClock = 0;
   // archetype index ranges in the merged index
