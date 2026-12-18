@@ -205,6 +205,46 @@ roads.forEach((o, ri) => {
   if (p) { stat.moved++; for (const v of p.val) { stat.maxS = Math.max(stat.maxS, Math.abs(v)); stat.sumS += Math.abs(v); stat.verts++; } }
   o.NV = out; dirty.add(o.c);
 });
+// manifest.mapRoads (traffic graph, minimap) follow the moved carriageways. snap-map-roads keeps junction vertices and line
+// ends fixed, so without this the graph junctions stay up to 4 m off the moved roads. A junction vertex takes the move of
+// the nearest moved chunk vertex within 4 m (any direction, so every line sharing it gets the same point); other vertices
+// take the move along the nearest moved segment running the same way within 6 m. Integer metres like the rest of mapRoads.
+const dgrid = new Map();
+for (const p of plans) {
+  const o = roads[p.ri];
+  for (let i = 0; i < p.V.length; i++) {
+    const a = p.V[Math.max(0, i - 1)], b = p.V[Math.min(p.V.length - 1, i + 1)], L = H(b[0] - a[0], b[1] - a[1]) || 1;
+    put(dgrid, gk(Math.floor(p.V[i][0] / G), Math.floor(p.V[i][1] / G)), [p.V[i][0], p.V[i][1], o.NV[i][0] - p.V[i][0], o.NV[i][1] - p.V[i][1], (b[0] - a[0]) / L, (b[1] - a[1]) / L]);
+  }
+}
+const nearMove = (x, z, r, ux, uz) => {
+  let best = null, bd = r;
+  for (let gx = Math.floor((x - r) / G); gx <= Math.floor((x + r) / G); gx++) for (let gz = Math.floor((z - r) / G); gz <= Math.floor((z + r) / G); gz++)
+    for (const q of dgrid.get(gk(gx, gz)) || []) { if (ux != null && Math.abs(q[4] * ux + q[5] * uz) < .8) continue; const d = H(q[0] - x, q[1] - z); if (d < bd) { bd = d; best = q; } }
+  return best;
+};
+let mapMoved = 0;
+{
+  const cnt = new Map(), vk = (x, z) => x * 1048576 + z;
+  for (const r of manifest.mapRoads) for (let k = 2; k + 1 < r.length; k += 2) cnt.set(vk(r[k], r[k + 1]), (cnt.get(vk(r[k], r[k + 1])) || 0) + 1);
+  const out = manifest.mapRoads.map(r => {
+    const n = r.slice();
+    for (let k = 2; k + 1 < r.length; k += 2) {
+      const x = r[k], z = r[k + 1];
+      if (!inNear(x, z)) continue;
+      const end = k === 2 || k + 2 >= r.length, j = end || cnt.get(vk(x, z)) > 1;
+      let q;
+      if (j) q = nearMove(x, z, 4);
+      else { const a = Math.max(2, k - 2), b = Math.min(r.length - 2, k + 2), L = H(r[b] - r[a], r[b + 1] - r[a + 1]) || 1; q = nearMove(x, z, 6, (r[b] - r[a]) / L, (r[b + 1] - r[a + 1]) / L); }
+      if (!q || H(q[2], q[3]) < .5) continue;
+      n[k] = Math.round(x + q[2]); n[k + 1] = Math.round(z + q[3]);
+      if (n[k] !== x || n[k + 1] !== z) mapMoved++;
+    }
+    return n;
+  });
+  if (!DRY) manifest.mapRoads = out;
+}
+console.log(`[realign-roads-to-hd] map road (traffic graph) vertices moved with the chunk roads: ${mapMoved}`);
 // audit before/after: claimed points outside the ribbon of their road
 let outB = 0, outA = 0, tot = 0;
 const outside = (V, hw, x, z) => { let d = Infinity; for (let i = 0; i + 1 < V.length; i++) { const [ax, az] = V[i], [bx, bz] = V[i + 1], dx = bx - ax, dz = bz - az, L = dx * dx + dz * dz, t = L ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L)) : 0; d = Math.min(d, H(ax + dx * t - x, az + dz * t - z)); } return d > hw - .5; };
