@@ -27,4 +27,17 @@ for (const [t] of BANNERS) {
   assert.ok(!/\d{2,4}-\d{3,4}/.test(t), 'no phone number: ' + t);
   assert.ok(!/[\u2014\u2013\u00b7]/.test(t), 'no forbidden punctuation: ' + t);
 }
+// banners tied between street trees: a row of trees every 7 m beside a road at z < 0
+{
+  const { treeBanners, PUBLIC } = await import('../public/props-ext/banner-boards.js');
+  const trees = []; for (let i = 0; i < 3000; i++) trees.push({ x: i * 7, z: 2 });
+  const B = treeBanners(trees, (x, z) => z < 0);
+  assert.ok(B.length > 40 && B.length < 175, 'tree banners ' + B.length);
+  for (const [x, z, ux, uz, span, c, bd] of B) {
+    assert.ok(Math.abs(z - 2) < 1e-6 && span > 3 && span < bd && PUBLIC.includes(c));
+    assert.ok(ux < 0 && Math.abs(uz) < 1e-6, 'front normal (-uz, ux) faces the road (z < 0)');
+  }
+  for (let i = 1; i < B.length; i++) assert.ok(Math.hypot(B[i][0] - B[i - 1][0], B[i][1] - B[i - 1][1]) >= 120, 'spacing');
+  assert.equal(treeBanners(trees, () => false).length, 0, 'no road, no banner');
+}
 console.log('banner-boards: PASS', { ends, spots });
