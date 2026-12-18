@@ -47,7 +47,7 @@ async function init() {
 // 사람 고르기 (1초마다): 둘레 R m 안 이름 있는 시민(아이 빼고) 가운데 빛이 있는 사람, 가까운 순 MAX명
 function pick() {
   const { g, PY } = S, P = g.st?.pos, npc = g.npc; if (!P || !npc) return { need: [], warm: [] };
-  const s = god().s, dy = kday(), mine = u => s.lx?.[u]?.[2] >= dy || s.rp?.[u]?.[0] === dy || s.w?.[u] === dy;
+  const s = god().s, dy = kday(), mine = u => s.lx?.[u]?.[2] >= dy || s.rp?.[u]?.[0] === dy || s.w?.[u] === dy || s.vs?.[u] === dy;
   const now = performance.now(), need = [], warm = [];
   const me = npc.life?.n?.uuid;
   for (const a of npc.active || []) {
@@ -87,9 +87,10 @@ export async function toggle(force) {
     g.scene.add(S.grp); const r = pick(); say(r);
     if (!S.ml) { S.ml = 1; (globalThis.__mapLayers ||= []).push(drawMap); (globalThis.__mapHits ||= []).push(mapHit); }
     cityList().then(l => { const n = l.filter(p => p.k === 1 && !p.home).length; if (S.on && n) setTimeout(() => S.on && g.toast?.(`🗺️ ${L('서울 전체')}: ${L('힘든 사람')} ${n}. ${L('큰 지도(M)에서 어디 있는지 볼 수 있어요')}`), 4500); });
+    import(U('god/visit.js')).then(V => S.on && V.watch(() => (CM?.list || []).filter(p => p.home && p.k === 1).map(p => p.n))).catch(() => {});
     S.told.clear(); S.tm = setInterval(() => { if (D.hidden || !S.on) return; pick(); if (G()?.map?.bigOpen) cityList(); }, 1000);
   } else {
-    clearInterval(S.tm); g.scene.remove(S.grp); S.blue.list = []; S.gold.list = [];
+    clearInterval(S.tm); g.scene.remove(S.grp); import(U('god/visit.js')).then(V => V.watch(null)).catch(() => {}); S.blue.list = []; S.gold.list = [];
     g.toast?.(`💗 ${L('마음 보기 끔')}`);
   }
   return on;
@@ -118,7 +119,7 @@ async function cityList() {
   const g = G(), npc = g?.npc; if (!npc?.citizens || !S?.PY) return [];
   if (CM && performance.now() - CM.t < 20000) return CM.list;
   const LS = await import(U('npc/life-spawn.js')).catch(() => null);
-  const s = god().s, dy = kday(), mine = u => s.lx?.[u]?.[2] >= dy || s.rp?.[u]?.[0] === dy || s.w?.[u] === dy;
+  const s = god().s, dy = kday(), mine = u => s.lx?.[u]?.[2] >= dy || s.rp?.[u]?.[0] === dy || s.w?.[u] === dy || s.vs?.[u] === dy;
   const h = +g.clockH?.() >= 0 ? +g.clockH() : (new Date(Date.now() + 9 * 36e5).getUTCHours() + new Date().getUTCMinutes() / 60);
   const list = cityNeed(npc.citizens, n => { try { return S.PY.state(n); } catch { return null; } }, n => { const hm = n.anchors?.home, atH = hm && { lat: hm.lat, lon: hm.lon, home: 1, next: nextOut(n, h) }; if (npc.whereNow) { const w = npc.whereNow(n); return w && !w.home ? w : atH; } return LS?.spotAt?.(n, h) || atH; }, mine, npc.life?.n?.uuid);
   CM = { t: performance.now(), list }; return list;
@@ -157,8 +158,9 @@ export function nearDot(list, x, z, m, toXZ) {
 function mapHit(x, z, m) {
   if (!S?.on || !CM?.list?.length) return null;
   const b = nearDot(CM.list, x, z, m, xz); if (!b) return null;
-  const [p, q] = b, why = p.k === 1 ? L(WHY[p.sit] || '') : L('마음이 풀린 사람');
-  return { x: q[0], z: q[1], label: `${p.home ? '🏠' : p.k === 1 ? '💙' : '💛'} ${L(p.n.displayName)} (${why})${p.home && p.next != null ? `: ${L(`집에 있어요, ${hhmm(p.next)}에 나와요`)}` : ''}` };
+  const [p, q] = b; if (p.home) import(U('god/visit.js')).then(V => V.arm(p.n)).catch(() => {});
+  const why = p.k === 1 ? L(WHY[p.sit] || '') : L('마음이 풀린 사람');
+  return { x: q[0], z: q[1], label: `${p.home ? '🏠' : p.k === 1 ? '💙' : '💛'} ${L(p.n.displayName)} (${why})${p.home && p.next != null ? `: ${L(`집에 있어요, ${hhmm(p.next)}에 나와요`)}. ${L('집 앞에서 초인종을 누를 수 있어요')}` : ''}` };
 }
 export const state = () => ({ on: !!S?.on, need: S?.blue.list.length || 0, warm: S?.gold.list.length || 0 });
 export const lists = () => S ? { need: S.blue.list, warm: S.gold.list } : null;

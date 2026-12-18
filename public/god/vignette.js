@@ -17,7 +17,7 @@ const fill = (s, v) => String(window.__i18n?.tr?.(s) ?? s).replace(/\{(\w+)\}(�
   const q = x.charCodeAt(x.length - 1) - 0xAC00, bat = q >= 0 && q < 11172 ? q % 28 : 0;
   return x + JO[j][bat && !(j === '로' && bat === 8) ? 1 : 0];
 });
-const CSS = `#god-vg{position:fixed;right:14px;top:46%;transform:translate(10px,-50%);z-index:45;width:min(292px,42vw);padding:11px 12px 9px;border-radius:14px;
+export const CSS = `#god-vg{position:fixed;right:14px;top:46%;transform:translate(10px,-50%);z-index:45;width:min(292px,42vw);padding:11px 12px 9px;border-radius:14px;
 background:linear-gradient(165deg,#221a35e8,#0e131ceb);color:#e5e7eb;box-shadow:0 10px 30px #0008;border:1px solid #c4b5fd2b;font:500 12px/1.5 system-ui,-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;opacity:0;transition:opacity .25s,transform .25s;overflow:hidden}
 #god-vg.on{opacity:1;transform:translate(0,-50%)}#god-vg .k{font-size:10.5px;font-weight:800;letter-spacing:.05em;color:#c4b5fd}#god-vg .m{font-size:10.5px;color:#94a3b8;margin-top:1px}
 #god-vg .bk{margin:6px 0 0;padding:5px 8px;border-radius:8px;background:#ffffff0d;color:#fde68a;font-size:11px}#god-vg .t{margin:6px 0 0;color:#f1f5f9;font-size:12.5px}
@@ -67,6 +67,7 @@ function record(sid, i, rtMs) {
 
 // 화면 오른쪽에 작게 뜨는 카드. 게임을 멈추지 않고(마우스 잠금, 멈춤 안 함) 시간이 지나면 저절로 닫힌다.
 function card(html, choices, onPick, sid) {
+  if (D.querySelector('#god-vg.vs')) return () => {}; // 집 앞 카드(public/god/visit.js)가 떠 있으면 장면은 건너뛴다
   discard();
   const owner = run;
   if (!D.getElementById('god-vg-css')) { const s = D.createElement('style'); s.id = 'god-vg-css'; s.textContent = CSS; D.head.appendChild(s); }
