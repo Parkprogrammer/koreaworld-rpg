@@ -2798,9 +2798,9 @@ export function createNpcManager(
         // 유모차 미는 사람 (walk-style.js pushesStroller, 추정). 가게 일 하는 사람과 앉은 사람은 빼고, 정해지면 그 사람은 계속 민다
         a.xl = a.sit && !a.stall && a.st?.tableYaw == null ? seatCross(a.hs0, n?.age ?? 30, n?.sex !== T.ch.sx[0], simT) : 0; // 벤치에서 다리 꼬기 (추정)
         a.sph = a.sit && !a.stall && seatPhoneOn(a.hs0, n?.age ?? 30, simT); // 벤치에 앉으면 꽤 많은 시간 휴대폰을 본다 (추정, 근거리 아바타는 두 손, 군중은 빈손 하나로 든다)
-        a.strl = !a.stall && !a.sit && a.arch !== 'kr-senior-m' && pushesStroller(a.hs0, n?.age ?? 0, h, isR, a.activity);
+        a.strl = !a.stall && (a.sit ? !!a.strl : a.arch !== 'kr-senior-m' && pushesStroller(a.hs0, n?.age ?? 0, h, isR, a.activity)); // 앉아 쉬는 동안에도 유모차는 옆에 세워 둔다
         a.wet = isR && !(a.soloCanopy || a.sharedCanopy || a.passGrip || a.liftGrip) && !a.sit; // 우산 없이 비를 맞는 중 (근거리 아바타는 손으로 머리를 가린다)
-        a.trl = !a.stall && !a.sit && !a.strl && pullsTrolley(a.hs0, n?.age ?? 0, n?.sex !== T.ch.sx[0], h, isR, a.activity, !!a.marketWalk); // 장바구니 끌개 (walk-style.js, 추정)
+        a.trl = !a.stall && !a.strl && (a.sit ? !!a.trl : pullsTrolley(a.hs0, n?.age ?? 0, n?.sex !== T.ch.sx[0], h, isR, a.activity, !!a.marketWalk)); // 장바구니 끌개 (walk-style.js, 추정)
         a.sbg = !a.stall && !a.strl && !a.trl ? shopBag(a.hs0, a.activity, !!a.marketWalk, h, isR) : 0; // 장 본 봉지 (walk-style.js, 추정)
         a.wsN = a.sit ? 0 : pickStyle({ seed: a.hs0, age: n?.age, male: n?.sex === T.ch.sx[0], b5: a.b5, mood: a.md, activity: a.activity, carry: !!a.carry || a.strl || a.trl || !!a.sbg || a.hih || a.hihT > simT - .5, cane: a.arch === 'kr-senior-m' || a.strl || a.trl || a.hih || a.hihT > simT - .5, rush: a._rush || a._brisk },
           { tempC: weather?.liveData?.tempC, hour: h, rain: isR, t: simT, umbrella: !!(a.soloCanopy || a.sharedCanopy || a.passGrip || a.liftGrip) });
@@ -2838,10 +2838,10 @@ export function createNpcManager(
         }
       }
       // 끌개를 끄는 군중은 빈손을 왼쪽 뒤 손잡이에 둔다 (높이 80 cm, 몸 뒤 20 cm)
-      else if (a.trl && a._av == null && cMat?.userData.grip && slot.fade.itemSize === 4 && !(a.soloCanopy || a.sharedCanopy || a.passGrip || a.liftGrip)) { const hs = a.hs || 1;
+      else if (a.trl && !a.sit && a._av == null && cMat?.userData.grip && slot.fade.itemSize === 4 && !(a.soloCanopy || a.sharedCanopy || a.passGrip || a.liftGrip)) { const hs = a.hs || 1;
         slot.fade.setW(k, Math.round(min(.99, .22 / hs) * 160 + 96) * 65536 + Math.round(min(1.95, .8 / hs) * 128) * 256 + Math.round(max(-.6, -.2 / hs) * 160 + 96)); }
       // 유모차를 미는 군중은 빈손으로 손잡이를 잡는다 (허리 높이, 몸 앞 40 cm)
-      else if (a.strl && a._av == null && cMat?.userData.grip && slot.fade.itemSize === 4 && !(a.soloCanopy || a.sharedCanopy || a.passGrip || a.liftGrip))
+      else if (a.strl && !a.sit && a._av == null && cMat?.userData.grip && slot.fade.itemSize === 4 && !(a.soloCanopy || a.sharedCanopy || a.passGrip || a.liftGrip))
         slot.fade.setW(k, Math.round(.1 * 160 + 96) * 65536 + Math.round(min(1.95, (a.hM || 1.65) / (a.hs || 1) * .58) * 128) * 256 + Math.round(.36 * 160 + 96));
       // 장 본 봉지: 빈손(왼쪽)을 몸 옆 21 cm, 키의 47% 높이에 내려 들고 걸을 때 팔은 조금만 흔든다(무거운 봉지). 근거리 아바타와 봉지 모양(npc-places)도 같은 점 a.sbH를 쓴다
       else if (a.sbg && !a.sit && !a.hih && !(a.hihT > simT - .5) && !(a.soloCanopy || a.sharedCanopy || a.passGrip || a.liftGrip)) {
