@@ -67,6 +67,17 @@ for (let i = 0; i < tpl.grip.length; i++) f32[raw.length + i] = tpl.grip[i] / ba
 const t0 = performance.now(), baked = bakeArmStyles(f32, ba.texWidth, ids, f32.subarray(raw.length)), bakeMs = performance.now() - t0;
 assert.equal(baked.length, BAKE_WIDTH * 4 * ROWS * ids.length * 16);
 assert.ok(bakeMs < 400, 'bake time ' + bakeMs);
+// A streamed crowd receives styles in batches. Scratch matrices must never
+// alias a cached pose or change rows already emitted for another archetype.
+{
+  const grip = f32.subarray(raw.length), cache = {};
+  const out = bakeArmStyles(f32, ba.texWidth, ids, grip, { raw: true });
+  for (const s of STYLES.keys()) for (let a = 0; a < ids.length; a += 3) {
+    const arches = [a, a + 1, a + 2].filter(i => i < ids.length);
+    bakeArmStyles(f32, ba.texWidth, ids, grip, { styles: [s], arches, out, cache });
+  }
+  assert.deepEqual(new Uint8Array(out.buffer), new Uint8Array(baked.buffer));
+}
 const M4 = (row, b) => { const o = (row * ba.texWidth + b * 3) * 4; return new T.Matrix4().set(...f32.subarray(o, o + 12), 0, 0, 0, 1); };
 const W4 = (s, ar, c, b) => { const o = (((s * ids.length + ar) * ROWS + c) * BAKE_WIDTH + BAKED.indexOf(b) * 3) * 4; return new T.Matrix4().set(...baked.subarray(o, o + 12), 0, 0, 0, 1); };
 // plain에 가방도 지팡이도 없으면 원래 걷기 행과 같다
