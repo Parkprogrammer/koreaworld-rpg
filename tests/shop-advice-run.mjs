@@ -57,7 +57,7 @@ const press = async c => { await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, 
     if (change !== 'order') assert.deepEqual([paid,receipts],[[],[]]);
     stall.visible = true; st.pos.x = 592;
   }
-  assert.deepEqual(paid,[-4000]); assert.deepEqual(receipts,[['street',['떡볶이'],J.t.stallFood]]);
+  assert.deepEqual(paid,[-4000]); assert.deepEqual(receipts,[['street',['떡볶이'],J.t.stallFood,4000]]); // 12차: 낸 값도 일과 완료에 넘긴다 (life-pay)
   assert.equal(scan(23),undefined);
   stall.name = 'hanriver-ramen-kiosk';
   const river = await openPanel(null,new Set(),scene);
@@ -236,7 +236,7 @@ const press = async c => { await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, 
   // 선불 주문의 실제 1.5초 대기가 아래 실내 정산 시계와 섞이지 않게 한다.
   const counter = await openPanel(), regional = await openPanel('전북'), prior = wallet.addWon;
   const paid = [], receipts = [];
-  worker = { life: { n: { age: 28 }, manual: (...args) => receipts.push(args) } };
+  worker = { life: { n: { age: 28 }, manual: (...args) => receipts.push(args.slice(0, 3)) } };
   wallet.addWon = n => paid.push(n);
   for (const [shop, name, dish, price] of [[counter, '와플샵', '사과잼 와플', 3200], [counter, '장수왕만두', '고기만두', 5500],
     [regional, '장수왕만두', '고기만두', 4800], [counter, '은행골', '모둠초밥', 14000], [counter, '동네식당', J.meal.food[0], J.meal.food[1]]]) {
@@ -333,7 +333,7 @@ const press = async c => { await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, 
   await ci.run(c);
   const [ox, y, oz] = ci.people().o;
   ci.run({ kind: 'seat', x: ox - 3.25, z: oz + 4.1, yaw: Math.PI, y, seatHeight: .47 });
-  worker.life.manual = (...args) => receipts.push(args);
+  worker.life.manual = (...args) => receipts.push(args.slice(0, 3));
   await ci.run({ ...c, inRoom: true }); await all('ci-row')[1].onclick();
   assert.equal(ci.beforeBody(), false); assert.equal(toasts.at(-1), J.t.waitMeal);
   for (let i = 0; i < 350; i++) { st.seat(.2); if (i % 5 === 0) await new Promise(r => setImmediate(r)); }

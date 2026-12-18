@@ -20,7 +20,7 @@ assert.ok(cits.filter(c => eight.test(c.districtShort)).length >= 40);
 const stations = J('public/data/subway-stations.json').stations.map(s => s.name);
 for (const s of stations) labels.add(s + '역');
 for (const s of ['종로3가역', '여의도 금융업무지구', '서울역역', '고속터미널역', '동대문역사문화공원역', '어린이대공원역', '강남역 사거리', '여의도역', '여의도동', '잠실,송파 상업지구', '성수동 크리에이티브 지구']) labels.add(s);
-const BAD = /Station Station|Geumyung|eommuji|Sageori|Teomineol|yeoksamunhwa|Eorinidae|^Hotel( \d+)?$|Yeoui-do/;
+const BAD = /Station Station|Geumyung|eommuji|(?<!-)Sageori(?! Station)|Teomineol|yeoksamunhwa|Eorinidae|^Hotel( \d+)?$|Yeoui-do|Seong-dong-gu|Gang-dong-gu/i; // 12차: 대소문자 무시 (역 공식 영문 Mia-sageori Station 은 그대로)
 const bad = [];
 for (const k of labels) {
   const v = I.place(k);
@@ -44,6 +44,15 @@ const TYPES = /^(?:Hotel|Building|Tower|Center|Plaza|Mall|Residences|Officetel|A
 const m = J('public/chunks/manifest.json'), names = [...m.namedBuildings.map(b => b[3]), ...m.places.map(p => p.name)];
 const bare = names.filter(n => /[가-힣]/.test(n)).map(n => [n, I.place(n, 'Building')]).filter(([, v]) => TYPES.test(v) || /[가-힣]/.test(v));
 assert.deepEqual(bare.slice(0, 10), [], 'bare type or Hangul: ' + bare.slice(0, 10).map(x => x.join(' => ')).join(' | '));
+// 12차 비평: 성동구, 강동구 로마자, 건물 한 동(아이에프씨동)은 행정동이 아님, 긴 로마자 덩어리(12자 넘는 낱말) 25 % 미만
+assert.equal(I.place('성동구'), 'Seongdong-gu');
+assert.equal(I.place('강동구'), 'Gangdong-gu');
+const ifc = I.place('서울 국제금융 센터 쓰리 아이에프씨동', 'Building');
+assert.ok(/IFC/.test(ifc) && !/-dong/i.test(ifc), ifc);
+const hn = [...new Set(m.namedBuildings.map(b => b[3]))].filter(n => /[가-힣]/.test(n));
+const blob = hn.filter(n => I.place(n, 'Building').split(/\s+/).some(w => w.length >= 12 && /^[A-Za-z0-9]+$/.test(w) && !/Apartment|Residence|International|Department|University|Engineering|Construction|Headquarters|Development/.test(w)));
+assert.ok(blob.length / hn.length < .25, `long romanized words in ${(blob.length / hn.length * 100).toFixed(1)}% of building names`);
+assert.ok(hn.every(n => !BAD.test(I.place(n, 'Building'))), 'banned pattern in a building name');
 // 직업은 문장 가운데서 소문자
 assert.equal(I.tr('소규모 상점 경영자 일, 오늘 안에 끝낼 수 있을까.'), 'Can I finish the small shop owner work today?');
-console.log(`[PASS] i18n place names: ${labels.size} anchor and station labels, ${stations.length} stations match #near, ${names.length} taxi place names without a bare type word`);
+console.log(`[PASS] i18n place names: ${labels.size} anchor and station labels, ${stations.length} stations match #near, ${names.length} taxi place names without a bare type word, long romanized words ${(blob.length / hn.length * 100).toFixed(1)}% of ${hn.length}`);

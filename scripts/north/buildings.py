@@ -156,7 +156,8 @@ def build(tile):
     stats = Counter()
     slots = defaultdict(list)
     core = central(gx, gz)
-    roofs = np.load(f'roofs/{gx}_{gz}.npy') if core else None
+    roof_path = Path(f'roofs/{gx}_{gz}.npy' if core else f'roofs/regional_{gx}_{gz}.npy')
+    roofs = np.load(roof_path) if core or roof_path.is_file() else None
     far = []
     for i in primary + extra:
         fid = rows[i][0]
@@ -190,13 +191,25 @@ def build(tile):
                     if len(set(pts)) < 3:
                         continue
                     roof = color
-                    if not roof and core and poly.area >= 65:
+                    if not roof and roofs is not None and poly.area >= 65:
                         col, row = round((cx-gx*MACRO)/10), round((cz-gz*MACRO)/10)
                         if 0 <= row <= 1600 and 0 <= col <= 1600 and geom.contains_xy(poly, gx*MACRO+col*10, gz*MACRO+row*10):
                             roof = int(roofs[row, col])
                             if roof:
-                                stats['spectralRoof'] += 1
+                                stats['spectralRoof' if core else 'regionalRoof'] += 1
                     kind = kind_of(t, size[i], elev)
+                    # Small courtyard houses in the photographed Kaesong old town.
+                    # A dark roof class is a visual estimate, never an individual
+                    # historic designation. Keep known colour, height and storey tags.
+                    if (tile == (-3,-3) and kind == 2 and not color and roof in (None,0,3,5)
+                            and size[i] <= 210 and elev <= 11.5
+                            and (126.5498-LON)*KX < cx < (126.5658-LON)*KX
+                            and (LAT-37.9810)*KZ < cz < (LAT-37.9722)*KZ):
+                        roof = 8
+                        if source in ('gloBFP', 'size') and elev > 6:
+                            elev = 5.5
+                            source = 'oldTownEstimate'
+                        stats['darkTile'] += 1
                     if not roof:
                         roof = 10 if elev > 35 else 4 if kind == 6 else 3 if size[i] > 130 else 5
                     glass = t.get('building:material') == 'glass'
