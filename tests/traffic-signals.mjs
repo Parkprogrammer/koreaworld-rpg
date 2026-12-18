@@ -292,7 +292,8 @@ try {
   const testAgent = traffic.agents.find(a => !a.isBus);
   const SL = signalEdge.L - stopRem(signalEdge) - testAgent.len * 0.5;
   // 다른 차가 같은 간선에 줄 서면(차끼리 겹치지 않으므로) 시험 차가 막힌다. 시험 동안 다른 차는 끈다.
-  for (const a of traffic.agents) if (a !== testAgent) { a.off = true; a.active = false; }
+  // off는 매 프레임 밀도로 다시 정해지므로 spT로 다시 나오지 않게 막는다(시험 시각은 앞뒤로 움직인다).
+  for (const a of traffic.agents) if (a !== testAgent) { a.off = true; a.active = false; a.spT = Infinity; }
   testAgent.active = true;
   testAgent.edge = signalEdge;
   const L = traffic.graph.lights[signalEdge.el];

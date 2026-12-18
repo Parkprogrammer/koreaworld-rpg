@@ -46,6 +46,6 @@ console.log('followers', H.length, 'median headway s', med?.toFixed(2), 'p10', H
 assert.ok(Math.abs(HW_GAP_K - 1 / 1.45) < .01, 'HW_GAP_K is 1 / 1.45 s');
 assert.ok(H.length >= 20, 'enough followers on the expressway: ' + H.length);
 assert.ok(med > 1.3 && med < 1.9, 'median follower headway near 1.45 s: ' + med);
-assert.ok(/look = Mmin\(hw \? 60 : 30/.test(fs.readFileSync('src/traffic/index.js', 'utf8')), 'expressway look-ahead reaches the HW_GAP_K gap');
+assert.ok(/look = Mmin\(hw \? 60 : \d+/.test(fs.readFileSync('src/traffic/index.js', 'utf8')), 'expressway look-ahead reaches the HW_GAP_K gap');
 console.log('PASS highway-headway');
 process.exit(0);

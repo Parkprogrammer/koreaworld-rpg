@@ -120,6 +120,104 @@ function lanes(grid, rows, state) {
   }
 }
 
+// Lane centres. Each surveyed lane link (A2) is sampled every 4 m and
+// projected on the approach it runs along. A 5 m bin of an edge keeps the
+// sorted lateral offsets (right of the centreline, the laneOffset sign) of
+// the links in its direction, so lane 0 is the lane next to the centre line
+// or median, as in the game's own lanes. Duplicates closer than 1.2 m merge.
+// Bins whose spacing is below 2.4 m (a taper or a ramp nose) are dropped.
+const BIN = 5;
+function centres(grid, rows, state) {
+  for (const [x,z,X,Z] of rows) {
+    const len = hypot(X-x,Z-z);
+    if (len < .5) continue;
+    const ux = (X-x)/len, uz = (Z-z)/len;
+    for (let t = min(2,len/2); t < len; t += 4) {
+      const px = x+ux*t, pz = z+uz*t;
+      let best, bestD = Infinity, station, off;
+      for (const a of grid.get(key(px,pz)) || []) {
+        if (a.dx*ux+a.dz*uz < .94) continue;
+        const u = (px-a.x)*a.dx + (pz-a.z)*a.dz;
+        if (u < -1 || u > a.len+1) continue;
+        const l = (pz-a.z)*a.dx - (px-a.x)*a.dz, d = abs(l);
+        if (d < bestD && d <= min(7, a.e.w*(a.e.ow || a.e.sep ? .5 : .25)+1)) {
+          bestD = d; best = a.e; station = a.base+u; off = l + (a.e.ow || a.e.sep ? 0 : a.e.w/4);
+        }
+      }
+      if (best) (state(best).ln ||= []).push(station, off);
+    }
+  }
+}
+function laneTable(e, list) {
+  if (globalThis.__noHdLn) return null;
+  const bins = [];
+  for (let i = 0; i < list.length; i += 2) {
+    const k = floor(list[i]/BIN);
+    if (k < 0 || k*BIN > e.L) continue;
+    (bins[k] ||= []).push(list[i+1]);
+  }
+  const counts = [];
+  for (let k = 0; k < bins.length; k++) {
+    const v = bins[k];
+    if (!v) continue;
+    v.sort((a,b) => a-b);
+    const out = [];
+    for (let i = 0; i < v.length;) {
+      let j = i, sum = 0;
+      while (j < v.length && v[j]-v[i] < 1.2) sum += v[j++];
+      out.push(sum/(j-i)); i = j;
+    }
+    let ok = true;
+    for (let i = 1; i < out.length; i++) if (out[i]-out[i-1] < 2.4) ok = false;
+    bins[k] = ok ? Float32Array.from(out) : null;
+    if (ok) counts.push(out.length);
+  }
+  // Too few surveyed bins: keep the estimated lanes for the whole edge.
+  if (counts.length < max(2, e.L/BIN*.3)) return null;
+  counts.sort((a,b) => a-b);
+  const n = counts[counts.length >> 1], ref = new Float64Array(n);
+  let m = 0;
+  for (const b of bins) if (b && b.length === n) { m++; for (let i = 0; i < n; i++) ref[i] += b[i]; }
+  for (let i = 0; i < n; i++) ref[i] /= m;
+  // Lane i keeps its place across the edge: in every bin it takes the
+  // surveyed centre nearest to its mean offset. Counting from the left in
+  // each bin renumbered the lanes wherever a turn pocket opened on the
+  // left, so cars slid a whole lane sideways without looking.
+  // The surveyed links step by 0.1 to 0.5 m between bins. Fill the gaps,
+  // smooth over 25 m and read between bin centres, or every car follows
+  // the steps with a little sideways twitch (traffic-natural slip).
+  const K = bins.length, P = Array.from({length:n}, () => new Float32Array(K).fill(NaN));
+  for (let k = 0; k < K; k++) {
+    const b = bins[k];
+    if (!b) continue;
+    for (let i = 0; i < n; i++) {
+      let best = b[0];
+      for (let j = 1; j < b.length; j++) if (abs(b[j]-ref[i]) < abs(best-ref[i])) best = b[j];
+      P[i][k] = best;
+    }
+  }
+  const W = [1,2,3,2,1];
+  for (const row of P) {
+    let last = -1;
+    for (let k = 0; k < K; k++) if (row[k] === row[k]) {
+      if (last < 0) row.fill(row[k], 0, k);
+      else for (let j = last+1; j < k; j++) row[j] = row[last] + (row[k]-row[last])*(j-last)/(k-last);
+      last = k;
+    }
+    row.fill(row[last], last+1);
+    const src = row.slice();
+    for (let k = 0; k < K; k++) {
+      let sum = 0, wt = 0;
+      for (let d = -2; d <= 2; d++) if (k+d >= 0 && k+d < K) { sum += src[k+d]*W[d+2]; wt += W[d+2]; }
+      row[k] = sum/wt;
+    }
+  }
+  return { n, at(s, lane) {
+    const row = P[min(lane, n-1)], f = max(0, min(K-1, s/BIN-.5)), k = floor(f), t = f-k;
+    return k+1 < K ? row[k] + (row[k+1]-row[k])*t : row[k];
+  } };
+}
+
 function hold(row, end, range) {
   let best = Infinity, line, crossing;
   for (const [s,d] of row.bars) {
@@ -226,6 +324,7 @@ function bind(graph, x, z, data, touched, stopRem) {
   };
   const grid = segments(graph,x,z,signals.length && state);
   lanes(grid,links,state);
+  centres(grid,links,state);
   for (const [x,z,X,Z] of stops) {
     const len = hypot(X-x,Z-z);
     if (len < 1) continue;
@@ -240,7 +339,7 @@ function bind(graph, x, z, data, touched, stopRem) {
     (e,s,_,r) => state(e).zones.push([s-r,s+r,15/3.6]));
   if (abs(x-7385)<radius+40 && abs(z-6123)<radius+40) fitDetour(rows,graph.lights);
   for (const [e,row] of rows) {
-    const L = graph.lights[e.el], hd = { zones:row.zones };
+    const L = graph.lights[e.el], hd = { zones:row.zones, ln:row.ln && laneTable(e,row.ln) };
     if (L && !(L.dup >= 0)) {
       const station = hold(row,e.L,min(40,(L[7] || 12)+18));
       // stopRem also identifies sharp forks. Preserve their extra queue
@@ -265,7 +364,7 @@ function bind(graph, x, z, data, touched, stopRem) {
       const s = hold(row,q[0]+3,22);
       if (s != null) (hd.mid ||= new Map()).set(q,s);
     }
-    if (hd.fallback != null || hd.mid || hd.zones.length) { touched.add(e); e.hd = hd; }
+    if (hd.fallback != null || hd.mid || hd.zones.length || hd.ln) { touched.add(e); e.hd = hd; }
   }
   anchorHeads(approaches,signals,touched);
 }
