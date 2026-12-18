@@ -1,7 +1,7 @@
 import {roadMarkings} from './road-markings.js';
 import {setPaint,deckPaint,neighbourCrossings,forkEdges,CROSSING_FITS,fitCrossings} from './road-paint.js';
 import { prepareRamp, donghoArm, donghoGrade } from './ramp-curves.js';
-import { deckCap, easeGrade, sadangGrade } from './overpass-grades.js';
+import { deckCap, easeGrade, sadangGrade, supportSpan } from './overpass-grades.js';
 import { applyHdPaint } from '../traffic-ext/hd-paint.js';
 import { insidePoint, portalRamp } from './tunnel-ends.js';
 import { reset as swReset, strip, zebra } from './sidewalk-corners.js';
@@ -350,6 +350,7 @@ function banpoGrade(P, Y, b) {
 }
 
 function southOverpass(P, Y, r) {
+  if (P.approach) return supportSpan(P, Y, ht, TB[5][0]);
   if (P[0][0]>1750 && P[0][0]<1850 && P[0][1]>6100 && P[0][1]<6300 &&
       banpoGrade(P,Y,han[13])) return;
   if (han[15] && donghoGrade(P,Y,han[15])) return;

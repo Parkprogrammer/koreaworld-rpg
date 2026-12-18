@@ -9,6 +9,7 @@ import {ROAD_Y,WORKER_TABLES} from '../../src/worker-tables.js';
 const url=p=>new URL('../../public/'+p,import.meta.url);
 const read=p=>new Uint8Array(fs.readFileSync(url(p))).buffer;
 const manifest=JSON.parse(fs.readFileSync(url('chunks/manifest.json')));
+const nativeTiles=new Set(manifest.terrain.tiles);
 const overview=decodeTerrainOverview(read(manifest.terrain.overview));
 globalThis.fetch=async u=>{
   const f=u instanceof URL ? u : url(String(u).replace(/^\.?\//,''));
@@ -27,7 +28,9 @@ const cache=new Map();
 async function terrain(x,z) {
   const key=x+','+z;
   if(!cache.has(key)) {
-    const data=await kr.buildTerrain(x,z);
+    const data=nativeTiles.has(key) ?
+      read(manifest.terrain.template.replace('{tx}',x).replace('{tz}',z)) :
+      await kr.buildTerrain(x,z);
     cache.set(key,{data,t:decodeTerrainTile(data,1)});
     if(cache.size>128)cache.delete(cache.keys().next().value);
   }

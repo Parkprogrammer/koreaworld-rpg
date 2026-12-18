@@ -44,7 +44,7 @@ function hanHit(x, z, ux, uz, m) {
 }
 function sampleT(t, x, z, cov, cl) {
   let fx = (x - t.x0) / t.cell, fz = (z - t.z0) / t.cell, nx = t.n || t.nx, nz = t.n || t.nz;
-  if (cov) { fx = round(fx); fz = round(fz); return fx >= 0 && fz >= 0 && fx < nx && fz < nz ? t.cover[fz * nx + fx] : null; }
+  if (cov) { fx = round(fx); fz = round(fz); return fx < 0 || fz < 0 || fx >= nx || fz >= nz ? null : t.cover[fz * nx + fx]; }
   const e = KC[2];
   if (cl) fx = clamp(fx, 0, nx - e), fz = clamp(fz, 0, nz - e);
   else if (fx < 0 || fz < 0 || fx > nx - e || fz > nz - e) return null;
@@ -55,12 +55,12 @@ function ht(x, z, cov) {
   // A road can extend into the next terrain tile. The first tile's two
   // ghost cells can differ from the surface drawn by the owning tile.
   const tx=fl(x/TERRAIN_TILE_SIZE), tz=fl(z/TERRAIN_TILE_SIZE);
-  for (const t of activeTiles) if (t.tx===tx && t.tz===tz) return sampleT(t, x, z, cov);
+  let fallback;
   for (const t of activeTiles) {
-    const edge=sampleT(t, x, z, cov);
-    if(edge!=null)return edge;
+    if (t.tx===tx && t.tz===tz) return sampleT(t, x, z, cov);
+    fallback ??= sampleT(t,x,z,cov);
   }
-  return (I.overview && sampleT(I.overview, x, z, cov, 1)) ?? 0;
+  return fallback ?? (I.overview && sampleT(I.overview, x, z, cov, 1)) ?? 0;
 }
 
 function geo(d) {
@@ -701,8 +701,8 @@ function buildChunkMesh({buffer:buf, lod, arch:skip, nbBufs, xw, hd}) {
   };
   function profileFor(r, P, grade) {
     const c = r.c;
-    let tot = 0; const dist = [0], n = P.length, last = n - 1;
-    for (let i = 1; i < n; i++) dist.push(tot += sl(P, i));
+    let tot = 0;
+    const dist=P.map((_,i)=>i ? tot+=sl(P,i) : 0), last=P.length-1;
     const exp = r.x, tier = r.l;
     const E = [], ends = [0, last];
     // 높이 상한 0인 교대는 주변 평균 지형 대신 접속 차로와 같은 지면에서 시작한다.
@@ -716,13 +716,13 @@ function buildChunkMesh({buffer:buf, lod, arch:skip, nbBufs, xw, hd}) {
     });
     const c0 = endC[0][0], c1 = endC[1][0], isLow = exp ? tier == 3 && !c0 && !c1 : c && !(c0 && c1) && tot <= 45 && !grade?.some(Boolean);
     if (exp ? (isLow ? tot >= 6 : tot >= 4 || c0 || c1) : (tot >= 22 || c0 || c1)) {
-      const g = P.map(p => ht(...p)), d0 = P.map(p => datumAt(...p)), dy = isLow ? RY[c] : RY[0], wf = isLow ? 5.05 : 8.05;
+      // 서울 개략 지형은 경계 밖의 전국 지형과 수십 m 다를 수 있다.
+      // 전국 교량도 차량과 같이 소유 타일의 지표를 기준으로 삼는다.
+      const g = P.map(p => ht(...p)), d0 = exp || maskHan ? P.map(p => datumAt(...p)) : g, dy = RY[isLow ? c : 0], wf = isLow ? 5.05 : 8.05;
       // 램프 끝 높이 상한(public/data/deck-ends.json, scripts/build-deck-ends.mjs): 땅 끝에서 다리 줄기를 따라 잰 거리 x 기울기
       const deckH = isLow ? .45 : min(r.dh || .45, SM?.cap(E,tot,maskHan) ?? 99);
-      const eh = endC.map(([on, hy], e) => {
-        const i = e ? last : 0, bh = E[e] ?? brE[sk(P[i])]?.[1] ?? deckH;
-        return !on || isLow ? 0 : hy != null ? max(0, hy - d0[i] - dy) : bh;
-      });
+      const eh = endC.map(([on, hy], e) => !on || isLow ? 0 : hy != null ?
+        max(0, hy - d0[ends[e]] - dy) : E[e] ?? brE[sk(P[ends[e]])]?.[1] ?? deckH);
       const one = c0 != c1, rampL = min(140, tot * (one ? .95 : .48)) || 1, minCl = min(deckH, 4.5);
       const ys = P.map((p, i) => {
         const u = dist[i] / (tot || 1), wtr = ht(...p, 1) == 3;

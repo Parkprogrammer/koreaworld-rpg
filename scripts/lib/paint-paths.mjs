@@ -163,6 +163,10 @@ function connectPaint(edges,decks,nodes,out) {
               count(a)!==count(b) || count(a)<2)return;
     a.next[e]=v;
     b.next[f]=u;
+    // A joint between two regional spans stays up even if the neighbour
+    // belongs to another worker, or the original road was cut inside a
+    // tile. The distance pass below can still lower it for an approach.
+    if(kind==='spans' && !a.local && !b.local)a.normal[e]=b.normal[f]=1602;
     // 65535 is outside the 65534 quantized bearings. Phase only.
     if(!isDeck(a))a.normal[e]=65535;
     if(!isDeck(b))b.normal[f]=65535;

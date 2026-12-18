@@ -94,7 +94,9 @@ export function junctionPaint(hd,{pos:p,detail,uv},out,{grid,cell,deckStart,brid
       if(abs(det)<1e-6)continue;
       const u=(dx*fz-dz*fx)/det,v=(bx*dz-bz*dx)/det;
       if(u<0 || v<0 || u+v>1)continue;
-      if(t.a>=deckStart || !allowHighway && t.code&8)return;
+      // A different level is a hard veto. An empty triangle between
+      // three same-level roads can be tested separately by corners().
+      if(t.a>=deckStart || !allowHighway && t.code&8)return null;
       y=max(y,p[i+1]*(1-u-v)+p[j+1]*u+p[k+1]*v);
     }
     if(y>-Infinity)return y+.022;

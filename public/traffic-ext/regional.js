@@ -560,7 +560,7 @@ export function planRegionalCoaches(graph, e0, xs, px, pz) {
   let reach = 0; for (let i = e0; i < edges.length; i++) if (!edges[i].dead) { const P = edges[i].pts; reach = Mmax(reach, Mhypot(P[0] - px, P[1] - pz), Mhypot(P[P.length - 2] - px, P[P.length - 1] - pz)); }
   const farR = Mmin(900, reach * 0.75), far = (x, z) => Mhypot(x - px, z - pz) > farR;
   // multi-target Dijkstra over edges: from node n0, forward (out) or backward (in); goal(e) marks a target edge; cost prefers c <= 2
-  const search = (n0, fwd, goal, cap = 4000) => {
+  const search = (n0, fwd, goal, cap = 4000, coachRoad = false) => {
     const dist = new Map([[n0, 0]]), prev = new Map(), H = [[0, n0]];
     while (H.length) {
       let [d, u] = H[0]; const last = H.pop();
@@ -569,6 +569,9 @@ export function planRegionalCoaches(graph, e0, xs, px, pz) {
       for (const id of fwd ? nodes[u]?.[3] || [] : inc.get(u) || []) {
         if (!live(id)) continue;
         const e = edges[id], w = fwd ? e.v : e.u;
+        // A two-way lane only wide enough for one car can be the
+        // shortest route on foot. Keep coaches on the wider approaches.
+        if (coachRoad && (e.c >= 4 || e.w < (e.ow ? 3 : 5.5))) continue;
         if (goal(e,prev.get(u),fwd)) { const o = [e]; for (let n = u; n !== n0; ) { const pe = prev.get(n); o.push(pe); n = fwd ? pe.u : pe.v; } return fwd ? o.reverse() : o; }
         const nd = d + e.L * (e.c >= 3 ? 1.5 : 1);
         if (nd < (dist.get(w) ?? Infinity)) { dist.set(w, nd); prev.set(w, e); H.push([nd, w]); for (let i = H.length - 1; i > 0; ) { const q = (i - 1) >> 1; if (H[q][0] <= H[i][0]) break; [H[i], H[q]] = [H[q], H[i]]; i = q; } }
@@ -607,8 +610,8 @@ export function planRegionalCoaches(graph, e0, xs, px, pz) {
     for (const [, e, s] of wide ? C.slice(0, 6) : C.slice(0, 1)) {
       // miss: why a terminal got no loop (no stop edge within reach, or no way in / out)
       if (e.ts > 0) { why = 'shared'; continue; }
-      let a = search(e.v, 1, viaRamp) || search(e.v, 1, isX);
-      let b = search(e.u, 0, viaRamp) || search(e.u, 0, isX);
+      let a = search(e.v, 1, viaRamp, 4000, true) || search(e.v, 1, viaRamp) || search(e.v, 1, isX);
+      let b = search(e.u, 0, viaRamp, 4000, true) || search(e.u, 0, viaRamp) || search(e.u, 0, isX);
       const v = !!(a && b);
       if (!a) a = search(e.v, 1, outB);
       if (!b) b = search(e.u, 0, inB);

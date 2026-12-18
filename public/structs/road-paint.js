@@ -47,8 +47,11 @@ export function deckPaint(r,P,paint) {
   if(!record)return;
   const [phase,a,b]=record;
   P.arc=(phase&4095)/512;
-  if(!r.x && (a || b))return [a,b].map(n=>n===0 ? undefined : n===1 ? 0 :
-    Math.min(r.dh,Math.max(.01,(n-2)*.005)));
+  if(!r.x && (a || b)) {
+    P.approach=true;
+    return [a,b].map(n=>n===0 ? undefined : n===1 ? 0 :
+      Math.min(r.dh,Math.max(.01,(n-2)*.005)));
+  }
 }
 
 // Consult the same ground-only neighbours already decoded for sidewalk cuts.

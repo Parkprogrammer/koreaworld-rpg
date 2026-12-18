@@ -9,7 +9,8 @@ import { regionalChunk } from '../scripts/lib/paint-regions.mjs';
 import { compileMedian, compileSplit, compileCorridor, compileApproach } from '../scripts/build-road-medians.mjs';
 import { fitMojeongyo } from '../scripts/fit-mojeongyo-crossings.mjs';
 import { fitStationCrossings } from '../scripts/fit-station-crossings.mjs';
-import { MEDIANS,forkEdges } from '../public/structs/road-paint.js';
+import { MEDIANS,forkEdges,deckPaint,setPaint } from '../public/structs/road-paint.js';
+import { supportSpan } from '../public/structs/overpass-grades.js';
 import { hdChunk,hdNear } from '../public/traffic-ext/hd-roads.js';
 import { paintKey } from '../public/traffic-ext/paint-key.js';
 import { ChunkCollider, sampleTri } from '../src/streamer.js';
@@ -38,6 +39,41 @@ for(const pair of [
   [r(first.pts,2),r(reverse.pts,2)], [first,r([28.1,80,60,80])],
   [first,reverse,r([28,20,28,80,28,100])]
 ])assert.equal(compile(pair).stats.joins,0);
+{
+  // At a slight width change keep the dash period, without snapping
+  // both shoulders onto a single row as if their widths were equal.
+  const a=r([40,100,101,100]),b=r([160,100,101,100],0,14.6);
+  const {out,stats}=compile([a,b]);
+  assert.equal(stats.continuity.widths,1);
+  const p=[[40,100],[101,100]],q=p.slice();
+  setPaint(q,p,{c:2,w:14,f:0,pts:p},out.get('0,0'));
+  assert.equal(q.transition,2);
+  assert.equal(q[1].n,undefined);
+}
+{
+  // A deck continuation can be absent from the neighbouring worker's
+  // buffers. A ground approach, a partial rise, and a full-height joint
+  // must still agree on both sides of their tile boundary.
+  const graph=paintGraph(),left=r([450,122,500,122],1),middle=r([500,122,750,122],1);
+  const far=r([750,122,1000,122],1);
+  graph.add({tx:0,tz:0,roads:[r([330,122,450,122]),left]},false);
+  graph.add({tx:1,tz:0,roads:[middle,far]},false);
+  const {out}=graph.bake();
+  function ends(tx,{pts:[x,z,X,Z]}) {
+    const pts=[[x,z],[X,Z]];
+    return deckPaint({c:2,w:14,f:1,dh:6.8,pts},pts,out.get(tx+',0'));
+  }
+  assert.deepEqual(ends(0,left),[0,2.5]);
+  assert.deepEqual(ends(1,middle),[2.5,6.8]);
+  assert.deepEqual(ends(1,far),[6.8,undefined]);
+  const pts=Array.from({length:101},(_,i)=>[3*i,122]),height=x=>32+.06*x;
+  const ys=pts.map(([x])=>height(x)+.115);
+  const fixed=[ys[0],ys.at(-1)];
+  supportSpan(pts,ys,height,.115);
+  assert.deepEqual([ys[0],ys.at(-1)],fixed);
+  assert.ok(ys[50]-height(150)>5);
+  for(let i=1;i<ys.length;i++)assert.ok(Math.abs(ys[i]-ys[i-1]-.18)<=.150001);
+}
 assert.throws(()=>createLaneMatcher(manifest,{sig:'other'}));
 const shader=json('data/streamer-shaders.json').road.flat().join('\n');
 assert.ok(shader.includes('rdCount(rdDet,') && !shader.includes('texture2D(uLn'));
@@ -406,6 +442,26 @@ assert.ok(row(await build(-3,9),ix,iz,624).j<0);
 // The parallel main road has five lanes. The unresolved 20.5 m branch must
 // use its own six-lane width estimate across the old 2 m texture boundary.
 const gangnam=await build(8,15);
+{
+  const {pos,detail}=gangnam;
+  const near=(i,d)=>Math.hypot(pos[3*i]-4377,pos[3*i+2]-7605)<d;
+  assert.ok(detail.some((k,i)=>k===6 && near(i,25)),'surveyed keep-clear perimeter');
+  const corners=new Set();
+  for(let i=0;i<detail.length;i++)if(detail[i]===7 && near(i,40)) {
+    const x=pos[3*i]-4377,z=pos[3*i+2]-7605;
+    assert.ok(Math.hypot(x,z)>20,'safety markings stay outside the box');
+    const u=x*.93-z*.36,v=x*.36+z*.93;
+    corners.add((u>0?1:0)+(v>0?2:0));
+  }
+  assert.equal(corners.size,4,'a separate safety marking at each surveyed slip');
+  assert.ok(detail.some((k,i)=>k===3 && near(i,6)),'junction guidance dots');
+  for(const [tx,tz] of [[393,523],[62,266]]) {
+    const road=await build(tx,tz);
+    assert.ok(road.detail.some(k=>k===8),'mapped exit with a striped gore');
+    for(let i=0;i<road.detail.length;i++)if(road.detail[i]===8)
+      assert.ok(Number.isFinite(road.pos[i*3+1]) && road.uv[i*2+1]>=0);
+  }
+}
 const mid=row(gangnam,4346,7569.2,1649);
 assert.ok(mid.paint&65536,'the short turning branch yields to the main carriageway');
 assert.ok(row(gangnam,4352.5,7569.2,1731).j>6,'Gangnam through lanes stay visible');

@@ -12,7 +12,7 @@ export function noses(areas,{out,base,limit,surface,occupied,nearDeck}) {
     for(const [x,z,X,Z,w,d] of points) {
       const a=surface(x,z,true),b=surface(X,Z,true);
       const row=rows.at(-1);
-      if(!(abs(a-b)<.075*w+.07) || row && (abs(a-row[1])>.24 || abs(b-row[4])>.24) ||
+      if(a==null || b==null || !(abs(a-b)<.075*w+.07) || row && (abs(a-row[1])>.24 || abs(b-row[4])>.24) ||
          occupied((x+X)/2,(z+Z)/2,w/2+.6) || nearDeck(x,z,w+1))break;
       rows.push([x,a,z,X,b,Z,w*.5,d]);
     }
@@ -64,20 +64,30 @@ export function corners(hd,ring,sides,inward,{out,base,limit,surface,occupied,ne
     if(!(abs(link-route)<6))continue;
     const size=min(13,min(link,route)-3.8);
     if(size<3.6)continue;
-    const n=ceil(size/1.3),points=[],idx=[];
+    const n=ceil(size/1.3),points=[],idx=[],blocked=[];
     if(out.detail.length+(n+1)*(n+2)/2>limit)continue;
-    // Reject the whole shape if it could cross a driven lane or a stop.
-    // Sampling on the asphalt keeps the stripes on the local road slope.
+    // All three borders must sit on connected paving at the same level.
+    // A curved slip can leave a triangular hole *inside* those borders.
     const first=base+out.detail.length;
     const triangle=(a,b,c)=>inward>0?idx.push(a,c,b):idx.push(a,b,c);
     build:for(let k=0;k<=n;k++)for(let j=0;j<=n-k;j++) {
       const u=size*k/n,v=size*j/n,X=x+ux*u+vx*v,Z=z+uz*u+vz*v;
-      if(occupied(X,Z,.65))break build;
+      if(occupied(X,Z,.9))blocked.push([u,v]);
       for(const [s,t,ds,dt,dd] of paths) {
         const f=max(0,min(1,((u-s)*ds+(v-t)*dt)/dd));
         if((s+ds*f-u)**2+(t+dt*f-v)**2<3.61)break build;
       }
-      const y=surface(X,Z);
+      let y=surface(X,Z);
+      if(y===undefined && j && k && j+k<n) {
+        // Do not extrapolate or bridge gaps outside the island. Require
+        // support on both axes and matching slopes across the opening.
+        const a=points[points.length-j][1],b=surface(x+ux*u+vx*(size-u),z+uz*u+vz*(size-u));
+        const c=points[j][1],d=surface(x+ux*(size-v)+vx*v,z+uz*(size-v)+vz*v);
+        if(b==null || d==null || abs(a-b)>.08*(size-u)+.1 || abs(c-d)>.08*(size-v)+.1)break build;
+        const lo=a+(b-a)*v/(size-u),hi=c+(d-c)*u/(size-v);
+        if(abs(lo-hi)>.24)break build;
+        y=(lo+hi)/2;
+      }
       if(y==null || j && abs(points.at(-1)[1]-y)>.24 ||
           k && abs(points[points.length-(n+2-k)][1]-y)>.24)break build;
       const q=first+points.length;
@@ -88,11 +98,18 @@ export function corners(hd,ring,sides,inward,{out,base,limit,surface,occupied,ne
       points.push([X,y,Z,u,v]);
     }
     if(points.length!==(n+1)*(n+2)/2)continue;
+    // Keep the same diagonal and shrink away from the end of a stop bar.
+    // Exclude the painted triangle if no small inset clears every stop.
+    const step=size/n;
+    const safe=[[0,0],[step,0],[0,step],[step,step],[2*step,0],[0,2*step]].find(
+      ([a,b])=>size-a-b>=3.6 && !blocked.some(([u,v])=>u>=a && v>=b));
+    if(!safe)continue;
+    const [a0,b0]=safe;
     for(const [x,y,z,u,v] of points) {
       out.pos.push(x,y,z);
-      out.col.push(size,.44,.04);
+      out.col.push(size-a0-b0,.44,.04);
       out.norm.push(0,1,0);
-      out.uv.push(u,v);
+      out.uv.push(u-a0,v-b0);
       out.detail.push(7);
     }
     out.idx.push(...idx);
