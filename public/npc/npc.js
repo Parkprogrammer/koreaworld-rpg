@@ -389,8 +389,27 @@ export function createNpcManager(
     // Open pedestrian squares lack street centrelines. Screened walks
     // use the existing trail checks, passing room and resident pool.
     if (!reg) for (const pts of T.sp.plazas?.[k] || []) ways.push({ c:7, w:2.6, pts, plaza:pts[0] });
+    // An alley-class (5) piece that runs mostly within 6 m of a class 0 to 2 carriageway edge is a frontage or median service lane of
+    // that arterial (Yeouido-daero's one-way side lanes): cars use it and the arterial's own pavement carries the walkers.
+    const arts = ways.filter(a => a.c >= 0 && a.c <= 2 && !a.bridge && a.pts?.length > 1);
+    const sideLane = w => {
+      if (w.c !== 5 || !arts.length || !(w.pts?.length > 1)) return false;
+      const P = w.pts; let n = 0, hit = 0;
+      for (let i = 0; i + 1 < P.length; i++) {
+        const [ax, az] = P[i], [bx, bz] = P[i + 1], k = max(1, Math.ceil(hy(bx - ax, bz - az) / 5));
+        for (let j = 0; j < k; j++) {
+          const t = (j + .5) / k, x = ax + (bx - ax) * t, z = az + (bz - az) * t; n++;
+          hit: for (const a of arts) {
+            const Q = a.pts, lim = ((a.w + w.w) * .5 + 6) ** 2;
+            for (let q = 0; q + 1 < Q.length; q++) if (segProj(x, z, Q[q][0], Q[q][1], Q[q + 1][0], Q[q + 1][1])[3] < lim) { hit++; break hit; }
+          }
+        }
+      }
+      return n > 0 && hit >= n * .6;
+    };
     for (const w of ways) {
       yield;
+      if (sideLane(w)) continue;
       // 골목(5), 보행로(6): 보도 없이 길 전체가 보행 공간 (명동 같은 보행가). 길 가운데 양쪽 두 줄, 번화가(상업, 역세권)에서만
       if (w.c < 1 || w.bridge || w.ys || !(w.pts?.length > 1)) continue;
       // footways and service lanes the near tier leaves out (parks, apartment yards; OSM footways and paths are class 7 in the chunks):
