@@ -911,7 +911,7 @@
         world: ['탐험 / 시민', 'EXPLORATION', [
           ['전국 지도', 'M', 'KeyM', 1], ['장소 / URL 검색', '/', 'Slash', 1],
           ['퀘스트 / 도감', 'J', 'KeyJ', 1], ['나의 생활 (욕구, 집, 목표)', 'Shift+J', 'KeyJ', 1, 1], ['아바타 복장', 'Shift+K', 'KeyK', 1, 1],
-          ['슈트 변신 (비행)', 'K', 'KeyK'], ['AI 시민 대화', 'E', 'KeyE', 1],
+          ['슈트 변신 (비행)', 'K', 'KeyK'], ['AI 시민 대화', 'E', 'KeyE', 1], ['마음 보기 (힘든 사람 찾기)', 'Shift+M', 'KeyM', 1, 1],
           ['지하철 노선도', 'U', 'KeyU', 1], ['스마트폰', 'I', 'KeyI', 1], ['시정 대시보드', 'Shift+I', 'KeyI', 1, 1], ['사회문제 실험실', 'Shift+U', 'KeyU', 1, 1], ['오픈소스 참여', 'O', 'KeyO', 1],
         ]],
         env: ['환경 / 그래픽', 'ATMOSPHERE', [
@@ -1016,7 +1016,10 @@
       if (s.lx) { const rb = () => (window.__game && window.__game.scene ? gm('ripple.js').then(m => m.boot()).catch(() => {}) : setTimeout(rb, 3000)); setTimeout(rb, 7000); }
       if (s.m) { const bt = () => (window.__game && window.__game.scene ? gm('me.js').then(m => m.boot()).catch(() => {}) : setTimeout(bt, 3000)); setTimeout(bt, 6000); }
       addEventListener('koop:act', e => { if (e.detail?.fx === 'possess' && !e.detail.quiet) setTimeout(() => window.__game?.ensureNpc?.().then(n => { const c = n.life?.n; return c && gm('descend.js').then(m => m.play(window.__game, c.displayName)).catch(() => {}).then(() => n.life?.n === c && gm('vignette.js').then(m => m.start(c))); }).catch(() => {}), 1200); });
-      const KM = { Slash: 'door', KeyM: 'door', KeyG: 'sky', KeyT: 'tod', KeyN: 'tod', KeyO: 'fix' }, SH = { KeyT: 'twin', KeyY: 'whatif', KeyI: 'gov', KeyU: 'social', KeyL: 'space' };
+      const KM = { Slash: 'door', KeyM: 'door', KeyG: 'sky', KeyT: 'tod', KeyN: 'tod', KeyO: 'fix' }, SH = { KeyT: 'twin', KeyY: 'whatif', KeyI: 'gov', KeyU: 'social', KeyL: 'space', KeyM: 'heart' };
+      // 마음 보기(public/god/heart.js): Shift+M 또는 메뉴 권능 단추(window.__heart)로 켜고 끈다. 처음 누를 때만 불러온다
+      window.__heart = () => { hit('heart'); if (window.__game && window.__game.st) gm('heart.js').then(m => m.toggle()).catch(() => {}); };
+      addEventListener('keydown', e => { if (e.shiftKey && e.code === 'KeyM' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '')) window.__heart(); });
       addEventListener('keydown', e => { if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '')) return; const id = (e.shiftKey ? SH : KM)[e.code]; if (id) hit(id); }, true);
       const CK = [['[data-sim="twin"]', 'twin'], ['[data-sim="whatif"]', 'whatif'], ['[data-sim="gov"],#mb-gov', 'gov'], ['[data-sim="social"],#mb-social', 'social'], ['#oss-btn', 'fix'], ['#mb-btn-fly', 'sky'], ['[data-a="door"]', 'door']];
       const ck = e => { const t = e.target; if (t && t.closest) for (const [q, id] of CK) if (t.closest(q)) return hit(id); };

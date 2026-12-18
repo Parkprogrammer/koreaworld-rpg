@@ -90,6 +90,8 @@ export function pickStyle(p, c = {}) {
     const share = phoneShare(age) * (c.rain ? .5 : 1) * (p.rush ? .6 : 1);
     if (hr(seed ^ slot * 2654435761, 3) < share) return hr(seed, 4) < callShare(age) ? STY.call : STY.screen;
   }
+  // 우산 없이 비를 맞으면 걸음을 재촉한다 (손으로 머리를 가리는 것은 근거리 아바타가 따로)
+  if (c.rain && !c.umbrella && age < 75 && !p.cane) return STY.brisk;
   // 뒷짐: 어르신, 특히 남자가 산책할 때 (추정)
   if (age >= 60 && !p.cane && !p.carry) {
     const s = (male ? .14 : .04) * (LEISURE.has(act) ? 2.3 : 1) * (age >= 70 ? 1.3 : 1);

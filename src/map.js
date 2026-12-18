@@ -108,31 +108,51 @@ export function makeMap(manifest, streamer = null, cfg) {
     }
   }
 
+  let overview, pins, reading;
+  function refresh() {
+    bigBases.delete(S[22]); bigBases.delete(S[23]);
+    api.onExtend?.();
+    if (api.bigOpen) { bigX = undefined; api.drawBig(curSt, true); searchUI?.renderChips(); }
+  }
+  function indexNames(places, regions) {
+    for (const p of places) {
+      addPool((KICO[p.kind] || S[13]) + p.name, `${p.name} ${p.sub} ${p.en || ''}`, p.name, p.sub, p.kind, p.x, p.z, p.en);
+      addLbl(p.x, p.z, (p.kind === 'p' ? S[16] : p.kind === 'l' ? S[17] : '') + p.name.split(',')[0].trim(), KKIND[p.kind] || 'place', p.kind === 'l' ? 1 : 2);
+    }
+    for (const r of regions) {
+      const full = r.countryCode === 'KP' ? r.sigungu : `${r.sido} ${r.sigungu}`;
+      addPool(S[15] + full, full + (r.en ? ' '+r.en : ''), full, r.sido, 'a', r.x, r.z, r.en);
+      addLbl(r.x, r.z, r.sigungu, 'place', 3);
+    }
+    krPlaces.push(...places);
+    krRegions.push(...regions);
+  }
+  // The country view and text searches can offer jumps without activating
+  // the other world. This small directory only contains names and an outline.
+  function destinations(q) {
+    if (pins || !streamer) return;
+    if (q != null && (q.length < 2 || /[0-9]{3}|https?:/i.test(q) || poolSeen.has(q))) return;
+    return reading ||= fetch('data/peninsula.json').then(r => r.json()).then(d => {
+      function at(a,o) { const [x,z]=toXZ(a,o); return {x,z,countryCode:'KP'}; }
+      pins = d.outline;
+      indexNames(d.places.map(([name,en,a,o,kind,city]) => ({ ...at(a,o), name, en, kind, sub: city ? '북한 '+city : '북한' })),
+        d.cities.map(([sigungu,en,a,o]) => ({ ...at(a,o), sigungu, en, sido:'북한' })));
+      refresh();
+    }).catch(() => { reading = null; });
+  }
   function extendKorea(kr) {
     syncCommunity();
-    if (!kr || krAttached) return false;
-    if (kr.kov) kovLc = mkCov(kr.kov, KOREA_WORLD_BOUNDS);
-    if (kr.atlas) {
+    if (!kr || (krAttached && overview === kr.kov)) return false;
+    if (kr.kov) kovLc = mkCov(overview = kr.kov, KOREA_WORLD_BOUNDS);
+    if (kr.atlas && !krAttached) {
       krAttached = true;
-      const north = kr.north;
-      krRoads = (kr.atlas.roads || []).concat(north?.routes || []);
-      krPlaces = (kr.places || []).concat(north?.places || []);
-      krRegions = (kr.regions || []).concat(north?.regions || []);
+      krRoads = kr.atlas.roads || [];
       for (const r of krRoads) idxRoad(r, 8e3);
       roadSeen = new Int32Array(Mx(64, roadRecs.length));
-      for (const p of krPlaces) {
-        addPool((KICO[p.kind] || S[13]) + p.name, `${p.name} ${p.sub} ${p.en || ''}`, p.name, p.sub, p.kind, p.x, p.z, p.en);
-        addLbl(p.x, p.z, (p.kind === 'p' ? S[16] : p.kind === 'l' ? S[17] : '') + p.name.split(',')[0].trim(), KKIND[p.kind] || 'place', p.kind === 'l' ? 1 : 2);
-      }
-      for (const r of krRegions) {
-        const full = r.countryCode === 'KP' ? r.sigungu : `${r.sido} ${r.sigungu}`;
-        addPool(S[15] + full, full + (r.en ? ' '+r.en : ''), full, r.sido, 'a', r.x, r.z, r.en);
-        addLbl(r.x, r.z, r.sigungu, 'place', 3);
-      }
-      bigBases.delete(S[22]); bigBases.delete(S[23]);
-      api.onExtend?.();
-      if (api.bigOpen) { bigX = undefined; api.drawBig(curSt, true); searchUI?.renderChips(); }
+      indexNames(kr.places || [], kr.regions || []);
     }
+    if (kr.north) destinations();
+    refresh();
     return krAttached;
   }
 
@@ -143,12 +163,21 @@ export function makeMap(manifest, streamer = null, cfg) {
     g.fillStyle = C[isSe ? 0 : 1]; g.fillRect(0, 0, W, H);
     const drawLc = lc => g.drawImage(lc.c, 0, 0, lc.cw, lc.ch, X(lc.x0), Z(lc.z0), lc.cw * lc.step * scS, lc.ch * lc.step * scS);
     if (kovLc && !isSe) drawLc(kovLc);
+    const routes = streamer?.korea?.north?.routes;
+    if (isKr && !routes && pins && typeof Path2D === 'function') {
+      g.save();
+      const [x,z] = toXZ(43.25,124);
+      g.translate(X(x),Z(z)); g.scale(scS*O.kx/80.9017,scS*O.kz/100);
+      g.fillStyle = COV[1]; g.fill(new Path2D(pins));
+      g.restore();
+    }
+    const network = routes ? krRoads.concat(routes) : krRoads;
     drawLc(seoulLc);
     g.lineCap = 'butt'; g.lineJoin = 'bevel';
-    if (!isSe && krRoads.length)
+    if (!isSe && network.length)
       for (const c of isKr ? [1, 0] : [2, 1, 0]) {
         const lw = c === 0 ? (isKr ? 1.8 : 2.6) : c === 1 ? (isKr ? 1.15 : 1.8) : 1.2;
-        strokeR(g, krRoads.filter(r => r[0] === c && r.length >= 6), X, Z, C[c ? 3 : 2], lw + .9, C[c ? 5 : 4], lw);
+        strokeR(g, network.filter(r => r[0] === c && r.length >= 6), X, Z, C[c ? 3 : 2], lw + .9, C[c ? 5 : 4], lw);
       }
     if (!isKr)
       for (const c of isSe ? [8, 4, 3, 2, 1, 0] : [2, 1, 0]) {
@@ -198,6 +227,7 @@ export function makeMap(manifest, streamer = null, cfg) {
   function setScope(next, st = curSt) {
     if (!SCOPES[next]) return;
     scope = next;
+    if (scope === S[23]) destinations();
     for (const b of scBtns) { const on = b.dataset.sc === scope; b.style.background = C[on ? 24 : 25]; b.setAttribute('aria-pressed', String(on)); }
     if (scope !== S[21] && !krAttached && streamer?.enableKorea) streamer.enableKorea().then(extendKorea);
     if (api.bigOpen) { const dm = dimsOf(SCOPES[scope]); big.width = dm.w; big.height = dm.h; bigX = undefined; api.drawBig(st, true); }
@@ -232,7 +262,7 @@ export function makeMap(manifest, streamer = null, cfg) {
         if (q) api.searchPlaces(q);
       }
     };
-    inp.onkeyup = e => e.stopPropagation(); inp.oninput = renderChips;
+    inp.onkeyup = e => e.stopPropagation(); inp.oninput = () => { destinations(inp.value.trim()); renderChips(); };
     inp.onfocus = () => { if (!krAttached && streamer?.enableKorea) streamer.enableKorea().then(extendKorea); };
     searchUI = { inp, renderChips };
   }
@@ -270,7 +300,7 @@ export function makeMap(manifest, streamer = null, cfg) {
         }
       });
     },
-    bigOpen: false, onPick: null, onSearch: null, onExtend: null, pool, ext, mk, extendKorea, syncCommunity, setScope,
+    bigOpen: false, onPick: null, onSearch: null, onExtend: null, pool, ext, mk, extendKorea, destinations, syncCommunity, setScope,
     addRoadLinks(links) {
       if (!links.length || roads !== manifest.mapRoads) return;
       // Traffic loads after the minimap. Share its tunnel and ramp geometry
@@ -285,7 +315,7 @@ export function makeMap(manifest, streamer = null, cfg) {
     drawMini(st, _cam = null, force = false) {
       if (!st?.pos || !Number.isFinite(st.pos.x) || !Number.isFinite(st.pos.z)) return;
       curSt = st;
-      if (!krAttached && streamer?.korea) extendKorea(streamer.korea);
+      if (streamer?.korea && (!krAttached || overview !== streamer.korea.kov)) extendKorea(streamer.korea);
       if (api.bigOpen) api.drawBig(st, force);
       const R = mini?.width || 0;
       if (R <= 0 || !mg) return;
