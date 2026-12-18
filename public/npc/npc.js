@@ -12,7 +12,7 @@ import { onlineHour, advanceLife } from './daily-life.js';
 import { schedulePace, streetPace, tempWalk, wxWalk } from './pace.js';
 import { idleCue, stepGait, stepPosture, writeFade, blendPoses, turnStride } from './gait.js';
 import { laugh, LAUGH_R } from './laugh-sound.js';
-import { pickStyle, styPose, walkStyleShader, bakeArmStyles, neutralPhases, switchOk, BAKE_WIDTH, ROWS, STY, strideOf, paceOf, pushesStroller, seatPhoneOn, pullsTrolley, seatCross, shopBag, smokes, smokeBeat, SLEEVE, sleeveShare, coupleHold, PAD, padOf, MASK, maskShare, grpPace, takeoutCup } from './walk-style.js';
+import { pickStyle, styPose, walkStyleShader, bakeArmStyles, neutralPhases, switchOk, BAKE_WIDTH, ROWS, STY, strideOf, paceOf, pushesStroller, seatPhoneOn, pullsTrolley, seatCross, shopBag, smokes, smokeBeat, SLEEVE, sleeveShare, coupleHold, PAD, padOf, MASK, maskShare, grpPace, takeoutCup, crossLook } from './walk-style.js';
 import { hypot as hy } from '../lib/hyp.js';
 // 시민(NPC) 관리자. Vite 번들 밖 모듈(lazy-entry의 extMod('npc')로 처음 쓸 때 받는다). 번들 함수와 three.js는 globalThis.__koopLib로 받고, CSS는 번들에 남는다.
 const { THREE, SEOUL_DONGS, assetUrl, segProj, mkEl, ldJ, svJ, n3, getSh, loadGlbGeometries, wanted, lifeText, FleetSpecs, T3 } = globalThis.__koopLib;
@@ -2422,11 +2422,12 @@ export function createNpcManager(
       // (now, .25 and .5 s on) still missed the flash that ends steady again at 10.5 s on no-arrow lights (src/traffic/index.js
       // signalFlash, tests/ped-walk-steady.mjs)
       let leavingKerb = false;
-      if (a.xg) a._crossWalk = true;
+      if (a.xg) a._crossWalk = true; else a._lrOn = 0;
       if (a.xg && !(a.wt >= .05)) {
         const [mx, mz, dx, dz] = a.xg === 1 ? [(a.x + tx) / 2, (a.z + tz) / 2, tx - a.x, tz - a.z] : a.xg;
         if (walkSignal(mx,mz,dx,dz) && (!a._np?.via && !a._np?.meal || crossingClear(a, globalThis.__game?.traffic, pedGo, mx, mz, dx, dz))) {
           leavingKerb = true;
+          if (!a._lrOn) { a._lrOn = 1; a.lrT = crossLook(a.hs0, a.npc?.age, a.ws === STY.screen) ? simT : -1e9; }
         } else {
           // A vehicle can block the zebra for a whole 55 s cycle. Return
           // along the approach instead of waiting forever or stepping out.
@@ -2838,6 +2839,8 @@ export function createNpcManager(
         } else if (mv && ((simT * .11 + (a.hs0 % 97) / 97) % 1) < .08) ht = (a.hs0 >>> 2) & 1 ? .65 : -.65;
       }
       if (a.gesture === 'phone' || a.wsPh && a.gaitMode > 0) ht = 0;
+      // 건널목에 내려서는 첫 걸음에 왼쪽(가까운 차로의 차가 오는 쪽), 이어 오른쪽을 본다 (walk-style.js crossLook, 몫은 추정)
+      { const lr = simT - (a.lrT ?? -1e9); if (lr < 1.35 && !a.sit) ht = lr < .7 ? .95 : -.85; }
       // 경적 (추정): 25 m 안에서 차가 빵 울리면 .25~.6초 뒤 그쪽을 1초 남짓 돌아본다. 화면을 보던 사람은 절반만, 앉은 사람은 고개만
       const hnk = globalThis.__koopHonk, hkA = hnk && (performance.now() - hnk.t) / 1000 - .25 - (a.hs0 % 5) * .08;
       if (hkA > 0 && hkA < 1.3 && (hnk.x - a.x) ** 2 + (hnk.z - a.z) ** 2 < 625 && !(a.wsPh && a.hs0 & 8)) { const r = atan2(hnk.x - a.x, hnk.z - a.z) - a.yaw; ht = cl(atan2(sin(r), cos(r)), -1.05, 1.05); }
