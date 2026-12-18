@@ -2,7 +2,7 @@
 // Far street crowd (public/npc/ambient-crowd.js): density target, keep right, walk light, spacing, cost. Synthetic pavement grid.
 // node tests/ambient-crowd.mjs
 import assert from 'node:assert/strict';
-import { createAmbientSim, weidmann, AMB, nightKeep } from '../public/npc/ambient-crowd.js';
+import { createAmbientSim, weidmann, AMB, nightKeep, plazaChains } from '../public/npc/ambient-crowd.js';
 
 let sd = 12345; const rand = () => ((sd = (sd * 1103515245 + 12345) >>> 0) / 4294967296);
 // A 4 x 4 block grid (120 m blocks), pavement both sides of every street, crossings at every corner.
@@ -151,6 +151,15 @@ assert.ok(AMB.rIn === 0 && AMB.rOut <= 260, 'no hole around the player, reach bo
   console.log(`[ambient] taxi: hails ${m.stats.hails}, got a taxi ${m.stats.taxis}, hailing frames ${hailF}: at the kerb ${atKerb}, facing the road ${facing}, arm up ${armUp}`);
   assert.ok(m.stats.hails > 10 && m.stats.taxis > 3, 'people hail taxis and leave in them');
   assert.ok(atKerb > hailF * .7 && facing > hailF * .6 && armUp > hailF * .15 && armUp < hailF * .6, 'hailing at the kerb, facing the road, arm up part of the time');
+  // a taxi pulls over (traffic hail): the hailer walks to its door and gets in
+  let hi = -1; for (let f = 0; f < 900 && hi < 0; f++) { m.frame(dt, E5); for (let i = 0; i < m.N; i++) if (m.ch[i] && m.hl[i] && m.st[i] === 4 && m.fade[i] >= 1) { hi = i; break; } }
+  assert.ok(hi >= 0, 'someone is hailing');
+  const DX = m.x[hi] + .3, DZ = m.z[hi] + 2.2; m.door(hi, DX, DZ);
+  for (let f = 0; f < 90; f++) m.frame(dt, E5);
+  const toDoor = Math.hypot(m.x[hi] - DX, m.z[hi] - DZ);
+  console.log(`[ambient] taxi door: ${toDoor.toFixed(2)} m from the door after 3 s, still hailing ${!!m.hl[hi]}`);
+  assert.ok(toDoor < .3 && m.hl[hi], 'the hailer walks to the taxi door and waits there');
+  m.board(hi); assert.ok(!m.ch[hi] && m.stats.boarded === 1, 'gets in');
   const sway = tipsy => {
     let q2 = 17; const r2 = () => ((q2 = (q2 * 1103515245 + 12345) >>> 0) / 4294967296), m2 = createAmbientSim(30, r2);
     const c2 = chain([-80, 3000, 80, 3000], 1), E6 = { ...E, nets: [{ chs: [c2] }], px: 0, pz: 3000, nOth: 0, car: null, density: () => .1, tipsy, walk: () => false };
@@ -170,5 +179,20 @@ assert.ok(AMB.rIn === 0 && AMB.rOut <= 260, 'no hole around the player, reach bo
   const v1 = speed(0), v2 = speed(.86);
   console.log(`[ambient] phone pace: ${v1.toFixed(2)} m/s, reading a phone ${v2.toFixed(2)} m/s`);
   assert.ok(v2 < v1 * .92 && v2 > v1 * .8, 'phone walkers slow down');
+}
+// a station square beside the road: open paving 2 to 40 m back for x in -40..40 gets paths, and people walk across it
+{
+  const base = Object.assign(chain([-90, 4000, 90, 4000], 1), { zn: 'subway' }), Z = 4000;
+  const pave = (x, z, open) => Math.abs(z - Z) < 2 || !!open && z > Z && z < Z + 40 && Math.abs(x) < 40;
+  const P = plazaChains([base], pave, () => 0, (() => { let q = 3; return () => ((q = (q * 1103515245 + 12345) >>> 0) / 4294967296); })());
+  assert.ok(P.length >= 4 && base._pz?.length >= 4, `square paths ${P.length}`);
+  for (const c of P) for (let k = 0; k < c.p.length; k += 2) assert.ok(pave(c.p[k], c.p[k + 1], true), 'square paths stay on the paving');
+  let q = 8; const r = () => ((q = (q * 1103515245 + 12345) >>> 0) / 4294967296), m = createAmbientSim(90, r);
+  const E7 = { ...E, nets: [{ chs: [base] }, { chs: P }], px: 0, pz: Z + 10, nOth: 0, car: null, density: c => c.plaza ? .05 : .3, walk: () => false, pave };
+  let deep = 0, off = 0, n = 0;
+  for (let f = 0; f < 3600; f++) { m.frame(dt, E7); if (f < 900 || f % 15) continue;
+    for (let i = 0; i < m.N; i++) if (m.ch[i] && m.st[i] === 1) { n++; const dz = m.z[i] - Z; if (dz > 10) deep++; if (!(Math.abs(dz) < 3 || pave(m.x[i], m.z[i], true))) off++; } }
+  console.log(`[ambient] square: ${P.length} paths, ${m.stats.plaza} turned off the road onto them, ${(deep / n * 100).toFixed(1)}% of walkers more than 10 m into the square, ${off} off the paving`);
+  assert.ok(m.stats.plaza > 20 && deep > n * .08 && off === 0, 'people use the square and stay on the paving');
 }
 console.log('[ambient] ok');

@@ -103,13 +103,13 @@ export function strip(q, s, w, hw, ry, col, wi, street, hitsBldg, nbHit) {
     }
     const key = round(E.k[0] * 4) + ',' + round(E.k[1] * 4) + ',' + round(c.K[0] * 4) + ',' + round(c.K[1] * 4);
     if (D.has(key)) continue;
-    const g0 = half(E, { ...c, R: c.R0, Lt: c.Lt0 });
-    if (!g0 || !clear(g0, street, hitsBldg, nbHit)) continue;
+    const g0 = fit(half(E, { ...c, R: c.R0, Lt: c.Lt0 }), street, hitsBldg, nbHit);
+    if (!g0) continue;
     D.add(key);
     let g = g0;
     if (c.Lt < c.Lt0) {
       const R = max(c.R, max(w, c.wm) + .3);
-      g = half(E, { ...c, R, Lt: R / c.tn }) || g0;
+      g = fit(half(E, { ...c, R, Lt: R / c.tn }), street, hitsBldg, nbHit) || g0;
     }
     draw(E, c, g);
     out = q2;
@@ -161,6 +161,21 @@ function half(E, { t, K, d2, m2, R, Lt, wm }) {
   return g;
 }
 
+// A building standing right at the corner: the inner edge of the curved paving band (radius R - w) cuts across the building's
+// corner, which the straight strips never reach. Narrow the band there (down to 1.2 m) instead of dropping the whole corner;
+// the ground between the narrowed band and the building is the plain paved terrain, as beside any straight strip.
+function fit(g, street, hitsBldg, nbHit) {
+  if (!g) return null;
+  for (const p of g) {
+    while (hitsBldg(p[0] + p[2] * p[4], p[1] + p[3] * p[4]) && p[4] > 1.2) p[4] -= .25;
+  }
+  // no width step over .4 m between neighbouring samples (the band edge stays a smooth line)
+  for (let k = 0; k < 2; k++) for (let i = 0; i < g.length; i++) {
+    const a = g[i - 1]?.[4] ?? 1e9, b = g[i + 1]?.[4] ?? 1e9;
+    g[i][4] = min(g[i][4], a + .4, b + .4);
+  }
+  return clear(g, street, hitsBldg, nbHit) ? g : null;
+}
 function clear(g, street, hitsBldg, nbHit) {
   for (const [x, z, nx, nz, w] of g) for (const f of [.5, 1]) {
     const px = x + nx * w * f, pz = z + nz * w * f;
