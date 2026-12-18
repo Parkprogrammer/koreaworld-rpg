@@ -213,7 +213,7 @@ function laneTable(e, list) {
     }
   }
   return { n, at(s, lane) {
-    const row = P[min(lane, n-1)], f = max(0, min(K-1, s/BIN-.5)), k = floor(f), t = f-k;
+    const row = P[max(0, min(lane | 0, n-1))], f = max(0, min(K-1, s/BIN-.5)), k = floor(f), t = f-k;
     return k+1 < K ? row[k] + (row[k+1]-row[k])*t : row[k];
   } };
 }

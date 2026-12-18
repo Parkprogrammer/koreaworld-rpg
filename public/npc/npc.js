@@ -1776,10 +1776,12 @@ export function createNpcManager(
   function ambFrame(dt, px, pz, h, wKey, low) {
     if (low || !ambG || disposed || globalThis.__koopNoAmbient) { amb?.hide(); return; }
     if (!amb) {
+      // wait for npc-places (umbrella kit, nightlife districts) a few seconds; without it the crowd still runs, dry and plain
+      if (!pl && (ambWait += dt) < 8) return;
       ambP ||= import('./ambient-crowd.js').then(m => {
         if (disposed || !ambG) return;
         const ids = ambArs.map(a => a.id), kids = ids.map((id, k) => AMB_KID.test(id) ? k : -1).filter(k => k >= 0), old = ids.map((id, k) => AMB_OLD.test(id) ? k : -1).filter(k => k >= 0);
-        amb = m.createAmbientCrowd({ THREE, scene, G: ambG, mat: cMat, archs: ambArs.map(a => ({ id: a.id, h: a.heightM || 1.68 })), animName: NID[10],
+        amb = m.createAmbientCrowd({ THREE, scene, G: ambG, mat: cMat, archs: ambArs.map(a => ({ id: a.id, h: a.heightM || 1.68 })), animName: NID[10], umb: pl?.umbKit?.(),
           look: (id, sd, hM) => { const hs = .93 + (sd % 15) * .01; return { hs, ...lookFor(null, id, sd, hM * hs) }; },
           phase: (p, dist, id) => stepWalkPhase(p, dist, id, 1),
           // seniors and kids by the hour's group mix (citizen-density groupMixAt), else office, youth and workers
@@ -1795,22 +1797,41 @@ export function createNpcManager(
     const key = `${~~(h * 4)}:${wKey}:${wkEnd}:${nets.length}`;
     if (key !== ambKey || nets !== ambNets && nets.length !== ambNets?.length) {
       // people per chunk and the chain weight sum per chunk, once per quarter hour or net change
-      ambKey = key; ambLen.clear(); ambRho.clear(); ambFlow.clear(); ambE.netsChanged = true;
+      ambKey = key; ambLen.clear(); ambRho.clear(); ambFlow.clear(); ambCapF.clear(); ambE.netsChanged = true;
       const share = ambM.AMB.share, cw = ambM.classWeight, zs = new Map();
       for (const n of nets) for (const c of n.chs) {
         const k = c.tx + ',' + c.tz, w = c.l * (c.v || .5) * cw(c.c);
         ambLen.set(k, (ambLen.get(k) || 0) + w);
-        const z = zs.get(k) || zs.set(k, { w: 0, s: 0 }).get(k); z.w += w; z.s += w * (share[c.zn] ?? ambM.AMB.shareOther);
+        const z = zs.get(k) || zs.set(k, { w: 0, s: 0, cm: 0 }).get(k); z.w += w; z.s += w * (share[c.zn] ?? ambM.AMB.shareOther);
+        if (c.zn === 'commercial' || c.zn === 'subway') z.cm += w;
       }
-      const rain = wKey === NK[26] ? .7 : 1, mul = min(2.5, max(1, pl?.mul?.(px, pz, h, wkEnd) || 1));
-      let kidW = 0, oldW = 0, nW = 0;
+      const isRain = wKey === NK[26], rain = isRain ? .7 : 1, mul = min(2.5, max(1, pl?.mul?.(px, pz, h, wkEnd) || 1));
+      // night: the day curves empty the streets by 22:00, so a share of the evening (19:30) crowd stays out (ambient-crowd NIGHT,
+      // estimated): nightlife districts most, later on Friday and Saturday nights, other shopping streets less, homes least
+      const nDay = new Date(Date.now() + 9 * 36e5 - (h < 6 ? 864e5 : 0)).getUTCDay(), late = nDay === 5 || nDay === 6; // the night of a KST Friday or Saturday
+      const nk = ambM.nightKeep, night = nk(h, 'cm', late) > 0, mulE = night ? min(2.5, max(1, pl?.mul?.(px, pz, 20, wkEnd) || 1)) : 1;
+      let kidW = 0, oldW = 0, nW = 0, nlP = 0;
       for (const [k, W] of ambLen) {
-        const [tx, tz] = k.split(',').map(Number), out = dens ? dens.outdoorAt(tx, tz, h, wkEnd) : 600 * (h > 6 && h < 23 ? 1 : .1), z = zs.get(k);
-        ambRho.set(k, out * (z.w ? z.s / z.w : .2) * outF(h) * rain * mul / max(500, W)); // people per unit chain weight
+        const [tx, tz] = k.split(',').map(Number), z = zs.get(k);
+        let out = (dens ? dens.outdoorAt(tx, tz, h, wkEnd) : 600 * (h > 6 && h < 23 ? 1 : .1)) * mul;
+        if (night && dens) {
+          const nl = pl?.nightW?.((tx + .5) * CS, (tz + .5) * CS) || 0, cmF = z.w ? z.cm / z.w : 0;
+          const keep = nl * nk(h, 'nl', late) + (1 - nl) * (cmF * nk(h, 'cm', late) + (1 - cmF) * nk(h, 'res', late));
+          // the evening crowd is often above the pavement cap on busy streets, so the night share thins the cap too
+          const eve = dens.outdoorAt(tx, tz, 20.5, wkEnd) * mulE;
+          out = max(out, eve * keep); if (eve > 0) ambCapF.set(k, min(1, out / eve));
+        }
+        ambRho.set(k, out * (z.w ? z.s / z.w : .2) * outF(h) * rain / max(500, W)); // people per unit chain weight
         ambFlow.set(k, dens?.flowAt(tx, tz, h, wkEnd) || null);
         const g = dens?.groupMixAt(tx, tz, h, wkEnd); if (g) { kidW += g[3]; oldW += g[4]; nW++; }
       }
       ambKids = nW ? kidW / nW * .6 : .04; ambE.oldShare = nW ? oldW / nW : .17; ambE.hurry = rain < 1 ? 1.08 : 1;
+      // who is out at night: hardly any children after 21:00, fewer older people; in nightlife districts more groups, a slower
+      // stroll and more people standing outside bars and shops (estimated)
+      nlP = night ? pl?.nightW?.(px, pz) || 0 : 0;
+      if (night) { const t = h < 6 ? h + 24 : h; ambKids *= max(0, 22 - t); ambE.oldShare *= t > 23 ? .3 : .6; }
+      ambE.pairs = .2 + .2 * nlP; ambE.stopMul = 1 + 1.5 * nlP; if (!isRain && nlP > 0) ambE.hurry = .92;
+      ambE.umb = isRain ? pl?.umbKit?.().share?.() ?? 1 : 0;
     }
     ambNets = nets;
     ambE.nets = nets; ambE.px = px; ambE.pz = pz;
@@ -1834,8 +1855,8 @@ export function createNpcManager(
       ambGh.push(g);
     }
   }
-  let ambKids = .04, ambM = null;
-  const ambOth = new Float32Array(2 * 160), ambFlow = new Map();
+  let ambKids = .04, ambM = null, ambWait = 0;
+  const ambOth = new Float32Array(2 * 160), ambFlow = new Map(), ambCapF = new Map();
   const ambGh = [], ambGhP = [];
   const ambCross = { x: 0, z: 0, y: 0, spd: 1.35, _np: {} };
   const ambE = {
@@ -1844,6 +1865,7 @@ export function createNpcManager(
     // people per metre on a chain: the chunk's people per unit weight x the chain's weight per metre (v x class)
     density: c => (ambRho.get(c.tx + ',' + c.tz) || 0) * (c.v || .5) * ambM.classWeight(c.c),
     flow: c => ambFlow.get(c.tx + ',' + c.tz) || null,
+    capF: c => ambCapF.get(c.tx + ',' + c.tz) ?? 1,
     // which side of the chain is the kerb (carriageway within 3.5 m): +1 for the +lat side (-tz, tx), else -1
     kerb: (x, z, nx, nz) => coll.kindAt?.(x + nx * 3.5, z + nz * 3.5) === 1 ? 1 : coll.kindAt?.(x - nx * 3.5, z - nz * 3.5) === 1 ? -1 : 0,
     // pavement on each side of the chain line (metres along +lat and -lat, .7 m steps to 12 m), null when the line is not on pavement.
@@ -2925,7 +2947,7 @@ export function createNpcManager(
         wt.needsUpdate = true;
       })();
     }
-    cMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .76, metalness: .02 }); cMat.userData.uT = uT;
+    cMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .76, metalness: .02 }); cMat.userData.uT = uT; cMat.userData.grip = grip;
     let merged = null; // 병합 경로면 정점 접기 주입
     cMat.onBeforeCompile = sh => { sh.uniforms.uN = uN; sh.uniforms.uB = uB; sh.uniforms.uT = uT; ui.gl.forEach((p, i) => { const k = NT[i < 4 ? 2 : 3]; sh[k] = sh[k].replace(...p); }); blendPoses(sh, grip); GX?.blink?.(sh); if (GX?.look && uHP.value.length) { sh.uniforms.uHP = uHP; GX.look(sh); } if (uW) walkStyleShader(sh, uW, uW.NA); if (merged) fold(sh, ''); };
     citizens = data.citizens || []; for (const c of citizens) { placeStationGuide(c); c.planW = c.plan = rt.plans?.[c.uuid]; c.planR = rt.plansRest?.[c.uuid]; rt.homes?.[c.uuid] && Object.assign(c.anchors.home, rt.homes[c.uuid]); c.rel = rt.rel?.[c.uuid]; }
