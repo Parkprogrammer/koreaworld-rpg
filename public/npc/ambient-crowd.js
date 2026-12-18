@@ -21,7 +21,8 @@
 //   Player car: a car coming along the pavement makes people jump aside and stop.
 // The sim part (createAmbientSim) has no THREE and no DOM so it can be tested in node (tests/ambient-crowd.mjs).
 
-const { abs, min, max, exp, floor, ceil, atan2, hypot, cos, sin, round } = Math;
+import { hypot } from '../lib/hyp.js'; // Math.hypot와 같은 값, 호출마다 배열을 만들지 않음
+const { abs, min, max, exp, floor, ceil, atan2, cos, sin, round } = Math;
 const FREE = 0, WALK = 1, WAIT = 2, CROSS = 3, STOP = 4;
 
 export const AMB = {
@@ -69,7 +70,8 @@ export function createAmbientSim(N, rand = Math.random) {
   const F = () => new Float32Array(N);
   const s = F(), lat = F(), latT = F(), rr = F(), v0 = F(), v = F(), tm = F(), fade = F(), x = F(), y = F(), z = F(), yaw = F(), ph = F(), yT = F(), yG = F(), cap = F(), ev = F(), hd = F(), hdT = F(), hdA = F(), sdT = F(), pvT = F();
   const hl = new Uint8Array(N), tp = new Uint8Array(N), hlT = new Float32Array(N), d = new Int8Array(N), st = new Uint8Array(N), sg = new Int16Array(N), fdir = new Int8Array(N), mate = new Int16Array(N).fill(-1), gait = new Int8Array(N), sd = new Int8Array(N);
-  const seed = new Uint32Array(N), arch = new Uint8Array(N), order = new Int32Array(N);
+  const seed = new Uint32Array(N), arch = new Uint8Array(N), order = new Int32Array(N), okey = new Float64Array(N);
+  const byKey = (p, q) => okey[p] - okey[q] || p - q;
   let live = 0, cid = 0, cands = [], candW = [], candT = 0, target = 0, sinceCand = 1e9, nOrd = 0, frameN = 0;
   const stats = { hails: 0, taxis: 0, n: 0, walk: 0, wait: 0, cross: 0, stop: 0, target: 0, spawned: 0, left: 0, crossings: 0, redStarts: 0, turned: 0, dodged: 0, jumps: 0 };
   const ob = [];
@@ -323,9 +325,9 @@ export function createAmbientSim(N, rand = Math.random) {
   function interact(dt, E) {
     nOrd = 0;
     for (let i = 0; i < N; i++) if (ch[i] && (st[i] === WALK || st[i] === STOP || st[i] === WAIT)) order[nOrd++] = i;
-    const key = i => ch[i]._ai * 1e5 + s[i];
-    const a = Array.prototype.slice.call(order, 0, nOrd).sort((p, q) => key(p) - key(q));
-    for (let k = 0; k < a.length; k++) order[k] = a[k];
+    // chain then position; ties keep index order (the same order as a stable sort), no array or closure per frame
+    for (let k = 0; k < nOrd; k++) { const i = order[k]; okey[i] = ch[i]._ai * 1e5 + s[i]; }
+    order.subarray(0, nOrd).sort(byKey);
     OG.clear();
     const oth = E.oth, no = E.nOth | 0;
     const gk = (gx, gz) => gx * 65536 + gz;
@@ -337,11 +339,13 @@ export function createAmbientSim(N, rand = Math.random) {
       if (st[i] !== WALK) { v[i] = 0; continue; }
       const c = ch[i], di = d[i];
       let gap = 99, lead = -1, cnt = 0, oncoming = 0;
-      for (let q = k + 1; q < nOrd; q++) { const j = order[q]; if (ch[j] !== c || s[j] - s[i] > 6) break; scan(i, j, s[j] - s[i]); }
-      for (let q = k - 1; q >= 0; q--) { const j = order[q]; if (ch[j] !== c || s[i] - s[j] > 6) break; scan(i, j, s[j] - s[i]); }
-      function scan(i, j, ds) {
+      for (let q = k + 1, dir = 1; ; q += dir) {
+        if (q >= nOrd) { dir = -1; q = k; continue; }
+        if (q < 0) break;
+        const j = order[q], ds = s[j] - s[i];
+        if (ch[j] !== c || ds * dir > 6) { if (dir > 0) { dir = -1; q = k; continue; } break; }
         if (abs(ds) < 5) cnt++;
-        const ahead = ds * di; if (ahead <= 0) return;
+        const ahead = ds * di; if (ahead <= 0) continue;
         const dl = abs(lat[j] - lat[i]);
         if (d[j] === di || st[j] !== WALK) { if (dl < .5 * uk && ahead < gap) { gap = ahead; lead = j; } }
         else if (dl < .6 * uk && ahead < 4) oncoming = 1;
@@ -585,6 +589,7 @@ export function createAmbientCrowd(o) {
     U = { m, n: 0 };
   }
   const byte = v => min(255, max(0, round(v)));
+  const up = (a, n) => { a.clearUpdateRanges(); a.addUpdateRange(0, n * a.itemSize); a.needsUpdate = true; };
   const fr = new THREE.Frustum(), pm = new THREE.Matrix4(), sp = new THREE.Sphere(new THREE.Vector3(), 1.4), col = new THREE.Color();
   let ms = 0, visible = 0;
   const E0 = { look: (i, sd, old) => {
@@ -652,12 +657,14 @@ export function createAmbientCrowd(o) {
     for (const M of meshes) if (M) {
       const m = M.m; m.count = M.k; m.visible = M.k > 0;
       if (!m.visible) continue;
-      m.instanceMatrix.needsUpdate = M.an.needsUpdate = M.am.needsUpdate = true;
-      if (M.la) M.la.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true;
+      // upload only the drawn instances (bufferSubData of k items, not the whole capacity of every archetype each frame)
+      up(m.instanceMatrix, M.k); up(M.an, M.k); up(M.am, M.k);
+      if (M.la) up(M.la, M.k); if (m.instanceColor) up(m.instanceColor, M.k);
       // the grip column only while someone holds one (and one more frame to clear it)
-      if (M.gw > 0) { M.fa.needsUpdate = true; M.gw--; }
+      if (M.gw > 0) { up(M.fa, max(M.k, M.gk || 0)); M.gw--; }
+      M.gk = M.k;
     }
-    if (U) { const m = U.m; m.count = U.n; m.visible = U.n > 0; if (U.n) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; } }
+    if (U) { const m = U.m; m.count = U.n; m.visible = U.n > 0; if (U.n) { up(m.instanceMatrix, U.n); if (m.instanceColor) up(m.instanceColor, U.n); } }
     ms = ms * .95 + (performance.now() - t0) * .05;
   }
   function hide() { for (const M of meshes) if (M) M.m.visible = false; if (U) U.m.visible = false; }
