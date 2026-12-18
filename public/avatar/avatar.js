@@ -132,6 +132,19 @@ const xfPos = (pos, m, v) => { const a = new Float32Array(pos.count * 3); for (l
 
 // KHR_mesh_quantization GLB의 int16 정규화 위치, 법선이 interleaved로 들어오면 일부 iPhone GPU에서 정점이 뭉개져 피부와 옷이 얼룩덜룩하게 깨진다.
 // 아바타 정점은 수천 개뿐이라 처음 한 번 Float32(관절 번호는 Uint16)로 풀어 둔다.
+// 긴소매: 윗옷 부품의 맨살 메쉬에서 위팔, 아래팔 본이 주인인 삼각형을 뒤쪽 그룹(재질 1)으로 모은다. 손과 목은 그룹 0.
+// 재질이 하나뿐인 메쉬는 그룹을 무시하고 전체를 그리므로 반팔로 보던 사람은 그대로다
+function* sleeveG(g, names) {
+  const ix = g.index, si = g.attributes.skinIndex, sw = g.attributes.skinWeight;
+  if (!ix || !si || !sw || si.itemSize !== 4 || si.isInterleavedBufferAttribute || sw.isInterleavedBufferAttribute || g.groups.length) return;
+  const arm = names.map(n => /^(UpperArm|LowerArm)/.test(n)), I = si.array, W = sw.array, n = si.count, isArm = new Uint8Array(n);
+  for (let i = 0; i < n; i++) { let b = 0, w = -1; for (let k = 0; k < 4; k++) if (W[i * 4 + k] > w) { w = W[i * 4 + k]; b = I[i * 4 + k]; } isArm[i] = arm[b] ? 1 : 0; if (!(i & 2047)) yield; }
+  const a = ix.array, H = [], A = [];
+  for (let f = 0; f < a.length; f += 3) (isArm[a[f]] + isArm[a[f + 1]] + isArm[a[f + 2]] >= 2 ? A : H).push(a[f], a[f + 1], a[f + 2]);
+  if (!A.length) return;
+  a.set(H, 0); a.set(A, H.length); ix.needsUpdate = true;
+  g.addGroup(0, H.length, 0); g.addGroup(H.length, A.length, 1); g.userData.slv = A.length / 3;
+}
 function* floatGeoG(g) {
   if (g.userData.f32) return;
   const done = [];
@@ -643,6 +656,7 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
     }
     const trim = trimFor(out.top, raw.trim);
     if (trim) out.trim = trim;
+    if (raw.sleeve === true) out.sleeve = true; // 반팔 윗옷 위에 긴소매(겨울 거리 시민, npc가 정한다). 꾸미기 화면에는 없다
     const lo = parts.get(out.legs)?.outfit;
     if (UI.lockLegs.has(body + '-' + lo) && parts.get(out.feet)?.outfit !== lo) { const mf = listFor(body, AVC[34]).find(p => p.outfit === lo); if (mf) out.feet = mf.id; }
     out.hair = typeof raw.hair === 'string' && hasHair(raw.hair) && UI.hairTargets.has(out.head) ? raw.hair : null;
@@ -895,6 +909,7 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
         await once(src.geometry, 'f32P', floatGeoG);
         if (sl === AVC[32] && !Array.isArray(src.material) && isSkin(src.material?.name)) await once(src.geometry, 'btyP', beautifyG);
         await once(src.geometry, 'smP', smoothNormalsG); src.material = toonAll(src.material);
+        if (sl === 'top' && !Array.isArray(src.material) && isSkin(src.material?.name)) await once(src.geometry, 'slvP', g => sleeveG(g, src.skeleton.bones.map(b => b.name)));
       const m = new THREE.SkinnedMesh(src.geometry, src.material); m.name = src.name; m.position.copy(src.position); m.quaternion.copy(src.quaternion); m.scale.copy(src.scale);
       (byN.get(src.parent?.name) || model).add(m);
       const bones = src.skeleton.bones.map(b => byN.get(b.name)); if (bones.some(b => !b)) throw Error(p[sl]);
@@ -978,7 +993,7 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
       if (ins.sp && ins.hb && (ins.fm = buildFaceMesh(ins.sp, p.face, { ...eyeSettings(p), brow: bw, mouth: p.mouth, cheek: p.cheek, hair: hh, beard: bd, skin: sk }))) ins.hb.add(ins.fm);
       ins.lk = ''; ins.ftOn = 0;
     }
-    const lk = `${p.trim || ""}|${JSON.stringify(p.colors)}|${p.face}|${bw}`; if (ins.lk === lk) return; ins.lk = lk;
+    const lk = `${p.sleeve ? 'L' : ''}${p.trim || ""}|${JSON.stringify(p.colors)}|${p.face}|${bw}`; if (ins.lk === lk) return; ins.lk = lk;
     const hasH = ins.pc.some(x => x.sl === AVC[32] && x.src.some(s => isHair(s.name)));
     const paintFor = dye.bind(null,ins);
     for (const x of ins.pc) {
@@ -989,6 +1004,7 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
         : (x.sl === AVC[32] ? hasH && isHair(s.name) : i === x.mn || field && s.name === 'Brown') ? paintFor(s, field ? fieldColors[s.name] || hex : hex, 0, x.sl === 'top' && !field ? p.trim : '')
           : (x.sl === AVC[32] && ins.sp && ((p.face && isEye(s.name) && i !== x.mn) || (bw && reT(5, s.name)))) ? hideMat : s);
       x.m.material = ms.length > 1 ? ms : ms[0];
+      if (x.sl === 'top' && x.m.geometry.userData.slv && ms.length === 1 && isSkin(x.src[0].name) && p.sleeve) x.m.material = [ms[0], paintFor(x.src[0], hex, 0)];
     }
     if (!deferFace) faceTex(ins);
   }
@@ -1791,10 +1807,11 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
   // 재생 속도 = 실제 속도 / 제 속도라야 발이 미끄러지지 않는다. 너무 빠르거나 느리면 보폭을 바꾸는 게 맞으므로 범위를 둔다
   const clipRate = (ins, spd, run) => clipRateOf(ins?.p?.body, spd, run, ins?.w.scale.z / ins?.sc0);
   // 근접 시민과 함께하기 캐릭터도 플레이어와 같은 뼈 비율과 꾸미기 값을 사용한다.
-  async function makeDouble(raw, { stillNeeded, carry, batchOutfit, deferFace = false } = {}) {
+  async function makeDouble(raw, { stillNeeded, carry, batchOutfit, deferFace = false, sleeve = false } = {}) {
     await ensureReady();
     if (stillNeeded && !stillNeeded()) return null;
     const p = normalize(raw ?? ldJ(SKEY) ?? prof), ins = await buildInst(p, stillNeeded), fs = p.fs ?? 1, ns = p.ns ?? 1;
+    if (sleeve) p.sleeve = true; // 겨울 거리 시민: 반팔 윗옷 위에 긴소매 (npc-avatars가 정한다)
     if (!ins) return null;
     if (ins.sp) for (const x of ins.pc) if (x.sl === AVC[32] && x.m.isSkinnedMesh && x.src.length === 1 && isSkin(x.src[0].name) && x.m.geometry.userData.bty !== undefined || x.g0) await sliceG(shapedGeoG(x.m, x.g0 || x.m.geometry, ins.sp, fs, ns));
     live.add(ins); await gap();

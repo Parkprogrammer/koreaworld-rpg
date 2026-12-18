@@ -347,6 +347,9 @@ export function switchOk(id, phase, walking = true) {
 export function walkStyleShader(sh, styleTex, archCount) {
   if (!styleTex || !sh.vertexShader.includes('void bM(int b')) return;
   sh.uniforms.uW = styleTex; sh.uniforms.uSw = SWAY;
+  // 긴소매: 반팔 원형(작업복, 캐주얼 윗옷)의 팔 맨살(피부 분류이면서 팔 본 7, 8, 11, 12)을 윗옷 색으로 칠한다. uSlv = 지금 긴소매 몫(sleeveShare), 사람마다 해시
+  const SK = 'bc=_k==1?_lk(aLk.x):';
+  if (sh.vertexShader.includes(SK)) { sh.uniforms.uSlv = SLEEVE; sh.vertexShader = sh.vertexShader.replace(SK, 'bc=_k==1?((_b0==7||_b0==8||_b0==11||_b0==12)&&fract(mod(abs(aLk.z),997.)*.0137+mod(abs(aLk.x),991.)*.0071)<uSlv?(aLk.y<0.?vec3(.94,.86,.68):instanceColor.rgb):_lk(aLk.x)):').replace('#include <common>', '#include <common>\nuniform float uSlv;'); }
   const hasFade = sh.vertexShader.includes('attribute vec4 aFade;');
   const wrap = `uniform sampler2D uW;uniform float uSw[16];
 void bM0(int b,int y0,int y1,float f,out vec4 r0,out vec4 r1,out vec4 r2);
@@ -387,3 +390,9 @@ if(aAnim.y>-.5&&_sty()==${STY.shuffle}){float _kq0=_b0>=1&&_b0<=13?1.:0.,_kq1=_b
 if(_ka>0.){float _kc=cos(_ka),_kn=sin(_ka),_ky=transformed.y-${pivot};transformed.yz=vec2(${pivot}+_ky*_kc-transformed.z*_kn,_ky*_kn+transformed.z*_kc);}}`);
 }
 const SWAY = { value: STYLES.map(s => s[5]) };
+// 긴소매 몫 (추정): 체감온도 8도 아래(겨울옷 철, look.js TEMP_SEA와 같은 경계)는 모두, 8~23도는 85%, 23도 이상은 12%(사무실 셔츠, 햇빛 가리개 토시)
+// 실황이나 평년 체감온도가 없으면 달로 (11~3월 겨울, 6~8월 여름: look.js seasonOf)
+export const sleeveShare = (t, mo) => !Number.isFinite(t) ? (mo >= 11 || mo <= 3 ? 1 : mo >= 6 && mo <= 8 ? .12 : .85) : t < 8 ? 1 : t < 23 ? .85 : .12;
+export const SLEEVE = { value: 1 };
+// 이 사람(군중 aLk 세 값)이 지금 긴소매인가: 셰이더와 같은 해시라 20 m에서 근거리 아바타로 바뀌어도 같다
+export const longSleeve = lk => !!lk && ((Math.abs(lk[2]) % 997) * .0137 + (Math.abs(lk[0]) % 991) * .0071) % 1 < SLEEVE.value;
