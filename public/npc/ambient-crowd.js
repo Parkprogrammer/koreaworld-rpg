@@ -256,7 +256,7 @@ export function createAmbientSim(N, rand = Math.random) {
   const latBase = c => c.c <= 3 ? .8 : c.c === 4 ? .6 : .55;
   let EE = null;
   // open paving beside the line (setbacks, station squares) counts only along main roads in station and commercial zones
-  const openSide = c => c.c <= 1 && (c.zn === 'subway' || c.zn === 'commercial');
+  const openSide = c => c.c >= 5 && !c.yd && !c.plaza && !c.trail ? 2 : c.c <= 1 && (c.zn === 'subway' || c.zn === 'commercial');
   function room(c) {
     if (c._wr !== undefined) return;
     const b = latBase(c), op = openSide(c); let r = 1e9, l = 1e9, n = 0;
