@@ -422,11 +422,20 @@
     fmemo.clear();
   }
   // en: a place name in English for search ("Gyeongbokgung" finds 경복궁), dictionary first, else romanized; works in Korean mode too
+  // Search needs a distinct name. A generic display fallback such as "Apartment complex"
+  // would collapse every unrecognised housing brand into the same search result.
+  function searchName(s) {
+    if (typeof s !== 'string' || !s) return '';
+    const exactName = exact.get(sq(s));
+    if (exactName != null) return exactName;
+    const value = romanize(s, 1);
+    return PTYPE.some(([, generic]) => value === generic) ? s : value;
+  }
   window.__i18n = {
     enable, disable, dispose,
     tr: s => (on ? tr(s) : s),
     place: (s, dflt) => (on && typeof s === 'string' && HAN.test(s) ? placeEn(s, dflt) : s),
-    en: s => (typeof s === 'string' && s ? (exact.get(sq(s)) ?? romanize(s, 1)) : ''),
+    en: searchName,
     get on() { return on; },
   };
 })();

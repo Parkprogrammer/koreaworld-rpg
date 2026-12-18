@@ -129,7 +129,7 @@ for (const [x,z,regional] of [[0,0,false],[175000,267000,true]]) {
     h.speed(left,ek,15); const lp = left.pk === ek;
     left.pk = null; left.turn = 0; h.speed(left,ek,15);
     h.speed(u,ek,15);
-    globalThis.__hdThroughLanes = 1; const t = {...left, motion:[62], turn:0, nx:{dx0:1,dz0:0}, pk:null}; left.pk = null; h.speed(t,ek,15); delete globalThis.__hdThroughLanes;
+    const t = {...left, motion:[62], turn:0, nx:{dx0:1,dz0:0}, pk:null}; left.pk = null; h.speed(t,ek,15);
     h.dispose();
     return [k, lp, u.pk === ek, t.pk === ek];
   };

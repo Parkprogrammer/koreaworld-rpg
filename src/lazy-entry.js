@@ -12,7 +12,7 @@ import { wanted, lifeText } from './traffic/street-life.js';
 import { FleetSpecs } from './fleet/specs.js';
 import './mobile-touch.css';
 import './avatar/avatar.css';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { GLTFLoader } from './gltf-lazy.js';
 import { createSearchManager, parseExternalMapInput, loadSearchBody } from './search/index.js';
 import { createTrafficManager, loadTrafficPack } from './traffic/index.js';
 import { createStreetlights } from './props/streetlights.js';

@@ -272,6 +272,36 @@ export function bakeArmStyles(bones, texWidth, ids, joints, { out, styles, arche
 }
 export const BAKE_WIDTH = CW;
 
+// 걸음걸이를 바꾸는 순간: 스타일 차이는 대부분 Walk 행을 Idle 쪽으로 줄이거나 늘린 것이라 팔다리가 몸 옆을 지나는 장면(Walk와 Idle이 가장 가까운 두 장면,
+// 반 주기 간격)에서 바꾸면 튀는 폭이 가장 작다. 아키타입마다 그 위상을 원래 뼈 텍스처에서 찾아 둔다.
+const NEUTRAL = new Map();
+export function neutralPhases(bones, texWidth, ids) {
+  const M = (row, b) => { const o = (row * texWidth + b * 3) * 4; return bones.subarray(o, o + 12); };
+  for (const [ar, id] of ids.entries()) {
+    // 1/64 주기 간격으로 장면 사이를 보간해 Walk와 Idle의 차이(손목, 아래팔, 발목, 정강이)를 잰다
+    const d = [];
+    for (let q = 0; q < 64; q++) {
+      const c = q >> 2, c1 = (c + 1) % 16, f = (q & 3) / 4;
+      let e = 0;
+      for (const [b, wt] of [[8, 1], [9, 2], [12, 1], [13, 2], [15, .5], [16, 1], [18, .5], [19, 1]]) {
+        const A = M(ar * 48 + c, b), A1 = M(ar * 48 + c1, b), B = M(ar * 48 + 16, b);
+        for (let i = 0; i < 12; i++) e += wt * (A[i] + (A1[i] - A[i]) * f - B[i]) ** 2;
+      }
+      d.push(e);
+    }
+    const q1 = d.indexOf(Math.min(...d)), far = d.map((v, q) => Math.min((q - q1 + 64) % 64, (q1 - q + 64) % 64) >= 20 ? v : Infinity), q2 = far.indexOf(Math.min(...far));
+    NEUTRAL.set(id, [q1 / 64, q2 / 64]);
+  }
+  return NEUTRAL;
+}
+// 지금 위상에서 바꿔도 되는가 (서 있거나, 팔다리가 몸 옆을 지나는 0.06 주기 안). 표를 모르면 언제든 바꾼다
+export function switchOk(id, phase, walking = true) {
+  const n = walking && NEUTRAL.get(id);
+  if (!n) return true;
+  const f = phase - Math.floor(phase);
+  return n.some(c => { const x = Math.abs(f - c); return Math.min(x, 1 - x) < .03; });
+}
+
 // 군중 정점 셰이더: 걷기 행의 머리, 팔, 다리 뼈는 구운 텍스처 uW에서 읽는다(스타일 번호는 aAnim.y, styPose).
 // 손잡이를 잡은 팔(aFade.w)은 원래 뼈와 IK 그대로. 옆 흔들림은 상체(배~손목)를 허리 높이 기준으로 걸음 주기에 맞춰 좌우로 기울인다.
 export function walkStyleShader(sh, styleTex, archCount) {
