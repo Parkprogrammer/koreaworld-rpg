@@ -85,7 +85,7 @@ export async function toggle(force) {
   S.on = on; const g = S.g;
   if (on) {
     g.scene.add(S.grp); const r = pick(); say(r);
-    if (!S.ml) { S.ml = 1; (globalThis.__mapLayers ||= []).push(drawMap); }
+    if (!S.ml) { S.ml = 1; (globalThis.__mapLayers ||= []).push(drawMap); (globalThis.__mapHits ||= []).push(mapHit); }
     cityList().then(l => { const n = l.filter(p => p.k === 1).length; if (S.on && n) setTimeout(() => S.on && g.toast?.(`🗺️ ${L('서울 전체')}: ${L('힘든 사람')} ${n}. ${L('큰 지도(M)에서 어디 있는지 볼 수 있어요')}`), 4500); });
     S.told.clear(); S.tm = setInterval(() => { if (D.hidden || !S.on) return; pick(); if (G()?.map?.bigOpen) cityList(); }, 1000);
   } else {
@@ -134,6 +134,18 @@ function drawMap(bg, X, Z) {
   bg.font = `700 ${14 * k}px system-ui,-apple-system,sans-serif`; const w = bg.measureText(t).width;
   bg.fillStyle = '#0f1b33d9'; bg.beginPath(); bg.roundRect?.(10 * k, 44 * k, w + 20 * k, 26 * k, 10 * k); bg.fill(); bg.fillStyle = '#bfdbfe'; bg.fillText(t, 20 * k, 62 * k);
   bg.restore();
+}
+// 큰 지도에서 점을 누르면 그 사람 자리를 목적지로 (지도의 장소 고르기와 같은 흐름, 이름과 이유가 붙는다). m: 화면 1 px당 미터
+export function nearDot(list, x, z, m, toXZ) {
+  let best = null, bd = 16 * m;
+  for (const p of list || []) { const q = toXZ(p.lat, p.lon); if (!q) continue; const d = Math.hypot(q[0] - x, q[1] - z); if (d < bd) { bd = d; best = [p, q]; } }
+  return best;
+}
+function mapHit(x, z, m) {
+  if (!S?.on || !CM?.list?.length) return null;
+  const b = nearDot(CM.list, x, z, m, xz); if (!b) return null;
+  const [p, q] = b, why = p.k === 1 ? L(WHY[p.sit] || '') : L('마음이 풀린 사람');
+  return { x: q[0], z: q[1], label: `${p.k === 1 ? '💙' : '💛'} ${L(p.n.displayName)} (${why})` };
 }
 export const state = () => ({ on: !!S?.on, need: S?.blue.list.length || 0, warm: S?.gold.list.length || 0 });
 export const lists = () => S ? { need: S.blue.list, warm: S.gold.list } : null;
