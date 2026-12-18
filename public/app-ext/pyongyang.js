@@ -2,7 +2,7 @@
 // The UV cells match scripts/north/model-kit.mjs. Every window, surface pattern and sign is drawn locally.
 const { sin, cos, PI } = Math;
 const size = 256;
-function paint(THREE, lamps, regional, station, art) {
+function paint(THREE, lamps, regional, station, art, ink) {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = size*4;
   const g = canvas.getContext('2d');
@@ -25,6 +25,7 @@ function paint(THREE, lamps, regional, station, art) {
     g.translate(cell%4*size,Math.floor(cell/4)*size);
     g.beginPath(); g.rect(0,0,size,size); g.clip();
     fill(0,0,size,size,lamps?'#000':'#fff');
+    if(ink?.(g,cell,lamps)) { g.restore(); continue; }
     if([1,2,3,4,5,6,12,13,14,15].includes(cell)) {
       for(let i=0;i<8;i++)for(let j=0;j<8;j++) {
         const x=i*32,y=j*32,r=rnd(),lit=r>.79;
@@ -175,7 +176,7 @@ export function decoder(T,buf) {
   const dv=new DataView(buf), length=dv.getUint32(0,true), base=4+length;
   const directory=new Map(JSON.parse(new TextDecoder().decode(new Uint8Array(buf,4,length))).map(p=>[p.key,p]));
   const linear=Array.from({length:256},(_,i)=>new T.Color(i*0x010101).r);
-  function geo([offset,count]) {
+  function geo([offset,count],shine) {
     const g=new T.BufferGeometry(), pos=new Float32Array(count*3), col=new Float32Array(count*3), uv=new Float32Array(count*2);
     for(let i=0,k=base+offset;i<count;i++,k+=13){
       for(let j=0;j<3;j++){
@@ -188,7 +189,21 @@ export function decoder(T,buf) {
     g.setAttribute('position',new T.BufferAttribute(pos,3));
     g.setAttribute('color',new T.BufferAttribute(col,3));
     g.setAttribute('uv',new T.BufferAttribute(uv,2));
-    g.computeVertexNormals(); g.computeBoundingSphere();
+    g.computeVertexNormals();
+    if(shine!=null){
+      // The last faces have a burnished finish, with the two texture words
+      // holding a normal in octahedral coordinates instead of an atlas cell.
+      const n=g.getAttribute('normal'), v=new T.Vector3();
+      for(let i=shine;i<count;i++){
+        const x=2*uv[2*i]-1,y=2*uv[2*i+1]-1,z=1-Math.abs(x)-Math.abs(y);
+        const t=Math.max(0,-z);
+        v.set(x+(x<0?t:-t),y+(y<0?t:-t),z).normalize();
+        n.setXYZ(i,v.x,v.y,v.z);
+      }
+      if(shine)g.addGroup(0,shine,0);
+      g.addGroup(shine,count-shine,1);
+    }
+    g.computeBoundingSphere();
     return g;
   }
   return { directory, geo };
@@ -197,7 +212,9 @@ export function decoder(T,buf) {
 function collisions(p,rects) {
   const c=cos(p.r),s=sin(p.r);
   return rects.map(([top,low,...ring])=>{
-    const pts=new Float32Array(ring.length);
+    // The far north is over 500 km from the origin. Rounding each corner to
+    // a float there can displace opposite sides of a stair by a few cm.
+    const pts=new Float64Array(ring.length);
     let x0=Infinity,z0=Infinity,x1=-Infinity,z1=-Infinity;
     for(let i=0;i<ring.length;i+=2){
       const x=pts[i]=p.x+c*ring[i]-s*ring[i+1],z=pts[i+1]=p.z+c*ring[i+1]+s*ring[i];
@@ -278,12 +295,37 @@ function stationClock(T,group,site) {
   };
 }
 
-export function createPyongyang({ scene, sites, collider, blocks, models, name = '평양', art, station, registerTread }) {
+// Neighbouring heritage packs share one pair of atlases. Evicting the last
+// one releases both textures and any reflective finish.
+function finishes(T,regional,station,art,ink) {
+  const stone=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,map:paint(T,false,regional,station,art,ink),
+    emissive:0xfff7e7,emissiveMap:paint(T,true,regional,station,art,ink),emissiveIntensity:0});
+  let metal;
+  return { stone, users:0,
+    cast() {
+      metal ||= new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,metalness:.29,roughness:.42,emissive:0x80452a,emissiveIntensity:.32});
+      return [stone,metal];
+    },
+    reflect(hour){
+      if(metal)metal.emissiveIntensity=.035+.31*Math.max(0,cos((hour-12)*PI/13));
+    },
+    close(){
+      stone.map.dispose();
+      stone.emissiveMap.dispose();
+      stone.dispose();
+      metal?.dispose();
+    },
+  };
+}
+
+export function createPyongyang({ scene, sites, collider, blocks, models, name = '평양', art, station, registerTread, shared, ink }) {
   const T=globalThis.__game.THREE, group=new T.Group();
   group.name=name;
   const { directory, geo }=decoder(T,models);
-  const material=new T.MeshLambertMaterial({ vertexColors:true,side:T.DoubleSide,map:paint(T,false,!blocks,station,art),
-    emissive:0xfff7e7,emissiveMap:paint(T,true,!blocks,station,art),emissiveIntensity:0 });
+  const palette=shared?.palette || finishes(T,!blocks,station,art,ink);
+  if(shared)shared.palette=palette;
+  palette.users++;
+  const material=palette.stone;
   const shapes=[];
   const objects=sites.map(p=>{
     const spec=directory.get(p.key);
@@ -305,28 +347,30 @@ export function createPyongyang({ scene, sites, collider, blocks, models, name =
       collider.removeExtra?.(shapes);
       group.traverse(item=>{
         item.geometry?.dispose();
-        if(item.material && item.material!==material)item.material.dispose();
+        if(item.material && item.material!==material && !Array.isArray(item.material))item.material.dispose();
         if(item.isInstancedMesh)item.dispose();
       });
-      material.map.dispose();
-      material.emissiveMap.dispose();
-      material.dispose();
+      if(!--palette.users) {
+        palette.close();
+        if(shared)shared.palette=null;
+      }
     },
     update(pos, loaded) {
-      const center=sites[0];
-      group.visible=Math.hypot(pos.x-center.x,pos.z-center.z)<15500;
+      group.visible=sites.some(p=>(pos.x-p.x)**2+(pos.z-p.z)**2<(shared?4300:15500)**2);
       if(!group.visible)return;
       const hour=globalThis.__game.clockH?.() ?? 12;
       clock?.(pos,hour);
+      palette.reflect(hour);
       material.emissiveIntensity=Math.max(.09,Math.min(1,Math.abs(hour-12)-5.65))*.95;
       for (const p of objects) {
         const d=Math.hypot(pos.x-p.x,pos.z-p.z);
-        const level=d<(p.key==='rungrado'?1400:870)?'near':d<(p.h>=130?7500:4200)?'far':null;
+        const level=d<(p.key==='rungrado'?1400:p.near||870)?'near':d<(p.h>=130?7500:4200)?'far':null;
         if(level===p.level)continue;
         p.level=level;
         if(p.mesh){group.remove(p.mesh);p.mesh.geometry.dispose();p.mesh=null;}
         if(!level)continue;
-        const mesh=p.mesh=new T.Mesh(geo(p.spec[level]),material);
+        const shine=p.spec[level+'Shine'];
+        const mesh=p.mesh=new T.Mesh(geo(p.spec[level],shine),shine==null?material:palette.cast());
         mesh.position.set(p.x,p.y,p.z);mesh.rotation.y=-p.r;
         mesh.name=p.name;mesh.receiveShadow=true;mesh.castShadow=level==='near';
         group.add(mesh);

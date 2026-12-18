@@ -1062,6 +1062,8 @@ export function createMetroFlow(opt = {}) {
         t[0] -= 1;
         let a = pool.shift()?.a;
         if (!a) a = backgroundWalker(crowd, ctx);
+        // a train wave can outrun the people free to borrow: keep up to 4 waiting for the next free one (Seoul pulse only)
+        if (!a && opt.pulse) t[0] = Math.min(t[0] + 1, 4);
         if (a) {
           saveRb(a);
           const h = (stats.up * 2654435761) >>> 0, L = 12 + (h % 7), x0 = m.mx + fx * -1.2, z0 = m.mz + fz * -1.2, x1 = m.mx + fx * 3, z1 = m.mz + fz * 3;
@@ -1237,8 +1239,12 @@ export function createTerminalFlow() {
 // Same borrowing as the bus riders (saveRb / restoreRb). Estimated behaviour (no ridership or stop-level demand data).
 export const WAIT_NEAR = 140, WAIT_SH = 5, WAIT_MAX = 4, WAIT_PEAK = 4, WAIT_DOOR = 16, WAIT_LONG = 240, WAIT_HOLD = 60, WAIT_HOLDBUS = 8;
 // ev: 행사 인파 배율(evCrowd, 경기 끝나고 가까운 정류장에 줄이 길어짐, 추정), 줄은 여전히 WAIT_MAX까지
-export const waitTarget = (h, hk, we = false, ev = 1) => Math.min(WAIT_MAX, Math.floor(WAIT_PEAK * pedDensity(h, we) * ev * (0.6 + (hk % 5) * 0.2) + ((hk >>> 5) % 10) / 10));
-export function createShelterWait(riders) {
+// Seoul city buses: about 4.4 million boardings a day over some 11,000 stops (Seoul bus statistics, rounded), so a stop takes on
+// roughly 400 a day, 25 to 40 an hour at the commute peaks; with several routes calling every few minutes about 3 to 6 people wait
+// at once, more at the trunk stops. WAIT_SEOUL: [peak, cap]; estimated
+export const WAIT_SEOUL = [6, 7];
+export const waitTarget = (h, hk, we = false, ev = 1, pk = WAIT_PEAK, mx = WAIT_MAX) => Math.min(mx, Math.floor(pk * pedDensity(h, we) * ev * (0.6 + (hk % 5) * 0.2) + ((hk >>> 5) % 10) / 10));
+export function createShelterWait(riders, opt = {}) {
   const S = new Map(), pool = [], walkers = [], calls = new Map();
   const stats = { shelters: 0, joined: 0, boarded: 0, gaveUp: 0, maxWait: 0, calls: 0, perCall: [] };
   const hash = (x, z) => (Math.imul(Math.round(x * 2), 0x9e3779b1) ^ Math.imul(Math.round(z * 2), 0x85ebca6b)) >>> 0;
@@ -1272,7 +1278,7 @@ export function createShelterWait(riders) {
         if (S.has(k)) continue;
         const tl = Math.hypot(s.tx, s.tz) || 1, ux = s.tx / tl, uz = s.tz / tl, nx = -uz, nz = ux, hk = hash(s.x, s.z);
         // stand spots: along the shelter (or around the pole, 2.3 m back along the road, 0.9 m toward it), on the pavement if one is
-        const base = s.k === 2 ? [[-2.3, -0.2], [-3.4, -0.2], [-1.2, -0.2], [-4.5, -0.2]] : s.k === 1 ? [[-1, -0.2], [1, -0.2], [0, 0.3], [-2.2, -0.4]] : [[-2.4, -0.3], [-0.8, -0.3], [0.8, -0.3], [2.4, -0.3]];
+        const base = s.k === 2 ? [[-2.3, -0.2], [-3.4, -0.2], [-1.2, -0.2], [-4.5, -0.2]] : s.k === 1 ? [[-1, -0.2], [1, -0.2], [0, 0.3], [-2.2, -0.4]] : [[-2.4, -0.3], [-0.8, -0.3], [0.8, -0.3], [2.4, -0.3]].concat(opt.seoul ? [[-3.8, -0.6], [3.8, -0.6], [-1.6, -1.1], [1.6, -1.1]] : []); // Seoul: past the ends and toward the kerb when it fills
         const slots = base.map(([u, v]) => { for (const dv of [0, 0.5, -0.5]) { const x = s.x + ux * u + nx * (v + dv), z = s.z + uz * u + nz * (v + dv); if (!ctx.ok || ctx.ok(x, z)) return [x, z]; } return [s.x + ux * u + nx * v, s.z + uz * u + nz * v]; });
         S.set(k, { x: s.x, z: s.z, ux, uz, nx, nz, hk, slots, line: [], t: 2 + hk % 4, yaw: Math.atan2(-nx, -nz) });
       }
@@ -1280,7 +1286,7 @@ export function createShelterWait(riders) {
       stats.shelters = keep.size;
     }
     for (const q of S.values()) {
-      const want = waitTarget(h, q.hk, !!ctx.we, evCrowd(q.x, q.z));
+      const want = opt.seoul ? waitTarget(h, q.hk, !!ctx.we, evCrowd(q.x, q.z), WAIT_SEOUL[0], WAIT_SEOUL[1]) : waitTarget(h, q.hk, !!ctx.we, evCrowd(q.x, q.z));
       if ((q.t -= dt) <= 0 && q.line.length < want) {
         q.t = 5 + (q.hk + stats.joined) % 5;
         let a = (crowd || []).filter(v => idle(v) && Math.hypot(v.x - q.x, v.z - q.z) < 35).sort((u, v) => Math.hypot(u.x - q.x, u.z - q.z) - Math.hypot(v.x - q.x, v.z - q.z))[0];
@@ -1297,7 +1303,7 @@ export function createShelterWait(riders) {
     for (const [ag,c] of calls) if (!busInService(ag, c.spawn) || ag.doorAt !== c.at || !agents?.includes(ag)) close(ag,c);
     // a regional bus standing at a shelter takes on its riders through the front door
     for (const ag of agents || []) {
-      const m = ag.motion, dw = ag.isBus && busInService(ag, ag.spawnN) && ag.edge?.kr && m[2] > 0 && ag._dw > 0;
+      const m = ag.motion, dw = ag.isBus && busInService(ag, ag.spawnN) && ag.edge && !ag.edge.kr === !!opt.seoul && m[2] > 0 && ag._dw > 0;
       let c = calls.get(ag);
       if (!dw) { if (c) close(ag,c); continue; }
       if (!c) {

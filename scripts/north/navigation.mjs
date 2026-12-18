@@ -2,11 +2,41 @@
 // codeAt even on the islands. No terrain, models or demographics here.
 import { readFileSync as read, writeFileSync as write } from 'node:fs';
 import { inflateRawSync, deflateRawSync } from 'node:zlib';
+import { seaWalk } from '../../public/app-ext/north-land.js';
 const url = name => new URL('../../public/'+name,import.meta.url);
 const world = name => inflateRawSync(read(url('north/'+name+'.bin')));
 const grid=world('surface');
 const nx=grid.readUInt16LE(12)*8, nz=grid.readUInt16LE(14)*8;
 const bytes=grid.subarray(16+7*nx*nz/64);
+const { cities,places,sites }=JSON.parse(world('atlas'));
+// The 250 m coastline misses narrow piers and the ends of the western
+// breakwaters. Add only cells touched by their actual walkable edges.
+// Water and the southern region table are independent of this travel mask.
+const x0=grid.readInt32LE(4), z0=grid.readInt32LE(8);
+const { origin:o }=JSON.parse(read(url('chunks/manifest.json')));
+for(const p of sites.filter(s=>['walkway','jangdok','wsLocks'].includes(s.key))) {
+  const r=p.angle*Math.PI/180, c=Math.cos(r), s=Math.sin(r);
+  const east=(p.lon-o.lon)*o.kx-x0, south=(o.lat-p.lat)*o.kz-z0;
+  const line=(x,z,a,b)=>{
+    const n=Math.ceil(Math.hypot(a-x,b-z)/5)||1;
+    for(let k=0;k<=n;k++) {
+      const u=x+(a-x)*k/n, v=z+(b-z)*k/n;
+      const i=Math.floor((east+c*u-s*v)/250), j=Math.floor((south+s*u+c*v)/250);
+      bytes[j*nx+i] ||= p.key==='wsLocks'?14:7; // Nampo or Kangwon
+    }
+  };
+  if(p.key==='walkway'){
+    for(let i=1;i<seaWalk.length;i++)line(...seaWalk[i-1],...seaWalk[i]);
+    continue;
+  }
+  const pack=world(p.pack),length=pack.readUInt32LE();
+  const desc=JSON.parse(pack.subarray(4,4+length)).find(s=>s.key===p.key);
+  for(const k of desc.treads){
+    const [, ,x,z,a,b,u,v,h,d]=desc.colliders[k];
+    line(x,z,a,b);line(a,b,u,v);line(u,v,h,d);line(h,d,x,z);
+  }
+}
+write(url('north/surface.bin'),deflateRawSync(grid,{level:9}));
 const rows=[], offsets=[];
 for (let j=0;j<nz;j++) {
   offsets.push(rows.length);
@@ -29,7 +59,6 @@ for(let j=0;j<nz;j++) for(let i=offsets[j];i<offsets[j+1];i++) {
 }
 write(url('data/frontier.bin'),deflateRawSync(data,{level:9}));
 
-const { cities,places,sites }=JSON.parse(world('atlas'));
 const pins=sites.map(p=>[p.name,p.en,p.lat,p.lon,'l',p.city || '평양시']);
 write(url('data/peninsula.json'),JSON.stringify({
   cities, places:[...places,...pins],
