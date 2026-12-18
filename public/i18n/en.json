@@ -9013,6 +9013,7 @@
   "연속 {s}일째 목표 달성": "Daily goal met {s} days in a row",
   "오늘 소원을 들어준 사람 {c}/3명": "Wishes granted today: {c}/3",
   "오늘 소원을 들어준 사람 {c}/{g}명": "Wishes granted today: {c}/{g}",
+  "오늘 도운 사람 {c}/{g}명 (소원, 집 찾아가기)": "People helped today: {c}/{g} (wishes, home visits)",
   "오늘의 목표 달성! 연속 {s}일째, 보너스 경험치 +{x}, {w}원": "Daily goal met! {s} days in a row, bonus XP +{x}, {w} won",
   "외로워 보이는 사람에게 깃들어 오늘의 소원을 들어주세요. 하루 세 명을 채우면 보너스.": "Possess someone who seems to be struggling and grant their wish. Help three people a day for a bonus.",
   "3D 화면을 드래그하면 아바타를 돌려 볼 수 있어요.": "Drag the 3D view to turn your avatar around.",
@@ -13656,5 +13657,7 @@
   "퇴근하고 왔더니 문 앞에 귤 봉지. 힘내라고 써 있음. 오늘 좀 버틸 만했다": "Came home from work to a bag of tangerines at the door. It said hang in there. Today felt a bit more bearable",
   "경비실에서 뭐 맡겨 놨다길래 갔더니 귤이랑 쪽지. 누구세요..": "The security office said something was left for me. Tangerines and a note. Who are you..",
   "경비원분이 누가 두고 갔다고 귤을 주심. '힘내요' 쪽지. 모르는 사람인데 고맙다": "The guard handed me tangerines someone left. A 'hang in there' note. A stranger, but thank you",
-  "택배인 줄 알았는데 귤 한 봉지랑 쪽지였다. 이런 게 아직 있구나": "Thought it was a parcel, but it was a bag of tangerines and a note. Things like this still happen"
+  "택배인 줄 알았는데 귤 한 봉지랑 쪽지였다. 이런 게 아직 있구나": "Thought it was a parcel, but it was a bag of tangerines and a note. Things like this still happen",
+  "오늘 도운 사람 {0}/{1}명": "People helped today: {0}/{1}",
+  "🔥 {0}일 연속 하루 목표를 채웠어요. 오늘도 {1}명을 도우면 이어져요.": "🔥 You met the daily goal {0} days in a row. Help {1} people today to keep it going."
 }
