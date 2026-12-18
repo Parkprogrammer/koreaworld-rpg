@@ -1797,7 +1797,7 @@ export function createNpcManager(
     const key = `${~~(h * 4)}:${wKey}:${wkEnd}:${nets.length}`;
     if (key !== ambKey || nets !== ambNets && nets.length !== ambNets?.length) {
       // people per chunk and the chain weight sum per chunk, once per quarter hour or net change
-      ambKey = key; ambLen.clear(); ambRho.clear(); ambFlow.clear(); ambE.netsChanged = true;
+      ambKey = key; ambLen.clear(); ambRho.clear(); ambFlow.clear(); ambCapF.clear(); ambE.netsChanged = true;
       const share = ambM.AMB.share, cw = ambM.classWeight, zs = new Map();
       for (const n of nets) for (const c of n.chs) {
         const k = c.tx + ',' + c.tz, w = c.l * (c.v || .5) * cw(c.c);
@@ -1817,7 +1817,9 @@ export function createNpcManager(
         if (night && dens) {
           const nl = pl?.nightW?.((tx + .5) * CS, (tz + .5) * CS) || 0, cmF = z.w ? z.cm / z.w : 0;
           const keep = nl * nk(h, 'nl', late) + (1 - nl) * (cmF * nk(h, 'cm', late) + (1 - cmF) * nk(h, 'res', late));
-          out = max(out, dens.outdoorAt(tx, tz, 19.5, wkEnd) * mulE * keep);
+          // the evening crowd is often above the pavement cap on busy streets, so the night share thins the cap too
+          const eve = dens.outdoorAt(tx, tz, 20.5, wkEnd) * mulE;
+          out = max(out, eve * keep); if (eve > 0) ambCapF.set(k, min(1, out / eve));
         }
         ambRho.set(k, out * (z.w ? z.s / z.w : .2) * outF(h) * rain / max(500, W)); // people per unit chain weight
         ambFlow.set(k, dens?.flowAt(tx, tz, h, wkEnd) || null);
@@ -1854,7 +1856,7 @@ export function createNpcManager(
     }
   }
   let ambKids = .04, ambM = null, ambWait = 0;
-  const ambOth = new Float32Array(2 * 160), ambFlow = new Map();
+  const ambOth = new Float32Array(2 * 160), ambFlow = new Map(), ambCapF = new Map();
   const ambGh = [], ambGhP = [];
   const ambCross = { x: 0, z: 0, y: 0, spd: 1.35, _np: {} };
   const ambE = {
@@ -1863,6 +1865,7 @@ export function createNpcManager(
     // people per metre on a chain: the chunk's people per unit weight x the chain's weight per metre (v x class)
     density: c => (ambRho.get(c.tx + ',' + c.tz) || 0) * (c.v || .5) * ambM.classWeight(c.c),
     flow: c => ambFlow.get(c.tx + ',' + c.tz) || null,
+    capF: c => ambCapF.get(c.tx + ',' + c.tz) ?? 1,
     // which side of the chain is the kerb (carriageway within 3.5 m): +1 for the +lat side (-tz, tx), else -1
     kerb: (x, z, nx, nz) => coll.kindAt?.(x + nx * 3.5, z + nz * 3.5) === 1 ? 1 : coll.kindAt?.(x - nx * 3.5, z - nz * 3.5) === 1 ? -1 : 0,
     // pavement on each side of the chain line (metres along +lat and -lat, .7 m steps to 12 m), null when the line is not on pavement.

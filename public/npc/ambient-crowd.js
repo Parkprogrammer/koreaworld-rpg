@@ -39,10 +39,10 @@ export const AMB = {
   churn: 1 / 240,  // doorway exits per second of walking (estimated)
 };
 
-// Night: what share of a chunk's evening (19:30) outdoor people is still on the street at hour h (estimated, simplified).
+// Night: what share of a chunk's evening (20:30) outdoor people is still on the street at hour h (estimated, simplified).
 // The offline day curves (citizen-density curves.json) send nearly everyone home by 22:00, but nightlife districts stay busy past
 // midnight (bars, clubs, last trains, taxis) and Friday and Saturday nights run later. Rows: hour 21..29 (29 = 5 a.m.).
-// nl: nightlife district (npc-places nt), cm: other commercial or station chunk, else residential. late: Friday or Saturday night.
+// Relative to 20:30 (the floor eases in from there). nl: nightlife district (npc-places nt), cm: other commercial or station chunk, else residential. late: Friday or Saturday night.
 // Shape only from the general pattern (late card spending and living population in nightlife areas peak 20 to 23 h and fall
 // through the small hours, quieter since 2020); the numbers are model estimates, not counts.
 export const NIGHT = {
@@ -162,12 +162,12 @@ export function createAmbientSim(N, rand = Math.random) {
       const dx = c.x - E.px, dz = c.z - E.pz, r = R + c.l * .5;
       if (abs(dx) > r || abs(dz) > r) continue;
       const dd = hypot(dx, dz); if (dd > r) continue;
-      const rho = min(zoneCap(c), E.density(c)); if (!(rho > 0)) continue;
+      const rho = min(zoneCap(c) * (E.capF ? E.capF(c) : 1), E.density(c)); if (!(rho > 0)) continue; // capF: night share of the cap
       const inside = min(1, max(.15, (R - dd) / c.l + .5)), w = rho * c.l * inside;
       cands.push(c); candW.push(w); candT += w;
     }
     target = min(N, round(candT));
-    stats.target = target;
+    stats.target = target; stats.want = round(candT); // before the cap
   }
   function pickChain() {
     let r = rand() * candT;
