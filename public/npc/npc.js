@@ -42,6 +42,7 @@ const { min, max, sin, cos, atan2, abs, round, floor, sqrt } = Math;
 // 병합 NPC 메시: 다른 아키타입 정점은 셰이더 첫머리에서 클립 밖 한 점으로 보내고 반환(면적 0 → 래스터 없음, 본 텍스처 조회 생략)
 const fold = (sh, dec) => { sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\n${dec}attribute float aKd;`).replace(/void\s+main\s*\(\s*\)\s*\{/, 'void main(){\nif(abs(aKd-aAnim.z)>.5){gl_Position=vec4(0,0,2,1);return;}'); };
 const MAX_VIS = 64, CORE_VIS = 14, CROWD_MAX = 40, CS = 500, D = document;
+const LAUGH = ['하하', '아하하', '후후']; // 듣다가 웃는 사람의 짧은 말풍선
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt()};`);
 const show = (e, v) => { e.style.display = v ? 'block' : 'none'; }, cls = (e, c, v) => e?.classList.toggle(c, !!v);
 const d2 = (ax, az, bx, bz) => hy(ax - bx, az - bz);
@@ -452,17 +453,6 @@ export function createNpcManager(
               if (pw ? rfA(tx2, tz2) <= -1e8 && coverAt(tx2, tz2) !== 3 : y2 > -1e8 && swA(tx2 + nx * .22, tz2 + nz * .22) > -1e8 && swA(tx2 - nx * .22, tz2 - nz * .22) > -1e8 && rfA(tx2, tz2) <= -1e8 && coverAt(tx2, tz2) !== 3) { vx = tx2; vz = tz2; sy = y2; lw = w2; break; }
             }
             if (deck && sy > -1e8 && lowHeadroom(vx, vz)) sy = -1e9;
-            // the through zone, not the kerb: Seoul pavements keep trees, poles and tactile paving in the metre or so beside the
-            // carriageway (estimated 1.6 m on main roads, 1 m on side streets), so the line moves out when the pavement has room
-            if (!pw && !path && sy > -1e8 && coll.kindAt) {
-              const K = w.c <= 3 ? 1.6 : 1; let dk = 0;
-              while (dk < K && coll.kindAt(vx - nx * (dk + .3), vz - nz * (dk + .3)) === 2) dk += .3;
-              if (dk < K) {
-                let ro = 0; while (ro < 3 && coll.kindAt(vx + nx * (ro + .3), vz + nz * (ro + .3)) === 2) ro += .3;
-                const sh = max(0, min(K - dk, ro - 1.3));
-                if (sh > .05) { const y2 = swA(vx + nx * sh, vz + nz * sh); if (y2 > -1e8 && abs(y2 - sy) < .3) { vx += nx * sh; vz += nz * sh; sy = y2; } }
-              }
-            }
             if (sy <= -1e8) { if (reg && raw.length) gap = 1; else flush(); continue; }
             const last = raw.at(-1), ds = last ? d2(vx, vz, last[0], last[1]) : 0;
             if (last && (ds > (gap ? GAP_MAX : 9.5) || (ds > .4 && abs(sy - last[2]) / ds > .145) || (gap && !sideOk(last[0], last[1], vx, vz, ds, 1)))) flush();
@@ -2286,7 +2276,7 @@ export function createNpcManager(
       // 아이는 보호자 곁에 그대로 둔다. 건널목 대기 줄에서는 나란히 선다
       const grp = g && !g.ab && a.cmp && g.wt > 1 && g.wt < 99 && !g.sit && !g.xg && !g._crossWalk && !a.sit;
       if (rw) {} else if (grp) [tx, tz] = chatXY(g, a);
-      else if (g && !g.ab) [tx, tz] = kidXY(g, a.ks);
+      else if (g && !g.ab) [tx, tz] = kidXY(g, a.soloCanopy && g.soloCanopy ? a.ks * 1.8 : a.ks); // 둘 다 우산을 쓰면 우산이 겹치지 않게 옆으로 더 벌어져 걷는다
       else { cacheWayTarget(a, stillPlayer); tx = a._tx; tz = a._tz; }
       const rem = d2(tx, tz, a.x, a.z);
       // [BLDG-B] crowd citizens are made without wt (mkA, isCrowd): `undefined < .05` is false, so they crossed without looking at the
@@ -2310,7 +2300,11 @@ export function createNpcManager(
       }
       const nc = a.talkT > 0 && a.w, spc = a.specT > 0, hl = a.hl && !ride, gr = a.grT > 0 && a.grW;
       // 맞장구: 듣는 쪽은 1.6~2.6초마다 고개를 끄덕인다 (한국어 대화는 맞장구가 잦다, Young과 Lee 2004; 간격은 추정)
-      if (nc && !a.say && a.w !== st?.pos && !(a.nodAt > simT - 1.6 - (a.hs0 % 5) * .25)) a.nodAt = simT;
+      if (nc && !a.say && a.w !== st?.pos && !(a.nodAt > simT - 1.6 - (a.hs0 % 5) * .25) && !(a.lauAt > simT - 2.2)) {
+        // 맞장구 열 번에 한두 번은 웃음 (외향적일수록 자주; 비율은 추정)
+        a.bcN = (a.bcN || 0) + 1;
+        if ((Math.imul(a.hs0 ^ a.bcN * 40503, 2654435761) >>> 0) % 100 < 10 + 8 * (a.b5?.[2] || 0)) a.lauAt = simT; else a.nodAt = simT;
+      }
       if (a.chatNod) {
         if (nc && a.w === st?.pos) a.nodAt = simT;
         a.chatNod = false;
@@ -2735,7 +2729,7 @@ export function createNpcManager(
         slot.fade.setW(k, Math.round((.17 + .03 * b) * 160 + 96) * 65536 + Math.round((1.02 + .07 * b) * 128) * 256 + Math.round((.27 + .04 * b) * 160 + 96));
       }
       // 표정(aAnim.z 소수부): 오늘 기분으로 입꼬리. 말 거는 상대나 인사할 때는 더 웃는다
-      const ms = a.ang > simT ? -.9 : cl((a.mo || 0) * (isR || wxS > .2 ? .4 : 1) + (hl || nc || tk || gr || a.nodWeight || a.wv > 0 ? .5 : a.chat ? .3 : 0), -.99, .99);
+      const ms = a.ang > simT ? -.9 : a.lauW > .05 ? .95 : cl((a.mo || 0) * (isR || wxS > .2 ? .4 : 1) + (hl || nc || tk || gr || a.nodWeight || a.wv > 0 ? .5 : a.chat ? .3 : 0), -.99, .99);
       slot.r[k * 3 + 1] += a.sit ? 0 : .38 * styPose(crowdPose, a.ws, a.wsP, a.wsB); slot.r[k * 3 + 2] = slot.i + (ms >= 0 ? .19 * ms : .19 - .19 * ms);
       if (a.st && !(a.wt > 0)) { pl?.free(a.st.k); a.st = a.sit = 0; }
       if (dp < bestD && (!walking || sameLevel(a,playerPos))) { bestD = dp; bestA = a; }
@@ -2745,7 +2739,7 @@ export function createNpcManager(
         if (!cr && (hl || nc) && dp < talkD && sameLevel(a,playerPos)) { talkD = dp; talkA = a; }
         const amb = !quietMode && ((simT + (a.hs0 & 7)) % 9) < 3.6 ? (isR && dp < 11 ? RD.rainSay[a.hs0 & 1] : !isR && isKid(a.npc) && dp < 9 ? RD.kidSay[a.hs0 & 1] : curDia && !isR && dp < 8 ? curDia.lines[(a.hs0 >>> 3) % curDia.lines.length][0] : '') : '';
         // 군중 시민은 인사할 때(a.gm)만 말풍선, 혼잣말(amb)은 없음
-        const bt = !open && camera && (welcome ? welcome.line : hl && dp < 15 ? a.hs2 : a.gm > simT && dp < 12 ? a.gl : walking && (nc || spc) && (bubU === a.npc.uuid || bubCd <= 0) ? a.say : cr ? '' : amb);
+        const bt = !open && camera && (welcome ? welcome.line : hl && dp < 15 ? a.hs2 : a.gm > simT && dp < 12 ? a.gl : walking && nc && !a.say && a.lauW > .05 && dp < 10 ? LAUGH[a.hs0 % 3] : walking && (nc || spc) && (bubU === a.npc.uuid || bubCd <= 0) ? a.say : cr ? '' : amb);
         // A distant taxi hail must not replace the reply from right beside us.
         const reply = bt && !welcome && !hl && a.courtesyUntil > simT && a.gm === a.courtesyUntil && dp < 5;
         // A silent wave only needs to be in view. It never competes for the bubble.

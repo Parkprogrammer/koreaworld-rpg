@@ -97,3 +97,26 @@ for (const mode of ['complete','interrupted','expired','other']) {
     assert.deepEqual(sim.so.say.map(s => s.a.npc.uuid),[p,q,p,q].map(s => s.npc.uuid));
   } else assert.ok(lines.b.includes(sim.so.say[1].s),mode);
 }
+
+// A family member passing a conversation joins it: three stand in a triangle,
+// everyone turns to the middle, and all three are released together.
+{
+  const pf = J.p.fam; J.p.fam = 2;
+  const [p, q] = pair(1.5);
+  sim.tick([p, q], .6);
+  assert.ok(p.st && q.st && sim.so.say.length);
+  const c = { isCrowd: true, _sj: 1, hs0: p.hs0 + 7, x: .75, y: .05, z: 4, spd: 1.2,
+    npc: { uuid: p.npc.uuid + ':c', displayName: '김2', sim: { ...q.npc.sim } } };
+  sim.tick([p, q, c], .6);
+  assert.ok(c.st && c.st.peer === p, 'the passer-by joins');
+  assert.ok(sim.so.say.some(s => s.a === c && J.lines.fam.d.includes(s.s)), 'and adds a line');
+  const d = (u, v) => Math.hypot(u.x - v.x, u.z - v.z);
+  assert.ok(Math.abs(d(c.st, p) - 1.1) < .25 && Math.abs(d(c.st, q) - 1.1) < .25 && c.st.z > 0, 'a triangle on the near side');
+  const mx = (p.x + q.x + c.st.x) / 3, mz = (p.z + q.z + c.st.z) / 3;
+  for (const [u, s] of [[p, p.st], [q, q.st], [c, c.st]]) assert.ok(Math.abs(Math.atan2(mx - (u === c ? s.x : u.x), mz - (u === c ? s.z : u.z)) - s.yaw) < 1e-6, 'facing the middle');
+  c.x = c.st.x; c.z = c.st.z;
+  for (let i = 0; i < 300 && (p.st || c.st); i++) sim.tick([p, q, c], .1);
+  assert.ok(!p.st && !q.st && !c.st && !c.wt, 'all three released');
+  J.p.fam = pf;
+  console.log('[PASS] a third person joins a street conversation in a triangle');
+}

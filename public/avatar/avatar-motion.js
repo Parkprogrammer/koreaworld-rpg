@@ -194,7 +194,7 @@ export function createMotion(THREE, opt = {}) {
     }
   }
 
-  function buildP(ins, sitDy, nod) {
+  function buildP(ins, sitDy, nod, laugh = 0, lauT = 0) {
     clrP();
     const { fallW: fw, jumpW: jw, sitW: sw, t } = mo, lw = mo.landT > 0 ? Ms(PI * Mn(1, mo.landT / mo.landD)) : 0;
     if (fw > .01) {
@@ -216,6 +216,7 @@ export function createMotion(THREE, opt = {}) {
     const tr = mo.turn * (1 - fw);
     addP(1, { to: [.03 * mo.moveW + .09 * mo.runW, .12 * tr, -.16 * tr * (.4 + mo.runW)], hd: [-.02 * mo.runW, .3 * tr, 0] });
     if (nod) { P.to[0] += .035 * nod; P.hd[0] += .16 * nod; }
+    if (laugh > .01) { const b = Ms(lauT * 28) * .5 + .5; P.to[0] -= (.05 + .03 * b) * laugh; P.hd[0] -= (.16 + .06 * b) * laugh; } // 웃음: 젖히고 들썩임
     if (mo.listenPitch) P.hd[0] += mo.listenPitch * (1 - mo.idleW);
     if (mo.listenYaw) P.hd[1] += mo.listenYaw * (1 - mo.idleW);
     // 가만히: 숨쉬기, 몸무게 옮기기, 가끔 두리번, 잔동작
@@ -964,7 +965,7 @@ export function createMotion(THREE, opt = {}) {
     const p = !seated && (mo.pivot || !citizen && (mo.arrive || mo.moveW > .01 && !mo.air && !mo.landT && !mo.hitT && mo.swW < .01
       && ins.ac?.idle?.isRunning?.() && (ins.ac.walk?.isRunning?.() || ins.ac.run?.isRunning?.())
       && (ins.plant ||= { angle: [0,0], lift: [0,0], sway: 0, drop: 0 })));
-    const on = buildP(ins, sitDy, citizen ? citizen.nodWeight : mo.listenNod);
+    const on = buildP(ins, sitDy, citizen ? citizen.nodWeight : mo.listenNod, citizen?.lauW, citizen?.lauT);
     if (p) {
       if (citizen) {
         // The street rig already carries its full world transform. Apply
