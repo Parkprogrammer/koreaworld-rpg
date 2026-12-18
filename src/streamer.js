@@ -915,6 +915,11 @@ export class ChunkCollider {
     this._sc(x, z, y => { const bot = y - 1.38; if (y0 < y - .35 && y1 > bot && bot < best) { if (gh !== gh) gh = heightAt(x, z); if (y > gh + 1.8) best = bot; } }); return best;
   }
   addExtra(list) { this.extra.push(...list); }
+  removeExtra(list) {
+    const gone = new Set(list);
+    this.extra = this.extra.filter(b => !gone.has(b));
+    if (gone.has(this.lastRoof)) this.lastRoof = null;
+  }
   // 건물 목록(청크별, extra)이 크면 32m 칸 격자(상자 + 8m)로 나눠 p가 든 칸의 건물만 본다(목록 순서 유지, 길이나 처음,끝 항목이 바뀌면 다시 만든다, 반경 3m 넘으면 전체)
   _bc(list, p, r) {
     if (list.length < 48 || r > 3) return list;
@@ -1253,7 +1258,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     return meta ? [k, meta] : null;
   };
   const enableKorea = () => krMod ? Promise.resolve(krMod) : (krProm ||= import('./lazy-entry.js').then(async ({ createKoreaStreamer }) => {
-    const k = createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv: OV, seoulTilesByNum: tDataN, terrainDetailInstaller: installTerrainDetail });
+    const k = createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv: OV, seoulTilesByNum: tDataN, terrainDetailInstaller: installTerrainDetail, onWorldChange });
     k.setGroundFill(lGFill); await k.readyP; _kr = krMod = k; k.setGroundFill(lGFill); lUpT = -1; return k;
   }));
 
@@ -1756,6 +1761,38 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     for (const [k, j] of signQ) if (distL(cMid(j.tx), cMid(j.tz)) > 660) cancelSign(k);
   }
 
+  function evictChunk(e) {
+    cancelSign(e.key); if (e.pd) { e.pd = null; pDets = Mx(0, pDets - 1); }
+    visual.evict(e); loaded.delete(e.key);
+    collider.setChunk(e.key, null); collider.setRoad(e.key, null); if (ARCH_ON) archSet(e.key, null); inFl.delete(e.key);
+  }
+
+  // Border tiles can be cached before the player crosses. Invalidate both
+  // the meshes and the raw sources for the cells whose provider changed.
+  function onWorldChange(kp) {
+    lUpT = -1;
+    const matches = (k, terrain) => (terrain ? kp.terrainAt : kp.owns)(...k.split(',').map(Number));
+    cQ.length = tQ.length = 0;
+    for (let i = cmtQ.length - 1; i >= 0; i--) {
+      const it = cmtQ[i];
+      if (matches(it.k, it.t)) { dropCommit(it); cmtQ.splice(i, 1); }
+    }
+    for (const e of loaded.values()) if (kp.owns(e.tx, e.tz)) evictChunk(e);
+    for (const e of tLoaded.values()) if (kp.terrainAt(e.tx, e.tz)) {
+      visual.evict(e); tLoaded.delete(e.key);
+    }
+    for (const m of [rawC, signC, inFl, initialReads, krMetas]) {
+      for (const k of m.keys()) if (matches(k, false)) m.delete(k);
+    }
+    for (const m of [tRawC, tFetch, tInFl, tFast]) {
+      for (const k of m.keys()) if (matches(k, true)) m.delete(k);
+    }
+    for (const [k, v] of tDataC) if (matches(k, true)) {
+      tDataC.delete(k); tDataN.delete(v._nk);
+      if (v === lTile) { lTx = lTz = 1e9; lTile = null; }
+    }
+  }
+
   let winT = 0;
   function update(pos, vel = null, force = false, fwdCam = null) {
     if (typeof force === 'object' && force !== null) { fwdCam = force; force = false; }
@@ -1816,9 +1853,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     }
     cQ.sort((a, b) => a.s - b.s); pumpQ();
     for (const e of loaded.values()) if (e.wu !== wu && farUnp(cMid(e.tx), cMid(e.tz), lodCfg.evictR)) {
-      cancelSign(e.key); if (e.pd) { e.pd = null; pDets = Mx(0, pDets - 1); }
-      visual.evict(e); loaded.delete(e.key);
-      collider.setChunk(e.key, null); collider.setRoad(e.key, null); if (ARCH_ON) archSet(e.key, null); inFl.delete(e.key);
+      evictChunk(e);
     }
   }
 

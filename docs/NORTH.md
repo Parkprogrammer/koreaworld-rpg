@@ -18,6 +18,16 @@ Trams in Pyongyang, Wonsan and Chongjin use track geometry and stops from ten di
 
 [거리 사진 자료 / Street references](NORTH_PHOTOS.md)
 
+## 휴전선과 메모리 / Crossing and memory
+
+남한에서 시작할 때 북쪽 지형, 시설, 교통 자료를 받지 않는다. 전국 지도와 지명 검색에는 외곽선과 이름을 담은 작은 목록을 쓴다. 경계에 접근하면 250 m 간격의 분류표로 이동할 지역을 판단한다. 게임 경계는 행정구역 자료를 바탕으로 그린 근삿값이다. 실제 휴전선이나 통행 가능 구간을 안내하지 않는다.
+
+남한에서 경계를 넘을 때 한 번 확인하고 동의해야 북한 자료를 받는다. 거절하면 이동 전 위치를 유지한다. 북한에서 바로 시작할 때나 북한 안에서 이동할 때에는 묻지 않는다. 남한으로 바로 이동하면 북한 지형, 특별 건물, 전차와 해당 충돌 영역을 해제한다. 연속 이동 중에는 경계에서 750 m 정도 여유를 두어 양쪽 지도가 반복해서 바뀌는 현상을 줄였다. 브라우저가 받은 파일의 캐시는 브라우저에서 관리한다.
+
+Starting in KR skips the KP terrain, structures and transit. The country map and text search use a small directory of names and an outline. A 250 m cell table checks destinations near the frontier. These approximate administrative cells are for gameplay only. They cannot locate the real armistice line or identify legal crossings.
+
+Travelling from KR to KP asks for confirmation before starting the world download. Cancel keeps the previous position. Direct starts in KP and trips within KP skip the prompt. Jumping back to KR releases the additional terrain, landmark meshes, trams and colliders. Continuous travel allows about 750 m of overlap to reduce repeated loads along the edge. The browser manages its own HTTP cache.
+
 ## 자료와 이용 조건 / Sources and permissions
 
 원본 URL과 SHA-256은 [자료 목록](../scripts/north/sources.json)에 고정했다. 원자료, 웹 사진, 위성 사진은 재배포하지 않는다. 아래 자료에서 형상, 분류와 추정값을 만들었다.
@@ -75,12 +85,15 @@ python "$tools/atlas.py"
 node "$tools/models.mjs"
 python "$tools/transit.py"
 node "$tools/transit-models.mjs"
+node "$tools/navigation.mjs"
 node "$tools/verify.mjs"
 ```
 
 `atlas.py`와 `models.mjs`는 게임이 직접 읽는 `public/north/`에 결과를 넣는다. 원본과 중간 산출물은 작업 폴더에 남긴다. `coverage.json`은 재생성할 때 수량과 오차를 확인하는 파일이다. 배포에는 지도 목록, 목록에 연결된 타일, 지형, 외곽선, 스카이라인과 모델, 전차 노선과 차량 묶음이 함께 필요하다. `--central`은 기존 캐시 일부를 갱신할 때만 쓴다.
 
 `atlas.py` and `models.mjs` write the runtime assets to `public/north/`. Source and working files remain in the cache. Check counts and errors in `coverage.json` after each rebuild. Ship the atlas, every referenced page, surface grid, outline, skyline and the scenery, route and tram packs together. Only use `--central` to refresh a populated cache.
+
+`node scripts/north/navigation.mjs`는 배포용 `public/data/frontier.bin`과 `public/data/peninsula.json`을 다시 만든다. / Regenerate the navigation files with this command whenever the map changes.
 
 도로 폭은 태그와 차로 수를 우선하고 값이 빠진 곳에만 유형별 너비를 쓴다. 지하 철도는 외관에서 제외한다. 건물 높이의 기초값은 중심점과 외접 사각형의 크기가 일치하는 3D-GloBFP 후보에서 얻는다.
 

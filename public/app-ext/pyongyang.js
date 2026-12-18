@@ -223,16 +223,29 @@ export function createPyongyang({ scene, sites, collider, blocks, models, name =
   const { directory, geo }=decoder(T,models);
   const material=new T.MeshLambertMaterial({ vertexColors:true,side:T.DoubleSide,map:paint(T,false,!blocks),
     emissive:0xfff7e7,emissiveMap:paint(T,true,!blocks),emissiveIntensity:0 });
+  const shapes=[];
   const objects=sites.map(p=>{
     const spec=directory.get(p.key);
     const r=p.angle*PI/180;
-    collider.addExtra(collisions({...p,r},spec.colliders));
+    shapes.push(...collisions({...p,r},spec.colliders));
     return { ...p, spec, r };
   });
+  collider.addExtra(shapes);
   const skyline=blocks ? distant(T,group,material,blocks) : null;
   group.visible=false;
   scene.add(group);
   return {
+    dispose() {
+      scene.remove(group);
+      collider.removeExtra?.(shapes);
+      group.traverse(item=>{
+        item.geometry?.dispose();
+        if(item.isInstancedMesh)item.dispose();
+      });
+      material.map.dispose();
+      material.emissiveMap.dispose();
+      material.dispose();
+    },
     update(pos, loaded) {
       const center=sites[0];
       group.visible=Math.hypot(pos.x-center.x,pos.z-center.z)<15500;

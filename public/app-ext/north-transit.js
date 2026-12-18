@@ -258,5 +258,15 @@ export function streetcars({ T,scene,lines,cars,decode }) {
     }
     for(let i=used;i<pool.length;i++)pool[i].visible=false;
   }
-  return { rebuild,frame };
+  function dispose() {
+    rebuild([]);
+    scene.remove(group);
+    for(const g of geometries.values())g.dispose();
+    for(const m of materials.values()){
+      m.map.dispose();
+      m.emissiveMap.dispose();
+      m.dispose();
+    }
+  }
+  return { rebuild,frame,dispose };
 }
