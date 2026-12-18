@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import * as T from 'three';
-import { STYLES, STY, styPose, styOf, pickStyle, phoneShare, crowdPerson, walkStyleShader, nearPose, bakeArmStyles, BAKED, BAKE_WIDTH, strideOf, paceOf, neutralPhases, switchOk, ROWS, styBlend, pushesStroller } from '../public/npc/walk-style.js';
+import { STYLES, STY, styPose, styOf, pickStyle, phoneShare, crowdPerson, walkStyleShader, nearPose, bakeArmStyles, BAKED, BAKE_WIDTH, strideOf, paceOf, neutralPhases, switchOk, ROWS, styBlend, pushesStroller, seatPhoneOn } from '../public/npc/walk-style.js';
 
 // 1. 인코딩: 자세 경계(0.5)와 번호가 그대로 남는다
 for (let s = 0; s < 16; s++) for (const q of [0, .2, .49, .4999, .5, .51, .8, .99]) for (const mode of [-1, 0, 1, 2]) {
@@ -199,6 +199,12 @@ assert.ok(freezing.f('rub') + freezing.f('warm') > .3 && mild.f('rub') + mild.f(
   assert.ok(k / n > .025 && k / n < .055, 'stroller share ' + k / n);
   for (let i = 0; i < 4000; i++) { const sd = (Math.imul(i + 1, 2654435761) >>> 0);
     assert.ok(!pushesStroller(sd, 33, 8, false, 'commute_transit') && !pushesStroller(sd, 33, 14, true, 'park_leisure') && !pushesStroller(sd, 33, 21, false, 'park_leisure') && !pushesStroller(sd, 60, 14, false, 'park_leisure') && !pushesStroller(sd, 15, 14, false, 'park_leisure'), 'no stroller off hours, rain, commute, other ages'); }
+}
+// 앉아서 휴대폰: 젊은 층이 노인보다 오래 본다, 시간 몫이 표와 맞는다
+{
+  const share = age => { let k = 0, n = 0; for (let i = 0; i < 400; i++) for (let t = 0; t < 300; t += 7) { n++; k += seatPhoneOn(Math.imul(i + 1, 2654435761) >>> 0, age, t) ? 1 : 0; } return k / n; };
+  const y = share(24), o = share(75);
+  assert.ok(Math.abs(y - .65) < .05 && Math.abs(o - .12) < .04 && y > o, 'seat phone shares ' + y + ' ' + o);
 }
 console.log('[PASS] walk styles: encoding, phone share', phone.toFixed(3), 'cold pockets', cold(STY.pocket).toFixed(3), 'joint gap', worstGap.toFixed(4), 'leg gap', legGap.toFixed(4), 'sink', sink.toFixed(3), 'm, bake', bakeMs.toFixed(0), 'ms');
 console.log('  switch pop wrist (m) any phase', popAny.toFixed(3), 'neutral', popOk.toFixed(3));

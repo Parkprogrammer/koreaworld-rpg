@@ -5,7 +5,7 @@
 //  3. a mirror stands at the corner of the alley mouth, off every road surface, facing back up the alley; none when the corner is not free
 // Run: node tests/alley-life.mjs
 import assert from 'node:assert/strict';
-import { riser, wallKit, mirrorSpot, segGrid, pip } from '../public/props-ext/alley-life.js';
+import { riser, wallKit, mirrorSpot, cctvSpot, segGrid, pip } from '../public/props-ext/alley-life.js';
 
 // a 10 x 12 m villa, alley (class 5, 4 m wide) along its south wall at z = 14, local street (class 4) along x = -3
 const P = [0, 0, 10, 0, 10, 12, 0, 12];
@@ -82,4 +82,16 @@ for (let seed = 0; seed < 200; seed++) {
 }
 assert.ok(ms > 70 && ms < 130, 'about half of the mouths ' + ms);
 assert.equal(mirrorSpot([0, 0], [0, 10], 4, mc, () => null, () => true, 3), null, 'no street at the end');
-console.log('PASS alley-life', { risers: made, mirrors: ms, kits, pipes, acs });
+// 4. CCTV poles: about 30 % of dense alley ends, off every road surface, facing the junction; none in sparse blocks
+let cs = 0;
+for (let seed = 0; seed < 400; seed++) {
+  const s = cctvSpot([0, 0], [0, 10], 4, mc, cross, () => true, seed, true);
+  assert.equal(cctvSpot([0, 0], [0, 10], 4, mc, cross, () => true, seed, false), null, 'sparse block');
+  if (!s) continue;
+  cs++;
+  assert.equal(mc(s[0], s[1], .2), 9, 'pole off the road');
+  const fx = Math.sin(s[2]), fz = Math.cos(s[2]), tx = -s[0], tz = -s[1], l = Math.hypot(tx, tz);
+  assert.ok((fx * tx + fz * tz) / l > .99, 'arm turned to the junction');
+}
+assert.ok(cs > 80 && cs < 160, 'about 30 % of the ends ' + cs);
+console.log('PASS alley-life', { risers: made, mirrors: ms, kits, pipes, acs, cctv: cs });
