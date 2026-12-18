@@ -563,10 +563,13 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, seoulOv, seoulT
   const northURL = globalThis.process?.versions?.node
     ? import.meta.url.replace(/\/src\/.*$/, '/public/app-ext/north-world.js')
     : new URL('app-ext/north-world.js', document.baseURI).href;
+  // Keep public feature modules independent. The city renderer is requested
+  // only on approach, with the same base URL as the map in Node and browsers.
+  const loadScenery = () => import(/* @vite-ignore */ new URL('pyongyang.js', northURL).href);
   const readyP = Promise.all([
     fetch(assetUrl(KOREA_OVERVIEW_URL)).then(r => (r.ok ? r.arrayBuffer() : null)).catch(() => null),
     fetch(assetUrl(KOREA_ATLAS_URL)).then(r => (r.ok ? r.json() : null)).catch(() => null),
-    import(/* @vite-ignore */ northURL).then(m => m.loadNorth({ assetUrl, toXZ, scene })).catch(() => null),
+    import(/* @vite-ignore */ northURL).then(m => m.loadNorth({ toXZ, scene, loadScenery })).catch(() => null),
   ]).then(([ovBuf, at, kp]) => {
     north = kp;
     if (at) {
