@@ -107,9 +107,29 @@ export function createRoadCovers({ THREE }, scene) {
     for (const w of st.roadsOfChunk(tx, tz) || []) {
       const p0 = w.pts?.[0];
       if (!p0) continue;
-      for (const [x, z, yaw, kind, l0, b0] of coverSpots(w, Math.round(p0[0] * 4) * 7919 + Math.round(p0[1] * 4))) {
+      for (let [x, z, yaw, kind, l0, b0] of coverSpots(w, Math.round(p0[0] * 4) * 7919 + Math.round(p0[1] * 4))) {
         if (x < tx * 500 || x >= tx * 500 + 500 || z < tz * 500 || z >= tz * 500 + 500) continue;
         if (coll.warmAt && coll.warmAt(x, z, .3) === false) return null;
+        if (kind === 1) {
+          // a grate lies along the drawn kerb, not the way's centreline (they part where the road bends or widens): find the kerb 1.2 m
+          //   either side along the road, set the grate 0.26 m in from it and turn it with the kerb line
+          const ux = Math.cos(yaw), uz = -Math.sin(yaw), nx = Math.sin(yaw), nz = Math.cos(yaw), K = [];
+          for (const a of [-1.2, 1.2]) {
+            const bx = x + ux * a, bz = z + uz * a;
+            let best = null;
+            for (let d = 0; d <= 1.6 && !best; d += .05) for (const sd of [1, -1]) {
+              const px = bx + nx * d * sd, pz = bz + nz * d * sd;
+              if (coll.kindAt(px, pz) !== 1) { best = [px, pz, sd]; break; }
+            }
+            if (!best) break;
+            K.push(best);
+          }
+          if (K.length < 2 || K[0][2] !== K[1][2]) continue;
+          const kx = K[1][0] - K[0][0], kz = K[1][1] - K[0][1], kl = Math.hypot(kx, kz);
+          if (kl < 1.8 || kl > 3) continue;
+          const sd = K[0][2], ix = -nx * sd, iz = -nz * sd, mx = (K[0][0] + K[1][0]) / 2 + ix * .26, mz = (K[0][1] + K[1][1]) / 2 + iz * .26;
+          x = mx; z = mz; yaw = Math.atan2(-kz / kl, kx / kl);
+        }
         const [l, b] = l0 ? [l0, b0] : KIND[kind], ca = Math.cos(yaw), sa = Math.sin(yaw), ys = [], pad = kind === 5 ? .05 : .25;
         let ok = true;
         // corners plus 0.25 m (2 cm across a grate, which lies against the kerb): road surface everywhere, no paint (zebra, stop bar), level within 8 cm
