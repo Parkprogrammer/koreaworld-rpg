@@ -330,7 +330,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
   let open = false, cur = null, acts = [], q = '';
   const A = fn => (acts.push(fn), acts.length - 1);
   const btn = (l, fn, c = '', dis) => `<button class="btn ${c}" data-k=${A(fn)}${dis ? ' disabled' : ''}>${l}</button>`;
-  const row = (e, t, s, r, fn) => `<button class=row data-k=${A(fn)}><span class=e>${e}</span><span class=t><b>${esc(t)}</b>${s ? `<small>${s}</small>` : ''}</span><span class=r>${r || ''}</span></button>`;
+  const row = (e, t, s, r, fn, pl) => `<button class=row data-k=${A(fn)}><span class=e>${e}</span><span class=t><b${pl ? ' data-pl' : ''}>${esc(t)}</b>${s ? `<small>${s}</small>` : ''}</span><span class=r>${r || ''}</span></button>`;
   const card = (h, b) => `<div class=card><h4>${h}</h4>${b}</div>`, m = s => `<span class=m>${s}</span>`, note = s => `<div class=note>${s}</div>`;
   const arr = (a, b) => `<div class=arr><span>${a}</span><span>${b}</span></div>`, h4 = s => `<h4 style="margin:12px 2px 6px">${s}</h4>`;
   const wait = card('', m(T.loading)), stnNav = n => ({ ...n, name: n.name + T.stnSfx });
@@ -338,7 +338,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
   // 영어 화면: 장소 이름은 사전이나 로마자로 (번역기는 이름처럼 보이지 않는 이름을 한국어로 둠, 4차 비평: 택시 목적지 19곳 중 7곳 한국어)
   const nm = t => (window.__i18n?.on && /[가-힣]/.test(t) ? window.__i18n.en(t) : t);
   const once = l => { const s = new Set(); return l.filter(([, p]) => !s.has(nm(p.name)) && s.add(nm(p.name))); }; // 이름이 같은 곳은 가까운 하나만 (5차 비평)
-  const placeRows = (fn, extra, pick = l => l) => pick(once(find(q))).map(([d, p]) => row(p.e, nm(p.name), `${esc(p.k)}<span>, </span>${dir(p)}${T.dirSfx}`, dist(d) + (extra ? '<br>' + extra(p) : ''), () => fn(p))).join('') || note(T.none);
+  const placeRows = (fn, extra, pick = l => l) => pick(once(find(q))).map(([d, p]) => row(p.e, nm(p.name), `${esc(p.k)}<span>, </span>${dir(p)}${T.dirSfx}`, dist(d) + (extra ? '<br>' + extra(p) : ''), () => fn(p), 1)).join('') || note(T.none);
   const search = ph => `<input id=ph-q placeholder="${ph}" value="${esc(q)}" autocomplete=off><div id=ph-l></div>`;
   const shut = fn => () => { close(); fn(); };
 

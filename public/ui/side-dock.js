@@ -17,7 +17,9 @@ export function clampDockPos(x, y, cardW, cardH, viewW, viewH) {
   return [cl(nx, 4, vw - cw - 4), cl(ny, 4, vh - Math.min(ch, vh * .6) - 4)];
 }
 
-const CSS = `.sd-on{touch-action:none;cursor:grab}.sd-on.sd-drag{cursor:grabbing;transition:none!important;box-shadow:0 0 0 2px #a78bfa,0 12px 30px #000a!important}
+const CSS = `/* 9차: 세로 폰에서 하루 장면 카드가 뜬 14초 동안은 그 카드 하나만: 안내(일시 정지, public/ui/menu.js)와 가까운 시민 줄은 잠시 숨김 (펼친 소원은 장면 카드를 숨기는 기존 규칙) */
+body.mb-port:has(#god-vg) :is(#ui-coach,#npc-pill){visibility:hidden!important}
+.sd-on{touch-action:none;cursor:grab}.sd-on.sd-drag{cursor:grabbing;transition:none!important;box-shadow:0 0 0 2px #a78bfa,0 12px 30px #000a!important}
 .sd-on .sd-grip{position:absolute;top:3px;left:50%;width:26px;height:3px;margin-left:-13px;border-radius:2px;background:#ffffff38;pointer-events:none}
 body.mb-touch #god-vg,body.mb-touch #god-q,body.mb-touch #god-me-peek,body.mb-touch #city-quiz{width:min(206px,54vw)!important;padding:8px 9px 7px!important;font-size:11px!important;line-height:1.4!important;border-radius:11px!important;max-height:none!important}
 body.mb-touch #god-vg{max-height:calc(100vh - 460px)!important;max-height:calc(100dvh - 460px)!important;overflow:auto!important}body.mb-land #god-vg{max-height:calc(100vh - 185px)!important;max-height:calc(100dvh - 185px)!important}
