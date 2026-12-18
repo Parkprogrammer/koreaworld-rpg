@@ -121,13 +121,14 @@ export function createAmbientSim(N, rand = Math.random) {
   const s = F(), lat = F(), latT = F(), rr = F(), v0 = F(), v = F(), tm = F(), fade = F(), x = F(), y = F(), z = F(), yaw = F(), ph = F(), yT = F(), yG = F(), cap = F(), ev = F(), hd = F(), hdT = F(), hdA = F(), sdT = F(), pvT = F();
   const hl = new Uint8Array(N), tp = new Uint8Array(N), hlT = new Float32Array(N), dr = new Uint8Array(N), drX = new Float32Array(N), drZ = new Float32Array(N), d = new Int8Array(N), st = new Uint8Array(N), sg = new Int16Array(N), fdir = new Int8Array(N), mate = new Int16Array(N).fill(-1), gait = new Int8Array(N), sd = new Int8Array(N);
   const seed = new Uint32Array(N), arch = new Uint8Array(N), order = new Int32Array(N), okey = new Float64Array(N);
-  const byKey = (p, q) => okey[p] - okey[q] || p - q;
+  // the comparator returns small integers only (a double result is boxed on every call)
+  const byKey = (p, q) => okey[p] < okey[q] ? -1 : okey[p] > okey[q] ? 1 : p - q;
   let live = 0, cid = 0, cands = [], candW = [], candT = 0, target = 0, sinceCand = 1e9, nOrd = 0, frameN = 0;
   const stats = { hails: 0, taxis: 0, boarded: 0, plaza: 0, n: 0, walk: 0, wait: 0, cross: 0, stop: 0, target: 0, spawned: 0, left: 0, crossings: 0, redStarts: 0, turned: 0, dodged: 0, jumps: 0 };
   const ob = [];
   const id = c => c._ai || (c._ai = ++cid);
   const chainOk = (E, c) => !E.ok || E.ok(c);
-  const OG = new Map(); // other people grid (near citizens, player)
+  const OG = new Map(), OGT = new Map(); let ON = new Int32Array(0); // other people grid (near citizens, player): first and last index per cell, next index
 
   // Point and tangent at arc length t on chain c. g is a segment hint, returns the segment.
   const P = { x: 0, z: 0, tx: 1, tz: 0 };
@@ -384,10 +385,12 @@ export function createAmbientSim(N, rand = Math.random) {
     // chain then position; ties keep index order (the same order as a stable sort), no array or closure per frame
     for (let k = 0; k < nOrd; k++) { const i = order[k]; okey[i] = ch[i]._ai * 1e5 + s[i]; }
     order.subarray(0, nOrd).sort(byKey);
-    OG.clear();
+    OG.clear(); OGT.clear();
     const oth = E.oth, no = E.nOth | 0;
-    const gk = (gx, gz) => gx * 65536 + gz;
-    for (let k = 0; k < no; k++) { const q = gk(floor(oth[k * 2] / 2) + 32768, floor(oth[k * 2 + 1] / 2) + 32768); const L = OG.get(q); L ? L.push(k) : OG.set(q, [k]); }
+    // 2 m cells as small integer keys (cells 65 km apart share a key; the distance tests below drop them), people per cell as a list in index order
+    const gk = (gx, gz) => (gx & 32767) * 32768 + (gz & 32767);
+    if (ON.length < no) ON = new Int32Array(no * 2);
+    for (let k = 0; k < no; k++) { const q = gk(floor(oth[k * 2] / 2) + 32768, floor(oth[k * 2 + 1] / 2) + 32768), t = OGT.get(q); ON[k] = -1; if (t === undefined) OG.set(q, k); else ON[t] = k; OGT.set(q, k); }
     // under umbrellas people keep wider gaps: canopies about 1 m across (gk 1 dry)
     const uk = E.umb > 0 ? 1.45 : 1;
     for (let k = 0; k < nOrd; k++) {
@@ -411,8 +414,8 @@ export function createAmbientSim(N, rand = Math.random) {
       if (no) {
         const fx = sin(yaw[i]), fz = cos(yaw[i]), gx = floor((x[i] + fx * .8) / 2) + 32768, gz = floor((z[i] + fz * .8) / 2) + 32768;
         for (let ax = -1; ax <= 1; ax++) for (let az = -1; az <= 1; az++) {
-          const L = OG.get(gk(gx + ax, gz + az)); if (!L) continue;
-          for (const q of L) {
+          const h0 = OG.get(gk(gx + ax, gz + az)); if (h0 === undefined) continue;
+          for (let q = h0; q >= 0; q = ON[q]) {
             const ox = oth[q * 2] - x[i], oz = oth[q * 2 + 1] - z[i], ah = ox * fx + oz * fz, lt = -ox * fz + oz * fx;
             if (ah > -.3 && ah < 2.2 && abs(lt) < .7 && ah < gap) { gap = max(0, ah); lead = -1; blocked = true; blockLat = lt; }
           }
@@ -665,7 +668,7 @@ export function createAmbientCrowd(o) {
   let camX = 0, camZ = 0;
   const seenAt = (x, z, y) => { const dd = hypot(x - camX, z - camZ); if (dd > AMB.seen) return false; sp.center.set(x, (y || 0) + .9, z); return fr.intersectsSphere(sp); };
   function frame(dt, E, camera) {
-    if (!N) return;
+    if (!N || !camera) return; // 카메라 없이 도는 시험(perf-guard-regional)과 시작 전 프레임
     const t0 = performance.now();
     E.look = E0.look; E.phase = E0.phase; E.pace = E0.pace; E.seen = seenAt;
     camera.updateMatrixWorld(); pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); fr.setFromProjectionMatrix(pm);

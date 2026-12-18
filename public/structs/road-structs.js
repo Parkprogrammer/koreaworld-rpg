@@ -100,7 +100,7 @@ export function mk(I, b, h) {
     }
   };
   f.sw = strip; f.zx = zebra;
-  f.piers = buildPiers; f.p = piers; f.e = k => DECK[k]; f.h = southOverpass; f.cap = deckCap; f.x = P => loop(P) || han[15] && donghoArm(P);
+  f.piers = buildPiers; f.p = piers; f.e = k => DECK[k]; f.h = localOverpass; f.cap = deckCap; f.x = P => loop(P) || han[15] && donghoArm(P);
   return f;
 }
 
@@ -340,7 +340,13 @@ function banpoGrade(P, Y, b) {
   return true;
 }
 
-function southOverpass(P, Y, r) {
+function localOverpass(P, Y, r, crossing) {
+  // Sinuiju. Keep the carriageway inside the shared railway truss.
+  // w218437324 is 2.33 to 2.52 m off its centre line.
+  if (crossing && r.c === 1 && P.every(([x,z]) => {
+    const a=x-crossing.x, b=z-crossing.z;
+    return abs(a*crossing.c+b*crossing.s)<485 && abs(b*crossing.c-a*crossing.s+2.45)<.48;
+  })) return Y.fill(crossing.y);
   if (P[0][0]>1750 && P[0][0]<1850 && P[0][1]>6100 && P[0][1]<6300 &&
       banpoGrade(P,Y,han[13])) return;
   if (han[15] && donghoGrade(P,Y,han[15])) return;
