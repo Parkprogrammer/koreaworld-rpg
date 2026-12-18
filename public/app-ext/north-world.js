@@ -5,6 +5,7 @@ const keyOf = (gx, gz) => gx + '_' + gz;
 const td = new TextDecoder();
 
 const walls=new URL('north-homes.js',import.meta.url).href;
+const shops=new URL('north-fronts.js',import.meta.url).href;
 // Exclude inferred KR layouts (including automatically filled forecourts).
 // A Seoul trip can keep using the same prop generators and their caches.
 const localProps = new Set(['apt-blocks','apt-grounds','apt-lots','apt-night','block-yards',
@@ -123,7 +124,7 @@ function plazaNet(site) {
       if(i)u.push(l+=Math.hypot(x-line[i-2],z-line[i-1]));
     }
     const x=(p[0]+p.at(-2))/2,z=(p[1]+p.at(-1))/2;
-    const ch={p,u,l,x,z,tx:floor(x/C),tz:floor(z/C),c:4,v:1.3,plaza:true,kp:true,
+    const ch={p,u,l,x,z,tx:floor(x/C),tz:floor(z/C),c:4,v:1.3,plaza:true,kp:true,groundDelay:.075,
       _wr:.59,_wl:.59,n0:[],n1:[]};
     for(const e of [0,1]){
       const id=e?line.slice(-2).join():line.slice(0,2).join();
@@ -290,6 +291,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadHer
     const [x, z] = toXZ(lat, lon);
     return { x, z, lat, lon, countryCode: 'KP' };
   };
+  const shopCells = new Set((meta.fronts || []).map(([tx,tz])=>tx*65536+tz));
   const regions = meta.cities.map(([sigungu, en, a, o]) => ({ ...at(a, o), sido: '북한', sigungu, en }));
   const sites = meta.sites.map(p => ({ ...p, ...at(p.lat, p.lon), near:p.key==='rungrado'?1400:p.near||870 }));
   const bank = land.embankment(sites.find(p=>p.key==='square'));
@@ -362,7 +364,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadHer
     unha: [38.992369,125.72903,36.6,-.4], island:[38.989802,125.743178,9,-.08],
     ryomyong: [39.059094,125.761317,313,-.33], park: [39.043849,125.755136,91.1,-.1],
     river: [39.019016,125.7561927,103,-.105],
-    launch: [39.01451158,125.75475031,73.47,.145],
+    launch: [39.01457514,125.75485747,78.7,.283],
     kwaksan: [39.6846435,125.0792739,3.4,-.128],
     goeup: [39.6070951,125.3080657,68.4,-.096],
     friendship: [40.1117987,124.397072,313.5,-.06],
@@ -460,6 +462,8 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadHer
     landscape:{file:'north-landscape.js',plain:{},panel:{}},
     outings:{file:'north-outings.js',plain:{},panel:{}},
     grounds:{file:'north-grounds.js',plain:{},panel:{}},
+    relics:{file:'north-relics.js',plain:{},panel:{}},
+    places:{file:'north-places.js',plain:{},panel:{}},
   };
   let lastX=Infinity,lastZ=Infinity;
   // A trip can put several independently loaded districts in sight. Wait for
@@ -487,7 +491,8 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadHer
       if (d.task){work.push(d.task);continue;}
       const palette=palettes[d.sites[0]?.finish];
       const station=d.sites.find(s=>['station','kwaksan','goeup','sinuiju'].includes(s.key));
-      const panel=station || d.sites.some(s=>s.key==='pyArena'||s.key==='kumsusan');
+      const panel=station || d.sites.some(s=>s.key==='pyArena'||s.key==='kumsusan'||
+        s.key==='jongjuStation'||s.key==='unjonStation');
       const task=Promise.all([loadScenery(), capital && file('skyline'),
         d.pack ? file(d.pack) : modelData(capital?'models':'cities'),
         panel && stationArt(), d.pack && loadHeritage?.(palette?.file||'heritage.js')]).then(([m,buf,models,art,paint])=>{
@@ -572,7 +577,9 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadHer
     crossing(tx,tz) {
       if (truss && Math.abs((tx+.5)*C-truss.x)<700 && Math.abs((tz+.5)*C-truss.z)<640) return truss;
     },
-    walls(tx, tz) { return this.owns(tx, tz) ? walls : undefined; },
+    walls(tx, tz) {
+      if(this.owns(tx,tz))return shopCells.has(tx*65536+tz)?shops:walls;
+    },
     has: (x, z) => !!surf.codeAt(x, z),
     owns: (tx, tz) => tz < -260 ? surf.terrainAt(tx >> 1, tz >> 1)
       : !!(surf.codeAt(tx*C, tz*C) || surf.codeAt(tx*C+250, tz*C) ||
@@ -583,10 +590,10 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadHer
     deck(x,z) { return bank.deck(x,z) ?? pier(x,z) ?? footing(x,z); },
     railTiles: meta.tiles.rw,
     rail: async key => JSON.parse(td.decode(await fetchTile('rw', key))),
-    update(pos, loaded, collider) {
+    update(pos, loaded, collider, treeSeason, seasonTint) {
       relief?.update(pos.x,pos.z);
       if((pos.x-lastX)**2+(pos.z-lastZ)**2>90**2)primeCity(pos.x,pos.z,collider);
-      for (const d of districts.values()) d.city?.update(pos, loaded);
+      for (const d of districts.values()) d.city?.update(pos, loaded, treeSeason, seasonTint);
     },
   };
 }

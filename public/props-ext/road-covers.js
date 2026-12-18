@@ -14,9 +14,8 @@ const R = 220, RLOW = 140, MAX = 4500, GRATE = 25, HOLE = 45;
 const forceLow = new URLSearchParams(globalThis.location?.search).get('lowspec') === '1';
 export const hash = (a, b) => { let h = (Math.imul(a | 0, 374761393) + Math.imul(b | 0, 668265263)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 // cover kinds: [length along the road, width across, name]
-export const KIND = [[.66, .66, 'manhole'], [.9, .42, 'grate'], [.75, .75, 'vault'], [.6, 1, 'warning'], [1, .3, 'guide']];
+export const KIND = [[.66, .66, 'manhole'], [.9, .42, 'grate'], [.75, .75, 'vault'], [.6, 1, 'warning'], [1, .3, 'guide'], [2, 1, 'patch'], [6, .3, 'crack seal']];
 import { paintedCrossings } from '../npc/crosswalk.js';
-const drain = it => { let r; while (!(r = it.next()).done); return r.value || []; };
 
 // tactile pads of one painted crossing end: [x, z, yaw, kind, along, across] or null
 //   paved(x, z) -> pavement height or null (pavement, not road or paint, no building, no solid furniture)
@@ -67,6 +66,33 @@ export function coverSpots(w, seed) {
       const o = (hash(seed + Math.round(s), 65) * 2 - 1) * (hw - 1.1);
       out.push([ax + ux * t + nx * o, az + uz * t + nz * o, yaw, hash(seed + Math.round(s), 66) < .25 ? 2 : 0]);
     }
+    // asphalt repair patches (굴착 복구 자국) on neighbourhood roads and alleys (c4, c5): a utility trench along one side, a square cut
+    //   off the centre, or (alleys) a trench across the whole lane. About one per 35 m, sizes and spots estimated.
+    if ((w.c === 4 || w.c === 5) && hw >= 1.5 && hw <= 4) {
+      const ph3 = hash(seed, 67) * 35;
+      for (let s = Math.ceil((s0 - ph3) / 35) * 35 + ph3; s < s0 + L; s += 35) {
+        const r = hash(seed + Math.round(s), 68), t = s - s0 + (hash(seed + Math.round(s), 69) - .5) * 12, sd = hash(seed + Math.round(s), 70) < .5 ? -1 : 1;
+        if (r < .45 || t < 4 || t > L - 4) continue;
+        const kind = hash(seed + Math.round(s), 71);
+        let o, l, b;
+        if (kind < .45) { l = 2.4 + kind * 3.5; b = .6 + kind * .6; o = (hw - .45 - b / 2) * sd; }
+        else if (kind < .8 || w.c !== 5) { l = 1.1 + (kind - .45) * 3; b = .9 + (kind - .45) * 2; o = Math.min(hw * .45, hw - .4 - b / 2) * sd; }
+        else { l = .6 + (kind - .8) * 2; b = 2 * hw - .5; o = 0; }
+        if (b < .4) continue;
+        out.push([ax + ux * t + nx * o, az + uz * t + nz * o, yaw, 5, l, b]);
+      }
+    }
+    // crack sealing (균열 실링): black tar lines poured into cracks on the main roads (c1 to c3), mostly along the wheel paths, some across
+    //   a lane; about one per 30 m of road (estimate)
+    if (w.c >= 1 && w.c <= 3 && hw >= 3) {
+      const ph4 = hash(seed, 72) * 30;
+      for (let s = Math.ceil((s0 - ph4) / 30) * 30 + ph4; s < s0 + L; s += 30) {
+        const h = hash(seed + Math.round(s), 73), t = s - s0 + (hash(seed + Math.round(s), 74) - .5) * 14, o = (hash(seed + Math.round(s), 75) * 2 - 1) * (hw - 1.2);
+        if (h < .3 || t < 6 || t > L - 6) continue;
+        if (h < .75) { const l = 3 + h * 6; if (t - l / 2 < 2 || t + l / 2 > L - 2) continue; out.push([ax + ux * t + nx * o, az + uz * t + nz * o, yaw + (h - .5) * .12, 6, l, .3]); }
+        else out.push([ax + ux * t + nx * o, az + uz * t + nz * o, yaw + Math.PI / 2 + (h - .87) * .6, 6, 2.2 + h * 1.2, .3]);
+      }
+    }
     s0 += L;
   }
   return out;
@@ -74,42 +100,89 @@ export function coverSpots(w, seed) {
 
 export function createRoadCovers({ THREE }, scene) {
   const G = () => globalThis.__game, per = new Map(), o3 = new THREE.Object3D();
-  let mesh = null, key = '', dead = 0;
+  let mesh = null, key = '', dead = 0, EX = null;
+  // subway exit points (public/data/subway-stations.json): a guide strip stops short of an exit structure (its walls are not solid colliders)
+  fetch(new URL('data/subway-stations.json', document.baseURI)).then(r => r.json()).then(j => {
+    const o = G()?.manifest?.origin || { lat: 37.5665, lon: 126.978, kx: 88237.38, kz: 110950 }, M = new Map();
+    for (const st of j.stations || []) for (const e of st.exits || []) { const x = (e[1] - o.lon) * o.kx, z = -(e[0] - o.lat) * o.kz, k = Math.floor(x / 20) + ',' + Math.floor(z / 20); (M.get(k) || M.set(k, []).get(k)).push([x, z]); }
+    EX = M; per.clear(); key = '';
+  }, () => { EX = new Map(); });
+  const nearExit = (x, z) => { for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const [ex, ez] of EX?.get((Math.floor(x / 20) + a) + ',' + (Math.floor(z / 20) + b)) || []) if ((ex - x) ** 2 + (ez - z) ** 2 < 36) return true; return false; };
+  // one chunk at a time, in about 4 ms slices (a fresh chunk with many roads and zebras took 60 to 120 ms in one task after a teleport,
+  //   measured on a Mac with the Long Animation Frames API); the result is the same as computing it in one go
+  let job = null, lastP = null;
+  function pump() {
+    const t0 = performance.now();
+    while (job && performance.now() - t0 < 4) {
+      const r = job.it.next();
+      if (r.done) { const ok = !!r.value; if (ok) per.set(job.k, r.value); job = null; key = ''; if (ok && lastP && !dead) rebuild(lastP.x, lastP.z); }
+    }
+    if (job && !dead) setTimeout(pump, 16);
+  }
+  // (a chunk whose collider cells were not warm yet ends without a result and is tried again on the next 1 s tick)
   function chunkCovers(tx, tz) {
     const k = tx + ',' + tz;
     if (per.has(k)) return per.get(k);
+    const g = G(), st = g.streamer;
+    if (!st.isChunkLoaded?.(tx, tz) || !EX) return null;
+    if (!job) { job = { k, it: coversGen(tx, tz) }; setTimeout(pump, 0); }
+    return null;
+  }
+  function* coversGen(tx, tz) {
     const g = G(), st = g.streamer, coll = st.collider;
-    if (!st.isChunkLoaded?.(tx, tz)) return null;
     const out = [];
+    let nS = 0;
     for (const w of st.roadsOfChunk(tx, tz) || []) {
       const p0 = w.pts?.[0];
       if (!p0) continue;
-      for (const [x, z, yaw, kind] of coverSpots(w, Math.round(p0[0] * 4) * 7919 + Math.round(p0[1] * 4))) {
+      yield;
+      for (let [x, z, yaw, kind, l0, b0] of coverSpots(w, Math.round(p0[0] * 4) * 7919 + Math.round(p0[1] * 4))) {
         if (x < tx * 500 || x >= tx * 500 + 500 || z < tz * 500 || z >= tz * 500 + 500) continue;
+        if (!(++nS & 15)) yield;
         if (coll.warmAt && coll.warmAt(x, z, .3) === false) return null;
-        const [l, b] = KIND[kind], ca = Math.cos(yaw), sa = Math.sin(yaw), ys = [];
+        if (kind === 1) {
+          // a grate lies along the drawn kerb, not the way's centreline (they part where the road bends or widens): find the kerb 1.2 m
+          //   either side along the road, set the grate 0.26 m in from it and turn it with the kerb line
+          const ux = Math.cos(yaw), uz = -Math.sin(yaw), nx = Math.sin(yaw), nz = Math.cos(yaw), K = [];
+          for (const a of [-1.2, 1.2]) {
+            const bx = x + ux * a, bz = z + uz * a;
+            let best = null;
+            for (let d = 0; d <= 1.6 && !best; d += .05) for (const sd of [1, -1]) {
+              const px = bx + nx * d * sd, pz = bz + nz * d * sd;
+              if (coll.kindAt(px, pz) !== 1) { best = [px, pz, sd]; break; }
+            }
+            if (!best) break;
+            K.push(best);
+          }
+          if (K.length < 2 || K[0][2] !== K[1][2]) continue;
+          const kx = K[1][0] - K[0][0], kz = K[1][1] - K[0][1], kl = Math.hypot(kx, kz);
+          if (kl < 1.8 || kl > 3) continue;
+          const sd = K[0][2], ix = -nx * sd, iz = -nz * sd, mx = (K[0][0] + K[1][0]) / 2 + ix * .26, mz = (K[0][1] + K[1][1]) / 2 + iz * .26;
+          x = mx; z = mz; yaw = Math.atan2(-kz / kl, kx / kl);
+        }
+        const [l, b] = l0 ? [l0, b0] : KIND[kind], ca = Math.cos(yaw), sa = Math.sin(yaw), ys = [], pad = kind >= 5 ? .05 : .25;
         let ok = true;
         // corners plus 0.25 m (2 cm across a grate, which lies against the kerb): road surface everywhere, no paint (zebra, stop bar), level within 8 cm
         for (const [u, v] of [[0, 0], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
-          const lx = u * (l / 2 + .25), lz = v * (b / 2 + (kind === 1 ? .02 : .25)), px = x + lx * ca + lz * sa, pz = z - lx * sa + lz * ca;
+          const lx = u * (l / 2 + pad), lz = v * (b / 2 + (kind === 1 ? .02 : pad)), px = x + lx * ca + lz * sa, pz = z - lx * sa + lz * ca;
           const y = coll.roadAt(px, pz);
           if (!(y > -1e8) || coll.kindAt(px, pz) !== 1 || coll.sidewalkAt(px, pz, 2) > -1e8) { ok = false; break; }
           ys.push(y);
         }
-        if (!ok || Math.max(...ys) - Math.min(...ys) > .08) continue;
-        out.push([x, ys[0] + .018, z, yaw, kind]);
+        if (!ok || Math.max(...ys) - Math.min(...ys) > (kind === 5 ? .1 : .08)) continue;
+        out.push(kind === 6 ? [x, (Math.max(...ys) + Math.min(...ys)) / 2 + .02, z, yaw, kind, l, b] : kind === 5 ? [x, Math.max(...ys) + .008, z, yaw, kind, l, b] : [x, ys[0] + .018, z, yaw, kind]);
       }
     }
     // tactile paving at both ends of every drawn zebra in this chunk
     const pk = coll.hasRoad?.(tx, tz);
     if (pk) {
       const paved = (x, z) => { const y = coll.sidewalkAt(x, z); return y > -1e8 && coll.kindAt(x, z) !== 1 && !(coll.roofAt?.(x, z, 1e9) > -1e8) && !coll.hits?.({ x, z }, .12) ? y : null; };
-      for (const bar of drain(paintedCrossings(pk))) for (const dir of [-1, 1]) for (const [x, z, y, yaw, kind, a, b] of tactileEnd(bar, dir, paved, (x, z) => !coll.hits?.({ x, z }, .45)) || []) {
+      const bars = (yield* paintedCrossings(pk)) || [];
+      for (const bar of bars) for (const dir of (yield, [-1, 1])) for (const [x, z, y, yaw, kind, a, b] of tactileEnd(bar, dir, paved, (x, z) => !coll.hits?.({ x, z }, .45) && !nearExit(x, z)) || []) {
         if (x < tx * 500 || x >= tx * 500 + 500 || z < tz * 500 || z >= tz * 500 + 500) continue;
         out.push([x, y + .012, z, yaw, kind, a, b]);
       }
     }
-    per.set(k, out);
     return out;
   }
   function make() {
@@ -141,6 +214,20 @@ if (vK < .5) {
   float bar = step(.5, fract(q.x * 14.));
   c = frame > .5 ? mix(iron, top, .4) : mix(gap, top * .85, bar);
   c = mix(c, rust, .25 * n * (1. - bar));
+} else if (vK > 5.5) {
+  // crack seal: a wandering black tar line, about 6 cm wide, a little glossy
+  float wob = .07 * sin(q.x * 2.3 + vS.x) + .035 * sin(q.x * 7.1 + vS.x * 3.);
+  float d = abs(q.y - wob), wd = .028 + .012 * h2(floor(vec2(q.x * 6., vS.x)));
+  float endf = smoothstep(vS.x * .5, vS.x * .5 - .4, abs(q.x));
+  if (d > wd * endf) discard;
+  c = vec3(.012, .012, .013);
+} else if (vK > 4.5) {
+  // repair patch: newer (darker) or older (greyer) asphalt, black tar seal along the cut, a little grain
+  vec2 a = abs(q) / (vS * .5), e = (vS * .5 - abs(q));
+  float age = h2(floor(vS * 7.3)), seam = 1. - step(.03, min(e.x, e.y));
+  vec3 asph = mix(vec3(.085, .085, .09), vec3(.16, .155, .15), age);
+  c = asph * (.9 + .2 * h2(floor(q * 25.)));
+  c = mix(c, vec3(.04), seam * .8);
 } else if (vK > 2.5) {
   // tactile blocks: yellow 0.3 m tiles with dark joints; warning = 6 x 6 domes per tile, guide = 4 raised bars along the walking line
   vec3 ylw = vec3(.8, .52, .03), hi = vec3(.95, .72, .12);
@@ -189,7 +276,7 @@ diffuseColor.rgb = c;`);
     for (const k of per.keys()) { const [a, b] = k.split(',').map(Number); if (!sr.isChunkLoaded?.(a, b)) per.delete(k); }
     const k = Math.round(P.x / 50) + ',' + Math.round(P.z / 50) + ',' + (sr.committedCount >> 3);
     if (k === key) return;
-    key = k;
+    key = k; lastP = { x: P.x, z: P.z };
     if (!rebuild(P.x, P.z)) key = '';
   }, 1000);
   return {

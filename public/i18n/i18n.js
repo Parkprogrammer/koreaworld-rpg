@@ -396,6 +396,60 @@
     return flr(r) || t1.split(/\s+/).map(w => HAN.test(w) ? cap(roman(w)) : w).join(' ').trim();
   }
   const personEn = t => { const w = sq(t); return /^[가-힣]{2,4}$/.test(w) && SUR[w[0]] ? SUR[w[0]] + ' ' + cap(roman(w.slice(1))) : placeEn(w); };
+  // 14차 비평: 가게 이름 (HUD 'E at ..', 가게 E 안내, data-ps). 외래어, 가게 종류 말, 상표 글자 이름을 조각으로 나눠 읽는다
+  //   ('Misteo Beuriz Coffee', 'Muinpeulleo Smart', 'Takobel', 'Syupeomaket'). 'X점'은 X branch, 'OO네'는 OO's,
+  //   간판 자료가 11자에서 잘린 끝 조각(1, 2음절)은 뺀다. 아는 조각이 하나도 없으면 placeEn 그대로. 상표는 글자 이름만 (로고 없음)
+  const SHW = Object.fromEntries(('커피=Coffee|카페=Cafe|까페=Cafe|마트=Mart|슈퍼=Super|슈퍼마켓=Supermarket|마켓=Market|프린트=Print|스마트=Smart|미스터=Mr.|미세스=Mrs.|타코=Taco|하우스=House|케이크=Cake|케익=Cake|베이커리=Bakery|베이글=Bagel|블랙=Black|디쉬=Dish|버거=Burger|플라워=Flower|플러스=Plus|치킨=Chicken|피자=Pizza|도넛=Donut|도너츠=Donuts|샐러드=Salad|샌드위치=Sandwich|샌드=Sand|키친=Kitchen|푸드=Food|스토어=Store|비어=Beer|와인=Wine|스시=Sushi|라멘=Ramen|우동=Udon|돈까스=Donkatsu|돈가스=Donkatsu|파스타=Pasta|스테이크=Steak|그릴=Grill|브런치=Brunch|디저트=Dessert|쥬스=Juice|주스=Juice|와플=Waffle|토스트=Toast|프레시=Fresh|후레쉬=Fresh|레드=Red|화이트=White|해피=Happy|러브=Love|리틀=Little|마미=Mommy|나이트=Night|모닝=Morning|허니=Honey|플레이트=Plate|애플=Apple|바나나=Banana|레몬=Lemon|에스프레소=Espresso|프레소=~presso|로스터리=Roastery|로스터스=Roasters|라운지=Lounge|스튜디오=Studio|테이블=Table|다이닝=Dining|비스트로=Bistro|레스토랑=Restaurant|호프=Hof|치즈=Cheese|밀크=Milk|밀크티=Milk Tea|버블티=Bubble Tea|빙수=Bingsu|떡볶이=Tteokbokki|김밥=Gimbap|분식=Snacks|국수=Noodles|칼국수=Kalguksu|냉면=Naengmyeon|만두=Dumplings|족발=Jokbal|보쌈=Bossam|곱창=Gopchang|삼겹살=Pork Belly|갈비=Galbi|불고기=Bulgogi|비빔밥=Bibimbap|해장국=Haejangguk|국밥=Gukbap|횟집=Raw Fish House|수산=Seafood|과일=Fruit|청과=Produce|야채=Veg|채소=Veg|야채가게=Veg Shop|채소가게=Veg Shop|가게=Shop|반찬=Side Dishes|정육점=Butcher|정육=Meats|축산=Meats|식당=Restaurant|식자재=Grocery Supply|편의점=Convenience Store|제과=Bakery|제과점=Bakery|빵집=Bakery|떡집=Rice Cake Shop|꽃집=Flower Shop|서점=Bookstore|문고=Books|상회=Store|상점=Shop|할매=Grandma’s|할머니=Grandma’s|엄마=Mom’s|이모=Auntie’s|무인=Self-service|셀프=Self|할인=Discount|하나로=Hanaro|전기=Electric|과기대=Tech Univ.|타코벨=Taco Bell|빽다방=Paik’s Coffee|아티제=Artisee|파스쿠찌=Pascucci|더벤티=The Venti|메가커피=Mega Coffee|맥도날드=McDonald’s|롯데리아=Lotteria|버거킹=Burger King|맘스터치=Mom’s Touch|써브웨이=Subway|서브웨이=Subway|던킨=Dunkin’|배스킨라빈스=Baskin Robbins|교촌=Kyochon|굽네=Goobne|네네=Nene|본죽=Bonjuk|김밥천국=Gimbap Cheonguk|노브랜드=No Brand|미니스톱=Ministop|탐앤탐스=Tom N Toms|폴바셋=Paul Bassett|엔제리너스=Angel-in-us|매머드=Mammoth|쥬씨=Juicy|설빙=Sulbing|에스비에스=SBS|원샷=One Shot|수제비=Sujebi|올더=Older|블라썸=Blossom|랑데자뷰=Rendez-vous|스모크=Smoke|컨플릭트=Conflict|기브=Give|언더=Under|언더그라운드=Underground|인디아=India|해브=Have|위드=With|스키=Ski|디엔에이=DNA|비엔나=Vienna|키자니아=KidZania|한국=Korea|협회=Association|맘스=Mom’s|노블=Noble|마리나=Marina|저스트=Just|하겐다즈=Häagen-Dazs|퀸즈=Queens|도어즈=Doors|싱글즈=Singles|파이브=Five|트리=Tree|스티머스=Steamers|프루타=Fruta|디깅=Digging|베러=Better|니르바나=Nirvana|홀릭=Holic|모스버거=Mos Burger|카페테리아=Cafeteria|인사이드=Inside|마운틴=Mountain|베이크=Bake|프로틴=Protein|라커스=Lockers|플래닛=Planet|포레스트=Forest|에브리데이=Everyday|데일리샵=Daily Shop|플래터=Platter|플래터스=Platters|스넥=Snack|럭셔리=Luxury|앙트레블=Entravel|라운드=Round|매직=Magic|하모니=Harmony|마이너스=Minus|메이드=Made|스위츠=Sweets|투데이=Today|선데이=Sunday|로드=Road|라인=Line|스타일=Style|엔젤=Angel|캔디=Candy|초코=Choco|초콜릿=Chocolate|바닐라=Vanilla|딸기=Strawberry|망고=Mango|모카=Mocha|라떼=Latte|티라미수=Tiramisu|크레페=Crepe|팬케이크=Pancake|머핀=Muffin|스콘=Scone|크로플=Croffle|크루아상=Croissant|마들렌=Madeleine|타르트=Tart|젤라또=Gelato|아이스크림=Ice Cream|요거=Yogurt|스무디=Smoothie|에이드=Ade|레시피=Recipe|셰프스=Chef’s|키친스=Kitchens|테이스트=Taste|플레이버=Flavor|비비고=Bibigo|도시락=Dosirak|덮밥=Rice Bowl|돈부리=Donburi|오므라이스=Omurice|카레라이스=Curry Rice|함박=Hamburg|함박스테이크=Hamburg Steak|수제버거=Handmade Burger|수제=Handmade|핫=Hot|치킨텐더=Chicken Tender|윙=Wing|윙스=Wings|포테이토=Potato|프라이=Fry|프라이드=Fried|양념=Yangnyeom|숯불=Charcoal|화로=Hwaro|바=Bar|라운지바=Lounge Bar|와인바=Wine Bar|칵테일=Cocktail|맥주=Beer|생맥주=Draft Beer|포장마차=Pojangmacha|마차=Macha|이탈리아=Italia|프렌치=French|아메리칸=American|차이니즈=Chinese|재패니즈=Japanese|코리안=Korean|타코스=Tacos|부리또=Burrito|케밥=Kebab|커리=Curry|난=Naan|쌀=Rice|누들=Noodle|누들스=Noodles|라면=Ramyeon|만두국=Mandu Soup|텐동=Tendon|규동=Gyudon|오코노미야키=Okonomiyaki|야키토리=Yakitori|이자까야=Izakaya|로바타=Robata|스키야키=Sukiyaki|샤브샤브=Shabu-shabu|블렌딩=Blending|업사이드=Upside|다운타우너=Downtowner|진저=Ginger|베어=Bear|코너=Corner|보드게임=Board Game|하얼빈=Harbin|양꼬치=Lamb Skewers|발코니=Balcony|웨이=Way|라라랜드=La La Land|씨제이=CJ|푸드빌=Foodville|글러브=Glove|타이완=Taiwan|페이스트리=Pastry|인더=In the|뉴스=News|브라더=Brother|칠링=Chilling|팝콘=Popcorn|비타민=Vitamin|캐스크=Cask|케이=K|타이거=Tiger|상하이=Shanghai|교토=Kyoto|가츠=Katsu|월드=World|제이=J|골든=Golden|아워=Hour|멕시코=Mexico|매드포갈릭=Mad for Garlic|커먼=Common|위켄드=Weekend|왈츠=Waltz|조이=Joy|하롱베이=Ha Long Bay|드림=Dream|딕시=Dixie|피스=Peace|에프앤비=F&B|컴퍼니=Company|익스프레스=Express|샤브샤브=Shabu-shabu|샤브=Shabu|카츠=Katsu|돈카츠=Donkatsu|바베큐=BBQ|비비큐=BBQ|브레드=Bread|스토리=Story|브루=Brew|더블=Double|파티=Party|테이크아웃=Takeout|뷔페=Buffet|부페=Buffet|델리=Deli|아트=Art|플레이스=Place|스윗=Sweet|스위트=Sweet|브라운=Brown|박스=Box|버터=Butter|블랑=Blanc|쉐프=Chef|셰프=Chef|살롱=Salon|크림=Cream|도그=Dog|핫도그=Hot Dog|메종=Maison|바게트=Baguette|커피숍=Coffee Shop|쿠키=Cookie|카레=Curry|스쿨=School|딜리버리=Delivery|그룹=Group|웰빙=Well-being|마카롱=Macaron|에그=Egg|포케=Poke|베트남=Vietnam|빈스=Beans|몬스터=Monster|게임=Game|스마일=Smile|스톤=Stone|스낵=Snack|라이트=Light|요거트=Yogurt|대학=University|캠퍼스=Campus|고메=Gourmet|파트너=Partner|파트너스=Partners|그라운드=Ground|피플=People|아이스=Ice|라이스=Rice|아지트=Agit|프로젝트=Project|데일리=Daily|아카데미=Academy|프롬=From|테라스=Terrace|써비스=Service|위스키=Whisky|키즈=Kids|미트=Meat|그릭=Greek|퍼블릭=Public|브라더스=Brothers|라이프=Life|클래식=Classic|베스트=Best|로스팅=Roasting|디자인=Design|웍스=Works|코퍼레이션=Corporation|코리아=Korea|클럽=Club|라이브=Live|스페이스=Space|블루=Blue|그린=Green|골드=Gold|실버=Silver|핑크=Pink|퍼플=Purple|오렌지=Orange|선샤인=Sunshine|헬로=Hello|굿모닝=Good Morning|퍼니=Funny|마라탕=Malatang|마라=Mala|훠궈=Hot Pot|쌀국수=Pho|타이=Thai|멕시칸=Mexican|인디안=Indian|이탈리안=Italian|차이나=China|뉴욕=New York|파리=Paris|런던=London|도쿄=Tokyo|홍콩=Hong Kong|하와이=Hawaii|드링크=Drink|스푼=Spoon|앳=at|오브=of|앤드=&|모던=Modern|홀딩스=Holdings|썸머=Summer|섬머=Summer|띵크=Think|디아더=The Other|오더=Order|다이너=Diner|랜드=Land|와이너리=Winery|나인=Nine|세븐=Seven|쓰리=Three|포레스트=Forest|스퀘어=Square|프레스=Press|하우스=House|블랙=Black|커피랩=Coffee Lab|로스터=Roaster|스테이=Stay|플레이=Play|바나=Bana|엠지씨=MGC|토핑=Topping|소스=Sauce|오븐=Oven|팩토리=Factory|마켓=Market|마스터=Master|빌리지=Village|가든=Garden|팜=Farm|하이=Hi|리틀=Little|빅=Big|투고=To Go|펫=Pet|테이스티=Tasty|맛있는=Tasty|스페셜=Special|프렌즈=Friends|패밀리=Family|타임=Time|포유=For You|포차=Pocha|이자카야=Izakaya|크래프트=Craft|브루어리=Brewery|펍=Pub|비비=BB|치킨호프=Chicken Hof|브리즈=Breeze|리파인=Refine|손만두=Handmade Dumplings|국수집=Noodle House|중식당=Chinese Restaurant|한식=Korean Food|중식=Chinese Food|일식=Japanese Food|몽슈슈=Mon Chou Chou|지에스=GS|비에이치씨=BHC').split('|').map(x => x.split('=')));
+  const SHT = { 맨: 'Man', 벨: 'Bell', 샵: 'Shop', 숍: 'Shop', 펍: 'Pub', 킹: 'King', 엔: '&', 앤: '&', 랩: 'Lab', 바: 'Bar', 팜: 'Farm', 볼: 'Bowl', 집: 'House', 앳: 'at', 뉴: 'New', 롱: 'Long', 썬: 'Sun', 인: 'In', 핫: 'Hot', 쿨: 'Cool', 빅: 'Big', 굿: 'Good', 팝: 'Pop', 탑: 'Top' }, SHM = 8;
+  const SH_ = /(?:백화|정육|서|상|매|반|제과|편의|음식|주|할인|전문|판매|대리|직영|본|분|체인|호)점$/;
+  for (const [k, v] of Object.entries(SEGW)) if (k.length >= 2 && v.length >= 3 && (k.length > 2 || (k.match(LOANSY) || []).length > 1) && !(k in SHW)) SHW[k] = v;
+  function shopRun(w, cut) {
+    // dp[i] = [끝이 아는 조각인 최선, 끝이 모르는 음절인 최선]: 모르는 음절이 흩어지기보다 한 덩어리로 ('한국수영협회'가 '한 + 국수 + 영'으로 갈리지 않게)
+    const n = w.length, dp = [[[0, []], null]];
+    for (let i = 0; i < n; i++) for (const c of dp[i] || []) {
+      if (!c) continue;
+      const put = (j, k, t) => { const v = c[0] + k, s2 = t.k === 'u' ? 1 : 0, d = dp[j] ||= [null, null]; if (!d[s2] || d[s2][0] > v) d[s2] = [v, [...c[1], t]]; };
+      const L = /^[A-Za-z0-9&+'-]+/.exec(w.slice(i));
+      if (L) { put(i + L[0].length, 1, { t: L[0], k: 'l' }); continue; }
+      for (let j = Math.min(n, i + SHM); j > i + 1; j--) { const x = w.slice(i, j); if (SHW[x]) put(j, 1, { t: SHW[x], k: 'w' }); else if (STEMS.has(x) || FIX[x]) put(j, 2, { t: FIX[x] || cap(roman(x)), k: 's' }); }
+      put(i + 1, c[1].at(-1)?.k === 'u' ? 3 : 3.5, { t: w[i], k: 'u' });
+    }
+    const end = dp[n].filter(Boolean).sort((a, b) => a[0] - b[0])[0];
+    const ps = [];
+    for (const p of end[1]) { const q = ps.at(-1); if (p.k === 'u' && q?.k === 'u') q.t += p.t; else ps.push({ ...p }); }
+    if (cut && ps.length > 1 && ps.at(-1).k === 'u' && ps.at(-1).t.length <= 2) ps.pop(); // 11자에서 잘린 끝
+    if (ps.length > 1 && ps.at(-1).t === '의') ps.pop();
+    const known = ps.some(p => p.k === 'w' || p.k === 's');
+    const out = ps.map((p, i) => {
+      if (p.k !== 'u') return p.t;
+      if (p.t === '네' && i && ps[i - 1].k !== 'u') return /’s$/.test(ps[i - 1].t) ? '' : '’s';
+      if (SHT[p.t] && (i && ps[i - 1].k !== 'u' || ps[i + 1] && ps[i + 1].k !== 'u')) return SHT[p.t];
+      if (p.t === '더' && !i && ps[1] && ps[1].k !== 'u') return 'The';
+      const ne = /^(.+?)(이)?네$/.exec(p.t); // 'OO네' 가게: 동훈이네 -> Donghun's
+      if (ne && ne[1].length >= 1 && (ne[2] ? (ne[1].charCodeAt(ne[1].length - 1) - 0xAC00) % 28 : 1)) return cap(roman(ne[1])) + '’s';
+      return cap(roman(p.t));
+    });
+    return { known, t: out.join(' ').replace(/ ~/g, '').replace(/ ’s/g, '’s').replace(/\s+/g, ' ').trim() };
+  }
+  function shopEn(t) {
+    const t0 = sq(t), e0 = exact.get(t0);
+    if (e0 != null && !HAN.test(e0)) return e0;
+    const cut = t0.replace(/\s/g, '').length >= 11;
+    let known = false;
+    const r = t0.split(/[\s.,_]+/).filter(Boolean).map((w, wi, ws) => {
+      if (!HAN.test(w)) return w;
+      if (/^[앤엔]$/.test(w)) return '&';
+      let br = '';
+      if (/점$/.test(w) && w.length >= (wi ? 3 : 4) && !SH_.test(w)) { // 'X점'은 X branch: 프린트카페서울과기대점 -> Print Cafe Seoul Tech Univ. branch, 신세계백화점 강남점
+        const b = w.slice(0, -1); let i = wi && b.length <= 4 ? 0 : 1;
+        if (i) { for (; i < b.length - 1; i++) if ([4, 3, 2].some(L => STEMS.has(b.slice(i, i + L)) || FIX[b.slice(i, i + L)])) break; if (i >= b.length - 1) { i = 1; while (i < b.length - 1 && !SHW[b.slice(i)] && !SEGW[b.slice(i)]) i++; if (i >= b.length - 1) i = Math.max(1, b.length - 2); } }
+        { const x = shopRun(b.slice(i)); br = ' ' + x.t + ' branch'; known = true; w = b.slice(0, i); }
+      }
+      const x = shopRun(w, cut && wi === ws.length - 1 && !br); known ||= x.known;
+      return x.t + br;
+    }).join(' ').replace(/\s+/g, ' ').trim();
+    return (known && r ? r : t0.split(' ').map(w => HAN.test(w) ? dictW(w) || cap(roman(w)) : w).join(' ')).replace(/\b([A-Z][a-z]{2,}?)(ch|s|t|k|p|b|j|d)eu\b/g, (_, a, c) => a + EUC[c]).replace(/\b([A-Z][a-z]+) \1\b/g, '$1'); // 끝의 -eu만 자음으로 (Beurizeu -> Beuriz)
+  }
   function tr(s) {
     if (typeof s !== 'string' || !HAN.test(s)) return s;
     const c = cache.get(s);
@@ -415,7 +469,7 @@
     const v = n.data;
     if (outs.get(n) === v) return;
     if (!HAN.test(v) || blocked(n.parentElement)) { orig.delete(n); return; }
-    const pd = n.parentElement?.dataset, r = pd && 'pl' in pd ? placeEn(v) : pd && 'pn' in pd ? personEn(v) : tr(v);
+    const pd = n.parentElement?.dataset, r = pd && 'ps' in pd ? shopEn(v) : pd && 'pl' in pd ? placeEn(v) : pd && 'pn' in pd ? personEn(v) : tr(v);
     if (r === v) return;
     orig.set(n, v); outs.set(n, r); n.data = r;
     if (++adds > 800) { adds = 0; for (const k of orig.keys()) if (!k.isConnected) orig.delete(k); for (const k of attrOrig.keys()) if (!k.isConnected) attrOrig.delete(k); }
@@ -496,6 +550,7 @@
     tr: s => (on ? tr(s) : s),
     place: (s, dflt) => (on && typeof s === 'string' && HAN.test(s) ? placeEn(s, dflt) : s),
     en: searchName,
+    shop: s => (on && typeof s === 'string' && HAN.test(s) ? shopEn(s) : s),
     get on() { return on; },
   };
 })();

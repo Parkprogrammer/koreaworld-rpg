@@ -61,7 +61,7 @@ function slopes(shape, half, run, inset) {
 }
 
 function draw({pts, h, k, flags}, wall, detail, coll, base, top, height, box, quad, earcut,
-              ax, az, u0, v0, u1, v1, palette) {
+              ax, az, u0, v0, u1, v1, palette, counter) {
   // Glass landmarks retain the common curtain-wall path. Bits 6 and 7 are
   // local to KP slots, the four colour bits below them are shared with KR.
   const shape = flags >>> 6, idx = flags >>> 2 & 15;
@@ -279,7 +279,7 @@ function draw({pts, h, k, flags}, wall, detail, coll, base, top, height, box, qu
       return j*2+1>stride ? Math.ceil(at)-1 : floor(at);
     };
     // An inset, painted plywood door with a high transom and a shallow step.
-    if (i===entrance && len>3.2) {
+    if (i===entrance && i!==counter?.edge && len>3.2) {
       const entranceBay=stairs ? core(floor(g*stride)) : floor((bays-1)*(.34+g*.32));
       const s=(entranceBay+.5)*slot;
       const [px,,pz]=side(s,0), y=height(px,pz)+.13, w=min(slot*.43,industrial ? 1.8 : .67);
@@ -411,6 +411,10 @@ function draw({pts, h, k, flags}, wall, detail, coll, base, top, height, box, qu
       }
     }
     coll.push({pts,x0,z0,x1,z1,top,k,ridge,gw:false,win:windows,proceduralFacade:shape===2 ? 4 : shape===1 ? 2 : 0});
+  }
+  if (counter) {
+    counter.ceiling=eave-.16;
+    counter.storey=feet+floorH-.12;
   }
   return true;
 }

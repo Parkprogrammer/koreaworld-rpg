@@ -89,6 +89,15 @@ export const seatPhoneOn = (seed, age, t) => ((t + (seed & 255) * .59) % 150) < 
 // 장 본 봉지 (추정): 전통시장 근처를 걷는 사람의 55%, 그 밖에서 장보러 나온 사람의 30%가 빈손에 봉지를 든다. 낮 8~21시, 비 안 올 때.
 // 전통시장 가게는 비닐봉지를 주고(1 검정, 2 흰색), 대형마트와 슈퍼는 2019년부터 일회용 비닐봉지를 못 줘서 장바구니(3)를 든다
 export const shopBag = (seed, activity, market, hour, rain) => rain || hour < 8 || hour >= 21 || !(market || activity === 'errand_shop') || ((seed >>> 19) % 100) >= (market ? 55 : 30) ? 0 : market ? ((seed >>> 5) % 10 < 7 ? 1 : 2) : 3;
+// 테이크아웃 커피 컵 (추정): 성인 한 해 커피 약 400잔(한국 2023 근사)에 들고 다니는 문화. 20~64세, 비 오면 없음.
+// 점심 뒤(12시 반~14시 반) 일터로 돌아가거나 쉬는 사람 30%, 아침 출근길(8~10시) 15%, 카페 들른 사람 45%, 그 밖 낮 4%. 사람마다 고정 해시.
+// 아이스(4)와 따뜻한 컵(5): 추운 철(체감 8도 아래)에도 아이스가 40%, 그 밖 75% (이른바 얼죽아, 추정). shopBag과 같은 손(왼쪽)과 소품을 쓴다
+export const takeoutCup = (seed, activity, hour, rain, age, cold) => {
+  if (rain || !(age >= 20 && age < 65) || hour < 7.5 || hour >= 21) return 0;
+  const p = activity === 'cafe_break' ? 45 : hour >= 12.5 && hour < 14.5 && /work_focus|lunch_local|commute_transit/.test(activity) ? 30 : hour < 10 && /work_focus|commute_transit/.test(activity) ? 15 : 4;
+  const h = Math.imul(seed ^ 0x6a09e667, 0x85ebca6b) >>> 0;
+  return h % 100 >= p ? 0 : ((h >>> 8) % 100 < (cold ? 40 : 75) ? 4 : 5);
+};
 // 흡연 (현재 흡연율: 성인 남자 약 30%, 여자 약 6%, 국민건강영양조사 2023 근사). 19세 이상, 사람마다 고정
 // 연인 손잡기 (추정): 19~39살 남녀 둘이 일, 출퇴근이 아닌 길을 같이 걸으면 그중 45%를 연인으로 보고(쌍마다 해시), 연인은 80초 주기의 65% 동안 손을 잡는다
 export const coupleHold = (sa, sb, ageA, ageB, maleA, maleB, activity, t) => {
@@ -184,6 +193,8 @@ export const BAKED = [5, 7, 8, 9, 11, 12, 13, 14, 15, 16, 17, 18, 19];
 export const ROWS = 20; // 스타일 x 아키타입마다 걷기 16장면 + 서 있기 4장면
 const CW = BAKED.length * 3;
 const CARRY = new Set(['kr-office-m', 'kr-office-f', 'kr-youth-f', 'kr-senior-f']);
+// 서 있을 때 팔짱 끼는 원형 (가방이나 지팡이를 드는 원형은 빼서 군중과 근거리 아바타가 같다)
+export const crossOk = arch => !!arch && !CARRY.has(arch) && arch !== 'kr-senior-m';
 // 3x4 행 우선 아핀 행렬
 const mul = (A, B, o = new Float64Array(12)) => { for (let r = 0; r < 3; r++) { for (let k = 0; k < 4; k++) o[r * 4 + k] = A[r * 4] * B[k] + A[r * 4 + 1] * B[4 + k] + A[r * 4 + 2] * B[8 + k]; o[r * 4 + 3] += A[r * 4 + 3]; } return o; };
 function inv(A) {
@@ -239,7 +250,7 @@ function rig(M, ar, joints, texWidth) {
   }
   for (const b of [5, 14, 15, 16, 17, 18, 19]) J[b] = jointLS(M, ar, PARENT[b], b);
   const yi = ar * 48 + 16, pose = {};
-  for (const [name, sides] of [['pocket', [6, 10]], ['behind', [6, 10]], ['screen', [6]]]) {
+  for (const [name, sides] of [['pocket', [6, 10]], ['behind', [6, 10]], ['screen', [6]], ['cross', [6, 10]]]) {
     const P = {};
     for (const sb of sides) {
       const UA = sb + 1, LA = sb + 2, WR = sb + 3, Mi = b => M(yi, b);
@@ -248,6 +259,8 @@ function rig(M, ar, joints, texWidth) {
       // 팔꿈치 방향과 손목 목표 (모델: +x 옆, +y 위, +z 앞)
       const [eDir, wGoal] = name === 'behind' ? [[side * .38, -.72, -.58], [side * .02 * L1, s[1] - 1.55 * L1, s[2] - .62 * L1]]
         : name === 'pocket' ? [[side * .3, -.94, -.16], [s[0] * .9, s[1] - 1.9 * L1, s[2] + .3 * L1]]
+        // 팔짱: 팔꿈치는 아래 조금 앞, 손목은 반대쪽 팔 앞까지 건너간다. 왼팔(side +)이 조금 더 앞에 와서 두 팔뚝이 겹치지 않는다
+        : name === 'cross' ? [[side * .3, -.85, .45], [-s[0] * .45, s[1] - .82 * L1, s[2] + (side > 0 ? .7 : .58) * L1]]
         : [[side * .16, -.93, .3], [s[0] * .25, s[1] - .78 * L1, s[2] + 1.15 * L1]];
       const eT = add(s, scl(nrm(eDir), L1)), R1 = rotTo(sub(e, s), sub(eT, s));
       for (const b of [UA, LA, WR]) P[b] = around(P[b] || Mi(b), R1, s);
@@ -284,10 +297,12 @@ export function bakeArmStyles(bones, texWidth, ids, joints, { out, styles, arche
       // 0~15 걷기, 16~19 서 있기(Idle): 서 있을 때는 흔들기와 보폭 없이 자세(주머니, 뒷짐, 휴대폰)와 고개만 입힌다
       const row = (s * NA + ar) * ROWS + c, still = c >= 16;
       // 사슬: [첫 뼈의 부모, 뼈들, 흔들기, 달리기 섞기, 자세 무게, 자세 행렬 맵]
+      // 팔짱 (추정): 조용한 걸음(reserved, 내향적인 사람)은 서 있을 때 팔짱을 낀다. 가방이나 지팡이를 든 원형은 빼고
+      const cross = still && s === STY.reserved && crossOk(ids[ar]) && R?.pose.cross;
       if (c === 0 || c === 16) chains = [
         [4, [5], 0, 0, nod ? 1 : 0, headPose, false, false, 'n' + nod],
-        [6, [7, 8, 9], still ? 1 : swL0, still ? 0 : rn, pwL, call ? null : pose, false, call, poseName],
-        [10, [11, 12, 13], still ? 1 : swR0 * (carry ? .6 : 1), still ? 0 : rn, carry || ids[ar] === 'kr-senior-m' ? 0 : pwR, pose, ids[ar] === 'kr-senior-m', false, poseName],
+        [6, [7, 8, 9], still ? 1 : swL0, still ? 0 : rn, cross ? 1 : pwL, cross || (call ? null : pose), false, call && !cross, cross ? 'cross' : poseName],
+        [10, [11, 12, 13], still ? 1 : swR0 * (carry ? .6 : 1), still ? 0 : rn, cross ? 1 : carry || ids[ar] === 'kr-senior-m' ? 0 : pwR, cross || pose, ids[ar] === 'kr-senior-m', false, cross ? 'cross' : poseName],
         [0, [14, 15, 16], still ? 1 : stride, 0, 0, null, false],
         [0, [17, 18, 19], still ? 1 : stride, 0, 0, null, false],
       ];
@@ -356,12 +371,13 @@ export function walkStyleShader(sh, styleTex, archCount) {
   // 긴소매: 반팔 원형(작업복, 캐주얼 윗옷)의 팔 맨살(피부 분류이면서 팔 본 7, 8, 11, 12)을 윗옷 색으로 칠한다. uSlv = 지금 긴소매 몫(sleeveShare), 사람마다 해시
   const SK = 'bc=_k==1?_lk(aLk.x):', KK = 'int _k=int(aCls+.5);';
   if (sh.vertexShader.includes(SK) && sh.vertexShader.includes(KK)) {
-    sh.uniforms.uSlv = SLEEVE; sh.uniforms.uPad = PAD;
-    sh.vertexShader = sh.vertexShader.replace(KK, KK + 'bool _slv=_k==1&&(_b0==7||_b0==8||_b0==11||_b0==12)&&fract(mod(abs(aLk.z),997.)*.0137+mod(abs(aLk.x),991.)*.0071)<uSlv;')
+    sh.uniforms.uSlv = SLEEVE; sh.uniforms.uPad = PAD; sh.uniforms.uMsk = MASK;
+    sh.vertexShader = sh.vertexShader.replace(KK, KK + 'bool _slv=_k==1&&(_b0==7||_b0==8||_b0==11||_b0==12)&&fract(mod(abs(aLk.z),997.)*.0137+mod(abs(aLk.x),991.)*.0071)<uSlv;bool _msk=fract(mod(abs(aLk.x),983.)*.0113+mod(abs(aLk.y),977.)*.0097)<uMsk;')
       .replace(SK, 'bc=_k==1?(_slv?(aLk.y<0.?vec3(.94,.86,.68):instanceColor.rgb):_lk(aLk.x)):')
+      // 휴대폰(분류 9, npc-geo): 통화와 화면 보기 걸음일 때만 왼손에 보인다
       // 겨울옷 부피: 윗옷과 긴소매를 본 공간 법선 쪽으로 uPad(m)만큼 부풀린다 (PAD, 추정)
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nif(_k==3||_slv)transformed+=normal*uPad;')
-      .replace('#include <common>', '#include <common>\nuniform float uSlv;uniform float uPad;');
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\nif(_k==3||_slv)transformed+=normal*uPad;if(_k==8&&!_msk||_k==9&&_sty()!=${STY.call}&&_sty()!=${STY.screen})transformed=vec3(0.,1.2,0.);`)
+      .replace('#include <common>', '#include <common>\nuniform float uSlv;uniform float uPad;uniform float uMsk;');
   }
   const hasFade = sh.vertexShader.includes('attribute vec4 aFade;');
   const wrap = `uniform sampler2D uW;uniform float uSw[16];
@@ -410,5 +426,13 @@ export const SLEEVE = { value: 1 };
 // 겨울옷 부피 (추정): 체감 8도 아래는 패딩, 코트로 윗옷이 2.2 cm 두껍게, 간절기 .6 cm, 여름 0. 군중 셰이더와 근거리 아바타(outfit-batch PAD)가 같은 값을 쓴다
 export const padOf = (t, mo) => { const s = sleeveShare(t, mo); return s >= 1 ? .022 : s > .5 ? .006 : 0; };
 export const PAD = { value: .022 };
+// 마스크 (추정): 거리에서 마스크 쓴 몫. 겨울(긴소매 철) 10%, 그 밖 5%, 미세먼지 나쁨이면 +20%p, 매우 나쁨 +35%p (환경부 행동요령에 따르는 사람이 는다고 본 추정)
+export const maskShare = (t, mo, air = 0) => Math.min(.6, (sleeveShare(t, mo) >= 1 ? .1 : .05) + (air >= 3 ? .35 : air >= 2 ? .2 : 0));
+export const MASK = { value: .1 };
+// 셰이더 _msk와 같은 해시: 20 m에서 근거리 아바타로 바뀌어도 마스크가 같다
+export const masked = lk => !!lk && ((Math.abs(lk[0]) % 983) * .0113 + (Math.abs(lk[1]) % 977) * .0097) % 1 < MASK.value;
 // 이 사람(군중 aLk 세 값)이 지금 긴소매인가: 셰이더와 같은 해시라 20 m에서 근거리 아바타로 바뀌어도 같다
 export const longSleeve = lk => !!lk && ((Math.abs(lk[2]) % 997) * .0137 + (Math.abs(lk[0]) % 991) * .0071) % 1 < SLEEVE.value;
+
+// 일행 걸음 배 (Moussaid 외 2010, PLoS ONE 5(4) e10047, 낮은 밀도 직선 맞춤 v = 1.26 - .04 n m/s): 혼자(n 1) 대비, 따라오는 동료 c명이면 n = c + 1. 6명 넘으면 더 느려지지 않게 둔다
+export const grpPace = c => c > 0 ? (1.26 - .04 * (Math.min(c, 5) + 1)) / 1.22 : 1;
