@@ -34,6 +34,7 @@ import { detectSeoulDistrictStrict, SEOUL_HERO_LANDMARKS, overlapsHeroLandmark }
 import { heroConflictExclusions, isAuditedRoad } from './lib/conflict-geometry.mjs';
 import { carriageIndex, carriageFraction, isHiddenFootprint } from './lib/carriageway-buildings.mjs';
 import './lib/world-static.mjs';
+import { local as gbcLocal } from './fit-gbc-yard.mjs';
 import { fitPolygon, mapOvertureKind, resolveHeight, pickRoofAndGlass } from './patch-korea-buildings-overture.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '..'), DIR = path.join(ROOT, 'public/chunks'), MAN = path.join(DIR, 'manifest.json');
@@ -162,6 +163,10 @@ function accept(b) {
   if (A < (b.shop ? SHOP_MIN_A : MIN_A)) return false;
   if (!detectSeoulDistrictStrict(...toLL(bb.cx, bb.cz))) return false;
   if (sliverReason(P)) return no('sliver');
+  // The empty excavation is deliberate. Its old footprints are archived in
+  // station_gbc_survey.json and would otherwise be selected again as gaps.
+  const [uGbc,vGbc] = gbcLocal(bb.cx,bb.cz);
+  if (Math.abs(uGbc)<124 && Math.abs(vGbc)<141) return no('gbcYard');
   if (stationHalls.some(([x,z]) => Math.hypot(bb.cx-x,bb.cz-z) < 2)) return no('stationHall');
   for (const o of query(bGrid, bb)) {
     if (o.x1 < bb.x0 || o.x0 > bb.x1 || o.z1 < bb.z0 || o.z0 > bb.z1) continue;
