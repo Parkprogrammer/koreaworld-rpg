@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import * as T from 'three';
-import { STYLES, STY, styPose, styOf, pickStyle, phoneShare, crowdPerson, walkStyleShader, nearPose, bakeArmStyles, BAKED, BAKE_WIDTH, strideOf, paceOf, neutralPhases, switchOk, ROWS, styBlend, pushesStroller, seatPhoneOn, pullsTrolley } from '../public/npc/walk-style.js';
+import { STYLES, STY, styPose, styOf, pickStyle, phoneShare, crowdPerson, walkStyleShader, nearPose, bakeArmStyles, BAKED, BAKE_WIDTH, strideOf, paceOf, neutralPhases, switchOk, ROWS, styBlend, pushesStroller, seatPhoneOn, pullsTrolley, seatCross } from '../public/npc/walk-style.js';
 
 // 1. 인코딩: 자세 경계(0.5)와 번호가 그대로 남는다
 for (let s = 0; s < 16; s++) for (const q of [0, .2, .49, .4999, .5, .51, .8, .99]) for (const mode of [-1, 0, 1, 2]) {
@@ -67,6 +67,17 @@ for (let i = 0; i < tpl.grip.length; i++) f32[raw.length + i] = tpl.grip[i] / ba
 const t0 = performance.now(), baked = bakeArmStyles(f32, ba.texWidth, ids, f32.subarray(raw.length)), bakeMs = performance.now() - t0;
 assert.equal(baked.length, BAKE_WIDTH * 4 * ROWS * ids.length * 16);
 assert.ok(bakeMs < 400, 'bake time ' + bakeMs);
+// A streamed crowd receives styles in batches. Scratch matrices must never
+// alias a cached pose or change rows already emitted for another archetype.
+{
+  const grip = f32.subarray(raw.length), cache = {};
+  const out = bakeArmStyles(f32, ba.texWidth, ids, grip, { raw: true });
+  for (const s of STYLES.keys()) for (let a = 0; a < ids.length; a += 3) {
+    const arches = [a, a + 1, a + 2].filter(i => i < ids.length);
+    bakeArmStyles(f32, ba.texWidth, ids, grip, { styles: [s], arches, out, cache });
+  }
+  assert.deepEqual(new Uint8Array(out.buffer), new Uint8Array(baked.buffer));
+}
 const M4 = (row, b) => { const o = (row * ba.texWidth + b * 3) * 4; return new T.Matrix4().set(...f32.subarray(o, o + 12), 0, 0, 0, 1); };
 const W4 = (s, ar, c, b) => { const o = (((s * ids.length + ar) * ROWS + c) * BAKE_WIDTH + BAKED.indexOf(b) * 3) * 4; return new T.Matrix4().set(...baked.subarray(o, o + 12), 0, 0, 0, 1); };
 // plain에 가방도 지팡이도 없으면 원래 걷기 행과 같다
@@ -212,6 +223,12 @@ assert.ok(freezing.f('rub') + freezing.f('warm') > .3 && mild.f('rub') + mild.f(
   const f = share(true, false), m = share(false, false), fm = share(true, true);
   assert.ok(Math.abs(f - .3) < .03 && m < .12 && fm > f, 'trolley shares ' + f + ' ' + m + ' ' + fm);
   for (let i = 0; i < 2000; i++) { const sd = Math.imul(i + 1, 2654435761) >>> 0; assert.ok(!pullsTrolley(sd, 72, true, 11, true, 'errand_shop', true) && !pullsTrolley(sd, 72, true, 21, false, 'errand_shop', true) && !pullsTrolley(sd, 40, true, 11, false, 'errand_shop', true) && !pullsTrolley(sd, 72, true, 11, false, 'commute_transit', false)); }
+}
+// 다리 꼬기: 여자가 남자보다 많이, 노인과 아이는 적게, 위 다리는 오른쪽이 조금 많다
+{
+  const share = (age, f) => { let k = 0, r = 0, n = 0; for (let i = 0; i < 400; i++) for (let t = 0; t < 270; t += 7) { n++; const x = seatCross(Math.imul(i + 1, 2654435761) >>> 0, age, f, t); k += x ? 1 : 0; r += x === 2 ? 1 : 0; } return [k / n, r / Math.max(1, k)]; };
+  const [w, wr] = share(35, true), [m] = share(35, false), [o] = share(78, true), [c] = share(8, false);
+  assert.ok(Math.abs(w - .45) < .05 && Math.abs(m - .3) < .05 && o < .2 && c < .1 && wr > .5 && wr < .7, 'leg crossing shares ' + [w, m, o, c, wr]);
 }
 console.log('[PASS] walk styles: encoding, phone share', phone.toFixed(3), 'cold pockets', cold(STY.pocket).toFixed(3), 'joint gap', worstGap.toFixed(4), 'leg gap', legGap.toFixed(4), 'sink', sink.toFixed(3), 'm, bake', bakeMs.toFixed(0), 'ms');
 console.log('  switch pop wrist (m) any phase', popAny.toFixed(3), 'neutral', popOk.toFixed(3));
