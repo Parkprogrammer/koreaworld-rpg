@@ -8,6 +8,8 @@ import { previousCheckIn, checkInLines, homeWords, memoryLine, recallLine, promi
 // 시민 서랍(대화, 소문, 관계도), 브라우저 AI 선택, 시민으로 살아보기. 메인 번들 밖 모듈이라 JS 예산에 들지 않는다.
 // src/npc/index.js가 템플릿을 읽은 뒤 불러오며, 필요한 함수와 상태(S, 게터와 세터)를 X로 넘긴다.
 import { isMeal } from '../lib/meal-options.js';
+import { slotReward, workPay, accrue, noteAdvance, NEAR_WORK } from './life-pay.js';
+import { spotAt, placeAt } from './life-spawn.js';
 import { dailyNeeds, sleepPeriod, syncDay, onlineHour, hourSeconds, lifeHour, advanceLife } from './daily-life.js';
 import { dialectHtml, DIALECT_CSS } from './dialect.js';
 import { regionText, GIVEN, SUR } from './regional-citizen.js';
@@ -823,6 +825,7 @@ export function create(X) {
     // 지갑, 집, 인간관계가 함께 전환된 뒤에만 이전 시민의 생활을 끝낸다.
     if (life) {
       const was = life;
+      payWork(was, was.wk); was.wk = null;
       life = null; S.simClockH = null; cls(tickerEl, 'show', 0); hudMe(1);
       lx?.end(); lx = null;
       if (!n) {
@@ -867,8 +870,16 @@ export function create(X) {
       }
       const tx = p ? fmtTpl(U.live, [n.displayName, SJ.sitT?.[s.r.friend ? 'relief' : s.t.sit] || '', p.ls]) : '';
       dispatchEvent(new CustomEvent('koop:act', { detail: { fx: 'possess', need, t: tx, quiet: !!quiet } })); quiet || !tx || setTimeout(() => active === life && onToast?.(tx), 2600); }); });
-    const hm = n.anchors.home; if (!quiet) { void g?.teleport?.(toX(hm.lon), toZ(hm.lat)); onToast?.(fmtTpl(L.go, [n.displayName, hm.label])); closeDrawer(); }
+    // 12차 비평: 깃든 몸은 그 시각 일과의 자리(일터, 집, 가게, 출퇴근길이면 그 비율만큼 간 곳) 둘레 보도에서 시작한다 (public/npc/life-spawn.js).
+    //   시각을 정해 깃들 때와 서랍에서 고를 때만 옮기고, 조용한 이어하기는 지금 자리 그대로
+    const hm = n.anchors.home, sp = (!quiet || hr != null) && g?.teleport && spotAt(n, S.simClockH, nearLeisure);
+    if (!quiet) { if (!sp || sp.b[3] === 'home' && sp.f >= 1 || sp.f === 0 && sp.b[2] === 'commute_transit') onToast?.(fmtTpl(L.go, [n.displayName, hm.label])); closeDrawer(); }
     render();
+    if (sp) {
+      try { await placeAt(g, toX(sp.lon), toZ(sp.lat)); } catch {}
+      if (active !== life || S.disposed) return;
+      life.nlK = null; // 여가 대체 자리는 옮긴 뒤의 자리로 다시 정한다
+    }
     // 첫 등장만 몸과 지갑이 확정된 시점에 연출을 준비한다. 옷이 다 입혀져야
     // 첫 화면을 여는 신호는 그대로이며, 다른 빙의 요청도 여전히 옷을 기다린다.
     if (arrival) { arrival.life = active; arrival.appearance = appearance; return; }
@@ -890,6 +901,16 @@ export function create(X) {
     if (life.orders) state.autoOrders = life.orders;
     else delete state.autoOrders;
     svJ(LIFE_KEY, state);
+  }
+  // 근무가 끝나면(칸이 바뀌거나 몸을 떠나면) 직장에 있던 시간 x 시급을 지갑에 (다음 월급날 실수령에서 뺌, life-pay.js)
+  function payWork(l, wk) {
+    if (!wk || !(wk.hrs >= .05) || wk.paid) return;
+    wk.paid = 1;
+    const r = workPay(l.n, wk.hrs);
+    if (!(r.won > 0)) return;
+    noteAdvance(r.won);
+    G()?.ensureQuests?.().then(q => q?.addXp?.(r.xp, r.won), () => {});
+    onToast?.(fmtTpl(r.t, [r.h, wk.place || '', r.won.toLocaleString(), r.xp, r.rate.toLocaleString()]));
   }
   function lifeStep(dt, px, pz) {
     cls(tickerEl, 'show', 0);
@@ -926,26 +947,29 @@ export function create(X) {
       }, () => {});
       if (m) { addMem(getMem(m), mt, Date.now(), .85, la, lo, ['p']); saveMem(m); }
     };
-    const fin = label => {
+    // 12차 비평: 일과마다 같은 +40 XP, +2,000원 대신 종류별 보상 (public/npc/life-pay.js, 모형 추정). 돈은 일한 시간에만, 식사와 카페는 낸 값
+    const fin = (label, price) => {
       if (life?.done !== today || life.k !== k || today.has(k)) return;
       today.add(k);
       localStay(life,b,st.pos.x,st.pos.z,S.curGu);
       if (markSlot(life, g, b, life.prevH)) saveSlots(g);
+      const rw = slotReward(b[2], { name: ak, place: label || an.label, price, manual: !!label });
       if (label) {
         const [lat,lon] = toLL(st.pos.x,st.pos.z);
-        pay(40, 2e3, n, fmtTpl('{0}에서 보낸 시간, {1} ({2})', [S.curGu || '동네',ak,label]), lat, lon);
-        onToast?.(fmtTpl('{0} 완료, {1} (+40 XP, +2,000원)', [ak,label]));
-      } else {
-        pay(40, 2e3, n, fmtTpl(L.mem, [an.label, ak]), an.lat, an.lon);
-        onToast?.(fmtTpl(L.done, [ak, an.label]));
-      }
+        pay(rw.xp, rw.won, n, fmtTpl('{0}에서 보낸 시간, {1} ({2})', [S.curGu || '동네',ak,label]), lat, lon);
+      } else pay(rw.xp, rw.won, n, fmtTpl(L.mem, [an.label, ak]), an.lat, an.lon);
+      onToast?.(fmtTpl(rw.t, rw.a));
     };
+    // 일한 시간: 일 칸 동안 직장 둘레에 있던 게임 시간만 쌓고, 칸이 바뀌면 그만큼 받는다
+    if (life.wk && life.wk.k !== k) { payWork(life, life.wk); life.wk = null; }
+    if (b[2] === 'work_focus' && !life.sleeping && d <= NEAR_WORK) accrue(life.wk ||= { k, h: null, hrs: 0, place: an.label, day: today }, h, b[1] - b[0]);
+    else if (life.wk) life.wk.h = null;
     // Capture the day's set and the specific slot before a delayed payment.
-    if (changed) life.manual = (kind, items, label) => {
+    if (changed) life.manual = (kind, items, label, price) => {
       if (life?.done !== today || life.k !== k || S.disposed) return;
       const matched = !today.has(k) && meetsPlan(b[2],kind,items);
       lx?.manual?.(kind,matched);
-      if (matched) fin(label || items?.[0] || S.curGu || ak);
+      if (matched) fin(label || items?.[0] || S.curGu || ak, price);
     };
     const pending = life.orders?.pending;
     const pendingFx = pending && pending.slot === life.slot && typeof pending.fx === 'string' && pending.fx;
@@ -973,11 +997,11 @@ export function create(X) {
     //   조각마다 따로 <span>이라 영어 화면에서 낱말 사전으로 바뀐다 (장소 이름은 data-pl, 사람 이름은 data-pn: 한글을 남기지 않음)
     //   이번 일과를 마쳤으면 같은 줄에 다음 일과(시각, 이름, 거리, 방향)를 잇는다
     const km = m => m >= 1000 ? (m / 1000).toFixed(1) + 'km' : m + 'm';
-    const sp = x => `<span>${esc(x)}</span>`, ok = life.done.has(k), nm = (t, hh) => HM_NAME[t] || activityName[t] || ui.ak[t] || t;
+    const sp = x => `<span>${esc(x)}</span>`, ok = life.done.has(k), nm = (t, hh) => (t === 'home_rest' && hh ? '자는 중' : HM_NAME[t]) || activityName[t] || ui.ak[t] || t; // 12차: 낮잠(밤 근무 뒤)과 집에서 쉬기를 나눠 보인다
     const nr = ok && n.plan.find(r => r[0] > b[0] && r[0] + r[2] !== k), na = nr && (nearLeisure(n, nr[2], n.anchors[nr[3]]) || n.anchors.home), nd = na ? round(d2(toX(na.lon), toZ(na.lat), px, pz)) : 0;
     // 10차: 폰 한 줄에서 일과 이름(.hm-t)만 줄어들고 거리(.hm-d)와 방향(.hm-r)은 늘 보이게 (npc.css)
     const tn = x => `<span class="hm-t">${esc(x)}</span>`, rd = x => `<span class="hm-r">${esc(x)}</span>`;
-    const now = `<span class="hm-e">${HM_ICON[title] || '📍'}</span> ${tn(nm(title))}`, nt = nr && meal(nr[2], nr[0]);
+    const now = `<span class="hm-e">${life.sleeping ? '😴' : HM_ICON[title] || '📍'}</span> ${tn(nm(title, life.sleeping))}`, nt = nr && meal(nr[2], nr[0]);
     const go = ok ? (nr ? `<span class="hm-k">${now} ✓, </span><span class="hm-e">${HM_ICON[nt] || '👉'}</span> <span class="hm-r">${fmtClk(nr[0])}</span> ${tn(nm(nt))} <span class="hm-d">${km(nd)}</span> ${rd(dir(toX(na.lon), toZ(na.lat)))}` : now + ', ' + sp(L.ok)) : `${now} <span class="hm-d">${km(d)}</span> ${rd(dir(tx, tz))}`;
     const ht = `<div class="hm-a">${go}<span class="hm-p">, <span data-pl>${esc((nr ? na : an).label)}</span></span><i class="hm-v" aria-hidden="true">▾</i></div>`
       + (life.q ? `<div class="hm-n">📦 <span data-pn>${esc(life.q.m.displayName)}</span>: <span data-pl>${esc(life.q.l)}</span> ${round(d2(life.q.x, life.q.z, px, pz))}m ${sp(dir(life.q.x, life.q.z))}</div>` : nextLine(g, px, pz, ok, dir))

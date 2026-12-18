@@ -85,7 +85,7 @@ export function makeMap(manifest, streamer = null, cfg) {
 
   const MAX_L = 6, _pL = Array(MAX_L).fill(null), _pS = new Float32Array(MAX_L);
   const mini = $(S[0]), mg = mini.getContext('2d', { alpha: false }), big = $(S[1]), bg = big.getContext('2d'), wrap = $(S[2]);
-  const txt = (g, t, x, y, f, lw, sc, fc) => { g.font = f; g.lineWidth = lw; g.strokeStyle = sc; g.strokeText(t, x, y); g.fillStyle = fc; g.fillText(t, x, y); };
+  const enC = new Map(), txt = (g, t, x, y, f, lw, sc, fc) => { const I = window.__i18n; if (I?.on && /[가-힣]/.test(t)) t = enC.get(t) ?? (enC.set(t, I.place(t)), enC.get(t)); /* 영어 화면: 지도 글자도 영어 (12차 비평) */ g.font = f; g.lineWidth = lw; g.strokeStyle = sc; g.strokeText(t, x, y); g.fillStyle = fc; g.fillText(t, x, y); };
   const strokeR = (g, list, X, Z, sc, sw, fc, fw) => {
     g.beginPath();
     for (const r of list) { g.moveTo(X(r[2]), Z(r[3])); for (let i = 4; i + 1 < r.length; i += 2) g.lineTo(X(r[i]), Z(r[i + 1])); }
@@ -338,6 +338,7 @@ export function makeMap(manifest, streamer = null, cfg) {
       bg.drawImage(base.cv, 0, 0);
       if (!st) return;
       const X = x => (x - base.b.x0) * base.s, Z = z => (z - base.b.z0) * base.s;
+      for (const f of window.__mapLayers || []) try { f(bg, X, Z, scope); } catch {} // 번들 밖 층 (public/god/ripple.js 마음의 빛)
       for (const [col, r, p] of [[C[20], scope === S[23] ? 10 : 15, st.pos], [C[21], scope === S[23] ? 6 : 9, st.car?.pos || st.pos]]) {
         if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.z)) continue;
         bg.fillStyle = col; bg.strokeStyle = '#fff'; bg.lineWidth = 4; bg.beginPath(); bg.arc(X(p.x), Z(p.z), r, 0, 7); bg.fill(); bg.stroke();

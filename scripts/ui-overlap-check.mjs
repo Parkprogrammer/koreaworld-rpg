@@ -565,7 +565,7 @@ async function checkPatrol(pw) {
         q('spd-w').querySelector('.dn').textContent = 'Jongno';
         let hud = q('wanted'), max = 0;
         for (const drive of [false, true]) for (const english of [false, true]) {
-          q('where').textContent = english && innerWidth === 390 && innerHeight === 664 ? 'Seongsu-dong, Seong-dong-gu' : 'Jongno, Seoul';
+          q('where').textContent = english && innerWidth === 390 && innerHeight === 664 ? 'Seongsu-dong, Seongdong-gu' : 'Jongno, Seoul';
           q('speed').style.display = drive ? 'block' : 'none';
           for (const state of ['wanted', 'stopOrder', 'processing', 'settled']) {
             const label = state === 'wanted' ? '' : labels[state];
