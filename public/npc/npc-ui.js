@@ -14,7 +14,7 @@ import { regionText, GIVEN, SUR } from './regional-citizen.js';
 import { citizenAvatar } from './citizen-avatar.js';
 import { canResume } from './named-citizen.js';
 import { sunPhase } from '../lib/sun-times.js';
-import { PARK_ACT, parkFor, parksReady, loadParks, cafeNear, loadShopRules } from './leisure-places.js';
+import { PARK_ACT, parkFor, parksReady, loadParks, shopNear, PLAN_KINDS, loadShopRules } from './leisure-places.js';
 const bondNames = {
   friendly:'반가운 이웃', trusted:'마음을 터놓는 사이',
   close:'서로 아끼는 친구', hurt:'마음이 상한 사이', cooling:'잠시 거리를 두는 중',
@@ -910,15 +910,15 @@ export function create(X) {
     if (PARK_ACT.test(b[2]) && !parksReady()) loadParks();
     if (life.nlK !== b[0] + b[2]) { life.nlK = b[0] + b[2]; life.nl = {}; const [la, lo] = toLL(px, pz); life.nlP = { lat: la, lon: lo, label: S.curGu }; }
     let an = rest || nearLeisure(n, b[2], n.anchors[b[3]], life.nlP, life.nl) || n.anchors.home;
-    // 11차: 카페에서 휴식은 그 자리 둘레의 실제 카페 간판으로 (leisure-places.js). 일과 칸마다 한 번 고른다. 가게 목록이 오기 전이나 열린 카페가 없으면 그대로
-    if (b[2] === 'cafe_break' && !rest) {
+    // 11차, 12차: 카페에서 휴식, 점심 식사, 장보기는 그 자리 둘레의 실제 가게 간판으로 (leisure-places.js). 일과 칸마다 한 번 고른다. 가게 목록이 오기 전이나 열린 카페가 없으면 그대로
+    if (PLAN_KINDS[b[2]] && !rest) {
       if (life.nl.cafe === undefined) {
         loadShopRules();
-        const c = cafeNear(toX(an.lon), toZ(an.lat), h, n.uuid || n.displayName || '', (cx, cz) => {
+        const c = shopNear(toX(an.lon), toZ(an.lat), h, n.uuid || n.displayName || '', (cx, cz) => {
           const key = cx + ',' + cz, m = S.cafeRows ||= new Map();
           if (!m.has(key)) { m.set(key, null); Promise.resolve(g0?.streamer?.shopsAt?.(cx, cz)).then(a => m.set(key, a || []), () => m.set(key, [])); if (m.size > 48) m.delete(m.keys().next().value); }
           return m.get(key);
-        });
+        }, PLAN_KINDS[b[2]]);
         if (c !== undefined) { if (c) { const [la, lo] = toLL(c.x, c.z); c.lat = la; c.lon = lo; } life.nl.cafe = c; }
       }
       an = life.nl.cafe || an;

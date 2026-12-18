@@ -82,7 +82,17 @@ assert.ok(small <= runs.length * .25, 'runs in pocket parks ' + small + '/' + ru
   }
   assert.ok(tried >= 10 && found >= tried * .8, `cafes found ${found}/${tried}`);
   assert.ok(shut >= found * .5, `most cafes are shut at 4 am: ${shut}/${found}`);
-  globalThis.__cafe = [tried, found, shut];
+  // 12차: 점심은 밥집, 장보기는 편의점이나 마트 같은 가게로 (같은 고르기)
+  let meals = 0, errands = 0, n2 = 0;
+  for (const f of files.filter((_, i) => i % 40 === 7)) {
+    const [, tx, tz] = f.match(/^s_(-?\d+)_(-?\d+)/).map(Number), rows = J('public/chunks/' + f); if (rows.length < 30) continue;
+    const at = (x, z) => (x === tx && z === tz ? rows : []), t = Date.parse('2026-12-16T03:30:00Z'); n2++;
+    const m = P.shopNear(tx * 500 + 250, tz * 500 + 250, 12.5, 'u1', at, P.PLAN_KINDS.lunch_local, t), e = P.shopNear(tx * 500 + 250, tz * 500 + 250, 12.5, 'u1', at, P.PLAN_KINDS.errand_shop, t);
+    if (m) { meals++; assert.ok(P.PLAN_KINDS.lunch_local.includes(m.kind) && m.kind === P.shopKind(m.label, rows.find(r => r[4] === m.label)[3])); }
+    if (e) { errands++; assert.ok(P.PLAN_KINDS.errand_shop.includes(e.kind)); }
+  }
+  assert.ok(n2 >= 10 && meals >= n2 * .9 && errands >= n2 * .7, `lunch ${meals}/${n2}, errands ${errands}/${n2}`);
+  globalThis.__cafe = [tried, found, shut, meals, errands, n2];
 }
 
 // 6. 시계: 직접 모는 차와 자전거는 굴러가는 동안 벽시계 그대로, 서 있으면 90초에 1시간, 순간이동은 아님
@@ -101,6 +111,6 @@ assert.ok(Math.abs(red - 30) < 1, '45 s at a red light keeps the old 90 s per ho
 { const S = { simClockH: 10 }; L.lifeHour(S, .1, () => 10, 0, 0, 'drive'); L.lifeHour(S, .1, () => 10, 5000, 0, 'drive'); assert.ok((S.simClockH - 10) * 60 < .2, 'a teleport is not driven'); }
 const ui = fs.readFileSync('public/npc/npc-ui.js', 'utf8');
 assert.match(ui, /st\.bike \? 'drive' : 'walk'/); assert.match(ui, /st\.mode === 'drive' && !g0\?\.fleet\?\.isAircraft \? 'drive'/);
-assert.match(ui, /d <= \(an\.r \|\| 45\)/);
+assert.match(ui, /d <= \(an\.r \|\| 45\)/); assert.match(ui, /if \(PLAN_KINDS\[b\[2\]\] && !rest\)/);
 
-console.log(`[PASS] real leisure places: ${parks.length} parks, ${cz.length - none}/${cz.length} citizens have one in walking range (median ${Math.round(med)} m), Boramae resident goes to ${bp.label}; cafes ${globalThis.__cafe[1]}/${globalThis.__cafe[0]} sampled blocks (${globalThis.__cafe[2]} shut at 4 am); car 10 km at 30 km/h ${car.toFixed(1)} min, bike 3 km ${bike.toFixed(1)} min`);
+console.log(`[PASS] real leisure places: ${parks.length} parks, ${cz.length - none}/${cz.length} citizens have one in walking range (median ${Math.round(med)} m), Boramae resident goes to ${bp.label}; cafes ${globalThis.__cafe[1]}/${globalThis.__cafe[0]} sampled blocks (${globalThis.__cafe[2]} shut at 4 am), lunch ${globalThis.__cafe[3]} and errands ${globalThis.__cafe[4]} of ${globalThis.__cafe[5]}; car 10 km at 30 km/h ${car.toFixed(1)} min, bike 3 km ${bike.toFixed(1)} min`);

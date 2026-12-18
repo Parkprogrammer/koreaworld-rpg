@@ -45,7 +45,7 @@ export function parkFor(base, lim, id = '', act = 'park_leisure', g = grid) {
   return r ? { lat: r[1], lon: r[2], label: r[0], r: arriveR(r[3]), park: 1, area: r[3] } : null;
 }
 
-// 카페에서 휴식: 기록된 자리 둘레의 실제 카페 간판으로 (가게 종류와 영업시간은 가게 카드, 자동 생활과 같은 규칙)
+// 카페에서 휴식, 점심 식사, 장보기(12차): 기록된 자리 둘레의 실제 가게 간판으로 (가게 종류와 영업시간은 가게 카드, 자동 생활과 같은 규칙)
 //   가게 목록은 간판과 같은 청크 자료(streamer.shopsAt: [x, z, 방향, 분류, 이름]), 400 m 안에서 지금 문을 연 곳.
 //   가까운 곳을 고르되 사람마다 단골이 조금 다르다 (120 m까지의 취향 흔들림은 추정). 목록에는 층이 없어 위층 카페면 그 건물 앞까지.
 export const CAFE_R = 400;
@@ -58,18 +58,22 @@ export function shopKind(name, cat) {
   if (cat === 0 && CI.notFood?.includes(hit?.[0])) hit = CI.re.at(-1);
   return hit && (hit[1] || cat === 0) ? hit[0] : 'info';
 }
-/** (x, z) 둘레 CAFE_R 안에서 h 시에 문을 연 카페. rowsAt(tx, tz) 는 받은 청크의 가게 행 배열, 아직이면 null (그러면 undefined: 조금 뒤 다시) */
-export function cafeNear(x, z, h, id, rowsAt, now = Date.now()) {
+// 일과별로 찾는 가게 종류 (가게 카드의 종류 이름). 점심은 밥을 파는 집, 장보기는 meetsPlan(npc-ui.js)이 받아 주는 가게
+export const PLAN_KINDS = { cafe_break: ['cafe'], lunch_local: ['food', 'noodle', 'snack', 'burger', 'meat', 'chicken'], errand_shop: ['conv', 'mart', 'grocer', 'butcher', 'bakery', 'flower', 'book'] };
+/** (x, z) 둘레 CAFE_R 안에서 h 시에 문을 연 kinds 종류의 가게. rowsAt(tx, tz) 는 받은 청크의 가게 행 배열, 아직이면 null (그러면 undefined: 조금 뒤 다시) */
+export function shopNear(x, z, h, id, rowsAt, kinds = PLAN_KINDS.cafe_break, now = Date.now()) {
   if (!CI) return undefined;
-  let best = null, bs = Infinity, wait = false;
+  let best = null, bs = Infinity, bk = '', wait = false;
   for (let tx = Math.floor((x - CAFE_R) / 500); tx <= Math.floor((x + CAFE_R) / 500); tx++) for (let tz = Math.floor((z - CAFE_R) / 500); tz <= Math.floor((z + CAFE_R) / 500); tz++) {
     const rows = rowsAt(tx, tz); if (!rows) { wait = true; continue; }
     for (const r of rows) {
-      const d = Math.hypot(r[0] - x, r[1] - z); if (d > CAFE_R || shopKind(r[4], r[3]) !== 'cafe') continue;
-      if (!isOpenAt('cafe', h, CI, now, r[4] + '@' + Math.round(r[0]) + ',' + Math.round(r[1]))) continue;
+      const d = Math.hypot(r[0] - x, r[1] - z); if (d > CAFE_R) continue;
+      const k = shopKind(r[4], r[3]); if (!kinds.includes(k)) continue;
+      if (!isOpenAt(k, h, CI, now, r[4] + '@' + Math.round(r[0]) + ',' + Math.round(r[1]))) continue;
       const s = d + (h32(id + r[4]) % 120);
-      if (s < bs) { bs = s; best = r; }
+      if (s < bs) { bs = s; best = r; bk = k; }
     }
   }
-  return wait ? undefined : best ? { x: best[0], z: best[1], label: best[4], cafe: 1 } : null;
+  return wait ? undefined : best ? { x: best[0], z: best[1], label: best[4], kind: bk, shop: 1 } : null;
 }
+export const cafeNear = (x, z, h, id, rowsAt, now) => shopNear(x, z, h, id, rowsAt, PLAN_KINDS.cafe_break, now);
