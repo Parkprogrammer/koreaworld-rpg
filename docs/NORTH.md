@@ -20,6 +20,10 @@ Open search (`/`) with an empty field and choose **More sights** in the North Ko
 
 Trams in Pyongyang, Wonsan and Chongjin use track geometry and stops from ten directional OpenStreetMap route relations. Car bodies, frequency, speed and dwell time are visual estimates. Service availability and schedules are unverified.
 
+OpenStreetMap에서 지붕이 표시된 승강장 319곳 중 보도와 지형을 확인할 수 있는 207곳에 차양을 세웠다. 무궤도전차 표시는 119곳, 버스 표시는 88곳이며 의자가 기록된 다섯 곳에는 긴 의자도 놓았다. [평양 정면 사진](https://commons.wikimedia.org/?curid=31721003), [모퉁이 사진](https://commons.wikimedia.org/?curid=179205627)과 [거리의 두 칸 차양](https://www.tongilnews.com/news/articleView.html?idxno=124787)을 바탕으로 외형을 추정했다. 풍경화는 직접 그렸다. 정류소와 가까워지면 그림과 모형을 불러온다.
+
+Of 319 explicitly roofed platforms on OpenStreetMap, 207 had room for shelters on the sampled ground. Of these, 119 carry a trolleybus tag and 88 a bus tag. Five have a mapped bench. The linked images inform the two frame styles. The paintings are original. The layout and materials are estimates and give no indication of current service. Geometry and artwork load only near relevant cells.
+
 장소 검색에서 **곽산역**, **고읍역**을 고르면 승강장 쪽에서 역사를 바라본다. 곽산의 본관과 신호 건물은 OSM 외곽선을 따른다. 고읍은 선로 위의 역 지점만 있어서 2025년 6월과 9월, 2026년 5월 Sentinel-2 51SXD 영상의 밝은 띠와 선로 방향으로 본관의 중심과 길이를 추정했다. 지도에 `footprintEstimated`를 기록한다.
 
 Search for **Kwaksan Station** or **Koup Station** for a platform view. The two buildings at Kwaksan follow mapped outlines. At Koup, only the track node is mapped. The position and extent of the hall are estimated from the alignment of the tracks and a light strip in Sentinel-2 tile 51SXD in June and September 2025 and May 2026. The atlas marks this with `footprintEstimated`.
@@ -94,9 +98,9 @@ The combined OSM and Overture derived vector database is available under ODbL 1.
 
 ## 표현 범위와 오차 / Evidence and limits
 
-건물 외곽선에서 만든 입체 1,252,575개에는 한 건물의 여러 부분도 포함된다. 지붕색은 지도에 기록된 값을 우선한다. 평양 주변의 계절별 분광 자료로 82,583개를, Sentinel-2 영상 23장의 원래 10 m 격자로 504,660개를 분류했다. 두 번째 방식은 구름, 그림자, 물, 눈 등을 거르고 65 m² 이상인 건물에서 화소 중심이 원래 외곽선과 잘라낸 부분 안에 함께 들어가야 한다. 10 m 화소 안에 지붕 두 개나 마당이 섞일 수 있다. 개성 구시가지 일부는 사진에 맞춰 회색 계열을 짙은 기와색으로 보정했다.
+건물 외곽선에서 만든 입체 1,252,494개에는 한 건물의 여러 부분도 포함된다. 지붕색은 지도에 기록된 값을 우선한다. 평양 주변의 계절별 분광 자료로 82,539개를, Sentinel-2 영상 23장의 원래 10 m 격자로 504,653개를 분류했다. 두 번째 방식은 구름, 그림자, 물, 눈 등을 거르고 65 m² 이상인 건물에서 화소 중심이 원래 외곽선과 잘라낸 부분 안에 함께 들어가야 한다. 10 m 화소 안에 지붕 두 개나 마당이 섞일 수 있다. 개성 구시가지 일부는 사진에 맞춰 회색 계열을 짙은 기와색으로 보정했다.
 
-The 1,252,575 volumes include separate parts of larger buildings. Tagged roof colours take precedence. Seasonal spectral data around Pyongyang supplied 82,583 classifications. Native 10 m pixels from 23 Sentinel-2 scenes supplied 504,660 more. The second method masks clouds, shadow, water and snow and requires at least 65 m² of roof with the pixel centre inside both the source outline and the clipped part. A pixel can still include two roofs or a yard. Some grey roofs in old Kaesong receive a darker tile colour based on street photographs.
+The 1,252,494 volumes include separate parts of larger buildings. Tagged roof colours take precedence. Seasonal spectral data around Pyongyang supplied 82,539 classifications. Native 10 m pixels from 23 Sentinel-2 scenes supplied 504,653 more. The second method masks clouds, shadow, water and snow and requires at least 65 m² of roof with the pixel centre inside both the source outline and the clipped part. A pixel can still include two roofs or a yard. Some grey roofs in old Kaesong receive a darker tile colour based on street photographs.
 
 지붕 형태 태그가 있는 입체는 7,739개다. 나머지는 건물 용도와 높이, 면적, 지붕색, 주변 약 200 m의 농지와 시가지 비율로 추정했다. 북한 건물 레코드의 13번과 14번 비트는 평지붕 및 기타, 맞배, 우진각, 둥근 지붕을 구분하고 15번 비트는 추정을 표시한다. 12번 비트는 높이 추정 여부다. 주택의 회벽, 문 색과 방향, 굴뚝, 공동주택 발코니, 전통 지붕의 세부는 외관 추정이다.
 
@@ -137,6 +141,7 @@ python "$tools/calibrate.py"
 python "$tools/buildings.py" --jobs 2
 python "$tools/fronts.py"
 python "$tools/atlas.py"
+python "$tools/shelters.py"
 node "$tools/models.mjs"
 python "$tools/transit.py"
 node "$tools/transit-models.mjs"

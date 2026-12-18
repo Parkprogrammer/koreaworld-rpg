@@ -77,7 +77,12 @@ import * as diamondSites from './diamond-relics.mjs';
 import * as artsSites from './arts-places.mjs';
 import * as retail from './retail-places.mjs';
 import * as antiquity from './ancient-relics.mjs';
+import * as leisure from './leisure-places.mjs';
+import * as southwest from './southwest-relics.mjs';
+import * as inland from './inland-relics.mjs';
+import * as easttown from './easttown-relics.mjs';
 const heritage = {
+  ...leisure, ...southwest, ...inland, ...easttown,
   ...retail, ...antiquity,
   ...hwanghaeSites, ...diamondSites, ...artsSites,
   ...hamgyongSites, ...westernTombs, ...railHalls,

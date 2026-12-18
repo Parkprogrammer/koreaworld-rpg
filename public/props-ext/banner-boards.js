@@ -110,6 +110,7 @@ export function createBannerBoards({ THREE }, scene) {
   let mesh = null, boxes = null, key = '', dead = 0, colls = [];
   // boards of one chunk: [[x, y, z, yaw, cells[8]]] or null while the chunk is cold
   function chunkBoards(tx, tz) {
+    if (G().streamer.korea?.north?.owns(tx, tz)) return [];
     const k = tx + ',' + tz;
     if (per.has(k)) return per.get(k);
     const g = G(), st = g.streamer, coll = st.collider, H = g.heightAt;
@@ -211,7 +212,9 @@ export function createBannerBoards({ THREE }, scene) {
       }
     }
     // banners tied between street trees (trees near the player; the tree list follows the player like the avoid list)
-    const near = (g.streamer.boulevardTrees || []).filter(t => (t.x - px) ** 2 + (t.z - pz) ** 2 < RR * RR);
+    const north = g.streamer.korea?.north;
+    const near = (g.streamer.boulevardTrees || []).filter(t => (t.x - px) ** 2 + (t.z - pz) ** 2 < RR * RR &&
+      !north?.owns(Math.floor(t.x / 500), Math.floor(t.z / 500)));
     let nt = 0;
     for (const [x, z, ux, uz, span, c, bd] of treeBanners(near, (a, b) => coll.kindAt(a, b) === 1 && !(coll.sidewalkAt(a, b) > -1e8))) {
       if (placed.some(([a, b]) => (a - x) ** 2 + (b - z) ** 2 < 3600) || n + 2 > MAXB * ROWS * 2 || nb + 4 > MAXB * 12) continue;
