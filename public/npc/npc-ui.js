@@ -164,6 +164,9 @@ const activityName = {
   breakfast_local:'아침 식사', lunch_local:'점심 식사', dinner_local:'저녁 식사',
   cafe_break:'카페에서 휴식', social_chat:'이웃과 담소', errand_shop:'장보기',
 };
+const HM_ICON = { breakfast_local: '🍳', lunch_local: '🍜', dinner_local: '🍜', cafe_break: '☕', social_chat: '💬', errand_shop: '🛒', work_focus: '💼', commute_transit: '🚶', home_rest: '🏠', park_leisure: '🌳', rain_shelter: '☂', dog_walk: '🐕', exercise_run: '🏃', hike: '⛰', night_fountain: '🌙' };
+// 장소 카드 한 줄의 짧은 일과 이름 (public/npc/npc-spawn.js 소개 카드와 같은 말)
+const HM_NAME = { commute_transit: '출퇴근길', work_focus: '일하는 중', home_rest: '귀가,쉬는 중', park_leisure: '동네 산책', rain_shelter: '비 피하는 중', dog_walk: '반려견 산책', exercise_run: '운동', hike: '등산 가는 길', night_fountain: '밤 산책' };
 const suggestions = {
   lunch_local:'{0} {1} 시간이에요. 근처에서 한 끼 먹을까요?',
   cafe_break:'{0} 잠깐 카페에 들를까요?',
@@ -855,10 +858,10 @@ export function create(X) {
   // 한 줄 "다음": 갈 만한 소원 장소(2 km 안) > 지금 일과(위 줄에 이미 있음) > 일과를 마쳤으면 가장 낮은 욕구. 거리와 방향, 멀면 탈것 (7차 비평)
   function nextLine(g, px, pz, slotDone, dir) {
     const L = ui.lv, w = g?.wishAt, sp = s => `<span>${esc(s)}</span>`;
-    if (L.nx && w && Number.isFinite(w.x)) { const d = round(d2(w.x, w.z, px, pz)); if (d <= 2000) return `<br>${sp(L.nx)}: ${sp(L.nxW)} <span translate="no">${esc(w.label || '')}</span> ${d}m ${dir(w.x, w.z)}${d > 1200 ? ', ' + sp(L.nxFar) : ''}`; }
+    if (L.nx && w && Number.isFinite(w.x)) { const d = round(d2(w.x, w.z, px, pz)); if (d <= 2000) return `<div class="hm-n">${sp(L.nx)}: ${sp(L.nxW)} <span data-pl>${esc(w.label || '')}</span> ${d}m ${sp(dir(w.x, w.z))}${d > 1200 ? ', ' + sp(L.nxFar) : ''}</div>`; }
     const N = g?.life?.state?.n; if (!L.nx || !slotDone || !N) return '';
     const lo = Object.keys(L.nxN || {}).filter(k => N[k] < 50).sort((a, b) => N[a] - N[b])[0];
-    return lo ? `<br>${sp(L.nx)}: ${sp(L.nxN[lo])}` : '';
+    return lo ? `<div class="hm-n">${sp(L.nx)}: ${sp(L.nxN[lo])}</div>` : '';
   }
   // 구매 외의 완료나 대기는 koop:act가 없고 부팅 중에는 life 모듈이 아직 없을 수 있다.
   // 상태가 바뀐 한 번만 현재 몸의 저장 칸을 갱신한다.
@@ -871,7 +874,8 @@ export function create(X) {
   }
   function lifeStep(dt, px, pz) {
     cls(tickerEl, 'show', 0);
-    const L = ui.lv, n = life.n, h = lifeHour(S, dt, effH), b = planAt(n, h), ti = todIdx(h, ...toLL(px, pz)), g = G();
+    const g0 = G(), tf = g0?.traffic, how = (typeof tf === 'function' ? tf() : tf)?.riding ? 'bus' : st.mode === 'walk' && !st.seat && !st.inCar ? 'walk' : '';
+    const L = ui.lv, n = life.n, h = lifeHour(S, dt, effH, px, pz, how), b = planAt(n, h), ti = todIdx(h, ...toLL(px, pz)), g = G();
     const today = syncDay(life, h);
     if (life.orderSet !== today) {
       const previous = life.orders;
@@ -943,8 +947,18 @@ export function create(X) {
     //   (장소 카드를 눌러 펼칠 때만). 0.5초마다, 글이 바뀔 때만 고친다
     if ((life.hT = (life.hT || 0) - dt) > 0) return; life.hT = .5;
     const me = hudMe(); if (!me) return;
-    const ht = fmtTpl(L.tk, [esc(n.displayName), n.age, esc(occOf(n)), fmtClk(h), esc(ak), esc(an.label), life.done.has(k) ? L.ok : d + 'm ' + dir(tx, tz)])
-      + (life.q ? '<br>' + fmtTpl(L.qtk, [esc(life.q.m.displayName), esc(life.q.l), round(d2(life.q.x, life.q.z, px, pz)) + 'm ' + dir(life.q.x, life.q.z)]) : nextLine(g, px, pz, life.done.has(k), dir));
+    // 9차: 한 줄 요약(그림, 일과, 거리, 방향)은 PC와 폰 모두 늘 보이고, 장소, 다음, 누구는 PC는 아래 줄과 마우스 올림, 폰은 카드를 눌러 펼칠 때.
+    //   조각마다 따로 <span>이라 영어 화면에서 낱말 사전으로 바뀐다 (장소 이름은 data-pl, 사람 이름은 data-pn: 한글을 남기지 않음)
+    //   이번 일과를 마쳤으면 같은 줄에 다음 일과(시각, 이름, 거리, 방향)를 잇는다
+    const km = m => m >= 1000 ? (m / 1000).toFixed(1) + 'km' : m + 'm';
+    const sp = x => `<span>${esc(x)}</span>`, ok = life.done.has(k), nm = (t, hh) => HM_NAME[t] || activityName[t] || ui.ak[t] || t;
+    const nr = ok && n.plan.find(r => r[0] > b[0] && r[0] + r[2] !== k), na = nr && (n.anchors[nr[3]] || n.anchors.home), nd = na ? round(d2(toX(na.lon), toZ(na.lat), px, pz)) : 0;
+    const now = `<span class="hm-e">${HM_ICON[title] || '📍'}</span> ${sp(nm(title))}`, nt = nr && meal(nr[2], nr[0]);
+    const go = ok ? (nr ? `<span class="hm-k">${now} ✓, </span><span class="hm-e">${HM_ICON[nt] || '👉'}</span> <span>${fmtClk(nr[0])}</span> ${sp(nm(nt))} <span class="hm-d">${km(nd)}</span> ${sp(dir(toX(na.lon), toZ(na.lat)))}` : now + ', ' + sp(L.ok)) : `${now} <span class="hm-d">${km(d)}</span> ${sp(dir(tx, tz))}`;
+    const ht = `<div class="hm-a">${go}<span class="hm-p">, <span data-pl>${esc((nr ? na : an).label)}</span></span><i class="hm-v" aria-hidden="true">▾</i></div>`
+      + (life.q ? `<div class="hm-n">📦 <span data-pn>${esc(life.q.m.displayName)}</span>: <span data-pl>${esc(life.q.l)}</span> ${round(d2(life.q.x, life.q.z, px, pz))}m ${sp(dir(life.q.x, life.q.z))}</div>` : nextLine(g, px, pz, ok, dir))
+      + `<div class="hm-c">🧍 <b data-pn>${esc(n.displayName)}</b> (${sp(n.age + '세')}, ${sp(occOf(n))}) ${fmtClk(h)}</div>`;
+    life.goalD = ok ? nd : d;
     if (me.dataset.h !== ht) { me.dataset.h = ht; me.innerHTML = ht; }
     me.hidden = false;
   }

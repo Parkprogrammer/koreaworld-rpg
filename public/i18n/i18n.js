@@ -54,7 +54,7 @@
   // A slot's runtime value: translate it if known, else it is a name (person, place, shop) and gets romanized.
   // A route name "A ~ B" (regional bus: first and last stop) is two names: each side translated or romanized on its own (gpu-a shots-1213-l)
   const route = (t, f) => / ~ /.test(t) && t.split(' ~ ').length === 2 ? t.split(' ~ ').map(p => exact.get(p) ?? find(p) ?? f(p)).join(' ~ ') : null;
-  const part = x => { const t = sq(x); let e = exact.get(t) ?? units(t); if (HAN.test(e) && !window.__i18nStrict) e = route(e, p => romanize(p, 1)) ?? romanize(e, 1); return e !== t ? x.replace(t, e) : x; };
+  const part = x => { const t = sq(x); let e = exact.get(t) ?? units(t); if (HAN.test(e) && !window.__i18nStrict) { e = route(e, p => romanize(p, 1)) ?? romanize(e, 1); if (HAN.test(e) && keepKo(e)) e = placeEn(e); } return e !== t ? x.replace(t, e) : x; };
   // hmin: only patterns whose own Korean is at least this many syllables (a key written for the whole text, not a short "🏆 {0}!")
   function look(s, hmin = 0) {
     const e = exact.get(s);
@@ -195,10 +195,13 @@
   const SUR = { 김: 'Kim', 이: 'Lee', 박: 'Park', 최: 'Choi', 정: 'Jung', 강: 'Kang', 조: 'Cho', 윤: 'Yoon', 장: 'Jang', 임: 'Lim', 한: 'Han', 오: 'Oh', 서: 'Seo', 신: 'Shin', 권: 'Kwon', 황: 'Hwang', 안: 'Ahn', 송: 'Song', 류: 'Ryu', 유: 'Yoo', 전: 'Jeon', 홍: 'Hong', 고: 'Ko', 문: 'Moon', 양: 'Yang', 손: 'Son', 배: 'Bae', 백: 'Baek', 허: 'Heo', 노: 'Noh', 심: 'Shim', 하: 'Ha', 곽: 'Kwak', 성: 'Sung', 차: 'Cha', 주: 'Joo', 우: 'Woo', 구: 'Koo', 민: 'Min', 진: 'Jin', 나: 'Na', 지: 'Ji', 엄: 'Eom', 변: 'Byun', 채: 'Chae', 원: 'Won', 천: 'Cheon', 방: 'Bang', 공: 'Kong', 현: 'Hyun', 함: 'Ham', 염: 'Yeom', 여: 'Yeo', 석: 'Seok', 추: 'Choo', 도: 'Do', 소: 'So', 설: 'Seol', 선: 'Sun', 마: 'Ma', 길: 'Gil', 표: 'Pyo', 명: 'Myung', 기: 'Ki', 반: 'Ban', 왕: 'Wang', 금: 'Geum', 옥: 'Ok', 육: 'Yuk', 인: 'In', 맹: 'Maeng', 제: 'Je', 모: 'Mo', 남: 'Nam', 탁: 'Tak', 국: 'Kook', 어: 'Eo', 은: 'Eun', 편: 'Pyeon', 용: 'Yong', 예: 'Ye', 경: 'Kyung', 봉: 'Bong', 사: 'Sa', 부: 'Boo', 가: 'Ka', 복: 'Bok', 태: 'Tae', 목: 'Mok', 형: 'Hyung', 피: 'Pi', 두: 'Doo', 감: 'Kam', 음: 'Eum', 빈: 'Bin', 동: 'Dong', 온: 'On', 호: 'Ho', 범: 'Beom', 좌: 'Jwa', 팽: 'Paeng', 승: 'Seung', 간: 'Kan', 상: 'Sang', 시: 'Si', 갈: 'Gal', 위: 'Wi', 연: 'Yeon', 단: 'Dan', 견: 'Gyeon', 당: 'Dang' };
   const cap = x => x.charAt(0).toUpperCase() + x.slice(1);
   const FIX = { 경남공고: 'Gyeongnam Technical High School', 서울대입구: "Seoul Nat'l Univ.", 홍대입구: 'Hongik Univ.', 건대입구: 'Konkuk Univ.', 숙대입구: "Sookmyung Women's Univ.", 성신여대입구: "Sungshin Women's Univ.", 총신대입구: 'Chongshin Univ.', 서울: 'Seoul', 부산: 'Busan', 대구: 'Daegu', 인천: 'Incheon', 광주: 'Gwangju', 대전: 'Daejeon', 울산: 'Ulsan', 세종: 'Sejong', 경기: 'Gyeonggi', 강원: 'Gangwon', 충북: 'Chungbuk', 충남: 'Chungnam', 전북: 'Jeonbuk', 전남: 'Jeonnam', 경북: 'Gyeongbuk', 경남: 'Gyeongnam', 제주: 'Jeju', 종로: 'Jongno', 한강: 'Han River' };
+  // Place type words inside a name ('혜화동 근무지', '성수동 크리에이티브 지구'): read as English words, never romanized (9th critic: Geunmuji, Saenghwalgwon)
+  const PW = { 지구: 'district', 업무지구: 'business district', 상업지구: 'commercial district', 근무지: 'workplace', 생활권: 'area', 일터: 'workplace', 집: 'home', 동네: 'neighborhood', 학교: 'school', 주택가: 'residential area', 단지: 'complex', 골목: 'alley', 거리: 'street', 시내: 'downtown', 상가: 'shops', 사무실: 'office', 오피스: 'office', 본관: 'main building', 캠퍼스: 'campus', 근처: 'nearby', 사옥: 'office building' };
   function romanWord(w, i, all) {
     const m = /^([가-힣]+)(.*)$/.exec(w);
     if (!m) return w;
     if (FIX[m[1]]) return FIX[m[1]] + m[2];
+    if (PW[m[1]]) return PW[m[1]] + m[2];
     let k = m[1], tail = '';
     // A lone 2 to 4 syllable word that starts with a common surname reads as a person: Surname Given-name.
     if (all.length <= 2 && k.length === 3 && SUR[k[0]] && !SUF.some(([re]) => re.test(k)) && !/[리로길문산천강섬봉]$/.test(k)) return SUR[k[0]] + ' ' + cap(roman(k.slice(1))) + m[2];
@@ -232,6 +235,25 @@
     if (!force && words.some(w => NOTNAME.test(w) && !NAMEOK.test(w) && !/(?:구|동|시|군|읍|면|리|로|길|역|도|가|교|산|천|강|섬|봉|문|궁|사|원|관|장|센터|병원|공원|광장|시장|은행|우체국)$/.test(w))) return t;
     return t.replace(/([가-힣]+)(\d+)가(?![가-힣])/g, (_, w, n) => cap(roman(w)) + ' ' + n + '-ga').replace(/[가-힣][가-힣\d]*/g, (w, i) => romanWord(w, i, words));
   }
+  // A place or person name the game marked (data-pl, data-pn): in English it is never left in Hangul.
+  // Each word: dictionary, type word, else romanized; a loanword or brand word (romanizes into gibberish) is dropped and leaves its type ('Apartment complex').
+  const PTYPE = [[/아파트(?:\d*단지)?$/, 'Apartment complex'], [/오피스텔$/, 'Officetel'], [/(?:빌라|맨션|하이츠|캐슬|팰리스|빌)$/, 'Residences'], [/센터$/, 'Center'], [/타워$/, 'Tower'], [/(?:빌딩|사옥)$/, 'Building'], [/플라자$/, 'Plaza'], [/호텔$/, 'Hotel'], [/(?:몰|마트)$/, 'Mall'], [/(?:타운|아이파크|푸르지오|래미안|힐스테이트|더샵|편한세상|자이)$/, 'Apartment complex']];
+  function placeEn(t) {
+    const t0 = sq(t), e0 = exact.get(t0);
+    if (e0 != null && !HAN.test(e0)) return e0;
+    const out = []; let ty = '';
+    const t1 = t0.replace(/\(주\)|㈜|주식회사/g, ' ').replace(/제?(\d+)동(?![가-힣])/g, ' Bldg $1').replace(/(\d+)단지/g, ' Complex $1');
+    for (let w of t1.split(/\s+/)) {
+      if (!w || !HAN.test(w)) { if (w) out.push(w); continue; }
+      const e = PW[w] || exact.get(w);
+      if (e != null && !HAN.test(e) && e.length < 40) { out.push(e); continue; }
+      if (keepKo(w)) { const d = /^([가-힣]{1,3}?동)(?=[가-힣]{2})/.exec(w); if (d && !out.length) out.push(romanWord(d[1], 0, [d[1]])); ty = PTYPE.find(([re]) => re.test(w))?.[1] || ty; continue; }
+      const r = romanize(w, 1); if (!HAN.test(r)) out.push(r);
+    }
+    const r = out.join(' ').trim();
+    return ty ? (/^(?:Bldg|Complex) /.test(r) ? ty + ', ' + r : r ? r + ' ' + ty.toLowerCase() : ty) : r || t1.split(/\s+/).map(w => HAN.test(w) ? cap(roman(w)) : w).join(' ').trim();
+  }
+  const personEn = t => { const w = sq(t); return /^[가-힣]{2,4}$/.test(w) && SUR[w[0]] ? SUR[w[0]] + ' ' + cap(roman(w.slice(1))) : placeEn(w); };
   function tr(s) {
     if (typeof s !== 'string' || !HAN.test(s)) return s;
     const c = cache.get(s);
@@ -251,7 +273,7 @@
     const v = n.data;
     if (outs.get(n) === v) return;
     if (!HAN.test(v) || blocked(n.parentElement)) { orig.delete(n); return; }
-    const r = tr(v);
+    const pd = n.parentElement?.dataset, r = pd && 'pl' in pd ? placeEn(v) : pd && 'pn' in pd ? personEn(v) : tr(v);
     if (r === v) return;
     orig.set(n, v); outs.set(n, r); n.data = r;
     if (++adds > 800) { adds = 0; for (const k of orig.keys()) if (!k.isConnected) orig.delete(k); for (const k of attrOrig.keys()) if (!k.isConnected) attrOrig.delete(k); }
@@ -319,6 +341,7 @@
   window.__i18n = {
     enable, disable, dispose,
     tr: s => (on ? tr(s) : s),
+    place: s => (on && typeof s === 'string' && HAN.test(s) ? placeEn(s) : s),
     en: s => (typeof s === 'string' && s ? (exact.get(sq(s)) ?? romanize(s, 1)) : ''),
     get on() { return on; },
   };
