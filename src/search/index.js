@@ -70,7 +70,8 @@ export const formatShareLocation = (n, a, o) => `${n || 'SeoulWorld'} (${a.toFix
 
 // 검색 창 본체는 번들 밖 public/app-ext/search.js (번들 줄이기 2026-12-18). 게임은 loadSearchBody() 를 기다린 뒤 만들고, node 테스트는 여기서 미리 받는다
 const appExtUrl = n => (globalThis.process?.versions?.node ? import.meta.url.replace(/\/src\/.*$/, '/public/app-ext/') + n : new URL('app-ext/' + n, document.baseURI).href);
+const loadGuide = () => import(/* @vite-ignore */ appExtUrl('north-guide.js'));
 let B, bP;
-export const loadSearchBody = () => (bP ||= import(/* @vite-ignore */ appExtUrl('search.js')).then(m => (B = m.default({ getSh, fmt, ldJ, svJ, romanizeKo, parseExternalMapInput, rankSearchMatch, inKorea, QUICK_JUMPS, KOREA_QUICK_JUMPS, NORTH_JUMPS }))));
+export const loadSearchBody = () => (bP ||= import(/* @vite-ignore */ appExtUrl('search.js')).then(m => (B = m.default({ getSh, fmt, ldJ, svJ, romanizeKo, parseExternalMapInput, rankSearchMatch, inKorea, QUICK_JUMPS, KOREA_QUICK_JUMPS, NORTH_JUMPS, loadGuide }))));
 if (!import.meta.env?.PROD) await loadSearchBody();
 export function createSearchManager(o) { return B.createSearchManager(o); }
