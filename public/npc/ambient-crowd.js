@@ -558,9 +558,10 @@ export function createAmbientSim(N, rand = Math.random) {
     // count as obstacles
     const sR = E.umb > 0 ? 1 : .55; // umbrellas: canopies about 1 m across
     SH.fill(-1); if (SN.length < N) SN = new Int32Array(N * 2);
-    for (let i = 0; i < N; i++) if (ch[i] && fade[i] > .3) { const q = shk(floor(x[i]), floor(z[i])); SN[i] = SH[q]; SH[q] = i; }
+    const ex = E.px, ez = E.pz, R2 = 75 * 75; // only where it can be seen up close (bodies passing through each other read at street distance)
+    for (let i = 0; i < N; i++) if (ch[i] && fade[i] > .3 && (x[i] - ex) ** 2 + (z[i] - ez) ** 2 < R2) { const q = shk(floor(x[i]), floor(z[i])); SN[i] = SH[q]; SH[q] = i; }
     for (let k = 0; k < nOrd; k++) {
-      const i = order[k]; if (st[i] !== WALK || fade[i] <= .3 || (i ^ frameN) & 1) continue; // half of them a frame
+      const i = order[k]; if (st[i] !== WALK || fade[i] <= .3 || (i ^ frameN) & 1 || (x[i] - ex) ** 2 + (z[i] - ez) ** 2 >= R2) continue; // half of them a frame
       const gx = floor(x[i]), gz = floor(z[i])
       let pl = 0;
       for (let ax = -1; ax <= 1; ax++) for (let az = -1; az <= 1; az++) {
