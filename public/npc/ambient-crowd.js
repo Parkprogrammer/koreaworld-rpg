@@ -626,8 +626,11 @@ export function createAmbientSim(N, rand = Math.random) {
       if (ch[i] || st[i] !== FREE) continue;
       const c = pickChain(), t = spawnPoint(c, E, fresh); if (t < 0) { budget--; continue; }
       spawn(i, c, t, pickDir(c, E), E, !first, E.look); budget--;
-      if (rand() < (E.pairs ?? AMB.pairs) && live < target) for (let j = i + 1; j < N; j++) if (!ch[j] && st[j] === FREE) {
-        spawn(j, c, t, d[i], E, !first, E.look);
+      // young children are not out alone away from the school gates: a parent or grandparent walks with them, at the child's pace
+      const esc = !!E.escort?.(i); if (E.escort && !esc && E.kidAt?.(i)) stats.kidsFree = (stats.kidsFree || 0) + 1;
+      if ((esc || rand() < (E.pairs ?? AMB.pairs)) && live < target) for (let j = i + 1; j < N; j++) if (!ch[j] && st[j] === FREE) {
+        spawn(j, c, t, d[i], E, !first, esc ? E.lookAdult : E.look);
+        if (esc) { v0[i] = min(v0[i], 1.15); stats.escorted = (stats.escorted || 0) + 1; }
         mate[j] = i; mate[i] = j; v0[j] = v0[i]; rr[i] = .65; rr[j] = .05;
         lat[i] = latT[i] = d[i] * .65 * latMax(c, d[i]); lat[j] = latT[j] = d[i] * .05;
         // a third (coworkers going to lunch, friends out at night: E.trio of the pairs, estimated) walks on the leader's other side
@@ -838,17 +841,20 @@ export function createAmbientCrowd(o) {
   const up = (a, n) => { a.clearUpdateRanges(); a.addUpdateRange(0, n * a.itemSize); a.needsUpdate = true; };
   const fr = new THREE.Frustum(), pm = new THREE.Matrix4(), sp = new THREE.Sphere(new THREE.Vector3(), 1.4), col = new THREE.Color();
   let ms = 0, visible = 0, spentT = 0, capN = N; // spentT: all ms spent in frame() (tests take the far crowd out of the citizen budget)
-  const E0 = { look: (i, sd, old) => {
-    const k = o.pick ? o.pick(sd, old, usable, sim.x[i], sim.z[i]) : usable[sd % usable.length];
+  let kidSolo = false; // the last look picked was a child out alone (not by a school gate at school-out)
+  const lookAs = (i, sd, old, adult) => {
+    const k = o.pick ? o.pick(sd, old, usable, sim.x[i], sim.z[i], adult) : usable[sd % usable.length];
     const M = meshes[k]; looks[i] = look(M.id, sd, M.h); pers[i] = crowdPerson(M.id, sd); styT[i] = 0;
+    kidSolo = !adult && /child/.test(M.id) && !o.pick?.school;
     return k;
-  }, phase: (p, dist, k, i) => phase(p, i == null ? dist : dist / strideOf(sty[i]), meshes[k]?.id), pace: i => paceOf(sty[i]) }; // 보폭이 짧은 걸음걸이는 발걸음이 잦다
+  };
+  const E0 = { look: (i, sd, old) => lookAs(i, sd, old, false), lookAdult: (i, sd, old) => lookAs(i, sd, old, true), escort: () => kidSolo, kidAt: i => /child/.test(meshes[sim.arch[i]]?.id || ''), phase: (p, dist, k, i) => phase(p, i == null ? dist : dist / strideOf(sty[i]), meshes[k]?.id), pace: i => paceOf(sty[i]) }; // 보폭이 짧은 걸음걸이는 발걸음이 잦다
   let camX = 0, camZ = 0;
   const seenAt = (x, z, y) => { const dd = hypot(x - camX, z - camZ); if (dd > AMB.seen) return false; sp.center.set(x, (y || 0) + .9, z); return fr.intersectsSphere(sp); };
   function frame(dt, E, camera) {
     if (!N || !camera) return; // 카메라 없이 도는 시험(perf-guard-regional)과 시작 전 프레임
     const t0 = performance.now();
-    E.look = E0.look; E.phase = E0.phase; E.pace = E0.pace; E.seen = seenAt;
+    E.look = E0.look; E.lookAdult = E0.lookAdult; E.escort = E0.escort; E.kidAt = E0.kidAt; E.phase = E0.phase; E.pace = E0.pace; E.seen = seenAt;
     camera.updateMatrixWorld(); pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); fr.setFromProjectionMatrix(pm);
     camX = camera.position.x; camZ = camera.position.z;
     sim.frame(dt, E);

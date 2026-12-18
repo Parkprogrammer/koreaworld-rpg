@@ -1849,12 +1849,13 @@ export function createNpcManager(
           // seniors and kids by the hour's group mix (citizen-density groupMixAt), else office, youth and workers
           // and by the school gates when school lets out (npc-places schoolOut: children by a primary school, students by a middle
           // or high school, the same share as the near crowd there)
-          pick: (sd, oldP, usable, x, z) => {
-            const so = !oldP && pl?.schoolOut && x !== undefined ? pl.schoolOut(x, z, effH(), isWeekend()) : 0, sc = so && ((sd >>> 7) % 1000) / 1000 < (pl.scAr ?? .5);
-            const kd = so ? sc && so === 1 : ambKids > 0 && (sd % 1000) / 1000 < ambKids, ra = ((sd >>> 13) % 1000) / 1000;
-            const adult = ra < ambAd[1] ? work : ra < ambAd[1] + (1 - ambAd[1]) * ambAd[0] ? office : youth;
-            let pool = (oldP ? old : kd ? kids : sc ? youth : adult).filter(k => usable.includes(k));
-            if (!pool.length && !oldP && !kd && !sc) pool = usable.filter(k => !kids.includes(k) && !old.includes(k));
+          pick: function pick(sd, oldP, usable, x, z, adult) {
+            const so = !adult && !oldP && pl?.schoolOut && x !== undefined ? pl.schoolOut(x, z, effH(), isWeekend()) : 0, sc = so && ((sd >>> 7) % 1000) / 1000 < (pl.scAr ?? .5);
+            const kd = !adult && (so ? sc && so === 1 : ambKids > 0 && (sd % 1000) / 1000 < ambKids), ra = ((sd >>> 13) % 1000) / 1000;
+            pick.school = !!so; // children by a school gate at school-out walk with friends, not with a parent
+            const adP = ra < ambAd[1] ? work : ra < ambAd[1] + (1 - ambAd[1]) * ambAd[0] ? office : youth;
+            let pool = (oldP ? old : kd ? kids : sc && !adult ? youth : adP).filter(k => usable.includes(k));
+            if (!pool.length && !oldP && !kd && !(sc && !adult)) pool = usable.filter(k => !kids.includes(k) && !old.includes(k));
             return (pool.length ? pool : usable)[(sd >>> 4) % (pool.length || usable.length)];
           } });
         ambM = m;
