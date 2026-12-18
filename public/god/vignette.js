@@ -41,7 +41,7 @@ body.ui-modal #god-vg,body:has(#npc-drawer.open,#ui-menu.open,#ph.on) #god-vg{di
 let J = null, PY = null, run = null, dismiss;
 function discard() {
   dismiss?.();
-  D.getElementById('god-vg')?.remove();
+  D.querySelector('#god-vg:not(.vs)')?.remove(); // 집 앞 카드(visit.js)는 그쪽이 닫는다
 }
 const NEEDV = new Set(['lonely', 'st_work', 'st_money', 'st_family', 'st_health', 'st_study', 'busy', 'low']);
 const god = () => window.__god || { s: {}, sv() {} };
