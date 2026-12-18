@@ -2833,6 +2833,9 @@ export function createNpcManager(
         } else if (mv && ((simT * .11 + (a.hs0 % 97) / 97) % 1) < .08) ht = (a.hs0 >>> 2) & 1 ? .65 : -.65;
       }
       if (a.gesture === 'phone' || a.wsPh && a.gaitMode > 0) ht = 0;
+      // 경적 (추정): 25 m 안에서 차가 빵 울리면 .25~.6초 뒤 그쪽을 1초 남짓 돌아본다. 화면을 보던 사람은 절반만, 앉은 사람은 고개만
+      const hnk = globalThis.__koopHonk, hkA = hnk && (performance.now() - hnk.t) / 1000 - .25 - (a.hs0 % 5) * .08;
+      if (hkA > 0 && hkA < 1.3 && (hnk.x - a.x) ** 2 + (hnk.z - a.z) ** 2 < 625 && !(a.wsPh && a.hs0 & 8)) { const r = atan2(hnk.x - a.x, hnk.z - a.z) - a.yaw; ht = cl(atan2(sin(r), cos(r)), -1.05, 1.05); }
       a.hdY = (a.hdY || 0) + (ht - (a.hdY || 0)) * min(1, dt * 3.5);
       if (a.snack) a.hdY = cl(a.hdY,-.25,.25);
       if (a._av) a.eyeYaw = ht - a.hdY;
