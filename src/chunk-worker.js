@@ -157,7 +157,7 @@ function segN(P, i) {
 }
 const rect4 = (x, z, a, b, ux, uz) => PROFILE[9].flatMap(([s, t]) => [x + s * a * ux - t * b * uz, z + s * a * uz + t * b * ux]);
 
-function buildChunkMesh({buffer:buf, lod, arch:skip, nbBufs, xw, hd}) {
+function buildChunkMesh({buffer:buf, lod, roofParts, arch:skip, nbBufs, xw, hd}) {
   const isNear = lod == 'near', ch = decodeChunk(buf), noWallDetail = 1e4;
   const wallB = geo(noWallDetail), glassB = geo(), shopB = geo(), detB = geo(noWallDetail), roadB = geo(0);
   const dbox = (...a) => box(detB, ...a), yAt = (Y, i, x, z) => Y[i] ?? ht(x, z) + Y;
@@ -315,7 +315,10 @@ function buildChunkMesh({buffer:buf, lod, arch:skip, nbBufs, xw, hd}) {
     }
     const palaceGate = atCh(PG0) && abs(cx + PG0[2]) < 2 && abs(cz + PG0[3]) < 2 &&
       abs(x1 - x0 - PG0[4]) < 1 && abs(z1 - z0 - PG0[5]) < 1;
-    const gc = ht(cx, cz), base = gmin - 1.2, top = max(min(gsum / n, gc) + h, gmax + 2.6);
+    const spec = roofParts?.[bIdx];
+    const crown = spec && n === 4 && abs(spec.height - h) < .05 ? spec : null;
+    const gc = ht(cx, cz), base = gmin - 1.2, datum = min(gsum / n, gc);
+    const top = max(datum + (crown ? crown.deck : h), gmax + 2.6);
     const r = hr(3, 3), r2 = rR(cz * 5, cx * 2), norm = !palaceGate && !isFill, jt = x => .93 + x * .14;
     const ov = norm && hitC(I.bldgColors, cx, cz), os = i => ov.slice(i, i + 3);
     const era = ERA ? ERA[bIdx] : 0;
@@ -350,7 +353,7 @@ function buildChunkMesh({buffer:buf, lod, arch:skip, nbBufs, xw, hd}) {
       if (!ov && !glass && norm && !gw && !hipRise && !balc && !piloti) { if (isNear) coll.push(mkC(P, x0, z0, x1, z1, top, { k, gw })); aroof.push(bIdx, max(1, rc.reduce((a, v) => a * 64 + round(min(1, v) ** (1 / 2.2) * 63), 0))); continue; }
       veto.push(bIdx);
     }
-    const lr = !hipRise && (k == 2 || k == 1 && h < 15) && h < 20, para = dfN && !hipRise && h >= 9; // 옥상 난간: 평지붕 9 m 이상 상자 건물 모두 (사무실, 상가도, 2026-12-12)
+    const lr = !hipRise && (k == 2 || k == 1 && h < 15) && h < 20, para = dfN && !crown && !hipRise && h >= 9; // 옥상 난간: 평지붕 9 m 이상 상자 건물 모두 (사무실, 상가도, 2026-12-12)
     let proceduralFacade = hipRise ? gable ? FACADE_GABLE : FACADE_HIP : 0;
 
     const lightV = windowUvOffset(windowBuildingSeed(cx, cz), k != 1 && k != 2 && (glass || k == 3 || k == 7));
@@ -502,7 +505,26 @@ function buildChunkMesh({buffer:buf, lod, arch:skip, nbBufs, xw, hd}) {
     if (sh >= n * .4) DQ.length = q0;
     if (!gw) cap(P, top, 1, rc, roofIsGiwa ? -noWallDetail : noWallDetail);
 
-    const core = isNear && !isFill && !hipRise && bA > 250 && h >= 12 && n >= 4;
+    // An open crown is part of the silhouette, even outside GLB range.
+    // Bilinear coordinates follow all four surveyed corners, including
+    // the skew at either end. Keep the shop and address on the lower lot.
+    if (crown) {
+      const vertex = (u, v) => [0, 1].map(i => mix(mix(P[6+i], P[i], u), mix(P[4+i], P[2+i], u), v));
+      for (const [a, b, c, d, low, high, tint] of crown.pieces) {
+        const Q = [...vertex(a,b), ...vertex(c,b), ...vertex(c,d), ...vertex(a,d)];
+        const y0 = datum + low, y1 = datum + high;
+        for (let i = 0; i < 8; i += 2) {
+          const j = (i + 2) % 8;
+          const [dx, dz] = sdir(Q[i], Q[i+1], Q[j], Q[j+1]);
+          wq(wallB, Q[i], Q[i+1], Q[j], Q[j+1], y0, y1, dz, -dx, tint);
+        }
+        if (high === crown.height) cap(Q, y1, 1, rc);
+        if (low > crown.deck) cap(Q, y0, -1, tint);
+        if (isNear) coll.push(mkC(Q, ...polyBB(Q), y1, { bx: x0, bz: z0, rt: y0 }));
+      }
+    }
+
+    const core = isNear && !crown && !isFill && !hipRise && bA > 250 && h >= 12 && n >= 4;
     if (core) {
       const oc = wc.map((v, i) => v * (i > 1 ? .9 : .88));
       if (slabW > 0) {
@@ -583,6 +605,7 @@ function buildChunkMesh({buffer:buf, lod, arch:skip, nbBufs, xw, hd}) {
     }
 
     if (isNear) coll.push(mkC(P, x0, z0, x1, z1, top + hipRise, { ridge, k, gw, proceduralFacade, pil: piloti, win: win * rows, sg: SG }));
+    if (isNear && crown) coll[coll.length - 1].openCrown = true;
   }
 
   const [giAdd, giAt] = grid25();

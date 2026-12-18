@@ -1,0 +1,51 @@
+# 역세권 건물 모델 / Station architecture
+
+## 한국어
+
+강남역은 지형과 주소를 가진 기존 건물에 외벽을 입힌다. 새 외벽의 층 높이는 보도와 지붕 사이에서 정하고 모서리는 이웃 면과 맞댄다. 대지와 1층 상점은 청크가 맡는다. 376번과 374번은 이전 건물보다 넓은 상층부를 따로 만들고 아래 통로는 열어 둔다. 메리츠타워는 공중의 빈 공간을 남기기 위해 업무층 위의 두 날개와 덮개를 따로 그린다.
+
+여의도 LG 트윈타워는 강 쪽의 계단식 입면과 두 동 사이의 저층부를, FKI타워는 접힌 외벽과 회관, 연결 통로를 같은 좌표로 만든다. 압구정로데오역 갤러리아 서관은 두 모서리를 감싸는 유리 원판과 야간 발광에 서로 다른 UV 좌표를 쓴다.
+
+아래 출처의 높이와 외형을 참고했다. 대장에 없는 층별 높이와 외벽 깊이, 뒷면, 창문, 조명, 반사, 실내, 출입문 위치는 추정이다. 간판 데이터는 기존 상점 자료를 따르며 현 입점 여부는 별도로 확인되지 않았다. 화면 그림과 무늬는 코드로 그린다. 사진과 상표 이미지를 배포하지 않는다.
+
+## English
+
+In Gangnam, the chunk supplies the terrain, address, footprint, roof and street-level shops. Each facade meets the sidewalk and the existing roof. Upper floors at 376 and 374 span a larger outline above an open passage. At Meritz Tower the worker builds two wings and a suspended roof above the offices to keep the sky window open.
+
+The LG Twin Towers use a stepped profile facing the river and a lower glazed link. FKI Tower, its folded facade, conference hall and bridge share one local frame. At Galleria West, by Apgujeong Rodeo Station, the glass discs wrap around both corners with separate UV coordinates for the daytime finish and night lighting.
+
+Heights and profiles are based on the sources below. Unpublished storey heights, facade depth, rear elevations, panes, lighting, reflections, interiors and door positions are estimates. Shop records retain their original status. Current occupancy has not been independently verified. Artwork and surface patterns are procedural. Photos and brand images are excluded.
+
+## 제작 / Rebuild
+
+저장소 루트에서 실행한다. Blender의 Python에 Pillow가 필요하다. 한글 글꼴은 Noto Sans KR 가변 글꼴을 사용하고 경로가 다르면 `STATION_FONT`로 지정한다. 일반 모델은 출력 인자로 GLB와 편집용 blend 경로를 차례로 지정할 수 있다. 게임에 이미 있는 건물 본체는 편집용 파일의 참조 컬렉션에 둔다.
+
+Run from the project root with the Node dependencies installed. Use Pillow in Blender's Python and the Noto Sans KR variable font. Set `STATION_FONT` to its location if needed. The regular exporters accept optional output GLB and blend paths after `--`. Host masses supplied by the game appear in a reference collection in the editable file.
+
+```sh
+node scripts/fit-station-landmarks.mjs
+node scripts/fit-gangnam-crossing.mjs
+blender -b --factory-startup --python-use-system-env --python-exit-code 1 -P scripts/blender/gen_a66_lg_twin_towers.py
+blender -b --factory-startup --python-use-system-env --python-exit-code 1 -P scripts/blender/gen_hero_fki_tower.py
+blender -b --factory-startup --python-use-system-env --python-exit-code 1 -P scripts/blender/gen_a50_galleria_west.py
+blender -b --factory-startup --python-use-system-env --python-exit-code 1 -P scripts/blender/station_gangnam_crossing.py
+blender -b --factory-startup --python-use-system-env --python-exit-code 1 -P scripts/blender/station_gangnam_avenue.py
+blender -b --factory-startup --python-use-system-env --python-exit-code 1 -P scripts/blender/station_gangnam_south.py
+blender -b --factory-startup --python-use-system-env --python-exit-code 1 -P scripts/blender/block_meritz.py -- public/models/heroes/meritz-tower.glb
+node scripts/compress-heroes.mjs public/models/heroes/meritz-tower.glb
+node scripts/watermark-assets.mjs --all
+node scripts/fit-station-landmarks.mjs --check
+node scripts/fit-gangnam-crossing.mjs --check
+node tests/station-facades.mjs
+node tests/gangnam-station.mjs
+```
+
+## 근거와 추정 / Sources and estimates
+
+* [OpenStreetMap contributors, ODbL](https://www.openstreetmap.org/copyright), [Geofabrik](https://download.geofabrik.de/asia/south-korea.html). 건물 외곽선과 일부 층 구분을 참고해 현 지형에 맞춰 단순화했다. Building footprints and parts were simplified to fit the existing terrain. LG ways 461308712 to 461308723, 384946742 and 462465102 to 462465131, FKI hall 681805214, Gangnam 561457411.
+* [LG, Junglim](https://junglim.com/en/2022_lg-twin-towers-remodeling/), [SPACE](https://vmspace.com/eng/project/project_view.html?base_seq=MzUwOQ%3D%3D). 34층, 기존 144 m 높이를 유지했다. 34 floors, existing 144 m envelope.
+* [FKI](https://hall.fki.or.kr/site/about/building.do), [Smith + Gill](https://www.smithgill.com/work/fki/), [Thornton Tomasetti](https://www.thorntontomasetti.com/project/federation-korean-industries-headquarters). 타워 245.47 m, 회관 곡면과 연결부는 추정이다. Tower 245.47 m, estimated hall curvature and link.
+* [UNStudio](https://www.unstudio.com/projects/further/galleria-department-store-facade/), [Galleria](https://cdndept.galleria.co.kr/upload/official/promotion/mu/og/116524312/news/contentImage/ql116524377xf.jpg). 원판 4,330개의 배열과 색 변화는 추정이다. Estimated layout and colour sequence for 4,330 discs.
+* 건축물대장 공개 항목과 높이, building register heights. [343 GANGNAM](https://zippoom.com/부동산/서울-서초구-서초동-343GANGNAM/aecizu) 99.9 m, [AHN385](https://xn--hq1bk10a0wb12g.kr/building/1000000000000006488555/) 77.8 m, [Opus 407](https://zippoom.com/부동산/서울-서초구-서초동-오퍼스407/4kprwo) 94.6 m, [DS Tower](https://zippoom.com/부동산/서울-서초구-서초동-ds타워/fqrl0r) 94.6 m, [8258](https://zippoom.com/부동산/서울-강남구-역삼동-강남8258빌딩/ol40q5) 72.2 m, [K-Square Gangnam 2](https://zippoom.com/부동산/서울-강남구-역삼동-케이스퀘어강남2/45879w) 98.79 m. 청크에는 0.1 m 단위로 저장한다. Chunk values are rounded to 0.1 m.
+* 강남역 사거리 외관 참고, crossing elevations. [대각빌딩](https://junglim.com/daegak-building/), [미진프라자](https://data.si.re.kr/photo/06a07511db22000), [아라타워](https://www.ooh-wa.com/media/ooh-0356), [전광판 / Displays](https://motnt.kr/Article/?bmode=view&idx=13163569), [시계탑](https://drawingoffice.co.kr/building/742), [인춘재단](https://drawingoffice.co.kr/building/846), [강남A타워](https://cdn.zippoom.com/부동산/서울-강남구-역삼동-강남A타워/5ch676), [메디타워](https://www.drawingcorp.co.kr/office/201).
+* 강남대로 외관 참고, avenue elevations. [Meritz](https://www.keatingarchitecture.com/meritz-securities-tower), [Polycor](https://www.polycor.com/projects/meritz-tower/), [베어스텔](https://bdlogin.co.kr/rent/25290), [YBM](https://drawingoffice.co.kr/building/948), [글라스타워](https://www.drawingcorp.co.kr/building/748), [DS](https://drawingcorp.co.kr/building/95), [서초현대](https://kbland.kr/se/c/1702), [홍우](https://www.drawingcorp.co.kr/building/735), [준빌딩](https://www.bluepinrealty.co.kr/buildings/역삼동-준빌딩), [8258](https://joa-office.co.kr/건물/역삼동/825-8), [케이스퀘어](https://dbritz.kr/prime-assets/?bmode=view&idx=123393960).

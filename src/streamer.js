@@ -1497,7 +1497,8 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
   fetch(assetUrl('data/sign-brands.json')).then(r => r.ok && r.json()).then(j => j && setSignBrands(j.brands)).catch(() => 0);
   const sCtx = (g, b, k) => {
     const shop = g.userData.shopGeo;
-    return { shop, blds: b, pip: pointInPoly, signFaces: signFaces?.get(k), maxSigns: shEn ? 1200 : 400, rooms(colors) {
+    return { shop, blds: b, pip: pointInPoly, signFaces: signFaces?.get(k),
+      signMountCm: manifest.signMountCm?.[k], maxSigns: shEn ? 1200 : 400, rooms(colors) {
       const range = g.userData.shell?.find(h => h.vis?.geometry === shop);
       if (range) return shell.recolor(range, colors);
       // The non-batched renderer shares its geometry with placement queries.
@@ -1722,7 +1723,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     xf.push(...nb);
     const paint = await hd;
     if (!i && !cCur(k, lod, tk)) return;
-    const b = await runW({ type: 'build', key: k, lod, buffer: cp, demBuf: dc, extraDemBufs: ex, arch: am?.mask, nbBufs: nb, xw, hd: paint }, xf);
+    const b = await runW({ type: 'build', key: k, lod, roofParts: manifest.roofParts?.[k], buffer: cp, demBuf: dc, extraDemBufs: ex, arch: am?.mask, nbBufs: nb, xw, hd: paint }, xf);
     if (am) b.arch = am.drop(b.archVeto, b.archRoof);
     if (!i && (!cCur(k, lod, tk) || (hasP && farUnp(cMid(m.tx), cMid(m.tz), lodCfg.evictR)))) return cClr(k, tk);
     const p = { t: 0, k, m, lod, b, sg, i, tk, s: it.s ?? it.d ?? 0, y: upBytes(b) };
