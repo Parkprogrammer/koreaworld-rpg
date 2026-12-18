@@ -282,7 +282,14 @@ export async function createCityInteract(g) {
       if (!out.length && !broke && !metro && canHail(p)) out.push({ kind: 'taxi', x: p.x, z: p.z, d: 8, r: 9, icon: '🚕', label: T.taxi, low: 2 });
     }
     out.sort((a, b) => (a.low || 0) - (b.low || 0) || a.d - b.d);
-    cur = out.find(c => c.d <= c.r) || null;
+    // 14차 비평: 지금 할 일의 목표 가게 앞에서는 그 가게가 E를 먼저 받고, 옥상 엘리베이터는 띄우지 않는다
+    //   (목표 앞에서 E가 엘리베이터 14번 중 4번, 카페 목표에서 옆 버거집 1번)
+    //   목표 가게 간판은 9 m 안이면 잡는다 (보도 쪽 서는 자리가 벽에 밀려 몇 m 어긋나도)
+    const lg = !inside && st.mode === 'walk' && !open && g.npc?.()?.life?.goal, ng = lg?.shop && lg.sx != null && hypot(lg.x - p.x, lg.z - p.z) < 12;
+    let gs = ng && out.find(c => c.kind === 'shop' && c.name === lg.name && c.d <= c.r);
+    if (ng && !gs) { const o2 = []; shopNear(lg.sx, lg.sz, o2); gs = o2.find(c => c.name === lg.name && hypot(c.x - lg.sx, c.z - lg.sz) < .5); if (gs) { gs.d = hypot(gs.x - p.x, gs.z - p.z); gs.r = 9; if (gs.d > 9) gs = null; else out.push(gs); } }
+    if (lg?.shop && hypot(lg.x - p.x, lg.z - p.z) < 12) for (let i = out.length; i--;) if (out[i].kind === 'lift') out.splice(i, 1);
+    cur = gs || out.find(c => c.d <= c.r) || null;
     // 붙는 안내: 보던 대상(같은 종류, 같은 문구)이 아직 닿는 거리면 더 가까운 같은 급 대상이 잠깐 끼어도 바꾸지 않는다.
     //   가게 표지 목록이 한 번 비어 택시 안내로 바뀌던 깜빡임도, 1.5m 안에 서 있으면 1.5초 동안은 보던 가게를 지킨다.
     const now = performance.now(), keep = held && out.find(c => c.kind === held.c.kind && c.label === held.c.label && c.d <= c.r * 1.25);
@@ -292,7 +299,7 @@ export async function createCityInteract(g) {
       ? keep.kind === 'seat' && cur.kind === 'seat' || keep.kind === 'exit' && cur.kind !== 'exit'
       : (keep.kind === 'shop' || keep.kind === 'street') && (cur.kind === 'shop' || cur.kind === 'street') &&
         cur.d + Math.min(.55, .2*hypot(cur.x-keep.x,cur.z-keep.z)) < keep.d);
-    if (keep && !nearer && (keep.low || 0) <= (cur?.low || 0)) cur = keep;
+    if (gs) {} else if (keep && !nearer && (keep.low || 0) <= (cur?.low || 0)) cur = keep;
     else if (held && !keep && !inside && (cur?.low || !cur) && held.c.kind === 'shop' && now - held.t < 1500 && hypot(p.x - held.x, p.z - held.z) < 1.5) cur = held.c;
     // An upstairs sign can be nearer than the ground-floor door. A
     // walking pair only takes priority when both are safely at that door.
@@ -314,7 +321,7 @@ export async function createCityInteract(g) {
     const action = door && (shopLimit(cur.sk) ? T.info : isOpen(cur.sk, cur) ? (pair ? T.enterTogether : T.enterShop) : T.shopHours);
     const familiar = cur?.central && T.stallAgain && stallOrder(cur, g.npc?.()?.life, true);
     const ph = !cur || duplicate ? '' : '<kbd>E</kbd>' + cur.icon + ' ' + (door
-      ? '<span>' + esc(cur.name) + '</span> <strong>' + esc(action) + '</strong>' : esc(familiar || cur.label));
+      ? '<span data-ps>' + esc(cur.name) + '</span> <strong>' + esc(action) + '</strong>' : esc(familiar || cur.label));
     if (ph !== lastPh) {
       lastPh = ph;
       prompt.classList.toggle('ci-store', !!door);

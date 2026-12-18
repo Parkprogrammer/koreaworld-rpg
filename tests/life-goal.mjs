@@ -30,4 +30,10 @@ for (const [act, [k, it]] of Object.entries(item)) {
   assert.ok(SHOP_KINDS[act][0].includes(k) && meetsPlan(act, k, [it]), act);
 }
 for (const k of SHOP_KINDS.errand_shop.flat()) assert.ok(meetsPlan('errand_shop', k, ['x']), 'errand kind ' + k);
+// 14차 비평: 이름만 마트, 카페인 곳은 그 일과 목표가 아니다 (신용전기.마트, 프린트카페)
+const mis = [{ name: '신용전기.마트', k: 'mart', x: 5, z: 0, sign: 1 }, { name: '프린트카페서울과기대점', k: 'cafe', x: 5, z: 0, sign: 1 }, { name: '우리슈퍼', k: 'mart', x: 60, z: 0, sign: 1 }, { name: '이디야', k: 'cafe', x: 80, z: 0, sign: 1 }];
+assert.equal(pickShop(mis, 'errand_shop', 0, 0, 400).name, '우리슈퍼');
+assert.equal(pickShop(mis, 'cafe_break', 0, 0, 400).name, '이디야');
+// 간판 가게는 서는 자리(x, z) 없이 간판 자리(sx, sz)로 거리를 잰다
+assert.equal(pickShop([{ name: 'A', k: 'cafe', sx: 300, sz: 0, sign: 1 }, { name: 'B', k: 'cafe', sx: 20, sz: 0, sign: 1 }], 'cafe_break', 0, 0, 400).name, 'B');
 console.log('[PASS] life-goal: meal, cafe and errand goals pick an open shop of the right kind near the slot place (signed shops first, never home)');
