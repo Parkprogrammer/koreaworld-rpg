@@ -21,4 +21,9 @@ d = N.diary({ ...base, s: {}, sit0: 'ok', sit: 'ok', log: [] }); assert.equal(d.
 d = N.diary({ ...base, s: {}, sit0: 'ok', sit: 'ok', log: ['a', 'b', 'c', 'd', 'e', 'f'].map(x => ['1', x]) }); assert.equal(d.lines.length, 4);
 const en = JSON.parse(fs.readFileSync(new URL('../public/i18n/en.json', import.meta.url)));
 for (const v of Object.values(N.T)) assert.ok(en[v], 'en key ' + v);
+d = N.diary({ ...base, s: {}, sit0: 'low', sit: 'low', mood: 75, log: [] }); assert.equal(d.mind, 'still2'); assert.equal(d.end, 'e6', 'fine day but heavy heart is not a hard day');
+// 소원 답장 (wish.js w.rp): 사람에게 연락하는 소원에만, 영어 있음
+const W = JSON.parse(fs.readFileSync(new URL('../public/data/god/wishes.json', import.meta.url)));
+const rps = Object.values(W.w).flat().filter(x => x?.rp);
+assert.ok(rps.length >= 5); for (const x of rps) { assert.ok(['f', 'nb', 'c'].includes(x.to) && x.k === 'meet', x.t); assert.ok(en[x.rp], 'en ' + x.rp); }
 console.log('[PASS] night diary lines, ends, en keys');

@@ -864,9 +864,12 @@ export function createMotion(THREE, opt = {}) {
     hd.getWorldPosition(_tg).addScaledVector(_Up, .27 * size).addScaledVector(_Fw, .07 * size).addScaledVector(_Rt, S[i] * .05 * size);
     // 가방을 머리 위로 든 사람은 이 손으로 가방 끝을 받친다
     if (ins.bagSh > .01) _tg.lerp(hd.getWorldPosition(_p2).addScaledVector(_Up, .24 * size).addScaledVector(_Rt, .15 * size).addScaledVector(_Fw, .06 * size), ins.bagSh);
+    // 낮은 해를 마주 보고 걸으면 손바닥을 눈썹 위 차양처럼 댄다 (머리 위가 아니라 이마 앞)
+    if (ins.shV > .01) _tg.lerp(hd.getWorldPosition(_p2).addScaledVector(_Up, .235 * size).addScaledVector(_Fw, .13 * size).addScaledVector(_Rt, S[i] * .04 * size), ins.shV);
     arm.raise = .6;
     reach(aL, fL, wL, arm, _tg, w, S[i] * .8);
     arm.raise = 0;
+    if (ins.shV > .01) rotW(wL, _Fw, S[i] * 1.3 * w * ins.shV); // 차양: 손바닥이 아래로, 손가락이 이마를 가로지르게
   }
   function talkHand(ins, w, S, b) {
     const [aL, aR, fL, fR, uL, uR, , , , , , , wL, wR] = ins.pb, i = ins.item ? 0 : 1;
@@ -1604,7 +1607,8 @@ function walkStyle(THREE, ins, a, motion, walking, dt) {
   for (const i of [1, 2, 3, 6]) S[i] += (S0[i] - S[i]) * ks;
   const umbrella = a.soloCanopy || a.sharedCanopy || a.passGrip || a.liftGrip || ins.rainArm?.down;
   // 우산 없이 비를 맞으며 걸으면 한 손을 이마 위로 올려 가린다 (가방이 있으면 빈손, 통화 중이면 하지 않음)
-  ins.shW = (ins.shW || 0) + ((a.wet && walking && !umbrella && a.ws !== STY.call && a.ws !== STY.screen && !a.cane ? 1 : 0) - (ins.shW || 0)) * Mn(1, dt * 3);
+  ins.shV = (ins.shV || 0) + ((a.vis && !a.wet ? 1 : 0) - (ins.shV || 0)) * Mn(1, dt * 3);
+  ins.shW = (ins.shW || 0) + (((a.wet || a.vis) && walking && !umbrella && a.ws !== STY.call && a.ws !== STY.screen && !a.cane ? 1 : 0) - (ins.shW || 0)) * Mn(1, dt * 3);
   // 가방을 든 사람 절반쯤(추정)은 손 대신 가방을 머리 위로 든다
   ins.bagSh = ins.item && !ins.item.cane && ins.item.name === 'citizen-carry' && ((a.hs0 >>> 3) % 20) < 11 ? ins.shW : 0;
   // 화면 보며 걷기: 1~4.3초 구간을 되풀이해 두 번 넘기고 다시 처음으로

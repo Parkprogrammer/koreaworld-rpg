@@ -41,6 +41,26 @@ function leaves(m,x,y,z,r,h,c,a,n=5){
     tri(m,[pts[i],pts[j],[x,y-h*.65,z-.12*r]],vine,tint(col,.88),[[0,1],[1,1],[.55,0]]);
   }
 }
+// Rounded, irregular clusters in the deciduous part of the mesh. Winter
+// reveals the same branch ends that support the leaves in summer.
+function crown(m,x,y,z,r,h,c,a,n) {
+  m.foliage(()=>{
+    if(!m.near)return leaves(m,x,y,z,r,h,c,a,n);
+    const ring=(level,size,shift)=>series(n,i=>{
+      const ang=a+TAU*(i+shift)/n;
+      return polar(x,y+h*(level+.187*rand(i+a,level)-.084),z,r*size*(.81+.33*rand(ang,x)),ang);
+    });
+    const bottom=ring(-.34,.76,-.18),rim=ring(.027,1.08,0),top=ring(.427,.67,.21);
+    const lo=[x-.08*r,y-.622*h,z-.06*r],hi=[x+.17*r,y+.74*h,z+.083*r];
+    for(let i=0;i<n;i++){
+      const j=(i+1)%n,col=tint(c,1.07+.226*rand(i,a));
+      tri(m,[bottom[i],bottom[j],lo],vine,col,[[0,1],[1,1],[.56,0]]);
+      quad(m,[bottom[j],bottom[i],rim[i],rim[j]],vine,tint(col,1.06));
+      quad(m,[rim[j],rim[i],top[i],top[j]],vine,tint(col,1.116));
+      tri(m,[top[j],top[i],hi],vine,tint(col,1.23),[[1,0],[0,0],[.37,1]]);
+    }
+  });
+}
 function scrub(m,x,y,z,h,c=oak){
   const a=x*14.33-z*7.23;
   leaves(m,x,y+h*.417,z,h*(m.near ? .73 : .931),h*.88,c,a);
@@ -59,7 +79,7 @@ function broadleaf(m,x,y,z,h,w,c){
   if(m.near)for(let i=0;i<4;i++){
     m.beam([x,y+2.15*r,z],polar(x,y-.107,z,3.14*r,a+1.78*i),r*.81,trunk);
   }
-  leaves(m,...tip,w*(m.near ? .82 : .86),h*.381,c,a,m.near ? 8 : 6);
+  crown(m,...tip,w*(m.near ? .82 : .86),h*.381,c,a,m.near ? 8 : 6);
   for(let i=0;i<6;i++){
     const ang=a+i*2.4,v=rand(a,i),len=w*(.51+.27*v);
     const p=polar(x,y+h*(.515+v*.211),z,len,ang);
@@ -67,9 +87,15 @@ function broadleaf(m,x,y,z,h,w,c){
       const start=mix(fork,tip,.45*rand(i,z)),elbow=polar(x,p[1]-h*.086,z,len*.74,ang+.26);
       m.beam(start,elbow,r*.83,trunk);
       m.beam(elbow,p,r*.57,trunk);
-      leaves(m,...polar(p[0],p[1]-.13*w,p[2],.314*w,ang+1.41),.324*w,.15*h,c,ang,4);
-    }
-    leaves(m,...p,w*((m.near ? .461 : .488)+.083*v),h*(.21+.084*v),tint(c,.825+rand(i,x)*.27),ang,m.near ? 6 : 5);
+      const spur=polar(p[0],p[1]-.13*w,p[2],.314*w,ang+1.41);
+      m.beam(p,spur,r*.342,trunk,3);
+      for(const s of signs){
+        const q=polar(p[0],p[1]+h*(.094+s*.045),p[2],w*.213,ang+s*.683);
+        m.beam(p,q,r*.39,trunk,3);
+      }
+      crown(m,...spur,.324*w,.15*h,c,ang,5);
+    }else m.beam(fork,p,r*.61,trunk,3);
+    crown(m,...p,w*((m.near ? .461 : .488)+.083*v),h*(.21+.084*v),tint(c,.825+rand(i,x)*.27),ang,m.near ? 6 : 5);
   }
 }
 function herbs(m,x,y,z,h,c,bloom=0){
@@ -551,7 +577,9 @@ function lowerPath(m){
   const path=[[4.58,-1.831,-.652,1.928,-.652],[5.91,-1.44,-.736,1.15,-.739],
     [7.19,-1.398,-.814,.814,-.807],[8.63,-1.056,-.898,.911,-.881],
     [10.69,-.888,-1.015,1.16,-1.012],[12.039,-.629,-1.102,1.432,-1.093],
-    [14.437,-.767,-1.232,1.623,-1.233],[16.423,-1.212,-1.355,1.202,-1.379]];
+    [14.437,-.767,-1.232,1.623,-1.233],[16.423,-1.212,-1.355,1.202,-1.379],
+    [17.83,-1.287,-1.452,.964,-1.482],[19.1,-.815,-1.613,1.11,-1.645],
+    [20.46,-.648,-1.848,.872,-1.881]];
   for(let i=1;i<path.length;i++){
     const [z,x,y,u,v]=path[i],[b,a,h,k,t]=path[i-1];
     quad(m,[[x,y,z],[u,v,z],[k,t,b],[a,h,b]],grit,tint(0xb29368,.89+rand(i,b)*.14));
