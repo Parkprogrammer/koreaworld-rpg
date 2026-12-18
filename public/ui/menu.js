@@ -211,9 +211,13 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
     if (a === 'shot') shoot(); else if (a === 'share') share(); else if (a === 'x') photo(0); else { const me = getPerson?.(); if (me) me.visible = !me.visible; }
   });
 
+  // 9차: 깃든 시민이 75세 이상이거나 다음 목적지가 1 km 안이면 차를 권하지 않고 걷기와 대중교통을 안내한다 (94세에게 운전 안내)
+  const npcOf = () => { const g = G(); return typeof g?.npc === 'function' ? g.npc() : g?.npc; };
+  const noCar = () => { const l = npcOf()?.life; return !!l && (+l.n?.age >= 75 || Number.isFinite(l.goalD) && l.goalD < 1000); };
   // 메뉴 막대 아래 추천 단축키: 지금 상황(걷기, 운전, 비행, 역 근처)에 맞는 키 3개. 누르면 실행, ✕로 끄고 설정에서 다시 켬
   const tipEl = $('ui-tips'), TIPS = {
     walk: [['G', '슈트 변신 후 비행', 'KeyG'], ['F', '차 타기', 'KeyF'], ['/', '장소 검색', 'Slash']],
+    walkN: [['I', '지하철, 버스 앱', 'KeyI'], ['/', '장소 검색', 'Slash'], ['G', '슈트 변신 후 비행', 'KeyG']],
     st: [['클릭', '역 안내로 승강장 보기'], ['U', '지하철 노선도', 'KeyU'], ['G', '슈트 변신 후 비행', 'KeyG']],
     drive: [['Z', '자동 주행', 'KeyZ'], ['Shift', '부스트'], ['F', '내리기', 'KeyF']],
     fly: [['Z', '자동 비행', 'KeyZ'], ['Shift', '최고 1000km/h'], ['G', '착지', 'KeyG']],
@@ -221,7 +225,7 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
   let tipK = '';
   setInterval(() => {
     const k = !s.tips || !s.guide || isOpen || pm() || coach.classList.contains('open') || D.body.classList.contains('mb-touch') || map.bigOpen || anyOpen() ? ''
-      : st.mode === 'walk' && $('seoul-metro-prompt')?.style.display === 'block' ? 'st' : TIPS[st.mode] ? st.mode : 'walk';
+      : st.mode === 'walk' && $('seoul-metro-prompt')?.style.display === 'block' ? 'st' : st.mode === 'walk' && noCar() ? 'walkN' : TIPS[st.mode] ? st.mode : 'walk';
     if (k === tipK) return; tipK = k; tipEl.hidden = !k; if (!k) return;
     tipEl.innerHTML = '<span>추천</span>' + TIPS[k].map(([kb, t, c]) => `<button type="button"${c ? ` data-k="${c}"` : ' disabled'}><kbd>${kb}</kbd>${t}</button>`).join('') + '<button type="button" class="x" aria-label="추천 단축키 끄기">✕</button>';
   }, 400);
@@ -236,7 +240,8 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
   let cT = '', cH = 0, cL = 0, soloTitle;
   // 하나의 게임 시계: 폰 상태 표시줄, 작은 소원, 생활 일기, 평년 기온, 택시가 모두 이 시각을 쓴다 (실제 날짜는 달력과 공휴일에만)
   //   순서: 디버그 __game.hour, 깃든 시민의 일과 시계(npc.simH), 이 미니맵 시계(하늘 시간대에서 흐르는 시각)
-  const clockH = () => { const g = G(), o = +g?.hour, sm = g?.npc?.simH; return o >= 0 ? o % 24 : Number.isFinite(sm) ? sm % 24 : (cT ? cH : (TH[env.tod] || TH.noon)[0]) % 24; };
+  // 9차: __game.npc는 함수라 예전엔 늘 비어 시민 시계를 못 읽었다 (npcOf)
+  const clockH = () => { const g = G(), o = +g?.hour, sm = npcOf()?.simH; return o >= 0 ? o % 24 : Number.isFinite(sm) ? sm % 24 : (cT ? cH : (TH[env.tod] || TH.noon)[0]) % 24; };
   setInterval(() => {
     const t = env.tod, b = TH[t] || TH.noon, now = performance.now(); if (G() && !G().clockH) G().clockH = clockH;
     const online = G()?.online?.hour != null;
@@ -265,7 +270,11 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
       () => map.bigOpen || anyOpen(), () => isOpen, () => st.mode !== 'walk', // 탈것은 맨 뒤로: 깃든 시민의 하루(걷기, 둘러보기, 찾아가기)부터 (7차 비평)
     ];
     let i = 0, t0 = performance.now(), held = 0, dt = 0, last = t0, paused = false;
-    const show = () => { steps.forEach((e, k) => { e.hidden = k !== i; dots[k].className = k < i ? 'ok' : k === i ? 'on' : ''; }); $('uc-n').textContent = `${i + 1}/${steps.length}`; };
+    const lastI = steps.length - 1, carLi = steps[lastI].innerHTML;
+    const show = () => {
+      if (i === lastI) { const n = noCar(); steps[i].innerHTML = n ? '<b>걷기와 대중교통</b><p class="uc-kb">가까운 곳은 걸어가고, 먼 곳은 휴대폰(I)의 지하철, 버스 앱으로 갑니다.</p><p class="uc-tc">가까운 곳은 걸어가고, 먼 곳은 휴대폰 버튼의 지하철, 버스 앱으로 갑니다.</p>' : carLi; DONE[i] = n ? () => !!D.querySelector('#ph.on') || st.mode !== 'walk' : () => st.mode !== 'walk'; }
+      steps.forEach((e, k) => { e.hidden = k !== i; dots[k].className = k < i ? 'ok' : k === i ? 'on' : ''; }); $('uc-n').textContent = `${i + 1}/${steps.length}`;
+    };
     const end = () => { clearInterval(tm); coach.classList.remove('open'); s.guide = 1; save(); };
     coach.querySelector('button').onclick = end;
     coach.classList.add('open'); show();
@@ -273,7 +282,7 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
       // 실제 흐른 시간으로 센다: 25초는 단계 시작 시각부터 (화면이 느려 타이머가 띄엄띄엄 돌아도 늦어지지 않게)
       // 강림 연출, 시민 선택창 또는 실내 화면이 안내를 가리는 동안에는
       // 자동 카메라와 경과 시간을 조작 연습에 넣지 않는다.
-      if ($('god-dn') || $('koop-me') || D.body.classList.contains('hm-in') || D.body.classList.contains('ci-inside')) { paused = true; return; }
+      if ($('god-dn') || $('koop-me') || D.body.classList.contains('hm-in') || D.body.classList.contains('ci-inside') || $('god-vg') && D.body.classList.contains('mb-port')) { paused = true; return; }
       const n = performance.now();
       if (paused) {
         paused = false;
