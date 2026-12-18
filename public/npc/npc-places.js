@@ -480,10 +480,10 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
     // 장 본 봉지 (원점 = 손잡이를 쥔 손, 아래로 걸림): 손잡이 고리 둘(손 아래 4~12 cm), 몸통(폭 26, 높이 30, 두께 13 cm), 둥근 바닥
     // 넓은 면이 바깥을 보게(폭은 걷는 방향 z) 들어 다리에 부딪히지 않는다
     const sb = mk(merge([...[-1, 1].map(sz => [new THREE.TorusGeometry(.045, .006, 4, 10, PI).rotateY(PI / 2), 0, -.115, sz * .05, 1]), [new B(.13, .3, .26), 0, -.27, 0, 1], [new THREE.SphereGeometry(.13, 10, 6).scale(.5, .35, 1), 0, -.42, 0, 1]]), 48);
-    // 입김: 부드러운 공(원점 = 공 가운데), 인스턴스 색 r에 내쉼 진행(0..1)을 실어 셰이더가 흐리게
+    // 입김: 부드러운 공(원점 = 공 가운데), 인스턴스 색 r에 내쉼 진행(0..1)을 실어 셰이더가 흐리게. g가 있으면 담배 연기(기온과 상관없이 g 세기, 조금 더 회색)
     const br = new THREE.InstancedMesh(new S(.5, 8, 6), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uK: { value: 0 } },
-      vertexShader: 'varying float vA;varying vec3 vN;void main(){vA=instanceColor.r;vN=normalize(normalMatrix*mat3(instanceMatrix)*normal);gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}',
-      fragmentShader: 'uniform float uK;varying float vA;varying vec3 vN;void main(){gl_FragColor=vec4(vec3(.93),uK*(1.-vA)*smoothstep(0.,.2,vA)*pow(abs(vN.z),1.5)*.6);}' }), 96);
+      vertexShader: 'varying float vA;varying float vS;varying vec3 vN;void main(){vA=instanceColor.r;vS=instanceColor.g;vN=normalize(normalMatrix*mat3(instanceMatrix)*normal);gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}',
+      fragmentShader: 'uniform float uK;varying float vA;varying float vS;varying vec3 vN;void main(){gl_FragColor=vec4(vec3(.93-.12*step(.01,vS)),max(uK,vS)*(1.-vA)*smoothstep(0.,.2,vA)*pow(abs(vN.z),1.5)*.6);}' }), 96);
     br.name = 'npc-breath'; br.count = 0; br.frustumCulled = false; br.renderOrder = 2; for (let i = 0; i < 96; i++) br.setColorAt(i, col.setRGB(0, 0, 0)); scene.add(br);
     return { u, d, kt, ms, sm, rk, sc, br, st, tl, sb };
   };
@@ -778,7 +778,7 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
         if (a.passGrip && (!rain || a.y == null || a.kdT > 0 || a.ab || a.sit)) a.passGrip = null;
         if (a.y == null || a.kdT > 0 || a.ab) continue;
         // In mild weather most pedestrians have no props or breath to draw.
-        if (!gear && !solo && a.activity !== 'dog_walk' && !a.strl && !a.trl && !a.sbH && !a.sbg && !a._cid?.startsWith('dl:') &&
+        if (!gear && !solo && a.activity !== 'dog_walk' && !a.strl && !a.trl && !a.sbH && !a.sbg && !a.smP && !a._cid?.startsWith('dl:') &&
             !a._cid?.startsWith('sn:') && !a._cid?.startsWith('sa:')) continue;
         const sy = Math.sin(a.yaw), cy = Math.cos(a.yaw), q = hs(a._cid || a.npc?.uuid || 'x');
         if (nr < 8 && a._cid?.startsWith('dl:') && a.pts?.length === 4) {
@@ -792,6 +792,7 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
         if (nm < 120 && q % 100 < K.mask) { const hy = a.y + (a.hM || 1.6) * (a.sit ? .675 : .868), f = (a.hM || 1.6) * .06; m4.makeRotationY(a.yaw).setPosition(a.x + sy * f, hy, a.z + cy * f); pr.ms.setMatrixAt(nm, m4); pr.ms.setColorAt(nm++, col.setHex([0xf4f4f5, 0x18181b, 0xf4f4f5, 0x93c5fd][q % 4])); }
         if (bK > 0 && nb < 96) { const per = /run|jog/.test(a.activity || '') ? 2 : 4, ph = (bT / per + (q & 1023) / 1024) % 1 / BR_EX; // 입김 (마스크 쓴 사람도 위로 새어 나오는 것으로 같이 둠)
           if (ph < 1) { const hh = a.hM || 1.6, f = hh * .07 + ph * .3; m4.makeScale(.12 + ph * .3, .1 + ph * .22, .12 + ph * .3).setPosition(a.x + sy * f, a.y + hh * (a.sit ? .66 : .86) + ph * .08, a.z + cy * f); pr.br.setMatrixAt(nb, m4); pr.br.setColorAt(nb++, col.setRGB(ph, 0, 0)); } }
+        if (a.smP != null && nb < 96) { const ph = a.smP, hh = a.hM || 1.6, f = hh * .08 + ph * .35; m4.makeScale(.08 + ph * .32, .07 + ph * .22, .08 + ph * .32).setPosition(a.x + sy * f, (a._gy ?? a.y) + hh * .87 + ph * .12, a.z + cy * f); pr.br.setMatrixAt(nb, m4); pr.br.setColorAt(nb++, col.setRGB(ph, .95, 0)); } // 담배 연기 한 모금
         if (ns < 8 && a._cid?.startsWith('sn:') && a._cid.endsWith(':0')) { m4.makeRotationY(a.yaw + PI).setPosition(a.x + sy * 1.1, a.y, a.z + cy * 1.1); pr.sm.setMatrixAt(ns, m4); pr.sm.setColorAt(ns++, col.setHex(0xf8fafc)); }
         const sun = !rain && ps && !a.strl && !a.trl && !a.sit && !a.stall && (q >>> 3) % 100 < PS.p; // 양산 (K.psol, 추정)
         const shared = rain && a.sharedCanopy?.weight > 0 && a.sharedCanopy;
