@@ -27,7 +27,7 @@ npm run perf:quick   # production build and bundle size budget
 
 Please keep signs and descriptions free of phone numbers, emails, ads, private homes and insults. `npm run contrib:check` blocks most of these. Assets must be your own work or CC0, CC BY or MIT, with no logos or brand designs.
 
-Code is MIT. Map data and assets keep the license of their source, listed in [docs/ASSETS.md](docs/ASSETS.md).
+Code is AGPL-3.0-or-later ([LICENSE](LICENSE)). Own-work 3D models are CC-BY-SA-4.0, and map data and third-party assets keep the license of their source, listed in [LICENSE-DATA.md](LICENSE-DATA.md) and [docs/ASSETS.md](docs/ASSETS.md).
 
 ## Credit
 
@@ -50,6 +50,8 @@ Every contribution merged into `main` is counted in [CONTRIBUTORS.md](CONTRIBUTO
 | 엔진, 시민 시뮬레이션 | `npm install && npm run dev`, PR 전에 `npm run check` | 예 |
 
 PR 전에는 `npm run check`와 `npm run perf:quick`을 돌려 주세요. 간판과 설명에 전화번호, 이메일, 광고, 개인 주택, 비방을 넣지 말아 주세요. 에셋은 직접 만든 것이거나 CC0, CC BY, MIT여야 하고, 로고나 브랜드 디자인은 넣지 않습니다.
+
+코드는 AGPL-3.0 이상([LICENSE](LICENSE)), 자체 제작 3D 모델은 CC-BY-SA-4.0을 따르며, 지도 데이터와 외부 에셋은 [LICENSE-DATA.md](LICENSE-DATA.md)와 [docs/ASSETS.md](docs/ASSETS.md)에 적힌 각 원출처 라이선스를 유지합니다.
 
 ### 기여 기록
 

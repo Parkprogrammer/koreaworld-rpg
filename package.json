@@ -83,7 +83,7 @@
     "social-simulation"
   ],
   "author": "Youngjae Yu & SeoulWorld Contributors",
-  "license": "MIT",
+  "license": "AGPL-3.0-or-later",
   "type": "module",
   "dependencies": {
     "pngjs": "^7.0.0",
