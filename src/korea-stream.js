@@ -617,7 +617,7 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulO
     if (north) return Promise.resolve(north);
     return northPending ||= Promise.all([northPart('north-world.js'), northPart('north-land.js'), readyP])
       .then(([m, land]) => m.loadNorth({ toXZ, scene, land, lakeMat, loadScenery: () => northPart('pyongyang.js'),
-        loadTransit: () => northPart('north-transit.js'), loadHeritage: () => northPart('heritage.js'),
+        loadTransit: () => northPart('north-transit.js'), loadHeritage: northPart,
         horizon: () => horizon, hook: terrainDetailInstaller, build: buildOvMesh, segment: ovSeg }))
       .then(kp => { switchWorld(kp); return kp; })
       .finally(() => { northPending = null; });

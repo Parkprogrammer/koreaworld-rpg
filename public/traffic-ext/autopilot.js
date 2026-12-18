@@ -36,6 +36,17 @@ export function followingBrake(a, speed, ahead, gap) {
   return Math.max(a, Math.min(-4.5, -speed * speed / (2 * distance)));
 }
 
+// 골목에서 방향을 바꾸기 전, 한 프레임의 이동과 제동 거리를 미리 남긴다.
+// 후진은 구동력으로 멈춘다. 앞으로 갈 때만 브레이크가 작동한다.
+export function alleyStop(v, dt, brake, hazard) {
+  const full = 1.4 * (brake || 16);
+  const decel = Math.min(3.6, full);
+  return {
+    distance: v * v / (2 * decel) + Math.abs(v) * dt,
+    pedal: v > .3 ? (hazard ? 1 : decel / full) : 0,
+  };
+}
+
 // 짧은 연결로에서 조향 목표가 급변할 때 차량 회전식을 역산해 횡가속 요구를 제한한다(약 0.7 g 추정).
 export function steeringLimit(speed, wheelbase, lock) {
   return Math.min(lock, 6.8 * wheelbase * (1 + speed / 30) / Math.max(1, speed * speed));
@@ -720,22 +731,29 @@ export function createAutopilot(X) {
     const wb = max(3, len * 0.85), ms = steeringLimit(spd, wb, sp.steer || 0.52);
     // 목표가 옆,뒤(90도 넘게)면 pure pursuit 식은 거의 안 꺾으므로(바로 뒤면 0) 그쪽으로 끝까지 꺾는다.
     const steer = v >= 0 && spd < 4 && abs(al) > 1.57 ? (al < 0 ? -ms : ms) : max(-ms, min(ms, 2 * sin(al) / Ld * wb * (1 + spd / 30) * (v < 0 ? -1 : 1)));
-    // 골목 출발인데 길이 뒤쪽이면(좁아서 한 번에 못 돈다) 앞뒤로 끝까지 꺾으며 몇 번 나눠 돈다(3점 회전). 앞,뒤 범퍼 1.2 m 밖이 길이 아니거나 막히면 방향을 바꾼다.
+    // 골목에서 세 번에 나눠 돌 때는 정지 거리만큼 일찍 가감속을 바꾼다. 범퍼 너머 0.8 m도 비워 둔다.
     // (막혀서 경로를 다시 짠 뒤 첫 길이 반대 방향일 때도 같다.)
     if (AP.kt || AP.k === 0 && abs(al) > 2 && spd < 2 && !AP.ktN && AP.t0 < 4) {
       const kt = AP.kt ||= { ph: 0, x: c.pos.x, z: c.pos.z, n: 0, sg: al < 0 ? -1 : 1 };
       const ok = abs(al) < 0.35 || kt.n > 9;
       if (ok && abs(v) < 0.3) { AP.kt = null; AP.ktN = 1; }
       // (이 차 모델은 후진 중 브레이크가 안 들으므로 후진을 멈출 때는 앞으로 살짝 밟는다)
-      else if (ok) { c.ai.st = 0; c.ai.a = v < -0.3 ? 0.4 : 0; c.ai.b = v > 0.3 ? 1 : 0; return; }
+      else if (ok) { c.ai.st = 0; c.ai.a = v < -0.3 ? 0.4 : 0; c.ai.b = alleyStop(v, dt, sp.brake, false).pedal; return; }
       else {
-        const fw = !kt.ph, k = fw ? hl + 0.8 : -(hl + 0.8), nx = c.pos.x + fx * k, nz = c.pos.z + fz * k;
-        const sw = wid() * 0.5, end = hypot(c.pos.x - kt.x, c.pos.z - kt.z) > (fw ? 4 : 3.5) || [0, sw, -sw].some(o => !X.road(nx - fz * o, nz + fx * o) || X.hit(nx - fz * o, nz + fx * o, c.pos.y + 0.6, 0.9));
+        const fw = !kt.ph, sw = wid() * .5;
+        const blocked = d => {
+          const k = (fw ? 1 : -1) * (hl + .8 + d);
+          const nx = c.pos.x + fx * k, nz = c.pos.z + fz * k;
+          return [0, sw, -sw].some(o => !X.road(nx - fz * o, nz + fx * o) || X.hit(nx - fz * o, nz + fx * o, c.pos.y + .6, .9));
+        };
+        const hazard = blocked(0);
+        const { distance: stop, pedal } = alleyStop(v, dt, sp.brake, hazard);
+        const end = kt.braking ||= hazard || hypot(c.pos.x - kt.x, c.pos.z - kt.z) + stop >= (fw ? 4 : 3.5) || blocked(stop);
         kt.t = (kt.t || 0) + dt;
-        // 3초 넘게 한쪽으로 못 움직이면(뒤가 막힘 등) 방향을 바꾼다
-        if (end && abs(v) < 0.3 || kt.t > 4 && abs(v) < 0.3) { kt.ph ^= 1; kt.n++; kt.x = c.pos.x; kt.z = c.pos.z; kt.t = 0; }
+        // 4초 넘게 한쪽으로 못 움직이면(뒤가 막힘 등) 방향을 바꾼다
+        if (end && abs(v) < 0.3 || kt.t > 4 && abs(v) < 0.3) { kt.ph ^= 1; kt.braking = false; kt.n++; kt.x = c.pos.x; kt.z = c.pos.z; kt.t = 0; }
         signal(e, rem, spd, dt);
-        c.ai.st = fw ? kt.sg * ms : -kt.sg * ms; c.ai.a = end ? (v < -0.3 ? 0.4 : 0) : fw ? 0.12 : -0.12; c.ai.b = end && v > 0.3 ? 1 : 0;
+        c.ai.st = fw ? kt.sg * ms : -kt.sg * ms; c.ai.a = end ? (v < -0.3 ? 0.4 : 0) : fw ? 0.12 : -0.12; c.ai.b = end ? pedal : 0;
         return;
       }
     }

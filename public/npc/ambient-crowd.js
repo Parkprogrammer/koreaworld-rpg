@@ -43,6 +43,18 @@ export const AMB = {
   churn: 1 / 240,  // doorway exits per second of walking (estimated)
 };
 
+// Seoul rail terminals: people walking between the station doors and the street (bus transfer, offices, hotels) on top of
+// the building based density, which counts no travellers. [lat, lon, station users a day, share leaving by the street].
+// Users a day are rounded estimates from Korail station figures as reported (Seoul about 100k, Yongsan, Yeongdeungpo,
+// Cheongnyangni, Suseo less); the street share is a guess (many change to the subway underground). All estimated.
+export const RAIL_HUBS = [[37.5547, 126.9707, 1e5, .45], [37.5298, 126.9648, 6e4, .35], [37.5156, 126.9073, 4e4, .35], [37.5804, 127.0469, 3.5e4, .35], [37.4876, 127.1016, 4e4, .35]];
+const RAIL_H = [0, 0, 0, 0, 0, .01, .035, .065, .08, .07, .06, .06, .06, .06, .06, .06, .065, .07, .075, .065, .055, .045, .035, .02], RAIL_S = RAIL_H.reduce((a, b) => a + b, 0);
+// people from one hub on the street within about 220 m at hour h: users x hour share x street share x 150 s each
+export function railHubPeople(perDay, share, h, wkEnd) {
+  const i = floor(((h % 24) + 24) % 24), f = h - floor(h), r = (RAIL_H[i] * (1 - f) + RAIL_H[(i + 1) % 24] * f) / RAIL_S;
+  return perDay * (wkEnd ? 1.1 : 1) * r * share * 150 / 3600;
+}
+
 // Night: what share of a chunk's evening (20:30) outdoor people is still on the street at hour h (estimated, simplified).
 // The offline day curves (citizen-density curves.json) send nearly everyone home by 22:00, but nightlife districts stay busy past
 // midnight (bars, clubs, last trains, taxis) and Friday and Saturday nights run later. Rows: hour 21..29 (29 = 5 a.m.).
@@ -244,7 +256,7 @@ export function createAmbientSim(N, rand = Math.random) {
   const latBase = c => c.c <= 3 ? .8 : c.c === 4 ? .6 : .55;
   let EE = null;
   // open paving beside the line (setbacks, station squares) counts only along main roads in station and commercial zones
-  const openSide = c => c.c <= 1 && (c.zn === 'subway' || c.zn === 'commercial');
+  const openSide = c => c.c >= 5 && !c.yd && !c.plaza && !c.trail ? 2 : c.c <= 1 && (c.zn === 'subway' || c.zn === 'commercial');
   function room(c) {
     if (c._wr !== undefined) return;
     const b = latBase(c), op = openSide(c); let r = 1e9, l = 1e9, n = 0;
@@ -320,10 +332,11 @@ export function createAmbientSim(N, rand = Math.random) {
       const inside = min(1, max(.15, (R - dd) / c.l + .5)), w = rho * c.l * inside;
       cands.push(c); candW.push(w); candT += w; candD.push(dd);
     }
-    target = min(N, round(candT));
+    const NC = min(N, E.capN || N); // the render side lowers the cap when the far crowd runs over its time (capN)
+    target = min(NC, round(candT));
     stats.target = target; stats.want = round(candT); // before the cap
     // over the cap: fill the near streets first (beyond 120 m people are a few pixels tall), the outer ring thinned to 30% at 200 m
-    capped = candT > N * 1.05;
+    capped = candT > NC * 1.05;
     if (capped) { candT = 0; for (let k = 0; k < cands.length; k++) { const dd = candD[k]; candW[k] *= dd < 120 ? 1 : max(.3, 1 - (dd - 120) / 115); candT += candW[k]; } }
   }
   function pickChain() {
@@ -824,7 +837,7 @@ export function createAmbientCrowd(o) {
   const byte = v => min(255, max(0, round(v)));
   const up = (a, n) => { a.clearUpdateRanges(); a.addUpdateRange(0, n * a.itemSize); a.needsUpdate = true; };
   const fr = new THREE.Frustum(), pm = new THREE.Matrix4(), sp = new THREE.Sphere(new THREE.Vector3(), 1.4), col = new THREE.Color();
-  let ms = 0, visible = 0, spentT = 0; // spentT: all ms spent in frame() (tests take the far crowd out of the citizen budget)
+  let ms = 0, visible = 0, spentT = 0, capN = N; // spentT: all ms spent in frame() (tests take the far crowd out of the citizen budget)
   const E0 = { look: (i, sd, old) => {
     const k = o.pick ? o.pick(sd, old, usable, sim.x[i], sim.z[i]) : usable[sd % usable.length];
     const M = meshes[k]; looks[i] = look(M.id, sd, M.h); pers[i] = crowdPerson(M.id, sd); styT[i] = 0;
@@ -917,6 +930,8 @@ export function createAmbientCrowd(o) {
     }
     if (U) { const m = U.m; m.count = U.n; m.visible = U.n > 0; if (U.n) { up(m.instanceMatrix, U.n); if (m.instanceColor) up(m.instanceColor, U.n); } }
     const tq = performance.now() - t0; ms = ms * .95 + tq * .05; spentT += tq;
+    // hold the far crowd near .5 ms a frame: a slow machine draws fewer of them (never under 300), a fast one up to the cap
+    capN = ms > .6 ? max(300, capN - 1) : ms < .45 ? min(N, capN + 1) : capN; E.capN = capN;
   }
   function hide() { for (const M of meshes) if (M) M.m.visible = false; if (U) U.m.visible = false; }
   function dispose() { for (const M of meshes) if (M) { scene.remove(M.m); M.m.geometry.dispose(); M.m.dispose?.(); } if (U) { scene.remove(U.m); U.m.geometry.dispose(); U.m.material.dispose(); U.m.dispose?.(); } amat.dispose(); sim.clear(); }
