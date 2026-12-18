@@ -383,7 +383,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadHer
     }
     return river;
   }
-  const shared={};
+  const shared={},culture={},stationPaint={};
   let lastX=Infinity,lastZ=Infinity;
   // A trip can put several independently loaded districts in sight. Wait for
   // all of them at spawn, reuse neighbouring paints and release old geometry,
@@ -406,15 +406,16 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadHer
         continue;
       }
       if (d.task){work.push(d.task);continue;}
-      const station=d.sites.find(s=>['station','kwaksan','goeup'].includes(s.key));
+      const second=d.sites[0]?.finish==='culture';
+      const station=d.sites.find(s=>['station','kwaksan','goeup','sinuiju'].includes(s.key));
       const task=Promise.all([loadScenery(), capital && file('skyline'),
         d.pack ? file(d.pack) : modelData(capital?'models':'cities'),
-        station && stationArt(), d.pack && loadHeritage?.()]).then(([m,buf,models,art,paint])=>{
+        station && stationArt(), d.pack && (second ? import('./north-culture.js') : loadHeritage?.())]).then(([m,buf,models,art,paint])=>{
         if (signal.aborted || d.task!==task)return;
         d.city=m.createPyongyang({
           scene, name:d.name, sites:d.sites, collider, models, blocks:buf && JSON.parse(td.decode(buf)),
           art, registerTread:b=>registerTread(b,d), station:station?.name.slice(0,-1),
-          shared:d.pack && shared, ink:paint?.paintHeritage,
+          shared:d.pack && (station?stationPaint:second?culture:shared), ink:paint?.paintHeritage,
         });
       }).catch(e=>{
         if(d.task===task) {

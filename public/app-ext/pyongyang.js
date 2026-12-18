@@ -25,7 +25,7 @@ function paint(THREE, lamps, regional, station, art, ink) {
     g.translate(cell%4*size,Math.floor(cell/4)*size);
     g.beginPath(); g.rect(0,0,size,size); g.clip();
     fill(0,0,size,size,lamps?'#000':'#fff');
-    if(ink?.(g,cell,lamps)) { g.restore(); continue; }
+    if(ink?.(g,cell,lamps,art)) { g.restore(); continue; }
     if([1,2,3,4,5,6,12,13,14,15].includes(cell)) {
       for(let i=0;i<8;i++)for(let j=0;j<8;j++) {
         const x=i*32,y=j*32,r=rnd(),lit=r>.79;
@@ -271,23 +271,28 @@ function distant(T,group,material,blocks) {
   };
 }
 
-// Four faces, two hands each. Only the hands move. Use the same game clock as the HUD.
+// Four faces on Pyongyang Station and two above the Kaeson entrance.
+// Only the hands move. Both clocks show the same minute as the HUD.
 function stationClock(T,group,site) {
-  const hands=new T.InstancedMesh(new T.BoxGeometry(1,1,1),new T.MeshBasicMaterial({color:0x282823}),8);
+  const metro=site.key==='kaesonMetro', faces=metro?2:4;
+  const hands=new T.InstancedMesh(new T.BoxGeometry(1,1,1),new T.MeshBasicMaterial({color:0x282823}),faces*2);
   const o=new T.Object3D(), up=new T.Vector3(0,1,0);
   hands.position.set(site.x,site.y,site.z); hands.rotation.y=-site.r;
-  hands.name='Station clock'; group.add(hands);
+  hands.name=metro?'Kaeson clock':'Station clock'; group.add(hands);
   let last=-1;
   return (pos,hour)=>{
     hands.visible=Math.hypot(pos.x-site.x,pos.z-site.z)<860;
     const minute=Math.floor(hour*60);
     if(!hands.visible || minute===last)return;
     last=minute;
-    for(let f=0;f<4;f++)for(let k=0;k<2;k++) {
-      const angle=minute*2*PI/(k?60:720), radius=k?2.26:1.56, rot=-f*PI/2;
-      o.position.set(8.03+k*.065,33+cos(angle)*radius/2,-sin(angle)*radius/2).applyAxisAngle(up,rot);
+    for(let f=0;f<faces;f++)for(let k=0;k<2;k++) {
+      const angle=minute*2*PI/(k?60:720);
+      const radius=metro ? (k ? .91 : .65) : (k ? 2.26 : 1.56);
+      const rot=metro?-(f+.5)*PI:-f*PI/2;
+      const x=metro ? (f?12.7:13.34)+.185+k*.055 : 8.03+k*.065;
+      o.position.set(x,(metro?13.61:33)+cos(angle)*radius/2,-sin(angle)*radius/2).applyAxisAngle(up,rot);
       o.rotation.set(-angle,rot,0,'YXZ');
-      o.scale.set(.085,radius,k?.116:.19);
+      o.scale.set(metro ? .05 : .085,radius,(k ? .116 : .19)*(metro ? .47 : 1));
       o.updateMatrix(); hands.setMatrixAt(f*2+k,o.matrix);
     }
     hands.instanceMatrix.needsUpdate=true;
@@ -336,7 +341,7 @@ export function createPyongyang({ scene, sites, collider, blocks, models, name =
     return { ...p, spec, r };
   });
   collider.addExtra(shapes);
-  const terminal=objects.find(p=>p.key==='station');
+  const terminal=objects.find(p=>p.key==='station'||p.key==='kaesonMetro');
   const clock=terminal && stationClock(T,group,terminal);
   const skyline=blocks ? distant(T,group,material,blocks) : null;
   group.visible=false;
