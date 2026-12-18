@@ -74,6 +74,13 @@ export class Model {
   rect(x,z,w,d,top,low) {
     this.block([[x-w/2,z-d/2],[x+w/2,z-d/2],[x+w/2,z+d/2],[x-w/2,z+d/2]],top,low);
   }
+  // Elevated floors over a passage are reached from a neighbouring landing.
+  // Ground-level travellers must keep the lower walking surface.
+  loft(x,z,w,d,top,low) {
+    if(!(low<top && w>0 && d>0))throw Error('Invalid upper deck '+this.site.key);
+    if(this.near)(this.lofts??=[]).push(this.obstacles.length);
+    this.rect(x,z,w,d,top,low);
+  }
   tread(x,z,w,d,top) {
     if(this.near)this.treads.push(this.obstacles.length);
     this.rect(x,z,w,d,top);
@@ -153,6 +160,7 @@ export function packModels(sites, recipes) {
       if(m.shine!=null)entry[near?'nearShine':'farShine']=m.shine;
       if(near)entry.colliders=m.obstacles;
       if(near && m.treads.length)entry.treads=m.treads;
+      if(near && m.lofts)entry.lofts=m.lofts;
       offset+=bytes.length;
       blocks.push(bytes);
     }

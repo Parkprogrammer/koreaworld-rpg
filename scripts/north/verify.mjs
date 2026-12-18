@@ -75,6 +75,19 @@ for (const [key,wanted] of streams) {
       assert.ok(k>0 && k<entry[level][1] && !(k%3));
     }
     for(const t of entry.treads || [])assert.equal(entry.colliders[t].length,10);
+    for(const i of entry.lofts || []) {
+      assert.ok(entry.colliders[i].length===10 && entry.colliders[i][1]!=null);
+      assert.ok(!entry.treads?.includes(i),'An elevated floor cannot seal its passage');
+    }
+    if(entry.key==='jongbang')assert.equal(entry.lofts?.length,3);
+    if(['chollima','haebang'].includes(entry.key)){
+      assert.ok(entry.near[1]>2*entry.far[1] && entry.nearShine>0);
+      for(const [offset,count] of [entry.near,entry.far]){
+        let h=-Infinity;
+        for(let i=start+offset;i<start+offset+count*13;i+=13)h=Math.max(h,models.readInt16LE(i+2)/50);
+        assert.ok(Math.abs(h-(entry.key==='chollima'?46:30))<.04,'Ridge profile '+entry.key+' '+h);
+      }
+    }
     for(const [top,low,...xy] of entry.colliders) {
       assert.ok(Number.isFinite(top) && (low==null || low<top) && xy.length>=6 && xy.length%2===0 && xy.every(Number.isFinite));
     }
@@ -300,7 +313,8 @@ assert.equal(requests.filter(p=>p==='north/cities.bin').length,1);
 assert.equal(requests.filter(p=>p==='north/models.bin').length,1);
 assert.ok(boxes.length && boxes.every(p=>p.x0<p.x1 && p.z0<p.z1 && Number.isFinite(p.top)));
 const heritage=Object.values(sites).filter(s=>s.pack);
-assert.ok(heritage.length>=114);
+assert.ok(heritage.length>=134);
+assert.ok(heritage.filter(s=>s.finish==='landscape').length>=20);
 assert.ok(heritage.filter(s=>s.finish==='sights').length>=19);
 assert.ok(heritage.filter(s=>s.finish==='culture').length>=21);
 assert.ok(heritage.filter(s=>s.finish==='regional').length>=18);
@@ -364,6 +378,26 @@ async function checkStairs(p,collider,x,start,end,change) {
     assert(!collider.push({x:u,z:v},.35,prev+.5),'stair obstacle '+[p.key,x,i]);
     if(i===240)assert.ok(Math.abs(h-first-change)<.13,'landing '+[p.key,h,first,change]);
     prev=h;
+  }
+}
+// Walk both storeys on the live collision index. A high deck is reachable
+// from an adjacent landing or flight but cannot lift someone in its arch.
+async function crossSite(p,collider,waypoints) {
+  for(const way of [waypoints,[...waypoints].reverse()]){
+    let prev;
+    for(let k=1;k<way.length;k++){
+      const [a,b,h]=way[k-1],[c,d,end]=way[k],n=Math.ceil(Math.hypot(c-a,d-b)/.09);
+      for(let i=0;i<=n;i++){
+        const x=a+(c-a)*i/n,z=b+(d-b)*i/n,[u,v]=world(p,x,z);
+        const floor=Math.max(local.deck(u,v)??-Infinity,await groundAt(u,v));
+        const feet=prev??p.y+h;
+        const top=feet>floor+1?Math.max(floor,collider.roofAt(u,v,feet)):floor;
+        if(!Number.isFinite(top)||Math.abs(top-feet)>.235)assert.fail('Step '+[p.key,x,z,top,feet]);
+        if(collider.push({x:u,z:v},.35,feet+.5))assert.fail('Blocked footpath '+[p.key,x,z,feet]);
+        if(i===n && Math.abs(top-p.y-end)>.07)assert.fail('Wrong floor '+[p.key,x,z,top,p.y+end]);
+        prev=top;
+      }
+    }
   }
 }
 // An ordinary house may sit in a camera path even when none of the
@@ -496,13 +530,39 @@ for(const p of heritage) {
     await checkStairs(p,nearby,.75,17,3.5,-2.82);
     await checkStairs(p,nearby,.75,-20,-11.3,-2.82);
   }
+  if(p.key==='jongbang') {
+    for(const x of [-1.21,0,1.21])await crossSite(p,nearby,[[x,8,0],[x,0,0],[x,-8,0]]);
+    for(const z of [-.93,0,.92,-2.794,2.794]){
+      const top=Math.abs(z)<1.71?9.104:8.876;
+      await crossSite(p,nearby,[[-5.74,z,top],[0,z,top],[5.74,z,top]]);
+    }
+  }
+  if(p.key==='kyongsongGate') {
+    for(const z of [.12,3.11])await crossSite(p,nearby,[[-3.56,z,7],[0,z,7],[3.56,z,7]]);
+    for(const x of [-.78,0,.78])await crossSite(p,nearby,[[x,8,0],[x,0,0],[x,-8,0]]);
+  }
+  if(p.key==='kuchonPavilion') {
+    await crossSite(p,nearby,[[-2.46,5.04,7.21],[0,5.04,7.21],[2.46,5.04,7.21]]);
+    await crossSite(p,nearby,[[0,7,3.22],[0,5.04,3.22],[0,-4.76,7.21]]);
+  }
+  if(p.key==='chollima'){
+    assert.equal(obj.geometry.groups.length,2);
+    for(const s of [-1,1])await crossSite(p,nearby,[
+      [s>0?13.74:9.04,s*31,-4.19],[s>0?11.33:10.62,s*10.215,-1.7],[-5,s*10.215,0],[-8.17,s*6,0]
+    ]);
+  }
+  if(p.key==='haebang'){
+    assert.equal(obj.geometry.groups.length,2);
+    await crossSite(p,nearby,[[-2.76,75,-14.53],[-1.62,35.42,0],[.49,12,0],[.49,6.36,1.63]]);
+    await crossSite(p,nearby,[[-3.42,84.1,-14.53],[-7.5,178.9,-16.74]]);
+  }
   if(p.key==='jangdok') assert.equal(local.deck(x,z),p.y);
   if(p.walks)await checkPromenades(p,nearby,x,z,traffic);
   await checkSurface(p);
   await checkApproach(p,x,z,y,yaw,pitch);
 }
 assert.ok(palacePanels>=2,'Kumsusan day and night panels');
-assert.ok(promenades>=105);
+assert.ok(promenades>=163);
 console.log(promenades,'anonymous paths and',footfalls,'footpath samples verified');
 console.log(heritage.length,'heritage entrances,',samples,'platform samples and',streams.size,'model files verified');
 local.update({x:0,z:0},new Map(),collider);
