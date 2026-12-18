@@ -244,12 +244,12 @@ for (const [x,z,regional] of [[0,0,false],[175000,267000,true]]) {
     // inherit the B3 crossings of the one-way streets on either side.
     await hd.update(2030,6810,0);
     check([edge(2180,7045,1939,6561),edge(1939,6561,2180,7045)],
-      [edge(2045,6814,2033,6785),edge(2013,6795,2022,6822)]);
+      [edge(2045,6814,2033,6785),edge(2015,6794,2024,6821)]);
     // Noryangjin. The two 7.5 m ramps have no per-vertex elevations in
     // the traffic graph. Keep the ground crossings south of the ramps.
     await hd.update(-3280,5560,0);
     check([edge(-3590,5608,-3348,5636),edge(-3228,5616,-2943,5455)],
-      [edge(-2766,5878,-2978,5843),edge(-2978,5855,-2781,5888)]);
+      [edge(-2764,5878,-2978,5843),edge(-2977,5855,-2781,5887)]);
     // At Munseong-ro the two one-way ribbons used to meet as incoming
     // edges only. Check both through paths, including the far junctions.
     const west = [10895,10897,10888,14560,9392];

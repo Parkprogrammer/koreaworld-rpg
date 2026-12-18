@@ -123,6 +123,8 @@ const LAND = 200, landings = [];
   const hr = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/data/han-river.json'), 'utf8'));
   setHanBridgePacked(hr.packed);
   for (const b of HAN_BRIDGE_PROFILES) for (const d of b.decks) for (const s of [d.sA, d.sB]) landings.push([b.x1 + b.ux * s, b.z1 + b.uz * s]);
+  // Mojeongyo over Cheonggyecheon: crossings hand-fitted on these exact ribbons (scripts/fit-mojeongyo-crossings.mjs)
+  landings.push([30, -330]);
 }
 const nearLanding = (x, z) => landings.some(([a, b]) => H(a - x, b - z) < LAND);
 // water cover (height tiles, class 3): a move must not put more of a ground road over a stream or the river
