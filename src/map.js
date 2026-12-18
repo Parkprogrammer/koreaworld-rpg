@@ -130,14 +130,15 @@ export function makeMap(manifest, streamer = null, cfg) {
   // The country view and text searches can offer jumps without activating
   // the other world. This small directory only contains names and an outline.
   function destinations(q) {
-    if (pins || !streamer) return;
+    if (pins || !streamer) return reading;
     if (q != null && (q.length < 2 || /[0-9]{3}|https?:/i.test(q) || poolSeen.has(q))) return;
     return reading ||= fetch('data/peninsula.json').then(r => r.json()).then(d => {
       function at(a,o) { const [x,z]=toXZ(a,o); return {x,z,countryCode:'KP'}; }
       pins = d.outline;
-      indexNames(d.places.map(([name,en,a,o,kind,city]) => ({ ...at(a,o), name, en, kind, sub: city ? '북한 '+city : '북한' })),
-        d.cities.map(([sigungu,en,a,o]) => ({ ...at(a,o), sigungu, en, sido:'북한' })));
+      const places=d.places.map(([name,en,a,o,kind,city]) => ({ ...at(a,o), name, en, kind, sub: city ? '북한 '+city : '북한' }));
+      indexNames(places,d.cities.map(([sigungu,en,a,o]) => ({ ...at(a,o), sigungu, en, sido:'북한' })));
       refresh();
+      return places;
     }).catch(() => { reading = null; });
   }
   function extendKorea(kr) {

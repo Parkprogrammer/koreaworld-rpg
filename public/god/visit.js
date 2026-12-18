@@ -157,6 +157,8 @@ async function ring(g, n, k, st, head) {
   const B = god().s.b ||= {}; if (B[n.uuid]?.[1] !== dy) { const bn = (B[n.uuid]?.[0] || 0) + 1; delete B[n.uuid]; B[n.uuid] = [bn, dy]; if (bn === 3) bondUp(g, n); }
   god().sv();
   if (PY) PY.comfort(n);
+  // 정을 나눈 일로 남는다: 나의 생활 사회 욕구, 그리고 나중에 길에서 마주치면 그 사람이 먼저 알아보고 고마워한다 (npc.js deed j)
+  dispatchEvent(new CustomEvent('koop:act', { detail: { fx: 'jeong', u: n.uuid, n: n.displayName } }));
   xp(g, 40);
   const sit = st?.t?.sit, line = TALK[sit] || TALK.x;
   g.npc.advClock?.(MIN[sit] ?? MIN.x); // 이야기한 만큼 시간이 간다 (깃든 몸의 시계, 분, 추정)
