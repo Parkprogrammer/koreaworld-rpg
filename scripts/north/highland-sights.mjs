@@ -938,7 +938,7 @@ export function anguk(m) {
 // passes behind a dark projecting nose before fanning out to the right.
 // The crest and toe follow the ends of the mapped waterfall centreline.
 const wetRock=0x504b43, limestone=0x958a7b, ivory=0xe7f6f5;
-const jet=patch(172,67,79,64);
+const jetRegion=[arch,172,67,79,64], jet=patch(...jetRegion.slice(1));
 
 // Layer joints are shared between neighbouring facets. Split off an
 // occasional plate, leaving a narrow shaded gap underneath its bright lip.
@@ -1180,6 +1180,7 @@ const sideDrop=[
 // The thin veils are separate curved meshes. Dark slots at the sides show
 // the rock between the strands without requiring transparent materials.
 function curtain(m,path,seed,large=false) {
+  m.jet=jetRegion;
   const n=m.near?(large?14:3):(large?4:1);
   const rows=[path[0]];
   for(let j=1;j<path.length;j++){

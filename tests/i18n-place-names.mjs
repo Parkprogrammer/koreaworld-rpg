@@ -19,8 +19,8 @@ assert.ok(cits.filter(c => eight.test(c.districtShort)).length >= 40);
 // 지하철역 이름표와 비평에 나온 것
 const stations = J('public/data/subway-stations.json').stations.map(s => s.name);
 for (const s of stations) labels.add(s + '역');
-for (const s of ['종로3가역', '여의도 금융업무지구', '서울역역', '고속터미널역', '동대문역사문화공원역', '어린이대공원역', '강남역 사거리', '여의도역', '여의도동', '잠실,송파 상업지구', '성수동 크리에이티브 지구']) labels.add(s);
-const BAD = /Station Station|Geumyung|eommuji|(?<!-)Sageori(?! Station)|Teomineol|yeoksamunhwa|Eorinidae|^Hotel( \d+)?$|Yeoui-do|Seong-dong-gu|Gang-dong-gu/i; // 12차: 대소문자 무시 (역 공식 영문 Mia-sageori Station 은 그대로)
+for (const s of ['종로3가역', '여의도 금융업무지구', '서울역역', '고속터미널역', '동대문역사문화공원역', '어린이대공원역', '강남역 사거리', '여의도역', '여의도동', '잠실,송파 상업지구', '성수동 크리에이티브 지구', '관악구 대학동', '대학로']) labels.add(s);
+const BAD = /Station Station|Geumyung|eommuji|(?<!-)Sageori(?! Station)|Teomineol|yeoksamunhwa|Eorinidae|^Hotel( \d+)?$|Yeoui-do|Universities-|Seong-dong-gu|Gang-dong-gu/i; // 12차: 대소문자 무시 (역 공식 영문 Mia-sageori Station 은 그대로)
 const bad = [];
 for (const k of labels) {
   const v = I.place(k);
