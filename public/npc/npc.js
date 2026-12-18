@@ -42,6 +42,7 @@ const { min, max, sin, cos, atan2, abs, round, floor, sqrt } = Math;
 // 병합 NPC 메시: 다른 아키타입 정점은 셰이더 첫머리에서 클립 밖 한 점으로 보내고 반환(면적 0 → 래스터 없음, 본 텍스처 조회 생략)
 const fold = (sh, dec) => { sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\n${dec}attribute float aKd;`).replace(/void\s+main\s*\(\s*\)\s*\{/, 'void main(){\nif(abs(aKd-aAnim.z)>.5){gl_Position=vec4(0,0,2,1);return;}'); };
 const MAX_VIS = 64, CORE_VIS = 14, CROWD_MAX = 40, CS = 500, D = document;
+const LAUGH = ['하하', '아하하', '후후']; // 듣다가 웃는 사람의 짧은 말풍선
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt()};`);
 const show = (e, v) => { e.style.display = v ? 'block' : 'none'; }, cls = (e, c, v) => e?.classList.toggle(c, !!v);
 const d2 = (ax, az, bx, bz) => hy(ax - bx, az - bz);
@@ -2738,7 +2739,7 @@ export function createNpcManager(
         if (!cr && (hl || nc) && dp < talkD && sameLevel(a,playerPos)) { talkD = dp; talkA = a; }
         const amb = !quietMode && ((simT + (a.hs0 & 7)) % 9) < 3.6 ? (isR && dp < 11 ? RD.rainSay[a.hs0 & 1] : !isR && isKid(a.npc) && dp < 9 ? RD.kidSay[a.hs0 & 1] : curDia && !isR && dp < 8 ? curDia.lines[(a.hs0 >>> 3) % curDia.lines.length][0] : '') : '';
         // 군중 시민은 인사할 때(a.gm)만 말풍선, 혼잣말(amb)은 없음
-        const bt = !open && camera && (welcome ? welcome.line : hl && dp < 15 ? a.hs2 : a.gm > simT && dp < 12 ? a.gl : walking && (nc || spc) && (bubU === a.npc.uuid || bubCd <= 0) ? a.say : cr ? '' : amb);
+        const bt = !open && camera && (welcome ? welcome.line : hl && dp < 15 ? a.hs2 : a.gm > simT && dp < 12 ? a.gl : walking && nc && !a.say && a.lauW > .05 && dp < 10 ? LAUGH[a.hs0 % 3] : walking && (nc || spc) && (bubU === a.npc.uuid || bubCd <= 0) ? a.say : cr ? '' : amb);
         // A distant taxi hail must not replace the reply from right beside us.
         const reply = bt && !welcome && !hl && a.courtesyUntil > simT && a.gm === a.courtesyUntil && dp < 5;
         // A silent wave only needs to be in view. It never competes for the bubble.

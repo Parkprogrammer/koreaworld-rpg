@@ -18,7 +18,7 @@ keyClaims().add(() => { throw new Error('x'); }); assert.equal(claimed(kd('KeyQ'
 assert.equal(claimed(null), false);
 
 // 2. main.js: 맡은 키 확인이 처리기 맨 앞(repeat 다음), 키 표(keyActions) 보다 먼저. Shift+K 가 정말 아바타 꾸미기인지도
-const main = rd('src/main.js'), h0 = main.indexOf("addEventListener('keydown', e => {\n  if (e.repeat) return;");
+const main = rd('src/main.js'), h0 = main.search(/addEventListener\('keydown', e => \{\n  if \(e\.repeat(?: \|\| border\.busy)?\) return;/); // (border.busy: the North Korea border crossing holds the keys)
 assert.ok(h0 > 0 && main.includes("import { claimed } from './key-claims.js';"));
 const body = main.slice(h0, main.indexOf('\n});', h0));
 assert.ok(body.indexOf('if (claimed(e)) return;') > 0 && body.indexOf('if (claimed(e)) return;') < body.indexOf('keyActions[e.code]'), 'claim check before the key table');
