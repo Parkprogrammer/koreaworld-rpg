@@ -1863,6 +1863,7 @@ export function createNpcManager(
       return;
     }
     const nets = sidewalks.active(floor(px / CS), floor(pz / CS)), wkEnd = isWeekend();
+    if (inNorth) streamer.korea?.north?.addPromenades?.(nets, px, pz);
     const key = `${~~(h * 4)}:${wKey}:${wkEnd}:${nets.length}`;
     if (inNorth) {
       // Visual spacing only. No population claim or shared population accumulator.
@@ -1984,7 +1985,7 @@ export function createNpcManager(
   const ambYd = { CS, ground: (x, z) => ambE.ground(x, z), foot: (x, z) => { const cv = coverAt?.(x, z), r = cv === 3 ? 'water' : rfA(x, z) > -1e9 ? 'roof' : (coll.inTrafficLane ? coll.inTrafficLane(x, z, heightAt(x, z)) : coll.kindAt?.(x, z) === 1) ? 'road' : cv === 1 && heightAt(x, z) >= 55 ? 'hill' : ''; if (r && ambYd.dbg) ambYd.dbg[r] = (ambYd.dbg[r] || 0) + 1; return !r; }, park: (x, z) => { const g = (x, z) => { const v = coverAt?.(x, z); return v === 1 || v === 2; }; if (!g(x, z)) return false; if (coverAt?.(x, z) === 2) return true; let n = 0; for (const [a, b] of [[40, 0], [-40, 0], [0, 40], [0, -40]]) n += g(x + a, z + b); return n >= 3 && heightAt(x, z) < 55; }, kind: (x, z) => coll.kindAt?.(x, z) };
   const ambE = {
     nets: [], yd: ambYd, px: 0, pz: 0, oldShare: .17, netsChanged: false, hurry: 1, oth: ambOth, nOth: 0, avoid: null, car: null,
-    ok: c => !!hRd(c.tx, c.tz),
+    ok: c => c.kp ? inNorth : !!hRd(c.tx, c.tz),
     // people per metre on a chain: the chunk's people per unit weight x the chain's weight per metre (v x class)
     density: c => { const d = ((ambRho.get(c.tx + ',' + c.tz) || 0) + (ambHub.get(c) || 0)) * (c.v || .5) * ambM.classWeight(c.c); return c.yd && c.zn === 'park' && ambPkM ? max(d, ambPkM) : d; },
     flow: c => ambFlow.get(c.tx + ',' + c.tz) || null,
