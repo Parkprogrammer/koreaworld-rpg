@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import * as T from 'three';
-import { STYLES, STY, styPose, styOf, pickStyle, phoneShare, crowdPerson, walkStyleShader, nearPose, bakeArmStyles, BAKED, BAKE_WIDTH, strideOf, paceOf, neutralPhases, switchOk, ROWS, styBlend, pushesStroller, seatPhoneOn, pullsTrolley, seatCross, shopBag, smokes, smokeBeat, sleeveShare, longSleeve, SLEEVE, coupleHold, PAD, padOf, MASK, maskShare, masked } from '../public/npc/walk-style.js';
+import { STYLES, STY, styPose, styOf, pickStyle, phoneShare, crowdPerson, walkStyleShader, nearPose, bakeArmStyles, BAKED, BAKE_WIDTH, strideOf, paceOf, neutralPhases, switchOk, ROWS, styBlend, pushesStroller, seatPhoneOn, pullsTrolley, seatCross, shopBag, smokes, smokeBeat, sleeveShare, longSleeve, SLEEVE, coupleHold, PAD, padOf, MASK, maskShare, masked, grpPace } from '../public/npc/walk-style.js';
 
 // 1. 인코딩: 자세 경계(0.5)와 번호가 그대로 남는다
 for (let s = 0; s < 16; s++) for (const q of [0, .2, .49, .4999, .5, .51, .8, .99]) for (const mode of [-1, 0, 1, 2]) {
@@ -270,3 +270,6 @@ console.log('  switch pop wrist (m) any phase', popAny.toFixed(3), 'neutral', po
 console.log('  idle habits self-touch anxious/calm', anx.self.toFixed(2), calm.self.toFixed(2), 'look extra/intro', extra.look.toFixed(2), intro.look.toFixed(2));
 console.log('  ankle stride (m):', JSON.stringify(ankle['kr-office-m']));
 console.log('  left wrist swing (m):', JSON.stringify(swingOf['kr-office-m']));
+
+// 일행 걸음: 혼자 1, 둘 3% 남짓, 셋 7% 남짓 느리게 (Moussaid 2010 맞춤식)
+assert.ok(grpPace(0) === 1 && Math.abs(grpPace(1) - 1.18 / 1.22) < 1e-9 && grpPace(2) < grpPace(1) && grpPace(2) > .92 && grpPace(9) === grpPace(5), 'group pace');
