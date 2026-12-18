@@ -1,5 +1,5 @@
 import {roadMarkings} from './road-markings.js';
-import {setPaint,neighbourCrossings,forkEdges,CROSSING_FITS,fitCrossings} from './road-paint.js';
+import {setPaint,deckPaint,neighbourCrossings,forkEdges,CROSSING_FITS,fitCrossings} from './road-paint.js';
 import { prepareRamp, donghoArm, donghoGrade } from './ramp-curves.js';
 import { deckCap, easeGrade, sadangGrade } from './overpass-grades.js';
 import { applyHdPaint } from '../traffic-ext/hd-paint.js';
@@ -97,8 +97,9 @@ export function mk(I, b, h) {
     const old = keys.map(k => road[k].buffer);
     if(crossings) fitCrossings(road,deckStart,crossings);
     const marks=paint ? paint.finish(road) : forks?.marks || hd;
-    if (marks) applyHdPaint(road,marks,deckStart,han);
-    paint?.clear(road);
+    const end=road.detail?.length;
+    if (marks) applyHdPaint(road,marks,deckStart,han,paint?.removed);
+    paint?.clear(road,deckStart,end);
     forks?.apply(road);
     if(umyeonNorth) openUmyeon(road,deckStart);
     paint=forks=null;
@@ -107,7 +108,7 @@ export function mk(I, b, h) {
       if (old[i] !== b) transfers[transfers.indexOf(old[i])] = b;
     }
   };
-  f.sw = strip; f.zx = zebra;
+  f.sw = strip; f.zx = zebra; f.deck = deckPaint;
   f.piers = buildPiers; f.p = piers; f.e = k => DECK[k]; f.h = southOverpass; f.cap = deckCap; f.x = P => loop(P) || han[15] && donghoArm(P);
   return f;
 }

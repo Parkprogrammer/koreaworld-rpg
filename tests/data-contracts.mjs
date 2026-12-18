@@ -213,7 +213,7 @@ for(const [id,rev] of Object.entries(cityIndex)) {
   for(let i=4;i<132;i+=2)assert.ok(b.readUInt16LE(i)<=b.readUInt16LE(i+2));
   for(let i=134;i<b.length;i+=9) {
     const k=b[i+8];
-    assert.ok([14,17,111,112,121,211,212].includes(k) || k>=32 && k<56);
+    assert.ok([14,17,111,112,121,211,212].includes(k) || k>=32 && k<52);
     assert.ok(Math.hypot(b.readInt16LE(i)-b.readInt16LE(i+4),b.readInt16LE(i+2)-b.readInt16LE(i+6))<=402);
     cityCount++;
   }

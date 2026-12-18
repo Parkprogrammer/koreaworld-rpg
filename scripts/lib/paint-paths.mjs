@@ -1,5 +1,5 @@
 import { paintKey } from '../../public/traffic-ext/paint-key.js';
-import { RFLAG_BRIDGE, RFLAG_ONEWAY } from '../../src/chunk-decode.js';
+import { RFLAG_BRIDGE, RFLAG_ONEWAY, RFLAG_CONT0, RFLAG_EXPLICIT, RFLAG_LAYER_MASK } from '../../src/chunk-decode.js';
 
 // Use decoded Float32 positions, including the rounding in distant regions.
 // Shared 10 cm points agree exactly. Never snap across a divider or junction.
@@ -20,18 +20,24 @@ const pathLength=a=>{
 // A half-edge is 2*road + end (0=start, 1=end). At most one continuation
 // is allowed. Mark all interior vertices before matching, including T junctions.
 export function paintGraph(match, near) {
-  const edges=[], nodes=new Map(), stats={ roads:0, joins:0, crossTile:0,
+  const edges=[], decks=[], nodes=new Map(), stats={ roads:0, joins:0, crossTile:0,
     chains:0, ringRoads:0, supported:0, multiLaneJoins:0, maxErrorMm:0, examples:[] };
   const seen=(p,i)=>{
     const prev=nodes.get(p);
     if(prev==null) nodes.set(p,i);
     else if(typeof prev==='number' && prev>=0 && i>=0) nodes.set(p,[prev,i]);
+    else if(Array.isArray(prev) && prev.length===2 && i>=0)prev.push(i);
     else nodes.set(p,-1);
   };
   function add({tx,tz,roads},local=true) {
     const tile=tx+','+tz;
     for(const {c,w,flags,pts} of roads) {
-      if (c>4 || (flags&RFLAG_BRIDGE) || pts.length<4) continue;
+      if (c>4 || pts.length<4) continue;
+      if(flags&RFLAG_BRIDGE) {
+        if(w>=5)decks.push({tile,local,c,w,flags,pts,length:pathLength(pts),
+          next:[-1,-1], normal:[0,0], phase:0, count:0, visited:false});
+        continue;
+      }
       const idx=edges.length*2, n=pts.length-2;
       for(let i=0;i<=n;i+=2) seen(key(pts[i],pts[i+1]),w<5?-1:i===0?idx:i===n?idx+1:-1);
       if(w>=5) edges.push({tile,local,c,w,flags,pts,length:pathLength(pts),
@@ -41,7 +47,7 @@ export function paintGraph(match, near) {
   function bake() {
     stats.roads=edges.length;
     for(const pair of nodes.values()) {
-      if(typeof pair==='number')continue;
+      if(pair.length!==2)continue;
       const [u,v]=pair, a=edges[u>>1], b=edges[v>>1], e=u&1, f=v&1;
       if(a===b || a.c!==b.c || a.flags!==b.flags || a.w!==b.w || (a.flags&RFLAG_ONEWAY && e===f)) continue;
       const [x,z,l]=angle(a,e),[X,Z,L]=angle(b,f);
@@ -52,7 +58,6 @@ export function paintGraph(match, near) {
       a.normal[e]=bearing((e?-1:1)*(x-X),(e?-1:1)*(z-Z));
       b.normal[f]=e===f ? 1+(a.normal[e]-1+32767)%65534 : a.normal[e];
     }
-    nodes.clear();
     const out=new Map();
     for(let i=0;i<edges.length;i++) {
       const r=edges[i];
@@ -108,7 +113,134 @@ export function paintGraph(match, near) {
     }
     // Closed rings use a different shader period and have no natural origin.
     stats.ringRoads=edges.reduce((n,r)=>n+!r.visited,0);
+    stats.continuity=connectPaint(edges,decks,nodes,out);
+    nodes.clear();
     return {out,stats};
   }
   return {add,bake};
+}
+
+// Resolve painted distance separately from the lane-count vote. A bridge,
+// driveway or width transition must never propagate a guessed lane count or
+// change a shared road normal, the centreline, or the route passed to traffic.
+function connectPaint(edges,decks,nodes,out) {
+  const stats={decks:decks.length,approaches:0,spans:0,minorArms:0,widths:0,
+    acrossTiles:0,wrongHeightEnds:0,maxErrorMm:0,examples:[]};
+  const extended=new Set(), tips=new Map();
+  const isDeck=r=>r.flags&RFLAG_BRIDGE;
+  const cont=(r,end)=>!!(r.flags&(RFLAG_CONT0<<end));
+  const count=r=>r.count || Math.max(1,Math.floor((Math.round(r.w*5)/10-.5)*
+    (r.flags&RFLAG_ONEWAY?2/3.2:1/3.15)+.35));
+  const endKey=(r,e)=>{
+    const j=e?r.pts.length-2:0;
+    return key(r.pts[j],r.pts[j+1]);
+  };
+  for(const a of decks) {
+    const i=edges.length;
+    edges.push(a);
+    for(let e=0;e<2;e++) {
+      const k=endKey(a,e);
+      const group=tips.get(k);
+      if(!group)tips.set(k,[i*2+e]);
+      else group.push(i*2+e);
+    }
+  }
+  function join(u,v,kind) {
+    const a=edges[u>>1],b=edges[v>>1],e=u&1,f=v&1;
+    if(a===b || a.c!==b.c || a.next[e]>=0 || b.next[f]>=0 ||
+       (a.flags^b.flags)&RFLAG_ONEWAY || a.flags&RFLAG_ONEWAY && e===f)return;
+    const [x,z]=angle(a,e),[X,Z]=angle(b,f);
+    if(!(x*X+z*Z<-.975))return;
+    if(kind==='spans' || kind==='approaches') {
+      if(a.w!==b.w || (a.flags^b.flags)&4)return;
+      if(kind==='spans') {
+        if((a.flags^b.flags)&(RFLAG_EXPLICIT|RFLAG_LAYER_MASK) ||
+           (a.flags&RFLAG_EXPLICIT) && (!cont(a,e)||!cont(b,f)))return;
+      } else if(a.flags&RFLAG_EXPLICIT && cont(a,e))return;
+    } else if((a.flags^b.flags)&~4 || Math.abs(a.w-b.w)>.08*Math.min(a.w,b.w) ||
+              count(a)!==count(b) || count(a)<2)return;
+    a.next[e]=v;
+    b.next[f]=u;
+    // 65535 is outside the 65534 quantized bearings. Phase only.
+    if(!isDeck(a))a.normal[e]=65535;
+    if(!isDeck(b))b.normal[f]=65535;
+    extended.add(a);
+    extended.add(b);
+    stats[kind]++;
+    if(a.tile!==b.tile)stats.acrossTiles++;
+    return true;
+  }
+  for(const [k,group] of tips) {
+    const g=nodes.get(k);
+    if(group.length===2)join(group[0],group[1],'spans');
+    else if(group.length===1 && typeof g==='number' && g>=0)join(group[0],g,'approaches');
+  }
+  for(const [k,group] of nodes) {
+    if(!Array.isArray(group) || tips.has(k))continue;
+    if(group.length===2) {
+      const [a,b]=group;
+      if(edges[a>>1].w!==edges[b>>1].w)join(a,b,'widths');
+      continue;
+    }
+    for(let i=0;i<3;i++) {
+      const r=edges[group[i]>>1],u=group[(i+1)%3],v=group[(i+2)%3],main=edges[u>>1];
+      if(r.c>main.c && r.w<=Math.min(6,.36*main.w) && join(u,v,'minorArms'))break;
+    }
+  }
+  // For regional roads the old tile-edge heuristic could hold an abutment
+  // in mid-air. Encode confirmed ground contacts (1) and the distance in
+  // decimetres to the nearest confirmed contact along this bridge (2+).
+  // Zero keeps the existing profile, including all explicit Seoul layers.
+  for(const a of decks)if(!a.local)for(let e=0;e<2;e++) {
+    const i=a.next[e];
+    if(i<0 || isDeck(edges[i>>1]))continue;
+    a.normal[e]=1;
+    const k=e?a.pts.length-2:0,x=a.pts[k],z=a.pts[k+1];
+    const [tx,tz]=a.tile.split(',').map(Number);
+    if(Math.max(Math.abs(x-500*tx-250),Math.abs(z-500*tz-250))>228) {
+      stats.wrongHeightEnds++;
+      if(stats.examples.length<4 && count(a)>1)stats.examples.push({x,z,tile:a.tile,w:a.w,c:a.c});
+    }
+    let d=a.length,h=a.next[1-e];
+    while(h>=0 && d<160) {
+      const b=edges[h>>1],f=h&1;
+      if(!isDeck(b) || b.local)break;
+      const prev=edges[b.next[f]>>1],value=2+Math.round(d*10);
+      if(b.normal[f] && b.normal[f]<=value)break;
+      b.normal[f]=prev.normal[b.next[f]&1]=value;
+      d+=b.length;
+      h=b.next[1-f];
+    }
+  }
+  for(let i=0;i<edges.length;i++) {
+    const r=edges[i];
+    if(r.next[0]>=0 && r.next[1]>=0 || r.done)continue;
+    let h=2*i+(r.next[0]<0?0:1),changed=false;
+    const chain=[];
+    while(h>=0) {
+      const a=edges[h>>1];
+      a.done=true;
+      if(extended.has(a))changed=true;
+      chain.push(h);
+      h=a.next[1-(h&1)];
+    }
+    if(!changed)continue;
+    let distance=0,previous;
+    for(const half of chain) {
+      const a=edges[half>>1],reverse=half&1;
+      const phase=Math.round(mod(reverse?3-distance-a.length:distance)*512)&4095;
+      const origin=reverse ? 3-phase/512-a.length : phase/512;
+      if(previous!=null) {
+        const delta=mod(origin-previous),mm=Math.min(delta,8-delta)*1000;
+        if(mm>2)throw Error('Discontinuous painted approach '+a.tile);
+        stats.maxErrorMm=Math.max(stats.maxErrorMm,mm);
+      }
+      previous=origin+a.length;
+      distance+=a.length;
+      const id=paintKey(a.c,a.w,a.flags,a.pts);
+      if(!out.has(a.tile))out.set(a.tile,new Map());
+      out.get(a.tile).set(id,[phase+(a.count<<12),...a.normal]);
+    }
+  }
+  return stats;
 }

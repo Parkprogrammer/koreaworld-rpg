@@ -78,7 +78,8 @@ export function createZeroHitch({ renderer, scene, camera }) {
     p.getUniforms = () => {
       if (catching && performance.now() - t0 < 4000 && !p.isReady()) throw SKIP; // 바로 아래 rbd가 받을 때만 던진다
       p.getUniforms = gu;
-      return gu();
+      // Three attaches first-use shader diagnostics to the program.
+      return gu.call(p);
     };
   };
   // three는 새 프로그램을 info.programs에 push한다. 컨텍스트가 복구되면 배열이 새로 생기므로 프레임마다 같은 배열인지 본다.

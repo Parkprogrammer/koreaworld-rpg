@@ -39,9 +39,9 @@ for(let i=0;i<rows.length;i++) {
           if(!bins.has(id))bins.set(id,new Set());
           const q=(p,t)=>Math.round((p-4000*t-2000)*10);
           // Code 12 is a surveyed guide, not a lane divider. Store its
-          // phase across curves and pack boundaries. The 2.4 m repeat is
+          // phase across curves and pack boundaries. The 1 m on, 1 m off repeat is
           // a visual estimate, not a dimension supplied by the survey.
-          const code=type===12 ? 32+Math.round(10*(arc+length*j/steps))%24 : type;
+          const code=type===12 ? 32+Math.round(10*(arc+length*j/steps))%20 : type;
           if(length>=.3)bins.get(id).add([q(u,tx),q(v,tz),q(X,tx),q(Z,tz),code].join(','));
         }
         arc+=length;

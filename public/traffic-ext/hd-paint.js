@@ -120,12 +120,12 @@ function dashPhases(rows) {
   return {phase,stretch};
 }
 
-export function applyHdPaint(road, hd, deckStart, bridges=[]) {
+export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set()) {
   const stats = { stops: 0, crossings: 0, bumps: 0, lanes: 0, replaced: 0 };
   if (!hd || !road?.idx?.length || !road.detail ||
       !(hd.lanes?.length || hd.crossings?.length || hd.bumps?.length || hd.stops?.length || hd.guides?.length)) return stats;
   const { pos: p, col: c, idx: ix, detail: d, uv } = road;
-  const grid = new Map(), pads = [], remove = new Set(), seen = new Set();
+  const grid = new Map(), pads = [], seen = new Set();
   // Index only cells reached by markings, not every street in a 500 m chunk.
   for (const key of ['crossings','bumps','stops','lanes','guides']) {
     const rows = hd[key];
@@ -511,6 +511,7 @@ export function applyHdPaint(road, hd, deckStart, bridges=[]) {
     }
   }
   let artsWest=false, artsEast=false;
+  const unplaced=[];
   // Phase is measured over the complete survey, even where a parallel
   // section is drawn directly by the asphalt material.
   const {phase:dash,stretch}=dashPhases(hd.phaseRows || hd.lanes);
@@ -546,7 +547,11 @@ export function applyHdPaint(road, hd, deckStart, bridges=[]) {
         const x=(a+u)*.5, z=(b+v)*.5, len=hypot(u-a,v-b), dx=(u-a)/len, dz=(v-b)/len;
         if (!(len>.3)) continue;
         if (key === 'stops') {
-          if (len<1 || !stamp(x,z,-dz,dx,len/2,.225,3,WHITE)) continue;
+          if (len<1)continue;
+          if (!stamp(x,z,-dz,dx,len/2,.225,3,WHITE)) {
+            if(hd.guides?.length)unplaced.push(row);
+            continue;
+          }
           clearPads(x,z,-dz,dx,len/2);
         } else {
           phase=dash[i]; adjust=stretch[i];
@@ -564,7 +569,7 @@ export function applyHdPaint(road, hd, deckStart, bridges=[]) {
       stats[key]++;
     }
   }
-  if(hd.guides?.length)junctionPaint(hd,road,out,grid,cell,deckStart,bridges,pads,remove,stats,LIMIT);
+  if(hd.guides?.length)junctionPaint(hd,road,out,{grid,cell,deckStart,bridges,pads,remove,stats,limit:LIMIT,unplaced,clearPads});
   if (!out.idx.length && !remove.size) return stats;
   // Two short Nambusunhwan-ro links each stamp a zebra from both ends.
   // Their centres overlap. OSM ways 1232404746 and 1232404769 cross outside.

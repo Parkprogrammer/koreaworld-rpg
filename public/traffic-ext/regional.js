@@ -53,15 +53,22 @@ export function noderizeWays(R, OW) {
     // first and leave endpoints on the 500 m tile seam for their continuation.
     const edge = r[0] > 0 && x % 500 !== 0 && z % 500 !== 0 &&
       (Mabs(x - cx * 50 - 25) > 21 || Mabs(z - cz * 50 - 25) > 21);
+    const o = e === 2 ? 4 : r.length - 4, ux = x - r[o], uz = z - r[o+1], ul = Mhypot(ux, uz);
     let joined = false;
     for (const [b, j] of pairs(G.get(cellKey(cx, cz)))) {
       if (b === a) continue;
       const q = A[b], p = segProj(x, z, q[j], q[j + 1], q[j + 2], q[j + 3]), L = Msqrt(p[4]);
       if (p[3] < .01) joined = true;
-      if (p[3] < bd && p[0] * L > 3 && (1 - p[0]) * L > 3) { bd = p[3]; best = [b, j, p[0], p[1], p[2]]; }
+      if (p[3] < bd && p[0] * L > 3 && (1 - p[0]) * L > 3) {
+        // The centre of a divided road and the two carriageways can all be
+        // present. A sideways snap to a parallel trace displaces only one
+        // half of a tile seam. Keep genuine crossings and existing nodes.
+        if (r[0] && q[0] && p[3] >= .01 && Mmax(r[1],q[1]) >= 12 &&
+            Mabs(ux*(q[j+2]-q[j])+uz*(q[j+3]-q[j+1])) > .985*ul*L) continue;
+        bd = p[3]; best = [b, j, p[0], p[1], p[2]];
+      }
     }
     if (edge && !best && !joined) {
-      const o = e === 2 ? 4 : r.length - 4, ux = x - r[o], uz = z - r[o+1], ul = Mhypot(ux, uz);
       for (let gx = Mfloor((x-4)/50); gx <= Mfloor((x+4)/50); gx++) for (let gz = Mfloor((z-4)/50); gz <= Mfloor((z+4)/50); gz++) {
         if (gx === cx && gz === cz) continue;
         for (const [b, j] of pairs(G.get(cellKey(gx, gz)))) {
@@ -82,11 +89,10 @@ export function noderizeWays(R, OW) {
     // directions) end at its edge, 10 to 25 m from the line, so the expressway was an island in the regional graph (Gumi: 0 joins). A city
     // line end within the expressway half width + 14 m of it, running within 45 deg of it, joins the expressway line there (graph only).
     if (!best && r[0] > 0) {
-      const o = e === 2 ? 4 : r.length - 4, ux = x - r[o], uz = z - r[o + 1], ul = Mhypot(ux, uz) || 1;
       for (let gx = -1; gx <= 1; gx++) for (let gz = -1; gz <= 1; gz++) for (const [b, j] of pairs(G.get(cellKey(Mfloor(x / 50) + gx, Mfloor(z / 50) + gz)))) {
         const q = A[b]; if (q[0] !== 0 || b === a) continue;
         const p = segProj(x, z, q[j], q[j + 1], q[j + 2], q[j + 3]), L = Msqrt(p[4]), dx = q[j + 2] - q[j], dz = q[j + 3] - q[j + 1];
-        if (p[3] < Mmin(bd2 ?? 1e9, (q[1] / 2 + 14) ** 2) && p[0] * L > 3 && (1 - p[0]) * L > 3 && Mabs(ux * dx + uz * dz) / ul / (L || 1) > 0.7) { bd2 = p[3]; best = [b, j, p[0], p[1], p[2]]; }
+        if (p[3] < Mmin(bd2 ?? 1e9, (q[1] / 2 + 14) ** 2) && p[0] * L > 3 && (1 - p[0]) * L > 3 && Mabs(ux * dx + uz * dz) > 0.7*ul*L) { bd2 = p[3]; best = [b, j, p[0], p[1], p[2]]; }
       }
       bd2 = null;
       if (best) { rj++; r[e] = best[3]; r[e + 1] = best[4]; ins[best[0]].push([best[1], best[2], best[3], best[4]]); }

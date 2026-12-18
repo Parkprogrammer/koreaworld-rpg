@@ -271,6 +271,31 @@ function row(road,x,z,code,ac=0) {
   return best;
 }
 const phaseError=(a,b)=>Math.abs(a-b-8*Math.round((a-b)/8));
+// The regional deck crosses a tile boundary. Its second segment and the
+// exit road are digitized backwards. The surface normals and traffic count
+// must remain separate from the new longitudinal phase.
+{
+  const segments=[r([410,80,447,80]),r([447,80,500,80],1),
+    r([540,80,500,80],1),r([590,80,540,80])];
+  const g=paintGraph();
+  g.add({tx:0,tz:0,roads:segments.slice(0,2)},false);
+  g.add({tx:1,tz:0,roads:segments.slice(2)},false);
+  const {out,stats:{continuity:stats}}=g.bake();
+  assert.equal(stats.approaches,2);
+  assert.equal(stats.spans,1);
+  assert.equal(stats.acrossTiles,1);
+  const records=segments.map((s,i)=>out.get((i>>1)+',0').get(paintKey(s.c,s.w,s.flags,s.pts)));
+  const [[a,,start],[b,at,join],[c,exit,other],[d]]=records;
+  assert.deepEqual([start,at,join,exit,other],[65535,1,402,1,402]);
+  assert.ok(records.every(r=>r[0]<4096),'no new lane count from bridge geometry');
+  assert.ok(phaseError(a/512+37,b/512)<.002);
+  assert.ok(phaseError(b/512+53,3-c/512-40)<.002);
+  assert.ok(phaseError(c/512,d/512+50)<.002);
+  for(const [left,right] of [[0,137],[145,169],[145,129],[0,3]]) {
+    const result=compile([r([50,80,90,80],left),r([90,80,130,80],right)]);
+    assert.equal(result.stats.continuity.approaches+result.stats.continuity.spans,0);
+  }
+}
 // On ordinary streets the two surveys select a style per divider without
 // adding raised faces or moving the pavement. Positive U points south here.
 function street(roads,hd) {
@@ -303,6 +328,26 @@ assert.ok(row(through,100,100,1760).j>13.5);
 assert.ok(row(through,100,111,1760,11).paint&32768);
 assert.ok(!(row(through,100,89,1760,-11).paint&32768));
 assert.ok(row(street([main,r([100,100,100,160])]).road,100,100,1760).j<0);
+// A shallow branch joins an interior point. Keep the through path, hide
+// only the facing edge and restore the far end of the slip. No centreline
+// is ever extended through a grade separation or adjacent service road.
+{
+  const ramp=r([100,100,178,145],0,8);
+  const split=street([main,ramp]).road;
+  assert.ok(row(split,100,100,1760).j>13.5);
+  assert.ok(row(split,117,111,1760,11).paint&32768);
+  assert.ok(!(row(split,117,89,1760,-11).paint&32768));
+  assert.ok(row(split,103,101.7,640).paint&65536);
+  assert.ok(!(row(split,171,141,640).paint&65536));
+  const raised=street([main,{...ramp,flags:1}]).road;
+  assert.ok(!(row(raised,117,111,1760,11).paint&32768));
+  const parallel=street([main,r([100,117,160,117],0,8)]).road;
+  assert.ok(!(row(parallel,117,111,1760,11).paint&32768));
+  self.onmessage({data:{type:'build',lod:'near',buffer:encodeChunk(0,0,[],[main]),
+    xw:Float32Array.from([98.2,100,1,0,11,2])}});
+  const mask=row(msg.road,100,100,1760).b;
+  assert.ok((mask>>16)>=64 && (mask>>8&255)>=128,'clear the gap between estimated zebra bars');
+}
 const crossing=street(avenue,{crossings:[[100,100,1,0,7,2]]});
 assert.ok((row(crossing.road,100,100,1120).b>>16)>=64);
 assert.equal(row(crossing.road,115,100,1120).b>>16,0);

@@ -75,7 +75,7 @@ export async function hdNear(x,z,r) {
 // packed bytes on the main thread and transfer this chunk's entries by value.
 let paintIndex;
 const paintCache=new Map();
-async function paintChunk({tx,tz}) {
+export async function paintChunk({tx,tz}) {
   const id=(tx>>5)+'_'+(tz>>5);
   const ids=await (paintIndex??=get('../paint/index.json').then(r=>r.json()).catch(()=>{
     paintIndex=null;

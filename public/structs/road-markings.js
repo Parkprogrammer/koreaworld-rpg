@@ -1,4 +1,5 @@
 import {alignDashes} from './road-paint.js';
+import {roadJoins} from './road-joins.js';
 
 // One transverse row describes all the lanes at a station on the road.
 // Observations can change the paint at that station, never the driving path.
@@ -101,10 +102,12 @@ function isTurn(r,nearby,ways) {
 
 export function roadMarkings(ways,nearby,neighbours,dist,hd,bridges) {
   const ribbons=[],fills=[],lines=indexLines();
-  const turns=new Set();
+  const turns=new Set(),removed=new Set();
+  const joins=roadJoins(ways,nearby,neighbours,dist);
   const hasStyles=hd?.city?.length || hd?.lanes?.length;
   function add(start,P,r) {
     if(isTurn(r,nearby,ways))turns.add(r);
+    else joins.add(r);
     let x0=Infinity,z0=Infinity,x1=-Infinity,z1=-Infinity;
     for(const [x,z] of r.pts) {
       x0=min(x0,x); x1=max(x1,x);
@@ -117,7 +120,7 @@ export function roadMarkings(ways,nearby,neighbours,dist,hd,bridges) {
     const guides=[];
     for(const row of hd?.city||[]) {
       const [x,z,X,Z,type]=row;
-      if(type===14 || type>=32 && type<56)guides.push(row);
+      if(type===14 || type>=32 && type<52)guides.push(row);
       else lines.add(x,z,X,Z,type,true);
     }
     if(!hd?.lanes?.length)return guides.length ? {...hd,guides} : hd;
@@ -182,11 +185,12 @@ export function roadMarkings(ways,nearby,neighbours,dist,hd,bridges) {
       const hw=floor(detail[start]/16)*.1,one=!!r.o;
       const span=one?max(2.8,2*hw-1):max(2.2,hw-.5);
       const turn=turns.has(r);
+      const mains=joins.main.get(r),ramps=joins.ramps.get(r);
       if(!turn)link(r,hw,span,detail,start,n*P.length);
       const count=round((detail[start]%1)*32)||max(1,floor(span/(one?3.2:3.15)+.35));
       const width=span/count;
       ribbon.count=count;
-      if(!turn && !hasStyles && (r.c>3 || r.w<10))continue;
+      if(!turn && !mains && !ramps && !hasStyles && r.c>3)continue;
       const overlapsBridge=hasStyles && bridges.some(b=>ribbon.x0<=b.x1b && ribbon.x1>=b.x0 &&
         ribbon.z0<=b.z1b && ribbon.z1>=b.z0);
       for(let i=0,a=start;i<P.length;i++,a+=n) {
@@ -194,6 +198,12 @@ export function roadMarkings(ways,nearby,neighbours,dist,hd,bridges) {
         const nx=(pos[3*a]-pos[3*end])/r.w,nz=(pos[3*a+2]-pos[3*end+2])/r.w;
         const ux=nz,uz=-nx;
         const local=nearby(x,z);
+        // A negative junction channel is a visual cut only. Keep the
+        // physical surface and routing points available to the simulation.
+        if(r.c>0 && r.c<=3 && !r.u && !r.v && joins.covered(local,x,z,ux,uz,r)) {
+          for(let k=3*a+1;k<=3*end+1;k+=3)col[k]=-1;
+          continue;
+        }
         if(turn) {
           // Lower the visual layer only. The main ribbon must win the
           // depth test even when the branch was emitted last. Keep the
@@ -205,6 +215,21 @@ export function roadMarkings(ways,nearby,neighbours,dist,hd,bridges) {
                 dist(X,Z,s[0],s[1],s[2],s[3])<s[4]+.75)col[3*j+1]=0;
           }
           continue;
+        }
+        const ramp=joins.active(ramps,x,z),main=joins.active(mains,x,z);
+        if(ramp) {
+          let overlap=false;
+          for(let j=a;j<=end;j++) {
+            const d=joins.distance(pos[3*j],pos[3*j+2],ramp,false);
+            if(d>1.4)continue;
+            // Yield only the part that still shares the through pavement.
+            // The outside edge reappears before the inside edge of the fork.
+            if(d<.4)mark(col,j,TURN|OPEN);
+            const k=3*j+1;
+            col[k]=min(col[k],max(0,(d+6)/24));
+            overlap=true;
+          }
+          if(overlap)continue;
         }
         // Overlapping opposite one-way roads both paint the SAME yellow
         // pair, halfway across the overlap. Either surface can win depth.
@@ -234,10 +259,10 @@ export function roadMarkings(ways,nearby,neighbours,dist,hd,bridges) {
         }
         // A driveway opening interrupts the kerb line only. A full-width
         // crossing road or a conflicting carriageway still clears all lanes.
-        if(r.c<=3 && r.w>=10 && (median || col[3*(a+(n>>1))+1]<1 || turns.size)) {
+        if(r.c<=3 && r.w>=10 && (main || median || col[3*(a+(n>>1))+1]<1 || turns.size)) {
           let minor=false,branch=false,limit=18;
           const visit=(s,other)=>{
-            const turn=turns.has(other);
+            const turn=turns.has(other) || main && other===main.r;
             const dot=abs(ux*s[5]+uz*s[6]);
             if(!turn && dot>.85)return;
             const d=dist(x,z,s[0],s[1],s[2],s[3])-s[4]-1.5;
@@ -253,7 +278,7 @@ export function roadMarkings(ways,nearby,neighbours,dist,hd,bridges) {
             if(j===a || j===end) {
               const X=pos[3*j],Z=pos[3*j+2];
               for(const s of nearby(X,Z))if(!s[9] && s[8]<=4 && ways[s[7]]!==r &&
-                  (turns.has(ways[s[7]]) || abs(ux*s[5]+uz*s[6])<.85) &&
+                  (turns.has(ways[s[7]]) || main && ways[s[7]]===main.r || abs(ux*s[5]+uz*s[6])<.85) &&
                   dist(X,Z,s[0],s[1],s[2],s[3])<s[4]+1)mark(col,j,OPEN);
             }
             col[k]=max(col[k],(limit+6)/24);
@@ -282,13 +307,43 @@ export function roadMarkings(ways,nearby,neighbours,dist,hd,bridges) {
     alignDashes(ribbons,turns,uv);
     return data;
   }
-  function clear({col}) {
+  function clear({col,pos,detail,uv},deckStart,end) {
+    for(const row of ribbons)if(row.P.transition)joins.taper(row,uv);
     // B2 centre styles, including mixed pairs, always have priority.
     for(let i=0;i<fills.length;i+=3)for(let j=fills[i];j<=fills[i+1];j++) {
       const k=3*j+2;
       if(!(col[k]&2))col[k]=(col[k]|0)|fills[i+2];
       if((col[k]&34)===2)mark(col,j,SINGLE);
     }
+    // Worker pads follow the decks, ahead of the surveyed overlays. Keep
+    // the clearance signed, as in hd-paint, even between sparse rows.
+    for(let i=deckStart;i<end;i++) {
+      if(detail[i]!==2 || uv[2*i+1]!==0 || uv[2*i]>=0 || removed.has(i))continue;
+      const w=-uv[2*i],cols=w>7 ? 5 : 3,m=i+(cols>>1),t=m+3*cols;
+      if(t>=end || detail[t]!==2)continue;
+      const x=pos[3*m],z=pos[3*m+2],dx=pos[3*t]-x,dz=pos[3*t+2]-z;
+      const len=hypot(dx,dz);
+      if(!(len>3))continue;
+      const ux=dx/len,uz=dz/len,stop=col[3*i+2]>.5;
+      for(const {start,P,n,r,x0,z0,x1,z1} of ribbons) {
+        if(x<x0-11 || x>x1+11 || z<z0-11 || z>z1+11 || turns.has(r))continue;
+        for(let j=0,a=start;j<P.length;j++,a+=n) {
+          const X=P[j][0]-x,Z=P[j][1]-z,s=X*ux+Z*uz;
+          if(s< -5 || s>10 || abs(X*uz-Z*ux)>min(w,r.w*.5))continue;
+          const l=3*a,h=3*(a+n-1);
+          if(abs((pos[l]-pos[h])*uz-(pos[l+2]-pos[h+2])*ux)<.92*r.w)continue;
+          for(let k=l;k<=h;k+=3) {
+            const u=pos[k]-x,v=pos[k+2]-z,ac=u*uz-v*ux,along=u*ux+v*uz;
+            const extent=stop && (r.o || ac>=0) ? 5.6 : 3.8;
+            const q=64+Math.ceil(8*min(along+.25,extent-along));
+            const b=col[k+2]|0;
+            if(q>0 && q>(b>>16) && !(b&0xff00))
+              col[k+2]=(b&255) | (255<<8) | (q<<16);
+          }
+        }
+      }
+      i+=4*cols-1;
+    }
   }
-  return {add,finish,clear};
+  return {add,finish,clear,removed};
 }

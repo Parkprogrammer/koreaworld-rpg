@@ -12,16 +12,52 @@ function near(a,b,d,pad) {
   return abs(x*a.v-z*a.u)<d && abs(x*a.u+z*a.v)<a.h+pad;
 }
 
-export function junctionPaint(hd,{pos:p,detail},out,grid,cell,deckStart,bridges,pads,remove,stats,limit) {
+// A city line may cross a pack boundary and arrive in any order. Require a
+// closed convex loop with the original winding and two verified approaches.
+// An isolated line can help match a stop, but cannot stand in for a box.
+function boxes(rows,verified,emit) {
+  const edges=rows.filter(r=>r[4]===14);
+  if(edges.length<4 || verified.size<2)return;
+  const used=new Set(),touch=(a,b)=>hypot(a[2]-b[0],a[3]-b[1])<.6;
+  for(const first of edges) {
+    if(used.has(first) || !verified.has(first))continue;
+    const ring=[first];
+    used.add(first);
+    while(ring.length<4) {
+      const next=edges.find(b=>!used.has(b) && touch(ring.at(-1),b));
+      if(!next)break;
+      ring.push(next);
+      used.add(next);
+    }
+    if(ring.length!==4 || !touch(ring[3],first) || !(verified.has(ring[1]) || verified.has(ring[3])))continue;
+    const sides=ring.map((r,i)=>edge([r[0],r[1],ring[i+1&3][0],ring[i+1&3][1]]));
+    const inward=Math.sign(sides[0].u*sides[1].v-sides[0].v*sides[1].u);
+    const inner=[];
+    for(let i=0;i<4;i++) {
+      const a=sides[i+3&3],b=sides[i];
+      if(b.h<4 || (a.u*b.v-a.v*b.u)*inward<.7)break;
+      // One shared mitre at each corner. The 0.8 m inset and 1 m
+      // repetition are a visual estimate within marking 524's dimensions.
+      const w=inward*.8/(1+a.u*b.u+a.v*b.v);
+      inner.push([ring[i][0]-(a.v+b.v)*w,ring[i][1]+(a.u+b.u)*w]);
+    }
+    if(inner.length===4)emit(ring,inner,sides,inward);
+  }
+}
+
+export function junctionPaint(hd,{pos:p,detail,uv},out,{grid,cell,deckStart,bridges,pads,remove,stats,limit,unplaced,clearPads}) {
   const stops=(hd.stops || []).filter(Boolean).map(edge);
-  const boundaries=[];
+  const boundaries=[],verified=new Set();
   for(const row of hd.guides)if(row[4]===14) {
     const a=edge(row);
     if(a.h<4)continue;
     // The older municipal outline alone cannot retire a crossing. Require
     // an independently surveyed stop on this edge and a second approach.
     if(stops.some(b=>b.h>=2 && abs(a.u*b.u+a.v*b.v)>.96 && near(a,b,9,1)) &&
-       stops.some(b=>abs(a.u*b.u+a.v*b.v)<.55 && near(a,b,36,12)))boundaries.push(a);
+       stops.some(b=>abs(a.u*b.u+a.v*b.v)<.55 && near(a,b,36,12))) {
+      verified.add(row);
+      boundaries.push(a);
+    }
   }
   for(const pad of pads) {
     const {i,end,x,z,dx,dz,hw,len}=pad;
@@ -32,6 +68,9 @@ export function junctionPaint(hd,{pos:p,detail},out,grid,cell,deckStart,bridges,
     if(!boundaries.some(a=>abs(a.u*dz-a.v*dx)>.96 && near(a,m,10,hw*.6)))continue;
     if(hd.crossings?.some(b=>b && hypot(m.x-b[0],m.z-b[1])<hw+b[4]+4))continue;
     for(let j=i;j<=end;j++)remove.add(j);
+    // The kerb module appends its two wings immediately after their pad.
+    // A fresh pad always begins at V=0, the wings start at V=.001.
+    for(let j=end+1;detail[j]===2 && uv[2*j+1]!==0;j++)remove.add(j);
     stats.replaced++;
   }
   const avoid=[];
@@ -59,21 +98,85 @@ export function junctionPaint(hd,{pos:p,detail},out,grid,cell,deckStart,bridges,
     }
     if(y>-Infinity)return y+.022;
   }
+  const nearDeck=(x,z,r)=>bridges.some(d=>x>d.x0-r && x<d.x1b+r && z>d.z0-r && z<d.z1b+r);
+  function occupied(x,z,m) {
+    for(const [u,v,dx,dz,w,h] of avoid)
+      if(abs((x-u)*dx+(z-v)*dz)<h+m && abs((x-u)*dz-(z-v)*dx)<w+m)return true;
+    return false;
+  }
+  // An overlapping pair of ground ribbons can exceed the area test of
+  // the ordinary polygon projection. Recover a surveyed stop only when
+  // every sample is supported on a single level next to a verified box.
+  for(const row of unplaced) {
+    const {x,z,u,v,h}=edge(row),n=Math.ceil(2*h/1.5);
+    if(h>24 || nearDeck(x,z,h) || out.detail.length+2*n+2>limit ||
+       !boundaries.some(a=>abs(u*a.u+v*a.v)>.96 && near(a,{x,z},9,1)))continue;
+    const points=[];
+    for(let k=0;k<=n;k++) {
+      const s=h*(2*k/n-1),X=x+u*s,Z=z+v*s;
+      const y=surface(X,Z),lo=surface(X-.225*v,Z+.225*u),hi=surface(X+.225*v,Z-.225*u);
+      if(!(abs(y-lo)<.08 && abs(y-hi)<.08 && (!k || abs(y-points[k-1][2])<.2)))break;
+      points.push([X,Z,y,lo,hi]);
+    }
+    if(points.length!==n+1)continue;
+    for(const [X,Z,y,lo,hi] of points) {
+      const i=detail.length+out.detail.length;
+      out.pos.push(X-.225*v,lo,Z+.225*u,X+.225*v,hi,Z-.225*u);
+      out.col.push(.67,.66,.62,.67,.66,.62);
+      out.norm.push(0,1,0,0,1,0);
+      out.detail.push(3,3);
+      out.uv.push(0,0,0,.45);
+      if(points[0][0]!==X || points[0][1]!==Z)out.idx.push(i-2,i,i-1,i-1,i,i+1);
+    }
+    clearPads(x,z,-v,u,h);
+    stats.stops++;
+  }
+  // Only complete outlines supported by the road at every station. Use
+  // the material for the short inward strokes, not a quad per stroke.
+  boxes(hd.guides,verified,(ring,inner,sides,inward)=>{
+    const verts=[],ids=[];
+    for(let i=0;i<4;i++) {
+      const j=i+1&3,n=Math.ceil(sides[i].h*2/1.5),len=Math.round(2*sides[i].h);
+      if(out.detail.length+verts.length/5+2*n+2>limit)return;
+      let prev;
+      for(let k=0;k<=n;k++) {
+        const t=k/n,index=detail.length+out.detail.length+verts.length/5;
+        for(const points of [ring,inner]) {
+          const x=points[i][0]*(1-t)+points[j][0]*t,z=points[i][1]*(1-t)+points[j][1]*t;
+          const y=surface(x,z);
+          if(y==null || nearDeck(x,z,1) || occupied(x,z,.8) || prev!=null && abs(prev-y)>.28)return;
+          verts.push(x,y,z,points===ring?0:.8,len*t);
+          prev=y;
+        }
+        if(k) {
+          if(inward>0)ids.push(index-2,index-1,index,index-1,index+1,index);
+          else ids.push(index-2,index,index-1,index-1,index,index+1);
+        }
+      }
+    }
+    for(let i=0;i<verts.length;i+=5) {
+      out.pos.push(verts[i],verts[i+1],verts[i+2]);
+      out.uv.push(verts[i+3],verts[i+4]);
+      out.norm.push(0,1,0);
+      out.col.push(.74,.43,.045);
+      out.detail.push(6);
+    }
+    out.idx.push(...ids);
+  });
   for(const row of hd.guides) {
     const [x,z,X,Z,code]=row;
-    if(code<32 || code>=56)continue;
+    if(code<32 || code>=52)continue;
     const length=hypot(X-x,Z-z),ux=(X-x)/length,uz=(Z-z)/length;
     if(!(length>.2 && length<41))continue;
     const span=edge(row);
     if(!boundaries.some(a=>near(a,span,36,20)) && !stops.some(a=>near(a,span,26,18)))continue;
-    for(let t=-(code-32)/10;t<length;t+=2.4) {
+    for(let t=-(code-32)/10;t<length;t+=2) {
       const a=max(t,0),b=min(t+1,length);
       if(b-a<.12)continue;
       if(out.detail.length+4>limit)return;
       const mx=x+(a+b)*.5*ux,mz=z+(a+b)*.5*uz;
-      if(bridges.some(d=>mx>d.x0-1 && mx<d.x1b+1 && mz>d.z0-1 && mz<d.z1b+1))continue;
-      if(avoid.some(([u,v,dx,dz,w,h])=>abs((mx-u)*dx+(mz-v)*dz)<h+.75 &&
-        abs((mx-u)*dz-(mz-v)*dx)<w+.65))continue;
+      if(nearDeck(mx,mz,1))continue;
+      if(occupied(mx,mz,.75))continue;
       const x0=x+a*ux,z0=z+a*uz,x1=x+b*ux,z1=z+b*uz;
       const y0=surface(x0,z0),y1=surface(x1,z1),y=surface(mx,mz);
       if(!(abs(y1-y0)<.16*(b-a)+.02 && abs(y-(y0+y1)/2)<.016))continue;

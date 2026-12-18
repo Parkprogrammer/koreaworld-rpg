@@ -17,6 +17,10 @@ export function setPaint(rp,P,r,paint) {
   };
   function end(i,angle) {
     if(!angle)return;
+    if(angle===65535) {
+      rp.transition=(rp.transition||0)|(i?2:1);
+      return;
+    }
     const t=(angle-1)*Math.PI/32767;
     const p=rp[i]=P[i].slice();
     p.n=[-Math.sin(t),Math.cos(t)];
@@ -33,6 +37,18 @@ export function setPaint(rp,P,r,paint) {
   }
   r.lanes=(packed>>12)/32;
   return r.lanes;
+}
+
+// On bridge records the two bearing fields store distances from a known
+// abutment. Never override explicit layers or guess across missing tiles.
+export function deckPaint(r,P,paint) {
+  if(!paint || r.w<5 || r.c>4 || r.beforeClip)return;
+  const record=paint.get(paintKey(r.c,r.w,r.f,r.pts));
+  if(!record)return;
+  const [phase,a,b]=record;
+  P.arc=(phase&4095)/512;
+  if(!r.x && (a || b))return [a,b].map(n=>n===0 ? undefined : n===1 ? 0 :
+    Math.min(r.dh,Math.max(.01,(n-2)*.005)));
 }
 
 // Consult the same ground-only neighbours already decoded for sidewalk cuts.
