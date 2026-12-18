@@ -52,6 +52,46 @@ for (const pts of [rectangle,ell,[35,32,35,24,19,24,19,32]]) {
     }
   }
 }
+// Both ends of a hipped tile roof lift at the corners. Its middle
+// course has a steeper pitch near the ridge than it has at the eaves.
+for(const idx of [8,15]) {
+  const {wall}=await build(true,2,idx);
+  const tile=[];
+  for(let i=0;i<wall.detail.length;i++)if(wall.detail[i]===-10000){
+    const [x,y,z]=wall.pos.subarray(i*3,i*3+3);
+    assert.ok(wall.norm[i*3+1]>0,'inverted tiles');
+    tile.push({x,y,z});
+  }
+  for (const sign of [-1,1]) {
+    const end=tile.filter(v=>(v.z-28)*sign>4);
+    const mid=end.find(v=>v.x===27);
+    assert.ok(mid && end.some(v=>v.x<20 && v.y>mid.y+.1) && end.some(v=>v.x>34 && v.y>mid.y+.1));
+    const course=tile.find(v=>v.x===27 && (v.z-28)*sign>1 && (v.z-28)*sign<4);
+    assert.ok(course.y<5+(mid.y-5)*(course.z-28)/(mid.z-28)-.05);
+  }
+}
+const rotated=[30,19,42.8,28.6,38,35,25.2,25.4];
+const tilted=await build(true,2,15,rotated);
+const distant=await build(true,2,15,rotated,2,5,'mid');
+assert.deepEqual(tilted.wall,distant.wall);
+assert.ok(tilted.wall.detail.includes(-10000));
+assert.ok(!distant.det && !distant.coll);
+
+// Three-storey slab. The stairwell and door share an axis between
+// two short balcony stacks, leaving windows clear at both ends.
+const row=await build(true,1,6,[21,14,57,14,57,24,21,24],1,10.6);
+assert.ok(row.wall.detail.includes(7000));
+function frontAt(z) {
+  const xs=new Set();
+  for(let i=0;i<row.det.pos.length;i+=3)
+    if(Math.abs(row.det.pos[i+2]-z)<.001)xs.add(row.det.pos[i]);
+  return [...xs].sort((a,b)=>a-b);
+}
+assert.deepEqual(frontAt(24.87),[24,30,48,54]);
+const cores=frontAt(24.058),door=frontAt(24.1);
+assert.equal(cores.length,4);
+assert.ok(cores[0]>30 && cores[3]<48);
+assert.ok(Math.abs(door[0]+door[1]-cores[0]-cores[1])<.01);
 const slab=await build(true,0,3,rectangle,1,28);
 assert.ok(slab.det.idx.length>120 && slab.coll[0].win>20);
 const shed=await build(true,1,6,rectangle,6,6);

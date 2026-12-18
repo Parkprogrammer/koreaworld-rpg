@@ -174,6 +174,12 @@ export async function create(G) {
       const c = npc.who?.(u), pool = J.sg?.[v[3] ? 'ph' : 'n']; if (!c?.anchors || !pool?.length) continue;
       out.push({ id: 'g' + u + day(), c, sit: sitOf(c), at: now - 3e4 - hs('g' + u) % 18e5, t: fill(pick(pool, 'sg' + u + day()), { ...vars(c), p: v[1] || v[2] || '' }), tag: v[1] || '' });
     }
+    // 7) 문 앞 쪽지(public/god/visit.js): 오늘이나 어제 쪽지와 귤을 두고 간 사람이 그걸 보고 올리는 글 (누가 두고 갔는지는 모른다)
+    const yd = new Date(Date.now() + 9 * 36e5 - 864e5).toISOString().slice(0, 10);
+    for (const [u, v] of Object.entries(god().vt || {}).filter(([, v]) => v?.[1] === 'note' && (v[0] === day() || v[0] === yd)).slice(-2)) {
+      const c = npc.who?.(u), pool = J.nt?.[/아파트/.test(c?.housing_type || '') ? 'apt' : 'door']; if (!c?.anchors || !pool?.length) continue;
+      out.push({ id: 'n' + u + v[0], c, sit: sitOf(c), at: now - (v[0] === day() ? 2e5 : 5e6) - hs('n' + u) % 9e5, t: fill(pick(pool, 'nt' + u), vars(c)) });
+    }
     const seen = new Set();
     return out.filter(p => !seen.has(p.id) && seen.add(p.id)).sort((a, b) => b.at - a.at);
   }

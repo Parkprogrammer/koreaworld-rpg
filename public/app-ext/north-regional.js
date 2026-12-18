@@ -492,7 +492,7 @@ function paintMountainEast(g,lamps) {
   }
   // The four-character pavilion board reads down the right column first.
   const words=['門持護','殿雄大','殿眞應','堂劍尋','樓風仁','樓邊鎭','亭美望','망미정'];
-  g.textAlign='center';g.textBaseline='middle';g.font='bold 21px serif';
+  g.textAlign='center';g.textBaseline='middle';g.font='bold 21px "Noto Serif CJK KR",Batang,AppleMyungjo,serif';
   words.forEach((s,i)=>{
     const x=4+(i%2)*87,y=138+29*Math.floor(i/2);
     rect(x-1,y-1,84,29,gold);rect(x,y,82,27,i===0?ivory:i===7?'#c9bea0':'#241e20');
@@ -500,7 +500,7 @@ function paintMountainEast(g,lamps) {
     for(let j=0;j<3;j++)g.fillText(s[j],x+16+25*j,y+13.66,23);
   });
   rect(179,137,74,67,gold);rect(181,139,70,63,'#49261e');
-  g.font='bold 27px serif';g.fillStyle='#f3e7cb';
+  g.font='bold 27px "Noto Serif CJK KR",Batang,AppleMyungjo,serif';g.fillStyle='#f3e7cb';
   for(let j=0;j<4;j++)g.fillText('東雪樓城'[j],200+32*(j%2),154+30*Math.floor(j/2),29);
   rect(179,207,74,46,'#d3a755');
   for(let i=0;i<8;i++){

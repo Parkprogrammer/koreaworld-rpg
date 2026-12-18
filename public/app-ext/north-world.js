@@ -141,15 +141,16 @@ function plazaNet(site) {
 }
 // The DEM cannot resolve individual terraces or temple courts. Apply the
 // documented absolute levels in order, on the same 10 m grid on both sides
-// of every seam. A rotated pad is feathered into the unmodified hillside.
+// of every seam. An optional slope follows the long approach to a bridge.
+// Rotated surfaces are feathered into the unmodified hillside.
 function siteGrades(sites) {
   const cells=new Map();
-  for(const p of sites)for(const [x,z,w,d,y,f=0,a=0] of [...(p.pads||[]),...(p.clear||[])]){
+  for(const p of sites)for(const [x,z,w,d,y,f=0,a=0,slope=0] of [...(p.pads||[]),...(p.clear||[])]){
     const yaw=p.angle*Math.PI/180,r=yaw+a*Math.PI/180;
     const cx=p.x+x*Math.cos(yaw)-z*Math.sin(yaw),cz=p.z+x*Math.sin(yaw)+z*Math.cos(yaw);
     const c=Math.cos(r),s=Math.sin(r),bw=w/2,bd=d/2;
     const rx=Math.abs(c)*bw+Math.abs(s)*bd+f,rz=Math.abs(s)*bw+Math.abs(c)*bd+f;
-    const pad={cx,cz,c,s,bw,bd,y,f,rx,rz};
+    const pad={cx,cz,c,s,bw,bd,y,f,rx,rz,slope};
     for(let i=floor((cx-rx-20)/T);i<=floor((cx+rx+20)/T);i++)
       for(let j=floor((cz-rz-20)/T);j<=floor((cz+rz+20)/T);j++){
         const k=keyOf(i,j);
@@ -169,18 +170,20 @@ function siteGrades(sites) {
   function grade(tx,tz,x0,z0,n,h,cover,wet){
     const list=cells.get(keyOf(tx,tz));
     if(!list)return;
-    for(const {cx,cz,c,s,bw,bd,y,f,rx,rz} of list) {
+    for(const {cx,cz,c,s,bw,bd,y,f,rx,rz,slope} of list) {
       if(y==null)continue;
       const i0=Math.max(0,Math.ceil((cx-rx-x0)/10)),i1=Math.min(n-1,floor((cx+rx-x0)/10));
       const j0=Math.max(0,Math.ceil((cz-rz-z0)/10)),j1=Math.min(n-1,floor((cz+rz-z0)/10));
       for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){
         const dx=x0+10*i-cx,dz=z0+10*j-cz,k=j*n+i;
-        const dist=Math.hypot(Math.max(0,Math.abs(dx*c+dz*s)-bw),Math.max(0,Math.abs(dz*c-dx*s)-bd));
+        const along=dx*c+dz*s;
+        const dist=Math.hypot(Math.max(0,Math.abs(along)-bw),Math.max(0,Math.abs(dz*c-dx*s)-bd));
         if(dist>=f)continue;
         const t=dist/f;
         if(dist===0){cover[k]=0;wet[k]=0;}
         else if(cover[k]===3)continue;
-        h[k]=y+(h[k]-y)*t*t*(3-2*t);
+        const target=slope?y+slope*Math.max(-bw,Math.min(bw,along)):y;
+        h[k]=target+(h[k]-target)*t*t*(3-2*t);
       }
     }
   }
@@ -359,6 +362,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadHer
     unha: [38.992369,125.72903,36.6,-.4], island:[38.989802,125.743178,9,-.08],
     ryomyong: [39.059094,125.761317,313,-.33], park: [39.043849,125.755136,91.1,-.1],
     river: [39.019016,125.7561927,103,-.105],
+    launch: [39.01451158,125.75475031,73.47,.145],
     kwaksan: [39.6846435,125.0792739,3.4,-.128],
     goeup: [39.6070951,125.3080657,68.4,-.096],
     friendship: [40.1117987,124.397072,313.5,-.06],
@@ -454,6 +458,8 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadHer
     regional:{file:'north-regional.js',plain:{},panel:{}},
     sights:{file:'north-sights.js',plain:{},panel:{}},
     landscape:{file:'north-landscape.js',plain:{},panel:{}},
+    outings:{file:'north-outings.js',plain:{},panel:{}},
+    grounds:{file:'north-grounds.js',plain:{},panel:{}},
   };
   let lastX=Infinity,lastZ=Infinity;
   // A trip can put several independently loaded districts in sight. Wait for

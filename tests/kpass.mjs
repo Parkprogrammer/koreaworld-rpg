@@ -82,7 +82,7 @@ console.log('kpass ok');
 }
 {
   const ph = fs.readFileSync(new URL('../public/phone/phone.js', import.meta.url), 'utf8');
-  assert.match(ph, /mo\?\.gross \? m\(f\('payNext', \{ d: HD\.daysToPay\(\), v: won\(R\(mo\.net \/ 1e4\) \* 1e4\) \}\)\) : ''/);
+  assert.match(ph, /mo\?\.gross \? m\(f\('payNext', \{ d: HD\.daysToPay\(\), v: won\(R\(Math\.max\(0, mo\.net - \(wageOf\(\)\.adv \|\| 0\)\) \/ 1e4\) \* 1e4\) \}\)/);
   assert.ok(JSON.parse(fs.readFileSync(new URL('../public/data/phone.json', import.meta.url), 'utf8')).t.payNext);
   console.log('pay next ok');
 }

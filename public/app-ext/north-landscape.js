@@ -202,7 +202,7 @@ function paintHamgyong(g,lamps){
     else{g.fillStyle=color;g.fill();}
   };
   const letters=(s,x,y,h,w,c)=>{
-    g.font='bold '+h+'px serif';g.textAlign='center';g.textBaseline='middle';g.fillStyle=c;g.fillText(s,x,y,w);
+    g.font='bold '+h+'px "Noto Serif CJK KR",Batang,AppleMyungjo,serif';g.textAlign='center';g.textBaseline='middle';g.fillStyle=c;g.fillText(s,x,y,w);
   };
   let seed=7205;
   const pick=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
@@ -525,7 +525,7 @@ function paintHighland(g,lamps) {
   // Individual portal stones, then the two right-to-left timber boards.
   g.textAlign='center';g.textBaseline='middle';
   function label(x,y,w,h,text,sz,bg,c){
-    rect(x,y,w,h,bg);g.fillStyle=c;g.font='bold '+sz+'px serif';
+    rect(x,y,w,h,bg);g.fillStyle=c;g.font='bold '+sz+'px "Noto Serif CJK KR",Batang,AppleMyungjo,serif';
     for(let j=0;j<text.length;j++)g.fillText(text[j],x+(j+.5)*w/text.length,y+h*.511,w/text.length-.79);
   }
   for(let j=0;j<4;j++)label(118+34*j,136,33,37,'룡문대굴'[j],31,'#efe7db','#9d3428');

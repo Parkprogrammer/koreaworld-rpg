@@ -58,7 +58,20 @@ import * as highland from './highland-sights.mjs';
 import * as northwest from './northwest-heritage.mjs';
 import * as ancientWest from './ancient-west.mjs';
 import * as ridge from './mansu-ridge.mjs';
+import * as moran from './moran-relics.mjs';
+import * as rason from './northeast-coast.mjs';
+import * as outings from './hwanghae-outings.mjs';
+import * as plateau from './plateau.mjs';
+import * as pyongan from './pyongan-relics.mjs';
+import * as capital from './capital-places.mjs';
+import * as eastern from './eastern-relics.mjs';
+import * as forest from './forested-relics.mjs';
+import * as tumuli from './koguryo-relics.mjs';
+import * as hyang from './hyang-relics.mjs';
+import * as songdo from './songdo-relics.mjs';
 const heritage = {
+  ...capital, ...eastern, ...forest, ...tumuli, ...hyang, ...songdo,
+  ...moran, ...rason, ...outings, ...plateau, ...pyongan,
   ...parks, ...hamgyong, ...peace, ...highland, ...northwest, ...ancientWest, ...ridge,
   ...galleries, ...ports, ...lanes, ...trails, ...westCivic, ...sanctuaries, ...palace,
   ...arena, ...northeast, ...walls, ...monastery, ...sariwon, ...relics,

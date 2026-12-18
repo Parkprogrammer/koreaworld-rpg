@@ -30,6 +30,7 @@ const src = fs.readFileSync('public/god/visit.js', 'utf8');
 for (const m of src.matchAll(/trace\(n, '([^']+)'\)/g)) assert.ok(en[m[1]], m[1]);
 const pf = JSON.parse(fs.readFileSync('public/data/phone-feed.json', 'utf8'));
 assert.ok(en[pf.ui.gohome], 'feed gohome');
+for (const k of ['door', 'apt']) { assert.ok(pf.nt?.[k]?.length >= 2, 'note posts ' + k); for (const t of pf.nt[k]) assert.ok(en[t], t); }
 assert.ok(!/[\u2014\u2013\u00B7]/.test(src));
 // 다시 온 날: 어제까지 도운 사람만, 최근 순, 식구(':' uuid) 빼고, 5명까지
 const bs = { b: { a: [1, '2026-12-17'], b: [2, '2026-12-18'], c: [1, '2026-12-19'], 'd:fam:sp0': [1, '2026-12-18'], e: [1, '2026-12-10'], f: [1, '2026-12-11'], g: [1, '2026-12-12'], h: [1, '2026-12-13'] } };

@@ -121,8 +121,9 @@ let changed = 0, ptsBefore = 0, ptsAfter = 0, despiked = 0;
 function groundLink(r) {
   if (r[2]!==2180 || r[3]!==7045 || r.at(-2)!==2085 || r.at(-1)!==6885) return;
   const path = r.slice(0,4);
-  for (let i=0;i<12;i++) {
+  for (let i=0;i<40;i++) {
     const x=path.at(-2), z=path.at(-1);
+    if (i && Math.hypot(x-r.at(-2), z-r.at(-1)) < 5) { path[path.length-2]=r.at(-2); path[path.length-1]=r.at(-1); return path; }
     const next = segs.filter(seg => {
       const [a, b, , , , , cls, bridge, ow] = seg;
       return cls === r[0] && !bridge && ow && Math.hypot(a-x,b-z) < .8;
@@ -130,7 +131,8 @@ function groundLink(r) {
     if (next.length!==1) throw Error('ambiguous ground link '+x+','+z);
     const [, ,a,b]=next[0];
     path.push(Math.round(a),Math.round(b));
-    if (path.at(-2)===r.at(-2) && path.at(-1)===r.at(-1)) return path;
+    // 청크 도로를 정밀도로지도에 맞춰 옮긴 뒤(realign-roads-to-hd)에는 끝 꼭짓점이 몇 m 옆이라 5 m 안이면 원래 끝점으로 닫는다.
+    if (Math.hypot(path.at(-2)-r.at(-2), path.at(-1)-r.at(-1)) < 5) { path[path.length-2]=r.at(-2); path[path.length-1]=r.at(-1); return path; }
   }
   throw Error('incomplete ground link');
 }
