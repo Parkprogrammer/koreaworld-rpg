@@ -2791,7 +2791,8 @@ export function createNpcManager(
         if (a.b5 && !a.gP) { const [O, C, E, , N] = a.b5; a.spd0 *= cl(1 + .03 * C + .03 * E + .02 * O - .03 * N, .9, 1.1); a.gP = 1; }
       }
       // 날씨와 시간: 비에는 움츠리고 서두르고, 눈길에는 움츠리고 조심조심, 바람에는 어깨를 웅크린다. 한밤중에는 지쳐서 처지고 느려진다
-      const sq = max(cl(a.sq + wxS, 0, 1), gr ? .9 * max(0, sin(min(a.grT, 1.5) * 2.1)) : 0), up = a.up * (wxS ? .3 : 1);
+      // 벤치에서 휴대폰을 보는 군중은 화면 쪽으로 윗몸과 고개를 숙인다 (자세 채널, 숙임 .7이면 약 0.15 rad. 근거리 아바타는 seatPhone이 고개를 숙인다)
+      const sq = max(cl(a.sq + wxS, 0, 1), gr ? .9 * max(0, sin(min(a.grT, 1.5) * 2.1)) : 0, a.sph && a.sit && a._av == null ? .7 : 0), up = a.up * (wxS ? .3 : 1);
       const crowdPose = stepPosture(a, simT, sq, up);
       // 걸음걸이 개성(walk-style.js): 나이, 성별, 성격, 기분, 활동, 기온, 휴대폰 사용으로 1초마다 고른다. 우산과 손잡이를 잡으면 팔은 그쪽이 맡는다
       if (!(a.wsT > simT)) {
@@ -2863,7 +2864,7 @@ export function createNpcManager(
       }
       // 표정(aAnim.z 소수부): 오늘 기분으로 입꼬리. 말 거는 상대나 인사할 때는 더 웃는다
       const ms = a.ang > simT ? -.9 : a.lauW > .05 ? .95 : cl((a.mo || 0) * (isR || wxS > .2 ? .4 : 1) + (hl || nc || tk || gr || a.nodWeight || a.wv > 0 ? .5 : a.chat ? .3 : 0), -.99, .99);
-      slot.r[k * 3 + 1] += a.sit ? 0 : .38 * styPose(crowdPose, a.ws, a.wsP, a.wsB); slot.r[k * 3 + 2] = slot.i + (ms >= 0 ? .19 * ms : .19 - .19 * ms);
+      slot.r[k * 3 + 1] += a.sit && !(a.sph && a._av == null) ? 0 : .38 * styPose(crowdPose, a.ws, a.wsP, a.wsB); slot.r[k * 3 + 2] = slot.i + (ms >= 0 ? .19 * ms : .19 - .19 * ms);
       if (a.st && !(a.wt > 0)) { pl?.free(a.st.k); a.st = a.sit = 0; }
       if (dp < bestD && (!walking || sameLevel(a,playerPos))) { bestD = dp; bestA = a; }
       if (reserved && walking && !ride && dp < 6 && ux?.atMeeting(a.npc)) visitor = a;
