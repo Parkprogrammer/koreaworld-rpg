@@ -137,9 +137,10 @@ const isWater = (x, z) => {
   return t.b[t.co + j * t.n + i] === 3;
 };
 const waterHits = V => { let n = 0; for (let i = 0; i + 1 < V.length; i++) { const [ax, az] = V[i], [bx, bz] = V[i + 1], L = H(bx - ax, bz - az); for (let t = 0; t < L; t += 2) if (isWater(ax + (bx - ax) * t / L, az + (bz - az) * t / L)) n++; } return n; };
-// points of bridges and decks never move: a ground road meeting one keeps that shared point and fades its move to it
+// points of bridges, decks and every road near a Han bridge landing never move: a ground road meeting one keeps that shared
+// point and fades its move to it
 const pinned = new Set();
-for (const o of roads) if (o.r.flags & (RFLAG_BRIDGE | 128 | 0x60)) for (const [x, z] of o.V) pinned.add(Math.round(x * 10) * 16777216 + Math.round(z * 10));
+for (const o of roads) if (o.r.flags & (RFLAG_BRIDGE | 128 | 0x60) || o.V.some(([x, z]) => nearLanding(x, z))) for (const [x, z] of o.V) pinned.add(Math.round(x * 10) * 16777216 + Math.round(z * 10));
 // buildings
 const bgrid = new Map();
 for (const c of chunks) for (const b of c.dec.buildings) {
