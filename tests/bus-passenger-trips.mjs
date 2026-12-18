@@ -125,11 +125,17 @@ for (const seoul of [false, true]) {
   for (let t = 1; t <= 90; t++) wait.frame(1,t,18.2,[{x:-2,z:4,tx:0,tz:1}],[],crowd,ctx);
   const n = crowd.filter(a=>a._rd===10).length, spots = new Set(crowd.filter(a=>a._rd===10).map(a=>a.st && a.st.x.toFixed(1)+','+a.st.z.toFixed(1)));
   assert.ok(n >= 3 && spots.size === n, 'a Seoul queue of '+n+' on its own spots');
+  // 줄 선 사람이 모두 차도를 똑같이 보지 않는다: 대부분 버스가 오는 쪽(-u)으로 돌아서 있다
+  const q0 = wait.spots[0], up = crowd.filter(a=>a._rd===10).filter(a=>Math.sin(a.st.yaw)*-q0.ux + Math.cos(a.st.yaw)*-q0.uz > Math.sin(q0.yaw)*-q0.ux + Math.cos(q0.yaw)*-q0.uz + .2).length;
+  assert.ok(up >= 1 && new Set(crowd.filter(a=>a._rd===10).map(a=>a.st.yaw.toFixed(2))).size > 1, 'waiters turn toward the coming bus, not one row facing the road ' + up + '/' + n + ' ' + crowd.filter(a=>a._rd===10).map(a=>a.st.yaw.toFixed(2)+':'+((a._wh>>>3)%100)).join(' '));
   const kr = {slot:1,active:true,isBus:true,len:11,spawnN:1,doorAt:1,_dw:10,edge:{kr:true,id:3},motion:[0,0,9,0,-2.5,0,4,0,1]};
   for (let t = 91; t <= 96; t++) wait.frame(1,t,18.2,[{x:-2,z:4,tx:0,tz:1}],[kr],crowd,ctx);
   assert.equal(crowd.filter(a=>a._rd===11).length,0,'a regional bus does not take Seoul riders');
   const city = {...kr, edge:{id:3}, spawnN:2, doorAt:2};
-  for (let t = 97; t <= 102; t++) { wait.frame(1,t,18.2,[{x:-2,z:4,tx:0,tz:1}],[city],crowd,ctx); for (const a of crowd) if (a._rd===11) a.ab = 1; }
+  wait.frame(1,97,18.2,[{x:-2,z:4,tx:0,tz:1}],[city],crowd,ctx);
+  const door = [...crowd.filter(a=>a._rd===10)].map(a=>{ const m=city.motion, dx=m[4]+m[7]*city.len*.36-m[8]*1.95-a.st.x, dz=m[6]+m[8]*city.len*.36+m[7]*1.95-a.st.z; return Math.cos(Math.atan2(dx,dz)-a.st.yaw); });
+  assert.ok(door.every(c=>c > .99), 'everyone still waiting looks at the bus standing there');
+  for (let t = 98; t <= 102; t++) { wait.frame(1,t,18.2,[{x:-2,z:4,tx:0,tz:1}],[city],crowd,ctx); for (const a of crowd) if (a._rd===11) a.ab = 1; }
   assert.ok(wait.stats.boarded >= 1, 'the city bus takes them on');
   console.log(`[PASS] Seoul shelter queue: ${n} waiting at 18 h, ${wait.stats.boarded} boarded`);
 }
