@@ -13348,5 +13348,10 @@
   "아래 칸에 닿을 때 차기": "Tap to kick in the lower zone",
   "(깃들어 사는 동안 먼저 받은 {v} 뺌)": "({v} already paid while you lived as them)",
   "깃들어 사는 동안 먼저 받은 임금 {v}는 이번 월급에서 빠졌어요.": "{v} already paid while you lived as them was taken out of this pay.",
-  "{0}시간, +{1}원": "{0} h, +{1} won"
+  "{0}시간, +{1}원": "{0} h, +{1} won",
+  "말 걸기:": "Talk to",
+  "사람을 만날 곳:": "Meet people at",
+  "눌러 들어가기:": "Tap to enter",
+  "E 키:": "E at",
+  "근처 가게 찾는 중": "Finding a shop nearby"
 }
