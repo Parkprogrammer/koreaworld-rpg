@@ -457,6 +457,9 @@ export async function start({ n, sit, v, npc, fill, onDone, hr }) {
     if (w.comfort || bn >= 2) import(U('npc/psyche.js')).then(m => m.load(D.baseURI)).then(P => {
       if (npc.life === life) P.comfort(n);
     }).catch(() => {});
+    // 답장: 안부, 인사, 고민, 기분 나누기 소원은 1분쯤 뒤 그 사람에게서 문자가 온다 (깃든 몸의 폰, 같은 몸일 때만)
+    if (w.rp) { const r0 = (n.rel || []).find(x => x[1] === (w.to === 'nb' ? 'n' : w.to)), fr = r0 && npc.who?.(r0[0]);
+      if (fr) setTimeout(() => { if (npc.life !== life) return; G()?.phone?.().then(ph => { if (npc.life !== life || !ph?.inbox) return; ph.inbox('💬 ' + L(fr.displayName), L(w.rp), fr.uuid); G()?.toast?.('💬 ' + L('{0}의 답장이 왔어요').replace('{0}', L(fr.displayName))); }).catch(() => {}); }, 60000); }
     const result = byText ? (w.to === 'f' ? '{f}에게 문자를 보냈습니다' : '{nb}에게 문자를 보냈습니다') : w.e;
     const e = fill(result, v), t = s.t ||= {}; t[n.uuid] = [day(), e];
     if (w.p && !byText) { const fp = s.fp ||= {}; fp[n.uuid] = [day(), fill(w.p, v)]; const k2 = Object.keys(fp); if (k2.length > 100) delete fp[k2[0]]; } // 피드에 그 사람이 쓰는 글(public/phone/feed.js)
