@@ -235,4 +235,14 @@ assert.ok(AMB.rIn === 0 && AMB.rOut <= 260, 'no hole around the player, reach bo
   assert.ok(parkPerM(16, 1, 4, 0) > 3 * parkPerM(16, 0, 11, 0) && parkPerM(3, 0, 11, 0) < .002, 'busy spring weekends, empty winter nights');
   assert.ok(parkPerM(16, 1, 4, 1) < parkPerM(16, 1, 4, 0) * .3 && parkPerM(16, 1, 4, 0) < AMB.cap.alley, 'rain thins it; under the path cap');
 }
+{ // groups of three (lunch coworkers): walk level, one shoulder width apart, nobody inside another
+  let q = 21; const r = () => ((q = (q * 1103515245 + 12345) >>> 0) / 4294967296), m = createAmbientSim(90, r);
+  const c = chain([-120, 2600, 120, 2600], 1), E3 = { ...E, nets: [{ chs: [c] }], px: 0, pz: 2600, nOth: 0, car: null, density: () => .5, pairs: .5, trio: 1, walk: () => false, width: () => [4, 4] };
+  let n = 0, near = 0, lev = 0;
+  for (let f = 0; f < 1200; f++) { m.frame(dt, E3); if (f < 300 || f % 10) continue;
+    for (let i = 0; i < m.N; i++) { const L = m.g3?.[i]; if (L === undefined || L < 0 || !m.ch[i] || m.st[i] !== 1 || m.st[L] !== 1) continue;
+      n++; const g = Math.hypot(m.x[i] - m.x[L], m.z[i] - m.z[L]); if (g < .4) near++; if (Math.abs(m.s[i] - m.s[L]) < .3) lev++; } }
+  console.log(`[ambient] threes: ${m.stats.trios} formed, ${n} samples, ${near} under .4 m, ${(lev / n * 100).toFixed(0)}% level with the leader`);
+  assert.ok(m.stats.trios >= 5 && n > 100 && near < n * .01 && lev > .5 * n, 'threes walk abreast (a moment closer when the leader steps round someone)');
+}
 console.log('[ambient] ok');

@@ -13419,7 +13419,16 @@
   "신문 음료 복권": "Newspapers, drinks, lottery",
   "구두 수선": "Shoe repair",
   "{0}의 하루로 건너가기": "Step into {0}'s day",
+  "마음이 풀린 사람": "Feeling better",
+  "일과로 추정한 자리": "places estimated from routines",
+  "큰 지도(M)에서 어디 있는지 볼 수 있어요": "Open the big map (M) to see where they are",
   "하하": "Haha",
   "아하하": "Ahaha",
-  "후후": "Hehe"
+  "후후": "Hehe",
+  "찾아가기": "Find them",
+  "{n} 씨는 지금 집에 있어요. 밖에 나오면 찾아가 보세요": "{n} is at home right now. Try again when they are out",
+  "{n} 씨가 있는 곳으로 길 안내를 시작해요 (일과로 추정한 자리)": "Directions to where {n} is (estimated from their routine)",
+  "{n} 씨가 보여요. 이제 그 사람을 따라 안내해요": "{n} is in sight. Directions now follow them",
+  "빛이 닿은 구": "Districts lit",
+  "{0}에 처음 빛이 닿았어요 ({1}/25)": "Light reached {0} for the first time ({1}/25)"
 }
