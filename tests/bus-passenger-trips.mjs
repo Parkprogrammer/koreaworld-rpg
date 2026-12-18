@@ -116,4 +116,21 @@ for (const seoul of [false, true]) {
   assert.equal(other._bus,null);
   assert.equal(line.stats.boarded,0);
 }
+// Seoul shelters (scene.userData.xsS) queue too: more people wait, a city bus (edge without kr) takes them, a regional one does not
+{
+  const { WAIT_SEOUL, waitTarget } = await import('../public/npc/regional-crowd.js');
+  assert.ok(waitTarget(18, 3, false, 1, ...WAIT_SEOUL) >= waitTarget(18, 3) && waitTarget(3, 3, false, 1, ...WAIT_SEOUL) <= 1);
+  const riders = createBusRiders({seoul:1}), wait = createShelterWait(riders, {seoul:1}), ctx = {px:0,pz:0,unseen:()=>true};
+  const crowd = Array.from({length:12},(_,i) => ({x:-3-i*.3,z:4+i*.2,hs0:i*7,npc:{uuid:'s'+i}}));
+  for (let t = 1; t <= 90; t++) wait.frame(1,t,18.2,[{x:-2,z:4,tx:0,tz:1}],[],crowd,ctx);
+  const n = crowd.filter(a=>a._rd===10).length, spots = new Set(crowd.filter(a=>a._rd===10).map(a=>a.st && a.st.x.toFixed(1)+','+a.st.z.toFixed(1)));
+  assert.ok(n >= 3 && spots.size === n, 'a Seoul queue of '+n+' on its own spots');
+  const kr = {slot:1,active:true,isBus:true,len:11,spawnN:1,doorAt:1,_dw:10,edge:{kr:true,id:3},motion:[0,0,9,0,-2.5,0,4,0,1]};
+  for (let t = 91; t <= 96; t++) wait.frame(1,t,18.2,[{x:-2,z:4,tx:0,tz:1}],[kr],crowd,ctx);
+  assert.equal(crowd.filter(a=>a._rd===11).length,0,'a regional bus does not take Seoul riders');
+  const city = {...kr, edge:{id:3}, spawnN:2, doorAt:2};
+  for (let t = 97; t <= 102; t++) { wait.frame(1,t,18.2,[{x:-2,z:4,tx:0,tz:1}],[city],crowd,ctx); for (const a of crowd) if (a._rd===11) a.ab = 1; }
+  assert.ok(wait.stats.boarded >= 1, 'the city bus takes them on');
+  console.log(`[PASS] Seoul shelter queue: ${n} waiting at 18 h, ${wait.stats.boarded} boarded`);
+}
 console.log('[PASS] Seoul and regional passengers stay with the same bus across delays and slot reuse');

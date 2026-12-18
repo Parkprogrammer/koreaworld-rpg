@@ -171,23 +171,6 @@ export function juche(m) {
   }
 }
 
-export function taedong(m) {
-  const granite=0xc6ba9f, red=0x974c39, tiles=0x455356;
-  for(const s of side){
-    m.box(0,s*8.4,14,9.1,-4,6.8,granite,TEX.stone,2.6,1.1);
-    m.rect(0,s*8.4,14,9.1,6.8);
-    for(let j=-2;j<=2;j++){
-      m.disc(s*4.3,j*4.65,.31,7,12,red,10);
-      m.disc(s*3.3,j*3.64,.25,12,16.5,red,10);
-    }
-  }
-  m.box(0,0,14.2,26,6,7.1,shade);
-  m.box(0,0,8.4,19,8,11.5,0x904331,TEX.screen,2.1,4);
-  m.box(0,0,6.2,14,12,16.5,0xa54631,TEX.screen,1.8,3);
-  roof(m,0,0,13.6,25,11.8,2.8,tiles);
-  roof(m,0,0,12,21,16.1,3,tiles);
-}
-
 export function theatre(m) {
   m.box(0,-7,71,111,-4,15,0xe2d4b9,TEX.office,4.8,4.6);
   m.rect(0,-7,71,111,22);

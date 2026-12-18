@@ -63,7 +63,7 @@ export function createBusStops({ scene, manifest, graph, heightAt, coverAt, stre
 
   const matrix = new THREE.Matrix4();
   const isBlocked = createPropBlocker({ manifest, streamer, coll }), tiltPool = createTiltPool({ streamer, heightAt, coverAt });
-  let bx, bz, lastCommit, lastLampVersion, compactKey = '', placedKey = '', placed = [], sinceRebuild = Infinity, disposed = false, radius = 0;
+  let bx, bz, lastCommit, lastLampVersion, compactKey = '', placedKey = '', cityKey = '', placed = [], sinceRebuild = Infinity, disposed = false, radius = 0;
 
   // 다시 놓기는 정류장 닻 하나씩 여러 프레임(프레임당 3 ms)에 나눠 계산하고, 다 되면 한 프레임에 바꿔 단다.
   // 차 속도로 달리면 0.5 초마다 다시 놓아 한 번에 50 ~ 90 ms씩 멈췄다. requestAnimationFrame이 없거나(node 시험) 처음이면 바로 끝낸다
@@ -81,7 +81,7 @@ export function createBusStops({ scene, manifest, graph, heightAt, coverAt, stre
     apply(r.value, x, z, lowSpec, roads);
   }
   function apply(pl, x, z, lowSpec, roads) {
-    placed = pl;
+    placed = pl; const nCity = pl.length;
     // 서울 밖: 빌드 때 자리를 정한 쉘터(가운데 x,z, 길 방향 tx,tz, 정류장 쪽 = (-tz, tx)). 마을 정류장(v, korea-stops.js)은 public/props/rural-stops.js 몫
     //   발자국이 건물,차도,물에 걸리면 길 따라 6 m까지 밀고, 겹치는 같은 정류장은 하나만(fitFixedStops). 안 맞는 정류장은 scene.userData.xsK(xsKV)로 넘겨 rural-stops가 작은 쉘터(또는 표지 기둥)를 세움
     const fit = fitFixedStops(fixed, { cx: x, cz: z, R: radius, roads, isBlocked, coverAt, taken: placed, ready: (px, pz) => streamer.hasTerrainAt(px, pz) });
@@ -96,6 +96,9 @@ export function createBusStops({ scene, manifest, graph, heightAt, coverAt, stre
     // [BLDG-B] the fitted city shelters (centre, road direction) for the people waiting there (public/npc/regional-crowd.js createShelterWait)
     const pk = fit.placed.map(p => `${p.x.toFixed(1)},${p.z.toFixed(1)}`).join(';');
     if (pk !== placedKey) { placedKey = pk; scene.userData.xsP = fit.placed.map(p => ({ x: p.x, z: p.z, tx: p.f.tx, tz: p.f.tz })); scene.userData.xsPV = (scene.userData.xsPV | 0) + 1; }
+    // Seoul shelters (placed by the worker) for the people waiting there too, same shape (road direction from the shelter yaw)
+    const sk = placed.slice(0, nCity).map(p => `${p.x.toFixed(1)},${p.z.toFixed(1)}`).join(';');
+    if (sk !== cityKey) { cityKey = sk; scene.userData.xsS = placed.slice(0, nCity).map(p => ({ x: p.x, z: p.z, tx: Math.cos(p.yaw), tz: -Math.sin(p.yaw) })); scene.userData.xsSV = (scene.userData.xsSV | 0) + 1; }
     if (placed.length > maxCount) placed.length = maxCount;
     let poolCount = 0;
     placed.forEach((p, i) => {
