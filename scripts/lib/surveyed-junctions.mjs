@@ -89,3 +89,22 @@ export function fitYuseong(tiles,survey) {
   ])if(r?.w10===260){r.c=4;r.w10=45;}
   return true;
 }
+
+// At Gijang the two ramp tips share a node in the reference network.
+// The A2 survey separates them by 38 m. Keep the longer reference routes
+// but transfer their last approach to the two independently surveyed tips.
+export function transferGijang(tiles,links) {
+  const tile=tiles.get('393,523');
+  const out=find(tile,1,196768.7,261779.8,196811.4,261760.3);
+  const back=find(tile,1,196759.5,261497,196741.7,261807);
+  const at=(r,i)=>r.c===1 && (r.fl&RFLAG_ONEWAY) && r.pts[i]===196738 && r.pts[i+1]===261806.2;
+  const depart=links.find(r=>at(r,0)),arrive=links.find(r=>at(r,r.pts.length-2));
+  if(!out || !back || !depart || !arrive)return false;
+  const p=depart.pts,q=arrive.pts;
+  const a=p.findIndex((x,i)=>!(i%2) && x>196821 && x<196830 && p[i+1]<261755);
+  const b=q.findIndex((x,i)=>!(i%2) && x>196710 && x<196727 && q[i+1]<261470 && q[i+1]>261456);
+  if(a<2 || b<2)return false;
+  depart.pts=[...out.pts,...p.slice(a)];
+  arrive.pts=[...q.slice(0,b+2),...back.pts];
+  return true;
+}

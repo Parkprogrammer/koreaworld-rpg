@@ -14,9 +14,10 @@ export function roadJoins(ways,nearby,neighbours,dist) {
     const L=hypot(bx, bz);
     if(L<.5)return;
     bx/=L; bz/=L;
-    const arms=[];
+    const arms=[],exit=(r.f&176)===48 && r.c===1;
     function visit(s,road) {
-      if(s[9] || road===r || road?.t || road?.b || road?.c>3 || s[4]<5 || s[4]*1.9<r.w)return;
+      if(s[9] || road===r || road?.t || road?.b || road?.c>3 ||
+         (exit ? s[4]<3.5 || s[4]*2.06<r.w : s[4]<5 || s[4]*1.9<r.w))return;
       const side=x===s[0] && z===s[1]?1:x===s[2] && z===s[3]?-1:0;
       if(side)arms.push({s,road,side,dx:s[5]*side,dz:s[6]*side});
     }
@@ -38,7 +39,7 @@ export function roadJoins(ways,nearby,neighbours,dist) {
     if(B && A!==B)put(main,B,join);
   }
   function add(r) {
-    if(r.t || r.b || r.f===64 || r.u || r.v || r.beforeClip || r.w>24 || r.pts.length<2)return;
+    if(r.t || r.b || (r.f&192)===64 || r.u || r.v || r.beforeClip || r.w>24 || r.pts.length<2)return;
     const p=r.pts;
     for(const e of [0,1]) {
       const [x,z]=e?p.at(-1):p[0],[X,Z]=e?p.at(-2):p[1];
@@ -54,7 +55,9 @@ export function roadJoins(ways,nearby,neighbours,dist) {
       if(!r.o || r.c>2 || r.w>7)continue;
       for(const join of joins) {
         const {A,B,x,z}=join;
-        if(!A || !B || A.w<12 || A.u || B.u)continue;
+        if(!A || !B || A.u || B.u)continue;
+        const motorway=(r.f&176)===48 && !A.c && !B.c && A.o && B.o;
+        if(Math.min(A.w,B.w)<(motorway?7:12))continue;
         const p=r.pts[0][0]===x && r.pts[0][1]===z?r.pts:r.pts.slice().reverse();
         const points=[];
         let span=0,prev=0,X0=Infinity,Z0=Infinity,X1=-Infinity,Z1=-Infinity;
@@ -121,7 +124,7 @@ export function roadJoins(ways,nearby,neighbours,dist) {
       if(s[4]<6 || s[4]<half*1.23 || s[9] || abs(ux*s[5]+uz*s[6])<.985)return false;
       const dx=x-s[0],dz=z-s[1],along=dx*s[5]+dz*s[6];
       return along>=0 && along<=(s[2]-s[0])*s[5]+(s[3]-s[1])*s[6] &&
-        abs(dx*s[6]-dz*s[5])+half<=s[4]+(r.f===64?.65:.05);
+        abs(dx*s[6]-dz*s[5])+half<=s[4]+((r.f&192)===64?.65:.05);
     }
     for(const s of local)if(s[8]<=r.c && inside(s) && !ways[s[7]].o)return true;
     for(const s of neighbours(x,z))if(inside(s))return true;

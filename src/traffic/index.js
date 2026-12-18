@@ -233,6 +233,7 @@ const forkLane = e => e.taperEnd || e.forkEnd || e.forkStart;
 // 횡가속도 2 m/s²를 가정한 추정 속도, 최대 30 km/h.
 const ringSpeed = e => Mmin(8.33, Msqrt(2 * e.ring));
 export function turnOf(e, n) {
+  if (n && (e.krExit===n || e.krMerge===n)) return 2;
   if (e.slipRight != null && n?.id === e.slipRight) return 2;
   if (e.ring && n) return n.ring ? 0 : 2;
   if (n && n === e.krMain) return 0;
@@ -314,13 +315,15 @@ export function buildRoadGraph(mapRoads, places, zones, mapOW, mapW, opt) {
   } });
   for (const road of extra) { roads.push(road); rOW.push('1'); rI.push(-1); }
   for (const road of links) if (!road.exit) { roads.push(road); rOW.push('1'); rI.push(-2); }
-  const nodeAt = (x, z, cls, ring = 0) => {
+  const nodeAt = (x, z, cls, ring = 0, routed = false) => {
+    routed ||= mapRoads?.ports?.locked(x,z);
     const gx = Mround(x / 5), gz = Mround(z / 5);
     let bi = -1, bd = 49;
-    eachNear(nodeGrid, gx, gz, id => { const n = nodes[id], d = (n[0] - x) ** 2 + (n[1] - z) ** 2; if (d < bd && (!(ring || n.ring) || d < 2.25)) { bd = d; bi = id; } });
-    if (bi >= 0) { nodes[bi][2] = Mmin(nodes[bi][2], cls); return bi; }
+    eachNear(nodeGrid, gx, gz, id => { const n = nodes[id], d = (n[0] - x) ** 2 + (n[1] - z) ** 2; if (d < bd && (routed || n.routed ? d < .04 : !(ring || n.ring) || d < 2.25)) { bd = d; bi = id; } });
+    if (bi >= 0) { nodes[bi][2] = Mmin(nodes[bi][2], cls); if(routed)nodes[bi].routed=true; return bi; }
     const id = nodes.length;
     nodes.push([x, z, cls, [], -1, id]);
+    if(routed)nodes[id].routed=true;
     if (ring) nodes[id].ring = ring;
     pushMap(nodeGrid, cellKey(gx, gz), id);
     return id;
@@ -406,12 +409,12 @@ export function buildRoadGraph(mapRoads, places, zones, mapOW, mapW, opt) {
   roads.forEach((P, ri) => {
     const i = rI[ri];
     if (ringOf.has(P) || i === -2) return addLink(P, i);
-    let run = [P[2], P[3]], u = nodeAt(P[2], P[3], P[0]);
+    let run = [P[2], P[3]], u = nodeAt(P[2], P[3], P[0],0,P.routed);
     for (let i = 4; i + 1 < P.length; i += 2) {
       const x = P[i], z = P[i + 1];
       run.push(x, z);
       if (i + 2 >= P.length || !P.level && (cellTouch.get(k4(x, z)) || 0) >= 2) {
-        const v = nodeAt(x, z, P[0]);
+        const v = nodeAt(x, z, P[0],0,P.routed);
         // At Seoul Arts Center the 5.4 m connector (12014) folds into the
         // next northbound node. Include the last bend on both incoming paths.
         if (x === 3088 && z === 9469 && (rI[ri] === 12017 || rI[ri] === 12020) &&
@@ -452,6 +455,7 @@ export function buildRoadGraph(mapRoads, places, zones, mapOW, mapW, opt) {
   for (const [i, road] of opt?.oneWayLinks?.entries() || []) {
     roads.push(road); restored.push(road); addLink(road, -5 - i);
   }
+  mapRoads?.ports?.connectRamps(mapRoads,nodes,edges,mkEdge);
   // 넓은 일방로와 다른 길이 만나는 갈림길은 지도에서 한 점으로 합쳐진다.
   // 차도 안쪽이 겹치는 쪽은 두 중심선의 수직 거리까지만 왼쪽 차로로 쓴다.
   for (const e of edges) if ((e.ow || e.sep) && !e.ring && e.w >= 8) for (const id of nodes[e.v][3]) {
@@ -1692,6 +1696,7 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
   function pickLane(ag, e, keep, from = ag.edge) {
     const n = laneCount(e);
     if (n === 1) return 0;
+    if (keep && from?.krMerge===e) return n-1;
     // 사이렌을 켜도 폭이 같은 일방통행 본선이 분리도로로 이어지는 순간에 차로를 건너뛰지 않는다.
     if (ag.sr && keep && !ag.turn && from.ow && e.sep && from.w === e.w && from.dx1 * e.dx0 + from.dz1 * e.dz0 > .99 && ag.lane < n) return ag.lane;
     if (ag.pursuit || ag.sr) return 0;

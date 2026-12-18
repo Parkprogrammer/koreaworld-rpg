@@ -82,7 +82,7 @@ function neighbour(tiles,r,e) {
 
 // A surface stretch can be needed from either or both ends. Split once
 // after every crossing has made its claim, independent of iteration order.
-function split(r,[start,end]) {
+export function splitApproach(r,[start,end]) {
   const p=r.pts,L=length(p),high=r.fl|RFLAG_BRIDGE|REGIONAL_VIADUCT;
   if(start+end>=L-16)return [{...r,fl:high}];
   const cuts=[],out=[];
@@ -150,7 +150,7 @@ function extend(tiles,grid) {
     return a[0]===piece ? a : a.flatMap(fit);
   }
   for(const tile of tiles.values())if(tile.roads.some(r=>requests.has(r))) {
-    tile.roads=tile.roads.flatMap(r=>requests.has(r)?split(r,requests.get(r)).flatMap(fit):r);
+    tile.roads=tile.roads.flatMap(r=>requests.has(r)?splitApproach(r,requests.get(r)).flatMap(fit):r);
   }
   stats.raised=requests.size;
   return stats;

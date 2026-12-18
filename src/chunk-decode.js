@@ -30,6 +30,9 @@ export const RFLAG_EXPLICIT = 128;
 export const REGIONAL_UNDERPASS = 64;
 export const REGIONAL_VIADUCT = 32;
 export const REGIONAL_MEDIAN = 16;
+// The combination is reserved for a routed regional carriageway. Its
+// connections are actual shared nodes, including at controlled ramp ends.
+export const REGIONAL_ROUTED = 48;
 
 // 워커(src/chunk-worker.js)와 HLOD 후처리(scripts/recolor-hlod.mjs)가 함께 쓰는 건물 해시,절차적 유리 판정, 정의는 여기 한 곳(5차 재리뷰 important 1: 후처리가 BFLAG_GLASS만 보고 이 판정을 빠뜨려 HLOD 2,040블록 외벽색 불일치)
 export function rnd(a, b, s = 0) {

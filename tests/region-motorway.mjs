@@ -1,0 +1,77 @@
+import assert from 'node:assert/strict';
+import {accessPaths} from '../scripts/lib/access-paths.mjs';
+import {surfaceGrid} from '../scripts/lib/road-surfaces.mjs';
+import {fillet} from '../scripts/lib/curve-approaches.mjs';
+import {easeEnd} from '../scripts/lib/motorways.mjs';
+import {paintGraph} from '../scripts/lib/paint-paths.mjs';
+import {paintKey} from '../public/traffic-ext/paint-key.js';
+import {regionalWays} from '../public/traffic-ext/regional.js';
+import {buildRoadGraph,turnOf} from '../src/traffic/index.js';
+import '../scripts/lib/world-static.mjs';
+import '../scripts/lib/han-river.mjs';
+
+const polygon=(x,z,X,Z)=>[x,z,X,z,X,Z,x,Z,x,z];
+{
+  const g=surfaceGrid();
+  g.include(0,0,50);
+  g.add([polygon(-50,-15,50,15),polygon(-3,-5,3,5)]);
+  assert.deepEqual(g.sections(0,0,1,0),[[-15,-5],[5,15]]);
+  const h={x:0,z:0,ax:-1,az:0,bx:Math.cos(.16),bz:Math.sin(.16),dot:Math.cos(.16),reach:18};
+  assert.equal(fillet(h,g,12),undefined,'a traffic island vetoes a curve');
+  g.add([polygon(-10,-6,10,6)]);
+  const c=fillet(h,g,12);
+  assert.ok(c.after<c.before/2 && c.p.length>6);
+  assert.deepEqual(g.sections(0,0,1,0),[[-15,15]]);
+  const path=[0,0,10,0,20,0,40,0];
+  const eased=easeEnd(path,0,0,6);
+  assert.ok(eased[3]>0 && eased[3]<6 && eased[5]<eased[3]);
+  assert.deepEqual(eased.slice(-2),[40,0]);
+  assert.equal(easeEnd([0,0,10,0],0,16,0),undefined,'no inverted access edge');
+}
+{
+  const pin=new Map([[1,{incoming:1,open:true}],[5,{outgoing:1,open:true}]]);
+  const a={ids:[1,2,3],one:true,pts:[0,0,20,1,50,0]},b={ids:[3,4,5],one:true,pts:[50,0,70,10,100,0]};
+  const paths=ways=>accessPaths(ways,pin).ways;
+  assert.equal(paths([a,b]).length,2);
+  assert.equal(paths([a,{...b,ids:[7,4,5]}]).length,0,'coincident, separate nodes');
+  assert.equal(paths([a,{...b,ids:[5,4,3],pts:[100,0,70,10,50,0]}]).length,0,'against traffic');
+}
+{
+  const graph=paintGraph(),a=[10,20,107,20],b=[107,20,210,20];
+  const route=(pts,c,w)=>({pts,c,w,flags:50});
+  graph.add({tx:0,tz:0,roads:[route(a,0,7.8),route(b,0,7.8),route([107,20,205,48],1,5.4)]},false);
+  const {out,stats}=graph.bake(),m=out.get('0,0');
+  assert.equal(stats.continuity.exits,1);
+  assert.equal((m.get(paintKey(0,7.8,50,b))[0]-m.get(paintKey(0,7.8,50,a))[0])&4095,512);
+}
+
+const trunk={c:1,w:26,f:0,o:0,pts:[[1000,1000],[1100,1000],[1140,1000],[1240,1000]]};
+const enter={c:1,w:5.4,f:50,o:1,pts:[[1200,970],[1100,1000]]};
+const exit={c:1,w:5.4,f:50,o:1,pts:[[1140,1000],[1240,1035]]};
+const city=ways=>{
+  const [R,O]=regionalWays(ways);
+  return buildRoadGraph(R,null,null,O,null,{arms:1});
+};
+for(const all of [[trunk,enter,exit],[exit,enter,trunk]]) {
+  const {edges,nodes}=city(all);
+  const off=edges.find(e=>e.krExit),on=edges.find(e=>e.krMerge);
+  assert.ok(off && on);
+  assert.equal(turnOf(off,off.krExit),2);
+  assert.equal(turnOf(on,on.krMerge),2);
+  assert.equal(nodes[on.v][3].length,1);
+  assert.equal(nodes[off.v][3].length,2);
+  assert.ok(edges.filter(e=>e.v===off.v).every(e=>e.dx1>.95),'no exit across oncoming traffic');
+  assert.ok(on.krMerge.dx0<-.95 && on.dx1<-.95,'must enter westbound');
+  assert.ok(on.pts.at(-1)<991 && off.krExit.pts[1]>1009,'both meet the outside lane');
+  assert.ok(edges.filter(e=>e.c===1).every(e=>e.el<0),'no traffic light at an isolated slip');
+}
+{
+  const main={c:0,w:11.2,f:50,o:1,pts:[[1010,1100],[1250,1100]]};
+  const upper={c:1,w:5.4,f:51,o:1,bridge:true,ys:[15,16,15],
+    pts:[[1150,1000],[1150,1100],[1150,1200]]};
+  const nearby={...main,pts:[[1010,1104],[1250,1104]]};
+  const {nodes,edges}=city([main,upper,nearby]);
+  assert.equal(edges.length,3,'crossing decks and adjacent lanes keep their own edges');
+  assert.equal(nodes.length,6);
+}
+console.log('[PASS] regional footprints, access nodes, carriageway dashes and legal ramp directions');

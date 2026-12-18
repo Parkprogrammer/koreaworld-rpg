@@ -71,7 +71,7 @@ function indexLines() {
 // a wider network. Their map width often describes the entire arterial.
 // Painting six extra lanes on a right turn cuts straight across the mainline.
 function isTurn(r,nearby,ways) {
-  if(!r.o || r.u || r.v || r.c===0)return false;
+  if(!r.o || r.u || r.v || r.c===0 || (r.f&176)===48)return false;
   const p=r.pts,a=p[0],b=p[1],c=p.at(-2),d=p.at(-1);
   const dx=b[0]-a[0],dz=b[1]-a[1],ux=d[0]-c[0],uz=d[1]-c[1];
   const cos=(dx*ux+dz*uz)/(hypot(dx,dz)*hypot(ux,uz));
@@ -209,7 +209,7 @@ export function roadMarkings(ways,nearby,neighbours,dist,hd,bridges) {
         // Regional flags are disjoint from explicit deck layers. A road
         // above a named underpass keeps its own paint across the crossing.
         if(r.f===16 && !one)for(let j=a;j<=end;j++)mark(col,j,MEDIAN);
-        if(r.f===64) {
+        if((r.f&192)===64) {
           const overlaps=s=>!s[9] && dist(x,z,s[0],s[1],s[2],s[3])<s[4]+.75;
           if(local.some(overlaps) || neighbours(x,z).some(overlaps))
             for(let j=a;j<=end;j++)mark(col,j,TURN|OPEN);
@@ -237,7 +237,10 @@ export function roadMarkings(ways,nearby,neighbours,dist,hd,bridges) {
             // The outside edge reappears before the inside edge of the fork.
             if(d<.4)mark(col,j,TURN|OPEN);
             const k=3*j+1;
-            col[k]=min(col[k],max(0,(d+6)/24));
+            // On a grade the two tessellations can differ by more than
+            // the layer offset. Clip the buried portion, leaving a narrow
+            // overlap for quantisation and curved outside shoulders.
+            col[k]=min(col[k],d<.4?max(-2,-.45+.32*(d+.45)):(d+6)/24);
             overlap=true;
           }
           if(overlap)continue;

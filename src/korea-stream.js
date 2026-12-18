@@ -3,7 +3,7 @@ import { Earcut } from 'three/src/extras/Earcut.js';
 import {
   CHUNK_SIZE, TERRAIN_TILE_SIZE, rnd,
   encodeChunk, decodeChunk, encodeTerrainTile, decodeTerrainOverview,
-  RFLAG_BRIDGE, RFLAG_ONEWAY, REGIONAL_UNDERPASS, BFLAG_GLASS, packRoofFlags, nearestRoofPaletteIndex,
+  RFLAG_BRIDGE, RFLAG_ONEWAY, REGIONAL_ROUTED, BFLAG_GLASS, packRoofFlags, nearestRoofPaletteIndex,
 } from './chunk-format.js';
 import { pointInPoly as pip, segProj, sampleTri, lruG, lruCap, buildOvMesh, ovSeg, mkCv, KOREA_WORLD_BOUNDS } from './streamer.js';
 import { detectSeoulDistrictStrict, SEOUL_HERO_LANDMARKS, heroLandmarkExclusion, overlapsHeroLandmark } from './districts.js';
@@ -492,7 +492,7 @@ export const nodeRoads = async roads => {
   const rx = await rxK, J = [], keep = [];
   if (!rx) return roads;
   for (const r of roads) (r.c >= 1 && r.c <= 4 && !(r.flags & RFLAG_BRIDGE) &&
-    r.flags!==REGIONAL_UNDERPASS && r.pts.length >= 4 ? J : keep).push(r);
+    (r.flags<REGIONAL_ROUTED || r.flags>=128) && r.pts.length >= 4 ? J : keep).push(r);
   if (J.length < 2) return roads;
   const [A, O] = rx.noderizeWays(J.map(r => [r.c, r.w, ...r.pts]), J);
   // [BLDG-B] drop a vertex within 0.25 m of the previous one: noderizeWays puts a crossing or T junction point on a vertex the line

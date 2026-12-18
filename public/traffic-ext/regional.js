@@ -1,6 +1,7 @@
 import { createNightlife, NIGHT_TAXI, NIGHT_RANK, weekday } from './nightlife.js';
 import { lunarPhase, suneungNow, summerPeak, holidayOf } from '../lib/kr-holidays.js';
 import { createTaxiDemand } from './taxi-demand.js';
+import { connectRamps } from './ramp-traffic.js';
 // Regional (non-Seoul) street graph helpers for src/traffic/index.js, outside the main bundle (totalJS budget): the traffic manager loads this
 // module next to seoul-signals.bin (readySignals waits for both) and regional graphs wait for it. Self-contained (no imports from src).
 // [BLDG-B] 2026-12-11: noderizeWays (regional ways joined at crossings and T junctions), planRegionalBuses (estimated routes through stops).
@@ -16,7 +17,7 @@ const segProj = (x, z, ax, az, bx, bz) => { const dx = bx - ax, dz = bz - az, L 
 // cross without a shared vertex, while buildRoadGraph joins roads only at shared vertices: the Seomyeon graph fell into 785 strongly
 // connected pieces (largest 63 nodes), so cars and buses circled tiny pockets. Drop duplicate ways, put a shared vertex where two ways cross
 // at grade (not with class 0 expressways), and snap a way end that stops within 4 m of another way onto it (T junction).
-export function noderizeWays(R, OW) {
+export function noderizeWays(R, OW, locked) {
   const seen = new Map(), A = [], O = [];
   // Two arms around a block can share both endpoints and the vertex count.
   // Compare the interiors only on key collisions, before any T snaps. A shift
@@ -48,6 +49,7 @@ export function noderizeWays(R, OW) {
   // T junctions first (moves an end), then crossings
   A.forEach((r, a) => { for (const e of [2, r.length - 2]) {
     const x = r[e], z = r[e + 1]; let best = null, bd = 16;
+    if(locked?.(x,z))continue;
     const cx = Mfloor(x / 50), cz = Mfloor(z / 50);
     // The 4 m search disk can straddle up to four cells. Keep existing joins
     // first and leave endpoints on the 500 m tile seam for their continuation.
@@ -59,6 +61,7 @@ export function noderizeWays(R, OW) {
       if (b === a) continue;
       const q = A[b], p = segProj(x, z, q[j], q[j + 1], q[j + 2], q[j + 3]), L = Msqrt(p[4]);
       if (p[3] < .01) joined = true;
+      if ((!r[0] || !q[0]) && p[3]>=.01) continue;
       if (p[3] < bd && p[0] * L > 3 && (1 - p[0]) * L > 3) {
         // The centre of a divided road and the two carriageways can all be
         // present. A sideways snap to a parallel trace displaces only one
@@ -85,10 +88,10 @@ export function noderizeWays(R, OW) {
       }
     }
     if (best) { r[e] = best[3]; r[e + 1] = best[4]; ins[best[0]].push([best[1], best[2], best[3], best[4]]); }
-    // [BLDG-B] ramp joins: the Juso data has no interchange ramps, and city roads that feed an expressway (c 0, one centreline for both
-    // directions) end at its edge, 10 to 25 m from the line, so the expressway was an island in the regional graph (Gumi: 0 joins). A city
-    // line end within the expressway half width + 14 m of it, running within 45 deg of it, joins the expressway line there (graph only).
-    if (!best && !joined && r[0] > 0) {
+    // Older centreline data can still stop at a motorway shoulder.
+    // Keep this fallback for arterials only. An alley beside a motorway
+    // is never a ramp. Routed exits already carry explicit shared nodes.
+    if (!best && !joined && r[0] > 0 && r[0] <= 2 && r[1] >= 5) {
       for (let gx = -1; gx <= 1; gx++) for (let gz = -1; gz <= 1; gz++) for (const [b, j] of pairs(G.get(cellKey(Mfloor(x / 50) + gx, Mfloor(z / 50) + gz)))) {
         const q = A[b]; if (q[0] !== 0 || b === a) continue;
         const p = segProj(x, z, q[j], q[j + 1], q[j + 2], q[j + 3]), L = Msqrt(p[4]), dx = q[j + 2] - q[j], dz = q[j + 3] - q[j + 1];
@@ -1176,12 +1179,14 @@ export function regionalWays(ways) {
   const end=(p,i)=>i?id(p.at(-2),p.at(-1)):id(p[2],p[3]);
   for(const s of ways) {
     const r=[s.c,s.w,...s.pts.flat()];
-    if(s.f!==64 && !s.bridge) {
+    const routed=(s.f&176)===48;
+    if(!routed && s.f!==64 && !s.bridge) {
       ground.push(r);
       direction.push(s.o?'1':0);
       continue;
     }
-    r.level=s.bridge?1:-1;
+    r.routed=routed;
+    r.level=s.bridge?1:s.f&64?-1:2;
     r.ow=s.o;
     r.ys=s.ys;
     separate.push(r);
@@ -1191,20 +1196,31 @@ export function regionalWays(ways) {
       tips.get(k).push([r,e]);
     }
   }
-  const [roads,ow]=noderizeWays(ground,direction);
+  // An inserted access point can be inside a long arterial. Do not
+  // collapse it into the next ramp or move it while fitting T junctions.
+  const pins=new Set(),groundPins=new Set();
+  for(const [k,arms] of tips)if(arms.some(([r])=>r.routed))pins.add(k);
+  if(pins.size)for(const r of ground)for(let i=2;i<r.length;i+=2) {
+    const k=id(r[i],r[i+1]);
+    if(pins.has(k))groundPins.add(k);
+  }
+  const locked=pins.size?(x,z)=>pins.has(id(x,z)):undefined;
+  const [roads,ow]=noderizeWays(ground,direction,locked);
+  if(locked)roads.ports={locked,connectRamps};
   const used=new Set();
   for(const p of separate) {
     if(used.has(p))continue;
     used.add(p);
     const line=p.slice();
     line.level=p.level;
+    line.routed=p.routed;
     if(p.ys)line.ys=Array.from(p.ys);
     for(const e of [0,1]) {
       for(;;) {
-        const arms=tips.get(end(line,e));
-        if(arms.length!==2)break;
+        const k=end(line,e),arms=tips.get(k);
+        if(arms.length!==2 || groundPins.has(k))break;
         const next=arms.find(([r,a])=>!used.has(r) && a!==e && r[0]===line[0] && r[1]===line[1] &&
-          r.level===p.level && r.ow===p.ow && !!r.ys===!!p.ys);
+          r.routed===p.routed && r.level===p.level && r.ow===p.ow && !!r.ys===!!p.ys);
         if(!next)break;
         const r=next[0];
         if(r.ys) {

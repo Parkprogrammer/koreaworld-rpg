@@ -1,5 +1,5 @@
 import { paintKey } from '../../public/traffic-ext/paint-key.js';
-import { RFLAG_BRIDGE, RFLAG_ONEWAY, RFLAG_CONT0, RFLAG_EXPLICIT, RFLAG_LAYER_MASK } from '../../src/chunk-decode.js';
+import { RFLAG_BRIDGE, RFLAG_ONEWAY, RFLAG_CONT0, RFLAG_EXPLICIT, RFLAG_LAYER_MASK, REGIONAL_ROUTED, REGIONAL_VIADUCT } from '../../src/chunk-decode.js';
 
 // Use decoded Float32 positions, including the rounding in distant regions.
 // Shared 10 cm points agree exactly. Never snap across a divider or junction.
@@ -124,10 +124,11 @@ export function paintGraph(match, near) {
 // driveway or width transition must never propagate a guessed lane count or
 // change a shared road normal, the centreline, or the route passed to traffic.
 function connectPaint(edges,decks,nodes,out) {
-  const stats={decks:decks.length,approaches:0,spans:0,minorArms:0,widths:0,
+  const stats={decks:decks.length,approaches:0,spans:0,minorArms:0,exits:0,widths:0,
     acrossTiles:0,wrongHeightEnds:0,maxErrorMm:0,examples:[]};
   const extended=new Set(), tips=new Map();
   const isDeck=r=>r.flags&RFLAG_BRIDGE;
+  const routed=r=>!r.local && (r.flags&REGIONAL_ROUTED)===REGIONAL_ROUTED;
   const cont=(r,end)=>!!(r.flags&(RFLAG_CONT0<<end));
   const count=r=>r.count || Math.max(1,Math.floor((Math.round(r.w*5)/10-.5)*
     (r.flags&RFLAG_ONEWAY?2/3.2:1/3.15)+.35));
@@ -152,7 +153,9 @@ function connectPaint(edges,decks,nodes,out) {
     const [x,z]=angle(a,e),[X,Z]=angle(b,f);
     const curve=kind==='spans' && !a.local && !b.local;
     if(!(x*X+z*Z<(curve?-.86:-.975)))return;
-    if(kind==='spans' || kind==='approaches') {
+    if(kind==='exits') {
+      if(a.w!==b.w || !routed(a) || !routed(b) || (a.flags^b.flags)&~RFLAG_BRIDGE)return;
+    } else if(kind==='spans' || kind==='approaches') {
       if(a.w!==b.w || (a.flags^b.flags)&4)return;
       if(kind==='spans') {
         if((a.flags^b.flags)&RFLAG_EXPLICIT ||
@@ -176,8 +179,16 @@ function connectPaint(edges,decks,nodes,out) {
     if(a.tile!==b.tile)stats.acrossTiles++;
     return true;
   }
+  function through(group) {
+    if(group.length!==3)return;
+    // A controlled-access exit is an additional arm. Its presence must
+    // not reset the two through carriageway dashes on either deck level.
+    const arms=group.filter(h=>edges[h>>1].c===0);
+    if(arms.length===2 && group.every(h=>routed(edges[h>>1])))return join(arms[0],arms[1],'exits');
+  }
   for(const [k,group] of tips) {
     const g=nodes.get(k);
+    if(through(Array.isArray(g)?group.concat(g):g>=0?group.concat(g):group))continue;
     if(group.length===2)join(group[0],group[1],'spans');
     else if(group.length===1) {
       if(typeof g==='number' && g>=0 && join(group[0],g,'approaches'))continue;
@@ -188,7 +199,7 @@ function connectPaint(edges,decks,nodes,out) {
       const [x,z]=angle(road,e);
       if(g.some(u=>{
         const q=edges[u>>1],[uX,uZ]=angle(q,u&1);
-        return !q.local && !isDeck(q) && q.flags!==64 && x*uX+z*uZ<-.78;
+        return !q.local && !isDeck(q) && !(q.flags&64) && x*uX+z*uZ<-.78;
       })) {
         road.normal[e]=1;
         extended.add(road);
@@ -202,6 +213,7 @@ function connectPaint(edges,decks,nodes,out) {
       if(edges[a>>1].w!==edges[b>>1].w)join(a,b,'widths');
       continue;
     }
+    if(through(group))continue;
     for(let i=0;i<3;i++) {
       const r=edges[group[i]>>1],u=group[(i+1)%3],v=group[(i+2)%3],main=edges[u>>1];
       if(r.c>main.c && r.w<=Math.min(6,.36*main.w) && join(u,v,'minorArms'))break;
@@ -230,6 +242,46 @@ function connectPaint(edges,decks,nodes,out) {
       b.normal[f]=prev.normal[b.next[f]&1]=value;
       d+=b.length;
       h=b.next[1-f];
+    }
+  }
+  // At an elevated fork a single paint chain cannot represent all
+  // the branches. Compute a shared cap from the shortest distance to any
+  // actual ground leg, independently of lane count, width and direction.
+  const height=new Map(),queue=[],spans=new Set(decks.filter(a=>!a.local && a.flags&REGIONAL_VIADUCT));
+  // Include the whole attached deck. A width change must not leave the
+  // untagged half of a joint using the former tile-edge heuristic.
+  for(const r of spans)for(const e of [0,1])for(const h of tips.get(endKey(r,e))) {
+    const q=edges[h>>1];
+    if(!q.local)spans.add(q);
+  }
+  function lower(k,d) {
+    if(d>=(height.get(k)??128))return;
+    height.set(k,d);
+    queue.push(k);
+  }
+  for(const [k,group] of tips) {
+    if(!group.some(h=>spans.has(edges[h>>1])))continue;
+    if(group.some(h=>routed(edges[h>>1]))) {
+      if(group.length===1 || nodes.has(k))lower(k,0);
+    } else if(group.some(h=>edges[h>>1].normal[h&1]===1))lower(k,0);
+  }
+  for(let i=0;i<queue.length;i++) {
+    const k=queue[i];
+    for(const h of tips.get(k)) {
+      const a=edges[h>>1];
+      if(spans.has(a))lower(endKey(a,1-(h&1)),height.get(k)+a.length);
+    }
+  }
+  for(const a of spans) {
+    extended.add(a);
+    for(const e of [0,1]) {
+      const k=endKey(a,e);
+      // A clipped address line by itself is not evidence that the bridge
+      // lands here. Preserve its existing endpoint unless a surface arm
+      // has been identified. Through joints still share the same cap.
+      if(!routed(a) && tips.get(k).length===1)continue;
+      const d=height.get(k)??116;
+      a.normal[e]=d===0 ? 1 : 2+Math.round(10*d);
     }
   }
   for(let i=0;i<edges.length;i++) {

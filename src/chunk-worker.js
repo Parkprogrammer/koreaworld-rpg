@@ -3,7 +3,7 @@ import earcut from './earcut.js';
 import {
   decodeChunk, decodeTerrainTile, TERRAIN_TILE_SIZE,
   BFLAG_FILL, RFLAG_BRIDGE, RFLAG_BUSLANE,
-  RFLAG_CONT0, RFLAG_CONT1, RFLAG_LAYER_SHIFT, RFLAG_LAYER_MASK, RFLAG_EXPLICIT,
+  RFLAG_CONT0, RFLAG_LAYER_SHIFT, RFLAG_LAYER_MASK, RFLAG_EXPLICIT, REGIONAL_ROUTED,
   FACADE_PILOTI, FACADE_GABLE, FACADE_HIP,
   unpackRoofIndex, rnd, procGlass, quadFlip, quadH, eraPalette, eraNoCurtain,
 } from './chunk-decode.js';
@@ -111,8 +111,8 @@ function box(B, cx, y, cz, w, h, d, c, ux = 1, uz = 0, det, closed = det < 0) {
 
 function inPoly(x, z, P, m = 0) {
   let inside = false;
-  for (let n = P.length >> 1, i = 0, j = n - 1; i < n; j = i++) {
-    const xi = P[i * 2], zi = P[i * 2 + 1], xj = P[j * 2], zj = P[j * 2 + 1];
+  for (let i = 0, j = P.length - 2; i < P.length; j = i, i += 2) {
+    const xi = P[i], zi = P[i+1], xj = P[j], zj = P[j+1];
     if ((zi > z) != (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) inside = !inside;
     if (m && segDist(x, z, xi, zi, xj, zj) < m) return false;
   }
@@ -169,7 +169,7 @@ function buildChunkMesh({buffer:buf, lod, arch:skip, nbBufs, xw, hd, walls}) {
   const dbox = (...a) => box(detB, ...a), yAt = (Y, i, x, z) => Y[i] ?? ht(x, z) + Y;
   const ribbon = (P, w, dy, col, det, jFn, off = 0, uvS = .2, u0 = 0) => {
     const hw = w * .5, cols = dy[0] != null ? 1 : w > 16 ? 4 : w > 7 ? 2 : 1;
-    let prev = -1, arc = P.arc || 0;
+    let arc = P.arc || 0;
     for (let i = 0; i < P.length; i++) {
       if (i) arc += sl(P, i);
       const [nx, nz] = P[i].n || segN(P, i), [px, pz] = P[i], row0 = roadB.p.length / 3;
@@ -178,13 +178,12 @@ function buildChunkMesh({buffer:buf, lod, arch:skip, nbBufs, xw, hd, walls}) {
         roadB.v(vx, yAt(dy, i, vx, vz), vz, 0, 1, 0, [col[0], jFn ? jFn(vx, vz, i) : det >= 10 ? 1 : col[1], col[2]],
           det, det == 1 ? (1 + frac * uvS) * hw + u0 : hw * frac * uvS, arc * abs(uvS));
       }
-      if (prev >= 0) for (let k = 0; k < cols; k++) roadB.q(prev + k + 1, row0 + k + 1, row0 + k, prev + k);
-      prev = row0;
+      if (i) for (let k = row0; k < row0 + cols; k++) roadB.q(k - cols, k + 1, k, k - cols - 1);
     }
   };
   const cap = (P, y, ny, c, d, T = earcut(P)) => {
     const o = wallB.p.length / 3;
-    for (let i = 0; i < P.length >> 1; i++) wallB.v(P[i * 2], y, P[i * 2 + 1], 0, ny, 0, c, d);
+    for (let i = 0; i < P.length; i+=2) wallB.v(P[i], y, P[i+1], 0, ny, 0, c, d);
     for (let t = 0; t < T.length; t += 3) wallB.t(o + T[t], o + T[t + 1], o + T[t + 2]);
     return T;
   };
@@ -192,15 +191,14 @@ function buildChunkMesh({buffer:buf, lod, arch:skip, nbBufs, xw, hd, walls}) {
     for (let e = 0; e + 1 < prof.length; e++) {
       const [oa, ya] = prof[e], [ob, yb] = prof[e + 1];
       const [ny, n0] = sdir(oa, ya, ob, yb), no = -n0;
-      let prev = -1, arc = 0;
+      let arc = 0;
       for (let i = 0; i < P.length; i++) {
         if (i) arc += sl(P, i);
         const [nx, nz] = segN(P, i), [px, pz] = P[i];
         const fnx = nx * no, fnz = nz * no, sh = mul(col, .72 + .16 * ny + .1 * abs(fnx));
         const V = (o, y, u) => { const x = px + nx * o, z = pz + nz * o; return roadB.v(x, yAt(ys, i, x, z) + y, z, fnx, ny, fnz, sh, -1, u, arc); };
         const va = V(oa, ya, 0), vb = V(ob, yb, 1);
-        if (prev >= 0) roadB.q(prev, prev + 1, vb, va);
-        prev = va;
+        if (i) roadB.q(va-2, va-1, vb, va);
       }
     }
   };
@@ -209,7 +207,8 @@ function buildChunkMesh({buffer:buf, lod, arch:skip, nbBufs, xw, hd, walls}) {
   const nbS = [], ramps = [];
   if (isNear) for (const b of nbBufs || []) for (const r of decodeChunk(b,true).roads) {
     const { c, flags, w, pts: Q } = r;
-    if (c > 4 || flags===64) continue;
+    // 01 in the high bits denotes a regional tunnel or underpass.
+    if (c > 4 || flags>>6===1) continue;
     if (flags & RFLAG_BRIDGE) {
       ramps.push(r);
     } else for (let j = 2; j < Q.length; j += 2) nbS.push(Q[j - 2], Q[j - 1], Q[j], Q[j + 1], w * .5);
@@ -255,7 +254,7 @@ function buildChunkMesh({buffer:buf, lod, arch:skip, nbBufs, xw, hd, walls}) {
     const P = r.pts, hw = r.w * .5, pad = hw + (r.c <= 4 && !r.b ? 14 : 7);
     for (let i = 0; i + 1 < P.length; i++) {
       const [ax, az] = P[i], [bx, bz] = P[i + 1], [ux, uz] = sdir(ax, az, bx, bz);
-      gAdd(ax, az, bx, bz, [ax, az, bx, bz, hw, ux, uz, wi, r.c, r.b || r.f===64], pad);
+      gAdd(ax, az, bx, bz, [ax, az, bx, bz, hw, ux, uz, wi, r.c, r.b || r.f>>6===1], pad);
     }
   });
   const onRoad = (x, z, pad = 0, mc = 7, skp = -2) =>
@@ -651,19 +650,21 @@ function buildChunkMesh({buffer:buf, lod, arch:skip, nbBufs, xw, hd, walls}) {
     if (dh) for (const p of [r.pts[0], r.pts.at(-1)]) { const e = brE[sk(p)] ||= [0, 99]; e[0]++; e[1] = min(e[1], dh); }
   }
 
+  const controlled = r => r.f>=REGIONAL_ROUTED && r.f<RFLAG_EXPLICIT;
   const hitsBldg = (x, z) => giAt(x, z).some(b => inPoly(x, z, b.pts));
   const jAt = (x, z, wi, ux, uz) => {
     let d = 18;
     for (const [rx, rz, rr] of rbts) d = min(d, hypot(rx - x, rz - z) - rr);
-    for (const s of gAt(x, z)) {
-      if (s[9] || s[8] > 4 || s[7] === wi) continue;
-      const sd = segDist(x, z, s[0], s[1], s[2], s[3]);
-      const dt = abs(ux * s[5] + uz * s[6]), o = ways[s[7]], me = ways[wi];
-      const over = o.y>me.y || o.y===me.y && s[7]>wi;
+    const me=ways[wi];
+    for (const [a,b,A,B,w,u,v,i,c,separate] of gAt(x, z)) {
+      if (separate || c > 4 || i === wi) continue;
+      const sd = segDist(x,z,a,b,A,B);
+      const dt = abs(ux*u+uz*v), o = ways[i];
+      const over = o.y>me.y || o.y===me.y && i>wi;
       // 고속,도시고속 일방 램프가 얕게(약 60도 안) 합류,분기하는 곳은 교차로가 아니므로 위에 그려지는 쪽 차선은 그대로 둔다
-      if (dt < .85) { if (!(dt > .5 && s[8] < 2 && me.c < 2 && o.o && me.o && !over)) d = min(d, sd - (s[4] + 1.5)); }
+      if (dt < .85) { if (!(dt > .5 && c < 2 && me.c < 2 && o.o && me.o && !over)) d = min(d, sd - (w + 1.5)); }
       // 나란히 겹친 차도는 위에 그려지는 쪽(ry 큰 쪽)만 차선을 남긴다: 둘 다 지우면 올림픽대로 합류부처럼 넓은 민짜 아스팔트가 된다
-      else if (over && _st > .02 && _st < .98 && sd < s[4] + 1.2) d = min(d, (sd - s[4]) * 4);
+      else if (over && _st > .02 && _st < .98 && sd < w + 1.2) d = min(d, (sd - w) * 4);
     }
     return SM?.cross?.(x,z,ux,uz,d) ?? d;
   };
@@ -707,12 +708,14 @@ function buildChunkMesh({buffer:buf, lod, arch:skip, nbBufs, xw, hd, walls}) {
     const E = [], ends = [0, last];
     // 높이 상한 0인 교대는 주변 평균 지형 대신 접속 차로와 같은 지면에서 시작한다.
     const endC = ends.map((idx, e) => {
-      const p = P[idx], [nx,nz] = segN(P,idx);
-      const hy = maskHan ? hanHit(p[0], p[1], nz, -nx, 1) : null;
-      const k = sk(p);
-      if(grade?.[e]!=null)return [(E[e]=grade[e])>0,hy];
-      E[e] = SM?.e(k) ?? PROFILE[17]?.[k];
-      return [exp ? hy != null || E[e] !== 0 && !!(r.f & (e ? RFLAG_CONT1 : RFLAG_CONT0)) : fromCenter(p) > 228 || brE[k]?.[0] > 1, hy];
+      const p=P[idx], k=sk(p), cap=grade?.[e];
+      let hy=null;
+      if(maskHan) {
+        const [nx,nz]=segN(P,idx);
+        hy=hanHit(p[0],p[1],nz,-nx,1);
+      }
+      E[e] = cap ?? SM?.e(k) ?? PROFILE[17]?.[k];
+      return [cap!=null ? cap>0 : exp ? hy != null || E[e] !== 0 && !!(r.f & RFLAG_CONT0 << e) : fromCenter(p) > 228 || brE[k]?.[0] > 1, hy];
     });
     const c0 = endC[0][0], c1 = endC[1][0], isLow = exp ? tier == 3 && !c0 && !c1 : c && !(c0 && c1) && tot <= 45 && !grade?.some(Boolean);
     if (exp ? (isLow ? tot >= 6 : tot >= 4 || c0 || c1) : (tot >= 22 || c0 || c1)) {
@@ -798,7 +801,7 @@ function buildChunkMesh({buffer:buf, lod, arch:skip, nbBufs, xw, hd, walls}) {
       }
       ribbon(rp, w, ry, rCol, rCode + (SM?.paint?.(rp,P,r) || 0), rCode ? (ex, ez, i) => clamp((min(jc[i], ji(ex, ez, i)) + 6) / 24, 0, 1) : 0);
       // 고속화도로(c0)와, 끝이 고속화도로에 닿고 건물 없는 일방 램프(c1, c2)에는 보도를 깔지 않는다: 비탈을 따라 흰 띠(벽처럼 보임)가 생기던 것 (성수JC 2026-12-12)
-      const hw = w * .5, noSw = !c || r.f===64 || (r.o && c <= 2 && [P[0], P.at(-1)].some(p => onRoad(...p, 3, 0)) && !P.some((p, i) => i % 3 == 0 && [1, -1].some(s => [8, 16].some(d => hitsBldg(p[0] + norms[i][0] * s * (hw + d), p[1] + norms[i][1] * s * (hw + d))))));
+      const hw = w * .5, noSw = !c || controlled(r) || (r.o && c <= 2 && [P[0], P.at(-1)].some(p => onRoad(...p, 3, 0)) && !P.some((p, i) => i % 3 == 0 && [1, -1].some(s => [8, 16].some(d => hitsBldg(p[0] + norms[i][0] * s * (hw + d), p[1] + norms[i][1] * s * (hw + d))))));
       const swFull = noSw ? 0 : PROFILE[5][c], runs = [], offsets = [], cands = swFull > 1.8 ? [swFull, 1.8] : [swFull];
       for (const s of swFull ? [1, -1] : []) {
         let q = [], qLen = 0, qW = 0;
@@ -863,7 +866,9 @@ function buildChunkMesh({buffer:buf, lod, arch:skip, nbBufs, xw, hd, walls}) {
   if (isNear) {
     const node = {};
     ways.forEach((r, wi) => {
-      if (r.c <= 4 && !r.b && !r.t) r.pts.forEach((p, i) => (node[sk(p, 2)] ||= [p[0], p[1], []])[2].push([wi, i]));
+      // A controlled-access gore and a tunnel mouth are not pedestrian crossings.
+      if (r.c <= 4 && !r.b && !r.t && !controlled(r))
+        r.pts.forEach((p, i) => (node[sk(p, 2)] ||= [p[0], p[1], []])[2].push([wi, i]));
     });
     for (const k in node) {
       const [jx, jz, arms] = node[k], dirs = []; let maxHW = 0, minDot = 1;
