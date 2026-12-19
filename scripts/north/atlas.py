@@ -8,6 +8,7 @@ import zlib
 from collections import defaultdict
 import numpy as np
 import shapely as geom
+from grounds import green_pads
 from sources import OUT, PUBLIC, LON, LAT, KX, KZ, MACRO, landmarks, country, HERITAGE
 
 DEST = PUBLIC / 'north'
@@ -93,6 +94,7 @@ def main():
     for site in HERITAGE:
         place = {k: v for k, v in site.items() if k not in ('exclude', 'ways', 'trim')}
         sites.append(dict(place, estimated=True))
+    green_pads(sites)
     # Local paths for anonymous walkers. Never part of the public directory or traffic graph.
     walks = json.loads(Path(__file__).with_name('promenades.json').read_text())
     for p in sites:
