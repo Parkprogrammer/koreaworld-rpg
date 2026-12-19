@@ -1,29 +1,31 @@
 # KO-OP design principles
 
-**UI/UX baseline 0.2**　[한국어](README.md)　[In-game HUD](#in-game-hud)　[Proposed CSS variables](tokens.css)
+**UI/UX baseline 0.3**　[한국어](README.md)　[In-game HUD](#in-game-hud)　[PR review process](#pr-review-process)
 
 Home helps a player **decide what to do next**. PC Help helps a player **find the key for an action they already have in mind**. Start each new screen with a sentence describing the player's task. That task determines how much to show and what can be collapsed.
 
-**Baseline** describes [markup](../index.html#L526), [shared styles](../src/ui/ui.css) and [behavior](../public/ui/menu.js) on `feat/refine-menu-home-and-pc-help`. **Proposal** marks guidance for other screens. Follow these principles for all UI/UX work, including new features. Items marked for review remain open. Major changes require [branch review and screenshots](../AGENTS.md#61-required-uiux-review).
+**Every UI/UX improvement and addition requires a PR and Main Contributor approval.** Follow the [PR review process](#pr-review-process) for small fixes and new screens too. Reuse [shared controls](../public/ui/controls.css), [screen layouts](../public/ui/screens.css) and the [exploration HUD](../src/ui/exploration.css). **Baseline** describes current game behavior. **Proposal** marks an option to consider for other screens.
 
-## 1. Three ways to organize a screen
+## 1. Organize the screen around the current action
 
 ### Choosing an action on Home
 
-![Menu Home in Korean with player status, a destination, three shortcuts, the current location and collapsed groups.](references/menu-home.png)
+| Desktop Home | Touch Home |
+| --- | --- |
+| ![Status and shortcuts on the left with grouped tools on the right](changes/menu-controls/menu0/pc-after.png) | <img src="changes/menu-controls/menu0/mobile-after.png" width="190" alt="Status and destination lead a single column"> |
 
-**Baseline**　Read down from player status to today's destination, search, map and phone shortcuts, then location and grouped features. Even with My Day closed, the player can see how many powers they have. View destination and Hide goal sit together with one emphasized action.
+**Baseline**　Group player status, today's destination, search, map and phone shortcuts, and current location. Put grouped tools to the right on wide screens and below on narrow ones. Keep the power count visible when My Day is closed. Emphasize one action in the View destination and Hide goal pair.
 
 **Proposal**
 
 - Show facts that affect a decision before the player expands a group. For a journey, show the fare and duration together.
 - Reserve shortcuts for repeated actions. Three slots fit Home. Other screens may need fewer.
-- Pair each group title with examples and a disclosure indicator. Expand across the row and scroll only as far as needed to reveal the group. Keep the player's place.
+- Pair each group title with examples and a disclosure indicator. Expand within the group and scroll only as far as needed to reveal the group. Keep the player's place.
 - Remove empty goal space. Keep a way to recover a goal the player chose to hide.
 
 ### Finding and comparing controls in PC Help
 
-![First viewport of PC Help in Korean with a search field and three columns of actions paired with keys.](references/pc-help.png)
+![First viewport of PC Help in Korean with a search field and columns of actions paired with keys.](changes/menu-controls/menu3/pc-after.png)
 
 **Baseline**　Categories sit open below search. Actions align left and keys align right. Players can search by “map” or “M”. Narrow PC windows lose columns. Touch devices get collapsible categories and a keyboard switch.
 
@@ -44,7 +46,7 @@ While walking, players should see **where to go and what they can do now** at a 
 | --- | --- |
 | Persistent actions and status | Stack the minimap, location and schedule at top left. Keep shared commands and character status at top right. Use white line icons with a subtle shadow for top commands. Include key hints on desktop. |
 | Goals and progress | Use gold for the schedule and wishes. Show an activity icon, name, direction and distance. Select the location for details. Collapse the wish to a star and title at bottom left. |
-| Movement and controls | On touch screens, keep the movement stick at bottom left and jump at bottom right. Prompts must leave both controls in place and accessible. Aim for at least 44 × 44px hit areas on new touch controls. |
+| Movement and controls | On touch screens, keep the movement stick at bottom left and jump at bottom right. Prompts must leave both controls in place and accessible. Use hit areas of at least 44 × 44px for touch controls. |
 | Nearby interactions | Offer actions as targets come into range. Combine duplicate prompts and buttons for the same action. Keep secondary actions reachable, as in the [subway and wish examples](changes/compact-prompts/README.md). |
 
 **Style baseline**　Start 20px inside the safe area on desktop and 12px on touch screens. The collapsed schedule uses 16px activity names on desktop and 14px on touch. Use `#ffdc87` for the activity badge and Stop button, and `#ffda76` for direction and distance. Use the `--hud-edge` text shadow over busy scenery. Change the icon or label as well when the state changes.
@@ -66,33 +68,37 @@ While walking, players should see **where to go and what they can do now** at a 
 
 Press `F` or tap to perform the displayed action. Show the closest action first and offer More or a long press to choose among several actions. Keep fly, run and jump visible on touch. Keep vehicle entry, camera controls, automatic flight and the subway map accessible from the travel group on the menu home tab.
 
+### When activities compete for space
+
+Keep the information needed for the current action and a way to stop it. Pause timed prompts while another screen hides them. Restore contextual controls and prompts when the activity ends.
+
+| State | Keep visible | Reveal on demand |
+| --- | --- | --- |
+| [Exploration and interiors](changes/home-and-story/README.md) | Place the clock and news beside the minimap and location below it. Keep the clock and news separate even in narrow desktop windows. | Open location details under the map. Group interior actions such as exit and lighting in a stable position. |
+| [Story choices](changes/arrival-story/README.md) and [wishes](changes/citizen-wish/README.md) | Start with a compact preview from the first story on desktop and touch. Keep the timer and watch option accessible when expanded. | Open the preview to see the situation and equally weighted choices. Show mood and repeat preferences under More. |
+| [Missions and activities](changes/hud-activities/README.md) | Collapse to one line with the next destination and distance. Make the whole line reopen the mission. | Put steps, instructions and cancellation inside. Release the body space on collapse. |
+| [Vehicles and wanted status](changes/world-screens-driving/README.md) | Group speed, fuel and durability at the lower right. Show the beacon and stars below the profile. | Hide station prompts while aboard, even when stopped, on [desktop](changes/pc-drive-metro/README.md) and [touch](changes/mobile-drive-metro/README.md). Restore nearby station access on exit. |
+| [Racing](changes/compact-race-quest/README.md) | Add nitro to the normal instruments. Show next gate direction and distance, progress and elapsed time above. | Put course name, restart and exit under More. Restore touch controls for radio, camera, vehicle type and auto drive after racing. |
+
+| Mobile race | Collapsed mission |
+| --- | --- |
+| <img src="changes/compact-race-quest/race/mobile-after.png" width="210" alt="Race with nitro on the regular dashboard"> | <img src="changes/compact-race-quest/quest/mobile-after.png" width="210" alt="Destination and distance in one row"> |
+
 ## 2. Shared styles
 
-Prefer [existing global variables](../index.html#L57). The first two columns describe the baseline. The final column proposes how to use it.
+### Color and type
 
-| Role | Current value | Proposed use |
-| --- | --- | --- |
-| Menu surface | `rgba(10,13,20,.95)` | Keep the city from competing with longer text. During play, add contrast locally around HUD text and icons. |
-| Title, body, supporting text | `--ink`, `--ink-2`, `--ink-3` | White for names and key values, muted blue-gray for details. Keep necessary costs and conditions above the faintest level. |
-| Boundaries | `--line`, `--line-hi` | Use for groups and inputs when spacing alone is insufficient. Keep list rows inside a shared border. |
-| Selection and primary action | `#090d14` on `#f8fafc` | Use for selected tabs and standard confirmations. Group tabs at the top to distinguish navigation from actions. |
-| Navigation and focus | `#a8deff` heading, `#8fdafa` focus | Categories, routes and keyboard focus. Communicate selection through shape and state attributes as well. |
-| Goals and progress | `#ffdc8e` goal action, `#ffda90` level | Reserve for destinations, rewards and progress. Use white for ordinary confirmation or start actions. |
+Use variables from [shared controls](../public/ui/controls.css) and [game screens](../public/ui/screens.css). The [token examples](tokens.css) are for reference only. Game entry points do not import them.
 
-Keep the profile gradient specific to the player summary. The scope of gold is open for review.
+| Role | Baseline |
+| --- | --- |
+| Surface and boundary | Use `--task-bg` and `--task-rule` for compact panels. Group related rows on one surface and separate them with space. |
+| Title and body | Use `--task-text` for names and values and `--task-soft` for explanations. Keep prices, conditions and time limits legible before a choice. |
+| Tabs and primary action | Mark the active top tab with `--gold` text and a 3px underline. Emphasize confirmation or start with a light surface and dark text. |
+| Progress and focus | Use `--task-accent` for goals, rewards and completion and `--task-sky` for hints and keyboard focus. Pair color with a check, underline or state label. |
+| Icons and shadows | Use shared line icons for controls. Emoji can express mood and story cues. Keep text shadows on HUD labels over the world. Remove them inside panels, including [shortcut tabs and keys](changes/shortcut-type/README.md). |
 
-### Type and spacing
-
-**Baseline**　The stack is `Pretendard Variable, system-ui, -apple-system, sans-serif`. Sizes below are CSS pixels at default zoom.
-
-| Role | Current size and weight | Proposed use |
-| --- | --- | --- |
-| Window and player titles | Menu 16 / 900, profile 16 | One leading item per area |
-| Group and Help headings | 14 and 13.5 | Short, concrete names |
-| Body, button, Help row | 13, 12.5 / 700, 12.5 / 550 | Start at 1.5 line height for prose and 1.35 for short lookup rows |
-| Caption and key | 12 and 10.5 / 700 monospace | Keep key styling for keys. Use tabular numbers for time, XP and prices. |
-
-**Proposal**　Start with 6 to 8px between icon and text, 8px between siblings, 12px between sections and 14px inside a window. Retain the 18px wide Home inset and 10px Help column gap. Start with radii of 8px for tabs, 9px for buttons, 10px for tiles, 12px for groups and 14px for menus. Let short rows share a surface.
+Use `--task-font` with a starting body line height of 1.5. Align changing times, distances and prices with tabular figures. Reserve keycaps for real shortcuts.
 
 ### In-game controls and reading sizes
 
@@ -107,7 +113,7 @@ Use [controls.css](../public/ui/controls.css) for mission HUDs, indoor tools, ga
 
 Allow 6px between targets, 12px inside compact panels and 16px between groups. A small glyph sits inside the full target. Allow wrapping and scroll long panels. Use tabular figures for changing values. Show the action name on touch and put keyboard hints on desktop only. Give selected items a shape or weight change, presses immediate feedback and keyboard focus a visible outline.
 
-Place active tasks clear of the map, profile and thumb controls. Keep the destination readable when actions are collapsed. Reuse the vehicle instruments during races, with nitro visible only while racing. Pause incidental prompts behind a blocking screen.
+Measure a small icon or checkbox together with its clickable label. Keep adjacent hit areas separate.
 
 ## 3. Components and input
 
@@ -125,28 +131,25 @@ Suspend gameplay movement while a dialog is open. Contain focus and restore it o
 
 ## 4. Screen size and input mode
 
-**Baseline**
+- **Separate layout from input.** [Home](changes/menu-controls/README.md) splits at a viewport width of 900px with a 42% overview and grouped tools on the right. Stack below that. Size Help columns around 248px. Keep keyboard hints in narrow desktop windows and touch targets on landscape phones.
+- **Reflow before shrinking text.** At 520px or less, give [map search](changes/menu-controls/atlas/mobile-after.png) a full row and put scope and landmarks below. On short screens scroll the body so the last row and inputs clear pinned controls.
+- **Preserve ID proportions.** Put the [first citizen's wish](changes/citizen-wish/README.md) beside the ID on desktop and above it on portrait phones. Scale the portrait, type and spacing together inside the card. Keep the introduction, schedule and both start choices readable outside it.
+- **Rotate the phone layout.** Use 15:31 in portrait. In landscape at least 450px wide and at most 500px high, [rotate to 31:15](changes/menu-controls/ph568/mobile-after.png) and split Home and conversations into two columns. Keep message inputs clear of the home gesture.
 
-- The menu caps at 864 × 640px with 16px outer margins and accounts for `--uiz`.
-- At a menu container width of 680px or more, collapsed PC Home groups form two columns. Expanded groups span both. At 540px or less the profile adjusts spacing and text layout.
-- PC Help fits three, two or one columns at a preferred minimum of 248px each. Below that, use the available width. A narrow desktop window retains desktop controls.
+## 5. Screen patterns and review
 
-**Proposal**
+| Screen | What to preserve |
+| --- | --- |
+| [Game panels](changes/world-screens-driving/README.md) | Life, Friends and Citizens, Quests, Search, Settings and Map share navigation and close placement. Keep the frame stable across sub-tabs. |
+| [Menus and lists](changes/menu-controls/README.md) | Switch between Home, Places, Settings and Help inside one frame. Show the name and coordinates before saving a place. Order collections by completion indicator, description and action. Make checkbox labels clickable. |
+| [Phone apps](changes/phone-apps/README.md) | Prioritize time, schedule, balance and frequent apps. Tailor color and information to each app. Keep back, home, search and input recovery consistent. |
+| [Secondary menus](changes/secondary-menus/README.md) | Show course length, time of day and rewards before a race. Explain where photos go and when players must attach saved files themselves. Keep proposal and JSON copy actions available for contributions. |
 
-- Adapt columns, spacing and wrapping before shrinking ordinary text. Scroll the body on short screens and keep the last item clear of pinned actions.
-- For physical objects like ID cards and phones, scale the internal image, text and spacing together. Lay out external prose and controls separately. Offer magnification or readable details outside the object when small.
-- Aim for 44 × 44px hit areas on new touch controls. Some Home controls are 36px or 40px tall. Review spacing before changing them. Keep touch instructions available without hover.
+### PR review process
 
-## 5. Rollout and review
-
-**Proposal**　Change one surface at a time. The first comparison is available below.
-
-| Order | Surface | First change | Preserve |
-| --- | --- | --- | --- |
-| 1 | [Citizen ID comparison](changes/citizen-id/README.md) | Review a white primary “Live as this person” with a secondary “Start as myself” | Card proportions, portrait and complete introduction |
-| 2 | Map and places | Align save labels and feedback with Home | Destination, distance and space for map gestures |
-| 3 | [In-game HUD](#in-game-hud) and dialogue | Review how players select an action when several targets are in range | Time limits, sightlines and dialogue choices |
-| 4 | Phone | Align back behavior, focus and input handoff | Device proportions and app-specific controls |
+1. Open a feature branch PR for every UI/UX improvement and addition. Never push or merge directly into `main`, even for a small fix or a purely additive feature.
+2. For substantial changes to layout, hierarchy, navigation, interaction or style, capture the existing screen before editing. Repeat under matching conditions, commit the images and bilingual README on the branch and link them from the PR following [AGENTS.md §6.1](../AGENTS.md#61-required-uiux-review). Include any existing flow substantially changed by a new feature.
+3. **Request review from at least one Main Contributor and obtain explicit approval from at least one Main Contributor before merging through the PR.** If the Main Contributor requesting the work personally reviews and explicitly approves it, only the separate reviewer request is optional. Record that approval on the PR. The original request does not count as approval.
 
 ### Before and after a screen change
 
@@ -157,10 +160,7 @@ Suspend gameplay movement while a dialog is open. Contain focus and restore it o
 - [ ] Compare captures at 1280 × 720, 390 × 844 and 844 × 390. Include 320px widths and in-game zoom where relevant.
 - [ ] After building, check for zero overlaps with `npm run ui:overlap`. Inspect card proportions, clipping and hierarchy separately.
 - [ ] Provide English for new Korean strings. Check omissions with `node scripts/i18n-extract.mjs --missing`.
-
-### Two decisions for review
-
-1. **Gold.** The draft reserves gold for goals and progress. Review the white and gold options in the linked comparison before extending gold to starting a citizen's day.
-2. **Icons.** The draft uses line icons for controls and allows emoji for profiles and emotional cues in stories. Defer bulk replacement.
+- [ ] After starting, collapsing and leaving an activity, are controls restored? Compare entering a race, racing and resuming regular driving.
+- [ ] Does the PR cover scope and checks, with linked comparisons for major changes? Has a Main Contributor explicitly approved before merge?
 
 [Project guidance](../AGENTS.md)　[Overlap coverage](../scripts/ui-overlap-check.mjs)　[PC Help logic](../public/ui/menu.js#L86)

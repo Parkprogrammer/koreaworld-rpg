@@ -7,6 +7,13 @@
 - [ ] Makes the game more real, faster or clearer, with nothing worse (merged work is credited in CONTRIBUTORS.md)
 - [ ] New data or assets have a compatible license (MIT, CC0-1.0, CC-BY-4.0, ODbL-1.0) and no personal information
 
+## UI/UX improvements and additions
+<!-- Applies even to a single control or a new screen. See AGENTS.md §6.1 and design-principle/README.en.md. -->
+- [ ] Followed the KO-OP design principles and described the affected screens and input modes.
+- [ ] For major changes to existing screens, linked the branch's before/after captures and bilingual README.
+- [ ] Requested review from at least one Main Contributor. A separate request is optional when the Main Contributor requesting the work personally reviews and explicitly approves the change.
+- [ ] Before merging, recorded explicit approval from at least one Main Contributor on this PR.
+
 ## Assets only
 - [ ] `npm run assets:check` passes (meters, +Y up, base at y = 0, within budget)
 - [ ] `ownWork` or `sourceUrl` given (and `attribution` for CC BY)
