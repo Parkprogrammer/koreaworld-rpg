@@ -1,15 +1,16 @@
-// 효과음: 발소리(걷기, 달리기, 착지), 빗소리, 차 엔진(전기차는 저속 경고음), 타이어 미끄러짐, 충돌.
+// 효과음: 발소리(걷기, 달리기, 착지, 바닥별), 빗소리, 바람, 천둥, 차 엔진(전기차는 저속 경고음), 타고 내리는 문과 시동, 타이어 미끄러짐, 충돌,
+// 폭발과 불, 헬기,경비행기, 따릉이, 물에 뛰어들기와 헤엄.
 // 메뉴 설정 '효과음'(ui/menu.js fx, 기본 켜짐)을 켤 때만 불러온다. 계산은 sfx-core.js, 문맥은 경적,거리 소리와 같은 globalThis.__koopAC.
 // 표본은 sfx/manifest.json 에 적힌 것만 처음 들릴 때 받는다(초기 전송량 0). 표본이 없거나 못 받으면 그 소리는 그 자리에서 합성한다.
 // 화면마다 한 번 상태를 읽어 목표가 바뀔 때만 음량을 예약한다. 탭이 숨거나 끄면 소리를 줄이고 고리를 멈춘다.
-import { stepsBetween, engineKind, engineMix, rainLevel, crashLevel } from './sfx-core.js';
+import { stepsBetween, engineKind, engineMix, rainLevel, crashLevel, groundSurface, windLevel, thunderAt, distGain } from './sfx-core.js';
 
 const TAU = .12, MASTER = .55;
 
 export function createSfx({ G = () => globalThis.__game, AC = globalThis.AudioContext || globalThis.webkitAudioContext, doc = globalThis.document, base = doc?.baseURI, fetchFn = globalThis.fetch?.bind(globalThis), raf = globalThis.requestAnimationFrame?.bind(globalThis) } = {}) {
   let ctx = null, master = null, on = false, frame = 0, manifest = null, noise = null;
   const bufs = new Map(), loading = new Map(), loops = {}, targets = new WeakMap();
-  let lastPhase = NaN, lastT = 0, airT = 0, wasGround = true, lastCrash = -Infinity, lastSpeed = 0, stepI = 0;
+  let lastPhase = NaN, lastT = 0, airT = 0, lastMode = '', lastAir = false, lastFlash = 0, lastSwim = false, lastStroke = 0, lastVy = 0, lastWreck = false, wasGround = true, lastCrash = -Infinity, lastSpeed = 0, stepI = 0;
 
   const ensure = () => {
     if (!AC) return null;
@@ -38,12 +39,12 @@ export function createSfx({ G = () => globalThis.__game, AC = globalThis.AudioCo
   };
 
   // 한 번 나는 소리. 표본이 있으면 그것을, 없으면 synth(out, t) 로 합성
-  function shot(name, gain, synth, rate = 1) {
-    if (!ensure() || ctx.state !== 'running') return;
-    const t = ctx.currentTime, g = ctx.createGain(); g.gain.value = gain; g.connect(master);
+  function shot(name, gain, synth, rate = 1, delay = 0) {
+    if (!ensure() || ctx.state !== 'running' || !(gain > .002)) return;
+    const t = ctx.currentTime + delay, g = ctx.createGain(); g.gain.value = gain; g.connect(master);
     const b = sample(name, stepI += 1 + (Math.random() * 3 | 0)); // 같은 발소리가 연달아 나지 않게 건너뛰며 고름
     if (b) { const s = ctx.createBufferSource(); s.buffer = b; s.playbackRate.value = rate * (.94 + Math.random() * .12); s.connect(g); s.onended = () => { s.disconnect(); g.disconnect(); }; s.start(t); return; }
-    const end = synth(g, t); setTimeout(() => g.disconnect(), (end - t) * 1e3 + 200);
+    const end = synth(g, t); setTimeout(() => g.disconnect(), (end - ctx.currentTime) * 1e3 + 200);
   }
   // MP3 는 앞뒤에 인코더 무음을 붙인다. 고리는 이음매가 맞춰져 있으니 그 무음만 빼고 돌린다(초)
   function edges(b) {
@@ -127,10 +128,17 @@ export function createSfx({ G = () => globalThis.__game, AC = globalThis.AudioCo
     const driving = mode === 'drive' && !fleet?.isAircraft && car;
 
     // 발소리: 걷거나 달릴 때 다리 그림이 땅에 닿는 박자마다. 자전거, 헤엄, 탈것 안에서는 없음
-    const walk = mode === 'walk' && !riding && !st.bike && !st.swimP?.on;
-    const sp = g.velVec ? Math.hypot(g.velVec.x, g.velVec.z) : 0, run = sp > 3;
+    const swim = !!st.swimP?.on, walk = mode === 'walk' && !riding && !st.bike && !swim;
+    const sp = g.velVec ? Math.hypot(g.velVec.x, g.velVec.z) : 0, run = sp > 3, P = st.pos || { x: 0, y: 0, z: 0 };
+    const W = g.weather, indoor = !!(st.home?.active || doc?.body?.classList?.contains?.('ci-inside'));
     if (walk && st.onGround && sp > .5 && Number.isFinite(lastPhase)) {
-      for (let n = stepsBetween(lastPhase, st.walkPhase); n > 0; n--) shot(run ? 'step_run' : 'step_walk', run ? .5 : .32, (o, t) => synthStep(o, t, run));
+      const n = stepsBetween(lastPhase, st.walkPhase);
+      if (n) {
+        // 발밑 소리: 실내, 눈, 풀,흙, 젖은 길. 그 외(콘크리트,아스팔트)는 걷기와 뛰기 표본이 따로 있다
+        const h = g.heightAt?.(P.x, P.z), surf = groundSurface({ indoor, cover: g.coverAt?.(P.x, P.z) ?? 0, ground: !(P.y > (h ?? P.y) + .6), snow: W?.snowCover || 0, wet: W?.wetCover || 0 });
+        const name = surf ? 'step_' + surf : run ? 'step_run' : 'step_walk', rate = surf && run ? 1.12 : 1;
+        for (let k = n; k > 0; k--) shot(name, run ? .5 : .32, (o, t) => synthStep(o, t, run), rate);
+      }
     }
     lastPhase = st.walkPhase;
     // 착지: 0.35초 넘게 떠 있다가 닿으면 한 번 크게
@@ -138,8 +146,54 @@ export function createSfx({ G = () => globalThis.__game, AC = globalThis.AudioCo
     wasGround = !!st.onGround;
 
     // 비: 밖에서는 그대로, 차 안에서는 지붕에 떨어지는 소리처럼 조금 작게
-    const rain = rainLevel(g.weather?.mode, g.weather?.liveData?.precipMm) * (driving ? .7 : 1) * (mode === 'fly' ? .4 : 1);
+    // 실내에서는 창 너머로 작게(우리 집, 가게 안)
+    const flying = mode === 'drive' && !!fleet?.isAircraft, shelter = indoor ? .25 : driving ? .7 : flying || mode === 'fly' ? .4 : 1;
+    const rain = rainLevel(W?.mode, W?.liveData?.precipMm) * shelter;
     if (rain > 0) ramp(loop('rain', synthRain).g.gain, rain * .5, .8); else quiet('rain');
+    // 바람: 실제(또는 평년) 풍속. 슈트 비행은 flight-fx 가 바람 소리를 낸다
+    const wind = mode === 'fly' || flying ? 0 : windLevel(W?.liveData?.windSpeedMs, W?.mode) * (indoor ? .15 : driving ? .35 : 1);
+    if (wind > 0) ramp(loop('wind', synthRain).g.gain, wind * .3, 1.2); else quiet('wind');
+    // 천둥: 번개 빛(weather.flash)이 켜지는 순간부터 거리만큼 늦게
+    const fl = W?.flash || 0;
+    if (fl > 0 && !lastFlash) { const th = thunderAt(); shot('thunder', th.gain * (indoor ? .5 : 1), (o, t) => synthCrash(o, t, true), th.far ? .85 : 1, th.delay); }
+    lastFlash = fl;
+
+    // 따릉이: 페달과 체인 소리, 빠를수록 크고 빠르게
+    if (mode === 'walk' && st.bike && st.onGround && sp > .5) { const L = loop('bike', synthSkid); ramp(L.g.gain, Math.min(1, sp / 6) * .4, .15); setRate(L, .75 + Math.min(.6, sp / 16)); } else quiet('bike');
+
+    // 물: 들어가는 순간 첨벙(떨어진 속도만큼), 헤엄치면 팔 젓는 박자(swim.js 의 ph 가 한 바퀴 돌 때)마다
+    if (swim && !lastSwim) shot('splash', Math.min(1, .35 + Math.abs(lastVy) / 12), (o, t) => synthCrash(o, t, false));
+    const ph = st.swimP?.ph ?? 0;
+    if (swim && lastSwim && ph < lastStroke - .5 && sp > .2) shot('swim', .4, (o, t) => synthStep(o, t, false));
+    lastSwim = swim; lastStroke = ph; lastVy = st.vy || 0;
+
+    // 타고 내리기: 문 닫는 소리, 내연기관은 이어서 시동. 전기차는 문 소리만, 스쿠터는 시동만
+    if (mode !== lastMode && lastMode) {
+      const spec = fleet?.currentSpec, kind = engineKind(spec);
+      if (mode === 'drive' && kind !== 'air') {
+        if (kind !== 'moto') shot('door_close', .55, (o, t) => synthStep(o, t, true));
+        if (kind === 'moto') shot('moto_start', .5, (o, t) => synthCrash(o, t, false));
+        else if (kind === 'car' || kind === 'diesel') shot('engine_start', .45, (o, t) => synthCrash(o, t, false), kind === 'diesel' ? .8 : 1, .45);
+      } else if (mode === 'drive' && kind === 'air') shot('door_close', .45, (o, t) => synthStep(o, t, true));
+      else if (lastMode === 'drive' && !lastAir && engineKind(spec) !== 'moto') shot('door_close', .55, (o, t) => synthStep(o, t, true));
+    }
+    lastMode = mode; lastAir = flying;
+
+    // 헬기, 경비행기: 회전익과 프로펠러 고리. 빠를수록 조금 높게
+    if (flying && car) {
+      const spec = fleet.currentSpec, name = spec?.kind === 'heli' ? 'heli' : 'plane', v = Math.hypot(g.velVec?.x || 0, g.velVec?.y || 0, g.velVec?.z || 0);
+      const L = loop(name, synthEngine(name === 'heli' ? 22 : 60)); ramp(L.g.gain, .5, .4); setRate(L, .9 + Math.min(1, v / (spec?.maxSpeed || 70)) * .3);
+      quiet(name === 'heli' ? 'plane' : 'heli');
+    } else { quiet('heli'); quiet('plane'); }
+
+    // 내 차 폭발과 불: 차 안이면 그대로, 밖이면 거리만큼 작게
+    if (car?.pos) {
+      const d = driving ? 0 : Math.hypot(car.pos.x - P.x, car.pos.z - P.z), near = distGain(d, 8, 220), hp = car.hp ?? 100;
+      if (car.wrecked && !lastWreck) shot('explosion', Math.max(.25, near), (o, t) => synthCrash(o, t, true));
+      lastWreck = !!car.wrecked;
+      const burn = (car.wrecked || hp < 15) && hp < 100 ? near : 0;
+      if (burn > 0) ramp(loop('fire', synthRain).g.gain, burn * .35, .5); else quiet('fire');
+    }
 
     // 차
     if (driving) {

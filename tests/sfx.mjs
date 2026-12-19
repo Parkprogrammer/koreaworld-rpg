@@ -1,6 +1,6 @@
 // 효과음: 걸음 박자, 기어와 회전수, 전기차 경고음, 빗소리 세기, 충돌 세기 계산과, 가짜 WebAudio 로 돌린 재생기(발소리, 엔진, 비, 충돌, 끄기)
 import assert from 'node:assert/strict';
-import { stepsBetween, gearRpm, engineKind, engineMix, rainLevel, crashLevel, AVAS_MS } from '../public/sfx/sfx-core.js';
+import { stepsBetween, gearRpm, engineKind, engineMix, rainLevel, crashLevel, AVAS_MS, groundSurface, windLevel, thunderAt, distGain } from '../public/sfx/sfx-core.js';
 import { createSfx } from '../public/sfx/sfx.js';
 
 // 걸음: 반 바퀴(π)마다 한 발, 긴 프레임에도 두 발까지
@@ -35,6 +35,14 @@ assert.ok(rainLevel('rain', 0.5) < rainLevel('rain', 10) && rainLevel('rain', 10
 
 // 충돌: 살짝 스침은 조용, 7 m/s 이상은 큰 충돌
 assert.equal(crashLevel(1), null); assert.equal(crashLevel(4).big, false); assert.equal(crashLevel(9).big, true); assert.ok(crashLevel(40).gain <= 1);
+
+
+// 발밑, 바람, 천둥, 거리
+assert.equal(groundSurface({ cover: 0 }), ''); assert.equal(groundSurface({ cover: 2 }), 'grass'); assert.equal(groundSurface({ cover: 2, ground: false }), '', 'a deck over a park is hard');
+assert.equal(groundSurface({ cover: 2, snow: .8 }), 'snow'); assert.equal(groundSurface({ cover: 0, wet: .6 }), 'wet'); assert.equal(groundSurface({ indoor: true, snow: 1 }), 'indoor');
+assert.equal(windLevel(3), 0); assert.ok(windLevel(9) > 0 && windLevel(30) === 1); assert.equal(windLevel(2, 'wind'), .5);
+const tNear = thunderAt(0), tFar = thunderAt(1); assert.ok(Math.abs(tNear.delay - 700 / 343) < 1e-9 && tFar.delay > 11 && tFar.gain < tNear.gain, 'sound travels at 343 m/s');
+assert.equal(distGain(3), 1); assert.ok(distGain(40) < distGain(20)); assert.equal(distGain(300), 0);
 
 // ---- 가짜 WebAudio 재생기 ----
 let t = 1, started = 0, live = 0;
@@ -84,5 +92,33 @@ game.weather.mode = 'rain'; st.mode = 'walk'; sfx3.set(true); fr.shift()?.(); aw
 const R = sfx3.loops.rain; assert.ok(R.real, 'rain loop switched to the sample');
 assert.ok(Math.abs(R.src.loopStart - pad / 8000) < 1e-3 && Math.abs(R.src.loopEnd - (n + pad) / 8000) < 2e-3, 'encoder padding trimmed');
 sfx3.set(false);
+// 장면: 어떤 표본을 처음 부르는지로 확인(이름마다 파일 하나인 가짜 목록)
+const asked = [], names = ['step_grass', 'step_snow', 'step_indoor', 'step_walk', 'thunder', 'door_close', 'engine_start', 'moto_start', 'splash', 'swim', 'heli', 'plane', 'explosion', 'fire', 'wind', 'bike', 'rain'];
+const man2 = Object.fromEntries(names.map(n => [n, [n + '.mp3']]));
+const fetchLog = async u => { const f = String(u).split('/').pop(); if (f !== 'manifest.json') asked.push(f.replace('.mp3', '')); return { ok: true, json: async () => man2, arrayBuffer: async () => new ArrayBuffer(4) }; };
+const g4 = { st: { mode: 'walk', onGround: true, walkPhase: 0, pos: { x: 0, y: 0, z: 0 }, vy: 0, car: { speed: 0, drift: 0, hp: 100, pos: { x: 0, y: 0, z: 0 } } }, velVec: { x: 1.4, y: 0, z: 0 }, heightAt: () => 0, coverAt: () => 2,
+  weather: { mode: 'clear', liveData: { windSpeedMs: 2 }, flash: 0, snowCover: 0, wetCover: 0 }, fleet: { isAircraft: false, currentSpec: { id: 'sedan_mid', name: 'x', kind: 'car', maxSpeed: 36 } }, traffic: {} };
+const f4 = [], body = { classList: { has: new Set(), contains(c) { return this.has.has(c); } } };
+const sfx4 = createSfx({ G: () => g4, AC: function () { return ctx; }, doc: { hidden: false, body, addEventListener() {} }, base: 'http://x/', fetchFn: fetchLog, raf: f => (f4.push(f), 1) });
+sfx4.set(true); const run4 = async (k = 1) => { for (let i = 0; i < k; i++) { t += 1 / 60; f4.shift()?.(); } await new Promise(r => setTimeout(r, 5)); };
+const S = g4.st; await run4();
+S.walkPhase += 4; await run4(); assert.ok(asked.includes('step_grass'), 'park grass steps');
+g4.weather.snowCover = .9; S.walkPhase += 4; await run4(); assert.ok(asked.includes('step_snow'));
+g4.weather.snowCover = 0; body.classList.has.add('ci-inside'); g4.weather.mode = 'rain'; S.walkPhase += 4; await run4(); assert.ok(asked.includes('step_indoor'));
+assert.ok(Math.abs(sfx4.loops.rain.g.gain.value - rainLevel('rain') * .25 * .5) < 1e-9, 'rain muffled indoors');
+body.classList.has.clear(); g4.weather.mode = 'clear';
+g4.weather.liveData.windSpeedMs = 12; await run4(); assert.ok(sfx4.loops.wind.g.gain.value > 0, 'wind loop'); g4.weather.liveData.windSpeedMs = 2; await run4(); assert.equal(sfx4.loops.wind.g.gain.value, 0);
+g4.weather.flash = .8; await run4(); assert.ok(asked.includes('thunder')); await run4(); const s4 = started; await run4(2); assert.equal(started, s4, 'one thunder per flash, none while it stays lit'); g4.weather.flash = 0; await run4();
+S.mode = 'drive'; g4.velVec = { x: 0, y: 0, z: 0 }; await run4(); assert.ok(asked.includes('door_close') && asked.includes('engine_start'), 'door then ignition');
+S.mode = 'walk'; await run4(); g4.fleet.currentSpec = { id: 'scooter_125', kind: 'moto', maxSpeed: 30 }; S.mode = 'drive'; await run4(); assert.ok(asked.includes('moto_start'));
+S.mode = 'walk'; await run4(); g4.fleet = { isAircraft: true, currentSpec: { id: 'heli', kind: 'heli', maxSpeed: 74 } }; S.mode = 'drive'; await run4(); assert.ok(sfx4.loops.heli.g.gain.value > 0 && asked.includes('heli'));
+S.mode = 'walk'; g4.fleet = { isAircraft: false, currentSpec: { id: 'sedan_mid', kind: 'car', maxSpeed: 36 } }; await run4(); assert.equal(sfx4.loops.heli.g.gain.value, 0, 'rotor stops on leaving');
+S.vy = -8; await run4(); S.swimP = { on: true, ph: .9 }; g4.velVec = { x: 1, y: 0, z: 0 }; await run4(); assert.ok(asked.includes('splash'), 'splash on entry');
+S.swimP = { on: true, ph: .1 }; await run4(); assert.ok(asked.includes('swim'), 'stroke when the arm cycle wraps'); S.swimP = null;
+S.bike = true; g4.velVec = { x: 5, y: 0, z: 0 }; await run4(); assert.ok(sfx4.loops.bike.g.gain.value > 0); S.bike = false; await run4(); assert.equal(sfx4.loops.bike.g.gain.value, 0);
+S.car.pos = { x: 30, y: 0, z: 0 }; S.car.hp = 0; S.car.wrecked = true; await run4(); assert.ok(asked.includes('explosion') && sfx4.loops.fire.g.gain.value > 0, 'explosion and fire near the wreck');
+S.car.pos = { x: 500, y: 0, z: 0 }; await run4(); assert.equal(sfx4.loops.fire.g.gain.value, 0, 'far fire is silent');
+sfx4.set(false);
+console.log('[PASS] sfx: grass, snow and indoor steps, indoor rain, wind, one thunder per flash, door and ignition, scooter start, rotor, splash and strokes, bike chain, explosion and fire by distance');
 console.log('[PASS] sfx: samples listed in the manifest exist and replace synth loops without padding gaps');
 console.log('[PASS] sfx: steps follow the leg swing, 4 upshifts with rpm drops, EV warning under 20 km/h, rain scales with mm/h, crash once per 0.35 s, hidden tab and off stop everything');

@@ -64,3 +64,33 @@ export function crashLevel(imp) {
   if (v < CRASH_MIN) return null;
   return { big: v >= CRASH_BIG, gain: Math.min(1, .25 + (v - CRASH_MIN) / 14) };
 }
+
+// 발밑: 실내(가게 안, 우리 집) > 눈 덮임 > 젖은 길 > 흙,풀(지표 피복) > 콘크리트(''). 피복 번호는 chunk-format COVER_COL.
+// 숲, 공원,잔디, 캠퍼스 잔디, 습지, 농경지, 나무 밑 잔디는 풀, 운동장 마사토, 모래, 갯벌, 맨땅도 무른 땅이라 같은 소리로 둔다(단순화).
+// 지붕, 다리, 데크 위(ground 가 아님)는 피복과 상관없이 단단한 바닥
+export const SOFT_COVER = new Set([1, 2, 4, 5, 7, 8, 9, 10, 11, 12, 15]);
+export function groundSurface({ indoor = false, cover = 0, ground = true, snow = 0, wet = 0 } = {}) {
+  if (indoor) return 'indoor';
+  if (snow > .35) return 'snow';
+  if (ground && SOFT_COVER.has(cover)) return 'grass';
+  if (wet > .35) return 'wet';
+  return '';
+}
+
+// 바람: 10 m 풍속(m/s). 초속 4 m 아래(나뭇잎이 흔들리는 정도)는 들리지 않고 14 m 에서 가장 크게. 날씨가 바람이면 적어도 중간
+export function windLevel(ms, mode) {
+  const w = Math.max(0, Math.min(1, ((Number(ms) || 0) - 4) / 10));
+  return mode === 'wind' ? Math.max(.5, w) : w;
+}
+
+// 천둥: 번개가 친 뒤 소리가 오는 시간(초). 소리는 초속 343 m, 번개는 0.7 ~ 4 km 밖이라고 어림(추정). 멀수록 작게
+export function thunderAt(r = Math.random()) {
+  const km = .7 + r * 3.3;
+  return { delay: km * 1000 / 343, gain: Math.min(1, 1.4 / km) * .9, far: km > 2 };
+}
+
+// 거리 감쇠: ref m 안은 그대로, 그 밖은 거리에 반비례, max m 밖은 0
+export function distGain(d, ref = 8, max = 160) {
+  const v = Number(d) || 0;
+  return v >= max ? 0 : v <= ref ? 1 : ref / v * (1 - v / max);
+}
