@@ -39,3 +39,8 @@ wi[2].split(',').map(Number).forEach((v, i) => assert.ok(Math.abs(v - pwC[i] ** 
 const tb = JSON.parse(readFileSync(new URL('../public/data/worker-tables.json', import.meta.url), 'utf8'));
 assert.deepEqual(tb[17][15][1].slice(0, 3), [0.45, 0.45, 0.45], 'tables[17][15][1] is still the rooftop pot');
 console.log('PASS worker rooftop pots follow the season');
+// 창 화분대는 건물 난간색(검정, 고동)으로 물들지 않는다: 물들면 화분과 풀이 검은 덩어리가 된다
+const vw = readFileSync(new URL('../public/props/villa-windows.js', import.meta.url), 'utf8');
+assert.match(vw, /col: v === 2 \? ONE : col/, 'window racks keep their own colours');
+assert.match(vw, /const rack = \[\[bx\(1, 0\.008, 0\.3, 0, 0\.25, 0\.16\), steel\]/, 'rack shelf has its own steel colour');
+console.log('PASS window racks are not tinted by the rail colour');
