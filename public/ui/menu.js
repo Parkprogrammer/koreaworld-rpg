@@ -19,7 +19,8 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
     st.sens = s.sens; st.invY = !!s.inv; st.fpsCap = s.bat ? 30 : 0;
     D.body.classList.toggle('ui-z', s.zoom !== 100); D.body.style.setProperty('--uiz', s.zoom / 100);
     st.miniUp = s.mup;
-    for (const k of ['mini', 'keys']) { const e = $(k); if (e) e.style.display = s[k === 'keys' ? 'dock' : k] ? '' : 'none'; }
+    $('mini')?.classList.toggle('map-off', !s.mini);
+    if ($('keys')) $('keys').style.display = s.dock ? '' : 'none';
     // 도시 거리 소리(journey/city-sounds.js, 합성음): 켤 때만 불러옴, 기본 꺼짐
     if (s.snd || sndP) (sndP ||= import('../journey/city-sounds.js').then(m => m.createCitySounds({ P, st, toXZ }))).then(c => c.set(!!s.snd)).catch(() => {});
   }

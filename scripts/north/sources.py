@@ -168,6 +168,8 @@ def extract():
 
 
 def landmarks(db):
+    # Local ground corrections and planting clearances for capital landmarks.
+    plazas = json.loads((HERE / 'plazas.json').read_text())
     for key, osm_id, ko, en, height, elevation, angle, *region in json.loads((HERE / 'landmarks.json').read_text()):
         # Koup is mapped only at the track. Estimate the hall in the bright strip
         # parallel to it on three 10 m Sentinel-2 observations, offset NE.
@@ -191,9 +193,11 @@ def landmarks(db):
             lat -= 2.1 * math.sin(math.radians(angle)) / KZ
         yield dict(key=key, id=osm_id, name=ko, en=en, lat=round(lat, 7), lon=round(lon, 7),
                    **({'axisEstimated': True} if key == 'arch' else {}),
-                   **({'clear': [[0, 0, 119, 127], [-91, 0, 64, 91]]} if key == 'juche' else {}),
+                   **plazas.pop(key, {}),
                    **({'footprintEstimated': True} if estimate else {}),
                    h=height, y=elevation, angle=angle, **({'city': region[0]} if region else {})), shape
+    if plazas:
+        raise ValueError('Unknown plaza: ' + ', '.join(plazas))
 
 
 if __name__ == '__main__':

@@ -180,7 +180,8 @@ export function createAutopilot(X) {
     let v = c.get(k);
     if (v !== undefined) return v;
     m2[0] = min(e.L, b * 5); X.sample(e, m2, o7);
-    const tx = o7[2], tz = o7[3], hw = w * 0.5 - 0.1;
+    // Check both outer edges of the body before caching a lane offset.
+    const tx = o7[2], tz = o7[3], hw = w * 0.5;
     const ok = d => { const x = o7[0] - tz * (lo + d), z = o7[1] + tx * (lo + d); return X.road(x - tz * hw, z + tx * hw) && X.road(x + tz * hw, z - tx * hw); };
     if (ok(0)) v = 0; else { v = null; for (const d of RFD) if (ok(d)) { v = d; break; } }
     if (v === null) return 0;

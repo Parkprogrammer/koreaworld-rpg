@@ -104,6 +104,15 @@ assert.match(blueHour, /smoothstep\(\.035,\.12,vSunDirection.y\)\)\*\(1\.-uOvc\)
     assert.equal(programs.length,n);
     assert.deepEqual(Array.from(code.matchAll(/threeShaderData\[(\d+)\]/g), m=>assets[0][+m[1]]),programs);
   }
+  const facade = createRequire(import.meta.url).resolve('../src/surface-highlights.js');
+  const raw = readFileSync(facade,'utf8').replaceAll('\r\n','\n');
+  const skin = plugin.transform.call({emitFile(){assert.fail('extra facade fetch');}},raw,facade);
+  const fragments = Array.from(skin.matchAll(/threeShaderData\[(\d+)\]/g), m=>assets[0][+m[1]]);
+  const expected = Array.from(raw.matchAll(/\/\* glsl \*\/\s*\x60([^\x60]*)\x60/g),
+    ([, text])=>'\n'+minifyGLSL(text,false)+'\n');
+  assert.equal(expected.length,10);
+  assert.deepEqual(fragments,expected);
+  assert.ok(fragments.some(s=>s.startsWith('\n#if NUM_HEMI_LIGHTS')));
   const slot = name => assets[0][Number(packed.match(new RegExp(name + String.raw`: threeShaderData\[(\d+)\]`))[1])];
   assert.equal(assets.length, 1);
   assert.equal(slot('vertexShader'), minifyGLSL(Sky.SkyShader.vertexShader));

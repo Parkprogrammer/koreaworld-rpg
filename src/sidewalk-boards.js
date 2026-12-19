@@ -4,7 +4,7 @@
 // 공용 street-props(target 'shop'). InstancedMesh 1개, 런타임 캔버스 아틀라스 + per-instance morph, Lambert, 셰이더 0
 import * as THREE from './three-ns.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { createStreetProps, pip, hash, run, groundIndex, Matan2 } from './street-props.js';
+import { createStreetProps, atPorch, pip, hash, run, groundIndex, Matan2 } from './street-props.js';
 import { facesFromShop } from './projecting-signs.js';
 
 // 일반 업종 한국어 문구 [윗줄, 아랫줄, 바탕색, 글자색, 강조 띠 색] (실제 상호 아님, 추정)
@@ -29,6 +29,7 @@ export function* placeBoardsSteps({ shop, faces = facesFromShop(shop), rd: on, b
     const h = hash(f.ax + f.bx * 3, f.az + f.bz * 3);
     if (h > 0.3) continue;
     const t = 0.2 + h * 2, x = f.ax + (f.bx - f.ax) * t + f.nx * 1.1, z = f.az + (f.bz - f.az) * t + f.nz * 1.1;
+    if (bAt(x - f.nx * 1.4, z - f.nz * 1.4).some(b => atPorch(b, x, z, .4))) continue;
     const P = [[-.3, -.25], [.3, -.25], [-.3, .25], [.3, .25], [0, 0]].map(([o, w]) => [x - f.nz * o + f.nx * w, z + f.nx * o + f.nz * w]), y = gy(P);
     if (P.some(([px, pz]) => on(px, pz, 0.3, 5, 0, 1) || bAt(px, pz).some(b => pip(px, pz, b.pts))) || !hasTerrain(x, z) || y !== y) continue; // 네 점 바닥 차 > 0.25m(경사)면 생략
     out.push({ x, y, z, yaw: Matan2(f.nx, f.nz), col: f.col, kind: ((h / 0.3) * BOARD_TEXTS.length | 0) % BOARD_TEXTS.length });

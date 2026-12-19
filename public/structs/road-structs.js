@@ -1,6 +1,7 @@
-import {setPaint,neighbourCrossings,forkEdges,CROSSING_FITS,fitCrossings} from './road-paint.js';
+import {roadMarkings} from './road-markings.js';
+import {setPaint,deckPaint,neighbourCrossings,forkEdges,CROSSING_FITS,fitCrossings} from './road-paint.js';
 import { prepareRamp, donghoArm, donghoGrade } from './ramp-curves.js';
-import { deckCap, easeGrade, sadangGrade } from './overpass-grades.js';
+import { deckCap, easeGrade, sadangGrade, supportSpan } from './overpass-grades.js';
 import { applyHdPaint } from '../traffic-ext/hd-paint.js';
 import { insidePoint, portalRamp } from './tunnel-ends.js';
 import { reset as swReset, strip, zebra } from './sidewalk-corners.js';
@@ -46,13 +47,15 @@ export function mk(I, b, h) {
   });
   // SM 대입과 같은 작업 안에서 ready를 보내므로 첫 build 전에 준비가 끝난다
   self.postMessage({ type: 'ready' });
-  let forks, umyeonNorth, crossings;
-  const f = (ch, B, ways, hd, neighbours, dist) => {
+  let forks, paint, umyeonNorth, crossings;
+  const f = (ch, B, ways, hd, neighbours, dist, nearby) => {
     swReset(B, ways, ch, TB, ht, hd);
     forks=hd && ways ? forkEdges(hd,ch) : null;
     f.cross=ways && neighbours ? neighbourCrossings(neighbours,dist) : undefined;
-    f.paint=forks ? (rp,P,r)=>{
-      forks.add(P,r,B.p.length/3);
+    paint=ways && nearby && !forks?.fitted ? roadMarkings(ways,nearby,neighbours,dist,forks?.marks || hd,han) : null;
+    f.paint=forks || paint ? (rp,P,r)=>{
+      forks?.add(P,r,B.p.length/3);
+      if(r.w>=5)paint?.add(B.p.length/3,rp,r);
       return setPaint(rp,P,r,hd?.paint);
     } : undefined;
     if (ways && ch.tx===0 && ch.tz===-1) B.mojeon=true;
@@ -86,20 +89,26 @@ export function mk(I, b, h) {
   // Replace the transfer list entries along with the painted arrays.
   // Sidewalk views are taken by the worker after this step.
   f.hd = (road, hd, transfers) => {
-    if (!road || !hd && !umyeonNorth && !crossings) return;
+    if (!road || !hd && !paint && !umyeonNorth && !crossings) {
+      paint=forks=null;
+      return;
+    }
     const keys = ['pos','norm','col','uv','detail','idx'];
     const old = keys.map(k => road[k].buffer);
     if(crossings) fitCrossings(road,deckStart,crossings);
-    if (hd) applyHdPaint(road, forks?.marks || hd, deckStart, han);
+    const marks=paint ? paint.finish(road) : forks?.marks || hd;
+    const end=road.detail?.length;
+    if (marks) applyHdPaint(road,marks,deckStart,han,paint?.removed);
+    paint?.clear(road,deckStart,end);
     forks?.apply(road);
     if(umyeonNorth) openUmyeon(road,deckStart);
-    forks=null;
+    paint=forks=null;
     for (let i=0; i<keys.length; i++) {
       const b = road[keys[i]].buffer;
       if (old[i] !== b) transfers[transfers.indexOf(old[i])] = b;
     }
   };
-  f.sw = strip; f.zx = zebra;
+  f.sw = strip; f.zx = zebra; f.deck = deckPaint;
   f.piers = buildPiers; f.p = piers; f.e = k => DECK[k]; f.h = localOverpass; f.cap = deckCap; f.x = P => loop(P) || han[15] && donghoArm(P);
   return f;
 }
@@ -341,6 +350,7 @@ function banpoGrade(P, Y, b) {
 }
 
 function localOverpass(P, Y, r, crossing) {
+  if (P.approach) return supportSpan(P, Y, ht, TB[5][0]);
   // Sinuiju. Keep the carriageway inside the shared railway truss.
   // w218437324 is 2.33 to 2.52 m off its centre line.
   if (crossing && r.c === 1 && P.every(([x,z]) => {

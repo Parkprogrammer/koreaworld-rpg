@@ -1,10 +1,10 @@
 // 지금 할 일 목표를 지도에 (16차 비평: 걸어서 목표로 갈 때 HUD의 8방향 화살표뿐이었다. 미니맵, 큰 지도, 폰 지도 어디에도 목표가 없었고
 //   나침반 방향대로 걸으면 건물에 막혔다).
 //   npc-ui.js lifeStep이 life.pin(지금 할 일 목표, 자동 생활이 먼저 걸어가는 역이 있으면 via)을 두고, 칸을 마치면 지운다.
-//   미니맵(src/map.js drawMini의 window.__miniLayers): 주황 핀, 원 밖이면 가장자리 화살표와 거리, 걷는 중이면 앞쪽 걷는 길.
+//   미니맵(src/map.js drawMini의 window.__miniLayers): 초록 핀(퀘스트 주황, 폰 길안내 파랑, 검색 빨강과 구별), 원 밖이면 가장자리 화살표와 거리, 걷는 중이면 앞쪽 걷는 길.
 //   걷는 길은 자동 생활과 같은 1 m 칸 A* (public/nav/nav.js plan, 보도 우선, 건물을 돌아감)로 목표(먼 목표는 그쪽 350 m 지점)까지 찾는다.
 //   큰 지도(M, window.__mapLayers)에도 같은 핀. 검색 목적지(src/map.js api.dest 빨간 점)는 그대로 두며 색이 달라 둘 다 보인다.
-const PIN = '#f59e0b', VIA = '#38bdf8', { hypot, min, atan2, PI } = Math;
+const PIN = '#10b981', VIA = '#38bdf8', { hypot, min, atan2, PI } = Math;
 
 export function install(G) {
   if (!G || G.__goalPin) return;
