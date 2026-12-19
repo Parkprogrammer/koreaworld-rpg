@@ -751,10 +751,18 @@ async function runVp(pw, vp) {
     await p.waitForTimeout(800);
     await p.evaluate(() => { const t = document.getElementById('toast'); if (t) t.style.opacity = 0; });
     await p.evaluate(() => { const q = document.getElementById('city-quiz'), r = document.getElementById('journey-radio'); window.__uoHold2 = setInterval(() => {
+      // A distance reward can arrive while the first city question is open.
+      if (q && document.body.classList.contains('mb-land')) {
+        const t = document.getElementById('toast');
+        if (t) { t.textContent = 'Weekly challenge done. Travel 50 km to earn the weekly reward.'; t.style.opacity = 1; }
+      }
       if (q && !q.classList.contains('on')) { if (!q.textContent.trim()) q.innerHTML = '<div class="qz-k">Busan quiz</div><div class="qz-q">Which of these markets or food alleys is in this city?</div><div class="qz-o"><button><kbd>1</kbd>Daein Market</button><button><kbd>2</kbd>Gupo Market</button><button><kbd>3</kbd>Yuseong Market</button></div><div class="qz-f">Answer with 1, 2, 3</div>'; q.classList.add('on'); }
       if (r && !r.classList.contains('on')) { if (!r.textContent.trim()) r.innerHTML = '<b>Busan local radio</b>Roads around here are quiet.<br>The weather is clear and chilly.'; r.classList.add('on'); } }, 100); });
     await p.waitForTimeout(900); await sample(inBusan ? 'busan' : 'busan-not-reached');
-    await p.evaluate(() => { clearInterval(window.__uoHold2); document.getElementById('city-quiz')?.classList.remove('on'); document.getElementById('journey-radio')?.classList.remove('on'); });
+    await p.evaluate(() => { clearInterval(window.__uoHold2);
+      const t = document.getElementById('toast');
+      if (t && document.body.classList.contains('mb-land')) t.style.opacity = 0;
+      document.getElementById('city-quiz')?.classList.remove('on'); document.getElementById('journey-radio')?.classList.remove('on'); });
     // 5차: 비행 (변신 장면은 건너뛴다)
     await setTag('fly');
     if (touch) await p.evaluate(() => document.getElementById('mb-btn-fly')?.click()); else await p.keyboard.press('KeyG');

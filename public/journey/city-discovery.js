@@ -3468,6 +3468,9 @@ body.ui-z #city-quiz{scale:var(--uiz);transform-origin:100% 50%}
 body:is(.photo-mode,.ui-modal,.ui-quiet) #city-quiz,
 body:has(#ui-nearby[open],#journey-yut-board.on,#ui-menu.open,#ui-place[open]) #city-quiz{visibility:hidden!important;pointer-events:none}
 body.mb-touch #city-quiz{left:calc(12px + var(--mb-l,0px));right:auto;width:min(250px,calc(100vw - 100px));top:calc(200px + var(--mb-t,0px));bottom:auto;max-height:calc(100vh - 380px);transform:translateY(8px);font-size:12px}body.mb-touch:has(#city-quiz.on) #journey-radio{visibility:hidden;opacity:0}body.mb-touch #city-quiz.on{transform:none}@media (orientation:landscape){body.mb-touch #city-quiz{left:50%;width:min(230px,36vw);top:calc(56px + var(--mb-t,0px));max-height:calc(100vh - 175px);transform:translate(-50%,8px)}body.mb-touch #city-quiz.on{transform:translate(-50%,0)}}
+/* The quiz sits at the centre of a landscape phone. Keep a simultaneous
+   travel reward to its left, including the inset and the card padding. */
+body.mb-land:has(#city-quiz.on) #toast{max-width:min(420px,calc(50vw - 140px - var(--mb-l,0px)))!important}
 body.mb-touch #city-quiz .qz-h{display:none}`;
   D.head.appendChild(qcss);
   const qel = Object.assign(D.createElement('div'), { id: 'city-quiz' });
