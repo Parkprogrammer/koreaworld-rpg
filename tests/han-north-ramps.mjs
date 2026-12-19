@@ -1,0 +1,105 @@
+// Check the installed worker surfaces, independent of the deck profile fitter.
+import assert from 'node:assert/strict';
+import { roadWorker, terrainY } from '../scripts/lib/seoul-road-worker.mjs';
+import { inspectProfile } from '../scripts/lib/deck-grades.mjs';
+import { applyRiverGrades } from '../scripts/lib/han-approaches.mjs';
+import { segmentGrid } from '../scripts/lib/road-reference.mjs';
+import { HAN_BRIDGE_PROFILES as bridges, deckYAt, offsetAt, pushBridgeWalls } from '../src/han-geo.js';
+
+const { abs, hypot, max, min }=Math;
+const build=await roadWorker(), grid=segmentGrid(52), rows=[];
+for (const [tx,tz] of [[14,7],[-16,1],[-16,0],[-13,4],[-15,2],[-15,1]]) {
+  const { roads, roadSegs }=build(tx,tz,true);
+  for (const r of roads) if (!(r.flags&1) && r.c<=4) grid.add(r);
+  for (const {pts:P,ys,w,c} of roadSegs) {
+    if (c>4 || !ys) continue;
+    const d=[0];
+    for (let i=1;i<P.length;i++) d.push(d.at(-1)+hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]));
+    const r={P,d,w,Y:Array.from(ys),pts:P.flat()};
+    rows.push(r);
+    grid.add(r);
+  }
+}
+const fitted=rows.map(r=>({...r}));
+assert.equal(applyRiverGrades(fitted),35);
+
+function height(s,t,x,z) {
+  const y=s.r.Y, i=s.k>>1;
+  return y ? y[i-1]*(1-t)+y[i]*t : terrainY(x,z)+.15;
+}
+
+// At each transverse crossing sample across the overlapping pavement, including
+// the uphill and downhill edges. These are surface separations, not headroom.
+let probes=0, smallest=Infinity;
+function overlap(a,b,x,z,ux,uz,order) {
+  let gap=Infinity;
+  for (let u=-17;u<17;u+=.65) for (let v=1-a.w/2;v<a.w/2-.5;v+=.75) {
+    const X=x+u*ux-v*uz, Z=z+u*uz+v*ux;
+    let da=Infinity, db=Infinity, ya, yb;
+    grid.near(X,Z,max(a.w,b.w)*.55,(s,h,t)=>{
+      if (h>s.r.w/2-.7) return;
+      if (s.r===a && h<da) { da=h; ya=height(s,t,X,Z); }
+      if (s.r===b && h<db) { db=h; yb=height(s,t,X,Z); }
+    });
+    if (ya==null || yb==null) continue;
+    probes++;
+    gap=min(gap,(ya-yb)*order);
+  }
+  assert.ok(Number.isFinite(gap) && gap>=5.86,'Separation '+gap+' at '+[x,z]);
+  smallest=min(smallest,gap);
+}
+
+let checks=0;
+for (const [j,r] of rows.entries()) {
+  if (!fitted[j].constrained) continue;
+  const { P,d,Y }=r, {peak,kinks}=inspectProfile(d,Y), seen=new Map();
+  assert.ok(peak<=.10 && !kinks,'Gradient '+peak+' at '+P[0]);
+  // Fitter permits 9 mm simplification and millimetre storage.
+  assert.ok(Y.every((y,i)=>abs(y-fitted[j].Y[i])<.010),'Stale deck '+P[0]);
+  for (let i=1;i<P.length;i++) {
+    const [x,z]=P[i-1], dx=P[i][0]-x, dz=P[i][1]-z, len=d[i]-d[i-1];
+    grid.near(x,z,len+.001,s=>{
+      if (s.r===r || abs(s.u*dx+s.v*dz)>=.95*len) return;
+      const det=dx*s.dz-dz*s.dx, ax=s.x-x, az=s.z-z;
+      const u=(ax*s.dz-az*s.dx)/det, v=(ax*dz-az*dx)/det;
+      if (!det || u<0 || u>1 || v<0 || v>1) return;
+      const m=d[i-1]+u*len, X=x+u*dx, Z=z+u*dz;
+      if (m<2 || m>d.at(-1)-2 || abs(m-seen.get(s.r))<.15) return;
+      seen.set(s.r,m);
+      const order=Math.sign(Y[i-1]*(1-u)+Y[i]*u-height(s,v,X,Z));
+      overlap(r,s.r,X,Z,dx/len,dz/len,order);
+      checks++;
+    });
+  }
+}
+assert.ok(checks>=62 && probes>10000);
+
+let openings=0, joints=0;
+for (const id of [3,4,5,17]) {
+  const b=bridges[id], d=b.decks[0], ends=new Set();
+  for (const r of rows) for (const k of [0,-1]) {
+    const x=r.P.at(k)[0]-b.x1, z=r.P.at(k)[1]-b.z1;
+    const s=x*b.ux+z*b.uz, t=z*b.ux-x*b.uz-offsetAt(b.curve,s);
+    if (abs(s-d.sB)>5 || abs(t)>d.w*.5) continue;
+    assert.ok(abs(r.Y.at(k)-deckYAt(d,s,t))<.17,'Joint '+[id,s,t]);
+    ends.add(Math.sign(t));
+    joints++;
+  }
+  assert.equal(ends.size,2,'Missing direction '+id);
+  if (!d.exits) continue;
+  for (const sign of [-1,1]) {
+    const gaps=d.exits[sign<0?0:1];
+    function wall(s) {
+      const t=offsetAt(b.curve,s)+sign*d.w*.5;
+      const p={x:b.x1+s*b.ux-b.uz*t,z:b.z1+s*b.uz+b.ux*t};
+      return pushBridgeWalls(p,.8,deckYAt(d,s),{});
+    }
+    for (let i=0;i<gaps.length;i+=2) {
+      assert.ok(wall(gaps[i]-2) && wall(gaps[i+1]+2));
+      for (let s=gaps[i]+.5;s<gaps[i+1];s++) assert.ok(!wall(s),'Blocked exit '+[id,s]);
+      openings++;
+    }
+  }
+}
+assert.equal(openings,7);
+console.log('Han north bank',joints,'joints',openings,'openings',checks,'crossing directions',probes,'samples',smallest.toFixed(2),'m minimum');

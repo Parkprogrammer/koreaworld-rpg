@@ -7,6 +7,7 @@
 // 막다른 가지는 차가 길 끝에서 되돌지 않도록 반복해서 잘라 낸다(실제 막다른 길도 빠짐, 단순화).
 // Usage: node scripts/build-side-roads.mjs [--check]
 import fs from 'node:fs';
+import assert from 'node:assert/strict';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { decodeChunk } from '../src/chunk-decode.js';
@@ -119,6 +120,37 @@ const baseK = new Set(); for (const r of base) if (r[0] <= 4 && r.length >= 6) f
 const nodeK = new Set(); for (const a of nodeG.values()) for (const p of a) nodeK.add(k4(p[0], p[1]));
 let clash = 0;
 for (let q = roads.length - 1; q >= 0; q--) { const r = roads[q]; let bad = false; for (let i = 2; i + 1 < r.length; i += 2) { const k = k4(r[i], r[i + 1]); if (baseK.has(k) && !nodeK.has(k)) bad = true; } if (bad) { clash++; roads.splice(q, 1); ow.splice(q, 1); } }
+// The short residential ring at Mangwon has a second way out through
+// the underpass. Restore the branch pruned before that bore was mapped.
+// Never snap a vertex in the bore to the motorway above it.
+{
+  const buf=fs.readFileSync(path.join(ROOT,'public/chunks/c_-15_2.bin'));
+  const local=decodeChunk(Uint8Array.from(buf).buffer,true).roads;
+  const points=i=>Array.from(local[i].pts,x=>Math.round(x*10)/10);
+  const a=points(33).slice(-2),b=points(28).slice(0,2);
+  assert.deepEqual(a,[-7207,1279.4]);
+  assert.deepEqual(b,[-7143.1,1206.4]);
+  assert.deepEqual(points(66).slice(-2),b);
+  const x=points(22).slice(0,2),y=points(11).slice(-2).map(Math.round);
+  assert.ok(roads.some(r=>r[2]===y[0] && r[3]===y[1]));
+  const line=[...x];
+  for(const id of [22,25,13,11]) {
+    const p=points(id);
+    assert.deepEqual(line.slice(-2),p.slice(0,2));
+    line.push(...p.slice(2));
+  }
+  line.splice(-2,2,...y);
+  // The .25 marker binds only these two directions to the tunnel floor.
+  roads.push([3,6.25,...a,...b],[3,13.3,...line]);
+  ow.push('0','0');
+  for(const i of [20,27,28,26]) {
+    const r=local[i];
+    assert.equal(r.flags,RFLAG_ONEWAY);
+    roads.push([r.c,Math.round(r.w*10)/10,...points(i)]);
+    ow.push('1');
+  }
+  for(const p of roads.slice(-6))for(let i=4;i<p.length;i+=2)km+=Math.hypot(p[i]-p[i-2],p[i+1]-p[i-1])/1000;
+}
 const json = JSON.stringify({ roads, ow: ow.join('') });
 console.log(`[side-roads] ${ways.length} c3 chunk ways, ${roads.length} lines (${km.toFixed(1)} km, ${ow.filter(c => c !== '0').length} one-way), ${snaps} ends joined to existing junctions, ${pruned} dead-end segments pruned, ${cut} arterial crossings without a junction cut, ${clash} lines dropped (would split a road), ${(json.length / 1024).toFixed(0)} KB`);
 if (process.argv.includes('--check')) {

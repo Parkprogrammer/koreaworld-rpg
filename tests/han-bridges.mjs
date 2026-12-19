@@ -89,6 +89,17 @@ for (const b of HAN_BRIDGE_PROFILES) {
         joined++;
         continue;
       }
+      const north=({월드컵대교:[1204,24.6],성산대교:[1206,20.4],양화대교:[981,27.6],영동대교:[828,27.5]})[b.name];
+      if (north && dir===-1) {
+        const [s,y]=north;
+        assert.equal(sEnd,s);
+        assert.ok(endGap>7 && footGap>7,b.name+' elevated north end');
+        assert.ok(Math.abs(deckYAt(d,s)-y)<.01);
+        assert.ok(Math.abs(deckYAt(d,s-8)-y)<.31);
+        assert.equal(AUDIT.bridges[HAN_BRIDGE_PROFILES.indexOf(b)].decks[0].viaductB,true);
+        joined++;
+        continue;
+      }
       if (b.name==='원효대교' && dir===-1) {
         assert.ok(endGap>6 && footGap>6);
         assert.equal(sEnd,1380);
