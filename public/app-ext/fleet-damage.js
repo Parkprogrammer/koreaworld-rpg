@@ -12,7 +12,8 @@ function createCarDamage({ scene, st, onToast, onWreck }) {
   const puffs = Object.assign(new THREE.InstancedMesh(geo, mat, N), { frustumCulled: false, name: 'car-damage-fx', renderOrder: 3 });
   // 투명 물(강,호수 renderOrder 1~2, 깊이 씀)보다 뒤에 그려야 깊이 안 쓰는 연기가 물에 덮여 물이 연기를 뚫고 보이지 않는다.
   puffs.count = 0; puffs.setColorAt(0, new THREE.Color()); scene.add(puffs);
-  const P = Array.from({ length: N }, () => ({ t: 0, life: 1, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, s0: 1, s1: 2, c: new THREE.Color() }));
+  // every slot starts spent (t = life): with t 0 the first update drew all 72 as puffs at the world origin, and they stayed drawn for good once the player got out of the car within a second
+  const P = Array.from({ length: N }, () => ({ t: 1, life: 1, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, s0: 1, s1: 2, c: new THREE.Color() }));
   const m4 = new THREE.Matrix4(), col = new THREE.Color();
   let next = 0, emitT = 0, warned = 0, lastX = NaN, lastZ = NaN, wreckT = 0;
   const car = () => st.car;
@@ -31,7 +32,9 @@ function createCarDamage({ scene, st, onToast, onWreck }) {
 
   // 충돌 세기 imp(m/s)와 부딪힌 방향(nx,nz: 차에서 바깥쪽, 월드)으로 내구도를 깎고 그 자리에 파편 먼지를 날린다.
   function hit(imp, nx = 0, nz = 0, percent) {
-    const c = car(); if (!c || c.wrecked || (percent == null ? imp < 3.5 : percent <= 0)) return;
+    const c = car(); if (!c || c.wrecked) return;
+    globalThis.__koopSfx?.hit?.(imp); // 충돌 소리(public/sfx, 효과음을 켰을 때만 있음)
+    if (percent == null ? imp < 3.5 : percent <= 0) return;
     c.hp = max(0, (c.hp ?? 100) - (percent ?? (imp - 3) * 2.4));
     if (c.hp < 35 && !warned) { warned = 1; onToast?.(lifeText('fire')); }
   }
