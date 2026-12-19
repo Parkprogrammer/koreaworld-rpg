@@ -106,9 +106,13 @@ The combined OSM and Overture derived vector database is available under ODbL 1.
 
 Six lanes are mapped on Ponghwa Street. One supplementary footprint extending about 8.5 m into the estimated carriageway is omitted. The 10 m satellite pixels cannot resolve the exact kerb line.
 
-건물 외곽선에서 만든 입체 1,252,440개에는 한 건물의 여러 부분도 포함된다. 지붕색은 지도에 기록된 값을 우선한다. 평양 주변의 계절별 분광 자료로 82,521개를, Sentinel-2 영상 23장의 원래 10 m 격자로 504,644개를 분류했다. 두 번째 방식은 구름, 그림자, 물, 눈 등을 거르고 65 m² 이상인 건물에서 화소 중심이 원래 외곽선과 잘라낸 부분 안에 함께 들어가야 한다. 10 m 화소 안에 지붕 두 개나 마당이 섞일 수 있다. 개성 구시가지 일부는 사진에 맞춰 회색 계열을 짙은 기와색으로 보정했다.
+건물 외곽선에서 만든 입체 1,252,439개에는 한 건물의 여러 부분도 포함된다. 지붕색은 지도에 기록된 값을 우선한다. 평양 주변의 계절별 분광 자료로 82,518개를, Sentinel-2 영상 23장의 원래 10 m 격자로 504,643개를 분류했다. 두 번째 방식은 구름, 그림자, 물, 눈 등을 거르고 65 m² 이상인 건물에서 화소 중심이 원래 외곽선과 잘라낸 부분 안에 함께 들어가야 한다. 10 m 화소 안에 지붕 두 개나 마당이 섞일 수 있다. 개성 구시가지 일부는 사진에 맞춰 회색 계열을 짙은 기와색으로 보정했다.
 
-The 1,252,440 volumes include separate parts of larger buildings. Tagged roof colours take precedence. Seasonal spectral data around Pyongyang supplied 82,521 classifications. Native 10 m pixels from 23 Sentinel-2 scenes supplied 504,644 more. The second method masks clouds, shadow, water and snow and requires at least 65 m² of roof with the pixel centre inside both the source outline and the clipped part. A pixel can still include two roofs or a yard. Some grey roofs in old Kaesong receive a darker tile colour based on street photographs.
+The 1,252,439 volumes include separate parts of larger buildings. Tagged roof colours take precedence. Seasonal spectral data around Pyongyang supplied 82,518 classifications. Native 10 m pixels from 23 Sentinel-2 scenes supplied 504,643 more. The second method masks clouds, shadow, water and snow and requires at least 65 m² of roof with the pixel centre inside both the source outline and the clipped part. A pixel can still include two roofs or a yard. Some grey roofs in old Kaesong receive a darker tile colour based on street photographs.
+
+봉분과 성터처럼 열린 공간이 있는 유적 33곳에서는 지면 높이를 맞춘 뒤에도 풀밭을 구분한다. Sentinel-2의 20m 분류 자료에서 중심을 포함해 주변 5 × 5칸 전체가 식생 또는 비식생 육지로 판독된 장면을 쓴다. 중심과 총 18칸 이상에서 식생이 확인된 적이 있는 32곳 81개 구역에 `grassEstimated`를 표시했다. 이 값은 계절에 따라 달라질 수 있다. 잔디, 나무, 농작물을 가리거나 실제 경계를 복원할 해상도는 아니다.
+
+At 33 open archaeological sites, ground cover is independent of terrain grading. An eligible observation has all 25 native 20 m Sentinel-2 cells in a five by five window classified as vegetated or bare land. At least one observation needs vegetation at the centre and in at least 18 cells overall. The resulting `grassEstimated` indices cover 81 patches at 32 sites. They can reflect seasonal growth. This grid cannot distinguish lawn from trees or crops or resolve property boundaries.
 
 지붕 형태 태그가 있는 입체는 7,739개다. 나머지는 건물 용도와 높이, 면적, 지붕색, 주변 약 200 m의 농지와 시가지 비율로 추정했다. 북한 건물 레코드의 13번과 14번 비트는 평지붕 및 기타, 맞배, 우진각, 둥근 지붕을 구분하고 15번 비트는 추정을 표시한다. 12번 비트는 높이 추정 여부다. 주택의 회벽, 문 색과 방향, 굴뚝, 공동주택 발코니, 전통 지붕의 세부는 외관 추정이다.
 
