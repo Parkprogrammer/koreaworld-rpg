@@ -616,6 +616,7 @@ export function create(X) {
       cls(sb, 'on', onS); sb.textContent = sb.disabled ? `📍 ${stop.label} 도착` :
         fmtTpl(onS ? RD.sOn : RD.sBtn, [onS ? S.ride.l : stop?.label || '']);
       const lb = el('live'); if (lb) { lb.style.display = kd ? 'none' : ''; cls(lb, 'on', life?.n === n); lb.textContent = fmtTpl(LV[+(life?.n === n)], [n.displayName]); }
+      for (const action of [rb, sb, lb]) if (action) action.textContent = action.textContent.replace(/^[\p{Extended_Pictographic}\uFE0F\s]+/u, '');
       H(NK[21], ui.kv.map(([k, t]) => f(6, [k, esc(fmtTpl(t, D2))])).join(''));
       const news = social.journal.heard(n.uuid,Date.now());
       const memories = getMem(n).retrieve(mkO(31, [q || news?.text || c.placeLabel, Date.now(), c.lat, c.lon, 3]));
@@ -855,7 +856,8 @@ export function create(X) {
     // 길에서 보던 그 시민의 몸: 거리 NPC와 같은 부품, 같은 피부, 머리색, 옷 색, 안경 (public/avatar/look.js)
     const appearance = g?.avatar?.apply(n.profile ?? findAg(n.uuid)?.avatar ?? S.crowd?.find(a => a.npc?.uuid === n.uuid)?.avatar ?? citizenAvatar(n), false);
     { const me0 = D.getElementById?.('hud-me'); if (me0) { me0.dataset.h = ''; me0.innerHTML = ''; } } // 19차 비평: 몸을 바꾼 뒤 몇 초 동안 앞 사람의 목표가 HUD에 남았다
-    life = { n, done: new Set(), k: '', dest: () => lx?.dest?.() || null }; loadLG(); // dest: 자동 생활이 걸어가는 곳 (경유 역 포함, 탐침과 HUD)
+    life = { n, done: new Set(), k: '', dest: () => lx?.dest?.() || null,
+      get waypoint() { return lx?.waypoint || null; } }; loadLG(); // dest: 자동 생활이 걸어가는 곳 (경유 역 포함, 탐침과 HUD)
     pinP ||= import(/* @vite-ignore */ new URL('npc/goal-pin.js', D.baseURI).href).then(m => m.install(G()), () => { pinP = null; }); // 16차: 지금 할 일 핀과 걷는 길 (미니맵, 큰 지도)
     if (S.open && localSelf(S.sel?.uuid)) closeDrawer();
     // 생활 모듈은 부팅 9초 뒤에 도착할 수 있다. 그 사이에도 자동 완료 판정보다 먼저 복구한다.
@@ -1134,10 +1136,12 @@ export function create(X) {
     // 16차 비평: 계산대에서 E를 누를 수 있는데도 HUD가 '2m'였다. E가 계산대 주문이면 '여기'
     const cwE = cw && g?.interact?.current?.inRoom && g.interact.current.kind === 'shop';
     const go = cwE ? `${now} <span class="hm-d">${sp('여기')}</span>` : tg ? `${now} <span class="hm-d">${km(round(d2(tg.x, tg.z, px, pz)))}</span> ${rd(dir(tg.x, tg.z))}` : pdW ? `${now} ${sp('✓ 이 근무 임금은 이미 받음')}` : wk ? `${now} <span class="hm-d">${sp(fmtTpl('{0}시간, +{1}원', [wk.hrs.toFixed(1), (round(wk.hrs * hourly(n) / 10) * 10).toLocaleString()]))}</span> <span class="hm-r">~${fmtClk(b[1] % 24)}</span>` : ok ? (nr ? `<span class="hm-k">${now} ✓, </span><span class="hm-e">${HM_ICON[nt] || '👉'}</span> <span class="hm-r">${fmtClk(nr[0])}</span> ${tn(nm(nt))} <span class="hm-d">${km(nd)}</span> ${rd(dir(toX(na.lon), toZ(na.lat)))}` : now + `<span class="hm-o">, ${sp(L.ok)}</span>`) : `${now} <span class="hm-d">${km(d)}</span> ${rd(dir(tx, tz))}`;
-    const ht = `<div class="hm-a">${go}<span class="hm-p">, ${cw ? sp('계산대에서 주문하기') : via ? `${sp('경유:')} <span data-pl>${esc(/역$/.test(via.label) ? via.label : via.label + '역')}</span>, ${sp('그다음')} <span ${an.shop ? 'data-ps' : 'data-pl'}>${esc(an.label)}</span>` : `${!ok && an.pre ? `<span class="hm-x">${sp(an.pre)} </span>` : ''}<span ${an.talk && !ok ? 'data-pn' : an.shop && !(nr && !wk) ? 'data-ps' : 'data-pl'}>${esc((nr && !wk ? na : an).label)}</span>`}</span><i class="hm-v" aria-hidden="true">▾</i></div>`
+    const ht = `<div class="hm-a"${!ok || (nr && !wk && !pdW) ? ' data-route' : ''}>${go}<span class="hm-p">, ${cw ? sp('계산대에서 주문하기') : via ? `${sp('경유:')} <span data-pl>${esc(/역$/.test(via.label) ? via.label : via.label + '역')}</span>, ${sp('그다음')} <span ${an.shop ? 'data-ps' : 'data-pl'}>${esc(an.label)}</span>` : `${!ok && an.pre ? `<span class="hm-x">${sp(an.pre)} </span>` : ''}<span ${an.talk && !ok ? 'data-pn' : an.shop && !(nr && !wk) ? 'data-ps' : 'data-pl'}>${esc((nr && !wk ? na : an).label)}</span>`}</span><i class="hm-v" aria-hidden="true">▾</i></div>`
       + (life.q ? `<div class="hm-n">📦 <span data-pn>${esc(life.q.m.displayName)}</span>: <span data-pl>${esc(life.q.l)}</span> ${round(d2(life.q.x, life.q.z, px, pz))}m ${sp(dir(life.q.x, life.q.z))}</div>` : nextLine(g, px, pz, ok, dir))
-      + `<div class="hm-c">🧍 <b data-pn>${esc(n.displayName)}</b> (${sp(n.age + '세')}, ${sp(occOf(n))}) ${fmtClk(h)}</div>`;
+      + `<div class="hm-c"><b data-pn>${esc(n.displayName)}</b> (${sp(n.age + '세')}, ${sp(occOf(n))}) ${fmtClk(h)}</div>`;
     life.goalD = ok ? nd : d;
+    const activity = (!wk && !pdW && nt) || title;
+    if (me.dataset.activity !== activity) me.dataset.activity = activity;
     if (me.dataset.h !== ht) { me.dataset.h = ht; me.innerHTML = ht; }
     me.hidden = false;
   }
@@ -1472,6 +1476,7 @@ export function create(X) {
     session = tableReply = null;
     hadBondButton = undefined;
     S.sel = n; track(n); el(NK[7]).value = n.uuid;
+    window.__game?.screens?.friends(drawerEl, n, findNpc, selectCitizen);
     if (invite && invite.friend.uuid === n.uuid) return void sendUtterance(invite.request,false,invite);
     const cm = chatMap.get(n.uuid), person = social.journal.recall(n.uuid), now = Date.now();
     const witness = sawGreeting(person,S.curGu,now) && nearbyAdult(n);
@@ -1517,11 +1522,31 @@ export function create(X) {
     const t = requested || [pending && host, S.room ? S.room.find(inEarshot)?.npc : S.nearest?.npc, ...(S.room || S.active).map(a => a.npc), ...loc, ...S.citizens]
       .find(n => n && !localSelf(n.uuid));
     if (!t) return false;
+    if (!S.open && panes) panes.scrollTop = 0;
     citizenList(t, false, loc);
     setOpen(true); bump(0); show(promptEl, 0); show(bub, 0); selectCitizen(t,invite); return true;
   }
   const topics = T.soc.tp;
   drawerEl.innerHTML = fmtTpl(ui.dh, [ui.ir.map((x, i) => f(13, [i, x.label])).join(''), ui.st.map(s => f(14, [s])).join(''), esc(topics[0] || ''), topics.map(t => f(13, [esc(t), ''])).join(''), cfg.model, cfg.endpoint]);
+  // Keep scrolling between conversation and neighbourhood available on small screens.
+  const panes = drawerEl.querySelector?.('.npc-body');
+  if (panes) {
+    const tabs = D.createElement('nav');
+    tabs.className = 'npc-switch';
+    tabs.innerHTML = '<button type="button" aria-pressed="true">대화</button><button type="button" aria-pressed="false">동네 상황판</button>';
+    panes.before(tabs);
+    const [chat, town] = tabs.children;
+    const offset = () => panes.children[1].offsetTop - panes.children[0].offsetTop;
+    chat.onclick = () => { panes.scrollTop = 0; };
+    town.onclick = () => { panes.scrollTop = offset(); };
+    panes.onscroll = () => {
+      const second = panes.scrollTop > offset() / 2;
+      chat.setAttribute('aria-pressed', String(!second));
+      town.setAttribute('aria-pressed', String(second));
+    };
+    el('in').setAttribute('aria-label', '말 걸기');
+    for (const h of panes.querySelectorAll('.npc-sec')) h.textContent = h.textContent.replace(/^[\p{Extended_Pictographic}\uFE0F\s]+/u, '');
+  }
   el(NID[6]).value = getKey();
   try { const m = localStorage[lmKey]; if (m) { el(NK[9]).value = cfg.tier = LM; el('c-model').value = cfg.model = m; } } catch {}
   // 이어하기: 저장된 시민에게 다시 깃든다. 그 시민을 못 찾거나 깃든 사람이 없으면 몸도 'me' 로 맞춘다 (몸 저장과 살아보기 저장이 어긋나지 않게)
