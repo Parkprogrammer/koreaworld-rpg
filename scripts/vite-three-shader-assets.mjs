@@ -84,7 +84,9 @@ export function threeShaderAssetsPlugin() {
   const facadeSource = fs.readFileSync(facadeFile, 'utf8').replaceAll('\r\n', '\n');
   lighting.set(facadeFile, facadeSource.replace(/\/\* glsl \*\/\s*\x60([^\x60]*)\x60/g, (_, text) => {
     if (unsafe.test(text)) throw new Error('Unexpected interpolation in facade GLSL');
-    return 'threeShaderData[' + add(shippedText(text)) + ']';
+    // Fragments can follow an expanded #include ending in #endif.
+    // They are preprocessor input, so retain a physical line break at both joins.
+    return 'threeShaderData[' + add('\n' + minifyGLSL(text, false) + '\n') + ']';
   }));
   // The RG16F split-sum texture is shader data too. Put its two byte
   // planes in the same hashed preload. The high bytes are less noisy
