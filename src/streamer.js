@@ -64,9 +64,16 @@ let G = null, OV = null, _kr = null, _ovRef = null, SH = null;
 const tDataC = new Map(), tDataN = new Map(), tKey = (tx, tz) => tx * 65536 + tz, MAX_TD = 48;
 // 노량진 올림픽대로는 한 청크에 담긴 1.1 km 구간 끝이 동쪽 지형 타일까지 간다.
 // 이 청크는 남서쪽 대각선 타일에 닿지 않으므로 같은 네 장으로 덮는다.
-export function chunkTerrainOffsets(tx, tz) {
+export function chunkTerrainOffsets(tx, tz, reach) {
   const x = tx & 1 ? 1 : -1, z = tz & 1 ? 1 : -1;
-  return [[0, 0], [x, 0], [0, z], tx === -8 && tz === 11 ? [1, 0] : [x, z]];
+  const out=[[0, 0], [x, 0], [0, z], tx === -8 && tz === 11 ? [1, 0] : [x, z]];
+  if(reach) {
+    const dx=i=>Mf(reach[i]/1000)-(tx>>1), dz=i=>Mf(reach[i]/1000)-(tz>>1);
+    for(let i=Mn(0,dx(0));i<=Mx(0,dx(2));i++)
+      for(let j=Mn(0,dz(1));j<=Mx(0,dz(3));j++)
+        if(!out.some(([a,b])=>a===i && b===j))out.push([i,j]);
+  }
+  return out;
 }
 let lTx = 1e9, lTz = 1e9, lTile = null;
 export const KOREA_WORLD_BOUNDS = { x0: -256000, x1: 440000, z0: -624000, z1: 504000 };
@@ -1478,7 +1485,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
   async function readRaw(k, meta, ab) {
     const hit = lruG(rawC, k); if (hit) return hit;
     let buf;
-    if (meta.kr) { const o = await withCtrl(cMid(meta.tx), cMid(meta.tz), ab, s => krMod.buildChunk(meta.tx, meta.tz, s)); buf = o.raw; signC.set(k, krMod.krSigns ? krMod.krSigns(o.signs) : o.signs || []); lruCap(signC, lodCfg.cap); }
+    if (meta.kr) { const o = await withCtrl(cMid(meta.tx), cMid(meta.tz), ab, s => krMod.buildChunk(meta.tx, meta.tz, s)); buf = o.raw; meta.reach = o.reach; signC.set(k, krMod.krSigns ? krMod.krSigns(o.signs) : o.signs || []); lruCap(signC, lodCfg.cap); }
     else buf = await fetchBuf(NM[4] + meta.file, cMid(meta.tx), cMid(meta.tz), ab);
     totBF += buf.byteLength; rawC.set(k, buf); lruCap(rawC, lodCfg.cap); return buf;
   }
@@ -1714,8 +1721,11 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
   });
   const runCJ = (it, i = false, tk = it.tk) => runJob(it.k, tk, i, cClr, async () => {
     const { k, m, lod } = it; await workersReady;
-    const hd = lod === 'near' && typeof document !== 'undefined' &&
-      import(/* @vite-ignore */ new URL('traffic-ext/hd-roads.js', document.baseURI).href).then(h => h.hdChunk(m)).catch(() => null);
+    // Regional bridge ends must agree at both LODs. Reuse the same packed
+    // distances without requesting any survey geometry in the mid distance.
+    const hd = (lod === 'near' || m.kr) && typeof document !== 'undefined' &&
+      import(/* @vite-ignore */ new URL('traffic-ext/hd-roads.js', document.baseURI).href)
+        .then(h => lod === 'near' ? h.hdChunk(m) : h.paintChunk(m).then(paint=>paint && {paint})).catch(() => null);
     const ttx = Mf(m.tx / 2), ttz = Mf(m.tz / 2), tKey2 = terrainTileKey(ttx, ttz);
     // 근경 청크는 이웃 8칸 원본도 넘겨 청크 경계 교차로에서 보도 띠가 옆 청크 차로 위에 깔리지 않게 한다 (이웃은 어차피 중경 반경 안이라 곧 받는 파일)
     // 전국(kr) 청크도 같은 규칙: 이웃은 buildChunk 캐시(같은 매크로타일,벡터 타일)라 추가 내려받기가 거의 없다
@@ -1723,15 +1733,21 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
       const g = (a || b) && getMeta(m.tx + a, m.tz + b);
       return g ? fetchRaw(g[0], g[1], !i).catch(() => null) : null;
     }))) : null;
+    const dem=([a,b])=>fetchTRaw(ttx+a,ttz+b,!i);
     const [raw, dr, dX, dZ, dXZ, sg] = await Promise.all([
-      fetchRaw(k, m, !i), ...chunkTerrainOffsets(m.tx, m.tz).map(([a, b]) => fetchTRaw(ttx + a, ttz + b, !i)),
+      fetchRaw(k, m, !i), ...chunkTerrainOffsets(m.tx, m.tz).map(dem),
       lod === 'near' && (i || !isFast()) ? fetchSigns(k, m, !i) : null,
     ]);
     if ((tSet.has(tKey2) || m.kr) && !dr) return cClr(k, tk);
     if (!i && !cCur(k, lod, tk)) return;
     const am = ARCH_ON && await archP.then(x => x?.prep(m, raw)).catch(() => null);
     if (!i && !cCur(k, lod, tk)) return;
-    const cp = !m.kr && krMod ? await krMod.patchChunk(m.tx, m.tz, raw) : raw.slice(0), dc = dr ? dr.slice(0) : null, ex = [dX, dZ, dXZ].filter(Boolean).map(x => x.slice(0)), xf = dc ? [cp, dc, ...ex] : [cp, ...ex];
+    const tiles=[dX,dZ,dXZ];
+    if(m.reach) {
+      const extra=chunkTerrainOffsets(m.tx,m.tz,m.reach).slice(4);
+      if(extra.length)tiles.push(...await Promise.all(extra.map(dem)));
+    }
+    const cp = !m.kr && krMod ? await krMod.patchChunk(m.tx, m.tz, raw) : raw.slice(0), dc = dr ? dr.slice(0) : null, ex = tiles.filter(Boolean).map(x => x.slice(0)), xf = dc ? [cp, dc, ...ex] : [cp, ...ex];
     if (am) xf.push(am.mask.buffer);
     const nb = nbP ? (await nbP).filter(Boolean).map(x => x.slice(0)) : [], xa = nbP && (await xwP).get(m.tx + ',' + m.tz), xw = xa && Float32Array.from(xa);
     if (!i && !cCur(k, lod, tk)) return;
@@ -1857,7 +1873,11 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     for (let dz = -sp; dz <= sp; dz++) for (let dx = -sp; dx <= sp; dx++) {
       const tx = ptx + dx, tz = ptz + dz, gm = getMeta(tx, tz); if (!gm) continue;
       const [k, m] = gm, cx = cMid(tx), cz = cMid(tz), s = scOf(cx, cz, lodCfg.midR); if (!s) continue;
-      const lod = s.d <= lodCfg.nearR ? 'near' : 'mid', cur = loaded.get(k); if (cur) cur.wu = wu;
+      // Mid has no junction masks. An outlying approach under the player
+      // must retain its near paint even when the owning centre is distant.
+      const b = m.reach, cur = loaded.get(k);
+      const lod = s.d <= lodCfg.nearR || b && Mx(b[0]-pos.x,b[1]-pos.z,pos.x-b[2],pos.z-b[3]) < (cur?.lod==='near'?160:120) ? 'near' : 'mid';
+      if (cur) cur.wu = wu;
       if (!skipC(cur, inFl.get(k), lod, cx, cz)) cQ.push({ k, m, lod, ...s });
     }
     cQ.sort((a, b) => a.s - b.s); pumpQ();
