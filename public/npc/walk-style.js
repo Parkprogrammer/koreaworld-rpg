@@ -373,8 +373,9 @@ export function walkStyleShader(sh, styleTex, archCount) {
   const SK = 'bc=_k==1?_lk(aLk.x):', KK = 'int _k=int(aCls+.5);';
   if (sh.vertexShader.includes(SK) && sh.vertexShader.includes(KK)) {
     sh.uniforms.uSlv = SLEEVE; sh.uniforms.uPad = PAD; sh.uniforms.uMsk = MASK;
-    sh.vertexShader = sh.vertexShader.replace(KK, KK + 'bool _slv=_k==1&&(_b0==7||_b0==8||_b0==11||_b0==12)&&fract(mod(abs(aLk.z),997.)*.0137+mod(abs(aLk.x),991.)*.0071)<uSlv;bool _msk=fract(mod(abs(aLk.x),983.)*.0113+mod(abs(aLk.y),977.)*.0097)<uMsk;')
-      .replace(SK, 'bc=_k==1?(_slv?(aLk.y<0.?vec3(.94,.86,.68):instanceColor.rgb):_lk(aLk.x)):')
+    sh.vertexShader = sh.vertexShader.replace(KK, KK + 'bool _slv=_k==1&&(_b0==7||_b0==8||_b0==11||_b0==12)&&fract(mod(abs(aLk.z),997.)*.0137+mod(abs(aLk.x),991.)*.0071)<uSlv;bool _tgt=_k==1&&(_b0==14||_b0==15||_b0==17||_b0==18)&&uPad>.02;bool _msk=fract(mod(abs(aLk.x),983.)*.0113+mod(abs(aLk.y),977.)*.0097)<uMsk;')
+      .replace(SK, 'bc=_k==1?(_slv?(aLk.y<0.?vec3(.94,.86,.68):instanceColor.rgb):_tgt?vec3(.012,.012,.015):_lk(aLk.x)):')
+      // 겨울 스타킹: 다리 본(14, 15, 17, 18)의 맨살은 겨울옷 철(uPad .022 이상)에 검정 계열 (look.js TIGHTS, 근거리 아바타와 같은 색, 추정)
       // 휴대폰(분류 9, npc-geo): 통화와 화면 보기 걸음일 때만 왼손에 보인다
       // 겨울옷 부피: 윗옷과 긴소매를 본 공간 법선 쪽으로 uPad(m)만큼 부풀린다 (PAD, 추정)
       .replace('#include <begin_vertex>', `#include <begin_vertex>\nif(_k==3||_slv)transformed+=normal*uPad;if(_k==8&&!_msk||_k==9&&_sty()!=${STY.call}&&_sty()!=${STY.screen})transformed=vec3(0.,1.2,0.);`)
@@ -427,6 +428,9 @@ export const SLEEVE = { value: 1 };
 // 겨울옷 부피 (추정): 체감 8도 아래는 패딩, 코트로 윗옷이 2.2 cm 두껍게, 간절기 .6 cm, 여름 0. 군중 셰이더와 근거리 아바타(outfit-batch PAD)가 같은 값을 쓴다
 export const padOf = (t, mo) => { const s = sleeveShare(t, mo); return s >= 1 ? .022 : s > .5 ? .006 : 0; };
 export const PAD = { value: .022 };
+// 패딩(look.js dress의 trim 'puffer')은 가까운 아바타에서 4 cm (추정: 솜, 오리털 칸 두께). 먼 군중은 PAD 그대로라 20 m 밖에서는 1.8 cm 얇지만 눈에 띄지 않는다
+export const puffOf = (t, mo) => { const p = padOf(t, mo); return p >= .022 ? .04 : p; };
+export const PUFF = { value: .04, k: 'f' };
 // 마스크 (추정): 거리에서 마스크 쓴 몫. 겨울(긴소매 철) 10%, 그 밖 5%, 미세먼지 나쁨이면 +20%p, 매우 나쁨 +35%p (환경부 행동요령에 따르는 사람이 는다고 본 추정)
 export const maskShare = (t, mo, air = 0) => Math.min(.6, (sleeveShare(t, mo) >= 1 ? .1 : .05) + (air >= 3 ? .35 : air >= 2 ? .2 : 0));
 export const MASK = { value: .1 };

@@ -18,4 +18,32 @@ assert.equal(off.top, monthNow.top, 'no live weather: month');
 assert.equal(citizenLook(c, { tempC: 30 }).top, citizenLook(c, { month: 7 }).top);
 globalThis.__game = g0;
 assert.ok(tops({ month: 1 }).size > 2 && seasonOf(1) === 'w');
+// 겨울 겉옷 (look.js dress, 추정): 거리 시민은 체감 8도 아래에서 검정 위주 패딩, 코트 색. 어두운 겉옷이 절반을 넘고, 한 색(hex)이 13%를 넘지 않고,
+// 살색에 가까운 옷이 없고(avatar-look 시험), 직장인 체형(정장 윗옷)은 누비지 않고, 봄가을과 여름에는 패딩이 없다
+{
+  const { isDark, TIGHTS } = await import('../public/avatar/look.js'), { trimFor, PUFFER } = await import('../public/avatar/collection.js');
+  const groups = ['office', 'youth', 'senior', 'worker', 'child'], N = 5000, hex = new Map(), trim = { w: {}, m: {}, s: {} };
+  let dark = 0;
+  for (const [sea, t] of [['w', 0], ['m', 15], ['s', 28]]) for (let i = 0; i < N; i++) {
+    const g = groups[i % 5], l = citizenLook({ uuid: 'coat' + i, age: 30, sex: i % 2 ? 'm' : 'f' }, { street: g, formal: g === 'office', tempC: t });
+    (trim[sea][g] ||= {})[l.trim || '-'] = ((trim[sea][g] ||= {})[l.trim || '-'] || 0) + 1;
+    if (sea === 'w') { hex.set(l.top, (hex.get(l.top) || 0) + 1); if (isDark(l.top)) dark++; assert.ok(!l.formal && /^(puffer|coat)$/.test(l.outer)); }
+    else assert.ok(l.trim !== 'puffer' && !l.outer, 'no winter coat in ' + sea);
+    assert.deepEqual(l, citizenLook({ uuid: 'coat' + i, age: 30, sex: i % 2 ? 'm' : 'f' }, { street: g, formal: g === 'office', tempC: t }), 'same person, same coat');
+  }
+  assert.ok(dark / N > .5 && dark / N < .75, 'dark winter coats ' + dark / N);
+  assert.ok(Math.max(...hex.values()) / N < .13 && hex.size >= 25, 'one coat colour dominates');
+  const share = g => (trim.w[g].puffer || 0) / (N / 5);
+  assert.ok(share('youth') > .65 && share('child') > .65 && share('senior') > .5 && !trim.w.office.puffer, 'puffer share by group');
+  assert.ok(!trim.w.youth.track && !trim.w.youth.argyle && !trim.w.youth.varsity && trim.w.office.check > 0, 'knit patterns hidden under coats');
+  assert.equal(trimFor('m-casualhoodie-top', 'puffer'), 'puffer'); assert.equal(trimFor('f-casual-top', 'puffer'), 'puffer'); assert.equal(trimFor('m-suit-top', 'puffer'), '');
+  assert.ok(PUFFER.includes('ivory') && PUFFER.includes('ink') && /^#[0-9a-f]{6}$/.test(TIGHTS) && isDark(TIGHTS));
+  // 묶어 그리는 옷도 같은 누빔 토막을 쓰고, 패딩 윗옷을 묶음에서 빼지 않는다 (그리기 호출 수)
+  const fs = await import('node:fs'), rd = f => fs.readFileSync(new URL('../public/' + f, import.meta.url), 'utf8');
+  const ob = rd('avatar/outfit-batch.js'), ws = rd('npc/walk-style.js'), na = rd('npc/npc-avatars.js');
+  assert.ok(ob.includes("p.trim!=='puffer'") && ob.includes('${PUFFER}') && ob.includes('uQM'));
+  assert.ok(ws.includes('_tgt?vec3(') && ws.includes('_b0==14||_b0==15||_b0==17||_b0==18') && na.includes("av.trim === 'puffer' ? PUFF : PAD") && na.includes('tights:'));
+  const { puffOf, padOf, PUFF } = await import('../public/npc/walk-style.js');
+  assert.ok(puffOf(-2) === .04 && puffOf(15) === padOf(15) && puffOf(28) === 0 && PUFF.k === 'f');
+}
 console.log('clothes-weather OK');
