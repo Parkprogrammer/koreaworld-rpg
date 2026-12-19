@@ -1,0 +1,30 @@
+import assert from 'node:assert/strict';
+import { plan } from '../scripts/ci-tests.mjs';
+
+const names = files => [...plan(files).selected.keys()];
+assert.equal(plan(['README.md', 'docs/guide.md']).docsOnly, true);
+assert.equal(plan(['public/new.js']).docsOnly, false);
+assert.ok(names(['public/npc/npc.js']).includes('npc-sim.mjs'));
+assert.ok(names(['public/racing/racing.css']).includes('kr-racing-walking-realism.mjs'));
+assert.deepEqual(names(['tests/phone.mjs', 'AGENTS.md']), ['phone.mjs']);
+assert.ok(names(['public/npc/npc-ui.js']).includes('citizen-drawer.mjs'));
+assert.ok(names(['public/data/farm/f_11_14.bin']).includes('farm-vehicles.mjs'));
+assert.ok(names(['.github/workflows/full.yml']).includes('ci-tests.mjs'));
+assert.ok(!names(['src/startup.js']).includes('autopilot-drive.mjs'));
+
+assert.equal(plan(['src/streamer.js']).geometry, true);
+assert.equal(plan(['public/ui/screens.js']).geometry, false);
+assert.ok(names(['src/streamer.js']).includes('stream-collision-grid.mjs'));
+assert.ok(!names(['src/streamer.js']).includes('aloft-footway.mjs'));
+assert.deepEqual(names(['public/i18n/en.json']).sort(), ['i18n-names-en.mjs', 'i18n-no-romanised-ui.mjs']);
+const sources = {
+  'direct.mjs': "import { a } from '../src/old.js'",
+  'dynamic.mjs': "await import('../src/new.js')",
+  'asset.mjs': "read('public/data/place.json')",
+  'unrelated.mjs': "import '../src/other.js'",
+};
+const selected = plan(['src/old.js', 'src/new.js', 'public/data/place.json', 'tests/asset.mjs'],
+  Object.keys(sources), name => sources[name]).selected;
+assert.deepEqual([...selected.keys()].sort(), ['asset.mjs', 'direct.mjs', 'dynamic.mjs']);
+assert.throws(() => plan(['src/startup.js'], []), /Unknown test/);
+console.log('[PASS] PR test selection, assets, renamed files, docs, deduplication and stale rules');

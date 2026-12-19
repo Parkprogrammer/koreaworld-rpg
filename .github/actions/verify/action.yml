@@ -1,0 +1,57 @@
+name: Check and build the game
+description: Build once and verify the same files used by the PR, full suite or Pages.
+inputs:
+  mode:
+    description: pr, full or pages
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v4
+      with:
+        node-version-file: .node-version
+        cache: npm
+    - name: Check conflict markers
+      shell: bash
+      run: node scripts/check-conflict-markers.mjs
+    - name: Identify changed features
+      if: inputs.mode == 'pr'
+      id: plan
+      shell: bash
+      run: npm run ci:plan -- HEAD^1
+    - shell: bash
+      run: npm ci --no-audit --no-fund
+    - name: Check contributions and append-only ledger
+      shell: bash
+      run: |
+        node scripts/contrib.mjs check --sync
+        node scripts/credits.mjs check
+    - name: Validate assets and translations
+      if: steps.plan.outputs.docs != 'true'
+      shell: bash
+      run: |
+        node tests/validate-assets.mjs
+        node scripts/validate-assets.mjs --changed HEAD^1
+        node tests/i18n-coverage.mjs
+    - name: Check geometry conflicts across Seoul
+      if: inputs.mode != 'pr' || steps.plan.outputs.geometry == 'true'
+      shell: bash
+      run: node scripts/audit-conflicts.mjs
+    - name: Build and enforce gzip and packed asset budgets
+      if: steps.plan.outputs.docs != 'true'
+      shell: bash
+      run: npm run perf:quick
+    - name: Start production build in Chrome
+      if: steps.plan.outputs.docs != 'true'
+      shell: bash
+      run: |
+        python3 -m venv "$RUNNER_TEMP/pw-venv"
+        source "$RUNNER_TEMP/pw-venv/bin/activate"
+        pip install --disable-pip-version-check playwright numpy==2.3.5
+        if [ ! -x /usr/bin/google-chrome ]; then playwright install chromium; fi
+        echo "$VIRTUAL_ENV/bin" >> "$GITHUB_PATH"
+        npm run smoke
+    - name: Test changed features
+      if: inputs.mode == 'pr' && steps.plan.outputs.docs != 'true'
+      shell: bash
+      run: npm run ci:related -- HEAD^1

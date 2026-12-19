@@ -1,0 +1,53 @@
+name: Full regression
+on:
+  schedule:
+    - cron: '17 17 * * *' # 02:17 KST
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: full-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  NODE_OPTIONS: --max-old-space-size=2048
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: ./.github/actions/verify
+        with:
+          mode: full
+      - name: Run all Node regression tests in order
+        run: npm run ci:full
+
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 110
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+      - name: Set up Playwright
+        run: |
+          python3 -m venv "$RUNNER_TEMP/pw-venv"
+          source "$RUNNER_TEMP/pw-venv/bin/activate"
+          pip install --disable-pip-version-check playwright
+          if [ ! -x /usr/bin/google-chrome ]; then playwright install chromium; fi
+          echo "$VIRTUAL_ENV/bin" >> "$GITHUB_PATH"
+      - name: Browser, mobile, memory and flight performance
+        run: npm run perf
