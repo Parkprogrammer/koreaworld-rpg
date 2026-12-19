@@ -309,6 +309,7 @@ export function createAmbientSim(N, rand = Math.random, TN = 0) {
     return rand() < p ? 1 : -1;
   }
 
+  let newView = false;
   function spawn(i, c, t, dir, E, fadeIn, look) {
     seed[i] = (rand() * 4294967295) >>> 0;
     const old = rand() < (E.oldShare ?? .17);
@@ -318,7 +319,7 @@ export function createAmbientSim(N, rand = Math.random, TN = 0) {
     rr[i] = rand() < AMB.keepRight ? .1 + rand() * .9 : (rand() * 2 - 1) * .8;
     mate[i] = -1; g3[i] = -1; stk[i] = 0; ph[i] = rand(); gait[i] = 1; cap[i] = 9;
     place(i, c, t, dir, E);
-    fade[i] = fadeIn ? 0 : 1; fdir[i] = 1;
+    fade[i] = fadeIn && !(newView && c.kp) ? 0 : 1; fdir[i] = 1;
     arch[i] = look ? look(i, seed[i], old) : 0;
     live++; stats.spawned++;
   }
@@ -816,6 +817,8 @@ export function createAmbientSim(N, rand = Math.random, TN = 0) {
     if (jump > 120) { for (let i = 0; i < N; i++) if (ch[i] && hypot(x[i] - E.px, z[i] - E.pz) > AMB.rOut) free(i); for (let b = 0; b < TN; b++) tFree(b); sinceCand = 1e9; freshT = 5; stats.jumps++; }
     if ((sinceCand += dt) > 2 || E.netsChanged) { sinceCand = 0; candidates(E); }
     const first = !stats.spawned; if (first) freshT = 5;
+    // On a jump between disjoint views, populate the destination plaza immediately.
+    newView = jump > 2 * AMB.rOut;
     const fresh = first || (freshT -= dt) > 0;
     // spawn toward the target: everyone at the first fill, the whole cap within about 2.5 s while the place is fresh (so a slow
     // frame rate fills it just as fast), else a few per frame out of sight

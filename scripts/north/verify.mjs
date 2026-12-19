@@ -8,6 +8,7 @@ import { treeSeason, seasonTint } from '../../src/season.js';
 import * as runtimeThree from '../../src/three-ns.js';
 import { ambRand, classWeight, createAmbientSim } from '../../public/npc/ambient-crowd.js';
 import * as land from '../../public/app-ext/north-land.js';
+import { lookouts } from '../../public/app-ext/north-guide.js';
 import { verifyShelters } from './verify-stops.mjs';
 import { checkCrossings } from './verify-crossings.mjs';
 import { verifyTrolley } from './verify-trolley.mjs';
@@ -668,6 +669,16 @@ async function checkPromenades(p,collider,px,pz,traffic) {
   for(let i=0;i<sim.N;i++)if(sim.ch[i]) {
     assert.ok(sim.ch[i].kp && [sim.x[i],sim.y[i],sim.z[i],sim.yaw[i]].every(Number.isFinite));
   }
+  if(['tongsin','puyong','science'].includes(p.key)) {
+    for(const kp of [true,false]) {
+      sim.frame(.016,{...env,px:px+1500,netsChanged:true});
+      assert.equal(sim.live,0);
+      const target=kp?net:{...net,chs:net.chs.map(c=>({...c,kp:false}))};
+      sim.frame(.016,{...env,nets:[target],ok:()=>true,netsChanged:true});
+      assert.ok(sim.live,p.key);
+      for(let i=0;i<sim.N;i++)if(sim.ch[i])assert.equal(sim.fade[i]===1,kp,p.key);
+    }
+  }
 }
 // A map pin may sit over water or inside a building. Check every city
 // approach on foot, including the vessels and the shared Ryomyong view.
@@ -1035,6 +1046,26 @@ for(const p of heritage) {
       await crossSite(p,nearby,[[-5.74,z,top],[0,z,top],[5.74,z,top]]);
     }
   }
+  // All four crossings of the Ochon, including the step down at each bank.
+  if(p.key==='folkhotel') {
+    for(const path of [
+      [[2,62.4,0],[4.4,61.9,0.106],[13.9,60.2,0.106],[14.6,60.1,0]],
+      [[14.2,106.2,0],[16,106.2,0.106],[28.1,106.2,0.106],[29.3,106.2,0]],
+      [[7.6,155.1,0],[9.5,155.3,0.106],[19.7,156.6,0.106],[21.3,157.1,0]],
+      [[2.9,235.1,0],[4,234.9,0.106],[13.9,233.7,0.106],[16.1,233.4,0]]
+    ])await crossSite(p,nearby,path);
+  }
+  // Both ends of the approach and the turn across the deck over the pond.
+  if(p.key==='puyong') {
+    await crossSite(p,nearby,[[-36,-11.1,0.891],[-12.84,-11.1,1.05],[0.577,-11.1,2.04],[0.577,6.212,2.04]]);
+    await crossSite(p,nearby,[[0.53,6.053,2.04],[-0.38,1.12,2.04],[-8.23,1.12,2.04]]);
+  }
+  if(p.key==='janamgol')await crossSite(p,nearby,[[-73,2.9,-5.036],[26.4,2.94,4.59],[33.26,-4.7,6.61],[72,-2.56,15.389]]);
+  if(p.key==='songbul')await crossSite(p,nearby,[
+    [-6.8,30.528,0],[-6.358,21.4,0.04],[-5.782,9.075,0.04],[-8.642,6.874,0.04],[-8.642,-4.279,0.04],[-5.6,-4.279,0.04],[-5.6,-10.3,1.069]
+  ]);
+  if(p.key==='kangso')await crossSite(p,nearby,[[-15,-10,0.03],[-39,-10,0.06],[-39,-21.17,0.18]]);
+  if(p.key==='anhak')await crossSite(p,nearby,[[0,72.016,-1.79],[-17.84,72.016,-1.79],[-17.84,78.01,-1.965],[0,78.01,-1.965]]);
   if(p.key==='kyongsongGate') {
     for(const z of [.12,3.11])await crossSite(p,nearby,[[-3.56,z,7],[0,z,7],[3.56,z,7]]);
     for(const x of [-.78,0,.78])await crossSite(p,nearby,[[x,8,0],[x,0,0],[x,-8,0]]);
@@ -1245,6 +1276,30 @@ for(const p of heritage) {
   await visit(3400);
   assert.equal(disposed,8);
   assert(!named('river spray')&&!named('garden spray'));
+}
+// Extra angles must be usable as ordinary walking destinations. Check the
+// complete camera arm, including obstructions in neighbouring street tiles.
+for(const [title,name,lat,lon,bearing,pitch]of lookouts) {
+  const p=Object.values(sites).find(s=>s.name===name);
+  assert.ok(p && bearing>=0 && bearing<360 && Math.abs(pitch)<1,title);
+  const [x,z]=xy(lat,lon),yaw=-bearing*Math.PI/180;
+  const [a,b]=local.view(name,p.x,p.z);
+  assert.ok(Math.hypot(x-a,z-b)>=5 && local.has(x,z),title);
+  await local.prime(x,z,collider);
+  local.update({x,z},new Map(),collider);
+  const model=scene.getObjectByName(name);
+  assert.ok(model?.parent.visible && model.visible,title);
+  const y=local.deck(x,z)??await groundAt(x,z);
+  const lanes=[],nearby=await streetBuildings(x,z,lanes);
+  checkKerb(p,lanes,x,z,yaw,pitch);
+  for(let i=0;i<=28;i++) {
+    const back=i*.25*Math.cos(pitch);
+    assert.ok(!nearby.push({x:x+back*Math.sin(yaw),z:z+back*Math.cos(yaw)},.34),title);
+  }
+  nearby.addExtra(boxes);
+  assert.ok(Number.isFinite(y) && !nearby.push({x,z},.35,y+.5),title);
+  assert.ok(!(nearby.roofAt(x,z,Infinity)>y+.5),title);
+  await checkApproach(p,x,z,y,yaw,pitch);
 }
 assert.ok(hallPanels>=2,'April 25 House of Culture day and night panels');
 assert.ok(palacePanels>=2,'Kumsusan day and night panels');

@@ -428,9 +428,58 @@ export function tangun(m) {
 // Anhak. The exposed pads and rows follow the joint 2006 field survey,
 // figs. 29 to 31 and 42. At ground level the site is mostly grass, traces
 // of cultivation, paths and low footings. No timber buildings remain.
-function meadow(m,x,z,w,d,h,c=grass) {
-  m.box(x,z,w,d,h-4.41,h,0x837248,0,1,1,c);
+// Keep the soil and the removable summer grass on the same survey grid.
+// The underlying 10 m height tiles cannot resolve a low terrace edge.
+function sod(m,x,z,w,d,h,green) {
+  const hall=m.near&&h===hallGrade;
+  const nx=hall?16:Math.max(2,Math.ceil(w/(m.near?14:41)));
+  const nz=hall?8:Math.max(2,Math.ceil(d/(m.near?14:41)));
+  const corner=(i,j)=>{
+    const u=i===0||i===nx?i:i+.417*(noise(i,j)-.5);
+    const v=j===0||j===nz||2*j===nz?j:j+.362*(noise(i,j+41)-.5);
+    const a=x+w*(u/nx-.5),b=z+d*(v/nz-.5);
+    const t=(.913+.147*noise(a,b)+.087*cos(a*.122+b*.144)+.073*sin(b*.212-a*.094));
+    return [a,b,h(b),t];
+  };
+  const row=j=>list(nx+1,i=>corner(i,j));
+  const draw=(a,b,c,d,lush)=>{
+    for(const [x,z,y,k] of [a,b,c,b,d,c]){
+      const color=tint(lush?green:0x706446,k);
+      m.vertex([x,y+(lush?.011:-.021),z],color,0,[.5,.5]);
+    }
+  };
+  let lower=row(0);
+  for(let j=0;j<nz;j++) {
+    const higher=row(j+1);
+    for(let i=0;i<nx;i++){
+      const a=lower[i],b=lower[i+1],c=higher[i],d=higher[i+1];
+      draw(a,b,c,d,false);
+      m.foliage(()=>draw(a,b,c,d,true));
+    }
+    lower=higher;
+  }
+}
+
+function meadow(m,x,z,w,d,h,c=0x546a39) {
+  const p=[[x-w/2,z+d/2],[x+w/2,z+d/2],[x+w/2,z-d/2],[x-w/2,z-d/2]];
+  for(let i=0;i<4;i++){
+    const [a,b]=p[i],[u,v]=p[(i+1)%4];
+    m.face([a,h-4.41,b],[u,h-4.41,v],[u,h+.011,v],[a,h+.011,b],0x765e40);
+  }
+  sod(m,x,z,w,d,()=>h,c);
   m.tread(x,z,w,d,h);
+}
+
+// On the low outlying platforms the soil is interrupted by small, uneven
+// exposures. Retain their original walking heights and plan extents.
+function lowPlinth(m,x,z,w,d,y,t) {
+  for(const s of sides) {
+    const a=x+s*w*.5,b=z+s*d*.5;
+    m.face([a,y-.036,z-d*.5],[a,y-.036,z+d*.5],[a,t-.004,z+d*.5],[a,t-.004,z-d*.5],0x877456);
+    m.face([x-w*.5,y-.036,b],[x+w*.5,y-.036,b],[x+w*.5,t-.004,b],[x-w*.5,t-.004,b],0x927c5e);
+  }
+  sod(m,x,z,w,d,()=>t-.015,0x41773f);
+  m.tread(x,z,w,d,t);
 }
 
 function patch(m,x,z,y,w,d,c,n=7) {
@@ -450,27 +499,113 @@ function bladeClump(m,x,z,y,scale=1) {
   }
 }
 
-function scar(m,x,z,h,width,round=false) {
-  const k=noise(x,z),y=h+.058+.114*k;
-  if(!m.near){
-    if(round)m.box(x,z,width,width*.92,h,y,granite);
-    return;
-  }
-  const c=tint(0xc3b8a0,.79+.218*k),d=width*(.817+.211*k);
-  const a=x-width/2,b=a+width,u=z-d/2,v=u+d,r=width*(.09+.166*k);
-  const p=[[a+r,v],[b,v],[b,u+r],[b-r,u],[a,u],[a,v-r]];
-  const point=(j,q)=>[p[j][0],q,p[j][1]];
+// A low remnant must not reach a walker's shins. The existing building
+// and soil samplers can differ by a few centimetres at the outer traces.
+function stubble(m,x,z,y) {
+  const stalk=i=>{
+    const a=x+2.397*i,r=.248*noise(i,z);
+    const u=x+r*cos(a),v=z+r*sin(a),p=.061*sin(a),q=.061*cos(a);
+    const h=y+.069+.083*noise(x+i,z-i);
+    const c=tint(i<3?0x88703f:0x51642c,.871+.284*noise(z,i));
+    m.tri([u-p,y-.055,v+q],[u+p,y-.055,v-q],[u+q*1.6,h,v+p*1.6],c);
+  };
+  for(let i=0;i<3;i++)stalk(i);
+  m.foliage(()=>{for(let i=3;i<5;i++)stalk(i);});
+}
+
+// The outer foundations remain partly buried. Their exposure and exact
+// positions are less certain than those in the first hall of the south court.
+function scar(m,x,z,h,width) {
+  if(!m.near)return;
+  const k=noise(x,z),y=h+.058+.114*k,d=width*(.817+.211*k);
+  const c=tint(width<.98?0xb59977:0xb8aa8d,.789+.238*k);
+  const point=(i,top)=>{
+    const a=TAU*i/6+k,q=noise(i+x,z),r=.426+.134*q-(top?.05:0);
+    return [x+r*width*cos(a),top?y-.03*q:h-.036,z+r*d*sin(a)];
+  };
   for(let i=0;i<6;i++){
-    const j=(i+1)%6;
-    m.face(point(i,h),point(j,h),point(j,y),point(i,y),tint(c,.86+.089*noise(i,x)));
-    if(i>0&&i<5)m.tri(point(0,y),point(i,y),point(j,y),c);
+    const j=(i+1)%6,p=point(i,true),q=point(j,true);
+    m.face(p,q,point(j,false),point(i,false),tint(c,.794+.126*noise(i,x)));
+    m.tri(p,q,[x,y+.01,z],tint(c,.956+.085*noise(i,z)));
   }
-  if(round){
-    const r=width*.316;
-    m.ring(x,z,r,r,y,r-.052,r-.052,y+.073,ash,8,light,PI/8);
+  m.tread(x,z,width-.087,d-.075,y);
+  if(k>.884)stubble(m,x+.36*width,z+.49*d,h);
+}
+
+// Laser survey, figs. 29 to 33. The front half of the surviving platform
+// falls by 0.7 m. Do not turn the archaeological section into an open cut.
+const hallGrade=z=>-1.79-.7*Math.max(0,Math.min(1,(z-74.36)/13.65));
+
+function packedStone(m,x,z,r,k,h) {
+  const top=hallGrade(z)+h;
+  const point=(i,upper)=>{
+    const a=k+TAU*i/5,q=noise(x+i,k),d=r*(.86+.292*q-(upper?.097:0));
+    const v=z+.834*d*sin(a);
+    return [x+d*cos(a),upper?top-.021*(i%2)-.016*noise(k,i+9):hallGrade(v)+.016,v];
+  };
+  const color=tint(0xb09f80,.811+.29*noise(k,x));
+  for(let i=0;i<5;i++) {
+    const j=(i+1)%5,p=point(i,true),q=point(j,true);
+    m.face(p,q,point(j,false),point(i,false),tint(color,.71+.139*noise(i,z)));
+    if(i>0&&i<4)m.tri(point(0,true),p,q,tint(color,.93+.118*noise(i,x)));
   }
-  m.tread(x,z,width-.087,d-.075,y+(round ? .069:0));
-  if(k>.884)bladeClump(m,x+.36*width,z+.49*d,h);
+}
+
+// Figs. 31 and 32 distinguish filled sockets from traces. The excavation
+// memoir reports 42 of 52 supports surviving. Display stone packing and
+// shallow scars, not modern cut plinths or rebuilt wooden pillars.
+function hallSockets(m) {
+  const rows=['OOOOOOOOOOOO','xOOOOOOOOOOO','xx........OO','xxxOOOOOOOOO','xxxOOOOOOOOx'];
+  const columns=[-24.5,-20.09,-15.62,-11.503,-6.724,-2.57,2.59,7.041,11.202,15.589,20.118,24.5];
+  for(let j=0;j<5;j++)for(let i=0;i<12;i++){
+    const type=rows[j][i];
+    if(type==='.')continue;
+    const x=columns[i],z=63.71+4.075*j,t=hallGrade(z),k=noise(j+.42,i);
+    const r=.953+.146*k,n=m.near?10:5,solid=type==='O';
+    const center=[x,t+.035,z];
+    const point=q=>{
+      const a=k+TAU*q/n,d=r*(.884+.11*noise(i+q,z)),v=z+d*sin(a);
+      return [x+d*cos(a),hallGrade(v)+.035,v];
+    };
+    for(let q=0;q<n;q++){
+      const p=point(q),v=point((q+1)%n);
+      const color=solid?(m.near?0x765f42:0xa28e6a):0x756141;
+      m.tri(center,p,v,tint(color,.918+.161*noise(x+q,z)));
+      if(m.near && q%3===1) {
+        const w=1.19+.144*noise(z,q),u=x+(p[0]-x)*w,b=z+(p[2]-z)*w;
+        m.tri(p,[u,hallGrade(b)+.028,b],v,tint(color,1.07));
+      }
+    }
+    if(!m.near)continue;
+    const tuft=(u,v)=>stubble(m,x+u,z+v,hallGrade(z+v)-.021);
+    if(k>.314)tuft(.941*cos(i),.939*sin(i));
+    if(!solid)continue;
+    // A variable ring of partly buried blocks, with smaller chips and
+    // tufts at the perimeter. The detailed pattern is an approximation.
+    packedStone(m,x+.136*cos(j+k),z-.168*sin(i+k),.379+.087*k,13*k,t< -2?.13:.153);
+    const stones=5+(i+3*j)%4;
+    for(let a=0;a<stones;a++){
+      const u=k+TAU*a/stones+.143*(noise(a,i)-.5),w=.609+.114*noise(x,a);
+      const h=.109+.041*noise(z,a)+.012*(a%2);
+      const width=.233+.129*noise(a,k)+(7-stones)*.027;
+      packedStone(m,x+w*cos(u),z+.964*w*sin(u),width,a+k*12,h);
+    }
+    if(k<.717)tuft(-.77*sin(i+1),.89*cos(i+1));
+    if(k>.434)tuft(.81*sin(j+1),-.84*cos(j+1));
+    if(k>.6)tuft(-1.05*k,-.926);
+    for(let p=0;p<6;p++) {
+      const a=k+2.392*p,d=.683+.541*noise(x+p,k);
+      const u=x+d*cos(a),v=z+d*sin(a);
+      const h=hallGrade(v)+.047,r=.051+.064*noise(v,i);
+      const c=tint(0xac916d,.821+.296*noise(x+p,z));
+      const top=[u+.016,h+.047,v-.009];
+      const l=[u-r,h-.028,v+.019],b=[u+.023,h-.023,v+r],e=[u+r,h-.026,v-r*.492];
+      m.tri(l,b,top,tint(c,.842));
+      m.tri(b,e,top,c);
+      m.tri(e,l,top,tint(c,1.112));
+    }
+    m.tread(x,z,1.323,1.272,t+.119);
+  }
 }
 
 // Faded or covered seats read as darker grass, not missing columns.
@@ -479,7 +614,7 @@ function traces(m,x,z,h,nx,nz,dx,dz,scale,cut=.57) {
   for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){
     const u=x+(i-(nx-1)/2)*dx,v=z+(j-(nz-1)/2)*dz,k=noise(u,v);
     if(k>cut)scar(m,u,v,h,scale*(.85+.17*noise(i+j,x)));
-    else if(m.near && k>.18)patch(m,u,v,h+.023,scale*.611,scale*.516,tint(0x68763c,.918+.22*k),6);
+    else if(m.near && k>.18)patch(m,u,v,h+.044,scale*.611,scale*.516,tint(0x6e613b,.918+.22*k),6);
   }
 }
 
@@ -487,49 +622,173 @@ function traceWall(m,x,z,w,d,h) {
   m.box(x,z,w,d,h,h+.076,0x918763,m.near?TEX.stone:0,1.52,.241,0xada384);
 }
 
-// Low cultivated strips give way to broken turf at their short ends.
+// The modern field image shows a mix of dark ploughed ground and lighter
+// grass. Irregular row ends stop before the surviving corridor traces.
 function furrows(m,x,z,w,d,h,k) {
-  const c=tint(k>0?0x81944c:0x9b8b56,.924+.083*sin(k));
-  quad(m,x,z,w,d,h+.021,c);
-  if(!m.near)return;
-  const rows=Math.floor(d/1.861);
+  const c=k>0?0x816440:0x725038;
+  const rows=Math.floor(d/1.947);
+  const end=(i,s)=>{
+    const u=i===0||i===rows?0:.61*(noise(i,x)-.5);
+    const a=x+s*(w/2-.286-.727*noise(16*i,s+x));
+    return [a,h+.046,z-d/2+d*(i+u)/rows];
+  };
+  if(!m.near) {
+    m.face(end(0,-1),end(0,1),end(rows,1),end(rows,-1),c);
+    return;
+  }
   for(let i=0;i<rows;i++){
-    const p=.5+noise(i,z)*2.317,rz=z-d/2+d*(i+.5)/rows;
-    if(i%13!==7)quad(m,x+.11*cos(i),rz,w-p,.31+.27*noise(x,i),h+.047,tint(c,.785+.098*sin(i+z)));
-    if(i%4===2)bladeClump(m,x-w/2+p,rz,h+.046);
+    const rz=z-d/2+d*(i+.5)/rows;
+    m.face(end(i,-1),end(i,1),end(i+1,1),end(i+1,-1),tint(c,.954+.09*sin(z+i*.721)));
+    if(i%13===7)continue;
+    const a=x-w/2+1.364+1.58*noise(i,z),b=x+w/2-1.313-noise(i,z+19);
+    const r=.106+.169*noise(i,x),t=h+.082;
+    m.face([a,t,rz-r],[b-.249,t,rz-r*.749],[b,t,rz+.117],[a+.389,t,rz+r],tint(c,.746+.141*noise(i,x)));
+    if(k>0 || i%3===2)m.foliage(()=>{
+      const p=h+.115;
+      m.face([a+.141,p,rz-r-.231],[b-.138,p,rz-r-.173],[b-.297,p,rz-r*.372],
+        [a+.617,p,rz+.069],tint(0x48632e,.92+.158*noise(x,i)));
+    });
+    if(i%4===2)stubble(m,a,rz,h+.052);
   }
 }
 
-function facing(m,x,z,w,y,t) {
+function wornApproach(m,y) {
   if(!m.near)return;
-  const dh=(t-y)/4;
-  for(let i=0;i<4;i++){
-    const n=17+i%2;
-    let a=x-w/2;
-    for(let j=0;j<n;j++){
-      const q=noise(i+x,j+z),b=j===n-1?x+w/2:x-w/2+w*(j+1)/n+.278*(q-.5);
-      const low=y+i*dh,hi=low+dh-.031,v=z+.071+.109*q;
-      if(i<2 || q>.153){
-        const c=tint(0xa6a08f,.861+.24*noise(j,i));
-        m.face([a+.023,low,v],[b-.012,low,v],[b-.052,hi,v],[a+.041,hi,v],c);
-        m.face([a+.041,hi,v],[b-.052,hi,v],[b-.038,hi+.025,z],[a+.026,hi+.025,z],tint(c,1.084));
-        if(q>.661)m.face([a+.023,low,v],[a+.041,hi,v],[a,hi,z],[a,low,z],tint(c,.79));
+  const edge=(i,s)=>{
+    const x=.51*sin(i*.41)+i*.042+s*(1.47+.693*noise(i,s));
+    return [x,y+.062,91.08+3.489*i];
+  };
+  const shoulder=(i,s)=>{
+    const [x,,z]=edge(i,s);
+    return [x+s*(.26+.753*noise(i+134,s)),y+.038,z];
+  };
+  for(let i=0;i<24;i++){
+    const color=tint(0x9c8057,.951+.114*noise(i,2));
+    m.face(edge(i,-1),edge(i,1),edge(i+1,1),edge(i+1,-1),color);
+    for(const s of sides){
+      const a=edge(i,s),b=edge(i+1,s);
+      m.face(a,b,shoulder(i+1,s),shoulder(i,s),tint(0x816640,.919+.12*noise(i,s)));
+      for(let n=0;n<3;n++){
+        const x=a[0]-s*(.24+.687*noise(i+n,s)),z=a[2]+.271+n*.902;
+        const u=.058+.127*noise(z,n),t=y+.094;
+        m.tri([x-u,t,z],[x+u,t,z+.059],[x+.021,t,z+.108+u*.26],tint(0xa78f6a,.71+.425*noise(x,n)));
       }
-      a=b;
+      const u=s*(4.716+7.304*noise(i,1.1*s)),v=94.581+i*2.891;
+      patch(m,u,v,y+.044,1.068+.38*noise(1,i),.475,tint(0x70603e,.889+.189*sin(i)));
+      if(i%3!==2){
+        stubble(m,u,v,y+.035);
+        stubble(m,u+.624*s,v-.144,y+.033);
+        stubble(m,u-.487*s,v+.219,y+.036);
+      }
+      stubble(m,a[0]+s*.218,a[2]+.483,y+.047);
+      if(i%2===1)stubble(m,b[0]+s*.337,b[2]-.416,y+.047);
+    }
+  }
+}
+
+// The survey exposed red clay over yellow-brown subsoil and a partly
+// buried stone edge. Show a broken bank, with short exposed stones only.
+function bank(m,x,z,u,v,y) {
+  const len=Math.hypot(u-x,v-z),dx=(u-x)/len,dz=(v-z)/len;
+  const at=(a,d,h)=>[x+a*dx-d*dz,h,z+a*dz+d*dx];
+  const level=a=>hallGrade(z+a*dz);
+  const count=Math.ceil(len/(m.near?1.16:7.4));
+  const edge=i=>len*(i===0 || i===count ? i:i+.46*(noise(x+i,z)-.5))/count;
+  const grade=i=>{
+    const a=edge(i),q=noise(i,x),t=level(a);
+    const rise=t-y,d=i===0||i===count?0:.117+.291*q;
+    return [at(a,d,y-.032),at(a,d*.863,y+rise*(.241+.268*q)),at(a,0,t+.011)];
+  };
+  let p=grade(0);
+  for(let i=0;i<count;i++){
+    const q=grade(i+1),a=edge(i),b=edge(i+1),k=noise(i+z,x);
+    m.face(p[0],q[0],q[1],p[1],tint(0x806346,.87+.167*k));
+    m.face(p[1],q[1],q[2],p[2],tint(0x73603b,.86+.241*k));
+    p=q;
+    if(!m.near || k<.223)continue;
+    const t=level((a+b)/2),d=.23+.186*noise(i,z),h=t-.095-.194*noise(x,i);
+    const color=tint(0xa08a69,.827+.266*noise(x+a,z));
+    const w=b-a;
+    const l=at(a+.074*w,d,h),r=at(b-.046*w,d,h-.033);
+    const e=at(b-.117*w,d-.07,t+.041),f=at(a+.177*w,d-.09,t+.022);
+    const back=at(a+.094*w,-.141,t+.062),end=at(b-.091*w,-.126,t+.048);
+    m.face(l,r,e,f,color);
+    m.face(f,e,end,back,tint(color,1.156));
+    m.tri(l,f,back,tint(color,.829));
+    m.tri(e,r,end,tint(color,.771));
+    if(i%4===2){
+      const g=at(.66*a+.34*b,-.272,t-.011);
+      stubble(m,g[0],g[2],g[1]);
+    }
+  }
+}
+
+function firstHall(m,y) {
+  const a=60.71,b=74.36,c=88.01,w=57.1,t=hallGrade(a);
+  sod(m,0,b,w,27.3,hallGrade,0x407639);
+  m.tread(0,(a+b)/2,w,b-a,t);
+  const n=10,d=(c-b)/n;
+  for(let i=0;i<n;i++){
+    const z=b+(i+.5)*d;
+    m.tread(0,z,w,d,hallGrade(z));
+  }
+  for(const s of sides){
+    const x=s*w*.5;
+    if(s>0){
+      bank(m,3.633,c,x,c,y);
+      bank(m,x,c,x,b,y);
+      bank(m,x,b,x,a,y);
+      bank(m,x,a,3.149,a,y);
+    }else{
+      bank(m,x,c,-3.633,c,y);
+      bank(m,x,b,x,c,y);
+      bank(m,x,a,x,b,y);
+      bank(m,-3.149,a,x,a,y);
+    }
+  }
+  // At the two crossings the treads, not an additional vertical face,
+  // close the gap between the grass shelf and the lower court.
+  m.face([-3.655,y-.034,c-.044],[3.655,y-.034,c-.044],
+    [3.655,hallGrade(c)+.032,c-.044],[-3.655,hallGrade(c)+.032,c-.044],0x73543a);
+  m.face([-3.166,y-.046,a+.053],[3.166,y-.046,a+.053],[3.166,t,a+.053],[-3.166,t,a+.053],0x73543a);
+}
+
+function crossing(m,w,z,f,h,t,n,rail) {
+  const d=(f-z)/n,rise=(h-t)/n,l=-w*.5,r=w*.5;
+  if(!m.near)m.face([l,t,f],[r,t,f],[r,h,z],[l,h,z],0xa19274);
+  else for(let i=0;i<n;i++) {
+    const a=z+i*d,b=a+d,y=h-rise*i;
+    m.tread(0,(a+b)/2,w,d,y);
+    m.face([l,y,b],[r,y,b],[r,y,a],[l,y,a],0x70604a);
+    m.face([l,y-rise-.023,b],[r,y-rise-.023,b],[r,y,b],[l,y,b],0x71583f);
+    const parts=i%2?6:5;
+    const joint=j=>l+w*(j===0||j===parts?j:j+.43*(noise(i,j)-.5))/parts;
+    for(let j=0;j<parts;j++){
+      const x=joint(j)+.033,u=joint(j+1)-.018,k=noise(a,j);
+      const q=b+.035+.046*k,cut=.056+.083*k;
+      const c=tint(0xae9d80,.857+.202*noise(j,a));
+      const p=[x+.03,y+.027,a+.037],e=[u,y+.028,a+.044];
+      const v=[u-.03,y+.036,q-cut],r=[u-cut,y+.029,q],s=[x+.063,y+.031,q];
+      m.face(p,e,v,s,c);
+      m.tri(s,v,r,tint(c,.949));
+      m.face([s[0]-.02,y-rise+.012,q],[r[0]+.012,y-rise+.013,q],r,s,tint(c,.76));
+      m.tri([r[0]+.012,y-rise+.013,q],v,r,tint(c,.855));
+    }
+  }
+  for(const s of sides){
+    const a=s*w*.5,b=a+s*rail;
+    for(let j=0;j<n;j++) {
+      const x=z+j*d,v=x+d-.039,y=h-rise*j;
+      m.box((a+b)/2,(x+v)/2,rail,v-x,y-rise-.116,y+.09,tint(0x96876d,.897+.179*noise(j,s)));
     }
   }
 }
 
 function southEnclosure(m) {
-  const y=-3.05,t=-1.79;
-  meadow(m,0,90.24,137.82,170.48,y,0x778747);
-  // The stone field to the north of the gate is 57.1 by 27.3 metres.
-  platform(m,0,74.36,57.1,27.3,y,t,0x81884b,0,1,0x979077);
+  const y=-3.05;
+  meadow(m,0,90.24,137.82,170.48,y,0x3d703b);
+  firstHall(m,y);
   for(const s of sides){
-    facing(m,16.078*s,88.01,24.941,y,t);
-    traceWall(m,s*28.311,74.36,.391,26.623,t);
-    traceWall(m,s*15.942,87.747,23.881,.331,t);
-    traceWall(m,s*16.654,60.994,21.773,.318,t);
     traces(m,s*62.03,98.471,y,3,31,4.09,4.044,1.074,.488);
     traces(m,s*45.273,75.446,y,7,2,4.078,8.438,.97,.749);
     traceWall(m,s*45.139,71.021,31.931,.287,y);
@@ -540,57 +799,78 @@ function southEnclosure(m) {
       const u=s*(a+.178*sin(j)),v=88.311+.661*noise(j,u);
       if(j%3!==2)scar(m,u,v,y,.568+.377*noise(s,j));
       if(j%4===2)oval(m,u-.31,v+.613,y+.053,.291,.216,.158,0x958978);
-      if(j%2)bladeClump(m,u,v+.409,y);
+      if(j%2)stubble(m,u,v+.409,y);
     }
   }
-  // Front approach and a narrower exit into the surviving north passage.
-  steps(m,0,6.613,88.01,90.982,t,y,7,ash,.282);
-  m.frame(0,60.71,PI,()=>steps(m,0,5.712,0,2.978,t,y,7,ash));
-  const rows=['OOOOOOOOOOOO','OOOOOOOOOOOO','xx........xx',
-    'xx.OOOOOOOOO','x..OOOOOOOOx'];
-  for(let j=0;j<5;j++)for(let i=0;i<12;i++){
-    const type=rows[j][i];
-    if(type==='.')continue;
-    const x=(i-5.5)*4.527,z=65.177+j*4.699;
-    if(type==='O')scar(m,x,z,t,1.626,true);
-    else patch(m,x,z,t+.026,.868,.793,0x706c48);
-  }
+  // Preserve both crossings while allowing for the surveyed fall.
+  crossing(m,6.613,88.01,90.982,hallGrade(88.01),y,4,.282);
+  m.frame(0,60.71,PI,()=>crossing(m,5.712,0,2.978,hallGrade(60.71),y,7,.22));
+  hallSockets(m);
   // South court, outer colonnades, north return and four rows behind the hall.
   traces(m,0,168.221,y,31,3,4.229,4.452,1.036,.54);
   traces(m,0,12.741,y,26,3,4.182,4.425,1.018,.661);
   traces(m,0,37.972,y,4,8,4.127,4.369,.959,.74);
   traces(m,62.03,31.927,y,3,4,4.09,4.044,.911,.73);
+  wornApproach(m,y);
+}
+
+// Existing trunk sites along the enclosure. Alternate broad leafless
+// frames with narrow evergreen crowns like the rows in the 2019 view.
+function bankTree(m,x,z,y,h,k) {
+  const broad=noise(k,x)>.561;
+  const lean=.44*cos(k+x);
+  const stem=t=>[x+.213*t,y+h*t,z+lean*t*t];
   if(m.near){
-    const edge=(i,s)=>[.51*sin(i*.41)+i*.042+s*(1.47+.693*noise(i,s)),y+.046,91.08+3.489*i];
-    for(let i=0;i<24;i++){
-      m.face(edge(i,-1),edge(i,1),edge(i+1,1),edge(i+1,-1),tint(0x98885c,.964+.049*noise(i,2)));
-      for(const s of sides){
-        const u=s*(4.716+7.304*noise(i,1.1*s)),v=94.581+i*2.891;
-        patch(m,u,v,y+.031,1.247+.787*noise(1,i),.692,tint(grass,.889+.189*sin(i)));
-        if(i%3!==2)bladeClump(m,u,v,y+.035);
-        if(i%4!==2)bladeClump(m,s*2.31+.531*cos(i),v,.027+y);
+    m.beam([x,y-2.1,z],stem(.823),.31,0x654735,5);
+    m.rect(x,z,.47,.47,y+h*.72);
+  } else {
+    for(const [a,b] of [[.153,0],[0,.153]])
+      m.face([x-a,y-.391,z-b],[x+a,y-.391,z+b],[x+.2+a,y+h*.856,z+lean+b],[x+.2-a,y+h*.856,z+lean-b],wood);
+  }
+  const count=m.near?6:3;
+  for(let i=0;i<count;i++){
+    const f=i/(count-1),a=k+i*2.389;
+    const p=stem(.332+.406*f),r=(.151-.122*f)*h;
+    const u=p[0]+r*cos(a),v=p[1]+h*(.119+.016*sin(i+k)),w=p[2]+r*sin(a);
+    const width=h*((broad?.207:.169)-.082*f);
+    if(m.near || broad)m.beam(p,[u,v,w],m.near?.113:.146,0x5e422e,3);
+    const leaves=()=>{
+      const n=m.near?6:4;
+      const ring=list(n,j=>{
+        const b=a+TAU*j/n,q=(.89+.231*noise(i,j))*width;
+        return [u+q*cos(b),v+q*(.217*noise(j+3,k)-.092),w+q*sin(b)];
+      });
+      const top=[u+.086*width,v+width*(broad?.922:1.386),w+.241*width];
+      const low=[u,v-width*.614,w];
+      const c=broad?0x42612f:0x3d582f;
+      for(let j=0;j<n;j++){
+        const p=ring[j],q=ring[(j+1)%n];
+        const color=tint(c,.874+.243*f+.096*noise(j+x,i));
+        m.tri(top,q,p,color);
+        m.tri(low,p,q,tint(color,.712));
       }
-    }
+    };
+    if(broad)m.foliage(leaves);else leaves();
   }
 }
 
 function southGate(m) {
   // The laser survey places the southern entrance 4.5 m below the hall.
   const y=-6.29;
-  meadow(m,0,304,41.232,31.123,y,0x807d41);
+  meadow(m,0,304,41.232,31.123,y,0x3f703d);
   for(const s of sides){
-    platform(m,s*11.821,305,15.692,22.084,y,y+.223,0x8f8558);
+    lowPlinth(m,s*11.821,305,15.692,22.084,y,y+.223);
     traces(m,s*11.821,305,y+.223,3,3,4.879,5.117,1.358,.279);
     traceWall(m,s*18.991,305,.411,21.124,y+.223);
-    for(let i=0;i<3;i++)tree(m,s*(16.557+1.213*cos(i)),293+i*11.164,y,6.82+1.853*noise(i,s),i*s);
+    for(let i=0;i<3;i++)bankTree(m,s*(16.557+1.213*cos(i)),293+i*11.164,y,6.82+1.853*noise(i,s),i*s);
   }
-  quad(m,0,304,5.436,30.64,y+.034,0x9a875f);
-  slope(m,0,5.436,175.48,288.4385,-3.05,y,0x99865b,0);
+  quad(m,0,304,5.436,30.64,y+.051,0x9a8056);
+  slope(m,0,5.436,175.48,288.4385,-3.05,y,0x937445,0);
   for(const s of sides){
-    slope(m,s*6.637,7.838,175.48,288.4385,-3.05,y,0x7d8546,2.74);
+    slope(m,s*6.637,7.838,175.48,288.4385,-3.05,y,0x73633f,2.74);
     if(m.near)for(let i=1;i<24;i++){
       const z=176.392+4.569*i;
-      bladeClump(m,s*(3.453+3.69*noise(s,i)),z,-3.05-3.24*(z-175.48)/112.9585);
+      stubble(m,s*(3.453+3.69*noise(s,i)),z,-3.05-3.24*(z-175.48)/112.9585);
     }
   }
 }
@@ -599,9 +879,9 @@ function southGate(m) {
 // boundaries and short groups of seats are indicated in these areas.
 function northernTraces(m) {
   const h=.241;
-  meadow(m,4,-49.5,113,75,h,0x74804a);
+  meadow(m,4,-49.5,113,75,h,0x396a38);
   slope(m,1.1,11.33,-12,5,h,-3.05,0x95824f,3.2);
-  platform(m,3.4,-52.5,67.206,20.17,h,h+.227,0x807f48);
+  lowPlinth(m,3.4,-52.5,67.206,20.17,h,h+.227);
   traces(m,3.4,-52.5,h+.227,15,4,4.317,4.27,1.21,.52);
   for(const s of sides){
     traces(m,3.4+s*47.26,-50.164,h,2,15,3.913,4.354,.981,.598);
@@ -613,22 +893,22 @@ function northernTraces(m) {
   traces(m,3.4,-82.662,h,22,2,4.426,4.122,1,.695);
 
   const y=2.676;
-  meadow(m,2,-163,108,92,y,0x6f824e);
+  meadow(m,2,-163,108,92,y,0x3b713d);
   for(const [z,w,cols] of [[-183.11,62,14],[-150.767,56.4,13]]){
-    platform(m,2,z,w,12.48,y,y+.223,0x897f51);
+    lowPlinth(m,2,z,w,12.48,y,y+.223);
     traces(m,2,z,y+.223,cols,3,4.288,4.389,1.119,.486);
-    traceWall(m,2,z+5.961,w-.481,.283,y+.223);
+    traceWall(m,2,z+5.59,w-.481,.283,y+.223);
   }
   for(const s of sides)traces(m,2+s*43.52,-168.818,y,3,16,4.101,4.483,.98,.647);
   traces(m,2,-123.665,y,20,2,4.399,4.24,.836,.571);
   furrows(m,3.715,-165.942,61.46,14.191,y,2.35);
 
   for(const [x,z,y,w,d] of [[-133,-119,.565,99,135],[-147,-238,2.773,129,47],[186,-241,-1.51,74,46]]){
-    meadow(m,x,z,w,d,y,0x768346);
+    meadow(m,x,z,w,d,y,0x3c6d3b);
     const width=Math.min(57.62,w*.598);
     for(const s of sides){
       const v=z+s*d*.311;
-      platform(m,x,v,width,9.336,y,y+.168,0x8d8a52);
+      lowPlinth(m,x,v,width,9.336,y,y+.168);
       traces(m,x,v,y+.168,Math.floor(width/4.174),2,4.198,5.69,1.072,.547);
       traces(m,x+s*(w*.5-5.224),z,y,2,Math.floor(d/4.906),4.32,4.603,.981,.639);
     }
@@ -659,8 +939,13 @@ function rampart(m,side,across,levels,breaches) {
     if(breaches.includes(i))continue;
     const a=profile(i),b=profile(i+1);
     for(let j=0;j<5;j++){
-      const c=j===2?0x728142:j===0||j===4?0x756743:0x677b3d;
-      m.face(a[j],b[j],b[j+1],a[j+1],tint(c,.917+.156*noise(i,j)));
+      const q=.873+.182*noise(i,j),c=j===2?0x746440:j===0||j===4?0x755a3f:0x645639;
+      const row=[a[j],b[j],b[j+1],a[j+1]];
+      m.face(...row,tint(c,q));
+      if(j>0 && j<4)m.foliage(()=>{
+        const active=row.map(([x,y,z])=>[x,y+.076,z]);
+        m.face(...active,tint(j===2?0x3d713a:0x356634,q));
+      });
     }
     if(i===0||breaches.includes(i-1))
       for(let j=2;j<6;j++)m.tri(a[0],a[j-1],a[j],clay);
@@ -668,9 +953,9 @@ function rampart(m,side,across,levels,breaches) {
       for(let j=2;j<6;j++)m.tri(b[0],b[j],b[j-1],clay);
     const box=[a[1],b[1],b[4],a[4]].map(([x,,z])=>[x,z]);
     m.block(box,Math.max(a[3][1],b[3][1]));
-    if(m.near&&i%4===1){
+    if(i%4===1 || (!across && side<0 && i%4===3)){
       const [x,y,z]=a[2];
-      tree(m,x,z,y-.42,5.18+2.11*noise(i,side),side*i);
+      bankTree(m,x,z,y-.42,5.18+2.11*noise(i,side),side*i);
     }
   }
 }
