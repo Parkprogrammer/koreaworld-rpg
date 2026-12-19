@@ -5,6 +5,7 @@
 import {readFileSync,writeFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import {pathToFileURL} from 'node:url';
+import {halls} from '../../src/landmarks/sebit-site.js';
 
 const beamVertex=`
 attribute vec3 axis;
@@ -81,6 +82,23 @@ void skyline(inout vec3 col,vec4 b,vec3 tint,vec2 view,float slope,vec2 wave,flo
   vec3 night=tint*(.035+glow*glow*(.24+.24*S(.7,1.,head)));
   col=mix(col,mix(day,night,S(.16,.99,uF.z)),mask*glass);
 }
+// Approximate the three illuminated curved facades. Intersect the reflected
+// ray with each ellipse in its own axes, then break up the bands with ripples.
+vec3 sevit(vec2 p,vec2 view,float slope,vec2 wave,vec2 axis,vec2 radii,float height){
+  mat2 basis=mat2(axis,vec2(-axis.y,axis.x));
+  vec2 q=(p+wave*3.5)*basis/radii, v=view*basis/radii;
+  float a=dot(v,v), b=dot(q,v), det=b*b-a*(dot(q,q)-1.);
+  if(det<=0.||b>=0.)return vec3(0.);
+  float t=(-b-sqrt(det))/a;
+  float y=t*slope+wave.y*min(12.,3.+t*.08);
+  float mask=S(-.5,4.,y)*(1.-S(height*.73,height*1.3,y))*S(0.,.24,det/a);
+  vec2 hit=q+t*v;
+  float h=4.03+1.15*sin(4.*hit.x+hit.y+.16*y)+.68*cos(hit.y*5.-y*.4);
+  vec3 hue=.5+.5*cos(vec3(h)-vec3(0.,2.094,4.189));
+  hue=mix(vec3(.74,.46,.21),hue*hue,S(3.,7.,y));
+  float glint=S(-.15,.64,wave.x+.4*wave.y);
+  return hue*mask*(.055+.52*glint*glint);
+}
 void main(){
   float t=uF.x,dm=length(cameraPosition-vW),a=.52;
   vec2 q=vW.xz*.13;
@@ -117,6 +135,7 @@ const bridge=`
   // signed longitudinal coordinate follows the view as the observer moves.
   int first=min(max(0,int(vIndex+.5)-1),NB-3);
   vec3 shine=vec3(0.);
+SEVIT
   float shade=0.;
   for(int j=0;j<3;j++){
     int i=first+j;
@@ -239,7 +258,18 @@ export function hanWater(){
     ...[0,1,2].map(i=>block('ifc-parc1',i,'.27,.45,.64'))
   ],east=block('lotte-tower',0,'.48,.59,.78');
   const city='if(glass>.001){if(vW.x<1600.&&vW.x> -8200.){'+west.join('')+'}else if(vW.x>6200.&&vW.x<15300.){'+east+'}}\n';
-  return {v:vertex, f:common+city+bridge.replace('NODEUL_X','('+number(nodeul)+')'), beam:[beamVertex,beamFragment]};
+  const island=heroLandmarks.find(m=>m.id==='sebit');
+  const centre=[(island.lon-origin.lon)*origin.kx,(origin.lat-island.lat)*origin.kz].map(number);
+  const lights=halls.map(([x,z,a,b,t,h])=>{
+    const axis=[Math.cos(t),Math.sin(t)].map(n=>n.toFixed(5));
+    return `    shine+=sevit(site-vec2(${number(x)},${number(z)}),view,slope,wave,vec2(${axis}),vec2(${number(a)},${number(b)}),${number(h+1.95)});`;
+  }).join('\n');
+  const sevit=`  vec2 site=vW.xz-vec2(${centre});
+  if(uF.z>.01 && dot(site,site)<160000. && dm<1800.){
+${lights}
+    shine*=ea*(1.-S(180.,400.,length(site)))*(1.-S(1000.,1800.,dm));
+  }`;
+  return {v:vertex, f:common+city+bridge.replace('SEVIT',sevit).replace('NODEUL_X','('+number(nodeul)+')'), beam:[beamVertex,beamFragment]};
 }
 if(process.argv[1] && pathToFileURL(process.argv[1]).href===import.meta.url){
   const url=new URL('../../public/data/streamer-shaders.json',import.meta.url);
