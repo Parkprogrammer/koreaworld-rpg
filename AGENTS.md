@@ -56,10 +56,17 @@ The exception covers the player's powers, not the world they act on. The citizen
 
 1. Work on a branch. While working, run only the tests for what you changed.
 2. Before pushing: `npm run check`, then `npm run perf:quick` if code or assets changed, `node scripts/audit-conflicts.mjs` if buildings, roads or campuses changed, and `npm run smoke` for anything that touches boot or gameplay.
-3. When checks pass, merge into `main` and push. The maintainer has asked for this without waiting for approval. If a check fails, fix it first; never skip or disable a test to get green.
+3. Except for major UI/UX changes covered by §6.1, when checks pass, merge into `main` and push without waiting for approval. If a check fails, fix it first; never skip or disable a test to get green.
 4. Visual or content quality must never drop for the sake of speed, and speed must not drop for new features. If you cannot keep both, say so and propose a way.
 5. UI changes always think of convenience: every tap gets visible feedback, hiding something never loses information the player needs, fewer steps, and `npm run ui:overlap` shows 0 overlaps.
 6. Tidying the UI means gathering things into one small place that opens when needed, not deleting them. Before removing a feature or a piece of information, find a compact spot for it (a badge, one line in a card, a tap to expand).
+
+### 6.1. Required UI/UX review
+
+- Every UI/UX change, including additions, must follow the [KO-OP design principles](design-principle/README.en.md). Reuse shared controls. Keep proposals marked for review separate from agreed rules.
+- Treat a substantial change to an existing screen's layout, information hierarchy, navigation, controls or visual style as a major change. This includes an addition that also redesigns existing behavior. A purely additive feature that leaves the existing experience intact follows the normal workflow.
+- For major changes, **never merge directly into `main` or push to `main`**. Keep the work on a feature branch even after checks pass. This overrides §6 step 3. Submit the comparison for review and wait for explicit maintainer approval before merging via a pull request.
+- Capture the existing UI before editing it. Commit matching before and after screenshots on the feature branch under `design-principle/changes/<change>/` for each affected screen and input mode. Use `pc-before.png`, `pc-after.png`, `mobile-before.png` and `mobile-after.png` when both are affected. Match viewport, locale, game state and content. Record dimensions, differences and any missing comparison in a short bilingual README and link it from the PR. If the baseline is missing, capture it from the previous version before requesting review.
 
 ## 7. Credit and contributions
 
@@ -129,10 +136,17 @@ KO-OP는 나를 이해하고 세상을 이해하게 되는 시뮬레이터를 �
 
 1. 브랜치에서 작업하고, 작업 중에는 바꾼 기능의 시험만 돌립니다.
 2. 푸시 전에 `npm run check`, 코드나 에셋을 바꿨다면 `npm run perf:quick`, 건물, 도로, 캠퍼스를 바꿨다면 `node scripts/audit-conflicts.mjs`, 시작이나 플레이에 닿는 변경이면 `npm run smoke`.
-3. 검사를 통과하면 승인을 기다리지 않고 `main`에 머지하고 푸시합니다 (관리자의 요청). 실패하면 먼저 고칩니다. 통과시키려고 시험을 건너뛰거나 끄지 않습니다.
+3. 6.1절의 주요 UI/UX 변경을 제외하고, 검사를 통과하면 승인을 기다리지 않고 `main`에 머지하고 푸시합니다. 실패하면 먼저 고칩니다. 통과시키려고 시험을 건너뛰거나 끄지 않습니다.
 4. 속도를 위해 화질이나 콘텐츠 품질을 낮추지 않고, 새 기능 때문에 속도를 낮추지도 않습니다. 둘 다 지킬 수 없으면 그렇다고 말하고 방법을 제안합니다.
 5. UI를 고칠 때는 항상 편의를 생각합니다. 누르면 눈에 보이는 반응이 있고, 숨겨도 필요한 정보는 잃지 않고, 단계는 줄이고, `npm run ui:overlap` 겹침 0건을 확인합니다.
 6. UI 정리는 없애기보다 한곳에 작게 모으고 필요할 때 펼치는 방식으로 합니다. 기능이나 정보를 빼기 전에 작은 자리(배지, 카드 한 줄, 눌러서 펼치기)를 먼저 찾습니다.
+
+### 6.1. UI/UX 변경 필수 지침
+
+- 기능 추가를 포함한 모든 UI/UX 작업은 [KO-OP 디자인 원칙](design-principle/README.md)을 반드시 따릅니다. 공통 컴포넌트를 재사용하고, 검토 중인 제안과 확정 규칙을 구분합니다.
+- 기존 화면의 배치, 정보 위계, 탐색 흐름, 조작 방식, 시각 스타일을 크게 바꾸면 주요 변경입니다. 기능을 추가하면서 기존 경험도 크게 바꾼 경우를 포함합니다. 기존 흐름을 유지하는 단순 추가는 일반 작업 흐름을 따릅니다.
+- 주요 변경은 **`main`에 직접 머지하거나 푸시하지 않습니다.** 검사를 통과해도 작업 브랜치에 유지합니다. 이 규칙이 6절 3번보다 우선합니다. 변경 전후를 검토받고 관리자가 명시적으로 승인한 뒤에만 PR을 통해 머지합니다.
+- 변경 전에 기존 화면을 캡처합니다. 영향을 받는 화면과 입력 방식별로 전후 이미지를 작업 브랜치의 `design-principle/changes/<변경명>/`에 함께 커밋합니다. PC와 모바일에 모두 영향이 있으면 `pc-before.png`, `pc-after.png`, `mobile-before.png`, `mobile-after.png`를 둡니다. 같은 화면 크기, 언어, 게임 상태와 내용으로 비교합니다. 짧은 한영 README에 해상도와 변경점, 비교하지 못한 항목을 적고 PR에서 연결합니다. 이전 캡처가 없다면 검토 요청 전에 이전 버전에서 확보합니다.
 
 ## 7. 기여 기록
 

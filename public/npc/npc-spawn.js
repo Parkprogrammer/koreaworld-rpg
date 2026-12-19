@@ -2,35 +2,84 @@
 // index.html이 public/data/npc/spawn-pool.json에서 고른 시민(u)과 그 사람의 낮 일과 한 순간(h)으로
 // 시민으로 살아보기(npc-ui liveAs)를 조용히 시작하고, 누구인지, 지금 무엇을 하러 어디로 가는지 소개 카드를 띄운다.
 // 스폰 자리는 역 출구 앞 보도라서 건물 안, 차도, 물 위에 떨어지지 않는다. 카드의 한 번 누르기로 내 모습으로 돌아간다.
-// 9차: 영어 화면에서는 직업, 구, 장소는 사전과 로마자로(data-pl), 한국어 소개 글(페르소나)은 숨긴다.
+import { hashString } from './core.js';
+import { introductions } from './citizen-intros.js';
 import { nearLeisure } from './npc-ui.js';
 const D = document, esc = s => String(s ?? '').replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
-// 페르소나 첫 문장 (데이터가 중간에 잘려 있으면 마지막 쉼표까지만, 끝에 …)
-const pers = t => { t = String(t).split(/(?<=[.!?])\s/)[0]; if (!/…$/.test(t)) return t; let k = -1; for (const m of t.matchAll(/(?:며|고|서|으로|지만|는데),?\s/g)) if (m.index > 12) k = m.index + m[0].trimEnd().length; return (k > 0 ? t.slice(0, k).replace(/,$/, '') : t.slice(0, t.lastIndexOf(' '))) + '…'; };
 const AK = {
   commute_transit: '출퇴근길', work_focus: '일하는 중', lunch_local: '점심 먹으러 가는 길', breakfast_local: '아침 먹으러 가는 길', dinner_local: '저녁 먹으러 가는 길', park_leisure: '동네 산책', social_chat: '이웃 만나러 가는 길',
   rain_shelter: '비 피하는 중', errand_shop: '장보기, 볼일', cafe_break: '카페에서 쉬기', dog_walk: '반려견 산책', exercise_run: '운동하러 가는 길', hike: '등산 가는 길', night_fountain: '밤 산책', home_rest: '집에서 쉬는 중', // 13차: 집에서 쉬는데 '외출 중'
 };
 const meal = (k, h) => k === 'lunch_local' && h < 10 ? 'breakfast_local' : k === 'lunch_local' && h >= 16 ? 'dinner_local' : k; // 식사 칸 이름은 시각으로 (아침 10시 전, 저녁 16시 뒤)
-const CSS = `#koop-me{position:fixed;left:50%;top:max(84px,calc(env(safe-area-inset-top,0px) + 76px));transform:translate(-50%,-8px);z-index:45;width:min(400px,92vw);padding:16px 18px 14px;border-radius:18px;
-background:linear-gradient(160deg,#1b2333f2,#0e131cf5);color:#e5e7eb;box-shadow:0 18px 50px #0008;border:1px solid #ffffff1f;font:500 13px/1.5 system-ui,-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;opacity:0;transition:opacity .25s,transform .25s}
-#koop-me.on{opacity:1;transform:translate(-50%,0)}#koop-me .g{margin:0 0 10px;padding:0 0 10px;border-bottom:1px solid #ffffff14;color:#e9d5ff;font-size:12.5px;line-height:1.55}#koop-me .k{font-size:11px;font-weight:800;letter-spacing:.08em;color:#fbbf24}
-#koop-me h3{margin:2px 0 2px;font-size:19px;color:#fff}#koop-me .s{color:#9ca3af;font-size:12.5px}#koop-me .p{margin:8px 0 0;color:#cbd5e1;font-size:12.5px}
-#koop-me .n{margin:10px 0 0;padding:9px 11px;border-radius:11px;background:#ffffff0f;display:grid;grid-template-columns:auto 1fr;gap:2px 9px;align-items:center}
-#koop-me .n b{color:#fff}#koop-me .n i{font-style:normal;font-size:20px;grid-row:1/3}#koop-me .n small{color:#9ca3af}
-#koop-me .b{display:flex;gap:8px;margin-top:12px}#koop-me button{all:unset;cursor:pointer;flex:1;text-align:center;padding:9px 10px;border-radius:10px;font-weight:800;font-size:13px;background:#ffffff14;color:#e5e7eb}
-#koop-me button.y{background:#f8fafc;color:#0b0f16}#koop-me button:hover{filter:brightness(1.12)}body.photo-mode #koop-me{display:none}html[lang=en] #koop-me .p{display:none}
-body.mb-touch #koop-me{top:auto;bottom:calc(env(safe-area-inset-bottom,0px) + 16px);transform:translate(-50%,8px)}body.mb-touch #koop-me.on{transform:translate(-50%,0)}
-#koop-bd{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;z-index:44;background:#0000;transition:background .3s}#koop-bd.on{background:#00000047}#koop-bd::backdrop{background:transparent}
-#koop-me button:focus-visible{outline:3px solid #7dd3fc;outline-offset:2px}
-/* 메뉴의 모달 감지보다 카드가 먼저 뜰 수 있다. 이 스타일은 배경과 함께 사라진다. */
+const CSS = `
+#koop-bd{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:transparent;transition:background .16s}
+#koop-bd.on{background:rgba(5,8,13,.62);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+#koop-bd::backdrop{background:transparent}
+#koop-bd[open]{display:grid;place-items:center}
+#koop-me{
+  width:min(428px,calc(100vw - 24px));
+  max-height:calc(100dvh - 24px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));
+  display:flex;flex-direction:column;overflow:hidden;box-sizing:border-box;
+  background:rgba(10,13,20,.95);color:var(--ink,#f8fafc);border:1px solid #ffffff26;border-radius:14px;
+  box-shadow:0 24px 60px #000a,inset 0 1px 0 #ffffff14;
+  font:500 13px/1.5 "Pretendard Variable",system-ui,-apple-system,sans-serif;word-break:keep-all;overflow-wrap:anywhere;
+  opacity:0;transition:opacity .16s ease-out
+}
+#koop-me.on{opacity:1}
+#koop-me .sheet{min-height:0;overflow:auto;overscroll-behavior:contain}
+#koop-me .wish{display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid var(--line);font-size:16px;font-weight:800;letter-spacing:-.02em}
+#koop-me .wish svg{width:19px;color:#ffdc8e;flex:none}
+#koop-me .profile{display:grid;gap:12px;padding:14px}
+#koop-me .document{container-type:inline-size;min-width:0}
+/* One card coordinate system. 100cqi is the document's usable width. */
+#koop-me .id-card{position:relative;isolation:isolate;width:100%;aspect-ratio:85.6/53.98;overflow:hidden;border-radius:3cqi;color:#162e40;background:linear-gradient(120deg,#f9f3df,#f4f4e9 46%,#d8e9e6);font-size:3.5cqi;line-height:1.3}
+#koop-me .landscape{position:absolute;inset:auto 0 0;width:100%;z-index:-1}
+#koop-me .issuer{position:absolute;inset:0 5% auto;height:22%;display:flex;align-items:center;gap:1.6cqi;border-bottom:1px solid #224d5d32;font-size:4cqi;letter-spacing:.18em;font-weight:800;color:#244859}
+#koop-me .issuer svg{width:5.4cqi}
+#koop-me .issuer small{margin-left:auto;font-size:2.8cqi;letter-spacing:.16em;font-weight:700}
+#koop-me .identity{position:absolute;inset:28% 5% auto;display:grid;grid-template-columns:32% minmax(0,1fr);gap:5cqi;align-items:center}
+#koop-me .photo{position:relative;aspect-ratio:4/5;overflow:hidden;border-radius:1cqi;background:#bfd3de;box-shadow:0 0 0 1px #21405920}
+#koop-me .photo>*{position:absolute;inset:0;width:100%;height:100%}
+#koop-me h3{font-size:6.3cqi;line-height:1.2;letter-spacing:.06em;margin:0 0 1cqi}
+#koop-me .role{font-size:3.6cqi;color:#354f62;margin-bottom:3cqi}
+#koop-me .fact{display:grid;grid-template-columns:13.5cqi 1fr;gap:1.4cqi;align-items:baseline;margin-top:1.25cqi;font-weight:650;font-variant-numeric:tabular-nums}
+#koop-me .fact small{font-size:3.1cqi;font-weight:600;color:#435d69}
+#koop-me .fact span{text-wrap:balance}
+#koop-me .fact em{font-size:2.9cqi;font-style:normal;font-weight:500;color:#526778}
+#koop-me:lang(en) .fact{grid-template-columns:10cqi 1fr}
+#koop-me:lang(en) h3{font-size:4.8cqi;letter-spacing:0}
+#koop-me:lang(en) .role{font-size:3.3cqi;margin-bottom:1.5cqi}
+#koop-me .details{min-width:0;display:flex;flex-direction:column;justify-content:center;gap:12px}
+#koop-me .p{margin:0 2px;line-height:1.65;font-size:14px;color:var(--ink-2);text-wrap:pretty}
+#koop-me .n{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:#ffffff05}
+#koop-me time{display:flex;align-items:center;gap:6px;color:#a8deff;font-size:14px;font-weight:700;font-variant-numeric:tabular-nums}
+#koop-me time svg{width:16px}
+#koop-me .activity{display:grid;gap:2px;border-left:1px solid var(--line-hi);padding-left:12px}
+#koop-me .n small{font-size:12px;color:#aabbd1}
+#koop-me .b{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:12px 14px 14px;border-top:1px solid var(--line)}
+#koop-me .ui-b{justify-content:center;text-align:center;min-height:44px;font-size:13px;padding:8px}
+#koop-me .ui-b:active{filter:brightness(.86)}
+#koop-me .ui-b:focus-visible,#koop-me .sheet:focus-visible{outline:2px solid #8fdafa;outline-offset:-2px}
+@media(max-height:480px) and (min-width:560px){
+  #koop-me{width:min(720px,calc(100vw - 32px))}
+  #koop-me .profile{grid-template-columns:1.1fr 1fr;align-items:center;padding:10px 14px}
+  #koop-me .wish{padding:8px 14px;font-size:14px}
+  #koop-me .b{padding:8px 14px}
+  #koop-me .p{font-size:13px}
+}
+body.photo-mode #koop-me{display:none}
 body.mb-touch:not(.photo-mode) :is(#mb-root,#mb-top,#npc-life-btn,#life-pill,#hud,#toast){visibility:hidden!important}
-#koop-me{max-height:calc(100vh - 16px);max-height:calc(100dvh - 16px);overflow:auto;box-sizing:border-box}
-body.mb-touch #koop-me .b{position:sticky;bottom:0;background:#101621;border-radius:10px}
-body.mb-touch #koop-me button{box-sizing:border-box;min-height:42px}
-body.mb-touch.mb-land #koop-me{bottom:8px;width:min(514px,92vw);padding:10px 16px}
-body.mb-touch.mb-land #koop-me .g{margin-bottom:6px;padding-bottom:6px}
-body.mb-touch.mb-land #koop-me .b{margin-top:8px}`;
+@media(prefers-reduced-motion:reduce){#koop-me,#koop-bd,#koop-me .ui-b{transition:none}}
+`;
+
+// 시민 자료에는 나이만 있다. 같은 시민의 가상 생일은 해가 바뀌어도 유지한다.
+function birthday(n) {
+  const day = hashString(n.uuid) % 365;
+  const birth = new Date(Date.UTC(2025, 0, 1 + day)).toISOString().slice(5, 10);
+  const today = new Date(Date.now() + 9 * 3600000).toISOString();
+  const year = Number(today.slice(0, 4)) - n.age - Number(today.slice(5, 10) < birth);
+  return year + '.' + birth.replace('-', '.');
+}
 
 export async function run(G, bs, toast, onReady) {
   // The Start button committed to a citizen. Fetch navigation alongside
@@ -98,12 +147,38 @@ export async function run(G, bs, toast, onReady) {
   // 처음 한 번만 프롤로그 (docs/STORY.md): 당신은 바깥에서 온 신이고, 시민에게 깃들어야 세상을 만질 수 있다
   const god = window.__god, pro = god && !god.s.i;
   if (pro) { god.s.i = 1; god.sv(); }
-  el.innerHTML = (pro ? `<p class="g">이 사람의 하루를 살며 소원 하나를 들어주세요. 곧 왼쪽 아래에 ⭐ 소원이 떠요. 걷거나 ‘일정 따라가기’로 움직여요.</p>` : '')
-    + `<div class="k">오늘 당신이 깃든 사람</div><h3 id="koop-name" data-pn>${esc(n.displayName)}</h3>`
-    + `<div class="s"><span>${n.age}세</span>, ${/^무직$|^$/.test(n.occupation || '') ? '<span>동네 주민</span>' : `<span>${esc(n.occupation)}</span>`}, <span data-pl>${esc(n.districtShort)}</span></div>`
-    + (n.persona ? `<p class="p" translate="no">${esc(pers(n.persona))}</p>` : '')
-    + `<div class="n"><i>🕒</i><b><span>${hh}</span> <span>${esc(AK[meal(b[2], bs.h)] || '외출 중')}</span></b><small><span data-pl>${esc(an.label)}</span> <span>${d < 120 ? '바로 이 근처' : d.toLocaleString() + 'm 앞'}</span></small></div>`
-    + `<div class="b"><button type="button" class="y">이 사람으로 살기</button><button type="button">내 모습으로 시작</button></div>`;
+  const home = n.anchors.home?.label || n.districtShort || n.region;
+  const address = [n.province && !home?.startsWith(n.province) ? n.province : '', home].filter(Boolean).join(' ');
+  const role = !n.occupation || n.occupation === '무직' ? '동네 주민' : n.occupation;
+  const intro = introductions[n.uuid] || (national ? n.hobbies_and_interests : n.persona);
+  const hasIntro = intro && !/…|\.\.\./.test(intro);
+  el.innerHTML = `<div class="sheet" tabindex="0">
+    <div class="wish"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="m12 2 3 6.6 7 .9-5.2 5 1.4 7.1-6.2-3.5-6.2 3.5 1.4-7.1-5.2-5 7-.9Z"/></svg>
+    <span>${pro ? '이 사람의 소원 하나를 이뤄 주세요' : '오늘 누구의 하루를 살아볼까요?'}</span></div>
+    <div class="profile"><div class="document"><div class="id-card">
+      <svg class="landscape" viewBox="0 0 400 65" aria-hidden="true">
+        <path fill="#5b968c" opacity=".13" d="M0 29 20 20 52 39 93 21 125 45 151 40 180 52 210 43 231 50 265 38 282 45 311 34 325 38 362 14 372 18 400 0V65H0Z"/>
+        <path fill="#387674" opacity=".18" d="M0 37 58 49 75 44 137 54 188 57 242 51 281 54 323 40 349 46 400 19V65H0Z"/>
+        <path fill="#1d5970" opacity=".18" d="M0 46Q62 69 120 57T262 61Q338 59 400 37V65H0Z"/>
+      </svg>
+      <div class="issuer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
+        ${[0,60,120].map(a => `<ellipse cx="12" cy="12" rx="4.4" ry="10.8" transform="rotate(${a} 12 12)"/>`).join('')}
+      </svg><span>시민증</span><small translate="no">KO-OP KOREA</small></div>
+      <div class="identity">
+        <div class="photo" aria-hidden="true"><svg viewBox="0 0 80 100" fill="#85a3b9"><circle cx="40" cy="36" r="19"/><path d="M0 100Q1 63 40 63T80 100Z"/></svg><canvas hidden width="240" height="300"></canvas></div>
+        <div><h3 id="koop-name" data-pn>${esc(n.displayName)}</h3>
+          <div class="role"><span>${esc(n.age)}세</span>, <span>${esc(role)}</span></div>
+          <div class="fact"><small>생년월일</small><span>${birthday(n)} <em>(가상)</em></span></div>
+          ${address ? `<div class="fact"><small>거주지</small><span data-pl>${esc(address)}</span></div>` : ''}
+        </div>
+      </div>
+    </div>
+    </div><div class="details">
+    ${hasIntro ? `<p class="p">${national ? '<b>관심사</b> ' : ''}${esc(intro)}</p>` : ''}
+    <div class="n"><time><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M12 6v6l4 2"/></svg>${hh}</time>
+      <div class="activity"><b>${esc(AK[meal(b[2], bs.h)] || '외출 중')}</b><small><span data-pl>${esc(an.label)}</span> <span>${d < 120 ? '바로 이 근처' : d.toLocaleString() + 'm 앞'}</span></small></div>
+    </div></div></div></div>
+    <div class="b"><button type="button" class="ui-b pri y" autofocus>이 사람으로 살기</button><button type="button" class="ui-b">내 모습으로 시작</button></div>`;
   // 8차: 카드는 고를 때까지 기다리는 창이라 뒤를 살짝 어둡게 덮는다 (폰에서 카드가 조이스틱, 버튼과 겹쳐 보이던 것). 바깥을 누르면 이 사람으로 산다
   const bd = D.createElement('dialog'); bd.id = 'koop-bd'; bd.setAttribute('aria-labelledby', 'koop-name');
   bd.append(el); D.body.appendChild(bd);
@@ -111,6 +186,10 @@ export async function run(G, bs, toast, onReady) {
   G.mobile?.clearVirtualInputs?.();
   bd.showModal?.();
   let open = true;
+  Promise.resolve(arrival.appearance).then(applied => {
+    if (applied !== false && open && current() && G.avatar?.drawIdPhoto)
+      G.avatar.drawIdPhoto(el.querySelector('canvas'), G.renderer);
+  }).catch(e => console.warn('[avatar photo]', e));
   G.ensureUi?.().then(u => u?.addBusy?.(() => open)).catch(() => {});
   D.exitPointerLock?.();
   requestAnimationFrame(() => {
@@ -147,7 +226,12 @@ export async function run(G, bs, toast, onReady) {
   const kd = e => {
     e.stopImmediatePropagation();
     if (e.key === 'Escape') { e.preventDefault(); close(true, false); }
-    if (e.key === 'Tab') { e.preventDefault(); (D.activeElement === yes ? no : yes).focus(); }
+    if (e.key === 'Tab') {
+      const sheet = el.querySelector('.sheet');
+      const order = sheet.scrollHeight > sheet.clientHeight ? [sheet, yes, no] : [yes, no];
+      e.preventDefault();
+      order[(order.indexOf(D.activeElement) + (e.shiftKey ? -1 : 1) + order.length) % order.length].focus();
+    }
   };
   addEventListener('keydown', kd, true);
   bd.oncancel = e => { e.preventDefault(); close(true, false); };

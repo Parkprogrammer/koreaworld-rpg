@@ -1,0 +1,47 @@
+/* KO-OP 0.1, proposed aliases for the menu and PC help.
+   Reference only. No game entry point imports this file.
+   KO-OP 0.1 메뉴와 PC 도움말에서 가져온 변수 제안. 게임에는 연결하지 않았다.
+   Scope an opt-in example to data-koop-ui. Keep the existing root values. */
+[data-koop-ui] {
+  --koop-text: var(--ink, #f8fafc);
+  --koop-body: var(--ink-2, #cbd5e1);
+  --koop-muted: var(--ink-3, #8a99ad);
+  --koop-line: var(--line, rgb(255 255 255 / 11%));
+  --koop-line-strong: var(--line-hi, rgb(255 255 255 / 22%));
+  --koop-dialog: rgb(10 13 20 / 95%);
+  --koop-group: #ffffff05;
+  --koop-primary: var(--koop-text);
+  --koop-on-primary: #090d14;
+  --koop-secondary: rgb(255 255 255 / 8%);
+  --koop-secondary-hover: rgb(255 255 255 / 16%);
+  --koop-category: #a8deff;
+  --koop-focus: #8fdafa;
+  --koop-goal: #ffdc8e;
+  --koop-on-goal: #241700;
+  --koop-level: #ffda90;
+
+  --koop-font: "Pretendard Variable", system-ui, -apple-system, sans-serif;
+  --koop-title-size: 16px;
+  --koop-group-size: 14px;
+  --koop-body-size: 13px;
+  --koop-control-size: 12.5px;
+  --koop-caption-size: 12px;
+  --koop-key-size: 10.5px;
+  --koop-gap-icon: 6px;
+  --koop-gap-item: 8px;
+  --koop-gap-section: 12px;
+  --koop-inset: 14px;
+  --koop-radius-tab: 8px;
+  --koop-radius-button: 9px;
+  --koop-radius-tile: 10px;
+  --koop-radius-group: 12px;
+  --koop-radius-dialog: 14px;
+  --koop-control-duration: 140ms;
+  --koop-dialog-duration: 160ms;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-koop-ui] {
+    --koop-control-duration: 0ms;
+    --koop-dialog-duration: 0ms;
+  }
+}
