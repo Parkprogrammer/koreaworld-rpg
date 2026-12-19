@@ -243,6 +243,7 @@ export function createImpacts({ specs, nearby, place, lanePose, surface, blocked
         }
         car.roll = (car.roll || 0) + clamp((a.fz * hit.nx - a.fx * hit.nz) * j / a.mass * .013, -.28, .28);
         car.pitch = (car.pitch || 0) + clamp((a.fx * hit.nx + a.fz * hit.nz) * j / a.mass * .009, -.2, .2);
+        globalThis.__koopSfx?.impact?.('car', hit.closing, b.x, b.z); // public/sfx, when sound effects are on
         car.onHit?.(j / a.mass, hit.nx, hit.nz, damage(j / a.mass));
         if (copRam && ramming?.() && hit.closing > 2) {
           car.speed *= .6;
