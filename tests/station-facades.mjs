@@ -61,7 +61,11 @@ const seocho = await load('gangnam-seocho'), yeoksam = await load('gangnam-yeoks
 const pagoda = await load('gangnam-pagoda'), city = await load('gangnam-city');
 const starplex = await load('gangnam-starplex'), yuhwa = await load('gangnam-yuhwa');
 const monaco = await load('gangnam-monaco'), greits = await load('gangnam-greits');
-const blocks = [station,avenue,south,seocho,yeoksam,pagoda,city,starplex,yuhwa,monaco,greits];
+const cambridge = await load('gangnam-cambridge'), central = await load('gangnam-central');
+const teheran = await load('gangnam-teheran'), kb = await load('gangnam-kb');
+const gukgiwon = await load('gangnam-gukgiwon');
+const blocks = [station,avenue,south,seocho,yeoksam,pagoda,city,starplex,yuhwa,monaco,greits,
+  cambridge,central,teheran,kb,gukgiwon];
 const dial = station.byName('Station dial');
 assert.equal(dial.geometry.index.count,36*3);
 const map = dial.material.map, uv = dial.geometry.attributes.uv;
@@ -125,7 +129,26 @@ for (const model of blocks) {
     rooms++;
   }
 }
-assert.equal(rooms,57);
+assert.equal(rooms,70);
+
+// The headhouse, crane and boom all use one roof datum. Check the
+// exported GLB at each boom segment, including the gap over the roof.
+const [mast,cab,weight,...boom] = gukgiwon.site.coll.filter(c=>c.pts);
+assert.equal(boom.length,12);
+assert.ok(cab.low < mast.h && weight.h > cab.low);
+for (const part of boom) {
+  const [x,z] = part.pts.reduce(([x,z],[u,v])=>[x+u/4,z+v/4],[0,0]);
+  const hit = gukgiwon.cast(x,part.h+.12,z)[0];
+  assert.ok(hit && hit.point.y > part.h-.56 && hit.point.y < part.h+.1,'crane boom and collision');
+  assert.ok(part.low>mast.low+12,'flight under the boom');
+}
+const siteSigns = json('chunks/s_9_14');
+assert.equal(siteSigns.length,manifest.chunks['9,14'].s);
+assert.ok(!siteSigns.some(([x,z])=>Math.hypot(x-4646.4,z-7453.7)<.1));
+for (const [key,ind] of [['9_14',[333]],['9_15',[115,158,159,170,406]]]) {
+  const tile = decodeChunk(raw('c_'+key));
+  for (const i of ind) assert.ok(tile.buildings[i].hEst);
+}
 
 // The north-facing LED at number 364 is a portrait display. Check actual
 // transformed vertices in metres, regardless of the street rotation.
@@ -249,10 +272,10 @@ function openCrown() {
 const baked = json('chunks/bake_4_7'), fixtures = json('data/rooftop-props-meta');
 assert.deepEqual(fitStationFixtures(manifest,structuredClone(baked)),baked);
 assert.ok(baked.some(([s,x,,z]) => s===27 && x===4109.9 && z===7689.1));
-const streetTiles = ['8_14','8_15','9_15'].map(key=>decodeChunk(raw('c_'+key)));
+const streetTiles = ['8_14','8_15','9_15','9_14'].map(key=>decodeChunk(raw('c_'+key)));
 const pins = manifest.namedBuildings.filter(([x,z,,,px,pz]) =>
   Math.hypot(x-4376.57,z-7605.62)<510 && Number.isFinite(px+pz));
-assert.equal(pins.length,58);
+assert.equal(pins.length,71);
 assert.equal(new Set(pins.map(p=>p[3])).size,pins.length);
 for (const [cx,cz,,label,x,z] of pins) {
   let nearest = Infinity;
@@ -339,7 +362,11 @@ for (const [key,heights,owners] of [
     [monaco,[7]], [greits,[38,43]],
     [meritz,[104]], [south,[33,85,106,108,110]], [seocho,[86,87,88,89]],
   ]],
-  ['9,15',{407:85.5},[[yeoksam,[185,186,187,189,407]]]],
+  ['9,15',{114:40.2,146:80.9,171:83.6,407:85.5},[
+    [yeoksam,[185,186,187,189,407]], [cambridge,[114,115,170,171]],
+    [teheran,[146,158,159]], [central,[406]],
+  ]],
+  ['9,14',{322:55.7,331:66.3,332:85.8,348:83.6},[[kb,[331,332,348]], [gukgiwon,[322,333]]]],
 ]) {
   const name = key.replace(',','_');
   const models = new Map(owners.flatMap(([model,indices])=>indices.map(i=>[i,model])));
