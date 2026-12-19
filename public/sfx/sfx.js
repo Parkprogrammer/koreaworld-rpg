@@ -1,5 +1,6 @@
 // 효과음: 발소리(걷기, 달리기, 착지, 바닥별), 빗소리, 바람, 천둥, 차 엔진(전기차는 저속 경고음), 타고 내리는 문과 시동, 타이어 미끄러짐, 충돌,
-// 폭발과 불, 헬기,경비행기, 따릉이, 물에 뛰어들기와 헤엄.
+// 폭발과 불, 헬기,경비행기, 따릉이, 물에 뛰어들기와 헤엄, 버스 문과 버스 안, 지하철 도착, 낙하산, 경찰 헬기, 지나가는 차,
+// 휴대폰 카메라 셔터, 할 일 완료. 다른 모듈은 __koopSfx.cue(이름) 로 한 번 나는 소리를 부른다.
 // 메뉴 설정 '효과음'(ui/menu.js fx, 기본 켜짐)을 켤 때만 불러온다. 계산은 sfx-core.js, 문맥은 경적,거리 소리와 같은 globalThis.__koopAC.
 // 표본은 sfx/manifest.json 에 적힌 것만 처음 들릴 때 받는다(초기 전송량 0). 표본이 없거나 못 받으면 그 소리는 그 자리에서 합성한다.
 // 화면마다 한 번 상태를 읽어 목표가 바뀔 때만 음량을 예약한다. 탭이 숨거나 끄면 소리를 줄이고 고리를 멈춘다.
@@ -10,7 +11,7 @@ const TAU = .12, MASTER = .55;
 export function createSfx({ G = () => globalThis.__game, AC = globalThis.AudioContext || globalThis.webkitAudioContext, doc = globalThis.document, base = doc?.baseURI, fetchFn = globalThis.fetch?.bind(globalThis), raf = globalThis.requestAnimationFrame?.bind(globalThis) } = {}) {
   let ctx = null, master = null, on = false, frame = 0, manifest = null, noise = null;
   const bufs = new Map(), loading = new Map(), loops = {}, targets = new WeakMap();
-  let lastPhase = NaN, lastT = 0, airT = 0, lastMode = '', lastAir = false, lastFlash = 0, lastSwim = false, lastStroke = 0, lastVy = 0, lastWreck = false, jets = [], lastImpact = {}, wasGround = true, lastCrash = -Infinity, lastSpeed = 0, stepI = 0;
+  let lastPhase = NaN, lastT = 0, airT = 0, lastMode = '', lastAir = false, lastFlash = 0, lastSwim = false, lastStroke = 0, lastVy = 0, lastWreck = false, jets = [], lastImpact = {}, lastRide = false, lastChute = false, heliObj = null, heliLook = 0, lastDoor = -1e9, nearT = 0, near = null, wasGround = true, lastCrash = -Infinity, lastSpeed = 0, stepI = 0;
 
   const ensure = () => {
     if (!AC) return null;
@@ -151,7 +152,7 @@ export function createSfx({ G = () => globalThis.__game, AC = globalThis.AudioCo
     const rain = rainLevel(W?.mode, W?.liveData?.precipMm) * shelter;
     if (rain > 0) ramp(loop('rain', synthRain).g.gain, rain * .5, .8); else quiet('rain');
     // 바람: 실제(또는 평년) 풍속. 슈트 비행은 flight-fx 가 바람 소리를 낸다
-    const wind = mode === 'fly' || flying ? 0 : windLevel(W?.liveData?.windSpeedMs, W?.mode) * (indoor ? .15 : driving ? .35 : 1);
+    const chute = !!fleet?.paraOpen, wind = chute ? Math.max(.5, windLevel(W?.liveData?.windSpeedMs, W?.mode)) : mode === 'fly' || flying ? 0 : windLevel(W?.liveData?.windSpeedMs, W?.mode) * (indoor ? .15 : driving ? .35 : 1); // 낙하산이 펴진 동안은 바람이 크게
     if (wind > 0) ramp(loop('wind', synthRain).g.gain, wind * .3, 1.2); else quiet('wind');
     // 천둥: 번개 빛(weather.flash)이 켜지는 순간부터 거리만큼 늦게
     const fl = W?.flash || 0;
@@ -169,15 +170,22 @@ export function createSfx({ G = () => globalThis.__game, AC = globalThis.AudioCo
 
     // 타고 내리기: 문 닫는 소리, 내연기관은 이어서 시동. 전기차는 문 소리만, 스쿠터는 시동만
     if (mode !== lastMode && lastMode) {
-      const spec = fleet?.currentSpec, kind = engineKind(spec);
+      const spec = fleet?.currentSpec, kind = engineKind(spec), door = now - lastDoor > 1500; // 탈취 동작이 방금 문 소리를 냈으면 또 내지 않음
       if (mode === 'drive' && kind !== 'air') {
-        if (kind !== 'moto') shot('door_close', .55, (o, t) => synthStep(o, t, true));
+        if (kind !== 'moto' && door) shot('door_close', .55, (o, t) => synthStep(o, t, true));
         if (kind === 'moto') shot('moto_start', .5, (o, t) => synthCrash(o, t, false));
         else if (kind === 'car' || kind === 'diesel') shot('engine_start', .45, (o, t) => synthCrash(o, t, false), kind === 'diesel' ? .8 : 1, .45);
-      } else if (mode === 'drive' && kind === 'air') shot('door_close', .45, (o, t) => synthStep(o, t, true));
-      else if (lastMode === 'drive' && !lastAir && engineKind(spec) !== 'moto') shot('door_close', .55, (o, t) => synthStep(o, t, true));
+      } else if (mode === 'drive' && kind === 'air' && door) shot('door_close', .45, (o, t) => synthStep(o, t, true));
+      else if (lastMode === 'drive' && !lastAir && engineKind(spec) !== 'moto' && door) shot('door_close', .55, (o, t) => synthStep(o, t, true));
     }
     lastMode = mode; lastAir = flying;
+    // 버스 타고 내리기: 공기 문 소리
+    const ride = g.traffic?.riding || null;
+    if (!!ride !== lastRide) shot('bus_door', .5, (o, t) => synthCrash(o, t, false));
+    lastRide = !!ride;
+    // 낙하산: 펴지는 순간 천 소리(펴진 동안의 바람은 위 바람 고리에서)
+    if (chute && !lastChute) shot('chute_open', .6, (o, t) => synthCrash(o, t, false));
+    lastChute = chute;
 
     // 헬기, 경비행기: 회전익과 프로펠러 고리. 빠를수록 조금 높게
     if (flying && car) {
@@ -217,7 +225,32 @@ export function createSfx({ G = () => globalThis.__game, AC = globalThis.AudioCo
       const slide = Math.abs(car.drift || 0), skid = Math.abs(v) > 6 && slide > .12 ? Math.min(1, (slide - .12) * 3) : 0;
       if (skid > 0) ramp(loop('skid', synthSkid).g.gain, skid * .3, .06); else quiet('skid');
       lastSpeed = v;
-    } else { for (const k of ['engine_car', 'engine_moto', 'engine_diesel', 'ev_avas', 'road', 'skid']) quiet(k); lastSpeed = 0; }
+    } else {
+      // 버스를 타고 있으면 실내에서 듣는 디젤 엔진과 바닥 소음
+      const bus = !!ride;
+      for (const k of ['engine_car', 'engine_moto', 'ev_avas', 'skid', ...(bus ? [] : ['engine_diesel', 'road'])]) quiet(k);
+      if (bus) { const L = loop('engine_diesel', synthEngine(32)); ramp(L.g.gain, .18, .4); setRate(L, .75); ramp(loop('road', synthRain).g.gain, .08, .4); }
+      lastSpeed = 0;
+    }
+
+    // 지나가는 차: 0.25초마다 가까운(40 m) 움직이는 차 하나를 골라 그 엔진을 거리와 속도만큼. 내 차, 내가 탄 버스 바로 곁은 뺌
+    if (now >= nearT) {
+      nearT = now + 250; near = null; let best = 40;
+      const A = g.traffic?.agents, L = driving ? car.pos : P;
+      if (A?.length) for (const a of A) {
+        const m = a.motion; if (!m || !a.active || Math.abs(m[1]) < 1) continue;
+        const d = Math.hypot(m[4] - L.x, m[6] - L.z); if (d < best && (d > 3 || !ride)) { best = d; near = { d, v: Math.abs(m[1]) }; }
+      }
+    }
+    if (near && !flying && mode !== 'fly') {
+      const Ln = loop('traffic_near', synthEngine(45)); ramp(Ln.g.gain, distGain(near.d, 6, 40) * Math.min(1, .3 + near.v / 12) * .22 * (indoor ? .2 : driving ? .5 : 1), .25); setRate(Ln, .8 + Math.min(1, near.v / 20) * .7);
+    } else quiet('traffic_near');
+
+    // 경찰 헬기: 수배 단계가 높으면 위에서 따라온다(traffic-ext/police-heli.js, 장면 이름 police-heli). 거리만큼 작게
+    if (now >= heliLook) { heliLook = now + 2e3; heliObj = g.scene?.getObjectByName?.('police-heli') || null; }
+    const hp3 = heliObj?.visible && heliObj.position, Lh = driving ? car.pos : P;
+    const hg = hp3 ? distGain(Math.hypot(hp3.x - Lh.x, hp3.y - (Lh.y || 0), hp3.z - Lh.z), 40, 700) : 0;
+    if (hg > 0) ramp(loop('heli_outside', synthEngine(22)).g.gain, hg * .45 * (indoor ? .3 : 1), .5); else quiet('heli_outside');
   }
 
   // 부딪힘(차, 사람, 자전거, 길거리 소품, 가로등, 신호등, 나무, 소화전): traffic-ext 의 충돌 계산이 종류와 닿는 속도, 자리를 넘긴다.
@@ -230,6 +263,15 @@ export function createSfx({ G = () => globalThis.__game, AC = globalThis.AudioCo
     const L = st?.mode === 'drive' && st.car?.pos ? st.car.pos : st?.pos, d = L && Number.isFinite(x) ? Math.hypot(x - L.x, z - L.z) : 0, k = distGain(d, 10, 200);
     if (s.jet) jets.push({ x, z, end: now + s.jet * 1e3, life: s.jet * 1e3 });
     shot(s.name, s.gain * k, kind === 'person' ? (o, t) => synthStep(o, t, true) : (o, t) => synthCrash(o, t, s.name === 'crash_big' || s.name.endsWith('_fall')));
+  }
+
+  // 다른 모듈이 부르는 한 번 나는 소리(휴대폰 셔터, 할 일 완료, 지하철 도착, 탈취 때 차 문). 자리를 주면 거리만큼 작게
+  function cue(name, gain = .5, x, z) {
+    if (!on || !name) return;
+    const st = G()?.st, L = st?.mode === 'drive' && st.car?.pos ? st.car.pos : st?.pos;
+    const k = L && Number.isFinite(x) ? distGain(Math.hypot(x - L.x, z - L.z), 10, 120) : 1;
+    if (name.startsWith('door_')) lastDoor = performance.now();
+    shot(name, gain * k, (o, t) => synthStep(o, t, true));
   }
 
   // 충돌: fleet-damage 가 세기(m/s)를 넘긴다. 벽에 붙어 미는 동안 매 화면 부르므로 0.35초에 한 번만
@@ -254,6 +296,6 @@ export function createSfx({ G = () => globalThis.__game, AC = globalThis.AudioCo
       setTimeout(() => { if (on) return; for (const L of Object.values(loops)) { try { L.src?.stop(); } catch {} L.src?.disconnect(); L.g.disconnect(); } for (const k in loops) delete loops[k]; }, 600);
     }
   }
-  const api = { set, hit, impact, tick, get on() { return on; }, get loops() { return loops; } };
+  const api = { set, hit, impact, cue, tick, get on() { return on; }, get loops() { return loops; } };
   return api;
 }

@@ -2,6 +2,12 @@
  "bike": [
   "bike.mp3"
  ],
+ "bus_door": [
+  "bus_door.mp3"
+ ],
+ "chute_open": [
+  "chute_open.mp3"
+ ],
  "crash_big": [
   "crash_big.mp3"
  ],
@@ -10,6 +16,9 @@
  ],
  "door_close": [
   "door_close.mp3"
+ ],
+ "door_open": [
+  "door_open.mp3"
  ],
  "engine_car": [
   "engine_car.mp3"
@@ -34,6 +43,9 @@
  ],
  "heli": [
   "heli.mp3"
+ ],
+ "heli_outside": [
+  "heli_outside.mp3"
  ],
  "hit_bike": [
   "hit_bike.mp3"
@@ -67,8 +79,14 @@
  "rain": [
   "rain.mp3"
  ],
+ "reward": [
+  "reward.mp3"
+ ],
  "road": [
   "road.mp3"
+ ],
+ "shutter": [
+  "shutter.mp3"
  ],
  "skid": [
   "skid.mp3"
@@ -115,6 +133,9 @@
   "step_wet_3.mp3",
   "step_wet_4.mp3"
  ],
+ "subway_arrive": [
+  "subway_arrive.mp3"
+ ],
  "swim": [
   "swim_1.mp3",
   "swim_2.mp3",
@@ -133,5 +154,8 @@
  ],
  "wind": [
   "wind.mp3"
+ ],
+ "traffic_near": [
+  "engine_car.mp3"
  ]
 }

@@ -496,7 +496,7 @@ export function createCarjack(g) {
   function stepJack(dt) {
     const j = jack, person = g.getPerson(); if (!person) return;
     j.t += dt; const f = clamp(j.t / j.dur, 0, 1), e = ease(f);
-    const next = (ph, dur) => { j.ph = ph; j.t = 0; j.dur = dur; };
+    const next = (ph, dur) => { j.ph = ph; j.t = 0; j.dur = dur; if (!j.moto && (ph === 'open' || ph === 'close')) globalThis.__koopSfx?.cue?.(ph === 'open' ? 'door_open' : 'door_close', .55); }; // 차 문 소리(public/sfx)
     switch (j.ph) {
       case 'approach': {
         // 경로를 따라 달려가 마지막에 차 쪽으로 돈다

@@ -451,6 +451,7 @@ function createSubwaySystem({ scene, origin = SEOUL_ORIGIN, heightAt, sampleTerr
   function rideTo(tg, cut = false) {
     const st = typeof tg === 'string' ? stByN(tg) : tg; if (!st) return null; actSt = st; st.y = hAt(st.exitX, st.exitZ, st.y);
     onTeleport?.(st.spawnX, st.spawnZ, st);
+    globalThis.__koopSfx?.cue?.('subway_arrive', .55); // 열차 도착과 문 열림(public/sfx, 효과음을 켰을 때만)
     if (cut) toggleCutawayPlatform(st); else if (cutOn) { pGrp.position.set(st.x, st.y - 9.2, st.z); paintB(st); }
     onToast?.(fmt(M.toastRide, { l: SEOUL_METRO_LINES[st.lines[0]]?.name || '지하철', n: st.labelName ?? st.name, gu: st.gu }));
     if (mOpen) toggleModal(false); return st;

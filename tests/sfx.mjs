@@ -131,7 +131,19 @@ sfx4.impact('person', 6, 3, 0); await run4(); assert.ok(asked.includes('hit_pers
 const s5 = started; sfx4.impact('person', 6, 3, 0); assert.equal(started, s5, 'same kind once per 0.25 s'); sfx4.hit(6); assert.equal(started, s5, 'no second car crash on top');
 sfx4.impact('lamp', 16, 2, 0, true); await run4(); assert.ok(asked.includes('pole_fall'));
 sfx4.impact('hydrant', 9, 5, 0, true); await run4(2); assert.ok(asked.includes('hydrant') && sfx4.loops.water_jet.g.gain.value > 0, 'hydrant burst then running water');
+// 버스, 낙하산, 경찰 헬기, 지나가는 차, 다른 모듈의 cue
+Object.assign(man2, Object.fromEntries(['bus_door', 'chute_open', 'heli_outside', 'traffic_near', 'shutter', 'engine_diesel', 'door_open'].map(n => [n, [n + '.mp3']])));
+g4.velVec = { x: 0, y: 0, z: 0 }; S.swimP = null; await run4();
+g4.traffic = { riding: { lineNo: '143' } }; await run4(); assert.ok(asked.includes('bus_door') && sfx4.loops.engine_diesel.g.gain.value > 0, 'bus door and diesel inside');
+g4.traffic = {}; await run4(); assert.equal(sfx4.loops.engine_diesel.g.gain.value, 0, 'off the bus');
+g4.fleet.paraOpen = true; await run4(); assert.ok(asked.includes('chute_open') && sfx4.loops.wind.g.gain.value >= .15 - 1e-9, 'canopy and wind'); g4.fleet.paraOpen = false; await run4();
+const heli = { visible: true, position: { x: 0, y: 80, z: 0 } }; g4.scene = { getObjectByName: n => (n === 'police-heli' ? heli : null) }; await new Promise(r => setTimeout(r, 2100)); await run4(2); // 장면 검색은 2초에 한 번
+assert.ok(sfx4.loops.heli_outside.g.gain.value > 0, 'police helicopter overhead'); heli.visible = false; await run4(); assert.equal(sfx4.loops.heli_outside.g.gain.value, 0);
+g4.traffic = { agents: [{ active: true, motion: Float64Array.from([0, 10, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0]) }] }; await new Promise(r => setTimeout(r, 300)); await run4(2); assert.ok(sfx4.loops.traffic_near.g.gain.value > 0, 'a car going past');
+g4.traffic.agents[0].motion[4] = 300; await new Promise(r => setTimeout(r, 300)); await run4(2); assert.equal(sfx4.loops.traffic_near.g.gain.value, 0); g4.traffic = {};
+sfx4.cue('shutter'); await run4(); assert.ok(asked.includes('shutter'));
+S.mode = 'walk'; await run4(); sfx4.cue('door_open'); sfx4.cue('door_close'); const s6 = started; S.mode = 'drive'; await run4(); assert.equal(started - s6 <= 2, true, 'no second door right after a carjack');
 sfx4.set(false);
-console.log('[PASS] sfx: grass, snow and indoor steps, indoor rain, wind, one thunder per flash, door and ignition, scooter start, rotor, splash and strokes, bike chain, explosion and fire by distance, pedestrian, pole and hydrant impacts');
+console.log('[PASS] sfx: grass, snow and indoor steps, indoor rain, wind, one thunder per flash, door and ignition, scooter start, rotor, splash and strokes, bike chain, explosion and fire by distance, pedestrian, pole and hydrant impacts, bus, parachute, police helicopter, passing cars and cues');
 console.log('[PASS] sfx: samples listed in the manifest exist and replace synth loops without padding gaps');
 console.log('[PASS] sfx: steps follow the leg swing, 4 upshifts with rpm drops, EV warning under 20 km/h, rain scales with mm/h, crash once per 0.35 s, hidden tab and off stop everything');
