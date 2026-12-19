@@ -3,7 +3,7 @@
 // 시민으로 살아보기(npc-ui liveAs)를 조용히 시작하고, 누구인지, 지금 무엇을 하러 어디로 가는지 소개 카드를 띄운다.
 // 스폰 자리는 역 출구 앞 보도라서 건물 안, 차도, 물 위에 떨어지지 않는다. 카드의 한 번 누르기로 내 모습으로 돌아간다.
 // 9차: 영어 화면에서는 직업, 구, 장소는 사전과 로마자로(data-pl), 한국어 소개 글(페르소나)은 숨긴다.
-import { nearLeisure } from './npc-ui.js';
+import { nearLeisure, prepareLifeControls } from './life-spawn.js';
 const D = document, esc = s => String(s ?? '').replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
 // 페르소나 첫 문장 (데이터가 중간에 잘려 있으면 마지막 쉼표까지만, 끝에 …)
 const pers = t => { t = String(t).split(/(?<=[.!?])\s/)[0]; if (!/…$/.test(t)) return t; let k = -1; for (const m of t.matchAll(/(?:며|고|서|으로|지만|는데),?\s/g)) if (m.index > 12) k = m.index + m[0].trimEnd().length; return (k > 0 ? t.slice(0, k).replace(/,$/, '') : t.slice(0, t.lastIndexOf(' '))) + '…'; };
@@ -41,7 +41,7 @@ export async function run(G, bs, toast, onReady) {
   // the citizen models, then let liveAs bind it to the verified identity.
   const starting = bs.u && !G.npc?.life;
   if (starting) {
-    void import('./npc-ui.js').then(m => m.prepareLifeControls()).catch(() => {});
+    void prepareLifeControls().catch(() => {});
     // Load the storage module with the controls. Only liveAs can switch
     // wallets, and only after the selected identity is actually resolved.
     void import(new URL('god/body.js', D.baseURI).href).catch(() => {});
