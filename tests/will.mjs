@@ -4,6 +4,9 @@ import { readFileSync } from 'node:fs';
 const { createWill } = await import('../public/npc/will.js');
 // 가게 정기 휴무(lib/shop-hours.js WEEKLY, 일, 월, 화)는 실제 요일 따라 바뀌므로 이 검사는 수요일로 고정
 globalThis.__game = { weekday: 3 };
+// shops' weekly closing days and the payday share read the real clock (city-interact isOpenAt, will.js): pinned to Wednesday
+// 2026-12-09 noon KST, as the weekday above (on the weekend of 2026-12-19 the thin wallet share fell to 0.63)
+{ const R = Date, at = R.UTC(2026, 11, 9, 3); globalThis.Date = class extends R { constructor(...a) { a.length ? super(...a) : super(at); } static now() { return at; } }; }
 const ci = { re: [['food', /식당/, '🍚'], ['cafe', /카페/, '☕'], ['conv', /편의점/, '🏪']], menu: { cafe: [['커피', 4500, 'boost']], conv: [['삼각김밥', 1500, 'eat']] }, meal: { food: ['백반', 9000] }, open: {} };
 const signs = [[100, 0, 0, '먼 식당', 1], [20, 0, 0, '가까운 식당', 1], [30, 0, 0, '편의점', 1], [25, 5, 0, '카페', 1], [60, 10, 0, '다른 식당', 1]];
 const g = { streamer: { root: { children: [{ children: [{ userData: { signInfo: signs } }] }] } }, heightAt: () => 0 };
