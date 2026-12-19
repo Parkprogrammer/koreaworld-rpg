@@ -195,6 +195,23 @@ export const estRouted = (graph, stops) => stops.filter(s => { const e = graph.e
 // polylines. A point on a bent road is at most half the path length from
 // the midpoint of its endpoints. Keep the original cell and edge order
 // for equally close stops on overlapping carriageways.
+// The one edge entering e.u when e.u is a plain split node: one way in and one way on (plus their reverses), heading kept within 25 degrees.
+function passIn(e, edges, nodes, edgeBuckets, e0) {
+  const n = nodes[e.u]; if (!n) return null;
+  let f = null;
+  for (let u = Mfloor(n[0]/250)-1; u <= Mfloor(n[0]/250)+1; u++) for (let v = Mfloor(n[1]/250)-1; v <= Mfloor(n[1]/250)+1; v++) for (const i of edgeBuckets.get(cellKey(u,v)) || []) {
+    const g = edges[i];
+    if (i < e0 || g.dead || g.v !== e.u || g.u === e.v || g === f) continue;
+    if (f) return null;
+    f = g;
+  }
+  if (!f || f.c !== e.c) return null;
+  for (const i of n[3]) if (i >= e0 && i !== e.id && !edges[i].dead && edges[i].v !== f.u) return null; // a branch leaves here
+  const P = f.pts, Q = e.pts, k = P.length;
+  const ax = P[k-2]-P[k-4], az = P[k-1]-P[k-3], bx = Q[2]-Q[0], bz = Q[3]-Q[1];
+  return (ax*bx + az*bz) / (Math.hypot(ax, az) * Math.hypot(bx, bz) || 1) > Math.cos(25 * Math.PI / 180) ? f : null;
+}
+
 function snapStop(st, edges, edgeBuckets, e0) {
   const x = st.x, z = st.z, gx = Mfloor(x/250), gz = Mfloor(z/250);
   let be, bd = 400, bs;
@@ -371,8 +388,12 @@ export function planRegionalBuses(graph, e0, xs, ride) {
   const S = [];
   for (const st of xs) {
     const match = snapStop(st, edges, edgeBuckets, e0);
-    if (!match || snap.has(match[0].id)) continue;
-    const [be,bs] = match;
+    if (!match) continue;
+    let [be,bs] = match;
+    // A stop just past a plain split node (the road goes straight on, nothing joins: carriageway pieces, survey breaks) moves to the
+    // piece behind it, so the bus can stand with its front door at the shelter instead of 18 m past it (tests/korea-bus-shelters.mjs).
+    if (bs < 18) { const f = passIn(be, edges, nodes, edgeBuckets, e0); if (f && f.L >= 25) { bs += f.L; be = f; } }
+    if (snap.has(be.id)) continue;
     snap.set(be.id, 1);
     // stop point: the stop's own place along the edge, kept 18 m from the edge start (the bus fits behind it, slowing in) and 7 m from its
     // end (its front short of the junction ahead). It was clamped to 30 m from either end, so on 50 to 110 m edges the bus stood 19 to 42 m
