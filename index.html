@@ -106,8 +106,12 @@
     @media (max-width: 1279px) {
       body:not(.mb-touch):has(#keys-toggle[aria-expanded=true]) :is(#seoul-metro-prompt, #npc-prompt, .ci-prompt, #ui-coach) { visibility: hidden !important; }
     }
-    .kp-tabs { display: flex; gap: 3px; }
-    #keys .kp-tabs button { flex: 1; justify-content: center; padding: 7px 3px; }
+    .kp-tabs { display: flex; gap: 4px; }
+    #keys .kp-tabs button {
+      flex: 1; justify-content: center; padding: 0 3px; min-height: 32px; border-radius: 8px;
+      font-size: 12.5px; font-weight: 700; line-height: 16px; letter-spacing: normal;
+      white-space: normal; text-align: center; overflow-wrap: anywhere;
+    }
     #keys[data-mode=walk] .walk, #keys[data-mode=drive] .drive, #keys[data-mode=fly] .fly, #keys[data-mode=air] .air, #keys[data-mode=ride] .ride { display: inline-flex; }
     #keys .k-hint b:not(:first-child) { margin-left: 5px; }
     #keys-toggle::after, #more-btn::after { content: ""; width: 5px; height: 5px; margin: 2px 2px 0 3px; border: solid currentColor; border-width: 1.5px 1.5px 0 0; transform: rotate(-45deg); }
@@ -118,12 +122,16 @@
     #keys-list { display: grid; gap: 9px; }
     .kp-hd small { font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); }
     .kp-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(155px, 100%), 1fr)); gap: 6px; }
-    .kp-item { all: unset; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 6px; padding: 8px 10px; border-radius: 8px; background: rgba(255, 255, 255, .045); border: 1px solid rgba(255, 255, 255, .08); color: var(--ink-2); font-size: 11.5px; font-weight: 700; transition: background .14s, border-color .14s, color .14s, transform .12s; }
-    .kp-item:hover { background: rgba(255, 255, 255, .12); border-color: rgba(255, 255, 255, .24); color: #fff; transform: translateY(-1px); }
-    .kp-item:active { transform: translateY(0); }
-    .kp-item.info { cursor: default; opacity: .82; }
-    .kp-item.info:hover { transform: none; background: rgba(255, 255, 255, .045); border-color: rgba(255, 255, 255, .08); color: var(--ink-2); }
-    .kp-item kbd { font: 700 9.5px/1.2 ui-monospace, SFMono-Regular, Menlo, monospace; padding: 2px 5px; border-radius: 4px; background: rgba(255, 255, 255, .1); border: 1px solid rgba(255, 255, 255, .18); border-bottom-width: 2px; color: #f8fafc; white-space: nowrap; }
+    .kp-item {
+      all: unset; display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      padding: 7px 8px; border: 1px solid transparent; border-radius: 8px;
+      font-size: 12px; font-weight: 550; line-height: 1.35; color: #e1e8f1;
+      word-break: keep-all; overflow-wrap: anywhere; text-wrap: balance;
+    }
+    button.kp-item { cursor: pointer; background: #ffffff0b; border-color: var(--line); transition: background .14s, border-color .14s; }
+    button.kp-item:hover { background: #ffffff18; border-color: var(--line-hi); color: white; }
+    button.kp-item:active { background: #ffffff24; }
+    .kp-item kbd { flex: none; max-width: 52%; }
 
     /* Big World Map Modal */
     #bigmap { position: fixed; inset: 0; background: rgba(6, 9, 15, .86); backdrop-filter: blur(12px); display: none; align-items: center; justify-content: center; flex-direction: column; gap: 12px; z-index: 8; }

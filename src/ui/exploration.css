@@ -239,7 +239,9 @@ body.explore:not(.photo-mode) #life-pill { display: grid; grid-template-columns:
 .mb-touch.explore #life-pill canvas { width: 40px; height: 40px; }
 .mb-touch.explore .explore-name { font-size: 12px; }
 .mb-touch.explore #life-pill i { width: 7px; }
-.explore #keys { background: none; border: 0; box-shadow: none; backdrop-filter: none; transform: none; text-shadow: var(--hud-edge); }
+.explore #keys { background: none; border: 0; box-shadow: none; backdrop-filter: none; transform: none; }
+/* Only text over the street needs an outline. The shortcut panel has its own surface. */
+.explore #keys > :is(#keys-toggle,.k-hint) { text-shadow: var(--hud-edge); }
 .explore #keys[data-mode=walk] .k-hint.walk { position: fixed; bottom: 20px; right: 22px; }
 /* Keep the two PC actions on one line. On touch the map has its own platform button. */
 body.explore #seoul-metro-prompt {
