@@ -1580,6 +1580,16 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
       if (rb >= 0) { let w = 0; for (const e of _candEdges) if (e.nbs && rb in e.nbs) _candEdges[w++] = e; _candEdges.length = w; }
     }
     if (!_candEdges.length) return null;
+    // A short exit ramp can still be tagged as expressway. Prefer through
+    // links for Seoul coaches, keeping the original pool at a road end.
+    if (hw && !krN) {
+      let w = 0;
+      for (const e of _candEdges) if (!e.cf && nodes[e.v][3].some(id => {
+        const f = edges[id];
+        return !f.c && !f.cf && !f.dead && f.v !== e.u;
+      })) _candEdges[w++] = e;
+      if (w) _candEdges.length = w;
+    }
     const n = _candEdges.length, i0 = Mfloor(hashSeed(Mround(px) + salt * 97, Mround(pz) + salt * 53) * n);
 
     // 60-220 m covers a quarter of the ring's area. Leave well-served
