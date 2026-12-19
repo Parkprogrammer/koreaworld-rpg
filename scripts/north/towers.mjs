@@ -1,59 +1,10 @@
 import { PI, TAU, sin, cos, TEX } from './model-kit.mjs';
-const pale=0xe4e1d3, silver=0xc6d2d5, beam=0xecf2ea, graphite=0x455469, teal=0x597d89;
+const pale=0xe4e1d3, silver=0xc6d2d5, beam=0xecf2ea, teal=0x597d89;
 const signs=[-1,1];
 
 export { ryugyong } from './pyramid.mjs';
 
-export function koryo(m) {
-  const red=0xbc8d78;
-  m.box(0,0,62,96,-6,10,0xcebcb1,TEX.office,3.8,4.8);
-  m.box(0,0,63,97,9.4,10.6,0xe2dbd2);
-  m.box(-4,36,65,31,9,15,0xb0917e,TEX.glass,3,3);
-  m.rect(0,0,62,96,10);
-  for(const s of signs){
-    const z=-4.4+s*18, x=-9.4;
-    m.box(x,z,35.8,20.8,9,128,0xb9907e,TEX.dorm,2.2,3.1);
-    m.rect(x,z,36,21,128);
-    for(const d of signs){
-      m.box(x,z+10.42*d,7.8,1.3,10,126,0xb4c8d2,TEX.glass,2.2,3.1);
-      for(const w of signs) {
-        m.box(x+w*13,z+d*10.35,6.8,1.54,10,128,red,TEX.office,3.3,3.1);
-        m.box(x+w*17.65,z+d*9.8,.85,2.4,10,129,0xa9816c);
-        m.box(x+w*4.8,z+d*10.4,1.16,2,10,128,0xad7960);
-      }
-      m.box(x+17.94*d,z,1,6.6,10,121,0x93adbd,TEX.glass,1.5,3.1);
-    }
-    m.disc(x,z,10.4,127,129.5,0xb69886,28);
-    m.disc(x,z,5,129.5,134,0x7b6257,24);
-    m.disc(x,z,9.6,133,134.1,0xc7bab0,32);
-    m.disc(x,z,9.1,134,138.5,0x354453,32);
-    m.disc(x,z,9.45,138.4,139.6,0xb6a591,32);
-    m.disc(x,z,5.7,139.6,143,0x977563,24);
-    if(m.near)for(let i=0;i<18;i++)m.disc(x+9*cos(i*TAU/18),z+9*sin(i*TAU/18),.12,134,140.5,0xab9a8b,6);
-  }
-}
-
-export function yanggakdo(m) {
-  m.box(4,24,150,58,-7,7.7,silver,TEX.office,4,4);
-  m.box(4,24,153,60,7.7,8.3,0xb7babb);
-  m.rect(4,24,150,58,8);
-  m.frame(20.5,35,0,()=>{
-    m.box(0,0,55,19,7,155,0xc5d0d4,TEX.dorm,2.84,3.15);
-    m.rect(0,0,55,20,155);
-    for(const s of signs){
-      m.box(s*24,0,11,23,7,155,0xb8cdd0,TEX.panel,2.2,3.15);
-      m.box(0,s*10,5.6,1.7,8,155,0x5d717e,TEX.glass,2.6,3.15);
-      m.box(s*2.8,0,.55,23,7,155,0x536574);
-      m.box(s*16.8,0,.47,20,7,155,0xc3cdcf);
-    }
-    m.box(0,5,15,23,9,156,0xd6dce1,TEX.office,3,3.2);
-    m.disc(11,-5,10,155,159,graphite);
-    m.disc(11,-5,15.1,158,159.3,pale,32);
-    m.disc(11,-5,14.6,159.3,164,0x4a626e,32);
-    m.disc(11,-5,15.2,164,165.5,pale,32);
-    m.disc(11,-5,8.95,165,170,0x9da8a7,26);
-  });
-}
+export { koryo, yanggakdo } from './city-hotels.mjs';
 
 export function unha(m) {
   const blue=0x6bb0ce;

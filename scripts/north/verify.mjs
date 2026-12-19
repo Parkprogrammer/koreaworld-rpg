@@ -46,7 +46,7 @@ for (const layer of layers) {
 }
 assert.equal(all.size,0);
 console.log(active.size,'verified pages');
-const central=new Set(['study','arch','station','juche','rungrado','ryugyong']);
+const central=new Set(['study','arch','station','juche','rungrado','ryugyong','theatre','park','island','koryo','yanggakdo']);
 const movingParts=new Map();
 const crowns=new Map();
 const streams = new Map(), platforms=new Map(), details=new Map(), counts=new Map();
@@ -282,8 +282,8 @@ const local = await loadNorth({ toXZ:xy, scene, land,
   loadStops:()=>import('../../public/app-ext/north-stops.js'),
   loadHeritage:async name=>{
     if(name==='north-trolley.js')return import('../../public/app-ext/north-trolley.js');
-    const {paintHeritage,animateRides}=await import('../../public/app-ext/'+name);
-    return {animateRides,paintHeritage(g,cell,lamps,art) {
+    const {paintHeritage,animateRides,createFountains}=await import('../../public/app-ext/'+name);
+    return {animateRides,createFountains,paintHeritage(g,cell,lamps,art) {
       const painted=paintHeritage(g,cell,lamps,art);
       if(name==='north-regional.js' && cell===15 && art && painted)arenaPanels++;
       if(name==='north-sights.js' && cell===15 && art && painted)palacePanels++;
@@ -657,6 +657,34 @@ async function checkPromenades(p,collider,px,pz,traffic) {
 }
 // A map pin may sit over water or inside a building. Check every city
 // approach on foot, including the vessels and the shared Ryomyong view.
+// The same update can draw trees from a city model and a nearby heritage pack.
+const treeSites=Object.values(sites).filter(s=>crowns.has(s.key));
+function checkSeasons(p,x,z,obj) {
+  if(crowns.get(p.key)?.[1]) {
+    const cut=crowns.get(p.key)[1];
+    const original=obj.geometry.attributes.color.array;
+    const samples=new Set();
+    const season=(_,lat,h)=>{
+      const site=treeSites.find(s=>s.lat===lat && s.y===h);
+      assert.ok(site,'Unknown tree elevation '+[lat,h]);
+      samples.add(site.key);
+      return treeSeason(Date.UTC(2026,0,5),lat,h);
+    };
+    const show=fn=>{
+      local.update({x,z},new Map(),collider,fn,seasonTint);
+      return scene.getObjectByName(p.name).geometry;
+    };
+    const winter=show(season);
+    assert.ok(samples.has(p.key));
+    assert.equal(winter.drawRange.count,cut);
+    assert.equal(show(season),winter);
+    assert.equal(show().drawRange.count,Infinity);
+    const gold=show(()=>({k:'autumn',a:1})).attributes.color.array;
+    assert.deepEqual(original.subarray(0,cut*3),gold.subarray(0,cut*3));
+    assert.ok(gold[cut*3]>original[cut*3]);
+    assert.deepEqual(show().attributes.color.array,original);
+  }
+}
 for(const p of Object.values(sites).filter(s=>!s.pack)){
   const [x,z,yaw,pitch]=local.view(p.name,p.x,p.z);
   await local.prime(x,z,collider);
@@ -672,6 +700,7 @@ for(const p of Object.values(sites).filter(s=>!s.pack)){
   nearby.addExtra(boxes);
   assert.ok(Number.isFinite(y) && !nearby.push({x,z},.35,y+.5),'Blocked view at '+p.key);
   checkKerb(p,lanes,x,z,yaw,pitch);
+  checkSeasons(p,x,z,scene.getObjectByName(p.name));
   if(central.has(p.key)) {
     await checkSurface(p);
     assert.ok(details.has(p.key) && counts.get(p.key)[1]>counts.get(p.key)[0]*2,p.key);
@@ -729,30 +758,7 @@ for(const p of heritage) {
   assert.equal(obj.parent.name,'KP '+p.pack);
   assert.equal(obj.geometry.attributes.position.count,counts.get(p.key)[1],'Missing near detail '+p.key);
   assert.ok(obj.parent.visible);
-  if(crowns.get(p.key)?.[1]) {
-    const cut=crowns.get(p.key)[1];
-    const original=obj.geometry.attributes.color.array;
-    const samples=new Set();
-    const season=(_,lat,h)=>{
-      const site=heritage.find(s=>crowns.has(s.key) && s.lat===lat && s.y===h);
-      assert.ok(site,'Unknown tree elevation '+[lat,h]);
-      samples.add(site.key);
-      return treeSeason(Date.UTC(2026,0,5),lat,h);
-    };
-    const show=fn=>{
-      local.update({x,z},new Map(),collider,fn,seasonTint);
-      return scene.getObjectByName(p.name).geometry;
-    };
-    const winter=show(season);
-    assert.ok(samples.has(p.key));
-    assert.equal(winter.drawRange.count,cut);
-    assert.equal(show(season),winter);
-    assert.equal(show().drawRange.count,Infinity);
-    const gold=show(()=>({k:'autumn',a:1})).attributes.color.array;
-    assert.deepEqual(original.subarray(0,cut*3),gold.subarray(0,cut*3));
-    assert.ok(gold[cut*3]>original[cut*3]);
-    assert.deepEqual(show().attributes.color.array,original);
-  }
+  checkSeasons(p,x,z,obj);
   const field=decodeTerrainTile(await w.buildTerrain(Math.floor(x/1000),Math.floor(z/1000)));
   const y=local.deck(x,z) ?? sampleTri(field.heights,field.n,field.n,field.x0,field.z0,field.cell,x,z,field.cover);
   assert.ok(Number.isFinite(y));
@@ -1069,6 +1075,77 @@ for(const p of heritage) {
     local.update({x,z},new Map(),collider);
     assert.equal(scene.getObjectByName(p.name).material.customProgramCacheKey(),'north-falls');
   }
+}
+// The two river pumps are visible across the water. Only the nearest
+// court needs the lower, denser jets. Both effects leave with the district.
+{
+  local.update({x:0,z:0},new Map(),collider);
+  const p=sites.riverGardens,visit=async dx=>{
+    const pos={x:p.x+dx,z:p.z};
+    await local.prime(pos.x,pos.z,collider);
+    local.update(pos,new Map(),collider);
+  };
+  const named=name=>scene.getObjectByName('KP '+name);
+  await visit(1820);
+  assert(!named('river spray')&&!named('garden spray'));
+  assert.equal(scene.getObjectByName(p.name).geometry.attributes.position.count,counts.get(p.key)[0]);
+  await visit(1290);
+  const river=named('river spray');
+  assert(river?.isPoints&&!named('garden spray'));
+  assert.equal(river.geometry.attributes.position.count,5980);
+  const {launch,position}=river.geometry.attributes;
+  let apex=0;
+  const source=new Set();
+  for(let i=0;i<position.count;i++){
+    const rise=launch.getY(i);
+    if(rise<10)continue;
+    const x=position.getX(i),z=position.getZ(i);
+    const [sx,sz]=x<0?[-251.367,335.778]:[277.74,356.94];
+    assert(Math.abs(Math.hypot(x-sx,z-sz)-.16)<.0001);
+    source.add(sx);
+    apex=Math.max(apex,position.getY(i)+rise*rise/19.62);
+    const t=launch.getW(i);
+    assert(Math.abs(position.getY(i)+rise*t-4.905*t*t+8)<.001);
+  }
+  assert.deepEqual([...source],[-251.367,277.74]);
+  assert(apex>96&&apex<=97.001);
+  await visit(0);
+  const garden=named('garden spray'),pool=named('garden ripples');
+  assert(garden?.isPoints&&pool?.isMesh&&river.visible);
+  assert.equal(garden.geometry.attributes.position.count,24*(85+149+33));
+  const {crest}=pool.geometry.attributes;
+  let falls=0,streams=0,rings=0;
+  for(let i=0;i<crest.count;i++){
+    const r=crest.getW(i);
+    if(r<0)streams++;
+    else if(r>0)rings++;
+    else if(crest.getZ(i)===2)falls++;
+  }
+  assert.equal(falls,12);
+  assert.equal(streams,48*16*12);
+  assert.equal(rings,48*3*18*6);
+  const {seconds,light}=garden.material.uniforms;
+  assert(light.value===1&&seconds.value>0);
+  displayHour=22;
+  motion.matches=true;
+  local.update(p,new Map(),collider);
+  assert.equal(light.value,0);
+  assert.equal(seconds.value,0);
+  assert.equal(river.material.uniforms.seconds,seconds);
+  motion.matches=false;
+  displayHour=12;
+  await visit(785);
+  assert(!garden.visible&&!pool.visible&&river.visible&&seconds.value>0);
+  await visit(0);
+  assert.equal(garden,named('garden spray'));
+  let disposed=0;
+  for(const o of [garden,pool,river,named('river ripples')]){
+    o.geometry.addEventListener('dispose',()=>disposed++);
+    o.material.addEventListener('dispose',()=>disposed++);
+  }
+  await visit(3400);
+  assert.equal(disposed,8);
+  assert(!named('river spray')&&!named('garden spray'));
 }
 assert.ok(hallPanels>=2,'April 25 House of Culture day and night panels');
 assert.ok(palacePanels>=2,'Kumsusan day and night panels');

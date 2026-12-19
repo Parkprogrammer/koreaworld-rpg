@@ -129,8 +129,10 @@ console.log('[PASS] shared avatar profiles', citizens.length, 'citizens,', faces
   }));
   actors[7] = { ...actors[7], npc:actors[4].npc, avatar:actors[4].avatar };
   fast.step(.016,actors,0,0);
+  assert.equal(fast.busy,true);
   fast.step(.016,actors,100,0);
   ready(mgr); await Promise.resolve();
+  assert.equal(fast.busy,false);
   assert.equal(fast.built,0);
   assert.equal(built.length,0);
   let needed, failLoad;
@@ -142,6 +144,7 @@ console.log('[PASS] shared avatar profiles', citizens.length, 'citizens,', faces
   fast.hideAll();
   assert.equal(needed(),false);
   failLoad(new Error('previous location')); await Promise.resolve();
+  assert.equal(fast.busy,false);
   assert.equal(fast.built,0);
   // A successful assembly can finish during the exit fade as well.
   let finish, release = 0;
@@ -150,6 +153,7 @@ console.log('[PASS] shared avatar profiles', citizens.length, 'citizens,', faces
   fast.hideAll();
   const stale = new THREE.Group();
   finish({obj:stale, dispose() { release++; }}); await Promise.resolve();
+  assert.equal(fast.busy,false);
   assert.equal(stale.parent,null);
   assert.equal(release,1);
   assert.equal(fast.built,0);
