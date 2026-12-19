@@ -73,3 +73,15 @@ The published dimensions of 190.4 by 150.8 by 63.6 m and the mapped outline cons
 [탑의 위치](https://www.openstreetmap.org/way/31647011)와 [높이 자료](https://ko.wikipedia.org/wiki/주체사상탑)를 기준으로 석탑 150m에 불꽃 20m를 얹었다. [광장](https://commons.wikimedia.org/wiki/File:Juche-Tower-2014.jpg), [탑 아래](https://commons.wikimedia.org/wiki/File:Juche_Tower_from_the_bottom.jpg), [불꽃](https://commons.wikimedia.org/wiki/File:Juche_Tower_torch.jpg), [위에서 내려다본 배치](https://commons.wikimedia.org/wiki/File:Tower_of_Juche_-_12_-_View_from_the_top,_to_the_West.jpg)를 대조했다. 군상의 자세와 옷 주름, 후면 장식의 깊이와 유리 조각의 경계는 추정했다.
 
 The tower follows the mapped position and a reported 150 m stone shaft capped by a 20 m flame. Views from the plaza, the foot of the tower and the observation deck establish the layout. Figure poses, drapery, recesses in the rear ornament and the seams of the glass panels are estimates.
+
+### 류경호텔 / Ryugyong Hotel
+
+[건물](https://www.openstreetmap.org/way/407995274) 외곽과 [첨탑](https://www.openstreetmap.org/way/1279878058) 중심은 각각 정했다. [위성영상](https://earth-search.aws.element84.com/v1/collections/sentinel-2-l2a/items/S2C_52SBJ_20250921_0_L2A)은 세 날개의 방향을 대조하는 데 썼다. [남동쪽 전경](https://commons.wikimedia.org/?curid=141044501), [날개 끝](https://commons.wikimedia.org/?curid=141044510), [첨탑](https://commons.wikimedia.org/?curid=47777315), [야경](https://commons.wikimedia.org/?curid=141044511)을 바탕으로 외피와 상층 난간을 나눴다. 뒤쪽 창, 현관문과 화단, 조명 배치는 추정했다. 야간 정면의 빛은 글자가 없는 정적인 무늬다. 높이를 확인할 수 없는 진입 교량은 생략했다.
+
+The footprint and mast have separate centres. A Sentinel-2 scene helped check the three wings. Day and night photographs informed the facade, crest and observation railings. Rear glazing, entrance fittings, planted beds and lighting are inferred. The front lights form a static, unlettered pattern. A bridge of uncertain clearance is omitted. Footpaths at the distant viewing point follow [the north side](https://www.openstreetmap.org/way/223646839), [the west stretch](https://www.openstreetmap.org/way/673039274) and [the opposite side](https://www.openstreetmap.org/way/426140022) of the avenue.
+
+### 릉라도 5.1경기장 / Rungrado May Day Stadium
+
+[건물의 윤곽과 지붕 개구부](https://www.openstreetmap.org/relation/6365399), [축구장](https://www.openstreetmap.org/way/1286327185), [육상 트랙](https://www.openstreetmap.org/relation/17633282), [외부 계단](https://www.openstreetmap.org/way/1208042484)의 위치는 지도에 맞췄다. [정면](https://commons.wikimedia.org/?curid=141029930)과 [회랑](https://commons.wikimedia.org/?curid=99395226)에서 보이는 목란 모양의 흰 아치 16개 아래에 주황색 장식과 체육 종목 부조를 두었다. [관중석](https://commons.wikimedia.org/?curid=99395488)의 색 배치와 [야간 조명](https://commons.wikimedia.org/?curid=99395227)을 참고했다. 아치 단면과 통로, 개별 좌석과 부조의 순서는 추정했다.
+
+The outer shell, roof opening, pitch, track and exterior stair locations follow map geometry. Sixteen white arches form a magnolia-shaped canopy over orange galleries and round sports reliefs. From inside the ring road walkers can take the outer stairs to the upper gallery. The photographs guide the seating colours and lighting. Truss sections, circulation spaces, individual seating and the sequence of sports reliefs are estimates.

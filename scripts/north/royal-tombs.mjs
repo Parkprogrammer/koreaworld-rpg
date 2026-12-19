@@ -110,10 +110,112 @@ function path(m,x,width,a,b,y,h) {
     m.beam([u,y+.02,a],[u,h+.02,b],.14,granite);
   }
 }
+// The illustrated slab has a small robed figure among curls of cloud. The
+// individual attributes and their order follow the conventional compass
+// cycle, with the rat on the uphill side. They are interpreted at this scale.
+function zodiac(m,y,z,sign,c) {
+  const shade=tint(c,.775),lit=tint(c,1.034),cut=tint(c,.66);
+  const mask=(x,h,w,d)=>boss(m,x,y+h,z+.041,w,d,.059,c,6);
+  const [ear,tip,high]=[
+    [.08,.116,.331],[.101,.201,.338],[.06,.122,.36],[.041,.081,.419],
+    [.091,.143,.394],[.054,.064,.317],[.054,.083,.374],[.089,.145,.226],
+    [.087,.137,.258],[.019,.041,.381],[.078,.142,.178],[.074,.116,.365]
+  ][sign];
+  const lean=.024*sin(sign*1.84);
+  for(const s of sides){
+    const p=(x,h,d)=>[s*x,y+h,z+d];
+    m.face(p(0,.164,.063),p(.154,.076,.037),p(.181,-.312,.034),p(0,-.281,.091),s>0?c:lit);
+    m.tri(p(.08,-.086,.066),p(.129,-.263,.059),p(.048,-.281,.093),shade);
+    m.face(p(.101,.109,.078),p(.205,-.04,.052),p(.062,-.073,.127),p(0,.021,.121),s>0?lit:c);
+    m.tri(p(.133,.128,.066),p(.177,.016,.087),p(.193,.091,.041),shade);
+    m.tri(p(ear-.035,.273,.056),p(tip,high,.054),p(ear+.036,.243,.059),c);
+    m.tri(p(.008,.032,.144),p(.13,.105,.08),p(.092,.017,.11),shade);
+    m.tri(p(.006,.239,.117),p(.083,.237,.079),p(.042,.202,.114),cut);
+  }
+  mask(0,.224,sign===5?.078:.107,.105);
+  mask(lean,.185,.058,.043);
+  boss(m,0,y+.007,z+.102,.062,.045,.045,lit);
+  if(sign===0||sign===7||sign===8)for(const s of sides)mask(s*tip,high-.023,.046,.055);
+  if(sign===9)mask(0,.348,.057,.047);
+  if(sign===4||sign===1)for(const s of sides)m.tri([s*tip,y+high,z+.059],
+    [s*(tip-.043),y+high+.037,z+.062],[s*(tip-.045),y+high-.041,z+.063],shade);
+}
+
+function cloudSlab(m,z,w,cap,c,sign,rebuilt) {
+  const mid=cap-.961,shade=tint(c,.746),lit=tint(c,1.046);
+  for(const s of sides){
+    inset(m,0,z+.024,mid+s*.441,w-.134,.037,shade);
+    inset(m,s*(w*.5-.072),z+.028,mid-.405,.048,.863,shade);
+    // Two incised curls flanking the central figure. The lower one receives
+    // the tail of the upper one, in the gaps between the rail and coping.
+    const scroll=(cx,h,bend)=>{
+      const p=(i,f)=>{
+        const t=i/11,a=bend*(t*2.289*PI+PI*.4),r=1.122-.761*t+f;
+        return [s*w*(cx+.103*r*cos(a)),mid+h+.138*r*sin(a),z+.043+.083*f];
+      };
+      for(let j=0;j<11;j++)m.face(p(j,-.128),p(j,.128),p(j+1,.128),p(j+1,-.128),shade);
+      const [x,v]=p(11,0);
+      boss(m,x,v,z+.041,.057,.046,.042,lit,5);
+    };
+    scroll(.224,.185,1);
+    scroll(.284,-.2,-1);
+    m.face([s*w*.239,mid+.331,z+.047],[s*w*.336,mid+.211,z+.052],
+      [s*w*.446,mid+.366,z+.048],[s*w*.325,mid+.282,z+.092],lit);
+    m.tri([s*w*.29,mid+.192,z+.047],[s*w*.421,mid+.231,z+.044],[s*w*.325,mid+.093,z+.091],c);
+    m.tri([s*w*.329,mid-.277,z+.047],[s*w*.453,mid-.179,z+.044],[s*w*.369,mid-.184,z+.093],lit);
+  }
+  zodiac(m,mid,z,sign,c);
+  // Petals on the underside of the capstone, above the carved panel.
+  const petals=rebuilt?13:9;
+  for(let i=0;i<petals;i++){
+    const x=w*((i+.5)/petals-.5);
+    const u=w*.451/petals;
+    const p=(a,h,t)=>[x+a*u,cap-h,z+t];
+    m.face(p(-1,.229,.153),p(-.677,.301,.175),p(0,.331,.182),p(0,.237,.217),lit);
+    m.face(p(0,.237,.217),p(0,.331,.182),p(.677,.301,.175),p(1,.229,.153),c);
+    m.tri(p(-.884,.233,.17),p(.884,.233,.17),p(0,.262,.215),shade);
+  }
+}
+
+// Section through the older rail, nomination fig. 67. The 372 mm upper post
+// rests on twin 520 mm lotus collars. The intervening baluster carries an
+// octagonal rail. Horizontal spacing is compressed to the mapped footprint.
+function railing(m,rim,r,cap,i,a,c,rebuilt) {
+  const dark=tint(c,.769),shade=tint(c,.87),lit=tint(c,1.046);
+  const e=a+half-PI/12,d=(r-.32)*cos(PI/12),z=(rim-r+.32)*cos(PI/12);
+  const at=t=>[(r-.32)*cos(t),1.46,(r-.32)*sin(t)];
+  m.beam(at(e),at(e+PI/6),.264,c,8);
+  m.frame((r-.32)*cos(e),(r-.32)*sin(e),e-half,()=>{
+    m.box(0,0,.372,.372,.509,1.653,c);
+    carve(m,0,0,0,c,4,[
+      [1.636,.264],[1.669,.368],[1.837,.343],[1.903,.232,undefined,0,shade],
+      [1.958,.226,undefined,0,dark],[2.045,.368],[2.114,.368],[2.124,.265],
+      [2.674,.265],[2.715,.22],[2.715,0]
+    ]);
+    for(const s of sides){
+      m.face([s*.006,1.883,.183],[s*.14,1.823,.291],[s*.224,1.694,.284],[s*.116,1.738,.31],c);
+      m.tri([s*.009,1.852,.224],[s*.176,1.672,.281],[s*.031,1.751,.312],shade);
+      m.tri([s*.022,1.97,.184],[s*.175,2.058,.28],[s*.056,2.09,.274],shade);
+    }
+    m.box(0,rim-r+.476,.346,.778,cap-.206,cap+.116,lit);
+  });
+  m.frame(d*cos(a+half),d*sin(a+half),a,()=>{
+    carve(m,0,0,0,c,4,[
+      [.808,.239],[.91,.225],[1.015,.146,undefined,0,shade],[1.197,.151],
+      [1.304,.236],[1.422,.219],[1.517,.172],[1.519,0]
+    ]);
+    boss(m,0,1.111,.107,.077,.067,.041,dark);
+    boss(m,0,1.46,.134,.119,.119,.054,lit,8);
+    diamond(m,0,.216,1.462,.112,.112,shade);
+    cloudSlab(m,z,2*rim*sin(PI/12),cap,c,(i+4)%12,rebuilt);
+  });
+}
+
 // A twelve-sided retaining drum sits inside a separate ring of rail posts.
 // The offsets are measured from the two mapped circles or the single larger one.
 function mound(m,x,r,high,royal=false) {
-  const c=royal?marble:granite,cap=royal?2.46:2.04,rim=r-(royal?1.44:1.13);
+  const c=royal?marble:granite,rim=r-(royal?1.44:1.13);
+  const cap=royal?2.46:(m.near?2.56:2.04);
   m.frame(x,0,0,()=>{
     const perimeter=row(12,i=>{
       const a=PI/12+i*PI/6;
@@ -121,9 +223,11 @@ function mound(m,x,r,high,royal=false) {
     });
     m.block(perimeter,high);
     if(m.near)carve(m,0,0,0,c,12,[
-      [0,r],[.18,r],[.22,r-.34],[.43,r-.34,undefined,0,tint(c,.81)],
-      [.43,rim+.17],[.58,rim+.17],[.65,rim],[cap-.28,rim,undefined,0,tint(c,.91)],
-      [cap-.27,rim+.18],[cap,rim+.18],[cap,rim-.26]
+      [0,r],[.197,r,undefined,0,tint(c,.73)],[.197,r-.203],[.509,r-.203,undefined,0,tint(c,.814)],
+      [.509,r-.335],[.815,r-.335,undefined,0,tint(c,.899)],[.815,rim+.174],[1.02,rim+.174],
+      [1.087,rim+.118],[1.119,rim],[cap-.428,rim,undefined,0,tint(c,.911)],
+      [cap-.383,rim+.079,undefined,0,tint(c,.71)],[cap-.336,rim+.164],[cap-.211,rim+.164],
+      [cap-.189,rim+.185],[cap,rim+.185],[cap,rim-.26]
     ]);
     else m.ring(0,0,r,r,0,rim,rim,cap,c,12,c,PI/12);
     // A spring lawn in slightly different colours on each of the two tombs.
@@ -136,51 +240,131 @@ function mound(m,x,r,high,royal=false) {
     });
     carve(m,0,0,0,sod,n,sections,PI/12);
     for(let i=0;i<12;i++){
-      const [px,pz]=perimeter[i];
-      const k=(r-.32)/r,u=px*k,v=pz*k;
       if(!m.near){
+        const [px,pz]=perimeter[i];
+        const k=(r-.32)/r,u=px*k,v=pz*k;
         if(i%2===0)m.box(u,v,.52,.52,.1,cap+.51,c);
         continue;
       }
-      const next=perimeter[(i+1)%12],a=(i+1)*PI/6-half;
-      const at=h=>[u,h,v],end=h=>[next[0]*k,h,next[1]*k];
-      m.beam(at(1.16),end(1.16),.22,c);
-      m.box(u,v,.38,.38,.21,cap+.33,c);
-      m.box(u,v,.54,.54,1.48,1.62,tint(c,.86));
-      m.box(u,v,.47,.47,cap-.19,cap+.29,tint(c,1.04));
-      const d=(r-.32)*cos(PI/12);
-      m.frame(d*cos(a+half),d*sin(a+half),a,()=>{
-        m.box(0,0,.24,.29,.13,1.3,tint(c,.9));
-        m.box(0,0,.34,.37,1.18,1.31,c);
-        // Shallow geometric carving on each screen, with a central boss.
-        const faceZ=(rim-r+.32)*cos(PI/12)+.032,mid=cap*.52+.12;
-        const ink=tint(c,.66);
-        inset(m,0,faceZ,mid-.37,rim*.432,.068,ink);
-        inset(m,0,faceZ,mid+.32,rim*.432,.068,ink);
-        for(const side of sides){
-          const u=side*rim*.135;
-          diamond(m,u,faceZ,mid,.89,.48,ink);
-          diamond(m,u,faceZ+.03,mid,.68,.31,c);
-          diamond(m,u,faceZ+.055,mid,.28,.18,ink);
-        }
-        diamond(m,0,faceZ,mid,.66,.68,ink);
-        diamond(m,0,faceZ+.04,mid,.45,.52,tint(c,1.15));
-      });
-      const e=i*PI/6+PI/12;
-      m.beam([(rim-.21)*cos(e),cap-.13,(rim-.21)*sin(e)],at(cap-.13),.29,tint(c,.91));
+      railing(m,rim,r,cap,i,(i+1)*PI/6-half,c,royal);
     }
   });
 }
 
+// The old rams have a supporting web of stone between the legs and horns
+// swept down the cheeks. Short plinths follow the splayed stance.
+function ram(m,y,c) {
+  const shade=tint(c,.858),cut=tint(c,.685),lit=tint(c,1.048);
+  m.box(0,-.054,.253,.937,y+.089,y+.594,shade);
+  carve(m,0,-.083,y,c,8,[
+    [.344,.172,.447],[.467,.286,.588],[.748,.302,.647],[.924,.234,.597],
+    [.969,.155,.461],[.969,0]
+  ]);
+  carve(m,0,.338,y,c,8,[[.536,.237,.219],[.818,.254,.257],[1.173,.195,.178,.131],[1.23,0,0,.18]]);
+  carve(m,0,.532,y,c,10,[
+    [.953,.085,.114,.127],[1.018,.168,.214,.038],[1.149,.196,.25,.033],
+    [1.288,.183,.177,-.028],[1.349,.109,.128,-.058],[1.364,0,0,-.049]
+  ]);
+  for(const s of sides){
+    const p=(x,h,z)=>[s*x,y+h,z];
+    for(const f of sides)carve(m,s*.155,f<0?-.563:.407,y,c,6,[
+      [.094,.111,.138],[.31,.101,.125,-f*.03],[.629,.141,.164,-f*.047],[.762,.098,.121,-f*.067]
+    ]);
+    const horn=[[.126,1.257,.638],[.184,1.331,.495],[.22,1.28,.364],[.236,1.147,.353],[.23,1.013,.419],[.196,1.027,.502]];
+    // Sweep a continuous ridge from the crown down behind the cheek.
+    const loop=horn.map(([x,h,z],i)=>{
+      const a=horn[Math.max(0,i-1)],b=horn[Math.min(horn.length-1,i+1)];
+      const angle=Math.atan2(b[2]-a[2],b[1]-a[1]),r=.077-i*.006;
+      return row(5,j=>{
+        const t=TAU*j/5,d=r*sin(t);
+        return p(x+r*cos(t),h+d*sin(angle),z-d*cos(angle));
+      });
+    });
+    for(let j=0;j<5;j++){
+      const k=(j+1)%5;
+      for(let i=1;i<loop.length;i++){
+        const a=loop[i-1],b=loop[i];
+        m.face(a[j],a[k],b[k],b[j],i===1?lit:c);
+      }
+      const end=loop[loop.length-1];
+      m.tri(end[j],end[k],p(.175,1.045,.528),c);
+    }
+    m.tri(p(.196,1.257,.511),p(.227,1.111,.414),p(.187,1.176,.546),shade);
+    m.tri(p(.093,1.179,.744),p(.17,1.211,.663),p(.155,1.156,.71),cut);
+    m.tri(p(.044,1.09,.79),p(.086,1.118,.792),p(.072,1.076,.78),shade);
+    m.tri(p(0,1.045,.79),p(.118,1.064,.746),p(.068,1.019,.786),cut);
+  }
+}
+
+// A seated tiger's weight rests on two rounded haunches. The head projects
+// beyond the straight forelegs. Keep the compact, weathered ears of the
+// older carvings instead of extending them above the crown.
+function seatedTiger(m,y,c,rebuilt) {
+  const shade=tint(c,.826),cut=tint(c,.673),lit=tint(c,1.058);
+  carve(m,0,-.152,y,c,8,[
+    [.096,.273,.47],[.403,.313,.497],[.691,.28,.43,.088],[.979,.288,.342,.301],
+    [1.194,.242,.24,.391],[1.248,0,0,.403]
+  ]);
+  for(const s of sides){
+    const p=(x,h,z)=>[s*x,y+h,z];
+    carve(m,s*.205,-.286,y,c,6,[
+      [.095,.124,.244],[.209,.161,.281],[.434,.154,.259],[.557,.112,.189],[.638,0]
+    ]);
+    carve(m,s*.148,.381,y,c,6,[
+      [.094,.134,.191],[.186,.139,.215],[.264,.112,.122,-.046],
+      [.628,.108,.133,-.109],[.83,.141,.204,-.157]
+    ]);
+    for(const u of [.116,.181])m.tri(p(u-.021,.112,.57),p(u+.024,.119,.555),p(u,.196,.556),shade);
+    m.tri(p(.334,.256,-.402),p(.324,.224,-.334),p(.298,.51,-.237),shade);
+    m.tri(p(.252,.683,.31),p(.238,.417,.332),p(.221,.526,.369),shade);
+  }
+  const z=rebuilt?.293:.31;
+  carve(m,0,z,y,c,10,[
+    [.799,.146,.213,.073],[.932,.242,.277,.037],[1.111,.297,.298],
+    [1.264,.256,.231,-.022],[1.342,.148,.183,-.038],[1.355,0,0,-.034]
+  ]);
+  carve(m,0,z+.212,y,c,10,[
+    [.824,.126,.127,-.04],[.868,.226,.151],[.932,.244,.163],[1.102,.228,.164],[1.176,.138,.12,-.068],[1.213,0,0,-.098]
+  ]);
+  for(const s of sides){
+    const p=(x,h,d)=>[s*x,y+h,z+d];
+    carve(m,s*.176,z-.103,y,c,5,[
+      [1.161,.088,.087],[1.273,.096,.101],[rebuilt?1.379:1.327,.063,.057],[rebuilt?1.399:1.341,0]
+    ]);
+    m.tri(p(.115,1.266,-.034),p(.239,1.247,-.062),p(.193,1.313,-.033),shade);
+    m.face(p(.027,1.183,.263),p(.137,1.227,.242),p(.232,1.184,.17),p(.137,1.193,.292),lit);
+    m.face(p(.097,1.148,.28),p(.157,1.181,.274),p(.223,1.15,.193),p(.173,1.134,.262),cut);
+    m.tri(p(.104,1.141,.282),p(.195,1.101,.231),p(.219,1.151,.198),lit);
+    m.face(p(0,.934,.404),p(.146,.933,.367),p(.216,.992,.291),p(0,.989,.403),cut);
+    for(const u of [.032,.092,.152])m.face(p(u-.021,.989,.423-.338*u),p(u-.023,.963,.415-.345*u),
+      p(u+.02,.954,.413-.326*u),p(u+.02,.989,.42-.367*u),c);
+    if(rebuilt)for(let j=0;j<3;j++){
+      m.tri(p(.268,1.136-j*.093,.068),p(.245,1.179-j*.086,.09),p(.237,1.17-j*.063,-.107),shade);
+    }
+  }
+  boss(m,0,y+1.077,z+.342,.112,.064,.075,shade);
+}
+
+function stoneGuardian(m,y,c,w,d,tiger,rebuilt) {
+  m.box(0,0,w,d,y,y+.077,tint(c,.81));
+  m.box(0,0,w-.036,d-.044,y+.039,y+.111,c);
+  if(tiger)seatedTiger(m,y,c,rebuilt);
+  else ram(m,y,c);
+}
+
 // Stone sheep, seated tigers and the white horses stand with their muzzle
 // pointing along the local +Z axis. A separate neck connects the raised head.
-function beast(m,x,z,y,a,kind,c=granite) {
+function beast(m,x,z,y,a,kind,c,style='tongmyong') {
   const horse=kind==='horse',tiger=kind==='tiger';
   const w=horse?1.23:tiger?.63:.58,d=horse?2.65:tiger?1.26:1.48;
   m.frame(x,z,a,()=>{
     m.rect(0,horse?.31:.04,w,d+(horse?.62:.08),y+(horse?2.84:1.36));
     if(!m.near){
       if(horse)m.box(0,0,w,d,y,y+1.95,c);
+      return;
+    }
+    if(style!=='tongmyong'){
+      stoneGuardian(m,y,c,w,d,tiger,style==='taejo');
       return;
     }
     m.box(0,0,w,d,y,y+.15,tint(c,.86));
@@ -214,27 +398,17 @@ function beast(m,x,z,y,a,kind,c=granite) {
       m.beam([0,y+1.6,-1.03],[0,y+.5,-1.36],.22,c);
       return;
     }
-    const f=tiger?.38:.51;
-    for(const s of sides){
-      m.beam([s*.17,y+.12,f],[s*.17,y+.8,f-.08],.19,c,5);
-      if(!tiger)m.beam([s*.17,y+.12,-f],[s*.17,y+.76,-f+.05],.19,c,5);
-    }
-    if(tiger)carve(m,0,-.14,y,c,6,[[.14,.31,.5],[.52,.29,.5],[.99,.26,.29,.43],[1.07,0,0,.45]]);
-    else carve(m,0,0,y,c,6,[[.43,0],[.49,.29,.65],[.83,.28,.61],[.98,0]]);
+    // Ryokpho's crouching tiger.
+    const f=.38;
+    for(const s of sides)m.beam([s*.17,y+.12,f],[s*.17,y+.8,f-.08],.19,c,5);
+    carve(m,0,-.14,y,c,6,[[.14,.31,.5],[.52,.29,.5],[.99,.26,.29,.43],[1.07,0,0,.45]]);
     m.beam([0,y+.72,f-.06],[0,y+1.1,f+.04],.32,c,6);
     carve(m,0,f+.11,y,c,6,[[.92,0],[1.02,.25,.28,.05],[1.25,.25,.28],[1.36,.12,.13],[1.38,0]]);
     for(const s of sides){
-      if(tiger){
-        m.tri([s*.07,y+1.31,f+.09],[s*.18,y+1.48,f+.09],[s*.19,y+1.19,f+.08],c);
-        for(let i=0;i<3;i++){
-          const u=s*.24,t=y+.38+i*.068;
-          m.tri([u,t,-.26],[u,t+.06,-.25],[s*.263,t+.12,-.04],tint(c,.7));
-        }
-      }
-      else {
-        const horn=[[.146,1.28,.16],[.24,1.33,.035],[.274,1.23,-.089],[.27,1.07,-.075],[.231,1.012,.078]];
-        const at=([x,h,z])=>[s*x,y+h,f+z];
-        for(let i=1;i<horn.length;i++)m.beam(at(horn[i-1]),at(horn[i]),.143-i*.012,tint(c,.94));
+      m.tri([s*.07,y+1.31,f+.09],[s*.18,y+1.48,f+.09],[s*.19,y+1.19,f+.08],c);
+      for(let i=0;i<3;i++){
+        const u=s*.24,t=y+.38+i*.068;
+        m.tri([u,t,-.26],[u,t+.06,-.25],[s*.263,t+.12,-.04],tint(c,.7));
       }
       diamond(m,s*.116,f+.35,y+1.2,.085,.055,tint(c,.43));
     }
@@ -242,17 +416,214 @@ function beast(m,x,z,y,a,kind,c=granite) {
     diamond(m,0,f+.439,y+1.09,.132,.073,tint(c,.49));
   });
 }
+// A shallow carved boss facing out of the stone. Keep its outer ring embedded
+// in the parent plane so that oblique views reveal solid edges.
+function boss(m,x,y,z,w,h,depth,c,n=6) {
+  const edge=i=>[x+w*cos(i*TAU/n),y+h*sin(i*TAU/n),z];
+  for(let i=0;i<n;i++)m.tri(edge(i),edge(i+1),[x,y,z+depth],c);
+}
+
+// Kaesong's faces have a single continuous profile from chin to brow. The
+// higher tablet bearers wear a stepped cloth cap. The guards have iron neck
+// plates and either a small knob or a crest bent towards the nape.
+function head(m,y,c,armed,rebuilt,lower) {
+  const cut=tint(c,.695),shade=tint(c,.8),lit=tint(c,1.07);
+  carve(m,0,0,y,c,8,[
+    [2.5,.21,.22,.04],[2.62,.235,.268,.092],[2.76,.313,.322,.07],
+    [2.95,.337,.34,.045],[3.11,.337,.353,.012],[3.21,.25,.23]
+  ]);
+  for(const s of sides){
+    const p=(x,h,z)=>[s*x,y+h,z];
+    // The brows rise from the bridge. Small triangular sockets sit below.
+    m.face(p(.014,2.98,.372),p(.115,3.029,.38),p(.235,2.967,.288),p(.104,2.997,.405),lit);
+    m.tri(p(.035,2.956,.384),p(.12,2.98,.397),p(.218,2.914,.308),shade);
+    m.face(p(.037,2.883,.391),p(.113,2.932,.406),p(.206,2.881,.338),p(.119,2.893,.416),cut);
+    m.tri(p(.048,2.869,.383),p(.128,2.859,.391),p(.202,2.883,.339),lit);
+    m.face(p(0,3.01,.38),p(.048,2.993,.354),p(.088,2.788,.366),p(0,2.807,.479),s<0?lit:c);
+    m.tri(p(0,2.807,.479),p(.088,2.788,.366),p(0,2.756,.352),shade);
+    m.tri(p(0,2.717,.412),p(.09,2.691,.352),p(.061,2.726,.379),cut);
+    if(!armed){
+      carve(m,s*.298,.024,y,c,5,[[2.692,0],[2.752,.064,.102],[2.969,.073,.094],[3.019,0]]);
+      m.tri(p(.307,2.943,.104),p(.365,2.914,.067),p(.324,2.796,.096),shade);
+    }
+  }
+  boss(m,0,y+2.674,.344,.093,.033,.045,lit);
+  if(!armed){
+    // The two halves of the cap join along a vertical step.
+    carve(m,0,.014,y,c,12,[[3.023,.372,.37],[3.081,.398,.401,0,shade],[3.348,.424,.413],[3.35,0]]);
+    carve(m,0,-.144,y,c,12,[[3.28,.382,.241],[3.725,.376,.247],[3.755,0]]);
+    if(rebuilt)inset(m,0,.397,y+3.101,.244,.037,shade);
+    return;
+  }
+  for(const s of sides){
+    const side=s*.34;
+    m.box(side,-.056,.106,.344,y+2.663,y+3.087,shade);
+    for(let i=0;i<3;i++)m.box(side,-.04,.141,.466,y+2.704+i*.119,y+2.779+i*.119,c);
+    m.beam([s*.277,y+3.08,.2],[s*.315,y+2.684,.132],.071,lit);
+  }
+  m.box(0,-.29,.61,.17,y+2.525,y+3.064,c);
+  carve(m,0,0,y,c,12,[[3.036,.401,.422],[3.115,.406,.435,0,shade],[3.242,.368,.388],[3.341,.286,.302],
+    [3.394,.175,.185],[3.416,0]]);
+  if(!rebuilt){
+    carve(m,0,0,y,c,6,[[3.361,.068],[3.438,.079],[3.455,0]]);
+    for(const s of sides)m.face([s*.298,y+3.128,.251],[0,y+3.17,.426],
+      [0,y+3.209,.411],[s*.306,y+3.147,.233],shade);
+    return;
+  }
+  carve(m,0,0,y,c,6,[[3.345,.083,.105],[3.469,.129,.152,-.031],[3.548,.124,.143,-.107],[3.59,0,0,-.16]]);
+  for(const s of sides){
+    m.beam([s*.16,y+3.114,.38],[s*.086,y+3.366,.192],.046,lit);
+    m.tri([s*.156,y+2.64,.353],[0,y+2.75,.38],[s*.091,y+2.736,.418],shade);
+  }
+  const tip=lower?2.259:2.354;
+  carve(m,0,.385,y,c,6,[[tip,0,0,.096],[2.514,lower?.184:.117,.118,.04],[2.672,.146,.092,-.024]]);
+  for(const x of [-.071,.03,.091])m.tri([x-.022,y+2.61,.481],[x*.32,y+tip+.049,.501],[x+.022,y+2.61,.481],shade);
+}
+
+// Joined sleeves hanging either side of a court tablet. The cut lines on the
+// front continue into the heavier fold under each hand.
+function magistrate(m,y,c,rebuilt) {
+  const cut=tint(c,.66),shade=tint(c,.84),lit=tint(c,1.05);
+  carve(m,0,0,y,c,8,[[.246,.625,.505],[.42,.593,.488],[1.41,.467,.44],
+    [1.594,.48,.438],[2.248,.55,.467],[2.479,.527,.425],[2.63,.313,.292],[2.68,.205,.204]]);
+  carve(m,0,0,y,shade,8,[[1.358,.473,.417],[1.38,.511,.481],[1.479,.503,.49],[1.51,.467,.422]]);
+  for(const s of sides){
+    const p=(x,h,z)=>[s*x,y+h,z];
+    carve(m,s*.294,.324,y,c,6,[[.215,.174,.192],[.319,.18,.222],[.405,.142,.155],[.43,0]]);
+    m.tri(p(.348,.275,.52),p(.226,.271,.535),p(.284,.31,.569),shade);
+    carve(m,s*.406,.103,y,c,6,[
+      [.61,0,0,.201],[.731,.124,.2,.17],[1.233,.151,.298,.095],
+      [1.845,.212,.317,.151],[2.123,.223,.294,.102],[2.416,.158,.224,-.031],[2.535,0]
+    ]);
+    m.beam(p(.393,1.874,.302),p(.133,2.069,.461),.32,c,7);
+    m.beam(p(.224,1.994,.398),p(.153,2.057,.449),.351,lit,7);
+    m.face(p(.216,2.063,.597),p(.344,1.963,.552),p(.417,.696,.446),p(.292,.839,.504),shade);
+    m.face(p(.286,1.979,.615),p(.352,1.927,.568),p(.422,.688,.435),p(.321,.839,.52),lit);
+    for(let i=0;i<3;i++){
+      const x=.351+.068*i;
+      m.tri(p(x,1.978-.054*i,.598-.041*i),p(x-.039,1.954-.053*i,.613-.041*i),
+        p(x-.056,1.02-.103*i,.46-.023*i),shade);
+    }
+    m.tri(p(.266,2.546,.264),p(.163,2.427,.428),p(.488,2.387,.196),shade);
+    m.beam(p(.305,2.483,.335),p(.018,2.299,.422),.068,shade);
+    m.tri(p(.081,1.63,.422),p(.193,.289,.5),p(.264,.326,.48),shade);
+    m.tri(p(.096,1.546,.425),p(.11,.287,.506),p(.18,.31,.498),lit);
+  }
+  const w=rebuilt?.181:.215;
+  m.face([-w/2,y+1.671,.584],[w/2,y+1.671,.584],[w/2,y+2.552,.456],[-w/2,y+2.552,.456],lit);
+  for(const s of sides)m.face([s*w/2,y+1.671,.584],[s*w/2,y+2.552,.456],
+    [s*w/2,y+2.49,.31],[s*w/2,y+1.69,.362],shade);
+  m.face([-w/2,y+2.552,.456],[w/2,y+2.552,.456],[w/2,y+2.49,.31],[-w/2,y+2.49,.31],c);
+}
+
+// Individual lamellae sit against the curved apron. The ridges cast short
+// shadows at the edges of the scales, even in a grazing view.
+function scales(m,y,z,w,h,cols,rows,c,square) {
+  const step=w/cols,lift=h/rows;
+  const pt=(x,v,b=0)=>[x,v,z+b-.74*Math.max(0,Math.abs(x)-.206)];
+  for(let j=0;j<rows;j++){
+    const base=y+j*lift;
+    for(let i=0;i<cols;i++){
+      const x=(i-(cols-1)*.5)*step,l=x-step*.47,r=x+step*.47;
+      const lo=base+(square?.017:lift*.46),top=base+lift;
+      const a=pt(l,top),b=pt(l,lo,.016),d=pt(r,lo,.016),e=pt(r,top);
+      const f=pt(x,base,.038),g=pt(x,top,.032);
+      m.face(a,b,f,g,c);
+      m.face(g,f,d,e,tint(c,.937));
+    }
+  }
+}
+
+function guardsman(m,y,c,rebuilt,lower,join) {
+  const shade=tint(c,.88),lit=tint(c,1.055),cut=tint(c,.759);
+  const sword=rebuilt||lower;
+  carve(m,0,0,y,c,8,[
+    [.242,.467,.316],[.96,.448,.339],[.962,.583,.468,0,cut],[1.05,.594,.471],
+    [1.632,.528,.467],[1.751,.494,.444],[2.33,.587,.479],[2.487,.503,.384],[2.639,.307,.291]
+  ]);
+  carve(m,0,0,y,shade,8,[[1.537,.521,.422],[1.565,.553,.501],[1.678,.568,.506],[1.709,.48,.41]]);
+  for(const s of sides){
+    const p=(x,h,z)=>[s*x,y+h,z];
+    // Leggings below two separate apron panels and the turned-up stone shoe.
+    carve(m,s*.267,.17,y,c,6,[[.245,.213,.347],[.376,.202,.374],[.453,.16,.226],
+      [.904,.179,.214],[1.066,.202,.194]]);
+    m.beam(p(.155,.407,.39),p(.371,.407,.392),.055,shade);
+    m.beam(p(.111,.492,.283),p(.134,.904,.33),.078,shade);
+    m.beam(p(.411,.478,.278),p(.391,.933,.31),.076,shade);
+    for(let j=0;j<3;j++)m.tri(p(.165,.591+j*.123,.371),p(.363,.612+j*.123,.369),p(.344,.654+j*.123,.369),cut);
+    m.beam(p(.469,1.583,.026),p(.481,1.019,.097),.161,c);
+    m.beam(p(.468,1.498,.121),p(.469,1.03,.177),.096,lit);
+    if(!rebuilt)m.face(p(.084,1.537,.461),p(.304,1.543,.472),p(.393,1.254,.373),p(.064,1.258,.451),lit);
+    if(!rebuilt)m.face(p(.098,1.24,.479),p(.296,1.239,.46),p(.384,1.056,.396),p(.081,1.043,.461),shade);
+    // Stacked shoulder pieces continue into the ribbed forearm.
+    const elbow=p(.445,sword?1.914:1.954,.19),wrist=p(.147,join,.478);
+    m.beam(p(.348,2.354,-.03),elbow,.364,c,8);
+    carve(m,s*.427,.105,y,c,6,[[1.779,0,0,.098],[1.907,.18,.185,.073],[2.055,.178,.209],[2.127,0]]);
+    m.beam(p(.371,2.276,.023),p(.433,2.091,.11),.38,lit,8);
+    m.beam(elbow,wrist,.291,lit,8);
+    for(let j=0;j<3;j++) {
+      const k=.151+j*.125,x=.459-.283*k,h=elbow[1]+(wrist[1]-elbow[1])*k,z=.204+.266*k;
+      m.tri([s*(x+.033),h-.104,z+.149],[s*(x+.129),h+.069,z+.053],
+        [s*(x+.093),h-.081,z+.143],cut);
+    }
+    m.beam(p(.217,join+(sword?.042:-.04),.413),wrist,.321,shade,8);
+    m.beam(p(.241,2.489,.303),p(.379,2.028,.341),.075,lit);
+  }
+  if(rebuilt){
+    scales(m,y+1.79,.452,.732,.556,6,5,c,lower);
+    scales(m,y+1.023,.448,.758,.517,8,5,c,lower);
+    m.box(0,.455,.087,.087,y+1.766,y+2.376,lit);
+    diamond(m,0,.529,y+2.043,.128,.128,shade);
+    m.box(0,.44,.496,.074,y+1.585,y+1.671,lit);
+  }else{
+    scales(m,y+2.154,.448,.573,.208,6,2,lit,true);
+    scales(m,y+1.04,.452,.734,.234,6,2,c,false);
+    boss(m,0,y+1.974,.397,.272,.185,.079,lit,8);
+    for(const s of sides)m.tri([s*.308,y+2.07,.397],[s*.126,y+1.972,.471],[s*.264,y+1.962,.455],shade);
+    diamond(m,0,.49,y+1.976,.155,.148,shade);
+  }
+  if(!sword)return;
+  // In the older pair only the lower figure rests its hands on a long sword.
+  m.box(0,.431,.155,.182,y+.238,y+join-.052,c);
+  inset(m,0,.555,y+.298,.083,1.064,lit);
+  m.box(0,.476,.341,.229,y+1.388,y+1.473,shade);
+  for(const v of rebuilt?[.711,1.128]:[1.206])m.box(0,.457,.224,.293,y+v,y+v+.057,shade);
+}
+
+// The interlocking hands are cut from one block. Ridges go across its centre
+// instead of leaving a gap between the sleeve ends.
+function kaesongFigure(m,y,c,armed,rebuilt,lower) {
+  const shade=tint(c,.786),lit=tint(c,1.07);
+  m.box(0,0,1.087,1.085,y,y+.178,shade);
+  m.box(0,0,1.042,1.04,y+.178,y+.252,c);
+  const join=armed?(rebuilt||lower?1.703:2.138):2.058;
+  if(armed)guardsman(m,y,c,rebuilt,lower,join);
+  else magistrate(m,y,c,rebuilt);
+  head(m,y,c,armed,rebuilt,lower);
+  const h=y+join;
+  carve(m,0,.508,h,c,8,[[-.137,0],[-.085,.242,.164],[.073,.237,.176],[.136,0]]);
+  for(let j=0;j<3;j++){
+    const v=h-.123+j*.067;
+    m.face([-.134,v,.624],[.056,v+.021,.702],[.136,v+.097,.663],[-.126,v+.061,.667],lit);
+    m.tri([-.124,v,.625],[.094,v+.035,.699],[.129,v+.066,.661],shade);
+  }
+}
+
 // Paired civil officials hold a tablet in joined sleeves. The warriors wear
-// lamellar coats, helmet flaps and a separate sword under their folded hands.
-function officer(m,x,z,y,side,armed,c,grand=false) {
+// lamellar coats and helmet flaps. At Hyonjong only the lower pair hold stone swords.
+function officer(m,x,z,y,side,armed,c,style='tongmyong',lower=false) {
   m.frame(x,z,side*half,()=>{
-    const dark=tint(c,.72),light=tint(c,1.09),shadow=tint(c,.51);
     const helmet=armed?3.57:3.79;
     m.rect(0,0,1.04,1.08,y+helmet);
     if(!m.near){
       carve(m,0,0,y,c,4,[[0,.71],[2.6,.62],[3.6,.41],[3.6,0]]);
       return;
     }
+    if(style!=='tongmyong'){
+      kaesongFigure(m,y,c,armed,style==='taejo',lower);
+      return;
+    }
+    const dark=tint(c,.72),light=tint(c,1.09),shadow=tint(c,.51);
     m.box(0,0,1.09,1.11,y,y+.19,dark);
     m.box(0,0,.98,1,y+.19,y+.27,c);
     carve(m,0,0,y,c,8,[[.26,.53,.47],[.48,.52,.45],[1.53,.42,.4],[1.75,.46,.43],
@@ -291,16 +662,14 @@ function officer(m,x,z,y,side,armed,c,grand=false) {
       m.beam([0,y+.31,.51],[0,y+2.04,.51],.156,c);
       m.box(0,.51,.56,.15,y+1.51,y+1.61,dark);
       for(let j=0;j<3;j++)m.box(0,.51,.22,.21,y+.53+j*.33,y+.59+j*.33,dark);
-      if(grand){
-        for(const s of sides)m.tri([s*.21,y+2.72,.41],[0,y+2.24,.53],[0,y+2.686,.46],dark);
-        for(const u of [-.075,0,.075])m.tri([u-.018,y+2.67,.475],[0,y+2.29,.548],[u+.018,y+2.67,.475],c);
-      }
+      for(const s of sides)m.tri([s*.21,y+2.72,.41],[0,y+2.24,.53],[0,y+2.686,.46],dark);
+      for(const u of [-.075,0,.075])m.tri([u-.018,y+2.67,.475],[0,y+2.29,.548],[u+.018,y+2.67,.475],c);
     }else{
       m.box(0,-.135,.57,.39,y+3.08,y+3.76,c);
       m.box(0,.112,.64,.43,y+3.07,y+3.41,c);
       m.box(0,.113,.68,.45,y+3.07,y+3.13,dark);
       m.box(0,.536,.185,.083,y+1.91,y+2.56,light);
-      if(grand)diamond(m,0,.354,y+3.266,.27,.18,dark);
+      diamond(m,0,.354,y+3.266,.27,.18,dark);
     }
   });
 }
@@ -587,12 +956,12 @@ export function hyonjong(m) {
     lantern(m,u,12.97,-.9,granite);
     post(m,x+s*15.96,8.08,0,granite);
     for(const d of [-.93,.93]){
-      officer(m,x+s*14.92,13.18+d,-.9,s,false,granite);
-      officer(m,x+s*14.92,18.23+d,-1.8,s,true,granite);
+      officer(m,x+s*14.92,13.18+d,-.9,s,false,granite,'hyonjong',d>0);
+      officer(m,x+s*14.92,18.23+d,-1.8,s,true,granite,'hyonjong',d>0);
     }
     for(const [i,deg] of [-52,44,72,101,129,157,185,214].entries()){
       const a=deg*DEG*s;
-      beast(m,u+(r+.96)*sin(a),(r+.96)*cos(a),0,-a,i%2?'tiger':'sheep');
+      beast(m,u+(r+.96)*sin(a),(r+.96)*cos(a),0,-a,i%2?'tiger':'sheep',granite,'hyonjong');
     }
     m.box(x+s*18.37,-1.3,.69,20.75,0,1.28,granite,TEX.stone,1.9,.54);
     m.rect(x+s*18.37,-1.3,.69,20.75,1.28);
@@ -629,9 +998,9 @@ export function taejo(m) {
   for(const s of sides){
     post(m,s*14.96,14.5,0,marble);
     for(const f of sides){
-      beast(m,s*10.84,f*10.84,0,-s*(f>0?PI/4:PI*.75),'tiger',marble);
-      officer(m,s*11.84,20.74+1.176*f,-1.62,s,false,marble,true);
-      officer(m,s*11.84,26.91+1.31*f,-3.06,s,true,marble,true);
+      beast(m,s*10.84,f*10.84,0,-s*(f>0?PI/4:PI*.75),'tiger',marble,'taejo');
+      officer(m,s*11.84,20.74+1.176*f,-1.62,s,false,marble,'taejo',f>0);
+      officer(m,s*11.84,26.91+1.31*f,-3.06,s,true,marble,'taejo',f>0);
       m.box(s*17.17,f*8.64,1.68,11.86,0,1.75,ashlar,TEX.stone,1.78,.48);
       m.rect(s*17.17,f*8.64,1.68,11.86,1.75);
     }
@@ -814,7 +1183,7 @@ export function tongmyong(m) {
   for(const s of sides){
     for(let i=0;i<4;i++){
       const z=-12.96-i*5.64;
-      officer(m,2.57+9.31*s,z,0,s,s<0,marble,true);
+      officer(m,2.57+9.31*s,z,0,s,s<0,marble);
       beast(m,2.57+12.19*s,z+1.63,0,s*half,'horse',marble);
     }
     beast(m,2.57+s*7.77,-32.85,0,0,'tiger',marble);
