@@ -127,7 +127,7 @@ function makePerson() {
   g.userData = ud; return g;
 }
 
-const { labels, atlasTextures: labelAtlasTextures } = zeroHitch.createPlaceLabels(manifest.places, heightAt);
+const { labels, atlasTextures: labelAtlasTextures } = zeroHitch.createPlaceLabels(map.places, heightAt);
 const skins = { suit: makeSuit(), casual: makePerson() }; skins.suit.name = skins.casual.name = 'player';
 let person = skins.casual, avatar = null, photo = null; scene.add(person);
 const getPerson = () => person;
@@ -192,7 +192,7 @@ const getLazy = once(() => import('./lazy-entry.js').then(m => m.createLazy([
 const ensKeys = UI.ensK.split(','), ensFns = ensKeys.map(k => once(() => getLazy().then(L => L[k]())));
 const [ensureFleet, ensureAvatar, ensureTraffic, ensureWeather, ensureSubway, ensureQuests, ensureMobile, ensureRooftops, ensureRacing, ensureZones, ensureSearch, ensureCommunity] = ensFns;
 const ensureLandmarks = once(() => Promise.all([import('./landmarks/index.js'), streamer.ensurePbrTextures()]).then(([{ createLandmarkManager }]) => {
-  R.landmarks = createLandmarkManager({ scene, shadowMap: renderer.shadowMap, origin: O, heightAt, hasTerrainAt: streamer.hasTerrainAt, coll, zeroHitch, pbrSource: streamer, onToast: toast, nearScale: () => isLow() ? .6 : 1, mergeParts: () => isLow() });
+  R.landmarks = createLandmarkManager({ scene, shadowMap: renderer.shadowMap, origin: O, heightAt: streamer.terrainHeightAt, hasTerrainAt: streamer.hasTerrainAt, coll, zeroHitch, pbrSource: streamer, onToast: toast, nearScale: () => isLow() ? .6 : 1, mergeParts: () => isLow() });
   env?.syncLandmarks?.(); return R.landmarks.ensureNear(P);
 }).then(() => (R.landmarks.update(P, camera, clock.elapsedTime), R.landmarks)));
 const ensureNpc = () => (R.npc ? Promise.resolve(R.npc) : (npcP ||= getLazy().then(L => L.npc())));
@@ -595,8 +595,13 @@ const dong = [
   ...(SEOUL_DONGS || []).map(d => { const [x, z] = toXZ(d.lat, d.lon); return { name: d.name, gu: d.gu, x, z }; }),
   ...(manifest.places || []).filter(p => p.kind === 'place' && /동$/.test(p.name) && !dongGu.has(p.name)).map(p => ({ ...p, gu: '' })),
 ];
-const stations = (manifest.places || []).filter(p => p.kind === 'station'), stSeen = new Set(stations.map(s => s.name));
-const mergeSubwayStations = list => { for (const { name, labelName: n = name, x, z } of list || []) if (!stSeen.has(n)) { stSeen.add(n); stations.push({ name: n, kind: 'station', x, z }); } };
+const stations = map.places.filter(p => p.kind === 'station'), stSeen = new Set(stations.map(s => s.name));
+const mergeSubwayStations = list => {
+  for (const { name, labelName: n = name, x, z } of list || []) if (!stSeen.has(n)) {
+    const p = { name:n, kind:'station', x, z };
+    stSeen.add(n); stations.push(p); map.addStation(p);
+  }
+};
 const namedB = manifest.namedBuildings || [];
 
 // 폰 운전, 비행 중 위치판 대신 속도 아래 한 줄 (#spd-w): 바뀔 때만 쓴다 (번역기가 글을 다시 보지 않게)

@@ -88,6 +88,15 @@ export function threeShaderAssetsPlugin() {
     // They are preprocessor input, so retain a physical line break at both joins.
     return 'threeShaderData[' + add('\n' + minifyGLSL(text, false) + '\n') + ']';
   }));
+  // Keep the immutable CSS material palette beside the other renderer
+  // lookup tables. Values, key order and Color.NAMES are preserved.
+  const colorsPath = path.resolve(root, '../../math/Color.js').replaceAll('\\', '/');
+  const colors = fs.readFileSync(colorsPath, 'utf8');
+  const table = /const _colorKeywords = (\{[^}]*\});/.exec(colors);
+  const palette = Object.fromEntries(Array.from(table?.[1].matchAll(/'([a-z]+)':\s*0x([\da-f]{6})/gi) || [],
+    ([, name, hex]) => [name, parseInt(hex,16)]));
+  if (Object.keys(palette).length !== 148) throw new Error('Unexpected Three.js colour table');
+  lighting.set(colorsPath, colors.replace(table[0], 'const _colorKeywords = threeShaderData[' + add(palette) + '];'));
   // The RG16F split-sum texture is shader data too. Put its two byte
   // planes in the same hashed preload. The high bytes are less noisy
   // than the mantissas. Reconstruct words explicitly on either endian.

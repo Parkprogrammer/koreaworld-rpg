@@ -1,4 +1,5 @@
 import { insidePoint, portalRamp } from './tunnel-ends.js';
+import { mangwon, mangwonPath } from './mangwon.js';
 import { hypot } from '../lib/hyp.js';
 // 터널,지하차도 (Vite 번들 밖 모듈, src/lazy-entry.js가 URL로 부른다)
 // 데이터: public/data/road-structures.bin (scripts/build-road-structures.mjs)
@@ -189,12 +190,35 @@ export function createTunnels({ assetUrl, st, streamer, surfaceAt, traffic, tele
     g.strokeStyle = '#e8edf2'; g.lineWidth = 6; g.strokeRect(9, 9, c.width - 18, c.height - 18);
     g.fillStyle = '#f4f6f8'; g.font = 'bold 82px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
     g.fillText(a.nm, c.width / 2, c.height / 2 + 4);
+    const mw=mangwon(a.tu.P[0]);
+    if (mw) {
+      c.width=920;
+      g.fillStyle='#f7f6ed';
+      g.fillRect(0,10,339,108);
+      g.font='bold 57px sans-serif';
+      g.fillStyle='#243944';
+      g.fillText(a.nm,25,84,292);
+      g.beginPath();
+      g.arc(848,64,54,0,Math.PI*2);
+      g.fillStyle='#fffcf0';
+      g.fill();
+      g.strokeStyle='#c72121';
+      g.lineWidth=12;
+      g.stroke();
+      g.font='bold 42px sans-serif';
+      g.fillStyle='#16181d';
+      g.fillText('3.0m',807,79,82);
+    }
     const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
-    const h = a.t == 2 ? 1.8 : 1.4, wd = h * c.width / c.height;
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(wd, h), new THREE.MeshStandardMaterial({ map: tex, roughness: .55, metalness: .1 }));
+    const h = mw ? .58 : a.t == 2 ? 1.8 : 1.4, wd = h * c.width / c.height;
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(wd, h), new THREE.MeshStandardMaterial({ map: tex, roughness: .55, metalness: .1, alphaTest:mw ? .4 : 0 }));
     // 입구 앞면 (산악 터널: 상부 면벽, 지하차도: 덮개 앞면) 중앙, 바깥을 본다
-    const tun = a.t == 2, off = tun ? 1.06 : .82, y = a.y + (tun ? 8.2 : 5.9);
+    const tun = a.t == 2, off = tun ? 1.06 : .82, y = a.y + (mw ? 4.15 : tun ? 8.2 : 5.9);
     m.position.set(a.x - a.ux * off, y, a.z - a.uz * off);
+    if (mw) {
+      const p=a.tu.P[a.x===a.tu.P[0][0] ? 1 : 2];
+      m.position.set(p[0]-.63*a.ux,y,p[1]-.63*a.uz);
+    }
     m.rotation.y = atan2(-a.ux, -a.uz);
     m.userData.ownMat = true;
     return m;
@@ -349,6 +373,7 @@ export function createTunnels({ assetUrl, st, streamer, surfaceAt, traffic, tele
         if (y == null) continue;
         // road-structs.js tube()의 천장과 등기구 여유
         let ceiling = y + min(t === 2 ? 6.1 : 4.9, max(2.9, pair[j] - y - .7)) - .5;
+        if (mangwon(chase.P[0])) ceiling = Math.min(ceiling,y+2.66);
         // 열린 진입로 위에 별도의 지상 도로가 걸쳐 있는 낮은 입구도 있다.
         if (pair[j] < ceiling + .1)
           ceiling = max(y + 1.55, pair[j] - .1);
@@ -415,6 +440,7 @@ export function createTunnels({ assetUrl, st, streamer, surfaceAt, traffic, tele
         if (s < .2 && (st.mode !== 'drive' || a.t === 8 || Q.y < a.y - 3)) continue;
         const lateral = abs(dz * a.ux - dx * a.uz);
         if (lateral > a.hw) continue;
+        if (a.t===8 && st.mode==='drive' && mangwonPath(a.tu.P[0])) continue;
         const score = lateral * lateral + .01 * s * s;
         if (score < nearest) { choice = a; nearest = score; progress = s; }
       }

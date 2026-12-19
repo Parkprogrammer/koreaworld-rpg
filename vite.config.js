@@ -46,6 +46,7 @@ function sharedChunkWorkerPlugin() {
   const entries = [
     ['/src/streamer.js', 'chunk-worker'],
     ['/src/chunk-worker.js', 'station-spans'],
+    ['/src/map-base.js', 'map-worker'],
   ];
   return {
     name: 'seoul-shared-chunk-worker',

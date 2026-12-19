@@ -180,7 +180,50 @@ export function roadMarkings(ways,nearby,neighbours,dist,hd,bridges) {
     }
     if(change)for(let j=start;j<start+n;j++)detail[j]+=change;
   }
-  function finish({col,detail,pos,uv}) {
+  // Only erase the outer edge in the actual mouth of a connecting road.
+  // A nearby parallel driveway or a passing flyover must not open the ring.
+  function openRings({col,detail,pos},portals,limit) {
+    if (!ways.some(r=>r.t)) return;
+    const arms=[];
+    function arm(P,w,end) {
+      const i=end ? P.length-1 : 0, step=end ? -1 : 1;
+      const [x,z]=P[i];
+      for (const s of nearby(x,z)) {
+        const ring=ways[s[7]]?.t;
+        if (!ring || s[9] || dist(x,z,s[0],s[1],s[2],s[3])>1.2) continue;
+        const [cx,cz]=ring, radius=hypot(x-cx,z-cz);
+        for(let j=i+step;P[j];j+=step) {
+          const [X,Z]=P[j];
+          if(hypot(X-cx,Z-cz)<radius+min(2,s[4]*.7))continue;
+          arms.push([x,z,X,Z,w*.5,cx,cz,radius]);
+          break;
+        }
+        break;
+      }
+    }
+    for (const r of ways) if (!r.t && !r.b && r.c<=5 && r.pts.length>1) {
+      arm(r.pts,r.w,0);
+      arm(r.pts,r.w,1);
+    }
+    for (const r of portals||[]) if (r.t===4) {
+      arm(r.P,r.w,0);
+      arm(r.P,r.w,1);
+    }
+    if (!arms.length) return;
+    for (let j=0;j<limit;j++) {
+      if (detail[j]<160 || (detail[j]&6)!==4) continue;
+      const x=pos[3*j],z=pos[3*j+2];
+      for (const [a,b,c,d,w,cx,cz,radius] of arms) {
+        if (abs(x-a)>w+10 || abs(z-b)>w+10 || hypot(x-cx,z-cz)<radius+.5) continue;
+        if (dist(x,z,a,b,c,d)<w+.4) {
+          mark(col,j,OPEN);
+          break;
+        }
+      }
+    }
+  }
+  function finish({col,detail,pos,uv},portals,limit) {
+    openRings({col,detail,pos},portals,limit);
     const data=collect();
     for(const ribbon of ribbons) {
       const {start,P,r,n}=ribbon;

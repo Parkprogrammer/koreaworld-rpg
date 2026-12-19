@@ -59,6 +59,6 @@ export async function roadWorker(options={}) {
       demBuf:dem(0,0),extraDemBufs:[dem(dx,0),dem(0,dz),dem(dx,dz)].filter(Boolean),
     }});
     if(reply?.type!=='built')throw Error('Road worker '+key+' '+reply?.message);
-    return {roads,roadSegs:reply.roadSegs};
+    return {roads,roadSegs:reply.roadSegs,road:reply.road};
   };
 }

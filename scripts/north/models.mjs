@@ -140,7 +140,11 @@ import * as industrialHistory from './industrial-history.mjs';
 import * as westCarvings from './west-carvings.mjs';
 import * as folkArts from './folk-arts.mjs';
 import * as miraeRiverside from './mirae-riverside.mjs';
+import * as pottery from './pottery.mjs';
+import * as arts from './arts.mjs';
+import * as atelier from './atelier.mjs';
 const heritage = {
+  ...pottery, ...arts, ...atelier,
   ...miraeRiverside,
   ...industrialHistory, ...westCarvings, ...folkArts,
   ...westernCourts, ...songhwaAvenue, ...heritageDetail,
