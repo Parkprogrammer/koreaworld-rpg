@@ -240,12 +240,26 @@ assert.notEqual(pair[0].gaze,pair[1].gaze);
 assert.notEqual(pair[0].speech,pair[1].speech);
 for(const {actor,blink,pos,gaze,speech} of pair) {
   const version=pos.version;
-  let shut=false;
-  for(let i=0;i<210;i++) {
+  // The random 1 to 3 s delay can put a later blink on frame 210.
+  // Require a complete cycle in the window and time each lid movement.
+  let shut=false, cycles=0, frames=0;
+  function blinkFrame() {
     actor.step(1/60,0);
-    if(blink.value<.2) shut=true;
+    assert.ok(blink.value>=.099 && blink.value<=1);
+    if(blink.value<1) {
+      assert.ok(++frames<=10,'a blink lasts at most 160 ms plus one frame');
+      if(blink.value<.2) shut=true;
+    } else if(frames) {
+      assert.ok(shut,'the lids must close before they reopen');
+      cycles++;
+      frames=0;
+      shut=false;
+    }
   }
-  assert.ok(shut && blink.value===1,'blink closes and reopens');
+  for(let i=0;i<210;i++) blinkFrame();
+  assert.ok(cycles>0,'blink closes and reopens within 3.5 seconds');
+  for(let i=0;i<10 && frames;i++) blinkFrame();
+  assert.equal(blink.value,1,'any subsequent blink must also finish');
   const a = {yaw:0,hdY:0,eyeYaw:1,gesture:'none'};
   for (let i=0;i<12;i++) actor.step(1/60,0,undefined,a);
   assert.ok(gaze[0]>.02 && gaze[0]<=.0261,'eyes lead a right turn, within the opening');
