@@ -90,7 +90,13 @@ for (const h of [13, 8]) {
     if (k % 15) continue;
     samples++;
     const byEdge = new Map();
-    for (const a of T.agents) if (inZone(a) && a.edge.el >= 0 && a.motion[1] < 0.5) { const e = a.edge, rem = e.L - a.motion[0]; if (rem < 60) line++; (byEdge.get(e) || byEdge.set(e, []).get(e)).push(a); }
+    // the rebuilt regional roads end an edge at every side street, so the last 60 m before a stop line often span two edges: a car on the
+    // piece before the signal approach counts with the length of the approach it is about to enter
+    for (const a of T.agents) if (inZone(a) && a.motion[1] < 0.5) {
+      const e = a.edge, n = a.nx;
+      if (e.el >= 0) { if (e.L - a.motion[0] < 60) line++; (byEdge.get(e) || byEdge.set(e, []).get(e)).push(a); }
+      else if (n?.kr && n.el >= 0 && n.u === e.v && e.L - a.motion[0] + n.L < 60) line++;
+    }
     for (const [e, arr] of byEdge) {
       if (arr.filter(a => e.L - a.motion[0] < 45).length >= 3) bunch++;
       if (arr.length < 2) continue;
