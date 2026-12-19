@@ -436,194 +436,254 @@ function markers(m,y,star=false) {
   }
 }
 
-// Granite is mottled in the original stone plane. Irregular triangles
-// interpolate the colour of the lichen instead of standing off the face.
+// UNESCO 1278rev, figure 10, section A-A. Read the vertical chain as
+// 160 + 2444 + 298 + 83 = 2985 mm. The top slab sits in a rebate.
+// The two cut profiles follow the survey at its drawing resolution.
+const starLevel={foot:.16,bearing:2.604,bed:2.852,lip:2.902,top:2.985};
+const starPatches={
+  shaft:[4,4,62,252],shadow:[68,4,126,252],edge:[132,4,252,63],
+  soffit:[132,69,252,146],plain:[132,152,252,252]
+};
+function starUV(key,u,v){
+  const [x,y,a,b]=starPatches[key];
+  return [((x+u*(a-x))/256-.009)/.982,1-((b+v*(y-b))/256-.009)/.982];
+}
+function dressed(m,a,b,c,d,key,color) {
+  m.face(a,b,c,d,color,TEX.ivy,[[0,0],[1,0],[1,1],[0,1]].map(q=>starUV(key,...q)));
+}
+
+// Localised grain in the standing stone. The atlas contains the smaller
+// inclusions. Keep continuous streaks and irregular lichen in the vertices.
 function granite(m,[x,z],[u,v],lo,hi,c,seed) {
   const w=Math.hypot(u-x,v-z),h=hi-lo;
-  const nx=Math.max(1,Math.round(w/.086)),ny=Math.max(1,Math.round(h/.091));
+  const tall=h>1, key=tall?(seed>3?'shadow':'shaft'):'edge';
+  const nx=Math.max(1,Math.round(w/.104)),ny=Math.max(1,Math.round(h/.143));
   const p=(i,j)=>{
     const a=grain(i+seed,j+1.71),b=grain(j+8.51,i+seed);
-    const t=(i+(i&&i<nx?.396*(a-.5):0))/nx,f=(j+(j&&j<ny?.397*(b-.5):0))/ny;
-    const t0=sin(12*t+seed+1.82*cos(8*f+seed)),t1=sin(f*7.1*h-2*t+seed);
-    const damp=h<1?.158:f>.807?.257:f<.116?.142:t<.128||t>.887?.093:0;
-    const k=t0*.31+t1*.136+a*.365+b*.327+damp;
-    const col=k>.941?tint(0xaaa99b,1.315-.379*k):tint(c,.923+.108*b+.052*a-damp*.277);
-    return [[x+t*(u-x),lo+f*h,z+t*(v-z)],col];
+    const t=(i+(i&&i<nx?.412*(a-.5):0))/nx,f=(j+(j&&j<ny?.427*(b-.5):0))/ny;
+    const k=.318*sin(12*t+seed+1.8*cos(8*f+seed))+.14*sin(f*7.1*h-2*t+seed)+a*.385+b*.361;
+    const wet=!tall?.21:f>.841?.257:f<.114?.134:t<.16||t>.864?.101:0;
+    const patina=k+wet;
+    const color=patina>.86?tint(0xb3b5a8,1.366-.397*patina):tint(c,.937+.091*b+.063*a-wet*.301);
+    const q=tall?t:.074+.857*t;
+    return [[x+t*(u-x),lo+h*f,z+t*(v-z)],color,starUV(key,q,f)];
   };
-  // Some specks are only a few lattice points wide. Insert one into a
-  // wall cell only when its faces retain their winding after packing.
-  const axis=Math.abs(u-x)>Math.abs(v-z)?0:2;
-  const area=([a,b,d])=>{
-    const dx=(p,i)=>Math.round(p[0][i]*50)-Math.round(a[0][i]*50);
-    return dx(b,axis)*dx(d,1)-dx(b,1)*dx(d,axis);
+  const draw=(...vs)=>{
+    for(const [pos,color,uv] of vs)m.vertex(pos,color,TEX.ivy,uv);
   };
-  const face=(a,b,c)=>shadeFace(m,a,b,c);
   let row=list(nx+1,i=>p(i,0));
   for(let j=0;j<ny;j++){
     const next=list(nx+1,i=>p(i,j+1));
     for(let i=0;i<nx;i++){
-      const a=row[i],b=row[i+1],d=next[i+1],e=next[i],r=grain(i+seed,j+.21);
-      const wet=h<1||j>=.807*ny;
-      const rim=i===0||j<.109*ny||i===nx-1;
-      if(r<(wet?.267:rim?.126:.049)&&w/nx>.071){
-        const corners=[a,b,d,e],shift=Math.floor(r*73)%4;
-        const [p,q,s,t]=list(4,k=>corners[(k+shift)%4]);
-        const stain=(u,v)=>{
-          const point=p[0].map((b,k)=>(1-v)*((1-u)*b+u*q[0][k])+v*((1-u)*t[0][k]+u*s[0][k]));
-          return [point,tint(c,(wet?.742:.835)+.628*r)];
-        };
-        const edge=[p,q,s,t],dark=[stain(.42+r,.223),stain(.75,.55-r),stain(.537,.767),stain(.24,.483+r)];
-        const ring=[];
-        for(let k=0;k<4;k++){
-          const n=(k+1)%4;
-          ring.push([edge[k],edge[n],dark[k]],[edge[n],dark[n],dark[k]]);
-        }
-        const [l,g,f,joint]=dark;
-        const triangles=[[l,g,f],[l,f,joint]];
-        const sign=area([p,q,s]);
-        if([...ring,...triangles].every(t=>area(t)*sign>0)){
-          for(const t of ring)face(...t);
-          m.tri(l[0],g[0],f[0],tint(c,(wet?.557:.717)+r*.543));
-          m.tri(l[0],f[0],joint[0],tint(c,(wet?.668:.787)-r*.348));
-          continue;
-        }
-      }
-      if(r<.54){face(a,b,d);face(a,d,e);}
-      else {face(a,b,e);face(e,b,d);}
+      const a=row[i],b=row[i+1],c=next[i+1],d=next[i];
+      if(grain(i+seed,j)<.5)draw(a,b,c,a,c,d);
+      else draw(a,b,d,b,c,d);
     }
     row=next;
   }
 }
 
-function granitePost(m,x,z,w,d,bw,bd) {
-  const stone=tint(0xd0cec5,.959+.06*variation(x,z));
-  m.rect(x,z,w,d,2.514);
+// Irregular footprints traced approximately from B-B, relative to each
+// pier. The broad south-west base has a lopped corner on its north edge.
+const starBases=[
+  [[-.43,.39],[.04,.371],[.405,.409],[.493,.305],[.471,.074],[.459,-.31],
+   [.373,-.39],[-.238,-.416],[-.429,-.373],[-.486,-.17],[-.455,.166]],
+  [[-.388,.32],[-.041,.347],[.331,.354],[.397,.268],[.423,-.211],
+   [.379,-.317],[.144,-.355],[-.295,-.382],[-.405,-.328],[-.418,.176]],
+  [[-.336,.364],[.051,.353],[.324,.31],[.466,.292],[.47,.149],
+   [.407,-.085],[.429,-.317],[.327,-.37],[-.25,-.371],[-.419,-.327],
+   [-.397,-.082],[-.45,.187],[-.426,.304]],
+  [[-.43,.443],[-.284,.488],[.119,.459],[.458,.478],[.562,.414],
+   [.549,.18],[.54,-.293],[.391,-.457],[.174,-.568],[-.238,-.637],
+   [-.437,-.618],[-.552,-.519],[-.545,-.264],[-.502,-.016],[-.536,.293]],
+  [[-.41,.379],[-.267,.461],[.089,.407],[.33,.459],[.418,.396],
+   [.396,.059],[.436,-.23],[.381,-.389],[.167,-.461],[-.343,-.483],
+   [-.472,-.419],[-.471,-.205],[-.455,.21]]
+];
+function granitePost(m,x,z,w,d,bw,bd,index) {
+  const {foot,bearing}=starLevel;
+  const color=tint(0xf8f6f0,.973+.036*variation(x,z));
+  m.rect(x,z,w,d,bearing);
   if(!m.near){
-    m.box(x,z,bw,bd,-.025,.126,grey);
-    m.box(x,z,w,d,.126,2.514,stone);
+    m.box(x,z,bw,bd,-.025,foot,grey);
+    m.box(x,z,w,d,foot,bearing,0xbebcaf);
     return;
   }
-  const outline=(w,d,cut)=>{
-    const l=x-w*.5,r=x+w*.5,a=z-d*.5,b=z+d*.5;
-    const k=i=>cut*(.73+.6*variation(i+x,z));
-    return [[l+k(0),b],[r-k(1),b],[r,b-k(2)],[r,a+k(3)],
-      [r-k(4),a],[l+k(5),a],[l,a+k(6)],[l,b-k(7)]];
-  };
-  const footing=outline(bw,bd,.137),post=outline(w,d,.036);
-  const level=(pts,i,t,k=1)=>[x+(pts[i][0]-x)*k,t,z+(pts[i][1]-z)*k];
+  const base=starBases[index];
+  const pt=(i,t,f)=>[x+base[i][0]*f,t,z+base[i][1]*f];
+  const rim=i=>pt(i,(index===3?.048:.081)+.031*variation(i,z+x),.991);
+  const top=i=>pt(i,foot,(index===3?.778:.842)+.075*variation(i+x,z));
+  for(let i=0;i<base.length;i++){
+    const j=(i+1)%base.length;
+    dressed(m,pt(i,-.027,.972),pt(j,-.027,.972),rim(j),rim(i),'soffit',0xb4ad9d);
+    dressed(m,rim(i),rim(j),top(j),top(i),'plain',tint(0xd6cebd,.865+.154*variation(i,z)));
+    const map=t=>starUV('plain',.5+.74*base[t][0],.5+.74*base[t][1]);
+    m.tri(top(i),top(j),[x,foot,z],0xd1c8ae,TEX.ivy,[map(i),map(j),starUV('plain',.5,.5)]);
+  }
+  const l=x-w*.5,r=x+w*.5,a=z-d*.5,b=z+d*.5;
+  const cut=i=>.034+.022*variation(x+i,z);
+  const post=[[l+cut(0),b],[r-cut(1),b],[r,b-cut(2)],[r,a+cut(3)],
+    [r-cut(4),a],[l+cut(5),a],[l,a+cut(6)],[l,b-cut(7)]];
+  const at=(i,t,k=1)=>[x+(post[i][0]-x)*k,t,z+(post[i][1]-z)*k];
+  const lo=foot+.061,hi=bearing-.055;
   for(let i=0;i<8;i++){
     const j=(i+1)%8;
-    const slab=(i,t,f)=>level(footing,i,t,f);
-    const sill=i=>slab(i,.032+.047*variation(i,z+x),.973);
-    const head=i=>slab(i,.126,.847+.073*variation(i+x,z));
-    m.face(slab(i,-.021),slab(j,-.021),sill(j),sill(i),0x756e5d);
-    m.face(sill(i),sill(j),head(j),head(i),tint(0xb4ab9c,.844+.163*variation(i,z)));
-    m.tri(head(i),head(j),[x,.126,z],tint(grey,.862+.13*variation(i+x,z)));
-    const at=(i,t,k)=>level(post,i,t,k);
-    m.face(at(i,.126,.921),at(j,.126,.921),at(j,.164),at(i,.164),0x817d70);
-    if(i%2)m.face(at(i,.164),at(j,.164),at(j,2.471),at(i,2.471),tint(stone,1.06));
-    else granite(m,post[i],post[j],.164,2.471,stone,x*1.85+z*3.77+1.53*i);
-    m.face(at(i,2.471),at(j,2.471),at(j,2.514,.92),at(i,2.514,.92),0x9b9a8b);
+    dressed(m,at(i,foot,.918),at(j,foot,.918),at(j,lo),at(i,lo),'soffit',0xbcb6a5);
+    if(i%2)dressed(m,at(i,lo),at(j,lo),at(j,hi),at(i,hi),'shaft',0xe7e5db);
+    else granite(m,post[i],post[j],lo,hi,color,x*1.85+z*3.77+1.53*i);
+    dressed(m,at(i,hi),at(j,hi),at(j,bearing,.89),at(i,bearing,.89),'edge',0xd1cdbc);
   }
-  m.tread(x,z,bw-.216,bd-.216,.126);
+  if(index!==3)m.tread(x,z,bw-.216,bd-.216,foot);
+  else{
+    // The north-west shoulder of the south-west footing is broad
+    // enough to catch a foot outside the post. Match its sloping rim.
+    m.tread(x,z,.813,.819,foot);
+    m.tread(x-.129,z-.457,.831,.296,.058);
+    m.tread(x+.382,z+.338,.299,.254,.058);
+    m.tread(x-.238,z-.453,.412,.201,.106);
+    m.tread(x-.407,z-.387,.195,.206,.106);
+  }
 }
 
-// The ties read as two opposed, flared cut-outs in the narrow faces.
-// Keep the throat and its dark back below the exposed granite surface.
+
+// The opposing sockets flare out on either side of a dark recessed
+// joint. The photograph resolves the shape of the empty stone cut-outs.
 function cramp(m,x,c) {
-  const row=[[0,.02],[.024,.02],[.059,.02],[.097,.059],[.132,.039],[.153,.019]];
-  const y=2.66;
+  const row=[[0,.022],[.031,.021],[.059,.021],[.101,.055],[.136,.038],[.155,.019]];
+  const {bearing,lip}=starLevel, y=bearing+.146;
   for(const s of sides){
-    const pt=(i,h,back=false)=>[x+s*row[i][0],h,back?1.255:i?1.30:1.28];
+    const pt=(i,h,back=false)=>[x+s*row[i][0],h,back?1.249:i?1.302:1.273];
     for(let i=0;i<row.length-1;i++){
-      const j=i+1,lip=(k,d,inset)=>pt(k,y+d*row[k][1],inset);
+      const j=i+1,cut=(k,d,inset)=>pt(k,y+d*row[k][1],inset);
       for(const d of sides){
-        const top=d>0?2.812:2.514;
-        m.face(pt(i,top),pt(j,top),lip(j,d),lip(i,d),tint(c,i?1:.712));
-        m.face(lip(i,d),lip(j,d),lip(j,d,true),lip(i,d,true),d>0?0x665e4e:0x938772);
+        const level=d>0?lip:bearing;
+        dressed(m,pt(i,level),pt(j,level),cut(j,d),cut(i,d),'edge',tint(c,i?1:.67));
+        m.face(cut(i,d),cut(j,d),cut(j,d,true),cut(i,d,true),d>0?0x574e3c:0x948770);
       }
-      m.face(lip(i,1,true),lip(j,1,true),lip(j,-1,true),lip(i,-1,true),0x504b40);
+      m.face(cut(i,1,true),cut(j,1,true),cut(j,-1,true),cut(i,-1,true),0x443c31);
     }
     const k=row.length-1;
-    m.face(pt(k,y-.019),pt(k,y+.019),pt(k,y+.019,true),pt(k,y-.019,true),0x766d5a);
+    m.face(pt(k,y-.019),pt(k,y+.019),pt(k,y+.019,true),pt(k,y-.019,true),0x756852);
   }
 }
 
-// Six blind sockets in the two long members. The corner sockets are
-// reported as about 120 mm across and 90 mm deep. Figure 10 gives centres.
+// Corner sockets are reported as 120 mm in diameter and 90 mm deep.
+// Use the same estimate for the two inner sockets on the northern member.
 function socket(m,x,z,y,width,r,drop,c) {
   const square=[[1,0],[1,1],[0,1],[-1,1],[-1,0],[-1,-1],[0,-1],[1,-1]];
-  const rim=i=>[x+width*square[i][0],y,[.928,z,1.212][square[i][1]+1]];
+  const rim=i=>[x+width*square[i][0],y,[.918,z,1.212][square[i][1]+1]];
   const at=(i,t,d)=>[x+t*cos(i*PI/4),y-d,z+t*sin(i*PI/4)];
   for(let i=0;i<8;i++){
     const j=(i+1)%8;
-    m.face(rim(i),rim(j),at(j,r+.021,0),at(i,r+.021,0),c);
+    dressed(m,rim(i),rim(j),at(j,r+.021,0),at(i,r+.021,0),'plain',c);
     m.face(at(i,r+.021,0),at(j,r+.021,0),at(j,r,.026),at(i,r,.026),0x948e80);
-    m.face(at(i,r,.026),at(j,r,.026),at(j,r,drop),at(i,r,drop),0x686252);
-    m.tri(at(i,r,drop),at(j,r,drop),[x,y-drop,z],0x474339);
+    m.face(at(i,r,.026),at(j,r,.026),at(j,r,drop),at(i,r,drop),0x655b4b);
+    m.tri(at(i,r,drop),at(j,r,drop),[x,y-drop,z],0x494133);
   }
 }
 
 function beamFace(m,k) {
-  const c=tint(0xc5c3b9,.974+.026*cos(k)),r=1.30,y=2.514,t=2.812;
-  // The long south and north members meet the ends of the side members.
-  if(k%2){
+  const c=tint(0xf9f7f2,.966+.034*cos(k)),r=1.302;
+  const {bearing:y,bed,lip:t,top}=starLevel;
+  const short=k%2;
+  if(short){
     for(const s of sides){
       cramp(m,s*.94,c);
-      granite(m,[s*1.093,r],[s*1.266,r],y,t,c,k+s*1.38);
+      granite(m,[s*1.095,r],[s*1.266,r],y,t,c,k+s*1.38);
     }
-    granite(m,[-.787,r],[.787,r],y,t,c,k+6);
+    granite(m,[-.785,r],[.785,r],y,t,c,k+6);
   }else granite(m,[-1.266,r],[1.266,r],y,t,c,.61+k);
-  m.face([1.266,y,r],[r,y,1.266],[r,t,1.266],[1.266,t,r],tint(c,1.035));
-  const span=(x,y,z,v,w,d,col)=>m.face([-x,y,z],[x,y,z],[v,w,d],[-v,w,d],col);
-  // Section A-A. Form the lower face, rebate for the flagstones and the
-  // outer shoulder in one loop. The joints are open on the underside.
-  span(1.266,y,r,.842,y,.842,tint(c,.81));
-  m.tri([1.266,y,r],[r,y,1.266],[.842,y,.842],tint(c,.81));
-  span(.842,y,.842,.842,2.762,.842,tint(c,.736));
-  span(.842,2.762,.842,.928,2.762,.928,tint(c,.653));
-  span(1.266,t,r,1.212,t,1.212,tint(c,.852));
-  m.tri([1.266,t,r],[r,t,1.266],[1.212,t,1.212],tint(c,.852));
-  span(1.212,t,1.212,1.212,2.895,1.212,c);
-  if(k%2){
-    m.face([-.927,2.895,.965],[.927,2.895,.965],[.927,2.895,1.212],[-.927,2.895,1.212],grey);
-    m.face([-.927,2.762,.965],[.927,2.762,.965],[.927,2.895,.965],[-.927,2.895,.965],0x878478);
+  dressed(m,[1.266,y,r],[r,y,1.266],[r,t,1.266],[1.266,t,r],'edge',c);
+  const span=(x,y,z,v,w,d,col,key='soffit')=>
+    dressed(m,[-x,y,z],[x,y,z],[v,w,d],[-v,w,d],key,col);
+  // Butt the short side members into the through beams. Their seams
+  // continue from the dovetail recesses onto the underside at each end.
+  if(short){
+    span(.926,y,r,.926,y,.842,0xddd3c2);
+    for(const s of sides){
+      const ledge=(x,h,z)=>[s*x,h,z];
+      m.face(ledge(.926,y,r),ledge(.954,y,r),ledge(.954,y,.842),ledge(.926,y,.842),0x655c4c);
+    }
   }else{
-    const centers=k===0?[-1.092,1.094]:[-1.094,-.395,.399,1.092];
-    const cap=(a,b)=>m.face([a,2.895,.928],[b,2.895,.928],[b,2.895,1.212],[a,2.895,1.212],grey);
+    span(1.302,y,1.266,1.302,y,.954,0xe1d7c8);
+    span(1.266,y,r,1.266,y,1.266,0xe1d7c8);
+    for(const s of sides)m.tri([1.266*s,y,r],[r*s,y,1.266],[1.266*s,y,1.266],0xaba28e);
+    span(.842,y,.954,.842,y,.842,0xd8cdb9);
+  }
+  // Two distinct bearing levels leave the upper six flagstones seated
+  // in the supporting frame. Each exposed top margin has a weathered lip.
+  span(.842,y,.842,.842,bed,.842,0xccc0ad);
+  span(.842,bed,.842,.918,bed-.027,.918,0xbeb19b);
+  span(1.266,t,r,1.212,t,1.212,0xf2efe9,'edge');
+  m.tri([1.266,t,r],[r,t,1.266],[1.212,t,1.212],0xb4ae9c);
+  span(1.212,t,1.212,1.212,top,1.212,c,'edge');
+  if(short){
+    span(.918,top,.965,.918,top,1.212,0xe7e2cf,'plain');
+    span(.918,bed,.965,.918,top,.965,0xb8b0a1);
+  }else{
+    const centers=k===0?[-1.093,1.093]:[-1.093,-.394,.4,1.093];
+    const cap=(a,b)=>dressed(m,[a,top,.918],[b,top,.918],[b,top,1.212],[a,top,1.212],'plain',0xeee9d7);
     let a=-1.212;
     for(const x of centers){
       const w=.10;
       cap(a,x-w);
-      socket(m,x,1.091,2.895,w,.058,.09,grey);
+      socket(m,x,1.091,top,w,.06,.09,0xe9e2d4);
       a=x+w;
     }
     cap(a,1.212);
-    m.face([-.965,2.762,.928],[.965,2.762,.928],[.965,2.895,.928],[-.965,2.895,.928],0x898673);
+    span(.965,bed,.918,.965,top,.918,0xb8b0a1);
   }
 }
 
+// The chip on one transverse slab and the notch on the opposite edge
+// follow the plan. Their depth and the colours inside the joints are estimates.
+function starSlab(m,l,r,u,v,kind,colour) {
+  const {bed,top}=starLevel;
+  const cut=kind===3?.11:kind===5?.083:.044;
+  const shape=[[l+.048,u],[r-.046,u],[r,u+.049],[r,v-cut],[r-cut,v],[l+.043,v],[l,v-.041],[l,u+.053]];
+  if(kind===5)shape.splice(5,0,[l+.326,v],[l+.266,v-.048],[l+.136,v-.053]);
+  if(kind===3)shape.splice(3,2,[r,v-.216],[r-.119,v-.151],[r-.224,v]);
+  const x=(l+r)/2,z=(u+v)/2;
+  const at=([i,j],y)=>[i,y,j];
+  const coord=([i,j],key)=>starUV(key,(i-l)/(r-l),(j-u)/(v-u));
+  for(let i=0;i<shape.length;i++){
+    const a=shape[i],b=shape[(i+1)%shape.length];
+    dressed(m,at(a,bed),at(b,bed),at(b,top),at(a,top),'soffit',0xbeb197);
+    for(const h of [bed,top]){
+      const key=h===bed?'soffit':'plain';
+      m.tri(at(a,h),at(b,h),[x,h,z],colour,TEX.ivy,[coord(a,key),coord(b,key),starUV(key,.5,.5)]);
+    }
+  }
+}
 function starDeck(m) {
+  const {bearing,bed,top}=starLevel;
   if(!m.near){
-    m.box(0,0,2.606,2.606,2.514,2.895,0xb7b4ab);
+    m.box(0,0,2.606,2.606,bearing,top,0xa9a694);
     return;
   }
   for(let k=0;k<4;k++)m.frame(0,0,k*quarter,()=>beamFace(m,k));
-  // The wider soffit of the central beam bears on the fifth post. Only
-  // its narrow ridge emerges between the two rows of three slabs.
-  m.box(0,0,1.684,.438,2.514,2.762,0xa39c8d);
-  block(m,0,0,1.928,.267,2.762,2.895,0xb3ac99,.029);
+  // The broad lower surface of the middle bearer rests on the fifth
+  // post. Only the narrow ridge projects between the two rows of three.
+  const box=(s,h)=>[.842*s,h,.224];
+  for(const s of sides){
+    const at=(x,y)=>[x,y,.224*s];
+    dressed(m,at(-.842,bearing),at(.842,bearing),at(.842,bed),at(-.842,bed),'soffit',0xd3c5ab);
+    dressed(m,at(-.842,bed),at(.842,bed),[.928,bed-.027,.121*s],[-.928,bed-.027,.121*s],'soffit',0xc4b69f);
+  }
+  dressed(m,box(-1,bearing),box(1,bearing),[.842,bearing,-.224],[-.842,bearing,-.224],'soffit',0xe2d8c5);
+  starSlab(m,-.94,.94,-.119,.119,0,0xe7deca);
   for(const s of sides){
     const cuts=s<0?[-.973,-.172,.426,.972]:[-.973,-.331,.373,.973];
     for(let i=1;i<cuts.length;i++){
       const a=cuts[i-1],b=cuts[i];
-      const c=tint(0xbdb4a1,.939+.041*i+.026*s);
-      if(i>1)m.box(a,s*.53,.056,.604,2.773,2.862,0x655c4a);
-      const chip=s<0&&i===2?.12:s>0&&i===3?.087:.038;
-      block(m,(a+b)*.5,s*.53,b-a-.019,.776,2.76,2.895,c,chip);
+      const c=tint(0xf0e8d3,.861+.04*i+.021*s);
+      if(i>1)m.box(a,s*.53,.068,.604,bed+.036,top-.031,0x645846);
+      const l=i===1?a+.033:a+.012,r=i===3?b-.033:b-.012;
+      starSlab(m,l,r,s>0?.137:-.906,s>0?.897:-.137,i+(s<0?0:3),c);
     }
   }
 }
+
 
 function bollard(m,x,z) {
   const c=tint(0xc8c4b6,.91+.12*variation(x,z));
@@ -634,6 +694,7 @@ function bollard(m,x,z) {
     m.face([x,0,z-.12],[x,0,z+.12],[x,.731,z+.12],[x,.731,z-.12],c);
     return;
   }
+  const pigment=tint(0xe4e3dd,.97+.086*variation(x,z));
   // The pairs of old chain holes face the next post in each row.
   m.frame(x,z,Math.abs(x)>3.5?0:quarter,()=>{
     const h=.702;
@@ -644,18 +705,20 @@ function bollard(m,x,z) {
     }
     for(const s of sides){
       const a=s*.12;
-      m.face([a,0,-.12],[a,0,.12],[a,h,.12],[a,h,-.12],c);
+      dressed(m,[a,0,-.12],[a,0,.12],[a,h,.12],[a,h,-.12],'plain',pigment);
       const at=(x,y)=>[x,y,a];
       for(const [b,t]of [[0,.115],[.232,.474],[.592,h]])
-        m.face(at(-.12,b),at(.12,b),at(.12,t),at(-.12,t),c);
+        dressed(m,at(-.12,b),at(.12,b),at(.12,t),at(-.12,t),'plain',pigment);
       for(const [b,t]of [[.115,.232],[.474,.592]]){
         const y=(b+t)/2;
-        const contour=(k,z)=>[.041*cos(k*PI/3),y+.045*sin(k*PI/3),z];
+        const contour=(k,z,r=.047)=>[r*cos(k*PI/3),y+r*sin(k*PI/3),z];
         const edges=[[.12,y],[.12,t],[-.12,t],[-.12,y],[-.12,b],[.12,b]];
         for(let i=0;i<6;i++){
           const j=(i+1)%6;
-          m.face(at(...edges[i]),at(...edges[j]),contour(j,a),contour(i,a),c);
-          if(s>0)m.face(contour(i,.12),contour(j,.12),contour(j,-.12),contour(i,-.12),0x655d4d);
+          dressed(m,at(...edges[i]),at(...edges[j]),contour(j,a),contour(i,a),'plain',pigment);
+          const inner=(k,e)=>contour(k,e*.094,.034);
+          m.face(contour(i,a),contour(j,a),inner(j,s),inner(i,s),0x90826e);
+          if(s>0)m.face(inner(i,1),inner(j,1),inner(j,-1),inner(i,-1),0x574e41);
         }
       }
     }
@@ -699,16 +762,22 @@ function verge(m,field,a,b,c,d) {
 function brush(m,x,z,w,h) {
   const y=-.237;
   if(!m.near){
-    crown(m,x,z,y,w,h,x,0x64733e);
+    m.foliage(()=>crown(m,x,z,y,w,h,x,0x64733e));
     return;
   }
   for(let i=0;i<7;i++){
     const a=x+2.395*i,k=grain(i,z);
     const u=x+w*.681*cos(a),v=z+.634*w*sin(a);
     const t=h*(.521+.399*k);
-    crown(m,u,v,y,w*(.446+.315*k),t,a,tint(0x637a3d,.829+.31*k));
+    const root=[u,y-.094,v],fork=[u+.082,y+t*.32,v-.035];
+    m.beam(root,fork,.063,0x5f4632);
+    for(const side of [-1,1]){
+      const end=[u+.31*t*cos(a+side),y+t*.76,v+.312*t*sin(a+side)];
+      m.beam(fork,end,.054,0x764f37);
+    }
+    m.foliage(()=>crown(m,u,v,y,w*(.446+.315*k),t,a,tint(0x637a3d,.829+.31*k)));
   }
-  crown(m,x,z,y,w*.654,h,z,0x556b38);
+  m.foliage(()=>crown(m,x,z,y,w*.654,h,z,0x556b38));
 }
 
 // Kaesong Chomsongdae. The extant granite platform and five footings.
@@ -723,7 +792,7 @@ export function kaecheom(m) {
     const dust=blend(0x80804c,0xbca57c,soil+.151*sin(x*.91+z*1.57)+.34*(a-.5));
     return tint(dust,shadow*(.955+.093*b));
   };
-  lawn(m,-1.87,.87,13.02,12.05,0,0x85864f,1.5,[.485,field]);
+  m.turf(()=>lawn(m,-1.87,.87,13.02,12.05,0,0x85864f,1.5,[.485,field]));
   m.frame(-6.76,-.32,-quarter,()=>markers(m,0,true));
   for(const args of [[-9.39,-3.85,1.17,1.62],[-3.72,-7.31,1.38,1.156],[2.62,-7.93,1.51,1.78]])
     brush(m,...args);
@@ -731,8 +800,8 @@ export function kaecheom(m) {
     for(const s of sides){
       const a=.87+s*6.025,b=-1.87+s*6.51;
       const v=a+s*.85,u=b+(s>0?.53:-.7);
-      verge(m,field,[-8.38,a],[4.64,a],[-9.08,v],[5.17,v]);
-      verge(m,field,[b,-5.155],[b,6.895],[u,-6.005],[u,7.745]);
+      m.turf(()=>verge(m,field,[-8.38,a],[4.64,a],[-9.08,v],[5.17,v]));
+      m.turf(()=>verge(m,field,[b,-5.155],[b,6.895],[u,-6.005],[u,7.745]));
       for(let j=0;j<10;j++){
         const z=-3.99+.884*j;
         for(let i=0;i<4;i++){
@@ -746,14 +815,14 @@ export function kaecheom(m) {
     for(let i=0;i<9;i++){
       const x=-7.33+i*1.287,k=variation(x,i);
       block(m,x,-4.88,1.24,.38,0,.106+.081*k,tint(grey,.781+.142*k),.068,true);
-      if(i<4)crown(m,x+.117,-4.97,.053,.589,.456+.42*k,k,0x65743e);
+      if(i<4)m.foliage(()=>crown(m,x+.117,-4.97,.053,.589,.456+.42*k,k,0x65743e));
     }
   }
-  for(const row of [[-1.088,-1.052,.396,.386,.96,.81],[1.059,-1.052,.412,.397,.79,.78],
-    [0,0,.447,.423,.88,.73],[-1.088,1.063,.412,.414,1.092,1.087],[1.059,1.063,.419,.4,.86,.86]])
-    granitePost(m,...row);
+  for(const [index,row] of [[-1.088,-1.052,.396,.386,.96,.81],[1.059,-1.052,.412,.397,.79,.78],
+    [0,0,.447,.423,.88,.73],[-1.088,1.063,.412,.414,1.092,1.087],[1.059,1.063,.419,.4,.86,.86]].entries())
+    granitePost(m,...row,index);
   starDeck(m);
-  m.rect(0,0,2.606,2.606,2.895,2.514);
+  m.rect(0,0,2.606,2.606,starLevel.top,starLevel.bearing);
   for(const s of sides){
     for(let i=-3;i<=3;i++)bollard(m,s*3.62,i*1.325);
     for(let i=-2;i<=2;i++)if(i||s<0)bollard(m,i*1.206,s*3.975);

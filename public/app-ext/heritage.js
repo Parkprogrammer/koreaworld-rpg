@@ -2,7 +2,7 @@
 // drawn here, without shipping photographs, fonts or fetching images at play time.
 export function paintHeritage(g,cell,lamps) {
   if(cell===12){paintPass(g,lamps);paintFalls(g,lamps);return true;}
-  const draw=cell===7?paintPyGates:cell===8?paintKae:cell===9?paintEast:
+  const draw=cell===7?paintPyGates:cell===9?paintEast:
     cell===11?paintTemples:cell===13?paintPanel:cell===14?paintHwang:cell===15?paintHanok:null;
   if(!draw)return false;
   draw(g,lamps);
@@ -118,72 +118,6 @@ function paintPyGates(g,lamps) {
     fill(x-6,236,12,20,'#775743');fill(x-5,236,8,20,'#b89b6e');
     fill(x-3,236,3,20,'#d1b78c');
   }
-}
-
-// Kaesong. The eaves, door leaves and tablets share a single non-luminous cell.
-function paintKae(g,lamps) {
-  if(lamps)return;
-  function rect(x,y,w,h,c){g.fillStyle=c;g.fillRect(x,y,w,h);}
-  function dot(x,y,r,c){
-    g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.fillStyle=c;g.fill();
-  }
-  function text(str,x,y,h,c){
-    g.fillStyle=c;g.textAlign='center';g.textBaseline='middle';
-    g.font='bold '+h+'px "Noto Serif CJK KR",serif';g.fillText(str,x,y);
-  }
-  const wood='#613427',ink='#332d2c',ivory='#f3e6c4',jade='#326760',red='#90382d';
-  rect(0,0,256,256,wood);
-  // Outer gate. A pair is made with mirrored UVs.
-  for(let j=0;j<6;j++){
-    rect(2+12*j,2,11,126,j%2?'#893930':'#963f32');
-    for(let i=0;i<4;i++)dot(8+12*j,12+i*34,1.9,ink);
-  }
-  dot(60,69,8,ink);dot(60,69,6,'#755341');dot(60,73,5,ink);dot(60,73,3,red);
-  // Taesong's turquoise grilles and gold, petal-shaped door fields.
-  rect(75,2,42,126,red);rect(79,6,34,74,'#192f32');
-  for(let j=0;j<8;j++)rect(79+j*4.6,6,1.5,74,'#6c9f96');
-  for(let j=0;j<14;j++)rect(79,6+j*5.6,34,1.5,'#6c9f96');
-  rect(78,83,36,42,wood);rect(80,85,32,38,'#944338');
-  for(let i=0;i<4;i++) {
-    const r=14-i*2.8,c=[ivory,'#daa85c','#1e4149','#e5bb6a'][i];
-    for(let k=0;k<4;k++)dot(96+Math.cos(k*Math.PI/2)*r*.52,104+Math.sin(k*Math.PI/2)*r*.72,r*.54,c);
-  }
-  rect(95,100,2,15,jade);
-  rect(120,3,40,125,'#532d24');rect(123,7,34,116,'#c5c7b4');
-  for(let i=0;i<6;i++)rect(127+i*5,7,1,116,wood);
-  for(let i=0;i<16;i++)rect(123,10+7*i,34,1,wood);
-  rect(120,90,40,3,wood);
-  for(let i=0;i<7;i++)rect(163+5.8*i,3,5,125,i%2?'#9f7050':'#956b51');
-  rect(205,0,51,128,'#b69a92');
-  for(let i=0;i<3;i++)text('善竹橋'[i],230,28+i*37,36,'#542f2a');
-  // Painted bracket bands and the right-to-left tablet on the Sungyang gate.
-  rect(0,130,128,33,jade);rect(0,134,128,25,'#1f4c49');rect(0,137,128,19,'#5a8a76');
-  for(const x of [16,112]){
-    for(const [i,c] of [red,'#dfac59','#224144','#599d8a','#e69243'].entries())dot(x,146,15-i*3,c);
-    for(let k=0;k<6;k++)dot(x+7*Math.cos(k*1.047),146+7*Math.sin(k*1.047),2,ivory);
-  }
-  for(const x of [33,90])for(const [i,c] of [ivory,ink,red].entries())rect(x+2*i,132,2,29,c);
-  rect(130,130,126,33,red);rect(134,133,118,27,ivory);
-  text('院書陽崧',193,147,26,ink);
-  // Mottled rubble in white mortar, tile faces and exposed rafters.
-  rect(0,165,128,42,'#e1ded1');
-  for(let i=0;i<4;i++)for(let j=0;j<10;j++){
-    const x=(j*14+(i%2)*7)%128,y=166+i*10;
-    rect(x,y,11,8,['#776c5c','#665e52','#87806c'][(i+j*2)%3]);
-    rect(x,y,11,1,'#9d9380');
-  }
-  rect(130,165,126,36,'#635748');
-  for(let i=0;i<6;i++){
-    const x=141+20*i;
-    dot(x,182,11,'#e8deca');dot(x,180,10,'#505655');dot(x,180,7,'#939189');dot(x,180,5,'#535958');
-    dot(x,180,2,'#827f75');dot(x,196,4,ivory);
-  }
-  for(let i=0;i<8;i++){
-    rect(i*16,209,16,47,'#ddd6b9');rect(i*16,209,9,47,jade);rect(i*16,209,2,47,'#25423e');
-  }
-  rect(129,203,127,53,'#beb9ab');
-  text('숭 양 서 원',192,216,19,ink);
-  text('성균관 은행나무',192,241,16,ink);
 }
 
 // Temple timber, carved doors, rafter ends, ceramic glazes and right-to-left plaques.
