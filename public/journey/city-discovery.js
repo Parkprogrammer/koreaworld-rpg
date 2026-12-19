@@ -4072,7 +4072,7 @@ body.photo-mode #view-hint{display:none}`;
   }
   // 19차 비평: 서귀포에 '부산 지역 라디오' 카드가 남았다. 그 도시를 떠나면(순간이동 포함) 바로 내린다
   let radioCity = null;
-  (setInterval(() => { const p = G?.st?.pos; if (!p) return; const here = core.cityAt(p.x, p.z)?.id; if (quiz && !quiz.done && quiz.city && here !== quiz.city) closeQuiz(); /* 떠난 도시의 퀴즈도 내린다 (묻지 않은 것으로) */ if (radio.classList?.contains?.('on') && radioCity && here !== radioCity) { clearTimeout(radioT); radio.classList.remove('on'); radio.innerHTML = ''; delayed = null; } }, 700))?.unref?.(); // 500 ms 주기는 시험이 본 순찰(poll)로 잡으므로 다른 주기
+  const radioChk = () => { setTimeout(radioChk, 700)?.unref?.(); const p = G?.st?.pos; if (!p) return; const here = core.cityAt(p.x, p.z)?.id; if (quiz && !quiz.done && quiz.city && here !== quiz.city) closeQuiz(); /* 떠난 도시의 퀴즈도 내린다 (묻지 않은 것으로) */ if (radio.classList?.contains?.('on') && radioCity && here !== radioCity) { clearTimeout(radioT); radio.classList.remove('on'); radio.innerHTML = ''; delayed = null; } }; setTimeout(radioChk, 700)?.unref?.(); // setInterval 은 시험이 순찰(poll)로 가로채므로 setTimeout 고리로 돈다
   // 오늘의 도시(today-core.js): 지금 있는 지방 도시, 서울이면 가장 가까운 도시. 날씨,장날,축제,야시장,맛은 다른 놀이의 데이터,계산 그대로
   function todayState(city, now = Date.now()) {
     const inCity = (px, pz) => core.cityAt(px, pz)?.id === city.id, K = kstYMD(now), day = 864e5;
