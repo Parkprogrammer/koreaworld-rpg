@@ -534,6 +534,11 @@ async function runPoss(pw, vp) {
     await p.evaluate(() => { const t = document.getElementById('toast'); if (t) t.style.opacity = 0; }); await p.waitForTimeout(500);
     // 소원 알약 누르기 (펼침)
     await setTag('poss-wish');
+    // The returning HUD can still be fading in after the toast. Use the
+    // same visibility rule as press(), then check coverage at the tap.
+    await p.waitForFunction(() => document.querySelector('#god-wish.min .chip')
+      ?.checkVisibility({ opacityProperty: true, visibilityProperty: true }),
+      null, { timeout: 15000 });
     res.wish = await p.evaluate(() => {
       window.__uo.press('#god-wish.min .chip');
       return document.querySelector('#god-wish .chip').getAttribute('aria-expanded') === 'true';

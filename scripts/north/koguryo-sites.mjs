@@ -120,6 +120,129 @@ function tree(m,x,z,y,h,k=1,woodland=false) {
 
 // Tangun. The 1994 stepped monument is represented as it appears today.
 // The rear stone closure is external. The underground chamber is omitted.
+const kangCore=[4,68,119,92],kangSplit=[132,68,119,91],kangChips=[5,207,246,44];
+const kangMoss=[91,210,160,41],kangBand=[88,166,164,35];
+function kangFace(m,points,color,[x,y,w,h],slot=TEX.tower) {
+  if(!m.near)return m.face(...points,color);
+  const uv=(u,v)=>[((x+u*w)/256-.009)/.982,1-((y+v*h)/256-.009)/.982];
+  m.face(...points,color,slot,[uv(0,1),uv(1,1),uv(1,0),uv(0,0)]);
+}
+
+function kangBase(m,x,z,w,d,lo,hi,c,rough=kangCore) {
+  if(!m.near){m.box(x,z,w,d,lo,hi,c);return;}
+  const p=[[x-w/2,z+d/2],[x+w/2,z+d/2],[x+w/2,z-d/2],[x-w/2,z-d/2]];
+  for(let i=0;i<4;i++){
+    const [u,v]=p[i],[a,b]=p[(i+1)%4];
+    kangFace(m,[[u,lo,v],[a,lo,b],[a,hi,b],[u,hi,v]],c,rough);
+  }
+  quad(m,x,z,w,d,hi,tint(c,.933));
+}
+
+function kangGrass(m,x,z,w,d,lo,h,c) {
+  for(const s of sides){
+    const a=x-w/2,b=x+w/2,u=z-d/2,v=z+d/2,f=s<0?a:b,g=s<0?u:v;
+    m.face([a,lo,g],[b,lo,g],[b,h,g],[a,h,g],clay);
+    m.face([f,lo,u],[f,lo,v],[f,h,v],[f,h,u],clay);
+  }
+  m.turf(()=>quad(m,x,z,w,d,h,c));
+  m.tread(x,z,w,d,h);
+}
+
+// Narrow flush kerbs and the pale drainage gravel below the dressed blocks.
+function kangFoot(m) {
+  if(!m.near)return;
+  for(let side=0;side<4;side++)m.frame(0,0,side*quarter,()=>{
+    for(let i=0;i<19;i++){
+      const a=i/19,b=(i+1)/19;
+      const p=(s,r,z,y)=>[r*(2*s-1),y,z];
+      const chip=(s,r)=>p(s,r,r,.038);
+      const c=tint(0xf0e4cf,.95+.08*noise(side,i));
+      kangFace(m,[chip(a,25.798),chip(b,25.798),chip(b,25),chip(a,25)],c,kangChips);
+      const q=(s,r,y)=>p(s,r,r,y);
+      m.face(q(a,25.923,.086),q(b,25.923,.086),q(b,25.798,.086),q(a,25.798,.086),tint(c,.884));
+      for(const r of [25.923,25.798])
+        m.face(q(a,r,.006),q(b,r,.006),q(b,r,.086),q(a,r,.086),tint(c,.689));
+    }
+  });
+}
+// Adjacent paving strips share the end walls of the wider platforms.
+function kangLink(m,x,z,w,d,lo,h,c,axis=false) {
+  const length=axis?w:d,width=axis?d:w;
+  m.frame(x,z,axis?quarter:0,()=>{
+    for(const s of sides){
+      const a=width*s/2,b=length/2;
+      m.face([a,lo,-b],[a,lo,b],[a,h,b],[a,h,-b],ash);
+    }
+  });
+  quad(m,x,z,w,d,h,c,TEX.paving);
+  m.tread(x,z,w,d,h);
+}
+// The upper courts and both long flights are bordered by trees. Ground
+// heights are sampled from the existing grade. Individual trees are inferred.
+function kangWood(m) {
+  const grove=[
+    [-20.639,92.962,-5.356,10.829],[-19.583,106.413,-10.154,10.955],[-19.405,119.864,-13.665,9.703],
+    [-20.609,133.315,-17.316,8.748],[-19.784,146.766,-21.278,8.465],[21.639,92.962,-5.378,9.491],
+    [20.583,106.413,-10.245,11.327],[20.405,119.864,-13.574,11.452],[21.609,133.315,-17.38,11.682],
+    [20.784,146.766,-21.222,11.486],[-17.966,204.381,-25.401,11.833],[-16.91,218.683,-27.212,10.451],
+    [-16.732,232.985,-29.784,9.71],[-17.936,247.286,-32.229,8.969],[-17.111,261.588,-34.554,8.45],
+    [-16.594,275.889,-37.2,8.706],[-17.85,290.191,-39.039,8.597],[18.966,204.381,-25.508,10.609],
+    [17.91,218.683,-27.254,10.767],[17.732,232.985,-29.757,11.482],[18.936,247.286,-32.283,11.832],
+    [18.111,261.588,-34.532,11.439],[17.594,275.889,-37.129,10.984],[18.85,290.191,-39.023,9.593],
+    [-56.072,-40.617,-1.372,13.148],[-54.09,13.294,-1.414,8.898],[-52.537,26.044,-1.4,12.881],
+    [-52.895,41.406,-1.409,8.263],[-54.861,58.254,-1.519,12.493],[-24.621,75.586,-3.087,8.503],
+    [-27.833,81.883,-3.212,9.044],[-26.03,113.923,-11.917,12.011],[-26.415,144.763,-20.731,10.929],
+    [-23.962,243.446,-31.424,8.302],[-22.651,270.169,-35.779,10.133],[-20.025,292.068,-39.242,9.656],
+    [56.072,-35.383,-1.4,9.976],[53.898,-23.785,-1.4,9.191],[52.482,-12.643,-1.4,13.176],
+    [53.024,10.062,-1.4,10.854],[55.064,29.35,-1.4,13.286],[56.873,46.092,-1.4,10.301],
+    [56.916,57.01,-1.361,11.028],[28.298,70.353,-2.946,9.88],[28.236,80.825,-3.187,10.207],
+    [26.595,118.69,-13.224,11.31],[22.066,147.918,-21.384,11.453],[25.79,164.594,-22.6,10.466],
+    [23.846,189.903,-22.6,9.863],[23.998,200.044,-24.05,11.698],[21.641,248.676,-32.465,11.338],
+    [19.866,271.134,-36.114,9.112],[22.008,287.262,-38.575,8.692]
+  ];
+  grove.forEach(([x,z,y,h],i)=>{
+    const p=(u,t,v)=>[x+h*u,y+h*t,z+h*v];
+    const a=i*1.514,c=tint(0x436432,.86+.233*noise(i,x)),b=0x62452e;
+    const sway=.057*cos(i*3.31);
+    m.rect(x,z,.484,.484,y+h*.73);
+    if(!m.near){
+      for(const s of sides)
+        m.face(p(-.012,-.041,-s*.012),p(.012,-.041,s*.012),p(sway+.011,.78,s*.012),p(sway-.011,.78,-s*.012),b);
+      // Join the staggered outer tips of the pine into a single crown.
+      const pt=(r,t,q)=>p(sway*t+r*cos(a+q),t,.014+r*sin(a+q));
+      const lo=pt(.144,.317,0),hi=pt(0,1.023,0);
+      const edge=[pt(.352,.423,0),pt(.198,.516,1.38),pt(.297,.543,2.51),pt(.257,.609,4.605)];
+      const top=list(4,j=>pt(.182,.797+.043*cos(j+a),j*quarter+.329));
+      for(let j=0;j<4;j++){
+        const q=(j+1)%4;
+        m.tri(edge[j],edge[q],lo,tint(c,.821));
+        m.face(edge[q],edge[j],top[j],top[q],tint(c,.929+.05*sin(j+a)));
+        m.turf(()=>m.tri(top[q],top[j],hi,tint(c,1.13)));
+      }
+      return;
+    }
+    m.beam([x,y-.541,z],p(.006,.496,.011),.309,b,5);
+    m.beam(p(.005,.477,.011),p(sway,.89,.021),.218,b);
+    const n=6,layers=6;
+    for(let j=0;j<layers;j++){
+      const q=a+j*2.412,f=j/(layers-1),t=.427+.494*f,off=.178*(1-f);
+      const u=sway*f+cos(q)*off,v=.014+sin(q)*off;
+      const w=.181-.056*f;
+      const high=p(u,t+.102,v),low=p(u,t-.103,v);
+      if(j<5)m.beam(p(.007+sway*f*.39,t-.173,.011),p(u,t-.053,v),.123,b);
+      const ring=list(n,k=>{
+        const r=q+k*TAU/n,R=w*(.948+.163*noise(i+k,j));
+        return p(u+R*cos(r),t+.034*sin(r*2.61+j),v+R*sin(r));
+      });
+      for(let k=0;k<n;k++){
+        const d=ring[k],e=ring[(k+1)%n],shade=tint(c,.813+.196*f+.05*cos(q+k));
+        m.tri(d,e,low,shade);
+        m.turf(()=>m.tri(e,d,high,tint(shade,1.138)));
+      }
+    }
+  });
+}
+
 function pyramid(m) {
   const heights=[0,2.61,5.17,7.65,10.12,12.56,14.97,17.35,19.7,22];
   const widths=[50,45.68,41.5,37.4,33.3,29.22,25.15,21.14,17.13];
@@ -127,7 +250,7 @@ function pyramid(m) {
   for(let i=0;i<9;i++){
     const y=heights[i],t=heights[i+1],w=widths[i],r=w/2;
     if(!m.near){
-      m.box(0,0,w,w,y,t,ivory);
+      m.box(0,0,w,w,y-.052,t,ivory);
       continue;
     }
     // Alternating end joints keep the long, shallow granite courses legible.
@@ -139,10 +262,12 @@ function pyramid(m) {
         for(let q=0;q<count;q++){
           const v=noise(i+3*j+q,7*k+q);
           const b=q===count-1?r:-r+w*(q+1)/count+(v-.5)*.41;
-          const c=tint(0xe8dfcd,.896+.141*noise(i+j+q*2.51,k+q));
+          const c=tint(0xf1ebdf,.959+.087*noise(i+j+q*2.51,k+q));
           const l=left,a=r-.029;
-          m.face([l,lo,r],[b,lo,r],[b,hi-.036,r],[l,hi-.036,r],c);
-          m.face([l,hi-.036,r],[b,hi-.036,r],[b,hi,a],[l,hi,a],tint(c,1.056));
+          const weather=(q*11+i*5+k*7+j)%5===1;
+          kangFace(m,[[l,lo,r],[b,lo,r],[b,hi-.036,r],[l,hi-.036,r]],
+            weather?tint(c,.98):c,[weather?131:3,4,122,56]);
+          m.face([l,hi-.036,r],[b,hi-.036,r],[b,hi,a],[l,hi,a],tint(c,1.098));
           if(!k)m.face([l,hi,a],[b,hi,a],[b,hi,r],[l,hi,r],ash);
           left=b;
         }
@@ -157,254 +282,520 @@ function pyramid(m) {
   if(m.near)m.frame(0,0,PI,()=>{
     for(const s of sides){
       m.box(s*.443,25.037,.864,.157,.014,2.065,0xb0ab9c);
-      m.box(s*.942,25.094,.131,.243,0,2.084,light);
+      m.box(s*.981,25.094,.131,.243,0,2.047,light);
       for(const h of [.583,1.56])m.box(.661*s,25.129,.29,.079,h,h+.081,0x817b6d);
       m.box(.093*s,25.142,.075,.084,.87,1.125,ink);
     }
-    m.box(0,25.09,2.22,.267,2.059,2.24,light);
+    m.box(0,25.09,2.22,.267,2.087,2.24,light);
+    m.box(0,25.086,.058,.037,.095,2.057,0x645f58);
     m.box(0,25.286,2.41,.52,0,.121,ash);
+    for(const v of [-.08,.08])m.box(v,25.214,.074,.062,.957,1.031,0x746a60);
   });
 }
 
 function tiger(m,x,z,angle) {
   m.frame(x,z,angle,()=>{
-    const c=0xccc8b9;
-    m.box(0,0,2.69,6.2,0,.526,ash);
-    m.rect(0,0,2.69,6.2,3.91);
+    const c=0xdcd7cb,cut=0x898577;
+    kangBase(m,0,0,2.69,6.2,0,.708,0xeeeae3);
+    m.rect(0,0,2.69,6.2,4.11);
     if(!m.near){
-      oval(m,0,-.36,1.36,1.031,2.57,1.24,c,5);
-      oval(m,0,1.75,2.61,.88,1.17,1.25,light,5);
+      form(m,0,0,0,[[.686,1.137,2.684,-.192],[1.799,1.115,2.306],
+        [3.022,.858,1.277,1.191],[3.957,.66,.812,1.881]],c,6);
       return;
     }
-    // A sloping back, folded haunches and straight front legs, as in the
-    // corner photograph. The chin juts forward of the supporting stone.
-    form(m,0,0,0,[[.526,.918,2.518,-.107],[1.073,1.106,2.49,-.3],
-      [1.852,1.034,2.02,.212],[2.622,.96,1.3,.91],[3.2,.628,.86,1.37]],c,10);
-    form(m,0,.644,0,[[.526,.676,1.166],[1.293,.636,.996],[1.728,.563,.88],
-      [2.598,.752,1.418]],0xb5b19f,7);
+    // The strut between the legs is the original rough core. The upper
+    // animal, its outstretched forepaws and cheeks have a smooth finish.
+    kangBase(m,0,.154,1.129,3.899,.696,1.991,granite,kangSplit);
+    form(m,0,0,0,[[.69,.957,2.35,-.241],[1.3,1.128,2.407,-.347],
+      [1.992,1.047,1.931,.174],[2.734,.995,1.351,.806],[3.238,.748,.86,1.317]],c,10);
     for(const s of sides){
-      oval(m,s*.76,-1.53,1.118,.521,1.246,.632,c);
-      oval(m,s*.964,-.722,.771,.331,.868,.256,light);
-      form(m,s*.749,0,0,[[.693,.388,.49,2.195],[1.31,.362,.448,1.91],
-        [2.191,.53,.609,1.496],[2.671,.34,.49,1.21]],light,7);
-      oval(m,s*.799,2.408,.942,.507,.642,.412,c);
+      const p=(a,h,b)=>[s*a,h,b];
+      oval(m,s*.824,-1.53,1.298,.488,1.246,.689,c);
+      oval(m,s*.964,-.722,.919,.331,.868,.243,light);
+      form(m,s*.749,0,0,[[.696,.437,.516,2.213],[1.505,.426,.446,1.928],
+        [2.191,.53,.609,1.496],[2.714,.34,.49,1.21]],light,7);
+      oval(m,s*.799,2.408,1.031,.516,.639,.446,c);
       for(let i=0;i<4;i++){
-        const u=(.431+i*.239)*s,v=2.816-.059*Math.abs(i-1.5);
-        oval(m,u,v,.771,.128,.274,.209,light,5);
-        m.beam([u,.985,v+.113],[u,1.119,v+.162],.073,ash);
+        const u=(.437+i*.248)*s,v=2.709-.062*Math.abs(i-1.5);
+        form(m,u,v,0,[[.689,.144,.316],[.872,.152,.312],[1.117,.144,.241,-.054],
+          [1.23,.126,.117,-.122]],light,5,PI/10);
+        const q=(x,h,z)=>[u+x,h,v+z];
+        m.face(q(-.083,.711,.329),q(.083,.711,.329),q(.114,.863,.341),q(-.091,.863,.341),granite);
+        m.face(q(-.108,.863,.34),q(.109,.863,.34),q(.092,.933,.318),q(-.093,.933,.318),ivory);
       }
-      oval(m,s*.628,1.792,2.994,.436,.595,.642,granite);
-      oval(m,s*.747,1.921,3.689,.26,.213,.244,c);
-      oval(m,s*.744,2.066,3.734,.142,.103,.121,ash);
+      for(let j=0;j<3;j++)oval(m,s*(.825+.155*j),-.113,.834,.118,.364,.15,granite,5);
+      // The outer cheeks have a shallow angular fold and swept back ears.
+      form(m,s*.65,0,0,[[2.626,.397,.612,1.734],[2.887,.521,.664,1.775],
+        [3.343,.393,.551,1.811],[3.774,.184,.406,1.778]],c,6);
+      m.face(p(1.186,2.876,1.748),p(.817,3.666,2.086),
+        p(.973,3.61,1.593),p(1.136,2.802,1.554),granite);
+      m.tri(p(.531,3.583,1.661),p(1.093,3.894,1.538),p(.715,3.818,2.019),light);
+      m.tri(p(.749,3.483,1.83),p(1.093,3.894,1.538),p(.531,3.583,1.661),c);
+      m.tri(p(.731,3.561,1.977),p(1.047,3.853,1.647),p(.73,3.785,2.018),cut);
     }
-    oval(m,0,1.858,2.628,1.029,.768,.675,c,10);
-    form(m,0,0,0,[[2.632,.489,.542,1.88],[2.984,.923,.729,1.951],
-      [3.41,.872,.751,1.976],[3.783,.593,.533,1.958],[3.937,.256,.317,1.916]],light,10);
-    oval(m,0,2.705,3.382,.197,.204,.387,c,8);
-    oval(m,0,2.619,2.916,.55,.33,.372,0x746a58,8);
-    oval(m,0,2.708,2.745,.501,.341,.188,light);
+    oval(m,0,1.783,2.638,1.032,.775,.676,c,10);
+    form(m,0,0,0,[[2.612,.447,.494,1.838],[3.017,.866,.73,1.922],
+      [3.531,.921,.811,1.914],[3.913,.681,.66,1.954],[4.1,.266,.363,1.912]],light,10);
+    oval(m,0,2.557,3.618,.254,.307,.391,c,8);
+    oval(m,0,2.607,3.057,.474,.319,.357,0x6b655c,8);
+    oval(m,0,2.744,2.82,.479,.364,.226,light,8);
     for(const s of sides){
-      oval(m,s*.399,2.574,3.466,.192,.139,.113,ink);
-      oval(m,s*.394,2.658,3.48,.124,.084,.085,ivory);
-      m.beam([s*.154,3.481,2.688],[s*.603,3.666,2.423],.124,granite,5);
-      oval(m,s*.668,2.113,3.117,.287,.349,.409,light);
-      oval(m,s*.301,2.736,3.201,.331,.301,.244,granite);
-      form(m,s*.258,2.924,0,[[2.882,0],[3.062,.069],[3.126,.075]],ivory,5);
-      for(let i=0;i<3;i++){
-        const h=3.129+i*.063;
-        m.beam([s*.168,h,3.018],[s*.495,h+.016,2.993],.027,0x8c8877);
+      const p=(a,h,b)=>[s*a,h,b];
+      m.tri(p(.407,3.97,2.437),p(.191,3.707,2.755),p(.193,4.035,2.378),cut);
+      oval(m,s*.446,2.57,3.714,.222,.147,.121,ink);
+      oval(m,s*.432,2.67,3.703,.166,.088,.096,ivory);
+      m.beam(p(.213,3.74,2.682),p(.576,3.868,2.471),.125,c,5);
+      oval(m,s*.668,2.113,3.238,.316,.383,.426,light);
+      oval(m,s*.335,2.77,3.432,.356,.321,.294,granite,8);
+      form(m,s*.264,2.924,0,[[2.996,0],[3.143,.069],[3.224,.078]],ivory,5);
+      form(m,s*.195,2.992,0,[[2.922,.047],[3.044,0]],light,5);
+      for(let i=0;i<4;i++){
+        const h=3.32+i*.076,z=3.107-.013*Math.abs(i-1.5);
+        m.face(p(.162,h-.017,z-.027),p(.49,h+.012,z),p(.49,h+.039,z),p(.162,h+.016,z-.027),cut);
+        m.face(p(.49,h+.012,z),p(.605,h+.079,z-.118),p(.605,h+.11,z-.118),p(.49,h+.039,z),cut);
       }
+      m.tri(p(.261,3.591,3.033),p(0,3.303,3.138),p(0,3.684,3.037),s>0?ash:cut);
+      m.tri(p(.026,3.591,3.075),p(.19,3.557,3.071),p(.113,3.499,3.091),ink);
     }
-    oval(m,0,2.959,3.286,.159,.118,.11,0x878272);
-    const tail=[[-.27,1.641,-2.21],[-.847,1.303,-2.61],[-1.05,.907,-2.305],
-      [-1.149,.683,-1.486],[-1.092,.742,-.937]];
+    const tail=[[-.27,1.857,-2.21],[-.847,1.48,-2.61],[-1.05,1.071,-2.305],
+      [-1.149,.862,-1.486],[-1.092,.958,-.937]];
     for(let i=1;i<tail.length;i++)m.beam(tail[i-1],tail[i],.261,c,6);
   });
 }
+
 function retainer(m,x,z,y,s,i) {
   const prince=i<2,high=prince?4.34:4.58;
-  const stone=tint(0xd3cebd,.934+.105*noise(x,z));
+  const c=tint(0xe8e6dc,.965+.057*noise(x,z)),shade=tint(c,.834),cut=0x968e82;
   m.frame(x,z,s*quarter,()=>{
-    m.box(0,0,2.35,2.46,y-1.52,y+.23,ash);
-    m.box(0,0,2.12,2.24,y+.23,y+.63,light);
-    m.rect(0,0,2.35,2.46,y+high+.18);
+    m.box(0,0,2.35,2.46,y-1.52,y+.166,0xbdb7a7);
+    m.rect(0,0,2.35,2.46,y+high+.035);
     if(!m.near){
-      form(m,0,0,y,[[.63,.89,.73],[2.95,.52],[high,0]],stone,5);
+      form(m,0,0,y,[[.131,.939,.78],[2.799,.753,.542],[3.477,.39,.38],[high,.283,.276]],c,6);
       return;
     }
+    m.box(0,0,2.132,2.154,y+.162,y+.321,granite);
+    m.box(0,0,1.979,1.987,y+.31,y+.444,light);
     for(const k of sides){
-      oval(m,k*.323,.139,y+.786,.244,.439,.199,granite);
-      if(!prince)form(m,k*.337,0,y,[[.857,.193,.229],[1.52,.254,.32]],stone,6);
+      oval(m,k*.307,.301,y+.571,.246,.45,.193,granite);
+      m.beam([k*.428,y+.685,.615],[k*.276,y+.724,.708],.063,light);
     }
-    form(m,0,0,y,[[prince ? .844:1.171,.862,.633],[1.662,.734,.57],
-      [2.321,.538,.453],[3.084,.707,.474],[3.411,.435,.34]],stone,9);
-    form(m,0,0,y,[[2.204,.623,.494],[2.37,.603,.491]],ash,9);
-    m.box(0,.511,.269,.106,y+2.174,y+2.363,light);
-    const hand=prince?2.768:2.43+.151*(i%3);
+    form(m,0,0,y,[[.567,.891,.648],[.941,.872,.626],[1.712,.683,.57],
+      [2.162,.534,.48],[3.023,.742,.491],[3.327,.498,.421],[3.415,.341,.322]],c,10);
+    const hand=prince?2.496+i*.173:2.269+.134*(i%3);
+    const folded=s*(i%2?1:-1);
     for(const k of sides){
-      for(let j=0;j<2;j++){
-        const u=k*(.173+.241*j);
-        m.beam([u*.73,y+2.193,.42-.054*j],[u*1.35,y+(prince ? .912:1.226),.571-.089*j],.078,granite);
+      const p=(x,h,z)=>[k*x,h+y,z];
+      // Shoulder and elbow sit inside a broad sleeve. A raised seam follows
+      // the rolled edge around the cuff and continues to the back.
+      form(m,.621*k,0,y,[[1.635,.158,.23,.16],[1.842,.268,.332,.153],
+        [2.33,.341,.393,.091],[2.856,.31,.339],[3.179,.203,.279],[3.214,0]],c,8);
+      m.beam(p(.727,2.128,.147),p(.309,hand,.638),.502,c,7);
+      m.beam(p(.391,hand-.055,.542),p(.314,hand+.027,.646),.533,shade,7);
+      m.beam(p(.34,hand-.046,.621),p(.279,hand+.036,.731),.506,light,7);
+      for(let j=0;j<3;j++){
+        const a=2.132-j*.11,b=hand-.243-j*.103;
+        const v=(u,d)=>p(.937-.611*u,a+(b-a)*u+d-.191*sin(u*PI),.274+.534*u);
+        for(let l=0;l<4;l++){
+          const t=l*.25;
+          m.face(v(t,0),v(t+.25,0),v(t+.25,.032),v(t,.032),shade);
+        }
       }
-      m.beam([k*.251,y+3.394,.299],[-k*.335,y+2.621,.427],.129,light);
-      m.beam([k*.511,y+3.132,.031],[k*.697,y+2.476,.271],.464,stone,6);
-      m.beam([k*.697,y+2.476,.271],[k*.211,y+hand,.662],.394,light,6);
-      oval(m,k*.108,.709,y+hand+.067*k,.15,.146,.151,granite);
+      const h=hand+.076*k*folded;
+      oval(m,k*.13,.722,y+h,.202,.177,.119,c);
+      for(let j=0;j<2;j++){
+        const u=h-.048+j*.068;
+        m.face(p(.019,u,.906),p(.223,u+.016,.861),p(.223,u+.042,.861),p(.019,u+.027,.906),cut);
+      }
+      for(let j=0;j<3;j++){
+        const u=.102+.174*j;
+        m.face(p(u*.763,2.122,.496-.023*j),p(u*1.327,.622,.632-.078*j),
+          p(u*1.327+.048,.61,.635-.082*j),p(u*.763+.039,2.115,.496-.027*j),shade);
+      }
+      for(let j=0;j<2;j++){
+        const u=.23+j*.295;
+        m.beam(p(u*.72,2.133,-.479+.04*j),p(u*.5,1.483,-.564+.053*j),.064,granite);
+        m.beam(p(u*.5,1.483,-.564+.053*j),p(u,.601,-.621+.114*j),.064,granite);
+      }
+      m.beam(p(.212,3.385,.283),p(-.325,2.568,.47),.127,light);
+      m.beam(p(.361,3.293,-.229),p(.674,3.019,-.295),.059,granite);
     }
-    form(m,0,0,y,[[3.291,.231],[3.517,.306,.296,.064],[3.876,.342,.306,.053],[4.016,.255,.244]],light,8);
-    oval(m,0,.363,y+3.663,.079,.105,.117,stone);
+    form(m,0,0,y,[[2.043,.612,.539],[2.193,.591,.511]],shade,9);
+    m.box(0,.53,.367,.101,y+2.063,y+2.198,light);
+    m.box(0,.609,.194,.046,y+2.076,y+2.161,ash);
+    form(m,0,0,y,[[3.274,.268,.274],[3.483,.316,.317,.067],
+      [3.869,.327,.311,.053],[4.016,.23,.245]],c,9);
+    const beard=prince?3.277:3.099+.07*(i%3);
     for(const k of sides){
-      m.beam([k*.082,y+3.766,.367],[k*.215,y+3.793,.312],.037,ink);
-      oval(m,k*.29,.056,y+3.646,.064,.094,.147,stone,5);
+      const p=(x,h,z)=>[k*x,h+y,z];
+      m.tri(p(0,3.765,.43),p(.083,3.563,.377),p(0,3.577,.512),k>0?light:shade);
+      m.tri(p(0,3.536,.37),p(.083,3.563,.377),p(0,3.577,.512),cut);
+      m.beam(p(.064,3.819,.371),p(.217,3.839,.303),.048,cut);
+      m.face(p(.071,3.756,.388),p(.184,3.768,.347),p(.156,3.805,.369),p(.109,3.794,.396),cut);
+      m.tri(p(.014,3.535,.416),p(.147,3.478,.374),p(.194,3.414,.34),cut);
+      m.tri(p(.181,3.479,.319),p(.038,beard,.431),p(.024,3.462,.459),shade);
+      oval(m,k*.319,.073,y+3.634,.066,.107,.159,c,5);
     }
     if(prince){
-      form(m,0,0,y,[[3.844,.354,.343],[4.068,.385,.346],[4.24,.089]],granite,8);
-      oval(m,0,-.067,y+4.213,.146,.132,.146,ash);
-      m.box(0,.755,.194,.092,y+hand-.21,y+hand+.57,ivory);
+      form(m,0,0,y,[[3.904,.349,.328],[3.988,.361,.321],[4.291,.264,.269],[4.327,.248,.232]],light,8);
+      oval(m,0,-.075,y+4.298,.182,.181,.062,granite,8);
     }else{
-      form(m,0,0,y,[[3.818,.361,.367],[4.145,.327,.312],[4.239,.098]],ash,7);
-      form(m,0,-.077,y,[[4.18,.126],[high,0]],granite,5);
-      m.beam([0,y+.655,.661],[0,y+hand+.208,.794],.103,granite,5);
-      m.box(0,.749,.514,.144,y+2.072,y+2.155,light);
-      if(i%2)form(m,0,.275,y,[[3.143,0],[3.483,.231,.194],[3.602,.204,.164]],ash,7);
+      form(m,0,0,y,[[3.893,.342,.323],[3.978,.36,.307],[4.142,.283,.31,-.017],
+        [4.478,.214,.274,-.092],[high,.188,.218,-.127]],c,8);
+      m.beam([-.296,y+4.119,-.006],[.303,y+4.139,-.006],.069,shade,5);
     }
+    form(m,0,0,y,[[3.865,.342,.352],[3.926,.357,.344]],shade,9);
   });
 }
 
 function memorialPost(m,x,z) {
-  const n=m.near?8:5;
-  form(m,x,z,0,[[0,.998],[.602,.998],[.654,.681],[1.035,.681],
-    [1.141,.482],[5.785,.471],[5.87,.581],[6.428,.569],[6.557,.689],[6.862,.571],[7.119,0]],light,n,PI/n);
-  m.rect(x,z,1.88,1.88,7.119);
-  if(m.near){
-    oval(m,x,z,7.037,.382,.382,.394,granite,8);
-    for(let i=0;i<8;i++){
-      const a=i*TAU/8;
-      oval(m,x+.487*cos(a),z+.487*sin(a),6.421,.097,.09,.143,ivory,5);
-    }
+  const ring=(r)=>list(8,i=>{
+    const a=PI/8+quarter*i/2;
+    return [x+r*cos(a),z+r*sin(a)];
+  });
+  m.block(ring(.992),.681);
+  m.block(ring(.697),1.123,.68);
+  m.block(ring(.488),7.26,1.12);
+  if(!m.near){
+    form(m,x,z,0,[[0,.927],[1.141,.482],[5.782,.47],[6.621,.683],[7.281,.203]],light,5);
+    return;
+  }
+  form(m,x,z,0,[[0,.998],[.598,.998],[.656,.91],[.676,.686],
+    [1.003,.678],[1.055,.612],[1.085,.491],[5.751,.461],[5.794,.584],[5.834,.598],
+    [6.366,.584],[6.441,.492],[6.493,.627],[6.701,.653],[6.827,.571],[6.853,.366]],light,8,PI/8);
+  form(m,x,z,0,[[5.748,.493],[5.805,.627],[5.858,.593]],granite,8,PI/8);
+  form(m,x,z,0,[[6.32,.298],[6.452,.391],[6.905,.396],[7.147,.294],[7.262,.14],[7.286,0]],light,12);
+  for(let i=0;i<32;i++){
+    const a=i*TAU/32;
+    m.beam([x+.516*cos(a),6.382,z+.516*sin(a)],
+      [x+.563*cos(a),6.521,z+.563*sin(a)],.065,i%2?granite:ivory,4);
   }
 }
 
 function lantern(m,x,z,y) {
-  form(m,x,z,y,[[0,1.303],[.365,1.303],[.617,.796],[.751,.78],
-    [1.041,.422],[3.139,.416],[3.448,1.086],[3.622,1.244]],granite,8,PI/8);
+  // The fire chamber is open on four sides. Its square roof lifts towards
+  // each corner and has a flat square finial, as in the 2026 side view.
   m.rect(x,z,2.24,2.24,y+6.5);
-  if(m.near){
-    for(const s of sides)for(const u of sides){
-      m.box(x+.753*s,z+.753*u,.227,.227,y+3.618,y+4.883,light);
-      m.box(x+.768*s,z+.768*u,.41,.41,y+4.676,y+4.854,ivory);
+  const sq=(w)=>w*Math.SQRT2/2;
+  if(!m.near){
+    form(m,x,z,y,[[0,sq(2.23)],[.686,sq(1.254)],[3.171,sq(1.254)],
+      [3.939,sq(2.12)],[5.091,sq(1.484)],[5.49,sq(2.851)],[6.48,sq(.817)]],light,4,PI/4);
+    return;
+  }
+  m.frame(x,z,0,()=>{
+    m.box(0,0,2.244,2.243,y,y+.307,ash);
+    m.box(0,0,1.951,1.946,y+.294,y+.548,light);
+    form(m,0,0,y,[[.532,sq(1.574)],[.777,sq(1.259)],[3.144,sq(1.211)],
+      [3.263,sq(1.414)]],light,4,PI/4);
+    m.box(0,0,2.251,2.249,y+3.716,y+3.963,light);
+    m.box(0,0,1.617,1.617,y+4.692,y+5.092,light);
+    m.box(0,0,1.819,1.823,y+5.081,y+5.195,granite);
+    m.box(0,0,.817,.817,y+5.916,y+6.467,light);
+    m.box(0,0,.78,.779,y+6.461,y+6.5,ivory);
+    for(const s of sides)for(const q of sides){
+      m.box(.603*s,.603*q,.414,.414,y+3.958,y+4.695,light);
+      m.box(.611*s,.611*q,.446,.446,y+3.954,y+4.023,granite);
     }
-    m.box(x,z,1.163,1.163,y+3.619,y+4.84,ash);
-    m.box(x,z,2.5,2.5,y+4.843,y+5.023,light);
-  }else m.box(x,z,1.74,1.74,y+3.619,y+5.013,light);
-  form(m,x,z,y,[[4.971,2.28],[5.186,2.359],[5.482,1.19],[5.873,.532]],light,4,PI/4);
-  oval(m,x,z,y+6.032,.327,.327,.468,granite);
+    for(let j=0;j<4;j++)m.frame(0,0,j*quarter,()=>{
+      const p=(u,w,h)=>[u*w*.5,y+h,w*.5];
+      kangFace(m,[p(-1,1.414,3.263),p(1,1.414,3.263),p(1,2.115,3.729),p(-1,2.115,3.729)],light,kangBand,TEX.station);
+      for(const u of [-.371,.371])
+        m.box(u,.847,.048,.064,y+4.039,y+4.759,granite);
+      m.box(0,.85,.777,.064,y+4.714,y+4.784,granite);
+      for(let i=0;i<6;i++){
+        const a=i/3-1,b=(i+1)/3-1,up=(u,h)=>p(u,2.947,h+.213*u*u);
+        m.face(p(a,1.818,5.151),p(b,1.818,5.151),up(b,5.324),up(a,5.324),granite);
+        m.face(up(a,5.324),up(b,5.324),up(b,5.712),up(a,5.712),light);
+        m.face(up(a,5.712),up(b,5.712),p(b,.803,6.019),p(a,.803,6.019),ivory);
+      }
+    });
+  });
 }
 
 function blade(m,x,z,y) {
-  m.box(x,z,2.739,2.739,y,y+.364,ash);
-  form(m,x,z,y,[[.364,1.511],[1.993,1.118]],light,4,PI/4);
-  m.rect(x,z,2.739,2.739,y+7);
-  // Bronze dagger profile with broad lower shoulders and a central ridge.
-  const patina=0x524c41;
-  form(m,x,z,y,[[1.989,.383,.327],[3.021,.394,.36],[3.163,.588,.512],[3.3,.445,.408]],patina,7);
-  form(m,x,z,y,[[3.229,.394,.154],[4.037,.432,.182],[5.332,.25,.118],
-    [5.474,.294,.119],[6.595,.138,.093],[7,0]],patina,4);
-  if(m.near)form(m,x,z,y,[[3.294,.079,.177],[4.06,.078,.214],[6.879,0]],0x766653,4);
+  // The stepped pommel and guard stay dark bronze. The widened blade is
+  // diamond section, with a separate narrow highlight on the midrib.
+  m.box(x,z,2.386,2.372,y,y+.375,granite);
+  form(m,x,z,y,[[.369,1.293],[1.906,1.029]],light,4,PI/4);
+  m.rect(x,z,2.384,2.376,y+7);
+  const patina=0x534d43;
+  form(m,x,z,y,[[1.9,.34,.301],[2.728,.344,.306],[2.877,.506,.448],[2.961,.508,.433]],patina,m.near?9:4);
+  form(m,x,z,y,[[2.949,.398,.154],[3.967,.406,.182],[5.131,.21,.122],
+    [5.273,.245,.121],[6.597,.124,.084],[7,0]],patina,4);
+  if(!m.near)return;
+  form(m,x,z,y,[[1.886,.378],[1.967,.371]],0x3e3d38,9);
+  form(m,x,z,y,[[2.922,.536,.459],[2.996,.541,.451]],0x84745e,9);
+  for(const s of sides){
+    const a=(u,h,b)=>[x+u,y+h,z+s*b];
+    const rings=[[.096,2.997,.201],[.079,3.942,.222],[.062,5.278,.16],[.034,6.617,.103]];
+    for(let j=1;j<rings.length;j++){
+      const q=rings[j-1],r=rings[j],p=([u,h,t],v)=>a(u*v,h,t-Math.abs(v)*.105);
+      for(const d of sides)m.face(p(q,d),p(q,0),p(r,0),p(r,d),s*d<0?0x8b765b:0x403a31);
+    }
+    for(const d of sides)m.tri(a(.034*d,6.617,.007),a(0,6.617,.103),a(0,7,0),s*d<0?0x8b765b:0x403a31);
+  }
 }
 
 function altar(m) {
+  // Temporary festival offerings are omitted. The two stone vessels stand
+  // beside the offering slab, leaving the central line in front unobstructed.
+  const z=29.06;
+  m.rect(0,z,5.421,1.899,1.367);
+  m.box(0,z,5.409,1.89,.874,1.368,light);
+  m.box(0,z,5.084,2.053,.014,.163,granite);
   for(const s of sides){
-    m.box(1.731*s,29.06,.814,1.28,0,.936,granite);
-    m.box(1.731*s,29.06,1.009,1.487,0,.2,ash);
+    const x=1.657*s;
+    form(m,x,z,0,[[.144,.624,.697],[.221,.708,.743],[.71,.727,.781],[.881,.565,.68]],granite,m.near?10:5);
+    if(m.near)for(let j=0;j<5;j++){
+      const a=PI*(.189+j*.16),p=h=>[x+.698*cos(a),h,z+.779*sin(a)];
+      m.beam(p(.281),p(.657),.047,ash);
+      m.beam(p(.704),[x+.621*cos(a+.169),.792,z+.751*sin(a+.169)],.05,light);
+    }
+    m.frame(s*3.981,29.772,0,()=>{
+      m.rect(0,0,1.872,1.52,1.955);
+      if(!m.near){m.box(0,0,1.891,1.399,0,1.577,granite);return;}
+      m.box(0,0,1.873,1.523,0,.177,ash);
+      form(m,0,0,0,[[.16,.823,.625],[.374,.889,.693],[.597,.692,.522],
+        [.751,.573,.472],[1.014,.746,.594],[1.167,.782,.646]],granite,10);
+      m.box(0,0,1.54,1.21,1.102,1.263,light);
+      m.box(0,0,1.303,.897,1.234,1.286,charcoal);
+      for(const d of sides){
+        m.box(.787*d,0,.295,1.204,1.047,1.939,light);
+        m.box(0,.522*d,1.239,.201,1.25,1.387,light);
+        kangFace(m,[[.628*d,1.14,.629],[.943*d,1.14,.629],
+          [.943*d,1.932,.629],[.628*d,1.932,.629]],light,[89,167,38,33],TEX.station);
+        for(const f of sides){
+          oval(m,.435*d,.456*f,.392,.369,.259,.221,light);
+          m.beam([.277*d,.259,.664*f],[.588*d,.513,.669*f],.057,ash);
+        }
+      }
+    });
   }
-  m.box(0,29.06,5.26,1.837,.88,1.343,light);
-  m.rect(0,29.06,5.26,1.837,1.343);
-  form(m,0,32.17,0,[[0,1.044],[.371,1.044],[.569,.782],[.808,.705],
-    [1.151,.973],[1.496,1.093],[1.576,1.096],[1.689,.927]],granite,8,PI/8);
-  m.rect(0,32.17,2.093,2.093,1.689);
-  if(m.near){
-    m.disc(0,32.17,.712,1.676,1.706,0x4c463f,12);
-    for(const s of sides)for(const z of [31.79,32.55])
-      m.beam([.968*s,1.252,z],[1.236*s,1.797,z],.112,ash);
-    for(const s of sides)m.beam([s*1.236,1.797,31.76],[s*1.236,1.797,32.58],.115,granite);
+}
+
+// Ten roughly split upright stones step down in height towards the trees.
+function kangStandingStone(m,s,i,y) {
+  const x=.5+s*[8.79,12.12,14.649,16.673,18.41][i],z=179.982;
+  const h=[10,7.16,4.85,3.183,1.63][i],w=[1.439,1.122,.926,.795,.655][i];
+  const d=.824*w,c=tint(0xe8e4dc,.957+.064*noise(s,i));
+  m.rect(x,z,w*2,d*2,y+h);
+  if(!m.near){
+    form(m,x,z,y,[[-.716,w*1.36,d*1.393],[h,1.093*w,d*1.18]],c,4,PI/4);
+    return;
+  }
+  const ribs=[[-.72,1.052],[.05,1],[.218,.952],[.251,.819],[.492,.831],
+    [.71,.789],[.91,.684],[.971,.688],[1,.533]];
+  const rings=ribs.map(([v,r],k)=>{
+    const a=k===0?y-.681:y+v*h;
+    return list(8,j=>{
+      const t=PI*(.125+j*.25),u=r*(.89+.138*noise(i+j*1.236,k*1.53+s));
+      const b=a+(k>1&&k<7?.061:k>6?.019:.003)*h*(noise(i+s*.245+k*.83,j*3.17)-.5);
+      const f=(.026+.116*v)*s*(i%2?1:-1);
+      return [x+w*(f+cos(t)*u),b,z+d*(sin(t)*u+.06*sin(i+k*.766))];
+    });
+  });
+  for(let k=1;k<rings.length;k++)for(let j=0;j<8;j++){
+    const a=rings[k-1],b=rings[k],l=(j+1)%8;
+    const t=tint(c,.926+.143*noise(i+j*3.661,k));
+    const patch=(k+j)%2?kangSplit:[251,68,-119,91];
+    if(k!==3)kangFace(m,[a[l],a[j],b[j],b[l]],t,patch);
+    else m.face(a[l],a[j],b[j],b[l],tint(t,.781));
+    if(k===rings.length-1)m.tri(b[j],b[l],[x,y+h+.008,z],light);
   }
 }
 
 function steles(m,y) {
   platform(m,-29.45,174.2,19.74,20.27,y-2.2,y+.559,light,TEX.paving);
-  platform(m,-17.4025,174.2,4.355,10.18,y-2.2,y,ash,TEX.paving);
+  kangLink(m,-17.4025,174.2,4.355,10.18,y-2.2,y,ash,true);
   m.frame(-19.58,174.2,-quarter,()=>steps(m,0,8.137,0,1.289,y+.559,y,3));
-  m.box(-31,172.86,8,4.061,y+.559,y+1.058,ash);
-  m.box(-31,172.86,7.295,3.604,y+1.054,y+1.557,granite);
-  m.box(-31,172.86,5.239,1.983,y+1.552,y+8.055,ivory);
-  m.box(-31,172.86,6.002,2.843,y+8.03,y+8.559,light);
-  m.rect(-31,172.86,8,4.061,y+8.559);
-  if(m.near){
-    for(let i=0;i<14;i++){
-      const h=y+6.08-i*.238;
-      m.box(-31,173.859,3.252+.58*noise(1,i),.052,h,h+.062,ash);
+  // The tall rebuilding monument presents its narrow side to the long
+  // flight. Its broad face is viewed from the smaller east-facing steps.
+  m.frame(-31,172.86,-quarter,()=>{
+    m.box(0,0,8,4.061,y+.559,y+1.058,ash);
+    m.box(0,0,7.295,3.604,y+1.054,y+1.557,granite);
+    m.box(0,0,5.239,1.983,y+1.552,y+8.055,ivory);
+    m.box(0,0,6.002,2.843,y+8.03,y+8.559,light);
+    m.rect(0,0,8,4.061,y+8.559);
+    if(m.near){
+      m.box(0,0,5.924,2.713,y+1.555,y+1.752,light);
+      m.box(0,0,5.572,2.292,y+1.74,y+1.861,granite);
+      m.box(0,0,5.559,2.284,y+7.832,y+8.061,granite);
+      m.box(0,0,5.765,2.547,y+7.97,y+8.129,light);
+      m.box(0,0,5.457,2.313,y+8.557,y+8.586,ivory);
+      kangFace(m,[[-2.601,y+1.868,1.014],[2.601,y+1.868,1.014],
+        [2.601,y+7.832,1.014],[-2.601,y+7.832,1.014]],ivory,[91,6,103,154],TEX.station);
     }
+  });
+  // The shorter, legible explanatory tablet is to the left of the older,
+  // heavily faded slab. They have different bases and weathering.
+  for(const left of [true,false]){
+    const x=left?10.74:12.782,z=167.86,w=left?.658:.68,d=left?.472:.466;
+    const a=y+(left?.094:.271),h=a+(left?1.948:2.024);
+    m.box(x,z,left?.932:1.118,.972,y,a,granite);
+    m.box(x,z,w,d,a,h,left?light:0xe0cfad);
+    m.rect(x,z,left?.932:1.118,.972,h);
+    if(!m.near)continue;
+    const p=(s,h)=>[x+s*(w/2-.011),h,z+d/2+.026];
+    kangFace(m,[p(-1,a),p(1,a),p(1,h),p(-1,h)],left?0xeeeae6:0xeee1ca,
+      left?[4,4,79,247]:[203,4,47,156],TEX.station);
   }
-  for(const x of [10.811,12.254]){
-    m.box(x,167.86,1.065,1.005,y,y+.27,ash);
-    m.box(x,167.86,.813,.525,y+.263,y+2.147,x>12?0xc5b08c:granite);
-    m.rect(x,167.86,1.065,1.005,y+2.147);
-    if(m.near && x<12){
-      for(let i=0;i<5;i++)m.box(x-.226+i*.108,168.14,.032,.047,y+.44,y+1.817,0x847869);
+  for(const s of sides)for(let i=0;i<5;i++)kangStandingStone(m,s,i,y);
+}
+
+// The straight middle stair and the lower flight with frequent rests
+// have different profiles in the 2020 front photograph. Keep all four
+// terrace elevations fixed. The exact division of the 289 steps is inferred.
+function kangStair(m,x,w,z,f,h,t,n,c,rail,rests=false) {
+  const l=x-.5*w,r=x+.5*w,rise=(h-t)/n;
+  if(!m.near){
+    // Group fine joints at distance and retain the darker mean of the
+    // horizontal stones and shaded risers along the two main flights.
+    if(n>100)m.wall([l,t,f],[r,t,f],[l,h,z],[r,h,z],0xafafa9,TEX.paving,8,Math.ceil(n/4));
+    else m.face([l,t,f],[r,t,f],[r,h,z],[l,h,z],c);
+    return;
+  }
+  const surface=(a,b,y,i,dropping)=>{
+    const shade=tint(c,.914+.112*noise(x+i,123.5));
+    const rect=[i%2===0?4:251,167+(i%3===2?19:0),i%2===0?247:-247,15];
+    kangFace(m,[[l,y,b],[r,y,b],[r,y,a],[l,y,a]],shade,rect);
+    if(dropping){
+      kangFace(m,[[l,y-rise,b],[r,y-rise,b],[r,y-.031,b],[l,y-.031,b]],tint(shade,.85),rect);
+      m.face([l,y-.031,b],[r,y-.031,b],[r,y,b],[l,y,b],tint(c,1.118));
     }
-  }
-  for(const s of sides)for(let i=0;i<5;i++){
-    const x=.5+s*(8.79+1.536*i),z=179.417,t=[10,7.61,5.21,3.47,1.51][i];
-    m.box(x,z,1.533,1.767,y,y+.351,ash);
-    form(m,x,z,y,[[.342,.868,.896],[t-.23,.756,.786],[t,.702,.721]],light,4,PI/4);
-    m.rect(x,z,1.533,1.767,y+t);
+    m.tread(x,(a+b)/2,w+2*rail,b-a,y);
+  };
+  const curb=(a,b,u,v,first,last)=>{
+    for(const s of sides){
+      const p=x+w*s/2,q=p+s*rail,c=first||last?light:ivory;
+      m.face([p,u,a],[q,u,a],[q,v,b],[p,v,b],c);
+      for(const r of [p,q])m.face([r,u-.86,a],[r,v-.86,b],[r,v,b],[r,u,a],granite);
+      if(first)m.face([p,u-.36,a],[q,u-.36,a],[q,u,a],[p,u,a],ash);
+      if(last)m.face([p,t,b],[q,t,b],[q,v,b],[p,v,b],light);
+    }
+  };
+  let count=0;
+  const flights=rests?13:1;
+  for(let j=0;j<flights;j++){
+    const first=j===0,last=j===flights-1,k=rests?(first||last?10:11):n;
+    const a=z+(f-z)*count/n,b=z+(f-z)*(count+k)/n;
+    const from=a+(first?0:.929),to=b-(last?0:.929);
+    const y=h-rise*count,end=y-rise*k,d=(to-from)/k;
+    if(!first)surface(a,from,y,count+3,false);
+    for(let i=0;i<k;i++)surface(from+i*d,from+(i+1)*d,y-i*rise,count+i,true);
+    if(!last)surface(to,b,end,count+1,false);
+    const lip=n===132?.104:.196;
+    if(!first)curb(a,from,y+lip,y+lip,false,false);
+    const parts=Math.ceil((to-from)/5.22);
+    for(let i=0;i<parts;i++){
+      const v=i/parts,w=(i+1)/parts;
+      curb(from+v*(to-from),from+w*(to-from),y+lip+v*(end-y),y+lip+w*(end-y),first&&!i,last&&i===parts-1);
+    }
+    if(!last)curb(to,b,end+lip,end+lip,false,false);
+    count+=k;
   }
 }
-function approach(m,z,f,h,t,n,w,strip) {
-  const x=.5;
-  steps(m,x,w,z,f,h,t,n,granite,.382);
-  const bank=w/2+.382;
+
+// The clipped bushes have a dark vertical face. The upper leaves retain a
+// little variation in height, and the exposed top follows the snow cover.
+function kangHedge(m,x,w,a,b,u,v,h,k) {
+  const t=tint(0x60753f,.891+.163*noise(x,k));
+  const p=(s,f,j,up=0)=>[x+s*w*(j?.411:.5),(f?v:u)+(j?h:-.079)+up,f?b:a];
+  const rim=(s,f)=>p(s,f,1,.071*noise(k+s,x+f));
   for(const s of sides){
-    slope(m,x+s*(bank+strip/2),strip,z,f,h,t,grass,3.74);
+    const f=s>0?1:0;
+    kangFace(m,[p(s,0,0),p(s,1,0),rim(s,1),rim(s,0)],t,kangMoss,TEX.station);
+    kangFace(m,[p(-1,f,0),p(1,f,0),rim(1,f),rim(-1,f)],t,kangMoss,TEX.station);
+  }
+  m.turf(()=>kangFace(m,[rim(-1,1),rim(1,1),rim(1,0),rim(-1,0)],tint(t,1.36),kangMoss,TEX.station));
+  m.rect(x,(a+b)*.5,w-.076,b-a-.055,Math.max(u,v)+h);
+}
+
+function kangBank(m,x,w,z,f,h,t) {
+  const a=x-w/2,b=x+w/2;
+  m.turf(()=>m.face([a,t,f],[b,t,f],[b,h,z],[a,h,z],grass));
+  for(const u of [x<0?a:b])m.face([u,h-3.74,z],[u,t-3.74,f],[u,t,f],[u,h,z],0x8b7251);
+  const n=Math.ceil((h-t)/.153);
+  if(m.near)for(let i=0;i<n;i++){
+    const k=(i+.5)/n;
+    m.tread(x,z+(f-z)*k,w,(f-z)/n,h+(t-h)*k+(z===89.599?.046:0));
+  }
+}
+
+function approach(m,z,f,h,t,n,w,strip,rests=false) {
+  const x=.5,bank=w/2+.382,level=v=>h+(t-h)*(v-z)/(f-z);
+  kangStair(m,x,w,z,f,h,t,n,0xd0d1cf,.382,rests);
+  for(const s of sides){
+    kangBank(m,x+s*(bank+strip/2),strip,z,f,h,t);
     const count=Math.ceil((f-z)/7.42);
     for(let i=0;i<count;i++){
-      const k=(i+.5)/count,v=z+(f-z)*k,y=h+(t-h)*k;
-      const q=x+s*(bank+strip-.943);
-      if(m.near){
-        m.box(q,v,1.715,3.559,y-.863,y+.641,0x425930);
-        m.box(q,v-.26,1.631,3.004,y+.554,y+.951,0x526c36);
-        m.rect(q,v,1.715,3.559,y+.951);
-      }
-      if(i%2===0)tree(m,q+s*(1.86+.746*cos(i)),v,y-1.186,7.635+3.245*noise(q,i),s*i);
+      const v=z+(f-z)*(i+.5)/count,y=level(v),q=x+s*(bank+strip-.943);
+      if(m.near)kangHedge(m,q,1.739,v-1.989,v+1.989,level(v-1.989),level(v+1.989),.97,i);
     }
+    if(!rests)continue;
+    // A narrower low bed follows the inside of each lower grass strip.
+    const width=3.316,u=x+s*(bank+width/2+.236);
+    const b=z+1.306,e=f-.342;
+    if(!m.near){
+      const l=u-width/2,r=u+width/2;
+      m.turf(()=>m.face([l,level(e)+.443,e],[r,level(e)+.443,e],[r,level(b)+.443,b],[l,level(b)+.443,b],0x627539));
+      continue;
+    }
+    for(let j=0;j<13;j++){
+      const a=b+(e-b)*j/13+.074,v=b+(e-b)*(j+1)/13-.074;
+      const q=u+s*(width*.5+.244);
+      kangHedge(m,u,width,a,v,level(a),level(v),.473+.15*noise(j,s),j);
+      for(const g of [q-.117,q+.117]){
+        m.face([g,level(a)-.083,a],[g,level(v)-.083,v],[g,level(v)+.364,v],[g,level(a)+.364,a],clay);
+      }
+      m.face([q-.117,level(a)+.364,a],[q+.117,level(a)+.364,a],
+        [q+.117,level(v)+.364,v],[q-.117,level(v)+.364,v],0xb39f81);
+      m.rect(q,(a+v)/2,.212,v-a,level(a)+.373);
+    }
+  }
+}
+
+// Feather the end of the forecourt into the mapped road, which is about
+// 31 cm below the former vertical edge. The worker still draws that road.
+function kangEntry(m,y) {
+  const north=300.917,join=310.942,end=314.549,z1=join-north,v=y-.297;
+  const l=-12.359,r=13.359;
+  platform(m,.5,(north+join)/2,r-l,z1,y-1.67,y,0xc4beb4,TEX.paving,2.552);
+  m.wall([l,v,end],[r,v,end],[l,y,join],[r,y,join],0xc4beb4,m.near?TEX.paving:0,10,2);
+  for(const q of [l,r])m.face([q,y,join],[q,v,end],[q,v-.628,end],[q,y-.628,join],ash);
+  m.face([l,v-.628,end],[r,v-.628,end],[r,v,end],[l,v,end],ash);
+  if(!m.near)return;
+  for(let i=0;i<4;i++)m.tread(.5,join+(end-join)*(i+.5)/4,r-l,(end-join)/4,y+(v-y)*(i+.5)/4);
+  for(let j=0;j<2;j++)quad(m,.5,302.87+j*4.135,.162,2.461,y+.024,light);
+  for(const s of sides){
+    const x=.5+s*10.238;
+    m.box(x,north+4.984,2.529,9.927,y-.022,y+.118,granite);
+    m.turf(()=>quad(m,x,north+4.984,2.283,9.672,y+.148,0x7f8b52));
+    for(let i=0;i<5;i++)kangHedge(m,x,1.942,301.198+i*1.913,302.982+i*1.913,y+.083,y+.083,.49+.078*noise(i,s),i);
   }
 }
 
 export function tangun(m) {
   const court=-1.08,h=-2.72,lower=-22.2,end=-39.31;
-  platform(m,0,0,97.5,101.7,-3.617,court,0x788454);
+  kangGrass(m,0,0,97.5,101.7,-3.617,court,0x788454);
   platform(m,0,0,80,84,court,0,0xd3cfc3,TEX.paving,1.085,granite);
   pyramid(m);
+  kangFoot(m);
   altar(m);
   for(const s of sides){
     memorialPost(m,s*37.846,39.671);
     lantern(m,s*11.81,46.661,court);
-    quad(m,s*25.93,0,1.795,51.78,.028,0xb9aa8f,TEX.stone,.471);
-    quad(m,0,s*25.93,50.059,1.797,.028,0xb9aa8f,TEX.stone,.471);
     for(const q of sides){
-      tiger(m,s*28.581,q*28.58,-Math.atan2(s,q));
+      // The mapped north return runs slightly closer to the masonry.
+      const d=q<0?28.157:28.58;
+      tiger(m,s*d,q*d,-Math.atan2(s,q));
       blade(m,45.542*s,47.288*q,court);
     }
   }
-  // The flight boundaries follow the mapped pedestrian terraces. The split
-  // of the reported 289 steps between the four flights is an estimate.
-  steps(m,0,16.872,42,44.83,0,court,6,light,.357);
-  quad(m,0,47.821,18.56,5.996,court+.025,granite,TEX.paving);
-  platform(m,0,57.091,38.12,12.482,-4.338,court,granite,TEX.paving);
-  steps(m,.5,25.689,63.332,67.207,court,h,10,granite,.35);
-  for(const s of sides)slope(m,.5+s*16.55,6.709,63.332,67.207,court,h,grass,2.87);
-  platform(m,.5,78.403,38.728,22.392,-5.34,h,grass);
+  kangStair(m,0,16.872,42,44.83,0,court,6,light,.357);
+  quad(m,0,47.837,18.56,6.008,court+.028,granite,TEX.paving);
+  kangLink(m,0,57.091,38.12,12.482,-4.338,court,granite);
+  kangStair(m,.5,25.689,63.332,67.207,court,h,10,granite,.35);
+  for(const s of sides)kangBank(m,.5+s*16.55,6.709,63.332,67.207,court,h);
+  kangGrass(m,.5,78.403,38.728,22.392,-5.34,h,grass);
   quad(m,.5,78.41,18.47,22.36,h+.038,granite,TEX.paving);
   approach(m,89.599,156.854,h,lower,132,17.828,10.18);
   for(const s of sides){
@@ -415,16 +806,15 @@ export function tangun(m) {
   }
   platform(m,.5,178.83,31.45,43.952,lower-3.364,lower,0xcac4b6,TEX.paving);
   steles(m,lower);
-  approach(m,200.806,300.917,lower,end,141,17.068,7.887);
-  platform(m,.5,307.733,25.718,13.632,end-1.67,end,0xbab6aa,TEX.paving,2.552);
-  if(m.near){
-    for(let j=0;j<3;j++)quad(m,.5,302.87+j*4.135,.162,2.461,end+.024,light);
-    for(const s of sides)for(let j=0;j<12;j++){
-      const z=-40.21+j*7.41;
-      m.box(s*48.14,z,.79,6.42,court,court+.491,tint(green,.941+.174*noise(j,s)));
-    }
+  approach(m,200.806,300.917,lower,end,141,17.068,7.887,true);
+  kangEntry(m,end);
+  kangWood(m);
+  if(m.near)for(const s of sides)for(let j=0;j<12;j++){
+    const z=-40.21+j*7.41;
+    kangHedge(m,s*48.14,.79,z-3.21,z+3.21,court,court,.485,j);
   }
 }
+
 // Anhak. The exposed pads and rows follow the joint 2006 field survey,
 // figs. 29 to 31 and 42. At ground level the site is mostly grass, traces
 // of cultivation, paths and low footings. No timber buildings remain.

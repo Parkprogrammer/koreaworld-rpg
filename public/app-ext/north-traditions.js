@@ -1,7 +1,7 @@
 // Kaesong. The museums, bridge, observatory and paired royal tombs share this palette.
 export function paintHeritage(g,cell,lamps){
-  const draw=cell===8?paintKae:cell===9?paintSonjuk:cell===10?paintKaecheom
-    :cell===11?paintRoyalScreens:cell===12?paintRoyalStones:null;
+  const draw=cell===7?paintManwolStone:cell===8?paintKae:cell===9?paintSonjuk:cell===10?paintKaecheom
+    :cell===11?paintRoyalScreens:cell===12?paintRoyalStones:cell===13?paintManwolEarth:null;
   if(!draw)return false;
   draw(g,lamps);
   return true;
@@ -498,4 +498,134 @@ function paintRoyalStones(g,lamps) {
   letter(102,[3,1,18,1,18,4.3,3,4.3,3,8,18,8]);
   letter(102,[1,11,20,11]);
   circle(112,16.88,5.8,3.1);
+}
+
+// Kaesong palace stone and ground, cell 7 and cell 13. The swatches
+// have matching pale margins so neighbouring faces can use opposite UVs.
+function manwolSurface(g,seed) {
+  const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+  function sample(x,y,w,h,base,coarse,fine,streaks=0) {
+    g.save();
+    g.beginPath();
+    g.rect(x,y,w,h);
+    g.clip();
+    g.fillStyle=base;
+    g.fillRect(x,y,w,h);
+    for(let i=0;i<54;i++){
+      const a=x+w*random(),b=y+h*random(),r=3+15*random();
+      g.fillStyle=coarse[i%coarse.length];
+      g.beginPath();
+      for(let n=0;n<6;n++){
+        const t=n*Math.PI/3,s=r*(.8+.43*random());
+        g.lineTo(a+Math.cos(t)*s,b+Math.sin(t)*s*.69);
+      }
+      g.fill();
+    }
+    for(let n=0;n<485;n++){
+      const a=x+w*random(),b=y+h*random(),r=.55+2.24*random()**3;
+      g.fillStyle=fine[n%fine.length];
+      g.fillRect(a,b,r,(.43+random())*r);
+      if(n%5===0)g.fillRect(a+r+.59,b-.17,.63+r*.54,.83+r*.16);
+    }
+    for(let i=0;i<streaks;i++){
+      const a=x+w*random(),b=y+h*random(),dx=1+random()*6;
+      g.strokeStyle=fine[(i*7)%fine.length];
+      g.lineWidth=.42+random()*.56;
+      g.beginPath();
+      g.moveTo(a,b);
+      g.lineTo(a+dx,b-.6*random());
+      g.stroke();
+    }
+    g.restore();
+  }
+  function patch(x,y,color,rgba,maxStart=.94) {
+    for(let i=0;i<21;i++){
+      const a=x+5+112*random(),b=y+5+112*maxStart*random();
+      g.fillStyle=i%3?color:rgba;
+      for(let j=0;j<7;j++)g.fillRect(a+(random()-.5)*6,b+(random()-.5)*4,.84+2*random(),1+2.31*random());
+    }
+  }
+  return {random,sample,patch};
+}
+
+function paintManwolStone(g,lamps) {
+  if(lamps)return;
+  const {random,sample,patch}=manwolSurface(g,381194);
+  const cloud=['#877e6c14','#ffffff22','#544d4210','#c5c8bb1a'];
+  const grain=['#4b504630','#53544927','#c5beac67','#ffffffb0','#8b776e38'];
+  sample(0,0,128,128,'#eeede9',cloud,grain,49);
+  sample(128,0,128,128,'#e0ddd4',cloud,grain,116);
+  sample(0,128,128,128,'#e8e8db',cloud,grain,24);
+  sample(128,128,128,128,'#e6e4da',cloud,grain,139);
+  patch(0,0,'#73765929','#504b4326');
+  patch(128,0,'#88875038','#55544526');
+  patch(0,128,'#71754742','#6c65553e');
+  patch(128,128,'#73734a1c','#5b67552b');
+  // Split grain crossing the coarse foundation stones.
+  for(const [x,y,n] of [[128,0,3],[0,128,4]]){
+    for(let i=0;i<n;i++){
+      let u=x+14+92*random(),v=y+6+71*random();
+      g.lineWidth=.78+random();
+      g.strokeStyle='#4e4a3d48';
+      g.beginPath();
+      g.moveTo(u,v);
+      for(let j=0;j<5;j++){
+        u=Math.min(x+124,Math.max(x+4,u+(random()-.44)*13));
+        v+=3+4.51*random();
+        g.lineTo(u,v);
+      }
+      g.stroke();
+    }
+  }
+  // Polished footfalls interrupt the fine tool marks on the stairs.
+  for(let j=0;j<61;j++){
+    const u=130+124*random();
+    g.fillStyle=j%3?'#49493d21':'#ffffff67';
+    g.fillRect(u,237+14*random(),.81,1+6.2*random());
+  }
+}
+
+function paintManwolEarth(g,lamps) {
+  if(lamps)return;
+  const {random,sample,patch}=manwolSurface(g,907023);
+  const soil=['#d2c6a72c','#706b5014','#fcfae139','#5b4d4013'];
+  const gravel=['#55493841','#9c82642f','#faf7df52','#39392d33','#d9c49e54'];
+  sample(0,0,128,128,'#edebdf',soil,gravel,12);
+  sample(128,0,128,128,'#e9e5db',soil,gravel,39);
+  sample(0,128,128,128,'#e5e0d1',soil,gravel,74);
+  sample(128,128,128,128,'#cec8b7',soil,gravel);
+  patch(0,0,'#706b5433','#87775139');
+  patch(128,0,'#6867472d','#baa78949');
+  // Dry grass and the thin raked lines of exposed fill.
+  for(let i=0;i<280;i++){
+    const u=4+116*random(),v=6+111*random();
+    g.strokeStyle=i%2?'#b4ad684f':'#53613642';
+    g.lineWidth=.78;
+    g.beginPath();
+    g.moveTo(u,v);
+    g.lineTo(u-1.6+3*random(),v+1.5+3.27*random());
+    g.stroke();
+    if(i%4)continue;
+    g.fillStyle=i%3?'#544f4030':'#ffffe661';
+    g.fillRect(5+98*random(),131+119*random(),4+14*random(),.83);
+  }
+  // Recessed courses for the tall backs of the excavated ledges.
+  for(let j=0;j<4;j++){
+    let u=128;
+    for(let i=0;i<4;i++){
+      const v=i===3?256:128+32*(i+1)+(j%2?9:-7)+5*(random()-.5);
+      const y=128+j*32;
+      g.fillStyle=['#f5f3eead','#fffbeaa4','#f9f8f1c6'][(i+j)%3];
+      g.fillRect(u+.71,y+1.12,v-u-1.36,29.95);
+      g.fillStyle='#ffffff7d';
+      g.fillRect(u+1,y+1,v-u-2,1.54);
+      g.fillStyle='#4641353d';
+      g.fillRect(u+.83,y+30.16,v-u-.82,1.01);
+      for(let k=0;k<44;k++){
+        g.fillStyle=k%2?'#4a423823':'#fffdfda1';
+        g.fillRect(u+1.23+(v-u-3)*random(),y+2+27*random(),.76+random(),.62+random());
+      }
+      u=v;
+    }
+  }
 }
