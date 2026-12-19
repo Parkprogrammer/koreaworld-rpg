@@ -42,8 +42,8 @@ const banner = els.find(e => e.id === 'city-banner');
 // 1. 위쪽 쌓기: 배너가 켜지면 body.cb-on 과 --cb-toast(배너 아래 끝 + 10px), 꺼지면 cb-on 해제
 const busan = cd.core.cities.find(c => c.id === '부산');
 cd.tick(busan.spots[0].x, busan.spots[0].z);
-assert.ok(bodyCls.has('cb-on'), 'banner on: body.cb-on'); assert.equal(rootVars['--cb-toast'], '300px');
-timers.splice(0).forEach(fn => fn());
+assert.ok(bodyCls.has('cb-on'), 'banner on: body.cb-on'); assert.equal(rootVars['--cb-toast'], '304px'); // banner bottom + 14 px since 02665634 (was + 10)
+for (let i = 0; i < 4 && timers.length; i++) timers.splice(0).forEach(fn => fn()); // timers set by timers too (the banner now waits for the first-visit scene card, 02665634)
 assert.ok(!bodyCls.has('cb-on'), 'banner off: body.cb-on cleared');
 const css = readFileSync(new URL('public/journey/city-discovery.js', root), 'utf8');
 assert.ok(css.includes('body.cb-on #ui-coach.open{opacity:0') && css.includes('body.cb-on #toast{top:var(--cb-toast'), 'coach hidden and toast moved while the banner shows');
