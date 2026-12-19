@@ -105,7 +105,12 @@ import * as capitalHeritage from './capital-heritage.mjs';
 import * as westernArt from './western-art.mjs';
 import * as kaesongWalls from './kaesong-walls.mjs';
 import * as eastGarden from './east-gardens.mjs';
+import * as donghae from './donghae.mjs';
+import * as seohae from './seohae.mjs';
+import * as ancestors from './ancestors.mjs';
+import * as mountainShrines from './mountain-shrines.mjs';
 const heritage = {
+  ...donghae, ...seohae, ...ancestors, ...mountainShrines,
   ...eastGarden,
   ...royalGrounds, ...northernForts, ...valleySights, ...capitalHeritage, ...westernArt, ...kaesongWalls,
   ...museumSites, ...shipSites, ...riverHalls, ...easternStone,
