@@ -600,6 +600,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
     valleys:{file:'north-valleys.js',plain:{},panel:{}},
     traces:{file:'north-traces.js',plain:{},panel:{}},
     crafts:{file:'north-crafts.js',plain:{},panel:{}},
+    galleries:{file:'north-galleries.js',plain:{},panel:{}},
     riverside:{file:'north-riverside.js',plain:{},panel:{}},
   };
   let lastX=Infinity,lastZ=Infinity;

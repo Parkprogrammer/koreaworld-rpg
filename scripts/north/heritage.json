@@ -2499,5 +2499,77 @@
     "pads": [[0, 0, 161, 96, 11.2, 14], [-86, 24, 51, 40, 11.2, 14.21], [2, -50, 99, 39, 11.2, 17.67]],
     "exclude": ["w1052213212", "r15932145", "w1178301145", "w1178301146", "w1178301147", "w426075494"],
     "finish": "riverside"
+  },
+  {
+    "key": "kwansanStone", "id": "ahcoc-223969788250", "name": "은률 관산리 1호 고인돌 (위치 추정)", "en": "Kwansan-ri Dolmen No. 1, Unryul (approx. location)",
+    "lat": 38.593989, "lon": 125.20854, "h": 3.07, "y": 78.4, "angle": 55, "city": "황해남도 은률군", "pack": "pottery",
+    "view": [38.5939714, 125.2084991, 98.018, 0.014], "near": 226,
+    "pads": [[0, 1, 19, 21, 78.4, 19.25]],
+    "clear": [[0, 1, 28, 33], [1.5, 20, 9.5, 14]],
+    "grassEstimated": [0],
+    "finish": "galleries"
+  },
+  {
+    "key": "komunMoru", "id": "ahcoc-223205065654", "name": "상원 검은모루유적 (위치 추정)", "en": "Komun Moru Cave Site, Sangwon (approx. location)",
+    "lat": 38.855212, "lon": 126.058305, "h": 20, "y": 53.6, "angle": 6, "city": "황해북도 상원군", "pack": "pottery",
+    "view": [38.8550402, 126.0582147, 3.215, 0.091], "near": 268,
+    "pads": [[0, -8.16, 31.6, 4.7, 63.1, 6.4], [0, -17.81, 23.5, 4.94, 63.9, 6.3]],
+    "clear": [[0, -8.5, 42, 28], [-3, 13, 26, 25], [-6, 29, 18, 12]],
+    "finish": "galleries"
+  },
+  {
+    "key": "chimchon", "id": "nrich-600-2919", "name": "황주 침촌리 천진동 고인돌 (위치 추정)", "en": "Chonjin-dong Dolmens, Chimchon-ri, Hwangju (approx. location)",
+    "lat": 38.611218, "lon": 125.75316, "h": 1.25, "y": 45.6, "angle": 0, "city": "황해북도 황주군", "pack": "pottery",
+    "view": [38.611116, 125.753151, 10.406, 0.267], "near": 219,
+    "clear": [[0, 0, 38, 41]],
+    "finish": "galleries"
+  },
+  {
+    "key": "intlCulture", "id": "w237659122", "name": "평양국제문화회관", "en": "Pyongyang International House of Culture",
+    "lat": 39.0084457, "lon": 125.744121, "h": 92, "y": 13.16, "angle": -25.2, "city": "평양시", "pack": "international-culture",
+    "view": [39.0073953937, 125.7434398427, 36.2, -0.195], "near": 390,
+    "pads": [[-2, 9, 93, 91, 13.16, 13], [-6, 40, 68, 31, 13.16, 11]],
+    "clear": [[-107, 82, 22, 10, null]],
+    "finish": "galleries"
+  },
+  {
+    "key": "eLibrary", "id": "w411416573", "name": "평양 전자도서관", "en": "Pyongyang Electronic Library",
+    "lat": 39.0038902, "lon": 125.7465424, "h": 20, "y": 12.94, "angle": 64.54, "city": "평양시", "pack": "electronic-library",
+    "view": [39.0038687947, 125.7460350578, 89.94, -0.18], "near": 390,
+    "pads": [[1, 4, 77, 84, 12.94, 12], [0, 37, 78, 24, 12.94, 10]],
+    "clear": [[1.9, 68.8, 70, 14.8, null]],
+    "finish": "galleries"
+  },
+  {
+    "key": "okryuHall", "id": "w231215079", "name": "옥류전시관", "en": "Okryu Exhibition Hall",
+    "lat": 39.03065525, "lon": 125.7681472, "h": 23.2, "y": 14.04, "angle": 13.8, "city": "평양시", "pack": "okryu-hall",
+    "view": [39.0298272483, 125.7677250602, 33.1, -0.17], "near": 390,
+    "pads": [[-1, 1, 78, 147, 14.04, 10], [-5, 81, 84, 73, 14.04, 14], [-2, 121, 76, 18, 14.04, 11]],
+    "finish": "galleries"
+  },
+  {
+    "key": "kaestamp", "id": "w1079083829", "name": "개성 조선우표전시관", "en": "Korean Stamp Exhibition Hall in Kaesong",
+    "lat": 37.990324, "lon": 126.57163, "h": 7.62, "y": 50.1, "angle": 81.05, "city": "개성시", "pack": "atelier",
+    "view": [37.99032767, 126.57150411, 114.016, -0.12], "near": 288,
+    "pads": [[0, 3.15, 48, 42, 50.1, 11]],
+    "exclude": ["w1079083829"],
+    "finish": "galleries"
+  },
+  {
+    "key": "janamhotel", "id": "w239710538", "name": "자남산려관", "en": "Janamsan Hotel",
+    "lat": 37.978692, "lon": 126.564613, "h": 17.92, "y": 42.6, "angle": -100.18, "city": "개성시", "pack": "atelier",
+    "view": [37.97842195, 126.56508481, 326.304, -0.118], "near": 340,
+    "pads": [[-1, 3, 62, 84, 42.6, 15]],
+    "exclude": ["w239710538"],
+    "ways": ["w1109122866"],
+    "finish": "galleries"
+  },
+  {
+    "key": "kaeuni", "id": "w1333387223", "name": "고려성균관대학 신관", "en": "New academic building of Koryo Songgyungwan University",
+    "lat": 37.9908516, "lon": 126.56852092, "h": 25.32, "y": 64.3, "angle": -93.73, "city": "개성시", "pack": "atelier",
+    "view": [37.99091404, 126.56907313, 263.809, -0.165], "near": 495,
+    "pads": [[0, 0.7, 151, 118, 64.3, 23]],
+    "exclude": ["w1333387223"],
+    "finish": "galleries"
   }
 ]
