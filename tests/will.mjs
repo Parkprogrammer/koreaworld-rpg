@@ -19,7 +19,20 @@ async function day(won) {
   }
   return { conv: conv / 200, varied: varied / 200 };
 }
-const poor = await day(40000), rich = await day(400000);
+// Use the same Wednesday opening hours at two different distances from payday.
+// A fixed wallet can afford a restaurant with only one day left to cover.
+const realNow = Date.now;
+let poor, rich, eve;
+try {
+  Date.now = () => Date.parse('2026-12-09T12:00:00+09:00');
+  poor = await day(40000);
+  rich = await day(400000);
+  Date.now = () => Date.parse('2026-12-23T12:00:00+09:00');
+  eve = await day(40000);
+} finally {
+  Date.now = realNow;
+}
+assert.ok(eve.conv < poor.conv, 'the same wallet goes further just before payday');
 assert.ok(poor.conv > .7, `thin wallet eats at the convenience store (${poor.conv})`);
 assert.ok(rich.conv < .3, `with money, lunch is at a restaurant (${rich.conv})`);
 assert.ok(rich.varied > .8, `three picks in a row differ (${rich.varied})`);
