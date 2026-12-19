@@ -10,6 +10,7 @@ export const phrase = notes => '♪ ' + notes.map(i => names[i]).join(' ');
 export function chime(index, env = globalThis) {
   const ctx = env.__koopAC;
   if (env.document?.hidden || !env.__game?.ui?.settings?.snd || ctx?.state !== 'running') return;
+  if (env.__koopSfx?.cue?.('note', .5, undefined, undefined, { own: true, rate: hz[index] / 262.4 })) return; // 녹음 칼림바 한 음(도)을 그 높이로
   try {
     const o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime;
     o.type = 'triangle';

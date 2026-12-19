@@ -38,13 +38,15 @@ Values are means over seeds with 95% t intervals in brackets. Methods: [SEOULSIM
 
 ## 1. Validation against the Seoul living population (OA-15439, 2025)
 
-Only weekday 14:00 is used for calibration; every other district x hour x day type cell is held out.
+Calibration uses the 25 weekday observations at 14:00. The holdout combines 575 other weekday observations and all 600 weekend observations across the 25 districts.
+
+서울 25개 구의 평일 14시 생활인구로 모형을 보정했다. 평일의 다른 시간대 575개와 주말 600개를 합한 1,175개 관측값으로 모형을 평가했다.
 
 | Metric | Calibrated | Uncalibrated (all A = 1) |
 |---|---|---|
 | Calibration cells, Pearson r | ${f(base, 'presence.calibration.pearson')} | ${f(uncal, 'presence.calibration.pearson')} |
 | Calibration cells, NRMSE | ${f(base, 'presence.calibration.nrmse')} | ${f(uncal, 'presence.calibration.nrmse')} |
-| Held out cells (575), Pearson r | ${f(base, 'presence.holdout.pearson')} | ${f(uncal, 'presence.holdout.pearson')} |
+| Held out cells (${m(base, 'presence.holdout.cells').toLocaleString('en')}), Pearson r | ${f(base, 'presence.holdout.pearson')} | ${f(uncal, 'presence.holdout.pearson')} |
 | Held out cells, NRMSE | ${f(base, 'presence.holdout.nrmse')} | ${f(uncal, 'presence.holdout.nrmse')} |
 | Held out change from 03:00, Pearson r | ${f(base, 'presence.deltaPearson')} | ${f(uncal, 'presence.deltaPearson')} |
 | Day to night ratio across districts, Pearson r | ${f(base, 'presence.dayNightRatioPearson')} | ${f(uncal, 'presence.dayNightRatioPearson')} |
