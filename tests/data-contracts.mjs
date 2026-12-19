@@ -513,14 +513,10 @@ try {
       assert.ok(Object.hasOwn(fixtures, path), path);
       return Response.json(fixtures[path]);
     };
-    // The winter rooftop pot swap (worker-init-data.js) follows the real date. Pin summer here.
-    const locBefore = globalThis.location;
-    globalThis.location = { search: '?season=summer' };
     try {
       return await loadWorkerData(path => path);
     } finally {
       globalThis.fetch = fetchBefore;
-      if (locBefore === undefined) delete globalThis.location; else globalThis.location = locBefore;
     }
   }
   const workerTables = json('worker-tables.json');
