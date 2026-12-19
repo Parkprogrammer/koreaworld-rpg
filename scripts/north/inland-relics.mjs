@@ -421,6 +421,35 @@ function fieldTrail(m,points) {
   }
 }
 
+// Dongam's sloping track turns across the diagonal of several 10 m cells.
+// Local centre and side vector, then the actual surface at each edge
+// of the walking strip (78% of the side vector) and its middle, in cm.
+// The shoulders sink into the slope. Neighbouring panels share an edge.
+function ridgePath(m) {
+  const sections=[
+    [-190,1906,-115,-8,-10,-10,-10],[-195,1977,-116,-8,-10,-10,-10],[-200,2048,-116,-8,-10,-10,-10],
+    [-205,2120,-117,-8,-10,-10,-10],[-209,2191,-117,-8,-10,-10,-10],[-214,2262,-118,-8,-10,-10,-10],
+    [-219,2334,-118,-8,-10,-10,-10],[-223,2405,-119,-8,-10,-10,-13],[-228,2476,-116,-30,-11,-14,-16],
+    [-257,2537,-109,-52,-16,-18,-19],[-287,2597,-109,-53,-20,-22,-23],[-316,2658,-110,-53,-24,-26,-27],
+    [-345,2718,-110,-55,-28,-30,-31],[-379,2784,-110,-57,-33,-34,-35],[-413,2849,-110,-57,-37,-38,-39],
+    [-447,2915,-111,-57,-44,-43,-44],[-481,2980,-105,-68,-51,-47,-47],[-519,3027,-95,-78,-55,-51,-50],
+    [-557,3074,-94,-77,-58,-54,-54],[-596,3120,-92,-76,-61,-58,-58],[-634,3167,-91,-74,-64,-61,-60],
+    [-674,3216,-86,-70,-67,-65,-60],[-714,3265,-81,-66,-70,-66,-61],[-754,3314,-74,-63,-84,-78,-73],
+    [-797,3363,-59,-52,-101,-96,-92],[-840,3412,-44,-39,-118,-115,-111],[-883,3461,-30,-26,-135,-133,-130]
+  ];
+  let last;
+  for(const [i,[x,z,u,v,a,b,c]] of sections.entries()){
+    const row=[-1,-.78,0,.78,1].map(t=>{
+      const soil=t<0?a:t>0?c:b;
+      const offset=i===sections.length-1?-7:abs(t)===1?-8:t===0?6:5;
+      return [(x+u*t)/100,(soil+offset)/100,(z+v*t)/100];
+    });
+    if(last)for(let j=0;j<4;j++)
+      quad(m,last[j],row[j],row[j+1],last[j+1],j===0||j===3?0xb7a581:0xd6c5a0,silt);
+    last=row;
+  }
+}
+
 export function sunchonDongam(m) {
   tumulus(m);
   // A line of chipped stones, partially buried along the western side.
@@ -447,7 +476,7 @@ export function sunchonDongam(m) {
     [17.489,18.564,2.124,-.064],[19.086,14.13,1.932,-.087],[18.671,-3.581,2.231,-.058],
     [19.009,-13.85,1.967,-.092],[17.31,-18.538,2.151,-.059],[10.061,-19.01,1.971,-.083],
     [-6.848,-18.566,1.961,-.063],[-18.58,-18.946,2.012,-.094]]);
-  fieldTrail(m,[[-1.905,19.056,2.104,-.032],[-2.282,24.763,2.177,-.077],[-4.811,29.804,2.274,-.196],[-7.541,33.144,1.773,-1.328]]);
+  ridgePath(m);
   // Low patches of tufts and crushed straw leave walking room outside.
   for(let i=0;i<mound.length;i++){
     const a=mound[i],b=mound[(i+1)%mound.length];
