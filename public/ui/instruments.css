@@ -63,7 +63,6 @@ body.mb-touch.road-drive #speed #spd { font-size: 45px; }
 .mb-touch .instruments .steps { gap: 2px; height: 5px; margin: 6px 1px 9px; }
 body.explore.road-drive.mb-touch #mb-root #mb-gas:not(.held) { border-color: #a6dfff; background: #235074b3; }
 html body.explore.road-drive.mb-touch #spd-w { top: var(--hud-top) !important; left: var(--edge-x); }
-html body.explore.road-drive.mb-land #seoul-metro-prompt { left: calc(170px + var(--mb-l)) !important; top: 68px !important; bottom: auto !important; }
 .explore.road-drive #mb-root #mb-ctx { right: auto; left: var(--edge-x); bottom: calc(180px + var(--mb-b)); }
 .explore.mb-land.road-drive #mb-root #mb-ctx { flex-direction: row-reverse; bottom: var(--dash-bottom); left: calc(174px + var(--mb-l)); }
 .road-drive #mb-btn-car { --symbol: var(--icon-out); }
@@ -89,9 +88,6 @@ html body.explore.mb-touch.road-drive #speed-limit {
 }
 html body.explore.mb-land.road-drive #ui-coach.open {
   top: calc(var(--mb-t) + 60px) !important; bottom: auto !important;
-}
-body.explore.road-drive.mb-land:has(#ui-coach.open) #seoul-metro-prompt {
-  top: calc(132px + var(--mb-t)) !important;
 }
 html body.explore.road-drive.mb-land:has(#wanted:not([hidden])) #god-vg.folded {
   top: calc(var(--profile-top) + 91px);

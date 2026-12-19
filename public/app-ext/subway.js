@@ -55,7 +55,7 @@ function makeBadgeTex() {
   return cTex(cv);
 }
 
-function createSubwaySystem({ scene, origin = SEOUL_ORIGIN, heightAt, sampleTerrainPair, mapRoads = null, mapW = null, streamer = null, onTeleport, onToast, stationsRaw = [] }) {
+function createSubwaySystem({ scene, isDriving, origin = SEOUL_ORIGIN, heightAt, sampleTerrainPair, mapRoads = null, mapW = null, streamer = null, onTeleport, onToast, stationsRaw = [] }) {
   let O = origin || SEOUL_ORIGIN;
   const SUB = getSh().ui.sub, SI = SUB.id, M = META, { geo: MG, sh: SH, banner: MB } = M, hAt = (x, z, fb = 0) => (heightAt ? heightAt(x, z) : fb);
   const root = Object.assign(new THREE.Group(), { name: SI[13] }); scene.add(root);
@@ -507,8 +507,10 @@ function createSubwaySystem({ scene, origin = SEOUL_ORIGIN, heightAt, sampleTerr
     if (todId) uN.value = SUB.tod[todId] || 0;
     if (pos) {
       nearSt = nearestSt(pos.x, pos.z, Infinity); nearD = nearSt ? nsD : Infinity;
-      if (nearSt && nearD < 45 && !mOpen) {
-        const touch = D.body.classList.contains('mb-touch'), compact = D.body.classList.contains('explore');
+      // Keep station tracking for the map. Touch drivers get station actions after exiting.
+      const touch = D.body.classList.contains('mb-touch');
+      if (nearSt && nearD < 45 && !mOpen && !(touch && isDriving?.())) {
+        const compact = D.body.classList.contains('explore');
         if (pSt !== nearSt || promptTouch !== touch || promptCompact !== compact || promptCut !== cutOn) {
           pSt = nearSt; promptTouch = touch; promptCompact = compact; promptCut = cutOn;
           showPrompt(nearSt, compact, touch);
