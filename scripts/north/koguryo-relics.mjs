@@ -44,7 +44,7 @@ function grassClump(m,x,y,z,h,col,n=5,sink=.028){
 
 // Short trails branch off the mapped footpaths. Keep both original paths
 // through the pine groves and the cart track at Ryonggang on the terrain.
-function trail(m,y,line,c){
+function trail(m,y,line,c,short=false){
   const edge=line.map(([x,z,w,level=y,slope=0],i)=>{
     const a=line[max(0,i-1)],b=line[min(line.length-1,i+1)];
     const dir=i?Math.atan2(b[1]-a[1],b[0]-a[0])+PI*.5:PI;
@@ -65,7 +65,8 @@ function trail(m,y,line,c){
       const n=Math.ceil(hypot(u[0]-v[0],u[2]-v[2])/.66);
       for(let k=0;k<n;k++){
         const [x,h,z]=mix(u,v,(k+.26)/n);
-        grassClump(m,x,h-.047,z,.093+.13*random(z,k),k%4?grass:straw,4);
+        if(short)grassClump(m,x,h-.088,z,.057+.043*random(z,k),k%4?grass:straw,4);
+        else grassClump(m,x,h-.047,z,.093+.13*random(z,k),k%4?grass:straw,4);
       }
     }
   }
@@ -145,9 +146,13 @@ function redPine(m,x,y,z,h,id){
   }
 }
 
-function marker(m,x,z,y,angle,two=false){
+function marker(m,x,z,y,angle,two=false,park=false){
   // The chamfered markers are modern interpretive stones.
   m.frame(x,z,angle,()=>{
+    if(park&&!m.near){
+      m.box(0,0,.653,.337,y-.269,y+1.477,0xe7e1d4);
+      return;
+    }
     m.box(0,0,.953,.512,y-.29,y+.113,ash);
     m.box(0,0,.782,.378,y+.113,y+.188,0xd9d5c7);
     const w=.308,b=y+.188,t=y+1.387,top=y+1.492,d=.117;
@@ -162,6 +167,7 @@ function marker(m,x,z,y,angle,two=false){
       m.face([-w,t,k],[w,t,k],[.198,top,k],[-.195,top,k],0xd6d2c9);
     }
     if(m.near){
+      if(park)markerBase(m,y,two);
       const a=two ? .166 : .108;
       shade(m,[[-a,b+.027,.142],[a,b+.027,.142],[a,t,.142],[-a,t,.142]],0xf1ede1,two?6:7);
     }
@@ -174,7 +180,7 @@ function steps(m,y,start,p,foot){
   const w=2.23,d=.409,n=10,h=p.rise/n,end=start+n*d;
   for(let i=0;i<n;i++){
     const v=y+p.rise-i*h,a=start+d*i,b=a+d;
-    const color=i<4?0xc5bdae:0x817e6d;
+    const color=p.park?(i<4?0xbeb6a1:0x696758):(i<4?0xc5bdae:0x817e6d);
     if(m.near){
       const cut=.27*w*sin(i*2.35);
       for(const [l,r] of [[-w/2,cut-.012],[cut+.012,w/2]]){
@@ -188,6 +194,7 @@ function steps(m,y,start,p,foot){
       m.face([cut-.017,v-h,b-.026],[cut+.017,v-h,b-.026],
         [cut+.017,v-.024,b-.026],[cut-.017,v-.024,b-.026],0x45412f);
       m.tread(0,a+d/2,w,d,v);
+      if(p.park)treadWear(m,v,b,w,i);
     }else{
       m.face([-w/2,v,b],[w/2,v,b],[w/2,v,a],[-w/2,v,a],color);
       m.face([-w/2,v-h,b],[w/2,v-h,b],[w/2,v,b],[-w/2,v,b],tint(color,.841));
@@ -216,6 +223,22 @@ function entrance(m,y,p,foot,lip){
   const width=finish===2?1.32:1.22,half=width/2;
   const end=foot-(foot-lip)*rise/(h+rise);
   const reservoir=finish===2;
+  if(p.park&&!m.near){
+    m.face([-a,level,from],[a,level,from],[a,top+.113,from],[-a,top+.113,from],0xe7dfcd);
+    const z=from+.143;
+    m.face([-half,level,z],[half,level,z],[half,top-.193,z],[-half,top-.193,z],finish?0xb7885d:0xb9ab95);
+    for(const s of sides){
+      const x=a*s;
+      m.tri([x,level,end],[x,level,lip],[x,top,lip],0xd4ccba);
+      m.face([x-.149,level,end],[x+.149,level,end],[x+.149,top+.147,lip],[x-.149,top+.147,lip],lime);
+    }
+    m.face(...rect(0,(lip+end)*.5,2*a,end-lip,level),rise?0xbfb8a3:0xa2a659);
+    if(!rise)return end;
+    const d=end+4.09;
+    m.face([-1.115,y,d],[1.115,y,d],[1.115,level,end],[-1.115,level,end],0x938b78);
+    for(const s of sides)m.face([1.115*s,y,d],[(a+1.31)*s,y,foot],[a*s,level,end],[1.115*s,level,end],0x809047);
+    return d;
+  }
   // Shade within the shallow rebate behind the protective door.
   m.face([-a,y-.35,lip],[a,y-.35,lip],[a,top,lip],[-a,top,lip],0x655c50);
   for(const s of sides){
@@ -251,7 +274,8 @@ function entrance(m,y,p,foot,lip){
     const shape=[[level-.117,end+.051],[level+.083,end+.142],
       [top+.152,lip+.067],[top-.065,lip+.003]];
     const edge=dx=>shape.map(([y,z])=>[x+dx,y,z]);
-    const left=edge(-.124),right=edge(.124);
+    const inside=p.park?.071:.124;
+    const left=edge(s>0?-inside:-.124),right=edge(s<0?inside:.124);
     m.face(...left,tint(c,.927));
     m.face(...right,tint(c,.927));
     for(const i of [0,1,2]){
@@ -267,11 +291,14 @@ function entrance(m,y,p,foot,lip){
   if(m.near){
     m.box(0,z+.055,width+.076,.23,level-.037,level+.102,ash);
     m.box(0,z+.028,width-.236,.117,top-.264,top-.187,0x786a55);
-    for(const u of [.24,.71]){
-      const v=level+u*h;
-      m.box(half-.154,z+.094,.126,.084,v,v+.088,0x766651);
+    if(p.park)portalStone(m,p,level,from,lip,end,half);
+    else{
+      for(const u of [.24,.71]){
+        const v=level+u*h;
+        m.box(half-.154,z+.094,.126,.084,v,v+.088,0x766651);
+      }
+      m.box(-half+.183,z+.081,.089,.077,level+.71,level+.932,reservoir?0x444d4e:0x776049);
     }
-    m.box(-half+.183,z+.081,.089,.077,level+.71,level+.932,reservoir?0x444d4e:0x776049);
     if(reservoir){
       for(const v of [.257,.613,1.359])m.box(0,z+.04,width-.304,.055,level+v,level+v+.047,0x465963);
     }
@@ -288,7 +315,7 @@ function entrance(m,y,p,foot,lip){
 // mounds the lower rings follow the hillside and there is no opening.
 function mound(m,rx,rz,y,h,color,id,opts={}){
   const {gate,power=.932,sx=0,sz=0}=opts;
-  const n=opts.broad ? (m.near?36:18) : gate ? (m.near?30:16) : (m.near?24:14);
+  const n=opts.broad ? (m.near?36:18) : gate ? (m.near?30:opts.park?14:16) : m.near?24:opts.park?12:14;
   const pow=x=>Math.sign(x)*abs(x)**power;
   const cut=gate?gate.rise+gate.h:h*.53;
   const a=gate?gate.a:0;
@@ -342,6 +369,18 @@ function mound(m,rx,rz,y,h,color,id,opts={}){
         tint(color,.712+.473*random(v,j)),4,.167);
     }
   }
+  if(m.near&&opts.park){
+    // Small patches follow the individual slope triangles. Cut grass is
+    // lower on the crest than on the two shoulders of each mound.
+    for(let i=0;i<n;i++)for(let j=0;j<(gate?3:2);j++){
+      const k=2+(i+j*3+id)%5;
+      const u=.139+.741*random(i,id*j+3);
+      const t=.124+.677*random(j,i+id*.337);
+      const a=mix(rows[k][i],rows[k][i+1],u),p=mix(a,rows[k+1][i],t);
+      const c=tint(color,.691+.552*random(i+j,id));
+      grassClump(m,p[0],p[1]-.019,p[2],.118-.009*k,c,3,.133);
+    }
+  }
   const top=[0,y+h,0],tip=rows.at(-1);
   for(let i=0;i<n;i++)m.tri(tip[i],tip[i+1],top,tint(color,1.032));
   if(gate)m.tri(tip[n],tip[0],top,tint(color,1.021));
@@ -367,11 +406,19 @@ function boulder(m,x,y,z,r,c,id) {
   }
   if(r>.54)m.rect(x,z,1.45*r,1.36*r,tip[1]);
 }
-function verge(m,x,z,y,w,d,col,id,count) {
+function verge(m,x,z,y,w,d,col,id,count,short=false) {
   if(!m.near)return;
   for(let i=0;i<count;i++){
     const a=x+(random(id,i)-.5)*w,b=z+(random(i+1,id)-.5)*d;
     const f=random(id+i,b);
+    if(short){
+      grassClump(m,a,y-.014,b,.085+.05*f,i%5?col:straw,4);
+      if(!(i%4)){
+        const st=radial(a,b,y+.105+.027*f,.11,1.344*i);
+        m.tri([a-.026,y-.03,b],[a+.036,y-.03,b],st,0x998f58);
+      }
+      continue;
+    }
     grassClump(m,a,y,b,.17+.159*f,i%5?col:straw,4);
     if(i%4===0){
       const st=radial(a,b,y+.292+.064*f,.181,1.344*i);
@@ -382,19 +429,256 @@ function verge(m,x,z,y,w,d,col,id,count) {
   }
 }
 
+// Seven courses flank the closed leaves on the hill and on the lower
+// ochre portal. The staggered stone on the returns meets the sloped coping.
+// None of these joints continues into a passage behind the closure.
+function portalStone(m,p,level,from,lip,end,half) {
+  const {a,rise,h,finish}=p,top=level+h,cap=from+.464;
+  const chalk=finish===1?0xede4ce:0xe8e2d6;
+  const stone=(j,i,s)=>tint(chalk,.92+.111*random(j+s,i));
+  const panel=(x,z,y,t,w,c)=>m.face([x-w/2,y,z],[x+w/2,y,z],[x+w/2,t,z],[x-w/2,t,z],c);
+  for(const s of sides){
+    const base=half+.333,x=s*(a-.074);
+    for(let j=0;j<7;j++){
+      const y=level+j*h/7,t=y+h/7;
+      const z=from+.036;
+      let left=base;
+      for(let i=0;left<a-.083;i++){
+        let v=left+.673+random(j,i)*.207-(!i&&j%2?.379:0);
+        if(v>a-.384)v=a-.086;
+        if(v-left<.067)break;
+        const u=s*(left+.013),k=s*(v-.013),c=stone(i,j,s);
+        m.face([u,y+.016,z],[k,y+.016,z],[k,t-.016,z],[u,t-.016,z],c);
+        m.face([u,t-.016,z],[k,t-.016,z],[k,t-.019,z-.031],[u,t-.019,z-.031],tint(c,.844));
+        left=v;
+      }
+      const below=lip+(end-lip)*(1-(j+.065)/7);
+      const above=lip+(end-lip)*(1-(j+.943)/7);
+      let w=from+.066;
+      for(let i=0;w<above-.071;i++){
+        let b=w+.673+random(j+9,i)*.277-(!i&&j%2?.259:0);
+        if(b>above-.346)b=above;
+        const u=w+.018,v=b-.014;
+        const q=b===above?v+(below-above)*.782:v;
+        m.face([x,y+.019,u],[x,y+.019,q],[x,t-.018,v],[x,t-.018,u],stone(j+3,i,s));
+        w=b;
+      }
+    }
+    const heel=s*(half+.147);
+    panel(heel,from+.373,level+.033,top-.181,.297,finish?0xe0d5c0:0xe1dbce);
+    const outside=s*(half+.302),inside=s*(half+.056);
+    for(const u of [outside,inside])panel(u,from+.371,level+.027,top-.159,.033,0xc1b9a9);
+    m.box(heel,from+.36,.348,.089,level-.028,level+.068,0xbab29f);
+    // A shallow drip edge and a broken damp line above the final course.
+    m.box(s*(a+base)*.5,from+.223,a-base,.137,top-.084,top-.035,0x817b6b);
+    for(let i=0;i<8;i++){
+      if(random(i,s+a)<.451)continue;
+      const x=s*(base+(a-base)*(.29+i)/8),z=from+.069;
+      m.tri([x-.022,top-.093,z],[x+.019,top-.093,z],[x+.009,top-.124-random(i,a)*.072,z],0xcfbfa2);
+    }
+  }
+  panel(0,cap,top-.149,top+.174,2*half+.809,0xe3ded3);
+  panel(0,cap+.011,top-.163,top-.11,2*half+.779,0xb9af9c);
+  const left=-half-.427,right=half+.427;
+  m.face([left,top+.174,cap],[right,top+.174,cap],
+    [right,top+.235,cap-.071],[left,top+.235,cap-.071],0xf2ead9);
+  for(let i=0;i<11;i++){
+    const x=-.876+i*.168;
+    if(random(i,h)<.57)panel(x,cap+.028,top-.123,top-.091+random(i,x)*.063,.026,0xd1ccbd);
+  }
+  // Leave the documented weathering on the two pale doors distinct from
+  // the darker, ochre-coloured closure on the eastern approach.
+  const z=from+.156;
+  for(const s of sides){
+    panel(s*(half-.124),z,level+.109,top-.18,.052,0x847662);
+    panel(s*(half-.186),z,level+.113,top-.182,.031,finish?0xa57547:0xc5b7a1);
+  }
+  panel(0,z+.043,top-.372,top-.225,2*half-.339,finish?0x956737:0xbcb39f);
+  panel(0,z+.049,top-.271,top-.19,2*half-.289,0x625744);
+  for(let i=0;i<12;i++){
+    const x=(i-5.5)*.068;
+    const c=finish?0xba8c59:rise?0xb9a389:0xbbaa8f;
+    const v=.151+.262*random(x,a);
+    m.tri([x-.027,level+.108,z],[x+.025,level+.108,z],[x+.023,level+v,z],tint(c,.919+.145*random(i,x)));
+  }
+  if(finish===1){
+    m.box(-.316,z+.047,.058,.071,level+.753,level+.856,0x564837);
+    m.beam([-.316,level+.788,z+.06],[-.316,level+.788,z+.164],.051,0x625337,6);
+  }else for(const u of [.226,.724]){
+    const t=level+u*h,q=half-.156;
+    m.box(q,z+.061,.076,.088,t,t+.098,0x786e57);
+    panel(q-.063,z+.108,t+.026,t+.062,.103,0x978970);
+  }
+}
+
+function treadWear(m,y,z,w,i) {
+  const v=z-.062;
+  for(const s of sides){
+    const u=s*(w/2-.071-.195*random(s,i));
+    const c=i>3?0x565543:0x8d8a62;
+    m.tri([u-.126,y+.024,v],[u+.122,y+.024,v],[u-.025,y+.025,v-.206],c);
+    if(i%3!==1)grassClump(m,u+s*.268,y-.026,v-.133,.043,0x758039,3,.086);
+  }
+  for(let j=0;j<7;j++){
+    if(random(i+.55,j)<.58)continue;
+    const x=(j-3)*.287+.074*sin(i*6.21+j);
+    const d=.024+.057*random(j,i),t=y-.043-.024*random(j,i);
+    m.tri([x-d,t,z+.024],[x+d,t,z+.024],[x,t-.078*random(i,j)-.027,z+.024],
+      i>3?0x4e4d3c:0x938762);
+  }
+}
+
+function markerBase(m,y,two) {
+  // A low irregular bedding stone and a recut shoulder beneath each marker.
+  const at=(j,b,h)=>[b*.662*cos(j*TAU/8),y+h,b*.394*sin(j*TAU/8)];
+  for(let i=0;i<8;i++){
+    const a=at(i,.932,.047),b=at(i+1,.932,.047);
+    m.face(a,b,at(i+1,1,-.13),at(i,1,-.13),i%2?0x968e7b:0xa79d8a);
+    m.tri(a,b,[0,y+.072,0],0xbeb5a1);
+  }
+  for(const s of sides){
+    for(const f of sides){
+      const a=(t,v,k)=>[s*t,y+v,f*k];
+      m.face(a(.471,.096,.258),a(.39,.182,.188),a(.387,.182,-.001),a(.471,.096,-.001),0xc9beaa);
+      m.face(a(0,.096,.258),a(.471,.096,.258),a(.39,.182,.194),a(0,.182,.194),0xdbd2c5);
+    }
+    m.face([s*.296,y+.201,.143],[s*.327,y+.201,.102],[s*.327,y+1.38,.102],[s*.296,y+1.38,.143],0xccc3b3);
+    m.face([s*.296,y+1.38,.143],[s*.327,y+1.38,.102],[s*.198,y+1.491,.095],[s*.191,y+1.492,.143],0xd9d2c1);
+  }
+  for(let i=0;i<11;i++){
+    const x=-.236+.047*i,y0=y+.213,z=.169;
+    const w=.021+.009*random(i,two?13:19);
+    m.tri([x-w,y0,z],[x+w,y0,z],[x,y0+.126*random(i,8)+.043,z],0xc3b099);
+  }
+}
+
+// Compact radial profiles replace the overlapping branch surfaces at a distance.
+// The lower stems in the grove tilt in different directions before turning
+// up towards the light. Keep the bases clear of all three entrance walks.
+function needleSpray(m,x,y,z,w,h,c,j,n=6,cross=true) {
+  const belt=times(n,i=>{
+    const a=TAU*i/n+j;
+    return radial(x,z,y+h*(.42+.209*sin(2.467*i+j)),w*(.907+.228*sin(8.211*i+j*.747)),a);
+  });
+  const tip=[x+w*.121*cos(j+.31),y+h,z+w*.133*sin(j+.31)];
+  if(!m.near){
+    // Four radial profiles retain the widest sprays. Alternate layers
+    // carry two horizontal chords for the view looking down from a hill.
+    const d=v=>(v[0]-x)**2+(v[2]-z)**2;
+    const edge=belt.slice().sort((a,b)=>d(b)-d(a));
+    for(const p of edge.slice(0,n===6?4:3))m.tri(p,[x,y,z],tip,c);
+    if(n===6&&cross){
+      m.tri(belt[0],belt[2],belt[4],tint(c,.826));
+      m.tri(belt[1],belt[3],belt[5],c);
+    }
+    return;
+  }
+  for(let i=0;i<n;i++){
+    const p=belt[i],q=belt[(i+1)%n];
+    m.tri(p,q,tip,tint(c,.914+.166*random(i,j)));
+    m.tri(q,p,[x,y,z],tint(c,.661+.162*random(j,i)));
+  }
+}
+
+function gravePine(m,x,z,y,h,i) {
+  const k=i*2.396,w=h*.0213,c=tint(i%4?0x405e35:0x566c3b,.84+.298*random(i,h));
+  const dx=h*.129*cos(k),dz=h*.133*sin(k),a=[x,y-.421,z];
+  const b=[x+dx*.371,y+h*.262,z+dz*.27];
+  const p=[x+dx*.56,y+h*.471,z+dz*.747],q=[x+dx,y+h*.839,z+dz];
+  if(!m.near){
+    for(const [u,v] of [[w*1.09,0],[0,w*1.09]]){
+      m.face([x-u,y-.181,z-v],[x+u,y-.181,z+v],[q[0]+u*.47,q[1],q[2]+v*.47],[q[0]-u*.47,q[1],q[2]-v*.47],bark);
+    }
+  }else{
+    const X=.303*(b[0]-x),Z=.303*(b[2]-z);
+    m.rect(x+X,z+Z,w*2.648+abs(2*X),w*2.648+abs(2*Z),y+h*.402);
+    trunk(m,a,b,w*1.428,w*.984,0x584737,6);
+    trunk(m,b,p,w*.985,w*.812,0x795139,6);
+    trunk(m,p,q,w*.814,w*.437,0x835034,5);
+    // Low exposed roots and the dark furrows on the near side of the trunk.
+    for(let j=0;j<3;j++){
+      const angle=k+j*TAU/3;
+      const toe=radial(x,z,y-.184,w*(2.19+.684*random(j,i)),angle);
+      m.beam([x,y+.369,z],toe,.148,0x5f462e,3);
+      const at=(r,u,h)=>radial(x+(b[0]-x)*h,z+(b[2]-z)*h,y+(b[1]-y)*h,w*r,u+angle);
+      m.tri(at(1.423,-.196,.04),at(1.439,.21,.065),at(1.11,.238,.642),0x3f372e);
+    }
+  }
+  for(let j=0;j<6;j++){
+    const t=j*.187,f=k+2.417*j;
+    const start=j?mix(p,q,t):mix(b,p,.539);
+    const r=h*(.281-j*.041),u=start[0]+cos(f)*r,v=start[2]+sin(f)*r;
+    const Y=y+h*(.443+.086*j),x0=(start[0]+u)*.5,z0=(start[2]+v)*.5;
+    const fork=[x0,Y-.031*h,z0];
+    if(m.near){
+      m.beam(start,fork,w*(.821-.094*j),0x6f4631,3);
+      m.beam(fork,[u,Y+.077*h,v],w*.383,0x755137,3);
+    }
+    const shade=tint(c,.912+.047*j);
+    const factor=m.near?1:1.055;
+    needleSpray(m,u,Y,v,h*(.253-j*.022)*factor,h*(.17-.003*j)*factor,shade,1.744*k+j,6,j<5);
+    if(j===0||j===2){
+      const f0=f+1.314,U=u+h*.159*cos(f0),V=v+h*.159*sin(f0);
+      if(m.near)m.beam(fork,[U,Y+.017*h,V],w*.36,0x5a452d,3);
+      needleSpray(m,U,Y-.038*h,V,h*.149,h*.112,tint(shade,.868),k+j,5);
+    }
+  }
+}
+
+// Pine litter lies in low islands on the cleared, gently sloping ground.
+// The level offsets follow the terrain inside the three entrance clearings.
+function needleBed(m,x,z,y,w,d,id,dry=false,slope=0) {
+  if(!m.near)return;
+  const n=14,c=dry?0x978e50:0x788741;
+  const point=(a,b,h)=>[x+a*w,y+h+zGrade(b),z+b*d];
+  const zGrade=b=>slope*b*d;
+  const ext=times(n,i=>{
+    const a=i*TAU/n,r=.84+.159*sin(i*3.873+id);
+    return point(cos(a)*r,sin(a)*r,.024);
+  });
+  for(let i=0;i<n;i++){
+    const a=ext[i],b=ext[(i+1)%n];
+    m.tri(a,b,point(.022,.041,.041),tint(c,.933+.114*random(id,i)));
+    const outer=p=>[x+(p[0]-x)*1.166,p[1]-.004,z+(p[2]-z)*1.166];
+    m.face(a,b,outer(b),outer(a),tint(dry?0x969a5e:0x89964e,.943+.092*random(i,id)));
+    for(let j=0;j<3;j++){
+      const r=.811*random(i*3+j,id),a=2.437*(3*i+j)+id;
+      const [u,h,v]=point(r*cos(a),r*sin(a),.049);
+      const dx=.071*cos(2.93*a),dz=.071*sin(2.93*a);
+      m.tri([u-dx,h,v-dz],[u+dx,h,v+dz],[u+dz*.36,h+.024,v-dx*.36],j%2?0xb4a164:0x837344);
+      if(j!==2)continue;
+      grassClump(m,u,h-.039,v,.102,dry?0xa69553:0x687237,4);
+    }
+  }
+}
+
+function clearingMargins(m) {
+  for(const [i,[x,z,y,w,d,dry,slope]] of [
+    [-10.6,12.27,-.156,5.61,3.61,true,-.008],[-5.11,13.44,-.167,3.53,2.48,true,-.01],
+    [6.484,10.522,-.15,4.49,2.641,true,-.003],[10.99,14.34,-.177,3.869,2.573,true,-.01],
+    [7.42,17.78,-.211,4.57,2.787,true,-.01],[-5.59,18.33,-.218,5.55,2.571,true,-.01],
+    [12.941,8.26,-.15,3.535,5.845,false],[14.11,-1.536,-.15,2.981,4.16,false],
+    [72.81,-84.113,9.246,4.974,3.284,false],[84.55,-83.537,9.25,3.641,2.603,false],
+    [86.141,-80.538,9.25,3.87,2.069,false],[74.656,-80.773,9.25,4.882,2.832,false],
+    [211.64,52.642,-9.35,4.41,2.929,true],[215.472,54.42,-9.35,3.18,2.011,true],
+    [225.394,54.568,-9.35,4.114,3.138,true],[230.832,52.85,-9.35,3.822,3.483,true],
+    [234.142,46.637,-9.35,4.014,4.678,false]
+  ].entries())needleBed(m,x,z,y,w,d,i,dry,slope);
+}
+
 export function jinpa(m){
   // The tomb numbers in older excavation reports and at the site differ.
   // Offsets start at the western OSM outline.
   const restored=(x,z,y,rx,rz,h,c,id,gate)=>{
     let end;
-    m.frame(x,z,0,()=>{end=mound(m,rx,rz,y,h,c,id,{gate});});
+    m.frame(x,z,0,()=>{end=mound(m,rx,rz,y,h,c,id,{gate:{...gate,park:true},park:true});});
     return z+end;
   };
-  const west=restored(.51,-1.63,-.064,10.53,10.23,4.48,0x93a455,7,
+  const west=restored(.51,-1.63,-.064,10.53,10.23,4.48,0x8b9b4e,7,
     {a:1.99,rise:0,h:1.941,finish:0});
-  const east=restored(220.8,39.6,-9.255,14.62,14.18,5.42,0xa6ad58,1,
+  const east=restored(220.8,39.6,-9.255,14.62,14.18,5.42,0xa29e51,1,
     {a:2.68,rise:0,h:2.078,finish:1});
-  const north=restored(79.4,-97.7,9.306,12.89,12.42,6.164,0x98a954,4,
+  const north=restored(79.4,-97.7,9.306,12.89,12.42,6.164,0x819c4a,4,
     {a:2.442,rise:1.64,h:2.012,finish:0});
   // The uncut mounds follow gradients sampled from the game terrain.
   for(const [x,z,y,rx,rz,h,sx,sz,c,id] of [
@@ -404,45 +688,66 @@ export function jinpa(m){
     [84.41,-39,3.65,11.12,10.9,4.51,-.055,-.111,0x93a250,6],
     [31.8,11.9,-.95,9.02,8.77,3.84,-.018,-.135,0x83984a,8],
     [54.4,-6.2,.94,10.67,10.04,4.22,-.029,-.142,0x9eab59,9]
-  ])m.frame(x,z,0,()=>mound(m,rx,rz,y,h,c,id,{sx,sz}));
+  ])m.frame(x,z,0,()=>mound(m,rx,rz,y,h,c,id,{sx,sz,park:true}));
   // Marker at the lower eastern entrance, the stone stair above the fork
   // and a much smaller stone in the pine grove beside the western trail.
-  marker(m,227.9,53.04,-9.313,-.105);
-  marker(m,85.37,-85.13,9.244,-.078,true);
-  marker(m,38.12,20.641,-2.209,-.052);
+  marker(m,227.9,53.04,-9.313,-.105,false,true);
+  marker(m,85.37,-85.13,9.244,-.078,true,true);
+  marker(m,38.12,20.641,-2.326,-.052,false,true);
   // The three short connections reach the mapped paths. The extra
   // ordinates follow the changes of slope at the edges of the clearings.
   trail(m,9.309,[[79.4,north,2.25],[79.49,-81.04,2.14],[80.241,-79.47,1.913],
     [81.658,-78.084,1.71,9.283,-.037],[82.501,-77.312,1.541,9.243,-.1],
-    [84.47,-75.386,1.32,9.05,-.102],[86.435,-73.921,1.14,8.837,-.102]],0x908161);
+    [84.47,-75.386,1.32,9.05,-.102],[86.435,-73.921,1.14,8.837,-.102]],0x5e5747,true);
   trail(m,-.074,[[.51,west,2.086],[.47,10.124,1.85],[.083,11.27,1.64],
     [.24,13.561,1.26,-.091],[.83,16.751,1.37,-.121],[1.42,20.812,1.23,-.166],
     [1.837,22.073,1.17,-.196,-.139],[2.5,24.177,1.05,-.838,-.306],
     [3.28,26.763,1.17,-1.617,-.306],[4.1,29.37,1.18,-2.412,-.306],
-    [4.68,32.07,1.174,-3.221,-.161],[5.167,34.122,1.31,-3.403,-.059]],0xaca078);
+    [4.68,32.07,1.174,-3.221,-.161],[5.167,34.122,1.31,-3.403,-.059]],0x958863,true);
   trail(m,-9.254,[[220.8,east,1.87],[220.61,54.82,1.75],[219.38,56.11,1.35],
-    [217.22,57.54,1.012],[214.474,58.253,1],[211.723,57.067,.87],[209.23,55.708,.72,-9.34]],0xafa475);
-  for(const [i,[x,y,z,h]] of [
-    [-10.9,-.11,12.5,11.4],[-5.94,-.23,20.6,12.12],[12.2,-.124,9.25,11.48],
-    [20.83,.57,-2.3,10.41],[21.74,-1.195,16.75,12.31],[35.72,-2.516,24.06,9.65],
-    [43.13,-2.19,18.55,11.64],[47.55,-1.57,12.87,10.53],[10.44,1.156,-14.23,9.4],
-    [20.91,2.971,-21.34,11.3],[44.7,3.344,-22.63,10.6],[63.77,2.92,-23.25,10.8],
-    [95.3,9.26,-85.9,10.5],[67.51,9.26,-80.26,10.24],[64.73,9.26,-99.92,9.53],
-    [87.7,9.41,-115.3,10.88],[71.35,9.4,-114.8,11.1],[154.57,-4.01,-16.74,11.98],
-    [162.44,-7.554,5.979,10.42],[190.72,-6.67,9.42,9.9],[202.76,-9.38,43.12,11.44],
-    [212.37,-8.32,18.12,10.88],[235.44,-9.31,24.91,11.72],[238.12,-9.32,43.05,10.814],
-    [227.42,-6.84,13.3,10.554],[-8.13,1.098,-15.27,9.421],[-15.4,-.12,-5.4,11.871],
-    [31.62,.895,-1.811,11.37],[28.73,1.689,-8.99,10.97],[23.7,-.007,3.633,12.04],
-    [94.253,9.295,-109.3,10.35],[97.64,9.278,-98.45,9.886],[80.994,9.443,-116.68,11.154],
-    [62.852,9.257,-90.97,10.77],[202.361,-9.326,31.44,10.718],[230.421,-8.834,20.473,11.13],
-    [244.471,-9.161,27.865,12.136]
-  ].entries())redPine(m,x,y,z,h,i+13);
+    [217.22,57.54,1.012],[214.474,58.253,1],[211.723,57.067,.87],[209.23,55.708,.72,-9.34]],0x9b935d,true);
+  // Additional trees fill the gaps between the forest clearings, behind
+  // the mounds and beside the western path. Heights follow the terrain grid.
+  clearingMargins(m);
+  for(const [i,[x,z,y,h]] of [
+    [-10.9,12.5,-0.154,11.4],[-5.94,20.6,-0.235,12.12],[12.2,9.25,-0.15,11.48],
+    [20.83,-2.3,0.559,10.41],[21.74,16.75,-1.181,12.31],[35.72,24.06,-2.525,9.65],
+    [43.13,18.55,-2.247,11.64],[47.55,12.87,-1.586,10.53],[10.44,-14.23,1.115,9.4],
+    [20.91,-21.34,2.954,11.3],[44.7,-22.63,3.38,10.6],[63.77,-23.25,2.97,10.8],
+    [95.3,-85.9,9.25,10.5],[67.51,-80.26,9.25,10.24],[64.73,-99.92,9.25,9.53],
+    [87.7,-115.3,9.398,10.88],[71.35,-114.8,9.388,11.1],[154.57,-16.74,-3.998,11.98],
+    [159.41,4.41,-7.438,10.42],[190.72,9.42,-6.699,9.9],[202.76,43.12,-9.409,11.44],
+    [212.37,18.12,-8.317,10.88],[235.44,24.91,-9.35,11.72],[238.12,43.05,-9.35,10.814],
+    [227.42,13.3,-6.806,10.554],[-8.13,-15.27,1.102,9.421],[-15.4,-5.4,-0.15,11.871],
+    [31.62,-1.811,0.907,11.37],[28.73,-8.99,1.673,10.97],[23.7,3.633,-0.007,12.04],
+    [94.253,-109.3,9.287,10.35],[97.64,-98.45,9.255,9.886],[80.994,-116.68,9.425,11.154],
+    [62.852,-90.97,9.246,10.77],[202.361,31.44,-9.359,10.718],[230.421,20.473,-8.864,11.13],
+    [244.471,27.865,-9.198,12.136],[4.66,19.43,-0.223,11.24],[-15.9,21.54,-0.244,13.67],
+    [-16.39,4.02,-0.15,12.94],[1.26,-19.28,1.901,12.78],[18.96,-11.82,1.268,11.36],
+    [-16.32,-14.65,0.551,12.45],[5.59,10.65,-0.15,13.42],[11.29,17.85,-0.208,9.97],
+    [-4.51,13.38,-0.163,11.83],[18.71,8.9,-0.232,12.18],[8.76,-19.96,2.133,10.92],
+    [-16.63,11.51,-0.15,13.71],[-10.45,-9.6,0.138,11.13],[58.87,24.81,-3.463,10.86],
+    [31.99,-19.29,3.249,13.26],[53.11,-18.58,2.723,12.0],[26.11,25.58,-2.448,13.66],
+    [55.31,8.27,-1.175,9.56],[41.16,-13.59,2.367,10.54],[46.04,3.53,-0.233,12.34],
+    [50.83,25.88,-3.192,10.06],[36.2,-7.62,1.626,11.68],[56.4,-82.44,9.126,13.2],
+    [63.04,-110.57,9.314,13.79],[102.11,-79.99,9.25,13.42],[56.23,-99.84,9.321,11.75],
+    [101.91,-105.61,9.327,11.65],[101.47,-113.31,9.44,11.25],[99.42,-91.75,9.25,12.45],
+    [95.06,-116.42,9.438,10.96],[56.21,-113.41,9.696,13.08],[94.42,-79.46,9.25,9.63],
+    [57.55,-106.13,9.427,13.78],[243.09,51.79,-9.35,11.02],[198.74,54.62,-9.978,10.4],
+    [199.28,23.26,-9.248,12.36],[198.93,13.33,-7.285,13.16],[242.28,36.42,-9.35,10.38],
+    [221.56,19.29,-8.565,12.28],[235.76,14.13,-7.084,9.64],[242.04,20.16,-8.867,12.27],
+    [207.49,23.21,-9.35,12.73],[28.98,-33.81,4.608,9.6],[53.71,-35.36,4.387,10.41],
+    [72.19,-55.47,5.94,10.48],[62.81,-48.99,5.568,11.93],[38.79,-29.45,4.194,10.55],
+    [72.85,-30.31,3.404,13.15],[227.11,-18.99,-2.777,11.58],[219.89,-30.96,-2.321,10.11],
+    [208.7,-18.55,-2.485,10.53],[218.31,-21.53,-2.542,10.31],[197.21,-29.2,-1.764,12.17],
+    [72.9,-77.71,9.234,10.61]
+  ].entries())gravePine(m,x,z,y,h,i+13);
   for(const s of sides){
-    verge(m,.51+s*4.84,10.22,-.115,6.38,2.62,grass,56+s,19);
-    verge(m,79.4+s*4.6,-82.313,9.248,5.47,3.22,0x809046,37+s,18);
-    verge(m,220.8+s*5,55.1,-9.322,5.14,2.5,0x8e9743,14+s,18);
-    verge(m,79.63+s*6.3,-79.944,9.216,6.25,3.41,0x969b51,79+s,21);
-    verge(m,.41+s*5.352,13.241,-.133,5.89,3.451,0x8c9546,35+s,19);
+    verge(m,.51+s*4.84,10.22,-.115,6.38,2.62,grass,56+s,19,true);
+    verge(m,79.4+s*4.6,-82.313,9.248,5.47,3.22,0x809046,37+s,18,true);
+    verge(m,220.8+s*5,55.1,-9.322,5.14,2.5,0x8e9743,14+s,18,true);
+    verge(m,79.63+s*6.3,-79.944,9.216,6.25,3.41,0x969b51,79+s,21,true);
+    verge(m,.41+s*5.352,13.241,-.133,5.89,3.451,0x8c9546,35+s,19,true);
     if(m.near)for(let i=0;i<6;i++){
       const k=.124+.132*random(i,s),c=i%3?0xaea48a:0x928777;
       boulder(m,.51+s*(2.86+i*1.245),-.12,9.89+random(i,4),k,c,i);

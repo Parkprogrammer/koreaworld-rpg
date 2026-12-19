@@ -1035,25 +1035,35 @@ for(const p of heritage) {
   checkKerb(p,traffic,x,z,yaw,pitch);
   await checkSurface(p);
   await checkApproach(p,x,z,y,yaw,pitch);
-  if(['pakyon','kuryongFalls','okryuValley','sangwon','ullim','suyang','rimyongsu'].includes(p.key)){
-    assert.equal(obj.material.customProgramCacheKey(),'north-falls');
+  if(['pakyon','kuryongFalls','okryuValley','sangwon','ullim','suyang','rimyongsu','pibongFalls'].includes(p.key)){
+    // Seasonal foliage can replace the mesh. Observe the live water material
+    // as motion is toggled, including the waterfall in the Pibong woods.
+    const water=scene.getObjectByName(p.name);
+    if(p.key==='pibongFalls'){
+      assert.ok(crowns.get(p.key)?.[1]);
+      assert.notEqual(water,obj);
+      assert.equal(obj.parent,null);
+      assert.equal(water.material.map,obj.material.map);
+      assert.notEqual(water.material,obj.material);
+    }
+    assert.equal(water.material.customProgramCacheKey(),'north-falls');
     const shader={...THREE.ShaderLib.lambert,uniforms:{}};
-    obj.material.onBeforeCompile(shader);
+    water.material.onBeforeCompile(shader);
     assert.match(shader.fragmentShader,/kpDrop.z>/);
     const {kpPatch,kpCrest,kpTime}=shader.uniforms;
     assert.ok(Number.isFinite(kpCrest.value));
     assert.ok(kpPatch.value instanceof Float32Array && kpPatch.value.length===4);
     const [u,v,width,height]=kpPatch.value;
     assert.ok(width>0 && height>0 && u>=0 && v>=0 && u+width<1 && v+height<1);
-    obj.material.onBeforeRender();
+    water.material.onBeforeRender();
     assert.ok(kpTime.value>=0 && kpTime.value<100);
     let disposed=0;
-    obj.material.addEventListener('dispose',()=>disposed++);
+    water.material.addEventListener('dispose',()=>disposed++);
     motion.matches=true;
     local.update({x,z},new Map(),collider);
     const still=scene.getObjectByName(p.name);
-    assert.equal(disposed,1);
-    assert.equal(still.material.map,obj.material.map,'Still water must reuse the atlas');
+    assert.equal(disposed,1,p.key);
+    assert.equal(still.material.map,water.material.map,'Still water must reuse the atlas');
     assert.notEqual(still.material.customProgramCacheKey(),'north-falls');
     motion.matches=false;
     local.update({x,z},new Map(),collider);
