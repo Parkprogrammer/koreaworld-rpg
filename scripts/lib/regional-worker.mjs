@@ -15,14 +15,15 @@ globalThis.fetch=async u=>{
   const f=u instanceof URL ? u : url(String(u).replace(/^\.?\//,''));
   return f.protocol==='file:' && fs.existsSync(f) ? new Response(fs.readFileSync(f)) : new Response(null,{status:404});
 };
-let msg;
+let msg,observer;
 globalThis.self={postMessage:v=>msg=v};
 globalThis.postMessage=self.postMessage;
 const kr=createKoreaStreamer({scene:null,manifest,assetUrl:p=>p});
 await kr.readyP;
 await import('../../src/chunk-worker.js');
 await self.onmessage({data:{type:'init',grid:manifest.grid,tables:WORKER_TABLES,overview,hanBridges:[],
-  roofPalette:ROOF_PALETTE,structs:read('data/road-structures.bin'),sm:url('structs/road-structs.js').href}});
+  roofPalette:ROOF_PALETTE,structs:read('data/road-structures.bin'),sm:url('structs/road-structs.js').href,
+  observePavement:(...args)=>observer?.(...args)}});
 assert.equal(msg.type,'ready');
 const cache=new Map();
 async function terrain(x,z) {
@@ -42,10 +43,12 @@ export async function workerFor({tx,tz,roads}) {
     terrainTiles.push(await terrain((tx>>1)+dx,(tz>>1)+dz));
   const [demBuf,...extraDemBufs]=terrainTiles.map(t=>t.data);
   const buffer=encodeChunk(tx,tz,[],roads);
-  function run(hd) {
+  function run(hd,full=false,inspect) {
+    observer=inspect;
     self.onmessage({data:{type:'build',lod:'near',buffer,demBuf,extraDemBufs,hd}});
+    observer=undefined;
     assert.equal(msg.type,'built',msg.message);
-    return msg.roadSegs;
+    return full ? msg : msg.roadSegs;
   }
   function groundAt(x,z) {
     const tile=terrainTiles.map(r=>r.t).find(t=>t.tx===Math.floor(x/1000) && t.tz===Math.floor(z/1000));

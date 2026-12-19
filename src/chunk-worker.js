@@ -171,6 +171,7 @@ function buildChunkMesh({ch, structures, lod, roofParts, arch:skip, nbBufs, xw, 
   const dbox = (...a) => box(detB, ...a), yAt = (Y, i, x, z) => Y[i] ?? ht(x, z) + Y;
   const ribbon = (P, w, dy, col, det, jFn, off = 0, uvS = .2, u0 = 0) => {
     const hw = w * .5, cols = dy[0] != null ? 1 : w > 16 ? 4 : w > 7 ? 2 : 1;
+    SM?.r(roadB.p.length/3,P.length*(cols+1),dy);
     let arc = P.arc || 0;
     for (let i = 0; i < P.length; i++) {
       if (i) arc += sl(P, i);
@@ -642,15 +643,17 @@ function buildChunkMesh({ch, structures, lod, roofParts, arch:skip, nbBufs, xw, 
     let d = 18;
     for (const [rx, rz, rr] of rbts) d = min(d, hypot(rx - x, rz - z) - rr);
     const me=ways[wi];
-    for (const [a,b,A,B,w,u,v,i,c,separate] of gAt(x, z)) {
-      if (separate || c > 4 || i === wi) continue;
-      const sd = segDist(x,z,a,b,A,B);
-      const dt = abs(ux*u+uz*v), o = ways[i];
-      const over = o.y>me.y || o.y===me.y && i>wi;
+    for (const g of gAt(x,z)) {
+      const i=g[7],c=g[8];
+      if (g[9] || c>4 || i===wi) continue;
+      const dt=abs(ux*g[5]+uz*g[6]), o=ways[i],w=g[4];
+      const over=o.y>me.y || o.y===me.y && i>wi;
+      if (dt>=.85 && !over) continue;
+      const sd=segDist(x,z,g[0],g[1],g[2],g[3]);
       // 고속,도시고속 일방 램프가 얕게(약 60도 안) 합류,분기하는 곳은 교차로가 아니므로 위에 그려지는 쪽 차선은 그대로 둔다
       if (dt < .85) { if (!(dt > .5 && c < 2 && me.c < 2 && o.o && me.o && !over)) d = min(d, sd - (w + 1.5)); }
       // 나란히 겹친 차도는 위에 그려지는 쪽(ry 큰 쪽)만 차선을 남긴다: 둘 다 지우면 올림픽대로 합류부처럼 넓은 민짜 아스팔트가 된다
-      else if (over && _st > .02 && _st < .98 && sd < w + 1.2) d = min(d, (sd - w) * 4);
+      else if (_st > .02 && _st < .98 && sd < w + 1.2) d = min(d, (sd - w) * 4);
     }
     return SM?.cross?.(x,z,ux,uz,d) ?? d;
   };
@@ -786,7 +789,7 @@ function buildChunkMesh({ch, structures, lod, roofParts, arch:skip, nbBufs, xw, 
         const d = street(...P[a], .5, wi) ? ext : fromCenter(P[a]) > 249.2 ? .35 : 0;
         if (d) rp[a] = extPt(P[a], P[b], d);
       }
-      ribbon(rp, w, ry, rCol, rCode + (SM?.paint?.(rp,P,r) || 0), rCode ? (ex, ez, i) => clamp((min(jc[i], ji(ex, ez, i)) + 6) / 24, 0, 1) : 0);
+      ribbon(rp, w, ry, rCol, rCode + (SM?.paint?.(rp,P,r) || 0), rCode ? (ex, ez, i) => clamp((min(jc[i], ex===P[i][0] && ez===P[i][1] ? 18 : ji(ex, ez, i)) + 6) / 24, 0, 1) : 0);
       // 고속화도로(c0)와, 끝이 고속화도로에 닿고 건물 없는 일방 램프(c1, c2)에는 보도를 깔지 않는다: 비탈을 따라 흰 띠(벽처럼 보임)가 생기던 것 (성수JC 2026-12-12)
       const hw = w * .5, noSw = !c || r.f>=REGIONAL_ROUTED && r.f<RFLAG_EXPLICIT || (r.o && c <= 2 && [P[0], P.at(-1)].some(p => onRoad(...p, 3, 0)) && !P.some((p, i) => i % 3 == 0 && [1, -1].some(s => [8, 16].some(d => hitsBldg(p[0] + norms[i][0] * s * (hw + d), p[1] + norms[i][1] * s * (hw + d))))));
       // Only ordinary ground approaches contribute estimated zebras.
@@ -912,7 +915,7 @@ function buildChunkMesh({ch, structures, lod, roofParts, arch:skip, nbBufs, xw, 
 
   const road = pk(roadB);
   // Finalise road surfaces even when no HD tile is available.
-  SM?.hd(road, hd, transfers);
+  SM?.hd(road,hd,transfers,activeTiles,quadFlip);
   const roadSegs = isNear ? ways.filter(w => w.c <= 7).map(({ c, w, f, b: bridge, pts, ys, s: sidewalkRuns, so, o }) => ({
     c, w, f, o, bridge, pts, ys, sidewalkRuns, sidewalkSide: 1,
     sidewalkSurfaces: so?.map((start, i) => road.pos.subarray(start, start + sidewalkRuns[i].length * 6)),
