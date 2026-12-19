@@ -59,6 +59,18 @@ try {
       throw Error('room transition did not recover from a loading error');
     if (!await loadRoom('home', 'Home', () => true)) throw Error('retry after loading error failed');
   }, transition);
+  for (const [width, height] of [[390, 844], [844, 390], [1280, 720], [2560, 720]]) {
+    await page.setViewportSize({ width, height });
+    await page.evaluate(async src => {
+      const { loadRoom } = await import(src);
+      await loadRoom('home', 'Home', () => {
+        const sky = document.querySelector('#room-transition .skyline');
+        const box = sky.getBoundingClientRect(), matrix = sky.getScreenCTM();
+        if (Math.abs(box.width / box.height - 5) > .01 || Math.abs(matrix.a - matrix.d) > .001)
+          throw Error('distorted loading skyline at ' + innerWidth);
+      });
+    }, transition);
+  }
   console.log('UI quality self-test passed');
 } finally {
   await browser.close();

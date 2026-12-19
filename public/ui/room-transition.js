@@ -12,7 +12,9 @@ const style = `
 #room-transition::backdrop { background:transparent; }
 #room-transition .skyline {
   position:absolute; bottom:0; left:50%; transform:translateX(-50%);
-  width:max(100%,620px); height:clamp(110px,31dvh,380px); pointer-events:none;
+  /* Scale both axes together. The side streets extend past the viewBox. */
+  width:auto; max-width:none; aspect-ratio:5 / 1; overflow:visible;
+  height:min(31dvh, max(168px, 30vw), 380px); pointer-events:none;
 }
 #room-transition .arrival {
   position:relative; display:grid; justify-items:center; gap:8px; width:min(80vw,600px);
@@ -46,13 +48,23 @@ const style = `
   #room-transition .track:before { animation:none; width:100%; }
 }`;
 
-const skyline = `<svg aria-hidden="true" class="skyline" viewBox="0 0 1200 240" preserveAspectRatio="none">
+const skyline = `<svg aria-hidden="true" class="skyline" viewBox="0 0 1200 240" preserveAspectRatio="xMidYMax meet">
   <defs>
     <pattern id="room-windows" width="36" height="32" patternUnits="userSpaceOnUse">
       <path fill="#abcce9" opacity=".24" d="M4 4h5v4H4zM14 4h5v4h-5zM24 14h5v4h-5zM4 24h5v4H4z"/>
       <path fill="#ffd58c" opacity=".82" d="M4 14h5v4H4zM24 24h5v4h-5z"/>
     </pattern>
   </defs>
+  <defs>
+    <pattern id="room-streets" width="480" height="240" patternUnits="userSpaceOnUse">
+      <path fill="#172c41" d="M0 85Q133 4 252 77T480 85V184H0Z"/>
+      <path fill="#101f31" d="M0 113H40V70H80V104H147V52H194V98H225V79H291V102H345V61H405V110H480V184H0Z"/>
+      <defs><path id="room-street-blocks" d="M0 94H64V130H102V76H134V116H174V135H210V105H236V120H281V48H322V99H360V77H384V132H411V67H452V94H480V180H0Z"/></defs>
+      <use href="#room-street-blocks" fill="#091729"/>
+      <use href="#room-street-blocks" fill="url(#room-windows)"/>
+    </pattern>
+  </defs>
+  <path fill="url(#room-streets)" d="M-6000 0H1V181H-6000ZM1199 0H7200V181H1199Z"/>
   <g fill="#c6e0ff" opacity=".65">
     <circle cx="237" cy="24" r="1.1"/><circle cx="544" cy="57" r="1.2"/><circle cx="769" cy="35" r=".9"/>
     <circle cx="972" cy="12" r="1.1"/><circle cx="350" cy="44" r=".8"/><circle cx="646" cy="15" r=".9"/>
@@ -65,14 +77,14 @@ const skyline = `<svg aria-hidden="true" class="skyline" viewBox="0 0 1200 240" 
   <defs><path id="room-blocks" d="M0 40H47V99H69V62H102V112H145V73H178V135H207V109H242V151H270V130H307V160H330V145H362V162H410V186H0ZM810 186V155H850V124H882V149H916V85H950V113H978V94H1008V60H1048V121H1092V71H1123V103H1146V18H1200V186Z"/></defs>
   <use href="#room-blocks" fill="#091729"/>
   <use href="#room-blocks" fill="url(#room-windows)"/>
-  <path fill="#0c1a2c" d="M0 180H1200V240H0Z"/>
+  <path fill="#0c1a2c" d="M-6000 180H7200V240H-6000Z"/>
   <g stroke="#09192b" fill="none">
     <path d="M308 157H902M461 128V188M748 128V188" stroke-width="6"/>
     <path d="M309 157Q411 156 461 128Q596 178 748 128Q804 155 895 157M461 127V111M748 127V111" stroke-width="3"/>
     <path d="M458 124L417 157M465 125L506 157M745 125L704 157M751 124L792 157" stroke-width="2"/>
   </g>
   <path stroke="#ffda92" stroke-width="2" stroke-dasharray="4 10" d="M347 155H863"/>
-  <path stroke="#a7c2df" opacity=".35" stroke-width="2" stroke-dasharray="28 9 5 52" d="M60 191H1171M210 213H991M345 225H909"/>
+  <path stroke="#a7c2df" opacity=".35" stroke-width="2" stroke-dasharray="28 9 5 52" d="M-6000 191H7200M-6000 213H7200M345 225H909"/>
   <path stroke="#ffcf7f" opacity=".5" stroke-width="2" d="M396 192h64m-51 6h36m-32 8h18m302-16h80m-72 7h44m-35 11h21M124 196h26m814-4h65"/>
 </svg>`;
 
