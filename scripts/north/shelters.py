@@ -18,6 +18,7 @@ import zlib
 import numpy as np
 import osmium as osm
 import shapely as geom
+from paging import decode
 from sources import FILES, KX, KZ, LON, LAT, MACRO, PUBLIC, country
 
 # Deliberately conservative. Allow unnamed platforms and reviewed, ordinary
@@ -135,7 +136,7 @@ class World:
             page, a, b = ref
             with (self.root / f'p_{page}.bin').open('rb') as f:
                 f.seek(a)
-                return zlib.decompress(f.read(b-a), -15)
+                return decode(zlib.decompress(f.read(b-a), -15))
 
     @lru_cache(4)
     def terrain(self, gx, gz):

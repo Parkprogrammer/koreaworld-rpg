@@ -1,6 +1,6 @@
 // V41 ambulance and fire engine light bars at night (gpu-a shots-1212-w 2: the ambulance bar looked dark in 6 night shots).
 //   The path: the agent's sr (siren) sets aSig bits 8 / 16 alternating at 3 Hz (src/traffic/index.js); syncHi copies them, plus 32 x slot,
-//   to the drawn instances (rIM); the traffic shader (traffic-meta veh) lights class 8 vertices (above 1.5 m, red near (0.6, <0.03, x) or
+//   to the drawn instances (rIM or hiIM), the traffic shader (traffic-meta veh) lights class 8 vertices (above 1.5 m, red near (0.6, <0.03, x) or
 //   blue near (x, >0.04, 0.55)): bit 8 the right side, bit 16 the left; with no bit the bar is dimmed (an idle vehicle drives dark).
 //   1) the ambulance (red left, blue right) and fire engine (red both sides) low-poly meshes carry class 8 bar vertices on both sides; the
 //      lit colour comes from the side (left red, right blue), not the vertex (the police car's bar is
@@ -93,7 +93,28 @@ st.pos.set(X, 0, Z); T.onTeleport(st.pos); scene.userData.xs = xs; scene.userDat
 for (const k of order) loaded.set(k, full.get(k)); cc++;
 for (let k = 0; k < 300; k++) T.update(1 / 10, st.pos, null, null);
 // the shader's side rule on the drawn instance: 1 right side lit, 2 left side lit, 3 both, 0 dark
-const drawn = ag => { const r = ag.im.rIM, n = [...r.sigA.subarray(0, r.count)].findIndex(v => Math.floor(v / 32) === ag.slot); if (n < 0) return null; const vS = Math.floor(r.sigA[n]); let q = Math.floor(vS * 0.125) % 4; if (q < 0.5 && vS % 4 > 2.5) q = 3; return q; };
+const checked = new Set();
+const drawn = ag => {
+  // A nearby engine is promoted to the detailed mesh. Ensure the signal
+  // reaches exactly one visible instance carrying both halves of the bar.
+  let phase = null;
+  for (const r of [ag.im.rIM, ag.im.hiIM]) {
+    if (!r?.visible) continue;
+    for (const value of r.sigA.subarray(0,r.count)) {
+      if (Math.floor(value / 32) !== ag.slot) continue;
+      assert.equal(phase, null, 'duplicate emergency light bar');
+      if (!checked.has(r)) {
+        const { red, blue } = cls(r);
+        for (const side of [0,1]) assert.ok(red[side] + blue[side] >= 12, r.name + ' bar side ' + side);
+        checked.add(r);
+      }
+      const vS = Math.floor(value);
+      phase = Math.floor(vS * .125) % 4;
+      if (!phase && vS % 4 > 2.5) phase = 3;
+    }
+  }
+  return phase;
+};
 for (const kind of ['ambulance', 'firetruck']) {
   const idle = T.agents.filter(a => a.kind === kind && a.active && !a.sr);
   const s = T.siren(kind);
