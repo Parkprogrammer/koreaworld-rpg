@@ -18,7 +18,8 @@ globalThis.fetch=async u=>{
 let msg,observer;
 globalThis.self={postMessage:v=>msg=v};
 globalThis.postMessage=self.postMessage;
-const kr=createKoreaStreamer({scene:null,manifest,assetUrl:p=>p});
+const kr=createKoreaStreamer({scene:null,manifest,assetUrl:p=>p,seoulOv:overview,
+  seoulTile:(x,z)=>nativeTiles.has(x+','+z) && terrain(x,z).then(v=>v.t)});
 await kr.readyP;
 await import('../../src/chunk-worker.js');
 await self.onmessage({data:{type:'init',grid:manifest.grid,tables:WORKER_TABLES,overview,hanBridges:[],

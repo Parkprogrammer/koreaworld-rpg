@@ -125,6 +125,14 @@ for(const [tx,tz,i,j] of [[-30,-7,-15,-5],[-30,-8,-16,-3],[-8,11,-3,5]]) {
 const {regionalChunk}=await import('../scripts/lib/paint-regions.mjs');
 const {workerFor}=await import('../scripts/lib/regional-worker.mjs');
 const {paintChunk}=await import('../public/traffic-ext/hd-roads.js');
+// Approach the Seoul DEM from a cold regional tile. In particular the
+// mountain road must not step from a national average to a local valley.
+for(const [tx,tz,x,z] of [[-1,-30,0,-14560],[-39,-3,-19000,-1260],[-38,-2,-19000,-700],[-33,-12,-16000,-5950]]) {
+  const {groundAt}=await workerFor(await regionalChunk(tx,tz));
+  for(let i=-100;i<=100;i+=5) {
+    assert.ok(abs(groundAt(x-.001,z+i)-groundAt(x,z+i))<.002,'Seoul seam '+[tx,tz,i]);
+  }
+}
 let samples=0,minimum=Infinity;
 for (const [tx,tz,x,z] of [[-65,32,-32000,16490],[-101,484,-50000,242070],[355,550,178000,275480]]) {
   const ch=await regionalChunk(tx,tz);

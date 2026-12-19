@@ -588,7 +588,7 @@ function horizonCover({mat,x0,z0,nx,nz}) {
   };
 }
 
-export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seoulTilesByNum, terrainDetailInstaller, onWorldChange }) {
+export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seoulTilesByNum, seoulTile, terrainDetailInstaller, onWorldChange }) {
   const O = manifest.origin, KB = KOREA_WORLD_BOUNDS;
   const toXZ = (la, lo) => [(lo - O.lon) * O.kx, -(la - O.lat) * O.kz], toLL = (x, z) => [O.lat - z / O.kz, O.lon + x / O.kx];
   let kov = null, atlas = null, horizon = null, mvtTpl = null, tplP = null, gHex = 0, sCtx = null;
@@ -714,7 +714,15 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulO
   function disableNorth() {
     if (north) switchWorld(null);
   }
-  const macroHeightAt = (x, z) => !kov || x < kov.x0 || z < kov.z0 || x > kov.x0 + (kov.nx - 1) * kov.cell || z > kov.z0 + (kov.nz - 1) * kov.cell ? 0 : sampleTri(kov.heights, kov.nx, kov.nz, kov.x0, kov.z0, kov.cell, x, z);
+  const inside=(t,x,z)=>t?Mn(x-t.x0,z-t.z0,t.x0+(t.nx-1)*t.cell-x,t.z0+(t.nz-1)*t.cell-z):-1;
+  const height=(t,x,z)=>sampleTri(t.heights,t.nx,t.nz,t.x0,t.z0,t.cell,x,z);
+  const macroHeightAt=(x,z)=>{
+    const h=inside(kov,x,z)<0 ? 0 : height(kov,x,z);
+    // Where the detailed DEM is unavailable, use the 100 m Seoul
+    // overview inside its coverage. Feather into the 2 km grid.
+    const d=inside(seoulOv,x,z);
+    return d>0 ? h+(height(seoulOv,x,z)-h)*Mn(1,d/850) : h;
+  };
   const macroCoverAt = (x, z) => { if (!kov) return 3; const i = Mr((x - kov.x0) / kov.cell), j = Mr((z - kov.z0) / kov.cell); return i < 0 || j < 0 || i >= kov.nx || j >= kov.nz ? 3 : kov.cover[j * kov.nx + i]; };
   const inKoreaTile = (tx, tz) => { const x = tx * TERRAIN_TILE_SIZE, z = tz * TERRAIN_TILE_SIZE; return x >= KB.x0 && x < KB.x1 && z >= KB.z0 && z < KB.z1; };
   const hasLandChunk = (tx, tz) => {
@@ -1408,14 +1416,29 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulO
       lruS(lakeC, `${tx},${tz}`, { pos: new Float32Array(lPos), idx: new Uint32Array(lIdx), bs: [lcx, lcy, lcz, r2 ** .5] }, 128);
     } else lruS(lakeC, `${tx},${tz}`, null, 128);
 
-    if (seoulTilesByNum) {
-      for (const [dx, dz, fl, vt] of atlas?.cfg?.nb || []) {
-        const nb = seoulTilesByNum.get((tx + dx) * 65536 + (tz + dz)); if (!nb || nb.n !== n) continue;
-        for (let a = 0; a < n; a++) for (let b = 0; b <= 8; b++) {
-          const dst = fl ? n - 1 - b : b, src = fl ? Mx(0, 4 - b) : Mn(104, 100 + b), w = b <= 3 ? 1 : (9 - b) / 6;
-          const dq = vt ? dst * n + a : a * n + dst, sq = vt ? src * n + a : a * n + src;
-          heights[dq] = nb.heights[sq] * w + heights[dq] * (1 - w); if (b <= 3) cover[dq] = nb.cover[sq];
-        }
+    // Both faces of a shared edge use the same native height. A diagonal
+    // neighbour also owns the corner where two regional tiles meet. Only
+    // request adjacent Seoul tiles, including on a cold regional arrival.
+    if(seoulTile || seoulTilesByNum) {
+      let weights,original;
+      for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++) {
+        if(!i && !j)continue;
+        const a=tx+i,b=tz+j,q=seoulTile ? seoulTile(a,b) : seoulTilesByNum.get(a*65536+b);
+        if(!q)continue;
+        const nb=await q;
+        if(!nb || nb.n!==n)continue;
+        weights ||= new Uint8Array(n*n);
+        original ||= heights.slice();
+        for(let v=Mx(0,100*j-6);v<Mn(n,n+100*j+6);v++)
+          for(let u=Mx(0,100*i-6);u<Mn(n,n+100*i+6);u++) {
+            const x=u-100*i,z=v-100*j,k=v*n+u;
+            const w=Mn(6,7-Mx(2-x,x-102,2-z,z-102));
+            if(w<=weights[k])continue;
+            weights[k]=w;
+            const p=Mn(104,Mx(0,z))*n+Mn(104,Mx(0,x));
+            heights[k]=(nb.heights[p]*w+original[k]*(6-w))/6;
+            if(w===6)cover[k]=nb.cover[p];
+          }
       }
     }
     await brk();
