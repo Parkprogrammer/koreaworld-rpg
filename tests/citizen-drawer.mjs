@@ -1117,8 +1117,11 @@ try {
   assert.equal(remote.pick,pair.original);
   const checkPhoneShape = async () => {
     const box = await page.locator('#ph.on').boundingBox();
-    assert.ok(box && Math.abs(box.width * 31 / 15 - box.height) < 1,
-      'phone must keep its 300 by 620 proportions at ' + JSON.stringify(page.viewportSize()));
+    const {width, height} = page.viewportSize();
+    const rotated = width > height && height <= 500 && width >= 450;
+    assert.ok(box && Math.abs(box.width * (rotated ? 15 / 31 : 31 / 15) - box.height) < 1,
+      'phone must keep its 300 by 620 proportions in either orientation at ' + JSON.stringify(page.viewportSize()));
+    assert.ok(box.x >= 0 && box.y >= 0 && box.x + box.width <= width && box.y + box.height <= height);
   };
   for (const [w,h] of [[320,568],[568,320],[844,390],[390,844]]) {
     await mobileSize(w,h);

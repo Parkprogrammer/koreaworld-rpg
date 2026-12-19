@@ -360,7 +360,7 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
   }
 
   function addCard(done, t, s, btns, e = '') {
-    const c = mkEl('div', { className: QI[23] + (done ? ' done' : ''), innerHTML: fmt(Q.cardTpl, { t, s, e, b: btns.map(([l], i) => `<button type=button data-i=${i}>${l}</button>`).join('') }) }, bodyEl);
+    const c = mkEl('div', { className: QI[23] + (done ? ' done' : ''), innerHTML: fmt(Q.cardTpl, { t, s, e, b: btns.map(([l], i) => `<button type=button data-i=${i}>${[QB.go, QB.mis, QB.warp].includes(l) ? l.replace(/^\S+\s+/, '') : l}</button>`).join('') }) }, bodyEl);
     c.querySelectorAll('button').forEach((el, i) => { el.onclick = btns[i][1]; });
     // 같은 이름 단추(지도에 표시 등)가 여러 카드에 있으므로 단추마다 카드 제목을 설명으로 이어 줌
     const tb = c.querySelector?.('b'); if (tb) { tb.id = `qcard-t${++qcN}`; c.querySelectorAll('button').forEach(el => el.setAttribute?.('aria-describedby', tb.id)); }
@@ -393,10 +393,10 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
       screens?.jobs(bodyEl, QSTAT.jobs, state.jobsDone, state.won);
     } else if (tab === QI[20]) for (const d of dists) {
       const g = !!state.visited[d.code], tag = d.status === 'enriched' ? QC.enriched : d.lm ? QC.spec + d.lm : QC.ready;
-      addCard(g, `${g ? '✅' : '⬜'} ${d.name} (${d.en})`, tag + (roofs[d.name] ? fmt(QC.roofDone, { h: roofs[d.name] }) : QC.roofNone) + (titles[d.name] ? ' 👑' : ''), [[QB.go, async () => { toggle(false); await teleport(d.tx, d.tz); visitDistrictAt(d.tx, d.tz); onToast?.(fmt(Q.warpToast, { n: d.name, l: d.lm ? ', ' + d.lm : '' })); }]]);
+      addCard(g, `${d.name} (${d.en})`, tag + (roofs[d.name] ? fmt(QC.roofDone, { h: roofs[d.name] }) : QC.roofNone) + (titles[d.name] ? ' 👑' : ''), [[QB.go, async () => { toggle(false); await teleport(d.tx, d.tz); visitDistrictAt(d.tx, d.tz); onToast?.(fmt(Q.warpToast, { n: d.name, l: d.lm ? ', ' + d.lm : '' })); }]]);
     } else if (tab === QI[21]) for (const p of photos) {
       const g = !!state.photos[p.id], th = thumbs.get(p.id);
-      addCard(g, `${g ? '📸' : '⬜'} ${p.name}`, `${p.gu}, ${p.tip}`, [[QB.go, async () => { startPhoto(p.id); await teleport(p.x + 18, p.z + 18); }], [QB.mis, () => startPhoto(p.id)]], th ? `<img class="${QI[24]}" src="${th}" alt="${p.name}" />` : '');
+      addCard(g, p.name, `${p.gu}, ${p.tip}`, [[QB.go, async () => { startPhoto(p.id); await teleport(p.x + 18, p.z + 18); }], [QB.mis, () => startPhoto(p.id)]], th ? `<img class="${QI[24]}" src="${th}" alt="${p.name}" />` : '');
     } else if (tab === CTAB) {
       const tok = ++cityTok;
       cityMod().then(cd => {
@@ -530,7 +530,7 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
       }).catch(() => {});
     } else if (tab === QI[13]) {
       addCard(tmOn, Q.era.title, Q.era.desc, [[tmOn ? QB.eraOn : QB.eraOff, () => toggleTimeMachineEra()]]);
-      for (const g of gates) addCard(!!state.gates[g.id], `${state.gates[g.id] ? '🏯' : '⬜'} ${g.name}`, `${g.gu}, ${g.desc}`, [[QB.warp, async () => { startTimeMachine(g.id); await teleport(g.x + 18, g.z + 24); }]]);
+      for (const g of gates) addCard(!!state.gates[g.id], g.name, `${g.gu}, ${g.desc}`, [[QB.warp, async () => { startTimeMachine(g.id); await teleport(g.x + 18, g.z + 24); }]]);
     }
   }
   const toggle = force => {

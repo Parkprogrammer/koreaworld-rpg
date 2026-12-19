@@ -536,6 +536,7 @@
     <div class="ui-hd"><b>메뉴</b><div class="ui-tabs"><button type="button" data-t="quick">홈</button><button type="button" data-t="places">내 장소</button><button type="button" data-t="set">설정</button><button type="button" data-t="help">도움말</button></div><button type="button" class="ui-x">닫기 <kbd>Esc</kbd></button></div>
     <div class="ui-nt" role="status"></div>
     <div class="ui-body" data-p="quick">
+      <div class="ui-overview">
       <div class="ui-me">
         <div id="ui-me"></div>
         <button type="button" class="ui-b" data-a="guide">처음 가이드 다시 보기</button>
@@ -546,8 +547,10 @@
         <button type="button" class="ui-tile" data-k="KeyM"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16m6-14v16"/></svg><b>전국 지도</b><kbd>M</kbd></button>
         <button type="button" class="ui-tile" data-c="phone-btn"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M11 18h2"/></svg><b>스마트폰</b><kbd>I</kbd></button>
       </div>
-      <div class="ui-here"><div><small>지금 위치</small><b id="ui-where"></b><small id="ui-ll"></small></div><div class="ui-acts"><button type="button" class="ui-b" data-a="save">⭐ 이곳 저장</button><button type="button" class="ui-b" data-a="link">🔗 위치 링크 복사</button></div></div>
+      <div class="ui-here"><div><small>지금 위치</small><b id="ui-where"></b><small id="ui-ll"></small></div><div class="ui-acts"><button type="button" class="ui-b" data-a="save">이곳 저장</button><button type="button" class="ui-b" data-a="link">위치 링크 복사</button></div></div>
       <div class="ui-favs" id="ui-favs"></div>
+      </div>
+      <div class="ui-sections">
       <details class="ui-group">
         <summary><b>나의 하루</b><small><span>목적지, 퀘스트, 권능</span> <strong id="ui-power-count"></strong></small></summary>
         <div id="ui-goal-shelf"></div>
@@ -596,10 +599,12 @@
           <button type="button" class="ui-tile" data-c="net-btn"><span>🌐</span><b>온라인 함께하기</b></button>
         </div>
       </details>
-      <div class="ui-acts"><button type="button" class="ui-b" data-a="unstuck">🧭 끼었을 때 가까운 길로 탈출</button></div>
+      <div class="ui-acts"><button type="button" class="ui-b" data-a="unstuck">끼었을 때 가까운 길로 탈출</button></div>
+      </div>
     </div>
     <div class="ui-body" data-p="places">
-      <div class="ui-acts"><button type="button" class="ui-b pri" data-a="save">⭐ 지금 위치 저장</button><span class="ui-note"><span id="ui-pn"></span>/12, 이 브라우저에만 저장됩니다</span></div>
+      <div class="ui-here"><div><small>지금 위치</small><b id="ui-place-name"></b><small id="ui-place-coords"></small></div><button type="button" class="ui-b pri" data-a="save">지금 위치 저장</button></div>
+      <div class="ui-acts"><span class="ui-note"><span id="ui-pn"></span>/12, 이 브라우저에만 저장됩니다</span></div>
       <div class="ui-list" id="ui-pl"></div>
       <div id="ui-undo" hidden><span role="status">장소를 삭제했어요</span> <button type="button" class="ui-b" data-a="undo">실행 취소</button></div>
       <p class="ui-empty">저장한 장소가 없습니다. 마음에 드는 곳에서 <b>지금 위치 저장</b>을 누르면 다음에 바로 돌아올 수 있습니다.</p>

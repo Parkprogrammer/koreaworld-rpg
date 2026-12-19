@@ -46,6 +46,23 @@ export function screens(game, ic) {
       stats.append(shell.querySelector('.qhdr'));
       head.firstChild.after(stats);
     }
+    if (index === 4) {
+      head.querySelector('strong').textContent = '메뉴';
+      const symbols = {
+        KeyJ:'quests', vehicle:'car', KeyV:'drive', KeyU:'train', 'race-btn':'route', KeyZ:'auto', KeyC:'view',
+        'life-pill':'life', 'npc-pill':'people', gov:'work', social:'pulse', whatif:'spark', pop:'people',
+        econ:'grid', news:'book', twin:'box', 'sim-btn':'monitor', photo:'camera', KeyT:'moon',
+        KeyN:'umbrella', KeyK:'shirt', 'net-btn':'talk', save:'star', link:'share', unstuck:'route',
+      };
+      for (const b of shell.querySelectorAll('.ui-group button > span:first-child')) {
+        const d = b.parentElement.dataset;
+        const key = symbols[d.sim || d.c || d.k || d.a];
+        if (key) b.innerHTML = ic(key,20);
+      }
+      for (const b of shell.querySelectorAll('[data-a=save],[data-a=link],[data-a=unstuck]')) {
+        b.insertAdjacentHTML('afterbegin', ic(symbols[b.dataset.a],17));
+      }
+    }
     shell.prepend(head);
     shell.classList.add('world');
   }
@@ -152,7 +169,6 @@ export function screens(game, ic) {
 
   function settings(root, snap) {
     const shell = root.querySelector('.ui-card');
-    header(shell, 4);
     const panel = shell.querySelector('[data-p=set]');
     let rail = panel.querySelector('.settings-rail');
     if (!rail) {

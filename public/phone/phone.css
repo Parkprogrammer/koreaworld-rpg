@@ -692,3 +692,55 @@ body.mb-touch #ph:has(#ph-chat) .ph-hb::before { top: -16px; }
   #ph .ph-v .ph-dk { margin-bottom:10px; }
   #ph .ph-v .ph-launch { margin-top:10px; }
 }
+
+/* A landscape phone has room for two columns. Keep the app grid and the
+   conversation visible while the other column shows context and actions. */
+@container (min-width:400px) {
+  #ph .ph-b { padding:6px; border-radius:32px; }
+  #ph .ph-s { border-radius:27px; }
+  #ph .ph-st { height:24px; padding:2px 24px 0; font-size:12px; }
+  #ph .ph-st::after { width:68px; height:15px; top:5px; margin-left:-34px; }
+  #ph .ph-hb { bottom:7px; width:100px; margin-left:-50px; }
+  #ph .ph-v { padding-bottom:18px; }
+  #ph .ph-v:has(> .ph-launch) {
+    display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);
+    grid-template-rows:auto auto; align-content:space-evenly; align-items:center;
+    padding:0 14px 18px; gap:6px 14px;
+  }
+  #ph .ph-v .ph-w { margin:0; }
+  #ph .ph-local strong { font-size:30px; }
+  #ph .ph-w .ph-local button b { font-size:16px; }
+  #ph .ph-w small, #ph .ph-label { font-size:12px; }
+  #ph .ph-agenda { margin:8px 0 0; padding:6px; border-radius:15px; }
+  #ph .ph-agenda button:first-child { gap:4px; }
+  #ph .ph-agenda b { font-size:13px; }
+  #ph .ph-v .ph-w button { min-height:44px; }
+  #ph .ph-v button.ph-pill { margin:0 auto; min-height:44px; font-size:14px; }
+  #ph .ph-v > .ph-g:is(.ph-launch,.library,.opened), #ph .ph-v .ph-dk {
+    gap:4px; padding:4px; margin:0; border-radius:16px;
+  }
+  #ph .ph-v .ph-a { font-size:12px; gap:2px; min-height:44px; }
+  #ph .ph-v .ph-a i { width:clamp(36px,6.8cqw,48px); height:clamp(36px,6.8cqw,48px); border-radius:10px; }
+  #ph .ph-label { padding-left:8px; margin:0; }
+  #ph .ph-v .ph-a i.tiles { padding:4px; gap:2px; grid-template-rows:1fr 1fr; }
+  #ph .ph-v .tiles i { width:100%; height:100%; border-radius:4px; }
+  #ph .ph-title { font-size:18px; margin:10px; }
+  #ph .ph-v:has(#ph-chat) {
+    display:grid; grid-template-columns:minmax(154px,34%) minmax(0,1fr);
+    grid-template-rows:44px auto minmax(0,1fr) 44px; gap:4px 10px; padding:0 12px 32px;
+  }
+  #ph .ph-c.cv:has(> #ph-chat) { display:contents; }
+  #ph .ph-v:has(#ph-chat) .ph-h { padding:0; gap:2px; }
+  #ph .ph-v:has(#ph-chat) .ph-h b { font-size:14px; }
+  #ph .ph-v:has(> .opened) {
+    display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);
+    grid-template-rows:auto auto auto; align-items:center; gap:8px; padding:8px 14px 28px;
+  }
+  #ph .ph-v > .ph-g.opened { grid-area:1/2/4/3; grid-template-columns:repeat(3,minmax(0,1fr)); }
+  #ph .ph-v:has(> .opened) .ph-title { margin:0; text-align:center; }
+  #ph .chd, #ph .chd + .lmb { grid-column:1; margin:0; min-width:0; overflow:auto; }
+  #ph-chat { grid-area:1/2/4/3; min-height:90px; }
+  #ph-chat + .chips { grid-area:4/1; margin:0; }
+  #ph-chat ~ .cin { grid-area:4/2; min-width:0; }
+  #ph-chat ~ .cin input { min-width:0; }
+}

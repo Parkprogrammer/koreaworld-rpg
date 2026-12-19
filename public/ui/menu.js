@@ -107,7 +107,7 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
     keyboard = !keyboard;
     helpFind.value = ''; $('ui-help').replaceChildren(); showHelp();
   };
-  for (const group of root.querySelectorAll('[data-p="quick"] > details')) {
+  for (const group of root.querySelectorAll('[data-p="quick"] .ui-sections > details')) {
     group.ontoggle = () => { if (group.open) group.scrollIntoView({ block: 'nearest' }); };
   }
 
@@ -123,6 +123,8 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
     for (const b of root.querySelectorAll('.ui-body')) b.hidden = b.dataset.p !== t;
     const p = here();
     $('ui-where').textContent = where() || '알 수 없는 곳'; $('ui-ll').textContent = `${p.lat}, ${p.lon}`;
+    $('ui-place-name').textContent = $('ui-where').textContent;
+    $('ui-place-coords').textContent = $('ui-ll').textContent;
     $('ui-pn').textContent = s.places.length;
     $('ui-pl').innerHTML = s.places.map((q, i) => `<div class="ui-li"><div><b>${esc(q.n)}</b><small>${q.lat.toFixed(4)}, ${q.lon.toFixed(4)}</small></div><button type="button" class="ui-b pri" data-go="${i}">이동</button><button type="button" class="ui-b" data-rn="${i}">이름</button><button type="button" class="ui-b" data-del="${i}">삭제</button></div>`).join('');
     root.querySelector('.ui-empty').hidden = !!s.places.length;
@@ -130,6 +132,7 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
     $('ui-favs').innerHTML = s.places.slice(0, 6).map((q, i) => `<button type="button" class="ui-b" data-go="${i}">⭐ ${esc(q.n)}</button>`).join('');
     for (const b of root.querySelectorAll('[data-g]')) { b.classList.toggle('on', !!s[b.dataset.g]); b.setAttribute('aria-pressed', !!s[b.dataset.g]); }
     const r = root.querySelector('[data-r]'); r.value = s.sens; r.nextElementSibling.textContent = s.sens.toFixed(1);
+    G()?.screens?.header(root.querySelector('.ui-card'), 4);
     root.classList.toggle('settings-open', t === 'set');
     if (t === 'set') {
       showSky();
@@ -178,7 +181,7 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
     showGoal();
     const me = (q = {}) => {
       const xp = q.xp || 0, lv = Math.floor(Math.sqrt(xp / 150)) + 1, a = 150 * (lv - 1) ** 2, b = 150 * lv * lv;
-      $('ui-me').innerHTML = `<div class="ui-av" aria-hidden="true">${['🙂', '🎒', '🧭', '🦸', '🚀'][Math.min(4, lv >> 1)]}</div><div class="ui-mi">
+      $('ui-me').innerHTML = `<div class="ui-mi">
         <b>Lv.${lv} <span>${TITLE[Math.min(6, lv - 1)]}</span></b><small>XP ${xp.toLocaleString()} / ${b.toLocaleString()}</small>
         <i><u style="width:${Math.round((xp - a) / (b - a) * 100)}%"></u></i></div>`
         + `<div class="ui-st"><span><b>${(q.won || 0).toLocaleString()}원</b>지갑</span><span><b>${(q.visitedDistricts || 0) + Object.keys(s.rg).length}/${RTOT()}</b>지역 도감</span><span><b>${s.places.length}</b>내 장소</span><span><b>${s.pt.m}분</b>오늘</span></div>`;

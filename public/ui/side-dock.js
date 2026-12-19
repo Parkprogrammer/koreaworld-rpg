@@ -67,6 +67,18 @@ body.mb-land #god-wish.min{max-width:min(300px,36vw)!important}
 body.mb-touch:has(#god-wish:not(.min)) :is(#npc-life,#god-q){visibility:hidden!important}
 /* 질문은 역의 결제, 가게의 상호작용과 장소 설명을 읽는 동안 시간을 쓰지 않는다. */
 body.mb-touch:has(.ci-prompt[style*="block"],#hud.xp) #god-q{visibility:hidden!important}
+/* Keep the question off the wish, stick and context buttons in landscape. */
+body.mb-land #god-q {
+  --question-left:max(50vw - 136px,min(316px,36vw + 16px));
+  left:calc(var(--mb-l,0px) + var(--question-left))!important;
+  max-width:calc(100vw - var(--question-left) - 16px - var(--mb-l,0px) - var(--mb-r,0px))!important;
+  transform:none!important;
+}
+body.mb-land:not(.road-drive,.nearby-mode):has(#mb-ctx > button:not([hidden], [style*="display: none"])) #god-q {
+  --question-left:clamp(138px,100vw - 446px,min(316px,36vw + 16px));
+  max-width:max(148px,100vw - var(--question-left) - 274px - var(--mb-l,0px) - var(--mb-r,0px))!important;
+}
+body.mb-land #god-q .c {flex-wrap:wrap}
 body.mb-land #god-q .sd-grip{pointer-events:auto;touch-action:none}
 body.mb-land #god-q .sd-grip::after{content:"";position:absolute;inset:-3px -18px -10px}
 body:has(#koop-me) #npc-prompt{visibility:hidden!important}

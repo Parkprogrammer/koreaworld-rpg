@@ -155,3 +155,53 @@ body.explore .ci-game .ci-x {
   background:#ffffff14; color:white; border:var(--task-rule); border-radius:10px;
 }
 body.explore .ci-game .ci-x:hover { background:#ffffff24; }
+
+/* Secondary actions keep the same hit area when their text is short. */
+html body.explore :is(#ui-menu .ui-card,#life-win,#npc-drawer:not(.at-table),#bigmap,#sw-srch .sw-card,.ci-panel,#ui-coach) :is(button,summary,input[type=search],select) {
+  box-sizing:border-box; min-height:var(--control-size); min-width:var(--control-size);
+}
+html body.explore :is(#ui-menu .ui-card,#life-win,#npc-drawer:not(.at-table),#bigmap,#sw-srch .sw-card,.ci-panel,#ui-coach) :is(button,summary,input,select):focus-visible {
+  outline:2px solid var(--task-sky); outline-offset:-2px;
+}
+html body.explore :is(#life-win nav,#life-win .lf-bd,.world .world-foot,.world .settings-rail,.world .job-list,#npc-drawer .npc-body,#sw-srch .results) button,
+html body.explore #npc-drawer:not(.at-table) :is(summary,select),
+html body.explore #quest-modal .job-stats summary,
+html body.explore #ui-menu .ui-card :is(.gd-me button,.ui-group summary,.ui-li button),
+html body.explore #bigmap .world :is(.mp-b,.map-shortcuts) {font-size:var(--control-type)}
+html body.explore #npc-drawer:not(.at-table) details > summary {
+  padding:10px 0; color:var(--task-sky); cursor:pointer; line-height:1.6;
+}
+html body.explore :is(#gov-win,#pp-win,#soc-win,#wi-win,#tw-win,#ui-god) label:has(input[type=checkbox]) {
+  display:inline-flex; align-items:center; gap:8px; min-height:var(--control-size); cursor:pointer;
+}
+html body.explore :is(#gov-win,#pp-win,#soc-win,#wi-win,#tw-win,#ui-god) input[type=checkbox] {
+  flex:none; width:18px; height:18px; margin:0; accent-color:var(--task-accent);
+}
+html body.explore #ui-menu .ui-card .ui-b.pri {min-height:var(--primary-size)}
+html body.explore:not(.mb-touch) #ui-coach .uc-top button {font-size:var(--control-type);padding-inline:12px}
+html body.explore.mb-touch #ui-coach.open {grid-template-columns:minmax(0,1fr) var(--control-size) var(--control-size)}
+html body.explore #ui-coach .uc-top button {margin:0}
+html body.explore #keys #keys-toggle {font-size:var(--control-type);min-height:var(--control-size);box-sizing:border-box}
+html body.explore #bigmap .world #map-scopes {gap:8px}
+html body.explore #bigmap .world #map-scopes button {text-align:center}
+
+/* A timed question needs its own inset above the landscape controls. */
+html body.explore.mb-land #god-q {
+  top:calc(54px + var(--mb-t)) !important;
+  max-height:calc(100dvh - 62px - var(--mb-t) - var(--mb-b));
+  padding:9px 10px;
+}
+html body.explore.mb-land.nearby-mode:has(#god-q.on) {
+  --question-inset:clamp(138px,100vw - 554px,274px);
+}
+html body.explore.mb-land.nearby-mode:has(#god-q.on) #hud:not(.xp) #where {
+  max-width:calc(var(--question-inset) - 20px);
+}
+html body.explore.mb-land.nearby-mode #god-q {
+  --question-left:var(--question-inset,138px);
+  max-width:calc(100vw - var(--question-left) - 232px - var(--mb-l) - var(--mb-r)) !important;
+}
+html body.explore.mb-land #god-q .c {gap:4px}
+html body.explore.mb-land #god-q p {margin:4px 0 6px; font-size:var(--body-type)}
+body.mb-land:has(#god-q.on):not(:has(#hud.xp,#god-wish:not(.min))) #explore-use #use-action {padding:0}
+body.mb-land:has(#god-q.on):not(:has(#hud.xp,#god-wish:not(.min))) #use-action span {display:none}

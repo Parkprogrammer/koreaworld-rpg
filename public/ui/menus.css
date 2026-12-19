@@ -326,14 +326,6 @@ body.explore #journey-yut-board [data-yut=quit] {color:#f4f8ff;background:#fffff
 }
 
 
-/* Saved locations share the pause menu navigation, with room for the empty state. */
-body.explore #ui-menu:not(.settings-open) .ui-card:has([data-p=places]:not([hidden])) {
-  height:auto;max-height:min(80dvh,640px);max-width:min(600px,96vw);background:var(--menu-surface);
-  border:var(--menu-rule);border-radius:18px
-}
-body.explore #ui-menu:has([data-p=places]:not([hidden])) .ui-tabs button {border-radius:0;background:none;border-bottom:2px solid transparent;color:var(--menu-muted)}
-body.explore #ui-menu:has([data-p=places]:not([hidden])) .ui-tabs .on {border-color:var(--menu-gold);color:#fff}
-body.explore #ui-menu [data-p=places] {padding:18px;min-height:0}
 body.explore #ui-menu [data-p=places] .ui-empty {font-size:14px;line-height:1.65;word-break:keep-all;margin:0 0 12px}
 body.explore #ui-menu [data-p=places] .ui-acts {flex-wrap:wrap}
 body.explore #sp-cd button:focus-visible,body.explore .sp-ui button:focus-visible {outline:2px solid #aad5ff}

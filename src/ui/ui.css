@@ -337,8 +337,13 @@ body.zl #hud::after { content: ""; position: absolute; right: 4px; top: 4px; wid
     left: 50%; margin-left: max(-180px, -45.5vw, (28px - 100dvh) * 15 / 62);
   }
 }
-@media (max-height: 580px) {
-  #ph { left: 12px; margin-left: 0; width: min(330px, 100vw - 24px); height: calc(100dvh - 20px); aspect-ratio: auto; }
+/* Rotate the same frame on short landscape screens so apps stay readable. */
+@media (orientation: landscape) and (max-height: 500px) and (min-width: 450px) {
+  #ph {
+    aspect-ratio: 31 / 15;
+    width: min(744px, 100vw - 24px, (100dvh - 24px) * 31 / 15);
+    left: 50%; margin-left: max(-372px, 12px - 50vw, (24px - 100dvh) * 31 / 30);
+  }
 }
 @media (prefers-reduced-motion: reduce) { #ph, #ph:is(.pending,.on) { transition: none; } }
 /* 홈은 바로 쓸 도구와 현재 위치를 먼저, 나머지는 목적별로 펼친다. */

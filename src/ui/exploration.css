@@ -144,8 +144,8 @@ body.explore:has(#explore-marker:not([hidden])) #hud:not(.xp) .hm-a[data-route] 
 html body.explore:has(#explore-marker:not([hidden])):has(#hud-me .hm-a[data-route]) #npc-life-btn {
   left: calc(var(--edge-x) + 46px) !important;
 }
-body.explore.mb-touch #npc-life-btn::after { content: ''; position: absolute; inset: -8px -3px; }
-html body.explore.mb-touch #npc-life-btn { font-size: 11px !important; bottom: auto !important; }
+body.explore.mb-touch #npc-life-btn::after { content: ''; position: absolute; inset: -9px -3px; }
+html body.explore.mb-touch #npc-life-btn { font-size: 12px !important; bottom: auto !important; }
 
 /* The base of the stem marks the projected endpoint. A sideways arrow replaces it outside the view. */
 #explore-marker {
@@ -642,3 +642,22 @@ body.hm-in.explore #hm-bar i { background: #a8deff; }
 body.explore:not(.mb-touch) #keys-pop {
   max-height: max(150px, calc((100dvh - var(--hud-top) - 104px) / var(--uiz, 1)));
 }
+
+/* Group time and news in a single row on phones. Only the hit area grows. */
+html body.explore #hud:not(.xp) {min-height:var(--control-size); box-sizing:border-box}
+html body.explore #hud:not(.xp) #where {font-size:var(--detail-type)}
+html body.explore #hud-time :is(#ui-clock,#nw-pill) {
+  box-sizing:border-box; min-height:var(--control-size); min-width:var(--control-size);
+  border-block:calc((var(--control-size) - 24px) / 2) solid transparent;
+  background-clip:padding-box; border-radius:20px; font-size:var(--detail-type);
+}
+html body.explore.mb-touch #hud-time {
+  position:fixed; z-index:6; top:calc(var(--edge-y) + 44px); left:calc(var(--edge-x) + var(--radar) + 6px);
+  display:flex; align-items:center; gap:4px; pointer-events:none;
+}
+html body.explore.mb-touch #hud-time :is(#ui-clock,#nw-pill) {
+  position:relative; inset:auto; pointer-events:auto; white-space:nowrap; padding-inline:4px;
+}
+html body.explore.mb-port {--hud-top:calc(var(--edge-y) + max(92px,var(--radar) + 4px))}
+html body.explore.mb-land {--hud-top:calc(var(--edge-y) + max(84px,var(--radar) + 4px))}
+html body.explore.mb-land #hud-time {top:var(--edge-y); left:calc(var(--edge-x) + max(80px,var(--radar)) + 8px)}

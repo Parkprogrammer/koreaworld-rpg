@@ -1,9 +1,9 @@
 /* Full-screen game menus */
 /* One frame, with native controls and handlers inside each screen. */
-html body.explore :is(#quest-modal,#ui-menu.settings-open,#npc-drawer:not(.at-table),#sw-srch,#bigmap) {
+html body.explore :is(#quest-modal,#ui-menu:has(.world),#npc-drawer:not(.at-table),#sw-srch,#bigmap) {
   padding: 0; background: #07142450; backdrop-filter: blur(10px);
 }
-html body.explore :is(#life-win,#npc-drawer:not(.at-table) .npc-shell,#quest-modal .qpanel,#ui-menu.settings-open .ui-card,#sw-srch .sw-card,#bigmap .map-panel).world {
+html body.explore :is(#life-win,#npc-drawer:not(.at-table) .npc-shell,#quest-modal .qpanel,#ui-menu:has(.world) .ui-card,#sw-srch .sw-card,#bigmap .map-panel).world {
   --space: clamp(18px,4.2vw,86px); --gold: #ffdb7d; --soft: #c2d2e3; --rule: 1px solid #d5e7ff29;
   --head: clamp(64px,11vh,100px); --foot: clamp(74px,11.5vh,96px);
   box-sizing: border-box; position: fixed; inset: 0; transform: none; zoom: 1;
@@ -27,7 +27,7 @@ html body .world .world-head [role=navigation] button {
 html body .world .world-head button[aria-current] { color: var(--gold); background: linear-gradient(transparent,#ffda7829); box-shadow: inset 0 -3px; }
 html body .world .world-head [role=navigation] button:hover { color: white; background-color: #ffffff10; }
 html body .world .world-head kbd { margin-left: auto; padding: 2px 6px; border: var(--rule); border-radius: 5px; font: 600 11px system-ui; }
-html body.explore :is(#life-win .lf-x,#npc-drawer #ni-close,#quest-modal .qclose,#sw-srch #sw-x,#bigmap .map-x,#ui-menu.settings-open .ui-x) {
+html body.explore :is(#life-win .lf-x,#npc-drawer #ni-close,#quest-modal .qclose,#sw-srch #sw-x,#bigmap .map-x,#ui-menu:has(.world) .ui-x) {
   background: transparent; color: white; border: 0; width: 44px; height: 44px; margin: 0 -9px 0 0; font-size: 0;
 }
 html body.explore .world .world-foot {
@@ -42,15 +42,15 @@ html body.explore .world .world-foot button:last-child, html body #q-body[data-s
   background: #f6f9fc; color: #101c30; min-width: 148px;
 }
 html body.explore .world .world-foot button:hover { filter: brightness(.84); }
-html body.explore :is(#ui-menu.settings-open .ui-tabs,#quest-modal .qtabs,#npc-drawer:not(.at-table) .npc-switch,#sw-srch .sw-tabs,#bigmap #map-scopes) {
+html body.explore :is(#ui-menu:has(.world) .ui-tabs,#quest-modal .qtabs,#npc-drawer:not(.at-table) .npc-switch,#sw-srch .sw-tabs,#bigmap #map-scopes) {
   padding: 0; display: flex; gap: clamp(15px,2.8vw,44px); flex: none; height: clamp(58px,9vh,86px);
   background: transparent; border: 0; overflow-x: auto; align-items: stretch; scrollbar-width: none; flex-wrap: nowrap;
 }
-html body.explore :is(#ui-menu.settings-open .ui-tabs,#quest-modal .qtabs,#npc-drawer:not(.at-table) .npc-switch,#sw-srch .sw-tabs,#bigmap #map-scopes) button {
+html body.explore :is(#ui-menu:has(.world) .ui-tabs,#quest-modal .qtabs,#npc-drawer:not(.at-table) .npc-switch,#sw-srch .sw-tabs,#bigmap #map-scopes) button {
   background: transparent; color: var(--soft); padding: 0 2px; border: 0; border-radius: 0; flex: none;
   font-size: 14px; font-weight: 720; white-space: nowrap; min-height: 44px;
 }
-html body.explore :is(#ui-menu.settings-open .ui-tabs,#quest-modal .qtabs,#npc-drawer:not(.at-table) .npc-switch,#sw-srch .sw-tabs,#bigmap #map-scopes) button:is(.on,[aria-pressed=true]) {
+html body.explore :is(#ui-menu:has(.world) .ui-tabs,#quest-modal .qtabs,#npc-drawer:not(.at-table) .npc-switch,#sw-srch .sw-tabs,#bigmap #map-scopes) button:is(.on,[aria-pressed=true]) {
   background: transparent; color: var(--gold); box-shadow: inset 0 -3px var(--gold);
 }
 html body.explore :is(#life-win nav,.world .settings-rail,.world .people-rail,.world .job-list) button {
@@ -69,14 +69,14 @@ html body.explore :is(#life-win nav,.world .settings-rail,.world .people-rail,.w
   html body.explore .world .world-head > button { margin-left: auto; }
   html body.explore .world .world-foot button { min-width: 0; padding: 0 8px; flex: 1; font-size: 13px; }
   html body.explore .world .world-foot { height: 76px; gap: 9px; }
-  html body.explore :is(#ui-menu.settings-open .ui-tabs,#quest-modal .qtabs,#npc-drawer:not(.at-table) .npc-switch,#sw-srch .sw-tabs,#bigmap #map-scopes) { height: 48px; border-bottom: var(--rule); }
+  html body.explore :is(#ui-menu:has(.world) .ui-tabs,#quest-modal .qtabs,#npc-drawer:not(.at-table) .npc-switch,#sw-srch .sw-tabs,#bigmap #map-scopes) { height: 48px; border-bottom: var(--rule); }
   html body.explore :is(#life-win nav,.world .settings-rail,.world .job-list) button { width: auto; padding: 0 8px; min-height: 44px; font-size: 13px; }
   html body.explore :is(#life-win nav,.world .settings-rail,.world .job-list) button[aria-pressed=true]:after { display: none; }
 }
 @media(max-height: 520px) {
   html body.explore .world .world-head { height: 46px; }
   html body.explore .world .world-foot { height: 52px; }
-  html body.explore :is(#ui-menu.settings-open .ui-tabs,#quest-modal .qtabs,#npc-drawer:not(.at-table) .npc-switch) { height: 44px; }
+  html body.explore :is(#ui-menu:has(.world) .ui-tabs,#quest-modal .qtabs,#npc-drawer:not(.at-table) .npc-switch) { height: 44px; }
 }
 /* Life */
 html body.explore #life-win.world {
@@ -123,12 +123,13 @@ html body.explore #life-win.world nav button:before, #life-win.world .lf-need sp
 @media(max-width:760px) {
   html body.explore #life-win.world { display: flex; flex-direction: column; }
   #life-win.world .lf-hd { padding: 0; flex: none; }
-  html body.explore #life-win.world nav { flex-direction: row; justify-content: space-between; border-bottom: var(--rule); }
-  html body.explore #life-win.world nav button { padding: 0 2px; border-radius: 0; min-height: 48px; }
+  html body.explore #life-win.world nav { flex-direction: row; justify-content: space-between; width:100%; gap:6px; overflow-x:auto; border-bottom: var(--rule); }
+  html body.explore #life-win.world nav button { flex:none; padding: 0 2px; border-radius: 0; min-height: 48px; }
   html body.explore #life-win.world nav button.on { background: none; color: var(--gold); box-shadow: inset 0 -3px; }
   html body.explore #life-win.world nav button:before { display: none; }
   #life-win.world .lf-hero { height: clamp(0px,calc(43dvh - 120px),265px); flex: none; }
   .lf-hero .world-actor { width: 55%; right: 0; }
+  #life-win.world .lf-hero { overflow:hidden; }
   .lf-hero .orbit { right: -6%; width: min(66%,30vh); }
   .orbit + .lf-caption { left: 0; bottom: 30%; width: 52%; font-size: 12px; }
   #life-win.world .lf-bd[data-tab=me] { padding: 0 0 10px; z-index: 2; }
@@ -240,12 +241,12 @@ body #npc-drawer:not(.at-table) .world .npc-starters button { background: transp
   body #npc-drawer:not(.at-table) .world .npc-id { left: 0; width: 95%; }
 }
 /* Settings */
-#ui-menu:not(.settings-open) :is(.world-head,.world-foot) { display: none; }
-#ui-menu.settings-open .world .ui-hd { display: contents; }
-#ui-menu.settings-open .world .ui-hd > b, #ui-menu.settings-open .ui-x kbd { display: none; }
-#ui-menu.settings-open .world .ui-x { position: absolute; top: calc(env(safe-area-inset-top) + var(--head)/2 - 22px); right: var(--space); z-index: 4; }
-#ui-menu.settings-open .world .ui-x:before { content: '×'; font: 300 27px system-ui; }
-#ui-menu.settings-open .world-head kbd { margin-right: 44px; }
+html body.explore #ui-menu:not(.settings-open) .world .world-foot { display:none; }
+#ui-menu:has(.world) .world .ui-hd { display: contents; }
+#ui-menu:has(.world) .world .ui-hd > b, #ui-menu:has(.world) .ui-x kbd { display: none; }
+#ui-menu:has(.world) .world .ui-x { position: absolute; top: calc(env(safe-area-inset-top) + var(--head)/2 - 22px); right: var(--space); z-index: 4; }
+#ui-menu:has(.world) .world .ui-x:before { content: '×'; font: 300 27px system-ui; }
+#ui-menu:has(.world) .world-head kbd { margin-right: 44px; }
 #ui-menu.settings-open .world .ui-body[data-p=set] {
   display: grid; grid-template-columns: 23% minmax(0,1fr); align-items: start; gap: 7%; flex: 1;
   padding: 4vh 1vw 12px 0; min-height: 0; overflow: auto; background: none;
@@ -261,9 +262,9 @@ body #npc-drawer:not(.at-table) .world .npc-starters button { background: transp
   #ui-menu.settings-open .world .ui-body[data-p=set] { display: block; padding: 18px 0; }
   #ui-menu.settings-open .settings-rail { display: flex; overflow: auto; gap: 2px; margin-bottom: 24px; }
   #ui-menu.settings-open .settings-rail svg { display: none; }
-  #ui-menu.settings-open .world .ui-x { top: calc(env(safe-area-inset-top) + 10px); }
+  #ui-menu:has(.world) .world .ui-x { top: calc(env(safe-area-inset-top) + 10px); }
 }
-@media(max-height:520px) { #ui-menu.settings-open .world .ui-x { top: env(safe-area-inset-top); } }
+@media(max-height:520px) { #ui-menu:has(.world) .world .ui-x { top: env(safe-area-inset-top); } }
 /* Places and map */
 html body.explore :is(#sw-srch .sw-card,#bigmap .map-panel).world {
   display: block; background: #122338; isolation: isolate;
@@ -313,7 +314,7 @@ body:has(#sw-srch.open,#bigmap[style*="flex"]) #ui-place::backdrop { background:
 @media(max-width:760px) {
   html body #bigmap .world #map-search-bar { width: 100%; gap: 6px; margin-top: 12px; }
   html body.explore #bigmap .world #map-scopes { gap: 7px; padding: 0 7px; }
-  html body.explore #bigmap .world #map-scopes button { font-size: 12px; }
+  html body.explore #bigmap .world #map-scopes button { font-size:var(--control-type); }
   html body #bigmap .world #map-sp .hk { display: none; }
   html body #bigmap .world .map-links { bottom: calc(52px + env(safe-area-inset-bottom)); }
   #bigmap .world .hint { width: 90%; }
@@ -338,7 +339,7 @@ body:has(#sw-srch.open,#bigmap[style*="flex"]) #ui-place::backdrop { background:
 #life-win.world summary:after { content: ''; }
 #quest-modal #q-body[data-section=jobs] .qbtn-row { width: 100%; }
 #quest-modal .world #q-body[data-section=jobs] .qcard > img { transform: scale(1.1); pointer-events: none; }
-#ui-menu.settings-open .world:before { display: none; }
+#ui-menu:has(.world) .world:before { display: none; }
 @media(max-width:760px) {
   #life-win .lf-hero .world-actor { width: 55%; }
   html body.explore .world .world-head > button:not([hidden]) { margin-left: auto !important; }
@@ -375,4 +376,135 @@ body #ui-place #up-route { background: white; }
 @media(max-width:760px) {
   #quest-modal .world .qtabs { mask-image: linear-gradient(to left, transparent,black 6%); }
   #sw-srch .results .sw-top { border-radius: 14px 14px 0 0; }
+}
+
+/* Pause menu. All four tabs share the world header and the same scroll area. */
+#ui-menu .world .ui-hd::before {display:none}
+#ui-menu .world .ui-body:not([data-p=set]) {
+  flex:1; min-height:0; overflow:auto; overscroll-behavior:contain; scrollbar-width:thin;
+  padding:18px 2px 28px; font-size:var(--body-type); color:var(--soft); gap:14px;
+}
+#ui-menu .world .ui-body > * {flex-shrink:0; min-width:0}
+#ui-menu .world :is(.ui-overview,.ui-sections) {display:flex; flex-direction:column; gap:12px}
+#ui-menu .world .ui-favs:empty {display:none}
+#ui-menu .world .ui-sections > .ui-acts {justify-content:flex-end}
+#ui-menu .world .ui-body :is(.ui-tile,.ui-sims button) span:has(svg) {display:flex}
+#ui-menu .world .ui-overview .ui-shortcuts svg {width:20px; height:20px}
+#ui-menu .world [data-p=places] {width:min(100%,800px); align-self:center; box-sizing:border-box}
+#ui-menu .world :is(.ui-me,.ui-here,.ui-today,.ui-group,#ui-help section,.ui-li) {
+  background:#c4ddff08; border:var(--rule); border-radius:14px; box-shadow:none;
+}
+#ui-menu .world .ui-me {grid-template-columns:minmax(0,1fr) auto; padding:14px; gap:14px}
+#ui-menu .world .ui-me .ui-b {grid-area:1/2; margin:0; max-width:12em}
+#ui-menu .world .ui-mi {gap:5px 12px}
+#ui-menu .world .ui-mi i {height:4px}
+#ui-menu .world .ui-mi u {background:var(--task-sky)}
+#ui-menu .world .ui-st span {font-size:var(--detail-type); color:var(--soft); line-height:1.5}
+#ui-menu .world .ui-st b,#ui-menu .world .ui-mi b {font-size:var(--task-title)}
+#ui-menu .world .ui-today {padding:14px; background:#ffffff0d}
+#ui-menu .world .ui-today small:first-child {color:var(--gold); font-weight:700}
+#ui-menu .world .ui-today b {font-size:var(--panel-title); line-height:1.45}
+#ui-menu .world .ui-here {padding:12px 14px}
+#ui-menu .world .ui-group summary {min-height:48px; padding:12px 14px; box-sizing:border-box}
+#ui-menu .world .ui-group summary b,#ui-menu .world #ui-help h3 {font-size:var(--task-title)}
+#ui-menu .world :is(.ui-row,.ui-today,.ui-group,.ui-here,.ui-li,.ui-sims,.ui-shortcuts) small,
+#ui-menu .world .ui-note {font-size:var(--detail-type); line-height:1.5}
+#ui-menu .world :is(.ui-tile b,.ui-sims b,.ui-row b,.ui-binding,.ui-binding small,.ui-in,.ui-seg button,.ui-b) {font-size:var(--control-type)}
+#ui-menu .world :is(.ui-tile,.ui-sims button,.ui-b,.ui-li button,.gd-me button) {
+  border:var(--rule); border-radius:10px; background:#e1eeff0c; box-shadow:none; color:var(--task-text);
+  min-height:var(--control-size); line-height:1.4; word-break:keep-all; text-shadow:none;
+}
+#ui-menu .world .ui-b {padding:6px 12px; gap:6px; justify-content:center}
+#ui-menu .world :is(.ui-tile,.ui-sims button) svg {color:var(--task-sky); flex:none}
+#ui-menu .world .ui-b svg {flex:none}
+#ui-menu .world :is(.ui-tile,.ui-sims button,.ui-b,.ui-li button,.gd-me button):hover {background:#ffffff20}
+#ui-menu .world .ui-b.pri {color:#0e1d2e; background:var(--task-text); min-height:var(--primary-size); border-color:transparent}
+#ui-menu .world .ui-b.pri:hover {background:#d8ecff}
+#ui-menu .world .ui-shortcuts {grid-template-columns:repeat(3,minmax(0,1fr))}
+#ui-menu .world .ui-shortcuts .ui-tile {display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:7px}
+#ui-menu .world .ui-acts {gap:8px}
+#ui-menu .world .ui-filter {display:flex; gap:8px; padding:0; align-items:center}
+#ui-menu .world .ui-filter input {flex:1; min-width:0}
+#ui-menu .world #ui-help {gap:12px}
+#ui-menu .world .ui-binding {line-height:1.5; padding:8px 0}
+#ui-menu .world .ui-group > :not(summary) {margin:0 12px 12px}
+#ui-menu .world .ui-group[open] > summary {color:white}
+#ui-menu .world .ui-group[open] > summary b {color:var(--gold)}
+#ui-menu .world .ui-seg {gap:4px; border-radius:12px; padding:3px}
+#ui-menu .world .ui-seg button {min-width:var(--control-size); min-height:var(--control-size); padding:5px 10px}
+#ui-menu .world .ui-tog {
+  position:relative; display:grid; place-items:center; flex:none;
+  box-sizing:border-box; width:48px; height:var(--control-size); background:none;
+}
+#ui-menu .world .ui-tog::before {content:""; width:44px; height:26px; border-radius:13px; background:#ffffff33}
+#ui-menu .world .ui-tog.on::before {background:var(--task-sky)}
+#ui-menu .world .ui-tog i {top:calc(50% - 10px); left:5px; width:20px; height:20px; background:white}
+#ui-menu .world .ui-tog.on i {background:#102237; transform:translateX(18px)}
+#ui-menu .world [data-r] {min-height:var(--control-size); accent-color:var(--gold)}
+#ui-menu .world [data-p=help] .ui-group summary {grid-template-columns:1fr auto}
+@media(min-width:900px) {
+  html body.explore #ui-menu .world [data-p=quick] {
+    display:grid; grid-template-columns:minmax(0, 42%) minmax(0, 1fr);
+    align-items:start; align-content:start; column-gap:clamp(24px,4vw,90px); row-gap:12px;
+  }
+  html body.explore #ui-menu .world [data-p=quick] > :is(.ui-overview,.ui-sections) {grid-column:auto}
+  #ui-menu .world .ui-group .ui-grid {grid-template-columns:repeat(auto-fit,minmax(min(45%,160px),1fr))}
+  #ui-menu .world .ui-sims {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:899px) {
+  html body.explore #ui-menu .world [data-p=quick] {display:flex; flex-direction:column}
+  #ui-menu .world .ui-body:not([data-p=set]) {padding-top:12px; gap:10px}
+  #ui-menu .world .ui-shortcuts .ui-tile {padding:7px 1px; gap:5px}
+  #ui-menu .world .ui-shortcuts .ui-tile svg {width:17px; height:17px}
+  #ui-menu .world .ui-overview {gap:9px}
+  #ui-menu .world .ui-overview :is(.ui-here,.ui-today) {padding:10px 12px; gap:8px}
+  #ui-menu .world .ui-here > div:first-child {display:flex; flex-flow:row wrap; gap:6px; align-items:baseline}
+  #ui-menu .world .ui-here > div:first-child b {font-size:var(--body-type)}
+  #ui-menu .world .ui-here #ui-ll {font-variant-numeric:tabular-nums}
+  #ui-menu .world .ui-me {padding:12px; gap:10px}
+  #ui-menu .world .ui-me .ui-b {max-width:8em}
+  #ui-menu .world :is(.ui-today,.ui-here) .ui-acts {width:100%; flex-wrap:wrap}
+  #ui-menu .world :is(.ui-today,.ui-here) .ui-b {flex:1; padding-inline:6px}
+  #ui-menu .world .ui-group .ui-tile {display:flex; padding:8px; gap:6px}
+  #ui-menu .world .ui-group .ui-tile kbd {margin-left:auto}
+}
+@media(max-width:370px) {
+  #ui-menu .world .ui-group :is(.ui-sims,.ui-grid) {grid-template-columns:1fr}
+  #ui-menu .world .ui-st {grid-template-columns:repeat(2,1fr); gap:8px 0}
+}
+
+#ui-menu .world #ui-god .gd-row {grid-template-columns:repeat(auto-fit,minmax(var(--control-size),1fr)); gap:6px}
+#ui-menu .world #ui-god .gd-row button {aspect-ratio:auto; height:var(--control-size)}
+#ui-menu .world #ui-god :is(.gd-next,.gd-me label) {font-size:var(--detail-type); line-height:1.5}
+#ui-menu .world [data-p=places] .ui-here {margin-bottom:6px; gap:12px}
+#ui-menu .world [data-p=places] .ui-here b {font-size:var(--panel-title)}
+#ui-menu .world [data-p=places] .ui-note {margin-left:auto}
+#ui-menu .world .ui-li .ui-b {min-width:var(--control-size)}
+#ui-menu .world .ui-sections > .ui-acts button {background:transparent}
+#ui-menu .world .ui-sims button {font:600 var(--control-type)/1.4 var(--task-font)}
+#ui-menu .world .ui-seg button {overflow-wrap:anywhere; word-break:keep-all}
+html body.explore #bigmap .world #map-search-bar #map-inp {min-height:var(--control-size); min-width:0}
+html body.explore #bigmap .world .map-links a {display:inline-flex; align-items:center; min-height:var(--control-size); font-size:var(--control-type)}
+html body.explore #npc-drawer .world #ni-topic {min-height:var(--control-size); font-size:var(--control-type)}
+html body.explore #npc-drawer:not(.at-table) .world .world-foot #ni-live {font-size:var(--control-type)}
+html body.explore #life-win.world .lf-bd :is(.lf-note,.lf-log,.lf-goal small,.lf-asp small) {color:var(--soft);font-size:var(--body-type);line-height:1.55}
+html body.explore #life-win.world .lf-bd :is(.lf-btn,.lf-mini,.lf-perk button):not(:disabled) {background:var(--task-text); color:#0e1d2e; border:0; border-radius:12px}
+html body.explore #life-win.world .lf-bd .lf-btn {min-height:var(--primary-size); padding:8px 18px}
+#life-win.world .lf-asps:not(.sm) .lf-asp {display:grid; grid-template-columns:auto 1fr; gap:5px 14px; align-items:center; padding:16px; text-align:left}
+#life-win.world .lf-asps:not(.sm) .lf-asp span {grid-row:1/3; align-self:center}
+#life-win.world .lf-asps:not(.sm) .lf-asp b {font-size:var(--task-title)}
+#life-win.world .lf-asps:not(.sm) .lf-asp small {grid-column:2}
+#life-win.world .lf-log {border-bottom:var(--rule);padding:12px 0}
+@media (max-width:520px) {
+  html body.explore #bigmap .world #map-search-bar {grid-template-columns:minmax(0,1fr) auto; box-sizing:border-box}
+  html body.explore #bigmap .world #map-search-bar .map-input {grid-area:1/1/2/-1; box-sizing:border-box}
+  html body.explore #bigmap .world #map-search-bar #map-scopes {grid-area:2/1; gap:6px; justify-content:space-between}
+  html body.explore #bigmap .world #map-search-bar .map-shortcuts {grid-area:2/2; padding-inline:8px}
+  html body.explore #bigmap .world .map-tools {top:calc(180px + env(safe-area-inset-top))}
+  #ui-menu .world [data-p=places] .ui-here {align-items:flex-start}
+}
+@media (max-width:370px) {
+  #ui-menu .world .ui-shortcuts .ui-tile {flex-direction:column}
+  #ui-menu .world .ui-seg {width:100%; box-sizing:border-box}
+  #ui-menu .world .ui-seg button {padding-inline:4px}
 }
