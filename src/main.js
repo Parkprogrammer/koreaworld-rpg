@@ -215,7 +215,13 @@ const ensureCj = once(() => import(/* @vite-ignore */ new URL('carjack/carjack.j
 const ensureEcon = once(() => import(/* @vite-ignore */ new URL('economy/economy.js', D.baseURI).href).then(m => m.createEconomy({ G: window.__game, toast, toLL, gu: (x, z) => detectSeoulDistrictStrict(...toLL(x, z)), region: (x, z) => streamer?.korea?.detectRegion?.(...toLL(x, z))?.sido })));
 
 // 지방 도시 도착 배너,발견 목록,도장: 번들 밖 모듈(public/journey), 서울 밖에 처음 나갔을 때 한 번 받음
-const ensureCity = once(() => import(/* @vite-ignore */ new URL('journey/city-discovery.js', D.baseURI).href).then(m => (R.city = m.createCityDiscovery({ toast, toXZ, teleport: safeTeleport, G: window.__game, reward: (xp, won) => ensureQuests().then(q => q.addXp?.(xp, won)) }))).catch(() => {}));
+const ensureCity = once(() => {
+  const requestedAt = performance.now();
+  return import(/* @vite-ignore */ new URL('journey/city-discovery.js', D.baseURI).href).then(m => (R.city = m.createCityDiscovery({
+    toast, toXZ, teleport: safeTeleport, G: window.__game, requestedAt,
+    reward: (xp, won) => ensureQuests().then(q => q.addXp?.(xp, won)),
+  }))).catch(() => {});
+});
 
 // 도시 뉴스,이벤트(축제, 명절, 정체, 사고, 특보): 번들 밖 모듈(public/news), G.news를 스스로 단다
 const ensureNews = once(() => import(/* @vite-ignore */ new URL('news/news.js', D.baseURI).href).then(m => m.createNews({ G: window.__game, toast, toXZ, THREE })));

@@ -98,7 +98,7 @@ const fmtD = d => (d < 1e3 ? `${Math.round(d)}m` : `${(d / 1e3).toFixed(1)}km`);
 export const REWARD = { arrive: [120, 1000], spot: [50, 500], complete: [250, 3000], food: [40, 400], foodComplete: [200, 2000], rail: [30, 300], railLine: [100, 1000], railAll: [500, 5000], photo: [40, 400], photoAll: [300, 3000], pass: [40, 400], passAll: [300, 3000], quiz: [60, 1000], view: [50, 500], viewAll: [300, 3000], metro: [10, 100], sun: [40, 400], sunAll: [300, 3000], metroLine: [200, 2000], metroCity: [300, 3000], tourStop: [20, 200], tour: [150, 1500] };
 const fmtMin = m => (m >= 60 ? `${Math.floor(m / 60)}시간${m % 60 ? ` ${m % 60}분` : ''}` : `${m}분`);
 
-export function createCityDiscovery({ toast, toXZ, teleport, G, reward }) {
+export function createCityDiscovery({ toast, toXZ, teleport, G, reward, requestedAt = performance.now() }) {
   // window.__game.traffic is a getter that returns the traffic manager (main.js G); the lazy-module context passes traffic: () => R.traffic
   const trafficNow = () => { const t = G?.traffic; return typeof t === "function" ? t() : t; };
   if (G?.cities) return G.cities; // main.js(서울 밖 첫 진입)와 퀘스트 탭이 같은 하나를 씀
@@ -261,7 +261,8 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
   const trips = createTripLog(core.saved);
   // 여행 돌아보기(review-core.js)용 기차 거리: 기차 여행 한 번마다 출발역과 도착역 사이 직선 거리
   const railLog = createRailLog(core.saved);
-  { const tp = G?.st?.tpFrom; if (tp && !(tp[2] < performance.now() - 5e3)) trips.seed(tp[0], tp[1], ctxAt(tp[0], tp[1])); }
+  // A slow first download should not erase the trip that requested it.
+  { const tp = G?.st?.tpFrom; if (tp && tp[2] >= requestedAt - 5e3) trips.seed(tp[0], tp[1], ctxAt(tp[0], tp[1])); }
   function checkTrip(x, z) {
     const place = ctxAt(x, z);
     // The regional HUD tick stops in Seoul. Release the previous city's
