@@ -53,15 +53,60 @@ function punchedWindows(shader) {
   }`);
 }
 
-// Estimated sky return of coated panes. Keep the baked city reflection in
-// diffuseColor, so mullions and unlit bays remain dark. This uses the same
-// changing sky light as the street, with no extra probe or texture lookup.
+// Project the view ray onto the opposite side of the two main streets.
+// Elevations come from the shipped blocks. The setback is estimated at 33 m
+// from the street centre. Fade at side alleys and beyond the baked frontage.
+function streetGlazing(shader, frontage) {
+  shader.uniforms.uFrontage = { value: frontage };
+  shader.fragmentShader = shader.fragmentShader.replace('#include <common>',
+    '#include <common>\n#define STREET_GLASS\nuniform sampler2D uFrontage;');
+  coatedGlazing(shader);
+}
+
+// All coated panes pick up the changing sky light. Keep the baked glass
+// and unlit mullions on models that do not have a nearby street projection.
 function coatedGlazing(shader) {
   softenHighlights(shader, 'wall');
   const end = '#include <lights_fragment_end>';
   shader.fragmentShader = shader.fragmentShader.replace(end, end + /* glsl */ `
 #if NUM_HEMI_LIGHTS > 0
   reflectedLight.indirectDiffuse += diffuseColor.rgb * hemisphereLights[0].skyColor * .72;
+#ifdef STREET_GLASS
+{
+  vec3 eye = normalize(vViewPosition);
+  vec3 sky = hemisphereLights[0].skyColor;
+  vec3 ray = transformDirectionByInverseViewMatrix(reflect(-eye, normal), viewMatrix);
+  vec3 N = transformDirectionByInverseViewMatrix(normal, viewMatrix);
+  vec3 at = cameraPosition - (vec4(vViewPosition,0.) * viewMatrix).xyz;
+  // Gangnam station centre (in Seoul metres) and the 0.365 rad street grid.
+  at -= vec3(4376.574,26.61,7605.622);
+  mat2 grid = mat2(.934124,.356949,-.356949,.934124);
+  vec2 p = grid * at.xz, d = grid * ray.xz, n = grid * N.xz;
+  float side = abs(n.x) > abs(n.y) ? 0. : 2.;
+  if (side > 0.) { p = p.yx; d = d.yx; n = n.yx; }
+  float dir = sign(n.x);
+  float travel = (33. - p.x * dir) / max(.15,d.x * dir);
+  vec2 hit = vec2(p.y,at.y) + vec2(d.y,ray.y) * travel;
+  float facing = clamp(dot(normal,eye),0.,1.);
+  float activeSide = smoothstep(.76,.96,abs(n.x)) * smoothstep(.15,.38,d.x * dir);
+  float activeBlock = smoothstep(3.,24.,travel) * (1.-smoothstep(90.,120.,abs(p.x)));
+  float end = side > 0. ? 304. : 430.;
+  float coverage = 1.-smoothstep(end,end+50.,abs(hit.x));
+  float band = side + step(dir,0.);
+  vec2 uv = vec2(.5 + hit.x/1024., (band+clamp((240.-hit.y*1.5)/256.,.04,.96))*.25);
+  float opposite = texture2D(uFrontage,uv).r;
+  float energy = step(2.,float(textureSize(uFrontage,0).x)) * activeSide * activeBlock * coverage * smoothstep(.04,.24,sky.g);
+  // Keep the street below the horizon dark even between two buildings.
+  opposite = mix(.21,opposite,smoothstep(-1.,8.,hit.y));
+  float pane = smoothstep(.015,.12,diffuseColor.g);
+  float fresnel = .69+.30*(1.-facing);
+  float amount = energy * fresnel * pane;
+  reflectedLight.indirectDiffuse *= 1.-amount*.82;
+  reflectedLight.directDiffuse *= 1.-amount*.64;
+  vec3 tint = mix(vec3(.51,.73,.88),diffuseColor.rgb*2.,.35);
+  reflectedLight.indirectDiffuse += tint*sky*(opposite*opposite*.43+.013)*amount;
+}
+#endif
 #endif
 `);
 }
@@ -146,7 +191,7 @@ export const roadDepth = { polygonOffset: true, polygonOffsetFactor: -2, polygon
 // Apply before prewarming so the first visible frame uses the right program.
 // GLBs can contain painted masonry and luminous signs alongside the glass.
 export const facade = shader => softenHighlights(shader, 'wall');
-export function prepareLandmarkMaterial(m, glass = /glass|glazing|curtainwall/i.test(m.name), time) {
+export function prepareLandmarkMaterial(m, glass = /glass|glazing|curtainwall/i.test(m.name), time, frontage) {
   if (!m.isMeshStandardMaterial) return;
   if (m.userData?.roadSurface === true) Object.assign(m, roadDepth);
   if (m.name === 'JonggakStone' || m.name === 'JonggakLit') {
@@ -171,7 +216,7 @@ export function prepareLandmarkMaterial(m, glass = /glass|glazing|curtainwall/i.
     return;
   }
   if (m.name === 'Sky glazing') {
-    m.onBeforeCompile = coatedGlazing;
+    m.onBeforeCompile = frontage ? shader => streetGlazing(shader, frontage) : coatedGlazing;
     return;
   }
   if (glass || m.roughness <= .5 || m.metalness >= .4) m.onBeforeCompile = facade;

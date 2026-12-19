@@ -52,7 +52,7 @@ if(wD>.5&&wWm<.99&&uExterior>.5&&stFoot<.065){
   else if(wA==2||wA==5)id=seed<.32?8.:(seed<.62?4.:7.);
   else id=seed<.33?9.:(seed<.66?6.:3.);
   float k=id==0.?.53125:id==1.?.71875:id==3.?1.09375:id==4.?.84375:id==5.?1.25:(id==6.||id==7.?.25:1.);
-  stMix=(1.-S(.012,.052,stFoot*max(1.,k)))*(1.-wWm)*(1.-wS);
+  stMix=(1.-S(.012,.052,stFoot*max(1.,k)))*(1.-wWm)*(1.-wS)*(1.-wTrim);
   if(stMix>.001){
     vec2 finish=exteriorCell(id,stFacade*k,stFX*k,stFY*k);
     float relief=finish.r-.502;

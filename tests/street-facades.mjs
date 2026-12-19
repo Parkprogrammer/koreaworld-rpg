@@ -3,7 +3,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import sharp from 'sharp';
-import { ShaderChunk, ShaderLib } from 'three';
+import { MeshStandardMaterial, ShaderChunk, ShaderLib, Texture } from 'three';
+import { prepareLandmarkMaterial } from '../src/surface-highlights.js';
 import { applyShopRooms } from '../scripts/patches/shop-rooms.mjs';
 import { applyStreetFacades } from '../scripts/patches/street-facades.mjs';
 
@@ -88,6 +89,43 @@ for (const hook of [px,wall]) {
   assert.ok(hook[0][1].includes('vec3 skyGlass('));
   assert.ok(hook[1][1].includes('skyGlass('));
   assert.ok(hook.at(-1)[1].includes('/* dayReflection */'));
+}
+// Separating the frame from the glass must also exclude masonry and light.
+assert.match(wall[1][1], /wWm\*=1\.-\.985\*wTrim/);
+assert.match(wall[1][1], /stMix=.*\(1\.-wTrim\)/);
+assert.ok(px[1][1].includes('gPm*=1.-.95*visible;'));
+
+// The four directions share one image. Check that the projected road gap
+// remains open and each strip has both buildings and sky after compression.
+const frontage = read('textures/gangnam_frontage.webp');
+assert.ok(frontage.length < 96 * 1024);
+const elevations = await sharp(frontage).greyscale().raw().toBuffer({resolveWithObject:true});
+assert.deepEqual([elevations.info.width,elevations.info.height], [1024,1024]);
+for (let i=0; i<4; i++) {
+  const side = elevations.data.subarray(i*256*1024,(i+1)*256*1024);
+  assert.ok(side[140*1024+512] > 220);
+  const occupied = side.filter(v => v < 200).length;
+  assert.ok(occupied > 20000 && occupied < side.length/2);
+}
+const map = new Texture();
+for (const [name, texture, enabled] of [
+  ['Sky glazing',map,true], ['Sky glazing',null,false], ['Station screens',map,false],
+]) {
+  const material = new MeshStandardMaterial({name});
+  prepareLandmarkMaterial(material,undefined,undefined,texture);
+  const pass = {...ShaderLib.standard,uniforms:{}};
+  material.onBeforeCompile(pass);
+  assert.equal(pass.fragmentShader.includes('#define STREET_GLASS'),enabled);
+  assert.equal(pass.uniforms.uFrontage?.value,enabled ? map : undefined);
+  if (enabled) {
+    const { origin } = JSON.parse(read('chunks/manifest.json'));
+    const site = JSON.parse(read('data/landmarks-meta.json')).meta.find(m=>m.id==='gangnam-crossing');
+    const anchor = pass.fragmentShader.match(/at -= vec3\(([.\d,]+)\)/)[1].split(',').map(Number);
+    assert.ok(Math.abs(anchor[0] - (site.lon-origin.lon)*origin.kx) < .01);
+    assert.ok(Math.abs(anchor[2] - (origin.lat-site.lat)*origin.kz) < .01);
+    assert.ok(Math.abs(anchor[1] - JSON.parse(read('data/world-static.json')).landmarkDemY[site.id]) < .01);
+    assert.ok(pass.fragmentShader.includes(Math.cos(site.ry).toFixed(6).slice(1)));
+  }
 }
 const repeat=structuredClone(state);
 applyShopRooms(repeat);

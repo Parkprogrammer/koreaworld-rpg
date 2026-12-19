@@ -11,18 +11,23 @@ function between(pair, left, right, code) {
 // a parallel plane, so the same sky moves across several panes. Fade detail
 // below pixel size. No additional texture, reflection pass or per-frame work.
 const glaze = `
-vec3 skyGlass(vec3 eye,vec3 N,vec3 pos,vec3 tint,float fr,float aa){
+vec3 skyGlass(vec3 eye,vec3 N,vec3 pos,vec3 tint,float fr,float aa,float level){
   float facing=clamp(dot(eye,N),.24,1.);
   vec2 tangent=vec2(N.z,-N.x);
-  float u=dot(pos.xz-eye.xz*(18./facing),tangent)*.042;
-  float v=-eye.y+(pos.y-cameraPosition.y)*.017*facing;
-  float top=.06+.4*fract(floor(u)*.618+.2);
-  float sky=S(top-.055,top+.065,v);
-  float shade=.24+.35*fract(floor(u)*.392+1.53);
-  float band=1.-S(.23,.35,abs(fract(v*4.6)-.5));
-  float pane=mix(shade*(.85+.15*band),1.,sky);
-  float l=mix(.57+.43*S(.02,.5,v),pane,aa);
-  return mix(uSkyTint,tint,.54)*(.062+fr*.19)*l*(1.-.96*uNight);
+  float u=dot(pos.xz-eye.xz*(23./facing),tangent)/21.;
+  float h=level*3.35-eye.y*(23./facing);
+  float seed=fract(floor(u)*.618+.23);
+  float top=10.+seed*34.;
+  float sky=S(top-.6,top+.6,h);
+  float strip=fract(h/(3.1+.7*seed));
+  float slab=1.-S(.24,.36,abs(strip-.55));
+  float post=1.-S(.35,.49,abs(fract(u*12.)-.5));
+  float detail=aa*S(.34,.72,facing);
+  float panes=mix(.53,slab*post,detail);
+  float tower=(.42-.26*panes)*(.71+.51*seed);
+  float horizon=mix(.38,1.,S(0.,37.,h));
+  float l=mix(horizon,mix(tower,horizon,sky),aa);
+  return mix(uSkyTint,tint,.54)*(.158+fr*.23)*l*(1.-.98*uNight);
 }
 `;
 
@@ -64,7 +69,7 @@ export function applyStreetFacades({ wall, px, ui }, section) {
   // With an untagged wall use the same neutral seed everywhere. Taking the
   // block or ambient occlusion from a fragment can split a lit window.
   between(wall[5], 'if(wFc>.01&&wWs>.5){','float il=r11Lit', 'int wSd=wCl.x;');
-  between(wall[1], 'int wA=1;', 'ivec4 wCl=', 'vec3 wLight=vec3(0.);');
+  between(wall[1], 'int wA=1;', 'ivec4 wCl=', 'vec3 wLight=vec3(0.);float wTrim=0.;');
   between(wall[1], 'wWm=gMk*wFc;', '{float fF=S(.14,.46', `
     float edgeX=min(wFu.x,1.-wFu.x);
     float frame=wA==0?.07:wA==1?.21:wA==2?.02:wA==3||wA==6?.12:wA==4?.24:.09;
@@ -82,13 +87,26 @@ export function applyStreetFacades({ wall, px, ui }, section) {
       float y=yd/span;
       float paneY=min(yd,lintel-wFu.y);
       float shade=1.-S(.01,.11,min(paneY,edgeX-frame));
+      // Recess the glass behind the outer opening. The offset is in bay
+      // units, capped at grazing angles. Sills catch more light than heads.
+      vec2 slope=vec2(dot(wEye,wT),wEye.y)/max(.35,dot(wEye,rN));
+      vec2 inset=wFu-slope*(wA==0?.023:.046);
+      vec2 margin=vec2(min(inset.x,1.-inset.x)-frame,min(inset.y-sill,lintel-inset.y));
+      vec2 fw=max(wfw*.52,vec2(.002));
+      float gap=min(margin.x,margin.y);
+      float width=margin.x<margin.y?fw.x:fw.y;
+      float jamb=1.-S(.007-width,.007+width,gap);
+      float rim=1.-S(.006,.013+width,abs(gap-.013));
+      float resolved=1.-S(.018,.076,max(wfw.x,wfw.y));
+      float face=margin.y<margin.x?(inset.y<.5?1.:.19):.39;
+      float reveal=max(jamb,rim*.86)*resolved;
       float teal=step(.4,salt)*step(.5,float(wCl.w))+.2*step(salt,.4);
       gBs=mix(gBs,vec3(.047,.118,.116),teal);
       skT=mix(skT,vec3(.32,.53,.55),teal);
       vec3 wSk=mix(skT,mix(vec3(dot(uSkyTint,vec3(.3,.59,.11))),uSkyTint,.54),.50);
       float az=clamp(.22+wFr*.76,0.,.94);
       vec3 view=mix(gBs*(.66+.77*w1),wSk*(.38+.87*wFr)*(.62+.56*S(-.16,.4,-wEye.y))*(1.-uNight*.42),az)*shd;
-      wLight=skyGlass(wEye,rN,vR01W,skT,wFr,clear)*(.85+.25*w2);
+      wLight=skyGlass(wEye,rN,vR01W,skT,wFr,clear,fl+wFu.y)*(.85+.25*w2);
       if(clear>.01){
         // A dark rubber gasket, the brushed sill and a narrow opening light.
         // The bar follows the bay, not a coarse world-space coordinate.
@@ -102,18 +120,30 @@ export function applyStreetFacades({ wall, px, ui }, section) {
         float cover=fract(w2*7.31+w1*3.7);
         float blind=step(cover,wCl.w==1?.61:.34);
         float endY=mix(.86,.25,fract(cover*1.67));
-        float height=S(endY-.016-aw,endY+aw,y);
-        float slats=step(.82,fract(y*23.))*(1.-S(.15,.5,wfw.y*23./span));
-        float pull=1.-S(.005,.017+aw,abs(y-endY)*span);
+        // Offset recessed blinds separately from the metal frame.
+        float innerY=y-.071*slope.y;
+        float height=S(endY-.016-aw,endY+aw,innerY);
+        float slats=step(.82,fract(innerY*23.))*(1.-S(.15,.5,wfw.y*23./span));
+        float pull=1.-S(.005,.017+aw,abs(innerY-endY)*span);
         vec3 fabric=mix(vec3(.34,.37,.37),vec3(.61,.55,.46),fract(w1*5.3));
         view=mix(view,fabric*(1.-.24*slats-.48*pull)*(1.-uNight*.6),
           blind*height*.74*(1.-.65*wFr)*clear);
+        float head=S(.62,.95,innerY);
+        float corner=S(.32,.48,abs(wFu.x-.5-.09*slope.x));
+        float openRoom=(1.-blind*height)*resolved*(1.-wFr)*(1.-uNight);
         view*=1.-.34*shade*clear;
+        view*=1.+openRoom*(.53*head-.37*corner-.16);
+        wLight*=1.-.56*blind*height*clear;
         view=mix(view,vec3(.026,.032,.037),max(bar,seal*.8)*clear);
         view+=vec3(.12,.128,.125)*light*transom*clear;
         wLight*=1.-.63*max(bar,seal)*clear;
         wLight*=1.-.6*opening*clear;
-        wWm*=1.-.97*max(bar,seal*.77)*clear;
+        vec3 metal=mix(vec3(.095,.109,.122),wlC*.69,.38);
+        view=mix(view,metal*face,jamb*resolved);
+        view+=vec3(.17,.18,.19)*rim*resolved*min(1.,.011/width);
+        wTrim=max(reveal,max(bar,seal*.77)*clear);
+        wLight*=1.-reveal;
+        wWm*=1.-.985*wTrim;
       }
       diffuseColor.rgb=view;
     }else{
@@ -127,9 +157,12 @@ export function applyStreetFacades({ wall, px, ui }, section) {
         float lip=(1.-S(.007,.065+fy,abs(yd+.047)))*within;
         float pocket=max(post*vert,line*within);
         float middle=within*step(0.,yd)*step(wFu.y,lintel);
+        wTrim=max(middle,pocket*.85)*clear;
         float relief=1.-.27*lip-.37*pocket;
         wlC=mix(wlC,wlC*relief,clear);
-        wlC=mix(wlC,vec3(.069,.074,.072),middle*clear*.84);
+        wlC=mix(wlC,vec3(.054,.065,.074),middle*clear*.91);
+        float sillEdge=1.-S(.002,.009+fy,abs(yd+.009));
+        wlC+=vec3(.16,.17,.17)*sillEdge*within*clear*min(1.,.013/fy);
         if(wA==6||wA==5||wA==1){
           float seam=1.-S(.004,.018+fy,abs(wFu.y-.055));
           float lit=1.-S(.006,.022+fx,abs(col+.051));
@@ -186,7 +219,7 @@ function applyCurtainGlass(px,section) {
     gTint=vec4(skT,gFr);
     gReflect=vec3(1.);
     #else
-    gReflect=skyGlass(gEye,gN,vPxW,skT,gFr,aa);
+    gReflect=skyGlass(gEye,gN,vPxW,skT,gFr,aa,fl+pu.y);
     #endif
     gReflect*=(.8+.25*light)*(1.-gLod);
     if(gs==1){
@@ -214,6 +247,26 @@ function applyCurtainGlass(px,section) {
       float edge=1.-S(.001,.022+gFw.y*.5,abs(pu.y-.285));
       diffuseColor.rgb=mix(steel,pane,gPm)*(1.-.4*seal)+vec3(.106,.11,.114)*(edge*.8+top*.37)*fine;
       gReflect*=mix(.15,1.,gPm)*(1.-.75*max(seal,bar));
+    }
+    // Brushed metal cap, gasket and contact shade on the existing grid.
+    // Work from the bay rather than a new world grid to avoid double frames.
+    float closeUp=1.-S(.022,.093,max(gFw.x,gFw.y));
+    if(closeUp>.001){
+      float edgeX=pu.x<.5?pu.x:pu.x-1.;
+      float post=gs==1?.045:gs==2?.028:gs==4?.024:.058;
+      float border=abs(edgeX)-post;
+      float px=max(.002,gFw.x*.48);
+      float rubber=1.-S(.005,.011+px,abs(border));
+      float bevel=1.-S(.003,.011+px,abs(edgeX+post-.014));
+      float shadow=(1.-S(.012,.066,border))*S(-.003,.012,border);
+      float rail=1.-S(.001,.016+gFw.y*.42,abs(pu.y-.949));
+      float lip=max(rubber*min(1.,.012/px),rail);
+      float visible=max(lip,bevel*min(1.,.01/px))*closeUp;
+      float block=(.5*shadow+.62*lip)*closeUp;
+      diffuseColor.rgb*=1.-block;
+      diffuseColor.rgb+=vec3(.205,.217,.22)*bevel*closeUp*min(1.,.01/px);
+      gPm*=1.-.95*visible;
+      gReflect*=1.-block;
     }
   `);
   section(px[2], 'sharedGlass', `

@@ -1270,6 +1270,18 @@ export function createLandmarkManager({
   const toX = lon => (lon - curOrigin.lon) * curOrigin.kx;
   const toZ = lat => -(lat - curOrigin.lat) * curOrigin.kz;
 
+  // One shared, lazy elevation atlas for the station blocks only.
+  let frontage;
+  function gangnamFrontage() {
+    if (!frontage && typeof Image !== 'undefined') {
+      const image = new Image();
+      frontage = new THREE.Texture(image);
+      frontage.flipY = false;
+      image.onload = () => { if (!disposed) frontage.needsUpdate = true; };
+      image.src = 'textures/gangnam_frontage.webp';
+    }
+    return frontage;
+  }
   const glassTex = createGlassFacadeTextures();
   const mats = createSharedMaterials(glassTex);
   // Restore the authored LED and floodlight colors in the existing shared glow pass.
@@ -1543,7 +1555,8 @@ export function createLandmarkManager({
           gltf.scene.traverse(o => {
             if (!o.isMesh) return;
             for (const m of [].concat(o.material)) {
-              if (m && m.onBeforeCompile === THREE.MeshStandardMaterial.prototype.onBeforeCompile) prepareLandmarkMaterial(m, undefined, screenTime);
+              if (m && m.onBeforeCompile === THREE.MeshStandardMaterial.prototype.onBeforeCompile) prepareLandmarkMaterial(m, undefined, screenTime,
+                m.name === 'Sky glazing' && (e.id.startsWith('gangnam-') || e.id === 'meritz-tower') ? gangnamFrontage() : null);
             }
           });
           // 거리 모델(*-street)은 부품 재질 이름을 다른 모듈이 찾으므로(media-poles 화면, street-clear) 그대로 둔다
@@ -1814,6 +1827,7 @@ export function createLandmarkManager({
     for (const detach of borrowedBindings) detach();
     glassTex.map?.dispose?.();
     glassTex.emissiveMap?.dispose?.();
+    frontage?.dispose();
     for (const m of allMats) m.dispose();
     if (coll?.extra) {
       if (coll.viewWalls === viewWalls) delete coll.viewWalls;

@@ -270,6 +270,14 @@ roughness and night light. The reflected windows and lighting are estimates.
 종로의 두 구역에 배치된 건물로 유리 반사 이미지를 만들었습니다.
 주간 밝기, 표면 거칠기, 야간 밝기를 각각 한 채널에 담았고 창 위치와 조명은 추정입니다.
 
+The [Gangnam reflection builder](../scripts/textures/build-gangnam-reflections.mjs) projects
+the local game models and their base colors onto four street elevations in
+`gangnam_frontage.webp`. The station glass uses these for daytime reflections. Setback
+and light levels are estimates. Moving vehicles and pedestrians are omitted.
+
+강남역 주변 게임 모델의 외관을 도로 네 방향에서 투영해 주간 유리 반사에 사용합니다.
+맞은편 건물까지의 거리와 밝기는 추정치입니다. 이동하는 차량과 사람은 반사에 포함하지 않습니다.
+
 ### Restaurant tables / 식당 상차림
 
 `scripts/bake-restaurant-plates.mjs` makes the nine original dishes in
