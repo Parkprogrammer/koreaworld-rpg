@@ -2,7 +2,7 @@
 
 | 기준 / Source | 버전 / Revision |
 | --- | --- |
-| Before | [main, 9eba4c7b3](https://github.com/yj-yu/koreaworld-rpg/commit/9eba4c7b370fa43f542f35eeb05b436834c109d1) |
+| Before | [main, 465bae7a6](https://github.com/yj-yu/koreaworld-rpg/commit/465bae7a6db96e02305b6d33fce3b066b4978d78) |
 | After | [feat/refine-menu-home-and-pc-help, 15dc4c13e](https://github.com/yj-yu/koreaworld-rpg/commit/15dc4c13ec9e4908e42d302a98625a326562f9f1) |
 
 **54개 장면, 108쌍**　각 행에서 같은 기기의 전후 사진을 연다. 처음에는 시민증, 메뉴 홈, 레이스, 스마트폰 홈 순으로 보면 좋다.
