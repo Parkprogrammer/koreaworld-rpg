@@ -88,8 +88,11 @@ sedan.wp=0;
 step();
 assert.deepEqual(color(car),original);
 assert.equal(sig(car),32*sedan.slot+4.375);
-const door=fleet.root.children.find(o=>o.isGroup && o!==old);
-assert.deepEqual(door.children[0].children[0].material.color.toArray(),original);
+// the opening door is the fleet model's own driver door, its outer paint recoloured to the stolen car's colour (inner faces are grey trim)
+const door=fleet.root.children.find(o=>o.name==='carjack-door'), leaf=door.children[0], dc=leaf.geometry.attributes.color, coat=leaf.geometry.attributes.aCoat, nrm=leaf.geometry.attributes.normal;
+let painted=0;
+for(let i=0;i<dc.count;i++) if(coat.getX(i)===1 && nrm.getX(i)>=-.35){ const m=original.indexOf(Math.max(...original)), v=[dc.getX(i),dc.getY(i),dc.getZ(i)], k=v[m]/original[m]; v.forEach((x,j)=>assert.ok(Math.abs(x-original[j]*k)<1e-5,'door paint follows the car colour')); painted++; }
+assert.ok(painted>50,'door paint vertices');
 drive();
 cj.setFp(true); step();
 assert.ok(!car.visible && !model().visible);

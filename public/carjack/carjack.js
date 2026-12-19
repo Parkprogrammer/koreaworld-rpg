@@ -288,27 +288,91 @@ export function createCarjack(g) {
   // ---- 3. 탈취 연출 ----
   let jack = null, door = null, coast = null, shake = 0;
   function doorLeaf() {
-    if (door) return door;
+    if (door?.hinge) return door;
     const hinge = new THREE.Group(), leaf = new THREE.Group(); hinge.add(leaf);
     door = { hinge, low: box(0.06, 0.55, 1, 0x888888, 0, 0.42, 0.5, leaf), win: box(0.04, 0.42, 0.9, 0x1d232b, 0, 0.92, 0.48, leaf) };
     door.win.material = new THREE.MeshStandardMaterial({ color: 0x1d232b, roughness: 0.15, metalness: 0.4, transparent: true, opacity: 0.75 });
     return door;
   }
-  // 문짝: 차 왼쪽(운전석) 앞문. 차 모델의 몸체색을 따라 칠하고, 열린 각도만큼 경첩을 돈다.
+  // 도장색: 교통 차 무늬(skin)의 인스턴스 색, 없으면 차 모델에서 가장 넓은 몸체 재질색
+  function paintOf(F) {
+    let col = null, big = 0;
+    if (skin) {
+      col = new THREE.Color();
+      skin.m.getColorAt(0, col);
+      // 지역 차량의 도색은 한 채널에 본체와 띠가 함께 들어 있다.
+      if (col.r > 1.5) col.setRGB(...col.toArray().map(v => Math.floor(v - 2) % 256 / 255));
+    } else {
+      F.root.traverse(o => { if (o.isMesh && o.material?.color && o.geometry && o !== door?.low && o !== door?.win) { o.geometry.computeBoundingBox?.(); const b = o.geometry.boundingBox, v = b ? (b.max.x - b.min.x) * (b.max.z - b.min.z) : 0; if (v > big) { big = v; col = o.material.color; } } });
+    }
+    return col;
+  }
+  // 차 모델의 진짜 운전석 앞문(door-N, userData.side 1, 경첩이 앞쪽)을 쓴다. 교통 무늬를 입은 차는 모델이 숨어 있으므로
+  // 그 문을 복제해 같은 자리에 두고 도장 정점만 무늬 색으로 바꾼다. 닫힌 문 자리는 어두운 실내(문 모양 그대로)로 덮어
+  // 무늬의 닫힌 문이 열린 문 뒤에 그대로 보이지 않게 한다. 문 부품이 없는 차(소방차, 버스 등)만 예전 판을 쓴다.
+  function realDoor(F) {
+    const model = skin?.hid || F.root.children.find(seatModel);
+    if (!model) return null;
+    if (door?.model === model && door.src?.parent) return door;
+    hideDoor();
+    let src = null;
+    model.traverse(o => { if (!src && o.isMesh && /^door-\d+$/.test(o.name) && o.userData.side === 1 && (o.userData.mode !== 'slide')) src = o; });
+    if (!src) return null;
+    const own = !!skin, d = { model, src, own, mode: src.userData.mode || 'swing', pivot: src.position.clone(), base: src.rotation.clone() };
+    if (own) {
+      const paint = paintOf(F), g = src.geometry.clone(), c = g.attributes.color;
+      // 도장 정점: 차 마감 재질이 매긴 aCoat 1(도장). 없으면 가장 많은 정점 색과 같은 색조. 반사 음영(밝기 비율)은 그대로 둔다
+      const coat = g.attributes.aCoat, L = i => c.getX(i) + c.getY(i) + c.getZ(i);
+      let isPaint = coat ? i => coat.getX(i) === 1 : null;
+      if (!isPaint) {
+        const hist = new Map(); let top = null, topN = 0;
+        for (let i = 0; i < c.count; i++) {
+          const l = L(i); if (l < .03) continue;
+          const k = Math.round(c.getX(i) / l * 40) + ',' + Math.round(c.getY(i) / l * 40), n = (hist.get(k) || 0) + 1;
+          hist.set(k, n); if (n > topN) { topN = n; top = k; }
+        }
+        isPaint = i => { const l = L(i); return l >= .03 && Math.round(c.getX(i) / l * 40) + ',' + Math.round(c.getY(i) / l * 40) === top; };
+      }
+      if (paint) {
+        let sum = 0, n = 0;
+        for (let i = 0; i < c.count; i++) if (isPaint(i)) { sum += L(i); n++; }
+        const ref = n ? sum / n : 1;
+        for (let i = 0; i < c.count; i++) if (isPaint(i)) { const k = L(i) / ref; c.setXYZ(i, paint.r * k, paint.g * k, paint.b * k); }
+      }
+      // 문 안쪽 면(법선이 실내 쪽, 유리 제외)은 회색 내장재. 열린 문을 앞에서 볼 때 검은 판으로 보이지 않게
+      const nrm = g.attributes.normal;
+      if (nrm) for (let i = 0; i < c.count; i++) if (nrm.getX(i) < -.35 && coat?.getX(i) !== 2) c.setXYZ(i, .22, .23, .25);
+      c.needsUpdate = true;
+      const leaf = new THREE.Mesh(g, src.material), hole = new THREE.Mesh(src.geometry, new THREE.MeshBasicMaterial({ color: 0x0d0f12 }));
+      leaf.castShadow = true; leaf.userData.cjDoor = hole.userData.cjDoor = true;
+      // 닫힌 문 자리 덮개: 같은 문 모양을 바깥으로 12 mm, 위아래만 조금 줄여 덮는다
+      hole.scale.set(1, .985, 1); hole.position.copy(d.pivot); hole.position.x += .012; hole.rotation.copy(d.base);
+      leaf.position.copy(d.pivot); leaf.rotation.copy(d.base);
+      const grp = new THREE.Group(); grp.add(leaf, hole); grp.name = 'carjack-door';
+      d.grp = grp; d.leaf = leaf; d.hole = hole;
+    } else d.leaf = src;
+    return (door = d);
+  }
+  // 문짝: 차 왼쪽(운전석) 앞문. 열린 각도(라디안)만큼 경첩을 돈다. 여닫이는 바깥으로, 걸윙(butterfly)은 위로 들린다.
   function showDoor(spec, ang) {
     const F = fl(); if (!F?.root) return;
-    const d = doorLeaf();
+    const d = realDoor(F);
+    if (!d) return showSlab(spec, ang);
+    if (d.grp) {
+      const m = d.model;
+      if (d.grp.parent !== F.root) F.root.add(d.grp);
+      d.grp.position.copy(m.position); d.grp.quaternion.copy(m.quaternion); d.grp.scale.copy(m.scale);
+      d.grp.visible = ang > 0.02;
+    }
+    const leaf = d.leaf, a = min(ang, d.mode === 'butterfly' ? 1.05 : 1.15);
+    leaf.rotation.set(d.base.x + (d.mode === 'butterfly' ? a * .85 : 0), d.base.y - a * (d.mode === 'butterfly' ? .3 : 1), d.base.z);
+  }
+  // 문 부품이 없는 차: 몸체색 판
+  function showSlab(spec, ang) {
+    const F = fl(), d = doorLeaf();
     if (d.hinge.parent !== F.root) {
       F.root.add(d.hinge);
-      let col = null, big = 0;
-      if (skin) {
-        col = new THREE.Color();
-        skin.m.getColorAt(0, col);
-        // 지역 차량의 도색은 한 채널에 본체와 띠가 함께 들어 있다.
-        if (col.r > 1.5) col.setRGB(...col.toArray().map(v => Math.floor(v - 2) % 256 / 255));
-      } else {
-        F.root.traverse(o => { if (o.isMesh && o.material?.color && o.geometry && o !== d.low && o !== d.win) { o.geometry.computeBoundingBox?.(); const b = o.geometry.boundingBox, v = b ? (b.max.x - b.min.x) * (b.max.z - b.min.z) : 0; if (v > big) { big = v; col = o.material.color; } } });
-      }
+      const col = paintOf(F);
       if (col) { if (!d.own) { d.low.material = d.low.material.clone(); d.own = true; } d.low.material.color.copy(col); }
     }
     const len = spec.length, w = spec.width, h = spec.height || 1.5, dl = min(1.15, len * 0.24);
@@ -316,7 +380,15 @@ export function createCarjack(g) {
     d.hinge.scale.set(1, clamp(h / 1.5, 0.8, 1.25), dl);
     d.hinge.rotation.y = -ang; d.hinge.visible = ang > 0.02;
   }
-  function hideDoor() { if (door) { door.hinge.visible = false; door.hinge.removeFromParent(); } }
+  function hideDoor() {
+    if (!door) return;
+    if (door.hinge) { door.hinge.visible = false; door.hinge.removeFromParent(); }
+    if (door.src) {
+      if (door.grp) { door.grp.removeFromParent(); door.leaf.geometry.dispose(); door.hole.material.dispose(); }
+      else door.leaf.rotation.copy(door.base);
+      door = null;
+    }
+  }
 
   // 차 좌표계: along = 앞(+), lat = 왼쪽(+) (운전석)
   const W = (j, along, lat) => ({ x: j.cx + j.fx * along + j.fz * lat, z: j.cz + j.fz * along - j.fx * lat });
