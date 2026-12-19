@@ -1089,7 +1089,8 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     try {
       ac ||= globalThis.__koopAC ||= new AudioContext(); ac.resume(); rg ||= ac.createGain(); rg.gain.value = .1 * (vol + .3); rg.connect(ac.destination);
       const beep = () => { const t = ac.currentTime; for (const [fq, dt] of [[988, 0], [1319, .12], [988, .5], [1319, .62]]) { const o = ac.createOscillator(), e = ac.createGain(); o.frequency.value = fq; e.gain.setValueAtTime(0, t + dt); e.gain.linearRampToValueAtTime(1, t + dt + .01); e.gain.exponentialRampToValueAtTime(.001, t + dt + .11); o.connect(e).connect(rg); o.start(t + dt); o.stop(t + dt + .13); } };
-      beep(); ringI = setInterval(beep, 2000);
+      const rec = () => globalThis.__koopSfx?.cue?.('phone_ring', .35 * (vol + .3), undefined, undefined, { own: true }); // 녹음(public/sfx), 없으면 위 삐삐
+      (rec() || beep()); ringI = setInterval(() => rec() || beep(), 2000);
     } catch {}
   };
   const spot = n => { const an = n.anchors || {}, c = (an.leisure?.lat || an.work?.lat ? [an.leisure, an.work] : [an.home]).filter(a => a?.lat).map(a => { const [x, z] = toXZ(a.lat, a.lon); return { name: a.label, x, z }; }); return c.sort((a, b) => dd(a) - dd(b))[0]; };

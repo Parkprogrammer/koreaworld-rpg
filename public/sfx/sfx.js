@@ -7,11 +7,14 @@
 import { stepsBetween, engineKind, engineMix, rainLevel, crashLevel, groundSurface, windLevel, thunderAt, distGain, impactSound } from './sfx-core.js';
 
 const TAU = .12, MASTER = .55;
+// 다른 모듈이 자기 합성음 대신 부르는 짧은 표본: 켤 때 미리 받아 둔다(첫 소리부터 녹음으로)
+export const CUES = ['horn', 'kiosk_tap', 'card_pay', 'shop_chime', 'lift_ding', 'shop_door', 'home_door', 'shower', 'sizzle', 'suit_clink', 'sonic_boom', 'descend', 'ripple_chime',
+  'race_beep', 'race_go', 'race_cp', 'race_fanfare', 'phone_ring', 'firework', 'pond_splash', 'temple_bell', 'yaho', 'laugh_m', 'laugh_f', 'note', 'shutter', 'reward', 'subway_arrive', 'door_open', 'door_close', 'puddle', 'switch'];
 
 export function createSfx({ G = () => globalThis.__game, AC = globalThis.AudioContext || globalThis.webkitAudioContext, doc = globalThis.document, base = doc?.baseURI, fetchFn = globalThis.fetch?.bind(globalThis), raf = globalThis.requestAnimationFrame?.bind(globalThis) } = {}) {
   let ctx = null, master = null, on = false, frame = 0, manifest = null, noise = null;
   const bufs = new Map(), loading = new Map(), loops = {}, targets = new WeakMap();
-  let lastPhase = NaN, lastT = 0, airT = 0, lastMode = '', lastAir = false, lastFlash = 0, lastSwim = false, lastStroke = 0, lastVy = 0, lastWreck = false, jets = [], lastImpact = {}, lastRide = false, lastChute = false, heliObj = null, heliLook = 0, lastDoor = -1e9, nearT = 0, near = null, wasGround = true, lastCrash = -Infinity, lastSpeed = 0, stepI = 0;
+  let lastPhase = NaN, lastT = 0, airT = 0, lastMode = '', lastAir = false, lastFlash = 0, lastSwim = false, lastStroke = 0, lastVy = 0, lastWreck = false, jets = [], lastImpact = {}, lastRide = false, lastChute = false, heliObj = null, heliLook = 0, lastDoor = -1e9, siren = null, nearT = 0, near = null, wasGround = true, lastCrash = -Infinity, lastSpeed = 0, stepI = 0;
 
   const ensure = () => {
     if (!AC) return null;
@@ -235,16 +238,24 @@ export function createSfx({ G = () => globalThis.__game, AC = globalThis.AudioCo
 
     // 지나가는 차: 0.25초마다 가까운(40 m) 움직이는 차 하나를 골라 그 엔진을 거리와 속도만큼. 내 차, 내가 탄 버스 바로 곁은 뺌
     if (now >= nearT) {
-      nearT = now + 250; near = null; let best = 40;
+      nearT = now + 250; near = null; siren = null; let best = 40, sb = 500;
       const A = g.traffic?.agents, L = driving ? car.pos : P;
       if (A?.length) for (const a of A) {
-        const m = a.motion; if (!m || !a.active || Math.abs(m[1]) < 1) continue;
-        const d = Math.hypot(m[4] - L.x, m[6] - L.z); if (d < best && (d > 3 || !ride)) { best = d; near = { d, v: Math.abs(m[1]) }; }
+        const m = a.motion; if (!m || !a.active) continue;
+        const d = Math.hypot(m[4] - L.x, m[6] - L.z);
+        // 사이렌: 출동 중인 구급차, 소방차(sr)와 쫓는 순찰차(pursuit). 가장 가까운 하나, 500 m 안
+        if ((a.sr || a.pursuit) && d < sb) { sb = d; siren = { d, name: a.kind === 'ambulance' ? 'siren_ambulance' : a.kind === 'firetruck' ? 'siren_fire' : 'siren_police' }; }
+        if (Math.abs(m[1]) < 1) continue;
+        if (d < best && (d > 3 || !ride)) { best = d; near = { d, v: Math.abs(m[1]) }; }
       }
     }
     if (near && !flying && mode !== 'fly') {
       const Ln = loop('traffic_near', synthEngine(45)); ramp(Ln.g.gain, distGain(near.d, 6, 40) * Math.min(1, .3 + near.v / 12) * .22 * (indoor ? .2 : driving ? .5 : 1), .25); setRate(Ln, .8 + Math.min(1, near.v / 20) * .7);
     } else quiet('traffic_near');
+
+    for (const k of ['siren_ambulance', 'siren_fire', 'siren_police']) {
+      if (siren?.name === k) ramp(loop(k, synthAvas).g.gain, distGain(siren.d, 25, 500) * .45 * (indoor ? .3 : driving ? .7 : 1), .3); else quiet(k);
+    }
 
     // 경찰 헬기: 수배 단계가 높으면 위에서 따라온다(traffic-ext/police-heli.js, 장면 이름 police-heli). 거리만큼 작게
     if (now >= heliLook) { heliLook = now + 2e3; heliObj = g.scene?.getObjectByName?.('police-heli') || null; }
@@ -265,13 +276,27 @@ export function createSfx({ G = () => globalThis.__game, AC = globalThis.AudioCo
     shot(s.name, s.gain * k, kind === 'person' ? (o, t) => synthStep(o, t, true) : (o, t) => synthCrash(o, t, s.name === 'crash_big' || s.name.endsWith('_fall')));
   }
 
-  // 다른 모듈이 부르는 한 번 나는 소리(휴대폰 셔터, 할 일 완료, 지하철 도착, 탈취 때 차 문). 자리를 주면 거리만큼 작게
-  function cue(name, gain = .5, x, z) {
-    if (!on || !name) return;
+  // 다른 모듈이 부르는 한 번 나는 소리. 자리(x, z)를 주면 거리만큼 작게. o: { delay 초, rate 재생 속도, dur 초(그동안 되풀이), lp 낮은 통과 Hz, pan -1..1, own }
+  // own 이면 부른 쪽에 자기 합성음이 있다: 표본이 없거나(효과음 꺼짐, 아직 못 받음) 소리를 낼 수 없으면 false 를 돌려 그쪽이 합성음을 내게 한다.
+  // 표본으로 냈으면 true. own 이 아니면 표본이 없을 때 여기서 합성한다
+  function cue(name, gain = .5, x, z, o = {}) {
+    if (!on || !name || !ensure() || ctx.state !== 'running') return false;
     const st = G()?.st, L = st?.mode === 'drive' && st.car?.pos ? st.car.pos : st?.pos;
-    const k = L && Number.isFinite(x) ? distGain(Math.hypot(x - L.x, z - L.z), 10, 120) : 1;
+    const k = L && Number.isFinite(x) ? distGain(Math.hypot(x - L.x, z - L.z), 10, 160) : 1;
     if (name.startsWith('door_')) lastDoor = performance.now();
-    shot(name, gain * k, (o, t) => synthStep(o, t, true));
+    const b = sample(name, stepI += 1 + (Math.random() * 3 | 0));
+    if (!b) { if (o.own) return false; shot(name, gain * k, (out, t) => synthStep(out, t, true), o.rate || 1, o.delay || 0); return true; }
+    if (!(gain * k > .002)) return true;
+    const t = ctx.currentTime + (o.delay || 0), g = ctx.createGain(), src = ctx.createBufferSource();
+    g.gain.value = gain * k; src.buffer = b; src.playbackRate.value = o.rate || 1;
+    let head = g; // 메아리처럼 멀고 둔한 소리: 낮은 통과, 좌우
+    if (o.pan && ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = o.pan; g.connect(p); head = p; }
+    head.connect(master);
+    if (o.lp) { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = o.lp; src.connect(f); f.connect(g); } else src.connect(g);
+    if (o.dur) { src.loop = true; [src.loopStart, src.loopEnd] = edges(b); g.gain.setValueAtTime(gain * k, t + Math.max(0, o.dur - .25)); g.gain.linearRampToValueAtTime(0, t + o.dur); src.start(t, src.loopStart); src.stop(t + o.dur + .05); }
+    else src.start(t);
+    src.onended = () => { src.disconnect(); g.disconnect(); };
+    return src; // 부른 쪽이 일찍 멈출 수 있게
   }
 
   // 충돌: fleet-damage 가 세기(m/s)를 넘긴다. 벽에 붙어 미는 동안 매 화면 부르므로 0.35초에 한 번만
@@ -289,6 +314,7 @@ export function createSfx({ G = () => globalThis.__game, AC = globalThis.AudioCo
       globalThis.__koopSfx = api;
       if (!ensure()) return;
       wake(); for (const ev of ['pointerdown', 'keydown', 'touchstart']) doc?.addEventListener?.(ev, wake, { passive: true });
+      for (const n of CUES) sample(n);
       if (!frame && raf) frame = raf(tick);
     } else {
       if (master && ctx) ramp(master.gain, 0, .1);

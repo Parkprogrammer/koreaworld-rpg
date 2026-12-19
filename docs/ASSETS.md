@@ -169,10 +169,40 @@ The MP3 files in `public/sfx/` were generated on 2026-12-19 with the ElevenLabs 
 | `reward.mp3` | a short bright positive chime of two rising bell tones for completing a task in a game, clean, no voice, no music bed |
 | `chute_open.mp3` | a parachute canopy snapping open in the air with a loud fabric whoomp and flapping, wind, no voice |
 | `heli_outside.mp3` | a helicopter hovering overhead outside in a city, steady rotor blade thumping and turbine whine heard from the street, continuous, no sirens, no voice |
+| `horn.mp3` | a single short press of an ordinary passenger car horn, outdoors on a city street, no other traffic, no voice |
+| `siren_ambulance.mp3` | an ambulance siren wailing continuously, smooth rising and falling wail, steady, heard from a city street, no horn, no voice |
+| `siren_fire.mp3` | a fire engine siren wailing continuously with a low mechanical growl, steady, heard from a city street, no horn, no voice |
+| `siren_police.mp3` | a police car siren in fast yelp mode, continuous rapid warble, steady, heard from a city street, no horn, no voice |
+| `kiosk_tap.mp3` | a single short touchscreen kiosk button beep, clean electronic tone, no voice |
+| `card_pay.mp3` | a credit card terminal approval sound, short electronic two-tone confirmation chime, no voice |
+| `shop_chime.mp3` | a convenience store entrance door chime, short electronic two-note ding dong, indoors, no voice |
+| `lift_ding.mp3` | an elevator arrival ding, single clean bell tone, indoors, no voice |
+| `shop_door.mp3` | a glass shop door being pushed open and swinging shut, light rattle, indoors, no bell, no voice |
+| `home_door.mp3` | an apartment front door opening and closing with a metal latch click, indoors, no voice |
+| `shower.mp3` | a bathroom shower running steadily, water spraying on tiles, continuous, indoors, no voice |
+| `sizzle.mp3` | food sizzling and frying in a hot pan with oil, continuous crackle, kitchen, no voice |
+| `suit_clink.mp3` | a single metallic armor plate snapping and locking into place, short mechanical clink, no voice |
+| `sonic_boom.mp3` | a sonic boom from a jet flying past overhead, deep double boom, outdoors, no voice |
+| `descend.mp3` | an ethereal shimmering rising chord swell ending in a soft low whoosh and a single clear bell, magical, no voice, no drums |
+| `ripple_chime.mp3` | a soft clear crystal chime ringing once, gentle and bright, magical, no voice |
+| `race_beep.mp3` | a racing countdown beep, single short electronic tone, no voice |
+| `race_go.mp3` | a racing start signal, single long higher electronic beep, no voice |
+| `race_cp.mp3` | a short bright two-tone checkpoint chime in a racing game, no voice |
+| `race_fanfare.mp3` | a short triumphant four-note brass fanfare for winning a race, no voice, no drums |
+| `phone_ring.mp3` | a generic smartphone alarm ringtone, simple repeating electronic beeps, two seconds, no melody from any brand, no voice |
+| `firework.mp3` | a single firework shell bursting in the night sky, loud boom followed by crackling sparkles, distant, no crowd, no music |
+| `pond_splash.mp3` | a small stone dropping into a calm pond with a short splash and plop, close, outdoors, no voice |
+| `temple_bell.mp3` | a large Korean bronze Buddhist temple bell struck once with a wooden log, deep long humming resonance with slow beating, outdoors, no voice |
+| `yaho.mp3` | a man shouting yahoo loudly from a mountain top, single shout, outdoors, dry, no echo |
+| `laugh_m.mp3` | a short friendly chuckle of an adult man, two or three soft ha ha syllables, close, no words |
+| `laugh_f.mp3` | a short friendly giggle of an adult woman, two or three soft ha ha syllables, close, no words |
+| `puddle.mp3` | a sneaker stomping into a shallow rain puddle on pavement, one wet splash, close, no voice |
+| `switch.mp3` | a wall light switch being flipped, single plastic click, indoors, quiet room, no voice |
+| `note.mp3` | a single soft kalimba note at middle C, clean pluck with a short ring, no other notes, no reverb |
 
-Loops were normalized to -20 dBFS RMS with peaks under -1 dBFS and crossfaded over 0.3 s; one-shots were peak normalized to -3 dBFS (steps -4 dBFS). All are mono, 44.1 kHz, libmp3lame at 96 kb/s (loops) or 80 kb/s, about 1.4 MB in total. They load only after the Sound effects setting is on and each sound is first heard, so the first load does not grow. The engine is a single idle loop pitched by an estimated five-gear model, not a recording of a particular car, and the electric car warning tone is a generic sound, not a manufacturer's. Thunder arrives after each lightning flash with a delay for an estimated strike 0.7 to 4 km away at 343 m/s. Sand, gravel, mudflat and bare ground use the grass and soft ground steps (a simplification). Passing traffic reuses `engine_car.mp3` (listed as `traffic_near` in the manifest) for the nearest moving car within 40 m.
+Loops were normalized to -20 dBFS RMS with peaks under -1 dBFS and crossfaded over 0.3 s; one-shots were peak normalized to -3 dBFS (steps -4 dBFS). All are mono, 44.1 kHz, libmp3lame at 96 kb/s (loops) or 80 kb/s, about 2 MB in total. They load only after the Sound effects setting is on and each sound is first heard, so the first load does not grow. The engine is a single idle loop pitched by an estimated five-gear model, not a recording of a particular car, and the electric car warning tone is a generic sound, not a manufacturer's. Thunder arrives after each lightning flash with a delay for an estimated strike 0.7 to 4 km away at 343 m/s. Sand, gravel, mudflat and bare ground use the grass and soft ground steps (a simplification). Sounds that other parts of the game used to synthesize (horn, shop and kiosk tones, the elevator, home, suit, flight boom, god powers, racing, the phone alarm, fireworks, puddles, the temple bell, the echo shout, laughter and the busker and karaoke notes, the last pitched from one kalimba note at 262 Hz) now play these recordings and fall back to their synthesis when sound effects are off or a file is missing. Sirens play for the nearest ambulance or fire engine on a call and police car in pursuit within 500 m. Passing traffic reuses `engine_car.mp3` (listed as `traffic_near` in the manifest) for the nearest moving car within 40 m.
 
-고리는 RMS -20 dBFS(피크 -1 dBFS 이하)로 맞추고 0.3초 겹쳐 이었고, 한 번 나는 소리는 피크 -3 dBFS(발소리 -4 dBFS)로 맞췄습니다. 모두 모노 44.1 kHz MP3(고리 96 kb/s, 나머지 80 kb/s)이고 합계 약 1.4 MB입니다. 효과음 설정이 켜져 있고 그 소리가 처음 들릴 때만 받으므로 첫 로딩 용량은 늘지 않습니다. 엔진은 특정 차의 녹음이 아니라 공회전 고리 하나를 다섯 단 기어 추정 모형으로 높낮이만 바꾼 것이고, 전기차 경고음도 특정 제조사 소리가 아닌 일반 소리입니다. 천둥은 번개가 친 뒤 0.7 ~ 4 km 밖(추정)에서 초속 343 m로 오는 만큼 늦게 들립니다. 모래, 자갈, 갯벌, 맨땅은 풀밭과 같은 무른 땅 발소리로 둡니다(단순화). 지나가는 차 소리는 40 m 안에서 가장 가까운 움직이는 차 하나에 `engine_car.mp3`를 다시 씁니다(manifest의 `traffic_near`).
+고리는 RMS -20 dBFS(피크 -1 dBFS 이하)로 맞추고 0.3초 겹쳐 이었고, 한 번 나는 소리는 피크 -3 dBFS(발소리 -4 dBFS)로 맞췄습니다. 모두 모노 44.1 kHz MP3(고리 96 kb/s, 나머지 80 kb/s)이고 합계 약 2 MB입니다. 효과음 설정이 켜져 있고 그 소리가 처음 들릴 때만 받으므로 첫 로딩 용량은 늘지 않습니다. 엔진은 특정 차의 녹음이 아니라 공회전 고리 하나를 다섯 단 기어 추정 모형으로 높낮이만 바꾼 것이고, 전기차 경고음도 특정 제조사 소리가 아닌 일반 소리입니다. 천둥은 번개가 친 뒤 0.7 ~ 4 km 밖(추정)에서 초속 343 m로 오는 만큼 늦게 들립니다. 모래, 자갈, 갯벌, 맨땅은 풀밭과 같은 무른 땅 발소리로 둡니다(단순화). 전에 다른 곳에서 합성하던 소리(경적, 가게와 키오스크, 엘리베이터, 집, 슈트, 비행 붐, 신의 능력, 레이스, 휴대폰 알람, 불꽃, 웅덩이, 범종, 야호, 웃음, 노래 음은 262 Hz 칼림바 한 음을 높낮이만 바꿈)는 이 녹음을 쓰고, 효과음이 꺼져 있거나 파일이 없으면 예전 합성음을 냅니다. 사이렌은 500 m 안에서 출동 중인 구급차, 소방차와 쫓는 순찰차 가운데 가장 가까운 것 하나로 냅니다. 지나가는 차 소리는 40 m 안에서 가장 가까운 움직이는 차 하나에 `engine_car.mp3`를 다시 씁니다(manifest의 `traffic_near`).
 
 ## Characters
 

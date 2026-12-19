@@ -101,7 +101,7 @@ assert.ok(Math.abs(R.src.loopStart - pad / 8000) < 1e-3 && Math.abs(R.src.loopEn
 sfx3.set(false);
 // 장면: 어떤 표본을 처음 부르는지로 확인(이름마다 파일 하나인 가짜 목록)
 const asked = [], names = ['step_grass', 'step_snow', 'step_indoor', 'step_walk', 'thunder', 'door_close', 'engine_start', 'moto_start', 'splash', 'swim', 'heli', 'plane', 'explosion', 'fire', 'wind', 'bike', 'rain'];
-const man2 = Object.fromEntries(names.map(n => [n, [n + '.mp3']]));
+const man2 = Object.fromEntries([...names, 'hit_person', 'hit_pole', 'pole_fall', 'hydrant', 'water_jet', 'bus_door', 'chute_open', 'heli_outside', 'traffic_near', 'shutter', 'engine_diesel', 'door_open', 'siren_ambulance', 'siren_police', 'horn', 'note'].map(n => [n, [n + '.mp3']])); // 켤 때 미리 받으므로 처음부터 다 적음
 const fetchLog = async u => { const f = String(u).split('/').pop(); if (f !== 'manifest.json') asked.push(f.replace('.mp3', '')); return { ok: true, json: async () => man2, arrayBuffer: async () => new ArrayBuffer(4) }; };
 const g4 = { st: { mode: 'walk', onGround: true, walkPhase: 0, pos: { x: 0, y: 0, z: 0 }, vy: 0, car: { speed: 0, drift: 0, hp: 100, pos: { x: 0, y: 0, z: 0 } } }, velVec: { x: 1.4, y: 0, z: 0 }, heightAt: () => 0, coverAt: () => 2,
   weather: { mode: 'clear', liveData: { windSpeedMs: 2 }, flash: 0, snowCover: 0, wetCover: 0 }, fleet: { isAircraft: false, currentSpec: { id: 'sedan_mid', name: 'x', kind: 'car', maxSpeed: 36 } }, traffic: {} };
@@ -143,7 +143,17 @@ g4.traffic = { agents: [{ active: true, motion: Float64Array.from([0, 10, 0, 0, 
 g4.traffic.agents[0].motion[4] = 300; await new Promise(r => setTimeout(r, 300)); await run4(2); assert.equal(sfx4.loops.traffic_near.g.gain.value, 0); g4.traffic = {};
 sfx4.cue('shutter'); await run4(); assert.ok(asked.includes('shutter'));
 S.mode = 'walk'; await run4(); sfx4.cue('door_open'); sfx4.cue('door_close'); const s6 = started; S.mode = 'drive'; await run4(); assert.equal(started - s6 <= 2, true, 'no second door right after a carjack');
-sfx4.set(false);
-console.log('[PASS] sfx: grass, snow and indoor steps, indoor rain, wind, one thunder per flash, door and ignition, scooter start, rotor, splash and strokes, bike chain, explosion and fire by distance, pedestrian, pole and hydrant impacts, bus, parachute, police helicopter, passing cars and cues');
+// 사이렌: 출동 중인 구급차와 쫓는 순찰차, 가까운 하나만
+g4.traffic = { agents: [{ active: true, kind: 'ambulance', sr: true, motion: Float64Array.from([0, 12, 0, 0, 120, 0, 0, 0, 0, 0, 0, 0, 0, 0]) }, { active: true, kind: 'police', pursuit: true, motion: Float64Array.from([0, 15, 0, 0, 30, 0, 0, 0, 0, 0, 0, 0, 0, 0]) }] };
+await new Promise(r => setTimeout(r, 300)); await run4(2);
+assert.ok(sfx4.loops.siren_police.g.gain.value > 0 && !(sfx4.loops.siren_ambulance?.g.gain.value > 0), 'nearest siren only');
+g4.traffic.agents[1].pursuit = false; await new Promise(r => setTimeout(r, 300)); await run4(2); assert.ok(sfx4.loops.siren_ambulance.g.gain.value > 0 && sfx4.loops.siren_police.g.gain.value === 0);
+g4.traffic = {}; await new Promise(r => setTimeout(r, 300)); await run4(2); assert.equal(sfx4.loops.siren_ambulance.g.gain.value, 0, 'run over');
+// 다른 모듈의 합성음 바꾸기: 표본이 있으면 소리 내고 참, 효과음을 끄면 거짓(그쪽 합성음)
+assert.ok(sfx4.cue('horn', .5, undefined, undefined, { own: true }), 'recorded horn');
+assert.ok(sfx4.cue('note', .5, undefined, undefined, { own: true, rate: 1.5 }));
+assert.equal(sfx4.cue('no_such_sound', .5, undefined, undefined, { own: true }), false, 'unknown sound leaves the caller its synth');
+sfx4.set(false); assert.equal(sfx4.cue('horn', .5, undefined, undefined, { own: true }), false, 'sound effects off');
+console.log('[PASS] sfx: grass, snow and indoor steps, indoor rain, wind, one thunder per flash, door and ignition, scooter start, rotor, splash and strokes, bike chain, explosion and fire by distance, pedestrian, pole and hydrant impacts, bus, parachute, police helicopter, passing cars and cues, sirens, recorded replacements');
 console.log('[PASS] sfx: samples listed in the manifest exist and replace synth loops without padding gaps');
 console.log('[PASS] sfx: steps follow the leg swing, 4 upshifts with rpm drops, EV warning under 20 km/h, rain scales with mm/h, crash once per 0.35 s, hidden tab and off stop everything');
