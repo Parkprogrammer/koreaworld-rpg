@@ -105,7 +105,7 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
     const gy = heightAt(actM.x, actM.z); bcn.m.visible = true; bcn.m.position.set(actM.x, gy, actM.z);
     gateM.m.visible = actM.kind === QI[13] && !actM.hasHeroModel; if (gateM.m.visible) gateM.m.position.set(actM.x, gy, actM.z);
   };
-  const doneM = (xp, won, msg, hud) => { reward(xp, won); onToast?.(msg); actM = null; upMark(); if (hud) { upHud(true); if (open) renderModal(); } };
+  const doneM = (xp, won, msg, hud) => { globalThis.__koopSfx?.cue?.('reward', .45); reward(xp, won); onToast?.(msg); actM = null; upMark(); if (hud) { upHud(true); if (open) renderModal(); } };
 
   function upHud(force = false) {
     if (!actM) { hudEl.style.display = 'none'; hSig = ''; return; }

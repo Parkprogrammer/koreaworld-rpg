@@ -42,9 +42,19 @@ for (const [english, labels] of [[true, JSON.parse(en)], [false, JSON.parse(ko)]
   class HTMLElement {
     attachShadow() { return { querySelector: sel => parts[sel] }; }
   }
-  const customElements = { define(tag, Component) { new Component().connectedCallback(); } };
+  let atlas;
+  const customElements = { define(tag, Component) { atlas = new Component(); atlas.connectedCallback(); } };
   runInNewContext(script, { document, HTMLElement, customElements });
   assert.equal(sheet['aria-valuetext'], labels[0]);
+  const preview = { style: {} };
+  const result = atlas.sites.indexOf(labels.at(-1));
+  atlas.selectSite(result, preview);
+  assert.equal(sheet['aria-valuetext'], labels.at(-1));
+  assert.equal(parts['#lens'].hidden, true, 'Search should not cover the input');
+  assert.match(preview.style.backgroundImage, /landmarks-full/);
+  assert.equal(preview.style.backgroundPosition, (result % columns) * 100 / (columns - 1) + '% 100%');
+  atlas.selectSite(null);
+  assert.equal(parts['#mark'].hidden, true);
   const key = key => sheet.onkeydown({ key, preventDefault() {}, stopPropagation() {} });
   key('End');
   assert.equal(sheet['aria-valuetext'], labels.at(-1));

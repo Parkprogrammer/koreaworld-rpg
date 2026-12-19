@@ -49,6 +49,7 @@ export function createBreakables({ THREE, scene, st, onHit }) {
       c.c.setHex([0x8a5a3c, 0x6b6f73, 0xd9d4c7, 0x3d7a3a][k & 3]);
     }
     car.speed *= 0.92;
+    globalThis.__koopSfx?.impact?.('prop', abs(spd), it.x, it.z, true); // public/sfx, when sound effects are on
     onHit?.(spd);
   }
 

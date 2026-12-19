@@ -10,7 +10,9 @@
 // 경고(실패 아님): HUD 한 줄 글이 말줄임이나 넘침으로 잘리면 (scrollWidth > clientWidth) 글과 함께 적는다.
 // 함께 출력: 화면별 HUD 덮개 비율(칠해진 상자 합집합 / 화면 넓이).
 // 사용: npm run build 후 npm run ui:overlap
-//   node scripts/ui-overlap-check.mjs [--url http://127.0.0.1:4173/] [--vp desk,land,port] [--times 8,22,40,60] [--parallel] [--shots 폴더]
+//   node scripts/ui-overlap-check.mjs [--url http://127.0.0.1:4173/] [--vp desk,land,port] [--times 8,22,40,60] [--parallel] [--gpu] [--shots 폴더]
+// --gpu uses the local graphics driver for the same viewports, timings and checks.
+// --gpu는 같은 화면 크기, 시간 간격, 검사 항목으로 이 PC의 그래픽 드라이버를 사용한다.
 // --vp patrol runs the stop and release HUD at six sizes without loading a world.
 // Node Playwright가 필요하다 (전역 설치도 찾는다). 세 화면을 차례로 돌려 약 8분 걸린다 (--parallel은 빠르지만 4코어 이하에서는 느려지고 메모리가 모자랄 수 있다).
 // 폰 화면은 실제 폰처럼 ?touch=1&lowspec=1로 켠다.
@@ -410,7 +412,10 @@ async function checkTwoViews(p) {
 }
 
 // 깃든 상태 검사 (8차): 짧게, 깃든 화면만
-const browserArgs = ['--use-gl=angle', process.env.SWIFTSHADER_WEBGL_ONLY === '1' ? '--use-angle=swiftshader-webgl' : '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--no-sandbox'];
+const renderer = flag('gpu')
+  ? ['--enable-gpu', ...(process.platform === 'win32' ? ['--use-gl=angle', '--use-angle=d3d11'] : [])]
+  : ['--use-gl=angle', process.env.SWIFTSHADER_WEBGL_ONLY === '1' ? '--use-angle=swiftshader-webgl' : '--use-angle=swiftshader', '--enable-unsafe-swiftshader'];
+const browserArgs = [...renderer, '--ignore-gpu-blocklist', '--no-sandbox'];
 
 async function startGame(p, touch) {
   // A DOM click also succeeds below a non-scrollable viewport.
