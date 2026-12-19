@@ -39,8 +39,8 @@ body.mb-touch.mb-port #god-vg{
   top:var(--vg-top);
   max-height:max(36px,calc(100dvh - var(--vg-top) - var(--vg-bottom)))!important
 }
-body.mb-port #god-vg .sd-grip{pointer-events:auto;touch-action:none}
-body.mb-port #god-vg .sd-grip::after{content:"";position:absolute;inset:-3px -18px -10px}
+body.mb-port :is(#god-vg,#god-wish.framing) .sd-grip{pointer-events:auto;touch-action:none}
+body.mb-port :is(#god-vg,#god-wish.framing) .sd-grip::after{content:"";position:absolute;inset:-3px -18px -10px}
 body.mb-port:has(#nw-pill:not([hidden])) #god-vg{--vg-head:180px;--vg-foot:324px}
 body.mb-port:has(#toast[style*="opacity: 1"]) #god-vg{--vg-tip:calc(180px + var(--mb-wanted,0px))}
 body.mb-port:has(#god-wish.min) #god-vg{--vg-wish:346px}
@@ -142,7 +142,7 @@ function cancelDrag() {
 function down(target, x, y, id) {
   const el = target?.closest?.(SEL); if (!el || !el.dataset.sd || /^(INPUT|SELECT|TEXTAREA)$/.test(target.tagName)) return;
   // 폰에서 선택지나 소원이 아래로 넘치면 본문은 스크롤하고 손잡이로만 옮긴다.
-  if (id[0] === 't' && (el.id === 'god-vg' ||
+  if (id[0] === 't' && (el.matches('#god-vg,#god-wish.framing') ||
       ((el.id === 'god-wish' || el.id === 'god-q') && D.body.classList.contains('mb-land'))) &&
       !target.closest('.sd-grip') && el.scrollHeight > el.clientHeight) return;
   const r = el.getBoundingClientRect(); drag = { el, g: CARDS[el.id], id, sx: x, sy: y, ox: r.left, oy: r.top, moved: false };

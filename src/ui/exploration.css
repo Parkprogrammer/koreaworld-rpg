@@ -314,7 +314,7 @@ body.explore #god-wish:not(.min,.framing) :is(.au,.duo) {
 }
 body.explore #god-wish:not(.min,.framing) .au:not(.on) { color: #101d2b; background: #daeafa; }
 body.explore #god-wish:not(.min,.framing) :is(.hd,.au,.duo):is(:hover,:active) { opacity: .78; }
-body.explore #god-wish.ok:not(.min) { border-color: #93f5c2; }
+body.explore #god-wish.ok:not(.min,.framing) { border-color: #93f5c2; }
 body.explore #god-wish.ok .wm small { color: #93f5c2; }
 body.explore.mb-touch #god-wish:not(.min,.framing) .hd { width: 38px; height: 38px; top: 0; right: 0; }
 body.explore.mb-touch #god-wish:not(.min,.framing) :is(.au,.duo) { min-height: 38px; }
