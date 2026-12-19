@@ -113,7 +113,14 @@ export function createNpcManager(
 
   const [promptEl, tickerEl, drawerEl, bub, pillEl] = NC.p.map((s, i) => mkEl(i && i < 3 ? 'div' : 'button', s ? { id: 'npc-' + s } : { className: 'npc-bub' }, D.body));
   const setOpen = v => (open = v, cls(drawerEl, 'open', v), cls(pillEl, 'on', v));
-  const syncPill = v => { if (cls(pillEl, 'show', v)) { const t = fmtTpl(NT[0], [esc(curGu || T.pr.d.dist), active.length + crowd.length]); if (t !== pillEl._t) pillEl.innerHTML = pillEl._t = t; } };
+  const syncPill = v => {
+    if (!cls(pillEl, 'show', v)) return;
+    const count = active.length + crowd.length;
+    const t = fmtTpl(NT[0], [esc(curGu || T.pr.d.dist), count]);
+    if (t === pillEl._t) return;
+    pillEl.innerHTML = pillEl._t = t;
+    if (pillEl.dataset) pillEl.dataset.count = count;
+  };
   const closeDrawer = () => setOpen(false);
   const toggleOpen = () => (open ? closeDrawer() : openDrawer());
   bub.onclick = () => bub._u && openDrawer(bub._u); promptEl.onclick = () => interactNearest(); pillEl.onclick = () => (toggleOpen(), pillEl.blur());

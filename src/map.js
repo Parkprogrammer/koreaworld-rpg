@@ -66,6 +66,7 @@ export function makeMap(manifest, streamer = null, cfg) {
   };
   for (const r of roads) idxRoad(r);
   let roadSeen = new Int32Array(Mx(64, roadRecs.length));
+  const miniWays = new WeakMap();
   const clsB = Array.from({ length: 9 }, () => []);
   const addLbl = (x, z, text, kind, pri) => { const id = labelRecs.length; labelRecs.push({ x, z, text, kind, pri }); pushG(lGrid, Mf(x / LC) * 100003 + Mf(z / LC), id); };
   const addPool = (label, key, n, s, c, x, z, en) => { if (!poolSeen.has(n)) { poolSeen.add(n); pool.push({ label, key, n, s, c, x, z, en }); } };
@@ -330,7 +331,7 @@ export function makeMap(manifest, streamer = null, cfg) {
       // 지도 앱처럼 진행(시선) 방향이 위로 오게 돌리고, 차에서는 앞을 더 보이게 내 위치를 아래로 내린다 (st.miniUp = 북쪽 고정)
       const ang = st.miniUp ? 0 : camYaw, oy = !st.miniUp && st.mode === 'drive' ? hR * .32 : 0, rq = radM * (1 + oy / hR), ca = Math.cos(ang), sa = Math.sin(ang);
       const pt = (x, z) => { const dx = (x - wx) * ppm, dz = (z - wz) * ppm; return [hR + dx * ca - dz * sa, hR + oy + dx * sa + dz * ca]; };
-      mg.setTransform(1, 0, 0, 1, 0, 0); mg.fillStyle = C[0]; mg.fillRect(0, 0, R, R);
+      mg.setTransform(1, 0, 0, 1, 0, 0); mg.fillStyle = '#253746'; mg.fillRect(0, 0, R, R);
       mg.translate(hR, hR + oy); mg.rotate(ang); mg.translate(-hR, -hR);
       const crop = lc => {
         const lx0 = (wx - rq - lc.x0) / lc.step, lz0 = (wz - rq - lc.z0) / lc.step;
@@ -339,6 +340,8 @@ export function makeMap(manifest, streamer = null, cfg) {
       };
       if (kovLc && (!inB(wx - rq, wz - rq) || !inB(wx + rq, wz + rq))) crop(kovLc);
       crop(seoulLc);
+      mg.fillStyle = 'rgba(8, 28, 47, .84)';
+      mg.fillRect(hR - R, hR - R, R * 2, R * 2);
 
       const rx0 = wx - rq - 25, rx1 = wx + rq + 25, rz0 = wz - rq - 25, rz1 = wz + rq + 25;
       clsB.forEach(a => { a.length = 0; }); stamp++;
@@ -350,10 +353,17 @@ export function makeMap(manifest, streamer = null, cfg) {
             if (rec.x1 < rx0 || rec.x0 > rx1 || rec.z1 < rz0 || rec.z0 > rz1 || (st.mode === 'fly' && rec.c > 3 && rec.c !== 8)) continue;
             clsB[rec.c < 9 ? rec.c : 4].push(rec.r);
           }
-      if (!inB(wx, wz) && streamer?.roadWaysAround) {
+      // Some Seoul tiles have no overview roads. Use the same local geometry as the street renderer.
+      if (streamer?.roadWaysAround && (st.mode === 'walk' || !inB(wx, wz))) {
         for (const w of streamer.roadWaysAround(wx, wz, rq + 35)) {
           if (w.c > 5 || (st.mode === 'fly' && w.c > 3) || !(w.pts?.length > 1)) continue;
-          const flat = [w.c, w.w]; for (const [px, pz] of w.pts) flat.push(px, pz); clsB[w.c].push(flat);
+          let flat = miniWays.get(w);
+          if (!flat) {
+            flat = [w.c, w.w];
+            for (const [px, pz] of w.pts) flat.push(px, pz);
+            miniWays.set(w, flat);
+          }
+          clsB[Mn(w.c, 4)].push(flat);
         }
       }
       mg.lineCap = mg.lineJoin = 'round';
@@ -361,7 +371,7 @@ export function makeMap(manifest, streamer = null, cfg) {
       for (const c of [8, 4, 3, 2, 1, 0]) {
         const list = clsB[c]; if (!list.length) continue;
         const lw = Mx(1.8, (ROAD_W[c] || 7) * ppm);
-        strokeR(mg, list, mX, mZ, c !== 8 ? C[c <= 1 ? 6 : 7] : 0, lw + 2.2, ROAD[c], lw);
+        strokeR(mg, list, mX, mZ, c !== 8 ? "#1c3042" : 0, lw + 2.2, c === 8 ? ROAD[c] : c < 2 ? "#96adc1" : "#637c91", lw);
       }
       _pL.fill(null); _pS.fill(1e9);
       mg.setTransform(1, 0, 0, 1, 0, 0);
@@ -377,7 +387,7 @@ export function makeMap(manifest, streamer = null, cfg) {
       });
       mg.textAlign = 'center'; mg.textBaseline = 'middle';
       // Canvas pixels: reserve the player, compass and active route before fitting labels.
-      const boxes = [[hR, hR + oy, 20, 22], [hR + (hR - 20) * sa, hR - (hR - 20) * ca, 14, 16]];
+      const boxes = [[hR, hR + oy, 31, 33], [hR + (hR - 20) * sa, hR - (hR - 20) * ca, 14, 16]];
       const ds = api.dest;
       if (ds && Number.isFinite(ds.x) && Number.isFinite(ds.z)) {
         const [x, y] = pt(ds.x, ds.z), d = Mx(1, Mh(x - hR, y - hR) / (hR - 14));
@@ -398,7 +408,7 @@ export function makeMap(manifest, streamer = null, cfg) {
           break;
         }
       }
-      mg.save(); mg.translate(hR, hR + oy); mg.rotate(PI - yaw + ang);
+      mg.save(); mg.translate(hR, hR + oy); mg.rotate(PI - yaw + ang); mg.scale(2, 2);
       mg.fillStyle = C[st.mode === 'drive' ? 21 : st.mode === 'fly' ? 22 : 20]; mg.strokeStyle = '#fff'; mg.lineWidth = 3;
       mg.beginPath(); mg.moveTo(0, -16); mg.lineTo(11, 12); mg.lineTo(0, 6); mg.lineTo(-11, 12); mg.closePath(); mg.stroke(); mg.fill(); mg.restore();
       if (!fanG) { fanG = mg.createRadialGradient(0, 0, 0, 0, 0, 120); fanG.addColorStop(0, S[10]); fanG.addColorStop(1, S[11]); }

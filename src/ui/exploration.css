@@ -1,0 +1,208 @@
+/* Exploration HUD. Keep the same six commands in both input modes. */
+body.explore {
+  --edge-x: calc(20px + env(safe-area-inset-left, 0px));
+  --edge-y: calc(20px + env(safe-area-inset-top, 0px));
+  --end-x: calc(20px + env(safe-area-inset-right, 0px));
+  --radar: 152px;
+  --hud-edge: 0 1px 3px #07121f, 0 0 7px #091220c9;
+  --hud-top: calc(var(--edge-y) + var(--radar) + 4px);
+  --profile-top: calc(var(--edge-y) + 70px);
+}
+body.explore.mb-touch {
+  --edge-x: calc(12px + var(--mb-l));
+  --edge-y: calc(12px + var(--mb-t));
+  --end-x: calc(12px + var(--mb-r));
+  --radar: 94px;
+  --profile-top: calc(var(--edge-y) + 48px);
+  --mb-stack: calc(var(--follow-y, var(--hud-top)) + 44px + var(--mb-wanted, 0px)) !important;
+}
+body.explore:not(.photo-mode,.ui-quiet,.ui-modal,.map-open,.hm-in,.ci-inside)::after {
+  content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 1;
+  background: linear-gradient(#05142399, transparent 16%, transparent 82%, #07132055);
+}
+body.explore:not(.mb-touch) #topbar, body.explore.mb-touch #mb-top {
+  position: fixed; left: auto; right: calc(var(--end-x) - 6px); top: calc(var(--edge-y) - 4px);
+  transform: none; transform-origin: top right; width: auto; max-width: none; padding: 0;
+  gap: 4px; background: none; border: 0; box-shadow: none; backdrop-filter: none;
+  -webkit-backdrop-filter: none; z-index: 7;
+}
+body.explore.mb-touch #mb-top { display: flex; gap: 0; }
+.explore #topbar > button.explore-tool, .explore #mb-top > button.explore-tool {
+  position: relative; inset: auto; display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
+  width: 46px; height: 54px; margin: 0; padding: 5px 0 0; gap: 5px; color: #fff; border-radius: 9px;
+  background: transparent; border: 0; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none;
+}
+.explore #mb-top > button.explore-tool { width: 44px; height: 44px; padding: 0; justify-content: center; }
+.explore #topbar .explore-tool svg { width: 24px; height: 24px; }
+.explore .explore-tool svg { filter: drop-shadow(0 1px 2px #071220) drop-shadow(0 0 4px #07122080); }
+.explore #topbar .explore-tool kbd { background: #0711218c; color: white; border-color: #ffffff50; font-size: 10px; }
+.explore #topbar > #more-btn::after { display: none; }
+.explore #topbar > #more-btn svg { stroke-width: 4; }
+.explore #topbar > button.explore-tool:hover, .explore .explore-tool:active { background: #0b142370; }
+.explore #topbar > button.explore-tool:active, .explore #mb-top > button.explore-tool:active { background: #38bdf859; }
+.explore .citizen-count:not(:empty) {
+  position: absolute; top: 0; right: 0; border-radius: 9px; padding: 0 4px; color: #102a40;
+  background: #9adfff; box-shadow: 0 1px 3px #0006; font: 750 10px/15px system-ui;
+}
+body.explore #npc-pill { display: none; } /* The toolbar opens the same drawer. */
+body.explore:is(.ui-modal,.photo-mode,.map-open) #mb-top,
+body.explore:has(#koop-me,#ph.pending,#ph.stowing) #mb-top { visibility: hidden; }
+body.explore:has(#more-btn[aria-expanded=true]) #life-pill { visibility: hidden; }
+
+/* Radar and location. The expanded location still contains altitude, nearby places and thoughts. */
+html body.explore #mini {
+  inset: var(--edge-y) auto auto var(--edge-x); width: var(--radar); height: var(--radar);
+  border: 1.5px solid #ffffffad; box-shadow: 0 0 0 3px #0b162275,0 2px 12px #0006; cursor: pointer;
+}
+body.explore #mini:focus-visible, .explore #mb-top button:focus-visible { outline: 2px solid #8fdafa; }
+html body.explore #ui-clock, html body.explore #nw-pill {
+  inset: var(--edge-y) auto auto calc(var(--edge-x) + var(--radar) + 12px);
+  padding: 3px 5px; color: #fff; text-shadow: var(--hud-edge); background: #09122344;
+  box-shadow: none; border: none; font-size: 13px;
+}
+html body.explore #nw-pill { top: calc(var(--edge-y) + 38px); }
+html body.explore.mb-touch #ui-clock, html body.explore.mb-touch #nw-pill {
+  top: calc(var(--edge-y) + 46px); left: calc(var(--edge-x) + var(--radar) + 8px); font-size: 11px;
+}
+html body.explore.mb-touch #nw-pill { top: calc(var(--edge-y) + 82px); }
+body.explore.mb-port #ui-clock i { display: inline; }
+html body.explore #hud:not(.xp) {
+  top: var(--hud-top); left: var(--edge-x); padding: 0; border: none; background: none;
+  border-radius: 0; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none;
+  width: 255px; min-width: 0; max-width: 54vw; display: block; pointer-events: auto;
+  overflow: visible; text-shadow: var(--hud-edge);
+}
+html body.explore #hud:not(.xp)::before, html body.explore #hud:not(.xp) :is(.t,#near,.hud-motion,#hud-th,.hm-n,.hm-c,.hm-x,.hm-p,.hm-v) { display: none; }
+html body.explore #hud:not(.xp) #where {
+  box-sizing: border-box; margin: 0; width: fit-content; max-width: 100%; border-radius: 12px;
+  padding: 3px 8px; font-size: 12px; font-weight: 650; color: #fff; background: #0a1421ca;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.explore #where::before, .explore #npc-life-btn::before {
+  content: ''; display: inline-block; width: 1.12em; height: 1.12em; vertical-align: -.15em;
+  background: currentColor; mask: var(--icon-pin) center/contain no-repeat; margin-right: 4px;
+}
+html body.explore #hud:not(.xp) #hud-me:not([hidden]) {
+  display: block; width: fit-content; max-width: 100%; margin-top: 8px; padding: 6px 16px 6px 9px;
+  background: linear-gradient(90deg,#0a1421b5,#0a142168 80%,transparent); border-left: 2px solid #ffda76;
+}
+html body.explore #hud:not(.xp) #hud-me .hm-a {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 3px 6px; padding: 0;
+  color: #fff; font-size: 14px; line-height: 1.4; white-space: normal; overflow: visible;
+}
+.explore #hud-me .hm-a .hm-d { color: #ffda76; font-variant-numeric: tabular-nums; }
+.explore #hud-me .hm-a .hm-r { font-size: 11px; color: #e2e8f0; }
+html body.explore #npc-life-btn {
+  inset: var(--follow-y, calc(var(--hud-top) + 64px)) auto auto var(--edge-x) !important;
+  font-size: 12px !important; color: #ffda76 !important; padding: 5px 12px !important; border-radius: 0 !important;
+  background: linear-gradient(90deg,#0a1421b5,#0a142168 80%,transparent) !important;
+  border-left: 2px solid #ffda76 !important; text-shadow: var(--hud-edge); box-shadow: none !important;
+}
+.explore #npc-life-btn::before { mask-image: var(--icon-route); }
+html body.explore #npc-life-btn:is(:hover,[aria-pressed=true]) { color: white !important; background: #79591dd9 !important; }
+html body.explore #hud.xp {
+  top: var(--edge-y); left: var(--edge-x); z-index: 7; max-width: calc(100vw - 32px);
+  width: 300px; max-height: 65dvh; overflow: auto; background: #0a0d14f5;
+}
+body.explore:has(#hud.xp) :is(#npc-life-btn,#ui-clock,#nw-pill,#mini) { visibility: hidden; }
+body.explore.mb-touch:has(#hud.xp) :is(#mb-top,#life-pill) { visibility: hidden; }
+body.explore.mb-touch #hud:not(.xp) #where { font-size: 11px; }
+body.explore.mb-touch #hud:not(.xp) #hud-me .hm-a { font-size: 12px; }
+
+html body.explore #life-pill {
+  inset: var(--profile-top) var(--end-x) auto auto; padding: 0; border-radius: 0;
+  background: transparent; backdrop-filter: none; box-shadow: none; text-shadow: var(--hud-edge);
+  color: white; z-index: 6;
+}
+body.explore:not(.photo-mode) #life-pill { display: grid; grid-template-columns: auto auto; align-items: center; gap: 0 9px; }
+.explore #life-pill canvas {
+  grid-area: 1 / 2 / 3 / 3; width: 52px; height: 52px; object-fit: cover; border-radius: 50%;
+  border: 2px solid white; background: #bbcbd7; box-shadow: 0 1px 7px #0009;
+}
+.explore-name { grid-area: 1 / 1; text-align: right; font: 800 14px/20px system-ui; }
+.explore-name b { margin-left: 6px; color: #ffda76; font-size: 11px; }
+.explore .life-meters { grid-area: 2 / 1; display: flex; align-items: center; gap: 3px; justify-content: flex-end; }
+.explore #life-pill .lp-m { font-size: 15px; line-height: 18px; }
+.explore #life-pill i { width: 10px; height: 5px; transform: skewX(-15deg); border-radius: 1px;
+  background: linear-gradient(to right,var(--c) var(--v),#ffffff52 var(--v)); box-shadow: 0 1px 3px #000b; }
+.mb-touch.explore #life-pill canvas { width: 40px; height: 40px; }
+.mb-touch.explore .explore-name { font-size: 12px; }
+.mb-touch.explore #life-pill i { width: 7px; }
+.explore #keys { background: none; border: 0; box-shadow: none; backdrop-filter: none; transform: none; text-shadow: var(--hud-edge); }
+.explore #keys[data-mode=walk] .k-hint.walk { position: fixed; bottom: 20px; right: 22px; }
+body.explore:not(.mb-touch) #seoul-metro-prompt {
+  inset: auto 12% 25% auto; transform: none; max-width: 280px; padding: 10px 14px;
+  background: linear-gradient(90deg,#091525db,#09152588); border: 0; border-left: 2px solid #81d9ff;
+  border-radius: 0; font-size: 13px; line-height: 1.6; white-space: normal;
+}
+#mb-btn-jump { --symbol: var(--icon-jump); }
+#mb-btn-boost { --symbol: var(--icon-run); }
+#mb-btn-car { --symbol: var(--icon-car); }
+#mb-btn-fly { --symbol: var(--icon-fly); }
+#mb-btn-view { --symbol: var(--icon-view); }
+#mb-btn-auto { --symbol: var(--icon-auto); }
+#mb-btn-subway { --symbol: var(--icon-train); }
+.explore #mb-root[data-mode=walk] :is(.mb-act-btn,#mb-btn-view):not(:active,.held,[aria-pressed=true]) {
+  background: #07152668 !important; border: 1px solid #ffffff66 !important;
+  box-shadow: inset 0 0 10px #fff1,0 2px 5px #09152644; backdrop-filter: none;
+}
+.explore #mb-root[data-mode=walk] :is(.mb-act-btn,#mb-btn-view)::before {
+  content: ''; width: 23px; height: 23px; background: white; mask: var(--symbol) center/contain no-repeat;
+}
+.explore #mb-root[data-mode=walk] :is(.mb-act-btn,#mb-btn-view) > :is(b,small) { display: none; }
+.explore #mb-root[data-mode=walk] #mb-btn-jump { outline: 1px solid #fff9; outline-offset: -5px; }
+.explore #mb-root[data-mode=walk] #mb-btn-jump::before { width: 32px; height: 32px; }
+.explore.mb-port #mb-ctx { align-items: flex-end; }
+.explore.mb-port #mb-root[data-mode=walk] #mb-btn-subway {
+  width: 94px !important; border-radius: 0; flex-direction: row; gap: 6px;
+  border-left: 2px solid #81d9ff !important; background: #091525a6 !important;
+}
+.explore.mb-port #mb-root[data-mode=walk] #mb-btn-subway small { display: block; font-size: 12px; }
+@media (max-width: 380px) {
+  body.explore.mb-port { --radar: clamp(60px, calc(100vw - 286px), 94px); }
+  .explore #mb-top > button.explore-tool { width: min(44px,13vw); }
+}
+
+html body.explore.mb-touch #mb-top > button.explore-tool { inset: auto !important; }
+html body.explore.mb-port #god-vg { --vg-head: calc(var(--mb-stack) - var(--mb-t)) !important; }
+body.explore.mb-port:has(#god-vg) #seoul-metro-prompt { visibility: hidden !important; }
+body.explore.mb-port #seoul-metro-prompt {
+  border-radius: 0; background: linear-gradient(90deg,#091525db,#09152588); border-left: 2px solid #81d9ff;
+}
+html body.explore.mb-touch:has(#speed[style*="block"]) #hud { display: none; }
+html body.explore.mb-touch #speed[style*="block"] { left: var(--edge-x); top: var(--hud-top); }
+html body.explore.mb-touch #speed-limit { left: calc(var(--edge-x) + 136px) !important; top: var(--hud-top) !important; }
+html body.explore.mb-touch:has(#speed[style*="block"]) #spd-w { top: calc(var(--hud-top) + 38px); }
+html body.explore.mb-touch:has(#speed[style*="block"]) #npc-life-btn { top: calc(var(--hud-top) + 66px) !important; }
+html body.explore.mb-touch:has(#speed[style*="block"]) { --follow-y: calc(var(--hud-top) + 64px) !important; }
+
+body.explore #topbar > button.explore-tool svg { display: block; }
+body.explore:not(.mb-touch) #hud:not(.xp):hover :is(#hud-th,.hm-c,.hm-n,.hm-p,.hm-x) {
+  display: block; color: white; font-size: 12px; white-space: normal;
+}
+body.explore:not(.mb-touch) #hud:not(.xp):hover #hud-me :is(.hm-p,.hm-x) { display: inline; }
+body.explore:not(.mb-touch) #hud:not(.xp):hover #hud-th { background: #091525aa; padding: 4px; }
+body.explore:not(.mb-touch) #topbar:has(#more-btn[aria-expanded=true]) { z-index: 18; }
+body.explore.mb-touch #npc-life-btn { min-height: 36px; }
+@media (max-width: 660px) {
+  body.explore:not(.mb-touch) { --radar: 86px; --edge-x: 10px; --edge-y: 10px; --end-x: 10px; --profile-top: 58px; }
+  body.explore #topbar > button.explore-tool { width: min(40px, 10vw); height: 38px; }
+  html body.explore:not(.mb-touch) #ui-clock { top: 55px; }
+}
+
+/* The short screen has a free strip between the radar and the commands. */
+body.explore.mb-touch.mb-land { --radar: 68px; }
+html body.explore.mb-land #life-pill { bottom: auto; }
+html body.explore.mb-land #ui-clock { top: var(--edge-y); right: auto; }
+html body.explore.mb-land #nw-pill { top: calc(var(--edge-y) + 34px); right: auto; }
+body.explore.mb-land #god-wish.min {
+  left: calc(var(--edge-x) + 158px); top: var(--edge-y); bottom: auto;
+  max-width: min(300px, 100vw - 462px - var(--mb-l) - var(--mb-r)) !important;
+}
+body.explore.mb-land:has(#god-wish.min) #god-vg { top: calc(var(--edge-y) + 76px); }
+body.explore.mb-land #hud:not(.xp) { max-width: 30vw; }
+
+html body.explore.mb-touch #wanted:not([hidden]) { top: calc(var(--follow-y, var(--hud-top)) + 40px); }
+html body.explore.mb-port:has(#toast[style*="opacity: 1"]) #god-vg {
+  --vg-tip: calc(var(--mb-stack) - var(--mb-t) + 120px);
+}

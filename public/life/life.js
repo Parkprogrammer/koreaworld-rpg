@@ -15,7 +15,7 @@ const KEY = 'seoulworld-rpg.life.v1', PKEY = 'seoulworld-rpg.phone.v1', UKEY = '
 const ldJ = (k, fb) => { try { return JSON.parse(localStorage.getItem(k)) ?? fb; } catch { return fb; } };
 const kstDay = () => new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10);
 const kstClock = () => { const h = window.__game?.clockH?.(), m = Math.floor(h * 60) % 1440; return h >= 0 ? String(m / 60 | 0).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0') : new Date(Date.now() + 9 * 36e5).toISOString().slice(11, 16); }; // 일기 시각 = 게임 시계
-const PILL_CSS = "#life-pill { position: fixed; left: 12px; bottom: 132px; z-index: 31; display: flex; align-items: flex-end; gap: 3px; padding: 5px 9px 6px 6px; border: 0; border-radius: 99px; background: #111827cc; box-shadow: 0 4px 14px #0004; cursor: pointer; backdrop-filter: blur(6px); } #life-pill:hover { background: #1f2937ee; } #life-pill .lp-m { font-size: 20px; line-height: 22px; margin-right: 3px; } #life-pill i { width: 5px; height: 20px; border-radius: 3px; background: linear-gradient(to top, var(--c) var(--v), #ffffff26 var(--v)); } body.photo-mode #life-pill { display: none; } body.mb-touch #life-pill { left: 8px; bottom: auto; top: calc(env(safe-area-inset-top, 0px) + 104px); padding: 4px 7px 5px 5px; }";
+const PILL_CSS = ".life-meters{display:contents}#life-pill { position: fixed; left: 12px; bottom: 132px; z-index: 31; display: flex; align-items: flex-end; gap: 3px; padding: 5px 9px 6px 6px; border: 0; border-radius: 99px; background: #111827cc; box-shadow: 0 4px 14px #0004; cursor: pointer; backdrop-filter: blur(6px); } #life-pill:hover { background: #1f2937ee; } #life-pill .lp-m { font-size: 20px; line-height: 22px; margin-right: 3px; } #life-pill i { width: 5px; height: 20px; border-radius: 3px; background: linear-gradient(to top, var(--c) var(--v), #ffffff26 var(--v)); } body.photo-mode #life-pill { display: none; } body.mb-touch #life-pill { left: 8px; bottom: auto; top: calc(env(safe-area-inset-top, 0px) + 104px); padding: 4px 7px 5px 5px; }";
 export const shade = (hex, f) => { const n = parseInt(hex.slice(1), 16), c = s => cl(round(((n >> s) & 255) * f), 0, 255); return `rgb(${c(16)},${c(8)},${c(0)})`; };
 
 /** 부분 저장(예: 몸 전환 시 시드, 구버전 저장)에서 누락된 중첩 필드를 기본값으로 안전하게 채운다 */
@@ -142,11 +142,14 @@ export async function createLife({ G = window.__game, toast = t => G?.toast?.(t)
   D.head.appendChild(Object.assign(D.createElement('style'), { textContent: PILL_CSS }));
   const pillEl = D.createElement('button'); pillEl.type = 'button'; pillEl.id = 'life-pill'; pillEl.title = `${T.pill} (Shift+J)`;
   pillEl.onclick = () => toggle(); D.body.appendChild(pillEl);
+  const meters = D.createElement('span');
+  meters.className = 'life-meters';
+  pillEl.appendChild(meters);
   let pillH = '';
   function pill() {
     const m = moodOf(moodScore());
     const h = `<span class=lp-m>${m[1]}</span>` + J.needs.map(([k, i]) => `<i title="${i}" style="--v:${sv.n[k].toFixed(0)}%;--c:${sv.n[k] < 20 ? '#ef4444' : sv.n[k] < 45 ? '#f59e0b' : '#22c55e'}"></i>`).join('');
-    if (h !== pillH) pillEl.innerHTML = pillH = h; // 바뀔 때만 DOM을 건드린다
+    if (h !== pillH) meters.innerHTML = pillH = h; // 바뀔 때만 DOM을 건드린다
   }
   pill();
 

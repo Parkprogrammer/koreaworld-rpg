@@ -1918,11 +1918,17 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
     blinkI(act,bl,sdt);
   }
   // Render the same dressed character once, using the eye spacing to frame every head.
+  let portraitProfile, portrait;
   function drawIdPhoto(canvas, renderer) {
     if (!act?.sp || !act.hb || !renderer?.readRenderTargetPixels) return;
     const { w, sp, hb } = act, parent = w.parent;
     const { width, height } = canvas, ctx = canvas.getContext('2d');
     if (!parent || !ctx) return;
+    if (portrait && portraitProfile === prof && portrait.width === width && portrait.height === height) {
+      ctx.putImageData(portrait, 0, 0);
+      canvas.hidden = false;
+      return;
+    }
     const scene = new THREE.Scene(), key = new THREE.DirectionalLight(0xfff4ea, 1.75);
     const target = new THREE.WebGLRenderTarget(width, height, { colorSpace: THREE.SRGBColorSpace });
     const previous = renderer.getRenderTarget(), clear = renderer.autoClear;
@@ -1949,6 +1955,8 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
       for (let y = 0; y < height; y++)
         photo.data.set(pixels.subarray(y * stride, (y + 1) * stride), (height - y - 1) * stride);
       ctx.putImageData(photo, 0, 0);
+      portraitProfile = prof;
+      portrait = photo;
       canvas.hidden = false;
     } finally {
       parent.add(w);
@@ -1961,6 +1969,7 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
   ensureUI();
   return {
     get status() { return status; }, get ready() { return status === 'ready'; }, get wardrobeOpen() { return wOpen; },
+    get portraitImage() { return portraitProfile === prof ? portrait : null; },
     get profile() { return prof ? structuredClone(prof) : null; },
     get presets() { return [...presets.values()].map(p => ({ id: p.id, body: p.body, label: lbl(p) })); },
     get parts() { return order.map(id => { const p = parts.get(id); return { id, body: p.body, slot: p.slot, label: lbl(p) }; }); },
