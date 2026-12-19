@@ -5,6 +5,7 @@ import {fillet} from '../scripts/lib/curve-approaches.mjs';
 import {easeEnd} from '../scripts/lib/motorways.mjs';
 import {paintGraph} from '../scripts/lib/paint-paths.mjs';
 import {paintKey} from '../public/traffic-ext/paint-key.js';
+import {setPaint,deckPaint} from '../public/structs/road-paint.js';
 import {regionalWays} from '../public/traffic-ext/regional.js';
 import {buildRoadGraph,turnOf} from '../src/traffic/index.js';
 import '../scripts/lib/world-static.mjs';
@@ -52,6 +53,35 @@ const city=ways=>{
   const [R,O]=regionalWays(ways);
   return buildRoadGraph(R,null,null,O,null,{arms:1});
 };
+for(const deck of [false,true]) {
+  const graph=paintGraph(),flags=deck?51:50;
+  const a=[1000,1000,1101,1000],b=[1101,1000,1200,1000],q=[1200,1000,1300,1000];
+  graph.add({tx:2,tz:2,roads:[
+    {pts:a,c:0,w:7.8,flags:50},{pts:b,c:0,w:11.2,flags},{pts:q,c:0,w:7.8,flags:50},
+    {pts:[1200,1000,1260,1018],c:1,w:5.4,flags:50}
+  ]},false);
+  const {out,stats}=graph.bake(),m=out.get('2,2');
+  assert.equal(stats.continuity.tapers,2);
+  const phase=m.get(paintKey(0,11.2,flags,b))[0];
+  assert.equal(phase>>12,5,'one lane at either end');
+  assert.equal((phase-m.get(paintKey(0,7.8,50,a))[0])&4095,5*512);
+  assert.equal((m.get(paintKey(0,7.8,50,q))[0]-phase)&4095,3*512);
+  const r={c:0,w:11.2,o:1,f:flags,bridge:deck,pts:[[1101,1000],[1200,1000]]};
+  const P=Array.from({length:34},(_,i)=>[1101+3*i,1000]);
+  if(deck) { deckPaint(r,P,m); r.pts=P; r.ys=P.map(()=>22); }
+  else assert.equal(setPaint(P,P,r,m),0,'never use taper bits as survey count');
+  const {edges}=city([structuredClone(r)]);
+  const e=edges[0];
+  assert.equal(e.krLanes,3);
+  assert.equal(e.clA.length,P.length);
+  for(let i=0;i<P.length;i++) {
+    const [,scale,detail]=P[i].n;
+    assert.ok(Math.abs(r.w*scale-e.clA[i]*2)<.001,'pavement and traffic must taper together');
+    assert.ok(Math.abs((detail-.375)*64-r.w*(1-scale))<.001,'shader width agrees');
+  }
+  assert.ok(Math.abs(e.clA[0]-3.9)<.001 && Math.abs(e.clA.at(-1)-3.9)<.001);
+  assert.ok(e.clA[16]>5.58);
+}
 for(const all of [[trunk,enter,exit],[exit,enter,trunk]]) {
   const {edges,nodes}=city(all);
   const off=edges.find(e=>e.krExit),on=edges.find(e=>e.krMerge);

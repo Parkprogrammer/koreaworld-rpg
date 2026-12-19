@@ -1,4 +1,28 @@
 import {paintKey} from '../traffic-ext/paint-key.js';
+import {taperLoss} from '../traffic-ext/carriageway.js';
+
+// A directed motorway uses 3.4 m lanes. Keep the through dividers
+// parallel as an outside lane opens up. Both edges of the pavement move
+// towards the narrower measured axis, including the underside of a deck.
+// A normal's third component reserves detail fractions from 12/32 up
+// for the width reduction. Survey lane counts occupy the lower fractions.
+function motorwayTaper(P,r,packed) {
+  const code=packed>>12;
+  if(!code || r.c!==0 || !r.o || (r.f&176)!==48)return false;
+  if(r.beforeClip)return true;
+  const at=[0];
+  for(let i=1;i<P.length;i++)
+    at.push(at[i-1]+Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]));
+  const loss=taperLoss(code,at.at(-1));
+  for(let i=0;i<P.length;i++) {
+    const narrow=loss(at[i]);
+    const a=P[i-1]||P[i],b=P[i+1]||P[i],dx=b[0]-a[0],dz=b[1]-a[1];
+    const factor=(1-narrow/r.w)/(Math.hypot(dx,dz)||1);
+    P[i].n=[-dz*factor,dx*factor,.375+narrow/64];
+  }
+  r.pts.taper=P.taper=code;
+  return true;
+}
 
 // RPL1. Carry coordinates on the temporary ribbon only. Sidewalks, ramps and
 // the path supplied to traffic and pedestrians keep their original points.
@@ -35,7 +59,7 @@ export function setPaint(rp,P,r,paint) {
     const cut=!start && r.beforeClip ? length(original)-length(P) : 0;
     rp.arc=(packed&4095)/512+cut-Math.hypot(rp[0][0]-P[0][0],rp[0][1]-P[0][1]);
   }
-  r.lanes=(packed>>12)/32;
+  r.lanes=motorwayTaper(rp,r,packed) ? 0 : (packed>>12)/32;
   return r.lanes;
 }
 
@@ -47,6 +71,7 @@ export function deckPaint(r,P,paint) {
   if(!record)return;
   const [phase,a,b]=record;
   P.arc=(phase&4095)/512;
+  motorwayTaper(P,r,phase);
   if(!r.x && (a || b)) {
     P.approach=true;
     return [a,b].map(n=>n===0 ? undefined : n===1 ? 0 :

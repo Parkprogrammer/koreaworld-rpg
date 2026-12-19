@@ -1194,6 +1194,7 @@ export function regionalWays(ways) {
       continue;
     }
     r.routed=routed;
+    r.taper=s.pts.taper;
     r.level=s.bridge?1:s.f&64?-1:2;
     r.ow=s.o;
     r.ys=s.ys;
@@ -1222,15 +1223,20 @@ export function regionalWays(ways) {
     const line=p.slice();
     line.level=p.level;
     line.routed=p.routed;
+    line.taper=p.taper;
     if(p.ys)line.ys=Array.from(p.ys);
     for(const e of [0,1]) {
       for(;;) {
         const k=end(line,e),arms=tips.get(k);
-        if(arms.length!==2 || groundPins.has(k))break;
+        if(arms.length!==2 || groundPins.has(k) || p.taper)break;
         const next=arms.find(([r,a])=>!used.has(r) && a!==e && r[0]===line[0] && r[1]===line[1] &&
           r.routed===p.routed && r.level===p.level && r.ow===p.ow && !!r.ys===!!p.ys);
         if(!next)break;
         const r=next[0];
+        // A transition needs its own distance origin. Keep long curves
+        // in the spatial index near the cars that actually drive them.
+        if(r.taper || p.routed && Mhypot(line.at(-2)-line[2],line.at(-1)-line[3])>420 &&
+            Mhypot(r.at(-2)-r[2],r.at(-1)-r[3])>24)break;
         if(r.ys) {
           const dy=e?line.ys.at(-1)-r.ys[0]:line.ys[0]-r.ys.at(-1);
           if(Mabs(dy)>.25)break;

@@ -124,7 +124,7 @@ export function paintGraph(match, near) {
 // driveway or width transition must never propagate a guessed lane count or
 // change a shared road normal, the centreline, or the route passed to traffic.
 function connectPaint(edges,decks,nodes,out) {
-  const stats={decks:decks.length,approaches:0,spans:0,minorArms:0,exits:0,widths:0,
+  const stats={decks:decks.length,approaches:0,spans:0,minorArms:0,exits:0,widths:0,tapers:0,
     acrossTiles:0,wrongHeightEnds:0,maxErrorMm:0,examples:[]};
   const extended=new Set(), tips=new Map();
   const isDeck=r=>r.flags&RFLAG_BRIDGE;
@@ -153,7 +153,17 @@ function connectPaint(edges,decks,nodes,out) {
     const [x,z]=angle(a,e),[X,Z]=angle(b,f);
     const curve=kind==='spans' && !a.local && !b.local;
     if(!(x*X+z*Z<(curve?-.86:-.975)))return;
-    if(kind==='exits') {
+    if(a.w!==b.w && a.c===0 && routed(a) && routed(b) && a.flags&RFLAG_ONEWAY) {
+      if((a.flags^b.flags)&~RFLAG_BRIDGE || x*X+z*Z>-.975)return;
+      const wide=a.w>b.w?a:b, end=wide===a?e:f;
+      const delta=Math.round(10*Math.abs(a.w-b.w));
+      // Two bits per end on directed motorways. A single lane has
+      // a shoulder, so 2 to 1 changes the paved width by only 2.4 m.
+      const code=delta===34?1:delta===68?2:delta===24?3:0;
+      if(!code || wide.length<delta*.7)return;
+      wide.taper=(wide.taper||0)|(code<<(2*end));
+      kind='tapers';
+    } else if(kind==='exits') {
       if(a.w!==b.w || !routed(a) || !routed(b) || (a.flags^b.flags)&~RFLAG_BRIDGE)return;
     } else if(kind==='spans' || kind==='approaches') {
       if(a.w!==b.w || (a.flags^b.flags)&4)return;
@@ -311,7 +321,10 @@ function connectPaint(edges,decks,nodes,out) {
       distance+=a.length;
       const id=paintKey(a.c,a.w,a.flags,a.pts);
       if(!out.has(a.tile))out.set(a.tile,new Map());
-      out.get(a.tile).set(id,[phase+(a.count<<12),...a.normal]);
+      // Regional directed motorways derive their count from the packed
+      // width. Only these roads can reuse the local survey count nibble.
+      if(a.taper && a.count)throw Error('Overlapping lane encodings');
+      out.get(a.tile).set(id,[phase+((a.taper || a.count)<<12),...a.normal]);
     }
   }
   return stats;

@@ -189,7 +189,7 @@ export function roadMarkings(ways,nearby,neighbours,dist,hd,bridges) {
       const turn=turns.has(r);
       const mains=joins.main.get(r),ramps=joins.ramps.get(r);
       if(!turn)link(r,hw,span,detail,start,n*P.length);
-      const count=round((detail[start]%1)*32)||max(1,floor(span/(one?3.2:3.15)+.35));
+      const count=(!P.taper && round((detail[start]%1)*32))||max(1,floor(span/(one?3.2:3.15)+.35));
       const width=span/count;
       ribbon.count=count;
       if(!turn && !mains && !ramps && !hasStyles && r.c>3)continue;
@@ -197,7 +197,8 @@ export function roadMarkings(ways,nearby,neighbours,dist,hd,bridges) {
         ribbon.z0<=b.z1b && ribbon.z1>=b.z0);
       for(let i=0,a=start;i<P.length;i++,a+=n) {
         const [x,z]=P[i],end=a+n-1;
-        const nx=(pos[3*a]-pos[3*end])/r.w,nz=(pos[3*a+2]-pos[3*end+2])/r.w;
+        const surface=P.taper ? r.w-(P[i].n[2]-.375)*64 : r.w;
+        const nx=(pos[3*a]-pos[3*end])/surface,nz=(pos[3*a+2]-pos[3*end+2])/surface;
         const ux=nz,uz=-nx;
         const local=nearby(x,z);
         // A negative junction channel is a visual cut only. Keep the

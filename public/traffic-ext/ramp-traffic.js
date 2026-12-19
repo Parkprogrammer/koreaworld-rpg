@@ -1,3 +1,5 @@
+import {motorwayBounds} from './carriageway.js';
+
 // An address centreline represents two directions. A slip joining it on
 // the right is not an intersection across both carriageways. Apply this
 // to the graph itself so buses, cars and pathfinding see the same turns.
@@ -40,6 +42,8 @@ export function kerbPath(p,end,through,width) {
 export function connectRamps(roads,nodes,edges,mkEdge) {
   const incoming=new Map();
   for(const e of edges)if(nodes[e.v].routed) {
+    const road=roads[e.ri];
+    if(road?.routed && e.ow && e.c<=1)motorwayBounds(e,road.taper);
     if(!incoming.has(e.v))incoming.set(e.v,[]);
     incoming.get(e.v).push(e);
   }

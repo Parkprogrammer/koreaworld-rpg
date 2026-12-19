@@ -159,6 +159,7 @@ function segDist(x, z, ax, az, bx, bz) {
 
 const sl = (P, i) => dst(P[i], P[i - 1]);
 function segN(P, i) {
+  if (P[i].n) return P[i].n;
   const a = P[i - 1] || P[i], b = P[i + 1] || P[i], [ux, uz] = sdir(a[0], a[1], b[0], b[1]);
   return [-uz, ux];
 }
@@ -173,11 +174,11 @@ function buildChunkMesh({buffer:buf, lod, arch:skip, nbBufs, xw, hd, walls, cros
     let arc = P.arc || 0;
     for (let i = 0; i < P.length; i++) {
       if (i) arc += sl(P, i);
-      const [nx, nz] = P[i].n || segN(P, i), [px, pz] = P[i], row0 = roadB.p.length / 3;
+      const [nx, nz, taper = 0] = segN(P, i), [px, pz] = P[i], row0 = roadB.p.length / 3;
       for (let k = 0; k <= cols; k++) {
         const frac = 1 - 2 * k / cols, d = off + hw * frac, vx = px + nx * d, vz = pz + nz * d;
         roadB.v(vx, yAt(dy, i, vx, vz), vz, 0, 1, 0, [col[0], jFn ? jFn(vx, vz, i) : det >= 10 ? 1 : col[1], col[2]],
-          det, det == 1 ? (1 + frac * uvS) * hw + u0 : hw * frac * uvS, arc * abs(uvS));
+          det + taper, det == 1 ? (1 + frac * uvS) * hw + u0 : hw * frac * uvS, arc * abs(uvS));
       }
       if (i) for (let k = row0; k < row0 + cols; k++) roadB.q(k - cols, k + 1, k, k - cols - 1);
     }
@@ -709,25 +710,25 @@ function buildChunkMesh({buffer:buf, lod, arch:skip, nbBufs, xw, hd, walls, cros
     const E = [], ends = [0, last];
     // 높이 상한 0인 교대는 주변 평균 지형 대신 접속 차로와 같은 지면에서 시작한다.
     const endC = ends.map((idx, e) => {
-      const p=P[idx], k=sk(p), cap=grade?.[e];
+      const p=P[idx], k=sk(p), cap=grade?.[e], joint=brE[k];
       let hy=null;
       if(maskHan) {
         const [nx,nz]=segN(P,idx);
         hy=hanHit(p[0],p[1],nz,-nx,1);
       }
       E[e] = cap ?? SM?.e(k) ?? PROFILE[17]?.[k];
-      return [cap!=null ? cap>0 : exp ? hy != null || E[e] !== 0 && !!(r.f & RFLAG_CONT0 << e) : fromCenter(p) > 228 || brE[k]?.[0] > 1, hy];
+      return [cap!=null ? cap>0 : exp ? hy != null || E[e] !== 0 && !!(r.f & RFLAG_CONT0 << e) : fromCenter(p) > 228 || joint?.[0] > 1, hy, joint?.[1]];
     });
     const c0 = endC[0][0], c1 = endC[1][0], isLow = exp ? tier == 3 && !c0 && !c1 : c && !(c0 && c1) && tot <= 45 && !grade?.some(Boolean);
-    if (exp ? (isLow ? tot >= 6 : tot >= 4 || c0 || c1) : (tot >= 22 || c0 || c1)) {
+    if (c0 || c1 || tot >= (exp ? isLow ? 6 : 4 : 22)) {
       // 서울 개략 지형은 경계 밖의 전국 지형과 수십 m 다를 수 있다.
       // 전국 교량도 차량과 같이 소유 타일의 지표를 기준으로 삼는다.
       const g = P.map(p => ht(...p)), d0 = exp || maskHan ? P.map(p => datumAt(...p)) : g, dy = RY[isLow ? c : 0], wf = isLow ? 5.05 : 8.05;
       // 램프 끝 높이 상한(public/data/deck-ends.json, scripts/build-deck-ends.mjs): 땅 끝에서 다리 줄기를 따라 잰 거리 x 기울기
       const deckH = isLow ? .45 : min(r.dh || .45, SM?.cap(E,tot,maskHan) ?? 99);
-      const eh = endC.map(([on, hy], e) => !on || isLow ? 0 : hy != null ?
-        max(0, hy - d0[ends[e]] - dy) : E[e] ?? brE[sk(P[ends[e]])]?.[1] ?? deckH);
-      const one = c0 != c1, rampL = min(140, tot * (one ? .95 : .48)) || 1, minCl = min(deckH, 4.5);
+      const eh = endC.map(([on, hy, height], e) => !on || isLow ? 0 : hy != null ?
+        max(0, hy - d0[ends[e]] - dy) : E[e] ?? height ?? deckH);
+      const rampL = min(140, tot * (c0 != c1 ? .95 : .48)) || 1, minCl = min(deckH, 4.5);
       const ys = P.map((p, i) => {
         const u = dist[i] / (tot || 1), wtr = ht(...p, 1) == 3;
         if (isLow) { const y = mix(g[0], g[last], u) + dy + deckH * Msin(PI * u); return max(y, wtr ? wf : g[i] + dy); }
@@ -783,7 +784,7 @@ function buildChunkMesh({buffer:buf, lod, arch:skip, nbBufs, xw, hd, walls, cros
         if (isNear) { r.pts = P; r.ys = ys; }
         for (let i = 0; i < last; i++) { const [ax, az] = P[i], [bx, bz] = P[i + 1]; eAdd(ax, az, bx, bz, [ax, az, bx, bz, ys[i], ys[i + 1], w * .5, wi], w * .5 + 3); }
         const vp = P.slice(), vy = ys.slice();
-        if (!isLow) [0, last].forEach((a, e) => {
+        if (!isLow && !P.taper) [0, last].forEach((a, e) => {
           if (!endC[e][0] || endC[e][1] != null) return;
           const b = e ? last - 1 : 1, q = extPt(P[a], P[b], min(w * .06, .75)), k = e ? vp.length : 0;
           vp.splice(k, 0, q); vy.splice(k, 0, ys[a] + (ys[a] - ys[b]) * q[2]);
@@ -806,7 +807,7 @@ function buildChunkMesh({buffer:buf, lod, arch:skip, nbBufs, xw, hd, walls, cros
       const hw = w * .5, noSw = !c || r.f>=REGIONAL_ROUTED && r.f<RFLAG_EXPLICIT || (r.o && c <= 2 && [P[0], P.at(-1)].some(p => onRoad(...p, 3, 0)) && !P.some((p, i) => i % 3 == 0 && [1, -1].some(s => [8, 16].some(d => hitsBldg(p[0] + norms[i][0] * s * (hw + d), p[1] + norms[i][1] * s * (hw + d))))));
       // Only ordinary ground approaches contribute estimated zebras.
       if (noSw) continue;
-      if (isNear) pts.forEach((p,i)=>(node[sk(p,2)] ||= [p,[]])[1].push([wi,i]));
+      pts.forEach((p,i)=>(node[sk(p,2)] ||= [p,[]])[1].push([wi,i]));
       const swFull = PROFILE[5][c], runs = [], offsets = [], cands = swFull > 1.8 ? [swFull, 1.8] : [swFull];
       for (const s of [1, -1]) {
         let q = [], qLen = 0, qW = 0;
@@ -868,32 +869,29 @@ function buildChunkMesh({buffer:buf, lod, arch:skip, nbBufs, xw, hd, walls, cros
     SM?.zx(p0x, p0z, dx, dz, hw, dy, dLen); // 곡선 연석 귀퉁이에 닿는 횡단보도는 연석까지 늘린다
   };
   for (let i = 0; i < xw?.length; i += 6) { const [x, z, dx, dz, hw, c] = xw.subarray(i, i + 6); pad(x, z, dx, dz, hw, RY[c] + .022, 3.6, [hw / 30, 0, 0]); }
-  if (isNear) {
-    for (const k in node) {
-      const [[jx, jz], arms] = node[k], dirs = [];
-      if(arms.length<2)continue;
-      for (const [wi, i] of arms) {
-        const P = ways[wi].pts, hw = ways[wi].w * .5;
-        for (const d of [-1, 1]) {
-          const p = P[i + d]; if (!p) continue;
-          const [dx, dz, L] = sdir(jx, jz, ...p);
-          dirs.push([dx, dz, wi, hw, L, d]);
-        }
+  for (const k in node) {
+    const [[jx, jz], arms] = node[k], dirs = [];
+    if(arms.length<2)continue;
+    for (const [wi, i] of arms) {
+      const P = ways[wi].pts, hw = ways[wi].w * .5;
+      for (const d of [-1, 1]) {
+        const p = P[i + d]; if (!p) continue;
+        dirs.push([...sdir(jx, jz, ...p), wi, hw, d]);
       }
-      // A bend alone is not a junction. Each estimated crossing must
-      // face a transverse arm. Surveyed mid-block crossings are separate.
-      if(dirs.length<3)continue;
-      for (const [dx, dz, wi, hw, len, dir] of dirs) {
-        const r = ways[wi]; if (r.w < 6) continue;
-        let chW = 0;
-        for (const [vx, vz, wj, hwj] of dirs) if (wj != wi && abs(dx * vx + dz * vz) < .85) chW = max(chW,hwj);
-        if(!chW)continue;
-        const at = clamp(chW + 2, 6, 22.5), dLen = min(12.2, len - at - 1);
-        if (dLen < 3.6) continue;
-        const p0x = jx + dx * at, p0z = jz + dz * at, pt = t => [p0x + dx * t, p0z + dz * t], m = pt(1.8);
-        if (street(...m, .4, wi) || jAt(...m, wi, dx, dz) < .2) continue;
-        pad(p0x, p0z, dx, dz, hw, r.y + .022, dLen, [hw / 30, r.o + (r.lanes || 0), +((!r.o || dir < 0) && dLen >= 6 && jAt(...pt(7.5), wi, dx, dz) >= 4)]);
-      }
+    }
+    // A bend alone is not a junction. Each estimated crossing must
+    // face a transverse arm. Surveyed mid-block crossings are separate.
+    if(dirs.length<3)continue;
+    for (const [dx, dz, len, wi, hw, dir] of dirs) {
+      const r = ways[wi]; if (r.w < 6) continue;
+      let chW = 0;
+      for (const [vx, vz, , wj, hwj] of dirs) if (wj != wi && abs(dx * vx + dz * vz) < .85) chW = max(chW,hwj);
+      if(!chW)continue;
+      const at = clamp(chW + 2, 6, 22.5), dLen = min(12.2, len - at - 1);
+      if (dLen < 3.6) continue;
+      const p0x = jx + dx * at, p0z = jz + dz * at, pt = t => [p0x + dx * t, p0z + dz * t], m = pt(1.8);
+      if (street(...m, .4, wi) || jAt(...m, wi, dx, dz) < .2) continue;
+      pad(p0x, p0z, dx, dz, hw, r.y + .022, dLen, [hw / 30, r.o + (r.lanes || 0), +((!r.o || dir < 0) && dLen >= 6 && jAt(...pt(7.5), wi, dx, dz) >= 4)]);
     }
   }
 
