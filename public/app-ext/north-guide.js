@@ -92,14 +92,70 @@ export const lookouts=[
   ['옥류전시관의 두 천창','옥류전시관',39.0304230707,125.7676728794,89.8,-0.124],
   ['개성 우표전시관 진열장','개성 조선우표전시관',37.99032443,126.57159848,81.05,0.034],
   ['자남산려관 현관 옆 붉은 나무','자남산려관',37.97851884,126.56499328,328.842,-0.109],
+  ['미래과학자거리의 두 원형 건물','미래과학자거리 기상수문국과 원형 연구동',38.993813344,125.731221499,125.625,-0.195],
+  ['원형 연구동의 현관 차양','미래과학자거리 기상수문국과 원형 연구동',38.99362765,125.732824579,317.814,-0.159],
+  ['연구동 앞에서 본 미래과학자거리','미래과학자거리 기상수문국과 원형 연구동',38.994214995,125.732982109,235.316,-0.232],
+  ['구룡대 난간에서 본 상팔담','금강산 상팔담과 구룡대 전망길',38.66640388,128.13308222,144.473,0.564],
+  ['비발도등대로 오르는 계단','남포 비발도등대',38.723504185,125.408012366,172.756,-0.149],
+  ['자매도등대 옆 풀밭','자매도등대',38.679397883,124.977082989,327.66,-0.152],
+  ['수운도등대의 돌담과 등대지기 집','수운도등대',39.689464756,124.409228084,352.267,-0.166],
+  ['삼수 중흥사 극락전 모서리','삼수 중흥사 극락전',41.303960508,128.097542309,144,-0.194],
+  ['곽산 능한산성 굽은 성벽','곽산 능한산성 성벽 (위치 추정)',39.706607901,125.116154218,350,0.2056],
+  ['갑산 진북루 옆 계단','갑산읍성 진북루 (위치 추정)',41.088347804,128.292114453,310.2,-0.173],
 ];
 // Keep the captions out of shared search, the start map and the crossing.
 // Read them once, when someone explicitly opens a note in the directory.
+// These are labels only. Browsing the guide from the south doesn't fetch
+// a reconstruction, a texture or a graphics context.
+const exhibits=new Map([
+  ['안악3호분',['north-anak-study.js','안악3호분의 돌방과 벽화','Chambers and murals of Anak Tomb 3']],
+  ['개성 만월대',['north-type-study.js','만월대 출토 활자와 청자','Type and celadon from Manwoldae']],
+  ['진파리 고분군',['north-metal-study.js','진파리 해뚫음무늬 금동장식','Gilt bronze sun ornament from Jinpha-ri']],
+  ['고려성균관 (고려박물관)',['north-celadon-study.js','청자 상감모란국화문 참외모양 병','Celadon Melon-shaped Bottle with Peony and Chrysanthemum Design']],
+  ['사리원 성불사',['north-bracket-study.js','성불사 응진전의 공포','Timber brackets at Songbul Temple']],
+  ['강서삼묘',['north-sasin-study.js','강서대묘의 사신과 천장 벽화','Four guardians and ceiling murals of the Great Tomb of Kangso']],
+]);
+function inNorth(){
+  const game=globalThis.__game;
+  const pos=game?.st?.pos;
+  return !!pos&&game.streamer?.korea?.north?.has(pos.x,pos.z);
+}
+function galleryEntry(doc,details,item,study) {
+  const [file,ko,en]=study;
+  const local=(a,b)=>doc.documentElement.lang==='en'?b:a;
+  const button=doc.createElement('button'),status=doc.createElement('p');
+  button.textContent=local('입체 복원도 보기','View in 3D');
+  button.style.cssText='width:100%;font-weight:700;color:#baf4df;border:1px solid #498878;background:#173b38;padding:10px;margin:0 0 6px;border-radius:9px';
+  status.style.cssText='margin:0 0 10px;color:#c3e0da;line-height:1.5;word-break:keep-all';
+  status.setAttribute('role','status');
+  const travel=()=>local('북한으로 이동하면 여기서 입체 복원도를 열 수 있습니다.','Travel to the North to open the 3D exhibit here.');
+  if(inNorth()){
+    details.append(button);
+    status.textContent=item[1]===ko?'':local(ko,en);
+    button.onclick=async()=>{
+      if(button.disabled)return;
+      button.disabled=true;
+      try{
+        if(!inNorth()){status.textContent=travel();return;}
+        const {openStudy}=await import(new URL('./north-study.js',import.meta.url).href);
+        if(!button.isConnected||!details.open)return;
+        if(!inNorth()){status.textContent=travel();return;}
+        status.textContent=item[1]===ko?'':local(ko,en);
+        await openStudy(doc,globalThis.__game.THREE,file,[ko,en],button);
+      }catch{
+        status.textContent=local('입체 전시를 열지 못했습니다. 다시 시도해 주세요.','Could not open the exhibit. Try again.');
+      }finally{button.disabled=false;}
+    };
+  }else status.textContent=travel();
+  details.append(status);
+  if(item[1]===ko)details.open=true;
+}
 let captions;
-function viewNote(item,doc) {
+export function viewNote(item,doc) {
   const name=item[6]?item[1]:item[0];
   const details=doc.createElement('details'), title=doc.createElement('summary'), text=doc.createElement('p');
-  title.textContent='관람 포인트';
+  const study=exhibits.get(name);
+  title.textContent=study?'입체 전시와 관람 포인트':'관람 포인트';
   title.style.cssText='cursor:pointer;color:#93e4d5;font-weight:700;padding:9px 0';
   details.style.cssText='margin:12px 0 -8px;border-top:1px solid #324359';
   text.style.cssText='margin:0 0 8px;color:#e5eef7;line-height:1.6;word-break:keep-all';
@@ -119,6 +175,7 @@ function viewNote(item,doc) {
       text.textContent='설명을 불러오지 못했습니다. 접었다가 다시 열어 보세요.';
     }
   };
+  if(study)galleryEntry(doc,details,item,study);
   return details;
 }
 
@@ -140,6 +197,9 @@ export function guideFor(places,distance,xz) {
     labels.push('사진 명소');
     rows.push(lookouts.filter(([,name])=>names.has(name)).map(([title,name,a,o,bearing,pitch])=>
       [title,name,'l',...xz(a,o),'',[-bearing*Math.PI/180,pitch]]));
+    labels.push('입체 전시');
+    rows.push(rows[0].filter(([name])=>exhibits.has(name)).map(([name,,kind,x,z])=>
+      [name,exhibits.get(name)[1],kind,x,z]));
   }
   for(const list of rows)list.sort((a,b)=>distance(a)-distance(b));
   const select=(index=0)=>{
