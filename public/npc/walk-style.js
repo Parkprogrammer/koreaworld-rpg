@@ -443,6 +443,12 @@ export const BEANIE = { value: 0 };
 const BEANIES = ['#1b1c20', '#1b1c20', '#2a2d36', '#3b3f47', '#22304a', '#6b6f76', '#5a2a2e', '#d8d2c4'];
 // 쓰는 사람이면 모자 색, 아니면 null. 마스크, 긴소매와 다른 해시라 서로 묶이지 않는다
 export const beanieOf = lk => { if (!lk) return null; const h = ((Math.abs(lk[0]) % 941) * .0171 + (Math.abs(lk[2]) % 967) * .0083) % 1; return h < BEANIE.value ? BEANIES[Math.floor(Math.abs(lk[0]) * .618 + Math.abs(lk[2]) * .414) % 8] : null; };
+// 목도리 (추정: 거리 관찰 통계 없음): 체감 5도 아래 12%, 영하 5도 아래 20%, 체감온도가 없으면 12~2월 12%. 털모자와 같은 단순화(가까운 아바타만)에 더해
+//   머리뼈에 붙어 고개를 숙이면 함께 기운다. 저사양(모바일)에서는 그리기 호출 예산 때문에 뺀다 (단순화)
+export const scarfShare = (t, mo) => !Number.isFinite(t) ? (mo === 12 || mo <= 2 ? .12 : 0) : t < -5 ? .2 : t < 5 ? .12 : 0;
+export const SCARF = { value: 0 };
+const SCARVES = ['#3b3f47', '#8a8d92', '#c9b79a', '#7a2a2e', '#22304a', '#1b1c20', '#5b6b4a', '#b9a48a'];
+export const scarfOf = lk => { if (!lk) return null; const h = ((Math.abs(lk[0]) % 953) * .0149 + (Math.abs(lk[2]) % 947) * .0067) % 1; return h < SCARF.value ? SCARVES[Math.floor(Math.abs(lk[0]) * .382 + Math.abs(lk[2]) * .236) % 8] : null; };
 // 이 사람(군중 aLk 세 값)이 지금 긴소매인가: 셰이더와 같은 해시라 20 m에서 근거리 아바타로 바뀌어도 같다
 export const longSleeve = lk => !!lk && ((Math.abs(lk[2]) % 997) * .0137 + (Math.abs(lk[0]) % 991) * .0071) % 1 < SLEEVE.value;
 

@@ -1811,10 +1811,10 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
   // 재생 속도 = 실제 속도 / 제 속도라야 발이 미끄러지지 않는다. 너무 빠르거나 느리면 보폭을 바꾸는 게 맞으므로 범위를 둔다
   const clipRate = (ins, spd, run) => clipRateOf(ins?.p?.body, spd, run, ins?.w.scale.z / ins?.sc0);
   // 근접 시민과 함께하기 캐릭터도 플레이어와 같은 뼈 비율과 꾸미기 값을 사용한다.
-  async function makeDouble(raw, { stillNeeded, carry, batchOutfit, deferFace = false, sleeve = false, pad = null, mask = null, tights = null, hat = null } = {}) {
+  async function makeDouble(raw, { stillNeeded, carry, batchOutfit, deferFace = false, sleeve = false, pad = null, mask = null, tights = null, hat = null, scarf = null } = {}) {
     await ensureReady();
     if (stillNeeded && !stillNeeded()) return null;
-    const p = normalize(raw ?? ldJ(SKEY) ?? prof); if (mask && !p.acc?.mask?.[0]) p.acc = { ...p.acc, mask: ['kf', mask] }; if (hat && !p.acc?.hat?.[0]) p.acc = { ...p.acc, hat: ['beanie', hat] }; // 거리 시민 마스크 (npc walk-style masked, 군중과 같은 사람)
+    const p = normalize(raw ?? ldJ(SKEY) ?? prof); if (mask && !p.acc?.mask?.[0]) p.acc = { ...p.acc, mask: ['kf', mask] }; if (hat && !p.acc?.hat?.[0]) p.acc = { ...p.acc, hat: ['beanie', hat] }; if (scarf) p.acc = { ...p.acc, scarf: ['wrap', scarf] }; // 거리 시민 마스크 (npc walk-style masked, 군중과 같은 사람)
     const ins = await buildInst(p, stillNeeded), fs = p.fs ?? 1, ns = p.ns ?? 1;
     if (tights) p.tights = tights; // 겨울 거리 시민: 치마 아래 맨다리 대신 스타킹 색 (npc-avatars가 정한다)
     if (sleeve) p.sleeve = true; // 겨울 거리 시민: 반팔 윗옷 위에 긴소매 (npc-avatars가 정한다)
