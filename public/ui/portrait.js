@@ -1,5 +1,6 @@
 // Render one still per selection with the game renderer so the face atlas is shared.
 import { citizenAvatar } from '../npc/citizen-avatar.js';
+import { readTarget } from './read-target.js';
 
 export async function portrait(game, canvas, citizen, thumbnail) {
   const T = game.THREE, renderer = game.renderer;
@@ -34,7 +35,7 @@ export async function portrait(game, canvas, citizen, thumbnail) {
     renderer.clear();
     renderer.render(scene, cam);
     const pixels = new Uint8Array(width * height * 4);
-    renderer.readRenderTargetPixels(target,0,0,width,height,pixels);
+    readTarget(renderer,target,width,height,pixels);
     const ctx = canvas.getContext('2d'), image = ctx.createImageData(width,height);
     for (let i = 0; i < height; i++) {
       const offset = (height - i - 1) * width * 4;
