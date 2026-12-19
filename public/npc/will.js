@@ -401,6 +401,7 @@ export async function createWill({ g, n, ci, b5 = [0, 0, 0, 0, 0], active = () =
       const x = (100 - v) / 100, w = k === 'hun' ? 1 : k === 'ene' ? .8 : k === 'soc' ? .6 * (1 + .3 * E - .1 * N) : k === 'fun' ? .55 * (1 + .25 * O) : .5;
       let u = w * x * x * 1.6 + (k === 'hun' && !c.done && act === 'lunch_local' ? .3 : 0);
       if (obA && v > 15) u *= .4; // 일하는 시간에는 아주 급할 때만 자리를 뜬다
+      else if (act === 'home_rest' && c.done && v > 15 && k !== 'hyg' && k !== 'ene') u *= .4; // 16차: 집에서 쉬는 칸도 급할 때만 집을 나선다 (씻기, 쉬기는 집 안)
       if (u < .12) continue;
       if (k === 'soc') { const a = citizen(p); if (a) cand.push({ k, u, why: k, t: { ag: a, get x() { return a.x; }, get z() { return a.z; }, r: 2.2 }, do: { talk: a } }); continue; }
       if (k === 'hyg' || (k === 'ene' && N > .3)) { const hm = s.home; if (hm && hypot(hm.x - p.x, hm.z - p.z) < 400) { cand.push({ k, u: u * (k === 'ene' ? 1 : 1.05), why: k + 'H', t: { x: hm.x, z: hm.z, r: 12 }, do: { fx: k === 'hyg' ? 'wash' : 'heal', home: 1 } }); continue; } }
@@ -412,10 +413,11 @@ export async function createWill({ g, n, ci, b5 = [0, 0, 0, 0, 0], active = () =
         guaranteed = max(guaranteed, score);
         cand.push({ k, u: score, why: k, t: { x: sh.x, z: sh.z, r: 4.5 }, do: { shop: sh } });
       }
-      else if (k === 'fun') cand.push({ k, u: u * .7, why: 'funW', t: null, do: { stroll: 1 } });
+      else if (k === 'fun' && act !== 'home_rest') cand.push({ k, u: u * .7, why: 'funW', t: null, do: { stroll: 1 } });
     }
     // 3) 둘러보기: 마음이 열린 사람일수록, 심심할수록. 4) 머무르기: 계획한 곳에 와 있으면 그 일을 한다
-    if (!obA && tb >= .5) cand.push({ k: 'explore', u: .16 + .08 * O + .12 * (1 - (s.need?.fun ?? 70) / 100) + jit(uuid, 'x' + (h | 0)) * .06, why: 'explore', t: null, do: { stroll: 1, far: 1 } });
+    // 16차 비평: 집에서 쉬는 칸에 둘러보기로 집을 떠났다 (Follow 중 26 m). 쉬는 칸에는 둘러보기, 심심풀이 산책을 넣지 않는다
+    if (!obA && tb >= .5 && act !== 'home_rest') cand.push({ k: 'explore', u: .16 + .08 * O + .12 * (1 - (s.need?.fun ?? 70) / 100) + jit(uuid, 'x' + (h | 0)) * .06, why: 'explore', t: null, do: { stroll: 1, far: 1 } });
     if (c.done) cand.push({ k: 'stay', u: (obA ? .75 : .34) + .1 * C - .05 * O, why: 'stay', t: { x: c.tx, z: c.tz, r: 25 }, do: { stay: 1 } });
     // 같은 종류가 아니라 같은 목적지에만 관성을 준다. 이미 도착이 불가능하면 다른 후보를 고른다.
     let best = null;

@@ -296,6 +296,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
   };
   const taxiFare = p => taxiInfo(p).fare;
   // 깃든 시민의 자리: [아이콘, 이름표, {name, x, z}]. 지금 할 일(npc-ui life.goal), 집, 직장 순. 50 m 안에 겹치면 앞 줄에 이름표만 더한다
+  const lifePin = () => { const p = (typeof G.npc === 'function' ? G.npc() : G.npc)?.life?.pin; return p && Number.isFinite(p.x) ? p : null; };
   const taxiPins = () => {
     const L = (typeof G.npc === 'function' ? G.npc() : G.npc)?.life, an = L?.n?.anchors; if (!an) return [];
     const out = [], add = (e, lb, a) => {
@@ -347,7 +348,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
   let open = false, cur = null, acts = [], q = '';
   const A = fn => (acts.push(fn), acts.length - 1);
   const btn = (l, fn, c = '', dis) => `<button class="btn ${c}" data-k=${A(fn)}${dis ? ' disabled' : ''}>${l}</button>`;
-  const row = (e, t, s, r, fn, pl) => `<button class=row data-k=${A(fn)}><span class=e>${e}</span><span class=t><b${pl ? ' data-pl' : ''}>${esc(t)}</b>${s ? `<small>${s}</small>` : ''}</span><span class=r>${r || ''}</span></button>`;
+  const row = (e, t, s, r, fn, pl) => `<button class=row data-k=${A(fn)}><span class=e>${e}</span><span class=t><b${pl ? ' ' + (pl === true || pl === 1 ? 'data-pl' : pl) : ''}>${esc(t)}</b>${s ? `<small>${s}</small>` : ''}</span><span class=r>${r || ''}</span></button>`;
   const card = (h, b) => `<div class=card><h4>${h}</h4>${b}</div>`, m = s => `<span class=m>${s}</span>`, note = s => `<div class=note>${s}</div>`;
   const arr = (a, b) => `<div class=arr><span>${a}</span><span>${b}</span></div>`, h4 = s => `<h4 style="margin:12px 2px 6px">${s}</h4>`;
   const wait = card('', m(T.loading)), stnNav = n => ({ ...n, name: n.name + T.stnSfx });
@@ -356,7 +357,9 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
   // 10차 비평: 외래어 이름은 로마자 대신 사전 조각이나 종류('Building')로, 띄어쓰기만 다른 이름은 한 줄, 영어로 같아진 줄은 번호를 붙여 구분
   const nm = (t, e) => { const I = window.__i18n; return I?.on && /[가-힣]/.test(t) ? (I.place ? I.place(t, e === '🏢' ? 'Building' : '') : I.en(t)) : t; };
   const once = l => { const s = new Set(); return l.filter(([, p]) => { const k = p.name.replace(/\s+/g, ''); return !s.has(k) && s.add(k); }); }; // 이름이 같은 곳은 가까운 하나만 (5차 비평), 띄어쓰기만 다른 것도
-  const placeRows = (fn, extra, pick = l => l, pre = '') => { const n = new Map(); return pre + pick(once(find(q))).map(([d, p]) => { let t = nm(p.name, p.e); const k = t.replace(/\s+/g, '').toLowerCase(), c = (n.get(k) || 0) + 1; n.set(k, c); if (c > 1) t += ' ' + c; return row(p.e, t, `${esc(p.k)}<span>, </span>${dir(p)}${T.dirSfx}`, dist(d) + (extra ? '<br>' + extra(p) : ''), () => fn(p), 1); }).join('') || (pre ? '' : note(T.none)); };
+  // 16차 비평: 택시 줄 'SK Leaders View Building' 아래 다시 'Building'. 이름이 이미 그 종류 말로 끝나면 종류를 빼고 방향만
+  const kindSub = (t, k) => { const e = window.__i18n?.on ? window.__i18n.tr(k) : k; return k && (t.endsWith(k) || e && t.toLowerCase().endsWith(String(e).toLowerCase())) ? '' : `${esc(k)}<span>, </span>`; };
+  const placeRows = (fn, extra, pick = l => l, pre = '') => { const n = new Map(); return pre + pick(once(find(q))).map(([d, p]) => { let t = nm(p.name, p.e); const k = t.replace(/\s+/g, '').toLowerCase(), c = (n.get(k) || 0) + 1; n.set(k, c); if (c > 1) t += ' ' + c; return row(p.e, t, `${kindSub(t, p.k)}${dir(p)}${T.dirSfx}`, dist(d) + (extra ? '<br>' + extra(p) : ''), () => fn(p), 1); }).join('') || (pre ? '' : note(T.none)); };
   const search = ph => `<input id=ph-q placeholder="${ph}" value="${esc(q)}" autocomplete=off><div id=ph-l></div>`;
   const shut = fn => () => { close(); fn(); };
 
@@ -586,7 +589,8 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
         .finally(() => { loadingPsy = null; if (cur === 'psy') refresh(); });
       return note(T.loading);
     }],
-    map: [() => (nav ? card('🧭 ' + esc(nav.name), m(f('navLeft', { d: dist(dd(nav)), r: dir(nav) })) + btn(T.navEnd, () => { setNav(null); refresh(); }, 'k')) : '')
+    // 16차 비평: 지도 앱에 지금 할 일이 없었다. 맨 위에 '지금 할 일' 한 줄 (누르면 큰 지도에서 그 자리)
+    map: [() => (lifePin() ? (lp => card(T.pinGoal, row('📍', lp.label, `${dir(lp)}${T.dirSfx}`, dist(dd(lp)), () => G.map.preview({ label: lp.label, x: lp.x, z: lp.z, detail: T.pinGoal }, close), lp.shop ? 'data-ps' : lp.talk ? 'data-pn' : 'data-pl')))(lifePin()) : '') + (nav ? card('🧭 ' + esc(nav.name), m(f('navLeft', { d: dist(dd(nav)), r: dir(nav) })) + btn(T.navEnd, () => { setNav(null); refresh(); }, 'k')) : '')
       + search(T.mapPh) + btn(T.bigMap, shut(() => G.map.toggleBig(st)), 'k') + btn(sv.voice ? T.voiceOn : T.voiceOff, () => { sv.voice = +!sv.voice; save(); speak(T.voiceTest); refresh(); }, 'k'),
     () => placeRows(p => G.map.preview({ label: p.name, x: p.x, z: p.z, detail: p.k }, close))],
     sub: [() => {
@@ -908,7 +912,11 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     const a = Q?.activeMission, g = G.ui?.daily?.();
     if (nav) return [nav.name, dist(dd(nav)), () => go('map')];
     if (a) return [a.title, a.targetName || '', () => go('job')];
-    if (g && !g.hidden && !g.done) return [g.label, g.distance, () => G.map.preview({ ...g, daily: true, detail: '도착 보상 10,000원' }, close)];
+    // 16차 비평: 홈 '오늘의 일정'(성수, 서울숲 같은 오늘의 목적지)이 HUD 일과 목표와 다른 곳을 가리켰다. 깃든 시민의 할 일이 있으면 그것을 보인다
+    //   (오늘의 목적지는 Esc 메뉴 홈에 그대로 있다)
+    const lp = lifePin();
+    if (lp) return [lp.label, dist(dd(lp)), () => go('map'), lp.shop ? 'data-ps' : lp.talk ? 'data-pn' : 'data-pl', T.pinGoal];
+    if (g && !g.hidden && !g.done) return [g.label, g.distance, () => G.map.preview({ ...g, daily: true, detail: '도착 보상 10,000원' }, close), 'data-pl'];
     return ['다음 퀘스트', '', () => { close(); G.quests.toggle(true); }];
   }
   function render() {
@@ -919,10 +927,10 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
       if (!musicP && !musicError && document.body.classList.contains('music-active')) warmMusic();
       (G.phoneApps || []).forEach(addApp);
       const w = G.weather?.liveData, Q = data.q;
-      const [task, info, run] = agenda(Q);
+      const [task, info, run, at, head] = agenda(Q);
       const weather = w?.tempC != null ? `${R(w.tempC)}° ${esc(G.weather.skyLabel || G.weather.label || '')}${w.live ? '' : ` (<span>${esc(T.wxNorm)}</span>)`}` : '';
       view.innerHTML = `<div class=ph-w><div class=ph-local><span>${esc($('where')?.textContent || '')}</span><span>${weather}</span></div>
-        <button class=ph-agenda data-k=${A(run)}><small>${nav ? '길 안내' : '오늘의 일정'}</small><strong>${esc(task || '')}</strong><span>${esc(info)} ›</span></button>
+        <button class=ph-agenda data-k=${A(run)}><small>${nav ? '길 안내' : head || '오늘의 일정'}</small><strong${at ? ' ' + at : ''}>${esc(task || '')}</strong><span>${esc(info)} ›</span></button>
         ${Q ? `<small>${won(Q.state.won)}</small>` : ''}</div><div class="ph-g ph-launch">${mus ? `<button class=ph-now data-k=${A(() => go('music'))} aria-label="${J.apps.find(a => a[0] === 'music')[2]} ${f('nowPlay', { n: esc(mus.name) })}"><i class=mu-art aria-hidden=true style="background-position:${mus.i*20}% center"></i><span lang=en>${esc(mus.name)}</span></button>` : ''}`
         + launcher() + '</div><div class=ph-dk>' + J.dock.map(id => icon(app(id))).join('') + '</div>';
       return;

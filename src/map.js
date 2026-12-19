@@ -405,6 +405,7 @@ export function makeMap(manifest, streamer = null, cfg) {
       mg.save(); mg.translate(hR, hR + oy); mg.rotate(ang - camYaw);
       mg.fillStyle = fanG; mg.beginPath(); mg.moveTo(0, 0); mg.arc(0, 0, 120, -PI / 2 - .5, -PI / 2 + .5); mg.closePath(); mg.fill(); mg.restore();
       if (ds && Number.isFinite(ds.x) && Number.isFinite(ds.z)) dot(mg, boxes[2][0], boxes[2][1], 9);
+      for (const f of window.__miniLayers || []) try { f(mg, pt, hR, st); } catch {} // 번들 밖 층 (public/npc/goal-pin.js 지금 할 일 핀과 걷는 길)
       mg.fillStyle = C[23]; mg.font = 'bold 24' + FONT; mg.fillText('N', hR + (hR - 20) * sa, hR - (hR - 20) * ca);
     },
     toggleBig(st = curSt) {

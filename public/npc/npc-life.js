@@ -12,6 +12,8 @@ import { logSpend } from '../lib/spend-log.js';
 const { atan2, hypot, PI, round, max, min, sin, cos, random } = Math;
 const D = globalThis.document, MV = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ShiftLeft', 'ShiftRight', 'Space'];
 const fill = (s, v) => s.replace(/\{(\w+)\}/g, (_, k) => v[k] ?? '');
+// 16차: 생각 말풍선의 가게, 장소, 사람 이름도 영어 화면에서 읽는다 ('I'll eat at 만선2', 'Around 용산구 동자동 ...')
+const PL = s => globalThis.__i18n?.place?.(s) ?? s, SH = s => globalThis.__i18n?.shop?.(s) ?? s;
 // 영어 화면: 틀 글을 먼저 사전으로 바꾼 뒤 채운다 (채운 글은 사전 키와 맞지 않는다. 앞의 💭가 자리 값에 섞이던 문제)
 const L = s => globalThis.__i18n?.tr?.(s) ?? s;
 const meal = (k, h) => k === 'lunch_local' && h < 10 ? 'breakfast_local' : k === 'lunch_local' && h >= 16 ? 'dinner_local' : k; // 식사 칸 이름은 시각으로 (아침 10시 전, 저녁 16시 뒤)
@@ -389,7 +391,7 @@ export function create({ g, nav, data: J, ui, coll, toast, find, active, contact
   async function start(q, c) {
     const p = st.pos, me = task = { q, ph: 'go', t: 0, say: null };
     const label = q.do?.shop?.name || q.do?.talk?.npc?.displayName || c.an.label;
-    me.say = fill(L(W2.why[q.why] || W2.why.plan), { s: label, a: L(ui.ak[meal(c.b[2], c.b[0])] || c.b[2]), p: c.an.label, v: round(g.life?.state?.n?.[q.k] ?? 0) });
+    me.say = fill(L(W2.why[q.why] || W2.why.plan), { s: q.do?.talk || c.an.talk && !q.do?.shop ? L(label) : q.do?.shop || c.an.shop ? SH(label) : PL(label), a: L(ui.ak[meal(c.b[2], c.b[0])] || c.b[2]), p: PL(c.an.label), v: round(g.life?.state?.n?.[q.k] ?? 0) });
     say(me.say);
     if (q.do?.talk) return doIt(me, c);
     if (!q.t) return strollStart(me, q.do?.far ? 60 : 30, q.do?.far ? 160 : 80);
@@ -424,7 +426,7 @@ export function create({ g, nav, data: J, ui, coll, toast, find, active, contact
       void Promise.resolve(g.teleport?.(x, z)).then(() => { if (task === me) setTimeout(() => task === me && lastLeg(me,c), 600); });
     };
     if (d >= 1500 && a && b && a.s !== b.s) { // 역까지 걸어가서 탄다
-      me.say = fill(L(W2.toStn), { s: a.s }); say(me.say);
+      me.say = fill(L(W2.toStn), { s: PL(a.s) }); say(me.say);
       me.via = { label: a.s, x: a.x, z: a.z }; // HUD가 '경유: 역'을 보인다 (15차 비평: 역으로 먼저 걸어가 목표에서 멀어지는 까닭)
       walkTo(me, a.x, a.z, 6, () => { me.via = null; arrive(b.x, b.z, 1); });
     } else { const r = g.streamer?.nearestRoad?.(q.t.x, q.t.z, 60); arrive(r?.x ?? q.t.x, r?.z ?? q.t.z, 0); }
@@ -464,7 +466,7 @@ export function create({ g, nav, data: J, ui, coll, toast, find, active, contact
       me.order = beginOrder(g, wallet, WL, sh, last, !!(D0.fin || me.q.plan), fire);
       if (!me.order) return abandon(me);
       const [item, price] = me.order.item;
-      me.say = fill(L(W2.at.shop), { i: /^[가-힣A-Za-z0-9]/.test(item) ? sh.icon : '', s: sh.name, m: L(item), w: price.toLocaleString() }).trim(); say(me.say);
+      me.say = fill(L(W2.at.shop), { i: /^[가-힣A-Za-z0-9]/.test(item) ? sh.icon : '', s: SH(sh.name), m: L(item), w: price.toLocaleString() }).trim(); say(me.say);
       return;
     }
     if (D0.talk) {
@@ -478,7 +480,7 @@ export function create({ g, nav, data: J, ui, coll, toast, find, active, contact
       }, reply && L(reply), g.avatar?.profile);
       if (!me.chat) return abandon(me);
       st.lifeChat = me.chat.focus;
-      me.say = fill(L(W2.at.talk), { s: a.npc.displayName }); say(me.say);
+      me.say = fill(L(W2.at.talk), { s: L(a.npc.displayName) }); say(me.say);
       me.fin = () => { if (me.q.plan) c.fin?.(a.npc.displayName); };
       return;
     }
@@ -491,12 +493,12 @@ export function create({ g, nav, data: J, ui, coll, toast, find, active, contact
       return;
     }
     // 외출 중 잠시 머무를 때만 가까운 곳을 둘러본다.
-    me.ph = 'stay'; me.left = 25 + random() * 20; me.say = fill(L(W2.at.stay), { p: c.an.label, a: L(ui.ak[meal(c.b[2], c.b[0])] || c.b[2]) }); say(me.say);
+    me.ph = 'stay'; me.left = 25 + random() * 20; me.say = fill(L(W2.at.stay), { p: PL(c.an.label), a: L(ui.ak[meal(c.b[2], c.b[0])] || c.b[2]) }); say(me.say);
     me.cx = me.q.t?.x ?? st.pos.x; me.cz = me.q.t?.z ?? st.pos.z; me.t = 3 + random() * 4;
     let first = true;
     me.next = async () => {
       if (task !== me) return;
-      const room = A.wanR || 25;
+      const room = last.b[2] === 'home_rest' ? 12 : A.wanR || 25; // 16차 비평: 쉬는 칸에 집에서 26 m까지 걸어 나갔다. 집에서는 집 둘레만
       const step = first && me.left >= 18 && (last.b[1]-last.h)*hourSeconds() >= 18 &&
         hypot(me.cx-st.pos.x,me.cz-st.pos.z) <= room-16 && contacts?.retrace?.(last);
       first = false;
@@ -505,7 +507,7 @@ export function create({ g, nav, data: J, ui, coll, toast, find, active, contact
       if (task !== me) return;
       const t = step || exit || strollPt(me.cx, me.cz, 4, room);
       paidHere = null;
-      if (step) say(fill(L('{n} 씨가 알려 준 {p} 쪽으로 조금 걸어 볼까?'),{n:step.name,p:L(step.pin.label)}));
+      if (step) say(fill(L('{n} 씨가 알려 준 {p} 쪽으로 조금 걸어 볼까?'),{n:L(step.name),p:PL(step.pin.label)}));
       W.go(t.x, t.z, { r: 2.5 }).then(result => {
         if (task !== me) return;
         if (step && result === 'arrived') step.finish();

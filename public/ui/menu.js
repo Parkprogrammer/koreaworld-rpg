@@ -517,7 +517,9 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
       else if (guideStep === 0 && MV.some(k => keys.has(k))) {
         held += dt;
         if (held >= 450) next();
-      } else if (guideStep === 1 && Math.hypot(st.camYaw - yaw, st.camPitch - pitch) > .28) next();
+      } else if (guideStep === 1 && mv > 60) reset();
+      // 16차 비평: '일과 따라가기' 동안 2/3(둘러보기)에서 120초 넘게 멈춰 HUD 아래를 가렸다. 몸이 12 m 걸어가며 둘레가 바뀌었으면 넘어간다
+      else if (guideStep === 1 && (Math.hypot(st.camYaw - yaw, st.camPitch - pitch) > .28 || mv > 12)) next();
     }, 150);
   }
   // 브라우저가 숨긴 탭이나 소개창에서는 첫 안내를 시작하지 않는다.
