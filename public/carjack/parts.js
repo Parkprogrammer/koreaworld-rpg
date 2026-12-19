@@ -1,8 +1,9 @@
-// 순찰차 무늬(경찰 마크, POLICE 글씨). 교통 팩은 정점색 메시만 담아 운전용 순찰차의 무늬 판이 빠진다.
-// 판 꼭짓점: public/data/police-prints.json (scripts/bake-fleet-models.mjs가 굽는 모델 좌표, 부품별)
+// 교통 팩에 없는 부품 정보: public/data/traffic-parts.json (scripts/bake-fleet-models.mjs가 굽는다)
+// 순찰차 무늬(경찰 마크, POLICE 글씨): 교통 팩은 정점색 메시만 담아 운전용 순찰차의 무늬 판이 빠진다. 판 꼭짓점은 모델 좌표, 부품별.
+// 운전석 앞문: 교통 차종마다 문 삼각형 범위와 경첩 자세
 // 무늬 그림: public/data/fleet-meta.json markings, 운전용 모델(src/fleet/models.js markings())과 같은 순서로 그린다.
-export function createPrints(THREE) {
-  let mat = null, parts = null, all = null, street = null;
+export function createParts(THREE) {
+  let mat = null, parts = null, all = null, street = null, doors = null;
   const geo = (pos, uv) => {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -23,16 +24,22 @@ export function createPrints(THREE) {
     return new THREE.MeshStandardMaterial({ map, roughness: .59, alphaTest: .16, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
   }
   const json = r => (r.ok ? r.json() : Promise.reject(Error(r.url)));
-  Promise.all([fetch(new URL('data/police-prints.json', document.baseURI)).then(json), fetch(new URL('data/fleet-meta.json', document.baseURI)).then(json)]).then(([P, F]) => {
-    if (!F?.markings || !P?.parts) return;
+  Promise.all([fetch(new URL('data/traffic-parts.json', document.baseURI)).then(json), fetch(new URL('data/fleet-meta.json', document.baseURI)).then(json)]).then(([P, F]) => {
+    doors = P?.doors || null;
+    if (!F?.markings || !P?.prints) return;
     mat = material(F.markings); parts = {};
     const pos = [], uv = [];
-    for (const [k, v] of Object.entries(P.parts)) { parts[k] = geo(v.pos, v.uv); pos.push(...v.pos); uv.push(...v.uv); }
+    for (const [k, v] of Object.entries(P.prints)) { parts[k] = geo(v.pos, v.uv); pos.push(...v.pos); uv.push(...v.uv); }
     all = geo(pos, uv);
   }).catch(() => {});
 
   return {
     get ready() { return !!mat; },
+    // 같은 모델의 변형(승합, 해치 등)은 삼각형 수로 가린다
+    door(model, tris) {
+      for (const k in doors || {}) if (k.startsWith(model + ':') && doors[k].tris === tris) return doors[k];
+      return null;
+    },
     // 길거리 순찰차: 교통 배치(rIM)의 인스턴스 행렬을 그대로 같이 쓴다. 그리는 수는 그리기 직전에 맞춘다(한 프레임 어긋난 빈 무늬 방지).
     street(r) {
       if (!mat || !r?.parent) { if (street) street.visible = false; return; }

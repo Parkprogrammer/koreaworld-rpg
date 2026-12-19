@@ -13,9 +13,9 @@ export function createCarjack(g) {
   let save = {}; try { save = JSON.parse(localStorage.getItem(LS) || '{}'); } catch {}
   const store = () => { try { localStorage.setItem(LS, JSON.stringify(save)); } catch {} };
   const pick = a => a[(random() * a.length) | 0];
-  // 순찰차 무늬(prints.js): 따로 받아 둔다. 못 받으면 무늬 없이 그대로 동작
+  // 교통 차 부품(parts.js: 순찰차 무늬, 운전석 문 삼각형): 따로 받아 둔다. 못 받으면 무늬 없이, 문은 예전 판으로 동작
   let prints = null;
-  import(new URL('./prints.js', import.meta.url).href).then(m => { prints = m.createPrints(THREE); }).catch(() => {});
+  import(new URL('./parts.js', import.meta.url).href).then(m => { prints = m.createParts(THREE); }).catch(() => {});
   const MOVE = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
 
   // ---- 문구 ----
@@ -312,14 +312,8 @@ export function createCarjack(g) {
     return col;
   }
   // 운전석 앞문(door-N, userData.side 1)을 연다. 교통 무늬(skin)를 입은 차는 길거리에서 보이던 그 형상 그대로다:
-  // 같은 설계의 플레이어 모델에서 문짝 꼭짓점을 찾아, 무늬 형상의 같은 삼각형만 따로 그려 경첩을 따라 돌린다.
-  // 내 차에서 내릴 때는 플레이어 모델의 문 부품을 돌린다. 문 부품이 없는 차(소방차 등)만 예전 판.
-  const tpl = new Map();
-  function template(id) {
-    let m = tpl.get(id);
-    if (!m || m.userData.ph) { m = fl()?.model?.(id); if (!m) return null; m.updateMatrixWorld(true); tpl.set(id, m); }
-    return m.userData.ph ? null : m;
-  }
+  // 차종(변형 포함)마다 구워 둔 문 삼각형 범위(traffic-parts.json)만 따로 그려 경첩을 따라 돌린다.
+  // 내 차에서 내릴 때는 플레이어 모델의 문 부품을 돌린다. 문이 없는 차(소방차, 화물 트럭 등)만 예전 판.
   const driverDoor = model => { let src = null; model.traverse(o => { if (!src && o.isMesh && /^door-\d+$/.test(o.name) && o.userData.side === 1) src = o; }); return src; };
   function realDoor(F) {
     const model = F.root.children.find(seatModel);
@@ -330,36 +324,16 @@ export function createCarjack(g) {
     if (!src) return null;
     return (door = { model, src, leaf: src, id: model.userData.fleetId, mode: src.userData.mode || 'swing', base: src.rotation.clone(), at: src.position.clone() });
   }
-  const _v = new THREE.Vector3(), _m = new THREE.Matrix4();
   function skinDoor() {
     if (door?.skin === skin.m) return door;
     hideDoor();
-    const model = template(skin.base), src = model && driverDoor(model);
-    if (!src) return null;
-    // 문짝 꼭짓점(모델 좌표)을 2 mm 격자에 넣고, 세 꼭짓점이 모두 문짝 위에 있는 무늬 삼각형을 문으로 본다
-    const inv = _m.copy(model.matrixWorld).invert(), rest = new THREE.Matrix4().multiplyMatrices(inv, src.matrixWorld);
-    const cell = new Map(), q = 0.002, key = (x, y, z) => x + ',' + y + ',' + z, sp = src.geometry.attributes.position;
-    for (let i = 0; i < sp.count; i++) {
-      _v.fromBufferAttribute(sp, i).applyMatrix4(rest);
-      const k = key(Math.round(_v.x / q), Math.round(_v.y / q), Math.round(_v.z / q));
-      (cell.get(k) || cell.set(k, []).get(k)).push(_v.x, _v.y, _v.z);
-    }
-    const geo = skin.m.geometry, P = geo.attributes.position, idx = geo.index, n = idx ? idx.count : P.count, hit = new Uint8Array(P.count);
-    for (let i = 0; i < P.count; i++) {
-      const x = P.getX(i), y = P.getY(i), z = P.getZ(i), cx = Math.round(x / q), cy = Math.round(y / q), cz = Math.round(z / q);
-      search: for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (let c = -1; c <= 1; c++) {
-        const l = cell.get(key(cx + a, cy + b, cz + c));
-        if (l) for (let j = 0; j < l.length; j += 3) if (abs(l[j] - x) < q && abs(l[j + 1] - y) < q && abs(l[j + 2] - z) < q) { hit[i] = 1; break search; }
-      }
-    }
-    const body = [], leaf = [], at = j => (idx ? idx.getX(j) : j);
-    for (let j = 0; j < n; j += 3) {
-      const a = at(j), b = at(j + 1), c = at(j + 2);
-      (hit[a] && hit[b] && hit[c] ? leaf : body).push(a, b, c);
-    }
-    if (leaf.length < 60) return null;
+    const geo = skin.m.geometry, idx = geo.index, n = idx ? idx.count : geo.attributes.position.count;
+    const info = prints?.door(skin.base, n / 3);
+    if (!info) return null;
+    const [t0, tn] = info.door, at = j => (idx ? idx.getX(j) : j), body = [], leaf = [];
+    for (let j = 0; j < n; j++) (j >= t0 * 3 && j < (t0 + tn) * 3 ? leaf : body).push(at(j));
     // 문짝 형상은 무늬 형상의 정점 자료를 같이 쓰고 삼각형 목록만 따로 갖는다(셰이더 분류, 신호, 색 모두 같음)
-    const big = P.count > 65535, I = a => new THREE.BufferAttribute(big ? new Uint32Array(a) : new Uint16Array(a), 1);
+    const big = geo.attributes.position.count > 65535, I = a => new THREE.BufferAttribute(big ? new Uint32Array(a) : new Uint16Array(a), 1);
     const lg = new THREE.BufferGeometry();
     for (const k in geo.attributes) lg.setAttribute(k, geo.attributes[k]);
     lg.setIndex(I(leaf));
@@ -368,9 +342,10 @@ export function createCarjack(g) {
     mesh.setMatrixAt(0, new THREE.Matrix4());
     if (skin.m.instanceColor) { skin.m.getColorAt(0, col); mesh.setColorAt(0, col); }
     skin.m.add(mesh);
-    const d = { skin: skin.m, mesh, idx0: idx, leaf: new THREE.Object3D(), id: skin.base, mode: src.userData.mode || 'swing', base: src.rotation.clone(), at: src.position.clone(),
-      parent: new THREE.Matrix4().multiplyMatrices(inv, src.parent.matrixWorld), restInv: rest.clone().invert(), print: skin.prints?.[src.name] };
-    d.leaf.position.copy(d.at); d.leaf.rotation.copy(d.base);
+    const d = { skin: skin.m, mesh, idx0: idx, leaf: new THREE.Object3D(), id: skin.base, mode: info.mode, base: new THREE.Euler(...info.rot), at: new THREE.Vector3(...info.at),
+      parent: new THREE.Matrix4(), print: skin.prints?.[info.name] };
+    d.leaf.position.copy(d.at); d.leaf.rotation.copy(d.base); d.leaf.updateMatrix();
+    d.restInv = d.leaf.matrix.clone().invert();
     geo.setIndex(I(body));
     if (d.print) mesh.add(d.print);
     return (door = d);

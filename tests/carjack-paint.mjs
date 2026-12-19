@@ -13,7 +13,7 @@ const base = new URL('../public/', import.meta.url);
 const read = name => fs.readFileSync(new URL(name,base));
 globalThis.fetch = async url => {
   const path = String(url).replace('fleet-core','fleet-pack');
-  if (!path.endsWith('.fmb') && !path.endsWith('models/seoul-bus.glb')) return new Response(null,{ status:404 });
+  if (!path.endsWith('.fmb') && !path.endsWith('models/seoul-bus.glb') && !/data\/(traffic-parts|fleet-meta)\.json$/.test(path)) return new Response(null,{ status:404 });
   return new Response(read(path));
 };
 const scene = new THREE.Scene(), person = new THREE.Group();
@@ -40,6 +40,7 @@ const {createCarjack}=await import('../public/carjack/carjack.js');
 const keys = new Set();
 const cj=createCarjack({...opts,THREE,keys,camera:new THREE.PerspectiveCamera(),velVec:new THREE.Vector3(),toast(){},
   getPerson:()=>person,setMode:m=>{st.mode=m;},surfaceAt:()=>0});
+for(let i=0;i<20;i++) await new Promise(r=>setTimeout(r,10)); // parts.js and its data load in the background
 const step=()=>cj.update(.05);
 const exterior=()=>fleet.root.children.find(o=>o.isInstancedMesh);
 function take(ag) {

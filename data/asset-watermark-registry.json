@@ -4,8 +4,8 @@
   "repo": "https://github.com/yj-yu/koreaworld-rpg",
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
-  "totalAssets": 1769,
-  "layer2Assets": 1664,
+  "totalAssets": 1768,
+  "layer2Assets": 1663,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -38780,35 +38780,6 @@
       "matchRate": 1,
       "zScore": 24,
       "tris": 1152
-    },
-    {
-      "path": "models/seoul-traffic-2.glb",
-      "watermarkId": "models/seoul-traffic-2.glb",
-      "sha256": "c14a106e8857d7dbf5711351cc80e7fee63fd40acef0ce0e78f2971bdcbf57fe",
-      "bytes": 111084,
-      "license": "CC-BY-SA-4.0",
-      "mode": "layer1+layer2",
-      "geomStep": 1,
-      "geomMask": 7,
-      "geomBits": 496,
-      "matchedBits": 495,
-      "matchRate": 0.997984,
-      "zScore": 22.1813,
-      "tris": 6532,
-      "quantTransforms": [
-        {
-          "s": [
-            0.00013484374999999998,
-            0.00013484374999999998,
-            0.00013484374999999998
-          ],
-          "t": [
-            26,
-            0,
-            0
-          ]
-        }
-      ]
     },
     {
       "path": "models/seoul-trail-culvert-illustrative-recessed-joint.glb",

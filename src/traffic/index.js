@@ -1147,8 +1147,8 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
   const HI_R2 = 140 * 140, HI_N = lowSpec ? 2 : 12;
   let busBatch;
   const setFarLod = (f, x, z) => { if (f !== farLod) { farLod = f; syncHi(x, z); } };
-  // 승용차는 가까이서도 traffic-pack(운전용 모델과 같은 설계)으로 그린다. traffic-2 에는 소방차만 남았다 (scripts/traffic-glb-sync.mjs)
-  for (const f of lowSpec ? ['bus'] : ['bus', 'traffic-2']) loadGlbGeometries(assetUrl(`models/seoul-${f}.glb`)).then(g => {
+  // 길거리 차는 가까이서도 traffic-pack(운전용 모델과 같은 설계)으로 그린다. 가까운 고정밀 GLB는 버스만 (2026-12-19)
+  for (const f of ['bus']) loadGlbGeometries(assetUrl(`models/seoul-${f}.glb`)).then(g => {
     if (disposed) return;
     if (!glbVehMat) glbVehMat = trafficMat.clone(), glbVehMat.defines.TGLB = 1, glbVehMat.onBeforeCompile = trafficMat.onBeforeCompile;
     for (const im of meshList) {
