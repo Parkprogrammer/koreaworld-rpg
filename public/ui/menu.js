@@ -4,7 +4,7 @@ const LS = 'seoulworld.ui.v1', LP = 'seoulworld.lastpos.v1', D = document, $ = i
 const ld = k => { try { return JSON.parse(localStorage.getItem(k)); } catch {} };
 const sv = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 const esc = s => String(s).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
-const DEF = { q: '', bat: 0, sens: 1, inv: 0, zoom: 100, mini: 1, mup: 0, dock: 1, tips: 1, guide: 0, snd: 0, oss: 'all', places: [] };
+const DEF = { q: '', bat: 0, sens: 1, inv: 0, zoom: 100, mini: 1, mup: 0, dock: 1, tips: 1, guide: 0, snd: 0, fx: 1, oss: 'all', places: [] };
 const MAXP = 12, MV = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
 
 export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad, toLL, toXZ, anyOpen, P, snap, getPerson }) {
@@ -13,7 +13,7 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
   const here = () => { const [a, o] = toLL(P.x, P.z); return { lat: +a.toFixed(5), lon: +o.toFixed(5) }; };
   const press = (code, shiftKey) => { for (const t of ['keydown', 'keyup']) dispatchEvent(new KeyboardEvent(t, { code, shiftKey, key: code === 'Slash' ? '/' : code, bubbles: true })); };
   const isBusy = () => busy.some(f => { try { return f(); } catch {} });
-  let tab = 'quick', isOpen = false, sndP = null;
+  let tab = 'quick', isOpen = false, sndP = null, fxP = null;
 
   function apply() {
     st.sens = s.sens; st.invY = !!s.inv; st.fpsCap = s.bat ? 30 : 0;
@@ -23,6 +23,8 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
     if ($('keys')) $('keys').style.display = s.dock ? '' : 'none';
     // 도시 거리 소리(journey/city-sounds.js, 합성음): 켤 때만 불러옴, 기본 꺼짐
     if (s.snd || sndP) (sndP ||= import('../journey/city-sounds.js').then(m => m.createCitySounds({ P, st, toXZ }))).then(c => c.set(!!s.snd)).catch(() => {});
+    // 효과음(sfx/sfx.js: 발소리, 비, 엔진, 충돌): 기본 켜짐, 켤 때만 불러옴
+    if (s.fx || fxP) (fxP ||= import('../sfx/sfx.js').then(m => m.createSfx())).then(c => c.set(!!s.fx)).catch(() => {});
   }
   // 맥/PC 앱은 따로 고르지 않았으면 최고화질로 시작하고, 끊기면 아래 자동 규칙이 한 단계씩 낮춘다
   if (s.q) env.setQuality(s.q); else if (window.__koopApp === 'desktop') env.setQuality('ultra');
@@ -379,6 +381,9 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
   addEventListener('keydown', e => {
     if ($('crossing')?.open) return;
     if (place.open) {
+      // Let a dialog opened from the preview receive its own keys and Esc.
+      const top = e.target?.closest?.('dialog[open]');
+      if (top && top !== place) return;
       e.stopImmediatePropagation();
       if (e.code === 'Escape') { e.preventDefault(); place.close(); }
       return;
@@ -471,11 +476,11 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
   // 9차: __game.npc는 함수라 예전엔 늘 비어 시민 시계를 못 읽었다 (npcOf)
   const clockH = () => { const g = G(), o = +g?.hour, sm = npcOf()?.simH; return o >= 0 ? o % 24 : Number.isFinite(sm) ? sm % 24 : (cT ? cH : (TH[env.tod] || TH.noon)[0]) % 24; };
   setInterval(() => {
-    const t = env.tod, b = TH[t] || TH.noon, now = performance.now(); if (G() && !G().clockH) G().clockH = clockH;
+    const t = env.tod, b = TH[t] || TH.noon, now = performance.now(); if (G() && !G().clockH) { G().clockH = clockH; G().setClockH = h => { if (!(h >= 0)) return; const tb = TH[env.tod] || TH.noon; h %= 24; if (h + 12 < tb[0]) h += 24; cT = env.tod; cH = h; cL = performance.now(); }; } // 19차 비평: 나로 돌아오면 시민의 시각을 그대로 이어 간다 (앞으로 1 ~ 2시간 뛰던 것)
     const online = G()?.online?.hour != null;
     if (online && soloTitle == null) { soloTitle = clk.title; clk.title = '함께하기에서는 한국 시간과 같은 속도로 흘러요'; }
     if (!online && soloTitle != null) { clk.title = soloTitle; soloTitle = undefined; }
-    if (!online) { cH = t !== cT ? b[0] : Math.min(b[1] - .02, cH + (now - cL) / 9e4); cT = t; }
+    if (!online) { cH = t !== cT ? b[0] : cH >= b[1] - .02 || D.body.classList.contains('ui-modal') ? cH : Math.min(b[1] - .02, cH + (now - cL) / 9e4); cT = t; } // 창(폰, 메뉴)이 열린 동안은 멈춤: 깃든 시민의 시계와 같은 규칙 (19차)
     cL = now;
     const h = clockH(), tx = `<i>${online || env.pinnedTod ? '🔒' : TI[t] || '🕐'} </i>${String(~~h).padStart(2, '0')}:${String(Math.floor(h * 60 + 1e-8) % 60).padStart(2, '0')}`;
     if (clk.dataset.t !== tx) clk.innerHTML = clk.dataset.t = tx; clk.hidden = false; // 그림은 <i> (세로 폰은 좁아 숫자만)

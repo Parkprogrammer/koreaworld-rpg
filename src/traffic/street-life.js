@@ -12,7 +12,7 @@ export const lifeText = (k, o = {}) => { const t = getTrafficMeta()?.toast?.[k];
 const MAXW = 5;
 let level = 0, cool = 0, heat = 0, hud = null, toastFn = null, lastReason = '';
 // A reward belongs to one incident, independent of carjack UI frame timing.
-let peak = 0, reward = 0, patrol = null, hold = 0;
+let peak = 0, reward = 0, patrol = null, hold = 0, bust = 0;
 const stars = n => '★'.repeat(n) + '☆'.repeat(MAXW - n);
 function paint() {
   if (typeof document === 'undefined' || !document.body?.appendChild) return;
@@ -26,6 +26,8 @@ export const wanted = {
   get patrol() { return patrol; },
   get held() { return hold > 0; },
   takeEscape() { const value = reward; reward = 0; return value; },
+  // 체포된 사건의 최고 ★(벌금, 견인은 public/carjack/carjack.js), 한 번만 돌려준다
+  takeBust() { const value = bust; bust = 0; return value; },
   setToast(fn) { toastFn = fn; },
   add(n = 1, reason = '') {
     if (hold) return 0;
@@ -37,7 +39,7 @@ export const wanted = {
   },
   clear(msg) {
     const visible = level || hold;
-    level = cool = heat = peak = hold = reward = 0; patrol = null; lastReason = '';
+    level = cool = heat = peak = hold = reward = bust = 0; patrol = null; lastReason = '';
     if (visible) { if (msg) toastFn?.(msg); paint(); }
   },
   interrupt() {
@@ -56,7 +58,7 @@ export const wanted = {
       const prev = Math.floor(heat);
       heat += dt;
       if (heat >= 3 - 1e-6) {
-        level = peak = heat = 0; hold = 1.6; lastReason = ''; paint();
+        bust = Math.max(level, peak); level = peak = heat = 0; hold = 1.6; lastReason = ''; paint();
         return true;
       }
       if (Math.floor(heat) !== prev) paint();
@@ -78,6 +80,7 @@ export function honk(dist = 20, x, z) {
   if (Number.isFinite(x)) globalThis.__koopHonk = { x, z, t: performance.now() };
   const vol = 0.12 * (1 - dist / 110), AC = typeof window !== 'undefined' && window.AudioContext;
   if (vol < 0.01 || !AC) return;
+  if (globalThis.__koopSfx?.cue?.('horn', vol / 0.12 * .6, undefined, undefined, { own: true })) return; // 녹음 경적(public/sfx), 없으면 아래 합성음
   try {
     const c = ctx ||= globalThis.__koopAC ||= new AC(), t = c.currentTime, g = c.createGain(), o = c.createOscillator();
     if (c.state !== 'running') return void c.resume?.();
@@ -85,5 +88,5 @@ export function honk(dist = 20, x, z) {
     o.connect(g).connect(c.destination); o.start(t); o.stop(t + 0.45);
   } catch { /* 오디오 불가 */ }
 }
-// 사이렌 소리는 없앴다(2026-12-11 기획 변경). 경광등과 비키기 동작은 그대로 두고, 호출은 아무것도 하지 않는다.
+// 사이렌 소리는 public/sfx 가 출동 중인 차(sr)와 쫓는 순찰차(pursuit) 가운데 가장 가까운 것으로 낸다(2026-12-11에 뺐다가 다시 넣음). 이 호출은 아무것도 하지 않는다.
 export function siren() {}

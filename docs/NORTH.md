@@ -20,6 +20,10 @@ Searching by name for any of the 28 northern cities leads to a street or square 
 
 Open search (`/`) with an empty field and choose **More sights** in the North Korea row. Results start with the nearest locations. Select a topic and then a site. Open **What to look for** before travelling to read about details and estimates. The notes load on first expansion. The Kaesong shortcut goes to the south gate and the Paektu shortcut to the lake outlook on Changgun Peak. Browsing uses the map's directory of names. Travel from the south still requires confirmation. Choose **Photo spot** to see a site from another angle. Check the pin on the map before travelling. On foot, the camera turns toward the subject on arrival, including return visits from the recent list. In flight, the camera keeps its heading.
 
+**입체 전시**는 북한에서 검색창(`/`)을 열어 바로 고른다. 장소를 선택하고 **입체 복원도 보기**를 누른다. 남한에서는 **명소 더보기**에서 전시 목록과 설명을 볼 수 있다. 북한으로 이동하기 전에는 모형을 가져오지 않는다. 전시 중에는 목록에서 구도를 바꾸고, 끌거나 방향키로 돌리고, 휠이나 두 손가락으로 확대한다. 확대한 뒤 두 손가락이나 Shift와 끌기로 화면을 옮긴다. Home은 처음 구도로, Esc는 장소 미리보기로 돌아간다.
+
+While in the North, open search (`/`), choose **3D gallery**, select a place and press **View in 3D**. From the South, **More sights** lets you browse the list and read the notes. Models load only when opened in the North. Choose a view, drag or use the arrow keys to turn, and pinch or scroll to zoom. Pan with two fingers or Shift and drag. Home resets the view. Esc returns to the place preview.
+
 평양, 원산, 청진의 전차는 OpenStreetMap에 등록된 10개 운행 방향의 선로와 정류장을 따른다. 외관, 배차 간격, 속도, 정차 시간은 장면용 추정이다. 실제 시간표나 운행 여부를 나타내지 않는다.
 
 Trams in Pyongyang, Wonsan and Chongjin use track geometry and stops from ten directional OpenStreetMap route relations. Car bodies, frequency, speed and dwell time are visual estimates. Service availability and schedules are unverified.
@@ -112,6 +116,18 @@ The walking camera moves closer when a landmark wall would obscure the character
 
 Anonymous walkers in KP follow sidewalks and estimated paths through plazas. Checks allow at least 1.1 m between the plaza paths' centre lines and the edges of driving lanes. They also sample steps and obstacles across the walking strip. The unmarked stretch of Route 93 at Tumangang station has an estimated width of 6 m based on the entrance apron and steps. The number of walkers varies with the time of day and the performance setting. They represent no census count. They have no name or household and stay outside KR residents' schedules and statistics.
 
+입체 전시는 고른 전시 한 건의 모듈만 따로 읽고 화면을 조작할 때만 다시 그린다. 혼자 플레이할 때는 그동안 야외 장면의 진행을 멈춘다. 창을 닫으면 전시용 렌더러와 텍스처를 해제하고 야외 장면을 이어서 그린다.
+
+Each exhibit loads separately and renders on demand. In solo play the outdoor world pauses during the exhibit. Closing it releases its textures and renderer and resumes the world.
+
+로컬에서 전시 열기와 닫기, 방향키, 개별 불러오기와 그래픽 자원 해제를 검사하려면 Python용 Playwright와 Chromium을 설치하고 `npm run build` 후 `npm run preview`를 실행한다. 아래 명령의 주소에는 미리보기에 표시된 경로까지 넣는다.
+
+To check gallery controls, lazy loading and resource disposal, install Python Playwright and Chromium. Run `npm run build` and `npm run preview`, then pass the full local game URL to the check in a second terminal.
+
+```sh
+python scripts/north/verify-gallery.py http://127.0.0.1:4173/
+```
+
 ## 자료와 이용 조건 / Sources and permissions
 
 원본 URL과 SHA-256은 [자료 목록](../scripts/north/sources.json)에 고정했다. 원자료, 웹 사진, 위성 사진은 재배포하지 않는다. 아래 자료에서 형상, 분류와 추정값을 만들었다.
@@ -140,9 +156,9 @@ The combined OSM and Overture derived vector database is available under ODbL 1.
 
 Six lanes are mapped on Ponghwa Street. One supplementary footprint extending about 8.5 m into the estimated carriageway is omitted. The 10 m satellite pixels cannot resolve the exact kerb line.
 
-건물 외곽선에서 만든 입체 1,252,212개에는 한 건물의 여러 부분도 포함된다. 지붕색은 지도에 기록된 값을 우선한다. 평양 주변의 계절별 분광 자료로 82,454개를, Sentinel-2 영상 23장의 원래 10 m 격자로 504,588개를 분류했다. 두 번째 방식은 구름, 그림자, 물, 눈 등을 거르고 65 m² 이상인 건물에서 화소 중심이 원래 외곽선과 잘라낸 부분 안에 함께 들어가야 한다. 10 m 화소 안에 지붕 두 개나 마당이 섞일 수 있다. 개성 구시가지 일부는 사진에 맞춰 회색 계열을 짙은 기와색으로 보정했다.
+건물 외곽선에서 만든 입체 1,252,199개에는 한 건물의 여러 부분도 포함된다. 지붕색은 지도에 기록된 값을 우선한다. 평양 주변의 계절별 분광 자료로 82,450개를, Sentinel-2 영상 23장의 원래 10 m 격자로 504,587개를 분류했다. 두 번째 방식은 구름, 그림자, 물, 눈 등을 거르고 65 m² 이상인 건물에서 화소 중심이 원래 외곽선과 잘라낸 부분 안에 함께 들어가야 한다. 10 m 화소 안에 지붕 두 개나 마당이 섞일 수 있다. 개성 구시가지 일부는 사진에 맞춰 회색 계열을 짙은 기와색으로 보정했다.
 
-The 1,252,212 volumes include separate parts of larger buildings. Tagged roof colours take precedence. Seasonal spectral data around Pyongyang supplied 82,454 classifications. Native 10 m pixels from 23 Sentinel-2 scenes supplied 504,588 more. The second method masks clouds, shadow, water and snow and requires at least 65 m² of roof with the pixel centre inside both the source outline and the clipped part. A pixel can still include two roofs or a yard. Some grey roofs in old Kaesong receive a darker tile colour based on street photographs.
+The 1,252,199 volumes include separate parts of larger buildings. Tagged roof colours take precedence. Seasonal spectral data around Pyongyang supplied 82,450 classifications. Native 10 m pixels from 23 Sentinel-2 scenes supplied 504,587 more. The second method masks clouds, shadow, water and snow and requires at least 65 m² of roof with the pixel centre inside both the source outline and the clipped part. A pixel can still include two roofs or a yard. Some grey roofs in old Kaesong receive a darker tile colour based on street photographs.
 
 태천 양화사 연못가와 백마산성 현충사의 비탈은 같은 표면을 계절별로 다르게 그린다. 위도와 높이에 따라 가을에는 풀이 누렇게 변한다. 눈이 쌓이면 날씨 모형이 추정한 설선 위로 150m에 걸쳐 완만한 지면부터 밝아진다. 목재, 기와와 석축의 색은 그대로 둔다. 실제 눈의 깊이를 측정한 값은 아니다.
 

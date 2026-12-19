@@ -13,31 +13,63 @@ const box = (s, h, x, y, z, w, ht, d) => {
   const v = i => [xs[i & 1], ys[(i >> 1) & 1], zs[(i >> 2) & 1]];
   for (let f = 0; f < 24; f += 4) quad(s, h, v(+FACES[f]), v(+FACES[f + 1]), v(+FACES[f + 2]), v(+FACES[f + 3]));
 };
-const boxes = (s, a) => a.forEach(x => box(s, ...x));
+const boxes = (s, a) => a?.forEach(x => box(s, ...x));
+// 실제 제원에 맞춘 저폴리 기체 (2026-12-19): 8각 단면 로프트(유리창,띠 색 띠별), 기울어진 판(날개,꼬리,스트럿,스키드 다리), 다각기둥(바퀴,스피너,마스트)
+// 로프트 고리 [z, 반폭, 밑 y, 위 y, 지붕띠색, 옆창띠색, 줄무늬색] (색 0 은 바탕색, 이 고리에서 다음 고리까지의 띠)
+const ring = ([z, w, y0, y1]) => {
+  const h = y1 - y0, ya = y0 + h * .38, yb = y0 + h * .52;
+  return [[-w * .74, y0, z], [w * .74, y0, z], [w, ya, z], [w, yb, z], [w * .7, y1, z], [-w * .7, y1, z], [-w, yb, z], [-w, ya, z]];
+};
+const BAND = [7, 7, 6, 5, 4, 5, 6, 7];
+const loft = (s, base, rs) => {
+  const R = rs.map(ring);
+  for (let i = 1; i < R.length; i++) for (let k = 0; k < 8; k++) quad(s, rs[i - 1][BAND[k]] || base, R[i - 1][k], R[i][k], R[i][(k + 1) % 8], R[i - 1][(k + 1) % 8]);
+  const a = R[0], b = R[R.length - 1];
+  for (let k = 1; k < 7; k++) { tri(s, base, a[0], a[k + 1], a[k]); tri(s, base, b[0], b[k], b[k + 1]); }
+};
+// 판 [색, 축, a0, a1, o0, o1, 앞0, 뒤0, 앞1, 뒤1, 두께0, 두께1]: 축 x 는 x=a 단면이 y=o 에 놓이고 두께는 y, 축 y 는 y=a 단면이 x=o 에 놓이고 두께는 x. 대문자 축은 좌우 대칭 한 벌 더
+const hex = (s, h, v) => { for (let f = 0; f < 24; f += 4) quad(s, h, v[+FACES[f]], v[+FACES[f + 1]], v[+FACES[f + 2]], v[+FACES[f + 3]]); };
+const panel = (s, [h, ax, a0, a1, o0, o1, l0, t0, l1, t1, d0, d1], m = 1) => {
+  const y = ax.toLowerCase() === 'y', sec = (a, o, l, t, d) => [[l, -d], [t, -d], [l, d], [t, d]].map(([z, e]) => y ? [(o + e * .5) * m, a, z] : [a * m, o + e * .5, z]);
+  const A = sec(a0, o0, l0, t0, d0), B = sec(a1, o1, l1, t1, d1);
+  // FACES 는 i&1 이 x, i>>1&1 이 y, i>>2 가 z 인 상자 꼭짓점 순서: 단면(a 축) 0/1 을 i&1 자리, 두께를 i>>1, 앞뒤를 i>>2 자리에 둔다
+  const v = i => [A, B][i & 1][((i >> 2) & 1) | ((i >> 1) & 1) << 1];
+  hex(s, h, [0, 1, 2, 3, 4, 5, 6, 7].map(v));
+  if (m > 0 && ax !== ax.toLowerCase()) panel(s, [h, ax.toLowerCase(), a0, a1, o0, o1, l0, t0, l1, t1, d0, d1], -1);
+};
+// 다각기둥 [색, 축, x, y, z, 반지름0, 반지름1, 길이, 변 수]: 축 방향 가운데가 (x,y,z), 반지름0 이 축의 - 쪽 끝
+const cyl = (s, [h, ax, x, y, z, r0, r1, len, n = 8]) => {
+  const at = (t, r, a) => { const u = cos(a) * r, w = sin(a) * r, d = len * (t - .5); return ax === 'x' ? [x + d, y + u, z + w] : ax === 'y' ? [x + u, y + d, z + w] : [x + u, y + w, z + d]; };
+  for (let i = 0; i < n; i++) {
+    const a = i / n * 6.2832, b = (i + 1) / n * 6.2832;
+    quad(s, h, at(0, r0, a), at(1, r1, a), at(1, r1, b), at(0, r0, b));
+    if (i > 0 && i < n - 1) { tri(s, h, at(0, r0, 0), at(0, r0, b), at(0, r0, a)); if (r1 > .001) tri(s, h, at(1, r1, 0), at(1, r1, a), at(1, r1, b)); }
+  }
+};
+const build = (s, P) => { P.lofts?.forEach(([h, rs]) => loft(s, h, rs)); P.panels?.forEach(p => panel(s, p)); P.cyls?.forEach(c => cyl(s, c)); boxes(s, P.body); return s; };
 const toMesh = (s, name, cast = true) => {
   const g = makeGeo({ pos: new Float32Array(s.p), col: new Float32Array(s.c) }); g.computeVertexNormals();
   const m = Object.assign(new THREE.Mesh(g, mat), { name, castShadow: cast, receiveShadow: true }); m.userData.sharedGeo = true; return m;
 };
-const part = (arr, name, pos) => { const s = mk(); boxes(s, arr); const m = toMesh(s, name, false); m.position.set(...pos); return m; };
+const part = (P, name, pos) => { const m = toMesh(build(mk(), P), name, false); m.position.set(...pos); return m; };
 
 let cPlane, cHeli, cPara;
 
+// 4인승 고익 단발기 (실제 4인승 단발 연습기 급: 길이 8.28 m, 날개폭 11.0 m, 높이 2.72 m, 프로펠러 1.9 m)
 function createPlane() {
   if (cPlane) return cPlane.clone(true);
-  const FC = getSh().ui.fltC, root = Object.assign(new THREE.Group(), { name: FC[5] }), b = mk(), C = getFleetMeta().plane_4s, W = 0xf2f4f7;
+  const FC = getSh().ui.fltC, root = Object.assign(new THREE.Group(), { name: FC[5] }), C = getFleetMeta().plane_4s;
   root.userData.fleetId = FC[5];
-  const rings = C.rings.map(([z, w, y0, y1]) => [[-w * .7, y0, z], [w * .7, y0, z], [w, (y0 + y1) * .5, z], [w * .7, y1, z], [-w * .7, y1, z], [-w, (y0 + y1) * .5, z]]);
-  for (let i = 1; i < rings.length; i++) for (let k = 0; k < 6; k++) quad(b, W, rings[i - 1][k], rings[i][k], rings[i][(k + 1) % 6], rings[i - 1][(k + 1) % 6]);
-  for (let k = 1; k < 5; k++) { tri(b, W, rings[0][0], rings[0][k + 1], rings[0][k]); tri(b, W, rings[5][0], rings[5][k], rings[5][k + 1]); }
-  boxes(b, C.body); root.add(toMesh(b, 'body'), part(C.prop, FC[11], [0, 1.15, 3.92]));
+  root.add(toMesh(build(mk(), C), 'body'), part(C.prop, FC[11], C.propAt));
   return (cPlane = root).clone(true);
 }
 
+// 8인승 쌍발 경량 다목적 헬기 (실제 같은 급: 회전 중 전장 13.54 m, 주 로터 10.8 m, 높이 3.45 m, 꼬리 로터 약 2 m)
 function createHeli() {
   if (cHeli) return cHeli.clone(true);
-  const FC = getSh().ui.fltC, root = Object.assign(new THREE.Group(), { name: FC[6] }), b = mk(), H = getFleetMeta().heli;
+  const FC = getSh().ui.fltC, root = Object.assign(new THREE.Group(), { name: FC[6] }), H = getFleetMeta().heli;
   root.userData.fleetId = FC[6];
-  boxes(b, H.body); root.add(toMesh(b, 'body'), part(H.main, FC[12], [0, 3.22, .1]), part(H.tail, FC[13], [.24, 2.55, -5.25]));
+  root.add(toMesh(build(mk(), H), 'body'), part(H.main, FC[12], H.mainAt), part(H.tail, FC[13], H.tailAt));
   return (cHeli = root).clone(true);
 }
 

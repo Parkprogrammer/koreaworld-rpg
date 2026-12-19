@@ -192,7 +192,7 @@ const getLazy = once(() => import('./lazy-entry.js').then(m => m.createLazy([
 const ensKeys = UI.ensK.split(','), ensFns = ensKeys.map(k => once(() => getLazy().then(L => L[k]())));
 const [ensureFleet, ensureAvatar, ensureTraffic, ensureWeather, ensureSubway, ensureQuests, ensureMobile, ensureRooftops, ensureRacing, ensureZones, ensureSearch, ensureCommunity] = ensFns;
 const ensureLandmarks = once(() => Promise.all([import('./landmarks/index.js'), streamer.ensurePbrTextures()]).then(([{ createLandmarkManager }]) => {
-  R.landmarks = createLandmarkManager({ scene, shadowMap: renderer.shadowMap, origin: O, heightAt: streamer.terrainHeightAt, hasTerrainAt: streamer.hasTerrainAt, coll, zeroHitch, pbrSource: streamer, onToast: toast, nearScale: () => isLow() ? .6 : 1, mergeParts: () => isLow() });
+  R.landmarks = createLandmarkManager({ scene, shadowMap: renderer.shadowMap, origin: O, heightAt: streamer.terrainHeightAt, hasTerrainAt: streamer.hasTerrainAt, coll, zeroHitch, pbrSource: streamer, onToast: toast, nearScale: () => isLow() ? .6 : 1, mergeParts: () => true });
   env?.syncLandmarks?.(); return R.landmarks.ensureNear(P);
 }).then(() => (R.landmarks.update(P, camera, clock.elapsedTime), R.landmarks)));
 const ensureNpc = () => (R.npc ? Promise.resolve(R.npc) : (npcP ||= getLazy().then(L => L.npc())));
@@ -445,7 +445,10 @@ async function safeTeleport(x, z, label, lat, lon, options) {
         st.yaw = st.camYaw - PI;
       }
     }
-    if (!inCore(tx, tz)) await streamer.ensureInitial(tx, tz);
+    // The crossing already prepared the exact destination. A guide may
+    // still have moved the landing point to a different street.
+    if (!inCore(tx, tz) && !(transition && streamer.korea?.north && tx === x && tz === z))
+      await streamer.ensureInitial(tx, tz);
     await teleport(tx, tz, true);
   } finally {
     changingWorld = false;
@@ -685,6 +688,11 @@ function enterCity(pk, bs, named, loading) {
       await m.run(window.__game, bs, toast, ready);
     }
   };
+  // During a northern spawn the 10 s outfit fallback can start rendering
+  // Seoul while its replacement terrain is still streaming. Give this
+  // transfer a separate limit, with the same escape for a hung connection.
+  const crossing = pk && $('ld-north').getAttribute('aria-pressed') === 'true';
+  if (crossing) $('ld-scene').textContent = '북한 지도와 주변 지형을 불러오는 중입니다.';
   void startWhenReady(async () => {
     // 첫 렌더가 버퍼를 다시 잡기 전에 선택한 위치의 도로와 건물을 올린다.
     try { await streamer.prime?.(renderer, camera); }
@@ -700,7 +708,7 @@ function enterCity(pk, bs, named, loading) {
       if (fallback && !avatar.ready) setTimeout(fallback, 800);
     };
     if (fade) fade.finished.then(enter, enter); else requestAnimationFrame(enter);
-  }, prepare, avatar).catch(e => console.warn('[spawn]', e));
+  }, prepare, avatar, crossing ? 90000 : undefined).catch(e => console.warn('[spawn]', e));
   // 시작 직후 모듈 생성이 한 프레임에 몰려 멈추지 않게 180 ms 간격으로 차례로 시작한다
   [...[9, 0, 2, 4, 7].map(i => ensFns[i]), ensureLandmarks, ensureUi, ensureInteract, ensureCj, ensureNews, ensureSwim].forEach((f, i) => setTimeout(() => void f(), i * 180)); setTimeout(ensureEcon, 4e3);
   // 인구 시뮬레이션 대시보드와 폰 앱(번들 밖 public/population), 생활 사건은 뉴스가 구독

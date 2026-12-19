@@ -748,7 +748,7 @@ export async function createCityInteract(g) {
     };
     sfx('chime'); raf = requestAnimationFrame(loop);
   }
-  const flashSnd = () => { try { ac ||= globalThis.__koopAC ||= new AudioContext(); const n = ac.createBufferSource(), b = ac.createBuffer(1, 4800, 48000), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) * 0.3; n.buffer = b; n.connect(ac.destination); n.start(); } catch {} };
+  const flashSnd = () => { if (globalThis.__koopSfx?.cue?.('shutter', .6, undefined, undefined, { own: true })) return; try { ac ||= globalThis.__koopAC ||= new AudioContext(); const n = ac.createBufferSource(), b = ac.createBuffer(1, 4800, 48000), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) * 0.3; n.buffer = b; n.connect(ac.destination); n.start(); } catch {} };
   const pop = icon => { const e = el('div', 'ci-pop', icon, D.body); setTimeout(() => e.remove(), 1600); };
   // 효과음(WebAudio, 소리 파일 0): [주파수, 시작초, 길이초, 파형] 목록
   let ac = null;
@@ -757,7 +757,10 @@ export async function createCityInteract(g) {
     lift: [[1175, 0, 0.9]], door: [[660, 0, 0.12, 'sine'], [880, 0.08, 0.14, 'sine']],
     song: [392, 440, 494, 523, 587, 523, 494, 440, 392, 523].map((f, i) => [f, i * 0.28, 0.26]),
   };
+  const REC = { tap: 'kiosk_tap', pay: 'card_pay', chime: 'shop_chime', lift: 'lift_ding', door: 'shop_door' }; // 녹음(public/sfx), 없으면 아래 합성음
   function sfx(k) {
+    if (REC[k] && globalThis.__koopSfx?.cue?.(REC[k], .5, undefined, undefined, { own: true })) return;
+    if (k === 'song' && globalThis.__koopSfx?.cue?.('note', .45, undefined, undefined, { own: true })) { for (const [f, t0] of SFX.song.slice(1)) globalThis.__koopSfx?.cue?.('note', .45, undefined, undefined, { own: true, delay: t0, rate: f / 262.4 }); return; } // 첫 음은 도(262 Hz)
     try {
       ac ||= globalThis.__koopAC ||= new AudioContext(); if (ac.state === 'suspended') ac.resume();
       for (const [f, t0, len, type = 'triangle'] of SFX[k] || []) {

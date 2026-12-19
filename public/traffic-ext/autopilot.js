@@ -858,7 +858,17 @@ export function createAutopilot(X) {
             reach = cs * olen + sn * ow;
           }
         }
-        if (lat > wid() * 0.5 + radius + (car ? 0.25 : 0.6) || along < hl * 0.3) continue;
+        // 차로를 바꾸며 멀어지는 경로는 그 차의 중심 옆에서는 비켜 있어도 내 앞머리가 그 차 뒤 끝에 닿는 순간에는 아직 덜 비켰을 수 있다
+        // (신호 대기 줄 끝 차의 뒤 모서리를 스침): 선 차는 그 순간의 경로 자리에서도 옆 거리를 재어 가까운 쪽을 쓴다. 곧은 경로에서는 두 값이 같다.
+        let latN = lat;
+        if (car && !tau && ov < 1) { const kb = max(0, min(bk, Math.round((along - reach - hl) / STEP))); if (kb < bk) latN = min(lat, abs((qx - rx[kb]) * -rtz[kb] + (qz - rz[kb]) * rtx[kb])); }
+        // 차로를 옮기는 중인 차(shiftE: 차로 번호는 이미 새 차로, 차체는 아직 옛 차로)는 옮겨 갈 자리도 차지한 것으로 본다:
+        // 깜빡이를 켜고 내 차로로 들어오려는 앞차 옆으로 나란히 올라가 옆구리를 받히던 것 (강남역 평일 신호 대기 줄).
+        if (car && !tau && o.ref.shiftE && o.ref.shiftE === o.ref.edge && Number.isInteger(o.ref.lane) && o.ref.lane < X.laneCount(o.ref.edge)) {
+          const sh = X.laneOff(o.ref.edge, o.ref.lane, o.ref.wid, om[0]) - o.ref.lo;
+          if (abs(sh) > 1.2 && abs(sh) < 4.5) latN = min(latN, abs((qx - om[8] * sh - rx[bk]) * -rtz[bk] + (qz + om[7] * sh - rz[bk]) * rtx[bk]));
+        }
+        if (latN > wid() * 0.5 + radius + (car ? 0.25 : 0.6) || along < hl * 0.3) continue;
         const vl = car ? vx * rtx[bk] + vz * rtz[bk] : 0;
         // 예측: 그 시각에 내가 그 지점 근처(1초 안)에 있을 때만. 같은 방향으로 띠 안에 있는 차는 tau 0이 본다.
         if (tau && (abs(along / max(spd, 2.5) - tau) > 1.1 || vl > ov * 0.8)) continue;

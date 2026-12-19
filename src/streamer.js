@@ -67,6 +67,10 @@ const tDataC = new Map(), tDataN = new Map(), tKey = (tx, tz) => tx * 65536 + tz
 export function chunkTerrainOffsets(tx, tz, reach) {
   const x = tx & 1 ? 1 : -1, z = tz & 1 ? 1 : -1;
   const out=[[0, 0], [x, 0], [0, z], tx === -8 && tz === 11 ? [1, 0] : [x, z]];
+  // The long Haengju paths run across both kilometre boundaries. Reuse
+  // an unused corner on each side instead of loading another DEM tile.
+  if(tx===-30 && tz===-7)out[2]=[0,-1];
+  if(tx===-30 && tz===-8)out[3]=[-1,1];
   if(reach) {
     const dx=i=>Mf(reach[i]/1000)-(tx>>1), dz=i=>Mf(reach[i]/1000)-(tz>>1);
     for(let i=Mn(0,dx(0));i<=Mx(0,dx(2));i++)
@@ -966,6 +970,7 @@ export class ChunkCollider {
       for (let li = 0; li < lists.length; li++) for (const b0 of this._bc(lists[li], p, r)) {
         // 지붕 소품을 제외하는 보행 검사도 같은 격자를 공유한다.
         if (gOnly && li >= k0 && b0.bx !== undefined) continue;
+        if (b0.hydrant && (p === this.impactCar || this.hydrantsDown?.has(b0.hydrant))) continue;
         if (underground && b0.bx == null && b0.rt == null) continue;
         // Only the first list (extra) uses low for raised landmark details.
         if (p.x < b0.x0 - r || p.x > b0.x1 + r || p.z < b0.z0 - r || p.z > b0.z1 + r || y > b0.top || !li && y < (b0.low ?? -Infinity) || b0.ledge || b0.bx !== undefined && y < (b0.rt ?? b0.top - 3) || y > slopeTop(b0, p.x, p.z)) continue;
@@ -1273,7 +1278,10 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     return meta ? [k, meta] : null;
   };
   const enableKorea = () => krMod ? Promise.resolve(krMod) : (krProm ||= import('./lazy-entry.js').then(async ({ createKoreaStreamer }) => {
-    const k = createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv: OV, seoulTilesByNum: tDataN, terrainDetailInstaller: installTerrainDetail, onWorldChange });
+    const k = createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv: OV, seoulTile:(x,z)=>{
+      const key=terrainTileKey(x,z);
+      return tSet.has(key) && (tDataC.get(key) || fetchTRaw(x,z,false).then(b=>b && cacheTD(key,b)));
+    }, terrainDetailInstaller: installTerrainDetail, onWorldChange });
     k.setGroundFill(lGFill); await k.readyP; _kr = krMod = k; k.setGroundFill(lGFill); lUpT = -1; return k;
   }));
 
@@ -1305,7 +1313,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     let p = tPools.get(sl);
     if (!p) {
       const im = Object.assign(new THREE.InstancedMesh(tGeos[sl], m, sl === 'farC' ? 24576 : 8192), { count: 0, frustumCulled: false, receiveShadow: m !== mats.trunk });
-      im.userData.sharedGeo = true; im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      im.treeSlot = sl; im.userData.sharedGeo = true; im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       if (!tGlbDone) tSwap.push({ im, sl });
       root.add(im); tPools.set(sl, p = { im, hs: new Set() });
     }
@@ -1369,6 +1377,11 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
       if (!ch) continue;
       const M2 = p.im.instanceMatrix, A = M2.array;
       for (const h of p.hs) if (h.on && o + h.a.length <= A.length) A.set(h.a, o), o += h.a.length;
+      // The render camera can change the packed slots after the simulation tick.
+      if (p.im.treeFalls?.size) for (let i = 0; i < o; i += 16) {
+        const pose = p.im.treeFalls.get(A[i+12] + ',' + A[i+14]);
+        if (pose) pose.current.toArray(A,i);
+      }
       p.d = 0; p.im.count = o >> 4; M2.clearUpdateRanges(); if (o) M2.addUpdateRange(0, o), M2.needsUpdate = true; // o = 0이면 올릴 것이 없다 (길이 0 범위는 WebGL에서 배열 끝까지 올라가 512 KB를 매번 보냈다)
     }
   };

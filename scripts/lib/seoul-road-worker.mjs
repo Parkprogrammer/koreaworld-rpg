@@ -4,7 +4,7 @@
 import fs from 'node:fs';
 import { decodeTerrainTile,decodeTerrainOverview,decodeChunk,encodeChunk,ROOF_PALETTE } from '../../src/chunk-format.js';
 import { getWorkerBridges } from '../../src/han-geo.js';
-import { sampleTri } from '../../src/streamer.js';
+import { sampleTri,chunkTerrainOffsets } from '../../src/streamer.js';
 import { WORKER_TABLES } from '../../src/worker-tables.js';
 import './han-river.mjs';
 
@@ -46,19 +46,22 @@ export async function roadWorker(options={}) {
     ...options,
   }});
   if(reply?.type!=='ready')throw Error(reply?.message || 'Worker failed to initialize');
-  return function build(tx,tz,withGround) {
+  return function build(tx,tz,withGround,hd) {
     const key=tx+','+tz,cell=manifest.chunks[key];
     if(!cell)return null;
     const {roads}=decodeChunk(read('chunks/'+cell.file),true);
-    if(!roads.some(r=>r.flags&1 && r.c<=4))return withGround ? {roads} : null;
-    const a=Math.floor(tx/2),b=Math.floor(tz/2),dx=tx&1?1:-1,dz=tz&1?1:-1;
-    const dem=(i,j)=>terrain(a+i,b+j)?.data;
+    if(!options.observePavement && !roads.some(r=>r.flags&1 && r.c<=4))return withGround ? {roads} : null;
+    const [demBuf,...extra]=chunkTerrainOffsets(tx,tz).map(([i,j])=>terrain((tx>>1)+i,(tz>>1)+j)?.data);
     reply=null;
-    self.onmessage({data:{
-      type:'build',id:1,key,lod:'near',buffer:encodeChunk(tx,tz,[],roads),
-      demBuf:dem(0,0),extraDemBufs:[dem(dx,0),dem(0,dz),dem(dx,dz)].filter(Boolean),
+    const pending=self.onmessage({data:{
+      type:'build',id:1,key,lod:'near',buffer:encodeChunk(tx,tz,[],roads),hd,
+      demBuf,extraDemBufs:extra.filter(Boolean),
     }});
-    if(reply?.type!=='built')throw Error('Road worker '+key+' '+reply?.message);
-    return {roads,roadSegs:reply.roadSegs,road:reply.road};
+    function result() {
+      if(reply?.type!=='built')throw Error('Road worker '+key+' '+reply?.message);
+      return {roads,roadSegs:reply.roadSegs,road:reply.road};
+    }
+    // The surface audit includes station tiles that import a span mesh.
+    return options.observePavement ? pending.then(result) : result();
   };
 }

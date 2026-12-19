@@ -254,6 +254,8 @@ export function createSchoolZone({ THREE }, scene) {
     if (colls.length) ex.push(...colls);
     for (const [m, n] of [[fence, nf], [sign, ns], [mark, nd]]) {
       m.count = n; m.instanceMatrix.needsUpdate = true;
+      // drawn only when some of it can be in view: the sphere around this rebuild's instances (same pixels, one draw call less when it is all behind the camera)
+      if (n) { m.computeBoundingSphere(); m.frustumCulled = true; }
       if (n && !m.parent) scene.add(m); else if (!n && m.parent) m.removeFromParent();
     }
     return !cold;

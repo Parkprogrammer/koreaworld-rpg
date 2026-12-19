@@ -4,8 +4,8 @@
   "repo": "https://github.com/yj-yu/koreaworld-rpg",
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
-  "totalAssets": 1770,
-  "layer2Assets": 1665,
+  "totalAssets": 1768,
+  "layer2Assets": 1663,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -38780,148 +38780,6 @@
       "matchRate": 1,
       "zScore": 24,
       "tris": 1152
-    },
-    {
-      "path": "models/seoul-traffic-2.glb",
-      "watermarkId": "models/seoul-traffic-2.glb",
-      "sha256": "709f4b6deebb226fcd890c54a659767487188bafd522dc9eeb8ef9f6a4571cc3",
-      "bytes": 658196,
-      "license": "CC-BY-SA-4.0",
-      "mode": "layer1+layer2",
-      "geomStep": 1,
-      "geomMask": 7,
-      "geomBits": 3436,
-      "matchedBits": 3429,
-      "matchRate": 0.997963,
-      "zScore": 58.3786,
-      "tris": 46444,
-      "quantTransforms": [
-        {
-          "s": [
-            0.00008126552169421488,
-            0.00008126552169421488,
-            0.00008126552169421488
-          ],
-          "t": [
-            -6,
-            0,
-            0
-          ]
-        },
-        {
-          "s": [
-            0.0000777609375,
-            0.0000777609375,
-            0.0000777609375
-          ],
-          "t": [
-            -2,
-            0,
-            0
-          ]
-        },
-        {
-          "s": [
-            0.0000584484375,
-            0.0000584484375,
-            0.0000584484375
-          ],
-          "t": [
-            2,
-            0,
-            0
-          ]
-        },
-        {
-          "s": [
-            0.0000752317923553719,
-            0.0000752317923553719,
-            0.0000752317923553719
-          ],
-          "t": [
-            14,
-            0,
-            0
-          ]
-        },
-        {
-          "s": [
-            0.000144375,
-            0.000144375,
-            0.000144375
-          ],
-          "t": [
-            26,
-            0,
-            0
-          ]
-        },
-        {
-          "s": [
-            0.00008053124999999998,
-            0.00008053124999999998,
-            0.00008053124999999998
-          ],
-          "t": [
-            10,
-            0,
-            0
-          ]
-        }
-      ]
-    },
-    {
-      "path": "models/seoul-traffic.glb",
-      "watermarkId": "models/seoul-traffic.glb",
-      "sha256": "f021ec69bd535a3c751d5045c6f466aad159cbfb99010892ee40993073d4e377",
-      "bytes": 509912,
-      "license": "CC-BY-SA-4.0",
-      "mode": "layer1+layer2",
-      "geomStep": 1,
-      "geomMask": 7,
-      "geomBits": 2865,
-      "matchedBits": 2862,
-      "matchRate": 0.998953,
-      "zScore": 53.4136,
-      "tris": 39807,
-      "quantTransforms": [
-        {
-          "s": [
-            0.00007719333677685951,
-            0.00007719333677685951,
-            0.00007719333677685951
-          ],
-          "t": [
-            -2,
-            0,
-            0
-          ]
-        },
-        {
-          "s": [
-            0.0000734433367768595,
-            0.0000734433367768595,
-            0.0000734433367768595
-          ],
-          "t": [
-            2,
-            0,
-            0
-          ]
-        },
-        {
-          "s": [
-            0.00007186249999999999,
-            0.00007186249999999999,
-            0.00007186249999999999
-          ],
-          "t": [
-            6,
-            0,
-            0
-          ]
-        }
-      ]
     },
     {
       "path": "models/seoul-trail-culvert-illustrative-recessed-joint.glb",

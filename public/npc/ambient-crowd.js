@@ -323,7 +323,9 @@ export function createAmbientSim(N, rand = Math.random, TN = 0) {
     arch[i] = look ? look(i, seed[i], old) : 0;
     live++; stats.spawned++;
   }
+  const falls = new Map();
   function free(i) {
+    falls.delete(i);
     if (!ch[i] && st[i] === FREE) return;
     ch[i] = pv[i] = path[i] = nx[i] = null; st[i] = FREE; fade[i] = 0; fdir[i] = 0; hl[i] = dr[i] = 0;
     if (mate[i] >= 0 && mate[mate[i]] === i) mate[mate[i]] = -1;
@@ -850,6 +852,32 @@ export function createAmbientSim(N, rand = Math.random, TN = 0) {
     for (let i = 0; i < N; i++) {
       if (!ch[i]) continue;
       const dd = hypot(x[i] - E.px, z[i] - E.pz);
+      // Near the car use the same impulse as the individually simulated citizens.
+      let fall = falls.get(i);
+      if (!fall && E.car && dd < 15 && fade[i] > .5) {
+        const kick = E.pedestrianHit?.({ x:x[i], y:y[i], z:z[i] },dt);
+        if (kick) {
+          fall = { ...kick, t:0, angle:0 };
+          falls.set(i,fall);
+          yaw[i] = atan2(kick.vx,kick.vz);
+          gait[i] = 0;
+        }
+      }
+      if (fall) {
+        fall.t += dt;
+        x[i] += fall.vx*dt; z[i] += fall.vz*dt;
+        const ground = E.ground(x[i],z[i]);
+        if (Number.isFinite(ground)) yG[i] = ground;
+        fall.vy -= 9.81*dt;
+        y[i] = max(yG[i],y[i]+fall.vy*dt);
+        if (y[i] <= yG[i]) {
+          const drag = Math.exp(-7*dt);
+          fall.vx *= drag; fall.vz *= drag;
+        }
+        fall.angle = min(1.48,fall.t*fall.spin)*min(1,max(0,3-fall.t));
+        if (fall.t >= 3) falls.delete(i);
+        continue;
+      }
       // walkers past 50 m (walking): the full step every other frame at twice the time; in between they glide on at their last
       // velocity and stride phase (vxS, vzS), so the motion stays smooth at about half the cost
       // past 110 m (a few pixels tall) every fourth frame
@@ -959,8 +987,16 @@ export function createAmbientSim(N, rand = Math.random, TN = 0) {
         if (abs(rr2) < 1.6 && ((seed[i] >>> 5) % 10) < 6) ht = max(-1, min(1, rr2));
       }
       hd[i] += (ht - hd[i]) * min(1, dl * 3.5);
-      // Sample closer on stepped paths near the camera. Keep the 32-query frame budget.
-      if ((yT[i] -= dl) <= 0 && gN < 32) { gN++; yT[i] = dd < 55 ? (ch[i]?.groundDelay ?? .5) : .5; const g = E.ground(x[i], z[i]); if (Number.isFinite(g)) yG[i] = g; }
+      // Compare before the doubled time step beyond 50 m can hide a stale
+      // timer. Round like the Float32Array, so .075 is not always overdue.
+      const delay = dd < 55 ? Math.fround(ch[i]?.groundDelay ?? .5) : .5;
+      yT[i] = yT[i] > delay ? 0 : yT[i] - dl;
+      if (yT[i] <= 0 && gN < 32) {
+        gN++;
+        yT[i] = delay;
+        const g = E.ground(x[i], z[i]);
+        if (Number.isFinite(g)) yG[i] = g;
+      }
       y[i] += max(-2 * dl, min(2 * dl, yG[i] - y[i])); if (abs(yG[i] - y[i]) > 1.5) y[i] = yG[i];
     }
     stats.n = live;
@@ -968,7 +1004,7 @@ export function createAmbientSim(N, rand = Math.random, TN = 0) {
   }
 
   return {
-    N, frame, stats, ob, shareUmb, hl, tp, dr,
+    N, frame, stats, ob, falls, shareUmb, hl, tp, dr,
     // the traffic's taxi called this hailer to its door (x, z), or let them go (null); board: they got in
     door(i, X, Z) { if (!hl[i] || st[i] !== STOP) return; if (X == null) { dr[i] = 0; return; } dr[i] = 1; drX[i] = X; drZ[i] = Z; },
     board(i) { if (!ch[i]) return; stats.boarded++; free(i); }, st, x, y, z, yaw, ph, gait, fade, arch, seed, ch, d, lat, s, v, v0, mate, g3, hd,
@@ -1133,6 +1169,13 @@ export function createAmbientCrowd(o) {
       const k = M.k++, hs = L.hs || 1, w = hs * (L.wf || 1), c = cos(yaw[i]) * w, s = sin(yaw[i]) * w, e = M.m.instanceMatrix.array, q = k * 16;
       e[q] = c; e[q + 1] = 0; e[q + 2] = -s; e[q + 3] = 0; e[q + 4] = 0; e[q + 5] = hs; e[q + 6] = 0; e[q + 7] = 0; e[q + 8] = s; e[q + 9] = 0; e[q + 10] = c; e[q + 11] = 0;
       e[q + 12] = x[i]; e[q + 13] = y[i]; e[q + 14] = z[i]; e[q + 15] = 1;
+      const fall = sim.falls.get(i);
+      if (fall) {
+        const u = sin(fall.angle), v = cos(fall.angle);
+        e[q+4] = hs*u*s/w; e[q+5] = hs*v; e[q+6] = hs*u*c/w;
+        e[q+8] = s*v; e[q+9] = -w*u; e[q+10] = c*v;
+        e[q+13] += .23*u;
+      }
       // the look's colour converted once (setHex runs the sRGB to linear curve on every call)
       const ic = M.m.instanceColor, lc = L._cl && L._ch === L.c ? L._cl : (col.setHex(L.c), L._ch = L.c, L._cl = [col.r, col.g, col.b]);
       if (ic) { ic.array[k * 3] = lc[0]; ic.array[k * 3 + 1] = lc[1]; ic.array[k * 3 + 2] = lc[2]; } else M.m.setColorAt(k, col.setRGB(lc[0], lc[1], lc[2]));

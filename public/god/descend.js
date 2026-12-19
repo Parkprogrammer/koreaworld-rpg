@@ -11,6 +11,8 @@ background:radial-gradient(circle at 50% 58%,#fff7d6cc 0,#fde68a55 18%,#0000 55%
 body.photo-mode #god-dn{display:none}`;
 
 function sound() {
+  const rec = globalThis.__koopSfx?.cue?.('descend', .6, undefined, undefined, { own: true }); // 녹음(public/sfx), 없으면 아래 합성음
+  if (rec) return { stop() { try { rec.stop?.(); } catch {} } };
   const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null;
   // 오디오 문맥은 게임 전체가 하나를 함께 쓴다 (부를 때마다 새로 만들면 만들 때 멈추고 브라우저 문맥 수 한도에 걸린다)
   let a; try { a = globalThis.__koopAC ||= new AC(); if (a.state !== 'running') a.resume?.().catch?.(() => {}); } catch { return null; }

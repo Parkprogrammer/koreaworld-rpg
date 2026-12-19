@@ -301,7 +301,9 @@ function createRooftopProps({ scene, manifest, heightAt, streamer, coll, isLowSp
         x0 = Mmin(x0, wx); x1 = Mmax(x1, wx);
         z0 = Mmin(z0, wz); z1 = Mmax(z1, wz);
       }
-      obs.push({ pts, x0, x1, z0, z1, top: y + h * sy });
+      const box = { pts, x0, x1, z0, z1, top: y + h * sy };
+      if (i === 11) box.hydrant = Math.round(x*4) + ',' + Math.round(z*4);
+      obs.push(box);
     }
   };
 

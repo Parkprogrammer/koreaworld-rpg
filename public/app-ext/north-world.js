@@ -450,7 +450,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
   // Street-level arrivals use a clear approach on a mapped road. Flight and raw coordinate links
   // keep the requested point. The original mapped position is also used for the map and distance.
   const approaches = {
-    square: [39.019318,125.754338,283,-.075], study: [39.0199777,125.7508218,283.13,-.29],
+    square: [39.019318,125.754338,283,-.075], study: [39.020052469,125.75045955,283.577,-0.19],
     ryugyong: [39.0334316,125.7348511,314.3,-.395], juche: [39.01656272,125.76162174,49.967,-.54],
     arch: [39.04376238,125.75366852,337.828,-0.246], rungrado: [39.04837366,125.7731204,53,-.152],
     station: [39.0054224,125.7374688,238.18,-0.198], koryo: [39.00931126,125.7385188,248.648,-0.292],
@@ -586,6 +586,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
     antiquities:{file:'north-antiquities.js',plain:{},panel:{}},
     tongsin:{file:'north-tongsin.js',plain:{},panel:{}},
     legacy:{file:'north-legacy.js',plain:{},panel:{}},
+    legacyEast:{file:'north-legacyEast.js',plain:{},panel:{}},
     gorges:{file:'north-gorges.js',plain:{},panel:{}},
     bays:{file:'north-bays.js',plain:{},panel:{}},
     traditions:{file:'north-traditions.js',plain:{},panel:{}},
@@ -601,6 +602,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
     traces:{file:'north-traces.js',plain:{},panel:{}},
     crafts:{file:'north-crafts.js',plain:{},panel:{}},
     galleries:{file:'north-galleries.js',plain:{},panel:{}},
+    headlands:{file:'north-headlands.js',plain:{},panel:{}},
     riverside:{file:'north-riverside.js',plain:{},panel:{}},
   };
   let lastX=Infinity,lastZ=Infinity;
@@ -703,7 +705,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
       if (d.task){work.push(d.task);continue;}
       const palette=palettes[d.sites[0]?.finish];
       const station=d.sites.find(s=>['station','kwaksan','goeup','sinuiju'].includes(s.key));
-      const panel=station || d.sites.some(s=>s.key==='pyArena'||s.key==='kumsusan'||
+      const panel=station || d.sites.some(s=>s.key==='pyArena'||s.key==='kumsusan'||s.key==='tokwonAcademy'||
         s.key==='hamhungRail'||s.key==='rajinRail'||
         s.key==='jongjuStation'||s.key==='unjonStation'||s.key==='aprilHall'||s.key==='tongsin');
       const task=Promise.all([loadScenery(), capital && file('skyline'),

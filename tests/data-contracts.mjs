@@ -114,7 +114,7 @@ const consumers = {
   'side-roads.json': ['src/lazy-entry.js'],
   'turn-links.json': ['src/lazy-entry.js'],
   'community.json': ['src/worker-init-data.js'],
-  'fleet-meta.json': ['src/fleet/models.js'],
+  'fleet-meta.json': ['public/carjack/parts.js', 'src/fleet/models.js'],
   'apt-dong-numbers.json': ['public/props-ext/sign-extras.js'],
   'stars-bsc5.json': ['src/environment.js'],
   'guide-sign-dests.json': ['src/props/guide-signs.js'],
@@ -170,6 +170,8 @@ const consumers = {
   'railways.json': ['public/props-ext/railways.js'],
   'korea-bus-stops.json': ['public/props-ext/korea-stops.js'],
   'traffic-meta.json': ['src/traffic/index.js'],
+  // 길거리,빼앗은 순찰차 무늬 판과 교통 차 운전석 문 (scripts/bake-fleet-models.mjs)
+  'traffic-parts.json': ['public/carjack/parts.js'],
   'parked-tiles.json': ['src/traffic/index.js'],
   'worker-tables.json': ['src/worker-init-data.js'],
   'world-static.json': ['src/seoul-boot.js'],
@@ -177,7 +179,7 @@ const consumers = {
   'deck-ends.json': ['public/structs/road-structs.js'],
   'pier-veto.json': ['public/structs/road-structs.js'],
 };
-const sources = [...files('src', /\.(?:js|mjs)$/), 'public/phone/phone.js', 'public/npc/npc.js', 'public/avatar/avatar.js', 'public/news/news.js', 'public/population/population.js', 'public/life/life.js', 'public/life/life-ui.js', 'public/props-ext/sign-extras.js', 'public/props-ext/power-lines.js', 'public/traffic-ext/freight.js', 'public/props-ext/bus-boards.js', 'public/props-ext/railways.js', 'public/props-ext/korea-stops.js', 'public/props-ext/market-gates-seoul.js', 'public/props-ext/small-parks-seoul.js', 'public/quests/quests.js', 'public/racing/racing.js', 'public/hanriver/han-water.js', 'public/structs/road-structs.js'].map(path => [
+const sources = [...files('src', /\.(?:js|mjs)$/), 'public/carjack/parts.js', 'public/phone/phone.js', 'public/npc/npc.js', 'public/avatar/avatar.js', 'public/news/news.js', 'public/population/population.js', 'public/life/life.js', 'public/life/life-ui.js', 'public/props-ext/sign-extras.js', 'public/props-ext/power-lines.js', 'public/traffic-ext/freight.js', 'public/props-ext/bus-boards.js', 'public/props-ext/railways.js', 'public/props-ext/korea-stops.js', 'public/props-ext/market-gates-seoul.js', 'public/props-ext/small-parks-seoul.js', 'public/quests/quests.js', 'public/racing/racing.js', 'public/hanriver/han-water.js', 'public/structs/road-structs.js'].map(path => [
   path, read(path).toString().replace(/^\s*\/\/.*$/gm, ''),
 ]);
 const urls = new Map();
@@ -361,8 +363,11 @@ assert.ok(rows(racingMeta.tods, text) && rows(racingMeta.podCols, Number.isFinit
 const fleetMeta = json('fleet-meta.json');
 assert.equal(fleetMeta.version, 1);
 assert.ok(object(fleetMeta.markings) && rows(fleetMeta.markings.shield, p => Array.isArray(p) && (p.length === 2 || p.length === 6) && p.every(Number.isFinite)) && rows(fleetMeta.markings.texts, t => Array.isArray(t) && t.length >= 5 && text(t[0]) && text(t[1]) && text(t[2])));
-assert.ok(object(fleetMeta.cessna) && rows(fleetMeta.cessna.rings, r => tuple(r, 4)) && rows(fleetMeta.cessna.body, b => Array.isArray(b) && b.length >= 7));
-assert.ok(object(fleetMeta.heli) && rows(fleetMeta.heli.body, b => Array.isArray(b) && b.length >= 7) && rows(fleetMeta.heli.main, b => Array.isArray(b) && b.length >= 7));
+// 항공기: 8각 로프트 고리 [z, 반폭, 밑, 위, (띠색 3개)], 판 12칸, 다각기둥 8~9칸, 상자 7칸, 회전부 위치
+const airPart = p => object(p) && (p.body === undefined || rows(p.body, b => Array.isArray(b) && b.length >= 7)) && (p.cyls === undefined || rows(p.cyls, c => Array.isArray(c) && c.length >= 8)) && (p.panels === undefined || rows(p.panels, q => Array.isArray(q) && q.length === 12)) && (p.lofts === undefined || rows(p.lofts, ([h, rs]) => Number.isFinite(h) && rows(rs, r => Array.isArray(r) && r.length >= 4 && r.every(Number.isFinite))));
+const at3 = a => Array.isArray(a) && a.length === 3 && a.every(Number.isFinite);
+assert.ok(airPart(fleetMeta.cessna) && airPart(fleetMeta.plane_4s) && airPart(fleetMeta.plane_4s.prop) && at3(fleetMeta.plane_4s.propAt));
+assert.ok(airPart(fleetMeta.heli) && airPart(fleetMeta.heli.main) && airPart(fleetMeta.heli.tail) && at3(fleetMeta.heli.mainAt) && at3(fleetMeta.heli.tailAt));
 assert.ok(rows(fleetMeta.para, Number.isFinite));
 
 const landmarksMeta = json('landmarks-meta.json');
