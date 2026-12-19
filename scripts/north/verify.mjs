@@ -13,7 +13,8 @@ import { verifyShelters } from './verify-stops.mjs';
 import { checkCrossings } from './verify-crossings.mjs';
 import { verifyTrolley } from './verify-trolley.mjs';
 import { facade, verifyCounters } from './verify-fronts.mjs';
-import { loadNorth } from '../../public/app-ext/north-world.js';
+import { loadNorth, unpackDetail } from '../../public/app-ext/north-world.js';
+import { detailPlanes } from './model-kit.mjs';
 import { service } from '../../public/app-ext/north-transit.js';
 import { locate } from '../../public/app-ext/crossing.js';
 import { possible, regionTravel } from '../../src/region-travel.js';
@@ -52,6 +53,13 @@ const central=new Set(['study','arch','station','juche','rungrado','ryugyong','t
 const movingParts=new Map();
 const crowns=new Map();
 const grassRanges=new Map();
+// An older loader should never mistake a delta plane for raw geometry.
+assert.equal(atlas.detail,undefined);
+assert.throws(()=>unpackDetail(new Uint8Array(13)),/length/);
+assert.throws(()=>detailPlanes(Buffer.alloc(38)),/triangle/);
+const triangle=Buffer.concat([Buffer.alloc(13,255),Buffer.alloc(13,0),Buffer.alloc(13,1)]);
+assert.deepEqual(detailPlanes(triangle),Buffer.from(Array.from({length:39},(_,i)=>i%3?1:255)));
+assert.ok(triangle.equals(unpackDetail(detailPlanes(triangle))));
 const streams = new Map(), platforms=new Map(), details=new Map(), counts=new Map();
 for(const s of atlas.sites) {
   const key=s.pack || (s.city?'cities':'models');
@@ -68,7 +76,7 @@ for (const [key,wanted] of streams) {
   let bytes=0;
   for (const entry of entries) {
     if(entry.treads)platforms.set(entry.key,entry.treads.map(i=>entry.colliders[i]));
-    assert.equal(entry.detail?.hash,atlas.detail[entry.key]);
+    assert.equal(entry.detail?.hash,atlas.detailPlanes[entry.key]);
     let extra;
     if(entry.detail){
       assert.deepEqual(entry.near,entry.far);
@@ -80,7 +88,7 @@ for (const [key,wanted] of streams) {
       const path='north/detail/'+hash+'.bin',data=read(path);
       assert.equal(createHash('sha256').update(data).digest('hex').slice(0,16),hash);
       details.set(entry.key,path);
-      extra=inflateRawSync(data);
+      extra=Buffer.from(unpackDetail(inflateRawSync(data)).buffer);
       assert.equal(extra.length,count*13);
     }
     counts.set(entry.key,[entry.far[1],entry.near[1]]);
@@ -154,7 +162,7 @@ for (const [key,wanted] of streams) {
   }
   assert.equal(bytes+start,models.length,key);
 }
-assert.equal(details.size,Object.keys(atlas.detail).length);
+assert.equal(details.size,Object.keys(atlas.detailPlanes).length);
 assert.deepEqual(new Set(details.values()),new Set(
   readdirSync(new URL('../../public/north/detail/',import.meta.url)).map(f=>'north/detail/'+f)));
 console.log(details.size,'near model files verified');
@@ -878,6 +886,35 @@ for(const p of heritage) {
     const f=decodeTerrainTile(await w.buildTerrain(Math.floor(u/1000),Math.floor(v/1000)));
     const j=Math.round((v-f.z0)/f.cell)*f.n+Math.round((u-f.x0)/f.cell);
     assert.equal(f.cover[j],2,'Bare concrete around '+p.key);
+  }
+  if(p.key==='choesung') {
+    // Stay on the pavilion side of the road and walk up the plaque steps.
+    await crossSite(p,nearby,[
+      [-3.86,-9.62,0.7588],[-4.14,-8.204,0.4709],[-1.799,-8.15,0.203],[-1.799,-3.84,0.921],
+      [0,-3.84,0.921],[0,3.391,0.921]
+    ]);
+  }
+  if(p.key==='pakyon') {
+    // From the lower pool, pass Pomsa Pavilion and walk through the gate to the upper pool.
+    await crossSite(p,nearby,[
+      [-8.0031,47.4977,0.077],[7.72,49.73,0.077],[15.5,49.73,0.2575],[35.72,49.73,9.28],
+      [39.56,49.73,9.28],[39.56,65.6,11.597],[45.51,66.9,11.597],[49.8,66.42,11.7],
+      [52.41,66.51,11.7],[52.4483,66.5489,11.7],[102.0801,16.9177,41.5],[109.7735,9.2244,41.5],
+      [104.5763,1.368,41.5],[97.5552,-6.2054,41.5],[83.8158,-19.9721,40.86],[68.55,-29.87,39.8148],
+      [48.19,-34.86,38.4423],[24.71,-34.91,37.3887],[6.618,-33.12,37.0637],[5.52,-25.4,36.968],
+      [6.114,-16.3,37.115]
+    ]);
+  }
+  if(p.key==='munchon') {
+    assert.equal(p.estimated,true);
+    assert.equal(p.city,'문천시');
+    const city=w.north.regions.find(r=>r.sigungu===p.city);
+    assert.deepEqual(local.view(p.city,city.x,city.z),local.view(p.name,p.x,p.z));
+    // Cross the paved apron from the corner, then pass beneath the canopy.
+    await crossSite(p,nearby,[[-51.8,44.2,0],[-42.29,21.25,.036],[-39.26,15.35,.138],
+      [-37.79,12.95,.138],[-30.111,12.95,.138],[-11.5,13.2,.138],[-11.5,8.293,.138]]);
+    await crossSite(p,nearby,[[-34.525,8.26,.138],[-29.88,8.26,.138],[16.06,8.26,.138],[22.181,9.363,.138]]);
+    await crossSite(p,nearby,[[-39.11,12.95,.138],[93,12.95,.138]]);
   }
   if(p.key==='chongsok') {
     await crossSite(p,nearby,[[-26.1,-2.4,.018],[-13,-1.06,.018],[-6.2,-.29,.018],[-1.12,-.05,.81],[.72,.21,.81]]);
