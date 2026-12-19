@@ -132,6 +132,14 @@ export const lookouts=[
   ['옥류교 맞은편 도심과 교각','대동강 옥류교',39.025891056,125.765682934,243.645,-0.032],
   ['옥류교 밑 강변길','대동강 옥류교',39.025494715,125.757512466,8.895,-0.051],
   ['대동교 밑 서쪽 강변길','대동강 대동교',39.012815971,125.754253232,182.783,-0.051],
+  ['조선중앙력사박물관','평양 중앙광장',39.019864911,125.753347316,79.885,-0.161],
+  ['력사박물관 지붕의 나팔수','평양 중앙광장',39.020200792,125.75348201,100.904,-0.326],
+  ['력사박물관 앞 계단','평양 중앙광장',39.019634367,125.754426684,13.29,-0.153],
+  ['력사박물관의 긴 회랑','평양 중앙광장',39.019898234,125.754295445,103.063,-0.102],
+  ['조선미술박물관','평양 중앙광장',39.019175018,125.753142414,126.695,-0.161],
+  ['미술박물관 서쪽의 별 장식','평양 중앙광장',39.018914423,125.753099951,117.326,-0.326],
+  ['미술박물관 앞 계단','평양 중앙광장',39.019003382,125.754203993,193.29,-0.153],
+  ['미술박물관의 긴 회랑','평양 중앙광장',39.018739514,125.754335232,283.063,-0.102],
 ];
 // Keep the captions out of shared search, the start map and the crossing.
 // Read them once, when someone explicitly opens a note in the directory.
@@ -148,6 +156,12 @@ const exhibits=new Map([
   ['봉천 봉암리 1호 청자 가마터 (위치 추정)',['north-kiln-study.js','봉암리 청자 가마의 구조','Inside the Pongam-ri celadon kiln']],
   ['왕건릉',['north-taejo-study.js','현릉 일대에서 나온 청동상과 장식','Bronze statue and ornaments from the Hyollung area']],
   ['금강산 보덕암',['north-podok-study.js','보덕암의 구리기둥과 자연굴','The copper support and natural cave of Podok Hermitage']],
+  ['쌍영총',['north-twin-study.js','쌍영총의 두 기둥과 벽화','Twin Column Tomb, pillars and painted chambers']],
+  ['평양 락랑박물관',['north-buckle-study.js','석암리 9호분 금제 띠고리','Gold belt buckle from Sokam-ri Tomb 9']],
+  ['김책 북관대첩비',['north-stele-study.js','북관대첩비의 글자와 받침돌','Inscription and base of the Pukkwan Victory Monument']],
+  ['명천 해칠보 민박촌 (위치 추정)',['north-hearth-study.js','함경도 겹집의 정주간과 구들','Kitchen and heated floors in a Hamgyong house']],
+  ['묘향산 보현사',['north-tower-study.js','묘향산 보현사 팔각십삼층석탑','Thirteen-storey octagonal pagoda at Pohyon Temple']],
+  ['공민왕릉',['north-royal-study.js','공민왕릉의 돌난간과 십이지','Stone railings and zodiac guardians at the Tomb of King Kongmin']],
 ]);
 function inNorth(){
   const game=globalThis.__game;

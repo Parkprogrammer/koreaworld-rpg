@@ -3,6 +3,8 @@
 // those particular buildings. Fittings, heights without tags and colours are estimates.
 import { PI, sin, cos, TEX, tint } from './model-kit.mjs';
 
+import { gallery } from './river-galleries.mjs';
+
 const trim=0xebe7d9, limestone=0xd6cbb6, granite=0x9b9281, bronze=0x636157;
 const sides=[-1,1], blue=0x233969, red=0xbd2937, gold=0xe7bb56, light=0xf9f6eb;
 
@@ -200,84 +202,6 @@ function office(m,x,z,w,d,h,south) {
   });
 }
 
-// Freestanding silhouette above the north colonnade. Flat painted cut-out
-// with a bugle, a dark uniform, a raised arm and the white field at left.
-function bugler(m,h) {
-  const ink=0x212933, blue=0x273640, jacket=0x30404a, skin=0xb78260, face=0xe1b48d;
-  const at=(x,y,z)=>[x,h+y,z];
-  const poly=(z,c,...v)=>{
-    const p=i=>at(v[i*2],v[i*2+1],z);
-    for(let i=1;i<v.length/2-1;i++)m.tri(p(0),p(i),p(i+1),c);
-  };
-  poly(-.9,0xd1d4cb,-14,.1,-5,12.4,5.6,15.1,1.6,.1);
-  poly(-.7,0x8c9c94,-14,.1,-5,12.4,-10,.1);
-  poly(-.4,ink,-3.8,.1,-2.1,10.5,3.7,14.9,10.1,11.8,13.5,.1);
-  poly(-.25,jacket,-2,.1,1.6,9,5.4,13.7,8.5,.1);
-  poly(-.16,blue,-.7,5.7,2,12.5,5.3,13.2,3.4,7.4);
-  poly(-.12,ink,5,13.7,3.9,17.9,5.3,19.4,8.2,19,9.4,15.8,8.1,13.2);
-  poly(-.08,skin,5.6,13.7,5.9,17.1,8.8,18.4,9.7,16,8.1,14.6,7.4,13);
-  poly(.01,face,6.7,16.7,8.8,18.5,9.45,17.6,9.98,17.4,9,16.7,9.49,16.2,7.7,15.3);
-  poly(.07,ink,3.4,17.6,6.8,20.35,9.2,20,10.4,18.9,5.1,17.18);
-  poly(.08,blue,6,18.9,9.2,20,10.8,19,7.4,18.4);
-  poly(.11,ink,7.3,18.32,9.1,18.95,10.9,18.97,8.76,18.3);
-  poly(.16,ink,9.6,8.7,8.61,13.1,15.2,15.96,17.1,14.11,15.3,11.36);
-  poly(.23,jacket,13.6,12,11.88,16.82,13.9,17.74,17.1,14.11);
-  poly(.28,face,11.89,16.62,11.13,18.28,12.24,19.27,13.9,18.9,13.9,17.74);
-  poly(.33,gold,9.19,16.2,9.12,16.54,14.29,19.14,14.65,18.31);
-  poly(.4,0xe5af57,14.2,18.33,13.98,19.12,15.1,20.86,16.5,18.3);
-  poly(.46,0x805331,15.1,20.86,16.4,20.23,16.5,18.3);
-  poly(.47,0xb23325,6.17,13.53,7.53,12.82,6.89,11.95);
-  if(m.near){
-    disk(m,8.5,h+17.44,.12,.125,ink,7);
-    disk(m,8,h+19.35,.21,.22,gold,10,true);
-    for(let i=0;i<4;i++)disk(m,7+i*.58,h+10-i*2,.36,.15,gold,8);
-    for(const x of [-4,3,8])m.beam([x,h,-6],[x,h+10,-1.13],.17,bronze);
-  }
-}
-function gallery(m,x,z,w,d,art) {
-  m.frame(x,z,art?PI:0,()=>{
-    const h=art?17:18, f=4.85, n=16, pitch=(w-6)/n;
-    m.box(0,-(d+f)/2,w,d-f,-7,h-1.42,0xd6c8b3,TEX.office,4.3,5.52);
-    m.box(0,-d/2,w+.8,d+1,h-1.52,h-.32,trim);
-    m.box(0,-d/2,w,d,h-.32,h,art?0x8eb8b5:0x80ae96);
-    m.rect(0,-(d+f)/2,w,d-f,h);
-    m.box(0,-1.44,w,8,h-3.52,h-1.35,0xdfd5bf);
-    m.box(0,-.18,w+1.6,6.4,h-1.74,h-1.39,0x7c9b93);
-    m.box(0,-.87,w,8,-4,.87,0xb6afa0,TEX.stone,1.78,1.1);
-    m.tread(0,-.87,w,8,.87);
-    border(m,w,h);
-    for(let i=0;i<=n;i++){
-      const u=(i-n/2)*pitch;
-      m.disc(u,0,.93,.83,h-4.54,art?0xb4a391:0xb9ad96,8);
-      m.disc(u,0,1.1,h-4.54,h-3.49,0x524d46,8);
-      m.rect(u,0,1.86,1.86,h-3.49);
-      if(m.near){
-        m.box(u,0,2.44,2.32,h-3.73,h-3.37,0x56524f);
-        m.disc(u,0,1.03,.87,1.29,0x93897d,8);
-        for(const y of [h-4.76,h-4.19])m.disc(u,0,1.13,y,y+.11,0x82796b,8);
-      }
-      if(i===n)continue;
-      const v=u+pitch*.5;
-      if(i===7||i===8||i===3||i===12){
-        m.box(v,-f+.21,3.7,.48,.65,5.39,0x58483a);
-        m.box(v,-f+.39,3.21,.34,.84,4.98,0x374146);
-        if(m.near){
-          for(const dx of [-1.47,0,1.47])m.box(v+dx,-f+.64,.14,.17,.87,5,granite);
-          m.box(v,-f+.66,3.1,.17,4.07,4.28,granite);
-        }
-      }
-    }
-    if(m.near)for(let i=0;i<5;i++){
-      const z=3.28+i*.51,h=.76-i*.163;
-      m.box(0,z,w+.38*i,.83,-1.2,h,limestone);
-      m.tread(0,z,w+.38*i,.83,h);
-    }
-    if(art)standard(m,2,h,36,17);
-    else bugler(m,h);
-    lettering(m,art?4:-3,h+.2,1.76,art?29:34,4.19,art?5:4);
-  });
-}
-
 // Four mapped 2 m sloping structures. Keep the entry gaps open and
 // collidable steps at walking height, including at the central aisles.
 function stands(m,x,z,width,angle) {
@@ -304,6 +228,5 @@ export function perimeter(m) {
   stands(m,-94.5,118.75,45.5,PI-.007);
   office(m,-57.5,-86.2,68.4,82.4,25,false);
   office(m,-66.7,124.5,101.3,123.1,28.6,true);
-  gallery(m,93,-38,94,53,false);
-  gallery(m,90.5,80.5,89.2,49.6,true);
+  for(const art of [false,true])gallery(m,art,lettering,standard);
 }

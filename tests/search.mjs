@@ -212,14 +212,14 @@ const {
     assert.ok(categories.length>=7);
     const {lookouts,guideFor}=await import('../public/app-ext/north-guide.js');
     assert.ok(lookouts.length>=40);
-    for(const name of ['대동교로 들어서는 서쪽 길','옥류교 쌍등 아래','방선문 옆 담길','안심사터 돌길과 부도','운평리 6호분 서쪽 돌무지','관람대 뒤쪽 연결로','덕원수도원 연못의 작은 다리','구룡대 난간에서 본 상팔담','비발도등대로 오르는 계단','삼수 중흥사 극락전 모서리','개성 우표전시관 진열장','관산리 고인돌의 굄돌 앞','덕원신학교 뒷문과 지붕창','고려박물관의 두 석불','을밀대 계단 앞','표충비를 받친 두 귀부','만월대 제2대형계단 발굴터','발연천 무지개다리 아래'])
+    for(const name of ['조선중앙력사박물관','조선미술박물관','대동교로 들어서는 서쪽 길','옥류교 쌍등 아래','방선문 옆 담길','안심사터 돌길과 부도','운평리 6호분 서쪽 돌무지','관람대 뒤쪽 연결로','덕원수도원 연못의 작은 다리','구룡대 난간에서 본 상팔담','비발도등대로 오르는 계단','삼수 중흥사 극락전 모서리','개성 우표전시관 진열장','관산리 고인돌의 굄돌 앞','덕원신학교 뒷문과 지붕창','고려박물관의 두 석불','을밀대 계단 앞','표충비를 받친 두 귀부','만월대 제2대형계단 발굴터','발연천 무지개다리 아래'])
       assert.ok(lookouts.some(([title])=>title===name),name);
     assert.equal(new Set(lookouts.map(row=>row[0])).size,lookouts.length);
     assert.ok(categories.includes('8'));
     assert.ok(categories.includes('9'));
     const gallery=guideFor(sites,()=>0,()=>[0,0]).select(9);
     const objects=gallery.rows;
-    assert.ok(objects.length>=10);
+    assert.ok(objects.length>=16);
     assert.equal(new Set(objects.map(item=>item[0])).size,objects.length);
     for(const [name,title,kind,x,z] of objects){
       assert.ok(en[title],title);

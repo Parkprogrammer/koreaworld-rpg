@@ -963,6 +963,21 @@ for(const p of Object.values(sites).filter(s=>!s.pack)){
     assert.ok(top-tilt<32*Math.PI/180,'Cropped crown at '+p.key);
   }
   if(p.key==='square'){
+    // The avenue photographs show pavement where two extracted roofs
+    // used to sit. Test both the kerb side and the column side of the trees.
+    for(const u of [38.01,41.64,43.2]){
+      await crossSite(p,nearby,[[u,-73,.17],[u,-41,0]]);
+      await crossSite(p,nearby,[[u,82,0],[u,111,.05]]);
+    }
+    // The long colonnades face one another. Enter from the square on
+    // both sets of stairs and follow the arcades to the two ends.
+    for(const [u,v,s] of [[93.57,-37.95,1],[90.54,80.7,-1]]) {
+      for(const end of [-27,27])for(const offset of [-7.55,-2.52,2.52]){
+        const x=offset*s;
+        await crossSite(p,nearby,[[u+x,v+s*3.12,0],[u+x,v+s*.2,1.05],
+          [u+x,v-s*2.83,1.05],[u+end,v-s*2.83,1.05]]);
+      }
+    }
     const stand=(u,v,h)=>[-187.16+u*Math.sin(.011)+v*Math.cos(.011),
       21.8-u*Math.cos(.011)+v*Math.sin(.011),h];
     // Both edges of the viewing terrace and each side of the lawn.
