@@ -652,10 +652,12 @@ try {
   await send("How's the menu?", /방금.*아이스티/);
   await send('메뉴 어때요?', /방금.*아이스티/);
   await page.locator('#ni-rel').selectOption({index:3});
-  await send('What did you order?', /난 따로 안 시켰어.*네가 시킨 아이스티.*편한 반말/s);
-  await send('저번 메뉴 뭐였지?', /네가 카페라테 시켰어.*편한 반말/s);
+  // 말투 등급 꼬리표는 말풍선마다 붙지 않고 대화창 머리(#ni-reg)에 한 번만 보인다.
+  assert.match(await page.locator('#ni-reg').textContent(),/편한 반말/);
+  await send('What did you order?', /난 따로 안 시켰어.*네가 시킨 아이스티/s);
+  await send('저번 메뉴 뭐였지?', /네가 카페라테 시켰어/);
   await page.evaluate(()=>{window.bonds.S.room[0].table={again:false,last:false,served:'주스'}});
-  await send('What did we drink last time?', /잘 기억이 안 나.*편한 반말/s);
+  await send('What did we drink last time?', /잘 기억이 안 나/);
   await send('What did we order?', /네가 시킨 주스.*방금/);
   await page.locator('#ni-rel').selectOption({index:0});
   await page.evaluate(()=>{window.bonds.pos.y=0;window.bonds.render()});
