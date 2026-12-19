@@ -134,13 +134,14 @@ const xfPos = (pos, m, v) => { const a = new Float32Array(pos.count * 3); for (l
 // 아바타 정점은 수천 개뿐이라 처음 한 번 Float32(관절 번호는 Uint16)로 풀어 둔다.
 // 긴소매: 윗옷 부품의 맨살 메쉬에서 위팔, 아래팔 본이 주인인 삼각형을 뒤쪽 그룹(재질 1)으로 모은다. 손과 목은 그룹 0.
 // 재질이 하나뿐인 메쉬는 그룹을 무시하고 전체를 그리므로 반팔로 보던 사람은 그대로다
+// 꼭짓점 하나라도 팔이면 소매로 본다: 둘 이상일 때만 고르면 손목 둘레에서 삼각형이 하나 걸러 뽑혀 소매 끝이 톱니가 된다 (tests/sleeve-cuff.mjs)
 function* sleeveG(g, names) {
   const ix = g.index, si = g.attributes.skinIndex, sw = g.attributes.skinWeight;
   if (!ix || !si || !sw || si.itemSize !== 4 || si.isInterleavedBufferAttribute || sw.isInterleavedBufferAttribute || g.groups.length) return;
   const arm = names.map(n => /^(UpperArm|LowerArm)/.test(n)), I = si.array, W = sw.array, n = si.count, isArm = new Uint8Array(n);
   for (let i = 0; i < n; i++) { let b = 0, w = -1; for (let k = 0; k < 4; k++) if (W[i * 4 + k] > w) { w = W[i * 4 + k]; b = I[i * 4 + k]; } isArm[i] = arm[b] ? 1 : 0; if (!(i & 2047)) yield; }
   const a = ix.array, H = [], A = [];
-  for (let f = 0; f < a.length; f += 3) (isArm[a[f]] + isArm[a[f + 1]] + isArm[a[f + 2]] >= 2 ? A : H).push(a[f], a[f + 1], a[f + 2]);
+  for (let f = 0; f < a.length; f += 3) (isArm[a[f]] + isArm[a[f + 1]] + isArm[a[f + 2]] >= 1 ? A : H).push(a[f], a[f + 1], a[f + 2]);
   if (!A.length) return;
   a.set(H, 0); a.set(A, H.length); ix.needsUpdate = true;
   g.addGroup(0, H.length, 0); g.addGroup(H.length, A.length, 1); g.userData.slv = A.length / 3;
