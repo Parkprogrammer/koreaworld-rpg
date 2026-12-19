@@ -1,3 +1,4 @@
+import { districtContext } from '../ui/district-context.js';
 // KO-OP "만약에" 타임머신 (번들 밖 지연 모듈, JS 가드와 무관)
 // 지금 서 있는 동네에 생활 시설 하나(마을버스, 국공립 어린이집, 공원, 사랑방, 소아과)를 더하고 몇 년을 빨리 돌려,
 // 시설이 없는 미래와 있는 미래의 거리와 시민 생활을 나란히 보여 준다. 모든 결과는 가상 시뮬레이션이다.
@@ -201,7 +202,7 @@ export function createWhatIf(G = window.__game) {
 
   // 마음 모형의 고립과 외로움 연관(public/data/npc/psyche.json link.isoLonely65): 고립이 줄어든 어르신 중 외로움이 풀리는 몫
   let LISO = 0; fetch(new URL('data/npc/psyche.json', D.baseURI)).then(r => r.json()).then(j => { LISO = j.link?.isoLonely65 || 0; if (S.R) S.R.liso = LISO; }, () => {});
-  function show(kind) { if (kind && KINDS.some(k => k.id === kind)) { S.kind = kind; S.R = null; } open = true; win.classList.add('on'); D.exitPointerLock?.(); render(); if (!W) load().then(() => open && render(), () => { body.innerHTML = '<div class=wi-card><p>자료를 불러오지 못했어요.</p></div>'; }); }
+  function show(kind) { if (kind && KINDS.some(k => k.id === kind)) { S.kind = kind; S.R = null; } open = true; districtContext(win, G); win.classList.add('on'); D.exitPointerLock?.(); render(); if (!W) load().then(() => open && render(), () => { body.innerHTML = '<div class=wi-card><p>자료를 불러오지 못했어요.</p></div>'; }); }
   function hide() { open = false; win.classList.remove('on'); }
 
   win.addEventListener('click', e => {

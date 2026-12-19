@@ -1,3 +1,4 @@
+import { districtContext } from '../ui/district-context.js';
 // 시민 상황판 (번들 밖, public/npc/npc-sim.js가 메뉴의 '시민 상황판' 타일에서 불러온다).
 // 생활 시뮬레이션 시민을 표본으로 뽑아 지금 상태(어디서 무엇을, 다음 일정, 욕구, 기분, 생각, 아는 사람)를 보여 주고,
 // 서울 전체가 지금 집, 일터, 이동, 외출에 몇 퍼센트씩 있는지와 하루 흐름, 거리에서 본 만남 통계를 함께 보여 준다.
@@ -27,7 +28,7 @@ export function create(S) {
 
   const el = D.createElement('div');
   el.id = 'sim-board';
-  el.style.cssText = 'position:fixed;inset:4vh 3vw;z-index:60;display:none;overflow:auto;padding:16px 18px;border-radius:16px;background:#0f172af2;color:#e2e8f0;font:13px system-ui,sans-serif;box-shadow:0 10px 40px #0008';
+  el.style.cssText = 'position:fixed;z-index:60;display:none;overflow:auto;font-family:system-ui,sans-serif';
   D.body.appendChild(el);
   const css = D.createElement('style');
   css.textContent = `#sim-board h3{margin:14px 0 6px;font-size:14px;color:#a5b4fc}#sim-board .sb-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
@@ -157,6 +158,7 @@ ${ps && B.mind ? `<small style="color:#f9a8d4">${esc(B.mind.sit[ps.r.friend ? 'f
   addEventListener('keydown', onKey, true);
 
   function toggle(v = !open) {
+    if (v) districtContext(el, G());
     open = v; el.style.display = v ? '' : 'none'; clearInterval(timer);
     if (v) { D.exitPointerLock?.(); seed = (Date.now() | 0) || 1; pickSample(); render(); timer = setInterval(render, 2000); }
   }

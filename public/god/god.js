@@ -46,7 +46,7 @@ let tm = 0;
 export function wake(id, w) {
   const p = POWERS.find(q => q[0] === id); if (!p) return;
   // 창(지도, 폰, 메뉴)이 열려 있으면 닫힐 때까지 미룬다. 권능은 창을 여는 순간 깨어나기도 해서 잠깐 기다렸다 본다
-  if (!w || D.body.classList.contains('ui-modal') || D.querySelector('#ph.on, #ui-menu.open, #ui-coach.open, #koop-me, body.mb-land #god-wish:not(.min)') || D.getElementById('bigmap')?.style.display === 'flex') return void setTimeout(() => wake(id, 1), w ? 700 : 400);
+  if (!w || D.body.classList.contains('ui-modal') || D.querySelector('#ph.on, #ui-menu.open, #ui-coach.open, #koop-me, #god-vg, body.mb-land #god-wish:not(.min)') || D.getElementById('bigmap')?.style.display === 'flex') return void setTimeout(() => wake(id, 1), w ? 700 : 400);
   style(); window.__godWakeAt = performance.now(); // 성격 질문 카드가 권능 카드 뒤 20초는 쉬게
   let el = D.getElementById('god-wake');
   if (!el) { el = D.createElement('div'); el.id = 'god-wake'; el.setAttribute('role', 'status'); D.body.appendChild(el); }
@@ -69,6 +69,8 @@ export function menu() {
   const box = D.getElementById('ui-god'); if (!box) return;
   style();
   const a = g().s.a, pc = Object.keys(g().s.t || {}).length, n = count(), nx = POWERS.find(p => !a[p[0]]);
+  const progress = D.getElementById('ui-power-count');
+  if (progress) progress.textContent = `${n}/${POWERS.length}`;
   box.innerHTML = `<div class="gd-hd"><b>${RANK[n]}</b>${g().s.g25 ? ' <b class="g25">🌟 <span>서울을 밝힌 신</span></b>' : ''}<small><span>깨어난 권능</span> ${n}/${POWERS.length}${pc ? `, <span>깃들었던 사람</span> ${pc}` : ''}${g().s.wn ? `, <span>소원을 들어준 사람</span> ${g().s.wn}` : ''}${Object.keys(g().s.rp || {}).length ? `, <span>마음이 번진 사람</span> ${Object.keys(g().s.rp).length}` : ''}${Object.keys(g().s.gl || {}).length ? `, <span>빛이 닿은 구</span> ${Object.keys(g().s.gl).length}/25` : ''}${Object.values(g().s.b || {}).filter(v => v?.[0] >= 3).length ? `, <span>인연</span> ${Object.values(g().s.b).filter(v => v?.[0] >= 3).length}` : ''}</small></div>`
     + today()
     + `<div class="gd-row">${POWERS.map(p => `<button type="button" data-gp="${p[0]}" class="${a[p[0]] ? '' : 'off'}" title="${esc(p[2] + ', ' + (a[p[0]] ? p[3] : p[4]))}" aria-label="${esc(p[2])}">${p[1]}</button>`).join('')}</div>`

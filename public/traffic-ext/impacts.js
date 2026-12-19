@@ -130,6 +130,8 @@ export function createImpacts({ specs, nearby, place, lanePose, surface, blocked
         sliding.delete(ag); ag.skid = null;
         return;
       }
+      // A pursuing patrol driving off its lane (traffic-ext/pursuit.js drive) carries on from where it stopped.
+      if (ag.fr) { sliding.delete(ag); ag.skid = null; m[2] = .4; place(ag, 0, 0); return; }
       // Recover onto the same route, advancing its station by the distance
       // already travelled. Never snap a sideways skid back to the lane.
       p.target ??= lanePose(ag, (m[4] - p.x) * p.tx + (m[6] - p.z) * p.tz);
@@ -243,6 +245,7 @@ export function createImpacts({ specs, nearby, place, lanePose, surface, blocked
         }
         car.roll = (car.roll || 0) + clamp((a.fz * hit.nx - a.fx * hit.nz) * j / a.mass * .013, -.28, .28);
         car.pitch = (car.pitch || 0) + clamp((a.fx * hit.nx + a.fz * hit.nz) * j / a.mass * .009, -.2, .2);
+        globalThis.__koopSfx?.impact?.('car', hit.closing, b.x, b.z); // public/sfx, when sound effects are on
         car.onHit?.(j / a.mass, hit.nx, hit.nz, damage(j / a.mass));
         if (copRam && ramming?.() && hit.closing > 2) {
           car.speed *= .6;

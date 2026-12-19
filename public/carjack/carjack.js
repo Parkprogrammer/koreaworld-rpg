@@ -97,7 +97,7 @@ export function createCarjack(g) {
     }
     // 골목에 세워 둔 차(traffic.parked)도 통과할 수 없고 지붕에 올라설 수 있다.
     for (const q of tr()?.parked || []) { const m = q.motion; solidBox(m[4], m[5], m[6], m[9], q.len * 0.5, q.wid * 0.5, 1.5, 0, q); }
-    const F = fl(), sp = curSpec();
+    const sp = curSpec();
     if (sp && st.mode === 'walk' && !(jack && jack.swapped)) {
       const air = sp.kind === 'plane' || sp.kind === 'heli';
       solidBox(C.pos.x, C.pos.y - 0.1, C.pos.z, C.yaw + PI, sp.length * (air ? 0.3 : 0.5), sp.width * (air ? 0.3 : 0.5), sp.height || 1.5, coast ? coast.v : 0, 'me'); // 사양에 길이,폭이 없는 차(기본 차 등)는 승용차 크기로: 없으면 위치가 NaN이 되어 화면이 검게 됨
@@ -576,7 +576,7 @@ export function createCarjack(g) {
   function stepJack(dt) {
     const j = jack, person = g.getPerson(); if (!person) return;
     j.t += dt; const f = clamp(j.t / j.dur, 0, 1), e = ease(f);
-    const next = (ph, dur) => { j.ph = ph; j.t = 0; j.dur = dur; };
+    const next = (ph, dur) => { j.ph = ph; j.t = 0; j.dur = dur; if (!j.moto && (ph === 'open' || ph === 'close')) globalThis.__koopSfx?.cue?.(ph === 'open' ? 'door_open' : 'door_close', .55); }; // 차 문 소리(public/sfx)
     switch (j.ph) {
       case 'approach': {
         // 경로를 따라 달려가 마지막에 차 쪽으로 돈다
@@ -1446,6 +1446,7 @@ export function createCarjack(g) {
   return {
     f,
     get busy() { return !!(jack || exitA); }, get fp() { return fp; }, setFp, radio: radioOn, repaint, cycleNeon, get taxi() { return taxi; }, get street() { return street; }, get em() { return em; }, get stats() { return { ...save }; },
+    get nearCar() { return near; },
     nearest, pushProps, avoid, get obstacles() { return obs; },
     update(dt) {
       lastDt = min(dt, 0.05);

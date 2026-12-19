@@ -57,10 +57,19 @@ The exception covers the player's powers, not the world they act on. The citizen
 
 1. Work on a branch. While working, run only the tests for what you changed.
 2. Before pushing: `npm run check`, then `npm run perf:quick` if code or assets changed, `node scripts/audit-conflicts.mjs` if buildings, roads or campuses changed, and `npm run smoke` for anything that touches boot or gameplay.
-3. Never push to `main` directly. Open a pull request and merge it only after its Quality Gate CI (`verify` and `browser`) has passed on the current head, merged with the latest `main`. No human approval is needed once it is green (the maintainer's request, 18 December 2026: direct pushes broke `main` nine times in one day). If a check fails, fix it first; never skip or disable a test to get green. The scheduled workflows (contribution ledger, asset sync) are the only direct writers.
+3. Never push to `main` directly. Open a pull request and merge it only after its Quality Gate CI (`verify` and `browser`) has passed on the current head, merged with the latest `main`. UI/UX work also requires approval under section 6.1. If a check fails, fix it first; never skip or disable a test to get green. The scheduled workflows (contribution ledger, asset sync) are the only direct writers.
 4. Visual or content quality must never drop for the sake of speed, and speed must not drop for new features. If you cannot keep both, say so and propose a way.
-5. UI changes always think of convenience: every tap gets visible feedback, hiding something never loses information the player needs, fewer steps, and `npm run ui:overlap` shows 0 overlaps.
+5. UI changes always think of convenience: every tap gets visible feedback, hiding something never loses information the player needs, fewer steps, and `npm run ui:overlap` shows no collisions between essential fixed HUD controls.
 6. Tidying the UI means gathering things into one small place that opens when needed, not deleting them. Before removing a feature or a piece of information, find a compact spot for it (a badge, one line in a card, a tap to expand).
+
+### 6.1. Required UI/UX review
+
+- For every UI/UX PR, run the manual visual comparison in [the design principles](design-principle/README.en.md) (`npm run ui:visual`). Embed Before (latest `origin/main`), After (branch) and Diff images in the PR body for each affected view, with both commit IDs and matching conditions. CI does not run this comparison.
+- Every UI/UX change, including additions, must follow the [KO-OP design principles](design-principle/README.en.md). Reuse shared controls. Keep proposals marked for review separate from agreed rules.
+- **Open a PR from a feature branch for every UI/UX improvement or addition**, including small fixes, new controls and entirely new screens. Never push or merge directly into `main`. This overrides §6 step 3 even when all checks pass.
+- Request a review from **at least one Main Contributor** on the PR. Merge through the PR only after at least one Main Contributor has explicitly approved the change. A review request or passing checks alone do not grant approval.
+- **Reviewer assignment exception**　When the Main Contributor requesting the work personally reviews and explicitly approves the change, a separate reviewer request is optional. Record that approval on the PR. The PR, approval and any repository protection rules still apply. Never infer approval from the original request.
+- For substantial changes to existing layout, hierarchy, navigation, interactions or visual style, including changes made alongside a new feature, capture the existing UI before editing it. Commit matching before and after screenshots on the feature branch under `design-principle/changes/<change>/` for each affected screen and input mode. Use `pc-before.png`, `pc-after.png`, `mobile-before.png` and `mobile-after.png` when both are affected. Match viewport, locale, game state and content. Record dimensions, differences and any missing comparison in a short bilingual README and link it from the PR. Before opening the PR, fetch the latest `origin/main`. Use that revision for Before and the proposed branch for After. Record both commit IDs and recapture any outdated baselines. Keep intermediate comparisons separate.
 
 ## 7. Credit and contributions
 
@@ -132,10 +141,19 @@ KO-OP는 나를 이해하고 세상을 이해하게 되는 시뮬레이터를 �
 
 1. 브랜치에서 작업하고, 작업 중에는 바꾼 기능의 시험만 돌립니다.
 2. 푸시 전에 `npm run check`, 코드나 에셋을 바꿨다면 `npm run perf:quick`, 건물, 도로, 캠퍼스를 바꿨다면 `node scripts/audit-conflicts.mjs`, 시작이나 플레이에 닿는 변경이면 `npm run smoke`.
-3. `main`에 직접 푸시하지 않습니다. PR을 열고, 최신 `main`을 병합한 현재 커밋에서 Quality Gate CI(`verify`와 `browser`)가 통과한 뒤에만 병합합니다. 통과하면 사람의 승인은 기다리지 않습니다 (관리자의 요청, 2026년 12월 18일: 직접 푸시로 하루에 `main`이 아홉 번 깨졌습니다). 실패하면 먼저 고칩니다. 통과시키려고 시험을 건너뛰거나 끄지 않습니다. 예약 워크플로(기여 원장, 에셋 동기화)만 직접 씁니다.
+3. `main`에 직접 푸시하지 않습니다. PR을 열고, 최신 `main`을 병합한 현재 커밋에서 Quality Gate CI(`verify`와 `browser`)가 통과한 뒤에만 병합합니다. UI/UX 작업은 6.1절에 따른 승인도 받습니다 (관리자의 요청, 2026년 12월 18일: 직접 푸시로 하루에 `main`이 아홉 번 깨졌습니다). 실패하면 먼저 고칩니다. 통과시키려고 시험을 건너뛰거나 끄지 않습니다. 예약 워크플로(기여 원장, 에셋 동기화)만 직접 씁니다.
 4. 속도를 위해 화질이나 콘텐츠 품질을 낮추지 않고, 새 기능 때문에 속도를 낮추지도 않습니다. 둘 다 지킬 수 없으면 그렇다고 말하고 방법을 제안합니다.
-5. UI를 고칠 때는 항상 편의를 생각합니다. 누르면 눈에 보이는 반응이 있고, 숨겨도 필요한 정보는 잃지 않고, 단계는 줄이고, `npm run ui:overlap` 겹침 0건을 확인합니다.
+5. UI를 고칠 때는 항상 편의를 생각합니다. 누르면 눈에 보이는 반응이 있고, 숨겨도 필요한 정보는 잃지 않고, 단계는 줄이고, `npm run ui:overlap`에서 고정 핵심 HUD 간 겹침 0건을 확인합니다.
 6. UI 정리는 없애기보다 한곳에 작게 모으고 필요할 때 펼치는 방식으로 합니다. 기능이나 정보를 빼기 전에 작은 자리(배지, 카드 한 줄, 눌러서 펼치기)를 먼저 찾습니다.
+
+### 6.1. UI/UX 변경 필수 지침
+
+- 모든 UI/UX PR 작성자는 [디자인 원칙](design-principle/README.md)의 시각 비교(`npm run ui:visual`)를 직접 실행합니다. 변경 화면마다 최신 `origin/main`의 Before, 브랜치의 After, Diff 이미지를 PR 본문에 올리고 두 커밋과 동일하게 맞춘 촬영 조건을 기록합니다. 이 비교는 CI에서 실행하지 않습니다.
+- 기능 추가를 포함한 모든 UI/UX 작업은 [KO-OP 디자인 원칙](design-principle/README.md)을 반드시 따릅니다. 공통 컴포넌트를 재사용하고, 검토 중인 제안과 확정 규칙을 구분합니다.
+- **모든 UI/UX 개선과 추가는 작업 브랜치에서 PR을 엽니다.** 작은 수정, 버튼 추가, 새 화면도 포함합니다. 검사를 통과해도 `main`에 직접 푸시하거나 머지하지 않습니다. 이 규칙이 6절 3번보다 우선합니다.
+- PR에 **Main Contributor 최소 1명을 리뷰어로 지정**합니다. Main Contributor 1명 이상이 변경 내용을 명시적으로 승인한 뒤에만 PR을 통해 머지합니다. 리뷰 요청이나 검사 통과만으로 승인된 것으로 간주하지 않습니다.
+- **리뷰어 지정 예외**　작업을 요청한 Main Contributor가 직접 검토하고 명시적으로 승인하면 별도의 리뷰어 지정을 생략할 수 있습니다. 해당 승인을 PR에 기록합니다. PR 작성, 승인, 저장소 보호 규칙은 그대로 적용합니다. 작업 요청 자체를 승인으로 간주하지 않습니다.
+- 기존 화면의 배치, 정보 위계, 탐색 흐름, 조작 방식, 시각 스타일을 크게 바꾸면 변경 전에 기존 화면을 캡처합니다. 기능 추가와 함께 기존 경험을 크게 바꾸는 경우도 포함합니다. 영향을 받는 화면과 입력 방식별로 전후 이미지를 작업 브랜치의 `design-principle/changes/<변경명>/`에 함께 커밋합니다. PC와 모바일에 모두 영향이 있으면 `pc-before.png`, `pc-after.png`, `mobile-before.png`, `mobile-after.png`를 둡니다. 같은 화면 크기, 언어, 게임 상태와 내용으로 비교합니다. 짧은 한영 README에 해상도와 변경점, 비교하지 못한 항목을 적고 PR에서 연결합니다. PR을 열기 전에 최신 `origin/main`을 가져옵니다. Before는 해당 `main`에서, After는 작업 브랜치에서 촬영합니다. 양쪽 커밋을 기록하고 기준이 달라진 사진은 다시 촬영합니다. 작업 중간 비교는 별도로 구분합니다.
 
 ## 7. 기여 기록
 

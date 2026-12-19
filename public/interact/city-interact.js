@@ -1,3 +1,4 @@
+import { loadRoom } from '../ui/room-transition.js';
 import { hypot } from '../lib/hyp.js';
 import * as shopHours from '../lib/shop-hours.js';
 import { isMeal, mealBoard, mealPrice } from '../lib/meal-options.js';
@@ -329,11 +330,14 @@ export async function createCityInteract(g) {
     const door = cur?.kind === 'shop' && !inside && J.rooms[cur.sk];
     const action = door && (shopLimit(cur.sk) ? T.info : isOpen(cur.sk, cur) ? (pair ? T.enterTogether : T.enterShop) : T.shopHours);
     const familiar = cur?.central && T.stallAgain && stallOrder(cur, g.npc?.()?.life, true);
-    const ph = !cur || duplicate ? '' : '<kbd>E</kbd>' + cur.icon + ' ' + (door
+    const ph = !cur || duplicate ? '' : cur.kind === 'home'
+      ? '<kbd>E</kbd><span>' + esc(cur.label.replace(/^[\p{Extended_Pictographic}\uFE0F\u200D\s]+/u, '')) + '</span>'
+      : '<kbd>E</kbd>' + cur.icon + ' ' + (door
       ? '<span data-ps>' + esc(cur.name) + '</span> <strong>' + esc(action) + '</strong>' : !familiar && cur.kind === 'shop' && cur.label.startsWith(cur.name + ' ') ? '<span data-ps>' + esc(cur.name) + '</span> <span>' + esc(cur.label.slice(cur.name.length + 1)) + '</span>' : esc(familiar || cur.label)); // 17차: 가게 이름과 동사를 따로 옮긴다 ('🏬 타임커넥트 정보 보기')
     if (ph !== lastPh) {
       lastPh = ph;
       prompt.classList.toggle('ci-store', !!door);
+      prompt.classList.toggle('ci-family', cur?.icon === '👪');
       prompt.classList.toggle('ci-table', !!cur?.paired);
       prompt.style.display = ph ? 'block' : 'none';
       if (ph) prompt.innerHTML = ph;
@@ -351,11 +355,14 @@ export async function createCityInteract(g) {
     g.quests().then(q => { bal.textContent = fmt(T.bal, { n: balance(q).toLocaleString() }); });
     if (sub) for (const t of [].concat(sub)) el('p', 'ci-sub', t, card); // 여러 줄은 배열로: 줄마다 따로 번역된다
     const list = el('div', 'ci-list', null, card);
+    // A priced choice can be reviewed before paying. Free actions still run immediately.
+    const confirm = el('button', 'ci-confirm', '', card);
+    confirm.hidden = true;
     let busy = false;
     for (const [txt, price, fn] of rows) {
       const b = el('button', 'ci-row', null, list);
       el('span', null, txt, b); if (price != null) el('em', null, typeof price === 'number' ? won(price) : price, b);
-      b.onclick = async () => {
+      const run = async () => {
         // 같은 결제창에서 연속 터치해도 한 번만 처리한다. 기다리는 동안 닫힌 창은 다시 열지 않는다.
         if (busy || !card.parentNode) return;
         busy = true;
@@ -364,8 +371,18 @@ export async function createCityInteract(g) {
           if (card.parentNode) { if (ok !== false) close(); else show(title, sub, rows, link); }
         } finally { busy = false; }
       };
+      if (typeof price === 'number' && price > 0) {
+        b.setAttribute('aria-pressed', 'false');
+        b.onclick = () => {
+          for (const row of list.querySelectorAll('[aria-pressed]')) row.setAttribute('aria-pressed', String(row === b));
+          confirm.hidden = false;
+          confirm.textContent = won(price) + ' 결제하기';
+          confirm.onclick = run;
+        };
+      } else b.onclick = run;
     }
     const ft = el('div', 'ci-ft', null, card);
+    ft.append(confirm);
     if (link) el('button', 'ci-info', T.naver, ft).onclick = () => placeInfo(link, title);
     el('button', 'ci-x', T.close, ft).onclick = close;
     D.exitPointerLock?.();
@@ -660,7 +677,7 @@ export async function createCityInteract(g) {
     if (!karaLeft) rows.push([T.karaPack, pack, () => play(pick(J.songs), 4, pack)]);
     const sub = [karaLeft ? fmt(T.karaLeft, { n: karaLeft }) : T.karaStart, T.karaKeep];
     const { name, x, z, sk } = room.c;
-    show('🎤 ' + T.karaPick, sub, rows, naver(name, x, z, sk));
+    show(T.karaPick, sub, rows, naver(name, x, z, sk));
     panel.classList.add('ci-song-list');
   }
   function singGame(S = pick(J.songs)) {
@@ -670,7 +687,7 @@ export async function createCityInteract(g) {
     const x = cv.getContext('2d'); let W = 0, H = 0, t0 = performance.now(), done = false, raf = 0, beatN = -1, pts = 0, judge = '', jt = 0, timer;
     const quit = el('button', 'ci-x', T.close, wrap);
     quit.onclick = () => done ? clear() : end();
-    hud.textContent = fmt(T.karaHud, { t: S.title });
+    hud.textContent = fmt(D.body.classList.contains('mb-touch') ? '{t}  음표가 노란 선에 닿을 때 화면을 누르세요' : T.karaHud, { t: S.title });
     // 회전이나 안내 줄바꿈으로 바뀐 연주 영역만 다음 그리기 전에 갱신한다.
     let resized = true;
     const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(() => { resized = true; }) : null;
@@ -726,8 +743,18 @@ export async function createCityInteract(g) {
     const wrap = el('div', 'ci-game', null, D.body), cv = el('canvas', null, null, wrap), hud = el('div', 'ci-game-hud', '', wrap);
     const x = cv.getContext('2d'), KEY = 'seoulworld-rpg.ci.aim', best = +localStorage.getItem(KEY) || 0, DUR = 20;
     let W = 0, H = 0, tg = [], hit = 0, miss = 0, t0 = performance.now(), last = t0, spawn = 0, done = false, raf = 0;
-    const fit = () => { W = cv.width = wrap.clientWidth; H = cv.height = wrap.clientHeight; }; fit();
-    const end = () => { if (done) return; done = true; cancelAnimationFrame(raf); if (hit > best) localStorage.setItem(KEY, hit);
+    const fit = () => {
+      const w = cv.clientWidth, h = cv.clientHeight;
+      if (!w || !h || (w === W && h === H)) return;
+      for (const q of tg) { q.x *= w / W; q.y *= h / H; }
+      W = cv.width = w; H = cv.height = h;
+    };
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(cv);
+    const quit = el('button', 'ci-x', T.close, wrap);
+    quit.onclick = () => end();
+    const end = () => { if (done) return; done = true; observer.disconnect(); quit.disabled = true; cancelAnimationFrame(raf); if (hit > best) localStorage.setItem(KEY, hit);
       const tier = T.aimTier[Math.min(T.aimTier.length - 1, Math.floor(hit / 7))];
       hud.textContent = fmt(T.aimEnd, { n: hit, m: miss, r: tier, b: Math.max(best, hit) }); sfx(hit >= 21 ? 'chime' : 'pay');
       setTimeout(() => { wrap.remove(); D.removeEventListener('keydown', esc, true); g.toast(fmt(T.aimToast, { n: hit, r: tier })); }, 2600); };
@@ -740,7 +767,7 @@ export async function createCityInteract(g) {
       if (el2 >= DUR) return end();
       if ((spawn -= dt) <= 0) { spawn = Math.max(0.35, 0.9 - el2 * 0.03); const R = Math.min(W, H) * 0.07; tg.push({ x: R + Math.random() * (W - 2 * R), y: R + 40 + Math.random() * (H - 2 * R - 40), r: R, life: 1.6 }); }
       tg = tg.filter(q => (q.life -= dt) > 0); for (const q of tg) q.r = Math.min(W, H) * 0.07 * Math.min(1, q.life / 1.2);
-      const gr = x.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#0b1020'); gr.addColorStop(1, '#1a0b2e'); x.fillStyle = gr; x.fillRect(0, 0, W, H);
+      const gr = x.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#0b1020'); gr.addColorStop(1, '#142d41'); x.fillStyle = gr; x.fillRect(0, 0, W, H);
       x.strokeStyle = 'rgba(80,200,255,.08)'; for (let i = 0; i < W; i += 40) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i, H); x.stroke(); }
       for (const q of tg) for (const [k, c] of [[1, '#ff4d6d'], [0.66, '#fff'], [0.33, '#ff4d6d']]) { x.fillStyle = c; x.beginPath(); x.arc(q.x, q.y, q.r * k, 0, 7); x.fill(); }
       hud.textContent = fmt(T.aimHud, { n: hit, s: Math.ceil(DUR - el2), b: best });
@@ -748,7 +775,7 @@ export async function createCityInteract(g) {
     };
     sfx('chime'); raf = requestAnimationFrame(loop);
   }
-  const flashSnd = () => { try { ac ||= globalThis.__koopAC ||= new AudioContext(); const n = ac.createBufferSource(), b = ac.createBuffer(1, 4800, 48000), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) * 0.3; n.buffer = b; n.connect(ac.destination); n.start(); } catch {} };
+  const flashSnd = () => { if (globalThis.__koopSfx?.cue?.('shutter', .6, undefined, undefined, { own: true })) return; try { ac ||= globalThis.__koopAC ||= new AudioContext(); const n = ac.createBufferSource(), b = ac.createBuffer(1, 4800, 48000), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) * 0.3; n.buffer = b; n.connect(ac.destination); n.start(); } catch {} };
   const pop = icon => { const e = el('div', 'ci-pop', icon, D.body); setTimeout(() => e.remove(), 1600); };
   // 효과음(WebAudio, 소리 파일 0): [주파수, 시작초, 길이초, 파형] 목록
   let ac = null;
@@ -757,7 +784,10 @@ export async function createCityInteract(g) {
     lift: [[1175, 0, 0.9]], door: [[660, 0, 0.12, 'sine'], [880, 0.08, 0.14, 'sine']],
     song: [392, 440, 494, 523, 587, 523, 494, 440, 392, 523].map((f, i) => [f, i * 0.28, 0.26]),
   };
+  const REC = { tap: 'kiosk_tap', pay: 'card_pay', chime: 'shop_chime', lift: 'lift_ding', door: 'shop_door' }; // 녹음(public/sfx), 없으면 아래 합성음
   function sfx(k) {
+    if (REC[k] && globalThis.__koopSfx?.cue?.(REC[k], .5, undefined, undefined, { own: true })) return;
+    if (k === 'song' && globalThis.__koopSfx?.cue?.('note', .45, undefined, undefined, { own: true })) { for (const [f, t0] of SFX.song.slice(1)) globalThis.__koopSfx?.cue?.('note', .45, undefined, undefined, { own: true, delay: t0, rate: f / 262.4 }); return; } // 첫 음은 도(262 Hz)
     try {
       ac ||= globalThis.__koopAC ||= new AudioContext(); if (ac.state === 'suspended') ac.resume();
       for (const [f, t0, len, type = 'triangle'] of SFX[k] || []) {
@@ -1080,11 +1110,10 @@ export async function createCityInteract(g) {
   async function enter(c) {
     if (inside || entering) return;
     entering = { x: st.pos.x, z: st.pos.z };
-    try { await enter0(c); }
+    try { await loadRoom('shop', c.name || '가게', () => enter0(c)); }
     catch (error) {
       if (inside?.c === c) exit();
       if (baseMask != null) { g.camera.layers.mask = baseMask; baseMask = baseRender = null; }
-      fade.classList.remove('on');
       // Browsers cache failed module imports under the same URL.
       retry = '?retry=' + Date.now();
       roomMod?.catch(() => { roomMod = null; });
@@ -1098,7 +1127,6 @@ export async function createCityInteract(g) {
     // couple at the door once the room can actually offer them a table.
     const host = g.npc?.(), walk = host?.life?.lastWalk;
     const admission = walk && host.takeCompanion?.(c,true) ? {walk, at:Date.now()} : null;
-    fade.classList.add('on');
     // 입장 중 시민 모델이 불러와지는 경우에도 문을 통과한 뒤 같은 명단과 외모를 쓴다.
     const loading = g.npc?.() || (!/[?&]npc=0(?:&|$)/.test(location.search) && window.__game?.ensureNpc?.().catch(() => null));
     const real = !!loading, lowDev = /[?&]lowspec=1/.test(location.search) || !!globalThis.matchMedia?.('(pointer: coarse)').matches;
@@ -1106,7 +1134,7 @@ export async function createCityInteract(g) {
     // A body swap, boarded bus or teleport can precede the first lazy import.
     if (entering.cancel || st.mode !== 'walk' || st.home?.active || g.traffic?.()?.riding ||
         hypot(st.pos.x - entering.x, st.pos.z - entering.z) > 5) {
-      fade.classList.remove('on'); return;
+      return;
     }
     const THREE = g.THREE, kind = J.rooms[c.sk], room = mod.buildInterior(THREE, kind, c.name, J.menu[kind], c.sk, { shop: c, hour: hourNow(), weather: g.weather?.(), low: lowDev, real: real && !!spm, board: kind === 'rest' ? menuAt(c).items : undefined });
     const p = st.pos, ent = { x: p.x, y: p.y, z: p.z }, ox = p.x - room.door[0], oz = p.z - room.door[1];
@@ -1224,10 +1252,10 @@ export async function createCityInteract(g) {
     inside.clampCamera(st.pos.x, st.pos.z);
     st.seat = control; D.body.classList.add('ci-inside');
     const buttons = [['x', T.inOut, () => exit()], ['', T.inPhone, () => { for (const t of ['keydown', 'keyup']) D.body.dispatchEvent(new KeyboardEvent(t, { code: 'KeyI', key: 'i', bubbles: true })); }]];
-    if (kind === 'kara') buttons.splice(1, 0, ['ci-select', '🎤 ' + T.karaPick, songMenu]);
-    (await indoor()).draw([c.icon, c.name], buttons);
+    if (kind === 'kara') buttons.splice(1, 0, ['ci-select', T.karaPick, songMenu]);
+    (await indoor()).draw(['', c.name], buttons);
     if (kind === 'kara') songMenu();
-    setTimeout(() => { fade.classList.remove('on'); sfx(kind === 'conv' ? 'chime' : 'door');
+    setTimeout(() => { sfx(kind === 'conv' ? 'chime' : 'door');
       if (inside?.room !== room) return;
       if (kind === 'pc') g.toast(T.pcIn); g.toast(people?.welcome?.() || fmt(T.welcome, { s: c.name })); }, 120);
   }

@@ -51,7 +51,7 @@ for (const start of [.72, .85, .9]) {
 console.log('ok: stable DPR, burst filtering, overload, restoration, preset and low-resolution limits');
 
 // Run the actual menu callback. No frame statistics or sorted percentile buffers are needed.
-const el = { addEventListener() {}, classList: { toggle() {} }, style: { setProperty() {} } };
+const el = { addEventListener() {}, querySelectorAll: () => [], classList: { toggle() {} }, style: { setProperty() {} } };
 let poll, onNetworkChange, menuKey;
 const network = {}, sky = { querySelectorAll: () => [] };
 Object.assign(globalThis, {

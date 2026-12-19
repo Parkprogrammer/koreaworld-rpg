@@ -184,6 +184,10 @@ const GAME_CODES = /^(Key[A-Z]|Digit\d|Space|Shift(Left|Right)|Enter|Tab|Arrow\w
 function onKey(e) {
   if (!mode || keysOff || /^(INPUT|TEXTAREA|SELECT)$/.test(D.activeElement?.tagName || '')) return;
   if (e.code === 'Escape') { if (mode === 1 && launch.t < 0) { e.stopImmediatePropagation(); abort(); } return; }
+  if (e.code === 'Tab' || (e.target?.closest?.('.sp-ui button,.sp-ui summary') && ['Space', 'Enter'].includes(e.code))) {
+    e.stopImmediatePropagation();
+    return;
+  }
   if (!GAME_CODES.test(e.code)) return;
   e.stopImmediatePropagation(); e.preventDefault();
   if (e.type === 'keyup') { kd.delete(e.code); return; }
@@ -204,7 +208,7 @@ const onUp = () => { mouse.drag = false; };
 // 고정 시점에서는 마우스를 잠그지 않는다: 커서로 이름표를 누르고, 끌 때만 보는 각도가 바뀐다 (본 게임의 캔버스 클릭 잠금을 막는다)
 const onClick = e => { if (mode === 2 && S?.view && e.target === G.renderer.domElement) e.stopImmediatePropagation(); };
 // 고정 시점에서 휠로 확대와 축소 (시점마다 정한 범위 안에서)
-const onWheel = e => { if (mode !== 2 || !S?.view || keysOff) return; const F = S.fx; F.d1 = M.max(F.lo, M.min(F.hi, F.d1 * M.exp(M.max(-1, M.min(1, e.deltaY * .0015))))); };
+const onWheel = e => { if (mode !== 2 || !S?.view || keysOff || e.target?.closest?.('.sp-ui')) return; const F = S.fx; F.d1 = M.max(F.lo, M.min(F.hi, F.d1 * M.exp(M.max(-1, M.min(1, e.deltaY * .0015))))); };
 let tch = null;
 const onTS = e => { if (mode && e.target === G.renderer.domElement && e.touches.length === 1) tch = [e.touches[0].clientX, e.touches[0].clientY]; };
 const onTM = e => { if (!tch || !mode) return; const t = e.touches[0]; mouse.dx += (t.clientX - tch[0]) * 1.6; mouse.dy += (t.clientY - tch[1]) * 1.6; tch = [t.clientX, t.clientY]; };
@@ -238,7 +242,13 @@ export async function go() {
   const p = G.scene.getObjectByName('player'); if (p) p.visible = false;
   D.body.classList.add('sp-on'); bindInput(true);
   el('sp-veil', '').style.background = '#000';
-  el('sp-cd', '<b>10</b><small>나로호 발사 준비. Enter로 건너뛰기, Esc로 취소</small>');
+  const cd = el('sp-cd', `
+    <div class="count"><b>10</b></div>
+    <div><small>나로우주센터 / 전남 고흥</small><strong>나로호 발사 준비</strong></div>
+    <footer><button type="button" data-abort>취소 <kbd>Esc</kbd></button>
+      <button type="button" data-skip>건너뛰기 <kbd>Enter</kbd></button></footer>`);
+  cd.querySelector('[data-abort]').onclick = () => { if (mode === 1 && launch.t < 0) abort(); };
+  cd.querySelector('[data-skip]').onclick = () => { if (mode === 1 && launch.t < -3) launch.t = -3; };
   window.__loopHook = launchFrame;
   // 카운트다운 동안 우주 장면을 만들고 셰이더를 미리 컴파일한다 (발사 순간 끊김 없게)
   spaceP ||= buildSpace();
@@ -256,8 +266,17 @@ function launchFrame(dt) {
   const L = launch, cam = G.camera, r = pad.rocket; L.t += dt; const t = L.t;
   const V = _v.a ||= new T.Vector3(), Q = _v.b ||= new T.Vector3(), U = _v.c ||= new T.Vector3();
   const cd = D.getElementById('sp-cd');
-  if (t < 0) { if (cd) cd.firstChild.textContent = M.ceil(-t); }
-  else if (cd && t > 2.5) rmEl('sp-cd'); else if (cd) { cd.firstChild.textContent = '발사!'; cd.lastChild.textContent = ''; }
+  if (cd && t > 2.5) rmEl('sp-cd');
+  else if (cd) {
+    cd.style.setProperty('--elapsed', M.min(100, (10 + t) * 10) + '%');
+    const count = M.max(0, M.ceil(-t));
+    if (cd.dataset.count !== String(count)) {
+      cd.dataset.count = count;
+      cd.querySelector('b').textContent = count;
+      cd.querySelector('[data-skip]').disabled = count <= 3;
+      if (!count) cd.querySelector('strong').textContent = '나로호 이륙';
+    }
+  }
   // 고도: 처음엔 느리게, 점점 빠르게. 8초 뒤부터 남남동으로 기울며 나아간다 (연출용 근사)
   const tt = M.max(0, t - .6), alt = 4.5 * tt * tt + .16 * tt * tt * tt, hor = alt * .32 * sm(7, 30, tt);
   r.position.set(L.dir.x * hor, .9 + alt, L.dir.z * hor);
@@ -285,7 +304,14 @@ function launchFrame(dt) {
   if (L.s1Free) { L.s1v.y -= 9.8 * dt; pad.s1.position.addScaledVector(L.s1v, dt); pad.s1.rotateX(dt * .25); }
   // 카메라: 카운트다운은 천천히 돌며 보고, 이륙 뒤 땅에서 올려다보다가 로켓 뒤 위에서 따라간다
   const W0 = pad.g.position, rw = r.getWorldPosition(Q);
-  if (t < 0) { const a = 2.4 + t * .05; L.cam.set(W0.x + M.cos(a) * 105, W0.y + 48, W0.z + M.sin(a) * 105); cam.position.copy(L.cam); cam.lookAt(W0.x, W0.y + 16, W0.z); cam.fov = 50; }
+  if (t < 0) {
+    // Keep the launch tower to the left of the rocket and frame the complete stack.
+    const a = 1.68 + t * .035;
+    L.cam.set(W0.x + M.cos(a) * 70, W0.y + 30, W0.z + M.sin(a) * 70);
+    cam.position.copy(L.cam);
+    cam.lookAt(W0.x, W0.y + 19, W0.z);
+    cam.fov = 50;
+  }
   else {
     const k = sm(6, 11, tt), sh = M.max(0, 1 - tt / 12) * sm(0, .6, t) * .5;
     U.copy(L.cam); V.set(rw.x - L.dir.x * 45 - L.dir.z * 38, rw.y + 4, rw.z - L.dir.z * 45 + L.dir.x * 38); // 뒤 옆에서 나란히 날며 본다
@@ -574,7 +600,7 @@ function setView(v) {
     if (D.pointerLockElement) D.exitPointerLock?.();
   } else S.cut = true;
   S.mk.visible = !!v;
-  const b = D.querySelector('#sp-bar [data-v]'); if (b) b.textContent = '🎥 ' + VIEWS[v];
+  const b = D.querySelector('#sp-bar [data-v]'); if (b) b.textContent = VIEWS[v];
   const t = D.querySelector('#sp-hud .vw'); if (t) t.textContent = VIEW_TIP[v];
   fitUi();
 }
@@ -678,15 +704,15 @@ function spaceFrame(dt) {
 
 // ---------- 화면 ----------
 function buildUi() {
-  el('sp-hud', '<b>🚀 태양계</b> <span class="t"></span><p></p><div class="n">거리와 크기는 보기 좋게 줄였습니다. 행성과 달은 오늘 날짜의 궤도 위치이고, 인공위성은 궤도만 실제 제원입니다(궤도 위 위치는 추정).<br>마우스(끌기)로 둘러보기, W/S 앞뒤, A/D 옆, Space/C 위아래, Shift 가속, V 시점 바꾸기, B 인공위성, T 시간 빠르기, H 화면 숨기기, R 귀환<span class="vw"></span></div>');
-  const L = el('sp-list', S.bodies.map((b, i) => `<button type="button" data-b="${i}"><kbd>${(i + 1) % 10}</kbd>${b.name}</button>`).join('') + '<button type="button" data-s="1"><kbd>B</kbd>🛰 인공위성</button>');
+  el('sp-hud', '<b>태양계 비행</b> <span class="t"></span><p></p><details class="n"><summary>비행 안내</summary>거리와 크기는 보기 좋게 줄였습니다. 행성과 달은 오늘 날짜의 궤도 위치이고, 인공위성은 궤도만 실제 제원입니다(궤도 위 위치는 추정).<br>마우스(끌기)로 둘러보기, W/S 앞뒤, A/D 옆, Space/C 위아래, Shift 가속, V 시점 바꾸기, B 인공위성, T 시간 빠르기, H 화면 숨기기, R 귀환<span class="vw"></span></details>');
+  const L = el('sp-list', S.bodies.map((b, i) => `<button type="button" data-b="${i}" data-body="${b.id}"><kbd>${(i + 1) % 10}</kbd>${b.name}</button>`).join('') + '<button type="button" data-s="1"><kbd>B</kbd>인공위성</button>');
   L.onclick = e => { const b = e.target.closest('[data-b]'); if (b) warpTo(S.bodies[+b.dataset.b]); if (e.target.closest('[data-s]')) nextSat(); };
-  const B = el('sp-bar', RATES.map(([, l], i) => `<button type="button" data-r="${i}">${l}</button>`).join('') + '<button type="button" class="view" data-v="1" title="V">🎥 따라가기</button><button type="button" class="home" data-h="1">🌏 지구로 귀환</button>');
+  const B = el('sp-bar', RATES.map(([, l], i) => `<button type="button" data-r="${i}">${l}</button>`).join('') + '<button type="button" class="view" data-v="1" title="V">따라가기</button><button type="button" class="home" data-h="1">지구로 귀환</button>');
   B.onclick = e => { const r = e.target.closest('[data-r]'); if (r) setRate(+r.dataset.r); if (e.target.closest('[data-v]')) setView(S.view + 1); if (e.target.closest('[data-h]')) homeMenu(); };
   setRate(S.ri);
   const lb = el('sp-labels', S.bodies.map((b, i) => `<span data-b="${i}">${b.name}</span>`).join('') + '<span class="k" data-k="1">대한민국</span><span data-d="1">다누리</span>' + S.sats.map((s, i) => `<span class="s" data-s="${i}">${s.name}</span>`).join('') + '<span class="me">내 로켓</span>');
   lb.onclick = e => { const b = e.target.closest('[data-b]'); if (b) warpTo(S.bodies[+b.dataset.b]); if (e.target.closest('[data-k]')) warpTo(S.by.earth); if (e.target.closest('[data-d]')) warpTo(S.by.moon); const s = e.target.closest('[data-s]'); if (s) warpTo(S.sats[S.satI = +s.dataset.s]); };
-  const th = el('sp-thr', '🔥', 'button'); th.onpointerdown = () => { S.thr = 1; }; th.onpointerup = th.onpointerleave = () => { S.thr = 0; };
+  const th = el('sp-thr', '추진', 'button'); th.onpointerdown = () => { S.thr = 1; }; th.onpointerup = th.onpointercancel = th.onpointerleave = () => { S.thr = 0; };
   S.lbl = [...lb.children]; info(S.by.earth); fitUi();
   // 영어로 바뀌거나 막대가 접혀 크기가 달라지면 다시 맞춘다
   if (typeof ResizeObserver === 'function') { S.ro?.disconnect(); S.ro = new ResizeObserver(fitUi); S.ro.observe(B); S.ro.observe(L); }
@@ -696,9 +722,16 @@ function fitUi() {
   if (!D.body.classList.contains('mb-touch')) return;
   const bar = D.getElementById('sp-bar'), L = D.getElementById('sp-list'), th = D.getElementById('sp-thr'); if (!bar || !L) return;
   const up = M.round(innerHeight - bar.getBoundingClientRect().top + 8) + 'px';
-  L.style.bottom = up; if (th) { th.style.bottom = up; th.style.right = (L.offsetWidth + 18) + 'px'; }
+  L.style.bottom = up; if (th) th.style.bottom = up;
 }
-function info(b) { S.focus = b; const p = D.querySelector('#sp-hud p'); if (p) p.innerHTML = `<b>${b.name}</b> ${b.info}`; D.querySelectorAll('#sp-list [data-b]').forEach(x => x.classList.toggle('on', S.bodies[+x.dataset.b] === b)); D.querySelector('#sp-list [data-s]')?.classList.toggle('on', !!b.sat); }
+function info(b) {
+  S.focus = b;
+  const p = D.querySelector('#sp-hud p');
+  if (p) p.innerHTML = `<b>${b.name}</b> ${b.info}`;
+  D.querySelectorAll('#sp-list [data-b]').forEach(x => x.classList.toggle('on', S.bodies[+x.dataset.b] === b));
+  D.querySelector('#sp-list [data-s]')?.classList.toggle('on', !!b.sat);
+  D.querySelector('#sp-list .on')?.scrollIntoView?.({block:'nearest', inline:'nearest'});
+}
 const _h = { v: null, n: 0 };
 function hud(near, nd, dt) {
   if ((_h.n += dt) > .25) {
@@ -731,7 +764,7 @@ function hud(near, nd, dt) {
 // ---------- 귀환 ----------
 function homeMenu() {
   if (mode !== 2) return;
-  const m = el('sp-home', '<b>🌏 어디로 내려갈까요?</b><button type="button" data-g="naro">🚀 나로우주센터</button><button type="button" data-g="pick">🗺️ 지도에서 고르기</button><button type="button" data-g="x">계속 우주에 있기</button>');
+  const m = el('sp-home', '<b>지구로 귀환</b><button type="button" data-g="naro">나로우주센터</button><button type="button" data-g="pick">지도에서 고르기</button><button type="button" data-g="x">계속 우주에 있기</button>');
   m.onclick = async e => {
     const g = e.target.closest('[data-g]')?.dataset.g; if (!g) return; rmEl('sp-home'); if (g === 'x') return;
     let x, z; if (g === 'naro') { [x, z] = site || naroXZ(); x += 45; z += 55; }
