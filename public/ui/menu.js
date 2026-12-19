@@ -479,8 +479,8 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
     clearInterval(tm);
     if (D.pointerLockElement) D.exitPointerLock();
     const steps = [...$('uc-steps').children], dots = coach.querySelectorAll('.uc-dots i');
-    let yaw, pitch, last, held = 0;
-    const reset = () => { yaw = st.camYaw; pitch = st.camPitch; last = performance.now(); held = 0; };
+    let yaw, pitch, last, held = 0, px, pz;
+    const reset = () => { yaw = st.camYaw; pitch = st.camPitch; last = performance.now(); held = 0; px = st.pos?.x; pz = st.pos?.z; };
     const show = () => {
       reset();
       steps.forEach((el, i) => {
@@ -510,7 +510,11 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
           D.body.matches('.hm-in, .ci-inside, .ui-modal') || getComputedStyle(coach).visibility === 'hidden') return reset();
       const now = performance.now(), dt = Math.min(250, now - last);
       last = now;
-      if (guideStep === 0 && MV.some(k => keys.has(k))) {
+      // 15차 비평: 폰 조이스틱과 '일과 따라가기'는 키 입력이 없어 1/3에서 7분 넘게 멈췄다. 몸이 3 m 걸어가도 다음으로 (순간이동은 빼고)
+      const mv = Math.hypot((st.pos?.x ?? px) - px, (st.pos?.z ?? pz) - pz);
+      if (guideStep === 0 && mv > 25) reset();
+      else if (guideStep === 0 && mv > 3) next();
+      else if (guideStep === 0 && MV.some(k => keys.has(k))) {
         held += dt;
         if (held >= 450) next();
       } else if (guideStep === 1 && Math.hypot(st.camYaw - yaw, st.camPitch - pitch) > .28) next();

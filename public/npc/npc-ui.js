@@ -847,7 +847,7 @@ export function create(X) {
     g?.setSkinMode?.('avatar', true);
     // 길에서 보던 그 시민의 몸: 거리 NPC와 같은 부품, 같은 피부, 머리색, 옷 색, 안경 (public/avatar/look.js)
     const appearance = g?.avatar?.apply(n.profile ?? findAg(n.uuid)?.avatar ?? S.crowd?.find(a => a.npc?.uuid === n.uuid)?.avatar ?? citizenAvatar(n), false);
-    life = { n, done: new Set(), k: '' }; loadLG();
+    life = { n, done: new Set(), k: '', dest: () => lx?.dest?.() || null }; loadLG(); // dest: 자동 생활이 걸어가는 곳 (경유 역 포함, 탐침과 HUD)
     if (S.open && localSelf(S.sel?.uuid)) closeDrawer();
     // 생활 모듈은 부팅 9초 뒤에 도착할 수 있다. 그 사이에도 자동 완료 판정보다 먼저 복구한다.
     if (!g?.life?.state) life.beforeLifeLoad = ldJ(LIFE_KEY, {})?.autoOrders;
@@ -929,18 +929,18 @@ export function create(X) {
     const act = b[2], key = b[0] + act;
     if (!SHOP_KINDS[act] || life.done.has(key)) return null;
     if (!loadLG()) return null;
+    // 15차 비평: 목표가 두 가게 사이를 오갔다. 칸마다 한 번 고른 가게를 지킨다 (life-goal.js track: 다듬기는 60 m 안, 뺀 가게는 다시 안 고름)
+    if (life.sg?.key !== key) life.sg = { key };
     if (act === 'social_chat') {
-      let best = null, bd = 300;
-      for (const a of S.active) { const d = d2(a.x, a.z, px, pz); if (d < bd && a.npc && a.npc !== life.n && !isKid(a.npc)) { bd = d; best = a; } }
-      if (best) { const [lat, lon] = toLL(best.x, best.z); return { lat, lon, label: best.npc.displayName, talk: 1, pre: '말 걸기:' }; }
+      // 수다 상대도 칸 동안 같은 사람 (곁을 떠나거나 300 m 밖으로 가면 다시 고른다)
+      let best = life.sg.ag, bd = 300;
+      if (best && !(S.active.includes(best) && best.npc && d2(best.x, best.z, px, pz) < 300)) best = null;
+      if (!best) for (const a of S.active) { const d = d2(a.x, a.z, px, pz) + (a.sit || a.wt > 0 ? 0 : 60); if (d < bd && a.npc && a.npc !== life.n && !isKid(a.npc)) { bd = d; best = a; } } // 앉거나 서 있는 사람을 먼저 (걸어가는 사람을 따라가며 멀어지지 않게)
+      life.sg.ag = best;
+      if (best) { const [lat, lon] = toLL(best.x, best.z); return { lat, lon, label: best.npc.displayName, talk: 1, ag: best, pre: '말 걸기:' }; }
     }
-    const m = life.sg, now = Date.now();
-    if (m?.key !== key || !m.s?.sign && now - m.t > 1500) {
-      const ax = toX(an.lon), az = toZ(an.lat), s = LG.shop(act, ax, az, h, px, pz);
-      if (s !== undefined || m?.key !== key) life.sg = { key, s: s ?? (m?.key === key ? m.s : null), t: now, none: s === null };
-    }
-    const s = life.sg.s;
-    if (s) { const [lat, lon] = toLL(s.x, s.z); return { lat, lon, label: s.name, shop: s.k, sign: s.sign, sx: s.sx, sz: s.sz, pre: act === 'social_chat' ? '사람을 만날 곳:' : D.body.classList.contains('mb-touch') ? '눌러 들어가기:' : 'E 키:' }; }
+    const s = LG.track(life.sg, act, toX(an.lon), toZ(an.lat), h, px, pz);
+    if (s) { const [lat, lon] = toLL(s.x, s.z); return { lat, lon, label: s.name, shop: s.k, cat: s.cat, sign: s.sign, sx: s.sx, sz: s.sz, front: s.sign && { x: s.nx, z: s.nz, y: s.sy }, pre: act === 'social_chat' ? '사람을 만날 곳:' : D.body.classList.contains('mb-touch') ? '눌러 들어가기:' : 'E 키:' }; }
     // 장보기는 집을 목표로 두지 않는다: 둘레에 가게가 없으면 지금 자리 동네
     // 가게 자료를 받는 동안에는 집 이름 대신 '근처 가게 찾는 중' (13차: 장보기 목표에 집 이름이 잠깐 보였다)
     if (!life.sg.none && act !== 'social_chat') return { lat: an.lat, lon: an.lon, label: '근처 가게 찾는 중' };
@@ -964,16 +964,20 @@ export function create(X) {
     if (life.nlK !== b[0] + b[2]) { life.nlK = b[0] + b[2]; life.nl = {}; const [la, lo] = toLL(px, pz); life.nlP = { lat: la, lon: lo, label: S.curGu }; }
     const an0 = rest || nearLeisure(n, b[2], n.anchors[b[3]], life.nlP, life.nl) || n.anchors.home, an = !rest && goalFor(b, an0, h, px, pz) || an0, tx = rest?.x ?? toX(an.lon), tz = rest?.z ?? toZ(an.lat), d = round(d2(tx, tz, px, pz)), k = b[0] + b[2];
     // 폰 택시 앱이 맨 위에 '지금 할 일' 자리를 둔다 (11차 비평: 택시가 시민이 가야 할 곳을 모름)
-    life.goal = { name: an.label || rest?.label || '', x: tx, z: tz, act: b[2], est: an.est, shop: an.shop, talk: an.talk, sx: an.sx, sz: an.sz };
+    life.goal = { name: an.label || rest?.label || '', x: tx, z: tz, act: b[2], est: an.est, shop: an.shop, cat: an.cat, talk: an.talk, sx: an.sx, sz: an.sz };
     life.atBed = life.sleeping && d <= 45;
     const title = meal(b[2],b[0]);
     const ak = activityName[title] || ui.ak[title] || b[2];
     const changed = k !== life.k;
     if (changed) {
+      // 15차 비평: 장보기 칸을 놓치면 말없이 '집에서 쉬기, 도착'으로 넘어갔다. 가게 일과를 못 마쳤으면 짧게 알린다
+      const miss = life.k && life.mk && !life.done.has(life.k) && life.done === today ? fmtTpl('놓친 일과: {0}', [life.mk]) + ' ' : '';
       life.k = k;
       life.slot = orderSlot(b);
-      if (!life.done.has(k)) onToast?.(fmtTpl(suggestions[b[2]] || L.now, [fmtClk(h), ak, an.label]));
+      if (!life.done.has(k)) onToast?.(miss + fmtTpl(suggestions[b[2]] || L.now, [fmtClk(h), ak, an.label]));
+      else if (miss) onToast?.(miss.trim());
     }
+    life.mk = SHOP_KINDS[b[2]] && !life.sleeping ? ak : '';
     const dir = (x, z) => ui.rd.dirs[round(((atan2(x - px, pz - z) * 57.3 + 360) % 360) / 45) & 7];
     const pay = (xp, won, m, mt, la, lo) => {
       // 경험치는 신에게, 돈은 지금 몸의 지갑으로 (quests 모듈을 거쳐야 메모리 값과 저장값이 어긋나지 않는다)
@@ -1045,8 +1049,12 @@ export function create(X) {
     const wk = ok && b[2] === 'work_focus' && life.wk?.hrs >= .05 && !life.wk.paid && life.wk;
     // 14차 비평: 이미 임금을 받은 근무에 다시 깃들면 0원인 까닭을 보인다
     const pdW = !wk && ok && b[2] === 'work_focus' && paidIv(k).length;
-    const go = pdW ? `${now} ${sp('✓ 이 근무 임금은 이미 받음')}` : wk ? `${now} <span class="hm-d">${sp(fmtTpl('{0}시간, +{1}원', [wk.hrs.toFixed(1), (round(wk.hrs * hourly(n) / 10) * 10).toLocaleString()]))}</span> <span class="hm-r">~${fmtClk(b[1] % 24)}</span>` : ok ? (nr ? `<span class="hm-k">${now} ✓, </span><span class="hm-e">${HM_ICON[nt] || '👉'}</span> <span class="hm-r">${fmtClk(nr[0])}</span> ${tn(nm(nt))} <span class="hm-d">${km(nd)}</span> ${rd(dir(toX(na.lon), toZ(na.lat)))}` : now + `<span>, ${sp(L.ok)}</span>`) : `${now} <span class="hm-d">${km(d)}</span> ${rd(dir(tx, tz))}`;
-    const ht = `<div class="hm-a">${go}<span class="hm-p">, ${!ok && an.pre ? sp(an.pre) + ' ' : ''}<span ${an.talk && !ok ? 'data-pn' : an.shop && !(nr && !wk) ? 'data-ps' : 'data-pl'}>${esc((nr && !wk ? na : an).label)}</span></span><i class="hm-v" aria-hidden="true">▾</i></div>`
+    // 15차 비평: 목표 가게 안에서도 HUD가 '0m, E 키: 가게'라 계산대로 가야 하는 줄 몰랐다. 안에서는 계산대까지 거리와 방향
+    //   자동 생활이 역으로 먼저 걸어가면(목표에서 멀어짐) 거리와 방향은 그 역까지, 뒤에 '경유: 역'
+    const rm = !ok && g?.interact?.room?.(), cw = rm?.counter && an.shop && rm.name === an.label && rm.counter, via = !ok && !cw && lx?.dest?.()?.via;
+    const tg = cw ? { x: cw[0], z: cw[1] } : via;
+    const go = tg ? `${now} <span class="hm-d">${km(round(d2(tg.x, tg.z, px, pz)))}</span> ${rd(dir(tg.x, tg.z))}` : pdW ? `${now} ${sp('✓ 이 근무 임금은 이미 받음')}` : wk ? `${now} <span class="hm-d">${sp(fmtTpl('{0}시간, +{1}원', [wk.hrs.toFixed(1), (round(wk.hrs * hourly(n) / 10) * 10).toLocaleString()]))}</span> <span class="hm-r">~${fmtClk(b[1] % 24)}</span>` : ok ? (nr ? `<span class="hm-k">${now} ✓, </span><span class="hm-e">${HM_ICON[nt] || '👉'}</span> <span class="hm-r">${fmtClk(nr[0])}</span> ${tn(nm(nt))} <span class="hm-d">${km(nd)}</span> ${rd(dir(toX(na.lon), toZ(na.lat)))}` : now + `<span class="hm-o">, ${sp(L.ok)}</span>`) : `${now} <span class="hm-d">${km(d)}</span> ${rd(dir(tx, tz))}`;
+    const ht = `<div class="hm-a">${go}<span class="hm-p">, ${cw ? sp('계산대에서 주문하기') : via ? `${sp('경유:')} <span data-pl>${esc(via.label)}</span>, ${sp('그다음')} <span ${an.shop ? 'data-ps' : 'data-pl'}>${esc(an.label)}</span>` : `${!ok && an.pre ? `<span class="hm-x">${sp(an.pre)} </span>` : ''}<span ${an.talk && !ok ? 'data-pn' : an.shop && !(nr && !wk) ? 'data-ps' : 'data-pl'}>${esc((nr && !wk ? na : an).label)}</span>`}</span><i class="hm-v" aria-hidden="true">▾</i></div>`
       + (life.q ? `<div class="hm-n">📦 <span data-pn>${esc(life.q.m.displayName)}</span>: <span data-pl>${esc(life.q.l)}</span> ${round(d2(life.q.x, life.q.z, px, pz))}m ${sp(dir(life.q.x, life.q.z))}</div>` : nextLine(g, px, pz, ok, dir))
       + `<div class="hm-c">🧍 <b data-pn>${esc(n.displayName)}</b> (${sp(n.age + '세')}, ${sp(occOf(n))}) ${fmtClk(h)}</div>`;
     life.goalD = ok ? nd : d;

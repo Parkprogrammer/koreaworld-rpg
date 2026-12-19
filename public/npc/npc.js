@@ -2177,6 +2177,7 @@ export function createNpcManager(
       ringMesh.visible = false; pl?.props(); show(promptEl, 0); show(bub, 0); syncPill(false);
       if (ride?.guide) delete ride.guide;
       if (ride && !guestOnly) directions(playerPos.x, playerPos.z, d2(ride.x, ride.z, playerPos.x, playerPos.z));
+      else if (guestOnly && !ride && ux?.life) ux.lifeStep(dt, playerPos.x, playerPos.z); // 15차 비평: 가게 안에서도 HUD가 계산대를 가리킨다 (전에는 바깥 안내가 그대로 멈춰 있었다)
       else cls(tickerEl,'show',0);
       return;
     }

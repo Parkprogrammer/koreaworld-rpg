@@ -425,7 +425,8 @@ export function create({ g, nav, data: J, ui, coll, toast, find, active, contact
     };
     if (d >= 1500 && a && b && a.s !== b.s) { // 역까지 걸어가서 탄다
       me.say = fill(L(W2.toStn), { s: a.s }); say(me.say);
-      walkTo(me, a.x, a.z, 6, () => arrive(b.x, b.z, 1));
+      me.via = { label: a.s, x: a.x, z: a.z }; // HUD가 '경유: 역'을 보인다 (15차 비평: 역으로 먼저 걸어가 목표에서 멀어지는 까닭)
+      walkTo(me, a.x, a.z, 6, () => { me.via = null; arrive(b.x, b.z, 1); });
     } else { const r = g.streamer?.nearestRoad?.(q.t.x, q.t.z, 60); arrive(r?.x ?? q.t.x, r?.z ?? q.t.z, 0); }
   }
   async function nextPavement(me,options) {
@@ -544,6 +545,9 @@ export function create({ g, nav, data: J, ui, coll, toast, find, active, contact
     // Revoke previous work synchronously, including a pending transit lookup.
     prioritize() { if (on) clearTask(); clearThought(); },
     endMeeting() { if (task?.meeting) go(false); },
+    // 자동 생활이 지금 걸어가는 곳 (경유 역이 있으면 via). 켜져 있을 때만
+    get on() { return on; },
+    dest() { const t = on && task; return t ? { via: t.via || null, x: t.via?.x ?? t.q?.t?.x ?? t.meeting?.x, z: t.via?.z ?? t.q?.t?.z ?? t.meeting?.z, ph: t.ph } : null; },
     manual(kind,matched) { if (matched || task?.q?.do.shop?.k === kind) go(false); },
     owns: act => !!pendingFx && last?.b[2] === act || on && /lunch_local|cafe_break|errand_shop|social_chat|exercise_run/.test(act),
     step(dt, c) {
@@ -605,6 +609,8 @@ export function create({ g, nav, data: J, ui, coll, toast, find, active, contact
           c.reserve?.(pendingFx);
         }
         if (task && WL.same(q, task.q)) {
+          // 걸어가는 수다 상대가 5 m 넘게 움직였으면 그 사람 자리로 다시 걷는다 (말풍선은 다시 띄우지 않는다)
+          if (q.do.meet && task.ph === 'go' && hypot(q.t.x - task.q.t.x, q.t.z - task.q.t.z) > 5) { task.q.t = q.t; W.stop(); walkTo(task, q.t.x, q.t.z, q.t.r, () => doIt(task, c)); }
           if (q.do.shop) task.q.do.shop = q.do.shop; // 걷던 중 잔액과 메뉴가 바뀌어도 목적지는 그대로
           if (q.plan) task.q.plan = 1;
           return;

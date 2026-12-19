@@ -71,6 +71,9 @@ assert.ok(euShare < .03, `-eu chunk share ${(euShare * 100).toFixed(1)}%`);
 // 14차 비평: HUD와 E 안내의 가게 이름 (data-ps, I.shop). 외래어 조각, 'X점' 지점, 'OO네', 슈퍼마켓
 const SH = { 미스터브리즈커피: 'Mr. Breeze Coffee', 무인플러스마트: 'Self-service Plus Mart', 프린트카페서울과기대점: 'Print Cafe Seoul Tech Univ. branch', 총각네야채가게장미: 'Chonggak’s Veg Shop Jangmi', 동훈이네과일: 'Donghun’s Fruit', 슈퍼마켓: 'Supermarket', 타코벨: 'Taco Bell', 샌드프레소: 'Sandpresso', 아티제: 'Artisee', 빽다방: 'Paik’s Coffee', '신세계백화점 강남점': 'Shinsegae Department Store Gangnam branch' };
 for (const [k, v] of Object.entries(SH)) assert.equal(I.shop(k), v, k);
+// 15차 비평: 외래어 가게 이름(벙커, 사이다, 신스, 노마드, 프랑스, 엔제이)과 붙은 이름 안의 별관, 점직영
+const SH15 = { 벙커: 'Bunker', 사이다: 'Cider', 신스1982: 'Since 1982', 유목민노마드: 'Nomad', 엔제이푸드: 'NJ Food', 프랑스슈퍼: 'France Super', 라화쿵부: 'Rahwa Kung Fu', 풀뜯는돼지별관: 'Pultteunneundwaeji Annex', 큰집닭강정마들점직영: 'Keunjip Dakgangjeong Madeul branch' };
+for (const [k, v] of Object.entries(SH15)) assert.equal(I.shop(k), v, k);
 assert.ok(!/[가-힣]/.test(I.shop('본죽엔비빔밥카페역삼특')) && /Bibimbap Cafe Yeoksam$/.test(I.shop('본죽엔비빔밥카페역삼특')), I.shop('본죽엔비빔밥카페역삼특'));
 // 역 이름 줄기는 사람 이름이 아니다 (Noh Ryangjin)
 assert.equal(I.tr('노량진역 120m'), 'Noryangjin Stn. 120m');
