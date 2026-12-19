@@ -364,7 +364,7 @@
       <button id="fleet-btn">차고 <kbd>V</kbd></button>
       <button id="race-btn">레이싱 <kbd>Y</kbd></button>
       <button id="npc-btn" hidden style="display:none">AI 시민</button>
-      <button id="net-btn">온라인</button>
+      <button id="net-btn" title="함께하기 켜기: 누르면 바로 채널에 들어갑니다">🌐 함께하기</button>
       <button id="hub-btn">허브</button>
       <button id="oss-btn" title="내 동네 건물색,3D 간판,명소,캠퍼스 오픈소스 참여 (O)">오픈소스 참여 <kbd>O</kbd></button>
     </div>
@@ -594,7 +594,7 @@
         </div>
       </details>
       <details class="ui-group">
-        <summary><b>꾸미기와 함께하기</b><small>사진, 시간, 날씨, 아바타, 온라인</small></summary>
+        <summary><b>꾸미기와 함께하기</b><small>사진, 시간, 날씨, 아바타, 함께하기</small></summary>
         <div class="ui-grid">
           <button type="button" class="ui-tile" data-a="photo"><span>📸</span><b>사진 모드</b><kbd>F2</kbd></button>
           <button type="button" class="ui-tile" data-k="KeyT"><span>🌙</span><b>시간대 바꾸기</b><kbd>T</kbd></button>
@@ -706,7 +706,7 @@
           <span id="ld-pct" translate="no" aria-hidden="true">0%</span>
         </div>
         <div id="ld-tip" aria-live="polite"></div>
-        <div class="ld-pick"><span>스폰 위치:</span><b id="ld-loc">서울대입구역 (기본)</b><button type="button" id="ld-last" title="지난번에 있던 곳에서 시작">이어하기</button><button type="button" id="ld-gps" title="현재 GPS 위치로 스폰">GPS</button><button type="button" id="ld-rst">기본값</button></div>
+        <div class="ld-pick"><span>스폰 위치:</span><b id="ld-loc">서울대입구역 (기본)</b><button type="button" id="ld-last" title="지난번에 있던 곳에서 시작">지난 자리</button><button type="button" id="ld-gps" title="현재 GPS 위치로 스폰">GPS</button><button type="button" id="ld-rst">기본값</button></div>
         <div class="ld-cta"><button id="start">누군가의 하루 살아보기</button><button type="button" id="start-new">새 사람으로 시작</button></div>
       </div>
       <div class="ld-map">

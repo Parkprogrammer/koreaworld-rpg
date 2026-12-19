@@ -562,7 +562,7 @@ export function create(X) {
     if (S.sel) {
       const n = S.sel, c = ctxIn || ctxFor(n), ir = interFor(n), r = selectHonorificRegister(n, ir, ir), pf = pAff.get(n.uuid) || 0, rb = el(NK[2]), sb = el(NK[3]), kd = isKid(n);
       if (relIdx == null) el(NK[8]).selectedIndex = ui.ir.findIndex(i => i.id === ir.id);
-      const om = occOf(n), hb = npkTrait(n).join(', '), ll = n.anchors.leisure?.label || c.placeLabel;
+      const om = globalThis.__i18n?.on ? globalThis.__i18n.tr(occOf(n)) : occOf(n), hb = /* 21차: 구 이름과 한 글자 덩이라 'neighborhood Residents'로 조각 번역됐다 */ npkTrait(n).join(', '), ll = n.anchors.leisure?.label || c.placeLabel;
       const now = Date.now(), status = bondStatus(book[n.uuid]?.bond,now), relationship = bondNames[status];
       const space = status === 'hurt' || status === 'cooling';
       const D2 = { ...n, ...c, ...r, om, hb, ll, rb: kd ? T.ch.tag : relationship || (ir.friend ? ui.rn.f : RD.rel[pf >= .5 ? 2 : pf > .08 ? 1 : 0]), ...homeWords(n), rn: c.weather === NK[26] ? '☔ ' : '', ak: ui.ak[c.activity] || c.activity, rl: n.rel?.map(([u, k]) => ui.rn[k] + ' ' + findNpc(u)?.displayName).join(', ') || '-', hv: hvr[1] ? `⚠ ${rd(hvr[1] / hvr[0] * 100, 1)}%` : ui.f[20], tr: ui.tr[cfg.tier], st: statTxt() };
@@ -1321,15 +1321,24 @@ export function create(X) {
   }
   // 19차 비평: 대화 답이 그 사람의 하루와 상관없는 빈말이었다. 영어 화면에서는 한국어 이야기 문장이 로마자 조각('Jigeumeun')이 되므로
   //   그 시민의 일과에서 바로 문장을 만든다: 마친 일과, 지금 하는 일과 자리, 다음 일정, 일 (한국어 화면은 npc-story 문장 그대로)
+  // 21차 비평: 답이 일정표를 읽는 것 같았고('오늘 09:45: ..., 마쳤어요. 오늘 11:15: ... 지금: ...'), 다음 질문에도 같은 '지금' 문장이 되풀이됐다.
+  //   질문마다 사실 하나로 한두 문장만 답하고, 같은 사람에게 이미 한 말은 다음 사실로 넘긴다. 지금 하는 일은 머리글과 같은 값(ctxFor activity)
+  const saidF = new Map();
   function dayFacts(n, c, si) {
-    const h = effH(), rows = (n.plan || []).filter(r => r[2] !== 'home_rest'), nm = r => ui.ak[meal(r[2], r[0])] || r[2], out = [];
-    const done = rows.filter(r => r[1] <= h).slice(-2), cur = planAt(n, h), nx = rows.find(r => r[0] > h);
-    if (si === 'all' && !noOcc(n)) out.push(trTpl('제 일은 {0}이에요.', [occOf(n)]));
-    if (si !== 'recent') for (const r of done) out.push(trTpl('오늘 {0}: {1}, 마쳤어요.', [fmtClk(r[0]), nm(r)]));
-    if (cur) out.push(trTpl('지금: {0}, {1} 근처예요.', [ui.ak[meal(cur[2], cur[0])] || cur[2], c.placeLabel || n.districtShort || ''], [1]));
-    if (nx) out.push(trTpl('다음 일정: {1}에 {0}.', [nm(nx), fmtClk(nx[0])]));
-    if (si === 'recent' && n.anchors?.home?.label) out.push(trTpl('요즘은 집({0})과 동네를 오가며 지내요.', [String(n.anchors.home.label).replace(/\s*\d+층.*$/, '')], [0]));
-    return out.join(' ');
+    const h = effH(), rows = (n.plan || []).filter(r => r[2] !== 'home_rest'), nm = r => ui.ak[meal(r[2], r[0])] || r[2];
+    const dn = rows.filter(r => r[1] <= h).at(-1), nx = rows.find(r => r[0] > h), act = c.activity && (ui.ak[c.activity] || c.activity), hm = n.anchors?.home?.label;
+    const F = {
+      occ: !noOcc(n) && (() => trTpl('제 일은 {0}이에요.', [occOf(n)])),
+      done: dn && (() => trTpl('오늘 가장 기억에 남는 건 {0}쯤 {1}이에요. 나쁘지 않은 하루예요.', [fmtClk(dn[0]), nm(dn)])),
+      cur: act && (() => trTpl('지금은 {0}, {1} 근처예요.', [act, c.placeLabel || n.districtShort || ''], [1])),
+      next: nx && (() => trTpl('이따 {1}에는 {0} 일정이 있어요.', [nm(nx), fmtClk(nx[0])])),
+      home: hm && (() => trTpl('요즘은 집({0})과 동네를 오가며 지내요.', [String(hm).replace(/\s*\d+층.*$/, '')], [0])),
+    };
+    const order = si === 'all' ? ['occ', 'home', 'done', 'next'] : si === 'recent' ? ['home', 'next', 'done', 'cur'] : ['done', 'cur', 'next', 'home'];
+    const said = saidF.get(n.uuid) || new Set(), k = order.find(x => F[x] && !said.has(x)) || order.find(x => F[x]);
+    if (!k) return '';
+    said.add(k); saidF.set(n.uuid, said);
+    return F[k]();
   }
   // 19차 비평: 영어 화면의 질문 단추는 영어 글을 보내 한국어 의도(하루, 요즘, 사는 얘기)를 못 찾고 빈말로 답했다. 단추 원문(한국어)으로 의도를 찾는다
   const koOf = s => ui.st?.find(k => k === s || globalThis.__i18n?.tr?.(k) === s) || s;

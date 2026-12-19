@@ -645,7 +645,7 @@ function updateHud(dt) {
     let best = null, bd = Infinity, bG = null, bdG = Infinity;
     for (const p of dong) { const d = Mh(p.x - x, p.z - z); if (d < bd) { bd = d; best = p; } if (p.gu === gu && d < bdG) { bdG = d; bG = p; } }
     const dn = (bG && bdG < 3500 ? bG : bd < 3e3 ? best : null)?.name || '';
-    const pl = (dn ? dn + ', ' : '') + gu; $(HP[12]).textContent = tch() ? pl : pl + ', ' + HP[0].trim(); // 한 가지 순서 '동, 구' (PC는 ', 서울'까지, 6차 비평)
+    const pl = (dn ? dn + ', ' : '') + gu; $(HP[12]).textContent = pl + ', ' + HP[0].trim(); // 한 가지 순서 '동, 구, 시' (21차: 폰도 지방과 같은 꼴)
     spdW(dn, gu);
   } else {
     const krR = streamer.korea?.detectRegion(lat, lon);

@@ -48,7 +48,7 @@ assert.ok(METRO_DATA.stations.length >= 190);
 const el = () => { const cls = new Set(); return { classList: { add: c => cls.add(c), remove: c => cls.delete(c), toggle() {}, contains: c => cls.has(c) }, setAttribute() {}, style: {}, innerHTML: '', dataset: {} }; };
 globalThis.document = { createElement: el, getElementById: () => null, head: { appendChild() {} }, body: { appendChild() {}, classList: { toggle() {}, contains: () => false } }, documentElement: { style: { setProperty() {} } } };
 const mem = new Map(); globalThis.localStorage = { getItem: k => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)) };
-globalThis.setTimeout = fn => { fn(); return 0; }; globalThis.clearTimeout = () => {};
+let tDepth = 0; globalThis.setTimeout = fn => { if (tDepth > 3) return 0; tDepth++; try { fn(); } finally { tDepth--; } return 0; }; globalThis.clearTimeout = () => {}; // 라디오 점검처럼 스스로 다시 거는 고리(700 ms)가 끝없이 돌지 않게
 let poll = null; globalThis.setInterval = (fn, ms) => { if (ms === 500) poll = fn; return { unref() {} }; };
 const warns = []; const cw = console.warn; console.warn = (...a) => warns.push(a.join(' '));
 let riding = null;
