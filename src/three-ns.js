@@ -15,6 +15,7 @@ export {
   CustomBlending,
   CylinderGeometry,
   DataTexture,
+  DepthTexture,
   DirectionalLight,
   DoubleSide,
   DynamicDrawUsage,

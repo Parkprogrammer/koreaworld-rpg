@@ -1,0 +1,71 @@
+// The contact pass shares the game's renderer, camera and frame counters.
+import assert from 'node:assert/strict';
+import * as THREE from '../src/three-ns.js';
+import { createStreetAO } from '../public/app-ext/street-ao.js';
+
+const camera = new THREE.PerspectiveCamera(65, 16 / 9, .3, 24000);
+let bound = null, complete = true, checks = 0;
+const gl = {
+  FRAMEBUFFER_COMPLETE: 1,
+  checkFramebufferStatus() { checks++; return complete ? 1 : 0; },
+};
+const frames = [];
+const renderer = {
+  domElement: { width: 1201, height: 675 },
+  outputColorSpace: THREE.SRGBColorSpace,
+  info: { autoReset: true },
+  getContext: () => gl,
+  setRenderTarget(t) { bound = t; },
+  getRenderTarget: () => bound,
+  render(mesh) {
+    assert.equal(this.info.autoReset, false);
+    assert.equal(mesh.material.depthWrite, false);
+    frames.push([bound, mesh.material, mesh.geometry]);
+  },
+};
+const effect = createStreetAO(THREE, renderer, camera);
+let draws = 0, target;
+function draw() {
+  draws++;
+  target = bound;
+  assert.ok(target.depthTexture.isDepthTexture);
+  assert.equal(target.texture.colorSpace, renderer.outputColorSpace);
+  assert.equal(target.width, renderer.domElement.width);
+}
+assert.equal(effect.render(draw), true);
+assert.equal(draws, 1);
+assert.equal(frames.length, 2);
+const [[half, ao, geometry], [output, resolve]] = frames;
+assert.equal(output, null);
+assert.deepEqual([half.width, half.height], [601, 338]);
+assert.equal(ao.uniforms.sceneDepth.value, target.depthTexture);
+assert.equal(resolve.uniforms.obscurance.value, half.texture);
+assert.equal(resolve.uniforms.image.value, target.texture);
+assert.ok(ao.uniforms.probes.value.every(v => v.z > 0 && Math.abs(v.length() - 1) < 1e-6));
+assert.equal(bound, null);
+assert.equal(renderer.info.autoReset, true);
+camera.near = .1;
+camera.fov = 45;
+camera.updateProjectionMatrix();
+effect.render(draw);
+assert.equal(checks, 2);
+assert.equal(ao.uniforms.clipPlanes.value.x, .1);
+assert.equal(ao.uniforms.projection.value.x, camera.projectionMatrix.elements[0]);
+renderer.domElement.width = 800;
+effect.render(draw);
+assert.equal(half.width, 400);
+assert.throws(() => effect.render(() => { throw Error('scene failed'); }), /scene failed/);
+assert.equal(bound, null);
+assert.equal(renderer.info.autoReset, true);
+
+complete = false;
+renderer.domElement.height++;
+assert.equal(effect.render(draw), false);
+assert.equal(draws, 3);
+assert.equal(bound, null);
+assert.equal(renderer.info.autoReset, true);
+const resources = new Set([target, half, ao, resolve, geometry]);
+for (const obj of resources) obj.addEventListener('dispose', () => resources.delete(obj));
+effect.dispose();
+assert.equal(resources.size, 0);
+console.log('[PASS] Street AO draws once, resolves at full size and releases its targets');

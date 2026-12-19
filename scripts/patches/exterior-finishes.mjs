@@ -111,13 +111,50 @@ if (!roadColor[1].includes('S(.50,.70,mac+rdPud)')) {
     'rdPud=max(S(.50,.70,mac+rdPud)*uWet,rdSl*.45);');
 }
 
+// Reuse the wear grid for occasional rectangular asphalt repairs in cells
+// without a decal. Work in anchor-relative metres so seams survive rebasing.
+const repairs = `else if(pick>.82){
+  vec2 local=(fract(cell)-.5)*8.+vec2(trH(seed+2.),trH(seed+5.))*2.-1.;
+  vec2 size=vec2(.42,.65)+vec2(trH(seed+7.),trH(seed+11.))*vec2(.74,1.46);
+  vec2 d=abs(local)-size;
+  float edge=max(d.x,d.y)+.08*(mac-.5)+.048*stGrain;
+  float aa=max(rdFw*.46,.012);
+  float seam=(1.-S(.008,.026+aa,abs(edge)))*min(1.,.026/aa);
+  stRepair=stNear*(1.-S(-aa,aa,edge));
+  stWear=stRepair*(.10+.12*mac)+stNear*.23*seam;
+}`;
+if (!roadColor[1].includes('stRepair=')) {
+  roadColor[1] = roadColor[1].replace('stOil=0.;', 'stOil=0.,stRepair=0.;')
+    .replace('vec3(.95,.97,1.03)', 'vec3(1.03,1.,.96)')
+    .replaceAll('1.+stGrain*1.45', '1.+stGrain*1.85')
+    .replace('rdWt*=1.-mhM;', 'rdWt*=1.-mhM;stRoad*=1.-mhM;');
+}
+
+const endGrid = roadColor[1].indexOf('\n}\n// Sidewalk ribbon');
+const startRepair = roadColor[1].indexOf('else if(pick>.82)');
+if (endGrid < 0 || startRepair > endGrid) throw Error('Unexpected road wear grid');
+roadColor[1] = roadColor[1].slice(0, startRepair < 0 ? endGrid : startRepair).trimEnd()
+  + '\n' + repairs + roadColor[1].slice(endGrid);
+
+// Perturb around the actual road normal so hills and banking keep their slope.
+// Pixel footprint and material masks soften the aggregate on worn or wet roads.
+const roadNormal = shader.road[3];
+roadNormal[1] = roadNormal[1]
+  .replace('S(.015,.05,rdFw)', 'S(.025,.11,rdFw)')
+  .replace('vec3 n=normalize(vec3(stPbr.x*.65,1.,-stPbr.y*.65));', 'vec3 bump=mat3(viewMatrix)*vec3(stPbr.x,0.,-stPbr.y);')
+  .replace('normal=normalize(mix(normal,mat3(viewMatrix)*n,rdFade*stRoad));',
+    'normal=normalize(normal+(bump-normal*dot(bump,normal))*rdFade*1.12);');
+
 // Only exposed asphalt collects smooth pools. Keep painted lines and pavers
 // textured, even when uWet reaches 1. Retain the snow and slush masks.
 shader.road[2][1] = `vec3 stPbr=vec3(0.);
 #ifdef USE_ROUGHNESSMAP
 stPbr=(texelRoughness.rgb-.502)*(stNear*stRoad);
 #endif
-if(stRoad>.0)rdRough=clamp(rdRough+.17*stPbr.b-.19*stOil,.66,1.);
+if(stRoad>.0){
+  float polish=stNear*(.04+.085*rdWt+.075*mac)+.095*stRepair;
+  rdRough=clamp(rdRough+.32*stPbr.b-stRoad*(polish+.22*stOil),.56,1.);
+}
 float rdFilm=mix(.60,.35,rdPud);
 if(rdRough>=0.)roughnessFactor=mix(mix(rdRough,.82-.11*walkSeal,stPaved),mix(.64,rdFilm,stRoad),uWet);
 if(isWalk>.5)roughnessFactor+=uWet*(.07-.10*walkSeal-.12*rdPud);

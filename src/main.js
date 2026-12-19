@@ -792,6 +792,25 @@ function resumeFrames(n) {
 D.addEventListener('visibilitychange', () => { if (!D.hidden) resumeFrames(3); });
 canvas.addEventListener('webglcontextlost', () => { contextLost = true; warmFrames.contextLost(); });
 canvas.addEventListener('webglcontextrestored', () => { contextLost = false; resumeFrames(12); });
+// On desktop, ?ao=1 previews ultra contact shading on high. ?ao=0 disables it.
+const aoMode = qP.get('ao');
+let streetAO, createAO, loadingAO;
+function drawWorld() {
+  if (!isCL && !isLow() && aoMode !== '0' && (env.quality === 'ultra' || (aoMode === '1' && env.quality === 'high'))) {
+    loadingAO ||= import(/* @vite-ignore */ new URL('app-ext/street-ao.js', D.baseURI).href)
+      .then(m => { createAO = m.createStreetAO; }).catch(e => console.warn('Street AO', e));
+    if (createAO) {
+      streetAO ||= createAO(THREE, renderer, camera);
+      if (streetAO.render(zeroHitch.renderFrame)) return;
+      streetAO.dispose();
+      streetAO = createAO = null;
+    }
+  } else if (streetAO) {
+    streetAO.dispose();
+    streetAO = null;
+  }
+  zeroHitch.renderFrame();
+}
 function loop(now) {
   requestAnimationFrame(loop);
   if (D.hidden || contextLost || !warmFrames.ready()) return;
@@ -799,7 +818,7 @@ function loop(now) {
   const raw = clock.getDelta(), dt = Mn(raw, .05), fdt = Mn(raw, 1);
   if (toastCur && now - toastEnd > 400) { clearTimeout(toastT); toastNext(); } // 6차 비평: 타이머가 늦게 와도 알림이 오래 남지 않게 (프레임에서 시각 확인)
   if (window.__loopHook) return window.__loopHook(dt); // 우주(public/space) 같은 번들 밖 장면이 프레임을 넘겨받는다
-  stepWorld(dt, fdt, 1); updateHud(dt); map.drawMini(st, camera); zeroHitch.renderFrame();
+  stepWorld(dt, fdt, 1); updateHud(dt); map.drawMini(st, camera); drawWorld();
   G.phonePreview?.(renderer.domElement);
   exploration?.frame(dt); worldFrames++; warmFrames.submitted(); env.recordFrame(fdt);
   frames++; if ((fpsT += fdt) > 1) { window.__fps = frames / fpsT; frames = fpsT = 0; }
