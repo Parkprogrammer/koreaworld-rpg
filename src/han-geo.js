@@ -97,7 +97,7 @@ function unpackProfile(a, bi) {
   }
   if (bi===9) {
     const d=decks[0];
-    d.grade=[[d.sA,d.yA],[-90,16.45],[20,22.39],[50,23.45],[80,23.9],
+    d.grade=[[d.sA,d.yA],[-105,16.03],[-90,16.45],[20,22.39],[50,23.45],[80,23.9],
       [300,24],[1100,24],[1150,24.6],[1240,28.2],[1260,28.6],[d.sB,d.yB]];
   }
   // Estimated profile fitted to NGII HD Map lane elevations (V-World

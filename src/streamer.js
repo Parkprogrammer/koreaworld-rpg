@@ -67,6 +67,10 @@ const tDataC = new Map(), tDataN = new Map(), tKey = (tx, tz) => tx * 65536 + tz
 export function chunkTerrainOffsets(tx, tz, reach) {
   const x = tx & 1 ? 1 : -1, z = tz & 1 ? 1 : -1;
   const out=[[0, 0], [x, 0], [0, z], tx === -8 && tz === 11 ? [1, 0] : [x, z]];
+  // The long Haengju paths run across both kilometre boundaries. Reuse
+  // an unused corner on each side instead of loading another DEM tile.
+  if(tx===-30 && tz===-7)out[2]=[0,-1];
+  if(tx===-30 && tz===-8)out[3]=[-1,1];
   if(reach) {
     const dx=i=>Mf(reach[i]/1000)-(tx>>1), dz=i=>Mf(reach[i]/1000)-(tz>>1);
     for(let i=Mn(0,dx(0));i<=Mx(0,dx(2));i++)
@@ -1274,7 +1278,10 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     return meta ? [k, meta] : null;
   };
   const enableKorea = () => krMod ? Promise.resolve(krMod) : (krProm ||= import('./lazy-entry.js').then(async ({ createKoreaStreamer }) => {
-    const k = createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv: OV, seoulTilesByNum: tDataN, terrainDetailInstaller: installTerrainDetail, onWorldChange });
+    const k = createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv: OV, seoulTile:(x,z)=>{
+      const key=terrainTileKey(x,z);
+      return tSet.has(key) && (tDataC.get(key) || fetchTRaw(x,z,false).then(b=>b && cacheTD(key,b)));
+    }, terrainDetailInstaller: installTerrainDetail, onWorldChange });
     k.setGroundFill(lGFill); await k.readyP; _kr = krMod = k; k.setGroundFill(lGFill); lUpT = -1; return k;
   }));
 

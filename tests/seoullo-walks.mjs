@@ -12,18 +12,19 @@ const pub = p => new URL('../public/'+p,import.meta.url);
 const ab = p => new Uint8Array(readFileSync(pub(p))).buffer;
 const manifest = JSON.parse(readFileSync(pub('chunks/manifest.json')));
 const archive = JSON.parse(readFileSync(pub('data/arch-map/index.json'))).chunks;
-let result;
+let result,rawMesh;
 globalThis.self = {postMessage:m => { result=m; }};
 globalThis.postMessage = self.postMessage;
 await import('../src/chunk-worker.js');
 await self.onmessage({data:{type:'init',grid:manifest.grid,overview:decodeTerrainOverview(ab(manifest.terrain.overview)),
   hanBridges:[],roofPalette:ROOF_PALETTE,tables:WORKER_TABLES,structs:ab('data/road-structures.bin'),
+  observePavement:(road,ranges,ht,done)=>{if(!done)rawMesh=structuredClone(road);},
   sm:pub('structs/road-structs.js').href}});
 assert.equal(result.type,'ready');
 function build(key,buffer) {
   self.onmessage({data:{type:'build',key,lod:'near',id:1,buffer,demBuf:ab('chunks/height_-1_1.bin')}});
   assert.equal(result.type,'built',result.message);
-  return result;
+  return {...result,rawMesh};
 }
 
 function onOldPath(x,z,{w,pts}) {
@@ -60,7 +61,7 @@ function compare(a,b,hidden) {
   return (a.idx.length-j)/3;
 }
 
-let kept=0, triangles=0, vertices=0;
+let drawn=0,rendered=0,kept=0, triangles=0, vertices=0;
 for (const [key,ids] of [['-1,2',[47,49,50,63,66,78]],['-2,2',[41,43,44,46,50]]]) {
   const meta=manifest.chunks[key], src=ab('chunks/'+meta.file);
   const sha=createHash('sha256').update(new Uint8Array(src)).digest('hex');
@@ -105,9 +106,15 @@ for (const [key,ids] of [['-1,2',[47,49,50,63,66,78]],['-2,2',[41,43,44,46,50]]]
     } else assert.deepEqual(b,current);
   }
   kept+=filtered.length;
-  triangles+=compare(before.road,after.road,original);
-  vertices+=(before.road.pos.length-after.road.pos.length)/3;
+  // Check both sides of the terrain cut. The removed flat paths have
+  // extra faces at DEM boundaries, without touching any other vertex.
+  triangles+=compare(before.rawMesh,after.rawMesh,original);
+  vertices+=(before.rawMesh.pos.length-after.rawMesh.pos.length)/3;
+  drawn+=compare(before.road,after.road,original);
+  rendered+=(before.road.pos.length-after.road.pos.length)/3;
 }
 assert.equal(triangles,342,'unexpected ground triangle count');
 assert.equal(vertices,364,'review the station approaches vertex count');
+assert.equal(drawn,486,'unexpected terrain-fitted triangle count');
+assert.equal(rendered,470,'unexpected terrain-fitted vertex count');
 console.log('[PASS] Seoullo: 11 flat bridge paths removed, '+kept+' other paths unchanged, '+triangles+' fewer ground triangles');
