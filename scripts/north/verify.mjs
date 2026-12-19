@@ -47,7 +47,8 @@ for (const layer of layers) {
 }
 assert.equal(all.size,0);
 console.log(active.size,'verified pages');
-const central=new Set(['study','arch','station','juche','rungrado','ryugyong','theatre','park','island','koryo','yanggakdo','science','atom']);
+const avenue=['ryomyong','ryomyong70','ryomyong55','ryomyong50','ryomyong40','ryomyong35'];
+const central=new Set(['study','arch','station','juche','rungrado','ryugyong','theatre','park','island','koryo','yanggakdo','science','atom',...avenue]);
 const movingParts=new Map();
 const crowns=new Map();
 const grassRanges=new Map();
@@ -681,7 +682,9 @@ async function checkPromenades(p,collider,px,pz,traffic) {
   }
 }
 // A map pin may sit over water or inside a building. Check every city
-// approach on foot, including the vessels and the shared Ryomyong view.
+// approach on foot, including the vessels and all six Ryomyong views.
+assert.equal(new Set(avenue.map(k=>sites[k].view.slice(0,2).join(','))).size,6);
+assert.ok(avenue.reduce((n,k)=>n+counts.get(k)[0],0)<=6300*3,'Distant Ryomyong triangle budget');
 // The same update can draw trees from a city model and a nearby heritage pack.
 const treeSites=Object.values(sites).filter(s=>crowns.has(s.key));
 function checkSeasons(p,x,z,obj) {
