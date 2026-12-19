@@ -136,6 +136,10 @@ function paint(THREE, lamps, regional, station, art, ink) {
     } else if(cell===10){
       fill(0,0,size,size,lamps?'#ffea92':'#fff6df');
       for(let j=0;j<8;j++)fill(j*32,0,4,256,'#ffe7bf91');
+      // The Unha balcony strips sample the gap above the flame swatch.
+      fill(0,217,86,8,lamps?'#daeaff':'#f9ffff');
+      fill(86,217,84,8,lamps?'#397cbc':'#e9f9ff');
+      fill(170,217,86,8,lamps?'#ffac33':'#ffecb8');
       // Separate letter panels seen on the two roofs in 2018 and 2019,
       // followed by the two lower gallery fascia boards in the 2014 views.
       const panels=['조선민주주의','인민공화국만세!','영광스러운','조선로동당만세!','백두의혁명정신','선군혁명총진군'];
@@ -768,13 +772,14 @@ export function createPyongyang({ scene, sites, collider, blocks, models, detail
         if(shared)shared.palette=null;
       }
     },
-    update(pos, loaded, treeSeason, seasonTint) {
+    update(pos, loaded, treeSeason, seasonTint, skyHour) {
       group.visible=sites.some(p=>(pos.x-p.x)**2+(pos.z-p.z)**2<(shared?4300:15500)**2);
       if(!group.visible)return;
       const hour=globalThis.__game.clockH?.() ?? 12;
       for(const showTime of clocks)showTime(pos,hour);
-      palette.reflect(hour);
-      material.emissiveIntensity=Math.max(.09,Math.min(1,Math.abs(hour-12)-5.65))*.95;
+      const light=skyHour??hour;
+      palette.reflect(light);
+      material.emissiveIntensity=Math.max(.09,Math.min(1,Math.abs(light-12)-5.65))*.95;
       for (const p of objects) {
         const d=Math.hypot(pos.x-p.x,pos.z-p.z);
         const fine=p.spec.detail;
@@ -828,7 +833,7 @@ export function createPyongyang({ scene, sites, collider, blocks, models, detail
         mesh.name=p.name;mesh.receiveShadow=true;mesh.castShadow=level==='near';
         group.add(mesh);
       }
-      spray?.(pos,hour);
+      spray?.(pos,light);
       skyline?.(pos,loaded);
     },
   };

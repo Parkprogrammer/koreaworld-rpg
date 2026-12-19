@@ -130,7 +130,15 @@ import * as huichon from './huichon.mjs';
 import * as tanchon from './tanchon.mjs';
 import * as kaechon from './kaechon.mjs';
 import * as sinphoCentre from './sinpho-centre.mjs';
+import * as kogoValley from './kogo-valley.mjs';
+import * as kwanbuk from './kwanbuk.mjs';
+import * as peaks from './peaks.mjs';
+import * as westernCourts from './western-courts.mjs';
+import * as songhwaAvenue from './songhwa-avenue.mjs';
+import * as heritageDetail from './heritage-detail.mjs';
 const heritage = {
+  ...westernCourts, ...songhwaAvenue, ...heritageDetail,
+  ...kogoValley, ...kwanbuk, ...peaks,
   ...kaechon, ...sinphoCentre,
   ...sunchonCentre, ...huichon, ...tanchon,
   ...koryoCarvings,
