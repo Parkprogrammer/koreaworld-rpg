@@ -15,6 +15,15 @@ body.explore #quest-hud .qh-top {
 #quest-hud .qh-top span+span { margin-left:auto; color:var(--task-accent); font-variant-numeric:tabular-nums; white-space:nowrap; }
 #quest-hud .qh-top::after { content:""; flex:none; width:7px; height:7px; margin:0 4px; border:solid var(--task-soft); border-width:0 2px 2px 0; transform:rotate(45deg); }
 #quest-hud .qh-top[aria-expanded=true]::after { transform:rotate(225deg); }
+/* Collapsed: a single tappable destination, without the card's padding. */
+body.explore #quest-hud:has([aria-expanded=false]) {
+  width:fit-content; max-width:min(272px,100vw - var(--edge-x) - var(--end-x));
+  padding:0; border:0; border-radius:24px; background:#09121ed6;
+}
+body.explore #quest-hud .qh-top[aria-expanded=false] {
+  padding:0 12px; border-radius:24px; font-size:var(--control-type); font-weight:650;
+}
+#quest-hud .qh-top[aria-expanded=false] span:first-child { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 #quest-hud .qh-body { color:var(--task-soft); }
 #quest-hud .qh-body b { color:var(--task-text); }
 #quest-hud .qh-acts:not([hidden]) { display:flex; gap:var(--control-gap); margin-top:10px; }

@@ -69,13 +69,13 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
 
   const hudEl = mkEl('div', { id: QI[0], className: 'glass', innerHTML: Q.hudHtml }, D.body);
   const modalEl = mkEl('div', { id: QI[1], innerHTML: Q.modalHtml }, D.body);
-  const [hTitle, hDist] = hudEl.querySelector(QI[2]).children, hBody = hudEl.querySelector(QI[3]), hActs = hudEl.querySelector(QI[4]);
-  const toggleActions = hudEl.querySelector(QI[2]);
+  const toggleActions = hudEl.querySelector(QI[2]), [hTitle, hDist] = toggleActions.children;
+  const hBody = hudEl.querySelector(QI[3]), hActs = hudEl.querySelector(QI[4]);
   const setExpanded = show => {
     toggleActions.setAttribute?.('aria-expanded', String(show));
-    hActs.hidden = !show;
+    hActs.hidden = hBody.hidden = !show;
   };
-  toggleActions.onclick = () => setExpanded(hActs.hidden);
+  toggleActions.onclick = () => { setExpanded(hActs.hidden); upHud(true); };
   const statsEl = modalEl.querySelector(QI[5]), bodyEl = modalEl.querySelector(QI[6]), tabBtns = [...modalEl.querySelectorAll(QI[7])];
   // 화면 읽기: J 창은 이름 있는 대화 상자(제목 h2), 열면 지금 탭에 초점, Tab 은 창 안에서 돌고, 닫으면 앞 초점으로(journey 접근성)
   { const h2 = modalEl.querySelector?.('h2'); if (h2) { h2.id ||= 'quest-title'; h2.textContent = '퀘스트, 도감'; modalEl.setAttribute?.('aria-labelledby', h2.id); } modalEl.setAttribute?.('role', 'dialog'); modalEl.setAttribute?.('aria-modal', 'true'); }
@@ -116,6 +116,10 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
     const sig = `${m.kind}|${m.phase}|${d >> 2}|${m.stopsHit || 0}|${Mr(m.busDist || 0)}`;
     if (!force && sig === hSig) return; hSig = sig;
     const dir = Q.dirs[Mr(((Mat(dx, -dz) * 180 / PI) + 360) % 360 / 45) % 8], dist = d < 1e3 ? `${d}m` : `${(d / 1e3).toFixed(1)}km`;
+    hudEl.style.display = 'block';
+    hDist.textContent = dist;
+    hTitle.textContent = hActs.hidden ? m.targetName : m.title.replace(/^\p{Extended_Pictographic}\uFE0F?\s*/u, '');
+    if (hActs.hidden) return;
     const ab = (a, l) => fmt(Q.actBtn, { a, l: l.replace(/^\p{Extended_Pictographic}\uFE0F?\s*/u, '') }), pk = m.phase === QI[18], fa = m.fare?.toLocaleString();
     let btns = ab('go', QB.go);
     const desc = {
@@ -126,9 +130,6 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
       [QI[13]]: () => (btns += ab('tm', tmOn ? QB.tmOn : QB.tmOff), fmt(QH.tm, { t: m.targetName, dir, dist })),
     }[m.kind]?.() || '';
     btns += ab('cancel', '취소');
-    hudEl.style.display = 'block';
-    hTitle.textContent = m.title.replace(/^\p{Extended_Pictographic}\uFE0F?\s*/u, '');
-    hDist.textContent = dist;
     hBody.innerHTML = desc.replace(' ' + dist + ')', ')');
     if (hActM !== btns) hActs.innerHTML = hActM = btns;
   }
