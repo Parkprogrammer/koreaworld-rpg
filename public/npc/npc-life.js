@@ -6,7 +6,7 @@
 //     이동 시간만큼 시계를 앞당긴다. 사용자가 직접 방향키를 누르거나 폰 조이스틱을 잡으면 꺼진다.
 //   생각 말풍선: 지금 활동, 다음 일정, 날씨, 가족, 친구 관계로 시민의 속마음을 30초마다 3초 동안 보여 준다.
 // 문구와 수치: public/data/npc/life.json
-import { SECONDS_PER_HOUR, hourSeconds, walkLate } from './daily-life.js';
+import { SECONDS_PER_HOUR, hourSeconds, walkLate, walkHours } from './daily-life.js';
 import { baseHeight, heightScale } from '../avatar/look.js';
 import { logSpend } from '../lib/spend-log.js';
 const { atan2, hypot, PI, round, max, min, sin, cos, random } = Math;
@@ -202,7 +202,7 @@ export async function pavementStep(g,{shop,heading,active}) {
 }
 
 // 건물 안에 찍힌 간판은 길 찾기가 닿은 입구에서 주문한다. 중단하면 돈도 효과도 남기지 않는다.
-export function beginOrder(g, wallet, will, shop, c, planned, act) {
+export function beginOrder(g, wallet, will, shop, c, planned, act, ff) {
   // 조조와 문화가 있는 날은 극장에 도착한 시각이 기준이다. 표시한 관람료를 이용이 끝날 때까지 유지한다.
   if (shop.k === 'cinema') {
     const item = will.priceOf(shop.k, 'fade', { h: c.h, won: wallet?.state?.won ?? 0 });
@@ -218,7 +218,7 @@ export function beginOrder(g, wallet, will, shop, c, planned, act) {
       !(planned && now.done) && hypot(pos.x - x, pos.z - z) <= 2.5 && Math.abs((pos.y ?? 0) - (y ?? 0)) < 1.5;
   };
   const ready = now => present(now) && g.life?.state?.n && will.open(shop, now.h) && price >= 0 &&
-    (price === 0 || price <= wallet?.state?.won) && byShop(g,shop,g.st.pos);
+    (price === 0 || price <= wallet?.state?.won) && (ff || byShop(g,shop,g.st.pos)); // 빨리 감기로 문 앞에 옮긴 뒤에는 충돌 격자가 늦게 차도 주문한다 (18차)
   if (!fx || !ready(c)) return null;
   return {
     item: shop.item, present, release() { closed = true; },
@@ -398,17 +398,23 @@ export function create({ g, nav, data: J, ui, coll, toast, find, active, contact
     const d = hypot(q.t.x - p.x, q.t.z - p.z);
     // 1.2 km 안은 걷는다(서울 시민 도보 통행 대부분이 이 안). 운동, 산책, 반려견 산책 칸은 걷는 것이 그 일이라 타지 않는다
     const late = /commute|work/.test(c.b[2]) && d > 400 && walkLate(d, c.b[1] - c.h); // 걷는 동안 시계는 걸은 거리로 흐른다 (daily-life.js)
+    // 빨리 감기: 먼 길도 역까지 걷고 타고 내리는 단계를 나누지 않고, 지하철(또는 버스) 시간이 지나면 목적지 문 앞으로 (ride와 같은 분 셈)
+    if (c.ff > 1 && (d > A.walkR || late) && !/exercise_run|park_leisure|dog_walk/.test(c.b[2])) { me.ffMin = round(A.wait + d / 1000 * (d >= 1500 ? A.subM : A.busM) * 60 / 25); return lastLeg(me, c); }
     if ((d > A.walkR || late) && !/exercise_run|park_leisure|dog_walk/.test(c.b[2])) return ride(me, q, c, d);
     lastLeg(me,c);
   }
   function lastLeg(me,c) {
-    const q = me.q, door = shopApproach(g,q.do.shop);
+    const q = me.q, door = shopApproach(g,q.do?.shop);
     if (door === null) return abandon(me);
     const t = door || q.t;
     walkTo(me, t.x, t.z, t.r, () => doIt(me, c), door && 1);
   }
   function walkTo(me, x, z, r, then, goalR) {
     me.ph = 'go';
+    // 18차 비평: 빨리 감기(10배, 60배)에서는 걸음이 게임 시계를 못 따라가 8시간에 10 m만 움직이고 일과를 다 놓쳤다.
+    //   빨리 감는 동안 걷는 길은 시간으로 푼다: 걸어서 걸릴 시간(80 m에 1분)이 게임 시계로 지나면 그 자리(가게 문 앞, 역 출구)로 옮긴다
+    if (last?.ff > 1) { const h0 = me.ffGo?.h0 ?? last.h; me.ffGo = { x, z, then, h0, need: me.ffMin ? me.ffMin / 60 : walkHours(hypot(x - st.pos.x, z - st.pos.z)) }; return; } // 같은 일에서 목표만 옮기면(움직이는 수다 상대) 시작 시각은 그대로
+    me.ffGo = null;
     W.go(x, z, { r, goalR }).then(res => {
       if (task !== me) return;
       if (res === 'arrived' || res === 'failed' && hypot(x - st.pos.x, z - st.pos.z) <= r) return then();
@@ -422,7 +428,8 @@ export function create({ g, nav, data: J, ui, coll, toast, find, active, contact
     if (task !== me) return;
     const arrive = (x, z, sub) => {
       const mins = round(A.wait + d / 1000 * (sub ? A.subM : A.busM) * 60 / 25);
-      c.adv(mins); toast?.(fill(sub ? A.sub : A.bus, { 0: q.do?.shop?.name || c.an.label, 1: mins }));
+      c.adv(mins); const tx = fill(L(fill(sub ? A.sub : A.bus, { 0: '{0}', 1: mins })), { 0: q.do?.shop?.name ? SH(q.do.shop.name) : PL(c.an.label) });
+      if (!(c.ff > 1 && c.note?.({}))) toast?.(tx);
       void Promise.resolve(g.teleport?.(x, z)).then(() => { if (task === me) setTimeout(() => task === me && lastLeg(me,c), 600); });
     };
     if (d >= 1500 && a && b && a.s !== b.s) { // 역까지 걸어가서 탄다
@@ -441,6 +448,7 @@ export function create({ g, nav, data: J, ui, coll, toast, find, active, contact
   }
   function strollStart(me, r1, r2) {
     me.ph = 'stroll'; me.left = 35 + random() * 30; me.cx = st.pos.x; me.cz = st.pos.z;
+    if (last?.ff > 1) { me.ph = 'pause'; me.t = 0; me.next = () => { me.ph = 'stroll'; strollStart(me, r1, r2); }; return; } // 빨리 감기: 걷지 않고 시간만
     const next = async () => {
       if (task !== me) return;
       const target = strollPt(st.pos.x,st.pos.z,r1,r2);
@@ -463,10 +471,10 @@ export function create({ g, nav, data: J, ui, coll, toast, find, active, contact
     if (sh) {
       me.t = min(18 + random() * 10, WL.visitSeconds(sh.k));
       if (me.t > (last.b[1] - last.h) * hourSeconds()) return abandon(me);
-      me.order = beginOrder(g, wallet, WL, sh, last, !!(D0.fin || me.q.plan), fire);
+      me.order = beginOrder(g, wallet, WL, sh, last, !!(D0.fin || me.q.plan), fire, c.ff > 1);
       if (!me.order) return abandon(me);
       const [item, price] = me.order.item;
-      me.say = fill(L(W2.at.shop), { i: /^[가-힣A-Za-z0-9]/.test(item) ? sh.icon : '', s: SH(sh.name), m: L(item), w: price.toLocaleString() }).trim(); say(me.say);
+      me.say = fill(L(fill(W2.at.shop, { i: '{i}', s: '{s}', m: '{m}', w: price.toLocaleString() })), { i: /^[가-힣A-Za-z0-9]/.test(item) ? sh.icon : '', s: SH(sh.name), m: L(item) }).trim(); say(me.say); // 18차: 값(원) 칸은 먼저 채워야 영어 틀이 맞는다 ('Taco Ro에서 ..')
       return;
     }
     if (D0.talk) {
@@ -546,10 +554,11 @@ export function create({ g, nav, data: J, ui, coll, toast, find, active, contact
   return {
     // Revoke previous work synchronously, including a pending transit lookup.
     prioritize() { if (on) clearTask(); clearThought(); },
+    stop() { if (on) { go(false); toast?.(L(A.off)); } }, // 18차: 생활권 밖으로 나가면 일정 따라가기를 끈다
     endMeeting() { if (task?.meeting) go(false); },
     // 자동 생활이 지금 걸어가는 곳 (경유 역이 있으면 via). 켜져 있을 때만
     get on() { return on; },
-    dest() { const t = on && task; return t ? { via: t.via || null, x: t.via?.x ?? t.q?.t?.x ?? t.meeting?.x, z: t.via?.z ?? t.q?.t?.z ?? t.meeting?.z, ph: t.ph } : null; },
+    dest() { const t = on && task; return t ? { via: t.via || null, x: t.via?.x ?? t.q?.t?.x ?? t.meeting?.x, z: t.via?.z ?? t.q?.t?.z ?? t.meeting?.z, ph: t.ph, ff: t.ffGo ? +t.ffGo.need.toFixed(2) : 0 } : null; },
     manual(kind,matched) { if (matched || task?.q?.do.shop?.k === kind) go(false); },
     owns: act => !!pendingFx && last?.b[2] === act || on && /lunch_local|cafe_break|errand_shop|social_chat|exercise_run/.test(act),
     step(dt, c) {
@@ -587,18 +596,30 @@ export function create({ g, nav, data: J, ui, coll, toast, find, active, contact
         }
       } else if (task?.meeting) return go(false);
       else if (!WL) { void ensureWill(n); return; }
+      const ff = c.ff > 1, dtt = ff ? dt * c.ff : dt, f0 = task?.ffGo;
+      if (ff) {
+        if (W.on) W.stop();
+        if (f0 && !task.ffBusy && (c.h - f0.h0 + 24) % 24 >= f0.need) {
+          const me = task; me.ffBusy = 1; me.ffGo = null;
+          void Promise.resolve(g.teleport?.(f0.x, f0.z)).then(() => { me.ffBusy = 0; if (task === me) f0.then(); }, () => { me.ffBusy = 0; if (task === me) abandon(me); });
+        }
+      } else if (f0 && !task.ffBusy) { task.ffGo = null; walkTo(task, f0.x, f0.z, 3, f0.then); } // 배속을 끄면 남은 길은 다시 걷는다
       W.step(dt);
       W.run(!c.meeting && WL.pace(dt, c, task, W.job, active()));
       { const ws = W.waiting ? 1 : W.yielding ? 2 : 0; if (ws !== waitS) { waitS = ws; if (ws === 1) say(L(W2.sig)); else if (ws === 2 && W2.car) say(L(W2.car)); } } // 보행 신호, 다가오는 차 기다리기
       if (c.meeting) return;
       const me = task;
       if (me) {
-        if (me.ph === 'do' && (me.t -= dt) <= 0) return done(me);
+        if (me.ph === 'do' && (me.t -= dtt) <= 0) return done(me);
         me.chat?.update(me.t, st, dt);
-        if (me.ph === 'pause' && (me.t -= dt) <= 0) { me.ph = 'stroll'; me.next?.(); }
-        if (me.ph === 'stroll' || me.ph === 'pause') me.left -= dt;
-        if (me.ph === 'stay' && (me.t -= dt) <= 0) me.next?.();
-        if (me.ph === 'stay' || me.ph === 'stay-go') { if ((me.left -= dt) <= 0) { W.stop(); return done(me); } }
+        // 빨리 감기: 산책, 머무르기는 걷지 않고 게임 시간만 센다
+        if (ff && /^(?:stroll|pause|stay|stay-go)$/.test(me.ph)) { if ((me.left -= dtt) <= 0) { W.stop(); return done(me); } }
+        else {
+          if (me.ph === 'pause' && (me.t -= dt) <= 0) { me.ph = 'stroll'; me.next?.(); }
+          if (me.ph === 'stroll' || me.ph === 'pause') me.left -= dt;
+          if (me.ph === 'stay' && (me.t -= dt) <= 0) me.next?.();
+          if (me.ph === 'stay' || me.ph === 'stay-go') { if ((me.left -= dt) <= 0) { W.stop(); return done(me); } }
+        }
       }
       // 걷는 중에는 8초 간격으로 다시 평가한다. 신호를 기다리는 도중에는 길을 끊지 않는다.
       // 모든 후보가 마감에 걸리거나 막힌 경우에는 잠시 기다린 뒤 다시 살핀다.

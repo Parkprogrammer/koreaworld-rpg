@@ -58,4 +58,19 @@ assert.match(I.name('맥스타일 앞', 'place'), /^In front of .+ \(맥스타�
 assert.equal(I.tr('1일 전'), '1d ago');
 assert.equal(I.tr('⛅ 구름많음'), '⛅ Mostly cloudy');
 assert.ok(ok(I.tr('Gangnam Station ,테헤란로')));
+// 18차 비평: 반만 옮긴 이름 ('Ap Junction', '11Gugan', 'Sanggo', 'Gyeongbokgogyo', 'Jeongbo', 'Junggae', 'Beondong D')
+for (const [ko, k, en] of [
+  ['청운초등학교앞 삼거리', 'place', 'Cheongun Elementary School Junction'],
+  ['한양도성 성곽 11구간', 'place', 'Seoul City Wall section 11'],
+  ['경기상고', 'place', 'Gyeonggi Commercial High School'],
+  ['경복고교', 'place', 'Gyeongbok High School'],
+  ['강북문화정보도서관', 'place', 'Gangbuk Culture Information Library'],
+  ['경복궁부동산중개사무소', 'shop', 'Gyeongbokgung Real Estate Agency'],
+  ['경복궁부동산중개사무소', 'place', 'Gyeongbokgung Real Estate Agency'],
+  ['한국맥도날드 서울번동D', 'shop', 'Korea McDonald’s Seoul Beon-dong'],
+  ['신의주찹쌀순대 쭈꾸미', 'shop', 'Sinuiju Chapssal Sundae Jjukkumi'],
+]) assert.equal(k === 'shop' ? I.shop(ko) : I.place(ko), en, ko);
+// 흔한 말만 남은 조각은 로마자로 읽지 않는다 ('쉬는 중'이 'Swineun Jung'), 다 빠지면 원문 괄호 앞에 로마자를 둔다
+assert.doesNotMatch(I.tr('🍙 쉬는 중'), /Swineun|Jung/);
+assert.ok(ok(I.tr('수다 떨기 좋은')));
 console.log('i18n-names-en ok:', sample.length, 'names');
