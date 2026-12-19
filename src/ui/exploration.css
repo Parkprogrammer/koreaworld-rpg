@@ -450,7 +450,7 @@ body.explore.mb-land #god-wish.min {
   left: calc(var(--edge-x) + 158px); top: var(--edge-y); bottom: auto;
   max-width: min(300px, 100vw - 462px - var(--mb-l) - var(--mb-r)) !important;
 }
-body.explore.mb-land:has(#god-wish.min) #god-vg { top: calc(var(--edge-y) + 76px); }
+body.explore.mb-land:has(#god-wish.min) #god-vg:not(.folded) { top: calc(var(--edge-y) + 76px); }
 body.explore.mb-land #hud:not(.xp) { max-width: 30vw; }
 body.explore.mb-touch #hud.xp #where { white-space: normal; overflow-wrap: anywhere; }
 @media (min-width: 740px) {

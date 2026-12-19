@@ -12,60 +12,118 @@ const AK = {
 };
 const meal = (k, h) => k === 'lunch_local' && h < 10 ? 'breakfast_local' : k === 'lunch_local' && h >= 16 ? 'dinner_local' : k; // 식사 칸 이름은 시각으로 (아침 10시 전, 저녁 16시 뒤)
 const CSS = `
-#koop-bd{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:transparent;transition:background .16s}
-#koop-bd.on{background:rgba(5,8,13,.62);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+#koop-bd{
+  position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;border:0;box-sizing:border-box;
+  padding:max(12px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left));
+  background:radial-gradient(ellipse at 24% 40%,#193449a6,transparent 59%),linear-gradient(105deg,#0a1422aa,#060c17ec 72%);
+  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);opacity:0;transition:opacity .16s
+}
+#koop-bd.on{opacity:1}
 #koop-bd::backdrop{background:transparent}
-#koop-bd[open]{display:grid;place-items:center}
+#koop-bd[open]{display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr);place-items:center}
 #koop-me{
-  width:min(428px,calc(100vw - 24px));
-  max-height:calc(100dvh - 24px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));
-  display:flex;flex-direction:column;overflow:hidden;box-sizing:border-box;
-  background:rgba(10,13,20,.95);color:var(--ink,#f8fafc);border:1px solid #ffffff26;border-radius:14px;
-  box-shadow:0 24px 60px #000a,inset 0 1px 0 #ffffff14;
-  font:500 13px/1.5 "Pretendard Variable",system-ui,-apple-system,sans-serif;word-break:keep-all;overflow-wrap:anywhere;
+  width:min(926px,100%);max-height:calc(100dvh - max(12px,env(safe-area-inset-top)) - max(12px,env(safe-area-inset-bottom)));color:var(--ink,#f8fafc);
+  font:500 15px/1.55 "Pretendard Variable",system-ui,-apple-system,sans-serif;word-break:keep-all;overflow-wrap:anywhere;
   opacity:0;transition:opacity .16s ease-out
 }
 #koop-me.on{opacity:1}
-#koop-me .sheet{min-height:0;overflow:auto;overscroll-behavior:contain}
-#koop-me .wish{display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid var(--line);font-size:16px;font-weight:800;letter-spacing:-.02em}
-#koop-me .wish svg{width:19px;color:#ffdc8e;flex:none}
-#koop-me .profile{display:grid;gap:12px;padding:14px}
-#koop-me .document{container-type:inline-size;min-width:0}
-/* One card coordinate system. 100cqi is the document's usable width. */
-#koop-me .id-card{position:relative;isolation:isolate;width:100%;aspect-ratio:85.6/53.98;overflow:hidden;border-radius:3cqi;color:#162e40;background:linear-gradient(120deg,#f9f3df,#f4f4e9 46%,#d8e9e6);font-size:3.5cqi;line-height:1.3}
-#koop-me .landscape{position:absolute;inset:auto 0 0;width:100%;z-index:-1}
-#koop-me .issuer{position:absolute;inset:0 5% auto;height:22%;display:flex;align-items:center;gap:1.6cqi;border-bottom:1px solid #224d5d32;font-size:4cqi;letter-spacing:.18em;font-weight:800;color:#244859}
-#koop-me .issuer svg{width:5.4cqi}
-#koop-me .issuer small{margin-left:auto;font-size:2.8cqi;letter-spacing:.16em;font-weight:700}
-#koop-me .identity{position:absolute;inset:28% 5% auto;display:grid;grid-template-columns:32% minmax(0,1fr);gap:5cqi;align-items:center}
-#koop-me .photo{position:relative;aspect-ratio:4/5;overflow:hidden;border-radius:1cqi;background:#bfd3de;box-shadow:0 0 0 1px #21405920}
+#koop-me .sheet{
+  display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);grid-template-areas:"card wish" "card details" "card actions";
+  column-gap:clamp(28px,5vw,68px);row-gap:22px;max-height:inherit;overflow:auto;overscroll-behavior:contain;
+  scrollbar-width:thin;scroll-padding-block:8px
+}
+#koop-me .wish{grid-area:wish;align-self:end}
+#koop-me .caption{display:flex;align-items:center;gap:8px;color:#ffdc8e;font-weight:750;font-size:14px;letter-spacing:.05em}
+#koop-me .caption:after{content:"";width:72px;height:1px;margin-left:4px;background:linear-gradient(90deg,#ffdc8e77,transparent)}
+#koop-me .caption svg{width:18px;height:18px;fill:currentColor}
+#koop-me h2{margin:8px 0 0;font-size:clamp(24px,2.3vw,31px);font-weight:780;line-height:1.35;letter-spacing:-.035em;text-wrap:balance}
+#koop-me .document{grid-area:card;align-self:center;container-type:inline-size;min-width:0}
+/* Size the paper, type and portrait together, including on narrow desktop windows. */
+#koop-me .id-card{
+  position:relative;isolation:isolate;aspect-ratio:85.6/53.98;overflow:hidden;border-radius:3.7cqi;color:#102f45;
+  background:#e7f2f3 url("${new URL('./citizen-landscape.svg', import.meta.url)}") center/100% 100%;
+  box-shadow:inset 0 0 0 1px #fff8,inset 0 -2px 2px #10314530;font-size:3.6cqi;line-height:1.3
+}
+#koop-me .issuer{position:absolute;inset:0 5% auto;height:21%;display:flex;align-items:center;gap:1.7cqi;border-bottom:1px solid #224d5d32;font-size:4.1cqi;letter-spacing:.22em;font-weight:850;color:#194e64}
+#koop-me .issuer svg{width:6.2cqi;flex:none}
+#koop-me .issuer small{margin-left:auto;font-size:2.75cqi;letter-spacing:.17em;font-weight:800}
+#koop-me .identity{position:absolute;inset:26% 5% auto;display:grid;grid-template-columns:32% minmax(0,1fr);gap:5cqi;align-items:center}
+#koop-me .photo{position:relative;aspect-ratio:4/5;overflow:hidden;border-radius:1.6cqi;background:#bfd3de;box-shadow:0 0 0 .45cqi #fff,0 1cqi 2cqi #26485c2b}
 #koop-me .photo>*{position:absolute;inset:0;width:100%;height:100%}
-#koop-me h3{font-size:6.3cqi;line-height:1.2;letter-spacing:.06em;margin:0 0 1cqi}
-#koop-me .role{font-size:3.6cqi;color:#354f62;margin-bottom:3cqi}
-#koop-me .fact{display:grid;grid-template-columns:13.5cqi 1fr;gap:1.4cqi;align-items:baseline;margin-top:1.25cqi;font-weight:650;font-variant-numeric:tabular-nums}
-#koop-me .fact small{font-size:3.1cqi;font-weight:600;color:#435d69}
-#koop-me .fact span{text-wrap:balance}
-#koop-me .fact em{font-size:2.9cqi;font-style:normal;font-weight:500;color:#526778}
-#koop-me:lang(en) .fact{grid-template-columns:10cqi 1fr}
-#koop-me:lang(en) h3{font-size:4.8cqi;letter-spacing:0}
-#koop-me:lang(en) .role{font-size:3.3cqi;margin-bottom:1.5cqi}
-#koop-me .details{min-width:0;display:flex;flex-direction:column;justify-content:center;gap:12px}
-#koop-me .p{margin:0 2px;line-height:1.65;font-size:14px;color:var(--ink-2);text-wrap:pretty}
-#koop-me .n{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:#ffffff05}
-#koop-me time{display:flex;align-items:center;gap:6px;color:#a8deff;font-size:14px;font-weight:700;font-variant-numeric:tabular-nums}
-#koop-me time svg{width:16px}
-#koop-me .activity{display:grid;gap:2px;border-left:1px solid var(--line-hi);padding-left:12px}
-#koop-me .n small{font-size:12px;color:#aabbd1}
-#koop-me .b{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:12px 14px 14px;border-top:1px solid var(--line)}
-#koop-me .ui-b{justify-content:center;text-align:center;min-height:44px;font-size:13px;padding:8px}
+#koop-me h3{font-size:7.1cqi;font-weight:850;line-height:1.14;letter-spacing:.09em;margin:0 0 1cqi}
+#koop-me .role{display:flex;gap:2.2cqi;align-items:baseline;font-size:3.7cqi;color:#365462;margin-bottom:3cqi;font-weight:600}
+#koop-me .role span:first-child{flex:none}
+#koop-me .role span+span{border-left:1px solid #3e687b55;padding-left:2.2cqi}
+#koop-me .fact{display:grid;grid-template-columns:13.5cqi 1fr;gap:1.5cqi;align-items:baseline;margin-top:1.3cqi;font-weight:680;font-variant-numeric:tabular-nums}
+#koop-me .fact small{font-size:3.2cqi;font-weight:600;color:#40606f}
+#koop-me .fact span{text-wrap:pretty}
+#koop-me .fact em{font-size:2.9cqi;font-style:normal;font-weight:500;color:#465c6a}
+#koop-me:lang(en) .fact{grid-template-columns:10cqi 1fr;font-size:3.2cqi;margin-top:1cqi}
+#koop-me:lang(en) h3{font-size:4.9cqi;letter-spacing:0}
+#koop-me:lang(en) .role{font-size:3.3cqi;margin-bottom:1.6cqi}
+#koop-me .details{grid-area:details;display:grid;align-content:center;gap:20px;min-width:0}
+#koop-me .p{margin:0;line-height:1.7;font-size:16px;color:#d4deeb;text-wrap:pretty}
+#koop-me .n{display:grid;grid-template-columns:auto minmax(0,1fr);gap:18px;align-items:center;border-top:1px solid #ffffff30;padding-top:18px}
+#koop-me time{display:flex;align-items:center;gap:7px;color:#a8deff;font-size:18px;font-weight:720;font-variant-numeric:tabular-nums}
+#koop-me time svg{width:19px}
+#koop-me .activity{display:grid;gap:2px;border-left:1px solid #ffffff33;padding-left:18px;line-height:1.45}
+#koop-me .n small{font-size:13px;color:#b5c6d9}
+#koop-me .b{grid-area:actions;align-self:start;display:grid;grid-template-columns:1.12fr 1fr;gap:10px}
+#koop-me .ui-b{justify-content:center;text-align:center;min-height:48px;font-size:15px;padding:9px 6px;border-radius:12px;letter-spacing:-.015em}
+#koop-me .ui-b svg{width:17px;height:17px;flex:none}
 #koop-me .ui-b:active{filter:brightness(.86)}
-#koop-me .ui-b:focus-visible,#koop-me .sheet:focus-visible{outline:2px solid #8fdafa;outline-offset:-2px}
-@media(max-height:480px) and (min-width:560px){
-  #koop-me{width:min(720px,calc(100vw - 32px))}
-  #koop-me .profile{grid-template-columns:1.1fr 1fr;align-items:center;padding:10px 14px}
-  #koop-me .wish{padding:8px 14px;font-size:14px}
-  #koop-me .b{padding:8px 14px}
+#koop-me .ui-b:focus-visible,#koop-me .sheet:focus-visible{outline:2px solid #8fdafa;outline-offset:-3px}
+@media(max-width:940px),(max-height:520px){
+  #koop-me .sheet{column-gap:28px;row-gap:15px}
+  #koop-me h2{font-size:22px;margin-top:6px}
+  #koop-me .details{gap:14px}
+  #koop-me .p{font-size:14px}
+  #koop-me .n{gap:12px;padding-top:14px}
+  #koop-me time{font-size:16px}
+  #koop-me .activity{padding-left:12px}
+  #koop-me .ui-b{font-size:14px}
+}
+@media(max-width:759px) and (min-height:521px),(max-width:479px){
+  #koop-bd{background:radial-gradient(ellipse at 50% 30%,#142e46b3,#070e1bf5 74%)}
+  #koop-me{width:min(410px,100%)}
+  #koop-me .sheet{grid-template-columns:minmax(0,1fr);grid-template-areas:"wish" "card" "details" "actions";row-gap:22px;scroll-padding-bottom:65px}
+  #koop-me .wish{text-align:center}
+  #koop-me .caption{justify-content:center}
+  #koop-me .caption:before{content:"";width:52px;height:1px;background:linear-gradient(90deg,transparent,#ffdc8e77);margin-right:4px}
+  #koop-me .caption:after{width:52px}
+  #koop-me .p{font-size:15px}
+  #koop-me .details{gap:18px}
+}
+@media(max-width:759px),(max-height:520px){
+  #koop-me .b{position:sticky;bottom:0;z-index:1}
+  #koop-me .ui-b:not(.pri){background:#202c3e}
+}
+@media(max-height:660px),(max-width:359px){
+  #koop-me .sheet{row-gap:12px;column-gap:18px}
+  #koop-me h2{font-size:19px}
+  #koop-me .details{gap:10px}
+  #koop-me .n{padding-top:10px;font-size:14px}
+  #koop-me .p{font-size:14px;line-height:1.5}
+  #koop-me .ui-b{min-height:44px;font-size:13px}
+}
+@media(max-width:359px),(max-width:720px) and (max-height:520px){
+  #koop-me .ui-b svg{display:none}
+  #koop-me .b{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+  #koop-me .n small{font-size:12px}
+}
+@media(max-height:520px) and (min-width:480px){
+  #koop-me{width:min(786px,100%)}
+  #koop-me .sheet{grid-template-columns:1fr 1.1fr}
+}
+@media(max-height:520px) and (min-width:480px) and (max-width:600px){
+  #koop-bd{padding-inline:max(12px,env(safe-area-inset-left)) max(12px,env(safe-area-inset-right))}
+  #koop-me .sheet{column-gap:12px;row-gap:9px}
+  #koop-me h2{font-size:17px}
   #koop-me .p{font-size:13px}
+  #koop-me .n{gap:7px}
+  #koop-me time{font-size:14px}
+  #koop-me time svg{display:none}
+  #koop-me .activity{padding-left:7px}
 }
 body.photo-mode #koop-me{display:none}
 body.mb-touch:not(.photo-mode) :is(#mb-root,#mb-top,#npc-life-btn,#life-pill,#hud,#toast){visibility:hidden!important}
@@ -130,6 +188,11 @@ export async function run(G, bs, toast, onReady) {
   const ax = (an.lon - O.lon) * O.kx, az = (O.lat - an.lat) * O.kz, d = Math.round(Math.hypot(ax - st.pos.x, az - st.pos.z));
   const hh = `${Math.floor(bs.h)}:${String(Math.floor((bs.h % 1) * 60)).padStart(2, '0')}`;
 
+  // Reuse the descent time. A slow or offline story module must never hold up the choice.
+  let wishText = '';
+  const preview = import(new URL('god/vignette.js', D.baseURI).href)
+    .then(m => m.previewWish(n, npc, bs.h)).then(text => { wishText = text?.replace(/^(wants|Want) /, 'I want '); }).catch(() => {});
+
   // 강림 연출 (public/god/descend.js): 하늘에서 빛이 내려와 이 사람에게 깃든 뒤에 소개 카드를 띄운다
   const active = () => current() && !left() && !busy();
   if (descent) await descent.then(m => {
@@ -152,40 +215,47 @@ export async function run(G, bs, toast, onReady) {
   const role = !n.occupation || n.occupation === '무직' ? '동네 주민' : n.occupation;
   const intro = introductions[n.uuid] || (national ? n.hobbies_and_interests : n.persona);
   const hasIntro = intro && !/…|\.\.\./.test(intro);
+  const fallback = pro && god.s.q !== 0 ? '이 사람의 소원 하나를 이뤄 주세요' : '오늘 누구의 하루를 살아볼까요?';
+  const wishHeading = () => `<div class="caption">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 1.5 15.3 8l7.2 1-5.2 5.1 1.3 7.3-6.6-3.5-6.6 3.5 1.3-7.3L1.5 9l7.2-1Z"/></svg>
+      <span>${wishText ? '오늘의 소원' : '오늘의 시민'}</span></div>
+    <h2 id="koop-wish"${wishText ? ' translate="no"' : ''}>${wishText ? esc(wishText) : fallback}</h2>`;
   el.innerHTML = `<div class="sheet" tabindex="0">
-    <div class="wish"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="m12 2 3 6.6 7 .9-5.2 5 1.4 7.1-6.2-3.5-6.2 3.5 1.4-7.1-5.2-5 7-.9Z"/></svg>
-    <span>${pro ? '이 사람의 소원 하나를 이뤄 주세요' : '오늘 누구의 하루를 살아볼까요?'}</span></div>
-    <div class="profile"><div class="document"><div class="id-card">
-      <svg class="landscape" viewBox="0 0 400 65" aria-hidden="true">
-        <path fill="#5b968c" opacity=".13" d="M0 29 20 20 52 39 93 21 125 45 151 40 180 52 210 43 231 50 265 38 282 45 311 34 325 38 362 14 372 18 400 0V65H0Z"/>
-        <path fill="#387674" opacity=".18" d="M0 37 58 49 75 44 137 54 188 57 242 51 281 54 323 40 349 46 400 19V65H0Z"/>
-        <path fill="#1d5970" opacity=".18" d="M0 46Q62 69 120 57T262 61Q338 59 400 37V65H0Z"/>
-      </svg>
-      <div class="issuer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
-        ${[0,60,120].map(a => `<ellipse cx="12" cy="12" rx="4.4" ry="10.8" transform="rotate(${a} 12 12)"/>`).join('')}
+    <div class="wish">${wishHeading()}</div>
+    <div class="document"><div class="id-card">
+      <div class="issuer"><svg viewBox="0 0 32 32" fill="currentColor" aria-hidden="true">
+        ${[0,72,144,216,288].map(a => `<path d="M16 14C13 12 8 7 12 3Q14 1 16 3Q18 1 20 3C24 7 19 12 16 14Z" transform="rotate(${a} 16 16)"/>`).join('')}
+        <circle cx="16" cy="16" r="2.9" fill="#c68f45"/>
       </svg><span>시민증</span><small translate="no">KO-OP KOREA</small></div>
       <div class="identity">
         <div class="photo" aria-hidden="true"><svg viewBox="0 0 80 100" fill="#85a3b9"><circle cx="40" cy="36" r="19"/><path d="M0 100Q1 63 40 63T80 100Z"/></svg><canvas hidden width="240" height="300"></canvas></div>
         <div><h3 id="koop-name" data-pn>${esc(n.displayName)}</h3>
-          <div class="role"><span>${esc(n.age)}세</span>, <span>${esc(role)}</span></div>
+          <div class="role"><span>${esc(n.age)}세</span><span>${esc(role)}</span></div>
           <div class="fact"><small>생년월일</small><span>${birthday(n)} <em>(가상)</em></span></div>
           ${address ? `<div class="fact"><small>거주지</small><span data-pl>${esc(address)}</span></div>` : ''}
         </div>
       </div>
     </div>
-    </div><div class="details">
+    </div>
+    <div class="details">
     ${hasIntro ? `<p class="p">${national ? '<b>관심사</b> ' : ''}${esc(intro)}</p>` : ''}
     <div class="n"><time><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M12 6v6l4 2"/></svg>${hh}</time>
       <div class="activity"><b>${esc(AK[meal(b[2], bs.h)] || '외출 중')}</b><small><span data-pl>${esc(an.label)}</span> <span>${d < 120 ? '바로 이 근처' : d.toLocaleString() + 'm 앞'}</span></small></div>
-    </div></div></div></div>
-    <div class="b"><button type="button" class="ui-b pri y" autofocus>이 사람으로 살기</button><button type="button" class="ui-b">내 모습으로 시작</button></div>`;
+    </div></div>
+    <div class="b"><button type="button" class="ui-b pri y" autofocus><span>이 사람으로 살기</span><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></button><button type="button" class="ui-b">내 모습으로 시작</button></div></div>`;
   // 8차: 카드는 고를 때까지 기다리는 창이라 뒤를 살짝 어둡게 덮는다 (폰에서 카드가 조이스틱, 버튼과 겹쳐 보이던 것). 바깥을 누르면 이 사람으로 산다
   const bd = D.createElement('dialog'); bd.id = 'koop-bd'; bd.setAttribute('aria-labelledby', 'koop-name');
+  bd.setAttribute('aria-describedby', 'koop-wish');
   bd.append(el); D.body.appendChild(bd);
   G.keys?.clear();
   G.mobile?.clearVirtualInputs?.();
   bd.showModal?.();
+  // Autofocus can scroll a short viewport past the wish and ID.
+  el.querySelector?.('.sheet')?.scrollTo?.(0, 0);
   let open = true;
+  if (!wishText) preview.then(() => {
+    if (wishText && open && current()) el.querySelector('.wish').innerHTML = wishHeading();
+  });
   Promise.resolve(arrival.appearance).then(applied => {
     if (applied !== false && open && current() && G.avatar?.drawIdPhoto)
       G.avatar.drawIdPhoto(el.querySelector('canvas'), G.renderer);

@@ -284,17 +284,31 @@ function result(kick, ch, v, paid) {
   card(`<div class="k">${esc(kick)}</div><p class="r" translate="no">${esc(fill(ch.r, v))}</p>${paid ? `<div class="w">${esc(fill(J.ui.won, { m: paid.toLocaleString() }))}</div>` : ''}`);
 }
 
+async function loadContext() {
+  J ||= await fetch(U('data/god/vignettes.json')).then(r => r.json());
+  PY ||= await import(U('npc/psyche.js')).then(m => m.load(D.baseURI)).catch(() => null);
+}
+
+const situation = st => st ? (st.r.relief && st.p.lonely ? 'relief' : st.t.sit) : 'ok';
+
+// Read the wish without starting a story, tracking progress or attaching HUD controls.
+export async function previewWish(n, npc, hr) {
+  if (!n?.plan || n.age < 19 || !asking()) return null;
+  const [W] = await Promise.all([import(U('god/wish.js')), loadContext()]);
+  if (npc.life?.n !== n || !asking()) return null;
+  return W.preview({ n, npc, hr, sit: situation(PY?.state(n)), v: vars(n, npc, hr), fill });
+}
+
 /** 새로 깃든 순간. n: 시민 객체. h: 그 사람 시계(시) */
 export async function start(n, h) {
   if (!n || !n.plan || n.age < 19 || !asking()) return;
   const npc = await G()?.ensureNpc?.(), life = npc?.life;
   if (life?.n !== n || run?.life === life) return;
-  J ||= await fetch(U('data/god/vignettes.json')).then(r => r.json());
-  PY ||= await import(U('npc/psyche.js')).then(m => m.load(D.baseURI)).catch(() => null);
+  await loadContext();
   if (npc.life !== life || run?.life === life || !asking()) return;
   run?.stop();
   const k0 = npc.life?.k || '', hr = h ?? (parseFloat(k0) || 12), v = vars(n, npc, hr);
-  const st = PY ? PY.state(n) : null, sit = st ? (st.r.relief && st.p.lonely ? 'relief' : st.t.sit) : 'ok';
+  const st = PY ? PY.state(n) : null, sit = situation(st);
   const prev = trace()[n.uuid], today = prev?.[0] === day();
   // The same citizen can be entered twice. Bind to this specific life,
   // including the time while the wish module is still loading.
