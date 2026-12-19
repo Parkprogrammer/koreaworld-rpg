@@ -131,7 +131,7 @@ export function createCityDiscovery({ toast, toXZ, teleport, G, reward }) {
 #city-banner .cb-meta{font-size:13px;opacity:.95}
 #city-banner .cb-list{margin-top:8px;font-size:12px;line-height:1.6;opacity:.9}
 #city-banner .cb-list s{opacity:.82}
-body.cb-on #ui-coach.open{opacity:0;pointer-events:none;transition:opacity .25s}
+body.cb-on #ui-coach.open{opacity:0;visibility:hidden;pointer-events:none;transition:none}
 body.cb-on #toast{top:var(--cb-toast,calc(14% + 240px))!important}
 body.mb-land.cb-on #toast{top:calc(100px + var(--mb-t,0px))!important;left:calc(12px + var(--mb-l,0px))!important;right:auto!important;transform:none!important;max-width:min(224px,calc(50vw - 190px))!important}
 #city-banner .cb-blurb{max-width:420px;margin:6px auto 0;font-size:12px;line-height:1.5;opacity:.9}
@@ -368,7 +368,7 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
   ctBox.id = 'journey-cat';
   ctBox.setAttribute?.('role', 'status');
   const ctcss = D.createElement('style');
-  ctcss.textContent = '#journey-cat{position:fixed;left:16px;bottom:220px;z-index:39;max-width:min(280px,76vw);padding:8px 12px;border-radius:10px;background:rgba(20,24,32,.84);color:#fff;font-size:13px;line-height:1.5;opacity:0;transform:translateY(6px);transition:opacity .3s,transform .3s;pointer-events:none}#journey-cat.on{opacity:1;transform:none}';
+  ctcss.textContent = '#journey-cat{position:fixed;left:16px;bottom:220px;z-index:39;max-width:min(280px,76vw);padding:8px 12px;border-radius:10px;background:rgba(20,24,32,.84);color:#fff;font-size:13px;line-height:1.5;opacity:0;transform:translateY(6px);transition:opacity .3s,transform .3s;pointer-events:none}#journey-cat.on{opacity:1;transform:none}body.mb-port #journey-cat{bottom:calc(252px + env(safe-area-inset-bottom,0px))}';
   D.head?.appendChild?.(ctcss); D.body?.appendChild?.(ctBox);
   let ctMesh = null, ctPrev = null, ctSig = '', ctMsg = null, ctMsgT = 0;
   const ctGround = (x, z) => G.heightAt?.(x, z) ?? 0;
@@ -3233,21 +3233,33 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
   const strike = (list, got) => list.map(s => (got[s.id] ? `<s>${KIND_ICON[s.kind] || '📍'} ${s.name}</s>` : `${KIND_ICON[s.kind] || '📍'} ${s.name}`));
   // 배너가 떠 있는 동안 위쪽을 한 줄로 쌓음: 처음 가이드 카드(#ui-coach)는 잠시 숨기고(메뉴의 dim 과 같은 방식), 알림(#toast)은 배너 바로 아래로.
   // body.cb-on 과 --cb-toast(배너 아래 끝 + 10px)는 이 모듈 CSS 만 씀, 번들 CSS 는 그대로
-  const stack = on => {
-    const b = D.body, r = D.documentElement;
-    b?.classList?.toggle('cb-on', on);
-    const put = () => { if (el.offsetHeight) r?.style?.setProperty('--cb-toast', `${Math.round(el.offsetTop + el.offsetHeight + 14)}px`); };
-    if (on) { put(); globalThis.setTimeout?.(put, 700); }
+  // The first-visit title and the arrival banner occupy the same notification area.
+  // Recheck the occupied height after translation and when a phone rotates.
+  let occupied = null, cbWait = null, cineClosing = 0, releaseT = 0;
+  const positionToast = () => {
+    if (!occupied?.offsetHeight) return;
+    const bottom = occupied.offsetTop + occupied.offsetHeight;
+    D.documentElement?.style?.setProperty('--cb-toast', Math.round(bottom + 10) + 'px');
   };
-  // 18차: 첫 방문 장면 카드와 도착 배너가 한꺼번에 떠 서로 겹쳤다. 장면이 끝난 뒤에 배너를 띄운다
-  let cbWait = null;
+  const resize = globalThis.ResizeObserver && new ResizeObserver(positionToast);
+  const stack = (on, card = el) => {
+    resize?.disconnect();
+    occupied = on ? card : null;
+    D.body?.classList?.toggle('cb-on', on);
+    if (on) {
+      positionToast();
+      resize?.observe(card);
+      if (!resize) globalThis.setTimeout?.(positionToast, 700);
+    }
+  };
   function show(html) {
     // 알림 끔이면 저절로 뜨는 도시 배너도 숨김(도장은 그대로 찍힘)
     if (toastLevel === 'off' && ambient) return;
-    if (D.getElementById?.('city-cine')?.classList?.contains?.('on')) { cbWait = html; return; }
-    el.innerHTML = html; el.classList.add('on'); stack(true); clearTimeout(hideT);
+    if (cineClosing || D.getElementById?.('city-cine')?.classList?.contains?.('on')) { cbWait = html; return; }
+    el.innerHTML = html; el.classList.add('on'); stack(true); clearTimeout(hideT); clearTimeout(releaseT);
     // 배너가 사라지는 0.6초 동안에도 라디오,퀴즈가 위에 뜨지 않게 cb-on 은 조금 늦게 끈다
-    hideT = setTimeout(() => { el.classList.remove('on'); hideT = setTimeout(() => stack(false), 700); }, 5200);
+    hideT = setTimeout(() => el.classList.remove('on'), 5200);
+    releaseT = setTimeout(() => stack(false), 5900);
   }
   // 광역시 시장,먹거리 줄: 맛 지도 진행과 소개 글(한국어, 영어 화면이면 i18n 이 en.json 으로 바꿈)
   const foodHtml = c => (c.food.length ? `<div class="cb-meta">🍜 맛 지도 ${core.foodProgress(c).got}/${c.food.length}<br>${strike(c.food, core.saved.food).join(SEP)}</div><div class="cb-blurb">${c.blurb[0]}</div>` : '');
@@ -3276,8 +3288,22 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
     card: (c, on) => {
       if (on) cineEl.innerHTML = `<div class="cc-box"><div class="cc-sub">${c.full}</div><div class="cc-name">${c.name}</div><div class="cc-line"></div><div class="cc-sub">첫 방문</div><div class="cc-skip">아무 키나 누르면 건너뛰어요</div></div>`;
       cineEl.classList.toggle('on', on); cineEl.classList.toggle('move', on && !reducedMotion()); cineEvents(on);
-      if (on && el.classList?.contains?.('on')) { cbWait = el.innerHTML; clearTimeout(hideT); el.classList.remove('on'); stack(false); }
-      if (!on && cbWait) setTimeout(() => { if (cbWait && !cineEl.classList?.contains?.('on')) { const h = cbWait; cbWait = null; show(h); } }, 650);
+      clearTimeout(cineClosing);
+      cineClosing = 0;
+      if (on) {
+        clearTimeout(hideT); clearTimeout(releaseT);
+        if (el.classList?.contains?.('on')) { cbWait = el.innerHTML; el.classList.remove('on'); }
+        stack(true, cineEl.querySelector?.('.cc-box') || cineEl);
+      } else {
+        // Reserve space through the fade, including when the player skips the scene.
+        cineClosing = setTimeout(() => {
+          cineClosing = 0;
+          const html = cbWait;
+          cbWait = null;
+          stack(false);
+          if (html) show(html);
+        }, 650);
+      }
     },
     onEnd: () => save(),
   });

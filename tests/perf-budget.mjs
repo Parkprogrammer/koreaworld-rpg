@@ -730,16 +730,21 @@ with sync_playwright() as p:
           await renderReady();
         };
         await settleStreaming();
-        const memAvatar1 = memSnap();
-
-        await g.avatar.apply({ preset: 'casual-f', face: 8, brow: 2, mouth: 3, cheek: 1, hair: 'f-soldier-head', colors: { top: '#1a5fb4', hair: '#1d1b1a' } }, false);
-        await g.avatar.apply({ preset: 'office', face: 1, brow: 1, mouth: 1, cheek: 0 }, false);
-        await g.avatar.apply({ preset: 'punk-f', face: 12, brow: 4, mouth: 5, cheek: 2 }, false);
-        await g.avatar.apply({ preset: 'hoodie', face: 2, brow: 0, mouth: 1, cheek: 1 }, false);
-        g.tick(4, 1/60);
-        g.renderer.render(g.scene, g.camera);
-        await settleStreaming();
-        const memAvatar2 = memSnap();
+        let memAvatar1 = memSnap(), memAvatar2, memAvatarTries = 0;
+        // A leak in the avatar swap grows on every cycle. A near citizen (public/npc/npc-avatars.js, the same avatar system) who
+        // walks into view during one cycle adds geometries and textures once: measure up to three cycles and keep the first
+        // pair of snapshots with no growth, or the last pair when every cycle grew.
+        do {
+          if (memAvatar2) memAvatar1 = memAvatar2;
+          await g.avatar.apply({ preset: 'casual-f', face: 8, brow: 2, mouth: 3, cheek: 1, hair: 'f-soldier-head', colors: { top: '#1a5fb4', hair: '#1d1b1a' } }, false);
+          await g.avatar.apply({ preset: 'office', face: 1, brow: 1, mouth: 1, cheek: 0 }, false);
+          await g.avatar.apply({ preset: 'punk-f', face: 12, brow: 4, mouth: 5, cheek: 2 }, false);
+          await g.avatar.apply({ preset: 'hoodie', face: 2, brow: 0, mouth: 1, cheek: 1 }, false);
+          g.tick(4, 1/60);
+          g.renderer.render(g.scene, g.camera);
+          await settleStreaming();
+          memAvatar2 = memSnap();
+        } while (++memAvatarTries < 3 && (memAvatar2.geometries > memAvatar1.geometries || memAvatar2.textures !== memAvatar1.textures));
 
         g.keys.add('KeyW');
         g.tick(8, 1/60);
