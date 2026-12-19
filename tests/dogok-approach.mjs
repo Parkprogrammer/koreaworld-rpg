@@ -7,9 +7,13 @@ import {displayedGround} from '../scripts/lib/displayed-ground.mjs';
 import {setTrafficMeta} from '../src/props/streetlights.js';
 import {buildRoadGraph} from '../src/traffic/index.js';
 const {min,max,hypot,abs,ceil}=Math;
-setTrafficMeta(JSON.parse(fs.readFileSync(new URL('../public/data/traffic-meta.json',import.meta.url))));
+const json=name=>JSON.parse(fs.readFileSync(new URL('../public/data/'+name+'.json',import.meta.url)));
+setTrafficMeta(json('traffic-meta'));
 const {mapRoads,places,zones,mapOW,mapW}=manifest;
-const {edges,nodes}=buildRoadGraph(mapRoads,places,zones,mapOW,mapW);
+const tunnels=json('tunnel-roads'),links=json('road-links'),side=json('side-roads'),turns=json('turn-links');
+const roads=mapRoads.concat(tunnels,links.roads,side.roads,turns.roads);
+const ow=mapOW+'0'.repeat(tunnels.length)+links.ow+side.ow+turns.ow;
+const {edges,nodes}=buildRoadGraph(roads,places,zones,ow,mapW,{oneWayLinks:manifest.oneWayLinks});
 // The graph coalesces nearby intersection nodes. Follow actual directed
 // edges from junction to junction, including the one-way return loop.
 const byRoad=new Map();
