@@ -45,5 +45,15 @@ assert.ok(tops({ month: 1 }).size > 2 && seasonOf(1) === 'w');
   assert.ok(ws.includes('_tgt?vec3(') && ws.includes('_b0==14||_b0==15||_b0==17||_b0==18') && na.includes("av.trim === 'puffer' ? PUFF : PAD") && na.includes('tights:'));
   const { puffOf, padOf, PUFF } = await import('../public/npc/walk-style.js');
   assert.ok(puffOf(-2) === .04 && puffOf(15) === padOf(15) && puffOf(28) === 0 && PUFF.k === 'f');
+  // 털모자 (추정): 추운 날에만, 가까운 아바타만. 몫은 해시로 정해 같은 사람이 늘 같다
+  const { beanieShare, BEANIE, beanieOf } = await import('../public/npc/walk-style.js');
+  assert.ok(beanieShare(10) === 0 && beanieShare(2) === .08 && beanieShare(-8) === .14 && beanieShare(NaN, 1) === .08 && beanieShare(NaN, 7) === 0 && beanieShare(NaN, 4) === 0);
+  const lks = []; for (let i = 0; i < 4000; i++) lks.push([-(1000 + i * 37 % 9000), 20000 + i * 7919 % 60000, 30000 + i * 104729 % 50000]);
+  BEANIE.value = 0; assert.ok(lks.every(l => beanieOf(l) === null), 'no beanies when warm');
+  BEANIE.value = .08; const worn = lks.map(beanieOf).filter(Boolean);
+  assert.ok(worn.length > 4000 * .05 && worn.length < 4000 * .11, `beanie share near 8% (${worn.length} of 4000)`);
+  assert.ok(worn.every(h => /^#[0-9a-f]{6}$/.test(h)) && new Set(worn).size >= 4 && beanieOf(null) === null);
+  assert.equal(beanieOf(lks[0]), beanieOf(lks[0])); BEANIE.value = 0;
+  assert.ok(na.includes('hat: beanieOf(a.lk)') && rd('avatar/avatar.js').includes("hat: ['beanie', hat]") && rd('npc/npc.js').includes('BEANIE.value = beanieShare(fc, mo)'));
 }
 console.log('clothes-weather OK');

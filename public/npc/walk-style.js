@@ -436,6 +436,13 @@ export const maskShare = (t, mo, air = 0) => Math.min(.6, (sleeveShare(t, mo) >=
 export const MASK = { value: .1 };
 // 셰이더 _msk와 같은 해시: 20 m에서 근거리 아바타로 바뀌어도 마스크가 같다
 export const masked = lk => !!lk && ((Math.abs(lk[0]) % 983) * .0113 + (Math.abs(lk[1]) % 977) * .0097) % 1 < MASK.value;
+// 털모자 (추정: 거리 관찰 통계 없음): 체감 5도 아래에서 거리 사람의 8%, 영하 5도 아래 14%. 체감온도가 없으면 12~2월에 8%.
+//   가까운 아바타(20 m 안)만 쓴다. 먼 군중은 머리카락 색 그대로다 (단순화: 모자 색을 어두운 쪽으로 두어 바뀌는 순간이 덜 보이게 했다). 이미 모자를 쓴 사람은 그대로
+export const beanieShare = (t, mo) => !Number.isFinite(t) ? (mo === 12 || mo <= 2 ? .08 : 0) : t < -5 ? .14 : t < 5 ? .08 : 0;
+export const BEANIE = { value: 0 };
+const BEANIES = ['#1b1c20', '#1b1c20', '#2a2d36', '#3b3f47', '#22304a', '#6b6f76', '#5a2a2e', '#d8d2c4'];
+// 쓰는 사람이면 모자 색, 아니면 null. 마스크, 긴소매와 다른 해시라 서로 묶이지 않는다
+export const beanieOf = lk => { if (!lk) return null; const h = ((Math.abs(lk[0]) % 941) * .0171 + (Math.abs(lk[2]) % 967) * .0083) % 1; return h < BEANIE.value ? BEANIES[Math.floor(Math.abs(lk[0]) * .618 + Math.abs(lk[2]) * .414) % 8] : null; };
 // 이 사람(군중 aLk 세 값)이 지금 긴소매인가: 셰이더와 같은 해시라 20 m에서 근거리 아바타로 바뀌어도 같다
 export const longSleeve = lk => !!lk && ((Math.abs(lk[2]) % 997) * .0137 + (Math.abs(lk[0]) % 991) * .0071) % 1 < SLEEVE.value;
 
