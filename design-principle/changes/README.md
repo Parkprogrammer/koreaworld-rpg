@@ -6,4 +6,10 @@
 
 The PR gallery compares the same screens on `main` 465bae7a6 and feature revision 15dc4c13e on desktop and touch. The other folders document earlier iterations with their own baselines.
 
+**[실내 입장 화면 4쌍 / 4 indoor entry comparisons](indoor-loading/README.md)**
+
+집과 PC방에 들어가는 장면은 별도로 `main` 7d22e698d와 작업 브랜치 6b0d9eb01에서 촬영했다.
+
+The additional home and PC cafe loading screens compare `main` 7d22e698d with feature revision 6b0d9eb01.
+
 [디자인 원칙](../README.md)　[Design principles](../README.en.md)
