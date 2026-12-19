@@ -113,11 +113,9 @@ function changedFiles(base) {
 // Run the near/far pedestrian frame budget on an otherwise idle runner.
 export function phaseFor(name) {
   if (['regional-beach-nights.mjs', 'regional-daejeon-eunhaeng.mjs', 'regional-hwaseong-walls.mjs'].includes(name)) return 'isolated';
-  // Start the longest read-only simulations on a different physical core
-  // from timed crowd tests, when the runner exposes its CPU topology.
-  if (['autopilot-drive.mjs', 'sidewalk-props.mjs'].includes(name)) return 'simulation';
-  if (['regional-taxi-stands.mjs', 'regional-ktx-taxi-queue.mjs', 'regional-fuel-traffic.mjs',
-    'regional-fuel-arrivals.mjs'].includes(name)) return 'world';
+  // These read-only simulations can overlap the build once timing is over.
+  if (['autopilot-drive.mjs', 'sidewalk-props.mjs', 'regional-taxi-stands.mjs',
+    'regional-ktx-taxi-queue.mjs'].includes(name)) return 'world';
   return 'remaining';
 }
 
@@ -215,12 +213,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
       }
     }
     if (mode === 'plan' && process.env.GITHUB_OUTPUT) {
-      const phases = new Set([...selected.keys()].map(phaseFor));
-      const paired = phases.has('simulation') && phases.has('isolated');
-      appendFileSync(process.env.GITHUB_OUTPUT, 'docs=' + docsOnly + '\ngeometry=' + geometry + '\npaired=' + paired + '\n');
+      appendFileSync(process.env.GITHUB_OUTPUT, 'docs=' + docsOnly + '\ngeometry=' + geometry + '\n');
     }
     if (mode === 'related') {
-      if (phase && !['isolated', 'simulation', 'world', 'remaining'].includes(phase)) throw new Error('Unknown phase ' + phase);
+      if (phase && !['isolated', 'world', 'remaining'].includes(phase)) throw new Error('Unknown phase ' + phase);
       const names = [...selected.keys()];
       if (!phase || phase === 'isolated') await run(executionPlan(names.filter(n => phaseFor(n) === 'isolated')), { retry: true });
       if (!process.exitCode && phase !== 'isolated') {

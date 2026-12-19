@@ -47,32 +47,12 @@ runs:
       shell: bash
       env:
         CHECK_MODE: ${{ inputs.mode }}
-        PAIRED: ${{ steps.plan.outputs.paired }}
         GEOMETRY: ${{ steps.plan.outputs.geometry }}
       run: |
         if [[ "$CHECK_MODE" == pr ]]; then
-          # Keep long simulations off the cores used to time crowds.
-          # Reserve all threads of the first core, including its SMT sibling.
-          drive='' crowd=''
-          if [[ "$PAIRED" == true ]] && command -v taskset >/dev/null; then
-            read -r drive crowd < <(lscpu -p=CPU,CORE | awk -F, '
-              !/^#/ {
-                if (!seen++) first=$2
-                group=($2 == first)
-                ids[group]=ids[group] (ids[group] == "" ? "" : ",") $1
-              }
-              END { print ids[1], ids[0] }')
-          fi
-          if [[ -n "$crowd" && -n "$drive" ]]; then
-            echo "Simulation CPUs $drive, crowd CPUs $crowd"
-            taskset -c "$drive" node scripts/ci-tests.mjs related HEAD^1 simulation &
-            simulation=$!
-            taskset -c "$crowd" node scripts/ci-tests.mjs related HEAD^1 isolated
-          else
-            node scripts/ci-tests.mjs related HEAD^1 isolated
-            node scripts/ci-tests.mjs related HEAD^1 simulation &
-            simulation=$!
-          fi
+          # CPU affinity cannot isolate shared memory and runner contention.
+          # Finish the frame budgets before starting any other game workload.
+          node scripts/ci-tests.mjs related HEAD^1 isolated
           node scripts/ci-tests.mjs related HEAD^1 world &
           world=$!
         fi
@@ -86,6 +66,5 @@ runs:
         npm run smoke
         if [[ "$CHECK_MODE" == pr ]]; then
           node scripts/ci-tests.mjs related HEAD^1 remaining
-          wait "$simulation"
           wait "$world"
         fi
