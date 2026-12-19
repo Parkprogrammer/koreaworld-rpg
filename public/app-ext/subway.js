@@ -507,10 +507,9 @@ function createSubwaySystem({ scene, isDriving, origin = SEOUL_ORIGIN, heightAt,
     if (todId) uN.value = SUB.tod[todId] || 0;
     if (pos) {
       nearSt = nearestSt(pos.x, pos.z, Infinity); nearD = nearSt ? nsD : Infinity;
-      // Keep station tracking for the map. Touch drivers get station actions after exiting.
-      const touch = D.body.classList.contains('mb-touch');
-      if (nearSt && nearD < 45 && !mOpen && !(touch && isDriving?.())) {
-        const compact = D.body.classList.contains('explore');
+      // Keep tracking the nearest station for the map while driving.
+      if (nearSt && nearD < 45 && !mOpen && !isDriving?.()) {
+        const touch = D.body.classList.contains('mb-touch'), compact = D.body.classList.contains('explore');
         if (pSt !== nearSt || promptTouch !== touch || promptCompact !== compact || promptCut !== cutOn) {
           pSt = nearSt; promptTouch = touch; promptCompact = compact; promptCut = cutOn;
           showPrompt(nearSt, compact, touch);
