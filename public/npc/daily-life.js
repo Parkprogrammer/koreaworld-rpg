@@ -76,9 +76,10 @@ function start(night) {
   return night ? { ene: .71, hun: .49, soc: .6, fun: .52 } : { ene: .36, hun: .39, soc: .61, fun: .6 };
 }
 
-function advance(v, night, a, b, act) {
+// bed: 잠드는 시각(bedHour, 24를 넘으면 자정 뒤). 주지 않으면 예전처럼 23시 (외출 고르기는 사람을 모르고 일과만 받는다).
+function advance(v, night, a, b, act, bed = 23) {
   const home = act === 'home_rest', work = act === 'work_focus', run = act === 'exercise_run';
-  const sleep = !home ? 0 : night ? overlap(a, b, 7, 15) : overlap(a, b, 0, 7) + overlap(a, b, 23, 24);
+  const sleep = !home ? 0 : night ? overlap(a, b, 7, 15) : overlap(a, b, Math.max(0, bed - 24), 7) + overlap(a, b, bed, 24);
   const awake = b - a - sleep;
   // 집과 일터에서 먹는 끼니도 반영한다. 실제 외출 식사와 겹치면 1에서 포화된다.
   let meal = act === 'lunch_local' ? awake : 0;
@@ -94,10 +95,10 @@ function advance(v, night, a, b, act) {
 
 // 활동을 정할 때와 상황판, 빙의 시작 때 같은 시계와 욕구를 쓴다.
 export function dailyNeeds(n, h) {
-  const night = n.plan?.[0]?.[2] === 'work_focus', v = start(night);
+  const night = n.plan?.[0]?.[2] === 'work_focus', v = start(night), bed = night ? 23 : bedHour(n);
   for (const [a, b, act] of n.plan || []) {
     if (a >= h) break;
-    advance(v, night, a, Math.min(b, h), act);
+    advance(v, night, a, Math.min(b, h), act, bed);
   }
   const met = Object.values(n.met || {}).reduce((sum, x) => sum + x, 0);
   v.soc = clamp(v.soc + .06 * (n.ties?.length || 0) + .12 * met);

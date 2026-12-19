@@ -1,7 +1,7 @@
 // 잠드는 시각: 평균은 2024년 생활시간조사(23시 28분), 사람마다 다르고, 같은 사람은 늘 같다.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { bedHour, sleepPeriod } from '../public/npc/daily-life.js';
+import { bedHour, sleepPeriod, dailyNeeds } from '../public/npc/daily-life.js';
 
 const C = JSON.parse(fs.readFileSync(new URL('../public/data/npc/seoul-citizens.json', import.meta.url), 'utf8'));
 const ai = C.npkSchemaColumns.indexOf('age');
@@ -29,4 +29,12 @@ assert.equal(sleepPeriod(L, dawn, 2), true);
 assert.equal(sleepPeriod(E, eve, 22.5), true);
 assert.equal(sleepPeriod(E, eve, 21), false);
 assert.equal(sleepPeriod({ plan: [[0, 6, 'work_focus']] }, [7, 18, 'home_rest'], 12), true, 'night shift day sleep unchanged');
+// 욕구(기운)도 같은 취침 시각을 쓴다: 늦게 자는 사람은 23시부터 자정까지 깨어 있어 기운이 덜 찬다.
+{
+  const plan = [[0, 7, 'home_rest'], [7, 18, 'work_focus'], [18, 24, 'home_rest']];
+  const sorted = [...people].sort((a, b) => bedHour(a) - bedHour(b)), early = { ...sorted[0], plan }, late = { ...sorted.at(-1), plan };
+  assert.ok(bedHour(late) > 24 && bedHour(early) < 23, 'sample has an early and a late sleeper');
+  assert.ok(dailyNeeds(early, 24).ene > dailyNeeds(late, 24).ene + .05, 'late sleeper has less energy at midnight');
+  assert.ok(dailyNeeds(early, 6.9).ene > dailyNeeds(late, 6.9).ene, 'and has slept less by morning');
+}
 console.log(`[PASS] bed-hour: named citizens mean ${mean(beds).toFixed(2)}, survey mix mean ${wm.toFixed(2)}, twenties ${m(2).toFixed(2)}, sixties ${m(6).toFixed(2)}`);
