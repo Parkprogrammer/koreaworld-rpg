@@ -100,7 +100,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     if (cur === 'msg' || hadCall) render();
     else refresh();
   });
-  const dd = p => H(p.x - P.x, p.z - P.z), dir = p => J.dir[(R(atan2(p.x - P.x, P.z - P.z) / (PI / 4)) + 12) % 8];
+  const dd = p => H(p.x - P.x, p.z - P.z), dir = p => J.dir[(R(atan2(p.x - P.x, P.z - P.z) / (PI / 4)) + 8) % 8]; // 18차 비평: +12로 방향이 거꾸로였다 (강남역에서 잠실이 '서'). 북이 -z, atan2 0이 북
   const near = (arr, n, r = Infinity) => arr.map(p => [dd(p), p]).filter(a => a[0] < r).sort((a, b) => a[0] - b[0]).slice(0, n);
   const msg = (from, t, u) => { sv.msgs.unshift({ from, t, u, at: Date.now() }); sv.msgs.length = N(sv.msgs.length, 30); sv.unread = (sv.unread || 0) + 1; save(); };
 
@@ -310,7 +310,9 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     const fare = outOf(p, R((FA.taxi + X(0, ceil((dd(p) * 1.3 - 1600) / 131)) * 100) * (G.env.tod === 'night' ? 1.2 : 1) / 100) * 100);
     return { fare, base: FA.taxi, baseM: 1600, stepM: 131, nightRate: G.env.tod === 'night' ? 1.2 : 1, platePrefix: '서울' };
   };
-  const taxiFare = p => taxiInfo(p).fare;
+  // 18차 비평: 목록에 보인 값(17,200원)과 낸 값(16,200원)이 달랐다 (보인 뒤 시계, 할증 자료, 자리가 바뀜). 3분 안에 50 m 안에서 부르면 보인 값을 그대로 받는다
+  const quoted = new Map();
+  const taxiFare = p => { const f0 = taxiInfo(p).fare; quoted.set(p.name + '|' + R(p.x) + '|' + R(p.z), [f0, P.x, P.z, performance.now()]); return f0; };
   // 깃든 시민의 자리: [아이콘, 이름표, {name, x, z}]. 지금 할 일(npc-ui life.goal), 집, 직장 순. 50 m 안에 겹치면 앞 줄에 이름표만 더한다
   let pinK = '';
   const lifePin = () => { const p = (typeof G.npc === 'function' ? G.npc() : G.npc)?.life?.pin; return p && Number.isFinite(p.x) ? p : null; };
@@ -319,7 +321,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     const out = [], add = (e, lb, a) => {
       if (!a) return; const [x, z] = a.x != null ? [a.x, a.z] : Number.isFinite(a.lat) ? toXZ(a.lat, a.lon) : []; if (!Number.isFinite(x)) return;
       const o = out.find(r => H(r[2].x - x, r[2].z - z) < 50); if (o) return void (o[1] += ', ' + lb);
-      out.push([e, lb, { name: String(a.name ?? a.label ?? lb).replace(/\s*\d+층.*$/, '') || lb, x, z }]);
+      out.push([e, lb, { name: String(a.name ?? a.label ?? lb).replace(/\s*\d+층.*$/, '') || lb, x, z, talk: !!a.talk }]);
     };
     add('🎯', T.pinGoal, L.goal); add('🏠', T.pinHome, an.home); add('💼', T.pinWork, an.work);
     return out;
@@ -327,7 +329,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
   const callTaxi = p => {
     if (trip) return toast(T.taxiBusy);
     if (dd(p) < 300) return void (close(), setNav(p)); // 300m 안은 택시 대신 걸어서 길안내: 폰을 닫아 길이 보이게, 답은 화면 알림으로
-    const info = taxiInfo(p), fare = info.fare; if (!pay(fare, T.taxi)) return;
+    const info = taxiInfo(p), qv = quoted.get(p.name + '|' + R(p.x) + '|' + R(p.z)), fare = qv && performance.now() - qv[3] < 18e4 && H(qv[1] - P.x, qv[2] - P.z) < 50 ? qv[0] : info.fare; if (!pay(fare, T.taxi)) return;
     const plate = f('plate', { r: info.platePrefix, a: 10 + hash(p.name) % 80, b: 1000 + hash(p.name + 'n') % 9000 });
     // 걸리는 분: 잡는 데 4분 + 도로 거리(직선 x 1.3) / 그 시각 도로 속도(city-interact.json taxiSpeed, 서울시 2024 통행속도). 개찰구 쪽 택시와 같은 셈
     const S = CIJ?.taxiSpeed, h = gameHour() ?? 12, kmh = !S ? 22 : SH?.roadKmh ? SH.roadKmh(S, h, Date.now(), !!SH.inCore && (SH.inCore(S, O.lat - p.z / O.kz, O.lon + p.x / O.kx) || SH.inCore(S, ...llNow().map(Number)))) : S.peak.find(([a, b]) => a <= h && h < b)?.[2] ?? S.wd;
@@ -373,7 +375,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
   // 영어 화면: 장소 이름은 사전이나 로마자로 (번역기는 이름처럼 보이지 않는 이름을 한국어로 둠, 4차 비평: 택시 목적지 19곳 중 7곳 한국어)
   // 10차 비평: 외래어 이름은 로마자 대신 사전 조각이나 종류('Building')로, 띄어쓰기만 다른 이름은 한 줄, 영어로 같아진 줄은 번호를 붙여 구분
   const nm = (t, e) => { const I = window.__i18n; return I?.on && /[가-힣]/.test(t) ? (I.place ? I.place(t, e === '🏢' ? 'Building' : '') : I.en(t)) : t; };
-  const once = l => { const s = new Set(); return l.filter(([, p]) => { const k = p.name.replace(/\s+/g, ''); return !s.has(k) && s.add(k); }); }; // 이름이 같은 곳은 가까운 하나만 (5차 비평), 띄어쓰기만 다른 것도
+  const once = l => { const s = new Set(); return l.filter(([, p]) => { const k = p.name.replace(/\s+/g, ''); return !/^(?:\d+(?:동|호)?|명소.*)$/.test(k) && !s.has(k) && s.add(k); }); }; // 18차: 동 번호('101')와 이름 없는 명소 자리('명소 서울 종로구')는 목적지 줄에서 뺀다 // 이름이 같은 곳은 가까운 하나만 (5차 비평), 띄어쓰기만 다른 것도
   // 16차 비평: 택시 줄 'SK Leaders View Building' 아래 다시 'Building'. 이름이 이미 그 종류 말로 끝나면 종류를 빼고 방향만
   const kindSub = (t, k) => { const e = window.__i18n?.on ? window.__i18n.tr(k) : k; return k && (t.endsWith(k) || e && t.toLowerCase().endsWith(String(e).toLowerCase())) ? '' : `${esc(k)}<span>, </span>`; };
   const placeRows = (fn, extra, pick = l => l, pre = '') => { const n = new Map(); return pre + pick(once(find(q))).map(([d, p]) => { let t = nm(p.name, p.e); const k = t.replace(/\s+/g, '').toLowerCase(), c = (n.get(k) || 0) + 1; n.set(k, c); if (c > 1) t += ' ' + c; return row(p.e, t, `${kindSub(t, p.k)}<span>${dir(p)}${T.dirSfx}</span>`, dist(d) + (extra ? '<br>' + extra(p) : ''), () => fn(p), 1); }).join('') || (pre ? '' : note(T.none)); };
@@ -702,7 +704,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
       if (trip) return '';
       const pin = q ? [] : taxiPins(), taxiEx = p => dd(p) < 300 ? f('walkMin', { n: X(1, R(dd(p) / 75)) }) : won(taxiFare(p));
       // 맨 위 고정 줄: 깃든 시민의 지금 할 일, 집, 직장 (11차 비평: 실제 택시 앱처럼 집과 회사가 먼저)
-      const pre = pin.map(([e, lb, p]) => row(e, nm(p.name, '') || lb, `${lb}<span>, </span><span>${dir(p)}${T.dirSfx}</span>`, dist(dd(p)) + '<br>' + taxiEx(p), () => callTaxi(p), 1)).join('');
+      const pre = pin.map(([e, lb, p]) => row(e, (p.talk && window.__i18n?.on ? window.__i18n.tr(p.name) : nm(p.name, '')) || lb, /* 18차: 사람 목표는 사람 이름 규칙 ('Choeminhyeok' 대신 'Choi Minhyeok') */ `${lb}<span>, </span><span>${dir(p)}${T.dirSfx}</span>`, dist(dd(p)) + '<br>' + taxiEx(p), () => callTaxi(p), 1)).join('');
       // 걸어갈 곳(300 m 안)은 1줄까지, 고정 줄과 같은 곳은 빼고, 5줄이 안 되면 8 km까지 넓혀 찾는다
       const pk = l => { let w = 0; return l.filter(([d, p]) => (d >= 300 || w++ < 1) && !pin.some(([, , a]) => H(a.x - p.x, a.z - p.z) < 50)); };
       // 역 앞처럼 300 m 안에 이름 있는 건물이 30곳 넘게 모인 곳은 가까운 30곳이 모두 걸어갈 곳이라 더 넓게 뽑아 거른다 (11차 비평: 강남역 2줄)
@@ -1208,7 +1210,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     const [m, t0] = ok[F(Math.random() * ok.length)], old = +me?.age >= 60, fem = /여/.test(me?.sex || '');
     const tr = x => window.__i18n?.tr?.(x) ?? x; // 영어 모드: 틀을 먼저 옮기고 채운다
     const t = fmt(tr(t0), { me: tr(m.k === 'gc' ? (fem ? '할머니' : '할아버지') : old ? (fem ? '어머니' : '아버지') : (fem ? '엄마' : '아빠')) });
-    const fc = me && npc?.citizens?.find(c => c.fam?.of === me.uuid && c.fam.k === m.k), nm = fc ? `${tr(m.l)} ${tr(fc.displayName)}` : tr(m.l); /* 가족 시민(family.js)의 이름 */
+    const fc = me && npc?.citizens?.find(c => c.fam?.of === me.uuid && c.fam.k === m.k), nm = fc ? (window.__i18n?.on ? `${tr(fc.displayName)} (${m.l === '첫째' ? 'eldest child' : String(tr(m.l)).toLowerCase()})` : `${m.l} ${fc.displayName}`) : tr(m.l); /* 18차: 영어는 'Kwon Yunseo (eldest)' ('first Kwon Yunseo'였다) */ /* 가족 시민(family.js)의 이름 */
     msg(f('famFrom', { n: nm }), t); toast(f('newText', { n: nm })); refresh();
   };
   sv.nextF = X(sv.nextF || 0, Date.now() + 15e4);

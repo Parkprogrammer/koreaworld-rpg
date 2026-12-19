@@ -369,7 +369,12 @@ export function buildHanRiverSystem(scene, origin, waterY = 3.55) {
       vp(Dp, s, 0, sT, yT, pw * 0.7, 3.4, CD, pw * 0.94, 4.4);
       if (ha > 0.2 && yT > waterY + 5) for (const sg of S) Dp(pt(s + sg * 14, 0, yT - 0.1), pt(s, 0, yT - ha * 0.5), pw * 0.86, 0.3, CD, 0, 0, pw * 0.86, ha);
     };
-    const rPiers = (d, tw, ha) => { const f = s => pier(s, deckYAt(d, s) - d.t, d.w * 0.72, tw, ha); run(d.sA + 14, d.sa - 20, 42, f); run(d.sb + 40, d.sB - 12, 42, f); };
+    const rPiers = (d, tw, ha) => {
+      const f = s => pier(s, deckYAt(d, s) - d.t, d.w * 0.72, tw, ha);
+      run(d.sA + 14, d.sa - 20, 42, f);
+      // Leave the northbound landing clear of both riverside roads.
+      run(d.sb + 40, d.sB - 12, 42, s => f(bi===4 && s===1170 ? 1159 : s));
+    };
 
     const hD = bi === 9 ? 2.4 : b.style === 'beam' && !rail ? 1.3 : 0.6;
     b.decks.forEach((d, di) => {
@@ -392,7 +397,11 @@ export function buildHanRiverSystem(scene, origin, waterY = 3.55) {
       if (!road) railBed(K, 0, 0, 3.2);
       const sides = (sg, path) => {
         const gap=d.exits?.[sg>0?1:0];
-        return gap ? [path.filter(([s])=>s<=gap[0]),path.filter(([s])=>s>=gap[1])] : [path];
+        if (!gap) return [path];
+        const runs=[];
+        for (let j=0;j<=gap.length;j+=2)
+          runs.push(path.filter(([s])=>(!j || s>=gap[j-1]) && (j===gap.length || s<=gap[j])));
+        return runs;
       };
       for (const sg of S) for (const path of sides(sg,K)) { st(Ap, path, 0.25, 0.55, sg * (dhw - 0.25), cS, 0.55); st(Ap, path, 0.1, 0.15, sg * (dhw - 0.25), W, 1.15); }
       if (road && d.med) for (let k=1;k<K.length;k++) {

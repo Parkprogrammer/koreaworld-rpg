@@ -3,6 +3,9 @@ import {roadMarkings} from './road-markings.js';
 import {setPaint,deckPaint,neighbourCrossings,forkEdges,CROSSING_FITS,fitCrossings} from './road-paint.js';
 import { prepareRamp, donghoArm, donghoGrade } from './ramp-curves.js';
 import { deckCap, easeGrade, sadangGrade, supportSpan } from './overpass-grades.js';
+import { deckKey, applyProfile } from './deck-profiles.js';
+import grades from './grades.js';
+import { mangwon, mangwonPath, mangwonPortal } from './mangwon.js';
 import { applyHdPaint } from '../traffic-ext/hd-paint.js';
 import { insidePoint, portalRamp } from './tunnel-ends.js';
 import { reset as swReset, strip, zebra } from './sidewalk-corners.js';
@@ -25,6 +28,22 @@ const onPart = (x, z, P) => {
 const polyD = (x, z, P) => { let d = 1e9; for (let i = 1; i < P.length; i++) d = min(d, segD(x, z, P[i - 1], P[i])); return d; };
 
 let box, ht, TB, han, curIn = () => 0, curV = null;
+let openings;
+
+// Surface ways omit underground segments. Reserve their entrances too,
+// including pedestrian bores. Positions below a deep roof need no cut.
+function overOpening(x,z,pad) {
+  if (!openings) return false;
+  for (const {P,Y,w} of openings) {
+    for (let i=1;i<P.length;i++) {
+      if (segD(x,z,P[i-1],P[i])>w*.5+pad) continue;
+      const [u,v,d]=dir(P[i-1],P[i]);
+      const s=max(0,min(1,((x-P[i-1][0])*u+(z-P[i-1][1])*v)/d));
+      if (ht(x,z)-Y[i-1]-(Y[i]-Y[i-1])*s<pad+2.9) return true;
+    }
+  }
+  return false;
+}
 // 교각 거부 목록(scripts/build-pier-veto.mjs): 기둥 자리가 이웃 청크에만 있는 지상 차도 위인 상판 꼭짓점. 워커는 자기 청크 도로만 알아서 따로 굽는다
 // 램프 끝 높이 상한(scripts/build-deck-ends.mjs): 워커 sk 키(4 m 칸) -> 높이. 땅 끝에서 다리 줄기를 따라 잰 거리 x 기울기라 램프가 한 조각 안에서 급히 솟지 않는다
 const DECK = await fetch(new URL('../data/deck-ends.json', import.meta.url)).then(r => r.ok ? r.json() : {})
@@ -98,7 +117,7 @@ export function mk(I, b, h) {
     const keys = ['pos','norm','col','uv','detail','idx'];
     const old = keys.map(k => road[k].buffer);
     if(crossings) fitCrossings(road,deckStart,crossings);
-    const marks=paint ? paint.finish(road) : forks?.marks || hd;
+    const marks=paint ? paint.finish(road,openings,deckStart) : forks?.marks || hd;
     const end=road.detail?.length;
     if (marks) applyHdPaint(road,marks,deckStart,han,paint?.removed);
     paint?.clear(road,deckStart,end);
@@ -111,7 +130,19 @@ export function mk(I, b, h) {
     }
   };
   f.sw = strip; f.zx = zebra; f.deck = deckPaint;
-  f.piers = buildPiers; f.p = piers; f.e = k => DECK[k]; f.h = localOverpass; f.cap = deckCap; f.x = P => loop(P) || han[15] && donghoArm(P);
+  const profiles=I.deckProfiles??grades;
+  f.h = (P,Y,r,crossing) => {
+    // The offline solver must preserve existing local tie-ins and their
+    // neighbours' common endpoints. No array copy in a live worker.
+    const before=I.deckPins && Y.slice();
+    localOverpass(P,Y,r,crossing);
+    if (r.f & 128) {
+      if (before && before.some((h,i)=>h!==Y[i])) I.deckPins.add(deckKey(P,r));
+      const p=profiles[deckKey(P,r)];
+      if (p) applyProfile(P,Y,p);
+    }
+  };
+  f.piers = buildPiers; f.p = piers; f.e = k => DECK[k]; f.cap = deckCap; f.x = P => loop(P) || han[15] && donghoArm(P);
   return f;
 }
 
@@ -642,6 +673,8 @@ function build(items, ch, [B, ways]) {
   const mine = items.filter(it => polyD(cx0 + 250, cz0 + 250, it.P) < 360); // 긴 터널은 점이 멀어도 경로가 지나가면 포함
   const out = [];
   curIn = inCh;
+  openings=near && mine.filter(it=>it.t===3 || it.t===4 || it.t===8);
+  if (!openings?.length) openings=null;
   const vv = VETO[ch.tx + ',' + ch.tz]; curV = null;
   if (vv) { curV = new Set(); for (let i = 0; i < vv.length; i += 2) curV.add(vv[i] + ',' + vv[i + 1]); }
   if (!mine.length || !near && mine.every(it => it.t != 2)) return;
@@ -755,6 +788,10 @@ function build(items, ch, [B, ways]) {
 
     if (t > 2) {
       if (!near || t == 5) continue;
+      if ((t===4 && mangwon(P[0])) || (t===8 && mangwonPath(P[0]))) {
+        if (inCh(P[0])) mangwonPortal(B,box,ext,P,Y,t===8,ASP);
+        continue;
+      }
       if (t == 8) { pedTube(P, Y, w); continue; }
       if (t == 9) continue;
       if (t == 12) {
@@ -970,10 +1007,11 @@ function barriers(B, ways, nbHit, ramps, profileFor, grid25, eAt) {
       path.push(b);
     }
     const l = r.flags >> 5 & 3; // RFLAG_LAYER_MASK
-    const ys = profileFor({c:r.c, f:r.flags, x:true, l, dh:l === 3 ? 0 : TB[17][1][l]}, path)?.[0];
+    const ys = profileFor({c:r.c, w:r.w, f:r.flags, x:true, l, dh:l === 3 ? 0 : TB[17][1][l]}, path)?.[0];
     return {path, ys};
   }
   function joins(x, z, p, nx, nz, hw) {
+    if (overOpening(x,z,1.2)) return true;
     if (nbHit(x, z, 1.2, [p[0], p[1], nz, -nx, hw])) return true;
     const near = y => y != null && abs(y - ht(x,z)) < 1.65;
     for (const s of eAt(x,z)) if (near(deckAt(x,z,1.2,...s))) return true;
@@ -989,7 +1027,7 @@ function barriers(B, ways, nbHit, ramps, profileFor, grid25, eAt) {
   medianBarriers(B, ways, curIn, joins);
 }
 export function medianBarriers(B, ways, inCh, joins) {
-  const hw0 = ways.filter(r => r.c == 0 && !r.b && !r.ys && r.pts.length > 1);
+  const hw0 = ways.filter(r => r.c == 0 && !r.b && !r.ys && !r.t && r.pts.length > 1);
   if (!hw0.length) return;
   const others = ways.filter(r => r.c <= 7 && !r.ys && r.pts.length > 1);
   for (const q of others) { let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (const [x, z] of q.pts) { x0 = min(x0, x); x1 = max(x1, x); z0 = min(z0, z); z1 = max(z1, z); } const e = q.w * .5 + 1.3; q.bb = [x0 - e, z0 - e, x1 + e, z1 + e]; }
@@ -1106,6 +1144,7 @@ function piers(B, P, ys, w, openFn, onGround) {
         abs((px-7443.7)*.94192+(pz-4939.5)*.33583 - (cdStation(P[i])*.01-3))<7) continue;
     const [ux, uz] = dir(P[i - 1], P[i + 1]), nx = -uz, nz = ux, capY = ys[i] - 2.45, two = w > 16, cols = two ? [-w * .22, w * .22] : [0];
     const op = (x, z) => openFn(x, z, capY, nz, -nx, 1);
+    if (openings && cols.some(o=>overOpening(px+nx*o,pz+nz*o,1.65))) continue;
     // 기둥은 아래 차도(지상 도로 c<=4) 위에 세우지 않는다. 기둥 둘짜리(넓은 상판)도 기둥마다 본다 (서울로7017 아래 차로 한가운데 기둥)
     if (curV?.has(Math.round(px * 2) + ',' + Math.round(pz * 2)) || op(px, pz) || (two ? cols.some(co => onGround?.(px + nx * co, pz + nz * co, 1.4)) : onGround?.(px, pz, 1.4))) continue;
     // 코핑: 윗면 폭 W, 아래 기둥 쪽으로 좁아짐 (높이 1.5 m, 깊이 1.9 m)
