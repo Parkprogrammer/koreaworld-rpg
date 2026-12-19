@@ -6,16 +6,16 @@
 //   창(집 꾸미기, 목표, 능력, 일기)은 처음 열 때 life-ui.js 로 받는다. 시작 때는 욕구 시계와 기분 알약만 돈다.
 //   API: window.__game.life = { open(tab), close, toggle, state, act(fx, detail), mood() }
 // 문구, 수치, 가구 목록: public/data/life.json (놀이용 설계값)
-const D = globalThis.document, U = p => new URL(p, D.baseURI).href, $ = id => D.getElementById(id);
-const { max, min, round, floor, hypot, sqrt, random } = Math;
+import { loadRoom } from '../ui/room-transition.js';
+const D = globalThis.document, U = p => new URL(p, D.baseURI).href;
+const { max, min, round, floor, hypot, sqrt } = Math;
 const cl = (v, a = 0, b = 100) => max(a, min(b, v));
-const esc = s => String(s ?? '').replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
 const fill = (s, v) => String(s).replace(/\{(\w+)\}/g, (_, k) => v[k] ?? '');
 const KEY = 'seoulworld-rpg.life.v1', PKEY = 'seoulworld-rpg.phone.v1', UKEY = 'seoulworld.ui.v1';
 const ldJ = (k, fb) => { try { return JSON.parse(localStorage.getItem(k)) ?? fb; } catch { return fb; } };
 const kstDay = () => new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10);
 const kstClock = () => { const h = window.__game?.clockH?.(), m = Math.floor(h * 60) % 1440; return h >= 0 ? String(m / 60 | 0).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0') : new Date(Date.now() + 9 * 36e5).toISOString().slice(11, 16); }; // 일기 시각 = 게임 시계
-const PILL_CSS = "#life-pill { position: fixed; left: 12px; bottom: 132px; z-index: 31; display: flex; align-items: flex-end; gap: 3px; padding: 5px 9px 6px 6px; border: 0; border-radius: 99px; background: #111827cc; box-shadow: 0 4px 14px #0004; cursor: pointer; backdrop-filter: blur(6px); } #life-pill:hover { background: #1f2937ee; } #life-pill .lp-m { font-size: 20px; line-height: 22px; margin-right: 3px; } #life-pill i { width: 5px; height: 20px; border-radius: 3px; background: linear-gradient(to top, var(--c) var(--v), #ffffff26 var(--v)); } body.photo-mode #life-pill { display: none; } body.mb-touch #life-pill { left: 8px; bottom: auto; top: calc(env(safe-area-inset-top, 0px) + 104px); padding: 4px 7px 5px 5px; } body.mb-touch:has(#toast[style*='opacity: 1']) #life-pill { visibility: hidden; }";
+const PILL_CSS = ".life-meters{display:contents}#life-pill { position: fixed; left: 12px; bottom: 132px; z-index: 31; display: flex; align-items: flex-end; gap: 3px; padding: 5px 9px 6px 6px; border: 0; border-radius: 99px; background: #111827cc; box-shadow: 0 4px 14px #0004; cursor: pointer; backdrop-filter: blur(6px); } #life-pill:hover { background: #1f2937ee; } #life-pill .lp-m { font-size: 20px; line-height: 22px; margin-right: 3px; } #life-pill i { width: 5px; height: 20px; border-radius: 3px; background: linear-gradient(to top, var(--c) var(--v), #ffffff26 var(--v)); } body.photo-mode #life-pill { display: none; } body.mb-touch #life-pill { left: 8px; bottom: auto; top: calc(env(safe-area-inset-top, 0px) + 104px); padding: 4px 7px 5px 5px; } body.mb-touch:has(#toast[style*='opacity: 1']) #life-pill { visibility: hidden; }";
 export const shade = (hex, f) => { const n = parseInt(hex.slice(1), 16), c = s => cl(round(((n >> s) & 255) * f), 0, 255); return `rgb(${c(16)},${c(8)},${c(0)})`; };
 
 /** 부분 저장(예: 몸 전환 시 시드, 구버전 저장)에서 누락된 중첩 필드를 기본값으로 안전하게 채운다 */
@@ -48,7 +48,6 @@ export async function createLife({ G = window.__game, toast = t => G?.toast?.(t)
   const has = p => sv.perk.includes(p);
   const Q = () => G.ensureQuests?.().catch(() => null);
   const addWon = async w => { const q = await Q(); return q?.addWon ? q.addWon(w) : true; };
-  const wonNow = async () => (await Q())?.state?.won ?? 0;
   const home = () => ldJ(PKEY, {})?.home || null;
   const contacts = () => ldJ(PKEY, {})?.ct || [];
   const homeD = () => { const h = home(); return h && st?.pos ? hypot(h.x - st.pos.x, h.z - st.pos.z) : Infinity; };
@@ -146,11 +145,14 @@ export async function createLife({ G = window.__game, toast = t => G?.toast?.(t)
   D.head.appendChild(Object.assign(D.createElement('style'), { textContent: PILL_CSS }));
   const pillEl = D.createElement('button'); pillEl.type = 'button'; pillEl.id = 'life-pill'; pillEl.title = `${T.pill} (Shift+J)`;
   pillEl.onclick = () => toggle(); D.body.appendChild(pillEl);
+  const meters = D.createElement('span');
+  meters.className = 'life-meters';
+  pillEl.appendChild(meters);
   let pillH = '';
   function pill() {
     const m = moodOf(moodScore());
     const h = `<span class=lp-m>${m[1]}</span>` + J.needs.map(([k, i]) => `<i title="${i}" style="--v:${sv.n[k].toFixed(0)}%;--c:${sv.n[k] < 20 ? '#ef4444' : sv.n[k] < 45 ? '#f59e0b' : '#22c55e'}"></i>`).join('');
-    if (h !== pillH) pillEl.innerHTML = pillH = h; // 바뀔 때만 DOM을 건드린다
+    if (h !== pillH) meters.innerHTML = pillH = h; // 바뀔 때만 DOM을 건드린다
   }
   pill();
 
@@ -173,7 +175,8 @@ export async function createLife({ G = window.__game, toast = t => G?.toast?.(t)
   // 폰 앱
   const app = { id: 'life', e: '🙂', l: '생활', c: '#db2777', render: ui => {
     const s = moodScore(), m = moodOf(s), a = J.asp.find(x => x[0] === sv.asp), op = t => () => { ui.close?.(); show(t); };
-    return ui.card(`${m[1]} ${m[2]}`, ui.m(J.needs.map(([k, i, l]) => `${i} ${l} ${sv.n[k].toFixed(0)}`).join(', ')))
+    return ui.card(`${m[1]} ${m[2]}`, '') + ui.card('', J.needs.map(([k, i, l]) =>
+      `<label class=need><span>${i} ${l}</span><meter min="0" max="100" value="${sv.n[k]}"></meter><b>${sv.n[k].toFixed(0)}</b></label>`).join(''))
       + (a ? ui.card(`${a[1]} ${a[2]}`, ui.m(fill(T.stage, { k: min(sv.ast + 1, a[5].length), c: metric(a[4]), g: a[5][min(sv.ast, a[5].length - 1)] }))) : '')
       + ui.btn('🙂 나의 생활 열기', op('me'), 'g') + ui.btn('🏡 우리 집 꾸미기', op('home'), 'k') + ui.btn('🌟 인생 목표', op('goal'), 'k') + ui.note(`💖 ${round(sv.hp)}. 컴퓨터에서는 Shift+J 로도 엽니다.`);
   } };
@@ -183,11 +186,26 @@ export async function createLife({ G = window.__game, toast = t => G?.toast?.(t)
   // 집 가구 한 번 쓰기 (public/home 3D 실내): [동사, 욕구 변화, 기분 효과, 능력, 경험치]
   function apply(u, t) { const [verb, need, ml, sk, xp] = u; addNeeds(need); if (ml) addMl(ml); gainSk(sk, xp); log(t || verb); save(); pill(); checkGoal(); refresh(); }
   // 우리 집 3D 실내: 계약한 집 건물 가까이(30m)에서 E로 들어간다. 모듈은 처음 들어갈 때 받는다
-  let homeP = null;
+  let homeP = null, retryHome = '';
   G.enterHome = async () => {
     const h = home(); if (!h) { toast(T.homeNone); return false; }
-    if (hypot(h.x - st.pos.x, h.z - st.pos.z) > 30) { await G.teleport?.(h.x, h.z); await new Promise(r => setTimeout(r, 1500)); }
-    return (homeP ||= import(U('home/home.js')).then(m => m.createHome(G)).catch(e => { homeP = null; throw e; })).then(m => m.enter());
+    if (G.home?.active) return true;
+    try {
+      return await loadRoom('home', '우리 집', async () => {
+        if (hypot(h.x - st.pos.x, h.z - st.pos.z) > 30) {
+          await G.teleport?.(h.x, h.z);
+          await new Promise(r => setTimeout(r, 1500));
+        }
+        const room = await (homeP ||= import(U('home/home.js') + retryHome).then(m => m.createHome(G)));
+        return room.enter({ loading: true });
+      });
+    } catch (error) {
+      homeP = null;
+      retryHome = '?retry=' + Date.now();
+      toast('집에 들어갈 수 없어요. 다시 시도해 주세요.');
+      console.warn('[home]', error);
+      return false;
+    }
   };
   G.ensureInteract?.().then(ci => ci?.register?.({ near(x, z, out) {
     const h = home(); if (!h || G.home?.active || st.mode !== 'walk') return;

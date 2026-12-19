@@ -13,9 +13,8 @@
 // - Slipways: the queue runs along a regional road up to 60 m from the quay (the bake); a concrete strip SLIP_W wide joins the quay
 //   point (and SLIP_OUT m on under the ferry's ramp) to the queue head and the exit lane, on the ground, laid once that end's terrain is in.
 // Draw calls: ferries 1, cars 1 (instanced, only within SHOW_R of a route), slipways 1 (all ends in one mesh).
-// THREE here is src/three-ns.js (picked exports): a BufferAttribute flagged as instanced is the same thing to the renderer
-const iba = (T, a, n) => { if (T.InstancedBufferAttribute) return new T.InstancedBufferAttribute(a, n); const b = new T.BufferAttribute(a, n); b.isInstancedBufferAttribute = true; b.meshPerAttribute = 1; return b; };
-const { hypot, sin, cos, atan2, floor, min, max, sqrt, PI } = Math;
+import { iba, box } from './vehicle-geometry.js';
+const { hypot, sin, cos, atan2, min, max, sqrt, PI } = Math;
 
 // hull half length and half width the bake checks on water (the model hull is 40 x 11 m; the thin ramps reach 23.4 m and may overhang the quay)
 import { lunarEve, lunarPhase, summerPeak } from '../lib/kr-holidays.js';
@@ -94,13 +93,6 @@ export function boardPlan(P, n) {
 }
 
 // ── model ──
-function box(G, x, y, z, sx, sy, sz, col) {
-  const X = [x - sx / 2, x + sx / 2], Y = [y, y + sy], Z = [z - sz / 2, z + sz / 2], v = (i, j, k) => [X[i], Y[j], Z[k]];
-  const quad = (a, b, c, d) => { G.p.push(...a, ...b, ...c, ...a, ...c, ...d); for (let k = 0; k < 6; k++) G.c.push(...col); };
-  quad(v(0, 0, 1), v(1, 0, 1), v(1, 1, 1), v(0, 1, 1)); quad(v(1, 0, 0), v(0, 0, 0), v(0, 1, 0), v(1, 1, 0));
-  quad(v(1, 0, 1), v(1, 0, 0), v(1, 1, 0), v(1, 1, 1)); quad(v(0, 0, 0), v(0, 0, 1), v(0, 1, 1), v(0, 1, 0));
-  quad(v(0, 1, 1), v(1, 1, 1), v(1, 1, 0), v(0, 1, 0)); quad(v(0, 0, 0), v(1, 0, 0), v(1, 0, 1), v(0, 0, 1));
-}
 // small double-ended car ferry, about 40 x 11 m (47 m over the ramps): dark blue hull, grey open car deck with white bulwarks, flat ramps at both ends,
 // a white bridge tower on the +x side (window bands, wheelhouse, mast). Deck lanes x -3.1 and -0.6. Water line y 0.
 function carFerry() {
@@ -115,14 +107,35 @@ function carFerry() {
   box(G, 3.9, 7.88, 0, 0.16, 3, 0.16, [0.8, 0.8, 0.78]);
   return G;
 }
-// passenger car about 4.5 m (body tinted per instance, dark cabin glass, wheels), front +z: the shape of the car in
-// public/traffic-ext/fuel-stations.js (main 4c9035945), boxes only
+// passenger car about 4.5 x 1.8 x 1.45 m (body tinted per instance, dark glass, wheels), front +z. 2026-12-19: side silhouette
+// (bumpers, bonnet, raked windscreen, roof, rear screen, boot) pushed out across the width instead of two boxes; glass on its edges and
+// on both sides, 8-sided wheels in arches. About 150 triangles.
 function car() {
-  const G = { p: [], c: [] }, Wc = [1, 1, 1], D = [0.06, 0.07, 0.09], K = [0.12, 0.12, 0.13];
-  box(G, 0, 0.3, 0, 1.78, 0.62, 4.5, Wc); box(G, 0, 0.92, -0.25, 1.55, 0.55, 2.3, Wc);
-  box(G, 0, 0.95, 0.92, 1.45, 0.45, 0.04, D); box(G, 0, 0.95, -1.42, 1.45, 0.42, 0.04, D); for (const s of [-1, 1]) box(G, s * 0.785, 0.97, -0.25, 0.02, 0.4, 2.0, D);
-  box(G, 0, 0.22, 2.24, 1.7, 0.2, 0.06, K); box(G, 0, 0.22, -2.24, 1.7, 0.2, 0.06, K);
-  for (const s of [-1, 1]) for (const z of [1.4, -1.4]) box(G, s * 0.8, 0, z, 0.22, 0.64, 0.64, K);
+  const G = { p: [], c: [] }, Wc = [1, 1, 1], D = [0.06, 0.07, 0.09], K = [0.12, 0.12, 0.13], L = [0.95, 0.92, 0.8], R = [0.6, 0.05, 0.04];
+  const tri = (a, b, c, col) => { G.p.push(...a, ...b, ...c); for (let k = 0; k < 3; k++) G.c.push(...col); };
+  // [z, y] round the side outline (front +z), edge colour from that point to the next
+  const S = [[-2.25, 0.25, K], [-2.27, 0.62, Wc], [-2.05, 0.82, Wc], [-1.75, 0.86, D], [-1.05, 1.4, Wc], [0.45, 1.44, D], [1.2, 0.95, Wc], [2.05, 0.8, Wc], [2.27, 0.6, K], [2.25, 0.25, K]];
+  const hw = 0.89, n = S.length;
+  for (let i = 0; i < n; i++) {
+    const [z0, y0, col] = S[i], [z1, y1] = S[(i + 1) % n], a = [hw, y0, z0], b = [hw, y1, z1], c = [-hw, y1, z1], d = [-hw, y0, z0];
+    const tw = y0 > 0.85 && y1 > 0.85 ? 0.12 : 0; // the cabin narrows above the waist
+    a[0] -= tw; b[0] -= tw; c[0] += tw; d[0] += tw;
+    tri(a, c, b, col); tri(a, d, c, col);
+  }
+  for (const s of [-1, 1]) {
+    // side panel in two convex pieces: body below the waist, cabin above it
+    const x = s * hw, xc = x - s * 0.12, fan = (P, col) => { for (let i = 1; i + 1 < P.length; i++) s > 0 ? tri(P[0], P[i], P[i + 1], col) : tri(P[0], P[i + 1], P[i], col); };
+    fan([[-2.25, 0.25], [2.25, 0.25], [2.27, 0.6], [2.05, 0.8], [1.2, 0.95], [-1.75, 0.86], [-2.05, 0.82], [-2.27, 0.62]].map(([z, y]) => [x, y, z]), Wc);
+    fan([[-1.75, 0.86], [1.2, 0.95], [0.45, 1.44], [-1.05, 1.4]].map(([z, y]) => [xc, y, z]), Wc);
+    const g = [[-1.62, 0.9], [-1.0, 1.33], [0.42, 1.37], [1.05, 0.92]].map(([z, y]) => [s * (hw - 0.115), y, z]);
+    s > 0 ? (tri(g[0], g[1], g[2], D), tri(g[0], g[2], g[3], D)) : (tri(g[0], g[2], g[1], D), tri(g[0], g[3], g[2], D));
+    for (const z of [-2.28, 2.28]) { const q = Math.sign(z); box(G, s * 0.62, 0.62, z + q * 0.005, 0.32, 0.12, 0.02, q > 0 ? L : R); }
+    for (const z of [1.38, -1.38]) {
+      const r = 0.32, ring = side => Array.from({ length: 8 }, (_, i) => [s * 0.8 + side * 0.11, r + r * Math.sin(i * Math.PI / 4), z + r * Math.cos(i * Math.PI / 4)]), A = ring(-1), B = ring(1);
+      for (let i = 0; i < 8; i++) { const j = (i + 1) % 8; tri(A[i], B[j], B[i], K); tri(A[i], A[j], B[j], K); }
+      for (let i = 1; i < 7; i++) s > 0 ? tri(B[0], B[i + 1], B[i], [0.5, 0.5, 0.52]) : tri(A[0], A[i], A[i + 1], [0.5, 0.5, 0.52]);
+    }
+  }
   return G;
 }
 // deck slot k of a load that drove on at end e: lane x, along z (first car goes deepest), facing (+1 = +z)
