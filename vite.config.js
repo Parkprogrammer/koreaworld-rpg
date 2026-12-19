@@ -1,3 +1,4 @@
+import { propBounds } from './scripts/prop-bounds.mjs';
 import { publicModulesPlugin } from './scripts/vite-public-modules.mjs';
 import { threeQuietPlugin } from './scripts/vite-three-quiet.mjs';
 import fs from 'node:fs';
@@ -67,7 +68,10 @@ function sharedChunkWorkerPlugin() {
 
 export default {
   base: './',
-  define: { __HAS_BUILDING_ERA__: JSON.stringify(fs.existsSync('public/data/bldg-era.bin')) },
+  define: {
+    __PROP_BOUNDS__: JSON.stringify(propBounds),
+    __HAS_BUILDING_ERA__: JSON.stringify(fs.existsSync('public/data/bldg-era.bin')),
+  },
   resolve: {
     // Roll down the original ESM modules so unused Three.js exports can be removed individually.
     alias: [{ find: /^three$/, replacement: 'three/src/Three.js' }],

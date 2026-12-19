@@ -434,6 +434,7 @@ let changingWorld = false;
 async function safeTeleport(x, z, label, lat, lon, options) {
   if (border.busy || changingWorld) return false;
   tmp.set(x, 0, z); clampW(tmp);
+  streetProps.preload?.(tmp); // Fetch regional layers alongside destination terrain.
   let tx = tmp.x, tz = tmp.z;
   // A frame at the old position can evict the destination's walking
   // surfaces during ensureInitial, even on a jump between two KP sites.
