@@ -215,6 +215,18 @@ To replace the runtime packs, use `--write` in place of both `--check` flags in 
 
 게임용 파일을 교체할 때는 두 `--check`를 순서대로 `--write`로 바꿔 실행한 뒤 다시 검사합니다. 두 검사는 게임 속 교량 끝의 단차와 노면 사이 높이 차이를 측정합니다. 실제 통과 높이나 통행 규제를 보증하지 않습니다.
 
+### 서울 접속부와 지하차도
+
+전국 도로를 굽기 전에 서울 청크와 지형을 확정합니다. 여의하류 IC를 다시 만들 때는 `node scripts/fit-yeoui-interchange.mjs --write`, `node scripts/link-map-road-gaps.mjs`, `node scripts/build-deck-ends.mjs`, `node scripts/build-pier-veto.mjs` 순서로 실행합니다. 통로의 높이와 기둥 간격은 추정값입니다. A2로 확인한 차로와 추정한 구조물 사이의 여유를 `node tests/yeoui-interchange.mjs`로 검사합니다.
+
+전국 도로 보정 단계가 서울 경계에서 원본 도로의 진행 방향과 지나는 층을 비교해 두 자료를 잇습니다. `node scripts/join-seoul-edge-roads.mjs --check`는 구운 결과만으로 경계 양쪽의 노면이 닿는지 검사합니다. 도로 중심선이 일치하는지와 모든 회전이 가능한지는 별도의 검사가 필요합니다. 오류가 있으면 원본 연결을 확인하고 위의 전국 도로와 차선 생성 단계를 다시 실행합니다.
+
+### Seoul boundaries and underpasses
+
+Finish the Seoul chunks and terrain before fitting regional roads. For Yeouiharyu IC run `node scripts/fit-yeoui-interchange.mjs --write`, `node scripts/link-map-road-gaps.mjs`, `node scripts/build-deck-ends.mjs` and `node scripts/build-pier-veto.mjs` in order. Headroom and pillar spacing are estimates. Run `node tests/yeoui-interchange.mjs` to check the clearance between the A2 lane envelopes and the modelled structures.
+
+The regional fit compares the source direction and level at the Seoul boundary. Run `node scripts/join-seoul-edge-roads.mjs --check` to test pavement contact in the packed geometry. Centre line alignment and legal turns require separate checks. If a seam fails, inspect the source connection and rerun the regional and paint builds above.
+
 ## Option A. Check V-World WFS availability
 
 Test a small area first to check layer coverage. The fetcher requests WFS 1.1.0 GetFeature from `https://api.vworld.kr/req/wfs`. HTTP 503 leaves both key validity and layer availability undetermined.

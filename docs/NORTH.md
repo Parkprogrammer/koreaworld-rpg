@@ -12,9 +12,9 @@ The KP dataset has independent terrain, structures, roads and rail. Its geograph
 
 Choose **North Korea** on the start map, then a city. The approaches in Pyongyang, Kaesong, Sinuiju and Wonsan face the central square, south gate, railway bridge and sea walk. In-game search covers 28 cities plus individual sights. Try Taedong River, Pyongyang Station, Mirae Scientists Street and Ryomyong Street. Pedestrians provide ambient movement and carry no resident records or demographic weights.
 
-장소 검색(`/`)에서 입력란을 비우고 북한의 **명소 더보기**를 누르면 현재 위치에서 가까운 순서대로 볼 수 있다. 주제를 눌러 목록을 좁힌 뒤 장소를 고른다. 개성 바로가기는 남대문, 백두산 바로가기는 장군봉 천지 전망길로 이어진다. 목록은 지도에 쓰는 지명 자료를 공유하며 남쪽에서 북쪽으로 이동하기 전에 확인을 받는다.
+장소 검색(`/`)에서 입력란을 비우고 북한의 **명소 더보기**를 누르면 현재 위치에서 가까운 순서대로 볼 수 있다. 주제를 눌러 목록을 좁힌 뒤 장소를 고른다. 이동하기 전에 **관람 포인트**를 펼치면 그곳에서 볼 만한 세부와 추정한 부분을 읽을 수 있다. 설명은 처음 펼칠 때만 따로 받는다. 개성 바로가기는 남대문, 백두산 바로가기는 장군봉 천지 전망길로 이어진다. 목록은 지도에 쓰는 지명 자료를 공유하며 남쪽에서 북쪽으로 이동하기 전에 확인을 받는다. **사진 명소**에는 건축물이나 경관을 다른 각도에서 볼 수 있는 지점이 있다. 지도에서 위치를 확인하고 걸어서 도착하면 카메라가 그쪽을 향한다. 최근 목록에서도 같은 방향으로 돌아온다. 비행 중에는 시점이 바뀌지 않는다.
 
-Open search (`/`) with an empty field and choose **More sights** in the North Korea row. Results start with the nearest locations. Select a topic and then a site. The Kaesong shortcut goes to the south gate and the Paektu shortcut to the lake outlook on Changgun Peak. Browsing uses the map's directory of names. Travel from the south still requires confirmation.
+Open search (`/`) with an empty field and choose **More sights** in the North Korea row. Results start with the nearest locations. Select a topic and then a site. Open **What to look for** before travelling to read about details and estimates. The notes load on first expansion. The Kaesong shortcut goes to the south gate and the Paektu shortcut to the lake outlook on Changgun Peak. Browsing uses the map's directory of names. Travel from the south still requires confirmation. Choose **Photo spot** to see a site from another angle. Check the pin on the map before travelling. On foot, the camera turns toward the subject on arrival, including return visits from the recent list. In flight, the camera keeps its heading.
 
 평양, 원산, 청진의 전차는 OpenStreetMap에 등록된 10개 운행 방향의 선로와 정류장을 따른다. 외관, 배차 간격, 속도, 정차 시간은 장면용 추정이다. 실제 시간표나 운행 여부를 나타내지 않는다.
 

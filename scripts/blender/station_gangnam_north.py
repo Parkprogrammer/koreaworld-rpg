@@ -17,7 +17,7 @@ from station_storeys import fit_rooms, vestibule
 BACKING = .118
 
 
-def north_block(name, panes, labels, design, decorate=None, screens=False, finishes=None):
+def north_block(name, panes, labels, design, decorate=None, screens=False, finishes=None, roof=plant_room):
     lots = json.loads(subprocess.check_output(['node','scripts/fit-gangnam-crossing.mjs','--plan']))
     scene = Building('gangnam-'+name, light=1.03)
     if screens:
@@ -47,7 +47,7 @@ def north_block(name, panes, labels, design, decorate=None, screens=False, finis
     for index,build in design.items():
         site = lots[str(index)]
         build(scene,site)
-        plant_room(scene,site,index)
+        roof(scene,site,index)
         scene.hosts.append((labels[index],site['ring'],min(site['street'])-1.2,site.get('referenceTop',site['top'])))
     scene.export()
 

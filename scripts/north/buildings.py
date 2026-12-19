@@ -26,6 +26,8 @@ EXCLUDE.update(('w119268977','w594258033','w594289526','r2637289','r6150373','w1
                 'w594260893','w594260895','w594323369','w594323370'))
 # Raised gallery at the Sci-Tech Complex and two roofs with surveyed outlines.
 EXCLUDE.update(('r10861491', 'r10861492', 'w940418225'))
+# Each pair of Ryomyong towers shares a single mapped shopping podium.
+EXCLUDE.update(('w1176255373', 'w1176290148', 'w1178153346'))
 # The supplementary outline extends 8.5 m into the six lanes of Ponghwa
 # Street (w776601926). Keep the mapped 16-storey w362489724 behind it.
 EXCLUDE.add('bdf8e511-5917-47df-87f2-751ecf1d2b36')
