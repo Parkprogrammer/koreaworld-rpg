@@ -3,23 +3,86 @@
 const SIZE = 384, LIMIT = 8;
 const CSS = `
 #god-wish .film,#god-wish.framing>:is(.wm,.ws,.duo){display:none}
-#god-wish.framing{padding-right:10px;pointer-events:auto;width:min(246px,48vw);border-color:#76e6ce88;background:#11282def}
-#god-wish.framing .film{display:block;color:#f5fffc;line-height:1.45}
-#god-wish .film h4{font:inherit;color:#9bf4da;font-weight:800;padding:0 24px 0 0;margin:0;min-height:28px}
-#god-wish .film p{margin:4px 0 6px}
-#god-wish .film .row{display:flex;align-items:center;gap:5px}
-#god-wish .film button{cursor:pointer;flex:auto;min-height:32px;padding:4px;border:none;border-radius:8px;font:inherit;color:inherit;background:#ffffff18;line-height:1.3}
-#god-wish .film button.shutter{color:#103c38;background:#96f0d9;font-weight:800}
-#god-wish .film button:active{opacity:.7}
-#god-wish .film button:disabled{cursor:wait;opacity:.65}
-#god-wish .film .meter{font-variant-numeric:tabular-nums;color:#9bf4da;font-weight:700}
-#god-wish .film canvas{display:block;width:100%;border-radius:2px;aspect-ratio:1}
-#god-wish .film .pair>*{position:relative;background:#fff9ea;color:#173c39;flex:1;min-width:0;padding:3px;border-radius:4px}
-#god-wish .film .pair .fav:after{content:"♥";position:absolute;right:4px;bottom:4px;font-size:14px;color:#ff786c;text-shadow:0 1px 4px #450909}
-#god-wish .film .thumb{flex:none;width:44px;border:2px solid #fff9ea}
-#god-wish .film .note{color:#b8d6d0;font-size:10px}
+#god-wish.framing{
+  box-sizing:border-box;width:254px;padding:10px 12px 12px;pointer-events:auto;
+  color:var(--ink,#f8fafc);background:rgba(10,13,20,.95);border:1px solid var(--line-hi,#ffffff38);
+  border-radius:14px;box-shadow:0 4px 16px #04102244;overflow-y:auto;overscroll-behavior:contain;
+  font:550 13px/1.5 "Pretendard Variable",system-ui,sans-serif;word-break:keep-all;text-wrap:pretty
+}
+body.explore:not(.mb-touch) #god-wish.framing{left:var(--edge-x);bottom:72px;max-height:calc(100dvh - 108px)}
+body.mb-touch #god-wish.framing{padding:10px!important;font-size:12px!important}
+body.mb-port:has(#god-wish.framing){--film-width:clamp(168px,43vw,222px)}
+@media(max-height:820px){
+  body.mb-port:has(#god-wish.framing) #toast{
+    left:auto!important;right:var(--end-x,12px)!important;
+    max-width:calc(100vw - var(--film-width) - var(--edge-x,12px) - var(--end-x,12px) - 8px)!important;
+    padding:8px 10px
+  }
+}
+body.mb-port #god-wish.framing{
+  left:var(--edge-x,12px);bottom:calc(184px + var(--mb-b,0px));width:var(--film-width);
+  touch-action:pan-y;max-height:max(140px,calc(100dvh - var(--mb-stack,160px) - 204px - var(--mb-b,0px)))
+}
+#god-wish.framing .film{display:block;text-shadow:none}
+#god-wish .film h4{
+  position:relative;display:flex;align-items:center;flex-wrap:wrap;gap:0 7px;
+  min-height:24px;margin:0 0 6px;padding:0 26px 0 23px;
+  font-size:14px;font-weight:750;line-height:1.35
+}
+#god-wish .film h4::before{
+  content:"";position:absolute;left:0;width:17px;height:17px;background:#a8deff;mask:var(--icon-camera) center/contain no-repeat
+}
+#god-wish .film h4 span{color:var(--ink-2,#cbd5e1);font-size:12px;font-weight:500}
+#god-wish.framing .hd{
+  display:flex;align-items:center;justify-content:center;z-index:1;top:4px;right:4px;width:36px;height:36px;
+  font-size:0;line-height:0;background:transparent;color:var(--ink-2,#cbd5e1)
+}
+#god-wish.framing .hd::before{
+  content:"";width:7px;height:7px;transform:translateY(-2px) rotate(45deg);border:solid currentColor;border-width:0 2px 2px 0
+}
+#god-wish .film p{margin:0 0 9px;color:var(--ink-2,#cbd5e1)}
+#god-wish .film .row{display:flex;align-items:center;gap:8px}
+#god-wish .film .hint{margin-bottom:8px}
+#god-wish .film .hint p{margin:0}
+#god-wish .film button{
+  cursor:pointer;flex:auto;min-height:36px;padding:6px;border:0;border-radius:9px;
+  font:inherit;font-weight:650;color:inherit;background:#ffffff14;line-height:1.35;text-shadow:none
+}
+#god-wish .film .shutter{color:#090d14;background:var(--ink,#f8fafc);font-weight:750}
+@media(hover:hover){
+  #god-wish.framing .hd:hover,#god-wish .film button:hover{background:#ffffff29}
+  #god-wish .film .shutter:hover{background:#ddecf9}
+}
+#god-wish.framing button:focus-visible{outline:2px solid #8fdafa;outline-offset:2px}
+#god-wish.framing button:active{opacity:.75}
+#god-wish .film button[aria-busy]{cursor:wait;opacity:.65}
+#god-wish .film .meter{font-variant-numeric:tabular-nums;color:#ffdc8e;font-weight:650}
+#god-wish .film .meter:empty{display:none}
+#god-wish .film canvas{display:block;width:100%;border-radius:7px;aspect-ratio:1}
+#god-wish .film .pair>*{position:relative;flex:1;min-width:0}
+#god-wish .film .pair button{padding:4px 4px 6px}
+#god-wish .film .pair button canvas{margin-bottom:5px}
+#god-wish .film .pair+p{margin-top:8px}
+#god-wish .film .pair .fav:after{
+  content:"♥";position:absolute;right:4px;bottom:4px;border-radius:50%;background:#090d14db;
+  color:#ffdc8e;font-size:13px;line-height:20px;width:20px;text-align:center
+}
+#god-wish .film .thumb{flex:none;width:44px}
+#god-wish .film .note{color:#aab9cc;font-size:11.5px;line-height:1.4}
+#god-wish .film .note:not(:empty){margin-top:6px}
+body.mb-touch #god-wish.framing .hd{width:44px;height:44px;top:0;right:0}
+body.mb-touch #god-wish .film h4{font-size:13px;padding-right:30px;margin-bottom:9px}
+body.mb-touch #god-wish .film button{min-height:44px}
+@media(max-height:640px) and (orientation:portrait){
+  body.mb-port:has(#god-wish.framing){--film-width:min(280px,100vw - 24px)}
+  body.mb-port #god-wish.framing{bottom:calc(152px + var(--mb-b,0px));max-height:calc(100dvh - 278px - var(--mb-b,0px))}
+}
 @media(max-height:660px){#god-wish .film .pair{max-width:124px;margin:auto}}
-@media(min-width:740px) and (max-height:460px){
+@media(min-width:740px){
+  body.explore.mb-touch.mb-land #god-wish.framing{
+    top:var(--edge-y)!important;left:calc(228px + var(--mb-l));transform:none;
+    width:min(360px,calc(100vw - 504px - var(--mb-l) - var(--mb-r)))
+  }
   body.mb-land #god-wish .film .pair{float:left;width:41%;margin:0 8px 0 0}
   body.mb-land #god-wish .film p{margin-top:0}
 }
@@ -134,11 +197,13 @@ export function mount({ el, n, npc, sit, L, esc }) {
       : p.kind ? L('좋아요! 이제 찍어 봐요.') : `${p.angle}° / 90°　${p.m} / 12 m`;
     if (meter.textContent !== msg) meter.textContent = msg;
   }
+  const photoDate = () => new Date(result.at + 9 * 36e5).toISOString().slice(0, 10);
   function draw() {
     const focus = el.contains(D.activeElement);
-    let content = '', title = name + ' / ' + L('동네 두 컷');
+    const title = result ? name : L('동네 두 컷');
+    const detail = result ? photoDate() : name;
+    let content = '';
     if (result) {
-      title = name + ' / ' + new Date(result.at + 9 * 36e5).toISOString().slice(0, 10);
       content = `<div class="row pair"><div></div><div></div></div><p>“${text(result.line)}”</p>
         <div class="row">${btn('print', '사진 받기', 'shutter')}${again()}</div>`
         + (result.photos ? `<div class="row" style="margin-top:4px">${btn('past', '♥ 지난 사진에 이어 찍기')}</div>` : '');
@@ -152,7 +217,7 @@ export function mount({ el, n, npc, sit, L, esc }) {
       content = `<p>${text('오늘 본 길을 두 장만 남겨요. 마음에 드는 쪽을 보고 찍어 봐요.')}</p>
         <div class="row">${btn('snap', '첫 컷 찍기', 'shutter')}</div>`;
     }
-    panel.innerHTML = `<h4>${esc(title)}</h4>${content}<div class="note"></div>`;
+    panel.innerHTML = `<h4>${esc(title)} <span>${esc(detail)}</span></h4>${content}<div class="note"></div>`;
     if (images.length === 1) {
       images[0].className = 'thumb'; panel.querySelector('.hint').prepend(images[0]);
     } else if (images.length === 2) {
@@ -203,7 +268,7 @@ export function mount({ el, n, npc, sit, L, esc }) {
       images = [images[result.pick]]; first = { past: true }; result = null; notice = ''; draw();
     }
     else if (action === 'again') { result = first = null; images = []; notice = ''; draw(); }
-    else if (action === 'print') printPair(images, result.pick, panel.querySelector('h4').textContent, L(result.line));
+    else if (action === 'print') printPair(images, result.pick, name + ' / ' + photoDate(), L(result.line));
     else if (!result && images.length === 2) pick(+action);
   };
   return {

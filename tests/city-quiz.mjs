@@ -86,7 +86,7 @@ const at = id => { const c = cd.core.cities.find(x => x.id === id); cd.tick(0, 0
 at('부산');
 assert.equal(cd.quiz, null, 'not before the banner clears');
 run(5600);
-assert.ok(cd.quiz && box.classList.contains('on') && box.innerHTML.includes('🧠 <span>부산</span> 퀴즈'));
+assert.ok(cd.quiz && box.classList.contains('on') && box.innerHTML.includes('<div class="qz-k"><span>부산</span> 퀴즈</div>'));
 assert.equal(key('KeyW'), false, 'other keys pass through');
 assert.equal(key('Digit2',true),false,'Shift+2 belongs to the ride card');
 const q = cd.quiz; assert.equal(key('Digit' + (q.ans + 1)), true);
@@ -124,7 +124,7 @@ vm.runInContext(readFileSync(new URL('public/i18n/i18n.js', root), 'utf8'), ctx)
 await win.__i18n.enable();
 const left = new Set();
 const chk = s => { for (const p of String(s).split(/<[^>]+>/)) if (/[가-힣]/.test(p) && /[가-힣]/.test(win.__i18n.tr(p))) left.add(p.trim()); };
-for (const c of CITY_DATA.cities) for (let t = 0; t < 12; t++) { const q = qz.make(c, rnd); if (!q) break; chk(`🧠 <span>${c.name}</span> 퀴즈`); chk(q.q); q.opts.forEach(chk); chk('근거: ' + q.src); chk('❌ 아쉬워요. 정답:'); }
+for (const c of CITY_DATA.cities) for (let t = 0; t < 12; t++) { const q = qz.make(c, rnd); if (!q) break; chk(`<span>${c.name}</span> 퀴즈`); chk(q.q); q.opts.forEach(chk); chk('근거: ' + q.src); chk('❌ 아쉬워요. 정답:'); }
 chk(card.title); chk(cd.quizCard().desc); chk('꺼 둠. ' + cd.quizCard().desc); chk('1, 2, 3 키로 답, Esc 넘기기'); chk('퀴즈 그만 보기'); toasts.forEach(chk); chk('🧠 퀴즈 다시 켜기');
 assert.deepEqual([...left], [], 'Korean left: ' + [...left].slice(0, 10).join(' | '));
 assert.equal(win.__i18n.tr('어느 도에 있을까요?'), 'Which province is it in?');
