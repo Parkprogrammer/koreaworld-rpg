@@ -17,7 +17,7 @@ import { possible, regionTravel } from '../../src/region-travel.js';
 const { seaWalk, shore, front } = land;
 import { createKoreaStreamer } from '../../src/korea-stream.js';
 import { decodeChunk, decodeTerrainTile } from '../../src/chunk-decode.js';
-import { ChunkCollider, sampleTri } from '../../src/streamer.js';
+import { ChunkCollider, sampleTri, pointInPoly } from '../../src/streamer.js';
 const read = path => readFileSync(new URL('../../public/' + path, import.meta.url));
 // Check every content-addressed shard, including the ones outside the demo cities.
 const inflate = name => inflateRawSync(read('north/'+name+'.bin'));
@@ -762,6 +762,43 @@ for(const p of heritage) {
     displayHour=12;
     await checkStairs(p,nearby,0,37.5,19,2.04);
     await checkStairs(p,nearby,-3.7,-26.5,-17.1,2.04);
+  }
+  if(p.grassEstimated) {
+    assert.ok(p.estimated && new Set(p.grassEstimated).size===p.grassEstimated.length);
+    for(const i of p.grassEstimated)assert.ok(p.pads[i] && i>=0 && Number.isInteger(i));
+  }
+  if(['kangso','sunchonDongam','anhakTombs'].includes(p.key)) {
+    assert.ok(p.grassEstimated.includes(0));
+    const [u,v]=world(p,...p.pads[0]);
+    const f=decodeTerrainTile(await w.buildTerrain(Math.floor(u/1000),Math.floor(v/1000)));
+    const j=Math.round((v-f.z0)/f.cell)*f.n+Math.round((u-f.x0)/f.cell);
+    assert.equal(f.cover[j],2,'Bare concrete around '+p.key);
+  }
+  if(p.key==='songdowonLake') {
+    await crossSite(p,nearby,[[70.32,95.54,0.078],[74.3,93.29,0.098],[74.3,75.34,0.098],[78.74,75.34,0.106]]);
+    await crossSite(p,nearby,[[71.667,46.145,0.074],[73.011,49.09,0.098],[74.42,52.26,0.098],[74.3,57.87,0.098],[74.3,77.5,0.098],[74.3,93.29,0.098],[74.3,106,0.098],[74.84,111.2,0.098],[77,119.45,0.098],[81.26,131.53,0.098],[84.12,136.66,0.098],[89,142.15,0.098],[92.51,144.18,0.098],[97.8,146.35,0.098],[100.4,151.88,0.098],[101.89,155.61,0.098],[104.5,158.63,0.098],[109.45,158.33,0.098]]);
+    await crossSite(p,nearby,[[109.45,158.33,0.098],[112.99,155.18,0.098],[114.27,149.76,0.098],[114.84,132.43,0.098],[116.75,128.88,0.098],[119.86,125.52,0.098],[121.22,111.4,0.098],[121.71,105.73,0.098],[124.42,96.83,0.098],[128.29,93.1,0.098],[133.52,90.85,0.098],[149.7,84.31,0.098],[157.75,84.08,0.098],[159.56,82.01,0.098],[165.38,71.58,0.098],[171.61,63.59,0.098],[187.59,62.09,0.098],[197.87,63.19,0.098]]);
+    await crossSite(p,nearby,[[109.45,158.33,0.098],[111.74,162.86,0],[112.6,165.71,0],[114.77,168.73,0.098],[115.33,168.96,0.126]]);
+    await crossSite(p,nearby,[[115.33,168.96,0.126],[134.14,168.79,0.126],[145.13,168.79,0.126],[150.16,168.79,0.098],[153.84,171.4,0.098],[170.74,198.41,0.098],[193.69,220.4,0.098],[198.91,228.87,0.098]]);
+    await crossSite(p,nearby,[[195.41,223.26,0.098],[194.04,224.12,0.18],[192.31,225.22,0.18],[190.87,224.62,0.18],[189.52,224.16,0.18],[188.61,226.48,0.18],[190.07,228.4,0.18],[193.26,227.44,0.18],[192.51,225.11,0.18],[195.41,223.26,0.098]]);
+    await crossSite(p,nearby,[[115.33,168.96,0.126],[109.1,168.96,0.098],[106.42,172.5,0.098],[106.43,176.12,0.098],[109.61,187.16,0.098],[112.05,189.1,0.098],[124.19,194.93,0.098],[124.2,200.3,0.098],[125.29,207.49,0.098],[131.35,218.6,0.098],[131.64,231.8,0.098],[129.33,236.95,0.098],[129.45,238.25,0.098],[138.29,248.83,0.098],[146.17,258.02,0.098],[147.39,261.07,0.098],[146.99,263.17,0.098],[144.25,266.09,0.098],[137.96,266.16,0.098]]);
+    await crossSite(p,nearby,[[124.42,96.83,0.098],[129.33,97.5,0],[137.5,96.35,0.062],[146.8,94.52,0.062],[152.3,94.3,0.062],[158,94.53,0.062],[161.3,91,0.062],[163.71,86.52,0.062],[165.5,80.42,0.062],[176.4,78.45,0.062],[188.1,78.11,0.062],[193.88,83.38,0.062],[193.96,90.06,0.062]]);
+    await crossSite(p,nearby,[[191.8,110.6,0.062],[183.78,116.31,0.062],[181.68,121.63,0.062],[174.6,139.21,0.062],[165.99,141.06,0],[163.9,143.1,0.062]]);
+    // Preserve the height estimate flag on the two small park buildings.
+    // A dedicated model replaces the spurious 95 m tower at the aviary.
+    for(const [a,b,height] of [[196,179,4],[206,197,5.5],[235,259,0]]){
+      const [u,v]=world(p,a,b);
+      const raw=await w.buildChunk(Math.floor(u/500),Math.floor(v/500));
+      const found=decodeChunk(raw.raw).buildings.filter(q=>pointInPoly(u,v,q.pts));
+      if(!height) {
+        assert.equal(found.length,0,'Duplicate aviary shell');
+        assert.ok(nearby.push({x:u,z:v},.34,p.y+1));
+      }else{
+        assert.equal(found.length,1,[a,b,height]);
+        assert.ok(found[0].hEst && Math.abs(found[0].h-height)<.01,'Park pavilion '+[a,b]);
+      }
+    }
+    checkKerb(p,traffic,x,z,yaw,pitch);
   }
   if (p.key==='kangso') {
     await crossSite(p,nearby,[[13,73.724,0.06],[13,69.42,0.06],[13,64.91,0.06],[13,60.47,0.06],[13,58.231,0.18]]);

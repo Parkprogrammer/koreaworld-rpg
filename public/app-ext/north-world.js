@@ -146,12 +146,14 @@ function plazaNet(site) {
 // Rotated surfaces are feathered into the unmodified hillside.
 function siteGrades(sites) {
   const cells=new Map();
-  for(const p of sites)for(const [x,z,w,d,y,f=0,a=0,slope=0] of [...(p.pads||[]),...(p.clear||[])]){
+  for(const p of sites)for(const [index,area] of [...(p.pads||[]),...(p.clear||[])].entries()){
+    const [x,z,w,d,y,f=0,a=0,slope=0]=area;
+    const ground=p.grassEstimated?.includes(index)?2:0;
     const yaw=p.angle*Math.PI/180,r=yaw+a*Math.PI/180;
     const cx=p.x+x*Math.cos(yaw)-z*Math.sin(yaw),cz=p.z+x*Math.sin(yaw)+z*Math.cos(yaw);
     const c=Math.cos(r),s=Math.sin(r),bw=w/2,bd=d/2;
     const rx=Math.abs(c)*bw+Math.abs(s)*bd+f,rz=Math.abs(s)*bw+Math.abs(c)*bd+f;
-    const pad={cx,cz,c,s,bw,bd,y,f,rx,rz,slope};
+    const pad={cx,cz,c,s,bw,bd,y,f,rx,rz,slope,ground};
     for(let i=floor((cx-rx-20)/T);i<=floor((cx+rx+20)/T);i++)
       for(let j=floor((cz-rz-20)/T);j<=floor((cz+rz+20)/T);j++){
         const k=keyOf(i,j);
@@ -171,7 +173,7 @@ function siteGrades(sites) {
   function grade(tx,tz,x0,z0,n,h,cover,wet){
     const list=cells.get(keyOf(tx,tz));
     if(!list)return;
-    for(const {cx,cz,c,s,bw,bd,y,f,rx,rz,slope} of list) {
+    for(const {cx,cz,c,s,bw,bd,y,f,rx,rz,slope,ground} of list) {
       if(y==null)continue;
       const i0=Math.max(0,Math.ceil((cx-rx-x0)/10)),i1=Math.min(n-1,floor((cx+rx-x0)/10));
       const j0=Math.max(0,Math.ceil((cz-rz-z0)/10)),j1=Math.min(n-1,floor((cz+rz-z0)/10));
@@ -181,7 +183,7 @@ function siteGrades(sites) {
         const dist=Math.hypot(Math.max(0,Math.abs(along)-bw),Math.max(0,Math.abs(dz*c-dx*s)-bd));
         if(dist>=f)continue;
         const t=dist/f;
-        if(dist===0){cover[k]=0;wet[k]=0;}
+        if(dist===0){cover[k]=ground;wet[k]=0;}
         else if(cover[k]===3)continue;
         const target=slope?y+slope*Math.max(-bw,Math.min(bw,along)):y;
         h[k]=target+(h[k]-target)*t*t*(3-2*t);
