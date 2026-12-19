@@ -47,7 +47,8 @@ for (const layer of layers) {
 }
 assert.equal(all.size,0);
 console.log(active.size,'verified pages');
-const central=new Set(['study','arch','station','juche','rungrado','ryugyong','theatre','park','island','koryo','yanggakdo','science','atom']);
+const avenue=['ryomyong','ryomyong70','ryomyong55','ryomyong50','ryomyong40','ryomyong35'];
+const central=new Set(['study','arch','station','juche','rungrado','ryugyong','theatre','park','island','koryo','yanggakdo','science','atom',...avenue]);
 const movingParts=new Map();
 const crowns=new Map();
 const grassRanges=new Map();
@@ -274,7 +275,17 @@ for (const [nx,nz] of [[-112,-161],[-111,-161],[-108,-161],[-112,-162],[-111,-16
 const scene = new THREE.Scene(), boxes = [];
 const motion={matches:false};
 globalThis.matchMedia=q=>q==='(prefers-reduced-motion: reduce)'?motion:{matches:false};
-const ctx = new Proxy({}, { get:()=>()=>{} });
+// Canvas gradient factories return an object. Validate its stop positions
+// even when the geometric checks run without a browser or a GPU.
+function gradient(...coords) {
+  assert.ok(coords.every(Number.isFinite));
+  return {addColorStop(t,colour){
+    assert.ok(Number.isFinite(t) && t>=0 && t<=1);
+    assert.ok(typeof colour==='string' && colour.length>0);
+  }};
+}
+const ctx = new Proxy({createLinearGradient:gradient,createRadialGradient:gradient},
+  {get:(o,k)=>o[k]??(()=>{})});
 globalThis.document = { baseURI:new URL('../../public/',import.meta.url).href, createElement:()=>({ getContext:()=>ctx }) };
 let closed=0, displayHour=12;
 // Lazy scene modules receive only the exports included in the game bundle.
@@ -681,7 +692,9 @@ async function checkPromenades(p,collider,px,pz,traffic) {
   }
 }
 // A map pin may sit over water or inside a building. Check every city
-// approach on foot, including the vessels and the shared Ryomyong view.
+// approach on foot, including the vessels and all six Ryomyong views.
+assert.equal(new Set(avenue.map(k=>sites[k].view.slice(0,2).join(','))).size,6);
+assert.ok(avenue.reduce((n,k)=>n+counts.get(k)[0],0)<=6300*3,'Distant Ryomyong triangle budget');
 // The same update can draw trees from a city model and a nearby heritage pack.
 const treeSites=Object.values(sites).filter(s=>crowns.has(s.key));
 function checkSeasons(p,x,z,obj) {
@@ -865,6 +878,40 @@ for(const p of heritage) {
     const f=decodeTerrainTile(await w.buildTerrain(Math.floor(u/1000),Math.floor(v/1000)));
     const j=Math.round((v-f.z0)/f.cell)*f.n+Math.round((u-f.x0)/f.cell);
     assert.equal(f.cover[j],2,'Bare concrete around '+p.key);
+  }
+  if(p.key==='chongsok') {
+    await crossSite(p,nearby,[[-26.1,-2.4,.018],[-13,-1.06,.018],[-6.2,-.29,.018],[-1.12,-.05,.81],[.72,.21,.81]]);
+  }
+  if(p.key==='sason') {
+    // The pavilion landing is on a skerry. The red footbridge crosses a different channel to its south.
+    await crossSite(p,nearby,[[-12.556,2.991,1.34],[-4.28,3.033,1.34],[-2.719,3.352,1.34],[-1.426,1.572,2.202],
+      [1.942,-3.064,3.58],[4.231,-1.4,3.58],[5.072,.113,3.58]]);
+    await crossSite(p,nearby,[[-392.58,532.14,8.7],[-369.383,581.125,8.6]]);
+  }
+  if(p.key==='sonjuk') {
+    // The railings protect the old crossing. Leave the adjacent footbridge open at both ends.
+    for(const z of [2.623,3.25])await crossSite(p,nearby,[[9.4,z,0],[-9.52,z,0]]);
+    await crossSite(p,nearby,[[11.65,-4.54,0],[11.65,-6.491,0],[11.65,-7.195,.146]]);
+  }
+  if(p.key==='kaecheom') {
+    assert.equal(p.h,2.985);
+    await crossSite(p,nearby,[[.027,3.49,0],[.027,2.07,0],[2.33,2.07,0],[2.33,-2.28,0],
+      [-2.39,-2.28,0],[-2.39,2.07,0],[.027,2.07,0]]);
+  }
+  if(p.key==='taejo'){
+    for(const s of [-1,1])await crossSite(p,nearby,[[.06,26.88,-3.06],[s*8.64,26.88,-3.06],
+      [s*8.64,14.88,0],[s*3.16,14.88,0],[s*3.16,11.52,0]]);
+  }
+  if(p.key==='hyonjong') {
+    // The two balustrades meet in the middle. Reach the rear from the side.
+    await crossSite(p,nearby,[[11.44,8.86,0],[11.44,9.448,0],[24.125,9.448,0],[24.125,-4.27,0],
+      [22.215,-6.81,0],[18.195,-8.799,0],[15.235,-9.24,0],[13.465,-8.99,0],[10.445,-8.255,0],
+      [7.185,-8.19,0],[7.185,-4.02,0]]);
+    const [x,z]=world(p,7.185,0);
+    assert.ok(nearby.push({x,z},.35,p.y+.5),'Open shortcut between the two mounds');
+  }
+  if(p.key==='wsLookout') {
+    await crossSite(p,nearby,[[16.92,3.35,0],[16.92,17.6,5.26],[12.32,17.6,5.26]]);
   }
   if(p.key==='hamhungJewol') {
     // The same horizontal position must support both the paving and the gallery.

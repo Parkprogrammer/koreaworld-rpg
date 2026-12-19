@@ -38,7 +38,9 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
   // Explicit GPS travel and automated destination pickers have their own consent step.
   const choose = i => {
     if (pick || !map.preview) return go(i);
-    map.preview({ label: i[0], detail: i[1], x: i[3], z: i[4] }, () => set(0), () => go(i));
+    const place={ label: i[0], detail: i[1], x: i[3], z: i[4] };
+    if(guide?.viewNote)place.note=guide.viewNote(i,doc);
+    map.preview(place, () => set(0), () => go(i));
   };
   const go = async (i, src, ns) => {
     if (pick) {

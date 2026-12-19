@@ -110,7 +110,14 @@ import * as seohae from './seohae.mjs';
 import * as ancestors from './ancestors.mjs';
 import * as mountainShrines from './mountain-shrines.mjs';
 import * as tongsin from './tongsin.mjs';
+import * as haedong from './haedong.mjs';
+import * as songdoHeritage from './songdo-heritage.mjs';
+import * as oldSites from './old-sites.mjs';
+import * as sorae from './sorae.mjs';
+import * as crags from './crags.mjs';
 const heritage = {
+  ...crags,
+  ...haedong, ...songdoHeritage, ...oldSites, ...sorae,
   ...tongsin,
   ...donghae, ...seohae, ...ancestors, ...mountainShrines,
   ...eastGarden,

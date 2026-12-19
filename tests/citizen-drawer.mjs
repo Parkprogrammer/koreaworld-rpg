@@ -166,7 +166,7 @@ try {
         const { friendIds } = await import('./npc/bond-greeting.js');
         const me = citizens.find(n => n.age >= 19 && !friends.includes(n) && plans[n.uuid]);
         const G = window.__game;
-        const manager = { active:S.active, who:id=>friends.find(n=>n.uuid===id),
+        const manager = { active:S.active, get open(){return S.open;}, who:id=>friends.find(n=>n.uuid===id),
           friendIds:()=>friendIds(bondBook,Date.now()), meetingSpot:drawer.meetingSpot, canMeet:drawer.canMeet,
           readyPromise:Promise.resolve(), chat:drawer.chat, chatLog:id=>chatMap.get(id)||[], aff:()=>0 };
         Object.assign(G,{st:{pos},renderer:{domElement:document.createElement('canvas')},manifest:{origin:{...here,kx:88100,kz:111000}},npc:manager,
@@ -868,9 +868,9 @@ try {
   assert.equal(await offer(20.95,1),false,'leaving in 4.5 seconds');
   const answer = page.locator('#ph .call .yes'), agree = page.locator('#ph .call .btn.g');
   async function takeCall() {
-    // Both the phone and the answer button move continuously while ringing.
-    const b = await answer.boundingBox();
-    await page.touchscreen.tap(b.x+b.width/2,b.y+b.height/2);
+    // The handset slides in from offscreen. Tap when the actual answer
+    // control is stable, in the viewport and receiving touch events.
+    await answer.tap();
     await agree.waitFor();
   }
   assert.ok(await offer(19.625));
@@ -916,8 +916,14 @@ try {
     document.body.classList.remove('mb-port');
   });
   assert.equal(await attended(),0,'the public marker is still 12 m from the caller');
-  async function messagesWithCaller() {
-    await page.evaluate(() => window.listFriends());
+  async function messagesWithCaller(nextDay=false,table=false) {
+    // Jump the game clock and open Messages in the same turn. A real-time
+    // tick between them can otherwise ring the phone after a simulated day.
+    await page.evaluate(([nextDay,table]) => {
+      if (nextDay) window.dateTest.later();
+      if (table) window.dateTest.table();
+      window.listFriends();
+    },[nextDay,table]);
     await page.locator('#ph .row').filter({hasText:'이준엽'}).first().tap();
   }
   async function followCaller() {
@@ -959,8 +965,7 @@ try {
   await page.evaluate(() => { window.bonds.pos.x -= 11; });
   // A later visit to the same place. Initiate it ourselves, with no
   // random phone call, route replacing another one, or credit on preview.
-  await page.evaluate(() => window.dateTest.later());
-  await messagesWithCaller();
+  await messagesWithCaller(true);
   const askAgain = page.locator('#ph .chips button').filter({hasText:'지난번처럼 홍대입구에서 볼까요?'});
   await askAgain.waitFor();
   assert.equal(await page.evaluate(() => window.dateTest.wait()),0);
@@ -972,8 +977,7 @@ try {
   await page.evaluate(() => dispatchEvent(new CustomEvent('koop:body')));
   assert.equal(await page.evaluate(() => window.dateTest.nav()),null);
   assert.ok(await page.evaluate(() => window.dateTest.wait() < 1));
-  await page.evaluate(() => window.dateTest.later());
-  await messagesWithCaller();
+  await messagesWithCaller(true);
   await askAgain.tap();
   await page.evaluate(() => window.dateTest.arrive(-1));
   await page.waitForFunction(() => !window.dateTest.nav());
@@ -997,8 +1001,8 @@ try {
   await page.locator('#ni-close').tap();
   // On a third visit, respond to the actual question instead of replaying
   // the first reunion. Conditions can change while we walk there.
-  await page.evaluate(() => { window.bonds.pos.x -= 11; window.dateTest.later(); });
-  await messagesWithCaller();
+  await page.evaluate(() => { window.bonds.pos.x -= 11; });
+  await messagesWithCaller(true);
   await askAgain.tap();
   await page.evaluate(() => { window.raining = true; window.dateTest.arrive(-1); });
   await page.waitForFunction(() => !window.dateTest.nav());
@@ -1057,8 +1061,7 @@ try {
   // follow-up can change the walk, never the meeting count.
   const nextTable = async () => {
     await page.locator('#ni-close').tap();
-    await page.evaluate(() => { window.dateTest.later(); window.dateTest.table(); });
-    await messagesWithCaller();
+    await messagesWithCaller(true,true);
     await askAgain.tap();
     await page.evaluate(() => window.dateTest.arrive(-1));
     await page.waitForFunction(() => !window.dateTest.nav());
