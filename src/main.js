@@ -127,7 +127,7 @@ function makePerson() {
   g.userData = ud; return g;
 }
 
-const { labels, atlasTextures: labelAtlasTextures } = zeroHitch.createPlaceLabels(manifest.places, heightAt);
+const { labels, atlasTextures: labelAtlasTextures } = zeroHitch.createPlaceLabels(map.places, heightAt);
 const skins = { suit: makeSuit(), casual: makePerson() }; skins.suit.name = skins.casual.name = 'player';
 let person = skins.casual, avatar = null, photo = null; scene.add(person);
 const getPerson = () => person;
@@ -595,7 +595,7 @@ const dong = [
   ...(SEOUL_DONGS || []).map(d => { const [x, z] = toXZ(d.lat, d.lon); return { name: d.name, gu: d.gu, x, z }; }),
   ...(manifest.places || []).filter(p => p.kind === 'place' && /동$/.test(p.name) && !dongGu.has(p.name)).map(p => ({ ...p, gu: '' })),
 ];
-const stations = (manifest.places || []).filter(p => p.kind === 'station'), stSeen = new Set(stations.map(s => s.name));
+const stations = map.places.filter(p => p.kind === 'station'), stSeen = new Set(stations.map(s => s.name));
 const mergeSubwayStations = list => {
   for (const { name, labelName: n = name, x, z } of list || []) if (!stSeen.has(n)) {
     const p = { name:n, kind:'station', x, z };

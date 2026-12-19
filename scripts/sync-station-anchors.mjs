@@ -18,10 +18,11 @@ for (const place of manifest.places) {
   const distance = Math.hypot(x - place.x, z - place.z);
   // A matching name alone must not join two stations in different towns.
   assert.ok(distance < 200, place.name);
-  if (distance > 0.008) {
+  // Never change the original spawn point. It also seeds nearby traffic.
+  const current = place.center ?? place;
+  if (Math.hypot(x - current.x, z - current.z) > 0.008) {
     changes.push([station.name, distance.toFixed(2)]);
-    place.x = +x.toFixed(2);
-    place.z = +z.toFixed(2);
+    place.center = { x: +x.toFixed(2), z: +z.toFixed(2) };
   }
 }
 if (process.argv.includes('--write') && changes.length) {

@@ -50,7 +50,8 @@ export function makeMap(manifest, streamer = null, cfg) {
   let roads = manifest.mapRoads || [];
   const O = manifest.origin, toXZ = (la, lo) => [(lo - O.lon) * O.kx, -(la - O.lat) * O.kz];
   const merged = [], seenD = new Set();
-  for (const p of manifest.places || []) { merged.push(p); if (p.kind === 'place') seenD.add(p.name); }
+  const places = (manifest.places || []).map(p => p.center ? { ...p, ...p.center } : p);
+  for (const p of places) { merged.push(p); if (p.kind === 'place') seenD.add(p.name); }
   for (const d of SEOUL_DONGS || []) if (!seenD.has(d.name)) {
     const [x, z] = toXZ(d.lat, d.lon);
     if (inB(x, z)) { seenD.add(d.name); merged.push({ name: d.name, kind: 'place', x, z, lat: d.lat, lon: d.lon }); }
@@ -301,6 +302,7 @@ export function makeMap(manifest, streamer = null, cfg) {
       });
     },
     bigOpen: false, onPick: null, onSearch: null, onExtend: null, pool, ext, mk, extendKorea, destinations, syncCommunity, setScope,
+    places,
     addStation(p) {
       if(!inB(p.x,p.z))return;
       merged.push(p); addPlace(p);
