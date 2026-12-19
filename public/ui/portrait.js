@@ -6,7 +6,7 @@ export async function portrait(game, canvas, citizen, thumbnail) {
   const mgr = game.avatar?.makeDouble ? game.avatar : await game.ensureAvatar();
   const stillNeeded = () => canvas.isConnected;
   const actor = await mgr.makeDouble(citizen ? citizenAvatar(citizen) : mgr.profile, { stillNeeded });
-  if (!actor) return;
+  if (!actor) { if (stillNeeded()) throw Error('no avatar double'); return; }
   const width = canvas.width = thumbnail ? 134 : 536, height = canvas.height = thumbnail ? 200 : 800;
   const target = new T.WebGLRenderTarget(width, height, { colorSpace: T.SRGBColorSpace });
   const original = renderer.getRenderTarget(), clear = renderer.getClearColor(new T.Color());
