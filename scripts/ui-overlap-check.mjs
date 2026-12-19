@@ -12,12 +12,16 @@
 // 사용: npm run build 후 npm run ui:overlap
 //   node scripts/ui-overlap-check.mjs [--url http://127.0.0.1:4173/] [--vp desk,land,port] [--times 8,22,40,60] [--parallel] [--shots 폴더]
 // --vp patrol runs the stop and release HUD at six sizes without loading a world.
+// npm run ui:quality -- --lang ko|en adds design and interaction checks, including pdesk.
 // Node Playwright가 필요하다 (전역 설치도 찾는다). 세 화면을 차례로 돌려 약 8분 걸린다 (--parallel은 빠르지만 4코어 이하에서는 느려지고 메모리가 모자랄 수 있다).
 // 폰 화면은 실제 폰처럼 ?touch=1&lowspec=1로 켠다.
 // 8차: 깃든 상태(시민 빙의) 화면 둘을 더 본다. Safari처럼 주소창과 아래 막대가 화면을 줄인 세로 390x664(sport), 낮은 가로 844x340(sland).
 //   navigator.webdriver를 숨겨 실제 사용자처럼 무작위 시민으로 시작하고(카드에서 '이 사람으로 살기'), 안 되면 게임 API로 깃든다.
 //   깃든 뒤, 걸은 뒤, 생각 말풍선을 띄운 때, 알림과 함께, 소원 알약을 누른 때, 장소 카드를 누른 때를 잰다 (예전 아래 띠가 이 상태에서만 떴다).
 //   PC 깃든 상태(pdesk 1280x720)는 기본 목록에 없고 --vp pdesk로 따로 돌린다. 기본 다섯 화면은 4코어에서 약 10분.
+import { checkWalk, checkScreens, checkStation, checkDriving, checkRace, checkHome } from './ui-interaction-check.mjs';
+import { reportQuality } from './ui-quality-report.mjs';
+import { auditDesign } from './ui-design-check.mjs';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
@@ -26,8 +30,18 @@ import { createRequire } from 'node:module';
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
 const flag = k => process.argv.includes('--' + k);
 const VPS = { patrol: [390, 844, true], desk: [1280, 720, false], land: [844, 390, true], port: [390, 844, true], sport: [390, 664, true, 1], sland: [844, 340, true, 1], pdesk: [1280, 720, false, 1] };
-const vps = arg('vp', 'desk,land,port,sport,sland,patrol').split(',').filter(v => VPS[v]);
+const quality = flag('quality');
+const vps = arg('vp', 'desk,land,port,sport,sland,patrol' + (quality ? ',pdesk' : '')).split(',');
+if (vps.some(v => !Object.hasOwn(VPS, v))) throw Error('Unknown --vp, choose from ' + Object.keys(VPS));
 const times = arg('times', '8,22,40,60').split(',').map(Number).filter(n => n > 0).sort((a, b) => a - b);
+const lang = arg('lang', 'en');
+if (!['ko', 'en'].includes(lang)) throw Error('Expected --lang ko|en');
+function gameUrl(touch) {
+  const target = new URL(url);
+  if (touch) { target.searchParams.set('touch', '1'); target.searchParams.set('lowspec', '1'); }
+  if (quality || flag('lang')) target.searchParams.set('lang', lang);
+  return target.href;
+}
 const shots = arg('shots', '');
 const t00 = Date.now();
 
@@ -150,7 +164,7 @@ const PAGE = () => {
     let s = 0; for (const v of m) s += v; return +(s / (w * h) * 100).toFixed(1);
   };
   // 창 안 겹침: 누르는 것과 글 조각(자식 요소 없는 글)의 보이는 사각형(스크롤 틀로 자름)끼리. 조상, 자손 관계는 뺀다
-  const WINS = ['#ui-menu.open .ui-card', '#ph.on .ph-s', '#bigmap', '.ci-panel .ci-card', '#ui-coach.open'];
+  const WINS = ['#ui-menu.open .ui-card', '#ph.on .ph-s', '#bigmap', '.ci-panel .ci-card', '#ui-coach.open', '#koop-me.on', '#hm-ui', '#rc-act[open]'];
   const clipR = (e, root) => {
     const r = e.getBoundingClientRect(); let L = r.left, T = r.top, R = r.right, B = r.bottom;
     for (let a = e.parentElement; a && a !== D.body; a = a.parentElement) {
@@ -427,7 +441,7 @@ async function runPoss(pw, vp) {
   const [w, h, touch] = VPS[vp];
   const log = (...a) => console.log(`[${vp}]`, ...a);
   const b = await pw.chromium.launch({ args: browserArgs });
-  const ctx = await b.newContext({ viewport: { width: w, height: h }, isMobile: touch, hasTouch: touch, deviceScaleFactor: touch ? 2 : 1 });
+  const ctx = await b.newContext({ locale: lang === 'ko' ? 'ko-KR' : 'en-US', viewport: { width: w, height: h }, isMobile: touch, hasTouch: touch, deviceScaleFactor: touch ? 2 : 1 });
   await ctx.addInitScript(() => Object.defineProperty(navigator, 'webdriver', { get: () => false }));
   const p = await ctx.newPage();
   p.setDefaultTimeout(120000);
@@ -440,7 +454,7 @@ async function runPoss(pw, vp) {
   try {
     if (vp === 'sland') await checkLandscapeStation(ctx);
     if (vp === 'sport') { await checkTransitPrompt(ctx); await checkWish(ctx); }
-    await p.goto(url + (touch ? '?touch=1&lowspec=1' : ''), { waitUntil: 'domcontentloaded' });
+    await p.goto(gameUrl(touch), { waitUntil: 'domcontentloaded' });
     await p.waitForFunction(() => window.__game && document.getElementById('start')?.style.display === 'block', null, { timeout: 120000 });
     if (vp === 'sport') {
       // 입력 도중 시민 카드를 다시 고르면 미완성 이름이 시작을 가로채지 않아야 한다.
@@ -453,6 +467,7 @@ async function runPoss(pw, vp) {
     // permission to switch to the first adult in the population.
     const selected = await p.evaluate(() => window.__bootSpawn?.u);
     if (!selected) throw new Error('no citizen selected');
+    if (quality && await p.locator('html').getAttribute('lang') !== lang) throw Error('wrong page language');
     await startGame(p, touch);
     await p.evaluate(PAGE);
     const setTag = tg => p.evaluate(x => { window.__uo.tag = x; }, tg);
@@ -460,6 +475,7 @@ async function runPoss(pw, vp) {
       const bs = await p.evaluate(tg => { window.__uo.tag = tg; return window.__uo.scan(); }, tag);
       const cov = await p.evaluate(bs => window.__uo.cover(bs), bs);
       res.samples.push({ tag, n: bs.length, cov });
+      if (quality && !await p.locator('#loading').isVisible()) await auditDesign(p, tag, touch, res);
       if (shots) await p.screenshot({ path: path.join(shots, `${vp}_${tag}.png`) }).catch(() => {});
     };
     // 소개 카드가 늦더라도 시작할 때 골랐던 시민을 그대로 확인한다.
@@ -483,7 +499,13 @@ async function runPoss(pw, vp) {
       }), selected);
       throw new Error('possession did not start for selected citizen ' + JSON.stringify(state));
     }
-    await p.waitForTimeout(1200); await sample('poss-card');
+    await p.waitForFunction(sel => {
+      const button = document.querySelector(sel);
+      return button?.checkVisibility({ visibilityProperty: true, opacityProperty: true }) &&
+        getComputedStyle(button.closest('#koop-me')).opacity === '1' &&
+        getComputedStyle(button.closest('dialog')).opacity === '1';
+    }, choose, { timeout: 30000 });
+    await sample('poss-card');
     await p.keyboard.press('/');
     await p.keyboard.press('Tab');
     if (!await p.evaluate(() => document.activeElement === document.querySelector('#koop-me button:last-child') &&
@@ -578,12 +600,13 @@ async function runPoss(pw, vp) {
     const same = await p.evaluate(id => window.__game.npc.life?.n?.uuid === id, selected);
     if (!same) throw new Error('the selected citizen changed during the walk');
     await p.evaluate(() => clearInterval(window.__uoTh));
+    if (quality) await checkHome(p, touch, sample);
     const r = await p.evaluate(() => ({ ov: [...window.__uo.seen.values()], off: [...window.__uo.off.values()], cut: [...window.__uo.cut.values()] }));
     res.overlaps = r.ov; res.off = r.off; res.cut = r.cut;
-  } catch (e) { res.error = String(e.message || e).slice(0, 300); }
+  } catch (e) { res.error = String(e.stack || e).slice(0, 620); }
   await b.close();
   res.sec = Math.round((Date.now() - t00) / 1000);
-  log(`done in ${res.sec} s`);
+  log(`done in ${res.sec} s`, res.error || '');
   return res;
 }
 
@@ -696,14 +719,15 @@ async function runVp(pw, vp) {
   const [w, h, touch] = VPS[vp];
   const log = (...a) => console.log(`[${vp}]`, ...a);
   const b = await pw.chromium.launch({ args: browserArgs });
-  const ctx = await b.newContext({ viewport: { width: w, height: h }, isMobile: touch, hasTouch: touch, deviceScaleFactor: touch ? 2 : 1 });
+  const ctx = await b.newContext({ locale: lang === 'ko' ? 'ko-KR' : 'en-US', viewport: { width: w, height: h }, isMobile: touch, hasTouch: touch, deviceScaleFactor: touch ? 2 : 1 });
   const p = await ctx.newPage();
   p.setDefaultTimeout(120000);
   await p.route('https://cdn.jsdelivr.net/**', r => r.fulfill({ status: 200, body: '', contentType: 'text/css' }));
   const res = { vp, samples: [] };
   try {
-    await p.goto(url + (touch ? '?touch=1&lowspec=1' : ''), { waitUntil: 'domcontentloaded' });
+    await p.goto(gameUrl(touch), { waitUntil: 'domcontentloaded' });
     await p.waitForFunction(() => window.__game && document.getElementById('start')?.style.display === 'block', null, { timeout: 120000 });
+    if (quality && await p.locator('html').getAttribute('lang') !== lang) throw Error('wrong page language');
     await startGame(p, touch);
     await p.evaluate(PAGE);
     const t0 = Date.now();
@@ -712,6 +736,7 @@ async function runVp(pw, vp) {
       const bs = await p.evaluate(tg => { window.__uo.tag = tg; return window.__uo.scan(); }, tag);
       const cov = await p.evaluate(bs => window.__uo.cover(bs), bs);
       res.samples.push({ tag, n: bs.length, cov });
+      if (quality && !await p.locator('#loading').isVisible()) await auditDesign(p, tag, touch, res);
       if (shots) await p.screenshot({ path: path.join(shots, `${vp}_${tag}.png`) }).catch(() => {});
     };
     const setTag = tg => p.evaluate(x => { window.__uo.tag = x; }, tg);
@@ -729,6 +754,10 @@ async function runVp(pw, vp) {
     await p.evaluate(() => import(new URL('god/god.js', document.baseURI).href).then(m => { m.wake('fix', 1); window.__uoHold = setInterval(() => document.getElementById('god-wake')?.classList.add('on'), 100); }).catch(() => {}));
     await p.waitForTimeout(900); await sample('power');
     await p.evaluate(() => { clearInterval(window.__uoHold); document.getElementById('god-wake')?.remove(); }); await p.waitForTimeout(800);
+    if (quality) {
+      await checkWalk(p, touch);
+      await checkStation(p, false);
+    }
     // 폰 열기, 닫기
     await setTag('phone');
     await p.evaluate(() => document.getElementById(document.body.classList.contains('mb-touch') ? 'mb-phone' : 'phone-btn')?.click());
@@ -742,22 +771,33 @@ async function runVp(pw, vp) {
       await p.waitForFunction(() => !document.getElementById('ph')?.classList.contains('on'), null, { timeout: 4000 }).catch(() => {});
     }
     const phStuck = await phOn(); if (phStuck) res.phoneStuck = 1;
+    if (quality) await p.locator('#ph:is(.pending,.stowing)').waitFor({ state: 'detached', timeout: 15000 });
     await p.waitForTimeout(1200); await setTag('phone-closed'); await sample(phStuck ? 'phone-still-open' : 'phone-closed');
+    if (quality) {
+      if (!phOpened || phStuck) throw Error('phone did not open and close');
+      await checkWalk(p, touch);
+    }
     // 메뉴 탭 4개 (창 안 겹침), 큰 지도, 지도 위에서 E (창 둘 금지)
     await p.evaluate(() => document.getElementById(document.body.classList.contains('mb-touch') ? 'mb-menu' : 'menu-btn')?.click());
     await p.waitForTimeout(800);
     for (const t of ['quick', 'places', 'set', 'help']) {
       await setTag('menu-' + t); await p.evaluate(x => document.querySelector(`#ui-menu .ui-tabs [data-t="${x}"]`)?.click(), t);
-      await p.waitForTimeout(700); await sample('menu-' + t);
+      await p.waitForTimeout(700);
+      if (quality) await p.locator('#ui-menu.open [data-p="' + t + '"]:not([hidden])').waitFor({ timeout: 10000 });
+      await sample('menu-' + t);
     }
     await p.evaluate(() => document.querySelector('#ui-menu .ui-x')?.click()); await p.waitForTimeout(600);
+    if (quality) await checkWalk(p, touch);
     if (!touch) await checkDesktopBars(p, sample);
     await setTag('map');
     if (touch) await p.evaluate(() => document.getElementById('mini')?.click()); else { await p.evaluate(() => document.getElementById('c')?.focus()); await p.keyboard.press('KeyM'); }
+    if (quality) await p.locator('#bigmap').waitFor({ timeout: 10000 });
     await p.waitForTimeout(1500); await sample('map');
     if (!touch) { await setTag('map+E'); await p.keyboard.press('KeyE'); await p.waitForTimeout(800); await sample('map+E'); }
     if (await p.evaluate(() => document.getElementById('bigmap')?.style.display === 'flex')) { if (touch) await p.evaluate(() => document.getElementById('mini')?.click()); else await p.keyboard.press('KeyM'); }
     await p.waitForTimeout(800);
+    if (quality) await checkWalk(p, touch);
+    if (quality) await checkScreens(p, touch, sample);
     // 차 타고 내리기
     await setTag('car');
     // F can now select a different nearby action. Use the explicit vehicle command.
@@ -767,12 +807,18 @@ async function runVp(pw, vp) {
     await p.locator('#ui-travel [data-a=vehicle]').click();
     await p.waitForFunction(() => window.__game.st.mode === 'drive');
     await p.waitForTimeout(3000); await sample('car');
+    if (quality) {
+      await checkDriving(p, touch, false);
+      await checkStation(p, true);
+    }
     // 5차: 운전 중 위치 한 줄(#spd-w)과 알림이 함께 뜬 때
     await setTag('car+toast'); await p.evaluate(() => { const t = document.getElementById('toast'); if (t) { t.textContent = 'UI overlap check toast message while driving'; t.style.opacity = 1; } });
     await p.waitForTimeout(500); await sample('car+toast');
     await p.evaluate(() => { const t = document.getElementById('toast'); if (t) t.style.opacity = 0; });
+    if (quality) await checkRace(p, touch, sample);
     if (touch) await p.evaluate(() => document.getElementById('mb-btn-car')?.click()); else await p.keyboard.press('KeyF');
     await p.waitForTimeout(2000); await setTag('car-out'); await sample('car-out');
+    if (quality) await checkWalk(p, touch);
     // 5차: 비행 (변신 장면은 건너뛴다)
     await setTag('fly');
     if (touch) await p.evaluate(() => document.getElementById('mb-btn-fly')?.click()); else await p.keyboard.press('KeyG');
@@ -782,10 +828,10 @@ async function runVp(pw, vp) {
     const r = await p.evaluate(() => ({ ov: [...window.__uo.seen.values()], off: [...window.__uo.off.values()], cut: [...window.__uo.cut.values()] }));
     res.overlaps = r.ov; res.off = r.off; res.cut = r.cut;
     if (!touch) await checkClockAndNews(p);
-  } catch (e) { res.error = String(e.message || e).slice(0, 300); }
+  } catch (e) { res.error = String(e.stack || e).slice(0, 620); }
   await b.close();
   res.sec = Math.round((Date.now() - t00) / 1000);
-  log(`done in ${res.sec} s`);
+  log(`done in ${res.sec} s`, res.error || '');
   return res;
 }
 
@@ -795,11 +841,18 @@ if (!flag('parallel')) { for (const v of vps) results.push(await runVp(pw, v)); 
 else results.push(...await Promise.all(vps.map(v => runVp(pw, v))));
 server?.close();
 
+if (quality) {
+  for (const r of results) {
+    if (!r.error && r.vp !== 'patrol' && !r.controls) r.error = 'No controls measured';
+  }
+  reportQuality(results, lang);
+}
 let fail = 0;
-console.log('\n== UI overlap check ==');
+const suite = quality ? 'UI quality (' + lang + ')' : 'ui overlap';
+console.log('\n== ' + suite + ' check ==');
 for (const r of results) {
   const [w, h] = VPS[r.vp];
-  if (r.error) { fail++; console.log(`[${r.vp} ${w}x${h}] ERROR ${r.error}`); continue; }
+  if (r.error) { fail++; console.log(`[${r.vp} ${w}x${h}] ERROR ${r.error.split('\n')[0]}`); continue; }
   const cov = r.samples.map(s => `${s.tag}:${s.cov}%`).join(' ');
   const covMax = Math.max(...r.samples.filter(s => !/phone(-not-opened|-still-open)?$/.test(s.tag)).map(s => s.cov));
   if (r.phoneStuck) console.log(`[${r.vp}] warn: the phone did not close with its button, the phone-closed sample was skipped`);
@@ -812,5 +865,5 @@ for (const r of results) {
 }
 console.log(`total ${Math.round((Date.now() - t00) / 1000)} s`);
 if (flag('json')) console.log(JSON.stringify(results));
-if (fail) { console.log(`[FAIL] ui overlap: ${fail}건`); process.exit(1); }
-console.log('[PASS] ui overlap: 0건');
+if (fail) { console.log(`[FAIL] ${suite}: ${fail}건`); process.exit(1); }
+console.log(quality ? '[PASS] ' + suite + ': no blocking failures' : '[PASS] ui overlap: 0건');

@@ -151,6 +151,19 @@ Suspend gameplay movement while a dialog is open. Contain focus and restore it o
 2. For substantial changes to layout, hierarchy, navigation, interaction or style, capture the existing screen before editing. Repeat under matching conditions, commit the images and bilingual README on the branch and link them from the PR following [AGENTS.md §6.1](../AGENTS.md#61-required-uiux-review). Include any existing flow substantially changed by a new feature. For [PR comparisons](changes/main-review/README.md), use the latest `origin/main` fetched before submission for Before and the feature branch for After. Record both commit IDs.
 3. **Request review from at least one Main Contributor and obtain explicit approval from at least one Main Contributor before merging through the PR.** If the Main Contributor requesting the work personally reviews and explicitly approves it, only the separate reviewer request is optional. Record that approval on the PR. The original request does not count as approval.
 
+### Automated UI checks
+
+[UI quality](../.github/workflows/ui-quality.yml) runs in Korean and English for PRs targeting `main`. Pushes to `main` and `feat/**` also run the checks when they change the UI paths or test scripts listed in the workflow. Locally, run `npm ci`, `npx playwright install chromium --only-shell` and `npm run build` first.
+
+```sh
+npm run ui:quality -- --lang ko
+npm run ui:quality -- --lang en
+```
+
+- **Failures**　[Layout](../scripts/ui-overlap-check.mjs) checks for overlap exceeding 4px on both axes and overflow beyond the viewport by more than 4px. [Interaction](../scripts/ui-interaction-check.mjs) covers citizen selection, entering and leaving home, opening and closing key menus, movement and jump targets, walking and driving near stations, racing and restoring driving controls. Missing required views and empty control audits fail the job.
+- **Warnings**　Clipped labels and [design checks](../scripts/ui-design-check.mjs) are reported separately. The audit measures rendered control sizes, gaps, type, shared color variables and selected panel padding and radii. Repeated findings are grouped within a scenario. Use the Actions summary to find the affected scenario and the job log to locate the element and measurement.
+- **Scope**　Runs use desktop and emulated portrait and landscape touch input. Narrow a run with `--vp desk,port`. The `--parallel` flag launches multiple worlds at once, so CI runs viewports sequentially. No image comparison runs in CI.
+
 ### Before and after a screen change
 
 - [ ] Can players understand their next action and its result from the initial view?
@@ -158,7 +171,7 @@ Suspend gameplay movement while a dialog is open. Contain focus and restore it o
 - [ ] Do mouse, keyboard and touch support opening, closing and focus return without triggering gameplay?
 - [ ] Check long names, empty lists, no matches, loading and failure in Korean and English.
 - [ ] Compare captures at 1280 × 720, 390 × 844 and 844 × 390. Include 320px widths and in-game zoom where relevant.
-- [ ] After building, check for zero overlaps with `npm run ui:overlap`. Inspect card proportions, clipping and hierarchy separately.
+- [ ] Check that layout and interaction pass with `npm run ui:quality`. Review warnings, card proportions and hierarchy manually.
 - [ ] Provide English for new Korean strings. Check omissions with `node scripts/i18n-extract.mjs --missing`.
 - [ ] After starting, collapsing and leaving an activity, are controls restored? Compare entering a race, racing and resuming regular driving.
 - [ ] Does the PR cover scope and checks, with linked comparisons for major changes? Has a Main Contributor explicitly approved before merge?
