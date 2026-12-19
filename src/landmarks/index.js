@@ -1374,7 +1374,10 @@ export function createLandmarkManager({
       z,
       demY,
       y: demY,
-      demSynced: !!meta.water,
+      // Each wall section is authored point by point against the terrain.
+      // Re-seating it on a single sample (sometimes a stream bed) tips
+      // the whole section away from its neighbours and its walkway.
+      demSynced: !!meta.water || meta.id.startsWith('hanyang-wall-'),
       nearRadius: meta.near ?? 2300,
       pre: meta.pre ?? 700, ev: meta.ev ?? 1500, // 거리 소품 히어로는 짧게 미리 받고 빨리 비운다 (메모리, 로드 몰림 완화)
       farRadius: 24000,
