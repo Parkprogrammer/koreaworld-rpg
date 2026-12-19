@@ -10,7 +10,36 @@ const sections=[
   ['역과 항구', /역$|옛 역사|친선다리|비파도다리|보통강 만수교|압록강철교|등대|선착장|부두|유람선|갑문|철도성혁명사적관|지하철도혁명박물관|푸에블로호/],
   ['현대 건축'],
 ];
-export function guideFor(places,distance) {
+// Alternative walking positions in the optional guide. Keep the actual
+// map pins at the buildings. Bearings are clockwise from north in degrees.
+// Title, existing site, latitude, longitude, bearing, camera pitch in radians.
+export const lookouts=[
+  ['만수대 헌화대 앞','만수대대기념비',39.03201599,125.75333929,303.854,-0.277],
+  ['만수대 왼편 군상','만수대대기념비',39.03154985,125.75330865,308.017,-0.214],
+  ['대동강 분수 옆','주체탑거리 석조군상과 분수',39.01626327,125.76275624,359.982,-0.075],
+  ['강변에서 올려다본 탑','주체사상탑',39.01794831,125.76228883,105.346,-0.49],
+  ['동신동 옥상 글자','동신동 영화과학연구소와 살림집',39.01835637,125.76491806,82.695,-0.299],
+  ['고려호텔 세 아치','고려호텔',39.00866558,125.73708319,276.38,-0.154],
+  ['과학기술전당과 상징탑','과학기술전당',38.98822352,125.7141454,287.835,-0.208],
+  ['쑥섬 유리탑 아래','과학기술전당 탑',38.98998847,125.71173514,278.768,-0.21],
+  ['안학궁터 남궁의 돌무리','안학궁터',39.06119576,125.8338448,88.218,0.085],
+  ['개성 오천의 다리','개성민속려관',37.97646902,126.55338663,48.006,-0.046],
+  ['자남산 기와집 골목','자남산 아래 옛 살림집 골목',37.97557219,126.55550631,75.58,-0.106],
+  ['공민왕릉의 두 봉분','공민왕릉',37.9823454,126.4732326,354,-0.14],
+  ['숭양서원 안뜰','숭양서원',37.9749216,126.5611552,285,-0.193],
+  ['가마의 불길을 따라','원산리 도기와 청자 가마터',38.0884394,126.38146455,276.268,-0.116],
+  ['귀진사 처마와 꽃살문','숭덕산 귀진사',38.56143785,126.17389134,317.986,-0.134],
+  ['부용당 누각과 뜰','해주 부용당',38.043625,125.7029383,112.75,-0.156],
+  ['성불사 마당과 석탑','사리원 성불사',38.58054709,125.7510224,345.576,-0.128],
+  ['제월루 옆 돌계단','함흥 제월루',39.91507902,127.52429599,14.114,-0.286],
+  ['경성 남문 안쪽','경성읍성 남문',41.66928476,129.66775623,172.74,-0.29],
+  ['관폭정에서 본 구룡폭포','금강산 구룡폭포와 관폭정',38.66506889,128.135996,271.31,-0.25],
+  ['옥류동 다리 한쪽 끝','금강산 옥류동',38.6738196,128.15021017,188.159,0.061],
+  ['암벽에 새긴 묘길상','금강산 만폭동 묘길상',38.63655615,128.09117844,25.964,-0.269],
+  ['비봉폭포 아래 탐방로','금강산 비봉폭포와 전망대',38.66818,128.14013219,175.714,-0.236],
+  ['장군봉 서쪽의 천지 전망','백두산 장군봉과 천지 전망길',41.99345315,128.07819194,299.254,0.218],
+];
+export function guideFor(places,distance,xz) {
   const rows=sections.map(()=>[]);
   for(const p of places) {
     if(p.countryCode!=='KP'||p.kind!=='l'||!p.sub.startsWith('북한 '))continue;
@@ -20,9 +49,17 @@ export function guideFor(places,distance) {
     rows[i<0?rows.length-1:i].push(item);
   }
   if(!rows[0].length)throw Error('Missing site directory');
+  // These are extra angles on existing places, outside the site count.
+  const labels=sections.map(([title])=>title);
+  if(xz) {
+    const names=new Set(rows[0].map(row=>row[0]));
+    labels.push('사진 명소');
+    rows.push(lookouts.filter(([,name])=>names.has(name)).map(([title,name,a,o,bearing,pitch])=>
+      [title,name,'l',...xz(a,o),'',[-bearing*Math.PI/180,pitch]]));
+  }
   for(const list of rows)list.sort((a,b)=>distance(a)-distance(b));
   const select=(index=0)=>{
-    const buttons=sections.map(([title],i)=>rows[i].length?
+    const buttons=labels.map((title,i)=>rows[i].length?
       '<button data-tour="'+i+'" aria-pressed="'+(i===index)+'"'+
       (i===index?' style="background:#155a50;border-color:#6ee7b7;color:#fff"':'')+
       '>'+title+'</button>':'').join('');
