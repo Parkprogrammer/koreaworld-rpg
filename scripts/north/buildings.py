@@ -48,11 +48,11 @@ RYONGTONG_UPHILL = {'w1121007708': 5.0, 'w1121007709': 5.0, 'w1121007710': 6.5}
 SUNGYANG_RIDGE = {'w976065488': 9.5, 'w1080006954': 7.5}
 # The wooded campus at Tokwon has a cluster of unlikely 32 to 113 m
 # raster heights. Even the two-storey seminary had a 77 m match before
-# modelling. Use low-rise estimates for these nine untagged neighbours
+# modelling. Use low-rise estimates for the eight other untagged buildings
 # only. The church and school history and the satellite scene are linked
 # in NORTH_HERITAGE.md. Keep explicit heights and storey counts first.
 TOKWON_CAMPUS = {
-    'r10557112': 16.5, 'w761714965': 10.5, 'w761714964': 9.0,
+    'w761714965': 10.5, 'w761714964': 9.0,
     'w761714961': 5.0, 'w761714959': 9.0, 'w761714955': 7.5, 'w761714953': 7.5,
     '666008f2-02f5-490d-af3d-a3928280f2c8': 5.0,
     'bbcd2539-eafb-4c75-ba34-d3d53451b4ed': 3.5,

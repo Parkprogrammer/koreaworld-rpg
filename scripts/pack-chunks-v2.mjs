@@ -153,8 +153,14 @@ if (fs.existsSync(dir)) for (const f of fs.readdirSync(dir)) {
     if (!d['~h']) {
       const src = fs.readFileSync(path.join(import.meta.dirname, '..', 'public', 'i18n', 'i18n.js'), 'utf8'), a = src.indexOf('const hk = '), hk = new Function(src.slice(a, src.indexOf('\n', a)) + ' return hk;')();
       const sq = s => s.replace(/\s+/g, ' ').trim(), h = {}, out = { '~h': h }, who = new Map();
+      // Keep labels used anywhere else, even if the same text is on an
+      // optional 3D model. The models already carry their own translations.
+      const { embeddedCaptions } = await import('./north/gallery-labels.mjs');
+      const { collect } = await import('./i18n-extract.mjs');
+      const embedded = embeddedCaptions(d, collect(), new URL('../', import.meta.url));
       for (const [k, v] of Object.entries(d)) {
         const key = sq(k);
+        if (embedded.has(key)) continue;
         if (/\{\w+\}/.test(key)) { out[k] = v; continue; }
         const x = hk(key);
         if (who.has(x) && who.get(x) !== key) throw new Error('en.json hash collision: ' + key);
