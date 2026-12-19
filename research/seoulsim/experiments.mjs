@@ -4,7 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { main, parseArgs } from './run.mjs';
-import { loadInputs, world, synthesize, calibrate } from './engine.mjs';
+import { loadInputs, world, synthesize, calibrate, calibrateWeekend } from './engine.mjs';
 import { weekendFit } from './fit-weekend.mjs';
 
 const argv = process.argv.slice(2), get = (k, d) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : d; };
@@ -18,7 +18,7 @@ const noMedia = await go('society-no-media', ['--society', '300', '--society-day
 const uncal = await go('uncalibrated', ['--no-calibrate']);
 const wfh = await go('remote-work-30', ['--wfh', '0.3']);
 // weekend schedule fit: even index districts fitted, odd index districts held out (research/seoulsim/fit-weekend.mjs)
-const inW = loadInputs(), WW = world(inW), PW = synthesize(WW, inW, { agents: N, seed: 1 }); calibrate(WW, PW, inW);
+const inW = loadInputs(), WW = world(inW), PW = synthesize(WW, inW, { agents: N, seed: 1 }); calibrate(WW, PW, inW); calibrateWeekend(WW, PW, inW);
 const wf = weekendFit(WW, PW, inW.living);
 const scale = [];
 for (const n of [50000, 200000, 1000000]) {
@@ -61,6 +61,9 @@ Weekend schedules have tunable parameters (weekend work shares, midday and eveni
 outings) fitted by \`research/seoulsim/fit-weekend.mjs\` to the weekend curves of the 13 even index districts only.
 On the 12 held out odd index districts (seed 1, ${N.toLocaleString('en')} agents): weekend curve median r ${wf.test.shapeMedian}, NRMSE ${wf.test.nrmse}
 (fitted districts: r ${wf.fit.shapeMedian}, NRMSE ${wf.fit.nrmse}). Before fitting, rule based weekend schedules gave a median r of about 0.54.
+These figures include the weekend away share and the district weekend attraction B, which is fitted at 14:00 in all 25
+districts, so for the odd districts 23 of the 24 hours are out of sample. The schedule parameters themselves date from before
+those two additions; a refit moved the held out NRMSE by about 5% and was not adopted (see frontiers/findings/2026-12-20-weekend-refit.md).
 
 ## 2. Population synthesis
 
