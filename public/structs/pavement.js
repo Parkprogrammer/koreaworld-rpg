@@ -58,13 +58,11 @@ export function fitPavement(road,ranges,cell,ht,tiles=[],flip) {
     return false;
   }
   const point=i=>({x:pos[3*i],z:pos[3*i+2],y:pos[3*i+1],id:i,a:i,b:i,t:0});
-  function elevation(x,z,old,boundary) {
+  function elevation(x,z,old) {
     const h=ht(x,z)+dy;
-    // Paths have a lower construction offset than motor lanes. Keep the
-    // walking grade continuous across the cut, moving each point by only
-    // the amount needed to clear the crest or follow a hollow.
-    if(dy<.09)return min(h+.12,max(h-limit,old));
-    return boundary && h-old<=limit && h-old>=-.12 ? old : h;
+    // Preserve the grade of the original strip. A hard switch back to h
+    // creates a step where adjacent edges just cross the clearance limit.
+    return min(h+.12,max(h-limit,old));
   }
   function cut(a,b,t) {
     const x=a.x+t*(b.x-a.x),z=a.z+t*(b.z-a.z);
@@ -81,10 +79,10 @@ export function fitPavement(road,ranges,cell,ht,tiles=[],flip) {
       const ax=3*lo,bx=3*hi,dx=pos[bx]-pos[ax],dz=pos[bx+2]-pos[ax+2];
       const u=abs(dx)>abs(dz) ? (x-pos[ax])/dx : (z-pos[ax+2])/dz;
       const orig=pos[ax+1]+(pos[bx+1]-pos[ax+1])*u;
-      const v={x,z,y:elevation(x,z,orig,true),id:base+tail.length,a:lo,b:hi,t:u};
+      const v={x,z,y:elevation(x,z,orig),id:base+tail.length,a:lo,b:hi,t:u};
       list.push(v);tail.push(v);return v;
     }
-    const v={x,z,y:elevation(x,z,a.y+t*(b.y-a.y),false),id:base+tail.length,a:-1,b:-1,t,lo:a.id,hi:b.id};
+    const v={x,z,y:elevation(x,z,a.y+t*(b.y-a.y)),id:base+tail.length,a:-1,b:-1,t,lo:a.id,hi:b.id};
     tail.push(v);return v;
   }
   // Convex pieces, each clipped to one DEM triangle.

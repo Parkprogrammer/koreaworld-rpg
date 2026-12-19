@@ -98,7 +98,17 @@ tileCase([1,2,3,2,3,4,3,4,5],new Uint8Array(9),true);
   for(let i=0;i<base;i++)assert.equal(road.col[3*i+2]&34,34);
   for(let i=base;i<road.detail.length;i++) {
     const [x,y,z]=road.pos.subarray(3*i,3*i+3);
-    assert.ok(y>ht(x,z)+.103 && y<ht(x,z)+.165,'HD paint stays on the asphalt');
+    const p=road.pos,idx=road.idx;
+    let lift=Infinity;
+    for(let m=0;m<idx.length;m+=3) {
+      const a=3*idx[m],b=3*idx[m+1],c=3*idx[m+2];
+      if(max(a,b,c)>=base*3) continue;
+      const dx=x-p[a],dz=z-p[a+2],u=p[b]-p[a],v=p[b+2]-p[a+2],w=p[c]-p[a],q=p[c+2]-p[a+2];
+      const det=u*q-v*w, s=(dx*q-dz*w)/det, t=(dz*u-dx*v)/det;
+      if(!(s>=-1e-5 && t>=-1e-5 && s+t<=1.00001))continue;
+      lift=min(lift,y-p[a+1]*(1-s-t)-p[b+1]*s-p[c+1]*t);
+    }
+    assert.ok(y>ht(x,z)+.053 && y<ht(x,z)+.128 && abs(lift-.022)<.0001,'HD paint above fitted asphalt '+[x,z,y,lift]);
   }
   assert.ok(road.detail.length>base);
 }

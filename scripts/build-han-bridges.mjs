@@ -296,7 +296,8 @@ for (const [name, la1, lo1, la2, lo2, width, style] of HAN_BRIDGES) {
   }
   if (name === '원효대교') {
     sw1=1240;
-    Object.assign(decks[0],{D:24,sA:-113,yA:15.8,sa:70,sb:1150,sB:1380,yB:28.6,gA:.054,gB:-.04,viaductB:true});
+    // At the south seam the estimated crown is 16.0 m above datum.
+    Object.assign(decks[0],{D:24,sA:-113,yA:16.1,sa:70,sb:1150,sB:1380,yB:28.6,gA:.054,gB:-.04,viaductB:true});
   }
   // Northern carriageways continue on elevated links. The approach
   // slope is estimated to keep the lower expressway clear. Hold the
