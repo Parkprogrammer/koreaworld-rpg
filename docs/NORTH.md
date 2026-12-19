@@ -78,6 +78,10 @@ Travelling from KR to KP asks for confirmation before starting the world downloa
 
 In KP the game first loads silhouettes, collision boundaries and walking surfaces for distant sites. It fetches the detailed eaves, sculpture and facades on approach. The walking surfaces stay in place. Leaving a site cancels pending detail requests once it is out of range. Returning to KR clears the remaining requests and models.
 
+근거리 모형의 정점 한 개는 13바이트다. 같은 위치의 바이트끼리 모아 앞 정점과의 차이를 저장한 뒤 압축한다. 모형을 만드는 단계에서 모든 파일을 게임과 같은 함수로 풀어 원본과 대조한다. 지도 색인의 `detailPlanes`는 이 형식을 뜻한다. 예전 색인인 `detail`도 읽을 수 있다.
+
+Each near vertex occupies 13 bytes. The encoder groups bytes by position and stores the difference from the preceding vertex before compression. The build decodes every file with the game function and compares all bytes with the original. The atlas uses `detailPlanes` for this format. The loader also reads older `detail` indexes.
+
 북한 명소의 도착점은 보행자를 기준으로 고른다. 캐릭터와 뒤쪽 7m 카메라 사이를 25cm마다 살펴, 지도에서 차량 통행로로 분류한 길의 가장자리에서 1.1m 이상 떨어뜨렸다. 도로 너비와 장면용 보행로의 일부는 추정치다. 류경호텔은 거리 쪽에서 현관까지 장면이 이어지도록 전망 지점 주변의 지도상 인도와 건물 앞마당에 각각 산책길을 뒀다.
 
 Walking views are sampled at 25 cm intervals along the 7 m camera arm. The player and camera stay at least 1.1 m outside the mapped motor-road edges. Some widths and pedestrian paths are estimates. The Ryugyong Hotel has separate walks on mapped pavements by the distant viewpoint and at the entrance court.

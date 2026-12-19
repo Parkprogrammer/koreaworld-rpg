@@ -377,6 +377,7 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
   }, true);
   // F1은 도움말. Esc는 마우스가 풀려 있고 다른 창이 없을 때 메뉴를 연다. 메뉴가 열린 동안 게임 키는 막는다.
   addEventListener('keydown', e => {
+    if ($('crossing')?.open) return;
     if (place.open) {
       e.stopImmediatePropagation();
       if (e.code === 'Escape') { e.preventDefault(); place.close(); }
