@@ -256,20 +256,33 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
 
   // 따릉이: 걷기 속도를 자전거 속도로 바꾸고(walking.js st.bike) 발 아래에 자전거를 붙인다(st.onWalk).
   let bikeM = null, fallenBike = null; const wheels = [];
+  // 모양은 길가 따릉이(src/props/ddareungi.js buildBikeGeometry)와 같다: 은색 스텝스루 프레임, 24" 바퀴(뒤 -0.52, 앞 0.55 m), 녹색 펜더,
+  // 체인가드, 앞 바구니, 크랭크와 페달. 바퀴는 돌아가는 그룹, 나머지는 한 메시
   const mkBike = () => {
-    const g = new THREE.Group(), M = c => new THREE.MeshStandardMaterial({ color: c, roughness: .55 }), gr = M(0x2fa84f), bk = M(0x1f2937), wh = M(0xf1f5f9);
-    const V = (a, b, c) => new THREE.Vector3(a, b, c), seg = (a, b, m = gr, r = .026) => {
-      const c = new THREE.Mesh(new THREE.CylinderGeometry(r, r, a.distanceTo(b), 6), m);
+    const g = new THREE.Group(), M = c => new THREE.MeshStandardMaterial({ color: c, roughness: .55 }), si = M(0xd5d9d9), gr = M(0x1f9a5f), bk = M(0x1f2937);
+    const V = (a, b, c) => new THREE.Vector3(a, b, c), put = (geo, m, x, y, z, to = g) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); to.add(o); return o; };
+    const seg = (a, b, m = si, r = .026) => {
+      const c = new THREE.Mesh(new THREE.CylinderGeometry(r, r, a.distanceTo(b), 6, 1, true), m);
       c.position.copy(a).add(b).multiplyScalar(.5); c.quaternion.setFromUnitVectors(V(0, 1, 0), b.clone().sub(a).normalize()); g.add(c);
     };
-    for (const z of [-.52, .52]) {
-      const p = new THREE.Group(), t = new THREE.Mesh(new THREE.TorusGeometry(.31, .035, 6, 20), bk);
-      t.rotation.y = PI / 2; p.add(t, new THREE.Mesh(new THREE.CylinderGeometry(.04, .04, .09, 8).rotateZ(PI / 2), wh)); p.position.set(0, .34, z); g.add(p); wheels.push(p);
+    for (const z of [-.52, .55]) {
+      const p = new THREE.Group();
+      put(new THREE.TorusGeometry(.305, .028, 4, 14).rotateY(PI / 2), bk, 0, 0, 0, p);
+      put(new THREE.TorusGeometry(.275, .012, 3, 14).rotateY(PI / 2), si, 0, 0, 0, p);
+      for (let k = 0; k < 3; k++) put(new THREE.BoxGeometry(.007, .55, .007).rotateX(k * PI / 3), si, 0, 0, 0, p);
+      put(new THREE.CylinderGeometry(.035, .035, .12, 6).rotateZ(PI / 2), si, 0, 0, 0, p);
+      p.position.set(0, .33, z); g.add(p); wheels.push(p);
+      put(new THREE.TorusGeometry(.36, .022, 3, 8, PI * .82).rotateZ(z < 0 ? PI * .3 : -.25).rotateY(-PI / 2), gr, 0, .33, z);
     }
-    seg(V(0, .34, -.52), V(0, .3, 0)); seg(V(0, .3, 0), V(0, .84, -.14)); seg(V(0, .34, -.52), V(0, .8, -.12));
-    seg(V(0, .3, 0), V(0, .76, .4)); seg(V(0, .34, .52), V(0, .98, .38), bk, .022); seg(V(-.26, .98, .36), V(.26, .98, .36), bk, .018);
-    const box = (w, h, d, y, z, m) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(0, y, z); g.add(b); };
-    box(.17, .06, .27, .87, -.15, bk); box(.34, .2, .26, .86, .64, wh);
+    seg(V(0, .84, .42), V(0, .4, .16), si, .03); seg(V(0, .4, .16), V(0, .32, 0), si, .03); seg(V(0, .32, 0), V(0, .86, -.15), si, .025);
+    for (const x of [-.05, .05]) { seg(V(x, .32, 0), V(x, .33, -.52), si, .012); seg(V(x, .78, -.13), V(x, .33, -.52), si, .012); seg(V(x, .84, .42), V(x, .33, .55), si, .014); }
+    seg(V(0, .8, .4), V(0, 1, .37), gr, .032); seg(V(0, 1, .37), V(0, 1.06, .28), si, .018); seg(V(-.28, 1.06, .28), V(.28, 1.06, .28), si, .012);
+    for (const x of [-.25, .25]) put(new THREE.CylinderGeometry(.018, .018, .1, 6).rotateZ(PI / 2), bk, x, 1.06, .28);
+    seg(V(0, .86, -.15), V(0, .96, -.18), si, .014); put(new THREE.BoxGeometry(.15, .06, .26), bk, 0, .99, -.19);
+    put(new THREE.BoxGeometry(.015, .12, .58), gr, -.07, .36, -.25); put(new THREE.CylinderGeometry(.1, .1, .012, 10).rotateZ(PI / 2), si, -.06, .32, 0);
+    for (const s of [-1, 1]) { seg(V(.08 * s, .32, 0), V(.13 * s, .32 - s * .15, s * .03), si, .012); put(new THREE.BoxGeometry(.1, .02, .09), bk, .16 * s, .32 - s * .15, s * .03); }
+    put(new THREE.BoxGeometry(.36, .24, .34), gr, 0, .98, .6); put(new THREE.BoxGeometry(.38, .03, .36), gr, 0, .86, .6);
+    put(new THREE.BoxGeometry(.09, .06, .03), M(0xfff4d6), 0, .82, .79); put(new THREE.BoxGeometry(.08, .05, .02), M(0xe60d08), 0, .56, -.82);
     g.traverse(o => { o.castShadow = true; }); G.scene.add(g); return g;
   };
   // Keep the rental running during a fall. The rider and bicycle land separately.
