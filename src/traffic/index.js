@@ -1356,11 +1356,11 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
     },
     unseen: (x, z) => unseen(x, z, rkPX, rkPZ),
     nearCitizen: (x, z, r) => {
-      let b = null, bd = r * r; const g = Mceil(r / OB);
-      for (let i = -g; i <= g; i++) for (let j = -g; j <= g; j++) for (const o of obAt(Mfloor(x / OB) + i, Mfloor(z / OB) + j) || []) {
+      let b = null, bd = r * r;
+      visitObstacles(x, z, r, o => {
         const a = o.ref, d = (o.x - x) ** 2 + (o.z - z) ** 2;
         if (o.kind === 4 && a?.isCrowd && !a._rd && !a.ab && !a.st && !(a.wt > 0) && !a.hl && d < bd) { bd = d; b = a; }
-      }
+      });
       return b;
     },
     setSlot: (i, x, z, yaw, show) => {
@@ -1423,11 +1423,11 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
     return out.filter((q, i) => !out.slice(0, i).some(r => r[1] === q[1] && q[0] - r[0] < Mmax(26, q[1][7] + 10)));
   };
   const lgCtx = { kerbLane, stopLines, redCap: (sp, d, L, ax, v) => redCap(sp, d, L, ax, v), unseen: (x, z) => unseen(x, z, lgPX, lgPZ), dist: (x, z) => Mhypot(x - lgPX, z - lgPZ), pose: restPose, cars: (x, z, r) => {
-    const out = [], g = Mceil(r / OB);
-    for (let i = -g; i <= g; i++) for (let j = -g; j <= g; j++) for (const o of obAt(Mfloor(x / OB) + i, Mfloor(z / OB) + j) || []) {
-      if (o.kind || (o.x - x) ** 2 + (o.z - z) ** 2 > r * r) continue;
+    const out = [], r2 = r * r;
+    visitObstacles(x, z, r, o => {
+      if (o.kind || (o.x - x) ** 2 + (o.z - z) ** 2 > r2) return;
       const m = o.ref.motion; out.push({ x: m[4], z: m[6], yaw: Matan2(m[7], m[8]), speed: m[1], len: o.ref.len, wid: o.ref.wid });
-    }
+    });
     return out;
   } };
 
@@ -1793,7 +1793,7 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
   // 공사로 막은 길가 차로(합류 구간 30 m 앞부터 끝 10 m 뒤까지)에는 차를 대지 않는다. 택배 트럭이 라바콘 안 굴착기 자리에 섰다(대구).
   const inWorks = (e, s) => { const z = e.rw?.z; if (!z) return false; const S = e.rw.o + s; return S > z.s0 - 30 && S < z.s3 + 10; };
   const RL = { rl: 1 }, RS = { rl: 2 }, RS_STOP = 1.5, RS_GO = 10;
-  const { at: obAt, add: addOb, clear: clearObstacles } = createObstacleGrid();
+  const { at: obAt, add: addOb, clear: clearObstacles, visit: visitObstacles } = createObstacleGrid();
   let pursueX = 0, pursueZ = 0;
   // kind: 0 AI 차, 1 차도 위 보행자, 2 걷는 플레이어, 3 플레이어 차, 4 인도 위 보행자(차를 막지 않는다)
   // 같은 쪽으로 가는 플레이어 차보다 이 차가 앞서 있으면(합류,나란히 달리다 앞선 차) 플레이어 차 때문에 서지 않는다(서로 기다리는 교착 방지).
@@ -3270,11 +3270,7 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
     flash: L => nightFlash && L?.fl ? 1 : 0,
     crossClear: (L, ea) => signalPhaseState(L, simTime, 1 - ea, _sigOut).veh === SIGNAL_VEH.RED && !_sigOut.ped && !phaseFlash,
     obs: (x, z, r, f) => {
-      const x1 = Mfloor((x + r) / OB), z0 = Mfloor((z - r) / OB), z1 = Mfloor((z + r) / OB);
-      for (let i = Mfloor((x - r) / OB); i <= x1; i++) for (let j = z0; j <= z1; j++) {
-        const cell = obAt(i, j);
-        if (cell) for (const o of cell) f(o);
-      }
+      visitObstacles(x, z, r, f);
       // 골목,갓길 주차 차량(장애물 격자에 없다)도 멈춘 차로 본다
       for (const q of parked) { const m = q.motion; if ((m[4] - x) ** 2 + (m[6] - z) ** 2 < r * r) { apPO.x = m[4]; apPO.z = m[6]; apPO.y = m[5]; apPO.ref = q; f(apPO); } }
     },

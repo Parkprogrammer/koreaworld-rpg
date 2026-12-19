@@ -18,7 +18,11 @@ for (let k = 0; k < 3; k++) {
   assert.deepEqual(ids(-1, -128), ['south']);
   assert.deepEqual(ids(0, 0), ['right']);
   assert.equal(ids(-1, 128), undefined);
+  const seen = [];
+  grid.visit(-.5, 0, .5, o => seen.push(o.ref));
+  assert.deepEqual(seen, ['left', 'left2', 'right']);
   grid.clear();
+  grid.visit(0, 0, 1, () => assert.fail('cleared cell visited'));
   for (const [i, j] of [[-1, 0], [127, 0], [-1, -128], [0, 0]]) assert.equal(grid.at(i, j), undefined);
 }
 

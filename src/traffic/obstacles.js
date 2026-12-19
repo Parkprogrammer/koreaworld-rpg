@@ -29,6 +29,18 @@ export function createObstacleGrid() {
     items.push(o);
   }
 
+  // Broad phase only. Callers keep their own distance and vehicle filters.
+  function visit(x, z, r, fn) {
+    const x1 = Math.floor((x + r) / CELL_SIZE);
+    const z0 = Math.floor((z - r) / CELL_SIZE), z1 = Math.floor((z + r) / CELL_SIZE);
+    for (let i = Math.floor((x - r) / CELL_SIZE); i <= x1; i++) {
+      for (let j = z0; j <= z1; j++) {
+        const items = at(i, j);
+        if (items) for (const o of items) fn(o);
+      }
+    }
+  }
+
   function clear() {
     for (let i = 0; i < used; i++) {
       const cell = cells[i];
@@ -38,5 +50,5 @@ export function createObstacleGrid() {
     used = count = 0;
   }
 
-  return { add, at, clear };
+  return { add, at, clear, visit };
 }
