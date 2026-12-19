@@ -848,6 +848,7 @@ export function create(X) {
     // 길에서 보던 그 시민의 몸: 거리 NPC와 같은 부품, 같은 피부, 머리색, 옷 색, 안경 (public/avatar/look.js)
     const appearance = g?.avatar?.apply(n.profile ?? findAg(n.uuid)?.avatar ?? S.crowd?.find(a => a.npc?.uuid === n.uuid)?.avatar ?? citizenAvatar(n), false);
     life = { n, done: new Set(), k: '', dest: () => lx?.dest?.() || null }; loadLG(); // dest: 자동 생활이 걸어가는 곳 (경유 역 포함, 탐침과 HUD)
+    pinP ||= import(/* @vite-ignore */ new URL('npc/goal-pin.js', D.baseURI).href).then(m => m.install(G()), () => { pinP = null; }); // 16차: 지금 할 일 핀과 걷는 길 (미니맵, 큰 지도)
     if (S.open && localSelf(S.sel?.uuid)) closeDrawer();
     // 생활 모듈은 부팅 9초 뒤에 도착할 수 있다. 그 사이에도 자동 완료 판정보다 먼저 복구한다.
     if (!g?.life?.state) life.beforeLifeLoad = ldJ(LIFE_KEY, {})?.autoOrders;
@@ -923,7 +924,7 @@ export function create(X) {
     onToast?.(fmtTpl(r.t, [r.h, wk.place || '', r.won.toLocaleString(), r.xp, r.rate.toLocaleString()]));
   }
   // 13차 비평: 식사, 카페, 장보기 목표는 그 일과 자리 둘레의 연 가게(E로 들어가 사면 끝남), 수다는 가까운 시민이나 카페 (public/npc/life-goal.js)
-  let LG = null, lgP = null;
+  let LG = null, lgP = null, pinP = null;
   const loadLG = () => LG || void (lgP ||= fetch(new URL('data/city-interact.json', D.baseURI)).then(r => r.json()).then(ci => { LG = createLifeGoals(G(), ci); }, () => { lgP = null; }));
   function goalFor(b, an, h, px, pz) {
     const act = b[2], key = b[0] + act;
@@ -1032,7 +1033,13 @@ export function create(X) {
     // 8차: 화면 아래 띠(#npc-ticker)는 폰에서 조이스틱과 버튼을 덮어 없앴다. 같은 내용은 장소 카드(#hud) 안 한 줄로 옮긴다
     //   (장소 카드를 눌러 펼칠 때만). 0.5초마다, 글이 바뀔 때만 고친다
     // 14차 비평: 목표 가게가 바뀌면(간판이 실려 다시 고름) 0.5초를 기다리지 않고 바로 HUD 이름을 바꾼다 (느린 기기에서 옛 가게 이름이 몇 초 남았다)
-    const gk = k + '|' + an.label + '|' + life.done.has(k);
+    // 16차 비평: 집에서 쉬기, 근무, 잠은 그 자리에 있어야 하는 칸이다. 도착 표시를 한 번 받고 2.4 km를 떠나도 'Arrived ✓'가 남았다.
+    //   이 칸은 지금 거리로 도착을 다시 잰다 (집 60 m, 일터는 임금을 쌓는 150 m, life-pay.js NEAR_WORK). 칸 완료와 임금은 그대로
+    const away = (b[2] === 'home_rest' && d > 60 || b[2] === 'work_focus' && d > NEAR_WORK) && !rest;
+    // 지도 핀 (public/npc/goal-pin.js): 아직 할 일이거나 그 자리를 떠난 칸이면 목표(자동 생활이 역으로 먼저 가면 그 역), 마친 칸은 지운다
+    { const dn = life.done.has(k) && !away, vv = !dn && lx?.dest?.()?.via, lb = an.label;
+      life.pin = dn || !lb || lb === '근처 가게 찾는 중' ? null : { x: tx, z: tz, label: lb, act: b[2], shop: !!an.shop, talk: !!an.talk, via: vv && Number.isFinite(vv.x) ? { x: vv.x, z: vv.z, label: vv.label } : null }; }
+    const gk = k + '|' + an.label + '|' + life.done.has(k) + away;
     if (gk !== life.gk) { life.gk = gk; life.hT = 0; }
     if ((life.hT = (life.hT || 0) - dt) > 0) return; life.hT = .5;
     const me = hudMe(); if (!me) return;
@@ -1040,7 +1047,7 @@ export function create(X) {
     //   조각마다 따로 <span>이라 영어 화면에서 낱말 사전으로 바뀐다 (장소 이름은 data-pl, 사람 이름은 data-pn: 한글을 남기지 않음)
     //   이번 일과를 마쳤으면 같은 줄에 다음 일과(시각, 이름, 거리, 방향)를 잇는다
     const km = m => m >= 1000 ? (m / 1000).toFixed(1) + 'km' : m + 'm';
-    const sp = x => `<span>${esc(x)}</span>`, ok = life.done.has(k), nm = (t, hh) => (t === 'home_rest' && hh ? '자는 중' : HM_NAME[t]) || activityName[t] || ui.ak[t] || t; // 12차: 낮잠(밤 근무 뒤)과 집에서 쉬기를 나눠 보인다
+    const sp = x => `<span>${esc(x)}</span>`, ok = life.done.has(k) && !away, nm = (t, hh) => (t === 'home_rest' && hh ? '자는 중' : HM_NAME[t]) || activityName[t] || ui.ak[t] || t; // 12차: 낮잠(밤 근무 뒤)과 집에서 쉬기를 나눠 보인다
     const nr = ok && n.plan.find(r => r[0] > b[0] && r[0] + r[2] !== k), na = nr && (nearLeisure(n, nr[2], n.anchors[nr[3]]) || n.anchors.home), nd = na ? round(d2(toX(na.lon), toZ(na.lat), px, pz)) : 0;
     // 10차: 폰 한 줄에서 일과 이름(.hm-t)만 줄어들고 거리(.hm-d)와 방향(.hm-r)은 늘 보이게 (npc.css)
     const tn = x => `<span class="hm-t">${esc(x)}</span>`, rd = x => `<span class="hm-r">${esc(x)}</span>`;
@@ -1053,8 +1060,10 @@ export function create(X) {
     //   자동 생활이 역으로 먼저 걸어가면(목표에서 멀어짐) 거리와 방향은 그 역까지, 뒤에 '경유: 역'
     const rm = !ok && g?.interact?.room?.(), cw = rm?.counter && an.shop && rm.name === an.label && rm.counter, via = !ok && !cw && lx?.dest?.()?.via;
     const tg = cw ? { x: cw[0], z: cw[1] } : via;
-    const go = tg ? `${now} <span class="hm-d">${km(round(d2(tg.x, tg.z, px, pz)))}</span> ${rd(dir(tg.x, tg.z))}` : pdW ? `${now} ${sp('✓ 이 근무 임금은 이미 받음')}` : wk ? `${now} <span class="hm-d">${sp(fmtTpl('{0}시간, +{1}원', [wk.hrs.toFixed(1), (round(wk.hrs * hourly(n) / 10) * 10).toLocaleString()]))}</span> <span class="hm-r">~${fmtClk(b[1] % 24)}</span>` : ok ? (nr ? `<span class="hm-k">${now} ✓, </span><span class="hm-e">${HM_ICON[nt] || '👉'}</span> <span class="hm-r">${fmtClk(nr[0])}</span> ${tn(nm(nt))} <span class="hm-d">${km(nd)}</span> ${rd(dir(toX(na.lon), toZ(na.lat)))}` : now + `<span class="hm-o">, ${sp(L.ok)}</span>`) : `${now} <span class="hm-d">${km(d)}</span> ${rd(dir(tx, tz))}`;
-    const ht = `<div class="hm-a">${go}<span class="hm-p">, ${cw ? sp('계산대에서 주문하기') : via ? `${sp('경유:')} <span data-pl>${esc(via.label)}</span>, ${sp('그다음')} <span ${an.shop ? 'data-ps' : 'data-pl'}>${esc(an.label)}</span>` : `${!ok && an.pre ? `<span class="hm-x">${sp(an.pre)} </span>` : ''}<span ${an.talk && !ok ? 'data-pn' : an.shop && !(nr && !wk) ? 'data-ps' : 'data-pl'}>${esc((nr && !wk ? na : an).label)}</span>`}</span><i class="hm-v" aria-hidden="true">▾</i></div>`
+    // 16차 비평: 계산대에서 E를 누를 수 있는데도 HUD가 '2m'였다. E가 계산대 주문이면 '여기'
+    const cwE = cw && g?.interact?.current?.inRoom && g.interact.current.kind === 'shop';
+    const go = cwE ? `${now} <span class="hm-d">${sp('여기')}</span>` : tg ? `${now} <span class="hm-d">${km(round(d2(tg.x, tg.z, px, pz)))}</span> ${rd(dir(tg.x, tg.z))}` : pdW ? `${now} ${sp('✓ 이 근무 임금은 이미 받음')}` : wk ? `${now} <span class="hm-d">${sp(fmtTpl('{0}시간, +{1}원', [wk.hrs.toFixed(1), (round(wk.hrs * hourly(n) / 10) * 10).toLocaleString()]))}</span> <span class="hm-r">~${fmtClk(b[1] % 24)}</span>` : ok ? (nr ? `<span class="hm-k">${now} ✓, </span><span class="hm-e">${HM_ICON[nt] || '👉'}</span> <span class="hm-r">${fmtClk(nr[0])}</span> ${tn(nm(nt))} <span class="hm-d">${km(nd)}</span> ${rd(dir(toX(na.lon), toZ(na.lat)))}` : now + `<span class="hm-o">, ${sp(L.ok)}</span>`) : `${now} <span class="hm-d">${km(d)}</span> ${rd(dir(tx, tz))}`;
+    const ht = `<div class="hm-a">${go}<span class="hm-p">, ${cw ? sp('계산대에서 주문하기') : via ? `${sp('경유:')} <span data-pl>${esc(/역$/.test(via.label) ? via.label : via.label + '역')}</span>, ${sp('그다음')} <span ${an.shop ? 'data-ps' : 'data-pl'}>${esc(an.label)}</span>` : `${!ok && an.pre ? `<span class="hm-x">${sp(an.pre)} </span>` : ''}<span ${an.talk && !ok ? 'data-pn' : an.shop && !(nr && !wk) ? 'data-ps' : 'data-pl'}>${esc((nr && !wk ? na : an).label)}</span>`}</span><i class="hm-v" aria-hidden="true">▾</i></div>`
       + (life.q ? `<div class="hm-n">📦 <span data-pn>${esc(life.q.m.displayName)}</span>: <span data-pl>${esc(life.q.l)}</span> ${round(d2(life.q.x, life.q.z, px, pz))}m ${sp(dir(life.q.x, life.q.z))}</div>` : nextLine(g, px, pz, ok, dir))
       + `<div class="hm-c">🧍 <b data-pn>${esc(n.displayName)}</b> (${sp(n.age + '세')}, ${sp(occOf(n))}) ${fmtClk(h)}</div>`;
     life.goalD = ok ? nd : d;

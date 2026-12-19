@@ -441,6 +441,7 @@ export function makeMap(manifest, streamer = null, cfg) {
           mg.restore();
         }
       }
+      for (const f of window.__miniLayers || []) try { f(mg, pt, hR, st); } catch {} // 번들 밖 층 (public/npc/goal-pin.js 지금 할 일 핀과 걷는 길)
       mg.save(); mg.translate(hR, hR + oy); mg.rotate(PI - yaw + ang);
       mg.fillStyle = C[st.mode === 'drive' ? 21 : st.mode === 'fly' ? 22 : 20]; mg.strokeStyle = '#fff'; mg.lineWidth = 3;
       mg.beginPath(); mg.moveTo(0, -16); mg.lineTo(11, 12); mg.lineTo(0, 6); mg.lineTo(-11, 12); mg.closePath(); mg.stroke(); mg.fill(); mg.restore();

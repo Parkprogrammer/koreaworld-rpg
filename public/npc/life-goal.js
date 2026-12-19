@@ -22,8 +22,8 @@ export function kindOf(re, notFood, name, cat) {
 // 후보 가운데 고르기 (순수 함수, node 시험): 종류 묶음 순서 > 간판(E로 들어감) > 거리
 // 14차 비평: 이름은 마트, 카페여도 그 일을 할 수 없는 곳 ('신용전기.마트'가 장보기, 프린트 카페가 카페 쉬기)
 export const NOT_FOR = {
-  errand_shop: /전기|전자|철물|공구|조명|인테리어|컴퓨터|휴대폰|핸드폰|통신|가구|건재|자재|타일|약국|안경|세탁|부동산|문구|화장품|의류|애견|펫|자동차|부품|중고|도매|사무|인쇄/,
-  cafe_break: /PC|피씨|게임|보드|만화|스터디|프린트|인쇄|키즈|애견|고양이|룸|노래|공방|갤러리|사주|타로/i,
+  errand_shop: /협동조합|조합$|협회|전기|전자|철물|공구|조명|인테리어|컴퓨터|휴대폰|핸드폰|통신|가구|건재|자재|타일|약국|안경|세탁|부동산|문구|화장품|의류|애견|펫|자동차|부품|중고|도매|사무|인쇄/,
+  cafe_break: /PC|피씨|스포애니|헬스|피트니스|게임|보드|만화|스터디|프린트|인쇄|키즈|애견|고양이|룸|노래|공방|갤러리|사주|타로/i,
 };
 NOT_FOR.social_chat = NOT_FOR.cafe_break;
 NOT_FOR.lunch_local = /협회|조합|연합회|사무소|사무실|연구소|재단|법인|학원|교회|성당|센터$|협동/;
@@ -131,9 +131,11 @@ export function createLifeGoals(g, ci) {
     if (Number.isFinite(px)) C.push([px, pz, 1000]);
     for (const [x, z, R] of C) got.push(near(x, z, R, px, pz));
     // 종류 묶음 순서 > 간판 > 일과 자리 400 m, 1 km, 지금 자리 1 km. 고른 반경 안(앞 반경 포함)에 곧 실릴 간판이나 받는 중인 목록이 있으면 기다린다
-    const hold = i => !o.late && got.slice(0, i + 1).some(r => r.soon || r.wait);
-    for (const sign of [1, 0]) for (const kinds of SHOP_KINDS[act]) for (let i = 0; i < C.length; i++) {
-      const s = pickKind(got[i].out.filter(s => !s.sign === !sign), act, kinds, C[i][0], C[i][1], C[i][2], ok);
+    // 16차 비평: 간판을 기다리는 '근처 가게 찾는 중'이 깃들 때마다 17 ~ 30초 걸렸다. 가게 목록(곧 실릴 간판 청크 포함)에서
+    //   바로 고르고(간판 가게에 60 m 덤), 간판이 실리면 track이 60 m 안에서만 다듬는다. 목록을 받는 중일 때만 기다린다
+    const hold = i => !o.late && got.slice(0, i + 1).some(r => r.wait), soon = !o.late && got.some(r => r.soon);
+    for (const sign of soon ? [2] : [1, 0]) for (const kinds of SHOP_KINDS[act]) for (let i = 0; i < C.length; i++) {
+      const s = pickKind(sign > 1 ? got[i].out : got[i].out.filter(s => !s.sign === !sign), act, kinds, C[i][0], C[i][1], C[i][2], ok);
       if (s) return hold(i) ? undefined : stand(s);
     }
     return got.some(r => r.wait) ? undefined : null;
@@ -152,11 +154,16 @@ export function createLifeGoals(g, ci) {
         // 간판이 실리기 전에 가게 앞(15 m)까지 왔으면 그 자리에서 E로 들어간다 (city-interact.js): 그 뒤로는 바꾸지 않는다
         if (hyp(s.x - px, s.z - pz) < 15 && state(Math.floor(s.x / CS), Math.floor(s.z / CS), px, pz) !== 2) { s.held = 1; return s; }
         if (state(Math.floor(s.x / CS), Math.floor(s.z / CS), px, pz) !== 2) return s;
-        // 간판이 실렸다: 60 m 안 같은 이름 간판으로 다듬거나, 없으면 이 칸에서 빼고 다시 고른다
+        // 간판이 실렸다: 60 m 안 같은 이름 간판으로 다듬고, 없으면 60 m 안 같은 종류 묶음의 연 간판 가게로 한 번만 옮긴다.
+        //   그것도 없으면 목록 자리를 지킨다 (E는 목록 자리에서 받는다, city-interact.js). 16차: 목표는 한 번, 60 m 안에서만 움직인다
         let b = null, bd = 60;
         eachSign(s.x, s.z, 60, r => { const d = hyp(r[0] - s.x, r[1] - s.z); if (r[3] === s.name && r[7] <= 1 && d < bd) { bd = d; b = r; } });
+        if (!b) {
+          const grp = (SHOP_KINDS[act] || []).find(k => k.includes(s.k)) || [s.k], op = openAt(h), no = NOT_FOR[act];
+          bd = 60; eachSign(s.x, s.z, 60, r => { const d = hyp(r[0] - s.x, r[1] - s.z); if (r[7] > 1 || d >= bd) return; const c = signRow(r); if (grp.includes(c.k) && !no?.test(c.name) && !st.rej.has(shopId(c)) && op(c)) { bd = d; b = r; } });
+        }
         if (b) return st.s = stand(signRow(b));
-        st.rej.add(shopId(s)); st.s = s = null;
+        s.held = 1; return s;
       }
       const r = shop(act, ax, az, h, px, pz, { rej: st.rej, late: now - st.t0 > 30000 });
       if (r !== undefined) { st.s = r; st.none = r === null; }
