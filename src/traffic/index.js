@@ -390,6 +390,7 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
         // [BLDG-B] intercity express coach (traffic-ext/intercity.js): coach slots 4 and up run only the estimated routes between the metro
         //   cities on the expressways; icK route direction, icX / icZ its destination city (steering at junctions)
         ic: hw && i >= 4, icK: -1, icX: 0, icZ: 0,
+        kI: i, // index within its kind (agentSpec row)
         // per-frame numbers written later, declared as numbers so every agent keeps one shape and the writes stay unboxed (NaN reads like the unset value there)
         lv: 0, _pz: NaN, _pL: NaN, _pK: NaN, _hx: NaN, _hz: NaN, _h0: NaN, _h1: NaN, _hK: NaN, _whoV: NaN, rlT: NaN, rlW: NaN, startWait: NaN,
       };
@@ -2346,7 +2347,7 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
       const follow = ag.nx && (ag.turn === 1 && wideLeft(e, ag.nx) || ag.turn === 2 && ag.nx.ow && rightBend(e, ag.nx));
       let want = y || ag.hl?.a ? n - 1 : follow ? ag.lane : ag.turn === 2 ? n - 1 : ag.turn === 1 ? 0 : ag.isBus || ag.kind === 'truck' || ag.fz ? n - 1 : ag.otE === e ? ag.otL : !ag.lane && e.kr && !e.c && n > 1 ? 1 : ag.lane; /* 고속도로 1차로는 앞지른 뒤 비움 */
       if (e.rw) want = RW.want(ag, e, m[0], want);
-      if (y && ag.lane === n - 1 && n > 1) sp = Mmin(sp, 5);
+      if (y && ag.lane === n - 1 && n > 1) sp = Mmin(sp, e.c === 0 ? 16 : 5); /* 고속도로에서는 길을 비켜 주되 기어가지 않는다 */
       // 신호 교차로 정지선 앞 30 m는 진로변경 제한선(실선) 구간이라 옮기지 않는다(짧은 간선에서 회전 차로로 가야 하는 차만 12 m까지).
       // 깜빡이는 옮기기 전 30 m(시행령 별표 2) 또는 1.5~3초, 교차로 60 m 안은 1.2초.
       if (want !== ag.lane && rem > (e.el >= 0 && (e.L > 90 || !ag.turn) && !y ? 30 : 12) && ag.lane % 1 === 0) {
@@ -3179,7 +3180,9 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
           ag.fz === 'school' && !SR?.on() ||
           ag.kind === 'garbage' && krN > 0 && !NS?.on('garbage') ||
           ag.fz === 'sweep' && !NS?.on('sweep') ||
-          ag.hw && !ag.ic && krN > 0 && TB && !TB.on() ||
+          // [BLDG-B] terminal-loop coaches: away from any terminal bay in the regional graph only the first one roams the expressway
+          //   (Gyeongbu 2015 count: buses 4.7 % of traffic; four free coaches on a few km of expressway made a third of it)
+          ag.hw && !ag.ic && krN > 0 && TB && (!TB.on() || !TB.bays.size && ag.kI > 0) ||
           ag.ic && !(krN > 0 && IC?.any()) ||
           ag.isBus && krN > 0 && !krR.length ||
           ag.isBus && nbOn && ag.bi >= RX.NIGHT_BUS_N ||
