@@ -2,7 +2,9 @@
 // 59228760, 59228763, 1384102028, 259580239, 1384102031, 1384102033,
 // 1384102034 and 259580242 (OpenStreetMap contributors, ODbL).
 // The westbound bridge and the one-way loop use separate levels.
-// Run before build-bank-heights, deck profiles and road paint.
+// Rebuild link-map-road-gaps, build-side-roads, build-roundabouts and
+// build-turn-links after an append. Refit bank heights, deck ends,
+// deck profiles, pier vetoes and road paint after a surface change.
 import assert from 'node:assert/strict';
 import {editSeoulRoads} from './lib/edit-seoul-roads.mjs';
 const write=process.argv.includes('--write');
