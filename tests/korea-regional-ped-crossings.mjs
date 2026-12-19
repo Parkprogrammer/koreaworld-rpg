@@ -90,7 +90,8 @@ T.onTeleport(st.pos);
 // browser stubs for the citizen manager (as scripts/bench-npc-traffic.mjs) and its bundle library (src/lazy-entry.js extMod)
 const controls = new Map();
 const control = selector => controls.get(selector) || controls.set(selector, element()).get(selector);
-const element = () => ({ style: {}, classList: { toggle() {}, add() {}, remove() {}, contains: () => false }, appendChild() {}, append() {}, prepend() {}, before() {}, after() {}, querySelector: control, querySelectorAll: () => [], setAttribute() {}, remove() {}, addEventListener() {}, blur() {} });
+const element = () => ({ style: {}, children: [{ style: {}, offsetTop: 0 }, { style: {}, offsetTop: 0 }], classList: { toggle() {}, add() {}, remove() {}, contains: () => false }, appendChild() {}, append() {}, prepend() {}, before() {}, after() {}, querySelector: control, querySelectorAll: () => [], setAttribute() {}, remove() {}, addEventListener() {}, blur() {} });
+globalThis.window ??= globalThis;
 globalThis.document = { body: element(), createElement: element, getElementById: () => element(), baseURI: pathToFileURL(PUB).href + '/', activeElement: null };
 const events = new EventTarget();
 for (const k of ['addEventListener', 'removeEventListener', 'dispatchEvent']) globalThis[k] = events[k].bind(events);
