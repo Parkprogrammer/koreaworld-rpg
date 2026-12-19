@@ -155,16 +155,17 @@ export const WEEKEND = { work: 0.249, shopWork: 0.661, acad: 0.292, o1: [0.768, 
 const farMemo = new WeakMap();
 function farDest(P, anchor, r) {
   let F = farMemo.get(P.zStart);
-  if (!F || F.decay !== WEEKEND.farDecay) {
+  if (!F || F.decay !== WEEKEND.farDecay || F.fv !== (P.farV | 0)) {
     const Z = P.zStart.length - 1, cx = new Float64Array(Z), cz = new Float64Array(Z), wt = new Float64Array(Z), at = new Float64Array(P.cap.n);
+    const fw = P.farW; // 연구 층의 구별 주말 끌림 보정 (없으면 1, research/seoulsim/engine.mjs calibrateWeekend)
     for (let z = 0; z < Z; z++) {
       const s = P.zStart[z], e = P.zStart[z + 1]; let n = 0;
-      for (let k = s; k < e; k++) { const c = P.zChunks[k]; cx[z] += P.cap.tx[c]; cz[z] += P.cap.tz[c]; n++; at[k] = (k > s ? at[k - 1] : 0) + P.cap.retail[c] + P.cap.leisure[c]; }
+      for (let k = s; k < e; k++) { const c = P.zChunks[k]; cx[z] += P.cap.tx[c]; cz[z] += P.cap.tz[c]; n++; at[k] = (k > s ? at[k - 1] : 0) + (P.cap.retail[c] + P.cap.leisure[c]) * (fw ? fw[c] : 1); }
       if (n) { cx[z] /= n; cz[z] /= n; } wt[z] = e > s ? at[e - 1] : 0;
     }
     const od = new Float64Array(Z * Z);
     for (let a = 0; a < Z; a++) { let t = 0; for (let b = 0; b < Z; b++) od[a * Z + b] = t += wt[b] * Math.exp(-Math.hypot(cx[a] - cx[b], cz[a] - cz[b]) / WEEKEND.farDecay); }
-    F = { Z, od, at, decay: WEEKEND.farDecay }; farMemo.set(P.zStart, F);
+    F = { Z, od, at, decay: WEEKEND.farDecay, fv: P.farV | 0 }; farMemo.set(P.zStart, F);
   }
   const a = P.zOf[anchor], b = pick(F.od, r(), a * F.Z, a * F.Z + F.Z) - a * F.Z, s = P.zStart[b], e = P.zStart[b + 1];
   return e > s && F.at[e - 1] > 0 ? P.zChunks[pick(F.at, r(), s, e)] : anchor;

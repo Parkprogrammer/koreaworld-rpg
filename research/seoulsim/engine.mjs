@@ -206,7 +206,7 @@ export function formGroups(W, P, targets) {
 
 // Schedule adapter: the game's closed-form daySchedule needs a P-like object with zone tables
 function schedView(W, P) {
-  return { cap: W.cap, zOf: W.zOf, zStart: W.zStart, zChunks: W.zChunks, zRetail: W.zRetail, zLeis: W.zLeis, home: P.home, work: P.work, role: P.role, seeds: P.seeds };
+  return { cap: W.cap, zOf: W.zOf, zStart: W.zStart, zChunks: W.zChunks, zRetail: W.zRetail, zLeis: W.zLeis, home: P.home, work: P.work, role: P.role, seeds: P.seeds, farW: P.farW, farV: P.farV };
 }
 
 // Location of agent at hour midpoint from a segment buffer: [chunk, act]
@@ -271,6 +271,25 @@ class PairTable {
     }
     this.dropped++; return true;
   }
+}
+
+// Weekend attraction: district factors B_g on the far outing destination weights so simulated weekend 14:00 presence
+// matches observed (the weekend twin of calibrate; every other weekend hour stays held out).
+export function calibrateWeekend(W, P, inputs, opt = {}) {
+  const iters = opt.iters ?? 8, gain = opt.gain ?? 3, obs = inputs.living.gus.map(g => inputs.living.tot[g].we[14]), B = new Float64Array(W.G).fill(1), log = [];
+  const away = opt.weekendAway ?? WEEKEND_AWAY;
+  P.farW = new Float64Array(W.cap.n).fill(1); P.farV = (P.farV | 0) + 1;
+  for (let it = 0; it <= iters; it++) {
+    const sim = presenceAt(W, P, 14, true, 5).map(v => v * (1 - away));
+    const err = Math.sqrt(sim.reduce((s, v, g) => s + (v - obs[g]) ** 2, 0) / W.G) / (obs.reduce((a, b) => a + b, 0) / W.G);
+    log.push({ iter: it, nrmse14: +err.toFixed(5) });
+    if (it === iters) break;
+    for (let g = 0; g < W.G; g++) if (sim[g] > 0) B[g] = Math.min(8, Math.max(0.125, B[g] * Math.pow(obs[g] / sim[g], gain)));
+    for (let c = 0; c < W.cap.n; c++) P.farW[c] = W.gu[c] >= 0 ? B[W.gu[c]] : 1;
+    P.farV++;
+  }
+  P.B = B;
+  return log;
 }
 
 // 4. Simulation -------------------------------------------------------------------------------------
@@ -430,7 +449,7 @@ export function metrics(W, P, S, inputs, E) {
       for (let g = 0; g < G; g++) {
         const sim = S.presence[dt][g][h] / nd, obs = lp.tot[lp.gus[g]][dt][h];
         rows.push({ gu: lp.gus[g], name: W.guName[g], day: dt, hour: h, sim: Math.round(sim), obs });
-        (dt === 'wd' && h === 14 ? cal : hold).s.push(sim); (dt === 'wd' && h === 14 ? cal : hold).o.push(obs);
+        { const c = h === 14 && (dt === 'wd' || !!P.B) ? cal : hold; c.s.push(sim); c.o.push(obs); }
         mn += Math.min(sim, obs); sm += sim; so += obs;
       }
       hourCpc.push({ day: dt, hour: h, cpc: r4(2 * mn / (sm + so)) });
@@ -445,7 +464,7 @@ export function metrics(W, P, S, inputs, E) {
   for (const dt of ['wd', 'we']) { if (!S.dayCount[dt]) continue; for (let g = 0; g < G; g++) { const s = Array.from(S.presence[dt][g]), o = lp.tot[lp.gus[g]][dt], v = pearson(s, o); shapeR.push(v); shapeBy[dt].push(v); } }
   // change relative to 03:00 in held out cells: tests the daily dynamics, not the resident level that is an input
   const dl = { s: [], o: [] };
-  for (const dt of ['wd', 'we']) { const nd = S.dayCount[dt]; if (!nd) continue; for (let g = 0; g < G; g++) for (let h = 0; h < 24; h++) { if (h === 3 || (dt === 'wd' && h === 14)) continue; dl.s.push((S.presence[dt][g][h] - S.presence[dt][g][3]) / nd); dl.o.push(lp.tot[lp.gus[g]][dt][h] - lp.tot[lp.gus[g]][dt][3]); } }
+  for (const dt of ['wd', 'we']) { const nd = S.dayCount[dt]; if (!nd) continue; for (let g = 0; g < G; g++) for (let h = 0; h < 24; h++) { if (h === 3 || (h === 14 && (dt === 'wd' || !!P.B))) continue; dl.s.push((S.presence[dt][g][h] - S.presence[dt][g][3]) / nd); dl.o.push(lp.tot[lp.gus[g]][dt][h] - lp.tot[lp.gus[g]][dt][3]); } }
   // contacts
   const days = S.days, mat = {};
   LAYERS.forEach((ly, l) => { mat[ly] = []; for (let a = 0; a < B; a++) { const row = []; for (let b = 0; b < B; b++) row.push(r4(S.contactMat[(l * B + a) * B + b] / Math.max(1, S.bandCount[a] * days))); mat[ly].push(row); } });
@@ -480,12 +499,13 @@ export function metrics(W, P, S, inputs, E) {
 export function run(opt = {}, inputs = loadInputs()) {
   const t0 = Date.now(), W = world(inputs), P = synthesize(W, inputs, opt), timing = {};
   timing.synthesizeMs = Date.now() - t0;
-  let calLog = [];
+  let calLog = [], calLogWe = [];
   if (opt.calibrate !== false) calLog = calibrate(W, P, inputs, opt); else assignDestinations(W, P, opt);
+  if (opt.calibrate !== false && opt.calibrateWeekend !== false) calLogWe = calibrateWeekend(W, P, inputs, opt.weekendCal);
   timing.calibrateMs = Date.now() - t0 - timing.synthesizeMs;
   formGroups(W, P, inputs.targets);
   const t1 = Date.now(), S = simulate(W, P, inputs, opt); timing.simulateMs = Date.now() - t1;
   const E = buildNetwork(P, S, opt), net = networkStats(W, P, E, opt), M = metrics(W, P, S, inputs, E);
   timing.totalMs = Date.now() - t0;
-  return { W, P, S, E, M: { ...M, network: net, calibration: { log: calLog, attraction: Object.fromEntries(W.guName.map((n, g) => [n, r4(P.A[g])])) } }, timing };
+  return { W, P, S, E, M: { ...M, network: net, calibration: { log: calLog, attraction: Object.fromEntries(W.guName.map((n, g) => [n, r4(P.A[g])])), weekendLog: calLogWe, weekendAttraction: P.B ? Object.fromEntries(W.guName.map((n, g) => [n, r4(P.B[g])])) : null } }, timing };
 }
