@@ -151,10 +151,21 @@ The MP3 files in `public/sfx/` were generated on 2026-12-19 with the ElevenLabs 
 | `heli.mp3` | steady helicopter rotor blades and turbine engine heard from inside the cabin, constant speed, continuous, no radio, no music |
 | `plane.mp3` | steady small single-engine propeller airplane engine heard from inside the cockpit, constant rpm, continuous, no radio, no music |
 | `bike.mp3` | a bicycle being ridden at moderate speed, chain and gears ticking and tyres rolling on asphalt, continuous, no bell, no voice |
+| `hit_person_1.mp3` | a dull heavy thud of a body bumping against a car bonnet at low speed, soft impact, no voice, no scream, no glass |
+| `hit_person_2.mp3` | a car bumper knocking into a person at low speed, muffled body thump and a shoe scuffing on asphalt, no voice, no scream |
+| `hit_bike.mp3` | a bicycle being knocked over hard by a car, loud crash of the metal bike frame hitting the asphalt, bell ding and chain rattle right at the start, no voice |
+| `hit_prop_1.mp3` | a car knocking over a plastic flower pot and a sandwich board sign on a sidewalk, plastic crack and clatter, small debris scattering, no voice |
+| `hit_prop_2.mp3` | a car smashing through a small wooden sidewalk sign and a ceramic pot, wood crack and pottery shattering, debris scattering, no voice |
+| `hit_pole.mp3` | a car bumper hitting a steel street lamp post, loud resonant metal clang ringing out, no glass, no voice |
+| `pole_fall.mp3` | a steel street lamp post bending and crashing down onto an asphalt road, heavy metal crash and rattle, some glass, no voice |
+| `hit_tree.mp3` | a car hitting a tree trunk, heavy dull wooden thump and leaves rustling, no glass, no voice |
+| `tree_fall.mp3` | loud crack of a tree trunk snapping, then the tree falls with branches and leaves crashing onto the road, continuous, no voice |
+| `hydrant.mp3` | one heavy metal clank of a car breaking a fire hydrant immediately followed by a loud burst of water spraying out under high pressure, no voice |
+| `water_jet.mp3` | water gushing continuously from a broken fire hydrant onto a street, steady high pressure spray splashing on asphalt, no voice, no music |
 
-Loops were normalized to -20 dBFS RMS with peaks under -1 dBFS and crossfaded over 0.3 s; one-shots were peak normalized to -3 dBFS (steps -4 dBFS). All are mono, 44.1 kHz, libmp3lame at 96 kb/s (loops) or 80 kb/s, about 1 MB in total. They load only after the Sound effects setting is on and each sound is first heard, so the first load does not grow. The engine is a single idle loop pitched by an estimated five-gear model, not a recording of a particular car, and the electric car warning tone is a generic sound, not a manufacturer's. Thunder arrives after each lightning flash with a delay for an estimated strike 0.7 to 4 km away at 343 m/s. Sand, gravel, mudflat and bare ground use the grass and soft ground steps (a simplification).
+Loops were normalized to -20 dBFS RMS with peaks under -1 dBFS and crossfaded over 0.3 s; one-shots were peak normalized to -3 dBFS (steps -4 dBFS). All are mono, 44.1 kHz, libmp3lame at 96 kb/s (loops) or 80 kb/s, about 1.2 MB in total. They load only after the Sound effects setting is on and each sound is first heard, so the first load does not grow. The engine is a single idle loop pitched by an estimated five-gear model, not a recording of a particular car, and the electric car warning tone is a generic sound, not a manufacturer's. Thunder arrives after each lightning flash with a delay for an estimated strike 0.7 to 4 km away at 343 m/s. Sand, gravel, mudflat and bare ground use the grass and soft ground steps (a simplification).
 
-고리는 RMS -20 dBFS(피크 -1 dBFS 이하)로 맞추고 0.3초 겹쳐 이었고, 한 번 나는 소리는 피크 -3 dBFS(발소리 -4 dBFS)로 맞췄습니다. 모두 모노 44.1 kHz MP3(고리 96 kb/s, 나머지 80 kb/s)이고 합계 약 1 MB입니다. 효과음 설정이 켜져 있고 그 소리가 처음 들릴 때만 받으므로 첫 로딩 용량은 늘지 않습니다. 엔진은 특정 차의 녹음이 아니라 공회전 고리 하나를 다섯 단 기어 추정 모형으로 높낮이만 바꾼 것이고, 전기차 경고음도 특정 제조사 소리가 아닌 일반 소리입니다. 천둥은 번개가 친 뒤 0.7 ~ 4 km 밖(추정)에서 초속 343 m로 오는 만큼 늦게 들립니다. 모래, 자갈, 갯벌, 맨땅은 풀밭과 같은 무른 땅 발소리로 둡니다(단순화).
+고리는 RMS -20 dBFS(피크 -1 dBFS 이하)로 맞추고 0.3초 겹쳐 이었고, 한 번 나는 소리는 피크 -3 dBFS(발소리 -4 dBFS)로 맞췄습니다. 모두 모노 44.1 kHz MP3(고리 96 kb/s, 나머지 80 kb/s)이고 합계 약 1.2 MB입니다. 효과음 설정이 켜져 있고 그 소리가 처음 들릴 때만 받으므로 첫 로딩 용량은 늘지 않습니다. 엔진은 특정 차의 녹음이 아니라 공회전 고리 하나를 다섯 단 기어 추정 모형으로 높낮이만 바꾼 것이고, 전기차 경고음도 특정 제조사 소리가 아닌 일반 소리입니다. 천둥은 번개가 친 뒤 0.7 ~ 4 km 밖(추정)에서 초속 343 m로 오는 만큼 늦게 들립니다. 모래, 자갈, 갯벌, 맨땅은 풀밭과 같은 무른 땅 발소리로 둡니다(단순화).
 
 ## Characters
 

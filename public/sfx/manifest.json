@@ -35,11 +35,34 @@
  "heli": [
   "heli.mp3"
  ],
+ "hit_bike": [
+  "hit_bike.mp3"
+ ],
+ "hit_person": [
+  "hit_person_1.mp3",
+  "hit_person_2.mp3"
+ ],
+ "hit_pole": [
+  "hit_pole.mp3"
+ ],
+ "hit_prop": [
+  "hit_prop_1.mp3",
+  "hit_prop_2.mp3"
+ ],
+ "hit_tree": [
+  "hit_tree.mp3"
+ ],
+ "hydrant": [
+  "hydrant.mp3"
+ ],
  "moto_start": [
   "moto_start.mp3"
  ],
  "plane": [
   "plane.mp3"
+ ],
+ "pole_fall": [
+  "pole_fall.mp3"
  ],
  "rain": [
   "rain.mp3"
@@ -101,6 +124,12 @@
  "thunder": [
   "thunder_1.mp3",
   "thunder_2.mp3"
+ ],
+ "tree_fall": [
+  "tree_fall.mp3"
+ ],
+ "water_jet": [
+  "water_jet.mp3"
  ],
  "wind": [
   "wind.mp3"

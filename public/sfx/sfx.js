@@ -3,14 +3,14 @@
 // 메뉴 설정 '효과음'(ui/menu.js fx, 기본 켜짐)을 켤 때만 불러온다. 계산은 sfx-core.js, 문맥은 경적,거리 소리와 같은 globalThis.__koopAC.
 // 표본은 sfx/manifest.json 에 적힌 것만 처음 들릴 때 받는다(초기 전송량 0). 표본이 없거나 못 받으면 그 소리는 그 자리에서 합성한다.
 // 화면마다 한 번 상태를 읽어 목표가 바뀔 때만 음량을 예약한다. 탭이 숨거나 끄면 소리를 줄이고 고리를 멈춘다.
-import { stepsBetween, engineKind, engineMix, rainLevel, crashLevel, groundSurface, windLevel, thunderAt, distGain } from './sfx-core.js';
+import { stepsBetween, engineKind, engineMix, rainLevel, crashLevel, groundSurface, windLevel, thunderAt, distGain, impactSound } from './sfx-core.js';
 
 const TAU = .12, MASTER = .55;
 
 export function createSfx({ G = () => globalThis.__game, AC = globalThis.AudioContext || globalThis.webkitAudioContext, doc = globalThis.document, base = doc?.baseURI, fetchFn = globalThis.fetch?.bind(globalThis), raf = globalThis.requestAnimationFrame?.bind(globalThis) } = {}) {
   let ctx = null, master = null, on = false, frame = 0, manifest = null, noise = null;
   const bufs = new Map(), loading = new Map(), loops = {}, targets = new WeakMap();
-  let lastPhase = NaN, lastT = 0, airT = 0, lastMode = '', lastAir = false, lastFlash = 0, lastSwim = false, lastStroke = 0, lastVy = 0, lastWreck = false, wasGround = true, lastCrash = -Infinity, lastSpeed = 0, stepI = 0;
+  let lastPhase = NaN, lastT = 0, airT = 0, lastMode = '', lastAir = false, lastFlash = 0, lastSwim = false, lastStroke = 0, lastVy = 0, lastWreck = false, jets = [], lastImpact = {}, wasGround = true, lastCrash = -Infinity, lastSpeed = 0, stepI = 0;
 
   const ensure = () => {
     if (!AC) return null;
@@ -186,6 +186,14 @@ export function createSfx({ G = () => globalThis.__game, AC = globalThis.AudioCo
       quiet(name === 'heli' ? 'plane' : 'heli');
     } else { quiet('heli'); quiet('plane'); }
 
+    // 부러진 소화전 물줄기: 물보라 그림(road-effects, 6초)과 같은 동안, 가장 가까운 것 하나, 끝 1초는 줄어듦
+    let jet = 0;
+    for (let i = jets.length - 1; i >= 0; i--) {
+      const J = jets[i], left = J.end - now; if (left <= 0) { jets.splice(i, 1); continue; }
+      const L = driving ? car.pos : P; jet = Math.max(jet, distGain(Math.hypot(J.x - L.x, J.z - L.z), 10, 150) * Math.min(1, left / 1e3));
+    }
+    if (jet > 0) ramp(loop('water_jet', synthRain).g.gain, jet * .4, .2); else quiet('water_jet');
+
     // 내 차 폭발과 불: 차 안이면 그대로, 밖이면 거리만큼 작게
     if (car?.pos) {
       const d = driving ? 0 : Math.hypot(car.pos.x - P.x, car.pos.z - P.z), near = distGain(d, 8, 220), hp = car.hp ?? 100;
@@ -212,11 +220,23 @@ export function createSfx({ G = () => globalThis.__game, AC = globalThis.AudioCo
     } else { for (const k of ['engine_car', 'engine_moto', 'engine_diesel', 'ev_avas', 'road', 'skid']) quiet(k); lastSpeed = 0; }
   }
 
+  // 부딪힘(차, 사람, 자전거, 길거리 소품, 가로등, 신호등, 나무, 소화전): traffic-ext 의 충돌 계산이 종류와 닿는 속도, 자리를 넘긴다.
+  // 듣는 자리(차 안이면 차, 아니면 사람)에서 멀수록 작게. 같은 종류는 0.25초에 한 번. 바로 뒤에 오는 차 쪽 충격(hit)은 겹치지 않게 넘긴다
+  function impact(kind, speed, x, z, breaks = false) {
+    if (!on) return;
+    const s = impactSound(kind, speed, breaks), now = performance.now(), g = G(), st = g?.st;
+    if (!s || now - (lastImpact[s.name] ?? -1e9) < 250) return;
+    lastImpact[s.name] = now; lastCrash = now;
+    const L = st?.mode === 'drive' && st.car?.pos ? st.car.pos : st?.pos, d = L && Number.isFinite(x) ? Math.hypot(x - L.x, z - L.z) : 0, k = distGain(d, 10, 200);
+    if (s.jet) jets.push({ x, z, end: now + s.jet * 1e3, life: s.jet * 1e3 });
+    shot(s.name, s.gain * k, kind === 'person' ? (o, t) => synthStep(o, t, true) : (o, t) => synthCrash(o, t, s.name === 'crash_big' || s.name.endsWith('_fall')));
+  }
+
   // 충돌: fleet-damage 가 세기(m/s)를 넘긴다. 벽에 붙어 미는 동안 매 화면 부르므로 0.35초에 한 번만
   function hit(imp) {
     if (!on) return;
     const c = crashLevel(imp), now = performance.now();
-    if (!c || now - lastCrash < 350) return;
+    if (!c || now - lastCrash < 350) return; // 방금 impact 가 소리를 냈으면 넘김
     lastCrash = now;
     shot(c.big ? 'crash_big' : 'crash_small', c.gain, (o, t) => synthCrash(o, t, c.big));
   }
@@ -234,6 +254,6 @@ export function createSfx({ G = () => globalThis.__game, AC = globalThis.AudioCo
       setTimeout(() => { if (on) return; for (const L of Object.values(loops)) { try { L.src?.stop(); } catch {} L.src?.disconnect(); L.g.disconnect(); } for (const k in loops) delete loops[k]; }, 600);
     }
   }
-  const api = { set, hit, tick, get on() { return on; }, get loops() { return loops; } };
+  const api = { set, hit, impact, tick, get on() { return on; }, get loops() { return loops; } };
   return api;
 }

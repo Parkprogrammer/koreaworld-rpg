@@ -94,3 +94,20 @@ export function distGain(d, ref = 8, max = 160) {
   const v = Number(d) || 0;
   return v >= max ? 0 : v <= ref ? 1 : ref / v * (1 - v / max);
 }
+
+// 부딪힌 것에 따라 다른 소리. speed 는 닿는 순간 서로 다가가던 속도(m/s). breaks: 가로등, 신호등 기둥, 나무, 소화전이 넘어감.
+// 사람, 자전거, 화분, 입간판은 차보다 훨씬 가벼워 차의 속도 변화가 작다. 그래서 차 쪽 충격(crashLevel)이 아니라 닿는 속도로 크기를 정한다
+export function impactSound(kind, speed, breaks = false) {
+  const v = Math.max(0, Number(speed) || 0);
+  if (v < 1) return null;
+  const gain = Math.min(1, .25 + v / 14);
+  switch (kind) {
+    case 'person': return { name: 'hit_person', gain: gain * .8 };
+    case 'bike': return { name: 'hit_bike', gain };
+    case 'prop': return { name: 'hit_prop', gain };
+    case 'tree': return { name: breaks ? 'tree_fall' : 'hit_tree', gain };
+    case 'lamp': case 'signal': return { name: breaks ? 'pole_fall' : 'hit_pole', gain };
+    case 'hydrant': return breaks ? { name: 'hydrant', gain, jet: 6 } : { name: 'hit_pole', gain: gain * .7 };
+    default: { const c = crashLevel(v); return c && { name: c.big ? 'crash_big' : 'crash_small', gain: c.gain }; }
+  }
+}

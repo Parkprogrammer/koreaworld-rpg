@@ -1,6 +1,6 @@
 // 효과음: 걸음 박자, 기어와 회전수, 전기차 경고음, 빗소리 세기, 충돌 세기 계산과, 가짜 WebAudio 로 돌린 재생기(발소리, 엔진, 비, 충돌, 끄기)
 import assert from 'node:assert/strict';
-import { stepsBetween, gearRpm, engineKind, engineMix, rainLevel, crashLevel, AVAS_MS, groundSurface, windLevel, thunderAt, distGain } from '../public/sfx/sfx-core.js';
+import { stepsBetween, gearRpm, engineKind, engineMix, rainLevel, crashLevel, AVAS_MS, groundSurface, windLevel, thunderAt, distGain, impactSound } from '../public/sfx/sfx-core.js';
 import { createSfx } from '../public/sfx/sfx.js';
 
 // 걸음: 반 바퀴(π)마다 한 발, 긴 프레임에도 두 발까지
@@ -43,6 +43,13 @@ assert.equal(groundSurface({ cover: 2, snow: .8 }), 'snow'); assert.equal(ground
 assert.equal(windLevel(3), 0); assert.ok(windLevel(9) > 0 && windLevel(30) === 1); assert.equal(windLevel(2, 'wind'), .5);
 const tNear = thunderAt(0), tFar = thunderAt(1); assert.ok(Math.abs(tNear.delay - 700 / 343) < 1e-9 && tFar.delay > 11 && tFar.gain < tNear.gain, 'sound travels at 343 m/s');
 assert.equal(distGain(3), 1); assert.ok(distGain(40) < distGain(20)); assert.equal(distGain(300), 0);
+
+// 부딪힌 것별 소리: 가벼운 것도 닿는 속도로 들리고, 넘어가면 넘어지는 소리
+assert.equal(impactSound('person', 6).name, 'hit_person'); assert.equal(impactSound('bike', 6).name, 'hit_bike'); assert.equal(impactSound('prop', 4).name, 'hit_prop');
+assert.equal(impactSound('lamp', 5).name, 'hit_pole'); assert.equal(impactSound('lamp', 15, true).name, 'pole_fall'); assert.equal(impactSound('signal', 15, true).name, 'pole_fall');
+assert.equal(impactSound('tree', 5).name, 'hit_tree'); assert.equal(impactSound('tree', 20, true).name, 'tree_fall');
+assert.equal(impactSound('hydrant', 8, true).jet, 6); assert.equal(impactSound('car', 9).name, 'crash_big'); assert.equal(impactSound('car', 4).name, 'crash_small');
+assert.equal(impactSound('person', .5), null); assert.ok(impactSound('prop', 14).gain === 1 && impactSound('prop', 2).gain < .5);
 
 // ---- 가짜 WebAudio 재생기 ----
 let t = 1, started = 0, live = 0;
@@ -118,7 +125,13 @@ S.swimP = { on: true, ph: .1 }; await run4(); assert.ok(asked.includes('swim'), 
 S.bike = true; g4.velVec = { x: 5, y: 0, z: 0 }; await run4(); assert.ok(sfx4.loops.bike.g.gain.value > 0); S.bike = false; await run4(); assert.equal(sfx4.loops.bike.g.gain.value, 0);
 S.car.pos = { x: 30, y: 0, z: 0 }; S.car.hp = 0; S.car.wrecked = true; await run4(); assert.ok(asked.includes('explosion') && sfx4.loops.fire.g.gain.value > 0, 'explosion and fire near the wreck');
 S.car.pos = { x: 500, y: 0, z: 0 }; await run4(); assert.equal(sfx4.loops.fire.g.gain.value, 0, 'far fire is silent');
+const nmap = ['hit_person', 'hit_pole', 'pole_fall', 'hydrant', 'water_jet']; Object.assign(man2, Object.fromEntries(nmap.map(n => [n, [n + '.mp3']])));
+S.mode = 'walk'; S.car.wrecked = false; S.car.hp = 100; S.car.pos = { x: 0, y: 0, z: 0 };
+sfx4.impact('person', 6, 3, 0); await run4(); assert.ok(asked.includes('hit_person'), 'pedestrian thud');
+const s5 = started; sfx4.impact('person', 6, 3, 0); assert.equal(started, s5, 'same kind once per 0.25 s'); sfx4.hit(6); assert.equal(started, s5, 'no second car crash on top');
+sfx4.impact('lamp', 16, 2, 0, true); await run4(); assert.ok(asked.includes('pole_fall'));
+sfx4.impact('hydrant', 9, 5, 0, true); await run4(2); assert.ok(asked.includes('hydrant') && sfx4.loops.water_jet.g.gain.value > 0, 'hydrant burst then running water');
 sfx4.set(false);
-console.log('[PASS] sfx: grass, snow and indoor steps, indoor rain, wind, one thunder per flash, door and ignition, scooter start, rotor, splash and strokes, bike chain, explosion and fire by distance');
+console.log('[PASS] sfx: grass, snow and indoor steps, indoor rain, wind, one thunder per flash, door and ignition, scooter start, rotor, splash and strokes, bike chain, explosion and fire by distance, pedestrian, pole and hydrant impacts');
 console.log('[PASS] sfx: samples listed in the manifest exist and replace synth loops without padding gaps');
 console.log('[PASS] sfx: steps follow the leg swing, 4 upshifts with rpm drops, EV warning under 20 km/h, rain scales with mm/h, crash once per 0.35 s, hidden tab and off stop everything');
