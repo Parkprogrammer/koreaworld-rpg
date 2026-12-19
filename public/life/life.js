@@ -127,11 +127,12 @@ export async function createLife({ G = window.__game, toast = t => G?.toast?.(t)
     if (typeof st.seat === 'function') sv.n.ene = cl(sv.n.ene + 0.3);
     if (here) { sv.n.ene = cl(sv.n.ene + 0.05); if ((sv.dec || 0) >= 40) addMl('cozy'); }
     if (weather?.mode === 'rain' && st.mode === 'walk' && !here && !G.interact?.open) addMl('rain');
-    for (const [k, i, , , tip] of J.needs) if (sv.n[k] < 20 && !(lastWarn[k] > performance.now() - 18e4)) { lastWarn[k] = performance.now(); toast(fill(T.lowWarn, { i, t: tip })); }
+    // 18차 비평: 빨리 감기(배속 + 일정 따라가기)에서는 욕구가 60배로 줄어 3분마다 배고픔, 졸림 알림이 쌓였다. 그동안은 알리지 않는다 (일정이 먹고 쉰다)
+    if (!globalThis.__ffQuiet) for (const [k, i, , , tip] of J.needs) if (sv.n[k] < 20 && !(lastWarn[k] > performance.now() - 18e4)) { lastWarn[k] = performance.now(); toast(fill(T.lowWarn, { i, t: tip })); }
     const s = moodScore(), m = moodOf(s);
     if ((hpT += 1) >= 60) { hpT = 0; sv.hp += s >= 80 ? 3 : s >= 60 ? 2 : s >= 40 ? 1 : 0; }
     // 기분 알림은 기분이 나빠질 때만 (지쳤어요 이하, 나머지는 알약에만)
-    if (lastMood && m[0] < lastMood[0] && m[0] < 40 && performance.now() - moodT > 6e4) { moodT = performance.now(); toast(`${m[1]} ${fill(T.moodUp, { m: m[2] })}`); }
+    if (lastMood && m[0] < lastMood[0] && m[0] < 40 && performance.now() - moodT > 6e4 && !globalThis.__ffQuiet) { moodT = performance.now(); toast(`${m[1]} ${fill(T.moodUp, { m: m[2] })}`); }
     lastMood = m;
     if ((gT -= 1) <= 0) { gT = 20; refreshGu(); checkGoal(); }
     if ((saveT -= 1) <= 0) { saveT = 10; save(); }

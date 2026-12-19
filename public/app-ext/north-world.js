@@ -457,7 +457,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
     yanggakdo: [38.99716148,125.75111878,13.726,-0.311], theatre: [39.00974116,125.75042362,187.203,-0.127],
     tv: [39.04802,125.757786,20.9,-.34],
     science: [38.98868918, 125.71424885, 267.103, -0.246], atom: [38.988822, 125.71101623, 5.272, -0.284],
-    unha: [38.99233745,125.729064,35.368,-0.4], island:[38.99195279,125.74522766,257.682,-0.137],
+    unha: [38.991605757,125.726913222,46.5,-0.334], island:[38.99195279,125.74522766,257.682,-0.137],
     ryomyong: [39.05913456,125.76137367,311.766,-0.3284], park: [39.04405713,125.75575394,92.467,-0.189],
     river: [39.01903403,125.7561247,103.162,-0.102],
     launch: [39.01450304,125.7548688,58.237,0.2647],
@@ -597,6 +597,10 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
     carvings:{file:'north-carvings.js',plain:{},panel:{}},
     civic:{file:'north-civic.js',plain:{},panel:{}},
     avenues:{file:'north-avenues.js',plain:{},panel:{}},
+    valleys:{file:'north-valleys.js',plain:{},panel:{}},
+    traces:{file:'north-traces.js',plain:{},panel:{}},
+    crafts:{file:'north-crafts.js',plain:{},panel:{}},
+    riverside:{file:'north-riverside.js',plain:{},panel:{}},
   };
   let lastX=Infinity,lastZ=Infinity;
   const stopCells=new Set(meta.stopCells);
@@ -654,7 +658,21 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
     }).finally(()=>{if(rideJob===job)rideJob=null;});
     return job.task;
   }
-  const fleet={frame(now,pos){vehicles?.frame(now,pos);bus?.frame(now,pos);}};
+  // A fixed offline sky controls lights and reflections. Station clocks,
+  // passenger service and the daily schedule keep the simulation hour.
+  function lightHour(){
+    switch(globalThis.__game?.env?.pinnedTod){
+      case 'night':return 22;
+      case 'sunset':return 18.25;
+      case 'morning':return 8;
+      case 'noon':return 12;
+    }
+  }
+  const fleet={frame(now,pos){
+    const light=lightHour();
+    vehicles?.frame(now,pos,light);
+    bus?.frame(now,pos,light);
+  }};
   // A trip can put several independently loaded districts in sight. Wait for
   // all of them at spawn, reuse neighbouring paints and release old geometry,
   // collider rings and walkable platforms together after leaving the area.
@@ -685,6 +703,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
       const palette=palettes[d.sites[0]?.finish];
       const station=d.sites.find(s=>['station','kwaksan','goeup','sinuiju'].includes(s.key));
       const panel=station || d.sites.some(s=>s.key==='pyArena'||s.key==='kumsusan'||
+        s.key==='hamhungRail'||s.key==='rajinRail'||
         s.key==='jongjuStation'||s.key==='unjonStation'||s.key==='aprilHall'||s.key==='tongsin');
       const task=Promise.all([loadScenery(), capital && file('skyline'),
         d.pack ? file(d.pack) : modelData(capital?'models':'cities'),
@@ -794,7 +813,8 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
       relief?.update(pos.x,pos.z);
       if((pos.x-lastX)**2+(pos.z-lastZ)**2>90**2)primeCity(pos.x,pos.z,collider);
       else shelters?.rebuild(pos.x,pos.z);
-      for (const d of districts.values()) d.city?.update(pos, loaded, treeSeason, seasonTint);
+      const light=lightHour();
+      for (const d of districts.values()) d.city?.update(pos, loaded, treeSeason, seasonTint, light);
     },
   };
 }

@@ -54,6 +54,16 @@ Street signs and display windows appear on 189 buildings where a mapped use coul
 
 [거리 사진 자료 / Street references](NORTH_PHOTOS.md)
 
+### 미래과학자거리 은하탑 / Mirae Unha Tower
+
+[지도에 표시된 외곽선](https://www.openstreetmap.org/way/991829615)의 꼭짓점 36개를 따라 여섯 방향으로 휘어지는 벽을 만들었다. [2018년 낮 사진](https://commons.wikimedia.org/?curid=132547035)과 [밤 사진](https://commons.wikimedia.org/?curid=132546900), [거리에서 올려다본 사진](https://commons.wikimedia.org/?curid=69936364)을 비교해 파란 창 사이의 돌출 띠와 지붕 장식의 밝기를 조정했다. [준공 당시 사진](https://nkleadershipwatch.wordpress.com/2015/11/04/ceremony-opens-mirae-scientists-street-in-pyongyang/)과 [비스듬히 올려다본 모습](https://commons.wikimedia.org/?curid=131812938)에 보이는 흰색 띠 두 줄과 초록색 가장자리를 [10m 저층부](https://www.openstreetmap.org/way/1052507259)에 둘렀다. 위쪽은 [110m](https://www.openstreetmap.org/way/1052507258)와 [155m](https://www.openstreetmap.org/way/1052507257)에서 한 번씩 좁아진다. [53층과 지붕 높이 210m](https://ko.wikipedia.org/wiki/미래과학자거리_은하_타워)는 공개 자료의 수치를 참고했다. 지붕 중심에는 [210m](https://www.openstreetmap.org/way/1052507251)와 [230m](https://www.openstreetmap.org/way/1052507250) 높이의 부재가 겹친다. 게임에서는 금빛 장식의 끝을 230m에 놓았다. 이 높이와 층별 간격, 출입구는 추정값이다. 주간과 야간 모두 원경에는 층별 띠가 남고 유리문과 캐노피, 창틀은 가까이 가면 보인다.
+
+Thirty-six [mapped corners](https://www.openstreetmap.org/way/991829615) give the tower its six lobes. The projecting bands and light on the rooftop orbits follow a comparison of the [2018 daylight view](https://commons.wikimedia.org/?curid=132547035), the [night skyline](https://commons.wikimedia.org/?curid=132546900) and a [street-level view](https://commons.wikimedia.org/?curid=69936364). [Opening photographs](https://nkleadershipwatch.wordpress.com/2015/11/04/ceremony-opens-mirae-scientists-street-in-pyongyang/) and [an oblique view from below](https://commons.wikimedia.org/?curid=131812938) show the two white bands and green rim around the [10 m podium](https://www.openstreetmap.org/way/1052507259). The tower steps back at [110 m](https://www.openstreetmap.org/way/1052507258) and [155 m](https://www.openstreetmap.org/way/1052507257). A public account gives [53 storeys and a roof height of 210 m](https://ko.wikipedia.org/wiki/미래과학자거리_은하_타워). The mapped core includes parts marked [210 m](https://www.openstreetmap.org/way/1052507251) and [230 m](https://www.openstreetmap.org/way/1052507250). The model puts the top of the gold ornament at 230 m. This height, the floor spacing and entrances are estimates. The distant model keeps the bands by day and night. The glass doors, canopies and mullions load on approach.
+
+오프라인에서 하늘을 고정하면 모형의 창과 윤곽 조명, 분수의 밝기와 전차 조명이 그 하늘에 맞춰 바뀐다. 실제 게임 시간은 계속 흐른다. 역사와 인민대학습당의 시계, 전차 운행 간격은 게임 시간을 따른다.
+
+When the sky is locked offline, window and outline lights, fountain brightness and tram lights follow the selected sky. The simulation keeps running. Station and study hall clocks and transit service still follow game time.
+
 ### 유적과 문화 경관 / Historic sites and cultural landscapes
 
 [지역별 명소와 자료](NORTH_HERITAGE.md)에서 검색 이름과 현장 사진 출처를 볼 수 있다. 만수대대기념비의 계단, 개성민속려관의 개울 양쪽 골목, 강서삼묘 입구와 묘향산 보현사 마당은 걸어서 둘러볼 수 있다. 지역에 다가갈 때만 그곳의 세부 모형을 읽는다. 멀어지면 장면과 충돌 영역, 보행면을 함께 해제한다.
@@ -130,9 +140,9 @@ The combined OSM and Overture derived vector database is available under ODbL 1.
 
 Six lanes are mapped on Ponghwa Street. One supplementary footprint extending about 8.5 m into the estimated carriageway is omitted. The 10 m satellite pixels cannot resolve the exact kerb line.
 
-건물 외곽선에서 만든 입체 1,252,280개에는 한 건물의 여러 부분도 포함된다. 지붕색은 지도에 기록된 값을 우선한다. 평양 주변의 계절별 분광 자료로 82,487개를, Sentinel-2 영상 23장의 원래 10 m 격자로 504,594개를 분류했다. 두 번째 방식은 구름, 그림자, 물, 눈 등을 거르고 65 m² 이상인 건물에서 화소 중심이 원래 외곽선과 잘라낸 부분 안에 함께 들어가야 한다. 10 m 화소 안에 지붕 두 개나 마당이 섞일 수 있다. 개성 구시가지 일부는 사진에 맞춰 회색 계열을 짙은 기와색으로 보정했다.
+건물 외곽선에서 만든 입체 1,252,234개에는 한 건물의 여러 부분도 포함된다. 지붕색은 지도에 기록된 값을 우선한다. 평양 주변의 계절별 분광 자료로 82,460개를, Sentinel-2 영상 23장의 원래 10 m 격자로 504,590개를 분류했다. 두 번째 방식은 구름, 그림자, 물, 눈 등을 거르고 65 m² 이상인 건물에서 화소 중심이 원래 외곽선과 잘라낸 부분 안에 함께 들어가야 한다. 10 m 화소 안에 지붕 두 개나 마당이 섞일 수 있다. 개성 구시가지 일부는 사진에 맞춰 회색 계열을 짙은 기와색으로 보정했다.
 
-The 1,252,280 volumes include separate parts of larger buildings. Tagged roof colours take precedence. Seasonal spectral data around Pyongyang supplied 82,487 classifications. Native 10 m pixels from 23 Sentinel-2 scenes supplied 504,594 more. The second method masks clouds, shadow, water and snow and requires at least 65 m² of roof with the pixel centre inside both the source outline and the clipped part. A pixel can still include two roofs or a yard. Some grey roofs in old Kaesong receive a darker tile colour based on street photographs.
+The 1,252,234 volumes include separate parts of larger buildings. Tagged roof colours take precedence. Seasonal spectral data around Pyongyang supplied 82,460 classifications. Native 10 m pixels from 23 Sentinel-2 scenes supplied 504,590 more. The second method masks clouds, shadow, water and snow and requires at least 65 m² of roof with the pixel centre inside both the source outline and the clipped part. A pixel can still include two roofs or a yard. Some grey roofs in old Kaesong receive a darker tile colour based on street photographs.
 
 태천 양화사 연못가와 백마산성 현충사의 비탈은 같은 표면을 계절별로 다르게 그린다. 위도와 높이에 따라 가을에는 풀이 누렇게 변한다. 눈이 쌓이면 날씨 모형이 추정한 설선 위로 150m에 걸쳐 완만한 지면부터 밝아진다. 목재, 기와와 석축의 색은 그대로 둔다. 실제 눈의 깊이를 측정한 값은 아니다.
 
