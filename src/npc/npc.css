@@ -218,6 +218,8 @@ body.mb-land .npc-bub {
   max-width: clamp(114px, 100vw - var(--bub-left) - var(--bub-right), 230px);
   box-sizing: border-box;
 }
+/* A card can open between game frames. Resume nearby speech on collapse. */
+body.mb-land:has(#god-vg, #god-wish:not(.min), #hud.xp) .npc-bub { visibility: hidden; }
 /* Bring the first-visit guide back as soon as the short reply disappears. */
 body:has(.npc-bub.courtesy[style*="block"]) #ui-coach.open { visibility: hidden; }
 .npc-bub.hail { border-color: rgba(16, 185, 129, .62); color: #d1fae5; background: rgba(6, 36, 28, .86); }

@@ -601,6 +601,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
     traces:{file:'north-traces.js',plain:{},panel:{}},
     crafts:{file:'north-crafts.js',plain:{},panel:{}},
     galleries:{file:'north-galleries.js',plain:{},panel:{}},
+    headlands:{file:'north-headlands.js',plain:{},panel:{}},
     riverside:{file:'north-riverside.js',plain:{},panel:{}},
   };
   let lastX=Infinity,lastZ=Infinity;
