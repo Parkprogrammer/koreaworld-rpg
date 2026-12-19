@@ -154,7 +154,9 @@ import * as oldMuseum from './old-museum.mjs';
 import * as hungnamStation from './hungnam-station.mjs';
 import * as songdoPavilion from './songdo-pavilion.mjs';
 import * as ansimStupas from './ansim-stupas.mjs';
+import * as riverBridges from './river-bridges.mjs';
 const heritage = {
+  ...riverBridges,
   ...ansimStupas,
   ...hungnamStation, ...songdoPavilion,
   ...unpyong, ...westCoast, ...oldMuseum,
