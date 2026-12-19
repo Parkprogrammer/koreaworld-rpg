@@ -38,6 +38,7 @@ function files(dir, extensions) {
 // is world.js: its monolithic source is generated into data/, outside public/.
 // 빌드 단계 소비자: 이 데이터는 런타임이 받지 않고 빌드 스크립트가 읽어 chunks/bake.json 행으로 구움(따릉이 대여소,공원,한강공원)
 const buildConsumers = {
+  'credits.json': ['scripts/credits.mjs'], // written there, read by public/ui/menu.js and public/project/index.html
   'ddareungi-parks.json': ['scripts/bake-bike-parks.mjs'],
   'hanriver-parks.json': ['scripts/bake-bike-parks.mjs'],
   'seoul-parks.json': ['scripts/bake-bike-parks.mjs', 'scripts/import-nemotron-personas.mjs'],

@@ -13927,5 +13927,17 @@
   "인사해 줘서 반가웠어요. 오며 가며 또 봬요.": "Nice of you to say hi. See you around.",
   "{0}의 답장이 왔어요": "{0} replied",
   "지난 일기, {0}:": "Last diary, {0}:",
-  "이전 일기": "Older pages"
+  "이전 일기": "Older pages",
+  "{0}명이 함께 만들어요, {1} 기준": "{0} people building it together, as of {1}",
+  "감사 명단": "Thanks list",
+  "기둥": "Pillar",
+  "핵심 기여자": "Core contributor",
+  "기여하고 순위에 오르기": "Contribute and join the board",
+  "리더보드를 불러오지 못했어요": "Could not load the leaderboard",
+  "오픈소스 리더보드": "Open source leaderboard",
+  "오픈소스 리더보드 기간": "Open source leaderboard period",
+  "이번 주": "This week",
+  "이번 주에는 아직 머지된 기여가 없어요. 첫 기여의 주인공이 되어 보세요": "No merged contributions yet this week. Be the first",
+  "전체 순위": "Full ranking",
+  "함께 만드는 사람들과 기여 비율": "Who builds it and their share"
 }

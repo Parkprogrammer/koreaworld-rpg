@@ -54,6 +54,20 @@ npm run dev            # http://localhost:5199
 
 Press the `Contribute (O)` button at the top of the game screen to report something right where you are standing. See [CONTRIBUTING.md](CONTRIBUTING.md) and the [nationwide roadmap](docs/OPEN-SOURCE-ROADMAP.md) for details. Everyone's share of the work and our thanks are in [CONTRIBUTORS.md](CONTRIBUTORS.md).
 
+<!-- credits:top:start -->
+Open source leaderboard, 2026-12-19. Points come only from merged work; see [how credit works](docs/OPEN-SOURCE-CREDITS.md) and [everyone](CONTRIBUTORS.md).
+
+| # | Who | Share | Points | This week | Recognition |
+|---:|---|---:|---:|---:|---|
+| 1 | [Youngjae Yu](https://github.com/yj-yu) | 62.9% | 1896.6 | 790.5 | Pillar |
+| 2 | SNUPI muon | 17.7% | 533.0 | 504.1 | Pillar |
+| 3 | SNUPI Higgs | 8.8% | 266.4 | 266.4 | Core contributor |
+| 4 | [eetaekim](https://github.com/eetaekim) | 5.5% | 165.0 | 132.8 | Core contributor |
+| 5 | [lastdefiance20](https://github.com/lastdefiance20) | 3.2% | 95.4 | 95.4 | Thanks list |
+| 6 | [Parkprogrammer](https://github.com/Parkprogrammer) | 1.1% | 32.5 | 32.5 | Thanks list |
+| 7 | [seunghoonator-png](https://github.com/seunghoonator-png) | 0.8% | 24.2 | 24.2 | Thanks list |
+<!-- credits:top:end -->
+
 | Way | Good for | What you do |
 |---|---|---|
 | [Write a local report](https://yj-yu.github.io/koreaworld-rpg/contribute/report.html?lang=en) | Anyone | Describe a street, building or citizen, then copy the draft or open it for review on GitHub |
@@ -165,6 +179,20 @@ npm run dev            # http://localhost:5199
 ## 참여하는 방법
 
 게임 화면 위쪽의 `오픈소스 (O)` 버튼을 누르면 지금 서 있는 자리에서 바로 제보할 수 있습니다. 자세한 안내는 [CONTRIBUTING.md](CONTRIBUTING.md)와 [전국 확장 로드맵](docs/OPEN-SOURCE-ROADMAP.md)에 있습니다. 모두의 기여 비율과 감사 인사는 [CONTRIBUTORS.md](CONTRIBUTORS.md)에 있습니다.
+
+<!-- credits:top:start -->
+오픈소스 리더보드, 2026-12-19 기준. 점수는 머지된 작업에서만 나옵니다. [점수 방식](docs/OPEN-SOURCE-CREDITS.md#한국어), [전체 명단](CONTRIBUTORS.md#기여자).
+
+| # | 누구 | 비율 | 점수 | 이번 주 | 인정 |
+|---:|---|---:|---:|---:|---|
+| 1 | [Youngjae Yu](https://github.com/yj-yu) | 62.9% | 1896.6 | 790.5 | 기둥 |
+| 2 | SNUPI muon | 17.7% | 533.0 | 504.1 | 기둥 |
+| 3 | SNUPI Higgs | 8.8% | 266.4 | 266.4 | 핵심 기여자 |
+| 4 | [eetaekim](https://github.com/eetaekim) | 5.5% | 165.0 | 132.8 | 핵심 기여자 |
+| 5 | [lastdefiance20](https://github.com/lastdefiance20) | 3.2% | 95.4 | 95.4 | 감사 명단 |
+| 6 | [Parkprogrammer](https://github.com/Parkprogrammer) | 1.1% | 32.5 | 32.5 | 감사 명단 |
+| 7 | [seunghoonator-png](https://github.com/seunghoonator-png) | 0.8% | 24.2 | 24.2 | 감사 명단 |
+<!-- credits:top:end -->
 
 | 방법 | 이런 분께 | 하는 일 |
 |---|---|---|
