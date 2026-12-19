@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import manifest from '../public/chunks/manifest.json' with { type: 'json' };
-import rings from '../src/traffic/roundabouts.json' with { type: 'json' };
+import traffic from '../public/data/traffic-meta.json' with { type: 'json' };
+import { setTrafficMeta } from '../src/props/streetlights.js';
 import { buildRoadGraph, markCirculating, turnOf, viaductEdges } from '../src/traffic/index.js';
 
+const rings = traffic.roundabouts;
 const deck = { c: 0, w: 10, o: 1, pts: [[0, 0], [10, 0], [20, 0]], ys: [10, 11, 12] };
 const [forward, wrongWay] = viaductEdges(deck);
 assert.equal(wrongWay, undefined);
@@ -15,6 +17,10 @@ assert.equal(both[1].dx0, -1);
 
 const { mapRoads, mapOW, mapW } = manifest;
 const { edges, nodes } = buildRoadGraph(mapRoads, [], [], mapOW, mapW);
+setTrafficMeta(traffic);
+const scene = buildRoadGraph(mapRoads, [], [], mapOW, mapW);
+assert.deepEqual(scene.edges.filter(e => e.ring).map(e => [e.u,e.v,e.len]),
+  edges.filter(e => e.ring).map(e => [e.u,e.v,e.len]), 'scene and offline graph use identical arcs');
 const seen = new Set(), entries = new Set(edges.filter(e => !e.ring).map(e => e.v));
 let count = 0, merges = 0, exits = 0;
 for (const first of edges) {
