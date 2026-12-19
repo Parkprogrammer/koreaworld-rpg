@@ -338,6 +338,7 @@ assert.equal(sameHeightCollisions, 0, `Same-height viaduct crossing collisions (
 
 // 5 & 6) Chunk-edge mid-air bridge cliffs meeting ground roads (0), Y-fork floating ground portals (0) & dropped short stubs (0)
 let edgeCliffs = 0, droppedStubs = 0, yForkFloatingCliffs = 0;
+const YEOUI_FIT = new Set(['-59995,38655', '-60120,37895']);
 for (const r of activeBridges) {
   if (r.tier === 3) continue;
   const hcx0 = r.tx * CHUNK_SIZE, hcz0 = r.tz * CHUNK_SIZE;
@@ -357,7 +358,10 @@ for (const r of activeBridges) {
     if (nearEdge && !oppElevPeer && !hanPeer && gndPeer && cFlags[ei]) edgeCliffs++;
     if (cFlags[ei] && !oppElevPeer && !hanPeer) yForkFloatingCliffs++;
   }
-  if (r.tot < 22 && (hasElevConn[0] || hasElevConn[1]) && !cFlags[0] && !cFlags[1]) droppedStubs++;
+  // 여의하류 나들목의 짧은 연결 토막 둘은 public/structs/yeoui.js가 이음점 높이를 직접 정한다(joints, spans: 이웃 토막과 같은 높이로 이어진다,
+  // tests/yeoui-interchange.mjs). 워커가 지면에서 끌어올리는 토막이 아니므로 여기서는 세지 않는다.
+  const yeouiFit = YEOUI_FIT.has(Math.round(P[0] * 10) + ',' + Math.round(P[1] * 10));
+  if (r.tot < 22 && (hasElevConn[0] || hasElevConn[1]) && !cFlags[0] && !cFlags[1] && !yeouiFit) droppedStubs++;
 }
 assert.equal(edgeCliffs, 0, `Chunk-edge mid-air cliffs meeting ground roads: ${edgeCliffs}`);
 assert.equal(yForkFloatingCliffs, 0, `Same-direction Y-fork ground-portal floating cliffs: ${yForkFloatingCliffs}`);
