@@ -1,6 +1,8 @@
 // Hand-painted details for the third group of northern landmarks.
 export function paintHeritage(g,cell,lamps,art) {
-  if(cell===15 && art) {
+  if(cell===15) {
+    paintSariwonLower(g,lamps);
+    if(!art)return true;
     if(lamps)g.globalAlpha=.45;
     g.drawImage(art,4,4,248,164);
     return true;
@@ -698,4 +700,70 @@ function paintRelics(g,lamps) {
   for(let j=0;j<23;j++)box(179,157+j*4,75,1,'#27372c');
   for(let i=0;i<18;i++)box(180+i*4,156,1.32,95,'#304535');
   for(let j=0;j<3;j++)box(180,157+j*45,72,2.03,'#1d3226');
+}
+
+// Lower strip of the shared regional cell. Every mark is drawn on the canvas.
+function paintSariwonLower(g,lamps) {
+  if(lamps)return;
+  g.save();
+  g.beginPath();g.rect(4,176,248,74);g.clip();
+  const fill=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x,y,w,h);};
+  const stroke=(a,b,x,y,c,w=1)=>{
+    g.beginPath();g.moveTo(a,b);g.lineTo(x,y);g.strokeStyle=c;g.lineWidth=w;g.stroke();
+  };
+  const poly=(p,c)=>{
+    g.beginPath();g.moveTo(p[0],p[1]);
+    for(let j=2;j<p.length;j+=2)g.lineTo(p[j],p[j+1]);
+    g.closePath();g.fillStyle=c;g.fill();
+  };
+  const disc=(x,y,r,c)=>{g.fillStyle=c;g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.fill();};
+  fill(4,176,248,74,'#d1bf94');
+  for(const [x,w,t] of [[4,69,'막걸리집'],[75,55,'지짐집'],[132,56,'찰떡집']]) {
+    fill(x,176,w,24,'#6a3826');fill(x+1,177,w-2,22,'#ca9a60');fill(x+2,178,w-4,20,'#3e2b1e');
+    g.fillStyle='#fce9b6';g.font='bold 16px "Noto Serif CJK KR","Noto Sans CJK KR",serif';
+    g.textAlign='center';g.textBaseline='middle';g.fillText(t,x+w/2,187,w-7);
+  }
+  fill(190,176,62,24,'#edd7a6');
+  for(let i=0;i<12;i++){
+    const x=190+5.5*i;
+    stroke(x,176,x,200,'#865531',1.2);
+    for(const y of [181,193]){
+      stroke(x,y,x+5.5,y+5.5,'#875b3b');
+      stroke(x+5.5,y,x,y+5.5,'#875b3b');
+    }
+  }
+  for(const y of [178,181,186,193,198])stroke(190,y,252,y,'#72401e');
+  // Landscape, peninsula, an animal motif and a timber gate. The paintings
+  // are original miniatures in the colours of the long display wall.
+  for(const x of [4,55,106,157]) {
+    fill(x,202,49,48,'#895137');fill(x+1,203,47,46,'#e5cd98');fill(x+3,205,43,42,'#f3e6bb');
+    stroke(x+5,208,x+43,208,'#945530',1.8);
+  }
+  fill(8,211,41,33,'#adc1c0');
+  disc(37,217,4.2,'#d17c43');
+  poly([8,225,19,213,23,220,27,218,32,226,41,220,49,228,49,237,8,237],'#82947c');
+  poly([8,230,15,228,23,234,41,226,49,230,49,243,8,243],'#486d59');
+  poly([8,239,28,235,32,232,27,229,36,231,31,236,49,239,49,244,8,244],'#d9e0c4');
+  fill(59,211,41,33,'#95b8b6');
+  poly([59,211,96,211,85,218,85,225,92,232,87,239,80,240,78,234,74,229,70,227,73,222,59,223],'#da9767');
+  for(const [x,y] of [[69,216],[75,220],[79,225],[81,231],[86,237],[81,241]]){
+    disc(x,y,1.1,'#8c3929');stroke(x+2,y,x+6,y,'#845832',.72);
+  }
+  fill(111,211,39,33,'#bca57a');
+  poly([114,232,120,224,135,224,139,219,142,222,147,221,146,226,140,230,136,239,133,233,124,232,119,240,119,233],'#f3d797');
+  for(let i=0;i<4;i++)stroke(123+i*4,224,125+i*4,228,'#6e4b32',1.2);
+  stroke(117,232,114,224,'#855129',2);stroke(114,224,118,218,'#8e5b2e',1.8);disc(141,224,.91,'#372d23');
+  fill(161,211,41,33,'#c4d1c0');
+  fill(166,233,31,8,'#96816c');fill(179,235,6,6,'#4c3930');
+  for(let x=169;x<=195;x+=6)fill(x,224,1.8,9,'#a64630');
+  for(const s of [0,5])poly([163+s,220-s,171+s,221-s,176,217-s,187,217-s,192-s,221-s,200-s,220-s,193,225-s,170,225-s],'#36534c');
+  fill(208,202,44,48,'#aea99a');
+  // Unreadable inscription detail, with the chipped side kept lighter.
+  for(let i=0;i<8;i++)for(let j=0;j<9;j++) {
+    const x=210+5*i,y=205+4.8*j,k=(i+3*j)%5;
+    if(k!==2)fill(x,y,2.4,.85,'#544d40');
+    if(k!==3)fill(x+.63,y-.6,.8,3.04,'#615846');
+    if(k!==4)fill(x-.31,y+1.48,2.84,.73,'#534d44');
+  }
+  g.restore();
 }
