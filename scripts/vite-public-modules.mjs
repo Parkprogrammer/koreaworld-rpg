@@ -33,7 +33,9 @@ export function publicModulesPlugin() {
           // Leave classic scripts and their global bindings alone.
           if (!parseSync(file, text).module.hasModuleSyntax) continue;
           const { code, errors } = minifySync(file, text, {
-            module: true, compress: false, mangle: { keepNames: true },
+            module: true,
+            compress: { keepNames: { function: true, class: true } },
+            mangle: { keepNames: true },
             codegen: { legalComments: 'inline' },
           });
           if (errors.length) throw new Error(file + ' ' + errors[0].message);
