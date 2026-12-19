@@ -22,6 +22,7 @@ const CSS = `
 #ui-nearby, #ui-nearby > div > [id] button{font-family:KoopActivity,Pretendard Variable,system-ui,sans-serif}
 body:has(#ui-nearby[open],#journey-yut-board.on) :is(#life-pill,.gov-chip,#toast,#god-q,#god-vg,#god-wish,#ph-nav,.nw-here,#ui-tips,#city-banner){visibility:hidden!important}
 body:has(#ui-nearby[open]) #ui-nearby{z-index:27}
+body.mb-touch:has(#toast[style*='opacity: 1']) #ui-nearby:not([open]){visibility:hidden}
 #journey-post:not(.on){display:none}
 #journey-post.on{padding:8px 12px;border-radius:10px}
 #journey-post button{font:inherit;color:#fff;background:#28579d;cursor:pointer;border:none;border-radius:9px;padding:5px 10px}
