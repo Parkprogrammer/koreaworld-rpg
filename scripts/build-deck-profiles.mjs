@@ -6,6 +6,7 @@ import {segmentGrid} from './lib/road-reference.mjs';
 import {fitDeckGrades,inspectProfile} from './lib/deck-grades.mjs';
 import {applyRiverGrades} from './lib/han-approaches.mjs';
 import {deckKey,applyProfile} from '../public/structs/deck-profiles.js';
+import {bridgeSurfaceAt} from '../src/han-geo.js';
 
 const write=process.argv.includes('--write'),check=process.argv.includes('--check');
 if (write===check) throw Error('Choose --write or --check');
@@ -26,25 +27,20 @@ for (const {tx,tz} of Object.values(manifest.chunks)) {
     if (c>4 || !ys || !(f&128)) continue;
     const d=[0];
     for (let i=1;i<P.length;i++) d.push(d.at(-1)+Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]));
-    // A terrain crest can fall between two stations or under a wheel path.
-    // Each station takes the highest ground along both adjacent spans, on
-    // the centre line and a quarter width to each side. A station that the
-    // survey already holds lower keeps its height, so the far end must clear.
-    const G=P.map(([x,z],i)=>{
-      let g=terrainY(x,z);
-      if (g==null) return g;
-      for (const j of [i-1,i+1]) {
-        if (!P[j]) continue;
-        const dx=P[j][0]-x,dz=P[j][1]-z,l=Math.hypot(dx,dz);
-        if (!(l>0)) continue;
-        const n=Math.max(1,Math.ceil(l));
-        for (let k=0;k<=n;k++) for (const o of [-w/4,0,w/4]) {
-          const t=k/n,y=terrainY(x+dx*t-dz/l*o,z+dz*t+dx/l*o);
-          if (y>g) g=y;
-        }
-      }
-      return g;
-    });
+    // A crest between two samples must stay under the asphalt too (Olympic-daero at Dongjak). Lift a sample only by what
+    // the straight line from it to its neighbour misses the ground by (every metre), so flat stretches keep their fit.
+    const G=P.map(([x,z])=>terrainY(x,z));
+    // not on roads that pass under a Han bridge deck: there the headroom to the deck above wins (Gangbyeonbuk-ro under Gwangjin Bridge)
+    const underHan=P.some(([x,z])=>bridgeSurfaceAt(x,z,0)!=null);
+    for(let i=1;i<P.length;i++){
+      const a=G[i-1],b=G[i];
+      if(a==null||b==null)continue;
+      const L=Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]),n=Math.ceil(L);
+      let need=0;
+      for(let k=1;k<n;k++){const t=k/n,g=terrainY(P[i-1][0]+(P[i][0]-P[i-1][0])*t,P[i-1][1]+(P[i][1]-P[i-1][1])*t);if(g!=null)need=Math.max(need,g-(a+(b-a)*t));}
+      // samples keep .18 m over the ground, which covers a crest up to .1 m above the line
+      if(need>.1 && !underHan){G[i-1]=Math.max(G[i-1],a+need);G[i]=Math.max(G[i],b+need);}
+    }
     const wet=P.map(([x,z])=>water(x,z));
     const Y=Array.from(ys);
     const pinned=deckPins.has(deckKey(P,{w,f}));

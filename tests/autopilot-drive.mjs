@@ -325,11 +325,9 @@ try {
       }
       // 차선 규율: 차체가 차선(같은 방향 차로 경계)에 걸친 표본, 5초 넘게 걸친 표본, 양방향 도로 중앙선을 넘은 표본.
       // 교차로 20 m 안, 골목, 장애물을 비켜 가는 중(ov, nud)은 뺀다. 차로 경계는 차로 중심 사이 가운데다.
-      // 차로가 생기거나 끝나는 테이퍼에서는 두 차로 중심이 차 폭보다 가깝다(정밀도로지도 조사 차로가 한 줄로 모이는 곳).
-      // 중심 간격이 차 폭 - 0.6 m보다 좁으면 차로 한가운데를 달려도 걸친 것으로 세어지므로, 그런 두 중심은 아직 한 차로로 본다.
       if (!nearNode && Math.abs(v) > 2 && !e.al && !e.ys && !AP.ov && !AP.nud) {
         const X = traffic.apm.X, nL = X.laneCount(e), c = [];
-        for (let l = 0; l < nL; l++) { const q = X.laneOff(e, l, 0.2, AP.s); if (!c.length || q - c[c.length - 1] > Math.max(0.5, spec.width - 0.6)) c.push(q); }
+        for (let l = 0; l < nL; l++) { const q = X.laneOff(e, l, 0.2, AP.s); if (!c.length || q - c[c.length - 1] > 0.5) c.push(q); }
         const o = []; X.sample(e, [AP.s], o);
         const lo = -(car.pos.x - o[0]) * o[3] + (car.pos.z - o[1]) * o[2], hw = spec.width / 2;
         let sd = false;
