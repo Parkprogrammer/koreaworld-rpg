@@ -160,6 +160,8 @@ export function createWinterStalls({ THREE }, scene) {
     if (colls.length) ex.push(...colls);
     if (mesh) {
       mesh.count = n; mesh.instanceMatrix.needsUpdate = true; mesh.instanceColor.needsUpdate = true;
+      // drawn only when some of it can be in view: the sphere around this rebuild's instances (same pixels, one draw call less when it is all behind the camera)
+      if (n) { mesh.computeBoundingSphere(); mesh.frustumCulled = true; }
       if (n && !mesh.parent) scene.add(mesh); else if (!n && mesh.parent) mesh.removeFromParent();
     }
     scene.userData.winterStalls = { on: on(g), stalls: n, ...why };
