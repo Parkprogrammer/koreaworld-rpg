@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 
 class Element extends EventTarget {
+  dataset = {};
   style = { setProperty(k, v) { this[k] = v; } };
   classList = { toggle() {}, add() {}, remove() {}, contains() { return false; } };
   append() {}

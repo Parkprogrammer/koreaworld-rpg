@@ -9,6 +9,7 @@ export function showWanted(hud, stars, status, seconds) {
   }
   hud.hidden = !stars && !status;
   hud.textContent = stars;
+  hud.style?.setProperty?.('--heat', (stars || '').split('★').length - 1);
   if (status) {
     const label = document.createElement('span');
     label.textContent = status;
