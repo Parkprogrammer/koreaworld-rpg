@@ -2102,7 +2102,7 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
   function hail(ag, e, sp, dt) {
     const m = ag.motion, h = ag.hl, x = m[4], z = m[6], tx = m[7], tz = m[8];
     // 고속도로, 도시고속도로(c0)에서는 정차 금지 (도로교통법 제64조): 손님 태우기, 짐 내리기로 세우지 않는다
-    if (!h && !e.c) return sp;
+    if (!h && (!e.c || e.jr)) return sp; // 도시고속도로 진입로(e.jr)도 같다: 연결로에는 설 곳이 없다
     if (!h) {
       // [BLDG-B] lw: the late fare weight here (traffic-ext/taxi-demand.js via regional.js demandAt, 0..1); an empty taxi there cruises
       //   looking for fares at most 14 - 6 lw m/s (about 9.5 m/s at Busan station at 22:30, where they passed at 14 to 16 m/s, too fast to

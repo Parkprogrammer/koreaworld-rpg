@@ -1223,6 +1223,34 @@ export function regionalWays(ways) {
     if(pins.has(k))groundPins.add(k);
   }
   const locked=pins.size?(x,z)=>pins.has(id(x,z)):undefined;
+  // A bridge or underpass piece that ends on a ground road's line without a shared vertex (the rebuilt Busan urban expressway
+  // slip roads stop 0.1 to 0.3 m off the carriageway line) touches down there: the ground road gets a vertex at that point, or the
+  // end moves onto a vertex within 0.5 m. Ends that continue in another piece, routed ways and class 0 ground are left alone.
+  if(separate.length) {
+    const cell=new Map();
+    ground.forEach((g,a)=>{ if(!g[0])return; for(let j=2;j+3<g.length;j+=2)for(let gx=Mfloor(Mmin(g[j],g[j+2])/50);gx<=Mfloor(Mmax(g[j],g[j+2])/50);gx++)for(let gz=Mfloor(Mmin(g[j+1],g[j+3])/50);gz<=Mfloor(Mmax(g[j+1],g[j+3])/50);gz++){ const k=cellKey(gx,gz); (cell.get(k)||cell.set(k,[]).get(k)).push(a); } });
+    for(const r of separate) {
+      if(r.routed)continue;
+      for(const e of [0,1]) {
+        if(tips.get(end(r,e)).length!==1)continue;
+        const i=e?r.length-2:2,x=r[i],z=r[i+1];
+        if(x%500===0 || z%500===0)continue;
+        let best=null,bd=.25;
+        for(const a of new Set(cell.get(cellKey(Mfloor(x/50),Mfloor(z/50)))||[])) {
+          const g=ground[a];
+          for(let j=2;j+3<g.length;j+=2) { const q=segProj(x,z,g[j],g[j+1],g[j+2],g[j+3]); if(q[3]<bd){ bd=q[3]; best=[g,j,q]; } }
+        }
+        if(!best)continue;
+        const [g,j,q]=best,L=Msqrt(q[4]),at=q[0]*L;
+        if(at<.5){ r[i]=g[j]; r[i+1]=g[j+1]; }
+        else if(L-at<.5){ r[i]=g[j+2]; r[i+1]=g[j+3]; }
+        else { r[i]=Mround(q[1]*10)/10; r[i+1]=Mround(q[2]*10)/10; g.splice(j+2,0,r[i],r[i+1]); }
+        const k=end(r,e);
+        if(!tips.has(k))tips.set(k,[]);
+        tips.get(k).push([r,e]);
+      }
+    }
+  }
   const [roads,ow]=noderizeWays(ground,direction,locked);
   if(locked)roads.ports={locked,connectRamps};
   const used=new Set();
