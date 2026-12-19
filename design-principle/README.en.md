@@ -55,6 +55,8 @@ While walking, players should see **where to go and what they can do now** at a 
 | --- | --- |
 | ![Meal icon and distance over the restaurant entrance.](changes/follow-hud/pc-approach.png) | <img src="changes/follow-hud/mobile-follow-after.png" alt="Meal icon, direction and distance at the right edge." width="180"> |
 
+**Approved design for the mobile flight icon**　Use the [paired wings SVG](references/flight-wings.svg). Keep the wings apart so the feathers remain distinct at small sizes. Both touch mockups below show the white 32px icon inside a 56px round button. The game still uses the previous icon.
+
 **Proposal under review, shared interaction control**　These mockups overlay a control on the same gameplay frame. Keep one position for stations, vehicles, shops and people. Change the icon and target name. Place white line icons and text over a soft translucent black background. Omit colored side strips and decorative arrows.
 
 | Input | Default mockup | Near a station |
