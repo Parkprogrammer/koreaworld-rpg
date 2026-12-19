@@ -2,6 +2,7 @@
 import * as THREE from '../three-ns.js';
 import { prepareLandmarkMaterial } from '../surface-highlights.js';
 import { warmObj } from '../zero-hitch.js';
+import { hasFixedGround } from './ground-reference.js';
 import { updateParkRide } from './park-motion.js';
 import { tex } from '../shell-pool.js'; // 멀티 드로우 텍스처 공유(부팅 streamer 청크)
 import { SEOUL_ORIGIN, SEOUL_HERO_LANDMARKS, GOCHEOK_DOME_FOOTPRINT, GOCHEOK_DOME_PLINTH_SCALE, LANDMARK_DEM_Y } from '../districts.js';
@@ -864,7 +865,6 @@ const HERO_REGIONS = {
   'peace-gate': loadSoutheast,
   'kspo-dome': loadSoutheast,
   'jamsil-stadium': loadSoutheast,
-  'sebit': loadSoutheast,
   'dmc-mbc': loadWest,
   'worldcup': loadWest,
   'dokripmun': loadCityHall,
@@ -1374,7 +1374,7 @@ export function createLandmarkManager({
       z,
       demY,
       y: demY,
-      demSynced: !!meta.water,
+      demSynced: !!meta.water || hasFixedGround(meta.id),
       nearRadius: meta.near ?? 2300,
       pre: meta.pre ?? 700, ev: meta.ev ?? 1500, // 거리 소품 히어로는 짧게 미리 받고 빨리 비운다 (메모리, 로드 몰림 완화)
       farRadius: 24000,
@@ -1747,6 +1747,9 @@ export function createLandmarkManager({
       else if (e.fitMs && !e.fit && isNear && e.nearLoaded && (fitTick + i) % 120 === 0) tryFit(e, e.nearGen);
       if (e.water && isNear) {
         e.nearGroup.position.y = e.demY + Math.sin(elapsed * 1.3) * 0.06;
+        for (const mesh of e.nearGroup.children) {
+          if (mesh.userData.distant) mesh.geometry.setDrawRange(0, distanceSquared < 650 ** 2 ? Infinity : mesh.userData.distant);
+        }
       }
 
       const evictR = pre + e.ev;
@@ -1836,7 +1839,7 @@ export function createLandmarkManager({
           if ((az > lz) !== (bz > lz) && lx < (bx - ax) * (lz - az) / (bz - az) + ax) inside = !inside;
         }
         if (!inside) continue;
-        const y = d != null ? heightAt(x, z) + d : e.y + (s ? s[0] + s[1] * (lz + s[2]) + (s[3] || 0) * lx : h);
+        const y = d != null ? heightAt(x, z) + d : (e.water ? e.nearGroup.position.y : e.y) + (s ? s[0] + s[1] * (lz + s[2]) + (s[3] || 0) * lx : h);
         if (y <= curY + step && y > best) best = y;
       }
     }

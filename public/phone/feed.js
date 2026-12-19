@@ -7,6 +7,8 @@
 const D = globalThis.document, U = p => new URL(p, D.baseURI).href;
 const hs = s => { let h = 2166136261; s = String(s); for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); h ^= h >>> 15; h = Math.imul(h, 2246822507); h ^= h >>> 13; return h >>> 0; };
 const L = s => globalThis.window?.__i18n?.tr?.(s) ?? s;
+// 위치 꼬리표 '평창 대관령 스키장 붐빔': 장소와 상태를 따로 옮긴다 (17차 비평). 한글이 남으면 로마자 (한국어)
+const tagEn = t => globalThis.window?.__i18n?.tag?.(t) ?? L(t);
 const fill = (s, v) => String(L(s)).replace(/\{(\w+)\}/g, (_, k) => v[k] != null && v[k] !== '' ? L(String(v[k])) : ''); // 영어 모드: 이름, 장소도 로마자로
 const day = () => new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10);
 // 받침에 맞춘 조사 (vignette.js와 같은 규칙): 한국어 화면에서 {f}가, {v}를 처럼 쓴 자리를 이름 끝 글자에 맞춘다
@@ -191,7 +193,7 @@ export async function create(G) {
     if (eased) ui.toast?.(fill(J.ui.toastE, { n: p.c.displayName }));
     ui.refresh();
   }
-  function possess(p, ui) { ui.close(); G.npc?.liveAs?.(p.c); }
+  function possess(p, ui) { ui.close(); if (p.c.uuid !== G.npc?.life?.n?.uuid) G.npc?.liveAs?.(p.c); } // 19차 비평: 이미 깃든 사람의 '깃들기'가 말없이 나로 돌아갔다. 그 글에는 '나로 돌아가기'를 보인다
   // 찾아가기: 거리에 이미 있으면 그 사람을 따라가는 길 안내, 아니면 거리 명단이 그 사람을 세울 자리(npc.whereNow)로. 집에 있으면 알려만 준다
   function seek(p, ui) {
     const n = G.npc, c = p.c, ag = n?.active?.find(a => a.npc?.uuid === c.uuid), O = G.manifest?.origin;
@@ -238,17 +240,17 @@ export async function create(G) {
         // 좋아요는 대부분 적게, 가끔 많이 (실제 동네 계정처럼)
         const likes = (r < 45 ? 0 : r < 75 ? 1 + r % 3 : r < 93 ? 3 + r % 9 : 12 + r % 40) + (lk ? 1 : 0);
         const tm = m < 1 ? L(J.ui.now) : m < 60 ? fill(J.ui.ago, { m }) : fill(J.ui.hr, { h: Math.floor(m / 60) });
-        const tag = p.tag && !p.t.includes(p.tag) && !p.t.includes(L(p.tag)) ? p.tag : '';
+        const tag = p.tag && !p.t.includes(p.tag) && !p.t.includes(tagEn(p.tag)) ? p.tag : '';
         const myC = J.c[p.sit] || J.c.x || [''], rep = J.r[need ? 'need' : 'x'] || [''];
         return `<div class=fd><div class=fd-h><button class=fd-au data-k=${A(() => X.profile(c.uuid))}><i>${X.face(c)}</i><b translate="no">${esc(L(c.displayName))}</b></button>`
           + `<small>${esc(tm)}</small></div>`
-          + (p.was ? `<div class=fd-was>${esc(L(p.was === 3 ? J.ui.rip : p.was === 2 ? J.ui.since : J.ui.was))}</div>` : tag ? `<div class=fd-tag translate="no">📍 ${esc(L(tag))}</div>` : '')
+          + (p.was ? `<div class=fd-was>${esc(L(p.was === 3 ? J.ui.rip : p.was === 2 ? J.ui.since : J.ui.was))}</div>` : tag ? `<div class=fd-tag translate="no">📍 ${esc(tagEn(tag))}</div>` : '')
           + `<p translate="no"${need ? ` class=fd-tap data-k=${A(() => { yo.has(p.id) ? yo.delete(p.id) : yo.add(p.id); ui.refresh(); })}` : ''}>${esc(p.t)}</p>`
           + (need && yo.has(p.id) && PY?.why ? ((y) => y.length ? `<div class=fd-why><span>${esc(L(J.ui.why))}</span> <span translate="no">${esc(y.map(L).join(', '))}</span></div>` : '')(PY.why(c)) : '')
           + `<div class=fd-a><button data-k=${A(() => { lk ? delete sv.l[p.id] : (sv.l[p.id] = 1); save(); ui.refresh(); })}>${lk ? '❤️' : '🤍'}${likes ? ' ' + likes : ''}</button>`
           + `<button${cm ? ' disabled' : ''} data-k=${A(() => warm(p, ui))}>💬 ${esc(L(J.ui.warm))}${cm ? ' 1' : ''}</button>`
           + (p.ps || !need || !J.ui.seek ? '' : `<button class=fd-p data-k=${A(() => seek(p, ui))}>📍 ${esc(L(J.ui.seek))}</button>`)
-          + (p.ps ? '' : `<button class=fd-p data-k=${A(() => possess(p, ui))}>👤 ${esc(L(J.ui.possess))}</button>`) + '</div>'
+          + (p.ps ? '' : c.uuid === G.npc?.life?.n?.uuid ? `<button class=fd-p data-k=${A(() => { ui.close(); G.npc?.liveAs?.(void 0); })}>↩ ${esc(L(J.ui.back || '나로 돌아가기'))}</button>` : `<button class=fd-p data-k=${A(() => possess(p, ui))}>👤 ${esc(L(J.ui.possess))}</button>`) + '</div>'
           + (cm ? `<div class=fd-r><b>${esc(L(J.ui.me))}</b> <span translate="no">${esc(L(myC[hs('c' + p.id) % myC.length]))}</span><br><b translate="no">${esc(L(c.displayName))}</b> <span translate="no">${esc(L(rep[hs('r' + p.id) % rep.length]))}</span></div>` : '') + '</div>';
       }).join('');
       return h + note(L(J.ui.fic));

@@ -330,7 +330,7 @@ export async function createCityInteract(g) {
     const action = door && (shopLimit(cur.sk) ? T.info : isOpen(cur.sk, cur) ? (pair ? T.enterTogether : T.enterShop) : T.shopHours);
     const familiar = cur?.central && T.stallAgain && stallOrder(cur, g.npc?.()?.life, true);
     const ph = !cur || duplicate ? '' : '<kbd>E</kbd>' + cur.icon + ' ' + (door
-      ? '<span data-ps>' + esc(cur.name) + '</span> <strong>' + esc(action) + '</strong>' : esc(familiar || cur.label));
+      ? '<span data-ps>' + esc(cur.name) + '</span> <strong>' + esc(action) + '</strong>' : !familiar && cur.kind === 'shop' && cur.label.startsWith(cur.name + ' ') ? '<span data-ps>' + esc(cur.name) + '</span> <span>' + esc(cur.label.slice(cur.name.length + 1)) + '</span>' : esc(familiar || cur.label)); // 17차: 가게 이름과 동사를 따로 옮긴다 ('🏬 타임커넥트 정보 보기')
     if (ph !== lastPh) {
       lastPh = ph;
       prompt.classList.toggle('ci-store', !!door);

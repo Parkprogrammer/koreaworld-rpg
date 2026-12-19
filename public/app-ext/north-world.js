@@ -17,6 +17,18 @@ async function inflate(stream) {
   return new Response(stream.pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer();
 }
 
+// Each plane stores one of the 13 vertex bytes as unsigned differences.
+// Uint8Array assignment preserves wraparound, including signed positions.
+export function unpackDetail(planes) {
+  if (!planes.length || planes.length % 39) throw Error('Invalid KP detail length');
+  const vertices=new Uint8Array(planes.length);
+  for (let byte=0, i=0;byte<13;byte++) {
+    let value=0;
+    for (let j=byte;j<vertices.length;j+=13) vertices[j]=value+=planes[i++];
+  }
+  return vertices;
+}
+
 function cache(read, cap) {
   const memo = new Map();
   return key => {
@@ -64,15 +76,94 @@ function surface(buf) {
   return { codeAt, terrainAt, merge };
 }
 
-function field(buf) {
+// Wire pages store record headers in byte planes, followed by the first
+// point of each path and its signed steps. Only restore the 500 m slots
+// requested by the chunk reader. Warming a district just builds its index.
+export function vectorSlots(buf, buildings) {
+  const src=new DataView(buf), magic=src.getUint32(0,true);
+  const raw=buildings?0x42524b53:0x52524b53; // SKRB, SKRR
+  if(magic===raw) {
+    const legacy={dv:src,u8:new Uint8Array(buf)};
+    return ()=>legacy;
+  }
+  if(magic!==(buildings?0x3242504b:0x3252504b))throw Error('Invalid KP vector type');
+  const head=buildings?4:6, size=src.getUint32(4,true), count=src.getUint32(8,true);
+  const fields=12+1024*2, anchor=fields+head*count, steps=anchor+4*count;
+  if(size<4104 || size>buf.byteLength+4104 || steps>buf.byteLength || (buf.byteLength-steps)%4)
+    throw Error('Invalid KP vector planes');
+  const bytes=new Uint8Array(buf), high=(buf.byteLength-steps)/2;
+  const out=new Uint8Array(size), dv=new DataView(out.buffer), result={u8:out,dv};
+  dv.setUint32(0,raw,true);
+  const records=new Uint32Array(1024), deltas=new Uint32Array(1024);
+  let k=0, at=4104, d=0;
+  for(let slot=0;slot<1024;slot++) {
+    dv.setUint32(4+slot*4,at,true);
+    const n=src.getUint16(12+slot*2,true);
+    if(!n)continue;
+    records[slot]=k;
+    deltas[slot]=d;
+    at+=2+n*head;
+    if(k+n>count)throw Error('Invalid KP cell count');
+    for(let j=0;j<n;j++,k++){
+      const len=buildings ? bytes[fields+k]&15 :
+        bytes[fields+4*count+k] | bytes[fields+5*count+k]<<8;
+      if(len<(buildings?3:2))throw Error('Invalid KP point count');
+      d+=2*(len-1);
+      at+=4*len;
+    }
+  }
+  if(k!==count || d!==high || at!==size)throw Error('Incomplete KP vector tile');
+  dv.setUint32(4100,at,true);
+  return slot=>{
+    const n=src.getUint16(12+slot*2,true);
+    let at=dv.getUint32(4+slot*4,true);
+    if(!n || dv.getUint16(at,true))return result;
+    let k=records[slot],d=deltas[slot];
+    dv.setUint16(at,n,true);
+    at+=2;
+    for(let j=0;j<n;j++,k++){
+      for(let b=0;b<head;b++)out[at+b]=bytes[fields+b*count+k];
+      const len=buildings ? out[at]&15 : dv.getUint16(at+4,true);
+      at+=head;
+      const a=anchor+2*k;
+      let x=bytes[a] | bytes[a+2*count]<<8, z=bytes[a+1] | bytes[a+2*count+1]<<8;
+      dv.setUint16(at,x,true);dv.setUint16(at+2,z,true);
+      at+=4;
+      let dx=0,dz=0;
+      for(let i=1;i<len;i++,d+=2){
+        const u=bytes[steps+d] | bytes[steps+d+high]<<8;
+        const v=bytes[steps+d+1] | bytes[steps+d+high+1]<<8;
+        x+=(u>>>1)^-(u&1);
+        z+=(v>>>1)^-(v&1);
+        // The fourth corner of a quadrilateral uses the opposite edge
+        // as its predictor. Writes wrap at 16 bits for either format.
+        if(buildings && len===4) {
+          if(i===1){dx=(u>>>1)^-(u&1);dz=(v>>>1)^-(v&1);}
+          if(i===3){x-=dx;z-=dz;}
+        }
+        dv.setUint16(at,x,true);dv.setUint16(at+2,z,true);
+        at+=4;
+      }
+    }
+    return result;
+  };
+}
+
+// The folded sign keeps small differences in one byte on the wire.
+export function unpackField(buf) {
   const dv = new DataView(buf);
-  if (dv.getUint32(0, true) !== 0x3154504b) throw Error('Invalid KPT1');
+  const tag = dv.getUint32(0, true), folded = tag===0x3254504b;
+  if (!folded && tag !== 0x3154504b) throw Error('Invalid KP terrain');
   const cell = dv.getUint16(4, true), res = dv.getUint16(6, true), n = M/cell+1;
+  const m = M/res+1;
+  if(!Number.isInteger(n) || !Number.isInteger(m) || 8+2*n*n+m*m !== buf.byteLength)
+    throw Error('Invalid KP terrain size');
   const u8 = new Uint8Array(buf, 8), values = new Int16Array(n*n);
   for (let j = 0, k = 0; j < n; j++) {
     let delta = 0;
     for (let i = 0; i < n; i++, k++) {
-      delta += (u8[k] | u8[k+n*n] << 8) << 16 >> 16;
+      const v = u8[k] | u8[k+n*n] << 8;
+      delta += folded ? (v >>> 1) ^ -(v & 1) : v << 16 >> 16;
       values[k] = delta + (j ? values[k-n] : 0);
     }
   }
@@ -279,15 +370,13 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
   };
   const terrainField = cache(async k => {
     const buf = await fetchTile('t', k);
-    return buf && field(buf);
+    return buf && unpackField(buf);
   }, 8);
   const relief = scene && overview.horizon && land.createRelief({ scene, field: terrainField, surf, water, ...overview });
   const vectors = cache(async k => {
     const buf = await fetchTile(k[0], k.slice(2));
     if (!buf) return null;
-    const dv = new DataView(buf);
-    if (dv.getUint32(0, true) !== (k[0] === 'm' ? 0x42524b53 : 0x52524b53)) throw Error('Invalid SKR');
-    return { dv, u8: new Uint8Array(buf) };
+    return vectorSlots(buf,k[0]==='m');
   }, 16);
   const at = (lat, lon) => {
     const [x, z] = toXZ(lat, lon);
@@ -361,14 +450,14 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
   // Street-level arrivals use a clear approach on a mapped road. Flight and raw coordinate links
   // keep the requested point. The original mapped position is also used for the map and distance.
   const approaches = {
-    square: [39.019318,125.754338,283,-.075], study: [39.0199777,125.7508218,283.13,-.29],
+    square: [39.019318,125.754338,283,-.075], study: [39.020052469,125.75045955,283.577,-0.19],
     ryugyong: [39.0334316,125.7348511,314.3,-.395], juche: [39.01656272,125.76162174,49.967,-.54],
     arch: [39.04376238,125.75366852,337.828,-0.246], rungrado: [39.04837366,125.7731204,53,-.152],
     station: [39.0054224,125.7374688,238.18,-0.198], koryo: [39.00931126,125.7385188,248.648,-0.292],
     yanggakdo: [38.99716148,125.75111878,13.726,-0.311], theatre: [39.00974116,125.75042362,187.203,-0.127],
     tv: [39.04802,125.757786,20.9,-.34],
     science: [38.98868918, 125.71424885, 267.103, -0.246], atom: [38.988822, 125.71101623, 5.272, -0.284],
-    unha: [38.99233745,125.729064,35.368,-0.4], island:[38.99195279,125.74522766,257.682,-0.137],
+    unha: [38.991605757,125.726913222,46.5,-0.334], island:[38.99195279,125.74522766,257.682,-0.137],
     ryomyong: [39.05913456,125.76137367,311.766,-0.3284], park: [39.04405713,125.75575394,92.467,-0.189],
     river: [39.01903403,125.7561247,103.162,-0.102],
     launch: [39.01450304,125.7548688,58.237,0.2647],
@@ -378,14 +467,21 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
     walkway: [39.1754139,127.4294073,73,-.04],
     wonsan: [39.1722413,127.4344845,37.6,-.045],
   };
+  // A city search and its start pin share a walkable, street-facing position.
+  const cityViews = new Map(Object.entries({
+    평양:'square',개성:'namdae',원산:'walkway',신의주:'friendship',
+    문천:'munchon',해주:'puyong',강계:'inpung',남포:'namphoStation',
+    함흥:'hgrand',청진:'pohangPlaza',라선:'rajinHotel',혜산:'gwaegung',
+    사리원:'folkstreet',회령:'hoeryongStation',송림:'songstad',삼지연:'samjiyonHotel',
+    만포:'manpoRail',정주:'jongjuStation',구성:'kuju',안주:'paeksang',
+    평성:'pyongsong',덕천:'tokchonStreet',김책:'songjinStation',
+    순천:'sunchon',희천:'huichon',단천:'tanchon',개천:'kaechon',신포:'sinpho',
+  }));
   function view(name, x, z) {
     const p = sites.find(s => s.name === name && Math.hypot(x-s.x, z-s.z) < 12);
     if (!p && !surf.codeAt(x, z)) return;
-    const k = name==='백두산' ? 'janggunPeak'
-      : /^(평양|평양시|북한 평양시)$/.test(name) ? 'square'
-      : /^(개성|개성시)$/.test(name) ? 'namdae'
-      : /^(원산|원산시)$/.test(name) ? 'walkway'
-      : /^(신의주|신의주시)$/.test(name) ? 'friendship'
+    const city = cityViews.get(name?.replace(/^북한 |시$/g,''));
+    const k = name==='백두산' ? 'janggunPeak' : city ? city
       : name === '대동강' || p?.key === 'ship' ? 'river'
       : name === '려명거리' || p?.key.startsWith('ryomyong') ? 'ryomyong'
       : name === '미래과학자거리' ? 'unha' : p?.key;
@@ -409,7 +505,9 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
   }
   function approach(d,x,z,work) {
     for(const p of d.sites) {
-      const hash=meta.detail?.[p.key];
+      // Older atlases have interleaved vertices. A new index name also
+      // lets an older tab keep drawing the district silhouette safely.
+      const hash=(meta.detailPlanes || meta.detail)?.[p.key];
       if(!hash)continue;
       let job=d.detail.get(hash);
       if((p.x-x)**2+(p.z-z)**2>(p.near+(job?575:225))**2){
@@ -422,7 +520,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
         d.detail.set(hash,job);
         job.task=file('detail/'+hash,job.controller.signal).then(buf=>{
           if(d.detail.get(hash)!==job)return;
-          job.data=new DataView(buf);
+          job.data=new DataView(meta.detailPlanes ? unpackDetail(new Uint8Array(buf)).buffer : buf);
           job.controller=null;
         }).catch(e=>{
           if(d.detail.get(hash)!==job)return;
@@ -487,6 +585,25 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
     treasures:{file:'north-treasures.js',plain:{},panel:{}},
     antiquities:{file:'north-antiquities.js',plain:{},panel:{}},
     tongsin:{file:'north-tongsin.js',plain:{},panel:{}},
+    legacy:{file:'north-legacy.js',plain:{},panel:{}},
+    legacyEast:{file:'north-legacyEast.js',plain:{},panel:{}},
+    gorges:{file:'north-gorges.js',plain:{},panel:{}},
+    bays:{file:'north-bays.js',plain:{},panel:{}},
+    traditions:{file:'north-traditions.js',plain:{},panel:{}},
+    streets:{file:'north-streets.js',plain:{},panel:{}},
+    moran:{file:'north-moran.js',plain:{},panel:{}},
+    archives:{file:'north-archives.js',plain:{},panel:{}},
+    towns:{file:'north-towns.js',plain:{},panel:{}},
+    stonework:{file:'north-stonework.js',plain:{},panel:{}},
+    carvings:{file:'north-carvings.js',plain:{},panel:{}},
+    civic:{file:'north-civic.js',plain:{},panel:{}},
+    avenues:{file:'north-avenues.js',plain:{},panel:{}},
+    valleys:{file:'north-valleys.js',plain:{},panel:{}},
+    traces:{file:'north-traces.js',plain:{},panel:{}},
+    crafts:{file:'north-crafts.js',plain:{},panel:{}},
+    galleries:{file:'north-galleries.js',plain:{},panel:{}},
+    headlands:{file:'north-headlands.js',plain:{},panel:{}},
+    riverside:{file:'north-riverside.js',plain:{},panel:{}},
   };
   let lastX=Infinity,lastZ=Infinity;
   const stopCells=new Set(meta.stopCells);
@@ -544,7 +661,21 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
     }).finally(()=>{if(rideJob===job)rideJob=null;});
     return job.task;
   }
-  const fleet={frame(now,pos){vehicles?.frame(now,pos);bus?.frame(now,pos);}};
+  // A fixed offline sky controls lights and reflections. Station clocks,
+  // passenger service and the daily schedule keep the simulation hour.
+  function lightHour(){
+    switch(globalThis.__game?.env?.pinnedTod){
+      case 'night':return 22;
+      case 'sunset':return 18.25;
+      case 'morning':return 8;
+      case 'noon':return 12;
+    }
+  }
+  const fleet={frame(now,pos){
+    const light=lightHour();
+    vehicles?.frame(now,pos,light);
+    bus?.frame(now,pos,light);
+  }};
   // A trip can put several independently loaded districts in sight. Wait for
   // all of them at spawn, reuse neighbouring paints and release old geometry,
   // collider rings and walkable platforms together after leaving the area.
@@ -574,7 +705,8 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
       if (d.task){work.push(d.task);continue;}
       const palette=palettes[d.sites[0]?.finish];
       const station=d.sites.find(s=>['station','kwaksan','goeup','sinuiju'].includes(s.key));
-      const panel=station || d.sites.some(s=>s.key==='pyArena'||s.key==='kumsusan'||
+      const panel=station || d.sites.some(s=>s.key==='pyArena'||s.key==='kumsusan'||s.key==='tokwonAcademy'||
+        s.key==='hamhungRail'||s.key==='rajinRail'||
         s.key==='jongjuStation'||s.key==='unjonStation'||s.key==='aprilHall'||s.key==='tongsin');
       const task=Promise.all([loadScenery(), capital && file('skyline'),
         d.pack ? file(d.pack) : modelData(capital?'models':'cities'),
@@ -671,7 +803,10 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
     owns: (tx, tz) => tz < -260 ? surf.terrainAt(tx >> 1, tz >> 1)
       : !!(surf.codeAt(tx*C, tz*C) || surf.codeAt(tx*C+250, tz*C) ||
            surf.codeAt(tx*C, tz*C+250) || surf.codeAt(tx*C+250, tz*C+250)),
-    macro: (kind, tx, tz) => vectors(kind+'_'+keyOf(tx >> 5, tz >> 5)),
+    async macro(kind, tx, tz) {
+      const pick = await vectors(kind+'_'+keyOf(tx >> 5, tz >> 5));
+      return pick ? pick((tz & 31)*32+(tx & 31)) : null;
+    },
     terrain: terrainReader(terrainField, bank, grade),
     blocked,clearTrees,filterProps,
     deck(x,z) { return bank.deck(x,z) ?? pier(x,z) ?? footing(x,z); },
@@ -681,7 +816,8 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
       relief?.update(pos.x,pos.z);
       if((pos.x-lastX)**2+(pos.z-lastZ)**2>90**2)primeCity(pos.x,pos.z,collider);
       else shelters?.rebuild(pos.x,pos.z);
-      for (const d of districts.values()) d.city?.update(pos, loaded, treeSeason, seasonTint);
+      const light=lightHour();
+      for (const d of districts.values()) d.city?.update(pos, loaded, treeSeason, seasonTint, light);
     },
   };
 }

@@ -17,11 +17,11 @@ export function createCarjack(g) {
 
   // ---- 문구 ----
   const T = {
-    take: '빼앗기', takeCop: '순찰차 빼앗기', jacked: '🚗 차량 탈취! ({n}대째)', bail: '🤸 달리는 차에서 뛰어내렸습니다',
+    take: '빼앗기', takeCop: '순찰차 빼앗기', takeParked: '세워 둔 차 훔치기', alarm: '🚨 도난 경보가 울립니다', parkedTheft: '주차 차량 도난', jacked: '🚗 차량 탈취! ({n}대째)', bail: '🤸 달리는 차에서 뛰어내렸습니다',
     fpOn: '👁 1인칭 시점 (C 키로 되돌리기)', fpOff: '🎥 3인칭 시점', hit: '😵 차에 치였습니다!', cash: '💰 글러브박스에서 {w}원을 찾았습니다',
     radioOff: '📻 라디오 끔', theft: '차량 탈취', copTheft: '순찰차 탈취', witness: '목격자 신고', punch: '👊 퍽! 운전자가 반격했습니다', bang: '✊ 쾅쾅! 운전자가 창문을 두드립니다',
     helpT: '차량 탈취, 시점',
-    help: [['가까운 차 빼앗기, 내리기 (달리는 중이면 뛰어내리기)', 'F'], ['1인칭, 3인칭 시점 바꾸기 (걷기, 운전)', 'C'], ['운전 중 라디오 채널 바꾸기', 'R'], ['운전 중 높이 뛰어 0.7초 넘게 날면 스턴트 보너스', ''], ['운전 중 도색 (3,000원, 경찰 없으면 수배 해제)', 'P'], ['택시를 몰면 손님이 노란 기둥에서 기다림', ''], ['차고(V)에서 구급차, 소방차를 고르면 119 출동 임무', ''], ['운전 중 네온 언더글로우 (2,000원, 색 바꾸기)', 'Shift+P'], ['차 지붕에 뛰어올라 타고 가기', 'Space']],
+    help: [['가까운 차 빼앗기 (세워 둔 차 포함), 내리기 (달리는 중이면 뛰어내리기)', 'F'], ['1인칭, 3인칭 시점 바꾸기 (걷기, 운전)', 'C'], ['운전 중 라디오 채널 바꾸기', 'R'], ['운전 중 높이 뛰어 0.7초 넘게 날면 스턴트 보너스', ''], ['운전 중 도색 (3,000원, 경찰 없으면 수배 해제)', 'P'], ['택시를 몰면 손님이 노란 기둥에서 기다림', ''], ['차고(V)에서 구급차, 소방차를 고르면 119 출동 임무', ''], ['운전 중 네온 언더글로우 (2,000원, 색 바꾸기)', 'Shift+P'], ['차 지붕에 뛰어올라 타고 가기', 'Space']],
   };
   const FLEE = ['으악! 내 차!', '경찰 불러요!!', '할부도 안 끝났는데!', '보험 처리 되나...', '거기 서!', '오늘 세차했단 말이야!', '블랙박스 다 찍혔어!'];
   const ANGRY = ['너 거기 안 서?!', '내 차 내놔!', '내려! 당장 내려!', '번호판 외웠어!'];
@@ -66,7 +66,19 @@ export function createCarjack(g) {
     if (pa < ps) { const sg = a >= 0 ? 1 : -1; nx = fx * sg; nz = fz * sg; pen = pa; }
     else { const sg = s >= 0 ? 1 : -1; nx = -fz * sg; nz = fx * sg; pen = ps; }
     P.x += nx * pen; P.z += nz * pen;
-    if (spd > 6 && !fling && !jack) {
+    const riding = st.bike && st.mode === 'walk';
+    const closing = (fx*spd-velVec.x)*nx + (fz*spd-velVec.z)*nz;
+    if (riding && !fling && closing > 2.2 && !jack) {
+      const mass = specOf(who?.model)?.mass || 1.5;
+      const dv = 1.08*closing*mass/(mass+.09);
+      st.dropBike?.(velVec.x+nx*dv, velVec.z+nz*dv, min(5,1+dv*.24));
+      fling = { vx: velVec.x*.72+nx*dv*.62+nz, vz: velVec.z*.72+nz*dv*.62-nx, t: 0, spin: 1 };
+      st.vy = min(6,2+dv*.22); st.onGround = false; shake = .3;
+      if (who?.motion && !who.parked) {
+        who.motion[1] = max(0,spd-dv*.09/mass);
+        who.motion[2] = max(who.motion[2],1.2);
+      }
+    } else if (spd > 6 && !fling && !jack) {
       fling = { vx: fx * spd * 0.55 + nx * 4, vz: fz * spd * 0.55 + nz * 4, t: 0, spin: random() < 0.5 ? -1 : 1 };
       st.vy = 5.5; st.onGround = false; toast(T.hit); shake = 0.35;
     }
@@ -132,6 +144,7 @@ export function createCarjack(g) {
       for (let i = 0; i < o.count; i++) {
         const j = i * 16, x = a[j + 12], y = a[j + 13], z = a[j + 14];
         if (abs(x - P.x) > R || abs(z - P.z) > R || !(a[j] || a[j + 2])) continue;
+        if ((k === 1 || k === 3) && a[j + 5] < .3) continue;
         if (!segs) { addOb({ ax: x, az: z, bx: x, bz: z, r: k === 3 ? 0.32 : k === 5 ? 0.3 : 0.2, y0: y - 0.5, y1: y + (k === 3 ? 3.2 : 4) }); continue; }
         // 인스턴스 회전(크기 제거)으로 지역 좌표 벽을 월드로
         const sx = hypot(a[j], a[j + 2]) || 1, c0 = a[j] / sx, s0 = a[j + 2] / sx, sz = hypot(a[j + 8], a[j + 10]) || 1, c2 = a[j + 8] / sz, s2 = a[j + 10] / sz;
@@ -204,7 +217,7 @@ export function createCarjack(g) {
     if (finite3(P)) goodP.copy(P); else { P.copy(goodP); st.vy = 0; fling = null; g.getPerson()?.position.copy(P); console.warn('[carjack] player position was NaN, restored'); }
     if (finite3(C.pos)) goodC.copy(C.pos); else { C.pos.copy(goodC); C.speed = 0; coast = null; }
   }
-  function onWalk(person, mv) { otherWalk?.(person, mv); solid(person); guardNaN(); }
+  function onWalk(person, mv) { st.bikeDt = lastDt; otherWalk?.(person, mv); solid(person); guardNaN(); }
 
   // ---- 2. 탈취할 차 찾기 ----
   function nearest(r = 3.4) {
@@ -214,15 +227,42 @@ export function createCarjack(g) {
     const sp = curSpec();
     if (sp) { const fx = -sin(C.yaw), fz = -cos(C.yaw), dx = P.x - C.pos.x, dz = P.z - C.pos.z, a = dx * fx + dz * fz, s = dx * -fz + dz * fx; bd = min(bd, hypot(max(0, abs(a) - sp.length / 2), max(0, abs(s) - sp.width / 2))); }
     for (const ag of agents()) {
-      if (!ag.active || !ag.edge || !ag.model) continue;
+      if (!ag.active || !ag.edge || !ag.model || ag.skid || ag.condition === 0) continue;
       const m = ag.motion; if (abs(m[5] - P.y) > 2.2) continue;
       const [hl, hw] = agDims(ag), fx = sin(m[9]), fz = cos(m[9]), dx = P.x - m[4], dz = P.z - m[6];
       if (abs(dx) > 9 || abs(dz) > 9) continue;
       const a = dx * fx + dz * fz, s = dx * -fz + dz * fx, d = hypot(max(0, abs(a) - hl), max(0, abs(s) - hw));
       if (d < bd) { bd = d; best = ag; }
     }
+    // 세워 둔 차(traffic.parked): 운전자 없이 문을 따고 탄다. 휴게소와 주차장 출입 차(고정 주차 칸 없음)는 스스로 움직이므로 빼고,
+    // 차량 사양이 없는 차종(크레인 등)은 같은 모양으로 몰 수 없으므로 뺀다.
+    for (const q of tr()?.parked || []) {
+      if (!q.im || q.i == null || q.skid || q.condition === 0 || !specOf(imKind(q.im)?.model)) continue;
+      const m = q.motion; if (abs(m[5] - P.y) > 2.2) continue;
+      const dx = P.x - m[4], dz = P.z - m[6];
+      if (abs(dx) > 9 || abs(dz) > 9) continue;
+      const fx = sin(m[9]), fz = cos(m[9]), a = dx * fx + dz * fz, s = dx * -fz + dz * fx, d = hypot(max(0, abs(a) - q.len * 0.5), max(0, abs(s) - q.wid * 0.5));
+      if (d < bd) { bd = d; best = parkedAg(q); }
+    }
     return best;
   }
+  // 세워 둔 차를 교통 차와 같은 모양으로 감싼다(begin, swapIn, dressAs가 그대로 쓴다). 탈 때 traffic.takeParked가 자리를 비운다.
+  // 훔친 세운 차: 교통 칸을 숨기고 그 자리를 traffic.parked.gone(0.25 m 단위 키)에 적는다. 교통은 칸을 다시 고를 때(30 m마다)
+  // 이 자리를 건너뛰므로 세션 동안 빈자리로 남는다(400곳 넘으면 오래된 것부터 지움). 고르는 사이에 항목이 바뀌었으면 같은 자리로 다시 찾는다.
+  function takeParked(q) {
+    const list = tr()?.parked; if (!list) return false;
+    const key = p => p.bayKey ?? (Math.round(p.motion[4] * 4) + ',' + Math.round(p.motion[6] * 4)), k = key(q), gone = list.gone ||= new Set();
+    gone.add(k); if (gone.size > 400) gone.delete(gone.values().next().value);
+    const r = list.find(p => p.i != null && key(p) === k); if (!r) return false;
+    list.splice(list.indexOf(r), 1);
+    r.im.setMatrixAt(r.i, new THREE.Matrix4().makeScale(0, 0, 0).setPosition(0, -9999, 0)); r.im.instanceMatrix.needsUpdate = true;
+    return true;
+  }
+  // 차종(모델, 버스 여부)은 같은 인스턴스 메시를 쓰는 달리는 교통 차에서 읽는다.
+  const pkAg = new WeakMap(), pkKind = new WeakMap();
+  const imKind = im => pkKind.get(im) || pkKind.set(im, agents().find(a => a.im === im)).get(im);
+  const parkedAg = q => pkAg.get(q) || pkAg.set(q, { parked: q, active: true, edge: q.edge, motion: q.motion, len: q.len, wid: q.wid,
+    model: imKind(q.im).model, kind: imKind(q.im).kind, isBus: imKind(q.im).isBus, police: false, im: q.im, get slot() { return q.i; } }).get(q);
 
   // ---- 운전자 (거리 시민과 같은 아바타, 좌석에서 내릴 때도 한 몸을 유지) ----
   const mats = {};
@@ -343,7 +383,9 @@ export function createCarjack(g) {
     let L = 0; for (let i = 1; i < pts.length; i++) L += hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z);
     j.path = pts; j.L = L; j.dur = clamp(L / 4.6, 0.12, 2.2); j.yaw0 = st.yaw;
     j.inside = atan2(j.cx - j.stance.x, j.cz - j.stance.z);
-    jack = j; prompt.style.display = 'none'; dropNpc(); prepareDriver(j); coast = null;
+    // 세워 둔 차: 끌어낼 운전자가 없다. 문 앞에서 잠금을 따고(open을 길게) 바로 탄다.
+    j.parked = !!ag.parked; if (j.parked) j.retreat = j.stance;
+    jack = j; prompt.style.display = 'none'; dropNpc(); if (!j.parked) prepareDriver(j); coast = null;
     control.reach = 0; st.seat = control; velVec.set(0, 0, 0);
     if (C.ai) C.ai = null;
   }
@@ -358,7 +400,10 @@ export function createCarjack(g) {
     C.pos.set(j.cx, j.cy, j.cz); C.yaw = j.yaw + PI; C.speed = 0; C.pitch = C.roll = 0;
     undress();
     F.selectVehicle(id, true); dressAs(j.ag);
-    j.ag.respawn = 3; j.ag.motion[2] = 0; j.swapped = true; j.spec = curSpec();
+    if (j.parked) takeParked(j.ag.parked);
+    else { j.ag.respawn = 3; j.ag.motion[2] = 0; }
+    j.swapped = true; j.spec = curSpec();
+    if (!npc) return;
     npc.ph = 'pulled';
     npc.o.position.set(j.seat.x, j.seatY, j.seat.z); npc.o.rotation.y = j.yaw;
     G().scene?.add(npc.o);
@@ -464,14 +509,22 @@ export function createCarjack(g) {
         poseAt(person, p, ground(p), face(hd, j.inside, ease(clamp((f - 0.7) / 0.3, 0, 1))));
         const sw = sin(j.t * 11) * 0.8 * (1 - f); limbs(person, sw, -sw, -sw, sw);
         velVec.set(sin(hd) * 4.6 * (1 - f * f), 0, cos(hd) * 4.6 * (1 - f * f));
-        if (f >= 1) { velVec.set(0, 0, 0); swapIn(j); next('open', j.moto ? 0.15 : 0.42); }
+        // 잠긴 차는 문을 따는 데 시간이 더 든다(추정 1.6초, 오토바이는 시동선만 0.8초)
+        if (f >= 1) { velVec.set(0, 0, 0); swapIn(j); next('open', j.parked ? (j.moto ? 0.8 : 1.6) : j.moto ? 0.15 : 0.42); }
         break;
       }
-      case 'open':
-        if (!j.moto && !j.bus) showDoor(j.spec, 1.15 * ease(clamp((f - 0.2) / 0.8, 0, 1)));
-        poseAt(person, j.stance, ground(j.stance), j.inside, 0.12 * e); limbs(person, -1.2 * e, -0.5 * e, 0, 0);
-        if (f >= 1) { say(pick(j.cop ? COP : FLEE.slice(0, 3)), 1.6); next('reach', 0.3); }
+      case 'open': {
+        // 세워 둔 차: 손잡이 쪽에서 손을 놀리다가(앞 70%) 마지막에 문이 열린다
+        const fo = j.parked ? clamp((f - 0.7) / 0.3, 0, 1) : clamp((f - 0.2) / 0.8, 0, 1);
+        if (!j.moto && !j.bus) showDoor(j.spec, 1.15 * ease(fo));
+        const jig = j.parked && f < 0.7 ? sin(j.t * 18) * 0.25 : 0;
+        poseAt(person, j.stance, ground(j.stance), j.inside, 0.12 * e); limbs(person, -1.2 * e + jig, -0.5 * e - jig, 0, 0);
+        if (f >= 1) {
+          if (j.parked) next('enter', j.moto ? 0.45 : 0.75);
+          else { say(pick(j.cop ? COP : FLEE.slice(0, 3)), 1.6); next('reach', 0.3); }
+        }
         break;
+      }
       case 'reach': {
         control.reach = e;
         const p = seg(j.stance, j.reach, e);
@@ -520,7 +573,9 @@ export function createCarjack(g) {
     const w = tr()?.wanted;
     if (w) {
       if (j.cop) w.add(2, T.copTheft);
-      else if (agents().some(a => a.police && a.active && hypot(a.motion[4] - P.x, a.motion[6] - P.z) < 160)) w.add(1, T.theft);
+      else if (agents().some(a => a.police && a.active && hypot(a.motion[4] - P.x, a.motion[6] - P.z) < 160)) w.add(1, j.parked ? T.parkedTheft : T.theft);
+      // 세워 둔 차: 빼앗긴 운전자는 없지만 도난 경보가 울리면 신고된다(확률 추정)
+      else if (j.parked) { if (random() < 0.3) { toast(T.alarm); w.add(1, T.parkedTheft); } }
       else if (random() < 0.35) w.add(1, T.witness);
     }
     setTimeout(() => {
@@ -563,9 +618,41 @@ export function createCarjack(g) {
     }
     if (f >= 1) { exitA = null; hideDoor(); person.rotation.set(0, x.yaw, 0); limbs(person, 0, 0, 0, 0); st.seat = null; st.yaw = x.yaw; }
   }
+  function ejectRider() {
+    const hit = C.eject; C.eject = null;
+    if (!hit || st.mode !== 'drive' || curSpec()?.kind !== 'moto' || jack || exitA || C.raceLock) return;
+    const fx = -sin(C.yaw), fz = -cos(C.yaw);
+    const vx = fx*C.speed + (C.kickX || 0), vz = fz*C.speed + (C.kickZ || 0);
+    const dx = vx + hit.imp*hit.nx, dz = vz + hit.imp*hit.nz;
+    const side = Math.sign(hit.nx*fz - hit.nz*fx) || 1;
+    g.setMode('walk'); radioOn(-1);
+    coast = { id:C.id, vx, vz, v:0, tip:side, t:0, vy:max(0,C.vy||0) };
+    P.set(C.pos.x + side*fz, C.pos.y+.7, C.pos.z-side*fx);
+    const person = g.getPerson(); person.visible = true; person.position.copy(P);
+    fling = { vx: clamp(dx*.7+vx*.3,-20,20), vz: clamp(dz*.7+vz*.3,-20,20), t:0, spin:side };
+    st.vy = min(6,2+hit.imp*.23); st.onGround = false; shake = .32;
+  }
   function stepCoast(dt) {
     if (!coast || st.mode === 'drive') { coast = null; return; }
     const F = fl(), sp = curSpec(); if (!sp) { coast = null; return; }
+    if (coast.tip) {
+      if (C.id !== coast.id) { coast = null; return; }
+      const b = coast; b.t += dt;
+      C.pos.x += b.vx*dt; C.pos.z += b.vz*dt;
+      if (g.coll?.push?.(C.pos,.41,C.pos.y+.5)) b.vx = b.vz = 0;
+      const roll = min(PI*.5,b.t*5);
+      const floor = g.surfaceAt(C.pos.x,C.pos.z,C.pos.y,2)+.29*sin(roll);
+      b.vy -= 9.81*dt;
+      C.pos.y = max(floor,C.pos.y + b.vy*dt);
+      if (C.pos.y <= floor) {
+        const k = max(0,1-6*dt/(hypot(b.vx,b.vz)||1));
+        b.vx *= k; b.vz *= k; b.vy = 0;
+        if (b.t > .4 && hypot(b.vx,b.vz) < .1) coast = null;
+      }
+      F.root.position.copy(C.pos);
+      F.root.rotation.set(0,C.yaw,b.tip*roll,'YXZ');
+      return;
+    }
     const fx = -sin(C.yaw), fz = -cos(C.yaw);
     C.pos.x += fx * coast.v * dt; C.pos.z += fz * coast.v * dt;
     const hit = g.coll?.push?.(C.pos, clamp(sp.width * 0.88, 1.1, 2.6), C.pos.y + 0.6);
@@ -1061,6 +1148,34 @@ export function createCarjack(g) {
       toast(`🚨 경찰을 따돌렸습니다! 최고 ★${peak}, +${won.toLocaleString()}원`);
     }
     if (w?.held && st.mode === 'drive' && !exitA) { C.speed = 0; exitCar(); }
+    const bust = w?.takeBust?.();
+    if (bust) payBust(bust);
+    if (towing && !exitA && st.mode === 'walk') tow();
+  }
+  // ---- 체포 뒤 (수배 단계별 벌금, 타던 차 견인: traffic-meta wanted.fine, wanted.tow) ----
+  // 가진 돈이 모자라면 있는 만큼만 낸다(고지서와 미납 처리는 단순화). 견인된 차는 그 자리에서 사라지고 다시 부르면 새로 온다
+  let towing = false;
+  const LT = (k, o) => globalThis.__koopLib?.lifeText?.(k, o) || '';
+  function pay(won) {
+    const q = G().quests, have = q?.stats?.().won ?? 0, p = q?.addWon ? max(0, min(won, have)) : 0;
+    if (p && q.addWon(-p) === false) return 0;
+    return p;
+  }
+  function payBust(lv) {
+    const S = tr()?.wantedSpec || {}, fine = S.fine?.[lv] ?? lv * 50000, paid = pay(fine);
+    towing = st.mode === 'drive' || !!exitA;
+    save.busted = (save.busted || 0) + 1; store();
+    const msg = paid < fine && G().quests?.addWon ? LT('bustedShort', { w: fine.toLocaleString(), p: paid.toLocaleString() }) : LT('busted', { w: fine.toLocaleString() });
+    if (msg) toast(msg);
+  }
+  function tow() {
+    towing = false;
+    const F = fl(), sp = curSpec(); if (!F || !sp || sp.kind === 'plane' || sp.kind === 'heli') return;
+    C.speed = 0; C.pos.y -= 5000; F.root.position.copy(C.pos);
+    const fee = tr()?.wantedSpec?.tow ?? 40000;
+    pay(fee);
+    const msg = LT('towed', { w: fee.toLocaleString() });
+    if (msg) setTimeout(() => toast(msg), 2600);
   }
 
   // ---- 도색소 (운전 중 P): 3,000원에 차 색을 바꾸고, 근처에 경찰이 없으면 수배를 지운다 ----
@@ -1135,6 +1250,8 @@ export function createCarjack(g) {
     for (let i = 0; i < 7; i++) { const f = new THREE.Mesh(cone, i % 2 ? fm2 : fm); f.position.set((random() - 0.5) * 4, 0, (random() - 0.5) * 4); f.userData.ph = random() * 9; grp.add(f); flames.push(f); }
     const smoke = []; for (let i = 0; i < 8; i++) { const p = new THREE.Mesh(puff, sm); p.userData.t = i / 8; grp.add(p); smoke.push(p); }
     const drops = new THREE.InstancedMesh(new THREE.SphereGeometry(0.16, 6, 4), new THREE.MeshBasicMaterial({ color: 0xcfeaff, transparent: true, opacity: 0.8 }), 40); drops.count = 0; drops.frustumCulled = false; G().scene?.add(drops);
+    // 불,연기,물줄기는 투명 물(renderOrder 1~2)보다 뒤에 그린다: 깊이를 안 쓰는 효과가 먼저 그려지면 물이 그 위를 덮는다.
+    grp.traverse(o => { o.renderOrder = 3; }); drops.renderOrder = 3;
     grp.position.set(x, y, z); G().scene?.add(grp);
     return { grp, flames, smoke, drops, mats: [fm, fm2, sm, drops.material], geos: [cone, puff, drops.geometry] };
   }
@@ -1260,13 +1377,14 @@ export function createCarjack(g) {
       const fast = st.mode === 'fly' && st.flyVel && st.flyVel.lengthSq() > 900;
       if ((obsT -= dt) <= 0 || !fast && hypot(P.x - obsX, P.z - obsZ) > 18) { obsT = 0.4; rebuildObs(); }
       steerNpcs(lastDt);
+      if (C.eject) ejectRider();
       stepCoast(lastDt); stepNpc(lastDt);
       if (st.mode === 'drive' && !warmed && D.baseURI) prepareRadio();
       if (st.mode !== 'drive' && station >= 0) radioOn(-1);
       if ((scanT -= dt) <= 0) {
         scanT = 0.15; near = st.mode === 'walk' && !st.seat && !tr()?.wanted?.held ? nearest() : null;
         prompt.style.display = near ? 'block' : 'none';
-        if (near) prompt.textContent = (D.body.classList.contains('mb-touch') ? '' : 'F  ') + (near.police ? T.takeCop : T.take); // 터치: 키 글자 없이
+        if (near) prompt.textContent = (D.body.classList.contains('mb-touch') ? '' : 'F  ') + (near.police ? T.takeCop : near.parked ? T.takeParked : T.take); // 터치: 키 글자 없이
       }
       guardNaN(); stepSkin(); stepFp(lastDt); stepRider();
       stepTaxi(lastDt); stepEm(lastDt); stepWanted();

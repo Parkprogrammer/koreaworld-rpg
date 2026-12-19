@@ -218,6 +218,22 @@ function flowPatch([cell,x,y,w,h],bytes) {
   return [left/1024,bottom/1024,w/1024,h/1024,crest];
 }
 
+// Group matching bytes before deflate. A repeated height, colour or UV
+// now costs a zero and no extra quantisation or vertex reordering is needed.
+export function detailPlanes(vertices) {
+  if (!vertices.length || vertices.length % 39) throw Error('Incomplete KP triangle');
+  const out=Buffer.allocUnsafe(vertices.length);
+  for (let byte=0, i=0;byte<13;byte++) {
+    let prev=0;
+    for (let j=byte;j<vertices.length;j+=13) {
+      const next=vertices[j];
+      out[i++]=next-prev;
+      prev=next;
+    }
+  }
+  return out;
+}
+
 export function packModels(sites, recipes, writeDetail) {
   const blocks=[], directory=[];
   let offset=0;
