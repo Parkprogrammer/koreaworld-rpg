@@ -69,6 +69,7 @@ Who contributed how much is recorded in [CONTRIBUTORS.md](CONTRIBUTORS.md), with
 - Never write a number by hand. Points come only from git through `scripts/credits.mjs`; the daily `Contribution ledger` workflow appends to `credits/ledger.jsonl`. Do not edit, reorder or delete ledger lines, move an email hash to another person in `credits/people.json`, or change `credits/rules.json` without raising its version and adding a changelog note. CI (`npm run credits:check`) fails on any of these, and trying to get around it is cheating.
 - An agent never ranks itself: AI and machine commits are credited to the person who asked. When you work for someone other than the maintainer, add `Requested-by: <github-login>` to the commit message, and `Co-authored-by:` for people who wrote it with you.
 - When you merge someone's work, thank them: add a dated note in both English and Korean to their entry in `credits/people.json` saying what they did, then `node scripts/credits.mjs render`. Notes and praise never change points.
+- The leaderboard shows on the project page, in the game menu (Home tab) and in the README, all read from `public/data/credits.json`; never edit those by hand either, `node scripts/credits.mjs render` writes them. GitHub noreply emails link to their account automatically (`node scripts/credits.mjs link`); for any other new email add its hash to the person in `credits/people.json`. How it works for people: [docs/OPEN-SOURCE-CREDITS.md](docs/OPEN-SOURCE-CREDITS.md).
 - Before any history rewrite or squash of `main`, run the ledger workflow (or `npm run credits:update`) first so no one's work is lost.
 
 ---
@@ -142,4 +143,5 @@ KO-OP는 나를 이해하고 세상을 이해하게 되는 시뮬레이터를 �
 - 숫자를 손으로 쓰지 않습니다. 점수는 `scripts/credits.mjs`가 git에서만 계산하고, 매일 도는 `Contribution ledger` 워크플로가 `credits/ledger.jsonl`에 덧붙입니다. 원장 줄을 고치거나 순서를 바꾸거나 지우는 일, `credits/people.json`에서 이메일 해시를 다른 사람으로 옮기는 일, 버전을 올리고 변경 기록을 남기지 않고 `credits/rules.json`을 바꾸는 일은 CI(`npm run credits:check`)가 막고, 이를 피해 가려는 시도는 치팅입니다.
 - 에이전트는 자기 자신을 순위에 올리지 않습니다. AI와 기기가 한 커밋은 맡긴 사람의 몫입니다. 메인테이너가 아닌 사람을 위해 일하면 커밋 메시지에 `Requested-by: <github-login>`을, 함께 쓴 사람은 `Co-authored-by:`를 넣습니다.
 - 누군가의 작업을 머지하면 고마움을 남깁니다. `credits/people.json`의 그 사람 항목에 날짜와 한 일을 영어와 한국어로 적은 note를 더하고 `node scripts/credits.mjs render`를 돌립니다. 감사 글은 점수를 바꾸지 않습니다.
+- 리더보드는 프로젝트 페이지, 게임 메뉴(홈 탭), README에 나오고 모두 `public/data/credits.json`을 읽습니다. 이것들도 손으로 고치지 않고 `node scripts/credits.mjs render`가 씁니다. GitHub noreply 이메일은 자동으로 계정에 연결되고(`node scripts/credits.mjs link`), 다른 새 이메일은 `credits/people.json`의 그 사람에게 해시를 더합니다. 사람을 위한 설명: [docs/OPEN-SOURCE-CREDITS.md](docs/OPEN-SOURCE-CREDITS.md#한국어).
 - `main` 기록을 다시 쓰거나 합치기 전에는 원장 워크플로(또는 `npm run credits:update`)를 먼저 돌려 누구의 작업도 사라지지 않게 합니다.
