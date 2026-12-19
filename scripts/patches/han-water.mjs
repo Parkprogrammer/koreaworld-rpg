@@ -152,7 +152,7 @@ vec3 vn(vec2 p){
 }
 // Project a vertical silhouette onto a horizontal reflector. Distances
 // are in the local metre frame of the tower and the water fragment.
-void skyline(inout vec3 col,vec4 b,vec3 tint,vec2 view,float slope,vec2 wave,float glass){
+void skyline(inout vec3 col,vec4 b,vec3 tint,vec3 crown,vec2 view,float slope,vec2 wave,float glass){
   vec2 ray=b.xy-vW.xz;
   float along=dot(ray,view);
   if(along<5.||along>3800.)return;
@@ -166,7 +166,9 @@ void skyline(inout vec3 col,vec4 b,vec3 tint,vec2 view,float slope,vec2 wave,flo
   mask*=S(-.03,.09,head)*(1.-S(.88,1.18,head))*(1.-S(1800.,3800.,along));
   vec3 day=mix(vec3(.105,.161,.22),tint,.44+.17*head);
   float glow=S(.12,.85,wave.y+.43);
-  vec3 night=tint*(.035+glow*glow*(.24+.24*S(.7,1.,head)));
+  // Bright upper lattice and observation decks fall farther out on the water.
+  float high=S(.72,.91,head);
+  vec3 night=mix(tint,crown,high)*(.035+glow*glow*(.28+.42*high));
   col=mix(col,mix(day,night,S(.16,.99,uF.z)),mask*glass);
 }
 // Project a broken image of each facade along the reflected sightline.
@@ -389,7 +391,7 @@ export function hanWater(){
   const {landmarkDemY,heroLandmarks}=json('data/world-static.json');
   const {farShapes,meta}=json('data/landmarks-meta.json');
   const number=n=>n.toFixed(2);
-  function block(id,index,tint){
+  function block(id,index,tint,crown){
     const record=meta.find(m=>m.id===id);
     const site=record.inline?record:heroLandmarks.find(m=>m.id===id);
     const [kind,a,b,c,w,h,d]=farShapes[id][index];
@@ -398,13 +400,13 @@ export function hanWater(){
     const height=landmarkDemY[id]+(tall?(id==='63-building'?249.6:site.h):b+h)-3.55;
     assert.ok(height>150 && (tall||kind==='b'&&w>20&&d>20));
     const radius=tall?w*.94:Math.hypot(w,d)*.465;
-    return 'skyline(col,vec4('+[x,z,radius,height].map(number).join(',')+'),vec3('+tint+'),view,slope,wave,glass);';
+    return 'skyline(col,vec4('+[x,z,radius,height].map(number).join(',')+'),vec3('+tint+'),vec3('+crown+'),view,slope,wave,glass);';
   }
   const west=[
-    block('63-building',0,'.96,.56,.18'),
-    block('parc1',0,'.94,.37,.32'),block('parc1',7,'.78,.39,.38'),
-    ...[0,1,2].map(i=>block('ifc-parc1',i,'.27,.45,.64'))
-  ],east=block('lotte-tower',0,'.48,.59,.78');
+    block('63-building',0,'.96,.56,.18','1.,.72,.34'),
+    block('parc1',0,'.94,.37,.32','1.,.09,.074'),block('parc1',7,'.78,.39,.38','.94,.11,.09'),
+    ...[0,1,2].map(i=>block('ifc-parc1',i,'.27,.45,.64','.98,.66,.28'))
+  ],east=block('lotte-tower',0,'.48,.59,.78','1.,.81,.49');
   const city='if(glass>.001){if(vW.x<1600.&&vW.x> -8200.){'+west.join('')+'}else if(vW.x>6200.&&vW.x<15300.){'+east+'}}\n';
   const island=heroLandmarks.find(m=>m.id==='sebit');
   const centre=[(island.lon-origin.lon)*origin.kx,(origin.lat-island.lat)*origin.kz].map(number);

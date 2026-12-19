@@ -298,6 +298,16 @@ The photographs stay outside the game. Rebuild with
 `node scripts/patches/han-water.mjs --write` after changing river, road, terrain
 or landmark data.
 
+[IFC Seoul at night](https://v.daum.net/v/UcCfh4wM0W) shows a golden fan on
+the bevels. The view from Dongjak Bridge shows Parc.1's red uprights alongside
+bands of office light. The [upper lattice at Jamsil](https://blog.naver.com/ultrabat/223603482911)
+sits below the two lit tips. [Namsan](https://kr.trip.com/moments/detail/seoul-234-15174073/)
+uses the blue lighting seen in the reference, a single example of its changing
+colours. The model also picks out the gold observation floor of the 63 Building
+and the roof edges of the LG Twin Towers. Lamp positions, colour and intensity
+are estimates. Near and distant models share one mesh of light strips.
+Run `node scripts/patches/han-towers.mjs --write` to rebuild it.
+
 서울시의 한강 교량 사진과 반포한강공원 야경을 참고해 가로등과 교량 아래 조명이
 물에 비치는 모양을 구분했습니다. 세빛섬 앞 물가에는 유리 건물 세 동과 보행교
 다섯 곳의 불빛이 비칩니다. [당산철교 사진](https://commons.wikimedia.org/wiki/File:Dangsan_Railway_Bridge_Night_View.jpg)에서
@@ -311,6 +321,15 @@ or landmark data.
 반사를 계산합니다. 가로등의 높이와 간격, 색과 밝기, 물결에 퍼지는 정도, 물가의 윤곽,
 노들섬이 빛을 가리는 범위는 추정값입니다. 사진 자체는 배포하지 않습니다. 강과 도로,
 지형, 랜드마크 자료가 바뀌면 `node scripts/patches/han-water.mjs --write`로 다시 생성합니다.
+
+[IFC 야경](https://v.daum.net/v/UcCfh4wM0W)에서 모서리를 따라 위로 벌어지는 금빛 조명과
+동작대교 사진에서 파크원의 붉은 기둥 사이로 사무실 불빛이 이어지는 모습을 참고했습니다.
+[롯데월드타워 사진](https://blog.naver.com/ultrabat/223603482911)을 참고해 두 갈래로 갈라진
+꼭대기 아래에 격자를 넣었습니다. [남산서울타워](https://kr.trip.com/moments/detail/seoul-234-15174073/)의
+여러 조명색 중 사진에 보이는 파란색을 적용했습니다. 63빌딩의 금빛 전망층과
+LG트윈타워의 옥상 가장자리에도 조명을 넣었습니다. 조명의 위치와 색, 밝기는 추정값입니다.
+가까이에서 보는 건물과 멀리서 보는 건물이 조명 메시 하나를 공유합니다.
+`node scripts/patches/han-towers.mjs --write`로 다시 생성할 수 있습니다.
 
 ### Last light above Samseong / 삼성역의 저녁 하늘
 
