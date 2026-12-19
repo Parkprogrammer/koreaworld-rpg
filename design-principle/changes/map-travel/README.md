@@ -1,22 +1,32 @@
 # 미니맵과 순간이동 / Minimap and teleport
 
-[Before, main dd658badf](https://github.com/yj-yu/koreaworld-rpg/commit/dd658badfce3586a1bb4bd6a0354b6425b621476)　[After f7cfc00b2](https://github.com/yj-yu/koreaworld-rpg/commit/f7cfc00b2e1c73b520bf11489dea24b56d8b0622)
+[Before, main 5d4c28323](https://github.com/yj-yu/koreaworld-rpg/commit/5d4c283234668bbaa7ee05162f206e09fff3344d)　[After 2c3eeae4d](https://github.com/yj-yu/koreaworld-rpg/commit/2c3eeae4d7484f37dc82ba73703c084ef567c0c4)
 
 게임 시작과 일반 클릭 후 커서를 자유롭게 쓸 수 있습니다. 드래그로 시점을 돌리고 우클릭으로 커서를 잠급니다. Esc로 풀 수 있습니다. 미니맵이나 M으로 지도를 열면 순간이동이 선택됩니다. 지명은 표시된 장소로, 빈 곳은 누른 지점으로 이동합니다. 길 안내 / 저장과 자동 비행의 목적지 선택은 이동 없이 열립니다.
 
 The cursor stays free on entry and after ordinary clicks. Drag to look, right-click to toggle capture and use Esc to release. The minimap and M open the map in teleport mode. Names target the place shown. Empty terrain uses the selected coordinates. Directions, saving and flight planning stay available without a jump.
 
+오른쪽의 내 위치, 확대, 축소 버튼은 44 x 44px를 유지하고 간격을 6px로 맞췄습니다. 작은 가로 화면에서도 검색과 명소 목록, 확대 버튼을 누를 수 있습니다. [처음 검토한 버전](https://github.com/yj-yu/koreaworld-rpg/tree/dc7850e724e76c152c7d7d40472feb2512482b96/design-principle/changes/map-travel)과 [시작 전 퀘스트 영역 비교](initial-hud/README.md)를 별도로 남겼습니다.
+
+The location and zoom controls retain 44 x 44 px targets with 6 px between them. Short landscape screens keep room for the search field, the first row of places and all three map controls. The [original review](https://github.com/yj-yu/koreaworld-rpg/tree/dc7850e724e76c152c7d7d40472feb2512482b96/design-principle/changes/map-travel) and the [pre-entry quest area check](initial-hud/README.md) are available separately.
+
 ## 촬영 조건 / Capture conditions
 
-두 빌드 모두 Windows Chrome, 한국어, 서울 시간, 배율 1, 동작 줄이기를 사용했습니다. 봉천동에서 같은 기본 인물로 시작했고 터치 환경은 브라우저에서 재현했습니다. 첫 가이드에서 게임 루프를 멈춰 배경 움직임을 줄이고, 양쪽에 같은 시스템 글꼴을 적용했습니다. 시계, 교통, 표지판 등 실시간 요소는 조금씩 다를 수 있습니다. 세로 390 x 664 화면은 시민 선택지 검사와 같은 별도 예시로 첫 알림과 선택지를 함께 띄웠습니다.
+두 빌드 모두 Windows Chrome, 서울 시간, 배율 1, 동작 줄이기를 사용했습니다. 봉천동에서 같은 기본 인물로 시작했고 터치 환경은 브라우저에서 재현했습니다. 첫 가이드에서 게임 루프를 멈춰 배경 움직임을 줄이고, 양쪽에 같은 시스템 글꼴을 적용했습니다. 시계, 교통, 표지판 등 실시간 요소는 조금씩 다를 수 있습니다. 세로 390 x 664 화면은 시민 선택지 검사와 같은 별도 예시로 첫 알림과 선택지를 함께 띄웠습니다.
 
-Both local builds use Chrome on Windows, Korean, Asia/Seoul, scale 1 and reduced motion. The same default character starts in Bongcheon-dong. Touch is emulated. We froze the world at the first guide and used the same system fonts. Live clocks, traffic and signs can vary in the originals. The 390 x 664 portrait fixture uses the citizen drawer scenario with the power notice and opening choices active together.
+Both local builds use Chrome on Windows, Asia/Seoul, scale 1 and reduced motion. The same default character starts in Bongcheon-dong. Touch is emulated. We froze the world at the first guide and used the same system fonts. Live clocks, traffic and signs can vary in the originals. The 390 x 664 portrait fixture uses the citizen drawer scenario with the power notice and opening choices active together.
 
 목적지 카드 비교에는 양쪽 모두 같은 명소를 썼습니다. 변경 후에는 먼저 길 안내 / 저장을 골랐습니다. 조작과 시점 안내는 PC 전용입니다. 그 외 공통 화면은 PC와 세로, 가로 터치로 비교했습니다. 검토할 화면 중 빠진 비교는 없습니다.
 
 Both direction cards show the same landmark. The new path explicitly selects directions and saving first. Camera and shortcut copy changed on desktop only. All common map views cover desktop and both touch orientations. All listed comparisons are paired.
 
-[재현 시나리오 / Capture scenario](scenario.mjs)　[검토 절차 / Review instructions](../../README.en.md#pr-review-process)
+대부분의 화면은 한국어입니다. 작은 가로 화면은 가이드를 본 상태에서 같은 장소로 시작해 PC와 터치를 비교했습니다. 영어 568 x 320과 한국어 480 x 320에서 각각 지도와 명소 목록을 확인했습니다.
+
+The main views are in Korean. For the compact landscape comparison both builds start in the same location with the guide already seen. We compared the map and its places list in English at 568 x 320 and in Korean at 480 x 320 with mouse and touch.
+
+아래 명령의 scenario.mjs를 compact.mjs로 바꾸면 작은 가로 화면을 촬영합니다. / Replace scenario.mjs with compact.mjs in the command below for the compact landscape comparison.
+
+[작은 가로 화면 / Compact landscape](compact.mjs)　[재현 시나리오 / Capture scenario](scenario.mjs)　[검토 절차 / Review instructions](../../README.en.md#pr-review-process)
 
 ```sh
 MAP_ORIGINALS=./review/full UI_BROWSER_CHANNEL=chrome npm run ui:visual -- \
@@ -95,3 +105,31 @@ Open the original links for the full game. The comparison tool isolates each con
 | 화면 / View | 원본 / Full | Before | After | Diff |
 | --- | --- | --- | --- | --- |
 | Touch 390 x 664 | [전 / Before](arrival/mobile-before.png) [후 / After](arrival/mobile-after.png) | [<img width="118" alt="Arrival notice and choices Touch before" src="isolated/arrival/mobile-before.png">](isolated/arrival/mobile-before.png) | [<img width="118" alt="Arrival notice and choices Touch after" src="isolated/arrival/mobile-after.png">](isolated/arrival/mobile-after.png) | [<img width="118" alt="Arrival notice and choices Touch diff" src="isolated/arrival/mobile-diff.png">](isolated/arrival/mobile-diff.png) |
+
+### 작은 가로 화면의 지도 / Compact Korean map
+
+| 화면 / View | 원본 / Full | Before | After | Diff |
+| --- | --- | --- | --- | --- |
+| PC 480 x 320 | [전 / Before](map-ko/pc-before.png) [후 / After](map-ko/pc-after.png) | [<img width="230" alt="Compact Korean map PC before" src="isolated/map-ko/pc-before.png">](isolated/map-ko/pc-before.png) | [<img width="230" alt="Compact Korean map PC after" src="isolated/map-ko/pc-after.png">](isolated/map-ko/pc-after.png) | [<img width="230" alt="Compact Korean map PC diff" src="isolated/map-ko/pc-diff.png">](isolated/map-ko/pc-diff.png) |
+| Touch 480 x 320 | [전 / Before](map-ko/mobile-before.png) [후 / After](map-ko/mobile-after.png) | [<img width="230" alt="Compact Korean map Touch before" src="isolated/map-ko/mobile-before.png">](isolated/map-ko/mobile-before.png) | [<img width="230" alt="Compact Korean map Touch after" src="isolated/map-ko/mobile-after.png">](isolated/map-ko/mobile-after.png) | [<img width="230" alt="Compact Korean map Touch diff" src="isolated/map-ko/mobile-diff.png">](isolated/map-ko/mobile-diff.png) |
+
+### 작은 가로 화면의 명소 / Compact Korean places
+
+| 화면 / View | 원본 / Full | Before | After | Diff |
+| --- | --- | --- | --- | --- |
+| PC 480 x 320 | [전 / Before](places-ko/pc-before.png) [후 / After](places-ko/pc-after.png) | [<img width="230" alt="Compact Korean places PC before" src="isolated/places-ko/pc-before.png">](isolated/places-ko/pc-before.png) | [<img width="230" alt="Compact Korean places PC after" src="isolated/places-ko/pc-after.png">](isolated/places-ko/pc-after.png) | [<img width="230" alt="Compact Korean places PC diff" src="isolated/places-ko/pc-diff.png">](isolated/places-ko/pc-diff.png) |
+| Touch 480 x 320 | [전 / Before](places-ko/mobile-before.png) [후 / After](places-ko/mobile-after.png) | [<img width="230" alt="Compact Korean places Touch before" src="isolated/places-ko/mobile-before.png">](isolated/places-ko/mobile-before.png) | [<img width="230" alt="Compact Korean places Touch after" src="isolated/places-ko/mobile-after.png">](isolated/places-ko/mobile-after.png) | [<img width="230" alt="Compact Korean places Touch diff" src="isolated/places-ko/mobile-diff.png">](isolated/places-ko/mobile-diff.png) |
+
+### 영문 검색창 / English search
+
+| 화면 / View | 원본 / Full | Before | After | Diff |
+| --- | --- | --- | --- | --- |
+| PC 568 x 320 | [전 / Before](map-en/pc-before.png) [후 / After](map-en/pc-after.png) | [<img width="230" alt="English search PC before" src="isolated/map-en/pc-before.png">](isolated/map-en/pc-before.png) | [<img width="230" alt="English search PC after" src="isolated/map-en/pc-after.png">](isolated/map-en/pc-after.png) | [<img width="230" alt="English search PC diff" src="isolated/map-en/pc-diff.png">](isolated/map-en/pc-diff.png) |
+| Touch 568 x 320 | [전 / Before](map-en/mobile-before.png) [후 / After](map-en/mobile-after.png) | [<img width="230" alt="English search Touch before" src="isolated/map-en/mobile-before.png">](isolated/map-en/mobile-before.png) | [<img width="230" alt="English search Touch after" src="isolated/map-en/mobile-after.png">](isolated/map-en/mobile-after.png) | [<img width="230" alt="English search Touch diff" src="isolated/map-en/mobile-diff.png">](isolated/map-en/mobile-diff.png) |
+
+### 영문 명소 목록 / English places
+
+| 화면 / View | 원본 / Full | Before | After | Diff |
+| --- | --- | --- | --- | --- |
+| PC 568 x 320 | [전 / Before](places-en/pc-before.png) [후 / After](places-en/pc-after.png) | [<img width="230" alt="English places PC before" src="isolated/places-en/pc-before.png">](isolated/places-en/pc-before.png) | [<img width="230" alt="English places PC after" src="isolated/places-en/pc-after.png">](isolated/places-en/pc-after.png) | [<img width="230" alt="English places PC diff" src="isolated/places-en/pc-diff.png">](isolated/places-en/pc-diff.png) |
+| Touch 568 x 320 | [전 / Before](places-en/mobile-before.png) [후 / After](places-en/mobile-after.png) | [<img width="230" alt="English places Touch before" src="isolated/places-en/mobile-before.png">](isolated/places-en/mobile-before.png) | [<img width="230" alt="English places Touch after" src="isolated/places-en/mobile-after.png">](isolated/places-en/mobile-after.png) | [<img width="230" alt="English places Touch diff" src="isolated/places-en/mobile-diff.png">](isolated/places-en/mobile-diff.png) |
