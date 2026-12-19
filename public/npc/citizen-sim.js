@@ -174,6 +174,7 @@ function farDest(P, anchor, r) {
 // 학생(STUDENT)은 대학생과 고등학생이 섞여 있어 사람마다 반은 대학 달력(추정: 재학생 수가 비슷함, 대학 약 290만, 중고 약 260만).
 let TERM = null;
 export const setTerm = fn => { TERM = typeof fn === 'function' ? fn : null; };
+const WORK_SD = [1.5, 2.2];
 export function daySchedule(P, i, day, weekend, seg) {
   const r = mulberry32(hash2(P.seeds[i], day)), h = P.home[i], w = P.work[i], ro = P.role[i];
   // 방학인 날의 학생, 아이는 집 중심 일과 (학생 일부는 방학 특강 학원)
@@ -202,8 +203,12 @@ export function daySchedule(P, i, day, weekend, seg) {
   }
   if (commuter) {
     const kid = ro === ROLE.CHILD, stu = ro === ROLE.STUDENT, shop = ro === ROLE.SHOPKEEPER;
-    const leave = shop ? gauss(r, 9.4, 0.5) : kid ? gauss(r, 8.25, 0.2) : stu ? gauss(r, 7.6, 0.4) : gauss(r, 7.9, 0.6);
-    const end = shop ? gauss(r, 21.3, 0.6) : kid ? gauss(r, 14.3, 0.5) : stu ? gauss(r, 16.6, 1.2) : gauss(r, 18.7, 0.8);
+    // 직장인 출퇴근 시각의 퍼짐 (WORK_SD): 전에는 집 나서기 표준편차 0.6시간, 퇴근 0.8시간이라 도심 구 생활인구가 7시에 실제보다 25% 적고
+    //   8 ~ 9시에 10% 많고, 18시에 22% 많고 20 ~ 22시에 18% 적었다 (서울 생활인구 OA-15439, 중구). 짝수 번째 구 13곳의 평일 곡선에 맞춰
+    //   1.5, 2.2시간으로 넓혔고, 맞추지 않은 홀수 번째 구 12곳에서도 평일 NRMSE가 0.044에서 0.029로 줄었다. 한 정규분포가 유연근무, 교대,
+    //   시간제, 야근, 퇴근 뒤 저녁 자리를 뭉뚱그려 대신하는 값이라 개인의 근무 시간 분포로 읽으면 안 된다 (추정, docs/research/frontiers).
+    const leave = shop ? gauss(r, 9.4, 0.5) : kid ? gauss(r, 8.25, 0.2) : stu ? gauss(r, 7.6, 0.4) : gauss(r, 7.9, WORK_SD[0]);
+    const end = shop ? gauss(r, 21.3, 0.6) : kid ? gauss(r, 14.3, 0.5) : stu ? gauss(r, 16.6, 1.2) : gauss(r, 18.7, WORK_SD[1]);
     push(leave, ACT.HOME, h);
     go(w, kid || stu ? ACT.SCHOOL : ACT.WORK, Math.max(leave + 1, 11.8 + r() * 0.4));
     if (!kid && !shop && r() < (stu ? 0.5 : 0.72)) { const l = nearbyRetail(P, w, r), s0 = t; go(l, ACT.OUT, s0 + 0.35 + r() * 0.5); go(w, kid || stu ? ACT.SCHOOL : ACT.WORK, Math.max(t + 0.5, end)); }
