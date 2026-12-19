@@ -78,7 +78,12 @@ const PAGE = () => {
   // 투명 틀 안에서 실제로 칠해지는 부분(배경, 테두리, 글자, 그림)의 합집합
   const paintRect = (root, measureFixed) => {
     let L = 1e9, T = 1e9, R = -1e9, B = -1e9;
-    const add = r => { if (r.width < 1 || r.height < 1) return; L = Math.min(L, r.left); T = Math.min(T, r.top); R = Math.max(R, r.right); B = Math.max(B, r.bottom); };
+    const parts = [];
+    const add = r => {
+      if (r.width < 1 || r.height < 1) return;
+      parts.push([r.left, r.top, r.right, r.bottom]);
+      L = Math.min(L, r.left); T = Math.min(T, r.top); R = Math.max(R, r.right); B = Math.max(B, r.bottom);
+    };
     const walk = (e, depth) => {
       if (depth > 12 || !vis(e)) return;
       const cs = getComputedStyle(e);
@@ -93,7 +98,7 @@ const PAGE = () => {
       }
     };
     walk(root, 0);
-    return R > L ? { left: L, top: T, right: R, bottom: B } : null;
+    return R > L ? { left: L, top: T, right: R, bottom: B, parts } : null;
   };
   const boxes = () => {
     const out = [], vw = innerWidth, vh = innerHeight;
@@ -111,7 +116,7 @@ const PAGE = () => {
           if (r.right <= 0 || r.bottom <= 0 || r.left >= vw || r.top >= vh || r.width < 4 || r.height < 4) return;
           const pr = paints(e, cs) ? r : paintRect(e, walk);
           if (!pr || pr.right - pr.left < 4 || pr.bottom - pr.top < 4) return;
-          out.push({ k: name(e), el: e, r: [Math.round(pr.left), Math.round(pr.top), Math.round(pr.right), Math.round(pr.bottom)], txt: (e.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 40) });
+          out.push({ k: name(e), el: e, parts: pr.parts, r: [Math.round(pr.left), Math.round(pr.top), Math.round(pr.right), Math.round(pr.bottom)], txt: (e.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 40) });
           return;
         }
         // 화면을 다 덮는 층: 스스로 칠하면 창(모달)으로 보고 하나의 상자, 투명하면 안으로 들어간다
@@ -128,7 +133,13 @@ const PAGE = () => {
       const a = bs[i].r, b = bs[j].r;
       if (bs[i].full || bs[j].full) continue; // 전체 화면 창은 아래 HUD를 덮어도 된다 (검사는 따로: 창 위로 비치는 HUD)
       const w = Math.min(a[2], b[2]) - Math.max(a[0], b[0]), h = Math.min(a[3], b[3]) - Math.max(a[1], b[1]);
-      if (w > 4 && h > 4) o.push({ a: bs[i].k, b: bs[j].k, w, h, ar: a, br: b, at: bs[i].txt, bt: bs[j].txt });
+      if (w <= 4 || h <= 4) continue;
+      // A long place name can extend over the empty space beside a short
+      // distance on the next row. Verify actual painted rectangles as well.
+      for (const x of bs[i].parts || [a]) for (const y of bs[j].parts || [b]) {
+        const dw = Math.min(x[2], y[2]) - Math.max(x[0], y[0]), dh = Math.min(x[3], y[3]) - Math.max(x[1], y[1]);
+        if (dw > 4 && dh > 4) o.push({ a: bs[i].k, b: bs[j].k, w: Math.round(dw), h: Math.round(dh), ar: x.map(Math.round), br: y.map(Math.round), at: bs[i].txt, bt: bs[j].txt });
+      }
     }
     return o;
   };
@@ -587,7 +598,7 @@ async function checkPatrol(pw) {
     const labels = JSON.parse(fs.readFileSync('public/data/traffic-meta.json')).toast;
     const en = JSON.parse(fs.readFileSync('public/i18n/en.json'));
     await page.setContent(html.match(/<style>[\s\S]*?<\/style>/)[0] +
-      html.slice(html.indexOf('<div id="hud"'), html.indexOf('<button type="button" id="ui-clock"')) +
+      html.slice(html.indexOf('<div id="hud"'), html.indexOf('<div id="hud-time"')) +
       '<div id="toast" class="glass" style="opacity: 1">Traffic notification</div>');
     await page.addStyleTag({ path: 'src/mobile-touch.css' });
     await page.evaluate(PAGE);
@@ -620,6 +631,36 @@ async function checkPatrol(pw) {
     const checks = await page.evaluate(() => ({ overlaps: [...window.__uo.seen.values()], off: [...window.__uo.off.values()], cut: [...window.__uo.cut.values()] }));
     return { vp: 'patrol', samples, ...checks };
   } finally { await b.close(); }
+}
+
+// The outer HUD scan sees one group. Check its individual click targets while
+// resizing with mouse input, including the breakpoints and the reported width.
+async function checkClockAndNews(p) {
+  const viewport = p.viewportSize();
+  await p.locator('#hud-time #nw-pill').waitFor({ state: 'attached', timeout: 10000 });
+  try {
+    for (const width of [320, 390, 430, 431, 540, 641, 660, 661, 820, 1280]) {
+      await p.setViewportSize({ width, height: 729 });
+      await p.evaluate(() => {
+        const news = document.getElementById('nw-pill'), wasHidden = news.hidden;
+        // The news feed may be empty at the time of the check.
+        news.hidden = false;
+        try {
+          const targets = ['#ui-clock', '#nw-pill', '#mini', '#topbar', '#life-pill'];
+          const rects = targets.map(id => document.querySelector(id)?.getBoundingClientRect());
+          for (let i = 0; i < 2; i++) {
+            const a = rects[i];
+            if (!a?.width || a.left < 0 || a.right > innerWidth) throw Error(targets[i] + ' missing at ' + innerWidth);
+            for (let j = i + 1; j < rects.length; j++) {
+              const b = rects[j];
+              if (b && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom)
+                throw Error(targets[i] + ' covers ' + targets[j] + ' at ' + innerWidth);
+            }
+          }
+        } finally { news.hidden = wasHidden; }
+      });
+    }
+  } finally { await p.setViewportSize(viewport); }
 }
 
 async function checkDesktopBars(p, sample) {
@@ -740,6 +781,7 @@ async function runVp(pw, vp) {
     await p.waitForTimeout(2500); await sample('fly');
     const r = await p.evaluate(() => ({ ov: [...window.__uo.seen.values()], off: [...window.__uo.off.values()], cut: [...window.__uo.cut.values()] }));
     res.overlaps = r.ov; res.off = r.off; res.cut = r.cut;
+    if (!touch) await checkClockAndNews(p);
   } catch (e) { res.error = String(e.message || e).slice(0, 300); }
   await b.close();
   res.sec = Math.round((Date.now() - t00) / 1000);

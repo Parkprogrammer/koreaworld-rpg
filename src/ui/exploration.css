@@ -61,7 +61,12 @@ html body.explore #ui-clock, html body.explore #nw-pill {
   padding: 3px 5px; color: #fff; text-shadow: var(--hud-edge); background: #09122344;
   box-shadow: none; border: none; font-size: 13px;
 }
-html body.explore #nw-pill { top: calc(var(--edge-y) + 38px); }
+/* The news count and clock change independently. Let their content set the gap. */
+body.explore:not(.mb-touch) #hud-time {
+  position: fixed; z-index: 6; top: var(--edge-y); left: calc(var(--edge-x) + var(--radar) + 12px);
+  display: flex; flex-direction: column; align-items: flex-start; gap: 12px; white-space: nowrap;
+}
+html body.explore:not(.mb-touch) #hud-time > button { position: relative; inset: auto; }
 html body.explore.mb-touch #ui-clock, html body.explore.mb-touch #nw-pill {
   top: calc(var(--edge-y) + 46px); left: calc(var(--edge-x) + var(--radar) + 8px); font-size: 11px;
 }
@@ -120,8 +125,11 @@ html body.explore #npc-life-btn {
   background: #0a1727bd !important; border: 1px solid #ffffff42 !important;
   text-shadow: var(--hud-edge); box-shadow: 0 2px 5px #08142333 !important;
 }
+.explore #hud-me .hm-a[data-route] .hm-d { anchor-name: --route-distance; }
 html body.explore:has(#hud-me:not([hidden]) .hm-a[data-route]) #npc-life-btn {
-  top: calc(var(--hud-top) + 54px) !important; left: calc(var(--edge-x) + 115px) !important;
+  top: calc(var(--hud-top) + 54px) !important;
+  left: calc(var(--edge-x) + 135px) !important;
+  left: calc(anchor(--route-distance right, calc(var(--edge-x) + 125px)) + 10px) !important;
 }
 .explore #npc-life-btn::before { mask-image: var(--icon-route); }
 html body.explore #npc-life-btn:hover { background: #1a314c !important; }
@@ -352,7 +360,19 @@ body.explore:not(.mb-touch) #god-vg {
   --map-space: calc(25dvh + 50px);
   max-height: calc(100dvh - var(--map-space) - var(--profile-top) - 64px);
 }
-html body.explore.mb-port #god-vg { --vg-head: calc(var(--mb-stack) - var(--mb-t)) !important; }
+@media (min-width: 540px) and (max-width: 860px) {
+  body.explore:not(.mb-touch):has(#god-vg) #toast {
+    top: calc(var(--hud-top) + 106px); left: var(--edge-x); transform: none;
+    max-width: min(320px, 100vw - 330px); white-space: normal;
+  }
+}
+html body.explore.mb-port #god-vg {
+  --vg-head: calc(var(--mb-stack) - var(--mb-t)) !important;
+  --vg-bottom: calc(var(--mb-b) + 244px);
+}
+@media (max-width: 365px) {
+  html body.explore.mb-port #god-vg { --vg-bottom: calc(var(--mb-b) + 290px); }
+}
 body.explore.mb-port:has(#god-vg) #seoul-metro-prompt { visibility: hidden !important; }
 html body.explore.mb-touch:has(#speed[style*="block"]) #hud { display: none; }
 html body.explore.mb-touch #speed[style*="block"] { left: var(--edge-x); top: var(--hud-top); }
@@ -379,7 +399,15 @@ body.explore:not(.mb-touch) #topbar:has(#more-btn[aria-expanded=true]) { z-index
 @media (max-width: 660px) {
   body.explore:not(.mb-touch) { --radar: 86px; --edge-x: 10px; --edge-y: 10px; --end-x: 10px; --profile-top: 58px; }
   body.explore #topbar > button.explore-tool { width: min(40px, 10vw); height: 38px; }
-  html body.explore:not(.mb-touch) #ui-clock { top: 55px; }
+  body.explore:not(.mb-touch) #hud-time { top: 55px; flex-direction: row; gap: 8px; }
+}
+@media (max-width: 430px) {
+  body.explore:not(.mb-touch) { --hud-top: 121px; --radar: clamp(60px, 100vw - 260px, 86px); }
+  body.explore:not(.mb-touch) #hud-time { flex-direction: column; gap: 10px; }
+  body.explore:not(.mb-touch) #life-pill canvas { width: 40px; height: 40px; }
+  body.explore:not(.mb-touch) .explore-name { max-width: 94px; font-size: 12px; overflow-wrap: anywhere; }
+  body.explore:not(.mb-touch) #topbar { gap: 0; }
+  body.explore:not(.mb-touch) #topbar > button.explore-tool { width: min(40px, calc((100vw - 108px) / 7)); }
 }
 
 /* The short screen has a free strip between the radar and the commands. */
@@ -409,9 +437,34 @@ body.explore.mb-touch #hud.xp #where { white-space: normal; overflow-wrap: anywh
   }
 }
 
+/* In landscape keep the story beside the answers, clear of the profile and jump. */
+@media (min-width: 780px) {
+  body.explore.mb-land:has(#god-vg[role=dialog]) #hud:not(.xp) { max-width: 196px; }
+  body.explore.mb-land:has(#god-vg[role=dialog]) .explore-name { max-width: 110px; overflow-wrap: anywhere; }
+  body.explore.mb-land:has(#god-vg[role=dialog]):has(#npc-life-btn):not(:has(#hud.xp)) :is(.gov-chip,#god-wake) {
+    top: auto !important; bottom: calc(6px + var(--mb-b)) !important;
+    left: calc(190px + var(--mb-l)) !important;
+    max-width: min(350px, var(--city-room) - 400px) !important;
+  }
+  :where(body.explore.mb-land) #god-vg:where([role=dialog]:not(.vs)) { display: grid; }
+  body.explore.mb-land:has(#god-vg) #god-vg[role=dialog]:not(.vs) {
+    grid-template-columns: 1fr 1.08fr; column-gap: 12px;
+    align-items: start; width: min(500px, var(--city-room) - 408px) !important;
+    right: calc(190px + var(--mb-r)); top: calc(var(--edge-y) + 52px);
+    max-height: calc(100dvh - 196px - var(--mb-t) - var(--mb-b)) !important;
+  }
+  body.explore.mb-land #god-vg:not(.vs) .c { grid-area: 1 / 2 / 6 / 3; margin: 0; }
+  body.explore.mb-land #god-vg .tb { grid-column: 1/-1; }
+}
+
 html body.explore.mb-touch #wanted:not([hidden]) { top: calc(var(--follow-y, var(--hud-top)) + 40px); }
 html body.explore.mb-port:has(#toast[style*="opacity: 1"]) #god-vg {
   --vg-tip: calc(var(--mb-stack) - var(--mb-t) + anchor-size(--vg-toast height, 92px) + 8px);
+}
+/* If the power notification was already on screen, leave room until it fades. */
+body.explore.mb-port #god-wake { anchor-name: --vg-power; }
+html body.explore.mb-port:has(#god-wake) #god-vg {
+  --vg-tip: calc(var(--mb-stack) - var(--mb-t) + anchor-size(--vg-power height, 100px) + 8px);
 }
 
 /* One outdoor interaction. The original controls still handle indoor and vehicle modes. */

@@ -46,7 +46,7 @@ let tm = 0;
 export function wake(id, w) {
   const p = POWERS.find(q => q[0] === id); if (!p) return;
   // 창(지도, 폰, 메뉴)이 열려 있으면 닫힐 때까지 미룬다. 권능은 창을 여는 순간 깨어나기도 해서 잠깐 기다렸다 본다
-  if (!w || D.body.classList.contains('ui-modal') || D.querySelector('#ph.on, #ui-menu.open, #ui-coach.open, #koop-me, body.mb-land #god-wish:not(.min)') || D.getElementById('bigmap')?.style.display === 'flex') return void setTimeout(() => wake(id, 1), w ? 700 : 400);
+  if (!w || D.body.classList.contains('ui-modal') || D.querySelector('#ph.on, #ui-menu.open, #ui-coach.open, #koop-me, #god-vg, body.mb-land #god-wish:not(.min)') || D.getElementById('bigmap')?.style.display === 'flex') return void setTimeout(() => wake(id, 1), w ? 700 : 400);
   style(); window.__godWakeAt = performance.now(); // 성격 질문 카드가 권능 카드 뒤 20초는 쉬게
   let el = D.getElementById('god-wake');
   if (!el) { el = D.createElement('div'); el.id = 'god-wake'; el.setAttribute('role', 'status'); D.body.appendChild(el); }

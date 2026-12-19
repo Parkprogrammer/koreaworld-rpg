@@ -29,7 +29,7 @@ body:has(#ui-nearby[open]) #ui-nearby{z-index:27}
 body.mb-port:has(#god-vg) :is(#ui-coach,#npc-pill){visibility:hidden!important}
 .sd-on{touch-action:none;cursor:grab}.sd-on.sd-drag{cursor:grabbing;transition:none!important;box-shadow:0 0 0 2px #a78bfa,0 12px 30px #000a!important}
 .sd-on .sd-grip{position:absolute;top:3px;left:50%;width:26px;height:3px;margin-left:-13px;border-radius:2px;background:#ffffff38;pointer-events:none}
-body.mb-touch #god-vg,body.mb-touch #god-q,body.mb-touch #god-me-peek,body.mb-touch #city-quiz{width:min(206px,54vw)!important;padding:8px 9px 7px!important;font-size:11px!important;line-height:1.4!important;border-radius:11px!important;max-height:none!important}
+body.mb-touch #god-q,body.mb-touch #god-me-peek,body.mb-touch #city-quiz{width:min(206px,54vw)!important;padding:8px 9px 7px!important;font-size:11px!important;line-height:1.4!important;border-radius:11px!important;max-height:none!important}
 body.mb-touch #god-vg{max-height:calc(100vh - 460px)!important;max-height:calc(100dvh - 460px)!important;overflow:auto!important}body.mb-land #god-vg{max-height:calc(100vh - 185px)!important;max-height:calc(100dvh - 185px)!important}
 /* 세로 화면에서 줄바꿈된 안내문과 소원 사이만 쓴다. 앵커를 못 읽을 때는 여러 줄의 여백을 잡는다. */
 body.mb-touch.mb-port #god-vg{
@@ -50,14 +50,14 @@ body.mb-port:has(#god-wish.min) #god-vg{--vg-wish:346px}
   body.mb-port:has(#toast[style*="opacity: 1"]) #god-vg{--vg-tip:calc(58px + var(--mb-wanted,0px) + anchor-size(--vg-toast height,114px) + 8px)}
   body.mb-port:has(#god-wish.min) #god-vg{--vg-wish:calc(274px + anchor-size(--vg-chip height,64px) + 8px)}
 }
-body.mb-touch #god-vg .k,body.mb-touch #god-q small,body.mb-touch #city-quiz .qz-k{font-size:9.5px!important}
-body.mb-touch #god-vg .m,body.mb-touch #god-vg .bk,body.mb-touch #god-vg .w{font-size:9.5px!important;margin-top:2px!important;padding:3px 6px!important}
-body.mb-touch #god-vg .w{display:none!important}body.mb-touch #god-vg .m{padding:0!important;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
-body.mb-touch #god-vg .t,body.mb-touch #god-vg .r,body.mb-touch #god-q p,body.mb-touch #city-quiz .qz-q{font-size:11px!important;margin:4px 0 0!important;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
-body.mb-touch #god-vg.sd-open .t,body.mb-touch #god-vg.sd-open .r,body.mb-touch #city-quiz.sd-open .qz-q{-webkit-line-clamp:unset;display:block}
-body.mb-touch #god-vg .c{gap:3px!important;margin-top:5px!important}body.mb-touch #god-vg button{padding:4px 7px!important;font-size:10.5px!important;gap:5px!important;border-radius:7px!important}
-body.mb-touch #god-vg button kbd,body.mb-touch #god-vg .f .h,body.mb-touch #god-q .f span{display:none!important}
-body.mb-touch #god-vg .f{margin-top:3px!important;font-size:9.5px!important}body.mb-touch #god-q .c{margin-top:6px}body.mb-touch #god-q .c button{min-height:40px;display:flex;align-items:center;justify-content:center;padding:0!important;font-size:13px!important}body.mb-touch #god-q .lk{font-size:9.5px!important;margin-top:2px!important;color:#94a3b8!important}body.mb-land #god-q{width:min(280px,40vw)!important}body.mb-port #god-q{width:min(266px,calc(100vw - 124px))!important}body.mb-touch #god-q .f u{padding:6px 8px;margin:-4px -6px -4px 0}
+body.mb-touch #god-vg.vs .k,body.mb-touch #god-q small,body.mb-touch #city-quiz .qz-k{font-size:9.5px!important}
+body.mb-touch #god-vg.vs .m,body.mb-touch #god-vg.vs .bk,body.mb-touch #god-vg.vs .w{font-size:9.5px!important;margin-top:2px!important;padding:3px 6px!important}
+body.mb-touch #god-vg.vs .w{display:none!important}body.mb-touch #god-vg.vs .m{padding:0!important;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
+body.mb-touch #god-vg.vs .t,body.mb-touch #god-vg.vs .r,body.mb-touch #god-q p,body.mb-touch #city-quiz .qz-q{font-size:11px!important;margin:4px 0 0!important;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+body.mb-touch #god-vg.vs.sd-open .t,body.mb-touch #god-vg.vs.sd-open .r,body.mb-touch #city-quiz.sd-open .qz-q{-webkit-line-clamp:unset;display:block}
+body.mb-touch #god-vg.vs .c{gap:3px!important;margin-top:5px!important}body.mb-touch #god-vg.vs button{padding:4px 7px!important;font-size:10.5px!important;gap:5px!important;border-radius:7px!important}
+body.mb-touch #god-vg.vs button kbd,body.mb-touch #god-vg.vs .f .h,body.mb-touch #god-q .f span{display:none!important}
+body.mb-touch #god-vg.vs .f{margin-top:3px!important;font-size:9.5px!important}body.mb-touch #god-q .c{margin-top:6px}body.mb-touch #god-q .c button{min-height:40px;display:flex;align-items:center;justify-content:center;padding:0!important;font-size:13px!important}body.mb-touch #god-q .lk{font-size:9.5px!important;margin-top:2px!important;color:#94a3b8!important}body.mb-land #god-q{width:min(280px,40vw)!important}body.mb-port #god-q{width:min(266px,calc(100vw - 124px))!important}body.mb-touch #god-q .f u{padding:6px 8px;margin:-4px -6px -4px 0}
 body.mb-touch #god-q .f{justify-content:flex-end!important;margin-top:2px!important;font-size:9.5px!important}body.mb-touch #god-me-peek p{display:none}
 body.mb-touch #city-quiz .qz-o{gap:3px!important}body.mb-touch #city-quiz .qz-o button{padding:4px 7px!important;font-size:10.5px!important}
 body.mb-touch #god-wish{font-size:10.5px!important;padding:4px 9px!important;max-width:48vw!important}
@@ -142,7 +142,7 @@ function cancelDrag() {
 function down(target, x, y, id) {
   const el = target?.closest?.(SEL); if (!el || !el.dataset.sd || /^(INPUT|SELECT|TEXTAREA)$/.test(target.tagName)) return;
   // 폰에서 선택지나 소원이 아래로 넘치면 본문은 스크롤하고 손잡이로만 옮긴다.
-  if (id[0] === 't' && ((el.id === 'god-vg' && D.body.classList.contains('mb-port')) ||
+  if (id[0] === 't' && (el.id === 'god-vg' ||
       ((el.id === 'god-wish' || el.id === 'god-q') && D.body.classList.contains('mb-land'))) &&
       !target.closest('.sd-grip') && el.scrollHeight > el.clientHeight) return;
   const r = el.getBoundingClientRect(); drag = { el, g: CARDS[el.id], id, sx: x, sy: y, ox: r.left, oy: r.top, moved: false };
