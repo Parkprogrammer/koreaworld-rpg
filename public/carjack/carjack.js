@@ -1061,6 +1061,34 @@ export function createCarjack(g) {
       toast(`🚨 경찰을 따돌렸습니다! 최고 ★${peak}, +${won.toLocaleString()}원`);
     }
     if (w?.held && st.mode === 'drive' && !exitA) { C.speed = 0; exitCar(); }
+    const bust = w?.takeBust?.();
+    if (bust) payBust(bust);
+    if (towing && !exitA && st.mode === 'walk') tow();
+  }
+  // ---- 체포 뒤 (수배 단계별 벌금, 타던 차 견인: traffic-meta wanted.fine, wanted.tow) ----
+  // 가진 돈이 모자라면 있는 만큼만 낸다(고지서와 미납 처리는 단순화). 견인된 차는 그 자리에서 사라지고 다시 부르면 새로 온다
+  let towing = false;
+  const LT = (k, o) => globalThis.__koopLib?.lifeText?.(k, o) || '';
+  function pay(won) {
+    const q = G().quests, have = q?.stats?.().won ?? 0, p = q?.addWon ? max(0, min(won, have)) : 0;
+    if (p && q.addWon(-p) === false) return 0;
+    return p;
+  }
+  function payBust(lv) {
+    const S = tr()?.wantedSpec || {}, fine = S.fine?.[lv] ?? lv * 50000, paid = pay(fine);
+    towing = st.mode === 'drive' || !!exitA;
+    save.busted = (save.busted || 0) + 1; store();
+    const msg = paid < fine && G().quests?.addWon ? LT('bustedShort', { w: fine.toLocaleString(), p: paid.toLocaleString() }) : LT('busted', { w: fine.toLocaleString() });
+    if (msg) toast(msg);
+  }
+  function tow() {
+    towing = false;
+    const F = fl(), sp = curSpec(); if (!F || !sp || sp.kind === 'plane' || sp.kind === 'heli') return;
+    C.speed = 0; C.pos.y -= 5000; F.root.position.copy(C.pos);
+    const fee = tr()?.wantedSpec?.tow ?? 40000;
+    pay(fee);
+    const msg = LT('towed', { w: fee.toLocaleString() });
+    if (msg) setTimeout(() => toast(msg), 2600);
   }
 
   // ---- 도색소 (운전 중 P): 3,000원에 차 색을 바꾸고, 근처에 경찰이 없으면 수배를 지운다 ----
