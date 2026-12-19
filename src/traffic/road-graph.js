@@ -1,10 +1,21 @@
-// 도로 그래프 만들기와 도로명판 칸 그리기 (번들 밖, src/traffic/index.js 의 loadTrafficPack 이 교통 팩과 함께 받는다; 번들 줄이기 2026-12-19).
-// 예전에 src/traffic/index.js 에 있던 코드를 그대로 옮겼다. 쓰는 번들 함수(셀 키, 다각형, 간선 만들기 등)는 make(D)로 넘겨받는다.
-// node 시험은 src/traffic/index.js 가 이 파일을 바로 불러 같은 make 를 부른다.
-const { min: Mmin, max: Mmax, abs: Mabs, floor: Mfloor, round: Mround, ceil: Mceil, sin: Msin, cos: Mcos, atan2: Matan2, sqrt: Msqrt, PI } = Math;
+import { Mmin, Mmax, Mabs, Mfloor, Mround, Mceil, Msin, Mcos, Matan2, Msqrt } from './math.js';
+import { bridgeSurfaceAt, inHanBridgeWaterCorridor } from '../han-geo.js';
+import { hypot as Mhypot } from '../hyp.js';
+import { key as cellKey } from '../props/streetlight-placement.js';
+import { getTrafficMeta } from '../props/streetlights.js';
+import { pointInPoly, segProj } from '../streamer.js';
+import { CYCLE_STD, CYCLE_DIAG, SIGNAL_FLAG, placeIntersectionHeads } from './signals.js';
+
+// The browser gets the full set of arcs in the existing traffic request.
+// Node can also build a graph directly, before a scene has loaded a pack.
+let localArcs;
+if (!import.meta.env?.PROD && globalThis.process?.getBuiltinModule && import.meta.url.startsWith('file:')) {
+  const file = new URL(import.meta.url.replace(/\/src\/traffic\/road-graph\.js.*$/, '/public/data/traffic-meta.json'));
+  localArcs = JSON.parse(process.getBuiltinModule('node:fs').readFileSync(file, 'utf8')).roundabouts;
+}
+
 const BRIDGE_LAT_TOL = 1.5;
-export default function make(D) {
-  const { getTrafficMeta, cellKey, pointInPoly, segProj, Mhypot, localArcs, SIGNAL_FLAG, corridorOffset, eachNear, fArr, mkEdge, placeIntersectionHeads, inHanBridgeWaterCorridor, bridgeSurfaceAt, sampleEdgeAt, THREE, colorPart, mergeGeometries, parkedGeometry, _col } = D;
+
 function classifyHanEdge(pts) {
   // [BLDG-B] every Han bridge corridor lies within about 30 km of the origin: regional edges far from Seoul skip the 10 m sampling
   if (Mabs(pts[0]) > 45e3 || Mabs(pts[1]) > 45e3) return 0;
@@ -21,44 +32,87 @@ function classifyHanEdge(pts) {
   return cr;
 }
 
-const RS_FONT = '"Noto Sans KR","Noto Sans CJK KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif';
-function drawRoadSignCell(ctx, i, ko, en, nums) {
-  const ox = (i & 3) * 512, oy = (i >> 2) * 128;
-  ctx.fillStyle = '#004C97';
-  ctx.fillRect(ox, oy, 512, 128);
-  ctx.strokeStyle = '#ffffff';
-  ctx.lineWidth = 4;
-  ctx.beginPath();
-  if (ctx.roundRect) ctx.roundRect(ox + 8, oy + 8, 496, 112, 8); else ctx.rect(ox + 8, oy + 8, 496, 112);
-  ctx.stroke();
-  ctx.fillStyle = '#ffffff';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  // nums === false: 교차로명판(화살표,번호 없음, 이름만 크게)
-  if (nums !== false) for (const s of [-1, 1]) {
-    const tip = ox + (s < 0 ? 22 : 490), mid = tip - s * 22, end = tip - s * 44;
-    ctx.beginPath();
-    ctx.moveTo(tip, oy + 64); ctx.lineTo(mid, oy + 46); ctx.lineTo(mid, oy + 56);
-    ctx.lineTo(end, oy + 56); ctx.lineTo(end, oy + 72); ctx.lineTo(mid, oy + 72); ctx.lineTo(mid, oy + 82);
-    ctx.closePath(); ctx.fill();
-  }
-  let tx0 = ox + (nums === false ? 26 : 70), tx1 = ox + (nums === false ? 486 : 442);
-  if (nums) {
-    ctx.font = `700 30px ${RS_FONT}`;
-    ctx.fillText(String(nums[0]), ox + 92, oy + 64, 52);
-    ctx.fillText(String(nums[1]), ox + 420, oy + 64, 52);
-    tx0 = ox + 124; tx1 = ox + 388;
-  }
-  const cx = (tx0 + tx1) / 2, w = tx1 - tx0;
-  ctx.font = `800 ${ko.length > 7 ? 40 : 50}px ${RS_FONT}`;
-  ctx.fillText(ko, cx, en ? oy + 50 : oy + 66, w);
-  if (!en) return;
-  ctx.fillStyle = '#eef5ff';
-  ctx.font = '700 25px "Noto Sans","Inter",Arial,sans-serif';
-  ctx.fillText(en, cx, oy + 96, w);
+export function hashSeed(a, b) {
+  let h = Math.imul((a * 73856093) ^ (b * 19349663), 2654435761);
+  return ((h ^ (h >>> 13)) >>> 0) / 4294967296;
 }
 
-function buildRoadGraph(mapRoads, places, zones, mapOW, mapW, opt) {
+// Smooth avenue green-wave phase offset so driving down major Seoul corridors feels alive
+export function corridorOffset(cx, cz, flags) {
+  const cyc = (flags & SIGNAL_FLAG.DIAGONAL) ? CYCLE_DIAG : CYCLE_STD;
+  const wave = Mfloor(cx / 180) * 5.5 + Mfloor(cz / 180) * 7.0 + hashSeed(Mround(cx), Mround(cz)) * 2.5;
+  return ((wave % cyc) + cyc) % cyc;
+}
+
+export function eachNear(m, gx, gz, fn, r = 1) {
+  for (let dx = -r; dx <= r; dx++) for (let dz = -r; dz <= r; dz++)
+    for (const v of m.get(cellKey(gx + dx, gz + dz)) || []) fn(v);
+}
+
+// 짧은 Float32Array 수만 개(간선 점, 역방향 점, 누적 길이)는 배열마다 버퍼를 따로 잡으면 개당 약 200 B가 붙는다.
+// 큰 풀의 subarray 보기로 나눠 주면 그래프 힙이 약 4 MB 준다 (값과 길이는 같다).
+let fPool = null, fAt = 0;
+const fArr = n => {
+  if (!fPool || fAt + n > fPool.length) { fPool = new Float32Array(Math.max(65536, n)); fAt = 0; }
+  return fPool.subarray(fAt, fAt += n);
+};
+// 청크의 일방통행 방향은 점 순서다. 양방향 상판만 역방향 경로를 만든다.
+export function viaductEdges(s, id = -1) {
+  const out = [], n = s.pts.length;
+  for (let rev = 0; rev < (s.o ? 1 : 2); rev++) {
+    const pts = new Float32Array(n * 2), ys = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      const k = rev ? n - 1 - i : i;
+      pts[i * 2] = s.pts[k][0]; pts[i * 2 + 1] = s.pts[k][1]; ys[i] = s.ys[k];
+    }
+    const e = mkEdge(id - out.length, -1, -1, s.c, s.w, pts, ys);
+    if (e) { e.ow = +!!s.o; out.push(e); }
+  }
+  return out;
+}
+
+// A narrowing fork has moving lane centres even along a straight arm.
+export const forkLane = e => e.taperEnd || e.forkEnd || e.forkStart;
+// 횡가속도 2 m/s²를 가정한 추정 속도, 최대 30 km/h.
+export const ringSpeed = e => Mmin(8.33, Msqrt(2 * e.ring));
+export function turnOf(e, n) {
+  if (n && (e.krExit===n || e.krMerge===n)) return 2;
+  if (e.slipRight != null && n?.id === e.slipRight) return 2;
+  if (e.ring && n) return n.ring ? 0 : 2;
+  if (n && n === e.krMain) return 0;
+  // An acute fork can run almost back along the approach without
+  // sharing its start node. Never interpret its small sine as straight.
+  if (e.ow && n && !e.ys && !n.ys && (n.ow || n.sep) && e.dx1 * n.dx0 + e.dz1 * n.dz0 < -.9) return 1;
+  const r = n ? n.dx0 * -e.dz1 + n.dz0 * e.dx1 : 0;
+  return r > 0.4 ? 2 : r < -0.4 || (e.u >= 0 && n?.v === e.u) ? 1 : 0;
+}
+
+// 회전 중인 차의 앞 범퍼가 2초 안에 지날 진입점. 짧은 호 다음도 보되 진출할 차는 거기서 끊는다.
+export function markCirculating(ag, occupied) {
+  const e = ag.edge, m = ag.motion, reach = ag.len * .5 + 2 * m[1] + 1 - (e.L - m[0]);
+  if (reach <= 0) return;
+  occupied.add(e.v);
+  const n = ag.nx;
+  if (ag.nf !== e || !n?.ring || reach <= n.L) return;
+  occupied.add(n.v);
+  if (ag.n2e === n && ag.n2?.ring && reach > n.L + ag.n2.L) occupied.add(ag.n2.v);
+}
+
+export function mkEdge(id, u, v, c, w, pts, ys, ring = 0) {
+  const n = pts.length >> 1, cumLen = fArr(n);
+  let L = 0;
+  for (let i = 1; i < n; i++) cumLen[i] = (L += Mhypot(pts[i * 2] - pts[i * 2 - 2], pts[i * 2 + 1] - pts[i * 2 - 1]));
+  if (L < (ring ? 1 : ys ? 12 : 6)) return null;
+  const k = n * 2, l0 = cumLen[1] || 1, l1 = L - cumLen[n - 2] || 1;
+  return {
+    id, u, v, c, w, pts, ys, ring, cumLen, L, mx: (pts[0] + pts[k - 2]) * 0.5, mz: (pts[1] + pts[k - 1]) * 0.5,
+    dx0: (pts[2] - pts[0]) / l0, dz0: (pts[3] - pts[1]) / l0, dx1: (pts[k - 2] - pts[k - 4]) / l1, dz1: (pts[k - 1] - pts[k - 3]) / l1,
+    b: c <= 2 && (!ys || w >= 6.5), bridge: false, el: -1, ea: 0, stopS: -1, sn: '',
+    ri: -1, sep: 0, ow: 0, crA: null, crRaw: null, clA: null, cr: 0, cl: 0, ib: false, ibL: null, ibR: 0, icr: null, // 나중에 붙는 필드를 미리 두어 모든 간선이 한 모양(객체 안 슬롯)을 쓴다
+  };
+}
+
+export function buildRoadGraph(mapRoads, places, zones, mapOW, mapW, opt) {
   const roads = [], rOW = [], rI = [], cellTouch = new Map(), nodes = [], nodeGrid = new Map(), edges = [];
   const pushMap = (m, k, ...v) => { let a = m.get(k); if (!a) m.set(k, a = []); a.push(...v); };
   const kF = (x, z, s) => cellKey(Mfloor(x / s), Mfloor(z / s)), k4 = (x, z) => cellKey(Mround(x / 4), Mround(z / 4));
@@ -382,127 +436,32 @@ function buildRoadGraph(mapRoads, places, zones, mapOW, mapW, opt) {
   }
   return { nodes, edges, lights, busStops, edgeBuckets, maskedHanEdges, clearRoad, restored };
 }
-function boxParts(specs, base) {
-  const parts = base ? [base] : [];
-  for (const [w, h, d, x, y, z, hex, sym] of specs) {
-    _col.setHex(hex);
-    for (const s of sym ? [-1, 1] : [1]) parts.push(colorPart(new THREE.BoxGeometry(w, h, d), x * s, y, z, [_col.r, _col.g, _col.b]));
-  }
-  const geo = mergeGeometries(parts, false);
-  for (const p of parts) p.dispose();
-  geo.computeBoundingSphere();
-  return geo;
-}
 
-
-function buildSeoulBusGeometry() {
-  const geo = parkedGeometry('shuttle').clone(), p = geo.attributes.position, col = geo.attributes.color;
-  for (let i = 0; i < p.count; i++) {
-    const r = col.getX(i), b = col.getZ(i);
-    if ((b > 0.22 && b > r * 3) || (p.getY(i) < 1.7 && r > 0.7 && (Mabs(p.getX(i)) > 1.2 || Mabs(p.getZ(i)) > 5.4))) col.setXYZ(i, 1, 1, 1);
-  }
-  const bus = boxParts([
-    [1.7, 0.17, 0.04, 0, 2.66, 5.42, 0x04f808],
-    [0.46, 0.18, 0.05, 0.86, 0.82, 5.51, 0xd0e0f0, 1],
-    [0.26, 0.58, 0.05, 1.06, 1.0, -5.51, 0xd02028, 1],
-  ], geo);
-  // 셔틀이 실제 시내버스 치수(전장 11.0 m, 거울까지 11.46 m)라 상세 모델(seoul-bus.glb, 11.37 m)과 길이가 이미 맞는다.
-  // 예전 10 m 셔틀은 앞뒤 오버행을 .55배 늘려 맞췄다.
-  return bus;
-}
-  return { buildRoadGraph, classifyHanEdge, drawRoadSignCell, wheelAxes, stripSignBlade, pickRoadSignIdx, boxParts, buildSeoulBusGeometry };
-  function stripSignBlade(geo) {
-    const P = geo?.attributes?.position, I = geo?.index;
-    if (!P || !I) return 0;
-    const inBox = i => Mabs(P.getX(i) - 1.62) <= 0.99 && Mabs(P.getY(i) - 5.26) <= 0.29 && Mabs(P.getZ(i)) <= 0.06;
-    const keep = [];
-    for (let t = 0; t < I.count; t += 3) { const a = I.getX(t), b = I.getX(t + 1), c = I.getX(t + 2); if (!(inBox(a) && inBox(b) && inBox(c))) keep.push(a, b, c); }
-    const n = (I.count - keep.length) / 3;
-    if (n) geo.setIndex(keep);
-    return n;
-  }
-  function pickRoadSignIdx(x, z, yaw, signs) {
-    if (!signs?.length) return 0;
-    const hasYaw = Number.isFinite(yaw), ax = hasYaw ? Mcos(yaw) : 0, az = hasYaw ? -Msin(yaw) : 0;
-    let best = 0, bestS = Infinity;
-    for (let i = 0; i < signs.length; i++) {
-      const r = signs[i];
-      for (let j = 2; j + 3 < r.length; j += 2) {
-        const p = segProj(x, z, r[j], r[j + 1], r[j + 2], r[j + 3]), d = Msqrt(p[3]);
-        let sc = d;
-        if (hasYaw && d < 120 && p[4] > 1) sc -= Mabs((r[j + 2] - r[j]) * ax + (r[j + 3] - r[j + 1]) * az) / Msqrt(p[4]) * 45 * (1 - d / 120);
-        if (sc < bestS) { bestS = sc; best = i; }
-      }
+// motion[0..13]: 0:distance 1:speed 2:dwell 3:stopCooldown 4:x 5:y 6:z 7:tx 8:tz 9:yaw 10:pitch 11:pitchRise 12:matrixPitch 13:matrixYaw
+export function sampleEdgeAt(e, motion, out) {
+  const s = motion[0], P = e.pts, C = e.cumLen, clamped = Mmax(0, Mmin(e.L, s));
+  let idx = 0;
+  for (let i = 1; i < C.length; i++) { idx = i - 1; if (C[i] >= clamped) break; }
+  const s0 = C[idx], seg = Mmax(0.01, C[idx + 1] - s0), t = (clamped - s0) / seg;
+  const ax = P[idx * 2], az = P[idx * 2 + 1], bx = P[idx * 2 + 2], bz = P[idx * 2 + 3];
+  out[0] = ax + (bx - ax) * t; out[1] = az + (bz - az) * t; out[2] = (bx - ax) / seg; out[3] = (bz - az) / seg;
+  // A lane away from the road's centre would otherwise jump sideways at
+  // every polyline vertex (1 m for a lane 3 m out on a 20 degree bend).
+  // Interpolate its normals between midpoints on every road.
+  if (C.length > 2) {
+    const j = idx + (t < .5 ? -1 : 1);
+    if (j >= 0 && j + 1 < C.length) {
+      // Adjacent arc segments can differ by a factor of twenty.
+      const i = 2 * j, len = C[j + 1] - C[j] || 1;
+      // Blend only within 15 m of the vertex: over half of a long segment the normal (and the body) turned far off the
+      // segment the car actually follows, a 15 deg crab on a 62 m piece with the lane 5 m off the line (Yeouido 13733).
+      const f = e.ring ? Mabs(t - .5) * 2 * seg / (seg + len) : Mmax(0, .5 - (t < .5 ? t : 1 - t) * seg / (2 * Mmin(15, seg * .5, len * .5))), r = f / len;
+      const x = out[2] * (1-f) + (P[i+2] - P[i]) * r, z = out[3] * (1-f) + (P[i+3] - P[i+1]) * r;
+      const l = Mhypot(x, z) || 1;
+      out[2] = x / l; out[3] = z / l;
     }
-    return best;
   }
-}
-
-// 차 메시의 바퀴 축 찾기(접지면 타이어 색, 축 위치 최대 5개, 반지름, 휠 정점 표시). 예전 src/traffic/index.js wheelMat 앞부분 그대로
-function wheelAxes(g) {
-  const P = g.attributes.position, C = g.attributes.color, dk = i => !C || Mmax(C.getX(i), C.getY(i), C.getZ(i)) < 0.15, W = [];
-  // 저폴리 타이어는 아래와 위 정점 사이가 비어 있다. 접지면의 색만 골라 펜더를 지름에 넣지 않는다.
-  const tire = new Set(), colorKey = i => C && (Mround(C.getX(i) * 4096) * 1024 + Mround(C.getY(i) * 4096)) * 1024 + Mround(C.getZ(i) * 4096);
-  for (let i = 0; i < P.count; i++) if (P.getY(i) < .05 && dk(i)) {
-    W.push([P.getZ(i), Mabs(P.getX(i))]); if (P.getY(i) < .01) tire.add(colorKey(i));
-  }
-  W.sort((p, q) => p[0] - q[0]);
-  const A = [], R = [], uB = [0, 0, 9];
-  let xO = 0, frontX = 0;
-  for (let i = 0, j; i < W.length; i = j) {
-    for (j = i + 1; j < W.length && W[j][0] - W[j - 1][0] < 0.3; j++);
-    const z = (W[i][0] + W[j - 1][0]) / 2; let xi = 9, xo = 0, top = 0;
-    for (let k = i; k < j; k++) xi = Mmin(xi, W[k][1]), xo = Mmax(xo, W[k][1]);
-    for (let k = 0; k < P.count; k++) {
-      if (Mabs(P.getZ(k) - z) > .1 || P.getY(k) > 1.2) continue;
-      const x = Mabs(P.getX(k));
-      if (x >= xi - .002 && x <= xo + .002 && tire.has(colorKey(k))) top = Mmax(top, P.getY(k));
-    }
-    if (A.length < 5 && top > .3) A.push(z), R.push(top / 2), uB[2] = Mmin(uB[2], xi), xO = Mmax(xO, xo), frontX = (xi + xo) / 2;
-  }
-  R.sort((p, q) => p - q); uB[0] = uB[1] = R.length ? R[R.length >> 1] : 0;
-  // 바퀴 정점 표시: 정점 위치로 이은 덩어리(타이어, 휠, 허브 같은 부품) 중 상자 중심이 축 중심에서 반지름의 20% 안이고
-  // 상자가 바퀴 지름 안인 것만 고른다(캘리퍼, 펜더, 옆 표시등은 중심이 어긋나 빠짐). 표시는 색 파랑 값을 -(b+0.001)로 바꿔 두고
-  // 셰이더가 abs로 되돌린다(메모리 그대로).
-  if (C && A.length) {
-    // 바퀴 둘레 상자 안 정점만 본다(불러올 때 차종당 수 ms). 상자 밖 정점과 이어진 덩어리는 차체라 뺀다.
-    const N = P.count, par = new Int32Array(N).fill(-1), key = new Map(), I = g.index, n = I ? I.count : N, Rr = uB[1], bad = [];
-    const f = v => { while (par[v] !== v) v = par[v] = par[par[v]]; return v; }, u = (a, b) => { a = f(a); b = f(b); if (a !== b) par[a] = b; };
-    for (let v = 0; v < N; v++) {
-      const x = Mabs(P.getX(v)), y = P.getY(v), z = P.getZ(v);
-      if (x < uB[2] - 0.1 || x > xO + 0.1 || y > Rr * 2.3 || !A.some(a => Mabs(z - a) < Rr * 1.15)) continue;
-      par[v] = v;
-      const k = ((Mround(P.getX(v) * 500) + 2048) * 4096 + Mround(y * 500) + 2048) * 8192 + Mround(z * 500) + 4096, q = key.get(k);
-      q === undefined ? key.set(k, v) : u(v, q);
-    }
-    for (let t = 0; t < n; t += 3) {
-      const v0 = I ? I.getX(t) : t, v1 = I ? I.getX(t + 1) : t + 1, v2 = I ? I.getX(t + 2) : t + 2, c = (par[v0] >= 0) + (par[v1] >= 0) + (par[v2] >= 0);
-      if (c === 3) u(v0, v1), u(v0, v2); else if (c) bad.push(v0, v1, v2);
-    }
-    const bb = new Map(), no = new Set();
-    for (const v of bad) if (par[v] >= 0) no.add(f(v));
-    // 바큇살과 볼트는 중심에서 벗어난 별도 조각이다. 휠 바깥 면 안에 완전히 든 조각만 같이 돌린다.
-    for (let v = 0; v < N; v++) if (par[v] >= 0) {
-      const r = f(v), x = Mabs(P.getX(v)), y = P.getY(v), z = P.getZ(v);
-      let b = bb.get(r); if (!b) bb.set(r, b = [9, -9, 99, -99]);
-      b[0] = Mmin(b[0], y); b[1] = Mmax(b[1], y); b[2] = Mmin(b[2], z); b[3] = Mmax(b[3], z);
-      if (Mabs(x - xO) > .04) b[4] = 1;
-    }
-    const ok = new Set();
-    for (const [r, b] of bb) if (!no.has(r)) {
-      const center = Mabs((b[0] + b[1]) / 2 - uB[0]) < Rr * .2;
-      const face = !b[4] && Mmax(uB[0] - b[0], b[1] - uB[0]) < Rr * .72;
-      if (A.some(z => center && Mabs((b[2] + b[3]) / 2 - z) < Rr * .2 || face && Mmax(z - b[2], b[3] - z) < Rr * .72)) ok.add(r);
-    }
-    for (let v = 0; v < N; v++) if (par[v] >= 0 && ok.has(f(v))) C.setZ(v, -C.getZ(v) - 0.001);
-    C.needsUpdate = true;
-  }
-  const wb = A.length > 1 ? Mmax(...A) - Mmin(...A) : 0;
-  // 앞바퀴 조향축은 타이어 안쪽 모서리가 아니라 접지면의 가운데에 있다.
-  uB[2] = frontX < .1 ? 0 : frontX;
-  while (A.length < 5) A.push(99);
-  // [BLDG-A] lamp cut uZ (traffic-meta veh[1] Z): vehicles under 4.6 m (small car, hatchback, scooters) use half length - 0.3 m, as the
-  // fixed 2 m cut left their head and tail lamps dark at night; 0 = the old 2 m (scripts/patches/small-lamps.mjs)
-  let zM = 0; for (let i = 0; i < P.count; i++) zM = Mmax(zM, Mabs(P.getZ(i)));
-  return { A, uB, wb, zM };
+  const J = idx ? null : t < .5 ? e.j0 : null, K = idx + 2 < C.length || t < .5 ? null : e.j1, Q = J || K;
+  if (Q) { const f = Mmax(0, 1 - (J ? t : 1 - t) * seg / Mmin(10, seg * .5)), x = out[2] * (1 - f) + Q[0] * f, z = out[3] * (1 - f) + Q[1] * f, l = Mhypot(x, z) || 1; out[2] = x / l; out[3] = z / l; }
+  if (e.ys) { out[4] = e.ys[idx] + (e.ys[idx + 1] - e.ys[idx]) * t; out[5] = (e.ys[idx + 1] - e.ys[idx]) / seg; }
 }
