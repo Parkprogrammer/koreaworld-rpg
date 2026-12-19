@@ -180,6 +180,8 @@ export function createMarketGatesSeoul({ THREE }, scene) {
     boxes.set('market-gates', BM, BC, nb);
     for (const [m, n] of [[txt, nt]]) {
       m.count = n; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true;
+      // drawn only when some of it can be in view: the sphere around this rebuild's instances (same pixels, fewer draw calls when the gates are all behind the camera)
+      if (n) { m.computeBoundingSphere(); m.frustumCulled = true; }
       if (n && !m.parent) scene.add(m); else if (!n && m.parent) m.removeFromParent();
     }
     return !cold;
