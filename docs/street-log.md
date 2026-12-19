@@ -146,3 +146,15 @@
 
 ### 다음 차례
 - 옥상 화분과 옥상 텃밭 (`src/rooftop-props.js`, `public/props/roof-life.js`), 다세대 창 화분대도 같은 철을 따르게 한다.
+
+## 8차 (2026-12-19): 겨울 옥상 텃밭과 창 화분대
+
+### 바꾼 것
+- `public/lib/tree-season.js`에 `bareAt` (가로수 잎 없는 철, `src/season.js`의 'bare'와 같은 날짜)을 더했다.
+- `public/props/roof-life.js` 옥상 텃밭: 겨울에는 풀빛 윗면이 흙빛으로, 덤불 세 개는 반 크기의 마른 갈색으로.
+- `public/props/villa-windows.js` 창 화분대: 겨울에는 양쪽 화분 윗면이 마른 갈색, 가운데는 사철 푸른 것 (추정).
+- 번들 밖 파일이라 JS 용량은 그대로다. 옥상 화분 줄 (`src/rooftop-props.js`)은 색을 인스턴스마다 주는 상자라 이번에는 두었다.
+
+### 잰 것
+- `tests/alley-pots-winter.mjs`가 1년 366일, 위도 세 곳에서 `bareAt`과 `treeSeason`이 같은지 본다. roof-life, villa-windows, roof-life-colliders, regional-roof-clutter 통과.
+- 화면 사진으로는 확인하지 않았다 (색과 크기만 바꾼 작은 부품).

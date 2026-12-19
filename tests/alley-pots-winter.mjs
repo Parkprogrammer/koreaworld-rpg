@@ -13,3 +13,12 @@ assert.equal(at(12, 19), 'bare'); assert.equal(at(1, 20), 'bare'); assert.equal(
 const dryRgb = src.match(/leaf = dry \? \[([\d., ]+)\]/)[1].split(',').map(Number);
 assert.ok(dryRgb[0] > dryRgb[1] && dryRgb[1] > dryRgb[2], 'dry stalks are brown');
 console.log('PASS alley-pots-winter');
+
+// 번들 밖 소품(옥상 텃밭, 창 화분대)이 쓰는 bareAt은 가로수의 잎 없는 철과 같은 날짜다
+const { bareAt } = await import('../public/lib/tree-season.js');
+for (let day = 0; day < 366; day++) {
+  const t = Date.UTC(2026, 0, 1 + day, 3);
+  for (const lat of [37.5665, 35.1, 33.25]) assert.equal(bareAt(t, lat), treeSeason(t, lat).k === 'bare', `bareAt day ${day} lat ${lat}`);
+}
+for (const f of ['roof-life.js', 'villa-windows.js']) assert.match(readFileSync(new URL('../public/props/' + f, import.meta.url), 'utf8'), /dry = bareAt\(\)/, f + ' reads the season');
+console.log('PASS winter roof beds and window pots');
