@@ -3495,7 +3495,7 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
 #city-quiz button:focus-visible{outline:2px solid #ffd36b;outline-offset:2px}
 body.ui-z #city-quiz{scale:var(--uiz);transform-origin:100% 50%}
 @media (prefers-reduced-motion:reduce){#city-quiz{transition:none}}
-body:is(.photo-mode,.ui-modal,.ui-quiet,.hm-in,.ci-inside,.road-drive) #city-quiz,
+body:is(.photo-mode,.ui-modal,.ui-quiet,.map-open,.hm-in,.ci-inside,.road-drive) #city-quiz,
 body:has(#ui-nearby[open],#journey-yut-board.on,#ui-menu.open,#ui-place[open],#ph.on,#koop-mot-hud,#god-q,#god-vg,#koop-bd,#quest-hud[style*="block"]) #city-quiz{visibility:hidden!important;pointer-events:none}
 body.mb-touch #city-quiz{right:calc(64px + var(--mb-r,0px));width:min(240px,60vw);top:calc(92px + var(--mb-t,0px));transform:translateX(8px);font-size:12px}body.mb-touch #city-quiz.on{transform:none}
 body.mb-touch #city-quiz .qz-h{display:none}
@@ -3509,7 +3509,7 @@ body.mb-touch #city-banner:not(.on){transition:none;visibility:hidden}`; // 도�
   qel.setAttribute('role', 'region'); qel.setAttribute?.('aria-label', '도시 퀴즈'); qel.setAttribute?.('aria-live', 'polite');
   D.body.appendChild(qel);
   let quiz = null, qT = 0;
-  const quizCovered = () => D.body?.matches?.('.ui-modal,.photo-mode,.ui-quiet,.cb-on,.hm-in,.ci-inside,.road-drive') ||
+  const quizCovered = () => D.body?.matches?.('.ui-modal,.photo-mode,.ui-quiet,.map-open,.cb-on,.hm-in,.ci-inside,.road-drive') ||
     D.querySelector?.('#ui-nearby[open],#journey-yut-board.on,#ui-menu.open,#ui-place[open],#city-banner.on,#city-cine.on,#ph.on,#koop-mot-hud,#god-q,#god-vg,#koop-bd,#quest-hud[style*="block"]');
   const qkd = e => {
     if (quizCovered()) return;
