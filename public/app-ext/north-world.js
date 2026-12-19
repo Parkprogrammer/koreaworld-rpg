@@ -340,6 +340,39 @@ function terrainReader(tile, bank, grade) {
   };
 }
 
+// Switch both the terrain and its provider in the same turn. Preserve the
+// original grid and carry the visible clip masks across either transition.
+export async function attachNorth(options, host) {
+  const { scene, horizon, loadHeritage } = options;
+  const kp = await loadNorth({ ...options,
+    loadScenery: () => loadHeritage('pyongyang.js'),
+    loadTransit: () => loadHeritage('north-transit.js'),
+    loadStops: () => loadHeritage('north-stops.js')
+  });
+  function install(next) {
+    const { southern, chC, chI, lakeC } = host;
+    const base = next && southern ? next.merge(southern) : southern;
+    const old = horizon(), rebuilt = host.buildHorizon(base);
+    host.onWorldChange?.(kp);
+    if (!next) kp.dispose();
+    for (const cache of [chC, chI, lakeC]) for (const k of cache.keys()) {
+      if ((cache === lakeC ? kp.terrainAt : kp.owns)(...k.split(',').map(Number))) cache.delete(k);
+    }
+    host.replace(next,base,rebuilt);
+    if (!old) return;
+    scene.remove(old.mesh);
+    old.mesh.geometry.dispose();
+    old.mat.dispose();
+    for (const k of old.mT) {
+      const tx = Math.round(k / 65536);
+      host.setTileMasked(tx,k - tx * 65536,true);
+    }
+  }
+  kp.leave = () => install(null);
+  install(kp);
+  return kp;
+}
+
 export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadStops, loadHeritage, land, ...overview }) {
   // These files ship in the site build, including when the older KR chunks have an R2 origin.
   const controller = new AbortController(), { signal } = controller;

@@ -16,7 +16,7 @@ import { facade, verifyCounters } from './verify-fronts.mjs';
 import { loadNorth, unpackDetail, vectorSlots, unpackField } from '../../public/app-ext/north-world.js';
 import { detailPlanes } from './model-kit.mjs';
 import { service } from '../../public/app-ext/north-transit.js';
-import { locate } from '../../public/app-ext/crossing.js';
+import { locate, crossing } from '../../public/app-ext/crossing.js';
 import { possible, regionTravel } from '../../src/region-travel.js';
 const { seaWalk, shore, front } = land;
 import { createKoreaStreamer } from '../../src/korea-stream.js';
@@ -1754,13 +1754,12 @@ const demo={
   ensureInitial(){loads++;}
 };
 const gate=regionTravel(demo,()=>pauses++,assert.fail,async()=>({
-  locate:()=>inside,
-  async confirmCrossing(enter){
+  crossing:(...args)=>crossing(...args,async enter=>{
     prompts++;
     assert.ok(gate.busy);
     if(!consent)return false;
     await enter(); return true;
-  }
+  },()=>inside)
 }));
 const pyongyang=xy(39.019,125.754), se=xy(37.566,126.978);
 assert.equal(gate.needed(...se),false);
@@ -1778,4 +1777,26 @@ assert.equal(demo.korea.north,null);
 assert.equal(gate.needed(...pyongyang),true);
 assert.equal(await gate.travel(...pyongyang,true),true);
 assert.deepEqual([prompts,enters,loads,pauses],[2,2,2,2]);
+// A first load can fail after the atlas is active, while the road and
+// terrain tiles are still arriving. Roll it back and retry with the same
+// frontier. A failed request must not leave the gate busy or auto-confirm.
+let notices=0, confirmations=0, attempts=0, lookups=0;
+const retry=regionTravel(demo,()=>{},()=>notices++,async()=>({
+  crossing:(...args)=>crossing(...args,async enter=>{
+    confirmations++;
+    await enter();
+    return true;
+  },()=>{ lookups++;return inside; })
+}));
+demo.ensureInitial=()=>{ if(!attempts++)throw new Error('Unavailable terrain'); };
+await gate.travel(...se);
+assert.equal(await retry.travel(...pyongyang),false);
+assert.equal(retry.busy,false);
+assert.equal(demo.korea.north,null);
+assert.equal(retry.needed(...pyongyang),true);
+assert.equal(await retry.travel(...pyongyang),true);
+assert.equal(retry.needed(...se),true);
+assert.equal(await retry.travel(...se),true);
+assert.equal(demo.korea.north,null);
+assert.deepEqual([notices,confirmations,attempts,lookups],[1,2,2,1]);
 console.log('North offline checks passed');
