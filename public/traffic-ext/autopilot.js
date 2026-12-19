@@ -295,11 +295,11 @@ export function createAutopilot(X) {
   // 정해진 길이 len 동안 옮기고, 그 뒤로는 차로 중심을 그대로 따른다. 예전에는 매 프레임 지금 횡 위치에서 다시 곡선을 그려
   // 목표에 다가갈수록 옮기는 속도가 줄어(쫓아가는 꼬리) 차로 변경이 수백 m 늘어지고 그동안 차선을 밟고 달렸다(광화문 15%).
   const latPlan = (e, s, tgt) => { const P = AP.lc; return P && P.e === e ? P.l0 + (tgt - P.l0) * sm((s - P.s0) / P.len) : tgt; };
-  // 실제 차로 변경 시간은 대개 3~6초(Toledo, Zohar 2007 평균 약 4.6초): 직선에서 3.25초 거리로 옮기되 옮길 폭이 작으면 줄인다.
+  // 실제 차로 변경 시간은 대개 3~6초(Toledo, Zohar 2007 평균 약 4.6초): 3.5초 거리로 옮기되 옮길 폭이 작으면 줄인다.
   // 저속 굽은 길에서는 뒤 모서리가 연석을 넘지 않게 18 m 이상. 장애물을 비켜 갈 때는 짧게(2초).
   function planLat(e, tgt, rem) {
     const d = abs(tgt - AP.lat), urgent = AP.ov?.st || AP.nud || AP.lc?.e === e && fitLane(e, AP.lc.lane) !== AP.lc.lane, curved = AP.v < 6 && e.dx0 * e.dx1 + e.dz0 * e.dz1 < .99;
-    let len = urgent ? max(6, AP.v * 2) : max(curved ? 18 : 10, AP.v * (curved ? 3.5 : 3.25) * min(1, max(0.45, d / 3.2)));
+    let len = urgent ? max(6, AP.v * 2) : max(curved ? 18 : 10, AP.v * 3.5 * min(1, max(0.45, d / 3.2)));
     len = max(6, min(len, rem - 3));
     AP.lc = { e, s0: AP.s, l0: AP.lat, len, lane: AP.lane, nud: AP.nud };
   }
