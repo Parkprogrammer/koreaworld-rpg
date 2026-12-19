@@ -13,7 +13,7 @@ function createCarDamage({ scene, st, onToast, onWreck }) {
   puffs.count = 0; puffs.setColorAt(0, new THREE.Color()); scene.add(puffs);
   const P = Array.from({ length: N }, () => ({ t: 0, life: 1, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, s0: 1, s1: 2, c: new THREE.Color() }));
   const m4 = new THREE.Matrix4(), col = new THREE.Color();
-  let next = 0, emitT = 0, warned = 0, lastX = NaN, lastZ = NaN, wreckT = 0, burnT = 0;
+  let next = 0, emitT = 0, warned = 0, lastX = NaN, lastZ = NaN, wreckT = 0;
   const car = () => st.car;
 
   function emit(x, y, z, hex, s0, s1, life, vy = 1.6, spread = 0.6) {
@@ -23,15 +23,15 @@ function createCarDamage({ scene, st, onToast, onWreck }) {
   }
 
   function reset() {
-    warned = 0; wreckT = 0; burnT = 0;
+    warned = 0; wreckT = 0;
     const c = car(); if (!c) return;
     c.hp = 100; c.wrecked = false;
   }
 
   // 충돌 세기 imp(m/s)와 부딪힌 방향(nx,nz: 차에서 바깥쪽, 월드)으로 내구도를 깎고 그 자리에 파편 먼지를 날린다.
-  function hit(imp, nx = 0, nz = 0) {
-    const c = car(); if (!c || c.wrecked || imp < 3.5) return;
-    c.hp = max(0, (c.hp ?? 100) - (imp - 3) * 2.4);
+  function hit(imp, nx = 0, nz = 0, percent) {
+    const c = car(); if (!c || c.wrecked || (percent == null ? imp < 3.5 : percent <= 0)) return;
+    c.hp = max(0, (c.hp ?? 100) - (percent ?? (imp - 3) * 2.4));
     if (c.hp < 35 && !warned) { warned = 1; onToast?.(lifeText('fire')); }
   }
 
@@ -50,8 +50,8 @@ function createCarDamage({ scene, st, onToast, onWreck }) {
     lastX = c.pos.x; lastZ = c.pos.z;
     if ((moved && (c.hp ?? 100) < 100) || (c.wrecked && st.mode === 'drive' && wreckT > 1.5)) { onToast?.(lifeText('fixed')); reset(); onRepair?.(); return; }
     const hp = c.hp ?? 100;
-    if (!c.wrecked && hp < 15 && hp > 0) { burnT += dt; c.hp = max(0, hp - dt * 4.5); }
-    if (!c.wrecked && hp <= 0 && burnT > 0) explode();
+    if (!c.wrecked && hp < 15 && hp > 0) c.hp = max(0, hp - dt * 4.5);
+    if (!c.wrecked && hp <= 0) explode();
     if (c.wrecked) { wreckT += dt; if (wreckT > 0.6 && wreckT - dt <= 0.6 && st.mode === 'drive') onWreck?.(); }
     // 엔진룸(차 앞쪽)에서 연기,불
     if (hp < 60 || c.wrecked) {

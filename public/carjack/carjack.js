@@ -214,7 +214,7 @@ export function createCarjack(g) {
     const sp = curSpec();
     if (sp) { const fx = -sin(C.yaw), fz = -cos(C.yaw), dx = P.x - C.pos.x, dz = P.z - C.pos.z, a = dx * fx + dz * fz, s = dx * -fz + dz * fx; bd = min(bd, hypot(max(0, abs(a) - sp.length / 2), max(0, abs(s) - sp.width / 2))); }
     for (const ag of agents()) {
-      if (!ag.active || !ag.edge || !ag.model) continue;
+      if (!ag.active || !ag.edge || !ag.model || ag.skid || ag.condition === 0) continue;
       const m = ag.motion; if (abs(m[5] - P.y) > 2.2) continue;
       const [hl, hw] = agDims(ag), fx = sin(m[9]), fz = cos(m[9]), dx = P.x - m[4], dz = P.z - m[6];
       if (abs(dx) > 9 || abs(dz) > 9) continue;
