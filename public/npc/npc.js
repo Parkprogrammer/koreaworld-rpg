@@ -112,7 +112,13 @@ export function createNpcManager(
   }
 
   const [promptEl, tickerEl, drawerEl, bub, pillEl] = NC.p.map((s, i) => mkEl(i && i < 3 ? 'div' : 'button', s ? { id: 'npc-' + s } : { className: 'npc-bub' }, D.body));
-  const setOpen = v => (open = v, cls(drawerEl, 'open', v), cls(pillEl, 'on', v));
+  let drawerOpener;
+  const setOpen = v => {
+    if (v && !open) drawerOpener = D.activeElement;
+    const changed = v !== open;
+    open = v; cls(drawerEl, 'open', v); cls(pillEl, 'on', v);
+    if (changed) (v ? drawerEl.querySelector?.('#ni-close') : drawerOpener)?.focus?.({ preventScroll: true });
+  };
   const syncPill = v => {
     if (!cls(pillEl, 'show', v)) return;
     const count = active.length + crowd.length;

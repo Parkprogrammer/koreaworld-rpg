@@ -24,6 +24,7 @@ import { Mn, Mx, Ma, Mr, Mh, Ms, Mc, Mat, PI } from './player-math.js';
 import { claimed } from './key-claims.js';
 import './ui/ui.css';
 import './ui/exploration.css';
+import './ui/panels.css';
 
 const D = document, $ = id => D.getElementById(id), V3 = (x, y, z) => new THREE.Vector3(x, y, z);
 const bar = $('bar').firstElementChild, ldEl = $('loading'), ldPct = $('ld-pct');
@@ -356,7 +357,7 @@ function toast(msg, pri) {
   else if (toastCur && pri > toastPri) { clearTimeout(toastT); const w = (toastPri || REWARD.test(toastCur) || toastCur.startsWith('📍') ? 1200 : 500) - (performance.now() - toastAt); toastEnd = toastAt + Mx(w, 0) - 400; toastT = w > 0 ? setTimeout(toastNext, w, 1) : (toastNext(1), toastT); }
 }
 function toastNext(cut) {
-  const b = D.body.classList, ph = D.querySelector('#ph.on .ph-nt, #ui-menu.open .ui-nt');
+  const b = D.body.classList, ph = D.querySelector('#ph.on .ph-nt, #ui-menu.open .ui-nt, #sw-srch.open .sw-notice');
   if (toastCur && toastHud && !cut && $('god-wake') && (toastPri || REWARD.test(toastCur)) && !STALE.test(toastCur)) toastQ.unshift([toastCur, performance.now(), toastPri]);
   if (toastEl) toastEl.style.opacity = 0;
   toastT = 0; toastCur = '';
@@ -364,7 +365,7 @@ function toastNext(cut) {
   if (!toastQ.length) return;
   if (!ph && !toastQ[0][2] && !REWARD.test(toastQ[0][0]) && $('ui-coach')?.classList.contains('open'))
     return void (toastT = setTimeout(toastNext, 500));
-  if (!ph && (b.contains('ui-modal') && b.contains('mb-touch') || $('god-wake'))) return void (toastT = setTimeout(toastNext, 500));
+  if (!ph && (b.contains('ui-modal') && b.contains('mb-touch') || D.querySelector('#god-wake, #life-win.on, #npc-drawer.open, #quest-modal[style*="flex"], body.map-open'))) return void (toastT = setTimeout(toastNext, 500));
   toastEl = ph || $(HP[8]); if (!toastEl) return;
   const q = toastQ.shift(); toastEl.textContent = toastCur = q[0]; toastPri = q[2]; toastHud = !ph; toastEl.style.opacity = 1; toastAt = performance.now();
   const rd = REWARD.test(q[0]) || q[0].length > 40 ? Mn(6500, Mx(2200, q[0].length / 14 * 1e3)) : 0; // 보상과 긴 안내: 읽을 시간

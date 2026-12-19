@@ -46,6 +46,18 @@ const label = (el, text) => {
 
 export function mount(game, ensureLife) {
   const body = document.body;
+  // Handle Tab only inside the active window. Quests and native dialogs manage their own focus.
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Tab' || e.defaultPrevented) return;
+    const pane = e.target.closest?.('#life-win.on,#npc-drawer.open,#sw-srch.open,#ui-menu.open,#bigmap');
+    if (!pane) return;
+    const controls = [...pane.querySelectorAll('button,select,input,textarea,summary,a[href],[tabindex]')]
+      .filter(b => b.tabIndex >= 0 && !b.disabled && b.getClientRects().length && getComputedStyle(b).visibility !== 'hidden');
+    const first = controls[0], last = controls.at(-1);
+    if (!first || e.target !== (e.shiftKey ? first : last)) return;
+    e.preventDefault();
+    (e.shiftKey ? last : first).focus();
+  });
   const actions = [
     ['life', '나의 생활', '⇧ J', () => ensureLife().then(l => l.toggle())],
     ['people', '동네 시민', '⇧ N', () => game.ensureNpc().then(n => n.openDrawer())],
@@ -74,11 +86,11 @@ export function mount(game, ensureLife) {
         counters.push(badge);
       }
       if (activate) b.onclick = async () => {
-        if (b.disabled) return;
-        b.disabled = true;
+        if (b.getAttribute('aria-busy') === 'true') return;
+        b.setAttribute('aria-busy', 'true');
         try { await activate(); }
         catch (err) { console.warn('[HUD]', err); game.toast('잠시 후 다시 시도해 주세요.'); }
-        finally { b.disabled = false; }
+        finally { b.removeAttribute('aria-busy'); }
       };
       buttons.append(b);
     }

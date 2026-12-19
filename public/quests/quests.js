@@ -72,7 +72,7 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
   const [hTitle, hDist] = hudEl.querySelector(QI[2]).children, hBody = hudEl.querySelector(QI[3]), hActs = hudEl.querySelector(QI[4]);
   const statsEl = modalEl.querySelector(QI[5]), bodyEl = modalEl.querySelector(QI[6]), tabBtns = [...modalEl.querySelectorAll(QI[7])];
   // 화면 읽기: J 창은 이름 있는 대화 상자(제목 h2), 열면 지금 탭에 초점, Tab 은 창 안에서 돌고, 닫으면 앞 초점으로(journey 접근성)
-  { const h2 = modalEl.querySelector?.('h2'); if (h2) { h2.id ||= 'quest-title'; modalEl.setAttribute?.('aria-labelledby', h2.id); } modalEl.setAttribute?.('role', 'dialog'); modalEl.setAttribute?.('aria-modal', 'true'); }
+  { const h2 = modalEl.querySelector?.('h2'); if (h2) { h2.id ||= 'quest-title'; h2.textContent = '퀘스트, 도감'; modalEl.setAttribute?.('aria-labelledby', h2.id); } modalEl.setAttribute?.('role', 'dialog'); modalEl.setAttribute?.('aria-modal', 'true'); }
   let qReturn = null, qcN = 0;
   modalEl.addEventListener?.('keydown', e => {
     if (e.key !== 'Tab' || !open) return;
@@ -89,6 +89,8 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
   // 수집 지도 탭(public/journey/progress-map-core.js): 시도마다 모은 것을 칠한 도식 지도, 시도를 누르면 그곳 목록(모듈이 옛 판이면 탭 내용 없음)
   const MTAB = 'map', mapTab = guideTab && mkEl('button', { type: 'button', textContent: '🗺️ 수집 지도' }, guideTab.parentNode);
   if (mapTab) { mapTab.dataset.qtab = MTAB; tabBtns.push(mapTab); }
+  const names = { jobs: '직업', codex: '구 도감', photos: '사진 미션', timemachine: '한양 타임머신', cities: '도시 도장', guide: '여정 안내', map: '수집 지도' };
+  for (const b of tabBtns) { b.title = b.textContent; b.textContent = names[b.dataset.qtab] || b.textContent; }
   let mapSel = -1, mapFocus = -1;
   let cityP = null, cityTok = 0;
   const cityStat = mkEl('div', { className: 'qstats' }, statsEl.parentNode); // 도시 도장 수(journey 모듈을 받은 뒤에만, 25구 통계 줄과 따로라 그 줄 번역 그대로)
@@ -356,7 +358,13 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
     const { roofs, titles, hopBest, tankN } = getRoofProgress();
     statsEl.textContent = fmt(Q.statsTpl, { lv: 1 + Mf(Msq(state.xp / 80)), xp: state.xp.toLocaleString(), won: state.won.toLocaleString(), v: nK(state.visited), r: nK(roofs), h: hopBest > 1 ? fmt(Q.comboTpl, { h: hopBest }) : '', t: tankN ? fmt(Q.tankTpl, { t: tankN }) : '', p: nK(state.photos), pn: photos.length, g: nK(state.gates) });
     const cs = window.__game?.cities?.summary(); cityStat.textContent = cs?.cities ? `🧭 도착 도장 ${cs.cities}/${cs.total}, 완성 ${cs.complete}` : '';
-    tabBtns.forEach(b => b.classList.toggle(QI[27], b.dataset.qtab === tab)); bodyEl.replaceChildren();
+    for (const b of tabBtns) {
+      const active = b.dataset.qtab === tab;
+      b.classList.toggle(QI[27], active);
+      b.setAttribute?.('aria-pressed', String(active));
+    }
+    if (bodyEl.dataset) bodyEl.dataset.section = tab;
+    bodyEl.replaceChildren();
     if (tab === QI[22]) for (const [id, t, desc, btn] of QSTAT.jobs || []) {
       const back = state.returnTrip, actions = [[btn, () => startJob(id)]];
       let detail = desc;
@@ -516,7 +524,7 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
     return open;
   };
 
-  tabBtns.forEach(b => { b.onclick = () => { tab = b.dataset.qtab; renderModal(); }; });
+  tabBtns.forEach(b => { b.onclick = () => { tab = b.dataset.qtab; renderModal(); bodyEl.scrollTop = 0; }; });
   modalEl.querySelector(QI[8]).onclick = () => toggle(false); modalEl.onclick = e => { if (e.target === modalEl) toggle(false); };
   const qb = D.getElementById(QI[9]); if (qb) qb.onclick = () => { toggle(); qb.blur(); };
   visitDistrictAt(st.pos.x, st.pos.z);

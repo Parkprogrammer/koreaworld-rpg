@@ -33,7 +33,7 @@ try {
     return asset.startsWith(path.resolve('public') + path.sep) ? route.fulfill({ path: asset }) : route.abort();
   });
   await page.goto(base);
-  for (const file of ['src/ui/ui.css', 'src/npc/npc.css', 'src/mobile-touch.css']) await page.addStyleTag({ path: file });
+  for (const file of ['src/ui/ui.css', 'src/npc/npc.css', 'src/mobile-touch.css', 'src/ui/panels.css']) await page.addStyleTag({ path: file });
   const setupDrawer = async ({id,at,bonds,conversation,wishes,regional} = {}) => {
     const core = await import('./npc/core.js'), { create } = await import('./npc/npc-ui.js');
     const { citizenMemory } = await import('./npc/citizen-memory.js');
@@ -564,7 +564,7 @@ try {
   let loads = 0;
   page.on('request', req => { if (req.url().endsWith('/npc/social-life.js')) loads++; });
   await page.goto(base);
-  for (const file of ['src/ui/ui.css','src/npc/npc.css','src/mobile-touch.css']) await page.addStyleTag({path:file});
+  for (const file of ['src/ui/ui.css','src/npc/npc.css','src/mobile-touch.css','src/ui/panels.css']) await page.addStyleTag({path:file});
   await page.evaluate(() => localStorage.clear());
   await page.evaluate(setupDrawer,{bonds:true});
   await replies.first().waitFor();
@@ -805,7 +805,7 @@ try {
   const at = Date.parse('2026-10-15T12:00:00+09:00');
   const introduce = async (conversation,time) => {
     await page.goto(base);
-    for (const file of ['src/ui/ui.css','src/npc/npc.css','src/mobile-touch.css']) await page.addStyleTag({path:file});
+    for (const file of ['src/ui/ui.css','src/npc/npc.css','src/mobile-touch.css','src/ui/panels.css']) await page.addStyleTag({path:file});
     await page.evaluate(setupDrawer,{bonds:true,conversation,at:time});
     await page.locator('#ni-chat .npc-msg:not(.user):not(.old)').first().waitFor({timeout:5000});
   };
@@ -854,7 +854,7 @@ try {
   // A route or a remote reply isn't a rendezvous. Only an accepted call
   // and a subsequent street conversation with that person count once.
   await page.goto(base);
-  for (const file of ['src/ui/ui.css','src/npc/npc.css','src/mobile-touch.css']) await page.addStyleTag({path:file});
+  for (const file of ['src/ui/ui.css','src/npc/npc.css','src/mobile-touch.css','src/ui/panels.css']) await page.addStyleTag({path:file});
   await page.evaluate(() => localStorage.clear());
   await page.evaluate(setupDrawer,{bonds:true});
   await replies.first().waitFor();
@@ -868,7 +868,9 @@ try {
   assert.equal(await offer(20.95,1),false,'leaving in 4.5 seconds');
   const answer = page.locator('#ph .call .yes'), agree = page.locator('#ph .call .btn.g');
   async function takeCall() {
-    // Both the phone and the answer button move continuously while ringing.
+    // Wait for the phone to finish sliding in, not the looping ring on its child.
+    await answer.waitFor();
+    await page.locator('#ph').evaluate(el => Promise.all(el.getAnimations().map(a => a.finished)));
     const b = await answer.boundingBox();
     await page.touchscreen.tap(b.x+b.width/2,b.y+b.height/2);
     await agree.waitFor();
@@ -1031,7 +1033,7 @@ try {
   // A week after an order, explicitly asking to go back can lead
   // to a walk. The opening line is still just an opening line.
   await page.goto(base);
-  for (const file of ['src/ui/ui.css','src/npc/npc.css','src/mobile-touch.css']) await page.addStyleTag({path:file});
+  for (const file of ['src/ui/ui.css','src/npc/npc.css','src/mobile-touch.css','src/ui/panels.css']) await page.addStyleTag({path:file});
   await page.evaluate(() => localStorage.clear());
   await page.evaluate(setupDrawer,{bonds:true});
   await replies.first().waitFor();
@@ -1095,7 +1097,7 @@ try {
   // must leave the visible speaker, the day's activity and visits alone.
   await page.goto(base);
   await page.setViewportSize({width:390,height:844});
-  for (const file of ['src/ui/ui.css','src/npc/npc.css','src/mobile-touch.css']) await page.addStyleTag({path:file});
+  for (const file of ['src/ui/ui.css','src/npc/npc.css','src/mobile-touch.css','src/ui/panels.css']) await page.addStyleTag({path:file});
   await page.evaluate(() => localStorage.clear());
   await page.evaluate(setupDrawer,{bonds:true});
   await replies.first().waitFor();
@@ -1180,7 +1182,7 @@ try {
   for (const path of ['text','here']) {
     await page.goto(base);
     await page.evaluate(()=>localStorage.clear());
-    for (const file of ['src/ui/ui.css','src/npc/npc.css','src/mobile-touch.css']) await page.addStyleTag({path:file});
+    for (const file of ['src/ui/ui.css','src/npc/npc.css','src/mobile-touch.css','src/ui/panels.css']) await page.addStyleTag({path:file});
     await page.setViewportSize({width:390,height:844});
     await page.evaluate(setupDrawer,{wishes:true,id:'16f95abbf0824b1eb2e822d4ed3bb151',at:Date.parse('2026-12-16T15:00:00+09:00')});
     await page.evaluate(()=>window.encounter.start());

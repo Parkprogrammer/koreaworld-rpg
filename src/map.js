@@ -231,7 +231,7 @@ export function makeMap(manifest, streamer = null, cfg) {
     if (!SCOPES[next]) return;
     scope = next;
     if (scope === S[23]) destinations();
-    for (const b of scBtns) { const on = b.dataset.sc === scope; b.style.background = C[on ? 24 : 25]; b.setAttribute('aria-pressed', String(on)); }
+    for (const b of scBtns) { const on = b.dataset.sc === scope; b.setAttribute('aria-pressed', String(on)); }
     if (scope !== S[21] && !krAttached && streamer?.enableKorea) streamer.enableKorea().then(extendKorea);
     if (api.bigOpen) { const dm = dimsOf(SCOPES[scope]); big.width = dm.w; big.height = dm.h; bigX = undefined; api.drawBig(st, true); }
   }
@@ -271,7 +271,7 @@ export function makeMap(manifest, streamer = null, cfg) {
   }
 
   // 목적지 선택 공용 모드(자동 비행, 자동 주행): pickDest(제목) 동안 큰 지도 클릭, 검색 칩, Enter가 순간이동 대신 목적지를 돌려준다.
-  let pickRes = null; const hintEl = wrap.querySelector('.hint'), hint0 = hintEl?.innerHTML;
+  let mapOpener, pickRes = null; const hintEl = wrap.querySelector('.hint'), hint0 = hintEl?.innerHTML;
   const emit = (x, z, label = '', row) => {
     if (!pickRes) return api.onPick?.(x, z, label, row);
     const resolve = pickRes;
@@ -421,6 +421,10 @@ export function makeMap(manifest, streamer = null, cfg) {
       if (st) curSt = st;
       api.bigOpen = !api.bigOpen; wrap.style.display = api.bigOpen ? 'flex' : 'none';
       D.body.classList.toggle('map-open', api.bigOpen);
+      if (api.bigOpen) {
+        mapOpener = D.activeElement;
+        scBtns.find(b => b.dataset.sc === scope)?.focus?.({ preventScroll: true });
+      } else mapOpener?.focus?.({ preventScroll: true });
       if (!api.bigOpen) { if (hintEl) hintEl.innerHTML = hint0; if (pickRes) { const r = pickRes; pickRes = null; r(null); } }
       if (api.bigOpen) {
         syncCommunity();
