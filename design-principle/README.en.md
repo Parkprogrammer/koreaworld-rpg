@@ -1,6 +1,6 @@
 # KO-OP design principles
 
-**UI/UX baseline 0.3**　[한국어](README.md)　[In-game HUD](#in-game-hud)　[PR review process](#pr-review-process)
+**UI/UX baseline 0.4**　[한국어](README.md)　[In-game HUD](#in-game-hud)　[PR review process](#pr-review-process)
 
 Home helps a player **decide what to do next**. PC Help helps a player **find the key for an action they already have in mind**. Start each new screen with a sentence describing the player's task. That task determines how much to show and what can be collapsed.
 
@@ -133,6 +133,7 @@ Suspend gameplay movement while a dialog is open. Contain focus and restore it o
 
 - **Separate layout from input.** [Home](changes/menu-controls/README.md) splits at a viewport width of 900px with a 42% overview and grouped tools on the right. Stack below that. Size Help columns around 248px. Keep keyboard hints in narrow desktop windows and touch targets on landscape phones.
 - **Reflow before shrinking text.** At 520px or less, give [map search](changes/menu-controls/atlas/mobile-after.png) a full row and put scope and landmarks below. On short screens scroll the body so the last row and inputs clear pinned controls.
+- **Keep artwork proportional.** The [indoor transition](changes/indoor-loading/README.md) keeps the skyline at 5:1. Reveal more scenery on wide screens and crop around the center on narrow screens. Use an activity indicator when the progress percentage is unknown.
 - **Preserve ID proportions.** Put the [first citizen's wish](changes/citizen-wish/README.md) beside the ID on desktop and above it on portrait phones. Scale the portrait, type and spacing together inside the card. Keep the introduction, schedule and both start choices readable outside it.
 - **Rotate the phone layout.** Use 15:31 in portrait. In landscape at least 450px wide and at most 500px high, [rotate to 31:15](changes/menu-controls/ph568/mobile-after.png) and split Home and conversations into two columns. Keep message inputs clear of the home gesture.
 
@@ -160,11 +161,45 @@ npm run ui:quality -- --lang ko
 npm run ui:quality -- --lang en
 ```
 
-- **Failures**　[Layout](../scripts/ui-overlap-check.mjs) checks for overlap exceeding 4px on both axes and overflow beyond the viewport by more than 4px. [Interaction](../scripts/ui-interaction-check.mjs) covers citizen selection, entering and leaving home, opening and closing key menus, movement and jump targets, walking and driving near stations, racing and restoring driving controls. Missing required views and empty control audits fail the job.
+- **Failures**　[Layout](../scripts/ui-overlap-check.mjs) checks overlap above 4px on both axes and viewport overflow above 4px for essential fixed slots only. These include map, clock and news, toolbar, schedule, profile, wanted status, gauges and fixed controls. Random bubbles, notifications and temporary cards are excluded. Ordinary button and text collisions inside panels are warnings. [Interaction](../scripts/ui-interaction-check.mjs) covers citizen selection, entering and leaving home, opening and closing key menus, movement and jump targets, walking and driving near stations, racing and restoring driving controls. Missing required views and empty control audits fail the job.
 - **Warnings**　Clipped labels and [design checks](../scripts/ui-design-check.mjs) are reported separately. The audit measures rendered control sizes, gaps, type, shared color variables and selected panel padding and radii. Repeated findings are grouped within a scenario. Use the Actions summary to find the affected scenario and the job log to locate the element and measurement.
 - **Scope**　Runs use desktop and emulated portrait and landscape touch input. Narrow a run with `--vp desk,port`. The `--parallel` flag launches multiple worlds at once, so CI runs viewports sequentially. No image comparison runs in CI.
 
+### ③ Visual Regression Test
+
+**For every UI/UX PR, the author must run a comparison and embed all three images side by side in the PR body.** A gallery link alone is insufficient. CI covers ① layout, ② design and ④ interaction. The author runs ③ for human review.
+
+| Before | After | Diff |
+| --- | --- | --- |
+| Latest `origin/main` fetched before submission | PR branch | Changed pixels in orange |
+
+- Match browser, viewport, scale and language for affected desktop and mobile screens. Include landscape when it changes. Record both code commits, conditions, expected changes and unexplained differences in the PR. Refresh only affected views when they change.
+- Match citizen, location, camera, time, weather, NPC state and input sequence. Freeze motion and timers at the same stage. Mask unrelated WebGL, random bubbles and alerts. Explain any blank baseline for new UI and disclose any uncontrolled conditions.
+- The [capture tool](visual-review.mjs) isolates selected UI on a common matte. A difference above 12 in any RGB channel is highlighted. The changed fraction is informational. Substantial changes also require original screenshots and bilingual notes on the branch under §6.1.
+
+**Indoor example**　Install dependencies and Chromium as above. Run each block from the repository root in a separate terminal, in order. Wait for both servers before running the third block. If reusing a worktree, verify its base commit.
+
+```sh
+git fetch origin main
+git worktree add --detach ../ko-op-before origin/main
+git rev-parse origin/main HEAD
+(cd ../ko-op-before && npm ci && npm run dev -- --host 127.0.0.1 --port 5207 --strictPort)
+```
+
+```sh
+npm run dev -- --host 127.0.0.1 --port 5199 --strictPort
+```
+
+```sh
+npm run ui:visual -- --before http://127.0.0.1:5207/ --after http://127.0.0.1:5199/ \
+  --scenario design-principle/indoor-entry.mjs --out design-principle/changes/indoor-loading/isolated
+```
+
+Prefix the final command with `UI_BROWSER_CHANNEL=chrome` to use installed Chrome. For other screens, copy the [example](indoor-entry.mjs) and change both `--scenario` and `--out`. Set up the state inside `run({ page, url, device, side, capture })` and call `await capture('map', '#bigmap')` with matching names on both revisions. Override width, height and touch with e.g. `export const views = { landscape: [844, 390, true] }`. Defaults are 1280 × 720 desktop and 390 × 844 touch. [Example review images](changes/indoor-loading/README.md)
+
 ### Before and after a screen change
+
+- [ ] Embed Before, After and Diff for the affected views in the PR body.
 
 - [ ] Can players understand their next action and its result from the initial view?
 - [ ] Compare the HUD at one location while idle, entering and leaving interaction range, following and stopping. Can players move and jump with long names or alerts on screen by day and at night?

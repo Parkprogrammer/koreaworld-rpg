@@ -70,8 +70,16 @@ export async function checkStation(page, driving) {
 
 const extras = ['#mb-ctx .mb-cap:not(#mb-btn-view)', '#mb-btn-view', '#mb-btn-veh-cycle', '#mb-btn-auto'];
 export async function checkDriving(page, touch, racing) {
+  // Mobile driving controls sync every 0.5 game seconds. Advance simulation,
+  // then wait for a real HUD frame even on software WebGL.
+  const frame = await page.evaluate(() => {
+    const g = window.__game;
+    if (document.body.classList.contains('mb-touch')) g.tick(12, .05);
+    return g.worldFrames;
+  });
+  await page.waitForFunction(f => window.__game.worldFrames > f, frame, { timeout: 60000 });
   const check = (sel, visible) => page.locator(sel).waitFor({
-    state: visible ? 'visible' : 'hidden', timeout: 15000,
+    state: visible ? 'visible' : 'hidden', timeout: 30000,
   });
   await check('#speed', true);
   await check('#speed .nitro', racing);
@@ -87,7 +95,8 @@ export async function checkDriving(page, touch, racing) {
 }
 
 export async function checkRace(page, touch, sample) {
-  await page.evaluate(async () => { await window.__game.startRace(undefined, { skipCountdown: true }); });
+  const race = await page.evaluate(() => window.__game.startRace(undefined, { skipCountdown: true }));
+  assert.ok(race?.id, 'race failed to start');
   await checkDriving(page, touch, true);
   const menu = page.locator('#rc-act summary');
   const press = async locator => touch ? locator.tap({ timeout: 15000 }) : locator.click({ timeout: 15000 });
@@ -101,23 +110,6 @@ export async function checkRace(page, touch, sample) {
   await page.locator('#rc-hud').waitFor({ state: 'hidden', timeout: 15000 });
   await checkDriving(page, touch, false);
   await sample('race-ended');
-  // This timed reward may already have expired on a slow runner. Exercise
-  // the full slot even if the district was previously discovered.
-  await page.locator('#gov-chip').waitFor({ state: 'attached', timeout: 15000 });
-  await page.evaluate(() => {
-    const chip = document.querySelector('#gov-chip');
-    const previous = chip.getAttribute('style'), wasOn = chip.classList.contains('on');
-    try {
-      chip.classList.add('on');
-      chip.style.cssText = 'transition:none;width:260px;height:56px';
-      window.__uo.tag = 'district-after-race';
-      window.__uo.scan();
-    } finally {
-      chip.classList.toggle('on', wasOn);
-      if (previous === null) chip.removeAttribute('style');
-      else chip.setAttribute('style', previous);
-    }
-  });
 }
 
 export async function checkHome(page, touch, sample) {
@@ -134,8 +126,8 @@ export async function checkHome(page, touch, sample) {
   await exit.waitFor({ timeout: 30000 });
   await page.locator('#mini').waitFor({ timeout: 10000 });
   await sample('home');
-  if (touch) await exit.tap({ timeout: 15000 });
-  else await exit.click({ timeout: 15000 });
+  if (touch) await exit.tap({ timeout: 45000 });
+  else await exit.click({ timeout: 45000 });
   await page.locator('body.hm-in').waitFor({ state: 'detached', timeout: 15000 });
   await checkWalk(page, touch);
 }

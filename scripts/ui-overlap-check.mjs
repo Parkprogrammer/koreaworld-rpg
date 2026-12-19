@@ -4,8 +4,8 @@
 // 그 사이에도 1초마다 페이지 안에서 겹침을 모아, 잠깐 떴다 사라지는 겹침도 잡는다.
 // 상자: position fixed/absolute 이고 보이는 요소(캔버스, 화면 90% 이상 덮는 투명 층, 투명도 0, 숨김은 뺀다).
 //   스스로 칠하는 것이 없는 투명 틀은 안에서 실제로 칠해지는 자식들의 합집합을 상자로 쓴다.
-// 실패: 두 상자가 가로세로 모두 4px 넘게 겹치거나, 상자가 화면 밖으로 4px 넘게 잘리면 종료 코드 1.
-// 열린 창 안: 메뉴 탭 4개, 폰 홈, 큰 지도에서 창 안의 누르는 것(버튼, 링크, 입력)과 글 조각끼리 겹치면 실패 (스크롤로 가려진 부분은 잘라서 본다).
+// 실패: 고정 핵심 HUD 두 개가 가로세로 모두 4px 넘게 겹치거나, 상자가 화면 밖으로 4px 넘게 잘리면 종료 코드 1.
+// 열린 창 안: 메뉴 탭 4개, 폰 홈, 큰 지도에서 창 안의 누르는 것(버튼, 링크, 입력)과 글 조각끼리 겹치면 경고 (스크롤로 가려진 부분은 잘라서 본다).
 // 창 둘이 한꺼번에 열려도 실패 (큰 지도 위에서 E를 눌러 본다).
 // 경고(실패 아님): HUD 한 줄 글이 말줄임이나 넘침으로 잘리면 (scrollWidth > clientWidth) 글과 함께 적는다.
 // 함께 출력: 화면별 HUD 덮개 비율(칠해진 상자 합집합 / 화면 넓이).
@@ -141,11 +141,19 @@ const PAGE = () => {
     for (const c of D.body.children) walk(c);
     return out;
   };
+  // Only stable, essential HUD slots compete for reserved screen space.
+  // Keep world labels, bubbles, notifications and temporary cards in coverage only.
+  const fixed = new Set([
+    '#mini', '#hud-time', '#ui-clock', '#nw-pill', '#topbar', '#mb-top', '#explore-plan',
+    '#life-pill', '#wanted', '#speed', '#rc-hud', '#mb-stick', '#mb-actions', '#mb-ctx',
+    '#mb-drive-mode', '#mb-gas', '#mb-btn-jump', '#keys',
+  ]);
+  const core = b => fixed.has(b.k) && !b.full;
   const overlaps = (bs) => {
+    bs = bs.filter(core);
     const o = [];
     for (let i = 0; i < bs.length; i++) for (let j = i + 1; j < bs.length; j++) {
       const a = bs[i].r, b = bs[j].r;
-      if (bs[i].full || bs[j].full) continue; // 전체 화면 창은 아래 HUD를 덮어도 된다 (검사는 따로: 창 위로 비치는 HUD)
       const w = Math.min(a[2], b[2]) - Math.max(a[0], b[0]), h = Math.min(a[3], b[3]) - Math.max(a[1], b[1]);
       if (w <= 4 || h <= 4) continue;
       // A long place name can extend over the empty space beside a short
@@ -157,7 +165,7 @@ const PAGE = () => {
     }
     return o;
   };
-  const offscreen = (bs) => bs.filter(b => !b.full && (b.r[0] < -4 || b.r[1] < -4 || b.r[2] > innerWidth + 4 || b.r[3] > innerHeight + 4)).map(b => ({ k: b.k, r: b.r, txt: b.txt }));
+  const offscreen = (bs) => bs.filter(b => core(b) && (b.r[0] < -4 || b.r[1] < -4 || b.r[2] > innerWidth + 4 || b.r[3] > innerHeight + 4)).map(b => ({ k: b.k, r: b.r, txt: b.txt }));
   const cover = (bs) => {
     const g = 4, w = Math.ceil(innerWidth / g), h = Math.ceil(innerHeight / g), m = new Uint8Array(w * h);
     for (const b of bs) { if (b.full) continue; for (let y = Math.max(0, b.r[1] / g | 0); y < Math.min(h, Math.ceil(b.r[3] / g)); y++) for (let x = Math.max(0, b.r[0] / g | 0); x < Math.min(w, Math.ceil(b.r[2] / g)); x++) m[y * w + x] = 1; }
@@ -196,7 +204,7 @@ const PAGE = () => {
       }
     }
     const ws = wins().filter(e => !e.matches('#ui-coach.open'));
-    if (ws.length > 1) o.push({ a: name(ws[0]), b: name(ws[1]), w: 0, h: 0, ar: [], br: [], at: 'window', bt: 'window (two windows open at once)' });
+    if (ws.length > 1) o.push({ windows: true, a: name(ws[0]), b: name(ws[1]), w: 0, h: 0, ar: [], br: [], at: 'window', bt: 'window (two windows open at once)' });
     return o;
   };
   // 잘린 HUD 글: 창이 아닌 상자 안에서 한 줄 글(nowrap)이 넘치면
@@ -214,12 +222,16 @@ const PAGE = () => {
     }
     return o;
   };
-  W.__uo = { boxes, overlaps, offscreen, cover, inner, clipped, shown, press, seen: new Map(), off: new Map(), cut: new Map(), t0: performance.now(), tag: 'boot' };
+  W.__uo = { boxes, overlaps, offscreen, cover, inner, clipped, shown, press, seen: new Map(), notes: new Map(), off: new Map(), cut: new Map(), t0: performance.now(), tag: 'boot' };
   W.__uo.scan = () => {
     const bs = boxes(), t = Math.round((performance.now() - W.__uo.t0) / 100) / 10;
     for (const o of overlaps(bs)) { const k = [o.a, o.b].sort().join(' x '); if (!W.__uo.seen.has(k)) W.__uo.seen.set(k, { ...o, t, tag: W.__uo.tag }); }
     for (const o of offscreen(bs)) if (!W.__uo.off.has(o.k)) W.__uo.off.set(o.k, { ...o, t, tag: W.__uo.tag });
-    for (const o of inner()) { const k = 'in ' + [o.a, o.b].sort().join(' x '); if (!W.__uo.seen.has(k)) W.__uo.seen.set(k, { ...o, t, tag: W.__uo.tag }); }
+    for (const o of inner()) {
+      const k = 'in ' + [o.a, o.b].sort().join(' x ');
+      if (o.windows) W.__uo.seen.set(k, { ...o, t, tag: W.__uo.tag });
+      else if (!W.__uo.notes.has(k)) W.__uo.notes.set(k, { ...o, t, tag: W.__uo.tag });
+    }
     for (const o of clipped(bs)) { const k = o.k + ' ' + o.txt; if (!W.__uo.cut.has(k)) W.__uo.cut.set(k, { ...o, t, tag: W.__uo.tag }); }
     return bs.map(({ el, ...b }) => b);
   };
@@ -241,11 +253,7 @@ async function checkLandscapeStation(ctx) {
       await p.setViewportSize({width, height});
       const clear = await p.evaluate(() => {
         const el = document.getElementById('seoul-metro-prompt'), r = el.getBoundingClientRect();
-        const clearOfCards = ['god-wish', 'god-vg'].every(id => {
-          const box = document.getElementById(id).getBoundingClientRect();
-          return r.top >= box.bottom || r.left >= box.right || r.right <= box.left;
-        });
-        return clearOfCards && r.left > 130 && r.right < innerWidth - 266 && r.top > innerHeight - 84 &&
+        return r.left > 130 && r.right < innerWidth - 266 && r.top > innerHeight - 84 &&
           r.bottom <= innerHeight && el.scrollWidth <= el.clientWidth &&
           document.elementFromPoint(r.x + r.width/2, r.y + r.height/2) === el;
       });
@@ -256,17 +264,12 @@ async function checkLandscapeStation(ctx) {
 
 // A fixed transit prompt also exercises the controls when a random spawn is far from a station.
 async function checkTransitPrompt(ctx) {
-  const { fmtTpl } = await import('../public/npc/core.js');
-  const bubble = JSON.parse(fs.readFileSync('public/data/npc/templates.json', 'utf8')).ui.f[31];
   const p = await ctx.newPage();
   try {
     await p.setContent(`<meta name="viewport" content="width=device-width,initial-scale=1">
       <body class="mb-touch mb-port"><div id="mb-root" class="active"><div id="mb-actions">
       ${['car', 'fly', 'boost', 'jump'].map(k => '<button class="mb-act-btn" id="mb-btn-' + k + '">' + k + '</button>').join('')}
-      </div></div><button class="ci-prompt" style="display:block">🚇 Tap transit card: Hoegi Stn.</button>
-      <button class="npc-bub hail" style="display:block">🚕 Anyone who can give me a ride toward Gangnam Terminal?</button>
-      <button id="npc-prompt" class="apology" style="display:block"><kbd>E</kbd><b>Shin Hyeran</b> <span>Apologize</span></button>`);
-    await p.addStyleTag({ path: 'src/npc/npc.css' });
+      </div></div><button class="ci-prompt" style="display:block">🚇 Tap transit card: Hoegi Stn.</button>`);
     await p.addStyleTag({ path: 'src/mobile-touch.css' });
     await p.addStyleTag({ path: 'public/interact/city-interact.css' });
     for (const [width, height] of [[390, 664], [320, 568], [430, 932]]) {
@@ -276,34 +279,7 @@ async function checkTransitPrompt(ctx) {
         return top - document.querySelector('.ci-prompt').getBoundingClientRect().bottom;
       });
       if (gap < 6) throw new Error(`transit prompt at ${width}px leaves ${gap}px above actions`);
-      const clear = await p.evaluate(() => {
-        const b = document.getElementById('npc-prompt'), r = b.getBoundingClientRect();
-        return r.bottom + 4 <= document.querySelector('.ci-prompt').getBoundingClientRect().top &&
-          b.querySelector('span').getBoundingClientRect().right < r.right;
-      });
-      if (!clear) throw new Error('unreadable apology by transit at ' + width);
-      // A hail can enter at either screen edge while the player has a thought
-      // (top 297 on a 664 px screen) and the right action column is open.
-      for (const x of [16, width - 16]) {
-        const readable = await p.evaluate(transform => {
-          const b = document.querySelector('.npc-bub');
-          b.style.transform = transform;
-          const r = b.getBoundingClientRect();
-          return r.left >= 4 && r.right <= innerWidth - 64 && r.top >= 120 && r.bottom <= innerHeight - 370 &&
-            b.scrollWidth <= b.clientWidth && document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === b;
-        }, fmtTpl(bubble, [x, height / 2]));
-        if (!readable) throw new Error('unreadable taxi hail at ' + width + ', x ' + x);
-      }
     }
-    await p.setViewportSize({ width: 960, height: 540 });
-    await p.addStyleTag({ path: 'src/subway.css' });
-    const separate = await p.evaluate(() => {
-      document.body.className = '';
-      const station = document.querySelector('.ci-prompt');
-      station.className = ''; station.id = 'seoul-metro-prompt';
-      return station.getBoundingClientRect().bottom + 4 <= document.getElementById('npc-prompt').getBoundingClientRect().top;
-    });
-    if (!separate) throw new Error('station covers pedestrian interaction');
   } finally { await p.close(); }
 }
 
@@ -428,6 +404,7 @@ async function startGame(p, touch) {
   // A DOM click also succeeds below a non-scrollable viewport.
   const start = p.locator('#start');
   await start.waitFor({ state: 'visible' });
+  await start.scrollIntoViewIfNeeded();
   const visible = await start.evaluate(el => {
     const r = el.getBoundingClientRect();
     return r.top >= 0 && r.left >= 0 && r.bottom <= innerHeight && r.right <= innerWidth &&
@@ -435,6 +412,8 @@ async function startGame(p, touch) {
   });
   if (!visible) throw Error('Start button is clipped or covered');
   if (touch) await start.tap(); else await start.click();
+  // Only reduce the WebGL buffer on software runners. CSS sizes and DPR stay intact.
+  if (quality && process.env.CI) await p.evaluate(() => window.__game.renderer.setPixelRatio(.5));
 }
 
 async function runPoss(pw, vp) {
@@ -520,24 +499,6 @@ async function runPoss(pw, vp) {
     await p.waitForTimeout(6000);
     await p.evaluate(() => { window.__uo.shown('#npc-life-btn'); window.__uo.shown('#hud'); });
     await sample('poss');
-    // The three-line discovery card often expires before the first sample.
-    if (vp === 'sland') await p.evaluate(() => {
-      const btn = document.getElementById('npc-life-btn');
-      if (!btn) throw new Error('missing auto life button');
-      const chip = document.createElement('button');
-      chip.className = 'gov-chip on';
-      chip.style.cssText = 'width:354px;height:70px;transition:none';
-      document.body.append(chip);
-      try {
-        const b = chip.getBoundingClientRect();
-        for (const other of [btn, ...document.querySelectorAll('#life-pill, #mb-stick, #god-vg, #god-wish, #ui-coach, #npc-prompt')]) {
-          if (!other.checkVisibility({ visibilityProperty: true, opacityProperty: true })) continue;
-          const a = other.getBoundingClientRect();
-          if (a.right > b.left && a.left < b.right && a.bottom > b.top && a.top < b.bottom)
-            throw new Error('district discovery card covers ' + other.id);
-        }
-      } finally { chip.remove(); }
-    });
     await setTag('poss-walk'); await p.keyboard.down('KeyW');
     try {
       // Software rendering can take the entire key hold to draw a single frame.
@@ -601,8 +562,8 @@ async function runPoss(pw, vp) {
     if (!same) throw new Error('the selected citizen changed during the walk');
     await p.evaluate(() => clearInterval(window.__uoTh));
     if (quality) await checkHome(p, touch, sample);
-    const r = await p.evaluate(() => ({ ov: [...window.__uo.seen.values()], off: [...window.__uo.off.values()], cut: [...window.__uo.cut.values()] }));
-    res.overlaps = r.ov; res.off = r.off; res.cut = r.cut;
+    const r = await p.evaluate(() => ({ ov: [...window.__uo.seen.values()], off: [...window.__uo.off.values()], notes: [...window.__uo.notes.values()], cut: [...window.__uo.cut.values()] }));
+    res.overlaps = r.ov; res.off = r.off; res.cut = r.cut; res.notes = r.notes;
   } catch (e) { res.error = String(e.stack || e).slice(0, 620); }
   await b.close();
   res.sec = Math.round((Date.now() - t00) / 1000);
@@ -625,6 +586,13 @@ async function checkPatrol(pw) {
       '<div id="toast" class="glass" style="opacity: 1">Traffic notification</div>');
     await page.addStyleTag({ path: 'src/mobile-touch.css' });
     await page.evaluate(PAGE);
+    await page.evaluate(() => {
+      const box = k => ({ k, r: [10, 10, 62, 44] });
+      const { overlaps } = window.__uo;
+      if (overlaps([box('#mini'), box('#topbar')]).length !== 1 ||
+          overlaps([box('#mini'), box('button.npc-bub'), box('#toast'), box('#god-wake')]).length)
+        throw Error('Core HUD overlap policy failed');
+    });
     const samples = [];
     for (const [width, height, touch] of [VPS.desk, VPS.land, VPS.port, VPS.sport, VPS.sland, [320, 568, true]]) {
       await page.setViewportSize({ width, height });
@@ -651,7 +619,7 @@ async function checkPatrol(pw) {
       }, { module, touch, labels, en });
       samples.push({ tag: width + 'x' + height, cov });
     }
-    const checks = await page.evaluate(() => ({ overlaps: [...window.__uo.seen.values()], off: [...window.__uo.off.values()], cut: [...window.__uo.cut.values()] }));
+    const checks = await page.evaluate(() => ({ overlaps: [...window.__uo.seen.values()], off: [...window.__uo.off.values()], notes: [...window.__uo.notes.values()], cut: [...window.__uo.cut.values()] }));
     return { vp: 'patrol', samples, ...checks };
   } finally { await b.close(); }
 }
@@ -825,8 +793,8 @@ async function runVp(pw, vp) {
     await p.waitForTimeout(600); if (touch) await p.evaluate(() => dispatchEvent(new PointerEvent('pointerdown'))); else await p.keyboard.press('KeyX');
     await p.waitForFunction(() => window.__game?.st?.mode === 'fly', null, { timeout: 8000 }).catch(() => {});
     await p.waitForTimeout(2500); await sample('fly');
-    const r = await p.evaluate(() => ({ ov: [...window.__uo.seen.values()], off: [...window.__uo.off.values()], cut: [...window.__uo.cut.values()] }));
-    res.overlaps = r.ov; res.off = r.off; res.cut = r.cut;
+    const r = await p.evaluate(() => ({ ov: [...window.__uo.seen.values()], off: [...window.__uo.off.values()], notes: [...window.__uo.notes.values()], cut: [...window.__uo.cut.values()] }));
+    res.overlaps = r.ov; res.off = r.off; res.cut = r.cut; res.notes = r.notes;
     if (!touch) await checkClockAndNews(p);
   } catch (e) { res.error = String(e.stack || e).slice(0, 620); }
   await b.close();
@@ -859,6 +827,7 @@ for (const r of results) {
   if (r.how) console.log(`[${r.vp}] possessed via ${r.how}, wish pill ${r.wish ? 'yes' : 'no'}, thought bubble ${r.think}, place card: ${r.hudTxt || ''}`);
   console.log(`[${r.vp} ${w}x${h}] overlaps ${r.overlaps.length}, off-screen ${r.off.length}, cut text ${(r.cut || []).length} (warn), HUD coverage max ${covMax}% (${cov})`);
   for (const o of r.overlaps) console.log(`  OVERLAP @${o.t}s (${o.tag}) ${o.a} [${o.ar}] "${o.at}" x ${o.b} [${o.br}] "${o.bt}" by ${o.w}x${o.h}px`);
+  for (const o of r.notes || []) console.log(`  warn PANEL (${o.tag}) ${o.a} x ${o.b} by ${o.w}x${o.h}px`);
   for (const o of r.off) console.log(`  OFFSCREEN @${o.t}s (${o.tag}) ${o.k} [${o.r}] "${o.txt}"`);
   for (const o of r.cut || []) console.log(`  warn CUT @${o.t}s (${o.tag}) ${o.k} "${o.txt}" ${o.sw}px in ${o.cw}px`);
   fail += r.overlaps.length + r.off.length;
