@@ -90,7 +90,7 @@ T.onTeleport(st.pos);
 // browser stubs for the citizen manager (as scripts/bench-npc-traffic.mjs) and its bundle library (src/lazy-entry.js extMod)
 const controls = new Map();
 const control = selector => controls.get(selector) || controls.set(selector, element()).get(selector);
-const element = () => ({ style: {}, classList: { toggle() {} }, appendChild() {}, querySelector: control, remove() {}, addEventListener() {}, blur() {} });
+const element = () => ({ style: {}, classList: { toggle() {}, add() {}, remove() {}, contains: () => false }, appendChild() {}, append() {}, prepend() {}, before() {}, after() {}, querySelector: control, querySelectorAll: () => [], setAttribute() {}, remove() {}, addEventListener() {}, blur() {} });
 globalThis.document = { body: element(), createElement: element, getElementById: () => element(), baseURI: pathToFileURL(PUB).href + '/', activeElement: null };
 const events = new EventTarget();
 for (const k of ['addEventListener', 'removeEventListener', 'dispatchEvent']) globalThis[k] = events[k].bind(events);
@@ -339,7 +339,10 @@ Object.assign(localStorage, { getItem: k => storage.get(k) ?? null, setItem: (k,
   // Give the player enough time to read a reply. An open drawer cannot
   // hold somebody in traffic or during their commute.
   const stop = friend.x;
-  assert.ok(npc.openDrawer(uid));
+  // the drawer UI loads on first use (npc.js ensureUI): the first call starts the load, a later one opens it
+  let opened = npc.openDrawer(uid);
+  for (let i = 0; !opened && i < 100; i++) { await new Promise(r => setTimeout(r, 20)); opened = npc.openDrawer(uid); }
+  assert.ok(opened, 'the drawer opens once its UI has loaded');
   walk(240);
   assert.equal(friend.x,stop,'the conversation is still in reach four seconds later');
   friend.activity = 'commute_transit';
