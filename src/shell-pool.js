@@ -259,5 +259,14 @@ export function createShellPool(root, scene, present) {
     }
     upF = -1;
   }
-  return { prime, prepare, stage, free, recolor, get pending() { return pending.size; } };
+  // A paused photo has no frame loop. Spend one frame's allowance, then let
+  // the renderer allocate new buffer pages only if no queued range could move.
+  function advance(renderer, camera) {
+    if (!pending.size) return true;
+    if (!gl) return false;
+    upF = -1;
+    upload(renderer, camera);
+    return upB > 0;
+  }
+  return { prime, advance, prepare, stage, free, recolor, get pending() { return pending.size; } };
 }

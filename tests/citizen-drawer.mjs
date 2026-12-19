@@ -868,9 +868,9 @@ try {
   assert.equal(await offer(20.95,1),false,'leaving in 4.5 seconds');
   const answer = page.locator('#ph .call .yes'), agree = page.locator('#ph .call .btn.g');
   async function takeCall() {
-    // Both the phone and the answer button move continuously while ringing.
-    const b = await answer.boundingBox();
-    await page.touchscreen.tap(b.x+b.width/2,b.y+b.height/2);
+    // Since d1b99e24 the answer button stands still while ringing, but the phone slides in first:
+    // tap() waits until the button has stopped (a box read during the slide was off screen).
+    await answer.tap();
     await agree.waitFor();
   }
   assert.ok(await offer(19.625));

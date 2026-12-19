@@ -8,6 +8,8 @@
 
 서초대로에서는 부띠크 모나코, 강남빌딩, 그레이츠 강남의 도로 쪽 입면과 뒷면을 나눠 만들었다. 부띠크 모나코는 저층부 네 층 위에서 23개 층의 윤곽을 나눠 15곳을 비웠다. 빈 공간의 층과 폭, 정원, 난간, 연결 통로 다섯 곳은 사진을 바탕으로 추정했다. 블렌더에서 쓰는 외곽선과 게임에서 착지를 판정하는 면은 같은 층별 도면을 쓴다.
 
+테헤란로와 남쪽 골목 13동은 모델 다섯 개로 나누었다. 테헤란로 108, 111, 116, 119, 120번과 테헤란로4길 6번의 높이는 추정이다. 119번은 공사 중인 모습으로, 20층 계획을 바탕으로 84 m로 추정했다. 크레인 위치와 작업 진도는 추정이며 가로대 충돌은 열두 구간으로 단순화했다. 이전 건물 상점 일곱 곳은 이 부지에서 제외했다.
+
 여의도 LG 트윈타워는 강 쪽의 계단식 입면과 두 동 사이의 저층부를, FKI타워는 접힌 외벽과 회관, 연결 통로를 같은 좌표로 만든다. 압구정로데오역 갤러리아 서관은 두 모서리를 감싸는 유리 원판과 야간 발광에 서로 다른 UV 좌표를 쓴다.
 
 아래 출처의 높이와 외형을 참고했다. 대장에 없는 층별 높이와 옥상 설비, 외벽 깊이, 뒷면, 창문, 조명, 반사, 실내, 출입문 위치는 추정이다. 간판 데이터는 기존 상점 자료를 따르며 현 입점 여부는 별도로 확인되지 않았다. 화면 그림과 무늬는 코드로 그린다. 사진과 상표 이미지를 배포하지 않는다.
@@ -20,9 +22,11 @@ In Gangnam, the chunk supplies the terrain, address, footprint, roof and street-
 
 On Seocho-daero, Boutique Monaco, Gangnam Building and Greits Gangnam have separate street and service elevations. Above Boutique Monaco's four-storey podium the contours of 23 floors leave 15 voids. The levels and widths of those voids, planting, railings and five crossings are estimates from photos. The cladding in Blender and the game's landing surfaces share the same floor plans.
 
+Five models cover thirteen buildings along Teheran-ro and its southern side street. Heights at 108, 111, 116, 119 and 120 Teheran-ro and 6 Teheran-ro 4-gil are estimates. No. 119 depicts construction in progress, with an estimated height of 84 m based on a plan for twenty storeys. The crane position and stage of work are estimates. Twelve collision segments approximate the jib. Seven listings from the previous building were removed from the site.
+
 The LG Twin Towers use a stepped profile facing the river and a lower glazed link. FKI Tower, its folded facade, conference hall and bridge share one local frame. At Galleria West, by Apgujeong Rodeo Station, the glass discs wrap around both corners with separate UV coordinates for the daytime finish and night lighting.
 
-Heights and profiles are based on the sources below. Unpublished storey heights, rooftop equipment, facade depth, rear elevations, panes, lighting, reflections, interiors and door positions are estimates. Shop records retain their original status. Current occupancy has not been independently verified. Artwork and surface patterns are procedural. Photos and brand images are excluded.
+Heights and profiles are based on the sources below. Unpublished storey heights, rooftop equipment, facade depth, rear elevations, panes, lighting, reflections, interiors and door positions are estimates. Current occupancy has not been independently verified. Artwork and surface patterns are procedural. Photos and brand images are excluded.
 
 ## 제작 / Rebuild
 
@@ -47,6 +51,11 @@ blender -b --factory-startup --python-use-system-env --python-exit-code 1 -P scr
 blender -b --factory-startup --python-use-system-env --python-exit-code 1 -P scripts/blender/station_gangnam_yuhwa.py
 blender -b --factory-startup --python-use-system-env --python-exit-code 1 -P scripts/blender/station_gangnam_monaco.py
 blender -b --factory-startup --python-use-system-env --python-exit-code 1 -P scripts/blender/station_gangnam_greits.py
+blender -b --factory-startup --python-use-system-env --python-exit-code 1 -P scripts/blender/station_gangnam_cambridge.py
+blender -b --factory-startup --python-use-system-env --python-exit-code 1 -P scripts/blender/station_gangnam_central.py
+blender -b --factory-startup --python-use-system-env --python-exit-code 1 -P scripts/blender/station_gangnam_teheran.py
+blender -b --factory-startup --python-use-system-env --python-exit-code 1 -P scripts/blender/station_gangnam_kb.py
+blender -b --factory-startup --python-use-system-env --python-exit-code 1 -P scripts/blender/station_gangnam_gukgiwon.py
 blender -b --factory-startup --python-use-system-env --python-exit-code 1 -P scripts/blender/block_meritz.py -- public/models/heroes/meritz-tower.glb
 node scripts/compress-heroes.mjs public/models/heroes/meritz-tower.glb
 node scripts/watermark-assets.mjs --all
@@ -73,3 +82,6 @@ node tests/gangnam-station.mjs
 * 옥외 화면 규격과 현장 사진 / Display dimensions and street views. [규정빌딩](https://www.paad.co.kr/media/kyujung-gangnam/) 28 x 8 m, [씨티빌딩](https://www.paad.co.kr/media/gvison-gangnam/) 24.4 x 8.6 m, [점프밀라노](https://adtype.work/gangnam-jump-milano-billboard-ad) 11.2 x 20 m, [스타플렉스](https://adtype.work/gangnam-gm-live-billboard-ad) 25 x 12 m. 설치 높이와 곡률, 지지대는 추정이다. Mounting heights, radii and supports are estimates.
 * 서초대로 397 부띠크 모나코 / Boutique Monaco. [한국건축가협회, 층수와 비운 공간 / Korean Institute of Architects, storeys and voids](https://www.kia.or.kr/data/works.php?code=works&idx=15686&page=17&ptype=view), [대장 높이 / register height 105.9 m](https://zippoom.com/부동산/서울-서초구-서초동-부띠크모나코/xiq9mn), [저층부 / podium](https://images.skyscrapercenter.com/building/boutiquemonaco_base_mg.jpg), [모서리와 정원 / corner cuts and gardens](https://s3.amazonaws.com/images.skyscrapercenter.com/thumbs/31722_500x650.jpg).
 * 서초대로 396 [강남빌딩 / Gangnam Building](https://www.drawingcorp.co.kr/building/216), [높이 / height 83.1 m](https://juso.zzxxccvv.com/a/서울/서초구/서초대로/396). 서초대로 398 [그레이츠 강남 / Greits Gangnam](https://www.shalphareit.com/kr/sub/portfolio/assets_detail.php?idx=240), [높이 / height 81.4 m](https://tong.teamtiger.co.kr/b/18729/).
+* 테헤란로 입면과 출입구 / Teheran-ro elevations and entrances. [캠브리지 / Cambridge](https://www.shalphareit.com/kr/sub/portfolio/assets_detail.php?idx=242), [109번 / no. 109](https://gajaseoul.com/en/store/gattensushi_gangnam), [목화밀라트 / Mokhwa Millat](https://honorsgroupcorp.com/property/역삼동-목화밀라트-오피스텔-월세/), [강남역 센트럴 푸르지오 시티 / Central Prugio City](https://v.daum.net/v/20210530060513137), [역삼빌딩 / Yeoksam](https://drawingoffice.co.kr/insights/167), [동경빌딩 / Donggyeong](https://www.drawingcorp.co.kr/building/243), [상경빌딩 / Sanggyeong](https://www.drawingcorp.co.kr/building/430), [KB](https://www.drawingcorp.co.kr/building/2125).
+* 테헤란로 대장 높이 / Teheran-ro register heights. [109](https://juso.zzxxccvv.com/a/서울/강남구/테헤란로/109) 40.2 m, [110](https://juso.zzxxccvv.com/a/서울/강남구/테헤란로/110) 83.6 m, [113](https://juso.zzxxccvv.com/a/서울/강남구/테헤란로/113) 83.6 m, [114](https://juso.zzxxccvv.com/a/서울/강남구/테헤란로/114) 80.9 m, [115](https://juso.zzxxccvv.com/a/서울/강남구/테헤란로/115) 66.3 m, [117](https://juso.zzxxccvv.com/a/서울/강남구/테헤란로/117) 85.8 m, [121](https://juso.zzxxccvv.com/a/서울/강남구/테헤란로/121) 55.7 m.
+* 테헤란로 119 / 119 Teheran-ro. [20층 계획 / 20-storey plan](https://www.bluepinrealty.co.kr/buildings/역삼동-국기원가서리-신축), [공사 현장 사진 / site photograph](https://gall.dcinside.com/mgallery/board/view/?id=kcity&no=2404&page=1).

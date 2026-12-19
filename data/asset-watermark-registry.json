@@ -4,8 +4,8 @@
   "repo": "https://github.com/yj-yu/koreaworld-rpg",
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
-  "totalAssets": 1765,
-  "layer2Assets": 1660,
+  "totalAssets": 1770,
+  "layer2Assets": 1665,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -9337,6 +9337,64 @@
       ]
     },
     {
+      "path": "models/heroes/gangnam-cambridge.glb",
+      "watermarkId": "models/heroes/gangnam-cambridge.glb",
+      "sha256": "90187c084f7111cb92a7a3228f40167f3a178a49f83b309757a08a798e6de65b",
+      "bytes": 1020372,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1926,
+      "matchedBits": 1773,
+      "matchRate": 0.920561,
+      "zScore": 36.9136,
+      "tris": 15128,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0018616342,
+            0.0018616342,
+            0.0018616342
+          ],
+          "t": [
+            -35.9331131,
+            -7.06676054,
+            -60.5457115
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/gangnam-central.glb",
+      "watermarkId": "models/heroes/gangnam-central.glb",
+      "sha256": "8fad53901bad391045de361e1557dac8151e89f8c896df4d92a9154476abae2c",
+      "bytes": 1172660,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 3010,
+      "matchedBits": 2969,
+      "matchRate": 0.986379,
+      "zScore": 53.3688,
+      "tris": 19773,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0011516735,
+            0.0011516735,
+            0.0011516735
+          ],
+          "t": [
+            -30.1337852,
+            -4.02220345,
+            -20.962204
+          ]
+        }
+      ]
+    },
+    {
       "path": "models/heroes/gangnam-city.glb",
       "watermarkId": "models/heroes/gangnam-city.glb",
       "sha256": "eb51097a0698deb65699aecb8cd55fd95cb150dcf6da1a987146093d4fbc3aeb",
@@ -9472,6 +9530,64 @@
             0.8774271011352539,
             65.8019769191742,
             1.6433582305908203
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/gangnam-gukgiwon.glb",
+      "watermarkId": "models/heroes/gangnam-gukgiwon.glb",
+      "sha256": "b12898de95018c3ced8cb9f032148f9e4430b3fe5abc80d3bd24e04d9e3ebde7",
+      "bytes": 1250144,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1512,
+      "matchedBits": 1260,
+      "matchRate": 0.833333,
+      "zScore": 25.923,
+      "tris": 14906,
+      "quantTransforms": [
+        {
+          "s": [
+            0.00172537472,
+            0.00172537472,
+            0.00172537472
+          ],
+          "t": [
+            -29.6536617,
+            -5.0908823,
+            -20.9360924
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/gangnam-kb.glb",
+      "watermarkId": "models/heroes/gangnam-kb.glb",
+      "sha256": "f0d32e927fd5923afb58d349298914512c933b932571da205657ae6e21dcd399",
+      "bytes": 1267348,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 3066,
+      "matchedBits": 2914,
+      "matchRate": 0.950424,
+      "zScore": 49.8813,
+      "tris": 21374,
+      "quantTransforms": [
+        {
+          "s": [
+            0.00160236377,
+            0.00160236377,
+            0.00160236377
+          ],
+          "t": [
+            -50.7411423,
+            -7.4937377,
+            -18.2480946
           ]
         }
       ]
@@ -9658,6 +9774,35 @@
             -30.74017555680001,
             2.7885582956000006,
             -92.25025566400001
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/gangnam-teheran.glb",
+      "watermarkId": "models/heroes/gangnam-teheran.glb",
+      "sha256": "94f77a9df23a3217848063371a50ef099f3a0663a512529769c8da5f4f09cf58",
+      "bytes": 1088596,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 2302,
+      "matchedBits": 2167,
+      "matchRate": 0.941355,
+      "zScore": 42.3517,
+      "tris": 14878,
+      "quantTransforms": [
+        {
+          "s": [
+            0.00169742212,
+            0.00169742212,
+            0.00169742212
+          ],
+          "t": [
+            -56.1664352,
+            -7.84351349,
+            -17.0893593
           ]
         }
       ]
