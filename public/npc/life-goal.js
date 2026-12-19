@@ -28,41 +28,74 @@ export const NOT_FOR = {
 NOT_FOR.social_chat = NOT_FOR.cafe_break;
 NOT_FOR.lunch_local = /협회|조합|연합회|사무소|사무실|연구소|재단|법인|학원|교회|성당|센터$|협동/;
 export function pickShop(list, act, ax, az, R, open = () => true) {
-  const no = NOT_FOR[act];
-  for (const kinds of SHOP_KINDS[act] || []) {
-    let best = null, bs = Infinity;
-    for (const s of list) {
-      if (!kinds.includes(s.k) || no?.test(s.name)) continue;
-      const d = hyp((s.x ?? s.sx) - ax, (s.z ?? s.sz) - az);
-      if (d > R || !open(s)) continue;
-      const sc = d + (s.sign ? 0 : 60);
-      if (sc < bs) { bs = sc; best = s; }
-    }
-    if (best) return best;
-  }
+  for (const kinds of SHOP_KINDS[act] || []) { const s = pickKind(list, act, kinds, ax, az, R, open); if (s) return s; }
   return null;
 }
+export function pickKind(list, act, kinds, ax, az, R, open = () => true) {
+  const no = NOT_FOR[act];
+  let best = null, bs = Infinity;
+  for (const s of list) {
+    if (!kinds.includes(s.k) || no?.test(s.name)) continue;
+    const d = hyp((s.x ?? s.sx) - ax, (s.z ?? s.sz) - az);
+    if (d > R || !open(s)) continue;
+    const sc = d + (s.sign ? 0 : 60);
+    if (sc < bs) { bs = sc; best = s; }
+  }
+  return best;
+}
+// 15차 비평: 목표가 두 가게 사이를 오갔다 (20번 중 16번 움직임, 9번은 A, B, A, B).
+//   간판 없는 가게를 고르면 그 청크 간판이 실릴 때 다시 골랐고, 청크가 시야 밖으로 나가면 그 가게가 다시 후보가 됐다.
+//   그래서 (1) 한 번 만든 청크 간판은 시야 밖으로 나가도 기억하고(최근 64 청크), (2) 간판이 곧 실릴 청크(플레이어 640 m 안)가 있으면
+//   기다렸다가 간판 가게에서 고르고, (3) 한 일과 칸에서 고른 목표는 끝까지 지키며, 간판 없는 목표는 간판이 실리면
+//   60 m 안 같은 이름 간판으로만 다듬고, 없으면 그 가게를 칸의 제외 목록에 넣어 다시 고르지 않는다 (track).
+export const shopId = s => s.name + '@' + Math.round(s.sx ?? s.x) + ',' + Math.round(s.sz ?? s.z);
 
 export function createLifeGoals(g, ci) {
   const re = ci.shop.map(([k, r]) => [k, r && new RegExp(r, 'i')]), raw = new Map(), kc = new Map();
   const kind = (name, cat) => { const key = cat + name; let k = kc.get(key); if (k === undefined) { k = kindOf(re, ci.notFood, name, cat); if (kc.size > 5000) kc.clear(); kc.set(key, k); } return k; };
-  // 반경 R 안의 가게 목록과, 아직 받는 중인 청크가 있는지
-  // 14차 비평: 간판 없는 가게(청크 가게 목록에만 있음)를 목표로 두면 E로 들어갈 수 없고 옥상 엘리베이터가 E를 가져갔다 (14번 중 4번).
-  //   간판이 이미 만들어진 청크의 간판 없는 가게는 목표로 두지 않는다 (아직 간판을 받는 청크의 가게는 잠시 목표로 두고, 간판이 실리면 다시 고른다. 40 m 앞까지 와도 간판이 없으면 뺀다)
-  function near(x, z, R, px, pz) {
-    const out = [], seen = [], built = new Set();
-    let wait = false;
-    for (const grp of g.streamer?.root?.children || []) for (const o of grp.children) for (const s of o.userData.signInfo || []) {
-      built.add(Math.floor(s[0] / CS) + ',' + Math.floor(s[1] / CS));
-      if (hyp(s[0] - x, s[1] - z) > R + 60) continue;
-      seen.push(s);
-      if (s[7] > 1 || hyp(s[0] - x, s[1] - z) > R) continue;
-      const k = kind(s[3], s[4]);
-      // 간판은 외벽에 붙어 있으므로 바깥쪽(법선)으로 1 m 나온 보도 쪽이 서는 자리 (E 안내 반경 5 m 안)
-      const n = hyp(s[5], s[6]) || 1;
-      out.push({ name: s[3], k, sx: s[0], sz: s[1], nx: s[5] / n, nz: s[6] / n, sign: 1 });
+  const ck = (x, z) => Math.floor(x / CS) + ',' + Math.floor(z / CS);
+  // 만든 청크 간판 기억 (청크 키 -> signInfo 행들). 간판 메시마다 가장 많은 간판이 든 청크로 묶는다
+  const signs = new Map(), done = new Map(), mk = new WeakMap();
+  const lru = (m, k, v, cap) => { m.delete(k); m.set(k, v); while (m.size > cap) m.delete(m.keys().next().value); };
+  function harvest() {
+    for (const grp of g.streamer?.root?.children || []) for (const o of grp.children) {
+      const a = o.userData.signInfo; if (!a?.length) continue;
+      let key = mk.get(o);
+      if (key == null) {
+        const n = new Map(); for (let i = 0; i < a.length; i += 7) { const k = ck(a[i][0], a[i][1]); n.set(k, (n.get(k) || 0) + 1); }
+        let bc = 0; for (const [k, c] of n) if (c > bc) { bc = c; key = k; }
+        mk.set(o, key);
+      }
+      if (signs.get(key) !== a) lru(signs, key, a, 64);
     }
+  }
+  // 청크 간판 상태: 2 만듦(기억 포함, 간판이 없는 청크도), 1 곧 만듦(플레이어 640 m 안), 0 아직 (다가가야 만듦)
+  function state(tx, tz, px, pz) {
+    const key = tx + ',' + tz;
+    if (signs.has(key) || done.has(key)) return 2;
+    const v = g.streamer?.signState?.(tx, tz) || 0;
+    if (v === 2) { lru(done, key, 1, 600); return 2; }
+    // 아직 안 실린 청크도 플레이어 450 m 안(저사양 가까운 청크 반경 520 m 안)이면 곧 실리고 간판을 만든다
+    const dc = Number.isFinite(px) ? hyp((tx + .5) * CS - px, (tz + .5) * CS - pz) : 0;
+    return v === 1 && dc <= 640 || v === 0 && Number.isFinite(px) && dc <= 450 ? 1 : 0;
+  }
+  const signRow = s => { const n = hyp(s[5], s[6]) || 1; return { name: s[3], k: kind(s[3], s[4]), cat: s[4], sx: s[0], sz: s[1], nx: s[5] / n, nz: s[6] / n, sy: s[2], sign: 1 }; };
+  function eachSign(x, z, R, f) {
+    for (let tx = Math.floor((x - R) / CS) - 1; tx <= Math.floor((x + R) / CS) + 1; tx++) for (let tz = Math.floor((z - R) / CS) - 1; tz <= Math.floor((z + R) / CS) + 1; tz++)
+      for (const s of signs.get(tx + ',' + tz) || []) if (hyp(s[0] - x, s[1] - z) <= R) f(s);
+  }
+  // 반경 R 안의 가게 목록, 가게 목록을 받는 중인지(wait), 곧 간판이 실릴 청크가 있는지(soon)
+  // 14차 비평: 간판 없는 가게(청크 가게 목록에만 있음)를 목표로 두면 E로 들어갈 수 없다.
+  //   간판을 만든 청크의 가게는 간판으로만 (간판이 없으면 지하상가나 저사양 간판 상한으로 E로 들어갈 수 없는 가게)
+  function near(x, z, R, px, pz) {
+    harvest();
+    const out = [], seen = [];
+    let wait = false, soon = false;
+    eachSign(x, z, R + 60, s => { seen.push(s); if (s[7] <= 1 && hyp(s[0] - x, s[1] - z) <= R) out.push(signRow(s)); });
     for (let tx = Math.floor((x - R) / CS); tx <= Math.floor((x + R) / CS); tx++) for (let tz = Math.floor((z - R) / CS); tz <= Math.floor((z + R) / CS); tz++) {
+      const v = state(tx, tz, px, pz);
+      if (v === 2) continue;
+      if (v === 1) soon = true;
       const key = tx + ',' + tz;
       if (!raw.has(key)) {
         raw.set(key, null);
@@ -70,20 +103,16 @@ export function createLifeGoals(g, ci) {
       }
       const rows = raw.get(key);
       if (!rows) { wait = true; continue; }
-      if (built.has(key)) continue;
       for (const r of rows) {
         const name = r[4], cat = r[3];
         if (typeof name !== 'string' || hyp(r[0] - x, r[1] - z) > R) continue;
-        // 같은 가게 간판이 이미 있으면 간판 쪽만. 둘레 간판이 이미 만들어졌는데 이 가게 간판이 없으면
-        //   (저사양 기기는 청크마다 간판 400개까지) E로 들어갈 수 없으니 뺀다
-        if (seen.some(s => hyp(s[0] - r[0], s[1] - r[1]) < (s[3] === name ? 300 : 45))) continue; // 같은 이름 간판이 둘레에 있으면 그 간판 쪽 (가게 목록과 간판 자리가 수십 m 어긋나기도 함)
-        // 바로 앞(40 m)까지 와도 간판이 없으면 지하상가처럼 간판이 없는 가게라 E로 들어갈 수 없다
-        if (hyp(r[0] - px, r[1] - pz) < 40) continue;
-        out.push({ name, k: kind(name, cat), x: r[0], z: r[1] });
+        // 같은 이름 간판이 둘레(300 m)에 있으면 그 간판 쪽 (가게 목록과 간판 자리가 수십 m 어긋나기도 함), 다른 간판 45 m 안이면 이미 간판을 만든 자리
+        if (seen.some(s => hyp(s[0] - r[0], s[1] - r[1]) < (s[3] === name ? 300 : 45))) continue;
+        out.push({ name, k: kind(name, cat), cat, x: r[0], z: r[1] });
       }
     }
     while (raw.size > 96) raw.delete(raw.keys().next().value);
-    return { out, wait };
+    return { out, wait, soon };
   }
   // 14차 비평: 서는 자리는 간판 앞 보도. 간판 방향이 건물 안쪽을 가리키면(목표가 벽 안이라 순간이동이 몇 m 밀어냄) 반대쪽으로
   const inBldg = (x, z) => { const r = g.coll?.roofAt?.(x, z, Infinity), h = g.heightAt?.(x, z); return Number.isFinite(r) && Number.isFinite(h) && r > h + 2; };
@@ -94,25 +123,44 @@ export function createLifeGoals(g, ci) {
     return Object.assign(s, { x: s.sx + s.nx * d, z: s.sz + s.nz * d });
   }
   const openAt = h => s => isOpenAt(s.k, h, ci, Date.now(), s.name + '@' + Math.round(s.sx ?? s.x) + ',' + Math.round(s.sz ?? s.z));
+  // act의 가게 목표. 돌려줌: 가게 { name, k, x, z, sign } | null(둘레에 없음) | undefined(자료나 간판을 기다리는 중)
+  //   o.rej: 이 칸에서 뺀 가게(shopId), o.late: 30초 넘게 기다렸으면(느린 기기) 간판을 더 기다리지 않는다
+  function shop(act, ax, az, h, px, pz, o = {}) {
+    if (!SHOP_KINDS[act]) return null;
+    const op = openAt(h), ok = s => !o.rej?.has(shopId(s)) && op(s), C = [[ax, az, 400], [ax, az, 1000]], got = [];
+    if (Number.isFinite(px)) C.push([px, pz, 1000]);
+    for (const [x, z, R] of C) got.push(near(x, z, R, px, pz));
+    // 종류 묶음 순서 > 간판 > 일과 자리 400 m, 1 km, 지금 자리 1 km. 고른 반경 안(앞 반경 포함)에 곧 실릴 간판이나 받는 중인 목록이 있으면 기다린다
+    const hold = i => !o.late && got.slice(0, i + 1).some(r => r.soon || r.wait);
+    for (const sign of [1, 0]) for (const kinds of SHOP_KINDS[act]) for (let i = 0; i < C.length; i++) {
+      const s = pickKind(got[i].out.filter(s => !s.sign === !sign), act, kinds, C[i][0], C[i][1], C[i][2], ok);
+      if (s) return hold(i) ? undefined : stand(s);
+    }
+    return got.some(r => r.wait) ? undefined : null;
+  }
   return {
-    // act의 가게 목표. 돌려줌: 가게 { name, k, x, z, sign } | null(둘레에 없음) | undefined(자료를 받는 중)
-    shop(act, ax, az, h, px, pz) {
-      if (!SHOP_KINDS[act]) return null;
-      const op = openAt(h);
-      let wait = false;
-      for (const R of [400, 1000]) {
-        const { out, wait: w } = near(ax, az, R, px, pz);
-        const s = pickShop(out, act, ax, az, R, op);
-        if (s) return stand(s);
-        wait ||= w;
+    shop,
+    // 한 일과 칸의 목표를 지킨다. st: 칸마다 새 객체 { t0 }. 돌려줌: 가게 | null (st.none: 둘레에 없음)
+    track(st, act, ax, az, h, px, pz) {
+      const now = Date.now();
+      st.t0 ??= now; st.rej ||= new Set();
+      let s = st.s;
+      if (s?.sign || s?.held || now - (st.t || 0) < 800) return s || null;
+      st.t = now;
+      if (s) {
+        harvest();
+        // 간판이 실리기 전에 가게 앞(15 m)까지 왔으면 그 자리에서 E로 들어간다 (city-interact.js): 그 뒤로는 바꾸지 않는다
+        if (hyp(s.x - px, s.z - pz) < 15 && state(Math.floor(s.x / CS), Math.floor(s.z / CS), px, pz) !== 2) { s.held = 1; return s; }
+        if (state(Math.floor(s.x / CS), Math.floor(s.z / CS), px, pz) !== 2) return s;
+        // 간판이 실렸다: 60 m 안 같은 이름 간판으로 다듬거나, 없으면 이 칸에서 빼고 다시 고른다
+        let b = null, bd = 60;
+        eachSign(s.x, s.z, 60, r => { const d = hyp(r[0] - s.x, r[1] - s.z); if (r[3] === s.name && r[7] <= 1 && d < bd) { bd = d; b = r; } });
+        if (b) return st.s = stand(signRow(b));
+        st.rej.add(shopId(s)); st.s = s = null;
       }
-      if (Number.isFinite(px)) {
-        const { out, wait: w } = near(px, pz, 1000, px, pz);
-        const s = pickShop(out, act, px, pz, 1000, op);
-        if (s) return stand(s);
-        wait ||= w;
-      }
-      return wait ? undefined : null;
+      const r = shop(act, ax, az, h, px, pz, { rej: st.rej, late: now - st.t0 > 30000 });
+      if (r !== undefined) { st.s = r; st.none = r === null; }
+      return st.s || null;
     },
   };
 }

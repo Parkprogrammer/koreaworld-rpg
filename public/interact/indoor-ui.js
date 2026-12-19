@@ -29,7 +29,7 @@ body.hm-in #hm-ui,body.ci-inside #ci-ui{display:flex}`;
   return {
     el: bar,
     // label: 어디인지, list: [[클래스, 글자, 할 일]] (첫 버튼을 '밖으로 나가기'로)
-    draw(label, list) { btns = list; bar.innerHTML = `<b>${esc(label || '')}</b>` + list.map(([c, t], i) => `<button class="${c}" data-u=${i}>${esc(t)}</button>`).join(''); dock(); },
+    draw(label, list) { btns = list; bar.innerHTML = `<b>${Array.isArray(label) ? esc(label[0]) + ' <span data-ps>' + esc(label[1]) + '</span>' : esc(label || '')}</b>` /* [그림, 가게 이름]: 영어 화면에서 가게 이름을 읽는다 (15차 비평) */ + list.map(([c, t], i) => `<button class="${c}" data-u=${i}>${esc(t)}</button>`).join(''); dock(); },
     critic(extra = []) {
       const bad = [];
       if (!active()) return ['not inside'];

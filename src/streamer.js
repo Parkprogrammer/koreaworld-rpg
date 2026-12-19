@@ -1967,6 +1967,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     archNear: (cam, normalNear) => archM?.cameraNear(cam, normalNear) ?? normalNear,
     arch: () => ({ chunks: archC.size, ...(archM?.stats() || { on: ARCH_ON }) }),
     isChunkLoaded: (tx, tz) => loaded.has(chunkKey(tx, tz)),
+    signState: (tx, tz) => { const e = loaded.get(chunkKey(tx, tz)); return !e || e.lod !== 'near' ? 0 : e.signMesh || e.ps === null ? 2 : 1; }, // 간판: 0 없음(먼 청크), 1 만드는 중, 2 다 만듦 (일과 목표 가게, public/npc/life-goal.js)
     prime: shell?.prime,
     get pendingUploads() { return shell?.pending || 0; },
     hasTerrainAt: (x, z) => !!getCachedT(x, z),

@@ -31,6 +31,11 @@ EXCLUDE.add('bdf8e511-5917-47df-87f2-751ecf1d2b36')
 # the surrounding tree canopy. These photo estimates only apply where
 # no height or level count is mapped. The aviary has a dedicated roof.
 SONGDOWON_HEIGHT = {'w718369133': 4.0, 'w718369134': 5.5}
+# The photograph shows low, dark pitched roofs east of Ryongtong. The
+# three adjoining blocks further uphill have no identifiable roof colour.
+# https://www.bulkyo21.com/news/articleView.html?idxno=51670
+RYONGTONG_EAST = {'w1121007713': 6.0, 'w1121007720': 5.5, 'w1121007721': 6.0, 'w1121007722': 5.5}
+RYONGTONG_UPHILL = {'w1121007708': 5.0, 'w1121007709': 5.0, 'w1121007710': 6.5}
 INDUSTRY = re.compile('industrial|warehouse|factory|manufactur|barn|greenhouse|shed|창고|공장')
 CIVIC = re.compile('school|university|college|hospital|civic|government|public|religious|church|temple|cultural|학교|병원|대학|학원|도서관|극장|문화회관')
 BUSINESS = re.compile('commercial|retail|office|hotel|supermarket|kiosk|service|train_station|호텔|백화점|상점|시장')
@@ -71,6 +76,11 @@ def height_of(t, area, estimated, prior, fid=None):
         return SONGDOWON_HEIGHT[fid], 'photoEstimate'
     if estimated:
         return estimated, 'calibrated'
+    if prior and prior > 12:
+        if fid in RYONGTONG_EAST:
+            return RYONGTONG_EAST[fid], 'photoEstimate'
+        if fid in RYONGTONG_UPHILL:
+            return RYONGTONG_UPHILL[fid], 'hillsideEstimate'
     if prior and area > 15:
         return prior, 'gloBFP'
     # Unknown heights outside the calibration domain. Do not infer high rises from area alone.
@@ -235,6 +245,8 @@ def build(tile):
             continue
         height, method = height_of(t, size[i], local.get(fid), matched[i], fid)
         color = ROOFS.get(t.get('roof:colour'))
+        if method == 'photoEstimate' and fid in RYONGTONG_EAST and not t.get('roof:colour'):
+            color = 8
         seen = False
         for footprint in parts_of(polygons[i]):
             for part, elev, source in components(footprint, part_tree, parts, height, method):
