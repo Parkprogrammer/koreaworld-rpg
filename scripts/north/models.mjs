@@ -117,7 +117,26 @@ import * as oldSites from './old-sites.mjs';
 import * as sorae from './sorae.mjs';
 import * as crags from './crags.mjs';
 import * as streets from './munchon.mjs';
+import * as inlandHeritage from './inland-heritage.mjs';
+import * as strandHeritage from './strand-heritage.mjs';
+import * as necropolis from './necropolis.mjs';
+import * as namphoCentre from './nampho-centre.mjs';
+import * as pyongsong from './pyongsong.mjs';
+import * as tokchon from './tokchon.mjs';
+import * as kimchaek from './kimchaek.mjs';
+import * as koryoCarvings from './koryo-carvings.mjs';
+import * as sunchonCentre from './sunchon-centre.mjs';
+import * as huichon from './huichon.mjs';
+import * as tanchon from './tanchon.mjs';
+import * as kaechon from './kaechon.mjs';
+import * as sinphoCentre from './sinpho-centre.mjs';
 const heritage = {
+  ...kaechon, ...sinphoCentre,
+  ...sunchonCentre, ...huichon, ...tanchon,
+  ...koryoCarvings,
+  ...pyongsong, ...tokchon, ...kimchaek,
+  ...namphoCentre,
+  ...inlandHeritage, ...strandHeritage, ...necropolis,
   ...streets,
   ...crags,
   ...haedong, ...songdoHeritage, ...oldSites, ...sorae,
