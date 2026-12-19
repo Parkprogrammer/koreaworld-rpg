@@ -14743,5 +14743,7 @@
   "공공데이터로 만든": "A Playable Open-Data",
   "한국의 디지털 트윈": "Digital Twin of Korea",
   "KO-OP | 공공데이터로 만든 한국의 디지털 트윈": "KO-OP | A Playable Open-Data Digital Twin of Korea",
-  "평양 류경호텔": "Ryugyong Hotel, Pyongyang"
+  "평양 류경호텔": "Ryugyong Hotel, Pyongyang",
+  "기기 성능에 맞춰 도로의 차를 {0}% 줄였어요.": "Fewer cars on the road ({0}% fewer) to keep this device smooth.",
+  "기기에 여유가 생겨 도로의 차를 다시 모두 보여 줘요.": "This device has room again, so all cars are back on the road."
 }
