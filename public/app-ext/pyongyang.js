@@ -691,7 +691,7 @@ function waterfall(stone,[left,bottom,width,height,crest]) {
   return water;
 }
 
-export function createPyongyang({ scene, sites, collider, blocks, models, detail, name = '평양', art, station, registerTread, shared, ink, animate }) {
+export function createPyongyang({ scene, sites, collider, blocks, models, detail, name = '평양', art, station, registerTread, shared, ink, animate, fountains }) {
   const T=globalThis.__game.THREE, group=new T.Group();
   group.name=name;
   const { directory, geo }=decoder(T,models);
@@ -714,6 +714,7 @@ export function createPyongyang({ scene, sites, collider, blocks, models, detail
   const releaseWalls=registerWalls(collider,shapes);
   const clocks=objects.filter(p=>['station','study','kaesonMetro','chongjinStation'].includes(p.key))
     .map(p=>buildingClock(T,group,p));
+  const spray=fountains?.(T,group,sites[0]);
   const skyline=blocks ? distant(T,group,material,blocks) : null;
   group.visible=false;
   scene.add(group);
@@ -786,6 +787,7 @@ export function createPyongyang({ scene, sites, collider, blocks, models, detail
         mesh.name=p.name;mesh.receiveShadow=true;mesh.castShadow=level==='near';
         group.add(mesh);
       }
+      spray?.(pos,hour);
       skyline?.(pos,loaded);
     },
   };

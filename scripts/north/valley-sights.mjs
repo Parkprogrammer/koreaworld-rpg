@@ -105,9 +105,54 @@ function ledge(m,p,rx,rz,h,k,c=0xb5ab96,fixed=false) {
   if(fixed)m.rect(p[0],p[2],1.72*rx,1.69*rz,p[1]+h);
 }
 
-const pineBark=0x584135;
-const boughs=[0x325439,0x314336,0x385c43,0x3d613d,0x2d5346];
+const pineBark=0x725443;
+const boughs=[0x63804d,0x567852,0x5a814f,0x778e51,0x51795e];
 const maple=[0x648345,0x597a39,0x657b48,0x8a9345,0x647b3e,0x4a6e39,0x67814e,0x878745];
+// Mountain pines carry clusters of flattened sprays. Leave gaps between
+// the fans, split their tips and turn the undersides toward the valley.
+function pinePad(m,p,w,h,c,k,rich) {
+  const n=rich?13:8,phase=.77*k;
+  const rim=list(n,i=>{
+    const a=phase+TAU*(i+.186*noise(i+k*6))/n;
+    const r=w*((i%2?.869:1.116)+.161*noise(i*3+k));
+    return shift(p,cos(a)*r,h*(.289*noise(i+k)-.07),sin(a)*r);
+  });
+  const top=shift(p,w*.16*noise(k+4),h*.62,w*.16*noise(k));
+  const base=shift(p,-w*.243,-h*.511,w*.128);
+  for(let i=0;i<n;i++){
+    const a=rim[i],b=rim[(i+1)%n],t=tint(c,1+.113*noise(k*2+i));
+    tri(m,a,b,top,t,leaves);
+    tri(m,b,a,base,tint(t,.89),leaves);
+    if(!rich&&i%4||rich&&i%2)continue;
+    const along=(f,r,y)=>up(mix(p,mix(a,b,f),r),h*y);
+    const e=along(.366,1.436,.086+.083*noise(k*3+i)),v=along(.815,1.264,-.08);
+    const q=mix(a,top,.488),u=mix(b,top,.33);
+    const light=tint(t,1.14);
+    tri(m,q,e,u,light,leaves);
+    tri(m,e,v,u,t,leaves);
+    tri(m,b,v,e,tint(t,.934),leaves);
+    if(rich){
+      const end=along(.23,1.19,-.45);
+      tri(m,a,end,v,t,leaves);
+      tri(m,v,end,mix(base,b,.62),light,leaves);
+    }
+  }
+}
+
+// Short branches break up the skyline of deciduous trees even after the
+// last leaves have fallen. The slopes here are too steep for level roots.
+function bareCrown(m,base,top,h,k){
+  for(let i=0;i<5;i++){
+    const a=2.43*i+k,w=h*(.118+.046*noise(i+k));
+    const x=w*cos(a),z=w*sin(a);
+    const p=mix(base,top,.561+.099*i),q=shift(p,x,.13*h,z);
+    const t=shift(q,x*.786,.111*h,z*.876);
+    m.beam(p,q,.0134*h,0x685241,3);
+    m.beam(q,t,.0072*h,0x806c56,3);
+    m.beam(q,shift(q,x*.47+z*.62,.134*h,z*.47-x*.62),.006*h,0x755c4c,3);
+  }
+}
+
 function frond(m,p,w,h,c,k,n) {
   const ring=list(n,i=>{
     const a=TAU*i/n+.48*k+.241*noise(k+3*i);
@@ -152,6 +197,7 @@ function tree(m,p,h,k,pine=true,lean=0,rich=false,solid=false) {
     m.beam(a,b,h*(.049-.034*i/n),tint(bark,1+.05*i),rich?5:3);
     a=b;
   }
+  if(!pine)bareCrown(m,trunk(.097),trunk(.862),h,k);
   if(solid)m.rect(x,z,.062*h,.062*h,y+h*.56);
   const rays=rich?(pine?8:7):(pine?4:3);
   for(let i=0;i<rays;i++){
@@ -166,12 +212,20 @@ function tree(m,p,h,k,pine=true,lean=0,rich=false,solid=false) {
       if(i%2===0)m.beam(crook,shift(crook,.57*cos(a+1),.05*h,.61*sin(a+1)),.008*h,bark,3);
     }else m.beam(p,end,h*.016,bark,3);
     const leaf=()=>{
-      frond(m,end,h*(pine?.136:.192)*(rich?.87:1.23),h*(pine?.093:.182),color,k+i,rich?7:5);
-      if(rich&&i%2===0)frond(m,up(mix(crook,end,.43),.034*h),h*.106,h*.098,tint(color,.917),k+2*i,5);
+      if(pine){
+        pinePad(m,end,h*(rich?.152:.191),h*.093,color,k+i,rich);
+        if(rich&&i%2===0)pinePad(m,up(mix(crook,end,.43),.075*h),h*.143,h*.087,tint(color,1.107),k+2*i,false);
+      }else{
+        frond(m,end,h*.192*(rich?.87:1.23),h*.182,color,k+i,rich?7:5);
+        if(rich&&i%2===0)frond(m,up(mix(crook,end,.43),.034*h),h*.106,h*.098,tint(color,.917),k+2*i,5);
+      }
     };
     if(pine)leaf();else m.foliage(leaf);
   }
-  if(pine)frond(m,trunk(.877),h*.119,h*.091,tint(color,1.171),k,7);
+  if(pine){
+    pinePad(m,trunk(.864),h*.146,h*.107,tint(color,1.1),k,rich);
+    pinePad(m,trunk(.932),h*.093,h*.069,tint(color,1.174),k+9,false);
+  }
   else m.foliage(()=>frond(m,trunk(.887),h*.219,h*.191,tint(color,1.04),k,6));
 }
 
@@ -889,7 +943,16 @@ function forestEdge(m,p,h,k,pine) {
       frond(m,shift(q,-h*.07,0,-h*.05),h*(pine?.26:.31),h*.197,tint(color,.873),k+8,6);
     }
   };
-  if(pine)crown();else m.foliage(crown);
+  if(!m.near){
+    if(pine)crown();else m.foliage(crown);
+  }else if(pine){
+    pinePad(m,up(top,.092*h),h*.161,h*.164,tint(color,1.114),k+1,false);
+    pinePad(m,up(top,-h*.055),h*.227,h*.171,color,k+6,false);
+    pinePad(m,shift(mix(p,top,.733),-.043*h,0,.026*h),h*.251,h*.149,tint(color,.93),k+7,false);
+  }else{
+    bareCrown(m,p,top,h,k);
+    m.foliage(crown);
+  }
 }
 function stand(m,upper) {
   const rows=upper?high:low;

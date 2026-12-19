@@ -3,7 +3,7 @@ import { TEX, tint } from './model-kit.mjs';
 import { promenade } from './embankment.mjs';
 import { perimeter } from './civic.mjs';
 
-const white=0xe5dfd0, edge=0xf7efdd;
+const edge=0xf7efdd;
 const side=[-1,1];
 
 // Curved hip, raised corners, hip ridges, eave shadow and a separate under-eave frieze.
@@ -74,19 +74,4 @@ export function square(m) {
   }
 }
 
-export function theatre(m) {
-  m.box(0,-7,71,111,-4,15,0xe2d4b9,TEX.office,4.8,4.6);
-  m.rect(0,-7,71,111,22);
-  m.box(0,23,49,55,12,29,0xdfd2b0,TEX.office,5,5);
-  roof(m,0,24,57,62,29,10,0x358477);
-  for(const s of side){
-    m.box(0,s*54,65,23,-4,16,white,TEX.office,3,4);
-    roof(m,0,s*54,74,29,17,7);
-  }
-  m.box(0,-47,72,26,14,21,0xe4d7bc,TEX.office,4,5);
-  roof(m,0,-47,82,39,22,9);
-  m.box(0,-59,56,12,-2,12,0x916956,TEX.screen,4,5);
-  m.box(0,-66,60,10,12,13,white);
-  roof(m,0,-65,65,16,14,4);
-  for(let i=-5;i<=5;i++)m.disc(i*5.5,-69,.67,0,12,0xbf4939,12);
-}
+export { theatre } from './grand-theatre.mjs';
