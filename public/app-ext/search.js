@@ -38,7 +38,9 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
   // Explicit GPS travel and automated destination pickers have their own consent step.
   const choose = i => {
     if (pick || !map.preview) return go(i);
-    map.preview({ label: i[0], detail: i[1], x: i[3], z: i[4] }, () => set(0), () => go(i));
+    const place={ label: i[0], detail: i[1], x: i[3], z: i[4] };
+    if(guide?.viewNote)place.note=guide.viewNote(i,doc);
+    map.preview(place, () => set(0), () => go(i));
   };
   const go = async (i, src, ns) => {
     if (pick) {
@@ -94,7 +96,9 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
     return results;
   };
   let guide;
-  const row = (i,k) => fmt(SR.row, { a: k === ai ? ' class=a' : '', c: i[2], i: k, n: esc(i[0]), s: esc(i[1]), t: i[5] || '', d: dist(i).toFixed(1) });
+  // 17차: 영어 화면의 이름은 사전이나 로마자로, 로마자로만 읽은 이름은 '(한국어)'를 함께 (사용자 규칙). 이미 옮긴 글은 다시 옮기지 않게 translate=no
+  const enN = (s, sub) => { const x = I(); if (!x?.on || !x.name || !/[가-힣]/.test(s || '')) return esc(s); return `<span translate="no">${esc(sub ? String(s).split(/\s*,\s*/).filter(Boolean).map(p => x.name(p, 'place')).join(', ') : x.name(s, 'place'))}</span>`; };
+  const row = (i,k) => fmt(SR.row, { a: k === ai ? ' class=a' : '', c: i[2], i: k, n: enN(i[0]), s: enN(i[1], 1), t: i[5] || '', d: dist(i).toFixed(1) });
   const draw = (q = inp.value.trim()) => {
     if (guide) {
       vw = guide.rows;
@@ -106,7 +110,7 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
     vw = e ? (e.ok ? [[e.label, fx(e.lat, e.lon), 'e', ...xz(e.lat, e.lon), e.source]] : [])
       : [...recent, ...find(q, tab).filter(i => !recent.some(r => r[0] === i[0] && Math.hypot(r[3] - i[3], r[4] - i[4]) < 5)), ...(q[1] ? nom : [])];
     if (ai >= vw.length) ai = 0;
-    const nav = (a, k, h, cls = '', end = '') => `<nav${cls}><b>${h}</b>${a.map((j, i) => `<button data-${k}=${i}>${j[0]}</button>`).join('')}${end}</nav>`; // 머리글은 글자로 (CSS content는 영어로 바뀌지 않음)
+    const nav = (a, k, h, cls = '', end = '') => `<nav${cls}><b>${h}</b>${a.map((j, i) => `<button data-${k}=${i}>${enN(j[0])}</button>`).join('')}${end}</nav>`; // 머리글은 글자로 (CSS content는 영어로 바뀌지 않음)
     ls.innerHTML = (q ? '' : '<button data-g=1>내 위치로 가기</button>' + nav(QUICK_JUMPS, 'q', '✨ 서울 명소') + nav(KOREA_QUICK_JUMPS, 'k', '🌏 수도권,전국', ' class=kr') + nav(NORTH_JUMPS, 'n', '북한', ' class=kr', '<button data-tour=open>명소 더보기</button>'))
       + (e && !e.ok ? `<div><b>${ds.oob}</b></div>`
         : vw.map(row).join('') || (q ? '<p>검색 결과가 없어요. 네이버,카카오,구글 지도 URL이나 좌표를 붙여넣어 보세요</p>' : ''));

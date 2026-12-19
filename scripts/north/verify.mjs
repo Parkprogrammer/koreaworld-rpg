@@ -13,7 +13,8 @@ import { verifyShelters } from './verify-stops.mjs';
 import { checkCrossings } from './verify-crossings.mjs';
 import { verifyTrolley } from './verify-trolley.mjs';
 import { facade, verifyCounters } from './verify-fronts.mjs';
-import { loadNorth } from '../../public/app-ext/north-world.js';
+import { loadNorth, unpackDetail } from '../../public/app-ext/north-world.js';
+import { detailPlanes } from './model-kit.mjs';
 import { service } from '../../public/app-ext/north-transit.js';
 import { locate } from '../../public/app-ext/crossing.js';
 import { possible, regionTravel } from '../../src/region-travel.js';
@@ -47,10 +48,18 @@ for (const layer of layers) {
 }
 assert.equal(all.size,0);
 console.log(active.size,'verified pages');
-const central=new Set(['study','arch','station','juche','rungrado','ryugyong','theatre','park','island','koryo','yanggakdo','science','atom']);
+const avenue=['ryomyong','ryomyong70','ryomyong55','ryomyong50','ryomyong40','ryomyong35'];
+const central=new Set(['study','arch','station','juche','rungrado','ryugyong','theatre','park','island','koryo','yanggakdo','science','atom',...avenue]);
 const movingParts=new Map();
 const crowns=new Map();
 const grassRanges=new Map();
+// An older loader should never mistake a delta plane for raw geometry.
+assert.equal(atlas.detail,undefined);
+assert.throws(()=>unpackDetail(new Uint8Array(13)),/length/);
+assert.throws(()=>detailPlanes(Buffer.alloc(38)),/triangle/);
+const triangle=Buffer.concat([Buffer.alloc(13,255),Buffer.alloc(13,0),Buffer.alloc(13,1)]);
+assert.deepEqual(detailPlanes(triangle),Buffer.from(Array.from({length:39},(_,i)=>i%3?1:255)));
+assert.ok(triangle.equals(unpackDetail(detailPlanes(triangle))));
 const streams = new Map(), platforms=new Map(), details=new Map(), counts=new Map();
 for(const s of atlas.sites) {
   const key=s.pack || (s.city?'cities':'models');
@@ -67,7 +76,7 @@ for (const [key,wanted] of streams) {
   let bytes=0;
   for (const entry of entries) {
     if(entry.treads)platforms.set(entry.key,entry.treads.map(i=>entry.colliders[i]));
-    assert.equal(entry.detail?.hash,atlas.detail[entry.key]);
+    assert.equal(entry.detail?.hash,atlas.detailPlanes[entry.key]);
     let extra;
     if(entry.detail){
       assert.deepEqual(entry.near,entry.far);
@@ -79,7 +88,7 @@ for (const [key,wanted] of streams) {
       const path='north/detail/'+hash+'.bin',data=read(path);
       assert.equal(createHash('sha256').update(data).digest('hex').slice(0,16),hash);
       details.set(entry.key,path);
-      extra=inflateRawSync(data);
+      extra=Buffer.from(unpackDetail(inflateRawSync(data)).buffer);
       assert.equal(extra.length,count*13);
     }
     counts.set(entry.key,[entry.far[1],entry.near[1]]);
@@ -153,7 +162,7 @@ for (const [key,wanted] of streams) {
   }
   assert.equal(bytes+start,models.length,key);
 }
-assert.equal(details.size,Object.keys(atlas.detail).length);
+assert.equal(details.size,Object.keys(atlas.detailPlanes).length);
 assert.deepEqual(new Set(details.values()),new Set(
   readdirSync(new URL('../../public/north/detail/',import.meta.url)).map(f=>'north/detail/'+f)));
 console.log(details.size,'near model files verified');
@@ -274,7 +283,17 @@ for (const [nx,nz] of [[-112,-161],[-111,-161],[-108,-161],[-112,-162],[-111,-16
 const scene = new THREE.Scene(), boxes = [];
 const motion={matches:false};
 globalThis.matchMedia=q=>q==='(prefers-reduced-motion: reduce)'?motion:{matches:false};
-const ctx = new Proxy({}, { get:()=>()=>{} });
+// Canvas gradient factories return an object. Validate its stop positions
+// even when the geometric checks run without a browser or a GPU.
+function gradient(...coords) {
+  assert.ok(coords.every(Number.isFinite));
+  return {addColorStop(t,colour){
+    assert.ok(Number.isFinite(t) && t>=0 && t<=1);
+    assert.ok(typeof colour==='string' && colour.length>0);
+  }};
+}
+const ctx = new Proxy({createLinearGradient:gradient,createRadialGradient:gradient},
+  {get:(o,k)=>o[k]??(()=>{})});
 globalThis.document = { baseURI:new URL('../../public/',import.meta.url).href, createElement:()=>({ getContext:()=>ctx }) };
 let closed=0, displayHour=12;
 // Lazy scene modules receive only the exports included in the game bundle.
@@ -681,7 +700,9 @@ async function checkPromenades(p,collider,px,pz,traffic) {
   }
 }
 // A map pin may sit over water or inside a building. Check every city
-// approach on foot, including the vessels and the shared Ryomyong view.
+// approach on foot, including the vessels and all six Ryomyong views.
+assert.equal(new Set(avenue.map(k=>sites[k].view.slice(0,2).join(','))).size,6);
+assert.ok(avenue.reduce((n,k)=>n+counts.get(k)[0],0)<=6300*3,'Distant Ryomyong triangle budget');
 // The same update can draw trees from a city model and a nearby heritage pack.
 const treeSites=Object.values(sites).filter(s=>crowns.has(s.key));
 function checkSeasons(p,x,z,obj) {
@@ -865,6 +886,69 @@ for(const p of heritage) {
     const f=decodeTerrainTile(await w.buildTerrain(Math.floor(u/1000),Math.floor(v/1000)));
     const j=Math.round((v-f.z0)/f.cell)*f.n+Math.round((u-f.x0)/f.cell);
     assert.equal(f.cover[j],2,'Bare concrete around '+p.key);
+  }
+  if(p.key==='choesung') {
+    // Stay on the pavilion side of the road and walk up the plaque steps.
+    await crossSite(p,nearby,[
+      [-3.86,-9.62,0.7588],[-4.14,-8.204,0.4709],[-1.799,-8.15,0.203],[-1.799,-3.84,0.921],
+      [0,-3.84,0.921],[0,3.391,0.921]
+    ]);
+  }
+  if(p.key==='pakyon') {
+    // From the lower pool, pass Pomsa Pavilion and walk through the gate to the upper pool.
+    await crossSite(p,nearby,[
+      [-8.0031,47.4977,0.077],[7.72,49.73,0.077],[15.5,49.73,0.2575],[35.72,49.73,9.28],
+      [39.56,49.73,9.28],[39.56,65.6,11.597],[45.51,66.9,11.597],[49.8,66.42,11.7],
+      [52.41,66.51,11.7],[52.4483,66.5489,11.7],[102.0801,16.9177,41.5],[109.7735,9.2244,41.5],
+      [104.5763,1.368,41.5],[97.5552,-6.2054,41.5],[83.8158,-19.9721,40.86],[68.55,-29.87,39.8148],
+      [48.19,-34.86,38.4423],[24.71,-34.91,37.3887],[6.618,-33.12,37.0637],[5.52,-25.4,36.968],
+      [6.114,-16.3,37.115]
+    ]);
+  }
+  if(p.key==='munchon') {
+    assert.equal(p.estimated,true);
+    assert.equal(p.city,'문천시');
+    const city=w.north.regions.find(r=>r.sigungu===p.city);
+    assert.deepEqual(local.view(p.city,city.x,city.z),local.view(p.name,p.x,p.z));
+    // Cross the paved apron from the corner, then pass beneath the canopy.
+    await crossSite(p,nearby,[[-51.8,44.2,0],[-42.29,21.25,.036],[-39.26,15.35,.138],
+      [-37.79,12.95,.138],[-30.111,12.95,.138],[-11.5,13.2,.138],[-11.5,8.293,.138]]);
+    await crossSite(p,nearby,[[-34.525,8.26,.138],[-29.88,8.26,.138],[16.06,8.26,.138],[22.181,9.363,.138]]);
+    await crossSite(p,nearby,[[-39.11,12.95,.138],[93,12.95,.138]]);
+  }
+  if(p.key==='chongsok') {
+    await crossSite(p,nearby,[[-26.1,-2.4,.018],[-13,-1.06,.018],[-6.2,-.29,.018],[-1.12,-.05,.81],[.72,.21,.81]]);
+  }
+  if(p.key==='sason') {
+    // The pavilion landing is on a skerry. The red footbridge crosses a different channel to its south.
+    await crossSite(p,nearby,[[-12.556,2.991,1.34],[-4.28,3.033,1.34],[-2.719,3.352,1.34],[-1.426,1.572,2.202],
+      [1.942,-3.064,3.58],[4.231,-1.4,3.58],[5.072,.113,3.58]]);
+    await crossSite(p,nearby,[[-392.58,532.14,8.7],[-369.383,581.125,8.6]]);
+  }
+  if(p.key==='sonjuk') {
+    // The railings protect the old crossing. Leave the adjacent footbridge open at both ends.
+    for(const z of [2.623,3.25])await crossSite(p,nearby,[[9.4,z,0],[-9.52,z,0]]);
+    await crossSite(p,nearby,[[11.65,-4.54,0],[11.65,-6.491,0],[11.65,-7.195,.146]]);
+  }
+  if(p.key==='kaecheom') {
+    assert.equal(p.h,2.985);
+    await crossSite(p,nearby,[[.027,3.49,0],[.027,2.07,0],[2.33,2.07,0],[2.33,-2.28,0],
+      [-2.39,-2.28,0],[-2.39,2.07,0],[.027,2.07,0]]);
+  }
+  if(p.key==='taejo'){
+    for(const s of [-1,1])await crossSite(p,nearby,[[.06,26.88,-3.06],[s*8.64,26.88,-3.06],
+      [s*8.64,14.88,0],[s*3.16,14.88,0],[s*3.16,11.52,0]]);
+  }
+  if(p.key==='hyonjong') {
+    // The two balustrades meet in the middle. Reach the rear from the side.
+    await crossSite(p,nearby,[[11.44,8.86,0],[11.44,9.448,0],[24.125,9.448,0],[24.125,-4.27,0],
+      [22.215,-6.81,0],[18.195,-8.799,0],[15.235,-9.24,0],[13.465,-8.99,0],[10.445,-8.255,0],
+      [7.185,-8.19,0],[7.185,-4.02,0]]);
+    const [x,z]=world(p,7.185,0);
+    assert.ok(nearby.push({x,z},.35,p.y+.5),'Open shortcut between the two mounds');
+  }
+  if(p.key==='wsLookout') {
+    await crossSite(p,nearby,[[16.92,3.35,0],[16.92,17.6,5.26],[12.32,17.6,5.26]]);
   }
   if(p.key==='hamhungJewol') {
     // The same horizontal position must support both the paving and the gallery.

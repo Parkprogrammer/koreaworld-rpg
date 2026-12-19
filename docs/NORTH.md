@@ -12,9 +12,9 @@ The KP dataset has independent terrain, structures, roads and rail. Its geograph
 
 Choose **North Korea** on the start map, then a city. The approaches in Pyongyang, Kaesong, Sinuiju and Wonsan face the central square, south gate, railway bridge and sea walk. In-game search covers 28 cities plus individual sights. Try Taedong River, Pyongyang Station, Mirae Scientists Street and Ryomyong Street. Pedestrians provide ambient movement and carry no resident records or demographic weights.
 
-장소 검색(`/`)에서 입력란을 비우고 북한의 **명소 더보기**를 누르면 현재 위치에서 가까운 순서대로 볼 수 있다. 주제를 눌러 목록을 좁힌 뒤 장소를 고른다. 개성 바로가기는 남대문, 백두산 바로가기는 장군봉 천지 전망길로 이어진다. 목록은 지도에 쓰는 지명 자료를 공유하며 남쪽에서 북쪽으로 이동하기 전에 확인을 받는다. **사진 명소**에는 건축물이나 경관을 다른 각도에서 볼 수 있는 지점이 있다. 지도에서 위치를 확인하고 걸어서 도착하면 카메라가 그쪽을 향한다. 최근 목록에서도 같은 방향으로 돌아온다. 비행 중에는 시점이 바뀌지 않는다.
+장소 검색(`/`)에서 입력란을 비우고 북한의 **명소 더보기**를 누르면 현재 위치에서 가까운 순서대로 볼 수 있다. 주제를 눌러 목록을 좁힌 뒤 장소를 고른다. 이동하기 전에 **관람 포인트**를 펼치면 그곳에서 볼 만한 세부와 추정한 부분을 읽을 수 있다. 설명은 처음 펼칠 때만 따로 받는다. 개성 바로가기는 남대문, 백두산 바로가기는 장군봉 천지 전망길로 이어진다. 목록은 지도에 쓰는 지명 자료를 공유하며 남쪽에서 북쪽으로 이동하기 전에 확인을 받는다. **사진 명소**에는 건축물이나 경관을 다른 각도에서 볼 수 있는 지점이 있다. 지도에서 위치를 확인하고 걸어서 도착하면 카메라가 그쪽을 향한다. 최근 목록에서도 같은 방향으로 돌아온다. 비행 중에는 시점이 바뀌지 않는다.
 
-Open search (`/`) with an empty field and choose **More sights** in the North Korea row. Results start with the nearest locations. Select a topic and then a site. The Kaesong shortcut goes to the south gate and the Paektu shortcut to the lake outlook on Changgun Peak. Browsing uses the map's directory of names. Travel from the south still requires confirmation. Choose **Photo spot** to see a site from another angle. Check the pin on the map before travelling. On foot, the camera turns toward the subject on arrival, including return visits from the recent list. In flight, the camera keeps its heading.
+Open search (`/`) with an empty field and choose **More sights** in the North Korea row. Results start with the nearest locations. Select a topic and then a site. Open **What to look for** before travelling to read about details and estimates. The notes load on first expansion. The Kaesong shortcut goes to the south gate and the Paektu shortcut to the lake outlook on Changgun Peak. Browsing uses the map's directory of names. Travel from the south still requires confirmation. Choose **Photo spot** to see a site from another angle. Check the pin on the map before travelling. On foot, the camera turns toward the subject on arrival, including return visits from the recent list. In flight, the camera keeps its heading.
 
 평양, 원산, 청진의 전차는 OpenStreetMap에 등록된 10개 운행 방향의 선로와 정류장을 따른다. 외관, 배차 간격, 속도, 정차 시간은 장면용 추정이다. 실제 시간표나 운행 여부를 나타내지 않는다.
 
@@ -77,6 +77,10 @@ Travelling from KR to KP asks for confirmation before starting the world downloa
 북한 안에서도 멀리 있는 명소는 먼저 윤곽과 충돌 경계, 보행면을 불러온다. 가까이 가면 처마, 조각과 외벽의 세부 형태를 불러온다. 발판은 그대로 유지한다. 진행 방향을 바꾸면 멀어진 건물의 세부 파일 요청을 취소하고, 남한에 돌아가면 남은 요청과 모델도 정리한다.
 
 In KP the game first loads silhouettes, collision boundaries and walking surfaces for distant sites. It fetches the detailed eaves, sculpture and facades on approach. The walking surfaces stay in place. Leaving a site cancels pending detail requests once it is out of range. Returning to KR clears the remaining requests and models.
+
+근거리 모형의 정점 한 개는 13바이트다. 같은 위치의 바이트끼리 모아 앞 정점과의 차이를 저장한 뒤 압축한다. 모형을 만드는 단계에서 모든 파일을 게임과 같은 함수로 풀어 원본과 대조한다. 지도 색인의 `detailPlanes`는 이 형식을 뜻한다. 예전 색인인 `detail`도 읽을 수 있다.
+
+Each near vertex occupies 13 bytes. The encoder groups bytes by position and stores the difference from the preceding vertex before compression. The build decodes every file with the game function and compares all bytes with the original. The atlas uses `detailPlanes` for this format. The loader also reads older `detail` indexes.
 
 북한 명소의 도착점은 보행자를 기준으로 고른다. 캐릭터와 뒤쪽 7m 카메라 사이를 25cm마다 살펴, 지도에서 차량 통행로로 분류한 길의 가장자리에서 1.1m 이상 떨어뜨렸다. 도로 너비와 장면용 보행로의 일부는 추정치다. 류경호텔은 거리 쪽에서 현관까지 장면이 이어지도록 전망 지점 주변의 지도상 인도와 건물 앞마당에 각각 산책길을 뒀다.
 

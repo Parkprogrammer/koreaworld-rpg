@@ -227,13 +227,14 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
   }
 
   // Keep the originating map, phone or search query intact until the player leaves it.
-  function preview({ x, z, label, detail, daily = false }, leave, travel) {
+  function preview({ x, z, label, detail, note, daily = false }, leave, travel) {
     if (place.open || !Number.isFinite(x) || !Number.isFinite(z)) return;
     keys.clear(); D.exitPointerLock?.();
     const coords = toLL(x, z).map(v => v.toFixed(4)).join(', ');
     const name = label || coords;
     $('up-name').textContent = label || '지도에서 선택한 위치';
     $('up-detail').replaceChildren(detail || coords, ' / ', km(x, z));
+    if (note) $('up-detail').append(note);
     $('up-status').textContent = '';
     const star = $('up-save');
     const update = () => {
@@ -376,6 +377,7 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
   }, true);
   // F1은 도움말. Esc는 마우스가 풀려 있고 다른 창이 없을 때 메뉴를 연다. 메뉴가 열린 동안 게임 키는 막는다.
   addEventListener('keydown', e => {
+    if ($('crossing')?.open) return;
     if (place.open) {
       e.stopImmediatePropagation();
       if (e.code === 'Escape') { e.preventDefault(); place.close(); }

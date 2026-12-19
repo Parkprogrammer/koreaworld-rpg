@@ -13,7 +13,7 @@ const { collect } = await import('../scripts/i18n-extract.mjs');
 const DICT = JSON.parse(rd('public/i18n/en.json'));
 // 새 i18n 하나(캐시 따로). strict: 로마자로 바꾸지 않음
 async function mkTr(dict, strict = false) {
-  const win = { __i18nStrict: strict, __i18nDict: Promise.resolve({ ok: true, json: async () => dict }) };
+  const win = { __i18nStrict: strict, __i18nNoLast: true, /* 17차: 마지막 수단(로마자 (한국어))은 끄고 사전 번역만 본다 */ __i18nDict: Promise.resolve({ ok: true, json: async () => dict }) };
   const ctx = vm.createContext({ window: win, document: { documentElement: { lang: 'en', nodeType: 0 }, baseURI: 'http://x/' }, MutationObserver: class { observe() {} disconnect() {} takeRecords() { return []; } }, URL, fetch: () => win.__i18nDict, console, setTimeout: () => 0, clearTimeout() {}, Promise });
   vm.runInContext(rd('public/i18n/i18n.js'), ctx);
   await win.__i18n.enable();

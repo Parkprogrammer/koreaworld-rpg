@@ -391,7 +391,7 @@ export function create({ g, nav, data: J, ui, coll, toast, find, active, contact
   async function start(q, c) {
     const p = st.pos, me = task = { q, ph: 'go', t: 0, say: null };
     const label = q.do?.shop?.name || q.do?.talk?.npc?.displayName || c.an.label;
-    me.say = fill(L(W2.why[q.why] || W2.why.plan), { s: q.do?.talk || c.an.talk && !q.do?.shop ? L(label) : q.do?.shop || c.an.shop ? SH(label) : PL(label), a: L(ui.ak[meal(c.b[2], c.b[0])] || c.b[2]), p: PL(c.an.label), v: round(g.life?.state?.n?.[q.k] ?? 0) });
+    me.say = fill(L((q.why === 'plan' && c.b[2] === 'social_chat' && !q.do?.talk && !q.do?.meet && c.an.shop && W2.why.planMeet) || W2.why[q.why] || W2.why.plan), { s: q.do?.talk || c.an.talk && !q.do?.shop ? L(label) : q.do?.shop || c.an.shop ? SH(label) : PL(label), a: L(ui.ak[meal(c.b[2], c.b[0])] || c.b[2]), p: PL(c.an.label), v: round(g.life?.state?.n?.[q.k] ?? 0) });
     say(me.say);
     if (q.do?.talk) return doIt(me, c);
     if (!q.t) return strollStart(me, q.do?.far ? 60 : 30, q.do?.far ? 160 : 80);

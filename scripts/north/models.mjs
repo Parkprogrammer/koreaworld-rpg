@@ -2,7 +2,8 @@
 import { mkdirSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { deflateRawSync, inflateRawSync } from 'node:zlib';
-import { packModels } from './model-kit.mjs';
+import { packModels, detailPlanes } from './model-kit.mjs';
+import { unpackDetail } from '../../public/app-ext/north-world.js';
 import * as riverfront from './riverfront.mjs';
 import * as towers from './towers.mjs';
 import * as venues from './venues.mjs';
@@ -110,7 +111,16 @@ import * as seohae from './seohae.mjs';
 import * as ancestors from './ancestors.mjs';
 import * as mountainShrines from './mountain-shrines.mjs';
 import * as tongsin from './tongsin.mjs';
+import * as haedong from './haedong.mjs';
+import * as songdoHeritage from './songdo-heritage.mjs';
+import * as oldSites from './old-sites.mjs';
+import * as sorae from './sorae.mjs';
+import * as crags from './crags.mjs';
+import * as streets from './munchon.mjs';
 const heritage = {
+  ...streets,
+  ...crags,
+  ...haedong, ...songdoHeritage, ...oldSites, ...sorae,
   ...tongsin,
   ...donghae, ...seohae, ...ancestors, ...mountainShrines,
   ...eastGarden,
@@ -137,7 +147,8 @@ const detailDir=new URL('../../public/north/detail/',import.meta.url);
 mkdirSync(detailDir,{recursive:true});
 const active=new Set();
 function writeDetail(bytes){
-  const data=deflateRawSync(bytes,{level:9});
+  const data=deflateRawSync(detailPlanes(bytes),{level:9});
+  if(!bytes.equals(unpackDetail(inflateRawSync(data))))throw Error('KP detail did not round trip');
   const digest=createHash('sha256').update(data).digest('hex').slice(0,16);
   active.add(digest+'.bin');
   writeFileSync(file('detail/'+digest),data);
