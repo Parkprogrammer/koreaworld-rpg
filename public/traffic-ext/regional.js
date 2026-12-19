@@ -965,6 +965,16 @@ export function artCity(x, z, O) {
 // All values ESTIMATED.
 export const RAMP_W = 10, RAMP_MAIN_W = 18, RAMP_DOT = 0.5, RAMP_MIN_L = 25, RAMP_STOP = 2, RAMP_HEAD = 4, RAMP_SPAWN = 0.35, RAMP_JW = 1, RAMP_NEAR = 1200;
 // e (regional graph edge) ends where the expressway carriageway f leaves, running the same way
+// the heading of a slip road's last RAMP_TAN m: the rebuilt carriageway tiles join many ramp ends to the expressway with a short stub at a
+// sharper angle than the ramp runs, so the last segment alone reads as a side road meeting at a right angle
+export const RAMP_TAN = 30;
+export const rampEnd = e => {
+  const P = e.pts; if (!P || P.length < 6) return e;
+  const n = P.length, ex = P[n - 2], ez = P[n - 1]; let k = n - 4;
+  while (k > 0 && Math.hypot(P[k] - ex, P[k + 1] - ez) < RAMP_TAN) k -= 2;
+  const dx = ex - P[k], dz = ez - P[k + 1], l = Math.hypot(dx, dz);
+  return l > 1 ? { ...e, dx1: dx / l, dz1: dz / l } : e;
+};
 export const isOnRamp = (e, f) => e.c === 1 && e.w <= RAMP_W && e.L >= RAMP_MIN_L && f.c === 1 && f.w >= RAMP_MAIN_W && f.u === e.v && f.v !== e.u && e.dx1 * f.dx0 + e.dz1 * f.dz0 > RAMP_DOT;
 // seconds between two cars let onto the expressway from one on-ramp at congestion level L (0: no hold)
 export const rampHead = L => (L > 0.3 ? RAMP_HEAD * L : 0);
@@ -1322,7 +1332,7 @@ export function createQueues({ graph, arm, pickLane, buildRoadGraph, hashSeed, a
     // they and the expressway edges into and out of their merge node take the congestion weight RAMP_JW
     {
       const mn = new Set();
-      for (const e of g.edges) if (e.c === 1 && e.w <= RAMP_W) for (const id of nodes[e.v][3]) { const f = edges[id]; if (f && isOnRamp(e, f)) { e.jr = 1; e.jrT = 0; e.jw = Mmax(e.jw, RAMP_JW); krJR.push(e); mn.add(e.v); break; } }
+      for (const e of g.edges) if (e.c === 1 && e.w <= RAMP_W) for (const id of nodes[e.v][3]) { const f = edges[id]; if (f && isOnRamp(rampEnd(e), f)) { e.jr = 1; e.jrT = 0; e.jw = Mmax(e.jw, RAMP_JW); krJR.push(e); mn.add(e.v); break; } }
       if (mn.size) for (const f of g.edges) if (f.c === 1 && f.w >= RAMP_MAIN_W && (mn.has(f.u) || mn.has(f.v))) f.jw = Mmax(f.jw, RAMP_JW);
     }
     feeders(E1, krJC, krJB);

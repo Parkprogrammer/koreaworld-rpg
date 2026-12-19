@@ -934,7 +934,9 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
     }
     // [BLDG-B] urban expressway rush: a share of the respawns near on-ramps starts at the tail of an on-ramp queue (regional.js RAMP_SPAWN)
     if (jamR && !wantBus && !hw && !zn && (_jamF || hashSeed(salt, 41) < jamL * RX.RAMP_SPAWN)) {
-      for (const e of krJR) if (!e.dead && ok(e)) _candEdges.push(e);
+      // the queue starts at the merge end (tailOf), so test that point: after the carriageway rebuild some ramps run 1 km and more,
+      // and their midpoint is out of the spawn ring while their merge is in it
+      for (const e of krJR) if (!e.dead) { const n = nodes[e.v], mx = e.mx, mz = e.mz; e.mx = n[0]; e.mz = n[1]; const y = ok(e); e.mx = mx; e.mz = mz; if (y) _candEdges.push(e); }
       if (_candEdges.length) { _jamSp = 1; return _candEdges[Mfloor(hashSeed(Mround(px) + salt * 83, Mround(pz) + salt * 67) * _candEdges.length)]; }
     }
     // [BLDG-B] near an airport a share of the respawns starts on its approach roads (regional.js AIR_SPAWN x the flight level airL)
