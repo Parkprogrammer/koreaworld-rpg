@@ -23,23 +23,107 @@ function along(m,[a,b],[x,z],fn) {
   m.frame((x+a)/2,(z+b)/2,Math.atan2(z-b,x-a),()=>fn(l));
 }
 
+// In the Academy's front views woody runners spread across both sets of
+// pale walls. The offset follows the wall normal, including the deep returns.
+// Keep the stems visible when the leaves fall.
+function kangsoVines(m,side,p,q,r,t,index,small) {
+  const dx=q[0]-p[0],dz=q[2]-p[2],len=hypot(dx,dz);
+  const offset=(o,x,h,d)=>[o[0]+(dx*x-side*dz*d)/len,o[1]+h,o[2]+(dz*x+side*dx*d)/len];
+  const place=(x,y,d)=>offset(mix(mix(p,q,x),mix(t,r,x),y),0,0,d);
+  const seed=index*127+side*62+(small?13:0);
+  const tone=small?0x6b5039:0x494126;
+  const limit=a=>Math.max(.015,Math.min(.985,a));
+  const root=.291+.423*noise(seed+4);
+  const main=u=>limit(root+.194*sin(seed+u*5.74)+.179*(noise(seed+Math.round(u*9))-.5));
+  // Flatten fine lateral shoots against the stone.
+  const shoot=(a,b)=>{
+    const x=((b[0]-a[0])*dx+(b[2]-a[2])*dz)/len,y=b[1]-a[1],k=.019/hypot(x,y);
+    m.face(offset(a,-k*y,k*x,0),offset(a,k*y,-k*x,0),offset(b,k*y,-k*x,.011),offset(b,-k*y,k*x,.011),tone);
+  };
+  for(let i=0;i<(small?3:5);i++){
+    const level=(1+(i*5)%7)/9;
+    const tip=(i%2?1:-1)*(.428+.178*noise(seed+i));
+    const n=i?5:9;
+    let u;
+    for(let k=0;k<=n;k++){
+      const f=k/n,s=noise(seed+k*13+i),d=.058+i*.014;
+      const a=i?limit(main(level)+f*tip):main(f);
+      const b=i?limit(.05+level*.895+f*(.163*sin(seed+i)+.159*(s-.5))):.05+f*.895;
+      const v=place(a,b,d);
+      if(u && hypot(...u.map((c,j)=>c-v[j]))>.057){
+        if(i)shoot(u,v);
+        else m.beam(u,v,.041,tone,3);
+        const w=(k%2?1:-1)*(.09+.181*s);
+        const end=offset(v,w,.127-.31*s,.019);
+        if(k%2===0)shoot(offset(v,0,0,.017),end);
+        if(k%2===0 || !small)m.foliage(()=>{
+          const c=tint(small?0x807344:0x405636,.723+.52*s);
+          const places=k%2===0?[v,mix(v,end,.61),end]:[v,mix(u,v,.37)];
+          for(const [j,o] of places.entries()){
+            const r=(small?.053:.073)+(small?.054:.081)*noise(seed+13*k+31*i+j);
+            const l=(j%2?1:-1)*r*.812;
+            m.tri(offset(o,-r*.64,0,.067),offset(o,r*.74,-.019,.081),offset(o,l,-r*1.33,.121),c);
+            m.tri(offset(o,-r*.63,.013,.052),offset(o,-l,r*.79,.117),offset(o,r*.66,.014,.073),tint(c,1.36));
+          }
+        });
+      }
+      u=v;
+    }
+  }
+}
+
+// Hand-set flagstones on the small tomb's narrow path and wider apron.
+function kangsoFlags(m,width,a,b,y,count,rows) {
+  const d=(b-a)/rows;
+  const corner=(i,j)=>{
+    const k=i+67*j;
+    const u=i===0||i===count?i:i+.676*(noise(k)-.5);
+    const v=j===0||j===rows?j:j+.474*(noise(k+47)-.5);
+    return [width*(u/count-.5),y,a+v*d];
+  };
+  for(let j=0;j<rows;j++)for(let i=0;i<count;i++){
+    const k=i+67*j,r=.086+noise(k+1)*.176;
+    const l=corner(i,j),a=corner(i+1,j),b=corner(i+1,j+1),u=corner(i,j+1);
+    const at=(s,t)=>mix(mix(l,a,.023+s*.954),mix(u,b,.023+s*.954),.027+t*.946);
+    const c=tint(0xc4b9a2,.83+.239*noise(k+14));
+    const p=[at(0,r),at(r,0),at(.907,.012),at(1,.352),at(.87,.98),at(.166,1),at(.014,.723)];
+    m.face(p[0],p[1],p[2],p[3],c);
+    m.face(p[0],p[3],p[4],p[5],c);
+    m.tri(p[0],p[5],p[6],tint(c,.97));
+  }
+}
+
 // The 2013 Kangso photograph shows a grilled outer door, a second glazed
 // door, and a clipped bank faced with ivy. The recess is cut out of the
 // grass mesh itself so there is no earth behind the bars.
-function entrance(m,cut,small) {
+function entrance(m,cut,small,great) {
   const z=cut[0][1], lintel=3.02, edge=1.36;
   const lip=small?0xb6a891:0xe4e2d4, apron=small?6:3.18;
-  platform(m,0,z+apron/2,small?5.8:7.26,apron,-.12,.18,concrete,0xd4c6ac,.52);
+  platform(m,0,z+apron/2,small?5.8:7.26,apron,-.12,.18,concrete,small?0x786f5d:0xd4c6ac,small?0:.52);
+  if(small && m.near)kangsoFlags(m,5.76,z+.02,z+apron-.028,.209,14,15);
   platform(m,0,z+.23,2.8,.52,.17,.31,0x888377,0xb9b09f);
-  m.box(0,z-.1,edge*2,.2,.02,lintel,lip);
-  m.box(0,z+.015,1.73,.1,.31,2.62,small?0x807661:0x554236);
+  m.box(0,z-.1,small?4.08:edge*2,.2,.02,lintel,lip);
+  m.box(0,z+.015,small?1.208:1.73,.1,.263,2.62,small?0x6b5e48:0x554236);
   m.box(0,z+.085,1.05,.08,.33,2.44,small?0x312d20:0x9ca3a3);
   m.box(0,z+.14,.92,.06,.47,2.35,small?0x16140d:0x28302f);
-  m.box(0,z,3.58,.64,lintel,3.37,lip);
+  m.box(0,z,small?4.524:3.58,.64,lintel-.041,3.37,lip);
+  if(m.near && small) {
+    // Two vertical silver pull handles in the narrow dark door frame.
+    for(const x of [.446,.596]) {
+      m.box(x,z+.236,.037,.043,1.137,1.666,0xc3bda8);
+      for(const y of [1.19,1.571])m.box(x,z+.145,.068,.163,y,y+.039,0xaaab9d);
+    }
+    for(let i=0;i<8;i++){
+      const x=-2.173+i*.543+.1*noise(i+26),w=.104+.249*noise(i+321);
+      const y=3.037+.178*noise(i+61),v=z+.357;
+      m.face([x,y,v],[x+w,y+.036,v],[x+w*.641,y+.079,v+.026],
+        [x+.034,y+.067,v+.016],tint(0xa68f73,.874+.264*noise(i)));
+    }
+  }
   if(m.near && !small) {
     m.box(0,z+.18,.95,.06,1.06,1.17,0x9d9e97);
     for(const s of sides) {
-      m.box(s*.84,z+.2,.07,.45,.31,2.63,0x49342b);
+      m.box(s*.84,z+.2,.07,.45,.267,2.63,0x49342b);
       for(let j=0;j<8;j++){
         const a=j*PI/4,b=(j+1)*PI/4;
         const p=t=>[s*.66+.119*cos(t),2.4+.119*sin(t),z+.41];
@@ -47,40 +131,62 @@ function entrance(m,cut,small) {
       }
     }
     for(let i=-5;i<=5;i++)m.beam([i*.14,.32,z+.41],[i*.14,2.58,z+.41],.027,0x402f25);
-    for(const y of [.34,1.39,2.23,2.58])m.box(0,z+.41,1.7,.046,y,y+.048,0x382d27);
+    for(const y of [.34,1.39,2.23,2.58])m.box(0,z+.459,1.7,.078,y,y+.048,0x382d27);
   }
   m.rect(0,z+.14,2.75,.57,lintel);
-  const green=small?0xb5ae93:0x43572b;
+  const green=small?0xb5ae93:great?0xcac7b8:0x43572b;
   for(const s of sides) {
-    m.box(s*1.45,z+.14,.33,.52,.18,3.12,lip);
+    m.box(s*(small?2.078:1.45),z+(small?.021:.14),.33,small?.429:.52,.163,3.12,lip);
+    if(m.near && great) {
+      m.box(s*1.45,z+.073,.422,.768,.089,.357,0xcac6b5);
+      m.box(s*1.45,z+.115,.492,.866,.274,.395,0xd8d5c8);
+    }
+    if(m.near && small) {
+      const a=s*.713,b=s*1.863,d=z+.072;
+      kangsoVines(m,s,[a,.18,d],[b,.18,d],[b,2.97,d],[a,2.97,d],0,true);
+    }
     // Shallow facets trace each side of the retaining wall towards the lawn.
     for(let i=0;i<cut.length-1;i++){
       const [x,u,h]=cut[i], [a,v,j]=cut[i+1];
       const b=i?-.08:lintel;
       const p=[x*s,b,u], q=[a*s,b,v], r=[a*s,j,v], t=[x*s,h,u];
-      // Use just the dense upper courses of the regional ivy texture.
-      if(m.near && !small)m.face(p,q,r,t,0xd8e3bb,TEX.ivy,[[.16,.69],[.96,.67],[.96,1],[.16,1]]);
-      else m.face(p,q,r,t,tint(green,.89+.06*i),small?TEX.stone:0);
+      const last=i===cut.length-2;
+      const stone=great&&last?0x8a9560:green;
+      // The middle tomb's present finish is uncertain. Retain its dense
+      // screen of ivy. Preserve the limestone on the smaller returns.
+      if(m.near && !small && !great)m.face(p,q,r,t,0xd8e3bb,TEX.ivy,[[.16,.69],[.96,.67],[.96,1],[.16,1]]);
+      else m.face(p,q,r,t,tint(stone,.89+.06*i),small?TEX.stone:0);
       if(!m.near)continue;
-      if(i)m.beam([x*s,h,u+.08],[a*s,j,v+.08],small?.29:.18,lip);
-      if(i===cut.length-2) {
-        m.box(s*x,u+.16,.46,.59,-.06,h+.16,lip);
-        m.box(s*a,v+.07,.39,.32,-.18,.19,lip);
+      if(i && !(great&&last)) {
+        const cap=small?tint(0xb4a28b,.919+.152*noise(i+s)):lip;
+        m.beam([x*s,h,u+.08],[a*s,j,v+.08],small?.29:great?.214:.18,cap);
       }
-      if(small)continue;
-      const n=Math.round((a-x)*14);
-      for(let k=0;k<n;k++) {
-        const f=noise(k+i*47+s*29), scale=noise(k*2+i*91+s);
-        const w=(x+(a-x)*f)*s, y=b+(h+(j-h)*f-b)*scale, z=u+(v-u)*f+.11;
-        const size=.035+noise(k*3+i)*.104;
-        m.tri([w-size,y+size,z-.05],[w+size,y+size*.61,z+.04],[w,y-size,z+.11],
-          tint(0x566d2d,.76+.68*noise(k*24+s)));
+      if(last) {
+        m.box(s*x,u+.16,.46,.59,-.06,h+.16,lip);
+        if(great)m.box(s*x,u+.16,.584,.702,h+.15,h+.252,0xc5c3b8);
+        else m.box(s*a,v+.07,.39,.32,-.18,small?.54:.19,lip);
+        if(small)m.box(s*a,v+.094,.473,.371,.49,.589,0xc0b5a0);
+      }
+      if(!i || last)continue;
+      if(great || small) {
+        kangsoVines(m,s,p,q,r,t,i,small);
+      } else {
+        const n=Math.round((a-x)*14);
+        m.foliage(()=>{
+          for(let k=0;k<n;k++) {
+            const f=noise(k+i*47+s*29), scale=noise(k*2+i*91+s);
+            const w=(x+(a-x)*f)*s, y=b+(h+(j-h)*f-b)*scale, z=u+(v-u)*f+.11;
+            const size=.035+noise(k*3+i)*.104;
+            m.tri([w-size,y+size,z-.05],[w+size,y+size*.61,z+.04],[w,y-size,z+.11],
+              tint(0x566d2d,.76+.68*noise(k*24+s)));
+          }
+        });
       }
     }
   }
 }
 
-function mound(m,r,h,small,grass) {
+function mound(m,r,h,small,grass,great) {
   // A round footprint blends into the photographed V-shaped portal.
   // The front coordinates are constrained to the same height profile.
   const radial=y=>r*(1-y/h)**(1/1.72);
@@ -97,9 +203,14 @@ function mound(m,r,h,small,grass) {
   for(const [x,z] of cut.slice(1,-1).reverse())outline.push([-x,z]);
   const turf=(v,t)=>{
     const [x,z]=v, a=t*hypot(x,z)/r;
-    return [t*x,h*(1-a**1.72)-.12*Math.max(0,(a-.97)/.03),t*z];
+    // A subtle shoulder in the rear photograph of the great tomb.
+    // Blend it out before reaching the portal and preserve the entire outline.
+    const bank=great?Math.min(1,Math.max(0,(.93-z/r)*1.69)):0;
+    const rise=a<.909?-.372*Math.max(0,1-Math.abs(a-.85)/.059):
+                           .348*Math.max(0,1-Math.abs(a-.945)/.04);
+    return [t*x,h*(1-a**1.72)+bank*rise-.12*Math.max(0,(a-.97)/.03),t*z];
   };
-  const steps=m.near?[0,.16,.38,.56,.72,.85,.945,1]:[0,.41,.78,1];
+  const steps=m.near?[0,.16,.38,.56,.72,.85,...(great?[.903]:[]),.945,1]:[0,.41,.78,1];
   for(let i=0;i<outline.length;i++){
     const a=outline[i], b=outline[(i+1)%outline.length];
     for(let k=1;k<steps.length;k++) {
@@ -111,17 +222,36 @@ function mound(m,r,h,small,grass) {
     }
   }
   m.block(outline,h);
-  entrance(m,cut,small);
+  entrance(m,cut,small,great);
   return cut[0][1]+(small?6:3.18);
 }
 
 // Forecourt only. The reference has small, staggered hexagonal paving
 // units and a narrow pale kerb at each edge of the approach.
-function forecourt(m,x,a,b) {
+function forecourt(m,x,a,b,small,great) {
   const z=(a+b)/2;
-  platform(m,x,z,2.64,b-a,-.13,.06,0x938574,0x8d8473);
-  for(const s of sides)m.box(x+s*1.31,z,.09,b-a,.03,.13,chalk);
+  m.tread(x,z,2.64,b-a,.06);
+  if(small) {
+    // Keep the original walkable width, with grass flanking the flagstones.
+    m.box(x,z-.035,2.64,b-a+.083,-.13,.06,0x827d54,0,3.5,3.4,0x93944d);
+    for(const s of sides)m.box(x+s*.71,z-.059,.091,b-a+.101,.016,.127,chalk);
+    m.box(x,z-.079,1.39,b-a+.159,.043,.084,0x6f634e);
+    if(m.near)kangsoFlags(m,1.276,a,b,.112,3,Math.round((b-a)/.413));
+    return;
+  }
+  m.box(x,z-.045,2.64,b-a+.082,-.13,.06,0x938574,0,3.5,3.4,0x8d8473);
+  const setback=great?3.67:0;
+  for(const s of sides)m.box(x+s*1.31,z-.053-setback/2,.09,b-a+.098-setback,.03,.13,chalk);
   if(!m.near)return;
+  // The great tomb's hexagonal approach meets rectangular forecourt paving.
+  if(great) {
+    const from=b-3.657;
+    for(let j=0;j<6;j++)for(let i=-2;i<=2;i++){
+      const u=x+i*.772, v=from+(j+.5)*.606;
+      m.box(u,v,.754,.588,-.031,.095,tint(0xbcb39c,.895+.174*noise(j*13+i)));
+    }
+    b=from;
+  }
   const r=.214, w=r*Math.sqrt(3);
   for(let j=0;j<Math.floor((b-a-.12)/(1.5*r));j++)for(let i=-3;i<=3-(j%2);i++) {
     const u=x+(i+(j%2)*.5)*w,t=a+.24+j*1.5*r;
@@ -151,7 +281,7 @@ function pine(m,x,z,h,k) {
 
 function memorial(m,x,z) {
   // Both the small pillar and broad heritage stone are visible behind the
-  // great mound in the AKS rear view. No speculative inscription.
+  // great mound in the AKS rear view. The fine print is unresolved.
   m.frame(x,z,PI-.56,()=>{
     m.box(-1.15,0,.4,.44,-.16,1.34,0x9e9684,TEX.stone,1,1.3);
     m.box(.24,0,1.48,.71,-.11,.18,0x999381);
@@ -161,30 +291,75 @@ function memorial(m,x,z) {
     if(m.near) {
       m.box(.24,.15,.97,.06,.36,1.56,0xbbbaac);
       for(let y=.48;y<1.04;y+=.11)m.box(.24,.2,.72,.028,y,y+.025,0x737263);
-      for(const s of sides)for(let i=0;i<8;i++) {
-        const p=k=>[.24+s*.22+.135*cos(k*PI/4),1.29+.135*sin(k*PI/4),.21];
-        m.beam(p(i),p(i+1),.03,0x57564f);
+      // Rounded marker, fragments of two vertical red rows and the
+      // contrasting outline of a pediment and circular relief on the slab.
+      m.ring(-1.15,0,.282,.297,1.312,.181,.231,1.399,0xb4b2a6,4,0xcbcabc,PI/4);
+      for(const s of sides){
+        for(let i=0;i<6;i++){
+          const x=-1.15+s*.068,y=1.228-i*.152;
+          const a=i===3?.073:.046;
+          m.box(x,.25,a,.031,y-.071,y-.023,0x7e3f39);
+          if(i%2)m.box(x+.018*s,.245,.061,.035,y-.123,y-.099,0x91483e);
+        }
       }
+      const c=0x58584e, edge=(x,y,u,v)=>m.beam([x,y,.203],[u,v,.203],.03,c);
+      for(const x of [-.071,-.011,.049,.109])edge(x,1.2,x,1.33);
+      edge(-.11,1.17,.144,1.17);
+      edge(-.11,1.342,.144,1.342);
+      edge(-.11,1.342,.019,1.419);
+      edge(.019,1.419,.144,1.342);
+      for(let i=0;i<12;i++){
+        const a=i*PI/6,b=(i+1)*PI/6;
+        edge(.465+.144*cos(a),1.29+.144*sin(a),.465+.144*cos(b),1.29+.144*sin(b));
+      }
+      for(const s of sides)for(const h of [-.085,.085])edge(.465,1.29+h,.465+s*.074,1.29);
     }
   });
 }
 
+// Mitred corners remove the double layer of paving at each bend while
+// retaining the original overlapping walking strips.
+function kangsoPath(m,chain,branch) {
+  const edges=chain.slice(1).map(([x,z],i)=>{
+    const [a,b]=chain[i],l=hypot(x-a,z-b);
+    return [(x-a)/l,(z-b)/l];
+  });
+  const corner=(i,s)=>{
+    const [x,z]=chain[i];
+    const [a,b]=edges[i-1]||edges[0],[c,d]=edges[i]||edges[i-1];
+    const r=1.105*s/(1+a*c+b*d),start=i===0&&branch?1.12:0;
+    return [x-r*(b+d)+a*start,.046,z+r*(a+c)+b*start];
+  };
+  for(let i=1;i<chain.length;i++){
+    along(m,chain[i-1],chain[i],l=>m.tread(0,0,l+.54,2.21,.03));
+    const a=corner(i-1,-1),b=corner(i,-1),c=corner(i,1),d=corner(i-1,1);
+    if(m.near)m.wall(a,b,d,c,0xbdb49c,TEX.paving,hypot(b[0]-a[0],b[2]-a[2])/.58,4);
+    else m.face(a,b,c,d,0xbdb49c);
+    for(const [u,v] of [[a,b],[c,d]])m.face(u,v,[v[0],-.14,v[2]],[u[0],-.14,u[2]],0xb8af97);
+  }
+}
+
 export function kangso(m) {
   // OSM w427832868, w427832871 and w427832870 in south, NW, NE order.
-  for(const [x,z,r,h,lawn,end,small] of [
-    [13,38,25.8,8.86,0xa4a555,74,false],
-    [-39,-39,22.725,7.78,0x989d52,-10,false],
-    [41,-44,20.45,6.81,0x98a25a,-10,true]
+  for(const [x,z,r,h,lawn,end,small,great] of [
+    [13,38,25.8,8.86,0xa4a555,74,false,true],
+    [-39,-39,22.725,7.78,0x989d52,-10,false,false],
+    [41,-44,20.45,6.81,0x98a25a,-10,true,false]
   ]) {
     m.frame(x,z,0,()=>{
-      const a=mound(m,r,h,small,lawn);
-      forecourt(m,0,a,end-z);
+      const a=mound(m,r,h,small,lawn,great);
+      forecourt(m,0,a,end-z,small,great);
     });
   }
   const path=[[-39,-10],[-15,-10],[41,-10]];
   const loop=[[-15,-10],[-17,13],[-17,45],[-10,61],[1,69.5],[11.72,69.5]];
-  for(const chain of [path,loop])for(let i=1;i<chain.length;i++){
-    along(m,chain[i-1],chain[i],l=>platform(m,0,0,l+.54,2.21,-.14,.03,0xb8af97,0xbdb49c,.58));
+  kangsoPath(m,path,false);
+  kangsoPath(m,loop,true);
+  if(m.near){
+    // Short, low side paths visible at the forecourt junctions. Keep them
+    // flush with the ground beyond the existing walkable platforms.
+    m.frame(17.72,69.51,-PI/2,()=>kangsoFlags(m,1.327,-3.26,3.26,.029,3,15));
+    m.frame(36.49,-22.279,-PI/2,()=>kangsoFlags(m,1.181,-3.714,3.714,.029,3,17));
   }
   memorial(m,28,12);
   // Dark clipped shrubs flanking the pale stone access paths.
@@ -192,6 +367,10 @@ export function kangso(m) {
     m.disc(x,z,.12,-.09,.73,0x574434,6);
     m.ring(x,z,1.35,1.11,.44,1.06,.85,.94,0x465827,8,null);
     m.ring(x,z,1.06,.85,.94,.47,.38,1.14,0x51672b,8,0x647633);
+    if(m.near)for(let i=0;i<5;i++){
+      const a=TAU*i/5+x,r=.47+.132*noise(z+i);
+      m.ring(x+.71*cos(a),z+.573*sin(a),r,r*.86,.101,r*.62,r*.53,.726,0x384c23,5,0x566c35);
+    }
     m.rect(x,z,1.44,1.21,.9);
   }
   let k=0;

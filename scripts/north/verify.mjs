@@ -44,6 +44,7 @@ for (const layer of layers) {
 }
 assert.equal(all.size,0);
 console.log(active.size,'verified pages');
+const central=new Set(['study','arch','station','juche']);
 const movingParts=new Map();
 const crowns=new Map();
 const streams = new Map(), platforms=new Map(), details=new Map(), counts=new Map();
@@ -104,7 +105,7 @@ for (const [key,wanted] of streams) {
       const source=outside || models.subarray(start);
       if(!outside)assert.equal(offset,bytes);
       assert.ok(count>0 && count%3===0);
-      if(key!=='models' && key!=='cities') {
+      if(central.has(entry.key) || key!=='models' && key!=='cities') {
         // Quantisation must not erase fine reliefs or leave a zero normal.
         for(let i=offset,end=i+count*13;i<end;i+=39){
           const u=source.readInt16LE(i),v=source.readInt16LE(i+2),w=source.readInt16LE(i+4);
@@ -272,7 +273,7 @@ globalThis.createImageBitmap=async blob=>{
   assert.ok(file.length < 24000);
   return { close(){closed++} };
 };
-let arenaPanels=0,palacePanels=0,stationPanels=0;
+let arenaPanels=0,palacePanels=0,hallPanels=0,stationPanels=0;
 const local = await loadNorth({ toXZ:xy, scene, land,
   loadScenery:()=>import('../../public/app-ext/pyongyang.js'),
   loadTransit:()=>import('../../public/app-ext/north-transit.js'),
@@ -283,6 +284,7 @@ const local = await loadNorth({ toXZ:xy, scene, land,
       const painted=paintHeritage(g,cell,lamps,art);
       if(name==='north-regional.js' && cell===15 && art && painted)arenaPanels++;
       if(name==='north-sights.js' && cell===15 && art && painted)palacePanels++;
+      if(name==='north-courts.js' && cell===15 && art && painted)hallPanels++;
       if(name==='north-relics.js' && cell===9 && art && painted)stationPanels++;
       return painted;
     }};
@@ -445,6 +447,7 @@ assert.ok(heritage.length>=184);
 assert.ok(heritage.filter(s=>s.finish==='relics').length>=18);
 assert.ok(heritage.filter(s=>s.finish==='places').length>=19);
 assert.ok(heritage.filter(s=>s.finish==='monuments').length>=22);
+assert.ok(heritage.filter(s=>s.finish==='courts').length>=12);
 assert.ok(crowns.get('kumyaGinkgo')?.every(v=>v>0));
 assert.ok(heritage.filter(s=>s.finish==='grounds').length>=17);
 assert.ok(heritage.filter(s=>s.finish==='outings').length>=15);
@@ -466,6 +469,16 @@ async function groundAt(x,z) {
   const f=fields.get(id);
   return sampleTri(f.heights,f.n,f.n,f.x0,f.z0,f.cell,x,z,f.cover);
 }
+function checkKerb(p,traffic,x,z,yaw,pitch) {
+  // Keep the whole camera arm on the same pedestrian area as the player.
+  for(let d=0;d<=7;d+=.25)for(const r of traffic) {
+    const a=x+d*Math.sin(yaw)*Math.cos(pitch)-r.u;
+    const b=z+d*Math.cos(yaw)*Math.cos(pitch)-r.v;
+    const t=r.len2?Math.min(1,Math.max(0,(a*r.dx+b*r.dz)/r.len2)):0;
+    assert.ok((a-t*r.dx)**2+(b-t*r.dz)**2>=r.r2,p.key+' approach crosses a traffic lane');
+  }
+}
+
 // The third-person camera starts seven metres behind the player. A clear
 // spawn can still put a crest between the character and the camera.
 async function checkApproach(p,x,z,y,yaw,pitch) {
@@ -630,7 +643,8 @@ for(const p of Object.values(sites).filter(s=>!s.pack)){
   await local.prime(x,z,collider);
   local.update({x,z},new Map(),collider);
   const y=local.deck(x,z)??await groundAt(x,z);
-  const nearby=await streetBuildings(x,z);
+  const lanes=p.walks||p.key==='arch'?[]:null;
+  const nearby=await streetBuildings(x,z,lanes);
   for(let i=0;i<=28;i++) {
     const back=i*.25*Math.cos(pitch);
     const at={x:x+back*Math.sin(yaw),z:z+back*Math.cos(yaw)};
@@ -638,6 +652,52 @@ for(const p of Object.values(sites).filter(s=>!s.pack)){
   }
   nearby.addExtra(boxes);
   assert.ok(Number.isFinite(y) && !nearby.push({x,z},.35,y+.5),'Blocked view at '+p.key);
+  if(central.has(p.key)) {
+    checkKerb(p,lanes,x,z,yaw,pitch);
+    await checkSurface(p);
+    assert.ok(details.has(p.key) && counts.get(p.key)[1]>counts.get(p.key)[0]*2,p.key);
+    // Test the top against the walking camera after the ground raises
+    // the eye on an incline. Merely aiming at the crown is insufficient.
+    const range=7*Math.cos(pitch),u=x+range*Math.sin(yaw),v=z+range*Math.cos(yaw);
+    const eye=Math.max(y+1.6+7*Math.sin(pitch),(local.deck(u,v)??await groundAt(u,v))+.8);
+    const tilt=Math.atan2(y+1.6-eye,range);
+    const top=Math.atan2(p.y+p.h-eye,Math.hypot(p.x-u,p.z-v));
+    assert.ok(top-tilt<32*Math.PI/180,'Cropped crown at '+p.key);
+  }
+  if(p.key==='study') {
+    assert.equal(p.h,63.6);
+    const clock=scene.getObjectByName('Study Hall clocks');
+    assert.ok(clock.visible && clock.count===4);
+    const hands=clock.instanceMatrix.array, before=hands.slice();
+    displayHour=15.25;
+    local.update({x,z},new Map(),collider);
+    for(let i=0;i<4;i++){
+      const k=i*16;
+      assert.notDeepEqual(hands.slice(k,k+16),before.slice(k,k+16));
+      assert.ok(Math.abs(hands[k+12]-84.76-.06*(i%2))<.001);
+      assert.ok(Math.abs(hands[k+13]-21.88)<.76 && Math.abs(hands[k+14]-(i<2?-54:54))<.76);
+    }
+    displayHour=12;
+  }
+  if(p.key==='arch') {
+    assert.ok(p.axisEstimated);
+    // The two carriageways run at ground level under the arch. Check
+    // the rendered road vectors on both sides of all four map joins.
+    for(const side of [-1,1])for(let i=-112;i<=112;i++){
+      const [u,v]=world(p,side*4,i*.25);
+      assert.ok(lanes.some(r=>{
+        if(r.len2===0 || Math.abs(Math.sqrt(r.r2)-4.75)>.02)return false;
+        const t=Math.max(0,Math.min(1,((u-r.u)*r.dx+(v-r.v)*r.dz)/r.len2));
+        return Math.hypot(u-r.u-t*r.dx,v-r.v-t*r.dz)<.55;
+      }),'Gap under the arch at '+[side,i]);
+      for(const offset of [-2.2,0,2.2]){
+        const [x,z]=world(p,side*4+offset,i*.25);
+        const base=await groundAt(x,z);
+        assert.ok(!nearby.push({x,z},1.35,base+1),'Narrow carriageway at '+[side,i,offset]);
+      }
+    }
+  }
+  if(p.walks)await checkPromenades(p,nearby,x,z,lanes);
   if(p.key==='launch')assert.ok(y>6 && Math.hypot(x-p.x,z-p.z)<40,'Stay on the embankment');
   await checkApproach(p,x,z,y,yaw,pitch);
 }
@@ -702,6 +762,24 @@ for(const p of heritage) {
     displayHour=12;
     await checkStairs(p,nearby,0,37.5,19,2.04);
     await checkStairs(p,nearby,-3.7,-26.5,-17.1,2.04);
+  }
+  if (p.key==='kangso') {
+    await crossSite(p,nearby,[[13,73.724,0.06],[13,69.42,0.06],[13,64.91,0.06],[13,60.47,0.06],[13,58.231,0.18]]);
+    await crossSite(p,nearby,[[-39,-10,0.06],[-39,-13.768,0.06],[-39,-20.167,0.18],[-39,-21.901,0.18]]);
+    await crossSite(p,nearby,[[41,-10,0.06],[41,-19.151,0.06],[41,-23.601,0.06],[41,-26.514,0.18],[41,-29.457,0.18]]);
+    await crossSite(p,nearby,[[-15,-10,0.03],[-17,13,0.03],[-17,45,0.03],[-10,61,0.03],[1,69.5,0.03],[11.72,69.5,0.06],[13,69.5,0.06],[13,58.241,0.18]]);
+    await crossSite(p,nearby,[[32.95,-22.279,0],[37.98,-22.279,0],[40.69,-22.279,0.06],[41,-29.171,0.18]]);
+  }
+  if (p.key==='somunWall') {
+    await crossSite(p,nearby,[[0,14.87,0.048],[0,9.71,0.048],[0,3.1,1.19],[0,-3.13,1.19]]);
+    await crossSite(p,nearby,[[-36.49,12.64,0.048],[-12.31,15.53,0.048],[0.53,18.09,0.048],[35.81,14.84,0.048]]);
+    await crossSite(p,nearby,[[-37.53,-6.99,0],[-34.52,-0.67,0.048],[-25.02,2.14,0.048],[-10.66,8.95,0.048],[-7.77,12.61,0.048]]);
+    await crossSite(p,nearby,[[-18.91,26.9,-4.696],[-16.71,22.91,-4.583],[1.21,21.03,-4.461],[23.17,18.91,-4.094],[36.79,17.98,-3.865]]);
+  }
+  if (p.key==='jangsuPond') {
+    await crossSite(p,nearby,[[2.61,-25.397,0],[2.61,-19.494,1.392],[2.61,-14.91,1.84],[2.61,-12.621,1.84]]);
+    await crossSite(p,nearby,[[-3.41,12.37,0.632],[-7.683,11.41,0.632],[-10.912,10.81,0.632],[-11.87,6.72,0.632],[-11.83,-6.58,0.632],[-10.31,-10.43,0.632],[-6.43,-10.65,0.632],[2.61,-10.147,0.632],[9.673,-10.93,0.632],[11.68,-9.741,0.632],[11.85,1.17,0.632],[12.15,9.31,0.632],[11.91,13.87,0.632],[5.94,13.86,0.632],[-3.41,12.37,0.632]]);
+    await crossSite(p,nearby,[[-6.43,-10.65,0.632],[-3.51,-13.22,0.632],[-2.56,-16.96,0],[-1.82,-19.46,0],[0.751,-23.158,0],[2.61,-22.896,0],[2.61,-13.11,1.84]]);
   }
   if (p.key==='anhakTombs') {
     await crossSite(p,nearby,[[-18.4,24.1,-0.742],[-18.4,10.2,-0.307],[-25.3,11.42,-0.363],[-29.54,9.96,-0.33],[-29.54,6.32,-0.213]]);
@@ -897,6 +975,7 @@ for(const p of heritage) {
   }
   if(p.key==='jangdok') assert.equal(local.deck(x,z),p.y);
   if(p.walks)await checkPromenades(p,nearby,x,z,traffic);
+  if(p.key==='taedongCinema')checkKerb(p,traffic,x,z,yaw,pitch);
   await checkSurface(p);
   await checkApproach(p,x,z,y,yaw,pitch);
   if(['pakyon','kuryongFalls','okryuValley','sangwon','ullim','suyang','rimyongsu'].includes(p.key)){
@@ -924,6 +1003,7 @@ for(const p of heritage) {
     assert.equal(scene.getObjectByName(p.name).material.customProgramCacheKey(),'north-falls');
   }
 }
+assert.ok(hallPanels>=2,'April 25 House of Culture day and night panels');
 assert.ok(palacePanels>=2,'Kumsusan day and night panels');
 assert.ok(stationPanels>=2,'Jongju and Unjon station panels');
 assert.ok(promenades>=604);

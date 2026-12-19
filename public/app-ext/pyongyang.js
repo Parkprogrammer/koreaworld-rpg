@@ -111,17 +111,7 @@ function paint(THREE, lamps, regional, station, art, ink) {
           line(128+s*101,136,128+s*84,136+v*9,'#375477',3);
       }
     } else if(cell===9) {
-      if(!lamps)fill(0,0,size,size,'#9b8e77');
-      circle(128,128,125,'#323736'); circle(128,128,113,lamps?'#ad8851':'#ece6ce');
-      for(let i=0;i<12;i++) {
-        const t=PI*i/6;
-        line(128+89*sin(t),128-89*cos(t),128+106*sin(t),128-106*cos(t),'#202a30',6);
-      }
-      for(let i=0;i<60;i++) {
-        const t=PI*i/30;
-        line(128+101*sin(t),128-101*cos(t),128+107*sin(t),128-107*cos(t),'#202a30',2);
-      }
-      circle(128,128,6,'#262321');
+      paintPyStation(g,lamps);
     } else if(cell===10 && regional) {
       // This city atlas has no tower flame. Use the cell for weathered
       // stonework and trailing ivy on the Kaesong gate, in local UV space.
@@ -158,9 +148,8 @@ function paint(THREE, lamps, regional, station, art, ink) {
           label(panels[j][k],x+w*.5,y+20,30,lamps?'#ff2a18':j<4?'#a91e29':'#872421');
         }
       }
-    } else if(cell===11){
-      if(!lamps)fill(0,0,size,size,'#cbbeac');
-      label('1945',128,63,94,'#b77b38'); label('1925',128,190,94,'#b77b38');
+    } else if(cell===11) {
+      paintArch(g,lamps);
     }
     g.restore();
   }
@@ -168,6 +157,295 @@ function paint(THREE, lamps, regional, station, art, ink) {
   texture.colorSpace=THREE.SRGBColorSpace;
   texture.anisotropy=4;
   return texture;
+}
+
+// Cell 9 in the capital only. The four dials share one face, and the
+// hour and minute hands are separate instanced meshes in stationClock.
+function paintPyStation(g,lamps) {
+  const {sin,cos,PI}=Math;
+  const rect=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x,y,w,h);};
+  const dot=(x,y,r,c)=>{g.fillStyle=c;g.beginPath();g.arc(x,y,r,0,2*PI);g.fill();};
+  const line=(c,w,...p)=>{
+    g.beginPath();g.moveTo(p[0],p[1]);
+    for(let i=2;i<p.length;i+=2)g.lineTo(p[i],p[i+1]);
+    g.strokeStyle=c;g.lineWidth=w;g.stroke();
+  };
+  const off='#080805',iron=lamps?off:'#283134';
+  rect(0,0,256,256,lamps?'#000':'#9b9482');
+  rect(1,1,154,154,lamps?'#342c20':'#657274');
+  if(!lamps)for(const a of [-1,1])for(const b of [-1,1]){
+    const x=78+a*64,y=78+b*64;
+    for(const s of [-1,1])line('#d5d3c4',3,x-a*(s<0?0:20),y-b*(s<0?20:0),x+a*7,y+b*7,x-a*14,y-b*14);
+    dot(x,y,5,'#ede8d4');dot(x,y,2.5,'#857e70');
+  }
+  dot(78,78,72,iron);dot(78,78,69,lamps?'#ffe09e':'#edeadd');
+  dot(78,78,44,iron);dot(78,78,41.5,lamps?'#ffe3a0':'#e2e0d3');
+  line(lamps?'#bc9c61':'#8c8a7e',.89,37,78,119,78);
+  line(lamps?'#bc9c61':'#8c8a7e',.89,78,37,78,119);
+  for(let i=0;i<60;i++){
+    const t=i*PI/30;
+    const xy=(x,y)=>[78+x*cos(t)-y*sin(t),78+x*sin(t)+y*cos(t)];
+    if(i%5){line(iron,.82,...xy(0,-68),...xy(0,-65));continue;}
+    dot(...xy(0,-40),2.23,lamps?'#ae6c19':'#b78d50');
+    const text=['XII','I','II','III','IV','V','VI','VII','VIII','IX','X','XI'][i/5];
+    const widths=[...text].map(v=>v==='I'?4:9);
+    let u=-widths.reduce((a,b)=>a+b)/2;
+    for(const [j,v] of [...text].entries()){
+      const x=u+widths[j]/2;
+      if(v==='I')line(iron,1.92,...xy(x,-67),...xy(x,-44));
+      if(v==='X')for(const s of [-1,1])line(iron,1.92,...xy(x+s*4,-67),...xy(x-s*4,-44));
+      if(v==='V')line(iron,2,...xy(x-4,-67),...xy(x,-44),...xy(x+4,-67));
+      u+=widths[j];
+    }
+  }
+  dot(78,78,4,iron);
+  if(!lamps){
+    // White coffered reveal of the main arch.
+    rect(155,0,101,89,'#e7e2d7');
+    for(let i=0;i<4;i++)for(let j=0;j<4;j++){
+      const x=171.5+j*23,y=13.5+i*21;
+      const polygon=(r,dy,c)=>{
+        g.beginPath();
+        for(let k=0;k<6;k++){
+          const a=k*PI/3+PI/6;
+          const u=x+r*cos(a),v=y+dy+r*sin(a);
+          if(k===0)g.moveTo(u,v);else g.lineTo(u,v);
+        }
+        g.fillStyle=c;g.closePath();g.fill();
+      };
+      polygon(10.7,1,'#fffdf3');polygon(9.7,0,'#a19e93');
+      polygon(7.8,1,'#dddace');dot(x,y,4.32,'#aaa79b');dot(x,y+.8,3.32,'#fff9e8');
+    }
+    for(let i=0;i<3;i++)for(let j=0;j<4;j++){
+      const x=171.5+j*23,y=24+i*21;
+      for(const s of [-1,1])dot(x+s*9.3,y,2.15,'#a19e93');
+    }
+    rect(158,89,96,11,'#6f6351');
+    for(let i=0;i<6;i++){
+      const x=164+i*92/6;
+      rect(x,89,9,11,'#a2957f');
+      rect(x,89,6.9,11,'#e7dbbe');
+      rect(x,97,6.9,2,'#ccbfa3');
+    }
+    // Stone capitals and the small wheel rosettes on the entablature.
+    rect(157,99,98,57,'#756042');
+    for(let i=0;i<8;i++){
+      const x=165.75+i*11.5;
+      dot(x,147,5,'#433724');dot(x-.8,146,4,'#b49c71');dot(x-1.7,145,1.8,'#debf8e');
+    }
+    for(const s of [-1,1]){
+      for(let i=0;i<4;i++){
+        const x=206+s*(4+10*i);
+        line('#413322',5,x,142,x-s*6,135,x+s*2,119,x+s*3,109);
+        line('#ddc395',3,x,142,x-s*3,134,x+s*4,119,x+s*5,110);
+      }
+      const curl=[];
+      for(let i=0;i<24;i++){
+        const a=.5*i,r=17.9-.69*i;
+        curl.push(206+s*(26+r*cos(a)),121+r*.73*sin(a));
+      }
+      line('#4d3828',7,...curl);line('#c8aa78',4,...curl);
+      line('#d5bb90',3,206,138,206+s*9,131,206+s*8,120,206+s*17,109,206+s*38,107);
+    }
+    dot(206,124,6,'#57432e');dot(206,124,4,'#d9b887');
+    rect(160,102,92,3,'#dec8a2');rect(160,150,92,2,'#cfb992');
+    rect(208,182,47,47,'#72604c');
+    for(const s of [-1,1]){
+      line('#d6bb87',1.76,231+s*17,220,231+s*14,214,231+s*19,202,231+s*14,192,231+s*16,189);
+      dot(231+s*16,198,2.35,'#cfb583');
+      dot(231+s*16,213,2.25,'#ba986a');
+    }
+    g.save();g.translate(231,205);g.scale(.54,1);g.translate(-231,-205);
+    dot(231,205,19,'#d4bf9b');dot(231,205,16,'#685944');
+    for(let j=0;j<8;j++){
+      const a=j*PI/4;
+      line('#d5be96',2.67,231,205,231+16*cos(a),205+16*sin(a));
+      dot(231+11*cos(a),205+11*sin(a),2.56,'#e7ceb1');
+    }
+    dot(231,205,5,'#af986e');dot(231,205,2.4,'#e1cead');g.restore();
+    rect(101,157,154,25,'#c1bdaf');
+    for(let i=0;i<5;i++){
+      const x=103+18.625*i;
+      line('#837f75',3,x,178,x+15,178,x+15,163,x+4,163,x+4,173,x+10,173,x+10,168);
+      line('#f5f3e9',2,x,177,x+14,177,x+14,162,x+3,162,x+3,172,x+9,172,x+9,167);
+    }
+  }
+  if(lamps){
+    rect(155,0,101,89,'#904c29');
+    for(let j=0;j<4;j++)for(let k=0;k<4;k++)dot(171.5+k*23,13.5+j*21,6.41,'#4e281c');
+    rect(157,99,98,57,'#4f371e');
+    rect(101,157,99,25,'#815829');
+  }
+  for(const x of [3,54]){
+    const dark=x===3;
+    rect(x,159,45,93,lamps?off:'#726d61');
+    rect(x+2,161,41,89,lamps?(dark?'#100f0d':'#d8a868'):dark?'#364244':'#4a5a60');
+    if(!lamps)for(let j=0;j<7;j++)rect(x+2,161+j*4,41,4,'rgba(215,230,234,'+(.096-j*.012)+')');
+    for(const u of [1,15,29,43])rect(x+u,159,1.79,93,lamps?off:'#c7beb0');
+    for(const v of [0,16,54,90])rect(x,159+v,45,2.1,lamps?off:'#b2a89a');
+  }
+  rect(200,157,54,25,lamps?'#2a261e':'#f2eee8');
+  g.font='bold 16px sans-serif';g.textAlign='center';g.textBaseline='middle';
+  g.fillStyle=lamps?'#130907':'#903228';g.fillText('평 양',227,169.5);
+  // The name itself is raised metal. Two unlettered patches supply the
+  // red enamel of the strokes and the white lights under the capitals.
+  rect(181,182,24,31,lamps?'#f95c18':'#a02620');
+  rect(181,214,24,17,lamps?'#835128':'#ffffff');
+  rect(181,233,24,20,lamps?'#ffebbf':'#eedcbb');
+  if(!lamps){
+    rect(208,229,47,25,'#d5c9b1');
+    for(const x of [216,230.5,245]){
+      dot(x,241,6.27,'#ad9b83');dot(x,240,5.1,'#f7eddc');
+      dot(x,240,2.26,'#ccbe9e');
+    }
+  }
+  // Photographs at night show a strong amber wash on the wall,
+  // with pale capitals and much less light down the front of each shaft.
+  const warm=['#ffca87','#ffc076','#ffb86a','#ffae5b','#f79a48','#ef9139',
+    '#e98b33','#df822c','#d57925','#c96f21','#bb651e','#a85e21',
+    '#9f551e','#974e1c','#8f471b','#873f18','#773619','#622f17'];
+  const cool=['#bda685','#8f806a','#706352','#645546','#524438','#483b31',
+    '#42352c','#3d332b','#382f28','#342c26','#322821','#2b241e',
+    '#27211b','#211b17','#1e1815','#1b1613','#191511','#17140f'];
+  for(let j=0;j<17;j++){
+    const y=184+j*4,i=Math.round(j*17/16);
+    rect(102,y,45,4,lamps?warm[i]:['#e1d7bf','#e5dac2','#e3d8c0'][j%3]);
+    rect(150,y,29,4,lamps?cool[i]:['#ece5d8','#efe9de','#eae4d7'][j%3]);
+    const joint=lamps?'rgba(58,37,14,.19)':'#b9afa3';
+    for(const [x,w] of [[103,43],[151,26]]){
+      rect(x,y,w,.52,joint);
+      for(const u of j%2?[.5]:[.25,.75])rect(x+u*w,y,.83,4,joint);
+    }
+  }
+}
+
+function paintArch(g,lamps) {
+  const rect=(c,x,y,w,h)=>{g.fillStyle=c;g.fillRect(x,y,w,h);};
+  const disc=(c,x,y,r)=>{g.fillStyle=c;g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.fill();};
+  const line=(c,w,p)=>{
+    g.strokeStyle=c;g.lineWidth=w;g.beginPath();g.moveTo(p[0],p[1]);
+    for(let k=2;k<p.length;k+=2)g.lineTo(p[k],p[k+1]);
+    g.stroke();
+  };
+  const rim=(c,x,y,w,h,t=1)=>line(c,t,[x,y,x+w,y,x+w,y+h,x,y+h,x,y]);
+  g.lineJoin='round';g.lineCap='round';
+  const gray='#e3e1d9',marble='#faf9f0',silver='#a9a69d',ink='#635e55';
+  rect(lamps?'#000000':gray,0,0,256,256);
+  // Only the photographed dates are lettered. A warm cast shadow gives the
+  // polished figures a little depth under the overhanging cornice.
+  g.font='bold 42px sans-serif';g.textAlign='center';g.textBaseline='middle';
+  for(const [i,label] of ['1925','1945'].entries()){
+    const y=29+54*i;
+    for(const [x,z,c] of [[2,2.6,'#604329'],[1,1.6,'#886334'],[-1,-1.45,'#fbe7b9'],[0,0,'#c18c44']]){
+      if(lamps&&(x||z))continue;
+      g.fillStyle=lamps?'#744620':c;g.fillText(label,65+x,y+z);
+    }
+  }
+  if(lamps){
+    rect('#ffd683',194,51,54,14);
+    rect('#fff2cd',198,53,46,11);
+    return;
+  }
+  const carve=(p,w=1.2)=>{
+    line(marble,w+.77,p.map((n,i)=>i%2?n+1.19:n+.74));
+    line(ink,w,p);
+  };
+  const flower=(x,y,r,n,step,tone)=>{
+    for(let i=0;i<n;i++){
+      const a=step+i*2*Math.PI/n;
+      const p=(u,v)=>[x+r*(u*Math.cos(a)-v*Math.sin(a)),y+r*(u*Math.sin(a)+v*Math.cos(a))];
+      const pts=[p(.041,0),p(.47,-.269),p(.811,-.33),p(.989,-.172),p(.917,.008),p(1,.133),
+        p(.863,.341),p(.52,.316),p(.09,.081)];
+      carve(pts.flat(),r*.068);
+      line(tone,r*.253,[...p(.158,.012),...p(.766,.016)]);
+      line(marble,r*.066,[...p(.236,.083),...p(.798,.159)]);
+      line('#9f9d91',r*.06,[...p(.297,-.084),...p(.729,-.186)]);
+      disc('#79776b',...p(.24,.021),r*.064);
+    }
+    disc(ink,x,y,r*.192);disc('#e5d9bb',x-.26,y-.72,r*.128);
+  };
+  // A single raised azalea on every numbered plaque of the large arches.
+  rect('#928e82',130,2,56,56);rim(marble,134,6,48,48,2.1);
+  rim('#696459',136,8,44,44,1.45);rect('#b1b0a3',137,9,42,42);
+  for(const a of [-1,1])for(const b of [-1,1]){
+    const x=158+16.9*a,y=30+16.9*b;
+    disc('#777466',x,y,3.76);disc('#cbc8b9',x-.6,y-.68,2.66);
+  }
+  flower(158,30,20,5,-1.57,'#d4d2c6');
+  rect('#ada99c',189,2,40,40);rim(marble,192,5,34,34,1.66);
+  rim(ink,194,7,30,30,1.27);flower(209,22,13.06,6,0,'#e2dfd2');
+  rect('#c3bfb2',232,2,22,40);
+  for(const x of [236,250])line(ink,1.27,[x,4,x,24,243,35]);
+  for(const x of [239,247])line(marble,1.3,[x,5,x,21]);
+  disc(ink,243,28,6.84);disc(marble,243,28,5.75);disc('#bbb8a8',243.42,28.52,4.19);
+  rect('#61584a',189,45,65,26);rect('#ffecd1',193,50,56,16);rect('#fff9e7',197,52,48,12);
+  // Relief within an upper circular panel, drawn as an unnamed horn player.
+  rect('#433a33',130,61,56,60);rim('#8d806d',133,64,50,54,1.4);
+  disc('#2b2724',158,91,23.7);disc('#766554',158,91,22.3);disc('#514537',158,91,20.79);
+  for(const x of [137,179])for(const y of [69,113])disc('#a18c6f',x,y,2);
+  line('#2e2b28',15,[158,98,160,109]);line('#7c6853',13,[157,97,160,109]);
+  disc('#2f2925',157,87.4,6.67);disc('#94816a',156.7,88,5.34);
+  line('#352c25',3.29,[151.35,84,158,82,163,85]);
+  line('#c0a17a',1.17,[150,84.6,156,83,161,83.75]);
+  line('#ac9275',3.15,[154,98,147,94.6,148,86.9]);
+  line('#aa9275',3.32,[161,96,171.8,102.17,165,107.8]);
+  for(let i=0;i<3;i++)line('#55493b',1.29,[155,96+i*2.58,163,101.4+i*2.43]);
+  line('#dab684',1.62,[153.37,88.39,142.47,83.93,139.78,81.27]);
+  line('#b09070',2.73,[141.78,81.1,139.24,85.18]);
+  // Scrolls over the arch and the flower above the side opening.
+  const curl=(x,y,r,a,s)=>{
+    const p=[];
+    for(let i=0;i<=23;i++){
+      const f=a+i*s*.386,u=r*(1-i/26);
+      p.push(x+u*Math.cos(f),y+u*Math.sin(f));
+    }
+    carve(p,1.41);
+  };
+  carve([195,83,217,84,234,79,247,81,246,102,248,117,244,132],1.31);
+  carve([197,84,215,91,222,99,232,103,239,114,245,132],1.83);
+  curl(215,86,8.52,-.44,1);curl(241,110,7,1.42,-1);
+  flower(233,93,13.25,5,-1.03,'#cbc8bc');
+  flower(58,180.21,19.9,5,-1.571,'#dad8cf');
+  for(const s of [-1,1]){
+    const U=x=>58+x*s;
+    carve([U(1),201,U(15),205,U(28),199,U(31),186,U(21),169,U(22),162],1.56);
+    carve([U(31),188,U(41),182,U(43),177,U(36),194,U(49),199,U(42),201,U(30),195],1.32);
+    curl(U(16),195,7,0,s);curl(U(36),197,6.12,.31,-s);
+  }
+  // The horizontal ridge relief on both side elevations.
+  const ranges=[
+    [6,139,24,130,31,131,41,126,52,124,61,118,67,121,71,120,82,126,86,124,98,131,104,129,124,138],
+    [6,144,28,135,37,134,56,126,61,118,66,125,80,129,88,133,96,134,114,143],
+    [20,140,28,136,36,137,46,133,41,138,52,136,73,133,61,129,65,126],
+    [53,140,74,136,85,140,78,134,98,138,112,143],[30,145,54,144,61,142,82,145]
+  ];
+  for(const p of ranges)carve(p,1.29);
+  rect('#826d55',117,156,34,57);rim('#322c25',120,159,28,51,2.62);
+  for(const x of [123,136]){
+    rect('#463a2e',x,161,10,46);rim('#93816c',x+1,163,8,42,1.17);
+    for(const y of [166,185])rim('#bca184',x+2.5,y,5,15,.91);
+  }
+  rect('#bbb9b0',189,143,65,65);
+  for(const [n,c] of [[1,ink],[3,marble],[5,ink],[8,marble]])rim(c,191+n,145+n,61-2*n,61-2*n,1.3);
+  flower(221.5,175.5,19,6,0,'#e3e0d5');
+  for(let i=0;i<3;i++){
+    const x=[4,72,141][i],w=i===2?60:61;
+    rect(['#e3e2dc','#deddd7','#dad9d4'][i],x-2,217,w+4,37);
+    rect('#99948b',x,219,w,.9);rect('#aaa598',x,219,1,33);
+    rect('#f4f1ea',x+1,220,w-1,.78);rect('#f2efe9',x+1,220,.78,32);
+    for(let j=0;j<86;j++){
+      const u=x+3+Math.abs(Math.sin(23.74*j+i))*54;
+      const v=221+Math.abs(Math.sin(16.53*j+4*i))*28;
+      rect(j%2?'#f1efe4':'#c7c4b8',u,v,.56+j%4*.263,.71);
+    }
+  }
+  rect('#bbb6ab',207,213,47,41);rim(ink,210,216,41,35,1.23);
+  flower(230,233,15.37,4,.785,'#e1ddd0');
+  rect('#787367',132,124,51,28);
+  for(let i=0;i<4;i++){
+    const x=136+11.93*i;
+    line(marble,5.39,[x,129,x,148]);line('#aba696',1.85,[x+1,133,x+1,145]);
+  }
 }
 
 function lightStone(r) { const v=224+Math.round(r*29); return 'rgb('+v+','+v+','+(v-2)+')'; }
@@ -274,16 +552,18 @@ function distant(T,group,material,blocks) {
 
 // Four faces on Pyongyang Station and two above the Kaeson entrance.
 // Only the hands move. Every dial follows the minute shown on the HUD.
-function stationClock(T,group,site) {
+function buildingClock(T,group,site) {
+  const hall=site.key==='study';
   const metro=site.key==='kaesonMetro', coastal=site.key==='chongjinStation';
-  const faces=metro?2:coastal?1:4, height=metro?13.61:coastal?10.81:33;
-  const radii=metro?[.65,.91]:coastal?[.85,1.23]:[1.56,2.26];
+  const faces=hall||metro?2:coastal?1:4;
+  const height=hall?21.88:metro?13.61:coastal?10.81:33;
+  const radii=hall?[1.03,1.49]:metro?[.65,.91]:coastal?[.85,1.23]:[1.56,2.26];
   const scale=metro ? .47 : coastal ? .55 : 1;
-  const metal=new T.MeshBasicMaterial({color:coastal?0x23292b:0x282823});
+  const metal=new T.MeshBasicMaterial({color:hall?0x202b35:coastal?0x23292b:0x282823});
   const hands=new T.InstancedMesh(new T.BoxGeometry(1,1,1),metal,faces*2);
   const o=new T.Object3D(), up=new T.Vector3(0,1,0);
   hands.position.set(site.x,site.y,site.z); hands.rotation.y=-site.r;
-  hands.name=metro?'Kaeson clock':coastal?'Chongjin clock':'Station clock';
+  hands.name=hall?'Study Hall clocks':metro?'Kaeson clock':coastal?'Chongjin clock':'Station clock';
   group.add(hands);
   let last=-1;
   return (pos,hour)=>{
@@ -294,11 +574,12 @@ function stationClock(T,group,site) {
     for(let f=0;f<faces;f++)for(let k=0;k<2;k++) {
       const angle=minute*2*PI/(k?60:720);
       const radius=radii[k];
-      const rot=metro?-(f+.5)*PI:coastal?-PI/2:-f*PI/2;
-      const x=metro ? (f?12.7:13.34)+.185+k*.055 : coastal ? 10.52+k*.055 : 8.03+k*.065;
-      o.position.set(x,height+cos(angle)*radius/2,-sin(angle)*radius/2).applyAxisAngle(up,rot);
+      const rot=hall?0:metro?-(f+.5)*PI:coastal?-PI/2:-f*PI/2;
+      const x=hall ? 84.76+k*.06 : metro ? (f?12.7:13.34)+.185+k*.055 : coastal ? 10.52+k*.055 : 8.03+k*.065;
+      const z=hall?(f?54:-54):0;
+      o.position.set(x,height+cos(angle)*radius/2,z-sin(angle)*radius/2).applyAxisAngle(up,rot);
       o.rotation.set(-angle,rot,0,'YXZ');
-      o.scale.set(metro||coastal ? .05 : .085,radius,(k ? .116 : .19)*scale);
+      o.scale.set(hall||metro||coastal ? .05 : .085,radius,hall?(k ? .085:.13):(k ? .116 : .19)*scale);
       o.updateMatrix(); hands.setMatrixAt(f*2+k,o.matrix);
     }
     hands.instanceMatrix.needsUpdate=true;
@@ -408,8 +689,8 @@ export function createPyongyang({ scene, sites, collider, blocks, models, detail
   });
   const reduced=objects.some(p=>p.spec.flow||p.spec.motion) && globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
   collider.addExtra(shapes);
-  const terminal=objects.find(p=>p.key==='station'||p.key==='kaesonMetro'||p.key==='chongjinStation');
-  const clock=terminal && stationClock(T,group,terminal);
+  const clocks=objects.filter(p=>['station','study','kaesonMetro','chongjinStation'].includes(p.key))
+    .map(p=>buildingClock(T,group,p));
   const skyline=blocks ? distant(T,group,material,blocks) : null;
   group.visible=false;
   scene.add(group);
@@ -431,7 +712,7 @@ export function createPyongyang({ scene, sites, collider, blocks, models, detail
       group.visible=sites.some(p=>(pos.x-p.x)**2+(pos.z-p.z)**2<(shared?4300:15500)**2);
       if(!group.visible)return;
       const hour=globalThis.__game.clockH?.() ?? 12;
-      clock?.(pos,hour);
+      for(const showTime of clocks)showTime(pos,hour);
       palette.reflect(hour);
       material.emissiveIntensity=Math.max(.09,Math.min(1,Math.abs(hour-12)-5.65))*.95;
       for (const p of objects) {

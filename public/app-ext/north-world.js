@@ -354,10 +354,10 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
   // Street-level arrivals use a clear approach on a mapped road. Flight and raw coordinate links
   // keep the requested point. The original mapped position is also used for the map and distance.
   const approaches = {
-    square: [39.019318,125.754338,283,-.075], study: [39.019637,125.752639,283,-.145],
-    ryugyong: [39.033702,125.733382,323.5,-.395], juche: [39.017841,125.76213,100,-.44],
-    arch: [39.043811,125.75323,357.3,-.25], rungrado: [39.048222,125.772541,56.5,-.12],
-    station: [39.00547,125.73776,242.9,-.14], koryo: [39.009361,125.738453,243.8,-.29],
+    square: [39.019318,125.754338,283,-.075], study: [39.0199777,125.7508218,283.13,-.29],
+    ryugyong: [39.033702,125.733382,323.5,-.395], juche: [39.016337,125.7619353,38.71,-.44],
+    arch: [39.04376238,125.75366852,337.828,-0.246], rungrado: [39.048222,125.772541,56.5,-.12],
+    station: [39.0054224,125.7374688,238.18,-0.198], koryo: [39.009361,125.738453,243.8,-.29],
     yanggakdo: [38.998161,125.748871,64.9,-.32], theatre: [39.008336,125.751807,285.7,-.13],
     tv: [39.04802,125.757786,20.9,-.34],
     science: [38.990493,125.711823,170.6,-.16], atom: [38.991305,125.71023,149.3,-.22],
@@ -388,8 +388,9 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
     return [...toXZ(lat,lon), -heading*Math.PI/180, pitch];
   }
   const districts = new Map();
+  const districtName = p => p.pack ? 'KP '+p.pack : p.city || '평양';
   for (const p of sites) {
-    const name = p.pack ? 'KP '+p.pack : p.city || '평양';
+    const name = districtName(p);
     if (!districts.has(name)) districts.set(name, { name, pack:p.pack, sites: [], detail:new Map() });
     districts.get(name).sites.push(p);
   }
@@ -451,7 +452,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
     }
     return river;
   }
-  const courts=sites.filter(s=>s.walks?.length).map(p=>({p}));
+  const courts=sites.filter(s=>s.walks?.length).map(p=>({p,district:districts.get(districtName(p))}));
   const shared={};
   // Packs with the same drawn finishes can share diffuse and night maps.
   // Keep packs using a paired panel separate, regardless of arrival order.
@@ -465,6 +466,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
     relics:{file:'north-relics.js',plain:{},panel:{}},
     places:{file:'north-places.js',plain:{},panel:{}},
     monuments:{file:'north-monuments.js',plain:{},panel:{}},
+    courts:{file:'north-courts.js',plain:{},panel:{}},
   };
   let lastX=Infinity,lastZ=Infinity;
   const stopCells=new Set(meta.stopCells);
@@ -522,7 +524,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
       const palette=palettes[d.sites[0]?.finish];
       const station=d.sites.find(s=>['station','kwaksan','goeup','sinuiju'].includes(s.key));
       const panel=station || d.sites.some(s=>s.key==='pyArena'||s.key==='kumsusan'||
-        s.key==='jongjuStation'||s.key==='unjonStation');
+        s.key==='jongjuStation'||s.key==='unjonStation'||s.key==='aprilHall');
       const task=Promise.all([loadScenery(), capital && file('skyline'),
         d.pack ? file(d.pack) : modelData(capital?'models':'cities'),
         panel && stationArt(), d.pack && loadHeritage?.(palette?.file||'heritage.js')]).then(([m,buf,models,art,paint])=>{
@@ -588,7 +590,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
         const {p}=court;
         // The plaza cannot be visible outside this range. Build each network
         // once, preserving the crowd's chain identity across frames.
-        if((x-p.x)**2+(z-p.z)**2<540**2 && districts.get('KP '+p.pack)?.city)
+        if((x-p.x)**2+(z-p.z)**2<540**2 && court.district.city)
           nets.push(court.net ||= plazaNet(p));
       }
     },
