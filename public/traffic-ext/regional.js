@@ -1115,6 +1115,15 @@ function popAt(px, pz, O) {
   return v;
 }
 export const popKAt = popAt; // 시군구 인구 밀도 / POPK_FULL (0..1, freight.js 우편 집배가 씀)
+// 고속도로 몫(0..1): 고속도로는 동네와 상관없이 지나가는 차가 다닌다(경부 천안 부근 낮 한 방향 약 20대/km). 보이는 거리 ROADK_HW_R 안 고속도로
+//   길이를 ROADK_W[0] 무게로 placeK처럼 센 값. placeK보다 큰 만큼의 차는 고속도로에서만 나고 고속도로를 따라간다(src/traffic xo). 동네 몫은
+//   그대로라 고속도로 옆 시골(보성) 길에는 차가 늘지 않는다. 천안 경부에서 2.2대/km가 약 4대/km(추정, 실제보다는 여전히 적다).
+export const ROADK_HW_R = 1500;
+export function hwK(edges, px, pz) {
+  let hw = 0;
+  for (const e of edges) if (e && e.kr && !e.dead && !e.c && Math.abs(e.mx - px) < ROADK_HW_R && Math.abs(e.mz - pz) < ROADK_HW_R && Math.hypot(e.mx - px, e.mz - pz) < ROADK_HW_R) hw += e.L / 1000 * ROADK_W[0];
+  return Math.min(1, (hw / ROADK_FULL) ** 1.5);
+}
 export function placeK(edges, px, pz, O) {
   let km = 0;
   for (const e of edges) if (e && e.kr && !e.dead && Math.abs(e.mx - px) < ROADK_R && Math.abs(e.mz - pz) < ROADK_R && Math.hypot(e.mx - px, e.mz - pz) < ROADK_R) km += e.L / 1000 * (ROADK_W[e.c] ?? 0.6);
