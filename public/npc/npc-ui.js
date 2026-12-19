@@ -571,7 +571,7 @@ export function create(X) {
       D2.ties = [...new Set([...(n.ties || []).map(([m, k]) => m + '(' + (ui.tie?.[k] || k) + ')'), ...Object.entries(n.met || {}).map(([m, v]) => m + ' ' + v + '회 만남')])].slice(0, 4).join(', ') || '-';
       D2.routine = (n.plan || []).filter(p => p[2] !== 'home_rest').slice(0, 6).map(p => fmtClk(p[0]) + ' ' + (ui.ak[meal(p[2], p[0])] || p[2])).join(', ') || '-';
       D2.bio = n.sim ? n.persona : trTpl(ui.bio[kd ? 0 : noOcc(n) ? 2 : 1], D2, ['hl', 'll', 'housing_type', 'districtShort', 'workplace']); // 18차: 영어 화면에서 칸을 따로 옮김 (합친 소개 글이 통째로 남았다)
-      for (const [k, t] of ui.tx) el(k).textContent = fmtTpl(t, D2);
+      { const D3 = globalThis.__i18n?.on ? { ...D2, displayName: pn(n.displayName) } : D2; for (const [k, t] of ui.tx) el(k).textContent = fmtTpl(t, D3); } /* 21차: 영어 화면에서 사람 이름이 지명 규칙으로 읽혀 '구재구'가 'Gujae-gu'가 됐다. 이름표와 같은 로마자 */
       el(NK[15]).className = NID[7] + (hvr[1] ? 'warn' : 'ok');
       const visit = atMeeting(n) ? waiting : null;
       const onR = S.ride?.n.uuid === n.uuid && !S.ride.m, onS = S.ride?.n.uuid === n.uuid && S.ride.m === 1;
@@ -882,7 +882,7 @@ export function create(X) {
     // 12차 비평: 깃든 몸은 그 시각 일과의 자리(일터, 집, 가게, 출퇴근길이면 그 비율만큼 간 곳) 둘레 보도에서 시작한다 (public/npc/life-spawn.js).
     //   시각을 정해 깃들 때와 서랍에서 고를 때만 옮기고, 조용한 이어하기는 지금 자리 그대로
     const hm = n.anchors.home, sp = (!quiet || hr != null) && !arrival?.keep && g?.teleport && spotAt(n, S.simClockH, nearLeisure);
-    if (!quiet) { if (!sp || sp.b[3] === 'home' && sp.f >= 1 || sp.f === 0 && sp.b[2] === 'commute_transit') onToast?.(goneTo.has(n.uuid) ? trTpl('다시 {0} 씨의 하루로 돌아왔어요.', [pn(n.displayName)]) : trTpl(L.go, [pn(n.displayName), hm.label], [1])); goneTo.add(n.uuid); closeDrawer(); } /* 21차: 같은 사람에게 다시 깃들면 첫 안내를 되풀이하지 않는다 */
+    if (!quiet) { if (!sp || sp.b[3] === 'home' && sp.f >= 1 || sp.f === 0 && sp.b[2] === 'commute_transit') onToast?.(goneTo.has(n.uuid) ? trTpl('다시 {0} 씨의 하루로 돌아왔어요.', [pn(n.displayName)]) : trTpl(L.go, [pn(n.displayName), enPlace(hm.label)], [1])); goneTo.add(n.uuid); closeDrawer(); } /* 21차: 같은 사람에게 다시 깃들면 첫 안내를 되풀이하지 않는다 */
     render();
     if (sp) {
       try { await placeAt(g, toX(sp.lon), toZ(sp.lat)); } catch {}
@@ -963,7 +963,7 @@ export function create(X) {
     if (!m.done.length && !m.miss && !m.won && !m.spent) return;
     const tw = x => globalThis.__i18n?.on ? globalThis.__i18n.tr(x) : x;
     const names = m.done.length ? m.done.map(tw).join(', ') : tw('쉬는 시간');
-    onToast?.(pre + trTpl('📋 {0}까지 하루: {1}. 번 돈 +{2}원, 쓴 돈 {3}원 (모형 추정)', [fmtClk(h), names, m.won.toLocaleString(), m.spent.toLocaleString()]) + (m.miss ? ' ' + trTpl('놓친 일과 {0}개', [m.miss]) : '') + (m.meal ? ' ' + trTpl('집밥 {0}끼', [m.meal]) : ''));
+    onToast?.(pre + (m.won ? trTpl('📋 {0}까지 하루: {1}. 번 돈 +{2}원, 쓴 돈 {3}원 (모형 추정)', [fmtClk(h), names, m.won.toLocaleString(), m.spent.toLocaleString()]) : trTpl('📋 {0}까지 하루: {1}. 쓴 돈 {2}원 (모형 추정)', [fmtClk(h), names, m.spent.toLocaleString()])) /* 21차: 일하지 않은 날의 '번 돈 +0원'은 빼고 */ + (m.miss ? ' ' + trTpl('놓친 일과 {0}개', [m.miss]) : '') + (m.meal ? ' ' + trTpl('집밥 {0}끼', [m.meal]) : ''));
     return 1;
   }
   // 13차 비평: 식사, 카페, 장보기 목표는 그 일과 자리 둘레의 연 가게(E로 들어가 사면 끝남), 수다는 가까운 시민이나 카페 (public/npc/life-goal.js)
@@ -1003,7 +1003,7 @@ export function create(X) {
     const g = G(), p = g?.st?.pos;
     if (!life || !p) return null;
     if (skipping) return 1;
-    if (S.open) return 0; // 친구 창이 열려 있으면 시계를 건드리지 않는다 (대화 중에 5시간이 지나갔다)
+    if (S.open) closeDrawer(); // 21차: 창 뒤에서 몰래 흐르지 않게, 창을 닫고 앞당긴 결과를 바로 보여 준다 (창이 열린 동안엔 알림이 묶여 아무 반응이 없었다). 친구 창이 열려 있으면 시계를 건드리지 않는다 (대화 중에 5시간이 지나갔다)
     const tf = g?.traffic, rd = (typeof tf === 'function' ? tf() : tf)?.riding;
     if (life.online || onlineHour() != null || rd) { onToast?.(trTpl(rd ? '버스를 타는 동안은 시간을 건너뛸 수 없어요' : '함께하기에서는 한국 시간과 같은 속도로 흘러요', [])); return 0; }
     const [la, lo] = toLL(p.x, p.z), h0 = S.simClockH ?? effH(), i0 = todIdx(h0, la, lo), l0 = life;
@@ -1324,6 +1324,8 @@ export function create(X) {
   // 21차 비평: 답이 일정표를 읽는 것 같았고('오늘 09:45: ..., 마쳤어요. 오늘 11:15: ... 지금: ...'), 다음 질문에도 같은 '지금' 문장이 되풀이됐다.
   //   질문마다 사실 하나로 한두 문장만 답하고, 같은 사람에게 이미 한 말은 다음 사실로 넘긴다. 지금 하는 일은 머리글과 같은 값(ctxFor activity)
   const saidF = new Map(), goneTo = new Set();
+/* 21차: 영어 화면의 장소는 HUD처럼 '동, 구, 시' 순서. 앞쪽 행정구역 낱말만 뒤집고 나머지(집 종류, 층)는 괄호로 붙인다. 한국어 화면은 그대로 */
+const enPlace = (h, I = globalThis.__i18n) => { if (!I?.on || !h) return h; const w = String(h).trim().split(/\s+/); let k = 0; while (k < w.length && /^(서울|부산|대구|인천|광주|대전|울산|세종|경기|강원|충북|충남|전북|전남|경북|경남|제주)$|[^\s]+(특별시|광역시|도|시|군|구|읍|면|동|리|가)$/.test(w[k])) k++; if (k < 2) return h; const a = w.slice(0, k).reverse().map(t => I.place(t)).join(', '), r = w.slice(k).filter(t => !/^(집|동네)$/.test(t)).join(' '); return r ? a + ' (' + I.place(r) + ')' : a; };
   function dayFacts(n, c, si) {
     const h = effH(), rows = (n.plan || []).filter(r => r[2] !== 'home_rest'), nm = r => ui.ak[meal(r[2], r[0])] || r[2];
     const dn = rows.filter(r => r[1] <= h).at(-1), nx = rows.find(r => r[0] > h), act = c.activity && (ui.ak[c.activity] || c.activity), hm = n.anchors?.home?.label;
@@ -1332,7 +1334,7 @@ export function create(X) {
       done: dn && (() => trTpl('오늘 가장 기억에 남는 건 {0}쯤 {1}이에요. 나쁘지 않은 하루예요.', [fmtClk(dn[0]), nm(dn)])),
       cur: act && (() => trTpl('지금은 {0}, {1} 근처예요.', [act, c.placeLabel || n.districtShort || ''], [1])),
       next: nx && (() => trTpl('이따 {1}에는 {0} 일정이 있어요.', [nm(nx), fmtClk(nx[0])])),
-      home: hm && (() => trTpl('요즘은 집({0})과 동네를 오가며 지내요.', [String(hm).replace(/\s*\d+층.*$/, '')], [0])),
+      home: hm && (() => trTpl('요즘은 집({0})과 동네를 오가며 지내요.', [enPlace(String(hm).replace(/\s*\d+층.*$/, ''))], [0])),
     };
     const order = si === 'all' ? ['occ', 'home', 'done', 'next'] : si === 'recent' ? ['home', 'next', 'done', 'cur'] : ['done', 'cur', 'next', 'home'];
     const said = saidF.get(n.uuid) || new Set(), k = order.find(x => F[x] && !said.has(x)) || order.find(x => F[x]);

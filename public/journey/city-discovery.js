@@ -3520,7 +3520,7 @@ body.mb-touch:has(#city-quiz.on,#journey-radio.on,#city-banner.on) #god-wish{vis
 body.mb-touch:has(#city-banner.on) :is(#ui-nearby:not([open]),#toast){visibility:hidden!important}
 body.mb-touch #city-banner:not(.on){transition:none;visibility:hidden}
 body:has(#city-banner.on) #gov-chip{visibility:hidden}
-body.mb-touch.mb-land:has(#city-quiz.on) #journey-radio{left:calc(50% - 60px);max-width:min(230px,30vw)}`; // 21차 비평: 도착 배너(5초) 위에 구정 칩이 겹쳐 깜박였고, 가로 폰에서 퀴즈와 라디오가 160x26 겹쳤다. 배너 동안 칩을 미루고, 퀴즈가 떠 있으면 라디오를 퀴즈 왼쪽 폭에 맞춘다 // 도착 배너(5초)가 도착 알림('📍 제주')과 같은 말을 하므로 그동안 알림과 칩을 숨긴다 // 19차 비평: 폰에서 반쯤 비치는 퀴즈 카드 밑으로 '주변 활동' 칩이 보였다. 퀴즈가 떠 있는 동안(15초까지) 숨긴다
+body.mb-touch.mb-land:has(#city-quiz.on) #journey-radio{left:130px;max-width:min(280px,calc(50% - 140px))}`; // 21차 비평: 도착 배너(5초) 위에 구정 칩이 겹쳐 깜박였고, 가로 폰에서 퀴즈와 라디오가 160x26 겹쳤다. 배너 동안 칩을 미루고, 퀴즈가 떠 있으면 라디오를 퀴즈 왼쪽 폭에 맞춘다 // 도착 배너(5초)가 도착 알림('📍 제주')과 같은 말을 하므로 그동안 알림과 칩을 숨긴다 // 19차 비평: 폰에서 반쯤 비치는 퀴즈 카드 밑으로 '주변 활동' 칩이 보였다. 퀴즈가 떠 있는 동안(15초까지) 숨긴다
   D.head.appendChild(qcss);
   const qel = Object.assign(D.createElement('div'), { id: 'city-quiz' });
   // 화면 읽기: 저절로 뜨는 문제라 초점을 뺏지 않는 이름 있는 영역 + 정중한 알림(문제와 결과를 읽어 줌). 보기 단추는 Tab 으로 닿고 1~3 키도 그대로
