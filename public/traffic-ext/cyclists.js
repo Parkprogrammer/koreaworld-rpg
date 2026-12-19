@@ -38,6 +38,7 @@ export function bikeRiderGeometry(THREE) {
   seg(V(0, 0.34, -0.52), V(0, 0.3, 0), gr); seg(V(0, 0.3, 0), V(0, 0.84, -0.14), gr); seg(V(0, 0.34, -0.52), V(0, 0.8, -0.12), gr);
   seg(V(0, 0.3, 0), V(0, 0.76, 0.4), gr); seg(V(0, 0.34, 0.52), V(0, 0.98, 0.38), bk, 0.022); seg(V(-0.26, 0.98, 0.36), V(0.26, 0.98, 0.36), bk, 0.018);
   box(0.17, 0.06, 0.27, 0, 0.87, -0.15, bk);
+  const bikeVertices = parts.reduce((n, g) => n + g.attributes.position.count, 0);
   // rider: hips on the saddle, torso leaning to the bars, arms to the grips, legs to the pedals
   box(0.3, 0.16, 0.24, 0, 0.98, -0.14, pants);
   seg(V(0, 1.02, -0.16), V(0, 1.46, 0.02), shirt, 0.15);
@@ -51,6 +52,7 @@ export function bikeRiderGeometry(THREE) {
   for (const g of parts) { pos.set(g.attributes.position.array, o * 3); nor.set(g.attributes.normal.array, o * 3); col.set(g.attributes.color.array, o * 3); o += g.attributes.position.count; g.dispose(); }
   const G = new THREE.BufferGeometry();
   G.setAttribute('position', new THREE.BufferAttribute(pos, 3)); G.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); G.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  G.userData.bikeVertices = bikeVertices;
   G.computeBoundingSphere();
   return G;
 }
@@ -81,6 +83,7 @@ export function createCyclists(data, ctx) {
   function ensureMesh() {
     if (mesh) return mesh;
     mesh = new THREE.InstancedMesh(bikeRiderGeometry(THREE), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.05 }), N);
+    mesh.cyclists = riders;
     mesh.name = 'regional-cyclists'; mesh.castShadow = true; mesh.frustumCulled = false; mesh.count = N;
     for (let i = 0; i < N; i++) { M.compose(P.set(0, -9999, 0), Q.identity(), S0); mesh.setMatrixAt(i, M); const t = 0.72 + hs(i, 3) * 0.28; mesh.setColorAt(i, new THREE.Color(t, 0.75 + hs(i, 5) * 0.25, 0.7 + hs(i, 7) * 0.3)); }
     ctx.scene?.add(mesh);
@@ -108,6 +111,11 @@ export function createCyclists(data, ctx) {
     const want = Math.round(N * Math.min(1, pedDensity(hour)) * rideWx() * rideTemp() * ridePm()); // 비, 눈, 강풍이면 덜 탄다 (RIDE_WX)
     let riding = 0;
     for (const r of riders) {
+      if (r.down > 0) {
+        r.down -= dt;
+        mesh.setMatrixAt(r.i, M.makeScale(0, 0, 0));
+        continue;
+      }
       if (r.on) {
         r.s += r.dir * r.v * dt;
         const [x, z] = at(r.path, Math.max(0, Math.min(r.path.L, r.s))), d = Math.hypot(x - px, z - pz);

@@ -48,7 +48,12 @@ function createFleetManager({ scene, st, coll, heightAt, surfaceAt, clampWorld, 
   let currentId = FC[4], activeModel = null, sirenOn = false, sirenPhase = 0, paraMesh = null, paraOpen = false, garageOpen = false;
   const damage = createCarDamage({ scene, st, onToast, onWreck: () => onModeChange?.('wreck') });
   damage.onRepair = () => selectVehicle(currentId, true);
-  st.car.onHit = (imp, nx, nz, percent) => { if (!isAir(currentId)) damage.hit(imp, nx, nz, percent); };
+  st.car.onHit = (imp, nx, nz, percent) => {
+    if (isAir(currentId)) return;
+    damage.hit(imp, nx, nz, percent);
+    if (imp > 6 && FleetSpecs[currentId].kind === 'moto' && st.mode === 'drive' && !st.car.raceMode)
+      st.car.eject = { imp, nx, nz };
+  };
   const isAir = id => { const k = FleetSpecs[id]?.kind; return k === 'plane' || k === 'heli'; };
   // 두 하향등과 후미등의 노면 반사를 한 번에 그린다. 우측 갓길 쪽을 조금 더 멀리 비추고 가장자리를 서서히 감쇠한다.
   const LAMP_N = { night: 1, sunset: .7, morning: .15, noon: 0 };
@@ -118,7 +123,7 @@ function createFleetManager({ scene, st, coll, heightAt, surfaceAt, clampWorld, 
       root.remove(model); disposeObject3D(model);
       attach(FleetModels.create(id));
     }, () => {});
-    const c = st.car; Object.assign(c, { id, speed: 0, steer: 0, pitch: 0, roll: 0, vy: 0, impactAir: false, kickX: 0, kickZ: 0, spin: 0 });
+    const c = st.car; Object.assign(c, { id, speed: 0, steer: 0, pitch: 0, roll: 0, vy: 0, impactAir: false, eject: null, kickX: 0, kickZ: 0, spin: 0 });
     const g = sAt(c.pos.x, c.pos.z, c.pos.y);
     if (!isAir(id) || c.pos.y < g) c.pos.y = g;
     root.position.copy(c.pos); root.rotation.set(0, c.yaw, 0);
@@ -220,7 +225,7 @@ function createFleetManager({ scene, st, coll, heightAt, surfaceAt, clampWorld, 
       const closing = -(vx * hit.nx + vz * hit.nz);
       if (closing > 0) {
         if (closing > 3) onToast?.(FT[6]);
-        damage.hit(closing, -hit.nx, -hit.nz);
+        c.onHit(closing, -hit.nx, -hit.nz);
         const outX = vx + 1.25 * closing * hit.nx, outZ = vz + 1.25 * closing * hit.nz;
         c.speed = outX * mx + outZ * mz;
         c.kickX = outX - c.speed * mx; c.kickZ = outZ - c.speed * mz;

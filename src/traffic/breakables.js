@@ -29,9 +29,15 @@ export function createBreakables({ scene, st, onHit }) {
     const mesh = L.l.mesh;
     L.hidden.add(key(it.x, it.z)); broken++;
     mesh.getMatrixAt(i, m4); mesh.setMatrixAt(i, ZERO); mesh.instanceMatrix.needsUpdate = true;
-    const fx = -sin(car.yaw), fz = -cos(car.yaw);
+    const fx = -sin(car.yaw)*Math.sign(car.speed), fz = -cos(car.yaw)*Math.sign(car.speed);
     if (flyers.length < 5) {
       const fm = Object.assign(new THREE.InstancedMesh(mesh.geometry, mesh.material, 1), { frustumCulled: false });
+      if (mesh.morphTexture) {
+        const shape = { morphTargetInfluences: new Float32Array(mesh.geometry.morphAttributes.position.length) };
+        mesh.getMorphAt(i, shape);
+        fm.setMorphAt(0, shape);
+        fm.morphTexture.needsUpdate = true;
+      }
       if (mesh.instanceColor) { mesh.getColorAt(i, col); fm.setColorAt(0, col); }
       m4.decompose(v, q, s);
       scene.add(fm);

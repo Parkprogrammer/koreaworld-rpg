@@ -1,3 +1,5 @@
+import { createRoadImpacts } from './road-impacts.js';
+
 // Planar rigid bodies, metres, seconds and tonnes. Restitution and damage curve
 // follow the gameplay estimates in yj-yu/kaist-rpg vehicles.js @ 21031d1.
 // Freight uses a passenger vehicle mesh as a proxy, so estimate its working mass.
@@ -77,12 +79,14 @@ function resolve(a, b, hit) {
   return impulse;
 }
 
-export function createImpacts({ specs, nearby, place, lanePose, surface, blocked, report }) {
+export function createImpacts({ specs, nearby, place, lanePose, surface, blocked, report, street }) {
+  const road = street && createRoadImpacts(street, surface, blocked);
   const sliding = new Set(), visited = new Set();
   let contacts = new Set(), touching = new Set();
   function forget(ag) {
     sliding.delete(ag);
     contacts.delete(ag);
+    if (ag.unseated) { ag.im.unseated.delete(ag.slot); ag.unseated = false; }
     ag.skid = null;
     ag.condition = 100;
   }
@@ -91,6 +95,10 @@ export function createImpacts({ specs, nearby, place, lanePose, surface, blocked
     const m = ag.motion;
     const p = ag.skid ??= { x: m[4], z: m[6], tx: m[7], tz: m[8], height: 0, vy: 0 };
     ag.condition = Math.max(0, (ag.condition ?? 100) - damage(dv));
+    if (dv > 6 && specs[ag.model]?.kind === 'moto') {
+      road?.scooter(ag,b,dv);
+      p.tip = p.tip || Math.sign(nx*b.fz - nz*b.fx) || 1;
+    }
     p.target = null;
     p.vx = b.vx; p.vz = b.vz; p.spin = b.spin;
     // Only severe impacts unload the suspension. Cap the vertical component.
@@ -106,7 +114,16 @@ export function createImpacts({ specs, nearby, place, lanePose, surface, blocked
   function move(ag, dt) {
     const m = ag.motion, p = ag.skid;
     const speed = Math.hypot(p.vx, p.vz);
+    if (p.tip) p.roll = Math.min(Math.PI*.5, (p.roll || 0) + dt*5);
     if (!p.height && !p.vy && speed < .2 && Math.abs(p.spin) < .08) {
+      if (p.tip && ag.condition && !ag.parked) {
+        p.rest = (p.rest || 0) + dt;
+        p.roll = Math.max(0, Math.min(Math.PI*.5, (3-p.rest)*3));
+        place(ag,0,p.roll*p.tip);
+        if (p.roll > 0) return;
+        if (ag.unseated) { ag.im.unseated.delete(ag.slot); ag.unseated = false; }
+        p.tip = 0;
+      }
       if (ag.parked || !ag.condition) {
         if (!ag.condition && !ag.parked) ag.respawn = 1;
         sliding.delete(ag); ag.skid = null;
@@ -147,7 +164,7 @@ export function createImpacts({ specs, nearby, place, lanePose, surface, blocked
     m[5] = surface(m[4], m[6], m[5] - (p.lastHeight || 0)) + p.height;
     p.lastHeight = p.height;
     const bank = Math.min(1, p.height * 1.8);
-    place(ag, p.pitch * bank, p.bank * bank);
+    place(ag, p.pitch * bank, p.tip ? p.roll*p.tip : p.bank * bank);
   }
 
   function update(car, dt) {
@@ -163,6 +180,11 @@ export function createImpacts({ specs, nearby, place, lanePose, surface, blocked
       if (ag.skid.target) continue;
       visited.add(ag);
       const a = trafficBody(ag, specs);
+      if (road && Math.hypot(a.vx,a.vz) > .1) {
+        const x = a.x, z = a.z;
+        road.skid(ag,a,dt);
+        if (x !== a.x || z !== a.z) place(ag,0,ag.skid.tip ? ag.skid.roll*ag.skid.tip : 0);
+      }
       nearby(a.x, a.z, 20, o => {
         const other = o.ref;
         if (o.kind || !other?.motion || visited.has(other) || other.respawn === 3 || (!other.parked && !other.active)) return;
@@ -177,6 +199,7 @@ export function createImpacts({ specs, nearby, place, lanePose, surface, blocked
     }
     const spec = car && specs[car.id];
     if (!spec || car.wrecked || spec.kind === 'plane' || spec.kind === 'heli') {
+      road?.update(null,null,dt,sliding.size);
       contacts.clear();
       return;
     }
@@ -220,9 +243,10 @@ export function createImpacts({ specs, nearby, place, lanePose, surface, blocked
         if (hit.closing > 3 && (!ag.police || approach > .7)) report(ag, hit.closing);
       }
     });
+    road?.update(car,spec,dt);
     const previous = contacts;
     contacts = touching;
     touching = previous;
   }
-  return { update, forget };
+  return { update, forget, road, dispose: () => road?.dispose() };
 }

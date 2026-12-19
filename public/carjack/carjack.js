@@ -66,7 +66,19 @@ export function createCarjack(g) {
     if (pa < ps) { const sg = a >= 0 ? 1 : -1; nx = fx * sg; nz = fz * sg; pen = pa; }
     else { const sg = s >= 0 ? 1 : -1; nx = -fz * sg; nz = fx * sg; pen = ps; }
     P.x += nx * pen; P.z += nz * pen;
-    if (spd > 6 && !fling && !jack) {
+    const riding = st.bike && st.mode === 'walk';
+    const closing = (fx*spd-velVec.x)*nx + (fz*spd-velVec.z)*nz;
+    if (riding && !fling && closing > 2.2 && !jack) {
+      const mass = specOf(who?.model)?.mass || 1.5;
+      const dv = 1.08*closing*mass/(mass+.09);
+      st.dropBike?.(velVec.x+nx*dv, velVec.z+nz*dv, min(5,1+dv*.24));
+      fling = { vx: velVec.x*.72+nx*dv*.62+nz, vz: velVec.z*.72+nz*dv*.62-nx, t: 0, spin: 1 };
+      st.vy = min(6,2+dv*.22); st.onGround = false; shake = .3;
+      if (who?.motion && !who.parked) {
+        who.motion[1] = max(0,spd-dv*.09/mass);
+        who.motion[2] = max(who.motion[2],1.2);
+      }
+    } else if (spd > 6 && !fling && !jack) {
       fling = { vx: fx * spd * 0.55 + nx * 4, vz: fz * spd * 0.55 + nz * 4, t: 0, spin: random() < 0.5 ? -1 : 1 };
       st.vy = 5.5; st.onGround = false; toast(T.hit); shake = 0.35;
     }
@@ -132,6 +144,7 @@ export function createCarjack(g) {
       for (let i = 0; i < o.count; i++) {
         const j = i * 16, x = a[j + 12], y = a[j + 13], z = a[j + 14];
         if (abs(x - P.x) > R || abs(z - P.z) > R || !(a[j] || a[j + 2])) continue;
+        if ((k === 1 || k === 3) && a[j + 5] < .3) continue;
         if (!segs) { addOb({ ax: x, az: z, bx: x, bz: z, r: k === 3 ? 0.32 : k === 5 ? 0.3 : 0.2, y0: y - 0.5, y1: y + (k === 3 ? 3.2 : 4) }); continue; }
         // 인스턴스 회전(크기 제거)으로 지역 좌표 벽을 월드로
         const sx = hypot(a[j], a[j + 2]) || 1, c0 = a[j] / sx, s0 = a[j + 2] / sx, sz = hypot(a[j + 8], a[j + 10]) || 1, c2 = a[j + 8] / sz, s2 = a[j + 10] / sz;
@@ -204,7 +217,7 @@ export function createCarjack(g) {
     if (finite3(P)) goodP.copy(P); else { P.copy(goodP); st.vy = 0; fling = null; g.getPerson()?.position.copy(P); console.warn('[carjack] player position was NaN, restored'); }
     if (finite3(C.pos)) goodC.copy(C.pos); else { C.pos.copy(goodC); C.speed = 0; coast = null; }
   }
-  function onWalk(person, mv) { otherWalk?.(person, mv); solid(person); guardNaN(); }
+  function onWalk(person, mv) { st.bikeDt = lastDt; otherWalk?.(person, mv); solid(person); guardNaN(); }
 
   // ---- 2. 탈취할 차 찾기 ----
   function nearest(r = 3.4) {
@@ -563,9 +576,41 @@ export function createCarjack(g) {
     }
     if (f >= 1) { exitA = null; hideDoor(); person.rotation.set(0, x.yaw, 0); limbs(person, 0, 0, 0, 0); st.seat = null; st.yaw = x.yaw; }
   }
+  function ejectRider() {
+    const hit = C.eject; C.eject = null;
+    if (!hit || st.mode !== 'drive' || curSpec()?.kind !== 'moto' || jack || exitA || C.raceLock) return;
+    const fx = -sin(C.yaw), fz = -cos(C.yaw);
+    const vx = fx*C.speed + (C.kickX || 0), vz = fz*C.speed + (C.kickZ || 0);
+    const dx = vx + hit.imp*hit.nx, dz = vz + hit.imp*hit.nz;
+    const side = Math.sign(hit.nx*fz - hit.nz*fx) || 1;
+    g.setMode('walk'); radioOn(-1);
+    coast = { id:C.id, vx, vz, v:0, tip:side, t:0, vy:max(0,C.vy||0) };
+    P.set(C.pos.x + side*fz, C.pos.y+.7, C.pos.z-side*fx);
+    const person = g.getPerson(); person.visible = true; person.position.copy(P);
+    fling = { vx: clamp(dx*.7+vx*.3,-20,20), vz: clamp(dz*.7+vz*.3,-20,20), t:0, spin:side };
+    st.vy = min(6,2+hit.imp*.23); st.onGround = false; shake = .32;
+  }
   function stepCoast(dt) {
     if (!coast || st.mode === 'drive') { coast = null; return; }
     const F = fl(), sp = curSpec(); if (!sp) { coast = null; return; }
+    if (coast.tip) {
+      if (C.id !== coast.id) { coast = null; return; }
+      const b = coast; b.t += dt;
+      C.pos.x += b.vx*dt; C.pos.z += b.vz*dt;
+      if (g.coll?.push?.(C.pos,.41,C.pos.y+.5)) b.vx = b.vz = 0;
+      const roll = min(PI*.5,b.t*5);
+      const floor = g.surfaceAt(C.pos.x,C.pos.z,C.pos.y,2)+.29*sin(roll);
+      b.vy -= 9.81*dt;
+      C.pos.y = max(floor,C.pos.y + b.vy*dt);
+      if (C.pos.y <= floor) {
+        const k = max(0,1-6*dt/(hypot(b.vx,b.vz)||1));
+        b.vx *= k; b.vz *= k; b.vy = 0;
+        if (b.t > .4 && hypot(b.vx,b.vz) < .1) coast = null;
+      }
+      F.root.position.copy(C.pos);
+      F.root.rotation.set(0,C.yaw,b.tip*roll,'YXZ');
+      return;
+    }
     const fx = -sin(C.yaw), fz = -cos(C.yaw);
     C.pos.x += fx * coast.v * dt; C.pos.z += fz * coast.v * dt;
     const hit = g.coll?.push?.(C.pos, clamp(sp.width * 0.88, 1.1, 2.6), C.pos.y + 0.6);
@@ -1260,6 +1305,7 @@ export function createCarjack(g) {
       const fast = st.mode === 'fly' && st.flyVel && st.flyVel.lengthSq() > 900;
       if ((obsT -= dt) <= 0 || !fast && hypot(P.x - obsX, P.z - obsZ) > 18) { obsT = 0.4; rebuildObs(); }
       steerNpcs(lastDt);
+      if (C.eject) ejectRider();
       stepCoast(lastDt); stepNpc(lastDt);
       if (st.mode === 'drive' && !warmed && D.baseURI) prepareRadio();
       if (st.mode !== 'drive' && station >= 0) radioOn(-1);
