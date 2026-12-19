@@ -22,3 +22,20 @@ for (let day = 0; day < 366; day++) {
 }
 for (const f of ['roof-life.js', 'villa-windows.js']) assert.match(readFileSync(new URL('../public/props/' + f, import.meta.url), 'utf8'), /dry = bareAt\(\)/, f + ' reads the season');
 console.log('PASS winter roof beds and window pots');
+
+// 옥상 화분 줄(src/rooftop-props.js)도 같은 철: 겨울에는 초록 상자 대신 흙 담긴 낮은 갈색 화분, 대야와 평상은 그대로
+const rs = readFileSync(new URL('../src/rooftop-props.js', import.meta.url), 'utf8');
+assert.match(rs, /const pot = treeSeason\(\)\.k === 'bare' \? POT_W : POT;/, 'rooftop pots read the shared tree season');
+assert.match(rs, /const POT = \[0\.45, 0\.45, 0\.45, lin\(\[0\.25, 0\.5, 0\.2\]\)\]/, 'summer rooftop pot is unchanged');
+const pw = rs.match(/POT_W = \[([\d., ]+), lin\(\[([\d., ]+)\]\)\]/);
+const [pwW, pwH] = pw[1].split(',').map(Number), pwC = pw[2].split(',').map(Number);
+assert.ok(pwW === 0.45 && pwH < 0.45 && pwC[0] > pwC[1] && pwC[1] > pwC[2], 'winter rooftop pot is a lower brown pot on the same footprint');
+console.log('PASS winter rooftop pots');
+// 워커가 그리는 같은 화분(src/worker-init-data.js가 겨울에 표를 바꿔 넘김)도 같은 크기와 색
+const wi = readFileSync(new URL('../src/worker-init-data.js', import.meta.url), 'utf8').match(/treeSeason\(\)\.k === 'bare'\) tables\[17\]\[15\]\[1\] = \[([\d., ]+), \[([\d., ]+)\]\]/);
+assert.ok(wi, 'worker tables get the winter pot');
+assert.deepEqual(wi[1].split(',').map(Number), pw[1].split(',').map(Number));
+wi[2].split(',').map(Number).forEach((v, i) => assert.ok(Math.abs(v - pwC[i] ** 2.2) < 1e-3, 'worker winter pot colour matches POT_W'));
+const tb = JSON.parse(readFileSync(new URL('../public/data/worker-tables.json', import.meta.url), 'utf8'));
+assert.deepEqual(tb[17][15][1].slice(0, 3), [0.45, 0.45, 0.45], 'tables[17][15][1] is still the rooftop pot');
+console.log('PASS worker rooftop pots follow the season');

@@ -1,6 +1,7 @@
 import { SEOUL_ORIGIN } from './districts.js';
 import { decodeEraTable } from './building-era.js';
 import { CHUNK_SIZE, chunkKey } from './chunk-format.js';
+import { treeSeason } from './season.js';
 
 // 'RST2'(빌드가 dist에서 바꿈, scripts/pack-chunks-v2.mjs): 항목 머리 4바이트를 바이트 자리끼리, 점은 앞 점과의 차이(zigzag LEB128). 'RSTR' 배치로 되돌린다
 const rst1 = ab => {
@@ -35,6 +36,8 @@ export function loadWorkerData(assetUrl) {
       ? fetch(assetUrl('data/bldg-era.bin')).then(r => r.ok ? r.arrayBuffer() : null).catch(() => null)
       : null,
   ]).then(([bc, tc, tables, cm, structs, bldgEra]) => {
+    // 겨울 옥상 화분: 워커가 그리는 화분(PROFILE[15][1])도 src/rooftop-props.js POT_W와 같은 낮은 갈색 화분으로(추정)
+    if (Array.isArray(tables) && treeSeason().k === 'bare') tables[17][15][1] = [.45, .3, .45, [.1332, .0657, .029]];
     const hex = s => (typeof s === 'string' && s.length === 7 ? [1, 3, 5].map(o => Math.pow(parseInt(s.slice(o, o + 2), 16) / 255, 2.2)) : null);
     const sm = { panel: 1, stone: 2, brick: 3, glass: 4 }, dm = { crown: 1, band: 2, fins: 4, sign: 8 };
     const signFaces = new Map();
