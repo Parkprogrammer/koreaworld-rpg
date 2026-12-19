@@ -712,7 +712,23 @@ with sync_playwright() as p:
         const callsAvatar = g.renderer.info.render.calls;
         // [SENTINEL-08b] 업로드 예산 분할로 청크 커밋이 여러 프레임에 걸치므로, 아바타 계측 전 스트리밍을 정지 상태로 맞춤
         window.__perfMark?.("SENTINEL-08b 업로드 예산 분할로 청크 커밋이 여러 프레임에 걸치므로 아바타 계측 전 스트리밍을 정");
-        const settleStreaming = () => waitFor(() => { g.streamer.flushCommits(0); return streamingIdle(g.streamer.stats()); });
+        // New pedestrians normally enter the scene one rig at a time. Give them
+        // a chance to finish at the same location before both whole-scene counts.
+        const pedestrians = await g.ensureNpc();
+        await pedestrians.readyPromise;
+        const settleStreaming = async () => {
+          if (await g.settleScene(45000) < 2) throw new Error('Avatar street props did not settle');
+          let idle = 0;
+          const ready = await waitFor(() => {
+            g.streamer.flushCommits(0);
+            pedestrians.update(0, g.st.pos, g.env.tod, g.weather?.mode);
+            const near = pedestrians.nearAv;
+            idle = near && !near.busy && streamingIdle(g.streamer.stats()) ? idle + 1 : 0;
+            return idle >= 2;
+          });
+          if (!ready) throw new Error('Avatar street did not settle: ' + JSON.stringify(g.streamer.stats()));
+          await renderReady();
+        };
         await settleStreaming();
         const memAvatar1 = memSnap();
 
