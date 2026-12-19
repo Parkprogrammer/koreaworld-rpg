@@ -1,0 +1,66 @@
+// 효과음 계산(소리 없이 숫자만): 발걸음 박자, 차 기어와 엔진 회전, 빗소리 세기, 충돌 세기. 재생은 sfx.js
+// node 시험(tests/sfx.mjs)이 그대로 불러 확인한다.
+
+// 걸음: walking.js 가 walkPhase 를 dt * 속도 * 1.7 씩 올리고 다리를 sin(walkPhase) 로 흔든다.
+// sin 이 0 을 지날 때(반 바퀴, π)마다 한 발이 땅에 닿는다. 걷기 1.4 m/s 면 1.4 * 1.7 / π = 0.76 걸음/초로
+// 실제 성인(약 1.8 걸음/초)보다 느린데, 소리는 다리 그림에 맞춘다(그림과 소리가 어긋나면 더 이상하다). 걸음 박자 자체는 따로 고칠 차이.
+export const stepCount = phase => Math.floor((Number(phase) || 0) / Math.PI);
+export function stepsBetween(prev, next) {
+  const a = stepCount(prev), b = stepCount(next);
+  return b > a ? Math.min(2, b - a) : 0; // 프레임이 길어도 한 번에 두 발까지만
+}
+
+// 차: 속도(m/s)로 기어를 고르고 그 기어 안에서 회전수(0..1)를 낸다. 5단 자동변속을 어림(추정, 차종별 기어비 없음)
+// 변속점은 최고 속도의 비율. 1단 0~18%, 2단 ~36%, 3단 ~56%, 4단 ~76%, 5단 이후
+export const GEAR_UP = [0.18, 0.36, 0.56, 0.76];
+export function gearRpm(speed, maxSpeed = 36) {
+  const v = Math.abs(Number(speed) || 0), top = Math.max(5, Number(maxSpeed) || 36), f = Math.min(1.15, v / top);
+  let lo = 0, gear = 1;
+  for (const up of GEAR_UP) { if (f < up) break; lo = up; gear++; }
+  const hi = GEAR_UP[gear - 1] ?? 1.15, span = Math.max(.05, hi - lo);
+  // 기어 안에서 공회전 위(0.25)부터 변속 직전(0.95)까지 올라간다. 1단 출발은 공회전(0.12)부터
+  const inGear = (f - lo) / span, rpm = gear === 1 ? .12 + inGear * .83 : .25 + inGear * .7;
+  return { gear, rpm: Math.max(.12, Math.min(1, rpm)) };
+}
+
+// 차종 소리. 전기차(제원 이름의 '전기'는 화면 문구가 아니어서 정규식으로 찾음)는 엔진 소리가 없고, 저속에서 보행자 경고음을 낸다
+// (저소음자동차 경고음발생장치, 자동차규칙 제53조의3 별표 6의33. 시속 20 km 기준은 UN R138 과 같다고 본 추정).
+// 그 위로는 타이어와 바람 소리만 남는다. 오토바이는 작은 단기통, 버스,소방차는 큰 디젤
+export function engineKind(spec) {
+  if (!spec) return 'car';
+  const k = spec.kind, id = String(spec.id || ''), name = String(spec.name || '');
+  if (k === 'plane' || k === 'heli') return 'air';
+  if (/_ev\b|_ev$/.test(id) || /\uc804\uae30/.test(name) || id === 'cab_2s') return 'ev';
+  if (k === 'moto') return 'moto';
+  if (k === 'bus' || id.startsWith('truck')) return 'diesel';
+  return 'car';
+}
+export const AVAS_MS = 20 / 3.6;
+
+// 엔진 소리 재생 속도(표본 원래 높이 = 1)와 크기. throttle 0..1
+export function engineMix(kind, speed, maxSpeed, throttle = 0) {
+  const v = Math.abs(Number(speed) || 0), t = Math.max(0, Math.min(1, throttle));
+  if (kind === 'air') return { rate: 1, gain: 0, avas: 0, road: 0 };
+  const road = Math.min(1, v / 30) ** 1.4 * .5; // 타이어, 바람
+  if (kind === 'ev') {
+    const avas = v > .3 && v < AVAS_MS ? 1 - v / AVAS_MS * .5 : 0;
+    return { rate: .9 + Math.min(1, v / AVAS_MS) * .35, gain: 0, avas, road };
+  }
+  const { rpm } = gearRpm(v, maxSpeed), base = kind === 'diesel' ? .62 : kind === 'moto' ? .9 : .75, span = kind === 'diesel' ? .7 : kind === 'moto' ? 1.4 : 1.1;
+  return { rate: base + rpm * span, gain: .35 + .4 * t + .25 * rpm, avas: 0, road };
+}
+
+// 비: 날씨 모드와 강수량(mm/h)으로 세기 0..1. weather.js 의 rainK 와 같은 곡선. 강수량을 모르면 보통 비(0.6)
+export function rainLevel(mode, precipMm) {
+  if (mode !== 'rain') return 0;
+  const mm = Number(precipMm);
+  return Number.isFinite(mm) && mm >= 0 ? Math.min(1, .3 + .7 * Math.log1p(mm) / Math.log(16)) : .6;
+}
+
+// 충돌: fleet-damage 의 세기(m/s)를 소리 크기 0..1 로. 1.5 m/s 아래는 소리 없음(살짝 스침). 7 m/s 이상은 큰 충돌 표본
+export const CRASH_MIN = 1.5, CRASH_BIG = 7;
+export function crashLevel(imp) {
+  const v = Number(imp) || 0;
+  if (v < CRASH_MIN) return null;
+  return { big: v >= CRASH_BIG, gain: Math.min(1, .25 + (v - CRASH_MIN) / 14) };
+}
