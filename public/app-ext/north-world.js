@@ -627,6 +627,8 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
     keepsakes:{file:'north-keepsakes.js',plain:{},panel:{}},
     hillShrines:{file:'north-hillShrines.js',plain:{},panel:{}},
     river:{file:'north-river.js',plain:{},panel:{}},
+    foyers:{file:'north-foyers.js',plain:{},panel:{}},
+    courtyards:{file:'north-courtyards.js',plain:{},panel:{}},
     gorges:{file:'north-gorges.js',plain:{},panel:{}},
     bays:{file:'north-bays.js',plain:{},panel:{}},
     traditions:{file:'north-traditions.js',plain:{},panel:{}},

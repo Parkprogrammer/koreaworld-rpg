@@ -155,7 +155,15 @@ import * as hungnamStation from './hungnam-station.mjs';
 import * as songdoPavilion from './songdo-pavilion.mjs';
 import * as ansimStupas from './ansim-stupas.mjs';
 import * as riverBridges from './river-bridges.mjs';
+import * as seopohang from './seopohang.mjs';
+import * as amnokTheatre from './amnok-theatre.mjs';
+import * as electronicsHall from './electronics-hall.mjs';
+import * as habiro from './habiro.mjs';
+import * as chongjinGallery from './chongjin-gallery.mjs';
+import * as mokchong from './mokchong.mjs';
 const heritage = {
+  ...habiro, ...chongjinGallery, ...mokchong,
+  ...seopohang, ...amnokTheatre, ...electronicsHall,
   ...riverBridges,
   ...ansimStupas,
   ...hungnamStation, ...songdoPavilion,

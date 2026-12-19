@@ -32,22 +32,59 @@ function crest(m,x,y,z,r) {
   beam(0,-1,0,.61,.14,0xf4d67c,.14);
   m.tri([x-.14*r,y+.56*r,z+.24],[x+.14*r,y+.56*r,z+.24],[x,y+r*1.12,z+.24],gold);
 }
+// The gallery sign has a pale, faceted star, smaller white studs and
+// two crossed sprays of leaves. The central disc is not cut to a star.
 function medallion(m,x,y,z,r) {
-  for(const s of sides)for(let i=0;i<7;i++){
-    const t=i/7, dx=s*(.19+.82*Math.sin(t*1.6));
-    m.beam([x+r*dx,y+r*(t*1.45-.94),z],[x+r*(dx+.17*s),y+r*(t*1.42-.62),z],.13*r,0xddd7bb);
+  const point=(u,v,t)=>[x+u*r,y+v*r,z+t];
+  const tip=i=>{
+    const a=i*PI/5,k=i%2?.393:1;
+    return point(sin(a)*k,cos(a)*k,.094);
+  };
+  const pearl=0xf2e4c9, pale=0xd9ccb2, bronze=0xbc8d62;
+  for(let i=0;i<10;i++){
+    const p=tip(i),q=tip((i+1)%10);
+    m.tri(point(0,0,.194),q,p,i%2===0?pearl:pale);
+    if(m.near)m.beam(p,q,.019*r,bronze);
   }
-  for(const [radius,d,c] of [[1.08,0,0xf1dc99],[.83,.04,red],[.56,.08,light],[.33,.12,red]])
-    disk(m,x,y,z+d,r*radius,c,10,true);
-  m.beam([x-r*.82,y-r,z],[x+r*.82,y-r,z],.13*r,0xdeb38a);
+  disk(m,x,y,z+.22,r*.375,bronze);
+  disk(m,x,y,z+.243,r*.351,light);
+  disk(m,x,y,z+.273,r*.346,red,10,true);
+  disk(m,x,y,z+.293,r*.101,light,14);
+  for(let i=0;i<5;i++){
+    const a=(2*i+1)*PI/5;
+    disk(m,x+r*.675*sin(a),y+r*.675*cos(a),z+.076,r*.077,light,12);
+  }
+  for(const s of sides){
+    // Leaves turn progressively more upright toward the tips.
+    const stem=t=>[s*(-.157+1.08*sin(t*1.446)),.408-1.609*cos(t*1.52)];
+    const n=m.near?24:11;
+    for(let i=0;i<n;i++){
+      const t=i/n, [a,b]=stem(t),[u,v]=stem(t+1/n);
+      m.beam(point(a,b,.065),point(u,v,.065),.035*r,0x415968,4);
+      if(i<2)continue;
+      for(const k of sides){
+        const wave=(k>0?1:-1)*.024;
+        const px=a+s*(.117*cos(t*1.54)+k*.105*sin(t*1.52));
+        const py=b+.123*sin(t*1.54)-k*.123*cos(t*1.52);
+        const tone=k===1?0xa3bac9:0xced8d9;
+        const z0=.117+i*.012;
+        const p=point(a,b,z0),q=point(px,py,z0+.029),v1=(a+px)*.5,v2=(b+py)*.5;
+        const l=point(v1-s*(py-b)*.165,v2+s*(px-a)*.165+wave,z0+.056);
+        const h=point(v1+s*(py-b)*.167,v2-s*(px-a)*.167+wave,z0+.045);
+        m.tri(p,l,q,tone);
+        m.tri(p,q,h,tint(tone,.81));
+      }
+    }
+  }
 }
-
 // Painted metal boards on steel triangles, with the fixed wave of the top
 // and bottom edges visible in profile. No wind motion on these roof signs.
 function standard(m,type,y,w,h) {
   const state=type===0, x0=-w/2;
   const wave=t=>sin(2*PI*t+(state?.1:3.2))*.08;
-  const p=(t,a)=>[w*(t-.5)+(state?-.22:type===1?.09:-.13)*h*a,
+  const p=(t,a)=>type===2
+    ?[w*(t-.5)-.198*h*a,y+h*((1-a)*.044+a*(.975-.348*t+.045*sin(2*PI*t))),.25]
+    :[w*(t-.5)+(state?-.22:.09)*h*a,
     y+h*((1-a)*.11+a*.91+wave(t)*(.56+.44*a)),.25];
   const rows=state ? [[0,.164,blue],[.164,.194,light],[.194,.806,red],[.806,.836,light],[.836,1,blue]] : [[0,1,0xa42534]];
   for(let i=0;i<18;i++){
@@ -59,15 +96,15 @@ function standard(m,type,y,w,h) {
   m.beam([foot[0],y,0],[head[0],head[1]+.4,0],.24,bronze);
   m.disc(head[0],0,.21,head[1]+.4,head[1]+.88,gold,8);
   for(let i=1;i<6;i++){
-    const x=x0+i*w/6;
-    m.beam([x,y,0],[x,y+h*.77,0],.21,bronze);
-    if(m.near)m.beam([x,y,-5.8],[x,y+h*.77,0],.18,bronze);
+    const x=x0+i*w/6,top=type===2?p(i/6,.91)[1]:y+h*.77;
+    m.beam([x,y,0],[x,top,0],.21,bronze);
+    if(m.near)m.beam([x,y,-5.8],[x,top,0],.18,bronze);
   }
   if(state){
     disk(m,-w*.224,y+h*.56,.33,h*.215,light);
     disk(m,-w*.224,y+h*.56,.38,h*.204,red,10,true);
   } else if(type===1)crest(m,w*.04,y+h*.53,.72,h*.341);
-  else medallion(m,-w*.17,y+h*.5,.58,h*.306);
+  else medallion(m,-w*.224,y+h*.508,.58,h*.259);
 }
 function lettering(m,x,y,z,w,h,row) {
   // Reuse the unoccupied part of the capital's luminous texture. The
