@@ -4,7 +4,8 @@ const { min: Mn, max: Mx, random: Rn, hypot: Mh } = Math;
 const N = 180;
 
 export function createFlightFx(THREE, scene) {
-  const add = o => (o.frustumCulled = false, o.visible = false, scene.add(o), o);
+  // renderOrder 3: 투명 물(1~2)보다 뒤에 그려 물보라,연기 고리가 물에 덮이지 않게 한다.
+  const add = o => (o.frustumCulled = false, o.visible = false, o.renderOrder = 3, scene.add(o), o);
   const mat = (o = 0) => new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: o, depthWrite: false, side: THREE.DoubleSide });
   const pos = new Float32Array(N * 3), vel = new Float32Array(N * 3), life = new Float32Array(N), geo = new THREE.BufferGeometry();
   pos.fill(-1e4); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));

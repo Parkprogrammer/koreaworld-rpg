@@ -1,6 +1,7 @@
 // Optional local finishes for the heritage guide.
 export function paintHeritage(g,cell,lamps,art){
-  const draw=cell===7?paintRiverHomes:cell===8?paintRiverHomesEdge:cell===9?paintRiverHomesGate:null;
+  const draw=cell===7?paintRiverHomes:cell===8?paintRiverHomesEdge:cell===9?paintRiverHomesGate
+    :cell===10?paintScience:cell===11?paintScienceEdge:cell===12?paintScienceGate:null;
   if(draw){
     draw(g,lamps,art);
     return true;
@@ -112,4 +113,106 @@ function paintRiverHomesGate(g,lamps){
   if(lamps)return;
   box(128,210,128,46,'#526173');
   for(let i=0;i<9;i++)box(128,211+i*5,128,2,'#aab2bb');
+}
+
+function paintScience(g,lamps) {
+  const pane=['#294455','#42627c','#3c5060','#3d607b','#224460','#364e65','#627989','#524d54'];
+  let s=122;
+  const roll=()=>((s=Math.imul(s,1664525)+1013904223)>>>0)/4294967296;
+  const rect=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x,y,w,h);};
+  for(let i=0;i<8;i++)for(let j=0;j<4;j++){
+    const x=32*i,y=64*j,k=roll(),warm=roll(),lit=roll(),edge=roll(),open=roll();
+    if(lamps){
+      if(lit>.909){
+        rect(x+2,y+3,28,57,warm>.65?'#d9bd80':'#79a9bc');
+        rect(x+2,y+35,28,2,'#101929');
+        rect(x+1,y+42,30,19,'#172b46be');
+        for(let u=2;u<28;u+=3)rect(x+u,y+5,1,26,'#060a121c');
+        if(k<.6)rect(x+4,y+33,7,9,'#1a1b2bdb');
+      }
+      continue;
+    }
+    rect(x,y,32,64,pane[(i+(j%2)+Math.floor(k*2))%8]);
+    const mask=g.createLinearGradient(x,y,x+2,y+62);
+    mask.addColorStop(0,'#16253173');mask.addColorStop(.26,'#c4ebff16');
+    mask.addColorStop(.79,'#c2d5ee0b');mask.addColorStop(1,'#101a2145');
+    rect(x+1,y,30,64,mask);
+    if(edge<.58)rect(x+1,y+3,edge*41+3,58,'#bfebf519');
+    if(i===1||i===2)rect(x+1,y+6,30,56,'#b274571d');
+    if(i===3||i===5){
+      rect(x+1,y+6,30,49,'#0e192560');
+      for(let h=0;h<4;h++)rect(x+4,y+12+h*9,25,2.6,'#7f8b9b22');
+    }
+    rect(x,y,1.6,64,'#151d29');rect(x+2,y,.65,64,'#aab2b543');
+    rect(x,y,32,2.4,'#172836');
+    rect(x+1,y+62,31,2,'#162635');
+    if(open>.57){
+      rect(x+1,y+46,31,2.5,'#131e29');
+      rect(x+2,y+47,28,1,'#7b8e9f');
+      rect(x+2,y+50,29,9,'#a4bdc22a');
+    }
+  }
+}
+
+function paintScienceEdge(g,lamps) {
+  const box=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x,y,w,h);};
+  const path=(pts,c)=>{
+    g.fillStyle=c;g.beginPath();g.moveTo(...pts[0]);
+    for(const p of pts.slice(1))g.lineTo(...p);
+    g.closePath();g.fill();
+  };
+  if(lamps){
+    box(204,211,47,39,'#dce5bd');box(7,154,111,28,'#2d5858');
+    return;
+  }
+  box(0,0,256,144,'#2d4859');
+  for(let k=0;k<13;k++){
+    const x=20*k;
+    box(x+2,0,18,144,['#455e70','#5f7481','#5c7081','#3c5768','#32516c'][k%5]);
+    box(x,0,1,144,'#1b3242');
+  }
+  for(let j=2;j<140;j+=22){
+    box(0,j,256,5,'#142531');box(0,j+4,256,2,'#547086');box(0,j+7,256,8,'#211a2838');
+  }
+  box(0,148,128,48,'#255d62');
+  for(let j=0;j<9;j++){
+    box(j*16,150,13,42,j%2?'#68968f':'#7faaa1');
+    box(j*16+2,150,2,43,'#bad7da');
+  }
+  box(0,198,200,58,'#9f9f98');
+  for(let i=0;i<5;i++){
+    box(i*40,198,39,58,i%2?'#c6c5bc':'#ceccc3');
+    box(i*40+2,198,1,58,'#f2ede1');
+  }
+  box(130,146,126,51,'#344a59');
+  for(let j=0;j<4;j++){
+    const x=129+j*32;
+    box(x,146,3,49,'#d1d4cf');box(x+1,146,1,49,'#9d9e94');
+    box(x+6,152,22,9,'#385b70');box(x+3,164,29,2,'#a5afae');
+    box(x+4,167,8+j,24,'#9aabbb3d');
+  }
+  // The small gold disc on the sixth ribbon is a distant, indistinct
+  // motif in the photographs. Draw a simple cloud and two grain arcs.
+  box(201,200,55,56,'#713922');
+  const oval=(u,v,w,h,c,a=0)=>{
+    g.fillStyle=c;g.beginPath();g.ellipse(u,v,w,h,a,0,Math.PI*2);g.fill();
+  };
+  oval(228,228,23,23,'#ce873b');oval(228,228,21,21,'#854321');
+  for(let j=0;j<8;j++)for(const side of [-1,1]){
+    const a=.25+j*.202;
+    oval(228+side*16*Math.sin(a),228+16*Math.cos(a),3,1.4,'#eac878',-side*(a+.63));
+  }
+  path([[218,233],[227,224],[239,232],[228,235]],'#dca24e');
+  oval(228,222,5.4,4.3,'#e5b85c');oval(224,224,5,2.4,'#ead081');oval(233,224,5,2.3,'#eac274');
+}
+function paintScienceGate(g,lamps) {
+  if(lamps)return;
+  const b=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x,y,w,h);};
+  for(let j=0;j<8;j++)for(let i=0;i<4;i++){
+    const x=64*i,y=32*j,q=(i*3+j*5)%7;
+    b(x,y,64,32,'#a8a59b');
+    b(x+1,y+1,63,31,['#e1dacb','#ece6d7','#ebe5d9','#e8dece','#e8dfcf','#e9e2d2','#eee8de'][q]);
+    b(x+2,y+1,61,1,'#fffbf0');
+    for(let k=0;k<45;k++)b(x+(((k+23)*109+q*13)%61)+1,y+((k*k+q*19)%30)+1,1,.8,'#856f5424');
+  }
 }

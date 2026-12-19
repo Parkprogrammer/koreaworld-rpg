@@ -9,7 +9,8 @@ const N = 72;
 
 function createCarDamage({ scene, st, onToast, onWreck }) {
   const geo = new THREE.SphereGeometry(0.5, 7, 5), mat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.62, depthWrite: false });
-  const puffs = Object.assign(new THREE.InstancedMesh(geo, mat, N), { frustumCulled: false, name: 'car-damage-fx' });
+  const puffs = Object.assign(new THREE.InstancedMesh(geo, mat, N), { frustumCulled: false, name: 'car-damage-fx', renderOrder: 3 });
+  // 투명 물(강,호수 renderOrder 1~2, 깊이 씀)보다 뒤에 그려야 깊이 안 쓰는 연기가 물에 덮여 물이 연기를 뚫고 보이지 않는다.
   puffs.count = 0; puffs.setColorAt(0, new THREE.Color()); scene.add(puffs);
   const P = Array.from({ length: N }, () => ({ t: 0, life: 1, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, s0: 1, s1: 2, c: new THREE.Color() }));
   const m4 = new THREE.Matrix4(), col = new THREE.Color();

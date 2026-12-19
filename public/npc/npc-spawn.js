@@ -129,7 +129,7 @@ export async function run(G, bs, toast, onReady) {
     if (!current()) return;
     if (!keep) void npc.liveAs(void 0);
     else {
-      toast?.('💡 할 일은 왼쪽 위 장소 카드 아래 줄에 늘 보여요. 카드를 누르면(PC는 마우스를 올리면) 장소와 이 사람 정보가 펼쳐져요');
+      if (!globalThis.__tipOnce) globalThis.__tipOnce = 1, toast?.('💡 할 일은 왼쪽 위 장소 카드 아래 줄에 늘 보여요. 카드를 누르면(PC는 마우스를 올리면) 장소와 이 사람 정보가 펼쳐져요'); // 19차 비평: 깃들 때마다 같은 안내가 떴다. 한 세션에 한 번
       // 선택 시간이 있는 첫 이야기는 안내와 메뉴가 끝난 뒤 시작한다.
       const story = () => {
         if (!current()) return;

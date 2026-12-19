@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { createRoadImpacts, resistance } from '../public/traffic-ext/road-impacts.js';
 import { drivingBody, touch, strikePerson } from '../public/traffic-ext/street-contact.js';
 import { bikeRiderGeometry } from '../public/traffic-ext/cyclists.js';
-import { createBreakables } from '../src/traffic/breakables.js';
+import { createBreakables } from '../public/traffic-ext/breakables.js';
 
 const sedan = { mass:1.31,length:4.7,width:1.85 };
 const matrix = (x,y,z,h=1) => new THREE.Matrix4().makeScale(h,h,h).setPosition(x,y,z);
@@ -149,7 +149,7 @@ for (const hz of [20,30,60,120]) {
   geo.morphAttributes.position = [geo.attributes.position.clone()];
   const mesh = layer('pot',matrix(0,0,2),geo);
   mesh.setMorphAt(0,{morphTargetInfluences:[.65]});
-  const props = createBreakables({scene,st:{mode:'drive',car}});
+  const props = createBreakables({THREE,scene,st:{mode:'drive',car}});
   props.setLayers([{mesh,items:[{x:0,y:0,z:2}]}]);
   props.update(.016,0,0);
   const copy = scene.children.find(o=>o!==mesh && o.geometry===geo);

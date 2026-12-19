@@ -36,10 +36,20 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
 
   let pick = null;
   // Explicit GPS travel and automated destination pickers have their own consent step.
+  const hereNorth=()=>{
+    const area=streamer?.korea?.north;
+    return area?.has?.(pos.x,pos.z) ? area : null;
+  };
   const choose = i => {
     if (pick || !map.preview) return go(i);
     const place={ label: i[0], detail: i[1], x: i[3], z: i[4] };
     if(guide?.viewNote)place.note=guide.viewNote(i,doc);
+    else if(i[2]==='l' && hereNorth()?.sites?.some(p=>p.name===i[0] && Math.hypot(p.x-i[3],p.z-i[4])<2)){
+      const slot=place.note=doc.createElement('div');
+      loadGuide().then(({viewNote})=>{
+        if(slot.isConnected)slot.append(viewNote(i,doc));
+      }).catch(()=>{});
+    }
     map.preview(place, () => set(0), () => go(i));
   };
   const go = async (i, src, ns) => {
@@ -111,7 +121,7 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
       : [...recent, ...find(q, tab).filter(i => !recent.some(r => r[0] === i[0] && Math.hypot(r[3] - i[3], r[4] - i[4]) < 5)), ...(q[1] ? nom : [])];
     if (ai >= vw.length) ai = 0;
     const nav = (a, k, h, cls = '', end = '') => `<nav${cls}><b>${h}</b>${a.map((j, i) => `<button data-${k}=${i}>${enN(j[0])}</button>`).join('')}${end}</nav>`; // 머리글은 글자로 (CSS content는 영어로 바뀌지 않음)
-    ls.innerHTML = (q ? '' : '<button data-g=1>내 위치로 가기</button>' + nav(QUICK_JUMPS, 'q', '✨ 서울 명소') + nav(KOREA_QUICK_JUMPS, 'k', '🌏 수도권,전국', ' class=kr') + nav(NORTH_JUMPS, 'n', '북한', ' class=kr', '<button data-tour=open>명소 더보기</button>'))
+    ls.innerHTML = (q ? '' : '<button data-g=1>내 위치로 가기</button>' + nav(QUICK_JUMPS, 'q', '✨ 서울 명소') + nav(KOREA_QUICK_JUMPS, 'k', '🌏 수도권,전국', ' class=kr') + nav(NORTH_JUMPS, 'n', '북한', ' class=kr', '<button data-tour=open>명소 더보기</button>' + (hereNorth()?'<button data-tour=gallery>입체 전시</button>':'')))
       + (e && !e.ok ? `<div><b>${ds.oob}</b></div>`
         : vw.map(row).join('') || (q ? '<p>검색 결과가 없어요. 네이버,카카오,구글 지도 URL이나 좌표를 붙여넣어 보세요</p>' : ''));
     return e;
@@ -125,7 +135,7 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
       ls.querySelector?.('[data-tour=open]')?.focus();
       return;
     }
-    if(action!=='open'){
+    if(action!=='open' && action!=='gallery'){
       guide=guide.select(+action);
       draw();
       ls.querySelector?.('[aria-pressed=true]')?.focus({preventScroll:true});
@@ -137,6 +147,7 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
       const [mod,sites]=await Promise.all([loadGuide(),map.destinations()]);
       if(guide!==pending)return;
       guide=mod.guideFor(sites,dist,xz);
+      if(action==='gallery')guide=guide.select(9);
     } catch {
       if(guide!==pending)return;
       guide={rows:[],head:'<nav class=kr><button data-tour=close>뒤로</button><b>명소 목록을 불러오지 못했습니다.</b><button data-tour=open>다시 시도</button></nav>'};

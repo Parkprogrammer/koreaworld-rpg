@@ -6,7 +6,7 @@ import { createImpacts } from '../public/traffic-ext/impacts.js';
 import makeDamage from '../public/app-ext/fleet-damage.js';
 
 const specs = setFleetSpecs(JSON.parse(fs.readFileSync('public/data/world-static.json')).fleetSpecs);
-function fixture(id = 'sedan_c', speed = 20) {
+function fixture(id = 'sedan_c', speed = 20, ram = false) {
   const car = { id, speed, yaw: Math.PI, pos: new THREE.Vector3(), hp: 100 };
   const cars = [], reports = [];
   const damage = makeDamage({ THREE, lifeText: key => key }).createCarDamage({
@@ -22,7 +22,7 @@ function fixture(id = 'sedan_c', speed = 20) {
     return ag;
   }
   const physics = createImpacts({
-    specs,
+    specs, ramming: () => ram,
     nearby(x, z, r, visit) { for (const ref of cars) visit({ kind: 0, ref }); },
     place() {}, blocked: () => false, surface: () => 0,
     lanePose: ag => ({ x: 0, z: ag.motion[6], tx: 0, tz: 1, yaw: 0, pitch: 0 }),
@@ -74,6 +74,20 @@ for (const hz of [20, 30, 60, 120]) {
   assert.ok(incoming.skid.vx < 20);
   assert.ok(car.vy > 0 && car.vy <= 5);
   assert.equal(reports.length, 0, 'being rammed while stopped is not a police offense');
+}
+{
+  function chase(ram, roadblock) {
+    const { car, add, physics, reports } = fixture('sedan_c', 12, ram);
+    const patrol = add('police_ev', 0, 4.5, Math.PI, roadblock ? 0 : 18);
+    Object.assign(patrol, { police: true, pursuit: true, rb: roadblock });
+    physics.update(car, 1 / 60);
+    assert.equal(reports.length, roadblock ? 1 : 0, 'only hitting the roadblock counts against the driver');
+    return car;
+  }
+  const hit = chase(false, false), ram = chase(true, false);
+  assert.ok(hit.hp < 100 && hit.hp === ram.hp, 'one collision impulse even during a police ram');
+  assert.ok(Math.abs(ram.speed - hit.speed * .6) < 1e-6, 'high wanted level enables braking on contact');
+  chase(true, true);
 }
 {
   const { car, add, physics, reports } = fixture();

@@ -102,7 +102,9 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
   });
   const dd = p => H(p.x - P.x, p.z - P.z), dir = p => J.dir[(R(atan2(p.x - P.x, P.z - P.z) / (PI / 4)) + 8) % 8]; // 18차 비평: +12로 방향이 거꾸로였다 (강남역에서 잠실이 '서'). 북이 -z, atan2 0이 북
   const near = (arr, n, r = Infinity) => arr.map(p => [dd(p), p]).filter(a => a[0] < r).sort((a, b) => a[0] - b[0]).slice(0, n);
-  const msg = (from, t, u) => { sv.msgs.unshift({ from, t, u, at: Date.now() }); sv.msgs.length = N(sv.msgs.length, 30); sv.unread = (sv.unread || 0) + 1; save(); };
+  // 19차 비평: 깃든 동안 받은 문자에 실제 시각(12. 19. 19:45)이 찍혀 게임 시계(15:10)와 달랐다. 깃든 동안은 게임 시각 (gh)
+  const stampOf = x => x.gh != null ? `${String(Math.floor(x.gh) % 24).padStart(2, '0')}:${String(Math.floor(x.gh % 1 * 60)).padStart(2, '0')}` : new Date(x.at).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  const msg = (from, t, u) => { const me = (typeof G.npc === 'function' ? G.npc() : G.npc)?.life, gh = me ? gameHour() : null; sv.msgs.unshift({ from, t, u, at: Date.now(), ...(gh != null ? { gh: +gh.toFixed(3) } : {}) }); sv.msgs.length = N(sv.msgs.length, 30); sv.unread = (sv.unread || 0) + 1; save(); };
 
   // 업적: 폰에서 한 일을 세고(sv.cnt), 목표에 닿으면 보상을 지갑에 넣는다. 목록과 보상은 phone.json ach.
   sv.cnt ||= {}; sv.ach ||= [];
@@ -757,7 +759,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
       const ls = near(allPlaces().filter(p => p.e === '🏢'), 6, 1200), r = curReg();
       return top + card(ag ? f('agent', { n: `<span data-ps data-ko>${esc(ag.name)}</span>` }) : T.agentNone, ls.map(([d, p]) => {
         const hgt = p.h || 20, pr = ECO && r ? ECO.calcHomeDeposit(hgt, r) : 30000 + R(hgt / 10) * 2000;
-        return row('🏢', p.name, f('listing', { h: hgt, p: won(pr) }), dist(d), () => {
+        const re = ECO?.homeRentEstimate?.(hgt, r || undefined); return row('🏢', p.name, `<span>${esc(f('listing', { h: hgt, p: won(pr) }))}</span>` + (re ? `, <span>${esc(f('lease', { d: won(re.deposit), m: won(re.monthly) }))}</span>` : ''), dist(d), () => {
           if (h?.name === p.name) return; if (!pay(pr, T.estate)) return;
           sv.home = { name: p.name, x: p.x, z: p.z }; save(); msg(T.estate, f('homeMsg', { n: p.name, p: won(pr) })); toast(f('contract', { n: p.name })); refresh();
         }, 'data-pl data-ko');
@@ -807,10 +809,10 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
       }).join('');
       // 30분 안에 온 메시지(친구 답장, 결제 알림)는 맨 위에: 주변 시민 목록 아래에 묻혀 못 보던 것 (10차 비평)
       const fresh = x => Date.now() - x.at < 18e5, top = sv.msgs.filter(fresh).slice(0, 3);
-      return (top.length ? h4(T.inbox) + top.map(x => `<div class=bub${x.u ? ` data-k=${A(() => openChat(x.u))}` : ''}><b>${esc(x.from)}</b><br>${esc(x.t)}${note(new Date(x.at).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }))}</div>`).join('') : '') + (known ? h4(J.rk.f) + known : '') + h4(T.near) + (act.map(({ npc: n, x, z }) => row(face(n), n.displayName, esc(lastOf(n.uuid) || n.occupation || n.districtShort || ''), dist(H(x - P.x, z - P.z)), () => openChat(n.uuid))).join('') || m(npc === undefined ? T.loading : T.noNpc))
+      return (top.length ? h4(T.inbox) + top.map(x => `<div class=bub${x.u ? ` data-k=${A(() => openChat(x.u))}` : ''}><b>${esc(x.from)}</b><br>${esc(x.t)}${note(stampOf(x))}</div>`).join('') : '') + (known ? h4(J.rk.f) + known : '') + h4(T.near) + (act.map(({ npc: n, x, z }) => row(face(n), n.displayName, esc(lastOf(n.uuid) || n.occupation || n.districtShort || ''), dist(H(x - P.x, z - P.z)), () => openChat(n.uuid))).join('') || m(npc === undefined ? T.loading : T.noNpc))
         + (ct.length ? h4(T.contacts) + ct.map(c => row('💬', c.n, esc(c.l), ago(c.at), () => openChat(c.u))).join('') : '')
         + (npc ? btn(T.npcList, shut(() => G.openNpc()), 'k') : '') + h4(T.inbox)
-        + (sv.msgs.filter(x => !fresh(x)).map(x => `<div class=bub${x.u ? ` data-k=${A(() => openChat(x.u))}` : ''}><b>${esc(x.from)}</b><br>${esc(x.t)}${note(new Date(x.at).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }))}</div>`).join('') || note(T.noMsg));
+        + (sv.msgs.filter(x => !fresh(x)).map(x => `<div class=bub${x.u ? ` data-k=${A(() => openChat(x.u))}` : ''}><b>${esc(x.from)}</b><br>${esc(x.t)}${note(stampOf(x))}</div>`).join('') || note(T.noMsg));
     }],
     wx: [() => {
       const w = need('wx', () => G.ensureWeather()); if (!w) return wait;
@@ -1295,10 +1297,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     if (tk % 300 === 50 && BD && HD && data.q) { /* 깃든 채로 월급날(lib/kr-holidays.js isPayDay)을 맞으면 그날 한 번 월급(실수령에서 저축 몫 뺀 것, 2월은 연말정산 포함)이 지갑에. 떠나 있던 사이는 body.js settleWallet이 맡음 */
       const me = (typeof G.npc === 'function' ? G.npc() : G.npc)?.life?.n, day = new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10);
       const crossed = !!lastPay && !!me?.uuid && lastPay.u === me.uuid && lastPay.day !== day; lastPay = me?.uuid ? { u: me.uuid, day } : null; /* 깃든 채로 자정을 넘긴 그 순간만 (새로 깃든 몸, 돌아온 몸은 walletOf, settleWallet이 이미 셈) */
-      if (crossed && day.endsWith('-01') && (sv.rent ||= {})[me.uuid] !== day) { /* 매달 1일 주거비(월세, 관리비) 자동이체: body.js monthOf C x housingShare, 통장에 있는 만큼만 */
-        const mo = BD.monthOf(me, Date.now()), v = Math.min(R(mo.C * mo.housingShare / 100) * 100, data.q.state?.won ?? 0); sv.rent[me.uuid] = day; save();
-        if (v > 0 && data.q.addWon(-v) !== false) msg(T.rentFrom, f('rentOut', { v: won(v) }));
-      }
+      /* 19차 비평: 주거비는 실제 달력 1일이 아니라 게임 자정마다 하루 몫으로 낸다 (npc-ui.js dayEnd) */
       if (crossed && (BD.onLivelihood?.(me) && HD.isBenefitDay ? HD.isBenefitDay() : HD.isPayDay()) && (sv.paid ||= {})[me.uuid] !== day) { /* 생계, 주거급여는 20일(kr-holidays benefitDay), 그 밖은 월급날 */ const mo = BD.monthOf(me, Date.now()); sv.paid[me.uuid] = day; save(); { const v = R((mo.net - mo.save + (mo.ye || 0) + (mo.hi || 0) + (mo.hb || 0) + (mo.ei || 0) + (mo.pt || 0) + (mo.rt || 0) + (mo.ca || 0)) / 100) * 100, pen = !(mo.gross > 0) && (+me.age >= 65 || !!mo.np); /* 일하지 않는 65세 이상은 연금(국민연금, 기초연금도 25일), 그 밖은 가족이 주는 생활비, 용돈 */ const wg = wageOf(), ad = Math.min(Math.max(0, v), wg.adv || 0); /* 13차: 깃들어 일하며 먼저 받은 임금(public/npc/life-pay.js)은 이 월급에서 뺀다 */ if (v > 0 && (v - ad <= 0 || data.q.addWon(v - ad) !== false)) { if (ad) { wg.adv -= ad; wageSet(wg); } msg(mo.gross > 0 ? T.payFrom : pen ? T.penFrom : BD.onLivelihood?.(me) ? T.livFrom : T.allowFrom, f(mo.gross > 0 ? 'payIn' : 'allowIn', { v: won(v - ad), n: won(R(mo.net / 100) * 100), s: won(R(mo.save / 100) * 100) })); if (ad) msg(T.payFrom, f('payAdv', { v: won(ad) })); for (const [k, t] of [['ye', 'payYe'], ['hi', 'payHi'], ['hb', mo.hbKind === '설날' ? 'payHbSeol' : 'payHbChu'], ['ei', 'payEi'], ['pt', 'payPt'], ['rt', 'payRt'], ['ca', 'payCa']]) if (mo[k]) msg(T.payFrom, f(mo[k] > 0 || k === 'pt' || k === 'rt' ? t : k === 'hi' ? 'payHiOut' : 'payYeOut', { v: won(Math.abs(R(mo[k] / 100) * 100)) })); /* 월급 밖 몫은 따로 한 줄씩(번역이 문장 단위) */ toast(mo.gross > 0 ? T.payT : T.allowT); } } }
     }
     if (tk % 300 === 50) { /* 12월인데 올해 국가건강검진(city-interact J.checkup, 병원 메뉴)을 안 받은 대상자면 안내 문자 한 번 (연말 검진 몰림) */

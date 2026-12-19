@@ -555,6 +555,7 @@ export function create({ g, nav, data: J, ui, coll, toast, find, active, contact
     // Revoke previous work synchronously, including a pending transit lookup.
     prioritize() { if (on) clearTask(); clearThought(); },
     stop() { if (on) { go(false); toast?.(L(A.off)); } }, // 18차: 생활권 밖으로 나가면 일정 따라가기를 끈다
+    away(v) { const x = v ? 'hidden' : ''; if (btn.style.visibility !== x) btn.style.visibility = x; }, // 19차 비평: 일정이 멈춘 동안(생활권 밖) 따라가기 단추를 숨긴다 (카드가 그 위에 내려앉았다)
     endMeeting() { if (task?.meeting) go(false); },
     // 자동 생활이 지금 걸어가는 곳 (경유 역이 있으면 via). 켜져 있을 때만
     get on() { return on; },

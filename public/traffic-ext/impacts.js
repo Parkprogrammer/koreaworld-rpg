@@ -1,3 +1,4 @@
+export { createBreakables } from './breakables.js';
 import { createRoadImpacts } from './road-impacts.js';
 
 // Planar rigid bodies, metres, seconds and tonnes. Restitution and damage curve
@@ -17,7 +18,7 @@ function body(x, z, y, yaw, length, width, mass, vx, vz, spin) {
 
 function trafficBody(ag, specs) {
   const m = ag.motion, p = ag.skid;
-  const mass = freight[ag.kind] || specs[ag.kind]?.mass || specs[ag.model]?.mass || (ag.len > 7 ? 10 : 1.5);
+  const mass = freight[ag.kind] || specs[ag.kind]?.mass || specs[ag.im?.vehicleModel ?? ag.model]?.mass || (ag.len > 7 ? 10 : 1.5);
   return body(m[4], m[6], m[5], m[9], ag.len, ag.wid, mass,
     p?.vx ?? m[1] * m[7], p?.vz ?? m[1] * m[8], p?.spin || 0);
 }
@@ -79,7 +80,7 @@ function resolve(a, b, hit) {
   return impulse;
 }
 
-export function createImpacts({ specs, nearby, place, lanePose, surface, blocked, report, street }) {
+export function createImpacts({ specs, nearby, place, lanePose, surface, blocked, report, street, ramming }) {
   const road = street && createRoadImpacts(street, surface, blocked);
   const sliding = new Set(), visited = new Set();
   let contacts = new Set(), touching = new Set();
@@ -95,7 +96,7 @@ export function createImpacts({ specs, nearby, place, lanePose, surface, blocked
     const m = ag.motion;
     const p = ag.skid ??= { x: m[4], z: m[6], tx: m[7], tz: m[8], height: 0, vy: 0 };
     ag.condition = Math.max(0, (ag.condition ?? 100) - damage(dv));
-    if (dv > 6 && specs[ag.model]?.kind === 'moto') {
+    if (dv > 6 && specs[ag.im?.vehicleModel ?? ag.model]?.kind === 'moto') {
       road?.scooter(ag,b,dv);
       p.tip = p.tip || Math.sign(nx*b.fz - nz*b.fx) || 1;
     }
@@ -217,6 +218,9 @@ export function createImpacts({ specs, nearby, place, lanePose, surface, blocked
       touching.add(ag);
       const approach = a.vx * hit.nx + a.vz * hit.nz;
       const incoming = -(b.vx * hit.nx + b.vz * hit.nz);
+      // A pursuing patrol hitting with its front is initiating contact. A roadblock is stationary.
+      const copRam = ag.pursuit && !ag.rb && ag.motion[1] > 2 &&
+        (a.x - b.x) * b.fx + (a.z - b.z) * b.fz > -ag.len * .25;
       const j = resolve(a, b, hit);
       car.pos.x = a.x; car.pos.z = a.z;
       if (!j) {
@@ -240,7 +244,12 @@ export function createImpacts({ specs, nearby, place, lanePose, surface, blocked
         car.roll = (car.roll || 0) + clamp((a.fz * hit.nx - a.fx * hit.nz) * j / a.mass * .013, -.28, .28);
         car.pitch = (car.pitch || 0) + clamp((a.fx * hit.nx + a.fz * hit.nz) * j / a.mass * .009, -.2, .2);
         car.onHit?.(j / a.mass, hit.nx, hit.nz, damage(j / a.mass));
-        if (hit.closing > 3 && (!ag.police || approach > .7)) report(ag, hit.closing);
+        if (copRam && ramming?.() && hit.closing > 2) {
+          car.speed *= .6;
+          if (Math.abs(hit.nx * b.fz - hit.nz * b.fx) > .7)
+            car.yaw += Math.sign((a.x - b.x) * b.fz - (a.z - b.z) * b.fx) * Math.min(.5, hit.closing * .03);
+        }
+        if (hit.closing > 3 && !copRam && (!ag.police || approach > .7)) report(ag, hit.closing);
       }
     });
     road?.update(car,spec,dt);

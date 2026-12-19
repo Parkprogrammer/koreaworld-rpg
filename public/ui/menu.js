@@ -379,6 +379,9 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
   addEventListener('keydown', e => {
     if ($('crossing')?.open) return;
     if (place.open) {
+      // Let a dialog opened from the preview receive its own keys and Esc.
+      const top = e.target?.closest?.('dialog[open]');
+      if (top && top !== place) return;
       e.stopImmediatePropagation();
       if (e.code === 'Escape') { e.preventDefault(); place.close(); }
       return;
@@ -471,11 +474,11 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
   // 9차: __game.npc는 함수라 예전엔 늘 비어 시민 시계를 못 읽었다 (npcOf)
   const clockH = () => { const g = G(), o = +g?.hour, sm = npcOf()?.simH; return o >= 0 ? o % 24 : Number.isFinite(sm) ? sm % 24 : (cT ? cH : (TH[env.tod] || TH.noon)[0]) % 24; };
   setInterval(() => {
-    const t = env.tod, b = TH[t] || TH.noon, now = performance.now(); if (G() && !G().clockH) G().clockH = clockH;
+    const t = env.tod, b = TH[t] || TH.noon, now = performance.now(); if (G() && !G().clockH) { G().clockH = clockH; G().setClockH = h => { if (!(h >= 0)) return; const tb = TH[env.tod] || TH.noon; h %= 24; if (h + 12 < tb[0]) h += 24; cT = env.tod; cH = h; cL = performance.now(); }; } // 19차 비평: 나로 돌아오면 시민의 시각을 그대로 이어 간다 (앞으로 1 ~ 2시간 뛰던 것)
     const online = G()?.online?.hour != null;
     if (online && soloTitle == null) { soloTitle = clk.title; clk.title = '함께하기에서는 한국 시간과 같은 속도로 흘러요'; }
     if (!online && soloTitle != null) { clk.title = soloTitle; soloTitle = undefined; }
-    if (!online) { cH = t !== cT ? b[0] : Math.min(b[1] - .02, cH + (now - cL) / 9e4); cT = t; }
+    if (!online) { cH = t !== cT ? b[0] : cH >= b[1] - .02 || D.body.classList.contains('ui-modal') ? cH : Math.min(b[1] - .02, cH + (now - cL) / 9e4); cT = t; } // 창(폰, 메뉴)이 열린 동안은 멈춤: 깃든 시민의 시계와 같은 규칙 (19차)
     cL = now;
     const h = clockH(), tx = `<i>${online || env.pinnedTod ? '🔒' : TI[t] || '🕐'} </i>${String(~~h).padStart(2, '0')}:${String(Math.floor(h * 60 + 1e-8) % 60).padStart(2, '0')}`;
     if (clk.dataset.t !== tx) clk.innerHTML = clk.dataset.t = tx; clk.hidden = false; // 그림은 <i> (세로 폰은 좁아 숫자만)

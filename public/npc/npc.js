@@ -114,7 +114,7 @@ export function createNpcManager(
 
   const [promptEl, tickerEl, drawerEl, bub, pillEl] = NC.p.map((s, i) => mkEl(i && i < 3 ? 'div' : 'button', s ? { id: 'npc-' + s } : { className: 'npc-bub' }, D.body));
   const setOpen = v => (open = v, cls(drawerEl, 'open', v), cls(pillEl, 'on', v));
-  const syncPill = v => { if (cls(pillEl, 'show', v)) { const t = fmtTpl(NT[0], [esc(curGu || T.pr.d.dist), active.length + crowd.length]); if (t !== pillEl._t) pillEl.innerHTML = pillEl._t = t; } };
+  const syncPill = v => { if (cls(pillEl, 'show', v)) { const t = fmtTpl(NT[0], [esc(curGu || T.pr.d.dist), active.length + crowd.length]) + (isLowSpec?.() ? ` <small>${esc(globalThis.__i18n?.on ? globalThis.__i18n.tr('(저사양: 사람 줄임)') : '(저사양: 사람 줄임)')}</small>` : ''); /* 19차 비평: 저사양에서 빈 거리를 실제로 읽지 않게 */ if (t !== pillEl._t) pillEl.innerHTML = pillEl._t = t; } };
   const closeDrawer = () => setOpen(false);
   const toggleOpen = () => (open ? closeDrawer() : openDrawer());
   bub.onclick = () => bub._u && openDrawer(bub._u); promptEl.onclick = () => interactNearest(); pillEl.onclick = () => (toggleOpen(), pillEl.blur());
@@ -123,7 +123,7 @@ export function createNpcManager(
   addEventListener('keydown', onKey, true);
 
   const el = id => drawerEl.querySelector('#ni-' + id), H = (id, s) => { const x = el(id); if (x) x.innerHTML = s; }, f = (i, v) => fmtTpl(ui.f[i], v);
-  const todOf = () => env?.tod || NK[24], effW = w => (rainShock || (w ?? weather?.mode) === NK[26] ? NK[26] : NK[25]), effH = () => { const h = globalThis.__game?.hour; return h != null && +h >= 0 ? +h % 24 : simClockH ?? (ui?.th[todOf()] ?? 12.5); };
+  const todOf = () => env?.tod || NK[24], effW = w => (rainShock || (w ?? weather?.mode) === NK[26] ? NK[26] : NK[25]), effH = () => { const h = globalThis.__game?.hour; if (h != null && +h >= 0) return +h % 24; if (simClockH != null) return simClockH; const c = globalThis.__game?.clockH?.(); return c >= 0 ? +c % 24 : ui?.th[todOf()] ?? 12.5; }; // 19차 비평: 깃들지 않았을 때 시간대 대표 시각(12.5)으로 되감겼다. 미니맵 시계(clockH)를 먼저 본다
   const actIds = () => active.concat(crowd.filter(a => a.npc?.npc_id)).map(a => a.npc.uuid), noOcc = n => n.occupation === NID[12], occOf = n => (noOcc(n) ? ui.rd.res : n.occupation);
   // Only the active roster owns tracking and its arrivals. Conversation,
   // however, must use the actual person under the prompt, including walkers
@@ -3040,6 +3040,8 @@ export function createNpcManager(
     } else if (pair.actor) pair.reset();
     // 가까운 시민은 플레이어와 같은 아바타 시스템으로 (npc-avatars.js, 번들 밖)
     pl?.props(all, isR, undefined, slots);
+    // Defer the bubble before recording a greeting as seen on landscape phones.
+    if (bubA && D.body.classList.contains?.('mb-land') && D.querySelector('#god-vg, #god-wish:not(.min), #hud.xp')) bubA = null;
     drawNear(dt, all, playerPos, low, bubA);
     if ((low || env?.quality === 'low') && !flyH) {
       const feetDown = walking && st?.onGround && !st.bike && !st.inCar && !st.seat && !globalThis.__game?.traffic?.riding;

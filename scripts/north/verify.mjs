@@ -185,6 +185,12 @@ for (const [key,wanted] of streams) {
         for(const h of [10,70,120,148,172])assert.ok(heights.has(h*50),level+' Mirae roof '+h);
         if(level==='far')assert.ok(count<=1800*3,'Mirae housing triangle budget');
       }
+      if(entry.key==='miraeScience'){
+        const heights=new Set();
+        for(let i=offset;i<offset+count*13;i+=13)heights.add(source.readInt16LE(i+2));
+        for(const h of [15,22,28,35,42.84])assert.ok(heights.has(Math.round(h*50)),level+' Mirae rotundas '+h);
+        assert.ok(count<=(level==='near'?38000:5600)*3,level+' Mirae rotundas triangle budget');
+      }
       if(!outside)bytes+=count*13;
     }
     if(entry.nearShine!=null)for(const level of ['near','far']){
@@ -269,6 +275,22 @@ assert.deepEqual(pins.places.map(r=>r[0]),[...atlas.places.map(r=>r[0]),...atlas
 for (const [, ,a,b] of [...pins.cities,...pins.places]) assert.ok(inside(...xy(a,b)));
 for(const p of [[37.57,126.98],[38.205,128.591],[37.89,126.742],[38.15,127.308],[37.96,124.68],[37.66,125.7]])
   assert.ok(!inside(...xy(...p)),p);
+// Test the occupied cell and both edges of its neighbours. A tiny
+// lighthouse island can disappear in the ordinary 250 m coast sampling.
+for(const [key,code] of [['pibaldo',14],['jamaedo',5],['suundo',3]]){
+  const p=atlas.sites.find(p=>p.key===key);
+  const [x,z]=xy(p.lat,p.lon);
+  const a=Math.floor((x-x0)/250),b=Math.floor((z-z0)/250);
+  assert.equal(grid[start+nx*b+a],code);
+  assert.equal(p.city,atlas.provinces[code]);
+  assert.ok(inside(...xy(...p.view)));
+  for(let j=b-2;j<=b+2;j++)for(let i=a-2;i<=a+2;i++){
+    const land=!!grid[start+nx*j+i];
+    for(const u of [.002,125,249.998])for(const v of [.002,125,249.998]){
+      assert.equal(inside(x0+i*250+u,z0+j*250+v),land,key);
+    }
+  }
+}
 assert.equal(w.north.regions.length,28);
 assert.equal(w.regions.length,134);
 assert.equal(w.places.length,97);
@@ -586,6 +608,9 @@ assert.ok(heritage.filter(s=>s.finish==='sights').length>=19);
 assert.ok(heritage.filter(s=>s.finish==='culture').length>=21);
 assert.ok(heritage.filter(s=>s.finish==='regional').length>=18);
 assert.ok(heritage.filter(s=>s.finish==='crafts').length>=8);
+assert.ok(heritage.filter(s=>s.finish==='galleries').length>=9);
+assert.ok(heritage.filter(s=>s.finish==='headlands').length>=9);
+assert.ok(heritage.some(s=>s.key==='miraeScience' && s.finish==='riverside'));
 assert.ok(heritage.some(s=>s.key==='miraeResidences' && s.finish==='riverside'));
 for (const pack of new Set(heritage.map(s=>s.pack))) {
   const finishes=new Set(heritage.filter(s=>s.pack===pack).map(s=>s.finish));
@@ -722,6 +747,35 @@ async function streetBuildings(x,z,traffic) {
 // Exercise the actual anonymous walkers and both edges of each paved path.
 // Stepping off a curb, or turning around an obstacle, needs shin clearance.
 let promenades=0,footfalls=0;
+// Once a visitor becomes visible close up, a previous half-second sample
+// interval must not carry them across two steps without an elevation update.
+for(const ticks of [0,8]){
+  const stairs={p:[0,0,78,0],u:[0,78],l:78,c:4,v:1.3,plaza:true,kp:true,x:39,z:0,
+    n0:[],n1:[],groundDelay:.075};
+  const crowd=createAmbientSim(1,ambRand(877));
+  let height=0,queries=0;
+  const day={nets:[{chs:[stairs]}],px:39,pz:64,ok:()=>true,density:()=>.05,
+    oldShare:0,pairs:0,ground:()=>{queries++;return height;}};
+  for(let i=0;i<60;i++)crowd.frame(.05,day);
+  assert.equal(crowd.live,1);
+  queries=0;
+  for(let j=0;j<24&&!queries;j++)crowd.frame(.05,day);
+  assert.ok(queries>0);
+  // Test a fresh sample and a timer with just over 100 ms left.
+  for(let i=0;i<ticks;i++)crowd.frame(.05,day);
+  queries=0;
+  day.px=crowd.x[0];
+  day.pz=crowd.z[0]+53;
+  height=-.16;
+  crowd.frame(.05,day);
+  crowd.frame(.05,day);
+  assert.ok(queries>0 && crowd.y[0]<0,'Late ground update near a flight of steps');
+  day.pz=20;
+  queries=0;
+  for(let j=0;j<30;j++)crowd.frame(.05,day);
+  assert.equal(queries,15,'75 ms timer should not trigger on every 50 ms frame');
+}
+
 async function checkPromenades(p,collider,px,pz,traffic) {
   const lookup=()=>{
     const nets=[];
