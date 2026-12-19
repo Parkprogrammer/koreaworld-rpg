@@ -27,6 +27,8 @@ export function laugh(dist, { kind = 0, male = true, seed = 0, old = false, pan 
   if (now - last < .5) return false;
   last = now;
   const vol = .12 * (1 - dist / LAUGH_R) ** 1.5;
+  // 녹음 웃음(public/sfx, 남녀 따로, 나이 들면 조금 낮게). 없으면 아래 음절 합성
+  if (env.__koopSfx?.cue?.(male ? 'laugh_m' : 'laugh_f', vol / .12 * .55, undefined, undefined, { own: true, pan, rate: (old ? .93 : 1) * (.96 + (seed % 9) * .01) })) return true;
   try {
     if (!noise || noiseCtx !== ctx) {
       noise = ctx.createBuffer(1, Math.round(ctx.sampleRate * .1), ctx.sampleRate); noiseCtx = ctx;
