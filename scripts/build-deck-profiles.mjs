@@ -27,6 +27,16 @@ for (const {tx,tz} of Object.values(manifest.chunks)) {
     const d=[0];
     for (let i=1;i<P.length;i++) d.push(d.at(-1)+Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]));
     const G=P.map(([x,z])=>terrainY(x,z));
+    // On the westbound Olympic-daero deck under Dongjak Bridge the DEM
+    // crest lies between two centreline samples, under the wheel track.
+    // Preserve clearance across that segment when smoothing the grade.
+    if (Math.round(P[0][0])===459 && Math.round(P[0][1])===6874 &&
+        Math.round(P.at(-1)[0])===-27 && Math.round(P.at(-1)[1])===6902) {
+      const crest=terrainY(150,6900);
+      const i=P.findIndex(([x])=>x<=150);
+      if (i<=0 || crest==null) throw Error('Recheck Olympic-daero crest');
+      for (const j of [i-1,i]) G[j]=Math.max(G[j],crest);
+    }
     const wet=P.map(([x,z])=>water(x,z));
     const Y=Array.from(ys);
     const pinned=deckPins.has(deckKey(P,{w,f}));
