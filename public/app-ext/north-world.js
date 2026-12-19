@@ -475,6 +475,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
     사리원:'folkstreet',회령:'hoeryongStation',송림:'songstad',삼지연:'samjiyonHotel',
     만포:'manpoRail',정주:'jongjuStation',구성:'kuju',안주:'paeksang',
     평성:'pyongsong',덕천:'tokchonStreet',김책:'songjinStation',
+    순천:'sunchon',희천:'huichon',단천:'tanchon',개천:'kaechon',신포:'sinpho',
   }));
   function view(name, x, z) {
     const p = sites.find(s => s.name === name && Math.hypot(x-s.x, z-s.z) < 12);
@@ -592,6 +593,10 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
     moran:{file:'north-moran.js',plain:{},panel:{}},
     archives:{file:'north-archives.js',plain:{},panel:{}},
     towns:{file:'north-towns.js',plain:{},panel:{}},
+    stonework:{file:'north-stonework.js',plain:{},panel:{}},
+    carvings:{file:'north-carvings.js',plain:{},panel:{}},
+    civic:{file:'north-civic.js',plain:{},panel:{}},
+    avenues:{file:'north-avenues.js',plain:{},panel:{}},
   };
   let lastX=Infinity,lastZ=Infinity;
   const stopCells=new Set(meta.stopCells);

@@ -87,18 +87,35 @@ function nearbyWalls(coll) {
   };
 }
 
+// A deep awning can cover both ends of the boom. Test the horizontal
+// face where the boom actually crosses it, including a vertical view.
+function faceContains(f, off, step, x, z) {
+  let inside = false, a = f[off+step-2], b = f[off+step-1];
+  for (let i = off; i < off+step; i += 2) {
+    const u = f[i], v = f[i+1];
+    if ((b > z) !== (v > z) && x < a + (u-a)*(z-b)/(v-b)) inside = !inside;
+    a = u;
+    b = v;
+  }
+  return inside;
+}
+
 // Intersect horizontal edges exactly so even a narrow corner is visible
 // to the camera. Test the height at the crossing, not at the far eye.
 // A hollow building stores independent quads around its open courtyard.
 function wallLimit(p, dx, dy, dz, d, walls, reach) {
   const flat = dx*dx + dz*dz, length = sqrt(flat);
-  if (flat < .001) return reach;
   const low = p.y + min(0,dy) - .1, high = p.y + max(0,dy) + .1;
   for (const b of walls) {
     if (b.top < low || b.low > high) continue;
     const base = (b.low ?? -Infinity) - .1, top = b.top + .1;
     const f = b.pts, step = b.in ? 8 : f.length;
+    const cap = b.low != null && dy !== 0 ? ((dy > 0 ? b.low : b.top) - p.y) / dy : 0;
     for (let off = 0; off < f.length; off += step) {
+      if (cap > 0 && cap <= 1 && cap*d < reach + .18 &&
+          faceContains(f, off, step, p.x + dx*cap, p.z + dz*cap))
+        reach = min(reach, cap*d - .18);
+      if (flat < .001) continue;
       let x = f[off+step-2] - p.x, z = f[off+step-1] - p.z;
       for (let i = off; i < off+step; i += 2) {
         const nx = f[i] - p.x, nz = f[i+1] - p.z;
