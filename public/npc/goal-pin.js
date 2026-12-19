@@ -9,7 +9,10 @@ const PIN = '#10b981', VIA = '#38bdf8', { hypot, min, atan2, PI } = Math;
 export function install(G) {
   if (!G || G.__goalPin) return;
   G.__goalPin = 1;
-  const life = () => (typeof G.npc === 'function' ? G.npc() : G.npc)?.life;
+  const life = () => {
+    const npc = G.npc;
+    return (typeof npc === 'function' ? npc.call(G) : npc)?.life;
+  };
   const R = { pts: null, key: '', t: 0, busy: false, sx: 0, sz: 0 };
   let NAV = null;
   const keyOf = t => Math.round(t.x) + ',' + Math.round(t.z);
