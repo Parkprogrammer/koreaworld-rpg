@@ -8,9 +8,9 @@ The KP dataset has independent terrain, structures, roads and rail. Its geograph
 
 ## 게임에서 둘러보기 / Explore
 
-시작 지도에서 **북한**을 누른 뒤 도시를 고른다. 평양은 중앙광장, 개성은 남대문, 신의주는 철교, 원산은 해상산책로에서 시작한다. 게임 안의 장소 검색에는 28개 도시와 개별 명소가 있다. 평양에서 대동강, 평양역, 미래과학자거리, 려명거리를 찾아볼 수 있다. 북한의 보행자는 장면용 더미다. 실제 주민이나 인구 분포를 나타내지 않는다.
+시작 지도에서 **북한**을 누른 뒤 도시를 고른다. 평양은 중앙광장, 개성은 남대문, 신의주는 철교, 원산은 해상산책로에서 시작한다. 해주는 부용당, 남포는 남포역, 강계는 인풍루, 함흥은 대극장, 청진은 포항광장, 라선은 라진려관 쪽을 바라본다. 산을 고르면 백두산 장군봉에서 천지를 볼 수 있다. 게임 안의 장소 검색에는 28개 도시와 개별 명소가 있다. 평양에서 대동강, 평양역, 미래과학자거리, 려명거리를 찾아볼 수 있다. 북한의 보행자는 장면용 더미다. 실제 주민이나 인구 분포를 나타내지 않는다.
 
-Choose **North Korea** on the start map, then a city. The approaches in Pyongyang, Kaesong, Sinuiju and Wonsan face the central square, south gate, railway bridge and sea walk. In-game search covers 28 cities plus individual sights. Try Taedong River, Pyongyang Station, Mirae Scientists Street and Ryomyong Street. Pedestrians provide ambient movement and carry no resident records or demographic weights.
+Choose **North Korea** on the start map, then a city. The approaches in Pyongyang, Kaesong, Sinuiju and Wonsan face the central square, south gate, railway bridge and sea walk. Other arrivals face Puyong Pavilion in Haeju, Nampho Station, Inpung Pavilion in Kanggye, Hamhung Grand Theatre, Pohang Square in Chongjin and Rajin Hotel in Rason. The Paektu pin looks out over Lake Chon from Changgun Peak. In-game search covers 28 cities plus individual sights. Try Taedong River, Pyongyang Station, Mirae Scientists Street and Ryomyong Street. Pedestrians provide ambient movement and carry no resident records or demographic weights.
 
 장소 검색(`/`)에서 입력란을 비우고 북한의 **명소 더보기**를 누르면 현재 위치에서 가까운 순서대로 볼 수 있다. 주제를 눌러 목록을 좁힌 뒤 장소를 고른다. 이동하기 전에 **관람 포인트**를 펼치면 그곳에서 볼 만한 세부와 추정한 부분을 읽을 수 있다. 설명은 처음 펼칠 때만 따로 받는다. 개성 바로가기는 남대문, 백두산 바로가기는 장군봉 천지 전망길로 이어진다. 목록은 지도에 쓰는 지명 자료를 공유하며 남쪽에서 북쪽으로 이동하기 전에 확인을 받는다. **사진 명소**에는 건축물이나 경관을 다른 각도에서 볼 수 있는 지점이 있다. 지도에서 위치를 확인하고 걸어서 도착하면 카메라가 그쪽을 향한다. 최근 목록에서도 같은 방향으로 돌아온다. 비행 중에는 시점이 바뀌지 않는다.
 
@@ -44,9 +44,9 @@ The paired panels are original, static illustrations at the six stations, the In
 
 Three boarding stairs connect the riverbank south of the square to the two moored vessels. Mapped outlines give their positions and bearings. The linked 2012 photograph of a different vessel on the Taedong informs the white rails and boarding arrangement. Cabins, stair geometry and the pontoon are estimates.
 
-지도에서 업종과 건물이 한 곳으로 좁혀지고 길을 향한 면이 있는 190곳에 진열창과 입체 간판을 달았다. [평양 외국문책방](https://www.youngpioneertours.com/pyongyang-foreign-language-bookstore/)은 사진에 있는 다섯 글자와 자주색 바탕, 금빛 글자를 그렸다. 나머지 190곳은 [잡화상점](https://commons.wikimedia.org/?curid=31720979), [리발관](https://commons.wikimedia.org/?curid=31720996), [진열창](https://commons.wikimedia.org/?curid=47776733), [약국](https://www.spnews.co.kr/news/articleView.html?idxno=86732) 등의 사진을 참고해 업종별로 표현했다. 출입구 위치와 색상은 추정이다. 실제 영업 여부는 알 수 없다.
+지도에서 업종과 건물이 한 곳으로 좁혀지고 길을 향한 면이 있는 189곳에 진열창과 입체 간판을 달았다. 별도로 제작한 덕천국수집은 둥근 유리창과 사진에 보이는 글씨를 한 건물에 넣었다. [평양 외국문책방](https://www.youngpioneertours.com/pyongyang-foreign-language-bookstore/)은 사진에 있는 다섯 글자와 자주색 바탕, 금빛 글자를 그렸다. 나머지 190곳은 [잡화상점](https://commons.wikimedia.org/?curid=31720979), [리발관](https://commons.wikimedia.org/?curid=31720996), [진열창](https://commons.wikimedia.org/?curid=47776733), [약국](https://www.spnews.co.kr/news/articleView.html?idxno=86732) 등의 사진을 참고해 업종별로 표현했다. 출입구 위치와 색상은 추정이다. 실제 영업 여부는 알 수 없다.
 
-Street signs and display windows appear on 190 buildings where a mapped use could be matched to a single footprint with an open frontage. The five golden characters on a dark red sign at the Foreign Languages Bookshop follow the linked photograph. The other 190 locations use generic signs drawn from examples by trade. Door positions and colours are estimates. Business status is unknown. Only nearby buildings load the extra geometry. The facades have no shopping or economic simulation.
+Street signs and display windows appear on 189 buildings where a mapped use could be matched to a single footprint with an open frontage. The separate Tokchon Noodle House model incorporates its curved glazing and photographed lettering. The five golden characters on a dark red sign at the Foreign Languages Bookshop follow the linked photograph. The other 190 locations use generic signs drawn from examples by trade. Door positions and colours are estimates. Business status is unknown. Only nearby buildings load the extra geometry. The facades have no shopping or economic simulation.
 
 [거리 사진 자료 / Street references](NORTH_PHOTOS.md)
 
@@ -122,9 +122,9 @@ The combined OSM and Overture derived vector database is available under ODbL 1.
 
 Six lanes are mapped on Ponghwa Street. One supplementary footprint extending about 8.5 m into the estimated carriageway is omitted. The 10 m satellite pixels cannot resolve the exact kerb line.
 
-건물 외곽선에서 만든 입체 1,252,372개에는 한 건물의 여러 부분도 포함된다. 지붕색은 지도에 기록된 값을 우선한다. 평양 주변의 계절별 분광 자료로 82,490개를, Sentinel-2 영상 23장의 원래 10 m 격자로 504,637개를 분류했다. 두 번째 방식은 구름, 그림자, 물, 눈 등을 거르고 65 m² 이상인 건물에서 화소 중심이 원래 외곽선과 잘라낸 부분 안에 함께 들어가야 한다. 10 m 화소 안에 지붕 두 개나 마당이 섞일 수 있다. 개성 구시가지 일부는 사진에 맞춰 회색 계열을 짙은 기와색으로 보정했다.
+건물 외곽선에서 만든 입체 1,252,334개에는 한 건물의 여러 부분도 포함된다. 지붕색은 지도에 기록된 값을 우선한다. 평양 주변의 계절별 분광 자료로 82,487개를, Sentinel-2 영상 23장의 원래 10 m 격자로 504,616개를 분류했다. 두 번째 방식은 구름, 그림자, 물, 눈 등을 거르고 65 m² 이상인 건물에서 화소 중심이 원래 외곽선과 잘라낸 부분 안에 함께 들어가야 한다. 10 m 화소 안에 지붕 두 개나 마당이 섞일 수 있다. 개성 구시가지 일부는 사진에 맞춰 회색 계열을 짙은 기와색으로 보정했다.
 
-The 1,252,372 volumes include separate parts of larger buildings. Tagged roof colours take precedence. Seasonal spectral data around Pyongyang supplied 82,490 classifications. Native 10 m pixels from 23 Sentinel-2 scenes supplied 504,637 more. The second method masks clouds, shadow, water and snow and requires at least 65 m² of roof with the pixel centre inside both the source outline and the clipped part. A pixel can still include two roofs or a yard. Some grey roofs in old Kaesong receive a darker tile colour based on street photographs.
+The 1,252,334 volumes include separate parts of larger buildings. Tagged roof colours take precedence. Seasonal spectral data around Pyongyang supplied 82,487 classifications. Native 10 m pixels from 23 Sentinel-2 scenes supplied 504,616 more. The second method masks clouds, shadow, water and snow and requires at least 65 m² of roof with the pixel centre inside both the source outline and the clipped part. A pixel can still include two roofs or a yard. Some grey roofs in old Kaesong receive a darker tile colour based on street photographs.
 
 태천 양화사 연못가와 백마산성 현충사의 비탈은 같은 표면을 계절별로 다르게 그린다. 위도와 높이에 따라 가을에는 풀이 누렇게 변한다. 눈이 쌓이면 날씨 모형이 추정한 설선 위로 150m에 걸쳐 완만한 지면부터 밝아진다. 목재, 기와와 석축의 색은 그대로 둔다. 실제 눈의 깊이를 측정한 값은 아니다.
 
@@ -134,9 +134,9 @@ The pond bank at Yanghwa Temple and the slope at Hyonchung Shrine share the seas
 
 At 39 open archaeological sites, ground cover is independent of terrain grading. An eligible observation has all 25 native 20 m Sentinel-2 cells in a five by five window classified as vegetated or bare land. At least one observation needs vegetation at the centre and in at least 18 cells overall. The resulting `grassEstimated` indices cover 88 patches at 37 sites. They can reflect seasonal growth. This grid cannot distinguish lawn from trees or crops or resolve property boundaries. Three additional patches at Hurung follow a [mapped grass polygon](https://www.openstreetmap.org/way/1081893404) and [photographs of the slope above the ritual hall site](https://www.newsis.com/view/NISX20200512_0001022476). Five more patches at Hamhung Palace, Sonhwa Hall, Jewol Pavilion and Pulji Hermitage use the building layout and [site photographs](NORTH_HERITAGE.md) as guides.
 
-지붕 형태 태그가 있는 입체는 7,736개다. 나머지는 건물 용도와 높이, 면적, 지붕색, 주변 약 200 m의 농지와 시가지 비율로 추정했다. 북한 건물 레코드의 13번과 14번 비트는 평지붕 및 기타, 맞배, 우진각, 둥근 지붕을 구분하고 15번 비트는 추정을 표시한다. 12번 비트는 높이 추정 여부다. 주택의 회벽, 문 색과 방향, 굴뚝, 공동주택 발코니, 전통 지붕의 세부는 외관 추정이다.
+지붕 형태 태그가 있는 입체는 7,735개다. 나머지는 건물 용도와 높이, 면적, 지붕색, 주변 약 200 m의 농지와 시가지 비율로 추정했다. 북한 건물 레코드의 13번과 14번 비트는 평지붕 및 기타, 맞배, 우진각, 둥근 지붕을 구분하고 15번 비트는 추정을 표시한다. 12번 비트는 높이 추정 여부다. 주택의 회벽, 문 색과 방향, 굴뚝, 공동주택 발코니, 전통 지붕의 세부는 외관 추정이다.
 
-A roof shape is tagged for 7,736 volumes. Other profiles use building type, height, area, colour and the share of cropland and built land in a roughly 200 m neighbourhood. In KP building records bits 13 and 14 distinguish flat or other, gable, hip and barrel. Bit 15 marks inferred shapes. Bit 12 records estimated height separately. Plaster, door colour and orientation, flues, balconies and tile details are estimates.
+A roof shape is tagged for 7,735 volumes. Other profiles use building type, height, area, colour and the share of cropland and built land in a roughly 200 m neighbourhood. In KP building records bits 13 and 14 distinguish flat or other, gable, hip and barrel. Bit 15 marks inferred shapes. Bit 12 records estimated height separately. Plaster, door colour and orientation, flues, balconies and tile details are estimates.
 
 [개성 골목](https://commons.wikimedia.org/?curid=39855393)에서 보이는 처마선과 목재를 참고해 기와로 추정한 지붕 중 네모난 집의 추녀 끝을 살짝 올렸다. [청산리](https://commons.wikimedia.org/?curid=31722924)와 [천삼리](https://commons.wikimedia.org/?curid=47775676)의 문틀과 문턱, [개성](https://commons.wikimedia.org/?curid=24690272)과 [원산](https://commons.wikimedia.org/?curid=31724825) 공동주택의 짧은 난간과 긴 회랑을 참고했다. 집마다 창과 계단실을 배치한 방식은 추정이다. 기와집 충돌면에서는 추녀의 작은 굴곡을 생략했다.
 

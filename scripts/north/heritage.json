@@ -215,7 +215,7 @@
     "key": "manwoldae", "id": "w215254348", "name": "개성 만월대", "en": "Manwoldae Palace Site",
     "lat": 37.9856269, "lon": 126.54260075, "h": 7.8, "y": 58.6, "angle": -16.8, "city": "개성시", "pack": "manwoldae",
     "view": [37.9842281, 126.5436763, 343.2, -0.114], "near": 620,
-    "pads": [[7.5, -148, 106, 56, 62.31, 16], [12, -97, 76, 62, 59.39, 15], [84, -80, 76, 68, 61.42, 10], [76, -9, 82, 110, 59.25, 14], [46, 80, 82, 138, 58.2, 12], [46, 158, 84, 66, 50.48, 15], [48, 230.8, 61, 50, 48.12, 13], [-44, 32, 50, 51, 52.2, 14]],
+    "pads": [[7.5, -148, 106, 56, 62.31, 16], [12, -97, 76, 62, 59.39, 15], [84, -80, 76, 68, 61.42, 10], [76, -9, 82, 110, 59.25, 14], [46, 80, 82, 138, 58.2, 12], [46, 158, 84, 66, 50.48, 15], [48, 230.8, 61, 50, 48.12, 13], [-44, 32, 50, 51, 52.2, 14], [0.22, 8.1, 32.6, 32.7, 53.24, 13.44], [-61.9, -121.2, 48.24, 55.2, 59.21, 10.88, 10.8]],
     "finish": "traditions"
   },
   {
@@ -2115,5 +2115,133 @@
     "clear": [[-45, 2, 11, 80], [-37, 38, 52, 24]],
     "exclude": ["w1277947648", "w1277947649", "w1277947650"],
     "finish": "streets"
+  },
+  {
+    "key": "onmu", "id": "w398043312", "name": "녕변 언무루", "en": "Onmu Pavilion, Nyongbyon",
+    "lat": 39.81593345, "lon": 125.8050633, "h": 12.7, "y": 142.5, "angle": -32.36, "city": "녕변군", "pack": "nyongbyon-onmu",
+    "view": [39.8158634, 125.8051345, 318.21, -0.224], "near": 280,
+    "pads": [[0, 0, 36, 41, 142.5, 18]],
+    "finish": "archives"
+  },
+  {
+    "key": "pophung", "id": "geonames-6269759", "name": "평원 법흥사 (위치 추정)", "en": "Pophung Temple, Phyongwon (approximate location)",
+    "lat": 39.3723, "lon": 125.74054, "h": 15.62, "y": 124.9, "angle": 25, "city": "평원군", "pack": "phyongwon-pophung",
+    "view": [39.3721989, 125.7404282, 34.27, -0.107], "near": 313,
+    "pads": [[0, 2, 68, 66, 124.9, 28]],
+    "grassEstimated": [0],
+    "finish": "archives"
+  },
+  {
+    "key": "mansuam", "id": "geonames-6281095", "name": "묘향산 만수암 (위치 추정)", "en": "Mansu Hermitage, Mount Myohyang (approximate location)",
+    "lat": 40.05385, "lon": 126.36444, "h": 17.1, "y": 1102, "angle": -33, "city": "희천시", "pack": "myohyang-mansu",
+    "view": [40.0537433, 126.36453, 326.4, -0.091], "near": 313,
+    "pads": [[0, 0, 61, 47, 1101.4, 22, 90, -0.145]],
+    "grassEstimated": [0],
+    "finish": "archives"
+  },
+  {
+    "key": "haechilboDalmun", "id": "geonames-2055207", "name": "화대 해칠보 달문", "en": "Dalmun Sea Arch, Haechilbo",
+    "lat": 40.91415, "lon": 129.74977, "h": 10, "y": 0, "angle": 0, "city": "화대군", "pack": "strand",
+    "view": [40.91387087, 129.75037927, 356.912, -0.072], "near": 460,
+    "pads": [[33.37, 43.36, 15.38, 36.32, 1.46, 6.3]],
+    "clear": [[31.6, 14.3, 34.73, 86.8, null, 0], [1, -27.6, 77.97, 29.6, null, 0], [-42.9, -110.3, 52.48, 167.73, null, 0]],
+    "grassEstimated": [0],
+    "finish": "archives"
+  },
+  {
+    "key": "haegumManmul", "id": "geonames-1931924", "name": "고성 해금강 해만물상", "en": "Haemanmulsang, Haegumgang",
+    "lat": 38.68025091, "lon": 128.36041403, "h": 20, "y": 0, "angle": 0, "city": "고성군", "pack": "strand",
+    "view": [38.6799633, 128.36046877, 35.722, -0.059], "near": 490,
+    "pads": [[-6.1, -5.84, 33.14, 14.46, 2.84, 5.54], [-10.61, 16.32, 6.34, 31.58, 2.94, 5.16], [4.2, 15.81, 16.44, 12.22, 0.47, 2.13]],
+    "clear": [[-4.43, 4.64, 41.36, 58.4, null, 0]],
+    "grassEstimated": [1],
+    "finish": "archives"
+  },
+  {
+    "key": "judunRainbow", "id": "geonames-1931944", "name": "고성 주둔리 무지개다리 (위치 추정)", "en": "Judun-ri Rainbow Bridge, Kosong (approximate location)",
+    "lat": 38.63946031, "lon": 128.20405814, "h": 9, "y": 273.5, "angle": -52.0, "city": "고성군", "pack": "strand",
+    "view": [38.63938879, 128.20412925, 321.885, -0.18], "near": 352,
+    "pads": [[0.16, 4.2, 23.74, 44.92, 273.07, 8.13], [-0.6, 20.01, 15.42, 22.31, 272.096, 5.4, 90, -0.087]],
+    "clear": [[0.56, 4.12, 40.67, 57.33, null, 0]],
+    "grassEstimated": [0],
+    "finish": "archives"
+  },
+  {
+    "key": "naeri", "id": "w1237370674", "name": "평양 내리 고분군", "en": "Nae-ri Tombs, Pyongyang",
+    "lat": 39.08335605, "lon": 125.888994, "h": 4.46, "y": 37.8, "angle": -29, "city": "평양시 삼석구역", "pack": "naeri",
+    "view": [39.0831927, 125.8889874, 3.381, -0.185], "near": 312,
+    "finish": "archives"
+  },
+  {
+    "key": "kamsin", "id": "nrich-40", "name": "남포 감신총 (위치 추정)", "en": "Kamsin Tomb, Nampho (approximate location)",
+    "lat": 38.76913722, "lon": 125.30435903, "h": 3.9, "y": 53.1, "angle": 18.6, "city": "남포시 와우도구역", "pack": "hwasang",
+    "view": [38.7690218, 125.3042346, 40.611, -0.129], "near": 308,
+    "clear": [[0, -1.8, 29.7, 20.2], [-11.8, 23.15, 4, 4]],
+    "finish": "archives"
+  },
+  {
+    "key": "songchong", "id": "nrich-39", "name": "남포 성총 (위치 추정)", "en": "Star Tomb, Nampho (approximate location)",
+    "lat": 38.77052962, "lon": 125.30494824, "h": 2.9, "y": 54.6, "angle": 18.6, "city": "남포시 와우도구역", "pack": "hwasang",
+    "view": [38.7704242, 125.3049364, 5.706, -0.082], "near": 303,
+    "clear": [[11.7, -4.5, 4.1, 4.1]],
+    "finish": "archives"
+  },
+  {
+    "key": "namphoStation", "id": "w810232782", "name": "남포역", "en": "Nampho Station",
+    "lat": 38.73378105, "lon": 125.41230475, "h": 13.5, "y": 5.9, "angle": 89.847, "city": "남포시", "pack": "nampho-centre",
+    "view": [38.7338523937, 125.4119463843, 116.497, -0.098], "near": 390,
+    "pads": [[5, 30, 120, 120, 5.9, 4]],
+    "clear": [[4, 93, 107, 10]],
+    "exclude": ["w810232782", "1bbce88b-58c9-4bbc-9393-98237ba09f9f", "1bd47e66-15c4-4b98-90c3-db7ec2ba53d9", "3828cc15-010b-45d5-8deb-d9c965d6da3c", "w1046807036", "w1046807037", "w1046807038", "w1046807039", "w1046807040"],
+    "finish": "streets"
+  },
+  {
+    "key": "namphoStreet", "id": "w1430297563", "name": "남포역 앞 대로", "en": "Nampho Station Boulevard",
+    "lat": 38.733713266, "lon": 125.410095022, "h": 16.2, "y": 6.3, "angle": 89.847, "city": "남포시", "pack": "nampho-centre",
+    "view": [38.7339202584, 125.4109259503, 259.647, -0.091], "near": 390,
+    "pads": [[1, 5, 94, 206, 6.3, 3]],
+    "exclude": ["w810795960", "w810795961", "w810795962", "w1046807044", "w1046807045", "w1046807046", "w1046807047"],
+    "finish": "streets"
+  },
+  {
+    "key": "pyongsong", "id": "w989870403", "name": "평성청년야외극장", "en": "Pyongsong Youth Open-Air Theatre",
+    "lat": 39.249139421, "lon": 125.873983609, "h": 17.4, "y": 46.4, "angle": 4.966774, "city": "평성시", "pack": "pyongsong",
+    "view": [39.248467692, 125.873966403, 358.616774, -0.198], "near": 450,
+    "pads": [[0, 10.8, 112, 140.4, 46.4, 18]],
+    "exclude": ["w989870403"],
+    "finish": "towns"
+  },
+  {
+    "key": "tokchonStreet", "id": "w473808149", "name": "덕천국수집과 덕천은덕원", "en": "Tokchon Noodle House and Undogwon",
+    "lat": 39.7646149, "lon": 126.3096477, "h": 18.23, "y": 137.8, "angle": -23.206, "city": "덕천시", "pack": "tokchon-street",
+    "view": [39.764497176, 126.309841991, 292.0393, -0.223], "near": 365,
+    "pads": [[-42, -4, 146, 61, 137.8, 12]],
+    "exclude": ["w473808149", "r6966232"],
+    "finish": "towns"
+  },
+  {
+    "key": "kimchaekHall", "id": "w228265685", "name": "김책시 문화회관 (위치 추정)", "en": "Kimchaek City Cultural Hall (approximate location)",
+    "lat": 40.6746061, "lon": 129.1977847, "h": 16.98, "y": 8.22, "angle": -74.6, "city": "김책시", "pack": "kimchaek",
+    "view": [40.67415914, 129.19825927, 318.502, -0.196], "near": 390,
+    "pads": [[0, 18, 101.6, 101, 8.22, 15.2]],
+    "clear": [[0, -40, 58, 20]],
+    "exclude": ["w228265685"],
+    "finish": "towns"
+  },
+  {
+    "key": "songjinStation", "id": "w427360498", "name": "김책역 앞거리", "en": "Kimchaek Station forecourt",
+    "lat": 40.6667429, "lon": 129.1963999, "h": 8.06, "y": 5.94, "angle": -101.47, "city": "김책시", "pack": "kimchaek",
+    "view": [40.66668098, 129.19679928, 282.175, -0.066], "near": 345,
+    "pads": [[0, 13, 86.8, 66.4, 5.94, 13.2]],
+    "exclude": ["w427360498"],
+    "finish": "towns"
+  },
+  {
+    "key": "kimchaekStreet", "id": "w228265672", "name": "김책광장 북쪽 거리 (위치 추정)", "en": "Street north of Kimchaek Square (approximate location)",
+    "lat": 40.6752278, "lon": 129.2003601, "h": 16.28, "y": 6.66, "angle": -73.55, "city": "김책시", "pack": "kimchaek",
+    "view": [40.67490344, 129.20053625, 329.052, -0.116], "near": 370,
+    "pads": [[34, 0, 185.8, 47.6, 6.66, 10.8], [34, 31.66, 185.8, 23.82, 6.62, 8.5]],
+    "exclude": ["w228265672", "w228265688"],
+    "finish": "towns"
   }
 ]

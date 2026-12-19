@@ -261,9 +261,34 @@ for (let z=shore[0][1]+1;z<shore.at(-1)[1];z+=3) {
 }
 // City and mountain shortcuts land at the same authored approaches as
 // their detailed entries. Coordinate links still use the original position.
-for(const [name,a,b,key] of [['개성',37.9717,126.5528,'namdae'],['백두산',41.9934,128.0783,'janggunPeak']]){
-  const s=sites[key];
-  assert.deepEqual(w.north.view(name,...xy(a,b)),w.north.view(s.name,s.x,s.z));
+const cityKeys={
+    평양:'square',개성:'namdae',원산:'walkway',신의주:'friendship',
+    문천:'munchon',해주:'puyong',강계:'inpung',남포:'namphoStation',
+    함흥:'hgrand',청진:'pohangPlaza',라선:'rajinHotel',혜산:'gwaegung',
+    사리원:'folkstreet',회령:'hoeryongStation',송림:'songstad',삼지연:'samjiyonHotel',
+    만포:'manpoRail',정주:'jongjuStation',구성:'kuju',안주:'paeksang',
+    평성:'pyongsong',덕천:'tokchonStreet',김책:'songjinStation',
+};
+for (const [name,key] of Object.entries(cityKeys)) {
+  const city=w.north.regions.find(v=>v.sigungu===name+'시'),s=sites[key];
+  assert.ok(city && s,name);
+  const expected=w.north.view(s.name,s.x,s.z);
+  assert.ok(Math.hypot(city.x-expected[0],city.z-expected[1])<2500,name);
+  for(const title of [name,city.sigungu,'북한 '+city.sigungu])
+    assert.deepEqual(w.north.view(title,city.x,city.z),expected,title);
+}
+// The loading screen only takes a view's orientation within two metres.
+// Check the actual coordinates in the pin list as well as the search aliases.
+const html=readFileSync(new URL('../../index.html',import.meta.url),'utf8');
+const menu=html.split('const NORTH = [')[1].split('];')[0];
+const startPins=[...menu.matchAll(/\['([^']+)',\s*([\d.]+),\s*([\d.]+),/g)];
+assert.equal(startPins.length,11);
+for(const [,name,lat,lon] of startPins){
+  const [x,z]=xy(+lat,+lon);
+  const s=sites[name==='백두산'?'janggunPeak':cityKeys[name]];
+  const view=w.north.view(name,x,z);
+  assert.deepEqual(view,w.north.view(s.name,s.x,s.z),name);
+  assert.ok(view && Math.hypot(x-view[0],z-view[1])<.1,name);
 }
 for (const s of w.north.sites) {
   const p=w.north.view(s.name,s.x,s.z);
