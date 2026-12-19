@@ -138,10 +138,11 @@ const {
     const teleports = [];
     let cancelled = false;
     const toasts = [];
-    const map = {};
+    const map = {}, streamer = {};
     const mgr = createSearchManager({
       manifest,
       st,
+      streamer,
       teleport: async (x, z, label, lat, lon) => { if (cancelled) return false; teleports.push({ x, z, label, lat, lon }); st.pos.x = x; st.pos.z = z; },
       onToast: msg => toasts.push(msg),
       bridges: [],
@@ -209,15 +210,56 @@ const {
     assert.ok(ls.innerHTML.includes('개성 남대문'));
     const categories=[...ls.innerHTML.matchAll(/data-tour="(\d+)"/g)].map(r=>r[1]);
     assert.ok(categories.length>=7);
-    const {lookouts}=await import('../public/app-ext/north-guide.js');
+    const {lookouts,guideFor}=await import('../public/app-ext/north-guide.js');
     assert.ok(lookouts.length>=40);
-    for(const name of ['개성 우표전시관 진열장','관산리 고인돌의 굄돌 앞','덕원신학교 뒷문과 지붕창','고려박물관의 두 석불','을밀대 계단 앞','표충비를 받친 두 귀부','만월대 제2대형계단 발굴터','발연천 무지개다리 아래'])
+    for(const name of ['구룡대 난간에서 본 상팔담','비발도등대로 오르는 계단','삼수 중흥사 극락전 모서리','개성 우표전시관 진열장','관산리 고인돌의 굄돌 앞','덕원신학교 뒷문과 지붕창','고려박물관의 두 석불','을밀대 계단 앞','표충비를 받친 두 귀부','만월대 제2대형계단 발굴터','발연천 무지개다리 아래'])
       assert.ok(lookouts.some(([title])=>title===name),name);
     assert.equal(new Set(lookouts.map(row=>row[0])).size,lookouts.length);
     assert.ok(categories.includes('8'));
+    assert.ok(categories.includes('9'));
+    const gallery=guideFor(sites,()=>0,()=>[0,0]).select(9);
+    const objects=gallery.rows;
+    assert.ok(objects.length>=6);
+    assert.equal(new Set(objects.map(item=>item[0])).size,objects.length);
+    for(const [name,title,kind,x,z] of objects){
+      assert.ok(en[title],title);
+      assert.ok(sites.some(p=>p.name===name && p.kind===kind && p.x===x && p.z===z),name);
+    }
+    // A title in the directory is only an invitation. The visitor must
+    // cross first and still be in the north when they press View in 3D.
+    const previous=globalThis.__game;
+    try {
+      let north=false;
+      globalThis.__game={st:{pos:{x:1,z:2}},streamer:{korea:{north:{has:(x,z)=>north && x===1 && z===2}}}};
+      const preview=()=>gallery.viewNote(objects[0],document);
+      const intro=preview();
+      assert.equal(intro.open,true);
+      assert.equal(intro.children.some(el=>el.tagName==='BUTTON'),false);
+      assert.match(intro.children.at(-1).textContent,/북한으로 이동/);
+      north=true;
+      const inside=preview();
+      const show=inside.children.find(el=>el.tagName==='BUTTON');
+      assert.equal(show.textContent,'입체 복원도 보기');
+      north=false;
+      await show.onclick();
+      assert.match(inside.children.at(-1).textContent,/북한으로 이동/);
+      assert.equal(show.disabled,false);
+      assert.equal(requests,0);
+    } finally {
+      if(previous===undefined)delete globalThis.__game;
+      else globalThis.__game=previous;
+    }
     let listed=0;
     for(const c of categories.slice(1)){
       await tour(c);
+      if(c==='9'){
+        assert.equal(count(),objects.length);
+        for(const [name,title] of objects){
+          assert.ok(ls.innerHTML.includes(name),name);
+          assert.ok(ls.innerHTML.includes(title),title);
+        }
+        continue;
+      }
       if(c==='8'){
         assert.equal(count(),lookouts.length);
         for(const [title,name] of lookouts){
@@ -274,6 +316,32 @@ const {
     await note.ontoggle();
     assert.equal(requests,2);
     assert.equal(note.children[1].textContent,notes[guidePreview.label][0]);
+    await tour('close');
+    assert.ok(!ls.innerHTML.includes('data-tour=gallery'));
+    const source=sites.find(p=>p.name===objects[0][0]);
+    streamer.korea={north:{has:()=>true,sites}};
+    inp.value='';
+    inp.oninput();
+    assert.ok(ls.innerHTML.includes('data-tour=gallery'));
+    await tour('gallery');
+    assert.equal(count(),objects.length);
+    assert.ok(ls.innerHTML.includes('data-tour="9" aria-pressed="true"'));
+    await tour('close');
+    map.pool.push({n:source.name,s:source.sub,c:source.kind,x:source.x,z:source.z});
+    map.onExtend();
+    inp.value=source.name;
+    inp.oninput();
+    inp.onkeydown({key:'Enter',preventDefault(){}});
+    assert.equal(guidePreview.label,source.name);
+    const slot=guidePreview.note;
+    assert.equal(slot.tagName,'DIV');
+    slot.isConnected=true;
+    await new Promise(done=>setTimeout(done,0));
+    assert.equal(slot.children[0]?.tagName,'DETAILS');
+    delete streamer.korea;
+    inp.value='';
+    inp.oninput();
+    assert.ok(!ls.innerHTML.includes('data-tour=gallery'));
     delete map.preview;
     delete map.destinations;
     assert.equal(teleports.length,0);

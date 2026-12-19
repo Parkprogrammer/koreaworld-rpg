@@ -379,6 +379,9 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
   addEventListener('keydown', e => {
     if ($('crossing')?.open) return;
     if (place.open) {
+      // Let a dialog opened from the preview receive its own keys and Esc.
+      const top = e.target?.closest?.('dialog[open]');
+      if (top && top !== place) return;
       e.stopImmediatePropagation();
       if (e.code === 'Escape') { e.preventDefault(); place.close(); }
       return;
