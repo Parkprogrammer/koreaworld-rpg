@@ -19,7 +19,7 @@ const profiles = FleetDetails.fleetExtra.profiles;
 const REAL = {
   sedan_c: [2.72, .93, .318], sedan_mid: [2.84, .97, .334], sedan_l: [2.895, 1.0, .358],
   suv_c: [2.755, .89, .369], suv_mid: [2.815, .94, .369], kcar_box: [2.52, .53, .277],
-  truck_1t: [2.64, 1.1, .327], van: [2.815, .86, .369], hatch: [2.52, .55, .30],
+  truck_1t: [2.64, 1.1, .325], van: [2.815, .86, .369], hatch: [2.52, .55, .30],
 };
 // 제원 겉치수 맞춤 보정 [반길이에서 뺄 m, 반폭 배율, 높이에서 뺄 m]
 const FIT = {
@@ -961,7 +961,8 @@ function ambulance(g,spec){
 // finish "tr"(교통 전용): 경광등을 교통 셰이더 경광등 판별 색(0xcb1919, 칠하지 않는 부품)으로, 차체 빨강은 파랑 성분을 낮춰(0xc42008) 뒤쪽 차체가 미등으로 판별되지 않게
 function firetruck(g,spec,finish){
   const tr=finish==="tr",em=tr?0xcb1919:emRed;
-  const L=spec.length/2,W=spec.width/2,s=shape(),win=shape(),r=shape(),b=shape(),R=.52,red2=tr?0xc42008:0xc4141c,dark=0x23272c;
+  // 겉길이를 제원(8.6 m)에 맞춘다: 뒤 발판과 사다리, 앞 범퍼가 더하는 0.41 m를 뺀다(예전 9.01 m).
+  const L=spec.length/2-.205,W=spec.width/2,s=shape(),win=shape(),r=shape(),b=shape(),R=.52,red2=tr?0xc42008:0xc4141c,dark=0x23272c;
   g.userData.wheelContact={front:.66*L,rear:-.62*L,track:2*(W-.12)};
   const cabF=L,cabR=.46*L,bodyR=-L;
   // 운전실: 앞이 약간 기운 상자, 큰 앞유리와 옆창

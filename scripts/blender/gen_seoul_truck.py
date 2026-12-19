@@ -11,7 +11,8 @@ from gen_seoul_traffic import (Geo, PAINT, BLACK, DARKMET, SEAM, TRIM, SILVER, C
                                HEAD, TAIL, REVERSE, PLATE, AMBER, ALU, ALU_D,
                                box, rbox, wheel, glyphs, write_glb)
 
-FRONT, REAR = 2.565 * .63, -2.565 * .58
+# 2026-12-19: truck_1t 실제 축거(포터2 초장축 2,640)에 맞춘 traffic-pack 축 위치와 같게 둔다.
+FRONT, REAR = 1.465, -1.175
 GLASS = (.023, .054, .078)
 BLUE = (.038, .078, .103)
 
