@@ -2,21 +2,26 @@
 // Run the city and regional workers separately. Each owns the worker
 // globals and uses the same offline line and pavement data as the client.
 // node scripts/audit-road-surfaces.mjs [--seoul] [--stride=1] [--out=...]
+// For a complete parallel regional check use --part=1/4 through --part=4/4
+// with a separate output file per process. Each macro is read exactly once.
 import fs from 'node:fs';
 import {parseArgs} from 'node:util';
 import {hdChunk} from '../public/traffic-ext/hd-roads.js';
 import {regionalChunks,regionalChunk} from './lib/paint-regions.mjs';
 
 const {min,max,floor,abs}=Math;
-const {values:{seoul,stride:step,out,list}}=parseArgs({options:{
+const {values:{seoul,stride:step,out,list,part}}=parseArgs({options:{
   seoul:{type:'boolean'},stride:{type:'string',default:'1'},
-  out:{type:'string'},list:{type:'string'},
+  out:{type:'string'},list:{type:'string'},part:{type:'string'},
 }});
 const stride=Number(step);
 if(!Number.isSafeInteger(stride) || stride<1)throw Error('Invalid stride');
+if(part!=null && (list || seoul || stride!==1 || !/^[1-9]\d*\/[1-9]\d*$/.test(part)))
+  throw Error('Use --part=i/N with a full regional check');
 const input=list ? JSON.parse(fs.readFileSync(list,'utf8')) : null;
 const summary=()=>({triangles:0,area:0,samples:0,buried:0,carriagewayBuried:0,inverted:0,min:Infinity,max:-Infinity});
 const report={scope:seoul?'seoul':'regional',stride,tiles:0,withGround:0,before:summary(),after:summary(),issues:[]};
+if(part)report.part=part;
 let tx,tz,seen=0,example,visible;
 function inspect({pos:p,idx,detail},ranges,ht,done,end,tiles) {
   if(!ranges.length || !tiles.length)return;
@@ -108,7 +113,7 @@ if(seoul) {
     worker.run(await hdChunk(ch),false,inspect);
   }
   if(input)for(const [x,z] of input)await run(await regionalChunk(x,z),build);
-  else for await(const chunk of regionalChunks())await run(chunk,build);
+  else for await(const chunk of regionalChunks(...(part ? part.split('/').map(Number) : [])))await run(chunk,build);
 }
 checkpoint();
 console.log(report.before,report.after,report.issues.slice(0,4));
