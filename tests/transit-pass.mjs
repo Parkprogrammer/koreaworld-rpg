@@ -63,7 +63,7 @@ const card = cd.passCard();
 assert.equal(card.title, `🚌 지역 교통 패스 (1/${GOAL})`);
 assert.ok(card.desc.includes('✅ <span>부산</span> <span>🚌 1001</span>') && card.desc.includes('⬜ <span>울산</span>'));
 assert.ok(readFileSync(new URL('public/quests/quests.js', root), 'utf8').includes('if (cd.passCard) { const v = cd.passCard(); addCard(v.got, v.title, v.desc, []); }'));
-assert.ok(readFileSync(new URL('public/journey/city-discovery.js', root), 'utf8').includes('checkFest(p.x, p.z); checkPass(p.x, p.z); }, 500)'), 'in the poll');
+assert.ok(readFileSync(new URL('public/journey/city-discovery.js', root), 'utf8').includes('checkFest(p.x, p.z); checkPass(p.x, p.z); radioChk(); }, 500)'), 'in the poll');
 
 // 3. 영어 화면
 const dict = JSON.parse(readFileSync(new URL('public/i18n/en.json', root), 'utf8'));
