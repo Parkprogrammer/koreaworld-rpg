@@ -87,6 +87,7 @@ export function createCityCyclists(parks, ctx) {
   function ensureMesh() {
     if (mesh) return mesh;
     mesh = new THREE.InstancedMesh(bikeRiderGeometry(THREE), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.05 }), N);
+    mesh.cyclists = riders;
     mesh.name = 'regional-cyclists-city'; mesh.castShadow = true; mesh.frustumCulled = false; mesh.count = N;
     for (let i = 0; i < N; i++) { M.compose(P.set(0, -9999, 0), Q.identity(), S0); mesh.setMatrixAt(i, M); mesh.setColorAt(i, new THREE.Color(0.7 + hs(i, 4) * 0.3, 0.7 + hs(i, 6) * 0.3, 0.72 + hs(i, 8) * 0.28)); }
     ctx.scene?.add(mesh);
@@ -144,6 +145,11 @@ export function createCityCyclists(parks, ctx) {
     let cand = null, riding = 0, park = 0, street = 0, held = 0;
     const shut = ctx.scene?.userData?.trainsApi?.()?.shut?.() || [];
     for (const r of riders) {
+      if (r.down > 0) {
+        r.down -= dt;
+        mesh.setMatrixAt(r.i, M.makeScale(0, 0, 0));
+        continue;
+      }
       if (r.on) {
         if (r.kind === 'park') { r.s += r.dir * r.v * dt; if (r.s < 0 || r.s > r.path.L) r.on = false; }
         else if (shut.length && (() => { const [x, , z, yaw] = pose(r); return xingAhead(x, z, Math.sin(yaw), Math.cos(yaw), shut); })()) held++;
