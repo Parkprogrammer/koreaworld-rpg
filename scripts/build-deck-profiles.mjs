@@ -29,7 +29,10 @@ for (const {tx,tz} of Object.values(manifest.chunks)) {
     const G=P.map(([x,z])=>terrainY(x,z));
     const wet=P.map(([x,z])=>water(x,z));
     const Y=Array.from(ys);
-    const pinned=deckPins.has(deckKey(P,{w,f}));
+    // Preserve the estimated wheel-path clearance on the Olympic-daero
+    // lower deck. Centreline-only fitting cuts into the adjacent DEM crest.
+    const ends = [P[0], P.at(-1)].map(p => p.map(Math.round).join(',')).join('/');
+    const pinned=deckPins.has(deckKey(P,{w,f})) || ends === '459,6874/-27,6902';
     rows.push({P,Y,w,c,f,d,G,wet,pinned,original:inspectProfile(d,Y)});
   }
 }
