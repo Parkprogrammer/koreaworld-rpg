@@ -9,6 +9,7 @@ import {curveApproaches} from './lib/curve-approaches.mjs';
 import {extendSpans} from './lib/approach-spans.mjs';
 import {laneSurvey} from './lib/approach-links.mjs';
 import {loadBridgeOutlines} from './lib/bridge-outlines.mjs';
+import {seoulEnds,boundarySource,fitBoundary} from './lib/seoul-boundary.mjs';
 
 const arg=(key,fallback)=>process.argv.find(a=>a.startsWith('--'+key+'='))?.slice(key.length+3) || fallback;
 const write=process.argv.includes('--write'),check=process.argv.includes('--check');
@@ -34,6 +35,8 @@ for(const [k,t] of all) {
   }
 }
 stats.routing=fitMotorways(all,list,usable);
+const ends=seoulEnds(chunks);
+stats.boundary=fitBoundary(all,ends,await boundarySource(osm,ends),usable);
 stats.approaches=motorwayApproaches(all);
 stats.spans=extendSpans(all,loadBridgeOutlines(bridges));
 stats.curves=curveApproaches(all,widths);
