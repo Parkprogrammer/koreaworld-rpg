@@ -882,7 +882,7 @@ export function create(X) {
     // 12차 비평: 깃든 몸은 그 시각 일과의 자리(일터, 집, 가게, 출퇴근길이면 그 비율만큼 간 곳) 둘레 보도에서 시작한다 (public/npc/life-spawn.js).
     //   시각을 정해 깃들 때와 서랍에서 고를 때만 옮기고, 조용한 이어하기는 지금 자리 그대로
     const hm = n.anchors.home, sp = (!quiet || hr != null) && !arrival?.keep && g?.teleport && spotAt(n, S.simClockH, nearLeisure);
-    if (!quiet) { if (!sp || sp.b[3] === 'home' && sp.f >= 1 || sp.f === 0 && sp.b[2] === 'commute_transit') onToast?.(trTpl(L.go, [pn(n.displayName), hm.label], [1])); closeDrawer(); }
+    if (!quiet) { if (!sp || sp.b[3] === 'home' && sp.f >= 1 || sp.f === 0 && sp.b[2] === 'commute_transit') onToast?.(goneTo.has(n.uuid) ? trTpl('다시 {0} 씨의 하루로 돌아왔어요.', [pn(n.displayName)]) : trTpl(L.go, [pn(n.displayName), hm.label], [1])); goneTo.add(n.uuid); closeDrawer(); } /* 21차: 같은 사람에게 다시 깃들면 첫 안내를 되풀이하지 않는다 */
     render();
     if (sp) {
       try { await placeAt(g, toX(sp.lon), toZ(sp.lat)); } catch {}
@@ -1323,7 +1323,7 @@ export function create(X) {
   //   그 시민의 일과에서 바로 문장을 만든다: 마친 일과, 지금 하는 일과 자리, 다음 일정, 일 (한국어 화면은 npc-story 문장 그대로)
   // 21차 비평: 답이 일정표를 읽는 것 같았고('오늘 09:45: ..., 마쳤어요. 오늘 11:15: ... 지금: ...'), 다음 질문에도 같은 '지금' 문장이 되풀이됐다.
   //   질문마다 사실 하나로 한두 문장만 답하고, 같은 사람에게 이미 한 말은 다음 사실로 넘긴다. 지금 하는 일은 머리글과 같은 값(ctxFor activity)
-  const saidF = new Map();
+  const saidF = new Map(), goneTo = new Set();
   function dayFacts(n, c, si) {
     const h = effH(), rows = (n.plan || []).filter(r => r[2] !== 'home_rest'), nm = r => ui.ak[meal(r[2], r[0])] || r[2];
     const dn = rows.filter(r => r[1] <= h).at(-1), nx = rows.find(r => r[0] > h), act = c.activity && (ui.ak[c.activity] || c.activity), hm = n.anchors?.home?.label;
