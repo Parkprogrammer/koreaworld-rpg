@@ -6,7 +6,7 @@ import { installPbrTextures } from '../src/pbr-textures.js';
 const { ui } = JSON.parse(readFileSync(new URL('../public/data/streamer-shaders.json', import.meta.url)));
 const uniforms = ui.r01.map(names => Object.fromEntries(names.split(',').map(k => [k, { value: 0 }])));
 const street = {};
-for (const k of ['StreetGrain', 'StreetWear', 'Exterior']) {
+for (const k of ['StreetGrain', 'StreetWear', 'Exterior', 'Turf']) {
   street['u' + k] = { value: 0 };
   street['t' + k] = { value: null };
 }
@@ -21,11 +21,12 @@ const ready = installPbrTextures({
   }
 }, 1);
 const finish = (name, tex) => requests.get('textures/' + name + '.webp')(tex);
-const late = ['exterior_finishes', 'facade_detail_atlas', 'street_grain'];
+const late = ['exterior_finishes', 'facade_detail_atlas', 'street_grain', 'turf'];
 for (const name of ui.pbr) if (!late.includes(name)) finish(name, name === 'street_wear' ? null : { name });
 await ready;
 assert.equal(requests.size, ui.pbr.length);
 assert.equal(street.uExterior.value, 0);
+assert.equal(street.uTurf.value, 0);
 assert.equal(street.uStreetWear.value, 0);
 assert.equal(uniforms[0].uR01Fac.value, 0);
 assert.equal(mats.road.roughnessMap.name, 'street_pbr');
@@ -33,6 +34,8 @@ assert.equal(mats.wall.roughnessMap.name, 'wall_rough');
 for (const name of late) finish(name, { name });
 await new Promise(resolve => setImmediate(resolve));
 assert.equal(street.uExterior.value, 1);
+assert.equal(street.uTurf.value, 1);
+assert.equal(street.tTurf.value.name, 'turf');
 assert.equal(street.tExterior.value.name, 'exterior_finishes');
 assert.equal(street.uStreetWear.value, 0);
 assert.equal(street.tStreetGrain.value, mats.road.map);

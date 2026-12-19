@@ -13,7 +13,7 @@ export function installPbrTextures({ ui, load, mats, uniforms, street, normalMap
     else { a?.dispose(); b?.dispose(); }
   });
   const jobs = ui.pbrM.map(([key, slot, i]) => maps[i].then(tex => bind(mats[key], slot, tex)));
-  for (const [id, name] of [['StreetGrain', 'street_grain'], ['StreetWear', 'street_wear'], ['Exterior', 'exterior_finishes']]) {
+  for (const [id, name] of [['StreetGrain', 'street_grain'], ['StreetWear', 'street_wear'], ['Exterior', 'exterior_finishes'], ['Turf', 'turf']]) {
     jobs.push(maps[ui.pbr.indexOf(name)].then(tex => {
       street['t' + id].value = tex;
       street['u' + id].value = tex ? 1 : 0;
@@ -31,8 +31,8 @@ export function installPbrTextures({ ui, load, mats, uniforms, street, normalMap
     }));
   }
   jobs.push(pair(11, 12, (a, b) => {
-    mats.trunk.color.setRGB(1.55, 1.5, 1.44);
-    mats.trunk.normalScale.set(.9, .9);
+    mats.trunk.color.setRGB(1.06, 1.16, 1.23);
+    mats.trunk.normalScale.set(.74, .74);
     bind(mats.trunk, 'map', a);
     bind(mats.trunk, normalMap, b);
   }));

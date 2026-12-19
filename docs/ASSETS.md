@@ -71,6 +71,12 @@ Seoul and regional chunks share three linear WebP maps. Finishes and prop locati
 | `street_pbr.webp` | Asphalt normal X | Asphalt normal Y | Asphalt roughness variation |
 | `street_wear.webp` | [Crack repair](https://3d.freegameui.net/decals/asphalt-crack-sealant-patch) | [Worn pavement](https://3d.freegameui.net/decals/asphalt-wear-crack-oil) | [Wall staining](https://3d.freegameui.net/decals/concrete-wall-aged-combo-moss-crack-waterstain-restaurant-overlay-114022) |
 
+### Turf and trees / 잔디와 나무
+
+Run `node scripts/textures/build-turf.mjs` to regenerate `public/textures/turf.webp`. This original procedural 512 px tile covers 2 m. Green stores blade brightness and red and blue encode surface slopes. Run `node scripts/patches/vegetation.mjs --write` to apply the terrain and canopy shader changes. Leaf and twig patterns are generated in `folTex` at runtime.
+
+잔디는 직접 생성한 2 m 반복 무늬입니다. 초록 채널에 풀잎의 밝기를, 빨강과 파랑 채널에 표면 기울기를 저장합니다. 나뭇잎과 잔가지는 게임 실행 중 그립니다. 개별 수종과 지면의 모습은 추정 표현입니다.
+
 ### Exterior finishes / 건물 외벽
 
 The four by four linear atlas uses 256 px cells with a four pixel wrap border. Cells 0 to 9 store luminance detail in red and blue and roughness in green. The last six store decal masks. Facade assignments and weathering are illustrative. Rebuild from the original [CC0](https://3d.freegameui.net/license) PNGs with `node scripts/textures/build-exterior-finishes.mjs <directory>`.

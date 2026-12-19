@@ -16,7 +16,12 @@ const tint = `vec3 fgC = fogColor;
   vec3 hue = sun / max(max(sun.r, sun.g), max(sun.b, 1e-4));
   float ray = max(dot(normalize(-vViewPosition), directionalLights[0].direction), 0.);
   float cone = ray * ray * ray;
+  // Cooler daylight in the middle distance, tapering back to the horizon.
+  // Retain the warm solar halo, nearby signs and unlit night scenes.
+  float sky = smoothstep(.18, .9, sun.b) * smoothstep(.56, .84, hue.b);
+  float veil = sky * (1.-cone) * smoothstep(55., 860., vFogDepth) * (1.-fogFactor);
   fgC = mix(fogColor, min(fogColor * (1.1956 + .3904 * hue), vec3(1.)), .7 * cone * cone);
+  fgC *= 1. + veil * vec3(-.22, -.085, .065);
 }
 #endif`;
 

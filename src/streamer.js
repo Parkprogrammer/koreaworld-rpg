@@ -35,6 +35,7 @@ import { skylineView } from './skyline-view.js';
 import { loadWorkerData } from './worker-init-data.js';
 import { hypot as Mh } from './hyp.js';
 
+import { packTreeShadows } from './tree-shadows.js';
 import { treeSeason, seasonTint, cherryBloom, CHERRY_SHARE } from './season.js';
 import { windSync, iceSync, SWAY_GLSL, SWAY_U, SWAY_HEAD, waveLake, SNOW_V, SNOW_F, SNOW_U, BLOOM_V, BLOOM_F, snowLineTrees } from './tree-wind.js';
 const { min: Mn, floor: Mf, round: Mr, max: Mx, ceil: Mc, PI: MPI, sin: Ms, cos: Mco, abs: Ma, sqrt: Msq, atan2: Mat } = Math;
@@ -531,37 +532,50 @@ function folTex(pine, sz = treeSeason()) {
   const rgb = tn => `rgb(${Mr(fc[0] + tn * fc[1])},${Mr(fc[2] + tn * fc[3])},${Mr(fc[4] + tn * fc[5])})`;
   g.lineCap = 'round'; g.strokeStyle = F.st[+!pine];
   if (pine) {
-    const hb = SH.tex.hubs; g.lineWidth = 4.2;
-    for (let i = 1; i < hb.length; i++) qc(256, 268, 256 + (hb[i][0] - 256) * .45, 268 + (hb[i][1] - 268) * .55, hb[i][0], hb[i][1]);
-    for (let p = 0; p < 2; p++) for (const [hx, hy] of hb) for (let i = 0, n = p ? 16 : 18; i < n; i++) {
-      const a = i / n * MPI * 2 + pr() * .32, l = (p ? 36 : 44) + pr() * 44, tn = p ? .5 + pr() * .48 : .14 + pr() * .35, ma = a + (pr() - .5) * .16;
-      g.strokeStyle = rgb(tn); g.lineWidth = (p ? 2.1 : 3) + pr() * (p ? 1.1 : 1.4);
-      qc(hx, hy, hx + Mco(ma) * l * .52, hy + Ms(ma) * l * .52, hx + Mco(a) * l, hy + Ms(a) * l);
+    // Short sprays fan out along each woody shoot.
+    g.lineWidth = 5;
+    for (const [x, y] of SH.tex.hubs) qc(256, 268, 256, y, x, y);
+    for (const [x, y] of SH.tex.hubs) for (let i = 0; i < 8; i++) {
+      const a = (i + pr() * .7) * MPI / 4, l = 38 + pr() * 40, dx = Mco(a) * l, dy = Ms(a) * l;
+      g.strokeStyle = rgb(.17); g.lineWidth = 3;
+      qc(x, y, x + dx * .5, y + dy * .5, x + dx, y + dy);
+      for (let j = 0; j < 14; j++) {
+        const t = (j + pr()) / 14, b = a + (j & 1 ? 1 : -1) * (.3 + pr() * .75);
+        const u = x + t * dx, v = y + t * dy, h = 12 + pr() * 16;
+        g.strokeStyle = rgb(pr() * .6 + t * .36); g.lineWidth = 2 + pr() * 2;
+        qc(u, v, u + Mco(b) * h * .7, v + Ms(b) * h * .7, u + Mco(b) * h, v + Ms(b) * h + 4);
+      }
     }
   } else {
-    const st = SH.tex.stems;
-    if (sz.k === 'bare') g.strokeStyle = 'rgba(205,198,186,.97)'; // 잎 없는 겨울: 밝은 가지를 그려 두고 재질 색 배율로 회갈색을 낸다
-    for (const [x0, y0, x1, y1, w] of st) { g.lineWidth = w; qc(x0, y0, (x0 + x1) * .5 + (pr() - .5) * 26, (y0 + y1) * .5 + (pr() - .5) * 18, x1, y1); }
-    if (sz.k === 'bare') { // 잎 자리에 잔가지만: 가지마다 갈라지는 잔가지 두 단
-      for (const [x0, y0, x1, y1, w] of st) for (let i = 0; i < 7; i++) {
-        const t = .25 + i / 6 * .75, bx = x0 + (x1 - x0) * t, by = y0 + (y1 - y0) * t, a = Mat(y1 - y0, x1 - x0) + (i & 1 ? -1 : 1) * (.5 + pr() * .6), l = 26 + pr() * 30;
-        const ex = bx + Mco(a) * l, ey = by + Ms(a) * l; g.lineWidth = Math.max(1.1, w * .42); qc(bx, by, bx + Mco(a) * l * .5 + (pr() - .5) * 8, by + Ms(a) * l * .5 + (pr() - .5) * 8, ex, ey);
-        for (let j = 0; j < 2; j++) { const b = a + (j ? .55 : -.55) + (pr() - .5) * .3, m = 10 + pr() * 14; g.lineWidth = 1; qc(ex, ey, ex + Mco(b) * m * .5, ey + Ms(b) * m * .5, ex + Mco(b) * m, ey + Ms(b) * m); }
-      }
-    } else {
-    const leaf = (cx, cy, a, l, w, tn) => {
-      g.save(); g.translate(cx, cy); g.rotate(a); g.fillStyle = rgb(tn);
-      g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(l * .46, -w, l, 0); g.quadraticCurveTo(l * .46, w, 0, 0); g.fill();
-      g.strokeStyle = F.st[2]; g.lineWidth = 1.3; g.beginPath(); g.moveTo(2, 0); g.lineTo(l * .86, 0); g.stroke(); g.restore();
+    const bare = sz.k === 'bare';
+    if (bare) g.strokeStyle = 'rgba(205,198,186,.97)';
+    const leaf = (x, y, a) => {
+      const l = 19 + pr() * 22, w = l * (.27 + pr() * .32), tn = pr() * .84;
+      g.save(); g.translate(x, y); g.rotate(a);
+      g.fillStyle = rgb(tn); g.beginPath(); g.moveTo(0, 0);
+      g.quadraticCurveTo(l * .42, -w, l, 0); g.quadraticCurveTo(l * .43, w, 0, 0); g.fill();
+      g.fillStyle = rgb(tn + .19); g.beginPath(); g.moveTo(0, 0);
+      g.quadraticCurveTo(l * .42, -w, l, 0); g.quadraticCurveTo(l * .48, -w * .18, 0, 0); g.fill();
+      g.restore();
     };
-    for (let p = 0; p < 2; p++) for (const [x0, y0, x1, y1] of st) {
-      const dx = x1 - x0, dy = y1 - y0, ba = Mat(dy, dx), n = p ? 4 : 5;
-      for (let i = 0; i < n; i++) {
-        const t = .22 + i / (n - 1) * .78 + (pr() - .5) * .08, l = (p ? 38 : 46) + pr() * 28;
-        leaf(x0 + dx * t + (pr() - .5) * 28, y0 + dy * t + (pr() - .5) * 24, ba + (i & 1 ? -1 : 1) * (.42 + pr() * .65), l, l * (.34 + pr() * .14), p ? .5 + pr() * .48 : .12 + pr() * .38);
+    // Grow the leaves or fine winter twigs directly from the side shoots.
+    for (const [x, y, ex, ey, width] of SH.tex.stems) {
+      const dx = ex - x, dy = ey - y, angle = Mat(dy, dx);
+      g.lineWidth = width * 1.65; qc(x, y, x + dx * .5, y + dy * .5, ex, ey);
+      for (let i = 0; i < 8; i++) {
+        const t = (i + 2) / 9, u = x + t * dx, v = y + t * dy;
+        const a = angle + (i & 1 ? -1 : 1) * (.41 + pr() * .82), l = 34 + pr() * 38;
+        const h = Mco(a) * l, k = Ms(a) * l;
+        g.lineWidth = 3.8; qc(u, v, u + h * .5, v + k * .5, u + h, v + k);
+        for (let j = 0; j < 5; j++) {
+          const f = .2 * (j + 1), b = a + (j === 4 ? 0 : (j & 1 ? 1 : -1) * (.48 + pr() * .77));
+          const bx = u + f * h, by = v + f * k;
+          if (!bare) leaf(bx, by, b);
+          else if (j & 1) {
+            g.lineWidth = 2.2; qc(bx, by, bx + Mco(b) * 12, by + Ms(b) * 10, bx + Mco(b) * 21, by + Ms(b) * 24);
+          }
+        }
       }
-      if (p) leaf(x1, y1, ba + (pr() - .5) * .35, 40 + pr() * 20, 16 + pr() * 6, .72 + pr() * .26);
-    }
     }
   }
   const img = g.getImageData(0, 0, S, S), d = img.data;
@@ -587,6 +601,7 @@ const loadPbr = (rel, srgb, ry) => new Promise(res => {
 
 // Shared by Seoul and regional terrain, walls and street chunks. Every layer can fall back independently.
 const street = {
+  tTurf: { value: null }, uTurf: { value: 0 },
   tStreetGrain: { value: null }, uStreetGrain: { value: 0 },
   tExterior: { value: null }, uExterior: { value: 0 },
   tStreetWear: { value: null }, uStreetWear: { value: 0 }
@@ -1205,7 +1220,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
   const tSwap = []; let tGlbDone = false;
   const tGlbP = Promise.all(SS.tr.map(n => loadGlbGeometries(assetUrl(`${NM[5]}${n}.glb`)).catch(() => null))).then(glbs => {
     // 줄기 모델 밑동 반지름이 높이의 7%라 10 m 가로수 줄기가 1.4 m 굵기였다. 밑동은 절반, 가지 끝은 거의 그대로 가늘게 (서울 가로수 흉고 지름 30~50 cm 안팎)
-    const thin = (G, ds) => { const a = G.attributes.position; for (let i = 0; i < a.count; i++) { const y = a.getY(i), t = y < .12 ? 0 : y > .55 ? 1 : (y - .12) / .43, f = .5 + .38 * t * t * (3 - 2 * t); a.setX(i, a.getX(i) * f); a.setZ(i, a.getZ(i) * f); } a.needsUpdate = true; G.boundingSphere = null; const c = G.attributes.color; if (c) { for (let i = 0; i < c.count; i++) { const l = (c.getX(i) + c.getY(i) + c.getZ(i)) / 3, k = l > 0 && l < .12 ? Mn(5, .12 / l) : 1; if (k > 1) c.setXYZ(i, c.getX(i) * k, c.getY(i) * k, c.getZ(i) * k); if (ds) { const m = (c.getX(i) + c.getY(i) + c.getZ(i)) / 3; c.setXYZ(i, m + (c.getX(i) - m) * .6, m + (c.getY(i) - m) * .6, m + (c.getZ(i) - m) * .6); } } c.needsUpdate = true; } };
+    const thin = (G, ds) => { const a = G.attributes.position; for (let i = 0; i < a.count; i++) { const y = a.getY(i), t = y < .12 ? 0 : y > .55 ? 1 : (y - .12) / .43, f = .5 + .38 * t * t * (3 - 2 * t); a.setX(i, a.getX(i) * f); a.setZ(i, a.getZ(i) * f); } a.needsUpdate = true; G.boundingSphere = null; const c = G.attributes.color; if (c) { for (let i = 0; i < c.count; i++) { const l = (c.getX(i) + c.getY(i) + c.getZ(i)) / 3, k = (l > 0 && l < .12 ? Mn(5, .12 / l) : 1) * Mn(1, .55 + 6.5 * a.getY(i)); if (k !== 1) c.setXYZ(i, c.getX(i) * k, c.getY(i) * k, c.getZ(i) * k); if (ds) { const m = (c.getX(i) + c.getY(i) + c.getZ(i)) / 3; c.setXYZ(i, m + (c.getX(i) - m) * .6, m + (c.getY(i) - m) * .6, m + (c.getZ(i) - m) * .6); } } c.needsUpdate = true; } };
     const old = new Set(), sw = (sl, g) => g && (tGeos[sl] && old.add(tGeos[sl]), tGeos[sl] = g);
     glbs.forEach((g, i) => { const k = SS.tk[i]; if (g?.Canopy && g?.Trunk) { thin(g.Trunk, k === 'pine'); sw(k + 'C', g.Canopy); sw(k + 'T', g.Trunk); } });
     tGlbDone = true; for (const { im, sl } of tSwap) if (im && tGeos[sl]) im.geometry = tGeos[sl]; tSwap.length = 0;
@@ -1312,10 +1327,14 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
   const getTPool = (sl, m) => {
     let p = tPools.get(sl);
     if (!p) {
-      const im = Object.assign(new THREE.InstancedMesh(tGeos[sl], m, sl === 'farC' ? 24576 : 8192), { count: 0, frustumCulled: false, receiveShadow: m !== mats.trunk });
+      const im = Object.assign(new THREE.InstancedMesh(tGeos[sl], m, sl === 'farC' ? 24576 : 8192), { count: 0, frustumCulled: false, receiveShadow: true });
       im.treeSlot = sl; im.userData.sharedGeo = true; im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       if (!tGlbDone) tSwap.push({ im, sl });
       root.add(im); tPools.set(sl, p = { im, hs: new Set() });
+      if (sl !== 'farC') {
+        im.onBeforeShadow = () => { p.full = im.count; im.count = p.near; };
+        im.onAfterShadow = () => { im.count = p.full; };
+      }
     }
     return p;
   };
@@ -1372,11 +1391,15 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
   const treeFill = cam => {
     const P2 = planes(cam, I4);
     for (const p of tPools.values()) {
-      let ch = p.d, o = 0;
+      const { x, z } = cam.position, shadows = shEn && p.im.treeSlot !== 'farC';
+      let ch = p.d || p.shadows !== shadows || (shadows && (Math.abs(x - p.x) > 16 || Math.abs(z - p.z) > 16)), o = 0;
       for (const h of p.hs) { const v = h.vis?.visible !== false && inSphere(P2, ...h.b); if (v !== h.on) h.on = v, ch = 1; }
       if (!ch) continue;
       const M2 = p.im.instanceMatrix, A = M2.array;
       for (const h of p.hs) if (h.on && o + h.a.length <= A.length) A.set(h.a, o), o += h.a.length;
+      p.shadows = shadows; p.x = x; p.z = z;
+      p.near = shadows ? packTreeShadows(A, o, x, z) : 0;
+      p.im.castShadow = p.near > 0;
       // The render camera can change the packed slots after the simulation tick.
       if (p.im.treeFalls?.size) for (let i = 0; i < o; i += 16) {
         const pose = p.im.treeFalls.get(A[i+12] + ',' + A[i+14]);
