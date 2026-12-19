@@ -591,7 +591,10 @@ export function createAutopilot(X) {
       if (o.kind !== 0) return;
       const om = o.ref.motion; if (om[7] * fx + om[8] * fz < 0.6) return;
       const dx = o.x - x, dz = o.z - z, a = dx * fx + dz * fz, l = dx * -fz + dz * fx;
-      if (abs(l - tOff) > (sp.width + o.ref.wid) * 0.5 + 0.2) return;
+      // 한 차로를 다 옮기기 전에 다음 차로로 또 옮길 때(목표가 한 차로 폭보다 멀다)는 그 사이 차로의 차도 본다.
+      // 강남역 합류에서 사이 차로에 나란히 선 차를 지나쳐 옮기다 차체가 겹쳤다 (차 152대 시험).
+      const hw = (sp.width + o.ref.wid) * 0.5 + 0.2;
+      if (abs(l - tOff) > hw && !(abs(tOff) > 3.8 && l * tOff > 0 && abs(l) > hw - 0.4 && abs(l) < abs(tOff))) return;
       const g = abs(a) - (sp.length + o.ref.len) * 0.5;
       if (a >= 0 ? !f || g < f[0] : !b || g < b[0]) (a >= 0 ? (f = [g, om[1], o.ref]) : (b = [g, om[1], o.ref]));
     });
