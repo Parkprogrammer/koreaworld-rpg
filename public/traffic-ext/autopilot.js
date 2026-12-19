@@ -729,7 +729,8 @@ export function createAutopilot(X) {
       const bend = AP.s > e.L - cornerR(AP.k) - 1 || AP.k > 0 && AP.s < OFF(AP.k) + cornerR(AP.k - 1);
       if (!P || P.e !== e || P.lane !== AP.lane || P.nud !== AP.nud || !bend && abs(latPlan(e, AP.s, tg) - AP.lat) > 1) planLat(e, tg, rem);
     }
-    const dodge = AP.ov?.st && abs(AP.cte) > 3 && AP.s < AP.ov.s;
+    // 기둥을 지날 때까지 가까운 점을 따라간다. 횡오차가 줄자마자 먼 점을 보면 차가 회피 곡선 안쪽을 잘라 간다.
+    const dodge = AP.ov?.st && AP.s < AP.ov.s;
     const Ld = dodge ? max(3.5, min(28, 2 + spd * .72)) : max(e.al ? 4 : 6, min(28, 4.5 + spd * 0.55));
     if (!ref(Ld)) return;
     const tx = o6[0], tz = o6[1];
