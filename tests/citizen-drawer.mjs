@@ -162,6 +162,7 @@ try {
       };
     };
     if (bonds) window.bonds = {actor,S,pos,render:drawer.render,
+      register:()=>chatMap.get(npc.uuid)?.at(-1)?.g,
       async messages(sameBody=false) {
         const { friendIds } = await import('./npc/bond-greeting.js');
         const me = citizens.find(n => n.age >= 19 && !friends.includes(n) && plans[n.uuid]);
@@ -652,10 +653,17 @@ try {
   await send("How's the menu?", /방금.*아이스티/);
   await send('메뉴 어때요?', /방금.*아이스티/);
   await page.locator('#ni-rel').selectOption({index:3});
-  await send('What did you order?', /난 따로 안 시켰어.*네가 시킨 아이스티.*편한 반말/s);
-  await send('저번 메뉴 뭐였지?', /네가 카페라테 시켰어.*편한 반말/s);
+  // The drawer shows the current register in its own field. Each
+  // reply keeps its own register in the conversation history.
+  const casualReply = async (text,answer) => {
+    await send(text,answer);
+    assert.match(await page.locator('#ni-reg').innerText(),/편한 반말/);
+    assert.equal(await page.evaluate(()=>window.bonds.register()),'편한 반말');
+  };
+  await casualReply('What did you order?', /난 따로 안 시켰어.*네가 시킨 아이스티/s);
+  await casualReply('저번 메뉴 뭐였지?', /네가 카페라테 시켰어/s);
   await page.evaluate(()=>{window.bonds.S.room[0].table={again:false,last:false,served:'주스'}});
-  await send('What did we drink last time?', /잘 기억이 안 나.*편한 반말/s);
+  await casualReply('What did we drink last time?', /잘 기억이 안 나/s);
   await send('What did we order?', /네가 시킨 주스.*방금/);
   await page.locator('#ni-rel').selectOption({index:0});
   await page.evaluate(()=>{window.bonds.pos.y=0;window.bonds.render()});
