@@ -30,6 +30,7 @@ const models = [
   'lg-twin-towers',
   'fki-tower',
   'gangnam-kb',
+  'samseong-parnas',
   'hanyang-wall-25',
   'hanyang-wall-35',
   'hanyang-wall-36',
@@ -74,7 +75,7 @@ try {
     assert.deepEqual(a.slice(0, 2), b.slice(0, 2), e.id);
     const delta = b[2] - a[2];
     assert.ok(Math.abs(delta) < 0.005001, e.id + ' vertical drift ' + delta);
-    if (e.id.startsWith('hanyang-wall-')) assert.equal(delta, 0, e.id);
+    if (e.id.startsWith('hanyang-wall-') || e.id === 'samseong-parnas') assert.equal(delta, 0, e.id);
     assert.equal(a.length, b.length, e.id);
     for (let i = 3; i < a.length; i++)
       if (a[i] != null) {

@@ -3,6 +3,7 @@
 // changes. Mesh offsets belong to the asset and are never added here.
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
+import { hasFixedGround } from '../src/landmarks/ground-reference.js';
 import { terrainTileCoords } from '../src/chunk-format.js';
 import { setHanRiverData } from '../src/hanriver.js';
 import { setCheonggyeData, cgcFloorAt } from '../src/cheonggyecheon.js';
@@ -22,9 +23,7 @@ const changes = [];
 let checked = 0;
 for (const item of meta) {
   const { id } = item;
-  // Hanyang's wall sections already contain per-vertex terrain heights
-  // relative to their authoring origins, including the water crossings.
-  if (item.kr || item.water || id.startsWith('hanyang-wall-')) continue;
+  if (item.kr || item.water || hasFixedGround(id)) continue;
   const site = item.inline ? item : sites.get(id);
   assert.ok(site, id);
   const x = (site.lon - origin.lon) * origin.kx,
