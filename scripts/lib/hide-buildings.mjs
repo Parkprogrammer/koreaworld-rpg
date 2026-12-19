@@ -8,7 +8,7 @@ import { chunkOrigin, QUANT } from '../../src/chunk-decode.js';
 import { decodeHLOD, encodeHLOD } from '../../src/chunk-format.js';
 import { isHiddenFootprint } from './carriageway-buildings.mjs';
 
-export function hideBuildings({ ROOT, manifest, manTxt, chunks, targets, tag = 'hide' }) {
+export function hideBuildings({ ROOT, manifest, manTxt, chunks, targets, tag = 'hide', keepSigns = false }) {
   const DIR = path.join(ROOT, 'public/chunks'), MAN = path.join(DIR, 'manifest.json'), INST = path.join(ROOT, 'public/data/arch-inst');
   const ARCH = path.join(ROOT, 'public/data/arch-map/index.json'), CAT = path.join(ROOT, 'public/data/building-archetypes.json');
   const edgeD = (x, z, P) => {
@@ -77,7 +77,7 @@ export function hideBuildings({ ROOT, manifest, manTxt, chunks, targets, tag = '
   // 3. 간판
   const G = 30, gk = (i, j) => i * 100003 + j, bGrid = new Map();
   const tSet = new Set(targets.map(t => `${t.ck}#${t.bi}`)), near = new Set();
-  for (const c of chunks.values()) c.dec.buildings.forEach((b, bi) => {
+  if (!keepSigns) for (const c of chunks.values()) c.dec.buildings.forEach((b, bi) => {
     if (isHiddenFootprint(b.pts)) return;
     let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
     for (let k = 0; k < b.pts.length; k += 2) { x0 = Math.min(x0, b.pts[k]); x1 = Math.max(x1, b.pts[k]); z0 = Math.min(z0, b.pts[k + 1]); z1 = Math.max(z1, b.pts[k + 1]); }
@@ -88,7 +88,7 @@ export function hideBuildings({ ROOT, manifest, manTxt, chunks, targets, tag = '
     }
   });
   let signsDropped = 0;
-  for (const c of chunks.values()) {
+  if (!keepSigns) for (const c of chunks.values()) {
     if (!c.meta.sFile) continue;
     const sp = path.join(DIR, c.meta.sFile); if (!fs.existsSync(sp)) continue;
     const arr = JSON.parse(fs.readFileSync(sp, 'utf8'));

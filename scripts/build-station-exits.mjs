@@ -21,6 +21,7 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { decodeChunk, chunkOrigin, QUANT } from '../src/chunk-decode.js';
+import { stationFootprints, fitEntrance } from './lib/station-entrances.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), DIR = path.join(ROOT, 'public/chunks');
 const BOX = path.join(ROOT, 'data/transit/station-exit-boxes.json'), ST = path.join(ROOT, 'public/data/subway-stations.json');
@@ -200,6 +201,13 @@ function osmExits(s) {
   rest.sort((a, b) => num(a.ref) - num(b.ref));
   return [m, ...rest];
 }
+// Reviewed station-only footprints are independent of the old clustered-box
+// heuristic. Re-read any changed chunks before fitting the entrances.
+const axes = stationFootprints(ROOT, stations, arg('--check'));
+cache.clear();
+const probes = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/data/subway-meta.json'))).rPts;
+const { mapRoads } = JSON.parse(fs.readFileSync(path.join(DIR, 'manifest.json')));
+const stats = { contacts: 0, moved: 0, compact: 0, unresolved: [] };
 // 4. 역 출구 목록
 let withEx = 0, nEst = 0, nOsm = 0, stDirty = false;
 for (const s of stations) {
@@ -208,11 +216,21 @@ for (const s of stations) {
   // 캐노피 입구는 모델의 -z 쪽(역명판 아래). 차도 방향 yaw는 부호가 임의라 입구가 역 중심 반대쪽을 보도록 뒤집는다
   // (계단이 역 쪽으로 내려감, 같은 보도의 두 출구는 서로 등짐: 사용자 확인 2026-12-11, 서울대입구). 출구별 실제 방향은 추정치.
   const [sx, sz] = xz(s), face = b => { const r = b.yaw * Math.PI / 180; return Math.sin(r) * (b.cx - sx) + Math.cos(r) * (b.cz - sz) > 0 ? (b.yaw + 180) % 360 : b.yaw; };
-  const a = osm || rec.stations[s.id], ex = a ? a.map(b => { const e = [+(O.lat - b.cz / O.kz).toFixed(7), +(O.lon + b.cx / O.kx).toFixed(7), +face(b).toFixed(1)]; if (b.ref) e.push(b.ref); return e; }) : undefined;
+  const a = osm || rec.stations[s.id], ex = a?.map((b, i) => {
+    b.yaw = face(b);
+    fitEntrance(s, b, axes.get(s.id + '/' + b.ref), chunk, probes, stats, i ? null : mapRoads);
+    const e = [+(O.lat - b.cz / O.kz).toFixed(7), +(O.lon + b.cx / O.kx).toFixed(7), +b.yaw.toFixed(1)];
+    if (b.ref || b.scale) e.push(b.ref || null);
+    if (b.scale) e.push(b.scale);
+    return e;
+  });
   if (ex) withEx++;
   if (JSON.stringify(s.exits) !== JSON.stringify(ex)) { stDirty = true; if (ex) s.exits = ex; else delete s.exits; }
   const est = !osm && a?.[0]?.est ? 1 : undefined; if (s.exitsEst !== est) { stDirty = true; if (est) s.exitsEst = 1; else delete s.exitsEst; }
 }
+console.log('[station-entrances]', axes.size, stats);
+const note = 'OSM entrance refs, canopy centres and bearings estimated to clear walls and roads';
+if (stDoc.exitsSource !== note) { stDoc.exitsSource = note; stDirty = true; }
 if (stDirty && !arg('--check')) fs.writeFileSync(ST, JSON.stringify(stDoc));
 console.log(`[station-exits] 출구 상자 ${hidden}개(못 찾음 ${lost})를 역 출입구로 대체, OSM 출구 ${nOsm}개, 추정 출구 ${nEst}개, 출구 있는 역 ${withEx}곳, 바뀐 청크 ${dirty}개${stDirty ? ', 역 목록 갱신' : ''}`);
 if (arg('--check') && (dirty || stDirty)) { console.error('[station-exits] 청크나 역 목록이 기록과 다릅니다. node scripts/build-station-exits.mjs 를 실행하세요.'); process.exit(1); }

@@ -1,0 +1,159 @@
+// Seoul only. OSM subway entrances and ways (Geofabrik South Korea, 2026-12-18,
+// ODbL) vs the game's quantized building outlines. Each reviewed row contains
+// [station id, exit ref, chunk, kind, height, estimated height bit, xz ring,
+// evidence, OSM way id]. 'S' means highway=steps. An estimate (way id 0) is
+// a narrow, low, estimated-height residential box at a numbered entrance.
+// A business, a large connected building or a nearby wall is NOT a mask.
+// Keep the exact ring as a precondition. Never reuse an old building index.
+import fs from 'node:fs';
+import path from 'node:path';
+import { decodeChunk } from '../../src/chunk-decode.js';
+import { isHiddenFootprint } from './carriageway-buildings.mjs';
+import { hideBuildings } from './hide-buildings.mjs';
+
+const round = x => Math.round(x * 10) / 10;
+export function stationFootprints(ROOT, stations, check) {
+  const dir = path.join(ROOT, 'public/chunks');
+  const manTxt = fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8');
+  const manifest = JSON.parse(manTxt);
+  const rows = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/transit/station-entrance-footprints.json')));
+  const chunks = new Map(), targets = [], axes = new Map();
+  for (const [id, ref, ck, k, h, hEst, P, evidence] of rows) {
+    if (!stations.some(s => s.id === id && s.exits?.some(e => e[3] === ref)))
+      throw Error('Missing station entrance: ' + id + '/' + ref);
+    if (!chunks.has(ck)) {
+      const meta = manifest.chunks[ck], buf = fs.readFileSync(path.join(dir, meta.file));
+      chunks.set(ck, { ck, meta, buf, dec: decodeChunk(buf) });
+    }
+    let cx = 0, cz = 0, len = 0, yaw = 0;
+    for (let i = 0; i < P.length; i += 2) {
+      cx += P[i]; cz += P[i + 1];
+      const j = (i + 2) % P.length, dx = P[j] - P[i], dz = P[j + 1] - P[i + 1];
+      const l = Math.hypot(dx, dz);
+      if (l > len) { len = l; yaw = Math.atan2(dx, dz) * 180 / Math.PI; }
+    }
+    cx = round(cx * 2 / P.length); cz = round(cz * 2 / P.length);
+    const matches = chunks.get(ck).dec.buildings.flatMap((b, bi) => {
+      if (b.k !== k || round(b.h) !== h || b.hEst !== hEst || b.pts.length !== P.length) return [];
+      if (isHiddenFootprint(b.pts)) return round(b.pts[0]) === cx && round(b.pts[1]) === cz ? [{ bi, hidden: true }] : [];
+      return b.pts.every((v, i) => round(v) === P[i]) ? [{ bi }] : [];
+    });
+    if (matches.length !== 1) throw Error('Review changed entrance footprint: ' + id + '/' + ref + ' ' + ck);
+    const [{ bi, hidden }] = matches;
+    if (!hidden) targets.push({ ck, bi, P, h, cx, cz });
+    if (evidence === 'elevated') continue;
+    const key = id + '/' + ref;
+    if (!axes.has(key) || len > axes.get(key).len) axes.set(key, { cx, cz, yaw, len });
+  }
+  if (targets.length && check) throw Error(targets.length + ' station footprints need rebuilding');
+  if (targets.length) hideBuildings({ ROOT, manifest, manTxt, chunks, targets, keepSigns: true, tag: 'station-entrances' });
+  return axes;
+}
+
+// Project walls into canopy space. Clip each edge against the full envelope
+// including the fascia. A corner-only test misses thin walls and long edges.
+export function touchesEntrance(P, x, z, dx, dz, scale = 1, main = false) {
+  let inside = false;
+  for (let i = 0, j = P.length - 2; i < P.length; j = i, i += 2) {
+    const ax = P[j] - x, az = P[j + 1] - z, bx = P[i] - x, bz = P[i + 1] - z;
+    if ((az > 0) !== (bz > 0) && ax - az * (bx - ax) / (bz - az) > 0) inside = !inside;
+    let lo = 0, hi = 1;
+    const clip = (a, b, min, max) => {
+      if (a === b) return min <= a && a <= max;
+      const l = (min - a) / (b - a), r = (max - a) / (b - a);
+      lo = Math.max(lo, Math.min(l, r)); hi = Math.min(hi, Math.max(l, r));
+      return lo <= hi;
+    };
+    if (clip(ax * dz - az * dx, bx * dz - bz * dx, -2.1*scale, 2.1*scale) &&
+        clip(ax * dx + az * dz, bx * dx + bz * dz, main ? -4.3 : -3.25*scale - .55, 3.15*scale)) return true;
+  }
+  return inside;
+}
+
+// The stair end, not the centre of a long roof, is often mapped. Keep the
+// entrance on that side. Gasan steps follow OSM ways 313324742, 313324743,
+// 552128789. The west connection abuts the office (way 168384916).
+const stairs = { 'gasan/2': 199.1, 'gasan/11': 199.3, 'gasan/10': 109.5 };
+export function fitEntrance(s, exit, axis, chunk, probes, stats, overview) {
+  const { cx: x, cz: z } = exit, key = s.id + '/' + exit.ref;
+  const walls = [], roads = [];
+  for (let tx = Math.floor(x / 500) - 1; tx <= Math.floor(x / 500) + 1; tx++)
+    for (let tz = Math.floor(z / 500) - 1; tz <= Math.floor(z / 500) + 1; tz++) {
+      const c = chunk(tx, tz);
+      if (!c) continue;
+      for (const { pts: p } of c.buildings) {
+        if (isHiddenFootprint(p)) continue;
+        let left = true, right = true, front = true, back = true;
+        for (let i = 0; i < p.length; i += 2) {
+          left &&= p[i] < x - 20; right &&= p[i] > x + 20;
+          front &&= p[i + 1] < z - 20; back &&= p[i + 1] > z + 20;
+        }
+        if (!(left || right || front || back)) walls.push(p);
+      }
+      for (const { pts: p, c: kind, flags, w } of c.roads) {
+        if (kind > 5 || (flags & 1)) continue;
+        for (let j = 2; j < p.length; j += 2) {
+          const a = p[j - 2], b = p[j - 1], u = p[j], v = p[j + 1], r = w / 2 + 22;
+          if (Math.min(a,u) > x+r || Math.max(a,u) < x-r || Math.min(b,v) > z+r || Math.max(b,v) < z-r) continue;
+          roads.push([a, b, u-a, v-b, w/2]);
+        }
+      }
+    }
+  if (overview) for (const r of overview) {
+    if (r[0] > 4) continue;
+    for (let i = 2; i + 3 < r.length; i += 2) {
+      const a = r[i], b = r[i+1], u = r[i+2], v = r[i+3], d = 22 + r[1]/2;
+      if (Math.min(a,u) > x+d || Math.max(a,u) < x-d || Math.min(b,v) > z+d || Math.max(b,v) < z-d) continue;
+      roads.push([a, b, u-a, v-b, r[1]/2]);
+    }
+  }
+  const rad = Math.PI / 180;
+  let scale = 1;
+  const blocked = (cx, cz, yaw) => walls.some(p => touchesEntrance(p, cx, cz, Math.sin(yaw * rad), Math.cos(yaw * rad), scale, !!overview));
+  const rawHit = blocked(x, z, exit.yaw);
+  if (rawHit) stats.contacts++;
+  if (!overview && !axis && !rawHit && !(key in stairs)) return;
+  let yaw = stairs[key] ?? exit.yaw;
+  if (axis && !(key in stairs)) {
+    yaw = axis.yaw;
+    if (Math.cos((yaw - exit.yaw) * rad) < 0) yaw += 180;
+  }
+  let roadChecks = probes;
+  const clear = (cx, cz, angle) => {
+    const dx = Math.sin(angle * rad), dz = Math.cos(angle * rad);
+    if (blocked(cx, cz, angle)) return false;
+    for (const [a, b, u, v, r] of roads) for (const [along, across, pad] of roadChecks) {
+      const px = cx + dx*along + dz*across - a, pz = cz + dz*along - dx*across - b;
+      const t = Math.max(0, Math.min(1, (px*u + pz*v) / (u*u + v*v || 1)));
+      if ((px-t*u)**2 + (pz-t*v)**2 < (r+pad+.02)**2) return false;
+    }
+    return true;
+  };
+  // Search the same side of the street, starting at the mapped point.
+  // Avoid moving across a carriageway to find space on the other side.
+  const candidates = key in stairs ? [yaw] : [yaw, exit.yaw, yaw+180, yaw+90, yaw-90, yaw+30, yaw-30, yaw+60, yaw-60];
+  const angles = [...new Set(candidates.map(a => round((a + 720) % 360)))];
+  for (const [size, range] of [[1,8],[.8,9],[.65,11],[.55,14]]) for (let r = 0; r <= range; r += .5) {
+    if (size !== scale) {
+      scale = size;
+      roadChecks = probes.map(row => row.map(v => v * size));
+      if (overview) roadChecks.push([0,0,1.8], [-3.8,0,1.5], [-3.2,0,.5]);
+    }
+    const n = r === 0 ? 1 : Math.max(16, Math.ceil(r * 6));
+    for (const angle of angles) for (let i = 0; i < n; i++) {
+      const a = i * 2 * Math.PI / n, cx = round(x + r * Math.cos(a)), cz = round(z + r * Math.sin(a));
+      if (!clear(cx, cz, angle)) continue;
+      if (roads.some(([ax,az,u,v]) => {
+        const d = (cx-x)*v - (cz-z)*u;
+        if (!d) return false;
+        const t = ((ax-x)*v-(az-z)*u)/d, f = ((ax-x)*(cz-z)-(az-z)*(cx-x))/d;
+        return t > 0 && t < 1 && f >= 0 && f <= 1;
+      })) continue;
+      exit.cx = cx; exit.cz = cz; exit.yaw = angle;
+      if (scale < 1) { stats.compact++; exit.scale = scale; }
+      if (r) stats.moved++;
+      return;
+    }
+  }
+  if (rawHit) stats.unresolved.push(key);
+}
