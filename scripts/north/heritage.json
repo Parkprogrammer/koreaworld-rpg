@@ -2427,5 +2427,77 @@
     "pads": [[0, 0.5, 79, 78, 14, 21]],
     "exclude": ["w722866213"],
     "finish": "traces"
+  },
+  {
+    "key": "hamhungRail", "id": "w170653526", "name": "함흥역과 역전 승합차", "en": "Hamhung Station and its forecourt bus",
+    "lat": 39.9119003, "lon": 127.5452817, "h": 21.49, "y": 11.46, "angle": 128.271, "city": "함흥시", "pack": "industrial-history",
+    "view": [39.91223825, 127.54498325, 151.318, -0.181], "near": 446,
+    "pads": [[0, 9.86, 111.5, 59.72, 11.46, 16.17]],
+    "exclude": ["w170653526"],
+    "finish": "crafts"
+  },
+  {
+    "key": "rajinRail", "id": "w388512693", "name": "라진역과 역전광장", "en": "Rajin Station and forecourt",
+    "lat": 42.2486381, "lon": 130.2912173, "h": 14.17, "y": 4.12, "angle": -95.177, "city": "라선시", "pack": "industrial-history",
+    "view": [42.24859501, 130.29178871, 274.509, -0.113], "near": 426,
+    "pads": [[0, 17.24, 98, 71.2, 4.12, 14.33]],
+    "exclude": ["w388512693"],
+    "finish": "crafts"
+  },
+  {
+    "key": "tokwonHall", "id": "w761714966", "name": "원산 옛 덕원신학교 교사", "en": "Former Tokwon Seminary building",
+    "lat": 39.1957496, "lon": 127.3731815, "h": 16.54, "y": 20.1, "angle": 32.665, "city": "원산시", "pack": "industrial-history",
+    "view": [39.19546038, 127.37298502, 28.326, -0.203], "near": 409,
+    "pads": [[0, 4.054, 69.134, 76.308, 20.1, 16.283], [0, -19.791, 69.13, 29.013, 21.8, 16.62], [0, 18.991, 68.96, 36.62, 20.1, 6.82]],
+    "exclude": ["w761714966"],
+    "grassEstimated": [0, 1, 2],
+    "finish": "crafts"
+  },
+  {
+    "key": "koryoMaitreya", "id": "koryo-west-maitreya", "name": "개성 고려박물관 복령미륵과 미륵사 석불입상 (위치 추정)", "en": "Pongnyong Maitreya and Miruksa Standing Buddha, Koryo Museum, Kaesong (estimated location)",
+    "lat": 37.992506406, "lon": 126.569863272, "h": 2.9, "y": 59.5, "angle": -93.7, "city": "개성시", "pack": "koryo-garden",
+    "view": [37.992503618, 126.569905826, 271.848, 0.047], "near": 234,
+    "clear": [[1, 1.3, 25, 27]],
+    "finish": "crafts"
+  },
+  {
+    "key": "tapdong", "id": "koryo-west-tapdong", "name": "개성 고려박물관 탑동 삼층탑 (위치 추정)", "en": "Tapdong Three-Storey Pagoda, Koryo Museum, Kaesong (estimated location)",
+    "lat": 37.992325357, "lon": 126.56985528, "h": 3.49, "y": 59.5, "angle": -93.7, "city": "개성시", "pack": "koryo-garden",
+    "view": [37.992301992, 126.569899189, 321.302, 0.038], "near": 234,
+    "clear": [[-0.3, 2.04, 20, 25]],
+    "finish": "crafts"
+  },
+  {
+    "key": "sinsongMaitreya", "id": "sinsong-standing-stone", "name": "개풍 신성리미륵 (위치 추정)", "en": "Sinsong-ri Maitreya, Kaepung (estimated location)",
+    "lat": 37.8687056, "lon": 126.4943955, "h": 5.79, "y": 53.25, "angle": -76.5, "city": "개풍구역", "pack": "sinsong-hill",
+    "view": [37.868686788, 126.494437712, 319.239, -0.153], "near": 283,
+    "clear": [[0, 0.5, 31, 26]],
+    "finish": "crafts"
+  },
+  {
+    "key": "kanggyeInn", "id": "w1030243510", "name": "강계객주집", "en": "Kanggye Merchants Inn",
+    "lat": 40.96887085, "lon": 126.5917978, "h": 5.74, "y": 302.16, "angle": -36.74, "city": "강계시", "pack": "kanggye-inn",
+    "view": [40.968842276, 126.591919232, 282.46, -0.112], "near": 271,
+    "pads": [[0, 0.5, 41, 41, 302.16, 12]],
+    "clear": [[-23, -9, 13, 17]],
+    "exclude": ["w1030243510"],
+    "finish": "crafts"
+  },
+  {
+    "key": "chilboHomes", "id": "w808439901", "name": "명천 해칠보 민박촌 (위치 추정)", "en": "Sea Chilbo Homestay Village, Myongchon (approximate location)",
+    "lat": 41.0618962, "lon": 129.7170916, "h": 8.47, "y": 11.45, "angle": -89.2, "city": "명천군", "pack": "chilbo-homes",
+    "view": [41.061830409, 129.717082511, 290.8, -0.18], "near": 374,
+    "pads": [[-37.5, 66.5, 241, 26, 6.48, 9], [-37.5, 33, 241, 28, 8.38, 9], [27, -13, 108, 47, 11.45, 12]],
+    "clear": [[-88, 34, 136, 30], [23, 16, 20, 36]],
+    "grassEstimated": [0, 1, 2],
+    "finish": "crafts"
+  },
+  {
+    "key": "miraeResidences", "id": "w1052213212", "name": "미래과학자거리 대동강변 살림집", "en": "Taedong Riverside Residences on Mirae Scientists Street",
+    "lat": 38.9946441, "lon": 125.7320305, "h": 172, "y": 11.2, "angle": -30.57, "city": "평양시", "pack": "mirae-riverside",
+    "view": [38.994437201, 125.733684702, 274.029, -0.467], "near": 422,
+    "pads": [[0, 0, 161, 96, 11.2, 14], [-86, 24, 51, 40, 11.2, 14.21], [2, -50, 99, 39, 11.2, 17.67]],
+    "exclude": ["w1052213212", "r15932145", "w1178301145", "w1178301146", "w1178301147", "w426075494"],
+    "finish": "riverside"
   }
 ]

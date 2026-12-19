@@ -169,8 +169,21 @@ for (const [key,wanted] of streams) {
         // Every residential band above them must survive in both meshes.
         const levels=new Set();
         for(let i=offset;i<offset+count*13;i+=13)levels.add(source.readInt16LE(i+2));
-        for(let i=0;i<=51;i++)assert.ok(levels.has(Math.round((9.04+3.7*i)*50)),level+' Unha floor '+(2+i));
+        for(const [first,last,base,top] of [[2,29,10,110],[29,41,110,155],[41,53,155,197.74]]){
+          for(let i=first;i<=last;i++){
+            const height=base+(i-first)/(last-first)*(top-base);
+            assert.ok(levels.has(Math.round(height*50)),level+' Unha floor '+i);
+          }
+        }
         assert.equal(Math.max(...levels),230*50);
+      }
+      if(entry.key==='miraeResidences'){
+        // The side block, two-storey shops and all three roofs retain
+        // their distinct elevations when the near mesh is replaced.
+        const heights=new Set();
+        for(let i=offset;i<offset+count*13;i+=13)heights.add(source.readInt16LE(i+2));
+        for(const h of [10,70,120,148,172])assert.ok(heights.has(h*50),level+' Mirae roof '+h);
+        if(level==='far')assert.ok(count<=1800*3,'Mirae housing triangle budget');
       }
       if(!outside)bytes+=count*13;
     }
@@ -379,7 +392,7 @@ globalThis.createImageBitmap=async blob=>{
   assert.ok(file.length < 24000);
   return { close(){closed++} };
 };
-let arenaPanels=0,palacePanels=0,hallPanels=0,stationPanels=0;
+let arenaPanels=0,palacePanels=0,hallPanels=0,stationPanels=0,portPanels=0;
 const local = await loadNorth({ toXZ:xy, scene, land,
   loadScenery:()=>import('../../public/app-ext/pyongyang.js'),
   loadTransit:()=>import('../../public/app-ext/north-transit.js'),
@@ -393,6 +406,7 @@ const local = await loadNorth({ toXZ:xy, scene, land,
       if(name==='north-sights.js' && cell===15 && art && painted)palacePanels++;
       if(name==='north-courts.js' && cell===15 && art && painted)hallPanels++;
       if(name==='north-relics.js' && cell===9 && art && painted)stationPanels++;
+      if(name==='north-crafts.js' && cell===8 && art && painted)portPanels++;
       return painted;
     }};
   } });
@@ -571,6 +585,8 @@ assert.ok(heritage.filter(s=>s.finish==='landscape').length>=20);
 assert.ok(heritage.filter(s=>s.finish==='sights').length>=19);
 assert.ok(heritage.filter(s=>s.finish==='culture').length>=21);
 assert.ok(heritage.filter(s=>s.finish==='regional').length>=18);
+assert.ok(heritage.filter(s=>s.finish==='crafts').length>=8);
+assert.ok(heritage.some(s=>s.key==='miraeResidences' && s.finish==='riverside'));
 for (const pack of new Set(heritage.map(s=>s.pack))) {
   const finishes=new Set(heritage.filter(s=>s.pack===pack).map(s=>s.finish));
   assert.equal(finishes.size,1,'Inconsistent paint atlas in '+pack);
@@ -1378,6 +1394,20 @@ for(const p of heritage) {
     }
   }
   if(p.key==='jangdok') assert.equal(local.deck(x,z),p.y);
+  if(p.key==='tokwonHall') {
+    // Sample the neighbouring roofs on both sides of the school, including
+    // the long block which once rose 113 m directly behind the front gable.
+    for(const [a,b,h] of [
+      [41.75,-68.48,10.5],[98.91,-37.74,9],[124.3,.09,5],[106.64,39.65,9],
+      [-44.63,119.13,7.5],[25.13,109,7.5],[-60.34,21.73,5],[-54.87,109.6,3.5]
+    ]) {
+      const [u,v]=world(p,a,b);
+      const raw=await w.buildChunk(Math.floor(u/500),Math.floor(v/500));
+      const roofs=decodeChunk(raw.raw).buildings.filter(o=>pointInPoly(u,v,o.pts));
+      assert.equal(roofs.length,1,'Tokwon campus footprint '+[a,b]);
+      assert.ok(roofs[0].hEst && Math.abs(roofs[0].h-h)<.01,'Tokwon campus height '+[a,b]);
+    }
+  }
   if(p.walks)await checkPromenades(p,nearby,x,z,traffic);
   checkKerb(p,traffic,x,z,yaw,pitch);
   await checkSurface(p);
@@ -1519,6 +1549,7 @@ for(const [title,name,lat,lon,bearing,pitch]of lookouts) {
 }
 assert.ok(hallPanels>=2,'April 25 House of Culture day and night panels');
 assert.ok(palacePanels>=2,'Kumsusan day and night panels');
+assert.ok(portPanels>=2,'Hamhung and Rajin station panels');
 assert.ok(stationPanels>=2,'Jongju and Unjon station panels');
 assert.ok(promenades>=604);
 console.log(promenades,'anonymous paths and',footfalls,'footpath samples verified');

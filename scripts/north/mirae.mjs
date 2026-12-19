@@ -50,14 +50,14 @@ function light(m,pts,k,y,t,blue) {
 function crown(m,pts){
   // A shallow stepped crown carries the gold spheres and their tilted orbits.
   const n=m.near?36:18;
-  strip(m,pts,.996,197.74,.57,197.74,cool,TEX.stone);
+  strip(m,pts,.724,197.74,.377,197.74,cool,TEX.stone);
   const circle=Array.from({length:n},(_,i)=>[cos(TAU*i/n),sin(TAU*i/n)]);
-  m.disc(0,0,21.9,197.54,198.13,cool,n);
+  m.disc(0,0,15.38,197.54,198.13,cool,n);
   for(let i=0;i<4;i++){
-    const y=198.13+i*2.96,r=21.28-i*3.96;
-    strip(m,circle,r,y,r-2.67,y+2.32,steel,TEX.glass);
-    strip(m,circle,r-2.67,y+2.32,r-2.67,y+2.96,porcelain,TEX.billboard,led);
-    m.disc(0,0,r-2.67,y+2.96,y+3.02,cool,n);
+    const y=198.13+i*2.96,r=14.98-i*2.62;
+    strip(m,circle,r,y,r-2.1,y+2.32,steel,TEX.glass);
+    strip(m,circle,r-2.1,y+2.32,r-2.1,y+2.96,porcelain,TEX.billboard,led);
+    m.disc(0,0,r-2.1,y+2.96,y+3.02,cool,n);
   }
   m.disc(0,0,3.34,209.99,211.08,bronze,n);
   m.disc(0,0,1.868,211.08,227.4,gold,n);
@@ -95,19 +95,23 @@ function crown(m,pts){
 // narrow above the plinth. Two large setbacks start the upper fans.
 function tiers(m,pts) {
   const n=pts.length;
-  const level=i=>9.04+(i-2)*3.7;
+  // The mapped parts end at the plinth, two setbacks and the roof.
+  // Interpolate the residential levels separately inside each section.
+  const floors=[2,29,41,53], ledges=[10,110,155,197.74];
+  const progress=(i,b)=>(i-floors[b])/(floors[b+1]-floors[b]);
+  const level=(i,b)=>ledges[b]+progress(i,b)*(ledges[b+1]-ledges[b]);
   function scale(i,band) {
-    const y=(i-[2,25,39][band])/[23,14,14][band];
-    if(!band)return .977-.123*sin(PI*Math.pow(y,.73))+.01*y;
-    if(band===1)return .85+.15*y*y;
-    return .843+.153*y*y;
+    const y=progress(i,band);
+    if(!band)return .822-.116*sin(PI*Math.pow(y,.702))+.008*y;
+    if(band===1)return .704+.107*y*y;
+    return .613+.111*y*y;
   }
   const floor=(i,band)=>{
     const k=scale(i,band),u=scale(i+1,band);
-    const a=level(i),b=level(i+1);
+    const a=level(i,band),b=level(i+1,band);
     const inset=m.near ? .036 : .003;
-    const tintBlue=[7,8,9,10,17,18,19,20,32,33,34,35,43,44,45,46].includes(i);
-    const ink=tintBlue?0x5384cc:i<19?0x81a6ca:0x96b6d8;
+    const tintBlue=[7,8,9,10,17,18,19,20,24,25,26,27,34,35,36,37,43,44,45,46].includes(i);
+    const ink=tintBlue?0x4978b0:i<19?0x6084aa:0x7196b6;
     for(let j=0;j<n;j++){
       const p=pts[j],q=pts[(j+1)%n];
       const cols=Math.max(1,Math.round(Math.hypot(q[0]-p[0],q[1]-p[1])*.44));
@@ -132,30 +136,41 @@ function tiers(m,pts) {
     }
   };
   for(let band=0;band<3;band++){
-    const start=[2,25,39][band],end=[25,39,53][band];
+    const start=floors[band],end=floors[band+1];
     for(let i=start;i<end;i++)floor(i,band);
     if(band!==2) {
-      const top=level(end),k=scale(end,band),u=scale(end,band+1);
+      const top=level(end,band),k=scale(end,band),u=scale(end,band+1);
       strip(m,pts,m.near ? k-.036 : k-.003,top,u-(m.near ? .036 : .003),top,0x8ea5c5);
       if(m.near)strip(m,pts,k,top,k,top+.226,chalk);
     }
   }
 }
 function frontage(m,pts) {
-  const trim=.977, n=pts.length, street=.929;
+  const trim=1, n=pts.length, street=.93;
   strip(m,pts,street,-7,street,.21,basalt,TEX.stone);
-  strip(m,pts,street,8.55,trim,8.55,steel);
-  light(m,pts,trim,8.55,9.04,false);
-  strip(m,pts,trim,9.04,trim-.044,9.04,cool);
+  // Two bands of glass under a blue fascia and a green roof. The lower
+  // band oversails the entrance. The white rims stay visible from the road.
+  for(const [y,top,r] of [[3.79,5.02,.979],[8.18,10,trim]]){
+    strip(m,pts,street,y,r,y,steel);
+    strip(m,pts,r,y,r,y+.16,porcelain);
+    strip(m,pts,r,y+.16,r,top-.21,water);
+    light(m,pts,r,top-.21,top,false);
+    strip(m,pts,r,top,top===10?.759:street,top,top===10?0x72a889:cool);
+  }
+  if(m.near){
+    strip(m,pts,trim,10,trim,10.35,chalk);
+    strip(m,pts,trim,10.35,.986,10.35,porcelain);
+    strip(m,pts,.986,10.35,.986,10,cool);
+    strip(m,pts,.864,10.035,.851,10.035,0xd2dec9);
+  }
   for(let i=0;i<n;i++){
     const a=pts[i],b=pts[(i+1)%n];
     const y=(a[1]+b[1])*street*.5,x=(a[0]+b[0])*street*.5;
     m.frame(x,y,Math.atan2(b[1]-a[1],b[0]-a[0]),()=>{
       const d=Math.hypot(b[1]-a[1],b[0]-a[0])*street,w=d/2;
       // For clockwise outlines in the XZ plane, the exterior lies on +Z.
-      m.face([-w,.15,0],[w,.15,0],[w,8.56,0],[-w,8.56,0],
-        0x567da4,TEX.office,[[0,0],[.25,0],[.25,.25],[0,.25]]);
-      m.box(0,.089,d,.181,3.97,4.448,water);
+      for(const [y,t] of [[.15,3.79],[5.02,8.18]])m.face([-w,y,0],[w,y,0],[w,t,0],[-w,t,0],
+        0x769ec7,TEX.glass,[[0,.125],[.25,.125],[.25,.25],[0,.25]]);
       if(!m.near)return;
       m.box(0,.03,d,.241,.09,.34,steel);
       m.box(-w,0,.24,.47,.08,8.45,porcelain);
@@ -165,8 +180,10 @@ function frontage(m,pts) {
       for(let j=1;j<panes;j++)m.box(d*j/panes-w,.054,.072,.12,.31,8.55,chalk);
     });
   }
-  m.block(wall.map(([u,v])=>[u*street,v*street]),197.74);
-  m.block(wall.map(([u,v])=>[u*trim,v*trim]),197.74,8.55);
+  m.block(wall.map(([u,v])=>[u*street,v*street]),10);
+  m.block(wall,10.35,8.18);
+  for(const [ratio,top,base] of [[.83,110,10],[.811,155,110],[.724,197.74,155]])
+    m.block(wall.map(([u,v])=>[u*ratio,v*ratio]),top,base);
   for(let i=0;i<6;i++){
     const [x,z]=wall[3+i*6];
     const angle=Math.atan2(z,x);
