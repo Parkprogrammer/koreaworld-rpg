@@ -1,6 +1,7 @@
 // Offline road profiles for northern routes. Exercise the same near
 // worker, neighbour buffers, terrain and decks that the player stands on.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { ChunkCollider, sampleTri, createDeckSampler, pickY } from '../../src/streamer.js';
 import { decodeTerrainTile } from '../../src/chunk-decode.js';
 import { WORKER_TABLES } from '../../src/worker-tables.js';
@@ -36,7 +37,11 @@ export async function streetSampler(w,manifest,points,land=w.north){
       await import('../../src/chunk-worker.js?northSurfaces');
       runWorker=self.onmessage;
     }
-    await runWorker({data:{type:'init',grid:manifest.grid,tables:WORKER_TABLES,roofPalette:ROOF_PALETTE}});
+    // The optional structure renderer also eases bridge slopes. Include
+    // it here so the wheel tracks and the final road agree between piers.
+    const structs=Uint8Array.from(readFileSync(new URL('../../public/data/road-structures.bin',import.meta.url))).buffer;
+    const sm=new URL('../../public/structs/road-structs.js',import.meta.url).href;
+    await runWorker({data:{type:'init',grid:manifest.grid,tables:WORKER_TABLES,roofPalette:ROOF_PALETTE,structs,sm}});
     assert.equal(result?.type,'ready');
     for(const key of keys){
       const [tx,tz]=key.split(',').map(Number),nbBufs=[],extraDemBufs=[];

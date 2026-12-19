@@ -15,11 +15,12 @@ import { laugh, LAUGH_R } from './laugh-sound.js';
 import { pickStyle, styPose, walkStyleShader, bakeArmStyles, neutralPhases, switchOk, BAKE_WIDTH, ROWS, STY, strideOf, paceOf, pushesStroller, seatPhoneOn, pullsTrolley, seatCross, shopBag, smokes, smokeBeat, SLEEVE, sleeveShare, coupleHold, PAD, padOf, MASK, maskShare, grpPace, takeoutCup, crossLook } from './walk-style.js';
 import { hypot as hy } from '../lib/hyp.js';
 // 시민(NPC) 관리자. Vite 번들 밖 모듈(lazy-entry의 extMod('npc')로 처음 쓸 때 받는다). 번들 함수와 three.js는 globalThis.__koopLib로 받고, CSS는 번들에 남는다.
+import { drivingBody, touch, strikePerson } from '../traffic-ext/street-contact.js';
 const { THREE, SEOUL_DONGS, assetUrl, segProj, mkEl, ldJ, svJ, n3, getSh, loadGlbGeometries, wanted, lifeText, FleetSpecs, T3 } = globalThis.__koopLib;
 const { DataTexture, RGBAFormat, FloatType, NearestFilter, MeshDepthMaterial } = T3;
 import {
   MemoryStream, NemotronBridge, selectHonorificRegister, hashString, HONORIFIC_REGISTERS,
-  setNpcTemplates, fmtTpl, fmtClk, fmtA, computeSpawnWeight, evalHab, sidewalkFlowMultiplier,
+  setNpcTemplates, fmtTpl, socSay, fmtClk, fmtA, computeSpawnWeight, evalHab, sidewalkFlowMultiplier,
   expandMultiGenRoster, SocialEngine, applyWorldEvents, cl, rd, isKid, addMem, npkTrait, mkO, pickCitizenArchetype, fitLook, freeProfile, spkTp,
   getArchetypeCadence, realHs, realSpd, stepWalkPhase, pickCrowdArchetype, stepNeighborGreeting, planAt, getDistrictCrowdWeights, stepTrack,
   setSchoolDay, setRestDay, setKidsDay, kidsDay, inClass,
@@ -122,7 +123,7 @@ export function createNpcManager(
   const syncPill = v => {
     if (!cls(pillEl, 'show', v)) return;
     const count = active.length + crowd.length;
-    const t = fmtTpl(NT[0], [esc(curGu || T.pr.d.dist), count]);
+    const t = fmtTpl(NT[0], [esc(curGu || T.pr.d.dist), count]) + (isLowSpec?.() ? ` <small>${esc(globalThis.__i18n?.on ? globalThis.__i18n.tr('(저사양: 사람 줄임)') : '(저사양: 사람 줄임)')}</small>` : '');
     if (t === pillEl._t) return;
     pillEl.innerHTML = pillEl._t = t;
     if (pillEl.dataset) pillEl.dataset.count = count;
@@ -135,7 +136,7 @@ export function createNpcManager(
   addEventListener('keydown', onKey, true);
 
   const el = id => drawerEl.querySelector('#ni-' + id), H = (id, s) => { const x = el(id); if (x) x.innerHTML = s; }, f = (i, v) => fmtTpl(ui.f[i], v);
-  const todOf = () => env?.tod || NK[24], effW = w => (rainShock || (w ?? weather?.mode) === NK[26] ? NK[26] : NK[25]), effH = () => { const h = globalThis.__game?.hour; return h != null && +h >= 0 ? +h % 24 : simClockH ?? (ui?.th[todOf()] ?? 12.5); };
+  const todOf = () => env?.tod || NK[24], effW = w => (rainShock || (w ?? weather?.mode) === NK[26] ? NK[26] : NK[25]), effH = () => { const h = globalThis.__game?.hour; if (h != null && +h >= 0) return +h % 24; if (simClockH != null) return simClockH; const c = globalThis.__game?.clockH?.(); return c >= 0 ? +c % 24 : ui?.th[todOf()] ?? 12.5; }; // 19차 비평: 깃들지 않았을 때 시간대 대표 시각(12.5)으로 되감겼다. 미니맵 시계(clockH)를 먼저 본다
   const actIds = () => active.concat(crowd.filter(a => a.npc?.npc_id)).map(a => a.npc.uuid), noOcc = n => n.occupation === NID[12], occOf = n => (noOcc(n) ? ui.rd.res : n.occupation);
   // Only the active roster owns tracking and its arrivals. Conversation,
   // however, must use the actual person under the prompt, including walkers
@@ -272,7 +273,7 @@ export function createNpcManager(
       if (topic && !e.diffused) confideOnce(journal,e.sp,e.li,curGu,at);
       if (local) introduceNeighbour(journal,e.sp.npc,e.li.npc,curGu,at);
       e.sp.talkT = e.li.talkT = 5.4; e.sp.w = e.li; e.li.w = e.sp;
-      e.sp.say = e.reply.length > 36 ? e.reply.slice(0, 35) + '…' : e.reply; e.li.say = '';
+      const r = socSay(e, globalThis.__i18n), n = globalThis.__i18n?.on ? 60 : 36; e.sp.say = r.length > n ? r.slice(0, n - 1) + '…' : r; e.li.say = '';
     }
     if (encounters.length) { if (!quietMode) bump(encounters.length); render(); }
     return encounters;
@@ -1826,12 +1827,20 @@ export function createNpcManager(
   // 플레이어 차와 보행자 (2026-12-10): 다가오는 차를 보면 옆으로 피하고, 피하지 못하면 치여 넘어졌다가 일어나 달아난다.
   const PC = { on: false, x: 0, y: 0, z: 0, fx: 0, fz: 0, hl: 2.3, hw: .95, v: 0 };
   let hitCd = 0, crash = null;
+  function pedestrianHit(p, dt) {
+    const hit = touch(PC,p,.32,dt);
+    if (!hit || hit.speed <= 2.2) return;
+    const kick = strikePerson(st.car,PC,hit);
+    if (hitCd <= 0) { hitCd = 1.5; wanted.add(hit.speed > 9 ? 2 : 1, lifeText('rPed')); }
+    repAdd('x');
+    return kick;
+  }
   function carFrame() {
     const c = st?.car, sp = st?.mode === 'drive' && c?.pos ? FleetSpecs[c.id] : null;
-    PC.on = !!sp && (sp.kind === 'car' || sp.kind === 'bus' || sp.kind === 'moto') && abs(c.speed) > 1.2;
+    PC.on = !!sp && (sp.kind === 'car' || sp.kind === 'bus' || sp.kind === 'moto') && Math.hypot(c.speed,c.kickX||0,c.kickZ||0) > 1.2;
     if (!PC.on) return;
-    PC.x = c.pos.x; PC.y = c.pos.y; PC.z = c.pos.z; PC.fx = -sin(c.yaw); PC.fz = -cos(c.yaw);
-    PC.hl = sp.length * .5; PC.hw = sp.width * .5; PC.v = c.speed;
+    Object.assign(PC, drivingBody(c,sp));
+    PC.v = c.speed;
   }
   // [BLDG-B] on a wall top chain (c.wy, regional-crowd.js wallLines): the walkway height at the walker's place on its chain; walking
   //   on from a chain end over the gap to the next piece of wall (a tower, a join) it keeps the last height (a._wyL); null off the walls
@@ -1872,15 +1881,12 @@ export function createNpcManager(
     const dx = a.x - PC.x, dz = a.z - PC.z;
     if (abs(dx) > 30 || abs(dz) > 30 || abs((a.y ?? PC.y) - PC.y) > 2.4) return 0;
     const sg = PC.v >= 0 ? 1 : -1, al = (dx * PC.fx + dz * PC.fz) * sg, sd = dx * PC.fz - dz * PC.fx, v = abs(PC.v);
-    if (al > -PC.hl - .3 && al < PC.hl + .35 && abs(sd) < PC.hw + .3 && v > 2.2) {
-      // 치임: 차 속도 방향으로 튕겨 나간 뒤 쓰러진다.
-      const push = v * .55, side = sd >= 0 ? 1 : -1;
-      a.kdT = 4.5 + min(3, v * .12); a.kdA = true; a.kdR = 0; a.kdS = -(4 + v * .3);
-      a.kdVx = PC.fx * sg * push + PC.fz * side * 1.6; a.kdVz = PC.fz * sg * push - PC.fx * side * 1.6; a.kdVy = 2.5 + v * .18;
+    const kick = pedestrianHit(a,dt);
+    if (kick) {
+      a.kdT = 4.5 + min(3, kick.vy * .4); a.kdA = true; a.kdR = 0; a.kdS = -kick.spin;
+      a.kdVx = kick.vx; a.kdVz = kick.vz; a.kdVy = kick.vy;
       a.y = (a.y ?? PC.y) + .2; a.wt = 0;
-      if (st.car) st.car.speed *= .82;
-      if (hitCd <= 0) { hitCd = 1.5; wanted.add(v > 9 ? 2 : 1, lifeText('rPed')); }
-      crash = { x: a.x, z: a.z, t: simT, a }; repAdd('x'); deed(a.npc?.uuid, 'x');
+      crash = { x: a.x, z: a.z, t: simT, a }; deed(a.npc?.uuid, 'x');
       return 1;
     }
     // 피하기: 앞 3~(3+0.9v)m 안, 차 폭 안쪽이면 한 번만 판정한다. 빠를수록 피하기 어렵다.
@@ -2029,6 +2035,7 @@ export function createNpcManager(
     ambE.nOth = n >> 1;
     const cj = globalThis.__game?.cj; ambE.avoid = cj?.avoid ? cj.avoid : null;
     ambE.car = PC.on ? PC : null;
+    ambE.pedestrianHit = pedestrianHit;
     ambE.low = low && !inNorth; // phones: a small far crowd in three body types (ambient-crowd AMB.lowN)
     amb.frame(dt, ambE, camera);
     ambE.netsChanged = false;
@@ -3046,6 +3053,8 @@ export function createNpcManager(
     } else if (pair.actor) pair.reset();
     // 가까운 시민은 플레이어와 같은 아바타 시스템으로 (npc-avatars.js, 번들 밖)
     pl?.props(all, isR, undefined, slots);
+    // Defer the bubble before recording a greeting as seen on landscape phones.
+    if (bubA && D.body.classList.contains?.('mb-land') && D.querySelector('#god-vg, #god-wish:not(.min), #hud.xp')) bubA = null;
     drawNear(dt, all, playerPos, low, bubA);
     if ((low || env?.quality === 'low') && !flyH) {
       const feetDown = walking && st?.onGround && !st.bike && !st.inCar && !st.seat && !globalThis.__game?.traffic?.riding;

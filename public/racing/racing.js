@@ -43,7 +43,10 @@ export function createRacingManager({ scene, st, env, streamer, heightAt, surfac
   $(RI[3]).onclick = () => toggleModal(false); $(RI[4]).onchange = e => { recTod = !!e.target.checked; };
   $(RI[5]).onclick = () => act && void startRace(act.circuit.id); $(RI[6]).onclick = () => stopRace();
 
+  const REC = { 440: 'race_beep', 880: 'race_go', 660: 'race_cp' }; // 녹음(public/sfx): 카운트다운, 출발, 체크포인트(990 Hz 둘째 음은 녹음에 들어 있음)
   const beep = (f, d = .12, type = RI[16], v = .08) => {
+    if (f === 990 && globalThis.__koopSfx?.cue?.('race_cp', 0, undefined, undefined, { own: true })) return;
+    if (REC[f] && globalThis.__koopSfx?.cue?.(REC[f], .5, undefined, undefined, { own: true })) return;
     try {
       const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
       (aCtx ||= globalThis.__koopAC ||= new AC()).resume?.().catch?.(() => {});
@@ -200,7 +203,7 @@ export function createRacingManager({ scene, st, env, streamer, heightAt, surfac
     if (!act) return; act.phase = RI[23]; st.car.raceLock = true;
     const c = act.circuit, tot = act.elapsed, pbs = ldPB(), prev = pbs[c.id], isNew = prev == null || tot < prev;
     if (isNew) { pbs[c.id] = +tot.toFixed(3); svJ(PB_KEY, pbs); }
-    RM.fanfare.forEach((f, i) => sched(() => beep(f, i === 3 ? .28 : .12), i * 110));
+    if (!globalThis.__koopSfx?.cue?.('race_fanfare', .55, undefined, undefined, { own: true })) RM.fanfare.forEach((f, i) => sched(() => beep(f, i === 3 ? .28 : .12), i * 110));
     const delta = prev != null ? fmt(RC.pbT, { c: RI[tot <= prev ? 24 : 25], s: tot <= prev ? '-' : '+', d: Ma(tot - prev).toFixed(3) }) : `<span>Par ${fmtT(c.parSec || 55)}</span>`;
     const nx = circuits[(circuits.findIndex(x => x.id === c.id) + 1) % circuits.length];
     finEl.innerHTML = fmt(RM.finTpl, { nameKo: c.nameKo, nameEn: c.nameEn, rec: isNew ? RM.newPb : '', time: fmtT(tot), delta, top: Mr(act.pk), drift: Mr(act.dp), nextKo: nx.nameKo });

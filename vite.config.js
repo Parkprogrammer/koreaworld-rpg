@@ -43,15 +43,22 @@ const OUTPUT_COMMENTS = { legal: true, annotation: false, jsdoc: false };
 // Emit the module worker in the same build graph as the page so both can
 // import the same hashed geometry utilities from the browser cache.
 function sharedChunkWorkerPlugin() {
-  const workerUrl = "new URL('./chunk-worker.js', import.meta.url)";
+  const entries = [
+    ['/src/streamer.js', 'chunk-worker'],
+    ['/src/chunk-worker.js', 'station-spans'],
+    ['/src/map-base.js', 'map-worker'],
+  ];
   return {
     name: 'seoul-shared-chunk-worker',
     apply: 'build',
     enforce: 'pre',
     transform(code, id) {
-      if (!id.endsWith('/src/streamer.js') || !code.includes(workerUrl)) return;
-      const worker = path.join(path.dirname(id), 'chunk-worker.js');
-      const ref = this.emitFile({ type: 'chunk', id: worker, name: 'chunk-worker' });
+      const name = entries.find(([file]) => id.endsWith(file))?.[1];
+      if (!name) return;
+      const workerUrl = `new URL('./${name}.js', import.meta.url)`;
+      if (!code.includes(workerUrl)) return;
+      const worker = path.join(path.dirname(id), name + '.js');
+      const ref = this.emitFile({ type: 'chunk', id: worker, name, preserveSignature: 'strict' });
       return { code: code.replace(workerUrl, `import.meta.ROLLUP_FILE_URL_${ref}`), map: null };
     },
   };

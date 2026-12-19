@@ -2,6 +2,7 @@
 import * as THREE from '../three-ns.js';
 import { prepareLandmarkMaterial } from '../surface-highlights.js';
 import { warmObj } from '../zero-hitch.js';
+import { hasFixedGround } from './ground-reference.js';
 import { updateParkRide } from './park-motion.js';
 import { tex } from '../shell-pool.js'; // 멀티 드로우 텍스처 공유(부팅 streamer 청크)
 import { SEOUL_ORIGIN, SEOUL_HERO_LANDMARKS, GOCHEOK_DOME_FOOTPRINT, GOCHEOK_DOME_PLINTH_SCALE, LANDMARK_DEM_Y } from '../districts.js';
@@ -864,7 +865,6 @@ const HERO_REGIONS = {
   'peace-gate': loadSoutheast,
   'kspo-dome': loadSoutheast,
   'jamsil-stadium': loadSoutheast,
-  'sebit': loadSoutheast,
   'dmc-mbc': loadWest,
   'worldcup': loadWest,
   'dokripmun': loadCityHall,
@@ -1260,7 +1260,7 @@ export function createLandmarkManager({
   coll = null,
   // 저사양(모바일)에서는 상세 메시 반경을 줄여 draw call과 메모리를 아낀다. 밖은 원거리 실루엣(배치 1개)
   nearScale = null,
-  // 저사양에서 같은 셰이더 부품을 한 메시로 합칠지 (merge-glb.js)
+  // 같은 셰이더 부품을 한 메시로 합칠지 (merge-glb.js). 게임은 모든 기기에서 켬(Mac 강남: draw 204 -> 183, render 6.3 -> 5.6 ms), 테스트는 부품별 이름을 보므로 끔
   mergeParts = null,
   shadowMap = null,
   zeroHitch = null,
@@ -1274,7 +1274,7 @@ export function createLandmarkManager({
   const glassTex = createGlassFacadeTextures();
   const mats = createSharedMaterials(glassTex);
   // Restore the authored LED and floodlight colors in the existing shared glow pass.
-  const nightGlowTint = { value: 0 };
+  const nightGlowTint = { value: 0 }, screenTime = { value: 0 };
   mats.glow.onBeforeCompile = shader => {
     shader.uniforms.uNightGlowTint = nightGlowTint;
     shader.fragmentShader = shader.fragmentShader
@@ -1374,7 +1374,7 @@ export function createLandmarkManager({
       z,
       demY,
       y: demY,
-      demSynced: !!meta.water,
+      demSynced: !!meta.water || hasFixedGround(meta.id),
       nearRadius: meta.near ?? 2300,
       pre: meta.pre ?? 700, ev: meta.ev ?? 1500, // 거리 소품 히어로는 짧게 미리 받고 빨리 비운다 (메모리, 로드 몰림 완화)
       farRadius: 24000,
@@ -1544,11 +1544,12 @@ export function createLandmarkManager({
           gltf.scene.traverse(o => {
             if (!o.isMesh) return;
             for (const m of [].concat(o.material)) {
-              if (m && m.onBeforeCompile === THREE.MeshStandardMaterial.prototype.onBeforeCompile) prepareLandmarkMaterial(m);
+              if (m && m.onBeforeCompile === THREE.MeshStandardMaterial.prototype.onBeforeCompile) prepareLandmarkMaterial(m, undefined, screenTime);
             }
           });
-          // 저사양(휴대폰)은 같은 셰이더,같은 텍스처를 쓰는 부품을 한 번에 그린다(부품별 거칠기,금속성,발광색,UV 변환은 셰이더 배열, 화면 같음)
-          const mg = (globalThis.__koopLmMerge ?? (mergeParts?.() ? 1 : 0)) && !e.ride && !gltf.animations.length && !(FIT_ID.test(e.id) || e.id.startsWith('palace-hanok-bukchon-') || FIT_TILT.has(e.id) || e.fitProps);
+          // 거리 모델(*-street)은 부품 재질 이름을 다른 모듈이 찾으므로(media-poles 화면, street-clear) 그대로 둔다
+          // 같은 셰이더,같은 텍스처를 쓰는 부품을 한 번에 그린다(부품별 거칠기,금속성,발광색,UV 변환은 셰이더 배열, 화면 같음)
+          const mg = (globalThis.__koopLmMerge ?? (mergeParts?.() ? 1 : 0)) && !e.ride && !/street$/.test(e.id) && !gltf.animations.length && !(FIT_ID.test(e.id) || e.id.startsWith('palace-hanok-bukchon-') || FIT_TILT.has(e.id) || e.fitProps);
           const MM = mg ? await import('./merge-glb.js').catch(() => null) : null;
           await warmObj(gltf.scene);
           const g = gltf.scene;
@@ -1693,6 +1694,7 @@ export function createLandmarkManager({
   let fitTick = 0;
   function update(pos, camera = null, elapsed = 0) {
     fitTick++;
+    screenTime.value = elapsed;
     if (disposed || !pos) return;
     let frustum = null;
     if (camera?.isCamera) {
@@ -1746,6 +1748,9 @@ export function createLandmarkManager({
       else if (e.fitMs && !e.fit && isNear && e.nearLoaded && (fitTick + i) % 120 === 0) tryFit(e, e.nearGen);
       if (e.water && isNear) {
         e.nearGroup.position.y = e.demY + Math.sin(elapsed * 1.3) * 0.06;
+        for (const mesh of e.nearGroup.children) {
+          if (mesh.userData.distant) mesh.geometry.setDrawRange(0, distanceSquared < 650 ** 2 ? Infinity : mesh.userData.distant);
+        }
       }
 
       const evictR = pre + e.ev;
@@ -1756,7 +1761,9 @@ export function createLandmarkManager({
         loadNear(e);
       }
       // 히어로 청크 도착 전에는 원거리 실루엣을 유지해 빈 화면(팝 홀)을 막는다
-      const showNear = isNear && e.nearLoaded;
+      // A façade relies on the chunk for its ground floor, solid roof and doors.
+      const showNear = isNear && e.nearLoaded && (!e.hostChunk ||
+        pbrSource?.isChunkLoaded?.(e.hostChunk[0], e.hostChunk[1], true) !== false);
       let inView = true;
       const isFar = !showNear && e.farMesh && distanceSquared < e.farRadius * e.farRadius;
       if (frustum && (showNear || isFar)) {
@@ -1833,7 +1840,7 @@ export function createLandmarkManager({
           if ((az > lz) !== (bz > lz) && lx < (bx - ax) * (lz - az) / (bz - az) + ax) inside = !inside;
         }
         if (!inside) continue;
-        const y = d != null ? heightAt(x, z) + d : e.y + (s ? s[0] + s[1] * (lz + s[2]) + (s[3] || 0) * lx : h);
+        const y = d != null ? heightAt(x, z) + d : (e.water ? e.nearGroup.position.y : e.y) + (s ? s[0] + s[1] * (lz + s[2]) + (s[3] || 0) * lx : h);
         if (y <= curY + step && y > best) best = y;
       }
     }

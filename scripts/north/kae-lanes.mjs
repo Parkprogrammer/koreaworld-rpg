@@ -12,6 +12,8 @@ const art={
   shrine:[99,59,149,119],
   glass:[154,59,196,119], fret:[201,59,252,119],
   pans:[4,124,124,143], glazed:[129,124,252,143],
+  darkEnd:[3,126,14,138], redEnd:[128,126,139,138], shortRafters:[129,148,161,177],
+  darkSet:[3,124,39,143], redSet:[128,124,164,143],
   lotus:[4,148,124,177], rafters:[129,148,252,177],
   clay:[4,182,77,252], tablet:[82,182,160,203], mineral:[82,208,160,252],
   paper:[165,182,217,252], screen:[222,182,252,252]
@@ -118,11 +120,76 @@ function tileCorner(m,p,q){
   m.beam(a,tip,.157,white);
 }
 
+// Each of the short street gates is only a few metres wide. Lay out a
+// short run of roll tiles per section and leave the split shingles flat.
+function doorEave(m,p,q,ceramic,shale,painted){
+  const base=(t,y,d)=>[p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t+y,p[2]+d];
+  const l=base(0,-.081,.076),r=base(1,-.081,.076);
+  m.face(p,q,r,l,shale?dove:ceramic?0x864637:0x555352);
+  m.face(l,r,base(1,-.139,.022),base(0,-.139,.022),painted?jade:dark);
+  patch(m,base(0,-.139,.022),base(1,-.139,.022),[q[0],q[1]-.164,.484],
+    [p[0],p[1]-.164,.484],'shortRafters',painted?0x89aa98:0xe4d6c4);
+  const n=shale?2:3;
+  for(let i=0;i<n;i++){
+    const t=(i+.5)/n,u=t-.102,v=t+.102;
+    if(shale){
+      m.face(base(u-.041,-.076,.089),base(v+.101,-.087,.113),
+        base(v+.103,.035,-.044),base(u,.046,-.099),t<.5?0x898580:0x756e65);
+    }else{
+      const a=base(u,-.106,.125),b=base(v,-.106,.125);
+      const c=base(v-.011,.052,.165),d=base(u+.011,.052,.165);
+      const tail=base(t,.124,-.273);
+      patch(m,a,b,c,d,ceramic?'redEnd':'darkEnd');
+      m.tri(a,d,tail,ceramic?0x874136:0x555454);
+      m.tri(b,c,tail,ceramic?0x7c3921:0x48494a);
+      m.tri(c,d,tail,ceramic?0xa76144:0x807f79);
+    }
+    const a=base(t-.059,-.203,.072),b=base(t+.059,-.203,.072);
+    m.face(a,b,base(t+.056,-.118,.089),base(t-.056,-.118,.089),painted?0xe4ceb2:0xaa957d);
+  }
+}
+
+// The two house fronts bordering the open gutter expose the sawn rafter
+// ends from below. Keep the rear and courtyard runs on the simpler finish.
+function laneJoists(m,p,q){
+  const at=(t,w,h,d)=>[p[0]+(q[0]-p[0])*t+w,p[1]+(q[1]-p[1])*t+h,p[2]+d];
+  m.face(at(0,0,-.234,.014),at(1,0,-.234,.014),at(1,0,-.183,.014),at(0,0,-.183,.014),dark);
+  for(let i=0;i<5;i++){
+    const t=.05+.2*i;
+    const l=at(t,-.051,-.272,.061),r=at(t,.051,-.272,.061);
+    const a=at(t,-.051,-.313,-.402),b=at(t,.051,-.313,-.402);
+    const u=at(t,-.045,-.177,.061),v=at(t,.045,-.177,.061);
+    m.face(l,r,v,u,0xc9b89e);
+    m.face(l,r,b,a,wood);
+    m.tri(a,l,u,0x654331);
+    m.tri(b,r,v,0x493529);
+  }
+}
+
+
+// Blue gable fields with an ochre centre and a pale return on the rake.
+// Ornament within the small inset is indistinct in the street photograph.
+function blueGable(m,p,q,tip,s){
+  const a=(t,u,z)=>{
+    const k=mix(mix(p,q,t),tip,u);
+    return [k[0]+s*z,k[1],k[2]];
+  };
+  m.tri(p,q,tip,0x496f78);
+  m.tri(a(.046,.132,.023),a(.954,.132,.023),a(.5,.876,.023),0x478490);
+  m.tri(a(.197,.129,.072),a(.803,.129,.072),a(.5,.72,.072),0xaa7541);
+  m.tri(a(.293,.162,.102),a(.707,.162,.102),a(.5,.61,.102),0xd9a85f);
+  const x=tip[0]+s*.068;
+  m.ring(x,0,.072,.075,tip[1]-.016,.082,.086,tip[1]+.155,0xe2caa5,6,null);
+  m.ring(x,0,.093,.09,tip[1]+.124,.041,.045,tip[1]+.233,dark,5,null);
+}
+
+
 // Traditional ridged roofs have a kicked-up eave. On a hip-and-gable roof,
 // only the lower slope narrows, leaving a decorated triangular panel above.
 function roof(m,w,d,y,h,type='hip',finish='tile',tone=1){
   const a=w/2,b=d/2,temple=finish==='temple',ceramic=finish==='clay',palace=ceramic&&w>5;
   const domestic=finish==='domestic';
+  const door=m.near&&m.site.key==='janamgol'&&w<3.5&&d<2;
   const gable=type==='gable',half=type==='half',shale=finish==='shale';
   const dressed=palace&&m.near;
   const f=half?(dressed?.362:.46):1,inset=gable?0:Math.min(a*.49,b*(half?(dressed?.23:palace?.29:.47):.71));
@@ -134,13 +201,15 @@ function roof(m,w,d,y,h,type='hip',finish='tile',tone=1){
   const n=m.near?2*Math.max(2,Math.ceil(w/5.5)):2;
   const rows=m.near?[0,f===1?.48:f,1]:half?[0,f,1]:[0,1];
   function tile(p,q,r,t){
-    if(m.near&&(ceramic||shale))patch(m,p,q,r,t,finish,tint(0xffffff,tone));
+    if(door&&!shale)m.face(p,q,r,t,col,TEX.tile,[[.06,0],[.435,0],[.435,1],[.06,1]]);
+    else if(m.near&&(ceramic||shale))patch(m,p,q,r,t,finish,tint(0xffffff,tone));
     else m.face(p,q,r,t,col,m.near?TEX.tile:0);
   }
   function verge(p,q,r,t){
     const lo=down(p,battens),hi=down(q,battens);
-    patch(m,lo,hi,q,p,ceramic?'glazed':'pans');
-    patch(m,lo,hi,t,r,'rafters',temple?0xbddad0:0xd4cdbe);
+    if(door&&shale)m.face(lo,hi,q,p,dove);
+    else patch(m,lo,hi,q,p,door?(ceramic?'redSet':'darkSet'):(ceramic?'glazed':'pans'));
+    patch(m,lo,hi,t,r,door?'shortRafters':'rafters',temple?0xbddad0:0xd4cdbe);
   }
   for(const s of both){
     for(let i=0;i<n;i++){
@@ -151,7 +220,9 @@ function roof(m,w,d,y,h,type='hip',finish='tile',tone=1){
       }
       if(m.near){
         const p=point(s,u,0),q=point(s,v,0);
-        verge(p,q,[a*u,y-battens,s*b*.53],[a*v,y-battens,s*b*.53]);
+        if(door&&s>0)doorEave(m,p,q,ceramic,shale,domestic);
+        else verge(p,q,[a*u,y-battens,s*b*.53],[a*v,y-battens,s*b*.53]);
+        if(finish==='street'&&s>0)laneJoists(m,p,q);
         if(dressed&&(i===0||i===n-1))tileCorner(m,i?q:p,i?p:q);
         if(temple)patch(m,down(p,battens*1.53),down(q,battens*1.53),down(q,battens),down(p,battens),'lotus');
       }
@@ -191,7 +262,8 @@ function roof(m,w,d,y,h,type='hip',finish='tile',tone=1){
         if(dressed)pediment(m,p,q,tip,s);
         else if(m.near){
           const [x,v,u,l]=art[domestic?'fret':'lotus'];
-          m.tri(p,q,tip,domestic?0x79b4a9:0xffffff,TEX.clock,[uv(x,l),uv(u,l),uv((x+u)/2,v)]);
+          if(door&&domestic)blueGable(m,p,q,tip,s);
+          else m.tri(p,q,tip,domestic?0x79b4a9:0xffffff,TEX.clock,[uv(x,l),uv(u,l),uv((x+u)/2,v)]);
           m.beam(p,q,battens*.9,domestic?wood:red);
           for(const e of [p,q]){
             m.beam(e,tip,battens*1.27,crest);
@@ -256,6 +328,14 @@ function branches(m,x,z,y,h,r,w){
       m.beam(p,t,r*.56,0x5d4536,3);
       m.tri([t[0]-.047,t[1],t[2]],[t[0]+.05,t[1],t[2]],
         [t[0]+w*.29*cos(a+.71),t[1]+w*.36,t[2]+w*.32*sin(a+.71)],wood);
+      if(m.site.key==='janamgol'){
+        const k=mix(p,t,.711);
+        const tip=[k[0]+w*.42*cos(a-.82),k[1]+w*.263,k[2]+w*.417*sin(a-.82)];
+        m.tri([k[0],k[1],k[2]-.046],[k[0],k[1],k[2]+.041],tip,0x524434);
+        const d=mix(k,tip,.651);
+        m.tri([d[0]-.032,d[1],d[2]],[d[0]+.036,d[1],d[2]],
+          [tip[0]-.177,tip[1]+.371,tip[2]-.164],0x645041);
+      }
     }
     m.foliage(()=>{
       if(s)crown(m,p[0],p[2],y+h*.41,w*.75,h*.42,s>0?0x54713d:0x405f3b);
@@ -337,7 +417,7 @@ function brickFlue(m,x,y,h){
 
 // Single-storey dwelling. The supplied length is along the eave and the
 // front faces local south. Shorter runs represent the returns of L and U plans.
-function house(m,x,z,w,d,y,angle,kind=0){
+function house(m,x,z,w,d,y,angle,kind=0,street=false){
   const h=kind===2?2.7:kind===1?3.36:3.05;
   const body=w-.85,depth=d-.97,top=y+h,hip=kind===1||kind===3;
   const roofType=hip?'hip':'gable',shale=kind===2||kind===4,row=shale&&w>15;
@@ -389,19 +469,62 @@ function house(m,x,z,w,d,y,angle,kind=0){
       }
     }
     roof(m,w,d,top,shale?d*.208:Math.min(2.38,d*.323),roofType,
-      shale?'shale':'tile',.96+.16*cos(w+x));
+      shale?'shale':street?'street':'tile',.96+.16*cos(w+x));
   });
 }
+// Dressed stones on the level side, split fieldstone where the road
+// drops below the courtyard. Stagger the joints of consecutive courses.
+function plinth(m,x,w,s,low,high,seed){
+  const n=Math.max(1,Math.ceil((high-low)/.427)),rise=(high-low)/n;
+  const p=(u,y,d=.226)=>[x+u,y,s*d];
+  m.face(p(-w/2,low,.185),p(w/2,low,.185),p(w/2,high,.185),p(-w/2,high,.185),0x655f54);
+  for(let j=0;j<n;j++){
+    const y=low+j*rise,t=y+rise,f=sin(seed*1.74+j*2.91),mid=w*f*.136;
+    const pieces=w>.76?[[-w*.5,mid],[mid,w*.5]]:[[-w*.5,w*.5]];
+    for(const [a,b] of pieces){
+      const v=cos(seed*4.936+b*2.783+j*1.31),chip=.046+.031*v;
+      const c=tint(0xeee6d5,.934+.108*v);
+      const l=p(a+.018,y+.023),r=p(b-.014,y+.011,.236);
+      const u=p(b-.025,t-.013,.242),k=p(a+chip,t-.011,.224);
+      patch(m,l,r,u,k,'mineral',c);
+      if(n>1){
+        m.tri(p(a+.012,t-.084,.213),k,l,0x8e8677);
+        m.tri(u,r,p(b-.003,y+.117,.202),0x786f5f);
+      }
+    }
+  }
+  const a=-w*.5+.016,b=w*.5-.016;
+  m.face(p(a,high-.017,.248),p(b,high-.017,.248),p(b,high+.042,.248),p(a,high+.042,.248),stone);
+  m.face(p(a,high+.042,.248),p(b,high+.042,.248),p(b,high+.076,.118),p(a,high+.076,.118),granite);
+}
+
+// An exposed board under a narrow run of tiled coping. A few rolls catch
+// the light above the flatter troughs where the brick piers interrupt them.
+function coping(m,x,w,y,s){
+  const a=x-w/2,b=x+w/2;
+  const p=(u,h,d)=>[u,y+h,s*d];
+  patch(m,p(a,-.039,.271),p(b,-.039,.271),p(b,.087,.259),p(a,.087,.259),'pans',0xd1cabb);
+  m.face(p(a,-.039,.271),p(b,-.039,.271),p(b,.013,.188),p(a,.013,.188),dove);
+  if(w<1.4)return;
+  for(const i of [1,4,7]){
+    const u=a+w*(i+.486)/10;
+    const l=p(u-.058,.062,.264),r=p(u+.058,.062,.264);
+    const tip=p(u,.139,.26),tail=p(u,.228,.015);
+    m.tri(l,r,tip,0x646462);
+    m.tri(tip,l,tail,0x6b6c6a);
+    m.tri(tip,r,tail,0x555352);
+  }
+}
+
+
 // The main alley climbs across level house plots. A stepped foot of cut
 // stone meets the sloping lane under the smaller brickwork or lime plaster.
 function streetWall(m,x,z,w,y,h,brick){
   const s=z<3?1:-1,n=Math.ceil(w/1.31),bay=w/n;
   const foot=i=>Math.min(y-.12,laneY(x+i*bay)-.137);
-  const wash=tint(0xece1cd,.89+.086*sin(x));
   for(let i=0;i<n;i++){
     const u=bay*(i+.5)-w/2,l=Math.min(foot(i),foot(i+1));
-    panel(m,u,s*.19,bay-.032,l,y+.209-l,'mineral',tint(wash,1+.05*sin(i+x)));
-    panel(m,u,s*.224,bay,y+.204,.033,'mineral');
+    plinth(m,u,bay,s,l,y+.192,i+x);
   }
   const top=y+h-.121;
   if(brick){
@@ -414,13 +537,13 @@ function streetWall(m,x,z,w,y,h,brick){
   const nCap=Math.max(1,Math.ceil(w/2.46));
   for(let j=0;j<nCap;j++){
     const u=(j+.5)*w/nCap-w*.5;
-    panel(m,u,s*.254,w/nCap,y+h-.044,.13,'pans',0xc7bfb1);
+    coping(m,u,w/nCap,y+h,s);
   }
   // Broad brick piers carry a few of the little chimney stacks.
   if(w>4.5&&cos(x+z)>.27){
     const a=w*.158*(x<0?-1:1);
     const t=top+.986;
-    shaft(m,a,0,.372,.451,y-.25,t,0x6d4b3f);
+    shaft(m,a,0,.372,.34,y-.25,t,0x6d4b3f);
     for(const d of both){
       for(let i=0;i<3;i++){
         const b=Math.max(y+.24,t-1.012*(i+1));
@@ -428,7 +551,7 @@ function streetWall(m,x,z,w,y,h,brick){
       }
       for(const s of both){
         const x=a+s*.182,u=a+s*.149;
-        m.face([u,y+.24,d*.207],[x,y+.24,d*.304],[x,t,d*.304],[u,t,d*.207],0x734637);
+        m.face([u,y+.24,d*.153],[x,y+.24,d*.304],[x,t,d*.304],[u,t,d*.153],0x734637);
       }
     }
     m.box(a,0,.432,.664,t-.17,t-.096,dark);
@@ -437,8 +560,27 @@ function streetWall(m,x,z,w,y,h,brick){
   }
 }
 
+// The exposed pivot carries two iron sleeves. The lower diagonal brace on
+// the reverse of the door remains visible from the courtyard.
+function ironwork(m,s,y){
+  const h=-s*.116,flat=0x544537;
+  for(const k of [.292,1.906]){
+    m.ring(h,.146,.064,.066,y+k-.061,.064,.066,y+k+.122,flat,5,null);
+    const x=-s*.359,t=y+k+.042;
+    m.face([x-.036,t,.124],[x,t-.036,.124],[x+.036,t,.124],[x,t+.036,.124],0xb5995a);
+  }
+  const back=(x,b,z=-.112)=>[-s*x,y+b,z];
+  m.face(back(.094,.365),back(.222,.365),back(.948,1.822),back(.831,1.822),0x57382a);
+  m.face(back(.094,.365),back(.831,1.822),back(.831,1.822,-.054),back(.094,.365,-.054),0x442c21);
+  const v=-s*.826,p=y+1.13;
+  m.face([v-.102,p,.122],[v,p-.119,.122],[v+.102,p,.122],[v,p+.121,.122],0x524235);
+  m.face([v-.057,p,.14],[v,p-.059,.14],[v+.057,p,.14],[v,p+.059,.14],0x927241);
+}
+
+
 // A ring with a real opening, a keeper and two external wrought straps.
 function fittings(m,s,y,colour){
+  if(m.site.key==='janamgol')ironwork(m,s,y);
   for(const d of both)panel(m,-s*.52,d*.074,1.03,y+.044,2.16,s<0?'left':'right',colour);
   const u=-s*.826,h=y+1.032;
   const at=(i,r)=>[u+cos(i*.25*PI)*r,h+sin(i*.25*PI)*r,.156];
@@ -473,7 +615,7 @@ function gateHead(m,y,special){
 
 function boundary(m,x,z,u,v,y,h=1.68,brick=false,street=false){
   span(m,x,z,u,v,w=>{
-    mass(m,0,0,w,.25,y-1.36,y+h,white);
+    mass(m,0,0,w,.25,y-1.36,y+h,m.near&&street?tint(white,.955+.039*sin(x)):white);
     if(!m.near)return;
     m.box(0,0,w,.31,y-.58,y+.24,dove,TEX.stone,.63,.28);
     m.box(0,0,w,.4,y+h-.03,y+h+.085,wood);
@@ -636,6 +778,52 @@ function level(x){
   return 4.84;
 }
 const laneY=x=>Math.round(level(x)*50)/50;
+// A continuous open channel lies between the higher laneside kerb and a
+// narrower line of stones against the walls. Only the lip stands above the
+// footway. Tread heights retain the existing street profile.
+function kerb(m,x,y,next,z,s,a,b){
+  const seed=x+2*s;
+  const p=(x,d,h)=>[x,y+h,z+s*d];
+  const c=tint(0xb4a992,.93+.07*cos(seed*1.561));
+  const a1=p(a,-.073,.039),b1=p(b,-.073,.039),a2=p(a,.037,.039),b2=p(b,.037,.039);
+  m.face(a1,b1,b2,a2,c);
+  m.face(a2,b2,p(b,.071,.002),p(a,.071,.006),tint(c,.83));
+  m.face(a1,b1,p(b,-.073,-.032),p(a,-.073,-.032),dove);
+  if(next>y+.001&&b===x+.5){
+    const h=next-y;
+    m.face(p(b,-.073,h),p(b,.071,h),p(b,.029,h+.039),p(b,-.073,h+.039),stone);
+  }
+  for(const v of [a,b])if(Math.abs(v-x)<.49){
+    m.face(p(v,-.073,-.025),p(v,.071,-.025),p(v,.031,.039),p(v,-.073,.039),stone);
+  }
+  if(s>0&&cos(1.61*x)<-.206){
+    m.tri(p(a+.01,-.06,.065),p(a+.244,.032,.066),p(a+.053,.034,.065),tint(c,.72));
+  }
+}
+
+// Leave pockets of damp sediment, reed tips and small glints between the
+// solid thresholds. Keep all low detail below the crowns of the kerbs.
+function rill(m,x,t){
+  const near=4.107+.037*cos(x*.617),far=4.387+.054*sin(x*.8);
+  const wet=(u,v)=>[x+u,t+.028,v];
+  m.face(wet(-.5,near),wet(.5,near-.011),wet(.5,far),wet(-.5,far+.013),0x596656);
+  if(sin(2.31*x)<-.06){
+    const z=4.194+.063*cos(x);
+    m.tri([x-.38,t+.057,z],[x+.191,t+.057,z+.055],[x-.11,t+.057,z+.088],0x859187);
+  }
+  if(sin(x*2.71)<.527)return;
+  const z=4.403-.026*cos(2*x);
+  m.tri([x-.357,t+.074,z+.061],[x-.113,t+.063,z-.063],[x+.12,t+.073,z+.046],0x79755a);
+  m.foliage(()=>{
+    for(const s of both){
+      const p=x-.11+s*.049;
+      m.tri([p-.066,t+.054,z],[p+.06,t+.046,z-.041],[p+s*.141,t+.187,z-.06],s>0?0x65723b:0x787d46);
+    }
+  });
+}
+
+
+const coverCentres=[-64.5,-57.5,-40.5,-22.5,-10.5,1.5,12.5,20.5];
 function lane(m){
   if(!m.near){
     for(let i=1;i<profile.length;i++){
@@ -650,31 +838,56 @@ function lane(m){
     const y=laneY(x),v=tint(earth,1+.029*sin(x*.33));
     const drain=Math.max(-4.84,y-.2);
     const next=x<25?laneY(x+1):4.6;
-    const ledge=(z,d,y,t,col)=>{
-      flat(m,x,z,1,d,y,col);
+    // Cut stonework back to each cover. On a hill the next kerb can
+    // otherwise poke through the outermost plank.
+    const entry=coverCentres.find(g=>Math.abs(g-x)<=1);
+    const offset=entry==null?null:x-entry;
+    const a=x-.5+(offset===1?.26:0),b=x+.5-(offset===-1?.26:0);
+    const under=offset===0||offset===-1;
+    const ledge=(z,d,y,t,col,riser)=>{
+      const p=z-d/2,q=z+d/2;
+      const shoulder=z===2.56&&next-y>.079&&x<=24&&offset==null;
+      const crest=shoulder?y+.04:y;
+      // A worn bevel on the high side softens the visual break between
+      // consecutive metre-long treads. Keep the centre and thresholds level.
+      if(shoulder){
+        flat(m,x-.091,z,.818,d,y,col);
+        m.face([x+.318,y,p],[x+.5,crest,p],[x+.5,crest,q],[x+.318,y,q],tint(col,.982));
+      }else if(offset==null||z===4.245)flat(m,x,z,1,d,y,col);
+      else{
+        const lip=Math.max(p,3.805);
+        if(p<lip)flat(m,x,(p+lip)*.5,1,lip-p,y,col);
+        if(offset!==0)flat(m,(a+b)/2,(lip+q)*.5,b-a,q-lip,y,col);
+      }
       m.tread(x,z,1,d,y);
-      if(t>y+.005)m.face([x+.5,y,z-d/2],[x+.5,y,z+d/2],[x+.5,t,z+d/2],[x+.5,t,z-d/2],stone);
+      const end=under&&z!==4.245?3.805:q;
+      if(t>crest+.005&&p<end)m.face([x+.5,crest,p],[x+.5,crest,end],[x+.5,t,end],[x+.5,t,p],riser);
     };
-    ledge(2.56,2.95,y,next,v);
-    ledge(4.71,.5,y,next,stone);
-    ledge(4.245,.43,drain,Math.max(-4.84,next-.2),0x3c4842);
+    ledge(2.56,2.95,y,next,v,tint(v,1.153));
+    ledge(4.71,.5,y,next,stone,dove);
+    ledge(4.245,.43,drain,Math.max(-4.84,next-.2),0x41473f,0x55574f);
     for(const z of [4.035,4.46])m.face([x-.5,drain,z],[x+.5,drain,z],[x+.5,y,z],[x-.5,y,z],dove);
-    if(m.near){
-      for(const z of [3.95,4.525])m.box(x,z,.992,.14,y-.13,y+.042,0x9b9282);
-      if(cos(x)>.3)flat(m,x+.12,4.23,.38,.05,drain+.023,0x78877e);
-      const grit=1.65+.064*sin(x);
-      flat(m,x+.083,grit,.6+.2*sin(x*5),.28,y+.022,0xae9876);
-      flat(m,x-.247,3.58,.32,.126,y+.023,0xb19d7a);
-      if(cos(2*x)>.46)flat(m,x-.13,3.06,.15,.087,y+.023,0xa7916c);
-      if(x>5||sin(x*2)>.73)flat(m,x,2.56,.054,2.69,y+.022,0x9e8b70);
-      if(x>8)m.box(x+.475,2.54,.05,2.68,y-.052,y+.022,0xafa18b);
+    if(offset!==0){
+      kerb(m,x,y,next,3.95,1,a,b);
+      kerb(m,x,y,next,4.525,-1,a,b);
     }
+    if(offset==null)rill(m,x,drain);
+    if(x>25)continue;
+    const grit=1.65+.064*sin(x);
+    m.face([x-.266,y+.023,grit-.16],[x+.321,y+.023,grit-.117],
+      [x+.276,y+.023,grit+.09],[x-.296+.101*sin(x*5),y+.023,grit+.128],0xae9876);
+    m.tri([x-.443,y+.026,3.51],[x+.32,y+.026,3.656],[x-.178,y+.026,3.721],0xb19d7a);
+    if(cos(2*x)>.46)flat(m,x-.13,3.06,.15,.087,y+.023,0xa7916c);
+    if(x>5||sin(x*2)>.73)flat(m,x,2.56,.054,2.69,y+.022,0x9e8b70);
   }
 }
 function creeper(m,x,z,y){
   if(!m.near)return;
   const s=z>3?-1:1;
-  m.beam([x-.39,y,z+s*.239],[x,y+1.41,z+s*.245],.066,0x665437);
+  const root=Math.min(y,laneY(x-.39))-.068;
+  m.beam([x-.39,root,z+s*.267],[x,y+1.41,z+s*.245],.066,0x665437);
+  const crotch=[x-.167,y+.814,z+s*.242];
+  m.tri([x-.244,y+.643,z+s*.269],crotch,[x-.972,y+1.311,z+s*.219],0x604934);
   for(const k of both)m.beam([x,y+1.41,z+s*.177],[x+k*1.556,y+1.84,z+s*.25],.051,0x695533);
   for(let j=-3;j<=3;j++){
     const u=x+j*.489,h=.27+.22*cos(j*2+x);
@@ -683,18 +896,67 @@ function creeper(m,x,z,y){
     const p=[u,y+1.87,z+s*.27];
     m.beam(p,[u-.13,y+1.38-h,z+s*.22],.044,0x586142);
     m.beam(p,[u,y+1.41+.43*Math.abs(j)*.489/1.556,z+s*.21],.043,0x695533);
-    for(let i=0;i<3;i++){
-      const a=u-.05*i,v=y+1.67-i*.18,c=i%2?1:-1;
-      m.foliage(()=>m.tri([a,v,z+s*.27],[a+.22*c,v+.062,z+s*.3],[a+.16*c,v-.2,z+s*.26],0x607432));
-    }
+    const vine=(w,t,d)=>[u+w,y+t,z+s*d];
+    m.tri(vine(-.132,1.41-h,.23),vine(-.057,1.462-h,.237),vine(.087,.92-h,.279),0x5f533d);
+    m.foliage(()=>{
+      patch(m,vine(-.176,1.316-h,.27),vine(.068,1.481-h,.318),
+        vine(.243,1.787,.37),vine(-.332,1.726,.346),'leaves',0xb7c988);
+      for(let i=0;i<4;i++){
+        const a=-.045*i,v=1.67-i*.172,c=i%2?1:-1;
+        const left=vine(a,v,.331),tip=vine(a+.176*c,v-.205,.352);
+        m.tri(left,tip,vine(a+.057*c,v-.168,.385),0x506631);
+        m.tri(left,tip,vine(a+.191*c,v+.007,.368),0x758b43);
+      }
+    });
   }
 }
+// The lane passes over the water at each doorway. On the timber covers
+// the boards span the gutter and are pinned to the two crosspieces.
 function laneBridge(m,x,y){
   deck(m,x,4.43,1.52,1.25,y+.074,y-.025,0xbaaf98);
-  if(m.near)for(const a of [-.49,0,.49]){
-    m.box(x+a,4.425,.463,1.21,y+.074,y+.106,tint(0x9b8162,1+a*.085));
+  if(!m.near)return;
+  const solid=x===-57.5||x===12.5||x===-10.5;
+  // On the steepest plots the higher kerb also carries a coping stone
+  // along the side of the cover. Recess the boards into that shoulder.
+  const high=laneY(x+1)-y>.119;
+  const n=solid?2:3,w=(high?1.186:1.461)/n;
+  if(high)m.box(x+.604,4.34,.284,1.042,y+.047,y+.123,stone);
+  for(const side of both){
+    const z=4.247+side*.146;
+    m.face([x-.728,y-.083,z],[x+.728,y-.083,z],[x+.728,y+.021,z],[x-.728,y+.021,z],solid?0x857b6f:0x5f4e3b);
+    const t=laneY(x+side),h=y+(side>0?.074:-.025),u=x+side*.76;
+    if((t-h)*side<=.016)continue;
+    for(const [p,q] of [[3.805,4.035],[4.46,4.87]]){
+      m.face([u,h,p],[u,h,q],[u,t,q],[u,t,p],dove);
+    }
+    const v=x+side*.5;
+    m.face([u,h,3.805],[v,h,3.805],[v,t,3.805],[u,t,3.805],stone);
+  }
+  for(let i=0;i<n;i++){
+    const u=x-.73+(i+.5)*w,a=u-w*.5+.017,b=u+w*.5-.017;
+    const h=y+.106,z=3.86+.024*sin(x*13+i),t=4.866;
+    const col=tint(solid?0xedeadd:0x987d5c,1+.107*cos(i*5+x));
+    if(solid){
+      patch(m,[a,h,z],[b,h,z],[b,h,t],[a,h,t],'mineral',col);
+      m.tri([a+.047,h+.021,z+.043],[a+.28,h+.021,z+.089],[a+.082,h+.021,z+.164],stone);
+    }else{
+      m.face([a,h,z],[b,h,z],[b,h,t],[a,h,t],col);
+      for(const side of both){
+        const v=u+side*.123;
+        m.tri([v,h+.019,z+.115],[v+.039,h+.019,z+.145],[v+.026,h+.019,4.72+.12*sin(i+side)],side>0?0x745b41:0x806445);
+        for(const q of [3.945,4.553]){
+          const p=u+side*.066;
+          m.face([p-.021,h+.021,q],[p+.021,h+.021,q],[p+.022,h+.021,q+.043],[p-.024,h+.021,q+.042],0x57473b);
+        }
+      }
+    }
+    const c=solid?0x847a6b:0x6c5237;
+    m.face([a,h,z],[b,h,z],[b,y+.052,z],[a,y+.052,z],c);
+    for(const v of [a,b])m.face([v,h,z],[v,h,t],[v,y+.067,t],[v,y+.067,z],c);
   }
 }
+
+
 function lot(m,a,b,gate,back,closed=false,skipFront=false,sideStart=null,extension=null,offset=null){
   const north=back<0,dir=north?1:-1,z=north?1.23:4.87;
   const y=laneY(gate)+.12;
@@ -733,6 +995,12 @@ function hillPath(m){
   const bend=[33.26,-4.7,6.61];
   const land=(x,z,y)=>deck(m,x,z,3.46,3.46,y,y-2.4,0xb8aa90);
   land(26.49,2.95,4.59);
+  if(m.near){
+    // Narrow stone nosing at the junction with the rising path.
+    const a=24.74,b=24.76,p=1.22,q=4.68;
+    m.face([a,4.56,p],[b,4.59,p],[b,4.59,q],[a,4.56,q],granite);
+    m.face([a,4.56,p],[a,4.56,q],[b,4.47,q],[b,4.47,p],stone);
+  }
   land(...bend);
   const climb=([x,z,y],[a,b,h],n,first,last)=>{
     const angle=Math.atan2(a-x,z-b),length=Math.hypot(a-x,b-z)-first-last;
@@ -817,8 +1085,8 @@ export function janamgol(m){
   house(m,-47.15,21.12,10.12,5.46,ninth,182.74,3);
   garden(m,-54.33,15.67,ninth,4.67,3.17);
   const court=lot(m,-47.26,-28.16,-40.5,26.01,false,true,24.66,null,[18.06,-41.87,-28.16]);
-  house(m,-44.03,6.98,6.2,4.15,court,177.2);
-  house(m,-35.09,6.66,9.44,4.17,court,177.2);
+  house(m,-44.03,6.98,6.2,4.15,court,177.2,0,true);
+  house(m,-35.09,6.66,9.44,4.17,court,177.2,0,true);
   house(m,-45.07,11.49,10.66,3.44,court,86.6,3);
   house(m,-31.65,10.66,11.91,4.76,court,86.6,3);
   house(m,-35.12,23.14,12.34,5.57,court,176.5,1);
@@ -1629,10 +1897,18 @@ export function ryongtong(m){
   for(const j of [-1,0,1])pagoda(m,-16.18+j*10.43,-18.84,.34,j);
   for(const t of [[-24.27,-26.87,.34],[-7.91,-26.87,.34],[5.98,13.3,-.42]])stoneLamp(m,...t);
   for(const [x,z,w,y] of [[-31,15,4.78,-.42],[-2.4,27.1,5.39,-.42],[20.61,15.22,4.42,-.42],
-      [35.83,9.41,3.41,-.42],[12.22,32.49,3.86,-.42],[-26.55,46.98,3.81,-1.94],
+      [35.83,9.41,3.41,-.42],[12.22,32.49,3.86,-.42],
       [-7.81,47.13,4.3,-1.94],[16.13,46.87,4.56,-1.94],[30.33,43.27,3.67,-1.94]])
     shrub(m,x,z,y,w,w*.496);
+  // Keep the paired flagpole supports and their plinth visible over the
+  // clipped evergreen by the stairs. Leave the steps themselves clear.
+  shrub(m,-26.49,46.98,-1.94,2.37,1.114);
+  if(m.near)for(let i=0;i<9;i++){
+    const a=TAU*i/9;
+    crown(m,-26.49+.776*cos(a),46.98+.654*sin(a),-1.82,
+      .386+.061*sin(3*a),.744+.126*cos(4*a),0x527438,true);
+  }
   for(const t of [[-37.22,22.07,-.42,8.12],[37.98,16.56,-.42,9.87],[39.82,27.67,-.42,7.13],
       [-29.13,40.81,-1.94,7.54],[32.24,41.17,-1.94,8.86],[-31.78,-88.76,3.74,8.12],
-      [1.67,-90.46,3.74,7.62]])tree(m,...t);
+      [1.67,-90.46,3.74,7.62]])townTree(m,...t);
 }

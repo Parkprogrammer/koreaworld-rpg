@@ -1,5 +1,6 @@
 // Project surveyed ground markings onto the actual road triangles, once per near chunk.
 // Keep the worker's road material and collision mesh. No elevation guesses at stacked roads.
+import {junctionPaint} from './junction-paint.js';
 const { abs, floor, min, max, hypot } = Math;
 const WHITE = [.67, .66, .62], YELLOW = [.70, .44, .03];
 const TYPES = new Set([111,112,121,122,123,124,211,212,221,222,223,224]);
@@ -119,19 +120,20 @@ function dashPhases(rows) {
   return {phase,stretch};
 }
 
-export function applyHdPaint(road, hd, deckStart, bridges=[]) {
+export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), sources) {
   const stats = { stops: 0, crossings: 0, bumps: 0, lanes: 0, replaced: 0 };
   if (!hd || !road?.idx?.length || !road.detail ||
-      !(hd.lanes?.length || hd.crossings?.length || hd.bumps?.length || hd.stops?.length)) return stats;
+      !(hd.lanes?.length || hd.crossings?.length || hd.bumps?.length || hd.stops?.length || hd.guides?.length || hd.gores?.length)) return stats;
   const { pos: p, col: c, idx: ix, detail: d, uv } = road;
-  const grid = new Map(), pads = [], remove = new Set(), seen = new Set();
+  const grid = new Map(), pads = [], seen = new Set();
   // Index only cells reached by markings, not every street in a 500 m chunk.
-  for (const key of ['crossings','bumps','stops','lanes']) {
+  for (const key of ['crossings','bumps','stops','lanes','guides','gores']) {
     const rows = hd[key];
     for (let i=0; i<min(rows?.length||0,1200); i++) {
       if (!rows[i]) continue;
       const [x,z,a,b,w,h] = rows[i], box = key==='crossings' || key==='bumps';
-      const rx = box ? abs(b)*w+abs(a)*h : .25, rz = box ? abs(a)*w+abs(b)*h : .25;
+      const pad=hd.slips && key==='guides' && w===14?20:.25;
+      const rx = box ? abs(b)*w+abs(a)*h : pad, rz = box ? abs(a)*w+abs(b)*h : pad;
       const x0 = box ? x-rx : min(x,a)-rx, x1 = box ? x+rx : max(x,a)+rx;
       const z0 = box ? z-rz : min(z,b)-rz, z1 = box ? z+rz : max(z,b)+rz;
       if (!Number.isFinite(x0+x1+z0+z1) || x1-x0>135 || z1-z0>135) continue;
@@ -153,12 +155,15 @@ export function applyHdPaint(road, hd, deckStart, bridges=[]) {
       if (bucket === undefined) continue;
       if (!tri) {
         // A ribbon triangle's equal-V edge runs across traffic.
-        const u = uv[2*a+1] === uv[2*b+1] ? a : f;
-        const v = uv[2*a+1] === uv[2*f+1] ? a : b;
+        // A terrain cut can remove that pair. Read the axis and row
+        // masks on the parent, then project onto the actual cut face.
+        const source=sources?.get(i), A=source?.a??a, B=source?.b??b, F=source?.f??f;
+        const u = uv[2*A+1] === uv[2*B+1] ? A : F;
+        const v = uv[2*A+1] === uv[2*F+1] ? A : B;
         const dx = p[3*u] - p[3*v], dz = p[3*u+2] - p[3*v+2], len = hypot(dx,dz);
         if (!(len > .1)) continue;
         const center = (uv[2*u] > uv[2*v] ? 5 : -5)*uv[2*u];
-        tri = { a,b,f, positive:uv[2*u]>uv[2*v], dx:dx/len, dz:dz/len, code, x0,x1,z0,z1, mark:0,
+        tri = { a,b,f,source, positive:uv[2*u]>uv[2*v], dx:dx/len, dz:dz/len, code, x0,x1,z0,z1, mark:0,
           offset: center - (p[3*u]*dx + p[3*u+2]*dz)/len };
       }
       if (!bucket) grid.set(key, bucket = []);
@@ -333,7 +338,8 @@ export function applyHdPaint(road, hd, deckStart, bridges=[]) {
           if (t.mark === serial || t.x1 < x-rx || t.x0 > x+rx || t.z1 < z-rz || t.z0 > z+rz) continue;
           t.mark = serial;
           const aligned = abs(t.dx*uz-t.dz*ux) >= (mask ? .95 : .82);
-          const elevated = deckStart==null ? t.code & 8 : t.a>=deckStart;
+          const row=t.source || t;
+          const elevated = deckStart==null ? t.code & 8 : row.a>=deckStart;
           // Fast roads can take surveyed lane paint but never an inferred
           // surface crossing or speed hump at a grade-separated junction.
           if (!elevated && !mask && (t.code & 8)) continue;
@@ -364,7 +370,7 @@ export function applyHdPaint(road, hd, deckStart, bridges=[]) {
           if (abs(twice)<.0002) continue;
           if (elevated) { invalid=true; continue; }
           area+=abs(twice)*.5;
-          if (detail===2) clearance(t,x,z,ux,uz,hw,hdp);
+          if (detail===2) clearance(row,x,z,ux,uz,hw,hdp);
           else if (stop && (t.code&15)===1) {
             const sign=(t.dz*ux-t.dx*uz>0)===t.positive ? 1 : -1;
             const near=i=>{
@@ -374,8 +380,8 @@ export function applyHdPaint(road, hd, deckStart, bridges=[]) {
               const s=((p[3*i]-x)*ux+(p[3*i+2]-z)*uz)*sign;
               return s>hdp && s<3.5;
             };
-            if (near(t.a)||near(t.b)||near(t.f))
-              clearance(t,x,z,ux,uz,hw,hdp,sign);
+            if (near(row.a)||near(row.b)||near(row.f))
+              clearance(row,x,z,ux,uz,hw,hdp,sign);
           }
           if (mask===2) {
             // 2 surveyed, 32 double, 64/128 broken on negative/positive U.
@@ -383,7 +389,7 @@ export function applyHdPaint(road, hd, deckStart, bridges=[]) {
             const last=style%10, pair=floor(style/10)%10===2;
             const forward=(t.dx*uz-t.dz*ux>0)===t.positive;
             const dash=last===2 ? 192 : last===1 ? 0 : (last===4)===forward ? 128 : 64;
-            touched.push(2 | (pair?32:0) | dash,t.a,t.b,t.f);
+            touched.push(2 | (pair?32:0) | dash,row.a,row.b,row.f);
             for(let j=2;j<n;j+=3){lo=min(lo,poly[j]);hi=max(hi,poly[j]);}
             continue;
           }
@@ -394,7 +400,7 @@ export function applyHdPaint(road, hd, deckStart, bridges=[]) {
             bit=dividerBit(t,x,z,ux,uz,cu,cv,hdp,detail===4 && abs(t.dx*ux+t.dz*uz)<.03,single?n:0);
             if(bit<0){invalid=true;continue;}
           }
-          if (bit) touched.push(bit,t.a,t.b,t.f);
+          if (bit) touched.push(bit,row.a,row.b,row.f);
           for (let j=0; j<n; j+=3) {
             const u=poly[j], v=poly[j+1], h=poly[j+2];
             lo=min(lo,h); hi=max(hi,h);
@@ -510,7 +516,10 @@ export function applyHdPaint(road, hd, deckStart, bridges=[]) {
     }
   }
   let artsWest=false, artsEast=false;
-  const {phase:dash,stretch}=dashPhases(hd.lanes);
+  const unplaced=[];
+  // Phase is measured over the complete survey, even where a parallel
+  // section is drawn directly by the asphalt material.
+  const {phase:dash,stretch}=dashPhases(hd.phaseRows || hd.lanes);
   for (const key of ['crossings','bumps','stops','lanes']) {
     const rows = hd[key];
     if (!rows) continue;
@@ -543,7 +552,11 @@ export function applyHdPaint(road, hd, deckStart, bridges=[]) {
         const x=(a+u)*.5, z=(b+v)*.5, len=hypot(u-a,v-b), dx=(u-a)/len, dz=(v-b)/len;
         if (!(len>.3)) continue;
         if (key === 'stops') {
-          if (len<1 || !stamp(x,z,-dz,dx,len/2,.225,3,WHITE)) continue;
+          if (len<1)continue;
+          if (!stamp(x,z,-dz,dx,len/2,.225,3,WHITE)) {
+            if(hd.guides?.length)unplaced.push(row);
+            continue;
+          }
           clearPads(x,z,-dz,dx,len/2);
         } else {
           phase=dash[i]; adjust=stretch[i];
@@ -561,7 +574,8 @@ export function applyHdPaint(road, hd, deckStart, bridges=[]) {
       stats[key]++;
     }
   }
-  if (!out.idx.length) return stats;
+  if(hd.guides?.length || hd.gores?.length)junctionPaint(hd,road,out,{grid,cell,deckStart,bridges,pads,remove,stats,limit:LIMIT,unplaced,clearPads});
+  if (!out.idx.length && !remove.size) return stats;
   // Two short Nambusunhwan-ro links each stamp a zebra from both ends.
   // Their centres overlap. OSM ways 1232404746 and 1232404769 cross outside.
   if (artsWest && artsEast) for (const {i,end,x,z,dx,dz} of pads) {

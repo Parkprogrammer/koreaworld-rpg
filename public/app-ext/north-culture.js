@@ -265,6 +265,7 @@ function paintPaektu(g,lamps) {
 }
 
 // North and south faces of Kaesong's gate, station and street glazing.
+// North and south faces of Kaesong's gate, station and street glazing.
 function paintKaeCity(g,lamps){
   const slate='#243331',cream='#e8e4ce',red='#904333',jade='#34645b',gold='#caa76c';
   const rect=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x,y,w,h);};
@@ -323,15 +324,26 @@ function paintKaeCity(g,lamps){
     rect(x-6,159,12,29,jade);rect(x-4,159,8,29,'#798044');rect(x-3,159,6,29,'#434c33');
     rect(x-3,163,6,3,red);
   }
-  // Relief pattern on bronze. No invented incised inscriptions.
-  rect(2,190,64,64,'#544836');rect(6,194,56,56,'#9e875e');rect(8,196,52,52,'#4b4533');
-  rect(10,198,48,48,'#6a5a3c');rect(13,201,42,42,'#5f5035');
-  for(let i=0;i<12;i++){
-    const a=Math.PI*i/6;
-    for(let j=0;j<3;j++)dot(34+(15-3*j)*Math.cos(a),222+(15-3*j)*Math.sin(a),3.1,['#9b8055','#78643d','#ab9265'][j]);
+  // Weathered bronze. Vertical tooling on the dedication faces and two
+  // finer lines around the waist preserve spacing without legible words.
+  rect(2,190,64,64,'#4b4837');
+  for(let i=0;i<19;i++){
+    const x=4+3.19*i;
+    for(let j=0;j<10;j++){
+      const y=192+3.36*j,v=i*17+j*29;
+      rect(x,y,2.26,2.71,'#3d392e');
+      rect(x-.14,y+.03,1.51+Math.sin(v)*.61,1.37+Math.cos(v*3)*.56,j%3?'#8b7950':'#776949');
+      rect(x+1.6,y+.94,Math.cos(v)*.36+.63,1.63,'#726444');
+    }
   }
-  dot(34,222,8,'#4b4532');dot(34,222,6.4,'#a08958');dot(32,220,3,'#be9964');
-  for(const x of [16,52])for(const y of [204,240])dot(x,y,1.6,gold);
+  for(let i=0;i<12;i++)for(let j=0;j<2;j++){
+    const x=4+4.94*i,y=229+j*12,t=Math.sin(i+4*j);
+    rect(x,y,4.51,9.87,'#41392a');
+    rect(x+.45,y+.73,3.47,1.07,'#a7925f');
+    rect(x+1.48+t,y+2.26,1.27,6.12,'#8b7954');
+    rect(x+1.19,y+4.4+t,2.3,1.88,'#86724b');
+    dot(x+2+t,y+7.56,1.14,'#9b895f');
+  }
   for(const x of [68,99]){
     rect(x,190,28,63,'#c2c4b6');rect(x+2,193,24,54,'#263639');
     rect(x+4,196,20,47,'#445357');rect(x+4,196,20,15,'#738182');

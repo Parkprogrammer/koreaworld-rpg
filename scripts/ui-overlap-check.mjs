@@ -10,7 +10,9 @@
 // 경고(실패 아님): HUD 한 줄 글이 말줄임이나 넘침으로 잘리면 (scrollWidth > clientWidth) 글과 함께 적는다.
 // 함께 출력: 화면별 HUD 덮개 비율(칠해진 상자 합집합 / 화면 넓이).
 // 사용: npm run build 후 npm run ui:overlap
-//   node scripts/ui-overlap-check.mjs [--url http://127.0.0.1:4173/] [--vp desk,land,port] [--times 8,22,40,60] [--parallel] [--shots 폴더]
+//   node scripts/ui-overlap-check.mjs [--url http://127.0.0.1:4173/] [--vp desk,land,port] [--times 8,22,40,60] [--parallel] [--gpu] [--shots 폴더]
+// --gpu uses the local graphics driver for the same viewports, timings and checks.
+// --gpu는 같은 화면 크기, 시간 간격, 검사 항목으로 이 PC의 그래픽 드라이버를 사용한다.
 // --vp patrol runs the stop and release HUD at six sizes without loading a world.
 // npm run ui:quality -- --lang ko|en adds design and interaction checks, including pdesk.
 // Node Playwright가 필요하다 (전역 설치도 찾는다). 세 화면을 차례로 돌려 약 8분 걸린다 (--parallel은 빠르지만 4코어 이하에서는 느려지고 메모리가 모자랄 수 있다).
@@ -398,7 +400,10 @@ async function checkTwoViews(p) {
 }
 
 // 깃든 상태 검사 (8차): 짧게, 깃든 화면만
-const browserArgs = ['--use-gl=angle', process.env.SWIFTSHADER_WEBGL_ONLY === '1' ? '--use-angle=swiftshader-webgl' : '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--no-sandbox'];
+const renderer = flag('gpu')
+  ? ['--enable-gpu', ...(process.platform === 'win32' ? ['--use-gl=angle', '--use-angle=d3d11'] : [])]
+  : ['--use-gl=angle', process.env.SWIFTSHADER_WEBGL_ONLY === '1' ? '--use-angle=swiftshader-webgl' : '--use-angle=swiftshader', '--enable-unsafe-swiftshader'];
+const browserArgs = [...renderer, '--ignore-gpu-blocklist', '--no-sandbox'];
 
 async function startGame(p, touch) {
   // A DOM click also succeeds below a non-scrollable viewport.
@@ -534,6 +539,11 @@ async function runPoss(pw, vp) {
     await p.evaluate(() => { const t = document.getElementById('toast'); if (t) t.style.opacity = 0; }); await p.waitForTimeout(500);
     // 소원 알약 누르기 (펼침)
     await setTag('poss-wish');
+    // The returning HUD can still be fading in after the toast. Use the
+    // same visibility rule as press(), then check coverage at the tap.
+    await p.waitForFunction(() => document.querySelector('#god-wish.min .chip')
+      ?.checkVisibility({ opacityProperty: true, visibilityProperty: true }),
+      null, { timeout: 15000 });
     res.wish = await p.evaluate(() => {
       window.__uo.press('#god-wish.min .chip');
       return document.querySelector('#god-wish .chip').getAttribute('aria-expanded') === 'true';
@@ -787,6 +797,36 @@ async function runVp(pw, vp) {
     if (touch) await p.evaluate(() => document.getElementById('mb-btn-car')?.click()); else await p.keyboard.press('KeyF');
     await p.waitForTimeout(2000); await setTag('car-out'); await sample('car-out');
     if (quality) await checkWalk(p, touch);
+    // 18차 비평: 부산으로 옮기면 도시 퀴즈 카드가 PC 미니맵을 덮고, 폰에서는 지역 라디오 카드와 겹쳤다. 부산에서 두 카드를 띄워 잰다
+    await setTag('busan');
+    const inBusan = await p.evaluate(async () => { const g = window.__game, O = g.manifest.origin, x = (129.0596 - O.lon) * O.kx, z = -(35.1577 - O.lat) * O.kz; await g.safeTeleport(x, z, '부산'); return Math.hypot(g.st.pos.x - x, g.st.pos.z - z) < 3000; }).catch(() => false);
+    await p.waitForFunction(() => document.getElementById('city-quiz') && document.getElementById('journey-radio'), null, { timeout: 40000 }).catch(() => {});
+    // 첫 방문 장면(#city-cine)과 도착 배너(#city-banner, 5초)는 잠깐 화면 전체를 쓰는 연출이라 끝난 뒤에 잰다
+    await p.waitForTimeout(1500);
+    // 배너는 장면이 끝나고 0.65초 뒤에 뜨므로 2초 동안 둘 다 없을 때까지 기다린다
+    await p.waitForFunction(() => { const w = window; if (document.querySelector('#city-cine.on, #city-banner.on')) w.__uoCalm = 0; else w.__uoCalm = (w.__uoCalm || 0) + 1; return w.__uoCalm >= 7; }, null, { timeout: 30000, polling: 300 }).catch(() => {});
+    await p.waitForTimeout(800);
+    await p.evaluate(() => { const t = document.getElementById('toast'); if (t) t.style.opacity = 0; });
+    await p.evaluate(() => { const q = document.getElementById('city-quiz'), r = document.getElementById('journey-radio'); window.__uoHold2 = setInterval(() => {
+      // A distance reward can arrive while the first city question is open.
+      if (q && document.body.classList.contains('mb-land')) {
+        const t = document.getElementById('toast');
+        if (t) { t.textContent = 'Weekly challenge done. Travel 50 km to earn the weekly reward.'; t.style.opacity = 1; }
+      }
+      if (q && !q.classList.contains('on')) { if (!q.textContent.trim()) q.innerHTML = '<div class="qz-k">Busan quiz</div><div class="qz-q">Which of these markets or food alleys is in this city?</div><div class="qz-o"><button><kbd>1</kbd>Daein Market</button><button><kbd>2</kbd>Gupo Market</button><button><kbd>3</kbd>Yuseong Market</button></div><div class="qz-f">Answer with 1, 2, 3</div>'; q.classList.add('on'); }
+      if (r && !r.classList.contains('on')) { if (!r.textContent.trim()) r.innerHTML = '<b>Busan local radio</b>Roads around here are quiet.<br>The weather is clear and chilly.'; r.classList.add('on'); } }, 100); });
+    await p.waitForTimeout(900); await sample(inBusan ? 'busan' : 'busan-not-reached');
+    await p.evaluate(() => { clearInterval(window.__uoHold2);
+      const t = document.getElementById('toast');
+      if (t && document.body.classList.contains('mb-land')) t.style.opacity = 0;
+      document.getElementById('city-quiz')?.classList.remove('on'); document.getElementById('journey-radio')?.classList.remove('on'); });
+    // 19차 비평: 제주(서귀포)에서 부산 라디오 카드가 남고, 길고양이 카드와 알림이 '일정 따라가기' 단추와 기분 알약을 덮었다. 제주로 옮겨 실제 카드 그대로 잰다
+    await setTag('jeju');
+    const inJeju = await p.evaluate(async () => { const g = window.__game, O = g.manifest.origin, x = (126.9425 - O.lon) * O.kx, z = -(33.4589 - O.lat) * O.kz; await g.safeTeleport(x, z, '제주'); return Math.hypot(g.st.pos.x - x, g.st.pos.z - z) < 3000; }).catch(() => false);
+    await p.waitForTimeout(1500);
+    await p.waitForFunction(() => { const w = window; if (document.querySelector('#city-cine.on, #city-banner.on')) w.__uoCalm = 0; else w.__uoCalm = (w.__uoCalm || 0) + 1; return w.__uoCalm >= 7; }, null, { timeout: 30000, polling: 300 }).catch(() => {});
+    await p.waitForTimeout(800); await sample(inJeju ? 'jeju' : 'jeju-not-reached');
+    await p.waitForTimeout(4000); await sample(inJeju ? 'jeju' : 'jeju-not-reached');
     // 5차: 비행 (변신 장면은 건너뛴다)
     await setTag('fly');
     if (touch) await p.evaluate(() => document.getElementById('mb-btn-fly')?.click()); else await p.keyboard.press('KeyG');

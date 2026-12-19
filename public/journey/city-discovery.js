@@ -131,8 +131,9 @@ export function createCityDiscovery({ toast, toXZ, teleport, G, reward }) {
 #city-banner .cb-meta{font-size:13px;opacity:.95}
 #city-banner .cb-list{margin-top:8px;font-size:12px;line-height:1.6;opacity:.9}
 #city-banner .cb-list s{opacity:.82}
-body.cb-on #ui-coach.open{opacity:0;pointer-events:none;transition:opacity .25s}
+body.cb-on #ui-coach.open{opacity:0;visibility:hidden;pointer-events:none;transition:none}
 body.cb-on #toast{top:var(--cb-toast,calc(14% + 240px))!important}
+body.mb-land.cb-on #toast{top:calc(100px + var(--mb-t,0px))!important;left:calc(12px + var(--mb-l,0px))!important;right:auto!important;transform:none!important;max-width:min(224px,calc(50vw - 190px))!important}
 #city-banner .cb-blurb{max-width:420px;margin:6px auto 0;font-size:12px;line-height:1.5;opacity:.9}
 #rail-card{position:fixed;left:16px;top:36%;z-index:40;pointer-events:none;padding:10px 14px;border-radius:12px;background:rgba(10,16,28,.78);border:1px solid rgba(255,255,255,.18);color:#fff;font-size:13px;line-height:1.55;opacity:0;transform:translateX(-10px);transition:opacity .5s,transform .5s;max-width:280px}
 #rail-card.on{opacity:1;transform:none}
@@ -147,6 +148,7 @@ body.photo-mode > #photo-frame:not(#c):not(#ui-photo):not(#mb-root):not(#ui-menu
 #photo-frame .pf-t{position:absolute;left:50%;top:10px;transform:translateX(-50%);font-size:15px;font-weight:800;letter-spacing:.04em;white-space:nowrap;padding:2px 10px;border-radius:8px;background:rgba(10,16,28,.66)}
 #photo-frame .pf-h{position:absolute;left:50%;top:38px;transform:translateX(-50%);font-size:12px;white-space:nowrap;padding:1px 9px;border-radius:8px;background:rgba(10,16,28,.66)}
 @media (max-width:600px),(max-height:500px){#city-banner{top:9%;width:86vw}#city-banner .cb-name{font-size:30px}#city-banner .cb-list{font-size:12px;line-height:1.45}}
+body.mb-touch #city-banner{top:calc(145px + var(--mb-t,0px));left:calc(12px + var(--mb-l,0px));right:calc(60px + var(--mb-r,0px));width:auto;max-height:calc(100vh - 380px);overflow:hidden;padding:8px 12px 10px;transform:translateY(-8px)}body.mb-touch #city-banner.on{transform:none}body.mb-touch #city-banner .cb-name{font-size:28px}body.mb-touch #city-banner .cb-line{width:60%}@media (orientation:landscape){body.mb-touch #city-banner{top:calc(50px + var(--mb-t,0px));left:50%;right:auto;width:min(300px,38vw);max-height:calc(100vh - 175px);transform:translate(-50%,-8px)}body.mb-touch #city-banner.on{transform:translate(-50%,0)}}
 body.ui-z #city-banner{scale:var(--uiz);transform-origin:50% 0}body.ui-z #rail-card{scale:var(--uiz);transform-origin:0 50%}
 body.ui-z #photo-frame .pf-t,body.ui-z #photo-frame .pf-h{scale:var(--uiz);transform-origin:50% 0}
 #city-cine{position:fixed;inset:0;z-index:30;pointer-events:none;opacity:0;transition:opacity .5s;color:#fff;font-family:inherit}
@@ -154,13 +156,13 @@ body.ui-z #photo-frame .pf-t,body.ui-z #photo-frame .pf-h{scale:var(--uiz);trans
 #city-cine::before,#city-cine::after{content:'';position:absolute;left:0;right:0;height:9vh;background:#000;transition:transform .6s}
 #city-cine::before{top:0;transform:translateY(-100%)}#city-cine::after{bottom:0;transform:translateY(100%)}
 #city-cine.on.move::before,#city-cine.on.move::after{transform:none}
-#city-cine .cc-box{position:absolute;left:50%;bottom:14vh;transform:translateX(-50%);text-align:center;text-shadow:0 2px 10px #000d;white-space:nowrap}
+#city-cine .cc-box{position:absolute;left:50%;top:36vh;transform:translateX(-50%);text-align:center;text-shadow:0 2px 10px #000d;white-space:nowrap}
 #city-cine .cc-sub{font-size:14px;letter-spacing:.3em;opacity:.9}
 #city-cine .cc-name{font-size:52px;font-weight:900;letter-spacing:.12em;line-height:1.15}
 #city-cine .cc-line{width:120px;height:2px;margin:6px auto;background:#ffd36b}
 #city-cine .cc-skip{font-size:12px;opacity:.75;margin-top:4px}
-@media (max-width:600px),(max-height:500px){#city-cine .cc-name{font-size:34px}#city-cine .cc-box{bottom:12vh}}
-body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 100%}
+@media (max-width:600px),(max-height:500px){#city-cine .cc-name{font-size:34px}#city-cine .cc-box{top:34vh}}
+body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
 @media (prefers-reduced-motion:reduce){#city-banner,#rail-card{transition:opacity .2s}#city-cine,#city-cine::before,#city-cine::after{transition:none}}`;
   D.head.appendChild(css);
   const el = Object.assign(D.createElement('div'), { id: 'city-banner' });
@@ -366,7 +368,7 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 100%}
   ctBox.id = 'journey-cat';
   ctBox.setAttribute?.('role', 'status');
   const ctcss = D.createElement('style');
-  ctcss.textContent = '#journey-cat{position:fixed;left:16px;bottom:220px;z-index:39;max-width:min(280px,76vw);padding:8px 12px;border-radius:10px;background:rgba(20,24,32,.84);color:#fff;font-size:13px;line-height:1.5;opacity:0;transform:translateY(6px);transition:opacity .3s,transform .3s;pointer-events:none}#journey-cat.on{opacity:1;transform:none}';
+  ctcss.textContent = '#journey-cat{position:fixed;left:16px;bottom:220px;z-index:39;max-width:min(280px,76vw);padding:8px 12px;border-radius:10px;background:rgba(20,24,32,.84);color:#fff;font-size:13px;line-height:1.5;opacity:0;transform:translateY(6px);transition:opacity .3s,transform .3s;pointer-events:none}#journey-cat.on{opacity:1;transform:none}body.mb-port #journey-cat{bottom:calc(252px + env(safe-area-inset-bottom,0px))}';
   D.head?.appendChild?.(ctcss); D.body?.appendChild?.(ctBox);
   let ctMesh = null, ctPrev = null, ctSig = '', ctMsg = null, ctMsgT = 0;
   const ctGround = (x, z) => G.heightAt?.(x, z) ?? 0;
@@ -1364,6 +1366,7 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 100%}
     c.show.forEach((b, i) => {
       const hear = b.t + delay - t; if (c.heard.has(i) || hear < 0 || hear > .8) return;
       c.heard.add(i);
+      if (globalThis.__koopSfx?.cue?.('firework', Math.min(1, 1.6 * vol * (.7 + (b.n - 50) / 130)), undefined, undefined, { own: true, delay: hear })) { n++; return; } // 녹음(public/sfx), 없으면 아래 합성
       const src = ctx.createBufferSource(), g = ctx.createGain(); src.buffer = fwAudio.buf; g.gain.value = vol * (.7 + (b.n - 50) / 130);
       src.connect(g); g.connect(ctx.destination); src.start(ctx.currentTime + hear); src.onended = () => { try { src.disconnect(); g.disconnect(); } catch {} };
       n++;
@@ -1609,6 +1612,7 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 100%}
       let hp = 0, prev = 0; for (let i = 0; i < len; i++) { const w = Math.random() * 2 - 1; hp = .7 * (hp + w - prev); prev = w; ch[i] = hp * Math.exp(-i / len * 7) * (1 + .6 * Math.sin(i / 9)); }
       pdAudio = { ctx, buf };
     }
+    if (globalThis.__koopSfx?.cue?.('puddle', big ? .7 : .45, undefined, undefined, { own: true, rate: big ? .88 : 1.08 })) return; // 녹음(public/sfx), 없으면 아래 합성
     const src = ctx.createBufferSource(), g = ctx.createGain(); src.buffer = pdAudio.buf; g.gain.value = big ? .32 : .18; src.playbackRate.value = big ? .85 : 1.1;
     src.connect(g); g.connect(ctx.destination); src.start(); src.onended = () => { try { src.disconnect(); g.disconnect(); } catch {} };
   }
@@ -2424,6 +2428,7 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 100%}
     const AC = globalThis.AudioContext || globalThis.webkitAudioContext;
     let ctx = null; try { ctx = globalThis.__koopAC ||= AC ? new AC() : null; } catch {} if (!ctx?.createOscillator) return;
     if (ctx.state === 'suspended') { try { ctx.resume?.()?.catch?.(() => {}); } catch {} }
+    if (globalThis.__koopSfx?.cue?.('temple_bell', .7, undefined, undefined, { own: true })) return; // 녹음 범종(public/sfx), 없으면 아래 고유음 합성
     const t = (ctx.currentTime || 0) + .02;
     // [진동수, 세기, 울림 시간 상수 초]: 두 고유음(맥놀이), 168 Hz 둘레, 더 높은 둘(추정, 작은 스피커에서도 들리게)은 빨리 잦아듦
     try {
@@ -2600,6 +2605,7 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 100%}
     // 카메라 오른쪽(matrixWorld 첫 열)으로 왼쪽,오른쪽
     let rx = 1, rz = 0; try { const e = G.camera.matrixWorld.elements, m = Math.hypot(e[0], e[2]); if (m > 0) { rx = e[0] / m; rz = e[2] / m; } } catch {}
     const t = (ctx.currentTime || 0) + .02;
+    if (globalThis.__koopSfx?.cue?.('yaho', .6, undefined, undefined, { own: true })) { for (const e of echoes) globalThis.__koopSfx?.cue?.('yaho', .6 * e.gain, undefined, undefined, { own: true, delay: e.delay, pan: Math.max(-.9, Math.min(.9, e.dx * rx + e.dz * rz)), lp: Math.max(900, 5000 - e.d * 3) }); return; } // 녹음 외침과 그 메아리
     try {
       ecVoice(ctx, t, .22, 0, 6000);
       for (const e of echoes) ecVoice(ctx, t + e.delay, .22 * e.gain, Math.max(-.9, Math.min(.9, e.dx * rx + e.dz * rz)), Math.max(900, 5000 - e.d * 3));
@@ -2903,7 +2909,7 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 100%}
     const m = map(); if (!m || m.__festPins || typeof m.drawMini !== 'function') return;
     const orig = m.drawMini;
     m.__festPins = true;
-    m.drawMini = function (st, cam, force) { const r = orig.call(this, st, cam, force); try { drawFestPins(st); } catch {} return r; };
+    m.drawMini = function (st, cam, force) { const r = orig.call(this, st, cam, force); if (r === false) return r; try { drawFestPins(st); } catch {} return r; };
   }
   function checkFestPins(x, z, now = Date.now()) {
     festPins = fest.activeList(now).filter(f => Math.hypot(f.x - x, f.z - z) < F_PIN_R).map(f => ({ id: f.id, x: f.x, z: f.z, icon: f.icon, name: f.name }));
@@ -3084,7 +3090,7 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 100%}
     const m = map(); if (!m || m.__bitesTrail || typeof m.drawMini !== 'function') return;
     const orig = m.drawMini;
     m.__bitesTrail = true;
-    m.drawMini = function (st, cam, force) { const r = orig.call(this, st, cam, force); try { drawBitesTrail(st); } catch {} return r; };
+    m.drawMini = function (st, cam, force) { const r = orig.call(this, st, cam, force); if (r === false) return r; try { drawBitesTrail(st); } catch {} return r; };
   }
   function checkBites(x, z, now = Date.now()) {
     const day = kstDay(now).key, dow = bitesDow(now);
@@ -3227,16 +3233,33 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 100%}
   const strike = (list, got) => list.map(s => (got[s.id] ? `<s>${KIND_ICON[s.kind] || '📍'} ${s.name}</s>` : `${KIND_ICON[s.kind] || '📍'} ${s.name}`));
   // 배너가 떠 있는 동안 위쪽을 한 줄로 쌓음: 처음 가이드 카드(#ui-coach)는 잠시 숨기고(메뉴의 dim 과 같은 방식), 알림(#toast)은 배너 바로 아래로.
   // body.cb-on 과 --cb-toast(배너 아래 끝 + 10px)는 이 모듈 CSS 만 씀, 번들 CSS 는 그대로
-  const stack = on => {
-    const b = D.body, r = D.documentElement;
-    b?.classList?.toggle('cb-on', on);
-    if (on && el.offsetHeight) r?.style?.setProperty('--cb-toast', `${Math.round(el.offsetTop + el.offsetHeight + 10)}px`);
+  // The first-visit title and the arrival banner occupy the same notification area.
+  // Recheck the occupied height after translation and when a phone rotates.
+  let occupied = null, cbWait = null, cineClosing = 0, releaseT = 0;
+  const positionToast = () => {
+    if (!occupied?.offsetHeight) return;
+    const bottom = occupied.offsetTop + occupied.offsetHeight;
+    D.documentElement?.style?.setProperty('--cb-toast', Math.round(bottom + 10) + 'px');
+  };
+  const resize = globalThis.ResizeObserver && new ResizeObserver(positionToast);
+  const stack = (on, card = el) => {
+    resize?.disconnect();
+    occupied = on ? card : null;
+    D.body?.classList?.toggle('cb-on', on);
+    if (on) {
+      positionToast();
+      resize?.observe(card);
+      if (!resize) globalThis.setTimeout?.(positionToast, 700);
+    }
   };
   function show(html) {
     // 알림 끔이면 저절로 뜨는 도시 배너도 숨김(도장은 그대로 찍힘)
     if (toastLevel === 'off' && ambient) return;
-    el.innerHTML = html; el.classList.add('on'); stack(true); clearTimeout(hideT);
-    hideT = setTimeout(() => { el.classList.remove('on'); stack(false); }, 5200);
+    if (cineClosing || D.getElementById?.('city-cine')?.classList?.contains?.('on')) { cbWait = html; return; }
+    el.innerHTML = html; el.classList.add('on'); stack(true); clearTimeout(hideT); clearTimeout(releaseT);
+    // 배너가 사라지는 0.6초 동안에도 라디오,퀴즈가 위에 뜨지 않게 cb-on 은 조금 늦게 끈다
+    hideT = setTimeout(() => el.classList.remove('on'), 5200);
+    releaseT = setTimeout(() => stack(false), 5900);
   }
   // 광역시 시장,먹거리 줄: 맛 지도 진행과 소개 글(한국어, 영어 화면이면 i18n 이 en.json 으로 바꿈)
   const foodHtml = c => (c.food.length ? `<div class="cb-meta">🍜 맛 지도 ${core.foodProgress(c).got}/${c.food.length}<br>${strike(c.food, core.saved.food).join(SEP)}</div><div class="cb-blurb">${c.blurb[0]}</div>` : '');
@@ -3265,6 +3288,22 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 100%}
     card: (c, on) => {
       if (on) cineEl.innerHTML = `<div class="cc-box"><div class="cc-sub">${c.full}</div><div class="cc-name">${c.name}</div><div class="cc-line"></div><div class="cc-sub">첫 방문</div><div class="cc-skip">아무 키나 누르면 건너뛰어요</div></div>`;
       cineEl.classList.toggle('on', on); cineEl.classList.toggle('move', on && !reducedMotion()); cineEvents(on);
+      clearTimeout(cineClosing);
+      cineClosing = 0;
+      if (on) {
+        clearTimeout(hideT); clearTimeout(releaseT);
+        if (el.classList?.contains?.('on')) { cbWait = el.innerHTML; el.classList.remove('on'); }
+        stack(true, cineEl.querySelector?.('.cc-box') || cineEl);
+      } else {
+        // Reserve space through the fade, including when the player skips the scene.
+        cineClosing = setTimeout(() => {
+          cineClosing = 0;
+          const html = cbWait;
+          cbWait = null;
+          stack(false);
+          if (html) show(html);
+        }, 650);
+      }
     },
     onEnd: () => save(),
   });
@@ -3437,9 +3476,11 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 100%}
   // 1, 2, 3 키나 누르기로 답, Esc 나 ✕ 로 넘김, 15 s 지나면 조용히 닫힘(넘김). 포인터 잠금은 건드리지 않음(마우스로 누르려면 잠금이 풀려 있을 때).
   // 도시마다 한 번(맞힘, 틀림, 넘김 모두 기록), '퀴즈 그만 보기'면 다시 묻지 않음(J 창 카드에서 다시 켜기)
   const qz = createQuizCore({ cities: CITY_DATA.cities, rail: RAIL_DATA, food: FOOD_DATA, quiz: QUIZ_DATA, toXZ }), qlog = createQuizLog(core.saved);
+  // 18차 비평: 퀴즈 카드가 PC에서 미니맵(오른쪽 아래 212 px 원과 시계 칩)을 덮었고, 폰에서는 지역 라디오 카드와 겹쳤다. PC는 미니맵 위(아래에서 276 px),
+  //   폰은 퀴즈가 떠 있는 동안(15초까지) 라디오를 잠시 숨긴다
   const qcss = D.createElement('style');
-  qcss.textContent = `#city-quiz{position:fixed;right:14px;top:70%;transform:translate(10px,-50%);z-index:44;width:min(272px,40vw);padding:10px 12px 9px;border-radius:14px;background:rgba(10,16,28,.9);border:1px solid rgba(255,211,107,.35);color:#f1f5f9;font-size:13px;line-height:1.5;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s}
-#city-quiz.on{opacity:1;transform:translate(0,-50%);pointer-events:auto}
+  qcss.textContent = `#city-quiz{position:fixed;right:14px;top:auto;bottom:276px;max-height:calc(100vh - 360px);overflow:auto;transform:translateX(10px);z-index:44;width:min(272px,40vw);padding:10px 12px 9px;border-radius:14px;background:rgba(10,16,28,.9);border:1px solid rgba(255,211,107,.35);color:#f1f5f9;font-size:13px;line-height:1.5;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s}
+#city-quiz.on{opacity:1;transform:none;pointer-events:auto}
 #city-quiz .qz-k{font-size:12px;font-weight:800;letter-spacing:.06em;color:#ffd36b}
 #city-quiz .qz-q{margin:3px 0 7px;font-size:13px;font-weight:700}
 #city-quiz .qz-o{display:grid;gap:5px}
@@ -3457,15 +3498,19 @@ body.ui-z #city-quiz{scale:var(--uiz);transform-origin:100% 50%}
 body:is(.photo-mode,.ui-modal,.ui-quiet,.hm-in,.ci-inside,.road-drive) #city-quiz,
 body:has(#ui-nearby[open],#journey-yut-board.on,#ui-menu.open,#ui-place[open],#ph.on,#koop-mot-hud,#god-q,#god-vg,#koop-bd,#quest-hud[style*="block"]) #city-quiz{visibility:hidden!important;pointer-events:none}
 body.mb-touch #city-quiz{right:calc(64px + var(--mb-r,0px));width:min(240px,60vw);top:calc(92px + var(--mb-t,0px));transform:translateX(8px);font-size:12px}body.mb-touch #city-quiz.on{transform:none}
-body.mb-touch #city-quiz .qz-h{display:none}`;
+body.mb-touch #city-quiz .qz-h{display:none}
+body.mb-touch:has(#city-quiz.on) #ui-nearby:not([open]){visibility:hidden!important}
+body.mb-touch:has(#city-quiz.on,#journey-radio.on,#city-banner.on) #god-wish{visibility:hidden!important}
+body.mb-touch:has(#city-banner.on) :is(#ui-nearby:not([open]),#toast){visibility:hidden!important}
+body.mb-touch #city-banner:not(.on){transition:none;visibility:hidden}`; // 도착 배너(5초)가 도착 알림('📍 제주')과 같은 말을 하므로 그동안 알림과 칩을 숨긴다 // 19차 비평: 폰에서 반쯤 비치는 퀴즈 카드 밑으로 '주변 활동' 칩이 보였다. 퀴즈가 떠 있는 동안(15초까지) 숨긴다
   D.head.appendChild(qcss);
   const qel = Object.assign(D.createElement('div'), { id: 'city-quiz' });
   // 화면 읽기: 저절로 뜨는 문제라 초점을 뺏지 않는 이름 있는 영역 + 정중한 알림(문제와 결과를 읽어 줌). 보기 단추는 Tab 으로 닿고 1~3 키도 그대로
   qel.setAttribute('role', 'region'); qel.setAttribute?.('aria-label', '도시 퀴즈'); qel.setAttribute?.('aria-live', 'polite');
   D.body.appendChild(qel);
   let quiz = null, qT = 0;
-  const quizCovered = () => D.body?.matches?.('.ui-modal,.photo-mode,.ui-quiet,.hm-in,.ci-inside,.road-drive') ||
-    D.querySelector?.('#ui-nearby[open],#journey-yut-board.on,#ui-menu.open,#ui-place[open],#ph.on,#koop-mot-hud,#god-q,#god-vg,#koop-bd,#quest-hud[style*="block"]');
+  const quizCovered = () => D.body?.matches?.('.ui-modal,.photo-mode,.ui-quiet,.cb-on,.hm-in,.ci-inside,.road-drive') ||
+    D.querySelector?.('#ui-nearby[open],#journey-yut-board.on,#ui-menu.open,#ui-place[open],#city-banner.on,#city-cine.on,#ph.on,#koop-mot-hud,#god-q,#god-vg,#koop-bd,#quest-hud[style*="block"]');
   const qkd = e => {
     if (quizCovered()) return;
     if (!quiz || quiz.done || e.shiftKey || e.altKey || e.metaKey || e.ctrlKey) return;
@@ -3610,7 +3655,7 @@ body.photo-mode #view-hint{display:none}`;
     const m = map(); if (!m || m.__tourRoute || typeof m.drawMini !== 'function') return;
     const orig = m.drawMini;
     m.__tourRoute = true;
-    m.drawMini = function (st, cam, force) { const r = orig.call(this, st, cam, force); try { drawTourRoute(st); } catch {} return r; };
+    m.drawMini = function (st, cam, force) { const r = orig.call(this, st, cam, force); if (r === false) return r; try { drawTourRoute(st); } catch {} return r; };
   }
   function startTour(id) {
     const t = tour.start(id); if (!t) return null;
@@ -3950,8 +3995,10 @@ body.photo-mode #view-hint{display:none}`;
     const at = ev.at;
     if (at && at.id !== sunHint && !ev.done && !ev.stamped) {
       const rise = at.kind === 'rise', t = sun.todayTime(at, now);
-      toast?.(rise ? `🌅 ${at.name}: 해돋이 명소예요. T 키로 아침 시간대로 바꾸고 동쪽 바다를 바라보면 도장 (실제 오늘 해돋이 ${t}, 계산)`
-        : `🌇 ${at.name}: 해넘이 명소예요. T 키로 노을 시간대로 바꾸고 서쪽 바다를 바라보면 도장 (실제 오늘 해넘이 ${t}, 계산)`);
+      // 19차 비평: 키보드 없는 폰에 'T 키' 안내가 떴다. 터치면 미니맵 옆 시계를 누르라고
+      const tk = D.body?.classList?.contains?.('mb-touch');
+      toast?.(rise ? (tk ? `🌅 ${at.name}: 해돋이 명소. 시계를 눌러 아침으로 바꾸고 동쪽을 보면 도장 (오늘 해돋이 ${t})` : `🌅 ${at.name}: 해돋이 명소예요. T 키로 아침 시간대로 바꾸고 동쪽 바다를 바라보면 도장 (실제 오늘 해돋이 ${t}, 계산)`)
+        : tk ? `🌇 ${at.name}: 해넘이 명소. 시계를 눌러 노을로 바꾸고 서쪽을 보면 도장 (오늘 해넘이 ${t})` : `🌇 ${at.name}: 해넘이 명소예요. T 키로 노을 시간대로 바꾸고 서쪽 바다를 바라보면 도장 (실제 오늘 해넘이 ${t}, 계산)`);
     }
     sunHint = at ? at.id : null;
     if (ev.stamped) {
@@ -3979,7 +4026,7 @@ body.photo-mode #view-hint{display:none}`;
   radio.id = 'journey-radio';
   radio.setAttribute?.('role', 'status'); radio.setAttribute?.('aria-live', 'polite'); radio.setAttribute?.('aria-atomic', 'true');
   const rcss = D.createElement('style');
-  rcss.textContent = '#journey-radio{position:fixed;left:16px;bottom:120px;z-index:39;max-width:min(360px,80vw);padding:8px 12px;border-radius:10px;background:rgba(20,24,32,.82);color:#fff;font-size:13px;line-height:1.45;pointer-events:none;opacity:0;transition:opacity .4s}#journey-radio.on{opacity:1}#journey-radio b{display:block;margin-bottom:2px;color:#fde68a}body.mb-touch #journey-radio{bottom:auto;top:70px}body.ui-z #journey-radio{scale:var(--uiz);transform-origin:0 100%}';
+  rcss.textContent = '#journey-radio{position:fixed;left:16px;bottom:120px;z-index:39;max-width:min(360px,80vw);padding:8px 12px;border-radius:10px;background:rgba(20,24,32,.82);color:#fff;font-size:13px;line-height:1.45;pointer-events:none;opacity:0;transition:opacity .4s}#journey-radio.on{opacity:1}#journey-radio b{display:block;margin-bottom:2px;color:#fde68a}body:not(.mb-touch) #journey-radio{left:104px}body.mb-touch #journey-radio{bottom:auto;top:calc(200px + var(--mb-t,0px));left:calc(12px + var(--mb-l,0px));max-width:min(300px,calc(100vw - 100px))}@media (orientation:landscape){body.mb-touch #journey-radio{top:calc(56px + var(--mb-t,0px));left:50%;transform:translateX(-50%);max-width:min(320px,40vw)}}body.cb-on #journey-radio,body:has(#city-banner.on,#city-cine.on) #journey-radio{visibility:hidden}body.ui-z #journey-radio{scale:var(--uiz);transform-origin:0 100%}';
   D.head?.appendChild?.(rcss); D.body?.appendChild?.(radio);
   let radioT = 0, radioLast = null, panelOpen = false, delayed = null;
   // Give the controls priority, then resume the local broadcast only
@@ -4020,8 +4067,12 @@ body.photo-mode #view-hint{display:none}`;
     if (panelOpen) return;
     radioLast = r;
     radio.innerHTML = `<b>${esc(r.title)}</b>` + r.lines.map(l => `<div>${l.icon} <span>${esc(l.text)}</span></div>`).join('');
-    radio.classList.add('on'); clearTimeout(radioT); radioT = setTimeout(() => radio.classList.remove('on'), ms);
+    radio.classList.add('on'); clearTimeout(radioT); radioT = setTimeout(() => { radio.classList.remove('on'); radioT = setTimeout(() => { if (!radio.classList.contains('on')) radio.innerHTML = ''; }, 600); }, ms);
+    radioCity = delayed.city;
   }
+  // 19차 비평: 서귀포에 '부산 지역 라디오' 카드가 남았다. 그 도시를 떠나면(순간이동 포함) 바로 내린다
+  let radioCity = null;
+  (setInterval(() => { const p = G?.st?.pos; if (!p) return; const here = core.cityAt(p.x, p.z)?.id; if (quiz && !quiz.done && quiz.city && here !== quiz.city) closeQuiz(); /* 떠난 도시의 퀴즈도 내린다 (묻지 않은 것으로) */ if (radio.classList?.contains?.('on') && radioCity && here !== radioCity) { clearTimeout(radioT); radio.classList.remove('on'); radio.innerHTML = ''; delayed = null; } }, 700))?.unref?.(); // 500 ms 주기는 시험이 본 순찰(poll)로 잡으므로 다른 주기
   // 오늘의 도시(today-core.js): 지금 있는 지방 도시, 서울이면 가장 가까운 도시. 날씨,장날,축제,야시장,맛은 다른 놀이의 데이터,계산 그대로
   function todayState(city, now = Date.now()) {
     const inCity = (px, pz) => core.cityAt(px, pz)?.id === city.id, K = kstYMD(now), day = 864e5;
@@ -4253,7 +4304,7 @@ body.photo-mode #view-hint{display:none}`;
     const m = map(); if (!m || m.__legendPins || typeof m.drawMini !== 'function') return;
     const orig = m.drawMini;
     m.__legendPins = true;
-    m.drawMini = function (st, cam, force) { const r = orig.call(this, st, cam, force); try { drawLegendPins(st); } catch {} return r; };
+    m.drawMini = function (st, cam, force) { const r = orig.call(this, st, cam, force); if (r === false) return r; try { drawLegendPins(st); } catch {} return r; };
   }
   function checkLegend(x, z, now = Date.now()) {
     const c = core.cityAt(x, z), city = c && legends.cities.includes(c.id) ? c.id : null;

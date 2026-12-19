@@ -42,6 +42,14 @@ function compareRoads(old, now, tx) {
   assert.deepEqual(old.coll, now.coll, 'station loop and neighbouring building collisions');
   assert.equal(a.pos.length, b.pos.length);
   assert.deepEqual(a.idx, b.idx);
+  // Count the drivable surface separately from the estimated crossing
+  // panels. Two bends and a split-level arm used to get a panel each.
+  const panels=b.detail.reduce((n,d)=>n+(d===2),0);
+  assert.equal(b.pos.length/3-panels,tx===-2 ? 16082 : 25843);
+  assert.equal(panels,tx===-2 ? 420 : 648);
+  const removed=tx===-2 ? [[-875.3,1001.4],[-993.1,1343.8]] : [[-97.1,1158.8]];
+  for(let i=0;i<b.detail.length;i++)if(b.detail[i]===2 && !b.uv[i*2] && !b.uv[i*2+1])
+    for(const [x,z] of removed)assert.ok(Math.hypot(b.pos[i*3]-x,b.pos[i*3+2]-z)>.1);
   const changed = [];
   for (let i = 0; i < a.pos.length; i++) if (a.pos[i] !== b.pos[i]) changed.push(i);
   if (tx === -1) assert.deepEqual(changed, []);
@@ -134,7 +142,7 @@ export async function checkApproaches(station, lm, coll, rail) {
   } finally { globalThis.self = saved; }
   // The eleven flat Seoullo paths accounted for 364 vertices. The worker
   // count before and after their removal is verified by seoullo-walks.mjs.
-  assert.equal(vertices, 43393 - 364, 'review road mesh changes at Seoul Station');
+  assert.equal(vertices, 43393 - 364 - 3*12, 'review road mesh changes at Seoul Station');
   const deck = createDeckSampler(loaded, () => loaded.size);
   const surface = (x,z,y,step = 1.2) => {
     const g = heightAt(x,z), r = coll.roadAt(x,z,y+step,y);

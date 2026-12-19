@@ -149,3 +149,6 @@ body.mb-touch #quest-modal #q-body[data-section=guide] kbd+span {display:block;m
 #quest-modal #q-body[data-section=photos] .qcard button:last-child {background:var(--task-text); color:#102137; border:0; min-height:var(--primary-size)}
 #quest-modal #q-body[data-section=photos] .qcard button {flex:1}
 #quest-modal #q-body[data-section=map] .qcard small button {padding:6px 9px}
+#quest-hud button[data-qact=auto] { background: #fbbf24; color: #172033; }
+#quest-hud[data-hotkey=Z] button[data-qact=auto]::after { content: 'Z'; margin-left: 6px; padding: 0 4px; border: 1px solid #92400e70; border-radius: 4px; }
+#quest-hud button:active { transform: scale(.96); }

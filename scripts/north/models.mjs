@@ -2,7 +2,8 @@
 import { mkdirSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { deflateRawSync, inflateRawSync } from 'node:zlib';
-import { packModels } from './model-kit.mjs';
+import { packModels, detailPlanes } from './model-kit.mjs';
+import { unpackDetail } from '../../public/app-ext/north-world.js';
 import * as riverfront from './riverfront.mjs';
 import * as towers from './towers.mjs';
 import * as venues from './venues.mjs';
@@ -93,7 +94,84 @@ import * as songakSites from './songak-relics.mjs';
 import * as sanSites from './san-relics.mjs';
 import * as kogoSites from './kogo-relics.mjs';
 import * as citySites from './city-places.mjs';
+import * as crossingSites from './mansu-bridge.mjs';
+import * as museumSites from './museum.mjs';
+import * as shipSites from './pueblo.mjs';
+import * as riverHalls from './river-halls.mjs';
+import * as easternStone from './eastern-stone.mjs';
+import * as royalGrounds from './royal-grounds.mjs';
+import * as northernForts from './northern-forts.mjs';
+import * as valleySights from './valley-sights.mjs';
+import * as capitalHeritage from './capital-heritage.mjs';
+import * as westernArt from './western-art.mjs';
+import * as kaesongWalls from './kaesong-walls.mjs';
+import * as eastGarden from './east-gardens.mjs';
+import * as donghae from './donghae.mjs';
+import * as seohae from './seohae.mjs';
+import * as ancestors from './ancestors.mjs';
+import * as mountainShrines from './mountain-shrines.mjs';
+import * as tongsin from './tongsin.mjs';
+import * as haedong from './haedong.mjs';
+import * as songdoHeritage from './songdo-heritage.mjs';
+import * as oldSites from './old-sites.mjs';
+import * as sorae from './sorae.mjs';
+import * as crags from './crags.mjs';
+import * as streets from './munchon.mjs';
+import * as inlandHeritage from './inland-heritage.mjs';
+import * as strandHeritage from './strand-heritage.mjs';
+import * as necropolis from './necropolis.mjs';
+import * as namphoCentre from './nampho-centre.mjs';
+import * as pyongsong from './pyongsong.mjs';
+import * as tokchon from './tokchon.mjs';
+import * as kimchaek from './kimchaek.mjs';
+import * as koryoCarvings from './koryo-carvings.mjs';
+import * as sunchonCentre from './sunchon-centre.mjs';
+import * as huichon from './huichon.mjs';
+import * as tanchon from './tanchon.mjs';
+import * as kaechon from './kaechon.mjs';
+import * as sinphoCentre from './sinpho-centre.mjs';
+import * as kogoValley from './kogo-valley.mjs';
+import * as kwanbuk from './kwanbuk.mjs';
+import * as peaks from './peaks.mjs';
+import * as westernCourts from './western-courts.mjs';
+import * as songhwaAvenue from './songhwa-avenue.mjs';
+import * as heritageDetail from './heritage-detail.mjs';
+import * as industrialHistory from './industrial-history.mjs';
+import * as westCarvings from './west-carvings.mjs';
+import * as folkArts from './folk-arts.mjs';
+import * as miraeRiverside from './mirae-riverside.mjs';
+import * as pottery from './pottery.mjs';
+import * as arts from './arts.mjs';
+import * as atelier from './atelier.mjs';
+import * as seacoast from './seacoast.mjs';
+import * as estuary from './estuary.mjs';
+import * as ridge22 from './ridge22.mjs';
+import * as miraeScience from './mirae-science.mjs';
+import * as tokwonAcademy from './tokwon-academy.mjs';
 const heritage = {
+  ...tokwonAcademy,
+  ...miraeScience,
+  ...seacoast, ...estuary, ...ridge22,
+  ...pottery, ...arts, ...atelier,
+  ...miraeRiverside,
+  ...industrialHistory, ...westCarvings, ...folkArts,
+  ...westernCourts, ...songhwaAvenue, ...heritageDetail,
+  ...kogoValley, ...kwanbuk, ...peaks,
+  ...kaechon, ...sinphoCentre,
+  ...sunchonCentre, ...huichon, ...tanchon,
+  ...koryoCarvings,
+  ...pyongsong, ...tokchon, ...kimchaek,
+  ...namphoCentre,
+  ...inlandHeritage, ...strandHeritage, ...necropolis,
+  ...streets,
+  ...crags,
+  ...haedong, ...songdoHeritage, ...oldSites, ...sorae,
+  ...tongsin,
+  ...donghae, ...seohae, ...ancestors, ...mountainShrines,
+  ...eastGarden,
+  ...royalGrounds, ...northernForts, ...valleySights, ...capitalHeritage, ...westernArt, ...kaesongWalls,
+  ...museumSites, ...shipSites, ...riverHalls, ...easternStone,
+  ...crossingSites,
   ...riverSites, ...fortSites, ...showSites, ...hwangSites, ...templeSites, ...coastSites,
   ...haedongSites, ...kwansoSites, ...songakSites, ...sanSites, ...kogoSites, ...citySites,
   ...leisure, ...southwest, ...inland, ...easttown,
@@ -114,7 +192,8 @@ const detailDir=new URL('../../public/north/detail/',import.meta.url);
 mkdirSync(detailDir,{recursive:true});
 const active=new Set();
 function writeDetail(bytes){
-  const data=deflateRawSync(bytes,{level:9});
+  const data=deflateRawSync(detailPlanes(bytes),{level:9});
+  if(!bytes.equals(unpackDetail(inflateRawSync(data))))throw Error('KP detail did not round trip');
   const digest=createHash('sha256').update(data).digest('hex').slice(0,16);
   active.add(digest+'.bin');
   writeFileSync(file('detail/'+digest),data);

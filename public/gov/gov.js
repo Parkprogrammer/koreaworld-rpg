@@ -341,6 +341,7 @@ export async function createGov(G = window.__game) {
     if (!card) return;
     const t = performance.now();
     if (!chip.classList.contains('on')) {
+      if (!card.d && card.key !== curKey) { card = null; return; } // 19차: 기다리는 사이 다른 곳(부산)으로 옮겼으면 앞 구 카드('Jongno-gu ›')는 버린다
       if (slotBusy() || open) { if (!card.d && t - card.t > 3e4) card = null; return; }
       chip.innerHTML = card.html; chip.classList.add('on'); card.last = t; return;
     }

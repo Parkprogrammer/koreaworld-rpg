@@ -36,9 +36,21 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
 
   let pick = null;
   // Explicit GPS travel and automated destination pickers have their own consent step.
+  const hereNorth=()=>{
+    const area=streamer?.korea?.north;
+    return area?.has?.(pos.x,pos.z) ? area : null;
+  };
   const choose = i => {
     if (pick || !map.preview) return go(i);
-    map.preview({ label: i[0], detail: i[1], x: i[3], z: i[4] }, () => set(0), () => go(i));
+    const place={ label: i[0], detail: i[1], x: i[3], z: i[4] };
+    if(guide?.viewNote)place.note=guide.viewNote(i,doc);
+    else if(i[2]==='l' && hereNorth()?.sites?.some(p=>p.name===i[0] && Math.hypot(p.x-i[3],p.z-i[4])<2)){
+      const slot=place.note=doc.createElement('div');
+      loadGuide().then(({viewNote})=>{
+        if(slot.isConnected)slot.append(viewNote(i,doc));
+      }).catch(()=>{});
+    }
+    map.preview(place, () => set(0), () => go(i));
   };
   const go = async (i, src, ns) => {
     if (pick) {
@@ -64,7 +76,14 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
     }
     const ok = await teleport(x, z, i[0], a, o, { approach: (!src || src === 'offline') && i[2] !== 'e' && i[2] !== 'o' });
     if (ok === false) return { ok:false, cancelled:true };
-    ns || stg([[...i.slice(0, 5), '최근'], ...stg().filter(r => r[0] !== i[0] || Math.hypot(r[3] - i[3], r[4] - i[4]) >= 5)].slice(0, 6));
+    // A guide angle belongs to its walking spot, including in recents.
+    // Apply it only after travel, so cancelling a crossing keeps the old view.
+    const angle = i[2] === 'l' && Array.isArray(i[6]) && i[6].length === 2 && i[6].every(Number.isFinite) && i[6];
+    if (angle && (!src || src === 'offline') && st.mode !== 'fly') {
+      [st.camYaw, st.camPitch] = angle;
+      st.yaw = st.camYaw - Math.PI;
+    }
+    ns || stg([[...i.slice(0, 5), '최근', ...(angle ? [angle] : [])], ...stg().filter(r => r[0] !== i[0] || Math.hypot(r[3] - i[3], r[4] - i[4]) >= 5)].slice(0, 6));
     return { ok: true, lat: a, lon: o, label: i[0], source: src };
   };
   // 영어로 찾기 ("Gyeongbokgung", "Busan", "Haeundae"): 로마자 표기(즉시)와 en.json 번역(불러온 뒤)을 함께 비교한다
@@ -87,7 +106,9 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
     return results;
   };
   let guide;
-  const row = (i,k) => fmt(SR.row, { a: k === ai ? ' class=a' : '', c: i[2], i: k, n: esc(i[0]), s: esc(i[1]), t: i[5] || '', d: dist(i).toFixed(1) });
+  // 17차: 영어 화면의 이름은 사전이나 로마자로, 로마자로만 읽은 이름은 '(한국어)'를 함께 (사용자 규칙). 이미 옮긴 글은 다시 옮기지 않게 translate=no
+  const enN = (s, sub) => { const x = I(); if (!x?.on || !x.name || !/[가-힣]/.test(s || '')) return esc(s); return `<span translate="no">${esc(sub ? String(s).split(/\s*,\s*/).filter(Boolean).map(p => x.name(p, 'place')).join(', ') : x.name(s, 'place'))}</span>`; };
+  const row = (i,k) => fmt(SR.row, { a: k === ai ? ' class=a' : '', c: i[2], i: k, n: enN(i[0]), s: enN(i[1], 1), t: i[5] || '', d: dist(i).toFixed(1) });
   function previewRow(row) {
     if (op) globalThis.window?.__game?.screens?.search(row, vw.indexOf(row));
   }
@@ -103,7 +124,7 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
     vw = e ? (e.ok ? [[e.label, fx(e.lat, e.lon), 'e', ...xz(e.lat, e.lon), e.source]] : [])
       : [...recent, ...find(q, tab).filter(i => !recent.some(r => r[0] === i[0] && Math.hypot(r[3] - i[3], r[4] - i[4]) < 5)), ...(q[1] ? nom : [])];
     if (ai >= vw.length) ai = 0;
-    const nav = (a, k, h, cls = '', end = '') => `<nav${cls}><b>${h}</b>${a.map((j, i) => `<button data-${k}=${i}>${j[0]}</button>`).join('')}${end}</nav>`; // 머리글은 글자로 (CSS content는 영어로 바뀌지 않음)
+    const nav = (a, k, h, cls = '', end = '') => `<nav${cls}><b>${h}</b>${a.map((j, i) => `<button data-${k}=${i}>${enN(j[0])}</button>`).join('')}${end}</nav>`; // 머리글은 글자로 (CSS content는 영어로 바뀌지 않음)
     ls.innerHTML = (q || tab !== 'a' ? '' : '<button data-g=1>내 위치로 가기</button>' + nav(QUICK_JUMPS, 'q', '서울 명소') + nav(KOREA_QUICK_JUMPS, 'k', '수도권, 전국', ' class=kr') + nav(NORTH_JUMPS, 'n', '북한', ' class=kr', '<button data-tour=open>명소 더보기</button>'))
       + (e && !e.ok ? `<div><b>${ds.oob}</b></div>`
         : vw.map(row).join('') || (q ? '<p>검색 결과가 없어요. 네이버,카카오,구글 지도 URL이나 좌표를 붙여넣어 보세요</p>' : ''));
@@ -119,7 +140,7 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
       ls.querySelector?.('[data-tour=open]')?.focus();
       return;
     }
-    if(action!=='open'){
+    if(action!=='open' && action!=='gallery'){
       guide=guide.select(+action);
       draw();
       ls.querySelector?.('[aria-pressed=true]')?.focus({preventScroll:true});
@@ -130,7 +151,8 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
     try {
       const [mod,sites]=await Promise.all([loadGuide(),map.destinations()]);
       if(guide!==pending)return;
-      guide=mod.guideFor(sites,dist);
+      guide=mod.guideFor(sites,dist,xz);
+      if(action==='gallery')guide=guide.select(9);
     } catch {
       if(guide!==pending)return;
       guide={rows:[],head:'<nav class=kr><button data-tour=close>뒤로</button><b>명소 목록을 불러오지 못했습니다.</b><button data-tour=open>다시 시도</button></nav>'};

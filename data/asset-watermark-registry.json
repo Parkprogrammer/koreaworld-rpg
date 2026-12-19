@@ -4,8 +4,8 @@
   "repo": "https://github.com/yj-yu/koreaworld-rpg",
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
-  "totalAssets": 1754,
-  "layer2Assets": 1649,
+  "totalAssets": 1768,
+  "layer2Assets": 1663,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -9092,76 +9092,28 @@
     {
       "path": "models/heroes/fki-tower.glb",
       "watermarkId": "models/heroes/fki-tower.glb",
-      "sha256": "bc1e5b9d0cd36363fe3fab7f75deab4bf6d9ad72a8bd52d5166b09a1e567e7c7",
-      "bytes": 53432,
+      "sha256": "2116eca6b6dd0c389d6c66bcd922700b491982139da22b025dcf1e754d75f010",
+      "bytes": 941372,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 289,
-      "matchedBits": 287,
-      "matchRate": 0.99308,
-      "zScore": 16.7647,
-      "tris": 2824,
+      "geomBits": 1683,
+      "matchedBits": 1398,
+      "matchRate": 0.83066,
+      "zScore": 27.1302,
+      "tris": 20100,
       "quantTransforms": [
         {
           "s": [
-            0.003393546435511338,
-            0.003393546435511338,
-            0.003393546435511338
+            0.00380376889,
+            0.00380376889,
+            0.00380376889
           ],
           "t": [
-            0.002531842599999834,
-            107.6963360524,
-            0.0034717939999993064
-          ]
-        },
-        {
-          "s": [
-            0.0037270881248146,
-            0.0037270881248146,
-            0.0037270881248146
-          ],
-          "t": [
-            -0.005148523199999033,
-            123.3719626502,
-            -2.500327456800001
-          ]
-        },
-        {
-          "s": [
-            0.0037566216826868497,
-            0.0037566216826868497,
-            0.0037566216826868497
-          ],
-          "t": [
-            -0.005148523199999033,
-            124.339688741,
-            -2.53104892
-          ]
-        },
-        {
-          "s": [
-            0.0037500586698263495,
-            0.0037500586698263495,
-            0.0037500586698263495
-          ],
-          "t": [
-            0.002531842599999834,
-            125.27669336860001,
-            -1.3559529525999992
-          ]
-        },
-        {
-          "s": [
-            0.0034474568982940153,
-            0.0034474568982940153,
-            0.0034474568982940153
-          ],
-          "t": [
-            0.002531842599999834,
-            132.3810317336,
-            0.0034717939999993064
+            -32.5,
+            -3.80999994,
+            -29.6704998
           ]
         }
       ]
@@ -9169,88 +9121,28 @@
     {
       "path": "models/heroes/galleria-west.glb",
       "watermarkId": "models/heroes/galleria-west.glb",
-      "sha256": "c59acbfee7fb5c71ec77d616763bfaad6cf107408801a209e580c00d63b408ee",
-      "bytes": 42184,
+      "sha256": "f5eb7fea018e478af088744dac1df44c0506233874130e9a7fbc1faed4758ca9",
+      "bytes": 1433096,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 292,
-      "matchedBits": 291,
-      "matchRate": 0.996575,
-      "zScore": 16.971,
-      "tris": 1666,
+      "geomBits": 2506,
+      "matchedBits": 2362,
+      "matchRate": 0.942538,
+      "zScore": 44.3069,
+      "tris": 34796,
       "quantTransforms": [
         {
           "s": [
-            0.0015472883955073952,
-            0.0015472883955073952,
-            0.0015472883955073952
+            0.00154420536,
+            0.00154420536,
+            0.00154420536
           ],
           "t": [
-            0.8999996185302734,
-            -0.9499999284744263,
-            -1.25
-          ]
-        },
-        {
-          "s": [
-            0.001547593645796725,
-            0.001547593645796725,
-            0.001547593645796725
-          ],
-          "t": [
-            0.9200000762939453,
-            14.71999990940094,
-            -2.885000228881836
-          ]
-        },
-        {
-          "s": [
-            0.0015778069631928297,
-            0.0015778069631928297,
-            0.0015778069631928297
-          ],
-          "t": [
-            2,
-            14.624999642372131,
-            -1.4499998092651367
-          ]
-        },
-        {
-          "s": [
-            0.001532029198978834,
-            0.001532029198978834,
-            0.001532029198978834
-          ],
-          "t": [
-            3,
-            13.6950004696846,
-            5.099999904632568
-          ]
-        },
-        {
-          "s": [
-            0.0011269583687389519,
-            0.0011269583687389519,
-            0.0011269583687389519
-          ],
-          "t": [
-            14.762953758239746,
-            16.375000476837158,
-            3.6251883506774902
-          ]
-        },
-        {
-          "s": [
-            0.0015211950838756826,
-            0.0015211950838756826,
-            0.0015211950838756826
-          ],
-          "t": [
-            1.8449993133544922,
-            16.375000476837158,
-            3.6251883506774902
+            -49.9659996,
+            -3.61999989,
+            -26.3880005
           ]
         }
       ]
@@ -9416,6 +9308,180 @@
       ]
     },
     {
+      "path": "models/heroes/gangnam-avenue.glb",
+      "watermarkId": "models/heroes/gangnam-avenue.glb",
+      "sha256": "2ee7df1859c1cee2ca3f940b174448782963778970e67eb0151cee4368b72dea",
+      "bytes": 1052132,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 2475,
+      "matchedBits": 2287,
+      "matchRate": 0.92404,
+      "zScore": 42.1915,
+      "tris": 20984,
+      "quantTransforms": [
+        {
+          "s": [
+            0.00180429872,
+            0.00180429872,
+            0.00180429872
+          ],
+          "t": [
+            -99.8169785,
+            -1.08033848,
+            -53.1724091
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/gangnam-cambridge.glb",
+      "watermarkId": "models/heroes/gangnam-cambridge.glb",
+      "sha256": "90187c084f7111cb92a7a3228f40167f3a178a49f83b309757a08a798e6de65b",
+      "bytes": 1020372,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1926,
+      "matchedBits": 1773,
+      "matchRate": 0.920561,
+      "zScore": 36.9136,
+      "tris": 15128,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0018616342,
+            0.0018616342,
+            0.0018616342
+          ],
+          "t": [
+            -35.9331131,
+            -7.06676054,
+            -60.5457115
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/gangnam-central.glb",
+      "watermarkId": "models/heroes/gangnam-central.glb",
+      "sha256": "8fad53901bad391045de361e1557dac8151e89f8c896df4d92a9154476abae2c",
+      "bytes": 1172660,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 3010,
+      "matchedBits": 2969,
+      "matchRate": 0.986379,
+      "zScore": 53.3688,
+      "tris": 19773,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0011516735,
+            0.0011516735,
+            0.0011516735
+          ],
+          "t": [
+            -30.1337852,
+            -4.02220345,
+            -20.962204
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/gangnam-city.glb",
+      "watermarkId": "models/heroes/gangnam-city.glb",
+      "sha256": "eb51097a0698deb65699aecb8cd55fd95cb150dcf6da1a987146093d4fbc3aeb",
+      "bytes": 992060,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1786,
+      "matchedBits": 1612,
+      "matchRate": 0.902576,
+      "zScore": 34.0266,
+      "tris": 15652,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0024729385,
+            0.0024729385,
+            0.0024729385
+          ],
+          "t": [
+            -14.8797646,
+            -0.94759047,
+            -82.1785889
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/gangnam-crossing.glb",
+      "watermarkId": "models/heroes/gangnam-crossing.glb",
+      "sha256": "40ee647dc4b9f34e74f2f3645f8630e8a5051b7b776f0ddef00a67b266e0664f",
+      "bytes": 1499960,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 3352,
+      "matchedBits": 2919,
+      "matchRate": 0.870823,
+      "zScore": 42.9387,
+      "tris": 27464,
+      "quantTransforms": [
+        {
+          "s": [
+            0.00422214717,
+            0.00422214717,
+            0.00422214717
+          ],
+          "t": [
+            -101.172226,
+            -3.18451142,
+            -127.664276
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/gangnam-greits.glb",
+      "watermarkId": "models/heroes/gangnam-greits.glb",
+      "sha256": "15e2e9400460126b0c907461b7eb6f15dee9d1dbf7365372dd26a3c21a94ccac",
+      "bytes": 1003072,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1795,
+      "matchedBits": 1686,
+      "matchRate": 0.939276,
+      "zScore": 37.222,
+      "tris": 14268,
+      "quantTransforms": [
+        {
+          "s": [
+            0.00140940736,
+            0.00140940736,
+            0.00140940736
+          ],
+          "t": [
+            -30.0966339,
+            -2.43511915,
+            -25.6459656
+          ]
+        }
+      ]
+    },
+    {
       "path": "models/heroes/gangnam-gt-tower.glb",
       "watermarkId": "models/heroes/gangnam-gt-tower.glb",
       "sha256": "5dbc6b7c51c952578af3ff52a3e7e210e2fece0409ecc1e7d4e887efc6717929",
@@ -9469,6 +9535,209 @@
       ]
     },
     {
+      "path": "models/heroes/gangnam-gukgiwon.glb",
+      "watermarkId": "models/heroes/gangnam-gukgiwon.glb",
+      "sha256": "b12898de95018c3ced8cb9f032148f9e4430b3fe5abc80d3bd24e04d9e3ebde7",
+      "bytes": 1250144,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1512,
+      "matchedBits": 1260,
+      "matchRate": 0.833333,
+      "zScore": 25.923,
+      "tris": 14906,
+      "quantTransforms": [
+        {
+          "s": [
+            0.00172537472,
+            0.00172537472,
+            0.00172537472
+          ],
+          "t": [
+            -29.6536617,
+            -5.0908823,
+            -20.9360924
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/gangnam-kb.glb",
+      "watermarkId": "models/heroes/gangnam-kb.glb",
+      "sha256": "f0d32e927fd5923afb58d349298914512c933b932571da205657ae6e21dcd399",
+      "bytes": 1267348,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 3066,
+      "matchedBits": 2914,
+      "matchRate": 0.950424,
+      "zScore": 49.8813,
+      "tris": 21374,
+      "quantTransforms": [
+        {
+          "s": [
+            0.00160236377,
+            0.00160236377,
+            0.00160236377
+          ],
+          "t": [
+            -50.7411423,
+            -7.4937377,
+            -18.2480946
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/gangnam-monaco.glb",
+      "watermarkId": "models/heroes/gangnam-monaco.glb",
+      "sha256": "7cea0e99cb3ed659dec5a741682b40a4327a0b35a3621218505366af449be980",
+      "bytes": 1537696,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 3334,
+      "matchedBits": 2963,
+      "matchRate": 0.888722,
+      "zScore": 44.8903,
+      "tris": 29630,
+      "quantTransforms": [
+        {
+          "s": [
+            0.00170258991,
+            0.00170258991,
+            0.00170258991
+          ],
+          "t": [
+            -31.074234,
+            -1.01664734,
+            -22.1028252
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/gangnam-pagoda.glb",
+      "watermarkId": "models/heroes/gangnam-pagoda.glb",
+      "sha256": "3198ba9a9415156d7c179833bf970a98f357422bf1bed0a1da6d7ba18d282308",
+      "bytes": 1535432,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 3542,
+      "matchedBits": 3225,
+      "matchRate": 0.910503,
+      "zScore": 48.8619,
+      "tris": 27522,
+      "quantTransforms": [
+        {
+          "s": [
+            0.00265684561,
+            0.00265684561,
+            0.00265684561
+          ],
+          "t": [
+            -17.5828228,
+            0.100109451,
+            -101.652931
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/gangnam-seocho.glb",
+      "watermarkId": "models/heroes/gangnam-seocho.glb",
+      "sha256": "e8dd6ff01ec6f83fda65b45f6c6cbb7f619a3acad52da21e16c54a3605391641",
+      "bytes": 1331728,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 2267,
+      "matchedBits": 2049,
+      "matchRate": 0.903838,
+      "zScore": 38.4559,
+      "tris": 20018,
+      "quantTransforms": [
+        {
+          "s": [
+            0.00227985089,
+            0.00227985089,
+            0.00227985089
+          ],
+          "t": [
+            -16.8663921,
+            0.0624378696,
+            -73.2923279
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/gangnam-south.glb",
+      "watermarkId": "models/heroes/gangnam-south.glb",
+      "sha256": "c370bcd11cf7c4f4ba0f87481ba9f298b42636e91bd483aa0cd0605a26ecbf4c",
+      "bytes": 1309852,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 3182,
+      "matchedBits": 2953,
+      "matchRate": 0.928033,
+      "zScore": 48.29,
+      "tris": 25640,
+      "quantTransforms": [
+        {
+          "s": [
+            0.00173771335,
+            0.00173771335,
+            0.00173771335
+          ],
+          "t": [
+            -55.7020416,
+            -0.168501616,
+            -17.6076279
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/gangnam-starplex.glb",
+      "watermarkId": "models/heroes/gangnam-starplex.glb",
+      "sha256": "b5386f5c6106906b182ba46ec06eae0f6f3306052c43f814e6b1a64b7fe8d372",
+      "bytes": 1105252,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 2055,
+      "matchedBits": 1726,
+      "matchRate": 0.839903,
+      "zScore": 30.817,
+      "tris": 17382,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0028818401,
+            0.0028818401,
+            0.0028818401
+          ],
+          "t": [
+            -17.7976379,
+            -1.20589757,
+            -94.3644562
+          ]
+        }
+      ]
+    },
+    {
       "path": "models/heroes/gangnam-street.glb",
       "watermarkId": "models/heroes/gangnam-street.glb",
       "sha256": "0032b3ec92cb66e93eed013902dd7e1dabbfd6287567ca63f4a4daf5ec0cd13e",
@@ -9505,6 +9774,93 @@
             -30.74017555680001,
             2.7885582956000006,
             -92.25025566400001
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/gangnam-teheran.glb",
+      "watermarkId": "models/heroes/gangnam-teheran.glb",
+      "sha256": "94f77a9df23a3217848063371a50ef099f3a0663a512529769c8da5f4f09cf58",
+      "bytes": 1088596,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 2302,
+      "matchedBits": 2167,
+      "matchRate": 0.941355,
+      "zScore": 42.3517,
+      "tris": 14878,
+      "quantTransforms": [
+        {
+          "s": [
+            0.00169742212,
+            0.00169742212,
+            0.00169742212
+          ],
+          "t": [
+            -56.1664352,
+            -7.84351349,
+            -17.0893593
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/gangnam-yeoksam.glb",
+      "watermarkId": "models/heroes/gangnam-yeoksam.glb",
+      "sha256": "d794f76b1f80a1b38c38d3d731367fc55812718468aa64023f6b99b358b2010f",
+      "bytes": 1327688,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 2437,
+      "matchedBits": 2252,
+      "matchRate": 0.924087,
+      "zScore": 41.8709,
+      "tris": 22223,
+      "quantTransforms": [
+        {
+          "s": [
+            0.00171211059,
+            0.00171211059,
+            0.00171211059
+          ],
+          "t": [
+            -20.247839,
+            -1.75138152,
+            -58.9889984
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/gangnam-yuhwa.glb",
+      "watermarkId": "models/heroes/gangnam-yuhwa.glb",
+      "sha256": "239e0b017c878924d96441fa93b7f2d81ba0d9957e44e1b0d093ef9cc6854c55",
+      "bytes": 935472,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 1715,
+      "matchedBits": 1570,
+      "matchRate": 0.915452,
+      "zScore": 34.4099,
+      "tris": 14310,
+      "quantTransforms": [
+        {
+          "s": [
+            0.00160732924,
+            0.00160732924,
+            0.00160732924
+          ],
+          "t": [
+            -17.0367928,
+            -0.025941601,
+            -52.8178253
           ]
         }
       ]
@@ -16424,88 +16780,28 @@
     {
       "path": "models/heroes/lg-twin-towers.glb",
       "watermarkId": "models/heroes/lg-twin-towers.glb",
-      "sha256": "de87ccc2be390ad0fce51085ee31c2c370b54cd887ad8613627d151e6b9de29e",
-      "bytes": 48624,
+      "sha256": "be56a5c0b75da5247dc24ebe15f7cd36431dffc04120e11083d7dcd4d4aff3da",
+      "bytes": 991008,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 248,
-      "matchedBits": 248,
-      "matchRate": 1,
-      "zScore": 15.748,
-      "tris": 2468,
+      "geomBits": 2475,
+      "matchedBits": 2231,
+      "matchRate": 0.901414,
+      "zScore": 39.9402,
+      "tris": 20434,
       "quantTransforms": [
         {
           "s": [
-            0.0026154362853767345,
-            0.0026154362853767345,
-            0.0026154362853767345
+            0.00262409402,
+            0.00262409402,
+            0.00262409402
           ],
           "t": [
-            -3.299999237060547,
-            76.02499842643738,
-            5.899999618530273
-          ]
-        },
-        {
-          "s": [
-            0.002604754853627685,
-            0.002604754853627685,
-            0.002604754853627685
-          ],
-          "t": [
-            -3.299999237060547,
-            68.50000154972076,
-            5.90000057220459
-          ]
-        },
-        {
-          "s": [
-            0.0026291695215058335,
-            0.0026291695215058335,
-            0.0026291695215058335
-          ],
-          "t": [
-            -3.299999237060547,
-            4.650000095367432,
-            5.90000057220459
-          ]
-        },
-        {
-          "s": [
-            0.002604754853627685,
-            0.002604754853627685,
-            0.002604754853627685
-          ],
-          "t": [
-            -3.299999237060547,
-            72.25,
-            5.90000057220459
-          ]
-        },
-        {
-          "s": [
-            0.002609942944357545,
-            0.002609942944357545,
-            0.002609942944357545
-          ],
-          "t": [
-            -3.299999237060547,
-            71.5999984741211,
-            5.899999618530273
-          ]
-        },
-        {
-          "s": [
-            0.002619098473916569,
-            0.002619098473916569,
-            0.002619098473916569
-          ],
-          "t": [
-            -3.3000030517578125,
-            75.84999990463257,
-            5.899999618530273
+            -88.6849976,
+            -4.23999977,
+            -22.8850002
           ]
         }
       ]
@@ -17107,40 +17403,40 @@
     {
       "path": "models/heroes/meritz-tower.glb",
       "watermarkId": "models/heroes/meritz-tower.glb",
-      "sha256": "f26c6790f01307676566260dab827e0d44988cf7ea7585accb0d1092af99a28a",
-      "bytes": 26748,
+      "sha256": "0e41a2a70421693c47d8a507151fa84c0f849b467ad159201133ae9a95e005fd",
+      "bytes": 26844,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 0,
-      "geomBits": 1391,
-      "matchedBits": 1391,
+      "geomBits": 1429,
+      "matchedBits": 1429,
       "matchRate": 1,
-      "zScore": 37.2961,
-      "tris": 981,
+      "zScore": 37.8021,
+      "tris": 1018,
       "quantTransforms": [
         {
           "s": [
-            0.002078768295077135,
-            0.002078768295077135,
-            0.002078768295077135
+            0.0020777612063258037,
+            0.0020777612063258037,
+            0.0020777612063258037
           ],
           "t": [
-            -1.4386634826660156,
-            72.85500049591064,
-            1.1281023025512695
+            -1.552530288696289,
+            72.80200123786926,
+            0.015408515930175781
           ]
         },
         {
           "s": [
-            0.002077394952546158,
-            0.002077394952546158,
-            0.002077394952546158
+            0.002078920803802925,
+            0.002078920803802925,
+            0.002078920803802925
           ],
           "t": [
-            -1.552530288696289,
-            72.7900002002716,
-            0.015408515930175781
+            -1.4204397201538086,
+            72.85999774932861,
+            0.024545669555664062
           ]
         }
       ]
@@ -38484,148 +38780,6 @@
       "matchRate": 1,
       "zScore": 24,
       "tris": 1152
-    },
-    {
-      "path": "models/seoul-traffic-2.glb",
-      "watermarkId": "models/seoul-traffic-2.glb",
-      "sha256": "709f4b6deebb226fcd890c54a659767487188bafd522dc9eeb8ef9f6a4571cc3",
-      "bytes": 658196,
-      "license": "CC-BY-SA-4.0",
-      "mode": "layer1+layer2",
-      "geomStep": 1,
-      "geomMask": 7,
-      "geomBits": 3436,
-      "matchedBits": 3429,
-      "matchRate": 0.997963,
-      "zScore": 58.3786,
-      "tris": 46444,
-      "quantTransforms": [
-        {
-          "s": [
-            0.00008126552169421488,
-            0.00008126552169421488,
-            0.00008126552169421488
-          ],
-          "t": [
-            -6,
-            0,
-            0
-          ]
-        },
-        {
-          "s": [
-            0.0000777609375,
-            0.0000777609375,
-            0.0000777609375
-          ],
-          "t": [
-            -2,
-            0,
-            0
-          ]
-        },
-        {
-          "s": [
-            0.0000584484375,
-            0.0000584484375,
-            0.0000584484375
-          ],
-          "t": [
-            2,
-            0,
-            0
-          ]
-        },
-        {
-          "s": [
-            0.0000752317923553719,
-            0.0000752317923553719,
-            0.0000752317923553719
-          ],
-          "t": [
-            14,
-            0,
-            0
-          ]
-        },
-        {
-          "s": [
-            0.000144375,
-            0.000144375,
-            0.000144375
-          ],
-          "t": [
-            26,
-            0,
-            0
-          ]
-        },
-        {
-          "s": [
-            0.00008053124999999998,
-            0.00008053124999999998,
-            0.00008053124999999998
-          ],
-          "t": [
-            10,
-            0,
-            0
-          ]
-        }
-      ]
-    },
-    {
-      "path": "models/seoul-traffic.glb",
-      "watermarkId": "models/seoul-traffic.glb",
-      "sha256": "f021ec69bd535a3c751d5045c6f466aad159cbfb99010892ee40993073d4e377",
-      "bytes": 509912,
-      "license": "CC-BY-SA-4.0",
-      "mode": "layer1+layer2",
-      "geomStep": 1,
-      "geomMask": 7,
-      "geomBits": 2865,
-      "matchedBits": 2862,
-      "matchRate": 0.998953,
-      "zScore": 53.4136,
-      "tris": 39807,
-      "quantTransforms": [
-        {
-          "s": [
-            0.00007719333677685951,
-            0.00007719333677685951,
-            0.00007719333677685951
-          ],
-          "t": [
-            -2,
-            0,
-            0
-          ]
-        },
-        {
-          "s": [
-            0.0000734433367768595,
-            0.0000734433367768595,
-            0.0000734433367768595
-          ],
-          "t": [
-            2,
-            0,
-            0
-          ]
-        },
-        {
-          "s": [
-            0.00007186249999999999,
-            0.00007186249999999999,
-            0.00007186249999999999
-          ],
-          "t": [
-            6,
-            0,
-            0
-          ]
-        }
-      ]
     },
     {
       "path": "models/seoul-trail-culvert-illustrative-recessed-joint.glb",

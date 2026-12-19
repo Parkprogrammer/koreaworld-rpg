@@ -1,9 +1,10 @@
 import { TEX, tint } from './model-kit.mjs';
 
 import { promenade } from './embankment.mjs';
+import { reviewingStand } from './reviewing-stand.mjs';
 import { perimeter } from './civic.mjs';
 
-const white=0xe5dfd0, edge=0xf7efdd;
+const edge=0xf7efdd;
 const side=[-1,1];
 
 // Curved hip, raised corners, hip ridges, eave shadow and a separate under-eave frieze.
@@ -44,7 +45,6 @@ export { juche } from './stone-tower.mjs';
 
 export function square(m) {
   promenade(m);
-  const grey=0xb1ada1;
   const pavement=(a,b,z,c)=>{
     m.wall([a,.10,c],[b,.10,c],[a,.10,z],[b,.10,z],0xcac3b8,TEX.paving,12,16);
   };
@@ -53,17 +53,7 @@ export function square(m) {
     for(let x=-135;x<0;x+=15) for(let z=-55;z<95;z+=15)pavement(x,x+15,z,z+15);
     for(let x=33;x<123;x+=15) for(let z=-25;z<65;z+=15)pavement(x,x+15,z,z+15);
   }
-  // Low stepped viewing terrace between the library hill and the square.
-  m.box(-195,21,44,124,-10,8,grey,TEX.stone,4,2.7);
-  m.box(-201,21,24,73,8,12.5,0x4f5351,TEX.glass,3.7,4);
-  m.box(-199,21,32,79,12,13.3,edge);
-  m.box(-199,21,27,77,13.3,13.9,0xaeb2a8);
-  for (const sign of side) {
-    for(let i=0;i<10;i++)m.box(-173+i*1.15,21+sign*41,2,42,-4,7.2-i*.68,0xbeb9a9);
-    m.box(-162,21+sign*29,5,36,-3,.95,0x48673e);
-  }
-  for(let i=0;i<16;i++)m.box(-174+i*.76,21,.8,24,-6,4.25-i*.26,0xccc5b5);
-  m.rect(-195,21,44,124,8);
+  reviewingStand(m);
   perimeter(m);
   // Lamp standards along the two margins of the square.
   if (m.near) for (const s of side) for(let i=0;i<6;i++){
@@ -74,19 +64,4 @@ export function square(m) {
   }
 }
 
-export function theatre(m) {
-  m.box(0,-7,71,111,-4,15,0xe2d4b9,TEX.office,4.8,4.6);
-  m.rect(0,-7,71,111,22);
-  m.box(0,23,49,55,12,29,0xdfd2b0,TEX.office,5,5);
-  roof(m,0,24,57,62,29,10,0x358477);
-  for(const s of side){
-    m.box(0,s*54,65,23,-4,16,white,TEX.office,3,4);
-    roof(m,0,s*54,74,29,17,7);
-  }
-  m.box(0,-47,72,26,14,21,0xe4d7bc,TEX.office,4,5);
-  roof(m,0,-47,82,39,22,9);
-  m.box(0,-59,56,12,-2,12,0x916956,TEX.screen,4,5);
-  m.box(0,-66,60,10,12,13,white);
-  roof(m,0,-65,65,16,14,4);
-  for(let i=-5;i<=5;i++)m.disc(i*5.5,-69,.67,0,12,0xbf4939,12);
-}
+export { theatre } from './grand-theatre.mjs';

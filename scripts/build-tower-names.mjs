@@ -76,6 +76,11 @@ for (const d of JSON.parse(fs.readFileSync(RAW, 'utf8')).rows.sort((a, b) => a.i
   if (name === '에비뉴엘' && r1(cx) === 324.2 && r1(cz) === 254.2) continue;
   // Seorin has a small corner logo. A repeated Korean roof caption covers the upper grid.
   if (name === 'SK 서린빌딩' && r1(cx) === 202.9 && r1(cz) === -366.4) continue;
+  // Gangnam's angled frontages and open crown use fitted lettering.
+  if (['아라타워', '이즈타워', '통영빌딩', '대각빌딩', '강남센터빌딩', '미진프라자', '메리츠타워', '서초현대타워주상복합', '홍우빌딩',
+    '에이플러스에셋타워', '덕흥빌딩', '대륭강남타워', '화인타워', '스타플렉스', '주류성빌딩', '유화빌딩',
+    '강남빌딩', 'BNK디지털타워', '그레이츠 강남', 'KB손해보험 본사', '캠브리지빌딩'].includes(name) &&
+      Math.hypot(cx - 4376.57, cz - 7605.62) < 480) continue;
   if (seen.has(key)) continue; seen.add(key);
   out.push([r1(cx), r1(cz), r3(ux), r3(uz), r1((a1 - a0) / 2), r1((b1 - b0) / 2), r1(b.h), name]);
 }

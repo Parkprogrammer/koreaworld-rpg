@@ -18,7 +18,7 @@ const CSS = `
   background:radial-gradient(ellipse at 24% 40%,#193449a6,transparent 59%),linear-gradient(105deg,#0a1422aa,#060c17ec 72%);
   backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);opacity:0;transition:opacity .16s
 }
-#koop-bd.on{opacity:1}
+#koop-bd.on{opacity:1;transition:none}
 #koop-bd::backdrop{background:transparent}
 #koop-bd[open]{display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr);place-items:center}
 #koop-me{
@@ -126,7 +126,7 @@ const CSS = `
   #koop-me .activity{padding-left:7px}
 }
 body.photo-mode #koop-me{display:none}
-body.mb-touch:not(.photo-mode) :is(#mb-root,#mb-top,#npc-life-btn,#life-pill,#hud,#toast){visibility:hidden!important}
+body.mb-touch:not(.photo-mode) :is(#mb-root,#mb-top,#npc-life-btn,#life-pill,#hud,#toast,#npc-prompt){visibility:hidden!important}
 @media(prefers-reduced-motion:reduce){#koop-me,#koop-bd,#koop-me .ui-b{transition:none}}
 `;
 
@@ -274,7 +274,7 @@ export async function run(G, bs, toast, onReady) {
     if (!current()) return;
     if (!keep) void npc.liveAs(void 0);
     else {
-      toast?.('💡 할 일은 왼쪽 위 장소 카드 아래 줄에 늘 보여요. 카드를 누르면(PC는 마우스를 올리면) 장소와 이 사람 정보가 펼쳐져요');
+      if (!globalThis.__tipOnce) globalThis.__tipOnce = 1, toast?.('💡 할 일은 왼쪽 위 장소 카드 아래 줄에 늘 보여요. 카드를 누르면(PC는 마우스를 올리면) 장소와 이 사람 정보가 펼쳐져요'); // 19차 비평: 깃들 때마다 같은 안내가 떴다. 한 세션에 한 번
       // 선택 시간이 있는 첫 이야기는 안내와 메뉴가 끝난 뒤 시작한다.
       const story = () => {
         if (!current()) return;

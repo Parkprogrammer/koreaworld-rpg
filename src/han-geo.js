@@ -97,7 +97,7 @@ function unpackProfile(a, bi) {
   }
   if (bi===9) {
     const d=decks[0];
-    d.grade=[[d.sA,d.yA],[-90,16.45],[20,22.39],[50,23.45],[80,23.9],
+    d.grade=[[d.sA,d.yA],[-105,16.03],[-90,16.45],[20,22.39],[50,23.45],[80,23.9],
       [300,24],[1100,24],[1150,24.6],[1240,28.2],[1260,28.6],[d.sB,d.yB]];
   }
   // Estimated profile fitted to NGII HD Map lane elevations (V-World
@@ -110,6 +110,11 @@ function unpackProfile(a, bi) {
       [570,17.72],[640,18.65],[670,18.8],[900,18.8],[976,19.4],[1013,19.4],
       [1025,19.05],[1040,18.2],[d.sB,d.yB]];
   }
+  // Chainage windows on the negative and positive sides. The World
+  // Cup Bridge has two distinct entries on the same edge.
+  if (bi===3) decks[0].exits=[[1160,1175],[1037,1063,1123,1193]];
+  if (bi===4) decks[0].exits=[[1174,1191],[1137,1151]];
+  if (bi===17) decks[0].exits=[[751,790],[724,783]];
   // Dongjak south. Both side ramps leave the deck at the abutment.
   if (bi===12) decks[0].exits=[[-42,-13],[-42,-26]];
   // Dongho south: the east entry and west exit cross opposite deck
@@ -191,7 +196,7 @@ export function pushBridgeWalls(p, r, y, hitOut) {
     if (d.side && sg!==d.side) return;
     if (y >= (out ? top - d.t : top - 0.35) && y <= top + 1.25 && lat > hw - r && lat < hw + r) {
       const gap=d.exits?.[sg>0?1:0];
-      if (gap && s>=gap[0] && s<=gap[1]) return;
+      if (gap) for (let i=0;i<gap.length;i+=2) if (s>=gap[i] && s<=gap[i+1]) return;
       const dl = (out ? hw + r + 0.01 : hw - r - 0.01) - lat, dir = sg * (out ? 1 : -1);
       p.x += b.nx * sg * dl; p.z += b.nz * sg * dl;
       hit = hitOut; hit.nx = b.nx * dir; hit.nz = b.nz * dir; hit.b = d;

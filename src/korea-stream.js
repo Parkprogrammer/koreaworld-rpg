@@ -1,9 +1,10 @@
 // 대한민국 전국 실시간 스트리밍 엔진 (1-Tier 2km HDEO, 2-Tier 10m HDEM, 3-Tier SKRB 브이월드+위성+상가 + OpenFreeMap 도로 → 500m SEOU)
 import { Earcut } from 'three/src/extras/Earcut.js';
+import { DataTexture } from 'three';
 import {
   CHUNK_SIZE, TERRAIN_TILE_SIZE, rnd,
   encodeChunk, decodeChunk, encodeTerrainTile, decodeTerrainOverview,
-  RFLAG_BRIDGE, RFLAG_ONEWAY, BFLAG_GLASS, packRoofFlags, nearestRoofPaletteIndex,
+  RFLAG_BRIDGE, RFLAG_ONEWAY, REGIONAL_ROUTED, BFLAG_GLASS, packRoofFlags, nearestRoofPaletteIndex,
 } from './chunk-format.js';
 import { pointInPoly as pip, segProj, sampleTri, lruG, lruCap, buildOvMesh, ovSeg, mkCv, KOREA_WORLD_BOUNDS } from './streamer.js';
 import { detectSeoulDistrictStrict, SEOUL_HERO_LANDMARKS, heroLandmarkExclusion, overlapsHeroLandmark } from './districts.js';
@@ -528,7 +529,8 @@ export const nodeRoads = async roads => {
   rxK ||= import(/* @vite-ignore */ (typeof document < 'u' ? new URL('traffic-ext/regional.js', document.baseURI) : new URL(['..', 'public', 'traffic-ext', 'regional.js'].join('/'), import.meta.url)).href).catch(() => null);
   const rx = await rxK, J = [], keep = [];
   if (!rx) return roads;
-  for (const r of roads) (r.c >= 1 && r.c <= 4 && !(r.flags & RFLAG_BRIDGE) && r.pts.length >= 4 ? J : keep).push(r);
+  for (const r of roads) (r.c >= 1 && r.c <= 4 && !(r.flags & RFLAG_BRIDGE) &&
+    (r.flags<REGIONAL_ROUTED || r.flags>=128) && r.pts.length >= 4 ? J : keep).push(r);
   if (J.length < 2) return roads;
   const [A, O] = rx.noderizeWays(J.map(r => [r.c, r.w, ...r.pts]), J);
   // [BLDG-B] drop a vertex within 0.25 m of the previous one: noderizeWays puts a crossing or T junction point on a vertex the line
@@ -536,7 +538,57 @@ export const nodeRoads = async roads => {
   // triangles (patchy junction surface, Seomyeon 35.15767,129.05908, gpu-a 1211-d)
   return keep.concat(A.map((a, i) => ({ ...O[i], pts: dropTiny(a, 2) })).filter(r => r.pts.length >= 4));
 };
-export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seoulTilesByNum, terrainDetailInstaller, onWorldChange }) {
+// Long road records are owned by one 500 m chunk even where they cross
+// a second kilometre boundary. Include the paved half-width and shoulders
+// at both ends, after noding. Most chunks need no extra bounds.
+export function roadReach(tx,tz,roads) {
+  let box;
+  for(const {c,w,pts:p} of roads)if(c<=4) {
+    const pad=w/2+6;
+    let last=false;
+    for(let i=0;i<p.length;i+=2) {
+      const x=p[i],z=p[i+1];
+      const far=Mx(Math.abs(x-tx*500-250),Math.abs(z-tz*500-250))>325;
+      if(i && (far || last)) {
+        box ||= [x,z,x,z];
+        box[0]=Mn(box[0],x-pad,p[i-2]-pad); box[1]=Mn(box[1],z-pad,p[i-1]-pad);
+        box[2]=Mx(box[2],x+pad,p[i-2]+pad); box[3]=Mx(box[3],z+pad,p[i-1]+pad);
+      }
+      last=far;
+    }
+  }
+  return box;
+}
+// The 2 km overview is shared by four independent 1 km terrain tiles.
+// Each RGBA channel hides one quadrant only once the detailed tile is
+// actually presented. Fully covered cells still skip both triangles.
+function horizonCover({mat,x0,z0,nx,nz}) {
+  const origin=[x0/1000,z0/1000],data=new Uint8Array((nx-1)*(nz-1)*4);
+  const tex=new DataTexture(data,nx-1,nz-1);
+  tex.needsUpdate=true;
+  const previous=mat.onBeforeCompile,key=mat.customProgramCacheKey();
+  mat.customProgramCacheKey=()=>key+'-coverage';
+  mat.onBeforeCompile=(s,r)=>{
+    previous.call(mat,s,r);
+    s.uniforms.uTiles={value:tex};
+    s.uniforms.uCorner={value:origin};
+    s.fragmentShader='uniform sampler2D uTiles;uniform vec2 uCorner;\n'+s.fragmentShader.replace(
+      '#include <clipping_planes_fragment>',
+      '#include <clipping_planes_fragment>\n'+
+      'ivec2 ti=ivec2(floor(vTrW.xz/1000.)-uCorner);'+
+      'if(texelFetch(uTiles,ti/2,0)[(ti.x&1)+2*(ti.y&1)]>.5)discard;'
+    );
+  };
+  mat.addEventListener('dispose',()=>tex.dispose());
+  return (tx,tz,q,masked)=>{
+    data[q*4+((tx-origin[0])&1)+2*((tz-origin[1])&1)]=masked?255:0;
+    // One changed texel. Adjacent uploads within the frame are combined.
+    tex.addUpdateRange(q*4,4);
+    tex.needsUpdate=true;
+  };
+}
+
+export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seoulTilesByNum, seoulTile, terrainDetailInstaller, onWorldChange }) {
   const O = manifest.origin, KB = KOREA_WORLD_BOUNDS;
   const toXZ = (la, lo) => [(lo - O.lon) * O.kx, -(la - O.lat) * O.kz], toLL = (x, z) => [O.lat - z / O.kz, O.lon + x / O.kx];
   let kov = null, atlas = null, horizon = null, mvtTpl = null, tplP = null, gHex = 0, sCtx = null;
@@ -580,7 +632,7 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulO
         }
       }),
     });
-    return { ...r, qW, qH, sq, source: ov, mT: new Set(), qC: new Uint8Array(qW * qH) };
+    return { ...r, coverTile:horizonCover(r), qW, qH, sq, source: ov, mT: new Set(), qC: new Uint8Array(qW * qH) };
   }
 
   function setTileMasked(tx, tz, masked) {
@@ -590,6 +642,7 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulO
     const qi = Mf((tx * TERRAIN_TILE_SIZE + 500 - h.x0) / h.cell), qj = Mf((tz * TERRAIN_TILE_SIZE + 500 - h.z0) / h.cell);
     if (qi < 0 || qi >= h.qW || qj < 0 || qj >= h.qH) return;
     const q = qj * h.qW + qi; if (h.sq[q]) return;
+    h.coverTile(tx,tz,q,masked);
     const prev = h.qC[q], next = h.qC[q] = Mx(0, prev + (masked ? 1 : -1));
     if (north?.relief?.mask(tx, tz, masked, q) || (prev >= 4) === (next >= 4)) return;
     ovSeg(h, q * 6, 6, next >= 4);
@@ -661,7 +714,15 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulO
   function disableNorth() {
     if (north) switchWorld(null);
   }
-  const macroHeightAt = (x, z) => !kov || x < kov.x0 || z < kov.z0 || x > kov.x0 + (kov.nx - 1) * kov.cell || z > kov.z0 + (kov.nz - 1) * kov.cell ? 0 : sampleTri(kov.heights, kov.nx, kov.nz, kov.x0, kov.z0, kov.cell, x, z);
+  const inside=(t,x,z)=>t?Mn(x-t.x0,z-t.z0,t.x0+(t.nx-1)*t.cell-x,t.z0+(t.nz-1)*t.cell-z):-1;
+  const height=(t,x,z)=>sampleTri(t.heights,t.nx,t.nz,t.x0,t.z0,t.cell,x,z);
+  const macroHeightAt=(x,z)=>{
+    const h=inside(kov,x,z)<0 ? 0 : height(kov,x,z);
+    // Where the detailed DEM is unavailable, use the 100 m Seoul
+    // overview inside its coverage. Feather into the 2 km grid.
+    const d=inside(seoulOv,x,z);
+    return d>0 ? h+(height(seoulOv,x,z)-h)*Mn(1,d/850) : h;
+  };
   const macroCoverAt = (x, z) => { if (!kov) return 3; const i = Mr((x - kov.x0) / kov.cell), j = Mr((z - kov.z0) / kov.cell); return i < 0 || j < 0 || i >= kov.nx || j >= kov.nz ? 3 : kov.cover[j * kov.nx + i]; };
   const inKoreaTile = (tx, tz) => { const x = tx * TERRAIN_TILE_SIZE, z = tz * TERRAIN_TILE_SIZE; return x >= KB.x0 && x < KB.x1 && z >= KB.z0 && z < KB.z1; };
   const hasLandChunk = (tx, tz) => {
@@ -724,7 +785,10 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulO
     const m = north?.owns(tx, tz) ? await north.macro('r', tx, tz) : await getRoadMacro(tx >> 5, tz >> 5); if (!m) return null;
     await kBrk(); // a macro tile resolves every slot read waiting on it in one task
     const { u8, dv } = m, sl = ((tz & 31) << 5) | (tx & 31), o0 = dv.getUint32(4 + sl * 4, true), o1 = dv.getUint32(8 + sl * 4, true);
-    if (o1 <= o0 + 2) return null;
+    // A loaded empty cell is still authoritative. The coarse atlas is
+    // useful when a file is missing, but a clipped overview line may run
+    // through a neighbouring street more than a hundred metres away.
+    if (o1 <= o0 + 2) return [];
     let o = o0; const ox = tx * CHUNK_SIZE + 250, oz = tz * CHUNK_SIZE + 250, nr = dv.getUint16(o, true), out = new Array(nr); o += 2;
     for (let k = 0; k < nr; k++) {
       const c = u8[o++], flags = u8[o++], w = dv.getUint16(o, true) * .1, np = dv.getUint16(o + 2, true), pts = new Array(np * 2); o += 4;
@@ -1261,6 +1325,18 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulO
         }
       }
     }
+    // The road at a shared DEM sample can belong to either side.
+    // Reuse the same neighbours for coastal pavement, inland banks and
+    // stream cuts. Inland dry tiles need only their four local slots.
+    let ring;
+    async function includeEdges() {
+      if (ring) return;
+      ring=[];
+      for (let b=-1;b<=2;b++) for (let a=-1;a<=2;a++)
+        if (a<0 || a>1 || b<0 || b>1) ring.push([tx*2+a,tz*2+b]);
+      rSlots.push(...await Promise.all(ring.map(([a,b])=>readRoadSlot(a,b))));
+    }
+    if (lcRiv.includes(1) || land && heights.some((h,i)=>h<4.5 && !inlandW[i] && !seaDem[i])) await includeEdges();
     for (const rs of rSlots) if (rs) for (const r of rs) {
       if (r.flags & RFLAG_BRIDGE) continue;
       const P = r.pts;
@@ -1289,22 +1365,10 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulO
       for (const m of mvts) for (const r of m.r) if (!(r.fl & RFLAG_BRIDGE) && r.c >= 1 && r.c <= 6) L.push([r.pts, r.w]);
       clearLaneStalls(cover, n, cell, x0, z0, L); }
     await brk();
-    // Offline WorldCover river cells also clear for roads and buildings stored in the 12 neighbouring 500 m slots (a road can cross into this tile from them).
-    if (lcRiv.some(v => v)) {
-      const ring = []; for (let b = -1; b <= 2; b++) for (let a = -1; a <= 2; a++) if (a < 0 || a > 1 || b < 0 || b > 1) ring.push([tx * 2 + a, tz * 2 + b]);
-      const [rr, bb] = await Promise.all([Promise.all(ring.map(([a, b]) => readRoadSlot(a, b))), Promise.all(ring.map(([a, b]) => readSlot(a, b)))]);
+    // Building footprints on the far side also protect the river bank.
+    if (lcRiv.includes(1)) {
+      const bb=await Promise.all(ring.map(([a,b])=>readSlot(a,b)));
       const dry = q => { cover[q] = 0; inlandW[q] = 0; lcRiv[q] = 0; heights[q] += 1.1; };
-      for (const rs of rr) if (rs) for (const r of rs) {
-        if (r.flags & RFLAG_BRIDGE) continue;
-        const P = r.pts, m = r.w * .5 + 6;
-        for (let k = 0; k + 3 < P.length; k += 2) {
-          const ax = P[k], az = P[k + 1], bx = P[k + 2], bz = P[k + 3];
-          if (Mx(ax, bx) < x0 - m || Mn(ax, bx) > x1 + m || Mx(az, bz) < z0 - m || Mn(az, bz) > z1 + m) continue;
-          for (let jj = Mx(0, Mf((Mn(az, bz) - m - z0) / cell)); jj <= Mn(n - 1, Mc((Mx(az, bz) + m - z0) / cell)); jj++) for (let ii = Mx(0, Mf((Mn(ax, bx) - m - x0) / cell)); ii <= Mn(n - 1, Mc((Mx(ax, bx) + m - x0) / cell)); ii++) {
-            const q = jj * n + ii; if (lcRiv[q] && segProj(x0 + ii * cell, z0 + jj * cell, ax, az, bx, bz)[3] <= m * m) dry(q);
-          }
-        }
-      }
       for (const sk of bb) if (sk) for (const b of sk.blds) {
         if (b.x1 + 6 < x0 || b.x0 - 6 > x1 || b.z1 + 6 < z0 || b.z0 - 6 > z1) continue;
         for (let jj = Mx(0, Mf((b.z0 - 6 - z0) / cell)); jj <= Mn(n - 1, Mc((b.z1 + 6 - z0) / cell)); jj++) for (let ii = Mx(0, Mf((b.x0 - 6 - x0) / cell)); ii <= Mn(n - 1, Mc((b.x1 + 6 - x0) / cell)); ii++) { const q = jj * n + ii; if (lcRiv[q]) dry(q); }
@@ -1316,8 +1380,8 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulO
     // roads from the 12 neighbouring 500 m slots too (a road there can reach this tile's halo), so both tiles of a seam carve the same cells
     let anyRiv = false; for (let q = 0; q < n * n && !anyRiv; q++) anyRiv = cover[q] === 3 && !!inlandW[q] && lakeYG[q] < -1e8;
     if (anyRiv) {
-      const ring = []; for (let b = -1; b <= 2; b++) for (let a = -1; a <= 2; a++) if (a < 0 || a > 1 || b < 0 || b > 1) ring.push(readRoadSlot(tx * 2 + a, tz * 2 + b));
-      const rw = []; for (const rs of [...rSlots, ...await Promise.all(ring)]) if (rs) for (const r of rs) if (!(r.flags & RFLAG_BRIDGE)) for (let k = 0; k + 3 < r.pts.length; k += 2) rw.push([r.pts[k], r.pts[k + 1], r.pts[k + 2], r.pts[k + 3], r.w * .5]);
+      await includeEdges();
+      const rw = []; for (const rs of rSlots) if (rs) for (const r of rs) if (!(r.flags & RFLAG_BRIDGE)) for (let k = 0; k + 3 < r.pts.length; k += 2) rw.push([r.pts[k], r.pts[k + 1], r.pts[k + 2], r.pts[k + 3], r.w * .5]);
       carveStreams(n, cell, x0, z0, cover, heights, hPre, inlandW, lakeYG, rw);
       await brk();
     }
@@ -1352,14 +1416,29 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulO
       lruS(lakeC, `${tx},${tz}`, { pos: new Float32Array(lPos), idx: new Uint32Array(lIdx), bs: [lcx, lcy, lcz, r2 ** .5] }, 128);
     } else lruS(lakeC, `${tx},${tz}`, null, 128);
 
-    if (seoulTilesByNum) {
-      for (const [dx, dz, fl, vt] of atlas?.cfg?.nb || []) {
-        const nb = seoulTilesByNum.get((tx + dx) * 65536 + (tz + dz)); if (!nb || nb.n !== n) continue;
-        for (let a = 0; a < n; a++) for (let b = 0; b <= 8; b++) {
-          const dst = fl ? n - 1 - b : b, src = fl ? Mx(0, 4 - b) : Mn(104, 100 + b), w = b <= 3 ? 1 : (9 - b) / 6;
-          const dq = vt ? dst * n + a : a * n + dst, sq = vt ? src * n + a : a * n + src;
-          heights[dq] = nb.heights[sq] * w + heights[dq] * (1 - w); if (b <= 3) cover[dq] = nb.cover[sq];
-        }
+    // Both faces of a shared edge use the same native height. A diagonal
+    // neighbour also owns the corner where two regional tiles meet. Only
+    // request adjacent Seoul tiles, including on a cold regional arrival.
+    if(seoulTile || seoulTilesByNum) {
+      let weights,original;
+      for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++) {
+        if(!i && !j)continue;
+        const a=tx+i,b=tz+j,q=seoulTile ? seoulTile(a,b) : seoulTilesByNum.get(a*65536+b);
+        if(!q)continue;
+        const nb=await q;
+        if(!nb || nb.n!==n)continue;
+        weights ||= new Uint8Array(n*n);
+        original ||= heights.slice();
+        for(let v=Mx(0,100*j-6);v<Mn(n,n+100*j+6);v++)
+          for(let u=Mx(0,100*i-6);u<Mn(n,n+100*i+6);u++) {
+            const x=u-100*i,z=v-100*j,k=v*n+u;
+            const w=Mn(6,7-Mx(2-x,x-102,2-z,z-102));
+            if(w<=weights[k])continue;
+            weights[k]=w;
+            const p=Mn(104,Mx(0,z))*n+Mn(104,Mx(0,x));
+            heights[k]=(nb.heights[p]*w+original[k]*(6-w))/6;
+            if(w===6)cover[k]=nb.cover[p];
+          }
       }
     }
     await brk();
@@ -1412,7 +1491,7 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulO
         }
         flush();
       }
-    } else if (atlas?.roads) {
+    } else if (!rSlot && atlas?.roads) {
       for (const ar of atlas.roads) for (let i = 2; i + 3 < ar.length; i += 2) {
         const ax = ar[i], az = ar[i + 1], bx = ar[i + 2], bz = ar[i + 3];
         if (Mx(ax, bx) < cx0 - 60 || Mn(ax, bx) > cx1 + 60 || Mx(az, bz) < cz0 - 60 || Mn(az, bz) > cz1 + 60) continue;
@@ -1517,8 +1596,9 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulO
     for (const m of mvts) for (const [px, pz, cat, nm] of m.p) addSign(px, pz, cat, nm);
     await brk();
     folkLanes(roads, heroEx());
+    const paths=await nodeRoads(roads);
     if (owner !== north && north?.owns(tx, tz)) throw new DOMException('Region changed', 'AbortError');
-    return lruS(chC, `${tx},${tz}`, { raw: encodeChunk(tx, tz, bCands, await nodeRoads(roads)), signs }, 96);
+    return lruS(chC, `${tx},${tz}`, { raw: encodeChunk(tx, tz, bCands, paths), signs, reach: roadReach(tx,tz,paths) }, 96);
   });
 
   const patchChunk = async (tx, tz, raw) => {

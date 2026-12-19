@@ -161,7 +161,7 @@ export function createLazy(A) {
 
   // A shot and a GPU memory sample both need the prop layers as well as the chunk queues to settle.
   const settle = async (timeout = 8e3) => {
-    let settled = 0;
+    let settled = 0, frame = -1;
     for (const t0 = performance.now(); settled < 2 && performance.now() - t0 < timeout;) {
       streamer.update(st.pos, null, true, camera); streamer.flushCommits(0);
       const sp = getStreetProps();
@@ -169,11 +169,18 @@ export function createLazy(A) {
       R.busStops?.update(.05, st.pos, env.tod);
       R.rooftops?.update(.05, st.pos, env.tod); R.mountainDecks?.update(.05, st.pos, env.tod);
       const s = streamer.stats(), zs = s.zeroHitch;
-      const busy = s.inFlight || s.queued || s.commitQueueLen || zs.signQueue || zs.pendingDisposals || zs.signFetching
+      // Paused photo mode may have no draw calls to release staged tiles.
+      // Leave the live renderer in charge whenever its frame number advances.
+      const pending = streamer.pendingUploads;
+      if (pending && frame === renderer.info.render.frame && !streamer.advanceUploads(renderer, camera)) zeroHitch.renderFrame();
+      frame = renderer.info.render.frame;
+      const busy = pending || s.inFlight || s.queued || s.commitQueueLen || zs.signQueue || zs.pendingDisposals || zs.signFetching
         || R.rooftops?.busy || R.busStops?.busy || sp.some(p => p.busy);
       settled = busy ? 0 : settled + 1;
       if (settled < 2) await new Promise(r => setTimeout(r, 50));
     }
+    // A host can become visible on the last upload with the clock stopped.
+    landmarks.update(st.pos, camera, clock.elapsedTime);
     return settled;
   };
 
@@ -226,6 +233,7 @@ export function createLazy(A) {
     subway: async () => {
       const [, stationsRaw] = await Promise.all([loadSubwayMeta(), getSubway()]);
       R.subway = createSubwaySystem({ scene, isDriving: () => st.mode === 'drive', origin: O, heightAt, sampleTerrainPair, mapRoads: manifest.mapRoads, mapW: manifest.mapW, streamer, onTeleport: (x, z) => { const km = Mh(x - st.pos.x, z - st.pos.z) / 1e3; teleport(x, z); if (km > .3) R.npc?.advClock?.(Math.round(5 + km * 1.2 / 32 * 60)); }, onToast: toast, stationsRaw }); // 지하철로 간 만큼 깃든 시민 시계: 기다리고 걷는 5분 + 선로 거리(직선 x 1.2) / 표정속도 32 km/h (추정)
+      map.drawExits = R.subway.drawExits;
       mergeSubwayStations(R.subway.stations); return R.subway;
     },
     quests: async () => {

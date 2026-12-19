@@ -16,11 +16,25 @@ const { cities,places,sites }=atlas;
 // coordinates are separate and requested on approach to a matching cell.
 const stops=JSON.parse(world('stops'));
 atlas.stopCells=[...new Set(stops.map(([x,z])=>Math.floor(x/50000)*65536+Math.floor(z/50000)))].sort((a,b)=>a-b);
-atlas.detail={};
+// The index is a coarse string of 125 m cells. Exact platform, grade,
+// vehicle and wire data stay out of a landing elsewhere in the capital.
+const {path}=JSON.parse(world('trolley'));
+const cells=new Map();
+for(let i=2;i<path.length;i+=2){
+  const dx=path[i]-path[i-2],dz=path[i+1]-path[i-1];
+  const n=Math.ceil(Math.hypot(dx,dz)/740);
+  for(let k=0;k<n;k++){
+    const x=Math.floor((path[i-2]+dx*k/n)/1250),z=Math.floor((path[i-1]+dz*k/n)/1250);
+    cells.set(x*65536+z,[x,z]);
+  }
+}
+atlas.trolleyCells=[...cells.values()];
+delete atlas.detail;
+atlas.detailPlanes={};
 for(const pack of new Set(sites.map(s=>s.pack||(s.city?'cities':'models')))){
   const data=world(pack);
   for(const e of JSON.parse(data.subarray(4,4+data.readUInt32LE())))
-    if(e.detail)atlas.detail[e.key]=e.detail.hash;
+    if(e.detail)atlas.detailPlanes[e.key]=e.detail.hash;
 }
 write(url('north/atlas.bin'),deflateRawSync(Buffer.from(JSON.stringify(atlas)),{level:9}));
 // The 250 m coastline misses piers, breakwaters and the Bipa crossing.
@@ -28,7 +42,7 @@ write(url('north/atlas.bin'),deflateRawSync(Buffer.from(JSON.stringify(atlas)),{
 // Water and the southern region table are independent of this travel mask.
 const x0=grid.readInt32LE(4), z0=grid.readInt32LE(8);
 const { origin:o }=JSON.parse(read(url('chunks/manifest.json')));
-const shores={walkway:7,jangdok:7,wsLocks:14,bipaBridge:13}; // Kangwon, Nampo, Rason
+const shores={walkway:7,jangdok:7,wsLocks:14,bipaBridge:13,jamaedo:5,suundo:3};
 for(const p of sites.filter(s=>shores[s.key])) {
   const r=p.angle*Math.PI/180, c=Math.cos(r), s=Math.sin(r);
   const east=(p.lon-o.lon)*o.kx-x0, south=(o.lat-p.lat)*o.kz-z0;
@@ -40,6 +54,12 @@ for(const p of sites.filter(s=>shores[s.key])) {
       bytes[j*nx+i] ||= shores[p.key];
     }
   };
+  // Two small lighthouse islets fall between the regular coast samples.
+  // Only fill the cell containing each tower, preserving existing land.
+  if(p.key==='jamaedo'||p.key==='suundo'){
+    line(0,0,0,0);
+    continue;
+  }
   if(p.key==='walkway'){
     for(let i=1;i<seaWalk.length;i++)line(...seaWalk[i-1],...seaWalk[i]);
     continue;

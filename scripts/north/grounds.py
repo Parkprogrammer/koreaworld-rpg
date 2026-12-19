@@ -14,6 +14,7 @@ sunchonDongam kangso anhakTombs anhak yurung somunWall roamdol ryongdong
 tokhwa anak anak1 anak2 ryongdaechong yaksu jinpa jerung hyonjong taejo
 tongmyong ssangyong tokhung honam susan chillung myongrung manwoldae
 suyangWall taebaekGate kuwall hangnim kwangjo paeyop oryong
+kyongrung hwangryongWall jongjuWall palocham pukchongKwangje tongam
 """.split())
 
 

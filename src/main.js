@@ -1,5 +1,6 @@
 // 서울 오픈월드 RPG, 500m 바이너리 청크, 2-Tier 타일형 DEM, Web Worker, 3-Tier LOD, S-Map 환경, 플릿
 import * as THREE from './three-ns.js';
+import { taskTravel } from './task-travel.js';
 import { Sky } from 'three/addons/objects/Sky.js';
 import {
   assetUrl, initTerrainOverview, heightAt, sampleTerrainPair, coverAt, buildTerrainOverview,
@@ -128,7 +129,7 @@ function makePerson() {
   g.userData = ud; return g;
 }
 
-const { labels, atlasTextures: labelAtlasTextures } = zeroHitch.createPlaceLabels(manifest.places, heightAt);
+const { labels, atlasTextures: labelAtlasTextures } = zeroHitch.createPlaceLabels(map.places, heightAt);
 const skins = { suit: makeSuit(), casual: makePerson() }; skins.suit.name = skins.casual.name = 'player';
 let person = skins.casual, avatar = null, photo = null; scene.add(person);
 const getPerson = () => person;
@@ -193,7 +194,7 @@ const getLazy = once(() => import('./lazy-entry.js').then(m => m.createLazy([
 const ensKeys = UI.ensK.split(','), ensFns = ensKeys.map(k => once(() => getLazy().then(L => L[k]())));
 const [ensureFleet, ensureAvatar, ensureTraffic, ensureWeather, ensureSubway, ensureQuests, ensureMobile, ensureRooftops, ensureRacing, ensureZones, ensureSearch, ensureCommunity] = ensFns;
 const ensureLandmarks = once(() => Promise.all([import('./landmarks/index.js'), streamer.ensurePbrTextures()]).then(([{ createLandmarkManager }]) => {
-  R.landmarks = createLandmarkManager({ scene, shadowMap: renderer.shadowMap, origin: O, heightAt, hasTerrainAt: streamer.hasTerrainAt, coll, zeroHitch, pbrSource: streamer, onToast: toast, nearScale: () => isLow() ? .6 : 1, mergeParts: () => isLow() });
+  R.landmarks = createLandmarkManager({ scene, shadowMap: renderer.shadowMap, origin: O, heightAt: streamer.terrainHeightAt, hasTerrainAt: streamer.hasTerrainAt, coll, zeroHitch, pbrSource: streamer, onToast: toast, nearScale: () => isLow() ? .6 : 1, mergeParts: () => true });
   env?.syncLandmarks?.(); return R.landmarks.ensureNear(P);
 }).then(() => (R.landmarks.update(P, camera, clock.elapsedTime), R.landmarks)));
 const ensureNpc = () => (R.npc ? Promise.resolve(R.npc) : (npcP ||= getLazy().then(L => L.npc())));
@@ -316,9 +317,12 @@ addEventListener('keydown', e => {
   if (D.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(D.activeElement.tagName)) { if (e.code === 'Escape') { D.activeElement.blur(); closeModals(0); } return; }
   if ((e.key === '/' || e.code === 'Slash') && !(e.ctrlKey || e.metaKey || e.altKey)) { e.preventDefault(); map.bigOpen ? map.searchPlaces('') : openSearch(); return; }
   if (/^Key[EFG]$/.test(e.code) && D.body.classList.contains('ui-modal') && !R.npc?.open) return void ($('ph')?.classList.contains('on') && toast('📱 폰을 닫으면 (Esc) 차와 행동 키를 쓸 수 있어요')); // 창이 열려 있으면 세상 행동 키(E, F, G)는 무시, 폰이면 폰 알림 줄에 한 줄 안내
+  if (trip.goal && /^(Key[WASD]|Arrow.+|Space|Escape)$/.test(e.code)) trip.stop();
   keys.add(e.code);
   if (e.code === 'KeyR' && R.racing?.handleKey(e.code)) return;
   if (e.code === 'Space' && st.mode === 'walk' && !st.onGround && walking.coyoteT <= 0 && !fleet.paraOpen && st.vy < -2) fleet.deployParachute(person);
+  if (e.code === 'KeyZ' && e.repeat) return;
+  if (e.code === 'KeyZ' && !e.shiftKey && map.travelTarget()) return map.travel(map.travelTarget());
   if (e.code === 'KeyZ' && st.mode !== 'drive') toggleAutoFly(e.shiftKey); else keyActions[e.code]?.(e);
   // Z: 자동 주행(지도에서 목적지 선택, 이미 고른 목적지가 있으면 바로 출발), Shift+Z: 목적지 없이 도로 따라, 다시 Z: 해제
   if (e.code === 'KeyZ' && st.mode === 'drive' && !fleet.isAircraft) ensureTraffic().then(t => t.autopiloting || e.shiftKey || !map.pickDest ? t.autopilot() : map.dest ? t.autopilot(true, map.dest.x, map.dest.z) : map.pickDest('자동 주행 목적지').then(d => d && t.autopilot(true, d.x, d.z)));
@@ -456,7 +460,10 @@ async function safeTeleport(x, z, label, lat, lon, options) {
         st.yaw = st.camYaw - PI;
       }
     }
-    if (!inCore(tx, tz)) await streamer.ensureInitial(tx, tz);
+    // The crossing already prepared the exact destination. A guide may
+    // still have moved the landing point to a different street.
+    if (!inCore(tx, tz) && !(transition && streamer.korea?.north && tx === x && tz === z))
+      await streamer.ensureInitial(tx, tz);
     await teleport(tx, tz, true);
   } finally {
     changingWorld = false;
@@ -482,7 +489,17 @@ window.__jumpSpots = [
 ];
 
 // 자동 비행(Z): 공용 목적지 선택(큰 지도)으로 고른 곳까지 이륙, 순항, 착륙. 다시 Z나 수동 조작으로 해제.
-const flyBadge = t => { $(HP[9]).textContent = t; }, stopAF = () => { tour = []; autoFly.stop(); map.clearDest(); flyBadge(UI.m[3][0]); };
+map.mission = () => R.quests?.activeMission;
+const trip = taskTravel(map,st,{
+  fly:autoFly, stopFly:() => stopAF(), takeoff:() => setMode('fly'),
+  traffic:() => R.traffic, loadTraffic:ensureTraffic, aircraft:() => fleet.isAircraft,
+  walker:async () => (await import(/* @vite-ignore */ new URL('nav/nav.js', D.baseURI).href)).walker(window.__game),
+  interrupted:() => D.hidden || D.body.classList.contains('ui-modal') || R.mobile?.moveVector.mag,
+  driveError:() => toast('자동 주행을 시작하지 못했어요.'),
+  fallback:() => toast('걸어서 갈 수 없어 자동 비행으로 전환합니다'),
+});
+addEventListener('blur', trip.stop);
+const flyBadge = t => { $(HP[9]).textContent = t; }, stopAF = () => { tour = []; if (!autoFly.dest?.task) map.clearDest(); autoFly.stop(); flyBadge(UI.m[3][0]); };
 // Shift+Z: 명소 투어. 가까운 명소부터 서로 700m 이상 떨어진 6곳을 이어서 내리지 않고 지나가며 둘러본다.
 let tour = [], tourN = 0;
 function toggleAutoFly(tr) {
@@ -513,7 +530,7 @@ function updateFly(dt) {
   if (mn > machN && mn > 1) toast(`🚀 마하 ${mn}! 고도 ${Mr(agl)}m`); machN = mn;
   if (autoFly.on && manual) { stopAF(); toast('🕹 수동 비행'); }
   if (autoFly.on) {
-    if (autoFly.step(dt, P, _fW)) { if (autoFly.dest.pass) { if (tour.length) nextTour(); else { stopAF(); toast('🏁 명소 투어 끝! 그대로 떠 있어요'); } return; } const l = autoFly.dest.label; stopAF(); setMode('walk'); toast('🛬 도착' + (l ? ': ' + l : '')); return; }
+    if (autoFly.step(dt, P, _fW)) { if (autoFly.dest.pass) { if (tour.length) nextTour(); else { stopAF(); toast('🏁 명소 투어 끝! 그대로 떠 있어요'); } return; } const l = autoFly.dest.label; stopAF(); setMode('walk'); trip.landed(); toast('🛬 도착' + (l ? ': ' + l : '')); return; }
     const d = autoFly.dest; flyBadge('자동 ' + (Mh(d.x - P.x, d.z - P.z) / 1e3).toFixed(1) + 'km');
   } else {
     _fD.set(-Ms(st.camYaw) * cp, -Ms(st.camPitch), -Mc(st.camYaw) * cp); _fR.set(Mc(st.camYaw), 0, -Ms(st.camYaw));
@@ -598,8 +615,13 @@ const dong = [
   ...(SEOUL_DONGS || []).map(d => { const [x, z] = toXZ(d.lat, d.lon); return { name: d.name, gu: d.gu, x, z }; }),
   ...(manifest.places || []).filter(p => p.kind === 'place' && /동$/.test(p.name) && !dongGu.has(p.name)).map(p => ({ ...p, gu: '' })),
 ];
-const stations = (manifest.places || []).filter(p => p.kind === 'station'), stSeen = new Set(stations.map(s => s.name));
-const mergeSubwayStations = list => { for (const { name, labelName: n = name, x, z } of list || []) if (!stSeen.has(n)) { stSeen.add(n); stations.push({ name: n, kind: 'station', x, z }); } };
+const stations = map.places.filter(p => p.kind === 'station'), stSeen = new Set(stations.map(s => s.name));
+const mergeSubwayStations = list => {
+  for (const { name, labelName: n = name, x, z } of list || []) if (!stSeen.has(n)) {
+    const p = { name:n, kind:'station', x, z };
+    stSeen.add(n); stations.push(p); map.addStation(p);
+  }
+};
 const namedB = manifest.namedBuildings || [];
 
 // 폰 운전, 비행 중 위치판 대신 속도 아래 한 줄 (#spd-w): 바뀔 때만 쓴다 (번역기가 글을 다시 보지 않게)
@@ -683,6 +705,11 @@ function enterCity(pk, bs, named, loading) {
       await m.run(window.__game, bs, toast, ready);
     }
   };
+  // During a northern spawn the 10 s outfit fallback can start rendering
+  // Seoul while its replacement terrain is still streaming. Give this
+  // transfer a separate limit, with the same escape for a hung connection.
+  const crossing = pk && $('ld-north').getAttribute('aria-pressed') === 'true';
+  if (crossing) $('ld-scene').textContent = '북한 지도와 주변 지형을 불러오는 중입니다.';
   void startWhenReady(async () => {
     // 첫 렌더가 버퍼를 다시 잡기 전에 선택한 위치의 도로와 건물을 올린다.
     try { await streamer.prime?.(renderer, camera); }
@@ -698,7 +725,7 @@ function enterCity(pk, bs, named, loading) {
       if (fallback && !avatar.ready) setTimeout(fallback, 800);
     };
     if (fade) fade.finished.then(enter, enter); else requestAnimationFrame(enter);
-  }, prepare, avatar).catch(e => console.warn('[spawn]', e));
+  }, prepare, avatar, crossing ? 90000 : undefined).catch(e => console.warn('[spawn]', e));
   // 시작 직후 모듈 생성이 한 프레임에 몰려 멈추지 않게 180 ms 간격으로 차례로 시작한다
   [...[9, 0, 2, 4, 7].map(i => ensFns[i]), ensureLandmarks, ensureUi, ensureInteract, ensureCj, ensureNews, ensureSwim].forEach((f, i) => setTimeout(() => void f(), i * 180)); setTimeout(ensureEcon, 4e3);
   // 인구 시뮬레이션 대시보드와 폰 앱(번들 밖 public/population), 생활 사건은 뉴스가 구독
@@ -719,6 +746,7 @@ function stepWorld(dt, fdt, live) {
   syncTime();
   if (suitCine.on) { suitCine.update(dt, st); dt *= .3; } // 변신 중 세상은 슬로모션
   mobile.update(dt, fdt);
+  trip.step(dt);
   if (traffic.wanted?.held && st.mode === 'walk' && !st.seat && st.onGround) velVec.set(0, 0, 0);
   else if (st.mode === 'walk' && !traffic.riding && !suitCine.on) updateWalk(dt); else if (st.mode === 'fly') updateFly(dt);
   fleet.update(dt, keys, velVec); R.racing?.update(dt, env.tod); traffic.update(dt, P, C.pos, R.npc);

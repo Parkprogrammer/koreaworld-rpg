@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { cloudSky } from '../src/sky-clouds.js';
 import { minifyGLSL, minifyGLSLInCode } from './vite-glsl-minify.mjs';
@@ -77,6 +78,25 @@ export function threeShaderAssetsPlugin() {
     if (found !== count) throw new Error('Three shader definitions changed in ' + name);
     lighting.set(file, packed);
   }
+  // Static fragments for authored glass, displays and clocks share the
+  // renderer's shader dictionary. Keep live uniforms and patches in JS.
+  const facadeFile = fileURLToPath(new URL('../src/surface-highlights.js', import.meta.url)).replaceAll('\\', '/');
+  const facadeSource = fs.readFileSync(facadeFile, 'utf8').replaceAll('\r\n', '\n');
+  lighting.set(facadeFile, facadeSource.replace(/\/\* glsl \*\/\s*\x60([^\x60]*)\x60/g, (_, text) => {
+    if (unsafe.test(text)) throw new Error('Unexpected interpolation in facade GLSL');
+    // Fragments can follow an expanded #include ending in #endif.
+    // They are preprocessor input, so retain a physical line break at both joins.
+    return 'threeShaderData[' + add('\n' + minifyGLSL(text, false) + '\n') + ']';
+  }));
+  // Keep the immutable CSS material palette beside the other renderer
+  // lookup tables. Values, key order and Color.NAMES are preserved.
+  const colorsPath = path.resolve(root, '../../math/Color.js').replaceAll('\\', '/');
+  const colors = fs.readFileSync(colorsPath, 'utf8');
+  const table = /const _colorKeywords = (\{[^}]*\});/.exec(colors);
+  const palette = Object.fromEntries(Array.from(table?.[1].matchAll(/'([a-z]+)':\s*0x([\da-f]{6})/gi) || [],
+    ([, name, hex]) => [name, parseInt(hex,16)]));
+  if (Object.keys(palette).length !== 148) throw new Error('Unexpected Three.js colour table');
+  lighting.set(colorsPath, colors.replace(table[0], 'const _colorKeywords = threeShaderData[' + add(palette) + '];'));
   // The RG16F split-sum texture is shader data too. Put its two byte
   // planes in the same hashed preload. The high bytes are less noisy
   // than the mantissas. Reconstruct words explicitly on either endian.

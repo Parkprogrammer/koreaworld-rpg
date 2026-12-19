@@ -26,13 +26,14 @@ concurrency:
 
 jobs:
   ui:
-    name: Layout, design and controls (${{ matrix.lang }})
+    name: Layout, design and controls (${{ matrix.lang }}, ${{ matrix.views }})
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
         lang: [ko, en]
+        views: ['desk,pdesk', 'land,sland', 'port,sport,patrol']
     steps:
       - uses: actions/checkout@v4
         with:
@@ -51,4 +52,4 @@ jobs:
       - run: npm run build
       # Each viewport starts a WebGL world. Run them serially on shared runners.
       - name: Check layout, design and interaction
-        run: npm run ui:quality -- --lang ${{ matrix.lang }}
+        run: npm run ui:quality -- --lang ${{ matrix.lang }} --vp ${{ matrix.views }}

@@ -16,7 +16,7 @@ export function finishCar(m, g, id, part) {
     const y = p.getY(i) + dy, z = p.getZ(i) + dz, r = c.getX(i), v = c.getY(i), b = c.getZ(i);
     if (b < 0 || y < .19) continue;
     // 셔틀은 앞뒤 하단 평판에 직접 램프 하우징을 그린다.
-    if (id === 'shuttle' && Math.abs(Math.abs(z) - 4.88) < .001 && y < 1.46) kind[i] = z > 0 ? 5 : 6;
+    if (id === 'shuttle' && Math.abs(Math.abs(z) - 5.4975) < .001 && y < 1.13) kind[i] = z > 0 ? 5 : 6;
     else if (glass || y > .76 && (r < .014 && v > .013 && b > v * 1.21 && b < .02 ||
       r > .018 && r < .105 && v > 1.55 * r && b > 1.19 * v && b < 1.6 * v)) kind[i] = 2;
     else if (z > end && y < 1.1 && v > .58 && (b > .73 && b > r * (car ? 1.22 : 1.18) || id === 'firetruck' && b > .94 && r < .91 || id === 'roadster' && z > 2.27 && b > r * 1.1)) kind[i] = 3;

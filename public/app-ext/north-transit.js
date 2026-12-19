@@ -143,7 +143,7 @@ function wires(T,tracks,top,px,pz) {
   return m;
 }
 
-function paint(T,number,lamp) {
+export function paint(T,number,lamp) {
   const canvas=document.createElement('canvas');
   canvas.width=canvas.height=512;
   const c=canvas.getContext('2d');
@@ -232,13 +232,13 @@ export function streetcars({ T,scene,lines,cars,decode }) {
     return [(x+a)/2,(h+t)/2,(z+b)/2,a-x,t-h,b-z,hypot(a-x,b-z),len];
   }
   const modern=['nose','middle','rear'];
-  function frame(now,pos) {
+  function frame(now,pos,skyHour) {
     const dt=last==null ? 0 : clamp((now-last)*.001,.18);
     last=now;elapsed+=dt;
     if(!active.length)return;
     used=0;
     const hour=globalThis.__game?.clockH?.() ?? 12;
-    const night=Math.abs(hour-12)>6;
+    const night=Math.abs((skyHour??hour)-12)>6;
     for(const material of materials.values())material.emissiveIntensity=night?.9:.26;
     // Two lines share part of their track. Avoid rendering a following
     // vehicle over another consist if their estimated phases coincide.

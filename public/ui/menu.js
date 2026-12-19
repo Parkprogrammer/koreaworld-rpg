@@ -4,7 +4,7 @@ const LS = 'seoulworld.ui.v1', LP = 'seoulworld.lastpos.v1', D = document, $ = i
 const ld = k => { try { return JSON.parse(localStorage.getItem(k)); } catch {} };
 const sv = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 const esc = s => String(s).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
-const DEF = { q: '', bat: 0, sens: 1, inv: 0, zoom: 100, mini: 1, mup: 0, dock: 1, tips: 1, guide: 0, snd: 0, places: [] };
+const DEF = { q: '', bat: 0, sens: 1, inv: 0, zoom: 100, mini: 1, mup: 0, dock: 1, tips: 1, guide: 0, snd: 0, fx: 1, oss: 'all', places: [] };
 const MAXP = 12, MV = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
 
 export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad, toLL, toXZ, anyOpen, P, snap, getPerson }) {
@@ -13,15 +13,18 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
   const here = () => { const [a, o] = toLL(P.x, P.z); return { lat: +a.toFixed(5), lon: +o.toFixed(5) }; };
   const press = (code, shiftKey) => { for (const t of ['keydown', 'keyup']) dispatchEvent(new KeyboardEvent(t, { code, shiftKey, key: code === 'Slash' ? '/' : code, bubbles: true })); };
   const isBusy = () => busy.some(f => { try { return f(); } catch {} });
-  let tab = 'quick', isOpen = false, sndP = null;
+  let tab = 'quick', isOpen = false, sndP = null, fxP = null;
 
   function apply() {
     st.sens = s.sens; st.invY = !!s.inv; st.fpsCap = s.bat ? 30 : 0;
     D.body.classList.toggle('ui-z', s.zoom !== 100); D.body.style.setProperty('--uiz', s.zoom / 100);
     st.miniUp = s.mup;
-    for (const k of ['mini', 'keys']) { const e = $(k); if (e) e.style.display = s[k === 'keys' ? 'dock' : k] ? '' : 'none'; }
+    $('mini')?.classList.toggle('map-off', !s.mini);
+    if ($('keys')) $('keys').style.display = s.dock ? '' : 'none';
     // 도시 거리 소리(journey/city-sounds.js, 합성음): 켤 때만 불러옴, 기본 꺼짐
     if (s.snd || sndP) (sndP ||= import('../journey/city-sounds.js').then(m => m.createCitySounds({ P, st, toXZ }))).then(c => c.set(!!s.snd)).catch(() => {});
+    // 효과음(sfx/sfx.js: 발소리, 비, 엔진, 충돌): 기본 켜짐, 켤 때만 불러옴
+    if (s.fx || fxP) (fxP ||= import('../sfx/sfx.js').then(m => m.createSfx())).then(c => c.set(!!s.fx)).catch(() => {});
   }
   // 맥/PC 앱은 따로 고르지 않았으면 최고화질로 시작하고, 끊기면 아래 자동 규칙이 한 단계씩 낮춘다
   if (s.q) env.setQuality(s.q); else if (window.__koopApp === 'desktop') env.setQuality('ultra');
@@ -187,6 +190,22 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
         + `<div class="ui-st"><span><b>${(q.won || 0).toLocaleString()}원</b>지갑</span><span><b>${(q.visitedDistricts || 0) + Object.keys(s.rg).length}/${RTOT()}</b>지역 도감</span><span><b>${s.places.length}</b>내 장소</span><span><b>${s.pt.m}분</b>오늘</span></div>`;
     };
     me(); G()?.ensureQuests?.().then(q => isOpen && me(q.stats())).catch(() => {});
+    oss();
+  }
+  // Open source leaderboard (public/data/credits.json, made by scripts/credits.mjs from merged git history)
+  let ossP = null;
+  const TIER = { pillar: '기둥', core: '핵심 기여자', thanks: '감사 명단' };
+  function oss() {
+    const box = $('ui-oss-list'); if (!box) return;
+    ossP ||= fetch(new URL('../data/credits.json', import.meta.url)).then(r => r.json()).catch(() => (ossP = null));
+    ossP.then(d => {
+      if (!d?.rows) { box.innerHTML = '<li class="ui-oss-e">리더보드를 불러오지 못했어요</li>'; return; }
+      $('ui-oss-sum').textContent = `${d.people}명이 함께 만들어요, ${d.asOf} 기준`;
+      const wk = s.oss === 'week', rows = (wk ? d.week : d.rows).slice(0, 5);
+      box.innerHTML = rows.length ? rows.map(r => `<li><b>${r.rank}</b><span><p><b translate="no">${esc(r.name)}</b>${!wk && TIER[r.tier] ? `<small>${TIER[r.tier]}</small>` : ''}</p>`
+        + `<i><u style="width:${Math.max(2, Math.min(100, r.share))}%"></u></i></span><em>${r.share.toFixed(1)}%<small>${r.pts.toFixed(0)}점</small></em></li>`).join('')
+        : '<li class="ui-oss-e">이번 주에는 아직 머지된 기여가 없어요. 첫 기여의 주인공이 되어 보세요</li>';
+    });
   }
   let awarding = false;
   setInterval(async () => {
@@ -230,13 +249,14 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
   }
 
   // Keep the originating map, phone or search query intact until the player leaves it.
-  function preview({ x, z, label, detail, daily = false }, leave, travel) {
+  function preview({ x, z, label, detail, note, daily = false }, leave, travel) {
     if (place.open || !Number.isFinite(x) || !Number.isFinite(z)) return;
     keys.clear(); D.exitPointerLock?.();
     const coords = toLL(x, z).map(v => v.toFixed(4)).join(', ');
     const name = label || coords;
     $('up-name').textContent = label || '지도에서 선택한 위치';
     $('up-detail').replaceChildren(detail || coords, ' / ', km(x, z));
+    if (note) $('up-detail').append(note);
     $('up-status').textContent = '';
     const star = $('up-save');
     const update = () => {
@@ -320,6 +340,8 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
     door() { const l = doorSpots().filter(([, x, z]) => Math.hypot(x - P.x, z - P.z) > 300), r = l[Math.random() * l.length | 0]; if (!r) return; close(); toast('🎲 무작위 여행을 떠납니다...'); safeTeleport(r[1], r[2], r[0]); },
     photo() { close(); photo(1); },
     immerse() { close(); immersive(true); },
+    ossJoin() { window.open('https://github.com/yj-yu/koreaworld-rpg/blob/main/docs/OPEN-SOURCE-CREDITS.md', '_blank', 'noopener'); },
+    ossAll() { window.open(new URL('../project/#leaderboard', import.meta.url).href, '_blank', 'noopener'); },
     reset() { env.pinTod(''); Object.assign(s, { ...DEF, places: s.places, guide: 1, hideGoal: false }); save(); env.setQuality(D.body.classList.contains('mb-touch') ? 'low' : 'high'); apply(); render(); },
   };
 
@@ -390,7 +412,11 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
   }, true);
   // F1은 도움말. Esc는 마우스가 풀려 있고 다른 창이 없을 때 메뉴를 연다. 메뉴가 열린 동안 게임 키는 막는다.
   addEventListener('keydown', e => {
+    if ($('crossing')?.open) return;
     if (place.open) {
+      // Let a dialog opened from the preview receive its own keys and Esc.
+      const top = e.target?.closest?.('dialog[open]');
+      if (top && top !== place) return;
       e.stopImmediatePropagation();
       if (e.code === 'Escape') { e.preventDefault(); place.close(); }
       return;
@@ -496,11 +522,11 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
   // 9차: __game.npc는 함수라 예전엔 늘 비어 시민 시계를 못 읽었다 (npcOf)
   const clockH = () => { const g = G(), o = +g?.hour, sm = npcOf()?.simH; return o >= 0 ? o % 24 : Number.isFinite(sm) ? sm % 24 : (cT ? cH : (TH[env.tod] || TH.noon)[0]) % 24; };
   setInterval(() => {
-    const t = env.tod, b = TH[t] || TH.noon, now = performance.now(); if (G() && !G().clockH) G().clockH = clockH;
+    const t = env.tod, b = TH[t] || TH.noon, now = performance.now(); if (G() && !G().clockH) { G().clockH = clockH; G().setClockH = h => { if (!(h >= 0)) return; const tb = TH[env.tod] || TH.noon; h %= 24; if (h + 12 < tb[0]) h += 24; cT = env.tod; cH = h; cL = performance.now(); }; } // 19차 비평: 나로 돌아오면 시민의 시각을 그대로 이어 간다 (앞으로 1 ~ 2시간 뛰던 것)
     const online = G()?.online?.hour != null;
     if (online && soloTitle == null) { soloTitle = clk.title; clk.title = '함께하기에서는 한국 시간과 같은 속도로 흘러요'; }
     if (!online && soloTitle != null) { clk.title = soloTitle; soloTitle = undefined; }
-    if (!online) { cH = t !== cT ? b[0] : Math.min(b[1] - .02, cH + (now - cL) / 9e4); cT = t; }
+    if (!online) { cH = t !== cT ? b[0] : cH >= b[1] - .02 || D.body.classList.contains('ui-modal') ? cH : Math.min(b[1] - .02, cH + (now - cL) / 9e4); cT = t; } // 창(폰, 메뉴)이 열린 동안은 멈춤: 깃든 시민의 시계와 같은 규칙 (19차)
     cL = now;
     const h = clockH(), tx = `<i>${online || env.pinnedTod ? '🔒' : TI[t] || '🕐'} </i>${String(~~h).padStart(2, '0')}:${String(Math.floor(h * 60 + 1e-8) % 60).padStart(2, '0')}`;
     if (clk.dataset.t !== tx) clk.innerHTML = clk.dataset.t = tx; clk.hidden = false; // 그림은 <i> (세로 폰은 좁아 숫자만)
@@ -563,7 +589,9 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
       else if (guideStep === 0 && MV.some(k => keys.has(k))) {
         held += dt;
         if (held >= 450) next();
-      } else if (guideStep === 1 && Math.hypot(st.camYaw - yaw, st.camPitch - pitch) > .28) next();
+      } else if (guideStep === 1 && mv > 60) reset();
+      // 16차 비평: '일과 따라가기' 동안 2/3(둘러보기)에서 120초 넘게 멈춰 HUD 아래를 가렸다. 몸이 12 m 걸어가며 둘레가 바뀌었으면 넘어간다
+      else if (guideStep === 1 && (Math.hypot(st.camYaw - yaw, st.camPitch - pitch) > .28 || mv > 12)) next();
     }, 150);
   }
   // 브라우저가 숨긴 탭이나 소개창에서는 첫 안내를 시작하지 않는다.

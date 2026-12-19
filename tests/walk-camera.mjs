@@ -30,6 +30,56 @@ const wall = { pts: [501,-4,501.03,-4,501.03,4,501,4], x0:501, x1:501.03, z0:-4,
   createWalkCamera(portal)(e,v(498,4.5,0),1/60);
   assert.ok(e.x > 500 && e.x < 501, 'eye pulled ahead of upper glass');
 }
+// The eye can enter a deep canopy through its underside after passing
+// under the front edge. Reproduce the clearance at the Kaechon market.
+{
+  const market = new ChunkCollider();
+  const roof = { x0:-8.21, x1:-4.39, z0:3.18, z1:19.69, low:2.53, top:3.7673,
+    pts:[-8.21,3.18,-4.39,3.18,-4.39,19.69,-8.21,19.69] };
+  market.viewWalls = [roof];
+  const boom = (x,z,slope,y=1.68) => {
+    const focus = v(x,y,z);
+    const lens = focus.clone().add(v(0,7*Math.sin(slope),7*Math.cos(slope)));
+    createWalkCamera(market)(lens,focus,1/60);
+    return lens.distanceTo(focus);
+  };
+  for (const [z,pitch] of [[1.12,.21],[3.52,.34],[3.52,.57],[5,Math.PI/2]]) {
+    const hit = (roof.low-1.68)/Math.sin(pitch), got = boom(-6.34,z,pitch);
+    assert.ok(got > hit - .8 && got < hit - .15, 'under the roof at ' + pitch);
+  }
+  assert.ok(boom(-6.34,1.12,.09) > 6.99, 'low pitch sees through the aisle');
+  assert.ok(boom(-2,1.12,.21) > 6.99, 'an open aisle beside the roof');
+  assert.ok(boom(-6.34,7,-.45,5) < 3, 'looking back down at the roof');
+  market.viewWalls = [{...roof, in:true, pts:[
+    -8.21,3.18,-7.9,3.18,-7.9,19.69,-8.21,19.69,
+    -4.8,3.18,-4.39,3.18,-4.39,19.69,-4.8,19.69]}];
+  assert.ok(boom(-6.34,6,.34) > 6.99, 'open air between independent quads');
+}
+// A still player can acquire a wall when nearby scenery finishes
+// loading. A bridge over a footpath must leave the path's view open.
+{
+  const a = new ChunkCollider(), adjust = createWalkCamera(a);
+  const test = () => {
+    const e = v(505,2.6,0);
+    adjust(e,target,1/60);
+    return e.x;
+  };
+  const index = list => new Map([[7*65536-1,list],[7*65536,list]]);
+  assert.equal(test(),505);
+  const first = index([{ ...wall, low: 4 }]);
+  a.siteWalls = [first];
+  assert.equal(test(),505);
+  a.siteWalls = [first,index([wall])];
+  assert.ok(test() < 501);
+  a.siteWalls = [first];
+  for (let i = 0; i < 60; i++) test();
+  assert.equal(test(),505);
+  a.siteWalls = [index([wall])];
+  assert.ok(test() < 501);
+  delete a.siteWalls;
+  for (let i = 0; i < 60; i++) test();
+  assert.equal(test(),505);
+}
 c.setChunk('1,0', [wall]);
 const tight = eye();
 assert.ok(tight > 2.5 && tight < 3, 'narrow wall in adjacent streamed chunk');

@@ -48,7 +48,7 @@ function shelterLimit(p, dx, dy, dz, d, stops) {
 // No per-frame scene raycast and no references after a list is evicted.
 function nearbyWalls(coll) {
   const walls = [], keys = [], lists = [];
-  let x = Infinity, z = Infinity, radius = 0;
+  let x = Infinity, z = Infinity, radius = 0, sites;
   return (p, d) => {
     let refresh = abs(p.x - x) > 4 || abs(p.z - z) > 4 || d > radius;
     if (refresh) {
@@ -60,15 +60,44 @@ function nearbyWalls(coll) {
       const next = k === 9 ? coll.viewWalls : coll.byChunk.get(keys[k]);
       if (lists[k] !== next) { lists[k] = next; refresh = true; }
     }
+    if (sites !== coll.siteWalls) { sites = coll.siteWalls; refresh = true; }
     if (refresh) {
       walls.length = 0;
       const r = radius + 5;
       for (const list of lists) if (list) for (const b of list) {
         if (!b.ledge && b.x0 < x+r && b.x1 > x-r && b.z0 < z+r && b.z1 > z-r) walls.push(b);
       }
+      if (sites) {
+        // A courtyard or bridge can touch several cells. Include it
+        // once, even if the player stands exactly on the boundary.
+        const seen = new Set();
+        for (let i = Math.floor((x-r)/64); i <= Math.floor((x+r)/64); i++)
+          for (let j = Math.floor((z-r)/64); j <= Math.floor((z+r)/64); j++)
+            for (const cells of sites) {
+              const list = cells.get(i*65536+j);
+              if (list) for (const b of list)
+                if (b.x0 < x+r && b.x1 > x-r && b.z0 < z+r && b.z1 > z-r && !seen.has(b)) {
+                  walls.push(b);
+                  seen.add(b);
+                }
+            }
+      }
     }
     return walls;
   };
+}
+
+// A deep awning can cover both ends of the boom. Test the horizontal
+// face where the boom actually crosses it, including a vertical view.
+function faceContains(f, off, step, x, z) {
+  let inside = false, a = f[off+step-2], b = f[off+step-1];
+  for (let i = off; i < off+step; i += 2) {
+    const u = f[i], v = f[i+1];
+    if ((b > z) !== (v > z) && x < a + (u-a)*(z-b)/(v-b)) inside = !inside;
+    a = u;
+    b = v;
+  }
+  return inside;
 }
 
 // Intersect horizontal edges exactly so even a narrow corner is visible
@@ -76,13 +105,17 @@ function nearbyWalls(coll) {
 // A hollow building stores independent quads around its open courtyard.
 function wallLimit(p, dx, dy, dz, d, walls, reach) {
   const flat = dx*dx + dz*dz, length = sqrt(flat);
-  if (flat < .001) return reach;
   const low = p.y + min(0,dy) - .1, high = p.y + max(0,dy) + .1;
   for (const b of walls) {
     if (b.top < low || b.low > high) continue;
     const base = (b.low ?? -Infinity) - .1, top = b.top + .1;
     const f = b.pts, step = b.in ? 8 : f.length;
+    const cap = b.low != null && dy !== 0 ? ((dy > 0 ? b.low : b.top) - p.y) / dy : 0;
     for (let off = 0; off < f.length; off += step) {
+      if (cap > 0 && cap <= 1 && cap*d < reach + .18 &&
+          faceContains(f, off, step, p.x + dx*cap, p.z + dz*cap))
+        reach = min(reach, cap*d - .18);
+      if (flat < .001) continue;
       let x = f[off+step-2] - p.x, z = f[off+step-1] - p.z;
       for (let i = off; i < off+step; i += 2) {
         const nx = f[i] - p.x, nz = f[i+1] - p.z;

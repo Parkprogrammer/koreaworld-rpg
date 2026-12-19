@@ -96,7 +96,7 @@ function worn(m,x,z,w,d,c) {
     else tufts(m,a,.012,b,.18+.09*noise(x+i,z),i%2?pale:moss,4);
   }
 }
-function path(m,points,c) {
+function path(m,points,c,clipped=false) {
   const rims=points.map(([x,z,w],i)=>{
     const a=points[max(0,i-1)],b=points[min(i+1,points.length-1)];
     const f=(b[2]-a[2])*.016,angle=Math.atan2(b[1]-a[1],b[0]-a[0])+PI/2+f;
@@ -110,7 +110,7 @@ function path(m,points,c) {
       const n=Math.ceil(hypot(p[0]-q[0],p[2]-q[2])/.44);
       for(let j=0;j<n;j++){
         const r=blend(p,q,(j+.34)/n);
-        tufts(m,r[0],.014,r[2],.19+.15*noise(j,i),j%3?moss:pale,4);
+        tufts(m,r[0],.014,r[2],clipped ? (i===1&&j<2 ? .074:.129+.072*noise(j,i)):.19+.15*noise(j,i),j%3?moss:pale,4);
       }
     }
   }
@@ -405,14 +405,17 @@ function tokhungBank(m) {
     return list(n+1,i=>{
       const t=a+(TAU-2*a)*i/n,s=sin(t),c=cos(t);
       const k=1+.012*cos(7*t)*sin(PI*i/n);
-      const apron=j<2&&c>0?min(1,min(i,n-i)/(n/21))*c*(j===0?1.79:.38):0;
-      return [r*k*Math.sign(s)*abs(s)**(2/e),y,
-        cz+(c>0?f:-d)*k*abs(c)**(2/e)+apron];
+      const side=min(1,min(i,n-i)/(n/21));
+      const apron=j<2&&c>0?side*c*(j===0 ? .949:.38):0;
+      const level=j>0&&j<5?y+side*(.101*sin(4*t+j)-.073*cos(9*t+j)):y;
+      const foot=j===1?1-.016*side:1;
+      return [r*k*Math.sign(s)*abs(s)**(2/e)*foot,level,
+        cz+(c>0?f:-d)*k*abs(c)**(2/e)*(j===1&&c<0?foot:1)+apron];
     });
   });
   for(let j=1;j<arch.length;j++){
     const a=arch[j-1],b=arch[j],c=tint(meadow,.876+j*.011);
-    for(let i=0;i<n;i++)surface(m,[a[i],a[i+1],b[i+1],b[i]],c,i,j,j<5 ? .15:0);
+    for(let i=0;i<n;i++)surface(m,[a[i],a[i+1],b[i+1],b[i]],c,i,j,j<5 ? .29:0);
     if(j>4)surface(m,[a[n],a[0],b[0],b[n]],c,n,j,0);
   }
   const top=arch.at(-1);
@@ -436,16 +439,22 @@ function ivy(m,s) {
   function leaf(t,y,d,seed) {
     const r=.087+.082*noise(t,seed),a=.55+2.26*noise(seed,y);
     const q=(u,v,f)=>p(t+r*(u*cos(a)+v*sin(a)),y+r*(v*cos(a)-u*sin(a)),d+f);
-    const c=[0x63732c,0x839435,0x8e9137,0x4c6522,0x938037][seed%5];
+    const c=[0x65702a,0x829536,0x899441,0x526224,0x9b803d][seed%5];
     const stem=q(-.41,0,0),tip=q(1,0,.038);
     const up=q(-.08,.61,.015),down=q(-.05,-.56,.028);
     const fold=q(.2,0,.066);
-    m.tri(stem,up,fold,c);
-    m.tri(up,tip,fold,tint(c,1.23));
-    m.tri(stem,fold,down,tint(c,.86));
-    m.tri(down,fold,tip,tint(c,1.04));
+    m.foliage(()=>{
+      m.tri(stem,up,fold,c);
+      m.tri(up,tip,fold,tint(c,1.23));
+      m.tri(stem,fold,down,tint(c,.86));
+      m.tri(down,fold,tip,tint(c,1.04));
+    });
   }
   // Vines divide near each end of the wing. Leaves fold away from the wall.
+  for(let i=0;i<15;i++)for(let j=0;j<3;j++){
+    const t=(j+.58)*.097+.061*sin(i*.47),y=2.75-.142*i+.136*noise(i,j);
+    leaf(t,y,.144+.061*noise(j,i),29*j+i);
+  }
   for(let j=0;j<13;j++){
     const start=j%3===0 ? .16+.72*noise(s,j):length-.17-.88*noise(j,s);
     const end=j<4 ? .11+.72*noise(j,4):.16+(length-.32)*noise(j,3);
@@ -466,12 +475,113 @@ function ivy(m,s) {
       }
     }
     const t=.093+(length-.19)*j/13;
+    if(s<0)for(let k=0;k<8;k++){
+      const u=t+.325*noise(k,j),h=.124+.486*noise(j,k);
+      leaf(u,h,.175+.077*noise(j,k+8),j*16+k);
+    }
     for(let i=0;i<6;i++){
       const u=t+.18*noise(i,j),h=parapet(u)+.095-.68*i/6*(.1+.85*noise(j,s));
       leaf(u,h,.14+.06*noise(j,i),i+j*13);
     }
   }
 }
+// Weather stains follow the drip edge of each slab. The horizontal joints
+// in the facing continue straight under the sloping cap.
+function wingFinish(m,s){
+  const p=(t,y,d=.033)=>wingPoint(s,t,y,d);
+  for(let i=0;i<14;i++){
+    const t=.113+length*i/14,u=t+.046+.092*noise(i,s);
+    const y=parapet(t)-.028,v=parapet(u)-.028;
+    const h=.174+.245*noise(s,i);
+    m.face(p(t,y),p(u,v),p(u-.021,v-h),p(t,y-.473*h),
+      tint(0xc9c3b1,.93+.138*noise(i,4)));
+    if(i%3!==1)continue;
+    const a=.067+.101*noise(i,3);
+    m.tri(p(t-a,y-.13),p(t,y-.11),p(t-.048,y-h-.23),0xbfb8a9);
+  }
+  for(let i=1;i<8;i++){
+    const t=i*(length+.092)/7,y=parapet(t);
+    if(t>length)break;
+    m.face(p(t-.018,y-.026,.101),p(t+.018,y-.026,.101),
+      p(t+.018,y+.13,.101),p(t-.018,y+.13,.101),0xbdbbad);
+    m.face(p(t-.018,y+.153,.101),p(t+.018,y+.153,.101),
+      p(t+.018,y+.153,-.48),p(t-.018,y+.153,-.48),0xd5d1c4);
+  }
+  for(let j=0;j<4;j++){
+    const x=s*5.523,t=.044+j*.254;
+    skin(m,[[x-.312,t,14.753],[x+.312,t,14.753],[x+.312,t+.246,14.753],
+      [x-.312,t+.246,14.753]],tint(lime,.925+.078*noise(j,s)),granite);
+  }
+  m.box(s*5.525,14.433,.643,.611,1.026,1.074,0xc3bead);
+  ivy(m,s);
+}
+
+// A few stems run back along the underside of the beam. Leave the gate
+// and its recessed lock visible from the centre of the approach.
+function climbers(m,s){
+  const x=s*1.855;
+  for(let i=0;i<5;i++){
+    const u=.032+i*.139,b=2.83-i*.08;
+    const f=t=>[x-s*t*(.548+u*.72),b+.06*sin(t*7+u*14)-t*.188,11.07+.114*cos(u+t*3.34)];
+    for(let n=0;n<8;n++){
+      const t=n/8,a=f(t),q=f(t+.125);
+      m.face(a,q,[q[0],q[1]+.032,q[2]],[a[0],a[1]+.032,a[2]],0x684e32);
+      if(s>0&&i*4+n>13)continue;
+      m.foliage(()=>{
+        const [x,y,z]=a,c=tint(larch,.742+.536*noise(n,i));
+        const r=.082+.066*noise(i,n),u=n%2===0?1:-1;
+        const tip=[x+.68*u*r,y-r,z+.019],fold=[x,y-r*.48,z+r*.535];
+        const l=[x-r*(.422-.173*u),y-.36*r,z],b=[x+r*(.436+.128*u),y-r*.526,z];
+        m.tri(a,l,fold,c);
+        m.tri(l,tip,fold,tint(c,1.17));
+        m.tri(a,fold,b,tint(c,.803));
+        m.tri(b,fold,tip,c);
+      });
+    }
+  }
+}
+
+function lockTrim(m,s){
+  // The inner door stays closed. Only the projecting latch and the
+  // shadows of raised rails can be seen at the back of the short recess.
+  const x=s*.363,c=0x594735;
+  for(const j of sides)m.box(x+j*.247,9.566,.048,.071,.298,1.116,c);
+  for(const a of [.297,1.067])m.box(x,9.5514,.452,.061,a,a+.056,0x675440);
+  for(const a of [.391,1.764]){
+    m.box(.682*s,9.568,.05,.089,a,a+.137,0x817a67);
+    m.box(.635*s,9.561,.118,.066,a+.046,a+.094,0x69604f);
+  }
+  for(const a of [.959,1.148])m.box(.101*s,9.584,.061,.072,a,a+.056,0x85704a);
+  m.box(.101*s,9.601,.052,.047,.999,1.18,0xae955f);
+  for(let i=0;i<3;i++){
+    const a=10.864+i*.229;
+    const t=1.296*s;
+    skin(m,rect(t,a,1.344,.226,.18),tint(lime,.956+.05*noise(i,s)),granite);
+  }
+  for(let i=0;i<4;i++){
+    const x=(.259+.513*i)*s;
+    skin(m,[[x-.256,.028,11.412],[x+.256,.028,11.412],[x+.256,.16,11.412],
+      [x-.256,.16,11.412]],tint(lime,.92+.088*noise(i,s)),granite);
+  }
+}
+
+function courtEntry(m){
+  // Terminate the unpaved path at the edge of w1081936345. The apron
+  // climbs the small difference between the terrain and grass tread.
+  const sections=[[-27.176,-18.24,-.119,1.68],[-24.94,-17.421,-.094,1.92],
+    [-23.176,-16.789,-.069,1.93],[-22.6,-16.55,-.051,1.93],[-22.158,-16.388,.029,1.99],
+    [-21.29,-15.76,.029,1.33]];
+  const rims=sections.map(([x,z,y,w])=>sides.map(s=>[x,y,z+s*.5*w]));
+  const b=Math.atan2(23.978,64.88)+PI/2;
+  rims[0]=sides.map(s=>point(-27.176,-18.24,s*.84,-.119,b));
+  const a=Math.atan2(3.45,.91)+PI/2+.63*.016;
+  rims[5]=sides.map(s=>point(-21.29,-15.76,s*1.33/2,.029,a));
+  for(let i=1;i<rims.length;i++){
+    const [a,b]=rims[i-1],[c,d]=rims[i];
+    skin(m,[a,c,d,b],tint(0xbaa982,.925+.018*i));
+  }
+}
+
 function wing(m,s) {
   const p=(t,y,a=0)=>wingPoint(s,t,y,a);
   const right=length+.092,top=parapet(right),h=parapet(0);
@@ -479,8 +589,10 @@ function wing(m,s) {
   const c=tint(lime,s>0?1.026:.95);
   for(let i=0;i<3;i++){
     const a=i/3,b=(i+1)/3;
-    skin(m,[blend(p0,p1,a),blend(p0,p1,b),blend(q0,q1,b),blend(q0,q1,a)],
-      c,ashlar,0,1,1,1-parapet(a*right)/h);
+    const pts=[blend(p0,p1,a),blend(p0,p1,b),blend(q0,q1,b),blend(q0,q1,a)];
+    if(m.near)m.face(...pts,c,TEX.screen,[uv(ashlar,0,1),uv(ashlar,1,1),
+      uv(ashlar,1,1-parapet(b*right)/h),uv(ashlar,0,1-parapet(a*right)/h)]);
+    else m.face(...pts,c);
   }
   m.face(q0,q1,p(right,top,-.61),p(0,h,-.61),c);
   m.face(p1,p(right,.01,-.59),p(right,top,-.61),q1,tint(c,.84));
@@ -495,11 +607,11 @@ function wing(m,s) {
     m.face(hi,t,p(b,v+.133,-.483),p(a,u+.133,-.483),tint(tone,1.045));
     if(i===n-1)m.face(r,p(b,v-.025,-.483),p(b,v+.133,-.483),t,tone);
   }
-  m.box(5.49*s,14.52,.624,.62,.015,1.076,c);
-  m.box(5.49*s,14.52,.766,.77,1.076,1.218,ivory);
+  m.box(5.523*s,14.434,.608,.582,.015,1.076,c);
+  m.box(5.535*s,14.447,.692,.673,1.076,1.218,ivory);
   m.block([p0,p1,p(right,.01,-.57),p(0,.01,-.57)].map(([x,,z])=>[x,z]),3.06);
-  m.rect(5.49*s,14.52,.624,.62,1.218);
-  if(m.near)ivy(m,s);
+  m.rect(5.535*s,14.447,.692,.673,1.218);
+  if(m.near)wingFinish(m,s);
 }
 
 function pilaster(m,s) {
@@ -521,8 +633,8 @@ function tokhungGate(m) {
   m.tread(0,10.348,4.05,2.064,.159);
   // The first airtight lock hides the turns and descending stairs on
   // diagram 11. Only the shallow space open to the forecourt is modeled.
-  m.box(0,9.427,1.516,.187,.155,2.229,0x27231f);
-  m.rect(0,9.427,1.526,.189,2.229);
+  m.box(0,9.367,1.516,.187,.155,2.229,0x27231f);
+  m.rect(0,9.462,1.526,.279,2.229);
   for(const s of sides){
     m.box(1.342*s,10.025,1.201,1.6,.16,2.383,0xd1cbb9);
     m.rect(1.342*s,10.025,1.201,1.6,2.383);
@@ -531,15 +643,16 @@ function tokhungGate(m) {
     if(m.near){
       pilaster(m,s);
       const x=.358*s;
-      m.box(x,9.563,.684,.074,.176,1.225,0x42382f);
-      m.box(x,9.612,.526,.041,.311,1.088,0x332d26);
-      m.box(x,9.551,.661,.054,1.239,2.185,0x222729);
+      m.box(x,9.482,.684,.074,.176,1.225,0x42382f);
+      m.box(x,9.531,.526,.041,.311,1.088,0x332d26);
+      m.box(x,9.47,.661,.054,1.239,2.185,0x222729);
       for(let i=-2;i<=2;i++){
-        m.box(x+.155*i,9.606,.04,.038,1.19,2.195,0x634b38);
-        m.box(x,9.607,.684,.046,1.702+.226*i,1.741+.226*i,0x70543c);
+        m.box(x+.155*i,9.525,.04,.038,1.19,2.195,0x634b38);
+        m.box(x,9.526,.684,.046,1.702+.226*i,1.741+.226*i,0x70543c);
       }
-      m.box(.041*s,9.631,.055,.052,.182,2.221,0x654a33);
-      m.box(.093*s,9.662,.048,.067,.981,1.154,0x968253);
+      m.box(.041*s,9.55,.055,.052,.182,2.221,0x654a33);
+      lockTrim(m,s);
+      climbers(m,s);
       m.box(s*.71,10.047,.044,1.434,.159,.256,0xaaa494);
       m.box(1.054*s,z+.024,.355,.053,.16,2.449,buff);
     }
@@ -558,6 +671,8 @@ function tokhungGate(m) {
       skin(m,[[x-.276,2.84,11.335],[x+.276,2.84,11.335],[x+.276,3.16,11.335],
         [x-.276,3.16,11.335]],tint(lime,.95+.071*noise(i,4)),granite);
     }
+    m.box(0,10.91,4.018,.517,2.518,2.574,0xd9d3c5);
+    m.box(0,10.627,3.861,.553,2.439,2.492,0xe9e2cc);
     m.box(0,10.76,4.191,.674,2.633,2.675,0xe9e3d3);
     m.box(0,10.777,4.213,.852,2.731,2.766,0xf1ecda);
   }
@@ -585,18 +700,25 @@ function forecourt(m) {
     for(let i=-13;i<=13;i++){
       const x=.46*i+(j%2)*.23;
       if(abs(x)>2.27+j*.223)continue;
-      tile(x,z,tint(0xc3ad92,.945+.082*noise(i,j)));
+      tile(x,z,tint(0xcdb89d,.944+.089*noise(i,j)));
     }
   }
   for(const x of [-8.94,-5.32,-2.47,2.47,5.32,8.94]){
-    m.face(...rect(x,19.893,.289,10.714,.088),0xf3e9d6);
+    for(let i=0;i<24;i++)
+      m.face(...rect(x,14.771+i*.4454,.224,.432,.088),tint(0xf1e9d6,.94+.054*noise(x,i)));
   }
   for(const a of [14.421,17.494,21.05,24.536]){
-    m.face(...rect(0,a,18.095,.252,.112),0xefe5d2);
+    for(let i=0;i<39;i++)
+      m.face(...rect((i-19)*.463,a,.446,.197,.112),tint(0xeee6d3,.941+.061*noise(i,a)));
   }
   for(const s of sides){
     const x=s*9.68;
-    for(let j=0;j<12;j++){
+    for(let i=0;i<6;i++){
+      const u=s*(6.117+.638*i),h=.194+.023*noise(i,s);
+      m.box(u,14.541,.622,.217,-.049,h,tint(lime,.961+.061*noise(s,i)));
+      if(i===4)tufts(m,u-.214,0,14.691,.197,moss,5);
+    }
+    for(let j=3;j<12;j++){
       const z=11.53+j*1.19;
       if(j>6&&j<10&&s<0)continue;
       m.box(x,z,.171,1.167,-.09,.178,tint(lime,.95+.064*noise(j,s)));
@@ -604,27 +726,131 @@ function forecourt(m) {
   }
 }
 
+// A belt of trees edges the rectangular clearing in the NRICH aerial.
+// Use open, forked branches so the south facade stays visible through
+// the deciduous crowns in winter. The individual trees are estimates.
+function courtTree(m,x,z,h,seed,fir){
+  const y=abs(x)<22.155&&z>-23.66&&z<25.76?0:-.15;
+  const k=.022*h,dx=.016*h;
+  const a=[x,y-.42,z],b=point(x,z,dx,y+max(2.32,h*.397),seed);
+  const d=point(x,z,.33,y+h*.699,seed+1);
+  const e=point(x,z,.265,y+h*.898,seed-.5);
+  const color=tint(fir?0x476033:0x697c38,.89+.22*noise(x,z));
+  m.rect(x,z,k*2.25,k*2.25,y+h*.77);
+  m.beam(a,b,k*1.76,bark,m.near?6:3);
+  m.beam(b,d,k*1.19,bark,m.near?5:3);
+  if(m.near){
+    m.beam(d,e,k*.76,bark,4);
+    if(!y&&abs(x)<21.31&&z>-22.56&&z<24.41)
+      scatter(m,x,z,.022,.891,.773,0x726c40);
+    for(let i=0;i<4;i++){
+      const u=seed+i*1.57,tip=point(x,z,k*3.4,y-.084,u);
+      const low=point(x,z,k,y+.076,u-.3),high=point(x,z,k,y+.076,u+.37);
+      m.tri(low,tip,[x,y+.45,z],0x503c2b);
+      m.tri(tip,high,[x,y+.45,z],0x725139);
+      tufts(m,tip[0],y,tip[2],.17,tint(color,1.29),3);
+    }
+  }
+const crown=fn=>fir?fn():m.foliage(fn);
+  if(!m.near){
+    const n=6;
+    const contour=(level,r,offset)=>list(n,i=>{
+      const t=seed+(i+offset)*TAU/n;
+      return point(d[0],d[2],h*r*(.873+.187*noise(i,seed)),
+        y+h*(level+.082*noise(seed,i)),t);
+    });
+    const low=contour(fir ? .454:.536,.397,0);
+    const high=contour(.776,.283,.29);
+    const under=[b[0],b[1]+.349,b[2]],top=[e[0],e[1]+h*.148,e[2]];
+    if(!fir)for(let i=0;i<n;i++){
+      const p=blend(b,d,i/n);
+      m.tri([p[0],p[1]-.125,p[2]],blend(p,high[i],.865),
+        [p[0],p[1]+.122,p[2]],bark);
+    }
+    crown(()=>{
+      for(let i=0;i<n;i++){
+        const j=(i+1)%n;
+        m.tri(under,low[i],low[j],tint(color,.8));
+        m.face(low[j],low[i],high[i],high[j],color);
+        m.tri(high[j],high[i],top,tint(color,1.19));
+      }
+    });
+    return;
+  }
+  function spray(center,w,h,t,c){
+    const [u,v,q]=center,n=6;
+    const top=[u+.094*w,v+h,q-.071*w],root=[u,v-h*.43,q];
+    const rim=list(n,j=>{
+      const alpha=t+j*TAU/n,f=.791+.38*noise(t,j);
+      return [u+w*f*cos(alpha),v+h*(.037+.272*noise(j,t)),q+w*.87*f*sin(alpha)];
+    });
+    for(let i=0;i<n;i++){
+      const r=rim[i],s=rim[(i+1)%n];
+      m.tri(root,r,s,tint(c,.689+.13*noise(i,t)));
+      m.tri(s,r,top,tint(c,.96+.197*noise(t,i)));
+    }
+  }
+  const n=8;
+  for(let i=0;i<n;i++){
+    const f=i/n;
+    const u=noise(i,seed),alpha=seed+2.3993*i;
+    const p=f<.61?blend(b,d,f/.61):blend(d,e,(f-.61)/.39);
+    const w=h*(.182+.076*u)*(1-f*.44);
+    const elbow=point(p[0],p[2],w*.621,p[1]+h*(fir ? .013:.073),alpha+.249);
+    const tip=point(p[0],p[2],w,p[1]+h*(fir ? .087:.154),alpha);
+    const fork=point(elbow[0],elbow[2],w*.425,tip[1]+h*.022,alpha+1.224);
+    m.beam(p,elbow,k*.62,bark,3);
+    m.beam(elbow,tip,k*.389,0x644e38,3);
+    m.beam(elbow,fork,k*.297,0x543e2d,3);
+    crown(()=>{
+      const A=tint(color,.929+.213*f);
+      const r=h*.177*(1-.24*f);
+      spray(tip,r,fir?r*.754:r*1.034,alpha,A);
+      spray(fork,r*.821,r*(fir ? .587:.966),alpha+.384,tint(A,1.034));
+    });
+  }
+  crown(()=>spray(e,h*.154,h*.149,seed,tint(color,1.101)));
+}
+
+function treeBelt(m){
+  const belt=[
+    // A small gap on the west side leads out to the mapped track.
+    [-19.42,18.11,6.73,2.22],[-20.73,15.36,5.12,2.48],[-21.35,7.31,6.54,1.13],
+    [-23.749,10.921,7.219,3.89],[-22.886,2.329,7.514,3.18],[-24.031,-1.459,6.32,4.29],
+    [-22.858,-6.086,7.627,1.561],[-24.338,-10.359,6.919,4.956],
+    [-22.135,-20.034,7.492,4.44],[-18.069,-17.03,6.64,2.03],[-17.997,-23.06,6.072,3.056],
+    [-11.05,-20.75,6.9,3.31],[-7.762,-23.476,7.662,2.244],[-2.54,-22.26,5.33,4.83],
+    [1.236,-23.923,6.818,3.04],[6.145,-22.613,7.571,1.734],[10.819,-23.591,6.522,4.76],
+    [13.76,-18.98,6.53,1.62],[16.935,-21.266,6.414,3.271],[21.151,-17.252,7.386,4.881],
+    [23.167,-12.814,6.69,2.343],[22.634,-8.343,7.836,1.82],[19.98,-4.52,5.19,4.92],
+    [22.641,-.911,6.943,3.499],[21.286,3.668,7.201,1.815],[17.82,7.53,6.24,1.21],
+    [22.257,9.264,7.618,3.159],[16.93,12.55,4.92,2.65],[21.6,14.597,6.229,3.92],
+    [18.26,18.41,4.73,.13],[21.594,19.975,7.782,4.414],[18.257,23.414,6.336,4.309],
+    [14.486,25.636,7.529,.312],[10.118,26.781,6.315,4.18],[4.978,27.68,7.312,2.928],
+    [-4.657,26.915,5.963,1.046],[-8.435,26.05,6.514,4.167],[-13.373,24.992,7.342,4.71],
+    [-17.497,25.056,6.521,2.21],[-21.673,21.221,7.233,4.544]
+  ];
+  for(const [x,z,h,a] of belt)courtTree(m,x,z,h,a,a>2.35);
+}
+
 export function tokhung(m) {
   lawn(m,0,1.05,44.31,49.42,0x899954);
   tokhungBank(m);
+  courtEntry(m);
   path(m,[[-21.29,-15.76,1.33],[-20.38,-12.31,1.96],
     [-19.24,-5.2,2.25],[-18.7,3.43,2.22],[-18.1,9.1,2.32],[-16.1,16.34,2.4],
-    [-14.16,19.43,2.55],[-12.28,20.68,2.73],[-9.49,21.18,2.57]],0xc3b393);
+    [-14.16,19.43,2.55],[-12.28,20.68,2.73],[-9.49,21.18,2.57]],0xc3b393,true);
   forecourt(m);
   tokhungGate(m);
-  for(const [x,z,h,a] of [[-19.42,18.11,6.73,2.22],[-20.73,15.36,5.12,2.48],
-    [-21.35,7.31,6.54,1.13],[-17.21,-17.03,6.64,2.03],[-11.05,-20.75,6.9,3.31],
-    [-2.54,-22.26,5.33,4.83],[13.76,-18.98,6.53,1.62],[19.98,-4.52,5.19,4.92],
-    [17.82,7.53,6.24,1.21],[16.93,12.55,4.42,2.65],[18.26,18.41,4.73,.13]])
-    tree(m,x,z,0,h,a,a>2.3);
+  treeBelt(m);
   for(const s of sides){
     shrub(m,s*14.33,13.16,0,1.31,3.17+s);
     shrub(m,s*12.9,14.02,0,.87,4.32+s);
-    shrub(m,s*19.55,-11.28,0,1.31,s+3.9);
+    shrub(m,s*22.736,-11.28,-.125,1.037,s+3.9);
     if(!m.near)continue;
     for(let i=0;i<18;i++){
       const x=s*(10.43+3.65*noise(i,s)),z=15.12+3.56*noise(s,i);
-      tufts(m,x,0,z,.21+.16*noise(x,z),moss,5);
+      tufts(m,x,0,z,.164+.088*noise(x,z),moss,5);
     }
   }
 }

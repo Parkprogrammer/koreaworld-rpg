@@ -135,6 +135,9 @@ export function createShellPool(root, scene, present) {
     const m = page.m, S = m._multiDrawStarts, C = m._multiDrawCounts, P = planes(cam, I4);
     let k = 0;
     for (const r of page.ranges) if (r.ok && (!shadow || r.cast) && r.vis.visible && k < MAXD && inSphere(P, r.x, r.y, r.z, r.rad)) { S[k] = r.is * 4; C[k++] = r.ni; }
+    // three creates a page's GL buffers on its first draw and upload() waits for them, while no range is ok before its upload:
+    // keep one zero-length draw until then, or the empty draw skip (scripts/vite-three-lean.mjs) holds the page back for good.
+    if (!k && page.buf.size !== page.n) { S[0] = C[0] = 0; k = 1; }
     m._multiDrawCount = k;
   };
   const makePage = (pool, vcap, icap) => {
@@ -256,5 +259,14 @@ export function createShellPool(root, scene, present) {
     }
     upF = -1;
   }
-  return { prime, prepare, stage, free, recolor, get pending() { return pending.size; } };
+  // A paused photo has no frame loop. Spend one frame's allowance, then let
+  // the renderer allocate new buffer pages only if no queued range could move.
+  function advance(renderer, camera) {
+    if (!pending.size) return true;
+    if (!gl) return false;
+    upF = -1;
+    upload(renderer, camera);
+    return upB > 0;
+  }
+  return { prime, advance, prepare, stage, free, recolor, get pending() { return pending.size; } };
 }

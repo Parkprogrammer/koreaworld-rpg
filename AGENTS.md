@@ -38,6 +38,7 @@ The exception covers the player's powers, not the world they act on. The citizen
 - New or changed on-screen Korean text needs its English in `public/i18n/en.json` in the same change (key is the Korean, value the English). Check with `node scripts/i18n-extract.mjs --missing`; CI fails on gaps.
 - Docs aimed at people (README, VISION, guides) have both a Korean and an English version.
 - 3D signs and street signs stay in Korean, as in the real country.
+- In English mode no Korean appears on screen, or at least only in parentheses after English (`Paik's Coffee (빽다방)`). This covers 2D UI, screen-space labels and canvas text; only 3D signs and street signs are exempt. Test: `node tests/i18n-names-en.mjs`.
 
 ## 4. Writing
 
@@ -56,7 +57,7 @@ The exception covers the player's powers, not the world they act on. The citizen
 
 1. Work on a branch. While working, run only the tests for what you changed.
 2. Before pushing: `npm run check`, then `npm run perf:quick` if code or assets changed, `node scripts/audit-conflicts.mjs` if buildings, roads or campuses changed, and `npm run smoke` for anything that touches boot or gameplay.
-3. For work outside the scope of §6.1, when checks pass, merge into `main` and push without waiting for approval. If a check fails, fix it first; never skip or disable a test to get green.
+3. Never push to `main` directly. Open a pull request and merge it only after its Quality Gate CI (`verify` and `browser`) has passed on the current head, merged with the latest `main`. UI/UX work also requires approval under section 6.1. If a check fails, fix it first; never skip or disable a test to get green. The scheduled workflows (contribution ledger, asset sync) are the only direct writers.
 4. Visual or content quality must never drop for the sake of speed, and speed must not drop for new features. If you cannot keep both, say so and propose a way.
 5. UI changes always think of convenience: every tap gets visible feedback, hiding something never loses information the player needs, fewer steps, and `npm run ui:overlap` shows no collisions between essential fixed HUD controls.
 6. Tidying the UI means gathering things into one small place that opens when needed, not deleting them. Before removing a feature or a piece of information, find a compact spot for it (a badge, one line in a card, a tap to expand).
@@ -78,6 +79,7 @@ Who contributed how much is recorded in [CONTRIBUTORS.md](CONTRIBUTORS.md), with
 - Never write a number by hand. Points come only from git through `scripts/credits.mjs`; the daily `Contribution ledger` workflow appends to `credits/ledger.jsonl`. Do not edit, reorder or delete ledger lines, move an email hash to another person in `credits/people.json`, or change `credits/rules.json` without raising its version and adding a changelog note. CI (`npm run credits:check`) fails on any of these, and trying to get around it is cheating.
 - An agent never ranks itself: AI and machine commits are credited to the person who asked. When you work for someone other than the maintainer, add `Requested-by: <github-login>` to the commit message, and `Co-authored-by:` for people who wrote it with you.
 - When you merge someone's work, thank them: add a dated note in both English and Korean to their entry in `credits/people.json` saying what they did, then `node scripts/credits.mjs render`. Notes and praise never change points.
+- The leaderboard shows on the project page, in the game menu (Home tab) and in the README, all read from `public/data/credits.json`; never edit those by hand either, `node scripts/credits.mjs render` writes them. GitHub noreply emails link to their account automatically (`node scripts/credits.mjs link`); for any other new email add its hash to the person in `credits/people.json`. How it works for people: [docs/OPEN-SOURCE-CREDITS.md](docs/OPEN-SOURCE-CREDITS.md).
 - Before any history rewrite or squash of `main`, run the ledger workflow (or `npm run credits:update`) first so no one's work is lost.
 
 ---
@@ -120,6 +122,7 @@ KO-OP는 나를 이해하고 세상을 이해하게 되는 시뮬레이터를 �
 - 화면에 보이는 한국어 문구를 새로 만들거나 고치면 같은 변경에서 `public/i18n/en.json`에 영어를 넣습니다. `node scripts/i18n-extract.mjs --missing`으로 확인하고, 빠지면 CI가 실패합니다.
 - 사람이 읽는 문서(README, VISION, 안내서)는 한국어와 영어를 함께 둡니다.
 - 3D 간판과 표지판은 실제처럼 한국어로 둡니다.
+- 영어 화면에는 한국어가 뜨지 않거나, 최소한 영어 뒤 괄호로만 함께 씁니다 (`Paik's Coffee (빽다방)`). 2D UI와 화면 위 이름표, 캔버스 글자 모두 해당하고 3D 간판과 표지판만 예외입니다. 시험: `node tests/i18n-names-en.mjs`.
 
 ## 4. 글쓰기
 
@@ -138,7 +141,7 @@ KO-OP는 나를 이해하고 세상을 이해하게 되는 시뮬레이터를 �
 
 1. 브랜치에서 작업하고, 작업 중에는 바꾼 기능의 시험만 돌립니다.
 2. 푸시 전에 `npm run check`, 코드나 에셋을 바꿨다면 `npm run perf:quick`, 건물, 도로, 캠퍼스를 바꿨다면 `node scripts/audit-conflicts.mjs`, 시작이나 플레이에 닿는 변경이면 `npm run smoke`.
-3. 6.1절의 모든 UI/UX 작업을 제외하고, 검사를 통과하면 승인을 기다리지 않고 `main`에 머지하고 푸시합니다. 실패하면 먼저 고칩니다. 통과시키려고 시험을 건너뛰거나 끄지 않습니다.
+3. `main`에 직접 푸시하지 않습니다. PR을 열고, 최신 `main`을 병합한 현재 커밋에서 Quality Gate CI(`verify`와 `browser`)가 통과한 뒤에만 병합합니다. UI/UX 작업은 6.1절에 따른 승인도 받습니다 (관리자의 요청, 2026년 12월 18일: 직접 푸시로 하루에 `main`이 아홉 번 깨졌습니다). 실패하면 먼저 고칩니다. 통과시키려고 시험을 건너뛰거나 끄지 않습니다. 예약 워크플로(기여 원장, 에셋 동기화)만 직접 씁니다.
 4. 속도를 위해 화질이나 콘텐츠 품질을 낮추지 않고, 새 기능 때문에 속도를 낮추지도 않습니다. 둘 다 지킬 수 없으면 그렇다고 말하고 방법을 제안합니다.
 5. UI를 고칠 때는 항상 편의를 생각합니다. 누르면 눈에 보이는 반응이 있고, 숨겨도 필요한 정보는 잃지 않고, 단계는 줄이고, `npm run ui:overlap`에서 고정 핵심 HUD 간 겹침 0건을 확인합니다.
 6. UI 정리는 없애기보다 한곳에 작게 모으고 필요할 때 펼치는 방식으로 합니다. 기능이나 정보를 빼기 전에 작은 자리(배지, 카드 한 줄, 눌러서 펼치기)를 먼저 찾습니다.
@@ -160,4 +163,5 @@ KO-OP는 나를 이해하고 세상을 이해하게 되는 시뮬레이터를 �
 - 숫자를 손으로 쓰지 않습니다. 점수는 `scripts/credits.mjs`가 git에서만 계산하고, 매일 도는 `Contribution ledger` 워크플로가 `credits/ledger.jsonl`에 덧붙입니다. 원장 줄을 고치거나 순서를 바꾸거나 지우는 일, `credits/people.json`에서 이메일 해시를 다른 사람으로 옮기는 일, 버전을 올리고 변경 기록을 남기지 않고 `credits/rules.json`을 바꾸는 일은 CI(`npm run credits:check`)가 막고, 이를 피해 가려는 시도는 치팅입니다.
 - 에이전트는 자기 자신을 순위에 올리지 않습니다. AI와 기기가 한 커밋은 맡긴 사람의 몫입니다. 메인테이너가 아닌 사람을 위해 일하면 커밋 메시지에 `Requested-by: <github-login>`을, 함께 쓴 사람은 `Co-authored-by:`를 넣습니다.
 - 누군가의 작업을 머지하면 고마움을 남깁니다. `credits/people.json`의 그 사람 항목에 날짜와 한 일을 영어와 한국어로 적은 note를 더하고 `node scripts/credits.mjs render`를 돌립니다. 감사 글은 점수를 바꾸지 않습니다.
+- 리더보드는 프로젝트 페이지, 게임 메뉴(홈 탭), README에 나오고 모두 `public/data/credits.json`을 읽습니다. 이것들도 손으로 고치지 않고 `node scripts/credits.mjs render`가 씁니다. GitHub noreply 이메일은 자동으로 계정에 연결되고(`node scripts/credits.mjs link`), 다른 새 이메일은 `credits/people.json`의 그 사람에게 해시를 더합니다. 사람을 위한 설명: [docs/OPEN-SOURCE-CREDITS.md](docs/OPEN-SOURCE-CREDITS.md#한국어).
 - `main` 기록을 다시 쓰거나 합치기 전에는 원장 워크플로(또는 `npm run credits:update`)를 먼저 돌려 누구의 작업도 사라지지 않게 합니다.

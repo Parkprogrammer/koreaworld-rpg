@@ -712,18 +712,39 @@ with sync_playwright() as p:
         const callsAvatar = g.renderer.info.render.calls;
         // [SENTINEL-08b] 업로드 예산 분할로 청크 커밋이 여러 프레임에 걸치므로, 아바타 계측 전 스트리밍을 정지 상태로 맞춤
         window.__perfMark?.("SENTINEL-08b 업로드 예산 분할로 청크 커밋이 여러 프레임에 걸치므로 아바타 계측 전 스트리밍을 정");
-        const settleStreaming = () => waitFor(() => { g.streamer.flushCommits(0); return streamingIdle(g.streamer.stats()); });
+        // New pedestrians normally enter the scene one rig at a time. Give them
+        // a chance to finish at the same location before both whole-scene counts.
+        const pedestrians = await g.ensureNpc();
+        await pedestrians.readyPromise;
+        const settleStreaming = async () => {
+          if (await g.settleScene(45000) < 2) throw new Error('Avatar street props did not settle');
+          let idle = 0;
+          const ready = await waitFor(() => {
+            g.streamer.flushCommits(0);
+            pedestrians.update(0, g.st.pos, g.env.tod, g.weather?.mode);
+            const near = pedestrians.nearAv;
+            idle = near && !near.busy && streamingIdle(g.streamer.stats()) ? idle + 1 : 0;
+            return idle >= 2;
+          });
+          if (!ready) throw new Error('Avatar street did not settle: ' + JSON.stringify(g.streamer.stats()));
+          await renderReady();
+        };
         await settleStreaming();
-        const memAvatar1 = memSnap();
-
-        await g.avatar.apply({ preset: 'casual-f', face: 8, brow: 2, mouth: 3, cheek: 1, hair: 'f-soldier-head', colors: { top: '#1a5fb4', hair: '#1d1b1a' } }, false);
-        await g.avatar.apply({ preset: 'office', face: 1, brow: 1, mouth: 1, cheek: 0 }, false);
-        await g.avatar.apply({ preset: 'punk-f', face: 12, brow: 4, mouth: 5, cheek: 2 }, false);
-        await g.avatar.apply({ preset: 'hoodie', face: 2, brow: 0, mouth: 1, cheek: 1 }, false);
-        g.tick(4, 1/60);
-        g.renderer.render(g.scene, g.camera);
-        await settleStreaming();
-        const memAvatar2 = memSnap();
+        let memAvatar1 = memSnap(), memAvatar2, memAvatarTries = 0;
+        // A leak in the avatar swap grows on every cycle. A near citizen (public/npc/npc-avatars.js, the same avatar system) who
+        // walks into view during one cycle adds geometries and textures once: measure up to three cycles and keep the first
+        // pair of snapshots with no growth, or the last pair when every cycle grew.
+        do {
+          if (memAvatar2) memAvatar1 = memAvatar2;
+          await g.avatar.apply({ preset: 'casual-f', face: 8, brow: 2, mouth: 3, cheek: 1, hair: 'f-soldier-head', colors: { top: '#1a5fb4', hair: '#1d1b1a' } }, false);
+          await g.avatar.apply({ preset: 'office', face: 1, brow: 1, mouth: 1, cheek: 0 }, false);
+          await g.avatar.apply({ preset: 'punk-f', face: 12, brow: 4, mouth: 5, cheek: 2 }, false);
+          await g.avatar.apply({ preset: 'hoodie', face: 2, brow: 0, mouth: 1, cheek: 1 }, false);
+          g.tick(4, 1/60);
+          g.renderer.render(g.scene, g.camera);
+          await settleStreaming();
+          memAvatar2 = memSnap();
+        } while (++memAvatarTries < 3 && (memAvatar2.geometries > memAvatar1.geometries || memAvatar2.textures !== memAvatar1.textures));
 
         g.keys.add('KeyW');
         g.tick(8, 1/60);

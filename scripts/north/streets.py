@@ -54,6 +54,11 @@ def split(p, step):
         yield previous, p[start:], start > 0, False
 
 
+# Ponghwa Street has six lanes. Across the river the mapped footways
+# on Moranbong Street continue 12 to 16 m from its centre line.
+MORANBONG = {'w4915486', 'w178788150', 'w4915487', 'w832025163', 'w833420055', 'w178788152'}
+
+
 def road_spec(t, fid=None):
     kind = t['highway']
     link = kind.endswith('_link')
@@ -74,12 +79,38 @@ def road_spec(t, fid=None):
     # The Yalu bridge shares its 14 m truss with the adjacent railway.
     if not lanes and t.get('bridge') == 'yes' and t.get('wikidata') == 'Q317453':
         default = 5.6
+    # Mansu Bridge carries the continuation of the six mapped lanes of
+    # Ponghwa Street. The two independent footways define its outer deck.
+    if fid in MORANBONG and not lanes:
+        default = 20.3
     # The unmarked approach at Tumangang station passes the entrance steps.
     # Estimate two 3 m lanes from the apron. Respect explicit survey values.
     if fid == 'w1568665854' and not lanes:
         default = 6
+    # The lane at Kyongsong Hyanggyo runs between two columns about
+    # 2.5 m apart. Keep the mapped driveway and its narrow dirt approaches.
+    if fid in ('w533556675', 'w533556676', 'w533556680') and not lanes:
+        default = 2.2
     width = num(t.get('width'))
     return c, one, round(10 * (width if .6 <= width <= 60 else default)), bool(.6 <= width <= 60)
+
+
+def approaches(line, ranges):
+    """Keep surveyed approaches without joining across an authored span."""
+    parts = []
+    points = list(line.coords)
+    if not ranges:
+        raise ValueError('An empty approach must be declared in ways')
+    if not isinstance(ranges[0], list):
+        ranges = [ranges]
+    last = 0
+    for start, stop in ranges:
+        a, b, _ = slice(start, stop).indices(len(points))
+        if b-a < 2 or (parts and a < last):
+            raise ValueError(f'Invalid approach {ranges} for {len(points)} nodes')
+        parts.append(geom.LineString(points[a:b]))
+        last = b
+    return parts[0] if len(parts) == 1 else geom.MultiLineString(parts)
 
 
 def lines(db):
@@ -103,9 +134,9 @@ def lines(db):
             continue
         p = geom.transform(geom.from_wkb(data), lambda a: (a - [LON, LAT]) * [KX, -KZ])
         if fid in trimmed:
-            # Preserve the two land approaches to the barrage up to the
-            # surveyed nodes where the elevated tracks and deck take over.
-            p = geom.LineString(list(p.coords)[slice(*trimmed[fid])])
+            # Keep each land approach up to the node where the bridge
+            # or mountain path takes over, even on a single through way.
+            p = approaches(p, trimmed[fid])
         # The coarse shore cuts right across Bipa Island. Keep the road on
         # the ridge, ending it where the modelled approach meets the bank.
         if fid == 'w98326628':
@@ -141,6 +172,10 @@ def main():
         if spec is None:
             continue
         c, one, width, tagged = spec
+        if br and fid == 'w4915486' and not tagged:
+            # One structural surface carries both promenades. Publish the
+            # full slab here only. The trolley path uses road_spec above.
+            width = 288
         totals['roadWays'] += 1
         totals['bridgeWays'] += br
         totals['widthTagged'] += tagged
@@ -148,6 +183,14 @@ def main():
             highways[c].append(line)
         # Keep the two shared endpoints and every intermediate intersection node.
         pts = np.rint(geom.get_coordinates(line.segmentize(95)) * 10).astype(int).tolist()
+        if fid in ('w426116870', 'w178788150'):
+            # Join the end faces squarely. At the unmodified angle the
+            # outer edge of a tyre crosses a 22 cm triangle of bare ground.
+            # Preserve the surveyed joints. Bend only the last 12 metres.
+            front = fid == 'w178788150'
+            x, z = pts[0 if front else -1]
+            sign = 1 if front else -1
+            pts.insert(1 if front else -1, [x+90*sign, z-80*sign])
         if t.get('oneway') == '-1':
             pts.reverse()
         for (tx, tz), p, prev, nxt in split(pts, 500):

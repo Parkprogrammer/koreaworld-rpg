@@ -208,9 +208,68 @@ function onBoard(p,x,z) {
     return;
   }
 }
-export function embankment(site) {
+// East bank, from water relation 2364383. The local X axis at the tower
+// runs downstream. Keep the returns at both landings clear of the river.
+export const eastEdge=[
+  [-240,135.27],[-102.7,139.44],[-102.7,149.28],[-42.4,151.27],
+  [-42.4,148.34],[41,151.22],[41,154.87],[101,155],[101,146.99],
+  [239.25,150.61],[255.21,150.35],
+];
+export const eastLevel=5.26;
+export function eastFront(u) {
+  for(let i=1;i<eastEdge.length;i++){
+    const [x,b]=eastEdge[i], [a,t]=eastEdge[i-1];
+    if(u<=x&&x>a)return t+(b-t)*(u-a)/(x-a);
+  }
+  return eastEdge.at(-1)[1];
+}
+
+function eastQuay(site) {
+  const angle=(site.angle+90)*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle);
+  const first=eastEdge[0][0],last=eastEdge.at(-1)[0];
+  function grade(x,z,h,cover,wet,k){
+    const dx=x-site.x,dz=z-site.z;
+    if(Math.abs(dx)>263||Math.abs(dz)>348)return;
+    const v=c*dz-s*dx;
+    if(v<68||v>190)return;
+    const u=c*dx+s*dz;
+    if(u<first-18||u>last+18)return;
+    const distance=eastFront(u)-v;
+    if(distance<.4){
+      cover[k]=3;wet[k]=2.5;h[k]=1.4;
+      return;
+    }
+    // The raw grid treated the ornamental basins as river water. Restore
+    // their dry surrounds and grade the public path down to the low quay.
+    const fade=Math.min(1,(u-first+18)/14,(last+18-u)/14);
+    const across=Math.min(1,Math.max(0,(Math.abs(u)-50)/15));
+    const blend=Math.min(1,(v-68)/10);
+    const slope=v<=78?10.35:Math.max(eastLevel-.12,10.35-(v-78)*.116);
+    const lower=Math.max(eastLevel-.12,7.87-(v-108)*.151);
+    const target=Math.min(lower,v>=114?slope:slope*across+h[k]*(1-across));
+    const scale=fade*blend;
+    h[k]+=(target-h[k])*scale;
+    if(scale>=.5||cover[k]===3){
+      cover[k]=v>=126?0:2;
+      wet[k]=0;
+    }
+  }
+  function deck(x,z){
+    const dx=x-site.x,dz=z-site.z;
+    if(Math.abs(dx)>225||Math.abs(dz)>321)return;
+    const v=c*dz-s*dx;
+    if(v<129||v>155)return;
+    const u=c*dx+s*dz;
+    if(u>=first&&u<=last&&v<=eastFront(u))return eastLevel;
+  }
+  return {grade,deck};
+}
+
+export function embankment(site,tower) {
+  const east=tower&&eastQuay(tower);
   const angle=site.angle*Math.PI/180, c=Math.cos(angle), s=Math.sin(angle);
   function grade(x,z,heights,cover,wet,k) {
+    east?.grade(x,z,heights,cover,wet,k);
     const dx=x-site.x,dz=z-site.z;
     if (Math.abs(dx)>480 || Math.abs(dz)>645) return;
     const v=c*dz-s*dx, u=c*dx+s*dz;
@@ -228,6 +287,8 @@ export function embankment(site) {
     if (cover[k]!==3) wet[k]=0;
   }
   function deck(x,z) {
+    const lower=east?.deck(x,z);
+    if(lower!==undefined)return lower;
     const dx=x-site.x,dz=z-site.z;
     if (Math.abs(dx)>480 || Math.abs(dz)>645) return;
     const v=c*dz-s*dx;

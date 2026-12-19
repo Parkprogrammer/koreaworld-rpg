@@ -1,5 +1,5 @@
-// Reproduce a camera turn with all twelve detailed sedan slots occupied behind the camera.
-// The next frame must show the foreground car once, with its own color and signal.
+// Reproduce a camera turn with twelve sedans behind the camera.
+// The next frame must show the foreground car once, with its own color and signal, near and far.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as THREE from 'three';
@@ -13,7 +13,10 @@ import '../scripts/lib/han-river.mjs';
 const read = name => fs.readFileSync(new URL('../public/' + name, import.meta.url));
 const json = name => JSON.parse(read(name));
 const fetch0 = globalThis.fetch;
+// Street cars use the traffic pack (the drivable fleet design) at every distance since 2026-12-19: no near GLB is requested.
+const asked = [];
 globalThis.fetch = async url => {
+  asked.push(String(url));
   try { return new Response(read(String(url).replace(/^\.?\//, ''))); }
   catch { return new Response('', { status: 404 }); }
 };
@@ -34,8 +37,10 @@ try {
   await new Promise(setImmediate);
   for (let i = 0; i < 40; i++) traffic.update(1 / 30, st.pos);
   const im = traffic.agents.find(a => a.kind === 'sedan').im;
-  const hi = im.hiIM, lo = im.rIM;
-  assert.ok(hi && im.count > 12, 'production sedan GLB and overflow slot required');
+  const lo = im.rIM;
+  assert.ok(!asked.some(u => /seoul-traffic/.test(u)), 'no near street car GLB');
+  assert.ok(traffic.agents.every(a => a.isBus || !a.im?.hiIM), 'one car design at every distance (buses keep their near GLB)');
+  assert.ok(im.count > 12, 'overflow slot required');
   const point = direction => {
     camera.lookAt(x, 2, z - direction);
     camera.updateMatrixWorld();
@@ -55,40 +60,29 @@ try {
   im.setColorAt(12, color);
   put(12, 20);
   point(-1);
-  assert.deepEqual([hi.count, lo.count], [12, 0]);
-  // Zero-hitch hides a newly attached mesh until its shader is ready. During
-  // that interval, an approaching car must stay visible in the low-detail batch.
+  assert.equal(lo.count, 12);
   const paint = paintLight({value:1}), street = {glow:1, lamps:[{hx:x+3,hz:z-19,y:0}]};
-  for (const ready of [true, false, false, true]) {
-    hi.visible = ready;
-    point(1);
-    assert.deepEqual([hi.count, lo.count], ready ? [1, 0] : [0, 1]);
-    const drawn = ready ? hi : lo;
-    assert.ok(drawn.visible);
-    checkUpload(drawn);
-    const pool = drawn.geometry.attributes.aPool;
-    assert.ok(pool.array instanceof Int16Array && pool.itemSize === 4 && pool.count >= drawn.count);
-    paint(drawn,drawn.count,()=>{},street);
-    assert.deepEqual([...pool.array.subarray(0,3)], [3*512,Math.round(9.91*512),512]);
-    assert.ok(pool.array[3]>0);
-    assert.equal(drawn.instanceMatrix.array[14], z - 20);
-    assert.equal(drawn.sigA[0], 12 * 32 + 3.25);
-    assert.deepEqual(drawn.instanceColor.array.slice(0, 3), im.instanceColor.array.slice(36, 39));
-  }
+  point(1);
+  assert.equal(lo.count, 1);
+  checkUpload(lo);
+  const pool = lo.geometry.attributes.aPool;
+  assert.ok(pool.array instanceof Int16Array && pool.itemSize === 4 && pool.count >= lo.count);
+  paint(lo,lo.count,()=>{},street);
+  assert.deepEqual([...pool.array.subarray(0,3)], [3*512,Math.round(9.91*512),512]);
+  assert.ok(pool.array[3]>0);
   for (const distance of [20, 139, 141, 200, 30]) {
     put(12, distance);
     point(1);
-    assert.deepEqual([hi.count, lo.count], distance < 140 ? [1, 0] : [0, 1], 'visible sedan at ' + distance);
-    const visible = hi.count ? hi : lo;
-    checkUpload(visible);
-    assert.equal(visible.instanceMatrix.array[14], z - distance);
-    assert.equal(visible.sigA[0], 12 * 32 + 3.25);
-    assert.deepEqual(visible.instanceColor.array.slice(0, 3), im.instanceColor.array.slice(36, 39));
+    assert.equal(lo.count, 1, 'visible sedan at ' + distance);
+    checkUpload(lo);
+    assert.equal(lo.instanceMatrix.array[14], z - distance);
+    assert.equal(lo.sigA[0], 12 * 32 + 3.25);
+    assert.deepEqual(lo.instanceColor.array.slice(0, 3), im.instanceColor.array.slice(36, 39));
   }
   point(-1);
-  assert.deepEqual([hi.count, lo.count], [12, 0]);
-  checkUpload(hi);
-  console.log('[PASS] camera turn, 140 m vehicle LOD, signal and color continuity, high-detail triangles per sedan', hi.geometry.index.count / 3);
+  assert.equal(lo.count, 12);
+  checkUpload(lo);
+  console.log('[PASS] camera turn, one street car design at every distance, signal and color continuity, triangles per sedan', lo.geometry.index.count / 3);
 } finally {
   traffic.dispose();
   globalThis.fetch = fetch0;

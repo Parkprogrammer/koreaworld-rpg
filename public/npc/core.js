@@ -40,6 +40,15 @@ export const setSchoolDay = fn => { schoolDay = typeof fn === 'function' ? fn : 
 export const inClass = h => h >= SCHOOL_HOURS[0] && h < SCHOOL_HOURS[1] && !!schoolDay();
 // 쉬는 날(토, 일, 공휴일)에는 정장 차림 직장인(arGrp 0)이 거리에 드묾: OFFICE_REST(0.3, 추정; 쉬는 날 출근하는 직장인 몫과 나들이 정장 어림).
 // 그 몫만큼 평상복 시민(청년, 노년 등)의 비중이 커짐. 부르는 쪽이 setRestDay(fn)로 알려 줌
+// 16차 비평: 영어 화면에서 길 대화 말풍선이 한국어였다 (시간대, 장소를 채운 뒤 잘라 사전이 맞추지 못함).
+//   틀(en.json 키)과 값(화제, 장소, 동네, 시간대)을 따로 옮긴 뒤 채운다. I: window.__i18n (꺼져 있으면 한국어 그대로)
+export function socSay(e, I) {
+  if (!I?.on) return e.reply;
+  const H = /[가-힣]/, en = s => { let r = I.tr(String(s ?? '')); if (H.test(r)) r = I.place(r); return r; };
+  const t = e.tpl && I.tr(e.tpl);
+  if (t && t !== e.tpl && !H.test(t)) return fmtTpl(t, [en(e.args[0]).replace(/^(The|A|Word)\b/, w => w.toLowerCase()), en(e.args[1]), en(e.args[2]), en(e.args[3]).toLowerCase()]);
+  const r = I.tr(e.reply); return H.test(r) ? en(r) : r;
+}
 export const OFFICE_REST = 0.3;
 let restDayFn = () => false;
 export const setRestDay = fn => { restDayFn = typeof fn === 'function' ? fn : () => false; };
@@ -547,7 +556,7 @@ export class SocialEngine {
           }
         }
         if (this.journal && tp && !this.hasTopic(pair[1], tp, wallNow)) tp = null;
-        const pool = T.soc.ln[lvl][tp ? 't' : 'c'], reply = (!import.meta.env?.PROD && o.replyFn?.(sn, ln, reg, tp, pl)) || fmtTpl(pool[~~(rng() * pool.length)], [spkTp(tp), pl, distOf(sn), todKo]), cp = evaluateHonorificCompliance(reply, lvl);
+        const pool = T.soc.ln[lvl][tp ? 't' : 'c'], tpl = pool[~~(rng() * pool.length)], args = [spkTp(tp), pl, distOf(sn), todKo], reply = (!import.meta.env?.PROD && o.replyFn?.(sn, ln, reg, tp, pl)) || fmtTpl(tpl, args), cp = evaluateHonorificCompliance(reply, lvl);
         cd.set(k, now); busy.add(pair[0]); busy.add(pair[1]); s[0]++; s[1]++; s[2] += !cp.compliant;
         if (this.journal) {
           if (cd.size > 512) cd.delete(cd.keys().next().value);
@@ -556,7 +565,7 @@ export class SocialEngine {
         ed.turns++; ed.lastHonorific = lvl; ed.lastTs = now; ed.affinity = rd(cl(ed.affinity + (diff || same ? 0.08 : 0.05), -1, 1));
         for (const [x, y] of [[sp, pair[3]], [li, pair[2]]]) addM(o.getMemory?.(x.npc), 2, [y, pl, lvl, fmtA(ed.affinity), reply.slice(0, 48)], wallNow, 0.72, x.lat, x.lon, ['social', lvl, pl]);
         const ev = mkE(10, 2, [...pair, lvl, cp.detectedLevel, cp.compliant, ed.affinity, ed.turns, tp, diff, rd(d, 2), pl, o.weather || 'clear', reply]);
-        feed.unshift(ev) > 24 && feed.pop(); enc.push({ ...ev, sp, li }); if (!import.meta.env?.PROD) evs.push(ev);
+        feed.unshift(ev) > 24 && feed.pop(); enc.push({ ...ev, sp, li, tpl: reply === fmtTpl(tpl, args) ? tpl : null, args }); if (!import.meta.env?.PROD) evs.push(ev); // 16차: 영어 화면은 보일 때 틀과 값을 따로 옮긴다 (socSay)
         break; // the speaker and listener are both busy until the next tick
       }
     }

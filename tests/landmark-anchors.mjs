@@ -1,0 +1,91 @@
+// Cross a streaming threshold with real models, then revisit from both
+// sides. The mesh, silhouette and collision roof must stay registered.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import '../scripts/lib/world-static.mjs';
+import '../scripts/bake-seoul-tower-heights.mjs';
+import { localLandmarkFiles } from './helpers/landmark-meshes.mjs';
+import { Scene } from '../src/three-ns.js';
+import { cgcFloorAt } from '../src/cheonggyecheon.js';
+import { terrainTileCoords } from '../src/chunk-format.js';
+import { decodeSurfaceTile, sampleTri } from '../src/streamer.js';
+
+const catalog = JSON.parse(readFileSync('public/data/landmarks-meta.json'));
+const { origin, terrain } = JSON.parse(readFileSync('public/chunks/manifest.json'));
+const tiles = new Map();
+function ground(x, z) {
+  const [tx, tz] = terrainTileCoords(x, z);
+  const file = terrain.template.replace('{tx}', tx).replace('{tz}', tz);
+  if (!tiles.has(file)) {
+    tiles.set(file, decodeSurfaceTile(Uint8Array.from(readFileSync('public/' + file)).buffer));
+  }
+  const t = tiles.get(file);
+  return cgcFloorAt(x, z) ?? sampleTri(t.heights, t.n, t.n, t.x0, t.z0, t.cell, x, z, t.cover);
+}
+
+const models = [
+  'assembly',
+  'jamsil-stadium',
+  'bosingak',
+  'lg-twin-towers',
+  'fki-tower',
+  'gangnam-kb',
+  'samseong-parnas',
+  'hanyang-wall-25',
+  'hanyang-wall-35',
+  'hanyang-wall-36',
+  'palace-temple-yeoraesa',
+];
+const filtered = catalog.meta.filter((m) => models.includes(m.id));
+assert.equal(filtered.length, models.length);
+const restore = localLandmarkFiles(),
+  local = globalThis.fetch;
+globalThis.fetch = async (f) => {
+  const path = f.url ?? f;
+  if (path === 'data/landmarks-meta.json') return Response.json({ ...catalog, meta: filtered });
+  if (/^models\/heroes\/tex\/[\w-]+\.(jpg|png)$/.test(path)) return new Response(readFileSync('public/' + path));
+  return local(f);
+};
+let manager,
+  ready = false;
+try {
+  const { createLandmarkManager } = await import('../src/landmarks/index.js');
+  manager = createLandmarkManager({ scene: new Scene(), heightAt: ground, hasTerrainAt: () => ready, origin });
+  const snapshot = (e) => [
+    e.nearGroup.position.x,
+    e.nearGroup.position.z,
+    e.nearGroup.position.y,
+    e.farMesh?.position.y,
+    ...e.footprints.map((f) => f.top),
+  ];
+  const before = new Map();
+  for (const e of manager.entries) {
+    await manager.ensureNear(e);
+    manager.update(e);
+    assert.ok(e.nearLoaded, e.id);
+    before.set(e.id, snapshot(e));
+  }
+  assert.equal(before.size, models.length);
+  ready = true;
+  for (const e of manager.entries) {
+    await manager.ensureNear(e);
+    manager.update(e);
+    const a = before.get(e.id),
+      b = snapshot(e);
+    assert.deepEqual(a.slice(0, 2), b.slice(0, 2), e.id);
+    const delta = b[2] - a[2];
+    assert.ok(Math.abs(delta) < 0.005001, e.id + ' vertical drift ' + delta);
+    if (e.id.startsWith('hanyang-wall-') || e.id === 'samseong-parnas') assert.equal(delta, 0, e.id);
+    assert.equal(a.length, b.length, e.id);
+    for (let i = 3; i < a.length; i++)
+      if (a[i] != null) {
+        assert.ok(Math.abs(b[i] - a[i] - delta) < 1e-6, e.id + ' surface ' + i);
+      }
+    for (let i = 0; i < 4; i++) manager.update({ x: e.x + (i % 2 ? 0.2 : -0.2), z: e.z + Math.cos(i) });
+    assert.deepEqual(snapshot(e), b, e.id);
+  }
+  console.log('[PASS] Landmark registration across streaming boundaries', before.size);
+} finally {
+  manager?.dispose();
+  restore();
+}

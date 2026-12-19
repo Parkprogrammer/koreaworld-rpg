@@ -175,5 +175,6 @@ export function createNearAvatars({ scene, low, THREE, slots, camera }) {
     while (faces.size) retireFace().dispose();
   }
   function dispose() { off = true; chosen.fill(null); for (const uid of cache.keys()) drop(uid); }
-  return { step, hideAll, dispose, get count() { let n = 0; for (const e of cache.values()) n += !!e.a; return n; }, get built() { return cache.size; } };
+  return { step, hideAll, dispose, get busy() { return building; },
+    get count() { let n = 0; for (const e of cache.values()) n += !!e.a; return n; }, get built() { return cache.size; } };
 }

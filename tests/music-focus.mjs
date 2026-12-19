@@ -41,7 +41,8 @@ try {
       };
       window.__god = { s:{ gift:true } };
       const spot = { name:'Park',x:60,z:0,start:16,end:19,wait:() => spot,near:() => false,here:() => true,release() {} };
-      const G = window.__game = { st:{ pos:{x:0,y:0,z:0}, mode:'drive' }, manifest:{ origin },
+      const G = window.__game = { st:{ pos:{x:0,y:0,z:0}, mode:'drive' }, manifest:{ origin }, map:{ dest:null, clearDest() { this.dest = null; } }, // phone.setNav clears the map destination it set (d4edffc0)
+       
         renderer:{ domElement:document.createElement('canvas') }, clockH:() => 17,
         ensureQuests:async () => ({ state:{won:0}, stats:() => ({won:0}), addWon:() => true }),
         npc:{ who:() => ({displayName:'Jin'}), meetingSpot:() => spot } };

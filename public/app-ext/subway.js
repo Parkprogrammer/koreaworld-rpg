@@ -1,5 +1,35 @@
 // 번들 밖 모듈(public/app-ext): src 의 같은 이름 파일(번들 안, 작음)이 자료(JSON) 받기 J 와 의존성을 넘겨 make 를 부르고 같은 이름으로 내보냄(게임은 URL, node 는 파일 경로로 불러옴)
 // 서울 도시철도 1~9호선 + 신분당선 50개 주요역 네트워크 & S-Map 지하 승강장 Cutaway 투시
+// Show the number at the same point as its entrance canopy. Extra exits
+// can belong to a station outside the visible circle. Never move a badge
+// to avoid another marker, keep the nearer one readable.
+export function drawExitNumbers(g, pt, radius, boxes, compact, stations, exits) {
+  const size = compact ? 23 : 17, points = [];
+  function add(x, z, e) {
+    if (!e?.[3]) return;
+    const [u,v] = pt(x,z), d = Math.hypot(u-radius,v-radius);
+    if (d < radius-size-8) points.push({u,v,d,number:e[3]});
+  }
+  for (const s of stations) add(s.exitX,s.exitZ,s.exits?.[0]);
+  for (const x of exits) add(x.x,x.z,x.e);
+  points.sort((a,b) => a.d-b.d);
+  g.save();
+  g.font = '800 ' + (compact ? 33 : 24) + 'px system-ui';
+  g.textBaseline = 'middle';
+  g.textAlign = 'center';
+  let left = compact ? 3 : 5;
+  for (const {u,v,number} of points) {
+    if (boxes.some(([x,y,w,h]) => Math.abs(u-x)<size+3+w && Math.abs(v-y)<size+3+h)) continue;
+    boxes.push([u,v,size+3,size+3]);
+    g.beginPath(); g.arc(u,v,size,0,Math.PI*2);
+    g.fillStyle = '#ffda55'; g.fill();
+    g.strokeStyle = '#253248'; g.lineWidth = 2.5; g.stroke();
+    g.fillStyle = '#162033'; g.fillText(number,u,v+1,2*size-5);
+    if (!--left) break;
+  }
+  g.restore();
+}
+
 export default function make(__lib) {
 const { THREE, mergeGeometries, SEOUL_ORIGIN, pip, quadsOf, fmt, segProj, getSh, colGeo, mkCv, mkEl, n3, matchKorean, J } = __lib;
 
@@ -448,6 +478,7 @@ function createSubwaySystem({ scene, isDriving, origin = SEOUL_ORIGIN, heightAt,
   function rideTo(tg, cut = false) {
     const st = typeof tg === 'string' ? stByN(tg) : tg; if (!st) return null; actSt = st; st.y = hAt(st.exitX, st.exitZ, st.y);
     onTeleport?.(st.spawnX, st.spawnZ, st);
+    globalThis.__koopSfx?.cue?.('subway_arrive', .55); // 열차 도착과 문 열림(public/sfx, 효과음을 켰을 때만)
     if (cut) toggleCutawayPlatform(st); else if (cutOn) { pGrp.position.set(st.x, st.y - 9.2, st.z); paintB(st); }
     onToast?.(fmt(M.toastRide, { l: SEOUL_METRO_LINES[st.lines[0]]?.name || '지하철', n: st.labelName ?? st.name, gu: st.gu }));
     if (mOpen) toggleModal(false); return st;
@@ -579,6 +610,7 @@ function createSubwaySystem({ scene, isDriving, origin = SEOUL_ORIGIN, heightAt,
   };
 
   return {
+    drawExits: (g,pt,r,boxes,touch) => drawExitNumbers(g,pt,r,boxes,touch,SL,xN),
     root, lines: SEOUL_METRO_LINES, regionalLines: REGIONAL_METRO_LINES, stations, lineLabel: lineLbl, metroSchedule,
     get modalOpen() { return mOpen; }, get cutawayOpen() { return cutOn; }, get activeStation() { return actSt; }, get nearestStation() { return nearSt; }, get nearestDist() { return nearD; },
     setOrigin: projectAll, refreshHeights, getNearestStation,
