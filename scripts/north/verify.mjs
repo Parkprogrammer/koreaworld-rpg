@@ -749,7 +749,7 @@ async function streetBuildings(x,z,traffic) {
 let promenades=0,footfalls=0;
 // Once a visitor becomes visible close up, a previous half-second sample
 // interval must not carry them across two steps without an elevation update.
-{
+for(const ticks of [0,8]){
   const stairs={p:[0,0,78,0],u:[0,78],l:78,c:4,v:1.3,plaza:true,kp:true,x:39,z:0,
     n0:[],n1:[],groundDelay:.075};
   const crowd=createAmbientSim(1,ambRand(877));
@@ -761,6 +761,8 @@ let promenades=0,footfalls=0;
   queries=0;
   for(let j=0;j<24&&!queries;j++)crowd.frame(.05,day);
   assert.ok(queries>0);
+  // Test a fresh sample and a timer with just over 100 ms left.
+  for(let i=0;i<ticks;i++)crowd.frame(.05,day);
   queries=0;
   day.px=crowd.x[0];
   day.pz=crowd.z[0]+53;
@@ -768,6 +770,10 @@ let promenades=0,footfalls=0;
   crowd.frame(.05,day);
   crowd.frame(.05,day);
   assert.ok(queries>0 && crowd.y[0]<0,'Late ground update near a flight of steps');
+  day.pz=20;
+  queries=0;
+  for(let j=0;j<30;j++)crowd.frame(.05,day);
+  assert.equal(queries,15,'75 ms timer should not trigger on every 50 ms frame');
 }
 
 async function checkPromenades(p,collider,px,pz,traffic) {

@@ -20,6 +20,10 @@ Searching by name for any of the 28 northern cities leads to a street or square 
 
 Open search (`/`) with an empty field and choose **More sights** in the North Korea row. Results start with the nearest locations. Select a topic and then a site. Open **What to look for** before travelling to read about details and estimates. The notes load on first expansion. The Kaesong shortcut goes to the south gate and the Paektu shortcut to the lake outlook on Changgun Peak. Browsing uses the map's directory of names. Travel from the south still requires confirmation. Choose **Photo spot** to see a site from another angle. Check the pin on the map before travelling. On foot, the camera turns toward the subject on arrival, including return visits from the recent list. In flight, the camera keeps its heading.
 
+**입체 전시**는 북한에서 검색창(`/`)을 열어 바로 고른다. 장소를 선택하고 **입체 복원도 보기**를 누른다. 남한에서는 **명소 더보기**에서 전시 목록과 설명을 볼 수 있다. 북한으로 이동하기 전에는 모형을 가져오지 않는다. 전시 중에는 목록에서 구도를 바꾸고, 끌거나 방향키로 돌리고, 휠이나 두 손가락으로 확대한다. 확대한 뒤 두 손가락이나 Shift와 끌기로 화면을 옮긴다. Home은 처음 구도로, Esc는 장소 미리보기로 돌아간다.
+
+While in the North, open search (`/`), choose **3D gallery**, select a place and press **View in 3D**. From the South, **More sights** lets you browse the list and read the notes. Models load only when opened in the North. Choose a view, drag or use the arrow keys to turn, and pinch or scroll to zoom. Pan with two fingers or Shift and drag. Home resets the view. Esc returns to the place preview.
+
 평양, 원산, 청진의 전차는 OpenStreetMap에 등록된 10개 운행 방향의 선로와 정류장을 따른다. 외관, 배차 간격, 속도, 정차 시간은 장면용 추정이다. 실제 시간표나 운행 여부를 나타내지 않는다.
 
 Trams in Pyongyang, Wonsan and Chongjin use track geometry and stops from ten directional OpenStreetMap route relations. Car bodies, frequency, speed and dwell time are visual estimates. Service availability and schedules are unverified.
@@ -111,6 +115,18 @@ The walking camera moves closer when a landmark wall would obscure the character
 북한의 행인은 이름, 가구나 인구 통계 없이 주변 보도와 광장을 걷는 배경 인물이다. 광장의 동선은 건물과 계단의 배치를 따라 추정했다. 차도 가장자리와 보행로 중심선 사이에 1.1m 이상을 두고, 보행 폭 안에서 단차와 충돌을 검사한다. 두만강역 앞 93호선은 폭 표기가 없어 사진의 계단과 도로 배치를 기준으로 왕복 6m로 추정했다. 보행자 수는 시간대와 화면 성능에 따라 달라지며 실제 유동 인구를 나타내지 않는다. 남한 주민에게 적용하는 생활 계획과 집계에는 포함하지 않는다.
 
 Anonymous walkers in KP follow sidewalks and estimated paths through plazas. Checks allow at least 1.1 m between the plaza paths' centre lines and the edges of driving lanes. They also sample steps and obstacles across the walking strip. The unmarked stretch of Route 93 at Tumangang station has an estimated width of 6 m based on the entrance apron and steps. The number of walkers varies with the time of day and the performance setting. They represent no census count. They have no name or household and stay outside KR residents' schedules and statistics.
+
+입체 전시는 고른 전시 한 건의 모듈만 따로 읽고 화면을 조작할 때만 다시 그린다. 혼자 플레이할 때는 그동안 야외 장면의 진행을 멈춘다. 창을 닫으면 전시용 렌더러와 텍스처를 해제하고 야외 장면을 이어서 그린다.
+
+Each exhibit loads separately and renders on demand. In solo play the outdoor world pauses during the exhibit. Closing it releases its textures and renderer and resumes the world.
+
+로컬에서 전시 열기와 닫기, 방향키, 개별 불러오기와 그래픽 자원 해제를 검사하려면 Python용 Playwright와 Chromium을 설치하고 `npm run build` 후 `npm run preview`를 실행한다. 아래 명령의 주소에는 미리보기에 표시된 경로까지 넣는다.
+
+To check gallery controls, lazy loading and resource disposal, install Python Playwright and Chromium. Run `npm run build` and `npm run preview`, then pass the full local game URL to the check in a second terminal.
+
+```sh
+python scripts/north/verify-gallery.py http://127.0.0.1:4173/
+```
 
 ## 자료와 이용 조건 / Sources and permissions
 

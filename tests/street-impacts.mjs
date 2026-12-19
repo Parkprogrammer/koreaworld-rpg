@@ -1,0 +1,159 @@
+import assert from 'node:assert/strict';
+import * as THREE from 'three';
+import { createRoadImpacts, resistance } from '../public/traffic-ext/road-impacts.js';
+import { drivingBody, touch, strikePerson } from '../public/traffic-ext/street-contact.js';
+import { bikeRiderGeometry } from '../public/traffic-ext/cyclists.js';
+import { createBreakables } from '../public/traffic-ext/breakables.js';
+
+const sedan = { mass:1.31,length:4.7,width:1.85 };
+const matrix = (x,y,z,h=1) => new THREE.Matrix4().makeScale(h,h,h).setPosition(x,y,z);
+function setup(speed=24) {
+  const scene = new THREE.Scene(), coll = {}, reports = [];
+  function layer(name, transform, geometry = new THREE.BoxGeometry()) {
+    const im = new THREE.InstancedMesh(geometry,new THREE.MeshBasicMaterial(),2);
+    im.name = name;
+    im.count = 1;
+    im.setMatrixAt(0,transform);
+    scene.add(im);
+    return im;
+  }
+  const poleMesh = layer('traffic-light-poles',matrix(25,0,0));
+  const lampMesh = layer('lenses',matrix(25,0,0));
+  const signMesh = layer('signs',matrix(25,0,0));
+  const car = { pos:new THREE.Vector3(),yaw:Math.PI,speed,hp:100,
+    onHit(dv,x,z,pct) { this.hp -= pct || 0; } };
+  const ctx = { THREE,scene,coll,st:{car},poleMesh,lampMesh,signMesh,
+    extraSigns:[-1],onCyclist:s=>reports.push(s) };
+  const road = createRoadImpacts(ctx,()=>0,()=>false);
+  const tick = (n=1,active=true) => {
+    for (let i=0;i<n;i++) road.update(active ? car : null,sedan,1/60);
+  };
+  return { ...ctx,car,layer,road,tick,reports };
+}
+
+for (const hz of [20,30,60,120]) {
+  const car = {pos:new THREE.Vector3(),speed:18,yaw:Math.PI};
+  const contact = touch(drivingBody(car,sedan),{x:0,y:0,z:2.59},.32,1/hz);
+  assert.ok(contact && contact.speed === 18);
+  const hit = spec => {
+    const c = {...car};
+    const kick = strikePerson(c,drivingBody(c,spec),contact);
+    assert.ok(c.speed < 18);
+    return kick.vz;
+  };
+  assert.ok(hit(sedan) > hit({...sedan,mass:.134}));
+  assert.ok(hit({...sedan,mass:10.2}) > hit(sedan));
+  assert.ok(!touch(drivingBody(car,sedan),{x:0,y:4,z:2},.32,1/hz));
+  assert.ok(!touch(drivingBody(car,sedan),{x:0,y:0,z:-2},.32,1/hz));
+  assert.ok(!touch(drivingBody(car,sedan),{x:0,y:0,z:2.59},.32,1/hz,0,18));
+  const back = drivingBody({...car,speed:-12},sedan);
+  assert.ok(touch(back,{x:0,y:0,z:-2.59},.32,1/hz).nz < 0);
+}
+{
+  const {layer,tick,car,road} = setup(7);
+  const lamp = layer('streetlights',matrix(0,0,2.4));
+  tick();
+  assert.ok(car.speed < 0 && car.hp < 100 && car.pos.z < 0);
+  assert.equal(road.fallen.size,0);
+  assert.equal(lamp.instanceMatrix.array[5],1);
+}
+{
+  const {road,layer,car,tick} = setup();
+  const lamp = layer('streetlights-tee',matrix(0,0,2.4));
+  lamp.poolSlots = [0]; lamp.poolMesh = layer('pools',matrix(0,0,2.4));
+  tick(80);
+  assert.equal(road.fallen.size,1);
+  assert.ok(car.speed > 0 && car.speed < 24 && car.hp < 100);
+  assert.equal(lamp.poolMesh.instanceMatrix.array[5],0);
+  assert.ok(lamp.instanceMatrix.array[5] < .03);
+  const hp = car.hp;
+  lamp.count = 2;
+  lamp.setMatrixAt(0,matrix(29,0,10));
+  lamp.setMatrixAt(1,matrix(0,0,2.4));
+  lamp.instanceMatrix.needsUpdate = true;
+  tick();
+  assert.equal(lamp.instanceMatrix.array[5],1);
+  assert.ok(lamp.instanceMatrix.array[21] < .03);
+  assert.equal(car.hp,hp);
+  road.dispose();
+  assert.equal(lamp.instanceMatrix.array[21],1);
+}
+{
+  const {poleMesh,lampMesh,signMesh,extraSigns,tick,scene} = setup();
+  for (const m of [poleMesh,lampMesh,signMesh]) m.setMatrixAt(0,matrix(0,0,2.4));
+  extraSigns[0] = 1; signMesh.count = 2;
+  signMesh.setMatrixAt(1,matrix(0,5,2.4));
+  tick(12);
+  assert.ok(scene.getObjectByName('road-impact-spray').count > 0);
+  tick(60);
+  for (const m of [poleMesh,lampMesh,signMesh]) assert.ok(m.instanceMatrix.array[5] < .03);
+  assert.ok(signMesh.instanceMatrix.array[30] > 7);
+}
+{
+  assert.ok(resistance('tree',10) > resistance('tree',5)*5);
+  for (const h of [5,11]) {
+    const {layer,tick,road,car} = setup(16);
+    const trunk = layer('trunk',matrix(0,0,2.4,h)), crown = layer('leaves',matrix(0,0,2.4,h));
+    trunk.treeSlot = 'pineT'; crown.treeSlot = 'pineC';
+    tick(80);
+    assert.equal(road.fallen.size,h === 5 ? 1 : 0);
+    assert.equal(car.speed > 0,h === 5);
+    assert.deepEqual(trunk.instanceMatrix.array,crown.instanceMatrix.array);
+    if (h === 5) {
+      for (const o of [trunk,crown]) {
+        const pose = [...o.treeFalls.values()][0];
+        o.count = 2;
+        o.setMatrixAt(0,matrix(22,0,0,h));
+        o.setMatrixAt(1,pose.current);
+        o.instanceMatrix.needsUpdate = true;
+      }
+      tick();
+      assert.ok(Math.abs(trunk.instanceMatrix.array[21]-5*Math.cos(1.55)) < 1e-5);
+      road.dispose();
+      assert.equal(trunk.treeFalls.size,0);
+      assert.equal(crown.instanceMatrix.array[21],5);
+    }
+  }
+}
+{
+  const {scene,coll,layer,tick,road,car} = setup();
+  const h = layer('seoul-hydrant',matrix(0,0,2.4));
+  tick(12);
+  assert.equal(h.instanceMatrix.array[5],0);
+  assert.ok(coll.hydrantsDown.has('0,10'));
+  assert.ok(scene.getObjectByName('road-impact-debris').position.z > 2.4);
+  assert.equal(scene.getObjectByName('road-impact-spray').count,64);
+  tick(380);
+  assert.equal(scene.getObjectByName('road-impact-spray').count,0);
+  car.pos.z = 420; tick();
+  assert.equal(coll.hydrantsDown.size,0);
+  assert.equal(h.instanceMatrix.array[5],1);
+  road.dispose();
+  assert.ok(!scene.getObjectByName('road-impact-spray'));
+}
+{
+  const {scene,layer,tick,car,reports} = setup();
+  const c = layer('regional-cyclists-city',matrix(0,0,2.8),bikeRiderGeometry(THREE));
+  c.cyclists = [{ i:0, on:true, v:4 }];
+  tick(15);
+  assert.ok(!c.cyclists[0].on && c.cyclists[0].down > 0);
+  const rider = scene.getObjectByName('ejected-rider'), bike = scene.getObjectByName('road-impact-debris');
+  assert.ok(rider.position.distanceTo(bike.position) > .5 && car.speed < 24);
+  assert.equal(reports.length,1);
+  tick(310);
+  assert.ok(!rider.parent && !bike.parent);
+}
+{
+  const {scene,layer,car} = setup();
+  const geo = new THREE.BoxGeometry();
+  geo.morphAttributes.position = [geo.attributes.position.clone()];
+  const mesh = layer('pot',matrix(0,0,2),geo);
+  mesh.setMorphAt(0,{morphTargetInfluences:[.65]});
+  const props = createBreakables({THREE,scene,st:{mode:'drive',car}});
+  props.setLayers([{mesh,items:[{x:0,y:0,z:2}]}]);
+  props.update(.016,0,0);
+  const copy = scene.children.find(o=>o!==mesh && o.geometry===geo);
+  assert.ok(copy.morphTexture && props.broken === 1);
+  props.dispose();
+}
+console.log('[PASS] swept impacts, pedestrians, riders, breakaway energy, lights, tree pairs, hydrants, repacking and cleanup');
