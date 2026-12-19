@@ -774,7 +774,7 @@ function stepWorld(dt, fdt, live) {
   if (live && st.mode === 'drive') $(HP[15]).textContent = Ma(Mr(C.speed * 3.6));
   if (flightFx.update(dt, st.mode === 'fly', P, st.flyVel, skimY, FLY_MAX, env.tod === 'night')) toast('💥 소닉붐! 베이퍼 콘 (마하 0.82)');
   updateCamera(dt); flightFx.shakeCam(camera); streamer.update(P, velVec, false, camera); zones.update(P); landmarks.update(P, camera, clock.elapsedTime);
-  if (live) hanRiver?.update(clock.elapsedTime, su.sunPosition.value, env.tod, isLow());
+  if (live) hanRiver?.update(clock.elapsedTime, su.sunPosition.value, env.tod, isLow(), weather, env.sunShade);
   for (const s of [R.streetlights, R.busStops, R.rooftops, R.mountainDecks, R.tunnels, R.hw, subway, weather, R.interact, R.cj]) s?.update(dt, P, env.tod);
   env.setOvercast(Mx(weather.wet || 0, (weather.snow || 0) * .95, weather.cloudO || 0), false, weather.dust || 0, weather.dustY);
   { const f = weather.flash || 0; if (hemi.intensity !== flashI) flashB = hemi.intensity; flashI = hemi.intensity = flashB * (1 + 3 * f); } // 번개: 환경이 바꾼 값(flashB)에 곱해 다시 둠 // 비,눈: 흐린 하늘,부드러운 빛. 비 없이 구름만 낀 날도 실황 전운량만큼 (app-ext/weather.js cloudO)

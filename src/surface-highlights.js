@@ -1,5 +1,8 @@
 import { seoulHour } from './session-time.js';
 
+// Borrowed by wet pavement while the landmark manager owns the texture.
+export const wetFrontage = { value: null };
+
 // Roll off only specular energy in linear space. One gain preserves hue and
 // leaves diffuse paint, night signs and light through windows untouched.
 export function softenHighlights(shader, surface) {

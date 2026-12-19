@@ -16,7 +16,7 @@ const sunSetAt = (la, lo) => {
   return sunT ? sunT.sunTimes(la, lo) : null;
 };
 import * as THREE from './three-ns.js';
-import { softenHighlights, roadDepth } from './surface-highlights.js';
+import { softenHighlights, roadDepth, wetFrontage } from './surface-highlights.js';
 import {
   CHUNK_SIZE, chunkCoords, chunkKey, decodeHLOD,
   TERRAIN_TILE_SIZE, terrainTileKey,
@@ -601,6 +601,7 @@ const loadPbr = (rel, srgb, ry) => new Promise(res => {
 
 // Shared by Seoul and regional terrain, walls and street chunks. Every layer can fall back independently.
 const street = {
+  uFrontage: wetFrontage, uRain: { value: 0 },
   tTurf: { value: null }, uTurf: { value: 0 },
   tStreetGrain: { value: null }, uStreetGrain: { value: 0 },
   tExterior: { value: null }, uExterior: { value: 0 },
@@ -614,7 +615,13 @@ export const setParallaxNight = v => { _px.uNight.value = cl01(v); };
 export const nightUniform = _px.uNight; // 0(낮)~1(밤). 밤에만 켜지는 소품이 같은 값을 읽는다.
 // 날씨가 땅 젖음, 눈을 넘길 때(지방 모드에서도 매 프레임) 높은 산 눈 높이도 5초마다(서울 streamer update는 지방에서 안 돌 수 있음)
 let snT = 0;
-export const setWeatherPbr = (w, s) => { _px.uWet.value = cl01(w); _px.uSnow.value = cl01(s); const t = Date.now(); if (Math.abs(t - snT) > 5e3) { snT = t; snowLineSync(); } };
+export const setWeatherPbr = (w, s, rain = 0) => {
+  _px.uRain.value = cl01(rain);
+  _px.uWet.value = cl01(w);
+  _px.uSnow.value = cl01(s);
+  const t = Date.now();
+  if (Math.abs(t - snT) > 5e3) { snT = t; snowLineSync(); }
+};
 export function setStreamerShaders(d) { SH = d; }
 if (!import.meta.env?.PROD) {
   const g = typeof process < 'u' && process.getBuiltinModule;

@@ -145,9 +145,24 @@ const which = spawnSync(process.platform === 'win32' ? 'where' : 'which', ['glsl
 if (which.status === 0) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'r03-')), f = path.join(tmp, 'h.frag');
   const body = preprocess(SH.ground[0] + '\n' + SH.terrain[0]);
-  fs.writeFileSync(f, `#version 300 es\nprecision highp float;\n#define varying in\n${body}\nout vec4 o;void main(){vec2 l=vTrL.xz+vGdW;o=vec4(trFL(l,.18,vec2(31.7)),trH2L(l,.36,vec2(.25,0.)),trWvL(l,uTime),gdN(r03(l,7.,1024.))+trN(r03(l,1./vec2(3.,1.5),1024.)));}\n`);
-  const r = spawnSync(which.stdout.trim().split('\n')[0], [f], { encoding: 'utf8' });
-  assert.equal(r.status, 0, `glslangValidator: ${r.stdout}${r.stderr}`); console.log('glslangValidator: helper block compiles (ES 3.0 fragment)');
+  // Supply the built-ins injected by Three for both sets of shader helpers.
+  function compile(chunk, expression) {
+    fs.writeFileSync(f, `#version 300 es
+precision highp float;
+uniform vec3 cameraPosition;
+uniform mat4 viewMatrix;
+#define varying in
+${chunk}
+out vec4 o;
+void main(){${expression}}
+`);
+    const r = spawnSync(which.stdout.trim().split('\n')[0], [f], { encoding: 'utf8' });
+    assert.equal(r.status, 0, `glslangValidator: ${r.stdout}${r.stderr}`);
+  }
+  compile(body, 'vec2 l=vTrL.xz+vGdW;o=vec4(trFL(l,.18,vec2(31.7)),trH2L(l,.36,vec2(.25,0.)),trWvL(l,uTime),gdN(r03(l,7.,1024.))+trN(r03(l,1./vec2(3.,1.5),1024.)));');
+  compile(hook('road', 'common'), 'vec3 ray=normalize(vR01W-cameraPosition);o=vec4(rainSlope(vR01L.xz,uTime,.01),wetBlock(ray,2.),wetShop(ray).x);');
+  fs.rmSync(tmp, { recursive:true });
+  console.log('glslangValidator: terrain and wet pavement helpers compile (ES 3.0 fragment)');
 } else console.log('SKIP glslangValidator not on PATH: GLSL compile of the helper block not run (static checks above still apply)');
 
 console.log(`[PASS] local anchor textures: ${sampled} photo texture reads local, ${r03Calls.length} phased lookups, exact phase error ${maxExact.toExponential(1)}, water ${maxWv.toExponential(1)}`);

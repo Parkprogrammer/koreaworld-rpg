@@ -160,6 +160,7 @@ export function buildHanRiverSystem(scene, origin, waterY = 3.55) {
       uF: { value: new THREE.Vector3(0, 0.85, 0) }, uWave: SWAY_U.uWave, // 바람 따라 물결 (tree-wind.js waveK)
       uL: { value: new THREE.Vector3(0.3, 0.7, 0.5).normalize() },
       uC: { value: HAN_PAL },
+      uRiverSky: { value: null }, uRiverLight: { value: new THREE.Vector3() },
       uA: { value: new Float32Array(brA) }, uB: { value: new Float32Array(brB) }, uP: { value: new Float32Array(brC) },
     },
     defines: { NB: litN },
@@ -589,11 +590,16 @@ export function buildHanRiverSystem(scene, origin, waterY = 3.55) {
       [deckTex, waterMat, deckMat, accentMat, lightMat, fountainMat].forEach(x => x?.dispose());
       scene.remove(group);
     },
-    update(elapsed, sunDir, todId, lowSpec = false) {
+    update(elapsed, sunDir, todId, lowSpec = false, weather, shade = 0) {
       if (disposed) return;
       const t = Number.isFinite(elapsed) ? elapsed : 0;
       const u = waterMat.uniforms, night = todId === 'night', dusk = todId === 'sunset', lv = lowSpec && !beams ? 0 : night ? 1 : dusk ? 0.55 : 0;
-      u.uF.value.set(t, dusk ? 1.85 : night ? 0.6 : 1.05, lv); fountainMat.uniforms.uT.value = t;
+      // The sky probe is replaced on time, weather and quality transitions.
+      const probe = scene.environment, rain = weather?.wet || 0;
+      u.uRiverSky.value = probe?.isPMREMTexture && probe.isCubeTexture ? probe : null;
+      u.uRiverLight.value.set(+!!u.uRiverSky.value, lowSpec ? 0 : rain, Math.max(rain, weather?.snow || 0, weather?.cloudO || 0));
+      u.uF.value.set(t, (dusk ? 1.85 : night ? .6 : 1.05) * (1 - .43 * shade), lv);
+      fountainMat.uniforms.uT.value = t;
       if (lightMesh) { lightMesh.visible = lv > 0; lightMat.color?.setScalar(night ? 1 : 0.72); }
       if (fountainMesh) { fountainMesh.visible = !lowSpec && lv > 0; fountainMat.uniforms.uA.value = night ? 0.86 : 0.56; }
       if (sunDir) u.uL.value.copy(sunDir);

@@ -1,6 +1,6 @@
 // 서울 핵심 랜드마크 히어로 모델 Top 15 (7종 공유 PBR 재질 버킷, 테이퍼/돔/처마/트러스 복합 조형, 2-Tier LOD, Zero-GC, 무누수)
 import * as THREE from '../three-ns.js';
-import { prepareLandmarkMaterial } from '../surface-highlights.js';
+import { prepareLandmarkMaterial, wetFrontage } from '../surface-highlights.js';
 import { warmObj } from '../zero-hitch.js';
 import { hasFixedGround } from './ground-reference.js';
 import { updateParkRide } from './park-motion.js';
@@ -1277,7 +1277,7 @@ export function createLandmarkManager({
       const image = new Image();
       frontage = new THREE.Texture(image);
       frontage.flipY = false;
-      image.onload = () => { if (!disposed) frontage.needsUpdate = true; };
+      image.onload = () => { if (!disposed) { frontage.needsUpdate = true; wetFrontage.value = frontage; } };
       image.src = 'textures/gangnam_frontage.webp';
     }
     return frontage;
@@ -1827,6 +1827,7 @@ export function createLandmarkManager({
     for (const detach of borrowedBindings) detach();
     glassTex.map?.dispose?.();
     glassTex.emissiveMap?.dispose?.();
+    if (wetFrontage.value === frontage) wetFrontage.value = null;
     frontage?.dispose();
     for (const m of allMats) m.dispose();
     if (coll?.extra) {

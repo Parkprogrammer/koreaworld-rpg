@@ -284,6 +284,17 @@ and light levels are estimates. Moving vehicles and pedestrians are omitted.
 강남역 주변 게임 모델의 외관을 도로 네 방향에서 투영해 주간 유리 반사에 사용합니다.
 맞은편 건물까지의 거리와 밝기는 추정치입니다. 이동하는 차량과 사람은 반사에 포함하지 않습니다.
 
+### Wet pavement / 젖은 노면
+
+The road shader reuses the four Gangnam elevations above, the standard material's sky radiance
+and the nearest displayed shop bays. The film and rain rings are estimates. They do not
+mirror moving objects. Regenerate with `node scripts/patches/wet-pavement.mjs --write`.
+When changing `rain-rings.mjs`, also regenerate the Han River shader below.
+
+강남역 인근 도로는 위의 건물 외관 자료를 공유합니다. 다른 지역에서도 하늘빛과
+가까운 상가의 점등 정보를 반영합니다. 물의 깊이와 파문은 추정치이며 움직이는
+차량이나 보행자는 비치지 않습니다.
+
 ### Restaurant tables / 식당 상차림
 
 `scripts/bake-restaurant-plates.mjs` makes the nine original dishes in
@@ -293,7 +304,13 @@ These are examples for the simulation. Menu items, prices and portions can diffe
 
 식당 상차림 아홉 가지는 게임용으로 직접 만든 예시입니다. 메뉴와 가격, 그릇과 양은 실제 가게와 다를 수 있습니다.
 
-### Reflections on the Han River / 한강의 야경
+### Reflections on the Han River / 한강의 수면
+
+The river reuses the sky probe from the scene. The bank uses a refracted ray into
+procedural sediment. This is a shallow-water approximation without surveyed bed depths.
+
+한강은 장면에 쓰이는 하늘 반사맵을 공유합니다. 물가의 굴절은 수심을 추정하고
+절차적으로 생성한 강바닥 무늬를 비춰 표현합니다.
 
 [Dangsan Railway Bridge](https://commons.wikimedia.org/wiki/File:Dangsan_Railway_Bridge_Night_View.jpg)
 shows blue light along the deck and amber light on its piers.

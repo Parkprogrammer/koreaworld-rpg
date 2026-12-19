@@ -4,7 +4,7 @@ import { SkyProbe } from './sky-probe.js';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { presetSun, nightMoon, daySun } from './sun-pos.js';
 import { createMoonDisc } from './moon-disc.js';
-import { cloudSky } from './sky-clouds.js';
+import { cloudSky, sunCloud } from './sky-clouds.js';
 
 let TOD_PRESETS = [], SKY_FRAG = '';
 export const setTodPresets = l => (TOD_PRESETS = Array.isArray(l) ? l : []);
@@ -223,6 +223,7 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
   // The sky probe already contributes blue light. Use a less saturated sky
   // fill and warm pavement bounce at noon. Clouds soften the remaining direct
   // shadow. Tints and strength are visual estimates, not measured irradiance.
+  let direct = 0, contrast = 1, shade = 0;
   function applyLighting(o, d) {
     // Interpolate the estimated light gain before applying weather. The visible sky
     // and the exposure used by interiors stay on their original scale.
@@ -236,6 +237,8 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
     }
     sun.shadow.intensity = noon ? .94 - .58 * o * o : 1;
     if (import.meta.env?.DEV) lab?.apply(sun, hemi, scene, renderer, G[curP.id]?.[0] || curP.sunColor);
+    direct = sun.intensity; contrast = sun.shadow.intensity;
+    if (!noon) shade = 0;
   }
 
   // 비,눈 오는 날 흐린 하늘: 구름 덮개,탁도를 올리고 햇빛을 줄이고 하늘 채움광을 늘려 그림자를 지우고, 안개를 같은 밝기의 회색으로.
@@ -321,6 +324,14 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
   function recordFrame(dt) {
     // 구름은 천천히 흘려 보내고 반사맵은 다음 날씨 변화 때만 같은 시각으로 굽는다.
     sky.material.uniforms.time.value += .15 * Math.min(dt, .16);
+    // A moving cloud dims direct light and softens the remaining shadow.
+    // Uniform overcast already accounts for this in applyLighting.
+    if (curP && balanced(curP)) {
+      const cover = sunCloud(sky.material.uniforms) * (1 - ocv);
+      shade += (cover - shade) * Math.min(1, dt * 1.6);
+      sun.intensity = direct * (1 - .43 * shade);
+      sun.shadow.intensity = contrast * (1 - .52 * shade);
+    }
     fts[ftIdx] = dt * 1e3; ftIdx = (ftIdx + 1) % BUF; if (ftCount < BUF) ftCount++;
     if ((sunT += dt) > (sunAt && sunAt.lat == null ? 2 : 30)) { sunT = 0; sunCheck(); } sunDrift(dt); moon.frame(camera); stars?.frame(camera, renderer.getPixelRatio?.() || 1); // 시작 때 위치가 아직 없으면 2초마다
     const now = performance.now(); if (now - lastHud < 350) return;
@@ -371,6 +382,7 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
       return TOD_PRESETS[todIndex];
     },
     setOvercast, toggleCutaway, setQuality, cycleQuality, togglePerf, recordFrame, dispose,
+    get sunShade() { return shade; },
     sampleFps: dpr.sample, get quality() { return QO[qualityIdx]; },
     syncLandmarks: () => { landmarks?.setTod?.(curP || TOD_PRESETS[todIndex]); landmarks?.setCutaway?.(cutaway); },
     get tod() { return TOD_PRESETS[todIndex].id; },

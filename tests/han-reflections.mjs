@@ -54,6 +54,25 @@ for(const low of [false,true]) {
   }
 }
 
+// The sky probe can be replaced between frames. A dry sky must not
+// inherit the previous rain mask, including on the low graphics path.
+const sky = { isPMREMTexture: true, isCubeTexture: true };
+scene.environment = sky;
+han.update(2, null, 'noon', false, { wet: .65, cloudO: .81 });
+assert.equal(u.uRiverSky.value, sky);
+assert.deepEqual(u.uRiverLight.value.toArray(), [1, .65, .81]);
+const sunlight = u.uF.value.y;
+scene.environment = { ...sky };
+han.update(3, null, 'noon', true, { wet: .52 }, .7);
+assert.equal(u.uRiverSky.value, scene.environment);
+assert.deepEqual(u.uRiverLight.value.toArray(), [1, 0, .52]);
+assert.ok(u.uF.value.y < sunlight);
+scene.environment = null;
+han.update(4, null, 'noon');
+assert.equal(u.uRiverSky.value, null);
+assert.deepEqual(u.uRiverLight.value.toArray(), [0, 0, 0]);
+assert.equal(u.uF.value.y, sunlight);
+
 // The three-candidate fragment loop must cover every span that could
 // contribute to a reflection. vIndex is linear over each water triangle.
 // Clip each triangle by the supporting planes of a capsule surrounding

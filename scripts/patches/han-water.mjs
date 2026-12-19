@@ -5,6 +5,7 @@
 import {readFileSync,writeFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import {pathToFileURL} from 'node:url';
+import {rings} from './rain-rings.mjs';
 import {halls} from '../../src/landmarks/sebit-site.js';
 
 const beamVertex=`
@@ -54,6 +55,9 @@ const common=`
 #define S smoothstep
 #define C(x) clamp(x,0.,1.)
 uniform vec3 uF,uL,uC[4],uP[NB];
+uniform samplerCube uRiverSky;
+uniform vec3 uRiverLight;
+${rings}
 uniform vec4 uA[NB],uB[NB];
 varying vec3 vW;
 varying float vU,vIndex;
@@ -111,12 +115,46 @@ void main(){
   }
   float h=w.x*2.-.93,spk=vn(vW.xz*.55+vec2(t*.9,-t*.65)).x;
   float de=exp(-dm*.0017),ea=S(.004,.18,min(vU,1.-vU)+(h-.07)*.032),wb=1.-ea;
-  vec2 g=w.yz*de+vn(vW.xz*1.9+vec2(t*1.1,-t*.8)).yz*.5*exp(-dm*.035);
+  vec2 g=w.yz*de;
+  // At 160 m the fine normal contributes less than .002 before slope scale.
+  if(dm<160.)g+=vn(vW.xz*1.9+vec2(t*1.1,-t*.8)).yz*.5*exp(-dm*.035);
+  vec2 foot=fwidth(vW.xz);
+  float close=1.-S(.012,.10,max(foot.x,foot.y));
+  if(close>.001){
+    // Short wind ripples travel across the longer waves.
+    vec2 chop=vn(R*vW.xz*6.+vec2(-t*2.2,t*.87)).yz*R;
+    g+=chop*(.27*close);
+    if(uRiverLight.y>.001)g+=rainSlope(vW.xz,t,min(foot.x,foot.y))*close*uRiverLight.y*1.6;
+  }
   vec3 N=normalize(vec3(g.x*.16,1.,g.y*.16));
   vec3 N2=normalize(N+vec3((spk-.5)*.22*de,0.,h*.14));
   vec3 V=normalize(cameraPosition-vW),H=normalize(normalize(uL)+V);
   float fr=.04+.96*pow(1.-max(dot(N,V),0.),3.4),nh=max(dot(N,H),0.),nh2=max(dot(N2,H),0.);
   vec3 col=mix(mix(uC[0],uC[1],C(.5+.3*h)),uC[2],min(fr*(.74+uF.z*.12),.84))*mix(1.,.94,wb);
+  if(uRiverLight.x>.5){
+    // Sample the shared filtered sky. Keep rays that dip below the
+    // horizon out of the probe's artificial ground hemisphere.
+    vec3 ray=reflect(-V,N);
+    ray.y=max(.055,ray.y);
+    vec3 sky=textureLod(uRiverSky,ray,.62+.75*(1.-de)+.53*uRiverLight.z).rgb;
+    sky=sky/(1.+.78*sky);
+    float day=1.-S(.58,.98,uF.z);
+    sky=mix(sky,vec3(.365,.403,.446),day*uRiverLight.z*.75);
+    // Approximate shallow sediment through a refracted ray near the bank.
+    // The strip has no measured bed depth or underwater scene texture.
+    vec3 body=mix(uC[0],uC[1],C(.47+.36*h));
+    float bank=1.-S(.035,.19,min(vU,1.-vU));
+    if(bank>.001){
+      vec3 under=refract(-V,N,.75);
+      float depth=.5+2.*(1.-bank);
+      vec2 bed=vW.xz+under.xz*(depth/max(.2,-under.y));
+      float silt=vn(bed*.64).x;
+      body=mix(body,vec3(.19,.161,.092)*(.62+.68*silt),bank*exp(-depth*.64)*(1.-uF.z));
+    }
+    float mirror=(.085+.84*fr)*S(-.12,.13,V.y);
+    vec3 water=mix(body*(1.-.24*uRiverLight.z),sky,mirror);
+    col=mix(col,water,.34+.52*day);
+  }
   vec2 camera=cameraPosition.xz-vW.xz;
   float dl=max(.05,length(camera)), eye=cameraPosition.y-vW.y;
   vec2 view=-camera/dl;
@@ -224,7 +262,7 @@ SEVIT
   col*=1.-.39*shade;
   // Smooth saturated specular peaks to keep some colour at bright centres.
   col+=shine*uF.z*(.84+.16*de)/(1.+.31*shine);
-  col+=uC[3]*uF.y*(pow(nh2,240.)*(1.7+2.3*S(.42,.86,spk))+
+  col+=uC[3]*uF.y*(1.-.97*uRiverLight.z)*(pow(nh2,240.)*(1.7+2.3*S(.42,.86,spk))+
        pow(nh,38.)*.52*S(.05,.72,h+spk*.32)+pow(nh,9.)*.15*(.35+.65*fr))*(1.-wb*.5)*(1.-.73*shade);
   gl_FragColor=vec4(col,.96*ea);
 }`;

@@ -88,6 +88,19 @@ try {
   env.setOvercast(0);
   assert.deepEqual(light(), noon, 'clearing restores noon');
   assert.deepEqual(fill(), clear, 'clearing restores tint and shadows');
+  // Use the actual moving sky. A passing cloud should affect only direct
+  // light and shadow contrast. The probe must not be baked per frame.
+  const count = bakes.length, u = sky.material.uniforms;
+  const density = u.cloudCoverage.value;
+  u.cloudCoverage.value = 1;
+  for (let i = 0; i < 60; i++) env.recordFrame(1 / 30);
+  assert.ok(env.sunShade > .9 && sun.intensity < noon[0] && sun.shadow.intensity < clear[2]);
+  assert.deepEqual(light().slice(1), noon.slice(1));
+  u.cloudCoverage.value = 0;
+  for (let i = 0; i < 120; i++) env.recordFrame(1 / 30);
+  assert.ok(env.sunShade < .01 && sun.intensity > noon[0] * .99);
+  assert.equal(bakes.length, count);
+  u.cloudCoverage.value = density;
   // Other presets keep their overcast response.
   env.applyTod(at('sunset'));
   const dusk = light();
