@@ -67,7 +67,7 @@ if (arg('near')) {
   for (let tx = Math.floor((x - r) / 500); tx <= Math.floor((x + r) / 500); tx++) for (let tz = Math.floor((z - r) / 500); tz <= Math.floor((z + r) / 500); tz++) list.push([tx, tz]);
 } else if (has('all') || arg('check')) list = Object.keys(manifest.chunks).map(k => k.split(',').map(Number));
 if (!list.length) { console.log('usage: --near=lat,lon,r | --all'); process.exit(2); }
-let tot = 0, steep = 0, kinks = 0, done = 0; const worst = [], t0 = Date.now();
+let metres = 0, steep = 0, kinks = 0, done = 0; const worst = [], t0 = Date.now();
 for (const [tx, tz] of list) {
   const r = build(tx, tz); if (!r?.roadSegs) continue; done++;
   if (done % 100 == 0) process.stderr.write(`\r${done}/${list.length}`);
@@ -75,10 +75,10 @@ for (const [tx, tz] of list) {
     if (!s.ys || s.c > 4) continue;
     const P = s.pts, Y = s.ys, d = [0];
     for (let i = 1; i < P.length; i++) d.push(d[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
+    metres+=d.at(-1);
     for (let i = 0; i < P.length; i++) {
       let b = i; while (b < P.length - 1 && d[b] - d[i] < 9) b++;
       if (d[b] - d[i] < 8) continue;
-      tot++;
       const g1 = (Y[b] - Y[i]) / (d[b] - d[i]);
       if (Math.abs(g1) > .1) { steep++; worst.push([+Math.abs(g1).toFixed(3), toLL(...P[i]), s.c]); }
       let c = b; while (c < P.length - 1 && d[c] - d[b] < 9) c++;
@@ -87,7 +87,7 @@ for (const [tx, tz] of list) {
   }
 }
 worst.sort((a, b) => b[0] - a[0]);
-const km = tot * 3 / 1000, sum = { chunks: done, deckKm: +km.toFixed(1), steepOver10pct: steep, perKm: +(steep / (km || 1)).toFixed(1), kinksOver6pct: kinks, sec: Math.round((Date.now() - t0) / 1000) };
+const km = metres / 1000, sum = { chunks: done, deckKm: +km.toFixed(1), steepOver10pct: steep, perKm: +(steep / (km || 1)).toFixed(1), kinksOver6pct: kinks, sec: Math.round((Date.now() - t0) / 1000) };
 console.log(JSON.stringify(sum));
 const seen = []; for (const w of worst) { if (seen.length >= +(arg('top') ?? 10)) break; if (!seen.some(s => Math.abs(s[1][0] - w[1][0]) + Math.abs(s[1][1] - w[1][1]) < .0005)) seen.push(w); }
 for (const w of seen) console.log(JSON.stringify(w));

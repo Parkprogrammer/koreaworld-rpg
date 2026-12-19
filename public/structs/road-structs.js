@@ -1,3 +1,4 @@
+import {insideYeoui,yeouiGrade,yeouiPortal} from './yeoui.js';
 import {roadMarkings} from './road-markings.js';
 import {setPaint,deckPaint,neighbourCrossings,forkEdges,CROSSING_FITS,fitCrossings} from './road-paint.js';
 import { prepareRamp, donghoArm, donghoGrade } from './ramp-curves.js';
@@ -70,6 +71,7 @@ export function mk(I, b, h) {
       };
     }
     build(items,ch,[B,ways]);
+    if (ch.tx === -13 && ch.tz === 7) yeouiPortal(B,box);
     crossings=ways && CROSSING_FITS[ch.tx]?.[ch.tz];
     umyeonNorth=ways && ch.tx===6 && ch.tz===18;
   };
@@ -350,6 +352,7 @@ function banpoGrade(P, Y, b) {
 }
 
 function localOverpass(P, Y, r, crossing) {
+  if (P[0][0] < -5800 && P[0][0] > -6100 && P[0][1] > 3600 && P[0][1] < 4000 && yeouiGrade(P,Y,r,ht,TB[5][0])) return;
   if (P.approach) return supportSpan(P, Y, ht, TB[5][0]);
   // Sinuiju. Keep the carriageway inside the shared railway truss.
   // w218437324 is 2.33 to 2.52 m off its centre line.
@@ -1097,6 +1100,7 @@ function piers(B, P, ys, w, openFn, onGround) {
     const [px, pz] = P[i];
     if (acc < nextP || ys[i] - ht(px, pz) < 3.4) continue;
     nextP = acc + 32;
+    if (insideYeoui(px,pz)) continue;
     // Never plant an expressway pier on either line 7 track.
     if (px>7750 && px<8130 && pz>3070 && pz<4030 &&
         abs((px-7443.7)*.94192+(pz-4939.5)*.33583 - (cdStation(P[i])*.01-3))<7) continue;
