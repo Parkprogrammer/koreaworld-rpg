@@ -607,8 +607,8 @@ function updateCamera(dt) {
   if (vistaT > 0) { vistaT = UI.mvK.some(k => keys.has(k)) ? 0 : vistaT - dt; st.camYaw += dt * PI / 3; }
   const tgt = tmp.copy(P), rawY = P.y + (st.mode === 'drive' ? 1.8 : st.seat?.focusY ?? suitCine.focusY);
   tgt.y = camSY = drv && Number.isFinite(camSY) && Ma(rawY - camSY) < 12 ? camSY + (rawY - camSY) * Mn(1, dt * 11) : rawY;
-  const d = suitCine.distance(st, dt), cp = Mc(st.camPitch);
-  camera.position.set(tgt.x + Ms(st.camYaw) * cp * d, tgt.y + Ms(st.camPitch) * d, tgt.z + Mc(st.camYaw) * cp * d);
+  const rd = traffic.riding, pt = rd ? Mx(st.camPitch, .4) : st.camPitch, d = rd ? Mx(st.camDist, 15) : suitCine.distance(st, dt), cp = Mc(pt); // 21차: 버스에 탄 동안은 지붕 위 뒤에서
+  camera.position.set(tgt.x + Ms(st.camYaw) * cp * d, tgt.y + Ms(pt) * d, tgt.z + Mc(st.camYaw) * cp * d);
   camera.position.y = Mx(camera.position.y, surfaceAt(camera.position.x, camera.position.z, P.y, 1.5) + .8, st.camFloor ?? -1e9);
   if (drv) R.tunnels?.fitCamera?.(camera.position, tgt, sampleTerrainPair);
   else if (st.mode === 'walk' && !traffic.riding && !suitCine.on) R.walkCam?.(camera.position, tgt, dt, R.busStops?.stops);

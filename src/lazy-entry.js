@@ -112,7 +112,7 @@ export function createLazy(A) {
       R.traffic.setBreakableLayers([window.__game.alleyPots, window.__game.boards]);
       R.busStops = createBusStops({ ...base, graph: R.traffic.graph, streetlights: R.streetlights });
       // 보행 카메라 보정은 주변 정류장과 건물이 준비된 뒤에만 적용한다.
-      import(/* @vite-ignore */ new URL('structs/walk-camera.js', document.baseURI).href).then(m => { R.walkCam = m.createWalkCamera(coll); }).catch(() => {});
+      import(/* @vite-ignore */ new URL('structs/walk-camera.js', document.baseURI).href).then(m => { R.walkCam = m.createWalkCamera(coll, getPerson); }).catch(() => {});
       // 터널,지하차도 통과와 이름판, 진입로 땅 파기: 번들 밖 모듈(public/structs)
       import(/* @vite-ignore */ new URL('structs/tunnels.js', document.baseURI).href).then(m => (R.tunnels = m.createTunnels({ assetUrl, st, streamer, surfaceAt, traffic: R.traffic, teleport, velVec, toast, THREE, scene }))).catch(() => {});
       // 한강 선착장 부잔교와 한강버스,유람선 운항: 번들 밖 모듈(public/hanriver)
