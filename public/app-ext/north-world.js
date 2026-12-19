@@ -17,6 +17,18 @@ async function inflate(stream) {
   return new Response(stream.pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer();
 }
 
+// Each plane stores one of the 13 vertex bytes as unsigned differences.
+// Uint8Array assignment preserves wraparound, including signed positions.
+export function unpackDetail(planes) {
+  if (!planes.length || planes.length % 39) throw Error('Invalid KP detail length');
+  const vertices=new Uint8Array(planes.length);
+  for (let byte=0, i=0;byte<13;byte++) {
+    let value=0;
+    for (let j=byte;j<vertices.length;j+=13) vertices[j]=value+=planes[i++];
+  }
+  return vertices;
+}
+
 function cache(read, cap) {
   const memo = new Map();
   return key => {
@@ -386,6 +398,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
       : /^(개성|개성시)$/.test(name) ? 'namdae'
       : /^(원산|원산시)$/.test(name) ? 'walkway'
       : /^(신의주|신의주시)$/.test(name) ? 'friendship'
+      : /^(문천|문천시)$/.test(name) ? 'munchon'
       : name === '대동강' || p?.key === 'ship' ? 'river'
       : name === '려명거리' || p?.key.startsWith('ryomyong') ? 'ryomyong'
       : name === '미래과학자거리' ? 'unha' : p?.key;
@@ -409,7 +422,9 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
   }
   function approach(d,x,z,work) {
     for(const p of d.sites) {
-      const hash=meta.detail?.[p.key];
+      // Older atlases have interleaved vertices. A new index name also
+      // lets an older tab keep drawing the district silhouette safely.
+      const hash=(meta.detailPlanes || meta.detail)?.[p.key];
       if(!hash)continue;
       let job=d.detail.get(hash);
       if((p.x-x)**2+(p.z-z)**2>(p.near+(job?575:225))**2){
@@ -422,7 +437,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
         d.detail.set(hash,job);
         job.task=file('detail/'+hash,job.controller.signal).then(buf=>{
           if(d.detail.get(hash)!==job)return;
-          job.data=new DataView(buf);
+          job.data=new DataView(meta.detailPlanes ? unpackDetail(new Uint8Array(buf)).buffer : buf);
           job.controller=null;
         }).catch(e=>{
           if(d.detail.get(hash)!==job)return;
@@ -491,6 +506,8 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
     gorges:{file:'north-gorges.js',plain:{},panel:{}},
     bays:{file:'north-bays.js',plain:{},panel:{}},
     traditions:{file:'north-traditions.js',plain:{},panel:{}},
+    streets:{file:'north-streets.js',plain:{},panel:{}},
+    moran:{file:'north-moran.js',plain:{},panel:{}},
   };
   let lastX=Infinity,lastZ=Infinity;
   const stopCells=new Set(meta.stopCells);

@@ -160,7 +160,7 @@ export function makeMap(manifest, streamer = null, cfg) {
   }
 
   function ensureBigBase(sc = scope) {
-    const hit = bigBases.get(sc); if (hit) return hit;
+    const hit = bigBases.get(sc), en = !!globalThis.window?.__i18n?.on; if (hit?.en === en) return hit; if (hit) hit.cv.width = 0;
     const dm = dimsOf(SCOPES[sc] || B), { b: MB, s: scS, w: W, h: H } = dm, X = x => (x - MB.x0) * scS, Z = z => (z - MB.z0) * scS, isKr = sc === S[23], isSe = sc === S[21];
     const [cv, g] = mkCv(W, H, { alpha: false });
     g.fillStyle = C[isSe ? 0 : 1]; g.fillRect(0, 0, W, H);
@@ -223,7 +223,7 @@ export function makeMap(manifest, streamer = null, cfg) {
       for (const r of krRegions) if (inBox(MB, r.x, r.z))
         tryL(X(r.x), Z(r.z), isKr ? r.sigungu.split(' ')[0] : r.sigungu, C[19], C[9], isKr ? 10.5 : 11.5, 700);
     }
-    const entry = { cv, ...dm, viewW: big.clientWidth, viewH: big.clientHeight }; bigBases.set(sc, entry); return entry;
+    const entry = { cv, en, ...dm, viewW: big.clientWidth, viewH: big.clientHeight }; bigBases.set(sc, entry); return entry;
   }
 
   const scBtns = [...D.querySelectorAll(S[3])];

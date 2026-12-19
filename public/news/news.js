@@ -449,14 +449,18 @@ export async function createNews({ G, toast = () => {}, toXZ, THREE }) {
     c.beginPath(); c.roundRect(4, 4, 248, 64, 32); c.fill(); c.beginPath(); c.moveTo(118, 66); c.lineTo(138, 66); c.lineTo(128, 90); c.fill();
     c.font = '40px sans-serif'; c.textBaseline = 'middle'; c.fillText(e.e, 16, 38);
     c.fillStyle = '#fff'; c.font = 'bold 24px Pretendard Variable, system-ui, sans-serif';
-    const s = e.n.length > 9 ? e.n.slice(0, 9) + '..' : e.n; c.fillText(s, 66, 37);
-    m.tex.needsUpdate = true; m.id = e.id;
+    // 17차: 영어 화면에서는 제목을 옮기고 (남은 한글 괄호는 뺀다), 글자 수가 아니라 너비로 자른다
+    const I = window.__i18n; let s = I?.on ? String((I.tag || I.tr)(e.n)).replace(/\s*\([^()]*[가-힣][^()]*\)/g, '') : e.n;
+    if (I?.on && /[가-힣]/.test(s)) s = I.place(s);
+    if (c.measureText(s).width > 180) { while (s.length > 1 && c.measureText(s + '..').width > 180) s = s.slice(0, -1); s = s.trimEnd() + '..'; }
+    c.fillText(s, 66, 37);
+    m.tex.needsUpdate = true; m.id = e.id + (I?.on ? '#en' : '');
   };
   function markTick() {
     const vis = hideMarks ? [] : act.filter(e => e.x != null && !e.minor).map(e => [hypot(e.x - P.x, e.z - P.z), e]).filter(([d, e]) => d < 6000 && d > e.r * .7).sort((a, b) => a[0] - b[0]).slice(0, marks.length);
     marks.forEach((m, i) => {
       const v = vis[i]; m.sp.visible = !!v; if (!v) return;
-      const [d, e] = v; if (m.id !== e.id) drawMark(m, e);
+      const [d, e] = v; if (m.id !== e.id + (window.__i18n?.on ? '#en' : '')) drawMark(m, e);
       const y = (G.heightAt?.(e.x, e.z) || 0) + 40 + min(160, d * .03);
       m.sp.position.set(e.x, y, e.z); m.sp.material.opacity = min(1, 1.4 - d / 6000);
     });

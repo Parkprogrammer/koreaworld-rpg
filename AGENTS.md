@@ -38,6 +38,7 @@ The exception covers the player's powers, not the world they act on. The citizen
 - New or changed on-screen Korean text needs its English in `public/i18n/en.json` in the same change (key is the Korean, value the English). Check with `node scripts/i18n-extract.mjs --missing`; CI fails on gaps.
 - Docs aimed at people (README, VISION, guides) have both a Korean and an English version.
 - 3D signs and street signs stay in Korean, as in the real country.
+- In English mode no Korean appears on screen, or at least only in parentheses after English (`Paik's Coffee (빽다방)`). This covers 2D UI, screen-space labels and canvas text; only 3D signs and street signs are exempt. Test: `node tests/i18n-names-en.mjs`.
 
 ## 4. Writing
 
@@ -112,6 +113,7 @@ KO-OP는 나를 이해하고 세상을 이해하게 되는 시뮬레이터를 �
 - 화면에 보이는 한국어 문구를 새로 만들거나 고치면 같은 변경에서 `public/i18n/en.json`에 영어를 넣습니다. `node scripts/i18n-extract.mjs --missing`으로 확인하고, 빠지면 CI가 실패합니다.
 - 사람이 읽는 문서(README, VISION, 안내서)는 한국어와 영어를 함께 둡니다.
 - 3D 간판과 표지판은 실제처럼 한국어로 둡니다.
+- 영어 화면에는 한국어가 뜨지 않거나, 최소한 영어 뒤 괄호로만 함께 씁니다 (`Paik's Coffee (빽다방)`). 2D UI와 화면 위 이름표, 캔버스 글자 모두 해당하고 3D 간판과 표지판만 예외입니다. 시험: `node tests/i18n-names-en.mjs`.
 
 ## 4. 글쓰기
 

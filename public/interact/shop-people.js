@@ -577,7 +577,7 @@ export function shopPeople({ occupied, G, N, room, O, name, kind, sk, J, hourNow
     const p = best, k = { eat: { cafe: 'drink', pc: 'game', book: 'read', rest: 'eat' }[kind] || 'wait', wait: kind === 'rest' ? 'waitFood' : 'wait', work: 'work', cook: 'cook', take: 'take', bring: 'bring', pay: 'pay', out: 'out', in: 'in', browse: 'browse', run: 'run' }[p.st] || 'wait';
     V2.set(p.q.x, p.q.y + (p.mode === 'sit' ? 1.45 : 1.95) * (p.q.kid ? 0.78 : 1), p.q.z).project(cam);
     if (abs(V2.z) > 1 || abs(V2.x) > 0.95 || abs(V2.y) > 0.95) { tag.style.display = 'none'; return; }
-    showTag(fmt(tr(T.tagF), { n: p.c.displayName || '', a: +p.c.age || '', s: tr((T.tagS || {})[k] || '') }));
+    { const en = globalThis.__i18n?.on; showTag(fmt(en ? '{n}, {a}, {s}' : T.tagF, { n: en ? tr(p.c.displayName || '') : p.c.displayName || '', a: +p.c.age || '', s: tr((T.tagS || {})[k] || '') })); } // 17차: 틀 '{n}, {a}세, {s}'는 자리 키라 통째로 옮겨지지 않는다 (en.json 값과 같은 영어 틀)
   }
   function showTag(text) {
     tag.textContent = text;

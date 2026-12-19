@@ -1,6 +1,7 @@
 // Optional local finishes for the heritage guide.
 export function paintHeritage(g,cell,lamps,art){
-  const draw=cell===7?paintOuterRidge:cell===8?paintInnerRidge:null;
+  const draw=cell===7?paintOuterRidge:cell===8?paintInnerRidge
+    :cell===9?paintPakyonRock:cell===10?paintKomo:cell===11?paintPomsa:null;
   if(draw){
     draw(g,lamps,art);
     return true;
@@ -209,4 +210,228 @@ function paintInnerRidge(g,lamps) {
     const x=130+14*i,y=193+j*14;
     for(let q=0;q<7;q++)line(x+rand()*10,y+rand()*9,x+rand()*10,y+rand()*9,.72,'#524c479a');
   }
+}
+
+// Cell 9. Pale granite, dry stone, lichen and two kinds of footing.
+function paintPakyonRock(g,lamps) {
+  const fill=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x,y,w,h);};
+  fill(0,0,256,256,lamps?'#000':'#ece9e3');
+  if(lamps)return;
+  let state=4605;
+  const rnd=()=>((state=(Math.imul(state,1664525)+1013904223)>>>0)/4294967296);
+  function oval(x,y,w,h,a,c) {
+    g.beginPath();g.ellipse(x,y,w,h,a,0,2*Math.PI);
+    g.fillStyle=c;g.fill();
+  }
+  function cut(x,y,u,v,w,c) {
+    g.beginPath();g.moveTo(x,y);g.lineTo(u,v);g.strokeStyle=c;g.lineWidth=w;g.stroke();
+  }
+  for(let i=0;i<244;i++){
+    const x=10+140*rnd(),y=10+148*rnd();
+    oval(x,y,3+9*rnd(),.49+3.6*rnd(),rnd()-.45,['#cab8a134','#c3aba52b','#ffffff9a','#afa49c26'][i%4]);
+  }
+  for(let i=0;i<2120;i++){
+    const x=160*rnd(),y=167*rnd(),k=rnd();
+    oval(x,y,.33+.67*k,.21+.25*k,4*rnd(),['#705e5082','#80736a6e','#64555c61','#ffffffdd','#fffbe8ce','#ffe5bc92'][i%6]);
+  }
+  for(const [x,y,dx,dy,n] of [[0,59,4.8,-.9,22],[87,44,1.4,4.8,19],
+       [115,134,3.3,1,11],[61,0,-1.2,3.4,15],[4,137,4.9,.8,25],[159,58,-2.6,-1.4,16]]){
+    let a=x,b=y;
+    for(let j=0;j<n;j++){
+      const u=a+dx+(rnd()-.5)*4,v=b+dy+(rnd()-.5)*4.3,h=.21+rnd()*.64;
+      cut(a,b+1,u,v+1,1,'#fffff8af');
+      cut(a,b,u,v,h,j%4?'#69584cc4':'#897e766f');
+      if(j%5===1)cut(u,v,u-4*rnd(),v+6*rnd(),.46,'#998978cb');
+      a=u;b=v;
+    }
+  }
+  // Different joint widths and offsets in the fieldstone returns.
+  fill(162,0,94,101,'#685f55');
+  for(let j=0;j<7;j++) {
+    for(let x=162-j%3*8;x<256;){
+      const w=15.1+rnd()*16,y=j*14.4,u=Math.max(x,162),a=Math.min(x+w,256);
+      const c=['#dccdb7','#c1b596','#e6ddc4','#cabfa7','#b9ac97','#d6c8b7'][Math.floor(rnd()*6)];
+      if(a-u>2){
+        fill(u+.55,y+.8,a-u-1.2,12.9,c);
+        fill(u+1,y+.7,a-u-2,1.5,'#ffeed676');
+        fill(u+.4,y+12,a-u-1,1.9,'#73665968');
+        for(let n=0;n<18;n++)oval(u+1+rnd()*(a-u-2),y+rnd()*10+2,.3+2*rnd(),.3+rnd(),rnd()-.5,n%2?'#87796155':'#fff4d86e');
+      }
+      x+=w;
+    }
+  }
+  fill(162,101,94,67,'#8f9275');
+  for(let i=0;i<284;i++){
+    const x=166+87*rnd(),y=105+60*rnd(),r=rnd()*3.4+1;
+    oval(x,y,r,r*.79,rnd(),['#586343ce','#90945ace','#c9c0a1dd','#96896abe','#555949d7'][i%5]);
+    oval(x-1,y-r*.44,r*.7,.62,.09,'#e7dbb9ae');
+  }
+  // Worn, polygonal flags at the lower approach and gravel along the ridge.
+  fill(0,168,128,88,'#8d826f');
+  for(let j=0;j<6;j++)for(let i=-1;i<7;i++){
+    const x=i*22+(j%2)*11,y=168+j*15,e=1.8+rnd()*3.9;
+    const clamp=x=>Math.max(0,Math.min(x,127));
+    g.beginPath();g.moveTo(clamp(x+1),y+e);g.lineTo(clamp(x+e),y+1);
+    g.lineTo(clamp(x+20),y+.6);g.lineTo(clamp(x+21.7),y+11);
+    g.lineTo(clamp(x+17),y+14.4);g.lineTo(clamp(x+1),y+13.8);g.closePath();
+    g.fillStyle=['#d1bfa5','#ded2be','#e4d6c1','#d2c5ae','#cdbda8'][(i+j*2+5)%5];g.fill();
+    cut(clamp(x+e),y+1.3,clamp(x+20),y+1.1,.8,'#fff0d998');
+  }
+  fill(128,168,128,88,'#dfcda8');
+  for(let i=0;i<1160;i++){
+    const x=256*rnd(),y=169+86*rnd(),k=x<128?.76:1.58;
+    oval(x,y,.24+rnd()*k,.19+rnd()*k*.69,rnd()*4,['#77685c7c','#a1917abe','#fff4d2c1','#fff7eca0','#b58b5da4'][i%5]);
+  }
+}
+
+// Cell 10. Only the narrow white strip at the right moves with the falls.
+function paintKomo(g,lamps) {
+  g.fillStyle=lamps?'#000':'#d3e6de';g.fillRect(0,0,256,256);
+  if(lamps)return;
+  let state=3771;
+  const rnd=()=>((state=(Math.imul(state,1664525)+1013904223)>>>0)/4294967296);
+  function dot(x,y,w,h,a,c) {
+    g.beginPath();g.ellipse(x,y,w,h,a,0,Math.PI*2);g.fillStyle=c;g.fill();
+  }
+  for(let i=0;i<1237;i++){
+    const x=9+139*rnd(),y=1+187*rnd(),b=.15+.79*rnd();
+    dot(x,y,.52+6.8*rnd(),b,.18*Math.cos(y*.24),['#75ada15d','#599b9166','#ffffffcf','#bde9dc8f','#ffffed93'][i%5]);
+    if(i%5===0)dot(x+1,y+.84,2.5,.23,0,'#ffffffeb');
+  }
+  g.fillStyle='#988255';g.fillRect(0,188,156,68);
+  for(let i=0;i<553;i++){
+    const x=5+145*rnd(),y=192+60*rnd(),w=.8+4.2*rnd(),a=.71-rnd();
+    dot(x,y,w,w*.67,a,['#c09457','#ecc981','#dbcea6','#b9a586','#b29657','#cfc798'][i%6]);
+    dot(x-1,y-.75,w*.5,.39,a,'#fffad692');
+  }
+  g.fillStyle='#d9ecef';g.fillRect(156,0,100,256);
+  for(let i=0;i<383;i++){
+    const x=159+94*rnd(),y=3+244*rnd(),h=4+37*rnd(),d=rnd()-.5;
+    for(const k of [y-248,y]){
+      if(k+h<1)continue;
+      g.beginPath();g.moveTo(x,Math.max(0,k));g.lineTo(x+d*3,k+h);
+      g.strokeStyle=['#eefbfdf7','#739bac55','#95a9bb68','#fffffcef','#fffef7d3'][i%5];
+      g.lineWidth=.6+1.9*rnd();g.stroke();
+    }
+  }
+  for(let i=0;i<500;i++)dot(159+94*rnd(),2+249*rnd(),.32+.8*rnd(),.5+2*rnd(),0,i%5?'#fffdf4d6':'#5698aa78');
+}
+
+// Cell 11. Four groups of cursive cuts on the top of Ryong Rock and
+// the two different roof palettes. The strokes are a hand interpretation.
+function paintPomsa(g,lamps) {
+  const fill=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x,y,w,h);};
+  fill(0,0,256,256,lamps?'#000':'#b5a495');
+  if(lamps)return;
+  const red='#9d442d',blue='#245449',gold='#dfb665',bone='#f6e8c5',dark='#342620';
+  const line=(x,y,u,v,w,c)=>{
+    g.beginPath();g.moveTo(x,y);g.lineTo(u,v);g.lineWidth=w;g.strokeStyle=c;g.stroke();
+  };
+  const dot=(x,y,r,c)=>{g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.fillStyle=c;g.fill();};
+  let state=47007;
+  const rnd=()=>((state=(Math.imul(state,1664525)+1013904223)>>>0)/4294967296);
+  for(let i=0;i<2519;i++){
+    const x=129*rnd(),y=172*rnd(),r=.21+.62*rnd();
+    dot(x,y,r,['#6c605873','#614d4473','#f7e9e0d5','#fff2d5b8','#ddc6b480'][i%5]);
+  }
+  function brush(x,y,strokes) {
+    for(const [dy,c,k] of [[1.37,'#f5ead4',1.28],[-.18,'#493b31',1],[.35,'#665244',.63]])
+      for(const p of strokes)for(let i=2;i<p.length;i+=2){
+        const w=k*(.8+1.37*Math.sin(Math.PI*(i-.83)/(p.length-1)));
+        const a=x+p[i-2],b=y+p[i-1]+dy;
+        line(a,b,x+p[i],y+p[i+1]+dy,w,c);
+        dot(a,b,w*.49,c);
+      }
+  }
+  // 飛流直下 and 三千尺.
+  brush(96,7,[[2,4,15,1,21,3,19,11,21,16,26,18,25,12],[2,16,19,11,16,16,14,23,18,28,22,28,26,24],
+    [5,9,7,16,6,22,1,26],[12,9,10,29],[23,3,18,9,25,11],[22,16,19,21,24,23],
+    [2,34,7,39],[1,44,6,48,8,43],[2,57,9,45],[14,31,16,35],[9,40,23,34],[14,37,9,45,19,41,22,44],
+    [11,48,10,53,5,59],[16,45,15,55],[21,46,20,53,21,57,27,54],
+    [3,71,23,65],[14,62,12,73,8,82,17,78,17,74,7,76,7,87,21,81,14,80,11,87],[0,91,11,88,25,87],
+    [1,106,14,101,28,99],[14,102,17,112,16,129,13,134],[17,110,24,115]]);
+  brush(65,12,[[7,2,20,1],[9,11,17,8],[3,24,14,20,25,18],[18,35,10,39,5,41,17,39],
+    [2,52,8,48,25,45,14,50],[13,39,15,53,13,72,8,80],[6,91,24,86,21,97,9,102],
+    [7,92,8,99,6,113,1,123],[13,100,15,108,19,113,27,117]]);
+  // 疑是銀河 and 落九天.
+  brush(34,8,[[1,4,3,12,10,8,5,9,12,4],[5,13,1,18,10,15],[1,22,11,18,6,19,4,26,1,30],
+    [7,22,11,25],[13,4,24,2,17,9,22,13,14,14,26,10,23,16],[20,14,20,22,26,17],[15,18,15,24,11,29],
+    [14,22,18,26,26,28],[7,37,8,45,17,41,19,33,10,36,9,40,16,37],[2,52,12,47,21,45],
+    [14,47,13,55,22,50,13,56],[9,51,4,62],[6,56,11,59,22,61,26,60],
+    [7,67,1,76,8,72,11,74,1,82,7,80,5,90,11,84],[1,85,5,88,10,78],
+    [14,69,15,86,21,82],[16,70,24,66,23,74,14,78,21,72],[17,77,19,84,27,88],[24,77,19,81],
+    [4,103,8,106],[2,114,6,117,4,126,10,112],[9,104,26,100,18,104,21,114,19,132,14,126],
+    [10,112,11,120,16,115,15,110,10,113]]);
+  brush(4,9,[[1,8,14,4,25,3],[9,1,11,10],[18,0,16,8],[1,16,4,19],[1,24,5,29,4,36,11,22],
+    [18,11,10,18,22,12,19,20,9,29],[13,16,17,22,26,25],[13,28,14,36,21,33,21,26,13,29],
+    [2,56,10,51,18,48,17,61,15,69,18,72,27,72,28,64],[9,42,9,55,6,66,1,76],
+    [5,92,17,88],[2,105,20,99,25,99],[14,92,12,106,9,115,1,125],[14,107,18,118,28,126]]);
+  // Ancient, partially weathered rows of marks. No personal names.
+  fill(0,172,132,85,'#b3a598');
+  for(let i=0;i<16;i++){
+    const x=5+8*i,z=175+rnd()*6;
+    const c=i%3?'#987a7342':'#725c5831';
+    line(x,z,x-3,z+76,1+rnd()*6,c);
+    for(let j=0;j<7;j++) {
+      const y=z+j*10.7;
+      if(rnd()<.16)continue;
+      const k=(i*5+j)%9;
+      for(let t=0;t<5+k%5;t++){
+        const a=x+6*rnd(),b=y+7.75*rnd(),v=1+rnd()*3.81;
+        const q=Math.min(x+7.18,a+(t%3===0?.81:v)),u=b+(t%3===0?v:t%3===1?-.8:2.367);
+        line(a,b+.57,q,u+.57,1.08,'#eed8beab');
+        line(a,b,q,u,.68+rnd()*.183,t%2?'#544842d7':'#6d5752da');
+      }
+    }
+  }
+  for(let i=0;i<1180;i++)dot(130*rnd(),172+82*rnd(),.24+.7*rnd(),i%3?'#fffce262':'#50373274');
+  // Pale signboard facing the pool. Read from the right.
+  fill(132,0,124,43,dark);fill(135,3,118,37,gold);fill(137,5,114,33,'#ebd7af');
+  g.font='bold 30px "Noto Serif CJK KR",Batang,serif';g.fillStyle='#3a251c';g.textAlign='center';g.textBaseline='middle';
+  for(const [i,ch]of [...'亭槎泛'].entries())g.fillText(ch,159+i*35,21);
+  fill(132,43,124,39,red);
+  for(let i=0;i<6;i++) {
+    const x=133+i*20;
+    fill(x,43,17,39,blue);fill(x+2,44,13,37,'#468573');
+    for(const [j,c] of [gold,red,bone,blue,gold].entries())fill(x,47+j*3,17,2.4,c);
+    dot(x+8.5,70,5.5,blue);dot(x+8.5,70,3.7,gold);dot(x+8.5,70,2.3,red);
+  }
+  fill(132,82,124,36,blue);fill(133,86,122,28,'#2a7661');
+  for(const s of [-1,1]){
+    const x=194+s*41;
+    for(const [j,c]of [bone,red,gold,blue].entries())dot(x,100,15-j*2.7,c);
+    for(let t=0;t<8;t++){
+      const a=Math.PI*t/4;dot(x+10*Math.cos(a),100+10*Math.sin(a),2.4,bone);
+      dot(x+10*Math.cos(a),100+10*Math.sin(a),1.3,red);
+    }
+    for(const [j,c]of [gold,red,bone,blue].entries())fill(193+s*(16+j*2.3),84,2.3,32,c);
+  }
+  for(let j=0;j<3;j++)fill(180,92+7*j,28,1.5,j%2?bone:'#6ea486');
+  fill(132,118,124,32,dark);
+  for(let i=0;i<6;i++){
+    const x=144+20*i;
+    for(const [j,c]of ['#a19680','#453f37','#665f52'].entries())dot(x,128,9-j*2,c);
+    for(let k=0;k<5;k++)dot(x+3*Math.cos(k*1.256),128+3*Math.sin(k*1.256),1.1,'#cdc0a3');
+    dot(x,143,5.2,bone);dot(x,143,3.5,red);dot(x,143,2.3,blue);
+  }
+  fill(132,150,124,37,blue);
+  for(let j=0;j<3;j++) {
+    const x=154+j*40;
+    fill(x-18,151,36,35,red);fill(x-16,153,32,31,gold);fill(x-15,154,30,29,'#5a7f6b');
+    for(let k=0;k<8;k++){
+      const a=k*.7854;dot(x+8*Math.cos(a),168+8*Math.sin(a),4.2,bone);
+      dot(x+7*Math.cos(a),168+7*Math.sin(a),3,red);
+    }
+    dot(x,168,6.4,blue);dot(x,168,3.1,gold);
+  }
+  fill(132,187,124,37,'#979489');
+  for(let j=0;j<6;j++) {
+    const x=134+20*j;
+    for(const [i,c] of ['#726e66','#9b998e','#cecabd','#efe5cf','#ccc7b8','#a9a599','#807a71'].entries())fill(x+2*i,187,2.25,37,c);
+    for(let k=0;k<5;k++)fill(x,187+7*k,20,.93,'#463e3659');
+  }
+  fill(132,224,124,32,'#c6c1b0');fill(134,225,120,30,'#e0dcce');
+  g.font='bold 16px "Noto Serif CJK KR",Batang,serif';g.fillStyle='#392b28';
+  g.fillText('대흥산성  북문',194,236);
+  for(let j=0;j<3;j++)for(let i=0;i<27;i++)if(i%7!==2)fill(144+3.66*i,246+2*j,2.7,.7,'#827569');
 }
