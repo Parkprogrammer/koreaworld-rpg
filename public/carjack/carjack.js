@@ -1135,6 +1135,8 @@ export function createCarjack(g) {
     for (let i = 0; i < 7; i++) { const f = new THREE.Mesh(cone, i % 2 ? fm2 : fm); f.position.set((random() - 0.5) * 4, 0, (random() - 0.5) * 4); f.userData.ph = random() * 9; grp.add(f); flames.push(f); }
     const smoke = []; for (let i = 0; i < 8; i++) { const p = new THREE.Mesh(puff, sm); p.userData.t = i / 8; grp.add(p); smoke.push(p); }
     const drops = new THREE.InstancedMesh(new THREE.SphereGeometry(0.16, 6, 4), new THREE.MeshBasicMaterial({ color: 0xcfeaff, transparent: true, opacity: 0.8 }), 40); drops.count = 0; drops.frustumCulled = false; G().scene?.add(drops);
+    // 불,연기,물줄기는 투명 물(renderOrder 1~2)보다 뒤에 그린다: 깊이를 안 쓰는 효과가 먼저 그려지면 물이 그 위를 덮는다.
+    grp.traverse(o => { o.renderOrder = 3; }); drops.renderOrder = 3;
     grp.position.set(x, y, z); G().scene?.add(grp);
     return { grp, flames, smoke, drops, mats: [fm, fm2, sm, drops.material], geos: [cone, puff, drops.geometry] };
   }
