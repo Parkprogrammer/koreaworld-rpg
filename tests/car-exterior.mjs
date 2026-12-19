@@ -47,7 +47,7 @@ for (const [key, id, finish] of JSON.parse(read('data/traffic-meta.json')).agent
   finishCar(mat(), g, 'traffic-' + key);
   check([g], key);
 }
-for (const suffix of ['', '-2']) {
+for (const suffix of ['-2']) {
   const buf = await (await fetch('models/seoul-traffic' + suffix + '.glb')).arrayBuffer();
   for (const [key, g] of Object.entries(parseGlbGeometries(buf))) {
     const m = mat();

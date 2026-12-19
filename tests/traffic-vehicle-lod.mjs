@@ -13,7 +13,18 @@ import '../scripts/lib/han-river.mjs';
 const read = name => fs.readFileSync(new URL('../public/' + name, import.meta.url));
 const json = name => JSON.parse(read(name));
 const fetch0 = globalThis.fetch;
+// Passenger cars have no near GLB since 2026-12-19 (traffic-pack at every distance). The near/far slot logic still serves
+// the GLB kinds, so this test feeds the shipped near GLB (fire truck) under the sedan's name to keep exercising it.
+const asSedan = b => {
+  const jl = b.readUInt32LE(12), j = JSON.parse(b.subarray(20, 20 + jl)), bin = b.subarray(20 + jl);
+  j.meshes[0].name = 'sedan';
+  let js = Buffer.from(JSON.stringify(j)); js = Buffer.concat([js, Buffer.alloc((4 - js.length % 4) % 4, 0x20)]);
+  const h = Buffer.alloc(20); h.writeUInt32LE(0x46546c67, 0); h.writeUInt32LE(2, 4); h.writeUInt32LE(20 + js.length + bin.length, 8);
+  h.writeUInt32LE(js.length, 12); h.writeUInt32LE(0x4e4f534a, 16);
+  return Buffer.concat([h, js, bin]);
+};
 globalThis.fetch = async url => {
+  if (String(url).endsWith('seoul-traffic-2.glb')) return new Response(asSedan(read('models/seoul-traffic-2.glb')));
   try { return new Response(read(String(url).replace(/^\.?\//, ''))); }
   catch { return new Response('', { status: 404 }); }
 };
@@ -35,7 +46,7 @@ try {
   for (let i = 0; i < 40; i++) traffic.update(1 / 30, st.pos);
   const im = traffic.agents.find(a => a.kind === 'sedan').im;
   const hi = im.hiIM, lo = im.rIM;
-  assert.ok(hi && im.count > 12, 'production sedan GLB and overflow slot required');
+  assert.ok(hi && im.count > 12, 'near GLB and overflow slot required');
   const point = direction => {
     camera.lookAt(x, 2, z - direction);
     camera.updateMatrixWorld();
