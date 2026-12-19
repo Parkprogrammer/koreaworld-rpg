@@ -42,7 +42,11 @@
 
     function target() {
       const el = document.getElementById(location.hash.slice(1));
-      if (el instanceof HTMLDetailsElement) el.open = true;
+      if (el instanceof HTMLDetailsElement) {
+        el.open = true;
+        // A collapsed disclosure near the document end may have scrolled only partway.
+        el.scrollIntoView();
+      }
       for (const link of all('.switch')) link.hash = location.hash;
     }
     target();

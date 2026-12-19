@@ -20,6 +20,7 @@
 <meta name="citation_publication_date" content="2026/12/10">
 <link rel="stylesheet" href="project.css">
 <script>
+  document.documentElement.classList.add('js');
   if ((new URLSearchParams(location.search).get('lang') || (location.hash === '#street-ko' ? 'ko' : 'en')) === 'ko') {
     document.documentElement.lang = 'ko';
     document.title = 'KO-OP | 공공데이터로 만든 한국의 디지털 트윈';
@@ -161,7 +162,7 @@
         </div>
         <p class="figure-credit"><b>Fig. 3</b> <span lang="ko">게임에 사용한 3D 모델</span><span lang="en">3D models from the game</span></p>
       </div>
-      <landmark-atlas>
+      <landmark-atlas defer-image>
         <a class="fallback" href="img/landmarks-full.webp"><span lang="ko">도감 원본 열기</span><span lang="en">Open the full atlas</span></a>
       </landmark-atlas>
     </div>
@@ -424,7 +425,7 @@
     </div>
   </div>
 </dialog>
-<script defer src="atlas.js?v=9ed1318650bb"></script>
+<script defer src="atlas.js?v=f94d9cbceccc"></script>
 <script defer src="project.js"></script>
 <!-- /i18n:skip -->
 </body>

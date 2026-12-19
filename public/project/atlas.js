@@ -11,10 +11,12 @@ class LandmarkAtlas extends HTMLElement {
     const thumb = 'img/landmarks.webp'+atlasVersion, full = 'img/landmarks-full.webp'+atlasVersion;
     const text = english ? 'Explore the sites by touch, mouse or arrow keys' : '손가락이나 마우스로 훑어보세요. 방향키로도 이동할 수 있습니다.';
     const alt = english ? `${names.length} landmark sites across Korea` : `전국 랜드마크 ${names.length}곳`;
+    const lazy=this.hasAttribute?.('defer-image') && typeof IntersectionObserver!=='undefined';
     root.innerHTML = `
       <style>
         :host{display:block;width:min(100%,95svh);margin:auto;color:#192a38;font:500 14px/1.45 system-ui,sans-serif}
-        #sheet{position:relative;cursor:crosshair;touch-action:pan-y pinch-zoom}
+        #sheet{aspect-ratio:${cols}/${rows};position:relative;cursor:crosshair;touch-action:pan-y pinch-zoom}
+        img:not([src]){visibility:hidden}
         img{display:block;width:100%;height:auto;user-select:none}
         :focus-visible{outline:3px solid #bf4932;outline-offset:4px}
         #lens{position:absolute;z-index:2;pointer-events:none;background:#f6f4ee;border:2px solid #17283c;border-radius:12px;box-shadow:0 12px 36px #12172240;width:152px;overflow:hidden}
@@ -26,12 +28,20 @@ class LandmarkAtlas extends HTMLElement {
         @media(max-width:560px){#lens{width:116px}#sample{width:116px;height:116px}.help{font-size:12px}}
       </style>
       <div id="sheet" tabindex="0" role="slider" aria-label="${text}" aria-valuemin="1" aria-valuemax="${names.length}" aria-valuenow="1">
-        <img loading="lazy" fetchpriority="low" decoding="async" src="${thumb}" width="${cols*60}" height="${rows*60}" draggable="false" alt="${alt}">
+        <img loading="lazy" fetchpriority="low" decoding="async" ${lazy?'':`src="${thumb}"`} width="${cols*60}" height="${rows*60}" draggable="false" alt="${alt}">
         <div id="mark" hidden></div><div id="lens" hidden><div id="sample"></div><strong></strong></div>
       </div>
       <div class="help"><span>${text}</span><a href="${full}" target="_blank" rel="noopener">${english?'Full image':'원본 보기'} ↗</a></div>`;
     const get = sel => root.querySelector(sel);
     const sheet=get('#sheet'), lens=get('#lens'), sample=get('#sample'), mark=get('#mark');
+    if(lazy){
+      const observer=new IntersectionObserver(entries=>{
+        if(!entries.some(e=>e.isIntersecting))return;
+        get('img').src=thumb;
+        observer.disconnect();
+      },{rootMargin:'540px 0px'});
+      observer.observe(sheet);
+    }
     sheet.setAttribute('aria-valuetext', names[0]);
     let selected=0, drag=null;
     this.sites=names;

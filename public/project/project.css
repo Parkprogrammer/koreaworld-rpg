@@ -294,11 +294,11 @@ dialog::backdrop{background:rgba(7,14,29,.88)}
   #menu{font-size:19px}
   #menu[aria-expanded=false] .ic:last-child,#menu[aria-expanded=true] .ic:first-child{display:none}
   nav{order:3;position:absolute;top:100%;left:0;background:#fff;width:100%;height:auto;gap:0;padding:8px var(--edge) 16px;border-bottom:1px solid var(--line);box-shadow:0 14px 20px #1229560a;display:grid;grid-template-columns:1fr 1fr}
-  .ready nav:not(.open){display:none}
+  .js nav:not(.open){display:none}
   nav a{padding:12px 0}
   nav a[aria-current]::after{display:none}
-  :root:not(.ready) .mast{position:static;margin-bottom:165px}
-  :root:not(.ready) .mast .wrap{position:relative}
+  :root:not(.js) .mast{position:static;margin-bottom:165px}
+  :root:not(.js) .mast .wrap{position:relative}
   .intro{grid-template-columns:1fr;gap:24px;padding:42px 0 30px}
   h1{font-size:clamp(42px,7.1vw,59px);margin:16px 0 13px}
   h1:lang(ko){font-size:clamp(39px,6.8vw,55px)}
