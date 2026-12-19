@@ -73,6 +73,8 @@ runs:
             node scripts/ci-tests.mjs related HEAD^1 simulation &
             simulation=$!
           fi
+          node scripts/ci-tests.mjs related HEAD^1 world &
+          world=$!
         fi
         if [[ "$CHECK_MODE" != pr || "$GEOMETRY" == true ]]; then
           # The audit reads the source map and writes only audit/conflicts.json.
@@ -85,4 +87,5 @@ runs:
         if [[ "$CHECK_MODE" == pr ]]; then
           node scripts/ci-tests.mjs related HEAD^1 remaining
           wait "$simulation"
+          wait "$world"
         fi

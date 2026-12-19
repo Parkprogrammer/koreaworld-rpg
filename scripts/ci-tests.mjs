@@ -1,5 +1,6 @@
 // The PR checkout is a synthetic merge. HEAD^1 is its base, even for a
 // multi-commit PR. Disable rename detection to include both old and new owners.
+import { createInterface } from 'node:readline';
 import { execFileSync, spawn } from 'node:child_process';
 import { appendFileSync, readFileSync, readdirSync } from 'node:fs';
 import { basename, dirname, posix, resolve } from 'node:path';
@@ -13,6 +14,7 @@ const docs = /^(?:docs\/|design-principle\/changes\/|\.github\/(?:ISSUE_TEMPLATE
 // Exercise their own contracts on PRs, and all consumers overnight.
 const shared = new Map(Object.entries({
   'public/npc/npc.js': ['npc-sim', 'npc-daily-life', 'npc-spawn-identity', 'npc-seoul-crossing', 'citizen-drawer'],
+  'tests/helpers/real-chunks.mjs': ['real-chunks-cache', 'station-artium', 'traffic-fork-clearance'],
   'src/streamer.js': ['stream-collision-grid', 'stream-shell-prepare', 'zero-hitch-skip'],
   'src/chunk-worker.js': ['worker-geometry-check', 'worker-commercial-trim'],
   'src/worker-tables.js': ['worker-geometry-check', 'worker-commercial-trim'],
@@ -41,6 +43,7 @@ const shared = new Map(Object.entries({
 // Runtime-loaded scripts, baked output and shared entry points have no
 // reliable import edge. List the feature's integration tests explicitly.
 const owners = [
+  [/^tests\/helpers\/taxi-queue\.mjs$/, ['regional-taxi-stands', 'regional-ktx-taxi-queue']],
   [/^public\/racing\//, ['kr-racing-walking-realism']],
   [/^public\/mobile\//, ['citizen-drawer', 'mobile-shop-choice']],
   [/^public\/ui\/(?:screens|menus|room-transition)\./, ['citizen-drawer', 'home-indoor-ui']],
@@ -111,22 +114,67 @@ function changedFiles(base) {
 export function phaseFor(name) {
   if (['regional-beach-nights.mjs', 'regional-daejeon-eunhaeng.mjs', 'regional-hwaseong-walls.mjs'].includes(name)) return 'isolated';
   if (name === 'autopilot-drive.mjs') return 'simulation';
+  // Long read-only checks can overlap the build after the timed crowd tests.
+  if (['sidewalk-props.mjs', 'regional-taxi-stands.mjs', 'regional-ktx-taxi-queue.mjs'].includes(name)) return 'world';
   return 'remaining';
 }
 
-async function run(names, full) {
-  let next = 0;
-  const failures = [];
+// Local full runs include the common checks. The hosted workflow runs them
+// once on the built tree and runs the four environment-dependent files separately.
+const common = ['validate-assets.mjs', 'i18n-coverage.mjs', 'indoor-furnishings.mjs'];
+const terrain = ['korea-bike-paths-water.mjs', 'korea-ferries.mjs', 'port-boats-rendered.mjs'];
+const blender = ['asset-watermark.mjs'];
+const imports = {
+  'north-map.mjs': ['north-homes.mjs', 'north-pages.mjs', 'north-studies.mjs'],
+  'npc-gait.mjs': ['crowd-grip.mjs'],
+};
+// Only independent read-only simulations go in the two-worker lane. Timed
+// tests and tests that write fixtures stay sequential during full runs.
+const independent = new Set([
+  'regional-taxi-stands', 'regional-downtown-lamps', 'regional-civic-fronts-look',
+  'regional-fuel-rail', 'regional-fuel-arrivals', 'korea-taxi-ranks',
+].map(name => name + '.mjs'));
+
+export function executionPlan(names, hosted = false) {
+  const files = new Set(names);
+  if (hosted) for (const name of [...common, ...terrain, ...blender]) files.delete(name);
+  for (const [parent, children] of Object.entries(imports)) {
+    if (!files.has(parent)) continue;
+    const source = readFileSync('tests/' + parent, 'utf8');
+    for (const child of children) {
+      if (source.includes("await import('./" + child + "')")) files.delete(child);
+    }
+  }
+  const paired = files.has('regional-taxi-stands.mjs') && files.delete('regional-ktx-taxi-queue.mjs');
+  return [...files].map(name => ({
+    name, args: paired && name === 'regional-taxi-stands.mjs' ? ['--with-queue'] : [],
+  }));
+}
+
+async function run(entries, { retry = false, workers = 1, strict = false } = {}) {
+  let next = 0, passed = 0, retried = 0;
+  const failures = [], skips = [];
   async function worker() {
-    while ((full || !failures.length) && next < names.length) {
-      const file = 'tests/' + names[next++];
-      console.log('Running ' + file);
+    while (next < entries.length) {
+      const { name, args } = entries[next++];
+      const file = 'tests/' + name;
+      console.log('Running ' + [file, ...args].join(' '));
       const execute = () => new Promise((done, reject) => {
-        spawn(process.execPath, [file], { stdio: 'inherit' })
-          .once('error', reject).once('exit', code => done(code === 0));
+        let skipped = false;
+        const child = spawn(process.execPath, [file, ...args], { stdio: ['ignore', 'pipe', 'inherit'] });
+        createInterface({ input: child.stdout }).on('line', line => {
+          console.log(line);
+          if (line.trimStart().startsWith('[SKIP]')) {
+            skips.push(name);
+            skipped = true;
+          }
+        });
+        child.once('error', reject).once('close', code => done(code === 0 && !(strict && skipped)));
       });
-      if (await execute()) continue;
-      if (full && await execute()) {
+      if (await execute()) { passed++; continue; }
+      if (retry && await execute()) {
+        retried++;
+        passed++;
         console.log('::warning file=' + file + '::Passed only on retry');
         continue;
       }
@@ -134,9 +182,12 @@ async function run(names, full) {
       failures.push(file);
     }
   }
-  // Keep the overnight suite in its original order. Limit PR parallelism
-  // so geometry and timing tests do not compete with many other processes.
-  await Promise.all(Array.from({ length: full ? 1 : 2 }, worker));
+  await Promise.all(Array.from({ length: workers }, worker));
+  if (!entries.length) return;
+  const summary = 'Node processes: ' + passed + ' succeeded, ' + failures.length + ' failed, ' +
+    retried + ' recovered on retry. Skipped checks: ' + skips.length + (skips.length ? ' (' + skips.join(', ') + ')' : '');
+  console.log(summary);
+  if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, '- ' + summary + '\n');
   if (failures.length) {
     console.error('Failed tests:', failures.join(', '));
     process.exitCode = 1;
@@ -145,8 +196,14 @@ async function run(names, full) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   const [mode, base = 'origin/main', phase] = process.argv.slice(2);
-  if (mode === 'full') await run(suite, true);
-  else if (mode === 'plan' || mode === 'related') {
+  if (mode === 'full') {
+    const entries = executionPlan(suite, base === '--hosted');
+    await run(entries.filter(e => independent.has(e.name)), { retry: true, workers: 2 });
+    await run(entries.filter(e => !independent.has(e.name)), { retry: true });
+  } else if (mode === 'terrain' || mode === 'blender') {
+    const names = mode === 'terrain' ? terrain : blender;
+    await run(names.map(name => ({ name, args: ['--require-' + mode] })), { strict: true });
+  } else if (mode === 'plan' || mode === 'related') {
     const { docsOnly, geometry, selected } = plan(changedFiles(base));
     if (!phase) {
       console.log(docsOnly ? 'Documentation only' : 'Related tests: ' + selected.size);
@@ -161,12 +218,12 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
       appendFileSync(process.env.GITHUB_OUTPUT, 'docs=' + docsOnly + '\ngeometry=' + geometry + '\npaired=' + paired + '\n');
     }
     if (mode === 'related') {
-      if (phase && !['isolated', 'simulation', 'remaining'].includes(phase)) throw new Error('Unknown phase ' + phase);
+      if (phase && !['isolated', 'simulation', 'world', 'remaining'].includes(phase)) throw new Error('Unknown phase ' + phase);
       const names = [...selected.keys()];
-      if (!phase || phase === 'isolated') await run(names.filter(n => phaseFor(n) === 'isolated'), true);
+      if (!phase || phase === 'isolated') await run(executionPlan(names.filter(n => phaseFor(n) === 'isolated')), { retry: true });
       if (!process.exitCode && phase !== 'isolated') {
-        await run(names.filter(n => phase ? phaseFor(n) === phase : phaseFor(n) !== 'isolated'), false);
+        await run(executionPlan(names.filter(n => phase ? phaseFor(n) === phase : phaseFor(n) !== 'isolated')), { workers: 2 });
       }
     }
-  } else throw new Error('Expected plan, related or full');
+  } else throw new Error('Expected plan, related, full, terrain or blender');
 }

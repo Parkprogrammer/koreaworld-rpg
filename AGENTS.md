@@ -55,7 +55,7 @@ The exception covers the player's powers, not the world they act on. The citizen
 
 ## 6. Flow
 
-Full regression runs daily at 02:17 KST and on demand in Actions. It includes the complete Node suite and browser flight checks. PRs target five minutes. Add an owner rule in `scripts/ci-tests.mjs` for dynamically loaded features when direct imports do not cover them. Review the plan and run missing tests locally. Pages verifies its own build before deployment.
+Full regression runs daily at 02:17 KST and on demand in Actions. It includes all Node checks, online terrain, Blender and browser performance. In full mode, flight runs only after scenes pass. Manual scenes mode runs just the browser scenes, mobile and memory checks. Diagnostic mode also runs flight after a scene failure. PRs target five minutes. Add an owner rule in `scripts/ci-tests.mjs` for dynamically loaded features when direct imports do not cover them. Review the plan and run missing tests locally. Pages verifies its own build before deployment.
 
 1. Work on a branch. While working, run only the tests for what you changed.
 2. Before pushing, review `npm run ci:plan` and run `npm run ci:related`, then `npm run perf:quick` if code or assets changed, `node scripts/audit-conflicts.mjs` if buildings, roads or campuses changed, and `npm run smoke` for anything that touches boot or gameplay.
@@ -141,7 +141,7 @@ KO-OP는 나를 이해하고 세상을 이해하게 되는 시뮬레이터를 �
 
 ## 6. 작업 흐름
 
-전체 검사는 매일 한국 시각 새벽 2시 17분에 실행하고, Actions에서 Full regression을 선택해 수동으로도 실행합니다. 전체 Node 회귀 검사와 브라우저 비행 검사를 포함합니다. 일반 PR은 5분 이내를 목표로 합니다. 동적 로딩 등으로 직접 참조를 찾을 수 없으면 `scripts/ci-tests.mjs`에 기능과 테스트의 연결을 추가합니다. 계획을 확인해 누락된 검사는 로컬에서 실행합니다. Pages는 배포할 빌드 자체를 검증합니다.
+전체 검사는 매일 한국 시각 새벽 2시 17분에 실행하고, Actions에서 Full regression을 선택해 수동으로도 실행합니다. 전체 Node 검사, 온라인 지형, Blender, 브라우저 성능을 검사합니다. 기본 full 모드에서는 장면 검사를 통과하면 비행을 검사합니다. 수동 scenes 모드에서는 브라우저 장면, 모바일, 메모리만 검사합니다. diagnostic 모드에서는 장면 검사가 실패해도 비행까지 검사합니다. 일반 PR은 5분 이내를 목표로 합니다. 동적 로딩 등으로 직접 참조를 찾을 수 없으면 `scripts/ci-tests.mjs`에 기능과 테스트의 연결을 추가합니다. 계획을 확인해 누락된 검사는 로컬에서 실행합니다. Pages는 배포할 빌드 자체를 검증합니다.
 
 1. 브랜치에서 작업하고, 작업 중에는 바꾼 기능의 시험만 돌립니다.
 2. 푸시 전에 `npm run ci:plan`으로 대상을 확인하고 `npm run ci:related`로 변경한 기능을 검사합니다. 코드나 에셋을 바꿨다면 `npm run perf:quick`, 건물, 도로, 캠퍼스를 바꿨다면 `node scripts/audit-conflicts.mjs`, 시작이나 플레이에 닿는 변경이면 `npm run smoke`.
