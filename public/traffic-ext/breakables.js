@@ -1,13 +1,12 @@
 // 부서지는 길거리 소품 (2026-12-10): 플레이어 차가 화분, 입간판 같은 가벼운 소품을 들이받으면 원래 인스턴스를 숨기고
 // 같은 형상의 사본이 튕겨 날아가며 파편이 흩어진다. 소품 레이어는 createStreetProps API({ mesh, items })를 그대로 쓴다.
 // 숨긴 위치는 레이어가 다시 배치돼도(items 배열 교체) 다시 숨기고, 플레이어가 400m 넘게 떠나면 잊는다(다시 나타남).
-import * as THREE from '../three-ns.js';
 
 const { abs, min, max, random, hypot, sin, cos } = Math;
 const key = (x, z) => `${Math.round(x * 4)},${Math.round(z * 4)}`;
-const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 
-export function createBreakables({ scene, st, onHit }) {
+export function createBreakables({ THREE, scene, st, onHit }) {
+  const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
   const layers = [], flyers = [], m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), s = new THREE.Vector3(1, 1, 1);
   const chipGeo = new THREE.BoxGeometry(0.16, 0.08, 0.12), chipMat = new THREE.MeshLambertMaterial({ vertexColors: false });
   const CH = 48, chips = Object.assign(new THREE.InstancedMesh(chipGeo, chipMat, CH), { frustumCulled: false, name: 'prop-debris' });
@@ -29,9 +28,15 @@ export function createBreakables({ scene, st, onHit }) {
     const mesh = L.l.mesh;
     L.hidden.add(key(it.x, it.z)); broken++;
     mesh.getMatrixAt(i, m4); mesh.setMatrixAt(i, ZERO); mesh.instanceMatrix.needsUpdate = true;
-    const fx = -sin(car.yaw), fz = -cos(car.yaw);
+    const fx = -sin(car.yaw)*Math.sign(car.speed), fz = -cos(car.yaw)*Math.sign(car.speed);
     if (flyers.length < 5) {
       const fm = Object.assign(new THREE.InstancedMesh(mesh.geometry, mesh.material, 1), { frustumCulled: false });
+      if (mesh.morphTexture) {
+        const shape = { morphTargetInfluences: new Float32Array(mesh.geometry.morphAttributes.position.length) };
+        mesh.getMorphAt(i, shape);
+        fm.setMorphAt(0, shape);
+        fm.morphTexture.needsUpdate = true;
+      }
       if (mesh.instanceColor) { mesh.getColorAt(i, col); fm.setColorAt(0, col); }
       m4.decompose(v, q, s);
       scene.add(fm);

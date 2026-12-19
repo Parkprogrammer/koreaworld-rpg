@@ -257,7 +257,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
   };
 
   // 따릉이: 걷기 속도를 자전거 속도로 바꾸고(walking.js st.bike) 발 아래에 자전거를 붙인다(st.onWalk).
-  let bikeM = null; const wheels = [];
+  let bikeM = null, fallenBike = null; const wheels = [];
   // 모양은 길가 따릉이(src/props/ddareungi.js buildBikeGeometry)와 같다: 은색 스텝스루 프레임, 24" 바퀴(뒤 -0.52, 앞 0.55 m), 녹색 펜더,
   // 체인가드, 앞 바구니, 크랭크와 페달. 바퀴는 돌아가는 그룹, 나머지는 한 메시
   const mkBike = () => {
@@ -287,13 +287,33 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     put(new THREE.BoxGeometry(.09, .06, .03), M(0xfff4d6), 0, .82, .79); put(new THREE.BoxGeometry(.08, .05, .02), M(0xe60d08), 0, .56, -.82);
     g.traverse(o => { o.castShadow = true; }); G.scene.add(g); return g;
   };
+  // Keep the rental running during a fall. The rider and bicycle land separately.
+  st.dropBike = (vx,vz,vy) => {
+    if (!st.bike || !bikeM || fallenBike) return;
+    fallenBike = { vx, vz, vy, floor: bikeM.position.y, time: 0 };
+    st.bike = false;
+  };
   const onWalk = (person, mv) => {
+    if (fallenBike) {
+      const b = fallenBike, dt = st.bikeDt || 1/60, p = bikeM.position;
+      b.time += dt;
+      p.x += b.vx*dt; p.z += b.vz*dt; b.vy -= 9.81*dt;
+      b.floor = G.surfaceAt?.(p.x,p.z,b.floor,1.5) ?? b.floor;
+      p.y = Math.max(b.floor+.21,p.y+b.vy*dt);
+      if (p.y <= b.floor+.21) {
+        const k = Math.exp(-5*dt);
+        b.vx *= k; b.vz *= k; b.vy = 0;
+      }
+      bikeM.rotation.z = Math.min(Math.PI/2,b.time*5);
+      if (b.time < 3) return;
+      bikeM.rotation.z = 0; fallenBike = null; st.bike = true;
+    }
     bikeM.position.copy(person.position); bikeM.rotation.y = st.yaw; bikeM.visible = true;
     for (const w of wheels) w.rotation.x = st.walkPhase / .53;
     const u = person.userData, s = sin(st.walkPhase * .5) * (mv ? .42 : 0);
     person.position.y += .12; u.la.rotation.x = u.ra.rotation.x = -1.05; u.ll.rotation.x = -.95 + s; u.rl.rotation.x = -.95 - s;
   };
-  const bikeOn = on => { st.bike = on; st.onWalk = on ? onWalk : null; if (on) (bikeM ||= mkBike()).visible = true; else if (bikeM) bikeM.visible = false; };
+  const bikeOn = on => { fallenBike = null; if (bikeM) bikeM.rotation.z = 0; st.bike = on; st.onWalk = on ? onWalk : null; if (on) (bikeM ||= mkBike()).visible = true; else if (bikeM) bikeM.visible = false; };
   if (sv.bike) bikeOn(true);
 
   // 택시: 호출, 배차 5초 뒤 탑승, 목적지까지 이동. 지역별 요금표와 심야할증(추정) 반영.

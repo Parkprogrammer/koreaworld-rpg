@@ -47,6 +47,14 @@ st.pos.set(-3, 0, -6.2); assert.ok(cj.nearest() === null, 'crane without a fleet
 st.pos.set(-12, 0, 11.6); assert.ok(cj.nearest() === null, 'a lot actor (no instance slot) must not be offered');
 // 세워 둔 승용차 옆
 st.pos.set(3, 0, -1.9);
+car.bayKey = '12,0';
+car.skid = {};
+assert.equal(cj.nearest(), null, 'cannot take a sliding car');
+car.skid = null;
+car.condition = 0;
+assert.equal(cj.nearest(), null, 'cannot take a wreck');
+car.condition = 65;
+car.motion[4] += 1; // Displaced from the original parking bay by an impact.
 const ag = cj.nearest();
 assert.ok(ag?.parked === car, 'parked sedan offered');
 assert.ok(cj.f(), 'F starts the theft');
@@ -60,7 +68,7 @@ const mm = new THREE.Matrix4(); im.getMatrixAt(11, mm);
 assert.ok(mm.elements[0] ** 2 + mm.elements[2] ** 2 < 1e-6 && mm.elements[13] < -9000, 'the parked instance is hidden');
 im.getMatrixAt(10, mm); assert.equal(mm.elements[0], 1, 'other slots untouched');
 assert.equal(fleet.currentId, 'sedan_c', 'drives the same model');
-assert.ok(Math.abs(st.car.pos.x - 3) < 1e-9 && Math.abs(st.car.pos.z) < 1e-9, 'car stays where it was parked');
+assert.ok(Math.abs(st.car.pos.x - 4) < 1e-9 && Math.abs(st.car.pos.z) < 1e-9, 'car stays at its displaced position');
 assert.ok(!scene.getObjectByName('carjack-driver'), 'no driver pulled out of a parked car');
 assert.ok(fleet.root.children.some(o => o.name === 'carjack-traffic-sedan'), 'keeps the parked car exterior');
 assert.ok(tick * 0.05 > 1.6, 'breaking in takes longer than pulling a driver out');
