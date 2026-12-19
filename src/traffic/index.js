@@ -1581,12 +1581,13 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
     }
     if (!_candEdges.length) return null;
     // A short exit ramp can still be tagged as expressway. Prefer through
-    // links for Seoul coaches, keeping the original pool at a road end.
+    // links for Seoul coaches. Streamed decks may lack a graph node.
+    // Keep the original pool if no through link is known.
     if (hw && !krN) {
       let w = 0;
-      for (const e of _candEdges) if (!e.cf && nodes[e.v][3].some(id => {
+      for (const e of _candEdges) if (!e.cf && nodes[e.v]?.[3].some(id => {
         const f = edges[id];
-        return !f.c && !f.cf && !f.dead && f.v !== e.u;
+        return f && !f.c && !f.cf && !f.dead && f.v !== e.u;
       })) _candEdges[w++] = e;
       if (w) _candEdges.length = w;
     }
