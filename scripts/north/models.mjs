@@ -148,7 +148,16 @@ import * as estuary from './estuary.mjs';
 import * as ridge22 from './ridge22.mjs';
 import * as miraeScience from './mirae-science.mjs';
 import * as tokwonAcademy from './tokwon-academy.mjs';
+import * as unpyong from './unpyong.mjs';
+import * as westCoast from './west-coast.mjs';
+import * as oldMuseum from './old-museum.mjs';
+import * as hungnamStation from './hungnam-station.mjs';
+import * as songdoPavilion from './songdo-pavilion.mjs';
+import * as ansimStupas from './ansim-stupas.mjs';
 const heritage = {
+  ...ansimStupas,
+  ...hungnamStation, ...songdoPavilion,
+  ...unpyong, ...westCoast, ...oldMuseum,
   ...tokwonAcademy,
   ...miraeScience,
   ...seacoast, ...estuary, ...ridge22,
