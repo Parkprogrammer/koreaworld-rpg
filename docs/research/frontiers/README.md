@@ -1,0 +1,63 @@
+# 연구 수첩 (Research frontiers)
+
+KO-OP를 만들다 보면 게임 개선을 넘어 학문적으로 값진 질문과 결과가 나옵니다. 그것을 흘려보내지 않고 모아 두는 곳입니다.
+사람이든 AI 에이전트든 누구나 더할 수 있습니다. 기존 모형 문서(SEOULSIM-ODD, ECONOMY, AUDIT 등)는 [한 단계 위 폴더](../)에 그대로 있고,
+여기는 "아직 모르는 것"과 "새로 알게 된 것"만 다룹니다.
+
+## 주제
+
+| 주제 | 열린 질문 | 첫 질문 |
+|---|---:|---|
+| [도시 설계와 도시 형태](topics/urban-design.md) | 3 | 보행 활력은 건물 형태에서 예측되는가 |
+| [사회학](topics/sociology.md) | 3 | 1인 가구 40% 사회의 접촉망 |
+| [경제학](topics/economics.md) | 3 | 통화정책 전달의 크기 |
+| [정책과 행정](topics/policy.md) | 3 | 정책 실험의 외적 타당성 |
+| [한국학과 생활문화](topics/korean-studies.md) | 3 | 한국인의 하루 시간표 |
+| [국사와 역사 지리](topics/history.md) | 3 | 한양도성과 옛길이 오늘의 길에 남은 정도 |
+| [음악과 소리 풍경](topics/music-sound.md) | 3 | 거리 소리의 사실감 |
+| [Computational social science](topics/computational-social-science.md) | 3 | 합성 인구의 고차 결합 분포 |
+| [Agent-Based Modeling](topics/agent-based-modeling.md) | 3 | 2만 명으로 1천만 명을 대신할 때의 오차 |
+| [Social world model과 LLM 에이전트](topics/social-world-model.md) | 3 | 규칙 시민과 LLM 시민의 구별 시험 |
+| [이동과 교통 과학 (추가)](topics/mobility-transport.md) | 3 | 신호 대기 행렬의 사실감 |
+| [인구학 (추가)](topics/demography.md) | 2 | 초저출산 장기 전망의 불확실성 |
+| [공중보건과 역학 (추가)](topics/public-health.md) | 2 | 접촉망 위의 전파 재현 |
+| [하드웨어 한계 안의 사실감 (추가)](topics/rendering-systems.md) | 3 | 같은 화면을 더 적은 비용으로 |
+| [공간정보 재구성 (추가)](topics/geospatial-reconstruction.md) | 2 | 공개 자료만으로 건물 높이 오차 |
+| [지각과 HCI: 시뮬레이션 티 (추가)](topics/perception-hci.md) | 2 | 무엇이 가짜처럼 보이게 하는가 |
+| [기후와 환경 (추가)](topics/climate-environment.md) | 2 | 도시 열섬의 공간 무늬 |
+
+"(추가)"는 처음 요청된 목록(도시 설계, 사회학, 경제학, 정책, 한국학, 국사, 음악, computational social science, Agent-Based Modeling, social world model) 밖에서 더한 주제입니다.
+주제가 더 필요하면 `topics/<영문-이름>.md`를 만들고 위 표에 한 줄을 더합니다.
+
+## 발견 기록
+
+| 날짜 | 주제 | 등급 | 한 줄 |
+|---|---|---|---|
+| 2026-12-19 | 경제학 | 측정 | [금리 1%p의 물가 반응을 한국은행 추정에 맞춤, 반응은 민감도에 비례하지 않음](findings/2026-12-19-rate-passthrough.md) |
+
+## 등급: 무엇을 breakthrough라고 부르는가
+
+과장하지 않으려고 등급을 나눕니다. 위 등급으로 올릴 때는 근거를 파일에 적습니다.
+
+| 등급 | 뜻 |
+|---|---|
+| 아이디어 | 질문과 재는 법만 있음. 결과 없음 |
+| 측정 | 저장소 명령으로 숫자를 얻음. 명령과 커밋을 적음 |
+| 검증 | 맞추는 데 쓰지 않은 자료(숨긴 칸, 다른 해, 다른 지역)에서도 성립 |
+| 재현 | 다른 사람이나 다른 세션이 처음부터 다시 돌려 같은 결과를 얻음 |
+| 새로움 확인 | 선행 연구를 찾아보고 같은 결과가 없음을 문헌 목록과 함께 적음. 여기까지 와야 breakthrough 후보 |
+
+## 기여하는 법
+
+1. 주제 파일에서 질문을 고르거나 새 질문을 맨 아래에 더합니다.
+2. 결과가 나오면 `findings/YYYY-MM-DD-짧은-이름.md` 파일 하나를 새로 만듭니다. 한 결과에 한 파일이라 여럿이 동시에 써도 충돌하지 않습니다. 틀은 [findings/TEMPLATE.md](findings/TEMPLATE.md).
+3. 이 README의 발견 기록 표 맨 아래에 한 줄, 해당 주제 질문 아래에 한 줄을 더합니다.
+4. 남의 결과를 다시 돌려 확인했으면 그 파일의 "재현" 칸에 날짜, 커밋, 얻은 숫자를 덧붙입니다. 다르게 나왔으면 지우지 말고 다르게 나왔다고 적습니다.
+
+## 지킬 것
+
+- 데이터는 CLAUDE.md 2장의 허용 목록만 씁니다. 개인 단위 실제 자료는 넣지 않고, 공표된 집계 통계와 대조합니다.
+- 시뮬레이션 결과는 예측이 아니라 모형 추정입니다. 맞춘 숫자와 숨긴 숫자를 구별해 적습니다.
+- 안 된 것도 적습니다. "해 봤는데 효과 없음"은 다음 사람의 시간을 아낍니다.
+- 문헌은 직접 확인한 것만 [REFERENCES.md](../REFERENCES.md)에 더합니다. 기억으로 쓴 인용은 "확인 필요"라고 표시합니다.
+- 실존 인물, 정치인 이름과 개인을 가리킬 수 있는 결과는 쓰지 않습니다.
