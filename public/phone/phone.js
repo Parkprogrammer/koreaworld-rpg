@@ -116,7 +116,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
   }
   // 길안내 음성: 브라우저 음성 합성(ko-KR). 설정은 지도 앱에서 켜고 끈다.
   sv.voice ??= 1;
-  const speak = t => { try { if (!sv.voice || !window.speechSynthesis) return; const u = new SpeechSynthesisUtterance(t); u.lang = 'ko-KR'; u.rate = 1.05; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch {} };
+  const speak = (t, enabled = sv.voice) => { try { if (!enabled || !window.speechSynthesis) return; const en = window.__i18n?.on; const u = new SpeechSynthesisUtterance(en ? window.__i18n.tr(t) : t); u.lang = en ? 'en-US' : 'ko-KR'; u.rate = 1.05; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch {} };
   const relDir = a => Math.abs(a) > 2.4 ? T.vBack : a > .5 ? T.vRight : a < -.5 ? T.vLeft : T.vFwd;
 
   // 데이터: 장소 색인, 지하철(노선 순서 포함), 정류장/대여소 점. 필요할 때 한 번만 받는다.
@@ -443,7 +443,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     setTimeout(drawChat);
     return `<button class=chd data-k=${A(() => profile(chatU))}><i>${face(n)}</i><span><b>${esc(n.displayName)}</b><small>${esc(n.occupation || '')}, ${esc(n.districtShort || '')}</small></span><em>${T.pfOpen}</em></button>`
       + `<button class="lmb${lmOn ? ' on' : ''}" data-k=${A(lmT)}>${lmOn ? T.aiOn : T.aiOff}</button>`
-      + '<div id=ph-chat></div><div class=chips>' + check + ask + `<button data-k=${A(() => startCall(chatU, 'out'))}>다시 걸기</button>` + J.qr.map(x => `<button data-k=${A(() => say(x))}>${esc(x)}</button>`).join('') + '</div>'
+      + '<div id=ph-chat></div><div class=chips>' + check + ask + `<button class="ph-dial" data-k=${A(() => startCall(chatU, 'out'))}>${receiver}${T.dial}</button>` + J.qr.map(x => `<button data-k=${A(() => say(x))}>${esc(x)}</button>`).join('') + '</div>'
       + `<div class=cin><input id=ph-say placeholder="${T.sayPh}" autocomplete=off maxlength=120><button data-k=${A(() => say(view.querySelector('#ph-say')?.value))}>${T.send}</button></div>`;
   };
 
@@ -920,7 +920,18 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     if (call) {
       view.innerHTML = callView();
       const box = view.querySelector('.dialog'), form = view.querySelector('form');
-      if (box) box.scrollTop = box.scrollHeight;
+      if (box) {
+        const reveal = () => {
+          const last = box.lastElementChild;
+          if (last) box.scrollTop = Math.min(box.scrollHeight - box.clientHeight, last.offsetTop - 8);
+        };
+        reveal();
+        dialogSize?.disconnect();
+        if (globalThis.ResizeObserver) {
+          dialogSize = new ResizeObserver(reveal);
+          dialogSize.observe(box);
+        }
+      }
       if (form) form.onsubmit = e => { e.preventDefault(); reply(call, form.querySelector('input').value); };
       return;
     }
@@ -1019,7 +1030,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
   function close() { toggle(false); pfClose(); AI?.closeWide?.(); }
 
   // 시민 전화와 문자: 대화한 적 있는(친밀도 있는) 시민이 가끔 먼저 연락한다. 전화는 만날 장소를 정하고, 가면 대화가 이어진다.
-  let call = null, ringI = 0, rg = null;
+  let call = null, ringI = 0, rg = null, dialogSize;
   // Answering ends the ringtone, but the caller still has audio focus.
   function callFocus(active) {
     D.body.classList.toggle('phone-call', active);
@@ -1036,13 +1047,18 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
   };
   const spot = n => { const an = n.anchors || {}, c = (an.leisure?.lat || an.work?.lat ? [an.leisure, an.work] : [an.home]).filter(a => a?.lat).map(a => { const [x, z] = toXZ(a.lat, a.lon); return { name: a.label, x, z }; }); return c.sort((a, b) => dd(a) - dd(b))[0]; };
   function startCall(u, kind = 'meeting', automatic = false) {
-    if (call || appointment || trip || pfU || G.npc?.open || (nav && kind !== 'out')) return false;
+    if (call || appointment || trip || pfU || G.npc?.open || typing || (nav && kind !== 'out')) {
+      if (kind === 'out') toast(T.busyCall);
+      return false;
+    }
     const n = G.npc?.who?.(u), sp = kind === 'meeting' && n && G.npc.meetingSpot?.(u);
     if (!n || (kind === 'meeting' && !sp)) return false;
     const at = Date.now();
-    const topics = J.talk.map((_, i) => i).filter(i => i !== sv.lastTopic);
+    const outgoing = kind === 'out';
+    const hour = gameHour() ?? (new Date().getUTCHours() + 9) % 24;
+    const topics = J.talk.map((_, i) => i).filter(i => i !== sv.lastTopic && hour >= J.callHours[i][0] && hour < J.callHours[i][1]);
     const topic = sp ? -1 : topics[F(Math.random() * topics.length)];
-    const lines = sp ? [fmt(sp.again ? T.meetAgain : J.calls[F(Math.random() * J.calls.length)], {p:sp.name})] : J.talk[topic];
+    const lines = sp ? [fmt(sp.again ? T.meetAgain : J.calls[F(Math.random() * J.calls.length)], {p:sp.name})] : outgoing ? J.dialTalk[F(Math.random() * J.dialTalk.length)] : J.talk[topic];
     // Only unsolicited calls use up the automatic caller's cooldown.
     if (automatic) {
       sv.lastTopic = topic;
@@ -1050,26 +1066,33 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
       sv.rings = [{ u, at }, ...(sv.rings || []).filter(r => r.u !== u && at - r.at < 90 * 60000)];
       save();
     }
-    call = {u,n,s:'ring',sp,lines,at,log:[],restore:open};
+    const c = call = {u,n,s:outgoing ? 'dial' : 'ring',sp,lines,at,log:[],restore:open,
+      draft:view.querySelector('#ph-say')?.value, speaker:sv.speaker ?? false};
     callFocus(true);
-    if (kind === 'out') answer(call);
-    else { if (!open) toggle(true); else render(); ring(1); }
+    if (!open) toggle(true); else render();
+    if (outgoing) c.dial = setTimeout(() => { if (call === c) answer(c); }, 1350);
+    else ring(1);
     return true;
   }
   function answer(c) {
     c.s = 'on'; c.at = Date.now(); ring(0); cnt('call');
-    c.log.push([false, c.lines[0]]); speak(c.lines[0]); render();
+    c.log.push([false, c.lines[0]]); speak(c.lines[0], c.speaker); render();
   }
   function endCall() {
-    ring(0); call = null; callFocus(false);
+    clearTimeout(call?.dial); dialogSize?.disconnect(); dialogSize = null; ring(0);
+    if (call?.speaker) window.speechSynthesis?.cancel();
+    call = null; callFocus(false);
   }
   function hang(miss) {
     if (!call) return; const c = call; endCall();
     if (miss) msg('📞 ' + c.n.displayName, T.missed, c.u);
     else if (c.log.length > 1) remember(c.u, c.log.at(-1)[1]);
-    if (sv.voice) window.speechSynthesis?.cancel();
     if (open && !c.restore) toggle(false);
-    if (open) render(); else view.textContent = '';
+    if (open) {
+      render();
+      const input = view.querySelector('#ph-say');
+      if (input && c.draft) input.value = c.draft;
+    } else view.textContent = '';
   }
   const acceptMeeting = c => {
     if (call !== c || c.s !== 'on') return;
@@ -1102,24 +1125,37 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     }
     if (c !== call) return;
     response ||= '잘 못 들었어요. 한 번 더 말해 줄래요?';
-    c.log.push([false, response]); c.busy = false; render(); speak(response);
+    c.log.push([false, response]); c.busy = false; render(); speak(response, c.speaker);
   }
   const duration = c => {
     const sec = F((Date.now() - c.at) / 1e3);
     return T.onCall + ' ' + F(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
   };
+  const receiver = '<svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true" fill="currentColor"><path d="M6.2 2H4a2 2 0 0 0-2 2c0 9.8 8.2 18 18 18a2 2 0 0 0 2-2v-2.3a2 2 0 0 0-1.5-2l-3.6-.9a2 2 0 0 0-2 .6l-1.5 1.7a14.8 14.8 0 0 1-6.5-6.5l1.7-1.5a2 2 0 0 0 .6-2l-.9-3.6A2.1 2.1 0 0 0 6.2 2Z"/></svg>';
   const callView = () => {
     const c = call, n = c.n;
-    const head = `<div class="call ${c.s}"><i>${face(n)}</i><b>${esc(n.displayName)}</b><small>${c.s === 'ring' ? T.calling : duration(c)}</small>`;
-    if (c.s === 'ring') return head + `<div class=cbt><button class=no data-k=${A(() => hang(1))}>📵<span>${T.decline}</span></button><button class=yes data-k=${A(() => answer(c))}>📞<span>${T.accept}</span></button></div></div>`;
-    const preset = i => btn(c.lines[i], () => reply(c, c.lines[i], c.lines[i + 1]), 'k');
-    const choices = c.log.length > 1 ? '' : !c.sp ? preset(1) + preset(3)
-      : btn(f('meetGo', { p: esc(c.sp.name), d: dist(dd(c.sp)) }) + ' (~' + hm(c.sp.end) + ')', () => acceptMeeting(c), 'g')
-        + btn(T.later, () => hang(), 'k');
-    return head + '<div class=dialog aria-live=polite>' + c.log.map(([me, t]) => `<div class="cq cb${me ? ' me' : ''}">${esc(t)}</div>`).join('')
-      + (c.busy ? '<div class=cb>...</div>' : '') + '</div>' + choices
-      + `<form class=cin><input maxlength=120 autocomplete=off placeholder="${T.sayPh}" ${c.busy ? 'disabled' : ''}><button>${T.send}</button></form>`
-      + btn('통화 종료', () => hang(), 'end') + '</div>';
+    const name = n.displayName || '';
+    const status = c.s === 'ring' ? T.calling : c.s === 'dial' ? T.dialing : duration(c);
+    const head = `<div class="call ${c.s}" style="--who:${mh(c.u) % 360}"><i aria-hidden="true">${esc(name.slice(-2))}</i><b>${esc(name)}</b><small>${status}</small>`;
+    if (c.s === 'ring') return head + `<div class=cbt><button class=no data-k=${A(() => hang(1))}>${receiver}<span>${T.decline}</span></button><button class=yes data-k=${A(() => answer(c))}>${receiver}<span>${T.accept}</span></button></div></div>`;
+    const end = btn(receiver + '통화 종료', () => hang(), 'end');
+    if (c.s === 'dial') return head + end + '</div>';
+    const preset = i => btn(esc(c.lines[i]), () => reply(c, c.lines[i], c.lines[i + 1]), 'k');
+    const choices = c.sp
+      ? btn(f('meetGo', { p: esc(c.sp.name), d: dist(dd(c.sp)) }) + ' (~' + hm(c.sp.end) + ')', () => acceptMeeting(c), 'g')
+        + btn(T.later, () => hang(), 'k')
+      : c.log.length > 1 ? '' : preset(1) + preset(3);
+    const toggleSpeaker = () => {
+      sv.speaker = c.speaker = !c.speaker; save();
+      view.querySelector('.speaker').setAttribute('aria-pressed', String(c.speaker));
+      if (c.speaker) speak(c.log.findLast(row => !row[0])[1], true);
+      else window.speechSynthesis.cancel();
+    };
+    const speaker = window.speechSynthesis ? `<button class=speaker aria-pressed="${c.speaker}" data-k=${A(toggleSpeaker)}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M11 4 5 9H2v6h3l6 5Z" fill="currentColor"/><path d="M15 9q3 3 0 6m3-10q7 7 0 14"/></svg>${T.speaker}</button>` : '';
+    return head + '<div class=dialog role=log aria-live=polite>' + c.log.map(([me, t]) => `<div class="cb${me ? ' me' : ''}">${esc(t)}</div>`).join('')
+      + (c.busy ? '<div class="cb dots"><i></i><i></i><i></i></div>' : '') + '</div><div class=answers>' + choices + '</div>'
+      + `<form class=cin><input maxlength=120 aria-label="${T.talkHint}" autocomplete=off placeholder="${T.talkHint}" ${c.busy ? 'disabled' : ''}><button ${c.busy ? 'disabled' : ''}>${T.send}</button></form>`
+      + '<div class=controls>' + speaker + end + '</div></div>';
   };
   const contact = () => {
     const npc = G.npc; if (sv.dnd || !npc?.who || call || appointment || trip) return;
