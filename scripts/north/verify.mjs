@@ -46,7 +46,7 @@ for (const layer of layers) {
 }
 assert.equal(all.size,0);
 console.log(active.size,'verified pages');
-const central=new Set(['study','arch','station','juche','rungrado','ryugyong','theatre','park','island','koryo','yanggakdo']);
+const central=new Set(['study','arch','station','juche','rungrado','ryugyong','theatre','park','island','koryo','yanggakdo','science','atom']);
 const movingParts=new Map();
 const crowns=new Map();
 const grassRanges=new Map();
@@ -713,9 +713,26 @@ function checkSeasons(p,x,z,obj) {
         const snow=show(season),colors=snow.attributes.color.array;
         assert.ok(seen,'Expected site coordinates at the snow line');
         assert.deepEqual(colors.subarray(0,start*3),original.subarray(0,start*3));
-        assert.ok(grass(colors).some((v,i)=>i%3===2&&v>.63&&v>grass(bare)[i]+.32));
         assert.equal(snow.drawRange.count,cut);
         assert.equal(show(season),snow);
+        // At the same snow line a low garden sees much less snow than a
+        // high pass. Settled snow can cover the flat parts at either site.
+        game.weather.snowCover=1;
+        show();
+        const deep=show(season).attributes.color.array;
+        const {position,normal}=snow.attributes;
+        const step=THREE.MathUtils.smoothstep;
+        let flat=0;
+        for(let v=start;v<cut;v++) {
+          const slope=step(Math.abs(normal.getY(v)),.45,.88);
+          const depth=.85*step(p.y+position.getY(v),0,150);
+          const i=v*3+2,delta=slope*(.96-bare[i]);
+          assert.ok(Math.abs((colors[i]-bare[i])-depth*delta)<1e-5,p.key+' snow line');
+          assert.ok(Math.abs((deep[i]-bare[i])-delta)<1e-5,p.key+' snow cover');
+          if(slope===1&&delta>.32)flat++;
+        }
+        assert.ok(flat>0,p.key+' has an exposed level patch');
+        assert.deepEqual(deep.subarray(0,start*3),original.subarray(0,start*3));
       } finally {
         game.weather=before;
       }
@@ -872,6 +889,14 @@ for(const p of heritage) {
       [12.318,14.922,0.012],[12.318,1.036,6.214],[12.318,-1.22,6.214],[4.46,-1.22,6.214],[4.477,0.694,6.214],
       [3.862,1.268,6.214],[-1.491,1.201,6.214],[-3.122,1.781,6.214],[-3.122,-1.758,6.89]]);
     await crossSite(p,nearby,[[-8.529,-0.432,6.89],[-3.122,-0.432,6.89],[2.121,-0.432,6.89]]);
+  }
+  if(p.key==='tongsin') {
+    const [far,near]=counts.get(p.key);
+    assert.ok(far>0&&near>far*3);
+    assert.ok(p.walks.length>=50);
+    // The two arcades sit at different levels above the riverbank path.
+    await checkStairs(p,nearby,-128.27,57.5,55.83,.6);
+    await checkStairs(p,nearby,123.88,52,51.1,.29);
   }
   if(p.key==='mansuBridge')await checkCrossings(w,manifest,local,p,world,boxes);
   if(p.key==='songdowonLake') {

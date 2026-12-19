@@ -12,6 +12,7 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { decodeChunk, decodeTerrainTile } from '../src/chunk-decode.js';
 import { decodeTerrainOverview, decodeHLOD, decodeMapRoads, unpackChunkIndex } from '../src/chunk-format.js';
+import { encodeMapRoads } from './lib/map-road-codec.mjs';
 import { parseTransitPoints } from '../src/transit-points.js';
 
 const DIST = path.resolve(process.argv[2] || path.join(import.meta.dirname, '..', 'dist')), dir = path.join(DIST, 'chunks');
@@ -169,15 +170,7 @@ if (fs.existsSync(dir)) for (const f of fs.readdirSync(dir)) {
 {
   const p = path.join(dir, 'manifest.json'), m = JSON.parse(fs.readFileSync(p, 'utf8'));
   if (Array.isArray(m.mapRoads)) {
-    const out = [], v = x => { x = x < 0 ? -x * 2 - 1 : x * 2; do { const b = x % 128; x = Math.floor(x / 128); out.push(x ? b | 128 : b); } while (x); };
-    v(m.mapRoads.length);
-    for (const r of m.mapRoads) {
-      const w = Math.round(r[1] * 10);
-      if (Math.abs(r[1] * 10 - w) > 1e-6 || r.length % 2 || r.slice(2).some(q => q !== Math.round(q))) throw new Error('mapRoads: unexpected value');
-      v(r[0]); v(w); v((r.length - 2) / 2);
-      for (let i = 2, x = 0, z = 0; i < r.length; i += 2) { v(r[i] - x); v(r[i + 1] - z); x = r[i]; z = r[i + 1]; }
-    }
-    const bin = Buffer.from(out);
+    const bin = encodeMapRoads(m.mapRoads);
     if (JSON.stringify(decodeMapRoads(new Uint8Array(bin))) !== JSON.stringify(m.mapRoads)) throw new Error('map-roads round trip mismatch');
     const before = zlib.gzipSync(JSON.stringify(m)).length;
     delete m.mapRoads; m.mapRoadsBin = 'map-roads.bin';

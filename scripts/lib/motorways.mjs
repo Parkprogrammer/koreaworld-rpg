@@ -128,7 +128,7 @@ export async function motorwayPaths(file,survey) {
       r.one ? max(54,10+34*lanes) : min(340,10+34*(lanes+(r.back||lanes)));
     const fl=REGIONAL_ROUTED | (r.one?RFLAG_ONEWAY:0) | (r.tunnel?REGIONAL_UNDERPASS:r.bridge?RFLAG_BRIDGE:0);
     const ends=[service.local.get(r.ids[0]),service.local.get(r.ids.at(-1))];
-    list.push({c:r.access?3:r.link?1:0,fl,w10,pts:r.pts,ends});
+    list.push({c:r.access?3:r.link?1:0,fl,w10,pts:r.pts,ends,ref:r.id});
   }
   return {list,stats};
 }
@@ -156,6 +156,32 @@ export function easeEnd(p,e,X,Z) {
     if(hypot(u,v)<.25 || a*u+b*v<.74*hypot(a,b)*hypot(u,v))return;
   }
   return q;
+}
+
+// Split a crossing of the Seoul coverage mask at the 500 m boundary.
+// Do not split an ordinary interior segment just because its tile changes.
+export function carriagewayParts(x,z,X,Z,usable) {
+  const r=[0,1];
+  for(const [a,b] of [[x,X],[z,Z]])if(floor(a/500)!==floor(b/500)) {
+    const k=500*floor(max(a,b)/500),t=(k-a)/(b-a);
+    if(t>0 && t<1)r.push(t);
+  }
+  const locate=t=>[dm(x+t*(X-x)),dm(z+t*(Z-z))];
+  const out=[];
+  let open=-1;
+  r.sort((a,b)=>a-b);
+  for(let i=1;i<r.length;i++) {
+    const [a,b]=locate(r[i-1]),[c,d]=locate(r[i]);
+    if(a===c && b===d)continue;
+    if(usable(floor((a+c)/1000),floor((b+d)/1000))) {
+      if(open<0)open=r[i-1];
+    } else if(open>=0) {
+      out.push([...locate(open),a,b]);
+      open=-1;
+    }
+  }
+  if(open>=0)out.push([...locate(open),X,Z]);
+  return out;
 }
 
 export function fitMotorways(tiles,list,usable) {
@@ -237,15 +263,16 @@ export function fitMotorways(tiles,list,usable) {
       const x=p[i-2],z=p[i-1],dx=p[i]-x,dz=p[i+1]-z;
       const n=ceil(hypot(dx,dz)/280);
       for(let j=0;j<n;j++) {
-        const A=dm(x+j*dx/n),B=dm(z+j*dz/n),C=dm(x+(j+1)*dx/n),D=dm(z+(j+1)*dz/n);
-        const tx=floor((A+C)/1000),tz=floor((B+D)/1000);
-        if(!usable(tx,tz)) {road=null;continue;}
-        if(!road || tx!==a || tz!==b || road.pts.length>=240) {
-          a=tx;b=tz;
-          road={c:r.c,fl:r.fl,w10:r.w10,pts:[A,B]};
-          pieces.push({road,tx,tz});
+        const ends=[dm(x+j*dx/n),dm(z+j*dz/n),dm(x+(j+1)*dx/n),dm(z+(j+1)*dz/n)];
+        for(const [A,B,C,D] of carriagewayParts(...ends,usable)) {
+          const tx=floor((A+C)/1000),tz=floor((B+D)/1000);
+          if(!road || tx!==a || tz!==b || road.pts.length>=240 || road.pts.at(-2)!==A || road.pts.at(-1)!==B) {
+            a=tx;b=tz;
+            road={c:r.c,fl:r.fl,w10:r.w10,pts:[A,B],ref:r.ref};
+            pieces.push({road,tx,tz});
+          }
+          road.pts.push(C,D);
         }
-        road.pts.push(C,D);
       }
     }
   }

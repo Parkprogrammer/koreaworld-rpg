@@ -1,5 +1,5 @@
-import { PI, TAU, sin, cos, TEX } from './model-kit.mjs';
-const pale=0xe4e1d3, silver=0xc6d2d5, beam=0xecf2ea, teal=0x597d89;
+import { PI, TEX } from './model-kit.mjs';
+const pale=0xe4e1d3, silver=0xc6d2d5;
 const signs=[-1,1];
 
 export { ryugyong } from './pyramid.mjs';
@@ -43,41 +43,4 @@ export function tv(m) {
   for(let i=0;i<10;i++)m.disc(0,0,i===9?.32:.68,106+i*4.4,106+(i+1)*4.4,i%2?0xb73d36:0xe7e2cf,10);
 }
 
-function dome(m,x,z,r,y,h){
-  for(let i=0;i<7;i++){
-    const a=i/7*PI/2,b=(i+1)/7*PI/2;
-    m.ring(x,z,r*cos(a),r*cos(a),y+h*sin(a),r*cos(b),r*cos(b),y+h*sin(b),0x537787,32,null);
-  }
-}
-
-export function science(m){
-  function pod(x,z,r,base,y,head) {
-    m.ring(x,z,r*.78,r*.78,base,r,r,y,0x8baeb5,44,beam,0,TEX.glass,7);
-    m.ring(x,z,r*1.09,r*1.09,y,r*.81,r*.81,y+2.6,pale,44);
-    m.ring(x,z,r*.91,r*.91,y-1,r*1.08,r*1.08,y,teal,44);
-    for(let i=0;i<28;i++)for(const s of signs){
-      const a=i*TAU/28,b=a+s*.09;
-      m.beam([x+r*.8*cos(a),base,z+r*.8*sin(a)],[x+r*1.012*cos(b),y,z+r*1.012*sin(b)],1.04,beam);
-    }
-    dome(m,x,z,r*.44,y+2.6,head);
-  }
-  for(let j=0;j<3;j++){
-    const x=61*cos(j*TAU/3+.4), z=61*sin(j*TAU/3+.4);
-    pod(x,z,34,0,23,7);
-    m.rect(x,z,46,46,24);
-  }
-  m.disc(0,0,51,-5,19,0xb9c7c8,42);
-  pod(0,0,51,17,46,16.4);
-  m.rect(0,0,69,69,46);
-}
-
-export function atom(m){
-  m.box(0,0,57,39,-5,7,0xd6d5cf,TEX.office,4,4);
-  m.rect(0,0,36,28,98);
-  m.ring(0,0,20,15,5,20,15,96,0x718b94,24,silver,0,TEX.glass,24);
-  for(let j=0;j<24;j++)m.ring(0,0,21,16,6+j*3.8,21,16,6+j*3.8+1,pale,24);
-  m.ring(0,0,22,17,93,22,17,96.5,pale,24);
-  for(const s of signs) m.box(8*s,0,1.5,31,5,99,pale);
-  m.ring(0,0,23,18,99,23,18,100,pale,24);
-  dome(m,0,0,9,100,10);
-}
+export { science, atom } from './science-hall.mjs';

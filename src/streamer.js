@@ -1138,7 +1138,7 @@ export function createDeckSampler(loaded, committedCount) {
       }
       // 이어진 경사로에서 다른 조각 끝점이 차폭만큼 넘어와 수평 턱을 만들지 않게 한다.
       // 같은 높이 범위(pickY의 1.4m) 안에서만 투영 거리를 비교한다.
-      if ((end || bestEnd) && Ma(wy - best) <= 1.4) {
+      if ((end || bestEnd || dirX || dirZ) && Ma(wy - best) <= 1.4) {
         if (bd >= bestD2) continue;
       } else if (pickY(best, wy, curY) !== wy) continue;
       best = wy; bestD2 = bd; bestEnd = end;

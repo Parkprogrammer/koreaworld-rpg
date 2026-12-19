@@ -109,7 +109,9 @@ import * as donghae from './donghae.mjs';
 import * as seohae from './seohae.mjs';
 import * as ancestors from './ancestors.mjs';
 import * as mountainShrines from './mountain-shrines.mjs';
+import * as tongsin from './tongsin.mjs';
 const heritage = {
+  ...tongsin,
   ...donghae, ...seohae, ...ancestors, ...mountainShrines,
   ...eastGarden,
   ...royalGrounds, ...northernForts, ...valleySights, ...capitalHeritage, ...westernArt, ...kaesongWalls,

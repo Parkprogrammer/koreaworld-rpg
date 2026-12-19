@@ -43,18 +43,28 @@ assert.equal(pickShop([{ name: 'A', k: 'cafe', sx: 300, sz: 0, sign: 1 }, { name
   const LG = createLifeGoals(g, ci), S = {}, tick = async () => { S.t = 0; await new Promise(r => setTimeout(r, 0)); return LG.track(S, 'cafe_break', 0, 0, 14, 5000, 5000); }; // 플레이어가 멀리 있어 간판을 기다리지 않는다
   await tick(); await tick();
   assert.equal(S.s?.name, '카페가', 'list-only cafe while no signs are coming');
-  st8.set('0,0', 2); // 가 청크 간판을 다 만들었는데 '카페가' 간판이 없다 -> 빼고 나
-  assert.equal((await tick())?.name, '카페나');
-  st8.set('0,0', 0); // 가 청크가 시야 밖으로 나가도 다시 고르지 않는다
-  assert.equal((await tick())?.name, '카페나', 'rejected shop never returns');
-  meshes.push({ userData: { signInfo: [[530, 110, 3, '카페나', 0, 0, 1, 1], [560, 100, 3, '카페다', 0, 0, 1, 1]] } }); st8.set('1,0', 2);
-  const r = await tick();
-  assert.ok(r.sign && r.name === '카페나' && Math.hypot(r.sx - 530, r.sz - 110) < 1, 'refined to the same-name sign within 60 m');
-  meshes.length = 0; st8.set('1,0', 0);
-  assert.equal((await tick())?.name, '카페나', 'a signed goal stays after its chunk streams out');
-  // 간판이 곧 실릴 청크(플레이어 640 m 안)가 있으면 간판 없는 가게를 고르지 않고 기다린다
+  // 16차: 가 청크 간판을 다 만들었는데 '카페가' 간판도, 60 m 안 다른 카페 간판도 없다 -> 목록 자리를 지킨다 (멀리 튀지 않는다)
+  st8.set('0,0', 2);
+  assert.equal((await tick())?.name, '카페가', 'no sign within 60 m: keep the list spot, never jump far');
+  st8.set('0,0', 0);
+  assert.equal((await tick())?.name, '카페가', 'held goal stays');
+  // 60 m 안 같은 이름 간판으로 다듬는다
+  const ms = [], s8 = new Map(), L3 = createLifeGoals({ streamer: { root: { children: [{ children: ms }] }, signState: (tx, tz) => s8.get(tx + ',' + tz) || 0, shopsAt: (tx, tz) => lists[tx + ',' + tz] || [] } }, ci), S3 = {};
+  const t3 = async () => { S3.t = 0; await new Promise(r => setTimeout(r, 0)); return L3.track(S3, 'cafe_break', 0, 0, 14, 5000, 5000); };
+  await t3(); await t3();
+  assert.equal(S3.s?.name, '카페가');
+  ms.push({ userData: { signInfo: [[130, 110, 3, '카페가', 0, 0, 1, 1], [100, 104, 3, '카페라', 0, 0, 1, 1]] } }); s8.set('0,0', 2);
+  const r = await t3();
+  assert.ok(r.sign && r.name === '카페가' && Math.hypot(r.sx - 130, r.sz - 110) < 1, 'refined to the same-name sign within 60 m');
+  ms.length = 0; s8.set('0,0', 0);
+  assert.equal((await t3())?.name, '카페가', 'a signed goal stays after its chunk streams out');
+  // 같은 이름 간판이 없으면 60 m 안 같은 종류 간판 가게로 한 번만
+  const ms4 = [], L4 = createLifeGoals({ streamer: { root: { children: [{ children: ms4 }] }, signState: () => 2, shopsAt: () => [] } }, ci), S4 = { s: { name: '카페가', k: 'cafe', x: 100, z: 100 }, t0: Date.now() };
+  ms4.push({ userData: { signInfo: [[140, 100, 3, '카페라', 0, 0, 1, 1], [100, 300, 3, '카페마', 0, 0, 1, 1]] } });
+  assert.equal(L4.track(S4, 'cafe_break', 0, 0, 14, 5000, 5000)?.name, '카페라', 'moves once to a signed cafe within 60 m');
+  // 간판이 곧 실릴 청크(플레이어 640 m 안)가 있어도 기다리지 않고 목록 가게를 바로 보인다 (16차: '근처 가게 찾는 중' 17 ~ 30초)
   const g2 = { streamer: { root: { children: [] }, signState: () => 1, shopsAt: () => [[100, 100, 0, 0, '카페가']] } }, L2 = createLifeGoals(g2, ci), S2 = {};
   for (let i = 0; i < 3; i++) { S2.t = 0; await new Promise(r => setTimeout(r, 0)); L2.track(S2, 'cafe_break', 0, 0, 14, 0, 0); }
-  assert.equal(S2.s, undefined, 'waits for signs that are about to load');
+  assert.equal(S2.s?.name, '카페가', 'shows the nearest listed shop at once while signs load');
 }
 console.log('[PASS] life-goal: meal, cafe and errand goals pick an open shop of the right kind near the slot place (signed shops first, never home)');
