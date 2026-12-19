@@ -67,7 +67,9 @@ console.log('kpass ok');
 // 폰 지하철 앱 결제도 K-패스 기록(kpRec), 두 경로 모두
 {
   const ph = fs.readFileSync(new URL('../public/phone/phone.js', import.meta.url), 'utf8');
-  assert.equal((ph.match(/pay\(res\.fare, T\.subway\)\) \{ kpRec\(res\.fare\);/g) || []).length, 2);
+  // 폰 개편(70a9986e) 뒤 탑승 결제 경로는 하나다. 경로가 몇이든 지하철 결제마다 바로 kpRec가 따라야 한다.
+  const pays = (ph.match(/pay\(res\.fare, T\.subway\)/g) || []).length;
+  assert.ok(pays >= 1 && (ph.match(/pay\(res\.fare, T\.subway\)\) \{ kpRec\(res\.fare\);/g) || []).length === pays, `every subway payment records the K-pass (${pays})`);
   assert.match(ph, /const s0 = ldJ\('seoulworld-rpg\.kpass\.v1', null\)[^\n]+\n\s+const \{ s, done \} = KP\.kpassAdd\(s0, w,/);
   console.log('kpass phone subway ok');
 }
