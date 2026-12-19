@@ -22,7 +22,7 @@ export function softenHighlights(shader, surface) {
 function punchedWindows(shader) {
   softenHighlights(shader, 'stone');
   const hook = '#include <emissivemap_fragment>';
-  shader.fragmentShader = shader.fragmentShader.replace(hook, hook + `
+  shader.fragmentShader = shader.fragmentShader.replace(hook, hook + /* glsl */ `
   vec2 pane = vUv * vec2(255./128.,1.);
   vec2 fw = max(fwidth(pane),vec2(.002));
   if (vUv.x < .6) {
@@ -59,7 +59,7 @@ function punchedWindows(shader) {
 function coatedGlazing(shader) {
   softenHighlights(shader, 'wall');
   const end = '#include <lights_fragment_end>';
-  shader.fragmentShader = shader.fragmentShader.replace(end, end + `
+  shader.fragmentShader = shader.fragmentShader.replace(end, end + /* glsl */ `
 #if NUM_HEMI_LIGHTS > 0
   reflectedLight.indirectDiffuse += diffuseColor.rgb * hemisphereLights[0].skyColor * .72;
 #endif
@@ -73,16 +73,16 @@ function pearlGlazing(shader, time) {
   shader.uniforms.uScreenTime = time;
   const common = '#include <common>';
   shader.vertexShader = shader.vertexShader
-    .replace(common, `#include <common>
+    .replace(common, /* glsl */ `#include <common>
 uniform float uScreenTime;
 varying float vSweep;`)
-    .replace('#include <begin_vertex>', `#include <begin_vertex>
+    .replace('#include <begin_vertex>', /* glsl */ `#include <begin_vertex>
   vec3 facadePoint = (modelMatrix * vec4(transformed, 1.)).xyz;
   vSweep = .5 + .5 * sin(dot(facadePoint, vec3(.094, -.092, -.062)) - uScreenTime * .18);`);
   shader.fragmentShader = shader.fragmentShader
-    .replace(common, `#include <common>
+    .replace(common, /* glsl */ `#include <common>
 varying float vSweep;`)
-    .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+    .replace('#include <emissivemap_fragment>', /* glsl */ `#include <emissivemap_fragment>
   float edge = 1. - abs(dot(normal, normalize(vViewPosition)));
   diffuseColor.rgb *= mix(vec3(.92, 1., 1.), vec3(1.19, .9, .96), edge);
   totalEmissiveRadiance = mix(totalEmissiveRadiance, totalEmissiveRadiance.brg, vSweep);`);
@@ -93,9 +93,9 @@ varying float vSweep;`)
 function stationScreens(shader, time) {
   shader.uniforms.uScreenTime = time;
   shader.fragmentShader = shader.fragmentShader
-    .replace('#include <common>', `#include <common>
+    .replace('#include <common>', /* glsl */ `#include <common>
 uniform float uScreenTime;`)
-    .replace('#include <emissivemap_fragment>', `
+    .replace('#include <emissivemap_fragment>', /* glsl */ `
 #ifdef USE_EMISSIVEMAP
   vec3 nextFrame = texture2D(emissiveMap, vEmissiveMapUv).rgb;
   float phase = step(.75, vEmissiveMapUv.y) * 2.4 + 1.3;
@@ -118,14 +118,14 @@ function stationDial(shader) {
     },
   };
   shader.fragmentShader = shader.fragmentShader
-    .replace('#include <common>', `#include <common>
+    .replace('#include <common>', /* glsl */ `#include <common>
 uniform float uClockHour;
 float handDistance(vec2 p, float turns, float radius) {
   float angle = 6.2831853 * turns;
   vec2 d = vec2(sin(angle), -cos(angle));
   return length(p - d * clamp(dot(p, d), -3., radius));
 }`)
-    .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+    .replace('#include <emissivemap_fragment>', /* glsl */ `#include <emissivemap_fragment>
 #ifdef USE_MAP
   vec2 dial = vMapUv * 1024. - vec2(688., 976.);
   float tick = min(handDistance(dial, fract(uClockHour), 34.) - 1.5,

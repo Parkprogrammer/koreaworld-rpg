@@ -164,8 +164,8 @@ function segN(P, i) {
 }
 const rect4 = (x, z, a, b, ux, uz) => PROFILE[9].flatMap(([s, t]) => [x + s * a * ux - t * b * uz, z + s * a * uz + t * b * ux]);
 
-function buildChunkMesh({buffer:buf, lod, roofParts, arch:skip, nbBufs, xw, hd, walls, crossing}) {
-  const isNear = lod == 'near', ch = decodeChunk(buf), noWallDetail = 1e4;
+function buildChunkMesh({ch, structures, lod, roofParts, arch:skip, nbBufs, xw, hd, walls, crossing}) {
+  const isNear = lod == 'near', noWallDetail = 1e4;
   const wallB = geo(noWallDetail), glassB = geo(), shopB = geo(), detB = geo(noWallDetail), roadB = geo(0);
   const dbox = (...a) => box(detB, ...a), yAt = (Y, i, x, z) => Y[i] ?? ht(x, z) + Y;
   const ribbon = (P, w, dy, col, det, jFn, off = 0, uvS = .2, u0 = 0) => {
@@ -295,38 +295,14 @@ function buildChunkMesh({buffer:buf, lod, roofParts, arch:skip, nbBufs, xw, hd, 
     const inP = (x, z, m) => inPoly(x, z, P, m);
     const tv = (i, f) => [mix(cx, P[i * 2], f), mix(cz, P[i * 2 + 1], f)];
     const cb = (pts, x, z, r, y, o) => coll.push(mkC(pts, x - r, z - r, x + r, z + r, y, { ...o, bx: x0, bz: z0 }));
-    const cl = atCh(ST[0]) && z0 >= ST[0][2] && z1 <= ST[0][3] && z1 >= ST[0][4] ? ST.slice(1).find(([a, b, c, d]) => x0 >= a && x1 <= b && z1 - z0 > c && z1 - z0 < d)?.[4] : 0;
-    if (cl) {
-      const ry = gmax + cl, rc = PALETTE[cl == 4 ? 1 : 2], ori = s < 0 ? -1 : 1;
-      cap(P, ry, -1, rc, undefined, cap(P, ry + .3, 1, rc));
-      for (let i = 0; i < n; i++) {
-        const j = (i + 1) % n, ax = P[i * 2], az = P[i * 2 + 1], bx = P[j * 2], bz = P[j * 2 + 1], [ux, uz, L] = sdir(ax, az, bx, bz);
-        if (L >= .05) wq(wallB, ax, az, bx, bz, ry, ry + .3, ori * uz, -ori * ux, rc);
-      }
-      for (let z = z0 + 8; z < z1 - 5; z += isNear ? 16 : 32) {
-        let lo = INF, hi = -INF;
-        for (let i = 0, j = n - 1; i < n; j = i++) {
-          const az = P[j * 2 + 1], bz = P[i * 2 + 1];
-          if ((az > z) != (bz > z)) { const x = mix(P[j * 2], P[i * 2], (z - az) / (bz - az)); lo = min(lo, x); hi = max(hi, x); }
-        }
-        if (hi - lo < 1) continue;
-        for (const f of cl == 6 ? AR[10] : [.5]) {
-          const x = mix(lo, hi, f);
-          if (!inP(x, z)) continue;
-          const y = ht(x, z) - .2;
-          box(wallB, x, y, z, .4, ry - y, .4, PALETTE[3]);
-          if (isNear) coll.push(mkC(rect4(x, z, .2, .2, 1, 0), x - .2, z - .2, x + .2, z + .2, ry));
-        }
-      }
-      continue;
-    }
+    if (atCh(ST[0]) && structures.canopy(ST, P, x0, z0, x1, z1, gmax, s, PALETTE, AR, inP, isNear, coll,
+      cap, wallB, sdir, wq, mix, ht, box, mkC, rect4)) continue;
     const palaceGate = atCh(PG0) && abs(cx + PG0[2]) < 2 && abs(cz + PG0[3]) < 2 &&
       abs(x1 - x0 - PG0[4]) < 1 && abs(z1 - z0 - PG0[5]) < 1;
-    const spec = roofParts?.[bIdx];
-    const fitted = spec && abs(spec.height - h) < .05 && (spec.fitted || (spec.pieces && n === 4));
-    const crown = fitted && spec.pieces ? spec : null;
+    const fitted = roofParts && structures.fit(roofParts[bIdx], h, n);
+    const crown = fitted?.pieces;
     const gc = ht(cx, cz), base = gmin - 1.2, datum = min(gsum / n, gc);
-    const top = max(datum + (crown ? crown.deck : h), gmax + 2.6);
+    const top = max(datum + (fitted?.deck ?? h), gmax + 2.6);
     if (walls?.(b, wallB, isNear && detB, coll, base, top, ht, box, quad, earcut, ax, az, a0, w0, a1, w1, I.roofPalette)) continue;
     const r = hr(3, 3), r2 = rR(cz * 5, cx * 2), norm = !palaceGate && !isFill, jt = x => .93 + x * .14;
     const ov = norm && hitC(I.bldgColors, cx, cz), os = i => ov.slice(i, i + 3);
@@ -514,24 +490,7 @@ function buildChunkMesh({buffer:buf, lod, roofParts, arch:skip, nbBufs, xw, hd, 
     if (sh >= n * .4) DQ.length = q0;
     if (!gw) cap(P, top, 1, rc, roofIsGiwa ? -noWallDetail : noWallDetail);
 
-    // An open crown is part of the silhouette, even outside GLB range.
-    // Bilinear coordinates follow all four surveyed corners, including
-    // the skew at either end. Keep the shop and address on the lower lot.
-    if (crown) {
-      const vertex = (u, v) => [0, 1].map(i => mix(mix(P[6+i], P[i], u), mix(P[4+i], P[2+i], u), v));
-      for (const [a, b, c, d, low, high, tint] of crown.pieces) {
-        const Q = [...vertex(a,b), ...vertex(c,b), ...vertex(c,d), ...vertex(a,d)];
-        const y0 = datum + low, y1 = datum + high;
-        for (let i = 0; i < 8; i += 2) {
-          const j = (i + 2) % 8;
-          const [dx, dz] = sdir(Q[i], Q[i+1], Q[j], Q[j+1]);
-          wq(wallB, Q[i], Q[i+1], Q[j], Q[j+1], y0, y1, dz, -dx, tint);
-        }
-        if (high === crown.height) cap(Q, y1, 1, rc);
-        if (low > crown.deck) cap(Q, y0, -1, tint);
-        if (isNear) coll.push(mkC(Q, ...polyBB(Q), y1, { bx: x0, bz: z0, rt: y0 }));
-      }
-    }
+    if (crown) structures.spans(fitted, P, x0, z0, datum, wallB, rc, isNear && coll, cap, sdir, wq, mix, mkC, polyBB);
 
     // A fitted plant room already has an aligned footprint in the landmark.
     const core = isNear && !fitted && !isFill && !hipRise && bA > 250 && h >= 12 && n >= 4;
@@ -615,10 +574,7 @@ function buildChunkMesh({buffer:buf, lod, roofParts, arch:skip, nbBufs, xw, hd, 
     }
 
     if (isNear) coll.push(mkC(P, x0, z0, x1, z1, top + hipRise, { ridge, k, gw, proceduralFacade, pil: piloti, win: win * rows, sg: SG }));
-    if (isNear && fitted) {
-      coll[coll.length - 1].fittedRoof = true;
-      if (crown) coll[coll.length - 1].openCrown = true;
-    }
+    if (isNear && fitted) structures.mark(coll.at(-1), crown);
   }
 
   const [giAdd, giAt] = grid25();
@@ -975,6 +931,8 @@ self.onmessage = async ({ data: m }) => {
   try {
     // Only KP chunks carry this URL. Await before binding the job's DEM.
     if (m.walls) m.walls = (await import(/* @vite-ignore */ m.walls)).default;
+    const { tx, tz } = m.ch = decodeChunk(m.buffer), [x,z] = PROFILE[6][0];
+    if (m.roofParts || tx === x && tz === z) m.structures = await import(/* @vite-ignore */ new URL('./station-spans.js', import.meta.url));
     activeTiles = [m.demBuf, ...(m.extraDemBufs || [])].filter(Boolean).map(b => decodeTerrainTile(b, 1));
     if (I.overview) activeTiles.push(I.overview);
     const [res, tr] = buildChunkMesh(m);

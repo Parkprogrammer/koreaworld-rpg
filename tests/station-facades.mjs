@@ -207,7 +207,7 @@ for (const [key,heights,owners] of [
   const name = key.replace(',','_');
   const models = new Map(owners.flatMap(([model,indices])=>indices.map(i=>[i,model])));
   const buffer = raw('c_'+name), data = decodeChunk(buffer);
-  self.onmessage({ data:{ type:'build', lod:'near', key, buffer, demBuf:raw('height_4_7'),
+  await self.onmessage({ data:{ type:'build', lod:'near', key, buffer, demBuf:raw('height_4_7'),
     roofParts:manifest.roofParts[key] } });
   assert.ok(built.coll,built.message);
   if (key==='8,15') openCrown();
