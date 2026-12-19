@@ -193,7 +193,7 @@ export async function create(G) {
     if (eased) ui.toast?.(fill(J.ui.toastE, { n: p.c.displayName }));
     ui.refresh();
   }
-  function possess(p, ui) { ui.close(); G.npc?.liveAs?.(p.c); }
+  function possess(p, ui) { ui.close(); if (p.c.uuid !== G.npc?.life?.n?.uuid) G.npc?.liveAs?.(p.c); } // 19차 비평: 이미 깃든 사람의 '깃들기'가 말없이 나로 돌아갔다. 그 글에는 '나로 돌아가기'를 보인다
   // 찾아가기: 거리에 이미 있으면 그 사람을 따라가는 길 안내, 아니면 거리 명단이 그 사람을 세울 자리(npc.whereNow)로. 집에 있으면 알려만 준다
   function seek(p, ui) {
     const n = G.npc, c = p.c, ag = n?.active?.find(a => a.npc?.uuid === c.uuid), O = G.manifest?.origin;
@@ -250,7 +250,7 @@ export async function create(G) {
           + `<div class=fd-a><button data-k=${A(() => { lk ? delete sv.l[p.id] : (sv.l[p.id] = 1); save(); ui.refresh(); })}>${lk ? '❤️' : '🤍'}${likes ? ' ' + likes : ''}</button>`
           + `<button${cm ? ' disabled' : ''} data-k=${A(() => warm(p, ui))}>💬 ${esc(L(J.ui.warm))}${cm ? ' 1' : ''}</button>`
           + (p.ps || !need || !J.ui.seek ? '' : `<button class=fd-p data-k=${A(() => seek(p, ui))}>📍 ${esc(L(J.ui.seek))}</button>`)
-          + (p.ps ? '' : `<button class=fd-p data-k=${A(() => possess(p, ui))}>👤 ${esc(L(J.ui.possess))}</button>`) + '</div>'
+          + (p.ps ? '' : c.uuid === G.npc?.life?.n?.uuid ? `<button class=fd-p data-k=${A(() => { ui.close(); G.npc?.liveAs?.(void 0); })}>↩ ${esc(L(J.ui.back || '나로 돌아가기'))}</button>` : `<button class=fd-p data-k=${A(() => possess(p, ui))}>👤 ${esc(L(J.ui.possess))}</button>`) + '</div>'
           + (cm ? `<div class=fd-r><b>${esc(L(J.ui.me))}</b> <span translate="no">${esc(L(myC[hs('c' + p.id) % myC.length]))}</span><br><b translate="no">${esc(L(c.displayName))}</b> <span translate="no">${esc(L(rep[hs('r' + p.id) % rep.length]))}</span></div>` : '') + '</div>';
       }).join('');
       return h + note(L(J.ui.fic));

@@ -2,3 +2,4 @@
 import '../scripts/north/verify.mjs';
 await import('./north-homes.mjs');
 await import('./north-pages.mjs');
+await import('./north-studies.mjs');

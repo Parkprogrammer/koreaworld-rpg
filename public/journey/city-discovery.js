@@ -3468,7 +3468,14 @@ body.ui-z #city-quiz{scale:var(--uiz);transform-origin:100% 50%}
 body:is(.photo-mode,.ui-modal,.ui-quiet) #city-quiz,
 body:has(#ui-nearby[open],#journey-yut-board.on,#ui-menu.open,#ui-place[open]) #city-quiz{visibility:hidden!important;pointer-events:none}
 body.mb-touch #city-quiz{left:calc(12px + var(--mb-l,0px));right:auto;width:min(250px,calc(100vw - 100px));top:calc(200px + var(--mb-t,0px));bottom:auto;max-height:calc(100vh - 380px);transform:translateY(8px);font-size:12px}body.mb-touch:has(#city-quiz.on) #journey-radio{visibility:hidden;opacity:0}body.mb-touch #city-quiz.on{transform:none}@media (orientation:landscape){body.mb-touch #city-quiz{left:50%;width:min(230px,36vw);top:calc(56px + var(--mb-t,0px));max-height:calc(100vh - 175px);transform:translate(-50%,8px)}body.mb-touch #city-quiz.on{transform:translate(-50%,0)}}
-body.mb-touch #city-quiz .qz-h{display:none}`;
+/* The quiz sits at the centre of a landscape phone. Keep a simultaneous
+   travel reward to its left, including the inset and the card padding. */
+body.mb-land:has(#city-quiz.on) #toast{max-width:min(420px,calc(50vw - 140px - var(--mb-l,0px)))!important}
+body.mb-touch #city-quiz .qz-h{display:none}
+body.mb-touch:has(#city-quiz.on) #ui-nearby:not([open]){visibility:hidden!important}
+body.mb-touch:has(#city-quiz.on,#journey-radio.on,#city-banner.on) #god-wish{visibility:hidden!important}
+body.mb-touch:has(#city-banner.on) :is(#ui-nearby:not([open]),#toast){visibility:hidden!important}
+body.mb-touch #city-banner:not(.on){transition:none;visibility:hidden}`; // 도착 배너(5초)가 도착 알림('📍 제주')과 같은 말을 하므로 그동안 알림과 칩을 숨긴다 // 19차 비평: 폰에서 반쯤 비치는 퀴즈 카드 밑으로 '주변 활동' 칩이 보였다. 퀴즈가 떠 있는 동안(15초까지) 숨긴다
   D.head.appendChild(qcss);
   const qel = Object.assign(D.createElement('div'), { id: 'city-quiz' });
   // 화면 읽기: 저절로 뜨는 문제라 초점을 뺏지 않는 이름 있는 영역 + 정중한 알림(문제와 결과를 읽어 줌). 보기 단추는 Tab 으로 닿고 1~3 키도 그대로
@@ -3961,8 +3968,10 @@ body.photo-mode #view-hint{display:none}`;
     const at = ev.at;
     if (at && at.id !== sunHint && !ev.done && !ev.stamped) {
       const rise = at.kind === 'rise', t = sun.todayTime(at, now);
-      toast?.(rise ? `🌅 ${at.name}: 해돋이 명소예요. T 키로 아침 시간대로 바꾸고 동쪽 바다를 바라보면 도장 (실제 오늘 해돋이 ${t}, 계산)`
-        : `🌇 ${at.name}: 해넘이 명소예요. T 키로 노을 시간대로 바꾸고 서쪽 바다를 바라보면 도장 (실제 오늘 해넘이 ${t}, 계산)`);
+      // 19차 비평: 키보드 없는 폰에 'T 키' 안내가 떴다. 터치면 미니맵 옆 시계를 누르라고
+      const tk = D.body?.classList?.contains?.('mb-touch');
+      toast?.(rise ? (tk ? `🌅 ${at.name}: 해돋이 명소. 시계를 눌러 아침으로 바꾸고 동쪽을 보면 도장 (오늘 해돋이 ${t})` : `🌅 ${at.name}: 해돋이 명소예요. T 키로 아침 시간대로 바꾸고 동쪽 바다를 바라보면 도장 (실제 오늘 해돋이 ${t}, 계산)`)
+        : tk ? `🌇 ${at.name}: 해넘이 명소. 시계를 눌러 노을로 바꾸고 서쪽을 보면 도장 (오늘 해넘이 ${t})` : `🌇 ${at.name}: 해넘이 명소예요. T 키로 노을 시간대로 바꾸고 서쪽 바다를 바라보면 도장 (실제 오늘 해넘이 ${t}, 계산)`);
     }
     sunHint = at ? at.id : null;
     if (ev.stamped) {
@@ -4031,8 +4040,12 @@ body.photo-mode #view-hint{display:none}`;
     if (panelOpen) return;
     radioLast = r;
     radio.innerHTML = `<b>${esc(r.title)}</b>` + r.lines.map(l => `<div>${l.icon} <span>${esc(l.text)}</span></div>`).join('');
-    radio.classList.add('on'); clearTimeout(radioT); radioT = setTimeout(() => radio.classList.remove('on'), ms);
+    radio.classList.add('on'); clearTimeout(radioT); radioT = setTimeout(() => { radio.classList.remove('on'); radioT = setTimeout(() => { if (!radio.classList.contains('on')) radio.innerHTML = ''; }, 600); }, ms);
+    radioCity = delayed.city;
   }
+  // 19차 비평: 서귀포에 '부산 지역 라디오' 카드가 남았다. 그 도시를 떠나면(순간이동 포함) 바로 내린다
+  let radioCity = null;
+  (setInterval(() => { const p = G?.st?.pos; if (!p) return; const here = core.cityAt(p.x, p.z)?.id; if (quiz && !quiz.done && quiz.city && here !== quiz.city) closeQuiz(); /* 떠난 도시의 퀴즈도 내린다 (묻지 않은 것으로) */ if (radio.classList?.contains?.('on') && radioCity && here !== radioCity) { clearTimeout(radioT); radio.classList.remove('on'); radio.innerHTML = ''; delayed = null; } }, 700))?.unref?.(); // 500 ms 주기는 시험이 본 순찰(poll)로 잡으므로 다른 주기
   // 오늘의 도시(today-core.js): 지금 있는 지방 도시, 서울이면 가장 가까운 도시. 날씨,장날,축제,야시장,맛은 다른 놀이의 데이터,계산 그대로
   function todayState(city, now = Date.now()) {
     const inCity = (px, pz) => core.cityAt(px, pz)?.id === city.id, K = kstYMD(now), day = 864e5;
