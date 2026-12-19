@@ -1,13 +1,41 @@
 /* [SENTINEL-08] src/quests/index.js injectStyles()의 #quest-styles 런타임 주입에서 정적 CSS로 이전 */
-#quest-hud { position: fixed; top: 50px; left: 264px; max-width: 300px; padding: 8px 13px; font-size: 12.5px; line-height: 1.45; display: none; z-index: 6; pointer-events: auto; }
-@media (max-width: 1120px), (max-height: 640px) {
-  #quest-hud { top: 44px; left: 220px; max-width: 260px; font-size: 12px; }
+#quest-hud {
+  position:fixed; display:none; z-index:8; box-sizing:border-box; pointer-events:auto;
+  width:min(324px,100vw - var(--edge-x,12px) - var(--end-x,12px));
+  left:calc(var(--edge-x,20px) + var(--radar,152px) + 116px); top:var(--edge-y,20px);
+  padding:4px 12px 10px; background:var(--task-bg); border:var(--task-rule); box-shadow:var(--task-shadow);
+  border-radius:14px; color:var(--task-text); font:500 var(--body-type)/1.45 var(--task-font);
+  text-shadow:none; word-break:keep-all; overflow-wrap:anywhere;
 }
-#quest-hud .qh-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-weight: 800; color: #fde68a; }
-#quest-hud .qh-body { color: #e2e8f0; margin-top: 2px; }
-#quest-hud .qh-acts { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
-#quest-hud button { all: unset; cursor: pointer; padding: 3px 9px; border-radius: 99px; font-size: 11.5px; font-weight: 700; background: rgba(59,130,246,.35); border: 1px solid rgba(147,197,253,.4); color: #f8fafc; }
-#quest-hud button:hover { background: rgba(59,130,246,.7); }
+#quest-hud button { all:unset; box-sizing:border-box; cursor:pointer; border-radius:9px; }
+body.explore #quest-hud .qh-top {
+  display:flex; align-items:center; gap:8px; width:100%; font-size:var(--task-title);
+  color:var(--task-text); text-align:left; font-weight:780;
+}
+#quest-hud .qh-top span+span { margin-left:auto; color:var(--task-accent); font-variant-numeric:tabular-nums; white-space:nowrap; }
+#quest-hud .qh-top::after { content:""; flex:none; width:7px; height:7px; margin:0 4px; border:solid var(--task-soft); border-width:0 2px 2px 0; transform:rotate(45deg); }
+#quest-hud .qh-top[aria-expanded=true]::after { transform:rotate(225deg); }
+#quest-hud .qh-body { color:var(--task-soft); }
+#quest-hud .qh-body b { color:var(--task-text); }
+#quest-hud .qh-acts:not([hidden]) { display:flex; gap:var(--control-gap); margin-top:10px; }
+#quest-hud .qh-acts button { flex:auto; padding:4px 8px; color:var(--task-text); background:#ffffff13; text-align:center; }
+body.explore #quest-hud button[data-qact=go] { background:var(--task-text); color:#09121d; min-height:var(--primary-size); }
+#quest-hud button[data-qact=cancel] { background:transparent; color:var(--task-soft); }
+#quest-hud button:hover { box-shadow:inset 0 0 0 1px #a8deff99; }
+body:is(.ui-modal,.photo-mode,.map-open) #quest-hud,
+body:has(#quest-modal[style*="flex"],#ui-menu.open,#ph.on,#hud.xp,#koop-mot-hud,#ui-nearby[open],#koop-bd) #quest-hud { visibility:hidden; }
+@media(max-width:1290px) {
+  body.explore #quest-hud { top:calc(var(--profile-top) + 68px); right:var(--end-x); left:auto; }
+}
+body.explore.mb-port #quest-hud {
+  left:var(--edge-x); right:auto; top:calc(var(--follow-y,var(--hud-top)) + 10px);
+}
+body.explore.mb-port:has(#npc-life-btn) #quest-hud { top:calc(var(--follow-y,var(--hud-top)) + 46px); }
+body.explore.mb-port.road-drive #quest-hud { top:calc(var(--hud-top) + 42px); }
+body.explore.mb-land #quest-hud {
+  right:auto; left:50%; transform:translateX(-50%); top:calc(var(--edge-y) + 46px);
+  max-height:calc(100dvh - 150px); overflow:auto;
+}
 #quest-modal { position: fixed; inset: 0; background: rgba(8,10,14,.78); display: none; align-items: center; justify-content: center; z-index: 9; }
 #quest-modal .qpanel { display: flex; flex-direction: column; zoom: var(--uiz,1); }
 #quest-modal .qhdr { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
@@ -72,3 +100,21 @@ html body #quest-modal .qpanel {
   #quest-modal .qtabs button { flex: none; }
   #quest-modal .qhdr > div { min-width: 0; }
 }
+
+/* Long-form guides and collections need space for sentences and signposts. */
+#quest-modal .world #q-body:is([data-section=cities],[data-section=guide]) {
+  display:grid; grid-template-columns:repeat(auto-fit,minmax(min(310px,100%),1fr));
+  align-items:start; align-content:start; gap:16px; padding-block:16px;
+}
+#quest-modal #q-body:is([data-section=cities],[data-section=guide]) .qcard {
+  min-width:0; padding:16px; gap:12px; word-break:keep-all; overflow-wrap:anywhere;
+}
+#quest-modal #q-body:is([data-section=cities],[data-section=guide]) .qcard > b {font-size:var(--task-title);line-height:1.4}
+#quest-modal #q-body:is([data-section=cities],[data-section=guide]) .qcard small {font-size:var(--body-type);line-height:1.6}
+@media (min-width:800px) {
+  #quest-modal #q-body[data-section=cities] .q-passport {grid-row:span 3}
+}
+#quest-modal #q-body[data-section=guide] kbd {background:#ffffff16;color:var(--task-text);border:var(--task-rule)}
+#quest-modal #q-body[data-section=guide] kbd+span {color:var(--task-sky)}
+body.mb-touch #quest-modal #q-body[data-section=guide] kbd {display:none}
+body.mb-touch #quest-modal #q-body[data-section=guide] kbd+span {display:block;margin-top:4px}

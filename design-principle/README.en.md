@@ -94,6 +94,21 @@ Keep the profile gradient specific to the player summary. The scope of gold is o
 
 **Proposal**　Start with 6 to 8px between icon and text, 8px between siblings, 12px between sections and 14px inside a window. Retain the 18px wide Home inset and 10px Help column gap. Start with radii of 8px for tabs, 9px for buttons, 10px for tiles, 12px for groups and 14px for menus. Let short rows share a surface.
 
+### In-game controls and reading sizes
+
+Use [controls.css](../public/ui/controls.css) for mission HUDs, indoor tools, game activities and simulation panels. Measure the clickable element in CSS pixels at default zoom. Touch mode follows the input device, even in landscape.
+
+| Role | Desktop | Touch |
+| --- | --- | --- |
+| Primary action | 40px minimum height | 44px minimum |
+| Secondary, icon, close, toggle or tab | 36px minimum in both axes | 44px minimum in both axes |
+| Panel heading / activity title | 20 / 16px | 18 / 15px |
+| Body / action label / supporting text | 14 / 14 / 12px | 14 / 14 / 12px |
+
+Allow 6px between targets, 12px inside compact panels and 16px between groups. A small glyph sits inside the full target. Allow wrapping and scroll long panels. Use tabular figures for changing values. Show the action name on touch and put keyboard hints on desktop only. Give selected items a shape or weight change, presses immediate feedback and keyboard focus a visible outline.
+
+Place active tasks clear of the map, profile and thumb controls. Keep the destination readable when actions are collapsed. Reuse the vehicle instruments during races, with nitro visible only while racing. Pause incidental prompts behind a blocking screen.
+
 ## 3. Components and input
 
 | Existing element | Proposal |

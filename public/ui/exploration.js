@@ -121,7 +121,7 @@ export function mount(game, ensureLife) {
     bar.prepend(buttons);
   }
 
-  for (const name of ['instruments', 'screens', 'menus', 'transport']) {
+  for (const name of ['controls', 'instruments', 'screens', 'menus', 'transport']) {
     document.head.append(Object.assign(document.createElement('link'), {
       rel: 'stylesheet', href: new URL(name + '.css', import.meta.url).href,
     }));

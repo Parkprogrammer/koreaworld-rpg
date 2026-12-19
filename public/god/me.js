@@ -99,8 +99,8 @@ export async function peek() {
   const k = T5.map((t, i) => [t, Math.abs(est.mu[i]) * est.rel[i]]).sort((a, b) => b[1] - a[1])[0][0], i = T5.indexOf(k);
   D.getElementById('god-me-peek')?.remove();
   const el = D.createElement('div'); el.id = 'god-me-peek'; el.setAttribute('role', 'status');
-  el.innerHTML = `<small>성격 리포트 갱신</small><div>${TR[k][1]} <b><span>${esc(TR[k][0])}</span> <span>${esc(lv(est.pct[i]))}</span></b> (${Math.round(est.pct[i])})</div>`
-    + `<p>Esc 메뉴의 나의 권능에서 다시 볼 수 있어요</p><button type="button">리포트 보기</button>`;
+  el.innerHTML = `<small>성격 리포트 갱신</small><div><b><span>${esc(TR[k][0])}</span> <span>${esc(lv(est.pct[i]))}</span></b> (${Math.round(est.pct[i])})</div>`
+    + `<p>메뉴의 나의 권능에서 다시 볼 수 있어요</p><button type="button">리포트 보기</button>`;
   D.body.appendChild(el); requestAnimationFrame(() => el.classList.add('on'));
   const t = setTimeout(() => { el.classList.remove('on'); setTimeout(() => el.remove(), 300); }, 8000);
   el.querySelector('button').onclick = () => { clearTimeout(t); el.remove(); report(); };
@@ -131,7 +131,7 @@ export async function askItem() {
   const el = D.createElement('div'); el.id = 'god-q'; el.setAttribute('role', 'dialog');
   el.innerHTML = `<small><span>나를 알아가는 질문</span> ${Object.keys(it).length + 1}</small><p>${esc(ITEMS[i][2])}</p>`
     + `<div class="c">${[1, 2, 3, 4, 5].map(x => `<button type="button" data-x="${x}"${x === pr.best && pr.conf > .38 ? ' class="pd"' : ''}>${x}</button>`).join('')}</div><div class="lk"><span>전혀 아니다</span><span>매우 그렇다</span></div>`
-    + `<div class="f"><span>1~5 키, 0 키는 그만 묻기</span><u data-x="0">그만 묻기</u></div><i class="tb"></i>`;
+    + `<div class="f"><span>1~5 키, 0 키는 그만 묻기</span><button type="button" data-x="0">그만 묻기</button></div><i class="tb"></i>`;
   D.body.appendChild(el); requestAnimationFrame(() => el.classList.add('on'));
   let open = true, left = 15e3;
   const m0 = st.modeAt, close = () => { if (!open) return; open = false; clearInterval(t); removeEventListener('keydown', kd, true); el.classList.remove('on'); setTimeout(() => el.remove(), 300); };

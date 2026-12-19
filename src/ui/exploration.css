@@ -389,7 +389,7 @@ body.explore.mb-port:not(.nearby-mode):has(.ci-prompt[style*="block"]) #god-wish
 }
 .explore.mb-port #mb-root[data-mode=walk] #mb-btn-subway small { display: block; font-size: 12px; }
 @media (max-width: 380px) {
-  body.explore.mb-port { --radar: clamp(60px, calc(100vw - 286px), 94px); }
+  body.explore.mb-port { --radar: clamp(44px, calc(100vw - 286px), 94px); }
   .explore #mb-top > button.explore-tool { width: min(44px,13vw); }
 }
 

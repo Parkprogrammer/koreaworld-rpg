@@ -33,7 +33,7 @@ export function createRacingManager({ scene, st, env, streamer, heightAt, surfac
   const clearTimers = () => { timers.forEach(clearTimeout); timers = []; };
 
   const modalEl = mkEl('div', { id: RI[0], innerHTML: RM.modalHtml }, D.body), hudEl = mkEl('div', { id: RI[1], innerHTML: RM.hudHtml }, D.body), finEl = mkEl('div', { id: RI[2] }, D.body);
-  const [listEl, fxEl, telEl, nkEl, neEl, tmEl, cnEl, cdEl, arrEl, dltEl, spdEl, gearEl, rpmEl, npEl, niEl, drfEl, daEl, dsEl, banEl] = RM.elIds.split(',').map($);
+  const [listEl, fxEl, nkEl, neEl, tmEl, cnEl, cdEl, arrEl, dltEl, drfEl, daEl, dsEl, banEl] = RM.elIds.split(',').map($);
   $(RI[3]).onclick = () => toggleModal(false); $(RI[4]).onchange = e => { recTod = !!e.target.checked; };
   $(RI[5]).onclick = () => act && void startRace(act.circuit.id); $(RI[6]).onclick = () => stopRace();
 
@@ -183,8 +183,8 @@ export function createRacingManager({ scene, st, env, streamer, heightAt, surfac
     act = { circuit, phase: opts.skipCountdown ? RI[22] : RI[14], cd: opts.skipCountdown ? 0 : 3, lcd: 4, elapsed: 0, lcp: 0, cpIdx: 1, pk: 0, dp: 0, px: c.pos.x, pz: c.pos.z, ps: 0, bt: 0, dt: 0, gf: opts.skipCountdown ? 1.5 : 0 };
     lastCm = streamer.committedCount; updateGates(); setPods(opts.skipCountdown ? 5 : 2, !!opts.skipCountdown);
     nkEl.textContent = circuit.nameKo; neEl.textContent = circuit.nameEn; tmEl.textContent = '00:00.000'; cnEl.textContent = `1 / ${circuit.checkpoints.length - 1}`;
-    op(dltEl, '0'); op(fxEl, '0'); vis(fxEl); fxEl.className = telEl.className = ''; vis(hudEl, 'block');
-    RC.hids.forEach(i => vis($(i))); vis($('keys')); op($(RI[20]), '0');
+    vis(drfEl); op(dltEl, '0'); op(fxEl, '0'); vis(fxEl); fxEl.className = ''; vis(hudEl, 'block');
+    RC.hids.forEach(i => vis($(i), i === RI[21] ? 'block' : null)); vis($('keys')); op($(RI[20]), '0');
     opts.skipCountdown ? banner(RI[17], 0, 1) : (banner('3', 0, .95), beep(440, .13));
     return { id: circuit.id, lengthM: circuit.lengthM, checkpoints: circuit.checkpoints.length };
   }
@@ -197,7 +197,7 @@ export function createRacingManager({ scene, st, env, streamer, heightAt, surfac
     const delta = prev != null ? fmt(RC.pbT, { c: RI[tot <= prev ? 24 : 25], s: tot <= prev ? '-' : '+', d: Ma(tot - prev).toFixed(3) }) : `<span>Par ${fmtT(c.parSec || 55)}</span>`;
     const nx = circuits[(circuits.findIndex(x => x.id === c.id) + 1) % circuits.length];
     finEl.innerHTML = fmt(RM.finTpl, { nameKo: c.nameKo, nameEn: c.nameEn, rec: isNew ? RM.newPb : '', time: fmtT(tot), delta, top: Mr(act.pk), drift: Mr(act.dp), nextKo: nx.nameKo });
-    vis(finEl, 'flex'); D.pointerLockElement && D.exitPointerLock?.();
+    vis(hudEl); vis(finEl, 'flex'); D.pointerLockElement && D.exitPointerLock?.();
     $(RI[7]).onclick = () => void startRace(c.id); $(RI[8]).onclick = () => void startRace(nx.id); $(RI[9]).onclick = () => stopRace();
   }
 
@@ -205,7 +205,7 @@ export function createRacingManager({ scene, st, env, streamer, heightAt, surfac
     raceSeq++; clearTimers();
     const was = !!act; act = null; modalOpen = false;
     [modalEl, finEl, hudEl, fxEl].forEach(e => vis(e));
-    op(dltEl, '0'); op(fxEl, '0'); fxEl.className = telEl.className = '';
+    op(dltEl, '0'); op(fxEl, '0'); fxEl.className = '';
     [...RC.sids, 'keys'].forEach(i => { const e = $(i); if (e) e.style.display = ''; });
     if (st.mode !== 'walk') vis($(RI[21]), 'block');
     st.car.raceLock = st.car.raceMode = st.car.boosting = false; clearProps();
@@ -269,12 +269,8 @@ export function createRacingManager({ scene, st, env, streamer, heightAt, surfac
     cdEl.textContent = `${Mr(Mh(wp.x - c.pos.x, wp.z - c.pos.z))} m`;
     const ang = c.yaw - Mat(-(wp.x - c.pos.x), -(wp.z - c.pos.z));
     arrEl.style.transform = `rotate(${Mr(Mat(Ms(ang), Mco(ang)) * 57.3)}deg)`;
-    spdEl.innerHTML = `${Mr(kmh)}<small>km/h</small>`;
-    gearEl.textContent = c.speed < -.5 ? 'R' : 'G' + Mn(6, Mx(1, Mf(kmh / 42) + 1));
-    rpmEl.style.width = `${Mr((kmh < 2 ? .12 : Mn(1, kmh % 45 / 45 * .72 + (kmh > 210 ? .28 : .18))) * 100)}%`;
-    const nit = Mr((c.nitro ?? 1) * 100); npEl.textContent = c.boosting ? `${RI[18]}${nit}%` : `${nit}%`; niEl.style.width = `${nit}%`;
     const fxA = c.boosting ? Mn(1, .56 + Mx(0, kmh - 80) / 260) : Mx(0, Mn(.65, (kmh - 140) / 130));
-    vis(fxEl, fxA > .01 && 'block'); op(fxEl, fxA.toFixed(2)); fxEl.className = telEl.className = c.boosting ? RI[28] : '';
+    vis(fxEl, fxA > .01 && 'block'); op(fxEl, fxA.toFixed(2)); fxEl.className = c.boosting ? RI[28] : '';
     const dDeg = Mr(drf * 105), showD = dDeg >= 6 || act.dp > 0;
     vis(drfEl, showD && 'flex'); if (showD) { daEl.textContent = dDeg >= 6 ? `${RI[19]} ${dDeg}°` : RI[19]; dsEl.textContent = `+${Mr(act.dp)}`; }
   }

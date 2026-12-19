@@ -212,11 +212,11 @@ body.explore :is(#gov-win,#pp-win,#soc-win,#wi-win,#tw-win) :is(.gv-hd,.pp-hd,.s
   flex:none;padding:0 0 12px;align-items:center;gap:12px;border-bottom:var(--menu-rule)
 }
 body.explore :is(#gov-win,#pp-win,#soc-win,#wi-win,#tw-win) [class$="-hd"]>b,
-body.explore #god-me h3 {font-size:clamp(17px,2vw,22px);letter-spacing:-.035em}
+body.explore #god-me h3 {font-size:var(--panel-title);letter-spacing:-.035em}
 body.explore :is(#gov-win,#pp-win,#soc-win,#wi-win,#tw-win) [class$="-hd"]>button,
 body.explore #sim-board .sb-x,body.explore #god-me h3 button {
-  flex:none;margin:0 0 0 auto;width:auto;min-width:40px;height:40px;padding:0 12px;
-  font:600 13px system-ui;border-radius:22px;background:#ffffff0a;color:#fff;border:var(--menu-rule);cursor:pointer
+  flex:none;margin:0 0 0 auto;width:auto;min-width:var(--primary-size);height:var(--primary-size);padding:0 12px;
+  font:600 var(--control-type) var(--task-font);border-radius:22px;background:#ffffff0a;color:#fff;border:var(--menu-rule);cursor:pointer
 }
 body.explore :is(#gov-win,#pp-win,#soc-win,#tw-win) [class$="-tabs"] {
   flex:none;gap:18px;padding:0;overflow:auto;flex-wrap:nowrap;scrollbar-width:thin;border-bottom:var(--menu-rule)
@@ -255,7 +255,7 @@ body.explore #god-me .bt button {border-radius:22px;padding:10px 14px}
   }
 }
 @media(max-width:760px) {
-  body.explore :is(#gov-win,#pp-win,#soc-win,#wi-win,#tw-win) [class$="-hd"] small {font-size:11px}
+  body.explore :is(#gov-win,#pp-win,#soc-win,#wi-win,#tw-win) [class$="-hd"] small {font-size:var(--detail-type)}
   body.explore #god-me .trait-section {display:block}
   body.explore #god-me .trait-plot {display:block;margin:auto;width:min(100%,240px)}
 }
@@ -342,3 +342,29 @@ body.explore #sp-home {z-index:42;max-height:80dvh;overflow:auto}
 body.explore #sp-thr {right:12px}
 body.explore #sp-list button {white-space:nowrap}
 body.explore #journey-code {box-shadow:0 0 0 100vmax #040e1d96}
+
+/* Keep simulation tools above the world without changing map markers or chart scales. */
+body.explore:has(:is(#gov-win,#pp-win,#soc-win,#wi-win,#tw-win).on,#god-me) :is(#mini,#gov-chip) {visibility:hidden}
+body.explore #god-me label:has(input[type=checkbox]) {display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+body.explore #god-me label input[type=checkbox] {accent-color:var(--menu-gold);width:18px;height:18px;flex:none}
+body.explore :is(#gov-win,#pp-win,#soc-win,#wi-win,#tw-win) :is(.gv-chips,.pp-chips,.sc-chips,.tw-chips) {
+  display:flex; flex-wrap:wrap; gap:var(--control-gap); margin-block:12px
+}
+body.explore :is(#gov-win,#pp-win,#soc-win,#wi-win,#tw-win) :is(.gv-chips button,.pp-chip,.sc-chips button,.sc-sites button,.tw-chips button,.sc-btn,.pp-b,.wi-card button,.tw-card button) {
+  border:var(--task-rule); border-radius:10px; color:var(--task-text); background:#ffffff0d;
+  font:600 var(--control-type)/1.35 var(--task-font); padding:6px 12px; word-break:keep-all
+}
+body.explore :is(#gov-win,#pp-win,#soc-win,#wi-win,#tw-win) :is(.gv-chips,.pp-chips,.sc-chips,.tw-chips) button.on {
+  color:#102133; background:#f6f9fe; border-color:transparent
+}
+body.explore :is(#gov-win,#pp-win,#soc-win,#wi-win,#tw-win,#god-me) :is(input[type=range],label:has(input[type=checkbox])) {
+  min-height:var(--control-size); min-width:0; margin-block:0; vertical-align:middle
+}
+body.explore :is(#gov-win,#pp-win,#soc-win,#wi-win,#tw-win,#god-me) :is(button,summary,select) {
+  min-height:var(--control-size); min-width:var(--control-size); font-size:var(--control-type); line-height:1.35
+}
+body.explore :is(#gov-win,#pp-win,#soc-win,#wi-win,#tw-win,#god-me) :is(.gv-h3,.sc-h3,.pp-h3,.wi-h3,.tw-h3,h4) {font-size:var(--task-title)}
+body.explore :is(#gov-win,#pp-win,#soc-win,#wi-win,#tw-win,#god-me) :is(.gv-note,.pp-note,.sc-note,.wi-note,.tw-note,small) {font-size:var(--detail-type);line-height:1.5}
+body.explore :is(#gov-win,#pp-win,#soc-win,#wi-win,#tw-win,#god-me) :is(.wi-go,.tw-go,.bt button.y) {
+  min-height:var(--primary-size);background:#f6f9fe;color:#102133;border:0;border-radius:22px
+}

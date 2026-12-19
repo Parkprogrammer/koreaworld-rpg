@@ -70,6 +70,12 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
   const hudEl = mkEl('div', { id: QI[0], className: 'glass', innerHTML: Q.hudHtml }, D.body);
   const modalEl = mkEl('div', { id: QI[1], innerHTML: Q.modalHtml }, D.body);
   const [hTitle, hDist] = hudEl.querySelector(QI[2]).children, hBody = hudEl.querySelector(QI[3]), hActs = hudEl.querySelector(QI[4]);
+  const toggleActions = hudEl.querySelector(QI[2]);
+  const setExpanded = show => {
+    toggleActions.setAttribute?.('aria-expanded', String(show));
+    hActs.hidden = !show;
+  };
+  toggleActions.onclick = () => setExpanded(hActs.hidden);
   const statsEl = modalEl.querySelector(QI[5]), bodyEl = modalEl.querySelector(QI[6]), tabBtns = [...modalEl.querySelectorAll(QI[7])];
   // 화면 읽기: J 창은 이름 있는 대화 상자(제목 h2), 열면 지금 탭에 초점, Tab 은 창 안에서 돌고, 닫으면 앞 초점으로(journey 접근성)
   { const h2 = modalEl.querySelector?.('h2'); if (h2) { h2.id ||= 'quest-title'; h2.textContent = '퀘스트, 도감'; modalEl.setAttribute?.('aria-labelledby', h2.id); } modalEl.setAttribute?.('role', 'dialog'); modalEl.setAttribute?.('aria-modal', 'true'); }
@@ -110,16 +116,20 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
     const sig = `${m.kind}|${m.phase}|${d >> 2}|${m.stopsHit || 0}|${Mr(m.busDist || 0)}`;
     if (!force && sig === hSig) return; hSig = sig;
     const dir = Q.dirs[Mr(((Mat(dx, -dz) * 180 / PI) + 360) % 360 / 45) % 8], dist = d < 1e3 ? `${d}m` : `${(d / 1e3).toFixed(1)}km`;
-    const ab = (a, l) => fmt(Q.actBtn, { a, l }), pk = m.phase === QI[18], fa = m.fare?.toLocaleString();
+    const ab = (a, l) => fmt(Q.actBtn, { a, l: l.replace(/^\p{Extended_Pictographic}\uFE0F?\s*/u, '') }), pk = m.phase === QI[18], fa = m.fare?.toLocaleString();
     let btns = ab('go', QB.go);
     const desc = {
       [QI[15]]: () => fmt(pk ? QH.taxiPickup : QH.taxiDrop, { from: m.fromName, to: m.toName, dir, dist, fare: fa }),
       [QI[14]]: () => fmt(pk ? QH.delPickup : QH.delDrop, { shop: escapeLabel(m.shopName), to: escapeLabel(m.toName), dir, dist, fare: fa }),
-      [QI[16]]: () => fmt(QH.busDesc, { r: traffic?.riding ? fmt(QH.busRide, { line: traffic.riding.showNo ?? traffic.riding.lineNo }) : fleet?.currentId === QI[25] ? QH.busShuttle : QH.busHint, hit: m.stopsHit, t: m.targetName, dir, dist }),
+      [QI[16]]: () => fmt(QH.busDesc, { r: traffic?.riding ? fmt(QH.busRide, { line: traffic.riding.showNo ?? traffic.riding.lineNo }) : fleet?.currentId === QI[25] ? QH.busShuttle : D.body.classList.contains('mb-touch') ? '버스 또는 셔틀 이용' : QH.busHint, hit: m.stopsHit, t: m.targetName, dir, dist }),
       [QI[17]]: () => (btns += ab('snap', QB.snap), fmt(QH.photo, { t: m.targetName, dir, dist })),
       [QI[13]]: () => (btns += ab('tm', tmOn ? QB.tmOn : QB.tmOff), fmt(QH.tm, { t: m.targetName, dir, dist })),
     }[m.kind]?.() || '';
-    btns += ab('cancel', QB.cancel); hudEl.style.display = 'block'; hTitle.textContent = m.title; hDist.textContent = dist; hBody.innerHTML = desc;
+    btns += ab('cancel', '취소');
+    hudEl.style.display = 'block';
+    hTitle.textContent = m.title.replace(/^\p{Extended_Pictographic}\uFE0F?\s*/u, '');
+    hDist.textContent = dist;
+    hBody.innerHTML = desc.replace(' ' + dist + ')', ')');
     if (hActM !== btns) hActs.innerHTML = hActM = btns;
   }
 
@@ -159,7 +169,7 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
     return [a, b];
   };
   let request = 0;
-  const activate = (m, msg) => { request++; actM = m; upMark(); upHud(true); if (open) toggle(false); if (msg) onToast?.(msg); return actM; };
+  const activate = (m, msg) => { request++; actM = m; setExpanded(!D.body.classList.contains('mb-land')); upMark(); upHud(true); if (open) toggle(false); if (msg) onToast?.(msg); return actM; };
 
   const nearDrop = o => o && Mh(P.x - o.atX, P.z - o.atZ) <= 85;
   const canReturn = o => !actM && o === state.returnTrip && nearDrop(o);
@@ -353,6 +363,7 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
     c.querySelectorAll('button').forEach((el, i) => { el.onclick = btns[i][1]; });
     // 같은 이름 단추(지도에 표시 등)가 여러 카드에 있으므로 단추마다 카드 제목을 설명으로 이어 줌
     const tb = c.querySelector?.('b'); if (tb) { tb.id = `qcard-t${++qcN}`; c.querySelectorAll('button').forEach(el => el.setAttribute?.('aria-describedby', tb.id)); }
+    return c;
   }
   function renderModal() {
     const screens = window.__game?.screens;
@@ -394,7 +405,7 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
         // 여행 업적: 놀이마다 배지와 막대, 가장 가까운 다음 추천(지도 표시, 가기)
         // 오늘의 도시: 지금 도시(서울이면 가장 가까운 도시)의 날씨,장날,축제,야시장,맛
         if (cd.todayCard) { const v = cd.todayCard(P.x, P.z); if (v) addCard(v.got, v.title, v.desc, v.btns.map(([b, f]) => [b, () => { toggle(false); f(); }])); }
-        if (cd.achieveCard) { const v = cd.achieveCard(P.x, P.z); addCard(v.got, v.title, v.desc, v.btns.map(([b, f]) => [b, () => { toggle(false); f(); }])); }
+        if (cd.achieveCard) { const v = cd.achieveCard(P.x, P.z); addCard(v.got, v.title, v.desc, v.btns.map(([b, f]) => [b, () => { toggle(false); f(); }])).classList.add('q-passport'); }
         // 여행 돌아보기: 도장 50개면 열리는 한 장 요약
         if (cd.reviewCard) { const v = cd.reviewCard(); addCard(v.got, v.title, v.desc, []); }
         if (cd.summaryCard) { const j = cd.summaryCard(); addCard(j.got, j.title, j.desc, [['📋 공유 문구 복사', () => cd.copyShare()]]); }

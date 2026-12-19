@@ -104,3 +104,20 @@ html:lang(en) .road-drive #mb-root .mb-pedal { font-size: 10px; padding-inline: 
 html body.explore.road-drive.mb-land:has(#ui-coach.open) #toast {
   top: calc(var(--mb-t) + 140px) !important;
 }
+
+/* Race-only values share the road gauge, including its safe-area offsets. */
+#speed .drive-gear:not([hidden]) {
+  align-self:center; margin-right:10px; border:1px solid #ffffff60; border-radius:7px;
+  background:#07121d88; padding:4px 6px; font:750 14px/1 var(--task-font); color:var(--task-accent);
+}
+.instruments .meter.nitro { color:#9be2ff; }
+.instruments .meter.nitro.boosting { color:var(--task-accent); }
+.mb-touch .instruments .meter.nitro > span { display:inline; font-size:var(--detail-type); min-width:0; }
+body.explore.mb-touch #speed .drive-gear { margin-right:6px; padding:3px; font-size:12px; }
+body.explore:has(#rc-hud[style*="block"]) :is(#quest-hud,#city-quiz,#god-q,#god-me-peek,#ui-nearby,#god-vg,#gov-chip,#spd-w,.nw-here,#ui-coach) { visibility:hidden!important; }
+body.explore:has(#rc-fin[style*="flex"]) :is(#speed,#mb-root,#mb-top,#speed-limit,#mini,#life-pill,#wanted,#gov-chip,#spd-w,.nw-here) { visibility:hidden!important; }
+
+@media (max-height:620px) and (orientation:portrait) {
+  .explore.mb-port.road-drive #mb-root #mb-ctx {bottom:calc(154px + var(--mb-b));gap:5px}
+  body.explore.mb-port.road-drive:has(#rc-hud[style*="block"]) { --dash-bottom:calc(189px + var(--mb-b)); }
+}

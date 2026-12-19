@@ -274,9 +274,9 @@ body.mb-touch .ui-sims { grid-template-columns: repeat(2, 1fr); }
 body.mb-touch .ui-st b { font-size: 12.5px; }
 
 /* 다른 기능 창 통일: 폰에서는 모두 같은 아래 시트(위 손잡이, 둥근 위 모서리, 화면 78%) */
-body.mb-touch .gov-win, body.mb-touch .soc-win, body.mb-touch #pp-win { left: 0 !important; right: 0 !important; top: auto !important; bottom: 0 !important; width: auto !important; max-height: 78vh !important; height: auto; border-radius: 18px 18px 0 0 !important; padding-bottom: env(safe-area-inset-bottom, 0px); box-shadow: 0 -12px 40px rgba(0, 0, 0, .5); }
-body.mb-touch #pp-win { height: 78vh !important; }
-body.mb-touch .gov-win::before, body.mb-touch .soc-win::before, body.mb-touch #pp-win::before { content: ""; position: absolute; left: 50%; top: 6px; width: 38px; height: 4px; margin-left: -19px; border-radius: 99px; background: rgba(255, 255, 255, .28); z-index: 2; }
+body.mb-touch:not(.explore) .gov-win, body.mb-touch:not(.explore) .soc-win, body.mb-touch:not(.explore) #pp-win { left: 0 !important; right: 0 !important; top: auto !important; bottom: 0 !important; width: auto !important; max-height: 78vh !important; height: auto; border-radius: 18px 18px 0 0 !important; padding-bottom: env(safe-area-inset-bottom, 0px); box-shadow: 0 -12px 40px rgba(0, 0, 0, .5); }
+body.mb-touch:not(.explore) #pp-win { height: 78vh !important; }
+body.mb-touch:not(.explore) .gov-win::before, body.mb-touch:not(.explore) .soc-win::before, body.mb-touch:not(.explore) #pp-win::before { content: ""; position: absolute; left: 50%; top: 6px; width: 38px; height: 4px; margin-left: -19px; border-radius: 99px; background: rgba(255, 255, 255, .28); z-index: 2; }
 /* 시정, 사회실험 버튼은 메뉴 홈의 세계 시뮬레이션으로 옮겨 오른쪽 버튼 줄을 가볍게 */
 body.mb-touch #mb-gov, body.mb-touch #mb-social { display: none !important; }
 /* 나의 생활 기분 알약: 메뉴와 창 아래로, 휴대폰에서는 HUD 아래 안내 줄과 겹치지 않게 조이스틱 위로 */

@@ -3454,8 +3454,8 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 100%}
 #city-quiz button:focus-visible{outline:2px solid #ffd36b;outline-offset:2px}
 body.ui-z #city-quiz{scale:var(--uiz);transform-origin:100% 50%}
 @media (prefers-reduced-motion:reduce){#city-quiz{transition:none}}
-body:is(.photo-mode,.ui-modal,.ui-quiet) #city-quiz,
-body:has(#ui-nearby[open],#journey-yut-board.on,#ui-menu.open,#ui-place[open]) #city-quiz{visibility:hidden!important;pointer-events:none}
+body:is(.photo-mode,.ui-modal,.ui-quiet,.hm-in,.ci-inside,.road-drive) #city-quiz,
+body:has(#ui-nearby[open],#journey-yut-board.on,#ui-menu.open,#ui-place[open],#ph.on,#koop-mot-hud,#god-q,#god-vg,#koop-bd,#quest-hud[style*="block"]) #city-quiz{visibility:hidden!important;pointer-events:none}
 body.mb-touch #city-quiz{right:calc(64px + var(--mb-r,0px));width:min(240px,60vw);top:calc(92px + var(--mb-t,0px));transform:translateX(8px);font-size:12px}body.mb-touch #city-quiz.on{transform:none}
 body.mb-touch #city-quiz .qz-h{display:none}`;
   D.head.appendChild(qcss);
@@ -3464,8 +3464,8 @@ body.mb-touch #city-quiz .qz-h{display:none}`;
   qel.setAttribute('role', 'region'); qel.setAttribute?.('aria-label', '도시 퀴즈'); qel.setAttribute?.('aria-live', 'polite');
   D.body.appendChild(qel);
   let quiz = null, qT = 0;
-  const quizCovered = () => D.body?.matches?.('.ui-modal,.photo-mode,.ui-quiet') ||
-    D.querySelector?.('#ui-nearby[open],#journey-yut-board.on,#ui-menu.open,#ui-place[open]');
+  const quizCovered = () => D.body?.matches?.('.ui-modal,.photo-mode,.ui-quiet,.hm-in,.ci-inside,.road-drive') ||
+    D.querySelector?.('#ui-nearby[open],#journey-yut-board.on,#ui-menu.open,#ui-place[open],#ph.on,#koop-mot-hud,#god-q,#god-vg,#koop-bd,#quest-hud[style*="block"]');
   const qkd = e => {
     if (quizCovered()) return;
     if (!quiz || quiz.done || e.shiftKey || e.altKey || e.metaKey || e.ctrlKey) return;
@@ -3484,7 +3484,7 @@ body.mb-touch #city-quiz .qz-h{display:none}`;
     qlog.mark(q.city, i < 0 ? -1 : ok ? 1 : 0); save();
     if (i < 0) return closeQuiz();
     if (ok) { try { reward?.(R.quiz[0], R.quiz[1]); } catch {} }
-    qel.innerHTML = `<div class="qz-k">🧠 <span>${q.name}</span> 퀴즈</div><div class="qz-q">${q.q}</div>`
+    qel.innerHTML = `<div class="qz-k"><span>${q.name}</span> 퀴즈</div><div class="qz-q">${q.q}</div>`
       + `<div class="qz-r">${ok ? `✅ 정답! 보너스 +${R.quiz[0]} XP, +${R.quiz[1].toLocaleString()}원` : '❌ 아쉬워요. 정답:'} <span>${q.opts[q.ans]}</span></div><div class="qz-s">근거: ${q.src}</div>`;
     qT = setTimeout(closeQuiz, 3200);
     return ok;
@@ -3493,7 +3493,7 @@ body.mb-touch #city-quiz .qz-h{display:none}`;
     const q = qz.make(c, rnd);
     if (!q) return null;
     quiz = q;
-    qel.innerHTML = `<button type="button" class="qz-x" data-i="-1" aria-label="퀴즈 넘기기 (Esc)">✕</button><div class="qz-k">🧠 <span>${c.name}</span> 퀴즈</div><div class="qz-q">${q.q}</div>`
+    qel.innerHTML = `<button type="button" class="qz-x" data-i="-1" aria-label="퀴즈 넘기기 (Esc)">✕</button><div class="qz-k"><span>${c.name}</span> 퀴즈</div><div class="qz-q">${q.q}</div>`
       + `<div class="qz-o">${q.opts.map((o, i) => `<button type="button" data-i="${i}"><kbd>${i + 1}</kbd><span>${o}</span></button>`).join('')}</div>`
       + `<div class="qz-f"><span class="qz-h">1, 2, 3 키로 답, Esc 넘기기</span><button type="button" data-off="1">퀴즈 그만 보기</button></div>`;
     qel.onclick = e => {

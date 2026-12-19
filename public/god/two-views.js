@@ -34,7 +34,7 @@ body.mb-port #god-wish.framing{
 }
 #god-wish .film h4 span{color:var(--ink-2,#cbd5e1);font-size:12px;font-weight:500}
 #god-wish.framing .hd{
-  display:flex;align-items:center;justify-content:center;z-index:1;top:4px;right:4px;width:34px;height:34px;
+  display:flex;align-items:center;justify-content:center;z-index:1;top:4px;right:4px;width:36px;height:36px;
   font-size:0;line-height:0;background:transparent;color:var(--ink-2,#cbd5e1)
 }
 #god-wish.framing .hd::before{
@@ -73,6 +73,10 @@ body.mb-port #god-wish.framing{
 body.mb-touch #god-wish.framing .hd{width:44px;height:44px;top:0;right:0}
 body.mb-touch #god-wish .film h4{font-size:13px;padding-right:30px;margin-bottom:9px}
 body.mb-touch #god-wish .film button{min-height:44px}
+@media(max-height:640px) and (orientation:portrait){
+  body.mb-port:has(#god-wish.framing){--film-width:min(280px,100vw - 24px)}
+  body.mb-port #god-wish.framing{bottom:calc(152px + var(--mb-b,0px));max-height:calc(100dvh - 278px - var(--mb-b,0px))}
+}
 @media(max-height:660px){#god-wish .film .pair{max-width:124px;margin:auto}}
 @media(min-width:740px){
   body.explore.mb-touch.mb-land #god-wish.framing{
