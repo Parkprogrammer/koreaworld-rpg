@@ -267,6 +267,22 @@ async function checkTransitPrompt(ctx) {
         if (!readable) throw new Error('unreadable taxi hail at ' + width + ', x ' + x);
       }
     }
+    // These cards can open between NPC updates, while a bubble is on screen.
+    await p.setViewportSize({ width: 844, height: 340 });
+    await p.evaluate(() => {
+      document.body.className = 'mb-touch mb-land';
+      const b = document.querySelector('.npc-bub'), card = document.createElement('div');
+      const visible = () => b.checkVisibility({ visibilityProperty: true });
+      document.body.append(card);
+      for (const [id, open, closed] of [['god-vg', '', null], ['god-wish', '', 'min'], ['hud', 'xp', '']]) {
+        card.id = id; card.className = open;
+        if (visible()) throw new Error('speech covers ' + id);
+        if (closed === null) card.id = '';
+        else card.className = closed;
+        if (!visible()) throw new Error('missing speech after ' + id);
+      }
+      card.remove();
+    });
     await p.setViewportSize({ width: 960, height: 540 });
     await p.addStyleTag({ path: 'src/subway.css' });
     const separate = await p.evaluate(() => {
