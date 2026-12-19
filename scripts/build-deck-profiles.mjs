@@ -26,7 +26,25 @@ for (const {tx,tz} of Object.values(manifest.chunks)) {
     if (c>4 || !ys || !(f&128)) continue;
     const d=[0];
     for (let i=1;i<P.length;i++) d.push(d.at(-1)+Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]));
-    const G=P.map(([x,z])=>terrainY(x,z));
+    // A terrain crest can fall between two stations or under a wheel path.
+    // Each station takes the highest ground along both adjacent spans, on
+    // the centre line and a quarter width to each side. A station that the
+    // survey already holds lower keeps its height, so the far end must clear.
+    const G=P.map(([x,z],i)=>{
+      let g=terrainY(x,z);
+      if (g==null) return g;
+      for (const j of [i-1,i+1]) {
+        if (!P[j]) continue;
+        const dx=P[j][0]-x,dz=P[j][1]-z,l=Math.hypot(dx,dz);
+        if (!(l>0)) continue;
+        const n=Math.max(1,Math.ceil(l));
+        for (let k=0;k<=n;k++) for (const o of [-w/4,0,w/4]) {
+          const t=k/n,y=terrainY(x+dx*t-dz/l*o,z+dz*t+dx/l*o);
+          if (y>g) g=y;
+        }
+      }
+      return g;
+    });
     const wet=P.map(([x,z])=>water(x,z));
     const Y=Array.from(ys);
     const pinned=deckPins.has(deckKey(P,{w,f}));

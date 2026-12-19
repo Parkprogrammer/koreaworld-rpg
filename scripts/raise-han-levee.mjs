@@ -37,6 +37,7 @@
  * Usage: node scripts/raise-han-levee.mjs [--check] [--rebuild [--force]] [--stats] [--protect-out=file]   (--check: exit 1 if anything would change)
  */
 import { banpoGrade } from './lib/banpo-grade.mjs';
+import { mangwonCut, yeouiCut } from './lib/han-passage-cuts.mjs';
 import { crossingCeiling } from './lib/han-crossing.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -389,6 +390,8 @@ for (const [g, y] of rampDeck) {
 // Adjacent crest and shoulder stamps can still reach the lower road.
 // Cap their target, in decimetres, for both protection exports and the bake.
 for (const [g, dm] of banpoCeiling) T[g] = Math.min(T[g], dm);
+// Passages fitted through the levee line after it was raised (Mangwon, Seongsan approach, Yeoui underpass) keep their fitted ground.
+for (const [x, z, dm] of [...mangwonCut, ...yeouiCut]) { const g = gIdx(x, z); if (g >= 0) T[g] = Math.min(T[g], dm); }
 const lowKept = g => LOW[g] && !RB[g];
 // --low-out=f: world x,z (m) of those street vertices, for smooth-road-profiles (it levels them with their street)
 const LOWOUT = A.find(a => a.startsWith('--low-out='))?.slice(10);
