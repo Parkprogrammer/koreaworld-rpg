@@ -13,7 +13,7 @@ const base = new URL('../public/', import.meta.url);
 const read = name => fs.readFileSync(new URL(name,base));
 globalThis.fetch = async url => {
   const path = String(url).replace('fleet-core','fleet-pack');
-  if (!path.endsWith('.fmb') && !path.endsWith('models/seoul-bus.glb')) return new Response(null,{ status:404 });
+  if (!path.endsWith('.fmb') && !path.endsWith('models/seoul-bus.glb') && !/data\/(traffic-parts|fleet-meta)\.json$/.test(path)) return new Response(null,{ status:404 });
   return new Response(read(path));
 };
 const scene = new THREE.Scene(), person = new THREE.Group();
@@ -40,6 +40,7 @@ const {createCarjack}=await import('../public/carjack/carjack.js');
 const keys = new Set();
 const cj=createCarjack({...opts,THREE,keys,camera:new THREE.PerspectiveCamera(),velVec:new THREE.Vector3(),toast(){},
   getPerson:()=>person,setMode:m=>{st.mode=m;},surfaceAt:()=>0});
+for(let i=0;i<20;i++) await new Promise(r=>setTimeout(r,10)); // parts.js and its data load in the background
 const step=()=>cj.update(.05);
 const exterior=()=>fleet.root.children.find(o=>o.isInstancedMesh);
 function take(ag) {
@@ -88,8 +89,17 @@ sedan.wp=0;
 step();
 assert.deepEqual(color(car),original);
 assert.equal(sig(car),32*sedan.slot+4.375);
-const door=fleet.root.children.find(o=>o.isGroup && o!==old);
-assert.deepEqual(door.children[0].children[0].material.color.toArray(),original);
+// the driver door opens on the traffic look itself: the stolen car keeps its street geometry and colour, and only the
+// door triangles (found from the fleet model's door-0 part) swing out on their own draw that shares the vertex data
+const idx0=sedan.im.geometry.index.count;
+let leaf=null;
+for(let i=0;i<40 && !(leaf && leaf.matrix.elements[0]<.999);i++){ step(); leaf=car.getObjectByName('carjack-door'); }
+assert.ok(leaf && car.visible && !old.visible,'street look with its own door while it opens');
+assert.equal(leaf.material,car.material,'door keeps the street shader');
+assert.equal(leaf.geometry.attributes.position,car.geometry.attributes.position,'door shares the street vertices');
+assert.deepEqual(color(leaf),original,'door keeps the car colour');
+assert.ok(leaf.geometry.index.count>=60 && leaf.geometry.index.count+car.geometry.index.count===idx0,'door triangles move from the body to the door');
+assert.ok(leaf.matrix.elements[0]<.999,'driver door swings out');
 drive();
 cj.setFp(true); step();
 assert.ok(!car.visible && !model().visible);
