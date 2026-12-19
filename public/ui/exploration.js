@@ -1,7 +1,28 @@
 // Shared outdoor HUD. Existing buttons keep their original handlers and keyboard bindings.
 import { mountNearby } from './nearby.js';
 
+import { instruments } from './instruments.js';
+import { screens } from './screens.js';
+
 const draw = {
+book:'M3 4q4-2 9 1 5-3 9-1v16q-4-2-9 1-5-3-9-1ZM12 5v16',
+goal:'M20 11a8 8 0 1 1-7-7M16 11a4 4 0 1 1-4-3M12 12l9-9m-4 0v4h4',
+pulse:'M2 12h5l3-8 4 16 3-8h5',
+spark:'M12 2Q13 11 22 12 13 13 12 22 11 13 2 12 11 11 12 2Z',
+drop:'M12 2Q6 10 6 15a6 6 0 0 0 12 0q0-5-6-13Z',
+box:'M12 2 3 7v10l9 5 9-5V7ZM3 7l9 5 9-5M12 12v10M7 5l9 5',
+pad:'M7 6H17q4 0 5 11-1 5-6-1H8q-5 6-6 1Q3 6 7 6ZM6 11h4m-2-2v4m7-2h.2m2-2h.2',
+monitor:'M2 4h20v13H2ZM12 17v4m-5 0h10',
+fuel:"M4 21V4q0-1 1-1h8q1 0 1 1v17M2 21h14M4 11h10M17 4l4 4v10q0 3-3 2-1-.5-1-2v-3q0-2-3-2M19 6v4l2 1",
+fix:"M21 5.5 17 9l-2.5-2.5L18 2.6a6.4 6.4 0 0 0-8.3 7.8L2.9 17a2.9 2.9 0 0 0 4.1 4.1l6.8-6.9A6.4 6.4 0 0 0 21 5.5Z",
+siren:"M3 18H21v3H3ZM6 18v-5a6 6 0 0 1 12 0v5M12 2V4M4 5l1.5 1.5M20 5l-1.5 1.5M1 12h2m18 0h2M9 14v-1q0-2 2-2.5",
+brake:"M2 6q-4 6 0 12M22 6q4 6 0 12M20 12a8 8 0 1 1-16 0 8 8 0 0 1 16 0M10 16V8h3a2.5 2.5 0 0 1 0 5h-3",
+bolt:"M14 2 4 14h7l-1 8 10-13h-7Z",
+out:"M11 3H4v18h7M8 12h14m-5-5 5 5-5 5",
+drive:"M2 7a10 10 0 0 1 20 0M12 5a8.5 8.5 0 1 0 .01 0M4 12q8-4 16 0M4 14q7-1 7 8m2 0q1-9 7-8",
+radio:"M2 8h20v12H2ZM3 8 18 2M12 14a3 3 0 1 1-6 0 3 3 0 1 1 6 0m3-2h4m-4 4h3",
+settings:'M3 7h4m4 0h10M3 17h10m4 0h4M11 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0M17 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
+map:'M3 5l6-3 6 3 6-3v17l-6 3-6-3-6 3ZM9 2v17m6-14v17',
 talk:'M4 4h16q2 0 2 2v10q0 2-2 2H10l-6 4v-4q-2 0-2-2V6q0-2 2-2ZM7 11h.2m4.8 0h.2m4.8 0h.2',
 hand:'M9 13V4a1.5 1.5 0 0 1 3 0v7-3a1.5 1.5 0 0 1 3 0v3-2a1.5 1.5 0 0 1 3 0v3-1a1.5 1.5 0 0 1 3 0v4q0 6-5 6h-5q-2 0-4-3l-4-6q-1-2 1-2l5 4',
 seat:'M3 13h18v3H3zM5 16v4m14-4v4M4 9V5h16v4H4Zm3 0v4m10-4v4',
@@ -97,7 +118,13 @@ export function mount(game, ensureLife) {
     bar.prepend(buttons);
   }
 
-  // CSS masks replace the walking icons only. Vehicle controls keep their mode-specific text.
+  for (const name of ['instruments', 'screens']) {
+    document.head.append(Object.assign(document.createElement('link'), {
+      rel: 'stylesheet', href: new URL(name + '.css', import.meta.url).href,
+    }));
+  }
+  const gauge = instruments(game, ic);
+  game.screens = screens(game, ic);
   for (const key of Object.keys(draw)) {
     let svg = ic(key, 24).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ');
     if (key === 'star' || key === 'route') svg = svg.replace('fill="none"', 'fill="currentColor"');
@@ -170,7 +197,7 @@ export function mount(game, ensureLife) {
   setInterval(refresh, 1000);
   refresh();
   const nearby = mountNearby(game), waypoint = createWaypoint(game);
-  return { frame(dt) { nearby.update(dt); waypoint(); }, useNearby: nearby.use };
+  return { frame(dt) { nearby.update(dt); waypoint(); gauge(); }, useNearby: nearby.use };
 }
 
 // Project after the world render, when the camera matrices match the on-screen frame.

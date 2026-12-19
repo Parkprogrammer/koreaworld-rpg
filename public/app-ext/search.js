@@ -88,10 +88,14 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
   };
   let guide;
   const row = (i,k) => fmt(SR.row, { a: k === ai ? ' class=a' : '', c: i[2], i: k, n: esc(i[0]), s: esc(i[1]), t: i[5] || '', d: dist(i).toFixed(1) });
+  function previewRow(row) {
+    if (op) globalThis.window?.__game?.screens?.search(row, vw.indexOf(row));
+  }
   const draw = (q = inp.value.trim()) => {
     if (guide) {
       vw = guide.rows;
       ls.innerHTML = guide.head + vw.map(row).join('');
+      previewRow(vw[ai]);
       return;
     }
     const e = parseExternalMapInput(q);
@@ -103,6 +107,7 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
     ls.innerHTML = (q || tab !== 'a' ? '' : '<button data-g=1>내 위치로 가기</button>' + nav(QUICK_JUMPS, 'q', '서울 명소') + nav(KOREA_QUICK_JUMPS, 'k', '수도권, 전국', ' class=kr') + nav(NORTH_JUMPS, 'n', '북한', ' class=kr', '<button data-tour=open>명소 더보기</button>'))
       + (e && !e.ok ? `<div><b>${ds.oob}</b></div>`
         : vw.map(row).join('') || (q ? '<p>검색 결과가 없어요. 네이버,카카오,구글 지도 URL이나 좌표를 붙여넣어 보세요</p>' : ''));
+    previewRow(vw[ai]);
     return e;
   };
   async function tour(action) {
@@ -181,6 +186,10 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
     tab = b.dataset.t || 'a';
     tb.className = ''; tb.setAttribute?.('aria-pressed', 'false');
     tb = b; tb.className = 'on'; tb.setAttribute?.('aria-pressed', 'true');
+  };
+  ls.onmouseover = ls.onfocusin = e => {
+    const b = e.target.closest('[data-i]');
+    if (b && !b.contains(e.relatedTarget)) previewRow(vw[b.dataset.i]);
   };
   rt.onclick = e => {
     const b = e.target.closest('button'), d = b?.dataset, q = d?.n ? NORTH_JUMPS[d.n] : d?.k ? KOREA_QUICK_JUMPS[d.k] : d?.q && QUICK_JUMPS[d.q];

@@ -130,7 +130,11 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
     $('ui-favs').innerHTML = s.places.slice(0, 6).map((q, i) => `<button type="button" class="ui-b" data-go="${i}">⭐ ${esc(q.n)}</button>`).join('');
     for (const b of root.querySelectorAll('[data-g]')) { b.classList.toggle('on', !!s[b.dataset.g]); b.setAttribute('aria-pressed', !!s[b.dataset.g]); }
     const r = root.querySelector('[data-r]'); r.value = s.sens; r.nextElementSibling.textContent = s.sens.toFixed(1);
-    if (t === 'set') showSky();
+    root.classList.toggle('settings-open', t === 'set');
+    if (t === 'set') {
+      showSky();
+      G()?.screens?.settings(root, snap);
+    }
     if (t === 'quick') hub();
     if (t === 'help') showHelp();
   }
@@ -266,6 +270,7 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
       else G().ensureSearch().then(search => search.visit([name, daily ? '' : detail || '', 'p', x, z]));
     };
     place.showModal();
+    G()?.screens?.markPlace(x,z);
   }
   $('up-close').onclick = () => place.close();
   place.onclick = e => {

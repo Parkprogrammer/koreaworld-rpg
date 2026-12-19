@@ -637,3 +637,8 @@ body.hm-in.explore.mb-touch .ci-prompt {
 }
 body.hm-in.explore.mb-touch #hm-up { background: rgba(10,13,20,.9); border: 1px solid var(--line-hi); color: var(--ink); }
 body.hm-in.explore #hm-bar i { background: #a8deff; }
+
+/* Taller shortcut categories scroll below the location label. */
+body.explore:not(.mb-touch) #keys-pop {
+  max-height: max(150px, calc((100dvh - var(--hud-top) - 104px) / var(--uiz, 1)));
+}

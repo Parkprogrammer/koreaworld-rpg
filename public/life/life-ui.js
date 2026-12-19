@@ -35,6 +35,7 @@ export async function mountUi(c) {
     const scroll = same ? oldBody.scrollTop : 0;
     const tabs = T.tabs.map(([k, l]) => `<button aria-pressed="${k === tab}" class="${k === tab ? 'on' : ''}" data-a="${on(() => { tab = k; sel = null; placing = null; render(); })}">${l}</button>`).join('');
     win.innerHTML = `<div class=lf-hd><b id=lf-title>${T.title}</b><nav>${tabs}</nav><button class=lf-x aria-label="닫기" data-a="${on(close)}">✕</button></div><div class=lf-bd data-tab="${tab}">${body()}</div>`;
+    G.screens?.life(win, (typeof G.npc === 'function' ? G.npc() : G.npc)?.life?.n);
     if (financeOpen) win.querySelector('.lf-finance').open = true;
     win.querySelector('.lf-bd').scrollTop = scroll;
     if (focused) {
@@ -58,9 +59,9 @@ export async function mountUi(c) {
       const bn = (typeof G.npc === 'function' ? G.npc() : G.npc)?.life?.n;
       const who = bn ? fill(T.bodyNpc, { n: esc(bn.displayName), a: bn.age, j: esc(bn.occupation || '') }) : T.bodyMe;
       return `<div class=lf-mood><span>${m[1]}</span><div><small>${who}</small><b><span>${T.moodNow}</span> ${m[2]}</b></div><strong>${round(s)}<small> / 100</small></strong></div>`
+        + `<h4>생활 상태</h4>` + J.needs.map(([k, , l]) => `<div class=lf-need><span>${l}</span>${bar(sv.n[k], sv.n[k] < 20 ? '#ff878b' : sv.n[k] < 45 ? '#f59e0b' : '#9ddaf9')}<em>${sv.n[k].toFixed(0)}</em></div>`).join('')
         + `<details class=lf-finance><summary>${bn ? '생활비와 저축' : '생활 정보'}</summary><p class=lf-note>${T.bodyNote}</p>${bn ? `<p class=lf-note>${money(bn)}</p>` : ''}</details>`
-        + `<h4>욕구</h4>` + J.needs.map(([k, , l]) => `<div class=lf-need><span>${l}</span>${bar(sv.n[k], sv.n[k] < 20 ? '#ff878b' : sv.n[k] < 45 ? '#f59e0b' : '#9ddaf9')}<em>${sv.n[k].toFixed(0)}</em></div>`).join('')
-        + `<h4>${T.mlH}</h4><div class=lf-mls>` + (L.map(([k, t]) => { const x = J.moodlets[k]; return `<span class="${x[2] < 0 ? 'neg' : ''}">${x[0]} ${x[1]} <b>${x[2] > 0 ? '+' : ''}${x[2]}</b><small>${max(1, round((t - Date.now()) / 6e4))}분</small></span>`; }).join('') || `<small>${T.noMl}</small>`) + '</div>'
+        + `<details><summary>${T.mlH}</summary><div class=lf-mls>` + (L.map(([k, t]) => { const x = J.moodlets[k]; return `<span class="${x[2] < 0 ? 'neg' : ''}">${x[0]} ${x[1]} <b>${x[2] > 0 ? '+' : ''}${x[2]}</b><small>${max(1, round((t - Date.now()) / 6e4))}분</small></span>`; }).join('') || `<small>${T.noMl}</small>`) + '</div></details>'
         + `<h4>${T.hpH} <b class=lf-hp>${round(sv.hp)} P</b></h4><p class=lf-note>${T.hpNote}</p>`
         + `<h4>${T.perksH}</h4><div class=lf-perks>` + J.perks.map(([id, i, n, d, c]) => `<div class="lf-perk${has(id) ? ' own' : ''}"><span>${i}</span><div><b>${n}</b><small>${d}</small></div>${has(id) ? `<em>${T.owned}</em>` : `<button ${sv.hp < c ? 'disabled' : ''} data-a="${on(() => { if (sv.hp < c) return; sv.hp -= c; sv.perk.push(id); log(`${i} 특성 ${n}`); save(); render(); })}">${c} P</button>`}</div>`).join('') + '</div>';
     }

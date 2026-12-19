@@ -38,7 +38,16 @@ export function makeMap(manifest, streamer = null, cfg) {
       d[k] = col[0]; d[k + 1] = col[1]; d[k + 2] = col[2]; d[k + 3] = 255;
     }
     lg.putImageData(img, 0, 0);
-    return { c, x0, z0, step, cw, ch };
+    // A second small land-cover texture keeps the river visible under dark roads.
+    const [night, ctx] = mkCv(cw,ch);
+    for (let k = 0; k < d.length; k += 4) {
+      const water = d[k+2] > d[k+1], green = d[k+1] > d[k];
+      d[k] = water ? 35 : green ? 31 : 28;
+      d[k+1] = water ? 84 : green ? 63 : 43;
+      d[k+2] = water ? 123 : green ? 60 : 62;
+    }
+    ctx.putImageData(img,0,0);
+    return { c, night, x0, z0, step, cw, ch };
   };
 
   const seoulLc = mkCov(getTerrainOverview?.(), B);
@@ -159,19 +168,23 @@ export function makeMap(manifest, streamer = null, cfg) {
     return krAttached;
   }
 
+  // Night atlas shared by the full map and search. Retain the radar's land colours.
+  const atlas = ['#1b2a3e','#245579','#172337','#172337','#ffc961','#61819b','#122035','#17273a','#6e8ca7','#091728','#0b182b','#b7dfff','#bfe3c6','#92acc2','#cedff1','#ffe195','#ffda83','#bfdbfe','#bbf7d0','#c3d6e8'];
+  const streets = ['#698ba6','#567790','#475f78','#39516b','#30445b','#30445b','#30445b','#30445b','#4982ac'];
   function ensureBigBase(sc = scope) {
+    const C = atlas, ROAD = streets;
     const hit = bigBases.get(sc); if (hit) return hit;
     const dm = dimsOf(SCOPES[sc] || B), { b: MB, s: scS, w: W, h: H } = dm, X = x => (x - MB.x0) * scS, Z = z => (z - MB.z0) * scS, isKr = sc === S[23], isSe = sc === S[21];
     const [cv, g] = mkCv(W, H, { alpha: false });
     g.fillStyle = C[isSe ? 0 : 1]; g.fillRect(0, 0, W, H);
-    const drawLc = lc => g.drawImage(lc.c, 0, 0, lc.cw, lc.ch, X(lc.x0), Z(lc.z0), lc.cw * lc.step * scS, lc.ch * lc.step * scS);
+    const drawLc = lc => g.drawImage(lc.night, 0, 0, lc.cw, lc.ch, X(lc.x0), Z(lc.z0), lc.cw * lc.step * scS, lc.ch * lc.step * scS);
     if (kovLc && !isSe) drawLc(kovLc);
     const routes = streamer?.korea?.north?.routes;
     if (isKr && !routes && pins && typeof Path2D === 'function') {
       g.save();
       const [x,z] = toXZ(43.25,124);
       g.translate(X(x),Z(z)); g.scale(scS*O.kx/80.9017,scS*O.kz/100);
-      g.fillStyle = COV[1]; g.fill(new Path2D(pins));
+      g.fillStyle = "#1f3f3c"; g.fill(new Path2D(pins));
       g.restore();
     }
     const network = routes ? krRoads.concat(routes) : krRoads;
@@ -233,7 +246,7 @@ export function makeMap(manifest, streamer = null, cfg) {
     if (scope === S[23]) destinations();
     for (const b of scBtns) { const on = b.dataset.sc === scope; b.setAttribute('aria-pressed', String(on)); }
     if (scope !== S[21] && !krAttached && streamer?.enableKorea) streamer.enableKorea().then(extendKorea);
-    if (api.bigOpen) { const dm = dimsOf(SCOPES[scope]); big.width = dm.w; big.height = dm.h; bigX = undefined; api.drawBig(st, true); }
+    if (api.bigOpen) { const dm = dimsOf(SCOPES[scope]); big.width = dm.w; big.height = dm.h; bigX = undefined; api.drawBig(st, true); window.__game?.screens?.centerMap(); }
   }
   for (const b of scBtns) b.onclick = e => { e.stopPropagation(); setScope(b.dataset.sc); };
 
@@ -280,6 +293,15 @@ export function makeMap(manifest, streamer = null, cfg) {
   };
   let lastP = 0, lastX = NaN, lastZ = NaN, lastY = NaN, lastCY = NaN, lastM = '', fanG = null, stamp = 0, bigX, bigZ, bigCX, bigCZ;
   const api = {
+    // Same projection as big.onclick, in both directions.
+    atlas(x,z) {
+      const sc = inB(x,z) ? S[21] : inBox(METRO_B,x,z) ? S[22] : S[23];
+      return ensureBigBase(sc);
+    },
+    mapPoint(x,z) {
+      const {b,s,w,h} = dimsOf(SCOPES[scope]);
+      return [(x-b.x0)*s/w,(z-b.z0)*s/h];
+    },
     dest: null, clearDest() { api.dest = null; },
     searchPlaces(q) {
       // 지도를 닫기 전에 목적지 선택을 검색창으로 넘긴다.
@@ -427,10 +449,12 @@ export function makeMap(manifest, streamer = null, cfg) {
       } else mapOpener?.focus?.({ preventScroll: true });
       if (!api.bigOpen) { if (hintEl) hintEl.innerHTML = hint0; if (pickRes) { const r = pickRes; pickRes = null; r(null); } }
       if (api.bigOpen) {
+        window.__game?.screens?.mapScreen();
         syncCommunity();
         D.pointerLockElement && D.exitPointerLock();
         if (curSt && !inB(curSt.pos.x, curSt.pos.z) && scope === S[21]) setScope(inBox(METRO_B, curSt.pos.x, curSt.pos.z) ? S[22] : S[23], curSt);
         else { const dm = dimsOf(SCOPES[scope]); big.width = dm.w; big.height = dm.h; bigX = undefined; if (curSt) { syncExt(curSt); api.drawBig(curSt, true); } }
+        window.__game?.screens?.centerMap();
         if (searchUI) { searchUI.inp.value = ''; searchUI.renderChips(); }
       }
     },
@@ -447,7 +471,7 @@ export function makeMap(manifest, streamer = null, cfg) {
       if (!st) return;
       const X = x => (x - base.b.x0) * base.s, Z = z => (z - base.b.z0) * base.s;
       for (const f of window.__mapLayers || []) try { f(bg, X, Z, scope); } catch {} // 번들 밖 층 (public/god/ripple.js 마음의 빛)
-      for (const [col, r, p] of [[C[20], scope === S[23] ? 10 : 15, st.pos], [C[21], scope === S[23] ? 6 : 9, st.car?.pos || st.pos]]) {
+      for (const [col, r, p] of [[C[21], scope === S[23] ? 6 : 9, st.car?.pos], ['#519dff', scope === S[23] ? 10 : 15, st.pos]]) {
         if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.z)) continue;
         bg.fillStyle = col; bg.strokeStyle = '#fff'; bg.lineWidth = 4; bg.beginPath(); bg.arc(X(p.x), Z(p.z), r, 0, 7); bg.fill(); bg.stroke();
       }
@@ -471,6 +495,7 @@ export function makeMap(manifest, streamer = null, cfg) {
   resize?.observe(big);
   wrap.querySelector('.map-x').onclick = () => api.bigOpen && api.toggleBig();
   big.onclick = e => {
+    if (e.defaultPrevented) return;
     const r = big.getBoundingClientRect(); if (!(r.width > 0 && r.height > 0)) return;
     const dm = dimsOf(SCOPES[scope]);
     const x = (e.clientX - r.left) / r.width * dm.w / dm.s + dm.b.x0, z = (e.clientY - r.top) / r.height * dm.h / dm.s + dm.b.z0;

@@ -355,6 +355,8 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
     const tb = c.querySelector?.('b'); if (tb) { tb.id = `qcard-t${++qcN}`; c.querySelectorAll('button').forEach(el => el.setAttribute?.('aria-describedby', tb.id)); }
   }
   function renderModal() {
+    const screens = window.__game?.screens;
+    screens?.header(modalEl.querySelector('.qpanel'), 2);
     const { roofs, titles, hopBest, tankN } = getRoofProgress();
     statsEl.textContent = fmt(Q.statsTpl, { lv: 1 + Mf(Msq(state.xp / 80)), xp: state.xp.toLocaleString(), won: state.won.toLocaleString(), v: nK(state.visited), r: nK(roofs), h: hopBest > 1 ? fmt(Q.comboTpl, { h: hopBest }) : '', t: tankN ? fmt(Q.tankTpl, { t: tankN }) : '', p: nK(state.photos), pn: photos.length, g: nK(state.gates) });
     const cs = window.__game?.cities?.summary(); cityStat.textContent = cs?.cities ? `🧭 도착 도장 ${cs.cities}/${cs.total}, 완성 ${cs.complete}` : '';
@@ -365,17 +367,19 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
     }
     if (bodyEl.dataset) bodyEl.dataset.section = tab;
     bodyEl.replaceChildren();
-    if (tab === QI[22]) for (const [id, t, desc, btn] of QSTAT.jobs || []) {
-      const back = state.returnTrip, actions = [[btn, () => startJob(id)]];
-      let detail = desc;
-      if (id === QI[14] && canReturn(back)) {
-        const name = escapeLabel(back.shop);
-        detail = fmt('{shop}에서 온 부탁 “돌아오실 때 제 식사도 좀 받아다 주실래요?”', { shop: name });
-        actions.push(['돌아가는 길 배달', () => startJob(id, back)]);
+    if (tab === QI[22]) {
+      for (const [id, t, desc, btn] of QSTAT.jobs || []) {
+        const back = state.returnTrip, actions = [[btn, () => startJob(id)]];
+        let detail = desc;
+        if (id === QI[14] && canReturn(back)) {
+          const name = escapeLabel(back.shop);
+          detail = fmt('{shop}에서 온 부탁 “돌아오실 때 제 식사도 좀 받아다 주실래요?”', { shop: name });
+          actions.push(['돌아가는 길 배달', () => startJob(id, back)]);
+        }
+        addCard(0, fmt(Q.jobDone, { t, n: state.jobsDone[id] || 0 }), detail, actions);
       }
-      addCard(0, fmt(Q.jobDone, { t, n: state.jobsDone[id] || 0 }), detail, actions);
-    }
-    else if (tab === QI[20]) for (const d of dists) {
+      screens?.jobs(bodyEl, QSTAT.jobs, state.jobsDone, state.won);
+    } else if (tab === QI[20]) for (const d of dists) {
       const g = !!state.visited[d.code], tag = d.status === 'enriched' ? QC.enriched : d.lm ? QC.spec + d.lm : QC.ready;
       addCard(g, `${g ? '✅' : '⬜'} ${d.name} (${d.en})`, tag + (roofs[d.name] ? fmt(QC.roofDone, { h: roofs[d.name] }) : QC.roofNone) + (titles[d.name] ? ' 👑' : ''), [[QB.go, async () => { toggle(false); await teleport(d.tx, d.tz); visitDistrictAt(d.tx, d.tz); onToast?.(fmt(Q.warpToast, { n: d.name, l: d.lm ? ', ' + d.lm : '' })); }]]);
     } else if (tab === QI[21]) for (const p of photos) {
