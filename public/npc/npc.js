@@ -19,7 +19,7 @@ const { THREE, SEOUL_DONGS, assetUrl, segProj, mkEl, ldJ, svJ, n3, getSh, loadGl
 const { DataTexture, RGBAFormat, FloatType, NearestFilter, MeshDepthMaterial } = T3;
 import {
   MemoryStream, NemotronBridge, selectHonorificRegister, hashString, HONORIFIC_REGISTERS,
-  setNpcTemplates, fmtTpl, fmtClk, fmtA, computeSpawnWeight, evalHab, sidewalkFlowMultiplier,
+  setNpcTemplates, fmtTpl, socSay, fmtClk, fmtA, computeSpawnWeight, evalHab, sidewalkFlowMultiplier,
   expandMultiGenRoster, SocialEngine, applyWorldEvents, cl, rd, isKid, addMem, npkTrait, mkO, pickCitizenArchetype, fitLook, freeProfile, spkTp,
   getArchetypeCadence, realHs, realSpd, stepWalkPhase, pickCrowdArchetype, stepNeighborGreeting, planAt, getDistrictCrowdWeights, stepTrack,
   setSchoolDay, setRestDay, setKidsDay, kidsDay, inClass,
@@ -259,7 +259,7 @@ export function createNpcManager(
       if (topic && !e.diffused) confideOnce(journal,e.sp,e.li,curGu,at);
       if (local) introduceNeighbour(journal,e.sp.npc,e.li.npc,curGu,at);
       e.sp.talkT = e.li.talkT = 5.4; e.sp.w = e.li; e.li.w = e.sp;
-      e.sp.say = e.reply.length > 36 ? e.reply.slice(0, 35) + '…' : e.reply; e.li.say = '';
+      const r = socSay(e, globalThis.__i18n), n = globalThis.__i18n?.on ? 60 : 36; e.sp.say = r.length > n ? r.slice(0, n - 1) + '…' : r; e.li.say = '';
     }
     if (encounters.length) { if (!quietMode) bump(encounters.length); render(); }
     return encounters;

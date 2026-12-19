@@ -80,3 +80,27 @@ assert.equal(I.tr('노량진역 120m'), 'Noryangjin Stn. 120m');
 // 직업은 문장 가운데서 소문자
 assert.equal(I.tr('소규모 상점 경영자 일, 오늘 안에 끝낼 수 있을까.'), 'Can I finish the small shop owner work today?');
 console.log(`[PASS] i18n place names: ${labels.size} anchor and station labels, ${stations.length} stations match #near, ${names.length} taxi place names without a bare type word, long romanized words ${(blob.length / hn.length * 100).toFixed(1)}% of ${hn.length}`);
+// 16차 비평: 영어 화면의 길 대화 말풍선이 한국어였다 (public/npc/core.js 가 틀을 한국어 시간대, 장소로 채운 뒤 보였다).
+//   socSay 는 틀과 값을 따로 옮긴다. 모든 틀(T.soc.ln) x 화제, 장소, 동네, 시간대 표본에서 한글 0
+{
+  const { socSay, fmtTpl } = await import('../public/npc/core.js');
+  const T = J('public/data/npc/templates.json'), topics = ['', ...Object.values(T.soc.tm).slice(0, 12)], places = ['북서울꿈의숲', '성수동 카페거리', '망원시장', '신림역'], dists = ['강북구', '마포구', '관악'];
+  const bad = [];
+  let n = 0;
+  for (const lv of Object.keys(T.soc.ln)) for (const k of ['t', 'c']) for (const tpl of T.soc.ln[lv][k]) for (let i = 0; i < 4; i++) {
+    const args = [topics[(n + i) % topics.length], places[i], dists[i % 3], T.tk[i]], e = { tpl, args, reply: fmtTpl(tpl, args) };
+    const r = socSay(e, I); n++;
+    if (/[가-힣]/.test(r) || /\{\d\}/.test(r)) bad.push(r);
+  }
+  assert.deepEqual(bad.slice(0, 5), [], `Hangul in English street chat: ${bad.length}/${n}`);
+  assert.equal(socSay({ reply: '안녕' }, { on: false }), '안녕', 'Korean mode keeps the original line');
+}
+console.log('[PASS] i18n street chat: every social template reads in English with romanized places and English time of day');
+// 16차 비평: 택시 줄 'SKrideoseubyu', 가게 Gimgane, Reokki, Tichyeo, Peotin
+assert.equal(I.place('SK리더스뷰', 'Building'), 'SK Leaders View');
+assert.equal(I.place('디오슈페리움2', 'Building'), 'Dio Superium 2');
+assert.equal(I.shop('김가네'), 'Kim’s');
+assert.equal(I.shop('럭키하이마트'), 'Lucky Hi Mart');
+assert.equal(I.shop('커피티쳐'), 'Coffee Teacher');
+assert.equal(I.shop('퍼틴코리아'), 'Fourteen Korea');
+console.log('[PASS] i18n r16 names: SK Leaders View, Kim’s, Lucky, Teacher, Fourteen');

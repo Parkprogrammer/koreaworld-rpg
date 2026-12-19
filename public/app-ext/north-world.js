@@ -367,7 +367,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
     station: [39.0054224,125.7374688,238.18,-0.198], koryo: [39.00931126,125.7385188,248.648,-0.292],
     yanggakdo: [38.99716148,125.75111878,13.726,-0.311], theatre: [39.00974116,125.75042362,187.203,-0.127],
     tv: [39.04802,125.757786,20.9,-.34],
-    science: [38.990493,125.711823,170.6,-.16], atom: [38.991305,125.71023,149.3,-.22],
+    science: [38.98868918, 125.71424885, 267.103, -0.246], atom: [38.988822, 125.71101623, 5.272, -0.284],
     unha: [38.99233745,125.729064,35.368,-0.4], island:[38.99195279,125.74522766,257.682,-0.137],
     ryomyong: [39.05913456,125.76137367,311.766,-0.3284], park: [39.04405713,125.75575394,92.467,-0.189],
     river: [39.01903403,125.7561247,103.162,-0.102],
@@ -485,6 +485,8 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
     eastbank:{file:'north-fountains.js',plain:{},panel:{}},
     pothong:{file:'north-pothong.js',plain:{},panel:{}},
     treasures:{file:'north-treasures.js',plain:{},panel:{}},
+    antiquities:{file:'north-antiquities.js',plain:{},panel:{}},
+    tongsin:{file:'north-tongsin.js',plain:{},panel:{}},
   };
   let lastX=Infinity,lastZ=Infinity;
   const stopCells=new Set(meta.stopCells);
@@ -573,7 +575,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
       const palette=palettes[d.sites[0]?.finish];
       const station=d.sites.find(s=>['station','kwaksan','goeup','sinuiju'].includes(s.key));
       const panel=station || d.sites.some(s=>s.key==='pyArena'||s.key==='kumsusan'||
-        s.key==='jongjuStation'||s.key==='unjonStation'||s.key==='aprilHall');
+        s.key==='jongjuStation'||s.key==='unjonStation'||s.key==='aprilHall'||s.key==='tongsin');
       const task=Promise.all([loadScenery(), capital && file('skyline'),
         d.pack ? file(d.pack) : modelData(capital?'models':'cities'),
         panel && stationArt(), d.pack && loadHeritage?.(palette?.file||'heritage.js')]).then(([m,buf,models,art,paint])=>{

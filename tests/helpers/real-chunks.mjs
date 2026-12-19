@@ -73,6 +73,26 @@ export async function createRealChunkReader({ init, variant = 'props' } = {}) {
   assert.equal(message?.type, 'ready');
 
   const chunks = new Map();
+  function project() {
+    assert.equal(message?.type, 'built', message?.message);
+    for (const way of message.roadSegs) for (const surface of way.sidewalkSurfaces ?? []) {
+      assert.equal(surface.buffer, message.road.pos.buffer, 'sidewalk uses the transferred road position buffer');
+    }
+    const projected = { roads: message.roadSegs, coll: message.coll };
+    message = null;
+    return projected;
+  }
+
+  // The Dobongsan tile imports the station canopy builder on demand. Wait
+  // for that job while constructing the reader, before synchronous prop
+  // scans can encounter it. Use the same mesh and buffer checks as below.
+  const [sx, sz] = initialMessage.tables[17][6][0];
+  const stationId = `${sx}_${sz}`;
+  const station = readFileSync(new URL(`c_${stationId}.bin`, chunksUrl));
+  message = null;
+  await scope.onmessage({ data: { type: 'build', lod: 'near', buffer: Uint8Array.from(station).buffer } });
+  chunks.set(stationId, project());
+
   return (tx, tz, terrain) => {
     const id = `${tx}_${tz}`;
     // Only the prop readers repeat a coordinate with the same request in-process.
@@ -95,12 +115,7 @@ export async function createRealChunkReader({ init, variant = 'props' } = {}) {
       const buffer = bytes.byteLength === bytes.buffer.byteLength
         ? bytes.buffer : bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
       scope.onmessage({ data: { type: 'build', buffer, lod: 'near', ...terrain } });
-      assert.equal(message?.type, 'built', message?.message);
-      for (const way of message.roadSegs) for (const surface of way.sidewalkSurfaces ?? []) {
-        assert.equal(surface.buffer, message.road.pos.buffer, 'sidewalk uses the transferred road position buffer');
-      }
-      chunk = { roads: message.roadSegs, coll: message.coll };
-      message = null;
+      chunk = project();
       if (key) writeCache(cacheFile, key, chunk);
     }
     if (!terrain) chunks.set(id, chunk);

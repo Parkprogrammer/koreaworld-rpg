@@ -113,6 +113,13 @@ export class Model {
       this.face(add(a,u),add(a,v),add(b,v),add(b,u),color);
     }
   }
+  // Exposed turf is contiguous, between permanent masonry and seasonal
+  // leaves. It follows the local snow line without a second surface.
+  turf(draw) {
+    const solid=this.data;
+    this.data=this.grass??=[];
+    try {draw();} finally {this.data=solid;}
+  }
   // Append deciduous crowns to the same vertex stream as the wood. One
   // draw range can then omit every leaf without a separate winter asset.
   foliage(draw) {
@@ -143,6 +150,12 @@ export class Model {
       });
       this.data=this.data.concat(...this.parts.map(p=>p.vertices));
     }
+    const start=this.grass?.length?this.data.length/6:-1;
+    if(start>=0) {
+      if(this.motion||this.shine!=null)throw Error('Overlapping turf '+this.site.key);
+      this.data=this.data.concat(this.grass);
+      this.turfStart=start;
+    }
     const leaf=this.leaves?.length?this.data.length/6:-1;
     if(leaf>=0) {
       if(this.shine!=null)throw Error('Overlapping finish ranges '+this.site.key);
@@ -166,6 +179,7 @@ export class Model {
     for(let i=0;i<b.length;i+=39) {
       if(this.motion && i===this.motion[part]?.start*13)this.motion[part++].start=end/13;
       if(i===shine*13)this.shine=end/13;
+      if(i===start*13)this.turfStart=end/13;
       if(i===leaf*13)this.leaf=end/13;
       const a=b.readUIntLE(i,6), c=b.readUIntLE(i+13,6), d=b.readUIntLE(i+26,6);
       if(a===c || c===d || d===a)continue;
@@ -214,6 +228,7 @@ export function packModels(sites, recipes, writeDetail) {
       recipes[site.key](m);
       const bytes=m.finish();
       entry[near?'near':'far']=[offset,bytes.length/13];
+      if(m.turfStart!=null)(entry.turf??=[])[near?1:0]=m.turfStart;
       if(m.leaf!=null)(entry.leaves??=[])[near?1:0]=m.leaf;
       if(m.shine!=null)entry[near?'nearShine':'farShine']=m.shine;
       if(near)entry.colliders=m.obstacles;

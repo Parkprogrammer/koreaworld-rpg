@@ -46,9 +46,10 @@ for (const layer of layers) {
 }
 assert.equal(all.size,0);
 console.log(active.size,'verified pages');
-const central=new Set(['study','arch','station','juche','rungrado','ryugyong','theatre','park','island','koryo','yanggakdo']);
+const central=new Set(['study','arch','station','juche','rungrado','ryugyong','theatre','park','island','koryo','yanggakdo','science','atom']);
 const movingParts=new Map();
 const crowns=new Map();
+const grassRanges=new Map();
 const streams = new Map(), platforms=new Map(), details=new Map(), counts=new Map();
 for(const s of atlas.sites) {
   const key=s.pack || (s.city?'cities':'models');
@@ -92,6 +93,14 @@ for (const [key,wanted] of streams) {
         end=start;
       }
       movingParts.set(entry.key,entry.motion);
+    }
+    if(entry.turf){
+      for(const [i,n] of entry.turf.entries()) {
+        if(n==null)continue;
+        const end=entry.leaves?.[i]??counts.get(entry.key)[i];
+        assert.ok(n>0&&n%3===0&&n<end,'Turf overlaps leaves '+entry.key);
+      }
+      grassRanges.set(entry.key,entry.turf);
     }
     if(entry.leaves) {
       assert.ok(!entry.farShine && !entry.nearShine);
@@ -450,12 +459,17 @@ assert.equal(requests.filter(p=>p==='north/cities.bin').length,1);
 assert.equal(requests.filter(p=>p==='north/models.bin').length,1);
 assert.ok(boxes.length && boxes.every(p=>p.x0<p.x1 && p.z0<p.z1 && Number.isFinite(p.top)));
 const heritage=Object.values(sites).filter(s=>s.pack);
-assert.ok(heritage.length>=184);
+assert.ok(heritage.length>=265);
+assert.ok(heritage.filter(s=>s.finish==='antiquities').length>=8);
 assert.ok(heritage.filter(s=>s.finish==='relics').length>=18);
 assert.ok(heritage.filter(s=>s.finish==='places').length>=19);
 assert.ok(heritage.filter(s=>s.finish==='monuments').length>=22);
 assert.ok(heritage.filter(s=>s.finish==='courts').length>=12);
 assert.ok(crowns.get('kumyaGinkgo')?.every(v=>v>0));
+for(const key of ['taechonYanghwa','paengmaHyonchung']){
+  const grass=grassRanges.get(key);
+  assert.ok(grass?.[0]>0&&grass?.[1]>0);
+}
 assert.ok(heritage.filter(s=>s.finish==='grounds').length>=17);
 assert.ok(heritage.filter(s=>s.finish==='outings').length>=15);
 assert.ok(heritage.filter(s=>s.finish==='landscape').length>=20);
@@ -680,7 +694,49 @@ function checkSeasons(p,x,z,obj) {
     assert.equal(show(season),winter);
     assert.equal(show().drawRange.count,Infinity);
     const gold=show(()=>({k:'autumn',a:1})).attributes.color.array;
-    assert.deepEqual(original.subarray(0,cut*3),gold.subarray(0,cut*3));
+    const start=grassRanges.get(p.key)?.[1]??cut;
+    assert.deepEqual(original.subarray(0,start*3),gold.subarray(0,start*3));
+    if(start<cut) {
+      const grass=a=>a.subarray(start*3,cut*3);
+      const bare=winter.attributes.color.array;
+      assert.deepEqual(original.subarray(0,start*3),bare.subarray(0,start*3));
+      assert.notDeepEqual(grass(original),grass(bare));
+      assert.notDeepEqual(grass(original),grass(gold));
+      const game=globalThis.__game,before=game.weather;
+      try {
+        let seen=false;
+        game.weather={snowLine(t,lat,lon){
+          if(lat===p.lat&&lon===p.lon)seen=true;
+          return 0;
+        }};
+        show();
+        const snow=show(season),colors=snow.attributes.color.array;
+        assert.ok(seen,'Expected site coordinates at the snow line');
+        assert.deepEqual(colors.subarray(0,start*3),original.subarray(0,start*3));
+        assert.equal(snow.drawRange.count,cut);
+        assert.equal(show(season),snow);
+        // At the same snow line a low garden sees much less snow than a
+        // high pass. Settled snow can cover the flat parts at either site.
+        game.weather.snowCover=1;
+        show();
+        const deep=show(season).attributes.color.array;
+        const {position,normal}=snow.attributes;
+        const step=THREE.MathUtils.smoothstep;
+        let flat=0;
+        for(let v=start;v<cut;v++) {
+          const slope=step(Math.abs(normal.getY(v)),.45,.88);
+          const depth=.85*step(p.y+position.getY(v),0,150);
+          const i=v*3+2,delta=slope*(.96-bare[i]);
+          assert.ok(Math.abs((colors[i]-bare[i])-depth*delta)<1e-5,p.key+' snow line');
+          assert.ok(Math.abs((deep[i]-bare[i])-delta)<1e-5,p.key+' snow cover');
+          if(slope===1&&delta>.32)flat++;
+        }
+        assert.ok(flat>0,p.key+' has an exposed level patch');
+        assert.deepEqual(deep.subarray(0,start*3),original.subarray(0,start*3));
+      } finally {
+        game.weather=before;
+      }
+    }
     assert.ok(gold[cut*3]>original[cut*3]);
     assert.deepEqual(show().attributes.color.array,original);
   }
@@ -798,6 +854,49 @@ for(const p of heritage) {
     const f=decodeTerrainTile(await w.buildTerrain(Math.floor(u/1000),Math.floor(v/1000)));
     const j=Math.round((v-f.z0)/f.cell)*f.n+Math.round((u-f.x0)/f.cell);
     assert.equal(f.cover[j],2,'Bare concrete around '+p.key);
+  }
+  if(p.key==='hamhungJewol') {
+    // The same horizontal position must support both the paving and the gallery.
+    await crossSite(p,nearby,[[-7.46,.213,0],[-4.056,.213,.114],[3.472,.213,.114],[7.17,.213,0]]);
+    await crossSite(p,nearby,[[-4.056,.213,.114],[-4.056,-1.426,.114],[1.984,-1.426,2.5],
+      [4.134,-1.426,2.5],[4.134,1.821,2.5],[-4.061,1.821,2.5],[-4.061,-1.55,2.5]]);
+  }
+  if(p.key==='paegunPulji') {
+    await crossSite(p,nearby,[[0,10.41,0],[0,5.025,1.5],[-6.875,5.025,1.5],
+      [-6.875,-4.849,1.5],[6.884,-4.849,1.5],[6.884,5.025,1.5],[0,5.025,1.5]]);
+  }
+  if(p.key==='kwijin') {
+    await crossSite(p,nearby,[[24.5,35.15,-7.3],[9.6,35.15,-3.38],[9.6,24.37,.08],
+      [9.6,11.9,.08],[0,11.9,.08],[0,5.37,1.6]]);
+    await crossSite(p,nearby,[[9.6,35.15,-3.38],[.88,34.37,-3.38],[.88,27.15,-3.38],[-7.636,27.15,-3.38]]);
+    await crossSite(p,nearby,[[-3.68,17,.08],[.88,17,.08],[.88,24.3,.08],[.88,31.05,.16]]);
+  }
+  if(p.key==='wonsanKiln') {
+    // Follow both sides of the firing chamber, including its sloping access.
+    for(const side of [-6.59,-12.94])await crossSite(p,nearby,[[-15.26,-9.8,2.751],
+      [-15.26,side,2.751],[30.55,side,-5.431],[30.55,-9.8,-5.431]]);
+    await crossSite(p,nearby,[[-5.27,-6.59,.917],[-5.27,6.743,.917],[5.27,6.743,-.917],[5.27,-6.59,-.917]]);
+  }
+  if(p.key==='taechonYanghwa') {
+    await crossSite(p,nearby,[[-27.4,69.87,0.063],[-10.2,69.87,0.063],[-10.2,-9.79,10.566],
+      [-8.04,-10.944,10.566],[-8.04,-14.014,10.566],[-10.2,-15.068,10.566],[-10.2,-20.374,12.178]]);
+    await crossSite(p,nearby,[[-20.04,-9.204,11.083],[-16.978,-9.204,10.566],[-10.2,-9.319,10.566],
+      [-3.342,-9.448,10.566],[-0.061,-9.448,11.098]]);
+  }
+  if(p.key==='paengmaHyonchung') {
+    await crossSite(p,nearby,[[21.979,18.133,0.012],[20.889,18.58,0.012],[19.325,19.27,0.012],
+      [18.392,20.998,0.012],[16.085,21.929,0.012],[14.456,21.97,0.012],[13.015,20.193,0.012],
+      [12.318,14.922,0.012],[12.318,1.036,6.214],[12.318,-1.22,6.214],[4.46,-1.22,6.214],[4.477,0.694,6.214],
+      [3.862,1.268,6.214],[-1.491,1.201,6.214],[-3.122,1.781,6.214],[-3.122,-1.758,6.89]]);
+    await crossSite(p,nearby,[[-8.529,-0.432,6.89],[-3.122,-0.432,6.89],[2.121,-0.432,6.89]]);
+  }
+  if(p.key==='tongsin') {
+    const [far,near]=counts.get(p.key);
+    assert.ok(far>0&&near>far*3);
+    assert.ok(p.walks.length>=50);
+    // The two arcades sit at different levels above the riverbank path.
+    await checkStairs(p,nearby,-128.27,57.5,55.83,.6);
+    await checkStairs(p,nearby,123.88,52,51.1,.29);
   }
   if(p.key==='mansuBridge')await checkCrossings(w,manifest,local,p,world,boxes);
   if(p.key==='songdowonLake') {

@@ -4,7 +4,7 @@ const LS = 'seoulworld.ui.v1', LP = 'seoulworld.lastpos.v1', D = document, $ = i
 const ld = k => { try { return JSON.parse(localStorage.getItem(k)); } catch {} };
 const sv = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 const esc = s => String(s).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
-const DEF = { q: '', bat: 0, sens: 1, inv: 0, zoom: 100, mini: 1, mup: 0, dock: 1, tips: 1, guide: 0, snd: 0, places: [] };
+const DEF = { q: '', bat: 0, sens: 1, inv: 0, zoom: 100, mini: 1, mup: 0, dock: 1, tips: 1, guide: 0, snd: 0, oss: 'all', places: [] };
 const MAXP = 12, MV = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
 
 export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad, toLL, toXZ, anyOpen, P, snap, getPerson }) {
@@ -168,6 +168,22 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
         + `<div class="ui-st"><span><b>${(q.won || 0).toLocaleString()}원</b>지갑</span><span><b>${(q.visitedDistricts || 0) + Object.keys(s.rg).length}/${RTOT()}</b>지역 도감</span><span><b>${s.places.length}</b>내 장소</span><span><b>${s.pt.m}분</b>오늘</span></div>`;
     };
     me(); G()?.ensureQuests?.().then(q => isOpen && me(q.stats())).catch(() => {});
+    oss();
+  }
+  // Open source leaderboard (public/data/credits.json, made by scripts/credits.mjs from merged git history)
+  let ossP = null;
+  const TIER = { pillar: '기둥', core: '핵심 기여자', thanks: '감사 명단' };
+  function oss() {
+    const box = $('ui-oss-list'); if (!box) return;
+    ossP ||= fetch(new URL('../data/credits.json', import.meta.url)).then(r => r.json()).catch(() => (ossP = null));
+    ossP.then(d => {
+      if (!d?.rows) { box.innerHTML = '<li class="ui-oss-e">리더보드를 불러오지 못했어요</li>'; return; }
+      $('ui-oss-sum').textContent = `${d.people}명이 함께 만들어요, ${d.asOf} 기준`;
+      const wk = s.oss === 'week', rows = (wk ? d.week : d.rows).slice(0, 5);
+      box.innerHTML = rows.length ? rows.map(r => `<li><b>${r.rank}</b><span><p><b translate="no">${esc(r.name)}</b>${!wk && TIER[r.tier] ? `<small>${TIER[r.tier]}</small>` : ''}</p>`
+        + `<i><u style="width:${Math.max(2, Math.min(100, r.share))}%"></u></i></span><em>${r.share.toFixed(1)}%<small>${r.pts.toFixed(0)}점</small></em></li>`).join('')
+        : '<li class="ui-oss-e">이번 주에는 아직 머지된 기여가 없어요. 첫 기여의 주인공이 되어 보세요</li>';
+    });
   }
   let awarding = false;
   setInterval(async () => {
@@ -288,6 +304,8 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
     door() { const l = doorSpots().filter(([, x, z]) => Math.hypot(x - P.x, z - P.z) > 300), r = l[Math.random() * l.length | 0]; if (!r) return; close(); toast('🎲 무작위 여행을 떠납니다...'); safeTeleport(r[1], r[2], r[0]); },
     photo() { close(); photo(1); },
     immerse() { close(); immersive(true); },
+    ossJoin() { window.open('https://github.com/yj-yu/koreaworld-rpg/blob/main/docs/OPEN-SOURCE-CREDITS.md', '_blank', 'noopener'); },
+    ossAll() { window.open(new URL('../project/#leaderboard', import.meta.url).href, '_blank', 'noopener'); },
     reset() { env.pinTod(''); Object.assign(s, { ...DEF, places: s.places, guide: 1, hideGoal: false }); save(); env.setQuality(D.body.classList.contains('mb-touch') ? 'low' : 'high'); apply(); render(); },
   };
 
@@ -518,7 +536,9 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
       else if (guideStep === 0 && MV.some(k => keys.has(k))) {
         held += dt;
         if (held >= 450) next();
-      } else if (guideStep === 1 && Math.hypot(st.camYaw - yaw, st.camPitch - pitch) > .28) next();
+      } else if (guideStep === 1 && mv > 60) reset();
+      // 16차 비평: '일과 따라가기' 동안 2/3(둘러보기)에서 120초 넘게 멈춰 HUD 아래를 가렸다. 몸이 12 m 걸어가며 둘레가 바뀌었으면 넘어간다
+      else if (guideStep === 1 && (Math.hypot(st.camYaw - yaw, st.camPitch - pitch) > .28 || mv > 12)) next();
     }, 150);
   }
   // 브라우저가 숨긴 탭이나 소개창에서는 첫 안내를 시작하지 않는다.

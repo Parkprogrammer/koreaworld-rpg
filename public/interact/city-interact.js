@@ -285,17 +285,19 @@ export async function createCityInteract(g) {
     // 14차 비평: 지금 할 일의 목표 가게 앞에서는 그 가게가 E를 먼저 받고, 옥상 엘리베이터는 띄우지 않는다
     //   (목표 앞에서 E가 엘리베이터 14번 중 4번, 카페 목표에서 옆 버거집 1번)
     //   목표 가게 간판은 9 m 안이면 잡는다 (보도 쪽 서는 자리가 벽에 밀려 몇 m 어긋나도)
-    const lg = !inside && st.mode === 'walk' && !open && g.npc?.()?.life?.goal, ng = lg?.shop && hypot(lg.x - p.x, lg.z - p.z) < 12;
+    // 16차: 간판 없는 목록 가게 자리가 건물 안이면(큰 건물 한가운데, 순간이동은 건물 밖으로 밀어냄) 그 건물 둘레 24 m 안에서 받는다
+    const inB = (x, z) => { const r = g.coll?.roofAt?.(x, z, Infinity); return Number.isFinite(r) && r > (p.y || 0) + 3; };
+    const lg = !inside && st.mode === 'walk' && !open && g.npc?.()?.life?.goal, lin = lg?.shop && lg.sx == null && inB(lg.x, lg.z), gR = lin ? 24 : 9, ng = lg?.shop && hypot(lg.x - p.x, lg.z - p.z) < gR + 3;
     let gs = ng && out.find(c => c.kind === 'shop' && c.name === lg.name && c.d <= c.r);
     if (ng && !gs && lg.sx != null) { const o2 = []; shopNear(lg.sx, lg.sz, o2); gs = o2.find(c => c.name === lg.name && hypot(c.x - lg.sx, c.z - lg.sz) < .5); if (gs) { gs.d = hypot(gs.x - p.x, gs.z - p.z); gs.r = 9; if (gs.d > 9) gs = null; else out.push(gs); } }
     // 15차 비평: 순간이동 직후처럼 목표 가게 간판 메시가 아직 없으면(느린 기기는 20초 넘게 걸림) 목표가 기억하는 간판 자리(간판 전이면 가게 목록 자리)로 E를 받는다
     const gx = lg?.sx ?? lg?.x, gz = lg?.sz ?? lg?.z;
-    if (ng && !gs && lg.cat != null && hypot(gx - p.x, gz - p.z) <= 9) {
+    if (ng && !gs && lg.cat != null && hypot(gx - p.x, gz - p.z) <= gR) {
       const e = shopRe.find(r => r[0] === lg.shop) || shopRe.at(-1);
-      out.push(gs = { kind: 'shop', sk: lg.shop, x: gx, z: gz, d: hypot(gx - p.x, gz - p.z), r: 9, name: lg.name, cat: lg.cat, icon: e[2], label: lg.name + ' ' + e[3] });
+      out.push(gs = { kind: 'shop', sk: lg.shop, x: gx, z: gz, d: hypot(gx - p.x, gz - p.z), r: gR, name: lg.name, cat: lg.cat, icon: e[2], label: lg.name + ' ' + e[3] });
     }
     // 15차 비평: 목표 가게 앞에서 택시 승강장이 E를 가져갔다 (20번 중 2번). 엘리베이터처럼 택시도 띄우지 않는다
-    if (lg?.shop && hypot(lg.x - p.x, lg.z - p.z) < 12) for (let i = out.length; i--;) if (out[i].kind === 'lift' || out[i].kind === 'taxi') out.splice(i, 1);
+    if (lg?.shop && hypot(lg.x - p.x, lg.z - p.z) < gR + 3) for (let i = out.length; i--;) if (out[i].kind === 'lift' || out[i].kind === 'taxi') out.splice(i, 1);
     cur = gs || out.find(c => c.d <= c.r) || null;
     // 붙는 안내: 보던 대상(같은 종류, 같은 문구)이 아직 닿는 거리면 더 가까운 같은 급 대상이 잠깐 끼어도 바꾸지 않는다.
     //   가게 표지 목록이 한 번 비어 택시 안내로 바뀌던 깜빡임도, 1.5m 안에 서 있으면 1.5초 동안은 보던 가게를 지킨다.
