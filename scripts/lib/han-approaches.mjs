@@ -1,8 +1,19 @@
-// Estimated north-bank elevation controls in metres. OSM layer and
+// Estimated river elevation controls in metres. OSM layer and
 // shared nodes establish the order of the crossings. Absolute heights
 // depend on the current terrain and ramp lengths. Identify each road by
 // its directed ends, independently of chunk ordering.
 const controls = new Map([
+  // Dogok-ro, Tancheon. Keep the underpass below the two elevated
+  // alignments and leave the merging lanes on the same ground.
+  ['8620.2,6944,8553.9,6993.3',[null,null,[[18,17.8],[53,19.95],[70,20.85]]]],
+  ['8560.4,7001.8,8624,6955.8',[null,null,[[22,20.16],[38,19.48],[65,17.75]]]],
+  // OSM 46709843 and 59228755, layer 3. The approach and fork of
+  // Bundang-Suseo-ro must both clear Dogok-ro at layer 1.
+  ['8080.2,7010.6,8468.4,7239',[null,null,[[128,29.57],[188,29.94],[222,29.55],[370,24.15]]]],
+  ['8483.3,7230.1,8203.7,7117.1',[null,29.72,[[87,23.25],[205,27.24],[277,29.72]]]],
+  ['8203.7,7117.1,8091.9,7004.8',[29.72,null,[[46,29.21],[128,27.25]]]],
+  ['8203.7,7117.1,8099.7,6972.4',[29.72,21.85,[[43,29.25],[66,28.25],[155,23.12]]]],
+  ['8099.7,6972.4,7997,6715.4',[21.85,null,[[57,18.96],[95,17.71],[149,17.77],[223,18.44]]]],
   // Yeongdong. OSM 47072611 crosses both decks of Dongil-ro, then returns to 47072617.
   ['7118.9,3508.8,7406.2,3776.4',[null,null,[[122,29.2],[184,33],[227,35.5],[283,35.45],[451,22],[495,18.6]]]],
   ['6984.1,3622.9,7099.1,3757.7',[null,null,[[63,25.13],[105,25.28],[162,26.16],[185,26.02],[200,25.53]]]],

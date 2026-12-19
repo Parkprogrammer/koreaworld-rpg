@@ -371,7 +371,9 @@ export function dryHanBank(d) {
     if (e > 150) continue; Z[q] = 1;
     // Around Bamseom the ribbon covers both channels. Keep the high banks
     // between them and below Gangbyeonbuk-ro above the shared water plane.
-    if (CV[q] != 3) continue;
+    // The enclosed pond in Guam Park lies within the bank filter but
+    // drains separately. Retain its own water level at both tile edges.
+    if (CV[q] != 3 || x>=-11100 && x<=-10990 && z>=-140 && z<=-50) continue;
     const bam = x > -5700 && x < -2300 && z > 1900 && z < 5100;
     // Seogang Bridge raises even the river cells in the DEM. Retain a
     // channel through the surveyed water class only. Approximate centre.
