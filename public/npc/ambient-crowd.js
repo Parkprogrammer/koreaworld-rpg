@@ -933,7 +933,8 @@ export function createAmbientSim(N, rand = Math.random, TN = 0) {
             const mx = o.x - x[i], mz = o.z - z[i];
             x[i] = o.x; z[i] = o.z;
             const dl = -mx * P.tz + mz * P.tx, c2 = ch[i];
-            lat[i] = max(-latMax(c2, -1) - .4, min(latMax(c2, 1) + .4, lat[i] + dl)); latT[i] = clampLat(c2, lat[i]);
+            const mg = o._pk ? 2.3 : .4; // 주차된 차를 돌아갈 때는 차 폭만큼 더 벗어날 수 있다 (carjack avoid가 표시)
+            lat[i] = max(-latMax(c2, -1) - mg, min(latMax(c2, 1) + mg, lat[i] + dl)); latT[i] = clampLat(c2, lat[i]);
           }
         }
         const mx = x[i] - ox, mz = z[i] - oz, ml = hypot(mx, mz);
