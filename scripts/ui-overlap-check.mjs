@@ -726,6 +726,21 @@ async function checkMapTravel(p, touch) {
     }
   });
   if (!pt) throw Error('No reachable destination on the map');
+  // Hold only the first destination's terrain. A real click on a second
+  // location must not wait for it or jump back when its tiles finally arrive.
+  const previous = quality && await p.evaluateHandle(() => {
+    const {streamer, safeTeleport, manifest: {origin}} = window.__game;
+    const load = streamer.ensureInitial;
+    let release;
+    streamer.ensureInitial = () => new Promise(done => { release = done; });
+    try {
+      const trip = safeTeleport((129.0596 - origin.lon) * origin.kx, (origin.lat - 35.1577) * origin.kz);
+      if (!release) throw Error('Expected to load terrain outside Seoul');
+      return async () => { release(); return trip; };
+    } finally {
+      streamer.ensureInitial = load;
+    }
+  });
   if (touch) await p.touchscreen.tap(pt.x, pt.y);
   else await p.mouse.click(pt.x, pt.y);
   await p.waitForFunction(({x, z}) => {
@@ -733,6 +748,14 @@ async function checkMapTravel(p, touch) {
     return !map.bigOpen && !document.pointerLockElement && !document.getElementById('ui-place').open &&
       Math.hypot(st.pos.x - x, st.pos.z - z) > 1;
   }, from, {timeout: 30000});
+  if (previous) {
+    const kept = await previous.evaluate(async finish => {
+      const {st} = window.__game, arrival = st.tpFrom;
+      return await finish() === false && st.tpFrom === arrival;
+    });
+    await previous.dispose();
+    if (!kept) throw Error('Late terrain replaced the last map choice');
+  }
 }
 
 async function runVp(pw, vp) {

@@ -456,8 +456,15 @@ const syncP = () => { person.position.copy(P); updateCamera(1 / 60); };
 const border = regionTravel(streamer, () => {
   keys.clear(); velVec.set(0, 0, 0); st.flyVel.set(0, 0, 0); C.speed = 0;
 }, toast);
+// Terrain for an earlier choice can arrive after the player picked another place.
+let changingWorld = false, travelId = 0;
 async function teleport(x, z, prepared = false) {
-  if (prepared !== true && border.needed(x,z) && !await border.travel(x,z)) return false;
+  if (prepared !== true) {
+    if (border.busy || changingWorld) return false;
+    travelId++;
+    if (border.needed(x,z) && !await border.travel(x,z)) return false;
+  }
+  const id = travelId;
   trip.stop();
   if (autoFly.on) stopAF();
   st.flyVel.set(0, 0, 0);
@@ -470,13 +477,18 @@ async function teleport(x, z, prepared = false) {
   streamer.update(P, null, true, camera); zones.update(P); traffic.onTeleport(P, 1); quests?.onTeleport?.(P); subway.refreshHeights?.(P);
   snapY(); syncP(); updateHud(1);
   await ensureZones();
-  if (zones?.ensureAt && zones?.activeAt?.(x, z)) { await zones.ensureAt(x, z); P.y = surfaceAt(P.x, P.z) + (st.mode === 'fly' ? 40 : 0); syncP(); }
+  if (id !== travelId) return false;
+  if (zones?.ensureAt && zones?.activeAt?.(x, z)) {
+    await zones.ensureAt(x, z);
+    if (id !== travelId) return false;
+    P.y = surfaceAt(P.x, P.z) + (st.mode === 'fly' ? 40 : 0); syncP();
+  }
   await ensureLandmarks(); await R.landmarks?.ensureNear?.(P);
   landmarks.update(P, camera, clock.elapsedTime); updateHud(1); map.drawMini(st, camera, true);
 }
-let changingWorld = false;
 async function safeTeleport(x, z, label, lat, lon, options) {
   if (border.busy || changingWorld) return false;
+  const id = ++travelId;
   tmp.set(x, 0, z); clampW(tmp);
   streetProps.preload?.(tmp); // Fetch regional layers alongside destination terrain.
   let tx = tmp.x, tz = tmp.z;
@@ -497,9 +509,11 @@ async function safeTeleport(x, z, label, lat, lon, options) {
     // still have moved the landing point to a different street.
     if (!inCore(tx, tz) && !(transition && streamer.korea?.north && tx === x && tz === z))
       await streamer.ensureInitial(tx, tz);
+    if (id !== travelId) return false;
     await teleport(tx, tz, true);
+    if (id !== travelId) return false;
   } finally {
-    changingWorld = false;
+    if (id === travelId) changingWorld = false;
   }
   if (st.mode !== 'fly') {
     const g = surfaceAt(P.x, P.z), roof = coll.roofAt(P.x, P.z, Infinity);
