@@ -94,7 +94,12 @@ import * as sanSites from './san-relics.mjs';
 import * as kogoSites from './kogo-relics.mjs';
 import * as citySites from './city-places.mjs';
 import * as crossingSites from './mansu-bridge.mjs';
+import * as py10Sites from './museum.mjs';
+import * as pueblo10Sites from './pueblo.mjs';
+import * as circus10Sites from './river-halls.mjs';
+import * as kum10Sites from './eastern-stone.mjs';
 const heritage = {
+  ...py10Sites, ...pueblo10Sites, ...circus10Sites, ...kum10Sites,
   ...crossingSites,
   ...riverSites, ...fortSites, ...showSites, ...hwangSites, ...templeSites, ...coastSites,
   ...haedongSites, ...kwansoSites, ...songakSites, ...sanSites, ...kogoSites, ...citySites,
