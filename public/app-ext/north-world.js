@@ -1,3 +1,4 @@
+import { nearSpan } from './north-spans.js';
 // KP terrain, city index and scenery. Only the map and terrain horizon span both datasets.
 // The KR atlas, place lists, administrative identifiers and population pools stay unchanged.
 const M = 16000, T = 1000, C = 500, floor = Math.floor;
@@ -206,6 +207,8 @@ function inland(x0, z0, n, h, cover, wet) {
 function plazaNet(site) {
   const yaw=site.angle*Math.PI/180,c=Math.cos(yaw),s=Math.sin(yaw);
   const ends=new Map();
+  // The trusses leave room for single-file traffic beside the rail.
+  const width=site.key==='taedongSpan'?.36:.59;
   const chs=site.walks.map(line=>{
     const p=[],u=[0];
     let l=0;
@@ -216,7 +219,7 @@ function plazaNet(site) {
     }
     const x=(p[0]+p.at(-2))/2,z=(p[1]+p.at(-1))/2;
     const ch={p,u,l,x,z,tx:floor(x/C),tz:floor(z/C),c:4,v:1.3,plaza:true,kp:true,groundDelay:.075,
-      _wr:.59,_wl:.59,n0:[],n1:[]};
+      _wr:width,_wl:width,n0:[],n1:[]};
     for(const e of [0,1]){
       const id=e?line.slice(-2).join():line.slice(0,2).join();
       if(!ends.has(id))ends.set(id,[]);
@@ -461,6 +464,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
     return height;
   }
   const pier = land.shoreDeck(sites);
+  const bridge = nearSpan(sites);
   const crossing = sites.find(p=>p.key==='friendship');
   const truss = crossing && { x:crossing.x, z:crossing.z, y:crossing.y,
     c:Math.cos(crossing.angle*Math.PI/180), s:Math.sin(crossing.angle*Math.PI/180) };
@@ -622,6 +626,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
     legacyEast:{file:'north-legacyEast.js',plain:{},panel:{}},
     keepsakes:{file:'north-keepsakes.js',plain:{},panel:{}},
     hillShrines:{file:'north-hillShrines.js',plain:{},panel:{}},
+    river:{file:'north-river.js',plain:{},panel:{}},
     gorges:{file:'north-gorges.js',plain:{},panel:{}},
     bays:{file:'north-bays.js',plain:{},panel:{}},
     traditions:{file:'north-traditions.js',plain:{},panel:{}},
@@ -830,6 +835,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
     // A single deck datum for both the mapped road and the railway truss.
     crossing(tx,tz) {
       if (truss && Math.abs((tx+.5)*C-truss.x)<700 && Math.abs((tz+.5)*C-truss.z)<640) return truss;
+      return bridge(tx,tz);
     },
     walls(tx, tz) {
       if(this.owns(tx,tz))return shopCells.has(tx*65536+tz)?shops:walls;

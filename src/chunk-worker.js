@@ -732,6 +732,7 @@ function buildChunkMesh({ch, structures, lod, roofParts, arch:skip, nbBufs, xw, 
       // 갈라지기 전 차로 폭이 겹친 곳은 같은 높이 표본을 차량과 충돌 면에 함께 쓴다.
       if (tot) smoothDeck(ys, dist, tot, isLow, PROFILE[17]?.[sk(P[0], 1) + '/' + sk(P[last], 1)]);
       SM?.h(P,ys,r,crossing);
+      if (crossing) walls?.span?.(crossing,P,ys,r,endC,ribbon,TB[6]);
       return [ys, endC, isLow];
     }
   }
@@ -841,7 +842,7 @@ function buildChunkMesh({ch, structures, lod, roofParts, arch:skip, nbBufs, xw, 
     const hw = w * .5, bw = hw * .64, d1 = lowBr ? -.58 : -1.38;
     extrude(P, ys, [[hw, 0], [hw, -.48], [bw, d1], [-bw, d1], [-hw, -.48], [-hw, 0]], ways[wi].g || TB[8]);
     // 난간,방음벽은 그리지 않는다 (차로를 막거나 꼬이는 버그가 잦아 빼기로 함)
-    if (!isNear || lowBr) continue;
+    if (!isNear || lowBr || ways[wi].piers) continue;
     SM?.piers(roadB, P, ys, w, wi, eAt, maskHan && hanHit, street); // 교각: 입체 구조물 모듈(public/structs)
   }
 

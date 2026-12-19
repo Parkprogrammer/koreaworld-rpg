@@ -776,7 +776,7 @@ for(const ticks of [0,8]){
   assert.equal(queries,15,'75 ms timer should not trigger on every 50 ms frame');
 }
 
-async function checkPromenades(p,collider,px,pz,traffic) {
+async function checkPromenades(p,collider,px,pz,traffic,bridge) {
   const lookup=()=>{
     const nets=[];
     local.addPromenades(nets,px,pz);
@@ -803,11 +803,14 @@ async function checkPromenades(p,collider,px,pz,traffic) {
       const n=Math.ceil(L/.15);
       const lanes=traffic.filter(r=>r.x0<=Math.max(u,u+dx)&&r.x1>=Math.min(u,u+dx)
         &&r.z0<=Math.max(v,v+dz)&&r.z1>=Math.min(v,v+dz));
-      for(const offset of [-.62,0,.62]) {
+      const margin=p.key==='taedongSpan'?.4:.62;
+      assert.ok(margin>=ch._wr+.025 && margin>=ch._wl+.025);
+      for(const offset of [-margin,0,margin]) {
         let last;
         for(let step=0;step<=n;step++) {
           const x=u+dx*step/n-dz*offset/L,z=v+dz*step/n+dx*offset/L;
-          const h=local.deck(x,z)??await groundAt(x,z);
+          const h=bridge?bridge.collider.sidewalkAt(x,z,1):local.deck(x,z)??await groundAt(x,z);
+          if(bridge)assert.ok(h>5,'River footway '+[p.key,x,z,h]);
           const at=[p.key,k,j,offset,Math.round(L*step/n*10)/10];
           if(!Number.isFinite(h)||last!=null&&Math.abs(h-last)>.235)
             assert.fail('Plaza step '+[...at,last,h]);
@@ -815,7 +818,15 @@ async function checkPromenades(p,collider,px,pz,traffic) {
           if(!offset)for(const r of lanes) {
             const a=x-r.u,b=z-r.v;
             const t=r.len2?Math.min(1,Math.max(0,(a*r.dx+b*r.dz)/r.len2)):0;
-            if((a-t*r.dx)**2+(b-t*r.dz)**2<r.r2)assert.fail('Plaza traffic '+at);
+            if((a-t*r.dx)**2+(b-t*r.dz)**2<r.r2){
+              // A bank road passing underneath must be physically separate
+              // from the upper route. Its clear height is tested on both meshes.
+              if(bridge){
+                const low=bridge.heightAt(x,z);
+                if(h-bridge.surfaceAt(x,z,low,.63)>5)continue;
+              }
+              assert.fail('Plaza traffic '+at);
+            }
           }
           last=h;
           footfalls++;
@@ -826,12 +837,16 @@ async function checkPromenades(p,collider,px,pz,traffic) {
   }
   const sim=createAmbientSim(360,ambRand(401));
   const env={nets:[net],px,pz,ok:c=>c.kp,density:c=>.028*c.v*classWeight(c.c),
-    oldShare:0,pairs:.12,ground:(x,z)=>local.deck(x,z)??p.y};
+    oldShare:0,pairs:.12,ground:(x,z)=>bridge?bridge.collider.sidewalkAt(x,z,1):local.deck(x,z)??p.y};
   for(let i=0;i<300;i++)sim.frame(.05,env);
   assert.ok(sim.live && sim.stats.walk,p.key);
   assert.equal(sim.stats.taxis+sim.stats.hails,0);
   for(let i=0;i<sim.N;i++)if(sim.ch[i]) {
     assert.ok(sim.ch[i].kp && [sim.x[i],sim.y[i],sim.z[i],sim.yaw[i]].every(Number.isFinite));
+    if(bridge){
+      assert.ok(sim.y[i]>5);
+      assert.ok(Math.abs(sim.y[i]-bridge.collider.sidewalkAt(sim.x[i],sim.z[i],1))<.12,'Low footway at '+p.key);
+    }
   }
   if(['tongsin','puyong','science'].includes(p.key)) {
     for(const kp of [true,false]) {
@@ -1520,7 +1535,10 @@ for(const p of heritage) {
       assert.ok(roofs[0].hEst && Math.abs(roofs[0].h-h)<.01,'Tokwon campus height '+[a,b]);
     }
   }
-  if(p.walks)await checkPromenades(p,nearby,x,z,traffic);
+  if(p.key==='okryuSpan'||p.key==='taedongSpan'){
+    const bridge=await checkCrossings(w,manifest,local,p,world,boxes,obj.geometry.getAttribute('position').array);
+    await checkPromenades(p,nearby,x,z,traffic,bridge);
+  }else if(p.walks)await checkPromenades(p,nearby,x,z,traffic);
   checkKerb(p,traffic,x,z,yaw,pitch);
   await checkSurface(p);
   await checkApproach(p,x,z,y,yaw,pitch);
