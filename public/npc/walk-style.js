@@ -370,10 +370,11 @@ export function walkStyleShader(sh, styleTex, archCount) {
   if (!styleTex || !sh.vertexShader.includes('void bM(int b')) return;
   sh.uniforms.uW = styleTex; sh.uniforms.uSw = SWAY;
   // 긴소매: 반팔 원형(작업복, 캐주얼 윗옷)의 팔 맨살(피부 분류이면서 팔 본 7, 8, 11, 12)을 윗옷 색으로 칠한다. uSlv = 지금 긴소매 몫(sleeveShare), 사람마다 해시
+  // 손목 둘레(손 본 9, 13이 주인이고 둘째가 아래팔인 정점)도 함께 칠한다: 반팔 원형(3, 4, 6, 7, 8번)은 아래팔 고리가 둘뿐이라 손목 고리를 빼면 소매가 팔뚝 가운데서 끝나 가까이서 맨팔로 보였다. 정장과 후드(0, 1, 2, 5번)는 손목 고리가 소매 끝동과 겹쳐 그대로 둔다
   const SK = 'bc=_k==1?_lk(aLk.x):', KK = 'int _k=int(aCls+.5);';
   if (sh.vertexShader.includes(SK) && sh.vertexShader.includes(KK)) {
     sh.uniforms.uSlv = SLEEVE; sh.uniforms.uPad = PAD; sh.uniforms.uMsk = MASK;
-    sh.vertexShader = sh.vertexShader.replace(KK, KK + 'bool _slv=_k==1&&(_b0==7||_b0==8||_b0==11||_b0==12)&&fract(mod(abs(aLk.z),997.)*.0137+mod(abs(aLk.x),991.)*.0071)<uSlv;bool _tgt=_k==1&&(_b0==14||_b0==15||_b0==17||_b0==18)&&uPad>.02;bool _msk=fract(mod(abs(aLk.x),983.)*.0113+mod(abs(aLk.y),977.)*.0097)<uMsk;')
+    sh.vertexShader = sh.vertexShader.replace(KK, KK + 'int _ar=int(aAnim.z+.25);bool _slv=_k==1&&(_b0==7||_b0==8||_b0==11||_b0==12||(_b0==9||_b0==13)&&_b1==_b0-1&&(_ar==3||_ar==4||_ar>5))&&fract(mod(abs(aLk.z),997.)*.0137+mod(abs(aLk.x),991.)*.0071)<uSlv;bool _tgt=_k==1&&(_b0==14||_b0==15||_b0==17||_b0==18)&&uPad>.02;bool _msk=fract(mod(abs(aLk.x),983.)*.0113+mod(abs(aLk.y),977.)*.0097)<uMsk;')
       .replace(SK, 'bc=_k==1?(_slv?(aLk.y<0.?vec3(.94,.86,.68):instanceColor.rgb):_tgt?vec3(.012,.012,.015):_lk(aLk.x)):')
       // 겨울 스타킹: 다리 본(14, 15, 17, 18)의 맨살은 겨울옷 철(uPad .022 이상)에 검정 계열 (look.js TIGHTS, 근거리 아바타와 같은 색, 추정)
       // 휴대폰(분류 9, npc-geo): 통화와 화면 보기 걸음일 때만 왼손에 보인다
