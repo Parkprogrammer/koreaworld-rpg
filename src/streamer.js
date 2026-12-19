@@ -903,10 +903,22 @@ export class ChunkCollider {
     return best;
   }
   // 보도 2, 차도 1, 없음 0: sidewalkAt(x, z) + roadAt(x, z)를 칸 한 번 훑기로 (br이면 한강 교량 상판도 차도)
-  kindAt(x, z, br) {
-    let k = 0;
-    for (const { p, s, d } of this._rc(x, z)) for (let i = 0, y; i < s.length; i += 3) if ((y = triHitY(p, s[i], s[i + 1], s[i + 2], x, z)) === y) { if (d?.[s[i] / 3] === 1) return 2; k = 1; }
-    return k || (br && bridgeSurfaceAt(x, z, 1.5) !== null ? 1 : 0);
+  // Prefer surfaces at the car's road height. Preserve the old answer
+  // where no surface agrees, including uncertain shoulder elevations.
+  kindAt(x,z,br,level) {
+    let k=0, other=0;
+    for(const {p,s,d} of this._rc(x,z))for(let i=0;i<s.length;i+=3) {
+      const y=triHitY(p,s[i],s[i+1],s[i+2],x,z);
+      if(y!==y)continue;
+      const sw=d?.[s[i]/3]===1;
+      if(level!=null && Ma(y-level)>1.4) {
+        if(sw||!other)other=sw?2:1;
+      } else {
+        if(sw)return 2;
+        k=1;
+      }
+    }
+    return k || other || (br && bridgeSurfaceAt(x,z,1.5)!==null ? 1:0);
   }
   // At the mouth of a lane both the shared alley and a wide carriageway
   // may cover the same point. Use the actual surface, including overhangs.
