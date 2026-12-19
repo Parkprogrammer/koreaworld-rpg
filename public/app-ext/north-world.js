@@ -296,7 +296,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
   const shopCells = new Set((meta.fronts || []).map(([tx,tz])=>tx*65536+tz));
   const regions = meta.cities.map(([sigungu, en, a, o]) => ({ ...at(a, o), sido: '북한', sigungu, en }));
   const sites = meta.sites.map(p => ({ ...p, ...at(p.lat, p.lon), near:p.key==='rungrado'?1400:p.near||870 }));
-  const bank = land.embankment(sites.find(p=>p.key==='square'));
+  const bank = land.embankment(sites.find(p=>p.key==='square'),sites.find(p=>p.key==='juche'));
   const {grade,blocked,clearTrees,filterProps}=siteGrades(sites);
   // Index only explicitly authored platforms and treads. The same four
   // points drive both floor contact and collision, even after rotation.
@@ -362,7 +362,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
   // keep the requested point. The original mapped position is also used for the map and distance.
   const approaches = {
     square: [39.019318,125.754338,283,-.075], study: [39.0199777,125.7508218,283.13,-.29],
-    ryugyong: [39.0334316,125.7348511,314.3,-.395], juche: [39.016337,125.7619353,38.71,-.44],
+    ryugyong: [39.0334316,125.7348511,314.3,-.395], juche: [39.01656272,125.76162174,49.967,-.54],
     arch: [39.04376238,125.75366852,337.828,-0.246], rungrado: [39.04837366,125.7731204,53,-.152],
     station: [39.0054224,125.7374688,238.18,-0.198], koryo: [39.00933847,125.73851533,245.234,-0.2846],
     yanggakdo: [38.998161,125.748871,64.9,-.32], theatre: [39.00829995,125.75190333,286.272,-0.1265],
@@ -482,6 +482,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
     places:{file:'north-places.js',plain:{},panel:{}},
     monuments:{file:'north-monuments.js',plain:{},panel:{}},
     courts:{file:'north-courts.js',plain:{},panel:{}},
+    eastbank:{file:'north-fountains.js',plain:{},panel:{}},
     pothong:{file:'north-pothong.js',plain:{},panel:{}},
     treasures:{file:'north-treasures.js',plain:{},panel:{}},
   };
@@ -580,7 +581,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
         d.city=m.createPyongyang({
           scene, name:d.name, sites:d.sites, collider, models, detail:d.detail, blocks:buf && JSON.parse(td.decode(buf)),
           art, registerTread:b=>registerTread(b,d), station:station?.name.slice(0,-1),
-          shared:d.pack && (palette ? (panel?palette.panel:palette.plain) : shared), ink:paint?.paintHeritage, animate:paint?.animateRides,
+          shared:d.pack && (palette ? (panel?palette.panel:palette.plain) : shared), ink:paint?.paintHeritage, animate:paint?.animateRides, fountains:paint?.createFountains,
         });
       }).catch(e=>{
         if(d.task===task) {
