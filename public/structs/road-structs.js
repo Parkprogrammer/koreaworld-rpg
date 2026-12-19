@@ -5,6 +5,7 @@ import { prepareRamp, donghoArm, donghoGrade } from './ramp-curves.js';
 import { deckCap, easeGrade, sadangGrade, supportSpan } from './overpass-grades.js';
 import { deckKey, applyProfile } from './deck-profiles.js';
 import grades from './grades.js';
+import { fitPavement } from './pavement.js';
 import { mangwon, mangwonPath, mangwonPortal } from './mangwon.js';
 import { applyHdPaint } from '../traffic-ext/hd-paint.js';
 import { insidePoint, portalRamp } from './tunnel-ends.js';
@@ -57,7 +58,9 @@ export function mk(I, b, h) {
     const t = dv.getUint8(o), w = dv.getUint8(o + 1) / 10, m = dv.getUint16(o + 2, true), P = [], Y = [];
     o += 4;
     for (let i = 0; i < m; i++, o += 10) { P.push([dv.getInt32(o, true) / 10, dv.getInt32(o + 4, true) / 10]); Y.push(dv.getInt16(o + 8, true) / 10); }
-    items.push({ t, w, P, Y });
+    let x0=Infinity,z0=Infinity,x1=-Infinity,z1=-Infinity;
+    for (const [x,z] of P) { x0=min(x0,x); z0=min(z0,z); x1=max(x1,x); z1=max(z1,z); }
+    items.push({ t,w,P,Y,x0,z0,x1,z1 });
   }
   // 평지 입구의 산악 터널: 입구에서 덮개가 땅에 묻히는 곳까지는 열린 진입로(type 3)가 그린다. 진입로 땅쪽 끝은 터널 끝점과 같은 자리
   // (scripts/fix-tunnel-cover.mjs). 터널 입구벽과 속은 진입로 안쪽 끝부터
@@ -67,8 +70,10 @@ export function mk(I, b, h) {
   });
   // SM 대입과 같은 작업 안에서 ready를 보내므로 첫 build 전에 준비가 끝난다
   self.postMessage({ type: 'ready' });
+  const ranges=[];
   let forks, paint, umyeonNorth, crossings;
   const f = (ch, B, ways, hd, neighbours, dist, nearby) => {
+    ranges.length=0;
     swReset(B, ways, ch, TB, ht, hd);
     forks=hd && ways ? forkEdges(hd,ch) : null;
     f.cross=ways && neighbours ? neighbourCrossings(neighbours,dist) : undefined;
@@ -109,8 +114,11 @@ export function mk(I, b, h) {
   };
   // Replace the transfer list entries along with the painted arrays.
   // Sidewalk views are taken by the worker after this step.
-  f.hd = (road, hd, transfers) => {
-    if (!road || !hd && !paint && !umyeonNorth && !crossings) {
+  f.r = (i,n,y) => {
+    if (typeof y==='number' && y<.15 && n>1) ranges.push(i,i+n,y);
+  };
+  f.hd = (road, hd, transfers,tiles,flip) => {
+    if (!road || !hd && !paint && !umyeonNorth && !crossings && !ranges.length) {
       paint=forks=null;
       return;
     }
@@ -119,10 +127,15 @@ export function mk(I, b, h) {
     if(crossings) fitCrossings(road,deckStart,crossings);
     const marks=paint ? paint.finish(road,openings,deckStart) : forks?.marks || hd;
     const end=road.detail?.length;
-    if (marks) applyHdPaint(road,marks,deckStart,han,paint?.removed);
+    const cell=tiles?.[0]?.cell;
+    I.observePavement?.(road,ranges,ht,0,end,tiles);
+    const surface=cell && fitPavement(road,ranges,cell,ht,tiles,flip);
+    I.observePavement?.(road,ranges,ht,1,end,tiles);
+    if (marks) applyHdPaint(road,marks,deckStart,han,paint?.removed,surface?.source);
     paint?.clear(road,deckStart,end);
     forks?.apply(road);
-    if(umyeonNorth) openUmyeon(road,deckStart);
+    surface?.refresh();
+    if(umyeonNorth) openUmyeon(road,deckStart,end);
     paint=forks=null;
     for (let i=0; i<keys.length; i++) {
       const b = road[keys[i]].buffer;
@@ -605,7 +618,7 @@ function pairBores(B, start, side, half) {
 // 우면산터널 북쪽. 지상 도로 중심선은 바깥이지만 차도 가장자리가 진입로를
 // 덮어 차가 4 m 위로 올라간다. 7.8 m 램프 양쪽 옹벽 가운데(축에서 4.35 m)를
 // 이은 영역만 뺀다. 횡단보도 대체 판정이 바뀌지 않도록 HD 도색 후에 자른다.
-function openUmyeon(road, deckStart) {
+function openUmyeon(road, deckStart, end) {
   const P=[[3007.14,9310.45],[3023.26,9304.35],[3080.26,9453.65],[3064.14,9459.75]];
   const edges=P.map(([x,z],i)=>{
     const [u,w]=P[(i+1)%4];
@@ -620,7 +633,7 @@ function openUmyeon(road, deckStart) {
     // 정밀지도와 OSM 보행선의 pad는 두 번째 색 성분이 0이다.
     if(d===2 && road.col[3*u+1] && hypot(x-3083,z-9449)<10) continue;
     // 지상 차도와 그 노면표시만. 구조물, 고가, 인도는 제외한다.
-    const test=d>=2 && (d<10 || u<deckStart) && x>2985 && x<3105 && z>9278 && z<9482;
+    const test=d>=2 && (d<10 || u<deckStart || u>=end) && x>2985 && x<3105 && z>9278 && z<9482;
     let face=test && [point(u),point(v),point(w)];
     if(!face || edges.some(side=>face.every(p=>side(p)<=0))){
       idx[n++]=u;idx[n++]=v;idx[n++]=w;continue;
@@ -670,7 +683,8 @@ function build(items, ch, [B, ways]) {
   // 땅 위 차도(동네길 이상, 교량 제외) 위에는 육교 기둥을 세우지 않는다
   const onGround = (x, z, pad) => ways.some(r => r.c <= 4 && !r.b && r.pts.some((p, i) => i && segD(x, z, r.pts[i - 1], p) < r.w * .5 + pad));
   const cx0 = ch.tx * 500, cz0 = ch.tz * 500, inCh = p => p[0] >= cx0 && p[0] < cx0 + 500 && p[1] >= cz0 && p[1] < cz0 + 500;
-  const mine = items.filter(it => polyD(cx0 + 250, cz0 + 250, it.P) < 360); // 긴 터널은 점이 멀어도 경로가 지나가면 포함
+  const mine = items.filter(it => it.x1>=cx0-110 && it.x0<=cx0+610 &&
+    it.z1>=cz0-110 && it.z0<=cz0+610 && polyD(cx0 + 250, cz0 + 250, it.P) < 360); // 긴 터널은 점이 멀어도 경로가 지나가면 포함
   const out = [];
   curIn = inCh;
   openings=near && mine.filter(it=>it.t===3 || it.t===4 || it.t===8);

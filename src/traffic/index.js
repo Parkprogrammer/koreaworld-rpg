@@ -115,19 +115,15 @@ function buildSeoulBusGeometry() {
   const geo = parkedGeometry('shuttle').clone(), p = geo.attributes.position, col = geo.attributes.color;
   for (let i = 0; i < p.count; i++) {
     const r = col.getX(i), b = col.getZ(i);
-    if ((b > 0.22 && b > r * 3) || (p.getY(i) < 1.7 && r > 0.7 && (Mabs(p.getX(i)) > 1.2 || Mabs(p.getZ(i)) > 4.8))) col.setXYZ(i, 1, 1, 1);
+    if ((b > 0.22 && b > r * 3) || (p.getY(i) < 1.7 && r > 0.7 && (Mabs(p.getX(i)) > 1.2 || Mabs(p.getZ(i)) > 5.4))) col.setXYZ(i, 1, 1, 1);
   }
   const bus = boxParts([
-    [1.84, 0.3, 0.04, 0, 2.66, 4.9, 0x04f808],
-    [0.46, 0.18, 0.05, 0.9, 0.78, 4.9, 0xd0e0f0, 1],
-    [0.26, 0.58, 0.05, 1.04, 0.96, -4.93, 0xd02028, 1],
+    [1.7, 0.17, 0.04, 0, 2.66, 5.42, 0x04f808],
+    [0.46, 0.18, 0.05, 0.86, 0.82, 5.51, 0xd0e0f0, 1],
+    [0.26, 0.58, 0.05, 1.06, 1.0, -5.51, 0xd02028, 1],
   ], geo);
-  // 축간 거리와 타이어는 보존하고 앞뒤 오버행을 상세 모델에 맞춘다.
-  const pos = bus.attributes.position;
-  for (let i = 0; i < pos.count; i++) {
-    const z = pos.getZ(i);
-    pos.setZ(i, z + Math.sign(z) * Mmax(0, Mabs(z) - 3.6) * .55);
-  }
+  // 셔틀이 실제 시내버스 치수(전장 11.0 m, 거울까지 11.46 m)라 상세 모델(seoul-bus.glb, 11.37 m)과 길이가 이미 맞는다.
+  // 예전 10 m 셔틀은 앞뒤 오버행을 .55배 늘려 맞췄다.
   return bus;
 }
 
@@ -3489,6 +3485,8 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
     // [BLDG-A] V58 plus the drawn fuel forecourts (traffic-ext/fuel-stations.js api.drawn, both station sets): cars pulling in to the pumps
     if (krN && LG) { const g = globalThis.__game; LG.setFuel([...(g?.fuelStations?.drawn?.() || []), ...(g?.fuelStationsOsm?.drawn?.() || [])]); }
     if (krN && LG) for (const a of LG.want(px, pz, simTime, hr === hr ? hr : 12)) best[a.j]?.push([-1, a.x, a.z, a.yaw, undefined, 0, a]);
+    // spots of parked cars the player stole (public/carjack/carjack.js takeParked: parked.gone, keys at 0.25 m) stay empty for the session
+    const PG = parked.gone; if (PG) for (let j = 0; j < best.length; j++) best[j] = best[j].filter(c => c[6] || !PG.has(Mround(c[1] * 4) + ',' + Mround(c[2] * 4)));
     parked.length = 0;
     best.forEach((a, j) => {
       const im = pkIM[j]; if (!im) return;
@@ -3513,7 +3511,7 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
         const [, x, z, yaw, ay] = c, r = ay === undefined ? coll?.roadAt?.(x, z, heightAt(x, z) + 1.5) : 0, y = ay ?? (r > -1e8 ? r : heightAt(x, z)), m = new Float64Array(14);
         m[4] = x; m[5] = y; m[6] = z; m[7] = Msin(yaw); m[8] = Mcos(yaw); m[9] = yaw;
         setM(im, im.pk0 + i, x, y, z, 0, yaw); if (ay !== undefined && j <= 5) pkAP++;
-        parked.push({ motion: m, len: j === 11 || j === 14 ? 12.4 : j === 12 || j === 13 ? 9.8 : j === 7 ? 8.4 : j === 8 ? 4.6 : j === 6 ? 5.1 : j === 4 ? 3.6 : j > 9 ? 2 : 4.7, wid: j === 11 || j === 12 || j === 14 ? 2.5 : j === 13 ? 5.2 : j > 9 ? 0.8 : j > 6 && j < 9 ? 2.4 : 1.85, edge: PKE, model: im.name });
+        parked.push({ im, i: im.pk0 + i, motion: m, len: j === 11 || j === 14 ? 12.4 : j === 12 || j === 13 ? 9.8 : j === 7 ? 8.4 : j === 8 ? 4.6 : j === 6 ? 5.1 : j === 4 ? 3.6 : j > 9 ? 2 : 4.7, wid: j === 11 || j === 12 || j === 14 ? 2.5 : j === 13 ? 5.2 : j > 9 ? 0.8 : j > 6 && j < 9 ? 2.4 : 1.85, edge: PKE, model: im.name });
       }
       im.instanceMatrix.needsUpdate = true;
     });

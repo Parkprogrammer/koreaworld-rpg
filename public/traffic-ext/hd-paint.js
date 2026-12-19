@@ -120,7 +120,7 @@ function dashPhases(rows) {
   return {phase,stretch};
 }
 
-export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set()) {
+export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), sources) {
   const stats = { stops: 0, crossings: 0, bumps: 0, lanes: 0, replaced: 0 };
   if (!hd || !road?.idx?.length || !road.detail ||
       !(hd.lanes?.length || hd.crossings?.length || hd.bumps?.length || hd.stops?.length || hd.guides?.length || hd.gores?.length)) return stats;
@@ -155,12 +155,15 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set()) 
       if (bucket === undefined) continue;
       if (!tri) {
         // A ribbon triangle's equal-V edge runs across traffic.
-        const u = uv[2*a+1] === uv[2*b+1] ? a : f;
-        const v = uv[2*a+1] === uv[2*f+1] ? a : b;
+        // A terrain cut can remove that pair. Read the axis and row
+        // masks on the parent, then project onto the actual cut face.
+        const source=sources?.get(i), A=source?.a??a, B=source?.b??b, F=source?.f??f;
+        const u = uv[2*A+1] === uv[2*B+1] ? A : F;
+        const v = uv[2*A+1] === uv[2*F+1] ? A : B;
         const dx = p[3*u] - p[3*v], dz = p[3*u+2] - p[3*v+2], len = hypot(dx,dz);
         if (!(len > .1)) continue;
         const center = (uv[2*u] > uv[2*v] ? 5 : -5)*uv[2*u];
-        tri = { a,b,f, positive:uv[2*u]>uv[2*v], dx:dx/len, dz:dz/len, code, x0,x1,z0,z1, mark:0,
+        tri = { a,b,f,source, positive:uv[2*u]>uv[2*v], dx:dx/len, dz:dz/len, code, x0,x1,z0,z1, mark:0,
           offset: center - (p[3*u]*dx + p[3*u+2]*dz)/len };
       }
       if (!bucket) grid.set(key, bucket = []);
@@ -335,7 +338,8 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set()) 
           if (t.mark === serial || t.x1 < x-rx || t.x0 > x+rx || t.z1 < z-rz || t.z0 > z+rz) continue;
           t.mark = serial;
           const aligned = abs(t.dx*uz-t.dz*ux) >= (mask ? .95 : .82);
-          const elevated = deckStart==null ? t.code & 8 : t.a>=deckStart;
+          const row=t.source || t;
+          const elevated = deckStart==null ? t.code & 8 : row.a>=deckStart;
           // Fast roads can take surveyed lane paint but never an inferred
           // surface crossing or speed hump at a grade-separated junction.
           if (!elevated && !mask && (t.code & 8)) continue;
@@ -366,7 +370,7 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set()) 
           if (abs(twice)<.0002) continue;
           if (elevated) { invalid=true; continue; }
           area+=abs(twice)*.5;
-          if (detail===2) clearance(t,x,z,ux,uz,hw,hdp);
+          if (detail===2) clearance(row,x,z,ux,uz,hw,hdp);
           else if (stop && (t.code&15)===1) {
             const sign=(t.dz*ux-t.dx*uz>0)===t.positive ? 1 : -1;
             const near=i=>{
@@ -376,8 +380,8 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set()) 
               const s=((p[3*i]-x)*ux+(p[3*i+2]-z)*uz)*sign;
               return s>hdp && s<3.5;
             };
-            if (near(t.a)||near(t.b)||near(t.f))
-              clearance(t,x,z,ux,uz,hw,hdp,sign);
+            if (near(row.a)||near(row.b)||near(row.f))
+              clearance(row,x,z,ux,uz,hw,hdp,sign);
           }
           if (mask===2) {
             // 2 surveyed, 32 double, 64/128 broken on negative/positive U.
@@ -385,7 +389,7 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set()) 
             const last=style%10, pair=floor(style/10)%10===2;
             const forward=(t.dx*uz-t.dz*ux>0)===t.positive;
             const dash=last===2 ? 192 : last===1 ? 0 : (last===4)===forward ? 128 : 64;
-            touched.push(2 | (pair?32:0) | dash,t.a,t.b,t.f);
+            touched.push(2 | (pair?32:0) | dash,row.a,row.b,row.f);
             for(let j=2;j<n;j+=3){lo=min(lo,poly[j]);hi=max(hi,poly[j]);}
             continue;
           }
@@ -396,7 +400,7 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set()) 
             bit=dividerBit(t,x,z,ux,uz,cu,cv,hdp,detail===4 && abs(t.dx*ux+t.dz*uz)<.03,single?n:0);
             if(bit<0){invalid=true;continue;}
           }
-          if (bit) touched.push(bit,t.a,t.b,t.f);
+          if (bit) touched.push(bit,row.a,row.b,row.f);
           for (let j=0; j<n; j+=3) {
             const u=poly[j], v=poly[j+1], h=poly[j+2];
             lo=min(lo,h); hi=max(hi,h);

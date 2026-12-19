@@ -17,14 +17,25 @@ const rOf = W => W >= 25 ? 12 : W >= 15 ? 10 : W >= 9 ? 8 : 6;
 // sidewalk width where two halves meet, from the road width only so both sides agree (the worker's class widths 4, 3, 1.8)
 const wOf = W => W >= 15 ? 4 : W >= 9 ? 3 : 1.8;
 
-let S = [], cx0 = 0, cz0 = 0, B = null, TB, ht, F = [], XS = null, D = new Set();
+// The kerb search advances at most MAX_REACH. A tangent may extend
+// another 12 m along a candidate plus the one metre end tolerance.
+const gridKey=(x,z)=>x*65536+z;
+let S = new Map(), cx0 = 0, cz0 = 0, B = null, TB, ht, F = [], XS = null, D = new Set();
 // per chunk: B the road geometry builder, ways the chunk's roads (null for Mid chunks), T worker tables, h terrain height
 // hd: surveyed paint of this chunk (traffic-ext/hd-roads.js), or null
 export const reset = (b, ways, ch, T, h, hd) => {
-  B = b; TB = T; ht = h; cx0 = ch.tx * 500; cz0 = ch.tz * 500; S = []; F = []; D = new Set(); XS = hd?.crossings?.length ? hd.crossings : null;
+  B = b; TB = T; ht = h; cx0 = ch.tx * 500; cz0 = ch.tz * 500; S = new Map(); F = []; D = new Set(); XS = hd?.crossings?.length ? hd.crossings : null;
   (ways || []).forEach((r, wi) => {
     if (r.c < 1 || r.c > 4 || r.b) return;
-    for (let i = 1; i < r.pts.length; i++) S.push([...r.pts[i - 1], ...r.pts[i], r.w * .5, wi]);
+    const pad=MAX_REACH+13+r.w*.5;
+    for (let i=1;i<r.pts.length;i++) {
+      const [x,z]=r.pts[i-1],[u,v]=r.pts[i],row=[x,z,u,v,r.w*.5,wi];
+      for (let a=Math.floor((min(x,u)-pad)/64);a<=Math.floor((max(x,u)+pad)/64);a++)
+        for (let b=Math.floor((min(z,v)-pad)/64);b<=Math.floor((max(z,v)+pad)/64);b++) {
+          const key=gridKey(a,b), group=S.get(key);
+          if(group)group.push(row);else S.set(key,[row]);
+        }
+    }
   });
 };
 
@@ -90,7 +101,8 @@ export function strip(q, s, w, hw, ry, col, wi, street, hitsBldg, nbHit) {
     const E = { k: [p[0] + mx * hw, p[1] + mz * hw], d: e ? [ax, az] : [-ax, -az], m: [mx, mz], w, W: hw * 2, ry, col, wi };
     const near = [];
     for (const f of [0, .5, 1]) for (const g of nbHit.at(E.k[0] + E.d[0] * MAX_REACH * f, E.k[1] + E.d[1] * MAX_REACH * f)) near.push([g[0], g[1], g[2], g[3], g[4], -1]);
-    const c = corner(E, S.concat(near));
+    const local=S.get(gridKey(Math.floor(E.k[0]/64),Math.floor(E.k[1]/64)));
+    const c = corner(E, local ? (near.length ? local.concat(near) : local) : near);
     // Whether and where to cut the strip uses the radius without surveyed paint (R0, Lt0), so the strips (and the props
     // placed along them) are the same whether or not the chunk's HD tile has arrived; the paint only tightens the arc.
     if (!c || c.R0 < max(w, c.wm) + .3) continue;
@@ -192,17 +204,26 @@ const OFF = [];
 for (const r of [1.5, 3]) for (let k = 0; k < 8; k++) OFF.push([r * cos(k * PI / 4), r * sin(k * PI / 4)]);
 const gy = (x, z) => {
   const h = ht(x, z), gx = (ht(x + 2, z) - ht(x - 2, z)) / 4, gz = (ht(x, z + 2) - ht(x, z - 2)) / 4;
-  return h + max(0, ...OFF.map(([a, b]) => ht(x + a, z + b) - h - gx * a - gz * b));
+  let rise=0;
+  for(let i=0;i<OFF.length;i++) {
+    const a=OFF[i][0],b=OFF[i][1];
+    rise=max(rise,ht(x+a,z+b)-h-gx*a-gz*b);
+  }
+  return h+rise;
 };
 
 function draw(E, { K }, g) {
   F.push(g.c);
   const swY = E.ry + .13, up = [0, 1, 0], kerb = TB[7], KERB = TB[17][16][11];
   // paving band (same vertex layout as the worker's sidewalk ribbon: u = metres from the kerb, v = metres along)
+  // The next kerb band starts on the exact same terrain sample.
+  const edge=[];
   let prev = -1;
   for (const [x, z, nx, nz, w, s] of g) {
     const ox = x + nx * w, oz = z + nz * w;
-    const a = B.v(x, gy(x, z) + swY, z, ...up, TB[6], 1, 0, s);
+    const y=gy(x,z);
+    edge.push(y);
+    const a = B.v(x, y + swY, z, ...up, TB[6], 1, 0, s);
     B.v(ox, gy(ox, oz) + swY, oz, ...up, TB[6], 1, w, s);
     if (prev >= 0) B.q(prev, prev + 1, a + 1, a);
     prev = a;
@@ -210,12 +231,13 @@ function draw(E, { K }, g) {
   // kerb (the straight strips' profile, offsets measured into the paving)
   for (let e = 0; e + 1 < KERB.length; e++) {
     const [oa, ya] = KERB[e], [ob, yb] = KERB[e + 1], L = hypot(ob - oa, yb - ya), ny = (ob - oa) / L, nh = -(yb - ya) / L;
-    let p = -1;
+    let p = -1, i=0;
     for (const [x, z, nx, nz, , s] of g) {
       const sh = kerb.map(v => v * (.72 + .16 * ny + .1 * abs(nx * nh)));
-      const V = (o, y, u) => { const px = x + nx * o, pz = z + nz * o; return B.v(px, gy(px, pz) + E.ry + y, pz, nx * nh, ny, nz * nh, sh, -1, u, s); };
+      const V = (o, y, u) => { const px = x + nx * o, pz = z + nz * o; return B.v(px, (u ? edge[i]=gy(px,pz) : edge[i]) + E.ry + y, pz, nx * nh, ny, nz * nh, sh, -1, u, s); };
       const va = V(oa, ya, 0);
       V(ob, yb, 1);
+      i++;
       if (p >= 0) B.q(p, p + 1, va + 1, va);
       p = va;
     }

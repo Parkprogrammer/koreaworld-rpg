@@ -959,8 +959,15 @@ export function createAmbientSim(N, rand = Math.random, TN = 0) {
         if (abs(rr2) < 1.6 && ((seed[i] >>> 5) % 10) < 6) ht = max(-1, min(1, rr2));
       }
       hd[i] += (ht - hd[i]) * min(1, dl * 3.5);
-      // Sample closer on stepped paths near the camera. Keep the 32-query frame budget.
-      if ((yT[i] -= dl) <= 0 && gN < 32) { gN++; yT[i] = dd < 55 ? (ch[i]?.groundDelay ?? .5) : .5; const g = E.ground(x[i], z[i]); if (Number.isFinite(g)) yG[i] = g; }
+      // A long timer from a distant view can outlast two stair treads when
+      // the observer moves closer. Refresh within the same 32-query budget.
+      const delay = dd < 55 ? (ch[i]?.groundDelay ?? .5) : .5;
+      if (((yT[i] -= dl) <= 0 || yT[i] > delay) && gN < 32) {
+        gN++;
+        yT[i] = delay;
+        const g = E.ground(x[i], z[i]);
+        if (Number.isFinite(g)) yG[i] = g;
+      }
       y[i] += max(-2 * dl, min(2 * dl, yG[i] - y[i])); if (abs(yG[i] - y[i]) > 1.5) y[i] = yG[i];
     }
     stats.n = live;

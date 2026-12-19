@@ -3033,6 +3033,8 @@ export function createNpcManager(
     } else if (pair.actor) pair.reset();
     // 가까운 시민은 플레이어와 같은 아바타 시스템으로 (npc-avatars.js, 번들 밖)
     pl?.props(all, isR, undefined, slots);
+    // Defer the bubble before recording a greeting as seen on landscape phones.
+    if (bubA && D.body.classList.contains?.('mb-land') && D.querySelector('#god-vg, #god-wish:not(.min), #hud.xp')) bubA = null;
     drawNear(dt, all, playerPos, low, bubA);
     if ((low || env?.quality === 'low') && !flyH) {
       const feetDown = walking && st?.onGround && !st.bike && !st.inCar && !st.seat && !globalThis.__game?.traffic?.riding;
