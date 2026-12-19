@@ -82,7 +82,7 @@ export const getSh = () => SH;
 export const bounds = () => ({ x0: G.x0, z0: G.z0, x1: G.x0 + (G.nx - 1) * G.cell, z1: G.z0 + (G.nz - 1) * G.cell });
 export { rnd };
 
-const getCachedT = (x, z) => {
+export const getCachedT = (x, z) => {
   const tx = Mf(x / TERRAIN_TILE_SIZE), tz = Mf(z / TERRAIN_TILE_SIZE);
   if (tx === lTx && tz === lTz) return lTile;
   const t = tDataN.get(tKey(tx, tz));
@@ -1932,7 +1932,10 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
   }
 
   // 청크 하나의 도로(roadWaysAround(청크 중심, 1)과 같은 목록, 복사 없이 원본 배열). 없으면 빈 배열
-  const NOR = [], roadsOfChunk = (tx, tz) => { const e = loaded.get(chunkKey(tx, tz)); return e?.lod === 'near' && e.rs || NOR; };
+  const NOR = [], roadsOfChunk = (tx, tz, allowMissing) => {
+    const e = loaded.get(chunkKey(tx, tz));
+    return e?.lod === 'near' ? e.rs || NOR : allowMissing ? null : NOR;
+  };
   function* roadWaysAround(x, z, r) {
     const [x0, z0] = chunkCoords(x - r, z - r), [x1, z1] = chunkCoords(x + r, z + r);
     for (let tz = z0; tz <= z1; tz++) for (let tx = x0; tx <= x1; tx++) { const e = loaded.get(chunkKey(tx, tz)); if (e?.lod === 'near' && e.rs) yield* e.rs; }
