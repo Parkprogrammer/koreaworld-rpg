@@ -88,15 +88,17 @@ sedan.wp=0;
 step();
 assert.deepEqual(color(car),original);
 assert.equal(sig(car),32*sedan.slot+4.375);
-// while the driver door moves the stolen car shows its fleet model (door, frame and cabin in one model), body and doors
-// recoloured to the stolen car's colour; the traffic look returns when the door shuts
-for(let i=0;i<40 && !old.visible;i++) step();
-assert.ok(old.visible && !car.visible,'fleet model with the real door while it opens');
-const leaf=old.getObjectByName('door-0'), dc=leaf.geometry.attributes.color, coat=leaf.geometry.attributes.aCoat;
-assert.ok(leaf.rotation.y<-0.02,'driver door swings out');
-let painted=0;
-for(let i=0;i<dc.count;i++) if(coat.getX(i)===1){ const v=[dc.getX(i),dc.getY(i),dc.getZ(i)], m=original.indexOf(Math.max(...original)), k=v[m]/original[m]; if(v.every((x,j)=>Math.abs(x-original[j]*k)<1e-5)) painted++; }
-assert.ok(painted>50,'door paint vertices follow the car colour');
+// the driver door opens on the traffic look itself: the stolen car keeps its street geometry and colour, and only the
+// door triangles (found from the fleet model's door-0 part) swing out on their own draw that shares the vertex data
+const idx0=sedan.im.geometry.index.count;
+let leaf=null;
+for(let i=0;i<40 && !(leaf && leaf.matrix.elements[0]<.999);i++){ step(); leaf=car.getObjectByName('carjack-door'); }
+assert.ok(leaf && car.visible && !old.visible,'street look with its own door while it opens');
+assert.equal(leaf.material,car.material,'door keeps the street shader');
+assert.equal(leaf.geometry.attributes.position,car.geometry.attributes.position,'door shares the street vertices');
+assert.deepEqual(color(leaf),original,'door keeps the car colour');
+assert.ok(leaf.geometry.index.count>=60 && leaf.geometry.index.count+car.geometry.index.count===idx0,'door triangles move from the body to the door');
+assert.ok(leaf.matrix.elements[0]<.999,'driver door swings out');
 drive();
 cj.setFp(true); step();
 assert.ok(!car.visible && !model().visible);

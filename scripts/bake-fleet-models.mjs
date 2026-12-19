@@ -235,6 +235,24 @@ const trafficBin = trafficPacker.serialize(trafficModels);
 const trafficOut = 'public/models/traffic-pack.fmb';
 fs.writeFileSync(trafficOut, trafficBin);
 
+// 3) 순찰차 무늬(patrol-print) 판: 교통 팩은 정점색 메시만 담아 무늬가 빠진다. 길거리 순찰차와 빼앗은 순찰차(public/carjack/prints.js)가
+//    운전용 모델과 같은 자리에 같은 무늬를 붙이도록 모델 좌표 꼭짓점과 UV를 부품(문, 몸체)별로 적는다.
+{
+  const model = FM.create('police_ev'), parts = {};
+  model.updateMatrixWorld(true);
+  const v = new (await import('three')).Vector3();
+  model.traverse(o => {
+    if (!o.isMesh || o.name !== 'patrol-print') return;
+    const part = (parts[o.parent.name] ||= { pos: [], uv: [] }), { position, uv } = o.geometry.attributes;
+    for (let i = 0; i < position.count; i++) {
+      v.fromBufferAttribute(position, i).applyMatrix4(o.matrixWorld);
+      part.pos.push(...v.toArray().map(x => Math.round(x * 1e4) / 1e4));
+      part.uv.push(Math.round(uv.getX(i) * 1e4) / 1e4, Math.round(uv.getY(i) * 1e4) / 1e4);
+    }
+  });
+  fs.writeFileSync('public/data/police-prints.json', JSON.stringify({ model: 'police_ev', parts }) + '\n');
+}
+
 for (const [file, buf] of [[fleetOut, fleetBin], [trafficOut, trafficBin]]) {
   const sha = crypto.createHash('sha256').update(buf).digest('hex');
   const gz = zlib.gzipSync(buf).length;
