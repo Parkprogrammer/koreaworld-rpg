@@ -1,12 +1,12 @@
 # KO-OP design principles
 
-**UI/UX baseline 0.1**　[한국어](README.md)　[Proposed CSS variables](tokens.css)
+**UI/UX baseline 0.2**　[한국어](README.md)　[In-game HUD](#in-game-hud)　[Proposed CSS variables](tokens.css)
 
 Home helps a player **decide what to do next**. PC Help helps a player **find the key for an action they already have in mind**. Start each new screen with a sentence describing the player's task. That task determines how much to show and what can be collapsed.
 
 **Baseline** describes [markup](../index.html#L526), [shared styles](../src/ui/ui.css) and [behavior](../public/ui/menu.js) on `feat/refine-menu-home-and-pc-help`. **Proposal** marks guidance for other screens. Follow these principles for all UI/UX work, including new features. Items marked for review remain open. Major changes require [branch review and screenshots](../AGENTS.md#61-required-uiux-review).
 
-## 1. Two ways to organize a screen
+## 1. Three ways to organize a screen
 
 ### Choosing an action on Home
 
@@ -34,13 +34,43 @@ Home helps a player **decide what to do next**. PC Help helps a player **find th
 - On an empty result, keep the query and offer a next step, such as “No controls found. Try another word.”
 - Explanatory rows provide information. Reserve button borders, pointer cursors and pressed states for actionable rows.
 
+### In-game HUD
+
+While walking, players should see **where to go and what they can do now** at a glance. Decide when a new feature is useful before placing it on screen. Keep the path ahead and both thumb areas clear.
+
+**Baseline**　See the live [exploration HUD](changes/exploration/README.md) and [schedule following](changes/follow-hud/README.md) captures. Start with the [shared icons and behavior](../public/ui/exploration.js) and [HUD styles](../src/ui/exploration.css).
+
+| Purpose | Placement and appearance |
+| --- | --- |
+| Persistent actions and status | Stack the minimap, location and schedule at top left. Keep shared commands and character status at top right. Use white line icons with a subtle shadow for top commands. Include key hints on desktop. |
+| Goals and progress | Use gold for the schedule and wishes. Show an activity icon, name, direction and distance. Select the location for details. Collapse the wish to a star and title at bottom left. |
+| Movement and controls | On touch screens, keep the movement stick at bottom left and jump at bottom right. Prompts must leave both controls in place and accessible. Aim for at least 44 × 44px hit areas on new touch controls. |
+| Nearby interactions | Offer actions as targets come into range. Combine duplicate prompts and buttons for the same action. Keep secondary actions reachable, as in the [subway and wish examples](changes/compact-prompts/README.md). |
+
+**Style baseline**　Start 20px inside the safe area on desktop and 12px on touch screens. The collapsed schedule uses 16px activity names on desktop and 14px on touch. Use `#ffdc87` for the activity badge and Stop button, and `#ffda76` for direction and distance. Use the `--hud-edge` text shadow over busy scenery. Change the icon or label as well when the state changes.
+
+**Following a schedule**　Normally the schedule shows direction and distance. When following, emphasize Stop and place a marker with straight-line distance over the walking destination, such as an entrance or a station along the way. Point toward off-screen destinations at the edge of the screen. When the player stops following or moves manually, remove the marker and return the distance to the schedule.
+
+| [PC, destination in view](changes/follow-hud/pc-approach.png) | [Touch, destination out of view](changes/follow-hud/mobile-follow-after.png) |
+| --- | --- |
+| ![Meal icon and distance over the restaurant entrance.](changes/follow-hud/pc-approach.png) | <img src="changes/follow-hud/mobile-follow-after.png" alt="Meal icon, direction and distance at the right edge." width="180"> |
+
+**Proposal under review, shared interaction control**　These mockups overlay a control on the same gameplay frame. Keep one position for stations, vehicles, shops and people. Change the icon and target name. Place white line icons and text over a soft translucent black background. Omit colored side strips and decorative arrows.
+
+| Input | Default mockup | Near a station |
+| --- | --- | --- |
+| PC 1280 × 720 | ![The space beside the character is clear.](references/proximity-pc-default.png) | ![F key, train icon and station name to the right of the character.](references/proximity-pc-interaction.png) |
+| Touch 390 × 844 | <img src="references/proximity-mobile-default.png" width="240" alt="Fly, run and jump at bottom right."> | <img src="references/proximity-mobile-interaction.png" width="240" alt="Station name and round train button above jump."> |
+
+The shared desktop `F` key and three persistent touch actions are proposals. Before adoption, check how players choose among nearby targets, resolve key conflicts and confirm access to camera controls, automatic travel, the subway map and the platform.
+
 ## 2. Shared styles
 
 Prefer [existing global variables](../index.html#L57). The first two columns describe the baseline. The final column proposes how to use it.
 
 | Role | Current value | Proposed use |
 | --- | --- | --- |
-| Menu surface | `rgba(10,13,20,.95)` | Keep the city from competing with longer text. Retain `.glass` for HUD elements that need context. |
+| Menu surface | `rgba(10,13,20,.95)` | Keep the city from competing with longer text. During play, add contrast locally around HUD text and icons. |
 | Title, body, supporting text | `--ink`, `--ink-2`, `--ink-3` | White for names and key values, muted blue-gray for details. Keep necessary costs and conditions above the faintest level. |
 | Boundaries | `--line`, `--line-hi` | Use for groups and inputs when spacing alone is insufficient. Keep list rows inside a shared border. |
 | Selection and primary action | `#090d14` on `#f8fafc` | Use for selected tabs and standard confirmations. Group tabs at the top to distinguish navigation from actions. |
@@ -98,12 +128,13 @@ Suspend gameplay movement while a dialog is open. Contain focus and restore it o
 | --- | --- | --- | --- |
 | 1 | [Citizen ID comparison](changes/citizen-id/README.md) | Review a white primary “Live as this person” with a secondary “Start as myself” | Card proportions, portrait and complete introduction |
 | 2 | Map and places | Align save labels and feedback with Home | Destination, distance and space for map gestures |
-| 3 | HUD and dialogue | Summarize the current task in one line with expandable detail | Time limits, sightlines and dialogue choices |
+| 3 | [In-game HUD](#in-game-hud) and dialogue | Review how players select an action when several targets are in range | Time limits, sightlines and dialogue choices |
 | 4 | Phone | Align back behavior, focus and input handoff | Device proportions and app-specific controls |
 
 ### Before and after a screen change
 
 - [ ] Can players understand their next action and its result from the initial view?
+- [ ] Compare the HUD at one location while idle, entering and leaving interaction range, following and stopping. Can players move and jump with long names or alerts on screen by day and at night?
 - [ ] Do mouse, keyboard and touch support opening, closing and focus return without triggering gameplay?
 - [ ] Check long names, empty lists, no matches, loading and failure in Korean and English.
 - [ ] Compare captures at 1280 × 720, 390 × 844 and 844 × 390. Include 320px widths and in-game zoom where relevant.
