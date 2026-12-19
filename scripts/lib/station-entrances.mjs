@@ -47,8 +47,39 @@ export function stationFootprints(ROOT, stations, check) {
   }
   if (targets.length && check) throw Error(targets.length + ' station footprints need rebuilding');
   if (targets.length) hideBuildings({ ROOT, manifest, manTxt, chunks, targets, keepSigns: true, tag: 'station-entrances' });
+  separateShopPoints(dir, manifest, check);
   removeEntranceTrim(dir, rows, check);
   return axes;
+}
+
+// Six addresses lost the only possible facade within 12.5 m when the stair
+// boxes and Sanggye's ground-level proxy were replaced. Keep the original
+// shop points for search and deliveries. Do not invent a wall across the road.
+function separateShopPoints(dir, manifest, check) {
+  const sites = [
+    ['-19,4', -9088.2, 2155.9, 2], ['-7,18', -3125.9, 9334.2, 1],
+    ['3,18', 1737.31, 9456.59, 1], ['3,18', 1707.5, 9427.6, 1],
+    ['7,11', 3711.1, 5539.4, 1], ['16,-21', 8433.4, -10474, 4],
+  ];
+  const points = manifest.stationShopPoints ??= {};
+  let changed = false;
+  for (const [key,x,z,count] of sites) {
+    const tile = manifest.chunks[key], file = tile.sFile, src = path.join(dir,file);
+    const rows = JSON.parse(fs.readFileSync(src)), same = r => r[0] === x && r[1] === z;
+    const old = points[file] || [], live = rows.filter(same);
+    if (old.filter(same).length + live.length !== count) throw Error('Review station shops in ' + key);
+    if (!live.length) continue;
+    if (check) throw Error('Unattached station shop signs in ' + key);
+    const keep = rows.filter(r => !same(r));
+    points[file] = old.concat(live);
+    fs.writeFileSync(src, JSON.stringify(keep));
+    tile.s = keep.length;
+    changed = true;
+  }
+  if (changed) {
+    manifest.stats.signs = Object.values(manifest.chunks).reduce((n,c) => n+(c.s || 0), 0);
+    fs.writeFileSync(path.join(dir,'manifest.json'), JSON.stringify(manifest));
+  }
 }
 
 // Facade decorations are baked at the wall midpoint. A retired wall must
