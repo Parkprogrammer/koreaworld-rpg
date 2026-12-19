@@ -70,13 +70,11 @@ for (let k = 0, n = dv.getUint32(4, true); k < n; k++) {
   items.push({ t, wb, P });
 }
 // 전에 덧붙인 진입로(땅쪽 끝이 터널 끝점과 같은 type 3)는 빼고 다시 만든다. 이름 부록 번호는 옮겨 적는다
-let tail = buf.subarray(o);
-let firstDropped = -1; // 뺀 진입로가 있던 자리(남은 항목 기준 번호)
+let tail = buf.subarray(o), rampAt = -1;
 {
   const ends = new Set(items.filter(it => it.t == 2).flatMap(it => [it.P[0], it.P.at(-1)].map(p => p[0] + ',' + p[1])));
   const drop = items.map(it => it.t == 3 && ends.has(it.P.at(-1)[0] + ',' + it.P.at(-1)[1])), map = [];
-  let j = 0; for (let k = 0; k < items.length; k++) map.push(drop[k] ? -1 : j++);
-  firstDropped = drop.indexOf(true); // 첫 진입로 앞에는 뺀 항목이 없어 남은 항목 번호와 같다
+  let j = 0; for (let k = 0; k < items.length; k++) { if (drop[k] && rampAt < 0) rampAt = j; map.push(drop[k] ? -1 : j++); }
   if (drop.some(Boolean)) {
     const nt = Buffer.from(tail);
     for (let q = 0, nn = nt.readUInt16LE(0), p = 2; q < nn; q++) { const i = nt.readUInt16LE(p); if (map[i] < 0) throw new Error('name on a dropped ramp'); nt.writeUInt16LE(map[i], p); p += 3 + nt[p + 2]; }
@@ -198,14 +196,12 @@ for (const {east,original,start,portal,next,join} of umyeon) {
 // 진입로는 이름 붙은 마지막 항목 바로 뒤에 (이름 번호는 그대로, add-station-underpasses.mjs 항목은 늘 맨 뒤에 남는다)
 let lastNamed = -1;
 for (let q = 0, nn = tail.readUInt16LE(0), p = 2; q < nn; q++) { lastNamed = Math.max(lastNamed, tail.readUInt16LE(p)); p += 3 + tail[p + 2]; }
-// 이미 진입로가 있던 파일은 그 자리에 다시 넣는다. 뒤에 덧붙은 항목 묶음(망원 나들목의 차도, 보행로, 입구는 서로 붙어 있어야 한다,
-// scripts/fit-mangwon-underpass.mjs)을 가르지 않고, 그 뒤 이름 번호는 진입로 수만큼 밀어 적는다.
-const at = firstDropped < 0 ? lastNamed + 1 : firstDropped;
-if (at <= lastNamed) {
-  tail = Buffer.from(tail);
-  for (let q = 0, nn = tail.readUInt16LE(0), p = 2; q < nn; q++) { const i = tail.readUInt16LE(p); if (i >= at) tail.writeUInt16LE(i + ramps.length, p); p += 3 + tail[p + 2]; }
-}
+// A rerun puts them back where the last run left them: items added later (scripts/fit-mangwon-underpass.mjs appends the
+// named Mangwon passage) keep their indices, which tunnels.js and the name appendix rely on.
+const at = rampAt >= 0 ? rampAt : lastNamed + 1;
 items.splice(at, 0, ...ramps);
+// names on items after the ramps move with them
+if (at <= lastNamed) { tail = Buffer.from(tail); for (let q = 0, nn = tail.readUInt16LE(0), p = 2; q < nn; q++) { const i = tail.readUInt16LE(p); if (i >= at) tail.writeUInt16LE(i + ramps.length, p); p += 3 + tail[p + 2]; } }
 let openM = 0;
 for (const {P} of ramps) for (let i = 1; i < P.length; i++)
   openM += Math.hypot(P[i][0]-P[i-1][0], P[i][1]-P[i-1][1]) / 10;

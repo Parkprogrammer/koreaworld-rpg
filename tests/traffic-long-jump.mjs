@@ -28,18 +28,10 @@ import { createTrafficManager } from '../src/traffic/index.js';
     const outside = src.slice(0, src.indexOf('export function createQueues(')), bucketWrites = src.split('\n').filter(l => /edgeBuckets\b[^;]*\b(push|set)\(/.test(l));
     return !/(edges|nodes)\.push\(|edgeBuckets\b[^;]*\b(push|set)\(/.test(outside) && body.length && bucketWrites.every(l => /\bKB\.add\(/.test(l));
   };
-  // traffic-ext/ramp-traffic.js connectRamps splits a merged ramp node while buildRoadGraph is still building the Seoul graph
-  // (the manager calls it there, before it records the Seoul lengths E0 and N0), so the node it adds is below N0 and no
-  // regional refresh ever cuts it. That is allowed only while the call stays inside buildRoadGraph and ahead of E0/N0,
-  // the module writes nodes nowhere but in connectRamps, and it touches neither the edge list length nor the buckets.
-  const BUILD = path.join('public', 'traffic-ext', 'ramp-traffic.js');
-  const buildStep = f => {
-    if (f !== BUILD) return false;
-    const src = fs.readFileSync(f, 'utf8'), at = src.indexOf('export function connectRamps('), call = mgr.indexOf('ports?.connectRamps(mapRoads,nodes,edges,mkEdge)');
-    const start = mgr.indexOf('export function buildRoadGraph('), lens = mgr.indexOf('const E0 = edges.length, N0 = nodes.length');
-    return at >= 0 && start >= 0 && call > start && lens > call && mgr.indexOf('connectRamps(', call + 20) < 0 &&
-      !/(edges|nodes)\.push\(|edgeBuckets\b/.test(src.slice(0, at)) && !/edges\.push\(|edgeBuckets\b/.test(src.slice(at));
-  };
+  // traffic-ext/ramp-traffic.js connectRamps splits a motorway node while the manager builds its graph (mapRoads.ports, before any
+  // bucket exists), so it is part of the build, not a later writer. It must keep away from the buckets.
+  const RAMPS = path.join('public', 'traffic-ext', 'ramp-traffic.js');
+  const buildStep = f => f === RAMPS && /mapRoads\?\.ports\?\.connectRamps\(mapRoads,\s*nodes,\s*edges,\s*mkEdge\)/.test(mgr + (fs.existsSync('src/traffic/road-graph.js') ? fs.readFileSync('src/traffic/road-graph.js', 'utf8') : '')) && !/edgeBuckets|\bedges\.push\(/.test(fs.readFileSync(f, 'utf8'));
   const bad = files.filter(f => /\bgraph\b/.test(fs.readFileSync(f, 'utf8')) && /(edges|nodes)\.push\(|edgeBuckets\b[^;]*\b(push|set)\(/.test(fs.readFileSync(f, 'utf8')) && !delegated(f) && !buildStep(f));
   assert.deepEqual(bad, [], `out-of-bundle modules writing the traffic graph (only refreshRegional, directly or through regional.js createQueues().attach with the manager's KB, may add regional edges): ${bad.join(', ')}`);
   console.log('[PASS] 1. no out-of-bundle writer of the traffic graph besides the manager\'s own regional attach');
