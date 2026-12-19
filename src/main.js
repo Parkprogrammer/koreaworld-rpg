@@ -4,7 +4,7 @@ import { taskTravel } from './task-travel.js';
 import { Sky } from 'three/addons/objects/Sky.js';
 import {
   assetUrl, initTerrainOverview, heightAt, sampleTerrainPair, coverAt, buildTerrainOverview,
-  createChunkStreamer, bounds, KOREA_WORLD_BOUNDS, fmt, mkEl, ldJ, svJ, axes, pickY,
+  createChunkStreamer, bounds, KOREA_WORLD_BOUNDS, fmt, ldJ, axes, pickY,
 } from './streamer.js';
 import { SEOUL_DONGS, SEOUL_HERO_LANDMARKS, detectSeoulDistrictStrict } from './districts.js';
 import { afterStartPaint, firstFrames, hideStandIn, startWhenReady } from './startup.js';
@@ -180,14 +180,14 @@ const warmFrames = firstFrames(renderer.getContext());
 const clock = { elapsedTime: 0, _t: performance.now(), getDelta() { const n = performance.now(), d = (n - this._t) * 1e-3; this._t = n; this.elapsedTime += d; return d; } };
 const autoFly = createAutoFly(coll, heightAt), flightFx = createFlightFx(THREE, scene);
 let skimY = null, skimT = 0;
-const tmp = V3(), velVec = V3(), _fD = V3(), _fR = V3(), _fW = V3(), _camFwd = V3(0, 0, -1), _shotP = V3(), shelV = V3();
+const tmp = V3(), velVec = V3(), _fD = V3(), _fR = V3(), _fW = V3(), _camFwd = V3(0, 0, -1), shelV = V3();
 const getLazy = once(() => import('./lazy-entry.js').then(m => m.createLazy([
   scene, camera, renderer, sun, manifest, st, keys, coll, map, env, streamer, zeroHitch, labels, clock, skins, R,
-  boot.worldStatic, O, T, HAN_BRIDGES, detectSeoulDistrictStrict, heightAt, sampleTerrainPair, coverAt, surfaceAt,
+  boot.worldStatic, O, HAN_BRIDGES, detectSeoulDistrictStrict, heightAt, sampleTerrainPair, coverAt, surfaceAt,
   clampW, isLow, toast, getPerson, setSkinMode, setMode, toggleCar, triggerActionG, teleport, safeTeleport,
   mergeSubwayStations, getRoofProgress, updateCamera, updateHud, fleet, traffic, avatar, weather, subway,
   quests, zones, landmarks, () => univOnline, ensureFleet, a => { streetProps = a; }, () => streetProps,
-  assetUrl, () => getJ('data/subway-stations.json'), toXZ, WB, velVec, _shotP, p => { photo = p; }, border,
+  assetUrl, () => getJ('data/subway-stations.json'), toXZ, WB, velVec, p => { photo = p; }, border,
 ])));
 const ensKeys = UI.ensK.split(','), ensFns = ensKeys.map(k => once(() => getLazy().then(L => L[k]())));
 const [ensureFleet, ensureAvatar, ensureTraffic, ensureWeather, ensureSubway, ensureQuests, ensureMobile, ensureRooftops, ensureRacing, ensureZones, ensureSearch, ensureCommunity] = ensFns;
@@ -219,7 +219,7 @@ const ensureNews = once(() => import(/* @vite-ignore */ new URL('news/news.js', 
 // 수영(한강, 호수, 바다): 번들 밖 모듈(public/swim), walking.js의 st.swim 고리를 단다
 const ensureSwim = once(() => import(/* @vite-ignore */ new URL('swim/swim.js', D.baseURI).href).then(m => m.createSwim({ G: window.__game, toast, THREE })));
 
-const pEns = [ensureLandmarks, ...[0, 1, 2, 3, 4, 5, 6, 9].map(i => ensFns[i])];
+const pEns = [ensureLandmarks, ensureFleet, ensureAvatar, ensureTraffic, ensureWeather, ensureSubway, ensureQuests, ensureMobile, ensureZones];
 const [landmarks, fleet, _av, traffic, weather, subway, quests, mobile, _zn] = UI.prx.map((s, i) => mkP(s, pEns[i]));
 avatar = _av; zones = _zn;
 const walking = createWalking(
@@ -228,7 +228,10 @@ const walking = createWalking(
   UI,
 );
 const { updateWalk, getRoofProgress } = walking;
-const ensureAll = () => Promise.all([...[9, 0, 1, 2, 7, 3, 4, 5, 6].map(i => ensFns[i]()), ensureLandmarks()]);
+const ensureAll = () => Promise.all([
+  ensureZones(), ensureFleet(), ensureAvatar(), ensureTraffic(), ensureRooftops(),
+  ensureWeather(), ensureSubway(), ensureQuests(), ensureMobile(), ensureLandmarks(),
+]);
 
 const togglePhone = once(() => import(/* @vite-ignore */ new URL('phone/phone.js', D.baseURI).href).then(m => m.createPhone({ G: window.__game, assetUrl, THREE: { Group: THREE.Group, Mesh: THREE.Mesh, MeshStandardMaterial: THREE.MeshStandardMaterial, Vector3: THREE.Vector3, CylinderGeometry: THREE.CylinderGeometry, TorusGeometry: THREE.TorusGeometry, BoxGeometry: THREE.BoxGeometry }, toast, safeTeleport, toggleCar, ws: boot.worldStatic }))), phoneT = () => { $('ph') || D.body.classList.add('ph-wait'); return togglePhone().then(p => p.toggle(), () => {}).finally(() => D.body.classList.remove('ph-wait')); }; // 6차 비평: 누르자마자 폰 틀(모듈 오기 전)
 setTimeout(() => import(/* @vite-ignore */ new URL('phone/phone.js', D.baseURI).href).catch(() => {}), 2e4); // 미리 받아 두기
@@ -710,7 +713,7 @@ function enterCity(pk, bs, named, loading) {
     if (fade) fade.finished.then(enter, enter); else requestAnimationFrame(enter);
   }, prepare, avatar, crossing ? 90000 : undefined).catch(e => console.warn('[spawn]', e));
   // 시작 직후 모듈 생성이 한 프레임에 몰려 멈추지 않게 180 ms 간격으로 차례로 시작한다
-  [...[9, 0, 2, 4, 7].map(i => ensFns[i]), ensureLandmarks, ensureUi, ensureInteract, ensureCj, ensureNews, ensureSwim].forEach((f, i) => setTimeout(() => void f(), i * 180)); setTimeout(ensureEcon, 4e3);
+  [ensureZones, ensureFleet, ensureTraffic, ensureSubway, ensureRooftops, ensureLandmarks, ensureUi, ensureInteract, ensureCj, ensureNews, ensureSwim].forEach((f, i) => setTimeout(() => void f(), i * 180)); setTimeout(ensureEcon, 4e3);
   // 인구 시뮬레이션 대시보드와 폰 앱(번들 밖 public/population), 생활 사건은 뉴스가 구독
   if (isCL && qP.get('npc') !== '0' && !R.npc) setTimeout(() => void ensureNpc(), 5e3);
   setTimeout(() => import(/* @vite-ignore */ new URL('population/population.js', D.baseURI).href).then(m => m.createPopulation({ toast })).catch(() => {}), 6e3);
