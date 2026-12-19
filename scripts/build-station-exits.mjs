@@ -207,7 +207,7 @@ const axes = stationFootprints(ROOT, stations, arg('--check'));
 cache.clear();
 const probes = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/data/subway-meta.json'))).rPts;
 const { mapRoads } = JSON.parse(fs.readFileSync(path.join(DIR, 'manifest.json')));
-const stats = { contacts: 0, moved: 0, compact: 0, unresolved: [] };
+const stats = { contacts: 0, moved: 0, compact: 0, linked: [] };
 // 4. 역 출구 목록
 let withEx = 0, nEst = 0, nOsm = 0, stDirty = false;
 for (const s of stations) {
@@ -218,10 +218,10 @@ for (const s of stations) {
   const [sx, sz] = xz(s), face = b => { const r = b.yaw * Math.PI / 180; return Math.sin(r) * (b.cx - sx) + Math.cos(r) * (b.cz - sz) > 0 ? (b.yaw + 180) % 360 : b.yaw; };
   const a = osm || rec.stations[s.id], ex = a?.map((b, i) => {
     b.yaw = face(b);
-    fitEntrance(s, b, axes.get(s.id + '/' + b.ref), chunk, probes, stats, i ? null : mapRoads);
+    fitEntrance(s, b, axes.get(s.id + '/' + b.ref), chunk, probes, stats, i ? null : mapRoads, a.slice(0,i));
     const e = [+(O.lat - b.cz / O.kz).toFixed(7), +(O.lon + b.cx / O.kx).toFixed(7), +b.yaw.toFixed(1)];
-    if (b.ref || b.scale) e.push(b.ref || null);
-    if (b.scale) e.push(b.scale);
+    if (b.ref || b.scale != null) e.push(b.ref || null);
+    if (b.scale != null) e.push(b.scale);
     return e;
   });
   if (ex) withEx++;
@@ -229,7 +229,7 @@ for (const s of stations) {
   const est = !osm && a?.[0]?.est ? 1 : undefined; if (s.exitsEst !== est) { stDirty = true; if (est) s.exitsEst = 1; else delete s.exitsEst; }
 }
 console.log('[station-entrances]', axes.size, stats);
-const note = 'OSM entrance refs, canopy centres and bearings estimated to clear walls and roads';
+const note = 'OSM entrance refs, estimated canopy centres, bearings and plan scale (exit[4], 0 = assumed building link without freestanding stairs)';
 if (stDoc.exitsSource !== note) { stDoc.exitsSource = note; stDirty = true; }
 if (stDirty && !arg('--check')) fs.writeFileSync(ST, JSON.stringify(stDoc));
 console.log(`[station-exits] 출구 상자 ${hidden}개(못 찾음 ${lost})를 역 출입구로 대체, OSM 출구 ${nOsm}개, 추정 출구 ${nEst}개, 출구 있는 역 ${withEx}곳, 바뀐 청크 ${dirty}개${stDirty ? ', 역 목록 갱신' : ''}`);

@@ -19,7 +19,7 @@ export function stationFootprints(ROOT, stations, check) {
   const rows = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/transit/station-entrance-footprints.json')));
   const chunks = new Map(), targets = [], axes = new Map();
   for (const [id, ref, ck, k, h, hEst, P, evidence] of rows) {
-    if (!stations.some(s => s.id === id && s.exits?.some(e => e[3] === ref)))
+    if (!stations.some(s => s.id === id && (!s.exits || s.exits.some(e => e[3] === ref))))
       throw Error('Missing station entrance: ' + id + '/' + ref);
     if (!chunks.has(ck)) {
       const meta = manifest.chunks[ck], buf = fs.readFileSync(path.join(dir, meta.file));
@@ -47,7 +47,42 @@ export function stationFootprints(ROOT, stations, check) {
   }
   if (targets.length && check) throw Error(targets.length + ' station footprints need rebuilding');
   if (targets.length) hideBuildings({ ROOT, manifest, manTxt, chunks, targets, keepSigns: true, tag: 'station-entrances' });
+  removeEntranceTrim(dir, rows, check);
   return axes;
+}
+
+// Facade decorations are baked at the wall midpoint. A retired wall must
+// not leave a free-standing villa door or awning on the pavement. Keep
+// all shops, shop signs and unrelated props, even on the same pavement.
+function removeEntranceTrim(dir, rows, check) {
+  const tiles = new Map();
+  for (const [, , , , , , p] of rows) for (let i = 0; i < p.length; i += 2) {
+    const j = (i + 2) % p.length, x = (p[i] + p[j])/2, z = (p[i+1] + p[j+1])/2;
+    const tile = Math.floor(x/1000) + '_' + Math.floor(z/1000);
+    if (!tiles.has(tile)) tiles.set(tile, []);
+    tiles.get(tile).push([x,z]);
+  }
+  const removed = new Set();
+  for (const [tile, points] of tiles) {
+    const file = path.join(dir, 'bake_' + tile + '.json');
+    if (!fs.existsSync(file)) continue;
+    const props = JSON.parse(fs.readFileSync(file));
+    const keep = props.filter(row => {
+      const [slot,x,,z] = row;
+      if (![4,5,6,17,18].includes(slot) || !points.some(([a,b]) => (x-a)**2 + (z-b)**2 < .25**2)) return true;
+      removed.add(JSON.stringify(row));
+      return false;
+    });
+    if (props.length === keep.length) continue;
+    if (check || !keep.length) throw Error('Review station facade trim in ' + tile);
+    fs.writeFileSync(file, JSON.stringify(keep));
+  }
+  if (removed.size) {
+    const file = path.join(dir, 'bake.json');
+    const props = JSON.parse(fs.readFileSync(file));
+    fs.writeFileSync(file, JSON.stringify(props.filter(row => !removed.has(JSON.stringify(row)))));
+    console.log('[station-entrances] retired facade props', removed.size);
+  }
 }
 
 // Project walls into canopy space. Clip each edge against the full envelope
@@ -74,8 +109,9 @@ export function touchesEntrance(P, x, z, dx, dz, scale = 1, main = false) {
 // entrance on that side. Gasan steps follow OSM ways 313324742, 313324743,
 // 552128789. The west connection abuts the office (way 168384916).
 const stairs = { 'gasan/2': 199.1, 'gasan/11': 199.3, 'gasan/10': 109.5 };
-export function fitEntrance(s, exit, axis, chunk, probes, stats, overview) {
+export function fitEntrance(s, exit, axis, chunk, probes, stats, overview, placed) {
   const { cx: x, cz: z } = exit, key = s.id + '/' + exit.ref;
+  if (axis && Math.hypot(x-axis.cx, z-axis.cz) > 20) axis = null;
   const walls = [], roads = [];
   for (let tx = Math.floor(x / 500) - 1; tx <= Math.floor(x / 500) + 1; tx++)
     for (let tz = Math.floor(z / 500) - 1; tz <= Math.floor(z / 500) + 1; tz++) {
@@ -85,8 +121,8 @@ export function fitEntrance(s, exit, axis, chunk, probes, stats, overview) {
         if (isHiddenFootprint(p)) continue;
         let left = true, right = true, front = true, back = true;
         for (let i = 0; i < p.length; i += 2) {
-          left &&= p[i] < x - 20; right &&= p[i] > x + 20;
-          front &&= p[i + 1] < z - 20; back &&= p[i + 1] > z + 20;
+          left &&= p[i] < x - 26; right &&= p[i] > x + 26;
+          front &&= p[i + 1] < z - 26; back &&= p[i + 1] > z + 26;
         }
         if (!(left || right || front || back)) walls.push(p);
       }
@@ -109,10 +145,12 @@ export function fitEntrance(s, exit, axis, chunk, probes, stats, overview) {
   }
   const rad = Math.PI / 180;
   let scale = 1;
-  const blocked = (cx, cz, yaw) => walls.some(p => touchesEntrance(p, cx, cz, Math.sin(yaw * rad), Math.cos(yaw * rad), scale, !!overview));
+  const blocked = (cx, cz, yaw) => walls.some(p => touchesEntrance(p, cx, cz, Math.sin(yaw * rad), Math.cos(yaw * rad), scale + .01, !!overview));
   const rawHit = blocked(x, z, exit.yaw);
   if (rawHit) stats.contacts++;
-  if (!overview && !axis && !rawHit && !(key in stairs)) return;
+  const crowded = (cx, cz) => placed.some(q => q.scale !== 0 &&
+    (cx-q.cx)**2 + (cz-q.cz)**2 < (3.55*(scale + (q.scale ?? 1)))**2);
+  if (!overview && !axis && !rawHit && !(key in stairs) && !crowded(x,z)) return;
   let yaw = stairs[key] ?? exit.yaw;
   if (axis && !(key in stairs)) {
     yaw = axis.yaw;
@@ -121,7 +159,7 @@ export function fitEntrance(s, exit, axis, chunk, probes, stats, overview) {
   let roadChecks = probes;
   const clear = (cx, cz, angle) => {
     const dx = Math.sin(angle * rad), dz = Math.cos(angle * rad);
-    if (blocked(cx, cz, angle)) return false;
+    if (blocked(cx, cz, angle) || crowded(cx,cz)) return false;
     for (const [a, b, u, v, r] of roads) for (const [along, across, pad] of roadChecks) {
       const px = cx + dx*along + dz*across - a, pz = cz + dz*along - dx*across - b;
       const t = Math.max(0, Math.min(1, (px*u + pz*v) / (u*u + v*v || 1)));
@@ -133,7 +171,7 @@ export function fitEntrance(s, exit, axis, chunk, probes, stats, overview) {
   // Avoid moving across a carriageway to find space on the other side.
   const candidates = key in stairs ? [yaw] : [yaw, exit.yaw, yaw+180, yaw+90, yaw-90, yaw+30, yaw-30, yaw+60, yaw-60];
   const angles = [...new Set(candidates.map(a => round((a + 720) % 360)))];
-  for (const [size, range] of [[1,8],[.8,9],[.65,11],[.55,14]]) for (let r = 0; r <= range; r += .5) {
+  for (const [size, range] of [[1,8],[.8,9],[.65,11],[.55,20]]) for (let r = 0; r <= range; r += .5) {
     if (size !== scale) {
       scale = size;
       roadChecks = probes.map(row => row.map(v => v * size));
@@ -141,7 +179,11 @@ export function fitEntrance(s, exit, axis, chunk, probes, stats, overview) {
     }
     const n = r === 0 ? 1 : Math.max(16, Math.ceil(r * 6));
     for (const angle of angles) for (let i = 0; i < n; i++) {
-      const a = i * 2 * Math.PI / n, cx = round(x + r * Math.cos(a)), cz = round(z + r * Math.sin(a));
+      const a = i * 2 * Math.PI / n;
+      // The east stairs run north from node 3192369184. Centre the cover
+      // over the first flight, west of the signal mast on Beotkkot-ro.
+      const cx = round((key === 'gasan/2' ? -8400.1 : x) + r * Math.cos(a));
+      const cz = round((key === 'gasan/2' ? 9407.5 : z) + r * Math.sin(a));
       if (!clear(cx, cz, angle)) continue;
       if (roads.some(([ax,az,u,v]) => {
         const d = (cx-x)*v - (cz-z)*u;
@@ -155,5 +197,11 @@ export function fitEntrance(s, exit, axis, chunk, probes, stats, overview) {
       return;
     }
   }
-  if (rawHit) stats.unresolved.push(key);
+  if (rawHit || crowded(x,z)) {
+    if (overview) throw Error('Blocked primary station entrance ' + key);
+    // No safe freestanding cover. Retain the mapped link without putting
+    // stairs or a pedestrian emitter inside the host building.
+    exit.scale = 0;
+    stats.linked.push(key);
+  }
 }
