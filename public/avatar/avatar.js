@@ -1918,15 +1918,65 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
     lookAt(act,sdt,motion.mo,state.lifeChat?.yaw,state.lifeChat?.eye);
     blinkI(act,bl,sdt);
   }
+  // Render the same dressed character once, using the eye spacing to frame every head.
+  let portraitProfile, portrait;
+  function drawIdPhoto(canvas, renderer) {
+    if (!act?.sp || !act.hb || !renderer?.readRenderTargetPixels) return;
+    const { w, sp, hb } = act, parent = w.parent;
+    const { width, height } = canvas, ctx = canvas.getContext('2d');
+    if (!parent || !ctx) return;
+    if (portrait && portraitProfile === prof && portrait.width === width && portrait.height === height) {
+      ctx.putImageData(portrait, 0, 0);
+      canvas.hidden = false;
+      return;
+    }
+    const scene = new THREE.Scene(), key = new THREE.DirectionalLight(0xfff4ea, 1.75);
+    const target = new THREE.WebGLRenderTarget(width, height, { colorSpace: THREE.SRGBColorSpace });
+    const previous = renderer.getRenderTarget(), clear = renderer.autoClear;
+    try {
+      scene.background = new THREE.Color(0xbad0df);
+      scene.add(w, key, new THREE.HemisphereLight(0xfffaff, 0xe4d9d1, 1.85));
+      scene.updateMatrixWorld(true);
+      const matrix = hb.matrixWorld, eyes = midOf(sp).applyMatrix4(matrix);
+      const forward = sp.f.clone().transformDirection(matrix), up = sp.u.clone().transformDirection(matrix);
+      const unit = sp.l.clone().applyMatrix4(matrix).distanceTo(sp.r.clone().applyMatrix4(matrix));
+      const half = unit * 3.2, side = half * width / height;
+      const cam = new THREE.OrthographicCamera(-side, side, half, -half, .01, 5);
+      const centre = eyes.addScaledVector(up, -unit * .68);
+      cam.up.copy(up);
+      cam.position.copy(centre).addScaledVector(forward, 2);
+      cam.lookAt(centre);
+      key.position.copy(forward).addScaledVector(up, .65).addScaledVector(sp.rt.clone().transformDirection(matrix), -.5);
+      renderer.setRenderTarget(target);
+      renderer.autoClear = true;
+      renderer.render(scene, cam);
+      const pixels = new Uint8Array(width * height * 4), photo = ctx.createImageData(width, height);
+      renderer.readRenderTargetPixels(target, 0, 0, width, height, pixels);
+      const stride = width * 4;
+      for (let y = 0; y < height; y++)
+        photo.data.set(pixels.subarray(y * stride, (y + 1) * stride), (height - y - 1) * stride);
+      ctx.putImageData(photo, 0, 0);
+      portraitProfile = prof;
+      portrait = photo;
+      canvas.hidden = false;
+    } finally {
+      parent.add(w);
+      w.updateWorldMatrix(true, true);
+      renderer.setRenderTarget(previous);
+      renderer.autoClear = clear;
+      target.dispose();
+    }
+  }
   ensureUI();
   return {
     get status() { return status; }, get ready() { return status === 'ready'; }, get wardrobeOpen() { return wOpen; },
+    get portraitImage() { return portraitProfile === prof ? portrait : null; },
     get profile() { return prof ? structuredClone(prof) : null; },
     get presets() { return [...presets.values()].map(p => ({ id: p.id, body: p.body, label: lbl(p) })); },
     get parts() { return order.map(id => { const p = parts.get(id); return { id, body: p.body, slot: p.slot, label: lbl(p) }; }); },
     get clip() { return act?.cl || null; },
     setShadowCast(v) { shCast = !!v; for (const x of act?.pc || []) x.m.castShadow = shCast; },
-    ensureReady, apply, makeDouble, toggleWardrobe, wave: () => { waveT = 1.6; }, encode, tok, onlineToken, untok, update, set motion(v) { motion.force = v; }, critiqueMotion: () => motion.critique(act), critiqueFace: () => act?.fm?.userData.face?.gap() ?? null, blinkNow() { bl.p = -1; bl.t = 0; bl.n = 1; }, get fidgets() { return motion.fidgets; }, sit: height => motion.sit(height),
+    ensureReady, apply, makeDouble, drawIdPhoto, toggleWardrobe, wave: () => { waveT = 1.6; }, encode, tok, onlineToken, untok, update, set motion(v) { motion.force = v; }, critiqueMotion: () => motion.critique(act), critiqueFace: () => act?.fm?.userData.face?.gap() ?? null, blinkNow() { bl.p = -1; bl.t = 0; bl.n = 1; }, get fidgets() { return motion.fidgets; }, sit: height => motion.sit(height),
     dispose() {
       closeW(true); dispInst(act); act = null;
       for (const ins of live) dispInst(ins); live.clear();

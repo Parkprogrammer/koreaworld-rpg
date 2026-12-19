@@ -56,9 +56,6 @@ body.mb-touch.mb-land:has(#hud #hud-me:not([hidden])) #god-wish:not(.min){top:ca
 }`;
 
 let J = null, cur = null, request = 0;
-// An old body's timers, queued route and reply may still be alive until
-// the next tick. Invalidate them at the actual handoff, including A-B-A.
-globalThis.addEventListener?.('koop:body',stop);
 const WALK_MAX = 700; // 이보다 멀면 차(자동 주행)로 간다. 가까운 청크(약 900 m)만 길 정보가 있다
 
 // 걷는 길 찾기: 가까운 청크 도로(streamer.roadWaysAround, 등급 c 0 고속, 1~3 간선, 4 생활, 5 진입, 6 보도, 7 오솔길)를
@@ -154,14 +151,40 @@ function sample(box) {
   return p;
 }
 
+// The preview and live HUD must use the same calendar, availability and destination rules.
+function selectWish(n, npc, sit, hr) {
+  // w: 1 = 일하는 사람의 소원(퇴근 뒤 한잔, 정시 퇴근). 무직, 65세 이상, 20세 미만에게는 내지 않는다
+  // h: [시작, 끝) 시각이 붙은 소원은 그 사람 시계(hr)가 그 사이일 때만 (점심 약속은 점심때, 퇴근 뒤 한잔은 저녁에)
+  const rest = isRestDay(), nw = noWork(n), atH = c => !(c.w && nw) && (c.wd == null || c.wd === +!rest) && (hr == null || !c.h || (c.h[0] <= c.h[1] ? hr >= c.h[0] && hr < c.h[1] : hr >= c.h[0] || hr < c.h[1]));
+  const pool = (J.w[sit] || J.w[sit === 'relief' ? 'fine' : 'ok'] || []).filter(atH);
+  const h = (n.uuid.charCodeAt(2) || 0) + +day().slice(8);
+  let w = null, at = null;
+  for (let i = 0; i < pool.length && !w; i++) { const c = pool[(h + i) % pool.length], p = spot(c, n, npc); if (p) { w = c; at = p; } }
+  return { w, at };
+}
+
+function wishData() {
+  return J || fetch(U('data/god/wishes.json')).then(r => r.json());
+}
+
+export async function preview({ n, npc, sit, hr, fill, v }) {
+  if (god().s.w?.[n.uuid] === day()) return null;
+  J = await wishData();
+  const { w } = selectWish(n, npc, sit, hr);
+  return w ? fill(L(w.t), v) : null;
+}
+
 /** 깃든 순간 vignette.js가 부른다. 반환: 소원 한 줄(카드 머리에 넣을 글) 또는 null */
 export async function start({ n, sit, v, npc, fill, onDone, hr }) {
   const life = npc.life;
   if (!life || life.n !== n) return null;
   stop();
+  // An old body's timers, queued route and reply may still be alive until
+  // the next tick. Invalidate them at the actual handoff, including A-B-A.
+  globalThis.addEventListener?.('koop:body', stop);
   const token = request;
   const [data,small] = await Promise.all([
-    J || fetch(U('data/god/wishes.json')).then(r => r.json()),
+    wishData(),
     import(U('god/small-wish.js')).catch(() => null)
   ]);
   if (request !== token || npc.life !== life) return null;
@@ -181,8 +204,15 @@ export async function start({ n, sit, v, npc, fill, onDone, hr }) {
   duo.innerHTML = `<span>${esc(L('두 컷'))}</span><span>${esc(L('동네 두 컷'))}</span>`;
   el.appendChild(duo);
   let SM = null, big = 0;
-  // 8차 비평: '소원 4'는 무엇을 센 수인지 몰랐다. 큰 소원이 있으면 그 내용만, 작은 소원은 +N으로
-  const upChip = () => { const sm = SM?.count() || 0; chip.textContent = box.result || (box.t && big ? `⭐ ${L(J.ui.chip1 || J.ui.chip)}: ${box.t}${sm ? ` (+${sm})` : ''}` : `⭐ ${L(J.ui.chip)}${sm ? ' ' + sm : ''}`); };
+  const upChip = () => {
+    const sm = SM?.count() || 0;
+    const main = box.t && big;
+    const label = L(main ? J.ui.chip1 || J.ui.chip : J.ui.chip);
+    const detail = box.result || label + (main ? ': ' + box.t : '') + (sm ? ' (+' + sm + ')' : '');
+    chip.title = detail;
+    chip.setAttribute('aria-label', detail);
+    chip.textContent = D.body.classList.contains('explore') ? (box.result ? L('소원 완료') : label) : '⭐ ' + detail;
+  };
   const hide = el.querySelector('.hd');
   const setMin = m => {
     const focused = el.contains(D.activeElement);
@@ -221,13 +251,7 @@ export async function start({ n, sit, v, npc, fill, onDone, hr }) {
   SM = small?.mount(el.querySelector('.ws'),J,n,upChip);
   box.SM = SM; box.upChip = upChip;
   if (s.w[n.uuid] === day()) return smallOnly(box, npc, n); // 오늘 이 사람의 큰 소원은 이미 들어줌: 작은 소원만
-  // w: 1 = 일하는 사람의 소원(퇴근 뒤 한잔, 정시 퇴근). 무직, 65세 이상, 20세 미만에게는 내지 않는다
-  // h: [시작, 끝) 시각이 붙은 소원은 그 사람 시계(hr)가 그 사이일 때만 (점심 약속은 점심때, 퇴근 뒤 한잔은 저녁에)
-  const rest = isRestDay(), nw = noWork(n), atH = c => !(c.w && nw) && (c.wd == null || c.wd === +!rest) && (hr == null || !c.h || (c.h[0] <= c.h[1] ? hr >= c.h[0] && hr < c.h[1] : hr >= c.h[0] || hr < c.h[1]));
-  const pool = (J.w[sit] || J.w[sit === 'relief' ? 'fine' : 'ok'] || []).filter(atH);
-  const h = (n.uuid.charCodeAt(2) || 0) + +day().slice(8);
-  let w = null, at = null;
-  for (let i = 0; i < pool.length && !w; i++) { const c = pool[(h + i) % pool.length], p = spot(c, n, npc); if (p) { w = c; at = p; } }
+  const { w, at } = selectWish(n, npc, sit, hr);
   if (!w) return smallOnly(box, npc, n);
   const text = fill(L(w.t), v); big = 1; box.t = text;
   const me = { n, w, at, el, t: 0, won0: null, done: false };
@@ -267,7 +291,7 @@ export async function start({ n, sit, v, npc, fill, onDone, hr }) {
       walk ? `${Math.round(d)}m ${dirOf(a.x,a.z,p)}` : esc(L('지금은 문자로 안부를 전해도 좋아요.')));
   };
   if (w.ask) contact(G().st.pos);
-  else show(anyPh ? esc(L(J.ui.anyPhoto)) : '');
+  else show(anyPh ? esc(L(D.body.classList.contains('mb-touch') ? '동네 두 컷이나 사진 모드로 한 장 찍어 보세요' : J.ui.anyPhoto)) : '');
   // 알아서 하기: 누르면 소원 장소(친구, 쉬는 곳, 맞는 가게, 가까운 시민, 일터)로 걸어가고(멀면 버스, 지하철로 친다) 도착하면 그 일을 시작한다.
   // 가게는 메뉴를 열고, 시민은 말을 건다. 사람이 방향키나 조이스틱을 쓰면 바로 멈춘다.
   const MV = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Escape'];

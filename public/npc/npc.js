@@ -113,8 +113,21 @@ export function createNpcManager(
   }
 
   const [promptEl, tickerEl, drawerEl, bub, pillEl] = NC.p.map((s, i) => mkEl(i && i < 3 ? 'div' : 'button', s ? { id: 'npc-' + s } : { className: 'npc-bub' }, D.body));
-  const setOpen = v => (open = v, cls(drawerEl, 'open', v), cls(pillEl, 'on', v));
-  const syncPill = v => { if (cls(pillEl, 'show', v)) { const t = fmtTpl(NT[0], [esc(curGu || T.pr.d.dist), active.length + crowd.length]) + (isLowSpec?.() ? ` <small>${esc(globalThis.__i18n?.on ? globalThis.__i18n.tr('(저사양: 사람 줄임)') : '(저사양: 사람 줄임)')}</small>` : ''); /* 19차 비평: 저사양에서 빈 거리를 실제로 읽지 않게 */ if (t !== pillEl._t) pillEl.innerHTML = pillEl._t = t; } };
+  let drawerOpener;
+  const setOpen = v => {
+    if (v && !open) drawerOpener = D.activeElement;
+    const changed = v !== open;
+    open = v; cls(drawerEl, 'open', v); cls(pillEl, 'on', v);
+    if (changed) (v ? drawerEl.querySelector?.('#ni-close') : drawerOpener)?.focus?.({ preventScroll: true });
+  };
+  const syncPill = v => {
+    if (!cls(pillEl, 'show', v)) return;
+    const count = active.length + crowd.length;
+    const t = fmtTpl(NT[0], [esc(curGu || T.pr.d.dist), count]) + (isLowSpec?.() ? ` <small>${esc(globalThis.__i18n?.on ? globalThis.__i18n.tr('(저사양: 사람 줄임)') : '(저사양: 사람 줄임)')}</small>` : '');
+    if (t === pillEl._t) return;
+    pillEl.innerHTML = pillEl._t = t;
+    if (pillEl.dataset) pillEl.dataset.count = count;
+  };
   const closeDrawer = () => setOpen(false);
   const toggleOpen = () => (open ? closeDrawer() : openDrawer());
   bub.onclick = () => bub._u && openDrawer(bub._u); promptEl.onclick = () => interactNearest(); pillEl.onclick = () => (toggleOpen(), pillEl.blur());
