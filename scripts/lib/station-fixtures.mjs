@@ -10,7 +10,7 @@ const curb = new Map([
 ]);
 
 export function fitStationFixtures(man, rows) {
-  const doors = ['8,14','8,15','9,15'].flatMap(key =>
+  const doors = ['8,14','8,15','9,15','9,14'].flatMap(key =>
     Object.values(man.roofParts?.[key] || {}).map(o => o.porch).filter(Boolean));
   if (!doors.length) return rows;
   const fitted = [];

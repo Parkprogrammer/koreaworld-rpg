@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import {accessPaths} from '../scripts/lib/access-paths.mjs';
 import {surfaceGrid} from '../scripts/lib/road-surfaces.mjs';
 import {fillet} from '../scripts/lib/curve-approaches.mjs';
-import {easeEnd} from '../scripts/lib/motorways.mjs';
+import {fitBoundary,supported} from '../scripts/lib/seoul-boundary.mjs';
+import {segmentGrid} from '../scripts/lib/road-reference.mjs';
+import {easeEnd,carriagewayParts} from '../scripts/lib/motorways.mjs';
 import {paintGraph} from '../scripts/lib/paint-paths.mjs';
 import {paintKey} from '../public/traffic-ext/paint-key.js';
 import {setPaint,deckPaint} from '../public/structs/road-paint.js';
@@ -11,6 +13,31 @@ import {buildRoadGraph,turnOf} from '../src/traffic/index.js';
 import '../scripts/lib/world-static.mjs';
 import '../scripts/lib/han-river.mjs';
 
+{
+  const outside=(x,z)=>x>=0 && z>=0;
+  assert.deepEqual(carriagewayParts(-12,4,25,4,outside),[[0,4,25,4]]);
+  assert.deepEqual(carriagewayParts(18,10,-18,-10,outside),[[18,10,0,0]]);
+  assert.deepEqual(carriagewayParts(498,2,503,3,outside),[[498,2,503,3]]);
+  const end={x:0,z:10,tx:0,tz:0,u:1,v:0,c:2,e:1,one:true,w10:78};
+  const ref={id:23,cls:3,one:1,pts:[-10,9,10,9,30,9,54,9],ids:[1,2,3,4]};
+  const ground={c:2,w10:78,fl:2,pts:[34,9,90,9]};
+  const roads=[ground,{...ground,pts:[30,10,0,10]},{...ground,fl:1,pts:[-10,10,21,10]},
+    {...ground,fl:64,pts:[0,8,20,8]}];
+  const g=segmentGrid();
+  for(const r of roads)g.add(r);
+  assert.equal(supported(end,g),false,'no reverse lane, overpass or tunnel shortcut');
+  const tiles=new Map([['0,0',{tx:0,tz:0,roads}]]);
+  assert.equal(fitBoundary(tiles,[end],[ref],outside).ground,1);
+  const r=roads.at(-1);
+  assert.equal(r.fl,2);
+  assert.deepEqual(r.pts.slice(0,2),[0,10]);
+  const i=ground.pts.indexOf(r.pts.at(-2));
+  assert.ok(i>=0 && ground.pts[i+1]===r.pts.at(-1),'contact also splits the receiving segment');
+  g.add(r);
+  assert.ok(supported(end,g));
+  assert.equal(fitBoundary(tiles,[end],[ref],outside).metres,0);
+  assert.ok(!supported({...end,u:-1,x:120},g));
+}
 const polygon=(x,z,X,Z)=>[x,z,X,z,X,Z,x,Z,x,z];
 {
   const g=surfaceGrid();

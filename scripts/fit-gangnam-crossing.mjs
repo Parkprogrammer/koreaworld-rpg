@@ -44,6 +44,15 @@ const east = {
   ...intersection, id: 'gangnam-yeoksam', name: '강남대로 역삼동', gu: '강남구',
   h: 96, r: 80, hostChunk: [9, 15], glb: 'models/heroes/gangnam-yeoksam.glb', coll: [],
 };
+function stationBlock(name, title, h, r, tz = 15) {
+  const id = 'gangnam-' + name;
+  return { ...east, id, name:title, h, r, hostChunk:[9, tz], glb:'models/heroes/'+id+'.glb', coll:[] };
+}
+const cambridge = stationBlock('cambridge','테헤란로 캠브리지 강남빌딩 일대',92,78);
+const central = stationBlock('central','강남역 센트럴 푸르지오 시티',74,42);
+const teheran = stationBlock('teheran','테헤란로 역삼빌딩 일대',89,64);
+const kb = stationBlock('kb','테헤란로 KB손해보험빌딩 일대',95,64,14);
+const gukgiwon = stationBlock('gukgiwon','국기원사거리 서쪽',116,46,14);
 const pagoda = {
   ...avenue, id: 'gangnam-pagoda', name: '강남대로 파고다타워 일대', gu: '서초구',
   glb: 'models/heroes/gangnam-pagoda.glb', h: 87, r: 108, coll: [],
@@ -128,15 +137,33 @@ const north = new Map([
   [322, ['1760f4eb887ca45a', 569]], // Gangnam-daero 408
   [323, ['012a9f8cbfd013dd', 822]], // Gangnam-daero 406
 ]);
+// Fourth field marks a model estimate. Keep it separate from register heights.
 const eastern = new Map([
+  [170, ['49d70eb784f4c284', 350, null, true]], // 108
+  [114, ['e3e66fc9aa6ed7fd', 402]], // 109
+  [171, ['4f592004a4fbd14d', 836]], // 110
+  [115, ['e954cb52f829cbe4', 334, null, true]], // 111
+  [146, ['7d46a4b36c003a49', 708, 809]], // 114
+  [158, ['e2281a51b5f8ef25', 490, null, true]], // 116
+  [159, ['ec6fe34665472243', 490, null, true]], // 120
+  [406, ['dc8a499b6bc8cafb', 665, null, true]], // Teheran-ro 4-gil 6
   [185, ['397828f31880a190', 901]], // Daeryung Gangnam Tower
   [186, ['8afbc6123c2b69cb', 189]], // Dongin
   [187, ['3d256e4e766a2ec9', 240]], // Gangnam-daero 370
   [189, ['3b2c1fa26430731c', 681]], // Fine Tower
   [407, ['9e65333d051586b0', 630, 855]], // Miwang
 ]);
+const northeast = new Map([
+  [348, ['faa319aafec4c58d', 836]], // 113
+  [331, ['e6df8342a304e767', 663]], // 115
+  [332, ['0eb214d24287ff4c', 858]], // 117
+  [333, ['7d13257fcc260c7c', 120, 840, true]], // 119, unfinished concrete frame
+  [322, ['65dd437d46004f83', 557]], // 121
+]);
 // Use distinct street numbers for lots with overlapping chunk indices.
-const eastId = i => i === 407 ? 364 : i;
+const eastId = i => ({ 170:1108,114:1109,171:1110,115:1111,146:1114,158:1116,159:1120,406:1825,407:364 }[i] ?? i);
+const eastOwner = i => i === 406 ? central : [146,158,159].includes(i) ? teheran : eastId(i)>1000 ? cambridge : east;
+const northeastId = i => ({ 348:1113,331:1115,332:1117,333:1119,322:1121 }[i]);
 const northId = i => ({ 101:411, 102:407, 29:415, 28:419, 26:421, 24:423, 23:651, 21:429 }[i] ?? i);
 const northOwner = i =>
   [29,28,26,24,23,21].includes(i) ? pagoda :
@@ -151,11 +178,12 @@ function checkLots(key, sources) {
   for (let i = 0, p = 20; i < count; i++) {
     const end = p + 6 + 4 * buf.readUInt16LE(p + 4);
     if (sources.has(i)) {
-      const [ring, from, to] = sources.get(i);
+      const [ring, from, to, estimated] = sources.get(i);
       assert.equal(hash(buf.subarray(p + 4, end)).slice(0, 16), ring, 'Site outline changed at ' + i);
       assert.ok([from, to].includes(buf.readUInt16LE(p)), 'Height changed at ' + i);
-      if (to) {
-        buf.writeUInt16LE(to, p);
+      if (to) buf.writeUInt16LE(to, p);
+      if (estimated) buf[p + 2] |= 128;
+      else if (to) {
         buf[p + 2] &= 127; // Height from the register. Keep the use code.
         buf[p + 3] |= BFLAG_GLASS;
       }
@@ -182,7 +210,8 @@ function checkLots(key, sources) {
 const sections = [
   ['8,15', sources, i => i, i => i === 7 ? monaco : i === 38 || i === 43 ? greits : westHosts.has(i) ? west : southHosts.has(i) ? south : intersection],
   ['8,14', north, northId, northOwner],
-  ['9,15', eastern, eastId, () => east],
+  ['9,15', eastern, eastId, eastOwner],
+  ['9,14', northeast, northeastId, i => i===333 || i===322 ? gukgiwon : kb],
 ];
 const manifest = edit('chunks/manifest.json');
 const { lat, lon, kx, kz } = manifest.origin;
@@ -190,7 +219,8 @@ const x0 = (intersection.lon - lon) * kx, z0 = (lat - intersection.lat) * kz;
 const c = Math.cos(intersection.ry), s = Math.sin(intersection.ry);
 for (const [site, x, z] of [[south, 0, 172], [west, -44, 308], [east, 46, 293],
   [pagoda, -40, -268], [city, 43, -227], [starplex, 45, -404], [yuhwa, -40, -424],
-  [monaco, -271, -44], [greits, -272, 55]]) {
+  [monaco, -271, -44], [greits, -272, 55],
+  [cambridge, 152, 0], [central, 126, 83], [teheran, 255, 42], [kb, 240, -45], [gukgiwon, 324, -45]]) {
   site.lat = intersection.lat - (z*c-x*s)/kz;
   site.lon = intersection.lon + (x*c+z*s)/kx;
 }
@@ -226,6 +256,17 @@ for (const [key, indices, alias, center] of sections) {
     owners[id] = center(i);
     lots[id] = plan(i, rows, owners[id]);
   }
+}
+
+// Share the offset along each directed wall with the Blender doorway.
+const approach = {1114:[13,.229], 1116:[4,.17], 1120:[4,.846]};
+for (const [id,[edge,t]] of Object.entries(approach)) {
+  const lot = lots[id], p = hosts[id].pts, i = 2*edge, j = (i+2)%p.length;
+  const x = p[i]+(p[j]-p[i])*t, z = p[i+1]+(p[j+1]-p[i+1])*t;
+  lot.door = {
+    u:(.5-t)*Math.hypot(p[j]-p[i],p[j+1]-p[i+1]),
+    g:heightAt(x,z)-heightAt((owners[id].lon-lon)*kx,(lat-owners[id].lat)*kz),
+  };
 }
 
 // Retain the surveyed ground-floor units and the service kiosk behind 8258.
@@ -283,6 +324,11 @@ for (const {x,z,y,angle,w,d} of lots[7].terraces.walks) {
 // frame. Keep them inside each roof and away from the rooftop displays.
 // x, z, width, depth, overall height above deck, including the fan housings.
 const plant = {
+  1108:[-23,50,8,8,3.42], 1109:[-1,-52,9,9,3.57], 1110:[-1,52,9,9,4.06], 1111:[24,-47,8,8,3.2],
+  1113:[-38,-7,11,9,4.28], 1115:[-6,-5,10,7,4.02], 1117:[32,0,15,9,4.17],
+  1119:[-13,-4,9,8,4.61], 1121:[21,-3,8,9,3.15],
+  1114:[-35,7,14,9,4.26], 1116:[10,0,9,8,3.63], 1120:[40,-2,9,8,3.67],
+  1825:[22,6,11,13,4.03],
   7:[-16.5,-2,10,12,3.82], 38:[-11,4,14,13,5.24], 43:[15,9,13,15,3.08],
   415:[0,61,8,8,3.63], 419:[-2,32,9,10,4.19], 421:[7,0,4.8,8,3.37],
   423:[-2,-26,8,11,3.53], 651:[0,-51,7,6,3.42], 429:[-1,-84,7,12,3.17],
@@ -322,6 +368,24 @@ for (const z of [-49.97,-42.18]) {
     return [Math.round((-1.83+2.19*Math.cos(angle))*100)/100,Math.round((z+2.19*Math.sin(angle))*100)/100];
   }));
 }
+// The crane is stationary. Its open lattice and sloping boom have
+// conservative solid collision volumes, using the same poses as Blender.
+const crane = lots[1119].crane = { x:-21.7, z:-4.8, yaw:.628, bearing:13.35,
+  length:26.4, counter:8.44, slope:.329, depth:1.564 };
+function cranePart(from,to,left,right,low,h) {
+  const { x,z,yaw } = crane, c = Math.cos(yaw), s = Math.sin(yaw);
+  const pts = [[from,left],[to,left],[to,right],[from,right]].map(([u,v]) => [
+    +(x+u*c+v*s).toFixed(3), +(z-u*s+v*c).toFixed(3),
+  ]);
+  gukgiwon.coll.push({ pts,low:lots[1119].top+low,h:lots[1119].top+h });
+}
+cranePart(-.938,.938,-.938,.938,0,crane.bearing);
+cranePart(-1.48,1.48,-1.46,2.49,crane.bearing-.43,crane.bearing+2.93);
+cranePart(-crane.counter,-1.48,-1.07,1.07,crane.bearing-.855,crane.bearing+1.112);
+for (let i=0; i<12; i++) {
+  const a = crane.length*i/12, b = crane.length*(i+1)/12;
+  cranePart(a,b,-.78,.78,crane.bearing+crane.slope*a,crane.bearing+crane.slope*b+crane.depth);
+}
 if (process.argv.includes('--plan')) {
   console.log(JSON.stringify(lots));
   process.exit(0);
@@ -332,6 +396,10 @@ if (process.argv.includes('--plan')) {
 // These positions are estimates derived from the same directed edges used
 // in Blender. Keep the centres and the order of existing records intact.
 const entries = {
+  1108:['영림빌딩',5], 1109:['강남제일빌딩',0], 1110:['캠브리지 강남빌딩',4], 1111:['대건빌딩',3],
+  1113:['목화밀라트',0], 1114:['역삼빌딩 114',13], 1115:['서림빌딩',11], 1116:['동경빌딩',4],
+  1117:['KB손해보험빌딩',1], 1119:['테헤란로 119 신축 현장',1], 1120:['상경빌딩',4],
+  1121:['원빌딩',1], 1825:['강남역 센트럴 푸르지오 시티',0],
   7:['부띠크 모나코',6], 38:['강남빌딩',10], 43:['그레이츠 강남',4],
   415: ['대동빌딩',0], 419: ['파고다타워',15], 421: ['삼영빌딩',0],
   423: ['한승빌딩',0], 651: ['효봉빌딩',3], 429: ['유창빌딩',3],
@@ -354,14 +422,16 @@ const entries = {
 for (const [id,[label,edge]] of Object.entries(entries)) {
   const site = lots[id], p = hosts[id].pts, i = 2*edge, j = (i+2)%p.length;
   const dx = p[j]-p[i], dz = p[j+1]-p[i+1], step = 1.8/Math.hypot(dx,dz);
-  const px = Math.round(10*((p[i]+p[j])/2 + dz*step))/10;
-  const pz = Math.round(10*((p[i+1]+p[j+1])/2 - dx*step))/10;
+  const [face,t] = approach[id] || [edge,.5];
+  assert.equal(edge,face);
+  const px = Math.round(10*(p[i]+dx*t+dz*step))/10;
+  const pz = Math.round(10*(p[i+1]+dz*t-dx*step))/10;
   // Reserve the approach to the modelled doors and steps in the street prop layers.
   site.porch = [px,pz,({ 7:3.38, 38:3.31, 43:3.82 })[id] || 2.55];
   const hits = manifest.namedBuildings.filter(([x,z]) => Math.hypot(x-site.cx,z-site.cz)<4);
   assert.ok(hits.length<=1);
   const row = hits[0] || [Math.round(site.cx),Math.round(site.cz)];
-  assert.ok(!hits[0] || [label,'그레이츠 강남(GREITS GANGNAM)','동양화재 신사옥','강남센타','DF Tower(DF타워)','363강남빌딩'].includes(row[3]),id);
+  assert.ok(!hits[0] || (id==='1115' && row[3]==='동원빌딩') || [label,'그레이츠 강남(GREITS GANGNAM)','동양화재 신사옥','강남센타','DF Tower(DF타워)','363강남빌딩'].includes(row[3]),id);
   row.splice(2,4,Math.round(site.h),label,px,pz);
   if (!hits[0]) manifest.namedBuildings.push(row);
 }
@@ -405,6 +475,9 @@ for (const [key, indices, alias] of sections) {
 // batches. Use the existing decimetre grid so flooring and names never
 // depend on a nearest-building guess or on the time the GLB finishes.
 const mounts = {
+  1109: {0:46}, 1110: {5:29}, 1111: {3:74},
+  1113: {3:106}, 1115: {16:12,18:36}, 1116: {2:28},
+  1117: {11:80}, 1120: {4:75}, 1121: {5:12,9:34}, 1825: {1:71,4:20,5:20},
   7: { 15:86, 19:21, 20:13, 21:21, 23:21 },
   38: { 9:36, 15:33 }, 43: { 5:20 },
   321: { 4:35, 5:30 }, 318: { 4:26 }, 257: { 1:74 }, 255: { 19:39, 4:24 },
@@ -430,6 +503,11 @@ const mounts = {
 // original wall and below the original lintel. Keep the shop record and
 // lookup point on the registered frontage.
 const ground = {
+  1109: {0:[166,0]}, 1110: {4:[39,0],5:[13,0]}, 1111: {3:[54,0],8:[33,0],10:[33,0]},
+  1113: {1:[29,0],3:[29,0]}, 1115: {16:[12,0],18:[33,0]}, 1116: {2:[28,0],4:[91,0]},
+  1117: {11:[101,0]}, 1120: {4:[108,58],8:[29,0]}, 1121: {5:[12,0],9:[30,0]},
+  1825: {0:[71,0],1:[70,0],2:[29,0],3:[20,0],4:[20,0],5:[20,0],6:[20,0],8:[20,0],
+         10:[20,0],13:[29,0]},
   7: { 6:[39,0], 15:[62,0], 19:[61,0], 20:[61,0], 21:[62,0], 22:[38,0], 23:[27,0] },
   15: { 0:[0,15], 1:[0,15], 2:[0,15], 3:[0,29] }, 16: { 0:[0,56] },
   18: { 3:[68,15] }, 19: { 0:[0,42], 4:[0,15] },
@@ -462,20 +540,20 @@ const skyline = read('chunks/hlod.bin');
 const blocks = decodeHLOD(Uint8Array.from(skyline).buffer);
 assert.ok(skyline.equals(Buffer.from(encodeHLOD(blocks))), 'HLOD layout changed');
 assert.equal(blocks.length, manifest.hlod.blocks);
-for (const [i, previous] of [[27,473], [364,630], [407,533], [411,568]]) {
+for (const [i, previous] of [[1114,708], [27,473], [364,630], [407,533], [411,568]]) {
   const { cx, cz, h } = lots[i];
   const hits = blocks.filter(b => Math.hypot(b.cx - cx, b.cz - cz) < 6);
   assert.equal(hits.length, 1);
   assert.ok([previous, Math.round(h*10)].includes(Math.round(hits[0].h * 10)));
   hits[0].h = h;
 }
-for (const i of [30, 106, 110]) {
-  const site = lots[i], offset = southHosts.has(i) ? 172 : 0;
+for (const i of [30, 106, 110, 1119]) {
+  const site = lots[i];
   const ring = site.upper?.ring ?? site.ring;
   const xs = ring.map(p => p[0]), zs = ring.map(p => p[1]);
   const x = (Math.max(...xs) + Math.min(...xs)) / 2;
-  const z = offset + (Math.max(...zs) + Math.min(...zs)) / 2;
-  const cx = x0 + c*x + s*z, cz = z0 - s*x + c*z;
+  const z = (Math.max(...zs) + Math.min(...zs)) / 2;
+  const cx = (owners[i].lon-lon)*kx + c*x + s*z, cz = (lat-owners[i].lat)*kz - s*x + c*z;
   const hits = blocks.filter(b => Math.hypot(b.cx - cx, b.cz - cz) < 6);
   if (!hits.length) {
     blocks.push({ cx, cz, h: site.h, kind: 3,
@@ -493,7 +571,8 @@ manifest.stats.initialBootBytes = manifest.stats.initial3x3Bytes + manifest.stat
 edits.set('chunks/hlod.bin', () => lod);
 
 const meta = edit('data/landmarks-meta.json'), world = edit('data/world-static.json');
-for (const site of [intersection, avenue, south, west, east, pagoda, city, starplex, yuhwa, monaco, greits]) {
+for (const site of [intersection, avenue, south, west, east, pagoda, city, starplex, yuhwa, monaco, greits,
+  cambridge, central, teheran, kb, gukgiwon]) {
   assert.ok(!world.heroLandmarks.some(m => m.id === site.id));
   const existing = meta.meta.filter(m => m.id === site.id);
   assert.ok(existing.length <= 1 && (!existing.length || existing[0].glb === site.glb));
@@ -510,7 +589,7 @@ for (const m of meta.meta) {
 const names = edit('data/tower-names.json');
 for (let i = names.length - 1; i >= 0; i--) {
   const [x, z, , , , , , title] = names[i];
-  const id = { '강남빌딩':38, 'BNK디지털타워':43, '그레이츠 강남':43, '아라타워': 21, '이즈타워': 97, '통영빌딩': 26, '대각빌딩': 29, '미진프라자': 101, '강남센터빌딩': 109, '메리츠타워': 104,
+  const id = { 'KB손해보험 본사':1117, '캠브리지빌딩':1110, '강남빌딩':38, 'BNK디지털타워':43, '그레이츠 강남':43, '아라타워': 21, '이즈타워': 97, '통영빌딩': 26, '대각빌딩': 29, '미진프라자': 101, '강남센터빌딩': 109, '메리츠타워': 104,
     '서초현대타워주상복합': 33, '홍우빌딩': 85, '에이플러스에셋타워': 86, '덕흥빌딩': 88,
     '대륭강남타워': 185, '화인타워': 189, '스타플렉스': 249, '주류성빌딩': 18, '유화빌딩': 15 }[title];
   if (id && Math.hypot(x - lots[id].cx, z - lots[id].cz) < 11) names.splice(i, 1);
@@ -529,8 +608,35 @@ old363[4] = '363강남타워';
 const old369 = signs.find(([x,z,,kind]) => x === 4455.6 && z === 7870.6 && kind === 4);
 assert.ok(['에이플러스에셋타워', '디에프타워'].includes(old369[4]));
 old369[4] = '디에프타워';
+// Only the seven listings on the former site. A future tenant at the
+// same address must never be stripped on a subsequent fit.
+const oldSigns = edit('chunks/s_9_14.json');
+const oldTenants = new Map([
+  ['46464,74537',['김동완특허법률사무소','지산법무사사무소','핑의원','에스여성의원','강남이민']],
+  ['46556,74603',['두꺼비식당']], ['46515,74633',['타이티카페']],
+]);
+for (let i=oldSigns.length-1; i>=0; i--) {
+  const [x,z,,,name] = oldSigns[i];
+  if (oldTenants.get([Math.round(x*10),Math.round(z*10)].join(','))?.includes(name)) {
+    oldSigns.splice(i,1);
+    manifest.chunks['9,14'].s--;
+    manifest.stats.signs--;
+  }
+}
+assert.equal(manifest.chunks['9,14'].s,oldSigns.length);
+assert.equal(manifest.stats.signs,Object.values(manifest.chunks).reduce((n,t)=>n+(t.s||0),0));
 const en = read('i18n/en.json').toString(), dict = JSON.parse(en);
 const labels = {
+  '테헤란로 캠브리지 강남빌딩 일대':'Cambridge Gangnam Building area, Teheran-ro',
+  '테헤란로 역삼빌딩 일대':'Yeoksam Building area, Teheran-ro',
+  '테헤란로 KB손해보험빌딩 일대':'KB Insurance Building area, Teheran-ro',
+  '국기원사거리 서쪽':'West of Kukkiwon Intersection',
+  '영림빌딩':'Yeongnim Building', '강남제일빌딩':'Gangnam Jeil Building',
+  '캠브리지 강남빌딩':'Cambridge Gangnam Building', '대건빌딩':'Daegeon Building',
+  '목화밀라트':'Mokhwa Millat', '역삼빌딩 114':'Yeoksam Building, 114 Teheran-ro',
+  '서림빌딩':'Seorim Building', '동경빌딩':'Donggyeong Building', 'KB손해보험빌딩':'KB Insurance Building',
+  '테헤란로 119 신축 현장':'Construction site, 119 Teheran-ro', '상경빌딩':'Sanggyeong Building',
+  '원빌딩':'Won Building', '강남역 센트럴 푸르지오 시티':'Gangnam Station Central Prugio City',
   [monaco.name]:'Boutique Monaco', [greits.name]:'Gangnam Building and Greits Gangnam on Seocho-daero',
   '강남빌딩':'Gangnam Building', '그레이츠 강남':'Greits Gangnam',
   [pagoda.name]: 'Pagoda Tower block',
