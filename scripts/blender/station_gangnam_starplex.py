@@ -10,7 +10,7 @@ from PIL import ImageDraw, ImageFont
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from station_facades import UP, beam, direction, panel, region, gradient, mix
 from station_gangnam_crossing import awning, glass, lobby_doors, office_grid, screen, title, walls
-from station_gangnam_north import lantern, lintel, north_block, shutters
+from station_gangnam_north import BACKING, lantern, lintel, north_block, shutters
 from station_gangnam_south import shop_level
 from station_storeys import room_front
 
@@ -91,7 +91,7 @@ def starplex(b,site):
         if i==1:
             # The billboard, narrow slots and the glazed vertical strip sit
             # on the long street wall. The diagonal return carries no title.
-            w.face(b.stone,'ivory',lo,top,.21)
+            w.face(b.stone,'ivory',lo,top,BACKING)
             shop_level(b,w,lo,lo+5.19,23,'steel',1)
             w.shelf(b.stone,'ivory',lo+4.88,1.384,.467)
             glass_base = lo+6.21
@@ -135,7 +135,7 @@ def starplex(b,site):
                 b.trim.box(x,lo+.42,.322,1.459,3.15,.308,'coal',p,wall=True)
                 panel(b.lamp,p,x-.658,x+.658,lo+.526,lo+3.469,.491,'film'+str(k))
         else:
-            w.face(b.stone,'cream',lo,top,.207)
+            w.face(b.stone,'cream',lo,top,BACKING)
             if w.w<4:
                 continue
             for j in range(1,18):
@@ -158,7 +158,7 @@ def jump(b,site):
         p,lo = w.p,w.ground+4.26
         base = 14.63
         if i in (9,10,11,12,13,14):
-            w.face(b.stone,'pewter',lo,base,.213)
+            w.face(b.stone,'pewter',lo,base,BACKING)
             w.face(b.glass,250,base,cap,.206,-250,a=0,b=min(1,w.w/19.1))
             w.shelf(b.trim,'red',cap,1.462,.639)
             w.shelf(b.trim,'steel',cap-.221,.234,.376)
@@ -196,7 +196,7 @@ def jump(b,site):
                 for x in (6.69,10.04,13.47):
                     b.stone.box(x,w.ground,.779,.648,lo-w.ground,1.821,'ivory',p,wall=True)
         else:
-            w.face(b.stone,'pewter',lo,top,.211)
+            w.face(b.stone,'pewter',lo,top,BACKING)
             if w.w>4:
                 shutters(b,w,250,lo,cap,9,.51,'pewter')
                 w.fins(b.trim,'zinc',lo,cap,round(w.w/2.18),.116,.179,True)
@@ -208,7 +208,7 @@ def abc(b,site):
     for i,w in walls(site):
         lo,p = w.ground+4.11,w.p
         if i!=2:
-            w.face(b.stone,'cream',lo,top,.217)
+            w.face(b.stone,'cream',lo,top,BACKING)
             if w.w>7:
                 shutters(b,w,251,lo,top-.9,7,.45,'ash')
             continue

@@ -490,7 +490,7 @@ function buildChunkMesh({ch, structures, lod, roofParts, arch:skip, nbBufs, xw, 
     if (sh >= n * .4) DQ.length = q0;
     if (!gw) cap(P, top, 1, rc, roofIsGiwa ? -noWallDetail : noWallDetail);
 
-    if (crown) structures.spans(fitted, P, x0, z0, datum, wallB, rc, isNear && coll, cap, sdir, wq, mix, mkC, polyBB);
+    if (crown) structures.spans(fitted, x0, z0, datum, wallB, rc, isNear && coll, cap, sdir, wq, mkC, polyBB);
 
     // A fitted plant room already has an aligned footprint in the landmark.
     const core = isNear && !fitted && !isFill && !hipRise && bA > 250 && h >= 12 && n >= 4;
@@ -574,7 +574,7 @@ function buildChunkMesh({ch, structures, lod, roofParts, arch:skip, nbBufs, xw, 
     }
 
     if (isNear) coll.push(mkC(P, x0, z0, x1, z1, top + hipRise, { ridge, k, gw, proceduralFacade, pil: piloti, win: win * rows, sg: SG }));
-    if (isNear && fitted) structures.mark(coll.at(-1), crown);
+    if (isNear && fitted) structures.mark(coll.at(-1), fitted);
   }
 
   const [giAdd, giAt] = grid25();

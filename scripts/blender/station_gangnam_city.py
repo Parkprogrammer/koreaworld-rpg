@@ -10,7 +10,7 @@ from PIL import ImageDraw, ImageFont
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from station_facades import UP, beam, direction, panel, region, gradient
 from station_gangnam_crossing import Wall, awning, glass, lobby_doors, title, walls
-from station_gangnam_north import artwork, lantern, lintel, north_block, shutters
+from station_gangnam_north import BACKING, artwork, lantern, lintel, north_block, shutters
 from station_gangnam_south import shop_level
 
 LABELS = {321:'우신빌딩', 318:'규정빌딩', 257:'창림빌딩',
@@ -156,7 +156,7 @@ def gyujeong(b,site):
     top = site['top']
     for i,w in walls(site):
         p,lo = w.p,w.ground+4.43
-        w.face(b.stone,'ivory',lo,top,.209)
+        w.face(b.stone,'ivory',lo,top,BACKING)
         if i!=4:
             if w.w>6:
                 shutters(b,w,318,lo,top-.35,4,.42,'pewter')
@@ -221,7 +221,7 @@ def yeoksam(b,site):
     for i,w in walls(site):
         p,lo = w.p,w.ground+3.94
         if i!=8:
-            w.face(b.stone,'ivory',lo,top,.226)
+            w.face(b.stone,'ivory',lo,top,BACKING)
             if w.w>6:
                 shutters(b,w,256,lo,top-.6,3,.4,'pewter')
             continue

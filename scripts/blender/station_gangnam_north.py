@@ -9,10 +9,15 @@ from PIL import Image, ImageDraw
 from station_facades import Building, Layer, gradient, mix, panel, region, scale
 from station_gangnam_crossing import GLASS, details, lettering, windows
 from station_roofs import fan_tile, plant_room
-from station_storeys import fit_rooms
+from station_storeys import fit_rooms, vestibule
 
 
-def north_block(name, panes, labels, design, decorate=None, screens=False):
+# Set backing behind the flush glass at 0.196 m. Leave enough depth for
+# the largest block's vertex quantization, including its service returns.
+BACKING = .118
+
+
+def north_block(name, panes, labels, design, decorate=None, screens=False, finishes=None):
     lots = json.loads(subprocess.check_output(['node','scripts/fit-gangnam-crossing.mjs','--plan']))
     scene = Building('gangnam-'+name, light=1.03)
     if screens:
@@ -23,14 +28,19 @@ def north_block(name, panes, labels, design, decorate=None, screens=False):
     GLASS.update(panes)
     for k,lot in enumerate(panes):
         windows(tex,k,lot)
-    details(tex)
+    if finishes is None or finishes.intersection({'cream', 'pewter', 'rose', 'river'}):
+        details(tex)
     lettering(tex,labels)
     fit_rooms(tex,extended=True,south=True)
+    if name in ('monaco','greits'):
+        vestibule(tex, labels)
     # A strip of stone tiles below the portrait displays.
     for k,(key,color) in enumerate([
         ('umber',(98,62,60)), ('ivory',(230,226,219)), ('basalt',(64,68,74)),
         ('titanium',(134,125,110)), ('sand',(194,178,160)), ('cedar',(161,105,76)),
     ]):
+        if finishes is not None and key not in finishes:
+            continue
         cladding(tex,key,870+76*(k%2),312+108*(k//2),color)
     if decorate:
         decorate(tex)
@@ -38,7 +48,7 @@ def north_block(name, panes, labels, design, decorate=None, screens=False):
         site = lots[str(index)]
         build(scene,site)
         plant_room(scene,site,index)
-        scene.hosts.append((labels[index],site['ring'],min(site['street'])-1.2,site['top']))
+        scene.hosts.append((labels[index],site['ring'],min(site['street'])-1.2,site.get('referenceTop',site['top'])))
     scene.export()
 
 

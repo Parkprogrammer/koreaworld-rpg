@@ -10,7 +10,7 @@ from PIL import ImageDraw, ImageFont
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from station_facades import UP, beam, direction, panel, region
 from station_gangnam_crossing import awning, glass, lobby_doors, office_grid, screen, title, walls
-from station_gangnam_north import artwork, lantern, lintel, north_block, shutters
+from station_gangnam_north import BACKING, artwork, lantern, lintel, north_block, shutters
 from station_gangnam_south import shop_level
 from station_storeys import room_front
 
@@ -206,7 +206,7 @@ def samyeong(b,site):
     for i,w in walls(site):
         p,lo = w.p,w.ground+4.16
         if i!=0:
-            w.face(b.stone,'cream',lo,top,.207)
+            w.face(b.stone,'cream',lo,top,BACKING)
             if w.w>5:
                 shutters(b,w,421,lo,top-.37,7,.49,'ivory')
             continue
@@ -235,13 +235,13 @@ def hanseung(b,site):
         p,lo = w.p,w.ground+4.22
         cap,base = top-2.12,11.91
         if i!=0:
-            w.face(b.stone,'cream',lo,top,.207)
+            w.face(b.stone,'cream',lo,top,BACKING)
             if w.w>5:
                 office_grid(b,w,-w.w*.45,w.w*.45,lo+1.01,top-.96,
                             max(1,round(w.w/3.65)),10,423,.56,'cream')
             continue
         shop_level(b,w,lo,base,13,'nickel')
-        w.face(b.stone,'cream',base,top,.211)
+        w.face(b.stone,'cream',base,top,BACKING)
         for j in (-1,1):
             x = 8.52*j
             office_grid(b,w,x-3.77,x+3.77,base+.3,cap-.62,2,8,423,.49,'ivory')

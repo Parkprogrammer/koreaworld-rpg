@@ -33,29 +33,27 @@ export function canopy(ST, P, x0, z0, x1, z1, gmax, s, PALETTE, AR, inP, isNear,
   }
 }
 
-// Use the four surveyed corners, including the skew at either end.
-// Preserve the gap and underside in both detail levels and colliders.
-export function spans(crown, P, x0, z0, datum, wallB, rc, coll, cap, sdir, wq, mix, mkC, polyBB) {
-  const vertex = (u, v) => [0, 1].map(i => mix(mix(P[6+i], P[i], u), mix(P[4+i], P[2+i], u), v));
-  for (const [a, b, c, d, low, high, tint] of crown.pieces) {
-    const Q = [...vertex(a,b), ...vertex(c,b), ...vertex(c,d), ...vertex(a,d)];
+// Polygons, in world coordinates, are baked from the very same rings as
+// the Blender cladding. Roof terraces may have a concave outline.
+export function spans(crown, x0, z0, datum, wallB, rc, coll, cap, sdir, wq, mkC, polyBB) {
+  for (const [Q, low, high, tint] of crown.pieces) {
     const y0 = datum + low, y1 = datum + high;
-    for (let i = 0; i < 8; i += 2) {
-      const j = (i + 2) % 8;
+    for (let i = 0; i < Q.length; i += 2) {
+      const j = (i + 2) % Q.length;
       const [dx, dz] = sdir(Q[i], Q[i+1], Q[j], Q[j+1]);
       wq(wallB, Q[i], Q[i+1], Q[j], Q[j+1], y0, y1, dz, -dx, tint);
     }
-    if (high === crown.height) cap(Q, y1, 1, rc);
-    if (low > crown.deck) cap(Q, y0, -1, tint);
+    cap(Q, y0, -1, tint, undefined, cap(Q, y1, 1, rc));
     if (coll) coll.push(mkC(Q, ...polyBB(Q), y1, { bx: x0, bz: z0, rt: y0 }));
   }
 }
 
 export function fit(spec, height, n) {
-  if (spec && Math.abs(spec.height - height) < .05 && (spec.fitted || spec.pieces && n === 4)) return spec;
+  if (spec && Math.abs(spec.height - height) < .05 && (spec.fitted || spec.pieces && n === spec.corners)) return spec;
 }
 
-export function mark(host, crown) {
+export function mark(host, spec) {
   host.fittedRoof = true;
-  if (crown) host.openCrown = true;
+  host.porch = spec.porch;
+  if (spec.pieces) host.openCrown = true;
 }

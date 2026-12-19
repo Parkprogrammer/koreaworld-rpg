@@ -403,7 +403,13 @@ export function* planSignsGen(shops, ctx) {
       if (uv && isShop) f[18] = v;
       if (ctx.signMountCm) {
         const cm = ctx.signMountCm[Mrd(ax * 10) + ',' + Mrd(az * 10)];
-        if (cm) f[19] = cm / 100;
+        if (cm) {
+          // An authored porch can project farther than the upper facade.
+          // Keep the first floor sign below its shelter.
+          f[19] = (cm[0] ?? cm) / 100;
+          f[20] = (cm[1] || 0) / 100;
+          f[4] -= (cm[2] || 0) / 100;
+        }
       }
       hasFaces = true;
       // 32m 칸 색인: 외벽 선분 상자를 16m 넓혀 겹치는 칸마다 넣어, 상가는 자기 칸 하나만 봄
@@ -766,8 +772,7 @@ function bakeWindow(B, it, atlas, S, mount) {
 export function bakeGlyphSign(B, it, atlas) {
   if (it[6] === 5) return bakeVertical(B, it, atlas);
   const [f, t, hw, , yB, yT, , cat, name] = it, S = signStyle(it), nx = f[6], nz = f[7];
-  // First-floor shops and address plaques remain on the host.
-  const mount = it[6] === 1 || it[6] === 7 ? 0 : f[19] || 0;
+  const mount = f[it[6] === 1 || it[6] === 7 ? 20 : 19] || 0;
   if (S.style === 'win') return bakeWindow(B, it, atlas, S, mount);
   const cx = f[0] + f[8] * t, cz = f[1] + f[9] * t, h = yT - yB, ym = (yB + yT) * .5;
   atlas.solidUv(_su);

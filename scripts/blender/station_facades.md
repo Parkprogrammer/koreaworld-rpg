@@ -6,6 +6,8 @@
 
 강남역 북쪽은 22개 건물을 네 구간으로 나눠 불러온다. 강남대로 412번과 422번의 곡면 전광판은 휘어진 모서리를 포함해 화면 폭을 잰다. 전광판에 나오는 공연과 풍경은 창작물이다. 419번은 게임의 한글 표기 원칙에 맞게 모서리 글자를 한글로 바꿨다. 확인하지 못한 간판, 지붕 정원 배치와 나무, 조명은 추정이다.
 
+서초대로에서는 부띠크 모나코, 강남빌딩, 그레이츠 강남의 도로 쪽 입면과 뒷면을 나눠 만들었다. 부띠크 모나코는 저층부 네 층 위에서 23개 층의 윤곽을 나눠 15곳을 비웠다. 빈 공간의 층과 폭, 정원, 난간, 연결 통로 다섯 곳은 사진을 바탕으로 추정했다. 블렌더에서 쓰는 외곽선과 게임에서 착지를 판정하는 면은 같은 층별 도면을 쓴다.
+
 여의도 LG 트윈타워는 강 쪽의 계단식 입면과 두 동 사이의 저층부를, FKI타워는 접힌 외벽과 회관, 연결 통로를 같은 좌표로 만든다. 압구정로데오역 갤러리아 서관은 두 모서리를 감싸는 유리 원판과 야간 발광에 서로 다른 UV 좌표를 쓴다.
 
 아래 출처의 높이와 외형을 참고했다. 대장에 없는 층별 높이와 옥상 설비, 외벽 깊이, 뒷면, 창문, 조명, 반사, 실내, 출입문 위치는 추정이다. 간판 데이터는 기존 상점 자료를 따르며 현 입점 여부는 별도로 확인되지 않았다. 화면 그림과 무늬는 코드로 그린다. 사진과 상표 이미지를 배포하지 않는다.
@@ -15,6 +17,8 @@
 Four street sections cover 22 buildings north of the station. The screen widths at 412 and 422 include their curved returns. The displays use original scenes and concert art. The vertical title at 419 uses Korean lettering for the game. Signs, planting, roof garden layouts and lighting are estimated unless documented.
 
 In Gangnam, the chunk supplies the terrain, address, footprint, roof and street-level shops. Each facade meets the sidewalk and the existing roof. Upper floors at 376, 374 and 372 span a larger outline above an open passage. At Meritz Tower the worker builds two wings and a suspended roof above the offices to keep the sky window open.
+
+On Seocho-daero, Boutique Monaco, Gangnam Building and Greits Gangnam have separate street and service elevations. Above Boutique Monaco's four-storey podium the contours of 23 floors leave 15 voids. The levels and widths of those voids, planting, railings and five crossings are estimates from photos. The cladding in Blender and the game's landing surfaces share the same floor plans.
 
 The LG Twin Towers use a stepped profile facing the river and a lower glazed link. FKI Tower, its folded facade, conference hall and bridge share one local frame. At Galleria West, by Apgujeong Rodeo Station, the glass discs wrap around both corners with separate UV coordinates for the daytime finish and night lighting.
 
@@ -41,6 +45,8 @@ blender -b --factory-startup --python-use-system-env --python-exit-code 1 -P scr
 blender -b --factory-startup --python-use-system-env --python-exit-code 1 -P scripts/blender/station_gangnam_city.py
 blender -b --factory-startup --python-use-system-env --python-exit-code 1 -P scripts/blender/station_gangnam_starplex.py
 blender -b --factory-startup --python-use-system-env --python-exit-code 1 -P scripts/blender/station_gangnam_yuhwa.py
+blender -b --factory-startup --python-use-system-env --python-exit-code 1 -P scripts/blender/station_gangnam_monaco.py
+blender -b --factory-startup --python-use-system-env --python-exit-code 1 -P scripts/blender/station_gangnam_greits.py
 blender -b --factory-startup --python-use-system-env --python-exit-code 1 -P scripts/blender/block_meritz.py -- public/models/heroes/meritz-tower.glb
 node scripts/compress-heroes.mjs public/models/heroes/meritz-tower.glb
 node scripts/watermark-assets.mjs --all
@@ -65,3 +71,5 @@ node tests/gangnam-station.mjs
 * 강남대로 북쪽, 거리와 옥상 / North of Gangnam Station, street and roof photographs. [대동빌딩](https://drawingoffice.co.kr/building/584), [파고다와 양옆 건물 / Pagoda and neighbours](https://www.wonjinbeauty.com/en/about/location.php), [효봉빌딩](https://www.doctorbom.co.kr/), [주류성빌딩](https://drawingoffice.co.kr/building/974), [유화빌딩](https://drawingoffice.co.kr/building/963), [서산빌딩](https://drawingoffice.co.kr/building/968).
 * 공개 건축물대장 높이 / Register heights. [만이빌딩](https://juso.zzxxccvv.com/a/서울/강남구/강남대로/428) 39.8 m, [442번](https://juso.zzxxccvv.com/a/서울/강남구/강남대로/442) 30 m, [스타플렉스](https://juso.zzxxccvv.com/a/서울/강남구/강남대로/438) 70 m, [점프밀라노](https://juso.zzxxccvv.com/a/서울/강남구/강남대로/432) 46.1 m.
 * 옥외 화면 규격과 현장 사진 / Display dimensions and street views. [규정빌딩](https://www.paad.co.kr/media/kyujung-gangnam/) 28 x 8 m, [씨티빌딩](https://www.paad.co.kr/media/gvison-gangnam/) 24.4 x 8.6 m, [점프밀라노](https://adtype.work/gangnam-jump-milano-billboard-ad) 11.2 x 20 m, [스타플렉스](https://adtype.work/gangnam-gm-live-billboard-ad) 25 x 12 m. 설치 높이와 곡률, 지지대는 추정이다. Mounting heights, radii and supports are estimates.
+* 서초대로 397 부띠크 모나코 / Boutique Monaco. [한국건축가협회, 층수와 비운 공간 / Korean Institute of Architects, storeys and voids](https://www.kia.or.kr/data/works.php?code=works&idx=15686&page=17&ptype=view), [대장 높이 / register height 105.9 m](https://zippoom.com/부동산/서울-서초구-서초동-부띠크모나코/xiq9mn), [저층부 / podium](https://images.skyscrapercenter.com/building/boutiquemonaco_base_mg.jpg), [모서리와 정원 / corner cuts and gardens](https://s3.amazonaws.com/images.skyscrapercenter.com/thumbs/31722_500x650.jpg).
+* 서초대로 396 [강남빌딩 / Gangnam Building](https://www.drawingcorp.co.kr/building/216), [높이 / height 83.1 m](https://juso.zzxxccvv.com/a/서울/서초구/서초대로/396). 서초대로 398 [그레이츠 강남 / Greits Gangnam](https://www.shalphareit.com/kr/sub/portfolio/assets_detail.php?idx=240), [높이 / height 81.4 m](https://tong.teamtiger.co.kr/b/18729/).

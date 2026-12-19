@@ -172,12 +172,17 @@ class Building:
             self.trim.box(w*(i/bays-.5), lo, z+.04, .083, hi-lo, .16, bars, p, wall=True, ends=False)
         self.trim.box(0, hi-.12, z+.035, w, .12, .16, bars, p, wall=True)
 
-    def entrance(self, p, width, floor, reach, count=3, steps=4, height=4.18, rim='aluminium'):
+    def entrance(self, p, width, floor, reach, count=3, steps=4, height=4.18, rim='aluminium', foyer=False):
         """Paired doors, recessed handles, stone stair, canopy and underside spots."""
         door = min(2.68, (width-1)/count)
         for j in range(count):
             u = (j-(count-1)/2)*door
-            panel(self.glass, p, u-door/2, u+door/2, floor, floor+3.15, .24, 'shop1', 'inside1')
+            if foyer:
+                a, c = j/count, (j+1)/count
+                panel(self.glass, p, u-door/2, u+door/2, floor, floor+3.15, .24,
+                      'foyer', 'litFoyer', [(a,0),(c,0),(c,1),(a,1)])
+            else:
+                panel(self.glass, p, u-door/2, u+door/2, floor, floor+3.15, .24, 'shop1', 'inside1')
             for side in (-1, 1):
                 box = self.trim.box
                 box(u+side*door/2, floor, .19, .138, 3.26, .31, rim, p, wall=True)

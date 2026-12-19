@@ -7,7 +7,7 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from station_facades import beam, direction, panel, region
 from station_gangnam_crossing import awning, glass, lobby_doors, office_grid, title, walls
-from station_gangnam_north import lantern, lintel, north_block, shutters
+from station_gangnam_north import BACKING, lantern, lintel, north_block, shutters
 from station_gangnam_south import shop_level
 from station_storeys import room_front
 
@@ -115,7 +115,7 @@ def yuhwa(b,site):
     for i,w in walls(site):
         p,lo = w.p,w.ground+4.07
         if i!=1:
-            w.face(b.stone,'ivory',lo,top,.23)
+            w.face(b.stone,'ivory',lo,top,BACKING)
             office_grid(b,w,-w.w*.397,w.w*.397,lo+.84,top-3.1,
                         round(w.w/4.08),13,15,.48,'sand')
             for side in (-1,1):

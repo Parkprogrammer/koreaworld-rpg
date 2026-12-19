@@ -132,6 +132,92 @@ def room(style):
     return day,night
 
 
+def vestibule(sheet, labels):
+    """Cove lighting, a stone reception desk and the lift lobby beyond
+    paired entrance leaves. A single perspective runs across all doors."""
+    from PIL import ImageFont
+    import os
+
+    d = ImageDraw.Draw(sheet)
+    face = ImageFont.truetype(os.getenv('STATION_FONT','NotoSansKR-VF.ttf'), 53)
+    if hasattr(face, 'get_variation_axes'):
+        try:
+            face.set_variation_by_axes([680])
+        except OSError:
+            pass
+    # Two full-width lintels instead of the small office bands. Stay
+    # above the roof finishes and clear of the remaining nameplates.
+    assert len(labels)<=2
+    for j, (lot,label) in enumerate(labels.items()):
+        y = 768+76*j
+        w = min(252, round(62*(.84*len(label)+.65)))
+        h = round(w/(.84*len(label)+.65))
+        gradient(d, (512,y,767,y+74), (48,56,63), (20,27,36))
+        box = d.textbbox((0,0),label,font=face)
+        mask = Image.new('L',(box[2]-box[0]+4,box[3]-box[1]+4))
+        ImageDraw.Draw(mask).text((2-box[0],2-box[1]),label,font=face,fill=255)
+        sw,sh = w-round(.68*h),round(.77*h)
+        sheet.paste((251,248,231),(640-sw//2,y+37-sh//2),
+                    mask.resize((sw,sh),Image.Resampling.LANCZOS))
+        region('title'+str(lot),640-w//2,y+37-h//2,w,h,.75)
+
+    rng = Random(113)
+    tile = Image.new('RGB',(512,256))
+    d = ImageDraw.Draw(tile)
+    gradient(d,(0,0,511,255),(187,166,127),(63,49,35))
+    for x in range(-384,900,64):
+        d.line((x,0,256+(x-256)*.36,57),(109,89,70),2)
+    for y in (10,28,42,51):
+        t = (59-y)/59
+        l = 50*t
+        for x in (-96,82,256,430,608):
+            u = 256+(x-256)*(.43+.57*t)
+            d.line((u-l,y,u+l,y),(255,239,208),max(1,round(5*t)))
+    gradient(d,(0,56,511,176),(209,186,159),(143,129,109))
+    for i in range(0,513,43):
+        d.line((i,56,i,178),(120,99,85))
+    for i in (80,119,159):
+        d.line((0,i,511,i),(143,128,107))
+    for x in (186,262):
+        d.rectangle((x,79,x+64,173),(43,44,43))
+        for a in (x+4,x+33):
+            gradient(d,(a,82,a+27,173),(200,181,149),(83,77,75))
+            d.line((a+2,82,a+2,170),(191,181,160),2)
+        d.rectangle((x+25,69,x+39,75),(46,39,26))
+        d.polygon([(x+30,74),(x+34,70),(x+37,74)],(255,212,139))
+    gradient(d,(0,174,511,255),(184,168,142),(99,91,77))
+    for j in range(60):
+        x = rng.randrange(512)
+        d.line((x,174,x+(x-256)*.55,255),(151,135,112),rng.randrange(1,4))
+    for j in (-1,1):
+        u = 256-157*j
+        d.polygon([(u,32),(u+21*j,55),(u+21*j,179),(u,196)],(82,69,57))
+        gradient(d,(u-min(23*j,0)-23,32,u+max(-23*j,0),196),
+                 (239,225,196),(165,153,134))
+        d.line((u-3*j,36,u-3*j,192),(255,236,191),3)
+    d.rectangle((294,145,476,185),(67,54,45))
+    for x in range(296,474,5):
+        d.line((x,146,x,181),(117,83,56),3)
+    d.rectangle((289,139,482,146),(218,202,177))
+    d.line((297,182,471,182),(255,224,157),3)
+    d.rectangle((374,120,401,139),(42,43,39))
+    for x in (48,141,461):
+        for j in range(150):
+            yy = rng.randrange(89,161)
+            dx = rng.randint(-24,24)
+            d.line((x,164,x+dx,yy),(50,66,42),1)
+            d.ellipse((x+dx-6,yy-5,x+dx+5,yy+5),
+                      rng.choice([(43,69,42),(52,93,67),(86,112,76)]))
+        d.polygon([(x-19,161),(x+19,161),(x+14,192),(x-14,192)],(61,63,57))
+    night = tile.point(lambda v: round(v*.89))
+    glass = Image.new('RGB',tile.size)
+    gradient(ImageDraw.Draw(glass),(0,0,511,255),(148,182,198),(41,63,77))
+    day = Image.blend(tile,glass,.35)
+    for image,x,w,name in [(day,512,232,'foyer'),(night,744,132,'litFoyer')]:
+        sheet.paste(image.resize((w,124),Image.Resampling.LANCZOS),(x,642))
+        region(name,x,642,w,124,1.5)
+
+
 def fit_rooms(tex,extended=False,south=False):
     # The two narrow entrance crops replace the shared hall atlas here.
     # Wider day and night pairs fit clear of all the lettering and screens.
