@@ -90,6 +90,9 @@ export function editSeoulRoads() {
     }
     const staged=new Map();
     for(const [f,encode] of files)if(f.endsWith('.bin'))staged.set(f,encode());
+    const chunks=Object.values(map.chunks);
+    map.stats.totalChunkBytes=chunks.reduce((sum,c)=>sum+c.bytes,0);
+    map.stats.roads=chunks.reduce((sum,c)=>sum+c.r,0);
     for(const [f,encode] of files)if(f.endsWith('.json'))staged.set(f,encode());
     for(const [f,bytes] of staged)if(read(f).equals(bytes))staged.delete(f);
     if(write)for(const [f,bytes] of staged)fs.writeFileSync(new URL(f,root),bytes);
