@@ -156,7 +156,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
       }
     }
     if (mode === 'plan' && process.env.GITHUB_OUTPUT) {
-      appendFileSync(process.env.GITHUB_OUTPUT, 'docs=' + docsOnly + '\ngeometry=' + geometry + '\n');
+      const phases = new Set([...selected.keys()].map(phaseFor));
+      const paired = phases.has('simulation') && phases.has('isolated');
+      appendFileSync(process.env.GITHUB_OUTPUT, 'docs=' + docsOnly + '\ngeometry=' + geometry + '\npaired=' + paired + '\n');
     }
     if (mode === 'related') {
       if (phase && !['isolated', 'simulation', 'remaining'].includes(phase)) throw new Error('Unknown phase ' + phase);

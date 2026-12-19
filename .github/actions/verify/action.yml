@@ -47,13 +47,32 @@ runs:
       shell: bash
       env:
         CHECK_MODE: ${{ inputs.mode }}
+        PAIRED: ${{ steps.plan.outputs.paired }}
         GEOMETRY: ${{ steps.plan.outputs.geometry }}
       run: |
         if [[ "$CHECK_MODE" == pr ]]; then
-          # Only simulations that read source files can overlap the build.
-          node scripts/ci-tests.mjs related HEAD^1 isolated
-          node scripts/ci-tests.mjs related HEAD^1 simulation &
-          simulation=$!
+          # Keep the driving simulation off the cores used to time crowds.
+          # Reserve all threads of the first core, including its SMT sibling.
+          drive='' crowd=''
+          if [[ "$PAIRED" == true ]] && command -v taskset >/dev/null; then
+            read -r drive crowd < <(lscpu -p=CPU,CORE | awk -F, '
+              !/^#/ {
+                if (!seen++) first=$2
+                group=($2 == first)
+                ids[group]=ids[group] (ids[group] == "" ? "" : ",") $1
+              }
+              END { print ids[1], ids[0] }')
+          fi
+          if [[ -n "$crowd" && -n "$drive" ]]; then
+            echo "Driving CPUs $drive, crowd CPUs $crowd"
+            taskset -c "$drive" node scripts/ci-tests.mjs related HEAD^1 simulation &
+            simulation=$!
+            taskset -c "$crowd" node scripts/ci-tests.mjs related HEAD^1 isolated
+          else
+            node scripts/ci-tests.mjs related HEAD^1 isolated
+            node scripts/ci-tests.mjs related HEAD^1 simulation &
+            simulation=$!
+          fi
         fi
         if [[ "$CHECK_MODE" != pr || "$GEOMETRY" == true ]]; then
           # The audit reads the source map and writes only audit/conflicts.json.
