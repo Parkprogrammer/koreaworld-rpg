@@ -11,6 +11,8 @@ import make from '../public/app-ext/subway.js';
 const json = file => JSON.parse(fs.readFileSync('public/' + file));
 const { origin, mapRoads, mapW } = json('chunks/manifest.json');
 const stationsRaw = json('data/subway-stations.json');
+assert.ok(stationsRaw.stations.every(s => s.signEn && !/^ov[- ]/i.test(s.signEn)));
+assert.equal(stationsRaw.stations.find(s => s.name === '종각').signEn, 'Jonggak');
 const M = json('data/subway-meta.json');
 const mkEl = () => ({style:{}, querySelector:mkEl, appendChild(){}, remove(){}});
 const mkCv = () => [{},new Proxy({},{get: (o,k) => o[k] ?? (() => {})})];
@@ -91,6 +93,7 @@ for (const name of ['시청','화랑대','서울대입구','합정','혜화','�
   system.refreshHeights();
   assert.ok(s._cs);
   if (s.id === 'gasan') {
+    assert.equal(s.signEn, 'Gasan Digital Complex');
     assert.deepEqual(s.lines, ['1','7']);
     assert.deepEqual(s.exits.map(e => e[3]), ['10','2','3','4','5','6','7','8','9','11']);
     system.refreshHeights({x:s.x,z:s.z});

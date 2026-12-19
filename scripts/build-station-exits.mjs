@@ -12,8 +12,8 @@
  *   2. 기록된 상자 건물은 꼭짓점 4개를 중심 한 점으로 모아 보이지 않게 한다(건물 순번,개수,청크 바이트 수 그대로, 워커는 넓이 0이라 그리지 않음).
  *      arch-inst 머리와 arch-map 색인의 청크 SHA를 같이 맞춘다.
  *   3. 상자가 없는 역은 역 둘레 보도 빈자리에 출구를 4개까지 추정 배치(exitsEst: 1, 실제 출구 번호,위치 아님).
- *   4. public/data/subway-stations.json 역마다 exits: [[lat, lon, yawDeg], ...] (역 중심에 가까운 순, 첫째가 주 출구)를 넣는다.
- *      src/subway.js 가 주 출구는 상호작용 출구로, 나머지는 캐노피만 세운다.
+ *   4. OSM 출구가 있으면 번호와 위치를 우선 사용한다. 검토한 역 시설 윤곽만 통합하고 남은 벽과 차도를 피해 배치한다.
+ *      exits: [[lat, lon, yawDeg, ref?, scale?], ...] 첫째는 도착 출구, 평면 배율 0은 건물 연결 추정. 영문명은 OSM 역 표기다.
  * 사용: node scripts/build-station-exits.mjs [--detect] [--check] [--stats]
  */
 import fs from 'node:fs';
@@ -208,9 +208,13 @@ cache.clear();
 const probes = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/data/subway-meta.json'))).rPts;
 const { mapRoads } = JSON.parse(fs.readFileSync(path.join(DIR, 'manifest.json')));
 const stats = { contacts: 0, moved: 0, compact: 0, linked: [] };
+const names = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/transit/station-names-osm.json'))).stations;
 // 4. 역 출구 목록
 let withEx = 0, nEst = 0, nOsm = 0, stDirty = false;
 for (const s of stations) {
+  const signEn = names[s.name]?.[1];
+  if (!signEn) throw Error('Review station sign: ' + s.name);
+  if (s.signEn !== signEn) { s.signEn = signEn; stDirty = true; }
   const osm = osmExits(s); if (osm) nOsm += osm.length;
   if (!osm && !rec.stations[s.id]) { const e = estExits(...xz(s)); if (e.length) { rec.stations[s.id] = e; nEst += e.length; } }
   // 캐노피 입구는 모델의 -z 쪽(역명판 아래). 차도 방향 yaw는 부호가 임의라 입구가 역 중심 반대쪽을 보도록 뒤집는다

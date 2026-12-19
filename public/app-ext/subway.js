@@ -121,7 +121,7 @@ function createSubwaySystem({ scene, isDriving, origin = SEOUL_ORIGIN, heightAt,
     });
     const t0 = x + 46 + (n - 1) * sp + r, mw = x + 404 - t0, nm = s.name.endsWith('역') ? s.name : s.name + '역';
     fTx(nm, t0, y + 36, nm.length > 6 ? 22 : 28, '#fff', 'left', mw);
-    fTx(s.id.replace(/-/g, ' ').toUpperCase(), t0, y + 62, 13, '#cde', 'left', mw);
+    if (s.signEn) fTx(s.signEn, t0, y + 62, 16, '#cde', 'left', mw);
     fc.fillStyle = '#013'; fc.beginPath(); fc.roundRect(x + 412, y + 17, 88, 56, 7); fc.fill(); fc.strokeStyle = '#fd0'; fc.stroke();
     fTx('출구', x + 478, y + 36, 15, '#fff'); fTx('EXIT', x + 478, y + 56, 10, '#fd0');
     fc.setTransform(1, 0, 0, 1, 0, 0);
