@@ -8,7 +8,8 @@
 //   The lawn slopes about 2.5 m across (game terrain), so each rink stands on its own level deck with a skirt, as temporary rinks do.
 //   Drawing: 1 instanced box mesh (+1 draw call), 1 unlit mesh for lamps and the lit ice (dark hours while open), and skaters drawn
 //   with the far crowd's own geometry and material (one draw call per body type, at most 4, 2 on the phone low tier), only within
-//   NEAR m and inside the view. Decks and cabins are solid (streamer collider extra list); the rink is ticketed, so the player
+//   NEAR m and inside the view. Simplification: the phone low tier has no far crowd yet (npc.js ambFrame, draw call budget), so the
+//   rink stands without skaters there, like the streets around it. Decks and cabins are solid (streamer collider extra list); the rink is ticketed, so the player
 //   stays outside the boards. Out of the main bundle (public/props-ext, loaded by sign-extras.js).
 import { kstMD, inWindow } from './winter-festa.js';
 import { styPose, STY } from '../npc/walk-style.js';
