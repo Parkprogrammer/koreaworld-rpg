@@ -113,9 +113,11 @@ function changedFiles(base) {
 // Run the near/far pedestrian frame budget on an otherwise idle runner.
 export function phaseFor(name) {
   if (['regional-beach-nights.mjs', 'regional-daejeon-eunhaeng.mjs', 'regional-hwaseong-walls.mjs'].includes(name)) return 'isolated';
-  if (name === 'autopilot-drive.mjs') return 'simulation';
-  // Long read-only checks can overlap the build after the timed crowd tests.
-  if (['sidewalk-props.mjs', 'regional-taxi-stands.mjs', 'regional-ktx-taxi-queue.mjs'].includes(name)) return 'world';
+  // Start the longest read-only simulations on a different physical core
+  // from timed crowd tests, when the runner exposes its CPU topology.
+  if (['autopilot-drive.mjs', 'sidewalk-props.mjs'].includes(name)) return 'simulation';
+  if (['regional-taxi-stands.mjs', 'regional-ktx-taxi-queue.mjs', 'regional-fuel-traffic.mjs',
+    'regional-fuel-arrivals.mjs'].includes(name)) return 'world';
   return 'remaining';
 }
 

@@ -3,6 +3,8 @@ import { executionPlan, plan, phaseFor } from '../scripts/ci-tests.mjs';
 
 assert.equal(phaseFor('regional-daejeon-eunhaeng.mjs'), 'isolated');
 assert.equal(phaseFor('autopilot-drive.mjs'), 'simulation');
+assert.equal(phaseFor('sidewalk-props.mjs'), 'simulation');
+assert.equal(phaseFor('regional-fuel-traffic.mjs'), 'world');
 assert.equal(phaseFor('citizen-drawer.mjs'), 'remaining');
 
 const names = files => [...plan(files).selected.keys()];
