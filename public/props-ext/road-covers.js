@@ -215,12 +215,13 @@ if (vK < .5) {
   c = frame > .5 ? mix(iron, top, .4) : mix(gap, top * .85, bar);
   c = mix(c, rust, .25 * n * (1. - bar));
 } else if (vK > 5.5) {
-  // crack seal: a wandering black tar line, about 6 cm wide, a little glossy
+  // crack seal: a wandering dark tar line, about 6 cm wide, a little glossy
   float wob = .07 * sin(q.x * 2.3 + vS.x) + .035 * sin(q.x * 7.1 + vS.x * 3.);
   float d = abs(q.y - wob), wd = .028 + .012 * h2(floor(vec2(q.x * 6., vS.x)));
   float endf = smoothstep(vS.x * .5, vS.x * .5 - .4, abs(q.x));
   if (d > wd * endf) discard;
-  c = vec3(.012, .012, .013);
+  // sealant weathers to a dark grey with a faint sheen; pure black read as ink at street height
+  c = vec3(.075, .075, .08) * (.85 + .3 * h2(floor(q * 40.)));
 } else if (vK > 4.5) {
   // repair patch: newer (darker) or older (greyer) asphalt, black tar seal along the cut, a little grain
   vec2 a = abs(q) / (vS * .5), e = (vS * .5 - abs(q));

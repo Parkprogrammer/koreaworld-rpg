@@ -220,7 +220,7 @@ export async function createEconomy({ G, toast = () => {}, toLL, gu: guAt, regio
     return `<svg width=${w} height=${h} viewBox="0 0 ${w} ${h}" style="vertical-align:middle"><polyline fill=none stroke="${col}" stroke-width=2 points="${pts}"/></svg>`;
   };
   const bar = (v, max, col) => `<span style="display:inline-block;height:8px;border-radius:4px;background:${col};width:${Math.max(2, R(v / max * 100))}%"></span>`;
-  const kpi = (l, v, sub = '') => `<div style="flex:1;min-width:46%;background:rgba(127,127,127,.12);border-radius:12px;padding:8px 10px"><small style="opacity:.75">${l}</small><div style="font-size:18px;font-weight:800">${v}</div>${sub ? `<small style="opacity:.7">${sub}</small>` : ''}</div>`;
+  const kpi = (l, v, sub = '') => `<div class=ec-metric style="flex:1;min-width:46%;background:rgba(127,127,127,.12);border-radius:12px;padding:8px 10px"><small style="opacity:.75">${l}</small><div style="font-size:18px;font-weight:800">${v}</div>${sub ? `<small style="opacity:.7">${sub}</small>` : ''}</div>`;
   const grid = items => `<div style="display:flex;flex-wrap:wrap;gap:6px">${items.join('')}</div>`;
   function render(u) {
     ui = u; sync(); const A = u.A || (f => f), tabs = [['korea', '전국'], ['seoul', '서울'], ['gu', '우리 동네'], ['shop', '주변 가게'], ['job', '알바']];
