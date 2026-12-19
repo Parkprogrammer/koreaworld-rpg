@@ -86,9 +86,11 @@ def windows(sheet, k, lot):
                 color = scale(ceiling, rng.uniform(.56, .89))
                 y0 = y+round((end-y)*.16)
                 gradient(lit, (x+1, y0, r, end-2), color, scale(color, .37))
-                lit.line((x+2, y0+2, r-1, y0+2), scale(ceiling, 1.12), 2)
+                # Some wider elevations fit 32 panes across a 140 px strip.
+                inset = min(2,(r-x)//2)
+                lit.line((x+inset, y0+2, r-1, y0+2), scale(ceiling, 1.12), 2)
                 if rng.random() < .48:
-                    lit.rectangle((x+2, end-6, r-2, end-3), scale(color, .19))
+                    lit.rectangle((x+inset, end-6, r-inset, end-3), scale(color, .19))
             day.line((x, y, x, end), border, sash)
         if lot in (29, 28, 101):
             day.line((0, end-4, width, end-4), border)
