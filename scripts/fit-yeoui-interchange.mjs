@@ -245,6 +245,9 @@ for (const tx of [-7,-6]) {
   stage(path,Buffer.from(encodeTerrainTile(t)));
 }
 for (const save of chunks) save();
+const entries = Object.values(map.chunks);
+map.stats.totalChunkBytes = entries.reduce((n, c) => n + c.bytes, 0);
+map.stats.roads = entries.reduce((n, c) => n + c.r, 0);
 saveMap();
 saveArch();
 const data = prepareRoadData(before,map);
