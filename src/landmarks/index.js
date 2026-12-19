@@ -1759,7 +1759,7 @@ export function createLandmarkManager({
       // 히어로 청크 도착 전에는 원거리 실루엣을 유지해 빈 화면(팝 홀)을 막는다
       // A façade relies on the chunk for its ground floor, solid roof and doors.
       const showNear = isNear && e.nearLoaded && (!e.hostChunk ||
-        pbrSource?.isChunkLoaded?.(e.hostChunk[0], e.hostChunk[1]) !== false);
+        pbrSource?.isChunkLoaded?.(e.hostChunk[0], e.hostChunk[1], true) !== false);
       let inView = true;
       const isFar = !showNear && e.farMesh && distanceSquared < e.farRadius * e.farRadius;
       if (frustum && (showNear || isFar)) {

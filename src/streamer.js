@@ -29,7 +29,7 @@ import { getWorkerBridges, bridgeSurfaceAt, bridgeCeilAt, pushBridgeWalls } from
 import { HAN_RIVER_SPINE, HAN_PAL } from './hanriver.js';
 import { inCgcBand, cgcFloorAt, cgcBBox, buildCgcMeshes } from './cheonggyecheon.js';
 import { loadGlbGeometries } from './glb-lite.js';
-import { createTilePresentation } from './tile-presentation.js';
+import { createTilePresentation, isTilePresented } from './tile-presentation.js';
 import { createShellPool, planes, inSphere } from './shell-pool.js';
 import { skylineView } from './skyline-view.js';
 import { loadWorkerData } from './worker-init-data.js';
@@ -1967,9 +1967,14 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     shopsAt: (tx, tz) => { const m = getMeta(tx, tz); return m ? fetchSigns(m[0], m[1], false) : Promise.resolve(null); }, // 청크의 실제 가게 목록 [x, z, 방향, 분류, 이름] (자동 생활 가게 고르기)
     archNear: (cam, normalNear) => archM?.cameraNear(cam, normalNear) ?? normalNear,
     arch: () => ({ chunks: archC.size, ...(archM?.stats() || { on: ARCH_ON }) }),
-    isChunkLoaded: (tx, tz) => loaded.has(chunkKey(tx, tz)),
+    // Traffic and collision use CPU data. Decorative meshes need a drawn host.
+    isChunkLoaded: (tx, tz, visible) => {
+      const tile = loaded.get(chunkKey(tx, tz));
+      return visible ? isTilePresented(tile) : !!tile;
+    },
     signState: (tx, tz) => { const e = loaded.get(chunkKey(tx, tz)); return !e || e.lod !== 'near' ? 0 : e.signMesh || e.ps === null ? 2 : 1; }, // 간판: 0 없음(먼 청크), 1 만드는 중, 2 다 만듦 (일과 목표 가게, public/npc/life-goal.js)
     prime: shell?.prime,
+    advanceUploads: shell?.advance,
     get pendingUploads() { return shell?.pending || 0; },
     hasTerrainAt: (x, z) => !!getCachedT(x, z),
     isFastFlight: isFast, get committedCount() { return totCmt; }, get terrainLoaded() { return tLoaded.size; }, get signRev() { return sgRev; }, get korea() { return krMod === krPubOf ? krPub : (krPubOf = krMod, krPub = krMod?.krPublic ? krMod.krPublic(krMod) : krMod); }, enableKorea,
