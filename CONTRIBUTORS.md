@@ -8,25 +8,25 @@ Who built KO-OP and how much, as of 2026-12-19. Thank you all. Points come only 
 
 | # | Who | Points | Share | With AI | Commits | Recognition |
 |---:|---|---:|---:|---:|---:|---|
-| 1 | [Youngjae Yu](https://github.com/yj-yu) (maintainer) | 1896.6 | 62.9% | 16.7% | 1761 | Pillar |
-| 2 | SNUPI muon | 533.0 | 17.7% | 0.0% | 357 | Pillar |
-| 3 | SNUPI Higgs | 266.4 | 8.8% | 0.0% | 95 | Core contributor |
-| 4 | [eetaekim](https://github.com/eetaekim) | 165.0 | 5.5% | 16.9% | 687 | Core contributor |
-| 5 | [lastdefiance20](https://github.com/lastdefiance20) | 95.4 | 3.2% | 0.0% | 36 | Thanks list |
-| 6 | [Parkprogrammer](https://github.com/Parkprogrammer) | 32.5 | 1.1% | 0.0% | 7 | Thanks list |
+| 1 | [Youngjae Yu](https://github.com/yj-yu) (maintainer) | 2017.2 | 64.4% | 14.7% | 1942 | Pillar |
+| 2 | SNUPI muon | 533.0 | 17.0% | 0.0% | 357 | Pillar |
+| 3 | SNUPI Higgs | 266.4 | 8.5% | 0.0% | 95 | Core contributor |
+| 4 | [eetaekim](https://github.com/eetaekim) | 165.0 | 5.3% | 16.9% | 687 | Core contributor |
+| 5 | [lastdefiance20](https://github.com/lastdefiance20) | 95.4 | 3.0% | 0.0% | 36 | Thanks list |
+| 6 | [Parkprogrammer](https://github.com/Parkprogrammer) | 32.5 | 1.0% | 0.0% | 7 | Thanks list |
 | 7 | [seunghoonator-png](https://github.com/seunghoonator-png) | 24.2 | 0.8% | 0.0% | 6 | Thanks list |
 
 ### This week (2026-12-13 to 2026-12-19)
 
 | # | Who | Points | Share of the week |
 |---:|---|---:|---:|
-| 1 | [Youngjae Yu](https://github.com/yj-yu) | 790.5 | 42.8% |
-| 2 | SNUPI muon | 504.1 | 27.3% |
-| 3 | SNUPI Higgs | 266.4 | 14.4% |
-| 4 | [eetaekim](https://github.com/eetaekim) | 132.8 | 7.2% |
-| 5 | [lastdefiance20](https://github.com/lastdefiance20) | 95.4 | 5.2% |
-| 6 | [Parkprogrammer](https://github.com/Parkprogrammer) | 32.5 | 1.8% |
-| 7 | [seunghoonator-png](https://github.com/seunghoonator-png) | 24.2 | 1.3% |
+| 1 | [Youngjae Yu](https://github.com/yj-yu) | 911.0 | 46.3% |
+| 2 | SNUPI muon | 504.1 | 25.6% |
+| 3 | SNUPI Higgs | 266.4 | 13.5% |
+| 4 | [eetaekim](https://github.com/eetaekim) | 132.8 | 6.8% |
+| 5 | [lastdefiance20](https://github.com/lastdefiance20) | 95.4 | 4.9% |
+| 6 | [Parkprogrammer](https://github.com/Parkprogrammer) | 32.5 | 1.7% |
+| 7 | [seunghoonator-png](https://github.com/seunghoonator-png) | 24.2 | 1.2% |
 
 Share is each person's points over all people's points. "With AI" is the part done through AI agents or machines working for that person. Recognition: Pillar 500+, Core contributor 100+, Thanks list 10+ points.
 
@@ -64,7 +64,7 @@ Started KO-OP and built everything up to December 12, 2026 alone, directing AI a
 - 2026-12-16: Thank you for connecting the national simulation to the in-game phone and keeping the live feed running when a player reconnects.
 
 - Founding work before the ledger began: 989.3 points, the whole project as it stood then, spread over 7 founding days.
-- Main areas: `tests`, `scripts`, `public/data`, `scripts/blender`
+- Main areas: `scripts/north`, `public/data`, `tests`, `scripts`
 - Biggest pieces of work:
   - 2026-12-13 [6b19419](https://github.com/yj-yu/koreaworld-rpg/commit/6b194198e4e8bb220c0bc4b239d2c508111c123c) 지방 길가 주차 차를 보도 밖 차도 가장자리로(대전 둔산, 주차 데이터 다시 굽기), 저녁 배달 화물차 고침
   - 2026-12-12 [5bf3eaa](https://github.com/yj-yu/koreaworld-rpg/commit/5bf3eaa2a82abb1854952b1af5b05a0ce773817a) Set roadside buildings back so walls stay off lanes and sidewalks; clearer phone speed readout
@@ -160,25 +160,25 @@ Started KO-OP and built everything up to December 12, 2026 alone, directing AI a
 
 | # | 누구 | 점수 | 비율 | AI와 함께 | 커밋 | 인정 |
 |---:|---|---:|---:|---:|---:|---|
-| 1 | [Youngjae Yu](https://github.com/yj-yu) (메인테이너) | 1896.6 | 62.9% | 16.7% | 1761 | 기둥 |
-| 2 | SNUPI muon | 533.0 | 17.7% | 0.0% | 357 | 기둥 |
-| 3 | SNUPI Higgs | 266.4 | 8.8% | 0.0% | 95 | 핵심 기여자 |
-| 4 | [eetaekim](https://github.com/eetaekim) | 165.0 | 5.5% | 16.9% | 687 | 핵심 기여자 |
-| 5 | [lastdefiance20](https://github.com/lastdefiance20) | 95.4 | 3.2% | 0.0% | 36 | 감사 명단 |
-| 6 | [Parkprogrammer](https://github.com/Parkprogrammer) | 32.5 | 1.1% | 0.0% | 7 | 감사 명단 |
+| 1 | [Youngjae Yu](https://github.com/yj-yu) (메인테이너) | 2017.2 | 64.4% | 14.7% | 1942 | 기둥 |
+| 2 | SNUPI muon | 533.0 | 17.0% | 0.0% | 357 | 기둥 |
+| 3 | SNUPI Higgs | 266.4 | 8.5% | 0.0% | 95 | 핵심 기여자 |
+| 4 | [eetaekim](https://github.com/eetaekim) | 165.0 | 5.3% | 16.9% | 687 | 핵심 기여자 |
+| 5 | [lastdefiance20](https://github.com/lastdefiance20) | 95.4 | 3.0% | 0.0% | 36 | 감사 명단 |
+| 6 | [Parkprogrammer](https://github.com/Parkprogrammer) | 32.5 | 1.0% | 0.0% | 7 | 감사 명단 |
 | 7 | [seunghoonator-png](https://github.com/seunghoonator-png) | 24.2 | 0.8% | 0.0% | 6 | 감사 명단 |
 
 ### 이번 주 (2026-12-13 ~ 2026-12-19)
 
 | # | 누구 | 점수 | 이번 주 비율 |
 |---:|---|---:|---:|
-| 1 | [Youngjae Yu](https://github.com/yj-yu) | 790.5 | 42.8% |
-| 2 | SNUPI muon | 504.1 | 27.3% |
-| 3 | SNUPI Higgs | 266.4 | 14.4% |
-| 4 | [eetaekim](https://github.com/eetaekim) | 132.8 | 7.2% |
-| 5 | [lastdefiance20](https://github.com/lastdefiance20) | 95.4 | 5.2% |
-| 6 | [Parkprogrammer](https://github.com/Parkprogrammer) | 32.5 | 1.8% |
-| 7 | [seunghoonator-png](https://github.com/seunghoonator-png) | 24.2 | 1.3% |
+| 1 | [Youngjae Yu](https://github.com/yj-yu) | 911.0 | 46.3% |
+| 2 | SNUPI muon | 504.1 | 25.6% |
+| 3 | SNUPI Higgs | 266.4 | 13.5% |
+| 4 | [eetaekim](https://github.com/eetaekim) | 132.8 | 6.8% |
+| 5 | [lastdefiance20](https://github.com/lastdefiance20) | 95.4 | 4.9% |
+| 6 | [Parkprogrammer](https://github.com/Parkprogrammer) | 32.5 | 1.7% |
+| 7 | [seunghoonator-png](https://github.com/seunghoonator-png) | 24.2 | 1.2% |
 
 비율은 전체 점수 가운데 그 사람의 점수입니다. "AI와 함께"는 그 사람을 위해 AI 에이전트나 기기가 한 부분입니다. 인정 단계: 기둥 500+, 핵심 기여자 100+, 감사 명단 10+점.
 
@@ -216,7 +216,7 @@ KO-OP를 시작하고 2026년 12월 12일까지 모든 것을 혼자 만들었�
 - 2026-12-16: 국가 시뮬레이션의 지표를 게임 속 휴대전화로 읽을 수 있게 하고, 연결이 끊긴 뒤에도 시민의 이동을 다시 받아오게 해 주셔서 감사합니다.
 
 - 기록을 시작하기 전의 창업 작업: 989.3점. 그때까지 만든 프로젝트 전체를 창업 기간 7일에 나누어 계산했습니다.
-- 주로 한 곳: `tests`, `scripts`, `public/data`, `scripts/blender`
+- 주로 한 곳: `scripts/north`, `public/data`, `tests`, `scripts`
 - 가장 큰 작업:
   - 2026-12-13 [6b19419](https://github.com/yj-yu/koreaworld-rpg/commit/6b194198e4e8bb220c0bc4b239d2c508111c123c) 지방 길가 주차 차를 보도 밖 차도 가장자리로(대전 둔산, 주차 데이터 다시 굽기), 저녁 배달 화물차 고침
   - 2026-12-12 [5bf3eaa](https://github.com/yj-yu/koreaworld-rpg/commit/5bf3eaa2a82abb1854952b1af5b05a0ce773817a) Set roadside buildings back so walls stay off lanes and sidewalks; clearer phone speed readout

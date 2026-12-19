@@ -59,12 +59,12 @@ Open source leaderboard, 2026-12-19. Points come only from merged work; see [how
 
 | # | Who | Share | Points | This week | Recognition |
 |---:|---|---:|---:|---:|---|
-| 1 | [Youngjae Yu](https://github.com/yj-yu) | 62.9% | 1896.6 | 790.5 | Pillar |
-| 2 | SNUPI muon | 17.7% | 533.0 | 504.1 | Pillar |
-| 3 | SNUPI Higgs | 8.8% | 266.4 | 266.4 | Core contributor |
-| 4 | [eetaekim](https://github.com/eetaekim) | 5.5% | 165.0 | 132.8 | Core contributor |
-| 5 | [lastdefiance20](https://github.com/lastdefiance20) | 3.2% | 95.4 | 95.4 | Thanks list |
-| 6 | [Parkprogrammer](https://github.com/Parkprogrammer) | 1.1% | 32.5 | 32.5 | Thanks list |
+| 1 | [Youngjae Yu](https://github.com/yj-yu) | 64.4% | 2017.2 | 911.0 | Pillar |
+| 2 | SNUPI muon | 17.0% | 533.0 | 504.1 | Pillar |
+| 3 | SNUPI Higgs | 8.5% | 266.4 | 266.4 | Core contributor |
+| 4 | [eetaekim](https://github.com/eetaekim) | 5.3% | 165.0 | 132.8 | Core contributor |
+| 5 | [lastdefiance20](https://github.com/lastdefiance20) | 3.0% | 95.4 | 95.4 | Thanks list |
+| 6 | [Parkprogrammer](https://github.com/Parkprogrammer) | 1.0% | 32.5 | 32.5 | Thanks list |
 | 7 | [seunghoonator-png](https://github.com/seunghoonator-png) | 0.8% | 24.2 | 24.2 | Thanks list |
 <!-- credits:top:end -->
 
@@ -185,12 +185,12 @@ npm run dev            # http://localhost:5199
 
 | # | 누구 | 비율 | 점수 | 이번 주 | 인정 |
 |---:|---|---:|---:|---:|---|
-| 1 | [Youngjae Yu](https://github.com/yj-yu) | 62.9% | 1896.6 | 790.5 | 기둥 |
-| 2 | SNUPI muon | 17.7% | 533.0 | 504.1 | 기둥 |
-| 3 | SNUPI Higgs | 8.8% | 266.4 | 266.4 | 핵심 기여자 |
-| 4 | [eetaekim](https://github.com/eetaekim) | 5.5% | 165.0 | 132.8 | 핵심 기여자 |
-| 5 | [lastdefiance20](https://github.com/lastdefiance20) | 3.2% | 95.4 | 95.4 | 감사 명단 |
-| 6 | [Parkprogrammer](https://github.com/Parkprogrammer) | 1.1% | 32.5 | 32.5 | 감사 명단 |
+| 1 | [Youngjae Yu](https://github.com/yj-yu) | 64.4% | 2017.2 | 911.0 | 기둥 |
+| 2 | SNUPI muon | 17.0% | 533.0 | 504.1 | 기둥 |
+| 3 | SNUPI Higgs | 8.5% | 266.4 | 266.4 | 핵심 기여자 |
+| 4 | [eetaekim](https://github.com/eetaekim) | 5.3% | 165.0 | 132.8 | 핵심 기여자 |
+| 5 | [lastdefiance20](https://github.com/lastdefiance20) | 3.0% | 95.4 | 95.4 | 감사 명단 |
+| 6 | [Parkprogrammer](https://github.com/Parkprogrammer) | 1.0% | 32.5 | 32.5 | 감사 명단 |
 | 7 | [seunghoonator-png](https://github.com/seunghoonator-png) | 0.8% | 24.2 | 24.2 | 감사 명단 |
 <!-- credits:top:end -->
 
