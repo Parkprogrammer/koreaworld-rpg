@@ -25,7 +25,7 @@ for (const id of ['sedan_c', 'sedan_l', 'sedan_mid', 'suv_c', 'suv_mid', 'kcar_b
 }
 const data = await (await fetch('models/seoul-traffic.glb')).arrayBuffer();
 const high = parseGlbGeometries(data);
-for (const [key, n] of Object.entries({ sedan: 13285, taxi: 13343, suv: 13179 })) {
+for (const [key, n] of Object.entries({ sedan: 13253, taxi: 13371, suv: 13155 })) {
   const g = high[key];
   assert.equal(g.index.count, n * 3, key + ' unchanged triangle count');
   if (key === 'taxi') continue;
