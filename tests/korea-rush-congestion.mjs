@@ -82,7 +82,9 @@ globalThis.__game = { hour: 13, weekday: 3 };
 for (let k = 0; k < 120; k++) { frame(); if (k % 10 === 0) await new Promise(r => setTimeout(r, 5)); }
 // 1) the regional graph's edges round the junction carry the zone weight
 const KE = T.graph.edges.filter(e => e.kr && !e.dead), inZ = KE.filter(e => e.jw >= 0.99), outZ = KE.filter(e => Math.hypot(e.mx - X, e.mz - Z) > 1200);
-assert.ok(inZ.length >= 20 && outZ.length && outZ.every(e => !e.jw), `zone edges ${inZ.length}, none far away`);
+// urban expressway on-ramps and the expressway at their merge carry their own weight wherever they are (tests/regional-expressway-ramps.mjs)
+const mergeN = new Set(KE.filter(e => e.jr).map(e => e.v)), rampW = e => e.jr || e.c === 1 && (mergeN.has(e.u) || mergeN.has(e.v));
+assert.ok(inZ.length >= 20 && outZ.length && outZ.every(e => !e.jw || rampW(e)), `zone edges ${inZ.length}, none far away`);
 console.log(`[PASS] 1. ${inZ.length} regional edges in the Seomyeon zone, ${outZ.length} beyond 1.2 km unflagged`);
 // 2) traffic in the zone by hour: mean speed of cars on full-zone edges, cars standing (queues), and the fastest car there
 const inside = a => a.active && !a.isBus && !a.hw && !a.police && !a.emg && a.edge?.jw >= 0.99;
