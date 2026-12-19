@@ -411,10 +411,37 @@ function createSubwaySystem({ scene, origin = SEOUL_ORIGIN, heightAt, sampleTerr
   };
   const getNearestStation = (x, z, md = Infinity) => { const b = nearestSt(x, z, md); return b ? { station: b, dist: nsD } : null; };
 
-  const prEl = mkEl('div', { id: SI[0], onclick: () => (cutOn ? toggleCutawayPlatform(false) : nearSt && toggleCutawayPlatform(nearSt)) }, D.body); prEl.style.display = 'none';
+  const local = s => globalThis.__i18n?.tr?.(s) ?? s;
+  const stationName = st => fmt(local('{n}역'), { n: st.labelName });
+  const lineNames = st => st.lines.map(lineLbl).join(', ');
+  const platformLabel = () => local(cutOn ? '승강장 닫기' : '승강장 보기');
+  const togglePlatform = () => toggleCutawayPlatform(cutOn ? false : nearSt);
+  const prEl = mkEl('div', { id: SI[0] }, D.body);
+  prEl.style.display = 'none';
   const mEl = mkEl('div', { id: SI[1], innerHTML: M.modalHtml }, D.body);
   const $ = s => mEl.querySelector(s), lBar = $(SI[2]), svgE = $(SI[3]), lstE = $(SI[4]);
-  $(SI[5]).onclick = () => toggleModal(false); $(SI[6]).onclick = () => { toggleModal(false); toggleCutawayPlatform(actSt); };
+  const closeBtn = $(SI[5]), platformBtn = $(SI[6]);
+  closeBtn.onclick = () => toggleModal(false);
+  platformBtn.onclick = () => {
+    toggleModal(false);
+    toggleCutawayPlatform(cutOn ? false : nearD < 45 ? nearSt : actSt);
+  };
+  function showPrompt(st, compact, touch) {
+    if (!compact) {
+      prEl.onclick = togglePlatform;
+      prEl.textContent = fmt(META[touch ? 'promptT' : 'prompt'], { n: st.labelName, ls: st.lines.map(lineLbl).join(',') });
+      return;
+    }
+    prEl.onclick = null;
+    prEl.textContent = '';
+    const name = stationName(st);
+    const platform = mkEl('button', { type: 'button', textContent: name, onclick: togglePlatform }, prEl);
+    platform.title = name + ' (' + lineNames(st) + ') ' + platformLabel();
+    platform.setAttribute('aria-label', platform.title);
+    const map = mkEl('button', { type: 'button', onclick: () => toggleModal(true) }, prEl);
+    mkEl('kbd', { textContent: 'U' }, map);
+    mkEl('span', { textContent: local('노선도') }, map);
+  }
   mEl.onclick = e => { if (e.target === mEl) toggleModal(false); };
   const sInp = mkEl('input', { className: SI[7], placeholder: M.searchPh, oninput: () => { sQ = sInp.value; renderM(); } });
   const stByN = n => stations.find(s => s.name === n || s.id === n);
@@ -453,7 +480,25 @@ function createSubwaySystem({ scene, origin = SEOUL_ORIGIN, heightAt, sampleTerr
       r.querySelector(SI[11]).onclick = () => rideTo(s, true); r.querySelector(SI[12]).onclick = () => rideTo(s, false);
     }
   }
-  const toggleModal = (f = null) => { mOpen = typeof f === 'boolean' ? f : !mOpen; mEl.style.display = mOpen ? 'flex' : 'none'; if (mOpen) { D.exitPointerLock?.(); pills(); renderM(); } return mOpen; };
+  const toggleModal = (f = null) => {
+    mOpen = typeof f === 'boolean' ? f : !mOpen;
+    mEl.style.display = mOpen ? 'flex' : 'none';
+    if (mOpen) {
+      D.exitPointerLock?.();
+      if (D.body.classList.contains('explore')) {
+        const title = $('.sm-title');
+        const station = nearD < 45 ? nearSt : null;
+        title.textContent = station ? stationName(station) : local('지하철 노선도');
+        title.nextElementSibling.textContent = station ? lineNames(station) : '';
+        closeBtn.textContent = local('닫기');
+        platformBtn.textContent = platformLabel();
+      }
+      pills();
+      renderM();
+    }
+    return mOpen;
+  };
+  let promptTouch, promptCompact, promptCut;
 
   function update(dt, pos, todId) {
     dt = Mn(.1, Mx(0, Number(dt) || 0));
@@ -463,7 +508,11 @@ function createSubwaySystem({ scene, origin = SEOUL_ORIGIN, heightAt, sampleTerr
     if (pos) {
       nearSt = nearestSt(pos.x, pos.z, Infinity); nearD = nearSt ? nsD : Infinity;
       if (nearSt && nearD < 45 && !mOpen) {
-        if (pSt !== nearSt) { pSt = nearSt; prEl.textContent = fmt(META[document.body.classList.contains('mb-touch') ? 'promptT' : 'prompt'], { n: nearSt.labelName, ls: nearSt.lines.map(lineLbl).join(',') }); }
+        const touch = D.body.classList.contains('mb-touch'), compact = D.body.classList.contains('explore');
+        if (pSt !== nearSt || promptTouch !== touch || promptCompact !== compact || promptCut !== cutOn) {
+          pSt = nearSt; promptTouch = touch; promptCompact = compact; promptCut = cutOn;
+          showPrompt(nearSt, compact, touch);
+        }
         if (!pShw) { pShw = true; prEl.style.display = 'block'; }
       } else if (pShw) { pShw = false; pSt = null; prEl.style.display = 'none'; prEl.textContent = ''; } // 숨길 때 글도 비운다 (11차 비평: 숨은 안내가 먼 역 이름을 들고 있음)
     }

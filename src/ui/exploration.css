@@ -130,11 +130,86 @@ body.explore:not(.photo-mode) #life-pill { display: grid; grid-template-columns:
 .mb-touch.explore #life-pill i { width: 7px; }
 .explore #keys { background: none; border: 0; box-shadow: none; backdrop-filter: none; transform: none; text-shadow: var(--hud-edge); }
 .explore #keys[data-mode=walk] .k-hint.walk { position: fixed; bottom: 20px; right: 22px; }
-body.explore:not(.mb-touch) #seoul-metro-prompt {
-  inset: auto 12% 25% auto; transform: none; max-width: 280px; padding: 10px 14px;
-  background: linear-gradient(90deg,#091525db,#09152588); border: 0; border-left: 2px solid #81d9ff;
-  border-radius: 0; font-size: 13px; line-height: 1.6; white-space: normal;
+/* Keep the two PC actions on one line. On touch the map has its own platform button. */
+body.explore #seoul-metro-prompt {
+  border: none; border-left: 2px solid #81d9ff; border-radius: 0; padding: 0 6px;
+  background: linear-gradient(90deg,#091525ca,#09152575); box-shadow: none; backdrop-filter: none;
+  font: 650 12px/1.3 system-ui; cursor: default;
 }
+body.explore:not(.mb-touch) #seoul-metro-prompt {
+  inset: auto 12% 25% auto; transform: none; max-width: min(360px, 45vw);
+}
+body.explore #seoul-metro-prompt button {
+  display: inline-flex; align-items: center; vertical-align: middle; gap: 6px; color: #fff;
+  background: none; border: none; padding: 0 7px; min-height: 36px;
+  font: inherit; cursor: pointer; text-shadow: var(--hud-edge); white-space: normal;
+}
+body.explore #seoul-metro-prompt button:first-child::before {
+  content: ''; flex: 0 0 17px; height: 17px; background: #99dfff; mask: var(--icon-train) center/contain no-repeat;
+}
+body.explore #seoul-metro-prompt button:hover { background: #ffffff1c; }
+body.explore #seoul-metro-prompt kbd { border: 1px solid #ffffff55; padding: 1px 4px; border-radius: 4px; font-size: 11px; }
+body.explore.mb-touch:has(#mb-btn-subway:not([hidden])) #seoul-metro-prompt { display: none !important; }
+body.explore.mb-touch #seoul-metro-prompt button { min-height: 44px; }
+body.explore.mb-touch #seoul-metro-prompt kbd { display: none; }
+body.explore.mb-touch #seoul-metro-modal .sm-title { white-space: normal; overflow-wrap: anywhere; }
+body.explore.mb-touch #seoul-metro-modal .sm-btn.sub { padding-inline: 10px; min-height: 44px; }
+
+/* The wish opens upward from the same edge as its shortcut. */
+body.explore #god-wish:not(.min,.framing) {
+  color: #f2f6fb; background: #091523ed; box-shadow: 0 4px 16px #04102233;
+  border: 0; border-left: 2px solid #ffda76; border-radius: 0 6px 6px 0;
+  padding: 10px 13px !important; pointer-events: auto; line-height: 1.5; word-break: keep-all; text-wrap: pretty;
+  overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y;
+}
+body.explore:not(.mb-touch) #god-wish:not(.min,.framing) {
+  left: var(--edge-x); bottom: 72px; max-width: 300px; max-height: calc(100dvh - 108px);
+}
+body.explore.mb-port #god-wish:not(.min,.framing) {
+  left: var(--edge-x); bottom: calc(184px + var(--mb-b));
+  max-width: min(224px, 57vw) !important; font-size: 11.5px !important;
+  max-height: max(132px, calc(100dvh - var(--mb-stack) - 196px - var(--mb-b)));
+}
+body.explore #god-wish:not(.framing) .hd { background: transparent; color: #d5e3f0; }
+body.explore #god-wish:not(.framing) small { font-size: 11px; letter-spacing: 0; color: #ffda76; }
+body.explore #god-wish:not(.framing) :is(.wm,.ws) > small:first-child { padding-right: 22px; min-height: 22px; }
+body.explore #god-wish:not(.framing) .ws > small:first-child { color: #bacbdc; }
+body.explore #god-wish:not(.framing) .wm:not(:empty) + .ws { padding-top: 8px; margin-top: 8px; }
+body.explore #god-wish:not(.framing) em { color: #b6cfdf; font-weight: 500; }
+body.explore #god-wish:not(.framing) .wm > em { display: block; margin: 2px 0; }
+body.explore #god-wish:not(.min,.framing) :is(.au,.duo) {
+  min-height: 32px; margin-top: 8px; padding: 4px 10px; border-radius: 5px;
+  color: white; border: 0; background: #ffffff17; font-size: 11px;
+}
+body.explore #god-wish:not(.min,.framing) .au:not(.on) { color: #101d2b; background: #daeafa; }
+body.explore #god-wish:not(.min,.framing) :is(.hd,.au,.duo):is(:hover,:active) { opacity: .78; }
+body.explore #god-wish.ok:not(.min) { border-color: #93f5c2; }
+body.explore #god-wish.ok .wm small { color: #93f5c2; }
+body.explore.mb-touch #god-wish:not(.min,.framing) .hd { width: 38px; height: 38px; top: 0; right: 0; }
+body.explore.mb-touch #god-wish:not(.min,.framing) :is(.au,.duo) { min-height: 38px; }
+body.explore #god-wish.min {
+  --wish-color: #ffda76;
+  left: var(--edge-x); bottom: 72px; gap: 0; padding: 0 !important; border: 0; border-radius: 0;
+  outline: none; box-shadow: none; animation: none; background: linear-gradient(90deg,#091525c9,#09152570);
+  font: 650 12px/1.3 system-ui;
+}
+body.explore #god-wish.min.ok { --wish-color: #93f5c2; }
+body.explore #god-wish.min :is(.chip,.duo) {
+  display: inline-flex; justify-content: center; align-items: center; gap: 7px; border: none;
+  padding: 0 11px; margin: 0; border-radius: 0; background: none; min-height: 36px;
+  font: inherit; color: #fff; text-shadow: var(--hud-edge);
+}
+body.explore #god-wish.min .chip::before, body.explore #god-wish.min .duo::before {
+  content: ''; width: 16px; height: 16px; margin: 0; border: none; background: var(--wish-color);
+  mask: var(--icon-star) center/contain no-repeat;
+}
+body.explore #god-wish.min .chip::after { position: static; width: 4px; height: 4px; transform: rotate(-45deg) translateY(1px); opacity: .8; }
+body.explore #god-wish.min .duo::before { background: #e0edf9; mask-image: var(--icon-camera); }
+body.explore #god-wish.min .duo span { display: none; }
+body.explore #god-wish.min :is(.chip,.duo):is(:hover,:active) { background: #ffffff20; }
+body.explore.mb-touch #god-wish.min :is(.chip,.duo) { min-width: 44px; min-height: 44px; font-size: 11px; }
+body.explore.mb-port #god-wish.min { bottom: calc(184px + var(--mb-b)); max-width: 56vw !important; }
+
 #mb-btn-jump { --symbol: var(--icon-jump); }
 #mb-btn-boost { --symbol: var(--icon-run); }
 #mb-btn-car { --symbol: var(--icon-car); }
@@ -154,8 +229,12 @@ body.explore:not(.mb-touch) #seoul-metro-prompt {
 .explore #mb-root[data-mode=walk] #mb-btn-jump::before { width: 32px; height: 32px; }
 .explore.mb-port #mb-ctx { align-items: flex-end; }
 .explore.mb-port #mb-root[data-mode=walk] #mb-btn-subway {
-  width: 94px !important; border-radius: 0; flex-direction: row; gap: 6px;
-  border-left: 2px solid #81d9ff !important; background: #091525a6 !important;
+  width: 82px !important; border-radius: 0; flex-direction: row; gap: 6px;
+  border: 0 !important; border-left: 2px solid #81d9ff !important; background: linear-gradient(90deg,#091525be,#09152573) !important;
+  box-shadow: none;
+}
+.explore.mb-port #mb-root[data-mode=walk] #mb-btn-subway::before {
+  width: 17px; height: 17px; background: #99dfff;
 }
 .explore.mb-port #mb-root[data-mode=walk] #mb-btn-subway small { display: block; font-size: 12px; }
 @media (max-width: 380px) {
@@ -166,9 +245,6 @@ body.explore:not(.mb-touch) #seoul-metro-prompt {
 html body.explore.mb-touch #mb-top > button.explore-tool { inset: auto !important; }
 html body.explore.mb-port #god-vg { --vg-head: calc(var(--mb-stack) - var(--mb-t)) !important; }
 body.explore.mb-port:has(#god-vg) #seoul-metro-prompt { visibility: hidden !important; }
-body.explore.mb-port #seoul-metro-prompt {
-  border-radius: 0; background: linear-gradient(90deg,#091525db,#09152588); border-left: 2px solid #81d9ff;
-}
 html body.explore.mb-touch:has(#speed[style*="block"]) #hud { display: none; }
 html body.explore.mb-touch #speed[style*="block"] { left: var(--edge-x); top: var(--hud-top); }
 html body.explore.mb-touch #speed-limit { left: calc(var(--edge-x) + 136px) !important; top: var(--hud-top) !important; }

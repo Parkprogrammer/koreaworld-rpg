@@ -181,8 +181,15 @@ export async function start({ n, sit, v, npc, fill, onDone, hr }) {
   duo.innerHTML = `<span>${esc(L('두 컷'))}</span><span>${esc(L('동네 두 컷'))}</span>`;
   el.appendChild(duo);
   let SM = null, big = 0;
-  // 8차 비평: '소원 4'는 무엇을 센 수인지 몰랐다. 큰 소원이 있으면 그 내용만, 작은 소원은 +N으로
-  const upChip = () => { const sm = SM?.count() || 0; chip.textContent = box.result || (box.t && big ? `⭐ ${L(J.ui.chip1 || J.ui.chip)}: ${box.t}${sm ? ` (+${sm})` : ''}` : `⭐ ${L(J.ui.chip)}${sm ? ' ' + sm : ''}`); };
+  const upChip = () => {
+    const sm = SM?.count() || 0;
+    const main = box.t && big;
+    const label = L(main ? J.ui.chip1 || J.ui.chip : J.ui.chip);
+    const detail = box.result || label + (main ? ': ' + box.t : '') + (sm ? ' (+' + sm + ')' : '');
+    chip.title = detail;
+    chip.setAttribute('aria-label', detail);
+    chip.textContent = D.body.classList.contains('explore') ? (box.result ? L('소원 완료') : label) : '⭐ ' + detail;
+  };
   const hide = el.querySelector('.hd');
   const setMin = m => {
     const focused = el.contains(D.activeElement);

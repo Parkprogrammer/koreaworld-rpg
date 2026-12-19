@@ -1,5 +1,7 @@
 // Shared outdoor HUD. Existing buttons keep their original handlers and keyboard bindings.
 const draw = {
+star:'M12 2.5l3 6.2 6.8 1-4.9 4.8 1.1 6.8-6-3.2-6 3.2 1.1-6.8-4.9-4.8 6.8-1Z',
+camera:'M4 6.5h3l2-3h6l2 3h3a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8.5a2 2 0 0 1 2-2ZM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0',
 more:'M4 12h.2M12 12h.2M20 12h.2',
 fly:'M12 21V9m0 7L3 12 1 4l11 5 11-5-2 8-9 4',
 auto:'M21 3 3 11l8 2 2 8Z',
@@ -67,7 +69,7 @@ export function mount(game, ensureLife) {
   }
 
   // CSS masks replace the walking icons only. Vehicle controls keep their mode-specific text.
-  for (const key of ['jump', 'car', 'fly', 'run', 'view', 'train', 'auto', 'route', 'pin']) {
+  for (const key of ['jump', 'car', 'fly', 'run', 'view', 'train', 'auto', 'route', 'pin', 'star', 'camera']) {
     const svg = ic(key, 24).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ');
     body.style.setProperty('--icon-' + key, 'url("data:image/svg+xml,' + encodeURIComponent(svg) + '")');
   }
