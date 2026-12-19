@@ -1366,6 +1366,7 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
     c.show.forEach((b, i) => {
       const hear = b.t + delay - t; if (c.heard.has(i) || hear < 0 || hear > .8) return;
       c.heard.add(i);
+      if (globalThis.__koopSfx?.cue?.('firework', Math.min(1, 1.6 * vol * (.7 + (b.n - 50) / 130)), undefined, undefined, { own: true, delay: hear })) { n++; return; } // 녹음(public/sfx), 없으면 아래 합성
       const src = ctx.createBufferSource(), g = ctx.createGain(); src.buffer = fwAudio.buf; g.gain.value = vol * (.7 + (b.n - 50) / 130);
       src.connect(g); g.connect(ctx.destination); src.start(ctx.currentTime + hear); src.onended = () => { try { src.disconnect(); g.disconnect(); } catch {} };
       n++;
@@ -1611,6 +1612,7 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
       let hp = 0, prev = 0; for (let i = 0; i < len; i++) { const w = Math.random() * 2 - 1; hp = .7 * (hp + w - prev); prev = w; ch[i] = hp * Math.exp(-i / len * 7) * (1 + .6 * Math.sin(i / 9)); }
       pdAudio = { ctx, buf };
     }
+    if (globalThis.__koopSfx?.cue?.('puddle', big ? .7 : .45, undefined, undefined, { own: true, rate: big ? .88 : 1.08 })) return; // 녹음(public/sfx), 없으면 아래 합성
     const src = ctx.createBufferSource(), g = ctx.createGain(); src.buffer = pdAudio.buf; g.gain.value = big ? .32 : .18; src.playbackRate.value = big ? .85 : 1.1;
     src.connect(g); g.connect(ctx.destination); src.start(); src.onended = () => { try { src.disconnect(); g.disconnect(); } catch {} };
   }
@@ -2426,6 +2428,7 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
     const AC = globalThis.AudioContext || globalThis.webkitAudioContext;
     let ctx = null; try { ctx = globalThis.__koopAC ||= AC ? new AC() : null; } catch {} if (!ctx?.createOscillator) return;
     if (ctx.state === 'suspended') { try { ctx.resume?.()?.catch?.(() => {}); } catch {} }
+    if (globalThis.__koopSfx?.cue?.('temple_bell', .7, undefined, undefined, { own: true })) return; // 녹음 범종(public/sfx), 없으면 아래 고유음 합성
     const t = (ctx.currentTime || 0) + .02;
     // [진동수, 세기, 울림 시간 상수 초]: 두 고유음(맥놀이), 168 Hz 둘레, 더 높은 둘(추정, 작은 스피커에서도 들리게)은 빨리 잦아듦
     try {
@@ -2602,6 +2605,7 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
     // 카메라 오른쪽(matrixWorld 첫 열)으로 왼쪽,오른쪽
     let rx = 1, rz = 0; try { const e = G.camera.matrixWorld.elements, m = Math.hypot(e[0], e[2]); if (m > 0) { rx = e[0] / m; rz = e[2] / m; } } catch {}
     const t = (ctx.currentTime || 0) + .02;
+    if (globalThis.__koopSfx?.cue?.('yaho', .6, undefined, undefined, { own: true })) { for (const e of echoes) globalThis.__koopSfx?.cue?.('yaho', .6 * e.gain, undefined, undefined, { own: true, delay: e.delay, pan: Math.max(-.9, Math.min(.9, e.dx * rx + e.dz * rz)), lp: Math.max(900, 5000 - e.d * 3) }); return; } // 녹음 외침과 그 메아리
     try {
       ecVoice(ctx, t, .22, 0, 6000);
       for (const e of echoes) ecVoice(ctx, t + e.delay, .22 * e.gain, Math.max(-.9, Math.min(.9, e.dx * rx + e.dz * rz)), Math.max(900, 5000 - e.d * 3));
