@@ -1,5 +1,9 @@
 import assert from 'node:assert/strict';
-import { plan } from '../scripts/ci-tests.mjs';
+import { plan, phaseFor } from '../scripts/ci-tests.mjs';
+
+assert.equal(phaseFor('regional-daejeon-eunhaeng.mjs'), 'isolated');
+assert.equal(phaseFor('autopilot-drive.mjs'), 'simulation');
+assert.equal(phaseFor('citizen-drawer.mjs'), 'remaining');
 
 const names = files => [...plan(files).selected.keys()];
 assert.equal(plan(['README.md', 'docs/guide.md']).docsOnly, true);

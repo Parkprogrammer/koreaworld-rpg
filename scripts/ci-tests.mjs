@@ -107,6 +107,13 @@ function changedFiles(base) {
     ...git('ls-files', '--others', '--exclude-standard', '-z')];
 }
 
+// Run the near/far pedestrian frame budget on an otherwise idle runner.
+export function phaseFor(name) {
+  if (['regional-beach-nights.mjs', 'regional-daejeon-eunhaeng.mjs', 'regional-hwaseong-walls.mjs'].includes(name)) return 'isolated';
+  if (name === 'autopilot-drive.mjs') return 'simulation';
+  return 'remaining';
+}
+
 async function run(names, full) {
   let next = 0;
   const failures = [];
@@ -137,18 +144,27 @@ async function run(names, full) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
-  const [mode, base = 'origin/main'] = process.argv.slice(2);
+  const [mode, base = 'origin/main', phase] = process.argv.slice(2);
   if (mode === 'full') await run(suite, true);
   else if (mode === 'plan' || mode === 'related') {
     const { docsOnly, geometry, selected } = plan(changedFiles(base));
-    console.log(docsOnly ? 'Documentation only' : 'Related tests: ' + selected.size);
-    for (const [name, file] of selected) console.log('  ' + name + ' <- ' + JSON.stringify(file));
-    if (!docsOnly && !selected.size) {
-      console.log('No matching feature tests. Review the mapping. The workflow still runs the common checks.');
+    if (!phase) {
+      console.log(docsOnly ? 'Documentation only' : 'Related tests: ' + selected.size);
+      for (const [name, file] of selected) console.log('  ' + name + ' <- ' + JSON.stringify(file));
+      if (!docsOnly && !selected.size) {
+        console.log('No matching feature tests. Review the mapping. The workflow still runs the common checks.');
+      }
     }
     if (mode === 'plan' && process.env.GITHUB_OUTPUT) {
       appendFileSync(process.env.GITHUB_OUTPUT, 'docs=' + docsOnly + '\ngeometry=' + geometry + '\n');
     }
-    if (mode === 'related') await run([...selected.keys()], false);
+    if (mode === 'related') {
+      if (phase && !['isolated', 'simulation', 'remaining'].includes(phase)) throw new Error('Unknown phase ' + phase);
+      const names = [...selected.keys()];
+      if (!phase || phase === 'isolated') await run(names.filter(n => phaseFor(n) === 'isolated'), true);
+      if (!process.exitCode && phase !== 'isolated') {
+        await run(names.filter(n => phase ? phaseFor(n) === phase : phaseFor(n) !== 'isolated'), false);
+      }
+    }
   } else throw new Error('Expected plan, related or full');
 }

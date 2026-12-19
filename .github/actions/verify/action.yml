@@ -33,15 +33,7 @@ runs:
         node tests/validate-assets.mjs
         node scripts/validate-assets.mjs --changed HEAD^1
         node tests/i18n-coverage.mjs
-    - name: Check geometry conflicts across Seoul
-      if: inputs.mode != 'pr' || steps.plan.outputs.geometry == 'true'
-      shell: bash
-      run: node scripts/audit-conflicts.mjs
-    - name: Build and enforce gzip and packed asset budgets
-      if: steps.plan.outputs.docs != 'true'
-      shell: bash
-      run: npm run perf:quick
-    - name: Start production build in Chrome
+    - name: Set up Playwright
       if: steps.plan.outputs.docs != 'true'
       shell: bash
       run: |
@@ -50,8 +42,25 @@ runs:
         pip install --disable-pip-version-check playwright numpy==2.3.5
         if [ ! -x /usr/bin/google-chrome ]; then playwright install chromium; fi
         echo "$VIRTUAL_ENV/bin" >> "$GITHUB_PATH"
-        npm run smoke
-    - name: Test changed features
-      if: inputs.mode == 'pr' && steps.plan.outputs.docs != 'true'
+    - name: Check build, boot and selected regressions
+      if: steps.plan.outputs.docs != 'true'
       shell: bash
-      run: npm run ci:related -- HEAD^1
+      env:
+        CHECK_MODE: ${{ inputs.mode }}
+        GEOMETRY: ${{ steps.plan.outputs.geometry }}
+      run: |
+        if [[ "$CHECK_MODE" == pr ]]; then
+          # Only simulations that read source files can overlap the build.
+          node scripts/ci-tests.mjs related HEAD^1 isolated
+          node scripts/ci-tests.mjs related HEAD^1 simulation &
+          simulation=$!
+        fi
+        if [[ "$CHECK_MODE" != pr || "$GEOMETRY" == true ]]; then
+          node scripts/audit-conflicts.mjs
+        fi
+        npm run perf:quick
+        npm run smoke
+        if [[ "$CHECK_MODE" == pr ]]; then
+          node scripts/ci-tests.mjs related HEAD^1 remaining
+          wait "$simulation"
+        fi
