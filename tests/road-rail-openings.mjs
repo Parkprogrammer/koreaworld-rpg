@@ -58,13 +58,16 @@ const cases = [
   ['서울교 서행',-5542,5124,1,11,true],
   ['여의2교',-5883,4507,1,18,true],
   ['자동차전용도로 경계 1',-6245,3508,0,17.4,false],
-  ['자동차전용도로 경계 2',-6245,3508,0,20.5,false],
+  // 여의하류 IC 서쪽 본선. A2 네 차로와 넓어지는 다음 구간을 모두 확인한다.
+  ['자동차전용도로 경계 2',-6245,3508,0,14.6,false],
+  ['자동차전용도로 경계 2 확폭부',-6274,3477,0,20.5,false],
+  ['자동차전용도로 경계 2 기존 외측 궤적',-6245,3508,0,14.6,false,20.5],
   ['자동차전용도로 경계 3',-7786,2997,0,13.5,false],
   ['이웃 청크 평면도로',-8491,4758,2,18,false],
   ['입체교차',-7783,3991,1,11,true],
 ];
 let total = 0, count = 0;
-for (const [name,cx,cz,c,w,bridge] of cases) {
+for (const [name,cx,cz,c,w,bridge,envelope=w] of cases) {
   let samples = 0, hits = 0, under = 0;
   for (const way of roads) {
     if (way.c !== c || Math.abs(way.w - w) > .01 || !!way.bridge !== bridge) continue;
@@ -73,7 +76,7 @@ for (const [name,cx,cz,c,w,bridge] of cases) {
       const [x,z] = pts[i-1], [X,Z] = pts[i], dx = X-x, dz = Z-z, length = Math.hypot(dx,dz);
       if (Math.hypot(x-cx,z-cz) > length + 28) continue;
       for (let s = 0; s < length; s += .25) for (const offset of [0,-.28,.28]) {
-        const px = x + (dx*s - dz*w*offset)/length, pz = z + (dz*s + dx*w*offset)/length;
+        const px = x + (dx*s - dz*envelope*offset)/length, pz = z + (dz*s + dx*envelope*offset)/length;
         if (Math.hypot(px-cx,pz-cz) > 15) continue;
         const ground = heightAt(px,pz);
         const y = ys ? ys[i-1] + (ys[i]-ys[i-1])*s/length : ground + .06;
