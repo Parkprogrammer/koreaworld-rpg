@@ -2449,7 +2449,9 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
       if (ag.swT <= 0 && ag.lane > 0 && !laneFree(ag, e, ag.lane)) ag.swT = 0.25;
       // A new lane target can be to our left. Only count actual leftward clearance.
       const out = laneOffset(e, ag.lane, ag.wid, m[0]) - ag.lo > 1.6;
-      sp = Mmin(Mmax(sp, ag._who >= 0 && (ag._whoV < 0.8 || ag.pursuit && ag._who === 0) && !(ag._who === 3 && ag._whoH) ? (out ? ag.pursuit ? 7 : 4 : 0.35) : sp), ag.pursuit ? 11 : 7);
+      // 비켜 나온 자리에 또 서 있는 차(학교 앞에 이중으로 선 차)는 지나갈 장애물이 아니라 앞차다: 그 뒤에 선다(korea-school-runs. 믹서가 4 m/s로 뚫고 지나갔다)
+      const w = ag._wr, ahead = out && ag._who === 0 && w?.edge === e && Mabs(w.lo - ag.lo) < (w.wid + ag.wid) * .5 + .3;
+      if (!ahead) sp = Mmin(Mmax(sp, ag._who >= 0 && (ag._whoV < 0.8 || ag.pursuit && ag._who === 0) && !(ag._who === 3 && ag._whoH) ? (out ? ag.pursuit ? 7 : 4 : 0.35) : sp), ag.pursuit ? 11 : 7);
     }
     // 차끼리는 절대 겹치지 않는다. 오래 막힌 차(교착)는 플레이어에게서 멀면 다른 곳에 다시 나타난다.
     // 서로 막는 고리(막은 차도 차에 막혀 있음)는 번호 큰 차를 치우고, 그냥 오래 막힌 차는 멀리 있을 때만 치운다.
