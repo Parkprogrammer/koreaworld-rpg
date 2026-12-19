@@ -1274,7 +1274,7 @@ export function createLandmarkManager({
   const glassTex = createGlassFacadeTextures();
   const mats = createSharedMaterials(glassTex);
   // Restore the authored LED and floodlight colors in the existing shared glow pass.
-  const nightGlowTint = { value: 0 };
+  const nightGlowTint = { value: 0 }, screenTime = { value: 0 };
   mats.glow.onBeforeCompile = shader => {
     shader.uniforms.uNightGlowTint = nightGlowTint;
     shader.fragmentShader = shader.fragmentShader
@@ -1544,7 +1544,7 @@ export function createLandmarkManager({
           gltf.scene.traverse(o => {
             if (!o.isMesh) return;
             for (const m of [].concat(o.material)) {
-              if (m && m.onBeforeCompile === THREE.MeshStandardMaterial.prototype.onBeforeCompile) prepareLandmarkMaterial(m);
+              if (m && m.onBeforeCompile === THREE.MeshStandardMaterial.prototype.onBeforeCompile) prepareLandmarkMaterial(m, undefined, screenTime);
             }
           });
           // 저사양(휴대폰)은 같은 셰이더,같은 텍스처를 쓰는 부품을 한 번에 그린다(부품별 거칠기,금속성,발광색,UV 변환은 셰이더 배열, 화면 같음)
@@ -1693,6 +1693,7 @@ export function createLandmarkManager({
   let fitTick = 0;
   function update(pos, camera = null, elapsed = 0) {
     fitTick++;
+    screenTime.value = elapsed;
     if (disposed || !pos) return;
     let frustum = null;
     if (camera?.isCamera) {
@@ -1756,7 +1757,9 @@ export function createLandmarkManager({
         loadNear(e);
       }
       // 히어로 청크 도착 전에는 원거리 실루엣을 유지해 빈 화면(팝 홀)을 막는다
-      const showNear = isNear && e.nearLoaded;
+      // A façade relies on the chunk for its ground floor, solid roof and doors.
+      const showNear = isNear && e.nearLoaded && (!e.hostChunk ||
+        pbrSource?.isChunkLoaded?.(e.hostChunk[0], e.hostChunk[1]) !== false);
       let inView = true;
       const isFar = !showNear && e.farMesh && distanceSquared < e.farRadius * e.farRadius;
       if (frustum && (showNear || isFar)) {

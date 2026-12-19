@@ -1935,5 +1935,68 @@
     "pads": [[-213.08, 42.6, 122, 134, 10.4, 11], [34.92, 42.6, 122, 134, 10.4, 11]],
     "clear": [[-89.08, 150.6, 485, 70], [-214.08, -20.4, 128, 47], [35.92, -20.4, 128, 47]],
     "finish": "eastbank"
+  },
+  {
+    "key": "hamhungJewol", "id": "w525655506", "name": "함흥 제월루", "en": "Jewol Pavilion, Hamhung",
+    "lat": 39.9151434, "lon": 127.52431635, "h": 8.54, "y": 24.1, "angle": -63.34, "city": "함흥시", "pack": "donghae",
+    "view": [39.91511049, 127.52422045, 71.01, -0.16], "near": 416,
+    "pads": [[0, 1.24, 29.84, 33.62, 24.1, 9.74]],
+    "clear": [[1.731, 28.16, 4.89, 28.7, null, 0, -2.89]],
+    "exclude": ["w525655506"],
+    "grassEstimated": [0],
+    "finish": "antiquities"
+  },
+  {
+    "key": "paegunPulji", "id": "w528892223", "name": "백운산 불지암", "en": "Pulji Hermitage on Paegun Mountain",
+    "lat": 39.9772725, "lon": 127.31085095, "h": 8.88, "y": 641.9, "angle": -74.26, "city": "영광군", "pack": "donghae",
+    "view": [39.97719316, 127.31093045, 336.099, -0.197], "near": 451,
+    "pads": [[12.35, 17.82, 24.68, 12.4, 638.49, 8.71, 61.99, -0.306], [0, -2.72, 33.62, 28.84, 641.9, 10.3]],
+    "exclude": ["w528892223"],
+    "grassEstimated": [0, 1],
+    "finish": "antiquities"
+  },
+  {
+    "key": "kwijin", "id": "w1415399534", "name": "숭덕산 귀진사", "en": "Kwijin Temple on Mount Sungdok",
+    "lat": 38.5615569, "lon": 126.17379045, "h": 11.9, "y": 348.4, "angle": -8.34, "city": "서흥군", "pack": "kwijin",
+    "view": [38.5614348, 126.1738213, 348.63, -0.193], "near": 425,
+    "pads": [[-1, 0.25, 46, 37.5, 348.34, 12], [-0.5, 27.6, 39, 10, 344.25, 5.7], [0, 40, 36, 9.8, 341.2, 5], [23, 34.81, 22, 22.8, 341.15, 8.8]],
+    "clear": [[-0.8, 9, 46, 50], [5, 33.6, 49.5, 14.2]],
+    "exclude": ["w1415399535", "w1415399536"],
+    "finish": "antiquities"
+  },
+  {
+    "key": "wonsanKiln", "id": "geonames-13692058", "name": "원산리 도기와 청자 가마터", "en": "Wonsan-ri Earthenware and Celadon Kilns",
+    "lat": 38.08838, "lon": 126.38119, "h": 8.6, "y": 38.6, "angle": 0, "city": "배천군", "pack": "wonsan-kiln",
+    "view": [38.08846833, 126.38157328, 270.0, -0.182], "near": 318,
+    "pads": [[9, -3, 75, 37, 34.96, 12, 0, -0.176327]],
+    "clear": [[9, -2, 73, 39], [-69, -14, 103, 13]],
+    "finish": "antiquities"
+  },
+  {
+    "key": "thophori", "id": "w1237370903", "name": "평양 토포리 고분군", "en": "Thopho-ri Tombs",
+    "lat": 39.0793034, "lon": 125.8982768, "h": 7.9, "y": 38.8, "angle": 10.896, "city": "평양시 삼석구역", "pack": "thophori",
+    "view": [39.0795472, 125.8976963, 75.488, -0.061], "near": 325,
+    "finish": "antiquities"
+  },
+  {
+    "key": "honamField", "id": "w427826014", "name": "평양 호남리 평지 고분군", "en": "Honam-ri Plain Tombs",
+    "lat": 39.0743202, "lon": 125.9188874, "h": 4, "y": 31.5, "angle": -14.2, "city": "평양시 삼석구역", "pack": "honamField",
+    "view": [39.0743786, 125.9190069, 232.861, 0.047], "near": 292,
+    "finish": "antiquities"
+  },
+  {
+    "key": "taechonYanghwa", "id": "geonames-13644286", "name": "태천 양화사", "en": "Yanghwa Temple, Taechon",
+    "lat": 39.93924, "lon": 125.62112, "h": 20.4, "y": 177.5, "angle": 42, "city": "태천군", "pack": "taechon",
+    "view": [39.93884997, 125.62052058, 42.374, -0.16], "near": 335,
+    "pads": [[-7, 3, 102, 112, 183.72, 31, 90, -0.159], [-12, 60, 86, 51, 177.33, 19]],
+    "finish": "antiquities"
+  },
+  {
+    "key": "paengmaHyonchung", "id": "w867559135", "name": "백마산성 현충사", "en": "Hyonchung Shrine at Paengma Fortress",
+    "lat": 40.10635, "lon": 124.56083, "h": 14.4, "y": 278, "angle": -31, "city": "피현군", "pack": "paengma",
+    "view": [40.10627939, 124.56108046, 294.131, -0.2412], "near": 335,
+    "pads": [[5, -2, 69, 81, 280.93, 36, 90, -0.204], [8, 22, 76, 36, 277.83, 27]],
+    "exclude": ["w867559135", "w867559136"],
+    "finish": "antiquities"
   }
 ]

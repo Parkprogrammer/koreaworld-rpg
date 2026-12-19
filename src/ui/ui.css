@@ -320,6 +320,7 @@ body.mb-land #ui-menu .ui-group .ui-grid { grid-template-columns: repeat(auto-fi
 body.mb-land #ui-menu #ui-god .gd-row { grid-template-columns: repeat(10, 1fr); }
 body.mb-land #ui-menu #ui-god .gd-row button { aspect-ratio: auto; height: 44px; }
 
+#mini.map-off:not(.tracking) { display: none; }
 /* Keep the location and movement state together. The same control reveals details. */
 body:not(.mb-touch) #hud { cursor: pointer; pointer-events: auto; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 5px; align-items: center; padding: 10px 12px; border-radius: 15px; }
 body:not(.mb-touch) #hud .where { grid-area: 1/1; margin: 0; font-size: 15px; }
