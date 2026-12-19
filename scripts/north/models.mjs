@@ -104,7 +104,9 @@ import * as valleySights from './valley-sights.mjs';
 import * as capitalHeritage from './capital-heritage.mjs';
 import * as westernArt from './western-art.mjs';
 import * as kaesongWalls from './kaesong-walls.mjs';
+import * as eastGarden from './east-gardens.mjs';
 const heritage = {
+  ...eastGarden,
   ...royalGrounds, ...northernForts, ...valleySights, ...capitalHeritage, ...westernArt, ...kaesongWalls,
   ...museumSites, ...shipSites, ...riverHalls, ...easternStone,
   ...crossingSites,
