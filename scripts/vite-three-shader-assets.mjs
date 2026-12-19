@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { cloudSky } from '../src/sky-clouds.js';
 import { minifyGLSL, minifyGLSLInCode } from './vite-glsl-minify.mjs';
@@ -77,6 +78,16 @@ export function threeShaderAssetsPlugin() {
     if (found !== count) throw new Error('Three shader definitions changed in ' + name);
     lighting.set(file, packed);
   }
+  // Static fragments for authored glass, displays and clocks share the
+  // renderer's shader dictionary. Keep live uniforms and patches in JS.
+  const facadeFile = fileURLToPath(new URL('../src/surface-highlights.js', import.meta.url)).replaceAll('\\', '/');
+  const facadeSource = fs.readFileSync(facadeFile, 'utf8').replaceAll('\r\n', '\n');
+  lighting.set(facadeFile, facadeSource.replace(/\/\* glsl \*\/\s*\x60([^\x60]*)\x60/g, (_, text) => {
+    if (unsafe.test(text)) throw new Error('Unexpected interpolation in facade GLSL');
+    // Fragments can follow an expanded #include ending in #endif.
+    // They are preprocessor input, so retain a physical line break at both joins.
+    return 'threeShaderData[' + add('\n' + minifyGLSL(text, false) + '\n') + ']';
+  }));
   // The RG16F split-sum texture is shader data too. Put its two byte
   // planes in the same hashed preload. The high bytes are less noisy
   // than the mantissas. Reconstruct words explicitly on either endian.

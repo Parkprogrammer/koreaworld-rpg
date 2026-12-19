@@ -1555,7 +1555,7 @@
       "gu": "영등포구",
       "lat": 37.522173,
       "lon": 126.919928,
-      "h": 245,
+      "h": 245.47,
       "exclusionRadius": 42,
       "exclusionOutline": [
         [
@@ -44328,7 +44328,18 @@
     "yunseul-manridong": 27.5042,
     "grand-central": 44.103,
     "mojeongyo": 39.9,
-    "korean-history-museum": 37.2524
+    "korean-history-museum": 37.2524,
+    "gangnam-crossing": 26.60951621574485,
+    "gangnam-avenue": 28.06783839943161,
+    "gangnam-south": 26.200000762939453,
+    "gangnam-seocho": 24.788026453410513,
+    "gangnam-yeoksam": 26.301381916894304,
+    "gangnam-pagoda": 27.172888942407344,
+    "gangnam-city": 27.947590491220925,
+    "gangnam-starplex": 27.567396083419233,
+    "gangnam-yuhwa": 26.478939468491067,
+    "gangnam-monaco": 15.227194398959853,
+    "gangnam-greits": 16.44361578537129
   },
   "jumpSpots": [
     [
