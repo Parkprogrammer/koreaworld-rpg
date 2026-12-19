@@ -23,6 +23,14 @@ import { sunsetSource, blueHour, cityGlow } from '../scripts/patches/blue-hour.m
       'from "'+new URL(path,pathToFileURL(file)).href+'"');
     return import('data:text/javascript;base64,'+Buffer.from(absolute).toString('base64'));
   };
+  const colorFile = require.resolve('three/src/math/Color.js');
+  const palette = [];
+  const materialCode = threeShaderAssetsPlugin().transform.call({
+    emitFile({source}) { palette.push(...JSON.parse(source)); return 'palette'; },
+  }, readFileSync(colorFile,'utf8'), colorFile);
+  const colorIndex = +materialCode.match(/_colorKeywords = threeShaderData\[(\d+)\]/)[1];
+  const { Color } = await import('three/src/math/Color.js');
+  assert.deepEqual(palette[colorIndex], Color.NAMES);
   const file = require.resolve('three/src/renderers/shaders/DFGLUTData.js');
   const assets = [];
   const packed = threeShaderAssetsPlugin().transform.call({

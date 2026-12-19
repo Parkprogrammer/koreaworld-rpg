@@ -11,10 +11,13 @@
 // without Hangul, or when it is listed in public/i18n/keep-ko.json (proper names kept in Korean on purpose).
 import fs from 'node:fs';
 import path from 'node:path';
+import { tmpdir } from 'node:os';
+import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 import { parseAst } from 'rolldown/parseAst';
 
-const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+const SCRIPT = fileURLToPath(import.meta.url);
+const ROOT = path.resolve(path.dirname(SCRIPT), '..');
 const HAN = /[가-힣]/;
 const PLACE = /^(?:서울|부산|대구|인천|광주|대전|울산|세종|경기|강원|충북|충남|전북|전남|경북|경남|제주)$|(?:특별시|광역시|특별자치도|특별자치시|[가-힣]{2}도|시|군|구|동|읍|면|리|로|길|역|궁|문|산|천|강|섬|봉|공원|광장|시장)$/;
 const SKIP_DIRS = new Set(['node_modules', 'lib', 'chunks', 'korea', 'models', 'textures', 'i18n', 'llm']);
@@ -130,7 +133,7 @@ function fromJson(v, file, add, key) {
 
 export function collect() {
   const map = new Map();
-  const add = (s, file) => { s = sq(s); if (!HAN.test(s) || s.length > 400) return; const r = path.relative(ROOT, file); if (!map.has(s)) map.set(s, new Set()); map.get(s).add(r); };
+  const add = (s, file) => { s = sq(s); if (!HAN.test(s) || s.length > 400) return; const r = path.relative(ROOT, file).split(path.sep).join('/'); if (!map.has(s)) map.set(s, new Set()); map.get(s).add(r); };
   const js = [...walk(path.join(ROOT, 'src'), ['.js']), ...walk(path.join(ROOT, 'public'), ['.js'])];
   for (const f of js) fromJs(fs.readFileSync(f, 'utf8'), f, add);
   for (const f of [path.join(ROOT, 'index.html'), ...walk(path.join(ROOT, 'public'), ['.html'])]) if (fs.existsSync(f)) fromHtml(fs.readFileSync(f, 'utf8'), f, add);
@@ -171,7 +174,7 @@ export async function translator() {
   };
 }
 
-if (import.meta.url === 'file://' + process.argv[1]) {
+if (process.argv[1] && SCRIPT === path.resolve(process.argv[1])) {
   const map = collect();
   const ok = await translator();
   const miss = [...map.keys()].filter(s => !ok(s)).sort();
@@ -179,7 +182,7 @@ if (import.meta.url === 'file://' + process.argv[1]) {
   for (const s of miss) for (const f of map.get(s)) (byFile[f] ||= []).push(s);
   console.log('Korean pieces', map.size, 'untranslated', miss.length);
   if (process.argv.includes('--missing')) {
-    fs.writeFileSync('/tmp/i18n-missing.json', JSON.stringify(Object.fromEntries(miss.map(s => [s, [...map.get(s)].slice(0, 3)])), null, 1));
+    fs.writeFileSync(path.join(tmpdir(), 'i18n-missing.json'), JSON.stringify(Object.fromEntries(miss.map(s => [s, [...map.get(s)].slice(0, 3)])), null, 1));
     console.log(Object.entries(byFile).sort((a, b) => b[1].length - a[1].length).slice(0, 40).map(([f, l]) => l.length + ' ' + f).join('\n'));
   }
   if (process.argv.includes('--check') && miss.length) {

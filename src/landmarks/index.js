@@ -2,6 +2,7 @@
 import * as THREE from '../three-ns.js';
 import { prepareLandmarkMaterial } from '../surface-highlights.js';
 import { warmObj } from '../zero-hitch.js';
+import { hasFixedGround } from './ground-reference.js';
 import { updateParkRide } from './park-motion.js';
 import { tex } from '../shell-pool.js'; // 멀티 드로우 텍스처 공유(부팅 streamer 청크)
 import { SEOUL_ORIGIN, SEOUL_HERO_LANDMARKS, GOCHEOK_DOME_FOOTPRINT, GOCHEOK_DOME_PLINTH_SCALE, LANDMARK_DEM_Y } from '../districts.js';
@@ -1374,7 +1375,7 @@ export function createLandmarkManager({
       z,
       demY,
       y: demY,
-      demSynced: !!meta.water,
+      demSynced: !!meta.water || hasFixedGround(meta.id),
       nearRadius: meta.near ?? 2300,
       pre: meta.pre ?? 700, ev: meta.ev ?? 1500, // 거리 소품 히어로는 짧게 미리 받고 빨리 비운다 (메모리, 로드 몰림 완화)
       farRadius: 24000,

@@ -2905,7 +2905,7 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
     const m = map(); if (!m || m.__festPins || typeof m.drawMini !== 'function') return;
     const orig = m.drawMini;
     m.__festPins = true;
-    m.drawMini = function (st, cam, force) { const r = orig.call(this, st, cam, force); try { drawFestPins(st); } catch {} return r; };
+    m.drawMini = function (st, cam, force) { const r = orig.call(this, st, cam, force); if (r === false) return r; try { drawFestPins(st); } catch {} return r; };
   }
   function checkFestPins(x, z, now = Date.now()) {
     festPins = fest.activeList(now).filter(f => Math.hypot(f.x - x, f.z - z) < F_PIN_R).map(f => ({ id: f.id, x: f.x, z: f.z, icon: f.icon, name: f.name }));
@@ -3086,7 +3086,7 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
     const m = map(); if (!m || m.__bitesTrail || typeof m.drawMini !== 'function') return;
     const orig = m.drawMini;
     m.__bitesTrail = true;
-    m.drawMini = function (st, cam, force) { const r = orig.call(this, st, cam, force); try { drawBitesTrail(st); } catch {} return r; };
+    m.drawMini = function (st, cam, force) { const r = orig.call(this, st, cam, force); if (r === false) return r; try { drawBitesTrail(st); } catch {} return r; };
   }
   function checkBites(x, z, now = Date.now()) {
     const day = kstDay(now).key, dow = bitesDow(now);
@@ -3621,7 +3621,7 @@ body.photo-mode #view-hint{display:none}`;
     const m = map(); if (!m || m.__tourRoute || typeof m.drawMini !== 'function') return;
     const orig = m.drawMini;
     m.__tourRoute = true;
-    m.drawMini = function (st, cam, force) { const r = orig.call(this, st, cam, force); try { drawTourRoute(st); } catch {} return r; };
+    m.drawMini = function (st, cam, force) { const r = orig.call(this, st, cam, force); if (r === false) return r; try { drawTourRoute(st); } catch {} return r; };
   }
   function startTour(id) {
     const t = tour.start(id); if (!t) return null;
@@ -4264,7 +4264,7 @@ body.photo-mode #view-hint{display:none}`;
     const m = map(); if (!m || m.__legendPins || typeof m.drawMini !== 'function') return;
     const orig = m.drawMini;
     m.__legendPins = true;
-    m.drawMini = function (st, cam, force) { const r = orig.call(this, st, cam, force); try { drawLegendPins(st); } catch {} return r; };
+    m.drawMini = function (st, cam, force) { const r = orig.call(this, st, cam, force); if (r === false) return r; try { drawLegendPins(st); } catch {} return r; };
   }
   function checkLegend(x, z, now = Date.now()) {
     const c = core.cityAt(x, z), city = c && legends.cities.includes(c.id) ? c.id : null;
