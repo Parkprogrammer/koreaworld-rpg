@@ -208,6 +208,28 @@ The edges of the two clearings follow mapped woodland and Sentinel imagery. Phot
 
 At the Kaesong Folk Hotel stone steps join wooden verandas along the stream. The gate has ring pulls, two lanterns and a roofed plan board. Below Mount Janam white walls with brick bands follow the slope on stone foundations. Three tall windows, pale gables and the north canopy distinguish the Children's Palace. Repairs on particular houses, individual chimneys, roof light positions and concealed joints below the eaves are estimates from district photographs.
 
+### 보통강 만수교 / Mansu Bridge over the Pothong
+
+[2019년 만수교 사진](https://commons.wikimedia.org/?curid=141044506)에서 파란 난간의 기둥과 흰 고리를 확인했다. 게임에서는 차도 양옆에 따로 그려진 보행로를 다리와 같은 높이로 올렸다. 보통강의 [다른 다리 사진](https://commons.wikimedia.org/?curid=99549914)을 참고해 교각과 조명 기구를 추정했다. 난간의 간격과 조명 색, 6차로에 보도를 더한 폭 28.8m는 추정값이다.
+
+The blue posts and white rings follow a 2019 view from Mansu Bridge. Both mapped footways share the height of the road deck. Pier shapes and lamps draw on another crossing of the Pothong. Railing spacing, lighting colour and the combined width of 28.8 m across six lanes and both footways are estimates.
+
+### 만수대 광장과 다리 진입로 / Mansu Hill and the bridge approaches
+
+광장 계단에서 바라본 [왼쪽](https://commons.wikimedia.org/?curid=69936505)과 [오른쪽](https://commons.wikimedia.org/?curid=69936506) 군상의 앞줄을 구분했다. 오른쪽 벽에는 [광장 쪽 금색 문양](https://commons.wikimedia.org/?curid=32400767)과 [바깥쪽 별과 띠](https://commons.wikimedia.org/?curid=47776299)가 함께 있다. [2014년 거리 사진](https://commons.wikimedia.org/?curid=178767096)을 참고해 맨 앞 받침을 양옆보다 내밀고 [2018년 정면 사진](https://commons.wikimedia.org/?curid=69936504)을 따라 가운데에 꽃을 놓았다. 사람들의 얼굴, 의복의 주름, 돌의 두께와 뒤편 형상은 추정했다. 헌화의 수와 배치는 시기에 따라 바뀐다.
+
+The two leading groups face the plaza stairs. The right wall carries a gold emblem on its plaza face and a star with a stripe on the lawn side. A 2014 street photograph informed the projecting central pedestal. A 2018 frontal view guided the small flower arrangements, which vary over time. Faces, fabric folds, thickness of the stone blocks and unseen surfaces are estimates.
+
+봉화거리의 6차로 표기와 모란봉거리 중심선 양옆의 보행로 위치를 바탕으로 차로 수가 빠진 다리와 모란봉거리의 차도 폭을 20.3m로 추정했다. 보도와 교량 이음부 높이는 게임의 실제 도로면을 따른다.
+
+The six lanes on Ponghwa Street and the mapped footways on both sides of Moranbong Street suggest a carriageway about 20.3 m wide on the bridge and its unmarked approaches. Pavement and bridge joints follow the road surface generated in the game.
+
+### 령통사 주변 / Around Ryongtong Temple
+
+[현장 사진](https://www.bulkyo21.com/news/articleView.html?idxno=51670)과 비교해 경계 동쪽의 낮은 건물 네 동에 짙은 지붕을 입히고 높이를 5.5m에서 6m 사이로 추정했다. 북서쪽 오르막 세 동은 평면과 주변 높이를 참고해 5m에서 6.5m로 추정했다. 지도에 높이나 층수가 기록돼 있으면 그 값이 우선한다.
+
+A site photograph suggests low buildings with dark roofs along the eastern boundary. Heights for four blocks there are estimated at 5.5 to 6 m. The outlines and neighbouring roofs suggest 5 to 6.5 m for three more buildings uphill to the northwest. Mapped heights and floor counts take precedence.
+
 [전체 자료 목록 / Full list of references](NORTH_REFERENCES.csv)
 
 | 위치 / Location | 살펴볼 곳 / Look for | 지도와 참고 자료 / Map and references |
@@ -449,3 +471,4 @@ At the Kaesong Folk Hotel stone steps join wooden verandas along the stream. The
 | 대성산 장수못 / Changsu Pond on Mount Taesong | 장수못과 물가 산책길 / Jangsu Pond and shoreline path | [OSM](https://www.openstreetmap.org/way/398053237), [news1.kr](https://www.news1.kr/nk/society/4089146), [image.news1.kr](https://image.news1.kr/system/photos/2020/10/16/4431170/high.jpg/dims/optimize), [AKS 1](https://encykorea.aks.ac.kr/Article/E0014509), [AKS 2](https://encykorea.aks.ac.kr/Article/E0014510), [fnnews.com](https://www.fnnews.com/news/202010170801510156) |
 | 4.25문화회관 / April 25 House of Culture | 긴 주랑과 석조 장식, 중앙의 두 액자 / Long colonnade, stone ornament and pair of framed paintings | [OSM](https://www.openstreetmap.org/way/26729355), [Commons](https://commons.wikimedia.org/?curid=54271969), [koreakonsult.com](https://www.koreakonsult.com/Attraction_Pyongyang_theatres_eng.html#25April), [res.cloudinary.com](https://res.cloudinary.com/korea-konsult-ab/image/upload/c_limit,f_auto,q_auto,w_800,dpr_auto/pyongyang/25April3.jpg), [news.sbs.co.kr](https://news.sbs.co.kr/news/endPage.do?news_id=N1000317927), [yna.co.kr](https://www.yna.co.kr/view/AKR20160427176400014), [earth-search.aws.element84.com 1](https://earth-search.aws.element84.com/v1/collections/sentinel-2-l2a/items/S2C_51SYD_20250921_0_L2A), [earth-search.aws.element84.com 2](https://earth-search.aws.element84.com/v1/collections/sentinel-2-l2a/items/S2B_51SYD_20260514_0_L2A) |
 | 지하철도혁명박물관 / Pyongyang Metro Museum | 양쪽 전시동과 려명거리 위 두 통로의 탑 / Exhibition wings and twin road openings beneath the monument on Ryomyong Street | [OSM](https://www.openstreetmap.org/way/285062478), [Commons 1](https://commons.wikimedia.org/?curid=141045022), [Commons 2](https://commons.wikimedia.org/?curid=141045021), [Commons 3](https://commons.wikimedia.org/?curid=141045023), [Commons 4](https://commons.wikimedia.org/?curid=31723407), [Commons 5](https://commons.wikimedia.org/?curid=31723403), [Commons 6](https://commons.wikimedia.org/?curid=31723408), [de.wikipedia.org](https://de.wikipedia.org/wiki/Metro-Museum_Pj%C3%B6ngjang), [ko.wikipedia.org](https://ko.wikipedia.org/wiki/지하철도건설박물관), [earth-search.aws.element84.com 1](https://earth-search.aws.element84.com/v1/collections/sentinel-2-l2a/items/S2C_51SYD_20250921_0_L2A), [earth-search.aws.element84.com 2](https://earth-search.aws.element84.com/v1/collections/sentinel-2-l2a/items/S2B_51SYD_20260514_0_L2A) |
+| 보통강 만수교 / Mansu Bridge over the Pothong River | 흰 고리 난간과 무궤도전차, 교각과 전선 높이 추정 / Ring railings and trolleybuses, inferred piers and wire heights | [OSM](https://www.openstreetmap.org/way/4915486), [Commons 1](https://commons.wikimedia.org/?curid=141044506), [Commons 2](https://commons.wikimedia.org/?curid=99549914), [Commons 3](https://commons.wikimedia.org/?curid=141031332) |

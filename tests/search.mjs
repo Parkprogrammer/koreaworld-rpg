@@ -213,6 +213,7 @@ const {
           assert.ok(ls.innerHTML.includes(name),name);
         assert.ok(ls.innerHTML.includes('라선 비파도다리'));
         assert.ok(ls.innerHTML.includes('만포 압록강철교'));
+        assert.ok(ls.innerHTML.includes('보통강 만수교'));
       }
       if(c==='7')for(const name of ['4.25문화회관','대동문영화관','조선우표박물관','선물관','예술영화촬영소','대동강수산물식당','강원도립극장','마식령호텔','라진려관','제1백화점','창광원','평양학생소년궁전','마전호텔','평양국제영화회관','청년중앙회관','만수대창작사','광복지구상업중심','원산백화점','만수교고기상점','청류관','은정휴계소','송림경기장'])
         assert.ok(ls.innerHTML.includes(name),name);

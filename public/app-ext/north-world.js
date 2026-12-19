@@ -482,6 +482,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
     places:{file:'north-places.js',plain:{},panel:{}},
     monuments:{file:'north-monuments.js',plain:{},panel:{}},
     courts:{file:'north-courts.js',plain:{},panel:{}},
+    pothong:{file:'north-pothong.js',plain:{},panel:{}},
   };
   let lastX=Infinity,lastZ=Infinity;
   const stopCells=new Set(meta.stopCells);
@@ -511,6 +512,35 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
       }).finally(()=>{if(stopJob===job)stopJob=null;});
     return job.task;
   }
+  // The bridge and its overhead road service can be visited before the
+  // railway renderer has seen a tram. Keep the two loaders independent.
+  let bus,rideJob;
+  const corridor=meta.trolleyCells||[];
+  function electric(x,z){
+    if(!loadHeritage || !corridor.length)return;
+    const reach=bus?925:702;
+    if(!corridor.some(([i,j])=>((i+.5)*125-x)**2+((j+.5)*125-z)**2<reach**2)){
+      rideJob?.controller.abort();
+      rideJob=null;
+      bus?.dispose();bus=null;
+      return;
+    }
+    if(bus)return bus.rebuild(x,z);
+    if(rideJob)return rideJob.task;
+    const job=rideJob={controller:new AbortController()};
+    const fetchRide=name=>file(name,job.controller.signal);
+    job.task=Promise.all([loadScenery(),loadHeritage('north-trolley.js'),
+      fetchRide('trolley'),fetchRide('trolley-cars')]).then(([models,rides,data,cars])=>{
+      if(signal.aborted || rideJob!==job)return;
+      bus=rides.trolleybus({T:globalThis.__game.THREE,scene,decode:models.decoder,
+        data:JSON.parse(td.decode(data)),cars});
+      bus.rebuild(lastX,lastZ);
+    }).catch(error=>{
+      if(!signal.aborted && rideJob===job)console.warn('KP trolleybus',error);
+    }).finally(()=>{if(rideJob===job)rideJob=null;});
+    return job.task;
+  }
+  const fleet={frame(now,pos){vehicles?.frame(now,pos);bus?.frame(now,pos);}};
   // A trip can put several independently loaded districts in sight. Wait for
   // all of them at spawn, reuse neighbouring paints and release old geometry,
   // collider rings and walkable platforms together after leaving the area.
@@ -520,6 +550,8 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
     const work=[];
     const waiting=roadside(x,z,collider);
     if(waiting)work.push(waiting);
+    const ride=electric(x,z);
+    if(ride)work.push(ride);
     for (const d of districts.values()) {
       const capital=d.name==='평양';
       const reach=capital?15000:d.pack?(d.sites.some(p=>p.h>=35)?3100:1850):6500;
@@ -591,6 +623,8 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
       river?.dispose();
       panel?.then(bitmap => bitmap?.close());
       vehicles?.dispose();
+      rideJob?.controller.abort();
+      bus?.dispose();bus=null;
       stopJob?.controller.abort();
       shelters?.dispose();
       for (const d of districts.values()) {
@@ -610,7 +644,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
       }
     },
     tramTracks,
-    get vehicles() { return vehicles; },
+    get vehicles() { return bus?fleet:vehicles; },
     ...surf, regions, places, sites, routes: meta.roads, relief, detect, view, water,
     async warm(x,z) {
       // Stage the destination page before leaving the previous position.
