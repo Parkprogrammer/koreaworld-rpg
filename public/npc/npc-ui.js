@@ -1036,8 +1036,9 @@ export function create(X) {
     let n = 1; while (n < 96 && todIdx((h0 + n * .25) % 24, la, lo) === i0) n++;
     const sm = S.speedMult; S.speedMult = Math.max(60, sm);
     // 건너뛰는 동안 2시간마다 나던 요약은 모아 두었다가 '앞당겼어요' 다음에 한 번만 (요약이 먼저, 시각이 늦게 뜨던 순서)
-    skipping = 1;
-    try { for (let i = 0; i < n && life; i++) { S.lifeP = [p.x, p.z]; S.lifeHow = ''; lifeStep(22.5, p.x, p.z); } } finally { S.speedMult = sm; skipping = 0; }
+    // 지나간 시각의 일과 알림은 띄우지 않는다 (src/main.js toast가 __skipQuiet 동안 버림, 요약 한 장에 모음)
+    skipping = globalThis.__skipQuiet = 1;
+    try { for (let i = 0; i < n && life; i++) { S.lifeP = [p.x, p.z]; S.lifeHow = ''; lifeStep(22.5, p.x, p.z); } } finally { S.speedMult = sm; skipping = globalThis.__skipQuiet = 0; }
     if (!life) return 0;
     { const t0 = '⏩ {0} 씨의 시계를 {1}까지 앞당겼어요'; onToast?.(fmtTpl(globalThis.__i18n?.on ? globalThis.__i18n.tr(t0) : t0, [pn(life.n.displayName), fmtClk(S.simClockH)])); }
     if (life.ffs) ffFlush(S.simClockH, true);
