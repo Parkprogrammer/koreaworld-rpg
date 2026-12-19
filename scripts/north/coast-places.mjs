@@ -1,6 +1,9 @@
 // Four civic and visitor buildings. Mapped footprints and dated public
 // photographs constrain the frontage. Hidden elevations, roof sections,
 // courtyard grades and landscape details are estimates.
+import { aviary } from './aviary.mjs';
+import { waterCrossings } from './songdowon-bridges.mjs';
+import { shoreGarden } from './songdowon-park.mjs';
 import { PI, TAU, DEG, cos, sin, abs, min, max, round, hypot, mix, tint, TEX } from './model-kit.mjs';
 
 const both=[-1,1], ivory=0xf0eee4, pearl=0xe4e5e0, stone=0xb5b2a8, coal=0x4b5354;
@@ -733,6 +736,9 @@ export function songdowonLake(m) {
   tree(m,-43.55,30.79,6.98,.06);
   tree(m,-45.12,58.38,8.62,.92);
   tree(m,22.03,66.33,6.51,2.03);
+  aviary(m);
+  shoreGarden(m);
+  waterCrossings(m);
   if(!m.near)return;
   paving(m,.3,38.69,103.45,43.11,.022,0xb4b6b4);
   for(const [x,z]of [[33.05,34.28],[34.43,68.03]]){

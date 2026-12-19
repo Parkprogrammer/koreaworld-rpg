@@ -54,6 +54,11 @@ def split(p, step):
         yield previous, p[start:], start > 0, False
 
 
+# Ponghwa Street has six lanes. Across the river the mapped footways
+# on Moranbong Street continue 12 to 16 m from its centre line.
+MORANBONG = {'w4915486', 'w178788150', 'w4915487', 'w832025163', 'w833420055', 'w178788152'}
+
+
 def road_spec(t, fid=None):
     kind = t['highway']
     link = kind.endswith('_link')
@@ -74,6 +79,10 @@ def road_spec(t, fid=None):
     # The Yalu bridge shares its 14 m truss with the adjacent railway.
     if not lanes and t.get('bridge') == 'yes' and t.get('wikidata') == 'Q317453':
         default = 5.6
+    # Mansu Bridge carries the continuation of the six mapped lanes of
+    # Ponghwa Street. The two independent footways define its outer deck.
+    if fid in MORANBONG and not lanes:
+        default = 20.3
     # The unmarked approach at Tumangang station passes the entrance steps.
     # Estimate two 3 m lanes from the apron. Respect explicit survey values.
     if fid == 'w1568665854' and not lanes:
@@ -141,6 +150,10 @@ def main():
         if spec is None:
             continue
         c, one, width, tagged = spec
+        if br and fid == 'w4915486' and not tagged:
+            # One structural surface carries both promenades. Publish the
+            # full slab here only. The trolley path uses road_spec above.
+            width = 288
         totals['roadWays'] += 1
         totals['bridgeWays'] += br
         totals['widthTagged'] += tagged
@@ -148,6 +161,14 @@ def main():
             highways[c].append(line)
         # Keep the two shared endpoints and every intermediate intersection node.
         pts = np.rint(geom.get_coordinates(line.segmentize(95)) * 10).astype(int).tolist()
+        if fid in ('w426116870', 'w178788150'):
+            # Join the end faces squarely. At the unmodified angle the
+            # outer edge of a tyre crosses a 22 cm triangle of bare ground.
+            # Preserve the surveyed joints. Bend only the last 12 metres.
+            front = fid == 'w178788150'
+            x, z = pts[0 if front else -1]
+            sign = 1 if front else -1
+            pts.insert(1 if front else -1, [x+90*sign, z-80*sign])
         if t.get('oneway') == '-1':
             pts.reverse()
         for (tx, tz), p, prev, nxt in split(pts, 500):

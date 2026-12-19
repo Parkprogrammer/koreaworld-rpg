@@ -9,6 +9,8 @@ import * as runtimeThree from '../../src/three-ns.js';
 import { ambRand, classWeight, createAmbientSim } from '../../public/npc/ambient-crowd.js';
 import * as land from '../../public/app-ext/north-land.js';
 import { verifyShelters } from './verify-stops.mjs';
+import { checkCrossings } from './verify-crossings.mjs';
+import { verifyTrolley } from './verify-trolley.mjs';
 import { facade, verifyCounters } from './verify-fronts.mjs';
 import { loadNorth } from '../../public/app-ext/north-world.js';
 import { service } from '../../public/app-ext/north-transit.js';
@@ -17,7 +19,7 @@ import { possible, regionTravel } from '../../src/region-travel.js';
 const { seaWalk, shore, front } = land;
 import { createKoreaStreamer } from '../../src/korea-stream.js';
 import { decodeChunk, decodeTerrainTile } from '../../src/chunk-decode.js';
-import { ChunkCollider, sampleTri } from '../../src/streamer.js';
+import { ChunkCollider, sampleTri, pointInPoly } from '../../src/streamer.js';
 const read = path => readFileSync(new URL('../../public/' + path, import.meta.url));
 // Check every content-addressed shard, including the ones outside the demo cities.
 const inflate = name => inflateRawSync(read('north/'+name+'.bin'));
@@ -44,7 +46,7 @@ for (const layer of layers) {
 }
 assert.equal(all.size,0);
 console.log(active.size,'verified pages');
-const central=new Set(['study','arch','station','juche']);
+const central=new Set(['study','arch','station','juche','rungrado','ryugyong']);
 const movingParts=new Map();
 const crowns=new Map();
 const streams = new Map(), platforms=new Map(), details=new Map(), counts=new Map();
@@ -147,8 +149,8 @@ assert.deepEqual(new Set(details.values()),new Set(
 console.log(details.size,'near model files verified');
 const requests = [];
 globalThis.fetch = async path => {
-  requests.push(path);
-  try { return new Response(read(path)); }
+  requests.push(String(path));
+  try { return new Response(path instanceof URL && path.protocol==='file:'?readFileSync(path):read(path)); }
   catch { return new Response(null, { status: 404 }); }
 };
 const manifest = JSON.parse(read('chunks/manifest.json'));
@@ -279,6 +281,7 @@ const local = await loadNorth({ toXZ:xy, scene, land,
   loadTransit:()=>import('../../public/app-ext/north-transit.js'),
   loadStops:()=>import('../../public/app-ext/north-stops.js'),
   loadHeritage:async name=>{
+    if(name==='north-trolley.js')return import('../../public/app-ext/north-trolley.js');
     const {paintHeritage,animateRides}=await import('../../public/app-ext/'+name);
     return {animateRides,paintHeritage(g,cell,lamps,art) {
       const painted=paintHeritage(g,cell,lamps,art);
@@ -341,6 +344,10 @@ for (const id of ['kaesimTemple','namdae','station','square','walkway','wonsan',
   await local.prime(p.x,p.z,collider);
   local.update(p,new Map(),collider);
   assert.deepEqual(scene.children.filter(v=>v.visible && !v.name.startsWith('KP ')).map(v=>v.name),p.pack?[]:[city]);
+  if(id==='square'){
+    assert(!requests.includes('north/trolley.bin'));
+    assert(!requests.includes('north/trolley-cars.bin'));
+  }
   if(id==='kaesimTemple'){
     assert(requests.includes('north/kaesim.bin'));
     assert(requests.includes(details.get(id)));
@@ -490,6 +497,14 @@ async function checkApproach(p,x,z,y,yaw,pitch) {
   // when the terrain and staircase are completely clear.
   scene.updateMatrixWorld(true);
   const ray=new THREE.Raycaster(), delta=new THREE.Vector3(-dx,focus-eye,-dz);
+  // The nearest site cell must retain every nearby obstacle, including
+  // the same geometry after an asynchronous pack replacement.
+  assert.ok(collider.siteWalls?.length,'Missing camera walls '+p.key);
+  for(const b of boxes){
+    if(!b._landmark || b.x0>x+9 || b.z0>z+9 || b.x1<x-9 || b.z1<z-9)continue;
+    const id=Math.floor((b.x0+b.x1)/128)*65536+Math.floor((b.z0+b.z1)/128);
+    assert.ok(collider.siteWalls.some(map=>map.get(id)?.includes(b)),'Stale camera wall '+b.name);
+  }
   ray.far=delta.length()-.15;
   ray.set(new THREE.Vector3(x+dx,eye,z+dz),delta.normalize());
   const hit=ray.intersectObjects(scene.children,true).find(h=>h.object.visible && h.object.parent.visible);
@@ -593,6 +608,10 @@ async function checkPromenades(p,collider,px,pz,traffic) {
   assert.equal(net,lookup(),'walkers must retain the same network between frames');
   assert.equal(net.chs.length,p.walks.length);
   for(const [k,ch] of net.chs.entries()) {
+    // Walking towards a side path must not evict its network.
+    const here=[];
+    local.addPromenades(here,ch.x,ch.z);
+    assert.ok(here.includes(net),'Path outside crowd range at '+[p.key,k]);
     assert.ok(ch.groundDelay>0 && ch.groundDelay<=.1);
     assert.ok(ch.kp && ch.l>0 && ch.u.at(-1)===ch.l && ch.p.length===ch.u.length*2);
     for(const links of [ch.n0,ch.n1])for(const [next,e,cross] of links) {
@@ -643,7 +662,7 @@ for(const p of Object.values(sites).filter(s=>!s.pack)){
   await local.prime(x,z,collider);
   local.update({x,z},new Map(),collider);
   const y=local.deck(x,z)??await groundAt(x,z);
-  const lanes=p.walks||p.key==='arch'?[]:null;
+  const lanes=[];
   const nearby=await streetBuildings(x,z,lanes);
   for(let i=0;i<=28;i++) {
     const back=i*.25*Math.cos(pitch);
@@ -652,8 +671,8 @@ for(const p of Object.values(sites).filter(s=>!s.pack)){
   }
   nearby.addExtra(boxes);
   assert.ok(Number.isFinite(y) && !nearby.push({x,z},.35,y+.5),'Blocked view at '+p.key);
+  checkKerb(p,lanes,x,z,yaw,pitch);
   if(central.has(p.key)) {
-    checkKerb(p,lanes,x,z,yaw,pitch);
     await checkSurface(p);
     assert.ok(details.has(p.key) && counts.get(p.key)[1]>counts.get(p.key)[0]*2,p.key);
     // Test the top against the walking camera after the ground raises
@@ -737,7 +756,7 @@ for(const p of heritage) {
   const field=decodeTerrainTile(await w.buildTerrain(Math.floor(x/1000),Math.floor(z/1000)));
   const y=local.deck(x,z) ?? sampleTri(field.heights,field.n,field.n,field.x0,field.z0,field.cell,x,z,field.cover);
   assert.ok(Number.isFinite(y));
-  const traffic=p.walks?[]:null,nearby=await streetBuildings(x,z,traffic);
+  const traffic=[],nearby=await streetBuildings(x,z,traffic);
   for(let i=0;i<=28;i++) {
     const back=i*.25*Math.cos(pitch),at={x:x+back*Math.sin(yaw),z:z+back*Math.cos(yaw)};
     assert.ok(!nearby.push(at,.34),'Street building at '+[p.key,i*.25]);
@@ -762,6 +781,44 @@ for(const p of heritage) {
     displayHour=12;
     await checkStairs(p,nearby,0,37.5,19,2.04);
     await checkStairs(p,nearby,-3.7,-26.5,-17.1,2.04);
+  }
+  if(p.grassEstimated) {
+    assert.ok(p.estimated && new Set(p.grassEstimated).size===p.grassEstimated.length);
+    for(const i of p.grassEstimated)assert.ok(p.pads[i] && i>=0 && Number.isInteger(i));
+  }
+  if(['kangso','sunchonDongam','anhakTombs'].includes(p.key)) {
+    assert.ok(p.grassEstimated.includes(0));
+    const [u,v]=world(p,...p.pads[0]);
+    const f=decodeTerrainTile(await w.buildTerrain(Math.floor(u/1000),Math.floor(v/1000)));
+    const j=Math.round((v-f.z0)/f.cell)*f.n+Math.round((u-f.x0)/f.cell);
+    assert.equal(f.cover[j],2,'Bare concrete around '+p.key);
+  }
+  if(p.key==='mansuBridge')await checkCrossings(w,manifest,local,p,world,boxes);
+  if(p.key==='songdowonLake') {
+    await checkCrossings(w,manifest,local,p,world,boxes);
+    await crossSite(p,nearby,[[70.32,95.54,0.078],[74.3,93.29,0.098],[74.3,75.34,0.098],[78.74,75.34,0.106]]);
+    await crossSite(p,nearby,[[71.667,46.145,0.074],[73.011,49.09,0.098],[74.42,52.26,0.098],[74.3,57.87,0.098],[74.3,77.5,0.098],[74.3,93.29,0.098],[74.3,106,0.098],[74.84,111.2,0.098],[77,119.45,0.098],[81.26,131.53,0.098],[84.12,136.66,0.098],[89,142.15,0.098],[92.51,144.18,0.098],[97.8,146.35,0.098],[100.4,151.88,0.098],[101.89,155.61,0.098],[104.5,158.63,0.098],[109.45,158.33,0.098]]);
+    await crossSite(p,nearby,[[109.45,158.33,0.098],[112.99,155.18,0.098],[114.27,149.76,0.098],[114.84,132.43,0.098],[116.75,128.88,0.098],[119.86,125.52,0.098],[121.22,111.4,0.098],[121.71,105.73,0.098],[124.42,96.83,0.098],[128.29,93.1,0.098],[133.52,90.85,0.098],[149.7,84.31,0.098],[157.75,84.08,0.098],[159.56,82.01,0.098],[165.38,71.58,0.098],[171.61,63.59,0.098],[187.59,62.09,0.098],[197.87,63.19,0.098]]);
+    await crossSite(p,nearby,[[109.45,158.33,0.098],[111.74,162.86,0],[112.6,165.71,0],[114.77,168.73,0.098],[115.33,168.96,0.126]]);
+    await crossSite(p,nearby,[[115.33,168.96,0.126],[134.14,168.79,0.126],[145.13,168.79,0.126],[150.16,168.79,0.098],[153.84,171.4,0.098],[170.74,198.41,0.098],[193.69,220.4,0.098],[198.91,228.87,0.098]]);
+    await crossSite(p,nearby,[[195.41,223.26,0.098],[194.04,224.12,0.18],[192.31,225.22,0.18],[190.87,224.62,0.18],[189.52,224.16,0.18],[188.61,226.48,0.18],[190.07,228.4,0.18],[193.26,227.44,0.18],[192.51,225.11,0.18],[195.41,223.26,0.098]]);
+    await crossSite(p,nearby,[[115.33,168.96,0.126],[109.1,168.96,0.098],[106.42,172.5,0.098],[106.43,176.12,0.098],[109.61,187.16,0.098],[112.05,189.1,0.098],[124.19,194.93,0.098],[124.2,200.3,0.098],[125.29,207.49,0.098],[131.35,218.6,0.098],[131.64,231.8,0.098],[129.33,236.95,0.098],[129.45,238.25,0.098],[138.29,248.83,0.098],[146.17,258.02,0.098],[147.39,261.07,0.098],[146.99,263.17,0.098],[144.25,266.09,0.098],[137.96,266.16,0.098]]);
+    await crossSite(p,nearby,[[124.42,96.83,0.098],[129.33,97.5,0],[137.5,96.35,0.062],[146.8,94.52,0.062],[152.3,94.3,0.062],[158,94.53,0.062],[161.3,91,0.062],[163.71,86.52,0.062],[165.5,80.42,0.062],[176.4,78.45,0.062],[188.1,78.11,0.062],[193.88,83.38,0.062],[193.96,90.06,0.062]]);
+    await crossSite(p,nearby,[[191.8,110.6,0.062],[183.78,116.31,0.062],[181.68,121.63,0.062],[174.6,139.21,0.062],[165.99,141.06,0],[163.9,143.1,0.062]]);
+    // Preserve the height estimate flag on the two small park buildings.
+    // A dedicated model replaces the spurious 95 m tower at the aviary.
+    for(const [a,b,height] of [[196,179,4],[206,197,5.5],[235,259,0]]){
+      const [u,v]=world(p,a,b);
+      const raw=await w.buildChunk(Math.floor(u/500),Math.floor(v/500));
+      const found=decodeChunk(raw.raw).buildings.filter(q=>pointInPoly(u,v,q.pts));
+      if(!height) {
+        assert.equal(found.length,0,'Duplicate aviary shell');
+        assert.ok(nearby.push({x:u,z:v},.34,p.y+1));
+      }else{
+        assert.equal(found.length,1,[a,b,height]);
+        assert.ok(found[0].hEst && Math.abs(found[0].h-height)<.01,'Park pavilion '+[a,b]);
+      }
+    }
   }
   if (p.key==='kangso') {
     await crossSite(p,nearby,[[13,73.724,0.06],[13,69.42,0.06],[13,64.91,0.06],[13,60.47,0.06],[13,58.231,0.18]]);
@@ -975,28 +1032,38 @@ for(const p of heritage) {
   }
   if(p.key==='jangdok') assert.equal(local.deck(x,z),p.y);
   if(p.walks)await checkPromenades(p,nearby,x,z,traffic);
-  if(p.key==='taedongCinema')checkKerb(p,traffic,x,z,yaw,pitch);
+  checkKerb(p,traffic,x,z,yaw,pitch);
   await checkSurface(p);
   await checkApproach(p,x,z,y,yaw,pitch);
-  if(['pakyon','kuryongFalls','okryuValley','sangwon','ullim','suyang','rimyongsu'].includes(p.key)){
-    assert.equal(obj.material.customProgramCacheKey(),'north-falls');
+  if(['pakyon','kuryongFalls','okryuValley','sangwon','ullim','suyang','rimyongsu','pibongFalls'].includes(p.key)){
+    // Seasonal foliage can replace the mesh. Observe the live water material
+    // as motion is toggled, including the waterfall in the Pibong woods.
+    const water=scene.getObjectByName(p.name);
+    if(p.key==='pibongFalls'){
+      assert.ok(crowns.get(p.key)?.[1]);
+      assert.notEqual(water,obj);
+      assert.equal(obj.parent,null);
+      assert.equal(water.material.map,obj.material.map);
+      assert.notEqual(water.material,obj.material);
+    }
+    assert.equal(water.material.customProgramCacheKey(),'north-falls');
     const shader={...THREE.ShaderLib.lambert,uniforms:{}};
-    obj.material.onBeforeCompile(shader);
+    water.material.onBeforeCompile(shader);
     assert.match(shader.fragmentShader,/kpDrop.z>/);
     const {kpPatch,kpCrest,kpTime}=shader.uniforms;
     assert.ok(Number.isFinite(kpCrest.value));
     assert.ok(kpPatch.value instanceof Float32Array && kpPatch.value.length===4);
     const [u,v,width,height]=kpPatch.value;
     assert.ok(width>0 && height>0 && u>=0 && v>=0 && u+width<1 && v+height<1);
-    obj.material.onBeforeRender();
+    water.material.onBeforeRender();
     assert.ok(kpTime.value>=0 && kpTime.value<100);
     let disposed=0;
-    obj.material.addEventListener('dispose',()=>disposed++);
+    water.material.addEventListener('dispose',()=>disposed++);
     motion.matches=true;
     local.update({x,z},new Map(),collider);
     const still=scene.getObjectByName(p.name);
-    assert.equal(disposed,1);
-    assert.equal(still.material.map,obj.material.map,'Still water must reuse the atlas');
+    assert.equal(disposed,1,p.key);
+    assert.equal(still.material.map,water.material.map,'Still water must reuse the atlas');
     assert.notEqual(still.material.customProgramCacheKey(),'north-falls');
     motion.matches=false;
     local.update({x,z},new Map(),collider);
@@ -1016,6 +1083,7 @@ local.addPromenades(absent,sites.kumsusan.x,sites.kumsusan.z);
 assert.equal(absent.length,0);
 assert.equal(local.deck(...world(sites.mansu,0,28)),undefined);
 assert.equal(scene.children.length,0);
+assert.equal(collider.siteWalls,undefined);
 assert.ok(scene.children.every(group=>!group.visible));
 assert(!requests.includes('north/cars.bin'));
 const stops=JSON.parse(inflate('stops'));
@@ -1072,9 +1140,11 @@ assert.ok(before.distanceTo(parts[0].position)>10);
 for(const mesh of parts)assert.ok(mesh.position.y>12 && mesh.position.y<14);
 local.tramTracks([],0,0);
 assert.ok(!fleet.children.some(m=>m.visible));
+await verifyTrolley(local,scene,collider,JSON.parse(inflate('trolley')),requests);
 local.dispose();
 await Promise.resolve();
 assert.equal(closed,1);
+assert.equal(collider.siteWalls,undefined);
 delete globalThis.createImageBitmap;
 assert.equal(scene.children.length,0);
 assert.equal(boxes.length,0);

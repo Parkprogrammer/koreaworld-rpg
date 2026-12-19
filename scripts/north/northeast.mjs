@@ -44,13 +44,137 @@ function shrub(m,x,z,y,r,c=0x486840){
   if(r>.57)m.rect(x,z,r*1.41,r*1.41,y+1.13*r);
 }
 
-// Kaesim. The shared hip-and-gable profile is trimmed with painted wood,
-// white lattice and carved brackets particular to this courtyard.
-function eaves(m,w,d,y,h,c){
+// At Kaesim the ivory leaves have diagonal muntins, two low carved panels
+// and one continuous frame around the four leaves in the centre bay.
+const plum=0x683333;
+function hallDoors(m,x,z,w,y,leaves){
+  const l=x-w/2,r=x+w/2,t=y+2.62,b=y+.698;
+  if(!m.near){
+    for(let i=0;i<leaves/2;i++)panel(m,l+(2*i+1)*w/leaves,z,2*w/leaves,y,t,lattice,0xe6d5ba);
+    return;
+  }
+  m.box(x,z-.084,w+.29,.118,y-.05,t+.14,0x261f19);
+  m.box(x,z-.017,w+.165,.109,y-.02,t+.08,0x3a4843);
+  for(const X of [l-.104,r+.104])m.box(X,z+.052,.059,.092,y-.023,t+.121,0xbc875b);
+  for(const h of [y,t])m.box(x,z+.079,w+.095,.116,h-.04,h+.044,0xc9c1a5);
+  m.box(x,z+.06,w+.292,.14,t+.073,t+.141,0xbb835a);
+  const step=w/leaves;
+  for(let j=0;j<=leaves;j++){
+    const X=l+j*step;
+    m.box(X,z+.08,.077,.12,y+.03,t-.03,0xe2dcc9);
+    if(j===leaves)break;
+    const centre=X+step/2;
+    for(let i=0;i<2;i++){
+      const low=y+.069+i*.301;
+      panel(m,centre,z+.053,step-.101,low,low+.254,patch(66,4,48,29),0x9d896c);
+      m.box(centre,z+.094,step-.06,.097,low+.246,low+.304,0xcfc6ae);
+    }
+    // Bars end at the rebate rather than crossing the leaf stiles. Alternate
+    // the weaving depth by one unit of the packed mesh's 2 cm grid.
+    const a=X+.025,u=step-.05,v=t-b-.036;
+    for(const side of sides){
+      const Z=z+(side<0?.071:.095);
+      for(let d=.056;d<u+v-.05;d+=.117){
+        const left=max(0,d-v),right=min(u,d);
+        if(right-left<.057)continue;
+        const p=(q,h)=>[a+(side>0?q:u-q),b+d-q+h,Z];
+        m.face(p(left,0),p(right,0),p(right,.024),p(left,.024),side>0?0xb0b09a:0xc1c5ae);
+      }
+    }
+    const X1=X+(j%2?.086:step-.086);
+    m.box(X1,z+.148,.067,.058,y+1.16,y+1.295,0x45382e);
+    for(const k of [0,1]){
+      const u=X+(j%2?step-.088:.088),h=y+.923+k*1.023;
+      m.box(u,z+.149,.108,.042,h,h+.058,0x635342);
+    }
+  }
+}
+
+// The two side bays carry two intermediate brackets each. The wider centre
+// bay has three. All dimensions here are estimates from the courtyard view.
+function hallFrieze(m,xs,z,y){
+  for(let i=1;i<xs.length;i++){
+    const a=xs[i-1],b=xs[i],n=i===2?4:3,u=(b-a)/n;
+    for(let j=0;j<n;j++){
+      const x=a+(j+.5)*u;
+      panel(m,x,z+.232,u-.03,y,y+.321,lotus,0xc1a489);
+      panel(m,x,z+.235,u-.055,y+.396,y+.84,leaf,0x937452);
+      if(!j)continue;
+      const X=a+j*u;
+      for(let k=0;k<3;k++){
+        const w=.296+.182*k,h=y+.322+.198*k;
+        m.box(X,z+.374,w,.224,h,h+.172,k%2?0x78503b:0x4e5442);
+        m.beam([X,h+.048,z+.26],[X,h+.187,z+.704+.159*k],.159,0x724331);
+        panel(m,X,z+.743+.159*k,.159,h+.107,h+.276,patch(199,6,24,23),0xdfb990);
+      }
+      for(const s of sides){
+        m.beam([X,y+.473,z+.447],[X+s*.408,y+.851,z+.574],.102,0xad8356);
+        m.box(X+s*.27,z+.576,.132,.492,y+.766,y+.947,0x5f553b);
+      }
+    }
+  }
+  for(const t of [y-.042,y+.319,y+.895]){
+    m.box(0,z+.207,12.56,.21,t,t+.066,0x945e3e);
+  }
+}
+
+// Courses meet the hip at progressively shorter lengths. Interpolate
+// the same six segments and fold as the shared paljak roof.
+function frontTiles(m,w,d,y,h){
+  const inset=min(w*.245,d*.25);
+  const point=(x,v)=>{
+    const t=abs(x)*3/(w/2-inset*min(1,v/.49)),i=min(2,Math.floor(t));
+    const a=((i+1-t)*i**4+(t-i)*(i+1)**4)/81;
+    return [x,y+h*(v*(.58+.42*v)+(.22-.113*v)*a),d/2*(1-v)];
+  };
+  const ridge=w/2-inset;
+  for(let i=0;i<48;i++){
+    const x=w*((i+.5)/48-.5),a=point(x,0),X=x*.916;
+    const t=min(1,(w/2-abs(x))/(inset-abs(x-X)));
+    const b=point(x+(X-x)*t,.49*t);
+    const joints=[[a,b]];
+    if(abs(X)<ridge-.1)joints.push([b,point(X,1)]);
+    for(const [u,v] of joints){
+      const left=([x,y,z])=>[x-.067,y+.026,z];
+      const cap=([x,y,z])=>[x,y+.099,z];
+      const right=([x,y,z])=>[x+.067,y+.026,z];
+      m.face(left(u),left(v),cap(v),cap(u),0x878575);
+      m.face(cap(u),cap(v),right(v),right(u),0x9a9986);
+    }
+    const [,top,z]=a;
+    m.beam([x,top-.104,z-.225],[x,top-.144,z+.105],.149,0x565748,6);
+    panel(m,x,z+.121,.151,top-.218,top-.078,patch(199,6,24,23),0xd4c294);
+    m.beam([x*.716,y-.827,z*.685],[x,top-.328,z],.117,0x684631);
+    panel(m,x,z+.022,.122,top-.402,top-.282,patch(65,3,24,29),0xc59672);
+  }
+}
+// The small white hall next to Daeungjeon has a single peaked roof.
+function smallRoof(m,w,d,y,h){
+  for(let k=0;k<4;k++)m.frame(0,0,k*PI/2,()=>{
+    const W=(k%2?d:w)/2,D=(k%2?w:d)/2,n=m.near?8:4;
+    const e=u=>[W*u,y+.263*u**4,D],b=u=>[W*u*.46,y+h*.36+.12*u*u,D*.46],tip=[0,y+h,0];
+    for(let j=0;j<n;j++){
+      const u=2*j/n-1,v=2*(j+1)/n-1,a=e(u),c=e(v);
+      if(!m.near){m.tri(a,c,tip,slate,TEX.tile);continue;}
+      m.face(a,c,b(v),b(u),slate,TEX.tile);
+      m.tri(b(u),b(v),tip,0x74756f,TEX.tile);
+      const lower=([x,y,z])=>[x,y-.167,z];
+      m.face(lower(a),lower(c),c,a,0x46443b);
+      m.face([u*W*.5,y-.49,D*.46],[v*W*.5,y-.49,D*.46],lower(c),lower(a),0x63523a);
+      m.beam([u*W*.5,y-.538,D*.46],lower(a),.088,0xa99b7a);
+    }
+    if(m.near){
+      m.beam(e(1),b(1),.16,0x8a8a78);
+      m.beam(b(1),tip,.142,0x838675);
+    }
+  });
+  if(m.near)m.ring(0,0,.21,.21,y+h-.07,.11,.11,y+h+.185,0x524d40,8);
+}
+function eaves(m,w,d,y,h,c,principal=false){
   templeCraft.roof(m,w,d,y,h,{color:c});
   if(!m.near)return;
   for(const s of sides){
-    const n=Math.round(w/(s<0 ? .7 : h>2.5 ? .42 : .59));
+    const n=principal&&s>0?0:Math.round(w/(s<0 ? .7 : h>2.5 ? .42 : .59));
     for(let i=0;i<n;i++){
       const v=(i+.5)*2/n-1,x=v*w/2,t=y+h*.22*v**4;
       m.beam([x*.78,y-.71,s*d*.365],[x,t-.28,s*d*.5],.101,0xcab996);
@@ -65,6 +189,7 @@ function eaves(m,w,d,y,h,c){
     m.box(s*a,0,.17,.27,y+h*1.095,y+h*1.085+.28,0x4c5055);
     m.beam([s*(a-.35),y+h*1.08,0],[s*(a+.095),y+h*1.1+.25,0],.118,0x6f716b);
   }
+  if(principal)frontTiles(m,w,d,y,h);
 }
 function bracket(m,x,z,y,s){
   m.box(x,z,.6,.52,y,y+.24,crimson);
@@ -78,27 +203,28 @@ function bracket(m,x,z,y,s){
   }
   panel(m,x,z+s*1.17,.192,y+.48,y+.898,leaf);
 }
-function colonnade(m,W,D,floor,eave,xs){
-  const upper=eave-.94;
+function colonnade(m,W,D,floor,eave,xs,principal=false){
+  const upper=eave-.94,post=principal?plum:0x873f33;
   m.box(0,0,W+.51,D+.52,upper+.35,eave-.24,0x6c5742);
   for(const s of sides){
     const z=s*D*.5;
     m.box(0,z,W+.51,.38,upper-.11,upper+.52,green);
     m.box(0,z,W+.36,.47,upper+.39,upper+.58,crimson);
-    if(m.near)for(let i=1;i<xs.length;i++){
+    if(m.near&&principal&&s>0)hallFrieze(m,xs,z,upper-.714);
+    else if(m.near)for(let i=1;i<xs.length;i++){
       const a=xs[i-1],b=xs[i];
       panel(m,(a+b)/2,z+s*.224,b-a,upper+.02,upper+.41,lotus);
     }
     m.box(s*W*.5,0,.38,D+.35,upper-.14,upper+.46,green);
     for(const x of xs){
       if(!m.near){
-        m.box(x,z,.397,.397,floor,upper,crimson);
-        m.box(x,z,.87,.86,upper-.28,upper+.18,green);
+        for(const k of sides)m.face([x-.199,floor,z-k*.2],[x+.199,floor,z+k*.2],
+          [x+.199,upper,z+k*.2],[x-.199,upper,z-k*.2],post);
         continue;
       }
       m.disc(x,z,.296,floor,floor+.18,0xa19786,6);
-      m.ring(x,z,.217,.217,floor+.18,.192,.192,upper-.11,crimson,8);
-      m.disc(x,z,.23,upper-.44,upper-.14,green,6);
+      m.ring(x,z,.217,.217,floor+.18,.192,.192,upper-.11,post,8);
+      m.disc(x,z,.23,upper-.44,upper-.14,principal?0x655444:green,6);
       bracket(m,x,z,upper-.26,s);
     }
   }
@@ -109,36 +235,57 @@ function sanctuary(m,width,depth,top,shaft,rise,bays,principal=false){
   const xs=bays===3?[-W/2,-W*.191,W*.191,W/2]:Array.from({length:bays+1},(_,i)=>W*(i/bays-.5));
   deck(m,0,0,width-.52,depth-.28,top,0xb6ac9b);
   steps(m,0,(depth-.28)/2,principal?3.36:2.38,Math.round(top/.17),top);
-  m.box(0,0,W-.19,D-.29,top,wall+.74,principal?0x73332a:0xd7cdb8);
-  m.rect(0,0,W+.21,D+.04,eave);
-  colonnade(m,W,D,top,eave,xs);
+  // Keep a continuous passage between each outer post and the recessed
+  // doors. The stairs still end at the same point on the stone platform.
+  const porch=principal?0:bays===1?.55:1.42,front=D/2-porch;
+  m.box(0,-porch/2,W-.19,D-.29-porch,top,wall+.74,principal?0x502b29:0xdad3be);
+  m.rect(0,-porch/2,W+.21,D+.04-porch,eave);
+  colonnade(m,W,D,top,eave,xs,principal);
+  if(porch){
+    for(const x of xs)m.rect(x,D/2,.46,.46,eave);
+    if(m.near){
+      pavement(m,0,front+porch*.54,W,porch+.21,top+.024,0x886646);
+      for(let z=.21;z<porch;z+=.204){
+        pavement(m,0,front+z,W,.032,top+.044,0x4b372a);
+      }
+      m.box(0,front,W,.127,top+.098,top+.225,0x663626);
+      for(const x of xs)m.box(x,front,.148,.159,top+.081,wall+.373,0x773627);
+    }
+  }
   for(let i=1;i<xs.length;i++){
-    const w=xs[i]-xs[i-1],n=principal&&i===2?2:1;
-    for(let j=0;j<n;j++){
-      const x=xs[i-1]+(j+.5)*w/n,b=principal?(n===2?w*.41:w*.61):w*.64;
-      panel(m,x,D/2+.009,b,top+.16,wall-.21,lattice);
+    const w=xs[i]-xs[i-1],x=(xs[i-1]+xs[i])/2;
+    if(principal)hallDoors(m,x,D/2-.036,w*(i===2?.743:.54),top+.095,i===2?4:2);
+    else{
+      const b=w*.64;
+      panel(m,x,front+.009,b,top+.16,wall-.21,lattice,0xb3b897);
       if(m.near){
-        for(const k of sides)m.box(x+k*b*.5,D/2+.05,.098,.12,top+.105,wall-.16,0xe5d7bb);
-        m.box(x,D/2+.062,b+.18,.13,top+.077,top+.18,0xb3a68e);
-        m.box(x,D/2+.047,b+.22,.11,wall-.26,wall-.13,0xdcd1b4);
-        m.box(x,D/2+.107,.137,.108,top+.93,top+1.04,0x795937);
+        for(const k of sides)m.box(x+k*b*.5,front+.05,.098,.12,top+.105,wall-.16,0x6c5941);
+        m.box(x,front+.062,b+.18,.13,top+.077,top+.18,0xb3a68e);
+        m.box(x,front+.047,b+.22,.11,wall-.26,wall-.13,0x75553f);
+        m.box(x,front+.107,.137,.108,top+.93,top+1.04,0x795937);
       }
     }
     if(m.near){
-      const x=(xs[i-1]+xs[i])/2;
       m.box(x,-D/2,w-.33,.14,top+.09,top+.25,crimson);
       panel(m,x,-D/2-.082,w*.53,top+1.11,wall-.3,lattice,0xaaa58d);
     }
   }
   for(const s of sides){
-    for(let k=0;k<3;k++)m.box(s*W*.49,0,.19,D,top+.14+k*shaft*.42,top+.27+k*shaft*.42,crimson);
-    m.box(s*W*.49,0,.17,.18,top,wall,crimson);
+    if(!m.near)continue;
+    for(let k=0;k<3;k++)m.box(s*W*.49,-porch/2,.19,D-porch,top+.14+k*shaft*.42,top+.27+k*shaft*.42,principal?plum:crimson);
+    m.box(s*W*.49,0,.17,.18,top,wall,principal?plum:crimson);
+    if(porch&&bays>1)m.frame(s*(W/2+.036),-.726,-s*PI/2,()=>{
+      m.box(0,.026,1.021,.09,top+.651,top+1.695,0x5b3f2b);
+      panel(m,0,.09,.899,top+.744,top+1.609,lattice,0xb4ba98);
+    });
   }
   if(principal){
-    m.box(0,D/2+.57,2.67,.22,wall-.54,wall+.54,0x713c2a);
-    panel(m,0,D/2+.704,2.58,wall-.493,wall+.495,patch(65,38,121,47));
+    m.box(0,D/2+1.163,1.88,.153,wall-.066,wall+.683,0x713c2a);
+    panel(m,0,D/2+1.26,1.835,wall-.036,wall+.651,patch(65,38,121,47));
+    if(m.near)for(const k of sides)m.box(k*.637,D/2+.786,.126,.837,wall+.39,wall+.71,0x59432a);
   }
-  eaves(m,width+.48,depth+.63,eave,rise,principal?0x736d5e:slate);
+  if(bays===1)smallRoof(m,width+.48,depth+.63,eave,rise);
+  else eaves(m,width+.48,depth+.63,eave,rise,principal?0x817e72:slate,principal);
 }
 function courtRail(m,x,z,w){
   m.box(x,z,w,.18,.81,.97,0x803c30);
@@ -163,6 +310,66 @@ function courtPavilion(m){
   for(const x of [-7.61,-2.81,2.81,7.61])for(const s of sides)m.rect(x,s*3.68,.49,.49,4.69);
   eaves(m,20.21,11.91,5.25,2.81,0x67655b);
 }
+function hallBank(m,s){
+  const l=1.849*s,r=7.43*s;
+  const rim=(t,v)=>[l+(r-l)*t,.687-.739*v+(v===1?.018*sin(t*17):0),4.144+2.33*v];
+  const n=m.near?9:1;
+  for(let i=0;i<n;i++){
+    const t=i/n,u=(i+1)/n;
+    m.face(rim(t,0),rim(u,0),rim(u,1),rim(t,1),tint(0x759046,1+.048*cos(i*5+s)));
+    if(m.near){
+      const x=l+(r-l)*(t+u)*.5;
+      m.box(x,6.48,abs(r-l)/n-.021,.129,-.18,.056+.019*sin(i*3),i%2?0xb3a68c:0xc7b899);
+    }
+  }
+  for(const x of [l,r])m.tri([x,-.2,4.144],[x,.687,4.144],[x,-.05,6.474],0x6b713d);
+  m.rect((l+r)/2,5.309,abs(r-l),2.33,.694);
+  const u=6.29*s;
+  if(!m.near){
+    m.beam([u,.323,4.794],[u,1.45,4.823],.122,0x65503a);
+    m.foliage(()=>m.ring(u,4.87,.86,.72,.774,.384,.335,1.588,0x5b763c,5));
+    return;
+  }
+  const x=1.772*s;
+  m.beam([x,1.059,4.146],[x,.056,6.754],.194,0xc3b599);
+  m.box(x,6.741,.21,.228,-.147,.261,0xc9c1a9);
+  m.rect(x,5.425,.21,2.77,1.13);
+  // The shrubs sit at the ends of the turf bank, leaving the raised lawn open.
+  for(let i=-1;i<=1;i++)m.beam([u,.431,4.792],[u+.36*i,1.213,4.78+.14*i],.083,0x65503a);
+  m.foliage(()=>{
+    for(let j=0;j<8;j++){
+      const a=j*2.391+s,t=j?1.061+.188*sin(a*1.52):1.469;
+      const X=u+(j?.482:0)*cos(a),Z=4.884+(j?.415:0)*sin(a);
+      const c=tint(0x59723d,.938+.147*cos(a));
+      m.ring(X,Z,.26,.22,t-.361,.44,.385,t,tint(c,.814),5,null,a);
+      m.ring(X,Z,.44,.385,t,.221,.204,t+.28,c,5,tint(c,1.19),a);
+    }
+  });
+}
+function courtNotice(m){
+  const x=-2.38,z=6.87;
+  m.box(x,z,1.286,.498,-.184,.138,0x38665a);
+  m.box(x,z,.957,.187,.138,1.195,0x43685c);
+  m.rect(x,z,1.306,.52,1.275);
+  if(!m.near)return;
+  m.box(x,z,1.083,.236,.401,1.207,0xeee3cd);
+  m.box(x,z,1.236,.374,1.207,1.266,0x2e6557);
+  m.box(x,z+.193,1.192,.054,1.202,1.246,0x985239);
+  m.box(x,z,.076,.243,1.266,1.315,0x516865);
+  for(const s of sides)m.box(x+s*.526,z,.055,.284,.137,1.237,0x287257);
+  m.box(-1.615,6.434,.173,.153,.02,1.042,0xe4dcc5);
+  m.box(-1.615,6.434,.202,.179,1.042,1.091,0xd5c6b0);
+  m.rect(-1.615,6.434,.224,.209,1.09);
+  for(let i=0;i<5;i++){
+    const t=.867-i*.134;
+    m.face([-1.644,t,6.533],[-1.581,t,6.533],[-1.589,t+.056,6.533],[-1.631,t+.08,6.533],0x995445);
+  }
+  // Indicate the lines of the notice without transcribing an uncertain text.
+  for(let j=0;j<7;j++){
+    const w=j?.867-.086*sin(j*4):.361,y=1.038-j*.088;
+    m.face([x-w/2,y,z+.149],[x+w/2,y,z+.149],[x+w/2,y+.027,z+.149],[x-w/2,y+.027,z+.149],j?0x998b78:0x8c4934);
+  }
+}
 export function kaesimTemple(m){
   // Pale aggregate in the open yard runs to uneven margins at the trees.
   if(m.near){
@@ -173,7 +380,7 @@ export function kaesimTemple(m){
       return [x,-.112,z];
     };
     for(let j=0;j<23;j++)for(let i=0;i<10;i++){
-      const c=tint(0xf2dbaf,.986+.014*sin(i*8.72-j*1.71));
+      const c=tint(0xebd7b0,.986+.014*sin(i*8.72-j*1.71));
       m.face(boundary(i,j+1),boundary(i+1,j+1),boundary(i+1,j),boundary(i,j),c,ink,stone);
     }
   }else pavement(m,-1.11,21.84,38.98,50.3,-.112,0xd4c096);
@@ -182,18 +389,10 @@ export function kaesimTemple(m){
   m.frame(10.55,14.2,77.65*DEG,()=>sanctuary(m,14.51,9.57,.51,2.43,2.16,4));
   m.frame(10.82,1.16,-.042,()=>sanctuary(m,4.77,4.26,.34,1.91,1.24,1));
   m.frame(-.34,35.95,6.54*DEG,()=>courtPavilion(m));
-  for(const s of sides){
-    m.box(s*4.72,5.27,5.42,2.13,-.35,.12,0x779453);
-    m.rect(s*4.72,5.27,5.42,2.13,.42);
-    for(let i=0;i<4;i++)shrub(m,s*(2.61+i*1.36),5.38,.11,.47+.122*sin(i+s));
-  }
-  // A low tablet beside the central stair in the survey photos.
-  m.box(-2.38,6.87,1.17,.48,-.18,.13,0x54604a);
-  m.box(-2.38,6.87,1.01,.21,.13,.98,0xb7ac9b);
-  panel(m,-2.38,6.993,.94,.21,.91,stone,0xc0bb9c);
-  m.rect(-2.38,6.87,1.13,.41,.94);
-  if(m.near)for(let i=0;i<7;i++)m.box(-2.38,7.026,i ? .69 : .45,.048,.82-i*.082,.852-i*.082,0x574d40);
-  for(const [x,z,h,a]of [[-20,-1,10,7],[-12,-7,9,61],[2,-10,11,75],[8,-7,7,39],[19,2,9,102],[22,21,8,96],[-22,26,9,147],[20,35,8,37],[-17,39,7,64]])
+  for(const s of sides)hallBank(m,s);
+  courtNotice(m);
+  for(const [x,z,h,a]of [[-20,-1,10,7],[-12,-7,9,61],[2,-10,11,75],[8,-7,7,39],[19,2,9,102],[22,21,8,96],
+    [-22,26,9,147],[20,35,8,37],[-17,39,7,64],[-7.9,-13.6,13.2,35],[-3.6,-9.9,11.7,18],[6.8,-14.8,12.3,59],[13,-8.5,11.8,63]])
     templeCraft.gardenPine(m,x,z,-.14,h,a);
 }
 
