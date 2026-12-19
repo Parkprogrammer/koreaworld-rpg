@@ -193,10 +193,9 @@ function laneTable(e, list, deck) {
   for (let i = 0; i < n; i++) ref[i] /= m;
   // A deck or expressway table must sit on its own carriageway.
   if (deck && (n > 6 || ref.some(v => abs(v) > e.w*.5+1.5))) return null;
-  // Lane i keeps its place across the edge: in every bin it takes the
-  // surveyed centre nearest to its mean offset. Counting from the left in
-  // each bin renumbered the lanes wherever a turn pocket opened on the
-  // left, so cars slid a whole lane sideways without looking.
+  // Follow the ordered group even when it drifts more than a lane width
+  // across the edge. Use the mean offsets only to distinguish extra
+  // turn pockets from the through lanes.
   // The surveyed links step by 0.1 to 0.5 m between bins. Fill the gaps,
   // smooth over 25 m and read between bin centres, or every car follows
   // the steps with a little sideways twitch (traffic-natural slip).
