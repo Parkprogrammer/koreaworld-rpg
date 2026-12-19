@@ -1,6 +1,5 @@
 // 서울시 버스 노선,배차 기반 AI 시내버스 + 도로 그래프 기반 AI 차량 및 신호등 연동
 import { inCgcBand } from '../cheonggyecheon.js';
-import roundabouts from './roundabouts.json' with { type: 'json' };
 import { busDisplay } from './bus-display.js';
 import { BOARD_RADIUS, WAVE_RADIUS, canWaveToBus, waveToBus, stepBusDoors, frameBusExit } from './bus-call.js';
 import * as THREE from '../three-ns.js';
@@ -25,6 +24,14 @@ import { createBreakables } from './breakables.js';
 import { FleetSpecs } from '../fleet/specs.js';
 import { hypot as Mhypot } from '../hyp.js';
 export { wanted } from './street-life.js';
+
+// The browser gets the full set of arcs in the existing traffic request.
+// Node can also build a graph directly, before a scene has loaded a pack.
+let localArcs;
+if (!import.meta.env?.PROD && globalThis.process?.getBuiltinModule && import.meta.url.startsWith('file:')) {
+  const file = new URL(import.meta.url.replace(/\/src\/traffic\/index\.js.*$/, '/public/data/traffic-meta.json'));
+  localArcs = JSON.parse(process.getBuiltinModule('node:fs').readFileSync(file, 'utf8')).roundabouts;
+}
 
 export const loadTrafficPack = async url => {
   const [r, m] = await Promise.all([
@@ -293,7 +300,7 @@ export function buildRoadGraph(mapRoads, places, zones, mapOW, mapW, opt) {
   const kF = (x, z, s) => cellKey(Mfloor(x / s), Mfloor(z / s)), k4 = (x, z) => cellKey(Mround(x / 4), Mround(z / 4));
   // 청크에 남은 원호를 복원한다. 다른 지역이나 버전의 그래프에는 적용하지 않는다.
   const arcs = new Map(), extra = [], links = [], ringOf = new Map();
-  for (const [radius, approaches, ...rows] of roundabouts) {
+  for (const [radius, approaches, ...rows] of getTrafficMeta().roundabouts || localArcs || []) {
     if (!rows.every(([i, , , x, z]) => i < 0 || (mapRoads?.[i] && Mhypot(mapRoads[i][2] - x, mapRoads[i][3] - z) < 1.3))) continue;
     links.push(...approaches);
     for (const [i, ...road] of rows) {
@@ -3856,10 +3863,17 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
     },
   };
   const apLoad = () => apP ??= import(/* @vite-ignore */ rxUrl.replace('regional.js', 'autopilot.js')).then(m => { APM = m.createAutopilot(apX); }, () => {});
+  let apPending;
   function autopilot(on, gx, gz) {
+    apPending = null;
     if (APM) return APM.set(on, gx, gz);
     if (on === false) return false;
-    apLoad().then(() => APM?.set(true, gx, gz));
+    const ticket = apPending = {};
+    apLoad().then(() => {
+      if (ticket !== apPending) return;
+      apPending = null;
+      APM?.set(true, gx, gz);
+    });
     return true;
   }
 
@@ -3883,7 +3897,7 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
   }
   return {
     siren,
-    root, graph, agents, parked, wanted, update, pedLight, pedGo, get restStops() { return RST; }, get lotGates() { return LG; }, autopilot, get autopiloting() { return !!APM?.on; }, get apm() { return APM; }, breakables, setBreakableLayers: l => breakables.setLayers(l), nearestBus, toggleBusRide, readySignals, readySignalGlb, readyBusStops, readyRoadNames, readyIntersections,
+    root, graph, agents, parked, wanted, update, pedLight, pedGo, get restStops() { return RST; }, get lotGates() { return LG; }, autopilot, get autopiloting() { return !!apPending || !!APM?.on; }, get apm() { return APM; }, breakables, setBreakableLayers: l => breakables.setLayers(l), nearestBus, toggleBusRide, readySignals, readySignalGlb, readyBusStops, readyRoadNames, readyIntersections,
     onTeleport(pos, sliced) { wanted.interrupt(); ridingAgent = null; lastLightPx = NaN; pkSX = pos.x; pkSZ = pos.z; pkX = NaN; spQ = null; if (sliced) { tpQ = { x: pos.x, z: pos.z, f: 2 }; slicedGame = graph.sliced = 1; krArr = simTime; return; } refreshRegional(pos.x, pos.z); initSpawn(pos.x, pos.z); },
     // 간선 끝 신호의 차량 신호값(SIGNAL_VEH), 신호 없으면 -1, 화살표가 있으면 음수 아닌 값에 +2
     tlS,

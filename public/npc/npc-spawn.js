@@ -14,7 +14,11 @@ const AK = {
 const meal = (k, h) => k === 'lunch_local' && h < 10 ? 'breakfast_local' : k === 'lunch_local' && h >= 16 ? 'dinner_local' : k; // 식사 칸 이름은 시각으로 (아침 10시 전, 저녁 16시 뒤)
 const CSS = `#koop-me{position:fixed;left:50%;top:max(84px,calc(env(safe-area-inset-top,0px) + 76px));transform:translate(-50%,-8px);z-index:45;width:min(400px,92vw);padding:16px 18px 14px;border-radius:18px;
 background:linear-gradient(160deg,#1b2333f2,#0e131cf5);color:#e5e7eb;box-shadow:0 18px 50px #0008;border:1px solid #ffffff1f;font:500 13px/1.5 system-ui,-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;opacity:0;transition:opacity .25s,transform .25s}
-#koop-me.on{opacity:1;transform:translate(-50%,0)}#koop-me .g{margin:0 0 10px;padding:0 0 10px;border-bottom:1px solid #ffffff14;color:#e9d5ff;font-size:12.5px;line-height:1.55}#koop-me .k{font-size:11px;font-weight:800;letter-spacing:.08em;color:#fbbf24}
+/* Opening the modal immediately moves focus. Paint the card then, even
+   when the first 3D frame stalls. Fade only on dismissal. */
+#koop-me.on{opacity:1;transform:translate(-50%,0);transition-property:transform}
+@media(prefers-reduced-motion:reduce){#koop-me,#koop-me.on{transition:none}}
+#koop-me .g{margin:0 0 10px;padding:0 0 10px;border-bottom:1px solid #ffffff14;color:#e9d5ff;font-size:12.5px;line-height:1.55}#koop-me .k{font-size:11px;font-weight:800;letter-spacing:.08em;color:#fbbf24}
 #koop-me h3{margin:2px 0 2px;font-size:19px;color:#fff}#koop-me .s{color:#9ca3af;font-size:12.5px}#koop-me .p{margin:8px 0 0;color:#cbd5e1;font-size:12.5px}
 #koop-me .n{margin:10px 0 0;padding:9px 11px;border-radius:11px;background:#ffffff0f;display:grid;grid-template-columns:auto 1fr;gap:2px 9px;align-items:center}
 #koop-me .n b{color:#fff}#koop-me .n i{font-style:normal;font-size:20px;grid-row:1/3}#koop-me .n small{color:#9ca3af}
@@ -24,7 +28,7 @@ body.mb-touch #koop-me{top:auto;bottom:calc(env(safe-area-inset-bottom,0px) + 16
 #koop-bd{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;z-index:44;background:#0000;transition:background .3s}#koop-bd.on{background:#00000047}#koop-bd::backdrop{background:transparent}
 #koop-me button:focus-visible{outline:3px solid #7dd3fc;outline-offset:2px}
 /* 메뉴의 모달 감지보다 카드가 먼저 뜰 수 있다. 이 스타일은 배경과 함께 사라진다. */
-body.mb-touch:not(.photo-mode) :is(#mb-root,#mb-top,#npc-life-btn,#life-pill,#hud,#toast){visibility:hidden!important}
+body.mb-touch:not(.photo-mode) :is(#mb-root,#mb-top,#npc-life-btn,#life-pill,#hud,#toast,#npc-prompt,.ci-prompt,#seoul-metro-prompt){visibility:hidden!important}
 #koop-me{max-height:calc(100vh - 16px);max-height:calc(100dvh - 16px);overflow:auto;box-sizing:border-box}
 body.mb-touch #koop-me .b{position:sticky;bottom:0;background:#101621;border-radius:10px}
 body.mb-touch #koop-me button{box-sizing:border-box;min-height:42px}

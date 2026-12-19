@@ -3,7 +3,8 @@
 import fs from 'node:fs';
 import { decodeChunk, RFLAG_ONEWAY, RFLAG_BRIDGE } from '../src/chunk-decode.js';
 const dir = new URL('../public/chunks/', import.meta.url);
-const file = new URL('../src/traffic/roundabouts.json', import.meta.url);
+const file = new URL('../public/data/traffic-meta.json', import.meta.url);
+const traffic = JSON.parse(fs.readFileSync(file, 'utf8'));
 const { mapRoads } = JSON.parse(fs.readFileSync(new URL('manifest.json', dir)));
 const rings = new Map(), outgoing = new Map();
 const endpoint = (q, end) => end ? q.slice(-2) : q.slice(2, 4);
@@ -82,8 +83,8 @@ for (const [, links, ...arcs] of rings.values()) {
     links.push({ exit: [...p, ...q.slice(4)] });
   }
 }
-const out = JSON.stringify([...rings.values()]) + '\n';
+const out = JSON.stringify([...rings.values()]);
 console.log('Seoul roundabouts', rings.size, out.length);
 if (process.argv.includes('--check')) {
-  if (fs.readFileSync(file, 'utf8') !== out) throw Error('Rebuild with node scripts/build-roundabouts.mjs');
-} else fs.writeFileSync(file, out);
+  if (JSON.stringify(traffic.roundabouts) !== out) throw Error('Rebuild with node scripts/build-roundabouts.mjs');
+} else fs.writeFileSync(file, JSON.stringify({ ...traffic, roundabouts: [...rings.values()] }));
