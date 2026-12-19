@@ -193,8 +193,8 @@ function build(id,root,spec,finish,tools){
        const x=side*(W+.015),disc=.85*R,cz=a*L;
        for(let k=0;k<18;k++){
          const point=(j,r,offset)=>[x+side*offset,R+r*Math.sin(j*Math.PI/9),cz+r*Math.cos(j*Math.PI/9)];
-         quad(body,shade(coat,.84),point(k,disc,0),point(k+1,disc,0),point(k+1,disc*.83,.015),point(k,disc*.83,.015));
-         tri(body,shade(coat,.92),point(k,disc*.83,.015),point(k+1,disc*.83,.015),[x+side*.027,R,cz]);
+         quad(body,0x5a5f66,point(k,disc,0),point(k+1,disc,0),point(k+1,disc*.83,.015),point(k,disc*.83,.015));
+         tri(body,0x7a8088,point(k,disc*.83,.015),point(k+1,disc*.83,.015),[x+side*.027,R,cz]);
        }
      }
      if(ct){
@@ -272,10 +272,7 @@ function build(id,root,spec,finish,tools){
        for(let j=-7;j<=7;j++){
          const x=j*.050;beam(body,rim,face(x,base+.066,.041),face(x*.87,base+.321,.041),.013);
        }
-       const cy=base+.199,rad=.099,ring=[];
-       for(let j=0;j<=14;j++){const a=j*Math.PI/7;ring.push(face(rad*Math.cos(a)/w,cy+rad*Math.sin(a),.056));}
-       stroke(body,rim,ring,.010);
-       for(let k=0;k<3;k++){const a=Math.PI/2+k*2*Math.PI/3;beam(body,rim,face(0,cy,.058),face(rad*Math.cos(a)/w,cy+rad*Math.sin(a),.058),.013);}
+       // 2026-12-19 그릴 가운데 둥근 고리와 세 갈래 별(실제 상표와 닮음)을 뺐다: 상표 없음(CLAUDE.md)
      }
      for(const side of [-1,1]){
        const flip=ps=>ps.map(([x,y])=>[side*x,y]);

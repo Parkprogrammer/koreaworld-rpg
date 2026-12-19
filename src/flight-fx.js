@@ -43,6 +43,7 @@ export function createFlightFx(THREE, scene) {
   // 문맥은 슈트 변신 소리, 경적과 함께 쓰는 하나(globalThis.__koopAC). 만들기가 수십~수백 ms라 세션에 한 번만
   const prep = mk => { const AC = window.AudioContext; if (!AC) return null; const c = ac ||= globalThis.__koopAC || (mk ? globalThis.__koopAC = new AC() : null); if (!c) return null; if (!bBuf) { const n = c.sampleRate * 1.6 | 0, d = (bBuf = c.createBuffer(1, n, c.sampleRate)).getChannelData(0); for (let i = 0; i < n; i++) d[i] = (Rn() * 2 - 1) * Math.exp(-i / (c.sampleRate * .35)) * (i < 300 ? i / 300 : 1); } return c; };
   function boom() {
+    if (globalThis.__koopSfx?.cue?.('sonic_boom', .7, undefined, undefined, { own: true })) return; // 녹음(public/sfx), 없으면 아래 합성음
     try {
       const c = prep(1); if (!c) return; if (c.state !== 'running') c.resume?.();
       const b = bBuf, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();

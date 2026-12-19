@@ -54,5 +54,5 @@
 .wi-as code { color: #c4b5fd; }
 .wi-card summary { cursor: pointer; color: #cbd5e1; }
 /* 폰: 다른 창과 같은 아래 시트 */
-body.mb-touch .wi-win { left: 0 !important; right: 0 !important; top: auto !important; bottom: 0 !important; width: auto !important; max-height: 78vh !important; border-radius: 18px 18px 0 0 !important; padding-bottom: env(safe-area-inset-bottom, 0px); box-shadow: 0 -12px 40px rgba(0, 0, 0, .5); }
-body.mb-touch .wi-win::before { content: ""; position: absolute; left: 50%; top: 6px; width: 38px; height: 4px; margin-left: -19px; border-radius: 99px; background: rgba(255, 255, 255, .28); z-index: 2; }
+body.mb-touch:not(.explore) .wi-win { left: 0 !important; right: 0 !important; top: auto !important; bottom: 0 !important; width: auto !important; max-height: 78vh !important; border-radius: 18px 18px 0 0 !important; padding-bottom: env(safe-area-inset-bottom, 0px); box-shadow: 0 -12px 40px rgba(0, 0, 0, .5); }
+body.mb-touch:not(.explore) .wi-win::before { content: ""; position: absolute; left: 50%; top: 6px; width: 38px; height: 4px; margin-left: -19px; border-radius: 99px; background: rgba(255, 255, 255, .28); z-index: 2; }
