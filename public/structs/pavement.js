@@ -109,7 +109,17 @@ export function fitPavement(road,ranges,cell,ht,tiles=[],flip) {
   }
   const point=i=>({x:pos[3*i],z:pos[3*i+2],y:pos[3*i+1],id:i,a:i,b:i,t:0});
   function elevation(x,z,old) {
-    const h=ht(x,z)+dy;
+    let ground=ht(x,z);
+    // Adjacent tiles carve stream beds from different bank samples.
+    // At a shared cut, clear both one-sided limits of the rendered DEM.
+    if (shore && tiles.length>1) {
+      const X=fround(x),Z=fround(z);
+      const west=X%1000===0,north=Z%1000===0;
+      if (west) ground=max(ground,ht(X-1e-6,Z),ht(X,Z));
+      if (north) ground=max(ground,ht(X,Z-1e-6),ht(X,Z));
+      if (west && north) ground=max(ground,ht(X-1e-6,Z-1e-6));
+    }
+    const h=ground+dy;
     // Preserve the grade of the original strip. A hard switch back to h
     // creates a step where adjacent edges just cross the clearance limit.
     return min(h+.12,max(h-limit,old));

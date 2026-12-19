@@ -37,3 +37,19 @@ assert.ok(count>1000,'missing embankment faces');
 assert.ok(clearance>.02,'road buried in the bank');
 assert.ok(low>90&&high-low<5,'embankment dropped to sea level');
 console.log('[PASS] Inland reservoir, '+count+' road surface samples, '+clearance.toFixed(3)+' m minimum above ground');
+
+// A stream reaches the tile edge at an angle. Its two bank estimates
+// differ at the same grid point. Check the strip up to both sides.
+const stream=await workerFor(await regionalChunk(-57,545));
+let cuts=0;
+stream.run(null,false,({pos:p},ranges,ht,done,end)=>{
+  if(!done)return;
+  for(let i=end*3;i<p.length;i+=3) {
+    const x=p[i],z=p[i+2];
+    if(x!==-28000 || z<272579 || z>272580)continue;
+    const high=Math.max(ht(x,z),ht(x-.00001,z));
+    assert.ok(p[i+1]>high+.02,'paving clipped below the opposite bank');
+    cuts++;
+  }
+});
+assert.ok(cuts>=2,'missing stream bank cuts');
