@@ -295,7 +295,7 @@ const closeModals = all => {
 };
 const kH = [
   () => (R.npc?.open ? R.npc.closeDrawer() : R.interact?.use() || ensureNpc().then(n => n.interactNearest())),
-  () => toggleCar(), () => traffic.toggleBusRide(), () => fleet.toggleGarage(),
+  () => { if (!exploration?.useNearby()) toggleCar(); }, () => traffic.toggleBusRide(), () => fleet.toggleGarage(),
   () => ensureRacing().then(r => r.toggleModal()), () => subway.toggleModal(), () => quests.toggle(),
   e => !e?.shiftKey && !C.raceMode && weather.cycleWeather(), () => fleet.toggleSiren(), triggerActionG, e => !e?.shiftKey && map.toggleBig(st),
   e => (e.shiftKey ? avatar.toggleWardrobe() : swapSkin()), () => env.cycleTod(), () => env.toggleCutaway(),
@@ -492,11 +492,13 @@ function toggleAutoFly(tr) {
     if (!tour.length) return toast('근처 6km 안에 명소가 없어요');
     tourN = tour.length; if (st.mode !== 'fly') setMode('fly'); nextTour(); return;
   }
-  map.pickDest('자동 비행 목적지').then(d => {
-    if (!d) return;
-    if (st.mode !== 'fly') setMode('fly');
-    autoFly.start(d); toast('🚀 자동 비행 시작' + (d.label ? ': ' + d.label : ''));
-  });
+  map.pickDest('자동 비행 목적지').then(flyTo);
+}
+function flyTo(d) {
+  if (!d) return;
+  if (st.mode !== 'fly') setMode('fly');
+  map.dest = d;
+  autoFly.start(d); toast('🚀 자동 비행 시작' + (d.label ? ': ' + d.label : ''));
 }
 function nextTour() { const d = tour.shift(); map.dest = d; autoFly.start(d); toast(`🗺 명소 투어 ${tourN - tour.length}/${tourN}: ${d.label}`); }
 let flyBoost = 0, machN = 0;
@@ -588,7 +590,7 @@ function updateCamera(dt) {
   sky.position.set(camera.position.x, 0, camera.position.z); upSun(P.x, P.y, P.z); upFog(camera.position.y - heightAt(camera.position.x, camera.position.z));
 }
 
-let hudT = 0, updateWaypoint;
+let hudT = 0, exploration;
 const dongGu = new Map((SEOUL_DONGS || []).map(d => [d.name, d.gu]));
 const dong = [
   ...(SEOUL_DONGS || []).map(d => { const [x, z] = toXZ(d.lat, d.lon); return { name: d.name, gu: d.gu, x, z }; }),
@@ -703,7 +705,7 @@ function enterCity(pk, bs, named, loading) {
   const ensureLife = once(() => import(/* @vite-ignore */ new URL('life/life.js', D.baseURI).href).then(m => m.createLife({ toast })));
   setTimeout(() => ensureLife().catch(() => {}), 9e3);
   import(/* @vite-ignore */ new URL('ui/exploration.js', D.baseURI).href)
-    .then(m => { updateWaypoint = m.mount(G, ensureLife); }).catch(e => console.warn('[HUD]', e));
+    .then(m => { exploration = m.mount(G, ensureLife); }).catch(e => console.warn('[HUD]', e));
   if (!pk && !bs) { let o = 0; try { o = localStorage.getItem('seoulworld-rpg:hi25'); localStorage.setItem('seoulworld-rpg:hi25', 1); } catch {} if (!o) toast(tch() ? UI.tc[4] : T[8]); } // 환영 알림은 처음 한 번만
 }
 
@@ -763,7 +765,7 @@ function loop(now) {
   const raw = clock.getDelta(), dt = Mn(raw, .05), fdt = Mn(raw, 1);
   if (toastCur && now - toastEnd > 400) { clearTimeout(toastT); toastNext(); } // 6차 비평: 타이머가 늦게 와도 알림이 오래 남지 않게 (프레임에서 시각 확인)
   if (window.__loopHook) return window.__loopHook(dt); // 우주(public/space) 같은 번들 밖 장면이 프레임을 넘겨받는다
-  stepWorld(dt, fdt, 1); updateHud(dt); map.drawMini(st, camera); zeroHitch.renderFrame(); updateWaypoint?.(); worldFrames++; warmFrames.submitted(); env.recordFrame(fdt);
+  stepWorld(dt, fdt, 1); updateHud(dt); map.drawMini(st, camera); zeroHitch.renderFrame(); exploration?.frame(dt); worldFrames++; warmFrames.submitted(); env.recordFrame(fdt);
   frames++; if ((fpsT += fdt) > 1) { window.__fps = frames / fpsT; frames = fpsT = 0; }
 }
 
@@ -775,7 +777,7 @@ const G = {
   streamer, env, hanRiver, map, toast, place: () => spdWs.split('|'), ensureLandmarks, ensureNpc, openNpc, disposeNpc, openSearch, searchTeleport, openCommunity, ensureAll,
   startRace: (id, opts) => ensureRacing().then(r => r.startRace(id, opts)), stopRace: s => R.racing?.stopRace(s) || false,
   get ui() { return R.ui; }, ensureUi,
-  setSkinMode, makePerson, toggleCar, phone: togglePhone, economy: ensureEcon, zeroHitch, THREE, online: univOnline, manifest, st, teleport, safeTeleport, shot, endShot, setMode, heightAt, surfaceAt, coverAt, bounds, renderer, scene, camera, keys, tick, velVec,
+  setSkinMode, makePerson, toggleCar, flyTo, phone: togglePhone, economy: ensureEcon, zeroHitch, THREE, online: univOnline, manifest, st, teleport, safeTeleport, shot, endShot, setMode, heightAt, surfaceAt, coverAt, bounds, renderer, scene, camera, keys, tick, velVec,
 };
 ensKeys.forEach((k, i) => { G['ensure' + k[0].toUpperCase() + k.slice(1)] = ensFns[i]; }); G.ensureInteract = ensureInteract;
 Object.defineProperty(G, 'interact', { get: () => R.interact });

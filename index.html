@@ -381,7 +381,7 @@
   <div id="credit" hidden>지도 © OpenStreetMap 기여자 (ODbL), 고도 AWS Terrain Tiles, 토지피복 ESA WorldCover 2021 (CC BY 4.0), 재질 Poly Haven (CC0)<br />건물 바닥 보강 © Overture Maps Foundation (ODbL), 공공데이터 서울 열린데이터광장, 행정안전부, 소상공인시장진흥공단 (공공누리 제1유형), 시민 특성 NVIDIA Nemotron-Personas-Korea (CC BY 4.0), 오픈소스 MIT</div>
   <div id="keys" class="glass" data-mode="walk">
     <button type="button" class="k-tab" id="keys-toggle" aria-controls="keys-pop" aria-expanded="false"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="1" y="4" width="18" height="12" rx="2"/><path d="M4 8h.2M8 8h.2M12 8h.2M16 8h.2M6 12h8"/></svg>단축키</button>
-    <span class="k-hint walk"><b>WASD</b>이동 <b>Shift</b>달리기 <b>Space</b>점프 <b>F</b>차 타기</span>
+    <span class="k-hint walk"><b>WASD</b>이동 <b>Shift</b>달리기 <b>Space</b>점프 <b>F</b>상호작용</span>
     <span class="k-hint drive"><b>WASD</b>운전 <b>F</b>내리기</span>
     <span class="k-hint fly"><b>Space/C</b>상승,하강 <b>Shift</b>가속</span>
     <span class="k-hint air"><b>WASD</b>조종 <b>Space/C</b>상승,하강</span>
@@ -422,6 +422,7 @@
     <strong id="up-name"></strong><div id="up-detail"></div>
     <div class="up-actions">
       <button type="button" id="up-route">길 안내</button>
+      <button type="button" id="up-auto" hidden>자동 비행</button>
       <button type="button" id="up-go">바로 이동</button>
       <button type="button" id="up-save">저장</button>
     </div>
@@ -549,13 +550,15 @@
         <h4 class="ui-h">나의 권능</h4>
         <div id="ui-god"></div>
       </details>
-      <details class="ui-group">
-        <summary><b>이동과 여행</b><small>차, 지하철, 레이싱</small></summary>
+      <details class="ui-group" id="ui-travel">
+        <summary><b>이동과 여행</b><small>차, 지하철, 비행, 시점</small></summary>
         <div class="ui-grid">
-          <button type="button" class="ui-tile" data-k="KeyF"><span>🚗</span><b>차 타기</b><kbd>F</kbd></button>
+          <button type="button" class="ui-tile" data-a="vehicle"><span>🚗</span><b>차 타기</b></button>
           <button type="button" class="ui-tile" data-k="KeyV"><span>🚙</span><b>차고, 항공기</b><kbd>V</kbd></button>
           <button type="button" class="ui-tile" data-k="KeyU"><span>🚇</span><b>지하철 노선도</b><kbd>U</kbd></button>
           <button type="button" class="ui-tile" data-c="race-btn"><span>🏁</span><b>레이싱</b><kbd>Y</kbd></button>
+          <button type="button" class="ui-tile" data-k="KeyZ"><span>🎯</span><b>자동 비행</b><kbd>Z</kbd></button>
+          <button type="button" class="ui-tile" data-k="KeyC"><span>👁</span><b>시점 전환</b><kbd>C</kbd></button>
         </div>
       </details>
       <details class="ui-group">
@@ -899,7 +902,7 @@
     (() => {
       const C = {
         move: ['이동 / 탈것', 'MOBILITY', [
-          ['타기 / 내리기', 'F', 'KeyF'], ['버스 손들기 / 승하차', 'B', 'KeyB'],
+          ['주변 상호작용 / 차 타기, 내리기', 'F', 'KeyF'], ['버스 손들기 / 승하차', 'B', 'KeyB'],
           ['차고 / 항공', 'V', 'KeyV', 1], ['스트리트 레이싱', 'Y', 'KeyY', 1],
           ['슈트 변신 비행', 'G', 'KeyG'], ['낙하산 펼치기', 'P', 'KeyP'],
           ['경찰 경광등', 'L', 'KeyL'],

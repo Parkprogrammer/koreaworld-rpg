@@ -55,16 +55,16 @@ While walking, players should see **where to go and what they can do now** at a 
 | --- | --- |
 | ![Meal icon and distance over the restaurant entrance.](changes/follow-hud/pc-approach.png) | <img src="changes/follow-hud/mobile-follow-after.png" alt="Meal icon, direction and distance at the right edge." width="180"> |
 
-**Approved design for the mobile flight icon**　Use the [paired wings SVG](references/flight-wings.svg). Keep the wings apart so the feathers remain distinct at small sizes. Both touch mockups below show the white 32px icon inside a 56px round button. The game still uses the previous icon.
+**Mobile flight icon**　Use the [paired wings SVG](references/flight-wings.svg). Keep the wings apart so the feathers remain distinct at small sizes. In portrait, use a white 32px icon inside a 56px round button.
 
-**Proposal under review, shared interaction control**　These mockups overlay a control on the same gameplay frame. Keep one position for stations, vehicles, shops and people. Change the icon and target name. Place white line icons and text over a soft translucent black background. Omit colored side strips and decorative arrows.
+**Shared interaction control**　While walking outdoors, keep one position for stations, vehicles, shops and people. Change the icon and target name. Place white line icons and text over a soft translucent black background. Omit colored side strips and decorative arrows. Compare the [in-game captures](changes/nearby-actions/README.md) with the mockups below.
 
 | Input | Default mockup | Near a station |
 | --- | --- | --- |
 | PC 1280 × 720 | ![The space beside the character is clear.](references/proximity-pc-default.png) | ![F key, train icon and station name to the right of the character.](references/proximity-pc-interaction.png) |
 | Touch 390 × 844 | <img src="references/proximity-mobile-default.png" width="240" alt="Fly, run and jump at bottom right."> | <img src="references/proximity-mobile-interaction.png" width="240" alt="Station name and round train button above jump."> |
 
-The shared desktop `F` key and three persistent touch actions are proposals. Before adoption, check how players choose among nearby targets, resolve key conflicts and confirm access to camera controls, automatic travel, the subway map and the platform.
+Press `F` or tap to perform the displayed action. Show the closest action first and offer More or a long press to choose among several actions. Keep fly, run and jump visible on touch. Keep vehicle entry, camera controls, automatic flight and the subway map accessible from the travel group on the menu home tab.
 
 ## 2. Shared styles
 

@@ -47,6 +47,7 @@ body.explore.mb-touch #mb-top { display: flex; gap: 0; }
 body.explore #npc-pill { display: none; } /* The toolbar opens the same drawer. */
 body.explore:is(.ui-modal,.photo-mode,.map-open) #mb-top,
 body.explore:has(#koop-me,#ph.pending,#ph.stowing) #mb-top { visibility: hidden; }
+body.explore:has(#ph.on,#ph.pending,#ph.stowing) #mini { visibility: hidden; }
 body.explore:has(#more-btn[aria-expanded=true]) #life-pill { visibility: hidden; }
 
 /* Radar and location. The expanded location still contains altitude, nearby places and thoughts. */
@@ -309,8 +310,8 @@ body.explore.mb-port:has(#god-wake,#god-q,#toast[style*="opacity: 1"],.gov-chip.
   max-height: max(105px, calc(100dvh - var(--wish-top) - 184px - var(--mb-b)));
 }
 body.explore.mb-port #god-wish.min { bottom: calc(184px + var(--mb-b)); max-width: 56vw !important; }
-body.explore.mb-port:has(.ci-prompt[style*="block"]) #god-wish.min { bottom: calc(238px + var(--mb-b)); }
-body.explore.mb-port:has(.ci-prompt[style*="block"]) #god-wish:not(.min,.framing) {
+body.explore.mb-port:not(.nearby-mode):has(.ci-prompt[style*="block"]) #god-wish.min { bottom: calc(238px + var(--mb-b)); }
+body.explore.mb-port:not(.nearby-mode):has(.ci-prompt[style*="block"]) #god-wish:not(.min,.framing) {
   max-height: max(105px, calc(100dvh - var(--wish-top, var(--mb-stack)) - 238px - var(--mb-b)));
 }
 
@@ -356,9 +357,14 @@ body.explore.mb-port:has(#god-vg) #seoul-metro-prompt { visibility: hidden !impo
 html body.explore.mb-touch:has(#speed[style*="block"]) #hud { display: none; }
 html body.explore.mb-touch #speed[style*="block"] { left: var(--edge-x); top: var(--hud-top); }
 html body.explore.mb-touch #speed-limit { left: calc(var(--edge-x) + 136px) !important; top: var(--hud-top) !important; }
-html body.explore.mb-touch:has(#speed[style*="block"]) #spd-w { top: calc(var(--hud-top) + 38px); }
-html body.explore.mb-touch:has(#speed[style*="block"]) #npc-life-btn { top: calc(var(--hud-top) + 66px) !important; }
-html body.explore.mb-touch:has(#speed[style*="block"]) { --follow-y: calc(var(--hud-top) + 64px) !important; }
+html body.explore.mb-touch:has(#speed[style*="block"]) #spd-w { top: calc(var(--hud-top) + 48px); }
+html body.explore.mb-touch:has(#speed[style*="block"]) #npc-life-btn { top: calc(var(--hud-top) + 76px) !important; }
+html body.explore.mb-touch:has(#speed[style*="block"]) { --follow-y: calc(var(--hud-top) + 74px) !important; }
+/* Leave the wheel and the steering-mode switch reachable during vehicle calls. */
+html body.explore.mb-land:has(#speed[style*="block"]) #toast {
+  top: calc(var(--edge-y) + 94px) !important; left: 50% !important;
+  transform: translateX(-50%) !important; max-width: clamp(152px, 100vw - 480px, 340px) !important;
+}
 
 body.explore #topbar > button.explore-tool svg { display: block; }
 body.explore:not(.mb-touch) #hud:not(.xp):hover :is(#hud-th,.hm-c,.hm-n,.hm-p,.hm-x) {
@@ -394,7 +400,7 @@ body.explore.mb-touch #hud.xp #where { white-space: normal; overflow-wrap: anywh
     left: calc(274px + var(--mb-l)) !important;
     max-width: min(328px, calc(100vw - 550px - var(--mb-l) - var(--mb-r))) !important;
   }
-  body.explore.mb-land:has(.ci-prompt[style*="block"]) #god-vg {
+  body.explore.mb-land:has(.ci-prompt[style*="block"], #explore-use:not([hidden])) #god-vg {
     max-height: calc(100dvh - 222px - var(--mb-t) - var(--mb-b)) !important;
   }
   body.explore.mb-touch.mb-land #god-wish:not(.min,.framing) {
@@ -406,4 +412,73 @@ body.explore.mb-touch #hud.xp #where { white-space: normal; overflow-wrap: anywh
 html body.explore.mb-touch #wanted:not([hidden]) { top: calc(var(--follow-y, var(--hud-top)) + 40px); }
 html body.explore.mb-port:has(#toast[style*="opacity: 1"]) #god-vg {
   --vg-tip: calc(var(--mb-stack) - var(--mb-t) + anchor-size(--vg-toast height, 92px) + 8px);
+}
+
+/* One outdoor interaction. The original controls still handle indoor and vehicle modes. */
+body.nearby-mode:not(.ci-inside,.hm-in) :is(.ci-prompt,#cj-prompt,#npc-prompt,#seoul-metro-prompt),
+body.nearby-mode #mb-root[data-mode=walk] :is(#mb-btn-auto,#mb-btn-view,#mb-btn-subway,#mb-btn-car),
+body:is(.ui-modal,.ui-quiet,.photo-mode,.map-open,.hm-in,.ci-inside) #explore-use,
+body:has(#koop-me,#hud.xp,#ui-menu.open,#god-wish:not(.min)) #explore-use,
+#explore-use [hidden], #explore-use[hidden] { display: none !important; }
+html body.explore #mb-root[data-mode=walk] #mb-btn-fly::before { width: 32px; height: 32px; }
+body.nearby-mode.mb-port #mb-btn-fly { right: 79px; bottom: 103px; }
+body.nearby-mode.mb-port #mb-btn-boost { right: 109px; bottom: 28px; }
+#explore-use {
+  position: fixed; z-index: 7; top: 55%; left: max(8px, min(60%, 100vw - 322px));
+  display: flex; align-items: center; gap: 4px; max-width: 310px;
+}
+#explore-use button {
+  position: relative; isolation: isolate; display: flex; align-items: center; justify-content: center;
+  gap: 9px; min-width: 0; min-height: 42px; padding: 5px 12px; border: 0; border-radius: 8px;
+  background: transparent; color: white; text-shadow: 0 1px 4px #0009; text-align: left;
+  font: 650 15px/1.2 system-ui, sans-serif; letter-spacing: -.25px; cursor: pointer;
+  touch-action: manipulation; -webkit-touch-callout: none; user-select: none;
+}
+#explore-use #use-action { padding: 5px 36px 5px 6px; }
+#use-action::before {
+  content: ''; position: absolute; inset: 0; z-index: -1; border-radius: 8px 0 0 8px;
+  background: linear-gradient(90deg,#090a0cb8,#090a0c8f 72%,transparent);
+}
+#explore-use kbd {
+  display: grid; place-items: center; width: 28px; height: 28px; flex: none; color: #181b20;
+  font: 750 16px/1 system-ui; background: linear-gradient(white,#e9e9e9); text-shadow: none;
+  box-shadow: 0 2px #999,0 3px 5px #0006; border-radius: 5px; margin: -2px 5px 0 0;
+}
+#explore-use i { display: grid; place-items: center; flex: none; }
+#explore-use i::after { content: ''; width: 22px; height: 22px; background: currentColor; mask: var(--action-icon) center/contain no-repeat; }
+#explore-use span { overflow-wrap: anywhere; word-break: keep-all; }
+#explore-use #use-more { --action-icon: var(--icon-more); width: 44px; height: 44px; border-radius: 50%; flex: none; background: #10111491; }
+#use-list {
+  position: absolute; left: 0; bottom: calc(100% + 6px); width: min(255px, 72vw);
+  padding: 4px; border-radius: 14px; background: #101114ed; box-shadow: 0 3px 14px #0004;
+  overflow-y: auto; max-height: min(224px, 40dvh); overscroll-behavior: contain;
+}
+#use-list button { width: 100%; justify-content: start; min-height: 44px; }
+#explore-use button:focus-visible { outline: 2px solid #8fdafa; }
+#explore-use button:is(:hover,:active), #explore-use #use-more[aria-expanded=true] { background-color: #1d2227b3; }
+#explore-use button:active { transform: scale(.96); }
+body.mb-touch #explore-use {
+  flex-direction: row-reverse; top: auto; left: auto; right: calc(26px + var(--mb-r)); bottom: calc(183px + var(--mb-b));
+  max-width: calc(100vw - 188px - var(--mb-r) - var(--mb-l));
+}
+.mb-touch #explore-use kbd { display: none; }
+.mb-touch #explore-use button { font-size: 13px; }
+.mb-touch #explore-use #use-action { padding: 0 0 0 30px; gap: 10px; min-height: 48px; }
+.mb-touch #use-action i {
+  order: 2; width: 46px; height: 46px; border: 1px solid #ffffff9c; border-radius: 50%;
+  background: #12131575; box-shadow: inset 0 0 9px #fff2,0 2px 5px #0002; box-sizing: border-box;
+}
+.mb-touch #use-action i::after { width: 24px; height: 24px; }
+.mb-touch #use-action::before {
+  inset: 5px 4px 5px 0; border-radius: 0 24px 24px 0;
+  background: linear-gradient(270deg,#0a0a0a90,#0a0a0a94 70%,transparent);
+}
+.mb-touch #use-list { right: 0; left: auto; }
+.mb-touch #use-action span { text-align: right; }
+.mb-touch #explore-use:has(#use-more:not([hidden])) #use-action { padding-left: 10px; }
+body.mb-land #explore-use { right: calc(178px + var(--mb-r)); bottom: calc(76px + var(--mb-b)); max-width: min(290px, 100vw - 330px); }
+body.nearby-mode:not(.mb-touch):has(#god-vg) #explore-use { top: calc(75dvh - 40px); }
+body.mb-land #use-list { max-height: 42dvh; }
+@media (max-width: 365px) {
+  body.mb-port #explore-use { max-width: calc(100vw - 44px); bottom: calc(232px + var(--mb-b)); }
 }

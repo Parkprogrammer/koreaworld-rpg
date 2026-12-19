@@ -18,6 +18,8 @@ body.mb-touch:not(:has(#mb-root)) #hud :is(#where, #near) { white-space: normal;
 #up-detail, #up-status { color: #c5d4e6; font-size: 13px; overflow-wrap: anywhere; }
 #up-status:not(:empty) { margin-top: 12px; }
 .up-actions { margin-top: 20px; }
+.up-actions:has(#up-auto:not([hidden])) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+#ui-travel button[hidden] { display: none; }
 #ui-place button { color: inherit; background: #263549; border: 1px solid #394a61; cursor: pointer; font: inherit; font-size: 13px; font-weight: 700; min-height: 44px; padding: 6px 10px; border-radius: 12px; }
 #ui-place .up-actions button { flex: 1; }
 #ui-place #up-route { background: #a4e2f2; color: #0a2534; }

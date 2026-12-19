@@ -1,5 +1,13 @@
 // Shared outdoor HUD. Existing buttons keep their original handlers and keyboard bindings.
+import { mountNearby } from './nearby.js';
+
 const draw = {
+talk:'M4 4h16q2 0 2 2v10q0 2-2 2H10l-6 4v-4q-2 0-2-2V6q0-2 2-2ZM7 11h.2m4.8 0h.2m4.8 0h.2',
+hand:'M9 13V4a1.5 1.5 0 0 1 3 0v7-3a1.5 1.5 0 0 1 3 0v3-2a1.5 1.5 0 0 1 3 0v3-1a1.5 1.5 0 0 1 3 0v4q0 6-5 6h-5q-2 0-4-3l-4-6q-1-2 1-2l5 4',
+seat:'M3 13h18v3H3zM5 16v4m14-4v4M4 9V5h16v4H4Zm3 0v4m10-4v4',
+lift:'M4 10V3h16v18H4V10ZM12 3v18M6 11l2-2 2 2m4 2 2 2 2-2',
+bus:'M5 17V5q0-2 2-2h10q2 0 2 2v12q0 2-2 2H7q-2 0-2-2ZM5 7h14M5 13h14M8 16h1m6 0h1M7 19v2m10-2v2M2 9v3m20-3v3',
+taxi:'M4 11l2-5h12l2 5M3 18v-5q0-2 2-2h14q2 0 2 2v5ZM5 18v2m14-2v2M6 14.5h2m8 0h2M10 3h4',
 food:'M4 11h16c-.4 5-3.4 8-8 8s-7.6-3-8-8ZM2 11h20M9 21h6M8 7c1.5-1-.8-2 1-4M12 7c1.5-1-.8-2 1-4M16 7c1.5-1-.8-2 1-4',
 cafe:'M3 9h14v5a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5ZM17 10h2a3 3 0 0 1 0 6h-2M7 3v2m4-2v2m4-2v2',
 work:'M4 7h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2ZM8 7V4h8v3M2 12q10 4 20 0M12 12v3',
@@ -10,7 +18,7 @@ umbrella:'M2 13a10 9 0 0 1 20 0H2Zm10-9V2m0 11v6a2 2 0 0 0 4 0',
 star:'M12 2.5l3 6.2 6.8 1-4.9 4.8 1.1 6.8-6-3.2-6 3.2 1.1-6.8-4.9-4.8 6.8-1Z',
 camera:'M4 6.5h3l2-3h6l2 3h3a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8.5a2 2 0 0 1 2-2ZM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0',
 more:'M4 12h.2M12 12h.2M20 12h.2',
-fly:'M12 21V9m0 7L3 12 1 4l11 5 11-5-2 8-9 4',
+fly:'M14 22.5C8 22.2 6.5 20 5.8 17.6L9.8 18.6C5.9 17 3.8 15.4 3 12.2L8.6 14C4.7 12.2 2.4 10.1 1.8 6.6L10.6 9.4Q14 10.5 14 14.1Z',
 auto:'M21 3 3 11l8 2 2 8Z',
 menu:'M4 6h16M4 12h16M4 18h16',
 pin:'M19 10q0 5-7 12-7-7-7-12a7 7 0 1 1 14 0ZM14.5 10a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0',
@@ -26,7 +34,9 @@ run:'M17 4a1.5 1.5 0 1 1-3 0 1.5 1.5 0 1 1 3 0M5 11l2-4 5 1 3 4h5M12 8l-3 6 5 2 
 car:'M4 10l2-5h12l2 5M3 17v-5q0-2 2-2h14q2 0 2 2v5ZM5 18v2m14-2v2M6 13.5h2m8 0h2',
 view:'M2 12q10-15 20 0-10 15-20 0ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
 }
-const ic=(key,size=20)=>'<svg aria-hidden="true" width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+draw[key]+'"/></svg>'
+const ic=(key,size=20)=>key === 'fly'
+  ? '<svg aria-hidden="true" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><g transform="translate(0 1)"><path d="'+draw.fly+'"/><path transform="translate(32 0) scale(-1 1)" d="'+draw.fly+'"/></g></svg>'
+  : '<svg aria-hidden="true" width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+draw[key]+'"/></svg>'
 
 const $ = id => document.getElementById(id);
 const label = (el, text) => {
@@ -147,7 +157,8 @@ export function mount(game, ensureLife) {
   }
   setInterval(refresh, 1000);
   refresh();
-  return createWaypoint(game);
+  const nearby = mountNearby(game), waypoint = createWaypoint(game);
+  return { frame(dt) { nearby.update(dt); waypoint(); }, useNearby: nearby.use };
 }
 
 // Project after the world render, when the camera matrices match the on-screen frame.

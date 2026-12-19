@@ -54,8 +54,9 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
   const touchHelp = [
     ['기본 조작', [
       ['이동', '왼쪽 아래를 누른 채 원하는 방향으로 끌어요.'],
-      ['시점과 거리', '오른쪽 화면을 끌어 둘러보고 두 손가락을 벌려 거리를 조절해요.'],
+      ['시점과 거리', '오른쪽 화면을 끌어 둘러보고 두 손가락으로 거리를 조절해요. 메뉴의 이동과 여행에서 시점을 전환해요.'],
       ['달리기, 점프', '이동 중 달리기를 누르거나 점프를 탭하세요.'],
+      ['상호작용', '가까운 대상을 눌러요. 행동이 여러 개면 길게 누르거나 더보기를 눌러 선택해요.'],
       ['위치와 이동 정보', '현재 위치를 누르면 가까운 역과 높이가 보여요.'],
       ['몰입 모드', '설정에서 화면 숨기기를 선택하고 한 번 탭하면 돌아와요.'],
     ]],
@@ -63,11 +64,11 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
       ['장소 검색', '돋보기를 눌러 이름이나 초성을 입력하고 결과를 선택해요.'],
       ['길 안내', '미니맵에서 장소를 누르고 길 안내를 선택해요. 스마트폰 지도에서 안내를 종료할 수 있어요.'],
       ['내 장소', '장소를 선택한 뒤 저장을 눌러요. 메뉴의 내 장소에서 다시 찾을 수 있어요.'],
-      ['자동 비행, 자동 운전', '자동 비행이나 자동 운전을 누르고 지도에서 목적지를 골라요. 다시 누르면 멈춰요.'],
+      ['자동 비행, 자동 운전', '지도에서 장소를 고르고 자동 비행을 눌러요. 운전 중에는 자동 운전을 눌러 목적지를 골라요.'],
     ]],
     ['이동 / 탈것', [
-      ['운전', '차를 눌러 타고 핸들과 페달로 운전해요. 멈춘 뒤 내리기를 눌러요.'],
-      ['슈트 비행', '변신을 누른 뒤 상승과 하강으로 높이를 조절해요. 착지를 눌러 내려와요.'],
+      ['운전', '내 차 옆에서 차 타기를 누르거나 메뉴의 이동과 여행에서 차를 불러요. 멈춘 뒤 내리기를 눌러요.'],
+      ['슈트 비행', '날개를 눌러 비행하고 상승과 하강으로 높이를 조절해요. 착지를 눌러 내려와요.'],
       ['지하철', '스마트폰에서 교통을 열고 노선도에서 역을 선택해요.'],
       ['버스, 택시, 따릉이', '스마트폰의 교통에서 탈것을 고르면 근처 정류장과 요금을 확인할 수 있어요.'],
     ]],
@@ -112,6 +113,12 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
 
   function render(t = tab) {
     tab = t;
+    const travel = $('ui-travel');
+    const indoor = D.body.matches('.ci-inside,.hm-in');
+    travel.querySelector('[data-a=vehicle]').hidden = indoor;
+    travel.querySelector('[data-a=vehicle] b').textContent = st.mode === 'drive' ? '내리기' : '차 타기';
+    travel.querySelector('[data-k=KeyZ]').hidden = indoor || st.mode !== 'walk';
+    travel.querySelector('[data-k=KeyC]').hidden = indoor || st.mode === 'fly';
     for (const b of root.querySelectorAll('.ui-tabs button')) { const on = b.dataset.t === t; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); }
     for (const b of root.querySelectorAll('.ui-body')) b.hidden = b.dataset.p !== t;
     const p = here();
@@ -247,6 +254,12 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
       finally { btn.disabled = false; }
     };
     const current = star.onclick;
+    const flight = $('up-auto');
+    flight.hidden = st.mode !== 'walk' || D.body.matches('.ci-inside,.hm-in') || !!G().traffic?.riding;
+    flight.onclick = () => {
+      place.close(); leave();
+      G().flyTo({ x, z, label: name });
+    };
     $('up-go').onclick = () => {
       place.close(); leave();
       if (travel) travel();
@@ -262,6 +275,12 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
   };
   busy.push(() => place.open);
   const ACT = {
+    vehicle() {
+      close();
+      const game = G();
+      if (D.body.matches('.ci-inside,.hm-in') || game.cj?.busy || game.traffic?.wanted?.held) return;
+      game.toggleCar(st.mode === 'walk' && !!game.cj?.nearest());
+    },
     save: savePlace,
     undo() {
       if (!removed) return;
@@ -429,9 +448,9 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
   const noCar = () => { const l = npcOf()?.life; return !!l && (+l.n?.age >= 75 || Number.isFinite(l.goalD) && l.goalD < 1000); };
   // 펼친 단축키 목록의 추천은 걷기, 운전, 비행, 역 근처에서 달라진다.
   const tipEl = $('ui-tips'), TIPS = {
-    walk: [['G', '슈트 변신 후 비행', 'KeyG'], ['F', '차 타기', 'KeyF'], ['/', '장소 검색', 'Slash']],
+    walk: [['G', '슈트 변신 후 비행', 'KeyG'], ['F', '상호작용', 'KeyF'], ['/', '장소 검색', 'Slash']],
     walkN: [['I', '지하철, 버스 앱', 'KeyI'], ['/', '장소 검색', 'Slash'], ['G', '슈트 변신 후 비행', 'KeyG']],
-    st: [['클릭', '역 안내로 승강장 보기'], ['U', '지하철 노선도', 'KeyU'], ['G', '슈트 변신 후 비행', 'KeyG']],
+    st: [['F', '상호작용', 'KeyF'], ['U', '지하철 노선도', 'KeyU'], ['G', '슈트 변신 후 비행', 'KeyG']],
     drive: [['Z', '자동 주행', 'KeyZ'], ['Shift', '부스트'], ['F', '내리기', 'KeyF']],
     air: [['Shift', '가속'], ['F', '내리기', 'KeyF']],
     ride: [['B', '내리기', 'KeyB']],

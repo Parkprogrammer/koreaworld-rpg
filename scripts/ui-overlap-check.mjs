@@ -76,13 +76,16 @@ const PAGE = () => {
   };
   const name = e => (e.id ? '#' + e.id : e.tagName.toLowerCase() + (typeof e.className === 'string' && e.className ? '.' + e.className.trim().split(/\s+/)[0] : ''));
   // 투명 틀 안에서 실제로 칠해지는 부분(배경, 테두리, 글자, 그림)의 합집합
-  const paintRect = (root) => {
+  const paintRect = (root, measureFixed) => {
     let L = 1e9, T = 1e9, R = -1e9, B = -1e9;
     const add = r => { if (r.width < 1 || r.height < 1) return; L = Math.min(L, r.left); T = Math.min(T, r.top); R = Math.max(R, r.right); B = Math.max(B, r.bottom); };
     const walk = (e, depth) => {
       if (depth > 12 || !vis(e)) return;
       const cs = getComputedStyle(e);
       if (cs.display === 'none') return;
+      // A fixed child can be on the opposite side of the screen (e.g. the
+      // movement hints and shortcuts menu). Check both rectangles separately.
+      if (depth && cs.position === 'fixed') return measureFixed(e);
       if (paints(e, cs)) { add(e.getBoundingClientRect()); return; }
       for (const n of e.childNodes) {
         if (n.nodeType === 3 && n.textContent.trim()) { const rg = D.createRange(); rg.selectNodeContents(n); for (const r of rg.getClientRects()) add(r); }
@@ -106,7 +109,7 @@ const PAGE = () => {
         if (!full) {
           if (!vis(e) || parseFloat(cs.opacity) < .05) return;
           if (r.right <= 0 || r.bottom <= 0 || r.left >= vw || r.top >= vh || r.width < 4 || r.height < 4) return;
-          const pr = paints(e, cs) ? r : paintRect(e);
+          const pr = paints(e, cs) ? r : paintRect(e, walk);
           if (!pr || pr.right - pr.left < 4 || pr.bottom - pr.top < 4) return;
           out.push({ k: name(e), el: e, r: [Math.round(pr.left), Math.round(pr.top), Math.round(pr.right), Math.round(pr.bottom)], txt: (e.innerText || '').replace(/\s+/g, ' ').trim().slice(0, 40) });
           return;
@@ -517,7 +520,10 @@ async function runPoss(pw, vp) {
     if (touch) await skip.tap(); else await skip.click();
     await p.locator('#god-wish.min .chip').waitFor({ state: 'visible', timeout: 60000 });
     if (touch) {
-      await p.locator('#mb-btn-auto').tap();
+      await p.locator('#mb-menu').tap();
+      await p.locator('#ui-menu [data-t=quick]').tap();
+      await p.locator('#ui-travel summary').tap();
+      await p.locator('#ui-travel [data-k=KeyZ]').tap();
       await p.locator('#bigmap').waitFor({ state: 'visible' });
       if (await p.locator('#god-wish').isVisible()) throw Error('wish covers destination map');
       await p.locator('#bigmap .map-x').tap();
@@ -546,7 +552,7 @@ async function runPoss(pw, vp) {
     res.hudTxt = await p.evaluate(touch => {
       const u = window.__uo;
       if (touch) {
-        u.press('#hud');
+        u.press('#where');
         // The floating thought yields to other cards. It must still be readable
         // inside the place card, even if the next frame misses its auto-close.
         if (!u.shown('#hud.xp #hud-th').textContent.trim()) throw Error('empty thought in place card');
@@ -619,7 +625,9 @@ async function checkPatrol(pw) {
 async function checkDesktopBars(p, sample) {
   await p.evaluate(() => document.exitPointerLock());
   const more = p.locator('#more-btn'), keys = p.locator('#keys-toggle');
-  if (await p.locator('#topbar button:visible').count() !== 4 ||
+  // Six shared tools and the desktop More button. Secondary shortcuts stay collapsed.
+  if (await p.locator('#topbar > .explore-tool:visible').count() !== 7 ||
+      await p.locator('#top-extra').isVisible() ||
       await p.locator('#keys .k-hint:visible').count() !== 1 ||
       await p.locator('#ui-tips').isVisible()) throw Error('desktop bars are not collapsed');
   await more.click();
@@ -711,7 +719,12 @@ async function runVp(pw, vp) {
     await p.waitForTimeout(800);
     // 차 타고 내리기
     await setTag('car');
-    if (touch) await p.evaluate(() => document.getElementById('mb-btn-car')?.click()); else { await p.evaluate(() => document.getElementById('c')?.focus()); await p.keyboard.press('KeyF'); }
+    // F can now select a different nearby action. Use the explicit vehicle command.
+    await p.locator(touch ? '#mb-menu' : '#menu-btn').click();
+    await p.locator('#ui-menu [data-t=quick]').click();
+    if (!await p.locator('#ui-travel').evaluate(e => e.open)) await p.locator('#ui-travel summary').click();
+    await p.locator('#ui-travel [data-a=vehicle]').click();
+    await p.waitForFunction(() => window.__game.st.mode === 'drive');
     await p.waitForTimeout(3000); await sample('car');
     // 5차: 운전 중 위치 한 줄(#spd-w)과 알림이 함께 뜬 때
     await setTag('car+toast'); await p.evaluate(() => { const t = document.getElementById('toast'); if (t) { t.textContent = 'UI overlap check toast message while driving'; t.style.opacity = 1; } });
