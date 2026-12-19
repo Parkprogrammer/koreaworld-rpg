@@ -56,9 +56,12 @@ runs:
           simulation=$!
         fi
         if [[ "$CHECK_MODE" != pr || "$GEOMETRY" == true ]]; then
-          node scripts/audit-conflicts.mjs
+          # The audit reads the source map and writes only audit/conflicts.json.
+          node scripts/audit-conflicts.mjs &
+          audit_pid=$!
         fi
         npm run perf:quick
+        if [[ -n "${audit_pid:-}" ]]; then wait "$audit_pid"; fi
         npm run smoke
         if [[ "$CHECK_MODE" == pr ]]; then
           node scripts/ci-tests.mjs related HEAD^1 remaining
