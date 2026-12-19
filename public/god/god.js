@@ -69,6 +69,8 @@ export function menu() {
   const box = D.getElementById('ui-god'); if (!box) return;
   style();
   const a = g().s.a, pc = Object.keys(g().s.t || {}).length, n = count(), nx = POWERS.find(p => !a[p[0]]);
+  const progress = D.getElementById('ui-power-count');
+  if (progress) progress.textContent = `${n}/${POWERS.length}`;
   box.innerHTML = `<div class="gd-hd"><b>${RANK[n]}</b>${g().s.g25 ? ' <b class="g25">🌟 <span>서울을 밝힌 신</span></b>' : ''}<small><span>깨어난 권능</span> ${n}/${POWERS.length}${pc ? `, <span>깃들었던 사람</span> ${pc}` : ''}${g().s.wn ? `, <span>소원을 들어준 사람</span> ${g().s.wn}` : ''}${Object.keys(g().s.rp || {}).length ? `, <span>마음이 번진 사람</span> ${Object.keys(g().s.rp).length}` : ''}${Object.keys(g().s.gl || {}).length ? `, <span>빛이 닿은 구</span> ${Object.keys(g().s.gl).length}/25` : ''}${Object.values(g().s.b || {}).filter(v => v?.[0] >= 3).length ? `, <span>인연</span> ${Object.values(g().s.b).filter(v => v?.[0] >= 3).length}` : ''}</small></div>`
     + today()
     + `<div class="gd-row">${POWERS.map(p => `<button type="button" data-gp="${p[0]}" class="${a[p[0]] ? '' : 'off'}" title="${esc(p[2] + ', ' + (a[p[0]] ? p[3] : p[4]))}" aria-label="${esc(p[2])}">${p[1]}</button>`).join('')}</div>`

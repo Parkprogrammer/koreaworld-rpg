@@ -522,11 +522,15 @@
       </div>
     </div>
   </div>
+  <div id="ph" inert></div>
   <div id="ui-menu" role="dialog" aria-label="메뉴"><div class="ui-card">
     <div class="ui-hd"><b>메뉴</b><div class="ui-tabs"><button type="button" data-t="quick">홈</button><button type="button" data-t="places">내 장소</button><button type="button" data-t="set">설정</button><button type="button" data-t="help">도움말</button></div><button type="button" class="ui-x">닫기 <kbd>Esc</kbd></button></div>
     <div class="ui-nt" role="status"></div>
     <div class="ui-body" data-p="quick">
-      <div class="ui-lead"><b>어디로 갈까요?</b><button type="button" class="ui-b" data-a="guide">처음 가이드 다시 보기</button></div>
+      <div class="ui-me">
+        <div id="ui-me"></div>
+        <button type="button" class="ui-b" data-a="guide">처음 가이드 다시 보기</button>
+      </div>
       <div id="ui-goal-slot"><div class="ui-today" id="ui-today"></div></div>
       <div class="ui-grid ui-shortcuts">
         <button type="button" class="ui-tile" data-k="Slash"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><b>장소 검색</b><kbd>/</kbd></button>
@@ -536,8 +540,7 @@
       <div class="ui-here"><div><small>지금 위치</small><b id="ui-where"></b><small id="ui-ll"></small></div><div class="ui-acts"><button type="button" class="ui-b" data-a="save">⭐ 이곳 저장</button><button type="button" class="ui-b" data-a="link">🔗 위치 링크 복사</button></div></div>
       <div class="ui-favs" id="ui-favs"></div>
       <details class="ui-group">
-        <summary><b>나의 하루</b><small>목적지, 지갑, 퀘스트, 권능</small></summary>
-        <div class="ui-me" id="ui-me"></div>
+        <summary><b>나의 하루</b><small><span>목적지, 퀘스트, 권능</span> <strong id="ui-power-count"></strong></small></summary>
         <div id="ui-goal-shelf"></div>
         <button type="button" class="ui-b" data-a="door">무작위 여행</button>
         <div class="ui-grid">

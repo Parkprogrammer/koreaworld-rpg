@@ -229,7 +229,16 @@ const walking = createWalking(
 const { updateWalk, getRoofProgress } = walking;
 const ensureAll = () => Promise.all([...[9, 0, 1, 2, 7, 3, 4, 5, 6].map(i => ensFns[i]()), ensureLandmarks()]);
 
-const togglePhone = once(() => import(/* @vite-ignore */ new URL('phone/phone.js', D.baseURI).href).then(m => m.createPhone({ G: window.__game, assetUrl, THREE: { Group: THREE.Group, Mesh: THREE.Mesh, MeshStandardMaterial: THREE.MeshStandardMaterial, Vector3: THREE.Vector3, CylinderGeometry: THREE.CylinderGeometry, TorusGeometry: THREE.TorusGeometry, BoxGeometry: THREE.BoxGeometry }, toast, safeTeleport, toggleCar, ws: boot.worldStatic }))), phoneT = () => { $('ph') || D.body.classList.add('ph-wait'); return togglePhone().then(p => p.toggle(), () => {}).finally(() => D.body.classList.remove('ph-wait')); }; // 6차 비평: 누르자마자 폰 틀(모듈 오기 전)
+const togglePhone = once(() => import(/* @vite-ignore */ new URL('phone/phone.js', D.baseURI).href).then(m => m.createPhone({ G: window.__game, assetUrl, THREE: { Group: THREE.Group, Mesh: THREE.Mesh, MeshStandardMaterial: THREE.MeshStandardMaterial, Vector3: THREE.Vector3, CylinderGeometry: THREE.CylinderGeometry, TorusGeometry: THREE.TorusGeometry, BoxGeometry: THREE.BoxGeometry }, toast, safeTeleport, toggleCar, ws: boot.worldStatic })));
+// 처음 누른 순간부터 같은 폰을 올린다. 로드 중에 다시 누르면 열기만 취소한다.
+const phoneT = () => {
+  const ph = $('ph');
+  if (ph.firstChild) return togglePhone().then(p => p.toggle());
+  if (!ph.classList.toggle('pending')) return;
+  return togglePhone().then(p => {
+    if (ph.classList.contains('pending')) p.toggle(true);
+  }, noop).finally(() => ph.classList.remove('pending'));
+};
 setTimeout(() => import(/* @vite-ignore */ new URL('phone/phone.js', D.baseURI).href).catch(() => {}), 2e4); // 미리 받아 두기
 // 폰 위치판을 누르면 4초 동안 펼쳐 가까운 역, 모드, 해발을 보인다 (한 줄 카드의 세부 정보)
 // 확장 직후 같은 프레임에 알림이 떠도 장소 카드의 실제 높이만큼 비워 둔다.

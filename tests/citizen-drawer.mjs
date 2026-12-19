@@ -1113,13 +1113,20 @@ try {
   assert.equal(remote.claims,0);
   assert.equal(remote.selected,pair.original);
   assert.equal(remote.pick,pair.original);
+  const checkPhoneShape = async () => {
+    const box = await page.locator('#ph.on').boundingBox();
+    assert.ok(box && Math.abs(box.width * 31 / 15 - box.height) < 1,
+      'phone must keep its 300 by 620 proportions at ' + JSON.stringify(page.viewportSize()));
+  };
   for (const [w,h] of [[320,568],[568,320],[844,390],[390,844]]) {
     await mobileSize(w,h);
+    await checkPhoneShape();
     await touchRow('#ph-say,#ph-chat ~ .cin button');
     assert.ok((await page.locator('#ph-chat').boundingBox()).height >= 90);
   }
   await page.evaluate(() => window.phoneHome());
   await mobileSize(320,568);
+  await checkPhoneShape();
   const icons = await page.locator('#ph .ph-v > .ph-g .ph-a,#ph .ph-dk .ph-a').evaluateAll(apps =>
     apps.length > 4 && apps.every(a => {
       a.scrollIntoView({block:'nearest'});

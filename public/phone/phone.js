@@ -1,4 +1,4 @@
-// 인게임 스마트폰 (I 키): 왼쪽에서 꺼내는 폰과 도시 앱. 지연 로드 청크라 부팅 JS에 들어가지 않는다.
+// 인게임 스마트폰 (I 키): 화면 아래에서 꺼내는 폰과 도시 앱. 지연 로드 청크라 부팅 JS에 들어가지 않는다.
 // 정류장, 대여소, 역 위치는 실제 데이터(Overture Maps, 서울 지하철 좌표). 지하철 도착은 실제 시간표, 버스 노선과 배차는 서울 BIS 실제 자료
 // (public/data/seoul-*-real.json, 없으면 OSM 노선 번호와 배차 간격 예상치). 버스 도착 시간과 자전거 수는 예상치다.
 // Vite 번들 밖 모듈(public/llm, public/interact와 같은 방식): 처음 폰을 꺼낼 때 한 번 받는다. 자전거에 쓰는 three.js 클래스 7개만 main.js가 넘겨 준다(트리셰이킹 유지).
@@ -53,8 +53,9 @@ const parseSTPT = ab => {
 };
 
 export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport, toggleCar, ws = {} }) {
-  D.head.appendChild(mkEl('link', { rel: 'stylesheet', href: U('phone/phone.css') }));
-  const J = await fetch(new URL('data/phone.json', D.baseURI)).then(r => r.json()), T = J.t, FA = J.fare, f = (k, v) => fmt(T[k], v);
+  const style = new Promise((onload, onerror) => mkEl('link', { rel: 'stylesheet', href: U('phone/phone.css'), onload, onerror }, D.head));
+  const [J] = await Promise.all([fetch(new URL('data/phone.json', D.baseURI)).then(r => r.json()), style]);
+  const T = J.t, FA = J.fare, f = (k, v) => fmt(T[k], v);
   J.apps = J.apps.filter(([id]) => !unavailable(id));
   J.dock = J.dock.filter(id => !unavailable(id));
   const WG = 'seoulworld-rpg.wage.v1', wageOf = () => { try { return JSON.parse(localStorage.getItem(WG)) || {}; } catch { return {}; } }, wageSet = o => { try { localStorage.setItem(WG, JSON.stringify(o)); } catch {} };
@@ -342,7 +343,8 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
   };
 
   // 화면 틀
-  const root = mkEl('div', { id: 'ph', inert: true, innerHTML: '<div class=ph-b><div class=ph-s><div class=ph-st><span></span><span>5G 🔋</span></div><div class=ph-nt role=status></div><div class=ph-v></div><div class=ph-hb></div></div></div>' }, D.body);
+  const root = $('ph') || mkEl('div', { id: 'ph', inert: true }, D.body);
+  root.innerHTML = '<div class=ph-b><div class=ph-s><div class=ph-st><span></span><span>5G 🔋</span></div><div class=ph-nt role=status></div><div class=ph-v></div><div class=ph-hb></div></div></div>';
   const scr = root.querySelector('.ph-s'), view = root.querySelector('.ph-v'), tm = root.querySelector('.ph-st span');
   let open = false, cur = null, acts = [], q = '';
   const A = fn => (acts.push(fn), acts.length - 1);
@@ -1001,6 +1003,13 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
       else quests();
       render();
     } else {
+      // 입력은 바로 돌려주되 폰이 내려가는 동안에는 뒤쪽 HUD를 가린다.
+      const slide = root.getAnimations().find(a => a.transitionProperty === 'translate');
+      if (slide) {
+        root.classList.add('stowing');
+        const done = () => root.classList.remove('stowing');
+        slide.finished.then(done, done);
+      }
       if (call) hang(call.s === 'ring');
       if (view.contains(D.activeElement)) D.activeElement.blur();
       camFx();

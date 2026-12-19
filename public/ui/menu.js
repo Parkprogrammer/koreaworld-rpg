@@ -81,7 +81,7 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
     ]],
   ];
   function showHelp() {
-    const touch = D.body.classList.contains('mb-touch') && !keyboard;
+    const mobile = D.body.classList.contains('mb-touch'), touch = mobile && !keyboard;
     const { ctrl, ...bindings } = window.__keyHelp || {};
     const groups = touch ? touchHelp : [...[ctrl, ...Object.values(bindings)].filter(Boolean).map(([title, , rows]) => [title, rows]), ...extra];
     const norm = s => s.toLowerCase().replace(/\s/g, '');
@@ -92,9 +92,10 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
     list.innerHTML = groups.map(([title, rows], i) => {
       const found = !query || match(title) ? rows : rows.filter(([l, k]) => match(l) || match(k));
       if (!found.length) return '';
+      const items = found.map(([l, k]) => `<div class="ui-binding"><span>${esc(l)}</span>${touch ? `<small>${esc(k)}</small>` : `<kbd>${esc(k)}</kbd>`}</div>`).join('');
+      if (!mobile) return `<section data-group="${esc(title)}"><h3>${esc(title)}</h3>${items}</section>`;
       const open = query || opened.has(title) || (!opened.size && i === 0);
-      return `<details class="ui-group" data-group="${esc(title)}" ${open ? 'open' : ''}><summary><b>${esc(title)}</b></summary>
-        <div>${found.map(([l, k]) => `<div class="ui-binding"><span>${esc(l)}</span>${touch ? `<small>${esc(k)}</small>` : `<kbd>${esc(k)}</kbd>`}</div>`).join('')}</div></details>`;
+      return `<details class="ui-group" data-group="${esc(title)}" ${open ? 'open' : ''}><summary><b>${esc(title)}</b></summary><div>${items}</div></details>`;
     }).join('');
     $('ui-help-empty').hidden = !!list.childElementCount;
     helpSwitch.setAttribute('aria-pressed', String(keyboard));
@@ -105,6 +106,9 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
     keyboard = !keyboard;
     helpFind.value = ''; $('ui-help').replaceChildren(); showHelp();
   };
+  for (const group of root.querySelectorAll('[data-p="quick"] > details')) {
+    group.ontoggle = () => { if (group.open) group.scrollIntoView({ block: 'nearest' }); };
+  }
 
   function render(t = tab) {
     tab = t;
@@ -163,7 +167,9 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
     showGoal();
     const me = (q = {}) => {
       const xp = q.xp || 0, lv = Math.floor(Math.sqrt(xp / 150)) + 1, a = 150 * (lv - 1) ** 2, b = 150 * lv * lv;
-      $('ui-me').innerHTML = `<div class="ui-av">${['🙂', '🎒', '🧭', '🦸', '🚀'][Math.min(4, lv >> 1)]}</div><div class="ui-mi"><b>Lv.${lv} <span>${TITLE[Math.min(6, lv - 1)]}</span></b><i><u style="width:${Math.round((xp - a) / (b - a) * 100)}%"></u></i><small>XP ${xp.toLocaleString()} / ${b.toLocaleString()}</small></div>`
+      $('ui-me').innerHTML = `<div class="ui-av" aria-hidden="true">${['🙂', '🎒', '🧭', '🦸', '🚀'][Math.min(4, lv >> 1)]}</div><div class="ui-mi">
+        <b>Lv.${lv} <span>${TITLE[Math.min(6, lv - 1)]}</span></b><small>XP ${xp.toLocaleString()} / ${b.toLocaleString()}</small>
+        <i><u style="width:${Math.round((xp - a) / (b - a) * 100)}%"></u></i></div>`
         + `<div class="ui-st"><span><b>${(q.won || 0).toLocaleString()}원</b>지갑</span><span><b>${(q.visitedDistricts || 0) + Object.keys(s.rg).length}/${RTOT()}</b>지역 도감</span><span><b>${s.places.length}</b>내 장소</span><span><b>${s.pt.m}분</b>오늘</span></div>`;
     };
     me(); G()?.ensureQuests?.().then(q => isOpen && me(q.stats())).catch(() => {});
@@ -376,6 +382,9 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
     if (e.code === 'F2' || pm() && e.code === 'Escape' && !D.pointerLockElement) { e.preventDefault(); e.stopImmediatePropagation(); if (isOpen) close(); return photo(!pm()); }
     if (pm() && e.code === 'Enter') { e.preventDefault(); return shoot(); }
     if (e.code === 'Escape') {
+      if ($('ph')?.classList.contains('pending')) {
+        e.stopImmediatePropagation(); $('ph').classList.remove('pending'); return;
+      }
       if (isOpen && tab === 'help' && helpFind.value) {
         e.preventDefault(); e.stopImmediatePropagation(); helpFind.value = ''; showHelp(); helpFind.focus(); return;
       }
