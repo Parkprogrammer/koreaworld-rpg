@@ -143,7 +143,7 @@ function wires(T,tracks,top,px,pz) {
   return m;
 }
 
-function paint(T,number,lamp) {
+export function paint(T,number,lamp) {
   const canvas=document.createElement('canvas');
   canvas.width=canvas.height=512;
   const c=canvas.getContext('2d');

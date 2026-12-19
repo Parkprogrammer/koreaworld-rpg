@@ -93,7 +93,9 @@ import * as songakSites from './songak-relics.mjs';
 import * as sanSites from './san-relics.mjs';
 import * as kogoSites from './kogo-relics.mjs';
 import * as citySites from './city-places.mjs';
+import * as crossingSites from './mansu-bridge.mjs';
 const heritage = {
+  ...crossingSites,
   ...riverSites, ...fortSites, ...showSites, ...hwangSites, ...templeSites, ...coastSites,
   ...haedongSites, ...kwansoSites, ...songakSites, ...sanSites, ...kogoSites, ...citySites,
   ...leisure, ...southwest, ...inland, ...easttown,

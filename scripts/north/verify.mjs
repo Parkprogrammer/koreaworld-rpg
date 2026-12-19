@@ -10,6 +10,7 @@ import { ambRand, classWeight, createAmbientSim } from '../../public/npc/ambient
 import * as land from '../../public/app-ext/north-land.js';
 import { verifyShelters } from './verify-stops.mjs';
 import { checkCrossings } from './verify-crossings.mjs';
+import { verifyTrolley } from './verify-trolley.mjs';
 import { facade, verifyCounters } from './verify-fronts.mjs';
 import { loadNorth } from '../../public/app-ext/north-world.js';
 import { service } from '../../public/app-ext/north-transit.js';
@@ -148,8 +149,8 @@ assert.deepEqual(new Set(details.values()),new Set(
 console.log(details.size,'near model files verified');
 const requests = [];
 globalThis.fetch = async path => {
-  requests.push(path);
-  try { return new Response(read(path)); }
+  requests.push(String(path));
+  try { return new Response(path instanceof URL && path.protocol==='file:'?readFileSync(path):read(path)); }
   catch { return new Response(null, { status: 404 }); }
 };
 const manifest = JSON.parse(read('chunks/manifest.json'));
@@ -280,6 +281,7 @@ const local = await loadNorth({ toXZ:xy, scene, land,
   loadTransit:()=>import('../../public/app-ext/north-transit.js'),
   loadStops:()=>import('../../public/app-ext/north-stops.js'),
   loadHeritage:async name=>{
+    if(name==='north-trolley.js')return import('../../public/app-ext/north-trolley.js');
     const {paintHeritage,animateRides}=await import('../../public/app-ext/'+name);
     return {animateRides,paintHeritage(g,cell,lamps,art) {
       const painted=paintHeritage(g,cell,lamps,art);
@@ -342,6 +344,10 @@ for (const id of ['kaesimTemple','namdae','station','square','walkway','wonsan',
   await local.prime(p.x,p.z,collider);
   local.update(p,new Map(),collider);
   assert.deepEqual(scene.children.filter(v=>v.visible && !v.name.startsWith('KP ')).map(v=>v.name),p.pack?[]:[city]);
+  if(id==='square'){
+    assert(!requests.includes('north/trolley.bin'));
+    assert(!requests.includes('north/trolley-cars.bin'));
+  }
   if(id==='kaesimTemple'){
     assert(requests.includes('north/kaesim.bin'));
     assert(requests.includes(details.get(id)));
@@ -491,6 +497,14 @@ async function checkApproach(p,x,z,y,yaw,pitch) {
   // when the terrain and staircase are completely clear.
   scene.updateMatrixWorld(true);
   const ray=new THREE.Raycaster(), delta=new THREE.Vector3(-dx,focus-eye,-dz);
+  // The nearest site cell must retain every nearby obstacle, including
+  // the same geometry after an asynchronous pack replacement.
+  assert.ok(collider.siteWalls?.length,'Missing camera walls '+p.key);
+  for(const b of boxes){
+    if(!b._landmark || b.x0>x+9 || b.z0>z+9 || b.x1<x-9 || b.z1<z-9)continue;
+    const id=Math.floor((b.x0+b.x1)/128)*65536+Math.floor((b.z0+b.z1)/128);
+    assert.ok(collider.siteWalls.some(map=>map.get(id)?.includes(b)),'Stale camera wall '+b.name);
+  }
   ray.far=delta.length()-.15;
   ray.set(new THREE.Vector3(x+dx,eye,z+dz),delta.normalize());
   const hit=ray.intersectObjects(scene.children,true).find(h=>h.object.visible && h.object.parent.visible);
@@ -779,6 +793,7 @@ for(const p of heritage) {
     const j=Math.round((v-f.z0)/f.cell)*f.n+Math.round((u-f.x0)/f.cell);
     assert.equal(f.cover[j],2,'Bare concrete around '+p.key);
   }
+  if(p.key==='mansuBridge')await checkCrossings(w,manifest,local,p,world,boxes);
   if(p.key==='songdowonLake') {
     await checkCrossings(w,manifest,local,p,world,boxes);
     await crossSite(p,nearby,[[70.32,95.54,0.078],[74.3,93.29,0.098],[74.3,75.34,0.098],[78.74,75.34,0.106]]);
@@ -1058,6 +1073,7 @@ local.addPromenades(absent,sites.kumsusan.x,sites.kumsusan.z);
 assert.equal(absent.length,0);
 assert.equal(local.deck(...world(sites.mansu,0,28)),undefined);
 assert.equal(scene.children.length,0);
+assert.equal(collider.siteWalls,undefined);
 assert.ok(scene.children.every(group=>!group.visible));
 assert(!requests.includes('north/cars.bin'));
 const stops=JSON.parse(inflate('stops'));
@@ -1114,9 +1130,11 @@ assert.ok(before.distanceTo(parts[0].position)>10);
 for(const mesh of parts)assert.ok(mesh.position.y>12 && mesh.position.y<14);
 local.tramTracks([],0,0);
 assert.ok(!fleet.children.some(m=>m.visible));
+await verifyTrolley(local,scene,collider,JSON.parse(inflate('trolley')),requests);
 local.dispose();
 await Promise.resolve();
 assert.equal(closed,1);
+assert.equal(collider.siteWalls,undefined);
 delete globalThis.createImageBitmap;
 assert.equal(scene.children.length,0);
 assert.equal(boxes.length,0);

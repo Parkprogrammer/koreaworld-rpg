@@ -488,6 +488,28 @@ export function decoder(T,buf) {
   return { directory, geo };
 }
 
+// The walking camera already indexes ordinary buildings. Keep optional
+// scenery in a separate list per loaded district. Swapping the list on
+// arrival or eviction invalidates a stationary camera without changing
+// the southern landmarks' own wall list.
+function registerWalls(coll,shapes){
+  const cells=new Map();
+  for(const b of shapes){
+    for(let i=Math.floor(b.x0/64);i<=Math.floor(b.x1/64);i++)
+      for(let j=Math.floor(b.z0/64);j<=Math.floor(b.z1/64);j++){
+        const key=i*65536+j;
+        if(!cells.has(key))cells.set(key,[]);
+        cells.get(key).push(b);
+      }
+  }
+  coll.siteWalls=[...(coll.siteWalls||[]),cells];
+  return ()=>{
+    const rest=coll.siteWalls.filter(t=>t!==cells);
+    if(rest.length)coll.siteWalls=rest;
+    else delete coll.siteWalls;
+  };
+}
+
 function collisions(p,rects) {
   const c=cos(p.r),s=sin(p.r);
   return rects.map(([top,low,...ring])=>{
@@ -689,6 +711,7 @@ export function createPyongyang({ scene, sites, collider, blocks, models, detail
   });
   const reduced=objects.some(p=>p.spec.flow||p.spec.motion) && globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
   collider.addExtra(shapes);
+  const releaseWalls=registerWalls(collider,shapes);
   const clocks=objects.filter(p=>['station','study','kaesonMetro','chongjinStation'].includes(p.key))
     .map(p=>buildingClock(T,group,p));
   const skyline=blocks ? distant(T,group,material,blocks) : null;
@@ -697,6 +720,7 @@ export function createPyongyang({ scene, sites, collider, blocks, models, detail
   return {
     dispose() {
       scene.remove(group);
+      releaseWalls();
       collider.removeExtra?.(shapes);
       group.traverse(item=>{
         item.geometry?.dispose();
