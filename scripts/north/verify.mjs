@@ -272,7 +272,7 @@ globalThis.createImageBitmap=async blob=>{
   assert.ok(file.length < 24000);
   return { close(){closed++} };
 };
-let arenaPanels=0,palacePanels=0,stationPanels=0;
+let arenaPanels=0,palacePanels=0,hallPanels=0,stationPanels=0;
 const local = await loadNorth({ toXZ:xy, scene, land,
   loadScenery:()=>import('../../public/app-ext/pyongyang.js'),
   loadTransit:()=>import('../../public/app-ext/north-transit.js'),
@@ -283,6 +283,7 @@ const local = await loadNorth({ toXZ:xy, scene, land,
       const painted=paintHeritage(g,cell,lamps,art);
       if(name==='north-regional.js' && cell===15 && art && painted)arenaPanels++;
       if(name==='north-sights.js' && cell===15 && art && painted)palacePanels++;
+      if(name==='north-courts.js' && cell===15 && art && painted)hallPanels++;
       if(name==='north-relics.js' && cell===9 && art && painted)stationPanels++;
       return painted;
     }};
@@ -445,6 +446,7 @@ assert.ok(heritage.length>=184);
 assert.ok(heritage.filter(s=>s.finish==='relics').length>=18);
 assert.ok(heritage.filter(s=>s.finish==='places').length>=19);
 assert.ok(heritage.filter(s=>s.finish==='monuments').length>=22);
+assert.ok(heritage.filter(s=>s.finish==='courts').length>=12);
 assert.ok(crowns.get('kumyaGinkgo')?.every(v=>v>0));
 assert.ok(heritage.filter(s=>s.finish==='grounds').length>=17);
 assert.ok(heritage.filter(s=>s.finish==='outings').length>=15);
@@ -703,6 +705,24 @@ for(const p of heritage) {
     await checkStairs(p,nearby,0,37.5,19,2.04);
     await checkStairs(p,nearby,-3.7,-26.5,-17.1,2.04);
   }
+  if (p.key==='kangso') {
+    await crossSite(p,nearby,[[13,73.724,0.06],[13,69.42,0.06],[13,64.91,0.06],[13,60.47,0.06],[13,58.231,0.18]]);
+    await crossSite(p,nearby,[[-39,-10,0.06],[-39,-13.768,0.06],[-39,-20.167,0.18],[-39,-21.901,0.18]]);
+    await crossSite(p,nearby,[[41,-10,0.06],[41,-19.151,0.06],[41,-23.601,0.06],[41,-26.514,0.18],[41,-29.457,0.18]]);
+    await crossSite(p,nearby,[[-15,-10,0.03],[-17,13,0.03],[-17,45,0.03],[-10,61,0.03],[1,69.5,0.03],[11.72,69.5,0.06],[13,69.5,0.06],[13,58.241,0.18]]);
+    await crossSite(p,nearby,[[32.95,-22.279,0],[37.98,-22.279,0],[40.69,-22.279,0.06],[41,-29.171,0.18]]);
+  }
+  if (p.key==='somunWall') {
+    await crossSite(p,nearby,[[0,14.87,0.048],[0,9.71,0.048],[0,3.1,1.19],[0,-3.13,1.19]]);
+    await crossSite(p,nearby,[[-36.49,12.64,0.048],[-12.31,15.53,0.048],[0.53,18.09,0.048],[35.81,14.84,0.048]]);
+    await crossSite(p,nearby,[[-37.53,-6.99,0],[-34.52,-0.67,0.048],[-25.02,2.14,0.048],[-10.66,8.95,0.048],[-7.77,12.61,0.048]]);
+    await crossSite(p,nearby,[[-18.91,26.9,-4.696],[-16.71,22.91,-4.583],[1.21,21.03,-4.461],[23.17,18.91,-4.094],[36.79,17.98,-3.865]]);
+  }
+  if (p.key==='jangsuPond') {
+    await crossSite(p,nearby,[[2.61,-25.397,0],[2.61,-19.494,1.392],[2.61,-14.91,1.84],[2.61,-12.621,1.84]]);
+    await crossSite(p,nearby,[[-3.41,12.37,0.632],[-7.683,11.41,0.632],[-10.912,10.81,0.632],[-11.87,6.72,0.632],[-11.83,-6.58,0.632],[-10.31,-10.43,0.632],[-6.43,-10.65,0.632],[2.61,-10.147,0.632],[9.673,-10.93,0.632],[11.68,-9.741,0.632],[11.85,1.17,0.632],[12.15,9.31,0.632],[11.91,13.87,0.632],[5.94,13.86,0.632],[-3.41,12.37,0.632]]);
+    await crossSite(p,nearby,[[-6.43,-10.65,0.632],[-3.51,-13.22,0.632],[-2.56,-16.96,0],[-1.82,-19.46,0],[0.751,-23.158,0],[2.61,-22.896,0],[2.61,-13.11,1.84]]);
+  }
   if (p.key==='anhakTombs') {
     await crossSite(p,nearby,[[-18.4,24.1,-0.742],[-18.4,10.2,-0.307],[-25.3,11.42,-0.363],[-29.54,9.96,-0.33],[-29.54,6.32,-0.213]]);
     await crossSite(p,nearby,[[-18.4,15.4,-0.47],[-18.33,4.17,-0.118],[-18.71,-10.32,0.333]]);
@@ -897,6 +917,16 @@ for(const p of heritage) {
   }
   if(p.key==='jangdok') assert.equal(local.deck(x,z),p.y);
   if(p.walks)await checkPromenades(p,nearby,x,z,traffic);
+  if(p.key==='taedongCinema') {
+    // A wider view of the portico must still start on the plaza. Check
+    // the whole third-person boom against the kerb at the back of the shot.
+    for(let d=0;d<=7;d+=.25)for(const r of traffic) {
+      const a=x+d*Math.sin(yaw)*Math.cos(pitch)-r.u;
+      const b=z+d*Math.cos(yaw)*Math.cos(pitch)-r.v;
+      const t=r.len2?Math.min(1,Math.max(0,(a*r.dx+b*r.dz)/r.len2)):0;
+      assert.ok((a-t*r.dx)**2+(b-t*r.dz)**2>=r.r2,'Cinema approach crosses a traffic lane');
+    }
+  }
   await checkSurface(p);
   await checkApproach(p,x,z,y,yaw,pitch);
   if(['pakyon','kuryongFalls','okryuValley','sangwon','ullim','suyang','rimyongsu'].includes(p.key)){
@@ -924,6 +954,7 @@ for(const p of heritage) {
     assert.equal(scene.getObjectByName(p.name).material.customProgramCacheKey(),'north-falls');
   }
 }
+assert.ok(hallPanels>=2,'April 25 House of Culture day and night panels');
 assert.ok(palacePanels>=2,'Kumsusan day and night panels');
 assert.ok(stationPanels>=2,'Jongju and Unjon station panels');
 assert.ok(promenades>=604);
