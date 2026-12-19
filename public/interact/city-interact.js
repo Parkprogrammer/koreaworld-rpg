@@ -1247,7 +1247,7 @@ export async function createCityInteract(g) {
     st.pos.set(ox + lx, y, oz + lz);
     inside.clampCamera(st.pos.x, st.pos.z);
     st.seat = control; D.body.classList.add('ci-inside');
-    const buttons = [['x', '밖으로 나가기', () => exit()], ['', '폰', () => { for (const t of ['keydown', 'keyup']) D.body.dispatchEvent(new KeyboardEvent(t, { code: 'KeyI', key: 'i', bubbles: true })); }]];
+    const buttons = [['x', T.inOut, () => exit()], ['', T.inPhone, () => { for (const t of ['keydown', 'keyup']) D.body.dispatchEvent(new KeyboardEvent(t, { code: 'KeyI', key: 'i', bubbles: true })); }]];
     if (kind === 'kara') buttons.splice(1, 0, ['ci-select', T.karaPick, songMenu]);
     (await indoor()).draw(['', c.name], buttons);
     if (kind === 'kara') songMenu();
