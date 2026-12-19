@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Scene, Vector3, AdditiveBlending, Raycaster } from 'three';
-import { buildHanRiverSystem, setHanRiverData, setHanWaterShader } from '../src/hanriver.js';
+import { tSeoulNight, buildHanRiverSystem, setHanRiverData, setHanWaterShader } from '../src/hanriver.js';
 import { decodeTerrainTile } from '../src/chunk-format.js';
 import { sampleTri } from '../src/streamer.js';
 import { hanWater, range, island } from '../scripts/patches/han-water.mjs';
@@ -58,6 +58,29 @@ for(let i=0;i<position.count;i+=4) {
     assert.ok(Math.sign(uv.getX(j))===(j-i<2?-1:1) && Math.abs(uv.getX(j))<=1.61);
   }
 }
+// The same coordinates drive both distant lamp quads and reflected rays.
+// WebGL2 has at least 224 fragment uniform vectors. Reserve 16 for the
+// palette, sun, camera, wind, texture and time in addition to the crossings.
+assert.equal(u.tSeoulNight,tSeoulNight);
+assert.ok(shader.shore.length+3*n+16<=224);
+assert.equal(u.uRows.value.length,shader.shore.length*4);
+const banks=new Set();
+let lampRows=0;
+for(let i=0;i<position.count;i+=4) {
+  if(Math.abs(uv.getX(i))>=.02) continue;
+  const a=vec(position,i),b=vec(position,i+1);
+  assert.deepEqual([a.toArray(),b.toArray()],shader.shore[lampRows]);
+  assert.deepEqual(u.uRows.value.slice(4*lampRows,4*lampRows+4),[a.x,a.z,b.x,b.z]);
+  const metres=Math.hypot(b.x-a.x,b.z-a.z);
+  assert.ok(metres>=80 && metres<=720);
+  assert.ok(a.y>=12 && b.y>=12 && a.y<=38 && b.y<=38);
+  for(const [x,z] of [[-4350,3260],[1606,5625],[8515,4782]]) {
+    if(Math.abs(a.x-x)<600) banks.add(x+','+Math.sign(a.z-z));
+  }
+  lampRows++;
+}
+assert.equal(lampRows,shader.shore.length);
+assert.equal(banks.size,6,'both banks at Yeouido, Banpo and Ttukseom');
 for(const low of [false,true]) {
   for(const [tod,k] of [['night',1],['sunset',.55],['noon',0]]) {
     han.update(43.25,null,tod,low);
