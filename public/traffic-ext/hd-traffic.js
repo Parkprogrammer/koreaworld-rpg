@@ -252,17 +252,7 @@ function laneTable(e, list, deck) {
   // from s0 (see speed below); before s0 its row is lane 0's own centre.
   if (pk) { pk.at = s => read(pk.row, s); pk.l0 = s => read(P[0], s); }
   // Fractional lanes (a scooter filtering between lanes 0 and 1) read lane 0.
-  return { n, pk, at(s, lane, lo, hi) {
-    const i=max(0,min(lane|0,n-1)), v=read(P[i],s);
-    if(lo==null)return v;
-    const first=i?read(P[0],s):v, last=i<n-1?read(P[n-1],s):v;
-    if(last-first<=hi-lo)return v+max(lo-first,min(0,hi-last));
-    // Reserve a minimum separation. Compress just the extra spacing and
-    // translate the full group continuously as either kerb moves.
-    const step=2.4, reserve=step*(n-1);
-    if(hi-lo<=reserve)return .5*(lo+hi)+(i-.5*(n-1))*step;
-    return lo+i*step+(v-first-i*step)*(hi-lo-reserve)/(last-first-reserve);
-  } };
+  return { n, pk, at(s, lane) { return read(P[max(0, min(lane | 0, n-1))], s); } };
 }
 
 // Left-turn pocket (좌회전 전용차로): an extra surveyed lane opening left of

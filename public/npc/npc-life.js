@@ -239,6 +239,7 @@ export function beginOrder(g, wallet, will, shop, c, planned, act, ff) {
 export function create({ g, nav, data: J, ui, coll, toast, find, active, contacts, affinity, remember }) {
   const A = J.ap, st = g.st, keys = g.keys;
   const W = nav.walker(g, { pace: true });
+  const waypoint = { x: 0, z: 0, kind: '' };
   const box = D.createElement('div');
   box.id = 'npc-life';
   box.innerHTML = '<button type="button"></button><div class="th"></div>';
@@ -248,7 +249,8 @@ export function create({ g, nav, data: J, ui, coll, toast, find, active, contact
   btn.id = 'npc-life-btn';
   btn.style.cssText = 'position:fixed;left:12px;bottom:176px;z-index:7;pointer-events:auto;padding:4px 10px;border-radius:99px;border:0;cursor:pointer;color:#fff;background:#6d28d9b3;font:700 11px system-ui,sans-serif;box-shadow:0 3px 10px #0004';
   th.style.cssText = 'max-width:min(420px,86vw);padding:8px 14px;border-radius:18px;color:#1f2937;background:#fffffff0;box-shadow:0 4px 14px #0003;opacity:0;transition:opacity .4s';
-  D.body.append(box, btn);
+  D.body.append(box);
+  (D.getElementById('explore-plan') || D.body).append(btn);
   const bs = D.createElement('style'); bs.textContent = 'body.mb-touch #npc-life-btn{left:8px!important;bottom:calc(env(safe-area-inset-bottom,0px) + 244px)!important}body.mb-touch.mb-land #npc-life-btn{bottom:calc(env(safe-area-inset-bottom,0px) + 194px)!important}body.photo-mode #npc-life-btn{display:none}body:has(#toast[style*="opacity: 1"]) #npc-life,body.mb-touch:has(#hud.xp) #npc-life,body.mb-touch:has(:is(#god-vg,#god-q,#god-wake,#god-me-peek,#city-quiz,#koop-me)) #npc-life{visibility:hidden}'; D.head.append(bs);
   let on = false, last = null, hT = 0, tT = 0, tk = '', pick = 0;
   const U = p => new URL(p, D.baseURI).href;
@@ -265,7 +267,10 @@ export function create({ g, nav, data: J, ui, coll, toast, find, active, contact
     if (WL) WL.cur = null;
   };
   const go = v => {
-    on = v; btn.textContent = A.btn[+on];
+    on = v;
+    btn.textContent = D.body.classList.contains('explore') ? L(on ? '따라가기 중지' : '따라가기') : A.btn[+on];
+    btn.title = L(A.btn[+on]);
+    btn.setAttribute('aria-pressed', String(!!v));
     if (!on) { paidHere = null; clearTask(); }
   };
   // 의지(will.js)는 처음 켤 때 한 번 준비한다: 가게 분류, 성격
@@ -350,12 +355,13 @@ export function create({ g, nav, data: J, ui, coll, toast, find, active, contact
       // On a phone the expanded wish already hides the bubble. Reserve the
       // closed chip position, so closing it cannot leave a thought above the
       // panel in the guide's row while the guide fades back in.
-      const tops = ['god-wish', 'npc-life-btn', 'life-pill', 'mb-stick'].map(i => D.getElementById(i))
+      const docked = D.body.classList.contains('explore');
+      const tops = (docked ? ['god-wish', 'mb-stick'] : ['god-wish', 'npc-life-btn', 'life-pill', 'mb-stick']).map(i => D.getElementById(i))
         .filter(e => e?.checkVisibility?.({ opacityProperty: true, visibilityProperty: true }) &&
           (e.id !== 'god-wish' || e.classList.contains('min')))
         .map(e => e.getBoundingClientRect().top).filter(t => t > 0);
       // 소원 알약은 늦게 뜨거나 비었다가 자라므로, 없어도 그 자리(자동 생활 단추 위 30 px 띄운 한 줄)를 비워 둔다
-      const bt = btn.getBoundingClientRect().top; if (bt > 0) tops.push(bt - 42);
+      const bt = btn.getBoundingClientRect().top; if (!docked && bt > 0) tops.push(bt - 42);
       const top = tops.length ? Math.min(...tops) : innerHeight - 200;
       Object.assign(bs, { left: '8px', transform: 'none', alignItems: 'flex-start', bottom: Math.round(innerHeight - top + 8) + 'px' });
       th.style.maxWidth = Math.round(Math.min(260, innerWidth * .62)) + 'px';
@@ -364,7 +370,7 @@ export function create({ g, nav, data: J, ui, coll, toast, find, active, contact
   };
   const hudTh = t => { const hud = D.getElementById('hud'); let e = D.getElementById('hud-th'); if (!e && hud) { e = D.createElement('div'); e.id = 'hud-th'; e.className = 'sub'; hud.append(e); } if (e) e.textContent = t; };
   let chkT = 0;
-  const show = t => { th.textContent = t; hudTh(t); th.style.opacity = place() ? 1 : 0; chkT = .2; };
+  const show = t => { th.textContent = t; hudTh(t.replace(/^💭\s*/, '')); th.style.opacity = place() ? 1 : 0; chkT = .2; };
   box.say = t => say(t); // 검사용 (scripts/ui-overlap-check.mjs)
   const say = t => { show('💭 ' + t); hT = 4; tT = 30; };
   const W2 = J.will, O0 = () => g.manifest?.origin, xz = a => { const O = O0(); return a && O ? { x: (+a.lon - O.lon) * O.kx, z: -(+a.lat - O.lat) * O.kz } : null; };
@@ -559,6 +565,17 @@ export function create({ g, nav, data: J, ui, coll, toast, find, active, contact
     endMeeting() { if (task?.meeting) go(false); },
     // 자동 생활이 지금 걸어가는 곳 (경유 역이 있으면 via). 켜져 있을 때만
     get on() { return on; },
+    // Use the walker's actual endpoint (entrance, station, meeting or stroll).
+    // Keep dest() for the planned location shown in the expanded schedule.
+    get waypoint() {
+      const job = on && W.job;
+      if (!job || !task) return null;
+      waypoint.x = job.x;
+      waypoint.z = job.z;
+      waypoint.kind = task.via ? 'train' : task.meeting ? 'people' :
+        task.ph === 'go' && task.q?.plan ? 'plan' : 'pin';
+      return waypoint;
+    },
     dest() { const t = on && task; return t ? { via: t.via || null, x: t.via?.x ?? t.q?.t?.x ?? t.meeting?.x, z: t.via?.z ?? t.q?.t?.z ?? t.meeting?.z, ph: t.ph, ff: t.ffGo ? +t.ffGo.need.toFixed(2) : 0 } : null; },
     manual(kind,matched) { if (matched || task?.q?.do.shop?.k === kind) go(false); },
     owns: act => !!pendingFx && last?.b[2] === act || on && /lunch_local|cafe_break|errand_shop|social_chat|exercise_run/.test(act),

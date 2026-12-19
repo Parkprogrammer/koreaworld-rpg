@@ -105,13 +105,15 @@ for (const [x,z,regional] of [[0,0,false],[175000,267000,true]]) {
   const hd=hdTraffic(g,estimate,()=>{},async()=>({links}));
   await hd.update(0,0,0);
   const ln=e.hd?.ln;
+  const {laneOffset}=await import('../src/traffic/lanes.js');
   assert.equal(ln?.n,2);
   let prior;
   for(let s=0;s<=e.L;s+=.25) {
     close(ln.at(s,0),1.55);
     close(ln.at(s,1),4.65);
     const lo=.95,hi=3.37+Math.abs(50-s)*.06;
-    const left=ln.at(s,0,lo,hi),right=ln.at(s,1,lo,hi);
+    const edge={hd:e.hd,w:12,ow:true,cl:1.01-lo,cr:hi+1.01};
+    const left=laneOffset(edge,0,1.9,s),right=laneOffset(edge,1,1.9,s);
     assert.ok(left>=lo-1e-6 && right<=hi+1e-6 && right-left>=2.39999);
     if(prior)assert.ok(Math.max(Math.abs(prior[0]-left),Math.abs(prior[1]-right))<.02);
     prior=[left,right];

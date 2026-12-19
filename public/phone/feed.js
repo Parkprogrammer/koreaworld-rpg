@@ -119,7 +119,7 @@ export async function create(G) {
   let sv = {}; try { sv = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch {}
   sv.c ||= {}; sv.l ||= {};
   const save = () => { for (const k of ['c', 'l']) { const ks = Object.keys(sv[k]); if (ks.length > 300) for (const x of ks.slice(0, ks.length - 300)) delete sv[k][x]; } try { localStorage.setItem(KEY, JSON.stringify(sv)); } catch {} };
-  let tab = 'all', cache = null, cT = 0;
+  let tab = 'all', cache = null, cT = 0, replying = null;
   const yo = new Set(); // 글을 누르면 그 사람이 왜 힘든지(마음 모형)를 펼친다. 피드 자체는 사람 글만 보이게
   const god = () => globalThis.window?.__god?.s || {};
   const vars = c => { const a = c.anchors || {}; return { n: c.displayName, o: c.occupation || '', g: c.districtShort || c.district || '', h: a.home?.label || '', w: a.work?.label || a.home?.label || '', l: a.leisure?.label || a.home?.label || '' }; };
@@ -186,12 +186,15 @@ export async function create(G) {
     return out.filter(p => !seen.has(p.id) && seen.add(p.id)).sort((a, b) => b.at - a.at);
   }
 
-  function warm(p, ui) {
-    if (sv.c[p.id]) return; sv.c[p.id] = 1; save();
+  function warm(p, ui, text) {
+    if (sv.c[p.id] || !text) return;
+    replying = null;
+    sv.c[p.id] = text;
+    save();
     const eased = PY && NEED.has(p.sit) ? PY.comfort(p.c) : 0;
     dispatchEvent(new CustomEvent('koop:act', { detail: { fx: 'talk', u: p.c.uuid, n: p.c.displayName } })); // 나의 생활 사회 욕구, 오늘의 소원(누구하고라도 이야기)
     if (eased) ui.toast?.(fill(J.ui.toastE, { n: p.c.displayName }));
-    ui.refresh();
+    ui.refresh(true);
   }
   function possess(p, ui) { ui.close(); if (p.c.uuid !== G.npc?.life?.n?.uuid) G.npc?.liveAs?.(p.c); } // 19차 비평: 이미 깃든 사람의 '깃들기'가 말없이 나로 돌아갔다. 그 글에는 '나로 돌아가기'를 보인다
   // 찾아가기: 거리에 이미 있으면 그 사람을 따라가는 길 안내, 아니면 거리 명단이 그 사람을 세울 자리(npc.whereNow)로. 집에 있으면 알려만 준다
@@ -242,16 +245,24 @@ export async function create(G) {
         const tm = m < 1 ? L(J.ui.now) : m < 60 ? fill(J.ui.ago, { m }) : fill(J.ui.hr, { h: Math.floor(m / 60) });
         const tag = p.tag && !p.t.includes(p.tag) && !p.t.includes(tagEn(p.tag)) ? p.tag : '';
         const myC = J.c[p.sit] || J.c.x || [''], rep = J.r[need ? 'need' : 'x'] || [''];
+        const suggestion = L(myC[hs('c' + p.id) % myC.length]);
+        const comment = typeof sv.c[p.id] === 'string' ? sv.c[p.id] : suggestion;
         return `<div class=fd><div class=fd-h><button class=fd-au data-k=${A(() => X.profile(c.uuid))}><i>${X.face(c)}</i><b translate="no">${esc(L(c.displayName))}</b></button>`
           + `<small>${esc(tm)}</small></div>`
           + (p.was ? `<div class=fd-was>${esc(L(p.was === 3 ? J.ui.rip : p.was === 2 ? J.ui.since : J.ui.was))}</div>` : tag ? `<div class=fd-tag translate="no">📍 ${esc(tagEn(tag))}</div>` : '')
           + `<p translate="no"${need ? ` class=fd-tap data-k=${A(() => { yo.has(p.id) ? yo.delete(p.id) : yo.add(p.id); ui.refresh(); })}` : ''}>${esc(p.t)}</p>`
           + (need && yo.has(p.id) && PY?.why ? ((y) => y.length ? `<div class=fd-why><span>${esc(L(J.ui.why))}</span> <span translate="no">${esc(y.map(L).join(', '))}</span></div>` : '')(PY.why(c)) : '')
           + `<div class=fd-a><button data-k=${A(() => { lk ? delete sv.l[p.id] : (sv.l[p.id] = 1); save(); ui.refresh(); })}>${lk ? '❤️' : '🤍'}${likes ? ' ' + likes : ''}</button>`
-          + `<button${cm ? ' disabled' : ''} data-k=${A(() => warm(p, ui))}>💬 ${esc(L(J.ui.warm))}${cm ? ' 1' : ''}</button>`
+          + `<button${cm ? ' disabled' : ''} data-k=${A(() => {
+            replying = replying === p.id ? null : p.id;
+            ui.refresh();
+            document.querySelector('#ph-reply')?.select();
+          })}>💬 ${esc(L(J.ui.warm))}${cm ? ' 1' : ''}</button>`
           + (p.ps || !need || !J.ui.seek ? '' : `<button class=fd-p data-k=${A(() => seek(p, ui))}>📍 ${esc(L(J.ui.seek))}</button>`)
           + (p.ps ? '' : c.uuid === G.npc?.life?.n?.uuid ? `<button class=fd-p data-k=${A(() => { ui.close(); G.npc?.liveAs?.(void 0); })}>↩ ${esc(L(J.ui.back || '나로 돌아가기'))}</button>` : `<button class=fd-p data-k=${A(() => possess(p, ui))}>👤 ${esc(L(J.ui.possess))}</button>`) + '</div>'
-          + (cm ? `<div class=fd-r><b>${esc(L(J.ui.me))}</b> <span translate="no">${esc(L(myC[hs('c' + p.id) % myC.length]))}</span><br><b translate="no">${esc(L(c.displayName))}</b> <span translate="no">${esc(L(rep[hs('r' + p.id) % rep.length]))}</span></div>` : '') + '</div>';
+          + (replying === p.id && !cm ? `<div class=cin><input id=ph-reply maxlength=120 aria-label="${esc(L(J.ui.warm))}" value="${esc(suggestion)}">
+            <button data-k=${A(() => warm(p, ui, document.getElementById('ph-reply')?.value.trim()))}>${esc(L(J.ui.warm))}</button></div>` : '')
+          + (cm ? `<div class=fd-r><b>${esc(L(J.ui.me))}</b> <span translate="no">${esc(comment)}</span><br><b translate="no">${esc(L(c.displayName))}</b> <span translate="no">${esc(L(rep[hs('r' + p.id) % rep.length]))}</span></div>` : '') + '</div>';
       }).join('');
       return h + note(L(J.ui.fic));
     },
