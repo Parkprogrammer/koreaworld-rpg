@@ -1,5 +1,6 @@
 // 대한민국 전국 실시간 스트리밍 엔진 (1-Tier 2km HDEO, 2-Tier 10m HDEM, 3-Tier SKRB 브이월드+위성+상가 + OpenFreeMap 도로 → 500m SEOU)
 import { Earcut } from 'three/src/extras/Earcut.js';
+import { DataTexture } from 'three';
 import {
   CHUNK_SIZE, TERRAIN_TILE_SIZE, rnd,
   encodeChunk, decodeChunk, encodeTerrainTile, decodeTerrainOverview,
@@ -558,6 +559,35 @@ export function roadReach(tx,tz,roads) {
   }
   return box;
 }
+// The 2 km overview is shared by four independent 1 km terrain tiles.
+// Each RGBA channel hides one quadrant only once the detailed tile is
+// actually presented. Fully covered cells still skip both triangles.
+function horizonCover({mat,x0,z0,nx,nz}) {
+  const origin=[x0/1000,z0/1000],data=new Uint8Array((nx-1)*(nz-1)*4);
+  const tex=new DataTexture(data,nx-1,nz-1);
+  tex.needsUpdate=true;
+  const previous=mat.onBeforeCompile,key=mat.customProgramCacheKey();
+  mat.customProgramCacheKey=()=>key+'-coverage';
+  mat.onBeforeCompile=(s,r)=>{
+    previous.call(mat,s,r);
+    s.uniforms.uTiles={value:tex};
+    s.uniforms.uCorner={value:origin};
+    s.fragmentShader='uniform sampler2D uTiles;uniform vec2 uCorner;\n'+s.fragmentShader.replace(
+      '#include <clipping_planes_fragment>',
+      '#include <clipping_planes_fragment>\n'+
+      'ivec2 ti=ivec2(floor(vTrW.xz/1000.)-uCorner);'+
+      'if(texelFetch(uTiles,ti/2,0)[(ti.x&1)+2*(ti.y&1)]>.5)discard;'
+    );
+  };
+  mat.addEventListener('dispose',()=>tex.dispose());
+  return (tx,tz,q,masked)=>{
+    data[q*4+((tx-origin[0])&1)+2*((tz-origin[1])&1)]=masked?255:0;
+    // One changed texel. Adjacent uploads within the frame are combined.
+    tex.addUpdateRange(q*4,4);
+    tex.needsUpdate=true;
+  };
+}
+
 export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulOv, seoulTilesByNum, terrainDetailInstaller, onWorldChange }) {
   const O = manifest.origin, KB = KOREA_WORLD_BOUNDS;
   const toXZ = (la, lo) => [(lo - O.lon) * O.kx, -(la - O.lat) * O.kz], toLL = (x, z) => [O.lat - z / O.kz, O.lon + x / O.kx];
@@ -602,7 +632,7 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulO
         }
       }),
     });
-    return { ...r, qW, qH, sq, source: ov, mT: new Set(), qC: new Uint8Array(qW * qH) };
+    return { ...r, coverTile:horizonCover(r), qW, qH, sq, source: ov, mT: new Set(), qC: new Uint8Array(qW * qH) };
   }
 
   function setTileMasked(tx, tz, masked) {
@@ -612,6 +642,7 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, lakeMat, seoulO
     const qi = Mf((tx * TERRAIN_TILE_SIZE + 500 - h.x0) / h.cell), qj = Mf((tz * TERRAIN_TILE_SIZE + 500 - h.z0) / h.cell);
     if (qi < 0 || qi >= h.qW || qj < 0 || qj >= h.qH) return;
     const q = qj * h.qW + qi; if (h.sq[q]) return;
+    h.coverTile(tx,tz,q,masked);
     const prev = h.qC[q], next = h.qC[q] = Mx(0, prev + (masked ? 1 : -1));
     if (north?.relief?.mask(tx, tz, masked, q) || (prev >= 4) === (next >= 4)) return;
     ovSeg(h, q * 6, 6, next >= 4);
