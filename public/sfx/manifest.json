@@ -1,1 +1,44 @@
-{}
+{
+ "crash_big": [
+  "crash_big.mp3"
+ ],
+ "crash_small": [
+  "crash_small.mp3"
+ ],
+ "engine_car": [
+  "engine_car.mp3"
+ ],
+ "engine_diesel": [
+  "engine_diesel.mp3"
+ ],
+ "engine_moto": [
+  "engine_moto.mp3"
+ ],
+ "ev_avas": [
+  "ev_avas.mp3"
+ ],
+ "rain": [
+  "rain.mp3"
+ ],
+ "road": [
+  "road.mp3"
+ ],
+ "skid": [
+  "skid.mp3"
+ ],
+ "step_land": [
+  "step_land_1.mp3"
+ ],
+ "step_run": [
+  "step_run_1.mp3",
+  "step_run_2.mp3",
+  "step_run_3.mp3",
+  "step_run_4.mp3"
+ ],
+ "step_walk": [
+  "step_walk_1.mp3",
+  "step_walk_2.mp3",
+  "step_walk_3.mp3",
+  "step_walk_4.mp3"
+ ]
+}

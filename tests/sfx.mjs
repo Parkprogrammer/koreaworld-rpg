@@ -72,4 +72,17 @@ sfx2.set(false);
 // 끄면 고리가 멈추고 새 화면을 예약하지 않는다
 sfx.set(false); frames.length = 0; await new Promise(r => setTimeout(r, 700));
 assert.equal(Object.keys(sfx.loops).length, 0); sfx.tick(); assert.equal(frames.length, 0);
+// 표본: manifest 에 적힌 파일이 모두 있고, 받으면 합성 고리를 표본 고리로 바꾸며 앞뒤 인코더 무음을 뺀다
+import { readFileSync, existsSync } from 'node:fs';
+const man = JSON.parse(readFileSync(new URL('../public/sfx/manifest.json', import.meta.url)));
+for (const [k, fs] of Object.entries(man)) for (const f of fs) assert.ok(existsSync(new URL('../public/sfx/' + f, import.meta.url)), k + ' ' + f);
+const pad = 1105, n = 8000 * 3, data = new Float32Array(n + 2 * pad).map((_, i) => (i < pad || i >= n + pad ? 0 : Math.sin(i / 3) * .3));
+ctx.decodeAudioData = (a, ok) => ok({ duration: data.length / 8000, sampleRate: 8000, getChannelData: () => data });
+const fetchMan = async u => ({ ok: true, json: async () => man, arrayBuffer: async () => new ArrayBuffer(4) });
+const fr = [], sfx3 = createSfx({ G: () => game, AC: function () { return ctx; }, doc: { hidden: false, addEventListener() {} }, base: 'http://x/', fetchFn: fetchMan, raf: f => (fr.push(f), 1) });
+game.weather.mode = 'rain'; st.mode = 'walk'; sfx3.set(true); fr.shift()?.(); await new Promise(r => setTimeout(r, 20)); fr.shift()?.();
+const R = sfx3.loops.rain; assert.ok(R.real, 'rain loop switched to the sample');
+assert.ok(Math.abs(R.src.loopStart - pad / 8000) < 1e-3 && Math.abs(R.src.loopEnd - (n + pad) / 8000) < 2e-3, 'encoder padding trimmed');
+sfx3.set(false);
+console.log('[PASS] sfx: samples listed in the manifest exist and replace synth loops without padding gaps');
 console.log('[PASS] sfx: steps follow the leg swing, 4 upshifts with rpm drops, EV warning under 20 km/h, rain scales with mm/h, crash once per 0.35 s, hidden tab and off stop everything');

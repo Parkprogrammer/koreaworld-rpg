@@ -114,6 +114,31 @@ The original MP3 files were loudness normalized with FFmpeg in two passes (`loud
 
 원본 MP3의 음량을 FFmpeg로 두 차례 분석 및 조정하고 44.1 kHz 스테레오, 112 kb/s MP3로 인코딩했습니다. 태그와 내장 이미지는 제외했습니다. 여섯 곡의 전체 용량은 11,591,675바이트이며 게임에서는 한 번에 한 곡씩 요청합니다.
 
+## Sound effects / 효과음
+
+The MP3 files in `public/sfx/` were generated on 2026-12-19 with the ElevenLabs sound effects model (`eleven_text_to_sound_v2`) on a paid plan, then trimmed, level matched and folded into seamless loops with FFmpeg and NumPy. Single footsteps were cut from one walking and one jogging take. **These files are not covered by CC-BY-SA-4.0 or any other license in this repository.** The ElevenLabs terms allow their use only as part of a combined work, here the KO-OP game. Do not extract, redistribute or relicense them as standalone audio, samples or a sound library. A fork that wants its own sounds should generate its own or keep the synthesized fallback: when a file listed in `public/sfx/manifest.json` is missing, `public/sfx/sfx.js` synthesizes that sound in the browser.
+
+`public/sfx/`의 MP3는 2026-12-19에 ElevenLabs 효과음 모델(`eleven_text_to_sound_v2`, 유료 요금제)로 만든 뒤 FFmpeg와 NumPy로 앞뒤를 자르고 음량을 맞추고 이음매 없는 고리로 접었습니다. 발소리 한 걸음씩은 걷기 한 번, 뛰기 한 번의 녹음에서 잘라 냈습니다. **이 파일들은 CC-BY-SA-4.0을 비롯한 이 저장소의 어떤 라이선스에도 포함되지 않습니다.** ElevenLabs 약관은 다른 것과 합쳐진 작품(여기서는 KO-OP 게임) 안에서만 쓰도록 허용하므로, 따로 떼어 오디오 파일, 표본, 효과음 모음으로 배포하거나 다시 라이선스하지 마세요. 포크에서 소리가 필요하면 직접 만들거나 합성 소리를 쓰면 됩니다. `public/sfx/manifest.json`에 적힌 파일이 없으면 `public/sfx/sfx.js`가 그 소리를 브라우저에서 합성합니다.
+
+| Files / 파일 | Prompt / 생성 문장 |
+| --- | --- |
+| `step_walk_1..4.mp3` | footsteps of one person walking at a normal pace on a dry concrete city sidewalk, sneakers, close and clear, evenly spaced steps, no voices, no traffic, no music |
+| `step_run_1..4.mp3` | footsteps of one person jogging on a dry concrete city sidewalk, sneakers, close and clear, quick evenly spaced steps, no breathing, no voices, no music |
+| `step_land_1.mp3` | person landing on concrete pavement after a small jump, both sneakers thud, close, no voice |
+| `rain.mp3` | steady moderate rain falling on a city street and pavement, continuous, no thunder, no traffic, no music |
+| `road.mp3` | steady tyre rolling noise of a car on dry asphalt heard from inside the cabin, constant speed, no engine, no music |
+| `engine_car.mp3` | steady idling four-cylinder gasoline car engine, constant rpm, close to the engine bay, no revving, no music |
+| `engine_moto.mp3` | steady idling 125cc single-cylinder scooter engine, constant rpm, close, no revving, no music |
+| `engine_diesel.mp3` | steady idling large diesel bus engine, deep constant rumble, no revving, no air brakes, no music |
+| `ev_avas.mp3` | electric car low speed pedestrian warning sound, soft futuristic steady hum, constant pitch, no melody |
+| `skid.mp3` | loud continuous tyre squeal of a car drifting on asphalt, sustained steady screech from start to end, no crash, no engine |
+| `crash_small.mp3` | a car hitting a concrete wall at low speed, solid loud metal thud and plastic crunch right at the start, short, no voice, no glass |
+| `crash_big.mp3` | a car crashing hard into a wall, loud metal crunch and some breaking plastic and glass, no voice, no music |
+
+Loops were normalized to -20 dBFS RMS with peaks under -1 dBFS and crossfaded over 0.3 s; one-shots were peak normalized to -3 dBFS (steps -4 dBFS). All are mono, 44.1 kHz, libmp3lame at 96 kb/s (loops) or 80 kb/s, about 460 KB in total. They load only after the Sound effects setting is on and each sound is first heard, so the first load does not grow. The engine is a single idle loop pitched by an estimated five-gear model, not a recording of a particular car, and the electric car warning tone is a generic sound, not a manufacturer's.
+
+고리는 RMS -20 dBFS(피크 -1 dBFS 이하)로 맞추고 0.3초 겹쳐 이었고, 한 번 나는 소리는 피크 -3 dBFS(발소리 -4 dBFS)로 맞췄습니다. 모두 모노 44.1 kHz MP3(고리 96 kb/s, 나머지 80 kb/s)이고 합계 약 460 KB입니다. 효과음 설정이 켜져 있고 그 소리가 처음 들릴 때만 받으므로 첫 로딩 용량은 늘지 않습니다. 엔진은 특정 차의 녹음이 아니라 공회전 고리 하나를 다섯 단 기어 추정 모형으로 높낮이만 바꾼 것이고, 전기차 경고음도 특정 제조사 소리가 아닌 일반 소리입니다.
+
 ## Characters
 
 - Player avatar and citizens (`public/avatar-assets/`, `public/models/citizens/`): Quaternius Ultimate Modular Characters, CC0-1.0 (`public/avatar-assets/LICENSE-Quaternius.txt`), assembled and recolored in Blender.

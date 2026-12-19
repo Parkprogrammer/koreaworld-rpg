@@ -41,9 +41,16 @@ export function createSfx({ G = () => globalThis.__game, AC = globalThis.AudioCo
   function shot(name, gain, synth, rate = 1) {
     if (!ensure() || ctx.state !== 'running') return;
     const t = ctx.currentTime, g = ctx.createGain(); g.gain.value = gain; g.connect(master);
-    const b = sample(name, stepI++);
+    const b = sample(name, stepI += 1 + (Math.random() * 3 | 0)); // 같은 발소리가 연달아 나지 않게 건너뛰며 고름
     if (b) { const s = ctx.createBufferSource(); s.buffer = b; s.playbackRate.value = rate * (.94 + Math.random() * .12); s.connect(g); s.onended = () => { s.disconnect(); g.disconnect(); }; s.start(t); return; }
     const end = synth(g, t); setTimeout(() => g.disconnect(), (end - t) * 1e3 + 200);
+  }
+  // MP3 는 앞뒤에 인코더 무음을 붙인다. 고리는 이음매가 맞춰져 있으니 그 무음만 빼고 돌린다(초)
+  function edges(b) {
+    const d = b.getChannelData(0), n = d.length; let i = 0, j = n - 1;
+    while (i < n && Math.abs(d[i]) < 1e-3) i++;
+    while (j > i && Math.abs(d[j]) < 1e-3) j--;
+    return j - i > b.sampleRate * .5 ? [i / b.sampleRate, (j + 1) / b.sampleRate] : [0, b.duration];
   }
   // 걸린 고리 소리. 표본이 들어오면 합성 고리를 표본으로 바꾼다
   function loop(name, synth) {
@@ -53,13 +60,13 @@ export function createSfx({ G = () => globalThis.__game, AC = globalThis.AudioCo
       const b = sample(name);
       if (b || !L.src) {
         try { L.src?.stop(); } catch {} L.src?.disconnect();
-        if (b) { L.src = ctx.createBufferSource(); L.src.buffer = b; L.src.loop = true; L.src.connect(L.g); L.src.start(); L.real = true; }
+        if (b) { L.src = ctx.createBufferSource(); L.src.buffer = b; L.src.loop = true; [L.src.loopStart, L.src.loopEnd] = edges(b); L.src.connect(L.g); L.src.start(0, L.src.loopStart); L.real = true; }
         else { L.src = synth(L.g); L.real = false; }
       }
     }
     return L;
   }
-  const setRate = (L, r) => (L.real ? ramp(L.src.playbackRate, r, .08) : L.src.setRate?.(r));
+  const setRate = (L, r) => (L.real ? ramp(L.src.playbackRate, Math.min(2, r), .08) : L.src.setRate?.(r));
   const quiet = name => { const L = loops[name]; if (L) ramp(L.g.gain, 0); };
 
   // ---- 합성 ----
