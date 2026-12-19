@@ -8,6 +8,7 @@ import zlib
 from collections import defaultdict
 import numpy as np
 import shapely as geom
+from paging import encode
 from grounds import green_pads
 from sources import OUT, PUBLIC, LON, LAT, KX, KZ, MACRO, landmarks, country, HERITAGE
 
@@ -68,7 +69,7 @@ def pages():
         pages.append([name, *contents])
     group = None
     for g, _, i, kind, x, z in sorted(entries):
-        blob = (OUT / f'{kind}_{x}_{z}.bin').read_bytes()
+        blob = encode(kind, (OUT / f'{kind}_{x}_{z}.bin').read_bytes())
         if g != group or len(data)+len(blob) > target:
             flush()
             group, data, contents = g, bytearray(), []

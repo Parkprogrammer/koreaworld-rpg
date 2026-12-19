@@ -87,8 +87,30 @@ def road_spec(t, fid=None):
     # Estimate two 3 m lanes from the apron. Respect explicit survey values.
     if fid == 'w1568665854' and not lanes:
         default = 6
+    # The lane at Kyongsong Hyanggyo runs between two columns about
+    # 2.5 m apart. Keep the mapped driveway and its narrow dirt approaches.
+    if fid in ('w533556675', 'w533556676', 'w533556680') and not lanes:
+        default = 2.2
     width = num(t.get('width'))
     return c, one, round(10 * (width if .6 <= width <= 60 else default)), bool(.6 <= width <= 60)
+
+
+def approaches(line, ranges):
+    """Keep surveyed approaches without joining across an authored span."""
+    parts = []
+    points = list(line.coords)
+    if not ranges:
+        raise ValueError('An empty approach must be declared in ways')
+    if not isinstance(ranges[0], list):
+        ranges = [ranges]
+    last = 0
+    for start, stop in ranges:
+        a, b, _ = slice(start, stop).indices(len(points))
+        if b-a < 2 or (parts and a < last):
+            raise ValueError(f'Invalid approach {ranges} for {len(points)} nodes')
+        parts.append(geom.LineString(points[a:b]))
+        last = b
+    return parts[0] if len(parts) == 1 else geom.MultiLineString(parts)
 
 
 def lines(db):
@@ -112,9 +134,9 @@ def lines(db):
             continue
         p = geom.transform(geom.from_wkb(data), lambda a: (a - [LON, LAT]) * [KX, -KZ])
         if fid in trimmed:
-            # Preserve the two land approaches to the barrage up to the
-            # surveyed nodes where the elevated tracks and deck take over.
-            p = geom.LineString(list(p.coords)[slice(*trimmed[fid])])
+            # Keep each land approach up to the node where the bridge
+            # or mountain path takes over, even on a single through way.
+            p = approaches(p, trimmed[fid])
         # The coarse shore cuts right across Bipa Island. Keep the road on
         # the ridge, ending it where the modelled approach meets the bank.
         if fid == 'w98326628':

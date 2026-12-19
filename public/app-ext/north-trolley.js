@@ -259,11 +259,11 @@ export function trolleybus({T,scene,data,cars,decode}){
     part.matrix.premultiply(parent);
     mesh.setMatrixAt(mesh.count++,part.matrix);
   }
-  function frame(now,pos){
+  function frame(now,pos,skyHour){
     elapsed+=last==null?0:min(.18,max(0,(now-last)*.001));last=now;
     if(!group.visible)return;
     const hour=globalThis.__game?.clockH?.()??12,late=hour<5||hour>23;
-    material.emissiveIntensity=Math.abs(hour-12)>6?.86:.24;
+    material.emissiveIntensity=Math.abs((skyHour??hour)-12)>6?.86:.24;
     wheels.count=doors.count=poles.mesh.count=0;
     for(let i=0;i<count;i++){
       const m=buses[i],time=phase+elapsed+r.duration*i/count;
