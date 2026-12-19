@@ -395,7 +395,7 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
       if (e.code === 'Escape') { e.preventDefault(); place.close(); }
       return;
     }
-    if ($('koop-me') || e.code === 'Escape' && $('ui-nearby')?.open && !isOpen) return;
+    if ($('room-transition') || $('koop-me') || e.code === 'Escape' && $('ui-nearby')?.open && !isOpen) return;
     const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(D.activeElement?.tagName);
     if (typing && !root.contains(D.activeElement)) return;
     if (e.code === 'F4' && !(e.altKey || e.metaKey || e.ctrlKey)) {

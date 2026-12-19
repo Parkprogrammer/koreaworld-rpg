@@ -123,7 +123,12 @@ export async function checkRace(page, touch, sample) {
 export async function checkHome(page, touch, sample) {
   await page.evaluate(async () => {
     if (document.querySelector('#hud.xp')) document.querySelector('#where').click();
-    await window.__game.enterHome();
+    const ready = window.__game.enterHome();
+    const loading = document.querySelector('#room-transition[open]');
+    if (!loading?.querySelector('[role=status]')?.textContent || !loading.querySelector('strong')?.textContent)
+      throw Error('missing home loading screen');
+    await ready;
+    if (loading.isConnected) throw Error('home loading screen did not close');
   });
   const exit = page.locator('body.hm-in #hm-ui [data-u="0"]');
   await exit.waitFor({ timeout: 30000 });

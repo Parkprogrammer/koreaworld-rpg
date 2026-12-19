@@ -1,3 +1,4 @@
+import { loadRoom } from '../ui/room-transition.js';
 import { hypot } from '../lib/hyp.js';
 import * as shopHours from '../lib/shop-hours.js';
 import { isMeal, mealBoard, mealPrice } from '../lib/meal-options.js';
@@ -1104,11 +1105,10 @@ export async function createCityInteract(g) {
   async function enter(c) {
     if (inside || entering) return;
     entering = { x: st.pos.x, z: st.pos.z };
-    try { await enter0(c); }
+    try { await loadRoom('shop', c.name || '가게', () => enter0(c)); }
     catch (error) {
       if (inside?.c === c) exit();
       if (baseMask != null) { g.camera.layers.mask = baseMask; baseMask = baseRender = null; }
-      fade.classList.remove('on');
       // Browsers cache failed module imports under the same URL.
       retry = '?retry=' + Date.now();
       roomMod?.catch(() => { roomMod = null; });
@@ -1122,7 +1122,6 @@ export async function createCityInteract(g) {
     // couple at the door once the room can actually offer them a table.
     const host = g.npc?.(), walk = host?.life?.lastWalk;
     const admission = walk && host.takeCompanion?.(c,true) ? {walk, at:Date.now()} : null;
-    fade.classList.add('on');
     // 입장 중 시민 모델이 불러와지는 경우에도 문을 통과한 뒤 같은 명단과 외모를 쓴다.
     const loading = g.npc?.() || (!/[?&]npc=0(?:&|$)/.test(location.search) && window.__game?.ensureNpc?.().catch(() => null));
     const real = !!loading, lowDev = /[?&]lowspec=1/.test(location.search) || !!globalThis.matchMedia?.('(pointer: coarse)').matches;
@@ -1130,7 +1129,7 @@ export async function createCityInteract(g) {
     // A body swap, boarded bus or teleport can precede the first lazy import.
     if (entering.cancel || st.mode !== 'walk' || st.home?.active || g.traffic?.()?.riding ||
         hypot(st.pos.x - entering.x, st.pos.z - entering.z) > 5) {
-      fade.classList.remove('on'); return;
+      return;
     }
     const THREE = g.THREE, kind = J.rooms[c.sk], room = mod.buildInterior(THREE, kind, c.name, J.menu[kind], c.sk, { shop: c, hour: hourNow(), weather: g.weather?.(), low: lowDev, real: real && !!spm, board: kind === 'rest' ? menuAt(c).items : undefined });
     const p = st.pos, ent = { x: p.x, y: p.y, z: p.z }, ox = p.x - room.door[0], oz = p.z - room.door[1];
@@ -1251,7 +1250,7 @@ export async function createCityInteract(g) {
     if (kind === 'kara') buttons.splice(1, 0, ['ci-select', T.karaPick, songMenu]);
     (await indoor()).draw(['', c.name], buttons);
     if (kind === 'kara') songMenu();
-    setTimeout(() => { fade.classList.remove('on'); sfx(kind === 'conv' ? 'chime' : 'door');
+    setTimeout(() => { sfx(kind === 'conv' ? 'chime' : 'door');
       if (inside?.room !== room) return;
       if (kind === 'pc') g.toast(T.pcIn); g.toast(people?.welcome?.() || fmt(T.welcome, { s: c.name })); }, 120);
   }

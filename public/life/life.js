@@ -6,6 +6,7 @@
 //   창(집 꾸미기, 목표, 능력, 일기)은 처음 열 때 life-ui.js 로 받는다. 시작 때는 욕구 시계와 기분 알약만 돈다.
 //   API: window.__game.life = { open(tab), close, toggle, state, act(fx, detail), mood() }
 // 문구, 수치, 가구 목록: public/data/life.json (놀이용 설계값)
+import { loadRoom } from '../ui/room-transition.js';
 const D = globalThis.document, U = p => new URL(p, D.baseURI).href, $ = id => D.getElementById(id);
 const { max, min, round, floor, hypot, sqrt, random } = Math;
 const cl = (v, a = 0, b = 100) => max(a, min(b, v));
@@ -183,11 +184,26 @@ export async function createLife({ G = window.__game, toast = t => G?.toast?.(t)
   // 집 가구 한 번 쓰기 (public/home 3D 실내): [동사, 욕구 변화, 기분 효과, 능력, 경험치]
   function apply(u, t) { const [verb, need, ml, sk, xp] = u; addNeeds(need); if (ml) addMl(ml); gainSk(sk, xp); log(t || verb); save(); pill(); checkGoal(); refresh(); }
   // 우리 집 3D 실내: 계약한 집 건물 가까이(30m)에서 E로 들어간다. 모듈은 처음 들어갈 때 받는다
-  let homeP = null;
+  let homeP = null, retryHome = '';
   G.enterHome = async () => {
     const h = home(); if (!h) { toast(T.homeNone); return false; }
-    if (hypot(h.x - st.pos.x, h.z - st.pos.z) > 30) { await G.teleport?.(h.x, h.z); await new Promise(r => setTimeout(r, 1500)); }
-    return (homeP ||= import(U('home/home.js')).then(m => m.createHome(G)).catch(e => { homeP = null; throw e; })).then(m => m.enter());
+    if (G.home?.active) return true;
+    try {
+      return await loadRoom('home', '우리 집', async () => {
+        if (hypot(h.x - st.pos.x, h.z - st.pos.z) > 30) {
+          await G.teleport?.(h.x, h.z);
+          await new Promise(r => setTimeout(r, 1500));
+        }
+        const room = await (homeP ||= import(U('home/home.js') + retryHome).then(m => m.createHome(G)));
+        return room.enter({ loading: true });
+      });
+    } catch (error) {
+      homeP = null;
+      retryHome = '?retry=' + Date.now();
+      toast('집에 들어갈 수 없어요. 다시 시도해 주세요.');
+      console.warn('[home]', error);
+      return false;
+    }
   };
   G.ensureInteract?.().then(ci => ci?.register?.({ near(x, z, out) {
     const h = home(); if (!h || G.home?.active || st.mode !== 'walk') return;

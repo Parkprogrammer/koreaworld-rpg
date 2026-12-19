@@ -1,3 +1,4 @@
+import { loadRoom } from '../ui/room-transition.js';
 // 우리 집 3D 실내 (Vite 번들 밖 모듈). 폰 🏠 집 앱으로 계약한 건물 안, 실제 층 높이에 아파트 한 채를 만들어 걸어 다니고 가구를 쓴다.
 //   평면: 수도권 아파트에 흔한 전용 84㎡ 안팎 3베이 판상형을 단순화한 예시(추정). 남향 거실과 발코니, 북쪽 주방, 현관 단차, 욕실, 안방, 작은방, 서재.
 //     층고(바닥에서 천장) 2.35m, 층간 2.9m, 방문 폭 0.92~1.16m, 높이 2.05m, 강마루 판 0.19 x 1.2m 같은 치수는 국내 공동주택 일반값이며 특정 단지의 실측이 아니다.
@@ -1253,7 +1254,14 @@ body.hm-in.mb-touch #hm-up{width:100%;min-height:44px;padding:6px 9px;font-size:
   }
 
   let entering = null; // 들어가는 중 한 번 더 부르면 같은 약속을 돌려준다(집이 두 번 만들어져 그리기가 꼬이지 않게)
-  function enter(opts = {}) { if (cur) return Promise.resolve(true); return (entering ||= enter0(opts).finally(() => { entering = null; })); }
+  function enter(opts = {}) {
+    if (cur) return Promise.resolve(true);
+    if (entering) return entering;
+    const start = () => enter0(opts);
+    // Life already covers the teleport and module fetch. Direct entries start here.
+    const job = opts.loading ? start() : loadRoom('home', '우리 집', start);
+    return (entering = job.finally(() => { entering = null; }));
+  }
   async function enter0(opts = {}) {
     if (cur) return true;
     const ph = ldJ('seoulworld-rpg.phone.v1', {}), h = ph.home; if (!h) { G.toast?.(T.noHome); return false; }
@@ -1261,7 +1269,7 @@ body.hm-in.mb-touch #hm-up{width:100%;min-height:44px;padding:6px 9px;font-size:
     const lsv = ldJ('seoulworld-rpg.life.v1', {}), room = lsv.room || {};
     const pl = placeHome(h); if (opts.type) pl.type = opts.type;
     const dress = fabrics(pl.type);
-    fade.classList.add('on'); await new Promise(r => setTimeout(r, 480));
+    await new Promise(r => setTimeout(r, 480));
     const built = build({ type: pl.type, items: (room.it || []).map(o => o[0]), wall: room.w || 0, floor: room.f || 0 });
     const scene = new THREE.Scene(), O = new THREE.Vector3(pl.cx, pl.fy, pl.cz);
     built.group.position.copy(O); scene.add(built.group); built.group.updateMatrixWorld(true);
@@ -1286,7 +1294,7 @@ body.hm-in.mb-touch #hm-up{width:100%;min-height:44px;padding:6px 9px;font-size:
     R.render = render;
     D.body.classList.add('hm-in'); drawUi();
     D.getElementById('mini')?.setAttribute('aria-label', tr('위치와 이동 정보'));
-    setTimeout(() => { fade.classList.remove('on'); tone([[660, 0, 0.12, 'sine'], [880, 0.1, 0.16, 'sine']]); G.toast?.(fill(T.welcome2, { f: pl.fl, k: tr(T.kinds[pl.type]) })); }, 150);
+    setTimeout(() => { if (cur?.built !== built) return; tone([[660, 0, 0.12, 'sine'], [880, 0.1, 0.16, 'sine']]); G.toast?.(fill(T.welcome2, { f: pl.fl, k: tr(T.kinds[pl.type]) })); }, 150);
     G.ui?.addBusy && !api._busy && (api._busy = 1, G.ui.addBusy(() => !!menuActs));
     void opts; return true;
   }

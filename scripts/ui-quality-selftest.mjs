@@ -1,4 +1,5 @@
 // Verify the checks themselves with controlled browser regressions.
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { measureDesign } from './ui-design-check.mjs';
@@ -38,6 +39,26 @@ try {
   await checkStation(page, false);
   await page.evaluate(() => { window.__game.st.mode = 'drive'; });
   await assert.rejects(checkStation(page, true), /unexpected station action/);
+  const transition = 'data:text/javascript;base64,' + readFileSync('public/ui/room-transition.js').toString('base64');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.evaluate(async src => {
+    const { loadRoom } = await import(src);
+    let starts = 0, release;
+    const prepare = () => new Promise(resolve => { starts++; release = resolve; });
+    const first = loadRoom('shop', '<store>', prepare);
+    const next = loadRoom('shop', '<store>', prepare);
+    const overlay = document.querySelector('#room-transition[open]');
+    if (first !== next || starts !== 1 || overlay?.querySelector('strong').textContent !== '<store>')
+      throw Error('duplicate entry or unsafe room name');
+    if (getComputedStyle(overlay.querySelector('.track'), '::before').animationName !== 'none')
+      throw Error('room transition ignored reduced motion');
+    release(true);
+    if (!await first || overlay.isConnected) throw Error('loading overlay remained after arrival');
+    const failed = await loadRoom('home', 'Home', () => { throw Error('offline'); }).catch(e => e.message);
+    if (failed !== 'offline' || document.querySelector('#room-transition'))
+      throw Error('room transition did not recover from a loading error');
+    if (!await loadRoom('home', 'Home', () => true)) throw Error('retry after loading error failed');
+  }, transition);
   console.log('UI quality self-test passed');
 } finally {
   await browser.close();
