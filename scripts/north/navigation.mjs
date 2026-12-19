@@ -29,11 +29,12 @@ for(let i=2;i<path.length;i+=2){
   }
 }
 atlas.trolleyCells=[...cells.values()];
-atlas.detail={};
+delete atlas.detail;
+atlas.detailPlanes={};
 for(const pack of new Set(sites.map(s=>s.pack||(s.city?'cities':'models')))){
   const data=world(pack);
   for(const e of JSON.parse(data.subarray(4,4+data.readUInt32LE())))
-    if(e.detail)atlas.detail[e.key]=e.detail.hash;
+    if(e.detail)atlas.detailPlanes[e.key]=e.detail.hash;
 }
 write(url('north/atlas.bin'),deflateRawSync(Buffer.from(JSON.stringify(atlas)),{level:9}));
 // The 250 m coastline misses piers, breakwaters and the Bipa crossing.
