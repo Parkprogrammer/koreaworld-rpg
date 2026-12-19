@@ -60,6 +60,24 @@ export function turnClearance(gap, spacing, dx, dz, hl, hw, otherHL, otherHW) {
   return Math.max(gap, Math.min(spacing + .5, free));
 }
 
+// 차로 횡 위치 tOff(지금 내 위치 기준) 띠의 바로 앞차와 뒤차: [간격, 속도, 차]
+export function laneNeighbors(X, tOff, x, z, fx, fz, sp) {
+  const { abs } = Math;
+  let f = null, b = null;
+  X.obs(x, z, 70, o => {
+    if (o.kind !== 0) return;
+    const om = o.ref.motion; if (om[7] * fx + om[8] * fz < 0.6) return;
+    const dx = o.x - x, dz = o.z - z, a = dx * fx + dz * fz, l = dx * -fz + dz * fx;
+    // 한 차로를 다 옮기기 전에 다음 차로로 또 옮길 때(목표가 한 차로 폭보다 멀다)는 그 사이 차로의 차도 본다.
+    // 강남역 합류에서 사이 차로에 나란히 선 차를 지나쳐 옮기다 차체가 겹쳤다 (차 152대 시험).
+    const hw = (sp.width + o.ref.wid) * 0.5 + 0.2;
+    if (abs(l - tOff) > hw && !(abs(tOff) > 3.8 && l * tOff > 0 && abs(l) > hw - 0.4 && abs(l) < abs(tOff))) return;
+    const g = abs(a) - (sp.length + o.ref.len) * 0.5;
+    if (a >= 0 ? !f || g < f[0] : !b || g < b[0]) (a >= 0 ? (f = [g, om[1], o.ref]) : (b = [g, om[1], o.ref]));
+  });
+  return [f, b];
+}
+
 export function createAutopilot(X) {
   const { min, max, abs, sqrt, hypot, sin, cos, atan2, acos, floor, ceil, sign } = Math;
   const FREE = [22, 19, 16, 13.5, 10], A_MAX = 1.6, B_COMF = 2.2, A_LAT = 2.4, T_GAP = 1.3, S0 = 2.2, STEP = 2.5;
@@ -584,25 +602,12 @@ export function createAutopilot(X) {
   }
   // IDM 가속도: 속도 v, 앞 대상 속도 vl, 간격 gap(없으면 Infinity), 희망 속도 v0
   const idm = (v, vl, gap, v0) => { const ss = S0 + max(0, v * T_GAP + v * (v - vl) / (2 * sqrt(A_MAX * B_COMF))); return A_MAX * (1 - (v / max(0.1, v0)) ** 4 - (gap < 1e8 ? (ss / max(0.1, gap)) ** 2 : 0)); };
-  // 차로 횡 위치 tOff(지금 내 위치 기준) 띠의 바로 앞차와 뒤차: [간격, 속도, 차]
-  function nbLane(tOff, x, z, fx, fz, sp) {
-    let f = null, b = null;
-    X.obs(x, z, 70, o => {
-      if (o.kind !== 0) return;
-      const om = o.ref.motion; if (om[7] * fx + om[8] * fz < 0.6) return;
-      const dx = o.x - x, dz = o.z - z, a = dx * fx + dz * fz, l = dx * -fz + dz * fx;
-      if (abs(l - tOff) > (sp.width + o.ref.wid) * 0.5 + 0.2) return;
-      const g = abs(a) - (sp.length + o.ref.len) * 0.5;
-      if (a >= 0 ? !f || g < f[0] : !b || g < b[0]) (a >= 0 ? (f = [g, om[1], o.ref]) : (b = [g, om[1], o.ref]));
-    });
-    return [f, b];
-  }
   // MOBIL(Kesting, Treiber, Helbing 2007) 차로 변경 판단. 안전: 옮긴 뒤 새 뒤차가 B_SAFE보다 세게 밟지 않고 앞뒤 간격이 남는다.
   // 이득: 내 가속 이득 + 공손함 p x (새 뒤차 손해 + 옛 뒤차 이득) > 문턱. 꼭 가야 하는 차로(회전,도착)는 안전만 본다.
   const B_SAFE = 3, POLITE = 0.3, A_TH = 0.25;
   // force: 차도 밖이나 버스전용 차로처럼 있어선 안 될 차로에서 나오는 변경. 실제 끼어들기처럼 뒤차가 조금 더 세게(4.5 m/s2까지) 줄이게 둔다.
   function mobil(tOff, x, z, fx, fz, v, sp, v0, must, cur, force) {
-    const [f, b] = nbLane(tOff, x, z, fx, fz, sp);
+    const [f, b] = laneNeighbors(X, tOff, x, z, fx, fz, sp);
     if (force) AP.mg = b && b[0] < 1.5 && b[0] > -(sp.length || 4.6) ? { v: b[1], s: AP.s } : null;
     if (f && f[0] < 1.5 || b && b[0] < 1.5) return false;
     const bNew = b ? idm(b[1], v, b[0], b[2].maxSpeed || v0) : 0;
