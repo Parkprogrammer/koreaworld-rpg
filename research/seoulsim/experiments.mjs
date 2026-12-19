@@ -38,9 +38,9 @@ Values are means over seeds with 95% t intervals in brackets. Methods: [SEOULSIM
 
 ## 1. Validation against the Seoul living population (OA-15439, 2025)
 
-Calibration uses the 25 weekday observations at 14:00. The holdout combines 575 other weekday observations and all 600 weekend observations across the 25 districts.
+Calibration uses the 25 weekday observations at 14:00 (district job attraction) and the 25 weekend observations at 14:00 (district weekend attraction). The holdout is the other 575 weekday and 575 weekend observations across the 25 districts. The uncalibrated column uses neither, so its holdout also contains the weekend 14:00 cells.
 
-서울 25개 구의 평일 14시 생활인구로 모형을 보정했다. 평일의 다른 시간대 575개와 주말 600개를 합한 1,175개 관측값으로 모형을 평가했다.
+서울 25개 구의 평일 14시(구별 일자리 끌림)와 주말 14시(구별 주말 끌림) 생활인구로 모형을 보정했다. 나머지 평일 575개와 주말 575개를 합한 1,150개 관측값으로 모형을 평가했다. 보정하지 않은 열은 둘 다 쓰지 않으므로 주말 14시 칸도 평가에 들어간다.
 
 | Metric | Calibrated | Uncalibrated (all A = 1) |
 |---|---|---|
