@@ -3,6 +3,7 @@
 // The two courts use different door carvings, glazes, pagodas and circulation.
 import { DEG, PI, TAU, abs, cos, max, min, mix, round, sin, TEX, tint } from './model-kit.mjs';
 import { burnish } from './bronze.mjs';
+import { pohyonEdge, pyohunEdge } from './temple-edge.mjs';
 
 const timber=0x88382f, red=0x9f402e, lacquer=0x712b22, beam=0x355b55, pine=0x618477;
 const ash=0xbfb297, granite=0xb1aa9b, clay=0xe1d8bf, slate=0x48505b, ivory=0xf2e8ce;
@@ -939,6 +940,7 @@ export function pohyon(m) {
     [82.5,100.2,23.3,14.3,2.1]
   ])quarters(m,...p);
   // Keep the metal at the end of both the inline and deferred meshes.
+  pohyonEdge(m);
   const start=m.data.length;
   at(m,-.5,19.8,0,()=>sokkaMetal(m));
   burnish(m,start);
@@ -1063,6 +1065,7 @@ export function pyohun(m) {
   at(m,-31.7,38.6,-89.6,()=>hall(m,12.7,10,3,{steps:6,boardId:10,shrine:true,color:0x635e55}));
   at(m,23.6,-39,.9,()=>hall(m,5.4,4.2,1,{steps:2,shaft:2.37,cap:1.13,rise:1.34,
     gable:true,color:0x776f62}));
+  pyohunEdge(m);
 }
 
 export const templeCraft = {
