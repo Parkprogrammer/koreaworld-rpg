@@ -108,7 +108,8 @@ body.mb-land #bigmap canvas { max-height: calc(100vh - 92px); }
    알림 한 칸: 위치판 아래 왼쪽 한 자리에 하나만 보인다. 우선순위 권능 카드 > 알림 > 질문 > 가이드(세로) > 시정 칩 > 지금 여기 > 역 안내 */
 body.mb-touch #hud .sub { display: none; }
 body.mb-touch #hud { max-width: min(300px, calc(100vw - 186px - var(--mb-l) - var(--mb-r))); }
-body.mb-touch #hud .where { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 18차 비평: 지금 자리(#where)가 'Busan Gangseo-gu Gimhae airp...'로 잘렸다. 지금 있는 곳은 늘 다 보이게 두 줄까지 */
+body.mb-touch #hud .where { white-space: normal; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.15; overflow-wrap: anywhere; }
 body.mb-port #hud { padding-inline: 7px; }
 body.mb-port #hud .where { font-size: 13px; letter-spacing: -.03em; }
 body.mb-touch #seoul-metro-prompt { white-space: normal; text-wrap: balance; border-radius: 14px; } /* 환승역에서 노선명 뒤의 동사도 보이게 한다. */
