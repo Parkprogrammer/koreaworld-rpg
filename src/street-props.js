@@ -142,6 +142,10 @@ export const gridIndex = (items, box) => run(gridSteps(items, box));
 //   rd = 길 색인 하나(c ≤ 9, 상자 ±(폭/2 + 0.3)): 쓰는 곳은 모두 hi(5,6),다리 제외를 조회 인자로 줌 → 거리,등급 판정이 정확해 전 레이어별 색인(c ≤ 5,6, pad 0,0.3)과 결과 같음
 //   어느 레이어든 반경 밖(+2칸)으로 지우는 청크면 함께 지움(공용 입력은 재계산할 때만 쓰므로 지워져도 다시 만들 뿐)
 const NB = new Map();
+export function atPorch({ porch }, x, z, pad) {
+  return porch && Mhypot(x - porch[0], z - porch[1]) < porch[2] + pad;
+}
+
 export function createStreetProps({ scene, streamer, coll, isLowSpec, heightAt, geometry, material = new THREE.MeshLambertMaterial({ vertexColors: true }), maxCount, radius: [R_HI, R_LO], move, target = 'road', withShop, ground, compute, write, onRebuild, morph, mo = { morphTargetInfluences: [0] }, col, shadow = true, onDispose }) {
   const useShop = target === 'shop';
   const mesh = new THREE.InstancedMesh(geometry, material, maxCount); // mesh.name 제거(디버그 전용, 코드,테스트 사용처 없음, totalJS)

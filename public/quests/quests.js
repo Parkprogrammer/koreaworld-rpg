@@ -15,7 +15,8 @@ const mergeM = (parts, mat) => { const g = mergeGeometries(parts); parts.forEach
 
 // 수령과 배달 모두 지도의 보행 출입구를 쓴다. 이웃 청크를 불러오기 전에도 판정할 수 있게
 // 퀘스트 목록의 외곽을 쓴다. 배달 건물은 이름과 위치가 모두 맞아야 한다.
-function deliveryPoint([x, z], areas, buildingName) {
+function deliveryPoint(row, areas, buildingName) {
+  const [x,z] = row;
   for (const [name, pts] of areas || []) {
     if (buildingName !== undefined && name !== buildingName) continue;
     let inside = false, x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
@@ -30,6 +31,10 @@ function deliveryPoint([x, z], areas, buildingName) {
       Number.isFinite(px) && Number.isFinite(pz) && px >= x0 - 30 && px <= x1 + 30 && pz >= z0 - 30 && pz <= z1 + 30);
     if (pin) return { x: pin[1], z: pin[2], entrance: { yaw: pin[3] } };
   }
+  // A manually surveyed entrance above takes precedence over the
+  // estimated pavement point carried with a named building.
+  if (buildingName && row[3] === buildingName && Number.isFinite(row[4] + row[5]))
+    return { x: row[4], z: row[5], entrance: { yaw: Mat(row[4]-x, row[5]-z) } };
   return { x, z };
 }
 
@@ -105,11 +110,13 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
   function upHud(force = false) {
     if (!actM) { hudEl.style.display = 'none'; hSig = ''; return; }
     const m = actM, dx = m.x - P.x, dz = m.z - P.z, d = Mr(Mh(dx, dz));
-    const sig = `${m.kind}|${m.phase}|${d >> 2}|${m.stopsHit || 0}|${Mr(m.busDist || 0)}`;
+    const moving = window.__game?.map?.moving?.(m);
+    const key = !!D.pointerLockElement && window.__game?.map?.travelTarget?.() === m;
+    const sig = `${key}|${moving}|${m.kind}|${m.phase}|${d >> 2}|${m.stopsHit || 0}|${Mr(m.busDist || 0)}`;
     if (!force && sig === hSig) return; hSig = sig;
     const dir = Q.dirs[Mr(((Mat(dx, -dz) * 180 / PI) + 360) % 360 / 45) % 8], dist = d < 1e3 ? `${d}m` : `${(d / 1e3).toFixed(1)}km`;
     const ab = (a, l) => fmt(Q.actBtn, { a, l }), pk = m.phase === QI[18], fa = m.fare?.toLocaleString();
-    let btns = ab('go', QB.go);
+    let btns = ab('auto', moving ? '이동 중지' : '자동 이동') + ab('go', QB.go);
     const desc = {
       [QI[15]]: () => fmt(pk ? QH.taxiPickup : QH.taxiDrop, { from: m.fromName, to: m.toName, dir, dist, fare: fa }),
       [QI[14]]: () => fmt(pk ? QH.delPickup : QH.delDrop, { shop: escapeLabel(m.shopName), to: escapeLabel(m.toName), dir, dist, fare: fa }),
@@ -119,11 +126,13 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
     }[m.kind]?.() || '';
     btns += ab('cancel', QB.cancel); hudEl.style.display = 'block'; hTitle.textContent = m.title; hDist.textContent = dist; hBody.innerHTML = desc;
     if (hActM !== btns) hActs.innerHTML = hActM = btns;
+    if (key !== !!hudEl.dataset?.hotkey) hudEl.dataset.hotkey = key ? 'Z' : '';
   }
 
   hudEl.onclick = e => {
     const a = e.target?.dataset?.qact; if (!a || !actM) return;
-    if (a === 'go') {
+    if (a === 'auto') { window.__game?.map?.travel?.(actM); upHud(true); }
+    else if (a === 'go') {
       const entrance = actM.phase === QI[18] ? actM.entrance : actM.toEntrance;
       const offset = entrance ? 0 : 12;
       if (st.mode === 'walk' && Number.isFinite(entrance?.yaw)) {
@@ -300,6 +309,8 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
     if (!actM || (hudT += dt) < .22) return;
     const stepTime = hudT; hudT = 0;
     const m = actM, d = Mh(m.x - P.x, m.z - P.z);
+    // A flight can pass over a target before it reaches the pavement.
+    if (window.__game?.map?.flyingTo?.(m)) return upHud();
     if (m.kind === QI[15] || m.kind === QI[14]) {
       const isT = m.kind === QI[15];
       if (m.phase === QI[18] && d <= (isT ? 26 : 24)) {

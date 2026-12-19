@@ -116,7 +116,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
   }
   // 길안내 음성: 브라우저 음성 합성(ko-KR). 설정은 지도 앱에서 켜고 끈다.
   sv.voice ??= 1;
-  const speak = t => { try { if (!sv.voice || !window.speechSynthesis) return; const u = new SpeechSynthesisUtterance(t); u.lang = 'ko-KR'; u.rate = 1.05; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch {} };
+  const speak = (t, enabled = sv.voice) => { try { if (!enabled || !window.speechSynthesis) return; const en = window.__i18n?.on; const u = new SpeechSynthesisUtterance(en ? window.__i18n.tr(t) : t); u.lang = en ? 'en-US' : 'ko-KR'; u.rate = 1.05; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch {} };
   const relDir = a => Math.abs(a) > 2.4 ? T.vBack : a > .5 ? T.vRight : a < -.5 ? T.vLeft : T.vFwd;
 
   // 데이터: 장소 색인, 지하철(노선 순서 포함), 정류장/대여소 점. 필요할 때 한 번만 받는다.
@@ -125,7 +125,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
   const allPlaces = () => places ||= [
     ...(G.manifest.places || []).map(p => { const [e, k] = J.kind[p.kind] || J.kind.place; return { name: p.name, x: p.x, z: p.z, e, k }; }),
     ...(ws.heroLandmarks || []).map(l => { const [x, z] = toXZ(l.lat, l.lon); return { name: l.name, x, z, e: '⭐', k: T.landmark + (l.gu || '') }; }),
-    ...(G.manifest.namedBuildings || []).map(b => ({ name: b[3], x: b[0], z: b[1], e: '🏢', k: T.bldg.trim(), h: R(b[2]) })), // 목록에는 높이를 쓰지 않는다 (거리와 헷갈림), 부동산 시세에만
+    ...(G.manifest.namedBuildings || []).map(b => ({ name: b[3], x: b[0], z: b[1], approach: b[4] == null ? null : [b[4],b[5]], e: '🏢', k: T.bldg.trim(), h: R(b[2]) })), // 목록에는 높이를 쓰지 않는다 (거리와 헷갈림), 부동산 시세에만
   ];
   const find = (q, n = 30, r = 3e3) => {
     q = norm(q);
@@ -231,12 +231,15 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     }
   });
   const navEl = mkEl('div', { id: 'ph-nav', innerHTML: '<i>⬆</i><span></span><small></small><time></time>' }, D.body);
+  const travel = G.map?.travel && mkEl('button', { type:'button', textContent:'자동 이동' }, navEl);
+  if (travel) travel.onclick = () => { G.map.travel(nav); travel.blur(); };
   const setNav = (p,follow) => {
     // Looking up the same person again must not cancel their accepted call.
     if (appointment && appointment.u === follow) p = appointment;
     else { appointment?.release(); appointment = null; }
     if (nav && G.map?.dest === nav) G.map.clearDest();
-    nav = p && (p.live ? p : { name:p.name,x:p.x,z:p.z,quiet:p.quiet });
+    nav = p && (p.live ? p : { name:p.name,x:p.approach?.[0] ?? p.x,z:p.approach?.[1] ?? p.z,quiet:p.quiet });
+    if (G.map) G.map.phoneGoal = nav;
     if (p?.route) {
       nav.label = p.name; nav.daily = !!p.daily;
       if (G.map) G.map.dest = nav;
@@ -245,7 +248,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     if (!nav) return;
     navEl.children[1].textContent = nav.name;
     navEl.children[2].textContent = dist(dd(nav));
-    navEl.lastChild.textContent = p.near && p.end != null ? '~' + hm(p.end) : '';
+    navEl.children[3].textContent = p.near && p.end != null ? '~' + hm(p.end) : '';
     nav.th = J.vTh.findIndex(t => t < dd(nav));
     if (!p.near && !p.quiet) toast(f('navGo', { n: nav.name }));
     speak(f('vStart', { n: nav.name, d: dist(dd(nav)).replace('km', T.vKm).replace('m', T.vM) }));
@@ -440,7 +443,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     setTimeout(drawChat);
     return `<button class=chd data-k=${A(() => profile(chatU))}><i>${face(n)}</i><span><b>${esc(n.displayName)}</b><small>${esc(n.occupation || '')}, ${esc(n.districtShort || '')}</small></span><em>${T.pfOpen}</em></button>`
       + `<button class="lmb${lmOn ? ' on' : ''}" data-k=${A(lmT)}>${lmOn ? T.aiOn : T.aiOff}</button>`
-      + '<div id=ph-chat></div><div class=chips>' + check + ask + J.qr.map(x => `<button data-k=${A(() => say(x))}>${esc(x)}</button>`).join('') + '</div>'
+      + '<div id=ph-chat></div><div class=chips>' + check + ask + `<button class="ph-dial" data-k=${A(() => startCall(chatU, 'out'))}>${receiver}${T.dial}</button>` + J.qr.map(x => `<button data-k=${A(() => say(x))}>${esc(x)}</button>`).join('') + '</div>'
       + `<div class=cin><input id=ph-say placeholder="${T.sayPh}" autocomplete=off maxlength=120><button data-k=${A(() => say(view.querySelector('#ph-say')?.value))}>${T.send}</button></div>`;
   };
 
@@ -914,7 +917,24 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
   function render() {
     view.classList.remove('in'); // 'in'이 남아 있으면 다시 그릴 때마다 등장 애니메이션(투명에서 시작)이 반복돼 깜빡인다. 앱을 열 때만 go()가 다시 붙인다
     acts = []; scr.classList.toggle('app', !!cur || !!call); camFx(); scr.style.background = cur || call ? '' : J.wall[sv.wall || 0];
-    if (call) { view.innerHTML = callView(); return; }
+    if (call) {
+      view.innerHTML = callView();
+      const box = view.querySelector('.dialog'), form = view.querySelector('form');
+      if (box) {
+        const reveal = () => {
+          const last = box.lastElementChild;
+          if (last) box.scrollTop = Math.min(box.scrollHeight - box.clientHeight, last.offsetTop - 8);
+        };
+        reveal();
+        dialogSize?.disconnect();
+        if (globalThis.ResizeObserver) {
+          dialogSize = new ResizeObserver(reveal);
+          dialogSize.observe(box);
+        }
+      }
+      if (form) form.onsubmit = e => { e.preventDefault(); reply(call, form.querySelector('input').value); };
+      return;
+    }
     if (!cur) {
       if (!musicP && !musicError && document.body.classList.contains('music-active')) warmMusic();
       (G.phoneApps || []).forEach(addApp);
@@ -960,7 +980,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     if (cur === 'msg' && sv.unread) { sv.unread = 0; save(); }
   }
   function refresh(force) {
-    if (!open || (!force && view.contains(D.activeElement) && /^(INPUT|TEXTAREA|SELECT)$/.test(D.activeElement.tagName))) return;
+    if (call || !open || (!force && view.contains(D.activeElement) && /^(INPUT|TEXTAREA|SELECT)$/.test(D.activeElement.tagName))) return;
     const area = cur ? '.ph-c' : '.ph-g';
     const y = view.querySelector(area)?.scrollTop || 0;
     render();
@@ -1010,7 +1030,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
   function close() { toggle(false); pfClose(); AI?.closeWide?.(); }
 
   // 시민 전화와 문자: 대화한 적 있는(친밀도 있는) 시민이 가끔 먼저 연락한다. 전화는 만날 장소를 정하고, 가면 대화가 이어진다.
-  let call = null, ringI = 0, rg = null;
+  let call = null, ringI = 0, rg = null, dialogSize;
   // Answering ends the ringtone, but the caller still has audio focus.
   function callFocus(active) {
     D.body.classList.toggle('phone-call', active);
@@ -1026,22 +1046,53 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     } catch {}
   };
   const spot = n => { const an = n.anchors || {}, c = (an.leisure?.lat || an.work?.lat ? [an.leisure, an.work] : [an.home]).filter(a => a?.lat).map(a => { const [x, z] = toXZ(a.lat, a.lon); return { name: a.label, x, z }; }); return c.sort((a, b) => dd(a) - dd(b))[0]; };
-  function startCall(u) {
-    if (call || nav || appointment || trip || pfU || G.npc?.open) return false;
-    const n = G.npc?.who?.(u), sp = n && G.npc.meetingSpot?.(u);
-    if (!sp) return false;
-    const k = F(Math.random() * J.calls.length);
-    call = {u,n,s:'ring',sp,t:fmt(sp.again ? T.meetAgain : J.calls[k],{p:sp.name}),at:Date.now()};
+  function startCall(u, kind = 'meeting', automatic = false) {
+    if (call || appointment || trip || pfU || G.npc?.open || typing || (nav && kind !== 'out')) {
+      if (kind === 'out') toast(T.busyCall);
+      return false;
+    }
+    const n = G.npc?.who?.(u), sp = kind === 'meeting' && n && G.npc.meetingSpot?.(u);
+    if (!n || (kind === 'meeting' && !sp)) return false;
+    const at = Date.now();
+    const outgoing = kind === 'out';
+    const hour = gameHour() ?? (new Date().getUTCHours() + 9) % 24;
+    const topics = J.talk.map((_, i) => i).filter(i => i !== sv.lastTopic && hour >= J.callHours[i][0] && hour < J.callHours[i][1]);
+    const topic = sp ? -1 : topics[F(Math.random() * topics.length)];
+    const lines = sp ? [fmt(sp.again ? T.meetAgain : J.calls[F(Math.random() * J.calls.length)], {p:sp.name})] : outgoing ? J.dialTalk[F(Math.random() * J.dialTalk.length)] : J.talk[topic];
+    // Only unsolicited calls use up the automatic caller's cooldown.
+    if (automatic) {
+      sv.lastTopic = topic;
+      sv.lastRing = at;
+      sv.rings = [{ u, at }, ...(sv.rings || []).filter(r => r.u !== u && at - r.at < 90 * 60000)];
+      save();
+    }
+    const c = call = {u,n,s:outgoing ? 'dial' : 'ring',sp,lines,at,log:[],restore:open,
+      draft:view.querySelector('#ph-say')?.value, speaker:sv.speaker ?? false};
     callFocus(true);
-    if (!open) toggle(true); else render(); ring(1); return true;
+    if (!open) toggle(true); else render();
+    if (outgoing) c.dial = setTimeout(() => { if (call === c) answer(c); }, 1350);
+    else ring(1);
+    return true;
+  }
+  function answer(c) {
+    c.s = 'on'; c.at = Date.now(); ring(0); cnt('call');
+    c.log.push([false, c.lines[0]]); speak(c.lines[0], c.speaker); render();
   }
   function endCall() {
-    ring(0); call = null; callFocus(false);
+    clearTimeout(call?.dial); dialogSize?.disconnect(); dialogSize = null; ring(0);
+    if (call?.speaker) window.speechSynthesis?.cancel();
+    call = null; callFocus(false);
   }
   function hang(miss) {
     if (!call) return; const c = call; endCall();
     if (miss) msg('📞 ' + c.n.displayName, T.missed, c.u);
-    if (open) render(); else view.textContent = '';
+    else if (c.log.length > 1) remember(c.u, c.log.at(-1)[1]);
+    if (open && !c.restore) toggle(false);
+    if (open) {
+      render();
+      const input = view.querySelector('#ph-say');
+      if (input && c.draft) input.value = c.draft;
+    } else view.textContent = '';
   }
   const acceptMeeting = c => {
     if (call !== c || c.s !== 'on') return;
@@ -1058,27 +1109,75 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     if (question) remember(u,reply);
     else msg('📞 ' + n.displayName, reply, u);
   }
+  async function reply(c, text, scripted) {
+    text = text?.trim();
+    if (!text || c.busy || c !== call) return;
+    c.log.push([true, text]); c.busy = true; render();
+    let response = scripted;
+    if (scripted) await new Promise(resolve => setTimeout(resolve, 650));
+    else {
+      const npc = G.npc, prev = npc?.chatLog(c.u).at(-1);
+      try {
+        await npc.chat(c.u, text);
+        const last = npc.chatLog(c.u).at(-1);
+        if (last && last !== prev && !last.r) response = last.t;
+      } catch {}
+    }
+    if (c !== call) return;
+    response ||= '잘 못 들었어요. 한 번 더 말해 줄래요?';
+    c.log.push([false, response]); c.busy = false; render(); speak(response, c.speaker);
+  }
+  const duration = c => {
+    const sec = F((Date.now() - c.at) / 1e3);
+    return T.onCall + ' ' + F(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
+  };
+  const receiver = '<svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true" fill="currentColor"><path d="M6.2 2H4a2 2 0 0 0-2 2c0 9.8 8.2 18 18 18a2 2 0 0 0 2-2v-2.3a2 2 0 0 0-1.5-2l-3.6-.9a2 2 0 0 0-2 .6l-1.5 1.7a14.8 14.8 0 0 1-6.5-6.5l1.7-1.5a2 2 0 0 0 .6-2l-.9-3.6A2.1 2.1 0 0 0 6.2 2Z"/></svg>';
   const callView = () => {
-    const c = call, n = c.n, sec = F((Date.now() - c.at) / 1e3);
-    return `<div class=call><i>${face(n)}</i><b>${esc(n.displayName)}</b><small>${c.s === 'ring' ? T.calling : `${T.onCall} ${F(sec / 60)}:${String(sec % 60).padStart(2, '0')}`}</small>`
-      + (c.s === 'ring' ? `<div class=cbt><button class=no data-k=${A(() => hang(1))}>📵<span>${T.decline}</span></button><button class=yes data-k=${A(() => { c.s = 'on'; c.at = Date.now(); ring(0); cnt('call'); render(); speak(c.t); })}>📞<span>${T.accept}</span></button></div>`
-        : `<div class=cq>“${esc(c.t)}”</div>` + btn(f('meetGo', { p: esc(c.sp.name), d: dist(dd(c.sp)) }) + ' (~' + hm(c.sp.end) + ')', () => acceptMeeting(c), 'g') + btn(T.later, () => hang(), 'k'))
-      + '</div>';
+    const c = call, n = c.n;
+    const name = n.displayName || '';
+    const status = c.s === 'ring' ? T.calling : c.s === 'dial' ? T.dialing : duration(c);
+    const head = `<div class="call ${c.s}" style="--who:${mh(c.u) % 360}"><i aria-hidden="true">${esc(name.slice(-2))}</i><b>${esc(name)}</b><small>${status}</small>`;
+    if (c.s === 'ring') return head + `<div class=cbt><button class=no data-k=${A(() => hang(1))}>${receiver}<span>${T.decline}</span></button><button class=yes data-k=${A(() => answer(c))}>${receiver}<span>${T.accept}</span></button></div></div>`;
+    const end = btn(receiver + '통화 종료', () => hang(), 'end');
+    if (c.s === 'dial') return head + end + '</div>';
+    const preset = i => btn(esc(c.lines[i]), () => reply(c, c.lines[i], c.lines[i + 1]), 'k');
+    const choices = c.sp
+      ? btn(f('meetGo', { p: esc(c.sp.name), d: dist(dd(c.sp)) }) + ' (~' + hm(c.sp.end) + ')', () => acceptMeeting(c), 'g')
+        + btn(T.later, () => hang(), 'k')
+      : c.log.length > 1 ? '' : preset(1) + preset(3);
+    const toggleSpeaker = () => {
+      sv.speaker = c.speaker = !c.speaker; save();
+      view.querySelector('.speaker').setAttribute('aria-pressed', String(c.speaker));
+      if (c.speaker) speak(c.log.findLast(row => !row[0])[1], true);
+      else window.speechSynthesis.cancel();
+    };
+    const speaker = window.speechSynthesis ? `<button class=speaker aria-pressed="${c.speaker}" data-k=${A(toggleSpeaker)}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M11 4 5 9H2v6h3l6 5Z" fill="currentColor"/><path d="M15 9q3 3 0 6m3-10q7 7 0 14"/></svg>${T.speaker}</button>` : '';
+    return head + '<div class=dialog role=log aria-live=polite>' + c.log.map(([me, t]) => `<div class="cb${me ? ' me' : ''}">${esc(t)}</div>`).join('')
+      + (c.busy ? '<div class="cb dots"><i></i><i></i><i></i></div>' : '') + '</div><div class=answers>' + choices + '</div>'
+      + `<form class=cin><input maxlength=120 aria-label="${T.talkHint}" autocomplete=off placeholder="${T.talkHint}" ${c.busy ? 'disabled' : ''}><button ${c.busy ? 'disabled' : ''}>${T.send}</button></form>`
+      + '<div class=controls>' + speaker + end + '</div></div>';
   };
   const contact = () => {
     const npc = G.npc; if (sv.dnd || !npc?.who || call || appointment || trip) return;
     const cs = sv.ct.filter(c => npc.aff(c.u) > .02 && npc.who(c.u));
-    if (Math.random() < .45) {
-      if (open || nav || npc.open) return;
-      // Mutual friends can call before either person has sent a text.
-      const ids = [...new Set([...(npc.friendIds?.() || []),...cs.map(c=>c.u)])];
-      const i = F(Math.random()*ids.length);
-      for (let j=0; j<ids.length; j++) if (startCall(ids[(i+j)%ids.length])) break;
-    } else if (cs.length) {
+    const now = Date.now(), hour = gameHour() ?? (new Date().getUTCHours() + 9) % 24;
+    const friends = new Set(npc.friendIds?.() || []);
+    const ids = [...new Set([...friends,...cs.map(c=>c.u)])];
+    if (ids.length && hour >= 9 && hour < 22 && !G.map?.moving?.() && !open && !nav && !npc.open
+      && !D.hidden && !D.body.classList.contains('ui-modal') && (G.st.mode || 'walk') === 'walk'
+      && !G.map?.bigOpen && now - (sv.lastRing || 0) >= 15 * 60000) {
+      const u = ids[F(Math.random() * ids.length)], ct = sv.ct.find(c => c.u === u);
+      const closeFriend = friends.has(u) || npc.aff(u) >= .6 || ct?.r === 'f';
+      if (now - (sv.rings?.find(r => r.u === u)?.at || 0) >= (closeFriend ? 25 : 90) * 60000 && Math.random() < (closeFriend ? .45 : .1)) {
+        if (sv.lastTopic !== -1 && Math.random() < .2 && startCall(u, 'meeting', true)) return;
+        if (startCall(u, 'talk', true)) return;
+      }
+    }
+    if (cs.length && Math.random() < .55) {
       const c = cs[F(Math.random() * cs.length)], n = npc.who(c.u);
       const L = (c.r && J.relT?.[c.r]) || J.texts, t = fmt(L[F(Math.random() * L.length)], { p: spot(n)?.name || n.districtShort, d: n.districtShort }); /* 원래 알던 사이(친구, 동료, 이웃)는 그 사이다운 문자 */ msg('💬 ' + n.displayName, t, c.u); remember(c.u, t); toast(f('newText', { n: n.displayName })); refresh(); }
   };
-  sv.nextC = X(sv.nextC || 0, Date.now() + 9e4); save();
+  sv.nextC = X(sv.nextC || 0, Date.now() + 6e5); save();
   // 함께 사는 가족의 문자 (body.js familyOf: 가구 유형에서 추정한 호칭). 그 시각(게임 시계)에 어울리는 말만, 12 ~ 25분에 한 번
   const famText = () => {
     const fm = sv.fam; if (sv.dnd || call || !fm?.length) return;
@@ -1115,13 +1214,19 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     if (nav) {
       const dx = nav.x - P.x, dz = nav.z - P.z, d = H(dx, dz), y = st.camYaw;
       const near = appointment?.near || nav.near;
-      if (near ? d < 6 && near() : d < 25) {
+      if (travel) {
+        const label = G.map.moving(nav) ? '이동 중지' : '자동 이동';
+        const key = D.pointerLockElement && G.map.travelTarget?.() === nav ? 'Z' : '';
+        if (travel.dataset.hotkey !== key) travel.dataset.hotkey = key;
+        if (travel.dataset.label !== label) { travel.dataset.label = label; travel.textContent = label; }
+      }
+      if (near ? d < 6 && near() && !G.map?.flyingTo?.(nav) : d < 25 && !G.map?.moving?.(nav)) {
         const line = appointment ? '약속 장소예요. 만나서 직접 말을 걸어 보세요.' :
           near ? '가까이에 있어요. 직접 말을 걸어 보세요.' : f('arrived', { n: nav.name });
         if (!nav.quiet) toast(line);
         speak(near ? line : f('vArr', { n: nav.name }));
         if (G.map?.dest === nav) G.map.clearDest();
-        nav = null; navEl.style.display = 'none'; refresh();
+        nav = null; if (G.map) G.map.phoneGoal = null; navEl.style.display = 'none'; refresh();
       }
       else {
         navEl.firstChild.style.transform = `rotate(${atan2(dx * cos(y) - dz * sin(y), -dx * sin(y) - dz * cos(y))}rad)`;
@@ -1136,8 +1241,8 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     if (++tk % 10) return;
     tm.textContent = kst();
     if (open && (/sub|bus|bike|taxi|food/.test(cur) || ext[cur]?.live)) refresh();
-    if (call) { if (call.s === 'ring' && Date.now() - call.at > 2e4) hang(1); else if (open) render(); }
-    if (Date.now() > sv.nextC) { sv.nextC = Date.now() + (24e4 + Math.random() * 24e4); save(); contact(); }
+    if (call) { if (call.s === 'ring' && Date.now() - call.at > 2e4) hang(1); else if (open && call.s === 'on') view.querySelector('.call > small').textContent = duration(call); }
+    if (Date.now() > sv.nextC) { sv.nextC = Date.now() + (6e5 + Math.random() * 6e5); save(); contact(); }
     if (Date.now() > sv.nextF) { sv.nextF = Date.now() + (72e4 + Math.random() * 78e4); save(); famText(); }
     if (tk % 100 === 0) achCheck();
     if (tk % 300 === 50) kpRec(0); /* 지난달 K-패스 환급: 다음 달에 타지 않아도 들어온다 */
