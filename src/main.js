@@ -588,7 +588,7 @@ function updateCamera(dt) {
   sky.position.set(camera.position.x, 0, camera.position.z); upSun(P.x, P.y, P.z); upFog(camera.position.y - heightAt(camera.position.x, camera.position.z));
 }
 
-let hudT = 0;
+let hudT = 0, updateWaypoint;
 const dongGu = new Map((SEOUL_DONGS || []).map(d => [d.name, d.gu]));
 const dong = [
   ...(SEOUL_DONGS || []).map(d => { const [x, z] = toXZ(d.lat, d.lon); return { name: d.name, gu: d.gu, x, z }; }),
@@ -703,7 +703,7 @@ function enterCity(pk, bs, named, loading) {
   const ensureLife = once(() => import(/* @vite-ignore */ new URL('life/life.js', D.baseURI).href).then(m => m.createLife({ toast })));
   setTimeout(() => ensureLife().catch(() => {}), 9e3);
   import(/* @vite-ignore */ new URL('ui/exploration.js', D.baseURI).href)
-    .then(m => m.mount(G, ensureLife)).catch(e => console.warn('[HUD]', e));
+    .then(m => { updateWaypoint = m.mount(G, ensureLife); }).catch(e => console.warn('[HUD]', e));
   if (!pk && !bs) { let o = 0; try { o = localStorage.getItem('seoulworld-rpg:hi25'); localStorage.setItem('seoulworld-rpg:hi25', 1); } catch {} if (!o) toast(tch() ? UI.tc[4] : T[8]); } // 환영 알림은 처음 한 번만
 }
 
@@ -763,7 +763,7 @@ function loop(now) {
   const raw = clock.getDelta(), dt = Mn(raw, .05), fdt = Mn(raw, 1);
   if (toastCur && now - toastEnd > 400) { clearTimeout(toastT); toastNext(); } // 6차 비평: 타이머가 늦게 와도 알림이 오래 남지 않게 (프레임에서 시각 확인)
   if (window.__loopHook) return window.__loopHook(dt); // 우주(public/space) 같은 번들 밖 장면이 프레임을 넘겨받는다
-  stepWorld(dt, fdt, 1); updateHud(dt); map.drawMini(st, camera); zeroHitch.renderFrame(); worldFrames++; warmFrames.submitted(); env.recordFrame(fdt);
+  stepWorld(dt, fdt, 1); updateHud(dt); map.drawMini(st, camera); zeroHitch.renderFrame(); updateWaypoint?.(); worldFrames++; warmFrames.submitted(); env.recordFrame(fdt);
   frames++; if ((fpsT += fdt) > 1) { window.__fps = frames / fpsT; frames = fpsT = 0; }
 }
 

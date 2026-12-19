@@ -274,7 +274,7 @@ export async function start({ n, sit, v, npc, fill, onDone, hr }) {
       walk ? `${Math.round(d)}m ${dirOf(a.x,a.z,p)}` : esc(L('지금은 문자로 안부를 전해도 좋아요.')));
   };
   if (w.ask) contact(G().st.pos);
-  else show(anyPh ? esc(L(J.ui.anyPhoto)) : '');
+  else show(anyPh ? esc(L(D.body.classList.contains('mb-touch') ? '동네 두 컷이나 사진 모드로 한 장 찍어 보세요' : J.ui.anyPhoto)) : '');
   // 알아서 하기: 누르면 소원 장소(친구, 쉬는 곳, 맞는 가게, 가까운 시민, 일터)로 걸어가고(멀면 버스, 지하철로 친다) 도착하면 그 일을 시작한다.
   // 가게는 메뉴를 열고, 시민은 말을 건다. 사람이 방향키나 조이스틱을 쓰면 바로 멈춘다.
   const MV = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Escape'];

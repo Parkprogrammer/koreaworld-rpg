@@ -1,5 +1,12 @@
 // Shared outdoor HUD. Existing buttons keep their original handlers and keyboard bindings.
 const draw = {
+food:'M4 11h16c-.4 5-3.4 8-8 8s-7.6-3-8-8ZM2 11h20M9 21h6M8 7c1.5-1-.8-2 1-4M12 7c1.5-1-.8-2 1-4M16 7c1.5-1-.8-2 1-4',
+cafe:'M3 9h14v5a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5ZM17 10h2a3 3 0 0 1 0 6h-2M7 3v2m4-2v2m4-2v2',
+work:'M4 7h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2ZM8 7V4h8v3M2 12q10 4 20 0M12 12v3',
+shop:'M5 7h14l2 14H3L5 7Zm4 2V6a3 3 0 0 1 6 0v3',
+tree:'M12 2 5 12h3l-4 6h16l-4-6h3L12 2ZM12 18v4',
+moon:'M21 14A9 9 0 0 1 10 3a9 9 0 1 0 11 11Z',
+umbrella:'M2 13a10 9 0 0 1 20 0H2Zm10-9V2m0 11v6a2 2 0 0 0 4 0',
 star:'M12 2.5l3 6.2 6.8 1-4.9 4.8 1.1 6.8-6-3.2-6 3.2 1.1-6.8-4.9-4.8 6.8-1Z',
 camera:'M4 6.5h3l2-3h6l2 3h3a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8.5a2 2 0 0 1 2-2ZM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0',
 more:'M4 12h.2M12 12h.2M20 12h.2',
@@ -69,12 +76,33 @@ export function mount(game, ensureLife) {
   }
 
   // CSS masks replace the walking icons only. Vehicle controls keep their mode-specific text.
-  for (const key of ['jump', 'car', 'fly', 'run', 'view', 'train', 'auto', 'route', 'pin', 'star', 'camera']) {
-    const svg = ic(key, 24).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ');
+  for (const key of Object.keys(draw)) {
+    let svg = ic(key, 24).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ');
+    if (key === 'star' || key === 'route') svg = svg.replace('fill="none"', 'fill="currentColor"');
     body.style.setProperty('--icon-' + key, 'url("data:image/svg+xml,' + encodeURIComponent(svg) + '")');
   }
   body.classList.add('explore');
   const hud = $('hud');
+  // Keep the place card and Follow in one layout, with independent focus targets.
+  const plan = document.createElement('div');
+  plan.id = 'explore-plan';
+  hud.before(plan);
+  plan.append(hud);
+  if ($('npc-life-btn')) plan.append($('npc-life-btn'));
+  const icons = {
+    breakfast_local: 'food', lunch_local: 'food', dinner_local: 'food', cafe_break: 'cafe',
+    work_focus: 'work', home_rest: 'life', commute_transit: 'train', social_chat: 'people',
+    errand_shop: 'shop', exercise_run: 'run', hike: 'tree', park_leisure: 'tree',
+    night_fountain: 'moon', rain_shelter: 'umbrella', dog_walk: 'run',
+  };
+  // The same pictogram identifies the activity in the schedule and in the street.
+  const syncActivity = () => {
+    const name = icons[$('hud-me')?.dataset.activity] || 'pin';
+    const icon = 'var(--icon-' + name + ')';
+    if (body.style.getPropertyValue('--activity') !== icon) body.style.setProperty('--activity', icon);
+  };
+  new MutationObserver(syncActivity).observe(hud, { subtree: true, attributeFilter: ['data-activity'] });
+  syncActivity();
   new ResizeObserver(() => {
     if (hud.offsetHeight && !hud.classList.contains('xp')) {
       body.style.setProperty('--follow-y', 'calc(var(--hud-top) + ' + hud.getBoundingClientRect().height + 'px)');
@@ -119,4 +147,50 @@ export function mount(game, ensureLife) {
   }
   setInterval(refresh, 1000);
   refresh();
+  return createWaypoint(game);
+}
+
+// Project after the world render, when the camera matrices match the on-screen frame.
+function createWaypoint(game) {
+  const el = document.createElement('div');
+  el.id = 'explore-marker';
+  el.hidden = true;
+  el.setAttribute('aria-hidden', 'true');
+  el.innerHTML = '<i></i><b translate="no"></b>';
+  document.body.append(el);
+  const point = new game.THREE.Vector3();
+  const { st, camera } = game;
+  let prevX, prevY, prevKind, prevSide, prevMeters;
+  return () => {
+    const target = game.npc?.life?.waypoint;
+    if (!target || st.mode !== 'walk' || !Number.isFinite(target.x) || !Number.isFinite(target.z)) {
+      if (!el.hidden) el.hidden = true;
+      return;
+    }
+    const { x, z, kind } = target;
+    const meters = Math.round(Math.hypot(st.pos.x - x, st.pos.z - z));
+    point.set(x, game.heightAt(x, z) + 1, z).applyMatrix4(camera.matrixWorldInverse);
+    const behind = point.z >= -camera.near;
+    const right = point.x >= 0;
+    if (!behind) point.applyMatrix4(camera.projectionMatrix);
+    const w = innerWidth, h = innerHeight;
+    const sx = (1 + point.x) * w / 2, sy = (1 - point.y) * h / 2;
+    const side = behind || sx < 38 || sx > w - 38 ? (right ? 'right' : 'left') : '';
+    const left = side ? (right ? w - 38 : 38) : Math.round(sx);
+    // Keep the left arrow below the minimap and the stop button.
+    const edgeY = Math.max(h * .46 + (h < 500 ? 60 : 0), right ? 0 : Math.min(380, h * .76));
+    const top = Math.round(side ? edgeY :
+      Math.max(Math.min(225, h * .44), Math.min(h * .69, sy)));
+    if (left !== prevX || top !== prevY) {
+      el.style.transform = 'translate3d(' + left + 'px,' + top + 'px,0)';
+      prevX = left; prevY = top;
+    }
+    if (kind !== prevKind) el.dataset.kind = prevKind = kind;
+    if (side !== prevSide) el.dataset.side = prevSide = side;
+    if (meters !== prevMeters) {
+      el.lastChild.textContent = meters < 1000 ? meters + ' m' : (meters / 1000).toFixed(1) + ' km';
+      prevMeters = meters;
+    }
+    if (el.hidden) el.hidden = false;
+  };
 }
