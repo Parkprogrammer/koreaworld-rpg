@@ -476,7 +476,8 @@ before watermarking. The bake keeps the street outlines and follows the terrain 
 | Buildings, roads, places, land use, rail, street furniture | OpenStreetMap contributors, Overture Maps Foundation | ODbL-1.0 (Overture non-OSM parts CDLA-Permissive-2.0) |
 | Building footprints and floors | MOLIT V-World GIS building data, Building HUB | KOGL Type 1 |
 | Regional building footprints outside Seoul (`public/korea/m_*.bin` patch: polygons for rectangles, chunks past the old 440 cap) | Overture Maps Foundation buildings release 2026-11-18.0 (sources: OpenStreetMap contributors; East Asia building footprints by Shi et al., doi:10.5281/zenodo.8174931) | ODbL-1.0 (the Zenodo source is CC BY 4.0) |
-| Road names | Ministry of the Interior and Safety road name address map | KOGL Type 1 |
+| Road names, regional centre lines and footprints | Ministry of the Interior and Safety [road name address map](https://business.juso.go.kr/jst/jstAddressCuration), TL_SPRD_MANAGE and TL_SPRD_RW | KOGL Type 1 |
+| Regional motorway and ramp network, `public/korea/r_*.bin` | © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), [Geofabrik](https://download.geofabrik.de/asia/south-korea.html), [rebuild and other layers / 재현과 보완 자료](NGII-HDMAP-GUIDE.md#regional-road-build) | ODbL-1.0 |
 | Building completion year and structure (era facade palettes, `public/data/bldg-era.bin`) | V-World GIS building integrated data (AL_D010, approval date and structure from the building register), baked by scripts/bake-building-eras.mjs | KOGL Type 1 |
 | Elevation | AWS Terrain Tiles (SRTM, GMTED2010, ETOPO1) | public domain and open |
 | Land cover | ESA WorldCover 2021 v200 | CC BY 4.0 |

@@ -20,11 +20,19 @@
 
 ### 차선이 이어지는 방식
 
-일반 차로의 점선은 한 차도에서 같은 누적 거리로 그립니다. 지도가 여러 조각으로 나뉘어도 진행 방향, 차로 수와 폭이 맞는 구간은 점선 간격을 이어갑니다. 한 방향으로 도는 짧은 분기에는 본선 전체 차로 수를 복제하지 않습니다. 노면 표시 위치와 골목 입구, 분기, 중앙부의 연결은 추정입니다. 차량과 보행자에게 전달하는 도로 경로는 유지합니다.
+일반 차로의 점선은 한 차도에서 같은 누적 거리로 그립니다. 지도가 여러 조각으로 나뉘어도 진행 방향, 차로 수와 폭이 맞는 구간은 점선 간격을 이어갑니다. 한 방향으로 도는 짧은 분기에는 본선 전체 차로 수를 복제하지 않습니다. 노면 표시 위치와 골목 입구, 분기, 중앙부의 연결은 추정입니다. 선만 그릴 때에는 경로를 바꾸지 않습니다. 아래 전국 도로 생성 단계에서 차도와 차량 경로를 함께 보정합니다.
 
 서울은 [서울시 차선 관련 정보 OA-15537](https://data.seoul.go.kr/dataList/OA-15537/S/1/datasetView.do)의 지상 중앙선, 차선과 진로변경제한선으로 빈 곳의 선 종류를 보완합니다. 20 m 미만으로 끊긴 중앙버스전용차로는 양쪽에 같은 방향의 전용차로가 이어지고 서울시 선형이 일치할 때만 표시합니다. 2021년 게시된 공간 자료여서 현재 상태와 다를 수 있습니다. 방향이 불확실한 혼합선과 주차 규제선은 쓰지 않습니다. 4 km 단위로 저장하고 500 m 격자 색인으로 근처 선만 읽습니다. 입력 해시와 집계는 [SLN1 색인](../public/data/seoul-lines/index.json)에 있습니다.
 
 `A058_L_차선.zip`을 `raw/a058/`에 풀고 `node scripts/build-seoul-lines.mjs raw/a058 --write`로 생성합니다. 같은 명령에서 `--write`를 빼면 기존 파일을 검증합니다.
+
+서울의 교차로는 A058의 유도선(012), 정차금지지대(014), 중앙버스전용차로(017)도 읽습니다. 네 변이 맞는 정차금지지대에만 황색 테두리와 안쪽 짧은 선을 그립니다. 정밀지도 정지선과 함께 위치가 확인되면 그 안을 가로지르는 추정 횡단보도를 제외합니다. 유도선의 점선 간격과 모서리의 안전지대 모양은 추정입니다. 항공사진은 모양을 눈으로 대조할 때만 사용합니다.
+
+### 전국 도로와 차량 경로
+
+[도로명주소 전자지도](https://business.juso.go.kr/jst/jstAddressCuration)의 도로구간(TL_SPRD_MANAGE)과 도로면(TL_SPRD_RW)을 구분합니다. 도로면은 곡선을 놓을 수 있는 범위를 확인하는 데 씁니다. 차로 수나 위아래 도로를 도로면 하나로 판단할 수 없습니다. 국토지리정보원의 교량 경계(N3A_A0070000) 중 도로교만 사용합니다. 교량을 통과하는 길의 높이, 접속부 기울기와 지하도로 위치 보정은 모형 추정입니다. 모든 터널을 입체로 굴착한 것은 아닙니다.
+
+고속도로와 연결로는 [OpenStreetMap 기여자](https://www.openstreetmap.org/copyright)의 선형, 방향, 연결점과 도로 속성을 사용합니다. 정밀도로지도의 A2 차로와 대조하고 빈 곳의 폭과 차로 수를 추정합니다. 진출입로는 방향이 맞을 때만 바깥 차로와 연결합니다. 교통 경로, 충돌 면과 차선을 같은 차도에 맞춥니다. 파생 도로 데이터베이스는 [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/)을 따릅니다. 원본 및 재현 명령은 [아래](#regional-road-build)에 있습니다.
 
 ### 재현
 
@@ -179,6 +187,33 @@ The road mesh supplies a common distance for dashed lines. Compatible sections k
 In Seoul, [T-GIS OA-15537](https://data.seoul.go.kr/dataList/OA-15537/S/1/datasetView.do) supplies missing styles from ground-level centre lines, lane dividers and lane change restrictions. Central bus lane gaps under 20 m are painted only when both adjacent bus lanes and a city marking agree. The spatial file was published in 2021 and may be outdated. Mixed markings with uncertain direction and parking restrictions are excluded. The renderer reads nearby entries using a 500 m grid in each 4 km pack. The [SLN1 index](../public/data/seoul-lines/index.json) records source hashes and counts.
 
 Extract `A058_L_차선.zip` to `raw/a058/` and run `node scripts/build-seoul-lines.mjs raw/a058 --write`. Omit `--write` to verify the files.
+
+Seoul also uses A058 guide lines (012), keep-clear areas (014) and central bus lanes (017). Four matching sides establish a yellow box with inward ticks. The renderer suppresses an estimated zebra inside the box only with additional HD stop line evidence. Guide spacing and the corner island shapes are estimates. Aerial images serve as visual references only.
+
+## Regional road build
+
+The [road name address map](https://business.juso.go.kr/jst/jstAddressCuration) supplies centre lines (TL_SPRD_MANAGE) and footprints (TL_SPRD_RW). Footprints constrain the curve samples. They have no lane count or level. Only road bridges in the NGII N3A_A0070000 layer support a deck. Heights, approach grades and the fit of underpasses are estimates. Some tunnels are separated in the graph without a fully excavated bore.
+
+Motorway geometry, direction, nodes and road attributes come from [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). The derived road database is under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). The fit checks A2 lanes and estimates missing widths and counts. A ramp must agree with the direction of travel to connect to the outside lane. Changes to the carriageway also update the traffic path and collision surface.
+
+Use the [Geofabrik Korea extract](https://download.geofabrik.de/asia/south-korea.html) `south-korea-261217.osm.pbf` and Python osmium 4.4.0. Under `raw/juso/<region code>/` place the SHP and DBF for both address layers, keeping the five-digit directories. The first input is the original SKRR pack set. Keep the intermediate directory separate to avoid fitting the same approaches twice.
+
+원본 SKRR 도로 묶음에서 시작합니다. 위의 Geofabrik 파일과 Python osmium 4.4.0을 사용합니다. 두 주소 레이어의 SHP와 DBF는 `raw/juso/` 아래 다섯 자리 지역 코드 폴더에 함께 둡니다. 같은 도로에 보정을 두 번 적용하지 않도록 중간 결과를 별도 폴더에 보관합니다.
+
+```sh
+mkdir -p raw/base raw/first
+git archive be0147b90ab3a9aa8f5899a95d42623199c8c1e7 'public/korea/r_*.bin' | tar -x -C raw/base
+python scripts/extract-regional-ways.py raw/south-korea-261217.osm.pbf raw/roads.jsonl.gz
+node --max-old-space-size=4608 scripts/fit-korea-roads.mjs --source=raw/base/public/korea --out=raw/first --bridges=raw/N3A_A0070000.zip --juso-dir=raw/juso --write
+node --max-old-space-size=5100 scripts/fit-regional-surfaces.mjs --source=raw/first --bridges=raw/N3A_A0070000.zip --osm=raw/roads.jsonl.gz --widths=raw/juso --check
+node --max-old-space-size=5200 scripts/build-road-paint.mjs --check
+node scripts/audit-regional-approaches.mjs --all
+node --max-old-space-size=4608 scripts/audit-regional-clearance.mjs --bridges=raw/N3A_A0070000.zip --out=raw/clearance.json
+```
+
+To replace the runtime packs, use `--write` in place of both `--check` flags in order, then repeat the checks. The audits test modelled abutment continuity and surface separation. They cannot certify real clearance or traffic regulations.
+
+게임용 파일을 교체할 때는 두 `--check`를 순서대로 `--write`로 바꿔 실행한 뒤 다시 검사합니다. 두 검사는 게임 속 교량 끝의 단차와 노면 사이 높이 차이를 측정합니다. 실제 통과 높이나 통행 규제를 보증하지 않습니다.
 
 ## Option A. Check V-World WFS availability
 

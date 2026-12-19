@@ -652,7 +652,6 @@ function buildChunkMesh({buffer:buf, lod, arch:skip, nbBufs, xw, hd, walls, cros
     if (dh) for (const p of [r.pts[0], r.pts.at(-1)]) { const e = brE[sk(p)] ||= [0, 99]; e[0]++; e[1] = min(e[1], dh); }
   }
 
-  const controlled = r => r.f>=REGIONAL_ROUTED && r.f<RFLAG_EXPLICIT;
   const hitsBldg = (x, z) => giAt(x, z).some(b => inPoly(x, z, b.pts));
   const jAt = (x, z, wi, ux, uz) => {
     let d = 18;
@@ -744,13 +743,14 @@ function buildChunkMesh({buffer:buf, lod, arch:skip, nbBufs, xw, hd, walls, cros
       if (!isLow) SM?.g(ys,dist,g,maskHan && P);
       // 갈라지기 전 차로 폭이 겹친 곳은 같은 높이 표본을 차량과 충돌 면에 함께 쓴다.
       if (tot) smoothDeck(ys, dist, tot, isLow, PROFILE[17]?.[sk(P[0], 1) + '/' + sk(P[last], 1)]);
-      SM?.h?.(P,ys,r,crossing);
+      SM?.h(P,ys,r,crossing);
       return [ys, endC, isLow];
     }
   }
   const extPt = (a, b, e) => { const t = e / (dst(a, b) || 1); return [...lp(a, b, -t), t]; };
   // 입체 도로 구조물(public/structs/road-structs.js, 번들 밖): 육교,계단,터널 입구를 그리고, 걸을 수 있는 상판,계단 길은 아래 roadSegs의 ways.filter에 더한다
   SM?.(ch, roadB, isNear && ways, hd, nbHit.at, segDist, gAt);
+  const node = {};
   // Complete portal cuts and ramp inserts before ranking overlaps.
   ways.forEach((r,wi)=>{
     let L=0;
@@ -803,9 +803,12 @@ function buildChunkMesh({buffer:buf, lod, arch:skip, nbBufs, xw, hd, walls, cros
       }
       ribbon(rp, w, ry, rCol, rCode + (SM?.paint?.(rp,P,r) || 0), rCode ? (ex, ez, i) => clamp((min(jc[i], ji(ex, ez, i)) + 6) / 24, 0, 1) : 0);
       // 고속화도로(c0)와, 끝이 고속화도로에 닿고 건물 없는 일방 램프(c1, c2)에는 보도를 깔지 않는다: 비탈을 따라 흰 띠(벽처럼 보임)가 생기던 것 (성수JC 2026-12-12)
-      const hw = w * .5, noSw = !c || controlled(r) || (r.o && c <= 2 && [P[0], P.at(-1)].some(p => onRoad(...p, 3, 0)) && !P.some((p, i) => i % 3 == 0 && [1, -1].some(s => [8, 16].some(d => hitsBldg(p[0] + norms[i][0] * s * (hw + d), p[1] + norms[i][1] * s * (hw + d))))));
-      const swFull = noSw ? 0 : PROFILE[5][c], runs = [], offsets = [], cands = swFull > 1.8 ? [swFull, 1.8] : [swFull];
-      for (const s of swFull ? [1, -1] : []) {
+      const hw = w * .5, noSw = !c || r.f>=REGIONAL_ROUTED && r.f<RFLAG_EXPLICIT || (r.o && c <= 2 && [P[0], P.at(-1)].some(p => onRoad(...p, 3, 0)) && !P.some((p, i) => i % 3 == 0 && [1, -1].some(s => [8, 16].some(d => hitsBldg(p[0] + norms[i][0] * s * (hw + d), p[1] + norms[i][1] * s * (hw + d))))));
+      // Only ordinary ground approaches contribute estimated zebras.
+      if (noSw) continue;
+      if (isNear) pts.forEach((p,i)=>(node[sk(p,2)] ||= [p,[]])[1].push([wi,i]));
+      const swFull = PROFILE[5][c], runs = [], offsets = [], cands = swFull > 1.8 ? [swFull, 1.8] : [swFull];
+      for (const s of [1, -1]) {
         let q = [], qLen = 0, qW = 0;
         const flush = () => {
           if (q.length > 1 && qLen >= 3) {
@@ -866,31 +869,26 @@ function buildChunkMesh({buffer:buf, lod, arch:skip, nbBufs, xw, hd, walls, cros
   };
   for (let i = 0; i < xw?.length; i += 6) { const [x, z, dx, dz, hw, c] = xw.subarray(i, i + 6); pad(x, z, dx, dz, hw, RY[c] + .022, 3.6, [hw / 30, 0, 0]); }
   if (isNear) {
-    const node = {};
-    ways.forEach((r, wi) => {
-      // A controlled-access gore and a tunnel mouth are not pedestrian crossings.
-      if (r.c <= 4 && !r.b && !r.t && !controlled(r))
-        r.pts.forEach((p, i) => (node[sk(p, 2)] ||= [p[0], p[1], []])[2].push([wi, i]));
-    });
     for (const k in node) {
-      const [jx, jz, arms] = node[k], dirs = []; let maxHW = 0, minDot = 1;
+      const [[jx, jz], arms] = node[k], dirs = [];
+      if(arms.length<2)continue;
       for (const [wi, i] of arms) {
         const P = ways[wi].pts, hw = ways[wi].w * .5;
-        maxHW = max(maxHW, hw);
         for (const d of [-1, 1]) {
           const p = P[i + d]; if (!p) continue;
           const [dx, dz, L] = sdir(jx, jz, ...p);
-          dirs.push([dx, dz, wi, hw, L || 1, d]);
+          dirs.push([dx, dz, wi, hw, L, d]);
         }
       }
-      for (let a = 0; a < dirs.length; a++) for (let b = a + 1; b < dirs.length; b++)
-        minDot = min(minDot, abs(dirs[a][0] * dirs[b][0] + dirs[a][1] * dirs[b][1]));
-      if (minDot >= .85 || dirs.length < 3 && arms.length < 2) continue;
+      // A bend alone is not a junction. Each estimated crossing must
+      // face a transverse arm. Surveyed mid-block crossings are separate.
+      if(dirs.length<3)continue;
       for (const [dx, dz, wi, hw, len, dir] of dirs) {
         const r = ways[wi]; if (r.w < 6) continue;
         let chW = 0;
-        for (const [vx, vz, wj, hwj] of dirs) if (wj != wi && abs(dx * vx + dz * vz) < .85 && hwj > chW) chW = hwj;
-        const at = clamp((chW || maxHW * .6) + 1.5, 5.5, 22) + .5, dLen = min(12.2, len - at - 1);
+        for (const [vx, vz, wj, hwj] of dirs) if (wj != wi && abs(dx * vx + dz * vz) < .85) chW = max(chW,hwj);
+        if(!chW)continue;
+        const at = clamp(chW + 2, 6, 22.5), dLen = min(12.2, len - at - 1);
         if (dLen < 3.6) continue;
         const p0x = jx + dx * at, p0z = jz + dz * at, pt = t => [p0x + dx * t, p0z + dz * t], m = pt(1.8);
         if (street(...m, .4, wi) || jAt(...m, wi, dx, dz) < .2) continue;
