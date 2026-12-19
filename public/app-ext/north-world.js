@@ -301,6 +301,10 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
   // Index only explicitly authored platforms and treads. The same four
   // points drive both floor contact and collision, even after rotation.
   const treads = new Map();
+  // A rotated, centimetre-quantized rectangle can straddle a cell by
+  // less than a centimetre. Index the full accepted edge, including
+  // the far corner of the Songdowon island landing.
+  const edge=.023;
   const cell=(x,z)=>floor(x/16)*65536+floor(z/16);
   function registerTread(b,owner) {
     const [x,z,a,c,,,d,e] = b.pts;
@@ -309,11 +313,12 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
     // narrow 300 m deck to centimetres would displace its far end.
     const ux=w>=h?(a-x)/w:(e-z)/h, uz=w>=h?(c-z)/w:(x-d)/h;
     const t={owner,x,z,ux,uz,vx:-uz,vz:ux,w,h,top:b.top};
-    for(let i=floor(b.x0/16);i<=floor(b.x1/16);i++)for(let j=floor(b.z0/16);j<=floor(b.z1/16);j++) {
-      const k=i*65536+j;
-      if(!treads.has(k))treads.set(k,[]);
-      treads.get(k).push(t);
-    }
+    for(let i=floor((b.x0-edge)/16);i<=floor((b.x1+edge)/16);i++)
+      for(let j=floor((b.z0-edge)/16);j<=floor((b.z1+edge)/16);j++) {
+        const k=i*65536+j;
+        if(!treads.has(k))treads.set(k,[]);
+        treads.get(k).push(t);
+      }
   }
   function releaseTreads(owner){
     for(const [k,list] of treads){
@@ -329,7 +334,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
     let height;
     for(const t of list) {
       const u=(x-t.x)*t.ux+(z-t.z)*t.uz, v=(x-t.x)*t.vx+(z-t.z)*t.vz;
-      if(u>=-.023 && v>=-.023 && u<=t.w+.023 && v<=t.h+.023 && !(height>=t.top)) height=t.top;
+      if(u>=-edge && v>=-edge && u<=t.w+edge && v<=t.h+edge && !(height>=t.top)) height=t.top;
     }
     return height;
   }
@@ -357,19 +362,19 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
   // keep the requested point. The original mapped position is also used for the map and distance.
   const approaches = {
     square: [39.019318,125.754338,283,-.075], study: [39.0199777,125.7508218,283.13,-.29],
-    ryugyong: [39.033702,125.733382,323.5,-.395], juche: [39.016337,125.7619353,38.71,-.44],
-    arch: [39.04376238,125.75366852,337.828,-0.246], rungrado: [39.048222,125.772541,56.5,-.12],
-    station: [39.0054224,125.7374688,238.18,-0.198], koryo: [39.009361,125.738453,243.8,-.29],
-    yanggakdo: [38.998161,125.748871,64.9,-.32], theatre: [39.008336,125.751807,285.7,-.13],
+    ryugyong: [39.0334316,125.7348511,314.3,-.395], juche: [39.016337,125.7619353,38.71,-.44],
+    arch: [39.04376238,125.75366852,337.828,-0.246], rungrado: [39.04837366,125.7731204,53,-.152],
+    station: [39.0054224,125.7374688,238.18,-0.198], koryo: [39.00933847,125.73851533,245.234,-0.2846],
+    yanggakdo: [38.998161,125.748871,64.9,-.32], theatre: [39.00829995,125.75190333,286.272,-0.1265],
     tv: [39.04802,125.757786,20.9,-.34],
     science: [38.990493,125.711823,170.6,-.16], atom: [38.991305,125.71023,149.3,-.22],
-    unha: [38.992369,125.72903,36.6,-.4], island:[38.989802,125.743178,9,-.08],
-    ryomyong: [39.059094,125.761317,313,-.33], park: [39.043849,125.755136,91.1,-.1],
-    river: [39.019016,125.7561927,103,-.105],
-    launch: [39.01457514,125.75485747,78.7,.283],
+    unha: [38.99233745,125.729064,35.368,-0.4], island:[38.98976595,125.74321767,7.898,-0.08],
+    ryomyong: [39.05913456,125.76137367,311.766,-0.3284], park: [39.04380393,125.755136,89.842,-0.0975],
+    river: [39.01903403,125.7561247,103.162,-0.102],
+    launch: [39.01450304,125.7548688,58.237,0.2647],
     kwaksan: [39.6846435,125.0792739,3.4,-.128],
     goeup: [39.6070951,125.3080657,68.4,-.096],
-    friendship: [40.1117987,124.397072,313.5,-.06],
+    friendship: [40.11184377,124.397123,312.56,-0.0601],
     walkway: [39.1754139,127.4294073,73,-.04],
     wonsan: [39.1722413,127.4344845,37.6,-.045],
   };
@@ -454,7 +459,15 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
     }
     return river;
   }
-  const courts=sites.filter(s=>s.walks?.length).map(p=>({p,district:districts.get(districtName(p))}));
+  const courts=sites.filter(s=>s.walks?.length).map(p=>{
+    // A viewpoint can sit across the district from the main doorway.
+    // Keep the complete 200 m crowd radius and its 25 m retirement band
+    // around the outermost path, even when leaving the landmark behind.
+    let reach=315**2;
+    for(const line of p.walks)for(let j=0;j<line.length;j+=2)
+      reach=Math.max(reach,line[j]**2+line[j+1]**2);
+    return {p,district:districts.get(districtName(p)),range2:(Math.sqrt(reach)+225)**2};
+  });
   const shared={};
   // Packs with the same drawn finishes can share diffuse and night maps.
   // Keep packs using a paired panel separate, regardless of arrival order.
@@ -592,7 +605,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
         const {p}=court;
         // The plaza cannot be visible outside this range. Build each network
         // once, preserving the crowd's chain identity across frames.
-        if((x-p.x)**2+(z-p.z)**2<540**2 && court.district.city)
+        if((x-p.x)**2+(z-p.z)**2<court.range2 && court.district.city)
           nets.push(court.net ||= plazaNet(p));
       }
     },

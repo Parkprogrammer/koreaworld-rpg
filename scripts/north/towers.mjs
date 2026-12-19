@@ -1,71 +1,8 @@
-import { PI, TAU, sin, cos, DEG, turn, TEX, tint } from './model-kit.mjs';
+import { PI, TAU, sin, cos, TEX } from './model-kit.mjs';
 const pale=0xe4e1d3, silver=0xc6d2d5, beam=0xecf2ea, graphite=0x455469, teal=0x597d89;
 const signs=[-1,1];
 
-export function ryugyong(m) {
-  // The peak of w1279878058 sits 19.3 m east and 13.3 m south of the building's bounds centre.
-  m.frame(0,0,-m.site.angle*DEG,()=>{
-    m.frame(19.3,13.3,0,()=>{
-      m.disc(0,0,54,-6,9.7,0xb5b5ad,24);
-      m.disc(0,0,28,9.7,18,0x748d9a,24);
-      for(let k=0;k<3;k++)m.frame(0,0,(k*120-12.71)*DEG,()=>{
-        const base=99, high=311, y=11;
-        const reach=t=>base-(base-11.4)*(t-y)/(high-y);
-        m.box(65,0,116,46,-7,9.5,0xcfd0cb,TEX.office,5,4);
-        m.box(69,0,107,49,9.5,11.1,0xd4d5cf);
-        m.box(74,0,52,32,11,20,0xb7c6c8,TEX.glass,4,3.6);
-        m.rect(64,0,115,46,12);
-        for(let i=0;i<9;i++) {
-          const end=reach((i+1)*33+11),start=i?reach(11+i*33):102;
-          m.rect((start+end)/2,0,start-end,18,11+(i+1)*33);
-        }
-        m.rect(0,0,24,19,311);
-        for(const s of signs) {
-          const width=9.2*s;
-          const p=(x,h,d=0)=>[x,h,width+d*s];
-          // Continuous inclined glass face. Each strip preserves horizontal floors and straight mullions.
-          const floors=m.near?96:24;
-          for(let i=0;i<floors;i++){
-            const l=y+i*300/floors,t=l+300/floors,a=reach(l),b=reach(t);
-            const shade=tint(0x9cc5e0,.79+.25*i/floors+(i%4)*.007);
-            m.wall(p(.5,l),p(a,l),p(.5,t),p(b,t),shade,TEX.glass,(a-.5)/(m.near?2.5:4.4),96/floors);
-          }
-          m.beam(p(base,y),p(11.4,high),.59,0xc6dbe7);
-          m.beam(p(12,y,.3),p(12,263,.3),1.13,silver);
-          if(m.near) {
-            for(const l of [64,68,144,148,229,233])for(let x=17;x<reach(l)-2;x+=3.85)
-              m.face(p(x,l,.12),p(x+2.4,l,.12),p(x+2.4,l+1.85,.12),p(x,l+1.85,.12),0x294054);
-            for(let j=0;j<3;j++)m.beam(p(14+2*j,12,.25),p(14+2*j,253,.25),.48,0xc2d4dd);
-          }
-        }
-        // Narrow metallic edges of the three wings are interrupted by a dark service strip.
-        for(let j=-2;j<=2;j++){
-          const a=j*3.68-1.84,b=a+3.68;
-          m.wall([base,y,a],[base,y,b],[11.4,high,a],[11.4,high,b],j===0?0x4d7395:0xc4d8e4,TEX.glass,2,94);
-          m.beam([base+.37,y,a],[11.77,high,a],.52,0xc1cbd2);
-        }
-        m.frame(97,0,0,()=>{
-          m.box(0,0,6,23,11,29,0xbcc5c8);
-          for(const s of signs)m.face([-3,29,11.5*s],[3,29,11.5*s],[-2,47,9.5*s],[-9,47,9.5*s],0xbbc1c8);
-        });
-        m.frame(-5,82,0,()=>{
-          m.box(0,0,47,89,-8,10,0xb2b4b5,TEX.office,4.8,4);
-          m.box(0,0,49,90,9,10.4,0xdedbcf);
-          m.rect(0,0,47,89,11);
-        });
-      });
-      for(let i=0;i<13;i++){
-        const a=244+i*5, r=25.6-i*1.09;
-        m.ring(0,0,r,r,a,r-1.09,r-1.09,a+5,0x667e90,36,null);
-        m.ring(0,0,r+.12,r+.12,a,r-.19,r-.19,a+1.28,silver,36,null);
-      }
-      m.disc(0,0,12,308.5,311,0x899cae);
-      m.disc(0,0,1.2,311,329.6,graphite,14);
-      for(let j=0;j<3;j++)m.disc(0,0,4-j,316+j*4,318+j*4,silver,18);
-      m.disc(0,0,.83,329.2,330,0xede8dc,12);
-    });
-  });
-}
+export { ryugyong } from './pyramid.mjs';
 
 export function koryo(m) {
   const red=0xbc8d78;
