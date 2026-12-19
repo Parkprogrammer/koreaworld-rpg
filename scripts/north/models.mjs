@@ -124,7 +124,16 @@ import * as namphoCentre from './nampho-centre.mjs';
 import * as pyongsong from './pyongsong.mjs';
 import * as tokchon from './tokchon.mjs';
 import * as kimchaek from './kimchaek.mjs';
+import * as koryoCarvings from './koryo-carvings.mjs';
+import * as sunchonCentre from './sunchon-centre.mjs';
+import * as huichon from './huichon.mjs';
+import * as tanchon from './tanchon.mjs';
+import * as kaechon from './kaechon.mjs';
+import * as sinphoCentre from './sinpho-centre.mjs';
 const heritage = {
+  ...kaechon, ...sinphoCentre,
+  ...sunchonCentre, ...huichon, ...tanchon,
+  ...koryoCarvings,
   ...pyongsong, ...tokchon, ...kimchaek,
   ...namphoCentre,
   ...inlandHeritage, ...strandHeritage, ...necropolis,

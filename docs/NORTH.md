@@ -12,6 +12,10 @@ The KP dataset has independent terrain, structures, roads and rail. Its geograph
 
 Choose **North Korea** on the start map, then a city. The approaches in Pyongyang, Kaesong, Sinuiju and Wonsan face the central square, south gate, railway bridge and sea walk. Other arrivals face Puyong Pavilion in Haeju, Nampho Station, Inpung Pavilion in Kanggye, Hamhung Grand Theatre, Pohang Square in Chongjin and Rajin Hotel in Rason. The Paektu pin looks out over Lake Chon from Changgun Peak. In-game search covers 28 cities plus individual sights. Try Taedong River, Pyongyang Station, Mirae Scientists Street and Ryomyong Street. Pedestrians provide ambient movement and carry no resident records or demographic weights.
 
+북한 지도에 등록된 28개 도시에서 도시 이름을 검색하면 주요 건물을 보는 거리나 광장에 도착한다. 순천은 역, 신포는 경기장, 개천은 시장, 희천은 문화회관, 단천은 책방 앞을 골랐다. 희천과 단천의 정확한 건물 위치는 추정이다.
+
+Searching by name for any of the 28 northern cities leads to a street or square facing a local landmark. Sunchon opens at the station, Sinpho at the stadium, Kaechon at the market, Huichon at the cultural hall and Tanchon at the bookshop. The last two building locations are estimates.
+
 장소 검색(`/`)에서 입력란을 비우고 북한의 **명소 더보기**를 누르면 현재 위치에서 가까운 순서대로 볼 수 있다. 주제를 눌러 목록을 좁힌 뒤 장소를 고른다. 이동하기 전에 **관람 포인트**를 펼치면 그곳에서 볼 만한 세부와 추정한 부분을 읽을 수 있다. 설명은 처음 펼칠 때만 따로 받는다. 개성 바로가기는 남대문, 백두산 바로가기는 장군봉 천지 전망길로 이어진다. 목록은 지도에 쓰는 지명 자료를 공유하며 남쪽에서 북쪽으로 이동하기 전에 확인을 받는다. **사진 명소**에는 건축물이나 경관을 다른 각도에서 볼 수 있는 지점이 있다. 지도에서 위치를 확인하고 걸어서 도착하면 카메라가 그쪽을 향한다. 최근 목록에서도 같은 방향으로 돌아온다. 비행 중에는 시점이 바뀌지 않는다.
 
 Open search (`/`) with an empty field and choose **More sights** in the North Korea row. Results start with the nearest locations. Select a topic and then a site. Open **What to look for** before travelling to read about details and estimates. The notes load on first expansion. The Kaesong shortcut goes to the south gate and the Paektu shortcut to the lake outlook on Changgun Peak. Browsing uses the map's directory of names. Travel from the south still requires confirmation. Choose **Photo spot** to see a site from another angle. Check the pin on the map before travelling. On foot, the camera turns toward the subject on arrival, including return visits from the recent list. In flight, the camera keeps its heading.
@@ -82,6 +86,10 @@ In KP the game first loads silhouettes, collision boundaries and walking surface
 
 Each near vertex occupies 13 bytes. The encoder groups bytes by position and stores the difference from the preceding vertex before compression. The build decodes every file with the game function and compares all bytes with the original. The atlas uses `detailPlanes` for this format. The loader also reads older `detail` indexes.
 
+지도는 16km 구역을 묶어 전송한다. 지형 높이 차이는 부호가 다른 작은 값도 가깝게 모아 압축한다. 건물과 도로는 첫 꼭짓점과 다음 점까지의 차이를 저장한다. 사각 건물은 네 번째 모서리가 평행사변형에서 얼마나 벗어나는지도 기록한다. 내려받은 구역 안에서 500m 단위로 필요한 부분의 좌표만 복원한다. 지형 파일의 크기가 10% 넘게 줄지 않으면 기존 형식을 쓴다. 철길은 그대로 둔다.
+
+Map downloads group 16 km tiles into pages. Signed height differences are folded so small positive and negative values compress together. Buildings and streets store an anchor and steps between vertices. For four-sided buildings the last step records the deviation from a parallelogram. The game restores coordinates only for the 500 m cells it needs. A terrain tile keeps the old format unless its size drops by more than 10%. Rail data stays unchanged.
+
 북한 명소의 도착점은 보행자를 기준으로 고른다. 캐릭터와 뒤쪽 7m 카메라 사이를 25cm마다 살펴, 지도에서 차량 통행로로 분류한 길의 가장자리에서 1.1m 이상 떨어뜨렸다. 도로 너비와 장면용 보행로의 일부는 추정치다. 류경호텔은 거리 쪽에서 현관까지 장면이 이어지도록 전망 지점 주변의 지도상 인도와 건물 앞마당에 각각 산책길을 뒀다.
 
 Walking views are sampled at 25 cm intervals along the 7 m camera arm. The player and camera stay at least 1.1 m outside the mapped motor-road edges. Some widths and pedestrian paths are estimates. The Ryugyong Hotel has separate walks on mapped pavements by the distant viewpoint and at the entrance court.
@@ -122,9 +130,9 @@ The combined OSM and Overture derived vector database is available under ODbL 1.
 
 Six lanes are mapped on Ponghwa Street. One supplementary footprint extending about 8.5 m into the estimated carriageway is omitted. The 10 m satellite pixels cannot resolve the exact kerb line.
 
-건물 외곽선에서 만든 입체 1,252,334개에는 한 건물의 여러 부분도 포함된다. 지붕색은 지도에 기록된 값을 우선한다. 평양 주변의 계절별 분광 자료로 82,487개를, Sentinel-2 영상 23장의 원래 10 m 격자로 504,616개를 분류했다. 두 번째 방식은 구름, 그림자, 물, 눈 등을 거르고 65 m² 이상인 건물에서 화소 중심이 원래 외곽선과 잘라낸 부분 안에 함께 들어가야 한다. 10 m 화소 안에 지붕 두 개나 마당이 섞일 수 있다. 개성 구시가지 일부는 사진에 맞춰 회색 계열을 짙은 기와색으로 보정했다.
+건물 외곽선에서 만든 입체 1,252,280개에는 한 건물의 여러 부분도 포함된다. 지붕색은 지도에 기록된 값을 우선한다. 평양 주변의 계절별 분광 자료로 82,487개를, Sentinel-2 영상 23장의 원래 10 m 격자로 504,594개를 분류했다. 두 번째 방식은 구름, 그림자, 물, 눈 등을 거르고 65 m² 이상인 건물에서 화소 중심이 원래 외곽선과 잘라낸 부분 안에 함께 들어가야 한다. 10 m 화소 안에 지붕 두 개나 마당이 섞일 수 있다. 개성 구시가지 일부는 사진에 맞춰 회색 계열을 짙은 기와색으로 보정했다.
 
-The 1,252,334 volumes include separate parts of larger buildings. Tagged roof colours take precedence. Seasonal spectral data around Pyongyang supplied 82,487 classifications. Native 10 m pixels from 23 Sentinel-2 scenes supplied 504,616 more. The second method masks clouds, shadow, water and snow and requires at least 65 m² of roof with the pixel centre inside both the source outline and the clipped part. A pixel can still include two roofs or a yard. Some grey roofs in old Kaesong receive a darker tile colour based on street photographs.
+The 1,252,280 volumes include separate parts of larger buildings. Tagged roof colours take precedence. Seasonal spectral data around Pyongyang supplied 82,487 classifications. Native 10 m pixels from 23 Sentinel-2 scenes supplied 504,594 more. The second method masks clouds, shadow, water and snow and requires at least 65 m² of roof with the pixel centre inside both the source outline and the clipped part. A pixel can still include two roofs or a yard. Some grey roofs in old Kaesong receive a darker tile colour based on street photographs.
 
 태천 양화사 연못가와 백마산성 현충사의 비탈은 같은 표면을 계절별로 다르게 그린다. 위도와 높이에 따라 가을에는 풀이 누렇게 변한다. 눈이 쌓이면 날씨 모형이 추정한 설선 위로 150m에 걸쳐 완만한 지면부터 밝아진다. 목재, 기와와 석축의 색은 그대로 둔다. 실제 눈의 깊이를 측정한 값은 아니다.
 
@@ -181,7 +189,7 @@ node "$tools/transit-models.mjs"
 node "$tools/trolley-model.mjs"
 node "$tools/trolley-profile.mjs"
 node "$tools/navigation.mjs"
-node "$tools/verify.mjs"
+node "$tools/verify.mjs" --compare-tiles
 ```
 
 `atlas.py`와 `models.mjs`는 게임이 직접 읽는 `public/north/`에 결과를 넣는다. 원본과 중간 산출물은 작업 폴더에 남긴다. `coverage.json`은 재생성할 때 수량과 오차를 확인하는 파일이다. 배포에는 지도 목록, 목록에 연결된 타일, 지형, 외곽선, 스카이라인과 모델, 전차 노선과 차량 묶음이 함께 필요하다. `--central`은 기존 캐시 일부를 갱신할 때만 쓴다.
@@ -195,3 +203,7 @@ After any model or map change, run `navigation.mjs` after `models.mjs`. It index
 도로 폭은 태그와 차로 수를 우선하고 값이 빠진 곳에만 유형별 너비를 쓴다. 지하 철도는 외관에서 제외한다. 건물 높이의 기초값은 중심점과 외접 사각형의 크기가 일치하는 3D-GloBFP 후보에서 얻는다.
 
 Street widths follow tags and lane counts where available, with class defaults for gaps. Underground rail is excluded from the exterior. Height priors use nearby 3D-GloBFP footprints with compatible bounding boxes.
+
+`--compare-tiles`를 쓰면 게임의 복원 코드로 모든 구역을 읽어 작업 폴더의 `tiles/`와 대조한다. 같은 지도를 반복해서 만들 때는 `KP_PAGE_CACHE`를 작업 폴더 안의 별도 경로로 지정할 수 있다. 재사용하는 자료도 매번 복원해 원본과 대조한다.
+
+With `--compare-tiles`, verification uses the game decoders to check all pages against `tiles/` in the working directory. For repeated builds, optionally set `KP_PAGE_CACHE` to a separate directory in the working folder. The encoder checks every reused file against its source.

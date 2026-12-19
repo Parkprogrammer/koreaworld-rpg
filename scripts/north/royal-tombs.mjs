@@ -820,53 +820,82 @@ function officer(m,x,z,y,side,armed,c,style='tongmyong',lower=false,helmet=armed
       kaesongFigure(m,y,c,armed,style==='taejo',lower,helmet);
       return;
     }
-    tongCarving(m,y,armed,c);
-    const dark=tint(c,.72),light=tint(c,1.09),shadow=tint(c,.51);
-    m.box(0,0,1.09,1.11,y,y+.19,dark);
-    m.box(0,0,.98,1,y+.19,y+.27,c);
-    carve(m,0,0,y,c,8,[[.26,.53,.47],[.48,.52,.45],[1.53,.42,.4],[1.75,.46,.43],
-      [2.32,.57,.43],[2.55,.41,.34],[2.69,.23,.24],[2.77,.2,.23]]);
+    // Alternate a single hand on the hilt with the two-handed stance.
+    const loose=armed&&lower;
+    const dark=tint(c,.75),light=tint(c,1.069),shadow=tint(c,.54);
+    m.box(0,0,1.09,1.11,y,y+.177,dark);
+    m.box(0,0,.98,1,y+.193,y+.271,c);
+    tongCarving(m,y,armed,c,loose);
     carve(m,0,.04,y,c,8,[[2.58,.19,.24,.09],[2.72,.29,.31,.06],[3.06,.32,.34],
       [3.17,.29,.34],[3.27,0]]);
     for(const s of sides){
-      const hand=armed?1.76:2.14;
-      m.beam([s*.39,y+2.39,0],[s*.47,y+1.82,.21],.38,c,6);
-      m.beam([s*.47,y+1.82,.21],[s*.12,y+hand,.54],.34,light,6);
-      m.beam([s*.26,y+hand-.05,.4],[s*.19,y+hand,.5],.39,dark,6);
-      m.beam([s*.18,y+hand,.54],[s*.018,y+hand,.55],.23,light,5);
-      for(let i=0;i<3;i++)inset(m,s*.098,.678,y+hand-.055+i*.06,.129,.022,dark);
-      // Raking light catches the eyebrow, eyelid, folds and edge of each ear.
-      m.tri([s*.23,y+3.04,.279],[s*.05,y+2.995,.39],[s*.18,y+2.97,.337],dark);
-      diamond(m,s*.109,.381,y+2.923,.114,.05,shadow);
-      m.tri([0,y+3.01,.375],[s*.096,y+2.814,.379],[0,y+2.819,.473],s>0?light:c);
-      m.tri([s*.096,y+2.814,.379],[0,y+2.778,.372],[0,y+2.819,.473],dark);
-      m.box(s*.289,.025,.085,.143,y+2.74,y+2.98,c);
-      if(armed){
-        m.box(s*.312,-.05,.105,.43,y+2.66,y+3.07,dark);
-        for(let i=0;i<3;i++)m.box(s*.326,-.064,.13,.42,y+2.66+i*.127,y+2.73+i*.127,c);
-        for(let i=0;i<5;i++){
-          const v=y+.55+i*.19,p=s*.227;
-          m.face([p-.086,v,.412],[p,v-.066,.431],[p+.086,v,.412],[p,v-.008,.433],dark);
-        }
+      const hand=armed?1.76:2.14,hang=loose&&s<0;
+      const p=(x,v,z)=>[x*s,y+v,z];
+      if(!armed)m.beam(p(.39,2.39,0),p(.47,1.82,.21),.38,c,6);
+      if(hang){
+        // Splayed thumb and a rounded fist below the turned wrist band.
+        carve(m,s*.532,.131,y,c,7,[[1.191,0,0,.126],[1.259,.133,.136,.123],[1.448,.154,.175,.119],
+          [1.507,.164,.171,.109,dark],[1.566,.159,.159,.096],[1.927,.19,.191],[2.084,.185,.188]]);
+        m.beam(p(.589,1.433,.363),p(.547,1.273,.398),.106,light,5);
+        for(let i=0;i<3;i++)m.face(p(.606,1.398,.332-.069*i),p(.647,1.366,.31-.069*i),
+          p(.623,1.257,.278-.069*i),p(.597,1.268,.294-.069*i),dark);
+        m.beam(p(.693,1.553,.204),p(.706,1.915,.124),.041,dark);
       }else{
-        m.beam([s*.42,y+1.94,.35],[s*.32,y+.74,.39],.15,c);
-        m.beam([s*.248,y+.43,.388],[s*.22,y+1.73,.345],.052,dark);
-        m.beam([s*.3,y+2.5,.29],[0,y+2.22,.48],.075,dark);
+        m.beam(p(.47,1.82,.21),p(.12,hand,.54),.34,light,6);
+        m.beam(p(.259,hand-.037,.392),p(.184,hand,.481),.397,dark,6);
+        m.beam(p(.247,hand-.032,.416),p(.181,hand,.518),.384,c,6);
+        const x=loose?-.097:.015,t=loose?.289:.237;
+        m.beam(p(.18,hand,.524),p(x,hand,.554),t,light,6);
+        for(let i=-1;i<=1;i++)inset(m,loose?.034:s*.098,.707,y+hand-.016+i*.066,loose?.188:.141,.023,dark);
+      }
+      // Angular brows and eyelids, a prominent cheek and a split moustache.
+      m.tri(p(.23,3.04,.279),p(.05,2.995,.39),p(.18,2.97,.337),dark);
+      m.face(p(.055,2.944,.377),p(.114,2.979,.381),p(.221,2.945,.311),p(.122,2.944,.389),light);
+      diamond(m,s*.109,.385,y+2.923,.114,.05,shadow);
+      m.tri(p(0,3.01,.375),p(.096,2.814,.379),p(0,2.819,.473),s>0?light:c);
+      m.tri(p(.096,2.814,.379),p(0,2.778,.372),p(0,2.819,.473),dark);
+      m.face(p(.019,2.802,.427),p(.154,2.787,.377),p(.192,2.722,.34),p(.029,2.766,.442),dark);
+      if(!armed){
+        m.box(s*.289,.025,.085,.143,y+2.74,y+2.98,c);
+        m.beam(p(.42,1.94,.35),p(.32,.74,.39),.15,c);
+        m.beam(p(.248,.43,.388),p(.22,1.73,.345),.052,dark);
+        m.beam(p(.3,2.5,.29),p(0,2.22,.48),.075,dark);
       }
     }
-    inset(m,0,.411,y+2.742,.14,.032,shadow);
+    inset(m,0,.414,y+2.742,.14,.032,shadow);
     if(armed){
-      carve(m,0,0,y,c,8,[[3.04,.39,.42],[3.13,.39,.42],[3.34,.25,.28],[3.39,.11],[3.56,.12],[3.61,0]]);
-      m.beam([0,y+.31,.51],[0,y+2.04,.51],.156,c);
-      m.box(0,.51,.56,.15,y+1.51,y+1.61,dark);
-      for(let j=0;j<3;j++)m.box(0,.51,.22,.21,y+.53+j*.33,y+.59+j*.33,dark);
-      for(const s of sides)m.tri([s*.21,y+2.72,.41],[0,y+2.24,.53],[0,y+2.686,.46],dark);
-      for(const u of [-.075,0,.075])m.tri([u-.018,y+2.67,.475],[0,y+2.29,.548],[u+.018,y+2.67,.475],c);
+      // Side flaps, turned helmet comb and a folded plume.
+      for(const s of sides){
+        const p=(x,v,z)=>[x*s,y+v,z];
+        const flap=(v,z)=>p(.361-.062*(v-2.66),v,z);
+        relief(m,[flap(2.653,-.267),flap(2.653,.187),flap(3.074,.181),flap(3.074,-.236)],
+          c,[124,71,63,52],TEX.clock);
+        m.face(flap(2.653,.187),flap(3.074,.181),p(.227,3.074,.22),p(.224,2.653,.197),dark);
+        m.face(flap(2.653,-.267),flap(3.074,-.236),p(0,3.05,-.328),p(0,2.648,-.353),c);
+        m.face(p(.317,3.119,.103),p(.32,3.403,.034),p(.326,3.491,-.076),p(.363,3.183,-.159),light);
+        m.face(p(.34,2.58,-.243),p(.447,2.729,-.089),p(.353,2.782,.177),p(.18,2.498,.375),light);
+      }
+      carve(m,0,0,y,c,8,[[3.041,.375,.418],[3.109,.392,.423],[3.278,.291,.324],
+        [3.349,.141,.159],[3.396,.119],[3.447,.176,.164,-.028],[3.563,.143,.19,-.038],[3.589,0,0,-.061]]);
+      m.beam([0,y+3.537,-.094],[0,y+3.455,-.264],.143,c,6);
+      m.beam([0,y+3.455,-.264],[0,y+3.256,-.326],.134,c,6);
+      m.box(0,.546,.164,.154,y+.308,y+1.474,c);
+      m.box(0,.555,.421,.209,y+1.456,y+1.591,light);
+      m.box(0,.541,.134,.112,y+1.559,y+1.953,dark);
+      for(let i=0;i<3;i++){
+        const h=y+.549+.349*i;
+        m.box(0,.549,.239,.199,h,h+.061,ashlar);
+        for(const s of sides)diamond(m,s*.121,.675,h+.032,.087,.099,dark);
+      }
+      for(const s of sides)m.tri([s*.21,y+2.705,.344],[0,y+2.239,.52],[0,y+2.685,.449],dark);
+      for(const u of [-.075,0,.075])m.tri([u-.025,y+2.65,.465],[0,y+2.326,.54],[u+.026,y+2.65,.465],c);
     }else{
-      m.box(0,-.135,.57,.39,y+3.08,y+3.76,c);
-      m.box(0,.112,.64,.43,y+3.07,y+3.41,c);
-      m.box(0,.113,.68,.45,y+3.07,y+3.13,dark);
+      // Slightly splayed crown, with a turned-down rim against the forehead.
+      carve(m,0,-.011,y,c,6,[[3.063,.353,.351],[3.13,.364,.367,0,dark],[3.295,.357,.36],
+        [3.342,.377,.371],[3.393,.381,.37,-.018],[3.746,.397,.291,-.133],[3.817,0,0,-.135]],0);
       m.box(0,.536,.185,.083,y+1.91,y+2.56,light);
+      m.face([-.113,y+1.705,.467],[.113,y+1.705,.467],[.113,y+1.914,.491],[-.113,y+1.914,.491],c);
+      diamond(m,0,.489,y+1.699,.219,.238,light);
       diamond(m,0,.354,y+3.266,.27,.18,dark);
     }
   });
@@ -1681,13 +1710,21 @@ function stoneHorse(m,x,z,side,index) {
       m.beam([0,h(2.523),1.068],[0,h(2.161),1.974],.511,c,3);
       return;
     }
-    m.box(0,-.045,.573,1.699,.142,h(1.23),0xb5a996,TEX.stone,.61,.36);
+    m.box(0,-.045,.573,1.699,.112,h(1.23),0xb5a996);
+    for(const s of sides)m.frame(.307*s,-.045,-s*half,()=>{
+      carvedFace(m,-.843,.843,0,.16,h(1.183),0xd1c4b2,[4,68,119,92],TEX.tower);
+    });
     const carved=(x,z,p,n=8,col=c)=>carve(m,x,z,0,col,n,p.map(([u,...s])=>[h(u),...s]));
     for(const s of sides){
       const front=(heavy?s<0:s>0)===(index%2===0);
+      if(mail){
+        for(const z of [-.869,.866])
+          carved(s*.32,z,[[.146,.179,.203],[.262,.182,.187],[.365,.128,.141],[.493,.103,.122]],6);
+        continue;
+      }
       carved(s*.36,-.882,[[.149,.185,.227],[.348,.149,.192],[.712,.123,.166,-.113],
         [1.015,.221,.288],[1.386,.269,.348,-.029]],6);
-      if(front&&!mail){
+      if(front){
         const knee=[s*.358,h(.932),1.253],toe=[s*.37,h(.451),.936];
         m.beam([s*.301,h(1.312),.875],knee,.335,c,6);
         m.beam(knee,toe,.216,c,6);
@@ -1698,11 +1735,20 @@ function stoneHorse(m,x,z,side,index) {
           [.783,.157,.187,.022],[.953,.142,.192],[1.312,.24,.292]],6);
       }
     }
-    carved(0,-.031,mail?[[.462,.623,1.323],[.717,.625,1.339],[1.28,.603,1.315],
-      [1.644,.562,1.28],[1.884,.386,1.083],[1.966,0]]:
-      [[.855,.214,.854],[.998,.442,1.123],[1.348,.563,1.346],[1.695,.541,1.272],[1.886,.397,1.047],[1.955,0]]);
-    carved(0,.847,[[1.116,.423,.467],[1.752,.406,.542,.089],[2.33,.335,.422,.148],
-      [2.672,.263,.376,.296],[2.768,.102,.202,.363]]);
+    if(mail){
+      stoneScales(m,0,-.033,0,c,[
+        [.457,.629,1.414],[.52,.641,1.422,0,0,shade],[.882,.639,1.424,0,6],
+        [1.242,.628,1.423,0,6],[1.597,.591,1.38,0,6],[1.839,.413,1.117,0,5],[1.966,0]],true);
+      stoneScales(m,0,.847,0,c,[
+        [1.341,.419,.493,.032],[1.714,.399,.554,.091,4],[2.066,.374,.487,.119,4],
+        [2.382,.339,.438,.164,3],[2.672,.263,.376,.296,3],[2.768,.102,.202,.363]]);
+    }else{
+      carved(0,-.031,[[.855,.214,.854],[.998,.442,1.123],[1.348,.563,1.346],
+        [1.695,.541,1.272],[1.886,.397,1.047],[1.955,0]]);
+      carved(0,.847,[[1.116,.423,.467],[1.752,.406,.542,.089],[2.33,.335,.422,.148],
+        [2.672,.263,.376,.296],[2.768,.102,.202,.363]]);
+    }
+
     carved(0,1.606,[[1.993,0,0,.271],[2.051,.176,.202,.261],[2.224,.253,.386,.133],
       [2.472,.302,.523],[2.704,.218,.402,-.174],[2.79,.122,.167,-.238],[2.796,0,0,-.248]]);
     m.box(0,-.137,.98,1.217,h(1.718),h(1.993),shade);
@@ -1713,28 +1759,40 @@ function stoneHorse(m,x,z,side,index) {
       m.face(p(.13,2.633,1.163),p(.218,3.034,1.038),p(.221,2.922,1.227),p(.243,2.617,1.349),c);
       m.tri(p(.122,2.665,1.192),p(.215,2.959,1.122),p(.151,2.753,1.306),cut);
       m.frame(s*.276,1.624,-s*half,()=>{
-        boss(m,0,h(2.49),-.026,.144,.129,.068,shade);
+        for(let i=0;i<10;i++){
+          const p=(i,r,z)=>[r*cos(i*TAU/10),h(2.486)+r*.903*sin(i*TAU/10),z];
+          m.face(p(i,.167,-.02),p(i+1,.167,-.02),p(i+1,.144,.041),p(i,.144,.041),c);
+          m.face(p(i,.144,.041),p(i+1,.144,.041),p(i+1,.109,.018),p(i,.109,.018),lit);
+        }
+        boss(m,0,h(2.49),-.017,.147,.138,.071,shade,8);
         boss(m,-.015,h(2.481),.027,.088,.072,.051,lit);
-        boss(m,-.023,h(2.472),.065,.033,.03,.02,cut,5);
+        boss(m,-.023,h(2.472),.063,.047,.034,.024,cut,6);
       });
       strap([.227,2.615,1.382],[.269,2.288,1.765]);
       strap([.263,2.278,1.738],[.195,2.148,2.009],.066,shade);
       strap([.183,2.16,1.992],[.387,1.999,1.038],.054);
       strap([.381,2.01,1.064],[.536,1.738,.25],.068);
-      m.tri(p(.158,2.14,1.935),p(.102,2.192,2.047),p(.178,2.182,1.953),cut);
+      // Set the nostril within the rounded end of the muzzle.
+      m.frame(.189*s,1.981,-.9*s,()=>{
+        boss(m,0,h(2.195),.004,.074,.063,.024,shade,6);
+        boss(m,.009,h(2.185),.029,.042,.024,.018,cut,5);
+      });
+      m.face(p(.207,2.151,1.974),p(.174,2.119,2.047),p(.141,2.109,2.063),p(.224,2.118,1.929),shade);
+      // Short parallel cuts in the crest of the mane.
+      for(let i=0;i<7;i++){
+        const v=1.934+.114*i,t=.491+.487*(v-1.9);
+        const r=.128-.007*i;
+        m.face(p(r,v,t),p(r,v+.073,t+.008),p(r*.911,v+.047,t+.187),p(r*.926,v-.023,t+.136),shade);
+      }
       if(mail){
-        m.face(p(.438,.523,1.307),p(.443,1.82,1.22),p(.283,2.347,1.426),p(.426,.619,1.358),c);
-        for(let j=0;j<9;j++){
-          const a=.511+j*.129,r=.595-.071*a;
-          m.face(p(r,a,-.996),p(r,a,.998),p(r,a+.027,.986),p(r,a+.027,-.992),shade);
-          const f=.43-.015*j;
-          m.face(p(.01,a,1.437),p(f,a,1.276),p(f,a+.028,1.272),p(.01,a+.028,1.434),shade);
-        }
-        for(let i=0;i<8;i++){
-          const a=i*.147,y=1.812+a*.702,z=1.03-a*.477;
-          m.tri(p(.35-.057*i,y,z),p(.35-.057*i,y+.158,z-.045),p(.29-.044*i,y+.228,z-.189),shade);
-        }
+        // The front panel falls straight to the hem. A narrow stone ridge
+        // picks out the edge where it meets the flank.
+        const rim=(v,d)=>p(.448-.062*(v-.52)+d,v,1.039+.046*(v-.52));
+        m.face(rim(.487,0),rim(.487,.043),rim(1.836,.043),rim(1.836,0),shade);
+        m.face(p(.157,2.756,1.122),p(.286,2.577,1.321),p(.326,2.279,1.271),p(.366,2.331,1.113),lit);
+        m.face(p(.233,2.287,1.773),p(.309,2.468,1.584),p(.302,2.472,1.448),p(.268,2.242,1.634),c);
       }else{
+
         for(let i=0;i<4;i++){
           const a=.103+i*.091,y=1.481+a*.471,z=1.449-.364*a;
           m.tri(p(a-.053,y,z),p(a,y-.185,z+.031),p(a+.053,y+.024,z-.036),shade);
@@ -1743,21 +1801,37 @@ function stoneHorse(m,x,z,side,index) {
       }
       // Curved saddlecloth with a projecting stirrup, seen in profile.
       m.face(p(.51,1.837,-.83),p(.518,1.872,.531),p(.61,1.188,.506),p(.593,1.21,-.816),c);
-      m.face(p(.59,1.262,-.818),p(.608,1.212,.481),p(.609,1.259,.48),p(.598,1.316,-.81),shade);
+      m.face(p(.621,1.266,-.801),p(.636,1.217,.481),p(.634,1.263,.474),p(.616,1.317,-.795),shade);
+      for(const z of [-.793,.468]){
+        m.face(p(.62,1.286,z),p(.617,1.293,z+.035),p(.534,1.803,z+.029),p(.53,1.799,z-.011),shade);
+        if(!mail)relief(m,[p(.628,1.303,z-.056),p(.624,1.302,z+.057),
+          p(.607,1.417,z+.057),p(.607,1.418,z-.056)],lit,[171,129,40,40],TEX.clock);
+      }
+      strap([.508,1.929,-.757],[.526,1.811,-.53],.073,c);
+      strap([.526,1.811,-.53],[.522,1.865,.244],.069,lit);
+      strap([.522,1.865,.244],[.493,1.973,.432],.073,lit);
       strap([.513,1.963,-.08],[.64,1.168,-.088],.084,shade);
       m.frame(s*.641,-.088,-s*half,()=>{
-        for(const f of sides){
-          m.beam([0,h(1.197),0],[f*.139,h(1.064),0],.063,cut);
-          m.beam([f*.139,h(1.064),0],[f*.139,h(.929),0],.059,shade);
+        const hoop=(i,out,z)=>{
+          const [a,b]=[[0,1.201],[.158,1.072],[.158,.901],[-.158,.901],[-.158,1.072]][i%5];
+          return [a*(out?1:.703),h(1.039+(b-1.039)*(out?1:.575)),z];
+        };
+        for(let i=0;i<5;i++){
+          m.face(hoop(i,true,.052),hoop(i+1,true,.052),hoop(i+1,false,.052),hoop(i,false,.052),lit);
+          for(const v of [true,false])
+            m.face(hoop(i,v,.052),hoop(i+1,v,.052),hoop(i+1,v,-.063),hoop(i,v,-.063),v?shade:cut);
         }
-        m.beam([-.166,h(.929),0],[.166,h(.929),0],.069,cut);
+
       });
     }
     if(mail)for(let j=0;j<5;j++){
       const v=2.169+.121*j,f=.71+j*.067;
       m.tri([0,h(v),f],[0,h(v+.207),f-.179],[0,h(v+.171),f+.129],shade);
     }
-    m.beam([0,h(1.732),-1.114],[0,h(.514),-1.372],.23,shade);
+    carved(0,-1.188,[[.39,0,0,-.26],[.538,.116,.124,-.264],[.957,.131,.144,-.191],
+      [1.544,.173,.119,-.108],[1.785,.071,.087,.081]],6,shade);
+    for(const s of sides)m.face([s*.124,h(.55),-1.481],[s*.083,h(1.553),-1.424],
+      [s*.033,h(1.582),-1.421],[s*.062,h(.578),-1.551],c);
     boss(m,0,h(2.127),2.046,.132,.038,.043,cut);
     if(!mail)boss(m,0,h(1.469),1.389,.116,.109,.114,lit,8);
   });
@@ -1782,59 +1856,95 @@ function stoneTiger(m,x,z) {
       foot(.686,.208);foot(-.544,.183);
       for(let j=-1;j<=1;j++)carve(m,s*.249+.093*j,.842,0,c,6,[[.324,.06,.087],[.391,.061,.091],[.432,0]]);
       const p=(a,b,d)=>[s*a,b,d];
-      for(let i=0;i<3;i++)m.tri(p(.354,.842,-.339+.171*i),p(.381,1.05,-.407+.171*i),p(.382,1.042,-.281+.171*i),shade);
+      for(let i=0;i<4;i++){
+        const a=-.477+.191*i;
+        m.face(p(.346,.759,a+.049),p(.393,.954,a),p(.379,1.072,a+.008),p(.388,1.046,a+.073),shade);
+        m.tri(p(.379,1.072,a+.008),p(.241,1.232,a+.081),p(.388,1.046,a+.073),ashlar);
+      }
+      m.beam(p(.332,.648,.666),p(.342,1.022,.522),.05,ashlar,4);
     }
     carve(m,0,.456,0,c,8,[[.763,.21,.247],[1.046,.392,.335],[1.389,.305,.337],[1.469,0]]);
     carve(m,0,.701,0,c,9,[[1.158,.21,.173],[1.352,.347,.289],[1.512,.338,.302],
       [1.648,.226,.212],[1.693,0]]);
     for(const s of sides){
       carve(m,s*.247,.561,0,c,6,[[1.489,.091,.096],[1.661,.089,.082],[1.712,0]]);
-      diamond(m,s*.139,.964,1.551,.106,.053,dark);
+      boss(m,s*.148,1.549,.951,.112,.051,.047,shade,6);
+      diamond(m,s*.139,1.008,1.554,.066,.049,dark);
+      boss(m,s*.243,1.623,.636,.057,.066,.041,shade,6);
+      for(let i=0;i<2;i++)m.tri([s*.273,1.391+.062*i,.869],[s*.391,1.516+.045*i,.648],
+        [s*.294,1.482+.041*i,.891],shade);
       m.beam([s*.233,1.633,.859],[s*.061,1.569,1.021],.061,c);
       boss(m,s*.083,1.455,.938,.161,.108,.203,c,7);
       m.tri([s*.161,1.418,1.056],[s*.119,1.299,1.062],[s*.091,1.424,1.053],c);
+      for(let i=0;i<3;i++){
+        const u=.147+.021*i,h=1.481-.041*i;
+        m.face([s*u,h,1.081],[s*.289,h-.034,.901],[s*.288,h-.007,.923],[s*u,h+.021,1.089],shade);
+      }
     }
     boss(m,0,1.344,.976,.191,.086,.046,dark,8);
-    boss(m,0,1.513,1.092,.098,.051,.048,shade);
+    boss(m,0,1.513,1.092,.098,.051,.048,dark);
     carve(m,0,.922,0,c,6,[[1.214,0],[1.274,.183,.116],[1.297,.157,.117]]);
-    m.beam([0,.874,-.746],[.284,.619,-.786],.171,shade,6);
+    m.beam([0,1.021,-.859],[.067,.668,-.972],.147,c,6);
+    m.beam([.067,.668,-.972],[.351,.589,-.745],.126,shade,6);
+    m.beam([.351,.589,-.745],[.381,.612,-.477],.122,c,6);
   });
 }
 
-// Curved bands follow the shoulders and the mail apron rather than being
-// painted through the hands of the sword-bearing figures.
-function tongCarving(m,y,armed,c) {
-  const shade=tint(c,.79),cut=tint(c,.694),light=tint(c,1.069);
+// Bands are part of the curved armour and meet at the engraved seams.
+// The same stone scales recur at a larger scale on the horses' trappings.
+function stoneScales(m,x,z,y,c,rows,wide=false) {
+  const n=8;
+  const at=([h,r,d=r,offset=0],i)=>[x+r*cos((i+.5)*TAU/n),y+h,z+offset+d*sin((i+.5)*TAU/n)];
+  for(let j=1;j<rows.length;j++){
+    const a=rows[j-1],b=rows[j];
+    const [,w,,,panels,colour=c]=b;
+    for(let i=0;i<n;i++){
+      const p=[at(a,i+1),at(a,i),at(b,i),at(b,i+1)];
+      if(!w)m.tri(...p.slice(0,3),colour);
+      else if(panels){
+        const cols=wide?(i%2?i%4===3?7:4:6):panels;
+        relief(m,p,tint(colour,1.104),[124,71,16*cols-1,52],TEX.clock);
+      }else m.face(...p,colour);
+    }
+  }
+}
+
+function tongCarving(m,y,armed,c,loose) {
+  const shade=tint(c,.79),light=tint(c,1.069);
   if(armed){
+    stoneScales(m,0,0,y,c,[
+      [.271,.497,.466],[.456,.54,.476],[.526,.551,.471,0,0,shade],
+      [.898,.519,.447,0,4],[1.281,.489,.43,0,4],[1.68,.465,.413,0,4],
+      [1.718,.506,.463],[1.942,.501,.467,0,0,ashlar],[1.974,.476,.429],
+      [2.278,.564,.427,0,4],[2.533,.437,.366,0,4],[2.622,.271,.286],[2.72,.19,.223]]);
     for(const s of sides){
       const p=(x,v,z)=>[s*x,y+v,z];
-      // Lamellar ridges continue around the outside of each leg.
-      for(let j=0;j<10;j++){
-        const h=.386+j*.122,a=.474-.072*(h-.39),r=.436-.04*(h-.39);
-        const q=(x,d,b)=>p(x,h+b,d);
-        m.face(q(.093,r,0),q(.17,r,.028),q(a*.568,r,.028),q(a*.57,r,0),shade);
-        m.face(q(a*.568,r,.028),q(a,.156,.028),q(a,.152,0),q(a*.57,r,0),shade);
-        m.face(q(a,.156,.028),q(a,-.173,.028),q(a,-.174,0),q(a,.152,0),shade);
-        if(j%2)m.face(q(a+.003,.036,.01),q(a+.008,.071,.01),q(a+.012,.071,.099),q(a+.004,.03,.094),shade);
+      // Lamellar shoulder pieces and the ornamental bosses on the belt.
+      stoneScales(m,s*.481,.062,y,c,[
+        [1.891,.201,.239,.052],[1.979,.239,.26,.031,0,shade],
+        [2.221,.219,.248,.009,2],[2.442,.165,.219,-.024,2],[2.535,0,0,-.048]]);
+      for(let j=0;j<2;j++){
+        const u=Math.min(1,j*.51+.25),d=.49-.273*u;
+        const pt=(v,h)=>p(.184+.315*v,h,d-.299*(v-u));
+        relief(m,[pt(u-.236,1.748),pt(u+.236,1.748),pt(u+.236,1.918),pt(u-.236,1.918)],
+          c,[171,129,40,40],TEX.clock);
       }
-      for(let j=0;j<4;j++){
-        const v=2.019+j*.105;
-        m.face(p(.063,v,.407),p(.219,v,.407),p(.217,v+.027,.407),p(.063,v+.027,.407),shade);
-        m.face(p(.251,v,.365),p(.361,v,.241),p(.358,v+.028,.245),p(.252,v+.028,.367),shade);
-      }
-      // Turned-up shoe under each hanging plate.
+      // Turned-up shoes below the linked plates.
       carve(m,.24*s,.334,y,c,7,[[.262,.147,.204],[.337,.178,.222],[.453,.141,.18],[.523,0]]);
       m.beam(p(.35,.342,.471),p(.144,.344,.546),.046,shade,3);
-      for(let j=0;j<4;j++){
-        const x=.169+j*.072,t=1.82-.01*j;
-        m.face(p(x,t-.173,.619-.741*(x-.184)),p(x,t+.11,.619-.741*(x-.184)),
-          p(x+.032,t+.121,.607-.741*(x-.184)),p(x+.032,t-.158,.607-.741*(x-.184)),cut);
+      if(!loose||s>0)for(let j=0;j<3;j++){
+        const x=.236+j*.089,t=1.82-.01*j;
+        m.face(p(x,t-.139,.634-.704*(x-.184)),p(x,t+.128,.634-.704*(x-.184)),
+          p(x+.029,t+.116,.622-.704*(x-.184)),p(x+.029,t-.128,.622-.704*(x-.184)),shade);
       }
       m.beam(p(.164,3.098,.388),p(.227,3.26,.163),.059,shade);
     }
+    carvedFace(m,-.15,.15,.465,y+1.737,y+1.915,c,[171,129,40,40],TEX.clock);
     diamond(m,0,.422,y+3.116,.172,.177,shade);
     diamond(m,0,.449,y+3.121,.096,.101,light);
   }else{
+    carve(m,0,0,y,c,8,[[.26,.53,.47],[.48,.52,.45],[1.53,.42,.4],[1.75,.46,.43],
+      [2.32,.57,.43],[2.55,.41,.34],[2.69,.23,.24],[2.77,.2,.23]]);
     for(const s of sides){
       const p=(x,h,z)=>[s*x,y+h,z];
       // Deep sleeves, with several nested folds below the joined hands.
@@ -1855,7 +1965,6 @@ function tongCarving(m,y,armed,c) {
       }
       m.face(p(.055,1.705,.423),p(.074,.294,.46),p(.163,.37,.479),p(.143,1.626,.433),light);
       // A prominent chin and moustache on the stone bust.
-      m.tri(p(.023,2.83,.387),p(.164,2.761,.32),p(.021,2.779,.393),shade);
       m.face(p(.145,2.724,.329),p(.041,2.486,.366),p(0,2.509,.446),p(0,2.717,.421),c);
     }
     inset(m,0,.344,y+3.231,.444,.028,shade);
@@ -1881,7 +1990,7 @@ function crest(m,x,y,z,w,h,c) {
 
 function capStone(m,y,w,d,h,round) {
   const shade=0xc6bda9,light=0xf1ebdb;
-  m.box(0,0,w*.81,d*.84,y,y+.12,ashlar);
+  m.box(0,0,w*.81,d*.84,y,y+.151,ashlar);
   if(!m.near){
     m.box(0,0,w,d,y+.109,y+(round?.74:h),marble);
     return;
@@ -1929,7 +2038,7 @@ function turtleStele(m,x,z,y,round) {
   m.frame(x,z,half,()=>{
     const shade=0xbbb39e,light=0xf2ecdf;
     m.rect(0,.198,2.147,3.074,y+4.38);
-    m.box(0,0,4.43,4.19,y,y+.053,grass);
+    m.turf(()=>m.box(0,0,4.43,4.19,y,y+.053,grass));
     m.box(0,.096,2.21,2.898,y+.043,y+.145,ashlar);
     m.box(0,-.064,1.107,.55,y+.763,y+3.481,0xdcd6ca);
     if(!m.near){
@@ -1962,27 +2071,19 @@ function turtleStele(m,x,z,y,round) {
       boss(m,0,y+.867,1.676,.223,.076,.097,shade,8);
       boss(m,0,y+.945,1.668,.205,.077,.134,light);
       // Historic text panels are cut lightly into the stone.
-      if(round)scriptLines(m,.234,y+1.012,1.002,2.196,11,0xc3bcad);
+      if(round)carvedFace(m,-.501,.501,.241,y+1.012,y+3.208,0xe6e0d3,[4,130,76,121],TEX.clock);
       else for(let i=0;i<9;i++){
         const h=y+3.17-i*.205;
         inset(m,-.073,.239,h,.114,.026,0xc4beae);
-        inset(m,-.025+i%3*.019,.239,h-.084,.022,.129,0xc9c2b2);
-        diamond(m,.04,.241,h-.059,.075,.106,0xc9c2b2);
+        inset(m,-.025+i%3*.019,.242,h-.092,.024,.087,0xc9c2b2);
+        diamond(m,.064,.249,h-.059,.071,.106,0xc9c2b2);
       }
     }
     m.frame(0,-.064,0,()=>capStone(m,y+3.469,round?1.306:1.668,.891,.655,round));
   });
 }
 
-// Use shallow lines to suggest small type where the reading is uncertain.
-function scriptLines(m,z,y,w,h,n,c) {
-  for(let i=0;i<n;i++)for(let j=0;j<6;j++){
-    const x=(i-(n-1)*.5)*w/n,base=y+h*j/6;
-    if((i*23+j*11)%21===3)continue;
-    inset(m,x,z,base,.021+.014*((i+j)%2),h*(.107+.038*sin(1.6*i+j)),c);
-    if(j%2)inset(m,x,z,base+.079,.053,.027,c);
-  }
-}
+// The companion stone has paler columns on a darker ground.
 
 function readingStone(m,x,z,y) {
   m.frame(x,z,half,()=>{
@@ -2000,7 +2101,7 @@ function readingStone(m,x,z,y) {
       m.face([-.692,h,s*d],[.692,h,s*d],[.509,h+.196,s*d],[-.512,h+.196,s*d],0xbcb6a8);
     }
     if(m.near){
-      scriptLines(m,.262,u+.142,1.136,2.315,11,0xe1dacb);
+      carvedFace(m,-.586,.527,.262,u+.142,u+2.457,0xf1f1ed,[88,130,76,121],TEX.clock);
       for(let j=0;j<10;j++){
         const t=u+.331+j*.207;
         inset(m,.584,.267,t,.061,.043,0xece6d6);
@@ -2054,7 +2155,7 @@ function restorationCourt(m,y) {
     }
     m.box(0,-7.925,12.113,.382,h-.029,h+.575,ashlar,m.near?TEX.stone:0,1.003,.261);
     m.rect(0,-7.925,12.104,.384,h+.571);
-    m.box(0,0,5.793,5.83,h,h+.068,grass);
+    m.turf(()=>m.box(0,0,5.793,5.83,h,h+.068,grass));
     m.box(0,0,3.412,3.392,h+.057,h+.411,granite);
     m.box(0,0,3.201,3.176,h+.402,h+.486,marble);
     m.box(0,0,1.226,.921,h+1.337,h+3.833,0xdedbcf);
@@ -2100,17 +2201,25 @@ function tongEarth(m) {
     m.rect(0,0,34,34,11.3);
     if(m.near){
       // Paving reaches the offering table, leaving gravel beside the tigers.
-      m.wall([-7.034,.069,22],[6.921,.069,22],[-7.034,.069,16.905],[6.921,.069,16.905],
+      m.wall([-7.034,.085,22],[6.921,.085,22],[-7.034,.085,16.905],[6.921,.085,16.905],
         0xe2d8c6,TEX.paving,13,5);
       for(let u=0;u<4;u++)m.frame(0,0,u*half,()=>{
-        const hidden=x=>u===0&&x>-7.19&&x<7.086;
-        for(let i=0;i<(u===0?376:155);i++){
-          const x=42.93*((i*.6180339)%1-.5),z=19.387+1.778*sin(i*1.193+u)+.525*sin(i*4.841);
-          if(hidden(x))continue;
-          const r=.041+.036*(1+sin(i*8.726));
-          const c=[0xd6b280,0xd8cdaf,0x846f5a,0xb39373,0xe9d6bc][i%5];
-          m.tri([x-r,.062,z-r*.42],[x+.382*r,.086,z+r*.83],[x+r,.061,z-.67*r],c);
+        // Trapezoids meet along each diagonal. Leave an exact opening
+        // for the paving below the table on the south side.
+        for(let j=0;j<5;j++){
+          const a=17+j,b=a+1,h=.057;
+          for(const s of sides){
+            const x0=u===0?(s<0?7.034:6.921):0;
+            const n=u===0?4:6;
+            for(let i=0;i<n;i++){
+              const p=(z,t)=>[s*(x0+(z-x0)*t/n),h,z];
+              const c=tint(0xe6ddd1,1+.031*cos(i*2.61+u*.193+j*2.134+s*1.187));
+              const shift=(i*13+j*47+u*61)%57;
+              relief(m,[p(b,i),p(b,i+1),p(a,i+1),p(a,i)],c,[5+shift,207,189,44],TEX.tower);
+            }
+          }
         }
+
         // Three staggered pale courses and a short projecting foot.
         for(let j=0;j<4;j++){
           const y=[.015,.216,.644,1.068][j],top=[.216,.644,1.068,1.51][j];
@@ -2123,7 +2232,8 @@ function tongEarth(m) {
             if(b>r-1.457)b=r;
             const t=tint(j?0xe4dbc7:0xb0a591,.941+.093*(.5+.5*cos(i*2.18+u+.51*j)));
             const left=a+(i?.02:0),right=b-(b===r?0:.019);
-            inset(m,(left+right)/2,edge,y+.014,right-left,top-y-.024,t);
+            const stain=(7*i+3*u+j)%9===1;
+            carvedFace(m,left,right,edge,y+.014,top-.01,tint(t,1.046),[stain?131:3,4,122,56],TEX.tower);
             m.face([left,top-.01,edge],[right,top-.01,edge],
               [right,top+.003,edge-.176],[left,top+.003,edge-.176],tint(t,1.031));
             a=b;
@@ -2142,11 +2252,73 @@ function tongEarth(m) {
       const h=1.493+9.807*(1-(1-t)**1.442);
       return [f(cos(a)),h,f(sin(a))];
     };
-    for(let j=0;j<levels;j++)for(let i=0;i<n;i++){
-      const c=tint(0x819143,.876+.206*j/levels+.027*cos(i*4.356+j*.74));
-      if(j===levels-1)m.tri(point(i+1,j),point(i,j),point(i,j+1),c);
-      else m.face(point(i+1,j),point(i,j),point(i,j+1),point(i+1,j+1),c);
+    m.turf(()=>{
+      for(let j=0;j<levels;j++)for(let i=0;i<n;i++){
+        const c=tint(0x819143,.877+.183*j/levels+.033*cos(i*4.356+j*.74)+.023*sin(i*1.2-j*.48));
+        if(j===levels-1)m.tri(point(i+1,j),point(i,j),point(i,j+1),c);
+        else m.face(point(i+1,j),point(i,j),point(i,j+1),point(i+1,j+1),c);
+      }
+    });
+  });
+}
+
+// The stone light in front of the square mound has a single tall shaft,
+// deep window reveals and swept corners. Preserve both original footprints.
+function tongLamp(m) {
+  if(!m.near){
+    table(m,2.15,-40.82,.035,marble,4.06,1.9);
+    lantern(m,2.16,-36.18,0,marble,true);
+    return;
+  }
+  const c=marble,dark=0x8e8675,lit=0xf2ebda;
+  m.frame(2.15,-40.82,0,()=>{
+    m.rect(0,0,4.06,1.9,.905);
+    m.box(0,0,4.06,1.9,.497,.906,c,0,3.5,3.4,lit);
+    for(const s of sides){
+      carvedFace(m,-2.019,2.019,s*.979,.536,.866,c,[3,4,122,56],TEX.tower);
+      for(const t of sides)carve(m,1.543*s,t*.539,0,dark,8,
+        [[.058,.277],[.142,.287],[.223,.211],[.29,.261],[.404,.307],[.488,.287],[.52,.311]]);
     }
+  });
+  m.frame(2.16,-36.18,0,()=>{
+    m.rect(0,0,1.28,1.28,4.07);
+    m.box(0,0,1.364,1.367,.028,.167,ashlar);
+    carve(m,0,0,0,c,8,[[.146,.75],[.218,.742],[.473,.496],[.533,.436],
+      [1.896,.413],[1.974,.492],[2.115,.616],[2.204,.637],[2.26,.647,.647,0,dark],
+      [2.418,.662],[2.448,.519],[2.468,0]]);
+    carve(m,0,0,0,0x514a41,8,[[2.451,.307],[3.026,.319]]);
+    carve(m,0,0,0,c,8,[[2.925,0],[2.939,.52],[3.057,.634],[3.118,.734],[3.191,0]]);
+    for(let j=0;j<8;j++)m.frame(0,0,j*PI/4,()=>{
+      for(const s of sides){
+        const low=2.496,top=2.893,a=.102*s,b=.193*s;
+        carvedFace(m,a,b,.477,2.437,2.978,c,[3,4,122,56],TEX.tower);
+        m.face([a,low,.477],[a,low,.291],[a,top,.291],[a,top,.477],dark);
+        const p=(x,y,z)=>[x*s,y,z];
+        m.face(p(0,.573,.428),p(.218,.268,.663),p(.186,.211,.736),p(0,.451,.703),ashlar);
+        m.face(p(0,2.128,.635),p(.217,2.172,.594),p(.087,1.961,.513),p(0,1.963,.488),lit);
+      }
+      for(const [y,t] of [[2.437,2.496],[2.893,2.978]]){
+        inset(m,0,.477,y,.204,t-y,c);
+        const h=t===2.496?t:y;
+        m.face([-.102,h,.477],[.102,h,.477],[.102,h,.287],[-.102,h,.287],dark);
+      }
+      // The two halves of each eave meet below a raised hip.
+      const f=(v,t)=>[(.34-.213*t)*v,3.221+.297*t*t+.148*v*v*(1-t),.823-.516*t];
+      const down=([x,y,z])=>[x,y-.083,z];
+      for(const u of [-1,0]){
+        const a=f(u,0),b=f(u+1,0);
+        m.face(down(a),down(b),b,a,dark);
+        m.tri(down(a),down(b),[0,3.015,0],ashlar);
+        for(let i=0;i<3;i++){
+          const t=i/3,s=(i+1)/3;
+          m.face(f(u,t),f(u+1,t),f(u+1,s),f(u,s),c);
+        }
+      }
+      for(let i=0;i<3;i++)m.beam(f(1,i/3),f(1,(i+1)/3),.091,lit);
+      m.beam(f(1,0),[.35,3.463,.833],.092,c);
+    });
+    carve(m,0,0,0,c,8,[[3.467,.387],[3.593,.328],[3.642,.231],[3.673,.263],
+      [3.764,.269],[3.798,.188],[3.887,.216],[4.012,.18],[4.07,0]]);
   });
 }
 
@@ -2187,28 +2359,39 @@ function listingStone(m) {
   });
 }
 
+// Ring handles, the hollow undercut below each shoulder and the notches
+// in the low feet can be seen from either side of the upper stair.
 function censer(m,x,z) {
-  const shade=0xb1a994;
   m.rect(x,z,1.85,1.654,2.353);
   if(!m.near){
     carve(m,x,z,0,marble,5,[[0,.954],[1.391,.733],[2.172,0]]);
     return;
   }
+  const c=marble,shade=0xb1a994,lip=0xeee8d7;
   m.box(x,z,1.776,1.662,0,.218,granite);
-  m.box(x,z,1.373,1.309,.218,.417,ashlar);
-  carve(m,x,z,0,marble,12,
-    [[.411,.517],[.587,.565],[.757,.381],[1.281,.607],[1.335,.681],[1.633,.664],
-      [1.661,.577],[1.941,.341],[1.972,.142],[2.076,.197],[2.213,0]]);
-  for(const s of sides){
-    m.box(x+s*.712,z,.139,.144,1.162,2.259,marble);
-    for(const a of sides)m.beam([x+a*.237,1.641,z+s*.557],[x+a*.113,1.479,z+s*.724],.066,shade);
-    for(let i=0;i<9;i++){
-      const p=t=>[x+.157*cos(t*TAU/9),1.371+.158*sin(t*TAU/9),z+s*.748];
-      m.beam(p(i),p(i+1),.067,ashlar,4);
+  m.box(x,z,1.373,1.309,.197,.417,ashlar);
+  carve(m,x,z,0,c,12,[[.492,.259],[.578,.546],[.627,.526],[.791,.452],
+    [.815,.396],[1.256,.635],[1.294,.703],[1.336,.712,.712,0,lip],
+    [1.597,.664],[1.634,.69],[1.679,.685,.685,0,lip],[1.846,.481],
+    [1.932,.314],[1.964,.114],[2.043,.177],[2.136,.156],[2.205,0]]);
+  for(let i=0;i<4;i++)m.frame(x,z,i*half,()=>{
+    for(const s of sides){
+      const p=(a,h,d)=>[s*a,h,d];
+      m.face(p(0,.527,.541),p(.168,.423,.537),p(.335,.423,.418),p(.315,.591,.454),ashlar);
+      m.face(p(.315,.591,.454),p(.335,.423,.418),p(.418,.423,.335),p(.454,.591,.315),ashlar);
     }
-    for(let i=0;i<3;i++){
-      const [u,t]=[x+.284*(i-1),1.809];
-      diamond(m,u,z+s*(i===1?.481:.374),t,.134,.072,shade);
+    for(const s of sides)m.tri([0,1.818,.566],[s*.117,1.746,.619],[s*.024,1.758,.628],shade);
+  });
+  for(const s of sides){
+    m.box(x+s*.712,z,.139,.144,1.152,2.213,c);
+    for(const a of sides){
+      m.beam([x+a*.237,1.606,z+s*.575],[x+a*.079,1.453,z+s*.726],.071,shade);
+      m.tri([x+a*.236,1.564,z+s*.613],[x+a*.116,1.422,z+s*.68],[x,1.43,z+s*.719],shade);
+    }
+    for(let i=0;i<12;i++){
+      const p=(t,d,h)=>[x+d*cos(t*PI/6),1.331+d*sin(t*PI/6),z+s*(.745+h)];
+      m.face(p(i,.124,.047),p(i+1,.124,.047),p(i+1,.191,.047),p(i,.191,.047),lip);
+      for(const r of [.124,.191])m.face(p(i,r,.047),p(i+1,r,.047),p(i+1,r,-.028),p(i,r,-.028),r===.124?shade:c);
     }
   }
 }
@@ -2234,25 +2417,26 @@ function gateOrb(m,x,y) {
   });
 }
 
-// Long painted rails with a rolling vine below the brackets and a dark
-// wave higher up. The ivory ends are picked out from the underside as well.
+// Long painted rails. The lower floral scroll turns under the projecting
+// beam, with a black wave above and small ivory panels at the ends.
 function paintedRail(m,x,z,h,w,upper=false) {
   if(!m.near){inset(m,x,z,h-.437,w,.917,0x6f392f);return;}
-  m.box(x,z,w,.477,h-.43,h+.085,upper?0x643d32:0x6f392f);
-  const k=upper?.132:.163;
+  const band=upper?[4,41,248,23]:[4,4,248,32],width=w-.81;
+  const l=x-width/2,r=x+width/2,c=0xfff6ea;
+  m.box(x,z,w-.074,.477,h-.43,h+.085,upper?0x643d32:0x6f392f);
   for(const f of sides){
-    const t=z+f*.264;
-    for(const s of sides)inset(m,x,t,h-.207+s*.222,w,.035,cream);
-    for(let i=0;i<20;i++){
-      const a=i*PI*.4,b=a+PI*.4;
-      const p=(u,v,r)=>[x+w*(.05*u-.5),h-.176+k*.821*sin(v)+r,t+f*.031];
-      m.face(p(i,a,-.028),p(i+1,b,-.028),p(i+1,b,.028),p(i,a,.028),upper?0xc48b49:0xe9cd8f);
-      if(i%2===0){
-        const u=x+w*((i+.42)/20-.5),v=h-.181-(sin(a)>0?.102:-.102);
-        m.tri([u-.109,v,t],[u,v+.067,t],[u+.105,v-.042,t],upper?0xbda778:0x8c9c5b);
+    const t=z+f*.277;
+    carvedFace(m,l,r,t,h-.391,h+.045,c,band,TEX.clock);
+    for(const s of sides){
+      const a=s>0?r:l;
+      carvedFace(m,a+s*.034,a+s*.272,t,h-.379,h+.03,c,[3,70,45,54],TEX.clock);
+      for(let i=0;i<4;i++){
+        const y=h-.378+.103*i;
+        m.tri([a-s*.042,y,t+f*.022],[a-s*.131,y+.046,t+f*.022],[a-s*.042,y+.084,t+f*.022],cream);
       }
     }
   }
+  if(!upper)relief(m,[[l,h-.462,z+.214],[r,h-.462,z+.214],[r,h-.462,z-.214],[l,h-.462,z-.214]],0xdbc8ac,band,TEX.clock);
 }
 
 function tongGate(m,y) {
@@ -2264,7 +2448,7 @@ function tongGate(m,y) {
       m.rect(x,0,1.356,1.414,h);
       m.ring(x,0,.991,1.011,y,.765,.79,y+2.16,marble,4,marble,PI/4);
       m.box(x,0,.707,.738,y+2.16,h,0x62352c);
-      m.box(x,0,.913,4.934,h-1.206,h-.902,wood);
+      m.box(x,0,.913,4.809,h-1.206,h-.902,wood);
       if(!m.near)continue;
       m.box(x,0,1.43,1.432,y,y+.13,ashlar);
       if(Math.abs(x)<4)m.box(x,0,.697,4.487,h-2.47,h-2.151,umber);
@@ -2273,12 +2457,18 @@ function tongGate(m,y) {
         m.beam([x,v-.866,s*.24],[x,v-.506,s*1.581],.427,0x664035);
         m.box(x,s*2.096,.911,1.002,v-.411,v-.171,oxide);
         m.box(x,s*2.142,1.053,1.287,v-.17,v+.072,umber);
-        m.box(x,s*2.189,1.413,1.361,v+.069,v+.296,wood);
+        m.box(x,s*2.189,1.413,1.321,v+.069,v+.296,wood);
         m.beam([x,v+.228,s*1.17],[x,v+.624,s*3.068],.32,0x77513e);
-        inset(m,x,s*2.846,v-.162,.438,.378,cream);
-        diamond(m,x,s*2.874,v+.039,.272,.294,umber);
-        diamond(m,x,s*2.903,v+.063,.096,.109,cream);
-        for(let i=0;i<5;i++)diamond(m,x+.221*(i-2),s*2.889,v+.182,.183,.134,cream);
+        carvedFace(m,x-.212,x+.212,s*2.881,v-.372,v+.057,0xfff1dd,[3,70,45,54],TEX.clock);
+        for(let i=0;i<5;i++){
+          const u=x+.243*(i-2);
+          carvedFace(m,u-.101,u+.101,s*2.916,v+.094,v+.279,0xfff1df,[53,71,65,52],TEX.clock);
+        }
+        if(Math.abs(x)<4){
+          for(const a of sides)inset(m,x+a*.165,s*2.271,h-2.392,.124,.153,cream);
+          inset(m,x,s*.398,y+2.391,.401,.088,0xbb8e57);
+          carvedFace(m,x-.204,x+.204,s*.396,h-2.121,h-1.704,0xfbe4c9,[53,71,65,52],TEX.clock);
+        }
       }
     }
     for(let j=0;j<3;j++){
@@ -2288,21 +2478,26 @@ function tongGate(m,y) {
       for(const s of sides){
         paintedRail(m,x,s*2.161,h-1.191,w);
         if(!m.near)continue;
-        paintedRail(m,x,s*2.172,h-.121,w+.3,true);
+        paintedRail(m,x,s*2.197,h-.244,w+.3,true);
         for(let i=0;i<3;i++){
           const b=x+(i-1)*w*.293;
           const f=(t,v,d)=>[b+t,h+v,s*(2.33+d)];
-          m.box(b,s*2.068,.241,.401,h-1.184,h-.183,wood);
+          m.box(b,s*2.068,.241,.414,h-1.184,h-.183,wood);
           for(const a of sides){
             m.face(f(.095*a,-1.047,.01),f(.382*a,-.905,.012),f(.584*a,-.521,.012),f(.092*a,-.535,.01),0x533333);
             m.face(f(.139*a,-.919,.057),f(.277*a,-.843,.052),f(.412*a,-.636,.064),f(.286*a,-.702,.068),cream);
             m.tri(f(.113*a,-.868,.071),f(.253*a,-.726,.072),f(.128*a,-.686,.065),0xb99965);
           }
           m.box(b,s*2.243,.403,.619,h-.813,h-.657,0x774336);
-          m.box(b,s*2.416,.643,.771,h-.648,h-.498,0x644939);
+          m.box(b,s*2.416,.643,.731,h-.648,h-.498,0x644939);
           m.box(b,s*2.406,.387,.866,h-.484,h-.237,umber);
-          for(const a of [-1,0,1])inset(m,b+a*.099,s*2.85,h-.481,.052,.202,cream);
-          diamond(m,b,s*2.844,h-.179,.144,.144,cream);
+          for(const a of sides)inset(m,b+a*.077,s*2.881,h-.462,.108,.199,cream);
+          carvedFace(m,b-.176,b+.176,s*2.886,h-.257,h-.059,0xffffe2,[53,71,65,52],TEX.clock);
+          carvedFace(m,b-.191,b+.191,s*2.813,h-.639,h-.496,0xffecca,[53,71,65,52],TEX.clock);
+          for(const a of sides){
+            const u=b+.32*a;
+            carvedFace(m,u-.146,u+.146,s*2.432,h-.934,h-.709,0xd99e7b,[53,71,65,52],TEX.clock);
+          }
         }
       }
       if(center)for(const u of sides){
@@ -2330,7 +2525,7 @@ function hallFrieze(m,x,z,h,w,n) {
       m.face(p(0,-.878,.033),p(r*s,-.437,.033),p(r*s,-.327,.033),p(0,-.757,.033),0x654239);
       m.tri(p(0,-.586,.051),p(r*s,-.326,.051),p(0,-.308,.051),0xe3d4b3);
     }
-    m.box(u,z,.19,.284,h-1.016,h-.293,wood);
+    m.box(u,z,.19,.223,h-1.016,h-.293,wood);
     m.box(u,z+.067,.512,.449,h-.688,h-.548,0x6f4a37);
     inset(m,u,z+.31,h-.659,.247,.071,cream);
     diamond(m,u,z+.156,h-.882,.117,.168,cream);
@@ -2417,15 +2612,15 @@ function groveTree(m,x,z,y,h,j) {
 function royalLane(m,y) {
   const x=3.3,l=-2.38,r=8.98,a=71.91,b=89.13,c=91.06,road=0x9a948b;
   const delta=.172,t=y-delta;
-  court(m,x,r-l,a,b,y,y,road);
-  court(m,x,r-l,b,c,y,t,road);
-  court(m,17.64,17.32,a,b,y,y,0x79864a);
-  court(m,17.64,17.32,b,c,y,t,0x79864a);
-  court(m,-9.94,15.12,a,b,y,y,0x778644);
-  court(m,-9.94,15.12,b,c,y,t,0x778644);
-  m.frame(-17.5,(a+b)/2,half,()=>court(m,0,b-a,0,2.2,y,t,0x778644));
+  tongCourt(m,x,r-l,a,b,y,y,road,true,0);
+  tongCourt(m,x,r-l,b,c,y,t,road,true,1);
+  tongCourt(m,17.64,17.32,a,b,y,y,0x79864a,false,2);
+  tongCourt(m,17.64,17.32,b,c,y,t,0x79864a,false,3);
+  tongCourt(m,-9.94,15.12,a,b,y,y,0x778644,false,0);
+  tongCourt(m,-9.94,15.12,b,c,y,t,0x778644,false,1);
+  m.frame(-17.5,(a+b)/2,half,()=>tongCourt(m,0,b-a,0,2.2,y,t,0x778644,false,1));
   if(m.near)m.tread(-18.6,(b+c)/2,2.2,c-b,t);
-  m.face([-19.7,t,c],[-17.5,t,c],[-17.5,y,b],[-19.7,t,b],0x778644);
+  m.turf(()=>m.face([-19.7,t,c],[-17.5,t,c],[-17.5,y,b],[-19.7,t,b],0x778644));
   const stripe=(u,h)=>[u,h+.031,80.284-.021*u];
   const edge=(u,h)=>[u,h+.031,87.21-.021*u];
   for(const [u,v,h,k] of [[-19.7,-17.5,t,y],[-17.5,l,y,y]]){
@@ -2462,23 +2657,99 @@ function royalLane(m,y) {
   }
 }
 
-// On the wide axial flights, neighbouring courses have staggered joints.
-// The small bevel along each front edge catches the light from below.
-function stoneStep(m,l,r,z,run,h,c,index) {
-  const back=z+run-.02,lip=z+run,bed=tint(c,.661);
-  m.face([l,h-.18,back],[r,h-.18,back],[r,h,back],[l,h,back],bed);
-  m.face([l,h-.032,lip],[r,h-.032,lip],[r,h-.032,z],[l,h-.032,z],tint(c,.737));
-  let x=l;
-  for(let i=0;x<r-.051;i++){
-    let u=x+1.972+.206*cos(index*.619+2.3*i)-(!i&&index%2?.949:0);
-    if(r-u<.768)u=r;
-    const a=i?x+.019:x,b=u===r?u:u-.015;
-    const stone=tint(c,.959+.043*sin(2.773*i+index*1.723));
-    m.face([a,h,z],[a,h,back],[b,h,back],[b,h,z],tint(stone,1.064));
-    m.face([a,h-.027,lip],[b,h-.027,lip],[b,h,back],[a,h,back],tint(stone,1.137));
-    m.face([a,h-.18,lip],[b,h-.18,lip],[b,h-.027,lip],[a,h-.027,lip],tint(stone,.853));
-    x=u;
+// The two flights have different rises. The newer front views suggest
+// thirteen and twenty risers. Their existing terrace heights stay fixed.
+function stoneStep(m,l,r,z,run,h,c,index,rise=.18) {
+  const front=z+run,lip=front-.034,low=h-rise;
+  const joint=0x988b78,span=r-l;
+  const n=span>16?14:span>14?12:3;
+  for(let i=0;i<n;i++){
+    const edge=j=>l+(span/n)*(j+(j===0||j===n?0:.156*cos(index*1.43+j*2.682)+(index%2?.18:-.16)));
+    const a=edge(i),b=edge(i+1)-(i+1<n?.038:0);
+    // Darker traces persist beside the west kerb of the entrance stair.
+    const stain=z>57&&i<3?.853+.052*i+.049*sin(index*1.38):1;
+    const block=tint(c,stain*(.968+.046*cos(2.314*i+index*1.816)));
+    const p=(x,y,d)=>[x,y,d];
+    m.face(p(a,low,front),p(b,low,front),p(b,h-.031,front),p(a,h-.031,front),tint(block,.885));
+    m.face(p(a,h-.031,front),p(b,h-.031,front),p(b,h,lip),p(a,h,lip),tint(block,1.089));
+    m.face(p(a,h,lip),p(b,h,lip),p(b,h,z),p(a,h,z),tint(block,1.045));
+    if(i+1===n)continue;
+    // Exposed joints fill the gaps. No duplicate face below a bevel.
+    const q=edge(i+1);
+    m.face(p(b,low,front),p(q,low,front),p(q,h,lip),p(b,h,lip),joint);
+    m.face(p(b,h,lip),p(q,h,lip),p(q,h,z),p(b,h,z),tint(joint,1.093));
   }
+}
+
+function tongFlight(m,x,w,a,b,top,foot,count,c) {
+  const l=x-.5*w,r=x+.5*w,d=(b-a)/count,rise=(top-foot)/count;
+  if(!m.near)m.face([l,foot,b],[r,foot,b],[r,top,a],[l,top,a],c);
+  if(m.near){
+    m.tread(x,b+.039,w,.078,foot+.116);
+    m.tread(x,b+.134,w,.112,foot+.058);
+  }
+  if(m.near)for(let i=0;i<count;i++){
+    const z=a+i*d,h=top-i*rise;
+    stoneStep(m,l,r,z,d,h,c,i,rise);
+    // The 35 cm player radius can reach a second riser within one
+    // 10 fps sprint frame. Ease across the lip without moving the stone.
+    const n=rise>.2?3:2,drop=rise>.2?.079:.154;
+    for(let j=0;j<n;j++){
+      const t=h+rise*((n-j-1)/n-drop);
+      m.tread(x,z+d*(j+.5)/n,w,d/n,Math.min(t,top));
+    }
+  }
+  for(const s of sides){
+    const x0=x+s*w/2,x1=x0+.328*s;
+    const rail=m.near?[[a-.173,top+.079],[a+.081,top+.223],[b-.127,foot+.245],[b+.087,foot+.131],[b+.277,foot+.122]]
+      :[[a-.068,top+.169],[b+.096,foot+.138]];
+    const at=(i,x,dy)=>[x,rail[i][1]+dy,rail[i][0]];
+    for(let j=1;j<rail.length;j++){
+      const u=j-1;
+      m.face(at(u,x0,0),at(u,x1,0),at(j,x1,0),at(j,x0,0),tint(c,1.082));
+      for(const x of [x0,x1])m.face(at(u,x,-.497),at(j,x,-.497),at(j,x,0),at(u,x,0),tint(c,.823));
+    }
+    for(const i of [0,rail.length-1])
+      m.face(at(i,x0,-.497),at(i,x1,-.497),at(i,x1,0),at(i,x0,0),tint(c,.962));
+  }
+}
+
+// Expose retaining faces only at the ends that meet open ground.
+// A shared edge between two paved strips needs no vertical duplicate.
+function tongCourt(m,x,w,a,b,y,t=y,colour=grass,paving=false,edges=15) {
+  const l=x-w/2,r=x+w/2,low=Math.min(y,t)-8;
+  const n=[l,y,a],e=[r,y,a],s=[r,t,b],u=[l,t,b];
+  if(Array.isArray(paving)){
+    const [x0,x1]=paving;
+    m.turf(()=>{
+      m.face(u,[x0,t,b],[x0,y,a],n,0x788847);
+      m.face([x1,t,b],s,e,[x1,y,a],0x7c8549);
+    });
+    m.wall([x0,t,b],[x1,t,b],[x0,y,a],[x1,y,a],colour,m.near?TEX.paving:0,(x1-x0)/1.25,(b-a)/.91);
+  }else if(paving)m.face(u,s,e,n,colour);
+  else m.turf(()=>m.face(u,s,e,n,colour));
+  for(const [i,[p,q]] of [[u,s],[s,e],[e,n],[n,u]].entries()){
+    if(!(edges&(1<<i)))continue;
+    const down=([x,h,z])=>[x,h-3.86,z];
+    if(m.near){
+      const size=Math.abs(p[0]-q[0])||b-a;
+      m.wall(down(p),down(q),p,q,tint(granite,.78),TEX.stone,size/1.94,7);
+      m.face([p[0],low,p[2]],[q[0],low,q[2]],down(q),down(p),0x79715a);
+    }else m.face([p[0],low,p[2]],[q[0],low,q[2]],q,p,tint(colour,.72));
+  }
+  if(m.near){
+    const count=Math.ceil(Math.abs(y-t)/.17);
+    if(!count)m.tread(x,(a+b)/2,w,b-a,y);
+    else for(let i=0;i<=count;i++){
+      const l=Math.max(0,i-.5),r=Math.min(count,i+.5),d=(b-a)/count;
+      m.tread(x,a+(l+r)*d/2,w,(r-l)*d,y+(t-y)*i/count);
+    }
+  }
+}
+
+function tongBank(m,x,w,gap,a,b,y,t) {
+  const span=(w-gap)/2;
+  for(const s of sides)tongCourt(m,x+s*(gap+span)/2,span,a,b,y,t,0x78864b,false,s<0?8:2);
 }
 
 function processionalGrove(m,middle,lower) {
@@ -2491,8 +2762,18 @@ function processionalGrove(m,middle,lower) {
       m.box(2.57+s*7.791,-22.638,.113,28.293,0,.092,ashlar);
       for(const [z,h,t,w] of [[-3.1,middle,middle+.481,57.85],[65.83,lower,lower+.363,58.47]]){
         const gap=z>0?16.38:17.08,a=(w-gap)/2,x=(z>0?3.3:2.57)+s*(gap+a)/2;
-        m.box(x,z+.108,a,.437,h-.079,t,granite,TEX.stone,1.087,.212);
-        m.box(x,z+.127,a,.484,t-.008,t+.074,ashlar);
+        m.box(x,z+.108,a,.437,h-.079,t,granite);
+        for(let j=0;j<2;j++){
+          const l=x-a*.5,r=x+a*.5,d=(t-h)*.5,n=Math.round(a/1.31);
+          const at=i=>i===0?l:i===n?r:l+(i+.397*j)*a/n;
+          for(let i=0;i<n;i++){
+            const u=at(i),v=at(i+1),k=(i*11+j*3)%4;
+            const c=tint(0xd8cfbd,.944+.037*k);
+            carvedFace(m,u+.018,v-.018,z+.359,h+j*d+.013,h+(j+1)*d-.018,c,
+              k===1?[131,4,122,56]:[3,4,122,56],TEX.tower);
+          }
+        }
+        m.box(x,z+.127,a+.065,.558,t-.052,t+.074,ashlar);
         m.rect(x,z+.105,a,.457,t+.074);
       }
     }
@@ -2587,8 +2868,8 @@ function tongHalls(m,y) {
         m.rect(x,9.185,.342,2.715,h+.911);
         for(const t of [7.965,10.383]){
           const base=t<8?h:y+.12;
-          m.box(x,t,.329,.348,base-.106,base+.908,ashlar);
-          m.box(x,t,.365,.377,base+.886,base+.965,marble);
+          m.box(x,t,.366,.348,base-.106,base+.908,ashlar);
+          m.box(x,t,.407,.392,base+.886,base+.965,marble);
         }
         m.beam([x,h+.751,7.99],[x,y+.892,10.385],.214,marble);
       }
@@ -2605,19 +2886,18 @@ function tongHalls(m,y) {
 
 export function tongmyong(m) {
   const middle=-2.52,lower=-6.66;
-  court(m,0,66,-83,-8,0);
+  tongCourt(m,0,66,-83,-8,0);
   processionalGrove(m,middle,lower);
   const stones=[[-5.17,.038,-8.4],[10.31,.038,-8.4],[-5.17,.038,-36.79],[10.31,.038,-36.79]];
   m.wall(...stones,0xe0d6c2,m.near?TEX.paving:0,15,26);
   m.tread(2.57,-22.595,15.48,28.39,.038);
   tongEarth(m);
   listingStone(m);
-  table(m,2.15,-40.82,.035,marble,4.06,1.9);
-  lantern(m,2.16,-36.18,0,marble,true);
+  tongLamp(m);
   for(const s of sides){
     for(let i=0;i<4;i++){
       const z=-12.96-i*5.64;
-      officer(m,2.57+9.31*s,z,0,s,s<0,marble);
+      officer(m,2.57+9.31*s,z,0,s,s<0,marble,'tongmyong',i%2===1);
       stoneHorse(m,2.57+12.19*s,z+1.63,s,i);
     }
     stoneTiger(m,2.57+s*13.286,-39.121);
@@ -2628,9 +2908,9 @@ export function tongmyong(m) {
     pine(m,2.57+s*24.52,-45.44,0,9.93,s*2.78);
     pine(m,2.57+s*22.47,-21.61,0,10.26,s*.56);
   }
-  flight(m,2.57,16.52,-8,-3.1,0,14,marble,true);
-  bank(m,2.57,60,16.52,-8,-3.1,0,middle);
-  court(m,0,66,-3.1,57.78,middle,middle,0xd6ccbd,[-17.16,22.136]);
+  tongFlight(m,2.57,16.52,-8,-3.1,0,middle,13,marble);
+  tongBank(m,2.57,60,16.52,-8,-3.1,0,middle);
+  tongCourt(m,0,66,-3.1,57.78,middle,middle,0xd6ccbd,[-17.16,22.136]);
   tongHalls(m,middle);
   tongGate(m,middle);
   for(const [z,round] of [[7.62,false],[28.4,true]]){
@@ -2638,9 +2918,9 @@ export function tongmyong(m) {
     readingStone(m,19.73,z+5.54,middle);
   }
 
-  flight(m,3.3,15.87,57.78,65.83,middle,23,ashlar,true);
-  bank(m,3.3,59.4,15.87,57.78,65.83,middle,lower);
-  court(m,3.3,59.4,65.83,71.91,lower,lower,ashlar,[-9.77,16.37]);
+  tongFlight(m,3.3,15.87,57.78,65.83,middle,lower,20,ashlar);
+  tongBank(m,3.3,59.4,15.87,57.78,65.83,middle,lower);
+  tongCourt(m,3.3,59.4,65.83,71.91,lower,lower,ashlar,[-9.77,16.37]);
   royalLane(m,lower);
   restorationCourt(m,lower);
 }

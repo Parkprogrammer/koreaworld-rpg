@@ -13,7 +13,7 @@ import { verifyShelters } from './verify-stops.mjs';
 import { checkCrossings } from './verify-crossings.mjs';
 import { verifyTrolley } from './verify-trolley.mjs';
 import { facade, verifyCounters } from './verify-fronts.mjs';
-import { loadNorth, unpackDetail } from '../../public/app-ext/north-world.js';
+import { loadNorth, unpackDetail, vectorSlots, unpackField } from '../../public/app-ext/north-world.js';
 import { detailPlanes } from './model-kit.mjs';
 import { service } from '../../public/app-ext/north-transit.js';
 import { locate } from '../../public/app-ext/crossing.js';
@@ -27,6 +27,33 @@ const read = path => readFileSync(new URL('../../public/' + path, import.meta.ur
 const inflate = name => inflateRawSync(read('north/'+name+'.bin'));
 const atlas = JSON.parse(inflate('atlas'));
 const all = new Set(), active = new Set(), layers = ['t','r','rw','m'];
+// During a rebuild, exercise the game's decoders on every macro against
+// the intermediate files. Published copies need only the checks below.
+const compareTiles = process.argv.includes('--compare-tiles');
+let checkedBytes = 0, publishedBytes = 0, previousBytes = 0;
+function compareTile(layer, key, blob) {
+  const original = readFileSync('tiles/'+key+'.bin');
+  const source = inflateRawSync(original), wire = inflateRawSync(blob);
+  const buf = b => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength);
+  const same = (x,y) => x.length === y.length &&
+    Buffer.from(x.buffer,x.byteOffset,x.byteLength).equals(Buffer.from(y.buffer,y.byteOffset,y.byteLength));
+  if (layer === 't') {
+    const src = unpackField(buf(source)), got = unpackField(buf(wire));
+    assert.equal(got.cell,src.cell,key);
+    assert.equal(got.res,src.res,key);
+    assert.ok(same(got.values,src.values) && same(got.cover,src.cover),key);
+  } else if (layer === 'rw') {
+    assert.ok(same(source,wire),key);
+  } else {
+    const get = vectorSlots(buf(wire),layer === 'm');
+    // Visit all 32 by 32 slots out of order and then revisit the first.
+    for (let i=0;i<1024;i++) get((511-i*7)&1023);
+    assert.ok(same(get(511).u8,source),key);
+  }
+  checkedBytes += source.length;
+  previousBytes += original.length;
+  publishedBytes += blob.length;
+}
 for (const [hash,...row] of atlas.pages) {
   const file = 'p_'+hash+'.bin', bytes = read('north/'+file);
   assert.equal(createHash('sha256').update(bytes).digest('hex').slice(0,16), hash, file);
@@ -35,6 +62,7 @@ for (const [hash,...row] of atlas.pages) {
   for(let i=0;i<row.length;i+=4) {
     const [layer,x,z,end] = row.slice(i,i+4), key = [layers[layer],x,z].join('_');
     assert.ok(layers[layer] && !all.has(key) && end>offset && end<=bytes.length,key);
+    if (compareTiles) compareTile(layers[layer],key,bytes.subarray(offset,end));
     all.add(key);
     offset=end;
   }
@@ -48,6 +76,7 @@ for (const layer of layers) {
 }
 assert.equal(all.size,0);
 console.log(active.size,'verified pages');
+if (compareTiles) console.log({ checkedBytes, previousBytes, publishedBytes });
 const avenue=['ryomyong','ryomyong70','ryomyong55','ryomyong50','ryomyong40','ryomyong35'];
 const central=new Set(['study','arch','station','juche','rungrado','ryugyong','theatre','park','island','koryo','yanggakdo','science','atom',...avenue]);
 const movingParts=new Map();
@@ -268,7 +297,9 @@ const cityKeys={
     사리원:'folkstreet',회령:'hoeryongStation',송림:'songstad',삼지연:'samjiyonHotel',
     만포:'manpoRail',정주:'jongjuStation',구성:'kuju',안주:'paeksang',
     평성:'pyongsong',덕천:'tokchonStreet',김책:'songjinStation',
+    순천:'sunchon',희천:'huichon',단천:'tanchon',개천:'kaechon',신포:'sinpho',
 };
+assert.deepEqual(new Set(Object.keys(cityKeys).map(k=>k+'시')),new Set(atlas.cities.map(c=>c[0])));
 for (const [name,key] of Object.entries(cityKeys)) {
   const city=w.north.regions.find(v=>v.sigungu===name+'시'),s=sites[key];
   assert.ok(city && s,name);
@@ -728,16 +759,18 @@ async function checkPromenades(p,collider,px,pz,traffic) {
 // approach on foot, including the vessels and all six Ryomyong views.
 assert.equal(new Set(avenue.map(k=>sites[k].view.slice(0,2).join(','))).size,6);
 assert.ok(avenue.reduce((n,k)=>n+counts.get(k)[0],0)<=6300*3,'Distant Ryomyong triangle budget');
-// The same update can draw trees from a city model and a nearby heritage pack.
-const treeSites=Object.values(sites).filter(s=>crowns.has(s.key));
+// A single refresh can recolour a treeless burial mound and nearby trees.
+const seasonalSites=Object.values(sites).filter(s=>crowns.has(s.key)||grassRanges.has(s.key));
 function checkSeasons(p,x,z,obj) {
-  if(crowns.get(p.key)?.[1]) {
-    const cut=crowns.get(p.key)[1];
+  const leaves=crowns.get(p.key)?.[1];
+  const turf=grassRanges.get(p.key)?.[1];
+  if(leaves || turf) {
+    const cut=leaves??obj.geometry.attributes.position.count;
     const original=obj.geometry.attributes.color.array;
     const samples=new Set();
     const season=(_,lat,h)=>{
-      const site=treeSites.find(s=>s.lat===lat && s.y===h);
-      assert.ok(site,'Unknown tree elevation '+[lat,h]);
+      const site=seasonalSites.find(s=>s.lat===lat && s.y===h);
+      assert.ok(site,'Unknown seasonal surface elevation '+[lat,h]);
       samples.add(site.key);
       return treeSeason(Date.UTC(2026,0,5),lat,h);
     };
@@ -747,11 +780,11 @@ function checkSeasons(p,x,z,obj) {
     };
     const winter=show(season);
     assert.ok(samples.has(p.key));
-    assert.equal(winter.drawRange.count,cut);
+    assert.equal(winter.drawRange.count,leaves??Infinity);
     assert.equal(show(season),winter);
     assert.equal(show().drawRange.count,Infinity);
     const gold=show(()=>({k:'autumn',a:1})).attributes.color.array;
-    const start=grassRanges.get(p.key)?.[1]??cut;
+    const start=turf??cut;
     assert.deepEqual(original.subarray(0,start*3),gold.subarray(0,start*3));
     if(start<cut) {
       const grass=a=>a.subarray(start*3,cut*3);
@@ -770,7 +803,7 @@ function checkSeasons(p,x,z,obj) {
         const snow=show(season),colors=snow.attributes.color.array;
         assert.ok(seen,'Expected site coordinates at the snow line');
         assert.deepEqual(colors.subarray(0,start*3),original.subarray(0,start*3));
-        assert.equal(snow.drawRange.count,cut);
+        assert.equal(snow.drawRange.count,leaves??Infinity);
         assert.equal(show(season),snow);
         // At the same snow line a low garden sees much less snow than a
         // high pass. Settled snow can cover the flat parts at either site.
@@ -794,7 +827,7 @@ function checkSeasons(p,x,z,obj) {
         game.weather=before;
       }
     }
-    assert.ok(gold[cut*3]>original[cut*3]);
+    if(leaves)assert.ok(gold[cut*3]>original[cut*3]);
     assert.deepEqual(show().attributes.color.array,original);
   }
 }
@@ -959,6 +992,21 @@ for(const p of heritage) {
     assert.equal(p.h,2.985);
     await crossSite(p,nearby,[[.027,3.49,0],[.027,2.07,0],[2.33,2.07,0],[2.33,-2.28,0],
       [-2.39,-2.28,0],[-2.39,2.07,0],[.027,2.07,0]]);
+  }
+  if(p.key==='tangun') {
+    // Leave room on either side of the offering table and the two censers.
+    await crossSite(p,nearby,[[-9,32,0],[-5.62,32,0],[-5.62,26,0],
+      [5.62,26,0],[5.62,32,0],[9,32,0]]);
+    await crossSite(p,nearby,[[0,34,0],[0,30.68,0]]);
+    for(const side of [-1,1]) {
+      const [x,z]=world(p,side*3.981,29.772);
+      assert.ok(nearby.push({x,z},.35,p.y+.5),'Solid censer at Tangun');
+    }
+  }
+  if(p.key==='tongmyong') {
+    // Both staircases, the gate and the path between the stone officers.
+    await crossSite(p,nearby,[[3.3,69,-6.66],[3.3,55,-2.52],[3.3,3,-2.52],
+      [2.57,-2,-2.52],[2.57,-9,.038],[.51,-10,.038],[.51,-24,.038]]);
   }
   if(p.key==='taejo'){
     for(const s of [-1,1])await crossSite(p,nearby,[[.06,26.88,-3.06],[s*8.64,26.88,-3.06],
