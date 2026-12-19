@@ -64,7 +64,14 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
     }
     const ok = await teleport(x, z, i[0], a, o, { approach: (!src || src === 'offline') && i[2] !== 'e' && i[2] !== 'o' });
     if (ok === false) return { ok:false, cancelled:true };
-    ns || stg([[...i.slice(0, 5), '최근'], ...stg().filter(r => r[0] !== i[0] || Math.hypot(r[3] - i[3], r[4] - i[4]) >= 5)].slice(0, 6));
+    // A guide angle belongs to its walking spot, including in recents.
+    // Apply it only after travel, so cancelling a crossing keeps the old view.
+    const angle = i[2] === 'l' && Array.isArray(i[6]) && i[6].length === 2 && i[6].every(Number.isFinite) && i[6];
+    if (angle && (!src || src === 'offline') && st.mode !== 'fly') {
+      [st.camYaw, st.camPitch] = angle;
+      st.yaw = st.camYaw - Math.PI;
+    }
+    ns || stg([[...i.slice(0, 5), '최근', ...(angle ? [angle] : [])], ...stg().filter(r => r[0] !== i[0] || Math.hypot(r[3] - i[3], r[4] - i[4]) >= 5)].slice(0, 6));
     return { ok: true, lat: a, lon: o, label: i[0], source: src };
   };
   // 영어로 찾기 ("Gyeongbokgung", "Busan", "Haeundae"): 로마자 표기(즉시)와 en.json 번역(불러온 뒤)을 함께 비교한다
@@ -125,7 +132,7 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
     try {
       const [mod,sites]=await Promise.all([loadGuide(),map.destinations()]);
       if(guide!==pending)return;
-      guide=mod.guideFor(sites,dist);
+      guide=mod.guideFor(sites,dist,xz);
     } catch {
       if(guide!==pending)return;
       guide={rows:[],head:'<nav class=kr><button data-tour=close>뒤로</button><b>명소 목록을 불러오지 못했습니다.</b><button data-tour=open>다시 시도</button></nav>'};
