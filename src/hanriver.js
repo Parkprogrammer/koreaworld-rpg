@@ -25,7 +25,7 @@ export function setHanRiverData(d) {
 }
 
 // 교량 인덱스별 야간 경관 조명 색 (상,하위 12-bit RGB 쌍, 철교 1,10,20 제외, 13 반포=무지개)
-const BL = { 0: 0xf846df, 2: 0x39f7cf, 3: 0xfff8cf, 4: 0xfc78ed, 7: 0xf55fba, 8: 0xeff9cf, 11: 0xfc6fea, 12: 0xfb5fd9, 13: 1, 15: 0xfa4feb, 16: 0xb6f3df, 17: 0xf6afcd, 18: 0x5eacfe, 19: 0xf85fda, 21: 0xfd7ffd, 24: 0xdeffff };
+const BL = { 0: 0xf846df, 2: 0x39f7cf, 3: 0xfff8cf, 4: 0xb97654, 7: 0xf55fba, 8: 0xeff9cf, 11: 0xfc6fea, 12: 0xfb5fd9, 13: 1, 15: 0xfa4feb, 16: 0xb6f3df, 17: 0xf6afcd, 18: 0x5eacfe, 19: 0xf85fda, 21: 0xfd7ffd, 24: 0xdeffff };
 const c12 = h => ((h & 0xf00) * 0x1100) | ((h & 0xf0) * 0x110) | ((h & 0xf) * 0x11);
 const S = [1, -1], _lc = new THREE.Color(), _lc2 = new THREE.Color();
 const brCol = (bi, s, l) => {
@@ -154,6 +154,14 @@ export function buildHanRiverSystem(scene, origin, waterY = 3.55) {
     rPos.push(pts[i][0] - dz * hw, waterY, pts[i][1] + dx * hw, pts[i][0] + dz * hw, waterY, pts[i][1] - dx * hw);
     rUv.push(0, i, 1, i);
     if (i > 0) { const k = i * 2; rIdx.push(k - 2, k, k - 1, k - 1, k, k + 1); }
+  }
+  // Cover the inlet in the same batch. Negative u keeps the existing
+  // daylight fade, the night shader extends it only inside Banpo Park.
+  if (_hanWater?.bank) {
+    const [k,x,z] = _hanWater.bank;
+    rIdx.push(k, rPos.length/3, k+2);
+    rPos.push(x,waterY,z);
+    rUv.push(-.1,k/2);
   }
   const waterMat = new THREE.ShaderMaterial({
     uniforms: {
@@ -498,7 +506,16 @@ export function buildHanRiverSystem(scene, origin, waterY = 3.55) {
         for (const sg of S) for (let i = 0; i < 12; i++) {
           const t0 = i / 12, t1 = (i + 1) / 12, sa = s0 + 120 * t0, sb = s0 + 120 * t1, lt = sg * (hw - 1.2), p0 = 4 * t0 * (1 - t0), p1 = 4 * t1 * (1 - t1);
           const L0 = pt(sa, lt, yl(p0)), L1 = pt(sb, lt, yl(p1)), U0 = pt(sa, lt, yu(p0)), U1 = pt(sb, lt, yu(p1));
-          Ap(L0, L1, 1, 1.1, W); Ap(U0, U1, 0.65, 0.7, W); as(L0, pt(sa, lt, dBot), 0.4, W); as(i & 1 ? U0 : L0, i & 1 ? L1 : U1, 0.35, W); gl(L0, L1, -0.55, lc((sa + sb) * 0.5));
+          Ap(L0, L1, 1, 1.1, W); Ap(U0, U1, 0.65, 0.7, W); as(L0, pt(sa, lt, dBot), 0.4, W); as(i & 1 ? U0 : L0, i & 1 ? L1 : U1, 0.35, W);
+          // Estimated amber wash on the ribs and their adjoining braces.
+          const edge = lt + sg * .56;
+          gs(pt(sa, edge, yl(p0)), pt(sb, edge, yl(p1)), .72, 0x953518);
+          gs(pt(sa, edge, yu(p0)), pt(sb, edge, yu(p1)), .5, 0xb35011);
+          if (i<4 || i>7) {
+            gs(pt(sa, edge, yl(p0)), pt(sa, edge, dBot), .33, 0xd7650c);
+            gs(pt(sa, edge, i&1 ? yu(p0) : yl(p0)), pt(sb, edge, i&1 ? yl(p1) : yu(p1)), .3, 0xeb7419);
+          }
+          if (i === 2 || i === 10) vp(Gp, sa, edge, yu(p0)-.23, yu(p0)+.23, .42, .42, 0xffd389);
         }
       });
     } else if (bi === 7) arch(sm - 78, sm + 78, 34, 0xbd262f, 16, 2.8, 1);

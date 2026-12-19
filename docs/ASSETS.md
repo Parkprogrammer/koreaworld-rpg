@@ -191,6 +191,18 @@ These are examples for the simulation. Menu items, prices and portions can diffe
 
 ### Reflections on the Han River / 한강의 야경
 
+The [city's bridge photographs](https://english.seoul.go.kr/night-view-hangang-bridge/) and
+[Banpo Park at night](https://images.squarespace-cdn.com/content/v1/53146b23e4b060dc36b6746a/1569076712420-ZWIDHH5SLFT9EN1438D5/seoul-16-banpo-hangang-park.jpg)
+informed the separate reflections of deck lamps and girders. At Some Sevit the
+three window patterns and five footbridges share the river surface. The extent
+of the inlet, light colours and spread on ripples are estimates. No photographs
+are included in the game.
+
+서울시의 한강 교량 사진과 반포한강공원 야경을 참고해 가로등과 교량 아래 조명이
+물에 비치는 모양을 구분했습니다. 세빛섬 건물 세 동과 보행교 다섯 곳의 불빛은
+한강 수면에 함께 그립니다. 물가의 윤곽과 빛의 색, 물결에 퍼지는 정도는 추정값입니다.
+게임에는 사진을 사용하지 않았습니다.
+
 [Dangsan Railway Bridge](https://commons.wikimedia.org/wiki/File:Dangsan_Railway_Bridge_Night_View.jpg)
 shows blue light along the deck and amber light on its piers.
 [Yeouido from Dongjak Bridge](https://commons.wikimedia.org/wiki/File:Yeouido_seen_from_Dongjak_Bridge_at_night_20240115_02.jpg)

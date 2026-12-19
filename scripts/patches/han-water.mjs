@@ -5,7 +5,7 @@
 import {readFileSync,writeFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import {pathToFileURL} from 'node:url';
-import {halls} from '../../src/landmarks/sebit-site.js';
+import {halls,spans} from '../../src/landmarks/sebit-site.js';
 
 const beamVertex=`
 attribute vec3 axis;
@@ -41,7 +41,7 @@ void main(){
   vec4 w=modelMatrix*vec4(position,1.);
   vW=w.xyz;
   // Ordered west to east. Reduce 24 spans to three local candidates
-  // in each fragment using the 102 original river vertices as anchors.
+  // in each fragment using the river vertices as anchors.
   float best=1.e8;
   vIndex=0.;
   for(int i=0;i<NB;i++){
@@ -82,22 +82,58 @@ void skyline(inout vec3 col,vec4 b,vec3 tint,vec2 view,float slope,vec2 wave,flo
   vec3 night=tint*(.035+glow*glow*(.24+.24*S(.7,1.,head)));
   col=mix(col,mix(day,night,S(.16,.99,uF.z)),mask*glass);
 }
-// Approximate the three illuminated curved facades. Intersect the reflected
-// ray with each ellipse in its own axes, then break up the bands with ripples.
-vec3 sevit(vec2 p,vec2 view,float slope,vec2 wave,vec2 axis,vec2 radii,float height){
+// Project a broken image of each facade along the reflected sightline.
+// Angular panel spacing follows the glazing atlas in bake-sebit.mjs. The
+// smooth colour across panes estimates the optical spread on rough water.
+void sevit(inout vec3 light,inout float nearest,vec2 p,vec2 view,float slope,
+           vec2 ripple,vec2 axis,vec2 radii,float height,float bays){
   mat2 basis=mat2(axis,vec2(-axis.y,axis.x));
-  vec2 q=(p+wave*3.5)*basis/radii, v=view*basis/radii;
+  vec2 q=(p+ripple*.92)*basis/radii, v=view*basis/radii;
   float a=dot(v,v), b=dot(q,v), det=b*b-a*(dot(q,q)-1.);
-  if(det<=0.||b>=0.)return vec3(0.);
+  if(det<=0.||b>=0.)return;
   float t=(-b-sqrt(det))/a;
-  float y=t*slope+wave.y*min(12.,3.+t*.08);
-  float mask=S(-.5,4.,y)*(1.-S(height*.73,height*1.3,y))*S(0.,.24,det/a);
+  if(t<0.||t>nearest)return;
+  nearest=t;
+  float spread=min(8.,1.+t*.083);
+  float y=t*slope+ripple.y*spread;
+  float head=height-1.95;
+  float mask=S(0.,2.6,y)*(1.-S(head*.76,height+spread,y))*S(0.,.13,det/a);
   vec2 hit=q+t*v;
-  float h=4.03+1.15*sin(4.*hit.x+hit.y+.16*y)+.68*cos(hit.y*5.-y*.4);
+  float angle=mod(atan(hit.y,hit.x)+6.2831853,6.2831853);
+  // Only Solvit's glass crescent is backlit.
+  if(bays<40.){
+    mask*=S(1.56,1.87,angle)*(1.-S(5.39,5.71,angle));
+    angle=(angle-1.7)*1.632;
+  }
+  float phase=angle*(bays/64.);
+  float row=256.-clamp(y-1.95,0.,19.)*9.143;
+  float h=4.03+1.2*sin(phase*2.+row*.032)+.7*cos(row*.052-phase*3.);
   vec3 hue=.5+.5*cos(vec3(h)-vec3(0.,2.094,4.189));
-  hue=mix(vec3(.74,.46,.21),hue*hue,S(3.,7.,y));
-  float glint=S(-.15,.64,wave.x+.4*wave.y);
-  return hue*mask*(.055+.52*glint*glint);
+  vec3 lobby=vec3(1.,.66,.29)*(.17+.62*S(-.3,.5,cos(phase*9.-1.)));
+  hue=mix(lobby,hue*hue+.014,S(4.,7.,y));
+  float glint=S(-.41,.69,ripple.x*.73+ripple.y*.6);
+  float transom=.25+.75*S(-.6,.52,cos(phase*14.+.7*ripple.x));
+  light=hue*mask*transom*(.16+1.02*glint*glint);
+}
+// One edge of a footbridge faces the observer. Use the actual lamp spacing
+// and deck slope, with a wider reflection at shallow viewing angles.
+vec3 walkway(vec2 p,vec2 axis,vec3 deck,vec2 view,float slope,vec2 ripple,float nearest){
+  vec2 n=vec2(-axis.y,axis.x);
+  float side=dot(n,p), across=dot(n,view);
+  if(side*across>=0.||abs(across)<.035)return vec3(0.);
+  float t=(abs(side)-deck.y)/abs(across);
+  if(t<0.||t>min(nearest,115.))return vec3(0.);
+  float s=dot(p+view*t,axis)+ripple.x*min(1.5,.22+t*.022);
+  if(s<0.||s>deck.x)return vec3(0.);
+  float height=1.95+deck.z*s;
+  float spread=.5+t*.089;
+  float y=t*slope-height+ripple.y*spread;
+  float bulb=abs(mod(s,6.)-3.);
+  float core=1.-S(.045,.28+min(1.1,t*.014),bulb);
+  float d=(y-1.43)/spread, edge=(y+.12)/spread;
+  float ends=S(0.,3.,min(s,deck.x-s))*S(.035,.26,abs(across));
+  float spill=ends*(.12/(1.+edge*edge)+core/(1.+d*d));
+  return vec3(1.,.65,.3)*spill*(.4+S(-.38,.48,ripple.x))*(1.-S(62.,115.,t));
 }
 void main(){
   float t=uF.x,dm=length(cameraPosition-vW),a=.52;
@@ -188,7 +224,9 @@ SEVIT
     vec3 hue=rail?vec3(.079,.64,1.):uP[i];
     if(b.w<0.||(legacy&&b.w>0.))hue=C(abs(mod((span-b.x)/(b.y-b.x)*5.1+vec3(0.,4.,2.),6.)-3.)-1.);
     float width=rail?40.:52.;
-    float dx=span-b.x+wave.x*min(rail?9.:18.,2.4+.059*along);
+    float caps=0.;
+    if(dm<380.)caps=(vn(vW.xz*2.73+vec2(t,-.86*t)).x-.5)*(1.-S(95.,380.,dm));
+    float dx=span-b.x+(wave.x+.32*(spk-.5)+.07*dot(g,view)+caps*.87)*min(rail?9.:18.,2.4+.059*along);
     float bulb=abs(fract((dx-(rail?0.:18.))/width+.5)-.5)*width;
     float fleck=(1.-S(0.,3.2+aa,bulb));
     float projection=mix(.24,1.,line)*(.47+.53*line);
@@ -219,7 +257,25 @@ SEVIT
         fleck=mix(fleck,fan,.55);
       }
     }
-    shine+=smear*(direct+lamps*fleck*(.24+.96*flutter)*lamp);
+    // Seongsan has seven crescent arches. The lamps are 20 m from
+    // each springing, with a softer amber wash over the intervening steel.
+    if(abs(o.x-SEONGSAN_X)<1.){
+      float run=dx-24., pitch=120.;
+      float foot=abs(mod(run+60.,pitch)-60.);
+      float hot=1.-S(1.3,9.+aa,abs(foot-20.));
+      float arch=S(-6.,8.,run)*(1.-S(832.,846.,run));
+      float band=1.-S(.49*level+spread,1.26*level+spread,y);
+      float spill=(.11+.59*hot+.58*flutter*flutter)*(1.-S(23.,65.,foot));
+      direct=mix(direct,vec3(1.,.31,.034)*spill,arch*band);
+    }
+    // Separate the white deck lamps from the light under the girders.
+    // Capillary ripples break the long streaks into shorter highlights.
+    float grain=S(.25,.91,spk+.29*wave.y+.17*dot(g,view)+caps*.72);
+    float pin=1.-S(.19,1.2+aa+min(4.,along*.013),bulb);
+    vec3 white=mix(vec3(1.,.84,.64),vec3(.83,.93,1.),float(!rail));
+    float fall=1./(1.+phase*phase*.33);
+    shine+=smear*S(-6.,14.,dist)*(direct*(.37+.75*grain)+lamps*fleck*(.12+.5*flutter)*lamp
+      +white*pin*fall*(.046+.68*grain*grain));
   }
   col*=1.-.39*shade;
   // Smooth saturated specular peaks to keep some colour at bright centres.
@@ -234,9 +290,10 @@ SEVIT
 const json=path=>JSON.parse(readFileSync(new URL('../../public/'+path,import.meta.url)));
 export function hanWater(){
   const {origin}=json('chunks/manifest.json');
-  const {bridges,packed}=json('data/han-river.json');
+  const {bridges,packed,spine}=json('data/han-river.json');
   const key=bridges.findIndex(([name])=>name==='한강대교');
   const nodeul=packed[key]?.[2];
+  const seongsan=packed[bridges.findIndex(([name])=>name==='성산대교')][2];
   assert.ok(Number.isFinite(nodeul) && packed.filter(q=>Math.abs(q[2]-nodeul)<1).length===1);
   const {landmarkDemY,heroLandmarks}=json('data/world-static.json');
   const {farShapes,meta}=json('data/landmarks-meta.json');
@@ -260,16 +317,36 @@ export function hanWater(){
   const city='if(glass>.001){if(vW.x<1600.&&vW.x> -8200.){'+west.join('')+'}else if(vW.x>6200.&&vW.x<15300.){'+east+'}}\n';
   const island=heroLandmarks.find(m=>m.id==='sebit');
   const centre=[(island.lon-origin.lon)*origin.kx,(origin.lat-island.lat)*origin.kz].map(number);
-  const lights=halls.map(([x,z,a,b,t,h])=>{
+  const lights=halls.map(([x,z,a,b,t,h],i)=>{
     const axis=[Math.cos(t),Math.sin(t)].map(n=>n.toFixed(5));
-    return `    shine+=sevit(site-vec2(${number(x)},${number(z)}),view,slope,wave,vec2(${axis}),vec2(${number(a)},${number(b)}),${number(h+1.95)});`;
+    const bays=[88,72,36][i];
+    return `    sevit(shine,nearest,site-vec2(${number(x)},${number(z)}),view,slope,ripple,vec2(${axis}),vec2(${number(a)},${number(b)}),${number(h+1.95)},${bays}.);`;
+  }).join('\n');
+  const walk=spans.map(({at,len,w,h})=>{
+    const start=at(0,0), axis=at(len,0).map((v,i)=>((v-start[i])/len).toFixed(6));
+    return `    shine+=walkway(site-vec2(${start.map(number)}),vec2(${axis}),vec3(${number(len)},${number(w/2)},${h(1).toFixed(6)}),view,slope,ripple,nearest);`;
   }).join('\n');
   const sevit=`  vec2 site=vW.xz-vec2(${centre});
-  if(uF.z>.01 && dot(site,site)<160000. && dm<1800.){
+  if(uF.z>.01 && dot(site,site)<160000. && dm<1800. && eye>.01){
+    // The standard 18 percent bank blend covers the whole Banpo inlet.
+    // Fade at the actual edge of the ribbon and keep the terrain depth test.
+    float radius=length(site);
+    ea=mix(ea,max(ea,S(-.089,-.052,vU)),(1.-S(165.,270.,radius))*uF.z);
+    vec2 chop=vn(vW.xz*2.9+vec2(t*1.75,-t*1.85)).yz;
+    vec2 ripple=wave+vec2(spk-.5,dot(g,view)*.21)+chop*.51;
+    float nearest=500.;
 ${lights}
-    shine*=ea*(1.-S(180.,400.,length(site)))*(1.-S(1000.,1800.,dm));
+    if(radius<240.){
+${walk}
+    }
+    shine*=(1.-S(180.,400.,radius))*(1.-S(1000.,1800.,dm));
   }`;
-  return {v:vertex, f:common+city+bridge.replace('SEVIT',sevit).replace('NODEUL_X','('+number(nodeul)+')'), beam:[beamVertex,beamFragment]};
+  // The Banpo shore bows past the coarse river edge. Add a single fan
+  // triangle under the dry bank, sharing the two original shore vertices.
+  const segment=spine.findIndex((p,i)=>p[1]<=island.lon && spine[i+1]?.[1]>island.lon);
+  assert.ok(segment>=0);
+  const bank=[2*segment,+centre[0],+centre[1]+180];
+  return {bank, v:vertex, f:common+city+bridge.replace('SEVIT',sevit).replace('NODEUL_X','('+number(nodeul)+')').replace('SEONGSAN_X','('+number(seongsan)+')'), beam:[beamVertex,beamFragment]};
 }
 if(process.argv[1] && pathToFileURL(process.argv[1]).href===import.meta.url){
   const url=new URL('../../public/data/streamer-shaders.json',import.meta.url);
