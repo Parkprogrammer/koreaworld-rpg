@@ -1486,6 +1486,36 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
     }
     return best;
   }
+  // [BLDG-A] V51 container truck route: metres to the trip target from each node over the open regional c 0..2 edges (backward
+  // Dijkstra, one field per target, dropped when the graph changes). On the one-way carriageways a truck that only took the edge
+  // heading most towards its target drove away from it half the time (Gamman 52 %); trucks follow the road route as drivers do
+  const portFld = new Map(); let portFldN = -1, portFldD = 0;
+  function portField(t) {
+    let live = 0; for (let i = 0; i < edges.length; i += 97) live += edges[i].dead ? 1 : 0;
+    if (portFldN !== edges.length || portFldD !== live) { portFld.clear(); portFldN = edges.length; portFldD = live; }
+    const key = t[0] + ',' + t[1]; let F = portFld.get(key); if (F) return F;
+    F = new Map(); portFld.set(key, F);
+    const inE = new Map(); let n0 = -1, bd = Infinity;
+    for (const e of edges) {
+      if (e.dead || !e.kr || e.c > 2 || e.cf) continue;
+      const a = inE.get(e.v); if (a) a.push(e); else inE.set(e.v, [e]);
+      const n = nodes[e.v], d = (n[0] - t[0]) ** 2 + (n[1] - t[1]) ** 2; if (d < bd) { bd = d; n0 = e.v; }
+    }
+    if (n0 < 0) return F;
+    // the target is often past the loaded graph (an IC 4 km off): every node starts at 1.4 x its straight line to the target (a typical
+    // road detour factor, estimate), so the field is the best road route to a node plus the rest as the crow flies times 1.4
+    const H = [];
+    for (const u of inE.keys()) { const n = nodes[u], d0 = 1.4 * Mhypot(n[0] - t[0], n[1] - t[1]); F.set(u, d0); H.push([d0, u]); }
+    H.sort((a, b) => a[0] - b[0]);
+    while (H.length) {
+      const [d, u] = H[0], last = H.pop();
+      if (H.length) { H[0] = last; for (let i = 0; ;) { const l = i * 2 + 1, r = l + 1; let m = i; if (l < H.length && H[l][0] < H[m][0]) m = l; if (r < H.length && H[r][0] < H[m][0]) m = r; if (m === i) break; [H[i], H[m]] = [H[m], H[i]]; i = m; } }
+      if (d > F.get(u)) continue;
+      for (const e of inE.get(u) || []) { const nd = d + e.L; if (nd < (F.get(e.u) ?? Infinity)) { F.set(e.u, nd); H.push([nd, e.u]); for (let i = H.length - 1; i; ) { const p = (i - 1) >> 1; if (H[p][0] <= H[i][0]) break; [H[p], H[i]] = [H[i], H[p]]; i = p; } } }
+    }
+    return F;
+  }
+
   function routeSuccessor(route, ag, cur, ok) {
     const seq = route?.seq;
     if (!seq) return;
@@ -1561,10 +1591,15 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
       const e = edges[eid];
       return e.v !== cur.u && e.kr && e.c <= portMax && !(ok && !ok(e)) && !e.cf;
     });
+    // route field of a container truck's trip: the best exit's metres to go, so the others score by how much longer they are
+    const pF = pT ? portField(pT) : null;
+    let pMin = Infinity, pFw = Infinity; if (pF) for (const eid of nd[3]) { const c = edges[eid], f = pF.get(c.v); if (f != null && c.kr && c.c <= 2 && !c.cf) { pMin = Mmin(pMin, f + c.L); if (c.v !== cur.u) pFw = Mmin(pFw, f + c.L); } }
+    // a truck heading away from its target turns back at a junction (3 or more arms) when every way on is 100 m longer (a U-turn costs about that much time)
+    const pTurn = pMin < Infinity && pFw - pMin > 100 && nd[3].length >= 3;
     for (const eid of nd[3]) {
       const c = edges[eid];
       if (portMax >= 0 && (!c.kr || c.c > portMax) ||
-          c.v === cur.u && nOpen > 1 && !ag.pursuit && (portMax < 0 || portForward) ||
+          c.v === cur.u && nOpen > 1 && !ag.pursuit && (portMax < 0 || portForward) && !pTurn ||
           ok && !ok(c) || c.cf && !cur.cf && !ag.isBus || nOpen > 1 && noHw(ag, c)) continue;
       // Following the tangent indefinitely can trap a vehicle inside a ring.
       let sc = (cur.ring ? 0 : cur.dx1*c.dx0 + cur.dz1*c.dz0) + (ag.isBus ? (c.b ? 1.8 : -1.5) : ag.hw ? (c.c ? -2 : 2) : ag.fz === 'rural' ? (c.c >= 4 ? 2 : -2) : c.c <= 3 ? 0.35 : 0) + (hashSeed(c.krSeed ?? c.id, ag.slot + Mfloor(simTime)) - 0.5) * 0.55;
@@ -1584,7 +1619,8 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
       // [BLDG-A] V51 container truck: keeps to regional c 0..2 roads and takes the edge heading most towards its trip target
       if (ag.fz === 'port') {
         sc += c.kr && c.c <= (pT ? 2 : 0) ? 1 : -4; /* 항만 밖은 고속도로 화물(freight.js haulOn) */
-        if (pT) { const k = c.pts.length, hx = c.pts[k - 2] - c.pts[0], hz = c.pts[k - 1] - c.pts[1], tx = pT[0] - c.pts[0], tz = pT[1] - c.pts[1]; sc += 1.5 * (hx * tx + hz * tz) / ((Mhypot(hx, hz) || 1) * (Mhypot(tx, tz) || 1)); }
+        if (pT && pMin < Infinity) { const f = pF.get(c.v); sc -= f == null ? 6 : Mmin(6, (f + c.L - pMin) / 60); }
+        else if (pT) { const k = c.pts.length, hx = c.pts[k - 2] - c.pts[0], hz = c.pts[k - 1] - c.pts[1], tx = pT[0] - c.pts[0], tz = pT[1] - c.pts[1]; sc += 1.5 * (hx * tx + hz * tz) / ((Mhypot(hx, hz) || 1) * (Mhypot(tx, tz) || 1)); }
       }
       if (ag.pursuit) {
         // 추격 순찰차: 플레이어 쪽으로 향하는 길을 고른다(유턴 허용).

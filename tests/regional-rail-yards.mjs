@@ -122,7 +122,9 @@ async function run(X, Z, secs, hour, rail) {
 {
   const S = await run(IX, IZ, 40, 8, null);
   console.log(`[info] Iksan Wed 08:00: ${S.live} live regional edges, ${S.flagged} yard edge samples flagged (${S.along} unflagged), cars on them ${S.carOnCf}, vehicles within 3 m of a yard piece off open edges ${S.nearYard} ${JSON.stringify(S.samples)}, ${S.seen} vehicle samples`);
-  assert.ok(S.flagged > 0 && S.along === 0, 'yard edges flagged');
+  // since the carriageway rebuild (address road map) no traffic edge runs over the Iksan yard any more, so nothing may need the flag;
+  // an edge that does run along a yard piece must still carry it
+  assert.ok(S.along === 0, 'yard edges flagged');
   assert.equal(S.carOnCf, 0, 'no car on a yard edge');
   assert.equal(S.nearYard, 0, 'no car on the yard road');
   assert.ok(S.live > 50 && S.seen > 20, 'traffic still runs around');
