@@ -148,7 +148,7 @@ try {
     assert.equal(gap(4,0), -.59, '차체가 붙어 있을 때 재출발 금지');
   }
   await loadFleetTrafficPack('models/traffic-pack.fmb');
-  globalThis.__game = { env: { tod: 'noon' }, weekday: 3 }; // a fixed weekday: the thresholds were tuned on weekday traffic and failed every Saturday and Sunday
+  globalThis.__game = { env: { tod: 'noon' } };
   const place = n => { const p = manifest.places.find(q => q.name === n); assert.ok(p, `place ${n}`); return [p.x, p.z]; };
   const st = { pos: new THREE.Vector3(), mode: 'drive', yaw: 0, vy: 0, onGround: true, car: null };
   // 골목 경로용: 실제 Near 청크의 그려진 도로선(고가 제외, 시험에서는 고가 간선을 따로 만들지 않는다)
