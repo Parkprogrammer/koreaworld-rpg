@@ -172,7 +172,8 @@ export async function createLife({ G = window.__game, toast = t => G?.toast?.(t)
   // 폰 앱
   const app = { id: 'life', e: '🙂', l: '생활', c: '#db2777', render: ui => {
     const s = moodScore(), m = moodOf(s), a = J.asp.find(x => x[0] === sv.asp), op = t => () => { ui.close?.(); show(t); };
-    return ui.card(`${m[1]} ${m[2]}`, ui.m(J.needs.map(([k, i, l]) => `${i} ${l} ${sv.n[k].toFixed(0)}`).join(', ')))
+    return ui.card(`${m[1]} ${m[2]}`, '') + ui.card('', J.needs.map(([k, i, l]) =>
+      `<label class=need><span>${i} ${l}</span><meter min="0" max="100" value="${sv.n[k]}"></meter><b>${sv.n[k].toFixed(0)}</b></label>`).join(''))
       + (a ? ui.card(`${a[1]} ${a[2]}`, ui.m(fill(T.stage, { k: min(sv.ast + 1, a[5].length), c: metric(a[4]), g: a[5][min(sv.ast, a[5].length - 1)] }))) : '')
       + ui.btn('🙂 나의 생활 열기', op('me'), 'g') + ui.btn('🏡 우리 집 꾸미기', op('home'), 'k') + ui.btn('🌟 인생 목표', op('goal'), 'k') + ui.note(`💖 ${round(sv.hp)}. 컴퓨터에서는 Shift+J 로도 엽니다.`);
   } };

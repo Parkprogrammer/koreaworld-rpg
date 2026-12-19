@@ -381,7 +381,8 @@ export async function createGov(G = window.__game) {
   // 휴대폰 앱: 지금 있는 구 요약과 대시보드 열기 (phone.js 의 G.phoneApps 계약)
   const app = { id: 'gov', e: '🏛️', l: '시정', c: '#0f766e', render: ui => {
     const gi = playerGu(), e = gi >= 0 ? now.gus[gi] : null, c = now.city, op = t => () => { ui.close?.(); show(t, gi); };
-    return ui.card(`🏛️ ${e ? esc(e.name) : '서울특별시'}`, ui.m(e ? `만족도 ${e.sat.toFixed(0)}, 모형 지지율 ${pc(e.approval)}${e.top ? `, 주요 불만 ${COMPLAINT[e.top]}` : ''}` : `만족도 ${c.sat}, 모형 지지율 ${pc(c.approval)}`))
+    const rating = e ? e.sat.toFixed(0) : c.sat;
+    return ui.card(`🏛️ ${e ? esc(e.name) : '서울특별시'}`, `<strong class=gov-rating>${rating} / 100</strong><meter min=0 max=100 value=${rating}></meter>` + ui.m(e ? `만족도 ${e.sat.toFixed(0)}, 모형 지지율 ${pc(e.approval)}${e.top ? `, 주요 불만 ${COMPLAINT[e.top]}` : ''}` : `만족도 ${c.sat}, 모형 지지율 ${pc(c.approval)}`))
       + ui.card('서울 전체', ui.m(`만족도 ${c.sat}, 모형 지지율 ${pc(c.approval)}, 평균 통근 ${c.commuteMin}분`))
       + ui.btn('📊 우리 구 대시보드', op('gu'), 'g') + ui.btn('🧪 정책 실험실', op('lab'), 'k') + ui.btn('🗺️ 서울 25개 구 비교', op('city'), 'k')
       + ui.note('가상 시정 시뮬레이션입니다. 컴퓨터에서는 Shift+I 로도 엽니다.');
