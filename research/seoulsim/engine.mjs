@@ -274,8 +274,15 @@ class PairTable {
 }
 
 // 4. Simulation -------------------------------------------------------------------------------------
+// Residents away from Seoul for a whole weekend (trips, family visits). Without it the weekend living population was 2.2 to
+// 4.5% too high at every hour, 03:00 included, because the resident level comes from weekdays. 0.03 is fitted to the weekend
+// cells of the 13 even index districts (estimate, no published share used); the 12 held out districts improve too
+// (docs/research/frontiers/findings/2026-12-20-weekend-away.md). Simplification: only district presence leaves; the agent's
+// trips, time use and contacts for that weekend are still counted.
+export const WEEKEND_AWAY = 0.03;
+const awayWeekend = (P, i, week, share) => share > 0 && !P.ext[i] && h32(P.seeds[i], week, 91) / 4294967296 < share;
 export function simulate(W, P, inputs, opt = {}) {
-  const days = opt.days ?? 7, startDow = opt.startDow ?? 0, wfh = opt.wfh ?? 0, ct = inputs.targets.contacts, N = P.N, B = AGE_BANDS.length, G = W.G, L = LAYERS.length;
+  const days = opt.days ?? 7, startDow = opt.startDow ?? 0, wfh = opt.wfh ?? 0, away = opt.weekendAway ?? WEEKEND_AWAY, ct = inputs.targets.contacts, N = P.N, B = AGE_BANDS.length, G = W.G, L = LAYERS.length;
   const SV = schedView(W, P), seg = new Float32Array(SEG * MAX_SEG), out = [0, 0];
   const loc = new Uint16Array(24 * N), act = new Uint8Array(24 * N);
   // accumulators
@@ -309,7 +316,8 @@ export function simulate(W, P, inputs, opt = {}) {
     // optional observer: hourly chunk (loc) and activity (act) of every agent for this day, read only (research/seoulsim/social.mjs)
     opt.onDay?.(d, weekend, loc, act);
     // presence per district (inbound commuters count only while inside Seoul)
-    for (let h = 0; h < 24; h++) for (let i = 0; i < N; i++) { const a = act[h * N + i]; if (P.ext[i] && a === ACT.HOME) continue; const g = W.gu[loc[h * N + i]]; if (g >= 0) presence[dt][g][h] += P.scale; }
+    const wk = Math.floor((startDow + d) / 7);
+    for (let h = 0; h < 24; h++) for (let i = 0; i < N; i++) { const a = act[h * N + i]; if (P.ext[i] && a === ACT.HOME) continue; if (weekend && awayWeekend(P, i, wk, away)) continue; const g = W.gu[loc[h * N + i]]; if (g >= 0) presence[dt][g][h] += P.scale; }
     // household layer: co-present at home while awake (07 to 23) at least one hour
     for (let hId = 0; hId + 1 < P.hhStart.length; hId++) {
       const s = P.hhStart[hId], e = P.hhStart[hId + 1];
