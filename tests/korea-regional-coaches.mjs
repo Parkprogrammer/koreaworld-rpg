@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import * as THREE from 'three';
-import { CHUNK_SIZE, decodeChunk } from '../src/chunk-format.js';
+import { CHUNK_SIZE, decodeChunk, RFLAG_ONEWAY, RFLAG_BRIDGE } from '../src/chunk-format.js';
 import { createKoreaStreamer } from '../src/korea-stream.js';
 import { setTrafficMeta } from '../src/props/streetlights.js';
 import { loadTrafficPack } from '../src/fleet/models.js';
@@ -32,7 +32,7 @@ const ctx = Math.floor(X / CHUNK_SIZE), ctz = Math.floor(Z / CHUNK_SIZE), full =
 for (let dz = -3; dz <= 3; dz++) for (let dx = -3; dx <= 3; dx++) {
   const d = decodeChunk((await kr.buildChunk(ctx + dx, ctz + dz)).raw);
   // streamer roadSegs shape: { c, w, o, pts: [[x, z], ...] }
-  full.set((ctx + dx) + ',' + (ctz + dz), d.roads.map(r => { const pts = []; for (let i = 0; i < r.pts.length; i += 2) pts.push([r.pts[i], r.pts[i + 1]]); return { c: r.c, w: r.w, o: r.flags & 1 ? 1 : 0, pts }; }));
+  full.set((ctx + dx) + ',' + (ctz + dz), d.roads.map(r => { const pts = []; for (let i = 0; i < r.pts.length; i += 2) pts.push([r.pts[i], r.pts[i + 1]]); return { c: r.c, w: r.w, o: r.flags & RFLAG_ONEWAY ? 1 : 0, f: r.flags, bridge: !!(r.flags & RFLAG_BRIDGE), pts }; }));
 }
 const nRoads = [...full.values()].reduce((s, a) => s + a.filter(r => r.c <= 4).length, 0);
 assert.ok(nRoads > 500, `real Yuseong near chunks carry city roads (${nRoads})`);

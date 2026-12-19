@@ -20,6 +20,10 @@ Open search (`/`) with an empty field and choose **More sights** in the North Ko
 
 Trams in Pyongyang, Wonsan and Chongjin use track geometry and stops from ten directional OpenStreetMap route relations. Car bodies, frequency, speed and dwell time are visual estimates. Service availability and schedules are unverified.
 
+**보통강 만수교** 부근에서 평양 8번 무궤도전차가 다닌다. 황금벌과 개선문 사이의 [한 방향](https://www.openstreetmap.org/relation/11304313)과 [반대 방향](https://www.openstreetmap.org/relation/11375858)에 표시된 16개 정차 지점과 전차선이 있는 도로를 따랐다. [2019년 사진](https://commons.wikimedia.org/?curid=141031332)을 참고했다. 두 집전봉은 각각 전선을 따라가고, 급커브에서는 앞바퀴가 서로 다른 각도로 돌아간다. 노선 근처에 가야 차량과 전선이 로드된다. 차종과 배차, 정차 시간, 전선의 위치와 지주 높이는 추정이다. 탑승 기능은 없다.
+
+Near **Mansu Bridge over the Pothong River**, look for route 8 between Hwanggumbol and Kaeson. It follows wired roads and 16 stops in the two mapped directions. Each trolley pole tracks a separate conductor. The two front wheels steer through different angles at the terminals. Cars and wires load only near the route. The exterior draws on a 2019 photograph. The vehicle type in service, frequency, dwell time, wire alignment and support heights are inferred. The vehicles are scenery and cannot be boarded.
+
 OpenStreetMap에서 지붕이 표시된 승강장 319곳 중 보도와 지형을 확인할 수 있는 207곳에 차양을 세웠다. 무궤도전차 표시는 119곳, 버스 표시는 88곳이며 의자가 기록된 다섯 곳에는 긴 의자도 놓았다. [평양 정면 사진](https://commons.wikimedia.org/?curid=31721003), [모퉁이 사진](https://commons.wikimedia.org/?curid=179205627)과 [거리의 두 칸 차양](https://www.tongilnews.com/news/articleView.html?idxno=124787)을 바탕으로 외형을 추정했다. 풍경화는 직접 그렸다. 정류소와 가까워지면 그림과 모형을 불러온다.
 
 Of 319 explicitly roofed platforms on OpenStreetMap, 207 had room for shelters on the sampled ground. Of these, 119 carry a trolleybus tag and 88 a bus tag. Five have a mapped bench. The linked images inform the two frame styles. The paintings are original. The layout and materials are estimates and give no indication of current service. Geometry and artwork load only near relevant cells.
@@ -56,9 +60,9 @@ The [site guide](NORTH_HERITAGE.md) lists search names and photographic referenc
 
 The [reference list](NORTH_REFERENCES.csv) groups maps, photographs and survey records by site. The models focus on exteriors. Unseen elevations and details are estimates. Walk behind the signing tables at the Armistice Museum or cross the upper galleries and lower passages at Kyongsong and Jongbang.
 
-박연폭포, 구룡폭포, 옥류동, 룡연폭포, 울림폭포, 수양산폭포와 리명수폭포는 가까이 다가가면 물줄기가 움직인다. 사진에서 보이는 바위와 물길을 따라 그렸고 물이 떨어지는 속도와 수량은 추정했다. 기기에서 동작 줄이기를 켜면 같은 물줄기를 정지 상태로 볼 수 있다.
+박연폭포, 구룡폭포, 옥류동, 룡연폭포, 울림폭포, 수양산폭포, 리명수폭포와 비봉폭포는 가까이 다가가면 물줄기가 움직인다. 사진에서 보이는 바위와 물길을 따라 그렸고 물이 떨어지는 속도와 수량은 추정했다. 기기에서 동작 줄이기를 켜면 같은 물줄기를 정지 상태로 볼 수 있다.
 
-The streams at Pakyon Falls, Kuryong Falls, Okryu Valley, Ryongyon Falls, Ullim Falls, Suyang Falls and Rimyongsu Falls move at close range. Photographs guide the shape of the rocks and channels. Flow speed and volume are estimates. Enabling reduced motion on the device keeps the water still.
+The streams at Pakyon Falls, Kuryong Falls, Okryu Valley, Ryongyon Falls, Ullim Falls, Suyang Falls, Rimyongsu Falls and Pibong Falls move at close range. Photographs guide the shape of the rocks and channels. Flow speed and volume are estimates. Enabling reduced motion on the device keeps the water still.
 
 ## 휴전선과 메모리 / Crossing and memory
 
@@ -73,6 +77,14 @@ Travelling from KR to KP asks for confirmation before starting the world downloa
 북한 안에서도 멀리 있는 명소는 먼저 윤곽과 충돌 경계, 보행면을 불러온다. 가까이 가면 처마, 조각과 외벽의 세부 형태를 불러온다. 발판은 그대로 유지한다. 진행 방향을 바꾸면 멀어진 건물의 세부 파일 요청을 취소하고, 남한에 돌아가면 남은 요청과 모델도 정리한다.
 
 In KP the game first loads silhouettes, collision boundaries and walking surfaces for distant sites. It fetches the detailed eaves, sculpture and facades on approach. The walking surfaces stay in place. Leaving a site cancels pending detail requests once it is out of range. Returning to KR clears the remaining requests and models.
+
+북한 명소의 도착점은 보행자를 기준으로 고른다. 캐릭터와 뒤쪽 7m 카메라 사이를 25cm마다 살펴, 지도에서 차량 통행로로 분류한 길의 가장자리에서 1.1m 이상 떨어뜨렸다. 도로 너비와 장면용 보행로의 일부는 추정치다. 류경호텔은 거리 쪽에서 현관까지 장면이 이어지도록 전망 지점 주변의 지도상 인도와 건물 앞마당에 각각 산책길을 뒀다.
+
+Walking views are sampled at 25 cm intervals along the 7 m camera arm. The player and camera stay at least 1.1 m outside the mapped motor-road edges. Some widths and pedestrian paths are estimates. The Ryugyong Hotel has separate walks on mapped pavements by the distant viewpoint and at the entrance court.
+
+건물에서 나올 때는 카메라가 벽을 통과하지 않게 시야를 앞당긴다. 명소 주변의 벽은 64m 단위로 나눠 보관한다. 그 장소를 떠나면 해당 목록을 함께 해제한다. 높은 회랑과 다리에서는 위아래를 따로 검사한다.
+
+The walking camera moves closer when a landmark wall would obscure the character. Loaded districts keep a local index of walls in 64 m cells and release it on departure. The camera checks the vertical limits of raised galleries and bridge spans so it can still look underneath.
 
 북한의 행인은 이름, 가구나 인구 통계 없이 주변 보도와 광장을 걷는 배경 인물이다. 광장의 동선은 건물과 계단의 배치를 따라 추정했다. 차도 가장자리와 보행로 중심선 사이에 1.1m 이상을 두고, 보행 폭 안에서 단차와 충돌을 검사한다. 두만강역 앞 93호선은 폭 표기가 없어 사진의 계단과 도로 배치를 기준으로 왕복 6m로 추정했다. 보행자 수는 시간대와 화면 성능에 따라 달라지며 실제 유동 인구를 나타내지 않는다. 남한 주민에게 적용하는 생활 계획과 집계에는 포함하지 않는다.
 
@@ -106,17 +118,21 @@ The combined OSM and Overture derived vector database is available under ODbL 1.
 
 Six lanes are mapped on Ponghwa Street. One supplementary footprint extending about 8.5 m into the estimated carriageway is omitted. The 10 m satellite pixels cannot resolve the exact kerb line.
 
-건물 외곽선에서 만든 입체 1,252,439개에는 한 건물의 여러 부분도 포함된다. 지붕색은 지도에 기록된 값을 우선한다. 평양 주변의 계절별 분광 자료로 82,518개를, Sentinel-2 영상 23장의 원래 10 m 격자로 504,643개를 분류했다. 두 번째 방식은 구름, 그림자, 물, 눈 등을 거르고 65 m² 이상인 건물에서 화소 중심이 원래 외곽선과 잘라낸 부분 안에 함께 들어가야 한다. 10 m 화소 안에 지붕 두 개나 마당이 섞일 수 있다. 개성 구시가지 일부는 사진에 맞춰 회색 계열을 짙은 기와색으로 보정했다.
+건물 외곽선에서 만든 입체 1,252,391개에는 한 건물의 여러 부분도 포함된다. 지붕색은 지도에 기록된 값을 우선한다. 평양 주변의 계절별 분광 자료로 82,504개를, Sentinel-2 영상 23장의 원래 10 m 격자로 504,638개를 분류했다. 두 번째 방식은 구름, 그림자, 물, 눈 등을 거르고 65 m² 이상인 건물에서 화소 중심이 원래 외곽선과 잘라낸 부분 안에 함께 들어가야 한다. 10 m 화소 안에 지붕 두 개나 마당이 섞일 수 있다. 개성 구시가지 일부는 사진에 맞춰 회색 계열을 짙은 기와색으로 보정했다.
 
-The 1,252,439 volumes include separate parts of larger buildings. Tagged roof colours take precedence. Seasonal spectral data around Pyongyang supplied 82,518 classifications. Native 10 m pixels from 23 Sentinel-2 scenes supplied 504,643 more. The second method masks clouds, shadow, water and snow and requires at least 65 m² of roof with the pixel centre inside both the source outline and the clipped part. A pixel can still include two roofs or a yard. Some grey roofs in old Kaesong receive a darker tile colour based on street photographs.
+The 1,252,391 volumes include separate parts of larger buildings. Tagged roof colours take precedence. Seasonal spectral data around Pyongyang supplied 82,504 classifications. Native 10 m pixels from 23 Sentinel-2 scenes supplied 504,638 more. The second method masks clouds, shadow, water and snow and requires at least 65 m² of roof with the pixel centre inside both the source outline and the clipped part. A pixel can still include two roofs or a yard. Some grey roofs in old Kaesong receive a darker tile colour based on street photographs.
 
-봉분과 성터처럼 열린 공간이 있는 유적 33곳에서는 지면 높이를 맞춘 뒤에도 풀밭을 구분한다. Sentinel-2의 20m 분류 자료에서 중심을 포함해 주변 5 × 5칸 전체가 식생 또는 비식생 육지로 판독된 장면을 쓴다. 중심과 총 18칸 이상에서 식생이 확인된 적이 있는 32곳 81개 구역에 `grassEstimated`를 표시했다. 이 값은 계절에 따라 달라질 수 있다. 잔디, 나무, 농작물을 가리거나 실제 경계를 복원할 해상도는 아니다.
+태천 양화사 연못가와 백마산성 현충사의 비탈은 같은 표면을 계절별로 다르게 그린다. 위도와 높이에 따라 가을에는 풀이 누렇게 변한다. 눈이 쌓이면 날씨 모형이 추정한 설선 위로 150m에 걸쳐 완만한 지면부터 밝아진다. 목재, 기와와 석축의 색은 그대로 둔다. 실제 눈의 깊이를 측정한 값은 아니다.
 
-At 33 open archaeological sites, ground cover is independent of terrain grading. An eligible observation has all 25 native 20 m Sentinel-2 cells in a five by five window classified as vegetated or bare land. At least one observation needs vegetation at the centre and in at least 18 cells overall. The resulting `grassEstimated` indices cover 81 patches at 32 sites. They can reflect seasonal growth. This grid cannot distinguish lawn from trees or crops or resolve property boundaries.
+The pond bank at Yanghwa Temple and the slope at Hyonchung Shrine share the seasonal terrain treatment. Autumn grass colour follows latitude and elevation. A 150 m band above the local estimated snow line brightens gentle slopes. Real snow depth is unknown. The treatment leaves wood, tile and stone unchanged.
 
-지붕 형태 태그가 있는 입체는 7,739개다. 나머지는 건물 용도와 높이, 면적, 지붕색, 주변 약 200 m의 농지와 시가지 비율로 추정했다. 북한 건물 레코드의 13번과 14번 비트는 평지붕 및 기타, 맞배, 우진각, 둥근 지붕을 구분하고 15번 비트는 추정을 표시한다. 12번 비트는 높이 추정 여부다. 주택의 회벽, 문 색과 방향, 굴뚝, 공동주택 발코니, 전통 지붕의 세부는 외관 추정이다.
+봉분과 성터처럼 열린 공간이 있는 유적 39곳에서는 지면 높이를 맞춘 뒤에도 풀밭을 구분한다. Sentinel-2의 20m 분류 자료에서 중심을 포함해 주변 5 × 5칸 전체가 식생 또는 비식생 육지로 판독된 장면을 쓴다. 중심과 총 18칸 이상에서 식생이 확인된 적이 있는 37곳 88개 구역에 `grassEstimated`를 표시했다. 식생은 계절에 따라 달라질 수 있다. 이 해상도에서는 잔디, 나무, 농작물이나 토지 경계를 구분하기 어렵다. 함흥본궁과 선화당, 제월루와 불지암 마당의 다섯 구역은 건물 배치와 [현지 사진](NORTH_HERITAGE.md)을 참고해 잔디 범위를 추정했다. 후릉의 세 구역은 별도로 [지도에 표시된 풀밭](https://www.openstreetmap.org/way/1081893404)과 [정자각 터에서 본 비탈 사진](https://www.newsis.com/view/NISX20200512_0001022476)을 근거로 표시했다.
 
-A roof shape is tagged for 7,739 volumes. Other profiles use building type, height, area, colour and the share of cropland and built land in a roughly 200 m neighbourhood. In KP building records bits 13 and 14 distinguish flat or other, gable, hip and barrel. Bit 15 marks inferred shapes. Bit 12 records estimated height separately. Plaster, door colour and orientation, flues, balconies and tile details are estimates.
+At 39 open archaeological sites, ground cover is independent of terrain grading. An eligible observation has all 25 native 20 m Sentinel-2 cells in a five by five window classified as vegetated or bare land. At least one observation needs vegetation at the centre and in at least 18 cells overall. The resulting `grassEstimated` indices cover 88 patches at 37 sites. They can reflect seasonal growth. This grid cannot distinguish lawn from trees or crops or resolve property boundaries. Three additional patches at Hurung follow a [mapped grass polygon](https://www.openstreetmap.org/way/1081893404) and [photographs of the slope above the ritual hall site](https://www.newsis.com/view/NISX20200512_0001022476). Five more patches at Hamhung Palace, Sonhwa Hall, Jewol Pavilion and Pulji Hermitage use the building layout and [site photographs](NORTH_HERITAGE.md) as guides.
+
+지붕 형태 태그가 있는 입체는 7,737개다. 나머지는 건물 용도와 높이, 면적, 지붕색, 주변 약 200 m의 농지와 시가지 비율로 추정했다. 북한 건물 레코드의 13번과 14번 비트는 평지붕 및 기타, 맞배, 우진각, 둥근 지붕을 구분하고 15번 비트는 추정을 표시한다. 12번 비트는 높이 추정 여부다. 주택의 회벽, 문 색과 방향, 굴뚝, 공동주택 발코니, 전통 지붕의 세부는 외관 추정이다.
+
+A roof shape is tagged for 7,737 volumes. Other profiles use building type, height, area, colour and the share of cropland and built land in a roughly 200 m neighbourhood. In KP building records bits 13 and 14 distinguish flat or other, gable, hip and barrel. Bit 15 marks inferred shapes. Bit 12 records estimated height separately. Plaster, door colour and orientation, flues, balconies and tile details are estimates.
 
 [개성 골목](https://commons.wikimedia.org/?curid=39855393)에서 보이는 처마선과 목재를 참고해 기와로 추정한 지붕 중 네모난 집의 추녀 끝을 살짝 올렸다. [청산리](https://commons.wikimedia.org/?curid=31722924)와 [천삼리](https://commons.wikimedia.org/?curid=47775676)의 문틀과 문턱, [개성](https://commons.wikimedia.org/?curid=24690272)과 [원산](https://commons.wikimedia.org/?curid=31724825) 공동주택의 짧은 난간과 긴 회랑을 참고했다. 집마다 창과 계단실을 배치한 방식은 추정이다. 기와집 충돌면에서는 추녀의 작은 굴곡을 생략했다.
 
@@ -147,6 +163,7 @@ export OPENBLAS_NUM_THREADS=1
 python "$tools/sources.py"
 python "$tools/heights.py"
 python "$tools/streets.py"
+python "$tools/trolley.py"
 python "$tools/terrain.py" --jobs 2
 python "$tools/regional_roofs.py"
 python "$tools/calibrate.py"
@@ -157,6 +174,8 @@ python "$tools/shelters.py"
 node "$tools/models.mjs"
 python "$tools/transit.py"
 node "$tools/transit-models.mjs"
+node "$tools/trolley-model.mjs"
+node "$tools/trolley-profile.mjs"
 node "$tools/navigation.mjs"
 node "$tools/verify.mjs"
 ```

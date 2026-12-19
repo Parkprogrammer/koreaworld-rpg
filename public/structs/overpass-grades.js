@@ -7,6 +7,25 @@ export function deckCap([a,b], length, nearHan) {
   return ((a ?? 99) + (b ?? 99) + .05 * length) / 2;
 }
 
+// The regional DEM is an estimate of the lower surface. On a slope the
+// absolute grade filter can remove almost all the separation, especially
+// after cutting a road into short spans. Bound the rise *above the local
+// ground* by the distance to each fixed end. Do not change either joint.
+export function supportSpan(P,y,height,base) {
+  const n=P.length-1;
+  if(n<2)return;
+  const rise=i=>Math.max(0,y[i]-base-height(...P[i]));
+  const a=rise(0),b=rise(n);
+  const d=[0];
+  for(let i=1;i<=n;i++)d.push(d[i-1]+Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]));
+  for(let i=1;i<n;i++) {
+    const h=Math.min(a+.05*d[i],b+.05*(d[n]-d[i]));
+    // Round into the estimated 5.2 m plateau over the last 24 m.
+    const floor=h<=4.6?h:h>=5.8?5.2:5.2-(5.8-h)**2/2.4;
+    y[i]=Math.max(y[i],height(...P[i])+base+floor);
+  }
+}
+
 // Keep both joints intact. Approach the requested height from both ends before
 // the worker rounds the grade changes on its uniform 3 m grid. A short segment
 // whose two fixed endpoints require a steeper grade gets a straight transition.

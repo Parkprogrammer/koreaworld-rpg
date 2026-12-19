@@ -64,7 +64,7 @@ async function createChecker(workerPath, sigFilter, fixtures = {}) {
   globalThis.self = { postMessage: m => { lastMsg = m; }, location: { href: pathToFileURL(workerPath).href } }; // 병합: main 워커 init이 self.location 기준 데이터 fetch(노드 file: fetch 실패는 워커가 무시)
   globalThis.postMessage = (...a) => globalThis.self.postMessage(...a); // 6c7b890f: 워커가 전역 postMessage를 씀, 목은 self로 보냄
   await import(pathToFileURL(workerPath).href);
-  const send = msg => { lastMsg = null; self.onmessage({ data: msg }); return lastMsg; };
+  const send = async msg => { lastMsg = null; await self.onmessage({ data: msg }); return lastMsg; };
 
   const manifest = JSON.parse(fs.readFileSync(path.join(CHUNK_DIR, 'manifest.json'), 'utf8'));
   const ab = file => { const b = fs.readFileSync(file); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); };
@@ -76,7 +76,7 @@ async function createChecker(workerPath, sigFilter, fixtures = {}) {
   const tables = fixtures.sourceDir
     ? JSON.parse(fs.readFileSync(path.join(ROOT, 'dist/data/worker-tables.json'), 'utf8'))
     : fs.existsSync(tablesFile) ? (await import(pathToFileURL(tablesFile).href)).WORKER_TABLES : undefined;
-  send({ type: 'init', grid: manifest.grid, overview: OV, roofPalette: ROOF_PALETTE, tables, hanBridges: fixtures.hanBridges });
+  await send({ type: 'init', grid: manifest.grid, overview: OV, roofPalette: ROOF_PALETTE, tables, hanBridges: fixtures.hanBridges });
   const tileTpl = manifest.terrain?.template || 'chunks/height_{tx}_{tz}.bin';
   const tileCache = new Map(); // 같은 1000m DEM 타일(청크 2×2)을 다시 읽고 디코딩하지 않게
 
@@ -134,7 +134,7 @@ async function createChecker(workerPath, sigFilter, fixtures = {}) {
   }
 
   // 한 청크 검사 → { name, ok, err?, detTris, wallTris, orphanVerts, bySig:{type:{sig:n}}, samples:{type:[...]} }
-  return function checkChunk(name, hashLod) {
+  return async function checkChunk(name, hashLod) {
     const tStart = performance.now();
     const out = { name, ok: false, detTris: 0, wallTris: 0, orphanVerts: 0, bySig: {}, samples: {} };
     for (const t of TYPES) { out.bySig[t] = {}; out.samples[t] = []; }
@@ -158,7 +158,7 @@ async function createChecker(workerPath, sigFilter, fixtures = {}) {
       if (tileCache.size > 16) tileCache.delete(tileCache.keys().next().value);
     }
     const tb = performance.now();
-    const res = send({ type: 'build', id: 1, key: name, lod: hashLod || 'near', buffer: buf, demBuf: tc.raw ? tc.raw.slice(0) : null });
+    const res = await send({ type: 'build', id: 1, key: name, lod: hashLod || 'near', buffer: buf, demBuf: tc.raw ? tc.raw.slice(0) : null });
     out.buildMs = performance.now() - tb;
     if (!res || res.type !== 'built') { out.err = res?.message || '응답 없음'; return out; }
     if (hashLod) {
@@ -252,9 +252,11 @@ function sig(n) {
 // ════════════════ worker_threads 자식: 청크 이름을 받아 결과를 돌려줌 ════════════════
 if (!isMainThread) {
   const check = await createChecker(workerData.workerPath, workerData.sigFilter);
-  parentPort.on('message', m => {
+  parentPort.on('message', async m => {
     if (m === null) { parentPort.close(); return; }
-    parentPort.postMessage(m.map(name => check(name)));
+    const results = [];
+    for (const name of m) results.push(await check(name));
+    parentPort.postMessage(results);
   });
   parentPort.postMessage('ready');
 } else {
@@ -277,7 +279,7 @@ async function main() {
     const name = ref.replace(/^origin\//, '').replace(/[^\w.-]+/g, '-');
     const dir = path.join(ROOT, '.agent-shots', `worker-${name}`);
     fs.mkdirSync(dir, { recursive: true });
-    const todo = ['chunk-worker.js', 'worker-tables.js'], seen = new Set(); // 상수 표(워커가 import하지 않음, 있으면 함께 꺼냄)
+    const todo = ['chunk-worker.js', 'chunk-format.js', 'worker-tables.js'], seen = new Set(); // 상수 표(워커가 import하지 않음, 있으면 함께 꺼냄)
     while (todo.length) {
       const f = todo.pop();
       if (seen.has(f)) continue;
@@ -286,7 +288,7 @@ async function main() {
       try { src = execFileSync('git', ['show', `${ref}:src/${f}`], { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 << 20, stdio: ['ignore', 'pipe', 'pipe'] }); }
       catch (e) { if (f === 'worker-tables.js') { fs.rmSync(path.join(dir, f), { force: true }); continue; } throw e; } // 표 분리 이전 ref
       fs.writeFileSync(path.join(dir, f), src);
-      for (const m of src.matchAll(/from\s+['"]\.\/([\w./-]+\.js)['"]/g)) todo.push(m[1]);
+      for (const m of src.matchAll(/(?:from\s+|new URL\()['"]\.\/([\w./-]+\.js)(?:\?no-inline)?['"]/g)) todo.push(m[1]);
     }
     return path.join(dir, 'chunk-worker.js');
   }
@@ -336,7 +338,8 @@ async function main() {
       sourceDir: opt('--bundle') ? path.join(ROOT, 'src') : undefined,
       hanBridges,
     });
-    const hashes = chunks.flatMap(chunk => ['near', 'mid'].map(lod => check(chunk, lod)));
+    const hashes = [];
+    for (const chunk of chunks) for (const lod of ['near', 'mid']) hashes.push(await check(chunk, lod));
     if (hashes.some(row => !row.buffers)) throw new Error(JSON.stringify(hashes.filter(row => !row.buffers)));
     console.log(JSON.stringify(hashes));
     return;
@@ -346,7 +349,7 @@ async function main() {
   const results = new Array(chunks.length);
   if (nThreads === 1) {
     const check = await createChecker(workerPath, SIG_FILTER);
-    chunks.forEach((c, i) => { results[i] = check(c); });
+    for (const [i,c] of chunks.entries()) results[i] = await check(c);
   } else {
     const BATCH = 4; // 스레드에 한 번에 넘기는 청크 수(메시지 왕복 최소화 + 부하 분산)
     let next = 0;

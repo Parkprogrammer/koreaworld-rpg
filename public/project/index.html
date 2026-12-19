@@ -82,6 +82,20 @@ summary{cursor:pointer;color:var(--ink);font-weight:600}
 details{padding:12px 0;border-bottom:1px solid var(--line)}
 .scroll,pre{overflow:auto}
 footer p{margin-top:18px}
+.lb-head{display:flex;justify-content:space-between;align-items:end;gap:20px;flex-wrap:wrap}
+.lb-tabs{display:inline-flex;border:1px solid var(--line);border-radius:30px;padding:3px;gap:2px}
+.lb-tabs button{all:unset;cursor:pointer;padding:6px 16px;border-radius:30px;font-size:14px;font-weight:600;color:var(--sub)}
+.lb-tabs button[aria-pressed=true]{background:var(--ink);color:#fff}
+.lb-tabs button:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+.lb td,.lb th{vertical-align:middle}
+.lb td:first-child{width:36px;font:700 15px ui-monospace,monospace;color:var(--red)}
+.lb .who b{display:block}.lb .who small{letter-spacing:0;color:var(--sub);font:13px system-ui,sans-serif}
+.lb .share{width:34%}.lb .share i{display:block;height:8px;background:var(--line);border-radius:4px}.lb .share u{display:block;height:100%;border-radius:4px;background:linear-gradient(90deg,var(--red),#214d73)}
+.lb td:last-child{text-align:right;white-space:nowrap}
+.lb .tier{display:inline-block;font-size:12px;font-weight:600;border:1px solid var(--line);border-radius:20px;padding:1px 9px;margin-left:6px;color:var(--ink)}
+.lb-rules{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;margin-top:26px}
+.lb-rules p{font-size:15px}
+@media(max-width:760px){.lb .share{display:none}.lb-rules{display:block}.lb-rules div+div{margin-top:16px}.lb .who small{display:none}}
 @media(max-width:760px){
  header{height:60px}nav{gap:15px}nav a.toc{display:none}
  .intro{padding:38px 0 26px}.intro p{font-size:15px}
@@ -100,7 +114,7 @@ footer p{margin-top:18px}
 </head>
 <body>
 <header><a class="brand" href="./?lang=ko" lang="ko">KO-OP</a><a class="brand" href="./?lang=en" lang="en">KO-OP</a>
-<nav><a href="#landmarks"><span lang="ko">랜드마크</span><span lang="en">Atlas</span></a><a class="toc" href="#world"><span lang="ko">전국 지도</span><span lang="en">Map</span></a><a class="toc" href="#system"><span lang="ko">시스템</span><span lang="en">System</span></a><a class="toc" href="#seoulsim"><span lang="ko">실험 결과</span><span lang="en">Results</span></a><a href="#cite">BibTeX</a><a class="switch" lang="ko" href="?lang=en">EN</a><a class="switch" lang="en" href="?lang=ko">한국어</a></nav></header>
+<nav><a href="#landmarks"><span lang="ko">랜드마크</span><span lang="en">Atlas</span></a><a class="toc" href="#world"><span lang="ko">전국 지도</span><span lang="en">Map</span></a><a class="toc" href="#system"><span lang="ko">시스템</span><span lang="en">System</span></a><a class="toc" href="#seoulsim"><span lang="ko">실험 결과</span><span lang="en">Results</span></a><a href="#leaderboard"><span lang="ko">리더보드</span><span lang="en">Leaderboard</span></a><a href="#cite">BibTeX</a><a class="switch" lang="ko" href="?lang=en">EN</a><a class="switch" lang="en" href="?lang=ko">한국어</a></nav></header>
 <main>
 <div class="intro" id="abstract">
 <div class="label">KO-OP &nbsp; / &nbsp; OPEN RESEARCH PROJECT &nbsp; 2026</div>
@@ -122,7 +136,7 @@ footer p{margin-top:18px}
 <dl id="numbers" class="stats">
 <div><dt><span lang="ko">지도 건물</span><span lang="en">Building records</span></dt><dd>9,007,300</dd></div>
 <div><dt><span lang="ko">상점 간판</span><span lang="en">Shop signs</span></dt><dd>1,227,475</dd></div>
-<div><dt><span lang="ko">랜드마크</span><span lang="en">Landmark sites</span></dt><dd data-atlas-count>1456</dd></div>
+<div><dt><span lang="ko">랜드마크</span><span lang="en">Landmark sites</span></dt><dd data-atlas-count>1467</dd></div>
 <div><dt><span lang="ko">정책 모형 시군구</span><span lang="en">Local governments</span></dt><dd>228</dd></div>
 </dl>
 <section id="overview" class="pair">
@@ -145,7 +159,7 @@ footer p{margin-top:18px}
 </section>
 <section id="landmarks">
 <small>02 / LANDMARK ATLAS</small>
-<h2><span lang="ko">전국 랜드마크 <span data-atlas-count>1456</span>곳</span><span lang="en"><span data-atlas-count>1456</span> landmark sites across Korea</span></h2>
+<h2><span lang="ko">전국 랜드마크 <span data-atlas-count>1467</span>곳</span><span lang="en"><span data-atlas-count>1467</span> landmark sites across Korea</span></h2>
 <figure><landmark-atlas></landmark-atlas>
 <figcaption><b>FIG. 03</b><span lang="ko">북쪽부터 한 칸에 한 곳씩 담았습니다. 일부 장소는 같은 모델을 사용하며, 긴 거리는 한 구간을 확대했습니다.</span><span lang="en">Each tile shows one site, ordered from north to south. Some sites share a model. Long streets are shown in detail.</span></figcaption></figure>
 </section>
@@ -205,6 +219,19 @@ footer p{margin-top:18px}
 <a href="https://github.com/yj-yu/koreaworld-rpg/blob/main/docs/research/KOREA-DEMOGRAPHY.md"><span lang="ko">전국 인구 모형</span><span lang="en">National population model</span> ↗</a>
 </article>
 </section>
+<section id="leaderboard">
+<div class="lb-head"><div><div class="label">OPEN SOURCE LEADERBOARD</div>
+<h2><span lang="ko">함께 짓는 사람들</span><span lang="en">The people building it</span></h2></div>
+<div class="lb-tabs" role="group" aria-label="Period"><button type="button" data-lb="all" aria-pressed="true"><span lang="ko">전체</span><span lang="en">All time</span></button><button type="button" data-lb="week" aria-pressed="false"><span lang="ko">이번 주</span><span lang="en">This week</span></button></div></div>
+<p><span lang="ko">머지된 모든 기여는 점수가 되어 이곳에 오릅니다. 점수는 git 기록에서만 계산하고, 커밋을 쪼개거나 줄을 부풀려도 늘지 않으며, 누구도 손으로 숫자를 쓰지 않습니다.</span><span lang="en">Every merged contribution becomes points on this board. Points are computed only from git history, splitting commits or padding lines does not raise them, and nobody types a number by hand.</span> <span id="lb-asof"></span></p>
+<div class="scroll"><table class="lb"><thead><tr><th>#</th><th><span lang="ko">누구</span><span lang="en">Who</span></th><th class="share"><span lang="ko">비율</span><span lang="en">Share</span></th><th><span lang="ko">점수</span><span lang="en">Points</span></th></tr></thead><tbody id="lb-rows"><tr><td></td><td colspan="3"><a href="https://github.com/yj-yu/koreaworld-rpg/blob/main/CONTRIBUTORS.md">CONTRIBUTORS.md ↗</a></td></tr></tbody></table></div>
+<div class="lb-rules">
+<div><h3><span lang="ko">무엇을 세나</span><span lang="en">What counts</span></h3><p><span lang="ko">시험, 성능, 시각 비교를 통과해 main에 들어간 코드, 데이터, 3D 모델, 문서. 되돌린 작업은 0점입니다.</span><span lang="en">Code, data, 3D models and docs merged into main after the tests, performance and visual checks. Reverted work counts zero.</span></p></div>
+<div><h3><span lang="ko">인정 단계</span><span lang="en">Recognition</span></h3><p><span lang="ko">10점 감사 명단, 100점 핵심 기여자, 500점 기둥. 이번 주 순위로 새로 온 사람도 첫 주에 1등을 할 수 있습니다.</span><span lang="en">10 points: thanks list. 100: core contributor. 500: pillar. The weekly board lets a newcomer top it in their first week.</span></p></div>
+<div><h3><span lang="ko">믿을 수 있는 숫자</span><span lang="en">Numbers you can check</span></h3><p><span lang="ko">덧붙이기만 되는 해시 사슬 원장을 CI가 검사하고, 누구나 한 줄 명령으로 다시 계산할 수 있습니다.</span><span lang="en">An append-only, hash chained ledger checked by CI, and anyone can recompute it with one command.</span></p></div>
+</div>
+<a class="more" href="https://github.com/yj-yu/koreaworld-rpg/blob/main/docs/OPEN-SOURCE-CREDITS.md"><span lang="ko">점수 방식 자세히 보기</span><span lang="en">How credit works</span> ↗</a>
+</section>
 <section class="closing" id="contribute">
 <h2><span lang="ko">당신이 아는 그 길을 함께 지어 주세요.</span><span lang="en">Help us build the street you know.</span></h2>
 <p><span lang="ko">매일 건너는 횡단보도, 버스를 기다리는 자리, 오래된 가게의 이름. 누군가에게는 처음 만나는 길이 당신에게는 집으로 돌아가는 길입니다.</span><span lang="en">A crosswalk, a bus stop, the name above an old shop. The street someone else is discovering for the first time may be your way home.</span></p>
@@ -251,7 +278,31 @@ function openSource(){
 openSource();
 addEventListener('hashchange',openSource);
 </script>
+<script>
+// Open source leaderboard: ../data/credits.json is generated by scripts/credits.mjs from the merged git history.
+(() => {
+  const body = document.getElementById('lb-rows'), tabs = document.querySelectorAll('[data-lb]');
+  const esc = v => String(v).replace(/[&<>"]/g, c => '&#' + c.charCodeAt(0) + ';');
+  let data = null, view = 'all';
+  const tier = id => { const t = data.tiers.find(x => x.id === id); return t ? `<span class="tier">${esc(en ? t.en : t.ko)}</span>` : ''; };
+  const draw = () => {
+    const rows = view === 'week' ? data.week : data.rows;
+    for (const b of tabs) b.setAttribute('aria-pressed', String(b.dataset.lb === view));
+    document.getElementById('lb-asof').textContent = view === 'week'
+      ? (en ? `This week: ${data.weekFrom} to ${data.asOf}.` : `이번 주: ${data.weekFrom} ~ ${data.asOf}.`)
+      : (en ? `${data.people} people, as of ${data.asOf}.` : `${data.asOf} 기준 ${data.people}명.`);
+    body.innerHTML = rows.length ? rows.map(r => {
+      const name = r.github ? `<a href="https://github.com/${esc(r.github)}">${esc(r.name)}</a>` : esc(r.name);
+      const sub = (r.areas || []).slice(0, 2).join(', ');
+      return `<tr><td>${r.rank}</td><td class="who"><b>${name}${view === 'all' ? tier(r.tier) : ''}</b><small>${esc(sub)}</small></td>`
+        + `<td class="share"><i><u style="width:${Math.max(1, Math.min(100, r.share))}%"></u></i></td><td>${r.share.toFixed(1)}%<br><small>${r.pts.toFixed(1)} ${en ? 'pts' : '점'}</small></td></tr>`;
+    }).join('') : `<tr><td></td><td colspan="3">${en ? 'No merged work yet this week. Yours could be first.' : '이번 주에는 아직 머지된 작업이 없어요. 당신이 첫 번째가 될 수 있어요.'}</td></tr>`;
+  };
+  for (const b of tabs) b.onclick = () => { view = b.dataset.lb; if (data) draw(); };
+  fetch('../data/credits.json').then(r => r.json()).then(d => { data = d; draw(); }).catch(() => {});
+})();
+</script>
 <!-- /i18n:skip -->
-<script src="atlas.js?v=2fc64225702c"></script>
+<script src="atlas.js?v=e0054765cdc7"></script>
 </body>
 </html>

@@ -40,6 +40,7 @@ const pointKey = (x, z) => (x | 0) + ',' + (z | 0);
 export function goalKey(q) {
   if (q.do?.shop) return 'shop:' + q.do.shop.key;
   if (q.do?.talk?.npc) return 'talk:' + q.do.talk.npc.uuid;
+  if (q.do?.meet) return 'meet:' + q.do.meet;
   return q.t ? 'place:' + pointKey(q.t.x, q.t.z) + ':' + (q.do?.fx || (q.do?.stroll ? 'stroll' : 'stay')) : q.k;
 }
 
@@ -344,14 +345,30 @@ export async function createWill({ g, n, ci, b5 = [0, 0, 0, 0, 0], active = () =
     if (!obA) for (const r of c.n?.plan || []) { const dh = (r[0] - h + 24) % 24; if (OBLIG.test(r[2]) && dh > 0 && dh < tb) tb = dh; }
     // 일과를 마친 뒤 같은 끼니를 다시 사지 않는다. 다음 의무 전에는 대화, 산책 시간도 남겨야 한다.
     const free = min(tb, b[1] - h);
-    let market, lastFor, lastMeal, lastPick, guaranteed = -Infinity;
-    const pick = (F, meal) => {
-      if (!ci || !Number.isFinite(s.won) || s.won < 0 || free < STAYH.conv) return null;
+    let market, lastFor, lastMeal, lastPick, guaranteed = -Infinity, gs = null;
+    const mk = () => {
       if (!market) {
         const O = g.traffic?.regional && g.manifest?.origin;
         const sido = O && g.streamer?.korea?.detectRegion?.(O.lat - p.z / O.kz, O.lon + p.x / O.kx)?.sido;
         market = { p, area: nearby(p, free), orders: new Map(), day: s.won / daysToPay(), won: s.won, h, tb: free, rain: c.rain, ratio: MEAL_BY[sido] ?? 1 };
       }
+      return market;
+    };
+    // 15차 비평: '일과 따라가기'가 HUD 목표와 다른 가게로 걸어갔다 (390초 동안 936 -> 1,000 m).
+    //   HUD가 보이는 목표 가게(npc-ui.js goalFor, life-goal.js)가 있으면 그 가게로 간다. 값을 못 내면 평소처럼 고른다
+    const goalShop = F => {
+      const a = c.an;
+      if (!a?.shop || !ci || !Number.isFinite(s.won) || s.won < 0) return null;
+      const x = a.sx ?? c.tx, z = a.sz ?? c.tz, k = a.shop, name = a.label, m = mk();
+      const item = priceOf(k, F?.fx, m, mealBoard(ci, k, name) || ci.board?.[k]);
+      if (!item?.[2]) return null;
+      const shop = { x, z, d: hypot(x - p.x, z - p.z), k, name, icon: ci.re.find(([kk]) => kk === k)?.[2] || '🏬', key: pointKey(x, z), item };
+      const f = a.front; if (f && Math.abs(hypot(f.x, f.z) - 1) < .01) shop.front = f;
+      return shop;
+    };
+    const pick = (F, meal) => {
+      if (!ci || !Number.isFinite(s.won) || s.won < 0 || free < STAYH.conv) return null;
+      mk();
       // 점심 계획을 따를 때와 허기를 달랠 때 같은 조건이면 동네를 다시 찾지 않는다.
       if (lastFor === F && lastMeal === meal) return lastPick;
       lastFor = F; lastMeal = meal;
@@ -364,19 +381,23 @@ export async function createWill({ g, n, ci, b5 = [0, 0, 0, 0, 0], active = () =
       // 점심, 커피, 장보기는 앵커 자체가 아니라 그 근처에서 문 연 가게를 골라 간다
       //   (지금 있는 곳 둘레에서 찾는다: 점심 먹으러 멀리 있는 일터 동네까지 지하철을 타지 않는다)
       const F = pd.need ? FOR[pd.need] : pd.kinds ? { kinds: pd.kinds, fx: pd.fx } : null;
-      const sh = F && pick(F, act === 'lunch_local');
-      const peer = pd.talk && citizen(p);
+      gs = F && goalShop(F);
+      const sh = gs || F && pick(F, act === 'lunch_local');
+      const peer = pd.talk && citizen(p), ag = pd.talk && c.an?.talk && c.an.ag;
       if (peer) cand.push({ k: 'plan', u, why: 'plan', t: { ag: peer, get x() { return peer.x; }, get z() { return peer.z; }, r: 2.2 }, do: { talk: peer }, plan: 1 });
+      // 수다: HUD가 가리키는 사람에게 걸어가거나(곁에 가면 위의 대화로), 사람이 없으면 HUD의 '사람을 만날 곳'(카페)에서 기다린다
+      else if (ag) cand.push({ k: 'plan', u: u + .3, why: 'plan', t: { x: ag.x, z: ag.z, r: 2 }, do: { meet: ag.npc?.uuid, stay: 1 }, plan: 1 });
+      else if (pd.talk && c.an?.shop) cand.push({ k: 'plan', u: u + .3, why: 'plan', t: { x: c.tx, z: c.tz, r: 6 }, do: { stay: 1 }, plan: 1 });
       else if (sh) {
-        guaranteed = u;
-        cand.push({ k: 'plan', u, why: 'plan', t: { x: sh.x, z: sh.z, r: 4.5 }, do: { shop: sh, fin: 1 }, plan: 1 });
+        guaranteed = u + (gs ? .3 : 0);
+        cand.push({ k: 'plan', u: u + (gs ? .3 : 0), why: 'plan', t: { x: sh.x, z: sh.z, r: 4.5 }, do: { shop: sh, fin: 1 }, plan: 1 });
       }
       else if (!pd.talk && !F) cand.push({ k: 'plan', u, why: ob ? 'oblig' : 'plan', t: { x: c.tx, z: c.tz, r: 18 }, do: pd, plan: 1 });
     }
     // 2) 욕구: 모자랄수록 급해진다 (제곱). 의무 시간에는 아주 급할 때만
     for (const k of NEEDS) {
       const v = s.need?.[k]; if (v == null) continue;
-      if (c.done && pd.need === k && v >= 15) continue;
+      if (c.done && pd.need === k && v >= 15 || gs && pd.need === k) continue; // HUD 목표 가게가 같은 욕구를 채운다
       const x = (100 - v) / 100, w = k === 'hun' ? 1 : k === 'ene' ? .8 : k === 'soc' ? .6 * (1 + .3 * E - .1 * N) : k === 'fun' ? .55 * (1 + .25 * O) : .5;
       let u = w * x * x * 1.6 + (k === 'hun' && !c.done && act === 'lunch_local' ? .3 : 0);
       if (obA && v > 15) u *= .4; // 일하는 시간에는 아주 급할 때만 자리를 뜬다

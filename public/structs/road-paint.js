@@ -1,4 +1,28 @@
 import {paintKey} from '../traffic-ext/paint-key.js';
+import {taperLoss} from '../traffic-ext/carriageway.js';
+
+// A directed motorway uses 3.4 m lanes. Keep the through dividers
+// parallel as an outside lane opens up. Both edges of the pavement move
+// towards the narrower measured axis, including the underside of a deck.
+// A normal's third component reserves detail fractions from 12/32 up
+// for the width reduction. Survey lane counts occupy the lower fractions.
+function motorwayTaper(P,r,packed) {
+  const code=packed>>12;
+  if(!code || r.c!==0 || !r.o || (r.f&176)!==48)return false;
+  if(r.beforeClip)return true;
+  const at=[0];
+  for(let i=1;i<P.length;i++)
+    at.push(at[i-1]+Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]));
+  const loss=taperLoss(code,at.at(-1));
+  for(let i=0;i<P.length;i++) {
+    const narrow=loss(at[i]);
+    const a=P[i-1]||P[i],b=P[i+1]||P[i],dx=b[0]-a[0],dz=b[1]-a[1];
+    const factor=(1-narrow/r.w)/(Math.hypot(dx,dz)||1);
+    P[i].n=[-dz*factor,dx*factor,.375+narrow/64];
+  }
+  r.pts.taper=P.taper=code;
+  return true;
+}
 
 // RPL1. Carry coordinates on the temporary ribbon only. Sidewalks, ramps and
 // the path supplied to traffic and pedestrians keep their original points.
@@ -17,6 +41,10 @@ export function setPaint(rp,P,r,paint) {
   };
   function end(i,angle) {
     if(!angle)return;
+    if(angle===65535) {
+      rp.transition=(rp.transition||0)|(i?2:1);
+      return;
+    }
     const t=(angle-1)*Math.PI/32767;
     const p=rp[i]=P[i].slice();
     p.n=[-Math.sin(t),Math.cos(t)];
@@ -31,8 +59,24 @@ export function setPaint(rp,P,r,paint) {
     const cut=!start && r.beforeClip ? length(original)-length(P) : 0;
     rp.arc=(packed&4095)/512+cut-Math.hypot(rp[0][0]-P[0][0],rp[0][1]-P[0][1]);
   }
-  r.lanes=(packed>>12)/32;
+  r.lanes=motorwayTaper(rp,r,packed) ? 0 : (packed>>12)/32;
   return r.lanes;
+}
+
+// On bridge records the two bearing fields store distances from a known
+// abutment. Never override explicit layers or guess across missing tiles.
+export function deckPaint(r,P,paint) {
+  if(!paint || r.w<5 || r.c>4 || r.beforeClip)return;
+  const record=paint.get(paintKey(r.c,r.w,r.f,r.pts));
+  if(!record)return;
+  const [phase,a,b]=record;
+  P.arc=(phase&4095)/512;
+  motorwayTaper(P,r,phase);
+  if(!r.x && (a || b)) {
+    P.approach=true;
+    return [a,b].map(n=>n===0 ? undefined : n===1 ? 0 :
+      Math.min(r.dh,Math.max(.01,(n-2)*.005)));
+  }
 }
 
 // Consult the same ground-only neighbours already decoded for sidewalk cuts.
@@ -141,7 +185,7 @@ export function forkEdges(hd,ch) {
         B.v(B.p[3*j],B.p[3*j+1],B.p[3*j+2],0,1,0,[0,0,0]);
     }
   });
-  return {add,apply,reserve:reserve||null,marks:workZone(ch,hd)};
+  return {add,apply,fitted:!!(rows || fit),reserve:reserve||null,marks:workZone(ch,hd)};
 }
 
 // Sadang. A short east arm ends inside the northbound roadway. Two HD
@@ -363,5 +407,58 @@ export function fitCrossings(road,start,{drop,lift}) {
     if(k<0 || k+36>ix.length || !ix.subarray(k,k+36).every(v=>v>=i && v<i+12))continue;
     ix.copyWithin(k,k+36);
     road.idx=ix.subarray(0,ix.length-36);
+  }
+}
+
+// The national bake requires identical widths and no third arm. Locally we
+// can also align the dashes through driveways and modest changes of width.
+// Only adjust longitudinal texture coordinates. Never move a baked seam.
+export function alignDashes(ribbons,turns,uv) {
+  const nodes=new Map(), paths=[];
+  for(const path of ribbons) {
+    const {r,P,n,start,count}=path;
+    if(count<2 || turns.has(r) || r.beforeClip)continue;
+    path.fixed=P.arc!=null;
+    path.ends=[];
+    paths.push(path);
+    for(const end of [0,1]) {
+      const p=r.pts,i=end?p.length-1:0,j=end?i-1:1;
+      const [x,z]=p[i],dx=p[j][0]-x,dz=p[j][1]-z;
+      const q=end?P.length-1:0,ext=Math.hypot(P[q][0]-x,P[q][1]-z);
+      const id=Math.round(x*10)*16777216+Math.round(z*10);
+      const node={path,end,dx,dz,len:Math.hypot(dx,dz),k:2*(start+n*q)+1,ext:end?-ext:ext};
+      if(!nodes.has(id))nodes.set(id,[]);
+      nodes.get(id).push(node);
+      path.ends.push(node);
+    }
+  }
+  for(const arms of nodes.values()) {
+    if(arms.length!==2)continue;
+    const [a,b]=arms,p=a.path.r,q=b.path.r;
+    // A change of the bus paint flag alone does not reset dash spacing.
+    if(p===q || p.c!==q.c || ((p.f^q.f)&~4) || a.path.count!==b.path.count ||
+       Math.abs(p.w-q.w)>Math.min(1.2,.06*p.w,.06*q.w) || p.o && a.end===b.end ||
+       a.dx*b.dx+a.dz*b.dz>=-.985*a.len*b.len)continue;
+    a.other=b;
+    b.other=a;
+  }
+  const queue=paths.filter(p=>p.fixed);
+  function spread() {
+    while(queue.length)for(const a of queue.pop().ends) {
+      const b=a.other;
+      if(!b || b.path.fixed)continue;
+      const p=b.path,arc=5*uv[a.k]+a.ext;
+      const diff=(a.end===b.end?3-arc:arc)-5*uv[b.k]-b.ext;
+      const shift=(diff-8*Math.round(diff/8))/5;
+      for(let i=2*p.start+1;i<2*(p.start+p.n*p.P.length);i+=2)uv[i]+=shift;
+      p.fixed=true;
+      queue.push(p);
+    }
+  }
+  spread();
+  for(const p of paths)if(!p.fixed) {
+    p.fixed=true;
+    queue.push(p);
+    spread();
   }
 }

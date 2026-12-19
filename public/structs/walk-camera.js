@@ -48,7 +48,7 @@ function shelterLimit(p, dx, dy, dz, d, stops) {
 // No per-frame scene raycast and no references after a list is evicted.
 function nearbyWalls(coll) {
   const walls = [], keys = [], lists = [];
-  let x = Infinity, z = Infinity, radius = 0;
+  let x = Infinity, z = Infinity, radius = 0, sites;
   return (p, d) => {
     let refresh = abs(p.x - x) > 4 || abs(p.z - z) > 4 || d > radius;
     if (refresh) {
@@ -60,11 +60,27 @@ function nearbyWalls(coll) {
       const next = k === 9 ? coll.viewWalls : coll.byChunk.get(keys[k]);
       if (lists[k] !== next) { lists[k] = next; refresh = true; }
     }
+    if (sites !== coll.siteWalls) { sites = coll.siteWalls; refresh = true; }
     if (refresh) {
       walls.length = 0;
       const r = radius + 5;
       for (const list of lists) if (list) for (const b of list) {
         if (!b.ledge && b.x0 < x+r && b.x1 > x-r && b.z0 < z+r && b.z1 > z-r) walls.push(b);
+      }
+      if (sites) {
+        // A courtyard or bridge can touch several cells. Include it
+        // once, even if the player stands exactly on the boundary.
+        const seen = new Set();
+        for (let i = Math.floor((x-r)/64); i <= Math.floor((x+r)/64); i++)
+          for (let j = Math.floor((z-r)/64); j <= Math.floor((z+r)/64); j++)
+            for (const cells of sites) {
+              const list = cells.get(i*65536+j);
+              if (list) for (const b of list)
+                if (b.x0 < x+r && b.x1 > x-r && b.z0 < z+r && b.z1 > z-r && !seen.has(b)) {
+                  walls.push(b);
+                  seen.add(b);
+                }
+            }
       }
     }
     return walls;

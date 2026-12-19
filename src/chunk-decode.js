@@ -25,6 +25,14 @@ export const RFLAG_CURBBUS = 8;
 export const RFLAG_LAYER_SHIFT = 5;
 export const RFLAG_LAYER_MASK = 0x60;
 export const RFLAG_EXPLICIT = 128;
+// SKRR address data only. Explicit Seoul roads use these bits for their
+// own deck layers. Grade is a named structure, depth remains an estimate.
+export const REGIONAL_UNDERPASS = 64;
+export const REGIONAL_VIADUCT = 32;
+export const REGIONAL_MEDIAN = 16;
+// The combination is reserved for a routed regional carriageway. Its
+// connections are actual shared nodes, including at controlled ramp ends.
+export const REGIONAL_ROUTED = 48;
 
 // 워커(src/chunk-worker.js)와 HLOD 후처리(scripts/recolor-hlod.mjs)가 함께 쓰는 건물 해시,절차적 유리 판정, 정의는 여기 한 곳(5차 재리뷰 important 1: 후처리가 BFLAG_GLASS만 보고 이 판정을 빠뜨려 HLOD 2,040블록 외벽색 불일치)
 export function rnd(a, b, s = 0) {
@@ -60,35 +68,41 @@ export function chunkOrigin(tx, tz) {
  */
 const dvOf = (b, tag, fn) => { try { return fn(new DataView(b.buffer || b, b.byteOffset, b.byteLength)); } catch { throw new Error(tag); } };
 
-export function decodeChunk(buf) {
+export function decodeChunk(buf, roadsOnly) {
   return dvOf(buf, 'chunk', dv => {
-    let o = 4;
-    const u16 = () => dv.getUint16((o += 2) - 2, true), i16 = () => dv.getInt16((o += 2) - 2, true), u8 = () => dv.getUint8(o++);
+    let o = 20;
+    const u16 = i => dv.getUint16(i,true), i16 = i => dv.getInt16(i,true), u8 = () => dv.getUint8(o++);
     // 'SEO2'(빌드가 dist에서 바꿔 둠, scripts/pack-chunks-v2.mjs): 꼭짓점이 Int16 대신 앞 점과의 차이를 지그재그 가변 길이 정수로 담는다
     // 'SEO3': 그에 더해 항목 머리 6바이트를 바이트 자리별 면(plane)으로 모아 앞에 두고, 항목 첫 점은 앞 항목 첫 점과의 차이
     const m = dv.getUint32(0, true), v = m >>> 24, v2 = (v | 1) == 51, v3 = v == 51;
     if ((m ^ CHUNK_MAGIC) & (v2 ? 0xffffff : -1)) throw 0;
-    const version = u16(), tx = i16(), tz = i16(), bCount = u16(), rCount = u16(), n = bCount + rCount;
-    o += 6;
+    const version = u16(4), tx = i16(6), tz = i16(8), bCount = u16(10), n = bCount + u16(12);
     if (v3) o += 6 * n;
-    let k = -1, f = 0;
+    let k = 0, f, x0=0,z0=0;
     const h8 = () => v3 ? dv.getUint8(20 + f++ * n + k) : u8(), h16 = () => h8() | h8() << 8;
-    const [ox, oz] = chunkOrigin(tx, tz), f0 = [0, 0];
+    const [ox, oz] = chunkOrigin(tx, tz), buildings=[], roads=[];
     const vd = () => { let z = 0, s = 1, c; do if ((z += ((c = u8()) & 127) * s, s *= 128) > 1e11) throw 0; while (c & 128); return z >> 1 ^ -(z & 1); };
-    const rdPts = () => {
-      const c = h16() * 2, pts = new Float32Array(c), a = [0, 0];
-      for (let j = 0; j < c; j++) {
-        pts[j] = (j & 1 ? oz : ox) + (v2 ? a[j & 1] += vd() + (j < 2 ? f0[j] : 0) : i16()) / QUANT;
-        if (v3 && j == 1) f0[0] = a[0], f0[1] = a[1];
+    for (;k<n;k++) {
+      f=0;
+      const a=h8(), b=h8(), c=h8(), flags=h8(), end=h16()*2;
+      // Eight neighbouring chunks contribute only roads. Skip fixed-width
+      // buildings directly. SEO3 also carries its first point to the next
+      // record, so consume the deltas without allocating the footprint.
+      const skip=roadsOnly===true && k<bCount;
+      if(skip && !v2) { o+=end*2; continue; }
+      const pts=skip ? null : new Float32Array(end);
+      let x=x0,z=z0;
+      for(let j=0;j<end;j+=2) {
+        if(v2) x+=vd(),z+=vd();
+        else x=i16(o),z=i16(o+2),o+=4;
+        if(v3 && !j) x0=x,z0=z;
+        if(pts) pts[j]=ox+x/QUANT,pts[j+1]=oz+z/QUANT;
       }
-      return pts;
-    };
-    return {
-      version, tx, tz,
       // kind byte bit 7 = BK_HEST (height estimated, no surveyed floors/height), bits 0..6 = kind
-      buildings: Array.from({ length: bCount }, (_, q) => (k++, f = 0, { h: h16() * .1, k: (q = h8()) & 127, hEst: q >> 7, flags: h8(), pts: rdPts() })),
-      roads: Array.from({ length: rCount }, () => (k++, f = 0, { c: h8(), flags: h8(), w: h16() * .1, pts: rdPts() })),
-    };
+      if(k>=bCount) roads.push({c:a,flags:b,w:(c|flags<<8)*.1,pts});
+      else if(pts) buildings.push({h:(a|b<<8)*.1,k:c&127,hEst:c>>7,flags,pts});
+    }
+    return {version,tx,tz,buildings,roads};
   });
 }
 

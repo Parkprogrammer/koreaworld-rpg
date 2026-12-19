@@ -30,6 +30,31 @@ const wall = { pts: [501,-4,501.03,-4,501.03,4,501,4], x0:501, x1:501.03, z0:-4,
   createWalkCamera(portal)(e,v(498,4.5,0),1/60);
   assert.ok(e.x > 500 && e.x < 501, 'eye pulled ahead of upper glass');
 }
+// A still player can acquire a wall when nearby scenery finishes
+// loading. A bridge over a footpath must leave the path's view open.
+{
+  const a = new ChunkCollider(), adjust = createWalkCamera(a);
+  const test = () => {
+    const e = v(505,2.6,0);
+    adjust(e,target,1/60);
+    return e.x;
+  };
+  const index = list => new Map([[7*65536-1,list],[7*65536,list]]);
+  assert.equal(test(),505);
+  const first = index([{ ...wall, low: 4 }]);
+  a.siteWalls = [first];
+  assert.equal(test(),505);
+  a.siteWalls = [first,index([wall])];
+  assert.ok(test() < 501);
+  a.siteWalls = [first];
+  for (let i = 0; i < 60; i++) test();
+  assert.equal(test(),505);
+  a.siteWalls = [index([wall])];
+  assert.ok(test() < 501);
+  delete a.siteWalls;
+  for (let i = 0; i < 60; i++) test();
+  assert.equal(test(),505);
+}
 c.setChunk('1,0', [wall]);
 const tight = eye();
 assert.ok(tight > 2.5 && tight < 3, 'narrow wall in adjacent streamed chunk');

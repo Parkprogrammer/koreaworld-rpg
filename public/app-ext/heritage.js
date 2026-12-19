@@ -309,10 +309,22 @@ function paintEast(g, lamps) {
     g.restore();
   }
   fill(160,0,96,114,'#322b23');
-  fill(165,5,86,103,'#b1b299');
-  for(let x=165;x<252;x+=4)fill(x,4,1.8,105,'#274540');
-  for(const y of [8,13,45,49,53,87,92,98,103])fill(165,y,87,2,'#254139');
-  for(const x of [164,186,207,228,249])fill(x,3,3,108,'#364e43');
+  // Folded leaves and transom glazing occupy the top two thirds.
+  // Keep the shared rosette and both existing boards in their old slots.
+  for(const x of [163,209]){
+    fill(x,3,42,66,x===163?'#3c645b':'#605444');
+    fill(x+2,5,38,62,x===163?'#c9ccb9':'#e0d5b8');
+    for(let i=0;i<9;i++)fill(x+4+i*4.15,5,1.44,62,x===163?'#335c54':'#4c5145');
+    for(const v of [8,12,34,37,40,57,60,64])fill(x+1,v,40,1.44,x===163?'#395c50':'#574836');
+    fill(x+20,4,2.3,64,x===163?'#315447':'#634734');
+  }
+  // The outer gate at the royal villa reads right to left.
+  fill(161,73,94,40,'#512918');
+  fill(163,75,90,36,'#b08c52');
+  fill(164,76,88,34,'#252125');
+  g.textAlign='center';g.textBaseline='middle';
+  g.font='bold 21px "Noto Serif CJK KR",Batang,AppleMyungjo,serif';
+  g.fillStyle='#fae8c5';g.fillText('宮本興咸',208,93);
   fill(160,115,96,84,'#205950');
   for(const [r,c] of [[34,'#172e36'],[31,'#cb7a51'],[27,'#6b211c'],[23,'#4e9482']])
     path(c,208-r,156,208,156-r,208+r,156,208,156+r);

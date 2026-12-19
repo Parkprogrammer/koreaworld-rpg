@@ -488,6 +488,28 @@ export function decoder(T,buf) {
   return { directory, geo };
 }
 
+// The walking camera already indexes ordinary buildings. Keep optional
+// scenery in a separate list per loaded district. Swapping the list on
+// arrival or eviction invalidates a stationary camera without changing
+// the southern landmarks' own wall list.
+function registerWalls(coll,shapes){
+  const cells=new Map();
+  for(const b of shapes){
+    for(let i=Math.floor(b.x0/64);i<=Math.floor(b.x1/64);i++)
+      for(let j=Math.floor(b.z0/64);j<=Math.floor(b.z1/64);j++){
+        const key=i*65536+j;
+        if(!cells.has(key))cells.set(key,[]);
+        cells.get(key).push(b);
+      }
+  }
+  coll.siteWalls=[...(coll.siteWalls||[]),cells];
+  return ()=>{
+    const rest=coll.siteWalls.filter(t=>t!==cells);
+    if(rest.length)coll.siteWalls=rest;
+    else delete coll.siteWalls;
+  };
+}
+
 function collisions(p,rects) {
   const c=cos(p.r),s=sin(p.r);
   return rects.map(([top,low,...ring])=>{
@@ -669,7 +691,42 @@ function waterfall(stone,[left,bottom,width,height,crest]) {
   return water;
 }
 
-export function createPyongyang({ scene, sites, collider, blocks, models, detail, name = '평양', art, station, registerTread, shared, ink, animate }) {
+// A single colour range carries exposed banks. Use the same 150 m
+// transition and 85 percent maximum as the surrounding terrain. Only
+// the marked vertices change, leaving stone, wood and evergreens alone.
+function turfWeather(geometry,start,end,altitude,season,lat,lon) {
+  const {color,position,normal}=geometry.attributes;
+  const first=start*3,last=end*3,original=color.array.slice(first,last);
+  const dry=season.k==='bare'?.75:season.k==='autumn'?.35*season.a:0;
+  const tint=season.k==='bare'?[1.25,1.05,.68]:[1.35,1,.55];
+  const snow=[.84,.89,.96];
+  const smooth=a=>a<0?0:a>1?1:a*a*(3-2*a);
+  let due=0,previousLine,previousCover;
+  return ()=>{
+    const now=performance.now();
+    if(now<due)return;
+    due=now+5000;
+    const weather=globalThis.__game?.weather;
+    const line=weather?.snowLine?.(Date.now(),lat,lon)??9999;
+    const cover=Math.round(Math.min(1,Math.max(0,weather?.snowCover||0,weather?.snow||0))*32)/32;
+    if(line===previousLine&&cover===previousCover)return;
+    previousLine=line;previousCover=cover;
+    for(let i=first,j=0;i<last;i+=3,j+=3) {
+      const slope=smooth((Math.abs(normal.array[i+1])-.45)/.43);
+      const amount=slope*Math.max(cover,.85*smooth((altitude+position.array[i+1]-line)/150));
+      const grey=.42*(original[j]+original[j+1])+.16*original[j+2];
+      for(let k=0;k<3;k++){
+        const grass=original[j+k]*(1-dry)+grey*tint[k]*dry;
+        color.array[i+k]=grass*(1-amount)+snow[k]*amount;
+      }
+    }
+    color.clearUpdateRanges();
+    color.addUpdateRange(first,last-first);
+    color.needsUpdate=true;
+  };
+}
+
+export function createPyongyang({ scene, sites, collider, blocks, models, detail, name = '평양', art, station, registerTread, shared, ink, animate, fountains }) {
   const T=globalThis.__game.THREE, group=new T.Group();
   group.name=name;
   const { directory, geo }=decoder(T,models);
@@ -689,14 +746,17 @@ export function createPyongyang({ scene, sites, collider, blocks, models, detail
   });
   const reduced=objects.some(p=>p.spec.flow||p.spec.motion) && globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
   collider.addExtra(shapes);
+  const releaseWalls=registerWalls(collider,shapes);
   const clocks=objects.filter(p=>['station','study','kaesonMetro','chongjinStation'].includes(p.key))
     .map(p=>buildingClock(T,group,p));
+  const spray=fountains?.(T,group,sites[0]);
   const skyline=blocks ? distant(T,group,material,blocks) : null;
   group.visible=false;
   scene.add(group);
   return {
     dispose() {
       scene.remove(group);
+      releaseWalls();
       collider.removeExtra?.(shapes);
       group.traverse(item=>{
         item.geometry?.dispose();
@@ -723,13 +783,15 @@ export function createPyongyang({ scene, sites, collider, blocks, models, detail
         const level=ready && d<(p.near||870)?'near':d<(p.h>=130?7500:4200)?'far':null;
         const flowing=p.spec.flow && level==='near' && !reduced?.matches;
         const leaves=level && p.spec.leaves?.[level==='near'?1:0];
-        const day=leaves && treeSeason?Math.floor((Date.now()+32400000)/86400000):0;
+        const turf=level && p.spec.turf?.[level==='near'?1:0];
+        const day=(leaves || turf) && treeSeason?Math.floor((Date.now()+32400000)/86400000):0;
         const moving=p.spec.motion && animate && level==='near' && !reduced?.matches;
         if(level===p.level && flowing===p.flowing && day===p.day && moving===p.moving){
           p.tick?.();
+          p.turfWeather?.();
           continue;
         }
-        p.moving=moving;p.tick=null;
+        p.moving=moving;p.tick=null;p.turfWeather=null;
         p.level=level;p.flowing=flowing;p.day=day;
         if(p.mesh) {
           group.remove(p.mesh);
@@ -749,8 +811,12 @@ export function createPyongyang({ scene, sites, collider, blocks, models, detail
           p.tick=animate(T,mesh,p.spec.motion);
           p.tick();
         }
-        if(leaves && treeSeason){
-          const s=treeSeason(Date.now(),p.lat,p.y);
+        const s=(leaves || turf) && treeSeason?.(Date.now(),p.lat,p.y);
+        if(turf && s) {
+          p.turfWeather=turfWeather(mesh.geometry,turf,leaves||range[1],p.y,s,p.lat,p.lon);
+          p.turfWeather();
+        }
+        if(leaves && s){
           const g=mesh.geometry;
           if(s.k==='bare')g.setDrawRange(0,leaves);
           else if(s.k!=='summer' && seasonTint){
@@ -762,6 +828,7 @@ export function createPyongyang({ scene, sites, collider, blocks, models, detail
         mesh.name=p.name;mesh.receiveShadow=true;mesh.castShadow=level==='near';
         group.add(mesh);
       }
+      spray?.(pos,hour);
       skyline?.(pos,loaded);
     },
   };
