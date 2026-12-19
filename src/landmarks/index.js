@@ -865,7 +865,6 @@ const HERO_REGIONS = {
   'peace-gate': loadSoutheast,
   'kspo-dome': loadSoutheast,
   'jamsil-stadium': loadSoutheast,
-  'sebit': loadSoutheast,
   'dmc-mbc': loadWest,
   'worldcup': loadWest,
   'dokripmun': loadCityHall,
@@ -1748,6 +1747,9 @@ export function createLandmarkManager({
       else if (e.fitMs && !e.fit && isNear && e.nearLoaded && (fitTick + i) % 120 === 0) tryFit(e, e.nearGen);
       if (e.water && isNear) {
         e.nearGroup.position.y = e.demY + Math.sin(elapsed * 1.3) * 0.06;
+        for (const mesh of e.nearGroup.children) {
+          if (mesh.userData.distant) mesh.geometry.setDrawRange(0, distanceSquared < 650 ** 2 ? Infinity : mesh.userData.distant);
+        }
       }
 
       const evictR = pre + e.ev;
@@ -1837,7 +1839,7 @@ export function createLandmarkManager({
           if ((az > lz) !== (bz > lz) && lx < (bx - ax) * (lz - az) / (bz - az) + ax) inside = !inside;
         }
         if (!inside) continue;
-        const y = d != null ? heightAt(x, z) + d : e.y + (s ? s[0] + s[1] * (lz + s[2]) + (s[3] || 0) * lx : h);
+        const y = d != null ? heightAt(x, z) + d : (e.water ? e.nearGroup.position.y : e.y) + (s ? s[0] + s[1] * (lz + s[2]) + (s[3] || 0) * lx : h);
         if (y <= curY + step && y > best) best = y;
       }
     }
