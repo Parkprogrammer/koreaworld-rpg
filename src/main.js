@@ -265,7 +265,8 @@ $('hud').onclick = () => {
 if (typeof ResizeObserver !== 'undefined') new ResizeObserver(hudBottom).observe($('hud'));
 map.onSearch = (q, pick) => ensureSearch().then(s => s.openModal(q, pick), () => pick?.(null));
 $('menu-btn').onclick = $('mb-menu').onclick = e => { ensureUi().then(u => u.open()); e.currentTarget.blur(); };
-$('mb-search').onclick = () => openSearch(); $('mb-phone').onclick = () => $('phone-btn')?.click(); $('mini').onclick = () => map.toggleBig(st);
+$('mb-search').onclick = () => openSearch(); $('mb-phone').onclick = () => $('phone-btn')?.click();
+$('mini').onclick = () => st.home?.active ? $('hud').click() : map.toggleBig(st);
 $('mini').onkeydown = e => {
   if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); $('mini').click(); }
 };
@@ -628,8 +629,8 @@ function updateHud(dt) {
   if (st.mode === 'walk' && st.onGround && P.y < heightAt(x, z) + .5 && coll.push(shelV.copy(P), 1.2, P.y + .5)?.b?.pil) {
     const wm = weather.mode; shel = wm === 'rain' ? T[22] : wm === 'snow' ? T[23] : env.tod === 'night' ? '' : T[24];
   }
-  const nL = ns ? `${ns.regional ? HP[3] + ns.name : HP[4] + ns.name + '역'} ${nd < 1e3 ? Mr(nd) + 'm' : (nd / 1e3).toFixed(1) + 'km'}` : '';
-  const nr = $(HP[13]), nk = shel + bn + nL; if (nr.k !== nk) { nr.k = nk; nr.replaceChildren(shel, bn ? HP[5] + bn + ', ' : '', nL); } // 조각마다 따로 번역
+  const nL = ns ? `${ns.regional ? HP[3] + ns.name : ns.name + '역'} ${nd < 1e3 ? Mr(nd) + 'm' : (nd / 1e3).toFixed(1) + 'km'}` : '';
+  const nr = $(HP[13]), nk = shel + bn + nL; if (nr.k !== nk) { nr.k = nk; nr.classList.toggle('station', !!ns && !ns.regional && !shel && !bn); nr.replaceChildren(shel, bn ? HP[5] + bn + ', ' : '', nL); } // 조각마다 따로 번역
   $(HP[14]).textContent = `${HP[2]}${Mr(P.y)}m`;
   zeroHitch.updateLabels(labels, camera, !!photo, vistaT > 0 ? 10 : 8);
 }

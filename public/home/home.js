@@ -1192,7 +1192,7 @@ body.hm-in.mb-touch #hm-up{width:100%;min-height:44px;padding:6px 9px;font-size:
   const lightState = () => ind.el.querySelector('[data-u="1"]')?.setAttribute('aria-pressed', String(cur.lightsOn));
   function drawUi() {
     ind.draw(cur ? fill(T.ui.here, { f: cur.pl.fl }) : '', [['x', T.ui.out, () => exit()], ['', T.ui.lights, () => cur && (setLights(!cur.lightsOn), envMap())], ['', T.ui.dress, () => G.avatar?.toggleWardrobe?.(true)], ['', T.ui.phone, () => { for (const t of ['keydown', 'keyup']) D.body.dispatchEvent(new KeyboardEvent(t, { code: 'KeyI', key: 'i', bubbles: true })); }]]);
-    // 한 줄짜리 라벨은 작은 화면에만. 전체 이름은 키보드와 스크린 리더에도 남긴다.
+    ind.el.querySelector('b').textContent = ind.el.querySelector('b').textContent.replace(/^🏠\s*/, '');
     const tools = [
       ['나가기', 'M10 4H4v16h6 M14 7l5 5-5 5 M19 12H8'],
       ['조명', 'M8 16c0-3-3-3-3-7a7 7 0 1 1 14 0c0 4-3 4-3 7Z M9 19h6 M10 22h4'],
@@ -1200,7 +1200,7 @@ body.hm-in.mb-touch #hm-up{width:100%;min-height:44px;padding:6px 9px;font-size:
       ['폰', 'M8 2h8q2 0 2 2v16q0 2-2 2H8q-2 0-2-2V4q0-2 2-2Z M11 19h2'],
     ];
     for (const b of ind.el.querySelectorAll('[data-u]')) {
-      const [short, path] = tools[b.dataset.u], full = b.textContent;
+      const [short, path] = tools[b.dataset.u], full = b.textContent.replace(/^[\p{Extended_Pictographic}\uFE0F\s]+/u, '');
       b.setAttribute('aria-label', full);
       b.innerHTML = `<span></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg><small></small>`;
       b.firstChild.textContent = full; b.lastChild.textContent = short;
@@ -1285,6 +1285,7 @@ body.hm-in.mb-touch #hm-up{width:100%;min-height:44px;padding:6px 9px;font-size:
     st.home = api; st.seat = control; G.velVec?.set(0, 0, 0);
     R.render = render;
     D.body.classList.add('hm-in'); drawUi();
+    D.getElementById('mini')?.setAttribute('aria-label', tr('위치와 이동 정보'));
     setTimeout(() => { fade.classList.remove('on'); tone([[660, 0, 0.12, 'sine'], [880, 0.1, 0.16, 'sine']]); G.toast?.(fill(T.welcome2, { f: pl.fl, k: tr(T.kinds[pl.type]) })); }, 150);
     G.ui?.addBusy && !api._busy && (api._busy = 1, G.ui.addBusy(() => !!menuActs));
     void opts; return true;
@@ -1655,6 +1656,7 @@ body.hm-in.mb-touch #hm-up{width:100%;min-height:44px;padding:6px 9px;font-size:
     for (const m of Object.values(MATS)) { if (/^(screen|monitor)$/.test(m.name)) m.map = null; }
     MATS.screen && (MATS.screen.map = null, MATS.screen.color.set('#0b0c0e')); MATS.monitor && (MATS.monitor.map = null, MATS.monitor.color.set('#0b0c0e'));
     D.body.classList.remove('hm-in'); st.camDist = c.camDist0 || st.camDist;
+    D.getElementById('mini')?.setAttribute('aria-label', tr('전국 지도'));
     if (!keepPos) { const gx = c.pl.out.x, gz = c.pl.out.z; st.pos.set(gx, G.heightAt(gx, gz) + 0.1, gz); st.vy = 0; }
     const person = G.scene.children.find(o => o.name === 'player'); if (person) { person.visible = true; person.rotation.set(0, st.yaw, 0); }
     if (!silent) { fade.classList.add('on'); setTimeout(() => fade.classList.remove('on'), 380); tone([[880, 0, 0.12, 'sine'], [660, 0.1, 0.16, 'sine']]); G.toast?.(T.bye); }

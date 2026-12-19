@@ -327,11 +327,14 @@ export async function createCityInteract(g) {
     const door = cur?.kind === 'shop' && !inside && J.rooms[cur.sk];
     const action = door && (shopLimit(cur.sk) ? T.info : isOpen(cur.sk, cur) ? (pair ? T.enterTogether : T.enterShop) : T.shopHours);
     const familiar = cur?.central && T.stallAgain && stallOrder(cur, g.npc?.()?.life, true);
-    const ph = !cur || duplicate ? '' : '<kbd>E</kbd>' + cur.icon + ' ' + (door
+    const ph = !cur || duplicate ? '' : cur.kind === 'home'
+      ? '<kbd>E</kbd><span>' + esc(cur.label.replace(/^[\p{Extended_Pictographic}\uFE0F\u200D\s]+/u, '')) + '</span>'
+      : '<kbd>E</kbd>' + cur.icon + ' ' + (door
       ? '<span data-ps>' + esc(cur.name) + '</span> <strong>' + esc(action) + '</strong>' : esc(familiar || cur.label));
     if (ph !== lastPh) {
       lastPh = ph;
       prompt.classList.toggle('ci-store', !!door);
+      prompt.classList.toggle('ci-family', cur?.icon === '👪');
       prompt.classList.toggle('ci-table', !!cur?.paired);
       prompt.style.display = ph ? 'block' : 'none';
       if (ph) prompt.innerHTML = ph;

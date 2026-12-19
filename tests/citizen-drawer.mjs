@@ -1300,6 +1300,14 @@ try {
     document.querySelector('#god-wish.min').style.height = '54px';
   });
   const card = page.locator('#god-vg.on');
+  const tease = card.locator('.vg-tease');
+  assert.equal(await tease.getAttribute('aria-expanded'), 'false');
+  assert.equal(await card.locator('.c').isVisible(), false);
+  await tease.tap();
+  assert.ok(await card.locator('.c').isVisible());
+  await card.locator('.vg-fold').tap();
+  assert.ok(await tease.isVisible());
+  await tease.tap();
   await card.locator('.sd-grip').waitFor();
   const box = await card.boundingBox(), tip = await page.locator('#toast').boundingBox(), wish = await page.locator('#god-wish').boundingBox();
   assert.ok(box.y >= tip.y + tip.height && box.y + box.height <= wish.y, JSON.stringify({box,tip,wish}));

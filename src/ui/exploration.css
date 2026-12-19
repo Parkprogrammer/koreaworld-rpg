@@ -98,6 +98,7 @@ html body.explore #hud:not(.xp) #hud-me .hm-a {
   display: flex; flex-wrap: wrap; align-items: center; gap: 3px 6px; padding: 0;
   color: #fff; font-size: 14px; line-height: 1.4; white-space: normal; overflow: visible;
 }
+html body.explore #hud:not(.xp) #hud-me .hm-a[data-route] > .hm-k { display: none; }
 .explore #hud-me .hm-a .hm-d { color: #ffda76; font-variant-numeric: tabular-nums; }
 .explore #hud-me .hm-a .hm-r { font-size: 11px; color: #e2e8f0; }
 html body.explore #hud:not(.xp) #hud-me .hm-a[data-route] {
@@ -175,12 +176,47 @@ html body.explore.mb-touch #npc-life-btn { font-size: 11px !important; bottom: a
 #explore-marker[data-side=left]::after { left: -32px; transform: rotate(-135deg); }
 body:is(.ui-modal,.ui-quiet,.photo-mode,.map-open,.hm-in,.ci-inside) #explore-marker,
 body:has(#hud.xp,#koop-me,#god-wish:not(.min),#bigmap[style*="flex"]) #explore-marker { display: none; }
+/* The location control expands in place. The map and top tools stay visible. */
 html body.explore #hud.xp {
-  top: var(--edge-y); left: var(--edge-x); z-index: 7; max-width: calc(100vw - 32px);
-  width: 300px; max-height: 65dvh; overflow: auto; background: #0a0d14f5;
+  position: fixed; top: var(--hud-top); left: var(--edge-x); z-index: 12;
+  display: flex; flex-direction: column; align-items: stretch; gap: 7px;
+  width: min(306px, 100vw - 32px); max-width: none; padding: 13px 15px;
+  max-height: calc(100dvh - var(--hud-top) - 88px); overflow: auto; overscroll-behavior: contain;
+  color: var(--ink); background: rgba(10,13,20,.94); border: 1px solid var(--line-hi);
+  border-radius: 14px; box-shadow: 0 6px 22px #0004; text-shadow: none; cursor: pointer;
 }
-body.explore:has(#hud.xp) :is(#npc-life-btn,#ui-clock,#nw-pill,#mini) { visibility: hidden; }
-body.explore.mb-touch:has(#hud.xp) :is(#mb-top,#life-pill) { visibility: hidden; }
+html body.explore #hud.xp > * { flex: none; }
+html body.explore #hud.xp::before, body.explore #hud.xp :is(.t,.hm-v,.hm-e) { display: none; }
+html body.explore #hud.xp #where {
+  display: flex; align-items: center; gap: 6px; margin: 0; font-size: 15px;
+  color: var(--ink); white-space: normal; overflow-wrap: anywhere;
+}
+.explore #hud.xp #where::before { flex: none; color: #a8deff; margin: 0; }
+.explore #hud.xp #where::after {
+  content: ''; width: 7px; height: 7px; margin: 3px 3px 0 auto; flex: none;
+  border: solid var(--ink-2); border-width: 2px 2px 0 0; transform: rotate(-45deg);
+}
+html body.explore #hud.xp .sub, html body.explore #hud.xp #hud-me > div {
+  margin: 0; color: var(--ink-2); font: 550 12px/1.5 "Pretendard Variable",system-ui,sans-serif;
+  white-space: normal; word-break: keep-all; overflow-wrap: anywhere; overflow: visible;
+}
+html body.explore #hud.xp .sub:empty, html body.explore #hud.xp .sub[hidden] { display: none; }
+html body.explore #hud.xp .hud-motion { display: flex; align-items: center; gap: 9px; }
+html body.explore #hud.xp #mode { margin: 0; color: #a8deff; background: #8fdafa12; border: none; font-size: 12px; }
+html body.explore #hud.xp #hud-me { order: 1; padding-top: 9px; border-top: 1px solid var(--line); }
+html body.explore #hud.xp #hud-me > .hm-a { display: block; color: var(--ink); font-size: 13px; line-height: 1.6; }
+html body.explore #hud.xp #hud-me > .hm-a > .hm-t { font-weight: 750; color: #ffdc8e; }
+html body.explore #hud.xp #hud-me > .hm-c { margin-top: 6px; color: #afbdce; }
+.explore #hud.xp #near.station::before, .explore #hud.xp #hud-th::before {
+  content: ''; display: inline-block; width: 14px; height: 14px; vertical-align: -.18em;
+  margin-right: 5px; background: #a8deff; mask: var(--icon-train) center/contain no-repeat;
+}
+.explore #hud.xp #hud-th::before { mask-image: var(--icon-talk); }
+html body.explore #hud.xp #hud-th { order: 2; color: #a8deff; }
+body.explore:has(#hud.xp) :is(#npc-life-btn,#god-vg) { visibility: hidden; }
+html body.explore.mb-land #hud.xp {
+  width: min(300px, 100vw - 234px); max-height: calc(100dvh - var(--hud-top) - 140px);
+}
 body.explore.mb-touch #hud:not(.xp) #where { font-size: 11px; }
 body.explore.mb-touch #hud:not(.xp) #hud-me .hm-a { font-size: 12px; }
 
@@ -361,7 +397,7 @@ body.explore:not(.mb-touch) #god-vg {
   max-height: calc(100dvh - var(--map-space) - var(--profile-top) - 64px);
 }
 @media (min-width: 540px) and (max-width: 860px) {
-  body.explore:not(.mb-touch):has(#god-vg) #toast {
+  body.explore:not(.mb-touch):is(.hm-in,:has(#god-vg)) #toast {
     top: calc(var(--hud-top) + 106px); left: var(--edge-x); transform: none;
     max-width: min(320px, 100vw - 330px); white-space: normal;
   }
@@ -387,13 +423,6 @@ html body.explore.mb-land:has(#speed[style*="block"]) #toast {
 }
 
 body.explore #topbar > button.explore-tool svg { display: block; }
-body.explore:not(.mb-touch) #hud:not(.xp):hover :is(#hud-th,.hm-c,.hm-n,.hm-p,.hm-x) {
-  display: block; color: white; font-size: 12px; white-space: normal;
-}
-body.explore:not(.mb-touch) #hud:not(.xp):hover #hud-me :is(.hm-p,.hm-x) { display: inline; }
-html body.explore:not(.mb-touch) #hud:not(.xp):hover { display: flex; flex-direction: column; gap: 0; }
-body.explore:not(.mb-touch) #hud:not(.xp):hover #hud-th { order: 2; padding: 4px; }
-html body.explore:not(.mb-touch) #hud:not(.xp):hover #hud-me .hm-a .hm-p { display: block; flex: 0 0 100%; }
 body.explore:not(.mb-touch) #topbar:has(#more-btn[aria-expanded=true]) { z-index: 18; }
 
 @media (max-width: 660px) {
@@ -530,8 +559,79 @@ body.mb-touch #explore-use {
 .mb-touch #use-action span { text-align: right; }
 .mb-touch #explore-use:has(#use-more:not([hidden])) #use-action { padding-left: 10px; }
 body.mb-land #explore-use { right: calc(178px + var(--mb-r)); bottom: calc(76px + var(--mb-b)); max-width: min(290px, 100vw - 330px); }
-body.nearby-mode:not(.mb-touch):has(#god-vg) #explore-use { top: calc(75dvh - 40px); }
+body.nearby-mode:not(.mb-touch):has(#god-vg:not(.folded)) #explore-use { top: calc(75dvh - 40px); }
 body.mb-land #use-list { max-height: 42dvh; }
 @media (max-width: 365px) {
   body.mb-port #explore-use { max-width: calc(100vw - 44px); bottom: calc(232px + var(--mb-b)); }
 }
+
+/* Story preview, shared by first arrival and later decisions. */
+html body.explore #god-vg.folded {
+  top: calc(var(--profile-top) + 66px); bottom: auto; right: var(--end-x);
+  width: min(301px,100vw - 24px) !important; max-height: none !important;
+  overflow: hidden !important; padding: 0;
+}
+html body.explore.mb-port #god-vg[role=dialog]:has(.vg-more) {
+  left: var(--edge-x); right: auto; width: min(328px,100vw - 24px) !important;
+}
+html body.explore.mb-port:has(#npc-life-btn):not(:has(.hm-a[data-route])) { --vg-clear: 38px; }
+html body.explore.mb-port #god-vg.folded {
+  left: var(--edge-x); right: auto; top: calc(var(--follow-y,var(--hud-top)) + var(--vg-clear,13px));
+}
+html body.explore.mb-port:has(#god-vg.folded) #toast {
+  top: calc(var(--follow-y,var(--hud-top)) + var(--vg-clear,13px) + 85px) !important;
+}
+html body.explore.mb-land #god-vg.folded { top: calc(var(--profile-top) + 51px); }
+@media (max-width: 560px) {
+  html body.explore:not(.mb-touch) #god-vg.folded {
+    left: var(--edge-x); top: calc(var(--follow-y,var(--hud-top)) + 30px);
+  }
+}
+
+/* Home dock. Preserve dragging, folding, reset and furniture submenus. */
+body.hm-in #hm-ui {
+  color: var(--ink); border: 1px solid var(--line-hi); background: rgba(10,13,20,.9);
+  box-shadow: 0 6px 22px #0004; padding: 5px; border-radius: 15px; gap: 4px;
+}
+body.hm-in #hm-ui button {
+  font: 650 13px/1.35 "Pretendard Variable",system-ui,sans-serif;
+  border-radius: 9px; background: transparent; color: var(--ink-2);
+}
+body.hm-in #hm-ui button:hover, body.hm-in #hm-ui button:active { color: white; background: #ffffff19; }
+body.hm-in #hm-ui button.x { color: #090d14; background: #f8fafc; }
+body.hm-in #hm-ui button[aria-pressed=true] { background: #8fdafa1c; color: #a8deff; }
+body.hm-in #hm-ui button:focus-visible { outline: 2px solid #8fdafa; }
+body.hm-in #hm-ui b { font-size: 12px; color: #a8deff; opacity: 1; }
+body.hm-in #hm-ui b::before { content: ''; display: inline-block; width: 17px; height: 17px; background: currentColor; mask: var(--icon-life) center/contain; vertical-align: -3px; margin-right: 6px; }
+body.hm-in #hm-ui:not(.compact,.mini,.choosing) button[data-u] {
+  display: flex; align-items: center; gap: 6px; padding: 6px 9px;
+}
+body.hm-in #hm-ui:not(.compact) button[data-u] span { display: none; }
+body.hm-in #hm-ui:not(.compact) button[data-u] :is(svg,small) { display: block; font-size: 13px; }
+body.hm-in #hm-ui button[data-tool] { color: #aebdd0; }
+body.hm-in #hm-ui #hm-menu button { background: #ffffff0d; }
+body.hm-in #hm-ui #hm-menu button:hover { background: #ffffff1f; }
+body.hm-in.explore .ci-prompt {
+  background: linear-gradient(90deg,#090a0cc9,#090a0c94 75%,transparent);
+  border: 0; box-shadow: none; backdrop-filter: none; text-shadow: 0 1px 4px #0009;
+  padding: 6px 26px 6px 7px; border-radius: 9px; min-height: 44px; max-width: min(330px,43vw);
+  font: 650 14px/1.35 "Pretendard Variable",system-ui,sans-serif; white-space: normal;
+}
+body.hm-in.explore .ci-prompt span::before {
+  content: ''; display: inline-block; width: 20px; height: 20px; margin-right: 7px;
+  background: currentColor; mask: var(--icon-hand) center/contain no-repeat; vertical-align: -4px;
+}
+body.hm-in.explore .ci-prompt.ci-family span::before { mask-image: var(--icon-talk); }
+body.hm-in.explore .ci-prompt kbd {
+  background: white; color: #10141a; text-shadow: none; margin-right: 10px;
+  padding: 4px 9px; box-shadow: 0 2px #999; font: 750 16px/1.25 system-ui,sans-serif;
+}
+body.hm-in.explore:not(.mb-touch) .ci-prompt {
+  left: min(60%,100vw - min(330px,43vw) - 12px); top: 54%; bottom: auto; transform: none;
+}
+body.hm-in.explore.mb-touch .ci-prompt {
+  width: 160px; padding: 7px; border-radius: 12px; background: rgba(10,13,20,.84);
+  font-size: 13px; max-width: none;
+}
+body.hm-in.explore.mb-touch #hm-up { background: rgba(10,13,20,.9); border: 1px solid var(--line-hi); color: var(--ink); }
+body.hm-in.explore #hm-bar i { background: #a8deff; }

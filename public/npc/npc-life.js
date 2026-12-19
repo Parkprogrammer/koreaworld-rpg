@@ -368,7 +368,7 @@ export function create({ g, nav, data: J, ui, coll, toast, find, active, contact
   };
   const hudTh = t => { const hud = D.getElementById('hud'); let e = D.getElementById('hud-th'); if (!e && hud) { e = D.createElement('div'); e.id = 'hud-th'; e.className = 'sub'; hud.append(e); } if (e) e.textContent = t; };
   let chkT = 0;
-  const show = t => { th.textContent = t; hudTh(t); th.style.opacity = place() ? 1 : 0; chkT = .2; };
+  const show = t => { th.textContent = t; hudTh(t.replace(/^💭\s*/, '')); th.style.opacity = place() ? 1 : 0; chkT = .2; };
   box.say = t => say(t); // 검사용 (scripts/ui-overlap-check.mjs)
   const say = t => { show('💭 ' + t); hT = 4; tT = 30; };
   const W2 = J.will, O0 = () => g.manifest?.origin, xz = a => { const O = O0(); return a && O ? { x: (+a.lon - O.lon) * O.kx, z: -(+a.lat - O.lat) * O.kz } : null; };
