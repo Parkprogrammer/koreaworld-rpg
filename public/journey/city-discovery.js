@@ -408,6 +408,18 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
     else if (c && c.petAt == null) html = `<b>🐈 길고양이: ${c.coat.name}</b><div><small>천천히 걸어서 다가가 보세요</small> <small>${fmtD(Math.hypot(c.x - x, c.z - z))}</small></div>`;
     if (html !== ctSig) { ctSig = html; ctBox.innerHTML = html; }
     ctBox.classList[html ? 'add' : 'remove']('on');
+    dodge(ctBox);
+  }
+  // 20차 비평: 폰 제주에서 길고양이 카드가 기분 알약(#life-pill)을 72x11 덮었다. 폰에서는 왼쪽 카드들과 겹치면 가장 가까운 빈 줄(위나 아래)로 옮긴다
+  function dodge(el) {
+    el.style.top = el.style.bottom = '';
+    if (!D.body?.classList?.contains('mb-touch') || !el.classList.contains('on') || !el.getBoundingClientRect) return;
+    const ob = ['god-wish', 'life-pill', 'ui-nearby', 'npc-life-btn', 'hud', 'journey-bus', 'journey-radio', 'mb-stick'].map(i => D.getElementById(i))
+      .filter(e => e && e !== el && e.checkVisibility?.({ opacityProperty: true, visibilityProperty: true })).map(e => e.getBoundingClientRect()).filter(r => r.width > 2 && r.height > 2);
+    const hit = r => ob.some(b => Math.min(r.right, b.right) - Math.max(r.left, b.left) > 1 && Math.min(r.bottom, b.bottom) - Math.max(r.top, b.top) > 1);
+    const r = el.getBoundingClientRect(); if (!hit(r)) return;
+    const h = r.height, ts = ob.flatMap(b => [b.top - h - 6, b.bottom + 6]).filter(t => t > 60 && t + h < innerHeight - 8).sort((a, b) => Math.abs(a - r.top) - Math.abs(b - r.top));
+    for (const t of ts) if (!hit({ left: r.left, right: r.right, top: t, bottom: t + h })) { el.style.bottom = 'auto'; el.style.top = Math.round(t) + 'px'; return; }
   }
   function checkCats(x, z, now = Date.now()) {
     const st = G?.st; let rd = null; try { rd = trafficNow()?.riding || null; } catch {}
@@ -3228,7 +3240,7 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
 
   const strike = (list, got) => list.map(s => (got[s.id] ? `<s>${KIND_ICON[s.kind] || '📍'} ${s.name}</s>` : `${KIND_ICON[s.kind] || '📍'} ${s.name}`));
   // 배너가 떠 있는 동안 위쪽을 한 줄로 쌓음: 처음 가이드 카드(#ui-coach)는 잠시 숨기고(메뉴의 dim 과 같은 방식), 알림(#toast)은 배너 바로 아래로.
-  // body.cb-on 과 --cb-toast(배너 아래 끝 + 10px)는 이 모듈 CSS 만 씀, 번들 CSS 는 그대로
+  // body.cb-on 과 --cb-toast(배너 아래 끝 + 14px)는 이 모듈 CSS 만 씀, 번들 CSS 는 그대로
   const stack = on => {
     const b = D.body, r = D.documentElement;
     b?.classList?.toggle('cb-on', on);
@@ -3535,7 +3547,8 @@ body.mb-touch #city-banner:not(.on){transition:none;visibility:hidden}`; // 도�
     if (toastLevel !== 'all') return;
     const tryOpen = n => {
       if (toastLevel !== 'all' || quiz || !qlog.due(c.id) || core.current?.id !== c.id) return;
-      if (quizCovered() || D.getElementById?.('god-vg') && n < 6) return setTimeout(() => tryOpen(n + 1), 5000);
+      // 20차 비평: 부산에서 성격 질문 카드(#god-q)와 도시 퀴즈가 겹쳐 둘 다 숫자 키를 받았다. 질문 카드가 떠 있으면 닫힌 뒤에 연다
+      if (quizCovered() || (D.getElementById?.('god-vg') || D.getElementById?.('god-q')) && n < 6) return setTimeout(() => tryOpen(n + 1), 5000);
       openQuiz(c);
     };
     setTimeout(() => tryOpen(0), 5600);
@@ -3999,7 +4012,8 @@ body.photo-mode #view-hint{display:none}`;
   radio.id = 'journey-radio';
   radio.setAttribute?.('role', 'status'); radio.setAttribute?.('aria-live', 'polite'); radio.setAttribute?.('aria-atomic', 'true');
   const rcss = D.createElement('style');
-  rcss.textContent = '#journey-radio{position:fixed;left:16px;bottom:120px;z-index:39;max-width:min(360px,80vw);padding:8px 12px;border-radius:10px;background:rgba(20,24,32,.82);color:#fff;font-size:13px;line-height:1.45;pointer-events:none;opacity:0;transition:opacity .4s}#journey-radio.on{opacity:1}#journey-radio b{display:block;margin-bottom:2px;color:#fde68a}body:not(.mb-touch) #journey-radio{left:104px}body.mb-touch #journey-radio{bottom:auto;top:calc(200px + var(--mb-t,0px));left:calc(12px + var(--mb-l,0px));max-width:min(300px,calc(100vw - 100px))}@media (orientation:landscape){body.mb-touch #journey-radio{top:calc(56px + var(--mb-t,0px));left:50%;transform:translateX(-50%);max-width:min(320px,40vw)}}body.cb-on #journey-radio,body:has(#city-banner.on,#city-cine.on) #journey-radio{visibility:hidden}body.ui-z #journey-radio{scale:var(--uiz);transform-origin:0 100%}';
+  /* 20차 비평: PC 부산에서 라디오 카드가 왼쪽 아래 소원 카드(#god-wish)를 덮었다(168x60). 소원 카드가 있으면 그 오른쪽에 */
+  rcss.textContent = '#journey-radio{position:fixed;left:16px;bottom:120px;z-index:39;max-width:min(360px,80vw);padding:8px 12px;border-radius:10px;background:rgba(20,24,32,.82);color:#fff;font-size:13px;line-height:1.45;pointer-events:none;opacity:0;transition:opacity .4s}#journey-radio.on{opacity:1}#journey-radio b{display:block;margin-bottom:2px;color:#fde68a}body:not(.mb-touch) #journey-radio{left:104px}body.mb-touch #journey-radio{bottom:auto;top:calc(200px + var(--mb-t,0px));left:calc(12px + var(--mb-l,0px));max-width:min(300px,calc(100vw - 100px))}@media (orientation:landscape){body.mb-touch #journey-radio{top:calc(56px + var(--mb-t,0px));left:50%;transform:translateX(-50%);max-width:min(320px,40vw)}}body.cb-on #journey-radio,body:has(#city-banner.on,#city-cine.on) #journey-radio{visibility:hidden}body.ui-z #journey-radio{scale:var(--uiz);transform-origin:0 100%}body:not(.mb-touch):has(#god-wish) #journey-radio{left:356px;max-width:min(360px,calc(100vw - 600px))}';
   D.head?.appendChild?.(rcss); D.body?.appendChild?.(radio);
   let radioT = 0, radioLast = null, panelOpen = false, delayed = null;
   // Give the controls priority, then resume the local broadcast only
