@@ -1035,7 +1035,7 @@ for(const p of heritage) {
   checkKerb(p,traffic,x,z,yaw,pitch);
   await checkSurface(p);
   await checkApproach(p,x,z,y,yaw,pitch);
-  if(['pakyon','kuryongFalls','okryuValley','sangwon','ullim','suyang','rimyongsu','pibongFalls'].includes(p.key)){
+  if(['pakyon','kuryongFalls','okryuValley','sangwon','ullim','suyang','rimyongsu','pibongFalls','chonsinFalls','kumgangFalls'].includes(p.key)){
     // Seasonal foliage can replace the mesh. Observe the live water material
     // as motion is toggled, including the waterfall in the Pibong woods.
     const water=scene.getObjectByName(p.name);

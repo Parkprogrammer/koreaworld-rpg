@@ -94,12 +94,19 @@ import * as sanSites from './san-relics.mjs';
 import * as kogoSites from './kogo-relics.mjs';
 import * as citySites from './city-places.mjs';
 import * as crossingSites from './mansu-bridge.mjs';
-import * as py10Sites from './museum.mjs';
-import * as pueblo10Sites from './pueblo.mjs';
-import * as circus10Sites from './river-halls.mjs';
-import * as kum10Sites from './eastern-stone.mjs';
+import * as museumSites from './museum.mjs';
+import * as shipSites from './pueblo.mjs';
+import * as riverHalls from './river-halls.mjs';
+import * as easternStone from './eastern-stone.mjs';
+import * as royalGrounds from './royal-grounds.mjs';
+import * as northernForts from './northern-forts.mjs';
+import * as valleySights from './valley-sights.mjs';
+import * as capitalHeritage from './capital-heritage.mjs';
+import * as westernArt from './western-art.mjs';
+import * as kaesongWalls from './kaesong-walls.mjs';
 const heritage = {
-  ...py10Sites, ...pueblo10Sites, ...circus10Sites, ...kum10Sites,
+  ...royalGrounds, ...northernForts, ...valleySights, ...capitalHeritage, ...westernArt, ...kaesongWalls,
+  ...museumSites, ...shipSites, ...riverHalls, ...easternStone,
   ...crossingSites,
   ...riverSites, ...fortSites, ...showSites, ...hwangSites, ...templeSites, ...coastSites,
   ...haedongSites, ...kwansoSites, ...songakSites, ...sanSites, ...kogoSites, ...citySites,
