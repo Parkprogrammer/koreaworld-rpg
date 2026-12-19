@@ -44,6 +44,7 @@ for (const layer of layers) {
 }
 assert.equal(all.size,0);
 console.log(active.size,'verified pages');
+const central=new Set(['study','arch','station','juche']);
 const movingParts=new Map();
 const crowns=new Map();
 const streams = new Map(), platforms=new Map(), details=new Map(), counts=new Map();
@@ -104,7 +105,7 @@ for (const [key,wanted] of streams) {
       const source=outside || models.subarray(start);
       if(!outside)assert.equal(offset,bytes);
       assert.ok(count>0 && count%3===0);
-      if(key!=='models' && key!=='cities') {
+      if(central.has(entry.key) || key!=='models' && key!=='cities') {
         // Quantisation must not erase fine reliefs or leave a zero normal.
         for(let i=offset,end=i+count*13;i<end;i+=39){
           const u=source.readInt16LE(i),v=source.readInt16LE(i+2),w=source.readInt16LE(i+4);
@@ -468,6 +469,16 @@ async function groundAt(x,z) {
   const f=fields.get(id);
   return sampleTri(f.heights,f.n,f.n,f.x0,f.z0,f.cell,x,z,f.cover);
 }
+function checkKerb(p,traffic,x,z,yaw,pitch) {
+  // Keep the whole camera arm on the same pedestrian area as the player.
+  for(let d=0;d<=7;d+=.25)for(const r of traffic) {
+    const a=x+d*Math.sin(yaw)*Math.cos(pitch)-r.u;
+    const b=z+d*Math.cos(yaw)*Math.cos(pitch)-r.v;
+    const t=r.len2?Math.min(1,Math.max(0,(a*r.dx+b*r.dz)/r.len2)):0;
+    assert.ok((a-t*r.dx)**2+(b-t*r.dz)**2>=r.r2,p.key+' approach crosses a traffic lane');
+  }
+}
+
 // The third-person camera starts seven metres behind the player. A clear
 // spawn can still put a crest between the character and the camera.
 async function checkApproach(p,x,z,y,yaw,pitch) {
@@ -632,7 +643,8 @@ for(const p of Object.values(sites).filter(s=>!s.pack)){
   await local.prime(x,z,collider);
   local.update({x,z},new Map(),collider);
   const y=local.deck(x,z)??await groundAt(x,z);
-  const nearby=await streetBuildings(x,z);
+  const lanes=p.walks||p.key==='arch'?[]:null;
+  const nearby=await streetBuildings(x,z,lanes);
   for(let i=0;i<=28;i++) {
     const back=i*.25*Math.cos(pitch);
     const at={x:x+back*Math.sin(yaw),z:z+back*Math.cos(yaw)};
@@ -640,6 +652,52 @@ for(const p of Object.values(sites).filter(s=>!s.pack)){
   }
   nearby.addExtra(boxes);
   assert.ok(Number.isFinite(y) && !nearby.push({x,z},.35,y+.5),'Blocked view at '+p.key);
+  if(central.has(p.key)) {
+    checkKerb(p,lanes,x,z,yaw,pitch);
+    await checkSurface(p);
+    assert.ok(details.has(p.key) && counts.get(p.key)[1]>counts.get(p.key)[0]*2,p.key);
+    // Test the top against the walking camera after the ground raises
+    // the eye on an incline. Merely aiming at the crown is insufficient.
+    const range=7*Math.cos(pitch),u=x+range*Math.sin(yaw),v=z+range*Math.cos(yaw);
+    const eye=Math.max(y+1.6+7*Math.sin(pitch),(local.deck(u,v)??await groundAt(u,v))+.8);
+    const tilt=Math.atan2(y+1.6-eye,range);
+    const top=Math.atan2(p.y+p.h-eye,Math.hypot(p.x-u,p.z-v));
+    assert.ok(top-tilt<32*Math.PI/180,'Cropped crown at '+p.key);
+  }
+  if(p.key==='study') {
+    assert.equal(p.h,63.6);
+    const clock=scene.getObjectByName('Study Hall clocks');
+    assert.ok(clock.visible && clock.count===4);
+    const hands=clock.instanceMatrix.array, before=hands.slice();
+    displayHour=15.25;
+    local.update({x,z},new Map(),collider);
+    for(let i=0;i<4;i++){
+      const k=i*16;
+      assert.notDeepEqual(hands.slice(k,k+16),before.slice(k,k+16));
+      assert.ok(Math.abs(hands[k+12]-84.76-.06*(i%2))<.001);
+      assert.ok(Math.abs(hands[k+13]-21.88)<.76 && Math.abs(hands[k+14]-(i<2?-54:54))<.76);
+    }
+    displayHour=12;
+  }
+  if(p.key==='arch') {
+    assert.ok(p.axisEstimated);
+    // The two carriageways run at ground level under the arch. Check
+    // the rendered road vectors on both sides of all four map joins.
+    for(const side of [-1,1])for(let i=-112;i<=112;i++){
+      const [u,v]=world(p,side*4,i*.25);
+      assert.ok(lanes.some(r=>{
+        if(r.len2===0 || Math.abs(Math.sqrt(r.r2)-4.75)>.02)return false;
+        const t=Math.max(0,Math.min(1,((u-r.u)*r.dx+(v-r.v)*r.dz)/r.len2));
+        return Math.hypot(u-r.u-t*r.dx,v-r.v-t*r.dz)<.55;
+      }),'Gap under the arch at '+[side,i]);
+      for(const offset of [-2.2,0,2.2]){
+        const [x,z]=world(p,side*4+offset,i*.25);
+        const base=await groundAt(x,z);
+        assert.ok(!nearby.push({x,z},1.35,base+1),'Narrow carriageway at '+[side,i,offset]);
+      }
+    }
+  }
+  if(p.walks)await checkPromenades(p,nearby,x,z,lanes);
   if(p.key==='launch')assert.ok(y>6 && Math.hypot(x-p.x,z-p.z)<40,'Stay on the embankment');
   await checkApproach(p,x,z,y,yaw,pitch);
 }
@@ -917,16 +975,7 @@ for(const p of heritage) {
   }
   if(p.key==='jangdok') assert.equal(local.deck(x,z),p.y);
   if(p.walks)await checkPromenades(p,nearby,x,z,traffic);
-  if(p.key==='taedongCinema') {
-    // A wider view of the portico must still start on the plaza. Check
-    // the whole third-person boom against the kerb at the back of the shot.
-    for(let d=0;d<=7;d+=.25)for(const r of traffic) {
-      const a=x+d*Math.sin(yaw)*Math.cos(pitch)-r.u;
-      const b=z+d*Math.cos(yaw)*Math.cos(pitch)-r.v;
-      const t=r.len2?Math.min(1,Math.max(0,(a*r.dx+b*r.dz)/r.len2)):0;
-      assert.ok((a-t*r.dx)**2+(b-t*r.dz)**2>=r.r2,'Cinema approach crosses a traffic lane');
-    }
-  }
+  if(p.key==='taedongCinema')checkKerb(p,traffic,x,z,yaw,pitch);
   await checkSurface(p);
   await checkApproach(p,x,z,y,yaw,pitch);
   if(['pakyon','kuryongFalls','okryuValley','sangwon','ullim','suyang','rimyongsu'].includes(p.key)){
