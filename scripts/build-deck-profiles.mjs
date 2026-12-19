@@ -9,7 +9,8 @@ import {deckKey,applyProfile} from '../public/structs/deck-profiles.js';
 
 const write=process.argv.includes('--write'),check=process.argv.includes('--check');
 if (write===check) throw Error('Choose --write or --check');
-const build=await roadWorker({deckProfiles:{}});
+const deckPins=new Set();
+const build=await roadWorker({deckProfiles:{},deckPins});
 const rows=[],ground=segmentGrid(40);
 const elevation=(x,z)=>{
   const y=terrainY(x,z);
@@ -28,12 +29,13 @@ for (const {tx,tz} of Object.values(manifest.chunks)) {
     const G=P.map(([x,z])=>terrainY(x,z));
     const wet=P.map(([x,z])=>water(x,z));
     const Y=Array.from(ys);
-    rows.push({P,Y,w,c,f,d,G,wet,original:inspectProfile(d,Y)});
+    const pinned=deckPins.has(deckKey(P,{w,f}));
+    rows.push({P,Y,w,c,f,d,G,wet,pinned,original:inspectProfile(d,Y)});
   }
 }
 const banks=applyRiverGrades(rows);
 const {profiles}=fitDeckGrades(rows,ground);
-const out={},stats={banks,roads:rows.length,profiles:profiles.size};
+const out={},stats={banks,pinned:deckPins.size,roads:rows.length,profiles:profiles.size};
 const keys=new Set(),ambiguous=new Set();
 for (const r of rows) {
   const k=deckKey(r.P,r);
@@ -41,6 +43,7 @@ for (const r of rows) {
   keys.add(k);
 }
 for (const [r,p] of profiles) {
+  if(r.pinned) throw Error('Locally fitted grade at '+deckKey(r.P,r));
   const key=deckKey(r.P,r);
   if (ambiguous.has(key)) throw Error('Indistinguishable roads '+key);
   const y=[];

@@ -132,8 +132,12 @@ export function mk(I, b, h) {
   f.sw = strip; f.zx = zebra; f.deck = deckPaint;
   const profiles=I.deckProfiles??grades;
   f.h = (P,Y,r,crossing) => {
+    // The offline solver must preserve existing local tie-ins and their
+    // neighbours' common endpoints. No array copy in a live worker.
+    const before=I.deckPins && Y.slice();
     localOverpass(P,Y,r,crossing);
     if (r.f & 128) {
+      if (before && before.some((h,i)=>h!==Y[i])) I.deckPins.add(deckKey(P,r));
       const p=profiles[deckKey(P,r)];
       if (p) applyProfile(P,Y,p);
     }
