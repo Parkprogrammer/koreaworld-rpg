@@ -1582,7 +1582,7 @@
   "{0} {1}층 주택": "{1}-story house, {0}",
   "{0} {1}회": "{0} {1} times",
   "{0} {1}회 만남": "{0} met {1} times",
-  "{0} 가상 미래 {1}년": "{0} possible future, {1} years",
+  "{0} 가상 미래 {1}년": "{0} possible future, {1}",
   "{0} 관할,": "{0} district,",
   "{0} 근무지": "Workplace in {0}",
   "{0} 도착": "Arrived in {0}",
@@ -14130,5 +14130,11 @@
   "테헤란로 119 신축 현장": "Construction site, 119 Teheran-ro",
   "상경빌딩": "Sanggyeong Building",
   "원빌딩": "Won Building",
-  "강남역 센트럴 푸르지오 시티": "Gangnam Station Central Prugio City"
+  "강남역 센트럴 푸르지오 시티": "Gangnam Station Central Prugio City",
+  "{0}일 전": "{0}d ago",
+  "{0}분 전": "{0} min ago",
+  "{0}시간 전": "{0} hr ago",
+  "{a}. {s}에서 이야기할 사람을 찾아 보자.": "{a}. Let's find someone to talk to at {s}.",
+  "온실": "Greenhouse",
+  "매물": "listings"
 }

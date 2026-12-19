@@ -299,6 +299,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
   };
   const taxiFare = p => taxiInfo(p).fare;
   // 깃든 시민의 자리: [아이콘, 이름표, {name, x, z}]. 지금 할 일(npc-ui life.goal), 집, 직장 순. 50 m 안에 겹치면 앞 줄에 이름표만 더한다
+  let pinK = '';
   const lifePin = () => { const p = (typeof G.npc === 'function' ? G.npc() : G.npc)?.life?.pin; return p && Number.isFinite(p.x) ? p : null; };
   const taxiPins = () => {
     const L = (typeof G.npc === 'function' ? G.npc() : G.npc)?.life, an = L?.n?.anchors; if (!an) return [];
@@ -362,7 +363,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
   const once = l => { const s = new Set(); return l.filter(([, p]) => { const k = p.name.replace(/\s+/g, ''); return !s.has(k) && s.add(k); }); }; // 이름이 같은 곳은 가까운 하나만 (5차 비평), 띄어쓰기만 다른 것도
   // 16차 비평: 택시 줄 'SK Leaders View Building' 아래 다시 'Building'. 이름이 이미 그 종류 말로 끝나면 종류를 빼고 방향만
   const kindSub = (t, k) => { const e = window.__i18n?.on ? window.__i18n.tr(k) : k; return k && (t.endsWith(k) || e && t.toLowerCase().endsWith(String(e).toLowerCase())) ? '' : `${esc(k)}<span>, </span>`; };
-  const placeRows = (fn, extra, pick = l => l, pre = '') => { const n = new Map(); return pre + pick(once(find(q))).map(([d, p]) => { let t = nm(p.name, p.e); const k = t.replace(/\s+/g, '').toLowerCase(), c = (n.get(k) || 0) + 1; n.set(k, c); if (c > 1) t += ' ' + c; return row(p.e, t, `${kindSub(t, p.k)}${dir(p)}${T.dirSfx}`, dist(d) + (extra ? '<br>' + extra(p) : ''), () => fn(p), 1); }).join('') || (pre ? '' : note(T.none)); };
+  const placeRows = (fn, extra, pick = l => l, pre = '') => { const n = new Map(); return pre + pick(once(find(q))).map(([d, p]) => { let t = nm(p.name, p.e); const k = t.replace(/\s+/g, '').toLowerCase(), c = (n.get(k) || 0) + 1; n.set(k, c); if (c > 1) t += ' ' + c; return row(p.e, t, `${kindSub(t, p.k)}<span>${dir(p)}${T.dirSfx}</span>`, dist(d) + (extra ? '<br>' + extra(p) : ''), () => fn(p), 1); }).join('') || (pre ? '' : note(T.none)); };
   const search = ph => `<input id=ph-q placeholder="${ph}" value="${esc(q)}" autocomplete=off><div id=ph-l></div>`;
   const shut = fn => () => { close(); fn(); };
 
@@ -593,7 +594,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
       return note(T.loading);
     }],
     // 16차 비평: 지도 앱에 지금 할 일이 없었다. 맨 위에 '지금 할 일' 한 줄 (누르면 큰 지도에서 그 자리)
-    map: [() => (lifePin() ? (lp => card(T.pinGoal, row('📍', lp.label, `${dir(lp)}${T.dirSfx}`, dist(dd(lp)), () => G.map.preview({ label: lp.label, x: lp.x, z: lp.z, detail: T.pinGoal }, close), lp.shop ? 'data-ps' : lp.talk ? 'data-pn' : 'data-pl')))(lifePin()) : '') + (nav ? card('🧭 ' + esc(nav.name), m(f('navLeft', { d: dist(dd(nav)), r: dir(nav) })) + btn(T.navEnd, () => { setNav(null); refresh(); }, 'k')) : '')
+    map: [() => (lifePin() ? (lp => card(T.pinGoal, row('📍', lp.label, `<span>${dir(lp)}${T.dirSfx}</span>`, dist(dd(lp)), () => G.map.preview({ label: lp.label, x: lp.x, z: lp.z, detail: T.pinGoal }, close), lp.shop ? 'data-ps' : lp.talk ? 'data-pn' : 'data-pl')))(lifePin()) : '') + (nav ? card('🧭 ' + esc(nav.name), m(f('navLeft', { d: dist(dd(nav)), r: dir(nav) })) + btn(T.navEnd, () => { setNav(null); refresh(); }, 'k')) : '')
       + search(T.mapPh) + btn(T.bigMap, shut(() => G.map.toggleBig(st)), 'k') + btn(sv.voice ? T.voiceOn : T.voiceOff, () => { sv.voice = +!sv.voice; save(); speak(T.voiceTest); refresh(); }, 'k'),
     () => placeRows(p => G.map.preview({ label: p.name, x: p.x, z: p.z, detail: p.k }, close))],
     sub: [() => {
@@ -638,7 +639,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
         (lv.dist >= 16 ? note(lv.wave ? T.busWaveHint : T.busNear) : '')) : '';
       const badge = (no, c) => `<span class=ln style="background:${J.busC[c] || '#64748b'}">${esc(no)}</span>`;
       const numSort = (a, b) => (parseInt(a.replace(/\D/g, '')) || 1e9) - (parseInt(b.replace(/\D/g, '')) || 1e9) || a.localeCompare(b);
-      const stopCard = (d, s, body) => card(`🚏 ${esc(s.name)}${s.ars ? ' ' + m(esc(s.ars)) : ''} ${m(`${dist(d)}, ${dir(s)}${T.dirSfx}`)}`, body + btn(T.navTo, () => setNav(s), 'k'));
+      const stopCard = (d, s, body) => card(`🚏 <span data-pl data-ko>${esc(s.name)}</span>${s.ars ? ' ' + m(esc(s.ars)) : ''} ${m(`${dist(d)}, <span>${dir(s)}${T.dirSfx}</span>`)}`, body + btn(T.navTo, () => setNav(s), 'k'));
       let body;
       if (RB) {
         // 서울 BIS 실제 정류소와 그곳을 지나는 실제 노선(최대 8개), 배차 간격, 운행 시간. 도착은 배차 간격으로 계산한 예상
@@ -673,7 +674,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
         if (!pay(FA.bike, T.bike)) return;
         sv.bike = Date.now(); save(); bikeOn(true); toast(T.bikeGo); refresh();
       }, 'g') : m(T.rentFar));
-      return top + ns.map(([d, s]) => row('🚲', s.name, f('bikes', { r: dir(s), n: 3 + hash(s.name + new Date().getHours()) % 12 }), dist(d), () => setNav(s))).join('') + note(T.bikeNote);
+      return top + ns.map(([d, s]) => row('🚲', s.name, f('bikes', { r: dir(s), n: 3 + hash(s.name + new Date().getHours()) % 12 }), dist(d), () => setNav(s), 'data-pl data-ko')).join('') + note(T.bikeNote);
     }],
     taxi: [() => {
       if (trip) {
@@ -688,7 +689,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
       if (trip) return '';
       const pin = q ? [] : taxiPins(), taxiEx = p => dd(p) < 300 ? f('walkMin', { n: X(1, R(dd(p) / 75)) }) : won(taxiFare(p));
       // 맨 위 고정 줄: 깃든 시민의 지금 할 일, 집, 직장 (11차 비평: 실제 택시 앱처럼 집과 회사가 먼저)
-      const pre = pin.map(([e, lb, p]) => row(e, nm(p.name, '') || lb, `${lb}<span>, </span>${dir(p)}${T.dirSfx}`, dist(dd(p)) + '<br>' + taxiEx(p), () => callTaxi(p), 1)).join('');
+      const pre = pin.map(([e, lb, p]) => row(e, nm(p.name, '') || lb, `${lb}<span>, </span><span>${dir(p)}${T.dirSfx}</span>`, dist(dd(p)) + '<br>' + taxiEx(p), () => callTaxi(p), 1)).join('');
       // 걸어갈 곳(300 m 안)은 1줄까지, 고정 줄과 같은 곳은 빼고, 5줄이 안 되면 8 km까지 넓혀 찾는다
       const pk = l => { let w = 0; return l.filter(([d, p]) => (d >= 300 || w++ < 1) && !pin.some(([, , a]) => H(a.x - p.x, a.z - p.z) < 50)); };
       // 역 앞처럼 300 m 안에 이름 있는 건물이 30곳 넘게 모인 곳은 가까운 30곳이 모두 걸어갈 곳이라 더 넓게 뽑아 거른다 (11차 비평: 강남역 2줄)
@@ -709,22 +710,22 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
         }).join('')) + note(f('foodNote', { f: won(tip) })) + (dw ? note(f('foodWx', { f: won(dw.tip) })) : '');
       }
       const fs = near(S.filter(x => x.c === 0 && openNow(x)), 12, 1500), tip0 = ECO && r ? ECO.calcDeliveryTip(800, r, G.weather?.mode) : 3000;
-      return (fs.map(([d, x]) => { const [, e, kind] = menuOf(x.name); return row(e, x.name, `${kind}, ${dir(x)}${T.dirSfx}`, dist(d), () => { pick = x; refresh(); }); }).join('') || card(T.noShop, '')) + note(f('foodNote', { f: won(tip0) }));
+      return (fs.map(([d, x]) => { const [, e, kind] = menuOf(x.name); return row(e, x.name, `<span>${esc(kind)}</span>, <span>${dir(x)}${T.dirSfx}</span>`, dist(d), () => { pick = x; refresh(); }, 'data-ps data-ko'); }).join('') || card(T.noShop, '')) + note(f('foodNote', { f: won(tip0) }));
     }],
     home: [() => {
       const h = sv.home, S = shops(), hd = h ? dd(h) : 0;
-      const top = h ? card(`${T.myHome} ${m(`${esc(h.name)}, ${dist(hd)}`)}`, btn(T.goHome, async () => { close(); fl.style.background = '#000'; fl.style.opacity = 1; await new Promise(r => setTimeout(r, 400)); await safeTeleport(h.x, h.z, h.name); fl.style.opacity = 0; }, 'g')
+      const top = h ? card(`${T.myHome} ${m(`<span>${esc(h.name)}</span>, ${dist(hd)}`)}`, btn(T.goHome, async () => { close(); fl.style.background = '#000'; fl.style.opacity = 1; await new Promise(r => setTimeout(r, 400)); await safeTeleport(h.x, h.z, h.name); fl.style.opacity = 0; }, 'g')
         + btn(hd < 40 ? T.rest : T.restFar, () => { const ps = ws.todPresets || [], i = (ps.findIndex(t => t.id === G.env.tod) + 1) % ps.length; G.env.applyTod(i); toast(f('rested', { t: ps.find(t => t.id === G.env.tod)?.label || '' })); refresh(); }, 'k', hd >= 40)
         + btn(T.goIn, () => { close(); G.enterHome?.(); }, 'g') + btn(T.homeNav, () => setNav(h), 'k')) : card(T.myHome, m(T.noHome));
       if (S === undefined) return top + wait;
       const ag = near(S.filter(x => x.c === 4 && /공인중개|부동산/.test(x.name)), 1, 1500)[0]?.[1];
       const ls = near(allPlaces().filter(p => p.e === '🏢'), 6, 1200), r = curReg();
-      return top + card(ag ? f('agent', { n: esc(ag.name) }) : T.agentNone, ls.map(([d, p]) => {
+      return top + card(ag ? f('agent', { n: `<span data-ps data-ko>${esc(ag.name)}</span>` }) : T.agentNone, ls.map(([d, p]) => {
         const hgt = p.h || 20, pr = ECO && r ? ECO.calcHomeDeposit(hgt, r) : 30000 + R(hgt / 10) * 2000;
         return row('🏢', p.name, f('listing', { h: hgt, p: won(pr) }), dist(d), () => {
           if (h?.name === p.name) return; if (!pay(pr, T.estate)) return;
           sv.home = { name: p.name, x: p.x, z: p.z }; save(); msg(T.estate, f('homeMsg', { n: p.name, p: won(pr) })); toast(f('contract', { n: p.name })); refresh();
-        });
+        }, 'data-pl data-ko');
       }).join('')) + note(T.homeNote);
     }],
     music: [() => {
@@ -948,7 +949,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
       (G.phoneApps || []).forEach(addApp);
       const w = G.weather?.liveData, Q = data.q;
       const [task, info, run, at, head] = agenda(Q);
-      const weather = w?.tempC != null ? `${R(w.tempC)}° ${esc(G.weather.skyLabel || G.weather.label || '')}${w.live ? '' : ` (<span>${esc(T.wxNorm)}</span>)`}` : '';
+      const weather = w?.tempC != null ? `${R(w.tempC)}° <span>${esc(G.weather.skyLabel || G.weather.label || '')}</span>${w.live ? '' : ` (<span>${esc(T.wxNorm)}</span>)`}` : '';
       view.innerHTML = `<div class=ph-w><div class=ph-local><span>${esc($('where')?.textContent || '')}</span><span>${weather}</span></div>
         <button class=ph-agenda data-k=${A(run)}><small>${nav ? '길 안내' : head || '오늘의 일정'}</small><strong${at ? ' ' + at : ''}>${esc(task || '')}</strong><span>${esc(info)} ›</span></button>
         ${Q ? `<small>${won(Q.state.won)}</small>` : ''}</div><div class="ph-g ph-launch">${mus ? `<button class=ph-now data-k=${A(() => go('music'))} aria-label="${J.apps.find(a => a[0] === 'music')[2]} ${f('nowPlay', { n: esc(mus.name) })}"><i class=mu-art aria-hidden=true style="background-position:${mus.i*20}% center"></i><span lang=en>${esc(mus.name)}</span></button>` : ''}`
@@ -1249,6 +1250,8 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     if (++tk % 10) return;
     tm.textContent = kst();
     if (open && (/sub|bus|bike|taxi|food/.test(cur) || ext[cur]?.live)) refresh();
+    // 17차 비평: 홈의 '지금 목표' 카드가 열 때의 목표(카페)에 머물러 HUD(말 걸 사람)와 달랐다. 목표가 바뀌면 다시 그린다
+    { const lp = lifePin(), pk = lp ? lp.label + (lp.talk ? '@t' : '') : ''; if (pk !== pinK) { pinK = pk; if (open && !cur && !call) refresh(); } }
     if (call) { if (call.s === 'ring' && Date.now() - call.at > 2e4) hang(1); else if (open && call.s === 'on') view.querySelector('.call > small').textContent = duration(call); }
     if (Date.now() > sv.nextC) { sv.nextC = Date.now() + (6e5 + Math.random() * 6e5); save(); contact(); }
     if (Date.now() > sv.nextF) { sv.nextF = Date.now() + (72e4 + Math.random() * 78e4); save(); famText(); }
