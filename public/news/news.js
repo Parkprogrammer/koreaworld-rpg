@@ -383,7 +383,8 @@ export async function createNews({ G, toast = () => {}, toXZ, THREE }) {
   const el = (tag, cls, html = '') => Object.assign(D.createElement(tag), { className: cls, innerHTML: html });
   const tk = el('button', 'nw-pill'), here = el('div', 'nw-here');
   tk.id = 'nw-pill'; tk.type = 'button'; tk.hidden = true; here.id = 'nw-here';
-  D.body.append(tk, here);
+  (D.getElementById('hud-time') || D.body).append(tk);
+  D.body.append(here);
   tk.onclick = () => { tk.blur(); openApp(); };
   // 띠와 속보에 낼 만한가: 전국 공통, 지금 시도, 40km 안, 명절 귀성 같은 큰 소식
   const local = e => !e.sd || e.sd === mySido() || (e.x != null && hypot(e.x - P.x, e.z - P.z) < 4e4) || (e.p >= 3 && (e.k === 'hol' || e.wk === 'typhoon' || e.hw));

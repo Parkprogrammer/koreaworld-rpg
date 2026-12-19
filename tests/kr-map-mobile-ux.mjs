@@ -4,6 +4,7 @@ import fs from 'node:fs';
 
 // 1) DOM 모의 환경 구성 (mobile.js, side-dock.js, map.js 임포트용)
 class MockEl extends EventTarget {
+  dataset = {};
   style = { setProperty(k, v) { this[k] = v; } };
   classList = {
     s: new Set(),

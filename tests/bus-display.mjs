@@ -36,7 +36,7 @@ try {
   const tr = create(new THREE.Scene(), false);
   await new Promise(resolve => setImmediate(resolve));
   const models = () => requests.filter(p => /seoul-(bus|traffic(-2)?)\.glb$/.test(p)).map(p => p.split('/').pop()).sort();
-  assert.deepEqual(models(), ['seoul-bus.glb','seoul-traffic-2.glb','seoul-traffic.glb']);
+  assert.deepEqual(models(), ['seoul-bus.glb']);
   for (let i = 0; i < 45; i++) tr.update(.016,st.pos,null);
   const shader = mesh => {
     const s = {uniforms:{}, vertexShader:'#include <common>\n#include <color_vertex>', fragmentShader:'#include <common>\n#include <emissivemap_fragment>'};

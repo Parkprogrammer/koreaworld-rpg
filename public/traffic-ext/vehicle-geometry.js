@@ -17,11 +17,11 @@ export function box(G, x, y, z, sx, sy, sz, col, part, bottom = true) {
   if (bottom) quad(v(0, 0, 0), v(1, 0, 0), v(1, 0, 1), v(0, 0, 1));
 }
 
-// Eight-sided tyres on the X axis, with the axle one radius above ground.
-export function makeWheel(tire, hubColor) {
+// Tyres on the X axis, with the axle one radius above ground.
+export function makeWheel(tire, hubColor, n = 8) {
   const { sin, cos, PI } = Math;
   return function wheel(G, x, z, r, w, part) {
-    const n = 8, ring = s => Array.from({ length: n }, (_, i) => [x + s * w / 2, r + r * sin(i / n * 2 * PI), z + r * cos(i / n * 2 * PI)]);
+    const ring = s => Array.from({ length: n }, (_, i) => [x + s * w / 2, r + r * sin(i / n * 2 * PI), z + r * cos(i / n * 2 * PI)]);
     const A = ring(-1), B = ring(1), tri = (a, b, c, col) => { G.p.push(...a, ...b, ...c); for (let k = 0; k < 3; k++) { G.c.push(...col); G.k.push(part); } };
     for (let i = 0; i < n; i++) { const j = (i + 1) % n; tri(A[i], A[j], B[j], tire); tri(A[i], B[j], B[i], tire); }
     const hub = s => [x + s * (w / 2 + 0.01), r, z];
