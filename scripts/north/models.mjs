@@ -147,7 +147,9 @@ import * as seacoast from './seacoast.mjs';
 import * as estuary from './estuary.mjs';
 import * as ridge22 from './ridge22.mjs';
 import * as miraeScience from './mirae-science.mjs';
+import * as tokwonAcademy from './tokwon-academy.mjs';
 const heritage = {
+  ...tokwonAcademy,
   ...miraeScience,
   ...seacoast, ...estuary, ...ridge22,
   ...pottery, ...arts, ...atelier,

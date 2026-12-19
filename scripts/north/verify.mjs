@@ -947,6 +947,27 @@ for(const p of Object.values(sites).filter(s=>!s.pack)){
     const top=Math.atan2(p.y+p.h-eye,Math.hypot(p.x-u,p.z-v));
     assert.ok(top-tilt<32*Math.PI/180,'Cropped crown at '+p.key);
   }
+  if(p.key==='square'){
+    const stand=(u,v,h)=>[-187.16+u*Math.sin(.011)+v*Math.cos(.011),
+      21.8-u*Math.cos(.011)+v*Math.sin(.011),h];
+    // Both edges of the viewing terrace and each side of the lawn.
+    for(const s of [-1,1]){
+      for(const u of [s*34.25,s*55.32])
+        await crossSite(p,nearby,[stand(u,29,0),stand(u,1.72,7),stand(u,-17.64,11)]);
+      await crossSite(p,nearby,[stand(s*9.9,29,0),stand(s*9.9,2.2,3.2)]);
+    }
+    for(const u of [-6,0,6]){
+      await crossSite(p,nearby,[stand(u,-79.4,13.5),stand(u,-71,15.79),stand(u,-39,15.79)]);
+    }
+    // The raised connection to the west crosses a service road.
+    for(let u=-18;u<=18;u+=.5){
+      const [x,z]=world(p,...stand(u,-45.2));
+      const g=await groundAt(x,z);
+      assert.equal(local.deck(x,z),undefined);
+      assert.ok(nearby.roofAt(x,z,Infinity)>g+5);
+      assert.ok(!nearby.push({x,z},1,g+.5));
+    }
+  }
   if(p.key==='study') {
     assert.equal(p.h,63.6);
     const clock=scene.getObjectByName('Study Hall clocks');
@@ -1448,6 +1469,17 @@ for(const p of heritage) {
     }
   }
   if(p.key==='jangdok') assert.equal(local.deck(x,z),p.y);
+  if(p.key==='tokwonAcademy'){
+    assert.equal(p.walks.length,39);
+    assert.ok(details.has(p.key));
+    // The two parts of the mapped main hall must only be drawn once.
+    for(const a of [-18,8]){
+      const [u,v]=world(p,a,0);
+      const raw=await w.buildChunk(Math.floor(u/500),Math.floor(v/500));
+      const roofs=decodeChunk(raw.raw).buildings.filter(b=>pointInPoly(u,v,b.pts));
+      assert.equal(roofs.length,0,'Generic building left inside the abbey');
+    }
+  }
   if(p.key==='tokwonHall') {
     // Sample the neighbouring roofs on both sides of the school, including
     // the long block which once rose 113 m directly behind the front gable.
