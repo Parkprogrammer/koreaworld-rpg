@@ -152,9 +152,9 @@ Suspend gameplay movement while a dialog is open. Contain focus and restore it o
 2. For substantial changes to layout, hierarchy, navigation, interaction or style, capture the existing screen before editing. Repeat under matching conditions, commit the images and bilingual README on the branch and link them from the PR following [AGENTS.md §6.1](../AGENTS.md#61-required-uiux-review). Include any existing flow substantially changed by a new feature. For [PR comparisons](changes/main-review/README.md), use the latest `origin/main` fetched before submission for Before and the feature branch for After. Record both commit IDs.
 3. **Request review from at least one Main Contributor and obtain explicit approval from at least one Main Contributor before merging through the PR.** If the Main Contributor requesting the work personally reviews and explicitly approves it, only the separate reviewer request is optional. Record that approval on the PR. The original request does not count as approval.
 
-### Automated UI checks
+### Local UI checks
 
-[UI quality](../.github/workflows/ui-quality.yml) runs in Korean and English for PRs targeting `main`. Pushes to `main` and `feat/**` also run the checks when they change the UI paths or test scripts listed in the workflow. Locally, run `npm ci`, `npx playwright install chromium --only-shell` and `npm run build` first.
+Run the checks locally for affected screens. Install dependencies and prepare the game with `npm ci`, `npx playwright install chromium --only-shell` and `npm run build`.
 
 ```sh
 npm run ui:quality -- --lang ko
@@ -162,12 +162,12 @@ npm run ui:quality -- --lang en
 ```
 
 - **Failures**　[Layout](../scripts/ui-overlap-check.mjs) checks overlap above 4px on both axes and viewport overflow above 4px for essential fixed slots only. These include map, clock and news, toolbar, schedule, profile, wanted status, gauges and fixed controls. Random bubbles, notifications and temporary cards are excluded. Ordinary button and text collisions inside panels are warnings. [Interaction](../scripts/ui-interaction-check.mjs) covers citizen selection, entering and leaving home, opening and closing key menus, movement and jump targets, walking and driving near stations, racing and restoring driving controls. Missing required views and empty control audits fail the job.
-- **Warnings**　Clipped labels and [design checks](../scripts/ui-design-check.mjs) are reported separately. The audit measures rendered control sizes, gaps, type, shared color variables and selected panel padding and radii. Repeated findings are grouped within a scenario. Use the Actions summary to find the affected scenario and the job log to locate the element and measurement.
-- **Scope**　Runs use desktop and emulated portrait and landscape touch input. Narrow a run with `--vp desk,port`. The `--parallel` flag launches multiple worlds at once, so CI runs viewports sequentially. No image comparison runs in CI.
+- **Warnings**　Clipped labels and [design checks](../scripts/ui-design-check.mjs) are reported separately. The audit measures rendered control sizes, gaps, type, shared color variables and selected panel padding and radii. Repeated findings are grouped within a scenario. Read the scenario, element and measurement in the terminal log.
+- **Scope**　Runs use desktop and emulated portrait and landscape touch input. Narrow a run with `--vp desk,port`. Views run in sequence by default. The `--parallel` flag launches multiple worlds at once.
 
 ### ③ Visual Regression Test
 
-**For every UI/UX PR, the author must run a comparison and embed all three images side by side in the PR body.** A gallery link alone is insufficient. CI covers ① layout, ② design and ④ interaction. The author runs ③ for human review.
+**For every UI/UX PR, the author must run a comparison and embed all three images side by side in the PR body.** A gallery link alone is insufficient. `npm run ui:quality` covers ① layout, ② design and ④ interaction. The author runs ③ for human review.
 
 | Before | After | Diff |
 | --- | --- | --- |
