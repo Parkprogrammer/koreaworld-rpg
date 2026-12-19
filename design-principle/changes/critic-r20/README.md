@@ -42,6 +42,16 @@ PC 퀴즈 카드는 두 커밋 모두 48 px 높이로 눌린다 (스크롤 높�
 
 On both commits the desktop quiz card is squeezed to 48 px (scroll height 245 px) because `bottom:276px` from `city-discovery.js` and `top:55%` from the exploration HUD apply together. This exists on main, where the survey covered it. It is not fixed in this PR.
 
+## 960 × 540 HUD 겹침 (main CI 막힘) / 960 × 540 HUD overlap (CI blocker on main)
+
+Before는 main dd658badf, After는 이 브랜치다. `tests/perf-budget.mjs` SENTINEL-07과 같은 상태(시작 단추 전, `?lang=ko`, 시청역 안내, 속도, 임무 카드를 강제로 켬)를 [scenarios/hud-960.mjs](scenarios/hud-960.mjs)로 찍었다. 탐험 HUD가 붙기 전에는 빈 임무 카드에 바탕이 없어 시험이 재는 상자를 점선(파랑, 임무 카드는 주황)으로 그렸다. main은 HUD 개편(ab5e3c58a)의 `#quest-hud` 기본 자리(top 20 px, left 288 px)가 가운데 메뉴(#topbar)와 그 아래 역 안내(낮은 화면 top 44 px)에 겹친다. 브랜치는 `body:not(.explore)`일 때만 top 88 px로 내려 둘 밑에 둔다. 실제 플레이의 탐험 HUD 자리는 그대로다 (0.40% 바뀜).
+
+Before is main dd658badf, After is this branch. [scenarios/hud-960.mjs](scenarios/hud-960.mjs) reproduces the SENTINEL-07 state of `tests/perf-budget.mjs` (before the start button, `?lang=ko`, City Hall station prompt, speed and mission card forced on). The empty mission card has no fill before the exploration HUD loads, so the measured boxes are dashed (blue, mission card orange). On main the HUD redesign (ab5e3c58a) puts the default `#quest-hud` at top 20 px, left 288 px, over the centered menu (#topbar) and the station prompt below it (top 44 px on short screens). The branch moves it to top 88 px only under `body:not(.explore)`, below both. The exploration HUD position used in play is unchanged (0.40% changed).
+
+| 화면 / View | Before | After | Diff |
+| --- | --- | --- | --- |
+| HUD 960 × 540 | [<img alt="hud 960 before" width="280" src="hud-960/hud-960/pc-before.png">](hud-960/hud-960/pc-before.png) | [<img alt="hud 960 after" width="280" src="hud-960/hud-960/pc-after.png">](hud-960/hud-960/pc-after.png) | [<img alt="hud 960 diff" width="280" src="hud-960/hud-960/pc-diff.png">](hud-960/hud-960/pc-diff.png) |
+
 ## 비교하지 않은 것 / Not compared
 
 - 버스 노선 이름 'Local bus (route estimate)'와 탄 동안 줄 '🚌 {no} → Next: {stop}': SwiftShader에서 탄 버스가 오래 서 있어(비평 기록 20차) 같은 조건으로 맞추지 못했다. / Bus route labels and the riding line: the boarded bus stays stopped under SwiftShader (critic log round 20), so matching conditions could not be set up.
