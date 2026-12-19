@@ -723,6 +723,16 @@ export function signalFooting(x,z,ground,walk,surfaceAt) {
   return surfaceAt && inCgcBand(x,z,.8) ? Mmax(base,surfaceAt(x,z,ground,5.6)) : base;
 }
 
+// 겹친 두 차 중 ag가 상대를 무시하고 가도 되는가. 상대가 ag 뒤 간선에 있으면 간다. 같은 간선이면 칸,순번으로 한 대만.
+// 상대가 ag 다음 간선에 있으면 선다. 둘 다 같은 노드에서 갈라지면 더 나간 차, 같은 노드로 모이면 끝에 가까운 차가 간다(둘 다 서는 교착 방지).
+export function overlapGo(ag, o, oe = o.edge) {
+  const me = ag.edge, tie = ag.slot < o.slot || ag.slot === o.slot && ag.order < o.order;
+  if (!oe || oe === me) return tie;
+  if (oe.v === me.u) return true;
+  if (oe.u === me.v) return false;
+  const d = oe.u === me.u ? ag.motion[0] - o.motion[0] : oe.v === me.v ? (oe.L - o.motion[0]) - (me.L - ag.motion[0]) : 0;
+  return d > .05 || d >= -.05 && tie;
+}
 export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sampleTerrainPair, coverAt, streamer, coll, st, onToast, onRideChange, busLines, isLowSpec }) {
   if (busLines) SEOUL_BUS_LINES = busLines;
   if (onToast) wanted.setToast(onToast);
@@ -2549,7 +2559,8 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
           }
         }
         // 나란히 겹친 두 차(합류 직후)는 번호 큰 쪽이 서서 떨어진다. 교차로 노드에서 겹치면 다음 간선에 먼저 올라선 차가 간다.
-        if (along <= 0.3) { const oe = o.ref?.edge; if (o.kind || along < -0.3 || lat > lim || o.ref.motion[7] * tx + o.ref.motion[8] * tz < 0.5 || (oe && oe !== ag.edge ? oe.v === ag.edge.u : (ag.slot < o.ref.slot || ag.slot === o.ref.slot && ag.order < o.ref.order))) continue; along = 0.31; }
+        // 한 노드에서 갈라지는(또는 모이는) 두 간선에서 겹치면 서로 앞차로 보고 둘 다 영영 섰다(광화문 노드 134): 갈라지면 더 나간 차, 모이면 끝에 가까운 차, 그 밖은 번호로 한 대만 간다.
+        if (along <= 0.3) { const oe = o.ref?.edge; if (o.kind || along < -0.3 || lat > lim || o.ref.motion[7] * tx + o.ref.motion[8] * tz < 0.5 || overlapGo(ag, o.ref, oe)) continue; along = 0.31; }
         if (along > look + o.r + 8) continue;
         if (o.kind === 0) {
           // 고속도로(c 0)는 입체 교차라 평면 교차가 없다: 이어지지 않은 다른 등급 길(위를 지나는 고가, 아래 굴다리)의 차에게 양보하거나 서지 않는다
