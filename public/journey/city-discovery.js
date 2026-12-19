@@ -131,7 +131,7 @@ export function createCityDiscovery({ toast, toXZ, teleport, G, reward }) {
 #city-banner .cb-meta{font-size:13px;opacity:.95}
 #city-banner .cb-list{margin-top:8px;font-size:12px;line-height:1.6;opacity:.9}
 #city-banner .cb-list s{opacity:.82}
-body.cb-on #ui-coach.open{opacity:0;pointer-events:none;transition:opacity .25s}
+body.cb-on #ui-coach.open{opacity:0;pointer-events:none;visibility:hidden;transition:none}
 body.cb-on #toast{top:var(--cb-toast,calc(14% + 240px))!important}
 body.mb-land.cb-on #toast{top:calc(100px + var(--mb-t,0px))!important;left:calc(12px + var(--mb-l,0px))!important;right:auto!important;transform:none!important;max-width:min(224px,calc(50vw - 190px))!important}
 #city-banner .cb-blurb{max-width:420px;margin:6px auto 0;font-size:12px;line-height:1.5;opacity:.9}
@@ -3227,8 +3227,8 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
   }
 
   const strike = (list, got) => list.map(s => (got[s.id] ? `<s>${KIND_ICON[s.kind] || '📍'} ${s.name}</s>` : `${KIND_ICON[s.kind] || '📍'} ${s.name}`));
-  // 배너가 떠 있는 동안 위쪽을 한 줄로 쌓음: 처음 가이드 카드(#ui-coach)는 잠시 숨기고(메뉴의 dim 과 같은 방식), 알림(#toast)은 배너 바로 아래로.
-  // body.cb-on 과 --cb-toast(배너 아래 끝 + 10px)는 이 모듈 CSS 만 씀, 번들 CSS 는 그대로
+  // 배너가 떠 있는 동안 위쪽을 한 줄로 쌓음: 처음 가이드 카드(#ui-coach)는 잠시 숨기고, 알림(#toast)은 배너 바로 아래로.
+  // body.cb-on 과 --cb-toast(배너 아래 끝 + 14px)는 이 모듈 CSS 만 씀, 번들 CSS 는 그대로
   const stack = on => {
     const b = D.body, r = D.documentElement;
     b?.classList?.toggle('cb-on', on);

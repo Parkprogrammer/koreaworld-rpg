@@ -16,7 +16,7 @@ import { facade, verifyCounters } from './verify-fronts.mjs';
 import { loadNorth, unpackDetail, vectorSlots, unpackField } from '../../public/app-ext/north-world.js';
 import { detailPlanes } from './model-kit.mjs';
 import { service } from '../../public/app-ext/north-transit.js';
-import { locate } from '../../public/app-ext/crossing.js';
+import { locate, crossing } from '../../public/app-ext/crossing.js';
 import { possible, regionTravel } from '../../src/region-travel.js';
 const { seaWalk, shore, front } = land;
 import { createKoreaStreamer } from '../../src/korea-stream.js';
@@ -1469,6 +1469,32 @@ for(const p of heritage) {
     }
   }
   if(p.key==='jangdok') assert.equal(local.deck(x,z),p.y);
+  if(['exhibitHouse','hungnamRail','kwandok','songchonGate','unpyongCairns','ansimStupas'].includes(p.key)){
+    assert.ok(details.has(p.key));
+    if(p.key==='exhibitHouse'||p.key==='hungnamRail'){
+      // Neither the old exhibition hall nor the station has a second, generic roof.
+      const [u,v]=world(p,0,0);
+      const raw=await w.buildChunk(Math.floor(u/500),Math.floor(v/500));
+      const roofs=decodeChunk(raw.raw).buildings.filter(b=>pointInPoly(u,v,b.pts));
+      assert.equal(roofs.length,0,'Overlapping building at '+p.key);
+    }
+  }
+  if(p.key==='exhibitHouse'){
+    for(const x of [-10.48,-9.58,-8.68,8.68,9.58,10.48])
+      await crossSite(p,nearby,[[x,15.38,.08],[x,9.53,2.78]]);
+  }
+  if(p.key==='hungnamRail'){
+    for(const x of [-2.72,0,2.72]){
+      await crossSite(p,nearby,[[x,12,.08],[x,7.51,1.52]]);
+      await crossSite(p,nearby,[[x,-11.5,.08],[x,-7.55,1.44]]);
+    }
+  }
+  if(p.key==='songchonGate'){
+    // Pass under the gate, then turn up to the gallery on its west side.
+    await crossSite(p,nearby,[[.05,3.79,.48],[.05,-3.5,.48]]);
+    await crossSite(p,nearby,[[.18,3.394,.48],[-2.92,3.576,.48],[-4.015,3.53,.48],
+      [-4.015,-2.557,3.68],[-2.53,-2.557,3.68],[-2.447,-1.046,3.68],[.261,.45,3.68]]);
+  }
   if(p.key==='tokwonAcademy'){
     assert.equal(p.walks.length,39);
     assert.ok(details.has(p.key));
@@ -1728,13 +1754,12 @@ const demo={
   ensureInitial(){loads++;}
 };
 const gate=regionTravel(demo,()=>pauses++,assert.fail,async()=>({
-  locate:()=>inside,
-  async confirmCrossing(enter){
+  crossing:(...args)=>crossing(...args,async enter=>{
     prompts++;
     assert.ok(gate.busy);
     if(!consent)return false;
     await enter(); return true;
-  }
+  },()=>inside)
 }));
 const pyongyang=xy(39.019,125.754), se=xy(37.566,126.978);
 assert.equal(gate.needed(...se),false);
@@ -1752,4 +1777,26 @@ assert.equal(demo.korea.north,null);
 assert.equal(gate.needed(...pyongyang),true);
 assert.equal(await gate.travel(...pyongyang,true),true);
 assert.deepEqual([prompts,enters,loads,pauses],[2,2,2,2]);
+// A first load can fail after the atlas is active, while the road and
+// terrain tiles are still arriving. Roll it back and retry with the same
+// frontier. A failed request must not leave the gate busy or auto-confirm.
+let notices=0, confirmations=0, attempts=0, lookups=0;
+const retry=regionTravel(demo,()=>{},()=>notices++,async()=>({
+  crossing:(...args)=>crossing(...args,async enter=>{
+    confirmations++;
+    await enter();
+    return true;
+  },()=>{ lookups++;return inside; })
+}));
+demo.ensureInitial=()=>{ if(!attempts++)throw new Error('Unavailable terrain'); };
+await gate.travel(...se);
+assert.equal(await retry.travel(...pyongyang),false);
+assert.equal(retry.busy,false);
+assert.equal(demo.korea.north,null);
+assert.equal(retry.needed(...pyongyang),true);
+assert.equal(await retry.travel(...pyongyang),true);
+assert.equal(retry.needed(...se),true);
+assert.equal(await retry.travel(...se),true);
+assert.equal(demo.korea.north,null);
+assert.deepEqual([notices,confirmations,attempts,lookups],[1,2,2,1]);
 console.log('North offline checks passed');
