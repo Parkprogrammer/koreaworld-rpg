@@ -29,6 +29,12 @@ The rooms, furnishings, window views and light maps are original KO-OP artwork (
 | `zones/interior-home-cushion.glb`, `zones/interior-home-duvet.glb` | `build_home_softgoods.py` |
 | `textures/interior-bap-light.webp`, `textures/interior-cafe-light.webp`, `textures/interior-grill-light.webp` | `bake_shop_light.py` |
 
+### Some Sevit / 세빛섬
+
+`public/models/heroes/sebit.glb` is an original KO-OP model with generated textures (CC-BY-SA-4.0). Rebuild with `node scripts/bake-sebit.mjs` and `node scripts/patches/han-water.mjs --write`. The three building heights, pontoon areas and bridge widths follow the [operator's specifications](https://www.somesevit.co.kr/kr/company/facilities.do). The outlines and footbridges use [OpenStreetMap contributors](https://www.openstreetmap.org/way/305677067) (ODbL). The [Seoul Institute photograph](https://data.si.re.kr/photo/06o03103ba62000) and [Seoul city night views](https://english.seoul.go.kr/sevit/) are visual references only. Facades, roof details, planting, moorings, boat positions, shore grades, lighting and reflections are estimates.
+
+세빛섬 모델과 텍스처는 KO-OP가 직접 제작했습니다. 가빛섬, 채빛섬, 솔빛섬의 높이와 부체 면적, 다리 폭은 운영사 공개 제원을 따랐고 섬과 다리의 배치는 오픈스트리트맵 기여자 자료를 참고했습니다. 서울연구원과 서울시 사진은 형태와 색을 확인하는 데만 사용했습니다. 외벽, 옥상, 조경, 선착장과 배의 위치, 다리 경사, 야간 조명과 물에 비치는 모습은 추정해 구현했습니다.
+
 ### Seoul Arts Center / 예술의전당
 
 `public/models/heroes/seoul-arts-center.glb` is an original KO-OP (yj-yu/koreaworld-rpg) Blender model, CC-BY-SA-4.0. Rebuild using `scripts/blender/gen_a69_seoul_arts_center.py` and its helpers `sac_frontage.py` and `sac_stairs.py`. Plans use OpenStreetMap contributors (ODbL), [Opera House](https://www.openstreetmap.org/relation/8439129), [Music Hall](https://www.openstreetmap.org/way/303947127) and [World Music Fountain](https://www.openstreetmap.org/way/485885917). The [Stairs Square](https://www.sac.or.kr/site/main/content/stairsSquare) and [Music Square](https://www.sac.or.kr/site/main/content/musicSquare) galleries and [Seoul city photographs](https://mediahub.seoul.go.kr/archives/2000504) informed the shape and materials. No reference images are embedded. Facade modules, heights, step counts, lamp positions, paving, museum and service wings are approximations. Water jets show one static pattern.
