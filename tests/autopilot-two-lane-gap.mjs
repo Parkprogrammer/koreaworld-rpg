@@ -1,13 +1,34 @@
-// 자동 주행이 한 차로를 다 옮기기 전에 다음 차로로 또 옮길 때, 사이 차로에 나란히 있는 차를 간격 확인에 넣는다
-// (public/traffic-ext/autopilot.js nbLane). 강남역 합류에서 차를 152대로 늘린 시험에서 박스 경차와 차체가 겹쳤다 (docs/street-log.md 4차).
-// 실제 주행은 tests/autopilot-drive.mjs가 본다. 여기서는 규칙이 지워지지 않았는지를 본다.
-// Run: node tests/autopilot-two-lane-gap.mjs
+// 강남역 합류에서 연달아 두 차로를 옮길 때 중간 차로의 차량도 간격 계산에 포함한다.
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-const ap = fs.readFileSync(new URL('../public/traffic-ext/autopilot.js', import.meta.url), 'utf8');
-assert.ok(ap.includes('if (abs(l - tOff) > hw && !(abs(tOff) > 3.8 && l * tOff > 0 && abs(l) > hw - 0.4 && abs(l) < abs(tOff))) return;'), 'cars in the lane between count for a two lane move');
-// 같은 식을 여기서도 계산해 본다: 목표가 5.6 m 옆일 때 2.3 m 옆 차는 보고, 한 차로(2.5 m) 옮길 때 반대쪽 차와 내 차로 차는 보지 않는다.
-const seen = (l, tOff, hw = 1.85) => !(Math.abs(l - tOff) > hw && !(Math.abs(tOff) > 3.8 && l * tOff > 0 && Math.abs(l) > hw - 0.4 && Math.abs(l) < Math.abs(tOff)));
-assert.ok(seen(2.3, 5.56) && seen(5.2, 5.56) && !seen(0.4, 5.56) && !seen(-2.5, 5.56) && !seen(8, 5.56));
-assert.ok(seen(2.3, 2.5) && !seen(-2.5, 2.5) && !seen(0.2, 2.5) && seen(-2.3, -5.56));
-console.log('[PASS] autopilot two lane gap check');
+import { laneNeighbors } from '../public/traffic-ext/autopilot.js';
+
+const car = { width: 1.8, length: 4.6 };
+function vehicle(along, lateral, direction = 1, wid = 1.5) {
+  const motion = new Float64Array(14);
+  motion[1] = 10;
+  motion[7] = direction;
+  return { x: along, z: lateral, kind: 0, ref: { motion, wid, len: 4 } };
+}
+function neighbors(target, ...vehicles) {
+  const scene = { obs(x, z, radius, visit) { vehicles.forEach(visit); } };
+  return laneNeighbors(scene, target, 0, 0, 1, 0, car);
+}
+
+for (const side of [1, -1]) {
+  const move = 5.56 * side;
+  const front = vehicle(15, 5.2 * side), back = vehicle(-12, move);
+  const beside = vehicle(0, 2.3 * side), following = vehicle(-4, 2.3 * side);
+  const [f, b] = neighbors(move, front, back, beside, following);
+  assert.equal(f[2], beside.ref);
+  assert.equal(b[2], following.ref);
+  assert.ok(f[0] < 0 && b[0] < 0);
+  const [clearF, clearB] = neighbors(move, front, back, vehicle(1, .4 * side),
+    vehicle(1, -2.5 * side), vehicle(1, 8 * side), vehicle(1, 2.3 * side, -1));
+  assert.equal(clearF[2], front.ref);
+  assert.equal(clearB[2], back.ref);
+  assert.equal(neighbors(2.5 * side, beside)[0][2], beside.ref);
+  assert.deepEqual(neighbors(2.5 * side, vehicle(0, .2 * side), vehicle(0, -2.5 * side)), [null, null]);
+  assert.deepEqual(neighbors(3.8 * side, vehicle(0, 1.6 * side)), [null, null]);
+  assert.ok(neighbors(3.81 * side, vehicle(0, 1.6 * side))[0]);
+}
+console.log('[PASS] Autopilot checks both lanes and nearest front and rear gaps in either direction');

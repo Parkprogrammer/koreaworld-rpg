@@ -23,4 +23,5 @@ assert.ok(tr.includes('const local = !krN && !wantBus && !hw && !zn && ring === 
 assert.ok(tr.includes('const far = ag.isBus || ag.hw ? 490000 : ag.pursuit || ag.run ? 810000 : !north && !krN ? FAR_SEOUL : FAR_KR;'), 'buses, coaches and chases keep their distances');
 console.log(`[PASS] Seoul near spawns: ${P * 100}% of car respawns within ${R} m, unseen cars go back beyond ${Math.sqrt(FS)} m (regional ${Math.sqrt(FK)} m)`);
 // 급각 갈림길의 두 일방로는 각 이등분선까지만 쓴다 (왕십리 겹침, docs/street-log.md 2차).
-assert.ok(tr.includes('const half = -sn / (1 - d);') && tr.includes('e.forkEnd = Mmin(e.forkEnd ?? 1, half);') && tr.includes('c.forkStart = Mmin(c.forkStart ?? 1, half);'), 'one-way forks share the bisector');
+const rg = fs.readFileSync(new URL('../src/traffic/road-graph.js', import.meta.url), 'utf8');
+assert.ok(rg.includes('const half = -sn / (1 - d);') && rg.includes('e.forkEnd = Mmin(e.forkEnd ?? 1, half);') && rg.includes('c.forkStart = Mmin(c.forkStart ?? 1, half);'), 'one-way forks share the bisector');
