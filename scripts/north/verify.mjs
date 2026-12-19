@@ -46,7 +46,7 @@ for (const layer of layers) {
 }
 assert.equal(all.size,0);
 console.log(active.size,'verified pages');
-const central=new Set(['study','arch','station','juche','rungrado','ryugyong']);
+const central=new Set(['study','arch','station','juche','rungrado','ryugyong','theatre','park','island','koryo','yanggakdo']);
 const movingParts=new Map();
 const crowns=new Map();
 const streams = new Map(), platforms=new Map(), details=new Map(), counts=new Map();
@@ -657,6 +657,34 @@ async function checkPromenades(p,collider,px,pz,traffic) {
 }
 // A map pin may sit over water or inside a building. Check every city
 // approach on foot, including the vessels and the shared Ryomyong view.
+// The same update can draw trees from a city model and a nearby heritage pack.
+const treeSites=Object.values(sites).filter(s=>crowns.has(s.key));
+function checkSeasons(p,x,z,obj) {
+  if(crowns.get(p.key)?.[1]) {
+    const cut=crowns.get(p.key)[1];
+    const original=obj.geometry.attributes.color.array;
+    const samples=new Set();
+    const season=(_,lat,h)=>{
+      const site=treeSites.find(s=>s.lat===lat && s.y===h);
+      assert.ok(site,'Unknown tree elevation '+[lat,h]);
+      samples.add(site.key);
+      return treeSeason(Date.UTC(2026,0,5),lat,h);
+    };
+    const show=fn=>{
+      local.update({x,z},new Map(),collider,fn,seasonTint);
+      return scene.getObjectByName(p.name).geometry;
+    };
+    const winter=show(season);
+    assert.ok(samples.has(p.key));
+    assert.equal(winter.drawRange.count,cut);
+    assert.equal(show(season),winter);
+    assert.equal(show().drawRange.count,Infinity);
+    const gold=show(()=>({k:'autumn',a:1})).attributes.color.array;
+    assert.deepEqual(original.subarray(0,cut*3),gold.subarray(0,cut*3));
+    assert.ok(gold[cut*3]>original[cut*3]);
+    assert.deepEqual(show().attributes.color.array,original);
+  }
+}
 for(const p of Object.values(sites).filter(s=>!s.pack)){
   const [x,z,yaw,pitch]=local.view(p.name,p.x,p.z);
   await local.prime(x,z,collider);
@@ -672,6 +700,7 @@ for(const p of Object.values(sites).filter(s=>!s.pack)){
   nearby.addExtra(boxes);
   assert.ok(Number.isFinite(y) && !nearby.push({x,z},.35,y+.5),'Blocked view at '+p.key);
   checkKerb(p,lanes,x,z,yaw,pitch);
+  checkSeasons(p,x,z,scene.getObjectByName(p.name));
   if(central.has(p.key)) {
     await checkSurface(p);
     assert.ok(details.has(p.key) && counts.get(p.key)[1]>counts.get(p.key)[0]*2,p.key);
@@ -729,30 +758,7 @@ for(const p of heritage) {
   assert.equal(obj.parent.name,'KP '+p.pack);
   assert.equal(obj.geometry.attributes.position.count,counts.get(p.key)[1],'Missing near detail '+p.key);
   assert.ok(obj.parent.visible);
-  if(crowns.get(p.key)?.[1]) {
-    const cut=crowns.get(p.key)[1];
-    const original=obj.geometry.attributes.color.array;
-    const samples=new Set();
-    const season=(_,lat,h)=>{
-      const site=heritage.find(s=>crowns.has(s.key) && s.lat===lat && s.y===h);
-      assert.ok(site,'Unknown tree elevation '+[lat,h]);
-      samples.add(site.key);
-      return treeSeason(Date.UTC(2026,0,5),lat,h);
-    };
-    const show=fn=>{
-      local.update({x,z},new Map(),collider,fn,seasonTint);
-      return scene.getObjectByName(p.name).geometry;
-    };
-    const winter=show(season);
-    assert.ok(samples.has(p.key));
-    assert.equal(winter.drawRange.count,cut);
-    assert.equal(show(season),winter);
-    assert.equal(show().drawRange.count,Infinity);
-    const gold=show(()=>({k:'autumn',a:1})).attributes.color.array;
-    assert.deepEqual(original.subarray(0,cut*3),gold.subarray(0,cut*3));
-    assert.ok(gold[cut*3]>original[cut*3]);
-    assert.deepEqual(show().attributes.color.array,original);
-  }
+  checkSeasons(p,x,z,obj);
   const field=decodeTerrainTile(await w.buildTerrain(Math.floor(x/1000),Math.floor(z/1000)));
   const y=local.deck(x,z) ?? sampleTri(field.heights,field.n,field.n,field.x0,field.z0,field.cell,x,z,field.cover);
   assert.ok(Number.isFinite(y));
