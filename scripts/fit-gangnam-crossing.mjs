@@ -261,6 +261,16 @@ for (const i of [1,5]) {
 }
 west.coll.push({ pts: [[15.42,54.52],[17.68,54.52],[17.68,64.14],[15.42,64.14]], h: lots[89].street[1]+4.29 },
   { pts: [[-10.51,47.18],[-7.87,47.18],[-7.87,54.71],[-10.51,54.71]], h: lots[89].street[5]+.89 });
+// Fractions of the surveyed edges keep both wings aligned with the skewed
+// lot. Feed Blender this source layout and the worker its world polygons.
+lots[104].crown = {
+  height:143.3, deck:119.8,
+  pieces:[
+    [.64,0,1,.69,119.8,140.91,[.049,.052,.064]],
+    [0,.76,.61,1,119.8,140.91,[.045,.047,.055]],
+    [0,0,1,1,140.91,143.3,[.39,.42,.44]],
+  ],
+};
 lots[7].terraces = monacoPlan();
 for (const {x,z,y,angle,w,d} of lots[7].terraces.walks) {
   const sn = Math.sin(angle), cs = Math.cos(angle);
@@ -376,12 +386,8 @@ function meritzWing(a,b,c,d,low,high,tint) {
   return [[...vertex(a,b),...vertex(c,b),...vertex(c,d),...vertex(a,d)], low, high, tint];
 }
 fitted[104] = {
-  height: 143.3, deck: 119.8, corners: 4,
-  pieces: [
-    meritzWing(.64,0,1,.69,119.8,140.91,[.049,.052,.064]),
-    meritzWing(0,.76,.61,1,119.8,140.91,[.045,.047,.055]),
-    meritzWing(0,0,1,1,140.91,143.3,[.39,.42,.44]),
-  ],
+  height:lots[104].crown.height, deck:lots[104].crown.deck, corners:4,
+  pieces: lots[104].crown.pieces.map(part => meritzWing(...part)),
 };
 const {deck,step,slabs} = lots[7].terraces;
 const mapPoint = ([x,z]) => [pt((monaco.lon-lon)*kx+c*x+s*z), pt((lat-monaco.lat)*kz-s*x+c*z)];

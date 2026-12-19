@@ -221,8 +221,10 @@ def sky_window(points, frame, glass):
     """The streamer's three solids carry the silhouette and collisions.
     Place the window reveals on each real return and the metal soffit
     under the cap. Never stretch a wall across the opening."""
-    manifest = json.loads((ROOT/'public/chunks/manifest.json').read_text(encoding='utf8'))
-    crown = manifest['roofParts']['8,15']['104']
+    # Read the common source. The worker's manifest already has world
+    # polygons, so it no longer contains the facade's edge fractions.
+    plan = subprocess.check_output(['node','scripts/fit-gangnam-crossing.mjs','--plan'], cwd=ROOT)
+    crown = json.loads(plan)['104']['crown']
     east, south, cap = crown['pieces']
     assert crown['deck'] == 119.8 and cap[5] == crown['height']
     assert east[0] > south[2] and east[3] < south[1]
