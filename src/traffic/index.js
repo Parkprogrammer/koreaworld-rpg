@@ -3485,6 +3485,8 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
     // [BLDG-A] V58 plus the drawn fuel forecourts (traffic-ext/fuel-stations.js api.drawn, both station sets): cars pulling in to the pumps
     if (krN && LG) { const g = globalThis.__game; LG.setFuel([...(g?.fuelStations?.drawn?.() || []), ...(g?.fuelStationsOsm?.drawn?.() || [])]); }
     if (krN && LG) for (const a of LG.want(px, pz, simTime, hr === hr ? hr : 12)) best[a.j]?.push([-1, a.x, a.z, a.yaw, undefined, 0, a]);
+    // spots of parked cars the player stole (public/carjack/carjack.js takeParked: parked.gone, keys at 0.25 m) stay empty for the session
+    const PG = parked.gone; if (PG) for (let j = 0; j < best.length; j++) best[j] = best[j].filter(c => c[6] || !PG.has(Mround(c[1] * 4) + ',' + Mround(c[2] * 4)));
     parked.length = 0;
     best.forEach((a, j) => {
       const im = pkIM[j]; if (!im) return;
@@ -3509,7 +3511,7 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
         const [, x, z, yaw, ay] = c, r = ay === undefined ? coll?.roadAt?.(x, z, heightAt(x, z) + 1.5) : 0, y = ay ?? (r > -1e8 ? r : heightAt(x, z)), m = new Float64Array(14);
         m[4] = x; m[5] = y; m[6] = z; m[7] = Msin(yaw); m[8] = Mcos(yaw); m[9] = yaw;
         setM(im, im.pk0 + i, x, y, z, 0, yaw); if (ay !== undefined && j <= 5) pkAP++;
-        parked.push({ motion: m, len: j === 11 || j === 14 ? 12.4 : j === 12 || j === 13 ? 9.8 : j === 7 ? 8.4 : j === 8 ? 4.6 : j === 6 ? 5.1 : j === 4 ? 3.6 : j > 9 ? 2 : 4.7, wid: j === 11 || j === 12 || j === 14 ? 2.5 : j === 13 ? 5.2 : j > 9 ? 0.8 : j > 6 && j < 9 ? 2.4 : 1.85, edge: PKE, model: im.name });
+        parked.push({ im, i: im.pk0 + i, motion: m, len: j === 11 || j === 14 ? 12.4 : j === 12 || j === 13 ? 9.8 : j === 7 ? 8.4 : j === 8 ? 4.6 : j === 6 ? 5.1 : j === 4 ? 3.6 : j > 9 ? 2 : 4.7, wid: j === 11 || j === 12 || j === 14 ? 2.5 : j === 13 ? 5.2 : j > 9 ? 0.8 : j > 6 && j < 9 ? 2.4 : 1.85, edge: PKE, model: im.name });
       }
       im.instanceMatrix.needsUpdate = true;
     });
