@@ -10,7 +10,7 @@
 ## UI/UX improvements and additions
 <!-- Applies even to a single control or a new screen. See AGENTS.md §6.1 and design-principle/README.en.md. -->
 - [ ] Followed the KO-OP design principles and described the affected screens and input modes.
-- [ ] For major changes to existing screens, linked the branch's before/after captures and bilingual README.
+- [ ] For major changes to existing screens, linked Before (latest `origin/main`) and After (feature branch) screenshots with both commit IDs and a bilingual README.
 - [ ] Requested review from at least one Main Contributor. A separate request is optional when the Main Contributor requesting the work personally reviews and explicitly approves the change.
 - [ ] Before merging, recorded explicit approval from at least one Main Contributor on this PR.
 

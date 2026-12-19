@@ -148,7 +148,7 @@ Suspend gameplay movement while a dialog is open. Contain focus and restore it o
 ### PR review process
 
 1. Open a feature branch PR for every UI/UX improvement and addition. Never push or merge directly into `main`, even for a small fix or a purely additive feature.
-2. For substantial changes to layout, hierarchy, navigation, interaction or style, capture the existing screen before editing. Repeat under matching conditions, commit the images and bilingual README on the branch and link them from the PR following [AGENTS.md §6.1](../AGENTS.md#61-required-uiux-review). Include any existing flow substantially changed by a new feature.
+2. For substantial changes to layout, hierarchy, navigation, interaction or style, capture the existing screen before editing. Repeat under matching conditions, commit the images and bilingual README on the branch and link them from the PR following [AGENTS.md §6.1](../AGENTS.md#61-required-uiux-review). Include any existing flow substantially changed by a new feature. For [PR comparisons](changes/main-review/README.md), use the latest `origin/main` fetched before submission for Before and the feature branch for After. Record both commit IDs.
 3. **Request review from at least one Main Contributor and obtain explicit approval from at least one Main Contributor before merging through the PR.** If the Main Contributor requesting the work personally reviews and explicitly approves it, only the separate reviewer request is optional. Record that approval on the PR. The original request does not count as approval.
 
 ### Before and after a screen change
