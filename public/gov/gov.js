@@ -1,3 +1,4 @@
+import { districtContext } from '../ui/district-context.js';
 // KO-OP 시정 대시보드 (번들 밖 지연 모듈, JS 가드와 무관)
 // 행정 단위(서울시, 25개 구, 동), 공공 서비스 부하, 예산, 정책 실험, 시민 여론을 게임 안에서 보여 준다.
 // 데이터: public/data/gov/seoul-gov.json (node research/seoulsim/governance.mjs), public/data/gov/korea-gov.json (governance-korea.mjs)
@@ -73,7 +74,7 @@ export async function createGov(G = window.__game) {
     if (ui !== undefined && ui >= 0) unitSel = ui; else if (gi !== undefined && gi >= 0) { guSel = gi; unitSel = -1; }
     else if (t === 'gu' && !open) { const pg = playerGu(), pu = pg < 0 ? playerUnit() : -1; if (pg >= 0) { guSel = pg; unitSel = -1; } else if (pu >= 0) unitSel = pu; }
     if (guSel < 0) guSel = playerGu() >= 0 ? playerGu() : byName.get('중구');
-    open = true; win.classList.add('on'); chip.classList.remove('on'); D.exitPointerLock?.(); render();
+    open = true; districtContext(win, G); win.classList.add('on'); chip.classList.remove('on'); D.exitPointerLock?.(); render();
   }
   function hide() { open = false; win.classList.remove('on'); }
   win.addEventListener('click', e => {

@@ -620,7 +620,7 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 100%}
       dots += `<i class="yd${s >= 0 ? ' p' + s : ''}${['O0', 'O5', 'O10', 'O15', 'C'].includes(n) ? ' big' : ''}" style="left:${x}%;top:${y}%">${k > 1 ? k : ''}</i>`;
     }
     const left = s => g.pieces[s].filter(p => p.pos === null).length, out = s => g.pieces[s].filter(p => p.pos === 'OUT').length;
-    let html = `<b>🥢 윷놀이: 나 대 동네 어르신</b><div class="yb">${dots}</div>`
+    let html = `<b>윷놀이</b><div class="yb">${dots}</div><div class="yt-actions">`
       + `<div class="yl">🔴 나: 기다림 ${left(0)}, 남 ${out(0)} / 🔵 어르신: 기다림 ${left(1)}, 남 ${out(1)}</div>`
       + ytLog.slice(-3).map(l => `<div class="yl">${l}</div>`).join('');
     if (g.winner >= 0) html += g.winner === 0 ? '<div><b>🎉 이겼어요!</b></div>' : '<div><b>어르신이 이겼어요</b></div>';
@@ -628,7 +628,7 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 100%}
     else if (g.canThrow) html += (g.queue.length ? `<div><small>모은 결과: ${g.queue.map(n => LABEL[n]).join(', ')}</small></div>` : '') + '<button type="button" data-yut="throw">🥢 윷 던지기</button>';
     else html += '<div><small>어느 말을 옮길까요</small></div>' + yut.choices(g).map((c, k) => `<button type="button" data-yut="m${k}">${LABEL[c.n]}: ${g.pieces[0][c.i].pos === null ? '새 말' : '말 ' + (c.i + 1)}${ytWhere(c.to) ? ' (' + ytWhere(c.to) + ')' : ''}</button>`).join('');
     html += g.winner >= 0 ? '<button type="button" data-yut="close">닫기</button>' : '<button type="button" data-yut="quit">그만두기</button>';
-    if (html !== ytPSig) { ytPSig = html; ytPanel.innerHTML = html; }
+    if (html !== ytPSig) { ytPSig = html; ytPanel.innerHTML = html + '</div>'; }
     ytPanel.classList.add('on');
   }
   function ytBoxDraw(now = Date.now()) {
@@ -4380,7 +4380,7 @@ body.photo-mode #view-hint{display:none}`;
     b.innerHTML = `<b id="jc-title">${exported ? '📤 여정 코드 (직접 골라 복사하세요)' : '📥 여정 코드 붙여 넣기'}</b><textarea rows="5" spellcheck="false" aria-label="여정 코드"></textarea>`
       + '<div class="jc-msg" role="alert"></div><div class="jc-btns"><button type="button" data-m="merge">합치기</button><button type="button" data-m="replace">덮어쓰기</button><button type="button" data-m="close">닫기</button></div>';
     if (!D.getElementById?.('journey-code-css')) { const cs = D.createElement('style'); cs.id = 'journey-code-css'; cs.textContent = '#journey-code button{font:inherit;margin:4px 6px 0 0;padding:5px 12px;border-radius:8px;border:1px solid #60a5fa66;background:#1d4ed8cc;color:#fff;cursor:pointer}#journey-code button:focus-visible,#journey-code textarea:focus-visible{outline:2px solid #ffd36b;outline-offset:2px}#journey-code .jc-msg{min-height:1.4em;color:#fde68a}body.ui-z #journey-code{scale:var(--uiz);transform-origin:50% 0}'; D.head?.appendChild?.(cs); }
-    Object.assign(b.style, { position: 'fixed', left: '50%', top: '30%', transform: 'translateX(-50%)', zIndex: 60, width: 'min(440px,90vw)', padding: '12px', borderRadius: '12px', background: 'rgba(20,24,32,.95)', color: '#fff', font: '13px/1.45 sans-serif' });
+    Object.assign(b.style, { position: 'fixed', left: '50%', top: '50%', transform: 'translate(-50%,-50%)', zIndex: 60, width: 'min(440px,90vw)', color: '#fff', font: '13px/1.45 sans-serif' });
     D.body.appendChild(b);
     const ta = b.querySelector?.('textarea'), msg = b.querySelector?.('.jc-msg');
     if (ta) { Object.assign(ta.style, { width: '100%', boxSizing: 'border-box', margin: '6px 0', font: '12px monospace', wordBreak: 'break-all' }); ta.value = prefill; }

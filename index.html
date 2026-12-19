@@ -447,15 +447,15 @@
   <div id="oss-modal">
     <div class="oc">
       <div class="oh">
-        <h2>🤝 서울,전국 3D 월드 오픈소스 참여 <span class="obadge" id="oss-stat">명소, 건물색, 구역</span></h2>
+        <h2>오픈소스 참여 <span class="obadge" id="oss-stat">명소, 건물색, 구역</span></h2>
         <div style="display:flex;gap:6px">
-          <a class="obtn" href="https://github.com/yj-yu/koreaworld-rpg" target="_blank" rel="noopener noreferrer">⭐ GitHub 저장소 ↗</a>
-          <button type="button" class="obtn" id="oss-x">닫기 (Esc)</button>
+          <a class="obtn" href="https://github.com/yj-yu/koreaworld-rpg" target="_blank" rel="noopener noreferrer">GitHub 저장소 ↗</a>
+          <button type="button" class="obtn" id="oss-x">닫기</button>
         </div>
       </div>
       <div class="otabs">
-        <button type="button" id="oss-t0" class="on">📍 지금 위치 제보, 기여 JSON 만들기</button>
-        <button type="button" id="oss-t1">🌟 커뮤니티 기여 명소, 4대 참여 트랙</button>
+        <button type="button" id="oss-t0" class="on">장소 제안과 JSON 만들기</button>
+        <button type="button" id="oss-t1">참여 목록과 참여 방법</button>
       </div>
       <div class="obody" id="oss-p0">
         <a href="./contribute/report.html" target="_blank" rel="noopener noreferrer" style="color:#99f6e4;font-size:14px;padding:6px 0">길, 건물, 시민 행동을 글로 제보하기 ↗</a>
@@ -514,9 +514,9 @@
         <div style="font-size:11.5px;color:#94a3b8">생성 파일 경로: <code id="oss-path" style="color:#93c5fd">contributions/places/my-neighborhood-spot.json</code></div>
         <pre id="oss-pre"></pre>
         <div class="oacts">
-          <button type="button" class="obtn" id="oss-prev">✨ 내 화면에 즉시 미리보기</button>
-          <button type="button" class="obtn pri" id="oss-copy">📋 PR용 JSON 복사</button>
-          <button type="button" class="obtn gh" id="oss-gh">🚀 코드 없이 GitHub 이슈로 30초 제보 ↗</button>
+          <button type="button" class="obtn" id="oss-prev">게임에서 미리보기</button>
+          <button type="button" class="obtn pri" id="oss-copy">PR용 JSON 복사</button>
+          <button type="button" class="obtn gh" id="oss-gh">GitHub 이슈로 제보하기 ↗</button>
         </div>
       </div>
       <div class="obody" id="oss-p1" style="display:none">
@@ -653,7 +653,13 @@
       <div class="ui-src"><b>데이터 출처</b><p>지도 © OpenStreetMap 기여자 (ODbL), 고도 AWS Terrain Tiles, 토지피복 ESA WorldCover 2021 (CC BY 4.0), 재질 Poly Haven (CC0)<br />건물 바닥 보강 © Overture Maps Foundation (ODbL), 공공데이터 서울 열린데이터광장, 행정안전부, 소상공인시장진흥공단 (공공누리 제1유형), 시민 특성 NVIDIA Nemotron-Personas-Korea (CC BY 4.0), 오픈소스 MIT</p></div>
     </div>
   </div></div>
-  <div id="ui-photo" role="toolbar" aria-label="사진 모드"><button type="button" class="pri" data-p="shot">📸 찍기<kbd>Enter</kbd></button><button type="button" data-p="share">🔗 공유</button><button type="button" data-p="me">🙈 캐릭터</button><button type="button" data-p="x">✕ 나가기<kbd>F2</kbd></button></div>
+  <div id="ui-photo" role="toolbar" aria-label="사진 모드">
+    <button type="button" data-p="me" aria-pressed="true">인물</button>
+    <button type="button" data-p="grid" aria-pressed="false">격자</button>
+    <button type="button" class="pri" data-p="shot" aria-label="사진 찍기" title="사진 찍기 (Enter)"></button>
+    <button type="button" data-p="share">공유</button>
+    <button type="button" data-p="x" title="나가기 (F2)">나가기</button>
+  </div>
   <div id="ui-coach">
     <div class="uc-top"><span><span class="uc-lbl">처음 가이드 </span><span id="uc-n"></span></span>
       <button type="button" id="uc-next" aria-label="다음 단계">다음</button>

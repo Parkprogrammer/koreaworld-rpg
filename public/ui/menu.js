@@ -422,7 +422,8 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
   function photo(on) {
     D.body.classList.toggle('photo-mode', on);
     const me = getPerson?.(); if (me && !on) me.visible = st.mode !== 'drive';
-    if (on) toast('📸 사진 모드: 구도를 잡고 찍기, F2나 Esc로 나가기');
+    pb.querySelector('[data-p=me]').setAttribute('aria-pressed',String(!!me?.visible));
+    if (on && !D.body.classList.contains('mb-touch')) toast('사진 모드　Enter 촬영　F2 또는 Esc 나가기');
   }
   function shoot() {
     const c = snap(), d = new Date(), p2 = n => String(n).padStart(2, '0');
@@ -445,7 +446,16 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
   }
   pb.addEventListener('click', e => {
     const a = e.target.closest('button')?.dataset.p; if (!a) return;
-    if (a === 'shot') shoot(); else if (a === 'share') share(); else if (a === 'x') photo(0); else { const me = getPerson?.(); if (me) me.visible = !me.visible; }
+    if (a === 'shot') shoot(); else if (a === 'share') share(); else if (a === 'x') photo(0); else if (a === 'grid') {
+      const b = pb.querySelector('[data-p=grid]');
+      b.setAttribute('aria-pressed', String(b.getAttribute('aria-pressed') !== 'true'));
+    } else if (a === 'me') {
+      const me = getPerson?.();
+      if (me) {
+        me.visible = !me.visible;
+        pb.querySelector('[data-p=me]').setAttribute('aria-pressed', String(me.visible));
+      }
+    }
   });
 
   // 9차: 깃든 시민이 75세 이상이거나 다음 목적지가 1 km 안이면 차를 권하지 않고 걷기와 대중교통을 안내한다 (94세에게 운전 안내)

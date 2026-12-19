@@ -458,6 +458,36 @@ function createSubwaySystem({ scene, isDriving, origin = SEOUL_ORIGIN, heightAt,
       mkEl('button', { className: SI[8] + (selL === ln.id ? ' on' : ''), textContent: ln.name, onclick: () => { selL = ln.id; pills(); renderM(); } }, lBar).style.background = ln.color;
     lBar.appendChild(sInp);
   };
+  const mapWrap = svgE.parentElement;
+  const focusStation = mkEl('div', {className:'sm-focus'}, mapWrap);
+  const mapTools = mkEl('div', {className:'sm-controls'}, mapWrap);
+  let zoom = 1, chosen = null;
+  function frameStation() {
+    const dot = svgE.querySelector('[data-stn].chosen');
+    const w = 560 / zoom, h = 440 / zoom;
+    const x = dot ? +dot.getAttribute('cx') : 280, y = dot ? +dot.getAttribute('cy') : 220;
+    svgE.setAttribute('viewBox', [Math.max(0,Math.min(560-w,x-w/2)),Math.max(0,Math.min(440-h,y-h/2)),w,h].join(' '));
+  }
+  for (const [label, scale] of [['확대',2],['축소',.5],['전체',0]]) {
+    mkEl('button',{type:'button',textContent:label,onclick:()=>{
+      zoom = scale ? Math.min(8, Math.max(1,zoom*scale)) : 1;
+      frameStation();
+    }},mapTools);
+  }
+  function highlight(s, scroll) {
+    chosen = s;
+    for (const node of mEl.querySelectorAll('.chosen')) node.classList.remove('chosen');
+    focusStation.textContent = s ? stationName(s) + '　' + lineNames(s) : local('검색 결과가 없습니다');
+    if (s) {
+      const row = [...lstE.children].find(el=>el.dataset.station===s.id);
+      row?.classList.add('chosen');
+      if (row && scroll) lstE.scrollTop += row.getBoundingClientRect().top - lstE.getBoundingClientRect().top;
+      for (const dot of svgE.querySelectorAll(SI[10])) {
+        if (dot.getAttribute(SI[20])===s.id) dot.classList.add('chosen');
+      }
+    }
+    frameStation();
+  }
   function renderM() {
     const mp = M.map, sx = lo => mp[0] + (lo - mp[1]) / mp[2] * mp[3], sy = la => mp[4] - (la - mp[5]) / mp[6] * mp[7];
     let svg = fmt(M.svgRiver, { y0: sy(mp[8]), y1: sy(mp[9]), y2: sy(mp[10]), y3: sy(mp[11]) });
@@ -473,12 +503,25 @@ function createSubwaySystem({ scene, isDriving, origin = SEOUL_ORIGIN, heightAt,
       if (nearSt?.id === s.id) svg += fmt(M.svgRing, { cx, cy });
       svg += fmt(M.svgNode, { id: s.id, cx, cy, r: s.lines.length > 1 ? 5.2 : 3.8, fill: a ? SI[19] : SI[18], st: s.primaryColor, op: a ? 1 : .25, n: s.labelName, gu: s.gu });
     }
-    svgE.innerHTML = svg; svgE.querySelectorAll(SI[10]).forEach(e => { e.onclick = () => rideTo(e.getAttribute(SI[20])); });
+    svgE.innerHTML = svg;
+    svgE.querySelectorAll(SI[10]).forEach(e => {
+      e.onclick = () => {
+        const stop = stByN(e.getAttribute(SI[20]));
+        if (stop && fSet.has(stop.id)) highlight(stop, true);
+      };
+    });
     lstE.innerHTML = '';
     for (const s of flt) {
       const r = mkEl('div', { className: SI[9], innerHTML: fmt(M.rowTpl, { n: s.name.replace(/역$/, ''), gu: s.gu, b: s.lines.map(l => fmt(M.badgeTpl, { c: lCol(l), l: lineLbl(l) })).join(''), dl: M.depthLabel, d: s.depth, id: s.id, cb: M.cutBtn, rb: M.rideBtn }) }, lstE);
+      r.dataset.station = s.id;
+      const name = r.querySelector('.sm-nm');
+      name.tabIndex = 0;
+      name.setAttribute('role','button');
+      name.onkeydown = e => { if (e.key==='Enter' || e.key===' ') { e.preventDefault(); highlight(s,false); } };
+      r.onclick = e => { if (!e.target.closest('button')) highlight(s,false); };
       r.querySelector(SI[11]).onclick = () => rideTo(s, true); r.querySelector(SI[12]).onclick = () => rideTo(s, false);
     }
+    highlight(flt.includes(chosen) ? chosen : flt[0], true);
   }
   const toggleModal = (f = null) => {
     mOpen = typeof f === 'boolean' ? f : !mOpen;
@@ -493,6 +536,7 @@ function createSubwaySystem({ scene, isDriving, origin = SEOUL_ORIGIN, heightAt,
         closeBtn.textContent = local('닫기');
         platformBtn.textContent = platformLabel();
       }
+      chosen = nearSt; zoom = 1;
       pills();
       renderM();
     }

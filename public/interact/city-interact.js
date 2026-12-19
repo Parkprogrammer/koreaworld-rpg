@@ -352,11 +352,14 @@ export async function createCityInteract(g) {
     g.quests().then(q => { bal.textContent = fmt(T.bal, { n: balance(q).toLocaleString() }); });
     if (sub) for (const t of [].concat(sub)) el('p', 'ci-sub', t, card); // 여러 줄은 배열로: 줄마다 따로 번역된다
     const list = el('div', 'ci-list', null, card);
+    // A priced choice can be reviewed before paying. Free actions still run immediately.
+    const confirm = el('button', 'ci-confirm', '', card);
+    confirm.hidden = true;
     let busy = false;
     for (const [txt, price, fn] of rows) {
       const b = el('button', 'ci-row', null, list);
       el('span', null, txt, b); if (price != null) el('em', null, typeof price === 'number' ? won(price) : price, b);
-      b.onclick = async () => {
+      const run = async () => {
         // 같은 결제창에서 연속 터치해도 한 번만 처리한다. 기다리는 동안 닫힌 창은 다시 열지 않는다.
         if (busy || !card.parentNode) return;
         busy = true;
@@ -365,8 +368,18 @@ export async function createCityInteract(g) {
           if (card.parentNode) { if (ok !== false) close(); else show(title, sub, rows, link); }
         } finally { busy = false; }
       };
+      if (typeof price === 'number' && price > 0) {
+        b.setAttribute('aria-pressed', 'false');
+        b.onclick = () => {
+          for (const row of list.querySelectorAll('[aria-pressed]')) row.setAttribute('aria-pressed', String(row === b));
+          confirm.hidden = false;
+          confirm.textContent = won(price) + ' 결제하기';
+          confirm.onclick = run;
+        };
+      } else b.onclick = run;
     }
     const ft = el('div', 'ci-ft', null, card);
+    ft.append(confirm);
     if (link) el('button', 'ci-info', T.naver, ft).onclick = () => placeInfo(link, title);
     el('button', 'ci-x', T.close, ft).onclick = close;
     D.exitPointerLock?.();

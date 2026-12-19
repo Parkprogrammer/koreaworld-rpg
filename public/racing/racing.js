@@ -1,3 +1,4 @@
+import { racePicker } from '../ui/transport.js';
 // 서울 리얼로드 스트리트 레이싱 (Push 13~100% 지연 로드, 레이스 외 0 DC, 0 GPU 누수)
 // 원래 src/racing/index.js
 // Vite 번들 밖 모듈(public/phone, public/interact와 같은 방식): 처음 쓸 때 한 번 받는다. 번들 함수와 three.js는 lazy-entry가 globalThis.__koopLib로 넘겨 준다.
@@ -54,10 +55,11 @@ export function createRacingManager({ scene, st, env, streamer, heightAt, surfac
     modalOpen = force != null ? !!force : !modalOpen;
     if (modalOpen) {
       await getCircuits(); const pbs = ldPB(); listEl.innerHTML = '';
-      for (const c of circuits) {
-        const pb = pbs[c.id], d = mkEl('div', { className: 'rc-item', innerHTML: fmt(RM.itemTpl, { nameKo: c.nameKo, nameEn: c.nameEn, descKo: c.descKo, descEn: c.descEn, km: (c.lengthM / 1e3).toFixed(2), cps: c.checkpoints.length - 1, tod: RM.tods[c.recTod] || '', diff: c.difficulty, pb: pb != null ? fmtT(pb) : '-' }) }, listEl);
-        d.querySelector('button').onclick = () => { toggleModal(false); void startRace(c.id); };
-      }
+      if (!modalOpen) return false;
+      racePicker(modalEl, listEl, circuits, RM.tods, pbs, fmtT, id => {
+        toggleModal(false);
+        void startRace(id);
+      });
       D.pointerLockElement && D.exitPointerLock?.();
     }
     vis(modalEl, modalOpen && 'flex'); return modalOpen;

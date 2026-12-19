@@ -5,6 +5,9 @@ import { instruments } from './instruments.js';
 import { screens } from './screens.js';
 
 const draw = {
+grid:'M3 3h18v18H3zM9 3v18M15 3v18M3 9h18M3 15h18',
+share:'M12 16V2M7 7l5-5 5 5M5 11H3v10h18V11h-2',
+dismiss:'M5 5l14 14M5 19L19 5',
 book:'M3 4q4-2 9 1 5-3 9-1v16q-4-2-9 1-5-3-9-1ZM12 5v16',
 goal:'M20 11a8 8 0 1 1-7-7M16 11a4 4 0 1 1-4-3M12 12l9-9m-4 0v4h4',
 pulse:'M2 12h5l3-8 4 16 3-8h5',
@@ -70,7 +73,7 @@ export function mount(game, ensureLife) {
   // Handle Tab only inside the active window. Quests and native dialogs manage their own focus.
   document.addEventListener('keydown', e => {
     if (e.key !== 'Tab' || e.defaultPrevented) return;
-    const pane = e.target.closest?.('#life-win.on,#npc-drawer.open,#sw-srch.open,#ui-menu.open,#bigmap');
+    const pane = e.target.closest?.('#life-win.on,#npc-drawer.open,#sw-srch.open,#ui-menu.open,#bigmap,#garage,#rc-modal,#seoul-metro-modal,#oss-modal,#koop-share');
     if (!pane) return;
     const controls = [...pane.querySelectorAll('button,select,input,textarea,summary,a[href],[tabindex]')]
       .filter(b => b.tabIndex >= 0 && !b.disabled && b.getClientRects().length && getComputedStyle(b).visibility !== 'hidden');
@@ -118,7 +121,7 @@ export function mount(game, ensureLife) {
     bar.prepend(buttons);
   }
 
-  for (const name of ['instruments', 'screens']) {
+  for (const name of ['instruments', 'screens', 'menus', 'transport']) {
     document.head.append(Object.assign(document.createElement('link'), {
       rel: 'stylesheet', href: new URL(name + '.css', import.meta.url).href,
     }));
