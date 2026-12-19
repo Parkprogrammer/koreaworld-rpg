@@ -39,10 +39,10 @@ const { createCityDiscovery } = await import('../public/journey/city-discovery.j
 const cd = createCityDiscovery({ toast: m => toasts.push(m), toXZ, G: {} });
 const banner = els.find(e => e.id === 'city-banner');
 
-// 1. 위쪽 쌓기: 배너가 켜지면 body.cb-on 과 --cb-toast(배너 아래 끝 + 14px), 꺼지면 cb-on 해제
+// 1. 위쪽 쌓기: 배너가 켜지면 body.cb-on 과 --cb-toast(배너 아래 끝 + 10px), 꺼지면 cb-on 해제
 const busan = cd.core.cities.find(c => c.id === '부산');
 cd.tick(busan.spots[0].x, busan.spots[0].z);
-assert.ok(bodyCls.has('cb-on'), 'banner on: body.cb-on'); assert.equal(rootVars['--cb-toast'], '304px'); // 배너 아래 끝 + 14px (city-discovery.js put)
+assert.ok(bodyCls.has('cb-on'), 'banner on: body.cb-on'); assert.equal(rootVars['--cb-toast'], '300px');
 timers.splice(0).forEach(fn => fn());
 assert.ok(!bodyCls.has('cb-on'), 'banner off: body.cb-on cleared');
 const css = readFileSync(new URL('public/journey/city-discovery.js', root), 'utf8');

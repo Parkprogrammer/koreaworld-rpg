@@ -99,8 +99,8 @@ export async function peek() {
   const k = T5.map((t, i) => [t, Math.abs(est.mu[i]) * est.rel[i]]).sort((a, b) => b[1] - a[1])[0][0], i = T5.indexOf(k);
   D.getElementById('god-me-peek')?.remove();
   const el = D.createElement('div'); el.id = 'god-me-peek'; el.setAttribute('role', 'status');
-  el.innerHTML = `<small>성격 리포트 갱신</small><div>${TR[k][1]} <b><span>${esc(TR[k][0])}</span> <span>${esc(lv(est.pct[i]))}</span></b> (${Math.round(est.pct[i])})</div>`
-    + `<p>Esc 메뉴의 나의 권능에서 다시 볼 수 있어요</p><button type="button">리포트 보기</button>`;
+  el.innerHTML = `<small>성격 리포트 갱신</small><div><b><span>${esc(TR[k][0])}</span> <span>${esc(lv(est.pct[i]))}</span></b> (${Math.round(est.pct[i])})</div>`
+    + `<p>메뉴의 나의 권능에서 다시 볼 수 있어요</p><button type="button">리포트 보기</button>`;
   D.body.appendChild(el); requestAnimationFrame(() => el.classList.add('on'));
   const t = setTimeout(() => { el.classList.remove('on'); setTimeout(() => el.remove(), 300); }, 8000);
   el.querySelector('button').onclick = () => { clearTimeout(t); el.remove(); report(); };
@@ -131,7 +131,7 @@ export async function askItem() {
   const el = D.createElement('div'); el.id = 'god-q'; el.setAttribute('role', 'dialog');
   el.innerHTML = `<small><span>나를 알아가는 질문</span> ${Object.keys(it).length + 1}</small><p>${esc(ITEMS[i][2])}</p>`
     + `<div class="c">${[1, 2, 3, 4, 5].map(x => `<button type="button" data-x="${x}"${x === pr.best && pr.conf > .38 ? ' class="pd"' : ''}>${x}</button>`).join('')}</div><div class="lk"><span>전혀 아니다</span><span>매우 그렇다</span></div>`
-    + `<div class="f"><span>1~5 키, 0 키는 그만 묻기</span><u data-x="0">그만 묻기</u></div><i class="tb"></i>`;
+    + `<div class="f"><span>1~5 키, 0 키는 그만 묻기</span><button type="button" data-x="0">그만 묻기</button></div><i class="tb"></i>`;
   D.body.appendChild(el); requestAnimationFrame(() => el.classList.add('on'));
   let open = true, left = 15e3;
   const m0 = st.modeAt, close = () => { if (!open) return; open = false; clearInterval(t); removeEventListener('keydown', kd, true); el.classList.remove('on'); setTimeout(() => el.remove(), 300); };
@@ -218,6 +218,23 @@ export function phoneRender(ui) {
 }
 
 /** 나의 성격 리포트 창 */
+function traitPlot(scores) {
+  const point = (i, radius) => {
+    const angle = i * 2 * Math.PI / 5;
+    return [180 + radius * Math.sin(angle), 153 - radius * Math.cos(angle)];
+  };
+  const ring = r => T5.map((_, i) => point(i, r).join(',')).join(' ');
+  const area = T5.map((_, i) => point(i, scores[i] * 1.08).join(',')).join(' ');
+  return `<svg class="trait-plot" viewBox="0 0 360 310" aria-hidden="true">
+    ${[1,2,3,4,5].map(n => `<polygon points="${ring(n * 21.6)}" fill="#91c5ff07" stroke="#c1def443"/>`).join('')}
+    ${T5.map((key,i) => {
+      const [x,y] = point(i, 137);
+      return `<path d="M180 153 L${point(i,108)}" stroke="#c1def443"/>
+        <text x="${x}" y="${y}" fill="#eef6ff" font-size="13" text-anchor="middle">${TR[key][0]}</text>`;
+    }).join('')}
+    <polygon points="${area}" stroke="#ffda79" stroke-width="2" fill="#ffda793b"/>
+  </svg>`;
+}
 export async function report() {
   style(); D.getElementById('god-me')?.remove();
   const { est, log, nItems, nSjt } = await stats(), g = god(), b = B(), demo = b.demo ||= {}, corr = b.corr ||= {};
@@ -267,9 +284,9 @@ export async function report() {
     + `<button type="button" class="y" data-b="ps2exp">📥 <span>Psychometrics v2 JSON 내보내기</span></button>`
     + `</div></div>` : '';
 
-  el.innerHTML = `<div class="pn"><h3>🪞 나의 성격 리포트</h3><div class="sb">성격 5요인 모형 추정 (진단이나 심리 검사가 아닙니다)</div>`
+  el.innerHTML = `<div class="pn"><h3>나의 성격 리포트<button type="button" data-b="x">닫기</button></h3><div class="sb">성격 5요인 모형 추정 (진단이나 심리 검사가 아닙니다)</div>`
     + `<div class="ev"><span><span>문항</span> <b>${nItems}</b>/${b.full ? 50 : 20}</span><span><span>장면 선택</span> <b>${nSjt}</b></span><span><span>플레이 기록</span> <b>${hrs.toFixed(1)}</b><span>시간</span>${hrs < 1 / 3 ? ' <span>(20분 뒤부터 반영)</span>' : ''}</span><span><span>추정 확신도</span> <b>${Math.round(relAll * 100)}%</b></span></div>`
-    + `<h4>성격 5요인 (백분위, 흰 막대가 추정값, 색 띠가 80% 구간)</h4>${T5.map(trait).join('')}`
+    + `<section class="trait-section">${traitPlot(est.pct)}<div><h4>성격 5요인 (백분위, 흰 막대가 추정값, 색 띠가 80% 구간)</h4>${T5.map(trait).join('')}</div></section>`
     + `<h4>한 번에 보는 여러 평가</h4><div style="padding:2px 2px 6px">${multiHtml(est)}</div>`
     + (Object.keys(b.it || {}).filter(i => +i < MINI).length < 20 ? `<div class="bt"><button type="button" data-b="quiz">📝 <span>남은 문항 지금 답하기 (가장 정확해져요)</span> ${20 - Object.keys(b.it || {}).filter(i => +i < MINI).length}</button></div>` : '')
     + `<div class="qz" hidden></div>`

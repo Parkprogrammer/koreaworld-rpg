@@ -2,7 +2,7 @@
   "류경호텔": ["세 날개가 만나는 뾰족한 꼭대기 아래로 원통형 상부와 푸른 유리 띠가 보인다.", "A cylindrical crown and bands of blue glass rise above three tapering wings."],
   "주체사상탑": ["대동강 건너편 광장을 향한 탑신과 불꽃, 양옆의 분수와 석조군상을 함께 볼 수 있다.", "Look across the river from the base of the flame-topped tower, between the fountains and groups of stone figures."],
   "인민대학습당": ["중앙 계단 위로 청록 기와지붕이 층층이 올라간다. 양쪽 시계의 바늘도 움직인다.", "Follow the tiers of blue-green roofs above the central stairs. The clock hands on either side move with the time of day."],
-  "평양 중앙광장": ["대동강을 향해 열린 광장과 맞은편 탑을 잇는 축 위에 서 보자.", "Stand along the axis between the square and the tower on the opposite bank."],
+  "평양 중앙광장": ["가로등 너머 양쪽 계단은 중간에 긴 층계참을 거쳐 관람대 위로 이어진다. 가운데 짧은 계단으로 오르면 화단을 돌아 대동강을 볼 수 있다.", "From the street lamps, follow the stairs past a long landing to the top of the stands. The shorter flights frame a sloping lawn facing the Taedong."],
   "개선문": ["큰 홍예 너머의 도로와 처마 아래에 새긴 숫자, 옆면의 작은 홍예를 살펴본다.", "Look through the main arch to the avenue, then around the sides for the smaller arches and dates below the eaves."],
   "릉라도 5.1경기장": ["강가에서 보면 지붕이 꽃잎처럼 이어져 경기장을 한 바퀴 두른다.", "From the riverbank, the roof forms a complete ring of curved petals above the stands."],
   "평양역": ["시계탑의 세로 창과 광장 쪽 열주, 정면의 초상과 역 이름을 살펴본다.", "Look for the vertical windows on the clock tower, columns on the square, portraits and station lettering."],
@@ -371,5 +371,6 @@
   "삼수 중흥사 극락전": ["극락전 정면의 세 칸과 모서리 두공을 살펴보자. 다른 전각의 보존 상태는 자료에 따라 달라 극락전만 재현했다.", "Study the three bays and the brackets at the corners of the Hall of Paradise. Reports differ on which other buildings survive."],
   "곽산 능한산성 성벽 (위치 추정)": ["풀밭 쪽에서 굽어지는 성벽을 따라 걸어 보자. 정확한 구간과 방향은 추정했고 경사면을 따라 돌을 쌓았다.", "Walk beside the curve of the rampart from the grassy side. This stretch of masonry follows the slope. Its position and orientation are estimates."],
   "갑산읍성 진북루 (위치 추정)": ["돌로 쌓은 홍예를 지난 뒤 옆 계단으로 돌아 올라가 보자. 누각에서 내려다보이는 계단은 양쪽에 각각 스물다섯 단으로 추정했다.", "Walk through the stone arch, then climb to the pavilion from the side. Look down at the two stairways. Their 25 steps each are an estimate."],
-  "미래과학자거리 기상수문국과 원형 연구동": ["서쪽 원형 건물의 지붕은 접시처럼 벌어지고 동쪽은 돔으로 닫힌다. 두 건물을 잇는 회랑과 별 세 개를 단 가로등을 찾아보자.", "The western roof flares like a saucer. Its neighbour has a dome. Look for the connecting gallery and the groups of three stars on the street lamps."]
+  "미래과학자거리 기상수문국과 원형 연구동": ["서쪽 원형 건물의 지붕은 접시처럼 벌어지고 동쪽은 돔으로 닫힌다. 두 건물을 잇는 회랑과 별 세 개를 단 가로등을 찾아보자.", "The western roof flares like a saucer. Its neighbour has a dome. Look for the connecting gallery and the groups of three stars on the street lamps."],
+  "원산 옛 덕원수도원 1호 교사와 연못": ["현관 옆 담쟁이를 따라 반지하 창과 측문을 지나면 연못의 작은 섬까지 돌계단으로 내려갈 수 있다. 옛 수도원을 교사로 수리한 모습이다.", "Follow the ivy past the basement windows and side door, then descend to an island in the pond. The former abbey appears as a university building."]
 }

@@ -1,3 +1,4 @@
+import { districtContext } from '../ui/district-context.js';
 // KO-OP digital twin panel (out of bundle lazy module, nothing loads at game start)
 // Tabs: 지금 실제 (live weather, air quality, sun for the player's spot, one tap to match the game sky),
 // 이 건물 (provenance of the building and road in view, GeoJSON export of the 500 m chunk),
@@ -304,7 +305,7 @@ export function createTwin(G = G0()) {
   }
   function show(tab) {
     if (tab && tabs.some(x => x[0] === tab)) S.tab = tab;
-    open = true; win.classList.add('on'); D.exitPointerLock?.(); render();
+    open = true; districtContext(win, G); win.classList.add('on'); D.exitPointerLock?.(); render();
     if (S.tab === 'now') refreshLive(); else if (S.tab === 'here') refreshHere();
   }
   function hide() { open = false; win.classList.remove('on'); highlight(null); }

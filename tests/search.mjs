@@ -163,7 +163,7 @@ const {
     assert.equal(mgr.open, true);
     assert.ok(ls.innerHTML.startsWith('<button data-g=1>내 위치로 가기</button><nav>'), 'GPS button, then quick-jump <nav> rendered when input is empty');
     assert.equal((ls.innerHTML.match(/data-q=\d+/g) || []).length, 8, '8 quick-jump buttons rendered');
-    assert.ok(ce.innerHTML.includes('<button data-q=c>📋 링크 복사</button>'), 'Copy button (text in HTML so English mode reaches it) rendered inside #sw-cur');
+    assert.ok(ce.innerHTML.includes('<button data-q=c>링크 복사</button>'), 'Copy button (text in HTML so English mode reaches it) rendered inside #sw-cur');
 
     // The guide shares the country's lightweight directory. Merely browsing
     // it must not create a teleport, or let a late response replace a query.
@@ -212,14 +212,14 @@ const {
     assert.ok(categories.length>=7);
     const {lookouts,guideFor}=await import('../public/app-ext/north-guide.js');
     assert.ok(lookouts.length>=40);
-    for(const name of ['구룡대 난간에서 본 상팔담','비발도등대로 오르는 계단','삼수 중흥사 극락전 모서리','개성 우표전시관 진열장','관산리 고인돌의 굄돌 앞','덕원신학교 뒷문과 지붕창','고려박물관의 두 석불','을밀대 계단 앞','표충비를 받친 두 귀부','만월대 제2대형계단 발굴터','발연천 무지개다리 아래'])
+    for(const name of ['관람대 뒤쪽 연결로','덕원수도원 연못의 작은 다리','구룡대 난간에서 본 상팔담','비발도등대로 오르는 계단','삼수 중흥사 극락전 모서리','개성 우표전시관 진열장','관산리 고인돌의 굄돌 앞','덕원신학교 뒷문과 지붕창','고려박물관의 두 석불','을밀대 계단 앞','표충비를 받친 두 귀부','만월대 제2대형계단 발굴터','발연천 무지개다리 아래'])
       assert.ok(lookouts.some(([title])=>title===name),name);
     assert.equal(new Set(lookouts.map(row=>row[0])).size,lookouts.length);
     assert.ok(categories.includes('8'));
     assert.ok(categories.includes('9'));
     const gallery=guideFor(sites,()=>0,()=>[0,0]).select(9);
     const objects=gallery.rows;
-    assert.ok(objects.length>=6);
+    assert.ok(objects.length>=10);
     assert.equal(new Set(objects.map(item=>item[0])).size,objects.length);
     for(const [name,title,kind,x,z] of objects){
       assert.ok(en[title],title);
@@ -273,7 +273,7 @@ const {
       if(c==='1')for(const name of ['곽산 능한산성 성벽 (위치 추정)', '갑산읍성 진북루 (위치 추정)','강계객주집', '명천 해칠보 민박촌 (위치 추정)','해주 오층석탑', '안주성 청천강변 내성', '장수산성 외성 남문터 (위치 추정)', '경성향교 대성전과 서무, 누문', '어랑 회문리 24개돌유적 (위치 추정)', '봉천 봉암리 1호 청자 가마터 (위치 추정)','함흥 제월루','녕변 언무루','고성 주둔리 무지개다리 (위치 추정)','원산리 도기와 청자 가마터','백마산성 현충사','라선 조산리 승전대와 승전대비','경성 정북사','해주 석빙고','동암문','대성산 장수봉 장수각','개성 발어참성 동벽','개성 내성 서남쪽 성벽','황룡산성 남문터와 남벽','정주읍성 북벽','회령 운두산성 남쪽 성벽','자안문','해주성남문','소문봉','북소문터','수양산성','청해토성','연안읍성','구월산성','창성향교','강계아사 동헌','개성 남대문','정방루','구천각','만경대고향집','만노문','청류정','애련당','전금문','괘궁정','륙승정','의주읍성 남문','시중대','귀틀집','다라니석당','유점사 종각','평산 태백산성 서문','평양성 글자 새긴 성돌','황주 월파루'])
         assert.ok(ls.innerHTML.includes(name),name);
       if(c==='2'){
-        for(const name of ['삼수 중흥사 극락전','원산 옛 덕원신학교 교사', '개성 고려박물관 복령미륵과 미륵사 석불입상 (위치 추정)', '개성 고려박물관 탑동 삼층탑 (위치 추정)', '개풍 신성리미륵 (위치 추정)','의주 금광사 대웅보전과 칠성각 (위치 추정)', '의주 금광사 백화전과 청운당 (위치 추정)', '의주 금광사 만세루 (위치 추정)', '광법사 당간지주와 비석 세 기','개성 광통보제선사비 (위치 추정)','령통사 경선원과 대각국사 부도','령통사 남문 당간지주','령통사 동문 대각국사비','백운산 불지암','평원 법흥사 (위치 추정)','묘향산 만수암 (위치 추정)','숭덕산 귀진사','태천 양화사','월고리 현화사 터 당간지주 (위치 추정)','묘향산 금선대와 백탑','묘향산 법왕대와 청탑','북청 광제사 대웅전과 보광루','고성 온정리 마애불입상','쌍계사','정광사','법운암','오룡사','능인암','마하연','칠골교회','학림사 터','백화암부도군','묘향산 보현사','령통사','장안사 터','묘길상','정백사원','봉수교회','장충성당','룡흥사','천주사','서운사','안국사','자혜사','안화사','박천 봉린산 심원사','수충사','화장사','강서사','안불사','양천사','패엽사','광조사지','삼불암','금장암','장연사','장수산 현암','류중리 원명사','동덕사'])
+        for(const name of ['원산 옛 덕원수도원 1호 교사와 연못','삼수 중흥사 극락전','원산 옛 덕원신학교 교사', '개성 고려박물관 복령미륵과 미륵사 석불입상 (위치 추정)', '개성 고려박물관 탑동 삼층탑 (위치 추정)', '개풍 신성리미륵 (위치 추정)','의주 금광사 대웅보전과 칠성각 (위치 추정)', '의주 금광사 백화전과 청운당 (위치 추정)', '의주 금광사 만세루 (위치 추정)', '광법사 당간지주와 비석 세 기','개성 광통보제선사비 (위치 추정)','령통사 경선원과 대각국사 부도','령통사 남문 당간지주','령통사 동문 대각국사비','백운산 불지암','평원 법흥사 (위치 추정)','묘향산 만수암 (위치 추정)','숭덕산 귀진사','태천 양화사','월고리 현화사 터 당간지주 (위치 추정)','묘향산 금선대와 백탑','묘향산 법왕대와 청탑','북청 광제사 대웅전과 보광루','고성 온정리 마애불입상','쌍계사','정광사','법운암','오룡사','능인암','마하연','칠골교회','학림사 터','백화암부도군','묘향산 보현사','령통사','장안사 터','묘길상','정백사원','봉수교회','장충성당','룡흥사','천주사','서운사','안국사','자혜사','안화사','박천 봉린산 심원사','수충사','화장사','강서사','안불사','양천사','패엽사','광조사지','삼불암','금장암','장연사','장수산 현암','류중리 원명사','동덕사'])
           assert.ok(ls.innerHTML.includes(name),name);
       }
       if(c==='3'){
