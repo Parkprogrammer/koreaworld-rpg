@@ -685,7 +685,9 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
   const restCard = () => {
     if (st.mode !== 'drive' || !st.car || !EVC?.restSites) return '';
     const b = EVC.restNearest(EVC.restSites(), P.x, P.z, 30000); if (!b) return '';
-    return card('🛣️ ' + T.restNear, row('🅿️', T.restArea, `<span>${dir(b)}${T.dirSfx}</span>`, dist(dd(b)), () => G.map.preview({ label: T.restArea, x: b.x, z: b.z, detail: T.restDetail }, close)));
+    // 쉬지 않고 30분 넘게 몰았으면 운전 시간도(app-ext/fleet.js driveRest, 2시간마다 쉬기 권고)
+    const dS = G.driveRest, dm = dS && Date.now() - dS.last < 900e3 ? Math.floor(dS.t / 60) : 0;
+    return card('🛣️ ' + T.restNear, row('🅿️', T.restArea, `<span>${dir(b)}${T.dirSfx}</span>`, dist(dd(b)), () => G.map.preview({ label: T.restArea, x: b.x, z: b.z, detail: T.restDetail }, close)) + (dm >= 30 ? note((dm >= 120 ? '😴 ' : '') + f('driveFor', { h: Math.floor(dm / 60), m: dm % 60 })) : ''));
   };
   const APPS = {
     // 휴대폰을 열면 바로 보인다. 플레이 기록 타이머와 게임 시작 순서에 의존하지 않는다.
@@ -930,6 +932,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
         + (gift ? card('개통 지원금', arr(T.telco, '+' + won(FA.gift))) : '')
         + card(T.rec, arr(T.gu, s.visitedDistricts + ' / 25') + arr(T.photos, s.photosTaken) + arr(T.jobN, Object.values(s.jobsDone).reduce((a, b) => a + b, 0) + T.times))
         + (() => { const k = KP && ldJ('seoulworld-rpg.kpass.v1', null), npc = typeof G.npc === 'function' ? G.npc() : G.npc; if (!k || k.m !== KP.monthKey()) return ''; const c = KP.kpassCat(+npc?.life?.n?.age, k), r = KP.kpassRefund(k, c); return card(T.kpT, arr(T.kpN, k.trips.length + T.times) + arr(T.kpW, won(k.won)) + arr(T.kpR, c ? won(r.won) : T.kpNo) + m(T.kpNote)); })()
+        + (() => { const M = SL?.monthSpend?.(); const E = M ? Object.entries(M.by).filter(e => e[1] > 0).sort((a, b) => b[1] - a[1]) : []; const P = M?.prev; if (!E.length && !P) return ''; /* 이번 달 쓴 돈: 아이콘별 합계, 많은 차례로 6개, 지난달 합계 */ return card(f('spendM', { m: +M.m.slice(5, 7) }), arr(T.spendSum, won(E.reduce((a, e) => a + e[1], 0)) + ' ' + m(f('spendN', { n: M.n }))) + E.slice(0, 6).map(([i, w]) => arr(esc(i), won(w))).join('') + (P ? arr(f('spendPrev', { m: +P.m.slice(5, 7) }), won(P.won) + ' ' + m(f('spendN', { n: P.n }))) : '')); })()
         + (() => { const L = SL?.recentSpend(8) || []; return L.length ? card(T.spendT, L.map(([t, i, n, w]) => arr(esc(i + ' ' + (globalThis.__i18n?.tr?.(n) ?? n)), '-' + won(w) + ' ' + m(((d, k) => d.slice(0, 10) === k ? d.slice(11, 16) : +d.slice(5, 7) + '/' + +d.slice(8, 10))(new Date(t + 9 * 36e5).toISOString(), new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10)))) /* 오늘이면 시각, 아니면 월/일(한국 시각) */).join('')) : ''; })()
         + btn(T.questOpen, shut(() => G.quests.toggle(true)), 'k') + note(f('fares', { s: won(tr?.sub ?? FA.sub), b: won(tr?.bus ?? FA.bus), k: won(FA.bike), t: won(tr?.taxiBase ?? FA.taxi) }));
     }],
