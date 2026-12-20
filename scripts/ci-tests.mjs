@@ -22,7 +22,7 @@ export function browserChecks(files) {
   let render = false, flight = false;
   for (const f of files) {
     if (engine.test(f)) return { render: true, flight: true };
-    if (rendering.test(f) || /^public\/app-ext\/(?:street-ao|skyline-light|temporal-light|cinematic-glow|meadow)\.js$/.test(f) || /\.(?:glsl|vert|frag)$/.test(f)) render = true;
+    if (f === 'scripts/vite-glsl-minify.mjs' || rendering.test(f) || /^public\/app-ext\/(?:street-ao|skyline-light|temporal-light|cinematic-glow|meadow)\.js$/.test(f) || /\.(?:glsl|vert|frag)$/.test(f)) render = true;
     if (streaming.test(f)) flight = true;
   }
   return { render, flight };
@@ -93,7 +93,7 @@ const shared = new Map(Object.entries({
   'public/data/korea-atlas.json': ['korea-stream'],
   'public/data/korea-overview.bin': ['korea-stream'],
   'public/data/traffic-meta.json': ['traffic-signals', 'traffic-smooth'],
-  'public/data/world-static.json': ['data-contracts', 'landmark-anchors'],
+  'public/data/world-static.json': ['data-contracts', 'landmark-anchors', 'regional-station-halls-v77'],
   'public/data/landmarks-meta.json': ['landmark-anchors', 'landmark-skyline'],
   'public/chunks/manifest.json': ['data-contracts', 'terrain-overview-mask'],
   'public/i18n/en.json': ['i18n-names-en', 'i18n-no-romanised-ui'],
@@ -124,6 +124,8 @@ const northPacks = new Map(Object.entries({
 // Runtime-loaded scripts, baked output and shared entry points have no
 // reliable import edge. List the feature's integration tests explicitly.
 const owners = [
+  [/^(?:tools\/pc\/(?:life(?:-state)?\.mjs|runtime-files\.json)|public\/(?:god\/body|npc\/life-pay|lib\/spend-log|share\/share)\.js)$/, ['pc-life']],
+  [/^(?:tools\/pc\/(?:(?:runtime(?:-index)?|browser-check|life-state)\.mjs|runtime-files\.json|archive\.py)|public\/(?:god\/body|lib\/(?:tenure|kr-paycheck|kr-life-economy)|npc\/life-pay)\.js)$/, ['pc-offline']],
   [/^scripts\/(?:build-korea-crossings\.mjs|lib\/korea-crossings\.mjs|extract-korea-crossings\.py)$/, ['korea-crossings']],
   [/^public\/korea\/xw_-?\d+_-?\d+\.bin$/, ['korea-crossings']],
   [/^public\/data\/korea-atlas\.json$/, ['korea-stream', 'korea-crossings']],
@@ -133,6 +135,7 @@ const owners = [
   [/^public\/app-ext\/north-(?:guide|(?:[a-z]+-)?study)\.js$/, ['north-studies']],
   [/^public\/app-ext\/north-(?:world|trains)\.js$/, ['north-map']],
   [/^(?:tools\/pc|apps\/unreal)\//, ['pc-compat']],
+  [/^(?:apps\/unreal\/|tools\/pc\/(?:unreal|skip-table|stone|ue-textures)\.mjs$|public\/journey\/skip-core\.js$)/, ['pc-unreal']],
   [/^tests\/helpers\/taxi-queue\.mjs$/, ['regional-taxi-stands', 'regional-ktx-taxi-queue']],
   [/^public\/nationsim\/tiles(?:-busan)?\//, ['nationsim-tiles']],
   [/^research\/nationsim\/data\/(?:(?:capacity_1km|roadpath_korea|travel_korea)\.npz|kosis_calib\.json)$/, ['nationsim-tiles']],
