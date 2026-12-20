@@ -1,3 +1,5 @@
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { FrontSide, Raycaster, Vector3 } from 'three';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { validateBytes } from 'gltf-validator';
@@ -52,6 +54,23 @@ for (const entry of batch.landmarks) {
 
   // GLB validator + budget + bounds + material separation checks
   const glbBuf = readFileSync(`public/${meta.glb}`);
+  if (id === 'ganghwa-bugeunri-dolmen') {
+    const {scene} = await new GLTFLoader().parseAsync(Uint8Array.from(glbBuf).buffer, '');
+    scene.traverse(m => { if (m.isMesh) m.material.side = FrontSide; });
+    const ray = (x,y,z,dx,dy,dz) => new Raycaster(new Vector3(x-1.5,y+.68,z-1.5),
+      new Vector3(dx,dy,dz), 0, 5).intersectObject(scene,true).map(h => h.distance);
+    assert.ok(Math.abs(ray(0,3,0,0,-1,0)[0] - .4) < .1, '2.6 m crown above soil');
+    assert.ok(ray(0,0.1,0,0,1,0)[0] > 1.2, 'open underside');
+    for (const side of [-1,1]) {
+      assert.equal(ray(0,.65,0,side,0,0).length,0,'chamber open along its length');
+      const [gap] = ray(0,.65,0,0,0,side);
+      assert.ok(gap > .45 && gap < .75, 'two separated slabs');
+      const bearing = side*.89-.27;
+      const [,support] = ray(0,3,bearing,0,-1,0);
+      const underside = ray(0,.6,bearing,0,1,0).at(-1);
+      assert.ok(3-support >= .6+underside, 'support reaches cap');
+    }
+  }
   const report = await validateBytes(glbBuf);
   assert.equal(report.issues.numErrors, 0, `${id}: gltf-validator errors`);
   assert.equal(report.issues.numWarnings, 0, `${id}: gltf-validator warnings`);
