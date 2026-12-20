@@ -96,6 +96,7 @@ function bake(n, rest = false) {
   // 일어나서 집을 나서기까지 씻고 챙기는 시간 (PREP, 추정). 전에는 124명 가운데 24명이 눈뜬 그 칸에 산이나 일터로 떠났다.
   // 출근이 기상 직후면 그만큼 일찍 일어난다. 난수 순서는 그대로 둔다.
   const up = wk && wk[0] - com < wake + PREP && wk[0] - com > 3 ? wk[0] - com - PREP : wake;
+  const upSlot = Math.ceil(up / STEP - 1e-9) * STEP; // 일과표에서 잠 행이 끝나는 칸 (15분 단위)
   const like = { dog: P.dog.test(t), run: P.run.test(t), hike: P.hike.test(t), cafe: P.cafe.test(t), walk: P.walk.test(t), cook: P.cook.test(t), social: P.social.test(t) || senior };
   const fixed = h => {
     if (h < up || h >= bed) return ['home_rest', 'sleep'];
@@ -137,7 +138,7 @@ function bake(n, rest = false) {
         if (u > best) { best = u; act = k; }
       }
       act ||= 'home_rest'; why = 'free';
-      if (h < up + PREP - .01) act = 'home_rest';
+      if (h < upSlot + PREP - .01) act = 'home_rest';
       const pin = pins.find(([a, b]) => h >= a && h < b); if (pin) act = pin[2]; // 난수 순서를 지키려고 고르기는 그대로 돌린 뒤 덮는다
     }
     if (act !== cur) { used[act] = (used[act] || 0) + 1; cur = act; curT = 0; }
@@ -150,7 +151,7 @@ function bake(n, rest = false) {
   // 최소 길이(ACT.min)보다 짧게 끝난 집 밖 활동: 뒤나 앞의 빈 집 시간으로 최소 길이까지 늘이고, 자리가 없으면 나가지 않은 것으로 한다.
   //   끼니 시간대나 출근에 밀려 15분짜리 카페, 공원, 산행이 평일 16건, 쉬는 날 17건 있었다 (오가는 시간보다 짧다).
   //   고정한 이야기 칸(PIN)은 그대로 둔다. 난수 순서와 다른 칸은 바뀌지 않는다.
-  const pinned = h => pins.some(([a, b]) => h >= a && h < b), spare = k => slots[k] && slots[k][1] === 'home_rest' && slots[k][2] === 'free' && !pinned(slots[k][0]);
+  const pinned = h => pins.some(([a, b]) => h >= a && h < b), spare = k => slots[k] && slots[k][1] === 'home_rest' && slots[k][2] === 'free' && !pinned(slots[k][0]) && slots[k][0] >= upSlot + PREP - .01; // 아침 챙기는 시간은 건드리지 않는다
   for (let i = 0; i < slots.length;) {
     let j = i; while (j < slots.length && slots[j][1] === slots[i][1] && slots[j][2] === slots[i][2]) j++;
     const act = slots[i][1], A = ACT[act];
