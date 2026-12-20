@@ -1,7 +1,7 @@
 // 신과 몸 분리 (public/god/body.js): 깃들기와 돌아오기에서 몸 상태와 신 상태가 섞이지 않는지 본다.
 import assert from 'node:assert/strict';
 import { logSpend, recentSpend, SPEND } from '../public/lib/spend-log.js';
-import { swap, seedOf, walletOf, skillsOf, SCOPE, STORE, load, KEEP } from '../public/god/body.js';
+import { swap, switchTo, seedOf, walletOf, skillsOf, SCOPE, STORE, load, KEEP } from '../public/god/body.js';
 
 class Mem { constructor() { this.m = new Map(); } getItem(k) { return this.m.has(k) ? this.m.get(k) : null; } setItem(k, v) { this.m.set(k, String(v)); } removeItem(k) { this.m.delete(k); } }
 const J = (ls, k) => JSON.parse(ls.getItem(k));
@@ -204,4 +204,49 @@ console.log('god-body family and wallet: ok');
     assert.equal(J(db, QK).won, 30);
   }
   console.log('god-body storage rollback: ok');
+}
+
+// Switching back to the player must also restore the exact resume markers on
+// failure. A failed checkpoint must not dispatch a reload for the new owner.
+{
+  const db = new Mem(), events = new EventTarget(), ctx = { lifeKey:'test.owner', contKey:'test.resume' };
+  const originals = ['localStorage', 'dispatchEvent'].map(k => [k, Object.getOwnPropertyDescriptor(globalThis, k)]);
+  const switches = [], checkpoints = [];
+  events.addEventListener('koop:body', e => switches.push(e.detail.id));
+  events.addEventListener('koop:body-save', () => checkpoints.push(db.getItem(ctx.lifeKey)));
+  try {
+    Object.defineProperty(globalThis, 'localStorage', { configurable:true, value:db });
+    Object.defineProperty(globalThis, 'dispatchEvent', { configurable:true, value:events.dispatchEvent.bind(events) });
+    switchTo(A.uuid, A, ctx);
+    db.setItem(ctx.contKey, '{ "u": "aaaa", "h": 13.5 }');
+    const before = new Map(db.m);
+    events.addEventListener('koop:body-save', event => event.preventDefault(), { once:true });
+    assert.throws(() => switchTo('me', null, ctx), /current body/);
+    assert.deepEqual(db.m, before);
+    assert.deepEqual(checkpoints, [null, A.uuid]);
+    for (const [method, key] of [['removeItem',ctx.contKey], ['setItem',STORE]]) {
+      const original = db[method];
+      db[method] = function (k, ...args) {
+        if (k === key) throw new DOMException('Storage full', 'QuotaExceededError');
+        return original.call(this, k, ...args);
+      };
+      assert.throws(() => switchTo('me', null, ctx), { name:'QuotaExceededError' });
+      db[method] = original;
+      assert.deepEqual(db.m, before);
+      assert.deepEqual(switches, [A.uuid]);
+    }
+    assert.equal(switchTo(A.uuid, A, ctx).same, true);
+    assert.equal(checkpoints.length, 4);
+    switchTo('me', null, ctx);
+    assert.deepEqual(switches, [A.uuid, 'me']);
+    assert.equal(db.getItem(ctx.lifeKey), null);
+    assert.equal(db.getItem(ctx.contKey), null);
+    assert.equal(load(db).cur, 'me');
+  } finally {
+    for (const [key, descriptor] of originals) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+      else delete globalThis[key];
+    }
+  }
+  console.log('god-body checkpoint and resume rollback: ok');
 }
