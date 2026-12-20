@@ -62,7 +62,8 @@ export const REGIONS = {
   sejong: {
     id: 'sejong', label: '세종', platePrefix: '세종',
     costIdx: 1.03, mealIdx: 0.91, rentIdx: 0.80, housingShare: 0.145, climate: 'mild',
-    transit: { sub: 1500, bus: 1400, earlyPct: 0, taxiBase: 4300, taxiBaseM: 1800, taxiStepM: 132, taxiStep: 100, nightPeak: 1.2 },
+    // 중형택시 4,000원, 97 m당 100원(2024-08-01, KPI뉴스 2024-07-26; 참가격 2026-07 세종 4,000원과 같음). 기본거리는 기사에 없어 그대로(추정)
+    transit: { sub: 1500, bus: 1400, earlyPct: 0, taxiBase: 4000, taxiBaseM: 1800, taxiStepM: 97, taxiStep: 100, nightPeak: 1.2 },
     lat: 36.4801, lon: 127.289,
   },
   gangwon: {
