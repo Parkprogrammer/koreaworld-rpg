@@ -64,9 +64,27 @@ for(let i=1;i<=255;i++){
   last = v;
 }
 assert.ok(last > .95);
-assert.match(ao.fragmentShader, /clearArc=.*arc\(acos\(base\)/);
+// Compare the shader integral to the original trigonometric formula,
+// including grazing angles and both signs of the projected normal.
+const fn = ao.fragmentShader.match(/float arc\(float c,[^{]+{([^}]+)}/)[1];
+const arc = new Function('c','nx','nz', 'const {max,acos,sqrt}=Math;'+fn.replace('float s2','const s2'));
+const clear = new Function('nz','x','side','theta', 'return '+ao.fragmentShader.match(/float clearArc=([^;]+);/)[1]);
+for(const nz of [.0001,.01,.25,.97,1]){
+  for(let nx=-1;nx<=1;nx+=.0625){
+    const theta=Math.acos(-nx/Math.hypot(nx,nz));
+    for(const side of [0,1]){
+      const x=side===0?nx:-nx,base=-x/Math.hypot(x,nz);
+      for(const c of [base,(base+1)/2,1]){
+        const h=Math.acos(c),s=Math.sin(h);
+        const ref=.5*(nz*s*s+x*(h-s*Math.cos(h)));
+        assert.ok(Math.abs(arc(c,x,nz)-ref)<1e-8);
+        if(base===c)assert.ok(Math.abs(clear(nz,x,side,theta)-ref)<1e-8);
+      }
+    }
+  }
+}
 assert.match(ao.fragmentShader, /openArc\+=clearArc/);
-assert.match(ao.fragmentShader, /visibility.*arc\(acos\(clamp\(horizon/);
+assert.match(ao.fragmentShader, /visibility.*arc\(clamp\(horizon/);
 assert.equal(bound, null);
 assert.equal(renderer.info.autoReset, true);
 camera.near = .1;
@@ -142,6 +160,7 @@ assert.equal(apply.defines.SCENE_HDR,1);
 assert.equal(apply.uniforms.sceneDepth.value,target.depthTexture);
 const [[meterTarget,meter]] = frames;
 assert.equal(meterTarget.width,1);
+assert.equal(meterTarget.texture.format,THREE.RedFormat);
 assert.equal(meter.uniforms.dt.value,0);
 assert.equal(apply.uniforms.adaptation.value,meterTarget.texture);
 assert.notEqual(meter.uniforms.history.value,meterTarget.texture);
@@ -286,9 +305,11 @@ console.log('[PASS] Cinematic shader warm-up keeps drawing and respects mode cha
   assert.deepEqual(camera.projectionMatrix.elements,projection.elements);
   assert.deepEqual(camera.projectionMatrixInverse.elements,inverse.elements);
   assert.equal(fresh().uniforms.historyWeight.value,0);
+  assert.equal(fresh().uniforms.stationary.value,true);
   camera.position.x+=.08;
   const uniforms=fresh().uniforms;
   assert.equal(uniforms.historyWeight.value,1);
+  assert.equal(uniforms.stationary.value,false);
   const motion=uniforms.clipToPrevious.value.elements;
   // A rightward move puts the centre ray to the right in the prior view.
   assert.ok(Math.abs(motion[12]+motion[8]-.08*projection.elements[0]/camera.far)<1e-10);

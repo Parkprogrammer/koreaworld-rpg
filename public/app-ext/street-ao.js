@@ -66,9 +66,10 @@ vec3 slope(vec2 uv, vec2 stepUV, vec3 p, float d) {
 }
 // Integrate projected cosine over the visible part of a vertical slice.
 // h is the angle from the view vector to its horizon, on one side only.
-float arc(float h, float nx, float nz) {
-  float s=sin(h);
-  return .5*(nz*s*s+nx*(h-s*cos(h)));
+float arc(float c, float nx, float nz) {
+  // The horizon already stores cos(h), with h in [0, pi].
+  float s2=max(0.,1.-c*c);
+  return .5*(nz*s2+nx*(acos(c)-sqrt(s2)*c));
 }
 #ifdef COLOR_BOUNCE
 // Project a view-space ray. Only accept its first front-to-back crossing.
@@ -111,18 +112,19 @@ vec4 traceReflection(vec3 p, vec3 n, float noise,float mask) {
     float gap=-q.z-linearDepth(raw(at));
     if(gap>=0.){
       // Refine in metres, then reject rays that simply ran behind a silhouette.
+      // Cache the upper endpoint. Every subdivision already has its
+      // projected coordinate and depth gap, including an unchanged hi.
       float lo=last, hi=travel;
       for(int j=0;j<6;j++){
         float mid=(lo+hi)*.5;
         vec3 m=start+direction*mid;
         vec2 uv=.5-.5*projection*m.xy/m.z;
-        if(-m.z<linearDepth(raw(uv)))lo=mid;
-        else hi=mid;
+        float midGap=-m.z-linearDepth(raw(uv));
+        if(midGap<0.)lo=mid;
+        else {hi=mid; at=uv; q=m; gap=midGap;}
       }
-      q=start+direction*hi;
-      at=.5-.5*projection*q.xy/q.z;
       float width=.095-.008*q.z+.013*hi;
-      float error=abs(-q.z-linearDepth(raw(at)));
+      float error=gap;
       vec2 edge=min(at,1.-at);
       float confidence=smoothstep(.0,.085,min(edge.x,edge.y))*(1.-smoothstep(.2,1.,error/width));
       confidence*=smoothstep(.12,.48,hi)*(1.-smoothstep(62.,125.,hi));
@@ -167,11 +169,16 @@ void main(){
 #ifdef SCENE_HDR
   float contact=0.;
 #endif
+  vec2 pixelScale=.5*projection/-p.z;
   for(int slice=0;slice<slices;slice++){
     vec3 axis=vec3(dir,0.);
     vec3 tangent=normalize(axis-eye*dot(eye,axis));
     float nx=dot(tangent,n);
     float len=max(.0001,length(vec2(nx,nz)));
+    // Opposing clear horizons have supplementary angles. Substituting
+    // sin(h)=nz/len into the arc integral leaves (nz + x*h)/2.
+    float theta=acos(clamp(-nx/len,-1.,1.));
+    vec2 stride=dir*pixelScale;
     for(int side=0;side<2;side++){
       float signX=side==0 ? 1. : -1.;
       float x=nx*signX;
@@ -181,7 +188,7 @@ void main(){
       for(int i=0;i<steps;i++){
         float phase=(float(i)+.32+jitter)/float(steps);
         float radius=max(.018,2.55*phase*phase);
-        vec2 at=uv+signX*dir*projection*(.5*radius/-p.z);
+        vec2 at=uv+signX*stride*radius;
         if(any(greaterThan(abs(at-.5),vec2(.5))))break;
         at=(floor(at*size)+.5)/size;
         // A subpixel step can land back on the receiver. Beyond three
@@ -221,9 +228,9 @@ void main(){
         }
 #endif
       }
-      float clearArc=arc(acos(base),x,nz);
+      float clearArc=.5*(nz+x*(side==0?theta:3.14159265-theta));
       openArc+=clearArc;
-      visibility+=horizon==base ? clearArc : arc(acos(clamp(horizon,-1.,1.)),x,nz);
+      visibility+=horizon==base ? clearArc : arc(clamp(horizon,-1.,1.),x,nz);
     }
     dir=mat2(cos(turn),sin(turn),-sin(turn),cos(turn))*dir;
   }
@@ -302,7 +309,8 @@ bool emptyLight(vec2 cell, vec2 size){
 #endif
 void main() {
   vec4 color = texture2D(image, vUv);
-  vec3 radiance=sceneLight(color.rgb);
+  vec3 sourceLight=sceneLight(color.rgb);
+  vec3 radiance=sourceLight;
   float rawDepth = texture2D(sceneDepth, vUv).x;
   float z = linearDepth(rawDepth);
   vec2 size = vec2(textureSize(obscurance, 0));
@@ -395,7 +403,7 @@ void main() {
 #endif
 #ifdef SCENE_HDR
   #ifdef TEMPORAL
-    vec3 stable=accumulate(radiance,sceneLight(color.rgb),rawDepth,z,gain,clamp(1.-color.a,0.,1.));
+    vec3 stable=accumulate(radiance,sourceLight,rawDepth,z,gain,clamp(1.-color.a,0.,1.));
     gl_FragColor=vec4(stable,min(z,65000.));
     return;
   #endif

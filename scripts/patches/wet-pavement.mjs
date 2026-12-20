@@ -29,7 +29,7 @@ vec2 roadProjection(sampler2D source,vec2 uv,vec2 dx,vec2 dy,vec2 scale){
 ${rings}
 // Intersect the reflected ray with the same four street elevations used
 // by the tower glazing. Suppress the approximation outside the two avenues.
-float wetBlock(vec3 ray,float blur){
+float wetBlock(vec3 ray,float gloss,float puddle,float footprint){
   vec3 at=vR01W-vec3(4376.574,26.61,7605.622);
   if(dot(at.xz,at.xz)>250000.||textureSize(uFrontage,0).x<2)return 1.;
   mat2 grid=mat2(.934124,.356949,-.356949,.934124);
@@ -39,6 +39,8 @@ float wetBlock(vec3 ray,float blur){
   if(axis.y<axis.x){p=p.yx;d=d.yx;side=2.;}
   float dir=sign(d.x);
   float t=(33.-dir*p.x)/max(.04,abs(d.x));
+  // Outside the projected block the original smoothstep weight is zero.
+  if(abs(p.x)>=31. || abs(d.x)<=.06 || t<=2.)return 1.;
   vec2 hit=vec2(p.y,at.y)+vec2(d.y,ray.y)*t;
   float end=side>0.?304.:430.;
   float k=(1.-S(20.,31.,abs(p.x)))*S(.06,.23,abs(d.x))*(1.-S(end,end+50.,abs(hit.x)));
@@ -46,6 +48,10 @@ float wetBlock(vec3 ray,float blur){
   float band=side+step(dir,0.);
   vec2 uv=vec2(.5+hit.x/1024.,(band+clamp((240.-hit.y*1.5)/256.,.04,.96))*.25);
   if(k<.001)return 1.;
+  float blur=mix(5.6,.82,gloss)+2.1*S(.012,.17,footprint);
+  // Only a continuous film resolves the finer skyline. Keep distant
+  // reflections footprint-filtered and exposed aggregate rough.
+  if(uTrace>1.5)blur*=1.-.36*puddle*gloss*(1.-S(.04,.19,footprint));
   float wall=roadProjection(uFrontage,uv,vec2(1.,0.),vec2(0.,1.),vec2(blur,blur*1.45)/1024.).r;
   return mix(1.,.065+.98*wall*wall,k);
 }
@@ -274,15 +280,11 @@ if(rdWater>.001){
   vec3 n=normalize(normal*mat3(viewMatrix));
   vec3 ray=reflect(-v,n);
   ray.y=max(.035,ray.y);
-  float blur=mix(5.6,.82,rdGloss)+2.1*S(.012,.17,rdFw);
-  // Only a continuous film resolves the finer skyline. Keep distant
-  // reflections footprint-filtered and exposed aggregate rough.
-  if(uTrace>1.5)blur*=1.-.36*rdPud*rdGloss*(1.-S(.04,.19,rdFw));
   vec3 sky=uSkyTint;
   #if defined(USE_ENVMAP) && defined(ENVMAP_TYPE_PMREM)
     sky=radiance;
   #endif
-  float facade=uNight>.93?1.:wetBlock(ray,blur);
+  float facade=uNight>.93?1.:wetBlock(ray,rdGloss,rdPud,rdFw);
   // At night retain the dark gaps between pools, including at shallow angles.
   float filmGrain=clamp(.77+1.64*stGrain-.81*roadScan.z+.29*rdPud,.34,1.08);
   // Keep the probe in scene-linear units through ACES. Near the horizon
@@ -296,7 +298,7 @@ if(rdWater>.001){
   vec3 ref=sky*mix(.16,1.,facade)*(.93+.19*stGrain);
   ref+=vec3(.11,.14,.17)*length(rdRing)*(1.-.76*uNight);
   if(uNight>.2&&rdWater>.15&&uShopEdge[0].w>0.){
-    float strength=S(.15,.33,rdWater)*(1.-S(22.,44.,distance(cameraPosition,vR01W)));
+    float strength=S(.15,.33,rdWater)*(1.-S(22.,44.,length(vViewPosition)));
     if(strength>.001)ref+=wetShop(ray)*(.86*S(.2,.75,uNight)*strength);
   }
   // Local grain remains visible in the reflection as the view turns.

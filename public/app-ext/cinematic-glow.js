@@ -54,13 +54,14 @@ float visibleSky(){
   return visibility/float(taps);
 }
 #endif
+float peakScale;
 vec3 lightAt(vec2 uv) {
   vec3 c=texture2D(source,uv).rgb;
   if(!extract)return c;
 #ifdef SCENE_HDR
   // Keep the hue of highlights above white. Bound fireflies from the sun disc.
   c=clamp(c,0.,32.);
-  float peak=max(c.r,max(c.g,c.b))*exposure*exp2(texture2D(adaptation,vec2(.5)).r);
+  float peak=max(c.r,max(c.g,c.b))*peakScale;
   return c*smoothstep(.52,1.65,peak);
 #else
   float peak=max(c.r,max(c.g,c.b));
@@ -68,6 +69,10 @@ vec3 lightAt(vec2 uv) {
 #endif
 }
 void main(){
+#ifdef SCENE_HDR
+  // All nine taps share one exposure reading.
+  if(extract)peakScale=exposure*exp2(texture2D(adaptation,vec2(.5)).r);
+#endif
   vec2 texel=1./vec2(textureSize(source,0));
   vec2 d=texel*(extract?1.:1.55);
   vec3 c=lightAt(vUv)*4.;
@@ -82,7 +87,7 @@ void main(){
 }`;
 
 export function createGlow(T, vertexShader, hdr, sceneDepth, clipPlanes, sunScreen) {
-  const target = () => new T.WebGLRenderTarget(1,1,{ depthBuffer:false, ...(hdr && { type:T.HalfFloatType }) });
+  const target = (format=T.RGBAFormat) => new T.WebGLRenderTarget(1,1,{ format, depthBuffer:false, ...(hdr && { type:T.HalfFloatType }) });
   const levels = [target(),target(),target()];
   const adaptation = { value:null }, exposure = { value:1 };
   const pass = (fragmentShader, uniforms) => new T.ShaderMaterial({
@@ -95,7 +100,7 @@ export function createGlow(T, vertexShader, hdr, sceneDepth, clipPlanes, sunScre
   });
   const material = pass(filter,uniforms);
   const metering = hdr && pass(meter,{ source:uniforms.source, exposure, history:{ value:null }, dt:{ value:0 } });
-  let previousEV = hdr && target(), nextEV = hdr && target(), last;
+  let previousEV = hdr && target(T.RedFormat), nextEV = hdr && target(T.RedFormat), last;
   return {
     adaptation,
     textures: levels.map(rt => rt.texture),

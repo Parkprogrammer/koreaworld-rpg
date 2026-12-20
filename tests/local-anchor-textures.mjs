@@ -176,7 +176,7 @@ void main(){${expression}}
     assert.equal(r.status, 0, `glslangValidator: ${r.stdout}${r.stderr}`);
   }
   compile(body, 'vec2 l=vTrL.xz+vGdW;o=vec4(trFL(l,.18,vec2(31.7)),trH2L(l,.36,vec2(.25,0.)),trWvL(l,uTime),gdN(r03(l,7.,1024.))+trN(r03(l,1./vec2(3.,1.5),1024.)));');
-  compile(hook('road', 'common'), 'vec3 ray=normalize(vR01W-cameraPosition);o=vec4(rainSlope(vR01L.xz,uTime,.01),wetBlock(ray,2.),wetShop(ray).x);');
+  compile(hook('road', 'common'), 'vec3 ray=normalize(vR01W-cameraPosition);o=vec4(rainSlope(vR01L.xz,uTime,.01),wetBlock(ray,.72,.45,.08),wetShop(ray).x);');
   fs.rmSync(tmp, { recursive:true });
   console.log('glslangValidator: terrain and wet pavement helpers compile (ES 3.0 fragment)');
 } else console.log('SKIP glslangValidator not on PATH: GLSL compile of the helper block not run (static checks above still apply)');

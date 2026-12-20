@@ -42,7 +42,7 @@ function measuredDay(T, map) {
 // A pending tile may still have its predecessor on screen.
 // Test the distance to each covered cell, not its centre. Keep a 6 m
 // lead for the first four faces. Tiles without a grid use the broad test.
-function nearPane({cells,x0,z0,nx,nz,cell}, x, z) {
+function nearPane({cells,x0,z0,nx,nz,cell}, x, z, frustum, box) {
   const r=42/cell;
   x=x/cell-x0;
   z=z/cell-z0;
@@ -51,7 +51,12 @@ function nearPane({cells,x0,z0,nx,nz,cell}, x, z) {
     for(let i=Math.max(0,Math.floor(x-r));i<nx && i<=x+r;i++){
       if(!cells[j*nx+i])continue;
       const dx=Math.max(i-x,x-i-1,0);
-      if(dx*dx+dz*dz<=r*r)return true;
+      if(dx*dx+dz*dz>r*r)continue;
+      // The entire facade height is retained. Expand by one cell so a
+      // side street starts refreshing before a window enters the frame.
+      box.min.x=(x0+i-1)*cell; box.min.z=(z0+j-1)*cell;
+      box.max.x=(x0+i+2)*cell; box.max.z=(z0+j+2)*cell;
+      if(frustum.intersectsBox(box))return true;
     }
   }
   return false;
@@ -60,16 +65,19 @@ function nearPane({cells,x0,z0,nx,nz,cell}, x, z) {
 // has enough indirect light that testing for empty kernels wastes four
 // full-resolution texture reads per non-reflective pixel.
 const OPEN = 0, JUNCTION = 1, CAPTURE = 2;
-function panoramaCoverage(tiles, {x,y,z}) {
+function panoramaCoverage(tiles, {x,y,z}, frustum, box) {
   let result=OPEN;
   for (const tile of tiles.values()) {
     for (let t=tile; t; t=t.back) {
       for (const b of t.facades) {
         if (!b) return CAPTURE;
         if (x>=b[0]-60 && x<=b[3]+60 && y>=b[1]-60 && y<=b[4]+60 && z>=b[2]-60 && z<=b[5]+60) {
-          if (!t.facadeGrid || nearPane(t.facadeGrid,x,z)) return CAPTURE;
+          if (!t.facadeGrid) return CAPTURE;
+          // Each batch may have different vertical bounds even though
+          // it shares the tile's combined horizontal occupancy grid.
+          box.min.y=b[1]-8; box.max.y=b[4]+8;
+          if (nearPane(t.facadeGrid,x,z,frustum,box)) return CAPTURE;
           result=JUNCTION;
-          break;
         }
       }
     }
@@ -82,6 +90,8 @@ function panoramaCoverage(tiles, {x,y,z}) {
 export function createCityLight(T, renderer, camera, {scene, env, cityLight: u, loadPbr, facadeTiles}) {
   const view = new T.PerspectiveCamera(90,1,1.15,165);
   const origin = new T.Vector3();
+  const frustum = new T.Frustum(), clip = new T.Matrix4(), box = new T.Box3();
+  let coverage=CAPTURE;
   let size = 256;
   function target() {
     const rt = new T.WebGLRenderTarget(4*size,size,{
@@ -123,10 +133,16 @@ export function createCityLight(T, renderer, camera, {scene, env, cityLight: u, 
       u.uBlockMix.value=0;
       if (env.cutaway) return;
     }
-    if (now<due) return;
-    const coverage = facadeTiles ? panoramaCoverage(facadeTiles,pos) : CAPTURE;
+    if (now<due) return coverage===OPEN;
+    due=now+(size===512 ? 24 : env.quality==='ultra' ? 32 : 49);
+    if (facadeTiles) {
+      camera.updateMatrixWorld();
+      frustum.setFromProjectionMatrix(clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+      coverage=panoramaCoverage(facadeTiles,pos,frustum,box);
+    }
     if (coverage !== CAPTURE) {
       face=0;
+      origin.copy(pos);
       u.uBlockMix.value=0;
       return coverage === OPEN;
     }
@@ -157,7 +173,6 @@ export function createCityLight(T, renderer, camera, {scene, env, cityLight: u, 
       u.uBlockEye.value.copy(origin);
       u.uBlockMix.value=1;
     }
-    due=now+(size===512 ? 24 : env.quality==='ultra' ? 32 : 49);
   }
   return {
     update,

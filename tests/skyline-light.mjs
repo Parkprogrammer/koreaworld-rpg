@@ -153,8 +153,16 @@ console.log('[PASS] Linear HDR, atlas dimensions, view axes, atomic panorama, ca
   assert.equal(frames.length,count+1,'pending pane spans the gap');
   tile.back=null;
   camera.position.z=38;
+  camera.rotation.y=Math.PI;
   effect.update(100);
   assert.equal(frames.length,count+2,'approaching a block starts capture');
+  camera.rotation.y=0;
+  effect.update(150);
+  assert.equal(frames.length,count+2,'skip a block entirely behind the camera');
+  camera.rotation.y=Math.PI;
+  for(const now of [200,250,300,350])effect.update(now);
+  assert.equal(frames.length,count+6);
+  assert.equal(u.uBlockMix.value,1,'show a complete panorama when turning back');
   effect.dispose();
   await new Promise(setImmediate);
   assert.equal(textures.size,0);

@@ -6,16 +6,26 @@ export const accumulation = `
 uniform sampler2D previousFrame;
 uniform mat4 clipToPrevious;
 uniform float historyWeight;
+uniform bool stationary;
 
 vec3 accumulate(vec3 current, vec3 source, float depth, float z, float gain, float mask){
   if(historyWeight<=0.)return current;
-  vec4 old=clipToPrevious*vec4(2.*vUv-1.,2.*depth-1.,1.);
-  if(old.w<=0.)return current;
-  vec2 uv=.5+.5*old.xy/old.w;
+  vec2 uv=vUv;
   vec2 size=vec2(textureSize(image,0));
-  if(any(greaterThan(abs(uv-.5),.5-.5/size)))return current;
-  vec4 history=textureLod(previousFrame,uv,0.);
-  float predicted=old.w*z;
+  float predicted=z;
+  vec4 history;
+  if(stationary){
+    // Histories use unjittered pixel centres. Moving objects still go
+    // through the same per-pixel depth and radiance rejection below.
+    history=texelFetch(previousFrame,ivec2(gl_FragCoord.xy),0);
+  }else{
+    vec4 old=clipToPrevious*vec4(2.*vUv-1.,2.*depth-1.,1.);
+    if(old.w<=0.)return current;
+    uv=.5+.5*old.xy/old.w;
+    if(any(greaterThan(abs(uv-.5),.5-.5/size)))return current;
+    history=textureLod(previousFrame,uv,0.);
+    predicted=old.w*z;
+  }
   float error=abs(predicted-history.a)/(.035+.015*predicted);
   if(error>=1.)return current;
 
@@ -57,7 +67,8 @@ export function createTemporal(T, camera, resolve, vertexShader, display, lake) 
   }));
   const previousFrame = { value:null }, historyWeight = { value:0 };
   const clipToPrevious = { value:new T.Matrix4() };
-  Object.assign(resolve.uniforms, { previousFrame, historyWeight, clipToPrevious });
+  const stationary = { value:false }, lens = new T.Matrix4();
+  Object.assign(resolve.uniforms, { previousFrame, historyWeight, clipToPrevious, stationary });
   const source = { value:null };
   const present = new T.ShaderMaterial({
     vertexShader, depthWrite:false, depthTest:false, toneMapped:true,
@@ -122,7 +133,9 @@ export function createTemporal(T, camera, resolve, vertexShader, display, lake) 
       const distance=(a[12]-b[12])**2+(a[13]-b[13])**2+(a[14]-b[14])**2;
       const stable=elapsed<180 && facing>.91 && distance<36 && fov===e[5] && tod===preset;
       historyWeight.value=stable ? 1 : 0;
-      clipToPrevious.value.multiplyMatrices(previous,camera.matrixWorld).multiply(inv);
+      stationary.value=stable && lens.equals(proj) && world.equals(camera.matrixWorld);
+      if (!stationary.value) clipToPrevious.value.multiplyMatrices(previous,camera.matrixWorld).multiply(inv);
+      lens.copy(proj);
       previous.multiplyMatrices(proj,camera.matrixWorldInverse);
       world.copy(camera.matrixWorld);
       preset=tod;
