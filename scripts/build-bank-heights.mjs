@@ -3,6 +3,7 @@
 // minimum extra height needed near streets and paths, in centimetres.
 // node scripts/build-bank-heights.mjs --write or --check
 import fs from 'node:fs';
+import {waterSampler} from './lib/displayed-ground.mjs';
 import assert from 'node:assert/strict';
 import {decodeTerrainTile,quadFlip,decodeChunk} from '../src/chunk-format.js';
 import {buildTerrainTileMesh} from '../src/streamer.js';
@@ -61,6 +62,8 @@ for(const name of mft.terrain.tiles) {
     const p=lake.pos;
     for(let m=0;m<p.length;m+=3) {
       const i=(p[m]-tx*1000)/10,j=(p[m+2]-tz*1000)/10;
+      // Half-grid stream vertices are cell centres, not grid corners.
+      if(!Number.isInteger(i)||!Number.isInteger(j))continue;
       water[i+j*101]=max(water[i+j*101],p[m+1]);
     }
   }
@@ -76,21 +79,27 @@ for(const name of mft.terrain.tiles) {
     const h=max(y[id],water[id]);
     if(h>H[k]+.003 && roadNearby(x,z))raise(x,z,h);
   }
-  tiles.push({tx,tz,y,diag,H,cover,water});
+  const centre=new Float32Array(10000).fill(-Infinity);
+  if(lake){
+    const sample=waterSampler(lake,tx,tz);
+    for(let j=0;j<100;j++)for(let i=0;i<100;i++)
+      centre[100*j+i]=sample(i,j,tx*1000+i*10+5,tz*1000+j*10+5);
+  }
+  tiles.push({tx,tz,y,diag,H,cover,centre});
 }
 
 // Two triangular height fields can cross inside a cell only along
 // different diagonals. Their relative extrema are at the corners or the
 // centre. Keep the collision diagonal when possible. Where switching
 // would raise a whole valley, move just the two low ends of that crease.
-for(const {tx,tz,y,diag,H,cover,water} of tiles) {
+for(const {tx,tz,y,diag,H,cover,centre} of tiles) {
   const creases=[];
   for(let j=0;j<100;j++)for(let i=0;i<100;i++) {
     const k=(j+2)*105+i+2,id=j*101+i,x=tx*100+i,z=tz*100+j;
     if(!roadNearby(x,z))continue;
     const raw=quadFlip(H,cover,k,105),flip=diag[100*j+i]===1;
     const land=diag[100*j+i]===2 ? -Infinity : flip ? y[id]+y[id+102] : y[id+1]+y[id+101];
-    const surface=max(water[id+1]+water[id+101],land);
+    const surface=max(2*centre[100*j+i],land);
     const a=value(x,z,H[k]),b=value(x+1,z,H[k+1]);
     const c=value(x,z+1,H[k+105]),d=value(x+1,z+1,H[k+106]);
     const sum=raw ? a+d : b+c,extra=surface-sum;

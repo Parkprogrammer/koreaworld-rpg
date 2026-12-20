@@ -372,7 +372,16 @@ export function planRegionalBuses(graph, e0, xs, ride) {
   for (const st of xs) {
     const match = snapStop(st, edges, edgeBuckets, e0);
     if (!match || snap.has(match[0].id)) continue;
-    const [be,bs] = match;
+    let [be,bs] = match;
+    // A stop in the first 18 m of an edge that only continues the road behind it (no junction at its start: one way in, one way on)
+    // belongs to the end of that edge behind: the bus then stands at the shelter, not 18 m past it (Busan Seomyeon, a 28 m piece
+    // with the shelter 1.4 m in). It keeps the usual 7 m from the end: a route that turns at the next node starts its arc there.
+    if (bs < 18) {
+      const out = nodes[be.u]?.[3] || [];
+      let p = null, n = 0;
+      for (let i = e0; i < edges.length && n < 2; i++) { const q = edges[i]; if (q.v === be.u && q.u !== be.v && !q.dead) { p = q; n++; } }
+      if (n === 1 && p.L >= 25 && !snap.has(p.id) && out.every(id => id === be.id || edges[id].v === p.u) && p.dx1*be.dx0 + p.dz1*be.dz0 > .9) { bs = p.L; be = p; }
+    }
     snap.set(be.id, 1);
     // stop point: the stop's own place along the edge, kept 18 m from the edge start (the bus fits behind it, slowing in) and 7 m from its
     // end (its front short of the junction ahead). It was clamped to 30 m from either end, so on 50 to 110 m edges the bus stood 19 to 42 m
@@ -507,8 +516,13 @@ export const busesOut = (n, h, wd, k = 1) => { const s = busShare(h, wd); return
 export const busHeadway = (hw, h, wd, k = 1) => { const s = busShare(h, wd) * k; return s > 0 ? Math.min(Math.max(hw, HW_MAX), Math.round(hw / s)) : hw; };
 let NB = false;
 export const nightBus = h => (NB = h >= NIGHT_BUS_H[0] || h < NIGHT_BUS_H[1]);
-export function nightRoutes(routes) {
-  const o = routes.map((r, i) => [i, r.est === 1 ? 1 : 0, r.n, r.seq?.length || 0]).sort((a, b) => b[1] - a[1] || b[2] - a[2] || b[3] - a[3] || a[0] - b[0]);
+// Night lines are the trunk lines through the centre the routes were planned around (x, z, the player then): a line running within
+// NIGHT_NEAR m of it comes first. Without this the three longest lines of Daegu all ran 770 m or more from Dongseong-ro once the
+// regional carriageways became one-way, beyond where a bus may start (BUS_RK), and no night bus came at 02:00 (estimate).
+export const NIGHT_NEAR = 600;
+export function nightRoutes(routes, x, z) {
+  const near = r => x == null || !r.seq ? 0 : r.seq.some(e => Math.hypot(e.mx - x, e.mz - z) < NIGHT_NEAR) ? 1 : 0;
+  const o = routes.map((r, i) => [i, r.est === 1 ? 1 : 0, r.n, r.seq?.length || 0, near(r)]).sort((a, b) => b[4] - a[4] || b[1] - a[1] || b[2] - a[2] || b[3] - a[3] || a[0] - b[0]);
   return new Set(o.slice(0, NIGHT_BUS_ROUTES).map(r => r[0]));
 }
 export const nightLine = r => (r ? { no: r.est === 1 ? 'N' + r.no : '심야 ' + r.no, name: '심야 ' + r.name } : { no: '', name: '' });
@@ -939,6 +953,16 @@ export function artCity(x, z, O) {
 // All values ESTIMATED.
 export const RAMP_W = 10, RAMP_MAIN_W = 18, RAMP_DOT = 0.5, RAMP_MIN_L = 25, RAMP_STOP = 2, RAMP_HEAD = 4, RAMP_SPAWN = 0.35, RAMP_JW = 1, RAMP_NEAR = 1200;
 // e (regional graph edge) ends where the expressway carriageway f leaves, running the same way
+// the heading of a slip road's last RAMP_TAN m: the rebuilt carriageway tiles join many ramp ends to the expressway with a short stub at a
+// sharper angle than the ramp runs, so the last segment alone reads as a side road meeting at a right angle
+export const RAMP_TAN = 30;
+export const rampEnd = e => {
+  const P = e.pts; if (!P || P.length < 6) return e;
+  const n = P.length, ex = P[n - 2], ez = P[n - 1]; let k = n - 4;
+  while (k > 0 && Math.hypot(P[k] - ex, P[k + 1] - ez) < RAMP_TAN) k -= 2;
+  const dx = ex - P[k], dz = ez - P[k + 1], l = Math.hypot(dx, dz);
+  return l > 1 ? { ...e, dx1: dx / l, dz1: dz / l } : e;
+};
 export const isOnRamp = (e, f) => e.c === 1 && e.w <= RAMP_W && e.L >= RAMP_MIN_L && f.c === 1 && f.w >= RAMP_MAIN_W && f.u === e.v && f.v !== e.u && e.dx1 * f.dx0 + e.dz1 * f.dz0 > RAMP_DOT;
 // seconds between two cars let onto the expressway from one on-ramp at congestion level L (0: no hold)
 export const rampHead = L => (L > 0.3 ? RAMP_HEAD * L : 0);
@@ -1079,6 +1103,15 @@ function popAt(px, pz, O) {
   return v;
 }
 export const popKAt = popAt; // 시군구 인구 밀도 / POPK_FULL (0..1, freight.js 우편 집배가 씀)
+// 고속도로 몫(0..1): 고속도로는 동네와 상관없이 지나가는 차가 다닌다(경부 천안 부근 낮 한 방향 약 20대/km). 보이는 거리 ROADK_HW_R 안 고속도로
+//   길이를 ROADK_W[0] 무게로 placeK처럼 센 값. placeK보다 큰 만큼의 차는 고속도로에서만 나고 고속도로를 따라간다(src/traffic xo). 동네 몫은
+//   그대로라 고속도로 옆 시골(보성) 길에는 차가 늘지 않는다. 천안 경부에서 2.2대/km가 약 4대/km(추정, 실제보다는 여전히 적다).
+export const ROADK_HW_R = 1500;
+export function hwK(edges, px, pz) {
+  let hw = 0;
+  for (const e of edges) if (e && e.kr && !e.dead && !e.c && Math.abs(e.mx - px) < ROADK_HW_R && Math.abs(e.mz - pz) < ROADK_HW_R && Math.hypot(e.mx - px, e.mz - pz) < ROADK_HW_R) hw += e.L / 1000 * ROADK_W[0];
+  return Math.min(1, (hw / ROADK_FULL) ** 1.5);
+}
 export function placeK(edges, px, pz, O) {
   let km = 0;
   for (const e of edges) if (e && e.kr && !e.dead && Math.abs(e.mx - px) < ROADK_R && Math.abs(e.mz - pz) < ROADK_R && Math.hypot(e.mx - px, e.mz - pz) < ROADK_R) km += e.L / 1000 * (ROADK_W[e.c] ?? 0.6);
@@ -1124,8 +1157,9 @@ export function edgeLimits(edges, from = 0) {
 }
 // 지방 고속도로 차: 새 차는 간선마다 두 번(큰길)씩 뽑혀 길이와 무관해, 간선이 긴(평균 500 m) 고속도로는 km당 뽑힘이 짧은 길보다 훨씬 적었다
 //   (점검: 경부 천안 근처 고속도로 0.87대/km, 고속버스가 고속도로 차의 34 %). 하루 교통량(국토교통부 도로교통량 통계 2025): 고속국도 52,888,
-//   지방도 5,910대/일, 전국 차종은 승용 73 %, 화물 25 %, 버스 1.8 %. 고속도로 간선은 km당 HW_SPAWN번 후보에 넣는다(추정, 천안에서 맞춤: 경부고속도로 2015 차종 승용 69, 버스 4.7, 화물 26 %에 가깝게 고속버스 13 %).
-export const HW_SPAWN = 28;
+//   지방도 5,910대/일, 전국 차종은 승용 73 %, 화물 25 %, 버스 1.8 %. 고속도로 간선은 km당 HW_SPAWN번 후보에 넣는다(추정, 천안에서 맞춤: 경부고속도로 2015 차종 승용 69, 버스 4.7, 화물 26 %에 가깝게. 2026-12-19 한 방향 차로로 구운 뒤 다시 맞춤:
+//   120에서 고속도로 2.2대/km, 고속버스 7 %, 화물 21 %; 60은 화물 39 %).
+export const HW_SPAWN = 120;
 // 고속도로 앞차 간격: 도로용량편람(국토교통부) 고속도로 기본구간 용량 2,200 승용차/시/차로면 차두시간 3600/2200 = 1.64 s이고,
 // 차 길이 약 5 m를 100 km/h에서 빼면 앞차 꽁무니까지 약 1.45 s. 따라오는 차는 간격 1 m마다 HW_GAP_K m/s까지만 낸다(1 / 1.45, 추정 단순화).
 // 시내 길은 그대로(index.js 1.15).
@@ -1214,6 +1248,34 @@ export function regionalWays(ways) {
     if(pins.has(k))groundPins.add(k);
   }
   const locked=pins.size?(x,z)=>pins.has(id(x,z)):undefined;
+  // A bridge or underpass piece that ends on a ground road's line without a shared vertex (the rebuilt Busan urban expressway
+  // slip roads stop 0.1 to 0.3 m off the carriageway line) touches down there: the ground road gets a vertex at that point, or the
+  // end moves onto a vertex within 0.5 m. Ends that continue in another piece, routed ways and class 0 ground are left alone.
+  if(separate.length) {
+    const cell=new Map();
+    ground.forEach((g,a)=>{ if(!g[0])return; for(let j=2;j+3<g.length;j+=2)for(let gx=Mfloor(Mmin(g[j],g[j+2])/50);gx<=Mfloor(Mmax(g[j],g[j+2])/50);gx++)for(let gz=Mfloor(Mmin(g[j+1],g[j+3])/50);gz<=Mfloor(Mmax(g[j+1],g[j+3])/50);gz++){ const k=cellKey(gx,gz); (cell.get(k)||cell.set(k,[]).get(k)).push(a); } });
+    for(const r of separate) {
+      if(r.routed)continue;
+      for(const e of [0,1]) {
+        if(tips.get(end(r,e)).length!==1)continue;
+        const i=e?r.length-2:2,x=r[i],z=r[i+1];
+        if(x%500===0 || z%500===0)continue;
+        let best=null,bd=.25;
+        for(const a of new Set(cell.get(cellKey(Mfloor(x/50),Mfloor(z/50)))||[])) {
+          const g=ground[a];
+          for(let j=2;j+3<g.length;j+=2) { const q=segProj(x,z,g[j],g[j+1],g[j+2],g[j+3]); if(q[3]<bd){ bd=q[3]; best=[g,j,q]; } }
+        }
+        if(!best)continue;
+        const [g,j,q]=best,L=Msqrt(q[4]),at=q[0]*L;
+        if(at<.5){ r[i]=g[j]; r[i+1]=g[j+1]; }
+        else if(L-at<.5){ r[i]=g[j+2]; r[i+1]=g[j+3]; }
+        else { r[i]=Mround(q[1]*10)/10; r[i+1]=Mround(q[2]*10)/10; g.splice(j+2,0,r[i],r[i+1]); }
+        const k=end(r,e);
+        if(!tips.has(k))tips.set(k,[]);
+        tips.get(k).push([r,e]);
+      }
+    }
+  }
   const [roads,ow]=noderizeWays(ground,direction,locked);
   if(locked)roads.ports={locked,connectRamps};
   const used=new Set();
@@ -1296,7 +1358,7 @@ export function createQueues({ graph, arm, pickLane, buildRoadGraph, hashSeed, a
     // they and the expressway edges into and out of their merge node take the congestion weight RAMP_JW
     {
       const mn = new Set();
-      for (const e of g.edges) if (e.c === 1 && e.w <= RAMP_W) for (const id of nodes[e.v][3]) { const f = edges[id]; if (f && isOnRamp(e, f)) { e.jr = 1; e.jrT = 0; e.jw = Mmax(e.jw, RAMP_JW); krJR.push(e); mn.add(e.v); break; } }
+      for (const e of g.edges) if (e.c === 1 && e.w <= RAMP_W) for (const id of nodes[e.v][3]) { const f = edges[id]; if (f && isOnRamp(rampEnd(e), f)) { e.jr = 1; e.jrT = 0; e.jw = Mmax(e.jw, RAMP_JW); krJR.push(e); mn.add(e.v); break; } }
       if (mn.size) for (const f of g.edges) if (f.c === 1 && f.w >= RAMP_MAIN_W && (mn.has(f.u) || mn.has(f.v))) f.jw = Mmax(f.jw, RAMP_JW);
     }
     feeders(E1, krJC, krJB);
@@ -1632,3 +1694,28 @@ export function fuseSignals(parsed, { lights, edges, nodes, edgeBuckets, corrido
     return count;
 }
 
+
+// 기기 성능에 맞춘 교통량(단순화, 실제 교통량이 아님): 평균 프레임 시간이 길게 이어지면 도로의 일반 차를 10%씩 줄이고(최대 50%),
+//   여유가 오래 이어지면 10%씩 되돌린다. 끄는 차는 멀리 있을 때만 사라진다(traffic off 판정에 곱함). 버스, 경찰, 구급차는 그대로.
+//   저사양(휴대폰)은 30 fps, 나머지는 45 fps 아래를 느리다고 본다. 자동화 브라우저(시험)는 늘 100% (node 시험도 100%, globalThis.__koopDevTraffic = 1 이면 켬, 0과 1 사이 값이면 그 몫으로 고정)
+export function devTraffic(toast) {
+  let last = 0, ema = 0, k = 1, slow = 0, fast = 0, told = 1, tT = -1e9;
+  return (now, low) => {
+    const d = last ? now - last : 0; last = now;
+    const F = globalThis.__koopDevTraffic;
+    if (F > 0 && F < 1) return (k = F); // 시험용 고정 몫
+    if (F !== 1 && (!globalThis.document || globalThis.navigator?.webdriver || F === 0)) return (k = 1);
+    if (!(d > 0) || d > 250) return k; // 숨긴 탭, 순간이동 끊김은 빼고 잰다
+    ema = ema ? ema + (d - ema) * .03 : d;
+    // 60 Hz 화면은 한 프레임이 약 16.7 ms다. 50 fps에서는 현재 교통량을 유지한다.
+    const hi = low ? 36 : 23, lo = low ? 27 : 18;
+    slow = ema > hi ? slow + d : 0; fast = ema < lo ? fast + d : 0;
+    if (slow > 4000 && k > .5) { k = Math.round(k * 10 - 1) / 10; slow = 0; }
+    else if (fast > 15000 && k < 1) { k = Math.round(k * 10 + 1) / 10; fast = 0; }
+    if (k !== told && now - tT > 60000) {
+      tT = now; told = k;
+      toast(k < 1 ? '기기 성능에 맞춰 도로의 차를 {0}% 줄였어요.'.replace('{0}', Math.round((1 - k) * 100)) : '기기에 여유가 생겨 도로의 차를 다시 모두 보여 줘요.');
+    }
+    return k;
+  };
+}

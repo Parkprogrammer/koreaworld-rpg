@@ -2,11 +2,33 @@
 // the worker's bank correction and collision data.
 import fs from 'node:fs';
 import {quadH} from '../../src/chunk-decode.js';
-import {buildTerrainTileMesh} from '../../src/streamer.js';
+import {buildTerrainTileMesh,triHitY} from '../../src/streamer.js';
 import {setHanRiverData} from '../../src/hanriver.js';
 
 const {min,max,floor}=Math;
 const read=f=>fs.readFileSync(new URL('../../public/'+f,import.meta.url));
+
+// Lakes use full grid triangles. Streams may choose either diagonal and
+// split a cell into four triangles through an extra centre vertex.
+export function waterSampler({pos,idx},tx,tz) {
+  const first=new Int32Array(10000).fill(-1),next=new Int32Array(idx.length/3);
+  for(let t=0;t<idx.length;t+=3) {
+    const a=idx[t]*3,b=idx[t+1]*3,c=idx[t+2]*3;
+    const i=floor((min(pos[a],pos[b],pos[c])-tx*1000)/10);
+    const j=floor((min(pos[a+2],pos[b+2],pos[c+2])-tz*1000)/10);
+    const key=i+j*100;
+    next[t/3]=first[key];
+    first[key]=t;
+  }
+  return (i,j,x,z)=>{
+    let h=-Infinity;
+    for(let t=first[i+j*100];t>=0;t=next[t/3]) {
+      const y=triHitY(pos,idx[t]*3,idx[t+1]*3,idx[t+2]*3,x,z);
+      if(y>h)h=y;
+    }
+    return h;
+  };
+}
 
 export async function displayedGround(keys,edgeLevels=null) {
   const mesh=new Map();
@@ -20,25 +42,7 @@ export async function displayedGround(keys,edgeLevels=null) {
       const v=idx[i*6+2],w=idx[i*6+5],id=i%100+floor(i/100)*101;
       flip[i]=v?+(v===id+102):w?+(idx[i*6+3]===id):2;
     }
-    // Stream edges can have multiple heights at one grid point. Keep
-    // both triangles of each rendered cell separate.
-    let water;
-    if(lake) {
-      const p=lake.pos,tri=lake.idx;
-      water=new Float32Array(60000).fill(-Infinity);
-      const corners=new Int32Array(4);
-      for(let i=0;i<tri.length;i+=3){
-        const A=tri[i]*3,B=tri[i+1]*3,C=tri[i+2]*3;
-        const x=Math.min(p[A],p[B],p[C]),z=Math.min(p[A+2],p[B+2],p[C+2]);
-        const key=((x-a*1000)+(z-b*1000)*100)/10;
-        corners.fill(-1);
-        for(let q of [A,B,C])corners[(p[q]-x+2*(p[q+2]-z))/10]=q;
-        const start=corners[0]<0?1:0;
-        for(let l=0;l<3;l++) {
-          const w=key*6+start*3+l;water[w]=Math.max(water[w],p[corners[start+l]+1]);
-        }
-      }
-    }
+    const water=lake && waterSampler(lake,a,b);
     mesh.set(a*65536+b,{y,flip,water})
   }
   return (x,z)=>{
@@ -46,13 +50,7 @@ export async function displayedGround(keys,edgeLevels=null) {
     if(!t)return -Infinity;
     const X=(x-a*1000)/10,Z=(z-b*1000)/10,i=min(99,floor(X)),j=min(99,floor(Z));
     const idx=i+j*101,flip=t.flip[i+100*j],y=t.y;
-    let h=flip===2?-Infinity:quadH(y[idx],y[idx+1],y[idx+101],y[idx+102],X-i,Z-j,flip);
-    const w=t.water;
-    if(w){
-       const x=X-i,z=Z-j,q=(i+100*j)*6;
-       if(x+z<=1+1e-7&&w[q]>-Infinity)h=max(h,w[q]*(1-x-z)+w[q+1]*x+w[q+2]*z);
-       if(x+z>=1-1e-7&&w[q+3]>-Infinity)h=max(h,w[q+3]*(1-z)+w[q+4]*(1-x)+w[q+5]*(x+z-1));
-    }
-    return h;
+    const h=flip===2?-Infinity:quadH(y[idx],y[idx+1],y[idx+101],y[idx+102],X-i,Z-j,flip);
+    return t.water ? max(h,t.water(i,j,x,z)) : h;
   };
 }

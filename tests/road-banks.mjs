@@ -2,9 +2,19 @@ import {parallel} from './helpers/road-path.mjs';
 import assert from 'node:assert/strict';
 import {ChunkCollider} from '../src/streamer.js';
 import {roadWorker,terrainY,manifest} from '../scripts/lib/seoul-road-worker.mjs';
-import {displayedGround} from '../scripts/lib/displayed-ground.mjs';
+import {displayedGround,waterSampler} from '../scripts/lib/displayed-ground.mjs';
 
 const {min,max,hypot,abs,ceil}=Math;
+// A split stream cell has a fifth vertex. Its coordinates must never be
+// mistaken for a height, even when the tile is far from the origin.
+const sample=waterSampler({
+  pos:[8000,5,7000, 8010,5,7000, 8000,5,7010, 8010,5,7010, 8005,7,7005],
+  idx:[0,2,4, 0,4,1, 1,4,3, 4,2,3]
+},8,7);
+assert.equal(sample(0,0,8005,7005),7);
+assert.equal(sample(0,0,8002.5,7005),6);
+assert.equal(sample(1,0,8015,7005),-Infinity);
+
 const sites=[
   [18,14,45,9179,7104,55], [17,13,82,8621,6984,28],
   [22,-11,9,11336,-5394,30], [9,-2,152,4961,-940,33],
