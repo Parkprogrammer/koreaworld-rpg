@@ -1,7 +1,7 @@
 # 좁은 창의 시계와 뉴스 / Clock and news at narrow widths
 
-- Before `dc180bc2ff1341f6ed1adc02aed527efbbfe0f43` (main)
-- After `66036f55b1668098eba191a247c3c7f24f5421f7` (fix/clock-news-gaps)
+- Before `0cb0573b10a61a07b034238ed3d2719fe96c3817` (main)
+- After `94e64704fccde01029a7400f4e8f126f846b9d15` (fix/clock-news-gaps)
 - `npm run ui:visual -- --before <main> --after <branch> --scenario design-principle/clock-news.mjs --out design-principle/changes/clock-news`
 
 ## 한국어
