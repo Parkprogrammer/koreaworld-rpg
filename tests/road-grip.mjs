@@ -60,6 +60,7 @@ console.log('road-grip OK', rate(1).toFixed(3), rate(.2).toFixed(3));
   { const { hotK, FUEL_HOT, battUse: bu } = await import('../public/app-ext/fleet.js'); assert.equal(hotK(25), 1); assert.equal(hotK(NaN), 1); assert.equal(hotK(-5), 1);
     assert.ok(Math.abs(hotK(30) - 1 / .9) < 1e-9 && Math.abs(hotK(40) - 1.25) < 1e-9 && Math.abs(hotK(36, 1) - 1.25) < 1e-9); assert.deepEqual(FUEL_HOT.t, [25, 35]);
     assert.ok(Math.abs(fuelUse(12000, 35) - 1.25) < 1e-9); assert.ok(Math.abs(bu(5500, 35) - 1.25) < 1e-9); }
+  assert.match(src, /Math\.round\(c\.fuel \/ fuelUse\(1000, globalThis\.__game\?\.weather\?\.liveData\?\.tempC, currentId, c\.speed\)\)/); assert.match(src, /Math\.round\(c\.batt \/ battUse\(1000, T, c\.speed\)\)/); assert.ok(FUEL_MSG.low.includes('폰 지도'));
   assert.equal(fuelUse(40000, 25, 'scooter_125'), 1); assert.equal(fuelUse(12000, 25, 'sedan_c'), 1); assert.ok(NO_FUEL.has('suv_ev') && NO_FUEL.has('ambulance') && !NO_FUEL.has('sedan_c'));
   const specs = JSON.parse(fs.readFileSync('public/data/world-static.json')).fleetSpecs.map(r => r[0]); for (const k of [...NO_FUEL, ...Object.keys(KML)]) assert.ok(specs.includes(k), k);
   assert.match(src, /c\.vid = currentId; const fuelOn = !parked && !c\.raceMode && !c\.raceLock && !NO_FUEL\.has\(currentId\);/);
