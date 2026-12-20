@@ -35,6 +35,17 @@ Game coordinates: use `wgs84ToLocal(lat, lon)` in `scripts/lib/ngii-hdmap.js`.
 
 Licence: Korea Open Government Licence Type 1 (공공누리 제1유형) for NGII and Seoul data. Credit the original publisher.
 
+### Checking the road markings
+
+Run `node tests/seoul-turn-arrows.mjs` to compare every stored marking against the Seoul TOPIS A055_P export.
+The export rounds positions and omits the view flag. Use the original SHP and DBF for a new selection.
+Keep the physical row order when joining the files. A DBF deletion also suppresses the corresponding shape.
+Two bicycle symbols without a recorded direction retain the original zero rotation as a display convention.
+
+To rebuild only the spatial index from the exact stored coordinates, run
+`node scripts/build-seoul-turn-arrows.mjs --reindex public/data/seoul-turn-arrows.bin --out out/arrows.bin`.
+This preserves the decimetre positions and groups them in the same 250 m cells the game queries.
+
 ### Field codes
 
 Tunnels (`SCLS`): `A0110020` road tunnel, `A0071213` railway tunnel. `LENG` length m, `WIDT` width m, `HEIG` height m, `NAME` name (may be missing).
@@ -101,6 +112,12 @@ Exact arguments per file are in `data/ngii/sources.json`. Add `--check` to compa
 `sejong-kerbs.json`에 광화문광장 A4 보도 경계 3건과 원본 타일의 해시를 담았습니다. 게임 좌표(m)로 광장 경계는 [Z, X], 보행섬은 [X, 북쪽 Z, 남쪽 Z] 순서입니다. 추출 방법과 지형 보정은 [정밀도로 안내](../../docs/NGII-HDMAP-GUIDE.md)를 참고하세요.
 
 `gangnam-safety.json`에 강남역의 황색 안전지대 네 곳을 구성하는 B2 번호와 원본 타일의 해시를 담았습니다. 두 직선의 교점과 실측 곡선은 게임 좌표(m) [X, Z]로 저장했습니다.
+
+`node tests/seoul-turn-arrows.mjs`로 게임의 도로 표시와 서울시 TOPIS A055_P 가공본을 대조합니다.
+가공본은 좌표를 반올림하고 표시 여부를 제외했습니다. 시설을 다시 선별할 때는 원본 SHP와 DBF가 필요합니다.
+두 파일은 물리적 행 번호로 연결하며 DBF에서 삭제한 행의 도형은 함께 건너뜁니다.
+방향 값이 없는 자전거 표지 두 곳은 화면 표시용으로 기존 회전값 0을 유지합니다.
+[색인 재생성 명령](#checking-the-road-markings)은 저장된 좌표를 보존하고 게임과 같은 250 m 격자로 묶습니다.
 
 정밀도로 작업은 [3D 조회 예제](#ngii-hd-road-map-정밀도로지도)에서 시작합니다. 원본은 프로젝트 드라이브에 보관합니다. [도로 자료 안내](../../docs/ROAD-SOURCES.md#한국어), [API 목록](road-apis.json), [필드별 코드](hd-codes.json)를 함께 확인하세요.
 
