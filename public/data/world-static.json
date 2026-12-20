@@ -42993,6 +42993,17 @@
       ],
       "kr": 1,
       "est": 1
+    },
+    {
+      "id": "bulguksa-court",
+      "name": "불국사 다보탑과 석가탑",
+      "gu": "경북 경주시",
+      "lat": 35.789992288,
+      "lon": 129.332096341,
+      "h": 12.39,
+      "exclusionRadius": 20,
+      "kr": 1,
+      "est": 1
     }
   ],
   "photoSpots": [
@@ -44687,7 +44698,8 @@
     "gangneung-imyeonggwan-gate": 21.72,
     "gangjin-muwisa-geungnakbojeon": 157.23,
     "suwon-worldcup-stadium": 67.04,
-    "gwangju-worldcup-stadium": 52.46
+    "gwangju-worldcup-stadium": 52.46,
+    "bulguksa-court": 246.18
   },
   "jumpSpots": [
     [
