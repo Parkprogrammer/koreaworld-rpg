@@ -11,6 +11,9 @@
 
 ### 웹과 PC 공통 원칙
 
+- 원본을 한 번 수정하고 `npm run pc:sync`로 웹 로컬 팩과 UE 입력을 함께 맞춥니다. `npm run pc:sync -- --check`로 누락되거나 바뀐 입력을 점검합니다. 사용자의 저장 기록은 대상에서 제외합니다.
+- Edit the source once. Use `npm run pc:sync` for the local web pack and UE inputs. Use `npm run pc:sync -- --check` to detect drift. Leave private saves out.
+
 - [클라이언트 설계](docs/CLIENTS.md#한국어)와 AGENTS.md의 브라우저, PC 호환 규칙을 따릅니다. 시민, 경제, 시간, 행동, 충돌, 저장은 공유하고 UI, 카메라, 렌더링은 독립적으로 개발합니다. 화질별로 시뮬레이션을 복제하지 않습니다. 공통 동작이나 변환 규칙을 바꾸면 `npm run test:clients`의 재생 사례도 맞추고 결과를 대조합니다.
 - 웹 GLB 하나로 PC 기본 단계까지 지원합니다. 추가 모델은 같은 ID와 기준점으로 별도 팩에서 교체합니다. PC 전용 코드와 파일은 웹 번들, public, 사전 로딩에서 제외합니다. 관련 변경은 `node tools/pc/catalog.mjs`, `node tests/pc-compat.mjs`로 확인합니다.
 - [언리얼](apps/unreal/README.md)을 고사양 개발 대상으로, [Godot](tools/pc/README.md)을 독립 검증판으로 둡니다. PC 장면 변경은 `npm run pc:unreal && npm run test:unreal`, `npm run pc:native && npm run test:pc-native`로 대조하고 실제 에디터, 기기 검증과 구분합니다. 호환되지 않는 새 동작과 저장 실험은 공유 월드에서 격리합니다.

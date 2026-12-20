@@ -70,6 +70,32 @@ A citizen eats in Jeju, works, travels to Seoul, rides the metro and goes home. 
 
 These checks are samples. People and the economy are model estimates. Coverage varies across locations, features, languages and hardware. Read [body ownership](GOD-BODY.md) and the [save contract](CLIENTS.md#life).
 
+## Sync
+
+### 같은 원본을 쓰는 방법
+
+한 번 설치한 뒤 저장소 루트에서 `npm run pc:sync`를 실행한다. 첫 실행은 웹의 로컬 게임 파일과 언리얼용 전국 입력을 만든다. 다음부터는 원본과 산출물의 내용이 바뀐 대상만 다시 만든다. 예를 들어 PC용 상세 모델만 교체하면 웹 빌드는 건너뛴다. 공통 데이터가 달라지면 두 대상을 모두 검사한다. 단위는 대상 전체다. 개별 삼각형이나 셰이더 단위의 증분 빌드는 엔진이 담당한다.
+
+공통 규칙은 원본 모듈에서 수정한다. 개발 세션은 원본을 직접 읽거나 로컬 웹 빌드 한 곳에서 실행한다. 오프라인 실행에 필요한 모듈 사본은 원본과 바이트 단위로 맞는지 확인한다. 모델은 원본을 변환하므로 같은 논리 ID와 좌표, 기준 치수, 출처를 검사한다. 앱 UI, 원근감과 조명은 각 클라이언트의 몫이다.
+
+`--check`는 파일을 쓰지 않고 갱신이 필요하면 종료 코드 1을 반환한다. 확인 기록은 `out/pc-sync`에 저장한다. 환경별 웹 설정이 있으면 그 값을 기록하지 않고 웹 빌드를 다시 만든다. 동시에 다른 빌드를 돌리거나 원본을 바꾸면 완료 후 다시 검사한다. 이 명령은 패키지 배포, 게임 저장이나 로그인, 클라우드 동기화, 언리얼 에디터 설치와 실행을 수행하지 않는다.
+
+### Keeping builds together
+
+After installation run `npm run pc:sync` at the repository root. The first run stages the local web game and the national Unreal inputs. Later runs compare inputs and generated files by content. Only stale targets rebuild. Replacing a PC-only high-detail model leaves the web target current. Shared changes invalidate both. Each target builds as a unit. The engine handles incremental compilation and cooking.
+
+Edit the original modules. In development the shared rules run directly from the checkout or in one local build of the web game. The tool checks that the offline module copies match byte for byte. Converted art keeps its ID, coordinates, reference dimensions and provenance. Each renderer owns its interface, camera and lighting.
+
+`--check` writes nothing and returns 1 for stale outputs. Receipts live under `out/pc-sync`. Environment-specific web builds bypass reuse without recording environment values. Recheck after overlapping builds or edits. This command does not publish, log in, transfer saves between devices, install Unreal Engine or launch the Editor.
+
+```sh
+npm run pc:sync
+npm run pc:sync -- --check
+npm run pc:sync -- --target unreal
+npm run pc:sync -- --target godot
+npm run pc:sync -- --force --target web
+```
+
 ## Commands
 
 루트에서 Node 22, Python 3.9 이상, C++17 이상, Playwright Chromium으로 실행한다. Node에서 C++ 도구를 호출할 때는 C++20을 지원하는 `c++` 또는 `CXX`가 필요하다. 로컬 서비스는 Python 표준 라이브러리를 사용한다. 대규모 팩과 전국 순회는 수동 검사로 둔다.
