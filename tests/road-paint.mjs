@@ -15,6 +15,7 @@ import { supportSpan } from '../public/structs/overpass-grades.js';
 import { hdChunk,hdNear } from '../public/traffic-ext/hd-roads.js';
 import { paintKey } from '../public/traffic-ext/paint-key.js';
 import { ChunkCollider, sampleTri } from '../src/streamer.js';
+import { placeBoulevardTrees } from '../src/props/sidewalk-props-placement.js';
 import { cellOf, plan } from '../public/nav/nav.js';
 import { paintedCrossings } from '../public/npc/crosswalk.js';
 import { decodeTerrainTile,decodeChunk,decodeTerrainOverview, encodeChunk, ROOF_PALETTE } from '../src/chunk-format.js';
@@ -632,6 +633,16 @@ function checkBus(pair,roads,from=-Infinity,to=Infinity) {
   assert.ok(pair && pair.clearance>5);
   const road=await build(-8,2);
   checkBus(pair,[road],-3956,-3916);
+  // Hold the tree grid and terrain flat to isolate the geometry test.
+  // The mapped widths leave space for trees where the fitted bus lane runs.
+  const ground=new ChunkCollider();
+  ground.setRoad('-8,2',road,msg.roadSegs);
+  const args={roads:msg.roadSegs,blds:[],cx:-3875,cz:1140,R:145,heightAt:()=>24,coverAt:()=>0};
+  const inTrafficLane=(x,z,y,median)=>ground.inTrafficLane(x,z,y,median);
+  const blocked=({x,z,y})=>inTrafficLane(x,z,y);
+  assert.ok(placeBoulevardTrees(args).some(blocked),'old estimates enter a traffic lane');
+  const trees=placeBoulevardTrees({...args,inTrafficLane});
+  assert.ok(trees.length>8 && !trees.some(blocked),'keep verge trees clear of the fitted lane');
   // The westbound platform includes a lowered edge at the paired
   // crossing. Both directions keep their centre through the platform
   // taper, including the far nose where the road narrows again.
@@ -652,6 +663,9 @@ function checkBus(pair,roads,from=-Infinity,to=Infinity) {
     assert.ok(lift>.005 && lift<.23,'kerb height '+[i,lift]);
   }
   assert.ok(low>=2 && high>=17,'dropped kerb at the platform crossing');
+  const [x,z,X,Z]=p[p.length>>1],platform=[(x+X)/2,(z+Z)/2,24];
+  assert.ok(!inTrafficLane(...platform) && inTrafficLane(...platform,true),'keep trees off the bus platform');
+  assert.ok(!inTrafficLane(platform[0],platform[1],30,true),'ignore pavement at a different level');
   g.dispose();
   mesh.material.dispose();
   const west=survey.medians.find(p=>Math.hypot(p[2]+3799,p[3]-1187)<2);
