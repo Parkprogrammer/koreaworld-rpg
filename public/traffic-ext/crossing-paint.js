@@ -1,3 +1,5 @@
+import {PLATFORM_WALKS} from '../structs/station-paint.js';
+
 // B3 bicycle crossings (534) run beside a specific pedestrian band
 // (5321). Snap to its heading only after that band reached the mesh.
 // An unplaced band, changed road or moved crossing leaves no red trace.
@@ -29,5 +31,52 @@ export function cycleStrips(hd,bands,paint) {
     const a={x:x+pad*u,z:z+pad*v,u,v,w,h:depth};
     if(avoid.some(q=>overlap(a,q)))continue;
     if(paint(a.x,a.z,u,v,w,depth,b))avoid.push(a);
+  }
+}
+
+// A central bus stop often has a side street beside it. Mapped street
+// ends and the sidewalk stream can both infer extra crosswalks there.
+// Require two registered crossings at the platform and a pair of bands
+// projected onto the road. Perpendicular side streets keep their pads.
+export function platformPads({survey:{platforms},crossings},bands,pads,remove,retire) {
+  for(const {profile:p} of platforms)for(const end of [0,p.length-1]) {
+    const [x,z]=p[end],ref=PLATFORM_WALKS[Math.round(x)+','+Math.round(z)];
+    if(!ref)continue;
+    const [X,Z]=p[p.length-1-end],l=hypot(X-x,Z-z),u=(X-x)/l,v=(Z-z)/l;
+    // Refuse a stale four-band match, including a missing neighbour.
+    if(![0,2,4,6].every(i=>crossings?.some(c=>c && hypot(c[0]-ref[i],c[1]-ref[i+1])<.15 &&
+        abs(c[2]*u+c[3]*v)>.94)))continue;
+    const at=i=>bands.find(b=>hypot(b.x-ref[i],b.z-ref[i+1])<.15 && abs(u*b.u+v*b.v)>.94);
+    const pair=i=>{
+      const a=at(i),b=at(i+2);
+      return a && b && a.lo<b.hi+.35 && b.lo<a.hi+.35 && a;
+    };
+    const left=pair(0),right=pair(4);
+    if(!left && !right)continue;
+    for(const pad of pads) {
+      const {dx,dz,hw,i}=pad;
+      if(hw<3.2 || remove.has(i) || abs(dx*u+dz*v)<.955)continue;
+      const a=pad.x+dx*1.8,b=pad.z+dz*1.8;
+      const t=(a-x)*u+(b-z)*v,s=(b-z)*u-(a-x)*v;
+      if(t< -25 || t>min(l*.73,60) || abs(s)>18)continue;
+      const arm=s>0?right:left;
+      // Only the side of the platform itself can be missing from the
+      // current mesh because the road ends in a neighbouring tile.
+      if(!arm) {
+        const away=i=>Math.floor(a/500)!==Math.floor(ref[i]/500) || Math.floor(b/500)!==Math.floor(ref[i+1]/500);
+        const j=s>0?4:0;
+        if(t<8 || abs(s)>hw+2 || !away(j) || !away(j+2))continue;
+      }
+      const q=arm || left || right,d=hypot(a-q.x,b-q.z);
+      const y=pad.y+pad.dy*1.8;
+      if(abs(y-(q.lo+q.hi)*.5)>min(2.5,.5+.07*d))continue;
+      let keep=false;
+      for(let j=8;j<ref.length;j+=2) {
+        const vx=ref[j]-a,vz=ref[j+1]-b;
+        if(hypot(vx,vz)<12 && !bands.some(c=>hypot(c.x-ref[j],c.z-ref[j+1])<5.5 &&
+            abs(dx*c.u+dz*c.v)<.35 && abs(c.lo-y)<1))keep=true;
+      }
+      if(!keep)retire(pad);
+    }
   }
 }

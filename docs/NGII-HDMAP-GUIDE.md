@@ -56,6 +56,10 @@ HGP4는 중앙버스정류장의 양쪽 연석을 최대 1.5 m 간격으로 담�
 
 [서울시 횡단보도 시설 자료](../data/ngii/README.md)의 점은 위치와 종류만 알려 줍니다. 정밀도로 B3가 빠진 일부 지점에서는 차도 폭과 정지선을 이용해 방향, 폭, 두 줄 사이의 간격을 추정합니다. 이단 횡단보도는 두 줄 모두 같은 높이의 차도 위에 놓일 때만 적용합니다. 보행 경로는 실제 그려진 횡단보도에서 계산합니다. 대각선의 양 끝을 확인할 수 없는 곳은 자동으로 연결하지 않습니다.
 
+중앙 승강장 끝 37곳은 양쪽에 서울시 이단 횡단보도가 있고 각각 B3 띠 두 개가 맞습니다. 네 띠의 자료가 그대로 있고 해당 쪽 두 띠가 노면에 그려졌을 때만 같은 방향의 추정 표시를 걷어냅니다. 옆 구역에 두 띠가 모두 있는 경우에는 반대쪽 쌍도 확인합니다. 다른 등록점 근처의 표시는 그 골목의 횡단보도가 그려질 때까지 남깁니다.
+
+골목 12곳은 등록점을 도로에 맞추고 큰길을 침범하지 않는 가장 가까운 곳을 찾습니다. 국민연금 북부지사 근처 한 곳은 항공사진에서 횡단보도를 확인했지만 두 자료에는 없습니다. 이곳의 중심은 OSM 도로의 첫 번째 분기 후 정점으로 추정했습니다. 골목 폭은 지형에 맞춰 자르기 전의 도로에서 읽고 실제 노면에 표시가 이어지는지 검사합니다.
+
 삼성역 공사 구간에는 조사 시기가 다른 선이 겹칩니다. 서울시 횡단보도 위치와 보행섬에 맞는 2020년 조사 묶음을 사용하고, 2023년 우회로 표시는 함께 그리지 않습니다. 유도선 20개의 끝점, 회전 반경, 정지선과 횡단보도 폭은 게임 속 공사 구역과 차도 폭에 맞춘 추정값입니다. 현재 공사 진행 상태와 다를 수 있습니다.
 
 `node scripts/build-station-paint.mjs`로 원본과 도로 구역을 대조합니다. 원본이 바뀌면 차선, 정지선, 보행섬의 위치를 다시 확인하고 `--write`로 생성합니다. 구역의 차도나 정지선, 횡단보도가 달라지면 보정값을 쓰지 않습니다. `node tests/road-paint.mjs`와 `node tests/hd-zebra-clearance.mjs`로 그려진 면과 선 사이의 간격을 검사합니다.
@@ -255,6 +259,10 @@ Ground U-turn markings (502) replace the yellow centre with white dashes only al
 Where opposing one-way carriageways overlap, the renderer aligns their centre before placing dividers. A pair of B2 centre lines supplies a common reference. The taper between observations and the lane width are estimates. Junctions, confirmed U-turn openings and islands interrupt the yellow line.
 
 The [Seoul crossing register](../data/ngii/README.md) supplies a point and a crossing type. At selected sites missing from B3, the fit estimates bearing, width and band spacing from road sections and stop lines. Both bands of a double crossing must fit continuous pavement at the same level. Walking paths come from the visible triangles. A point alone cannot establish the endpoints of a diagonal crossing.
+
+At 37 platform ends, each of two registered split crossings agrees with two B3 bands. Require all four source bands and a painted pair on the relevant side before retiring a parallel estimate. If both bands fall in the adjacent tile, check the opposite pair locally. Keep estimates near other registered points until their side street crossing has been drawn.
+
+Fit 12 registered side crossings to the nearest clear position outside the through lanes. A further crossing by the northern National Pension Service office is visible in aerial imagery but absent from both registers. Its estimated centre uses the first OSM road node beyond the junction. Read widths from the uncut road and verify continuous coverage on the actual terrain triangles.
 
 Surveys overlap during construction at Samseong. The fit uses the 2020 approach layout consistent with the registered crossings and islands and excludes the 2023 diversion there. The endpoints and radii of 20 guide paths, the stops and the crossing widths are estimates fitted to the game carriageways and work site. The current construction stage may differ.
 

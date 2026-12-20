@@ -10,7 +10,9 @@ import { compileMedian, compileSplit, compileCorridor, compileApproach } from '.
 import { fitMojeongyo } from '../scripts/fit-mojeongyo-crossings.mjs';
 import { fitStationCrossings } from '../scripts/fit-station-crossings.mjs';
 import { MEDIANS,forkEdges,deckPaint,setPaint } from '../public/structs/road-paint.js';
-import { STATIONS, SAMSEONG } from '../public/structs/station-paint.js';
+import { STATIONS, SAMSEONG, PLATFORM_WALKS } from '../public/structs/station-paint.js';
+import { platformPads } from '../public/traffic-ext/crossing-paint.js';
+import { platformWalks, accessOffset } from '../scripts/lib/platform-walks.mjs';
 import { supportSpan } from '../public/structs/overpass-grades.js';
 import { hdChunk,hdNear } from '../public/traffic-ext/hd-roads.js';
 import { paintKey } from '../public/traffic-ext/paint-key.js';
@@ -526,6 +528,13 @@ for(const [key,fit] of Object.entries(STATIONS)) {
     assert.ok(bar && Math.abs(bar.w-w)<.01 && Math.abs(bar.ux*v-bar.uz*u)>.995,'city crossing '+[x,z,t]);
   }
   for(const [x,z] of fit.duplicates||[])assert.ok(!at(x,z),'no duplicate at '+[x,z]);
+  if(key==='-7,2') {
+    // Both side roads have a registered single crossing. A third
+    // crossing on the dual carriageway would point into the platform.
+    const near=paths.filter(p=>Math.hypot(p.x+3352,p.z-1154)<23);
+    assert.equal(near.length,2);
+    assert.ok(near.every(p=>p.w<3 && Math.abs(p.ux)>.9));
+  }
   if(fit.works) {
     const g=new BufferGeometry();
     g.setAttribute('position',new BufferAttribute(road.pos,3));
@@ -628,10 +637,37 @@ function checkBus(pair,roads,from=-Infinity,to=Infinity) {
 // The central lanes west of the Sinchon platforms were missing even
 // where the A4 polygons show neither a platform nor a traffic island.
 {
-  const {survey}=await hdChunk({tx:-8,tz:2});
+  const hd=await hdChunk({tx:-8,tz:2}),{survey}=hd;
   const pair=survey.medians.find(p=>Math.hypot(p[2]+3971,p[3]-1111)<4);
   assert.ok(pair && pair.clearance>5);
   const road=await build(-8,2);
+  const walks=liveWalks(road).filter(p=>Math.hypot(p.x+3874,p.z-1151)<29);
+  assert.equal(walks.length,5,'two double crossings and the short side street at Sinchon');
+  const ref=PLATFORM_WALKS['-3865,1152'];
+  const register=[[-3855.97,1148,'이단'],[-3862.86,1163.53,'이단'],[-3883.42,1165.97,'일단']];
+  const joins=rows=>platformWalks(rows,async()=>hd);
+  assert.deepEqual((await joins(register))['-3865,1152'],ref);
+  assert.deepEqual(await joins(register.slice(1)),{},'a single registered arm is insufficient');
+  const street={roads:[r([-40,0,40,0],0,12)]};
+  assert.ok(accessOffset(street,0,6,0,1,3,1.8,false)>2);
+  assert.equal(accessOffset(street,0,0,0,1,3,1.8,false),undefined);
+  const bands=[0,2,4,6].map(i=>{
+    const [x,z,u,v]=hd.crossings.find(([x,z])=>x===ref[i] && z===ref[i+1]);
+    assert.ok(walks.some(p=>Math.hypot(p.x-x,p.z-z)<.03));
+    return {x,z,u,v,lo:24,hi:24.1};
+  });
+  const pad={i:1,x:-3880,z:1139,hw:6.3,dx:-.93,dz:-.368,y:24.1,dy:0};
+  function retired(data=hd,rows=bands,changes={}) {
+    const gone=[];
+    platformPads(data,rows,[{...pad,...changes}],new Set(),p=>gone.push(p.i));
+    return gone.length;
+  }
+  assert.equal(retired(),1);
+  assert.equal(retired({...hd,crossings:hd.crossings.filter(([x,z])=>x!==ref[4] || z!==ref[5])}),0);
+  assert.equal(retired(hd,bands.slice(1)),0,'missing band on this side');
+  assert.equal(retired(hd,bands,{y:29}),0,'another deck');
+  assert.equal(retired(hd,bands,{dx:-.368,dz:.93}),0,'another street');
+  assert.equal(retired(hd,bands,{x:-3875,z:1163}),0,'lost a neighbouring registered crossing');
   checkBus(pair,[road],-3956,-3916);
   // Hold the tree grid and terrain flat to isolate the geometry test.
   // The mapped widths leave space for trees where the fitted bus lane runs.

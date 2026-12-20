@@ -1,7 +1,7 @@
 // Project surveyed ground markings onto the actual road triangles, once per near chunk.
 // Keep the worker's road material and collision mesh. No elevation guesses at stacked roads.
 import {junctionPaint} from './junction-paint.js';
-import {cycleStrips} from './crossing-paint.js';
+import {cycleStrips,platformPads} from './crossing-paint.js';
 const { abs, floor, min, max, hypot } = Math;
 const WHITE = [.67, .66, .62], YELLOW = [.70, .44, .03];
 const TYPES = new Set([111,112,121,122,123,124,211,212,221,222,223,224]);
@@ -289,7 +289,7 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
   const stats = { stops: 0, crossings: 0, bumps: 0, lanes: 0, replaced: 0 };
   if (!hd || !road?.idx?.length || !road.detail ||
       !(hd.lanes?.length || hd.crossings?.length || hd.bumps?.length || hd.stops?.length || hd.guides?.length || hd.gores?.length || hd.station?.walks || hd.survey?.paths?.length)) return stats;
-  const {walks,side,perimeters,duplicates}=hd.station||{};
+  const {walks,sides,perimeters,duplicates}=hd.station||{};
   const { pos: p, col: c, idx: ix, detail: d, uv } = road;
   const grid = new Map(), pads = [], seen = new Set();
   // Index only cells reached by markings, not every street in a 500 m chunk.
@@ -322,10 +322,13 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
   if (!grid.size) return stats;
   for (let i = 0; i < ix.length; i += 3) {
     const a = ix[i], b = ix[i+1], f = ix[i+2], code = d[a];
-    // An unstriped side street (code 0) can support its audited B3 only.
-    // Match the width of the actual approach ribbon, never a footpath.
-    if (code < 10 && !(side && code===0 && abs(abs(uv[2*a])*10-side[2])<.01 &&
-        abs(p[3*a]-side[0])<12 && abs(p[3*a+2]-side[1])<12)) continue;
+    // On terrain cuts the first vertex may lie halfway across the
+    // street. Only the original ribbon carries the uncut width.
+    if (code < 10) {
+      if(code!==0 || !sides)continue;
+      const width=abs(uv[2*(sources?.get(i)?.a??a)])*10;
+      if(!sides.some(([x,z,w])=>abs(width-w)<.01 && abs(p[3*a]-x)<12 && abs(p[3*a+2]-z)<12))continue;
+    }
     const x0 = min(p[3*a],p[3*b],p[3*f]), x1 = max(p[3*a],p[3*b],p[3*f]);
     const z0 = min(p[3*a+2],p[3*b+2],p[3*f+2]), z1 = max(p[3*a+2],p[3*b+2],p[3*f+2]);
     if (x1 - x0 > 120 || z1 - z0 > 120) continue;
@@ -521,7 +524,8 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
         if (!bucket) continue;
         for (const t of bucket) {
           if (t.mark === serial || t.x1 < x-rx || t.x0 > x+rx || t.z1 < z-rz || t.z0 > z+rz) continue;
-          if(!t.code && !(detail===2 && abs(x-side[0])<.05 && abs(z-side[1])<.05))continue;
+          if(!t.code && !(detail===2 && sides.some(([a,b,w])=>abs(x-a)<.05 && abs(z-b)<.05 &&
+              abs(abs(uv[2*(t.source?.a??t.a)])*10-w)<.01)))continue;
           t.mark = serial;
           const aligned = abs(t.dx*uz-t.dz*ux) >= (mask ? .95 : .82);
           const row=t.source || t;
@@ -836,6 +840,7 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
       bands.splice(bands.indexOf(a),1);
     }
   }
+  if(hd.survey?.platforms?.length)platformPads(hd,bands,pads,remove,retire);
   alignCrossings(out,bands);
   if(hd.survey?.bikes?.length)cycleStrips(hd,bands,(x,z,u,v,w,h,adjacent)=>{
     const pending=[],first=out.idx.length;
