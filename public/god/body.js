@@ -144,13 +144,22 @@ export const onLivelihood = (n, t = Date.now()) => { const age = +n.age || 35; r
 export const HOUSING_BEN = [['2026-01', [369000, 300000, 247000, 212000]], ['2027-01', [381000, 313000, 259000, 234000]]];
 export const rentTier = (regId, place = '') => /^(seoul|gangnam)$/.test(regId) ? 1 : /^(gyeonggi|incheon)$/.test(regId) ? 2 : /^(busan|daegu|daejeon|gwangju|ulsan|sejong)$/.test(regId) || /창원/.test(place) ? 3 : 4;
 export const housingBenAt = (tier, t = Date.now()) => { const ym = new Date(t + 9 * 36e5).toISOString().slice(0, 7); return ([...HOUSING_BEN].reverse().find(r => ym >= r[0]) ?? HOUSING_BEN[0])[1][tier - 1]; };
+// 19세 아래 학생은 부모가 생활비를 내고 본인 몫은 용돈만(만원): 초등 저학년(10세 아래) 2, 고학년 3.4, 중학생 4.7, 고등학생 8.5
+//   (에듀핀테크 '퍼핀' 부모 송금 분석, 디지털타임스 2023-04-27; 대학내일20대연구소 2025 14~18세 조사는 스스로 번 돈까지 합쳐 남 23만, 여 13.7만이라 안 씀).
+//   6세 아래도 저학년 값으로 둠(단순화, 추정)
+export const KID_ALLOW = [[10, 2], [13, 3.4], [16, 4.7], [19, 8.5]];
+// 19~24세 일 없는 시민(대개 대학생)은 한 달 용돈 51만 원(알바몬 2024-04 대학생 1,181명 조사 평균). 예전 값 40은 어림이었음
+export const STUDENT_ALLOW = 51;
+// 부모와 같이 사는 용돈 생활자는 집세를 내지 않음(가구 주거비는 부모 몫, 단순화)
+const withParents = n => /부모|어머니|아버지/.test(n?.family_type || '');
 export function payOf(n, t = Date.now()) {
   const age = +n.age || 35;
   if (n.sim?.wageMan) return n.sim.wageMan;
   if (earns(n)) {
     return Math.round(payBand(age, femOf(n)) * wageK(detectRegion(placeOf(n)).id) * indPayK(n));
   }
-  if (age < 25) return 40;
+  if (age < 19) return KID_ALLOW.find(k => age < k[0])[1];
+  if (age < 25) return STUDENT_ALLOW;
   if (age >= 65) return 120;
   if (npOn(age, t)) return NP_AVG_MAN;
   if (!onLivelihood(n, t)) return 60;
@@ -201,7 +210,7 @@ export function monthOf(n, now = null) {
   const share = shareOf(n, fam, net, t, sp);
   const rawC = (hhSpend(fam.length + 1) * reg.costIdx + util.extraWon) * share;
   const C = Math.min(net * (job ? APC : 0.95), rawC);
-  const housingShare = housingShareOf(reg, n.housing_type);
+  const housingShare = !job && ((+n.age || 35) < 19 || ((+n.age || 35) < 25 && withParents(n))) ? 0 : housingShareOf(reg, n.housing_type); /* 용돈 받는 아이, 부모와 사는 학생은 주거비를 내지 않음 */
   // 2월이면 이번 달 월급날 연말정산(환급 +, 추가 납부 -, 해마다 다른 운). 일하는 사람만
   const wj = wageJob(n); /* 자영업자 빼고 */
   const ye = wj && month === YEAR_END.m ? yearEnd(gross, (n.uuid || n.name || '') + ':' + kd(now).y) : 0;
