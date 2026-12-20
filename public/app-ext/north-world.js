@@ -718,6 +718,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
     landscape:{file:'north-landscape.js',plain:{},panel:{}},
     cooperative:{file:'north-cooperative.js',plain:{},panel:{}},
     village:{file:'north-village.js',plain:{},panel:{}},
+    sportvillage:{file:'north-sport-village.js',plain:{},panel:{}},
     chongchun:{file:'north-chongchun.js',plain:{},panel:{}},
     farmhomes:{file:'north-farmhomes.js',plain:{},panel:{}},
     changjon:{file:'north-changjon.js',plain:{},panel:{}},
