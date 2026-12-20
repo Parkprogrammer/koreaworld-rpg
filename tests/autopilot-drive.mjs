@@ -371,16 +371,15 @@ try {
         advance(0);
         for (let frame = 0; frame < 60; frame++) {
           follow.update(dt);
-          if (side) {
-            assert.notEqual(follow.AP.why[3]?.ref, rider.obstacle.ref, 'next lane stays clear');
-            return;
-          }
-          if (!frame || frame === 5) assert.equal(follow.AP.why[3]?.ref, rider.obstacle.ref, '자전거를 앞차로 인식');
+          if (side) assert.notEqual(follow.AP.why[3]?.ref, rider.obstacle.ref, 'next lane stays clear');
+          else if (!frame || frame === 5) assert.equal(follow.AP.why[3]?.ref, rider.obstacle.ref, '자전거를 앞차로 인식');
           stepCar(testCar, spec, dt);
           advance((frame + 1) * dt * speed);
           assert.ok(!touch(drivingBody(testCar, spec), rider.obstacle, .52, dt, dx * speed, dz * speed), '자전거와 접촉');
         }
-        assert.ok(testCar.speed > 0 && testCar.speed < speed + .5, '자전거 뒤에서 서행');
+        if (side) assert.ok((testCar.pos.x - rider.obstacle.x) * dx + (testCar.pos.z - rider.obstacle.z) * dz > 0,
+          'continue past a rider in the adjacent lane');
+        else assert.ok(testCar.speed > 0 && testCar.speed < speed + .5, '자전거 뒤에서 서행');
       }
       const X = traffic.apm.X;
       await followProbe(X);
