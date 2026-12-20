@@ -39,7 +39,7 @@ function motorwayTaper(P,r,packed) {
 // the path supplied to traffic and pedestrians keep their original points.
 export function setPaint(rp,P,r,paint) {
   if(!paint || r.w<5)return 0;
-  const original=r.beforeClip || r.pts;
+  const original=r.paintPath || r.beforeClip || r.pts;
   const record=paint.get(paintKey(r.c,r.w,stripeFlags(r.c,r.w,r.f),original));
   if(!record)return 0;
   const [packed,a,b]=record;
@@ -67,7 +67,7 @@ export function setPaint(rp,P,r,paint) {
   if(start||finish) {
     // A portal may cut the original path in two. Preserve only the outside
     // join of each surviving piece and measure the far piece from its end.
-    const cut=!start && r.beforeClip ? length(original)-length(P) : 0;
+    const cut=!start && original!==r.pts ? length(original)-length(P) : 0;
     rp.arc=(packed&4095)/512+cut-Math.hypot(rp[0][0]-P[0][0],rp[0][1]-P[0][1]);
   }
   r.lanes=motorwayTaper(rp,r,packed) ? 0 : (packed>>12)/32;

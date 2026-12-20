@@ -434,6 +434,25 @@ for(const m of [measured,tilted]) {
     assert.equal(m.uv[2*j+1],m.uv[2*i+1],'transverse row has one station');
   assert.ok(phaseError(p.arc+q.x-p.x+q.arc,3)<.002,'same dash on both sides');
 }
+// A shorter opposing street must not reset or reverse dash progress
+// twice on the uninterrupted carriageway. The middle can still align.
+{
+  const road=street([r([57,100,148,100],2,20),pair[1]]).road;
+  const {pos,uv,detail}=road;
+  let last,checked=0;
+  for(let i=0;i<detail.length;i++) {
+    if(Math.floor(detail[i])!==1601 || pos[3*i+2]!==82)continue;
+    if(last!=null) {
+      const dx=pos[3*last]-pos[3*i],ds=5*(uv[2*i+1]-uv[2*last+1]);
+      assert.ok(dx>0 && ds>.899*dx && ds<1.101*dx,'local dash spacing '+[dx,ds]);
+      checked++;
+    }
+    last=i;
+  }
+  assert.ok(checked>=39);
+  const p=row(road,100,100,1601),q=row(road,100,82,1601);
+  assert.ok(phaseError(p.arc+q.x-p.x+q.arc,3)<.002);
+}
 const separated=street([pair[0],r([160,78,40,78],2,20)]).road;
 assert.equal(shift(separated,100),-1);
 // A measured bus pair can cover a narrow gap only with independent
@@ -543,6 +562,20 @@ for(const [ax,az,bx,bz,x,z,c,delta=2,ac=0] of [
   assert.equal(a.count,b.count);
   for(const t of [-1,0,1])for(const axis of [0,2])
     assert.equal(first.pos[3*(a.i+t)+axis],next.pos[3*(b.i+t)+axis]);
+}
+// In one tile an opposing street sets the phase. In the next one
+// it is a neighbour only. The last case passes the Han deck mask,
+// which subdivides this surface road before the paint lookup.
+for(const [tx,tz,X,Z,x,z,c,C,ac] of [
+  [12,-1,12,-2,6039.3,-500,1411,1409,0],
+  [20,3,19,3,10015.1,1855.9,1635,1633,-.142],
+  [21,4,22,4,11014.8,2334.3,1635,1633,-.058]
+]) {
+  const first=await build(tx,tz),next=await build(X,Z);
+  const a=row(first,x,z,c,ac),b=row(next,x,z,C,ac);
+  assert.ok(a.dist<.001 && b.dist<.001);
+  assert.ok(phaseError(a.arc,b.arc)<.002,'phase at '+[x,z]);
+  for(const axis of [0,2])assert.equal(first.pos[3*(a.i-2)+axis],next.pos[3*(b.i-2)+axis]);
 }
 // An orthogonal arm in the next chunk must clear the centre stripe.
 const ix=-1290.73,iz=4479.86;

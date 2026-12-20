@@ -164,7 +164,7 @@ function sharePhase(pairs,ribbons,uv,pos) {
   for(const pair of pairs) {
     const {a,end,x,z,other}=pair;
     const row=paths.get(other);
-    if(!row)continue;
+    if(!row) { previous=undefined; continue; }
     const {P,n,start}=row;
     const distance=i=>(x-P[i][0])**2+(z-P[i][1])**2;
     const next=previous && a===previous.end+1 && pair.r===previous.r;
@@ -180,8 +180,34 @@ function sharePhase(pairs,ribbons,uv,pos) {
     const w=hypot(dx,dz)||other.w,u=dx/w,v=dz/w;
     const delta=.6-uv[2*m+1]-.2*((x-pos[3*m])*u+(z-pos[3*m+2])*v)-uv[2*a+1];
     shift=delta-1.6*round((delta-(next?shift:0))/1.6);
-    for(let j=a;j<=end;j++)uv[2*j+1]+=shift;
+    pair.shift=shift;
     previous=pair;
+  }
+
+  // Preserve the longitudinal phase set at a join. An opposing lane may
+  // leave the tile, or end before this one. Ease its correction to zero
+  // at each such break. Bound the change to 10 cm per metre so that
+  // shorter rows cannot reverse the dash direction near a bend.
+  function constrain(i,step) {
+    let last;
+    for(;i>=0 && i<pairs.length;i+=step) {
+      const p=pairs[i],s=uv[2*p.a+1];
+      if(p.shift==null) { last=undefined; continue; }
+      if(last && last.r===p.r && (step>0?last.end+1===p.a:p.end+1===last.a)) {
+        const d=.1*abs(s-uv[2*last.a+1]);
+        p.shift=max(last.shift-d,min(last.shift+d,p.shift));
+      } else {
+        const {P,start,n,ends}=paths.get(p.r),at=step>0?0:1;
+        if(p.a!==start+(at?P.length-1:0)*n || P.arc!=null || ends?.[at]?.other)
+          p.shift=0;
+      }
+      last=p;
+    }
+  }
+  constrain(0,1);
+  constrain(pairs.length-1,-1);
+  for(const {a,end,shift} of pairs)if(shift) {
+    for(let j=a;j<=end;j++)uv[2*j+1]+=shift;
   }
 }
 
