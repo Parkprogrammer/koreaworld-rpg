@@ -42,7 +42,7 @@ function tile(id,rev) {
   return job;
 }
 
-function collect(out,{dv,counts},ox,oz,x,z,r,border) {
+function collect(out,{dv,counts},ox,oz,x,z,r,border,guards) {
   let o=28;
   for (let k=0;k<names.length;k++) {
     const rows=out[names[k]], step=2*widths[k];
@@ -54,6 +54,18 @@ function collect(out,{dv,counts},ox,oz,x,z,r,border) {
         // without duplicating overlays or changing hdNear's traffic rows.
         if(border && k===0 && Math.abs(a-x)<=r+25 && Math.abs(b-z)<=r+25)
           border.push([a,b,ox+dv.getInt16(o+4,true)/10,oz+dv.getInt16(o+6,true)/10]);
+        // A raised crossing can project past the normal 40 m halo. A
+        // conventional crossing, bump or bar just beyond it still blocks
+        // the new projection. These boxes never become traffic or paint.
+        if(guards && (k===0 || k===2 || k===3) && Math.abs(a-x)<=r+75 && Math.abs(b-z)<=r+75) {
+          if(k===0) {
+            const X=ox+dv.getInt16(o+4,true)/10,Z=oz+dv.getInt16(o+6,true)/10,L=Math.hypot(a-X,b-Z);
+            if(L>1)guards.push([(a+X)/2,(b+Z)/2,(b-Z)/L,(X-a)/L,L/2,.225]);
+          } else {
+            const angle=dv.getInt16(o+4,true)/10000;
+            guards.push([a,b,Math.cos(angle),Math.sin(angle),dv.getInt16(o+6,true)/10,dv.getInt16(o+8,true)/10]);
+          }
+        }
         if(border && k===5 && dv.getInt16(o+8,true)===501) {
           const u=ox+dv.getInt16(o+4,true)/10,v=oz+dv.getInt16(o+6,true)/10;
           if(Math.abs(u-x)<=r && Math.abs(v-z)<=r)border.push([a,b,u,v,501,dv.getInt16(o+10,true)]);
@@ -73,7 +85,7 @@ function collect(out,{dv,counts},ox,oz,x,z,r,border) {
   }
 }
 
-export async function hdNear(x,z,r,border) {
+export async function hdNear(x,z,r,border,guards) {
   const out=Object.fromEntries(names.map(k=>[k,[]]));
   if (!Number.isFinite(x+z+r) || r<0 || r>2000) return out;
   const ids=await (index ??= get('index.json').catch(()=>{ index=null; return {}; }));
@@ -85,7 +97,7 @@ export async function hdNear(x,z,r,border) {
       if (ids[id]) jobs.push(tile(id,ids[id]).then(t=>[t,i,j]));
     }
   for (const [t,i,j] of await Promise.all(jobs)) {
-    if (t) collect(out,t,i*2000,j*2000,x,z,reach,border);
+    if (t) collect(out,t,i*2000,j*2000,x,z,reach,border,guards);
   }
   return out;
 }
@@ -253,7 +265,8 @@ async function surveyLines({tx,tz}) {
             const a=x+d.getInt16(p,true)*.02,b=z+d.getInt16(p+2,true)*.02;
             const u=d.getInt16(p+4,true)*.0001,v=d.getInt16(p+6,true)*.0001;
             const w=d.getInt16(p+8,true)*.01,h=d.getInt16(p+10,true)*.01;
-            if(Math.abs(a-tx*500-250)<=291 && Math.abs(b-tz*500-250)<=291)near=true;
+            // Use the same 65 m overlap as the neighbouring stop lines.
+            if(Math.abs(a-tx*500-250)<=315 && Math.abs(b-tz*500-250)<=315)near=true;
             if(Math.abs(u*u+v*v-1)>.001 || w<2 || w>32 || h<.75 || h>4.6 || w<1.12*h)valid=false;
             if(k) {
               const [X,Z,U,V,,H]=group[0],gap=Math.abs((a-X)*u+(b-Z)*v)-h-H;
@@ -315,11 +328,16 @@ async function surveyLines({tx,tz}) {
 // Begin I/O alongside chunk decoding. Use the same bounded request as traffic
 // so cold-cache chunks also receive their matching stop lines.
 export async function hdChunk(m) {
-  const border=[];
+  const border=[],guards=[];
   const [{stops,crossings,bumps,lanes,links},paint,city,survey]=await Promise.all([
-    hdNear(500*m.tx+250,500*m.tz+250,250,border),paintChunk(m).catch(()=>null),
+    hdNear(500*m.tx+250,500*m.tz+250,250,border,guards),paintChunk(m).catch(()=>null),
     cityLines(m).catch(()=>null),surveyLines(m).catch(()=>null)
   ]);
+  if(survey?.raised?.length && guards.length) {
+    const near=guards.filter(([x,z,,,w,h])=>survey.raised.some(g=>g.some(([a,b,,,W,H])=>
+      Math.abs(a-x)<=w+h+W+H+6 && Math.abs(b-z)<=w+h+W+H+6)));
+    if(near.length)survey.guards=near;
+  }
   return survey || city || paint || stops.length || crossings.length || bumps.length || lanes.length ?
     {stops,crossings,bumps,lanes,paint,city,border,survey,movements:city?.some(r=>r[4]===14)?links:undefined} : null;
 }

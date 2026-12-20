@@ -71,7 +71,7 @@ function corner(E, S) {
     // another width) also meets this kerb line but does not bound this corner
     const sT = s - Lt * (d2[0] * ux + d2[1] * uz);
     if (sT < -1 || sT > L + 1) continue;
-    best = { t, K, d2, m2: [m2x, m2z], R, Lt, R0: R, Lt0: Lt, tn, wm: min(wOf(E.W), wOf(hw * 2)) };
+    best = { neighbour: wi === -1, t, K, d2, m2: [m2x, m2z], R, Lt, R0: R, Lt0: Lt, tn, wm: min(wOf(E.W), wOf(hw * 2)) };
   }
   // Surveyed zebras end at the real kerb: the curve may not start before a zebra that lands on either kerb line
   if (best && XS) for (const row of XS) {
@@ -90,6 +90,39 @@ function corner(E, S) {
   return best;
 }
 
+// The neighbour road index skips all buildings. For a corner past its
+// owner's boundary decode each relevant neighbour at most once.
+// These buffers are already in the worker. No extra tile request.
+export function outside(buffers, decode, contains, bounds, grid) {
+  if (!buffers?.length) return;
+  let tiles, add, at;
+  return ([x,z], band) => {
+    if (!tiles) {
+      [add, at] = grid();
+      tiles = buffers.map(b => {
+        // All three chunk formats share the same tile header.
+        const d = new DataView(b.buffer || b, b.byteOffset, b.byteLength);
+        return {b, x: d.getInt16(6,true)*500, z: d.getInt16(8,true)*500};
+      });
+    }
+    let owner = false;
+    for (const tile of tiles) {
+      const dx = abs(x - tile.x - 250), dz = abs(z - tile.z - 250);
+      if (max(dx,dz) < 250) owner = true;
+      // A large building can span a second boundary. Include a corner
+      // neighbour before deciding that an empty point is clear.
+      if (!tile.b || max(dx,dz) > 340) continue;
+      for (const {pts} of decode(tile.b).buildings) add(...bounds(pts), pts);
+      tile.b = null;
+    }
+    if (!owner) return true;
+    return band.some(([a,b,u,v,w]) => [0,.5,1].some(f => {
+      const X = a + u*w*f, Z = b + v*w*f;
+      return at(X,Z).some(p => contains(X,Z,p));
+    }));
+  };
+}
+
 // One sidewalk strip about to be drawn: q its centreline points (along the road), s its side (+1 left of q, -1 right), w its
 // width, hw half the carriageway width, ry the road lift, col the asphalt colour, wi the road's index. Draws the corner
 // halves at both ends and returns q cut back to where each drawn fillet starts.
@@ -100,8 +133,10 @@ export function strip(q, s, w, hw, ry, col, wi, street, hitsBldg, nbHit) {
     const n = out.length, a = out[e ? n - 2 : 0], b = out[e ? n - 1 : 1], dx = b[0] - a[0], dz = b[1] - a[1], L = hypot(dx, dz);
     if (!L) continue;
     const ax = dx / L, az = dz / L, mx = -az * s, mz = ax * s, p = e ? b : a;
-    // a strip cut at the chunk edge goes on in the next chunk
-    if (min(p[0] - cx0, cx0 + 500 - p[0], p[1] - cz0, cz0 + 500 - p[1]) < 2) continue;
+    // A strip cut at the tile edge continues in the next tile. A road
+    // whose real end is across that edge still owns half of its corner.
+    const reach = max(abs(p[0] - cx0 - 250), abs(p[1] - cz0 - 250));
+    if (abs(reach - 250) < 2 || reach > 315) continue;
     const E = { k: [p[0] + mx * hw, p[1] + mz * hw], d: e ? [ax, az] : [-ax, -az], m: [mx, mz], w, W: hw * 2, ry, col, wi };
     const near = [];
     for (const f of [0, .5, 1]) for (const g of nbHit.at(E.k[0] + E.d[0] * MAX_REACH * f, E.k[1] + E.d[1] * MAX_REACH * f)) near.push([g[0], g[1], g[2], g[3], g[4], -1]);
@@ -110,6 +145,8 @@ export function strip(q, s, w, hw, ry, col, wi, street, hitsBldg, nbHit) {
     // Whether and where to cut the strip uses the radius without surveyed paint (R0, Lt0), so the strips (and the props
     // placed along them) are the same whether or not the chunk's HD tile has arrived; the paint only tightens the arc.
     if (!c || c.R0 < max(w, c.wm) + .3) continue;
+    const check = reach > 250;
+    if (check && (!c.neighbour || !nbHit.outside)) continue;
     const cut = c.Lt0 - c.t;
     let q2 = out;
     if (cut > 0) {
@@ -121,12 +158,14 @@ export function strip(q, s, w, hw, ry, col, wi, street, hitsBldg, nbHit) {
     if (D.has(key)) continue;
     const g0 = fit(half(E, { ...c, R: c.R0, Lt: c.Lt0 }), street, hitsBldg, nbHit);
     if (!g0) continue;
-    D.add(key);
     let g = g0;
     if (c.Lt < c.Lt0) {
       const R = max(c.R, max(w, c.wm) + .3);
       g = fit(half(E, { ...c, R, Lt: R / c.tn }), street, hitsBldg, nbHit) || g0;
     }
+    if (check && (nbHit.outside(c.K,g) || g.some(([x,z,u,v,w]) =>
+        hitsBldg(x,z) || hitsBldg(x + u*w*.5, z + v*w*.5)))) continue;
+    D.add(key);
     draw(E, c, g);
     out = q2;
   }

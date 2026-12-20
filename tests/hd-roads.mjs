@@ -228,6 +228,8 @@ for(const [a,b] of [[-76.8,-850.8],[-66.9,-553.35]]) {
   assert.ok(Math.abs(single[0][4]-5.88)<.02 && Math.abs(single[0][5]-2.05)<.02);
   const pair=square.survey.raised.find(g=>Math.hypot(g[0][0]+469.35,g[0][1]+550.22)<.03);
   assert.equal(pair.length,2);
+  assert.deepEqual(rows.find(g=>Math.hypot(g[0][0]+469.35,g[0][1]+550.22)<.03),pair,
+    'the road in the southern tile continues to both northern bands');
   assert.ok(Math.abs(pair[0][2]+pair[1][2])<.001 && Math.abs(pair[0][3]+pair[1][3])<.001);
 }
 const west=(await hdChunk({tx:-7,tz:11})).survey.platforms;

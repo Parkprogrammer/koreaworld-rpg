@@ -217,6 +217,7 @@ function buildChunkMesh({ch, structures, lod, roofParts, arch:skip, nbBufs, xw, 
     } else for (let j = 2; j < Q.length; j += 2) nbS.push(Q[j - 2], Q[j - 1], Q[j], Q[j + 1], w * .5);
   }
   const nbHit = segHits(nbS, 15);
+  if (isNear) nbHit.outside = SM?.outside?.(nbBufs, decodeChunk, inPoly, polyBB, grid25);
   const fromCenter = ([x,z]) => max(abs(x-hcx0-250),abs(z-hcz0-250));
   const maskHan = I.hanBridges.some(b => overlaps(hcx0 - 120, hcz0 - 120, hcx0 + 620, hcz0 + 620, b.x0, b.z0, b.x1b, b.z1b));
   const ways = [], [gAdd, gAt] = grid25();

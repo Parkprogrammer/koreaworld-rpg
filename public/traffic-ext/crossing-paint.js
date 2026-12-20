@@ -64,6 +64,7 @@ function avoidStops(avoid,stops,h) {
 // a speed hump or a stop line on the same spot takes priority.
 export function raisedStrips(hd,bands,reserved,paint) {
   const avoid=[];
+  for(const [x,z,u,v,w,h] of hd.survey.guards||[])avoid.push({x,z,u,v,w,h});
   for(const bump of hd.bumps||[]) {
     if(!bump)continue;
     const [x,z,u,v,w,h]=bump;

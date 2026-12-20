@@ -42,6 +42,9 @@ function collider(mesh,offset=0) {
   assert.equal(place([a,b],{stops:[[94,84,106,84]]}).stats.crossings,0);
   assert.equal(place([a,b],{bumps:[[100,83,0,1,7,1]]}).stats.crossings,0);
   assert.equal(place([a,b],{crossings:[a]}).stats.crossings,1);
+  const guard=place([a,b],{survey:{raised:[[a,b]],guards:[a]}});
+  assert.equal(guard.stats.crossings,0,'unpainted neighbour protects both bands');
+  assert.equal(guard.stats.replaced,0);
   assert.equal(place([a,b],{survey:{raised:[[a,b],[b,a]]}}).stats.crossings,2);
   const failed=place([a,[100,83.2,0,-1,17,1.4]]);
   assert.equal(failed.stats.crossings,0);

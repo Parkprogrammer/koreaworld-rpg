@@ -600,6 +600,24 @@ console.log('[PASS] Sadang opposing approaches share the same zebra phase');
 {
   const north=await near(-1,-2),south=await near(-1,-1);
   const top=(m,x,z)=>sample(m,x,z,()=>true);
+  // The Saemunan-ro approach in the southern tile continues 59 m
+  // past its boundary. Only its pavement carries the raised pair.
+  for(const [x,z] of [[-469.36,-550.22],[-469.09,-553.41]]) {
+    const band=top(south,x,z);
+    assert.equal(band?.code,2);
+    assert.ok(Math.abs(band.v-1.8)<.02 && band.hw>5);
+    assert.equal(sample(north,x,z,d=>d===2),undefined,'no duplicate from northern tile');
+  }
+  assert.ok(top(south,-469.2,-551.8).code>=10,'gap between zebras');
+  // The other half of this kerb belongs to the tile west of the
+  // junction. Keep asphalt on the inside of the curve and paving outside.
+  const west=await near(-2,-1);
+  assert.equal(top(west,-485,-418.4)?.code,0,'asphalt under north-west corner');
+  assert.equal(top(west,-485,-419.8)?.code,1,'curved pavement past the seam');
+  // A building from (7,-2) projects west into (6,-2). The corner
+  // owned by (6,-1) must respect that diagonal neighbour as well.
+  const diagonal=await near(6,-1);
+  assert.equal(sample(diagonal,3492.178,-517.474,d=>d===1),undefined);
   // Two white bands beside the red strip at the square and a pair
   // facing the same way east of the southern junction.
   for(const [road,tz,centres] of [
