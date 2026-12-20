@@ -71,6 +71,14 @@ export function syncDay(life, h) {
   return life.done;
 }
 
+// 24차 비평: 밤 넘기기 한 번(18:00 > 07:27)에 주거비가 두 번(하루 몫의 두 배) 빠졌다. 시계가 자정 언저리에서 앞뒤로 흔들리면
+//   syncDay가 날을 두 번 넘긴다. 하루 마감(주거비)은 실제 시간 30초 안에 한 번만 (게임 하루 24시간이 30초 안에 지나는 배속은 없다)
+export function dayTurn(life, now) {
+  if (life.dayEndAt != null && now - life.dayEndAt < 3e4) return false;
+  life.dayEndAt = now;
+  return true;
+}
+
 // 시민 일과에서 추정한 욕구. 시간당 변화량과 끼니 시각은 모형 가정이다.
 // 매 프레임 인구 전체를 저장하지 않고, 화면에 나타난 사람의 그날 일과만 따라간다.
 const clamp = x => Math.max(0, Math.min(1, x));

@@ -13,7 +13,7 @@ import { slotReward, workPay, hourly, accrue, noteAdvance, paidIv, newWageDay, N
 import { spotAt, placeAt, nearLeisure, prepareLifeControls } from './life-spawn.js';
 export { nearLeisure, prepareLifeControls };
 import { createLifeGoals, SHOP_KINDS } from './life-goal.js';
-import { dailyNeeds, sleepPeriod, syncDay, onlineHour, hourSeconds, lifeHour, advanceLife } from './daily-life.js';
+import { dailyNeeds, sleepPeriod, syncDay, dayTurn, onlineHour, hourSeconds, lifeHour, advanceLife } from './daily-life.js';
 import { dialectHtml, DIALECT_CSS } from './dialect.js';
 import { regionText, GIVEN, SUR } from './regional-citizen.js';
 import { citizenAvatar } from './citizen-avatar.js';
@@ -1068,7 +1068,7 @@ export function create(X) {
     const g0 = G(), tf = g0?.traffic, how = (typeof tf === 'function' ? tf() : tf)?.riding ? 'bus' : st.mode === 'walk' && !st.seat && !st.inCar ? (st.bike ? 'drive' : 'walk') : st.mode === 'drive' && !g0?.fleet?.isAircraft ? 'drive' : '';
     const L = ui.lv, n = life.n, h = lifeHour(S, dt, effH, px, pz, how), b = planAt(n, h), ti = todIdx(h, ...toLL(px, pz)), g = G();
     const prevDay = life.done, today = syncDay(life, h);
-    if (prevDay && today !== prevDay && !life.online) dayEnd(life);
+    if (prevDay && today !== prevDay && !life.online && dayTurn(life, performance.now())) dayEnd(life);
     if (!life.ffs) life.wLast = wonNow(); // 요약의 '쓴 돈'은 지갑이 줄어든 만큼 (19차)
     globalThis.__ffQuiet = ffOn(); // public/life/life.js 욕구 알림을 빨리 감는 동안 멈춘다
     if (life.ffs && !skipping && !life.ffHold) ffFlush(h, !ffOn());

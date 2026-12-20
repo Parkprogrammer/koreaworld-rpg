@@ -62,3 +62,14 @@ const diner = await createWill({ g, n: { uuid: 'diner' }, ci });
 const lunch = h => diner.choose({ b: [12, 13, 'lunch_local'], h, tx: 0, tz: 0 }, state);
 assert.equal(lunch(12).do.shop.name, 'meal');
 assert.ok(!lunch(12.8).do.shop, 'avoids a restaurant closing before the meal ends');
+// 24차 비평: 밤 넘기기 한 번에 주거비가 두 번. 자정 언저리에서 시계가 흔들려 날이 두 번 넘어가도 하루 마감은 한 번
+{
+  const { syncDay: sd, dayTurn } = await import('../public/npc/daily-life.js');
+  const l = { done: new Set() };
+  let charged = 0, now = 1000;
+  for (const h of [18, 22, 23.9, 0.1, 23.95, 0.2, 3, 7.4]) { const prev = l.done, today = sd(l, h); if (prev && today !== prev && dayTurn(l, now)) charged++; now += 200; }
+  assert.equal(charged, 1, 'one housing charge for one night');
+  now += 6e4; for (const h of [12, 23.9, 0.1]) { const prev = l.done, today = sd(l, h); if (prev && today !== prev && dayTurn(l, now)) charged++; now += 200; }
+  assert.equal(charged, 2, 'the next night charges again');
+  console.log('day end once per night ok');
+}
