@@ -12739,17 +12739,31 @@
     {
       "path": "models/heroes/haenam-daeheungsa-daeungbojeon.glb",
       "watermarkId": "models/heroes/haenam-daeheungsa-daeungbojeon.glb",
-      "sha256": "124e0e70e49a6560ce2536f8c3bd4b37ad16aecfa6a419a174e5d9f61b0c5de9",
-      "bytes": 559708,
+      "sha256": "f97af90c694b1559249c2912681398ecf08c18f1cfc7ed98529bc7db3ab38ac0",
+      "bytes": 590828,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
-      "geomStep": 0.0001,
+      "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 801,
-      "matchedBits": 801,
-      "matchRate": 1,
-      "zScore": 28.3019,
-      "tris": 9588
+      "geomBits": 1728,
+      "matchedBits": 1704,
+      "matchRate": 0.986111,
+      "zScore": 40.4145,
+      "tris": 18002,
+      "quantTransforms": [
+        {
+          "s": [
+            0.001,
+            0.001,
+            0.001
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
     },
     {
       "path": "models/heroes/haeundae-lct.glb",
