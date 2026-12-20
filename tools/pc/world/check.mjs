@@ -9,6 +9,7 @@ import { chromium } from 'playwright';
 import { worldFrame } from './frame.mjs';
 import { encodeFrame, publish } from './protocol.mjs';
 import { connect } from './link.mjs';
+import { checkServices } from './check-services.mjs';
 import { indoorVisit } from './indoor.mjs';
 import { openGame, localOnly } from './session.mjs';
 import { replayAll, compareShifts } from './replay.mjs';
@@ -360,6 +361,7 @@ try {
   console.log('Metro', ride);
   assert.ok(ride?.distance > 200 && ride.error < 60);
   await probe?.end('metro');
+  await checkServices(page,probe);
   await probe?.close();
   console.log({ errors, missed: [...missed].slice(0,20), external });
   assert.deepEqual(errors, []);

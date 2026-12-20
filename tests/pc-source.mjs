@@ -55,6 +55,12 @@ const loaded=impact({...old,rows:[...old.rows,row('public/traffic-ext/a.js',
   {requestedBy:['src/road.js'],group:'mobility'})]},old);
 assert.deepEqual(loaded.adapters,['movement']);
 assert.ok(loaded.commands.includes('test:pc-vehicles'));
+for (const phase of ['jobs','purchase','phone']) {
+  const changed=impact({...old,rows:[...old.rows,row('public/reward.js',{phases:[phase]})]},old);
+  assert.ok(changed.commands.includes('pc:slot:check -- --motion'));
+}
+const newShop=impact(old,{...old,rows:[...old.rows,row('public/interact/order.js')]});
+assert.ok(newShop.commands.includes('pc:slot:check -- --motion'));
 assert.throws(()=>impact({...old,format:8},after));
 assert.throws(()=>impact({...old,rows:[row('src/../../personal.js')]},after));
 assert.throws(()=>impact({...old,rows:[...old.rows,old.rows[0]]},after));

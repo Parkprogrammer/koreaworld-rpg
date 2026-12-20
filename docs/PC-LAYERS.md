@@ -27,7 +27,7 @@
 
 ### 변경한 기능을 다시 찾기
 
-수정 전에 `npm run pc:source:check -- --trace`를 실행한다. 실제 게임이 시작되고 외형, 걷기, 운전, 비행, 시민, 실내, 야간, 부산, 제주, 서울, 지하철을 검사한다. `out/pc-coverage/trace.json`에 변경 전 모듈 정보와 실행 단계를 남긴다. 수정 후 새 기록을 만들기 전에 `npm run pc:impact`를 실행한다. 이전 기록을 따로 보관했다면 `-- --from 경로`로 지정한다. JSON 출력은 `-- --json`이다.
+수정 전에 `npm run pc:source:check -- --trace`를 실행한다. 실제 게임이 시작되고 외형, 걷기, 운전, 비행, 시민, 실내, 야간, 부산, 제주, 서울과 지하철을 검사한다. 이어서 배차 취소와 완료, 편의점 결제 취소와 두 번 누르기, 휴대전화 지갑 두 번 열기, 장소 목록, 지도, 서울역 검색과 지도 복귀를 확인한다. 택시 승하차 좌표를 직접 지정해 보상을 검사한다. 실제 운전 시간과 경로는 별도 검사다. 결제 관련 변경에는 `npm run pc:slot:check -- --motion`도 권한다. `out/pc-coverage/trace.json`에 변경 전 모듈 정보와 실행 단계를 남긴다. 수정 후 새 기록을 만들기 전에 `npm run pc:impact`를 실행한다. 이전 기록을 따로 보관했다면 `-- --from 경로`로 지정한다. JSON 출력은 `-- --json`이다.
 
 `requestedBy`는 그 플레이에서 브라우저가 알려 준 요청자 중 원본에 해당하는 첫 스크립트를 담는다. 실행할 때 파일 이름을 조합하는 교통과 언어 모듈도 불러온 쪽까지 따라갈 수 있다. 경로를 계산한 모듈, 단계별로 실행한 함수, 로드한 파일을 서로 구분한다. 캐시, 워커, 다른 실행 조건에 따라 기록이 비어 있을 수 있다. 이동 관련 변경에는 주행과 차량, 시민 재생도 추천한다.
 
@@ -90,7 +90,7 @@ The goal is one simulation of Korea. The browser remains a lightweight explorati
 
 ### Retesting a change
 
-Before editing, run `npm run pc:source:check -- --trace`. It starts the actual local game and checks the outfit, walking, driving, flight, residents, rooms, night, Busan, Jeju, Seoul and the metro. The baseline lives in `out/pc-coverage/trace.json`. Run `npm run pc:impact` after editing and before replacing the baseline. Use `-- --from PATH` for a saved report or `-- --json` for machine-readable output.
+Before editing, run `npm run pc:source:check -- --trace`. It starts the actual local game and checks the outfit, walking, driving, flight, residents, rooms, night, Busan, Jeju, Seoul and the metro. It then cancels and completes taxi work, cancels and double-confirms a purchase, opens the wallet twice and searches for Seoul Station from the map. Pickup and dropoff use supplied coordinates to test game rewards. Actual route choice and drive time need separate checks. For changes affecting the wallet, also run `npm run pc:slot:check -- --motion`. The baseline lives in `out/pc-coverage/trace.json`. Run `npm run pc:impact` after editing and before replacing the baseline. Use `-- --from PATH` for a saved report or `-- --json` for machine-readable output.
 
 `requestedBy` records the first known game script in a loader stack when Chromium supplies it. This lets the comparison follow computed names such as traffic extensions and locale packs. A loader, a function seen during a phase and a file response are distinct observations. Workers, cached requests and unplayed branches can leave gaps. Mobility changes also suggest motion, vehicle and street playbacks.
 

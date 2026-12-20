@@ -63,6 +63,12 @@ export function impact(before,after) {
   if (changes.some(c=>c.group==='mobility')) {
     for (const name of ['test:pc-motion','test:pc-vehicles','test:pc-city']) commands.add(name);
   }
+  // A late loaded wallet, store or fare calculation can affect what the
+  // player takes back from another client even without an offline import.
+  if ([...touched].some(f=>/^public\/(?:phone|interact|economy|gov|god|quests|avatar)\//.test(f)) ||
+      changes.some(c=>c.previous.some(p=>['jobs','purchase','phone'].includes(p)))) {
+    commands.add('pc:slot:check -- --motion');
+  }
   for(const name of clients) if (Object.hasOwn(handles,name)) for(const command of handles[name]) commands.add(command);
   return {changes,affected:touched.size,adapters:[...clients].sort(),phases:[...phases].sort(),
     extraPlayback:changes.filter(row=>!row.previous.length || row.computed).map(row=>row.file),

@@ -2,7 +2,7 @@
 // only first-party source paths, phase labels and distinct function counts.
 // No script text, URL parameters, player values or call arguments are saved.
 const known=new Set(['startup','appearance','walk','drive','flight','citizens','interiors','night',
-  'busan','jeju','seoul','metro','phone','places','map','search']);
+  'busan','jeju','seoul','metro','jobs','purchase','phone','places','map','search']);
 
 export function gamePath(origin,address) {
   if (!address) return;
