@@ -469,6 +469,50 @@ export function prepareLandmarkMaterial(m, glass = /glass|glazing|curtainwall/i.
     };
     return;
   }
+  if (id === 'daejeon-korail-towers' && m.name === 'DaejeonKorailTowers_panel') {
+    m.userData.receiveShadow = true;
+    m.emissive.setRGB(.68,.55,.36);
+    m.onBeforeCompile = shader => {
+      // Meshopt stores the panel in a normalised box. Undo its uniform
+      // scale and centre in tower space before the station rotation.
+      const point = 'varying vec3 vOffice;\n';
+      const hook = '#include <emissivemap_fragment>';
+      shader.vertexShader = point + shader.vertexShader.replace('#include <begin_vertex>',
+        '#include <begin_vertex>\nvOffice = position * 78. + vec3(-3.6464,72.,0.);');
+      shader.fragmentShader = point + shader.fragmentShader.replace(hook,hook + `
+        float y = vOffice.y * (28. / 136.);
+        float across = (vOffice.z + .23 * vOffice.x) / 1.85;
+        vec2 cell = floor(vec2(across*.5, y));
+        float occ = fract(sin(dot(cell,vec2(14.247,72.567))) * 1435.12);
+        float pane = step(.043,diffuseColor.b - diffuseColor.r) * step(0.,y) * (1. - step(28.,y));
+        float seam = smoothstep(.015,.06,abs(fract(across)-.5));
+        float band = smoothstep(.08,.14,fract(y)) * (1.-smoothstep(.79,.86,fract(y)));
+        float facade = pane * band * seam;
+        float sun = .6 + .26 * sin(across*.23) + .13 * cos(y*.63);
+        diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.35,.41,.46),diffuseColor.rgb * (.56+sun),band*seam),pane);
+        totalEmissiveRadiance *= diffuseColor.rgb * .18 + facade * step(.77,occ) * (.37+.35*fract(occ*13.));
+      `);
+    };
+    return;
+  }
+  if (id === 'daejeon-station-ktx' && !m.name.endsWith('_glow')) {
+    m.userData.receiveShadow = true;
+    m.emissive.setRGB(.54,.5,.41);
+    m.onBeforeCompile = shader => {
+      const point = 'varying vec3 vConcourse;\n';
+      const hook = '#include <emissivemap_fragment>';
+      shader.vertexShader = point + shader.vertexShader.replace('#include <begin_vertex>',
+        '#include <begin_vertex>\nvConcourse = position * .004;');
+      shader.fragmentShader = point + shader.fragmentShader.replace(hook, hook + `
+        float end = smoothstep(37.,50.,abs(vConcourse.x));
+        float window = .5 + .5 * cos(vConcourse.z*.637);
+        float apron = 1. - smoothstep(2.,10.,abs(vConcourse.y-5.));
+        float portico = 1. - smoothstep(4.,18.,length(vConcourse.xz-vec2(-87.,-11.)));
+        totalEmissiveRadiance *= diffuseColor.rgb * end * (.075+.48*apron*(.55+window)+.46*portico);
+      `);
+    };
+    return;
+  }
   if (id === 'gwangmyeong-ktx' && !m.name.endsWith('_glow')) {
     // Reflected concourse light on the steel and indirect pools between lamps.
     m.userData.receiveShadow = true;
