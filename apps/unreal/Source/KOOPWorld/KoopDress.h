@@ -1,6 +1,7 @@
 #pragma once
 
 #include "KoopOutfit.h"
+#include "KoopExpression.h"
 #include "Async/Async.h"
 #include "HAL/FileManager.h"
 #include "Materials/MaterialInterface.h"
@@ -21,8 +22,10 @@ inline FTransform Local(const KoopOutfit::Basis& B)
 struct FPrepared
 {
     TArray<uint8> Bytes;
+    TArray<uint8> Movement;
     KoopOutfit::View View;
-    FProcMeshSection Body,Head;
+    KoopExpression::View Expression;
+    FProcMeshSection Body,Head,Fixed;
 };
 using FReady = TSharedPtr<FPrepared,ESPMode::ThreadSafe>;
 
@@ -36,18 +39,30 @@ inline FReady ReadOutfit(const FString& File,uint32 Session,uint32 Revision)
     auto& V=Item->View;
     if (!FFileHelper::LoadFileToArray(Item->Bytes,*File) ||
         !V.Open(Item->Bytes.GetData(),Item->Bytes.Num(),Session,Revision)) return {};
-    for (int32 Part=0;Part<2;++Part)
+    const FString Curves=FPaths::Combine(FPaths::GetPath(File),TEXT("Expression.kwe"));
+    const int64 Size=IFileManager::Get().FileSize(*Curves);
+    auto& Expression=Item->Expression;
+    if (Size>0 && Size<=KoopExpression::MaximumBytes &&
+        FFileHelper::LoadFileToArray(Item->Movement,*Curves) &&
+        !Expression.Open(Item->Movement.GetData(),Item->Movement.Num(),V,Session)) Item->Movement.Empty();
+    const bool Moving=Expression.Vertices()!=0;
+    // Keep hair and accessories out of the per-frame vertex upload.
+    for (int32 Part=0;Part<(Moving?3:2);++Part)
     {
-        const bool Face=Part==1;
-        auto& Mesh=Face?Item->Head:Item->Body;
+        const bool Face=Part!=0;
+        const uint32 First=Part==2?Expression.Vertices():0;
+        const uint32 Offset=Part==2?Expression.Indices():0;
+        const uint32 N=Part==1 && Moving?Expression.Vertices():V.Vertices(Face)-First;
+        const uint32 M=Part==1 && Moving?Expression.Indices():V.Indices(Face)-Offset;
+        auto& Mesh=Part==2?Item->Fixed:Face?Item->Head:Item->Body;
         Mesh.bEnableCollision=false;
         Mesh.bSectionVisible=true;
-        Mesh.ProcVertexBuffer.SetNum(int32(V.Vertices(Face)));
-        Mesh.ProcIndexBuffer.SetNumUninitialized(int32(V.Indices(Face)));
-        for (uint32 I=0;I<V.Vertices(Face);++I)
+        Mesh.ProcVertexBuffer.SetNum(int32(N));
+        Mesh.ProcIndexBuffer.SetNumUninitialized(int32(M));
+        for (uint32 I=0;I<N;++I)
         {
-            const auto P=V.Point(Face,16,I);
-            const auto C=V.Colour(Face,I);
+            const auto P=V.Point(Face,16,First+I);
+            const auto C=V.Colour(Face,First+I);
             auto& Out=Mesh.ProcVertexBuffer[I];
             Out.Position=Vec(P.Point);
             Out.Normal=Vec(P.Normal).GetSafeNormal();
@@ -58,7 +73,7 @@ inline FReady ReadOutfit(const FString& File,uint32 Session,uint32 Revision)
             Out.Color=FColor(C.Red,C.Green,C.Blue,C.Roughness);
             Mesh.SectionLocalBox+=Out.Position;
         }
-        for (uint32 I=0;I<V.Indices(Face);++I) Mesh.ProcIndexBuffer[I]=V.At(Face,I);
+        for (uint32 I=0;I<M;++I) Mesh.ProcIndexBuffer[I]=V.At(Face,Offset+I)-First;
     }
     return Item;
 }
@@ -72,6 +87,7 @@ struct FDisplay
     FReady Worn;
     TArray<FVector> Vertices,Normals;
     TArray<FProcMeshTangent> Tangents;
+    KoopExpression::Weights Previous{};
     uint32 Requested=0,Session=0,Last=0;
     void Clear()
     {
@@ -118,9 +134,51 @@ struct FDisplay
         };
         Set(Body,Item->Body);
         Set(Head,Item->Head);
+        if (Head.IsValid())
+        {
+            if (Item->Fixed.ProcVertexBuffer.Num())
+            {
+                Head->SetMaterial(1,Mat);
+                Head->SetProcMeshSection(1,Item->Fixed);
+                Item->Fixed=FProcMeshSection();
+            }
+            else if (Head->GetNumSections()>1) Head->ClearMeshSection(1);
+        }
+        Previous={};
         Worn=MoveTemp(Item);
         Last=0;
         return true;
+    }
+    void AnimateFace(uint32 Tick)
+    {
+        const auto& E=Worn->Expression;
+        if (!E.Vertices() || !Head.IsValid()) return;
+        const auto W=E.Frame(Tick);
+        if (W==Previous) return;
+        Previous=W;
+        const int32 N=int32(E.Vertices());
+        Vertices.SetNumUninitialized(N,EAllowShrinking::No);
+        Normals.SetNumUninitialized(N,EAllowShrinking::No);
+        Tangents.SetNum(N,EAllowShrinking::No);
+        for (int32 I=0;I<N;++I)
+        {
+            const auto Base=Worn->View.Point(true,0,I);
+            Vertices[I]=Vec(Base.Point);
+            Normals[I]=Vec(Base.Normal);
+        }
+        E.Add(W,[this](const KoopExpression::Delta& D,float Weight)
+        {
+            Vertices[int32(D.Index)]+=Vec(D.Point)*double(Weight);
+            Normals[int32(D.Index)]+=Vec(D.Normal)*double(Weight);
+        });
+        for (int32 I=0;I<N;++I)
+        {
+            if (!Normals[I].Normalize()) Normals[I]=FVector::UpVector;
+            FVector Tangent,Other;
+            Normals[I].FindBestAxisVectors(Tangent,Other);
+            Tangents[I]=FProcMeshTangent(Tangent,false);
+        }
+        Head->UpdateMeshSection(0,Vertices,Normals,TArray<FVector2D>(),TArray<FColor>(),Tangents);
     }
     bool Apply(AActor* Owner,const FString& Folder,const KoopLive::Frame& F)
     {
@@ -157,9 +215,9 @@ struct FDisplay
         {
             Last=F.Simulation;
             const int32 N=int32(V.Vertices(false));
-            Vertices.SetNumUninitialized(N);
-            Normals.SetNumUninitialized(N);
-            Tangents.SetNum(N);
+            Vertices.SetNumUninitialized(N,EAllowShrinking::No);
+            Normals.SetNumUninitialized(N,EAllowShrinking::No);
+            Tangents.SetNum(N,EAllowShrinking::No);
             for (int32 I=0;I<N;++I)
             {
                 const auto From=V.Point(false,A,I),To=V.Point(false,B,I);
@@ -171,6 +229,7 @@ struct FDisplay
                 Tangents[I]=FProcMeshTangent(T,false);
             }
             Body->UpdateMeshSection(0,Vertices,Normals,TArray<FVector2D>(),TArray<FColor>(),Tangents);
+            AnimateFace(F.Simulation);
         }
         Body->SetWorldTransform(Root);
         if (Head.IsValid())

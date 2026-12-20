@@ -53,7 +53,15 @@ try {
         assert.equal(data.readUInt32LE(4),13);
         if (process.platform!=='win32') assert.equal(statSync(file).mode & 0o077,0);
         console.log(level,k,triangles,bytes);
-        execFileSync(exe,[file],{stdio:'inherit'});
+        const movement=join(root,'Expression.kwe');
+        const active=level==='full'||level==='ultra';
+        assert.equal(!!d.summary.movementBytes,active);
+        if(active) {
+          assert.ok(d.summary.deforming>0 && d.summary.deforming<d.summary.rigid);
+          assert.equal(statSync(movement).size,d.summary.movementBytes);
+          if(process.platform!=='win32') assert.equal(statSync(movement).mode & 0o077,0);
+        }
+        execFileSync(exe,active?[file,movement]:[file],{stdio:'inherit'});
         for (const mode of ['walk','drive','fly','walk']) {
           frame.player.mode=mode;
           d.apply(frame);
@@ -68,5 +76,5 @@ try {
     assert.equal(d.ready,0);
     assert.throws(()=>d.set(null),/Closed/);
   }
-  console.log('[PASS] Wardrobe switches, fallbacks, 21 controls, modes and private publication');
+  console.log('[PASS] Wardrobe switches, fallbacks, face controls, modes and private publication');
 } finally {rmSync(root,{recursive:true,force:true});}

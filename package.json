@@ -55,6 +55,7 @@
     "test:pc-layers": "node tools/pc/world/test-layers.mjs",
     "test:pc-windows": "node tools/pc/world/test-windows.mjs",
     "test:pc-outfit": "node tools/pc/world/test-outfit.mjs",
+    "test:pc-expression": "node tools/pc/world/test-expression.mjs",
     "pc:fit": "node tools/pc/world/fitting.mjs",
     "pc:appearance": "node tools/pc/world/portrait-slot.mjs",
     "test:unreal": "node tools/pc/python.mjs apps/unreal/BuildTools/tests.py && node tools/pc/python.mjs apps/unreal/BuildTools/shaders.py && node tools/pc/python.mjs apps/unreal/BuildTools/prepare.py verify",

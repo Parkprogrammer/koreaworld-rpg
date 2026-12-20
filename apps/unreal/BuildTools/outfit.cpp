@@ -1,4 +1,5 @@
 #include "../Source/KOOPWorld/Public/KoopOutfit.h"
+#include "../Source/KOOPWorld/Public/KoopExpression.h"
 #include <cstring>
 #include <fstream>
 #include <iostream>
@@ -9,7 +10,7 @@
 int main(int Argc,char** Argv)
 {
     using namespace KoopOutfit;
-    if (Argc!=2) return 1;
+    if (Argc!=2 && Argc!=3) return 1;
     std::ifstream Stream(Argv[1],std::ios::binary);
     std::vector<Byte> Bytes(std::istreambuf_iterator<char>(Stream),{});
     if (!Stream || Bytes.size()<sizeof(Header)) return 2;
@@ -18,6 +19,54 @@ int main(int Argc,char** Argv)
     const auto N=Bytes.size();
     View V;
     if (!V.Open(P,N,Info.Session,Info.Revision)) return 3;
+    if (Argc==3)
+    {
+        using Motion=KoopExpression::View;
+        using Shape=KoopExpression::Header;
+        using Point=KoopExpression::Delta;
+        std::ifstream Side(Argv[2],std::ios::binary);
+        std::vector<Byte> Curves(std::istreambuf_iterator<char>(Side),{});
+        Motion E;
+        auto* Data=Curves.data();
+        const auto Size=Curves.size();
+        if (!Side || !E.Open(Data,Size,V,Info.Session) || !E.Vertices()) return 12;
+        const auto H=Read<Shape>(Data);
+        bool Positive=false,Negative=false,Closed=false,Joy=false;
+        double Peak=0;
+        for (U32 Tick=0;Tick<KoopExpression::Samples;Tick+=3)
+        {
+            const auto W=E.Frame(Tick);
+            if (!(W==E.Frame(Tick+KoopExpression::Samples))) return 13;
+            Positive|=W.W[2]>.4f;
+            Negative|=W.W[2]<-.4f;
+            Closed|=W.W[1]>.89f;
+            Joy|=W.W[3]>.4f;
+            E.Add(W,[&](const Point& D,float K)
+            {
+                const auto& Q=D.Point;
+                const double L=std::sqrt(Q.X*Q.X+Q.Y*Q.Y+Q.Z*Q.Z)*std::abs(K);
+                if (L>Peak) Peak=L;
+            });
+        }
+        if (!Positive || !Negative || !Closed || !Joy || Peak<.25 || Peak>4.) return 14;
+        if (E.Open(Data,Size-1,V,Info.Session) || E.Vertices() ||
+            E.Open(Data,Size,V,Info.Session+1)) return 15;
+        for (std::size_t Offset:{std::size_t(0),std::size_t(8),std::size_t(12),std::size_t(20),
+                std::size_t(24),std::size_t(28),std::size_t(32),std::size_t(44),sizeof(Shape),
+                sizeof(Shape)+4,sizeof(Shape)+sizeof(Point),Size-4})
+        {
+            const auto Old=Read<U32>(Data+Offset);
+            const U32 Bad=0xffffffffu;
+            std::memcpy(Data+Offset,&Bad,sizeof(U32));
+            if (E.Open(Data,Size,V,Info.Session) || E.Vertices()) return 16;
+            std::memcpy(Data+Offset,&Old,sizeof(U32));
+        }
+        if (H.First[1]-H.First[0]<2) return 17;
+        std::memcpy(Data+sizeof(Shape)+sizeof(Point),Data+sizeof(Shape),sizeof(U32));
+        if (E.Open(Data,Size,V,Info.Session)) return 18;
+        std::cout<<"[PASS] KWE1 "<<H.Active<<" animated vertices of "<<H.Total
+                 <<", "<<H.Changes<<" sparse changes, peak "<<Peak<<" cm"<<std::endl;
+    }
     if (V.Indices(false)<3 || V.Vertices(false)<3 || V.Revision()!=Info.Revision) return 4;
     for (unsigned K=0;K<3;++K)
     {
