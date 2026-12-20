@@ -14,6 +14,6 @@ On desktop the collapsed controls show one action and its key. Select the action
 
 ## 비교 조건 / Comparison
 
-기준 `d68a498db`, 변경 `1600a9586`. Chromium, 한국어, PC 1280 x 720, 배율 1. [비교 시나리오](../../shortcut-guide.mjs)에서 이동 모드와 역 안내 표시 상태를 같은 순서로 고정한다. 월드와 주변 알림은 가려서 단축키 막대와 설정만 비교한다. 하단 왼쪽의 빈 자리에 추천 한 개를 추가했다. 오른쪽 기본 조작 안내와 터치 조작은 유지한다.
+기준 `5d4c28323`, 변경 `94885e9dc`. Chromium, 한국어, PC 1280 x 720, 배율 1. [비교 시나리오](../../shortcut-guide.mjs)에서 이동 모드와 역 안내 표시 상태를 같은 순서로 고정한다. 월드와 주변 알림은 가려서 단축키 막대와 설정만 비교한다. 하단 왼쪽의 빈 자리에 추천 한 개를 추가했다. 오른쪽 기본 조작 안내와 터치 조작은 유지한다.
 
-Baseline `d68a498db`, change `1600a9586`. Chromium, Korean, desktop 1280 x 720 at 1x. The [scenario](../../shortcut-guide.mjs) supplies the same movement modes and station prompt states to both views. The world and notifications are masked to isolate the controls and settings. The suggestion occupies the previously empty space beside Shortcuts. Movement hints and touch controls are unchanged.
+Baseline `5d4c28323`, change `94885e9dc`. Chromium, Korean, desktop 1280 x 720 at 1x. The [scenario](../../shortcut-guide.mjs) supplies the same movement modes and station prompt states to both views. The world and notifications are masked to isolate the controls and settings. The suggestion occupies the previously empty space beside Shortcuts. Movement hints and touch controls are unchanged.
