@@ -11,14 +11,22 @@ export async function run({page,device,url,side,capture}){
   const target=new URL(url);
   target.searchParams.set('lang',device);
   await page.goto(target.href,{waitUntil:'domcontentloaded'});
+  // Isolate the DOM controls like the repository's HUD layout check. The
+  // 3D canvas is hidden by the visual review tool on all six captures.
+  await page.waitForFunction(()=>window.__game && document.getElementById('start')?.style.display==='block',null,{timeout:120000});
+  await page.evaluate(()=>{
+    const {renderer}=window.__game;
+    renderer.render=(_,camera)=>camera.updateMatrixWorld();
+    renderer.compileAsync=async()=>{};
+    renderer.compile=()=>new Set();
+  });
   await page.locator('#start').click({timeout:100000});
   await page.locator('#koop-me.on button.y').click({timeout:120000});
   await page.locator('#koop-me.on').waitFor({state:'hidden'});
   await page.waitForFunction(()=>window.__game?.worldFrames>=4,null,{timeout:90000});
   await page.evaluate(()=>{
     document.querySelector('#uc-skip')?.click();
-    window.__game.renderer.setPixelRatio(.35);
-    window.__game.st.fpsCap=8;
+    window.__game.st.fpsCap=15;
   });
   await page.locator('#hud-time #nw-pill').waitFor({state:'attached'});
   await page.locator('#life-pill .explore-name').waitFor({state:'visible'});
