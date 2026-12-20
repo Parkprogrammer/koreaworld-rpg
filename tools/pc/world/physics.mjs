@@ -1,3 +1,4 @@
+import { profile,installDetail } from './detail.mjs';
 // Local PC session using the production motion modules. Isolated Node
 // process, no WebGL, DOM, network, account, rewards or player save.
 import { readFileSync } from 'node:fs';
@@ -52,8 +53,8 @@ function fleetAdapter(pack,context) {
 }
 
 export async function openPhysics({ x,z,yaw=pi,utcMs,weather='clear',street=false,city=false,flight,body,
-  energy=fleetStorage(),airC }) {
-  if (globalThis.__game || globalThis.document || globalThis.__koopWheelRefs)
+  energy=fleetStorage(),airC,quality='shared' }) {
+  if (globalThis.__koopDetail || globalThis.__game || globalThis.document || globalThis.__koopWheelRefs)
     throw Error('Use a dedicated Node worker for one simulation');
   if (![x,z,yaw].every(Number.isFinite) || !Number.isSafeInteger(utcMs) ||
       !Number.isFinite(new Date(utcMs).valueOf())) throw Error('Invalid start');
@@ -74,9 +75,11 @@ export async function openPhysics({ x,z,yaw=pi,utcMs,weather='clear',street=fals
       delete globalThis.__game;
       delete globalThis.__koopWheelRefs;
       delete globalThis.__koopLocalActors;
+      delete globalThis.__koopDetail;
     }
   };
   try {
+    installDetail({budget:profile(quality)});
     await ground.load(x,z);
     const pos=new Vector3(x,heightAt(x,z),z);
     if (street) {
@@ -244,6 +247,6 @@ export async function openPhysics({ x,z,yaw=pi,utcMs,weather='clear',street=fals
       }
       return frame();
     }
-    return {ground,st,keys,vel,drive,park,suit,flyTo,autoFly,look,condition,alerts,step,frame,close,residents};
+    return {detail:globalThis.__koopDetail,ground,st,keys,vel,drive,park,suit,flyTo,autoFly,look,condition,alerts,step,frame,close,residents};
   } catch(e) { close(); throw e; }
 }

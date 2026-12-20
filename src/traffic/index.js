@@ -284,7 +284,9 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
   const hagwonNear = (x, z) => { if (!pkHG) return false; const X = Mfloor(x / 1000), Z = Mfloor(z / 1000); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const h of pkHG.get((X + a) + ',' + (Z + b)) || []) if ((h[0] - x) ** 2 + (h[1] - z) ** 2 < 22500) return true; return false; };
   let busOrd = 0, riderCap = 0;
   const icLate = [], copLate = [], WS = TM.wanted || {};
-  for (const [k, model, fin, cnt, isBus, busCat, pal0, vmax] of TM.agentSpec || []) {
+  const detail = globalThis.__koopDetail;
+  for (const [k, model, fin, baseCount, isBus, busCat, pal0, vmax] of TM.agentSpec || []) {
+    const cnt = detail && !isBus ? detail.count(k,baseCount) : baseCount;
     // [BLDG-A] regional freight kinds: zone and size from TM.freightSpec (scripts/patches/freight-agents.mjs)
     const fx = TM.freightSpec?.[k];
     // [BLDG-A] car kinds 0..5 carry PK_A more parked slots, used only where regional apartment stalls are handed over (refreshParked);
@@ -2475,6 +2477,7 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
     if (ag.sch) sp = SR.speed(ag, e, m[0], sp, simTime);
     if (ag.ns && NS) sp = NS.speed(ag, e, m[0], sp, dt, simTime);
     if (ag !== ridingAgent) sp = aheadLimit(ag, sp);
+    if (detail && ag !== ridingAgent) sp = detail.approach(ag, sp);
     // 서 있던 차는 출발할 수 있게 돼도 0.5~1.1초 뒤에 움직인다(신호가 바뀌면 앞차부터 차례로 출발).
     // A low sedan lets the next driver see the queue move beyond it.
     // Behind a tall or box-bodied vehicle, wait for the normal bumper gap.
@@ -2929,6 +2932,7 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
       return playerPos && syncHi(playerPos.x, playerPos.z);
     }
     simTime += dt; ramCd -= dt; if (npc) npc.pedGo = pedGo; if (tpFresh) tpFresh--;
+    detail?.frame(npc,dt);
     const px = playerPos.x, py = playerPos.y, pz = playerPos.z;
     // a sliced teleport builds the new graph on the third frame after landing (not inside the teleport task, and not on the first
     // frame, which compiles shaders and wakes the crowd), then spawns in slices

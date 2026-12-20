@@ -1,3 +1,4 @@
+import { profile } from './detail.mjs';
 // Launch an existing UE development bake with the renderer-free game process.
 // Full sessions with shops and menus still use link.mjs.
 import { mkdtempSync, mkdirSync, rmSync } from 'node:fs';
@@ -32,7 +33,7 @@ export async function drive(argv=process.argv.slice(2)) {
     editor:{type:'string'}, client:{type:'string'}, radius:{type:'string',default:'1'}, list:{type:'boolean'},
     vehicle:{type:'string',default:'sedan_c'}, weather:{type:'string',default:'clear'},
     place:{type:'string'}, lat:{type:'string'}, lon:{type:'string'}, at:{type:'string'},
-    empty:{type:'boolean'},slot:{type:'string'},exchange:{type:'string'}
+    profile:{type:'string'},empty:{type:'boolean'},slot:{type:'string'},exchange:{type:'string'}
   }});
   const {radius,vehicle,weather,at}=values;
   const refs=await driverReferences();
@@ -56,7 +57,9 @@ export async function drive(argv=process.argv.slice(2)) {
     if (save.exchangeOnOpen) console.log('교환 폴더 / Exchange',save.exchangeOnOpen);
   }
   const spawnAt=trip?.start ?? {...origin(values),utcMs:at===undefined?Date.now():Date.parse(at)};
-  const args={...spawnAt,weather,city:!values.empty};
+  const budget=profile(values.profile);
+  console.log('PC 정밀도 / Simulation',budget.name);
+  const args={...spawnAt,weather,city:!values.empty,quality:budget.name};
   const folder=mkdtempSync(join(tmpdir(),'KO-OP-Drive-')), regions=join(folder,'Regions');
   let session,client,queue,channel,fault,lastBuild,done=false;
   function stop() { done=true; }
@@ -77,7 +80,7 @@ export async function drive(argv=process.argv.slice(2)) {
     if (fault) throw fault;
     if (done) return;
     await channel.tick(performance.now());
-    client=launchUnreal(target,folder,radius);
+    client=launchUnreal(target,folder,radius,budget);
     client.once('error',fail);
     client.once('exit',(code,signal)=>{
       if (!done && (signal || code!==0)) fail(Error('UE exit '+(signal || code)));

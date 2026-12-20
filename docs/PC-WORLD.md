@@ -224,6 +224,37 @@ npm run pc:local -- --slot busan --exchange "$PRIVATE_FOLDER"
 npm run pc:drive -- --slot busan --exchange "$PRIVATE_FOLDER" --client "$KOOP_CLIENT"
 ```
 
+## PC detail
+
+### PC에서 더 멀리 내다보기
+
+`npm run pc:dev -- --slot busan --profile ultra`처럼 실행한다. 이동 전용 실행은 `--direct`를 더한다. 개발용 웹 화면만 여는 `--web`에는 이 옵션이 없다. 일반 웹에는 아래 예측기나 고사양 에셋을 보내지 않는다. `shared`는 양쪽 결과를 대조할 때 쓰는 원래 설정이다.
+
+`auto`는 메모리 48 GiB 이상과 CPU 스레드 16개 이상에서 `ultra`, 24 GiB 이상과 스레드 8개 이상에서 `full`, 그 아래에서 `mini`로 시작한다. 하드웨어 성능 보장이 아니다. 언리얼 해상도, 그림자와 반사 품질은 따로 조절한다. 가로등과 차량 광원 범위는 미터 단위이며 언리얼에서 `r.KOOP.StreetLightDistance`, `r.KOOP.VehicleLightDistance`로 다시 조절할 수 있다.
+
+시민 슬롯은 일과와 통행 수요를 처리하는 상한이다. 일반 교통량은 승용차와 오토바이의 후보 수에만 적용한다. 버스 운행, 긴급 출동, 배달 업무, 퀘스트, 임금과 소지금 규칙은 같다. 보행자의 최근 이동으로 차선을 가로지를 시점을 추정한다. 운전자는 같은 높이와 도로 구간에서만 추가 감속한다. 실제 이동, 제동, 신호는 공통 코드가 담당한다. 따라서 근처의 차와 사람이 완전히 같은 궤적을 따르지는 않는다. 저장 칸을 바꾸거나 새 인물 명부를 만들 필요가 없다.
+
+| 설정 / Profile | 주요 시민 / Residents | 보행자 기본 한도 / Walkers | 일반 차량 / Traffic | 경로 탐색 시간 / Search slice | 예측 / Look ahead | 가로등, 차량 / Lights |
+|---|---:|---:|---:|---:|---:|---:|
+| shared | 14 | 40 | 1x | 1.5 ms | 0 s | 120, 52 m |
+| mini | 18 | 50 | 1.25x | 2 ms | 2 s | 120, 52 m |
+| full | 28 | 80 | 2x | 3 ms | 3 s | 200, 92 m |
+| ultra | 56 | 160 | 3x | 5 ms | 4 s | 320, 150 m |
+
+### PC simulation detail
+
+Run `npm run pc:dev -- --slot busan --profile ultra`. Add `--direct` for movement without the local browser. The standalone `--web` client always uses its original settings. The public site never imports the predictor or PC artwork. Use `shared` for a reference replay.
+
+`auto` starts at `ultra` with at least 48 GiB and 16 available CPU threads, `full` with 24 GiB and eight threads and `mini` otherwise. These starting points imply no frame-rate guarantee. Adjust UE resolution, shadows and reflections separately. To override the local light radii in metres, change `r.KOOP.StreetLightDistance` and `r.KOOP.VehicleLightDistance`.
+
+Extra slots accommodate actual commuter and foot traffic demand. Only ordinary car and motorbike pools grow. Bus service, emergency vehicles, delivery jobs, quests, wages and wallets retain their shared rules. A driver can slow earlier for a pedestrian likely to cross the lane on this road and deck. The common code remains responsible for motion, braking and signals. Local trajectories can diverge without forking the roster or changing the save format.
+
+```sh
+npm run test:pc-detail
+node tools/pc/world/test-city.mjs --profile ultra --place busan
+node tools/pc/world/test-city.mjs --profile full --all
+```
+
 ## Commands
 
 Windows에서도 `npm run pc:sync`와 PC 검사를 그대로 실행한다. Python 실행 파일은 Windows에서 `python`, Linux와 macOS에서 `python3`으로 찾는다. 가상 환경이나 별도 설치본은 `PYTHON`에 실행 파일의 전체 경로를 지정한다. 공백이 있는 경로도 그대로 사용한다.

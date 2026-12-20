@@ -1,3 +1,4 @@
+import { profile,attachDetail } from './detail.mjs';
 // Optional second viewport for a local copy of the shipped game. Normal
 // browsing and the live site never run this module or the native input path.
 import { randomInt } from 'node:crypto';
@@ -156,10 +157,12 @@ export function connect(page, folder, queue) {
 }
 
 export async function run(args=process.argv.slice(2)) {
-  const { values: { pack, built, editor, client, radius, web, slot, exchange } } = parseArgs({ args,options: { pack: { type:'string' },
-    web:{type:'boolean'},built:{type:'boolean'},slot:{type:'string'},exchange:{type:'string'},
+  const { values: { pack, built, editor, client, radius, web, slot, exchange, profile:quality } } = parseArgs({ args,options: { pack: { type:'string' },
+    profile:{ type:'string' },web:{type:'boolean'},built:{type:'boolean'},slot:{type:'string'},exchange:{type:'string'},
     client:{type:'string'},
     editor: { type:'string' }, radius: { type:'string', default:'1' } } });
+  if (web && quality!==undefined) throw Error('The browser uses its original settings');
+  const budget=profile(web?'shared':quality);
   const target=unrealClient({editor,client,web});
   if (pack!==undefined && slot!==undefined) throw Error('Slots require the local build');
   if (!/^\d{1,4}$/.test(radius) || +radius > 1000) throw Error('Use a radius in kilometres within the atlas');
@@ -180,6 +183,10 @@ export async function run(args=process.argv.slice(2)) {
       args: ['--disable-background-timer-throttling','--disable-renderer-backgrounding','--disable-backgrounding-occluded-windows'] });
     session=await launchLocal(browser,url,save);
     const {page}=session;
+    if (!web) {
+      await attachDetail(page,url,budget);
+      console.log('PC 정밀도 / Simulation',budget.name);
+    }
     page.once('close',stop);
     await page.goto(session.start, { waitUntil:'domcontentloaded' });
     if (save) console.log('로컬 인물 저장 / Local life slot',slot);
@@ -187,7 +194,7 @@ export async function run(args=process.argv.slice(2)) {
     console.log('게임을 시작하세요. / Start the game in the local window.');
     if (!web) stream = connect(page,folder,queue);
     if (target) {
-      native = launchUnreal(target,folder,radius);
+      native = launchUnreal(target,folder,radius,budget);
       native.once('error',e => { fault = e; stop(); });
       native.once('exit',(code,signal) => {
         if (!done && (signal || code!==0)) fault = Error('Unreal exited ' + (signal||code));

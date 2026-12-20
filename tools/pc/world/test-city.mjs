@@ -13,8 +13,8 @@ import { encodeFrame, frameSize, actorSize } from './protocol.mjs';
 import { localAsset, locate, targets } from './terrain.mjs';
 import { places } from './visits.mjs';
 
-const {values:{place,capture,crossings,district,all}}=parseArgs({options:{
-  all:{type:'boolean'},
+const {values:{place,capture,crossings,district,all,profile:quality}}=parseArgs({options:{
+  profile:{type:'string',default:'shared'},all:{type:'boolean'},
   place:{type:'string',default:'busan'},capture:{type:'boolean'},crossings:{type:'boolean'},district:{type:'string'}
 }});
 if (all) {
@@ -30,7 +30,7 @@ if (all) {
   for (const {key} of places) {
     const where=urban[key]?['--district',urban[key]]:['--place',key];
     console.log('Testing',key,where[1]);
-    const child=spawnSync(process.execPath,[fileURLToPath(import.meta.url),...where,...(capture?['--capture']:[])],
+    const child=spawnSync(process.execPath,[fileURLToPath(import.meta.url),...where,'--profile',quality,...(capture?['--capture']:[])],
       {stdio:'inherit'});
     if(child.error) throw child.error;
     if(child.status!==0) failed.push(key);
@@ -49,7 +49,7 @@ const destination=district && targets.find(r=>r.province+' '+r.name===district);
 if (district && !destination) throw Error('Unknown district in game atlas');
 const launch=destination?{...locate(destination.lat,destination.lon),street:true}:origin({place});
 const label=destination?'district-'+targets.indexOf(destination):place;
-const play=await openPhysics({...launch,utcMs,city:true});
+const play=await openPhysics({...launch,utcMs,city:true,quality});
 const {npc,traffic}=play.residents;
 const batches=new Map(),moving={citizen:new Set(),traffic:new Set()}, pending=new WeakMap();
 const models=new Set();
@@ -115,7 +115,7 @@ try {
   }
   console.log(JSON.stringify({place:district || place,frames:frame.frame,seconds:(performance.now()-start)/1000,
     tile:frame.tile,maxPeople,maxTraffic,walkers:moving.citizen.size,vehicles:moving.traffic.size,
-    models:[...models].sort(),maxTiles,waiting,started,lit,signals,poses}));
+    quality,detail:play.detail?.stats,pool:traffic.agents.length,models:[...models].sort(),maxTiles,waiting,started,lit,signals,poses}));
   assert.ok(batchReady(),'moving citizens, live traffic and rotating wheels');
   if (crossings) assert.ok(lit>=2,'two pedestrian departures with steady walk');
   if (capture) {
@@ -127,6 +127,7 @@ try {
   play.close();
   assert.equal(globalThis.__game,undefined);
   assert.equal(globalThis.document,undefined);
+  assert.equal(globalThis.__koopDetail,undefined);
   assert.deepEqual(Object.getOwnPropertyDescriptor(globalThis,'localStorage'),before);
 }
 console.log('[PASS] Native movement with the original traffic and citizen managers, '+(district || place));

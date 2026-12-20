@@ -29,7 +29,14 @@ export function unrealClient({editor,client,web}) {
   return {exe,args};
 }
 
-export function launchUnreal({exe,args},folder,radius) {
-  return spawn(exe,args,{env:{...process.env,KOOP_LINK:resolve(folder),KOOP_RADIUS:String(Number(radius))},
+export function launchUnreal({exe,args},folder,radius,budget) {
+  const options=[...args];
+  // Only the live development client receives these overrides. UE graphics
+  // console variables stay adjustable independently from simulation density.
+  if (budget?.level) {
+    const [street,car]=[[120,52],[120,52],[200,92],[320,150]][budget.level];
+    options.push('-ExecCmds=r.KOOP.StreetLightDistance '+street+',r.KOOP.VehicleLightDistance '+car);
+  }
+  return spawn(exe,options,{env:{...process.env,KOOP_LINK:resolve(folder),KOOP_RADIUS:String(Number(radius))},
     stdio:'inherit',shell:false});
 }
