@@ -10,7 +10,11 @@ for (const link of [pin, '37.5796, 126.9770', 'https://map.kakao.com/link/map/te
 for (const link of ['', '41, 127', pin.replace('37.5796', 'bad'), pin.replace('37.5796', '51.1')])
   assert.equal(parseLoc(link), null);
 
-const browser = await chromium.launch({ executablePath: process.env.BROWSER_EXE || undefined,
+// The Node checks run before the workflow exports CHROMIUM_PATH.
+const systemChrome = '/usr/bin/google-chrome';
+const executablePath = process.env.BROWSER_EXE || process.env.CHROMIUM_PATH ||
+  (await fs.access(systemChrome).then(() => systemChrome, () => undefined));
+const browser = await chromium.launch({ executablePath,
   args: ['--enable-unsafe-swiftshader'] });
 try {
   const page = await browser.newPage();
