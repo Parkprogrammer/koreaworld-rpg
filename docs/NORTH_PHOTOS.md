@@ -138,6 +138,10 @@ The preserved Goseong post informed the worn concrete and gate. The 1998 photogr
 | 산양의 목덜미와 앞다리 무늬, 뿔과 귀 / Coat markings, horns and ears on a long-tailed goral | [1](https://commons.wikimedia.org/?curid=70048693), [2](https://commons.wikimedia.org/?curid=70048692), [3](https://commons.wikimedia.org/?curid=70048694) |
 | 산양의 풀 뜯는 자세 / Lowered neck while browsing | [1](https://commons.wikimedia.org/?curid=1285959) |
 
+[1998년 사진](https://commons.wikimedia.org/?curid=12118897)에서 밝게 칠한 모서리, 돌벽을 가로지르는 띠와 위층의 낮은 창, 벽을 타는 덩굴을 살폈다. 게임 속 서부 초소는 그 특징을 빌려 만든 가상의 건물이다. 내부의 탁자와 보온병, 수첩은 상상해서 배치했다. 위 표의 새 사진을 보며 두루미의 붉은 정수리와 흰 뒷목, 왜가리의 검은 눈썹깃과 가슴 무늬를 그렸다. 그림과 수첩에는 게임에서 직접 그린 같은 도안을 쓴다.
+
+The [1998 photograph](https://commons.wikimedia.org/?curid=12118897) shows whitewashed corners, a pale band across the stonework, short upper windows and a climbing vine. These details informed the fictional western building. The desk, flask and notebook are invented. Photographs in the table guided the crane's red crown and white nape, and the heron's dark crest and breast markings. The wall chart and notebook share an original illustration drawn in the game.
+
 왜가리는 부산의 연못과 안산 갈대습지 등 한반도 여러 물가에서 찍은 사진을 참고했다. 이 사진들은 새의 생김새와 자세를 보여 준다. 서부 초소의 작은 물웅덩이와 새의 출현은 게임에서 만든 장면이다.
 
 Photographs taken at ponds and streams, including a pond in Busan and reed wetlands in Ansan, guide the bird's shape and posture. The pool at the fictional western post and the visit of this bird are illustrative. The photographs do not document a sighting there.
