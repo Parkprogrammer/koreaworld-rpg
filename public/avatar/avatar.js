@@ -143,7 +143,12 @@ function* sleeveG(g, names) {
   for (let i = 0; i < n; i++) { let b = 0, w = -1; for (let k = 0; k < 4; k++) if (W[i * 4 + k] > w) { w = W[i * 4 + k]; b = I[i * 4 + k]; } isArm[i] = arm[b] ? 1 : 0; if (!(i & 2047)) yield; }
   const a = ix.array, H = [], A = [];
   for (let f = 0; f < a.length; f += 3) (isArm[a[f]] + isArm[a[f + 1]] + isArm[a[f + 2]] >= 1 ? A : H).push(a[f], a[f + 1], a[f + 2]);
-  if (!A.length) return;
+  // 기존 긴소매의 손목 띠는 32~42개, 덧칠할 반팔은 144개 이상이다.
+  if (A.length / 3 < 100) return;
+  // 위팔과 아래팔의 본 번호는 같은 옷을 입는 시민들이 공유한다.
+  const bones = arm.flatMap((yes, i) => yes ? [i] : []);
+  while (bones.length < 4) bones.push(-1);
+  g.userData.slvArm = bones.slice(0, 4);
   a.set(H, 0); a.set(A, H.length); ix.needsUpdate = true;
   g.addGroup(0, H.length, 0); g.addGroup(H.length, A.length, 1); g.userData.slv = A.length / 3;
 }
@@ -174,17 +179,35 @@ export const NIGHT_FILL = [.3, .27, .21];
 const nightMats = new Set(), previewMats = new Set();
 // A soft wrap and a narrow fibre highlight keep the silhouette legible from
 // the player's camera. The existing key light, night fill and trim still apply.
-// All garments share one program. No environment map or outline pass.
+// Only padded sleeves need the arm-weight shader variant.
 function surface(m) {
   const prev = m.onBeforeCompile, key = m.customProgramCacheKey();
   const hair = isHair(m.name), skin = isSkin(m.name) && !m.userData.cloth; // 살 재질에 옷 색을 입힌 긴소매, 스타킹은 천처럼 빛을 받는다 (살 마감이면 하늘빛 보탬이 줄어 윗옷보다 어둡게 보였다)
   const finish = V3(skin ? .024 : hair ? .046 : .012, skin ? .034 : hair ? .042 : .029, skin ? 1 : 0);
-  const padU = m.userData.padU; // 겨울옷 부피 (거리 시민 윗옷만, 미터 uniform: npc walk-style PAD)
-  m.customProgramCacheKey = () => 'koop-surface-' + (padU ? 'pad-' : '') + key;
+  const padU = m.userData.padU, padArm = padU && m.userData.padArm; // 겨울옷 부피 (거리 시민 윗옷만, 미터 uniform: npc walk-style PAD)
+  m.customProgramCacheKey = () => 'koop-surface-' + (padArm ? 'pad-arm-' : padU ? 'pad-' : '') + key;
   m.onBeforeCompile = sh => {
     prev.call(m,sh);
     sh.uniforms.uFinish = {value:finish};
-    if (padU) { sh.uniforms.uPad = padU; sh.vertexShader = 'uniform float uPad;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed += normal * uPad;'); }
+    if (padU) {
+      sh.uniforms.uPad = padU;
+      // 덧칠한 소매는 팔에 묶인 만큼만 부풀려 손 쪽으로 갈수록 두께를 줄인다.
+      if (padArm) sh.uniforms.uArm = { value: padArm };
+      const weights = padArm ? `
+        uniform vec4 uArm;
+        float koopArm(float i) {
+          vec4 d = abs(vec4(i) - uArm);
+          return step(min(min(d.x,d.y),min(d.z,d.w)), .5);
+        }
+      ` : '';
+      const offset = padArm ? `
+        #ifdef USE_SKINNING
+          vec4 arm = vec4(koopArm(skinIndex.x), koopArm(skinIndex.y), koopArm(skinIndex.z), koopArm(skinIndex.w));
+          transformed += normal * uPad * dot(skinWeight, arm);
+        #endif
+      ` : 'transformed += normal * uPad;';
+      sh.vertexShader = 'uniform float uPad;\n' + weights + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + offset);
+    }
     sh.fragmentShader = 'uniform vec3 uFinish;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', `
       vec3 v = isOrthographic ? vec3(0.,0.,1.) : normalize(vViewPosition);
       #if NUM_DIR_LIGHTS > 0
@@ -538,11 +561,11 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
   // A street or shop can see thousands of different outfits. Only keep
   // their dyes while a cached double owns them. The wardrobe is separate.
   const doubleC = new Map();
-  const dye = (owner, src, hex, dk, trim = '', padU = null, cloth = 0) => {
+  const dye = (owner, src, hex, dk, trim = '', padU = null, cloth = 0, padArm = null) => {
     const dyes = owner.dyes, cache = dyes ? doubleC : paintC;
-    const k = `${src.uuid}|${hex || ''}${dk ? 'd' : ''}|${trim}${padU ? '|p' + (padU.k || '') : ''}${cloth ? '|c' : ''}`;
+    const k = `${src.uuid}|${hex || ''}${dk ? 'd' : ''}|${trim}${padU ? '|p' + (padU.k || '') : ''}${cloth ? '|c' : ''}${padArm ? '|a' + padArm.join(',') : ''}`;
     let m = cache.get(k);
-    if (!m) { m = src.clone(); if (padU) m.userData.padU = padU; if (cloth) m.userData.cloth = 1; if (hex && m.color) { m.color.set(hex); if (dk) m.color.multiplyScalar(.72); } if (trim) tailor(m, trim); nightOf(m); cache.set(k, m); }
+    if (!m) { m = src.clone(); if (padU) m.userData.padU = padU; if (padArm) m.userData.padArm = padArm; if (cloth) m.userData.cloth = 1; if (hex && m.color) { m.color.set(hex); if (dk) m.color.multiplyScalar(.72); } if (trim) tailor(m, trim); nightOf(m); cache.set(k, m); }
     if (dyes) { dyes.push(k); m.dyeUsers = (m.dyeUsers || 0)+1; }
     return m;
   };
@@ -1008,7 +1031,7 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
         : (x.sl === AVC[32] ? hasH && isHair(s.name) : i === x.mn || field && s.name === 'Brown') ? paintFor(s, field ? fieldColors[s.name] || hex : hex, 0, x.sl === 'top' && !field ? p.trim : '', x.sl === 'top' ? ins.padU : null)
           : (x.sl === AVC[32] && ins.sp && ((p.face && isEye(s.name) && i !== x.mn) || (bw && reT(5, s.name)))) ? hideMat : s);
       x.m.material = ms.length > 1 ? ms : ms[0];
-      if (x.sl === 'top' && x.m.geometry.userData.slv && ms.length === 1 && isSkin(x.src[0].name) && p.sleeve) x.m.material = [ms[0], paintFor(x.src[0], hex, 0, p.trim === 'puffer' ? p.trim : '', ins.padU, 1)];
+      if (x.sl === 'top' && x.m.geometry.userData.slv && ms.length === 1 && isSkin(x.src[0].name) && p.sleeve) x.m.material = [ms[0], paintFor(x.src[0], hex, 0, p.trim === 'puffer' ? p.trim : '', ins.padU, 1, ins.padU && x.m.geometry.userData.slvArm)];
     }
     if (!deferFace) faceTex(ins);
   }

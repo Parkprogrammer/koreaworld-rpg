@@ -16,6 +16,7 @@ let pollenLevel = null, aqGrade = null, uvGrade = null, rainSoon = null, daySwin
 let sunT = null, sunTerm = null; import(/* @vite-ignore */ U('lib/sun-times.js')).then(m => { sunT = m.sunTimes; sunTerm = m.solarTerm; }, () => {});
 // K-패스 이달 기록과 지금까지로 셈한 환급(lib/kpass.js, 개찰과 승차 때 city-interact가 seoulworld-rpg.kpass.v1에 적음)
 let KP = null; import(/* @vite-ignore */ U('lib/kpass.js')).then(m => { KP = m; }, () => {});
+let EVC = null; import(/* @vite-ignore */ U('lib/ev-charge.js')).then(m => { EVC = m; m.restSites?.(); }, () => {}); // 전기차 충전 자리(지도 앱)
 // 최근 결제 내역(lib/spend-log.js): 지갑 앱에 보이고, 폰 앱 결제도 적음
 let SL = null; import(/* @vite-ignore */ U('lib/spend-log.js')).then(m => { SL = m; }, () => {});
 // 안전안내문자(lib/safety-alerts.js): 실황이 폭염, 한파, 대설, 초미세먼지 기준을 넘으면 그 시도 이름으로 하루 한 번씩
@@ -196,7 +197,8 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
       await Promise.all([-1, 0, 1].flatMap(a => [-1, 0, 1].map(async b => {
         const key = `${tx + a},${tz + b}`, f = G.manifest.chunks?.[key]?.sFile; if (!f) return;
         if (!shopC.has(key)) shopC.set(key, fetch(assetUrl('chunks/' + f)).then(r => (r.ok ? r.json() : []), () => []));
-        for (const r of await shopC.get(key)) if (r[4] && r[4] !== '업소명없음') out.push({ x: r[0], z: r[1], c: r[3], name: r[4] });
+        const rows = await shopC.get(key), points = G.manifest.stationShopPoints?.[f];
+        for (const r of points ? rows.concat(points) : rows) if (r[4] && r[4] !== '업소명없음') out.push({ x: r[0], z: r[1], c: r[3], name: r[4] });
       })));
       return out;
     });
@@ -661,6 +663,18 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     render();
   };
   const roadView = () => '<canvas class=ph-roads width=720 height=480></canvas>';
+  // 전기차를 몰 때: 배터리와 가까운 충전 자리(지방 충전소, 고속도로 휴게소, 3 km 안 보이는 것만). 누르면 큰 지도에 표시
+  const evCard = () => {
+    const c = st.car; if (!c?.ev || !EVC) return '';
+    const b = EVC.evNearest(G, P.x, P.z, 3000), pct = Math.round(Math.max(0, c.batt ?? 0) / (c.cap || 80) * 100);
+    return card('🔋 ' + f('evBatt', { p: pct }), b ? row('🔌', b.rest ? T.evRest : T.evSpot, `<span>${dir(b)}${T.dirSfx}</span> ${b.bays >= 3 ? '100 kW' : '50 kW'}`, dist(dd(b)), () => G.map.preview({ label: b.rest ? T.evRest : T.evSpot, x: b.x, z: b.z, detail: T.evBattShort }, close)) : note(T.evNone));
+  };
+  // 운전 중: 30 km 안 가장 가까운 고속도로 휴게소(전국, lib/ev-charge.js restSites). 누르면 지도에서 보기
+  const restCard = () => {
+    if (st.mode !== 'drive' || !st.car || !EVC?.restSites) return '';
+    const b = EVC.restNearest(EVC.restSites(), P.x, P.z, 30000); if (!b) return '';
+    return card('🛣️ ' + T.restNear, row('🅿️', T.restArea, `<span>${dir(b)}${T.dirSfx}</span>`, dist(dd(b)), () => G.map.preview({ label: T.restArea, x: b.x, z: b.z, detail: T.restDetail }, close)));
+  };
   const APPS = {
     // 휴대폰을 열면 바로 보인다. 플레이 기록 타이머와 게임 시작 순서에 의존하지 않는다.
     psy: [() => {
@@ -670,7 +684,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
         .finally(() => { loadingPsy = null; if (cur === 'psy') refresh(); });
       return note(T.loading);
     }],
-    map: [() => roadView() + (lifePin() ? (lp => card(T.pinGoal, row('📍', lp.label, `<span>${dir(lp)}${T.dirSfx}</span>`, dist(dd(lp)), () => G.map.preview({ label: lp.label, x: lp.x, z: lp.z, detail: T.pinGoal }, close), lp.shop ? 'data-ps' : lp.talk ? 'data-pn' : 'data-pl')))(lifePin()) : '') + '<div class=ph-map-actions>' + btn(T.bigMap, shut(() => G.map.toggleBig(st)), 'k') + btn(sv.voice ? T.voiceOn : T.voiceOff, () => { sv.voice = +!sv.voice; save(); speak(T.voiceTest); refresh(); }, 'k') + '</div>' + (nav ? card('🧭 ' + esc(nav.name), m(f('navLeft', { d: dist(dd(nav)), r: dir(nav) })) + btn(T.navEnd, () => { setNav(null); refresh(); }, 'k')) : '')
+    map: [() => roadView() + evCard() + restCard() + (lifePin() ? (lp => card(T.pinGoal, row('📍', lp.label, `<span>${dir(lp)}${T.dirSfx}</span>`, dist(dd(lp)), () => G.map.preview({ label: lp.label, x: lp.x, z: lp.z, detail: T.pinGoal }, close), lp.shop ? 'data-ps' : lp.talk ? 'data-pn' : 'data-pl')))(lifePin()) : '') + '<div class=ph-map-actions>' + btn(T.bigMap, shut(() => G.map.toggleBig(st)), 'k') + btn(sv.voice ? T.voiceOn : T.voiceOff, () => { sv.voice = +!sv.voice; save(); speak(T.voiceTest); refresh(); }, 'k') + '</div>' + (nav ? card('🧭 ' + esc(nav.name), m(f('navLeft', { d: dist(dd(nav)), r: dir(nav) })) + btn(T.navEnd, () => { setNav(null); refresh(); }, 'k')) : '')
       + search(T.mapPh),
     () => placeRows(p => G.map.preview({ label: p.name, x: p.x, z: p.z, detail: p.k }, close))],
     sub: [() => {
@@ -1430,6 +1444,8 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
   // 0.1초마다 길안내 화살표, 1초마다 시계와 실시간 앱(도착 시간) 갱신.
   let tk = 0;
   setInterval(() => {
+    // 21차 비평: 폰이 닫혀 있고 길안내, 약속, 주문, 따릉이 대여가 없으면 0.1초 일은 건너뛰고 1초 일만 한다
+    if (!open && !nav && !appointment && !trip && !order) { if (++tk % 10) return; if (bikeM && st.mode !== 'walk') bikeM.visible = false; return sec(); }
     if (appointment && !(tk % 10) && expired()) {
       setNav(null); toast('일정이 바뀌었어요. 다음에 만나요.'); refresh();
     }
@@ -1466,6 +1482,9 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     if (open && (G.map?.bigOpen || D.querySelector('#ui-menu.open, #sw-srch.open'))) close(); // 메뉴, 큰 지도, 검색이 열리면 폰은 닫는다 (창 둘이 겹치지 않게)
     if (order && performance.now() > order.t) { toast(f('foodDone', { s: order.s, m: order.m })); msg(T.food, f('foodMsg', { s: order.s, m: order.m, p: won(order.p) })); cnt('food'); order = null; refresh(); }
     if (++tk % 10) return;
+    sec();
+  }, 100);
+  function sec() {
     tm.textContent = kst();
     const clock = open && !cur && view.querySelector('.ph-local strong');
     if (clock) clock.textContent = tm.textContent;
@@ -1493,7 +1512,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
       for (const k of ks) { al.k.push(k); msg(sd ? f('alFrom', { s: sd }) : T.alFromN, T['al_' + k]); toast(T.alT); }
       if (ks.length) { save(); refresh(); }
     }
-  }, 100);
+  }
   tm.textContent = kst();
 
   // inbox(from, 글, uuid): 다른 모듈이 깃든 몸의 메시지함에 한 통 넣는다 (소원을 들어준 뒤 친구의 답장, god/wish.js)

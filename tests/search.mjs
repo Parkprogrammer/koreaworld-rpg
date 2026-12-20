@@ -158,12 +158,52 @@ const {
       }),
     });
 
+    // Match the English name and romanized district in either order, even
+    // when the nationwide directory arrives after the first query.
+    const names = async q => (await mgr.suggest(q)).map(row => row[0]);
+    assert.deepEqual(await names('Busan Beach'), []);
+    map.pool.push(
+      { n: '해운대해수욕장', s: '부산광역시', en: 'Haeundae Beach', c: 'p', x: 320000, z: 120000 },
+      { n: '경포해수욕장', s: '강릉시', en: 'Gyeongpo Beach', c: 'p', x: 210000, z: 40000 },
+    );
+    map.onExtend();
+    for (const query of ['Busan Beach', 'beach  BUSAN', '부산 Beach', 'ㅂㅅ 해운대해수욕장', '해ㅇ대해수욕장 부산']) {
+      assert.deepEqual(await names(query), ['해운대해수욕장'], query);
+    }
+    assert.deepEqual(await names('서울 Beach'), []);
+    assert.deepEqual(await names('Beach'), ['경포해수욕장', '해운대해수욕장']);
+    st.pos.x = 320000; st.pos.z = 120000;
+    assert.deepEqual(await names('Beach'), ['해운대해수욕장', '경포해수욕장']);
+    st.pos.x = 0; st.pos.z = 0;
+    assert.equal(teleports.length, 0);
+    assert.deepEqual(await names('종로구 광화문'), ['광화문']);
+
     // Open modal with empty input -> quick-jump <nav> inside #sw-list & copy button inside #sw-cur
     mgr.openModal();
     assert.equal(mgr.open, true);
     assert.ok(ls.innerHTML.startsWith('<button data-g=1>내 위치로 가기</button><nav>'), 'GPS button, then quick-jump <nav> rendered when input is empty');
     assert.equal((ls.innerHTML.match(/data-q=\d+/g) || []).length, 8, '8 quick-jump buttons rendered');
     assert.ok(ce.innerHTML.includes('<button data-q=c>링크 복사</button>'), 'Copy button (text in HTML so English mode reaches it) rendered inside #sw-cur');
+
+    // Keep the local result when a map lookup returns a spaced variant nearby.
+    // Another place with the same name across town should still be selectable.
+    const lookup = globalThis.fetch;
+    globalThis.fetch = async () => ({ json: async () => [0, 900].map(offset => ({
+      display_name: '광화 문, ' + (offset ? '먼 곳' : '가까운 곳'),
+      lat: lat + 654 / kz, lon: lon + (offset - 97) / kx,
+    })) });
+    try {
+      inp.value = '광화문';
+      inp.oninput();
+      await new Promise(done => setTimeout(done, 400));
+      assert.match(ls.innerHTML, /종로구/);
+      assert.doesNotMatch(ls.innerHTML, /가까운 곳/);
+      assert.match(ls.innerHTML, /먼 곳/);
+    } finally {
+      globalThis.fetch = lookup;
+      inp.value = '';
+      inp.oninput();
+    }
 
     // The guide shares the country's lightweight directory. Merely browsing
     // it must not create a teleport, or let a late response replace a query.
@@ -513,6 +553,15 @@ const {
       await preview.visit();
       assert.deepEqual(camera(),mode==='fly'?[1,.2,0]:expected);
     }
+    const visits = teleports.length;
+    mgr.rememberPoint(30, -90, 'Map pin');
+    mgr.rememberPoint(31, -91, 'Map pin');
+    mgr.rememberPoint(0, 0, '');
+    const pinHistory = JSON.parse(store.sw_test_recent);
+    assert.ok(pinHistory[0][0].includes(','));
+    assert.deepEqual(pinHistory[1], ['Map pin', '', 'p', 31, -91, '최근']);
+    assert.equal(pinHistory.filter(row => row[0] === 'Map pin').length, 1);
+    assert.equal(teleports.length, visits, 'recording a map click must not travel twice');
     console.log('[PASS] Walking photo spots, crossing cancellation and recent views');
     console.log('[PASS] Empty input, Korean composition, preview, picker, travel and recents');
 

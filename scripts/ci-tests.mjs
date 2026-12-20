@@ -31,6 +31,7 @@ export function browserChecks(files) {
 const uiPaths = [
   /^(?:index\.html|package(?:-lock)?\.json|(?:src|public)\/.*\.css)$/,
   /^src\/(?:main|startup|seoul-boot|lazy-entry|map|minimap|search|mobile|ui\/|subway|metro|traffic\/wanted-hud)/,
+  /^public\/app-ext\/search\.js$/,
   /^public\/(?:ui|mobile|phone|life|home|interact|racing|news|quests|god|npc|journey|social|i18n)\//,
   /^public\/data\/(?:phone|npc\/spawn-pool|ui|racing|quests)/,
   /^(?:scripts\/(?:ui-|ci-tests\.mjs)|design-principle\/indoor-entry\.mjs|\.github\/(?:actions\/verify\/|workflows\/ci\.yml))/,
@@ -43,7 +44,7 @@ const uiFeatures = [
   [/^public\/(?:home|interact)\//, ['home']],
   [/^public\/(?:racing\/|data\/racing)|^src\/(?:subway|metro|traffic\/wanted-hud)/, ['drive']],
   [/^src\/(?:map|minimap)/, ['map']],
-  [/^src\/search\/|^public\/(?:quests\/|data\/quests|social\/)/, ['screens']],
+  [/^src\/search\/|^public\/(?:app-ext\/search\.js|quests\/|data\/quests|social\/)/, ['screens']],
   [/^public\/life\//, ['screens', 'home']],
 ];
 function uiScope(files) {
@@ -62,7 +63,7 @@ function uiScope(files) {
 const shared = new Map(Object.entries({
   'public/npc/npc.js': ['npc-sim', 'npc-daily-life', 'npc-spawn-identity', 'npc-seoul-crossing', 'citizen-drawer'],
   'tests/helpers/real-chunks.mjs': ['real-chunks-cache', 'station-artium', 'traffic-fork-clearance'],
-  'src/streamer.js': ['stream-collision-grid', 'stream-shell-prepare', 'zero-hitch-skip'],
+  'src/streamer.js': ['stream-collision-grid', 'stream-shell-prepare', 'zero-hitch-skip', 'seoul-stream-water'],
   'src/chunk-worker.js': ['worker-geometry-check', 'worker-commercial-trim'],
   'src/worker-tables.js': ['worker-geometry-check', 'worker-commercial-trim'],
   'src/chunk-format.js': ['data-contracts', 'worker-geometry-check'],
@@ -90,6 +91,10 @@ const shared = new Map(Object.entries({
 // Runtime-loaded scripts, baked output and shared entry points have no
 // reliable import edge. List the feature's integration tests explicitly.
 const owners = [
+  // Streamed map pages and baked landmark models are addressed by
+  // short pack names or hashes in the northern atlas.
+  [/^(?:public\/north\/|scripts\/north\/|public\/app-ext\/north-world\.js)/, ['north-map']],
+  [/^(?:tools\/pc|apps\/unreal)\//, ['pc-compat']],
   [/^tests\/helpers\/taxi-queue\.mjs$/, ['regional-taxi-stands', 'regional-ktx-taxi-queue']],
   [/^public\/racing\//, ['kr-racing-walking-realism']],
   [/^public\/mobile\//, ['citizen-drawer', 'mobile-shop-choice']],
@@ -101,7 +106,7 @@ const owners = [
   [/^(?:src\/(?:ui|npc)\/.*\.css|src\/mobile-touch\.css|public\/(?:npc\/npc-ui|ui\/menu)\.js)/, ['citizen-drawer']],
   [/^public\/(?:journey\/city-sounds|ui\/menu)/, ['city-sounds']],
   [/^(?:public\/(?:phone\/|ui\/phone)|src\/phone)/, ['phone']],
-  [/^(?:src\/search\/|public\/journey\/search)/, ['search', 'search-teleport']],
+  [/^(?:src\/search\/|public\/(?:app-ext|journey)\/search)/, ['search', 'search-teleport']],
   [/^src\/(?:map-|minimap)/, ['minimap-geometry']],
   [/^src\/(?:subway|metro)/, ['metro-view']],
   [/^(?:src\/avatar\/|public\/avatar)/, ['avatar-motion']],
@@ -163,7 +168,9 @@ function changedFiles(base) {
 
 // Run the near/far pedestrian frame budget on an otherwise idle runner.
 export function phaseFor(name) {
-  if (['regional-beach-nights.mjs', 'regional-daejeon-eunhaeng.mjs', 'regional-hwaseong-walls.mjs', 'korea-evening-home.mjs'].includes(name)) return 'isolated';
+  // Every test that asserts a citizen budget in ms a frame belongs here: beside a second worker the same code measured 1.2 to 2.2 ms.
+  if (['regional-beach-nights.mjs', 'regional-daejeon-eunhaeng.mjs', 'regional-hwaseong-walls.mjs', 'korea-evening-home.mjs',
+    'korea-crowd-time.mjs', 'regional-beach-walkers.mjs', 'regional-night-crowd.mjs', 'regional-weekday-evening.mjs'].includes(name)) return 'isolated';
   // These read-only simulations can overlap the build once timing is over.
   if (['autopilot-drive.mjs', 'sidewalk-props.mjs', 'regional-taxi-stands.mjs',
     'regional-ktx-taxi-queue.mjs'].includes(name)) return 'world';
@@ -176,7 +183,8 @@ const common = ['validate-assets.mjs', 'i18n-coverage.mjs', 'indoor-furnishings.
 const terrain = ['korea-bike-paths-water.mjs', 'korea-ferries.mjs', 'port-boats-rendered.mjs'];
 const blender = ['asset-watermark.mjs'];
 const imports = {
-  'north-map.mjs': ['north-homes.mjs', 'north-pages.mjs', 'north-studies.mjs'],
+  'north-map.mjs': ['north-homes.mjs', 'north-pages.mjs', 'north-studies.mjs',
+    'north-wardrobe.mjs', 'north-cycles.mjs', 'north-park.mjs', 'north-waiting.mjs', 'north-signals.mjs', 'north-pier.mjs', 'dmz-border.mjs', 'dmz-cranes.mjs', 'dmz-goral.mjs'],
   'npc-gait.mjs': ['crowd-grip.mjs'],
 };
 // Only independent read-only simulations go in the two-worker lane. Timed

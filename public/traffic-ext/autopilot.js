@@ -78,6 +78,22 @@ export function laneNeighbors(X, tOff, x, z, fx, fz, sp) {
   return [f, b];
 }
 
+// A pass holds the adjacent lane for 45 m. Leave room for the return
+// before turning, including when a short link splits the junction in two.
+const PASS_HOLD = 45;
+export function passBeforeTurn(turn, direction, remaining, speed) {
+  if (!turn || (turn === 1 ? direction < 0 : direction > 0)) return true;
+  return remaining > PASS_HOLD + Math.max(18, 3.5 * speed + 3);
+}
+
+// Distance needed to match the target lane's speed without crossing
+// the standstill gap. Even a mandatory move must clear the queue ahead.
+const B_SAFE = 3;
+export function mergeFrontGap(speed, ahead) {
+  const closing = Math.max(0, speed - ahead);
+  return 1.5 + closing * closing / (2 * B_SAFE);
+}
+
 export function createAutopilot(X) {
   const { min, max, abs, sqrt, hypot, sin, cos, atan2, acos, floor, ceil, sign } = Math;
   const FREE = [22, 19, 16, 13.5, 10], A_MAX = 1.6, B_COMF = 2.2, A_LAT = 2.4, T_GAP = 1.3, S0 = 2.2, STEP = 2.5;
@@ -294,7 +310,13 @@ export function createAutopilot(X) {
   // 지금 간선의 횡 위치 계획(AP.lc): 차로를 옮기거나 간선에 들어설 때 그 순간의 횡 위치 l0(s0)에서 목표 차로 중심까지
   // 정해진 길이 len 동안 옮기고, 그 뒤로는 차로 중심을 그대로 따른다. 예전에는 매 프레임 지금 횡 위치에서 다시 곡선을 그려
   // 목표에 다가갈수록 옮기는 속도가 줄어(쫓아가는 꼬리) 차로 변경이 수백 m 늘어지고 그동안 차선을 밟고 달렸다(광화문 15%).
-  const latPlan = (e, s, tgt) => { const P = AP.lc; return P && P.e === e ? P.l0 + (tgt - P.l0) * sm((s - P.s0) / P.len) : tgt; };
+  // 5차 보간으로 차로 안에서는 부드럽게 움직이고 경계에 머무는 시간을 줄인다.
+  const latPlan = (e, s, tgt) => {
+    const P = AP.lc;
+    if (!P || P.e !== e) return tgt;
+    const u = min(1, max(0, (s - P.s0) / P.len));
+    return P.l0 + (tgt - P.l0) * u ** 3 * (10 + u * (6 * u - 15));
+  };
   // 실제 차로 변경 시간은 대개 3~6초(Toledo, Zohar 2007 평균 약 4.6초): 3.5초 거리로 옮기되 옮길 폭이 작으면 줄인다.
   // 저속 굽은 길에서는 뒤 모서리가 연석을 넘지 않게 18 m 이상. 장애물을 비켜 갈 때는 짧게(2초).
   function planLat(e, tgt, rem) {
@@ -604,12 +626,12 @@ export function createAutopilot(X) {
   const idm = (v, vl, gap, v0) => { const ss = S0 + max(0, v * T_GAP + v * (v - vl) / (2 * sqrt(A_MAX * B_COMF))); return A_MAX * (1 - (v / max(0.1, v0)) ** 4 - (gap < 1e8 ? (ss / max(0.1, gap)) ** 2 : 0)); };
   // MOBIL(Kesting, Treiber, Helbing 2007) 차로 변경 판단. 안전: 옮긴 뒤 새 뒤차가 B_SAFE보다 세게 밟지 않고 앞뒤 간격이 남는다.
   // 이득: 내 가속 이득 + 공손함 p x (새 뒤차 손해 + 옛 뒤차 이득) > 문턱. 꼭 가야 하는 차로(회전,도착)는 안전만 본다.
-  const B_SAFE = 3, POLITE = 0.3, A_TH = 0.25;
+  const POLITE = 0.3, A_TH = 0.25;
   // force: 차도 밖이나 버스전용 차로처럼 있어선 안 될 차로에서 나오는 변경. 실제 끼어들기처럼 뒤차가 조금 더 세게(4.5 m/s2까지) 줄이게 둔다.
   function mobil(tOff, x, z, fx, fz, v, sp, v0, must, cur, force) {
     const [f, b] = laneNeighbors(X, tOff, x, z, fx, fz, sp);
     if (force) AP.mg = b && b[0] < 1.5 && b[0] > -(sp.length || 4.6) ? { v: b[1], s: AP.s } : null;
-    if (f && f[0] < 1.5 || b && b[0] < 1.5) return false;
+    if (f && f[0] < mergeFrontGap(v, f[1]) || b && b[0] < 1.5) return false;
     const bNew = b ? idm(b[1], v, b[0], b[2].maxSpeed || v0) : 0;
     if (bNew < -B_SAFE * (force ? 1.5 : 1)) return false;
     if (must) return true;
@@ -747,6 +769,13 @@ export function createAutopilot(X) {
       // (이 차 모델은 후진 중 브레이크가 안 들으므로 후진을 멈출 때는 앞으로 살짝 밟는다)
       else if (ok) { c.ai.st = 0; c.ai.a = v < -0.3 ? 0.4 : 0; c.ai.b = alleyStop(v, dt, sp.brake, false).pedal; return; }
       else {
+        // A reroute can start a three-point turn next to a red light. Hold the
+        // next leg at rest if the bumper could cross the line during the turn.
+        const leg = kt.ph ? 3.5 : 4;
+        const line = e.el >= 0 && !X.inBox(e) ? rem - hl - X.stopRem(e) : Infinity;
+        if (spd < .3 && line >= 0 && line < leg + .8 && X.sig(X.lights[e.el], e.ea) === 1) {
+          c.ai.a = 0; c.ai.b = 1; return;
+        }
         const fw = !kt.ph, sw = wid() * .5;
         const blocked = d => {
           const k = (fw ? 1 : -1) * (hl + .8 + d);
@@ -755,7 +784,7 @@ export function createAutopilot(X) {
         };
         const hazard = blocked(0);
         const { distance: stop, pedal } = alleyStop(v, dt, sp.brake, hazard);
-        const end = kt.braking ||= hazard || hypot(c.pos.x - kt.x, c.pos.z - kt.z) + stop >= (fw ? 4 : 3.5) || blocked(stop);
+        const end = kt.braking ||= hazard || hypot(c.pos.x - kt.x, c.pos.z - kt.z) + stop >= leg || blocked(stop);
         kt.t = (kt.t || 0) + dt;
         // 4초 넘게 한쪽으로 못 움직이면(뒤가 막힘 등) 방향을 바꾼다
         if (end && abs(v) < 0.3 || kt.t > 4 && abs(v) < 0.3) { kt.ph ^= 1; kt.braking = false; kt.n++; kt.x = c.pos.x; kt.z = c.pos.z; kt.t = 0; }
@@ -876,7 +905,10 @@ export function createAutopilot(X) {
         // 예측: 그 시각에 내가 그 지점 근처(1초 안)에 있을 때만. 같은 방향으로 띠 안에 있는 차는 tau 0이 본다.
         if (tau && (abs(along / max(spd, 2.5) - tau) > 1.1 || vl > ov * 0.8)) continue;
         let gap = along - hl - reach;
-        if (car && !tau && spd < 2 && ov < .3 && gap < S0 + .5 && fx * rtx[bk] + fz * rtz[bk] < .7) {
+        // 긴 차량이 교차로를 비스듬히 가로막으면 접선이 비슷해도 투영 간격이 작아진다.
+        // 회전 중에는 두 차체의 외접원 사이가 빈 만큼만 서행을 허용한다.
+        if (car && !tau && spd < 2 && ov < .3 && gap < S0 + .5 &&
+            (fx * rtx[bk] + fz * rtz[bk] < .7 || inJ && olen > 3)) {
           gap = turnClearance(gap, S0, qx - c.pos.x, qz - c.pos.z, hl, wid() * .5, olen, ow);
         }
         // 옆이나 뒤에 붙은 것(차체가 이미 나란히 겹침)은 서도 소용없다: 앞에 있는 것만 본다.
@@ -906,7 +938,14 @@ export function createAutopilot(X) {
         if (lo < 0 && need > 0 && need <= room) AP.nud = [need, AP.s + lead[0] + len + 12];
       }
       if (AP.lvT > 4 && !AP.ov && nL > 1) {
-        for (const l of [AP.lane - 1, AP.lane + 1]) if (l >= 0 && l < nL && canPass(e, l) && mobil(LO(e, l, wid(), AP.s) - AP.lat, c.pos.x, c.pos.z, fx, fz, spd, sp, lim(e), true)) { AP.ov = { l, s: AP.s }; AP.lane = l; break; }
+        const next = E(AP.k + 1);
+        const turn = turnAt(AP.k) || (next && next.L - OFF(AP.k + 1) < 70 && turnAt(AP.k + 1));
+        for (const l of [AP.lane - 1, AP.lane + 1]) {
+          if (l < 0 || l >= nL || !passBeforeTurn(turn, l - AP.lane, rem, spd) || !canPass(e, l)) continue;
+          if (mobil(LO(e, l, wid(), AP.s) - AP.lat, c.pos.x, c.pos.z, fx, fz, spd, sp, lim(e), true)) {
+            AP.ov = { l, s: AP.s }; AP.lane = l; break;
+          }
+        }
       }
       // 서로 기다림: 앞차가 나 때문에(내 차를 보고) 서 있고 나도 그 차 때문에 4초 넘게 서 있으면 내가 뒤로 조금 물러나 길을 내준다.
       if (o.kind === 0 && o.ref._who === 3 && om[1] < 0.3 && spd < 0.3 && !AP.rv) { if ((AP.mwT = (AP.mwT || 0) + dt) > 4) { AP.mwT = 0; AP.rv = { x: c.pos.x, z: c.pos.z, t: 0 }; } } else AP.mwT = 0;
@@ -970,7 +1009,7 @@ export function createAutopilot(X) {
     if (AP.ov && AP.ov.s < -1e8) { const w = wantLane(AP.k); if (w !== AP.ov.l && (AP.wm || AP.s > AP.ov.s0 + 200)) AP.ov = null; }
     // 비켜 간 차로가 그려진 차도 밖(laneRange 밖)이면 장애물을 지나자마자(차 길이와 여유 15 m) 놓고 바로 돌아간다.
     // 예전에는 45 m를 그 차로로 달린 뒤에도 옆 차로 틈을 기다리며 중앙 쪽 차도 밖에 100 m 넘게 머물렀다(종로3가 229).
-    if (AP.ov && AP.ov.s > -1e8 && AP.s > AP.ov.s + (AP.ov.st && fitLane(e, AP.ov.l) !== AP.ov.l ? 15 : 45)) AP.ov = null;
+    if (AP.ov && AP.ov.s > -1e8 && AP.s > AP.ov.s + (AP.ov.st && fitLane(e, AP.ov.l) !== AP.ov.l ? 15 : PASS_HOLD)) AP.ov = null;
     if (AP.nud && AP.s > AP.nud[1]) AP.nud = null;
     // --- IDM: 자유 주행 항 + 앞 대상마다 간격 항, 가장 작은 가속도
     // 희망 속도보다 빠르면 IIDM(Treiber, Kesting 2013)처럼 편안한 감속 B_COMF 안에서 줄인다(원래 IDM의 (v/v0)^4는 급제동이 된다).
