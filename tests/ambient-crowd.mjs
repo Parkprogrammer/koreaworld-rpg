@@ -2,7 +2,7 @@
 // Far street crowd (public/npc/ambient-crowd.js): density target, keep right, walk light, spacing, cost. Synthetic pavement grid.
 // node tests/ambient-crowd.mjs
 import assert from 'node:assert/strict';
-import { createAmbientSim, weidmann, AMB, nightKeep, plazaChains, yardChains, parkPerM, RAIL_HUBS, railHubPeople } from '../public/npc/ambient-crowd.js';
+import { createAmbientCrowd, createAmbientSim, weidmann, AMB, nightKeep, plazaChains, yardChains, parkPerM, RAIL_HUBS, railHubPeople } from '../public/npc/ambient-crowd.js';
 
 let sd = 12345; const rand = () => ((sd = (sd * 1103515245 + 12345) >>> 0) / 4294967296);
 // A 4 x 4 block grid (120 m blocks), pavement both sides of every street, crossings at every corner.
@@ -299,4 +299,62 @@ console.log('[ambient] ok');
   assert.ok(S7.tailStops > 20, 'tail walkers stop now and then');
   assert.equal(inside, 0, 'no settled tail walker inside the hand-over distance');
   assert.ok(off <= samples * .01, 'tail walkers stay on the pavement lines');
+}
+
+// Traffic estimates velocity from the previous position on each obstacle.
+// A walker entering the list must not inherit somebody else's last frame.
+{
+  const THREE = await import('three');
+  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(90, 1, .01, 800);
+  camera.position.set(0, 20, 5);
+  camera.lookAt(0, 0, -90);
+  const G = new THREE.BufferGeometry(), mat = new THREE.MeshBasicMaterial();
+  G.setAttribute('aKd', new THREE.Float32BufferAttribute([0,0,0], 1));
+  const crowd = createAmbientCrowd({
+    THREE, scene, G, mat, max: 240, archs: [{ id: 'kr-office-m' }],
+    animName: 'aAnim', look: () => ({ c: 0x112233 }), phase: (p, d) => p + d,
+  });
+  const env = { ...E, walk: () => true, red: () => false };
+  let prior = new Map(), moved = false;
+  for (let f = 0; f < 150 && !moved; f++) {
+    crowd.frame(1/30, env, camera);
+    const current = new Map(), list = crowd.ob;
+    for (let k = 0; k < Math.min(48, crowd.sim.ob.length); k++) {
+      const i = crowd.sim.ob[k], b = list[k], old = prior.get(i);
+      if (old) {
+        assert.equal(b, old.b, 'keep the velocity history with the same walker');
+        assert.ok(Math.hypot(b.x - old.x, b.z - old.z) < .2);
+        if (old.k !== k) moved = true;
+      } else assert.ok(!b.tracked, 'no prior velocity on a new crossing');
+      b.tracked = true;
+      current.set(i, { b, k, x: b.x, z: b.z });
+    }
+    prior = current;
+  }
+  assert.ok(moved, 'two simultaneous crossings changed order');
+  assert.ok(crowd.ob.length);
+  crowd.hide();
+  assert.equal(crowd.ob.length, 0, 'hidden pedestrians cannot block cars');
+  assert.equal(crowd.stats().visible, 0);
+  crowd.frame(1/30, env, camera);
+  assert.ok(crowd.ob.length && !crowd.ob[0].tracked, 'resume without a stale velocity');
+  crowd.frame(1/30, { ...env, nets: [] }, camera);
+  assert.equal(crowd.ob.length, 0, 'waiting for the next pavement network');
+  crowd.frame(1/30, env, camera);
+  assert.ok(crowd.ob.length);
+  env.hail = 1; env.kerb = () => 1;
+  let fare;
+  for (let f = 0; f < 600 && !fare; f++) {
+    crowd.frame(1/30, env, camera);
+    fare = crowd.ob.find(p => p.isCrowd);
+  }
+  assert.ok(fare);
+  fare.st = { tx: true, x: fare.x + .5, z: fare.z };
+  crowd.frame(1/30, env, camera);
+  assert.ok(crowd.sim.dr.some(Boolean));
+  crowd.dispose();
+  assert.ok(fare.ab, 'release the waiting taxi');
+  assert.equal(crowd.ob.length, 0);
+  mat.dispose();
+  G.dispose();
 }

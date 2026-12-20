@@ -1987,6 +1987,7 @@ export function createNpcManager(
       return;
     }
     const nets = sidewalks.active(floor(px / CS), floor(pz / CS)), wkEnd = isWeekend();
+    if (!nets.length) { amb.hide(); ambGh.length = 0; ambKey = ''; return; }
     if (inNorth) {
       const north = streamer.korea?.north;
       north?.addPromenades?.(nets, px, pz);
@@ -2279,7 +2280,7 @@ export function createNpcManager(
         dressForWeather();
         if (coll.sidewalkAt) sidewalks.tick(floor(x / CS), floor(z / CS), low);
         ambFrame(dt, x, z, effH(), effW(wMode), low);
-      } else amb?.hide();
+      } else { amb?.hide(); ambGh.length = 0; }
       contact = null; offering = false; courtesy.reset(); umbrella.reset(); stroll.reset();
       ringMesh.visible = false; pl?.props(); show(promptEl, 0); show(bub, 0); syncPill(false);
       if (ride?.guide) delete ride.guide;
