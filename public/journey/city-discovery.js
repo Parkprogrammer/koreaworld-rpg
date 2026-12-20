@@ -1145,7 +1145,7 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
     // 23차: 초가 바뀔 때마다 카드 전체(박수 단추 포함)를 다시 그리던 것. 초 글자만 바뀌면 그 한 줄만 고친다
     const sig = bkSec ? html.replace(bkSec, '') : html;
     if (sig !== bkSig) { bkSig = sig; bkBox.innerHTML = html; }
-    else if (bkSec) { const sm = bkBox.querySelector('[data-bk-s]'); if (sm && sm.dataset.v !== bkSec) { sm.dataset.v = bkSec; sm.textContent = bkSec; } }
+    else if (bkSec) { const sm = bkBox.querySelector?.('[data-bk-s]'); if (!sm) bkBox.innerHTML = html; else if (sm.textContent !== bkSec) sm.textContent = bkSec; }
     bkBox.classList[html ? 'add' : 'remove']('on');
   }
   function checkBusk(x, z, now = Date.now()) {
