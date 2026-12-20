@@ -73,8 +73,34 @@ export function fabric(sh) {
   // Keep the basic shader usable if the optional animation texture
   // misses a load. Dark stockings follow the same cutoff as padded coats.
   const stocking = sh.uniforms?.uSlv ? '(uSlv>=1.?_lk(aLk.z)*.72:_lk(aLk.x)*.53)' : '_lk(aLk.x)*.53';
+  const blend='if(_w0<.999&&_b1!=_b0){', weight='float _w1=1.-_w0;';
+  const draped=sh.vertexShader.includes(blend) && sh.vertexShader.includes(weight);
+  // Wrap the fabric around both thighs before the shader blends
+  // their matrices. Reuse the two rows already sampled by the walk.
+  // The measured axes run up the original office mesh from knee to hip.
+  if(draped)sh.vertexShader=sh.vertexShader
+    .replace(blend,'vec3 _hem;\n'+blend)
+    .replace(weight, `if(_k==13&&_b0==14){
+  float t=clamp((position.y-.51)*3.7,0.,1.41);
+  vec4 l=vec4(.154-.036*t,position.y,-.127+.01*t,1.);
+  vec4 r=vec4(-.051-.018*t,position.y,.086-.045*t,1.);
+  vec3 a=vec3(dot(_r0,l),dot(_r1,l),dot(_r2,l));
+  vec3 b=vec3(dot(_s0,r),dot(_s1,r),dot(_s2,r));
+  vec2 side=normalize(a.xz-b.xz);
+  vec2 center=color.g>.5?a.xz:b.xz;
+  _hem.xz=center+side*(color.g-.5)+vec2(-side.y,side.x)*(color.b-.5);
+  _hem.y=mix(position.y,(a.y+b.y)*.5,.49)+(color.g>.5?.18:-.18)*(a.y-b.y);
+  if(aAnim.y>1.5)_hem.y+=.145*(.9-position.y);
+}
+`+weight);
   sh.vertexShader = sh.vertexShader
-    .replace('vColor.rgb=bc;', `vColor.rgb=_k==10||_k==12?color.rgb:_k==11?instanceColor.rgb*color.rgb:_k==13?_lk(aLk.z)*color.rgb:_k==14?${stocking}:bc;`)
+    .replace('vColor.rgb=bc;', `vColor.rgb=_k==10||_k==12?color.rgb:_k==11?instanceColor.rgb*color.rgb:_k==13?_lk(aLk.z)*color.rrr:_k==14?${stocking}:bc;`)
+    // In a KP city the world translation can be over 160 km. Preserve
+    // millimetre details by adding the local offset in camera space.
+    .replace('#include <project_vertex>', `${draped?'if(_k==13&&_b0==14) transformed=_hem;':''}
+vec4 mvPosition = modelViewMatrix * instanceMatrix[3];
+mvPosition.xyz += mat3(modelViewMatrix) * (mat3(instanceMatrix) * transformed);
+gl_Position = projectionMatrix * mvPosition;`)
     .replace('if(_k==3||_slv)', 'if(_k==3||_slv||_k==10||_k==11)');
 }
 
@@ -94,7 +120,7 @@ const fitting = {
 };
 
 function drape(g, indices) {
-  const {position:P,uv} = g.attributes;
+  const {position:P,uv,normal} = g.attributes;
   const front = [];
   for(let i=0;i<indices.length;i+=3) {
     const a=indices[i],b=indices[i+1],c=indices[i+2];
@@ -122,7 +148,15 @@ function drape(g, indices) {
       for (const [k,f] of [[b>>8,w],[b&255,1-w]]) weights.set(k,(weights.get(k)||0)+face[3+j]*f);
     }
     const [[a,u],[b,v]=[a,0]]=[...weights].sort((a,b)=>b[1]-a[1]);
-    return [x,y,z+lift,(a<<8)|b,Math.min(1,u/(u+v))];
+    // A seam has to move in the same direction on both of its panels
+    // when the winter padding expands. Interpolate the coat normal once
+    // at the anchor, independent of the triangle on the outer panel.
+    const n=[0,0,0];
+    for(let j=0;j<3;j++)for(let k=0;k<3;k++)
+      n[k]+=face[j+3]*normal.array[face[j]*3+k];
+    const length=Math.hypot(...n);
+    const direction=length>1e-6?n.map(v=>v/length):[0,0,1];
+    return [x,y,z+lift,(a<<8)|b,Math.min(1,u/(u+v)),direction];
   };
 }
 
@@ -228,30 +262,69 @@ function flatCap(vertex) {
   }
 }
 
-// Follow each thigh on its side and blend both between the knees. The
-// waist is on the pelvis. Give the lower fold room for the forward step.
+// The two upper rings tuck under the jacket at the hips. Below those,
+// keep a rest silhouette for the shadow pass. For the colour pass each
+// half uses a semicircle on the corresponding thigh. The red channel
+// holds the fabric shade and green and blue hold offsets in metres.
 function skirt(emit) {
-  // centre x/z, radius across/along, angle, height, leg share
+  // Height and centre, half separation, stagger, width and depth.
   const rings=[
-    [.051,-.031,.23,.137,.77,.535,1],
-    [.05,-.034,.226,.137,.77,.549,1],
-    [.035,-.043,.218,.13,.65,.726,.92],
-    [.005,-.072,.17,.127,.45,.87,.27],
-    [-.002,-.079,.146,.111,.38,.98,0],
-    [-.006,-.065,.134,.095,.28,1.057,0]
+    [.529,.049,-.027,.105,.108,.092,.099],
+    [.545,.049,-.027,.105,.108,.091,.097],
+    [.72,.03,-.043,.095,.075,.09,.107],
+    [.874,.007,-.069,.065,.035,.088,.108],
+    [.987,-.002,-.072,.031,.006,.098,.092],
+    [1.032,-.006,-.066,.015,0,.065,.049]
   ];
   const count=16;
   function pt(j,i) {
-    const [x,z,w,d,r,y,t]=rings[j], a=i*2*Math.PI/count;
-    const s=Math.sin(a), u=w*s, v=d*Math.cos(a);
-    const front=14, back=17, side=s>0?front:back;
-    const blend=.5+.5*Math.min(1,Math.abs(s)*2);
-    const bone=t<.5?[side,1-t]:blend<t?[(side<<8)|(s>0?back:front),blend]:[side<<8,t];
-    return [x+u*Math.cos(r)+v*Math.sin(r), y, z+v*Math.cos(r)-u*Math.sin(r), ...bone];
+    const [y,x,z,w,d,r,b]=rings[j];
+    const m=i%count,side=m<8?1:-1;
+    const a=(m%8)*Math.PI/7;
+    const ex=side*(w+r*Math.sin(a)),depth=side*(b*Math.cos(a)-d);
+    if(j<4)return [x+ex,y,z+depth,(14<<8)|17,.5,null,.5+side*(.002+r*Math.sin(a)),.5+side*b*Math.cos(a)];
+    return [x+ex,y,z+depth,0,1];
   }
   for(let j=1;j<rings.length;j++)for(let i=0;i<count;i++){
     const a=pt(j-1,i), b=pt(j-1,i+1), c=pt(j,i+1), d=pt(j,i);
     for(const q of [a,b,c,a,c,d])emit(q,j===1?.65:i%2?1:.92,13);
+  }
+}
+
+// Two 14-sided rims and a bridge from npc-geo. Keep the same visibility
+// class and head joint. Curve the bridge over the nose and add temple arms.
+function spectacles(points,frame,nose,emit) {
+  if(frame.length!==60)return;
+  const at=i=>Array.from(points.subarray(3*frame[i],3*frame[i]+3));
+  const [left,y,z]=at(1),[right,,w]=at(43),half=(right-left)*.5;
+  const h=half*.52;
+  const peak=Math.max(z,w,nose)+half*.21;
+  const bridge=(side,high)=>[(left+right)*.5+side*half*.33,y+h*(high?1.4:.73),peak];
+  for(const [i,s,t] of [[56,-1,0],[57,1,0],[58,1,1],[59,-1,1]])
+    points.set(bridge(s,t),frame[i]*3);
+  const tube=(a,b,c,d)=>{
+    for(const p of [a,b,c,a,c,d])emit([...p,1285,1],0x353030,7);
+  };
+  for(const s of [-1,1]){
+    const outer=s<0?15:29,inner=s<0?1:43;
+    const [x,eye,depth]=at(outer);
+    const pair=(i,j)=>{
+      const a=at(i),b=at(j);
+      return [.23,.83].map(f=>a.map((v,k)=>v+f*(b[k]-v)));
+    };
+    const [a,b]=pair(inner,inner-2*s);
+    const c=bridge(s,0),d=bridge(s,1);
+    if(s<0)tube(a,c,d,b);
+    else tube(c,a,b,d);
+    let [low,high]=pair(outer,outer+2*s);
+    for(const [across,rise,back] of [[1.34,.46,1.2],[1.74,-.1,5.2],[1.58,-.73,6.65]]){
+      const end=[x+s*half*across,eye+half*rise,depth-half*back];
+      const top=[end[0],end[1]+h*.61,end[2]];
+      if(s<0)tube(end,low,high,top);
+      else tube(low,end,top,high);
+      low=end;
+      high=top;
+    }
   }
 }
 
@@ -272,8 +345,16 @@ export function tailor(T, base, ids) {
       position.getY(i)>1.105 && color.getZ(i)>.22)continue;
     groups[k].push(i,j,l);
   }
+  const frames=ids.map(()=>[]), nose=ids.map(()=>-Infinity);
   for(let i=0;i<nv;i++){
     const id=ids[aKd.getX(i)],bone=uv.getX(i)>>8;
+    // Leave clearance over the angular nose of the shared low detail mesh.
+    if(classes[i]===8)points[i*3+2]+=.0035;
+    if(classes[i]===7)frames[aKd.getX(i)].push(i);
+    if(classes[i]===1 && bone===5){
+      const k=aKd.getX(i);
+      nose[k]=Math.max(nose[k],position.getZ(i));
+    }
     if(classes[i]===4 && id==='kr-office-f' && position.getY(i)<.78){
       // Taper the original trouser cuff to the calf, about the inclined
       // lower leg axis in the bind pose. Retain its ankle and knee weights.
@@ -286,6 +367,8 @@ export function tailor(T, base, ids) {
       points[i*3+2]=z+(position.getZ(i)-z)*f;
       classes[i]=14;
     }
+    // The white cuffs share their upper edge with padded sleeves.
+    if(!classes[i] && id.startsWith('kr-office') && (bone===8||bone===12))classes[i]=10;
     if(classes[i]===2 && id==='kr-senior-m' && position.getY(i)>1.55) {
       points[i*3+1]=1.55+(position.getY(i)-1.55)*.53;
       points[i*3]*=.93;
@@ -305,11 +388,12 @@ export function tailor(T, base, ids) {
   const a=new T.Vector3(),b=new T.Vector3(),o=new T.Vector3();
   for(let k=0;k<ids.length;k++){
     for(const i of groups[k])I.push(i);
-    const emit=([x,y,z,bones,weight],col,kind)=>{
+    const emit=([x,y,z,bones,weight,direction,across,deep],col,kind)=>{
       I.push(nv+K.length); P.push(x,y,z); U.push(bones,weight); K.push(k);
-      if(col<2){C.push(col,col,col);A.push(kind||11);}
+      if(col<2){C.push(col,across??col,deep??col);A.push(kind||11);}
       else {rgb.setHex(col);C.push(rgb.r,rgb.g,rgb.b);A.push(kind||10);}
-      if(K.length%3===0) {
+      if(direction)N.push(...direction);
+      else if(K.length%3===0) {
         o.fromArray(P,P.length-9);
         a.fromArray(P,P.length-6).sub(o);b.fromArray(P,P.length-3).sub(o);
         a.cross(b).normalize();
@@ -317,6 +401,7 @@ export function tailor(T, base, ids) {
       }
     };
     if(groups[k].length && fitting[ids[k]]) {
+      spectacles(points,frames[k],nose[k],emit);
       sew(ids[k],base,groups[k],emit);
       if(ids[k]==='kr-senior-m')flatCap(emit);
       if(ids[k]==='kr-office-f')skirt(emit);

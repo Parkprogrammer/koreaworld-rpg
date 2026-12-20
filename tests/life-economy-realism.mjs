@@ -121,7 +121,8 @@ assert.ok(txJeju.base < txSeoulDay.base);
 // 5) 외식, 편의점, 저가커피, 배달팁, 보증금, KTX 지역 가격 계층
 assert.ok(scaleMealPrice(10000, REGIONS.gangnam) > scaleMealPrice(10000, REGIONS.seoul));
 assert.ok(scaleMealPrice(10000, REGIONS.seoul) > scaleMealPrice(10000, REGIONS.jeonbuk));
-assert.ok(scaleMealPrice(10000, REGIONS.jeju) > scaleMealPrice(10000, REGIONS.seoul), '제주 관광, 물류 외식 단가 반영');
+assert.ok(scaleMealPrice(10000, REGIONS.jeju) < scaleMealPrice(10000, REGIONS.seoul), '참가격 2026-08: 제주 8개 메뉴도 서울보다 쌈(기하평균 0.94)');
+assert.equal(REGIONS.chungbuk.mealIdx, .85); assert.equal(REGIONS.daejeon.mealIdx, .94);
 assert.ok(calcDeliveryTip(300, REGIONS.seoul) < calcDeliveryTip(1000, REGIONS.seoul));
 assert.ok(calcDeliveryTip(1000, REGIONS.seoul) < calcDeliveryTip(2000, REGIONS.seoul));
 assert.ok(calcHomeDeposit(30, REGIONS.gangnam) > calcHomeDeposit(30, REGIONS.seoul));
@@ -155,3 +156,8 @@ assert.deepEqual(hydrated.owned, { w: [0], f: [0] });
 assert.equal(hydrated.sk.cook, 320);
 
 console.log('[PASS] life-economy-realism');
+// 경북(2025-12-10), 경남(2026-07-01) 중형택시 인상 반영
+assert.deepEqual([REGIONS.gyeongbuk.transit.taxiBase, REGIONS.gyeongbuk.transit.taxiBaseM, REGIONS.gyeongbuk.transit.taxiStepM], [4500, 1700, 128]);
+assert.deepEqual([REGIONS.gyeongnam.transit.taxiBase, REGIONS.gyeongnam.transit.taxiStepM], [4600, 128]);
+assert.equal(calcTaxiFare({ distM: 1000, region: REGIONS.gyeongbuk, hour: 12 }).fare, 4500);
+console.log('[PASS] 경북 경남 택시');
