@@ -30,6 +30,8 @@ The exception covers the player's powers, not the world they act on. The citizen
 
 ### One simulation, independent clients
 
+Start in the existing web source and read [PC layers](docs/PC-LAYERS.md#english). Use `npm run pc:dev -- --web` and `npm run pc:dev` from one checkout. Trace the feature with `npm run pc:coverage` and exercise it in `npm run pc:source:check`. When extending the game, include the real action in a replay. A module response alone does not prove native feature parity. Keep model inference, close-up rigs, editor code and desktop budgets out of production web imports. Verify base and optional tiers, actor changes and old slots. Record which hardware and engine actually ran.
+
 One game, interchangeable renderers. Own each feature, interaction, menu action, AI decision, physics and economy rule, save and source asset once. Device input, visual and audio presentation can be engine-specific. [Run the same source](docs/PC-WORLD.md#development) with `npm run pc:dev -- --web` and `npm run pc:dev`. Higher tiers preserve asset identity and gameplay. Keep unported actions accessible in the original window and document gaps. Never add PC modules or payloads to the deployed browser client.
 
 For paired local builds use `npm run pc:sync`. Check existing inputs without writing with `npm run pc:sync -- --check`. Fix changes in the original rule or asset and run the command again. Never patch an exported copy. A build receipt covers local files only. It cannot certify engine rendering or synchronize player saves.
@@ -147,6 +149,8 @@ KO-OP는 나를 이해하고 세상을 이해하게 되는 시뮬레이터를 �
 예외는 플레이어의 힘에만 해당하고, 그 힘이 닿는 세상에는 해당하지 않습니다. 그 아래의 시민, 교통, 경제, 인구, 공공 서비스는 실제 데이터를 따르고, 권능이 보여 주는 것(예: 만약에 결과)도 실제 입력에 기반한 모형 추정입니다.
 
 ### 하나의 시뮬레이션, 독립적인 클라이언트
+
+먼저 기존 웹 원본과 [PC 확장 규칙](docs/PC-LAYERS.md#한국어)을 확인합니다. 같은 작업 폴더에서 `npm run pc:dev -- --web`과 `npm run pc:dev`를 사용합니다. `npm run pc:coverage`로 경로를 찾고 `npm run pc:source:check`로 실행합니다. 기능을 늘리면 해당 행동을 실제로 재생합니다. 모듈 로드 수만으로 네이티브 구현 범위를 판단하지 않습니다. 추론, 근접 리그, 편집기와 PC용 처리량 설정은 웹 배포에서 제외합니다. 기본과 상세 단계, 시민 전환과 예전 저장을 검증하고 실제로 구동한 기기와 엔진을 기록합니다.
 
 게임은 하나이고 렌더러만 다릅니다. 기능, 상호작용과 메뉴의 의미, AI, 물리, 경제, 저장과 에셋 원본을 한 곳에서 관리합니다. 엔진별 구현은 입력 장치와 화면, 그래픽과 음향으로 한정합니다. 웹 변경은 [같은 원본으로 실행](docs/PC-WORLD.md#development)해 확인합니다. `npm run pc:dev -- --web`과 `npm run pc:dev`는 같은 게임을 엽니다. 고급 에셋을 추가할 때는 원본 ID와 게임 판정을 유지합니다. 포팅되지 않은 표시는 원래 화면에 남겨 두고 미완료 항목으로 기록합니다. 배포 웹은 PC 모듈을 호출하거나 PC용 파일을 받지 않습니다.
 

@@ -1,5 +1,7 @@
 # 한국 전역 PC 전환 / Bringing the whole game to PC
 
+[작업별 원본과 검증 / Source ownership and release checks](PC-LAYERS.md)
+
 [한국어](#한국어) | [English](#english) | [실행 명령 / Commands](#commands)
 
 ## 한국어

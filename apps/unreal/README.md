@@ -108,6 +108,8 @@ Drag the timeline or use P and the arrow keys. H changes the day sample, V toggl
 
 ## Korea
 
+[같은 원본에서 플레이와 에셋 연결하기 / Working with shared sources and layered assets](../../docs/PC-LAYERS.md)
+
 ### 전국 개발 입력
 
 저장소에서 `npm run pc:atlas`로 지도와 모델, 17개 검증 장소를 준비한다. ZIP의 `Inputs/Unreal/World.json`에서 `profile`이 `atlas`인 경우 이미 준비돼 있다. 차량과 군중을 포함한 작은 실험에는 `npm run pc:unreal:world`를 쓴다. 이 단계의 랜드마크는 기본으로 서울시청, 부산 서면, 제주 관덕정이 속한 타일이다. 동서, 남북 타일 번호를 `-- --tile=0,0 --tile=-1,0`처럼 지정할 수 있다. 기본 명령 `pc:unreal`은 작은 고정 회귀 장면을 다시 만든다. 각 명령은 같은 출력 위치의 프로필을 바꾸므로 다시 구워야 한다.
@@ -154,8 +156,8 @@ npm run pc:link -- --radius 1 --editor "$UE_ROOT/Engine/Binaries/Linux/UnrealEdi
 - Start solo play in the temporary local window. It owns the game session. The UE development build reads the camera, pedestrians, vehicles, poses, sky, buildings, furniture and lights. Only mouse look, movement keys, F, G, E, Shift, Space and Ctrl are sent to that game. Use the primary window for forms, menus, purchases and saves. Losing focus or the input heartbeat releases movement. Temporary sessions are the default. To continue a local citizen, specify [the same slot](../../docs/PC-WORLD.md#slots) in both launchers.
 - 실내는 입장 시 정적인 형상과 색을 읽고 등 위치와 밝기를 갱신한다. 화면 속 화면, 글자, 가족과 점원의 애니메이션, 동적 실내 재배치는 포함하지 않는다. 차 문은 닫혀 있다. 차량 부품이 구분된 모델은 바퀴와 조향을 갱신한다. 시민으로 걸을 때는 원본의 직업, 나이와 키 계산으로 모델을 정한다. 인물이 없는 자유 이동에는 기본 모델을 쓴다. 군중의 기본 동작은 원본 관절 자세 표본이다. 고급 리그와 추가 동작, 네이티브 메뉴 전체는 개발 대상이다.
 - Interiors sample static geometry and colour on entry and update lights. Screens, text, animated family and shop staff and live rearrangement of furniture are excluded. Vehicle doors stay closed. Models with separate parts support wheel spin and steering. Walking residents use the original game’s job, age and height rules. Free movement without a resident uses a default model. Crowd models use the game's sampled bone poses. Advanced rigs, extra animation and the full native menus remain work for later stages.
-- 개발용 연결은 Shipping 빌드에서 비활성화한다. KWF3에는 카메라, 인물의 모델과 키 배율, 바퀴와 차체 자세, 제동, 실내 조명, KWR1에는 지형이나 실내 형상, KWI2에는 세션 번호, 키와 시점 변화만 둔다. 수신 경로를 파일에서 읽지 않는다. `+X` 북쪽, `+Y` 동쪽, `+Z` 위쪽, 단위 cm다.
-- The development link is disabled in Shipping. KWF3 carries camera, resident model and scale, wheel and vehicle transforms, braking and room lighting. KWR1 holds regional or indoor geometry. KWI2 contains session and sequence numbers, key mask and camera motion. Packets cannot supply a path. Coordinates are cm with +X north, +Y east and +Z up.
+- 개발용 연결은 Shipping 빌드에서 비활성화한다. KWF4에는 카메라, 인물의 모델과 키 배율, 걸음 진행도, 옷의 세대, 바퀴와 차체 자세, 제동과 실내 조명을 담는다. KWO1은 머리와 의상 자세를 전달한다. KWR1은 지형과 실내 형상, KWI2는 세션, 입력 순서, 키와 시점 변화만 담는다. 수신 경로를 파일에서 읽지 않는다. `+X` 북쪽, `+Y` 동쪽, `+Z` 위쪽, 단위 cm다.
+- The development link is disabled in Shipping. KWF4 carries camera, resident model and scale, stride, outfit generation, wheel and vehicle transforms, braking and room lighting. KWO1 carries a fitted head and outfit poses. KWR1 holds regional or indoor geometry. KWI2 contains session and sequence numbers, key mask and camera motion. Packets cannot supply a path. Coordinates are cm with +X north, +Y east and +Z up.
 
 ### Vehicle and crowd art / 차량과 군중 모델
 

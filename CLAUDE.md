@@ -11,6 +11,9 @@
 
 ### 웹과 PC 공통 원칙
 
+- [PC 확장 규칙](docs/PC-LAYERS.md#한국어)을 읽고 `npm run pc:coverage`로 공유 경로를 확인합니다. `pc:dev`에서 현재 소스를 사용하고 `pc:source:check`로 실제 행동을 재생합니다. 고해상도 외형, 시민 추론과 편집기는 웹에 포함하지 않습니다.
+- Read [PC layers](docs/PC-LAYERS.md#english). Trace shared code with `npm run pc:coverage`. Work from current sources with `pc:dev` and replay real actions with `pc:source:check`. Keep detailed portraits, resident inference and editors outside web delivery.
+
 - 게임은 하나이고 렌더러만 다릅니다. 기능, 상호작용과 메뉴의 의미, AI, 물리, 경제, 저장과 에셋 원본을 한 곳에서 관리합니다. 엔진별 구현은 입력 장치와 화면, 그래픽과 음향으로 한정합니다. 웹 변경은 [같은 원본으로 실행](docs/PC-WORLD.md#development)해 확인합니다. `npm run pc:dev -- --web`과 `npm run pc:dev`는 같은 게임을 엽니다. 고급 에셋을 추가할 때는 원본 ID와 게임 판정을 유지합니다. 포팅되지 않은 표시는 원래 화면에 남겨 두고 미완료 항목으로 기록합니다. 배포 웹은 PC 모듈을 호출하거나 PC용 파일을 받지 않습니다.
 - One game, interchangeable renderers. Own each feature, interaction, menu action, AI decision, physics and economy rule, save and source asset once. Device input, visual and audio presentation can be engine-specific. [Run the same source](docs/PC-WORLD.md#development) with `npm run pc:dev -- --web` and `npm run pc:dev`. Higher tiers preserve asset identity and gameplay. Keep unported actions accessible in the original window and document gaps. Never add PC modules or payloads to the deployed browser client.
 
