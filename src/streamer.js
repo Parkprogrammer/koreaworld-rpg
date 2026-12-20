@@ -599,6 +599,15 @@ export const setParallaxNight = v => { _px.uNight.value = cl01(v); };
 export const nightUniform = _px.uNight; // 0(낮)~1(밤). 밤에만 켜지는 소품이 같은 값을 읽는다.
 // 날씨가 땅 젖음, 눈을 넘길 때(지방 모드에서도 매 프레임) 높은 산 눈 높이도 5초마다(서울 streamer update는 지방에서 안 돌 수 있음)
 let snT = 0;
+// 반사에 쓰는 하늘색: 시간대마다 맑은 하늘색 하나로 고정돼 있어, 흐린 날에도 유리가 파란 하늘을 비췄다.
+// 흐린 하늘은 무채색이고 밝기는 하늘 셰이더에서 잰 값이다(2026-12, 북쪽 고도 48도, 톤매핑 이전 선형 밝기:
+// 정오 1.20, 아침 0.54, 노을 0.21, 밤 0.14). 맑은 정오의 하늘색 대 하늘 밝기 비(0.415 / 0.28 = 1.48)를 곱해 같은 반사율이 되게 한다.
+// 정오는 1.78이 나오지만 1에서 자른다. 이 색은 눈 색과 유리 바탕색에도 섞여 들어가므로 1을 넘으면 반사율이 1을 넘는다.
+export const SKY_OVC = { noon: 1, morning: .8, sunset: .31, night: .21 };
+const _skyG = new THREE.Color();
+export const skyTint = (tod, o, out) => { out.setHex(SH.ui.tod[tod] ?? 0x7bb2e2); return o > 0 ? out.lerp(_skyG.setScalar(SKY_OVC[tod] ?? SKY_OVC.noon), cl01(o)) : out; };
+let skyTod, skyO = 0;
+const skySync = () => skyTint(skyTod, skyO, _px.uSkyTint.value);
 export const setWeatherPbr = (w, s) => { _px.uWet.value = cl01(w); _px.uSnow.value = cl01(s); const t = Date.now(); if (Math.abs(t - snT) > 5e3) { snT = t; snowLineSync(); } };
 export function setStreamerShaders(d) { SH = d; }
 if (!import.meta.env?.PROD) {
@@ -620,13 +629,14 @@ const pTerr = (sh, c = '', col = '', rgh = '', nrm = '') => {
   sh.fragmentShader = pFrag(sh.fragmentShader, [['common', T[0] + c], [gl[7], T[1] + col], [gl[8], T[2] + rgh], [gl[9], T[3] + nrm], [gl[10], gl[1]]]);
 };
 // 땅의 철: 풀과 숲(초록이 도는 땅색)만 겨울엔 마른 잔디와 낙엽 숲의 누런 갈색으로, 단풍철엔 조금 누렇게. 소나무 숲이 섞여 있어 다 바꾸지 않는다(겨울 75%).
+// 겨울 색은 밝기도 올린다 (추정): 마른 한국잔디와 낙엽 진 숲 바닥은 여름 초록보다 두 배쯤 밝다 (볏짚색 #bfa972 대 잔디 초록 #4f7a2a의 휘도 약 2.5배). 2026-12-19 전에는 밝기가 여름 그대로라 12월 잔디가 어두운 올리브색이었다.
 // 날짜 규칙은 treeSeason(추정). 철 색과 세기는 공용 유니폼(SG_U)이라 플레이어가 남북으로 옮겨 가면 그 위도의 철로 바뀐다(streamer 2초 갱신, sgSync)
 export const SG_U = { uSgT: { value: new THREE.Vector3(1, 1, 1) }, uSgA: { value: 0 }, uSnowL: { value: new THREE.Vector2(9999, 0) } };
 // 높은 산 겨울 눈(uSnowL: 눈 덮인 해발 m, 세기): weather.snowLine(그날 평년 기온이 높이 따라 -4~-2도 아래인 해발, 추정)부터 150 m에 걸쳐 하얗게.
 //   지형 셰이더의 쌓인 눈(trSn, 평평한 곳만)과 같은 식에 max로 더함. 나무는 그대로(추정 단순화)
 export const SNOW_LINE_K = .85;
 export const snowLineSync = (y = globalThis.__game?.weather?.snowLine?.()) => { iceSync(globalThis.__game?.weather); SG_U.uSnowL.value.set(Number.isFinite(y) ? y : 9999, Number.isFinite(y) && y < 3000 ? SNOW_LINE_K : 0); return SG_U.uSnowL.value; };
-export const sgSync = (z = treeSeason()) => { const [t, a] = z.k === 'bare' ? [[1.25, 1.05, .68], .75] : z.k === 'autumn' ? [[1.35, 1, .55], .35 * z.a] : [[1, 1, 1], 0]; SG_U.uSgT.value.set(t[0], t[1], t[2]); SG_U.uSgA.value = a; return a; };
+export const sgSync = (z = treeSeason()) => { const [t, a] = z.k === 'bare' ? [[2.3, 1.75, .85], .75] : z.k === 'autumn' ? [[1.35, 1, .55], .35 * z.a] : [[1, 1, 1], 0]; SG_U.uSgT.value.set(t[0], t[1], t[2]); SG_U.uSgA.value = a; return a; };
 sgSync();
 const SG_GLSL = '{float sgN=clamp((diffuseColor.g-max(diffuseColor.r,diffuseColor.b))/max(diffuseColor.g,1e-3)*4.,0.,1.);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.42,.42,.16)))*uSgT,sgN*uSgA);}\n';
 // 유니폼 선언은 main 바로 앞에(빌드가 GLSL 문자열 끝 줄바꿈을 지워 맨 앞 선언 뒤 #define이 붙어 버림)
@@ -685,13 +695,25 @@ function slopeTop(b, x, z) {
   if (!b.gw) return b.top - r[4] * e;
   return b.top - (r[4] + .18) * e + .3 * (end > perp ? perp : (qx * uz - qz * ux) * (a - h) < 0 ? Mn(u / U, perp) : Mx(0, u - h * (1 - perp)) / U) + (perp * r[5] < .15 && a > -.15 && a < L + .15 ? .3 : 0);
 }
-function triHitY(P, a, b, c, x, z) {
+export function triHitY(P, a, b, c, x, z) {
   const ax = P[a], az = P[a + 2], bx = P[b], bz = P[b + 2], cx = P[c], cz = P[c + 2], d = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz);
   if (Ma(d) < 1e-8) return NaN;
   const u = ((bz - cz) * (x - cx) + (cx - bx) * (z - cz)) / d;
   if (u < -1e-3 || u > 1.001) return NaN;
   const v = ((cz - az) * (x - cx) + (ax - cx) * (z - cz)) / d;
   return v < -1e-3 || u + v > 1.001 ? NaN : u * P[a + 1] + v * P[b + 1] + (1 - u - v) * P[c + 1];
+}
+
+// 삼각형마다 x, z 범위(x0, x1, z0, z1)를 칸에 한 번 만들어 둔다. triHitY는 무게중심 좌표를 -0.001 ~ 1.001까지 받으므로
+// 삼각형 밖으로 변 길이의 0.2%까지 맞는다: 범위를 0.25% + 1 mm 넓혀 두면 범위 밖 점은 triHitY가 반드시 NaN이라 건너뛰어도 결과가 같다.
+export function triBounds(P, S) {
+  const B = new Float64Array(S.length / 3 * 4);
+  for (let i = 0, j = 0; i < S.length; i += 3, j += 4) {
+    const a = S[i], b = S[i + 1], c = S[i + 2], x0 = Mn(P[a], P[b], P[c]), x1 = Mx(P[a], P[b], P[c]), z0 = Mn(P[a + 2], P[b + 2], P[c + 2]), z1 = Mx(P[a + 2], P[b + 2], P[c + 2]);
+    const mx = (x1 - x0) * .0025 + .001, mz = (z1 - z0) * .0025 + .001;
+    B[j] = x0 - mx; B[j + 1] = x1 + mx; B[j + 2] = z0 - mz; B[j + 3] = z1 + mz;
+  }
+  return B;
 }
 
 export const pickY = (b, y, c = Infinity) => {
@@ -856,9 +878,13 @@ export class ChunkCollider {
   _sc(x, z, fn) { for (const cl of this._rc(x, z)) for (let i = 0, P = cl.p, S = cl.s; i < S.length; i += 3) { const y = triHitY(P, S[i], S[i + 1], S[i + 2], x, z); if (y === y) fn(y, cl, S[i]); } }
   roadAt(x, z, maxY = Infinity, refY = Infinity) {
     let best = bridgeSurfaceAt(x, z, 1.5, maxY) ?? -Infinity;
-    for (const { p, s } of this._rc(x, z)) for (let i = 0; i < s.length; i += 3) {
-      const y = triHitY(p, s[i], s[i + 1], s[i + 2], x, z);
-      if (y <= maxY) best = pickY(best, y, refY);
+    for (const cl of this._rc(x, z)) {
+      const { p, s } = cl, B = cl.bb?.length * 3 === s.length * 4 ? cl.bb : cl.bb = triBounds(p, s);
+      for (let i = 0, j = 0; i < s.length; i += 3, j += 4) {
+        if (x < B[j] || x > B[j + 1] || z < B[j + 2] || z > B[j + 3]) continue;
+        const y = triHitY(p, s[i], s[i + 1], s[i + 2], x, z);
+        if (y <= maxY) best = pickY(best, y, refY);
+      }
     }
     return best;
   }
@@ -880,10 +906,11 @@ export class ChunkCollider {
     let best = -Infinity;
     if (maxD <= 2) {
       for (const cell of this._rc(x, z)) {
-        const {p, s} = cell, runs = cell.walk ??= this._walkRuns(cell);
+        const {p, s} = cell, runs = cell.walk ??= this._walkRuns(cell), B = cell.bb?.length * 3 === s.length * 4 ? cell.bb : cell.bb = triBounds(p, s);
         for (let j = 0; j < runs.length; j += 3) {
           if (runs[j + 2] > maxD) continue;
-          for (let i = runs[j]; i < runs[j + 1]; i += 3) {
+          for (let i = runs[j], q = i / 3 * 4; i < runs[j + 1]; i += 3, q += 4) {
+            if (x < B[q] || x > B[q + 1] || z < B[q + 2] || z > B[q + 3]) continue;
             const y = triHitY(p, s[i], s[i + 1], s[i + 2], x, z);
             if (y > best) best = y;
           }
@@ -1152,7 +1179,7 @@ export function createDeckSampler(loaded, committedCount) {
   };
 }
 
-export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroHitch = null) {
+export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroHitch = null, msaa = false) {
   const UI = SH.ui, SS = UI.stS, NM = SS.nm;
   const root = Object.assign(new THREE.Group(), { name: NM[1] }), tGrp = Object.assign(new THREE.Group(), { name: NM[2] });
   scene.add(root, tGrp);
@@ -1165,7 +1192,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
   const plazaMat = terrainMat.clone();
   installTerrainHooks(terrainMat);
 
-  const pTex = folTex(1), lTex = folTex(0), fT = [pTex, lTex];
+  const szn = treeSeason(), pTex = folTex(1, szn), lTex = folTex(0, szn), fT = [pTex, lTex];
   const mats = Object.fromEntries(Object.entries(UI.mats).map(([k, d]) => [k, new THREE.MeshStandardMaterial({
     vertexColors: true, roughness: d.r, metalness: d.mt, envMapIntensity: d.ev,
     ...(d.m && { map: recipeTex(d.m) }), ...(d.em && { emissiveMap: recipeTex(d.em), emissive: new THREE.Color(d.e), emissiveIntensity: d.ei }),
@@ -1186,6 +1213,9 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
   const swayV = (s, bl) => { Object.assign(s.uniforms, SWAY_U, { uSnow: _px.uSnow }); s.vertexShader = pFrag(s.vertexShader, [['common', SWAY_HEAD + 'varying float vSnUp;' + (bl ? 'varying float vCh;' : '')], ['begin_vertex', SWAY_GLSL + '\n' + SNOW_V + (bl ? '\n' + BLOOM_V : '')]]); s.fragmentShader = pFrag(s.fragmentShader, [['common', 'uniform float uSnow;varying float vSnUp;' + (bl ? 'uniform float uBloom,uChShare,uAut;varying float vCh;' : '')], ['color_fragment', SNOW_F + (bl ? BLOOM_F : '')]]); s.uniforms.uSnowL = SG_U.uSnowL; snowLineTrees(s); }; // 바람에 휨 + 눈 덮임 + 벚꽃(활엽만)
   SWAY_U.uChShare.value = CHERRY_SHARE;
   [mats.tree0, mats.tree1].forEach((m, i) => hookM(m, UI.hk2[0] + (i ? '-sway-bl' : '-sway'), s => { s.uniforms.uNight = _px.uNight; s.fragmentShader = pFrag(s.fragmentShader, SH?.misc?.fol); swayV(s, i === 1); }));
+  // 겨울 잔가지: 알파 테스트는 밉에서 옅어진 1 px 가지를 통째로 버려, 잎 진 가로수의 잔가지가 점으로 끊겨 보였다.
+  // 화면에 MSAA가 있으면 알파를 덮는 비율로 써서(alpha to coverage) 옅은 가지도 이어지게 그린다. 잎 달린 철과 소나무, MSAA 없는 화면은 예전 그대로.
+  if (msaa && szn.k === 'bare') { const m = mats.tree1, sway = m.onBeforeCompile; m.alphaToCoverage = true; hookM(m, UI.hk2[0] + '-sway-bl-twig', s => { sway(s); s.fragmentShader = s.fragmentShader.replace('#include <alphatest_fragment>', 'diffuseColor.a=clamp((diffuseColor.a-.04)*2.4,0.,1.);if(diffuseColor.a<=0.)discard;'); }); }
   hookM(plazaMat, UI.hk2[1], s => { Object.assign(s.uniforms, r01R, _px, { uPlazaOrigin: { value: stnO } }); pTerr(s, ...(SH?.plaza || [])); });
   [mats.wall, mats.shop, mats.road, mats.glass, mats.tree0, mats.tree1, plazaMat].forEach(keepHook);
 
@@ -2021,13 +2051,15 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     holes: _px.uHo.value, setHeightHook: f => { hOv = f; },
     setQuality: lv => { lodCfg = UI.lods[lv] || UI.lods.high; shEn = lv !== 'low'; for (const e of tLoaded.values()) e.mesh.receiveShadow = shEn; },
     setSignGlow: v => { sgI = v; root.traverse(o => { if (o.isMesh && o.userData.isSign && o.material) o.material.emissiveIntensity = v; }); },
+    // 유리, 창, 상가 유리, 호수, 젖은 노면이 비추는 하늘색(uSkyTint)을 흐린 정도(0~1)에 맞춘다.
+    setSkyCover: o => { o = cl01(o); if (Math.abs(o - skyO) > 2e-3 || (o !== skyO && (o === 0 || o === 1))) { skyO = o; skySync(); } },
     setGroundFill: hex => { lGFill = hex; [mats.road, terrainMat, plazaMat].forEach(m => m.emissive.setHex(hex)); krMod?.setGroundFill(hex); },
     setTod: p => {
       // One asynchronous fetch at dusk. The unbound sampler is black while loading.
       if (p?.nightFactor > .3) nightMap ??= loadPbr('textures/seoul-night.webp', false, 1).then(t => {
         if (t) { t.anisotropy = 1; _px.tSeoulNight.value = t; pbrTexs.push(t); zeroHitch?.initTexture?.(t); }
       });
-      setParallaxNight(p?.nightFactor ?? 0); { const r = WINDOW_LIGHT_RATES[p?.id] ?? WINDOW_LIGHT_RATES.noon; _px.uWindowRates.value = restDayNow() ? restRates(r) : r; } _px.uFacadeFill.value = p?.facadeFill ?? 0; _px.uSkyTint.value.setHex(UI.tod[p?.id] ?? 0x7bb2e2);
+      setParallaxNight(p?.nightFactor ?? 0); { const r = WINDOW_LIGHT_RATES[p?.id] ?? WINDOW_LIGHT_RATES.noon; _px.uWindowRates.value = restDayNow() ? restRates(r) : r; } _px.uFacadeFill.value = p?.facadeFill ?? 0; skyTod = p?.id; skySync();
       const u = lakeMat.uniforms;
       if (p?.phi != null && p?.theta != null) { const ph = p.phi * MPI / 180, th = p.theta * MPI / 180, sp = Ms(ph); u.uSunDir.value.set(sp * Ms(th), Mco(ph), sp * Mco(th)).normalize(); }
       if (p?.sunColor != null) u.uSunCol.value.setHex(p.sunColor);
