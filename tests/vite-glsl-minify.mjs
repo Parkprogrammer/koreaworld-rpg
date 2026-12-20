@@ -9,11 +9,12 @@ const src = readFileSync(new URL('../src/surface-highlights.js', import.meta.url
 const js = (minifyGLSLInCode(src) || src).replace(/from '(\.\/[^']+)'/g,
   (_, file) => 'from ' + JSON.stringify(new URL('../src/' + file, import.meta.url).href));
 const { prepareLandmarkMaterial } = await import('data:text/javascript;base64,' + Buffer.from(js).toString('base64'));
-for (const [id, name] of [
+for (const [id, name, varying = 'vParkNormal'] of [
   ['ganghwa-bugeunri-dolmen', 'ganghwa_dolmen_panel'],
   ['gochang-dolmen-park', 'gochang_panel'],
   ['hwasun-dolmen-park', 'hwasun_dolmen_park_panel'],
   ['suncheon-seonamsa-seungseongyo', 'seonamsa_panel'],
+  ['haenam-daeheungsa-daeungbojeon', 'daeheungsa_panel', 'vTempleLight'],
 ]) {
   const mat = new MeshStandardMaterial();
   mat.name = name;
@@ -23,8 +24,8 @@ for (const [id, name] of [
   for (const key of stages) shader[key] = minifyGLSL(ShaderLib.standard[key], false).trim();
   mat.onBeforeCompile(shader);
   for (const key of stages) {
-    assert.ok(shader[key].includes('vParkNormal'), id + ' ' + key);
-    const stuck = shader[key].split('\n').find(line => /\S\s*#/.test(line));
+    assert.ok(shader[key].includes(varying), id + ' ' + key);
+    const stuck = shader[key].split('\n').find(line => /\S\s*#|^\s*#include\s*<[^>]+>\s*\S/.test(line));
     assert.equal(stuck, undefined, id + ' ' + key + ' directive joined: ' + stuck);
   }
   mat.dispose();
