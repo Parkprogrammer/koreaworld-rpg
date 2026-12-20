@@ -6,7 +6,7 @@
 
 제주에서 식사를 마친 시민이 일을 하고 서울로 이동해 지하철을 타고 귀가한다. 어느 화면으로 접속해도 같은 사람에게 같은 영수증과 남은 임금, 집, 소지품, 약속이 남아야 한다. 이 과정을 반복해서 확인할 수 있어야 PC판을 정식으로 연다. 여행과 날짜, 신의 권능, 사람을 바꾸는 규칙, 행정과 경제, 지도 전체가 범위에 든다. 번동은 변화를 재현하는 고정 검사 장소다.
 
-### 지금 실행하는 네 가지 경로
+### 지금 실행하는 경로
 
 | 경로 | 지금 할 수 있는 일 | 확인해야 할 경계 |
 |---|---|---|
@@ -127,6 +127,64 @@ npm run pc:slot:check
 - The original game offers continuation for a valid record younger than 12 hours. The actor, wallet, paid intervals, receipts, contacts and memories follow the body. Player XP, quest progress, discovery stamps, souvenir history and pending rewards travel separately from the body. On a return to Busan the city stamp and Haeundae Beach stamp keep the two first visits from paying twice. Account state, credentials, local preferences, picture files, server progress, journey codes, UI and exact vehicle physics remain separate.
 - For a second device, export to a new private file and transfer it yourself. Import there. Use a fresh file and reverse the process on the way back. Only a matching history advances an existing slot. When both devices have changed, use another empty slot. Never add two wallet balances or paid intervals together. Files have integrity checks and carry up to 128 prior session identifiers. Only use your own trusted files.
 - A concurrent local writer keeps a separate conflict file that can be imported to an empty slot. Each slot retains four previous generations. Use `status` to find the current file. The files can contain private locations and conversations in plain text. Keep them out of builds, logs, repositories and public folders. There is no account or cloud service. The deployed website never accesses these files.
+
+## Motion
+
+### PC에서 직접 조작하기
+
+로컬 게임과 언리얼 개발판은 아래처럼 역할을 나눈다. 선택한 세션 하나만 진행한다.
+
+| 명령 | 시뮬레이션 | 화면과 입력 |
+|---|---|---|
+| `pc:local` | 로컬 웹에서 전체 게임 실행 | 기존 웹 창에서 조작 |
+| `pc:link` | 로컬 웹이 생활, 경제, 이동을 계산 | 언리얼 카메라와 이동 입력을 연결한다. 집, 상점과 메뉴 결정은 원본 창에서 처리한다. |
+| `pc:drive` | Node가 기존 이동, 충돌, 비행, 차량, 도시 발견 규칙을 60 Hz로 실행 | Chromium 없이 언리얼을 조작한다. 생활 메뉴, 실내 활동, 결제와 온라인 계정은 이 경로에서 지원하지 않는다. |
+
+- `pc:drive`는 한국 표준시, 위치와 지형을 사용한다. 서울 캠퍼스와 17개 시도 출발점을 검사하며 `--lat`과 `--lon`으로 다른 좌표를 고를 수 있다. 도시마다 원본 지도와 인구, 교통의 자료 밀도가 다르다.
+- F로 승하차, G로 슈트 전환, WASD로 이동한다. 비행 중 Space로 상승하고 Ctrl로 하강한다. 카메라 입력이 끊기면 키를 놓고 시뮬레이션을 멈춘다. 새 모델은 [PC 모델 절차](../apps/unreal/README.md#art)를 따른다.
+- `--slot`을 쓰려면 먼저 `pc:local`로 시민 한 명을 저장한다. 위치나 시각을 직접 지정하는 검사와 분리한다. 발견 즉시, 그리고 움직임이 진행되는 동안 약 5초 간격과 정상 종료 때 로컬에 기록한다. 조작과 시뮬레이션이 멈추면 지급도 멈춘다. 비행은 저장한 고도와 방향에서 정지 상태로 재개한다. 지면과 장애물에 맞춰 보정될 수 있다.
+- 아래 명령은 저장소 루트에서 실행한다. [개발 입력](../apps/unreal/README.md#korea)을 먼저 준비해 언리얼에서 빌드하고 변환한다. `--client`는 그 결과로 만든 Development 실행 파일 경로다. 외부 세션 연결은 Shipping에서 꺼진다.
+
+### Direct PC controls
+
+Choose a single game session. Each mode owns its own clock and writes its own local session.
+
+| Command | Simulation | Display and input |
+|---|---|---|
+| `pc:local` | Entire local web game | Original web window |
+| `pc:link` | Local web life, economy and movement | UE camera and movement input. Use the source window for home, shop and menu decisions. |
+| `pc:drive` | Node runs the shared movement, collision, suit, vehicle and discovery rules at 60 Hz | Unreal input without Chromium. Life menus, interiors, payments and online accounts are outside this mode. |
+
+- `pc:drive` uses Korean time, real world coordinates and local terrain. The campus and 17 regional starting points are samples. Use `--lat` and `--lon` elsewhere. The original map, population and traffic coverage vary.
+- Use F to enter or leave a vehicle, G for the suit and WASD to move. Space ascends and Ctrl descends in flight. Loss of the control heartbeat releases the keys and pauses simulation. Follow [PC art](../apps/unreal/README.md#art) for replacements.
+- Start a resident in `pc:local` before using `--slot` in a drive. Omit explicit start positions and times in that case. The slot saves immediately on discovery, about every five simulation seconds and on a clean exit. Paused sessions do not earn rewards. Flight resumes hovering at the recorded altitude and orientation, subject to terrain and collision recovery.
+- Use the repository root. Prepare [national data](../apps/unreal/README.md#korea), build and bake with UE first. The `--client` option uses a packaged Development executable from this bake. Shipping disables the external session link.
+
+```sh
+npm run pc:drive -- --list
+npm run pc:drive -- --editor "$UE_EDITOR" --place busan --vehicle sedan_c --weather rain
+npm run pc:drive -- --client "$KOOP_CLIENT" --slot busan
+npm run test:pc-player -- --all
+npm run test:pc-vehicles
+npm run test:pc-city -- --all
+npm run test:pc-city -- --place seoul --crossings
+npm run test:pc-flight
+npm run test:pc-trip
+npm run pc:slot:check -- --motion
+npm run test:pc-motion
+```
+
+### 선택 사항인 공유 폴더 / Optional private folder
+
+- **같은 컴퓨터**에서는 `--slot` 이름만 맞춘다. 다른 기기에서는 각자 설정한 비공개 동기화 폴더를 `--exchange`로 지정할 수 있다. 게임이 직접 서버에 접속하지 않는다. 양쪽에서 같은 칸 이름으로 실행한다. 먼저 한 기기에서 정상 종료하고 폴더가 완전히 동기화된 뒤 다음 기기에서 시작한다. 공개 웹의 브라우저 기록은 읽거나 바꾸지 않는다.
+- 세션을 열 때 이어지는 이전 기록을 받고, 닫을 때 새 기록이 있으면 추가한다. 두 기기에서 따로 진행하거나 파일이 일부만 도착하면 중단한다. 폴더의 순번이 중복되면 기록을 지우지 말고 원하는 JSON을 `pc:slot -- import`로 비어 있는 새 칸에 각각 복원한다. 폴더의 기록은 자동 삭제하지 않는다. 백업 후 새 비공개 폴더로 옮길 수 있다.
+- **On one computer** use the same `--slot`. For another device, point `--exchange` to an existing private directory you already sync. The game does not contact a sync service. Use the same slot name on both devices. Close one session and let all files arrive before starting the other. Public web profiles remain untouched.
+- Opening imports a descendant and closing adds a changed snapshot. Missing turns or divergent histories stop the handoff. For duplicate turn numbers keep both files. Recover each chosen JSON with `pc:slot -- import` into an empty slot. The folder retains its history. After backing up, you can use a fresh private directory.
+
+```sh
+npm run pc:local -- --slot busan --exchange "$PRIVATE_FOLDER"
+npm run pc:drive -- --slot busan --exchange "$PRIVATE_FOLDER" --client "$KOOP_CLIENT"
+```
 
 ## Commands
 

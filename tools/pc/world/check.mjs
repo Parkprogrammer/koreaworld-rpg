@@ -72,6 +72,16 @@ try {
     assert.equal(frame.player.mode, mode);
     assert.equal(frame.player.position[0]+1000*frame.tile[0], after.x);
     assert.equal(frame.player.position[2]+1000*frame.tile[1], after.z);
+    if (mode === 'drive') {
+      assert.ok(frame.player.rig && Math.abs(frame.player.rig.spin) > .0001,'sample the driven wheels');
+      const packet = encodeFrame(frame,1,2);
+      assert.equal(packet.readUInt32LE(204),1);
+      if (capture) {
+        mkdirSync(capture,{ recursive:true });
+        writeFileSync(join(capture,'Drive.kwf'),packet);
+      }
+      console.log('Driven wheels',frame.player.rig);
+    }
     console.log('Input', mode, after.x, after.z, after.h, frame.player.vehicle);
   };
   console.log('Started', await state());
@@ -135,6 +145,18 @@ try {
     g.toggleCar(true);
   });
   await forward('drive');
+  await page.evaluate(() => {
+    const g = window.__game;
+    g.keys.add('KeyA');
+    g.keys.add('Space');
+    try { g.tick(8,1/60); }
+    finally { g.keys.delete('KeyA'); g.keys.delete('Space'); }
+  });
+  const turn = await page.evaluate(worldFrame);
+  assert.ok(Math.abs(turn.player.rig.steer) > .02);
+  assert.equal(turn.player.rig.brake,1);
+  if (capture) writeFileSync(join(capture,'Steer.kwf'),encodeFrame(turn,1,3));
+  console.log('Turning with brake',turn.player.rig);
   await page.evaluate(() => window.__game.setMode('fly'));
   await forward('fly');
   await page.evaluate(() => window.__game.setMode('walk'));

@@ -1,20 +1,23 @@
 // Small offline contract cases. The larger real game and province sweeps
 // live in check.mjs and survey.mjs.
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, writeFileSync, readFileSync, readdirSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync, readFileSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { worldFrame } from './frame.mjs';
-import { encodeFrame, frameSize, inputState, keys, publish } from './protocol.mjs';
+import { encodeFrame, frameSize, actorSize, inputState, keys, publish } from './protocol.mjs';
 import { locate, manifest, targets, validTile } from './terrain.mjs';
 import { regionQueue } from './link.mjs';
+import { unrealClient } from './unreal-client.mjs';
 import { bundle } from './region.mjs';
 import { Document } from '@gltf-transform/core';
 import { encodeMesh } from '../unreal.mjs';
 import { createHash } from 'node:crypto';
 import { actorFile, actorReference, checkArt, decodeActor } from './art.mjs';
+import { Matrix4, Euler, Quaternion, Vector3 } from 'three';
+import { makeSuit, setThrust, disposeSuit } from '../../../src/suit.js';
 
 assert.ok(targets.length >= 159);
 assert.equal(new Set(targets.map(t => t.province)).size,17);
@@ -47,13 +50,19 @@ assert.equal(crossing.actors[1][0],frame.actors[1][0]);
 assert.notEqual(crossing.actors[1][0],crossing.actors[2][0]);
 encodeFrame(crossing,1,3);
 assert.ok(!/private|unshared|not-shared/.test(JSON.stringify(frame)));
-assert.equal(bytes.length,frameSize+64*2);
+assert.equal(bytes.length,frameSize+actorSize*2);
 assert.equal(bytes.readFloatLE(32),-1200);
 assert.equal(bytes.readFloatLE(36),99900);
 assert.equal(bytes.readFloatLE(40),900);
 assert.equal(bytes.readFloatLE(44),-90);
 assert.equal(bytes.readFloatLE(60),1);
 assert.equal(bytes.readFloatLE(80),1);
+const launch = {...game.st, pos:{...game.st.pos}};
+const flying = v => worldFrame({...game, st:{ ...launch,mode:'fly',flyVel:v }});
+assert.equal(flying(new Vector3(0,90,0)).player.pitch,0);
+assert.equal(flying(new Vector3(0,90,0)).player.thrust,1);
+assert.equal(flying(new Vector3(50,0,0)).player.pitch,1.3);
+assert.equal(flying(new Vector3(0,0,15)).player.pitch,.5);
 const dark = worldFrame({ ...game,clockH:() => 22.25,env:{tod:'night',sun:{
   moon:{sunAlt:-33,sunAz:314,alt:26,az:86,frac:.75}}},weather:{
   mode:'snow', snowCover:.45, getWindVector:() => ({x:3,y:1,z:-7})} });
@@ -75,6 +84,29 @@ const driver = worldFrame({ ...game,st:{mode:'drive',car:{
 const hill = encodeFrame(driver,4,2);
 assert.equal(hill.readFloatLE(160),20);
 assert.equal(hill.readFloatLE(164),-10);
+const drive = structuredClone(driver);
+drive.player.rig = { steer:.4,spin:-2.3,brake:1 };
+const moving = encodeFrame(drive,4,3);
+assert.ok(Math.abs(moving.readFloatLE(192)-.4) < 1e-6);
+assert.ok(Math.abs(moving.readFloatLE(196)+2.3) < 1e-6);
+assert.equal(moving.readFloatLE(200),1);
+assert.equal(moving.readUInt32LE(204),1);
+for (const bad of [{steer:NaN},{spin:4},{brake:-.1}]) {
+  const wrong = structuredClone(drive);
+  Object.assign(wrong.player.rig,bad);
+  assert.throws(() => encodeFrame(wrong,4,3));
+}
+// The instance is lifted and tilted by a road plane. Ignoring those three
+// values made a stopped vehicle hover on one side of a sloped road.
+const tilt = new Matrix4().makeRotationFromEuler(new Euler(-.12,1.9,.21,'YXZ'));
+tilt.setPosition(0,.26,0);
+const parked = { ...car,slot:0,wp:.75,sa:.22,
+  im:{ instanceMatrix:{ array:tilt.elements },sigA:[5.125] } };
+const sample = encodeFrame(worldFrame({...game,traffic:{agents:[parked]}}),4,4);
+for (const [offset,value] of [[16,26],[20,-1.9*180/Math.PI],[64,-.12*180/Math.PI],
+  [68,-.21*180/Math.PI],[72,1.5*Math.PI],[76,.22]])
+  assert.ok(Math.abs(sample.readFloatLE(frameSize+offset)-value) < .00001);
+assert.equal(sample.readUInt32LE(frameSize+80),5);
 game.st.pos.x = 0;
 game.npc.active.unshift({ ...person });
 const moved = worldFrame(game);
@@ -82,6 +114,7 @@ assert.deepEqual(moved.tile,[0,0]);
 assert.equal(moved.actors[2][0],frame.actors[1][0]);
 assert.equal(moved.actors[2][3],-12);
 for (const damage of [
+  f => { f.player.thrust = .4; }, f => { f.player.thrust = NaN; },
   f => { f.camera.quaternion[1] = NaN; }, f => { f.camera.quaternion[3] = 0; },
   f => { f.camera.aspect = 0; }, f => { f.player.position[2] = Infinity; },
   f => { f.actors[0][8] = 0; }, f => { f.actors[0][3] = NaN; },
@@ -144,6 +177,27 @@ try {
   await queue.update(frame);
   assert.equal(built.length,19);
   assert.throws(() => regionQueue(folder,null,-1));
+  // Keep the editor project argument away from a cooked Development game.
+  const editor=join(folder,'UnrealEditor'), client=join(folder,'KOOPWorld.exe');
+  writeFileSync(editor,'');
+  writeFileSync(client,'');
+  const fromEditor=unrealClient({editor});
+  assert.ok(fromEditor.args[0].endsWith('KOOPWorld.uproject'));
+  assert.deepEqual(fromEditor.args.slice(1),['-game','-KoopLink','-windowed']);
+  const gameArgs=['-KoopLink','-windowed'];
+  assert.deepEqual(unrealClient({client}),{exe:client,args:gameArgs});
+  const win=join(folder,'KOOPWorld','Binaries','Win64');
+  mkdirSync(win,{recursive:true});
+  writeFileSync(join(win,'KOOPWorld.exe'),'');
+  assert.equal(unrealClient({client}).exe,join(win,'KOOPWorld.exe'));
+  const mac=join(folder,'KOOPWorld.app'), app=join(mac,'Contents','MacOS');
+  mkdirSync(app,{recursive:true});
+  writeFileSync(join(app,'KOOPWorld'),'');
+  assert.deepEqual(unrealClient({client:mac}),{exe:join(app,'KOOPWorld'),args:gameArgs});
+  assert.throws(()=>unrealClient({editor,client}),/exactly/);
+  assert.throws(()=>unrealClient({web:true,client}),/exactly/);
+  assert.throws(()=>unrealClient({client:editor}),/Development/);
+  assert.throws(()=>unrealClient({client:join(folder,'KOOPWorld-Linux-Shipping')}),/Development/);
   // Real Node encoder to the same header-only C++ readers used in UE.
   const doc = new Document();
   const attr = doc.createAccessor().setBuffer(doc.createBuffer()).setType('VEC3')
@@ -174,6 +228,45 @@ try {
   execFileSync(process.env.CXX || 'c++',['-std=c++20','-O1','-Wall','-Wextra','-Werror',...flags,cpp,'-o',exe]);
   const output = execFileSync(exe,[kwf,kwr],{ encoding:'utf8' });
   assert.match(output,/tile -1,0 faces 1 traffic 1 people 1/);
+  for (const [offset,bad] of [[192,0x7fc00000],[196,0x7f800000],[200,0xbf800000],[204,1],
+    [208,0x7fc00000],[208,0x3f000000],[frameSize+64,0x7fc00000],[frameSize+76,0x7fc00000],[frameSize+80,32]]) {
+    const damaged = Buffer.from(sample);
+    damaged.writeUInt32LE(bad,offset);
+    writeFileSync(kwf,damaged);
+    assert.throws(() => execFileSync(exe,[kwf,kwr]),{status:3});
+  }
+  writeFileSync(kwf,moving);
+  const rotor = execFileSync(exe,[kwf,kwr],{encoding:'utf8'}).split('wheel ')[1].trim().split(',').map(Number);
+  const q = new Quaternion().setFromEuler(new Euler(-2.3,.4,0,'YXZ'));
+  const native = new Quaternion(...rotor);
+  const axis = v => new Vector3(-v.z,v.x,v.y);
+  const suit=makeSuit();
+  for (const speed of [0,20,60,1000]) {
+    const f = flying(new Vector3(0,0,speed));
+    assert.equal(f.player.model,'sky_suit');
+    f.frame=341;
+    const payload = encodeFrame(f,1,10);
+    writeFileSync(kwf,payload);
+    const [sy,sw,w,l,r] = execFileSync(exe,[kwf,kwr],{encoding:'utf8'}).split('flight ')[1].split(',').map(Number);
+    const k = Math.min(1,speed/60);
+    setThrust(suit,.3+.7*k,f.frame/60);
+    const [left,right]=suit.userData.flames;
+    assert.ok(Math.abs(w-left.scale.x)<1e-5);
+    assert.ok(Math.abs(l*.64-left.scale.y)<1e-5 && Math.abs(r*.64-right.scale.y)<1e-5,
+      JSON.stringify({speed,sy,sw,w,l,r,expected:[left.scale.y/.64,right.scale.y/.64]}));
+    const hinge=new Quaternion(0,sy,0,sw);
+    for(const side of [-.18,.18]) {
+      const hand=new Vector3(.03,-.71,.08);
+      const atRest=axis(hand.clone().applyEuler(new Euler(.25,0,side)));
+      const original=axis(hand.clone().applyEuler(new Euler(.25+.2*k,0,side)));
+      assert.ok(atRest.applyQuaternion(hinge).distanceTo(original)<1e-5);
+    }
+  }
+  disposeSuit(suit);
+  for (const basis of [[1,0,0],[0,1,0],[0,0,1]]) {
+    const v = new Vector3(...basis), expected = axis(v.clone().applyQuaternion(q));
+    assert.ok(axis(v).applyQuaternion(native).distanceTo(expected) < .00001);
+  }
   const home = { ...frame, actors:[], player:{ ...frame.player, inside:true },
     room:{ serial:3, ambient:.55,lights:[[1,2,3,.1,.8,1,2,3]] } };
   assert.throws(() => encodeFrame({ ...home, room:null },1,3));

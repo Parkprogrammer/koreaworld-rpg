@@ -13,7 +13,8 @@ import { regions,residents } from './nation.mjs';
 import { openGame } from './session.mjs';
 import { launchLocal } from './checkpoint.mjs';
 import { openSlot } from './slots.mjs';
-import { JOURNEY } from './progress.mjs';
+import { openPlaySlot } from './exchange.mjs';
+import { JOURNEY,FLIGHT } from './progress.mjs';
 import { REWARD } from '../../../public/journey/city-discovery.js';
 
 const root=mkdtempSync(join(tmpdir(),'KO-OP handoff '));
@@ -31,7 +32,7 @@ initial.setItem(ACTIVE,resident.uuid);
 const {lat,lon}=resident.anchors.home;
 const expectedWon=432100+REWARD.arrive[1]+REWARD.spot[1];
 const expectedXp=123+REWARD.arrive[0]+REWARD.spot[0];
-let firstStamp;
+let firstStamp,native,hover;
 initial.setItem(RESUME,JSON.stringify({u:resident.uuid,nm:resident.displayName,
   pl:resident.district,h:12.5,t:now,lat,lon}));
 initial.setItem(QUEST,JSON.stringify({won:432100,xp:123}));
@@ -39,8 +40,15 @@ noteAdvance(10320,initial,'day-test',[[8,9]]);
 logSpend('☕','동네 카페',3000,now,initial);
 
 let browser;
+async function closeTab(page) {
+  // An ordinary window close asks the document to unload. Playwright's
+  // default hard close may destroy a busy WebGL renderer before pagehide.
+  await Promise.all([page.waitForEvent('close'),page.close({runBeforeUnload:true})]);
+}
+
 async function visit(slot,byTab) {
-  const server=await openGame();
+  const server=await openGame(process.env.KOOP_TEST_PACK);
+  const origin=JSON.parse(slot.rows[RESUME]);
   let page;
   try {
     const session=await launchLocal(browser,server.url,slot,
@@ -58,6 +66,12 @@ async function visit(slot,byTab) {
     const label=await page.locator('#start').innerText();
     assert.match(label,/이어서 살기/);
     assert.ok(label.includes(resident.displayName));
+    const boot=await page.evaluate(({lat,lon})=>{
+      const {st,manifest:{origin:o}}=window.__game;
+      return Math.hypot(st.pos.x-(lon-o.lon)*o.kx,st.pos.z-(o.lat-lat)*o.kz);
+    },origin);
+    console.log('Initial position error',boot,'m');
+    assert.ok(boot<.1);
     await page.evaluate(()=>{
       window.__game.env.setQuality('low');
       window.__game.renderer.setPixelRatio(.25);
@@ -67,6 +81,16 @@ async function visit(slot,byTab) {
       getComputedStyle(document.querySelector('#loading')).display==='none');
     if (await page.locator('#uc-skip').isVisible()) await page.click('#uc-skip');
     await page.waitForFunction(id=>window.__game.npc?.life?.n?.uuid===id,resident.uuid);
+    if (hover) {
+      const pose=await page.evaluate(()=>{
+        const {mode,pos,flyVel,yaw}=window.__game.st;
+        return {mode,alt:pos.y,speed:flyVel.length(),yaw};
+      });
+      assert.equal(pose.mode,'fly');
+      assert.ok(Math.abs(pose.alt-hover.alt)<.01 && pose.speed<.01);
+      assert.ok(Math.abs(pose.yaw-hover.yaw)<.001);
+      console.log('Resumed above Busan',pose);
+    }
     await page.waitForFunction(key=>window.__game.quests?.state?.xp>=key,expectedXp);
     await page.waitForFunction(key=>JSON.parse(localStorage.getItem(key)||'{}').cities?.['부산'],JOURNEY);
     // A regenerated arrival might otherwise be queued just after checking
@@ -86,7 +110,7 @@ async function visit(slot,byTab) {
     assert.equal(info.xp,expectedXp);
     console.log('Resumed a Busan resident',info,byTab?'close tab':'close sidecar');
     // Test both the user closing the tab and the UE process exiting.
-    if (byTab) await page.close();
+    if (byTab) await closeTab(page);
     await session.finish();
     assert.deepEqual(errors,[]);
     const rows=slot.rows;
@@ -103,6 +127,16 @@ async function visit(slot,byTab) {
     else assert.deepEqual(stamps,firstStamp);
     const delta=JSON.parse(rows[RESUME]);
     assert.ok(Math.hypot((delta.lat-lat)*111000,(delta.lon-lon)*91000)<50);
+    if (native) {
+      const error=Math.hypot((delta.lat-native.lat)*111000,(delta.lon-native.lon)*91000);
+      console.log('Distance from last native fix',error,'m');
+      assert.ok(error<.1);
+      const airborne=JSON.parse(rows[FLIGHT]);
+      assert.ok(Math.abs(airborne.alt-hover.alt)<.01);
+    } else {
+      assert.ok(Math.hypot((delta.lat-origin.lat)*111000,(delta.lon-origin.lon)*91000)<.1);
+      assert.equal(rows[FLIGHT],undefined);
+    }
     console.log('After pagehide',delta.h,Math.round(Math.hypot((delta.lat-lat)*111000,(delta.lon-lon)*91000)),'m');
   } finally {
     await page?.context().close();
@@ -124,7 +158,7 @@ async function refusePartialSnapshot(slot) {
         event.preventDefault();
       });
     },QUEST);
-    await page.close();
+    await closeTab(page);
     await assert.rejects(session.finish(),/Incomplete body snapshot/);
     assert.equal(slot.revision,before);
     console.log('[PASS] A cancelled flush leaves the previous slot intact');
@@ -137,18 +171,42 @@ async function refusePartialSnapshot(slot) {
 try {
   browser=await chromium.launch({executablePath:process.env.CHROME_PATH||undefined,
     args:['--use-gl=angle','--use-angle=swiftshader-webgl','--enable-unsafe-swiftshader']});
-  const left=await openSlot('web',root);
+  const across=process.argv.includes('--motion');
+  const open=device=>openPlaySlot('부산',root,join(root,device));
+  const left=across?await open('web'):await openSlot('web',root);
   await left.save(sampleStorage(initial));
   await visit(left,true);
-  const go=join(root,'go.json'),back=join(root,'back.json');
-  left.exportTo(go);
-  const right=await openSlot('pc',root);
-  await right.importFrom(go);
-  await visit(right,false);
-  right.exportTo(back);
-  await left.importFrom(back);
-  assert.equal(left.revision,right.revision);
-  await refusePartialSnapshot(left);
+  if (across) {
+    assert.equal(await left.finishExchange(),'published');
+    const right=await open('pc');
+    assert.equal(right.exchangeOnOpen,'received');
+    const {travel}=await import('./test-trip.mjs');
+    const trip=await travel(right,root,Date.now());
+    assert.deepEqual([trip.won,trip.xp],[0,0]);
+    native=trip.after;
+    hover=trip.flight;
+    console.log('Independent movement',trip.horizontal,'m without a browser renderer');
+    assert.equal(await right.finishExchange(),'published');
+    const home=await open('web');
+    assert.equal(home.revision,right.revision);
+    await visit(home,false);
+    assert.equal(await home.finishExchange(),'published');
+    const pc=await open('pc');
+    assert.equal(home.revision,pc.revision);
+    assert.equal(JSON.parse(pc.rows[FLIGHT]).alt,hover.alt);
+    await refusePartialSnapshot(home);
+    console.log('[PASS] Web to PC to web to PC through one private folder');
+  } else {
+    const go=join(root,'go.json'),back=join(root,'back.json');
+    left.exportTo(go);
+    const right=await openSlot('pc',root);
+    await right.importFrom(go);
+    await visit(right,false);
+    right.exportTo(back);
+    await left.importFrom(back);
+    assert.equal(left.revision,right.revision);
+    await refusePartialSnapshot(left);
+  }
   console.log('[PASS] Two local game origins, same body, location, wallet and paid interval');
 } finally {
   await browser?.close();

@@ -3,14 +3,14 @@
 import { randomInt } from 'node:crypto';
 import { mkdtempSync, mkdirSync, readFileSync, statSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve, basename } from 'node:path';
+import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { spawn } from 'node:child_process';
+import { launchUnreal,unrealClient } from './unreal-client.mjs';
 import { parseArgs } from 'node:util';
 import { setTimeout as delay } from 'node:timers/promises';
 import { openGame } from './session.mjs';
 import { launchLocal } from './checkpoint.mjs';
-import { openSlot } from './slots.mjs';
+import { openPlaySlot } from './exchange.mjs';
 import { worldFrame } from './frame.mjs';
 import { buildRegion, bundle } from './region.mjs';
 import { installRooms, readRoom } from './rooms.mjs';
@@ -101,6 +101,8 @@ export function connect(page, folder, queue) {
     } catch (e) { if (!['ENOENT','EBUSY','EACCES'].includes(e.code)) throw e; }
     const frame = await page.evaluate(worldFrame);
     if (frame && !installed) {
+      const { driverReferences } = await import('./models.mjs');
+      await page.evaluate(refs => { window.__koopWheelRefs = refs; },await driverReferences());
       await page.evaluate(installRooms);
       installed = true;
     }
@@ -140,15 +142,15 @@ export function connect(page, folder, queue) {
 }
 
 async function run() {
-  const { values: { pack, editor, radius, web, slot } } = parseArgs({ options: { pack: { type:'string' },
-    web:{type:'boolean'},slot:{type:'string'},
+  const { values: { pack, editor, client, radius, web, slot, exchange } } = parseArgs({ options: { pack: { type:'string' },
+    web:{type:'boolean'},slot:{type:'string'},exchange:{type:'string'},
+    client:{type:'string'},
     editor: { type:'string' }, radius: { type:'string', default:'1' } } });
-  if (web && editor) throw Error('Choose web or the Unreal link');
+  const target=unrealClient({editor,client,web});
   if (pack!==undefined && slot!==undefined) throw Error('Slots require the local build');
   if (!/^\d{1,4}$/.test(radius) || +radius > 1000) throw Error('Use a radius in kilometres within the atlas');
-  if (editor && (!/^UnrealEditor(\.exe)?$/.test(basename(editor)) || !statSync(editor).isFile()))
-    throw Error('Pass the path to UnrealEditor');
-  const save=slot===undefined ? undefined : await openSlot(slot);
+  const save=await openPlaySlot(slot,exchange);
+  if (save?.exchangeOnOpen) console.log('교환 폴더 / Exchange',save.exchangeOnOpen);
   const { url,close } = await openGame(pack);
   const folder = mkdtempSync(join(tmpdir(), 'KO-OP-'));
   const regions = join(folder,'Regions');
@@ -170,12 +172,13 @@ async function run() {
     if (!web) console.log('로컬 임시 세션 / Local temporary session', folder);
     console.log('게임을 시작하세요. / Start the game in the local window.');
     if (!web) stream = connect(page,folder,queue);
-    if (editor) {
-      const project = fileURLToPath(new URL('../../../apps/unreal/KOOPWorld.uproject', import.meta.url));
-      native = spawn(resolve(editor), [project,'-game','-KoopLink','-windowed'], {
-        env: { ...process.env, KOOP_LINK: folder, KOOP_RADIUS: String(Number(radius)) }, stdio: 'inherit' });
+    if (target) {
+      native = launchUnreal(target,folder,radius);
       native.once('error',e => { fault = e; stop(); });
-      native.once('exit',code => { if (code) fault = Error('Unreal exited ' + code); stop(); });
+      native.once('exit',(code,signal) => {
+        if (!done && (signal || code!==0)) fault = Error('Unreal exited ' + (signal||code));
+        stop();
+      });
     }
     while (!done) {
       const start = performance.now();
@@ -190,7 +193,11 @@ async function run() {
     if (native?.exitCode === null) native.kill();
     await stream?.release().catch(() => {});
     let saveError;
-    try { await session?.finish(); }
+    try {
+      await session?.finish();
+      if (session && !fault && save?.finishExchange)
+        console.log('교환 폴더 / Exchange',await save.finishExchange());
+    }
     catch (error) { saveError=error; }
     await browser?.close().catch(() => {});
     close();

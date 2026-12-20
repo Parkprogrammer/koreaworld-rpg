@@ -3,10 +3,12 @@
 import { isDeepStrictEqual } from 'node:util';
 import { MAX_JSON,validate } from '../../../public/journey/save-code.js';
 import { SHELF } from '../../../public/journey/shelf-core.js';
-import { captureLife,lifeKeys,parseGameRecord,QUEST } from '../life-state.mjs';
+import { captureLife,lifeKeys,parseGameRecord,QUEST,RESUME,ACTIVE } from '../life-state.mjs';
 
 export const JOURNEY='koreaCityStamps', PENDING=JOURNEY+':held';
-export const slotKeys=Object.freeze([...lifeKeys,JOURNEY,PENDING]);
+// Private to the local playtest. No extra record on the public site.
+export const FLIGHT='koop.flight.v1';
+export const slotKeys=Object.freeze([...lifeKeys,JOURNEY,PENDING,FLIGHT]);
 const count=n=>Number.isSafeInteger(n)&&n>=0;
 const map=x=>x && typeof x==='object' && !Array.isArray(x);
 const text=x=>typeof x==='string'&&x.length<=512;
@@ -42,8 +44,17 @@ function held(rows) {
     throw Error('Invalid pending journey reward');
 }
 
+function flight(f,rows) {
+  const c=rows[RESUME] && parseGameRecord(rows[RESUME]);
+  if (!c || !fields(f,['v','u','lat','lon','alt','yaw','camYaw','camPitch']) ||
+      f.v!==1 || !f.u || f.u!==rows[ACTIVE] || f.u!==c.u || f.lat!==c.lat || f.lon!==c.lon ||
+      ![f.alt,f.yaw,f.camYaw,f.camPitch].every(Number.isFinite) ||
+      f.alt< -500 || f.alt>5000 || Math.abs(f.yaw)>Math.PI || Math.abs(f.camYaw)>Math.PI ||
+      Math.abs(f.camPitch)>Math.PI/2) throw Error('Invalid flight continuation');
+}
+
 export function checkPlayer(player) {
-  if (!fields(player,['quest','journey','pending'])) throw Error('Invalid player state');
+  if (!fields(player,['quest','journey','pending','flight'])) throw Error('Invalid player state');
   if (player.quest!==undefined && (!map(player.quest) ||
       !Object.entries(player.quest).every(([k,v])=>validQuest(k,v)))) throw Error('Unexpected quest state');
   if (player.journey!==undefined) journey(player.journey);
@@ -52,7 +63,7 @@ export function checkPlayer(player) {
 }
 
 export async function captureProgress(records) {
-  const {[JOURNEY]:history,[PENDING]:pending,...rows}=records;
+  const {[JOURNEY]:history,[PENDING]:pending,[FLIGHT]:pose,...rows}=records;
   const player={};
   if (rows[QUEST]!==undefined) {
     const q=parseGameRecord(rows[QUEST]);
@@ -62,6 +73,10 @@ export async function captureProgress(records) {
   }
   if (history!==undefined) player.journey=parseGameRecord(history);
   if (pending!==undefined) player.pending=parseGameRecord(pending);
+  if (pose!==undefined) {
+    player.flight=parseGameRecord(pose);
+    flight(player.flight,rows);
+  }
   checkPlayer(player);
   return {life:await captureLife(rows),player};
 }
@@ -71,6 +86,10 @@ export function restoreProgress({life,player}) {
   if (player.quest) rows[QUEST]=JSON.stringify({...player.quest,...JSON.parse(rows[QUEST]||'{}')});
   if (player.journey) rows[JOURNEY]=JSON.stringify(player.journey);
   if (player.pending) rows[PENDING]=JSON.stringify(player.pending);
+  if (player.flight!==undefined) {
+    flight(player.flight,rows);
+    rows[FLIGHT]=JSON.stringify(player.flight);
+  }
   if (Object.entries(rows).reduce((n,[k,v])=>n+k.length+v.length,0)>5_242_880)
     throw Error('Slot exceeds the browser storage limit');
   return rows;

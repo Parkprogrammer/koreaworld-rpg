@@ -1,10 +1,11 @@
 // Temporary, synthetic saves only. No access to a player's data directory.
 import assert from 'node:assert/strict';
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync, mkdirSync, copyFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { QUEST, PHONE, ACTIVE } from '../life-state.mjs';
 import { openSlot,openTransfer } from './slots.mjs';
+import { openPlaySlot } from './exchange.mjs';
 import { JOURNEY,PENDING } from './progress.mjs';
 
 const root=mkdtempSync(join(tmpdir(),'KO-OP slots '));
@@ -89,5 +90,52 @@ try {
   }
   writeFileSync(c.latest,'{"partial":');
   await assert.rejects(profile('복구'));
+  await assert.rejects(openPlaySlot(undefined,root,root),/PRIVATE_DIRECTORY/);
+  await assert.rejects(openPlaySlot('seoul',file('bad'),root),/PRIVATE_DIRECTORY/);
+  const shared=join(root,'private'), replica=join(root,'offline');
+  mkdirSync(shared);
+  mkdirSync(replica);
+  const open=(device,folder=shared)=>openPlaySlot('부산',folder,join(root,'device-'+device));
+  const web=await open('web');
+  assert.equal(web.exchangeOnOpen,'current');
+  await web.save(wallet(15000));
+  assert.equal(await web.finishExchange(),'published');
+  const pc=await open('pc');
+  assert.equal(pc.exchangeOnOpen,'received');
+  assert.equal(balance(pc),15000);
+  for(let i=0;i<8;i++) await pc.save(wallet(15000-100*i));
+  assert.equal(await pc.finishExchange(),'published');
+  const back=await open('web');
+  assert.equal(balance(back),14300);
+  assert.equal(await back.finishExchange(),'current');
+  const history=join(shared,'KO-OP-부산'), away=join(replica,'KO-OP-부산');
+  const list=()=>readdirSync(history).sort();
+  assert.equal(list().length,2);
+  mkdirSync(away);
+  const mirror=name=>copyFileSync(join(history,name),join(away,name));
+  // Another device may receive the latest file before the older one.
+  mirror(list()[1]);
+  await assert.rejects(open('laptop',replica),/Incomplete/);
+  mirror(list()[0]);
+  const laptop=await open('laptop',replica);
+  await laptop.save(wallet(13000));
+  await laptop.finishExchange();
+  // Both players started at the same point. Do not add up their money.
+  await pc.save(wallet(14100));
+  await pc.finishExchange();
+  await back.save(wallet(14200));
+  await assert.rejects(back.finishExchange(),/Different play histories/);
+  assert.equal(balance(await profile('부산','device-web')),14200);
+  assert.equal(balance(await open('pc')),14100);
+  // A file service delivering two versions of turn three cannot overwrite
+  // either. A new device must refuse to pick a winner automatically.
+  const fork=readdirSync(away).sort().at(-1);
+  assert.notEqual(fork,list()[2]);
+  copyFileSync(join(away,fork),join(history,fork));
+  assert.equal(list().length,4);
+  await assert.rejects(open('laptop'),/conflicting/);
+  assert.equal(balance(await profile('부산','device-laptop')),13000);
+  assert.equal(balance(await profile('부산','device-pc')),14100);
+  console.log('[PASS] Private folder return trip, out-of-order copies and concurrent offline sessions');
   console.log('[PASS] Slot return trip, long session, divergent edits, same-device race, private fields and interrupted save');
 } finally { rmSync(root,{recursive:true,force:true}); }
