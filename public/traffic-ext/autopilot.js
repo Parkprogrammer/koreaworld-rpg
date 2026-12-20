@@ -340,6 +340,17 @@ export function createAutopilot(X) {
     }
     return best;
   }
+  // On an undivided road the opposing side can gain our inside lane.
+  // Keep the line of the through lanes across the change of numbering.
+  function insideDrop(e, n) {
+    if (!n || e.v !== n.u || e.ow || e.sep || n.ow || n.sep || e.ys || n.ys ||
+        e.laneRoutes || n.laneRoutes || e.dx1 * n.dx0 + e.dz1 * n.dz0 < .985 ||
+        !(e.hd?.ln?.facing?.n < n.hd?.ln?.facing?.n) || X.laneCount(e) !== X.laneCount(n) + 1) return false;
+    // A kerb-side lane drop keeps the first centre in place.
+    const w = wid(), target = X.laneOff(n, 0, w, 0);
+    const left = X.laneOff(e, 0, w, e.L), right = X.laneOff(e, 1, w, e.L);
+    return right > left + w && abs(right - target) < abs(left - target);
+  }
   function wantLane(i) { const t = turnAt(i), n = X.laneCount(E(i)), w = wantLane0(i); return fitLane(E(i), busFit(E(i), w, w === n - 1 && (t === 2 || AP.dest && i >= AP.path.length - 2 || (E(i + 1) && E(i + 1).L - OFF(i + 1) < 70 && turnAt(i + 1) === 2)) && E(i).L - (i === AP.k ? AP.s : OFF(i)) < 60)); }
   function wantLane0(i) {
     const e = E(i), n = X.laneCount(e), t = turnAt(i);
@@ -353,6 +364,10 @@ export function createAutopilot(X) {
     if (t === 1) return 0;
     if (t === 2) return n - 1;
     const t2 = E(i + 1) && E(i + 1).L - OFF(i + 1) < 70 ? turnAt(i + 1) : 0;
+    // Signal at the usual turn-planning distance. The gap check is
+    // still required before changing lanes, even with a left turn ahead.
+    if (i === AP.k && e.L - AP.s < 70 && (t2 === 1 || AP.lane === 0) &&
+        insideDrop(e, E(i + 1)) && canPass(e, 1)) return 1;
     if (t2 === 1) return 0;
     if (t2 === 2) return n - 1;
     AP.wm = 0; // 회전,도착이 없는 직진 구간의 평소 차로(꼭 가야 하는 차로는 아니다)
@@ -369,6 +384,7 @@ export function createAutopilot(X) {
   }
   // 간선 i(i > k)에 들어설 때의 차로: 돈 쪽 가장자리, 직진은 이어 받는다.
   function linkedLane(e, n, l) {
+    if (l > 0 && insideDrop(e, n) && canPass(n, l - 1)) return l - 1;
     const k = incoming(e, n, l);
     return k < 0 ? -1 : fitLane(n, busFit(n, e.laneRoutes[k][1], false));
   }
