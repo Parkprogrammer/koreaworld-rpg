@@ -47,6 +47,7 @@
     "test:pc-vehicles": "node tools/pc/world/test-vehicles.mjs",
     "test:pc-motion": "node tools/pc/world/compare-motion.mjs",
     "test:pc-trip": "node tools/pc/world/test-trip.mjs",
+    "test:pc-energy": "node tools/pc/world/test-energy.mjs",
     "test:unreal": "node tools/pc/python.mjs apps/unreal/BuildTools/tests.py && node tools/pc/python.mjs apps/unreal/BuildTools/shaders.py && node tools/pc/python.mjs apps/unreal/BuildTools/prepare.py verify",
     "ue:doctor": "node tools/pc/python.mjs apps/unreal/BuildTools/prepare.py doctor",
     "pc:export": "node tools/pc/export.mjs",

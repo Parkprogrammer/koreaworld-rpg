@@ -4,11 +4,12 @@ import { isDeepStrictEqual } from 'node:util';
 import { MAX_JSON,validate } from '../../../public/journey/save-code.js';
 import { SHELF } from '../../../public/journey/shelf-core.js';
 import { captureLife,lifeKeys,parseGameRecord,QUEST,RESUME,ACTIVE } from '../life-state.mjs';
+import { energyKeys,checkEnergy } from './energy.mjs';
 
 export const JOURNEY='koreaCityStamps', PENDING=JOURNEY+':held';
 // Private to the local playtest. No extra record on the public site.
 export const FLIGHT='koop.flight.v1';
-export const slotKeys=Object.freeze([...lifeKeys,JOURNEY,PENDING,FLIGHT]);
+export const slotKeys=Object.freeze([...lifeKeys,JOURNEY,PENDING,FLIGHT,...energyKeys]);
 const count=n=>Number.isSafeInteger(n)&&n>=0;
 const map=x=>x && typeof x==='object' && !Array.isArray(x);
 const text=x=>typeof x==='string'&&x.length<=512;
@@ -54,7 +55,8 @@ function flight(f,rows) {
 }
 
 export function checkPlayer(player) {
-  if (!fields(player,['quest','journey','pending','flight'])) throw Error('Invalid player state');
+  if (!fields(player,['quest','journey','pending','flight','energy'])) throw Error('Invalid player state');
+  if (player.energy!==undefined) checkEnergy(player.energy);
   if (player.quest!==undefined && (!map(player.quest) ||
       !Object.entries(player.quest).every(([k,v])=>validQuest(k,v)))) throw Error('Unexpected quest state');
   if (player.journey!==undefined) journey(player.journey);
@@ -65,6 +67,10 @@ export function checkPlayer(player) {
 export async function captureProgress(records) {
   const {[JOURNEY]:history,[PENDING]:pending,[FLIGHT]:pose,...rows}=records;
   const player={};
+  for (const key of energyKeys) if (rows[key]!==undefined) {
+    (player.energy??={})[key]=parseGameRecord(rows[key]);
+    delete rows[key];
+  }
   if (rows[QUEST]!==undefined) {
     const q=parseGameRecord(rows[QUEST]);
     if (!map(q)) throw Error('Invalid quest state');
@@ -83,6 +89,10 @@ export async function captureProgress(records) {
 
 export function restoreProgress({life,player}) {
   const rows={...life.rows};
+  if (player.energy!==undefined) {
+    checkEnergy(player.energy);
+    for (const [key,v] of Object.entries(player.energy)) rows[key]=JSON.stringify(v);
+  }
   if (player.quest) rows[QUEST]=JSON.stringify({...player.quest,...JSON.parse(rows[QUEST]||'{}')});
   if (player.journey) rows[JOURNEY]=JSON.stringify(player.journey);
   if (player.pending) rows[PENDING]=JSON.stringify(player.pending);

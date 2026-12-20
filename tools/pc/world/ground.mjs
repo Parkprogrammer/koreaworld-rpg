@@ -2,7 +2,7 @@
 // the game. Never project collision from a decorative PC replacement mesh.
 import { readFileSync } from 'node:fs';
 import { CHUNK_SIZE, TERRAIN_TILE_SIZE as S } from '../../../src/chunk-format.js';
-import { ChunkCollider, createDeckSampler, decodeSurfaceTile, initTerrainOverview, n3, pickY, sampleTri, segProj } from '../../../src/streamer.js';
+import { ChunkCollider, createDeckSampler, decodeSurfaceTile, initTerrainOverview, createRoadQueries, pickY, sampleTri } from '../../../src/streamer.js';
 import { cgcFloorAt } from '../../../src/cheonggyecheon.js';
 import { manifest, openMap, validTile } from './terrain.mjs';
 import { localWorker } from './local-worker.mjs';
@@ -94,50 +94,14 @@ export async function openGround() {
       const hit=pickY(ground,collider.roadAt(x,z,y+step,y),y);
       return Math.max(ground,pickY(hit,deckHeightAt(x,z,y,step),y));
     }
-    // The display streamer's nearestRoad closes over its WebGL cache.
-    // Search the worker's road segments in the same order using its projector.
-    function road(x,z,range=60) {
-      let near=null;
-      n3((dx,dz)=>{
-        const key=(Math.floor(x/CHUNK_SIZE)+dx)+','+(Math.floor(z/CHUNK_SIZE)+dz);
-        for (const {c,pts,w} of chunks.get(key)?.rs || []) {
-          if (c>5) continue;
-          for(let i=1;i<pts.length;i++) {
-            const [a,b]=pts[i-1], [d,e]=pts[i];
-            const [,rx,rz,r2]=segProj(x,z,a,b,d,e);
-            if (r2 < range*range) {
-              near={x:rx,z:rz,yaw:Math.atan2(a-d,b-e),width:w};
-              range=Math.sqrt(r2);
-            }
-          }
-        }
-      });
-      return near;
-    }
     const streamer={
       korea:map.korea,deckHeightAt,
       get committedCount(){ return revision; },
       isChunkLoaded:(tx,tz)=>chunks.has(tx+','+tz),
       hasTerrainAt:(x,z)=>!!tileAt(x,z),
-      roadsOfChunk:(tx,tz,allowMissing)=>chunks.get(tx+','+tz)?.rs ?? (allowMissing ? null : []),
-      *roadWaysAround(x,z,r) {
-        for(let j=Math.floor((z-r)/CHUNK_SIZE);j<=Math.floor((z+r)/CHUNK_SIZE);j++)
-          for(let i=Math.floor((x-r)/CHUNK_SIZE);i<=Math.floor((x+r)/CHUNK_SIZE);i++)
-            yield* chunks.get(i+','+j)?.rs || [];
-      },
-      roadSegsAround(x,z,r=80,maxC=5) {
-        const result=[];
-        for (const {c,w,pts} of streamer.roadWaysAround(x,z,r)) if (c<=maxC)
-          for (let i=1;i<pts.length;i++) {
-            const [ax,az]=pts[i-1], [bx,bz]=pts[i];
-            if (Math.min(ax,bx)<=x+r && Math.max(ax,bx)>=x-r &&
-              Math.min(az,bz)<=z+r && Math.max(az,bz)>=z-r)
-              result.push({c,w,ax,az,bx,bz});
-          }
-        return result;
-      }
+      ...createRoadQueries(chunks)
     };
-    return { load,close,heightAt,surfaceAt,collider,road,ready:streamer.hasTerrainAt,chunks,tiles,
+    return { load,close,heightAt,surfaceAt,collider,ready:streamer.hasTerrainAt,chunks,tiles,
       streamer,coverAt,observerHeight };
   } catch(e) {
     close();

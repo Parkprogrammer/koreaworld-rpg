@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
 import { seedOf,swap } from '../../../public/god/body.js';
+import { FUEL,BATT } from '../../../public/app-ext/fleet.js';
 import { planAt } from '../../../public/npc/core.js';
 import { noteAdvance,paidIv,slotReward } from '../../../public/npc/life-pay.js';
 import { logSpend } from '../../../public/lib/spend-log.js';
@@ -97,6 +98,7 @@ async function visit(slot,byTab) {
       console.log('Walking body',portrait);
     }
     if (hover) {
+      await page.waitForFunction(()=>window.__game.st.mode==='fly',null,{timeout:10000});
       const pose=await page.evaluate(()=>{
         const {mode,pos,flyVel,yaw}=window.__game.st;
         return {mode,alt:pos.y,speed:flyVel.length(),yaw};
@@ -114,6 +116,11 @@ async function visit(slot,byTab) {
       const g=window.__game, city=await g.loadCities();
       city.tick(g.st.pos.x,g.st.pos.z);
     });
+    const amounts=await page.evaluate(async()=>{
+      const {fuelLoadBy,battLoadBy}=await import('/app-ext/fleet.js');
+      return [fuelLoadBy('sedan_c'),battLoadBy('suv_ev')];
+    });
+    assert.deepEqual(amounts,[17.456789,42.2026]);
     const info=await page.evaluate(key=>({
       frames:window.__game.worldFrames,
       balance:JSON.parse(localStorage.getItem(key)).won,
@@ -193,7 +200,9 @@ try {
   const across=process.argv.includes('--motion');
   const open=device=>openPlaySlot('부산',root,join(root,device));
   const left=across?await open('web'):await openSlot('web',root);
-  await left.save(sampleStorage(initial));
+  const vehicles={[FUEL.keyBy]:JSON.stringify({sedan_c:17.456789}),
+    [BATT.keyBy]:JSON.stringify({suv_ev:42.2026})};
+  await left.save({...sampleStorage(initial),...vehicles});
   await visit(left,true);
   if (across) {
     assert.equal(await left.finishExchange(),'published');

@@ -3,6 +3,7 @@
 import { FLIGHT,slotKeys } from './progress.mjs';
 import { ACTIVE } from '../life-state.mjs';
 import { localOnly } from './session.mjs';
+import { saveGauges } from './energy.mjs';
 
 export async function launchLocal(browser,url,slot,options={}) {
   if (!/^http:\/\/127\.0\.0\.1:\d+\/$/.test(url)) throw Error('Expected loopback');
@@ -19,14 +20,24 @@ export async function launchLocal(browser,url,slot,options={}) {
   if (slot) await page.addInitScript(({origin,seal,key,owner,flight})=>{
     if (location.origin!==origin || window!==window.top || location.pathname!=='/') return;
     localStorage.removeItem(seal);
+    localStorage.removeItem(seal+'.car');
     // Only resume the validated handoff at the exact saved citizen and fix.
     // Other spawn choices, including choosing another person, opt out.
+    let started;
     function resume() {
       const g=window.__game,bs=window.__bootSpawn;
       if (!g?.worldFrames) return requestAnimationFrame(resume);
       if (!bs?.cont || window.__spawnPick || bs.u!==flight.u || bs.lat!==flight.lat ||
-          bs.lon!==flight.lon || g.st.mode!=='walk' || g.npc?.life?.n?.uuid!==flight.u) return;
+          bs.lon!==flight.lon || g.st.mode!=='walk' || g.keys?.size) return;
       const o=g.manifest.origin, x=(bs.lon-o.lon)*o.kx, z=(o.lat-bs.lat)*o.kz;
+      // The game's outfit timeout can start drawing before the current
+      // citizen is attached. Do not lose the flight on this loading frame
+      // or teleport someone who has started walking in the meantime.
+      if (Math.hypot(g.st.pos.x-x,g.st.pos.z-z)>.35) return;
+      const id=g.npc?.life?.n?.uuid;
+      started??=performance.now();
+      if (!id && performance.now()-started<120000) return requestAnimationFrame(resume);
+      if (id!==flight.u) return;
       g.setMode('fly',true);
       const st=g.st;
       st.pos.set(x,Math.max(flight.alt,g.surfaceAt(x,z,flight.alt,1.2)+1),z);
@@ -46,6 +57,8 @@ export async function launchLocal(browser,url,slot,options={}) {
       const g=window.__game;
       if (saved && g?.worldFrames) {
         const st=g.st, u=g.npc?.life?.n?.uuid;
+        const {_fid,_bid,fuel,batt}=st.car??{};
+        localStorage.setItem(seal+'.car',JSON.stringify({_fid,_bid,fuel,batt}));
         if (st.mode==='fly' && u && u===localStorage.getItem(owner)) {
           const o=g.manifest.origin, p=st.pos;
           const angle=a=>Math.atan2(Math.sin(a),Math.cos(a));
@@ -78,11 +91,13 @@ export async function launchLocal(browser,url,slot,options={}) {
           if (error.name!=='TimeoutError') throw error;
           throw Error('No body snapshot received, local slot unchanged');
         });
-      const rows=await reader.evaluate(({origin,keys,seal})=>{
+      const {rows,car}=await reader.evaluate(({origin,keys,seal})=>{
         if (location.origin!==origin) throw Error('Wrong game origin');
         if (localStorage.getItem(seal)!=='ok') throw Error('Incomplete body snapshot, local slot unchanged');
-        return Object.fromEntries(keys.map(key=>[key,localStorage.getItem(key)]).filter(([,v])=>v!==null));
+        const rows=Object.fromEntries(keys.map(key=>[key,localStorage.getItem(key)]).filter(([,v])=>v!==null));
+        return {rows,car:JSON.parse(localStorage.getItem(seal+'.car'))};
       },{origin:new URL(url).origin,keys:slotKeys,seal});
+      saveGauges(rows,car);
       if (Object.keys(rows).length) await slot.save(rows);
     } catch (error) {
       if (error.message==='KO-OP life: no body state') return;

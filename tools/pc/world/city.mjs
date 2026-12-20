@@ -3,6 +3,7 @@
 // browser, account, persistent storage, or second copy of the vehicle rules.
 import { readFileSync, realpathSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
+import { memory } from './energy.mjs';
 import * as THREE from 'three';
 import { assetUrl, segProj, mkEl, ldJ, svJ, n3, getSh } from '../../../src/streamer.js';
 import { createTrafficManager, loadTrafficPack } from '../../../src/traffic/index.js';
@@ -32,17 +33,11 @@ export function roadInputs(manifest) {
 function menuHooks() {
   const element=()=>({style:{},classList:{toggle(){},contains:()=>false,add(){},remove(){}},
     appendChild(){},querySelector:element,remove(){},addEventListener(){},removeEventListener(){},blur(){}});
-  function memory() {
-    const values=new Map();
-    return {get length(){return values.size;},getItem:k=>values.get(String(k))??null,
-      setItem:(k,v)=>values.set(String(k),String(v)),removeItem:k=>values.delete(String(k)),
-      key:i=>Array.from(values.keys())[i]??null,clear:()=>values.clear()};
-  }
   const { DataTexture,RGBAFormat,FloatType,NearestFilter,MeshDepthMaterial }=THREE;
   const hooks={
     document:{ body:element(),createElement:element,getElementById:()=>element(),baseURI:root,activeElement:null },
     addEventListener(){},removeEventListener(){},innerWidth:1280,innerHeight:720,
-    localStorage:memory(),sessionStorage:memory(),
+    sessionStorage:memory(),
     __koopLib:{THREE,SEOUL_DONGS,assetUrl,segProj,mkEl,ldJ,svJ,n3,getSh,loadGlbGeometries,
       wanted,lifeText,FleetSpecs,T3:{DataTexture,RGBAFormat,FloatType,NearestFilter,MeshDepthMaterial}}
   };

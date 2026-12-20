@@ -162,6 +162,10 @@ npm run pc:slot:check
 
 ### PC에서 직접 조작하기
 
+개발할 때 `npm run pc:dev -- --direct --slot busan`으로 시작하면 현재 에디터 입력을 준비한 뒤 같은 소스의 이동 모듈을 직접 실행한다. `--web`과 `--direct`를 함께 지정할 수 없다. 전체 메뉴와 아직 직접 연결하지 않은 시스템은 `npm run pc:dev -- --slot busan`을 사용한다.
+
+도로 검색, 차를 부르는 위치와 하차 지점은 웹에서도 쓰는 함수를 호출한다. 저장 칸에 차량별 연료(L)와 전력(kWh)을 원래 정밀도로 보관한다. 옛 공통 계기 값은 차량 모듈에서 읽고 이후 차종별로 구분한다. 현재 운전 중인 차량의 좌석이나 속도까지 저장하지는 않는다. `npm run test:pc-energy`와 `npm run test:pc-motion`으로 원본 차량 모듈과 이동, 기온별 소모량을 대조한다.
+
 로컬 게임과 언리얼 개발판은 아래처럼 역할을 나눈다. 선택한 세션 하나만 진행한다.
 
 | 명령 | 시뮬레이션 | 화면과 입력 |
@@ -176,6 +180,10 @@ npm run pc:slot:check
 - 아래 명령은 저장소 루트에서 실행한다. [개발 입력](../apps/unreal/README.md#korea)을 먼저 준비해 언리얼에서 빌드하고 변환한다. `--client`는 그 결과로 만든 Development 실행 파일 경로다. 외부 세션 연결은 Shipping에서 꺼진다.
 
 ### Direct PC controls
+
+For development, `npm run pc:dev -- --direct --slot busan` prepares the current editor inputs and runs the motion modules from the working tree. Choose either `--web` or `--direct`. For the full menus and systems awaiting direct support, use `npm run pc:dev -- --slot busan`.
+
+Both clients call the same road lookup, vehicle placement and dismount functions. The slot keeps per-vehicle litres and kWh at their original precision. The fleet module reads legacy global gauges and subsequently tracks each model separately. Seats and speed do not persist. Use `npm run test:pc-energy` and `npm run test:pc-motion` to compare travel and temperature-dependent consumption with the original fleet.
 
 Choose a single game session. Each mode owns its own clock and writes its own local session.
 

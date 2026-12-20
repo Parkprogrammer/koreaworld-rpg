@@ -27,8 +27,8 @@ export function origin({place,lat,lon}) {
   return {x:site.x,z:site.z,street:true};
 }
 
-async function main() {
-  const { values }=parseArgs({ options:{
+export async function drive(argv=process.argv.slice(2)) {
+  const { values }=parseArgs({ args:argv,options:{
     editor:{type:'string'}, client:{type:'string'}, radius:{type:'string',default:'1'}, list:{type:'boolean'},
     vehicle:{type:'string',default:'sedan_c'}, weather:{type:'string',default:'clear'},
     place:{type:'string'}, lat:{type:'string'}, lon:{type:'string'}, at:{type:'string'},
@@ -115,4 +115,4 @@ async function main() {
     rmSync(folder,{recursive:true,force:true,maxRetries:3});
   }
 }
-if (process.argv[1] && resolve(process.argv[1])===fileURLToPath(import.meta.url)) await main();
+if (process.argv[1] && resolve(process.argv[1])===fileURLToPath(import.meta.url)) await drive();

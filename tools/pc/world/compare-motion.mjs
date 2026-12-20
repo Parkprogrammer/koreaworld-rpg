@@ -2,13 +2,13 @@
 // profile and an isolated, renderer-free JS game process. No saved records.
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
-import { openGame,localOnly } from './session.mjs';
+import { playGame,localOnly } from './session.mjs';
 import { openPhysics } from './physics.mjs';
 import { worldFrame } from './frame.mjs';
 import { driverReferences } from './models.mjs';
 import { encodeFrame } from './protocol.mjs';
 
-const {url,close}=await openGame(process.env.KOOP_TEST_PACK);
+const {url,close}=await playGame({pack:process.env.KOOP_TEST_PACK,built:process.argv.includes('--built')});
 const refs=await driverReferences();
 let browser,play;
 try {
@@ -33,12 +33,17 @@ try {
     window.__loopHook=()=>{};
     window.__koopWheelRefs=refs;
     const g=window.__game;
-    await g.ensureFleet();
+    await Promise.all([g.ensureFleet(),g.ensureWeather()]);
     g.keys.clear();
+    // Weather can attach after the first world frame. Take its first
+    // reading at the spawn height before recording the replay.
+    g.tick(1,1/60);
     const {pos,yaw,camYaw,camPitch,mode}=g.st;
-    return {x:pos.x,y:pos.y,z:pos.z,yaw,camYaw,camPitch,mode,weather:g.weather?.mode||'clear'};
+    return {x:pos.x,y:pos.y,z:pos.z,yaw,camYaw,camPitch,mode,weather:g.weather?.mode||'clear',
+      airC:g.weather?.liveData?.tempC};
   },refs);
   assert.equal(start.mode,'walk');
+  assert.ok(Number.isFinite(start.airC),'Expected the shared KMA temperature');
   console.log('First pose',start);
   play=await openPhysics({...start,utcMs:Date.parse('2026-12-15T03:30:00Z')});
   play.st.camYaw=start.camYaw;
@@ -56,6 +61,12 @@ try {
     const rot=field=>Math.abs((a.player.rig?.[field]||0)-(b.player.rig?.[field]||0));
     const delta={metres:Math.hypot(x,y,z),yaw:angular('yaw'),pitch:angular('pitch'),roll:angular('roll'),
       spin:rot('spin'),steer:rot('steer'),brake:rot('brake')};
+    if (play.st.mode==='drive') {
+      const [fuel,temp]=await page.evaluate(()=>[window.__game.st.car.fuel,window.__game.weather.liveData.tempC]);
+      assert.equal(temp,start.airC,'Replay changed weather during the drive');
+      assert.ok(Number.isFinite(fuel));
+      delta.litres=Math.abs(fuel-play.st.car.fuel);
+    }
     if (play.st.mode==='fly') {
       const web=await page.evaluate(()=>window.__game.st.flyVel.toArray());
       delta.flightMetresPerSecond=Math.hypot(...web.map((v,i)=>v-play.st.flyVel.getComponent(i)));
@@ -111,9 +122,10 @@ try {
   console.log('Maximum difference',errors);
   assert.ok(Object.hasOwn(errors,'flightMetresPerSecond'));
   assert.ok(Math.max(...Object.values(errors))<.0001);
+  assert.ok(errors.litres<1e-10,'Different fuel use at the same temperature');
   console.log('[PASS] Web and Node movement',serial);
 } finally {
   play?.close();
   await browser?.close();
-  close();
+  await close();
 }

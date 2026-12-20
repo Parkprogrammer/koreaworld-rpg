@@ -6,6 +6,7 @@ import { createWalking } from '../../../src/walking.js';
 import { createFlightStep,createAutoFly } from '../../../src/autofly.js';
 import { axes, fmt, getSh, makeGeo, setStreamerShaders, KOREA_WORLD_BOUNDS as WB } from '../../../src/streamer.js';
 import { FleetSpecs, FLEET_ORDER, setFleetSpecs } from '../../../src/fleet/specs.js';
+import { placeVehicle,stepOut } from '../../../src/fleet/boarding.js';
 import { steerRoad } from '../../../src/fleet/handling.js';
 import { fleetBrake, fleetNight } from '../../../src/fleet/exterior.js';
 import { getFleetMeta, loadFleetPack, thrust } from '../../../src/fleet/models.js';
@@ -14,15 +15,18 @@ import { lifeText } from '../../../src/traffic/street-life.js';
 import { seoulHour } from '../../../src/session-time.js';
 import { moonFraction, moonPosition, sunPosition } from '../../../src/sun-pos.js';
 import makeFleet from '../../../public/app-ext/fleet.js';
+import makeWeather from '../../../public/app-ext/weather.js';
 import { WORLD_STATIC } from '../../../scripts/lib/world-static.mjs';
 import { driverReferences } from './models.mjs';
 import { manifest, locate } from './terrain.mjs';
 import { openGround } from './ground.mjs';
 import { worldFrame } from './frame.mjs';
+import { fleetStorage } from './energy.mjs';
 
 const { Object3D, Group, Mesh, Vector3, Scene, PerspectiveCamera } = THREE;
 const config=JSON.parse(readFileSync(new URL('../../../public/data/streamer-shaders.json',import.meta.url)));
 const {origin}=manifest, pi=Math.PI;
+const {normalTempC}=makeWeather({THREE,SEOUL_ORIGIN:origin});
 const gps=(x,z)=>[origin.lat-z/origin.kz, origin.lon+x/origin.kx];
 
 function fleetAdapter(pack,context) {
@@ -47,22 +51,25 @@ function fleetAdapter(pack,context) {
   }
 }
 
-export async function openPhysics({ x,z,yaw=pi,utcMs,weather='clear',street=false,city=false,flight,body }) {
+export async function openPhysics({ x,z,yaw=pi,utcMs,weather='clear',street=false,city=false,flight,body,
+  energy=fleetStorage(),airC }) {
   if (globalThis.__game || globalThis.document || globalThis.__koopWheelRefs)
     throw Error('Use a dedicated Node worker for one simulation');
   if (![x,z,yaw].every(Number.isFinite) || !Number.isSafeInteger(utcMs) ||
       !Number.isFinite(new Date(utcMs).valueOf())) throw Error('Invalid start');
   locate(...gps(x,z));
+  if (airC!==undefined && !Number.isFinite(airC)) throw Error('Invalid temperature');
   setStreamerShaders(config);
   setFleetSpecs(WORLD_STATIC.fleetSpecs);
   const refs=await driverReferences();
   const pack=await loadFleetPack('models/fleet-pack.fmb');
   const ground=await openGround(), { collider:coll,heightAt,surfaceAt }=ground;
-  let fleet, residents, closed=false;
+  let fleet, residents, detach, closed=false;
   const close=()=>{
     if (closed) return;
     closed=true;
     try { try { residents?.close(); } finally { fleet?.dispose(); } } finally {
+      detach?.();
       ground.close();
       delete globalThis.__game;
       delete globalThis.__koopWheelRefs;
@@ -73,17 +80,18 @@ export async function openPhysics({ x,z,yaw=pi,utcMs,weather='clear',street=fals
     await ground.load(x,z);
     const pos=new Vector3(x,heightAt(x,z),z);
     if (street) {
-      const road=ground.road(x,z,240);
+      const road=ground.streamer.nearestRoad(x,z,240);
       if (road) {
-        const offset=road.width*.5+1;
-        pos.set(road.x+Math.cos(road.yaw)*offset,0,road.z-Math.sin(road.yaw)*offset);
+        const offset=road.w*.5+1,heading=Math.atan2(-road.dx,-road.dz);
+        pos.set(road.x+Math.cos(heading)*offset,0,road.z-Math.sin(heading)*offset);
         await ground.load(pos.x,pos.z);
-        yaw=road.yaw+pi;
+        yaw=heading+pi;
       }
       pos.y=surfaceAt(pos.x,pos.z,heightAt(pos.x,pos.z));
       coll.push(pos,.35,pos.y+.5);
     }
     const car={pos:pos.clone(), yaw, id:'sedan_c', speed:0,steer:0,pitch:0,roll:0,vy:0};
+    detach=energy.attach(car);
     const st={mode:'walk',pos,vy:0,yaw,onGround:true,walkPhase:0,car,camYaw:street?yaw-pi:pi*.95,camPitch:.28,flyVel:new Vector3()};
     const person=new Object3D(), keys=new Set(), vel=new Vector3();
     for(const limb of ['la','ra','ll','rl']) person.userData[limb]=new Object3D();
@@ -145,17 +153,24 @@ export async function openPhysics({ x,z,yaw=pi,utcMs,weather='clear',street=fals
         snowCover:mode==='snow'?1:0,cloudO:mode==='clear'||mode==='ice'?0:1});
     }
     condition(weather);
+    // The actual fleet reads the thermometer when consuming fuel. A
+    // recorded weather sample has priority during a fixed-step replay.
+    // Offline play uses the game's local KMA normals, with altitude.
+    let nextReading=-Infinity;
+    function temperature() {
+      if (utcMs<nextReading) return;
+      const [lat,lon]=gps(pos.x,pos.z);
+      game.weather.liveData={tempC:airC??normalTempC(utcMs,seoulHour(utcMs),lat,1,lon,pos.y),
+        live:false,source:airC===undefined?'kma-normal':'replay'};
+      nextReading=utcMs+10000;
+    }
+    temperature();
     let parked=false;
     function drive(id) {
       if (closed || !Object.hasOwn(refs,id)) throw Error('Unknown drivable vehicle');
       if (st.mode==='drive') throw Error('Park first');
       if (!parked || car.id!==id || car.pos.distanceTo(pos)>9) {
-        const road=ground.road(pos.x,pos.z);
-        if (!road) return false;
-        const y=surfaceAt(road.x,road.z,pos.y+2);
-        car.pos.set(road.x,y,road.z);
-        car.yaw=road.yaw;
-        coll.push(car.pos,1.6,y+.6);
+        placeVehicle(st,ground.streamer.nearestRoad,surfaceAt,coll);
       }
       if (fleet.currentId!==id) fleet.selectVehicle(id,true);
       if (autoFly.on) autoFly.stop();
@@ -170,9 +185,7 @@ export async function openPhysics({ x,z,yaw=pi,utcMs,weather='clear',street=fals
       if (closed || st.mode!=='drive') throw Error('No active car');
       car.speed=car.drift=0;
       parked=true;
-      pos.set(car.pos.x-Math.cos(car.yaw)*2.2,0,car.pos.z+Math.sin(car.yaw)*2.2);
-      pos.y=surfaceAt(pos.x,pos.z,car.pos.y);
-      coll.push(pos,.4,pos.y+.5);
+      stepOut(st,surfaceAt,coll);
       st.vy=0;
       st.mode='walk';
       st.onGround=true;
@@ -206,6 +219,7 @@ export async function openPhysics({ x,z,yaw=pi,utcMs,weather='clear',street=fals
         const result=flyStep(dt,input,pos.y-heightAt(pos.x,pos.z),autoFly);
         if (result.arrived || result.land!==null) suit(false);
       }
+      temperature();
       fleet.update(dt,keys,vel);
       residents?.advance(dt);
       // Automatic chase alters subsequent on-foot input direction. Advance

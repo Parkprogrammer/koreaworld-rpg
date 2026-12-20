@@ -5,6 +5,7 @@ import { ACTIVE,RESUME,QUEST,parseGameRecord as read } from '../life-state.mjs';
 import { JOURNEY,FLIGHT } from './progress.mjs';
 import { locate, manifest } from './terrain.mjs';
 import { residentBody } from './nation.mjs';
+import { fleetStorage } from './energy.mjs';
 import { createCityCore } from '../../../public/journey/city-core.js';
 import { CITY_DATA } from '../../../public/journey/city-data.js';
 import { FOOD_DATA } from '../../../public/journey/food-data.js';
@@ -26,6 +27,7 @@ export function openTrip(slot,clock=Date.now) {
   const core=createCityCore(CITY_DATA,toXZ,read(rows[JOURNEY]||'{}'),FOOD_DATA);
   const gifts=createSouvenirs(core.saved);
   const wallet=read(rows[QUEST]||'{}');
+  const energy=fleetStorage(rows);
   const balance=()=>({won:wallet.won??0,xp:wallet.xp??0});
   let latest,failed=false,busy=false,lastCheck=-Infinity,lastSave=-Infinity;
   const flush=async()=>{
@@ -44,6 +46,7 @@ export function openTrip(slot,clock=Date.now) {
     } else delete rows[FLIGHT];
     busy=true;
     try {
+      energy.snapshot();
       const changed=await slot.save(rows);
       latest=null;
       lastSave=frame;
@@ -83,5 +86,5 @@ export function openTrip(slot,clock=Date.now) {
   }
   const flight=rows[FLIGHT] && read(rows[FLIGHT]);
   const body=residentBody(before.u,utcMs);
-  return {start:{x,z,street:false,utcMs,flight,body},balance,update,flush};
+  return {start:{x,z,street:false,utcMs,flight,body,energy},balance,update,flush};
 }
