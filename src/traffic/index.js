@@ -807,7 +807,8 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
       const be = RX.remapRoad(graph, E1, a);
       dropHail(a); a.nf = a.nx = a.n2 = a.n2e = a.rc = null; a.turn = 0;
       if (be) {
-        a.edge = be; a.lane = pickLane(a, be);
+        // Keep the lane through streaming, clamping to the rebuilt road.
+        a.lane = pickLane(a, be, 1); a.edge = be;
         if (a.isBus && be.kr) rebindBus(a);
       } else a.respawn = 1;
     }
