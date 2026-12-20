@@ -281,3 +281,18 @@ The [front of block 1](https://commons.wikimedia.org/?curid=132450612) shows rou
 외곽선, 층수와 높이는 [지도에 기록된 값](NORTH_REFERENCES.csv)을 따랐다. 높이는 별도 실측으로 확인하지 않았다. 40 m 간격의 지형에서 동마다 기단 높이를 따로 잡았다. 보이지 않는 면, 창호와 현관 위치, 불을 켜는 방식 및 49개 보행 경로는 추정했다. 사진은 배포하지 않는다.
 
 Footprints, storeys and heights follow the [map entries](NORTH_REFERENCES.csv). Heights have no independent survey check here. Each block uses its own base elevation from the 40 m terrain grid. Hidden sides, window divisions, doors, lighting and 49 walking paths are estimates. No photograph is included in the game.
+
+<a id="streetcars"></a>
+### 평양의 전차 / Pyongyang trams
+
+[2019년 사진](https://commons.wikimedia.org/?curid=141031333)에는 양끝의 경사진 운전실과 짧은 가운데 칸, 붉은 줄 두 개, 넓은 창, 검은 문 다섯 곳이 보인다. 사진 설명은 무궤도전차라고 하지만 파일 제목과 분류, 바퀴와 선로, 지붕의 집전장치를 근거로 궤도전차로 해석했다. [녹색 도장](https://commons.wikimedia.org/?curid=131813278)은 평양 사진에서 참고했다.
+
+The [2019 photograph](https://commons.wikimedia.org/?curid=141031333) shows sloping cabs, a short middle section, two red stripes, broad windows and five dark doorways. Its caption says trolleybus. The title and category identify a tram, consistent with the wheels, track and roof collector. The [green livery](https://commons.wikimedia.org/?curid=131813278) comes from another Pyongyang view.
+
+[운전실 쪽 세 짝 문](https://commons.wikimedia.org/?curid=31723115)과 [넓은 네 짝 문](https://commons.wikimedia.org/?curid=47776585)을 따로 접는다. [가을 거리 사진](https://commons.wikimedia.org/?curid=23330901)에서 세 칸의 연결부를, [길을 건너려는 보행자 사진](https://commons.wikimedia.org/?curid=10423510)에서 운전실 옆 창과 전조등을 봤다. 짧은 전차는 [옆면](https://commons.wikimedia.org/?curid=26044640)과 [정면](https://commons.wikimedia.org/?curid=21874274)을 함께 참고했다. 지붕 장치와 창의 비율, 도색은 사진 속 차량을 바탕으로 그렸다. 사진과 로고를 파일에 넣지 않았다.
+
+The [cab door](https://commons.wikimedia.org/?curid=31723115) has three leaves and the [wide entrance](https://commons.wikimedia.org/?curid=47776585) has four. The joints follow the [autumn street view](https://commons.wikimedia.org/?curid=23330901), the lights and cab windows follow a [street crossing](https://commons.wikimedia.org/?curid=10423510). For the shorter cars, compare the [side](https://commons.wikimedia.org/?curid=26044640) and [front](https://commons.wikimedia.org/?curid=21874274) for the roof equipment, glazing and paint. All geometry and artwork are original.
+
+평양 1, 2, 3번은 양방향 경로의 정차 위치 79곳을 따른다. 3번의 승강장 역할로 기록된 세 정차 자료는 지도상 두 지점에 해당하며 모두 진행 방향 오른쪽에 있다. 나머지도 같은 쪽으로 가정했다. 청진과 원산에서는 문이 열리지 않는다. 짧은 차체 13.9m, 굴절식 약 26m와 30.3m, 대차 위치, 전선 높이 5.39m, 문의 열림 방식과 동작, 내부와 배차는 추정이다. 차량 번호는 도색 예시다. 청진의 녹색 도색과 원산의 차량 구성은 현지 사진으로 확인하지 못했다.
+
+Pyongyang lines 1, 2 and 3 use 79 stop positions across both directions. Three platform entries on line 3 refer to two distinct mapped points, both to the right of the track. Opening on the right at the other stops is an assumption. In Chongjin and Wonsan the doors stay closed. Estimated dimensions include a 13.9 m short car, two articulated designs of about 26 and 30.3 m, bogie centres and a contact wire 5.39 m above the rail. Door mechanisms, their motion, vestibules and the service pattern are estimates. Numbers are illustrative. The green livery in Chongjin and fleet mix in Wonsan remain unverified.
