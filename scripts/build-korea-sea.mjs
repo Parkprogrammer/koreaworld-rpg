@@ -58,9 +58,14 @@ function coast(p) {
   return open(i,j)?3:near[j*ov.nx+i];
 }
 const queue=new Uint32Array(water);
+// The lock gates at Incheon disconnect the inner harbour at 40 m.
+// Seed its mapped water component from an interior point of OSM way
+// 37220382. The offline sea level there is an estimate, not a tide gauge.
+const innerHarbour=(floor(11260/step)-top)*width+floor(-32420/step)-left;
+assert.equal(mask[innerHarbour],1,'recheck the Incheon harbour seed');
 let components=0;
 function flood(start) {
-  let n=1,sea=0;
+  let n=1,sea=0,harbour=false;
   function add(p) {
     if(mask[p]===1){mask[p]=2;queue[n++]=p;}
   }
@@ -68,12 +73,13 @@ function flood(start) {
   mask[start]=2;
   for(let a=0;a<n;a++) {
     const p=queue[a];
+    if(p===innerHarbour)harbour=true;
     if(coast(p)&2)sea++;
     add(p-1);add(p+1);add(p-width);add(p+width);
   }
   // Ignore small reservoirs and isolated noise in the overview. Require
   // over 6.55 square km in total and over 0.20 square km on open water.
-  if(n>4096&&sea>128)for(let a=0;a<n;a++) {
+  if(harbour || (n>4096&&sea>128))for(let a=0;a<n;a++) {
     const p=queue[a];
     if(coast(p))mask[p]=3;
   }
@@ -83,6 +89,7 @@ for(const t of tiles)for(let j=0;j<S;j++) {
   const off=t.anchor+j*width;
   for(let i=0;i<S;i++)if(mask[off+i]===1)flood(off+i);
 }
+assert.equal(mask[innerHarbour],3,'inner harbour must remain coastal water');
 
 let changed=0,delta=0,files=0,marine=0;
 for(const {name,anchor} of tiles) {
