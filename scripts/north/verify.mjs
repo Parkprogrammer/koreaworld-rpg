@@ -1071,6 +1071,30 @@ function checkSeasons(p,x,z,obj) {
         game.weather=before;
       }
     }
+    if(p.key==='namdae') {
+      // Cell 10 holds the dressed blocks. In cell 9 only the ivy swatch
+      // on the two portal faces should follow the seasonal colour.
+      const {position,uv}=obj.geometry.attributes;
+      let blocks=0,low=Infinity,high=-Infinity;
+      const arch=new Set();
+      for(let i=0;i<position.count;i++) {
+        const u=uv.getX(i)*1024, v=(1-uv.getY(i))*1024;
+        if(u>=512&&u<768&&v>=512&&v<768) {
+          assert.ok(i<cut,'Gate masonry must stay visible through winter');
+          blocks++;
+        }
+        const x=Math.abs(position.getX(i)),z=Math.abs(position.getZ(i));
+        if(u<259||u>381||v<515||v>619||z<5.47||z>5.7||x>11.25)continue;
+        assert.ok(i>=cut,'Gate ivy must drop its leaves');
+        if(x<2.9)arch.add(Math.round(u));
+        if(x>3.2 && position.getY(i)<3.8){
+          low=Math.min(low,position.getY(i));
+          high=Math.max(high,position.getY(i));
+        }
+      }
+      assert.ok(blocks>0 && arch.size>20,'Use one continuous pattern across the arch');
+      assert.ok(low>.2 && low<.8 && high>1.4 && high<3.5,'Expose irregular courses below the ivy');
+    }
     if(leaves)assert.ok(gold[cut*3]>original[cut*3]);
     assert.deepEqual(show().attributes.color.array,original);
   }
