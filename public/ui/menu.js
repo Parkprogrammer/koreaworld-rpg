@@ -49,7 +49,7 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
       b.classList.toggle('on', chosen); b.setAttribute('aria-pressed', chosen);
     }
   }
-  new MutationObserver(showSky).observe($('net-btn'), { childList: true });
+  new MutationObserver(showSky).observe($('net-btn'), { childList: true, attributeFilter: ['data-st'] });
 
   const helpFind = $('ui-help-find'), helpSwitch = $('ui-help-switch');
   let keyboard = false;
@@ -413,6 +413,9 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
   // F1은 도움말. Esc는 마우스가 풀려 있고 다른 창이 없을 때 메뉴를 연다. 메뉴가 열린 동안 게임 키는 막는다.
   addEventListener('keydown', e => {
     if ($('crossing')?.open) return;
+    if (!isOpen && e.code === 'Escape' && $('mp-panel')?.hidden === false) {
+      e.preventDefault(); e.stopImmediatePropagation(); $('mp-panel').querySelector('.x').click(); return;
+    }
     if (place.open) {
       // Let a dialog opened from the preview receive its own keys and Esc.
       const top = e.target?.closest?.('dialog[open]');
