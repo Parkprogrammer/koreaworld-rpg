@@ -141,8 +141,11 @@ export async function openMap() {
         if (other) nbBufs.push(bytes('chunks/'+other.file));
         else if (kr.hasLandChunk(a,b)) nbBufs.push((await kr.buildChunk(a,b)).raw);
       }
+      const seoul=near && crossings(key);
+      const regional=near && !entry ? await kr.crossings(x,z) : null;
+      const xw=regional?.length ? Float32Array.from([...(seoul||[]),...regional]) : seoul||undefined;
       return { key, buffer: raw, demBuf, extraDemBufs, roofParts: manifest.roofParts?.[key],
-        hd, nbBufs, xw:near ? crossings(key) : undefined,
+        hd, nbBufs, xw,
         walls: kr.north?.walls(x,z), crossing: kr.north?.crossing?.(x,z) };
     }
     return { mesh, ground, cell, prepare, restore, korea:kr, clearTrees: chunk => kr.north?.clearTrees?.(chunk) };

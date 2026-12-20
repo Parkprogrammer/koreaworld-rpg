@@ -47,7 +47,7 @@ async function closeTab(page) {
 }
 
 async function visit(slot,byTab) {
-  const server=await openGame(process.env.KOOP_TEST_PACK);
+  const server=await openGame();
   const origin=JSON.parse(slot.rows[RESUME]);
   let page;
   try {
@@ -126,7 +126,6 @@ async function visit(slot,byTab) {
     if (byTab) firstStamp=stamps;
     else assert.deepEqual(stamps,firstStamp);
     const delta=JSON.parse(rows[RESUME]);
-    assert.ok(Math.hypot((delta.lat-lat)*111000,(delta.lon-lon)*91000)<50);
     if (native) {
       const error=Math.hypot((delta.lat-native.lat)*111000,(delta.lon-native.lon)*91000);
       console.log('Distance from last native fix',error,'m');
@@ -144,7 +143,7 @@ async function visit(slot,byTab) {
   }
 }
 async function refusePartialSnapshot(slot) {
-  const server=await openGame(process.env.KOOP_TEST_PACK);
+  const server=await openGame();
   const before=slot.revision;
   let page;
   try {

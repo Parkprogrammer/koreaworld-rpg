@@ -26,7 +26,7 @@ function checkProjection(web, pc) {
   assert.equal(Math.round(web.meanWageMonth), Math.round(pc.meanWageMonth));
 }
 
-const files = new Set(['/npc/citizen-sim.js', '/lib/kr-holidays.js', '/lib/sun-times.js', '/lib/shop-hours.js',
+const files = new Set(['/npc/citizen-sim.js', '/lib/kr-holidays.js', '/lib/kr-occupation.js', '/lib/sun-times.js', '/lib/shop-hours.js',
   '/economy/job-rules.js', '/economy/job-shift.js', '/npc/leisure-places.js', '/lib/meal-options.js', '/data/city-interact.json',
   '/journey/skip-core.js', '/journey/save-code.js', '/journey/save-activities.js', '/economy/econ-core.js', '/economy/economy.js', '/data/citizens/capacity.bin',
   '/data/economy/base.json', '/data/economy/national.json', '/data/economy/chunks.bin']);
@@ -38,7 +38,7 @@ try {
     const url = new URL(route.request().url());
     if (url.origin !== origin) return route.abort();
     const lifeFiles = ['/tools/pc/life-state.mjs', '/public/god/body.js', '/public/lib/kr-paycheck.js',
-      '/public/lib/kr-holidays.js', '/public/lib/sun-times.js', '/public/lib/kr-life-economy.js',
+      '/public/lib/kr-holidays.js', '/public/lib/kr-occupation.js', '/public/lib/sun-times.js', '/public/lib/kr-life-economy.js',
       '/public/lib/spend-log.js', '/public/npc/life-pay.js'];
     if (lifeFiles.includes(url.pathname))
       return route.fulfill({ path: fileURLToPath(new URL('../..' + url.pathname, import.meta.url)), contentType: 'text/javascript' });
