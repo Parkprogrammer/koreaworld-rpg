@@ -123,7 +123,9 @@ export function skillsOf(n) {
 //   기반산업은 농림어업 244, 광업 524, 전기가스 699, 수도하수 411이 섞인 묶음이라 수도하수 값으로 둠(추정)
 export const IND_PAY = { 기반산업: 411, 제조: 488, 건설: 324, 도소매: 328, 운수: 355, 음식숙박: 188, 정보통신: 517, 금융: 777, 부동산: 299, 전문서비스: 447, 사업지원: 252, 공공행정: 430, 교육: 418, 보건복지: 276, 여가: 295, 개인서비스: 229 };
 export const IND_ALL = 375;
-export const indPayK = n => { const k = String(n?.occupation || '').split(' ')[0]; return IND_PAY[k] ? IND_PAY[k] / IND_ALL : 1; };
+// 농림어업 직업(ko-personas '기반산업 농림어업')은 묶음 값 대신 같은 자료의 농림어업 평균 244
+export const IND_AGRI = 244;
+export const indPayK = n => { const o = String(n?.occupation || '').split(' '), k = o[0]; return k === '기반산업' && o[1] === '농림어업' ? IND_AGRI / IND_ALL : IND_PAY[k] ? IND_PAY[k] / IND_ALL : 1; };
 export const placeOf = n => n.district || n.districtShort || n.sido || n.anchors?.home?.label || '';
 // 혼자 사는 일 없는 25~64세(연금 전)는 가족 용돈 대신 기초생활보장 생계급여 1인 가구 최대액(기준 중위소득 32 %; 2026 820,556원, 2027 875,533원,
 //   보건복지부 중앙생활보장위원회). 소득, 재산이 없다고 보고 모두 받는다고 단순화(추정: 실제 수급은 신청과 재산 기준을 거침)
@@ -134,7 +136,10 @@ export const livelihoodAt = (t = Date.now()) => { const ym = new Date(t + 9 * 36
 export const CIVIL = /^공공행정 |공무원|경찰|소방/;
 // 자영업자(가게 사장 등): 연말정산(근로소득), 직장 건강보험료 정산, 회사 명절 상여는 임금 근로자만의 일이라 받지 않는다.
 //   자영업자는 5월 종합소득세 신고로 정산하지만 그 분포 자료가 없어 넣지 않음(단순화). 4대 보험 몫은 임금 근로자 식 그대로(추정)
-export const SELF = /사장|자영업|개인사업/;
+// 농림어업 직업(ko-personas '기반산업 농림어업')도 대부분 자기 농사를 짓는 비임금 근로자라 같이 본다: 2025 상반기 지역별고용조사
+//   농림어업 취업자 약 1,420천 명 중 임금근로자 90천 명(6 %). 6 % 임금 근로자는 넣지 않음(단순화)
+export const FARM = /농림어업/;
+export const SELF = /사장|자영업|개인사업|농림어업/;
 const wageJob = n => earns(n) && !SELF.test(n?.occupation || '');
 /** 20일에 돈이 들어오는 시민(생계급여 또는 공무원) */
 export const pays20 = (n, t = Date.now()) => onLivelihood(n, t) || (earns(n) && CIVIL.test(n?.occupation || ''));
@@ -144,13 +149,22 @@ export const onLivelihood = (n, t = Date.now()) => { const age = +n.age || 35; r
 export const HOUSING_BEN = [['2026-01', [369000, 300000, 247000, 212000]], ['2027-01', [381000, 313000, 259000, 234000]]];
 export const rentTier = (regId, place = '') => /^(seoul|gangnam)$/.test(regId) ? 1 : /^(gyeonggi|incheon)$/.test(regId) ? 2 : /^(busan|daegu|daejeon|gwangju|ulsan|sejong)$/.test(regId) || /창원/.test(place) ? 3 : 4;
 export const housingBenAt = (tier, t = Date.now()) => { const ym = new Date(t + 9 * 36e5).toISOString().slice(0, 7); return ([...HOUSING_BEN].reverse().find(r => ym >= r[0]) ?? HOUSING_BEN[0])[1][tier - 1]; };
+// 19세 아래 학생은 부모가 생활비를 내고 본인 몫은 용돈만(만원): 초등 저학년(10세 아래) 2, 고학년 3.4, 중학생 4.7, 고등학생 8.5
+//   (에듀핀테크 '퍼핀' 부모 송금 분석, 디지털타임스 2023-04-27; 대학내일20대연구소 2025 14~18세 조사는 스스로 번 돈까지 합쳐 남 23만, 여 13.7만이라 안 씀).
+//   6세 아래도 저학년 값으로 둠(단순화, 추정)
+export const KID_ALLOW = [[10, 2], [13, 3.4], [16, 4.7], [19, 8.5]];
+// 19~24세 일 없는 시민(대개 대학생)은 한 달 용돈 51만 원(알바몬 2024-04 대학생 1,181명 조사 평균). 예전 값 40은 어림이었음
+export const STUDENT_ALLOW = 51;
+// 부모와 같이 사는 용돈 생활자는 집세를 내지 않음(가구 주거비는 부모 몫, 단순화)
+const withParents = n => /부모|어머니|아버지/.test(n?.family_type || '');
 export function payOf(n, t = Date.now()) {
   const age = +n.age || 35;
   if (n.sim?.wageMan) return n.sim.wageMan;
   if (earns(n)) {
     return Math.round(payBand(age, femOf(n)) * wageK(detectRegion(placeOf(n)).id) * indPayK(n));
   }
-  if (age < 25) return 40;
+  if (age < 19) return KID_ALLOW.find(k => age < k[0])[1];
+  if (age < 25) return STUDENT_ALLOW;
   if (age >= 65) return 120;
   if (npOn(age, t)) return NP_AVG_MAN;
   if (!onLivelihood(n, t)) return 60;
@@ -201,7 +215,7 @@ export function monthOf(n, now = null) {
   const share = shareOf(n, fam, net, t, sp);
   const rawC = (hhSpend(fam.length + 1) * reg.costIdx + util.extraWon) * share;
   const C = Math.min(net * (job ? APC : 0.95), rawC);
-  const housingShare = housingShareOf(reg, n.housing_type);
+  const housingShare = !job && ((+n.age || 35) < 19 || ((+n.age || 35) < 25 && withParents(n))) ? 0 : housingShareOf(reg, n.housing_type); /* 용돈 받는 아이, 부모와 사는 학생은 주거비를 내지 않음 */
   // 2월이면 이번 달 월급날 연말정산(환급 +, 추가 납부 -, 해마다 다른 운). 일하는 사람만
   const wj = wageJob(n); /* 자영업자 빼고 */
   const ye = wj && month === YEAR_END.m ? yearEnd(gross, (n.uuid || n.name || '') + ':' + kd(now).y) : 0;

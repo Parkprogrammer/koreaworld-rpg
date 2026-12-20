@@ -122,6 +122,17 @@ Search for `Hamhung Station` and approach the clock tower. Look for the bicycle 
 
 The [forecourt photographs](NORTH_PHOTOS.md#hamhung-forecourt) informed the scene. The travellers, gestures, luggage and sketch are fictional. They provide no actual service information or boarding option and do not enter population statistics.
 
+### 창전거리 / Changjon Street
+
+평양에서 `창전거리`를 검색하면 네거리에서 만수대살림집을 올려다본다. 양 끝이 둥근 45층 두 동은 밤이 되면 옥탑 아래에 불이 들어온다. 서쪽에는 지붕 높이가 달라지는 일곱 동이 있다. 세 번째 도착 지점은 인민극장 맞은편의 푸른 계단실이 보이는 길목이다. 5동은 도로 쪽으로 휜 1층 외벽을 따라 식당의 진열창 세 칸과 간판이 보인다. 지도에서 확인한 것은 업종과 건물이다. 층과 간판, 문 위치는 추정했다. 17개 동은 외관만 구현했다. [사진과 추정 범위](NORTH_PHOTOS.md#changjon)
+
+Search for `Changjon Street` in Pyongyang to look up from the junction at the Mansudae Apartments. The two 45-storey towers light up below their round crowns at night. Seven buildings step down to the west. A third view takes in the blue stairwells opposite the People's Theatre. A restaurant sign and three bays follow the street curve at block 5. The map identifies the use and building. The floor, lettering and door position are estimates. The models cover the exteriors of all 17 buildings. [Photos and estimates](NORTH_PHOTOS.md#changjon)
+
+### 순안공항 / Sunan Airport
+
+지도에서 `순안공항`을 찾으면 평양국제비행장 제2항공역사 앞에 선다. 둥근 기둥 사이로 도착층을 지나거나 출발층 진입로로 올라갈 수 있다. 건물 뒤에는 탑승교 세 곳과 짐수레 두 대를 단 견인차가 있다. 여객기와 지상 차량은 정지 모형이며 탑승 기능과 청사 내부는 없다. [외관 참고 사진](NORTH_PHOTOS.md#sunan)
+
+Search for `Sunan` to face Terminal 2 at Pyongyang International Airport. Walk between the round columns below departures or follow the upper road. Behind the terminal are three boarding bridges and a tug with two luggage carts. The aircraft and ground vehicles are static. Boarding and terminal interiors are unavailable. [Exterior references](NORTH_PHOTOS.md#sunan)
 ### 만수대분수공원의 기념사진 / A wedding portrait in Mansudae Fountain Park
 
 `만수대분수공원`을 검색하면 만수대예술극장 앞의 낮은 산책로에서 시작한다. 비나 눈이 오지 않는 낮에는 석폭포 앞에서 기념사진을 찍는 신혼부부와 하객이 보인다. 신부의 연두색 저고리와 진분홍 치마, 고름과 치맛단을 가까이서 볼 수 있다. 사진사가 카메라를 내릴 때 사람들이 잠시 옆을 본다. 동작 줄이기를 켜면 촬영 자세를 유지한다.
@@ -199,6 +210,10 @@ At the western post, climb the stone steps and enter through the open wooden doo
 여름에는 서부 초소 입구에서 오른쪽 갈대밭을 살펴보자. 오전 5시 30분부터 오후 7시 30분 전까지 폭풍이 없으면 [왜가리](NORTH_PHOTOS.md#dmz) 한 마리가 얕은 물에서 먹이를 찾는다. 부리가 물에 닿으면 파문이 번진다. 가까이 다가가면 목을 펴서 살핀 뒤 날아오른다. 기기의 움직임 줄이기 설정을 켜면 새와 물결이 멈춘다. 풀과 물웅덩이는 가상의 풍경이다.
 
 In summer, look among the reeds to the right of the path approaching the western post. A grey heron fishes in the shallows from 05:30 until 19:30 outside storms. Rings spread where its bill touches the surface. Come closer and the bird straightens its neck, then lifts off. Reduced motion keeps the bird and water still. The summer scene loads only near this fictional exhibit.
+
+중부 초소에서는 철문 사이로 계단을 오르자. 나무 미닫문을 지나면 [고라니 그림과 갈대 표본](NORTH_PHOTOS.md#dmz)이 보인다. 서랍장 위에는 물길과 갈대밭을 작게 만든 모형이 있다. 긴 의자 옆 창으로 철문 밖의 풀밭을 볼 수 있다. 건물과 전시물은 게임 속 가상의 자연 관찰실이다.
+
+At the central post, walk between the old gates and up the steps. Beyond the sliding door, look for the [water deer illustration and pressed reeds](NORTH_PHOTOS.md#dmz). A miniature stream winds through a reed bed on the specimen cabinet. Look through the window near the bench to see the verge beyond the gates. This field room and its collection are fictional.
 
 봄부터 가을까지는 중부 초소의 옛 철문을 바라보고 왼쪽 풀밭을 보자. [고라니](NORTH_PHOTOS.md#dmz)가 풀을 뜯다가 사람이 다가가면 귀를 세운다. 더 다가가면 풀밭을 따라 몇 걸음 옮겨 선다. 게임 시각 오전 5시부터 오후 7시 30분 전까지 폭풍이 없을 때 나타난다. 기기에서 동작 줄이기를 켜면 제자리에 서 있다. 출현 장소와 시각, 동작은 연출이다.
 
@@ -312,9 +327,9 @@ The combined OSM and Overture derived vector database is available under ODbL 1.
 
 Six lanes are mapped on Ponghwa Street. One supplementary footprint extending about 8.5 m into the estimated carriageway is omitted. The 10 m satellite pixels cannot resolve the exact kerb line.
 
-건물 외곽선에서 만든 입체 1,252,197개에는 한 건물의 여러 부분도 포함된다. 지붕색은 지도에 기록된 값을 우선한다. 평양 주변의 계절별 분광 자료로 82,450개를, Sentinel-2 영상 23장의 원래 10 m 격자로 504,587개를 분류했다. 두 번째 방식은 구름, 그림자, 물, 눈 등을 거르고 65 m² 이상인 건물에서 화소 중심이 원래 외곽선과 잘라낸 부분 안에 함께 들어가야 한다. 10 m 화소 안에 지붕 두 개나 마당이 섞일 수 있다. 개성 구시가지 일부는 사진에 맞춰 회색 계열을 짙은 기와색으로 보정했다.
+게임에 실린 건물 입체 1,252,167개에는 한 건물의 여러 부분도 포함된다. 지붕색은 지도에 기록된 값을 우선한다. 평양 주변의 계절별 분광 자료로 약 8만 2천 개를, Sentinel-2 영상 23장의 원래 10 m 격자로 약 50만 5천 개를 분류했다. 두 번째 방식은 구름, 그림자, 물, 눈 등을 거르고 65 m² 이상인 건물에서 화소 중심이 원래 외곽선과 잘라낸 부분 안에 함께 들어가야 한다. 10 m 화소 안에 지붕 두 개나 마당이 섞일 수 있다. 개성 구시가지 일부는 사진에 맞춰 회색 계열을 짙은 기와색으로 보정했다.
 
-The 1,252,197 volumes include separate parts of larger buildings. Tagged roof colours take precedence. Seasonal spectral data around Pyongyang supplied 82,450 classifications. Native 10 m pixels from 23 Sentinel-2 scenes supplied 504,587 more. The second method masks clouds, shadow, water and snow and requires at least 65 m² of roof with the pixel centre inside both the source outline and the clipped part. A pixel can still include two roofs or a yard. Some grey roofs in old Kaesong receive a darker tile colour based on street photographs.
+The 1,252,167 volumes in the game include separate parts of larger buildings. Tagged roof colours take precedence. Seasonal spectral data around Pyongyang supplied about 82,000 classifications. Native 10 m pixels from 23 Sentinel-2 scenes supplied about 505,000 more. The second method masks clouds, shadow, water and snow and requires at least 65 m² of roof with the pixel centre inside both the source outline and the clipped part. A pixel can still include two roofs or a yard. Some grey roofs in old Kaesong receive a darker tile colour based on street photographs.
 
 태천 양화사 연못가와 백마산성 현충사의 비탈은 같은 표면을 계절별로 다르게 그린다. 위도와 높이에 따라 가을에는 풀이 누렇게 변한다. 눈이 쌓이면 날씨 모형이 추정한 설선 위로 150m에 걸쳐 완만한 지면부터 밝아진다. 목재, 기와와 석축의 색은 그대로 둔다. 실제 눈의 깊이를 측정한 값은 아니다.
 
@@ -324,9 +339,13 @@ The pond bank at Yanghwa Temple and the slope at Hyonchung Shrine share the seas
 
 At 39 open archaeological sites, ground cover is independent of terrain grading. An eligible observation has all 25 native 20 m Sentinel-2 cells in a five by five window classified as vegetated or bare land. At least one observation needs vegetation at the centre and in at least 18 cells overall. The resulting `grassEstimated` indices cover 88 patches at 37 sites. They can reflect seasonal growth. This grid cannot distinguish lawn from trees or crops or resolve property boundaries. Three additional patches at Hurung follow a [mapped grass polygon](https://www.openstreetmap.org/way/1081893404) and [photographs of the slope above the ritual hall site](https://www.newsis.com/view/NISX20200512_0001022476). Five more patches at Hamhung Palace, Sonhwa Hall, Jewol Pavilion and Pulji Hermitage use the building layout and [site photographs](NORTH_HERITAGE.md) as guides.
 
-지붕 형태 태그가 있는 입체는 7,735개다. 나머지는 건물 용도와 높이, 면적, 지붕색, 주변 약 200 m의 농지와 시가지 비율로 추정했다. 북한 건물 레코드의 13번과 14번 비트는 평지붕 및 기타, 맞배, 우진각, 둥근 지붕을 구분하고 15번 비트는 추정을 표시한다. 12번 비트는 높이 추정 여부다. 주택의 회벽, 문 색과 방향, 굴뚝, 공동주택 발코니, 전통 지붕의 세부는 외관 추정이다.
+지붕 형태 태그가 있는 입체는 7,732개다. 나머지는 건물 용도와 높이, 면적, 지붕색, 주변 약 200 m의 농지와 시가지 비율로 추정했다. 북한 건물 레코드의 13번과 14번 비트는 평지붕 및 기타, 맞배, 우진각, 둥근 지붕을 구분하고 15번 비트는 추정을 표시한다. 12번 비트는 높이 추정 여부다. 주택의 회벽, 문 색과 방향, 굴뚝, 공동주택 발코니, 전통 지붕의 세부는 외관 추정이다.
 
-A roof shape is tagged for 7,735 volumes. Other profiles use building type, height, area, colour and the share of cropland and built land in a roughly 200 m neighbourhood. In KP building records bits 13 and 14 distinguish flat or other, gable, hip and barrel. Bit 15 marks inferred shapes. Bit 12 records estimated height separately. Plaster, door colour and orientation, flues, balconies and tile details are estimates.
+A roof shape is tagged for 7,732 volumes. Other profiles use building type, height, area, colour and the share of cropland and built land in a roughly 200 m neighbourhood. In KP building records bits 13 and 14 distinguish flat or other, gable, hip and barrel. Bit 15 marks inferred shapes. Bit 12 records estimated height separately. Plaster, door colour and orientation, flues, balconies and tile details are estimates.
+
+[장천](https://www.openstreetmap.org/way/1012099183)과 [청산리](https://www.openstreetmap.org/way/1075612285)에 보이는 둥근 온실은 2026년 12월 17일 OpenStreetMap 자료를 따른다. 북한 지도에 온실로 기록된 건물 7,142개 중 맞배지붕으로 명시된 3개는 그 모양을 유지했다. 나머지 7,139개의 외곽선은 게임의 높이를 3.5 m로 추정한 둥근 지붕의 작업용 건물과 하나씩 대응한다. 이 가운데 736개는 둥근 지붕 표시가 있고 6,403개는 용도로 모양을 추정했다. 장천 농장의 남새온실 구역 안에 중심이 있는 것은 294개다. [청산리 사진](https://commons.wikimedia.org/?curid=31661141)에서 반투명한 피복, 가로로 묶은 줄과 아랫단을 참고했다. 높이와 출입문, 골조 간격, 비닐 상태는 추정이다. 재배 작물이나 생산량은 알 수 없다.
+
+The arched greenhouses around [Jangchon](https://www.openstreetmap.org/way/1012099183) and [Chongsan-ri](https://www.openstreetmap.org/way/1075612285) follow OpenStreetMap data from 17 December 2026. Of 7,142 buildings mapped as greenhouses in the KP extract, three keep their tagged gables. Each remaining outline corresponds to one of the 7,139 arched utility buildings with an estimated height of 3.5 m. The map specifies a round roof for 736. The other 6,403 profiles follow the building use. The mapped vegetable greenhouse area at Jangchon contains 294 of these centres. A [Chongsan-ri photograph](https://commons.wikimedia.org/?curid=31661141) shows pale film, horizontal ties and a raised skirt. Height, doors, frame spacing and wear are estimates. Crop type and output are unknown.
 
 [개성 골목](https://commons.wikimedia.org/?curid=39855393)에서 보이는 처마선과 목재를 참고해 기와로 추정한 지붕 중 네모난 집의 추녀 끝을 살짝 올렸다. [청산리](https://commons.wikimedia.org/?curid=31722924)와 [천삼리](https://commons.wikimedia.org/?curid=47775676)의 문틀과 문턱, [개성](https://commons.wikimedia.org/?curid=24690272)과 [원산](https://commons.wikimedia.org/?curid=31724825) 공동주택의 짧은 난간과 긴 회랑을 참고했다. 집마다 창과 계단실을 배치한 방식은 추정이다. 기와집 충돌면에서는 추녀의 작은 굴곡을 생략했다.
 
