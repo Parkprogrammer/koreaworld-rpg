@@ -73,6 +73,25 @@ vec2 turfSlope=vec2(0.);
     floorColor*=1.-.28*root*(1.-cover);
     // Reintroduce the macro canopy shade in filtered mips.
     floorColor*=mix(1.,.7+.53*tMs,S(.009,.04,footprint));
+    // Sample the same cut lawn from root to tip along the sight line.
+    // Restrict relief to the existing grass mask. The path, snow, litter
+    // and rocks use separate layers, including at tile boundaries.
+    float blades=(1.-S(.002,.012,area))*(1.-cover)*(1.-tFm)*amount;
+    if(uTrace>1.5 && blades>.001){
+      vec2 gust=vec2(.003,.0015)*sin(uTime*2.1+dot(vTrL.xz,vec2(1.53398,.76699))+tMs*4.);
+      vec2 parallax=clamp(sight,vec2(-2.),vec2(2.))*.016;
+      vec3 stalks=vec3(0.);
+      float occluded=0.;
+      for(int j=0;j<6;j++){
+        float h=(5.5-float(j))/6.;
+        vec2 patchUV=coord+h*(parallax-h*gust);
+        vec3 sprig=textureGrad(tTurf,patchUV,dx,dy).rgb;
+        float alpha=S(.46,.58,sprig.g-.137*h)*(.91-.25*h)*(1.-occluded);
+        stalks+=alpha*mix(vec3(.29,.38,.23),vec3(1.95,1.87,1.16),h)*(.72+.56*sprig.g);
+        occluded+=alpha;
+      }
+      floorColor*=mix(vec3(1.),stalks+vec3(.58)*(1.-occluded),blades*.85);
+    }
     nG=mix(nG,floorColor*(.68+.52*tCn),closeUp*.94);
     turfSlope=mix(turfSlope,mix(lawn.slope,fall.slope*turn,cover),closeUp*.85);
     groundRough=closeUp*(mix(lawn.rough,fall.rough,cover)-.13);
@@ -95,6 +114,7 @@ const set = (name, code) => {
   if (pair) pair[1] = code;
   else misc.fol.push([name, code]);
 };
+set('common','uniform float uNight,uWet;');
 set('color_fragment', `
 #ifdef USE_MAP
 diffuseColor.a*=1.+.42*smoothstep(.002,.022,length(fwidth(vMapUv)));
@@ -108,7 +128,10 @@ float bladeTone=dot(sampledDiffuseColor.rgb,vec3(.25,.63,.12));
 vec2 roll=vec2(dFdx(bladeTone),dFdy(bladeTone));
 float bladeDetail=1.-smoothstep(.002,.014,length(fwidth(vMapUv)));
 normal=normalize(normal+vec3(roll,0.)*bladeDetail*.83);
+float film=uWet*bladeDetail*smoothstep(.002,.035,diffuseColor.g-diffuseColor.b);
 roughnessFactor=mix(roughnessFactor,.53+.28*(1.-bladeTone),bladeDetail);
+roughnessFactor=mix(roughnessFactor,.22+.12*bladeTone,film);
+diffuseColor.rgb*=1.-.16*film;
 #endif
 `);
 set('lights_fragment_end', `
@@ -128,7 +151,16 @@ float shell=1.-abs(dot(leafNormal,eye));
 float through=(.06+.18*incidence+.68*lobe*(.32+.68*incidence))*(.42+.58*vein+.19*shell);
 vec3 sunFlux=directionalLights[0].color;
 vec3 scatter=diffuseColor.rgb*vec3(1.51,1.16,.55)*sunFlux/(1.+.23*sunFlux);
-reflectedLight.indirectDiffuse+=scatter*thin*through;
+// Forward scattering through the lamina. The narrow peak gives
+// translucent margins against the sky without lifting shaded twigs.
+float rim=shell*shell*(.14+.65*lobe);
+float forward=lobe*lobe;
+reflectedLight.indirectDiffuse+=scatter*thin*(through+.37*rim+.5*forward*forward*vein);
+#ifdef USE_MAP
+vec3 halfDir=normalize(lightDir+eye);
+float highlight=pow(max(0.,dot(leafNormal,halfDir)),62.);
+reflectedLight.directSpecular+=sunFlux*film*highlight*(.07+.25*shell)*(1.-incidence);
+#endif
 #endif
 `);
 // A stable phase per tree, independent of pool index, camera and wind.

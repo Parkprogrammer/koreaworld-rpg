@@ -12,6 +12,13 @@ vec2 windRipples(vec2 p,float t,vec2 foot,vec2 drift){
   vec3 phase=kx*q.x+kz*q.y-vec3(9.18,13.1,15.41)*t;
   vec3 ridge=cos(phase)*resolved*vec3(.018,.009,.007);
   vec2 tilt=vec2(dot(kx,ridge),dot(kz,ridge));
+  // Longer wind waves survive beyond the capillary band. Use the
+  // projected wavelength on both axes to suppress distant moire.
+  vec2 phaseLong=vec2(dot(q,vec2(-1.24,2.13)),dot(q,vec2(.74,3.7)))
+                -vec2(4.92,6.08)*t+drift.yx*1.4;
+  vec2 width=foot.x*vec2(1.24,.74)+foot.y*vec2(2.13,3.7);
+  vec2 swell=cos(phaseLong)*(1.-smoothstep(vec2(.62),vec2(2.8),width));
+  tilt+=mat2(-.041,.070,.012,.062)*swell;
   if(resolved.z>.001){
     // Short crosswind wavelets. Bend their fronts over the crests instead
     // of adding an independent grain that looks fixed to the screen.

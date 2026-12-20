@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import {pathToFileURL} from 'node:url';
 import {ripples,lakeRipples} from './water-ripples.mjs';
 import {rings} from './rain-rings.mjs';
+import {bends} from '../../src/han-geo.js';
 import {halls} from '../../src/landmarks/sebit-site.js';
 
 const beamVertex=`
@@ -158,7 +159,11 @@ void main(){
       float depth=.5+2.*(1.-bank);
       vec2 bed=vW.xz+under.xz*(depth/max(.2,-under.y));
       float silt=vn(bed*.64).x;
-      body=mix(body,vec3(.19,.161,.092)*(.62+.68*silt),bank*exp(-depth*.64)*(1.-uF.z));
+      // Attenuate the reflected bed colour over the return path.
+      vec3 transmission=exp(-vec3(.89,.59,.72)*depth/max(.28,-under.y));
+      float sand=vn(bed*2.24+vec2(silt)).x;
+      vec3 bottom=vec3(.24,.205,.128)*(.42+.71*silt+.36*sand);
+      body=mix(body,bottom,bank*transmission*(1.-uF.z));
     }
     float mirror=(.115+.83*fr)*S(-.12,.13,V.y);
     vec3 water=mix(body*(1.-.24*uRiverLight.z),sky,mirror);
@@ -183,7 +188,7 @@ const bridge=`
   int first=min(max(0,int(vIndex+.5)-1),NB-3);
   vec3 shine=vec3(0.);
 SEVIT
-  float shade=0.;
+  float shade=0., wake=0.;
   for(int j=0;j<3;j++){
     int i=first+j;
     vec2 o=uA[i].xy,u=uA[i].zw,n=vec2(-u.y,u.x);
@@ -197,6 +202,32 @@ SEVIT
     float reach=beacon?${range.bright}.:${range.standard}.;
     if(dist>reach)continue;
     float station=dot(rel,u);
+    #ifndef TONE_MAPPING
+    // Match the regular pier runs in buildHanRiverSystem. The uniform
+    // array omits some rail bridges, so identify exceptions by origin.
+    if(dist<57.&&pixel<.32&&b.z>0.&&!(SKIP_PIERS)){
+      bool west=WEST_PIERS;
+      float spacing=WIDE_PIERS?120.:88.;
+      float start=west?-26.:b.x+24., end=west?1100.:b.y-16.;
+      float centre=start+spacing*floor((station-start)/spacing+.5);
+      float across=abs(station-centre);
+      if(centre>=start&&centre<end&&across<13.){
+        float lateral=side;
+        PIER_OFFSETS
+        float downstream=-sign(n.x)*lateral;
+        vec2 delta=vec2(across-2.3,abs(lateral)-.604*hw);
+        float edge=length(max(delta,0.))+min(max(delta.x,delta.y),0.);
+        float tail=max(0.,downstream-.6*hw);
+        float feather=vn(vec2(station,downstream-t*.84)*2.1+w.yz*.08).x;
+        float bow=exp(-2.1*abs(edge+.21*h));
+        float flank=across-2.3-.24*tail+.38*h;
+        float trail=exp(-abs(flank)/( .35+.06*tail))*S(.1,1.,tail)*(1.-S(3.,22.,tail));
+        float ripple=.5+.5*cos(8.*edge-3.4*t+h*2.);
+        float fringe=ripple*exp(-.73*abs(edge))*(1.-S(.09,.29,pixel));
+        wake=max(wake,(bow+.46*trail+.27*fringe)*S(.19,.89,feather+.24*spk)*(1.-S(.14,.32,pixel)));
+      }
+    }
+    #endif
     if(dist<25.&&station>b.x&&station<b.y)
       shade=max(shade,1.-S(-5.,18.,dist));
     float signEye=sign(dot(cameraPosition.xz-o,n)), facing=-signEye*dot(n,view);
@@ -269,6 +300,7 @@ SEVIT
     shine+=smear*(direct+lamps*fleck*(.24+.96*flutter)*lamp);
   }
   col*=1.-.39*shade;
+  col=mix(col,vec3(.55,.63,.64)*(1.-.76*uF.z),min(.72,wake*.77));
   // Smooth saturated specular peaks to keep some colour at bright centres.
   col+=shine*uF.z*(.84+.16*de)/(1.+.31*shine);
   float glint=waterGlint(nh,pixel);
@@ -324,7 +356,20 @@ export function hanWater(){
 ${lights}
     shine*=ea*(1.-S(180.,400.,length(site)))*(1.-S(1000.,1800.,dm));
   }`;
-  return {v:vertex, f:common+city+bridge.replace('SEVIT',sevit).replace('NODEUL_X','('+number(nodeul)+')'), beam:[beamVertex,beamFragment]};
+  const atPier=i=>'abs(o.x-('+number(packed[i][2])+'))<1.';
+  // The bridge mesh offsets each pier from its chord at the pier station.
+  const offsets=[5,8,9,23].map(i=>{
+    const points=bends[i];
+    const pieces=points.slice(1).map(([b,q],j)=>{
+      const [a,p]=points[j];
+      return '('+number(q-p)+')*C((centre-('+number(a)+'))/'+number(b-a)+')';
+    });
+    return 'if('+atPier(i)+')lateral-=('+number(points[0][1])+'+'+pieces.join('+')+');';
+  });
+  const spans=bridge.replace('PIER_OFFSETS',offsets.join('\n        ')).replace('SKIP_PIERS',[11,13,18].map(atPier).join('||'))
+                    .replace('WEST_PIERS',[8,9].map(atPier).join('||'))
+                    .replace('WIDE_PIERS',atPier(4));
+  return {v:vertex, f:common+city+spans.replace('SEVIT',sevit).replace('NODEUL_X','('+number(nodeul)+')'), beam:[beamVertex,beamFragment]};
 }
 if(process.argv[1] && pathToFileURL(process.argv[1]).href===import.meta.url){
   const url=new URL('../../public/data/streamer-shaders.json',import.meta.url);

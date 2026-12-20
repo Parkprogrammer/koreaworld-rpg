@@ -207,6 +207,26 @@ uniform sampler2D image, obscurance;
 uniform sampler2D glow[3];
 #ifdef SCENE_HDR
 uniform sampler2D adaptation;
+uniform vec3 sunScreen, hazeTint;
+// Integrate sunlight over the visible air between the camera and the
+// surface. Occluders on the path to the projected sun break up the halo.
+vec3 aerialLight(float z){
+  if(sunScreen.z<=0. || z<2.)return vec3(0.);
+  vec2 ray=sunScreen.xy-vUv;
+  vec2 size=vec2(textureSize(sceneDepth,0));
+  float angle=length(ray*size/size.y);
+  if(angle>.64)return vec3(0.);
+  float jitter=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))));
+  float openSky=0.;
+  for(int i=0;i<10;i++){
+    float t=(float(i)+jitter)*.1;
+    vec2 at=vUv+ray*(t*t);
+    float dist=linearDepth(textureLod(sceneDepth,at,0.).x);
+    openSky+=smoothstep(125.,1100.,dist)*(.15-.1*t);
+  }
+  float lobe=(1.-smoothstep(.14,.64,angle))/(1.+32.*angle*angle);
+  return hazeTint*(sunScreen.z*lobe*openSky*(1.-exp(-.032*(z-2.))));
+}
 #endif
 #endif
 // Grade luma after the display transfer. Work in display
@@ -297,7 +317,7 @@ void main() {
   // Combine the reflected scene and scattered light before the single
   // display transform. Three supplies the same ACES preset as direct mode.
   float gain=exp2(texture2D(adaptation,vec2(.5)).r);
-  radiance=(radiance+.52*spill)*gain;
+  radiance=(radiance+.52*spill+aerialLight(z))*gain;
 #else
   radiance+=spill*(1.-clamp(radiance,0.,1.));
 #endif
@@ -375,6 +395,24 @@ export function createStreetAO(T, renderer, camera, tracePass = { value: 0 }, ci
   const ao = pass(occlusion, { image: { value: scene.texture }, projection: { value: projection }, gatherSize: { value: gatherSize } });
   const resolve = pass(composite, { image: { value: scene.texture }, obscurance: { value: half.texture },
     ...(bounce && { reflections: { value: half.textures[1] } }) });
+  const sunScreen = new T.Vector3(), hazeTint = new T.Vector3();
+  resolve.uniforms.sunScreen = { value: sunScreen };
+  resolve.uniforms.hazeTint = { value: hazeTint };
+  function projectSun() {
+    const sun = city?.sunPosition?.value, weather = city?.weather;
+    sunScreen.z = 0;
+    if (!sun || city.env.tod === 'night' || city.env.cutaway || sun.y < -.07) return;
+    const e = camera.matrixWorldInverse.elements;
+    const forward = -(sun.x*e[2]+sun.y*e[6]+sun.z*e[10]);
+    if (forward <= .2) return;
+    const x = .5 + .5*projection.x*(sun.x*e[0]+sun.y*e[4]+sun.z*e[8])/forward;
+    const y = .5 + .5*projection.y*(sun.x*e[1]+sun.y*e[5]+sun.z*e[9])/forward;
+    const edge = Math.min(x,y,1-x,1-y);
+    const clear = 1-Math.max(weather?.cloudO || 0, weather?.wet || 0, weather?.snow || 0);
+    const warm = Math.max(0, 1-3*Math.max(0,sun.y));
+    hazeTint.set(.105+.135*warm,.106+.036*warm,.115-.056*warm);
+    sunScreen.set(x,y,Math.min(1,edge*13)*clear*Math.min(1,(sun.y+.07)*12));
+  }
   let glow;
   function setCinematic(active) {
     if (active === !!glow) return;
@@ -453,6 +491,7 @@ export function createStreetAO(T, renderer, camera, tracePass = { value: 0 }, ci
         clip.set(camera.near, camera.far);
         const m = camera.projectionMatrix.elements;
         projection.set(m[0], m[5]);
+        if (hdr) projectSun();
         renderer.info.autoReset = false;
         glow?.draw(renderer, quad, ortho, scene);
         renderer.setRenderTarget(half);
