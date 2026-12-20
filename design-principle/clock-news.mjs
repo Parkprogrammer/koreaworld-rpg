@@ -38,7 +38,11 @@ export async function run({page,device,url,side,capture}){
   await page.evaluate(()=>{
     const news=document.getElementById('nw-pill'),clock=document.getElementById('ui-clock');
     const count=document.querySelector('#topbar .citizen-count');
+    const meters=document.querySelector('#life-pill .life-meters');
     function match(){
+      const mood=meters.querySelector('.lp-m');
+      if(mood.textContent!=='😆')mood.textContent='😆';
+      for(const bar of meters.querySelectorAll('i'))bar.style.setProperty('--v','80%');
       if(count.textContent!=='18')count.textContent='18';
       if(news.hidden)news.hidden=false;
       if(news.textContent!=='📰9')news.innerHTML='📰<b>9</b>';
@@ -46,7 +50,7 @@ export async function run({page,device,url,side,capture}){
     }
     match();
     const observer=new MutationObserver(match);
-    for(const el of [news,clock,count])observer.observe(el,{childList:true,attributes:true});
+    for(const el of [news,clock,count,meters])observer.observe(el,{childList:true,attributes:true});
   });
   await page.evaluate(()=>document.fonts.ready);
   const gaps=await page.evaluate(()=>{
