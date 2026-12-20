@@ -79,7 +79,7 @@ export function createNpcManager(
     if (inNorth === value) return;
     inNorth = value;
     lastKey = ambKey = ''; warmed = false;
-    ambNets = null; ambGh.length = 0;
+    ambNets = null; ambGh.length = 0; ambE.arrival = null;
     // The country-specific meshes are private to the ambient tier. Release
     // them even if the next scene has the crowd disabled (e.g. on a phone).
     amb?.dispose(); amb = ambP = northClothes = streetLook = null;
@@ -1979,6 +1979,7 @@ export function createNpcManager(
     if (inNorth) {
       const north = streamer.korea?.north;
       north?.addPromenades?.(nets, px, pz);
+      ambE.arrival = h >= 6 && h < 21 ? north?.firstPasser : null;
       // Pick once at spawn. Walkers carried between detail tiers keep their
       // clothes even if the weather changes while in view.
       streetLook = northClothes?.wardrobe(north?.capitalAt?.(px, pz), SLEEVE.value);

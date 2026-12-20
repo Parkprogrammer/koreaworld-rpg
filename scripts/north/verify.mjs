@@ -848,6 +848,30 @@ async function checkPromenades(p,collider,px,pz,traffic,bridge) {
       assert.ok(Math.abs(sim.y[i]-bridge.collider.sidewalkAt(sim.x[i],sim.z[i],1))<.12,'Low footway at '+p.key);
     }
   }
+  if(p.key==='station'||p.key==='square') {
+    // A low-spec arrival has 40% of the regular spacing budget. Check both
+    // populations against the same path network, including a return trip.
+    const [, ,yaw]=local.view(p.name,p.x,p.z);
+    const seen=(x,z)=>(px-x)*Math.sin(yaw)+(pz-z)*Math.cos(yaw)>.77*Math.hypot(px-x,pz-z);
+    for(const scale of [1,.4])for(let seed=0;seed<16;seed++){
+      const visitors=createAmbientSim(160,ambRand(seed*97));
+      const here={...env,seen,arrival:local.firstPasser,netsChanged:true,density:c=>env.density(c)*scale};
+      for(let visit=0;visit<2;visit++){
+        visitors.frame(.05,here);
+        let near=Infinity;
+        for(let i=0;i<visitors.N;i++)if(visitors.ch[i]){
+          assert.ok(net.chs.includes(visitors.ch[i]));
+          if(seen(visitors.x[i],visitors.z[i]))
+            near=Math.min(near,Math.hypot(px-visitors.x[i],pz-visitors.z[i]));
+        }
+        assert.ok(near<28,'Empty foreground at '+[p.key,scale,seed,visit,near]);
+        assert.ok(visitors.live<=visitors.stats.target);
+        assert.equal(visitors.stats.target,visitors.stats.want);
+        visitors.frame(.05,{...here,px:px+1500});
+        assert.equal(visitors.live,0);
+      }
+    }
+  }
   if(['tongsin','puyong','science'].includes(p.key)) {
     for(const kp of [true,false]) {
       sim.frame(.016,{...env,px:px+1500,netsChanged:true});

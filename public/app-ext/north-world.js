@@ -201,6 +201,26 @@ function inland(x0, z0, n, h, cover, wet) {
     bs: [x0+520, (lo+hi)/2, z0+520, Math.hypot(500, 500, (hi-lo)/2)] };
 }
 
+// Busy forecourts are cut in two by roads. On a fresh daytime visit, use
+// one of the walkers already in the budget on a nearby verified path.
+// Never move a live walker or add people to a quiet scene.
+function firstPasser(chains,E,rand) {
+  let best,score=Infinity;
+  for(const ch of chains) {
+    if(ch.courtY==null || Math.abs(ch.x-E.px)>28+ch.l || Math.abs(ch.z-E.pz)>28+ch.l)continue;
+    const t=ch.l*(.24+.52*rand());
+    let a=1;
+    while(ch.u[a]<t)a++;
+    const j=a*2,f=(t-ch.u[a-1])/(ch.u[a]-ch.u[a-1]);
+    const x=ch.p[j-2]+(ch.p[j]-ch.p[j-2])*f,z=ch.p[j-1]+(ch.p[j+1]-ch.p[j-1])*f;
+    const r=Math.hypot(x-E.px,z-E.pz);
+    if(r<8 || r>26)continue;
+    const w=Math.abs(15-r)+(E.seen?.(x,z,ch.courtY)?0:12);
+    if(w<score){best={ch,t};score=w;}
+  }
+  return best;
+}
+
 // A few modelled approaches have no sidewalk graph. Anchor their footpaths
 // to the same local frame as the actual plaza, including its rotation.
 // The anonymous crowd uses arc lengths and links at matching endpoints.
@@ -220,6 +240,7 @@ function plazaNet(site) {
     const x=(p[0]+p.at(-2))/2,z=(p[1]+p.at(-1))/2;
     const ch={p,u,l,x,z,tx:floor(x/C),tz:floor(z/C),c:4,v:1.3,plaza:true,kp:true,groundDelay:.075,
       _wr:width,_wl:width,n0:[],n1:[]};
+    if(site.key==='station'||site.key==='square')ch.courtY=site.y;
     for(const e of [0,1]){
       const id=e?line.slice(-2).join():line.slice(0,2).join();
       if(!ends.has(id))ends.set(id,[]);
@@ -813,6 +834,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
       districts.clear();
       treads.clear();
     },
+    firstPasser,
     addPromenades(nets,x,z) {
       for(const court of courts) {
         const {p}=court;
