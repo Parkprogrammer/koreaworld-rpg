@@ -22,13 +22,23 @@ const BAD = [0x2014, 0x2013, 0xB7].map(c => String.fromCharCode(c));
 const clean = s => BAD.every(b => !s.includes(b)) && !/\{|\}|undefined|null|NaN/.test(s);
 
 // A previous job does not imply retirement. A paid helper is not a homemaker.
-for (const [occupation, role] of [['사무직', 'x'], ['가사 도우미', 'x'], ['가사', 'h'], ['은퇴', 'r'], ['전직 바텐더, 현재 구직중', 'u'], ['무직', 'u']]) {
+for (const [occupation, role] of [['사무직', 'x'], ['가사 도우미', 'x'], ['가사', 'h'], ['은퇴', 'r'], ['전직 바텐더, 현재 구직중', 'j'], ['무직', 'j']]) {
   const citizen = { uuid: occupation, displayName: '시민', age: 44, occupation, anchors: {} };
   assert.equal(ST.facts(citizen, {}).rl, role);
   for (const lv of ['L0', 'L1']) {
     const s = ST.tell(citizen, {}, 'job', lv);
     assert.ok(s && clean(s));
-    if (role === 'u') assert.doesNotMatch(s, /은퇴|일은 그만|회사에 다|일터|근무|일이 쉽/);
+    if (role === 'j') assert.doesNotMatch(s, /은퇴|일은 그만|회사에 다|일터|근무|일이 쉽/);
+  }
+}
+// 55세 위 무직은 은퇴를 단정하지 않고 공통 이야기만(u)
+for (const occupation of ['무직', '전직 바텐더, 현재 구직중']) {
+  const citizen = { uuid: occupation + '60', displayName: '시민', age: 60, occupation, anchors: {} };
+  assert.equal(ST.facts(citizen, {}).rl, 'u');
+  for (const lv of ['L0', 'L1']) {
+    const s = ST.tell(citizen, {}, 'job', lv);
+    assert.ok(s && clean(s));
+    assert.doesNotMatch(s, /은퇴|일은 그만|회사에 다|일터|근무|일이 쉽/);
   }
 }
 assert.equal(ST.facts({ age: 72, occupation: '영업 사원' }, {}).rl, 'x');
