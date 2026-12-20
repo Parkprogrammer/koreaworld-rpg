@@ -156,3 +156,8 @@ assert.deepEqual(hydrated.owned, { w: [0], f: [0] });
 assert.equal(hydrated.sk.cook, 320);
 
 console.log('[PASS] life-economy-realism');
+// 경북(2025-12-10), 경남(2026-07-01) 중형택시 인상 반영
+assert.deepEqual([REGIONS.gyeongbuk.transit.taxiBase, REGIONS.gyeongbuk.transit.taxiBaseM, REGIONS.gyeongbuk.transit.taxiStepM], [4500, 1700, 128]);
+assert.deepEqual([REGIONS.gyeongnam.transit.taxiBase, REGIONS.gyeongnam.transit.taxiStepM], [4600, 128]);
+assert.equal(calcTaxiFare({ distM: 1000, region: REGIONS.gyeongbuk, hour: 12 }).fare, 4500);
+console.log('[PASS] 경북 경남 택시');

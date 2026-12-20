@@ -99,13 +99,15 @@ export const REGIONS = {
   gyeongbuk: {
     id: 'gyeongbuk', label: '경북', platePrefix: '경북',
     costIdx: 0.82, mealIdx: 0.87, rentIdx: 0.58, housingShare: 0.10, climate: 'cold',
-    transit: { sub: 1500, bus: 1400, earlyPct: 0, taxiBase: 4000, taxiBaseM: 2000, taxiStepM: 131, taxiStep: 100, nightPeak: 1.2 },
+    // 중형택시 4,500원 1.7 km, 128 m당 100원(2025-12-10 시행, 경북매일 2025-12-04)
+    transit: { sub: 1500, bus: 1400, earlyPct: 0, taxiBase: 4500, taxiBaseM: 1700, taxiStepM: 128, taxiStep: 100, nightPeak: 1.2 },
     lat: 36.5376, lon: 129.2621,
   },
   gyeongnam: {
     id: 'gyeongnam', label: '경남', platePrefix: '경남',
     costIdx: 0.92, mealIdx: 0.90, rentIdx: 0.62, housingShare: 0.11, climate: 'warm',
-    transit: { sub: 1500, bus: 1450, earlyPct: 0, taxiBase: 4000, taxiBaseM: 2000, taxiStepM: 130, taxiStep: 100, nightPeak: 1.2 },
+    // 중형택시 4,600원, 128 m당 100원(창원 등 7개 시 2026-07-01, 도 상한 4,600원, 서울신문 2026-06-29; 군 지역은 단순화로 같게, 기본거리는 그대로 추정)
+    transit: { sub: 1500, bus: 1450, earlyPct: 0, taxiBase: 4600, taxiBaseM: 2000, taxiStepM: 128, taxiStep: 100, nightPeak: 1.2 },
     lat: 35.0936, lon: 128.5286,
   },
   jeju: {
