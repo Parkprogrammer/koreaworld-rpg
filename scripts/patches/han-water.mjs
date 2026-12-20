@@ -5,7 +5,7 @@
 import {readFileSync,writeFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import {pathToFileURL} from 'node:url';
-import {ripples,lakeRipples} from './water-ripples.mjs';
+import {riverRipples,lakeRipples} from './water-ripples.mjs';
 import {rings} from './rain-rings.mjs';
 import {bends} from '../../src/han-geo.js';
 import {halls} from '../../src/landmarks/sebit-site.js';
@@ -60,7 +60,7 @@ uniform vec3 uF,uL,uC[4],uP[NB];
 uniform samplerCube uRiverSky;
 uniform vec3 uRiverLight;
 ${rings}
-${ripples}
+${riverRipples}
 uniform vec4 uA[NB],uB[NB];
 varying vec3 vW;
 varying float vU,vIndex;
@@ -126,13 +126,19 @@ void main(){
   float de=exp(-dm*.0017),ea=S(.004,.18,min(vU,1.-vU)+(h-.07)*.032),wb=1.-ea;
   vec2 foot=fwidth(vW.xz);
   float pixel=max(foot.x,foot.y);
-  vec2 drift=vec2(h,spk)*.22+w.yz*.042;
-  vec2 crests=windRipples(vW.xz,t,foot,drift);
-  vec2 g=w.yz*de*.66+crests*(1.42+.37*h);
+  // Keep the broad motion, but reduce its slope to 40% of the old
+  // value. Reuse the moving noise to bend and vary short wave packets
+  // independently of the camera, without an extra noise lookup.
+  vec2 g=w.yz*de*.264;
+  if(pixel<.65){
+    vec2 drift=vec2(h,spk-.5)*.24+w.yz*.029;
+    float packet=.92+.22*(spk-.5)+.13*h;
+    g+=windRipples(vW.xz,t,foot,drift)*packet;
+  }
   float close=1.-S(.012,.10,pixel);
   if(close>.001){
     vec2 chop=vn(R*vW.xz*11.+vec2(-t*2.2,t*.87)).yz*R;
-    g+=chop*(.46*close);
+    g+=chop*(.29*close);
     if(uRiverLight.y>.001)g+=rainSlope(vW.xz,t,min(foot.x,foot.y))*close*uRiverLight.y*1.6;
   }
   vec3 N=normalize(vec3(g.x*.16,1.,g.y*.16));
@@ -175,7 +181,7 @@ void main(){
   float slope=max(.00001,eye/dl);
   float aa=max(.02,min(5.,fwidth(dm)));
   float glass=(1.-S(.45,1.15,slope))*S(.02,1.3,eye)*(.68-.32*S(400.,1900.,dl))*ea;
-  vec2 wave=clamp(N.xz*3.35+vec2(h*.61+(spk-.5)*.33,h*.31+spk-.5),vec2(-1.),vec2(1.));
+  vec2 wave=clamp(N.xz*3.35+vec2(h*.31+(spk-.5)*.25,h*.16+(spk-.5)*.56),vec2(-1.),vec2(1.));
 `;
 
 // Metres in Hangang Bridge coordinates. The silhouette covers the main

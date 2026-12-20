@@ -1,9 +1,23 @@
 // Shared surface slope for the Han and tile water. Distances are metres.
 // The three travelling bands use approximate deep-water dispersion. Fade
 // each projected wavelength independently before it aliases near the horizon.
-export const ripples = `
+const swell = `  // Longer wind waves survive beyond the capillary band. Use the
+  // projected wavelength on both axes to suppress distant moire.
+  vec2 phaseLong=vec2(dot(q,vec2(-1.24,2.13)),dot(q,vec2(.74,3.7)))
+                -vec2(4.92,6.08)*t+drift.yx*1.4;
+  vec2 width=foot.x*vec2(1.24,.74)+foot.y*vec2(2.13,3.7);
+  vec2 swell=cos(phaseLong)*(1.-smoothstep(vec2(.62),vec2(2.8),width));
+  tilt+=mat2(-.041,.070,.012,.062)*swell;
+`;
+
+function rippleShader(river){
+  // Shorter river waves travel at their own dispersion rate. Scale the
+  // pixel footprint with the coordinates so the horizon stays filtered.
+  const k=1.25;
+  const scale=river ? `  p*=${k}; foot*=${k}; t*=${Math.sqrt(k).toFixed(6)};\n` : '';
+  return `
 vec2 windRipples(vec2 p,float t,vec2 foot,vec2 drift){
-  vec3 kx=vec3(4.7,-4.9,15.1), kz=vec3(7.2,16.8,19.);
+${scale}  vec3 kx=vec3(4.7,-4.9,15.1), kz=vec3(7.2,16.8,19.);
   vec3 pixel=abs(kx)*foot.x+kz*foot.y;
   vec3 resolved=1.-smoothstep(vec3(.75),vec3(3.),pixel);
   // Offset neighbouring packets with slowly advected, non-periodic
@@ -12,14 +26,7 @@ vec2 windRipples(vec2 p,float t,vec2 foot,vec2 drift){
   vec3 phase=kx*q.x+kz*q.y-vec3(9.18,13.1,15.41)*t;
   vec3 ridge=cos(phase)*resolved*vec3(.018,.009,.007);
   vec2 tilt=vec2(dot(kx,ridge),dot(kz,ridge));
-  // Longer wind waves survive beyond the capillary band. Use the
-  // projected wavelength on both axes to suppress distant moire.
-  vec2 phaseLong=vec2(dot(q,vec2(-1.24,2.13)),dot(q,vec2(.74,3.7)))
-                -vec2(4.92,6.08)*t+drift.yx*1.4;
-  vec2 width=foot.x*vec2(1.24,.74)+foot.y*vec2(2.13,3.7);
-  vec2 swell=cos(phaseLong)*(1.-smoothstep(vec2(.62),vec2(2.8),width));
-  tilt+=mat2(-.041,.070,.012,.062)*swell;
-  if(resolved.z>.001){
+${river ? '' : swell}  if(resolved.z>.001){
     // Short crosswind wavelets. Bend their fronts over the crests instead
     // of adding an independent grain that looks fixed to the screen.
     vec3 ax=vec3(-31.,17.,67.), az=vec3(26.,58.,45.);
@@ -39,6 +46,10 @@ float waterGlint(float nh,float pixel){
   return lobe*lobe*(.0016/a2);
 }
 `;
+}
+
+export const ripples=rippleShader(false);
+export const riverRipples=rippleShader(true);
 
 // Leave the bridge insert and winter ice injection in their own stages.
 export function lakeRipples(source){

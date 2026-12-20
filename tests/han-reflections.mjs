@@ -7,7 +7,7 @@ import { buildHanRiverSystem, setHanRiverData, setHanWaterShader } from '../src/
 import { decodeTerrainTile } from '../src/chunk-format.js';
 import { sampleTri } from '../src/streamer.js';
 import { hanWater, range, island } from '../scripts/patches/han-water.mjs';
-import { lakeRipples, ripples } from '../scripts/patches/water-ripples.mjs';
+import { lakeRipples, ripples, riverRipples } from '../scripts/patches/water-ripples.mjs';
 import { waveLake } from '../src/tree-wind.js';
 
 const json = f => JSON.parse(readFileSync(new URL('../public/' + f, import.meta.url)));
@@ -18,8 +18,9 @@ for(const [key,fresh] of Object.entries(hanWater())) assert.equal(JSON.stringify
 // atmospheric depth injections intact, including on a second pass.
 assert.equal(lakeRipples(lake[1]), lake[1]);
 assert.ok(waveLake(lake[1]).includes('uWave*(1.-ic)'));
-for(const code of [shader.f, lake[1]]) {
-  assert.equal(code.split(ripples).length,2);
+assert.ok(!shader.f.includes('phaseLong') && lake[1].includes('phaseLong'));
+for(const [code,waves] of [[shader.f,riverRipples],[lake[1],ripples]]) {
+  assert.equal(code.split(waves).length,2);
   assert.equal(code.split('windRipples(vW.xz,').length,2);
   assert.equal(code.split('waterGlint(nh,').length,2);
   assert.ok(code.includes('fwidth(vW.xz)'));
