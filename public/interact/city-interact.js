@@ -244,7 +244,7 @@ export async function createCityInteract(g) {
     const w = Math.round(need * p / 10) * 10;
     return pay(w).then(ok => {
       if (!ok) return false;
-      c.batt = b + need; try { localStorage.setItem('seoulworld-rpg.batt.v1', c.batt.toFixed(2)); } catch {}
+      c.batt = b + need; try { const K = 'seoulworld-rpg.batt-by.v1', o = JSON.parse(localStorage.getItem(K) || '{}') || {}; o[c.vid || 'suv_ev'] = +c.batt.toFixed(2); localStorage.setItem(K, JSON.stringify(o)); } catch {}
       g.toast(fmt(T.evDone, { k: need.toFixed(1), m: Math.max(1, Math.round(need / kW * 60)), kw: kW, p: p.toLocaleString(), b: B })); pop('🔌'); return true;
     });
   };
