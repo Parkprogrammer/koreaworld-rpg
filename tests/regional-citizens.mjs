@@ -67,8 +67,9 @@ for (const C of CASES) {
     // 사는 곳: 그 지역 구, 서울 구 아님
     assert.equal(n.districtShort, gu); assert.ok(!SEOUL_GU.has(n.districtShort));
     assert.equal(n.district, `${krR.sido} ${gu}`); assert.equal(n.province, krR.sido);
-    // 그대로인 것: 나이, 성별, 직업, 학력, 집 형태, 가족, 하루 일정
-    for (const k of ['age', 'sex', 'occupation', 'education_level', 'housing_type', 'family_type', 'plan']) assert.deepEqual(n[k], o[k], k);
+    // 그대로인 것: 나이, 성별, 학력, 집 형태, 가족, 하루 일정. 직업은 그대로이거나, 일하던 사람이 지역 농업 몫만큼 농부(RC.FARM_OCC)
+    for (const k of ['age', 'sex', 'education_level', 'housing_type', 'family_type', 'plan']) assert.deepEqual(n[k], o[k], k);
+    assert.ok(n.occupation === o.occupation || n.occupation === RC.FARM_OCC && o.occupation !== '무직', 'occupation ' + n.occupation);
     // 앵커 네 곳: 지역 중심 12 km 안, 이름에 서울 것 없음, 서울 시민 앵커 이름도 아님
     for (const k of ['home', 'work', 'leisure', 'shelter']) {
       const a = n.anchors[k];

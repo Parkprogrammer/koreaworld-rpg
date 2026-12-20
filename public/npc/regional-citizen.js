@@ -2,8 +2,10 @@
 // 서울 시민을 그대로 쓰면 부산,광주에서 말을 건 사람이 '강동구 서준혁' 이고 대답과 길 안내 단추가 잠실역,올림픽공원이었음(shots-1212-w 3절).
 // 바꾸는 것: uuid(지역마다 따로), 이름(흔한 성 + 이름, 실제 인물 아님), 사는 구(지역 sigungu), 집,일터,단골,들르는 곳(앵커: 지역 중심 둘레와
 // 지역 자료의 장소 이름: korea-atlas places, 시외버스 터미널(traffic-ext/terminals.js), 오일장(journey/market-data.js) = regional-crowd 와 같은 자료),
-// 서울 이야기가 든 글(페르소나 등)은 빼고 취미는 서울 이름 없는 것만(없으면 흔한 동네 취미). 나이, 성별, 직업, 학력, 집 형태, 가족, 하루 일정 시각은 그대로
+// 서울 이야기가 든 글(페르소나 등)은 빼고 취미는 서울 이름 없는 것만(없으면 흔한 동네 취미). 나이, 성별, 학력, 집 형태, 가족, 하루 일정 시각은 그대로(직업은 지역 농업 몫만큼 농부로, farmShare)
 import { TERMINALS } from '../traffic-ext/terminals.js';
+import { AGRI_SIDO, AGRI_ALL, OLD_JOBS, OLD_JOB_AGE } from './ko-personas.js';
+import { earns } from '../lib/kr-occupation.js';
 export const SUR = ['김', '이', '박', '최', '정', '강', '조', '윤', '장', '임', '한', '오', '서', '신', '권', '황', '안', '송', '류', '홍', '전', '고', '문', '양', '배'];
 // 이름은 사람 이름이라 영어 화면에서 i18n.js 가 로마자로 읽음(서울 시민 이름처럼 사전에 넣지 않음): 그래서 사전 뽑기(i18n-extract)가 건너뛰는 객체 키로 둠
 const NAMES = {
@@ -53,6 +55,7 @@ export function regionalize(n, reg, places, T, hash, trait, usedNames = new Set(
   const sp0 = stops.length ? stops.reduce((b, p) => (km(p, home) < km(b, home) ? p : b)) : null, sp = sp0 && km(sp0, home) <= STOP_KM ? sp0 : null;
   const shelter = sp ? { lat: sp.lat, lon: sp.lon, label: placeName(sp.name) } : { ...around(reg, h >>> 8, 0.2, 0.8), label: `${gu} 버스 정류장` };
   const out = { ...n };
+  if (earns(n) && ((h >>> 11) % 1000) / 1000 < farmShare(reg.sido, n.age)) out.occupation = FARM_OCC;
   for (const k of SEOUL_TEXT) delete out[k];
   // 취미: 원래 취미 가운데 서울 이름 없는 것, 없으면 흔한 동네 취미 하나(해시)
   const safe = safeHobbies(T.npk), keep = (trait || []).map(l => safe.find(s => s[1] === l)).filter(Boolean);
@@ -64,6 +67,14 @@ export function regionalize(n, reg, places, T, hash, trait, usedNames = new Set(
     persona: `${name} 씨는 ${reg.sido} ${gu}에 사는 동네 주민입니다.`,
   });
   return out;
+}
+// 농사짓는 지방 시민: 서울 시민 묶음 직업을 그대로 쓰면 전남, 경북에도 농부가 하나도 없었다. 일하는 시민(earns)은 지역 농업 몫(ko-personas AGRI_SIDO:
+//   2025 상반기 지역별고용조사 농업 구성비, 임업, 어업 비 AGRI_ALL)만큼, 65세 이상은 일하는 노인 농림어업 몫(OLD_JOBS, 2023 노인실태조사 20.3 %) x 시도 비
+//   (상한 .6)만큼 FARM_OCC로 바꾼다(해시로 고름, 추정). 이름은 KSCO 대분류 6(농림어업 숙련 종사자)
+export const FARM_OCC = '농림어업 숙련 종사자';
+export function farmShare(sido, age) {
+  const a = AGRI_SIDO[sido]; if (!a) return 0;
+  const all = a / 100 * AGRI_ALL; return +age >= OLD_JOB_AGE ? Math.min(.6, all / (AGRI_ALL * .047) * OLD_JOBS.농림어업 / 100) : all;
 }
 // 지역 하나의 시민 묶음(이름 겹침 없음)
 export function regionPool(citizens, reg, places, T, hash, traitOf) {
