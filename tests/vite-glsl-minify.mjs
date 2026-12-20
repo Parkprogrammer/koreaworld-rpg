@@ -24,6 +24,8 @@ for (const [id, name, varying = 'vParkNormal'] of [
   ['hwasun-dolmen-park', 'hwasun_dolmen_park_panel'],
   ['suncheon-seonamsa-seungseongyo', 'seonamsa_panel'],
   ['haenam-daeheungsa-daeungbojeon', 'daeheungsa_panel', 'vTempleLight'],
+  ['daejeon-korail-towers', 'DaejeonKorailTowers_panel', 'vOffice'],
+  ['daejeon-station-ktx', 'daejeon-station-ktx_panel', 'vConcourse'],
   ['goryeong-jisan-tumuli', 'jisan_panel', 'vRidge'],
   ['haman-marisan-tumuli', 'marisan_panel', 'vRidge'],
   ['gimhae-daeseongdong-tumuli', 'gimhae_daeseongdong_panel', 'vRidge'],
