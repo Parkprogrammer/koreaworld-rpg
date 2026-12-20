@@ -352,6 +352,7 @@ export function createCarjack(g) {
     if (!hot) loadCitizen(n, uuid, uniformOf(j.ag));
   }
   function loadCitizen(n, uuid, uniform) {
+    if (!G().avatar?.makeDouble && !G().ensureAvatar) { n.failed = true; return; } // 아바타 관리자가 없는 판: 기다리지 않는다
     async function load() {
       const game = G();
       const [mgr, look] = await Promise.all([game.avatar?.makeDouble ? game.avatar : game.ensureAvatar?.(), import('../avatar/look.js')]);
