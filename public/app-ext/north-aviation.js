@@ -56,11 +56,26 @@ export function paintHeritage(g,cell,lamps){
     const blue=lamps?'#9eab9f':'#e9eee9';
     fill(0,0,256,256,lamps?'#142127':'#1a3746');
     g.textAlign='center';g.textBaseline='middle';
+    // The door fascia spans 4.36 m by .795 m on a square atlas tile.
+    // Work in proportion to the final sign so the letters stay upright.
+    g.save();
+    g.scale(1,4.36/.795);
+    const arriving=cell===8;
     g.fillStyle=blue;
-    g.font='bold 73px sans-serif';
-    g.fillText(cell===8?'도 착':'출 발',128,79,224);
-    g.font='bold 45px sans-serif';
-    g.fillText(cell===8?'ARRIVALS':'DEPARTURES',128,171,225);
+    g.font='bold 27px sans-serif';
+    g.fillText(arriving?'도착':'출발',76,22,56);
+    fill(111,9,1,24,lamps?'#617477':'#709096');
+    g.font='bold 18px sans-serif';
+    g.fillStyle=blue;
+    g.fillText(arriving?'ARRIVALS':'DEPARTURES',182,22,124);
+    // A painted aircraft pictogram, sloping down on the arrivals level.
+    g.translate(25,21);g.rotate(arriving?.45:-.45);
+    g.beginPath();
+    g.moveTo(15,0);
+    for(const [x,y] of [[12,-2],[4,-2],[-3,-12],[-6,-12],[-2,-2],[-10,-2],[-13,-6],[-15,-6],
+      [-14,0],[-15,6],[-13,6],[-10,2],[-2,2],[-6,12],[-3,12],[4,2],[12,2]])g.lineTo(x,y);
+    g.fill();
+    g.restore();
     fill(15,223,226,12,lamps?'#a3772b':'#e5b246');
     return true;
   }
