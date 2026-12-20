@@ -1329,12 +1329,18 @@ try {
   const box = await card.boundingBox(), tip = await page.locator('#toast').boundingBox(), wish = await page.locator('#god-wish').boundingBox();
   assert.ok(box.y >= tip.y + tip.height && box.y + box.height <= wish.y, JSON.stringify({box,tip,wish}));
   const touch = await page.context().newCDPSession(page);
+  // Listen before swiping. During momentum scrolling the next tap can
+  // stop the fling instead of activating the button.
+  await card.evaluate(el => {
+    el.addEventListener('scrollend', () => { el.dataset.swipeDone = '1'; }, { once: true });
+  });
   for (let i = 0; i <= 6; i++) {
     await touch.send('Input.dispatchTouchEvent', { type:i ? 'touchMove' : 'touchStart',
       touchPoints:[{x:box.x + 40,y:box.y + box.height - 10 - i * 16}] });
   }
   await touch.send('Input.dispatchTouchEvent', {type:'touchEnd',touchPoints:[]});
-  await page.waitForFunction(() => document.querySelector('#god-vg')?.scrollTop > 0,null,{timeout:2000});
+  await page.locator('#god-vg[data-swipe-done]').waitFor({ timeout: 3000 });
+  assert.ok(await card.evaluate(el => el.scrollTop > 0), 'the swipe scrolled the choices');
   assert.equal((await card.boundingBox()).y,box.y,'scrolling moved the card');
   await card.locator('button.s').tap({ timeout:3000 });
   await card.waitFor({ state:'hidden',timeout:2000 });
