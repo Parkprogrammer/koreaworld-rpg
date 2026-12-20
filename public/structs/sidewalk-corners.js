@@ -403,6 +403,7 @@ function draw(E, { K }, g) {
   // drawn just under every carriageway ribbon (lowest lift TB[5][4]) so zebras and paint ending at the kerb corner stay on top
   const wy = TB[5][4] - .005;
   const RINGS = 4;
+  g.c.push(B.p.length/3);
   let q = -1;
   for (const [x, z] of g.arc) {
     const v0 = B.p.length / 3;
@@ -413,6 +414,20 @@ function draw(E, { K }, g) {
     if (q >= 0) for (let r = 0; r < RINGS; r++) B.q(q + r, q + r + 1, v0 + r + 1, v0 + r);
     q = v0;
   }
+  g.c.push(B.p.length/3);
+}
+
+// Only the asphalt triangles between the arc and the road. Keep
+// sidewalk tops, vertical faces and neighbouring paths out of the mask.
+export function cornerFace(i) {
+  let l=0,r=F.length;
+  while(l<r) {
+    const m=(l+r)>>1;
+    if(i<F[m][5])r=m;
+    else if(i>=F[m][6])l=m+1;
+    else return true;
+  }
+  return false;
 }
 
 // A zebra (crossing pad from the worker: start p0, along dx dz, half width hw across, lift dy) whose end lands where a drawn

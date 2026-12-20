@@ -986,7 +986,7 @@ export class ChunkCollider {
       const pad = wall ? 2.8 : .05;
       for (let ix = Mf((Mn(P[a], P[b], P[c]) - pad) / RCELL), x1 = Mf((Mx(P[a], P[b], P[c]) + pad) / RCELL); ix <= x1; ix++)
         for (let iz = Mf((Mn(P[a + 2], P[b + 2], P[c + 2]) - pad) / RCELL), z1 = Mf((Mx(P[a + 2], P[b + 2], P[c + 2]) + pad) / RCELL); iz <= z1; iz++) {
-          const ck = rcKey(ix, iz), cl = g.get(ck) || g.set(ck, { p: P, d: D, s: [], w: [] }).get(ck);
+          const ck = rcKey(ix, iz), cl = g.get(ck) || g.set(ck, { p: P, d: D, uv:pk.uv, s: [], w: [] }).get(ck);
           if (surf) cl.s.push(a, b, c); else cl.w.push(P[e[0]], P[e[0] + 2], P[e[1]], P[e[1] + 2], y0, y1, N[a] / nh, N[a + 2] / nh);
         }
     }
@@ -1057,6 +1057,18 @@ export class ChunkCollider {
       }
     }
     return runs;
+  }
+  // A kerb link can touch four cells at a corner. Reuse the loaded
+  // triangles and the same walkable ranges as sidewalkAt.
+  walkCells(x,z,X,Z) {
+    const result=[];
+    for(let i=Mf(Mn(x,X)/RCELL);i<=Mf(Mx(x,X)/RCELL);i++)
+      for(let j=Mf(Mn(z,Z)/RCELL);j<=Mf(Mx(z,Z)/RCELL);j++)
+        for(const cl of this._rc((i+.5)*RCELL,(j+.5)*RCELL)) {
+          cl.walk??=this._walkRuns(cl);
+          if(cl.walk.length)result.push(cl);
+        }
+    return result;
   }
   sidewalkAt(x, z, maxD = 1) {
     let best = -Infinity;

@@ -85,7 +85,7 @@ export const onCrossing=(p,x,z)=>(p.p ? onBar(p.p,x,z) || onBar(p.q,x,z) : onBar
 
 // Find room to wait well behind each kerb, then sample the whole route.
 // Keep the two ends on the ground. Never join a deck to the road below.
-function landing(bar,dir,sidewalk,floorOk) {
+function landing(bar,dir,sidewalk,floorOk,offset) {
   const {x,z,ux,uz,w}=bar;
   // The crossing axis can meet a corner cut out of a sidewalk. Move
   // inside the marked width, never onto the stop line beside it.
@@ -96,7 +96,8 @@ function landing(bar,dir,sidewalk,floorOk) {
   const at=(t,side)=>[x+dir*t*ux-side*uz,z+dir*t*uz+side*ux];
   // the run-on must be paved all the way (pad or pavement), never bare road
   const paved=(t,side)=>{ for (let k=w; k<t; k+=.2) if (sidewalk(...at(k,side),2)<=-1e8) return false; return true; };
-  for (const T of [[w+.1,w-.8,w-1.7],[w+.8,w+1.6,w+2.6,w+3.8]]) for (const side of [0,reach,-reach]) {
+  const sides=offset==null?[0,reach,-reach]:[offset*reach];
+  for (const T of [[w+.1,w-.8,w-1.7],[w+.8,w+1.6,w+2.6,w+3.8]]) for (const side of sides) {
     for (const t of T) {
       const [px,pz]=at(t,side);
       if (sidewalk(px,pz)<=-1e8 || t>w+.5 && !paved(t,side)) continue;
@@ -105,6 +106,48 @@ function landing(bar,dir,sidewalk,floorOk) {
         return [ax,az,y];
     }
   }
+}
+
+// Discrete height probes can miss a gap between a zebra and a kerb, or
+// hit the stop marking in the same triangle. Clip the proposed segment
+// to barycentric coordinates and the zebra's V range, then check the
+// union of sidewalks and crossing spans. Only called when linking a net.
+export function pavedSpan(cells,[x,z],[X,Z]) {
+  const dx=X-x,dz=Z-z,spans=[];
+  let lo,hi;
+  function clip(a,b) {
+    if(b>0)lo=max(lo,-a/b);
+    else if(b<0)hi=min(hi,-a/b);
+    else if(a<0)return false;
+    return hi>lo;
+  }
+  for(const {p,s,uv,walk} of cells)for(let n=0;n<walk.length;n+=3) {
+    const cross=walk[n+2]===2;
+    if(cross && !uv)continue;
+    for(let j=walk[n];j<walk[n+1];j+=3) {
+      const a=s[j],b=s[j+1],c=s[j+2],bx=p[b]-p[a],bz=p[b+2]-p[a+2];
+      const cx=p[c]-p[a],cz=p[c+2]-p[a+2],det=bx*cz-bz*cx;
+      if(abs(det)<1e-8)continue;
+      const u=x-p[a],v=z-p[a+2],q=(u*cz-v*cx)/det,dq=(dx*cz-dz*cx)/det;
+      const r=(bx*v-bz*u)/det,dr=(bx*dz-bz*dx)/det;
+      lo=0; hi=1;
+      if(!clip(q+.00008,dq) || !clip(r+.00008,dr) || !clip(1.00008-q-r,-dq-dr))continue;
+      if(cross) {
+        const h=uv[a/3*2+1],i=uv[b/3*2+1]-h,k=uv[c/3*2+1]-h;
+        const t=h+q*i+r*k,dt=dq*i+dr*k;
+        if(!clip(t,dt) || !clip(3.6001-t,-dt))continue;
+      }
+      spans.push([lo,hi]);
+    }
+  }
+  spans.sort((a,b)=>a[0]-b[0]);
+  let last=0;
+  for(const [lo,hi] of spans) {
+    if(lo>last+1e-6)return false;
+    last=max(last,hi);
+    if(last>=1)return true;
+  }
+  return false;
 }
 
 // Only surveyed approaches checked in both directions against the traffic
@@ -191,16 +234,28 @@ export function* zebraLinks(nets, all, grid, key, edges, sidewalk, roof, height,
       for(const site of approaches) if(abs(site.x-p.x)<.02 && abs(site.z-p.z)<.02) kerbLip(p,site);
       return;
     }
+    const ok=link(p,a,b);
+    if(ok!==false)return;
+    // If the centre hits a seam, try another parallel line inside
+    // this same zebra. Both new landings must still be reachable.
+    for(const offset of [.5,-.5,1,-1]) {
+      const l=landing(p,-1,sidewalk,floorOk,offset),r=l && landing(p,1,sidewalk,floorOk,offset);
+      if(r && link(p,l,r))return;
+    }
+  }
+  function link(p,a,b) {
     // a landing past the paint's end (curved corner kerb) walks on over the
     // pad's run-on, so the crossing reaches that far
     const reachW=max(...[a,b].map(q=>abs((q[0]-p.x)*p.ux+(q[1]-p.z)*p.uz)-.6));
     if (reachW>p.w) p={...p,ext:reachW};
     if (hypot(a[0]-b[0],a[1]-b[1])>34 || !clear(a,b,p)) return;
+    if(coll?.walkCells && !pavedSpan(coll.walkCells(a[0],a[1],b[0],b[1]),a,b))return false;
     const l=nearest(a), r=l && nearest(b);
     if (!r) return;
     add(l[0],r[0],a,b,p);
     if (l[1]) add(l[1],r[0],a,b,p);
     if (r[1]) add(l[0],r[1],a,b,p);
+    return true;
   }
   // If this kerb already lies on the last straight section of the
   // pavement, don't walk past it and turn around to reach it again.

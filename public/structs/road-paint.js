@@ -238,8 +238,7 @@ export function forkEdges(hd,ch) {
   if(streets && hd?.survey?.medians?.length && streetSignature(ch,hd)===streets[0])
     marks={...(marks||hd),streets:streets.slice(1)};
   const diagonals=ch && DIAGONALS[ch.tx+','+ch.tz];
-  if(diagonals && hd?.crossings?.length)marks={...(marks||hd),diagonals};
-  return {add,apply,fitted:!!(rows || fit),reserve:reserve||null,marks};
+  return {add,apply,fitted:!!(rows || fit),reserve:reserve||null,marks,diagonals};
 }
 
 // Sadang. A short east arm ends inside the northbound roadway. Two HD

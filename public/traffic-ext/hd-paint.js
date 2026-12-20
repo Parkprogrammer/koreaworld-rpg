@@ -349,7 +349,8 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
     let width;
     // On terrain cuts the first vertex may lie halfway across the
     // street. Only the original ribbon carries the uncut width.
-    if (code < 10) {
+    const corner=code===0 && hd.cornerFace?.(a);
+    if (code < 10 && !corner) {
       if(code!==0 || !sides)continue;
       const parent=sources?.get(i);
       // A wide access road has a middle vertex. Either outer edge
@@ -372,10 +373,11 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
         const source=sources?.get(i), A=source?.a??a, B=source?.b??b, F=source?.f??f;
         const u = uv[2*A+1] === uv[2*B+1] ? A : F;
         const v = uv[2*A+1] === uv[2*F+1] ? A : B;
-        const dx = p[3*u] - p[3*v], dz = p[3*u+2] - p[3*v+2], len = hypot(dx,dz);
+        // Corner wedges have no traffic axis and use a constant UV.
+        const dx = p[3*u] - p[3*v], dz = p[3*u+2] - p[3*v+2], len = corner?1:hypot(dx,dz);
         if (!(len > .1)) continue;
         const center = (uv[2*u] > uv[2*v] ? 5 : -5)*uv[2*u];
-        tri = { a,b,f,source,width, positive:uv[2*u]>uv[2*v], dx:dx/len, dz:dz/len, code, x0,x1,z0,z1, mark:0,
+        tri = { a,b,f,source,width,corner, positive:uv[2*u]>uv[2*v], dx:dx/len, dz:dz/len, code, x0,x1,z0,z1, mark:0,
           offset: center - (p[3*u]*dx + p[3*u+2]*dz)/len };
       }
       if (!bucket) grid.set(key, bucket = []);
@@ -562,7 +564,9 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
         if (!bucket) continue;
         for (const t of bucket) {
           if (t.mark === serial || t.x1 < x-rx || t.x0 > x+rx || t.z1 < z-rz || t.z0 > z+rz) continue;
-          if(!t.code && !(detail===2 && sides.some(([a,b,w,fit])=>
+          if(t.corner) {
+            if(!diagonal?.corner)continue;
+          } else if(!t.code && !(detail===2 && sides.some(([a,b,w,fit])=>
               (!fit || pending) && abs(x-a)<.05 && abs(z-b)<.05 && abs(t.width-w)<.01)))continue;
           t.mark = serial;
           const aligned = abs(t.dx*uz-t.dz*ux) >= (mask ? .95 : .82);
@@ -816,14 +820,18 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
   // Require a continuous strip of surface at both kerbs and across the
   // centre of every band. Defer masks, pad removal and pedestrian paths
   // until both members have passed, even on opposite sides of a seam.
-  function groupedWalks(group,diagonal=false) {
+  function groupedWalks(group,diagonal=false,corner=!!hd.cornerFace) {
     const pending=[],start=out.detail.length,first=out.idx.length,before=bands.length;
-    const ok=group.every(([x,z,u,v,w,h])=>stamp(x,z,u,v,w,h,2,[w/30,0,0],0,0,pending,false,diagonal));
+    const fit=diagonal && {corner};
+    const ok=group.every(([x,z,u,v,w,h])=>stamp(x,z,u,v,w,h,2,[w/30,0,0],0,0,pending,false,fit));
     const a=bands[before],b=bands[before+1];
     const replace=ok && (diagonal?[]:raisedPads(bands.slice(before),pads,remove));
     if(!replace || b && (b.lo>a.hi+.4 || a.lo>b.hi+.4)) {
       rewind(start,first);
       bands.length=before;
+      // A sharply graded wedge can be a poor fit even if the main
+      // carriageways are continuous. Retry the complete pair on them.
+      if(diagonal && corner)return groupedWalks(group,true,false);
       return;
     }
     for(const [bar,mask] of pending)commit(bar,mask);
