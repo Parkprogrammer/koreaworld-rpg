@@ -32,11 +32,28 @@ export function advanceLife(S, minutes) {
   if (onlineHour() == null && Number.isFinite(S.simClockH) && minutes > 0) S.simClockH = (S.simClockH + minutes / 60) % 24;
 }
 
+// 잠드는 시각. 전에는 모든 시민이 23시 정각에 잠들었다 (밤잠이 평일 7.9시간으로 실제보다 30분쯤 길고, 온 도시가 같은 순간에 잠드는 것).
+//   평균은 통계청 2024년 생활시간조사의 10세 이상 평균 취침 시각 23시 28분(2025-07-28 발표)에 맞춘다.
+//   나이대별 차이(BED_AGE)와 사람마다의 흩어짐(앞뒤 54분, 삼각 분포)은 공표값이 없어 추정이다: 같은 조사의 나이대별 수면 시간
+//   (20대 8시간 26분, 50대 7시간 40분, 60세 이상 7시간 58분)과 젊을수록 늦게 자는 경향만 따랐다. 요일 차이는 넣지 않았다 (단순화).
+//   BED_BASE는 10세 이상 나이 구성(추정: 10대 10%, 20대 13%, 30대 14%, 40대 17%, 50대 18%, 60세 이상 28%)에서 평균이 23시 28분이 되게 둔 값.
+const BED_BASE = 23.62, BED_AGE = [-.3, -.3, .55, .3, .05, -.15, -.75];
+const bedHash = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
+export function bedHour(n) {
+  if (n._bed != null) return n._bed;
+  const h = bedHash(String(n.uuid ?? n.name ?? '') + ':bed'), tri = ((h & 65535) + (h >>> 16)) / 65535 - 1;
+  const bed = BED_BASE + BED_AGE[Math.min(6, Math.floor((n.age ?? 40) / 10))] + tri * .9;
+  try { Object.defineProperty(n, '_bed', { value: bed, enumerable: false }); } catch { /* 얼린 객체 */ }
+  return bed; // 24를 넘으면 자정 뒤 (24.5 = 0시 30분)
+}
+
 // 미리 만든 일과는 수면 이유가 따로 있다. 도시 모형은 야간 근무자의 낮잠 시간도 고려한다.
 export function sleepPeriod(n, row, h) {
   if (row[2] !== 'home_rest') return false;
+  const night = n.plan?.[0]?.[2] === 'work_focus', bed = night ? 0 : bedHour(n);
+  if (!night && h < 7 && h < bed - 24) return false; // 자정을 넘겨 자는 사람
   if (row[6] === 'sleep') return true;
-  return n.plan?.[0]?.[2] === 'work_focus' ? h >= 7 && h < 15 : h >= 23 || h < 7;
+  return night ? h >= 7 && h < 15 : h >= bed || h < 7;
 }
 
 // 일과 완료는 하루 동안 유효하다. 자정을 넘긴 뒤 끝난 작업은 새 날의 같은 일정을 완료시키지 않는다.
@@ -63,9 +80,10 @@ function start(night) {
   return night ? { ene: .71, hun: .49, soc: .6, fun: .52 } : { ene: .36, hun: .39, soc: .61, fun: .6 };
 }
 
-function advance(v, night, a, b, act) {
+// bed: 잠드는 시각(bedHour, 24를 넘으면 자정 뒤). 주지 않으면 예전처럼 23시 (외출 고르기는 사람을 모르고 일과만 받는다).
+function advance(v, night, a, b, act, bed = 23) {
   const home = act === 'home_rest', work = act === 'work_focus', run = act === 'exercise_run';
-  const sleep = !home ? 0 : night ? overlap(a, b, 7, 15) : overlap(a, b, 0, 7) + overlap(a, b, 23, 24);
+  const sleep = !home ? 0 : night ? overlap(a, b, 7, 15) : overlap(a, b, Math.max(0, bed - 24), 7) + overlap(a, b, bed, 24);
   const awake = b - a - sleep;
   // 집과 일터에서 먹는 끼니도 반영한다. 실제 외출 식사와 겹치면 1에서 포화된다.
   let meal = act === 'lunch_local' ? awake : 0;
@@ -81,10 +99,10 @@ function advance(v, night, a, b, act) {
 
 // 활동을 정할 때와 상황판, 빙의 시작 때 같은 시계와 욕구를 쓴다.
 export function dailyNeeds(n, h) {
-  const night = n.plan?.[0]?.[2] === 'work_focus', v = start(night);
+  const night = n.plan?.[0]?.[2] === 'work_focus', v = start(night), bed = night ? 23 : bedHour(n);
   for (const [a, b, act] of n.plan || []) {
     if (a >= h) break;
-    advance(v, night, a, Math.min(b, h), act);
+    advance(v, night, a, Math.min(b, h), act, bed);
   }
   const met = Object.values(n.met || {}).reduce((sum, x) => sum + x, 0);
   v.soc = clamp(v.soc + .06 * (n.ties?.length || 0) + .12 * met);
