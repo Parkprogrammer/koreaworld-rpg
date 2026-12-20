@@ -34,7 +34,7 @@ async function visit({place,vehicle,weather,index,capture}) {
       const view=await game.tick(now+=count*1000/60);
       assert.ok(view);
       const latest=readFileSync(join(folder,'Latest.kwf'));
-      assert.equal(latest.toString('ascii',0,4),'KWF3');
+      assert.equal(latest.toString('ascii',0,4),'KWF4');
       assert.equal(latest.readUInt32LE(4),game.session);
       return view;
     }

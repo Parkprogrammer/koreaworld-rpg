@@ -6,7 +6,7 @@ import { renameSync, writeFileSync } from 'node:fs';
 
 const modes = ['walk', 'drive', 'fly'];
 const skies = ['clear', 'haze', 'rain', 'snow', 'wind'];
-export const frameSize = 216, actorSize = 84;
+export const frameSize = 224, actorSize = 84;
 const vehicle = name => typeof name === 'string' && /^[a-z0-9_-]{1,31}$/i.test(name) ? name : '';
 const unit = a => Math.min(1, Math.max(0, a ?? 0));
 const dir = ({ x,y,z }) => [-z,x,y];
@@ -36,7 +36,7 @@ export function encodeFrame(frame, session, serial) {
   if (!!room !== !!player.inside || room && (!room.serial || !Array.isArray(room.lights) ||
       !(room.ambient >= 0 && room.ambient <= 1))) throw Error('Invalid room state');
   const out = Buffer.alloc(frameSize + actors.length*actorSize + (room ? 16 + 32*room.lights.length : 0));
-  out.write('KWF3');
+  out.write('KWF4');
   const u = (at,v) => {
     if (!Number.isSafeInteger(v)) throw Error('Invalid integer');
     out.writeUInt32LE(v, at);
@@ -86,6 +86,12 @@ export function encodeFrame(frame, session, serial) {
   if (!(scale>=.7 && scale<=1.45) || (scale!==1 && player.mode!=='walk'))
     throw Error('Invalid resident height');
   f(212,scale);
+  const outfit=player.outfit??0, stride=player.stride??0;
+  if (!Number.isInteger(outfit) || outfit<0 || outfit>0xffffffff || (outfit && player.mode!=='walk') ||
+      !Number.isFinite(stride) || stride<0 || stride>1 || (stride && player.mode!=='walk'))
+    throw Error('Invalid outfit or stride');
+  u(216,outfit);
+  f(220,stride);
   const ids = new Set();
   let at = frameSize;
   for (const [id,type,model,x,y,z,yaw,speed,scale,pitch=0,roll=0,spin=0,steer=0,signal=0] of actors) {

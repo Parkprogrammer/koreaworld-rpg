@@ -209,7 +209,7 @@ func bodies(stage: Node3D, bytes: PackedByteArray) -> void:
 		if driver and bytes.decode_u32(204):
 			wheels[id] = [Vector2(bytes.decode_float(192),bytes.decode_float(196))]
 	for i in bytes.decode_u32(24):
-		var at := 216+i*84
+		var at := 224+i*84
 		var prefix := "crowd/" if bytes.decode_u32(at+4) == 1 else "traffic/"
 		var key := prefix + bytes.slice(at+32,at+64).get_string_from_ascii()
 		if not placements.has(key): placements[key] = []
@@ -283,7 +283,7 @@ func light_scene(stage: Node3D, frame: PackedByteArray) -> void:
 			street.shadow_enabled = eye.distance_to(pos)<32
 			stage.add_child(street)
 	if frame.decode_u32(124) != 0:
-		var room := 216+frame.decode_u32(24)*84
+		var room := 224+frame.decode_u32(24)*84
 		var ambient := frame.decode_float(room+8)
 		key.light_energy = ambient*.5
 		key.shadow_enabled = false
@@ -435,11 +435,11 @@ func run() -> void:
 			var path: String = visits+place+"-"+time+".kwf"
 			if period == "record": path = dest+"/"+place+".kwf"
 			var bytes := FileAccess.get_file_as_bytes(path)
-			if bytes.size() < 216 or bytes.slice(0,4).get_string_from_ascii() != "KWF3":
+			if bytes.size() < 224 or bytes.slice(0,4).get_string_from_ascii() != "KWF4":
 				printerr("No current frame at ",path)
 				quit(1)
 				return
-			var start := 216+84*bytes.decode_u32(24)
+			var start := 224+84*bytes.decode_u32(24)
 			var inside := bytes.decode_u32(124) != 0
 			if bytes.size() < start+(16 if inside else 0):
 				quit(1)

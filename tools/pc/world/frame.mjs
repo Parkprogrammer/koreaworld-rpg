@@ -109,6 +109,7 @@ export function worldFrame(g = globalThis.__game) {
     player: { mode: st.mode, position: point(pos.x,pos.y,pos.z), yaw, rig,
       camYaw: st.camYaw, camPitch: st.camPitch,
       model: st.mode === 'drive' ? null : st.mode === 'fly' ? 'sky_suit' : arch + '_' + row,
+      stride: moving ? phase-Math.floor(phase) : 0,
       scale,
       pitch: st.mode === 'drive' ? optional(st.car.pitch) : lean,
       thrust,
