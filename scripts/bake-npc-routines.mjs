@@ -58,6 +58,7 @@ const PIN = {
   '042ad273b6ee446287ad8ecc7cf8c267': [[[19.5, 21, 'social_chat']], []], // 저녁 만남 약속 (tests/citizen-drawer.mjs)
   '06282231204446a08e7f8ac47bdb9ebd': [[[14.75, 16.25, 'social_chat']], []], // 15시 동대문디자인플라자에서 친구를 기다림 (tests/citizen-drawer.mjs)
   '16f95abbf0824b1eb2e822d4ed3bb151': [[[19.5, 21, 'social_chat']], []], // 그 친구가 퇴근 뒤 만나러 옴 (tests/citizen-drawer.mjs)
+  '06f517b7e8054ebabd627a83f8dbd045': [[[17.25, 18.5, 'cafe_break']], []], // 화면 검수가 이 시민의 역 출구 등장 칸을 쓴다 (design-principle/indoor-entry.mjs)
 };
 
 const re = (s) => new RegExp(s);
