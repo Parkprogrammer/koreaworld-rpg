@@ -1373,6 +1373,24 @@ for(const p of heritage) {
       [15.26,28.97,.6],[17.81,28.97,.045]]);
   }
 
+  if(p.key==='chongsanHomes'){
+    assert.ok(p.estimated && details.has(p.key));
+    assert.equal(p.walks.length,15);
+    assert.ok(grassRanges.has(p.key) && crowns.has(p.key));
+    // Check both wings and both unbuilt corners, then walk between
+    // each door and the lane through the open gates in both directions.
+    for(const [x,z,y,end,low]of [
+      [0,0,.46,14.8,-.905],[40.94,2.06,-1.72,54.65,-2.605],
+      [-34.42,-1.22,2.075,-20.2,.735],[-33.61,-28.34,.61,-20.2,-.101],
+      [1.22,-27.58,-.07,14.8,-.87],
+    ]){
+      for(const [a,b,blocked]of [[-5,4,true],[5,-3,true],[6,3,false],[-5,-5,false]]){
+        const [u,v]=world(p,x+a,z+b);
+        assert.equal(!!nearby.push({x:u,z:v},.35,p.y+y+.51),blocked,'Farm outline '+[x,z,a,b]);
+      }
+      await crossSite(p,nearby,[[x+4.97,z+1.77,y],[end,z+1.77,low]]);
+    }
+  }
   if(p.key==='sunan'){
     const floor=await streetSampler(w,manifest,[world(p,-32,53),world(p,64,53)],local);
     // Walk along each level, sample both edges of the road and measure
