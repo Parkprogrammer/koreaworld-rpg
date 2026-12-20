@@ -24,6 +24,7 @@ assert.deepEqual(regressionGroups(probes, true), [probes.slice(0, 1), probes.sli
 assert.deepEqual(regressionGroups(probes, false), [[], probes]);
 assert.equal(phaseFor('korea-evening-home.mjs'), 'isolated');
 assert.equal(phaseFor('regional-daejeon-eunhaeng.mjs'), 'isolated');
+for (const t of ['korea-crowd-time', 'regional-beach-walkers', 'regional-night-crowd', 'regional-weekday-evening']) assert.equal(phaseFor(t + '.mjs'), 'isolated', t + ' has a ms a frame budget');
 assert.equal(phaseFor('autopilot-drive.mjs'), 'world');
 assert.equal(phaseFor('sidewalk-props.mjs'), 'world');
 assert.equal(phaseFor('regional-fuel-traffic.mjs'), 'remaining');
@@ -58,6 +59,9 @@ assert.ok(!names(['src/startup.js']).includes('autopilot-drive.mjs'));
 assert.equal(plan(['src/streamer.js']).geometry, true);
 assert.equal(plan(['public/ui/screens.js']).geometry, false);
 assert.ok(names(['src/streamer.js']).includes('stream-collision-grid.mjs'));
+assert.ok(names(['src/streamer.js']).includes('seoul-stream-water.mjs'));
+assert.ok(names(['apps/unreal/KOOPWorld.uproject']).includes('pc-compat.mjs'));
+assert.ok(names(['tools/pc/variants.json']).includes('pc-compat.mjs'));
 assert.ok(!names(['src/streamer.js']).includes('aloft-footway.mjs'));
 assert.deepEqual(names(['public/i18n/en.json']).sort(), ['i18n-names-en.mjs', 'i18n-no-romanised-ui.mjs']);
 assert.ok(names(['tests/helpers/real-chunks.mjs']).includes('real-chunks-cache.mjs'));

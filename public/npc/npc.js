@@ -1352,6 +1352,9 @@ export function createNpcManager(
       nCr = max(nCr, vf);
       lastDem.push(nCr);
       if (nCr <= 0) continue;
+      // Split carriageways spread walkers over more sidewalks. Only try a second route
+      // in chunks touching the nearby 80 m area, within the same candidate and crowd caps.
+      const nearNight = rc?.nightW && abs(mid(net.tx) - px) <= CS / 2 + 80 && abs(mid(net.tz) - pz) <= CS / 2 + 80;
       if (streets && nCr >= 24) for (const c of net.chs) {
         if (c.l >= 56 && commercialSide(c) && dpOf(c) < 65+c.l*.5) streets.push(c);
       }
@@ -1369,6 +1372,10 @@ export function createNpcManager(
         let pick = p0;
         // up to 6 weighted picks (golden ratio steps): the first connected chain within 185 m
         if (isoCh(p0)) for (let k = 0; k < 6; k++) { const q = pickW(net.chs, wsP, ((r0 + k * .618) % 1) * totP); if (!isoCh(q) && dpOf(q) <= 185) { pick = q; break; } }
+        if (nearNight && !o && dpOf(pick) > 80) {
+          const alt = pickW(net.chs, wsP, ((r0 + .618) % 1) * totP);
+          if (!isoCh(alt) && dpOf(alt) <= 80) pick = alt;
+        }
         const dM = dpOf(pick);
         if (dM <= 245 || o) cands.push({ i: id, h: hs0, c: pick, c0: pick !== p0 && !o ? p0 : null, f: .06 + ((hs0 >>> 8) % 88) * .01, r: gPool[(hs0 + s) % gPool.length], g: cGu, d: o ? dpOf(o) : dM, n: net, s, p: gPool, o });
       }
@@ -3503,6 +3510,8 @@ export function createNpcManager(
     whereNow(n) { if (!n?.plan) return null; const h = effH(); if (atHome(n, h)) return null; const t = swFor(n, h, effW(), NK[27], n.districtShort)?.target; return t && Number.isFinite(+t.lat) ? { lat: +t.lat, lon: +t.lon, label: t.label, home: planAt(n, h)?.[3] === 'home' } : null; },
     // 탈것(택시 등)이 걸린 시간만큼 깃든 시민의 일과 시계를 앞당긴다 (분). 깃들지 않았으면 아무것도 안 한다
     advClock(m) { if (ux?.life) advanceLife(S, m); },
+    // 20차: 깃든 동안 T, 시계 누르기는 그 사람의 시계를 다음 시간대로 (npc-ui skipBand). 깃들지 않았으면 null
+    skipBand() { return ux?.life ? ux.skipBand?.() ?? null : null; },
     startRide: x => setNav(x, 0), startSpot: x => setNav(x, 1), sendUtterance, injectTopic, stepSocialNow, update, dispose,
   };
 }

@@ -189,6 +189,10 @@ console.log(
 
 // 3) dist/ 번들 크기(vendor-split 대응 gzip < 300KB) 및 불필요 world.json 부재 검증
 const DIST = path.resolve('dist');
+for (const dir of ['tools/pc', 'apps/unreal', 'pc-ue', 'out/pc-ue', 'out/pc', 'out/pc-staging', 'out/web-staging', 'out/pc-native', 'out/pc-export',
+  'pc-native', 'pc-export', 'pc-staging', 'web-staging']) {
+  assert.ok(!fs.existsSync(path.join(DIST, dir)), 'Offline client files in web build: ' + dir);
+}
 assert.ok(fs.existsSync(path.join(DIST, 'index.html')), 'Missing dist/index.html, run npm run build');
 assert.equal(fs.existsSync(path.join(DIST, 'data/world.json')), false, 'Dead dist/data/world.json must NOT be shipped into dist/');
 

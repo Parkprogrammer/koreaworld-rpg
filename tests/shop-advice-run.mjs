@@ -576,6 +576,22 @@ await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, sk: 'photo', name: '명성�
   assert.ok(Math.abs(st.car.fuel - 50) < .01 && toasts.at(-1).includes('경유 약 35.0 L') && !toasts.at(-1).includes('돌려받'), st.car.fuel + ' ' + toasts.at(-1));
   await new Promise(r => setTimeout(r, 0));
   assert.deepEqual(ledger, [-fw]);
+  // 전기차 급속충전(J.evCharge): 몰고 충전소 12 m 안이면 E 안내, 4칸 지붕형은 100 kW 347.2원, 80 %까지만. 주유소에서는 기름을 안 팖
+  { ledger.length = 0; const mode0 = st.mode; st.mode = 'drive'; st.car = { hp: 100, ev: true, cap: 80, batt: 20, pos: { x: 0, z: 0 } }; globalThis.__game.fuelStationsOsm = { evNear: (x, z, r) => r >= 12 ? { x: 3, z: 0, d: 3, bays: 3 } : null };
+    ci.update(0.2); assert.equal(ci.current?.kind, 'ev'); assert.ok(ci.current.label.includes('100 kW'), ci.current.label);
+    ci.use(); await new Promise(r => setTimeout(r, 0)); await new Promise(r => setTimeout(r, 0));
+    assert.ok(Math.abs(st.car.batt - 64) < 1e-9, 'batt ' + st.car.batt); assert.deepEqual(ledger, [-15280]); // 44 kWh x 347.2
+    assert.ok(toasts.at(-1).includes('44.0 kWh') && toasts.at(-1).includes('약 26분') && toasts.at(-1).includes('80 %'), toasts.at(-1));
+    ledger.length = 0; ci.update(0.2); ci.use(); await new Promise(r => setTimeout(r, 0));
+    assert.ok(toasts.at(-1).includes('이미 80 %'), toasts.at(-1)); assert.deepEqual(ledger, []);
+    globalThis.__game.fuelStationsOsm.evNear = () => ({ x: 3, z: 0, d: 3, bays: 2 }); st.car.batt = 30; ci.update(0.2); assert.ok(ci.current.label.includes('50 kW'));
+    { const { restEv } = await import('../public/interact/city-interact.js'), L = new Map([[1, { ox: 1000, oz: 0, ux: 1, uz: 0, nx: 0, nz: 1, lu0: 0, lu1: 60, nA: 0 }]]);
+      const r = restEv(L, 1030, 15); assert.ok(r && r.rest && r.bays === 3 && r.d < 1, JSON.stringify(r)); assert.equal(restEv(L, 1030, 80), null); assert.equal(restEv(undefined, 0, 0), null); assert.match(fs.readFileSync('public/interact/city-interact.js', 'utf8'), /evNear\?\.\(x, z, 12\) \|\| restEv\(g\.scene\?\.userData\?\.restLots, x, z\)/); }
+    st.car.ev = false; ci.update(0.2); assert.notEqual(ci.current?.kind, 'ev', '내연기관 차는 충전 안내 없음');
+    st.car = { hp: 100, ev: true, cap: 80, batt: 30 };
+    await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, sk: 'fuel', inRoom: true, name: 'OO주유소', cat: 4, icon: '⛽' });
+    const er = all('ci-row'); assert.equal(er.length, 1); assert.ok(er[0].children.map(c => c.textContent).join(' ').includes('전기차는 기름을 넣지 않아요'));
+    ci.close(); delete globalThis.__game.fuelStationsOsm; st.mode = mode0; st.car = null; ledger.length = 0; }
   wallet.addWon = addWon;
 }
 // 인력사무소(J.dayLabor): 낮에는 안내만, 새벽 6시면 현장에 나가 노임 - 수수료 10 % - 고용보험 0.9 %를 받음
