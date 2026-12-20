@@ -33,6 +33,7 @@ assert.equal(labels.update(cam, 10, true), 1);
 const sprite = scene.children.find(s => s.visible);
 assert.equal(sprite.userData.name, '서울역');
 assert.equal(sprite.material.depthTest, false);
+assert.equal(sprite.distanceText, '2.9 km');
 const version = sprite.material.map.version;
 labels.update(cam, 10, true);
 assert.equal(sprite.material.map.version, version);
@@ -43,4 +44,29 @@ cam.position.y = 1100;
 assert.ok(labels.update(cam, 10, true) > 0);
 zh.updateLabels(labels, cam, true);
 assert.ok(labels.every(s => !s.visible));
+// A single focus label carries the extra information, even as the camera changes direction.
+scene.children.pop();
+const pair = zh.createPlaceLabels([
+  { ...station, x: 350, z: -900 },
+  { ...station, x: -650, z: -950, name: '이름이 길어서 한 줄에 들어가지 않는 역' },
+], () => 0).labels;
+
+cam.position.set(0, 28, 0);
+cam.updateMatrixWorld();
+assert.equal(pair.update(cam, 10, false), 2);
+const primary = pair.find(s => s.distanceText);
+const secondary = pair.find(s => !s.distanceText);
+assert.equal(primary.distanceText, '970 m');
+assert.ok(secondary.userData.compact.text.endsWith('…'));
+assert.ok(secondary.material.opacity < primary.material.opacity);
+assert.ok(secondary.userData.width < 256);
+cam.position.x = -350;
+cam.updateMatrixWorld();
+assert.equal(pair.update(cam, 10, false), 2);
+assert.equal(primary.distanceText, '');
+assert.equal(secondary.distanceText, '1.0 km');
+window.__i18n = { on: true, en: () => 'Subway', place: name => name === '서울역' ? 'Seoul Station' : 'A long station name' };
+pair.update(cam, 10, false);
+assert.equal(primary.userData.compact.text, 'Seoul Station');
+assert.equal(secondary.userData.category, 'Subway');
 console.log('Place labels OK');
