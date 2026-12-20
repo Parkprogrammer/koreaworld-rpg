@@ -42924,6 +42924,7 @@
     },
     {
       "id": "busan-maritime-museum",
+      "excludeYards": true,
       "name": "부산 국립해양박물관",
       "gu": "부산 영도구",
       "lat": 35.0785415,
@@ -42989,6 +42990,7 @@
     },
     {
       "id": "cheongju-culture-factory",
+      "excludeYards": true,
       "name": "청주 문화제조창 본관",
       "gu": "충북 청주시",
       "lat": 36.6562702,

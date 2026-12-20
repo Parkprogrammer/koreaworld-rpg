@@ -38,6 +38,12 @@ function checkSite(e) {
   assert.ok(glb.min[1] < 0 && Math.abs(glb.max[1] - heights.get(id)) < .05, id);
   const exclusion = heroLandmarkExclusion(site,
     lon => (lon - origin.lon) * origin.kx, lat => (origin.lat - lat) * origin.kz);
+  if (museum || id === 'cheongju-culture-factory') {
+    assert.ok(site.excludeYards && exclusion.poly, 'keep procedural parking and lamps off the model');
+    const u = museum ? 11.5 : -7, v = museum ? 75 : 16;
+    const c = Math.cos(e.ry), s = Math.sin(e.ry);
+    assert.ok(pointInPoly(x + u*c + v*s, z - u*s + v*c, exclusion.poly), id + ' entrance within yard mask');
+  }
   // Include the mall west of the Daejeon tower and neighbours across the
   // junction in Jeju. Expanding the mask into either would erase real blocks.
   const bounds = [x - 180, z - 180, x + 180, z + 180].map(String);
