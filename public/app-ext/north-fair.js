@@ -45,7 +45,7 @@ export function decodeKiosk(T,bytes){
     offset+=(hi-lo)*6;
     g.morphAttributes.position.push(new T.BufferAttribute(delta,3));
   }
-  g.boundingSphere=new T.Sphere(new T.Vector3(-171,1176,0),2900);
+  g.boundingSphere=new T.Sphere(new T.Vector3(395,1176,0),3400);
   const surface=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,flatShading:true});
   const kiosk=new T.Mesh(g,surface);
   kiosk.name='KP exhibition kiosk';
@@ -69,12 +69,31 @@ function cabinet(T){
   for(let j=-1;j<=1;j++){
     const x=j*1318;
     for(const [a,b] of [[155,568],[610,1004]]){
-      pane(x-630,x+630,0,a,b,.127,896);
-      pane(x-530,x-438,267,a,b,.16,897);
+      pane(x-630,x+630,0,a,b,.196,896);
+      pane(x-530,x-438,267,a,b,.26,897);
       pane(x-418,x-393,267,a,b,.13,897);
       pane(x+215,x+231,267,a,b,.19,897);
     }
   }
+  function shade(x,z,w,d,alpha){
+    // A soft contact patch, batched with the glazing. Keep the outside
+    // corners transparent so the seam is invisible when walking around.
+    const edge=[[-w,-d],[-w,d],[w,d],[w,-d],[-w,-d]];
+    const ink=k=>colors.push(.035,.035,.049,k);
+    for(let j=0;j<4;j++){
+      const [u,v]=edge[j],[a,b]=edge[j+1];
+      for(const [s,t,k] of [[u,v,1],[a,b,1],[a,b,1.26],[u,v,1],[a,b,1.26],[u,v,1.26]]){
+        positions.push(x+s*k,3,z+t*k);
+        ink(k===1?alpha:0);
+      }
+      positions.push(x,3,z,x+u,3,z+v,x+a,3,z+b);
+      ink(alpha);ink(alpha);ink(alpha);
+    }
+  }
+  shade(0,-32,2043,1023,.41);
+  shade(0,650,2012,278,.36);
+  shade(-2270,490,214,430,.37);
+  shade(2740,235,404,294,.31);
   const g=new T.BufferGeometry();
   g.setAttribute('position',new T.BufferAttribute(new Float32Array(positions),3));
   g.setAttribute('color',new T.BufferAttribute(new Float32Array(colors),4));
@@ -100,9 +119,13 @@ export function serve(mesh,elapsed,still){
 export function exhibition({T,scene,site,collider,bytes,x,z}){
   const a=site.angle*PI/180,c=cos(a),s=sin(a),y=site.y+.08;
   const at=(u,v)=>[x+u*c-v*s,z+u*s+v*c];
-  const pts=[...at(-2.5,-1.03),...at(2.08,-1.03),...at(2.08,1.02),...at(-2.5,1.02)];
-  const xs=pts.filter((_,i)=>!(i%2)),zs=pts.filter((_,i)=>i%2);
-  const bounds=[{pts,x0:min(...xs),x1:max(...xs),z0:min(...zs),z1:max(...zs),low:y,top:y+2.35}];
+  function box(lo,b,hi,d,height){
+    const pts=[...at(lo,b),...at(hi,b),...at(hi,d),...at(lo,d)];
+    const xs=pts.filter((_,i)=>!(i%2)),zs=pts.filter((_,i)=>i%2);
+    return {pts,x0:min(...xs),x1:max(...xs),z0:min(...zs),z1:max(...zs),low:y,top:y+height};
+  }
+  const bounds=[box(-2.08,-1.03,2.08,1.02,2.35),
+    box(-2.502,.052,-2.06,.957,.51),box(2.16,-.22,3.29,.74,.95)];
   const reduced=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
   let mesh,glass,active=false;
   function show(value){
@@ -116,7 +139,7 @@ export function exhibition({T,scene,site,collider,bytes,x,z}){
     const u=pos.x-x,v=pos.z-z,d2=u*u+v*v;
     const reach=(game?.mobile?.lowSpecActive?45:75)+(active?8:0);
     if(h<9||h>=17.5||wx==='snow'||wx==='rain'||wx==='storm'||d2>reach*reach||
-       (!active&&abs(u*c+v*s+.21)<2.86&&abs(v*c-u*s)<1.57)){
+       (!active&&abs(u*c+v*s-.4)<3.44&&abs(v*c-u*s)<1.57)){
       show(false);
       return;
     }

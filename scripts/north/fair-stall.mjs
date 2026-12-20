@@ -39,7 +39,7 @@ export function fairModel(reach=0,shelve=0,light=false){
         const x=s*2.006,h=z<0?2.305:2.103;
         pipe(x,.008,z,x,h,z,.024);
         box(x,.04,z,.098,.08,.083,edge);
-        pipe(x,h,z,x,-.001+h-.30,z-(z<0?-.38:.396),.013,edge);
+        pipe(x,h-.37,z,x,h-(z<0?.08:.012),z-(z<0?-.38:.396),.013,edge);
       }
       pipe(s*2.006,2.3,-.96,s*2.006,2.077,.928,.023);
     }
@@ -95,6 +95,10 @@ export function fairModel(reach=0,shelve=0,light=false){
   cases();
   const shell=tri.length;
 
+  function label(x,y,z,w,h,c){
+    const l=x-w*.5,r=x+w*.5,b=y-h*.5,t=y+h*.5;
+    panel(c,[l,b,z],[r,b,z],[r,t,z],[l,t,z]);
+  }
   function groceries(){
     // Tinted glass bottles, juice, squat tins, unbranded cartons and
     // wrapped loaves. Vary the grouping without changing the geometry seed.
@@ -114,13 +118,13 @@ export function fairModel(reach=0,shelve=0,light=false){
       const c=juice[Math.floor(j/3)];
       shape([[1.218,.044,.044,x,-.69,metal],[1.24,.048,.048,x,-.69],
         [1.324,.048,.048,x,-.69],[1.342,.043,.043,x,-.69,lid]],c,6);
-      box(x,1.285,-.645,.047,.034,.008,cream);
+      label(x,1.285,-.64,.047,.034,cream);
     }
     for(let j=0;j<11;j++){
       const x=.123+j*.171,c=juice[Math.floor(j/2)];
       box(x,1.72,-.749,.151,.298,.237,c,0x9a7447,cream);
       box(x,1.743,-.625,.154,.064,.014,c);
-      box(x,1.822,-.625,.064,.011,.009,lid);
+      label(x,1.822,-.626,.064,.011,lid);
       box(x,1.278,-.74,.151,.113,.228,chestnut,bread,cream);
       box(x,1.398,-.74,.151,.114,.223,j%3===0?amber:bread);
     }
@@ -136,23 +140,27 @@ export function fairModel(reach=0,shelve=0,light=false){
         const y=k?.608:.153;
         for(let j=0;j<5;j++){
           const x=mid+(j-2)*.242;
-          for(let h=0;h<3-(j===4||j===0?1:0);h++){
-            const u=x+.01*sin(i*6+j*3+k*7+h),v=y+.068+h*.117;
+          const height=3-((i*5+k*2+j*3)%7<2?1:0);
+          for(let h=0;h<height;h++){
+            const u=x+.008*sin(i*6+j*3+k*7+h),v=y+.066+h*.119;
+            const drift=.019*cos(i*3+j*5-k*4+h);
             if(i===0||i===2&&!k){
-              const color=i?cream:k?0xeac581:0xf0dfb6;
-              bead([u,v,.696],.113,.068,.151,color,7,4);
+              const color=[0xf3d5a6,0xdfaa65,0xe8bf8b,0xf7dfad,0xc88244,0xebca96][(j+i*2+k+h)%6];
+              const r=.108+.006*sin(j*1.75+k*4);
+              bead([u,v,.691+drift],r,.069,.135,color,8,5);
+              if((i+j+h)%3===1)box(u,v+.002,.821+drift,.048,.038,.008,0x9c392c);
               for(const side of sides){
-                const knot=[u+side*.087,v+.015,.775];
+                const knot=[u+side*.073,v+.014,.761+drift];
                 panel(0xe9e0c8,knot,shift(knot,side*.029,-.017,.025),shift(knot,side*.026,.021,.048));
               }
               if(k)box(u,v+.061,.706,.019,.009,.13,0xf0dfad);
             }else{
-              const label=[0x922f29,0xe6ad3a,0x9a3731,0xb43d32,0x466955][j];
-              box(u,v,.698,.221,.111,.264,chestnut,0x894e2c,0xd89649);
-              box(u,v,.834,.206,.103,.017,label);
-              box(u,v+.022,.846,.121,.023,.013,cream);
-              box(u,v-.015,.846,.073,.011,.012,white);
-              for(const sign of sides)box(u+.077*sign,v,.827,.008,.110,.064,0xeae4c6);
+              const wrap=[0x922f29,0xd5982e,0x783a33,0xb43d32,0x466955,0xc3392a,0x344f6b][(j+3*k+i*5)%7];
+              box(u,v,.698+drift,.221,.118,.264,chestnut,0x824b2c,0xd69649);
+              box(u,v,.834+drift,.206,.103,.017,wrap);
+              label(u,v+.022,.847+drift,.101+.013*j,.023,cream);
+              label(u,v-.015,.847+drift,.073,.011,white);
+              for(const sign of sides)box(u+.077*sign,v,.827+drift,.008,.110,.064,0xeae4c6);
             }
           }
         }
@@ -178,6 +186,48 @@ export function fairModel(reach=0,shelve=0,light=false){
       bead([-.788+.107*i,1.104,.649+.065*k],.087,.047,.056,bread,8,4);
   }
   groceries();
+
+  function trolley(){
+    // A narrow, tapered wire basket, parked beside the cabinets.
+    place(2.754,0,.245,-1.12,1);
+    const tube=(p,q,r=.008,col=edge)=>rail(p,q,r,col,4);
+    const wire=(x,z,t)=>[x*(.238+.027*t),.508+.319*t+.071*z,
+      (.389+.041*t)*z-.011];
+    for(const s of sides){
+      const x=s*.202;
+      tube([x,.144,-.31],[x,.144,.346],.024);
+      tube([x,.144,.324],[x,.464,-.349],.023);
+      tube([x,.144,-.31],[x,.551,.366],.022);
+      tube(wire(s,-1,0),[s*.237,.925,-.518],.021,metal);
+      for(const v of sides){
+        const z=v*.304,y=.057;
+        rail([x-.022,y,z],[x+.022,y,z],.057,0x313239,12);
+        rail([x-.029,y,z],[x+.029,y,z],.027,metal,8);
+        box(x,.106,z,.054,.057,.081,edge);
+      }
+      for(const t of [0,.49,1]){
+        const r=t===.49?.006:.012;
+        tube(wire(s,-1,t),wire(s,1,t),r);
+        tube(wire(-1,s,t),wire(1,s,t),r);
+      }
+      for(let j=1;j<=12;j++){
+        const t=j*2/13-1;
+        tube(wire(s,t,0),wire(s,t,1),.0045,metal);
+        if(j<=8){
+          const q=j*2/9-1;
+          tube(wire(q,s,0),wire(q,s,1),.0045,metal);
+        }
+      }
+    }
+    for(let j=0;j<=7;j++)tube(wire(-1,j/3.5-1,0),wire(1,j/3.5-1,0),.005);
+    tube([-.237,.925,-.518],[.237,.925,-.518],.023,0x9c3632);
+    box(.013,.548,-.181,.39,.184,.349,0xb39465);
+    box(.013,.652,-.181,.401,.035,.354,0xd3bd8f);
+    box(.018,.68,.182,.367,.257,.295,0xbb8049);
+    box(.018,.81,.182,.079,.007,.303,0xe0be85);
+    place(0,0,0,0,1);
+  }
+  trolley();
   const fixed=pos.length/3;
 
   // Solve the upper arm and forearm around a preferred elbow direction.
@@ -195,7 +245,7 @@ export function fairModel(reach=0,shelve=0,light=false){
     // The clerk in a black waistcoat looks out over the counter. The
     // other reaches sideways to straighten the cartons on the middle shelf.
     if(service)place(-1.024,0,.094,-.11,.993);
-    else place(.67,0,-.064,-2.298,.959);
+    else place(.74,0,-.122,-1.94,.959);
     shoes(service?0x25212a:0x4a3331);
     for(const s of sides){
       const x=s*.105;
@@ -288,7 +338,7 @@ export function bakeStall(){
   const colors=[...new Set(swatches)];
   const n=swatches.length;
   if(n*3!==pos.length || n>65535 || colors.length>255 || end.pos.length!==pos.length ||
-    !pos.every(v=>Number.isFinite(v)&&abs(v)<3) || !end.pos.every(Number.isFinite))
+    !pos.every(v=>Number.isFinite(v)&&abs(v)<3.42) || !end.pos.every(Number.isFinite))
     throw Error('Invalid stall geometry');
   const out=Buffer.alloc(20+4*colors.length+2*tri.length+7*n+6*(n-fixed));
   let at=out.write('KPE1');
