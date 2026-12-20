@@ -82,16 +82,25 @@ agent.reck = false;
 console.log('[PASS] player knocked down by traffic');
 
 // 3. 끌려 나온 운전자가 플레이어 차에 치인다
-agent.motion.set([0, 0, 0, 0, 3, 0, 0, 1, 0, Math.PI / 2], 0); agent.police = false; agent.respawn = 0; agent.reck = false;
+agent.motion.set([0, 0, 0, 0, 3, 0, 0, 1, 0, Math.PI / 2], 0); agent.respawn = 0; agent.reck = false;
 fleet.currentSpec = { kind: 'car', length: 4.6, width: 1.85, height: 1.45, mass: 1.3 };
 st.pos.set(3, 0, -1.55);
+// 빼앗기 안내가 뜬 차의 운전자(순찰차면 경찰관)는 미리 받아 두고, 끌어낼 때 그 몸을 쓴다
+agent.police = true;
+const m0 = made.length;
+for (let i = 0; i < 30; i++) cj.update(dt);
+await tick(); await tick();
+assert.equal(made.length, m0 + 1, 'driver warmed while the prompt shows');
+assert.equal(made.at(-1).profile.colors.top, '#283e60', 'patrol car driver is an officer');
 assert.ok(cj.f(), 'carjack starts');
 await tick(); await tick();
+assert.equal(made.length, m0 + 1, 'the warmed officer is the one pulled out');
+const warmed = made.at(-1);
 for (let i = 0; i < 80 && st.mode !== 'drive'; i++) cj.update(.05);
 assert.equal(st.mode, 'drive');
 for (let i = 0; i < 40; i++) cj.update(.05); // 일어나서 쫓아온다
 const drv = scene.getObjectByName('carjack-driver');
-assert.ok(drv && drv.children.length, 'driver has the citizen avatar');
+assert.ok(drv?.children.includes(warmed.obj), 'the officer pulled out has the warmed citizen avatar');
 const D = drv.position, fx = 1, fz = 0, C = st.car;
 C.yaw = Math.atan2(fx, fz) - Math.PI; C.pos.set(D.x - fx * 6, 0, D.z - fz * 6); C.speed = 11; C.kickX = C.kickZ = 0;
 const before = added.length; let flew = 0;

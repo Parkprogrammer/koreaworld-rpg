@@ -326,14 +326,30 @@ export function createCarjack(g) {
   const box = (w, h, d, c, x, y, z, par) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(c)); o.position.set(x, y, z); o.castShadow = true; par.add(o); return o; };
   let npc = null;
   const headPoint = new THREE.Vector3();
+  // 운전자(순찰차면 근무복 경찰관)는 빼앗기 안내가 뜬 차에 대해 미리 받아 둔다(warmDriver). 처음 받는 아바타가 늦으면
+  //   끌어내는 순간 빈 좌석에서 아무도 나오지 않았다(순찰차 탈취). 받는 동안은 손잡이를 당기며 잠깐 기다린다(stepJack reach).
+  const driverId = ag => 'driver-' + ag.model + '-' + ag.slot + '-' + ag.edge?.id;
+  const uniformOf = ag => ag.police ? '#283e60' : ag.isBus ? '#597996' : null;
+  let pre = null;
+  function warmDriver(ag) {
+    if (pre && pre.ag === ag && pre.id === driverId(ag)) return;
+    if (pre) releaseCitizen(pre.n);
+    pre = null;
+    if (!ag || ag.parked || !ag.edge) return;
+    const n = { o: new THREE.Group() };
+    pre = { ag, id: driverId(ag), n };
+    loadCitizen(n, pre.id, uniformOf(ag));
+  }
   function prepareDriver(j) {
-    const o = new THREE.Group();
-    o.name = 'carjack-driver';
-    const n = npc = { o, ph: 'approach', t: 0, cop: j.cop, kind: j.cop || random() < .3 ? 'chase' : 'flee',
-      say: '', sayT: 0, seat: 1, speed: 0, pose: { gesture: 'none', yaw: j.yaw } };
     // Snapshot identity before the traffic slot is reused. No extra model on boot.
-    const uuid = 'driver-' + j.ag.model + '-' + j.ag.slot + '-' + j.ag.edge.id;
-    loadCitizen(n, uuid, j.cop ? '#283e60' : j.bus ? '#597996' : null);
+    const uuid = driverId(j.ag), hot = pre && pre.ag === j.ag && pre.id === uuid && !pre.n.closed ? pre.n : null;
+    if (pre && !hot) releaseCitizen(pre.n);
+    pre = null;
+    const o = hot?.o || new THREE.Group();
+    o.name = 'carjack-driver';
+    const n = npc = Object.assign(hot || { o }, { ph: 'approach', t: 0, cop: j.cop, kind: j.cop || random() < .3 ? 'chase' : 'flee',
+      say: '', sayT: 0, seat: 1, speed: 0, pose: { gesture: 'none', yaw: j.yaw } });
+    if (!hot) loadCitizen(n, uuid, uniformOf(j.ag));
   }
   function loadCitizen(n, uuid, uniform) {
     async function load() {
@@ -662,7 +678,8 @@ export function createCarjack(g) {
         control.reach = e;
         const p = seg(j.stance, j.reach, e);
         poseAt(person, p, ground(j.stance), j.inside, 0.12 + 0.4 * e); limbs(person, -1.2 - 0.4 * e, -1.2 - 0.4 * e, 0, 0);
-        if (f >= 1) next('pull', 0.62);
+        // 운전자 아바타를 아직 받는 중이면 손잡이를 당기며 기다린다(최대 2.5초, 못 받으면 빈 좌석으로)
+        if (f >= 1 && (!npc || npc.d || npc.failed || j.t > j.dur + 2.5)) next('pull', 0.62);
         break;
       }
       case 'pull': {
@@ -1552,7 +1569,10 @@ export function createCarjack(g) {
       if (st.mode === 'drive' && !warmed && D.baseURI) prepareRadio();
       if (st.mode !== 'drive' && station >= 0) radioOn(-1);
       if ((scanT -= dt) <= 0) {
+        const was = near;
         scanT = 0.15; near = st.mode === 'walk' && !st.seat && !tr()?.wanted?.held ? nearest() : null;
+        if (near && pre) pre.idle = 0;
+        if (near && near === was && !jack) warmDriver(near); else if (!near && !jack && pre && (pre.idle = (pre.idle || 0) + 0.15) > 2) warmDriver(null);
         prompt.style.display = near ? 'block' : 'none';
         if (near) prompt.textContent = (D.body.classList.contains('mb-touch') ? '' : 'F  ') + (near.police ? T.takeCop : near.parked ? T.takeParked : T.take); // 터치: 키 글자 없이
       }

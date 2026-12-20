@@ -1,4 +1,4 @@
-// 걸어서 달아나는 플레이어를 쫓는 경찰관 (수배 중, traffic-ext/pursuit.js가 처음 걸어서 수배될 때 받는다. 번들 밖 모듈)
+// 걸어서 달아나는 플레이어를 쫓는 경찰관 (보이는 거리 150 m, 90 m 안이면 수배가 식지 않음, 추정) (수배 중, traffic-ext/pursuit.js가 처음 걸어서 수배될 때 받는다. 번들 밖 모듈)
 // 순찰차가 플레이어 가까이(wanted.footIn m) 와서 서면 경찰관 둘이 내려 뛰어서 쫓는다. 보이면 곧장, 건물에 가리면 플레이어가 지나간 자리를
 //   차례로 밟아 골목, 계단, 광장 어디든 따라간다. 손이 닿으면(1.1 m) 붙잡고, 붙잡힌 채 3초가 지나면 체포된다(street-life.js wanted.tick).
 // ★ wanted.taser 이상: 보이는 2.5 ~ 7 m 안에서 테이저건을 쏜다. 맞으면 5초 동안 움직이지 못한다(전극 두 가닥, 한 번 쏘면 5초 주기).
@@ -161,7 +161,7 @@ export function createPoliceFoot({ THREE, scene, heightAt, coll, cops, T, lifeTe
       if (chase) {
         if ((o.losT -= dt) <= 0) {
           o.losT = 0.25;
-          const s = dP < 90 && abs(py - o.y) < 3 && los(o.x, o.z, px, pz, o.y);
+          const s = dP < 150 && abs(py - o.y) < 3 && los(o.x, o.z, px, pz, o.y);
           if (!s && o.see) o.k = nearestTrail(o.x, o.z);
           o.see = s; if (s) o.k = tn - 1;
         }
@@ -170,7 +170,7 @@ export function createPoliceFoot({ THREE, scene, heightAt, coll, cops, T, lifeTe
           while (o.k < tn - 1 && hypot(tX[at(o.k)] - o.x, tZ[at(o.k)] - o.z) < 1.3) o.k++;
           gx = tX[at(o.k)]; gz = tZ[at(o.k)];
         }
-        if (dP < 60) near = true;
+        if (dP < 90) near = true;
         if (dP < REACH && abs(py - o.y) < 1.5) { hold = hold || o; spd = 0; W?.pin?.(0.4); }
         else if (dP < 0.9) spd = 0;
         // 테이저건: 보이는 2.5 ~ 7 m
