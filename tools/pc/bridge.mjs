@@ -18,6 +18,26 @@ function checkHeader(input) {
   if (input?.schema !== version || input.world !== world.id) throw Error('unknown world or schema');
 }
 
+function validSetting(policy, key, value) {
+  if (!Object.hasOwn(policy, key)) return false;
+  if (key === 'autoRate') return typeof value === 'boolean' || value === 0 || value === 1;
+  if (value === null) return key === 'rentCapPct' || key === 'commRentCapPct';
+  return Number.isFinite(value);
+}
+
+// The experiment starts in week 1. Keep week zero and every later change
+// except a competing minimum wage, including other fields in the same patch.
+function wageTimeline(timeline, wage) {
+  const changes = timeline.filter(entry => entry.week === 0);
+  changes.push({ week: 1, patch: { minWage: wage } });
+  for (const entry of timeline) {
+    if (entry.week === 0) continue;
+    const { minWage, ...patch } = entry.patch;
+    if (Object.keys(patch).length) changes.push({ week: entry.week, patch });
+  }
+  return changes;
+}
+
 // Development only. Reconstruct a KST instant, independent of presentation
 // quality and frame rate, using the local population model from npc-sim.
 function session(input) {
@@ -35,7 +55,7 @@ function session(input) {
     const { week, patch } = entry;
     return !Number.isInteger(week) || week < 0 || week > 1040 || (i && week < timeline[i - 1].week) ||
       !patch || Array.isArray(patch) || typeof patch !== 'object' ||
-      Object.entries(patch).some(([k, v]) => !Object.hasOwn(base.policy0, k) || !Number.isFinite(v));
+      Object.entries(patch).some(([k, v]) => !validSetting(base.policy0, k, v));
   }))
     throw Error('invalid policy timeline');
   const data = read('public/data/citizens/capacity.bin');
@@ -51,9 +71,14 @@ function session(input) {
   }
   if (!nearby.length) throw Error('outside Seoul sample');
   setTerm((day, uni) => isSchoolBreak(dayOfYearMs(day, y), uni));
-  const { st } = runTo(base, week, timeline, 0, 'korea', epoch);
-  const economy = indicators(base, st);
-  if (!Object.values(economy).every(Number.isFinite)) throw Error('invalid economic indicators');
+  function replay(changes) {
+    const { st } = runTo(base, week, changes, 0, 'korea', epoch);
+    const values = indicators(base, st);
+    if (!Object.values(values).every(Number.isFinite)) throw Error('invalid economic indicators');
+    return values;
+  }
+  const economy = replay(timeline);
+  const compareWage = wage => replay(wageTimeline(timeline, wage));
   const names = Object.fromEntries(Object.entries(ACT).map(([name, id]) => [id, name]));
   function sample(utcMs) {
     if (kstDate(utcMs).key !== key) throw Error('a daily sample cannot cross KST midnight');
@@ -65,7 +90,7 @@ function session(input) {
     return { schema: version, world: world.id, estimated: true, utcMs, kst: { date: key, hour },
       tile, population: { seed, count }, citizens, economyVersion: CORE_VERSION, bakedAt: base.bakedAt, economy };
   }
-  return { sample, population, day, rest, names };
+  return { sample, population, day, rest, names, compareWage };
 }
 
 export function snapshot(input) {
@@ -78,9 +103,9 @@ export function simulateDay(input, area, offset = 0, wage = 12000) {
   if (!Number.isSafeInteger(offset) || !Number.isSafeInteger(wage) || wage <= 0) throw Error('invalid day or wage');
   const start = input.utcMs - Math.round(seoulHour(input.utcMs) * 3600000) + offset * 86400000;
   const config = { ...input, utcMs: start };
-  const { sample, population, day, rest, names } = session(config);
+  const { sample, population, day, rest, names, compareWage } = session(config);
   const samples = Array.from({ length: 48 }, (_, i) => sample(start + i * 1800000));
-  const alternativeEconomy = snapshot({ ...config, timeline: [{ week: 1, patch: { minWage: wage } }] }).economy;
+  const alternativeEconomy = compareWage(wage);
   const { anchor, origin } = area;
   const lat = origin.lat - (anchor[2] + 500) / origin.kz;
   const lon = origin.lon + (anchor[0] + 500) / origin.kx;
