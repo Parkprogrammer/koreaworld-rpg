@@ -350,6 +350,184 @@ float handDistance(vec2 p, float turns, float radius) {
 `);
 }
 
+// Local metres for the two quantized Changdeokgung exports. Use the
+// existing paper and lantern geometry as sources for the eave washes.
+function palaceLight(m,gate) {
+  const kind=['Stone_Granite','Timber_Dancheong','Roof_Giwa','Bronze_Gold','Night_Emissive','Bronze_Hardware'].indexOf(m.name);
+  if(kind<0)return;
+  const ink=kind===1 ? tabletInk(m,gate?'門化敦':'殿政仁') : null;
+  m.customProgramCacheKey=()=>kind===1?'palace-board':'palace-surface';
+  m.userData.receiveShadow=true;
+  if(kind!==4)m.emissive.setRGB(.72,.49,.29);
+  m.onBeforeCompile=shader=>{
+    shader.uniforms.uPalaceFrame={value:gate ? [-15.78,-3.5,-8.91,.00196789345] : [-16.95,-3.5,-14.05,.00323811267]};
+    shader.uniforms.uPalaceKind={value:kind};
+    if(kind===1)shader.uniforms.uPalaceInk={value:ink};
+    const vary='varying vec3 vRoyal;\nvarying vec3 vRoyalNormal;\n';
+    const hook='#include <emissivemap_fragment>';
+    shader.vertexShader=vary+'uniform vec4 uPalaceFrame;\nuniform float uPalaceKind;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+      #include <begin_vertex>
+      vRoyal=position*uPalaceFrame.w+uPalaceFrame.xyz;
+      vRoyalNormal=normal;
+      // Recess the block-letter proxies behind the ink face. Leave the
+      // gold mouldings in place, including the tilted Injeongjeon frame.
+      if (uPalaceKind==3. || uPalaceKind==5.) {
+        bool door=uPalaceKind==5.;
+        vec3 d=vRoyal-(door?vec3(0.,10.75,4.3125):vec3(0.,13.93,7.25));
+        if(!door)d.yz=mat2(.989,-.148,.148,.989)*d.yz;
+        if(abs(d.x)<1.31 && abs(d.y)<.456 && abs(d.z)<.2)
+          transformed.z-=.17/uPalaceFrame.w;
+      }
+    `);
+    shader.fragmentShader=vary+(kind===1?'uniform sampler2D uPalaceInk;\n':'')+'uniform vec4 uPalaceFrame;\nuniform float uPalaceKind;\n'+shader.fragmentShader.replace(hook,hook+`
+      vec3 p=vRoyal;
+      vec3 n=abs(vRoyalNormal);
+      float u=n.x>n.z?p.z:p.x;
+      float fine=1.-smoothstep(.035,.145,fwidth(u));
+      float grain=1.-smoothstep(.014,.062,fwidth(u));
+      bool gate=uPalaceFrame.w<.002;
+      float upper=step(gate?6.8:10.2,p.y);
+      float bay=gate?3.95:mix(4.75,3.87,upper);
+      float pool=.5+.5*cos(6.2831853*u/bay);
+      float eaves=abs(p.y-(gate?mix(4.1,11.5,upper):mix(7.8,14.9,upper)));
+      float wall=1./(1.+.62*eaves*eaves);
+      float light=.092;
+      if(uPalaceKind==4.){
+        bool paper=gate ? p.y>8.25 && p.y<10.45 : (p.y>3.75 && p.y<7.6)||(p.y>11.54 && p.y<14.7);
+        if(paper){
+          vec2 cells=gate?vec2(u*8.,p.y*6.):vec2(u+p.y*.72,u-p.y*.72)*4.6;
+          vec2 edge=abs(fract(cells)-.5);
+          float lattice=fine*smoothstep(.35,.49,max(edge.x,edge.y));
+          float lantern=.18+.19*pool+.1*cos(.8*u+upper);
+          diffuseColor.rgb*=1.-.71*lattice;
+          totalEmissiveRadiance*=vec3(1.,.77,.52)*lantern*(1.-.92*lattice);
+        } else totalEmissiveRadiance*=p.y<2. ? .68 : .105;
+      } else {
+        if(uPalaceKind==0.){
+          float stepEdge=abs(abs(p.x)-3.45);
+          float path=1.-smoothstep(.3,4.2,stepEdge);
+          float lantern=.5+.5*cos(p.z*1.29);
+          light+=gate ? .22+.22*pool : .18+.46*path*(.22+.78*lantern);
+          diffuseColor.rgb*=.95+.05*grain*sin(67.*u+sin(41.*p.y+27.*p.z));
+        } else if(uPalaceKind==1.){
+          light+=.24+.43*wall+.36*pool;
+          if(gate && p.y<5.)light+=.27*(1.-smoothstep(0.,6.,abs(p.z)));
+          if(diffuseColor.g>.37)light*=.39;
+          // Painted flower centres along the two green changbang beams.
+          float centre=gate?mix(4.82,11.16,upper):mix(7.33,14.50,upper);
+          float halfH=gate?mix(.21,.17,upper):mix(.12,.11,upper);
+          if(n.z>.9 && abs(p.y-centre)<halfH && diffuseColor.g>diffuseColor.r+.04){
+            vec2 local=vec2(fract(u/.58+.5)-.5,(p.y-centre)/halfH*.43);
+            float r=length(local);
+            float angle=atan(local.y,local.x+.0001);
+            float petals=.23+.055*cos(6.*angle);
+            float flower=1.-smoothstep(petals-.045,petals+.015,r);
+            vec3 paint=mix(vec3(.49,.10,.04),vec3(.91,.68,.22),1.-smoothstep(.08,.14,r));
+            diffuseColor.rgb=mix(diffuseColor.rgb,paint*1.4,flower*fine);
+          }
+          if(diffuseColor.r>diffuseColor.g+.045)
+            diffuseColor.rgb*=1.+grain*.1*sin(u*85.+sin(p.y*3.));
+        } else if(uPalaceKind==2.){
+          light+=.21+.38*wall;
+          float rib=.5+.5*cos(21.*u);
+          diffuseColor.rgb*=1.+fine*(rib*rib-.35)*.46;
+        } else light+=.65+.21*pool;
+        `+(kind===1?`
+          vec3 board=p-(gate?vec3(0.,10.75,4.3125):vec3(0.,13.93,7.25));
+          if(!gate)board.yz=mat2(.989,-.148,.148,.989)*board.yz;
+          vec2 uv=board.xy/(gate?vec2(3.19,.91):vec2(3.64,1.01))+.5;
+          if(abs(board.z-(gate?0.:.055))<.004 && all(lessThan(abs(uv-.5),vec2(.5)))) {
+            float letter=texture2D(uPalaceInk,uv).a;
+            diffuseColor.rgb=mix(vec3(.009,.008,.006),vec3(.92,.74,.37),letter);
+            light=1.02;
+          }
+        `:'')+`
+        totalEmissiveRadiance*=diffuseColor.rgb*light;
+      }
+    `);
+  };
+}
+
+// Curved west concourse of Busan Station. The two entrance signs share
+// a single local canvas. Their text follows the bowed curtain wall.
+function busanConcourse(m) {
+  let ink=null;
+  if (typeof document !== 'undefined') {
+    const canvas=document.createElement('canvas');
+    canvas.width=512;
+    canvas.height=192;
+    const ctx=canvas.getContext('2d');
+    ctx.fillStyle='#fff';
+    ctx.textAlign='center';
+    ctx.font='900 112px "Noto Sans CJK KR",sans-serif';
+    ctx.fillText('부산역',256,103);
+    ctx.font='bold 50px sans-serif';
+    ctx.fillText('Busan Station',256,172);
+    ink=new CanvasTexture(canvas);
+    m.addEventListener('dispose',()=>ink.dispose());
+  }
+  m.userData.receiveShadow=true;
+  m.emissive.setRGB(.74,.63,.49);
+  m.onBeforeCompile=shader=>{
+    const vary='varying vec3 vBusan;\nvarying vec3 vBusanNormal;\n';
+    const hook='#include <emissivemap_fragment>';
+    shader.uniforms.uBusanSign={value:ink};
+    shader.vertexShader=vary+shader.vertexShader.replace('#include <begin_vertex>',`
+      #include <begin_vertex>
+      vBusan=position*88.3+vec3(-1.3,12.03504,36.);
+      vBusanNormal=normal;
+    `);
+    shader.fragmentShader=vary+'uniform sampler2D uBusanSign;\n'+shader.fragmentShader.replace(hook,hook+`
+      vec3 p=vBusan;
+      vec3 dir=abs(vBusanNormal);
+      float u=dir.x>dir.z?p.z:p.x;
+      float nearDetail=1.-smoothstep(.19,.8,fwidth(u));
+      float dx=p.x+79.-.002*(p.z-18.)*(p.z-18.);
+      vec3 tint=diffuseColor.rgb;
+      vec3 light=tint*.095;
+      float door=min(abs(p.z+5.),abs(p.z-59.));
+      if (dir.y<.3 && tint.b>tint.r+.052 && tint.r<.068) {
+        vec2 pane=vec2((u+44.)*.6,(p.y-7.)*.74);
+        vec2 edge=abs(fract(pane)-.5);
+        float bar=nearDetail*smoothstep(.448,.49,max(edge.x,edge.y));
+        float seam=nearDetail*smoothstep(.426,.48,abs(fract(pane.y/4.)-.5));
+        float glass=(1.-bar)*(1.-.82*seam);
+        vec2 bay=floor(pane*vec2(.23,.55));
+        float room=fract(52.982*fract(dot(bay,vec2(.06711,.00584))));
+        float band=.18+.55*room+.20*cos(floor(pane.y)*1.7+bay.x*.38);
+        float sky=smoothstep(9.,22.,p.y)+.14*sin(.26*u+floor(pane.x)*.13);
+        vec3 blue=mix(vec3(.025,.068,.098),vec3(.21,.35,.48),sky);
+        diffuseColor.rgb=mix(vec3(.24,.31,.34),blue*(.77+.28*band),glass);
+        float interior=.065+.55*band*band+.32*step(.81,fract(pane.y));
+        light=glass*interior*mix(vec3(.32,.5,.75),vec3(.85,.75,.57),smoothstep(.27,.72,band));
+        if (abs(dx)<.08 && door<10. && p.y>11.6 && p.y<19.6) {
+          vec2 uv=vec2((p.z-(p.z<27.?-5.:59.))/20.,(p.y-15.6)/8.)+.5;
+          float glyph=texture2D(uBusanSign,uv).a;
+          float shadow=texture2D(uBusanSign,uv+vec2(-.006,.024)).a;
+          diffuseColor.rgb=mix(diffuseColor.rgb*.66*(1.-shadow),vec3(.99,.85,.57),glyph);
+          light=mix(light*.33,vec3(1.55,1.56,1.88),glyph);
+        }
+      } else if (abs(dx+6.1)<.06 && p.y<6.89 && dir.x>.75) {
+        vec2 seams=abs(fract(vec2(p.z/2.,p.y*1.5))-.5);
+        float edge=smoothstep(.465,.495,max(seams.x,seams.y));
+        float entry=min(abs(p.z-17.),min(abs(p.z+4.),abs(p.z-71.)));
+        float window=(1.-smoothstep(4.8,4.94,entry))*(1.-smoothstep(1.8,1.92,abs(p.y-3.3)));
+        float frame=smoothstep(.41,.48,seams.x)+step(4.68,p.y);
+        float pane=window*(1.-min(1.,frame));
+        diffuseColor.rgb=mix(tint*(1.-.38*edge),vec3(.018,.06,.089),pane);
+        light=diffuseColor.rgb*.3+pane*vec3(.21,.23,.25)*(.7+.25*sin(floor(p.z/2.)*3.));
+      } else if (dir.y>.8 && p.y>21.5) {
+        float joint=smoothstep(.405,.497,abs(fract(p.z*.8)-.5));
+        diffuseColor.rgb*=1.-.24*joint*nearDetail;
+      } else if (p.x< -60.) {
+        float pool=.5+.5*cos(.78*p.z);
+        light+=tint*(.27+.72*pool)*(1.-smoothstep(1.,7.,abs(p.y-6.)));
+      }
+      totalEmissiveRadiance*=light;
+    `);
+  };
+}
+
 // Local x,z coordinates of the trail lanterns and entrance lights. One
 // shared program keeps the relief visible after dark without point lights.
 // Entry beam Z, lantern offset from the axis, lecture hall Z, painted brackets.
@@ -675,6 +853,8 @@ export function prepareLandmarkMaterial(m, glass = /glass|glazing|curtainwall/i.
     };
     return;
   }
+  if (id === 'changdeokgung' || id === 'changdeokgung-donhwamun') return palaceLight(m,id !== 'changdeokgung');
+  if (id === 'busan-station-ktx' && m.name === 'BusanStationKtx_panel') return busanConcourse(m);
   if (id === 'daejeon-korail-towers' && m.name === 'DaejeonKorailTowers_panel') {
     m.userData.receiveShadow = true;
     m.emissive.setRGB(.68,.55,.36);
