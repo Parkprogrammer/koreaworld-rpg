@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { decodeChunk } from '../src/chunk-format.js';
+import * as Dist from '../src/districts.js';
 import { colGeo, fmt, pointInPoly } from '../src/streamer.js';
 
 const read = path => fs.readFileSync('public/' + path);
@@ -12,6 +13,7 @@ const json = path => JSON.parse(read(path));
 const { chunks, grid, origin, namedBuildings } = json('chunks/manifest.json');
 const catalog = json('data/quests-catalog.json');
 const world = json('data/world-static.json');
+Dist.setSeoulHeroLandmarks(world.heroLandmarks);
 const sites = [
   ['20,6', '강변테크노마트', 96, 29],
   ['-16,13', '신도림테크노마트', 16, 27],
@@ -32,7 +34,7 @@ let row, hud, moved, tile;
 const cards = [];
 const el = () => ({ children: [{}, {}], style: {}, querySelector: el, querySelectorAll: () => [], remove() {} });
 globalThis.document = {
-  head: { appendChild() {} }, body: { classList: { remove() {} } }, createElement: el, getElementById: () => null
+  head: { appendChild() {} }, body: { classList: { contains() { return false; }, remove() {} } }, createElement: el, getElementById: () => null
 };
 globalThis.window = globalThis;
 const events = new EventTarget(), saves = new Map();
@@ -41,7 +43,7 @@ globalThis.dispatchEvent = events.dispatchEvent.bind(events);
 globalThis.__koopLib = {
   THREE, mergeGeometries, colGeo, fmt, getSh: () => shaders,
   ldJ: key => saves.get(key), svJ: (key, data) => saves.set(key, structuredClone(data)),
-  Dist: { SEOUL_DISTRICTS: [], SEOUL_HERO_LANDMARKS: world.heroLandmarks, TIME_MACHINE_RECONSTRUCTIONS: [], detectSeoulDistrict() {} },
+  Dist,
   mkEl: (tag, props) => {
     const node = props.id === 'quest-hud' ? (hud = el()) : el();
     node.querySelector = () => ({ ...el(), replaceChildren() { cards.length = 0; } });
@@ -329,6 +331,34 @@ manager.dispose();
   await outward();
   await q.startJob('delivery', true);
   assert.equal(q.returnOffer, null, 'fully searched, no meal available');
+  q.dispose();
+}
+// Use the live quest manager to exercise arrival and the periodic visit
+// check. A lookup of the nearest Seoul seed would give Hamhung Nowon-gu.
+{
+  saves.clear();
+  Dist.setSeoulDistricts(world.districts);
+  const spot = (lat, lon) => pos.set((lon - origin.lon) * origin.kx, 0, (origin.lat - lat) * origin.kz);
+  spot(39.9151434, 127.52431635);
+  const q = createQuestManager({
+    scene: new THREE.Scene(), st, manifest, heightAt: () => 0, assetUrl: p => p, teleport() {}
+  });
+  assert.deepEqual(Object.keys(q.state.visited), [], 'no Seoul district on a direct Hamhung start');
+  Dist.setSeoulDistrictBoundaries(json('data/seoul-district-boundaries.json'));
+  for (const [lat, lon] of [[39.03215, 125.75296], [37.971, 126.554], [35.1587, 129.1604], [37.4264, 126.9898]]) {
+    q.onTeleport(spot(lat, lon));
+    q.update(.25); q.update(.25);
+    assert.deepEqual(Object.keys(q.state.visited), [], 'outside Seoul at ' + lat);
+    assert.equal(q.state.xp, 0);
+  }
+  q.onTeleport(spot(37.4995, 127.032));
+  const gangnam = Dist.SEOUL_DISTRICTS.find(d => d.name === '강남구');
+  assert.deepEqual(Object.keys(q.state.visited), [String(gangnam.code)]);
+  const xp = q.state.xp;
+  q.onTeleport(spot(39.9151434, 127.52431635));
+  q.update(.25); q.update(.25);
+  assert.deepEqual(Object.keys(q.state.visited), [String(gangnam.code)]);
+  assert.equal(q.state.xp, xp);
   q.dispose();
 }
 console.log('Delivery entrances: ' + pickups + ' indoor pickups, ' + others + ' other stores unchanged, ' + sites.length + ' named dropoffs');

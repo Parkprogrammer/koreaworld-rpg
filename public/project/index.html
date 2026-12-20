@@ -5,247 +5,428 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <!-- i18n:skip -->
 <title>KO-OP | A Playable Open-Data Digital Twin of Korea</title>
-<meta name="description" content="Explore Korea through an open-source simulation of everyday life, from a single commute to policy experiments across 228 local governments.">
-<meta property="og:image" content="https://yj-yu.github.io/koreaworld-rpg/project/img/hq-river-sunset.webp">
+<meta name="description" content="Explore a playable 3D model of Korea, the people who inhabit it, and a study of daily mobility across Seoul's 25 districts. Open code, data and validation results.">
+<link rel="canonical" href="https://yj-yu.github.io/koreaworld-rpg/project/">
+<link rel="alternate" hreflang="en" href="https://yj-yu.github.io/koreaworld-rpg/project/?lang=en">
+<link rel="alternate" hreflang="ko" href="https://yj-yu.github.io/koreaworld-rpg/project/?lang=ko">
+<link rel="icon" href="mark.svg" type="image/svg+xml">
+<meta property="og:title" content="KO-OP | A Playable Open-Data Digital Twin of Korea">
+<meta property="og:description" content="A walk through the places and daily lives represented in KO-OP. Explore the landmark atlas and compare simulated travel with Seoul's hourly population data.">
+<meta property="og:image" content="https://yj-yu.github.io/koreaworld-rpg/project/img/seoul-namsan.webp">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="citation_title" content="KO-OP: A Playable Open-Data Digital Twin of Korea">
+<meta name="citation_author" content="KO-OP Contributors">
+<meta name="citation_publication_date" content="2026/12/10">
+<link rel="stylesheet" href="project.css">
 <script>
-const en = (new URLSearchParams(location.search).get('lang') || (location.hash==='#street-ko'?'ko':'en')) !== 'ko';
-if(!en){document.documentElement.lang='ko';document.title='KO-OP | 공공데이터로 만든 한국 생활 시뮬레이션'}
+  document.documentElement.classList.add('js');
+  if ((new URLSearchParams(location.search).get('lang') || (location.hash === '#street-ko' ? 'ko' : 'en')) === 'ko') {
+    document.documentElement.lang = 'ko';
+    document.title = 'KO-OP | 공공데이터로 만든 한국의 디지털 트윈';
+  }
 </script>
-<style>
-:root{--ink:#182333;--red:#b3382c;--line:#d8d8d1;--sub:#505967;--paper:#fcfbf8}
-*{box-sizing:border-box}
-html[lang=ko] [lang=en],html[lang=en] [lang=ko]{display:none}
-body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.72 system-ui,sans-serif;word-break:keep-all}
-header,main,footer{width:min(1100px,90%);margin:auto}
-a{color:inherit;text-decoration:none}
-a:hover,summary:hover{color:var(--red);text-decoration:underline}
-header,nav,.links,.bar{display:flex;align-items:center;gap:24px}
-header{justify-content:space-between;border-bottom:1px solid var(--line);height:72px;font-size:14px;font-weight:600}
-.brand{font:bold 22px Arial;letter-spacing:-1px}
-.brand:before{content:"";display:inline-block;width:14px;height:14px;background:linear-gradient(150deg,#bf4638 50%,#214d73 50%);border-radius:50%;margin-right:8px}
-.authors{font-weight:600;font-size:15px;margin-bottom:16px;color:#96352a}
-.intro{text-align:center;padding:40px 0 32px}
-.label,small,figcaption b{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.09em;color:var(--red)}
-h1,h2,h3,p,figure{margin:0}
-h1,h2,h3{letter-spacing:-.045em;line-height:1.25;text-wrap:balance}
-h1{font-size:clamp(34px,4.6vw,62px);margin:14px auto}
-html[lang=en] h1{font:normal clamp(42px,5.5vw,72px)/1.03 Georgia,serif;max-width:920px;letter-spacing:-.045em}
-h2{font-size:clamp(28px,3vw,40px);margin:10px 0 22px}
-h3{font-size:21px;margin:10px 0}
-p{color:var(--sub);text-wrap:pretty}
-.intro p{font-size:clamp(16px,1.5vw,19px);max-width:710px;margin:auto}
-.links{justify-content:center;gap:8px;flex-wrap:wrap;margin-top:26px}
-.links a{border:1px solid var(--line);padding:9px 18px;border-radius:30px;font-size:14px;font-weight:600}
-.links a:first-child{background:var(--ink);color:white}
-img{display:block;width:100%;height:auto}
-.panorama{display:grid;grid-template-columns:1fr 1.55fr 1fr;gap:4px}
-.panorama img{height:clamp(155px,21vw,265px);object-fit:cover}
-figcaption,.note,footer{font-size:14px;color:var(--sub)}
-figcaption{margin-top:10px}
-figcaption b{margin-right:10px}
-.stats,.steps{display:grid;grid-template-columns:repeat(4,1fr)}
-.stats{margin:32px 0 0;padding:24px 0;border-block:1px solid var(--ink);text-align:center}
-.stats>div{display:flex;flex-direction:column-reverse}
-dd{margin:0;font-size:clamp(26px,3vw,39px);letter-spacing:-.045em;font-weight:700;line-height:1.3}
-dt{color:var(--sub);font-size:14px}
-section{padding:54px 0;border-bottom:1px solid var(--line)}
-.pair{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:6%}
-.map img{mix-blend-mode:multiply}
-.map p+p,article p+p{margin-top:14px}
-.steps{gap:24px;margin:26px 0 14px}
-.steps li{list-style:none;position:relative;border-top:2px solid var(--ink);padding:17px 10px 0 0}
-.steps li:not(:last-child):after{content:"→";position:absolute;right:0;top:12px;color:var(--red);font-size:22px}
-.steps p{font-size:15px}
-ol{padding:0}
-.band{display:grid;grid-template-columns:repeat(3,1fr);text-align:center;font-size:14px;font-weight:600;color:white}
-.band div{padding:12px 5px;background:#21354d}
-.band div+div{background:#395975}
-.band div:last-child{background:#526f88}
-.bar{gap:12px;font-size:14px;margin:8px 0}
-.bar span{width:76px}
-.bar div{flex:1}
-.bar i{display:block;height:12px;background:var(--red)}
-.bar+.bar i{background:#385a7a;width:31.25%}
-article>a,.more{display:inline-block;margin-top:14px;color:var(--red);font-size:14px;font-weight:650}
-.results{align-items:start}
-.chart{margin:22px 0 16px}
-table{border-collapse:collapse;width:100%;font-size:14px;text-align:left}
-td,th{padding:9px 5px;border-bottom:1px solid var(--line)}
-th{font-weight:600}
-td:last-child{font-weight:700}
-.closing{text-align:center;padding:64px 0}
-.closing p{margin:auto;max-width:670px}
-footer{padding:20px 0 44px}
-summary{cursor:pointer;color:var(--ink);font-weight:600}
-details{padding:12px 0;border-bottom:1px solid var(--line)}
-.scroll,pre{overflow:auto}
-footer p{margin-top:18px}
-@media(max-width:760px){
- header{height:60px}nav{gap:15px}nav a.toc{display:none}
- .intro{padding:38px 0 26px}.intro p{font-size:15px}
- h1{font-size:clamp(28px,8vw,41px)}h1 span{display:block}
- .links{gap:5px}.links a{font-size:13px;padding:9px 12px}
- .pair,.steps{display:block}.steps li{margin-bottom:20px}
- .steps li:not(:last-child):after{content:"↓"}
- .panorama{grid-template-columns:1fr 1fr}.panorama img{height:26vw}
- .panorama img:nth-child(2){grid-area:1/1/2/3;height:45vw}
- .stats{grid-template-columns:1fr 1fr;gap:18px 8px;margin-top:22px}
- dt{font-size:13px}section,.closing{padding:36px 0}
- .map img{max-width:400px;margin:auto}.map figure,.results article+article{margin-top:30px}
- .band{font-size:12px}td,th{font-size:13px}
-}
-</style>
 </head>
-<body>
-<header><a class="brand" href="./?lang=ko" lang="ko">KO-OP</a><a class="brand" href="./?lang=en" lang="en">KO-OP</a>
-<nav><a href="#landmarks"><span lang="ko">랜드마크</span><span lang="en">Atlas</span></a><a class="toc" href="#world"><span lang="ko">전국 지도</span><span lang="en">Map</span></a><a class="toc" href="#system"><span lang="ko">시스템</span><span lang="en">System</span></a><a class="toc" href="#seoulsim"><span lang="ko">실험 결과</span><span lang="en">Results</span></a><a href="#cite">BibTeX</a><a class="switch" lang="ko" href="?lang=en">EN</a><a class="switch" lang="en" href="?lang=ko">한국어</a></nav></header>
+<body id="top">
+<svg class="symbols" width="0" height="0" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="ic-out" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></symbol>
+  <symbol id="ic-right" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+  <symbol id="ic-back" viewBox="0 0 24 24"><path d="M19 12H5m7 7-7-7 7-7"/></symbol>
+  <symbol id="ic-play" viewBox="0 0 24 24"><path fill="currentColor" d="M6.5 4.9a1 1 0 0 1 1.53-.85l11.3 7.1a1 1 0 0 1 0 1.7l-11.3 7.1a1 1 0 0 1-1.53-.85z" stroke-width="0"/></symbol>
+  <symbol id="ic-code" viewBox="0 0 24 24"><path d="m7.5 6.5-5.5 5.5 5.5 5.5M16.5 6.5l5.5 5.5-5.5 5.5M14 3l-4 18"/></symbol>
+  <symbol id="ic-data" viewBox="0 0 24 24"><ellipse cx="12" cy="5.4" rx="8" ry="3.2"/><path d="M4 5.4v13.2a8 3.2 0 1 0 16 0V5.4M4 12a8 3.2 0 1 0 16 0"/></symbol>
+  <symbol id="ic-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V4a1 1 0 0 0-1-1H5Q3 3 3 5v9q0 2 2 2h.5"/></symbol>
+  <symbol id="ic-save" viewBox="0 0 24 24"><path d="M4 15v5h16v-5M12 3v12m5-5-5 5-5-5"/></symbol>
+  <symbol id="ic-quote" viewBox="0 0 24 24"><path d="M4 7h6v7l-4 4H4l3-5H4zm10 0h6v7l-4 4h-2l3-5h-3z" fill="currentColor" stroke-width="1"/></symbol>
+  <symbol id="ic-pin" viewBox="0 0 24 24"><path d="M12 22C10 19.5 4.5 14 4.5 9.3a7.5 7.5 0 1 1 15 0C19.5 14 14 19.5 12 22Z"/><circle cx="12" cy="9.5" r="2.4"/></symbol>
+  <symbol id="ic-expand" viewBox="0 0 24 24"><path d="M15 4h5v5m-5 11h5v-5M9 20H4v-5M4 9V4h5"/></symbol>
+  <symbol id="ic-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.8"/><path d="m16 16 5 5"/></symbol>
+  <symbol id="ic-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.2"/><ellipse cx="12" cy="12" rx="4.2" ry="9.2"/><path d="M3 12h18"/></symbol>
+  <symbol id="ic-menu" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></symbol>
+  <symbol id="ic-close" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></symbol>
+  <symbol id="ic-route" viewBox="0 0 24 24"><circle cx="5" cy="6" r="2.1"/><circle cx="19" cy="18" r="2.1"/><path d="M7 6h9a3 3 0 0 1 0 6H8a3 3 0 0 0 0 6h9"/></symbol>
+  <symbol id="ic-layers" viewBox="0 0 24 24"><path d="m12 3 10 5-10 5L2 8zm-10 9 10 5 10-5M2 16l10 5 10-5"/></symbol>
+  <symbol id="ic-doc" viewBox="0 0 24 24"><path d="M5 3h9l5 5v13H5zM14 3v6h5M9 13h6m-6 4h6"/></symbol>
+</svg>
+<a href="#abstract" class="skip"><span lang="ko">본문으로 이동</span><span lang="en">Skip to content</span></a>
+<header class="mast">
+  <div class="wrap">
+    <a class="brand" href="#top"><img src="mark.svg" width="34" height="34" alt="">KO-OP</a>
+    <nav id="sections" aria-label="Contents" data-ko="목차" data-en="Contents">
+      <a href="#overview"><span lang="ko">개요</span><span lang="en">Overview</span></a>
+      <a href="#landmarks"><span lang="ko">랜드마크</span><span lang="en">Landmarks</span></a>
+      <a href="#system"><span lang="ko">방법</span><span lang="en">Methods</span></a>
+      <a href="#seoulsim"><span lang="ko">연구 결과</span><span lang="en">Results</span></a>
+      <a href="#leaderboard"><span lang="ko">기여자</span><span lang="en">Contributors</span></a>
+      <a href="#cite"><span lang="ko">인용</span><span lang="en">Cite</span></a>
+    </nav>
+    <div class="mast-options">
+      <a class="switch" lang="ko" hreflang="en" href="?lang=en"><svg class="ic" aria-hidden="true"><use href="#ic-globe"/></svg> English</a>
+      <a class="switch" lang="en" hreflang="ko" href="?lang=ko"><svg class="ic" aria-hidden="true"><use href="#ic-globe"/></svg> 한국어</a>
+      <button type="button" id="menu" aria-controls="sections" aria-expanded="false" aria-label="Menu" data-ko="메뉴" data-en="Menu"><svg class="ic" aria-hidden="true"><use href="#ic-menu"/></svg><svg class="ic" aria-hidden="true"><use href="#ic-close"/></svg></button>
+    </div>
+  </div>
+</header>
+
 <main>
-<div class="intro" id="abstract">
-<div class="label">KO-OP &nbsp; / &nbsp; OPEN RESEARCH PROJECT &nbsp; 2026</div>
-<h1 lang="ko"><span>한국을 다시 짓고,</span> <span>서로의 하루를 살다</span></h1>
-<h1 lang="en">A Playable <span style="white-space:nowrap">Open-Data</span> Digital Twin of Korea</h1>
-<div class="authors"><a href="https://github.com/yj-yu/koreaworld-rpg/graphs/contributors">KO-OP Contributors</a></div>
-<p lang="ko">같은 버스에 탄 두 사람에게 오늘은 얼마나 다른 하루일까요?<br>KO-OP는 공공데이터로 한국을 재현하고, 그 안에서 다른 사람의 삶을 경험하는 오픈소스 시뮬레이션입니다.</p>
-<p lang="en">Two people catch the same bus. How different are the lives they go home to? KO-OP brings open maps and simulated lives together in a browser, so you can experience Korea through someone else’s daily choices.</p>
-<div class="links"><a lang="ko" href="../?lang=ko">직접 살아보기 ↗</a><a lang="en" href="../?lang=en">Play ↗</a><a lang="en" href="tour.html?lang=en">Tour</a><a lang="ko" href="tour.html?lang=ko">둘러보기</a><a href="https://github.com/yj-yu/koreaworld-rpg">GitHub ↗</a><a href="https://huggingface.co/datasets/yj2218/koop-research"><span lang="ko">데이터셋</span><span lang="en">Dataset</span> ↗</a></div>
+<div class="wrap">
+  <div class="intro" id="abstract">
+    <div class="headline">
+      <p class="eyebrow"><span>Open research project</span><span>2026</span></p>
+      <h1 lang="ko">공공데이터로 만든<br>한국의 <em>디지털 트윈</em></h1>
+      <h1 lang="en">A Playable Open-Data<br>Digital Twin of <em>Korea</em></h1>
+      <a class="author" href="https://github.com/yj-yu/koreaworld-rpg/graphs/contributors">KO-OP Contributors <svg class="ic" aria-hidden="true"><use href="#ic-out"/></svg></a>
+    </div>
+    <div class="lead">
+      <p><span lang="ko">한국의 거리를 걸으며 가상 시민의 하루를 경험해 보세요. KO-OP는 도시의 3D 지도와 생활 모형을 연결해 사람들이 언제, 어디로 이동하는지 연구합니다.</span><span lang="en">Walk the streets of Korea through the eyes of a simulated resident. KO-OP brings 3D maps and models of daily life together to study when and where people travel.</span></p>
+      <div class="actions">
+        <a class="button primary" lang="ko" href="../?lang=ko"><svg class="ic" aria-hidden="true"><use href="#ic-play"/></svg> 직접 체험</a>
+        <a class="button primary" lang="en" href="../?lang=en"><svg class="ic" aria-hidden="true"><use href="#ic-play"/></svg> Play demo</a>
+        <a class="button" href="https://github.com/yj-yu/koreaworld-rpg"><svg class="ic" aria-hidden="true"><use href="#ic-code"/></svg> <span lang="ko">코드</span><span lang="en">Code</span></a>
+        <a class="button" href="https://huggingface.co/datasets/yj2218/koop-research"><svg class="ic" aria-hidden="true"><use href="#ic-data"/></svg> <span lang="ko">데이터</span><span lang="en">Dataset</span></a>
+        <a class="button" href="#cite"><svg class="ic" aria-hidden="true"><use href="#ic-quote"/></svg> <span lang="ko">인용</span><span lang="en">Cite</span></a>
+      </div>
+    </div>
+  </div>
+
+  <figure id="street-ko" class="cover" aria-label="In-game views" data-ko="게임 속 풍경" data-en="In-game views">
+    <div id="street">
+      <a href="img/seoul-namsan.webp" id="cover-zoom" data-view="hero">
+        <img id="panorama" src="img/seoul-namsan.webp" alt="Namsan Seoul Tower at sunset" width="1920" height="768" fetchpriority="high">
+        <span class="zoom" aria-hidden="true"><svg class="ic" aria-hidden="true"><use href="#ic-expand"/></svg></span>
+      </a>
+      <div class="panels">
+        <div class="place" aria-live="polite" aria-atomic="true"><svg class="ic" aria-hidden="true"><use href="#ic-pin"/></svg> <strong id="location"><span lang="ko">서울, 남산</span><span lang="en">Namsan, Seoul</span></strong></div>
+        <div class="turns enhanced">
+          <button type="button" data-step="-1" data-ko="이전 풍경" data-en="Previous view"><svg class="ic" aria-hidden="true"><use href="#ic-back"/></svg></button>
+          <span id="position">01 / 05</span>
+          <button type="button" data-step="1" data-ko="다음 풍경" data-en="Next view"><svg class="ic" aria-hidden="true"><use href="#ic-right"/></svg></button>
+        </div>
+      </div>
+    </div>
+    <figcaption>
+      <span><b>Fig. 1</b> <span lang="ko">게임 엔진으로 그린 서울. 지형과 건물의 일부는 추정입니다.</span><span lang="en">Seoul rendered in the browser. Some terrain and building details are estimated.</span></span>
+      <a lang="ko" href="tour.html?lang=ko">가이드 투어 <svg class="ic" aria-hidden="true"><use href="#ic-right"/></svg></a>
+      <a lang="en" href="tour.html?lang=en">Guided tour <svg class="ic" aria-hidden="true"><use href="#ic-right"/></svg></a>
+    </figcaption>
+  </figure>
 </div>
-<figure id="street-ko">
-<div class="panorama" id="street">
-<img src="img/hq-gwanghwamun-noon.webp" alt="Gwanghwamun">
-<img src="img/hq-river-sunset.webp" alt="Han River">
-<img src="img/hq-hongdae.webp" alt="Hongdae">
-</div>
-<figcaption><b>FIG. 01</b><span lang="ko">광화문의 낮, 한강의 노을, 홍대의 밤. 브라우저에서 렌더링한 게임 장면입니다.</span><span lang="en">Daylight at Gwanghwamun, sunset on the Han and night in Hongdae. All three scenes were rendered in the browser.</span></figcaption>
-</figure>
-<dl id="numbers" class="stats">
-<div><dt><span lang="ko">지도 건물</span><span lang="en">Building records</span></dt><dd>9,007,300</dd></div>
-<div><dt><span lang="ko">상점 간판</span><span lang="en">Shop signs</span></dt><dd>1,227,475</dd></div>
-<div><dt><span lang="ko">랜드마크</span><span lang="en">Landmark sites</span></dt><dd data-atlas-count>1346</dd></div>
-<div><dt><span lang="ko">정책 모형 시군구</span><span lang="en">Local governments</span></dt><dd>228</dd></div>
-</dl>
-<section id="overview" class="pair">
-<article><small>ABSTRACT</small>
-<h2 lang="en">From one commute to a country</h2><h2 lang="ko">한 사람의 출근길에서 한 나라의 일상까지</h2></article>
-<p lang="en">We connect a navigable 3D map of Korea to models of households, work and travel. Players can take the perspective of a simulated resident. We evaluate daily movement against hourly population estimates in Seoul, then use a separate nationwide model to compare how public spending affects different communities.</p>
-<p lang="ko">한국의 3D 지도 위에 가구와 일자리, 이동 모형을 연결했습니다. 플레이어는 가상 시민 한 사람의 시점에서 생활할 수 있습니다. 서울에서는 시간대별 생활인구로 이동 모형을 검증하고, 별도의 전국 모형에서는 공공 지출이 지역마다 어떤 차이를 만드는지 비교합니다.</p>
+
+<section class="wrap chapter overview" id="overview">
+  <div class="abstract">
+    <div class="kicker"><span>01</span> <span lang="ko">연구 개요</span><span lang="en">Abstract</span></div>
+    <h2><span lang="ko">도시를 움직이는 사람들</span><span lang="en">A city in motion</span></h2>
+    <p><span lang="ko">아침 9시 강남구에 있는 사람은 몇 명일까요? 이 질문에 답하려면 그곳에 사는 사람뿐 아니라 출근하고, 등교하고, 잠시 들르는 사람도 알아야 합니다.</span><span lang="en">How many people are in Gangnam at 9 am? The answer depends on who lives there, who comes in for work or school, and who stops by on the way somewhere else.</span></p>
+    <p><span lang="ko">우리는 가상 시민에게 집과 일터를 배정하고 이동을 모의합니다. 게임에서는 한 사람의 시점으로 거리를 걷습니다. 별도의 연구 모형에서는 수십만 명의 이동을 합쳐 실제 생활인구 자료와 비교합니다.</span><span lang="en">We assign homes and workplaces to simulated residents and model their movements. In the game, you follow an individual. In a separate research model, we aggregate hundreds of thousands of journeys and compare them with hourly population data.</span></p>
+    <a class="more" href="#seoulsim"><span lang="ko">서울 실험 결과 보기</span><span lang="en">Explore the Seoul study</span><svg class="ic" aria-hidden="true"><use href="#ic-right"/></svg></a>
+    <div id="world">
+      <h3><span lang="ko">건물만으로 그린 지도</span><span lang="en">A map drawn with buildings</span></h3>
+      <p id="numbers"><span lang="ko">국토교통부 건물 윤곽에 OpenStreetMap 도로를 연결하고, 빈 곳은 Overture Maps로 보완했습니다. 서울과 지역 지도에는 주변 국가 일부를 포함해 건물 기록 약 900만 건과 상점 간판 기록 약 123만 건이 있습니다.</span><span lang="en">We combine building footprints from Korea’s land ministry with OpenStreetMap roads and fill gaps with Overture Maps. The Seoul and regional map files contain about 9 million building records and 1.23 million shop sign records, including some areas outside South Korea.</span></p>
+      <div class="refs"><a class="more" href="#data"><span lang="ko">데이터 출처</span><span lang="en">Data sources</span><svg class="ic" aria-hidden="true"><use href="#ic-right"/></svg></a><a class="more" href="https://github.com/yj-yu/koreaworld-rpg/blob/main/tests/han-road-approaches.mjs"><span lang="ko">동호대교 도로 검증</span><span lang="en">Dongho Bridge road tests</span><svg class="ic" aria-hidden="true"><use href="#ic-out"/></svg></a></div>
+    </div>
+  </div>
+  <figure class="geo">
+    <a class="photo density" href="img/korea-buildings.webp" data-view="map">
+      <img loading="lazy" src="img/korea-buildings.webp" width="1305" height="1247" alt="Building density across South Korea" data-ko="대한민국 건물 밀도 지도" data-en="Building density across South Korea">
+      <span class="zoom"><svg class="ic" aria-hidden="true"><use href="#ic-expand"/></svg></span>
+    </a>
+    <figcaption><b>Fig. 2</b> <span lang="ko">점 하나는 한 변이 500m인 구역입니다. 건물이 많을수록 점이 짙어집니다.</span><span lang="en">Each dot represents a 500 m square. Darker dots indicate more buildings.</span></figcaption>
+  </figure>
 </section>
-<section id="world" class="pair map">
-<article>
-<small>01 / GEOGRAPHY</small>
-<h2><span lang="ko">건물만으로 그린 한국</span><span lang="en">Korea drawn from buildings alone</span></h2>
-<p><span lang="ko">산이 많은 동쪽과 해안을 따라 이어진 도시들, 섬 한가운데 비어 있는 한라산을 찾아보세요. 지도에 산이나 바다를 따로 그리지 않았습니다.</span><span lang="en">Look for the mountainous east, cities along the coast and the empty heart of Jeju around Hallasan. No mountains or coastlines were drawn.</span></p>
-<p><span lang="ko">국토교통부의 건물 윤곽과 OpenStreetMap 도로를 연결하고, 빠진 곳은 Overture Maps로 보완했습니다. 17개 시도를 걸어서, 차로 오갈 수 있습니다. <a href="https://github.com/yj-yu/koreaworld-rpg/blob/main/tests/han-road-approaches.mjs">동호대교</a>에서는 옆으로는 철도가 나란히 달리고 아래로는 강변북로가 지납니다.</span><span lang="en">Building footprints from Korea’s land ministry meet OpenStreetMap roads, with gaps filled using Overture Maps. Walk or drive across 17 regions. On <a href="https://github.com/yj-yu/koreaworld-rpg/blob/main/tests/han-road-approaches.mjs">Dongho Bridge</a>, the railway runs beside you and the riverside expressway passes underneath.</span></p>
-<p class="note"><span lang="ko">건물과 간판 수는 한국 밖 일부 지역을 포함한 전체 게임 지도 기준입니다. 건물 높이와 외관 일부는 추정했습니다.</span><span lang="en">Building and sign counts cover the full game map, including areas beyond South Korea. Some heights and facades are estimates.</span></p>
-<a href="#data"><span lang="ko">자료 출처</span><span lang="en">Data sources</span> ↓</a>
-</article>
-<figure><img src="img/korea-buildings.webp" alt="South Korea, building density by 500 m grid cell">
-<figcaption><b>FIG. 02</b><span lang="ko">점 하나는 한 변이 500m인 구역입니다. 건물이 많을수록 진합니다.</span><span lang="en">Each dot marks a 500 m square. Darker cells hold more buildings.</span></figcaption></figure>
+
+<section class="tint" id="landmarks">
+  <div class="wrap chapter">
+    <div class="kicker"><span>02</span> <span lang="ko">랜드마크 도감</span><span lang="en">Landmark atlas</span></div>
+    <div class="heading">
+      <h2><span lang="ko">랜드마크 <span data-atlas-count>1472</span>곳</span><span lang="en"><span data-atlas-count>1472</span> landmark sites</span></h2>
+      <a class="more" href="#north"><span lang="ko">북한의 랜드마크</span><span lang="en">North Korean landmarks</span><svg class="ic" aria-hidden="true"><use href="#ic-right"/></svg></a>
+    </div>
+    <div class="atlas">
+      <div class="guide">
+        <p><span lang="ko">한 칸에 한 장소씩, 북쪽에서 남쪽 순으로 정리했습니다. 같은 모형을 쓰는 장소도 있습니다. 긴 거리는 한 구간을 확대해 담았습니다.</span><span lang="en">Each tile represents one site, ordered from north to south. Some sites share a model. For long streets, we show a single stretch in detail.</span></p>
+        <div class="finder" hidden>
+          <label for="find"><span lang="ko">도감에서 찾기</span><span lang="en">Search the atlas</span></label>
+          <div class="field"><svg class="ic" aria-hidden="true"><use href="#ic-search"/></svg><input type="search" id="find" autocomplete="off" spellcheck="false" placeholder="Gwanghwamun" data-ko="광화문, 수원, 부산역" data-en="Gwanghwamun, Suwon, Busan"></div>
+          <div class="browse">
+            <output for="find" id="matches"><span data-atlas-count>1472</span></output>
+            <div>
+              <button type="button" data-site="-1" data-ko="이전 장소" data-en="Previous site"><svg class="ic" aria-hidden="true"><use href="#ic-back"/></svg></button>
+              <button type="button" data-site="1" data-ko="다음 장소" data-en="Next site"><svg class="ic" aria-hidden="true"><use href="#ic-right"/></svg></button>
+            </div>
+          </div>
+          <div class="selection">
+            <div id="tile" aria-hidden="true" hidden></div>
+            <p id="site-title"></p>
+            <p class="minor" id="site-hint"><span lang="ko">이름을 입력하거나 그림 위에서 장소를 고르세요.</span><span lang="en">Type a name or choose a tile in the atlas.</span></p>
+          </div>
+        </div>
+        <p class="figure-credit"><b>Fig. 3</b> <span lang="ko">게임에 사용한 3D 모델</span><span lang="en">3D models from the game</span></p>
+      </div>
+      <landmark-atlas defer-image>
+        <a class="fallback" href="img/landmarks-full.webp"><span lang="ko">도감 원본 열기</span><span lang="en">Open the full atlas</span></a>
+      </landmark-atlas>
+    </div>
+    <div class="north" id="north">
+      <div>
+        <h3><span lang="ko">북한의 랜드마크</span><span lang="en">Landmarks in North Korea</span></h3>
+        <p><span lang="ko">평양과 개성, 해주는 별도 지도에서 볼 수 있습니다. 건물 높이와 외관 일부는 추정이며, 이 지역은 인구 연구에서 제외했습니다.</span><span lang="en">Pyongyang, Kaesong and Haeju appear on a separate map. Some heights and facades are estimated. The population studies exclude these areas.</span></p>
+        <p class="minor"><span lang="ko">사진을 누르면 확대되고, 장소 이름을 누르면 게임의 시작 지도로 연결됩니다.</span><span lang="en">Select an image to enlarge it or a place name to open the game’s starting map.</span></p>
+        <a class="more" href="https://github.com/yj-yu/koreaworld-rpg/blob/main/docs/NORTH.md"><span lang="ko">복원 근거와 한계</span><span lang="en">Sources and limitations</span><svg class="ic" aria-hidden="true"><use href="#ic-out"/></svg></a>
+      </div>
+      <div class="north-scenes">
+        <figure>
+          <a href="img/ryugyong.webp" class="photo" data-view="north">
+            <img src="img/ryugyong.webp" loading="lazy" decoding="async" width="1080" height="648" alt="The triangular outline of the Ryugyong Hotel at dusk" data-ko="평양의 저녁 하늘 아래 삼각형으로 솟은 류경호텔" data-en="The triangular outline of the Ryugyong Hotel at dusk">
+            <span class="zoom"><svg class="ic" aria-hidden="true"><use href="#ic-expand"/></svg></span>
+          </a>
+          <figcaption>
+            <small><span lang="ko">평양</span><span lang="en">Pyongyang</span></small>
+            <a lang="ko" href="../?lang=ko&amp;lat=39.0334316&amp;lon=125.7348511&amp;label=평양%20류경호텔">류경호텔 <svg class="ic" aria-hidden="true"><use href="#ic-out"/></svg></a>
+            <a lang="en" href="../?lang=en&amp;lat=39.0334316&amp;lon=125.7348511&amp;label=Ryugyong%20Hotel">Ryugyong Hotel <svg class="ic" aria-hidden="true"><use href="#ic-out"/></svg></a>
+          </figcaption>
+        </figure>
+        <figure>
+          <a href="img/namdaemun.webp" class="photo" data-view="north">
+            <img src="img/namdaemun.webp" loading="lazy" decoding="async" width="1080" height="648" alt="The stone gateway and tiled roof of Namdaemun in Kaesong" data-ko="개성 남대문의 석축과 기와지붕" data-en="The stone gateway and tiled roof of Namdaemun in Kaesong">
+            <span class="zoom"><svg class="ic" aria-hidden="true"><use href="#ic-expand"/></svg></span>
+          </a>
+          <figcaption>
+            <small><span lang="ko">개성</span><span lang="en">Kaesong</span></small>
+            <a lang="ko" href="../?lang=ko&amp;lat=37.97178337&amp;lon=126.55650227&amp;label=개성%20남대문">남대문 <svg class="ic" aria-hidden="true"><use href="#ic-out"/></svg></a>
+            <a lang="en" href="../?lang=en&amp;lat=37.97178337&amp;lon=126.55650227&amp;label=Namdaemun">Namdaemun <svg class="ic" aria-hidden="true"><use href="#ic-out"/></svg></a>
+          </figcaption>
+        </figure>
+        <figure>
+          <a href="img/puyong.webp" class="photo" data-view="north">
+            <img src="img/puyong.webp" loading="lazy" decoding="async" width="1080" height="648" alt="Puyong Pavilion above the pond in Haeju" data-ko="연못 위에 서 있는 해주 부용당" data-en="Puyong Pavilion above the pond in Haeju">
+            <span class="zoom"><svg class="ic" aria-hidden="true"><use href="#ic-expand"/></svg></span>
+          </a>
+          <figcaption>
+            <small><span lang="ko">해주</span><span lang="en">Haeju</span></small>
+            <a lang="ko" href="../?lang=ko&amp;lat=38.0433727&amp;lon=125.7027738&amp;label=해주%20부용당">부용당 <svg class="ic" aria-hidden="true"><use href="#ic-out"/></svg></a>
+            <a lang="en" href="../?lang=en&amp;lat=38.0433727&amp;lon=125.7027738&amp;label=Puyong%20Pavilion">Puyong Pavilion <svg class="ic" aria-hidden="true"><use href="#ic-out"/></svg></a>
+          </figcaption>
+        </figure>
+      </div>
+    </div>
+  </div>
 </section>
-<section id="landmarks">
-<small>02 / LANDMARK ATLAS</small>
-<h2><span lang="ko">전국 랜드마크 <span data-atlas-count>1346</span>곳</span><span lang="en"><span data-atlas-count>1346</span> landmark sites across Korea</span></h2>
-<figure><landmark-atlas></landmark-atlas>
-<figcaption><b>FIG. 03</b><span lang="ko">북쪽부터 한 칸에 한 곳씩 담았습니다. 일부 장소는 같은 모델을 사용하며, 긴 거리는 한 구간을 확대했습니다.</span><span lang="en">Each tile shows one site, ordered from north to south. Some sites share a model. Long streets are shown in detail.</span></figcaption></figure>
+
+<section class="wrap chapter" id="system">
+  <div class="kicker"><span>03</span> <span lang="ko">구현 방법</span><span lang="en">Methods</span></div>
+  <h2><span lang="ko">브라우저에 도시를 담는 법</span><span lang="en">Rendering a city in the browser</span></h2>
+  <ol class="steps">
+    <li><small>01</small><h3><span lang="ko">공간 자료 결합</span><span lang="en">Align the sources</span></h3><p><span lang="ko">도로와 건물, 지형을 한 좌표계에 맞춥니다.</span><span lang="en">Align roads, buildings and terrain in one coordinate system.</span></p></li>
+    <li><small>02</small><h3><span lang="ko">구역별로 저장</span><span lang="en">Build tiles</span></h3><p><span lang="ko">건물과 차로의 겹침을 검사하고 지도를 작은 파일로 나눕니다.</span><span lang="en">Check that buildings clear traffic lanes and divide the map into small files.</span></p></li>
+    <li><small>03</small><h3><span lang="ko">이동 경로 따라 읽기</span><span lang="en">Stream nearby tiles</span></h3><p><span lang="ko">이동 방향을 따라 필요한 구역을 먼저 읽고 별도 작업 스레드에서 3D 형태를 만듭니다.</span><span lang="en">Prioritize tiles along the route and build their geometry in a background worker.</span></p></li>
+    <li><small>04</small><h3><span lang="ko">거리별로 그리기</span><span lang="en">Adjust the detail</span></h3><p><span lang="ko">가까운 창틀과 간판은 입체로 그리고 먼 건물은 윤곽과 층별 무늬로 표현합니다.</span><span lang="en">Model nearby windows and signs in 3D. For distant buildings, use silhouettes and floor patterns.</span></p></li>
+  </ol>
+  <figure>
+    <div class="band">
+      <a href="img/samseong-entry.webp" class="photo" data-view="scale">
+        <img loading="lazy" src="img/samseong-entry.webp" width="896" height="504" alt="Lit storefronts at the entrance to COEX" data-ko="코엑스 출입구의 조명과 벽면" data-en="Lit storefronts at the entrance to COEX">
+        <span class="level"><span lang="ko">근경, 코엑스</span><span lang="en">Near, COEX</span></span><span class="zoom"><svg class="ic" aria-hidden="true"><use href="#ic-expand"/></svg></span>
+      </a>
+      <a href="img/samseong-parnas.webp" class="photo" data-view="scale">
+        <img loading="lazy" src="img/samseong-parnas.webp" width="960" height="635" alt="The Parnas complex seen from above Samseong Station" data-ko="삼성역 위에서 바라본 파르나스 일대" data-en="The Parnas complex seen from above Samseong Station">
+        <span class="level"><span lang="ko">중경, 파르나스</span><span lang="en">Midrange, Parnas</span></span><span class="zoom"><svg class="ic" aria-hidden="true"><use href="#ic-expand"/></svg></span>
+      </a>
+      <a href="img/samseong-skyline.webp" class="photo" data-view="scale">
+        <img loading="lazy" src="img/samseong-skyline.webp" width="896" height="553" alt="Towers on either side of Yeongdong-daero at night" data-ko="어둠이 내린 영동대로 양쪽의 건물들" data-en="Towers on either side of Yeongdong-daero at night">
+        <span class="level"><span lang="ko">원경, 영동대로</span><span lang="en">Far, Yeongdong-daero</span></span><span class="zoom"><svg class="ic" aria-hidden="true"><use href="#ic-expand"/></svg></span>
+      </a>
+    </div>
+    <figcaption><b>Fig. 4</b> <span lang="ko">삼성역 주변을 세 거리에서 본 모습입니다. 창 간격과 건물 윤곽은 사진을 참고했습니다.</span><span lang="en">Three views around Samseong Station. Photographs informed window spacing and rooflines.</span></figcaption>
+  </figure>
+  <div class="pair" id="vision">
+    <h3><span lang="ko">화면 밖의 시민은 어떻게 움직일까요?</span><span lang="en">What happens beyond the camera?</span></h3>
+    <div>
+      <p><span lang="ko">서울에서는 기본 6만 명의 일과를 모의합니다. 다른 지역에서는 주변 인구에 따라 3천 명에서 1만 2천 명까지 모의합니다. 플레이어와 가까운 사람만 움직임을 자세히 그립니다. 함께 산책한 이웃은 나중에 같은 거리에서 그날을 기억하고 먼저 인사할 수 있습니다.</span><span lang="en">The game simulates 60,000 residents in Seoul by default and 3,000 to 12,000 in other local areas. Only nearby residents need detailed animation. A neighbor you walked with may recall the walk and greet you when you meet again.</span></p>
+      <div class="refs"><a class="more" href="https://github.com/yj-yu/koreaworld-rpg/blob/main/docs/research/LIVING-CITY-ARCHITECTURE.md"><span lang="ko">시민 시뮬레이션 설계</span><span lang="en">Citizen simulation</span><svg class="ic" aria-hidden="true"><use href="#ic-out"/></svg></a><a class="more" href="https://github.com/yj-yu/koreaworld-rpg/blob/main/docs/CITIZEN-MEMORY.md"><span lang="ko">시민의 기억</span><span lang="en">How residents remember</span><svg class="ic" aria-hidden="true"><use href="#ic-out"/></svg></a></div>
+    </div>
+  </div>
 </section>
-<section id="system">
-<small>03 / SYSTEM</small>
-<h2><span lang="ko">나라 하나를 브라우저에 담는 법</span><span lang="en">How a country fits in a browser</span></h2>
-<figure>
-<ol class="steps">
-<li><small>01 / INPUT</small><h3><span lang="ko">공간 자료 결합</span><span lang="en">Combine sources</span></h3><p><span lang="ko">도로, 건물, 지형 자료의 좌표를 맞춥니다.</span><span lang="en">Align roads, buildings and terrain in a shared coordinate system.</span></p></li>
-<li><small>02 / TILES</small><h3><span lang="ko">지도 분할</span><span lang="en">Build tiles</span></h3><p><span lang="ko">겹치는 건물과 도로를 검사하고 작은 이진 파일로 나눕니다.</span><span lang="en">Check for overlaps and pack the map into binary tiles.</span></p></li>
-<li><small>03 / WORKER</small><h3><span lang="ko">주변 불러오기</span><span lang="en">Stream nearby tiles</span></h3><p><span lang="ko">이동 방향에 따라 필요한 구역을 골라 별도 스레드에서 해석합니다.</span><span lang="en">Select tiles along the route and decode them in a Web Worker.</span></p></li>
-<li><small>04 / RENDER</small><h3><span lang="ko">거리별 묘사</span><span lang="en">Render by distance</span></h3><p><span lang="ko">가까운 건물은 자세히 그리고 먼 곳은 윤곽만 남깁니다.</span><span lang="en">Draw nearby details and simplify distant geometry.</span></p></li>
-</ol>
-<div class="band"><div><span lang="ko">근경 / 간판과 출입구</span><span lang="en">Near / Storefronts</span></div><div><span lang="ko">중경 / 건물 외벽</span><span lang="en">Mid / Facades</span></div><div><span lang="ko">원경 / 도시 윤곽</span><span lang="en">Far / Skyline</span></div></div>
-<figcaption><b>FIG. 04</b><span lang="ko">지도 처리 과정과 거리별 표현 단계</span><span lang="en">Map pipeline and levels of detail</span></figcaption>
-</figure>
-<article id="vision" style="margin-top:32px">
-<h3><span lang="ko">화면 밖의 사람들은 무엇을 할까요?</span><span lang="en">What happens beyond the camera?</span></h3>
-<p><span lang="ko">시민의 생활과 3D 표현은 따로 계산합니다. 서울은 기본 6만 명, 다른 지역은 주변 인구에 따라 3천~1만 2천 명의 일과를 모의합니다. 홍대에서 신혜란 씨가 알려 준 숲길을 걷고 친구 이준엽 씨를 통해 연남동 카페 골목을 발견해 보세요. 혜란 씨에게 그 얘기를 들려주면 다음 산책은 골목에서 시작할 수 있습니다.</span><span lang="en">Daily routines run separately from 3D animation. The default simulation covers 60,000 people in Seoul and 3,000 to 12,000 in a local area elsewhere. In Hongdae, Shin Hye-ran shows you the old railway path. Her friend Lee Jun-yeop points you to a cafe alley. Tell Hye-ran about it, and your next walk can start there.</span></p>
-<a href="https://github.com/yj-yu/koreaworld-rpg/blob/main/docs/research/LIVING-CITY-ARCHITECTURE.md"><span lang="ko">시민 시뮬레이션 설계</span><span lang="en">Citizen architecture</span> ↗</a>
-<a href="https://github.com/yj-yu/koreaworld-rpg/blob/main/docs/CITIZEN-MEMORY.md"><span lang="ko">이웃이 기억하는 인사와 장소</span><span lang="en">The greetings and places neighbors remember</span> ↗</a>
-</article>
+
+<section class="wrap chapter" id="seoulsim">
+  <div class="kicker"><span>04</span> <span lang="ko">실험과 검증</span><span lang="en">Experiments</span></div>
+  <h2><span lang="ko">서울의 하루를 데이터로 비교하기</span><span lang="en">Measuring daily movement in Seoul</span></h2>
+  <p class="summary"><span lang="ko">서울의 가상 거주자 20만 명과 외부 통근자의 일주일을 모의했습니다. 자치구마다 평일 오후 2시의 생활인구로 일자리 분포를, 주말 오후 2시의 생활인구로 주말 나들이 목적지를 보정한 뒤, 다른 시간대의 추정치를 2025년 서울시 자료와 비교했습니다.</span><span lang="en">We simulated a week for 200,000 Seoul residents and additional inbound commuters. After calibrating job locations to weekday population counts at 2 pm and weekend outing destinations to weekend counts at 2 pm, we compared the other hours with Seoul’s 2025 data.</span></p>
+
+  <figure class="study">
+    <div class="plot" id="plot" hidden>
+      <div class="control-row">
+        <label><span class="sr"><span lang="ko">자치구</span><span lang="en">District</span></span><select id="district"></select></label>
+        <div class="tabs" role="group" aria-label="Day type" data-ko="요일 구분" data-en="Day type">
+          <button type="button" data-day="wd" aria-pressed="true"><span lang="ko">평일</span><span lang="en">Weekdays</span></button>
+          <button type="button" data-day="we" aria-pressed="false"><span lang="ko">주말</span><span lang="en">Weekends</span></button>
+        </div>
+      </div>
+      <div class="chart-head">
+        <div>
+          <div class="legend"><i class="swatch"></i><span lang="ko">서울시 생활인구</span><span lang="en">Seoul data</span></div>
+          <output for="district hour" id="observed"></output>
+        </div>
+        <div>
+          <div class="legend"><i class="swatch model"></i><span lang="ko">모형 추정</span><span lang="en">Model estimate</span></div>
+          <output for="district hour" id="simulated"></output>
+        </div>
+        <div class="time"><output for="hour" id="clock"></output><span id="split"></span></div>
+      </div>
+      <div id="chart">
+        <svg id="curve" role="img" aria-label="Hourly population" data-ko="시간대별 생활인구 비교" data-en="Hourly population comparison"></svg>
+        <input type="range" id="hour" min="0" max="23" value="9" aria-describedby="chart-hint" aria-label="Hour in Seoul" data-ko="서울 시각" data-en="Hour in Seoul">
+      </div>
+      <p id="chart-hint" class="minor"><span lang="ko">그래프를 누르거나 방향키로 시간을 바꿔 보세요. 단위는 명입니다.</span><span lang="en">Choose an hour on the chart or use the arrow keys. Values are in people.</span></p>
+    </div>
+    <figcaption>
+      <span><b>Fig. 5</b> <span lang="ko">서울시 내국인 생활인구 평균과 세 번의 모의실험 평균입니다.</span><span lang="en">Seoul’s domestic living population averages and mean estimates across three simulation runs.</span></span>
+      <a href="seoul-2025.csv" download><svg class="ic" aria-hidden="true"><use href="#ic-save"/></svg> <span lang="ko">자료 받기</span><span lang="en">Download CSV</span></a>
+    </figcaption>
+  </figure>
+
+  <div class="study-grid">
+    <article>
+      <h3><span lang="ko">보정 전후의 차이</span><span lang="en">Validation before and after calibration</span></h3>
+      <p><span lang="ko">보정에 쓰지 않은 평일 575개와 주말 575개, 총 1,150개 구별 시간대를 평가했습니다. 거주 인구가 모형에 입력되므로 이동을 평가할 때는 새벽 3시 대비 증감도 함께 봅니다.</span><span lang="en">The holdout includes 575 weekday and 575 weekend observations across districts, 1,150 in total. Since resident counts are an input, we also test changes relative to 3 am.</span></p>
+      <table class="metrics">
+        <thead><tr><th scope="col"><span lang="ko">피어슨 상관계수</span><span lang="en">Pearson r</span></th><th scope="col"><span lang="ko">보정 전</span><span lang="en">Before</span></th><th scope="col"><span lang="ko">보정 후</span><span lang="en">After</span></th></tr></thead>
+        <tbody>
+          <tr><th scope="row"><span lang="ko">생활인구</span><span lang="en">Population present</span></th><td>0.988</td><td>0.998</td></tr>
+          <tr><th scope="row"><span lang="ko">새벽 3시 대비 증감</span><span lang="en">Change from 3 am</span></th><td>0.927</td><td>0.986</td></tr>
+        </tbody>
+      </table>
+      <details id="validation">
+        <summary><span lang="ko">표본 수와 오차 해석</span><span lang="en">Sample size and error</span></summary>
+        <p><span lang="ko">표의 상관계수는 세 번의 실험에서 각각 계산한 값의 평균입니다. 증감 비교에서는 기준 시각인 새벽 3시 관측값 50개를 뺀 1,100개를 사용했습니다. 보정 전 값에는 주말 오후 2시 25개가 더 들어갑니다.</span><span lang="en">The table averages correlations computed separately for each of three runs. For the change from 3 am, excluding the 50 baseline observations leaves 1,100 comparisons. The values before calibration also include the 25 weekend 2 pm observations.</span></p>
+        <p><span lang="ko">상관계수가 높아도 실제 인원과 추정 인원은 다를 수 있습니다. 오차 제곱의 평균에 제곱근을 취해 관측 인구의 평균으로 나누면 보정 전 5.8%, 보정 후 2.5%입니다.</span><span lang="en">Closely correlated counts can still differ in magnitude. Root mean square error divided by mean observed population fell from 5.8% to 2.5% after calibration.</span></p>
+        <a class="more" href="https://github.com/yj-yu/koreaworld-rpg/blob/main/docs/research/SEOULSIM-ODD.md"><span lang="ko">모형 설계와 가정</span><span lang="en">Model design and assumptions</span><svg class="ic" aria-hidden="true"><use href="#ic-out"/></svg></a>
+      </details>
+      <div class="refs"><a class="more" href="https://github.com/yj-yu/koreaworld-rpg/blob/main/docs/research/RESULTS.md"><span lang="ko">오차 범위와 실험 결과</span><span lang="en">Results and uncertainty</span><svg class="ic" aria-hidden="true"><use href="#ic-out"/></svg></a><a class="more" href="https://github.com/yj-yu/koreaworld-rpg/blob/main/scripts/project-presence.mjs"><span lang="ko">그래프 재현</span><span lang="en">Reproduce the figure</span><svg class="ic" aria-hidden="true"><use href="#ic-out"/></svg></a></div>
+    </article>
+    <article>
+      <h3><span lang="ko">교통 예산을 늘린다면</span><span lang="en">A transport budget experiment</span></h3>
+      <p><span lang="ko">별도의 정책 모형에서 전국 228개 시군구를 비교했습니다. 산업 연구개발에서 교통으로 예산의 3%p를 옮겼을 때 모형이 추정한 만족도 상승폭이 가장 큰 지역과 작은 지역입니다.</span><span lang="en">In a separate model of 228 local governments, we shifted three percentage points of the budget from industrial R&D to transport. These regions had the largest and smallest estimated gains in satisfaction.</span></p>
+      <div class="bars">
+        <div><span lang="ko">강원</span><span lang="en">Gangwon</span><i><u style="width:100%"></u></i><b>+3.2</b></div>
+        <div><span lang="ko">서울</span><span lang="en">Seoul</span><i><u style="width:31.25%"></u></i><b>+1.0</b></div>
+      </div>
+      <p class="minor"><span lang="ko">만족도 점수의 변화는 가상 시나리오의 모형 추정치입니다.</span><span lang="en">Point changes are model estimates for a hypothetical scenario.</span></p>
+      <a class="more" href="https://github.com/yj-yu/koreaworld-rpg/blob/main/docs/research/GOVERNANCE-KOREA.md"><span lang="ko">정책 시나리오 전체 보기</span><span lang="en">All policy scenarios</span><svg class="ic" aria-hidden="true"><use href="#ic-out"/></svg></a>
+    </article>
+  </div>
+  <div id="roadmap" class="pair">
+    <h3><span lang="ko">2052년의 인구 구성</span><span lang="en">Population change through 2052</span></h3>
+    <div><p><span lang="ko">인구 연구 모형은 가상 인구 40만 명을 바탕으로 17개 시도의 출생, 이동, 고령화를 추적합니다. 미래 수치는 가정에 따른 추정입니다. 게임에서는 한 사람의 일상이 지역을 넘어 이어지도록 확장할 계획입니다.</span><span lang="en">A separate model tracks births, migration and aging for 400,000 simulated residents across 17 regions. Future values depend on the scenario assumptions. In the game, we plan to extend individual routines across regional boundaries.</span></p>
+    <a class="more" href="https://github.com/yj-yu/koreaworld-rpg/blob/main/docs/research/KOREA-DEMOGRAPHY.md"><span lang="ko">인구 모형과 가정</span><span lang="en">Population model and assumptions</span><svg class="ic" aria-hidden="true"><use href="#ic-out"/></svg></a></div>
+  </div>
 </section>
-<section id="seoulsim">
-<small>04 / EXPERIMENTS</small>
-<h2><span lang="ko">거리에서 시작한 질문을 통계로 검증하기</span><span lang="en">Testing the simulation against data</span></h2>
-<div class="pair results">
-<article>
-<h3><span lang="ko">사람들은 언제, 어디로 이동할까?</span><span lang="en">Where do people go during the day?</span></h3>
-<p><span lang="ko">서울의 가상 거주자 20만 명을 일주일간 모의했습니다. 평일 오후 2시 자료로만 보정하고, 나머지 575개 구별 시간대에서 2025년 생활인구와 비교했습니다.</span><span lang="en">We simulated 200,000 Seoul residents for a week. Only weekday 2 pm counts were used for calibration. We compared 575 held-out district and time samples against 2025 data.</span></p>
-<table class="chart">
-<tr><th><span lang="ko">피어슨 상관계수</span><span lang="en">Pearson r</span></th><th><span lang="ko">보정 전</span><span lang="en">Before</span></th><th><span lang="ko">보정 후</span><span lang="en">After</span></th></tr>
-<tr><td><span lang="ko">생활인구</span><span lang="en">Population present</span></td><td>0.983</td><td>0.993</td></tr>
-<tr><td><span lang="ko">새벽 3시 대비 증감</span><span lang="en">Change from 3 am</span></td><td>0.909</td><td>0.965</td></tr>
-</table>
-<p class="note"><span lang="ko">거주 인구가 입력값이므로 시간에 따른 증감이 이동 패턴을 더 잘 보여줍니다.</span><span lang="en">Resident counts are an input, so changes over the day are a stronger test of movement.</span></p>
-<a href="https://github.com/yj-yu/koreaworld-rpg/blob/main/docs/research/RESULTS.md"><span lang="ko">실험 방법과 오차 범위</span><span lang="en">Methods and uncertainty</span> ↗</a>
-</article>
-<article>
-<h3><span lang="ko">교통 예산이 늘면 어디가 달라질까?</span><span lang="en">Who gains from transport spending?</span></h3>
-<p><span lang="ko">228개 시군구를 비교하는 정책 모형에서 산업 연구개발 예산 비중 3%p를 교통으로 옮겼습니다. 주민 만족도 상승폭이 가장 큰 곳과 작은 곳입니다.</span><span lang="en">In a model of 228 local governments we shifted three percentage points of the budget from industrial R&amp;D to transport. These regions saw the largest and smallest satisfaction gains.</span></p>
-<div class="chart">
-<div class="bar"><span lang="ko">강원</span><span lang="en">Gangwon</span><div><i></i></div><b>+3.2</b></div>
-<div class="bar"><span lang="ko">서울</span><span lang="en">Seoul</span><div><i></i></div><b>+1.0</b></div>
-</div>
-<p class="note"><span lang="ko">단위는 만족도 점수입니다. 수치는 가상 정책 실험에서 나온 추정치입니다.</span><span lang="en">Changes in satisfaction points are model estimates for a hypothetical policy.</span></p>
-<a href="https://github.com/yj-yu/koreaworld-rpg/blob/main/docs/research/GOVERNANCE-KOREA.md"><span lang="ko">정책 실험 전체 보기</span><span lang="en">All policy scenarios</span> ↗</a>
-</article>
-</div>
-<article id="roadmap" style="margin-top:32px">
-<h3><span lang="ko">2052년, 어떤 이웃과 살게 될까?</span><span lang="en">Who might live next door in 2052?</span></h3>
-<p><span lang="ko">별도의 연구 모형에서는 가상 인구 40만 명으로 17개 시도의 출생과 이동, 고령화를 추적합니다. 게임에서도 전국 어디서나 시민 한 사람의 삶이 계속 이어지도록 확장하고 있습니다.</span><span lang="en">A separate research model follows births, migration and aging across 17 regions using 400,000 synthetic residents. Our next goal in the game is for individual lives to persist across the country.</span></p>
-<a href="https://github.com/yj-yu/koreaworld-rpg/blob/main/docs/research/KOREA-DEMOGRAPHY.md"><span lang="ko">전국 인구 모형</span><span lang="en">National population model</span> ↗</a>
-</article>
+
+<section class="tint" id="leaderboard">
+  <div class="wrap chapter">
+    <div class="kicker"><span>05</span> <span lang="ko">오픈 소스</span><span lang="en">Open source</span></div>
+    <div class="heading">
+      <h2><span lang="ko">함께 짓는 사람들</span><span lang="en">Contributors</span></h2>
+      <div class="tabs" id="period" role="group" aria-label="Period" data-ko="집계 기간" data-en="Period" hidden>
+        <button type="button" data-lb="all" aria-pressed="true"><span lang="ko">전체</span><span lang="en">All time</span></button>
+        <button type="button" data-lb="week" aria-pressed="false"><span lang="ko">이번 주</span><span lang="en">This week</span></button>
+      </div>
+    </div>
+    <p class="minor" id="lb-asof" aria-live="polite"></p>
+    <table class="credits">
+      <thead><tr><th scope="col">#</th><th scope="col"><span lang="ko">기여자</span><span lang="en">Contributor</span></th><th scope="col"><span lang="ko">비율</span><span lang="en">Share</span></th><th scope="col"><span lang="ko">점수</span><span lang="en">Points</span></th></tr></thead>
+      <tbody id="lb-rows"><tr><td colspan="4"><a href="https://github.com/yj-yu/koreaworld-rpg/blob/main/CONTRIBUTORS.md">CONTRIBUTORS.md <svg class="ic" aria-hidden="true"><use href="#ic-out"/></svg></a></td></tr></tbody>
+    </table>
+    <details>
+      <summary><span lang="ko">기여 점수 산정 방식</span><span lang="en">How contributions are credited</span></summary>
+      <p><span lang="ko">시험과 성능 검사, 화면 비교를 통과해 main에 반영된 코드, 데이터, 3D 모델과 문서를 셉니다. 되돌린 작업은 0점입니다. 점수는 Git 기록에서 계산하며 커밋을 나누거나 줄을 늘려도 올라가지 않습니다.</span><span lang="en">The board counts code, data, 3D models and documentation merged into main after tests, performance checks and visual review. Reverts count as zero. Points come from Git history. Splitting commits or padding lines earns no extra credit.</span></p>
+      <p><span lang="ko">10점부터 감사 명단, 100점부터 핵심 기여자, 500점부터 기둥으로 표시합니다. CI가 누적 원장의 무결성을 확인하며 누구나 점수를 다시 계산할 수 있습니다.</span><span lang="en">Contributors join the thanks list at 10 points and earn core status at 100 and pillar status at 500. CI checks the append-only ledger. Anyone can recompute the scores.</span></p>
+      <a class="more" href="https://github.com/yj-yu/koreaworld-rpg/blob/main/docs/OPEN-SOURCE-CREDITS.md"><span lang="ko">점수 규칙과 계산 방법</span><span lang="en">Scoring rules and calculations</span><svg class="ic" aria-hidden="true"><use href="#ic-out"/></svg></a>
+    </details>
+    <div class="pair" id="contribute">
+      <h3><span lang="ko">우리 동네를 알려 주세요</span><span lang="en">Share a local detail</span></h3>
+      <div>
+        <p><span lang="ko">늘 건너는 횡단보도나 버스를 기다리는 자리, 오래된 가게의 이름을 지도와 대조해 보세요. 발견한 차이를 알려 주시면 동네를 더 정확하게 만드는 데 도움이 됩니다.</span><span lang="en">Check a familiar crossing, bus stop or storefront against the map. Tell us where the model differs from the street you know.</span></p>
+        <div class="refs">
+          <a class="more" href="../contribute/report.html?lang=ko" lang="ko">동네 정보 제보하기<svg class="ic" aria-hidden="true"><use href="#ic-out"/></svg></a>
+          <a class="more" href="../contribute/report.html?lang=en" lang="en">Send a local report<svg class="ic" aria-hidden="true"><use href="#ic-out"/></svg></a>
+          <a class="more" href="https://github.com/yj-yu/koreaworld-rpg/blob/main/docs/VISION.md"><span lang="ko">프로젝트 비전</span><span lang="en">Our vision</span><svg class="ic" aria-hidden="true"><use href="#ic-out"/></svg></a>
+        </div>
+      </div>
+    </div>
+  </div>
 </section>
-<section class="closing" id="contribute">
-<h2><span lang="ko">당신이 아는 그 길을 함께 지어 주세요.</span><span lang="en">Help us build the street you know.</span></h2>
-<p><span lang="ko">매일 건너는 횡단보도, 버스를 기다리는 자리, 오래된 가게의 이름. 누군가에게는 처음 만나는 길이 당신에게는 집으로 돌아가는 길입니다.</span><span lang="en">A crosswalk, a bus stop, the name above an old shop. The street someone else is discovering for the first time may be your way home.</span></p>
-<div class="links"><a href="../contribute/report.html?lang=ko" lang="ko">우리 동네 알려주기 ↗</a><a href="../contribute/report.html?lang=en" lang="en">Share a local detail ↗</a>
-<a href="https://github.com/yj-yu/koreaworld-rpg/blob/main/docs/VISION.md"><span lang="ko">프로젝트 비전</span><span lang="en">Our vision</span> ↗</a></div>
-</section>
-</main>
-<footer>
-<details id="data"><summary><span lang="ko">데이터 출처와 라이선스</span><span lang="en">Sources and licenses</span></summary>
-<div class="scroll"><table>
-        <tr><th>Source</th><th>Used for</th><th>License</th></tr>
-        <tr><td>OpenStreetMap contributors, via OpenFreeMap tiles nationwide</td><td>roads, POIs, footprints, landmark outlines</td><td>ODbL-1.0</td></tr>
-        <tr><td>SEMAS national commercial district data</td><td>ground-floor shop names nationwide</td><td>KOGL Type 1</td></tr>
-        <tr><td>Overture Maps Foundation</td><td>building gap fill, places, parking, street furniture, railways</td><td>ODbL-1.0 / CDLA</td></tr>
-        <tr><td>MOLIT V-World GIS building data</td><td>building footprints for all 17 provinces and cities</td><td>KOGL Type 1</td></tr>
-        <tr><td>NGII HD Map via VWorld</td><td>lane geometry and elevations for selected Seoul interchanges</td><td>KOGL Type 1</td></tr>
-        <tr><td>MOIS road-name address map</td><td>floor counts for 41,375 buildings</td><td>KOGL Type 1</td></tr>
-        <tr><td>Seoul Open Data Plaza</td><td>living population (OA-15439), street trees, bus lanes</td><td>KOGL Type 1</td></tr>
-        <tr><td>KOSIS, Statistics Korea</td><td>households, employment rates</td><td>KOGL Type 1</td></tr>
-        <tr><td>AWS Terrain Tiles (SRTM, GMTED2010, ETOPO1)</td><td>elevation</td><td>public domain / attribution</td></tr>
-        <tr><td>ESA WorldCover 2021 v200</td><td>land cover colors</td><td>CC BY 4.0</td></tr>
-        <tr><td>Wikidata</td><td>subway lines and stations</td><td>CC0</td></tr>
-        <tr><td>Poly Haven, Quaternius</td><td>PBR textures, characters</td><td>CC0-1.0</td></tr>
-        <tr><td>NVIDIA Nemotron-Personas-Korea</td><td>citizen personas</td><td>CC BY 4.0</td></tr>
-      </table></div>
-<a href="https://github.com/yj-yu/koreaworld-rpg/blob/main/docs/ASSETS.md">ASSETS.md ↗</a></details>
-<details id="cite"><summary>BibTeX</summary><pre>@software{koop2026,
+
+<section class="wrap chapter" id="cite">
+  <div class="kicker"><span>06</span> <span lang="ko">참고 자료</span><span lang="en">References</span></div>
+  <div class="citation">
+    <div>
+      <h2><span lang="ko">소프트웨어 인용</span><span lang="en">Cite KO-OP</span></h2>
+      <p><span lang="ko">프로젝트 코드는 AGPL-3.0-or-later, 자체 제작한 3D 모델은 CC BY-SA 4.0으로 공개합니다. 외부 자료는 각각의 이용 조건을 따릅니다.</span><span lang="en">The code uses AGPL-3.0-or-later and original 3D models use CC BY-SA 4.0. External datasets retain their own terms.</span></p>
+      <div class="refs"><a class="more" href="https://github.com/yj-yu/koreaworld-rpg/blob/main/CITATION.cff"><span lang="ko">인용 정보</span><span lang="en">Citation file</span><svg class="ic" aria-hidden="true"><use href="#ic-out"/></svg></a><a class="more" href="https://github.com/yj-yu/koreaworld-rpg/blob/main/NOTICE"><span lang="ko">저작권 고지</span><span lang="en">Attribution notices</span><svg class="ic" aria-hidden="true"><use href="#ic-out"/></svg></a></div>
+    </div>
+    <div class="bib">
+      <div class="bib-tools">
+        <b>BibTeX</b>
+        <button type="button" id="copy" class="enhanced"><svg class="ic" aria-hidden="true"><use href="#ic-copy"/></svg> <span lang="ko">복사</span><span lang="en">Copy</span></button>
+        <a href="koop.bib" download><svg class="ic" aria-hidden="true"><use href="#ic-save"/></svg> .bib</a>
+      </div>
+      <pre id="bibtex" tabindex="0">@software{koop2026,
   author       = {{KO-OP Contributors}},
   title        = {KO-OP: A Playable Open-Data Digital Twin of Korea},
   year         = {2026},
   version      = {0.1.0},
   url          = {https://github.com/yj-yu/koreaworld-rpg},
   note         = {Live demo: https://yj-yu.github.io/koreaworld-rpg/},
-  license      = {MIT}
-}</pre></details>
-<p>© KO-OP Contributors / © OpenStreetMap contributors, Overture Maps Foundation</p>
+  license      = {AGPL-3.0-or-later}
+}</pre>
+      <div role="status" id="copied"></div>
+    </div>
+  </div>
+  <details id="data">
+    <summary><span lang="ko">데이터 출처와 라이선스</span><span lang="en">Data sources and licenses</span></summary>
+    <table>
+      <thead><tr><th scope="col"><span lang="ko">출처</span><span lang="en">Source</span></th><th scope="col"><span lang="ko">사용 범위</span><span lang="en">Use</span></th><th scope="col"><span lang="ko">이용 조건</span><span lang="en">License</span></th></tr></thead>
+      <tbody>
+        <tr><th scope="row"><span lang="ko">OpenStreetMap, OpenFreeMap</span><span lang="en">OpenStreetMap contributors via OpenFreeMap</span></th><td><span lang="ko">도로, 관심 지점, 건물과 랜드마크 외곽선</span><span lang="en">Roads, places, building and landmark outlines</span></td><td>ODbL-1.0</td></tr>
+        <tr><th scope="row"><span lang="ko">소상공인시장진흥공단 상가정보</span><span lang="en">SEMAS commercial district data</span></th><td><span lang="ko">전국 1층 상점 이름</span><span lang="en">Ground-floor shop names</span></td><td>KOGL Type 1</td></tr>
+        <tr><th scope="row">Overture Maps Foundation</th><td><span lang="ko">누락 건물, 장소, 주차장, 거리 시설, 철도</span><span lang="en">Missing buildings, places, parking, street furniture, railways</span></td><td>ODbL-1.0 / CDLA</td></tr>
+        <tr><th scope="row"><span lang="ko">국토교통부 브이월드 건물통합정보</span><span lang="en">MOLIT VWorld building data</span></th><td><span lang="ko">17개 시도의 건물 외곽선</span><span lang="en">Building footprints in all 17 regions</span></td><td>KOGL Type 1</td></tr>
+        <tr><th scope="row"><span lang="ko">국토지리정보원 정밀도로지도</span><span lang="en">NGII HD Map via VWorld</span></th><td><span lang="ko">서울 일부 나들목의 차선과 높이</span><span lang="en">Lane geometry and elevations at selected Seoul interchanges</span></td><td>KOGL Type 1</td></tr>
+        <tr><th scope="row"><span lang="ko">행정안전부 도로명주소 전자지도</span><span lang="en">MOIS road-name address map</span></th><td><span lang="ko">건물 41,375동의 층수</span><span lang="en">Floor counts for 41,375 buildings</span></td><td>KOGL Type 1</td></tr>
+        <tr><th scope="row"><span lang="ko">서울 열린데이터광장</span><span lang="en">Seoul Open Data Plaza</span></th><td><span lang="ko">생활인구(OA-15439), 가로수, 버스전용차로</span><span lang="en">Living population (OA-15439), street trees and bus lanes</span></td><td>KOGL Type 1</td></tr>
+        <tr><th scope="row"><span lang="ko">국가통계포털 KOSIS</span><span lang="en">KOSIS, Statistics Korea</span></th><td><span lang="ko">가구와 고용률</span><span lang="en">Households and employment rates</span></td><td>KOGL Type 1</td></tr>
+        <tr><th scope="row">AWS Terrain Tiles (SRTM, GMTED2010, ETOPO1)</th><td><span lang="ko">지형 높이</span><span lang="en">Elevation</span></td><td>Public domain / attribution</td></tr>
+        <tr><th scope="row">ESA WorldCover 2021 v200</th><td><span lang="ko">토지 피복 색상</span><span lang="en">Land cover colors</span></td><td>CC BY 4.0</td></tr>
+        <tr><th scope="row">Copernicus DEM GLO-30, Sentinel-2 L2A</th><td><span lang="ko">북한 지형, 수목과 지붕 색 추정</span><span lang="en">Terrain, vegetation and roof color estimates in North Korea</span></td><td>Copernicus</td></tr>
+        <tr><th scope="row">Wikidata</th><td><span lang="ko">지하철 노선과 역</span><span lang="en">Subway lines and stations</span></td><td>CC0</td></tr>
+        <tr><th scope="row">Poly Haven, Quaternius</th><td><span lang="ko">표면 질감과 캐릭터</span><span lang="en">PBR textures and characters</span></td><td>CC0-1.0</td></tr>
+        <tr><th scope="row">NVIDIA Nemotron-Personas-Korea</th><td><span lang="ko">시민 인물 설정</span><span lang="en">Resident profiles</span></td><td>CC BY 4.0</td></tr>
+      </tbody>
+    </table>
+    <p class="minor" lang="en-US">© ESA WorldCover project 2021. Contains modified Copernicus Sentinel data (2021). Contains modified Copernicus Sentinel data (2025, 2026).<br>Copernicus DEM, produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA&#59; all rights reserved.</p>
+    <div class="refs"><a class="more" href="https://github.com/yj-yu/koreaworld-rpg/blob/main/docs/ASSETS.md"><span lang="ko">전체 에셋과 출처</span><span lang="en">All assets and sources</span><svg class="ic" aria-hidden="true"><use href="#ic-out"/></svg></a><a class="more" href="https://github.com/yj-yu/koreaworld-rpg/blob/main/docs/NORTH.md"><span lang="ko">북한 지도 제작 자료</span><span lang="en">North Korea map sources</span><svg class="ic" aria-hidden="true"><use href="#ic-out"/></svg></a></div>
+  </details>
+</section>
+</main>
+
+<footer class="wrap">
+  <div>© KO-OP Contributors<br>© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, <a href="https://overturemaps.org/">Overture Maps Foundation</a></div>
+  <a href="#top"><span lang="ko">맨 위로</span><span lang="en">Back to top</span><svg class="ic" aria-hidden="true"><use href="#ic-right"/></svg></a>
 </footer>
-<script>
-function openSource(){
-  document.querySelectorAll('.switch').forEach(link=>{link.hash=location.hash});
-  const el=document.getElementById(location.hash.slice(1));
-  if(el instanceof HTMLDetailsElement){el.open=true;el.scrollIntoView()}
-}
-openSource();
-addEventListener('hashchange',openSource);
-</script>
+
+<dialog id="viewer" aria-labelledby="caption">
+  <button type="button" id="close" autofocus data-ko="닫기" data-en="Close"><svg class="ic" aria-hidden="true"><use href="#ic-close"/></svg></button>
+  <img id="full" alt="">
+  <div class="bottom">
+    <span id="caption" aria-live="polite"></span>
+    <div class="turns">
+      <button type="button" data-view-step="-1" data-ko="이전 이미지" data-en="Previous image"><svg class="ic" aria-hidden="true"><use href="#ic-back"/></svg></button>
+      <button type="button" data-view-step="1" data-ko="다음 이미지" data-en="Next image"><svg class="ic" aria-hidden="true"><use href="#ic-right"/></svg></button>
+    </div>
+  </div>
+</dialog>
+<script defer src="atlas.js?v=f94d9cbceccc"></script>
+<script defer src="project.js"></script>
 <!-- /i18n:skip -->
-<script src="atlas.js?v=21985fa36001"></script>
 </body>
 </html>

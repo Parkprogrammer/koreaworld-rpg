@@ -1,0 +1,91 @@
+// Inspect the actual draw as well as the source tile slots used by the flight
+// gate. Compare to an independent per-building box test, not the coarse groups.
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import * as T from 'three';
+import { buildHLODMesh } from '../src/streamer.js';
+import { encodeHLOD } from '../src/chunk-format.js';
+
+const scene = new T.Scene(), cam = new T.PerspectiveCamera(65, .54, .3, 24000);
+const buf = fs.readFileSync('public/chunks/hlod.bin');
+let chained = 0;
+scene.onBeforeRender = () => { chained++; };
+const { mesh, setChunkMasked } = buildHLODMesh(scene, Uint8Array.from(buf).buffer);
+const [draw] = scene.children;
+assert.equal(scene.children.length, 1);
+assert.equal(draw.material, mesh.material);
+assert.equal(draw.geometry, mesh.geometry);
+assert.ok(mesh.count > 20000);
+const a = mesh.instanceMatrix.array, b = draw.instanceMatrix.array;
+const colors = mesh.instanceColor.array, palette = draw.instanceColor.array;
+const m = new T.Matrix4(), box = new T.Box3(), frustum = new T.Frustum();
+mesh.geometry.computeBoundingBox();
+const local = mesh.geometry.boundingBox;
+const initial = a.slice();
+function check(x, y, z, yaw, pitch, aspect = .54) {
+  cam.position.set(x, y, z);
+  cam.rotation.set(pitch, yaw, 0, 'YXZ');
+  cam.aspect = aspect;
+  cam.updateProjectionMatrix();
+  cam.updateMatrixWorld();
+  const start = chained;
+  scene.onBeforeRender(null, scene, cam);
+  assert.equal(chained, start + 1);
+  frustum.setFromProjectionMatrix(m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+  let k = 0, visible = 0;
+  for (let i = 0; i < mesh.count; i++) {
+    const u = i * 16, v = k * 16;
+    const present = k < draw.count && a[u + 12] === b[v + 12] && a[u + 14] === b[v + 14];
+    box.copy(local).applyMatrix4(m.fromArray(initial, u));
+    if (frustum.intersectsBox(box)) {
+      assert.ok(present, 'lost a facade at ' + [x, y, z, yaw, i]);
+      visible++;
+    }
+    if (!present) continue;
+    for (let d = 0; d < 16; d++) assert.equal(b[v + d], a[u + d]);
+    for (let d = 0; d < 3; d++) assert.equal(palette[k * 3 + d], colors[i * 3 + d]);
+    k++;
+  }
+  assert.equal(k, draw.count, 'no stale, duplicated or unordered slots');
+  assert.ok(visible > 0);
+  assert.ok(draw.count < mesh.count * .7, 'kept too many off-camera blocks');
+  draw.instanceMatrix.clearUpdateRanges();
+  draw.instanceColor.clearUpdateRanges();
+  return k;
+}
+const count = check(0, 280, 0, 0, -.1);
+check(.002, 280, 0, .00001, -.1);
+assert.equal(draw.instanceMatrix.version, 1, 'a tiny head movement must reuse the previous upload');
+assert.equal(draw.instanceColor.version, 1);
+for (const turn of [1.1, 3.12, -.03, .75, -.75, 0]) check(0, 280, 0, turn, -.1);
+for (let tx = -2; tx < 3; tx++) for (let tz = -5; tz < 2; tz++) setChunkMasked(tx, tz, true);
+const v = draw.instanceColor.version;
+check(0, 280, 0, 0, -.1);
+assert.equal(draw.instanceColor.version, v, 'tile masks should only update matrices');
+assert.ok(b.subarray(0, draw.count * 16).some((q, i) => i % 16 === 5 && !q));
+check(-2230, 62, 9331, 1.28, -.145, 1.76);
+check(137, 730, 400, 2.33, -.52, 1.76);
+check(-8000, 1530, -2432, -2.52, -1.18);
+for (let tx = -2; tx < 3; tx++) for (let tz = -5; tz < 2; tz++) setChunkMasked(tx, tz, false);
+assert.deepEqual(initial, a);
+check(0, 280, 0, 0, -.1);
+scene.onBeforeRender(null, scene, new T.ArrayCamera());
+assert.equal(draw.count, mesh.count);
+assert.deepEqual(b, a);
+assert.deepEqual(palette, colors);
+
+// A rotated tower spans the tile boundary. Clearing one of the two tiles
+// must not expose the duplicate in a slot that survived a camera turn.
+const s = new T.Scene(), h = buildHLODMesh(s, encodeHLOD([
+  { cx: 499, cz: -30, w: 22, d: 13, h: 109, yaw: .78, r: 127, g: 82, b: 52, kind: 3 },
+]));
+cam.position.set(499, 12, 0);
+cam.rotation.set(0, 0, 0);
+cam.updateMatrixWorld();
+for (const [tx, hide, masked] of [[0,true,true], [1,true,true], [0,false,true], [0,false,true], [1,false,false]]) {
+  h.setChunkMasked(tx, -1, hide);
+  s.onBeforeRender(null, s, cam);
+  assert.equal(s.children[0].count, 1);
+  assert.equal(s.children[0].instanceMatrix.array[5] === 0, masked);
+}
+console.log('[PASS] Seoul skyline, portrait ' + count + '/' + mesh.count + ' instances, 1 draw. Masks, turns, height and colour preserved.');

@@ -37,6 +37,10 @@ const run = (dia, npcOf, rain) => {
   return out;
 };
 const adult = () => ({ age: 40 }), kid = () => ({ age: 9, kid: 1 });
+const greet = history => mk(null,0)({hs0:3,npc:adult()},.2,history,13,false);
+assert.ok(greet([{r:1,t:'바람이 좋아요'}]).includes('바람이 좋아요'));
+assert.equal(greet([{r:2,t:'제 이름은 새봄이에요'}]),greet([]),'a personal introduction stays in the chat');
+assert.equal(greet([{r:1,t:'바람이 좋아요'},{r:2,t:'새봄입니다'}]),greet([{r:1,t:'바람이 좋아요'}]));
 const bAd = run(busan, adult, false), gs = koOf(busan);
 const nD = bAd.filter(l => gs.has(l)).length;
 assert.ok(nD > bAd.length * .3 && nD < bAd.length * .7, `Busan adult greetings: about half in dialect (${nD}/${bAd.length})`);

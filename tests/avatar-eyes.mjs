@@ -13,7 +13,8 @@ globalThis.fetch = async p => new Response(read(p));
 class FileLoader extends GLTFLoader {
   async loadAsync(p) { const b = read(p); return this.parseAsync(b.buffer.slice(b.byteOffset, b.byteOffset + b.length), ''); }
 }
-globalThis.__koopLib = { THREE, GLTFLoader: FileLoader, lruG, getSh, makeGeo, ldJ: () => null, mkEl: element };
+const { Vector4: unused, ...gameThree } = THREE; // src/three-ns.js omits Vector4
+globalThis.__koopLib = { THREE: gameThree, GLTFLoader: FileLoader, lruG, getSh, makeGeo, ldJ: () => null, mkEl: element };
 const AV = await import('../public/avatar/avatar.js');
 await AV.loadAvatarMeta();
 AV.setAvatarUi(ui);
@@ -90,6 +91,63 @@ assert.deepEqual(mgr.profile.colors, reset.colors, 'cleared dye stays off when t
 assert.equal(mgr.onlineToken(), mgr.tok(), 'classic parts keep their original token');
 console.log('[PASS] multiplayer collection looks, face adjustments, legacy dye reset and token compatibility');
 
+// The playable heads have a loose wedge over the cheeks in the source files.
+// Check the shared skin after fitting, including both forehead registrations.
+// The two fully enclosed helmets do not have an exposed face.
+{
+  const {bridge} = data('avatar-meta.json'), source = JSON.parse(read('avatar-assets/manifest.json'));
+  let heads = 0, welded = 0;
+  for (const part of source.parts.filter(p=>p.slot==='head')) {
+    const enclosed = ['m-spacesuit-head','m-swat-head'].includes(part.id);
+    if (enclosed) continue;
+    const depths = [];
+    for (const [ns,fs] of [[1,2],[0,0],[2,4]]) {
+      const d = await mgr.makeDouble({preset:part.body==='m'?'casual':'casual-f',body:part.body,head:part.id,face:1,fs,ns});
+      let g;
+      d.obj.traverse(o=>{
+        if (o.isSkinnedMesh && o.geometry.userData.bty && o.geometry.index.count>1000) g=o.geometry;
+      });
+      assert.ok(g, 'missing head skin ' + part.id);
+      const {position:p,normal:n,skinIndex:si} = g.attributes;
+      const patch = bridge.tri[part.id==='m-casual2-head'?14:12], t=g.index.array;
+      const ids = new Map(), edges = new Map(), key = (a,b)=>a*65536+b;
+      for (let j=0; j<t.length; j+=3) {
+        for (let k=0;k<3;k++) {
+          const e=key(t[j+k],t[j+(k+1)%3]);
+          edges.set(e,(edges.get(e)||0)+1);
+        }
+      }
+      for (let i=0; i<patch.length;i++) {
+        const j=t.length-patch.length+i, a=t[j], b=t[j+(i%3===2?-2:1)];
+        if (!ids.has(patch[i])) ids.set(patch[i],a);
+        assert.equal(ids.get(patch[i]),a,'triangle uses the welded patch on '+part.id);
+        assert.equal(edges.get(key(a,b)),1,part.id+' no duplicate skin');
+        assert.equal(edges.get(key(b,a)),1,part.id+' flush with the existing skin');
+        assert.ok(Math.hypot(n.getX(a),n.getY(a),n.getZ(a))>.99);
+      }
+      assert.equal(new Set(ids.values()).size,ids.size);
+      const bone = si.getX(ids.get(0));
+      for (const id of ids.values()) assert.equal(si.getX(id),bone,'whole surface follows the same bone');
+      const projected = Array.from(ids,([slot,id])=>[slot,new THREE.Vector3().fromBufferAttribute(p,id)]);
+      const vertex = new Map(projected);
+      const tip = bridge.points.findIndex(([,y])=>y===-489);
+      const v = vertex.get(tip), left=vertex.get(tip+3), right=vertex.get(tip+4);
+      depths.push(v.distanceTo(left.clone().lerp(right,.5))/left.distanceTo(right));
+      const faceDir = new THREE.Vector3().fromBufferAttribute(n,ids.get(0));
+      for (let j=0;j<patch.length;j+=3) {
+        const [a,b,c]=patch.slice(j,j+3).map(i=>vertex.get(i));
+        assert.ok(b.clone().sub(a).cross(c.clone().sub(a)).dot(faceDir)>0,'no fold at '+part.id+' shape '+ns);
+      }
+      d.dispose(); welded++;
+    }
+    assert.ok(depths.every(Number.isFinite) && depths[0]<depths[1] && depths[1]<depths[2],
+      part.id+' respects all three profile settings '+depths);
+    heads++;
+  }
+  assert.ok(heads>=19);
+  console.log('[PASS] Shared skin continuity, topology and shape on',heads,'heads,',welded,'fitted faces');
+}
+
 // Sight lines in the head bone frame, including the two long cuts that used to
 // hide the entire ear cup. Both the pad and the band should be in front of hair.
 const fits = [
@@ -125,3 +183,129 @@ for (const [body, hair, bw] of fits) {
   d.dispose();
 }
 console.log('[PASS] headphone clearance across both ears, seven cuts and varied builds');
+
+// Exercise the renderer path too. A blink used to rebind the multisampled
+// target and upload every face vertex on every step until the eyes opened.
+let target = null, offscreen = 0, released = 0;
+const portraits = [];
+const renderer = {
+  capabilities: {isWebGL2:true}, shadowMap:{autoUpdate:true}, autoClear:false,
+  getClearAlpha:()=>1, getClearColor:c=>c.set(0x123456), setClearColor(){}, clear(){},
+  getRenderTarget:()=>target, setRenderTarget:t=>{ target=t; },
+  render(scene,camera) {
+    assert.ok(target && target.samples >= 2 && target.width*target.height <= 256*384);
+    assert.ok(target.texture.generateMipmaps);
+    target.addEventListener('dispose',()=>released++);
+    offscreen++;
+    const brush = scene.children[0];
+    const shader = {...THREE.ShaderLib.basic,uniforms:{}};
+    brush.material.onBeforeCompile(shader);
+    assert.ok(!brush.geometry.index, 'vertex ids address the expanded eye ranges');
+    const ranges = Array.from(shader.uniforms.uEyes.value), p = brush.geometry.attributes.position;
+    const iris = Array.from(shader.uniforms.uIris.value);
+    for (let j=0;j<4;j+=2) {
+      assert.ok(iris[j] > ranges[j] && iris[j] < iris[j+1] && iris[j+1] < ranges[j+1],
+        'each iris sits between the sclera and lashes');
+      for (let i=ranges[j];i<ranges[j+1];i++) {
+        const v = new THREE.Vector3().fromBufferAttribute(p,i).project(camera);
+        assert.ok(Math.abs(v.y-.4/2.1)<.47, 'whole lid fits inside the strip');
+        if (i>=iris[j] && i<iris[j+1]) assert.ok(Math.abs(v.y-.4/2.1)<.39,'iris fits inside the third strip');
+      }
+    }
+    portraits.push({texture:target.texture,ranges});
+  }
+};
+globalThis.__game = { renderer, env:{tod:'noon'} };
+const pair=[];
+for (const [body,face,tilt,mouth] of [['casual',16,2,1],['casual-f',18,-2,7]]) {
+  const actor = await mgr.makeDouble({preset:body,face,brow:2,eyeSize:2,eyeTilt:tilt,irisSize:2,cheek:2,mouth});
+  let head, mesh;
+  actor.obj.traverse(o=>{
+    if(o.userData.face) mesh=o;
+    if(o.isMesh) for (const m of [].concat(o.material)) if(m.userData.ft) head=m;
+  });
+  assert.equal(mesh.visible,false);
+  const sh = {...THREE.ShaderLib.toon,uniforms:{}};
+  head.onBeforeCompile(sh);
+  assert.equal(sh.uniforms.uFT.value,portraits.at(-1).texture);
+  assert.ok(sh.uniforms.uFinish && sh.uniforms.uBlink);
+  const {eyes}=mesh.userData.blink;
+  assert.deepEqual(portraits.at(-1).ranges,eyes.flatMap(e=>[e.vs[0],e.vs.at(-1)+1]));
+  pair.push({actor,blink:sh.uniforms.uBlink,pos:mesh.geometry.attributes.position,
+    gaze:sh.uniforms.uGaze.value,speech:sh.uniforms.uSpeech.value});
+}
+assert.notEqual(pair[0].blink,pair[1].blink);
+assert.notEqual(portraits[0].texture,portraits[1].texture);
+assert.notEqual(pair[0].gaze,pair[1].gaze);
+assert.notEqual(pair[0].speech,pair[1].speech);
+for(const {actor,blink,pos,gaze,speech} of pair) {
+  const version=pos.version;
+  // The random 1 to 3 s delay can put a later blink on frame 210.
+  // Require a complete cycle in the window and time each lid movement.
+  let shut=false, cycles=0, frames=0;
+  function blinkFrame() {
+    actor.step(1/60,0);
+    assert.ok(blink.value>=.099 && blink.value<=1);
+    if(blink.value<1) {
+      assert.ok(++frames<=10,'a blink lasts at most 160 ms plus one frame');
+      if(blink.value<.2) shut=true;
+    } else if(frames) {
+      assert.ok(shut,'the lids must close before they reopen');
+      cycles++;
+      frames=0;
+      shut=false;
+    }
+  }
+  for(let i=0;i<210;i++) blinkFrame();
+  assert.ok(cycles>0,'blink closes and reopens within 3.5 seconds');
+  for(let i=0;i<10 && frames;i++) blinkFrame();
+  assert.equal(blink.value,1,'any subsequent blink must also finish');
+  const a = {yaw:0,hdY:0,eyeYaw:1,gesture:'none'};
+  for (let i=0;i<12;i++) actor.step(1/60,0,undefined,a);
+  assert.ok(gaze[0]>.02 && gaze[0]<=.0261,'eyes lead a right turn, within the opening');
+  a.eyeYaw = -1;
+  for (let i=0;i<12;i++) actor.step(1/60,0,undefined,a);
+  assert.ok(gaze[0]<-.02,'attention can turn both ways');
+  a.eyeYaw = 0;
+  const say = (line, n, dt=1/60) => {
+    for (let i=0;i<n;i++) actor.step(dt,0,undefined,a,line);
+    assert.ok(speech.every(Number.isFinite));
+  };
+  a.chatGaze = {eye:.04};
+  say('…',12);
+  assert.equal(speech[0],0,'no speech for a silent pause');
+  assert.ok(gaze[1]>.036,'eyes follow the taller listener');
+  a.chatGaze.eye = -.04;
+  say('마',2);
+  assert.equal(speech[1],0,'lips meet for the initial consonant');
+  say('마',6);
+  assert.ok(speech[1]>.6,'release into the vowel');
+  say('아',6);
+  assert.ok(gaze[1]<-.036,'eyes follow the shorter listener');
+  assert.ok(speech[0]===1 && speech[1]>.7 && speech[1]<=1);
+  const wide=speech[2];
+  say('우',6);
+  assert.ok(speech[2]>.06 && speech[2]<wide*.7,'rounded vowel');
+  say('우',22);
+  assert.equal(speech[0],0,'a short visible line does not loop');
+  say('아, 네',17);
+  assert.ok(speech[1]<.06,'pause between words');
+  say('아'.repeat(40),3,.1);
+  assert.ok(speech[1]>.8,'speech remains visible at ten frames per second');
+  say('',10);
+  assert.equal(speech[0],0,'yield the bubble');
+  a.chatGaze = null;
+  a.gesture = 'phone';
+  for (let i=0;i<75;i++) actor.step(1/60,0,undefined,a);
+  assert.ok(gaze[1]<-.04 && Math.abs(gaze[0])<.001,'look down at the raised phone');
+  a.gesture = 'none';
+  for (let i=0;i<40;i++) actor.step(1/60,1,undefined,a);
+  assert.ok(Math.hypot(...gaze)<.001,'clear attention on leaving');
+  assert.equal(pos.version,version,'static face buffer');
+  assert.equal(offscreen,2,'one render per portrait across turns, speech and phone use');
+  assert.equal(target,null);
+  assert.ok(!renderer.autoClear && renderer.shadowMap.autoUpdate);
+  actor.dispose();
+}
+assert.equal(released,2);
+console.log('[PASS] Separate blinking eyelids on two faces, zero extra renders and full target disposal');

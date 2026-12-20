@@ -2,9 +2,9 @@
 // 사용: node tests/streetlights.mjs
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { Scene } from 'three';
+import { OneMinusDstColorFactor, Scene } from 'three';
 import { placeStreetlights, segD, PAD, ARM, GAP, SPACING, FOOT_CLEAR } from '../src/props/streetlight-placement.js';
-import { createStreetlights } from '../src/props/streetlights.js';
+import { createStreetlights, setTrafficMeta } from '../src/props/streetlights.js';
 import { CHUNK_SIZE } from '../src/chunk-format.js';
 import { WORKER_TABLES } from '../src/worker-tables.js'; // 워커 상수 표는 init 메시지로
 import '../scripts/lib/world-static.mjs'; // [JS-DIET] SEOUL_HERO_LANDMARKS ← public/data/world-static.json
@@ -59,10 +59,13 @@ assert.equal(placeStreetlights({ ...trimmed, isBlocked: (_, z) => Math.abs(Math.
 console.log(`[PASS] R02 streetlights synthetic: ${lamps.length} lamps, 차도 침범 0건, spacing ≥ ${GAP}m (c1 ${SPACING[1]}m / c2 ${SPACING[2]}m)`);
 
 const scene = new Scene();
+const traffic = JSON.parse(fs.readFileSync('public/data/traffic-meta.json'));
+setTrafficMeta(traffic);
+const roadWays = [straight];
 const lights = createStreetlights({
   scene, manifest: { origin: { lat: 37.56, lon: 126.97, kx: 88000, kz: 111000 } },
   heightAt: slope, coverAt: () => 0, isLowSpec: () => false,
-  streamer: { hasTerrainAt: () => true, roadWaysAround: () => [straight] },
+  streamer: { hasTerrainAt: () => true, roadWaysAround: () => roadWays },
   coll: { push: () => null },
 });
 lights.update(1, { x: 0, z: 0 }, 'day');
@@ -71,6 +74,27 @@ assert.equal(lights.pools.count, 2);
 assert.equal(lights.pools.visible, false);
 lights.update(1, { x: 0, z: 0 }, 'night');
 assert.equal(lights.pools.visible, true);
+// The glint must follow the LED, not the tilted light on the road. Check
+// both sides of a cross slope using the actual underside from the model.
+const led = traffic.poleParts.find(part => part[8] === 2);
+const pool = lights.pools, head = pool.geometry.getAttribute('aType');
+assert.equal(pool.geometry.index.count, 12);
+assert.equal(pool.material.depthTest, true);
+assert.equal(pool.material.depthWrite, false);
+assert.equal(pool.material.blendSrc, OneMinusDstColorFactor);
+assert.equal(scene.getObjectByName('alley-light-pools').geometry.index.count, 6);
+assert.equal(scene.getObjectByName('alley-light-pools').material, pool.material);
+for (const [i, lamp] of lights.lamps.entries()) {
+  const [dx, dy, dz] = pool.instanceMatrix.array.slice(i * 16 + 12, i * 16 + 15);
+  assert.ok(Math.hypot(dx - lamp.hx, dy + head.getX(i) - (lamp.y + led[6] - led[2] * .5), dz - lamp.hz) < .01);
+}
+const upload = head.version;
+roadWays[0] = { ...straight, lit: { tee: true, start: 48, count: 1 } };
+lights.update(1, { x: 125, z: 0 }, 'night');
+assert.equal(pool.count, 2);
+assert.ok(head.version > upload);
+assert.equal(head.getX(0), 0, 'no false glint between the two LEDs');
+assert.equal(head.getX(1), 0);
 let released = 0;
 for (const mesh of [lights.poles, lights.pools]) {
   for (const resource of [mesh, mesh.geometry, mesh.material]) {

@@ -61,7 +61,7 @@ await kr.readyP;
 const ctx = Math.floor(X / CHUNK_SIZE), ctz = Math.floor(Z / CHUNK_SIZE), full = new Map();
 for (let dz = -3; dz <= 3; dz++) for (let dx = -3; dx <= 3; dx++) {
   const d = decodeChunk((await kr.buildChunk(ctx + dx, ctz + dz)).raw);
-  full.set((ctx + dx) + ',' + (ctz + dz), d.roads.map(r => { const pts = []; for (let i = 0; i < r.pts.length; i += 2) pts.push([r.pts[i], r.pts[i + 1]]); return { c: r.c, w: r.w, o: r.flags & 1 ? 1 : 0, pts }; }));
+  full.set((ctx + dx) + ',' + (ctz + dz), d.roads.map(r => { const pts = []; for (let i = 0; i < r.pts.length; i += 2) pts.push([r.pts[i], r.pts[i + 1]]); return { c: r.c, w: r.w, f: r.flags, o: r.flags >> 1 & 1, bridge: !!(r.flags & 1), pts }; }));
 }
 const loaded = new Map();
 let cc = 1;
@@ -74,6 +74,9 @@ const coll = { hasRoad: () => false, roadAt: () => 0, sidewalkAt: () => 0, kindA
 setTrafficMeta(JSON.parse(fs.readFileSync(path.join(ROOT, 'public/data/traffic-meta.json'), 'utf8')));
 const ws = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/data/world-static.json'), 'utf8'));
 await loadTrafficPack('models/traffic-pack.fmb');
+// The checkpoint site is drawn per night (roadworks.js chkNight(Date.now())), so pin the clock to one night: 2026-12-17 23:00 KST.
+// Otherwise the test checks a different arterial every day, and on some nights (2026-12-18) only one car reaches the officer in 5 min.
+{ const real = Date.now.bind(Date), t0 = real(), FIXED = Date.UTC(2026, 11, 17, 14); Date.now = () => FIXED + (real() - t0); }
 globalThis.__game = { env: { tod: 'night' }, hour: 23, weekday: 5, chk: true }; // 금요일 밤, 검문 켬(요일 고정 점검은 __game.chk)
 const st = { pos: new THREE.Vector3(X, 0, Z), mode: 'walk', yaw: 0, vy: 0, onGround: true, camYaw: 0 };
 const scene = new THREE.Scene();
@@ -96,7 +99,13 @@ assert.ok(mesh && mesh.geometry.attributes.position.count > 500, '라바콘, 순
 console.log(`[info] checkpoint chain c${zone.ch[0].e.c}, ${zone.lane + 1} lanes, ${zone.L | 0} m, cones ${zone.s0 | 0}..${zone.s3 | 0}`);
 // 3) 5분: 차가 서서 검사받고 지나감
 const S = a => a.edge.rw.o + a.motion[0];
-const [mx, mz] = (() => { const [e, s] = RWM.chainLoc(zone.ch, zone.s0 - 40); let i = 0; for (; i + 2 < e.cumLen.length && e.cumLen[i + 1] < s; i++); return [e.pts[i * 2], e.pts[i * 2 + 1]]; })();
+// The observer stands on the verge (half the road width + 4 m off the centre line), not on the carriageway: on the centre line a car in the
+//   inner lane stops for the person and the lane backs up before the cones (on the 2026-12-18 site only one car got checked that way).
+const [mx, mz] = (() => {
+  const [e, s] = RWM.chainLoc(zone.ch, zone.s0 - 40); let i = 0; for (; i + 2 < e.cumLen.length && e.cumLen[i + 1] < s; i++);
+  const dx = e.pts[i * 2 + 2] - e.pts[i * 2], dz = e.pts[i * 2 + 3] - e.pts[i * 2 + 1], d = Math.hypot(dx, dz) || 1, off = (e.w || 12) / 2 + 4;
+  return [e.pts[i * 2] - dz / d * off, e.pts[i * 2 + 1] + dx / d * off];
+})();
 st.pos.set(mx, 0, mz);
 const viol = [];
 let stopped = 0;

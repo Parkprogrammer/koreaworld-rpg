@@ -7,6 +7,7 @@
 //   3. kinds of 4.6 m and longer keep the old 2 m cut (uZ 0); GLB material keeps 0.6
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { updateRoadLenses } from '../scripts/patches/road-lenses.mjs';
 import path from 'node:path';
 import * as THREE from 'three';
 import { setTrafficMeta } from '../src/props/streetlights.js';
@@ -20,6 +21,21 @@ const pub = p => path.join(ROOT, 'public', String(p).replace(/^\.?\//, ''));
 globalThis.fetch = async url => { const fp = pub(url); if (!String(url).includes('://') && fs.existsSync(fp)) { const b = fs.readFileSync(fp); return { ok: true, status: 200, json: async () => JSON.parse(b), arrayBuffer: async () => ab(b) }; } return { ok: false, status: 404 }; };
 const TM = JSON.parse(fs.readFileSync('public/data/traffic-meta.json', 'utf8')), ws = JSON.parse(fs.readFileSync('public/data/world-static.json', 'utf8'));
 const manifest = JSON.parse(fs.readFileSync('public/chunks/manifest.json', 'utf8'));
+assert.deepEqual(updateRoadLenses(structuredClone(TM)), TM, 'the offline vehicle shader must match the live profile');
+const changed = structuredClone(TM);
+changed.veh[3] = changed.veh[3].replace('distanceToEye>58.', 'distanceToEye>32.');
+assert.throws(() => updateRoadLenses(changed), /different lens revision/);
+// Moving slots retain their signal bits when compacted. Plain parked
+// slots carry both siren bits, so neither end should emit at a distance.
+assert.ok(TM.veh[3].includes('pkd=1.-step(23.5,mod(vS,32.))'));
+const mask = signal => signal % 32 < 23.5 ? 1 : 0;
+for (const slot of [0, 1, 9, 155]) {
+  for (const signal of [0, 4, 7, 8, 16, 23]) assert.equal(mask(32 * slot + signal + 16 / 2048), 1);
+  assert.equal(mask(32 * slot + 24 + 16 / 2048), 0);
+}
+const unmasked = structuredClone(TM);
+unmasked.veh[3] = unmasked.veh[3].replace('stop*2.3))*pkd;', 'stop*2.3));');
+assert.throws(() => updateRoadLenses(unmasked), /different lens revision/);
 // the shader classifier this test ports (veh[1]); a change there must be ported below
 const K = 'float k=p.y>1.5&&abs(c.r-.62)<.03&&abs(c.g-.3)<.03&&c.b<.03?9.:p.y>1.5&&(abs(c.r-.6)<.03&&c.g<.03||abs(c.b-.55)<.03&&c.r<.05&&c.g>.04)?8.:c.g>.8&&c.r<.05?5.:p.z<-Z&&c.r>c.g*3.&&c.b>c.g*.6?2.:p.z>Z*1.1&&c.b>.62&&c.b>c.r*1.1?1.:';
 assert.ok(TM.veh[1].includes(K), 'veh[1] lamp classifier is the ported one');
@@ -35,19 +51,44 @@ const scene = new THREE.Scene(), st = { pos: new THREE.Vector3(0, 0, 0), mode: '
 const strm = { committedCount: 0, *roadWaysAround() {}, roadSegsAround: () => [] };
 const T = createTrafficManager({ scene, manifest, heightAt: () => 0, coverAt: () => 0, coll: { hasRoad: () => false, roadAt: () => -1e9, sidewalkAt: () => -Infinity, kindAt: () => 1, push: () => null }, st, streamer: strm, busLines: ws.busLines });
 const meshes = new Map(); scene.traverse(o => { if (o.isInstancedMesh && /^traffic-.+-lo$/.test(o.name)) meshes.set(o.name.slice(8, -3), o); });
+// Filter only the distant, live end of the low mesh. Keep the detailed car and turn lights in charge.
+const filter = TM.veh[3].indexOf('slot<uLens[0].w');
+assert.ok(TM.veh[3].indexOf('dFdx(vViewPosition)') > 0 && TM.veh[3].indexOf('dFdx(vViewPosition)') < filter, 'evaluate derivatives before the eye and night branches');
+assert.ok(filter > 0 && filter < TM.veh[3].indexOf('if((k>6.5&&k<7.5'), 'turn signal overrides distant lamp');
+assert.ok(TM.veh[1].includes('cameraPosition-instanceMatrix[3].xyz,instanceMatrix[2].xyz'), 'use signed +Z of this posed car');
+assert.ok(TM.veh[3].includes('distanceToEye=length(vViewPosition)') &&
+  TM.veh[3].includes('smoothstep(58.,96.,distanceToEye)'), 'oblique length belongs in attenuation, not the LOD threshold');
 const rows = [];
 for (const [k, model, fin, cnt, isBus] of TM.agentSpec) {
   const im = meshes.get(k); assert.ok(im, `mesh for ${k}`);
   const g = im.geometry, P = g.attributes.position, C = g.attributes.color, uZ = im.material.uZ, Z = uZ > 0 ? uZ : 2, n = [0, 0, 0], side = [[0, 0], [0, 0], [0, 0]];
+  // Compaction keeps the original slot in aSig / 32. Read uniforms from the actual material.
+  const shader = { uniforms: {}, vertexShader: THREE.ShaderLib.standard.vertexShader, fragmentShader: THREE.ShaderLib.standard.fragmentShader };
+  im.material.onBeforeCompile(shader);
+  const L = shader.uniforms.uLens.value;
+  assert.ok(L?.length === 8 && L.every(Number.isFinite), k);
+  assert.equal(L[3], cnt, k + ' excludes parked and disabled slots');
+  assert.ok(shader.fragmentShader.includes('vNose>0.?uLens[0].xyz:uLens[1].xyz'), k + ' front/rear');
+  const lenses = Array.from({ length: 4 }, () => new THREE.Box3());
   let zM = 0, lampZ = [[9, -9], [9, -9]];
   for (let i = 0; i < P.count; i++) zM = Math.max(zM, A(P.getZ(i)));
   if (zM >= 2.3) assert.equal(uZ, 0, `${k}: long vehicles keep the 2 m cut`); else assert.ok(Math.abs(uZ - (zM - 0.3)) < 1e-6, `${k}: uZ = half length - 0.3`);
   for (let i = 0; i < P.count; i++) {
     const c = cls(P.getX(i), P.getY(i), P.getZ(i), C.getX(i), C.getY(i), C.getZ(i), Z), j = c === 1 ? 0 : c === 2 ? 1 : c === 8 ? 2 : -1;
     if (j < 0) continue; n[j]++; side[j][P.getX(i) < 0 ? 0 : 1]++;
-    if (j < 2) { lampZ[j][0] = Math.min(lampZ[j][0], P.getZ(i)); lampZ[j][1] = Math.max(lampZ[j][1], P.getZ(i)); }
+    if (j < 2) {
+      const b = 2 * j + Number(P.getX(i) < 0);
+      lenses[b].expandByPoint(new THREE.Vector3(A(P.getX(i)), P.getY(i), P.getZ(i)));
+      lampZ[j][0] = Math.min(lampZ[j][0], P.getZ(i)); lampZ[j][1] = Math.max(lampZ[j][1], P.getZ(i));
+    }
   }
   rows.push(`${k} ${isBus ? "bus geometry" : model + ":" + fin} uZ ${uZ.toFixed(2)} head ${n[0]} tail ${n[1]} beacon ${n[2]}`);
+  if (cnt) {
+    for (let j = 0; j < 4; j++) {
+      const anchor = new THREE.Vector3().fromArray(L, j < 2 ? 0 : 4);
+      assert.ok(lenses[j].distanceToPoint(anchor) < .001, k + ' light anchor must be inside both real lamp bounds, side ' + j);
+    }
+  }
   if (isBus || !cnt) continue;
   assert.ok(side[0][0] >= 4 && side[0][1] >= 4 && n[0] >= 8, `${k}: head lamps both sides (${n[0]})`);
   assert.ok(side[1][0] >= 4 && side[1][1] >= 4 && n[1] >= 8, `${k}: tail lamps both sides (${n[1]})`);

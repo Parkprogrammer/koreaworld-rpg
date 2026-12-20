@@ -49,10 +49,10 @@
     "version": 2,
     "path": "data/arch-inst/{tx}_{tz}.bin",
     "files": 2624,
-    "records": 178173,
+    "records": 178090,
     "headerBytes": 48,
     "recordBytes": 28,
-    "bytes": 5114796
+    "bytes": 5112472
   },
   "safetyAudit": {
     "checked": 349263,
@@ -657,11 +657,11 @@
     }
   },
   "activation": {
-    "additional": 68165,
+    "additional": 68152,
     "shrunk": 89815,
-    "additionalPercentagePoints": 10.36,
-    "combined": 178178,
-    "combinedPercent": 27.07
+    "additionalPercentagePoints": 10.35,
+    "combined": 178090,
+    "combinedPercent": 27.05
   },
   "tallCoverage": {
     "checked": 37535,
@@ -697,8 +697,8 @@
       "building": 5180
     },
     "additionalPercentagePointsFromRecovery": 1.06,
-    "accepted": 6829,
-    "activated": 6829,
+    "accepted": 6828,
+    "activated": 6828,
     "additionalPercentagePoints": 1.04
   },
   "archetypes": [
@@ -3921,7 +3921,7 @@
         },
         "maxTriangles": 300
       },
-      "activatedAdditional": 31490,
+      "activatedAdditional": 31488,
       "estimatedAdditional": 87965,
       "estimatedAdditionalPercentOfAll": 13.36,
       "estimatedAdditionalPercentOfResidual": 22.97
@@ -4065,7 +4065,7 @@
         },
         "maxTriangles": 300
       },
-      "activatedAdditional": 11823,
+      "activatedAdditional": 11815,
       "estimatedAdditional": 33648,
       "estimatedAdditionalPercentOfAll": 5.11,
       "estimatedAdditionalPercentOfResidual": 8.79
@@ -4353,7 +4353,7 @@
         },
         "maxTriangles": 300
       },
-      "activatedAdditional": 18976,
+      "activatedAdditional": 18974,
       "estimatedAdditional": 37467,
       "estimatedAdditionalPercentOfAll": 5.69,
       "estimatedAdditionalPercentOfResidual": 9.78
@@ -4785,7 +4785,7 @@
         },
         "maxTriangles": 300
       },
-      "activatedAdditional": 1094,
+      "activatedAdditional": 1093,
       "estimatedAdditional": 1617,
       "estimatedAdditionalPercentOfAll": 0.25,
       "estimatedAdditionalPercentOfResidual": 0.42
@@ -7428,8 +7428,8 @@
       "kind": 2,
       "status": "ready",
       "count": 5972,
-      "safetyAccepted": 1362,
-      "activatedAdditional": 1362,
+      "safetyAccepted": 1361,
+      "activatedAdditional": 1361,
       "stats": {
         "w": {
           "p10": 8.557,
@@ -7736,9 +7736,9 @@
     }
   ],
   "storefrontProtection": {
-    "removed": 324199,
+    "removed": 324200,
     "byReason": {
-      "commercial": 88210,
+      "commercial": 88211,
       "storefront": 21762,
       "sign": 214227
     },

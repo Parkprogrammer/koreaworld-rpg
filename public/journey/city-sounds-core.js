@@ -86,11 +86,27 @@ export function renderLayer(kind, city, sr = SND_SR) {
   } else if (kind === 'market') {
     // 웅성임: 말소리 대역 셋(낮은 소리, 모음, 자음 쪽)에 사람마다 다른 빠르기로 음절 모양을 씌워 여럿을 합침
     const bands = [[320, 2.5], [900, 3], [2400, 4]].map(([f, q]) => biquad('bp', f * P.pitch, q, sr));
-    const voices = Array.from({ length: 7 }, () => ({ rate: P.rate * (.7 + .6 * r()), ph: r(), lv: .5 + .5 * r(), b: (r() * 3) | 0 }));
-    for (let i = 0; i < L; i++) {
-      const t = i / sr; let s = 0;
-      for (const v of voices) { const p = (t * v.rate + v.ph) % 1, syl = p < .6 ? Math.sin(Math.PI * p / .6) ** 2 : 0, gap = Math.sin(2 * Math.PI * (t / (1.7 + v.lv) + v.ph)) > -.3 ? 1 : 0; s += syl * gap * v.lv * (v.b === 0 ? 1 : v.b === 1 ? .8 : .5); }
-      const n = nz(); raw[i] = (bands[0](n) * 1 + bands[1](n) * .8 + bands[2](n) * .35) * s;
+    const voices = Array.from({ length: 7 }, (_, i) => ({
+      rate: P.rate * (.7 + .6 * r()), ph: r(), lv: .5 + .5 * r(), band: i % 3,
+    }));
+    // 음절과 쉼은 5 ms마다 계산한다. 대역마다 따로 보간해 모두 동시에 끊기지 않게 한다.
+    const block = Math.max(1, Math.round(sr / 200)), level = [0, 0, 0];
+    let lo = 0, mid = 0, hi = 0;
+    for (let start = 0; start < L; start += block) {
+      const end = Math.min(start + block, L), t = end / sr, n = end - start;
+      level.fill(0);
+      for (const v of voices) {
+        const p = (t * v.rate + v.ph) % 1;
+        if (p >= .6) continue;
+        const phrase = Math.sin(2 * Math.PI * (t / (1.7 + v.lv) + v.ph));
+        level[v.band] += v.lv * Math.sin(Math.PI * p / .6) ** 2 * Math.min(1, Math.max(0, (phrase + .4) * 5));
+      }
+      const dl = (level[0] - lo) / n, dm = (level[1] - mid) / n, dh = (level[2] - hi) / n;
+      for (let i = start; i < end; i++) {
+        lo += dl; mid += dm; hi += dh;
+        const noise = nz();
+        raw[i] = bands[0](noise) * lo + bands[1](noise) * .8 * mid + bands[2](noise) * .35 * hi;
+      }
     }
   } else if (kind === 'gulls') {
     // 갈매기 비슷한 울음: 높은음에서 미끄러져 내려오는 짧은 소리 두세 번씩, 고리마다 두 무리

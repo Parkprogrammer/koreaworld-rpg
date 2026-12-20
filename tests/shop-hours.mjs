@@ -3,7 +3,7 @@
 // Run: node tests/shop-hours.mjs
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { crowdDayMul, dayType, hoursFor, isOpenAt } from '../public/lib/shop-hours.js';
+import { crowdDayMul, dayType, hoursFor, isOpenAt, streetStallHours, streetStallOpen } from '../public/lib/shop-hours.js';
 import { lunarEve } from '../public/lib/kr-holidays.js';
 
 const J = JSON.parse(fs.readFileSync(new URL('../public/data/city-interact.json', import.meta.url)));
@@ -104,6 +104,29 @@ console.log('ok: 은행, 의원, 약국의 요일별 영업, 가게 카드와 �
   delete globalThis.__game;
   console.log('[PASS] overnight service across days off and holiday closing times');
 }
+// 명동8길과 다른 시장이 서로 다른 시각에 문을 연다. 설날, 추석에만 기존 상인 휴무를 적용한다.
+{
+  const summer = at('2026-07-15'), winter = at('2026-12-31');
+  const check = (t, a, b) => {
+    assert.deepEqual(streetStallHours(592, 426, t), [a,b]);
+    for (const h of [a - 1/60, a, b - 1/60, b]) assert.equal(streetStallOpen(592,426,h,t), h >= a && h < b);
+  };
+  check(summer, 16, 23); check(at('2026-07-18'), 14, 23);
+  check(winter, 15, 22); check(SAT, 14, 22); check(SUN, 14, 22); check(XMAS, 14, 22);
+  check(at('2027-01-01'), 14, 22);
+  const fallback = JSON.parse(fs.readFileSync('public/data/npc/places.json')).k.vend;
+  for (const [x,z] of [[509,426],[631,426],[592,278],[592,651],[-120,500]]) {
+    assert.deepEqual(streetStallHours(x,z,summer), fallback);
+    assert.ok(streetStallOpen(x,z,9.5,winter) && !streetStallOpen(x,z,21.5,winter));
+  }
+  for (const t of [at('2026-02-17'), at('2026-09-25')]) {
+    assert.equal(streetStallHours(592,426,t), null);
+    assert.ok(!streetStallOpen(592,426,18,t) && !streetStallOpen(-120,500,18,t));
+  }
+  globalThis.__game = { month: 7, weekday: 6 };
+  try { check(winter, 14, 23); __game.weekday = 2; check(XMAS, 16, 23); }
+  finally { delete globalThis.__game; }
+}
 // 노점 철 음식: 붕어빵, 호떡, 군고구마, 군밤은 겨울, 찐 옥수수는 여름 (J.season, 가게 카드 buy가 거름)
 {
   const inS = (r, m) => r[0] <= r[1] ? m >= r[0] && m <= r[1] : m >= r[0] || m <= r[1];
@@ -114,7 +137,7 @@ console.log('ok: 은행, 의원, 약국의 요일별 영업, 가게 카드와 �
   assert.ok(sold(1).includes('붕어빵 3개') && sold(1).includes('군고구마') && !sold(1).includes('찐 옥수수'));
   assert.ok(sold(8).includes('찐 옥수수') && !sold(8).includes('붕어빵 3개') && sold(8).includes('떡볶이'));
   assert.ok(Array.from({ length: 12 }, (_, i) => sold(i + 1).length).every(n => n >= 2), 'something to eat every month');
-  assert.match(fs.readFileSync('public/interact/city-interact.js', 'utf8'), /const buy = \(k, icon, id = ''\) => \(J\.menu\[k\] \|\| \[\]\)\.filter\(\(\[name\]\) => inSeason\(name\)/);
+  assert.match(fs.readFileSync('public/interact/city-interact.js', 'utf8'), /const buy = \(k, icon, id = '', kind = k, shopName, active\) => \(J\.menu\[k\] \|\| \[\]\)\.filter\(\(\[name\]\) => inSeason\(name\)/);
   // 날짜 철(['MMDD', 'MMDD']): 크리스마스 케이크는 12/15~25, 막대 과자 선물은 11/1~11. city-interact inSeason이 문자열이면 날짜로 본다
   assert.deepEqual(J.season['크리스마스 케이크'], ['1215', '1225']); assert.ok(J.board.food.some(r => r[0] === '동지 팥죽') && J.season['동지 팥죽'][1] === '동지'); assert.deepEqual(J.season['카네이션 바구니'], ['0501', '0515']); assert.ok(J.menu.flower.some(r => r[0] === '졸업식 꽃다발')); assert.ok(J.menu.bakery.some(r => r[0] === '크리스마스 케이크') && J.menu.conv.some(r => r[0] === '막대 초코 과자 선물'));
   assert.match(fs.readFileSync('public/interact/city-interact.js', 'utf8'), /typeof r\[0\] === 'string' \? String\(d\.getUTCMonth\(\) \+ 1\)\.padStart\(2, '0'\) \+ String\(d\.getUTCDate\(\)\)/);

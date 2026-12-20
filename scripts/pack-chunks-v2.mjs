@@ -7,10 +7,12 @@
  *   사용: vite build 뒤 node scripts/pack-chunks-v2.mjs [distDir]
  */
 import fs from 'node:fs';
+import { createHash } from 'node:crypto';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { decodeChunk, decodeTerrainTile } from '../src/chunk-decode.js';
 import { decodeTerrainOverview, decodeHLOD, decodeMapRoads, unpackChunkIndex } from '../src/chunk-format.js';
+import { encodeMapRoads } from './lib/map-road-codec.mjs';
 import { parseTransitPoints } from '../src/transit-points.js';
 
 const DIST = path.resolve(process.argv[2] || path.join(import.meta.dirname, '..', 'dist')), dir = path.join(DIST, 'chunks');
@@ -151,8 +153,14 @@ if (fs.existsSync(dir)) for (const f of fs.readdirSync(dir)) {
     if (!d['~h']) {
       const src = fs.readFileSync(path.join(import.meta.dirname, '..', 'public', 'i18n', 'i18n.js'), 'utf8'), a = src.indexOf('const hk = '), hk = new Function(src.slice(a, src.indexOf('\n', a)) + ' return hk;')();
       const sq = s => s.replace(/\s+/g, ' ').trim(), h = {}, out = { '~h': h }, who = new Map();
+      // Keep labels used anywhere else, even if the same text is on an
+      // optional 3D model. The models already carry their own translations.
+      const { embeddedCaptions } = await import('./north/gallery-labels.mjs');
+      const { collect } = await import('./i18n-extract.mjs');
+      const embedded = embeddedCaptions(d, collect(), new URL('../', import.meta.url));
       for (const [k, v] of Object.entries(d)) {
         const key = sq(k);
+        if (embedded.has(key)) continue;
         if (/\{\w+\}/.test(key)) { out[k] = v; continue; }
         const x = hk(key);
         if (who.has(x) && who.get(x) !== key) throw new Error('en.json hash collision: ' + key);
@@ -168,20 +176,16 @@ if (fs.existsSync(dir)) for (const f of fs.readdirSync(dir)) {
 {
   const p = path.join(dir, 'manifest.json'), m = JSON.parse(fs.readFileSync(p, 'utf8'));
   if (Array.isArray(m.mapRoads)) {
-    const out = [], v = x => { x = x < 0 ? -x * 2 - 1 : x * 2; do { const b = x % 128; x = Math.floor(x / 128); out.push(x ? b | 128 : b); } while (x); };
-    v(m.mapRoads.length);
-    for (const r of m.mapRoads) {
-      const w = Math.round(r[1] * 10);
-      if (Math.abs(r[1] * 10 - w) > 1e-6 || r.length % 2 || r.slice(2).some(q => q !== Math.round(q))) throw new Error('mapRoads: unexpected value');
-      v(r[0]); v(w); v((r.length - 2) / 2);
-      for (let i = 2, x = 0, z = 0; i < r.length; i += 2) { v(r[i] - x); v(r[i + 1] - z); x = r[i]; z = r[i + 1]; }
-    }
-    const bin = Buffer.from(out);
+    const bin = encodeMapRoads(m.mapRoads);
     if (JSON.stringify(decodeMapRoads(new Uint8Array(bin))) !== JSON.stringify(m.mapRoads)) throw new Error('map-roads round trip mismatch');
     const before = zlib.gzipSync(JSON.stringify(m)).length;
     delete m.mapRoads; m.mapRoadsBin = 'map-roads.bin';
     const js = JSON.stringify(m);
     fs.writeFileSync(path.join(dir, 'map-roads.bin'), bin); fs.writeFileSync(p, js);
+    // The app asks for this file right after the manifest. Preload it next to the manifest (scripts/vite-boot-preload.mjs).
+    const hp = path.join(DIST, 'index.html'), html = fs.existsSync(hp) ? fs.readFileSync(hp, 'utf8') : '';
+    const link = html.match(/<link rel="preload" as="fetch" crossorigin="anonymous" href="[^"]*chunks\/manifest\.json">/)?.[0];
+    if (link && !html.includes('chunks/map-roads.bin"')) fs.writeFileSync(hp, html.replace(link, link + '\n    ' + link.replace('manifest.json', 'map-roads.bin')));
     console.log(`[pack-chunks-v2] manifest+mapRoads gzip ${(before / 1e3).toFixed(0)} KB -> ${((zlib.gzipSync(js).length + zlib.gzipSync(bin).length) / 1e3).toFixed(0)} KB`);
   }
 }
@@ -250,6 +254,11 @@ function tileRows(file, sub, pre, rowsOf, xz, keep) {
     const M = JSON.parse(fs.readFileSync(mp, 'utf8')), ba = M.boneAnimation;
     if (ba && !ba.enc) {
       const raw = fs.readFileSync(bp), a = new Int16Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length)), n = a.length, S = 240, out = Buffer.alloc(n * 2);
+      // Match foot contact to the in-game stride before compression. The
+      // digest continues to describe the decoded bone texture.
+      const { fitCitizenWalk } = await import('./lib/citizen-footstep.mjs');
+      await fitCitizenWalk(M, a);
+      ba.sha256 = createHash('sha256').update(Buffer.from(a.buffer)).digest('hex');
       let ok = true;
       for (let i = 0; i < n; i++) { const v = a[i] - (i >= S ? a[i - S] : 0), z = v < 0 ? -v * 2 - 1 : v * 2; if (z > 65535) { ok = false; break; } out[i] = z & 255; out[n + i] = z >> 8; }
       if (ok) {

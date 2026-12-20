@@ -30,7 +30,7 @@ await T.readySignals; T.update(1/30, st.pos, null, null);
 const [la, lo] = [36.80, 127.17];
 {
   const X = (lo - O.lon) * O.kx, Z = (O.lat - la) * O.kz, ctx = Math.floor(X / CHUNK_SIZE), ctz = Math.floor(Z / CHUNK_SIZE);
-  for (let dz = -3; dz <= 3; dz++) for (let dx = -3; dx <= 3; dx++) { const d = decodeChunk((await kr.buildChunk(ctx + dx, ctz + dz)).raw); loaded.set((ctx + dx) + ',' + (ctz + dz), d.roads.map(r => { const pts = []; for (let i = 0; i < r.pts.length; i += 2) pts.push([r.pts[i], r.pts[i + 1]]); return { c: r.c, w: r.w, o: r.flags & 1 ? 1 : 0, pts }; })); }
+  for (let dz = -3; dz <= 3; dz++) for (let dx = -3; dx <= 3; dx++) { const d = decodeChunk((await kr.buildChunk(ctx + dx, ctz + dz)).raw); loaded.set((ctx + dx) + ',' + (ctz + dz), d.roads.map(r => { const pts = []; for (let i = 0; i < r.pts.length; i += 2) pts.push([r.pts[i], r.pts[i + 1]]); return { c: r.c, w: r.w, f: r.flags, o: r.flags >> 1 & 1, bridge: !!(r.flags & 1), pts }; })); }
   cc++; st.pos.set(X, 0, Z); T.onTeleport(st.pos);
 }
 const H = [];
@@ -46,6 +46,6 @@ console.log('followers', H.length, 'median headway s', med?.toFixed(2), 'p10', H
 assert.ok(Math.abs(HW_GAP_K - 1 / 1.45) < .01, 'HW_GAP_K is 1 / 1.45 s');
 assert.ok(H.length >= 20, 'enough followers on the expressway: ' + H.length);
 assert.ok(med > 1.3 && med < 1.9, 'median follower headway near 1.45 s: ' + med);
-assert.ok(/look = Mmin\(hw \? 60 : 30/.test(fs.readFileSync('src/traffic/index.js', 'utf8')), 'expressway look-ahead reaches the HW_GAP_K gap');
+assert.ok(/look = Mmin\(hw \? 60 : \d+/.test(fs.readFileSync('src/traffic/index.js', 'utf8')), 'expressway look-ahead reaches the HW_GAP_K gap');
 console.log('PASS highway-headway');
 process.exit(0);

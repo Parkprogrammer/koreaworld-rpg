@@ -62,6 +62,7 @@
   flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px;
   padding: 6px 4px 6px 0;
 }
+.npc-transcript { display: flex; flex-direction: column; gap: inherit; flex: none; min-height: 100%; }
 .npc-msg {
   max-width: 90%; padding: 9px 12px; border-radius: 12px; font-size: 13px; line-height: 1.5;
   overflow-wrap: anywhere;
@@ -208,6 +209,17 @@ body.mb-port .npc-bub {
   box-sizing: border-box; max-width: min(230px, 100vw - var(--bub-right) - 8px);
   white-space: normal; overflow-wrap: anywhere;
 }
+/* 가로 화면의 말풍선은 일정 버튼 오른쪽, 역 안내와 조작 버튼 위에서 움직인다. */
+body.mb-land .npc-bub {
+  --bub-left: calc(122px + var(--mb-l, 0px));
+  --bub-right: calc(274px + var(--mb-r, 0px));
+  --bub-top: calc(min(120px, 100dvh - 232px) + var(--mb-t, 0px));
+  --bub-bottom: calc(168px + var(--mb-b, 0px));
+  max-width: clamp(114px, 100vw - var(--bub-left) - var(--bub-right), 230px);
+  box-sizing: border-box;
+}
+/* A card can open between game frames. Resume nearby speech on collapse. */
+body.mb-land:has(#god-vg, #god-wish:not(.min), #hud.xp) .npc-bub { visibility: hidden; }
 /* Bring the first-visit guide back as soon as the short reply disappears. */
 body:has(.npc-bub.courtesy[style*="block"]) #ui-coach.open { visibility: hidden; }
 .npc-bub.hail { border-color: rgba(16, 185, 129, .62); color: #d1fae5; background: rgba(6, 36, 28, .86); }
@@ -225,6 +237,11 @@ body:has(.npc-bub.courtesy[style*="block"]) #ui-coach.open { visibility: hidden;
 /* 폰에서는 조이스틱 옆이 붐벼 숨기고 메뉴 홈의 "동네 시민" 버튼으로 연다 (사용자 요청). 클릭은 숨긴 채로도 동작 */
 body.mb-touch #npc-pill { display: none !important; }
 @media (max-width: 780px), (max-height: 500px) {
+  .npc-pane:first-child { box-sizing: border-box; padding-block: 6px; gap: 4px; }
+  /* Keep the latest reply in view as the viewport turns. The inner transcript stays chronological. */
+  .npc-chat { flex-direction: column-reverse; }
+  .npc-hdr-r button, .npc-hdr-r select, .npc-starters button { box-sizing: border-box; min-height: 40px; }
+  .npc-form, .npc-starters { flex: none; }
   .npc-shell { height: min(760px, 94dvh); }
   .npc-starters { flex-wrap: nowrap; overflow-x: auto; }
   .npc-starters button { flex: none; padding-block: 8px; }
@@ -232,26 +249,60 @@ body.mb-touch #npc-pill { display: none !important; }
   .npc-form button { min-height: 42px; }
 }
 @media (max-width: 780px) {
-  .npc-hdr { flex-wrap: wrap; gap: 7px; padding: 10px 13px; }
+  .npc-hdr { flex-wrap: wrap; gap: 4px; padding: 8px 13px; }
   .npc-id { gap: 5px; }
   .npc-hdr-r { width: 100%; }
   .npc-hdr-r select { flex: 1; min-width: 0; }
   /* 대화를 먼저 읽고 아래로 밀어 상황판을 본다. 두 칸을 한 화면에 압축하면 입력을 가린다. */
   .npc-body { display: block; overflow: auto; }
-  .npc-pane:first-child { min-height: calc(100% - 36px); }
-  .npc-chat { flex: 1 0 168px; }
+  .npc-pane:first-child { height: calc(100% - 26px); }
+  .npc-chat { flex: 1 1 168px; min-height: 84px; }
   .npc-pane + .npc-pane { border-left: 0; border-top: 1px solid rgba(255, 255, 255, .1); }
 }
 @media (max-height: 500px) {
-  .npc-hdr { padding-block: 6px; }
-  .npc-pane:first-child { padding-block: 6px; min-width: 0; overflow-y: auto; }
+  .npc-hdr { padding-block: 4px; }
+  .npc-pane:first-child { height: 100%; padding-block: 4px; min-width: 0; overflow-y: auto; }
   .npc-pane:first-child .npc-bar { flex-wrap: nowrap; overflow-x: auto; flex: none; }
   .npc-pane:first-child .npc-bar > * { flex: none; }
-  .npc-chat { flex: 1 0 108px; }
+  .npc-chat { flex: 1 1 108px; min-height: 72px; }
 }
 
 .npc-msg.old { opacity: .55; }
-#hud:not(.xp) :is(#hud-me, #hud-th) { display: none !important; }
+/* 9차: 지금 할 일 한 줄(.hm-a: 그림, 일과, 거리, 방향)은 늘 보인다. PC는 다음 줄(.hm-n)까지 두 줄, 누구(.hm-c)와 생각은 마우스를 올릴 때.
+   폰은 한 줄과 ▾만, 카드를 누르면(.xp) 장소, 다음, 누구, 생각까지 9초 */
+#hud-me > div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#hud-me .hm-a { color: #fde68a; font-weight: 700; }
+#hud-me .hm-d { color: #fff; }
+#hud-me .hm-a { position: relative; padding-right: 2px; }
+body:not(.mb-touch) #hud-me .hm-a { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+#hud-me .hm-v { display: none; position: absolute; right: 0; top: 0; font-style: normal; opacity: .85; }
+#hud:not(.xp):not(:hover) #hud-th, #hud:not(:hover):not(.xp) #hud-me .hm-c { display: none; }
+body.mb-touch #hud #hud-me:not([hidden]) { display: block; }
+body.mb-touch #hud:not(.xp) #hud-th, body.mb-touch #hud:not(.xp) #hud-me :is(.hm-n, .hm-c, .hm-x) { display: none; }
+/* 15차 비평: 폰 한 줄이 'Chat with a n...'로 잘려 목적지 이름이 안 보였다. 접힌 카드에도 목적지(.hm-p)를 두고, 일과 이름이 먼저 줄어든다.
+   쉼표로 시작하는 조각(.hm-o, .hm-p)은 flex gap 4px을 되돌려 'resting , Arrived' 같은 빈칸이 없게 */
+body.mb-touch #hud:not(.xp) #hud-me .hm-a > .hm-p { flex: 0 6 auto; min-width: 1.2em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+body.mb-touch #hud:not(.xp) #hud-me .hm-a > :is(.hm-o, .hm-p) { margin-left: -4px; }
+body.mb-touch #hud:not(.xp) #hud-me .hm-v { display: inline; }
+body.mb-touch #hud:not(.xp) #hud-me .hm-a { padding-right: 13px; }
+body.mb-touch #hud:not(.xp) #hud-me .hm-a { display: flex; align-items: baseline; gap: 4px; }
+body.mb-touch #hud:not(.xp) #hud-me .hm-a > * { flex: none; }
+/* 18차 비평: 일과 이름이 35 px('Nei...')까지 눌렸다. 이제 목적지(.hm-p)가 먼저 줄고 이름은 다 보인다 (이름은 짧은 말: Chat, Groceries) */
+body.mb-touch #hud:not(.xp) #hud-me .hm-a > .hm-t { flex: 0 1 auto; min-width: min(6.5em, 45%); overflow: hidden; text-overflow: ellipsis; }
+body.mb-touch #hud:not(.xp) #hud-me .hm-k { display: none; }
+/* 16차 비평: 'Ho…   , Arrived ✓, Yeongd…'. 이름 칸이 최소 폭(3.2em)까지 눌리고 말줄임이 한 글자를 못 넣어 빈칸이 남았다.
+   도착한 칸의 목적지는 지금 서 있는 곳이라 접힌 카드에서는 빼고(펼치면 보임) 이름을 살린다 */
+body.mb-touch #hud:not(.xp) #hud-me .hm-a > .hm-o ~ .hm-p { display: none; }
+/* 20차 비평: 폰 시작 화면에서 목적지(.hm-p)가 13 px까지 눌려 '0m ↑,...'만 보이고 일과 이름도 'Walking th...'로 잘렸다.
+   접힌 카드에서는 목적지를 둘째 줄로 내린다 (앞 쉼표 .hm-cm 없이). 한 줄이 더 생기는 대신 일과 이름과 목적지가 다 보인다 */
+body.mb-touch #hud:not(.xp) #hud-me .hm-a { flex-wrap: wrap; row-gap: 0; }
+body.mb-touch #hud:not(.xp) #hud-me .hm-a > .hm-p { flex: 1 0 100%; min-width: 0; margin-left: 0; }
+body.mb-touch #hud:not(.xp) #hud-me .hm-cm { display: none; }
+/* 가로 폰(높이 340 px 안팎)은 둘째 줄이 소원, 힘 카드와 겹친다 (ui:overlap sland). 접힌 카드는 한 줄로 두고 목적지는 펼칠 때 (눌러서 펼침).
+   탐험 HUD(body.explore, src/ui/exploration.css)는 일과 이름 아래 줄에 거리를 두므로 한 줄로 묶지 않는다 (묶으면 거리가 ▾ 오른쪽으로 떨어졌다, ui:visual 20차) */
+body.mb-touch.mb-land:not(.explore) #hud:not(.xp) #hud-me .hm-a { flex-wrap: nowrap; }
+body.mb-touch.mb-land #hud:not(.xp) #hud-me .hm-a > .hm-p { display: none; }
+body.mb-touch #hud.xp #hud-me > div { white-space: normal; }
 /* 펼친 장소 카드가 길어지면 그 자리의 안내 카드와 말풍선은 잠시 숨기고(9초), 알림은 카드 바로 아래로 (--hudb: src/main.js) */
 body.mb-touch:has(#hud.xp #hud-me:not([hidden])) :is(#ui-coach, #god-vg, #npc-life, #god-wish:not(.min)) { visibility: hidden !important; }
 body.mb-touch.mb-land:has(#hud.xp #hud-me:not([hidden])) :is(#god-wish, #npc-life-btn, #life-pill) { visibility: hidden !important; }
@@ -268,6 +319,13 @@ body.mb-port #npc-prompt {
   box-sizing: border-box; bottom: calc(178px + var(--mb-b)); left: 94px; right: 66px; margin: auto; width: fit-content;
   max-width: calc(100vw - 160px); transform: none; padding: 7px 10px; font-size: 12px; overflow: hidden; text-overflow: ellipsis;
 }
+body.mb-port #npc-prompt:not(.apology) { white-space: normal; overflow-wrap: anywhere; line-height: 1.25; padding: 5px 8px; }
 body.mb-port #npc-prompt.apology b { display: inline-block; max-width: calc(100% - 72px); vertical-align: bottom; overflow: hidden; text-overflow: ellipsis; }
 body.mb-port:has(.ci-prompt[style*="block"]) #npc-prompt { bottom: calc(232px + var(--mb-b)); }
+body.mb-port:has(#npc-life-btn):has(.ci-prompt[style*="block"]) #npc-prompt {
+  left: 120px; max-width: calc(100vw - 186px); font-size: 11.5px; padding: 4px 6px;
+}
 body.mb-land:has(.ci-prompt[style*="block"]) #npc-prompt { bottom: calc(124px + var(--mb-b)); }
+/* 9차: 폰 장소 카드에 지금 할 일 한 줄이 늘 붙어 카드가 한 줄(약 17px) 길다. 그 아래 알림, 안내, 수배 줄도 그만큼 내린다 (속도판이 뜨면 카드가 숨어 그대로) */
+body.mb-touch:has(#hud #hud-me:not([hidden])):not(:has(#speed[style*="block"])) { --mb-stack: calc(72px + var(--mb-t) + var(--mb-wanted, 0px)); }
+body.mb-touch:has(#hud #hud-me:not([hidden])):not(:has(#speed[style*="block"])) #wanted:not([hidden]) { top: calc(72px + var(--mb-t)); }

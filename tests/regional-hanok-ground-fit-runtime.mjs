@@ -18,7 +18,7 @@ globalThis.document = { baseURI: pathToFileURL(PUB).href, createElement: () => (
 globalThis.self ||= globalThis;
 globalThis.ProgressEvent = class { constructor(t, o) { Object.assign(this, o); } };
 globalThis.Request = class { constructor(u) { this.url = String(u); } };
-globalThis.fetch = async u => { let s = String(u?.url || u); s = s.startsWith('file:') ? fileURLToPath(s) : path.join(PUB, s); return fs.existsSync(s) ? new Response(fs.readFileSync(s)) : new Response(null, { status: 404 }); };
+globalThis.fetch = async u => { let s = String(u?.url || u); s = s.startsWith('file:') ? fileURLToPath(s) : path.join(PUB, s.split('?')[0]); return fs.existsSync(s) ? new Response(fs.readFileSync(s)) : new Response(null, { status: 404 }); };
 let lm;
 try {
   const { loadSeoulBootData } = await import('../src/seoul-boot.js');
@@ -35,7 +35,9 @@ try {
   assert.ok(E.every(Boolean), 'six Hahoe entries');
   const c = E[0], pos = { x: c.x, y: 0, z: c.z };
   // 1
+  assert.ok(lm.entries.every(e => !e.nearGroup.parent), 'unloaded landmarks stay out of the scene graph');
   await lm.ensureNear(pos);
+  assert.ok(E.every(e => e.nearGroup.parent === lm.root), 'resident groups join the scene');
   E.forEach((e, k) => { assert.equal(e.nearGroup.name, 'lm-near-' + ids[k]); assert.ok(e.nearLoaded && e.nearGroup.children.some(o => o.isMesh), ids[k] + ' loaded'); });
   for (let f = 0; f < 200 && !E.every(e => e.fit); f++) await new Promise(r => setTimeout(r, 5));
   assert.ok(E.every(e => e.fit && !e.fitErr), 'prepare ran for every near instance: ' + E.map(e => e.fitErr || !!e.fit).join());
@@ -58,6 +60,10 @@ try {
   await run(120);
   assert.deepEqual(E.map(e => e.fitRuns), r2, 'same terrain: no more rewrites');
   console.log(`[PASS] regional-hanok-ground-fit-runtime lm-near Hahoe 1..6: samples > 12 m over the ground ${b0}/${tot} -> ${a1} (no terrain tile) -> ${a2} (terrain +3 m), fitRuns ${r2.join(',')}`);
+  lm.update({ x: 2e6, z: 2e6 }, null, 0);
+  assert.ok(E.every(e => !e.nearGroup.parent && !e.nearLoaded), 'eviction detaches the near group');
+  await lm.ensureNear(pos);
+  assert.ok(E.every(e => e.nearGroup.parent === lm.root && e.nearLoaded), 'returning attaches the model again');
 } finally {
   lm?.dispose();
   for (const [k, v] of Object.entries(keep)) if (v === undefined) delete globalThis[k]; else globalThis[k] = v;

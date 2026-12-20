@@ -4,13 +4,18 @@
 // 옥상 광고판(seoul-rooftop-sign, rooftop-props 슬롯 19, 위치 자체가 절차적 추정) 판면 글자: 그 건물 주변 25m 안 실제 상가 간판 상호 하나(입주 상호라는 근거 없음, 추정)
 //   판면(glb): 로컬 z = 0.5, x ±4.42, y 1.92~5.36. bs: [{ x, y, z, yaw, s }], names: [[x, z, , name], ...] (간판 메시 userData.signInfo)
 export function createRoofBillboards({ atlas, line, legendMesh }, host) {
-  let mesh = null, key = '';
+  let mesh = null, kx = new Int32Array(0), kn = -1, kl = -1;
   const uv = [0, 0, 0, 0];
   return {
     update(bs, names) {
-      const k = bs.map(b => `${b.x | 0},${b.z | 0}`).join() + names.length, H = host();
-      if (k == key) return;
-      key = k;
+      // Same answer as comparing the joined "x,z" list plus names.length, without building strings on every rooftop rebuild
+      const H = host(), n = bs.length;
+      let same = n === kl && names.length === kn;
+      for (let i = 0; same && i < n; i++) same = kx[2 * i] === (bs[i].x | 0) && kx[2 * i + 1] === (bs[i].z | 0);
+      if (same) return;
+      if (kx.length < 2 * n) kx = new Int32Array(2 * n + 64);
+      for (let i = 0; i < n; i++) { kx[2 * i] = bs[i].x | 0; kx[2 * i + 1] = bs[i].z | 0; }
+      kl = n; kn = names.length;
       mesh?.removeFromParent(); mesh?.geometry.dispose(); mesh = null;
       if (!bs.length || !names.length || !H) return;
       const P = [], U = [], I = [], used = new Set();
@@ -112,10 +117,10 @@ export function createBridgeNames({ atlas, line, legendMesh, THREE }, scene) {
 
 // 고층 건물 꼭대기 이름(public/data/tower-names.json, scripts/build-tower-names.mjs, OSM 건물 이름): 폭 14 m 넘는 벽마다 꼭대기 바로 아래 흰 글자(밤에 은은히 빛남)
 //   이름만 데이터, 글자 크기,위치,색은 추정(estimated). 플레이어 1.6 km 안, 250 m 움직일 때마다 다시 만듦, 메시 1개
-// 고층 이름과 함께 송전탑,송전선(power-lines.js), 버스정류장 글자(bus-boards.js), 지상 철도 선로(railways.js), 서울 밖 버스정류장 자리(korea-stops.js), 도시고속도로 출구 표지(exit-signs.js), 국도 노선 번호 표지(route-shields.js), 높이 제한 막대(height-bars.js), 정지,양보 표지(stop-signs.js), 주차 차단기(lift-gates.js), 주차장 입구 표지(parking-entrances.js), 실제 차로 수 차선(lane-paint.js)도 띄운다 (번들 쪽 호출 하나로 묶어 본 번들 크기를 늘리지 않는다)
+// 고층 이름과 함께 송전탑,송전선(power-lines.js), 버스정류장 글자(bus-boards.js), 지상 철도 선로(railways.js), 서울 밖 버스정류장 자리(korea-stops.js), 도시고속도로 출구 표지(exit-signs.js), 국도 노선 번호 표지(route-shields.js), 높이 제한 막대(height-bars.js), 정지,양보 표지(stop-signs.js), 주차 차단기(lift-gates.js), 주차장 입구 표지(parking-entrances.js)도 띄운다 (번들 쪽 호출 하나로 묶어 본 번들 크기를 늘리지 않는다)
 export function createTowerNames(deps, scene, heightAt) {
   const a = towerNames(deps, scene, heightAt);
-  let pw = null, bb = null, rw = null, ks = null, ex = null, rs = null, hb = null, ss = null, lg = null, pe = null, ln = null, me = null, kt = null, dead = 0;
+  let pw = null, bb = null, rw = null, ks = null, ex = null, rs = null, hb = null, ss = null, lg = null, pe = null, me = null, kt = null, dead = 0;
   import('./power-lines.js').then(m => { if (!dead) pw = m.createPowerLines(deps, scene, heightAt); }, () => {});
   import('./bus-boards.js').then(m => { if (!dead) bb = m.createBusBoards(deps, scene); }, () => {});
   import('./railways.js').then(m => { if (!dead) rw = m.createRailways(deps, scene, heightAt); }, () => {});
@@ -125,18 +130,83 @@ export function createTowerNames(deps, scene, heightAt) {
   import('./lift-gates.js').then(m => { if (!dead) lg = m.createLiftGates(deps, scene, heightAt); }, () => {});
   import('./parking-entrances.js').then(m => { if (!dead) pe = m.createParkingEntrances(deps, scene, heightAt); }, () => {});
   import('./height-bars.js').then(m => { if (!dead) hb = m.createHeightBars(deps, scene, heightAt); }, () => {});
-  import('./lane-paint.js').then(m => { if (!dead) ln = m.createLanePaint(deps); }, () => {});
   import('./stop-signs.js').then(m => { if (!dead) ss = m.createStopSigns(deps, scene, heightAt); }, () => {});
   // [BLDG-B] regional metro entrance canopies (metro-entrances.js; it also follows the player by itself)
   import('./metro-entrances.js').then(m => { if (!dead) me = m.createMetroEntrances(deps, scene, heightAt); }, () => {});
   // [BLDG-B] regional KTX station arrivals (ktx-stations.js) watch the regional trains that railways.js runs
   scene.userData.trainsApi = () => rw?.trains;
   // [BLDG-A] V75 drawn track and pier spots for the shot spawn clearance (src/lazy-entry.js)
-  scene.userData.railNear = { track: (x, z, r) => rw?.trackNear?.(x, z, r) || null, piers: (x, z, r) => rw?.piersNear?.(x, z, r) || [], deck: (x, z, r) => rw?.deckNear?.(x, z, r) || null, slab: (x, z) => rw?.slabAt?.(x, z) || null, segs: (x0, z0, x1, z1) => rw?.segs?.(x0, z0, x1, z1) || [], get version() { return rw?.version || 0; } };
+  scene.userData.railNear = { track: (x, z, r) => rw?.trackNear?.(x, z, r) || null, piers: (x, z, r) => rw?.piersNear?.(x, z, r) || [], deck: (x, z, r) => rw?.deckNear?.(x, z, r) || null, slab: (x, z) => rw?.slabAt?.(x, z) || null, segs: (x0, z0, x1, z1) => rw?.segs?.(x0, z0, x1, z1) || [], decks: (x0, z0, x1, z1) => rw?.decks?.(x0, z0, x1, z1) || [], get version() { return rw?.version || 0; } };
   // [BLDG-A] V75 regional KTX station halls (station-halls.js, station-halls.json; it follows the player by itself)
   let sh = null;
   import('./station-halls.js').then(m => { if (!dead) sh = m.createStationHalls(deps, scene, heightAt); }, () => {});
+  // Gwanghwamun winter light festival market (winter-festa.js): only in the festival window of the city news and near the square
+  let wf = null;
+  import('./winter-festa.js').then(m => { if (!dead) wf = m.createWinterFesta(deps, scene, heightAt); }, () => {});
   import('./ktx-stations.js').then(m => { if (!dead) kt = m.createKtxStations(deps, scene, heightAt); }, () => {});
+  // Gangnam-daero media pole screens (media-poles.js, it finds the landmark by itself): moving full colour content on the landmark's own material
+  let mp = null;
+  import('./media-poles.js').then(m => { if (!dead) mp = m.createMediaPoles(scene); }, () => {});
+  // rubbish bags, cardboard and food bins at shop fronts between evening and the overnight collection (night-trash.js)
+  let nt = null;
+  import('./night-trash.js').then(m => { if (!dead) nt = m.createNightTrash(deps, scene); }, () => {});
+  // pad-mounted transformer and switch cabinets on pavements where lines run underground (ground-boxes.js)
+  let gb = null;
+  import('./ground-boxes.js').then(m => { if (!dead) gb = m.createGroundBoxes(deps, scene); }, () => {});
+  // street decoration landmarks: fold pieces that stand on the carriageway, make the remaining posts solid (street-clear.js)
+  let sc = null;
+  import('./street-clear.js').then(m => { if (!dead) sc = m.createStreetClear(deps, scene); }, () => {});
+  // yellow gas risers and meters on villa walls, convex mirrors at alley mouths (alley-life.js)
+  let al = null;
+  import('./alley-life.js').then(m => { if (!dead) al = m.createAlleyLife(deps, scene); }, () => {});
+  // school zone fences, signs and road markings (school-zone.js)
+  let sz = null;
+  import('./school-zone.js').then(m => { if (!dead) sz = m.createSchoolZone(deps, scene); }, () => {});
+  // news stands and shoe repair booths on pavements by subway exits (street-kiosks.js)
+  let kb = null;
+  import('./street-kiosks.js').then(m => { if (!dead) kb = m.createStreetKiosks(deps, scene); }, () => {});
+  // traditional market entrance gates in Seoul (market-gates-seoul.js)
+  let mg = null;
+  import('./market-gates-seoul.js').then(m => { if (!dead) mg = m.createMarketGatesSeoul(deps, scene); }, () => {});
+  // pergolas, exercise yards, benches and edge trees in Seoul's small parks (small-parks-seoul.js)
+  let sp = null;
+  import('./small-parks-seoul.js').then(m => { if (!dead) sp = m.createSmallParksSeoul(deps, scene); }, () => {});
+  // outdoor air conditioner units in front of real shops (shop-ac.js)
+  let acu = null;
+  import('./shop-ac.js').then(m => { if (!dead) acu = m.createShopAc(deps, scene); }, () => {});
+  // plastic tables and parasols in front of convenience stores (conv-tables.js)
+  let cvt = null;
+  import('./conv-tables.js').then(m => { if (!dead) cvt = m.createConvTables(deps, scene); }, () => {});
+  // speed humps in alleys and school zones (speed-humps.js)
+  let shp = null;
+  import('./speed-humps.js').then(m => { if (!dead) shp = m.createSpeedHumps(deps, scene); }, () => {});
+  // designated banner boards on main road pavements (banner-boards.js)
+  let bnb = null;
+  import('./banner-boards.js').then(m => { if (!dead) bnb = m.createBannerBoards(deps, scene); }, () => {});
+  // winter snack stalls by subway exits, in season and open hours (winter-stalls.js)
+  let wst = null;
+  import('./winter-stalls.js').then(m => { if (!dead) wst = m.createWinterStalls(deps, scene); }, () => {});
+  // storm drain grates and manhole covers in the road (road-covers.js)
+  let rcv = null;
+  import('./road-covers.js').then(m => { if (!dead) rcv = m.createRoadCovers(deps, scene); }, () => {});
+  // speed limit signs from the per road limits (speed-signs.js)
+  let ssg = null;
+  import('./speed-signs.js').then(m => { if (!dead) ssg = m.createSpeedSigns(deps, scene); }, () => {});
+  // winter LED strings on shopping street trees in the evening (tree-lights.js)
+  let tlt = null;
+  import('./tree-lights.js').then(m => { if (!dead) tlt = m.createTreeLights(deps, scene); }, () => {});
+  // Seoul Plaza winter skating rink on the lawn, in its season and opening hours (plaza-rink.js)
+  let prk = null;
+  import('./plaza-rink.js').then(m => { if (!dead) prk = m.createPlazaRink(deps, scene, heightAt); }, () => {});
+  // Cheonggyecheon lantern festival: lantern pieces in the stream in the festival window, lit in its hours (cheonggye-lanterns.js)
+  let cgl = null;
+  import('./cheonggye-lanterns.js').then(m => { if (!dead) cgl = m.createCheonggyeLanterns(deps, scene); }, () => {});
+  // plaza planters follow the season: no flowers or potted tree leaves in the bare months (plaza-season.js)
+  let pzs = null;
+  import('./plaza-season.js').then(m => { if (!dead) pzs = m.createPlazaSeason(deps, scene); }, () => {});
+  // lamps under elevated rail viaducts lighting the street below at night (viaduct-lights.js)
+  let vdl = null;
+  import('./viaduct-lights.js').then(m => { if (!dead) vdl = m.createViaductLights(deps, scene); }, () => {});
   // 소품 재배치 한 번에 다섯 모듈을 다 돌리면 한 프레임이 길어지므로 한 프레임에 하나씩 차례로 돌린다
   let q = [], raf = 0;
   const step = () => { raf = 0; const f = q.shift(); if (dead) return; f?.(); if (q.length) raf = requestAnimationFrame(step); };
@@ -144,7 +214,7 @@ export function createTowerNames(deps, scene, heightAt) {
     a.update(px, pz);
     q = [() => pw?.update(px, pz), () => bb?.update(px, pz), () => rw?.update(px, pz), () => ks?.update(px, pz), () => ex?.update(px, pz), () => rs?.update(px, pz), () => hb?.update(px, pz), () => ss?.update(px, pz), () => lg?.update(px, pz), () => pe?.update(px, pz), () => me?.update(px, pz)];
     if (!raf) raf = requestAnimationFrame(step);
-  }, dispose() { cancelAnimationFrame(raf); q = []; dead = 1; a.dispose(); sh?.dispose(); delete scene.userData.railNear; pw?.dispose(); bb?.dispose(); rw?.dispose(); ks?.dispose(); ex?.dispose(); rs?.dispose(); hb?.dispose(); ss?.dispose(); lg?.dispose(); pe?.dispose(); ln?.dispose(); me?.dispose(); kt?.dispose(); scene.userData.trainsApi = null; } };
+  }, dispose() { cancelAnimationFrame(raf); q = []; dead = 1; pzs?.dispose(); prk?.dispose(); cgl?.dispose(); a.dispose(); sh?.dispose(); wf?.dispose(); delete scene.userData.railNear; pw?.dispose(); bb?.dispose(); rw?.dispose(); ks?.dispose(); ex?.dispose(); rs?.dispose(); hb?.dispose(); ss?.dispose(); lg?.dispose(); pe?.dispose(); me?.dispose(); kt?.dispose(); mp?.dispose(); nt?.dispose(); gb?.dispose(); sc?.dispose(); al?.dispose(); sz?.dispose(); kb?.dispose(); mg?.dispose(); sp?.dispose(); acu?.dispose(); cvt?.dispose(); shp?.dispose(); bnb?.dispose(); wst?.dispose(); rcv?.dispose(); ssg?.dispose(); tlt?.dispose(); vdl?.dispose(); scene.userData.trainsApi = null; } };
 }
 function towerNames({ atlas, line, legendMesh }, scene, heightAt) {
   let D = [], mesh = null, key = '', raf = 0;

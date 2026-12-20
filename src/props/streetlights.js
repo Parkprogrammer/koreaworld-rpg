@@ -1,9 +1,11 @@
 // 서울 보도 가로등 + 야간 발광, 상세 Near 간선도로 보도 스냅, 추가 Draw Call ≤ 2
+import { stepPlacement } from '../street-props.js';
 import * as THREE from '../three-ns.js';
 import { pointInPoly } from '../streamer.js';
-import { SEOUL_HERO_LANDMARKS, heroLandmarkExclusion, inHeroLandmarkExclusion, TIME_MACHINE_RECONSTRUCTIONS } from '../districts.js';
+import { SEOUL_HERO_LANDMARKS, heroLandmarkExclusion, heroExclusionIndex, TIME_MACHINE_RECONSTRUCTIONS } from '../districts.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createStreetlightPlacementScratch, placeStreetlights, placeStreetlightsSteps } from './streetlight-placement.js';
+import { typeAttribute } from './prop-kit.js';
 import { warmHidden } from '../zero-hitch.js';
 
 export { placeStreetlights };
@@ -59,14 +61,14 @@ function buildPoleGeometry(tee) {
 export function createPropBlocker({ manifest, streamer, coll }) {
   const { lat, lon, kx, kz } = manifest.origin;
   const toX = v => (v - lon) * kx, toZ = v => (lat - v) * kz;
-  const lms = SEOUL_HERO_LANDMARKS.map(l => heroLandmarkExclusion(l, toX, toZ));
+  const inLm = heroExclusionIndex(SEOUL_HERO_LANDMARKS.map(l => heroLandmarkExclusion(l, toX, toZ)));
   // 캠퍼스 다각형은 상자 먼저 보고 안일 때만 점-다각형 검사
   const camps = (manifest.zones || []).map(z => z.poly).filter(p => p?.length >= 6).map(p => { let a = 1e9, b = -1e9, c = 1e9, d = -1e9; for (let i = 0; i < p.length; i += 2) { a = Mmin(a, p[i]); b = Mmax(b, p[i]); c = Mmin(c, p[i + 1]); d = Mmax(d, p[i + 1]); } return [p, a, b, c, d]; });
   const gates = TIME_MACHINE_RECONSTRUCTIONS.map(g => ({ x: toX(g.lon), z: toZ(g.lat) }));
   const probe = { x: 0, z: 0 };
   // lit: 캠퍼스 존이 내준 간선 차도의 가로등. 캠퍼스 경계 안이라는 이유로는 막지 않는다.
   return (x, z, c = 0.45, lit = false) => {
-    if (!streamer.hasTerrainAt(x, z) || lms.some(l => inHeroLandmarkExclusion(l, x, z, c)) ||
+    if (!streamer.hasTerrainAt(x, z) || inLm(x, z, c) || streamer.korea?.north?.blocked?.(x,z,c) ||
         (!lit && camps.some(([p, a, b, c, d]) => x >= a && x <= b && z >= c && z <= d && pointInPoly(x, z, p))) || gates.some(g => Mabs(x - g.x) < 14 && Mabs(z - g.z) < 6)) return true;
     probe.x = x; probe.z = z;
     return coll.hits ? coll.hits(probe, Mmax(0.45, c)) : !!coll.push(probe, Mmax(0.45, c));
@@ -137,8 +139,11 @@ export function stepTodGlow(uGlow, tod, dt) {
   if (Mabs(t - uGlow.value) < 1e-3) uGlow.value = t;
 }
 
-export function makePoolMesh(maxCount, poolMat, name) {
-  const g = new THREE.PlaneGeometry(2, 2).rotateX(-PI / 2);
+export function makePoolMesh(maxCount, poolMat, name, head = false) {
+  const ground = new THREE.PlaneGeometry(2, 2).rotateX(-PI / 2);
+  // Only the streetlight batch has a second quad per pool. Tag its vertices
+  // with z=2, outside the [-1,1] ground plane. Same depth test and draw.
+  const g = head ? mergeGeometries([ground, new THREE.PlaneGeometry(2, 2).translate(0, 0, 2)]) : ground;
   g.deleteAttribute('uv'); g.deleteAttribute('normal');
   const im = new THREE.InstancedMesh(g, poolMat, maxCount);
   im.name = name; im.count = 0; im.renderOrder = 2; im.visible = false;
@@ -160,10 +165,14 @@ export function createStreetlights({ scene, manifest, heightAt, coverAt, streame
   const TEE_MAX = 64; let tees = null, teeGeo = null;
   const teeMesh = () => { if (!tees) { tees = new THREE.InstancedMesh(teeGeo = buildPoleGeometry(true), mat, TEE_MAX); tees.name = 'streetlights-tee'; tees.count = 0; tees.receiveShadow = true; scene.add(tees); } return tees; };
   const poolMat = makePoolMat(uGlow, TM.led || [1, 0.82, 0.64], TM.lightPoolFrag);
+  // lampVert sends the raised quad in camera coordinates (vP.x > 2).
+  // vW.x then carries a fade under the LED from 68 to 240 m. The
+  // downward light on the ground keeps its own world coordinates.
   // 등마다 바닥 빛 세기를 달리한다(lamp.dim): 평평한 웅덩이라 쓰이지 않는 인스턴스 행렬의 y 축 길이에 세기를 싣는다. 기본 1.
-  poolMat.vertexShader = poolMat.vertexShader.replace('void main(){', 'varying float vK;void main(){vK=1.;').replace('p=instanceMatrix*p;', 'p=instanceMatrix*p;vK=length(instanceMatrix[1].xyz);');
+  poolMat.vertexShader = (TM.lampVert || poolMat.vertexShader).replace('void main(){', 'varying float vK;void main(){vK=1.;').replace('p=instanceMatrix*p;', 'p=instanceMatrix*p;vK=length(instanceMatrix[1].xyz);');
   poolMat.fragmentShader = poolMat.fragmentShader.replace('void main(){', 'varying float vK;void main(){').replace('#include <tonemapping_fragment>', 'gl_FragColor.rgb*=vK;\n#include <tonemapping_fragment>');
-  const { poolGeo, pools } = makePoolMesh(maxCount, poolMat, 'streetlight-pools');
+  const { poolGeo, pools } = makePoolMesh(maxCount, poolMat, 'streetlight-pools', !!TM.lampVert);
+  const head = typeAttribute(poolGeo, maxCount);
   pools.frustumCulled = true;
   // 골목 보안등: 골목 전봇대(street-poles, 35 m 간격 추정 배치)의 약 60%에 작은 빛 웅덩이(밤에만, 같은 재질, Draw Call +1).
   //   서울 이면도로는 전봇대에 보안등을 다는 경우가 많다(위치는 추정, 실측 아님). 전봇대 목록이 바뀔 때만 다시 쓴다.
@@ -200,8 +209,8 @@ export function createStreetlights({ scene, manifest, heightAt, coverAt, streame
     stepJob(sync ? Infinity : 3);
   }
   function stepJob(ms) {
-    const t0 = performance.now(); let r;
-    while (!(r = job.g.next()).done) if (performance.now() - t0 > ms) return;
+    const r = stepPlacement(job.g, ms);
+    if (!r.done) return;
     const { x, z } = job; job = null; apply(r.value, x, z);
   }
   function apply(lamps, x, z) {
@@ -209,7 +218,11 @@ export function createStreetlights({ scene, manifest, heightAt, coverAt, streame
     const od = poolOverlapDims(lamps.map(p => { const [rx, rz] = poolSize(p.c, p.w), k = p.tee ? p.pool || 1 : 1; return p.tee ? { x: p.x, z: p.z, yaw: p.yaw, rx: rx * k, rz: rz * k } : { x: p.hx, z: p.hz, yaw: p.yaw, rx, rz }; }));
     lamps.forEach((p, li) => {
       matrix.makeRotationY(p.yaw).setPosition(p.x, p.y, p.z);
-      if (p.tee && teeCount < TEE_MAX) teeMesh().setMatrixAt(teeCount++, matrix); else poles.setMatrixAt(poleCount++, matrix);
+      const tee = p.tee && teeCount < TEE_MAX;
+      const pole = tee ? teeMesh() : poles, slot = tee ? teeCount++ : poleCount++;
+      pole.setMatrixAt(slot, matrix);
+      pole.poolMesh = pools;
+      (pole.poolSlots ||= [])[slot] = -1;
       const [rx, rz, lift] = poolSize(p.c, p.w);
       let pm = null;
       // T 자형: 두 등이 1 m 남짓 떨어져 있어 빛 웅덩이를 둘 그리면 겹쳐서 두 배로 밝아진다. 기둥 밑에 하나만, 넓게(p.pool 배) 그린다.
@@ -218,11 +231,17 @@ export function createStreetlights({ scene, manifest, heightAt, coverAt, streame
       else pm = tiltPool(p.hx, p.hz, p.yaw, 2.5, lift, rx, rz, POOL_EDGE, 0.16);
       const dm = (p.dim || 1) * od[li];
       if (pm && dm !== 1) { const e = pm.elements; e[4] *= dm; e[5] *= dm; e[6] *= dm; }
-      if (pm && poolCount < maxCount) pools.setMatrixAt(poolCount++, pm);
+      if (pm && poolCount < maxCount) {
+        // The light is above the pole's foundation. A tilted pool is at the
+        // road elevation under the arm. A shared T pool has no central LED.
+        head.array[poolCount] = p.tee ? 0 : p.y + 9.91 - pm.elements[13];
+        pole.poolSlots[slot] = poolCount;
+        pools.setMatrixAt(poolCount++, pm);
+      }
     });
     poles.count = poleCount; placedLamps = lamps; version++; pools.count = poolCount;
     if (tees) { tees.count = teeCount; tees.visible = teeCount > 0; tees.instanceMatrix.needsUpdate = true; tees.computeBoundingSphere(); }
-    poles.instanceMatrix.needsUpdate = pools.instanceMatrix.needsUpdate = true;
+    poles.instanceMatrix.needsUpdate = pools.instanceMatrix.needsUpdate = head.needsUpdate = true;
     poles.computeBoundingSphere(); pools.computeBoundingSphere();
     bx = x; bz = z;
   }

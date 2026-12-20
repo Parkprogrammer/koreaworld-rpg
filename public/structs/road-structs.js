@@ -1,7 +1,15 @@
+import {insideYeoui,yeouiGrade,yeouiPortal} from './yeoui.js';
+import {roadMarkings} from './road-markings.js';
+import {setPaint,deckPaint,neighbourCrossings,forkEdges,CROSSING_FITS,fitCrossings} from './road-paint.js';
 import { prepareRamp, donghoArm, donghoGrade } from './ramp-curves.js';
-import { deckCap, easeGrade, sadangGrade } from './overpass-grades.js';
+import { deckCap, easeGrade, sadangGrade, supportSpan } from './overpass-grades.js';
+import { deckKey, applyProfile } from './deck-profiles.js';
+import grades from './grades.js';
+import { fitPavement } from './pavement.js';
+import { mangwon, mangwonPath, mangwonPortal } from './mangwon.js';
 import { applyHdPaint } from '../traffic-ext/hd-paint.js';
 import { insidePoint, portalRamp } from './tunnel-ends.js';
+import { reset as swReset, strip, zebra } from './sidewalk-corners.js';
 // 워커 전용 입체 도로 구조물: 보행 육교 상판, 계단, 산악 터널 입구, 지하차도 진입로(옹벽)와 상자형 입구
 // (scripts/build-road-structures.mjs가 굽는 public/data/road-structures.bin)
 // Vite 번들 밖 모듈(public/structs): init에 데이터가 있을 때만 워커가 URL로 불러온다.
@@ -20,13 +28,59 @@ const onPart = (x, z, P) => {
 };
 const polyD = (x, z, P) => { let d = 1e9; for (let i = 1; i < P.length; i++) d = min(d, segD(x, z, P[i - 1], P[i])); return d; };
 
-let box, ht, TB, han, curW = [], curIn = () => 0, curV = null;
+let box, ht, TB, han, curIn = () => 0, curV = null;
+let openings;
+
+// Surface ways omit underground segments. Reserve their entrances too,
+// including pedestrian bores. Positions below a deep roof need no cut.
+function overOpening(x,z,pad) {
+  if (!openings) return false;
+  for (const {P,Y,w} of openings) {
+    for (let i=1;i<P.length;i++) {
+      if (segD(x,z,P[i-1],P[i])>w*.5+pad) continue;
+      const [u,v,d]=dir(P[i-1],P[i]);
+      const s=max(0,min(1,((x-P[i-1][0])*u+(z-P[i-1][1])*v)/d));
+      if (ht(x,z)-Y[i-1]-(Y[i]-Y[i-1])*s<pad+2.9) return true;
+    }
+  }
+  return false;
+}
 // 교각 거부 목록(scripts/build-pier-veto.mjs): 기둥 자리가 이웃 청크에만 있는 지상 차도 위인 상판 꼭짓점. 워커는 자기 청크 도로만 알아서 따로 굽는다
 // 램프 끝 높이 상한(scripts/build-deck-ends.mjs): 워커 sk 키(4 m 칸) -> 높이. 땅 끝에서 다리 줄기를 따라 잰 거리 x 기울기라 램프가 한 조각 안에서 급히 솟지 않는다
 const DECK = await fetch(new URL('../data/deck-ends.json', import.meta.url)).then(r => r.ok ? r.json() : {})
   .catch(() => import('node:fs').then(fs => JSON.parse(fs.readFileSync(new URL('../data/deck-ends.json', import.meta.url), 'utf8')))).catch(() => ({}));
 const VETO = await fetch(new URL('../data/pier-veto.json', import.meta.url)).then(r => r.ok ? r.json() : {}).catch(() => ({}));
 // I: 워커 init 자료(structs, tables), box, ht: 워커 전역 함수(지연 모듈이라 순환 import 대신 init 때 받는다)
+// An urban footway (OSM footway or path, class 7) running beside a street within its pavement or forecourt is
+// block paving in Seoul, not asphalt: the worker drew it as a dark alley-asphalt strip down the middle of wide
+// pavements (Hongdae, Yanghwa-ro, 2026-12-19). When 80 % of its points sit within w/2 + 12 m of a parallel ground
+// street (class 4 or lower) of this chunk and none lies in forest cover, it comes back cut into pieces: paved pieces
+// (.p = 1) and the stretches where it crosses a street carriageway, which keep the plain ribbon so zebras and road
+// paint stay on top (alley mouths stay paved: Seoul pavements run on across them). Otherwise false.
+function besideRoad(P, at, dist, dy) {
+  if (P.length < 2 || dy?.[0] != null) return false;
+  const on = [], arc = [0];
+  let n = 0;
+  for (let i = 0; i < P.length; i++) {
+    const a = P[i ? i - 1 : 0], b = P[i ? i : 1], [x, z] = P[i];
+    const dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1;
+    if (i) arc.push(arc[i - 1] + l);
+    if (ht(x, z, 1) % 6 == 1) return false; // forest cover: a trail beside a mountain road stays earth
+    const G = at(x, z);
+    on.push(G.some(g => !g[9] && g[8] <= 4 && dist(x, z, g[0], g[1], g[2], g[3]) < g[4] + .5));
+    if (G.some(g => g[8] <= 4 && !g[9] && Math.abs((g[5] * dx + g[6] * dz) / l) > .9 && dist(x, z, g[0], g[1], g[2], g[3]) < g[4] + 12)) n++;
+  }
+  if (n < .8 * P.length) return false;
+  // a segment is a crossing when an inner end of it is on a carriageway (the path's own ends may meet a kerb)
+  const cross = k => on[k] && k > 0 || on[k + 1] && k + 1 < P.length - 1, out = [];
+  let s = 0;
+  for (let k = 1; k <= P.length - 1; k++) if (k == P.length - 1 || cross(k) != cross(k - 1)) {
+    const piece = P.slice(s, k + 1); piece.arc = (P.arc || 0) + arc[s]; piece.p = cross(s) ? 0 : 1;
+    out.push(piece); s = k;
+  }
+  return out;
+}
+
 export function mk(I, b, h) {
   box = b; ht = h; TB = I.tables; han = I.hanBridges || [];
   const dv = new DataView(I.structs), items = [];
@@ -34,7 +88,9 @@ export function mk(I, b, h) {
     const t = dv.getUint8(o), w = dv.getUint8(o + 1) / 10, m = dv.getUint16(o + 2, true), P = [], Y = [];
     o += 4;
     for (let i = 0; i < m; i++, o += 10) { P.push([dv.getInt32(o, true) / 10, dv.getInt32(o + 4, true) / 10]); Y.push(dv.getInt16(o + 8, true) / 10); }
-    items.push({ t, w, P, Y });
+    let x0=Infinity,z0=Infinity,x1=-Infinity,z1=-Infinity;
+    for (const [x,z] of P) { x0=min(x0,x); z0=min(z0,z); x1=max(x1,x); z1=max(z1,z); }
+    items.push({ t,w,P,Y,x0,z0,x1,z1 });
   }
   // 평지 입구의 산악 터널: 입구에서 덮개가 땅에 묻히는 곳까지는 열린 진입로(type 3)가 그린다. 진입로 땅쪽 끝은 터널 끝점과 같은 자리
   // (scripts/fix-tunnel-cover.mjs). 터널 입구벽과 속은 진입로 안쪽 끝부터
@@ -44,29 +100,93 @@ export function mk(I, b, h) {
   });
   // SM 대입과 같은 작업 안에서 ready를 보내므로 첫 build 전에 준비가 끝난다
   self.postMessage({ type: 'ready' });
-  const f = (ch, ...X) => build(items, ch, X);
+  const ranges=[];
+  let forks, paint, umyeonNorth, crossings;
+  const f = (ch, B, ways, hd, neighbours, dist, nearby) => {
+    ranges.length=0;
+    f.fw = ways && nearby ? (P, dy) => besideRoad(P, nearby, dist, dy) : undefined;
+    swReset(B, ways, ch, TB, ht, hd);
+    forks=hd && ways ? forkEdges(hd,ch) : null;
+    f.cross=ways && neighbours ? neighbourCrossings(neighbours,dist) : undefined;
+    paint=ways && nearby && !forks?.fitted ? roadMarkings(ways,nearby,neighbours,dist,forks?.marks || hd,han) : null;
+    f.paint=forks || paint ? (rp,P,r)=>{
+      forks?.add(P,r,B.p.length/3);
+      if(r.w>=5)paint?.add(B.p.length/3,rp,r);
+      return setPaint(rp,P,r,hd?.paint);
+    } : undefined;
+    if (ways && ch.tx===0 && ch.tz===-1) B.mojeon=true;
+    if (ways && ch.tx===3 && ch.tz===12) {
+      const paint=f.paint, rows=B.jamsu=[];
+      f.paint=(rp,P,r)=>{
+        if (r.o && r.w>7 && (near(P[0],1854.4,6376) || near(P.at(-1),1854.4,6376))) {
+          // ribbon() emits 5 vertices across roads over 16 m, otherwise 3 here.
+          rows.push([B.p.length,rp.length,r.w>16 ? 15 : 9]);
+        }
+        return paint?.(rp,P,r);
+      };
+    }
+    build(items,ch,[B,ways]);
+    if (ch.tx === -13 && ch.tz === 7) yeouiPortal(B,box);
+    crossings=ways && CROSSING_FITS[ch.tx]?.[ch.tz];
+    umyeonNorth=ways && ch.tx===6 && ch.tz===18;
+  };
   f.curve = (r,pts,near) => prepareRamp(r,pts,near,han[15]);
   f.g = (y,d,g,p) => easeGrade(y,d,g,p,han);
   // Code bit 8 covers both expressways on the ground and bridge decks.
   // The worker emits elevated ribbons only after the barrier pass.
   let deckStart;
   f.barriers = (B,...args) => {
+    if (B.jamsu) trimJamsu(B.p,B.jamsu);
+    if (B.mojeon) trimMojeon(B.p);
     barriers(B,...args);
+    forks?.reserve?.(B);
+    f.paint=null;
     deckStart=B.p.length/3;
   };
   // Replace the transfer list entries along with the painted arrays.
   // Sidewalk views are taken by the worker after this step.
-  f.hd = (road, hd, transfers) => {
-    if (!road) return;
+  f.r = (i,n,y) => {
+    if (typeof y==='number' && y<.15 && n>1) ranges.push(i,i+n,y);
+  };
+  f.hd = (road, hd, transfers,tiles,flip) => {
+    if (!road || !hd && !paint && !umyeonNorth && !crossings && !ranges.length) {
+      paint=forks=null;
+      return;
+    }
     const keys = ['pos','norm','col','uv','detail','idx'];
     const old = keys.map(k => road[k].buffer);
-    applyHdPaint(road, hd, deckStart, han);
+    if(crossings) fitCrossings(road,deckStart,crossings);
+    const marks=paint ? paint.finish(road,openings,deckStart) : forks?.marks || hd;
+    const end=road.detail?.length;
+    const cell=tiles?.[0]?.cell;
+    I.observePavement?.(road,ranges,ht,0,end,tiles);
+    const surface=cell && fitPavement(road,ranges,cell,ht,tiles,flip);
+    I.observePavement?.(road,ranges,ht,1,end,tiles);
+    if (marks) applyHdPaint(road,marks,deckStart,han,paint?.removed,surface?.source);
+    paint?.clear(road,deckStart,end);
+    forks?.apply(road);
+    surface?.refresh();
+    if(umyeonNorth) openUmyeon(road,deckStart,end);
+    paint=forks=null;
     for (let i=0; i<keys.length; i++) {
       const b = road[keys[i]].buffer;
       if (old[i] !== b) transfers[transfers.indexOf(old[i])] = b;
     }
   };
-  f.piers = buildPiers; f.p = piers; f.e = k => DECK[k]; f.h = southOverpass; f.cap = deckCap; f.x = P => loop(P) || han[15] && donghoArm(P);
+  f.sw = strip; f.zx = zebra; f.deck = deckPaint;
+  const profiles=I.deckProfiles??grades;
+  f.h = (P,Y,r,crossing) => {
+    // The offline solver must preserve existing local tie-ins and their
+    // neighbours' common endpoints. No array copy in a live worker.
+    const before=I.deckPins && Y.slice();
+    localOverpass(P,Y,r,crossing);
+    if (r.f & 128) {
+      if (before && before.some((h,i)=>h!==Y[i])) I.deckPins.add(deckKey(P,r));
+      const p=profiles[deckKey(P,r)];
+      if (p) applyProfile(P,Y,p);
+    }
+  };
+  f.piers = buildPiers; f.p = piers; f.e = k => DECK[k]; f.cap = deckCap; f.x = P => loop(P) || han[15] && donghoArm(P);
   return f;
 }
 
@@ -281,10 +401,42 @@ function riverJoins(P,Y) {
   return true;
 }
 
-// 한강대교 남단 교차로를 가로지르는 고가차도 두 방향. 지형 평균에 따른
-// 처짐으로 17.5 m 차도 위에 20 m짜리 상판이 걸렸다. 양 끝의 기존 이음 높이를
-// 유지하면서 교차부 노면을 24.9 m로 올린다 (상판 밑 1.38 m 제외 순고 5 m 이상).
-function southOverpass(P, Y, r) {
+// Banpo-daero crosses over the westbound carriageway of Olympic-daero
+// which clears the Jamsu rotary approach below. Heights are game estimates.
+function banpoGrade(P, Y, b) {
+  if (!b) return false;
+  const head=P[0], tail=P.at(-1);
+  const smooth=t=>(t=max(0,min(1,t)),t*t*(3-2*t));
+  if (near(head,1836,6216.8) && near(tail,1618.6,6346.7)) {
+    for (let i=1;i<P.length-1;i++) {
+      const [x,z]=P[i], u=(x-b.x1)*b.uz-(z-b.z1)*b.ux;
+      Y[i]=17.15+(Y[0]-17.15)*smooth((-14-u)/15.5)+.65*smooth((u-12)/53)
+        -2.5*smooth((u-65)/45)+(Y.at(-1)-15.3)*smooth((u-110)/92);
+    }
+    return true;
+  }
+  const north=near(head,1830.2,6254.7) && near(tail,1793.5,6160.9);
+  if (!north && !(near(head,1780.4,6165.9) && near(tail,1816.8,6264.9))) return false;
+  // Ease both carriageways into the middle of their own half of the deck.
+  for (const p of P) {
+    const x=p[0]-b.x1,z=p[1]-b.z1;
+    const d=((north?-7:7)-x*b.uz+z*b.ux)*smooth((x*b.ux+z*b.uz-60)/65);
+    p[0]+=d*b.uz; p[1]-=d*b.ux;
+  }
+  return true;
+}
+
+function localOverpass(P, Y, r, crossing) {
+  if (P[0][0] < -5800 && P[0][0] > -6100 && P[0][1] > 3600 && P[0][1] < 4000 && yeouiGrade(P,Y,r,ht,TB[5][0])) return;
+  if (P.approach) return supportSpan(P, Y, ht, TB[5][0]);
+  // Sinuiju. Keep the carriageway inside the shared railway truss.
+  // w218437324 is 2.33 to 2.52 m off its centre line.
+  if (crossing && r.c === 1 && P.every(([x,z]) => {
+    const a=x-crossing.x, b=z-crossing.z;
+    return abs(a*crossing.c+b*crossing.s)<485 && abs(b*crossing.c-a*crossing.s+2.45)<.48;
+  })) return Y.fill(crossing.y);
+  if (P[0][0]>1750 && P[0][0]<1850 && P[0][1]>6100 && P[0][1]<6300 &&
+      banpoGrade(P,Y,han[13])) return;
   if (han[15] && donghoGrade(P,Y,han[15])) return;
   if (sadangGrade(P, Y, r, ht, TB[5][0])) return;
   if (P[0][0]>-1080 && P[0][0]<-900 && P[0][1]>=5100 && P[0][1]<5230) ichonGrade(P,Y);
@@ -321,6 +473,9 @@ function southOverpass(P, Y, r) {
   if (nodeulJoint(P[b]) && (abs(P[a][0]+2339.3)<.2 || abs(P[a][0]+2245.9)<.2)) {
     return nodeulApproach(P,Y);
   }
+  // 한강대교 남단 교차로를 가로지르는 고가차도 두 방향. 지형 평균에 따른
+  // 처짐으로 17.5 m 차도 위에 20 m짜리 상판이 걸렸다. 양 끝의 기존 이음 높이를
+  // 유지하면서 교차부 노면을 24.9 m로 올린다 (상판 밑 1.38 m 제외 순고 5 m 이상).
   if (!nodeulJoint(P[a]) || abs(P[b][0] + 1712) > 12 || abs(P[b][1] - 6003) > 2) return;
   const [x,z] = P[a], [ux,uz,len] = dir(P[a], P[b]);
   for (let i = 0; i < Y.length; i++) {
@@ -430,6 +585,127 @@ function ichonGrade(P,Y) {
     if(s>380) Y[i]=max(Y[i],ht(...P[i])+.12);
   }
 }
+// The 3 m southern sidewalk of the westbound road projects 65 to 69 cm
+// over the north stairs in gen_mojeongyo.py. Bring its outer edge back
+// to the wall on both the render mesh and the walking collision surface.
+function trimMojeon(p) {
+  const [ux,uz]=dir([103.2,-310.1],[41.1,-313.7]);
+  for(let i=3;i<p.length;i+=3) {
+    const x=p[i];
+    if(x<62 || x>83 || abs(p[i+1]-40)>1) continue;
+    const z=p[i+2];
+    // Check the 5.90 m kerb, the full-width row and its orientation.
+    if(abs(ux*(z+310.1)-uz*(x-103.2)+8.9)>.01 ||
+       abs(p[i-3]-x+3*uz)>.01 || abs(p[i-1]-z-3*ux)>.01) continue;
+    // The stairs begin 6.5 cm from the wall. Match its bearing and
+    // overlap that seam by 6 to 10 mm even in the open upper landing.
+    const slope=.06043, t=(z+303.954-slope*(x-66))/(z-p[i-1]+slope*(p[i-3]-x));
+    for(let j=i;j<i+3;j++) p[j]+=t*(p[j-3]-p[j]);
+  }
+}
+
+// Three southbound surface ribbons meet beside the Jamsu cut. Pin only
+// the inner edge inside the 3.70 to 4.10 m retaining wall, including one row
+// past each end. Interpolate along the same row to keep the road grade.
+function trimJamsu(p,rows) {
+  const [ux,uz,L]=dir([1864.8,6372.3],[1887.2,6430.1]);
+  for (const [start,n,stride] of rows) for (let k=1;k<=n;k++) {
+    const i=start+k*stride-3, x=p[i]-1864.8, z=p[i+2]-6372.3;
+    const s=ux*x+uz*z, d=3.88-(ux*z-uz*x);
+    if (s< -4 || s>L+4 || d<=0) continue;
+    const t=d/(ux*(p[i-1]-p[i+2])-uz*(p[i-3]-p[i]));
+    if (t>0 && t<1) for (let j=i;j<i+3;j++) p[j]+=t*(p[j-3]-p[j]);
+  }
+}
+
+// 우면산터널. 새 북쪽 램프의 두 축은 약 8.5 m 떨어져 있다.
+// 일괄 부여된 11 m 폭을 그대로 그리면 이웃 굴의 벽이 차로까지 들어온다.
+// https://ko.wikipedia.org/wiki/우면산터널 의 왕복 4차로와 유효폭을 참고해
+// 각 굴에 두 차로를 그린다. 도색 폭 6.7 m는 추정치다.
+function umyeon(P) {
+  const p=P.at(-1);
+  if (near(p,3019.2,9305.9) || near(p,3562.3,11328.9)) return 1;
+  return near(P[0],3011.2,9308.9) || near(p,3011.2,9308.9) ? -1 : 0;
+}
+
+// 지상의 바깥 옹벽과 굴 중심선은 그대로 두고, 이웃 차로로 나온 안쪽 벽만
+// 두 축의 중간으로 모은다. 양쪽 갓길에서 폭을 줄여 도색 간격은 유지한다.
+function pairBores(B, start, side, half) {
+  for (let j=start; j<B.p.length; j+=3) {
+    const x=B.p[j], z=B.p[j+2];
+    if (z>9552) continue;
+    const L=3070.1+min((z-9463.2)*57/149.3,(z-9463.2)*13.1/51.2,13.1-(z-9514.4)*.8/33.9);
+    const R=3078.1+min((z-9460.2)*57/149.3,(z-9460.2)*17.7/63,17.7+(z-9523.2)*.9/27);
+    const mid=(L+R)*.5, axis=side>0 ? R : L;
+    const slope=side>0 ? (z<9460.2 ? 57/149.3 : z<9523.2 ? 17.7/63 : .9/27) : (z<9463.2 ? 57/149.3 : z<9514.4 ? 13.1/51.2 : -.8/33.9);
+    const scale=hypot(1,slope), reach=half*scale;
+    const span=side*(axis-mid)+.09, cut=max(0,reach-span);
+    const t=side*(x-axis), w=3.5*scale;
+    const k=min(1,max(0,(abs(t)-w)/(reach-w)));
+    if(t<0) B.p[j]+=side*cut*k;
+  }
+}
+
+// 우면산터널 북쪽. 지상 도로 중심선은 바깥이지만 차도 가장자리가 진입로를
+// 덮어 차가 4 m 위로 올라간다. 7.8 m 램프 양쪽 옹벽 가운데(축에서 4.35 m)를
+// 이은 영역만 뺀다. 횡단보도 대체 판정이 바뀌지 않도록 HD 도색 후에 자른다.
+function openUmyeon(road, deckStart, end) {
+  const P=[[3007.14,9310.45],[3023.26,9304.35],[3080.26,9453.65],[3064.14,9459.75]];
+  const edges=P.map(([x,z],i)=>{
+    const [u,w]=P[(i+1)%4];
+    return p=>(u-x)*(p[1]-z)-(w-z)*(p[0]-x);
+  });
+  const {idx,pos,detail}=road, extra=[], tail=[];
+  const point=i=>[pos[i*3],pos[i*3+2],i];
+  let n=0;
+  for(let i=0;i<idx.length;i+=3){
+    const u=idx[i],v=idx[i+1],w=idx[i+2],d=detail[u],x=pos[3*u],z=pos[3*u+2];
+    // 북쪽 유턴 합류는 교차로가 아니다. 갱문에서 끊기는 자동 횡단보도만 제외한다.
+    // 정밀지도와 OSM 보행선의 pad는 두 번째 색 성분이 0이다.
+    if(d===2 && road.col[3*u+1] && hypot(x-3083,z-9449)<10) continue;
+    // 지상 차도와 그 노면표시만. 구조물, 고가, 인도는 제외한다.
+    const test=d>=2 && (d<10 || u<deckStart || u>=end) && x>2985 && x<3105 && z>9278 && z<9482;
+    let face=test && [point(u),point(v),point(w)];
+    if(!face || edges.some(side=>face.every(p=>side(p)<=0))){
+      idx[n++]=u;idx[n++]=v;idx[n++]=w;continue;
+    }
+    for(const side of edges){
+      const outer=[],inner=[];
+      let prev=face.at(-1),a=side(prev);
+      for(const p of face){
+        const b=side(p);
+        if(a*b<0){
+          const t=b/(b-a), id=detail.length+extra.length;
+          extra.push([p[2],prev[2],t]);
+          inner.push([p[0]+(prev[0]-p[0])*t,p[1]+(prev[1]-p[1])*t,id]);
+          outer.push(id);
+        }
+        if(b<=0)outer.push(p[2]);
+        if(b>=0)inner.push(p);
+        a=b;prev=p;
+      }
+      for(let j=2;j<outer.length;j++)tail.push(outer[0],outer[j-1],outer[j]);
+      if(inner.length<3) break;
+      face=inner;
+    }
+  }
+  road.idx=new Uint32Array(n+tail.length);
+  road.idx.set(idx.subarray(0,n));road.idx.set(tail,n);
+  // 원래 인덱스(보도 오프셋)는 보존. 새 꼭짓점은 같은 면의 높이, UV, 색을 보간.
+  for(const [key,size] of [['pos',3],['norm',3],['col',3],['uv',2],['detail',1]]){
+    const src=road[key], dst=road[key]=new Float32Array(src.length+size*extra.length);
+    dst.set(src);
+    let j=src.length;
+    for(const [a,b,t] of extra)for(let k=0;k<size;k++){
+      const v=dst[a*size+k];
+      dst[j++]=v+(dst[b*size+k]-v)*t;
+    }
+  }
+}
+
+const jamsuMouth = (p,north) => north ? near(p,1818.1,6252.1) : near(p,1864.8,6372.3);
+const jamsuStub = P => near(P[0],1802.1,6211.3) && near(P.at(-1),1824.3,6272.1) ||
+  near(P[0],1861.3,6363.3) && near(P.at(-1),1886.6,6430.4);
 const ichonPortal = p => near(p,-959.7,5187) || near(p,-1037.4,5153.7);
 
 function build(items, ch, [B, ways]) {
@@ -438,9 +714,12 @@ function build(items, ch, [B, ways]) {
   // 땅 위 차도(동네길 이상, 교량 제외) 위에는 육교 기둥을 세우지 않는다
   const onGround = (x, z, pad) => ways.some(r => r.c <= 4 && !r.b && r.pts.some((p, i) => i && segD(x, z, r.pts[i - 1], p) < r.w * .5 + pad));
   const cx0 = ch.tx * 500, cz0 = ch.tz * 500, inCh = p => p[0] >= cx0 && p[0] < cx0 + 500 && p[1] >= cz0 && p[1] < cz0 + 500;
-  const mine = items.filter(it => polyD(cx0 + 250, cz0 + 250, it.P) < 360); // 긴 터널은 점이 멀어도 경로가 지나가면 포함
+  const mine = items.filter(it => it.x1>=cx0-110 && it.x0<=cx0+610 &&
+    it.z1>=cz0-110 && it.z0<=cz0+610 && polyD(cx0 + 250, cz0 + 250, it.P) < 360); // 긴 터널은 점이 멀어도 경로가 지나가면 포함
   const out = [];
-  curW = []; curIn = inCh; // 방음벽(type 6)은 그리지 않는다
+  curIn = inCh;
+  openings=near && mine.filter(it=>it.t===3 || it.t===4 || it.t===8);
+  if (!openings?.length) openings=null;
   const vv = VETO[ch.tx + ',' + ch.tz]; curV = null;
   if (vv) { curV = new Set(); for (let i = 0; i < vv.length; i += 2) curV.add(vv[i] + ',' + vv[i + 1]); }
   if (!mine.length || !near && mine.every(it => it.t != 2)) return;
@@ -450,7 +729,7 @@ function build(items, ch, [B, ways]) {
   // 터널 속 (이 청크에 드는 구간만): 노면,차선, 아래 밝은 타일 벽과 위 어두운 벽, 천장, 천장 양쪽 조명 줄,
   // 바깥 덮개(땅이 천장보다 낮은 곳은 지형 구멍으로 위에서 보인다)
   // 천장은 땅 밑에 둔다(덮개 꼭대기가 땅 위로 솟아 도로와 건물을 덮지 않게): 땅까지 깊이에서 덮개 .7 m를 뺀 높이, 2.9 ~ H m
-  const tube = (P, Y, W, H0) => {
+  const tube = (P, Y, W, H0, um) => {
     const [Q, Hs] = dense(P, Y, 4), h2 = W / 2, runs = [];
     let a = -1;
     for (let i = 1; i <= Q.length; i++) {
@@ -461,12 +740,14 @@ function build(items, ch, [B, ways]) {
     for (const [i0, i1] of runs) {
       const q = Q.slice(i0, i1), h = Hs.slice(i0, i1), H = q.map((p, i) => min(H0, tH(ht(...p) - h[i]))), H6 = H.map(v => v + .6), H26 = H.map(v => max(2.6, v));
       ext(q, h, [[-h2, 0], [h2, 0]], ASP);
-      for (const o of [h2 - .45, .6 - h2]) ext(q, h, [[o - .15, .02], [o, .02]], WHT);
+      for (const o of um ? [-3.275,3.425] : [h2 - .45, .6 - h2]) ext(q, h, [[o - .15, .02], [o, .02]], WHT);
       ext(q, h, [[h2, 0], [h2, 2.6]], TILE); ext(q, h, [[h2, 2.6], [h2, H26]], UPW);
       ext(q, h, [[-h2, H26], [-h2, 2.6]], UPW); ext(q, h, [[-h2, 2.6], [-h2, 0]], TILE);
       ext(q, h, [[h2, H], [-h2, H]], CEIL);
       ext(q, h, [[-h2 - .5, -.5], [-h2 - .5, H6], [h2 + .5, H6], [h2 + .5, -.5]], conc);
-      const L = plen(q), nL = ichonPortal(P[0]) ? 2 : max(1, Math.round((W - 1.1) / 3.5));
+      const jamsu=jamsuMouth(P[0],false);
+      if (jamsu) ext(q,h,[[-.08,.02],[.08,.02]],[.7,.44,.03]);
+      const L = plen(q), nL = jamsu ? 1 : um || ichonPortal(P[0]) ? 2 : max(1, Math.round((W - 1.1) / 3.5));
       for (let s = 4; s < L; s += 8) {
         const [x, z, y, ux, uz] = along(q, h, s);
         const hc = H[min(H.length - 1, Math.round(s / L * (H.length - 1)))];
@@ -526,14 +807,21 @@ function build(items, ch, [B, ways]) {
     const inRamp = (x, z) => ramps.some(({ P, w }) => polyD(x, z, P) < w * .5 + .2 && onPart(x, z, P));
     if (ramps.length) for (const r of ways.slice()) {
       if (r.c > 7 || r.b || r.t || r.pts.length < 2) continue;
+      // The final cross-section at the fork is clipped by openUmyeon.
+      if (r.c===0 && hypot(r.pts[0][0]-3007.8,r.pts[0][1]-9288.1)<.1) continue;
       const D = [r.pts[0]];
       for (let i = 1; i < r.pts.length; i++) { const a = r.pts[i - 1], b = r.pts[i], n = ceil(dir(a, b)[2] / 4); for (let k = 1; k <= n; k++) D.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]); }
-      const ins = D.map(p => inRamp(...p));
+      // The old Jamsu approach starts under the road. Keep only its open end.
+      const exit=ch.tx===3 && ch.tz===12 && r.c===3 && jamsuStub(D) &&
+        ramps.find(r=>jamsuMouth(r.P[0],true));
+      const ins = D.map(p => inRamp(...p) || exit && p[1]>6252 && p[1]<6373);
       if (!ins.includes(true)) continue;
       const runs = []; let cur = [];
       D.forEach((p, i) => { if (!ins[i]) cur.push(p); else { if (cur.length > 1) runs.push(cur); cur = []; } });
       if (cur.length > 1) runs.push(cur);
+      if (exit && runs.length && D[0][1]<6252) runs[0].push(exit.P.at(-1));
       if (!runs.length) { r.c = 9; r.pts = [r.pts[0]]; continue; }
+      if (r.c<=4) r.beforeClip=r.pts;
       r.pts = runs[0];
       for (const q of runs.slice(1)) ways.push({ ...r, pts: q });
     }
@@ -542,8 +830,13 @@ function build(items, ch, [B, ways]) {
   if (near && (ch.tx===-2 || ch.tx===-3) && ch.tz===10) ichonLevels(ways);
   for (const it of mine) {
     const { t, w, P, Y } = it, hw = w * .5;
+
     if (t > 2) {
       if (!near || t == 5) continue;
+      if ((t===4 && mangwon(P[0])) || (t===8 && mangwonPath(P[0]))) {
+        if (inCh(P[0])) mangwonPortal(B,box,ext,P,Y,t===8,ASP);
+        continue;
+      }
       if (t == 8) { pedTube(P, Y, w); continue; }
       if (t == 9) continue;
       if (t == 12) {
@@ -604,9 +897,11 @@ function build(items, ch, [B, ways]) {
       if (t == 7) { const m = [(P[0][0] + P[1][0]) / 2, (P[0][1] + P[1][1]) / 2]; if (inCh(m)) tollPlaza(B, P, Y, w); continue; }
       if (t == 6) continue; // 방음벽은 그리지 않는다 (차로 위에 서거나 꼬이는 버그)
       if (t == 3) {
+        const um=umyeon(P), from=B.p.length;
         // 지하차도 진입로: 판 노면(아스팔트, 차선), 양쪽 옹벽과 땅 위 1 m 방호벽
         if (!inCh(P[0])) continue;
-        const [Q, H] = dense(P, Y, 2), G = Q.map(p => ht(...p)), top = H.map((y, i) => G[i] + 1 - y), gl = H.map((y, i) => G[i] - .3 - y);
+        // 우면산 북단은 일직선의 일정 경사 160 m. 옹벽 윗면만 10 m 지형 격자에 맞춘다.
+        const [Q, H] = dense(P, Y, um && P[0][1]<9460 ? 10 : 2), G = Q.map(p => ht(...p)), top = H.map((y, i) => G[i] + 1 - y), gl = H.map((y, i) => G[i] - .3 - y);
         const ichon=ichonPortal(P[0]);
         if (ichon && P[0][0]<-1000) {
           // 서쪽은 지상 차도 마스크의 여백까지 진입로 포장을 잇는다.
@@ -614,8 +909,14 @@ function build(items, ch, [B, ways]) {
           ext([Q.at(-1),[x+ux,z+uz]], [H.at(-1),H.at(-1)], [[-hw-.3,0],[hw+.3,0]], ASP);
         }
         ext(Q, H, [[-hw - .3, 0], [hw + .3, 0]], ASP);
-        for (const o of [hw - .35, .15 - hw]) ext(Q, H, [[o - .15, .02], [o, .02]], WHT);
-        const nL = ichon ? 2 : max(1, Math.round((w - .7) / 3.4)), L = plen(Q);
+        for (const o of um ? [-3.275,3.425] : [hw - .35, .15 - hw]) ext(Q, H, [[o - .15, .02], [o, .02]], WHT);
+        const lower=jamsuMouth(P[0],true), jamsu=lower || jamsuMouth(P[0],false);
+        if (jamsu) ext(Q,H,[[-.08,.02],[.08,.02]],[.7,.44,.03]);
+        // Taper the retaining wall under the southbound viaduct and
+        // again where the open ramp fans out into the rotary.
+        if (lower) for (let i=0;i<Q.length;i++)
+          top[i]=G[i]-H[i]+min(1,max(-.1,(i-2)*.25),max(-.1,(Q.length-i-3)*.33));
+        const nL = jamsu ? 1 : um || ichon ? 2 : max(1, Math.round((w - .7) / 3.4)), L = plen(Q);
         for (let k = 1; k < nL; k++) {
           const o = -hw + .35 + (w - .7) * k / nL;
           for (let s = 2; s + 3 < L; s += 8) { const [Q2, H2] = dense([along(Q, H, s), along(Q, H, s + 3)].map(a => [a[0], a[1]]), [along(Q, H, s)[2], along(Q, H, s + 3)[2]], 3); ext(Q2, H2, [[o - .07, .02], [o + .07, .02]], WHT); }
@@ -630,19 +931,21 @@ function build(items, ch, [B, ways]) {
           top[i]=G[i]-H[i]+max(-.12,(Q.length-i-15)/3);
         }
         ext(Q, H, [[-hw - .65, gl], [-hw - .65, top], [-hw - .25, top], [-hw - .25, -.15]], conc);
+        if (um) pairBores(B,from,um,hw+.65);
         continue;
       }
       // 지하차도 상자형 입구: 양 끝 각각 [입구, 안쪽]
       for (const [p, q, y] of [[P[0], P[1], Y[0]], [P.at(-1), P.at(-2), Y.at(-1)]]) {
         if (!inCh(p)) continue;
         const [ux, uz] = dir(p, q), g = ht(...p), hb = (s, o, y0, a, h, d, c) => box(B, p[0] + ux * s - uz * o, y0, p[1] + uz * s + ux * o, a, h, d, c, ux, uz, -1);
-        hb(-.4, 0, y + 4.9, .8, max(.6, g + 1 - y - 4.9), w + 1.3, conc);       // 입구 위 면벽(덮개 앞면)
+        hb(-.4, 0, y + 4.9, .8, max(.6, g + (jamsuMouth(p,true) ? 0 : 1) - y - 4.9), w + 1.3, conc);       // 입구 위 면벽(덮개 앞면)
       }
       tube(P, Y, w + .5, 4.9);
       continue;
     }
     if (t == 2) {
       // 터널 입구: 양 끝 각각 [입구, 안쪽 12 m]. 열린 진입로가 붙은 끝은 진입로 안쪽 끝이 입구
+      const um=umyeon(it.P), from=B.p.length;
       let P = it.P, Y = it.Y;
       if (it.op?.[0] || it.op?.[1]) { const L = plen(P); if (L - it.op[0] - it.op[1] < 8) continue; [P, Y] = cut(P, Y, it.op[0], L - it.op[1]); }
       for (const [p, q, y, e] of [[P[0], P[1], Y[0], 0], [P.at(-1), P.at(-2), Y.at(-1), 1]]) {
@@ -650,7 +953,7 @@ function build(items, ch, [B, ways]) {
         const [ux, uz] = dir(p, q), nx = -uz, nz = ux, W = w + 1.2, H = 6.4, at = (s, o) => [p[0] + ux * s + nx * o, p[1] + uz * s + nz * o];
         const hb = (s, o, y0, a, h, d, c) => { const [x, z] = at(s, o); box(B, x, y0, z, a, h, d, c, ux, uz, -1); };
         // 열린 진입로 끝: 산 입구벽 대신 상자형 입구(지하차도처럼 덮개 앞면만, 땅 위 1 m까지)
-        if (it.op?.[e]) { const g = ht(...p), hc = tH(g - y); hb(-.4, 0, y + hc, .8, max(.6, g + 1 - y - hc), W + .6, conc); continue; }
+        if (it.op?.[e]) { const g = ht(...p), hc = tH(g - y); hb(-.4, 0, y + hc, .8, max(.6, g + 1 - y - hc), um && p[1]<9460 ? 8.9 : W + .6, conc); continue; }
         hb(-.3, 0, y + H, 1.4, 3.6, W + 9, conc);                  // 상부 면벽
         for (const s of [1, -1]) hb(-.3, s * (W / 2 + 2.25), y - 1.5, 1.4, H + 1.5, 4.5, conc); // 좌우 면벽
         hb(7, 0, y + H - .2, 13, 1.4, W + 2, TB[8]);               // 갱문 후드 지붕
@@ -658,7 +961,8 @@ function build(items, ch, [B, ways]) {
         if (!near) hb(7.4, 0, y - .5, 13.2, H + .3, W, dark); // 먼 곳은 어두운 갱 안
         else for (const s of [1, -1]) hb(-1.1, s * (W / 2 - .6), y + H - .9, .2, .35, .9, [.9, .78, .4]); // 입구 조명
       }
-      if (near) tube(P, Y, w + 1.2, 6.1);
+      if (near) tube(P, Y, w + 1.2, 6.1, um);
+      if (um && (ch.tz===19 || ch.tz===18)) pairBores(B,from,um,hw+1.1);
       continue;
     }
     if (!near || !inCh(P[0])) continue;
@@ -748,10 +1052,11 @@ function barriers(B, ways, nbHit, ramps, profileFor, grid25, eAt) {
       path.push(b);
     }
     const l = r.flags >> 5 & 3; // RFLAG_LAYER_MASK
-    const ys = profileFor({c:r.c, f:r.flags, x:true, l, dh:l === 3 ? 0 : TB[17][1][l]}, path)?.[0];
+    const ys = profileFor({c:r.c, w:r.w, f:r.flags, x:true, l, dh:l === 3 ? 0 : TB[17][1][l]}, path)?.[0];
     return {path, ys};
   }
   function joins(x, z, p, nx, nz, hw) {
+    if (overOpening(x,z,1.2)) return true;
     if (nbHit(x, z, 1.2, [p[0], p[1], nz, -nx, hw])) return true;
     const near = y => y != null && abs(y - ht(x,z)) < 1.65;
     for (const s of eAt(x,z)) if (near(deckAt(x,z,1.2,...s))) return true;
@@ -767,7 +1072,7 @@ function barriers(B, ways, nbHit, ramps, profileFor, grid25, eAt) {
   medianBarriers(B, ways, curIn, joins);
 }
 export function medianBarriers(B, ways, inCh, joins) {
-  const hw0 = ways.filter(r => r.c == 0 && !r.b && !r.ys && r.pts.length > 1);
+  const hw0 = ways.filter(r => r.c == 0 && !r.b && !r.ys && !r.t && r.pts.length > 1);
   if (!hw0.length) return;
   const others = ways.filter(r => r.c <= 7 && !r.ys && r.pts.length > 1);
   for (const q of others) { let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (const [x, z] of q.pts) { x0 = min(x0, x); x1 = max(x1, x); z0 = min(z0, z); z1 = max(z1, z); } const e = q.w * .5 + 1.3; q.bb = [x0 - e, z0 - e, x1 + e, z1 + e]; }
@@ -872,18 +1177,19 @@ function buildPiers(B, P, ys, w, wi, eAt, hanHit, onGround) {
   }, onGround);
 }
 function piers(B, P, ys, w, openFn, onGround) {
-  if (curW.length) deckWalls(B, P, ys, w);
   const conc = TB[8], cap = TB[8].map(v => min(1, v * 1.08)), brg = [.16, .16, .17];
   for (let i = 1, acc = 0, nextP = 18; i + 1 < P.length; i++) {
     acc += dir(P[i - 1], P[i])[2];
     const [px, pz] = P[i];
     if (acc < nextP || ys[i] - ht(px, pz) < 3.4) continue;
     nextP = acc + 32;
+    if (insideYeoui(px,pz)) continue;
     // Never plant an expressway pier on either line 7 track.
     if (px>7750 && px<8130 && pz>3070 && pz<4030 &&
         abs((px-7443.7)*.94192+(pz-4939.5)*.33583 - (cdStation(P[i])*.01-3))<7) continue;
     const [ux, uz] = dir(P[i - 1], P[i + 1]), nx = -uz, nz = ux, capY = ys[i] - 2.45, two = w > 16, cols = two ? [-w * .22, w * .22] : [0];
     const op = (x, z) => openFn(x, z, capY, nz, -nx, 1);
+    if (openings && cols.some(o=>overOpening(px+nx*o,pz+nz*o,1.65))) continue;
     // 기둥은 아래 차도(지상 도로 c<=4) 위에 세우지 않는다. 기둥 둘짜리(넓은 상판)도 기둥마다 본다 (서울로7017 아래 차로 한가운데 기둥)
     if (curV?.has(Math.round(px * 2) + ',' + Math.round(pz * 2)) || op(px, pz) || (two ? cols.some(co => onGround?.(px + nx * co, pz + nz * co, 1.4)) : onGround?.(px, pz, 1.4))) continue;
     // 코핑: 윗면 폭 W, 아래 기둥 쪽으로 좁아짐 (높이 1.5 m, 깊이 1.9 m)
@@ -898,46 +1204,5 @@ function piers(B, P, ys, w, openFn, onGround) {
       const foot = (cover===3 || cover===6) && cx>-5700 && cx<-2000 && cz>1900 && cz<5100 ? min(bed,3.2) : bed;
       column(B, cx, cz, two ? .85 : 1.05, foot - 2.5, capY - .3, conc);
     }
-  }
-}
-
-// 방음벽: 3 m 간격 H형강 기둥, 아래 1.4 m 금속 흡음판(회녹색), 위는 투명판 느낌의 옅은 청회색, 맨 위 마감대
-// Q, H: 벽 선과 바닥 높이, h: 높이
-const NW_LOW = [.4, .47, .45], NW_UP = [.6, .7, .76], NW_POST = [.22, .23, .25];
-function noiseWall(B, Q, H, h) {
-  if (Q.length < 2) return;
-  const [D, Hd] = dense(Q, H, 3);
-  extrude(B, D, Hd, [[-.09, 0], [-.09, 1.4], [.09, 1.4], [.09, 0]], NW_LOW);
-  extrude(B, D, Hd, [[-.05, 1.4], [-.05, h], [.05, h], [.05, 1.4]], NW_UP);
-  extrude(B, D, Hd, [[-.1, h], [-.1, h + .15], [.1, h + .15], [.1, h]], NW_POST);
-  for (let i = 0; i < D.length; i++) { const [ux, uz] = dir(D[max(0, i - 1)], D[min(D.length - 1, i + 1)]); box(B, D[i][0], Hd[i] - .3, D[i][1], .22, h + .4, .3, NW_POST, ux, uz, -1); }
-}
-// 조건 ok인 점이 이어지는 구간 중 이 청크에 드는 선분들만 (선분 중점 기준)
-function wallRuns(P, Y, ok, inCh) {
-  const runs = []; let q = [], y = [];
-  const flush = () => { if (q.length > 1) runs.push([q, y]); q = []; y = []; };
-  for (let i = 1; i < P.length; i++) {
-    const good = ok(Y[i - 1]) && ok(Y[i]) && inCh([(P[i][0] + P[i - 1][0]) / 2, (P[i][1] + P[i - 1][1]) / 2]);
-    if (!good) { flush(); continue; }
-    if (!q.length) { q.push(P[i - 1]); y.push(Y[i - 1]); }
-    q.push(P[i]); y.push(Y[i]);
-  }
-  flush();
-  return runs;
-}
-// 고가 상판 위 방음벽: 교각 고리에서 상판(P, ys)마다, 그 상판 반폭 + 3.5 m 안의 상판 표시 점을 상판 높이에 얹는다
-function deckWalls(B, P, ys, w) {
-  for (const it of curW) {
-    if (!it.Y.some(y => y < -900)) continue;
-    const Y = it.P.map((p, i) => {
-      if (it.Y[i] > -900) return -1e9;
-      let bd = w / 2 + 3.5, by = -1e9;
-      for (let k = 1; k < P.length; k++) {
-        const a = P[k - 1], b = P[k], dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz, t = l2 ? max(0, min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / l2)) : 0, d = hypot(p[0] - a[0] - dx * t, p[1] - a[1] - dz * t);
-        if (d < bd) { bd = d; by = ys[k - 1] + (ys[k] - ys[k - 1]) * t; }
-      }
-      return by;
-    });
-    for (const [Q, H] of wallRuns(it.P, Y, y => y > -1e8, curIn)) noiseWall(B, Q, H, it.w);
   }
 }

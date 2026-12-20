@@ -47,6 +47,9 @@ const edges = points.map(([a, b], i) => {
   const [c, d] = points[(i + 1) % points.length];
   return [a, b, c-a, d-b];
 });
+const officeLength = Array(38).fill(0), floorHeight = (h - .14 - 4.5 - 8.7)/38;
+const blueFloors = new Set();
+let warm = 0, cool = 0, slim = 0, lamps = 0;
 let tris = 0, draws = 0, extent = 0;
 function check(u, v) {
   let nearest = Infinity, inside = false;
@@ -67,6 +70,8 @@ for (const node of root.listNodes()) for (const prim of node.getMesh().listPrimi
     const at = k => matrix[k] * p[0] + matrix[k+4] * p[1] + matrix[k+8] * p[2] + matrix[k+12];
     return [x + at(0), at(1), z + at(2)];
   };
+  const lights = prim.getMaterial().getEmissiveFactor()[0] > 0;
+  const rgb = prim.getAttribute('COLOR_0');
   draws++;
   tris += prim.getIndices().getCount()/3;
   // Every quad has two vertical sides. Test the full span at half-metre
@@ -74,11 +79,31 @@ for (const node of root.listNodes()) for (const prim of node.getMesh().listPrimi
   for (let i = 0; i < pos.getCount(); i += 4) {
     const [u, base, v] = point(i), [u1, top, v1] = point(i+2);
     assert.ok(base >= 4.75 && top > base && top < h, 'panel across entrance or above roof');
-    const n = Math.ceil(2 * Math.hypot(u1-u, v1-v));
+    const length = Math.hypot(u1-u, v1-v);
+    const [red, , blue] = rgb.getElement(i+1, []);
+    const floor = Math.floor((base-8.7) / floorHeight);
+    if (lights) {
+      lamps++;
+      assert.ok(floor >= 0 && floor < officeLength.length, 'lights outside the office storeys');
+      officeLength[floor] += length;
+      if (top-base < 1.05) slim++;
+      if (red > blue*1.5) warm++;
+      if (blue > red*1.25) cool++;
+    } else if (floor >= 0 && floor < 36 && v < z-45 && red < .3 && blue > .6 && blue > red*3) {
+      blueFloors.add(floor);
+    }
+    const n = Math.ceil(2 * length);
     assert.ok(n > 0);
     for (let j = 0; j <= n; j++) check(u + (u1-u)*j/n, v + (v1-v)*j/n);
   }
 }
+// The distributed strips create two light bands above Bongeunsa-ro.
+const mean = lo => officeLength.slice(lo,lo+4).reduce((a,b)=>a+b)/4;
+const middle = mean(11), quiet = mean(19), upper = mean(31);
+console.log('[ASEM lighting]', { middle, quiet, upper, warm, cool, slim, blueFloors: blueFloors.size });
+assert.ok(middle > 1.35*quiet && upper > 1.35*quiet && quiet > 0, 'missing office clusters');
+assert.ok(warm > lamps*.1 && cool > warm && slim > lamps*.8, 'ceiling lights lost size or colour contrast');
+assert.ok(blueFloors.size >= 28, 'north corner lost its blue return');
 const packed = gzipSync(bytes).length;
 assert.ok(draws === 2 && tris < 10000 && bytes.length <= 365 * 1024 && packed < 150 * 1024);
 console.log('[PASS] ASEM Tower', { tris, draws, bytes: bytes.length, packed, extent });

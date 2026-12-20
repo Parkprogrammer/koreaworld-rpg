@@ -3,9 +3,10 @@
 import fs from 'node:fs';
 import { decodeChunk, RFLAG_ONEWAY, RFLAG_BRIDGE } from '../src/chunk-decode.js';
 const dir = new URL('../public/chunks/', import.meta.url);
-const file = new URL('../src/traffic/roundabouts.json', import.meta.url);
+const file = new URL('../public/data/traffic-meta.json', import.meta.url);
+const traffic = JSON.parse(fs.readFileSync(file, 'utf8'));
 const { mapRoads } = JSON.parse(fs.readFileSync(new URL('manifest.json', dir)));
-const rings = new Map();
+const rings = new Map(), outgoing = new Map();
 const endpoint = (q, end) => end ? q.slice(-2) : q.slice(2, 4);
 const same = ([x, z], [a, b]) => Math.hypot(x - a, z - b) < 1.3;
 for (const name of fs.readdirSync(dir).sort()) {
@@ -15,10 +16,13 @@ for (const name of fs.readdirSync(dir).sort()) {
   for (const { c, w, flags, pts } of decodeChunk(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)).roads) {
     if (c > 2 || !(flags & RFLAG_ONEWAY) || flags & RFLAG_BRIDGE || pts.length < 4) continue;
     const p = Array.from(pts, x => Math.round(x * 10) / 10);
-    if (Math.hypot(p[0] - p.at(-2), p[1] - p.at(-1)) > 110) continue;
     const a = p.slice(0, 2).join(), z = p.slice(-2).join();
+    const row = { a, z, road: [c, +w.toFixed(1), ...p], tile:name };
+    if (!outgoing.has(a)) outgoing.set(a, []);
+    outgoing.get(a).push(row);
+    if (Math.hypot(p[0] - p.at(-2), p[1] - p.at(-1)) > 110) continue;
     if (!graph.has(a)) graph.set(a, []);
-    graph.get(a).push({ a, z, road: [c, +w.toFixed(1), ...p] });
+    graph.get(a).push(row);
   }
   function visit(path) {
     const end = path.at(-1).z, start = path[0].a;
@@ -62,8 +66,34 @@ for (const name of fs.readdirSync(dir).sort()) {
   }
   for (const rows of graph.values()) for (const r of rows) visit([r]);
 }
-const out = JSON.stringify([...rings.values()]) + '\n';
+// Some outbound carriageways continue across a chunk boundary. Restore
+// only a single unambiguous forward continuation to a mapped road.
+for (const [, links, ...arcs] of rings.values()) {
+  const circle = new Set(arcs.map(q => q.slice(3,5).join()));
+  for (const k of circle) for (const a of outgoing.get(k) || []) {
+    const next = outgoing.get(a.z);
+    if (circle.has(a.z) || next?.length !== 1) continue;
+    const b = next[0], p = a.road, q = b.road;
+    if (a.tile === b.tile || circle.has(b.z) || p[0] !== q[0] || p[1] !== q[1]) continue;
+    if ((p.at(-2)-p.at(-4))*(q[4]-q[2]) + (p.at(-1)-p.at(-3))*(q[5]-q[3]) <= 0) continue;
+    const from = endpoint(p), mid = endpoint(q), to = endpoint(q, true);
+    if (!mapRoads.some(r => same(endpoint(r), to)) || mapRoads.some(r =>
+      same(endpoint(r), mid) || same(endpoint(r, true), mid) ||
+      same(endpoint(r), from) && same(endpoint(r, true), to))) continue;
+    links.push({ exit: [...p, ...q.slice(4)] });
+  }
+}
+// These four arcs belong to the local street pack. Their map indices
+// guard against loading an isolated circle when only arterials are present.
+const data=name=>JSON.parse(fs.readFileSync(new URL('../data/'+name+'.json',dir)));
+const side=data('side-roads'), linked=data('road-links'), tunnels=data('tunnel-roads');
+const arcs=side.roads.slice(-4), first=mapRoads.length+tunnels.length+linked.roads.length+side.roads.length-4;
+if(arcs[0][2]!==-7124.4 || !side.ow.endsWith('1111') ||
+  !arcs.every((p,i)=>p[0]===4 && same(p.slice(-2),arcs[(i+1)%4].slice(2,4))))
+  throw Error('Rebuild Mangwon connections with scripts/build-side-roads.mjs');
+rings.set('mangwon',[11,[],...arcs.map((p,i)=>[first+i,...p])]);
+const out = JSON.stringify([...rings.values()]);
 console.log('Seoul roundabouts', rings.size, out.length);
 if (process.argv.includes('--check')) {
-  if (fs.readFileSync(file, 'utf8') !== out) throw Error('Rebuild with node scripts/build-roundabouts.mjs');
-} else fs.writeFileSync(file, out);
+  if (JSON.stringify(traffic.roundabouts) !== out) throw Error('Rebuild with node scripts/build-roundabouts.mjs');
+} else fs.writeFileSync(file, JSON.stringify({ ...traffic, roundabouts: [...rings.values()] }));

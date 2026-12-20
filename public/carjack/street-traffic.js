@@ -53,6 +53,10 @@ export function createStreetTraffic() {
       // 굽은 길은 곡선 속도(e.vc, traffic-ext/regional.js curveKmh)까지
       let v = min(e.vl || FREE[c], e.vc || 1e9) + min(1.5, (ag._b - 13) * 0.5);
       // 지방 고속도로(법정 100)에서 대형 화물, 특수, 건설기계는 80 km/h (도로교통법 시행규칙 제19조 1항 3호)
+      // 다음 길이 더 느리면(제한속도, 곡선) 길이 바뀌는 순간 브레이크를 밟지 않고 1.5 m/s²로 미리 줄인다(추정).
+      // 예전에는 간선이 바뀌는 프레임에 목표 속도가 한 번에 내려가 10 m/s² 넘게 급제동했다(traffic-natural brake).
+      const nx = ag.nx;
+      if (nx && nx !== e) { const vn = min(nx.vl || FREE[Math.min(4, Math.max(0, nx.c | 0))], nx.vc || 1e9) + min(1.5, (ag._b - 13) * 0.5); if (vn < v) v = min(v, Math.sqrt(vn * vn + 3 * max(0, e.L - m[0]))); }
       if (e.kr && !e.c && HEAVY.has(ag.kind)) v = min(v, HEAVY_V);
       if (ag._ps) { ag.maxSpeed = max(1.2, min(v, Math.sqrt(3 * max(0, ag._ps - m[0])))); continue; }
       if (ag.isBus) v = min(v, 16);
@@ -70,6 +74,7 @@ export function createStreetTraffic() {
   // 경찰 단속: 순찰 중인 경찰차가 가끔 같은 길 앞차를 길가에 세우고 뒤에 붙어 서서 경광등과 비상등을 켠다(30~40초). 빈도는 추정.
   const pulls = new Set();
   let pullT = 0;
+  // 고속도로(c0)에는 갓길이 없어 차로 한가운데 세우게 되므로 단속하지 않는다 (갓길 정차는 단순화로 뺌)
   function stops(tr, dt) {
     for (const q of pulls) {
       const { pc, car, e, n1, n2 } = q, done = () => { pulls.delete(q); pc._ps = car._ps = 0; pc.hl = car.hl = null; };
@@ -86,7 +91,7 @@ export function createStreetTraffic() {
     const P = G().st?.pos;
     if (!P || pulls.size || tr.wanted?.level > 0 || tr.wanted > 0) return;
     for (const pc of tr.agents) {
-      if (!pc.police || !pc.active || !pc.edge || pc.pursuit || pc.sr || pc.edge.ys || pc.motion[2] > 0 || hash(pc.slot, floor(clock)) > 0.04) continue;
+      if (!pc.police || !pc.active || !pc.edge || !pc.edge.c || pc.pursuit || pc.sr || pc.edge.ys || pc.motion[2] > 0 || hash(pc.slot, floor(clock)) > 0.04) continue;
       const e = pc.edge, pm = pc.motion;
       if ((pm[4] - P.x) ** 2 + (pm[6] - P.z) ** 2 > 160000 || e.L - pm[0] < 90) continue;
       const car = tr.agents.find(a => a !== pc && a.active && a.edge === e && !a.isBus && !a.emg && !a.police && !a.hl && !a._ps && a !== tr.riding?.agent && a.motion[2] <= 0 && a.motion[0] - pm[0] > 8 && a.motion[0] - pm[0] < 40);
@@ -206,20 +211,20 @@ export function createStreetTraffic() {
   // 실제로 지나는 노선 중 차체 색이 맞는 것, 이름은 종류(간선, 지선 등), 배차 간격은 그 노선의 실제 배차(분). 없으면 아래 OSM route_ref 로
   const COLC = { blue: 0, red: 1, green: 2, yellow: 3 };
   let RB = null, rbAsk = 0;
+  const EST_BUS = '시내버스 (노선 추정)';
   function busRoutesReal(tr, P) {
     for (const ag of tr.agents) {
-      if (!ag.isBus || !ag.active || catOf(ag) < 0 || tr.riding?.lineNo === ag.lineNo) continue;
+      if (!ag.isBus || !ag.active || ag.edge?.kr || catOf(ag) < 0 || tr.busTrip?.bus === ag) continue;
       const c = catOf(ag), x = ag.motion[4], z = ag.motion[6];
-      if ((x - P.x) ** 2 + (z - P.z) ** 2 > 4e6 || (x - ag._rtX) ** 2 + (z - ag._rtZ) ** 2 < 2.25e6) continue;
-      ag._rtX = x; ag._rtZ = z;
-      for (const r of [300, 800]) {
-        const got = new Map();
-        for (const [, st] of RB.near(x, z, r)) for (const q of st.routes) if (COLC[q.color] === c) got.set(q.no, q);
-        if (!got.size) continue;
-        const a = [...got.values()].sort((p, q) => (p.no < q.no ? -1 : 1)), q = a[floor(hash(ag.slot, ag.spawnN) * a.length)];
-        ag.lineNo = q.no; ag.lineName = q.kind; if (q.term) ag.headwayMin = q.term;
-        break;
-      }
+      // 20차: OSM 경로와 같은 규칙 (250 m 안 정류소를 지나는 노선만, 없으면 번호 없이 노선 추정)
+      if (ag._rtS === ag.spawnN && (x - ag._rtX) ** 2 + (z - ag._rtZ) ** 2 < 2500) continue;
+      ag._rtX = x; ag._rtZ = z; ag._rtS = ag.spawnN;
+      const got = new Map();
+      for (const [, st] of RB.near(x, z, 250)) for (const q of st.routes) if (COLC[q.color] === c) got.set(q.no, q);
+      if (got.has(ag.lineNo)) continue;
+      if (!got.size) { ag.lineNo = ''; ag.lineName = EST_BUS; continue; }
+      const a = [...got.values()].sort((p, q) => (p.no < q.no ? -1 : 1)), q = a[floor(hash(ag.slot, ag.spawnN) * a.length)];
+      ag.lineNo = q.no; ag.lineName = q.kind; if (q.term) ag.headwayMin = q.term;
     }
   }
   function busRoutes(tr, P) {
@@ -231,24 +236,25 @@ export function createStreetTraffic() {
     for (let i = 0; i < rtIdx.length; i += 2) if (Math.abs(rtIdx[i] - gx) <= 1 && Math.abs(rtIdx[i + 1] - gz) <= 1) want.add(rtIdx[i] + '_' + rtIdx[i + 1]);
     for (const k of want) if (!RTT.has(k)) { RTT.set(k, null); fetch(new URL(`busb/b_${k}.json`, document.baseURI)).then(r => r.json()).then(o => { RTT.set(k, o); Object.assign(RT, o); }, () => {}); }
     for (const [k, o] of RTT) if (!want.has(k) && o) { RTT.delete(k); for (const c in o) delete RT[c]; }
+    // 20차 비평: 노선 번호가 지도와 맞지 않았다 (노원구의 740번, 홍대입구역의 5516번). 정류장 자료(OSM route_ref)에서 그 노선이 250 m 안
+    //   정류장에 서는 버스만 실제 번호를 달고, 50 m 갈 때마다(그리고 새로 나타날 때) 다시 본다 (늦어도 300 m 안). 지금 번호가 둘레 노선에 있으면 그대로,
+    //   아니면 둘레 노선 가운데 하나, 둘레에 맞는 노선이 없으면 번호 없이 '시내버스 (노선 추정)'. 플레이어가 탄 버스는 그대로
+    const ready = [...RTT.values()].every(Boolean);
     for (const ag of tr.agents) {
-      if (!ag.isBus || !ag.active || catOf(ag) < 0 || tr.riding?.lineNo === ag.lineNo) continue;
+      if (!ag.isBus || !ag.active || ag.edge?.kr || catOf(ag) < 0 || tr.busTrip?.bus === ag) continue;
       const c = catOf(ag), x = ag.motion[4], z = ag.motion[6];
-      // 마지막으로 고른 자리에서 1.5 km 안이면 그대로(다시 나타나거나 순간이동하면 새로 고른다)
-      if ((x - P.x) ** 2 + (z - P.z) ** 2 > 4e6 || (x - ag._rtX) ** 2 + (z - ag._rtZ) ** 2 < 2.25e6) continue;
-      for (const r of [300, 800]) {
-        const got = new Set(), cx = floor(x / 1000), cz = floor(z / 1000);
-        for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const st of RT[(cx + i) + ',' + (cz + j)] || []) {
-          if (!st[4] || (st[0] - x) ** 2 + (st[1] - z) ** 2 > r * r) continue;
-          for (const q of st[4].split(';')) { const t = q.trim(); if (RCAT[c][0].test(t)) got.add(t); }
-        }
-        if (!got.size) continue;
-        const a = [...got].sort();
-        ag.lineNo = a[floor(hash(ag.slot, ag.spawnN) * a.length)]; ag.lineName = RCAT[c][1]; ag._rtX = x; ag._rtZ = z;
-        break;
+      if (ag._rtS === ag.spawnN && (x - ag._rtX) ** 2 + (z - ag._rtZ) ** 2 < 2500) continue;
+      const got = new Set(), cx = floor(x / 1000), cz = floor(z / 1000);
+      for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const st of RT[(cx + i) + ',' + (cz + j)] || []) {
+        if (!st[4] || (st[0] - x) ** 2 + (st[1] - z) ** 2 > 62500) continue;
+        for (const q of st[4].split(';')) { const t = q.trim(); if (RCAT[c][0].test(t)) got.add(t); }
       }
-      // 정류장 타일이 다 왔는데도 근처에 맞는 노선이 없으면 다시 찾지 않는다
-      if (ag._rtX !== x && [...RTT.values()].every(Boolean)) { ag._rtX = x; ag._rtZ = z; }
+      if (!got.size && !ready) continue; // 정류장 타일을 받는 중
+      ag._rtX = x; ag._rtZ = z; ag._rtS = ag.spawnN;
+      if (got.has(ag.lineNo)) continue;
+      const a = [...got].sort();
+      if (a.length) { ag.lineNo = a[floor(hash(ag.slot, ag.spawnN) * a.length)]; ag.lineName = RCAT[c][1]; }
+      else { ag.lineNo = ''; ag.lineName = EST_BUS; }
     }
   }
   // 회전 금지(data/turn-bans.json, OSM 회전 제한 via Overture, scripts/fetch-overture-turn-bans.py + build-turn-bans.mjs):
@@ -306,12 +312,12 @@ export function createStreetTraffic() {
     }, () => {});
   }
   // 운전 중 제한속도 표지(속도계 위): 차 위치에서 가장 가까운 간선(30 m 안)의 제한속도. OSM 값이 아니면 '추정'을 붙인다.
-  let bEl = null, bT = 0, bG = null, bN = 0, bK = '';
+  let bEl = null, bT = 0, bG = null, bN = 0, bK = '', limNow = 0;
   function limBadge(tr, P, dt) {
     if ((bT -= dt) > 0) return;
     bT = 0.4;
     const st = G().st;
-    if (st?.mode !== 'drive' || !st.car?.pos) { if (bEl) bEl.style.display = 'none'; return; }
+    if (st?.mode !== 'drive' || !st.car?.pos) { limNow = 0; if (bEl) bEl.style.display = 'none'; return; }
     P = st.car.pos;
     // 지방 길(regional.js edgeLimits)은 도로망이 다시 만들어질 때마다 바뀐다
     if (bG && bN !== tr.graph.edges.length) bG = null;
@@ -335,12 +341,23 @@ export function createStreetTraffic() {
       document.body.appendChild(bEl);
     }
     const szn = !!(be && (be.szR || be.sz)), kmh = be ? (szn ? 30 : Math.round(be.vl * 3.6)) : 0, key = kmh + (szn ? 's' : be?.vo ? 'o' : be?.kr ? 'k' : 'e'); // 어린이보호구역 길(src/traffic schoolZone, 단속 카메라 traffic-ext/school-cam.js와 같은 구역)은 30
-    bEl.style.display = kmh ? '' : 'none';
+    bEl.style.display = kmh ? '' : 'none'; limNow = kmh;
     if (!kmh || key === bK) return;
     bK = key;
     bEl.firstChild.textContent = kmh;
     bEl.lastChild.textContent = szn ? '어린이보호구역' : be.vo ? '제한속도' : '제한속도 추정';
     bEl.title = szn ? '어린이보호구역 제한속도 30km/h(도로교통법 12조), 구역 경계는 추정' : be.vo ? '제한속도 ' + kmh + 'km/h, OpenStreetMap 자료' : be.kr ? '제한속도 ' + kmh + 'km/h, 자료가 없어 도로 등급과 시가지 여부로 법정 속도 추정' : '제한속도 ' + kmh + 'km/h, 자료가 없어 이어진 도로나 서울 안전속도 5030으로 추정';
+  }
+  // 과속 단속(추정): 지금 길 제한속도(위 limBadge)보다 20 km/h 넘게(범칙금이 커지는 구간, 도로교통법 시행령 별표 8) 달리는 것을
+  //   70 m 안의 순찰차가 보면 수배 +1. 한 번 걸리면 30초 동안은 다시 올리지 않는다. 보는 거리와 사이 간격은 추정(건물에 가리는 것은 보지 않음).
+  let spT = 0;
+  function speeding(tr, dt) {
+    if ((spT -= dt) > 0 || !limNow) return;
+    const st = G().st, c = st?.car, kind = G().fleet?.currentSpec?.kind || 'car';
+    if (st?.mode !== 'drive' || !c?.pos || !/car|bus|moto/.test(kind) || Math.abs(c.speed) * 3.6 <= limNow + 20) return;
+    if (!tr.agents.some(a => a.police && a.active && a.edge && Math.abs(a.motion[5] - c.pos.y) < 6 && hypot(a.motion[4] - c.pos.x, a.motion[6] - c.pos.z) < 70)) return;
+    spT = 30;
+    tr.wanted?.add?.(1, globalThis.__koopLib?.lifeText?.('rSpeed') || '과속');
   }
   return {
     get limit() { return { loaded: limSt === 2, shown: bK }; },
@@ -356,7 +373,7 @@ export function createStreetTraffic() {
       if (!limSt) loadLimits(tr);
       if (!tbSt) loadTurnBans(tr);
       if (!lnSt) loadLanes(tr);
-      if (limSt === 2) limBadge(tr, P, dt);
+      if (limSt === 2) { limBadge(tr, P, dt); speeding(tr, dt); }
       // 긴급차 사이렌은 출동 한 번에 40~90초만 켠다(계속 울리지 않음).
       for (const ag of tr.agents) if (ag.emg && ag.sr) { if (ag._srN !== ag.spawnN) ag._srN = ag.spawnN, ag._srT = 40 + hash(ag.slot, ag.spawnN) * 50; if ((ag._srT -= dt) <= 0) ag.sr = false; }
       flow(tr, dt);

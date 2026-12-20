@@ -1,11 +1,12 @@
+import { sampled } from './helpers/coverage.mjs';
 // 자동 주행(Z) 점검: 플레이어 차가 실제 청크 차도 안에서, 차로 가운데로, 신호를 지키고, 다른 차와 겹치지 않고 목적지까지 간다.
-// Usage: node tests/autopilot-drive.mjs   (AP_ALL=1 10곳, AP_ONLY=이름 한 곳만, AP_DEBUG=1 자세히, AP_HB=1 급제동 위치, AP_PATH=1 경로)
+// Usage: node tests/autopilot-drive.mjs   (AP_ALL=1 10곳, AP_ONLY=이름(쉼표로 여러 곳), AP_DEBUG=1 자세히, AP_HB=1 급제동 위치, AP_PATH=1 경로)
 // 차량 물리는 src/fleet/index.js updateGroundVehicle의 지상 주행 식을 그대로 옮겨 쓴다(경사,건물 충돌 제외).
 
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as THREE from 'three';
-import { followingBrake, steeringLimit, turnClearance } from '../public/traffic-ext/autopilot.js';
+import { createAutopilot, alleyStop, followingBrake, steeringLimit, turnClearance } from '../public/traffic-ext/autopilot.js';
 import { signalPhaseState, signalFlash, SIGNAL_FLAG, SIGNAL_VEH, createTrafficManager } from '../src/traffic/index.js';
 import { setTrafficMeta } from '../src/props/streetlights.js';
 import { loadTrafficPack as loadFleetTrafficPack } from '../src/fleet/models.js';
@@ -15,6 +16,17 @@ import { createRealChunkReader } from './helpers/real-chunks.mjs';
 import '../scripts/lib/world-static.mjs';
 import '../scripts/lib/han-river.mjs';
 globalThis.postMessage = (...a) => globalThis.self?.postMessage(...a);
+
+// 골목에서 세 번에 나눠 돌 때 보통 제동과 장애물 앞 긴급제동을 구분한다.
+for (const dt of [1/60, 1/30, .1]) {
+  const v = 2.2, brake = 16;
+  const { distance, pedal } = alleyStop(v, dt, brake, false);
+  const decel = brake * 1.4 * pedal;
+  assert.ok(decel > 0 && decel <= 4);
+  assert.ok(distance >= v * dt + v * v / (2 * decel) - 1e-6);
+  assert.equal(alleyStop(v, dt, brake, true).pedal, 1);
+  assert.equal(alleyStop(-v, dt, brake, true).pedal, 0);
+}
 
 // 신촌에서 앞차가 차로에 들어온 순간. 앞차가 즉시 8 m/s²로 제동한다고 가정한다.
 {
@@ -96,6 +108,7 @@ const origFetch = globalThis.fetch;
 globalThis.dispatchEvent ??= () => true;
 globalThis.fetch = async url => {
   const s = String(url);
+  if (s.startsWith('file:') && s.includes('/data/hd/')) { const f = new URL(s.split('?')[0]); if (!fs.existsSync(f)) return { ok: false, status: 404 }; const b = fs.readFileSync(f); return { ok: true, json: async () => JSON.parse(b), arrayBuffer: async () => ab(b) }; } // 정밀도로지도 차로 중심(게임과 같이)
   for (const k in files) if (s.includes(k)) { const b = fs.readFileSync(files[k]); return { ok: true, arrayBuffer: async () => ab(b) }; }
   if (s.includes('traffic-meta.json')) return { ok: true, json: async () => trafficMeta };
   if (s.includes('bus-lane-roads.json')) return { ok: true, json: async () => JSON.parse(fs.readFileSync(new URL('../public/data/bus-lane-roads.json', import.meta.url), 'utf8')) };
@@ -121,6 +134,7 @@ function stepCar(c, spec, dt) {
   return hit;
 }
 
+if (process.env.NO_HDLN) globalThis.__noHdLn = 1;
 try {
   setTrafficMeta(trafficMeta);
   setFleetSpecs(worldStatic.fleetSpecs);
@@ -151,12 +165,16 @@ try {
   await traffic.readySignals;
   const G = traffic.graph;
   const spec = FleetSpecs.sedan_c;
-  // 출발지 이름, 목적지 방향(m). CI는 앞 6곳, AP_ALL=1이면 10곳.
+  // 출발지 이름, 목적지 방향(m). PR과 야간은 큰길과 골목 진입,출발, 기본 6곳, AP_ALL=1이면 10곳.
   // 다섯째 값 'in'은 목적지가 골목 안(큰길에서 50 m 넘게), 'out'은 골목 안에서 출발.
   const all = [['강남역', [4377, 7606], 1200, 1500], ['신촌', 1300, -700], ['종로3가', 1800, 300], ['광화문', -900, 1700], ['골목 도착', [4377, 7606], 900, 700, 'in'], ['골목 출발', 'place:신촌', 900, -400, 'out'],
     ['서울대입구', 1400, -900], ['여의도', 1500, 900], ['잠실', -1600, 600], ['사당', -1200, -1100]]
     .map(t => t.length === 3 ? [t[0], place(t[0]), t[1], t[2]] : typeof t[1] === 'string' ? [t[0], place(t[1].slice(6)), ...t.slice(2)] : t);
-  const trips = all.filter(t => process.env.AP_ONLY ? t[0] === process.env.AP_ONLY : process.env.AP_ALL || all.indexOf(t) < 6);
+  const only = process.env.AP_ONLY?.split(',');
+  const sample = !only && !process.env.AP_ALL && sampled;
+  const trips = all.filter((t, i) => only ? only.includes(t[0]) :
+    sample ? i === 0 || t[4] === 'in' || t[4] === 'out' : process.env.AP_ALL || i < 6);
+  if (sample) assert.equal(trips.length, 3, 'main road and both alley directions');
   // 큰길(교통 그래프 c0..2)에서 minD..minD+80 m 떨어진 골목(c3,c4) 꼭짓점 중 (cx, cz)에 가장 가까운 것: [x, z, 방향x, 방향z]
   const alleyPoint = (cx, cz, minD) => {
     const X = traffic.apm.X, C = [];
@@ -235,7 +253,7 @@ try {
       }
     }
     let sHits = 0, inHit = false;
-    let busT = 0, alT = 0, t = 0, n = 0, off = 0, walk = 0, ovl = 0, latSum = 0, latMax = 0, jerk = 0, prevSt = 0, reds = 0, crosses = 0, stopped = 0, hard = 0, prevV = 0, errs = 0, maxLatAcc = 0;
+    let busT = 0, alT = 0, t = 0, n = 0, off = 0, walk = 0, ovl = 0, latSum = 0, latMax = 0, lnN = 0, lcN = 0, lcE = null, lcL = -1, stradN = 0, stradT = 0, stradL = 0, centreN = 0, jerk = 0, prevSt = 0, reds = 0, crosses = 0, stopped = 0, hard = 0, prevV = 0, errs = 0, maxLatAcc = 0;
     let arrived = false, prevK = -1, prevEdge = 0, dist = 0;
     const dt = 1 / 30, T0 = traffic.getSignalState().simTime;
     // 교차 방향 차량이 모두 적색이어도 대각선 보행 신호(점멸 포함)가 끝나야 우회전한다.
@@ -249,6 +267,7 @@ try {
     const hb = {};
     const cap = Math.max(900, route / 2.8); // 평균 10 km/h(서울 도심 막힘 포함)까지 기다린다
     for (let k = 0; k < 30 * cap; k++) {
+      if (k % 60 === 2) await new Promise(r => setImmediate(r)); // 정밀도로지도 차로 중심을 읽을 틈
       const bx = car.pos.x, bz = car.pos.z, bv = car.speed, prevRor = AP.rorK;
       try { traffic.update(dt, st.pos, car.pos, { active: [], crowd: [] }); } catch (err) { errs++; if (errs < 3) console.log(name, 'update threw', err.message); }
       // 적색 우회전 허용 순간을 본다. 강남역에서는 2초 정지만 확인하고 직진 SUV 앞에 진입했다.
@@ -305,19 +324,57 @@ try {
       }
       n++;
       if (!nearNode && Math.abs(v) > 1 && AP.lane === 0 && traffic.apm.X.laneCount(e) > 1 && traffic.apm.busOf(e) & 1) busT += 0.2; // 중앙 버스전용차로 주행(표본 0.2초마다, 막힌 길 비켜 가기 포함, 보고만 한다)
-      if (bad && !nearNode) { off++; if (side) walk++; if (process.env.AP_DEBUG && off < 8) console.log(name, 'off', e.id, Math.round(car.pos.x), Math.round(car.pos.z), Math.round(AP.s), Math.round(e.L), v.toFixed(1), JSON.stringify(AP.kt), JSON.stringify(AP.rv), AP.ktN); }
+      if (bad && !nearNode) { off++; if (side) walk++; if (process.env.AP_DEBUG && off < +(process.env.AP_OFFN || 8)) console.log(name, 'off', e.id, Math.round(car.pos.x), Math.round(car.pos.z), Math.round(AP.s), Math.round(e.L), v.toFixed(1), JSON.stringify(AP.kt), JSON.stringify(AP.rv), AP.ktN, 'lane', AP.lane, 'ov', JSON.stringify(AP.ov)?.slice(0, 80), 'nud', AP.nud, 'pk', AP.pkE?.id, 'lat', AP.lat?.toFixed(2), 'LO0', traffic.apm.X.laneOff(e, 0, AP.s).toFixed(2), 'LO1', traffic.apm.X.laneOff(e, 1, AP.s).toFixed(2), 'n', traffic.apm.X.laneCount(e)); }
       if (!nearNode && Math.abs(v) > 2) {
         const dev = Math.abs(AP.cte); latSum += dev; latMax = Math.max(latMax, dev);
+      }
+      // 차선 규율: 차체가 차선(같은 방향 차로 경계)에 걸친 표본, 5초 넘게 걸친 표본, 양방향 도로 중앙선을 넘은 표본.
+      // 교차로 20 m 안, 골목, 장애물을 비켜 가는 중(ov, nud)은 뺀다. 차로 경계는 차로 중심 사이 가운데다.
+      // 갈림길 앞에서 두 차로 중심이 차 폭보다 가깝게 모이는 구간은 경계로 세지 않는다: 어느 차로에 있어도 차체가 그 경계를 넘으므로 차선 규율을 잴 수 없다.
+      //   (2026-12-19: 종로3가 걸친 표본 81개 가운데 51개가 이런 구간이었고 main도 79개 가운데 46개로 같았다. 주행이 빨라져 표본 수가 줄면 비율만 올랐다.)
+      if (!nearNode && Math.abs(v) > 2 && !e.al && !e.ys && !AP.ov && !AP.nud) {
+        const X = traffic.apm.X, nL = X.laneCount(e), c = [];
+        for (let l = 0; l < nL; l++) { const q = X.laneOff(e, l, 0.2, AP.s); if (!c.length || q - c[c.length - 1] > 0.5) c.push(q); }
+        const o = []; X.sample(e, [AP.s], o);
+        const lo = -(car.pos.x - o[0]) * o[3] + (car.pos.z - o[1]) * o[2], hw = spec.width / 2;
+        let sd = false;
+        for (let l = 1; l < c.length; l++) { if (c[l] - c[l - 1] < spec.width) continue; const b = (c[l - 1] + c[l]) / 2; if (lo - hw < b - 0.3 && lo + hw > b + 0.3) sd = true; }
+        lnN++;
+        if (lcE === e && lcL !== AP.lane) { lcN++; if (process.env.AP_LDBG) console.log(name, 'LC', e.id, lcL, '->', AP.lane, 'mob', AP.mobN | 0, 's', Math.round(AP.s), Math.round(e.L), 'v', v.toFixed(1)); } lcE = e; lcL = AP.lane;
+        if (sd && process.env.AP_LDBG) { const tg = X.laneOff(e, AP.lane, spec.width, AP.s); console.log(name, 'strad', Math.abs(lo - tg) < 0.4 ? 'TGT' : 'MOV', e.id, e.w, e.sep | 0, e.ow | 0, 'n', nL, c.map(q => q.toFixed(1)).join(','), 'lo', lo.toFixed(2), 'tg', tg.toFixed(2), 'lane', AP.lane, 'lat', AP.lat.toFixed(2), 's', Math.round(AP.s), Math.round(e.L), 'v', v.toFixed(1), 't', Math.round(t)); }
+        if (sd) { stradN++; stradT += 0.2; if (stradT > 5) stradL++; } else stradT = 0;
+        if (!e.sep && !e.ow && c.length > 1 && lo - hw < c[0] - (c[1] - c[0]) / 2 - 0.3) { centreN++; if (process.env.AP_DEBUG) console.log(name, 'centre', e.id, Math.round(car.pos.x), Math.round(car.pos.z), lo.toFixed(2), c.map(q => q.toFixed(1)).join(',')); }
       }
       for (const ag of traffic.agents) {
         if (!ag.active) continue;
         const dx = ag.motion[4] - car.pos.x, dz = ag.motion[6] - car.pos.z;
-        if (Math.abs(ag.motion[5] - car.pos.y) < 3.5 && obbHit(dx, dz, fx, fz, spec.length - 0.6, spec.width - 0.5, ag.motion[7], ag.motion[8], ag.len - 0.6, ag.wid - 0.5)) { if (!ovSet.has(ag.slot)) { ovSet.add(ag.slot); ovl++; if (process.env.AP_DEBUG) console.log(name, 'hit', ag.kind, Math.round(car.pos.x), Math.round(car.pos.z), v.toFixed(1), ag.motion[1].toFixed(1), 'along', (dx * fx + dz * fz).toFixed(1), 'lat', (dx * fz - dz * fx).toFixed(1), 'dot', (fx * ag.motion[7] + fz * ag.motion[8]).toFixed(2), 'ag', ag.edge?.id, ag.swT?.toFixed(1), ag._who, ag._whoH, ag.stuckT?.toFixed(1), ag.blockT?.toFixed(1), ag.lo?.toFixed(1), 'me', AP.path[AP.k]?.id, Math.round(AP.s), JSON.stringify(AP.rv), AP.path[AP.k]?.al, t.toFixed(0)); } }
+        if (Math.abs(ag.motion[5] - car.pos.y) < 3.5 && obbHit(dx, dz, fx, fz, spec.length - 0.6, spec.width - 0.5, ag.motion[7], ag.motion[8], ag.len - 0.6, ag.wid - 0.5)) { if (!ovSet.has(ag.slot)) { ovSet.add(ag.slot); ovl++; if (process.env.AP_DEBUG) console.log(name, 'hit', ag.kind, Math.round(car.pos.x), Math.round(car.pos.z), v.toFixed(1), ag.motion[1].toFixed(1), 'along', (dx * fx + dz * fz).toFixed(1), 'lat', (dx * fz - dz * fx).toFixed(1), 'dot', (fx * ag.motion[7] + fz * ag.motion[8]).toFixed(2), 'ag', ag.edge?.id, ag.swT?.toFixed(1), ag._who, ag._whoH, ag.stuckT?.toFixed(1), ag.blockT?.toFixed(1), ag.lo?.toFixed(1), 'me', AP.path[AP.k]?.id, Math.round(AP.s), JSON.stringify(AP.rv), AP.path[AP.k]?.al, t.toFixed(0), 'lat', AP.lat.toFixed(2), 'cte', AP.cte.toFixed(2), 'lane', AP.lane, 'sig', AP.sig, JSON.stringify(AP.lc && { s0: Math.round(AP.lc.s0), l0: +AP.lc.l0.toFixed(2), len: Math.round(AP.lc.len) })); } }
       }
     }
     if (traffic.autopiloting) traffic.autopilot(false);
-    const r = { name, route: Math.round(route), reach: AP.reach, km: +(dist / 1000).toFixed(2), arrived, sec: Math.round(t), kmh: +(dist / Math.max(1, t) * 3.6).toFixed(1), stoppedSec: Math.round(stopped), offPct: +(100 * off / Math.max(1, n)).toFixed(1), laneDevAvg: +(latSum / Math.max(1, n)).toFixed(2), maxLatAcc: +maxLatAcc.toFixed(1), hardBrakesPerKm: +(hard / 30 / Math.max(0.1, dist / 1000)).toFixed(2), reds, crosses, hits: ovl, alley: Math.round(alT), busLane: Math.round(busT), tail: [AP.tail, AP.tN, +(AP.gd || 0).toFixed(0)], goalM: +Math.hypot(car.pos.x - gx, car.pos.z - gz).toFixed(1), piers: piers.length, pierHits: sHits, errs, hb, why: Object.fromEntries(Object.entries(why).map(([a, b]) => [a, Math.round(b)])) };
+    const r = { name, route: Math.round(route), reach: AP.reach, km: +(dist / 1000).toFixed(2), arrived, sec: Math.round(t), kmh: +(dist / Math.max(1, t) * 3.6).toFixed(1), stoppedSec: Math.round(stopped), offPct: +(100 * off / Math.max(1, n)).toFixed(1), laneDevAvg: +(latSum / Math.max(1, n)).toFixed(2), straddlePct: +(100 * stradN / Math.max(1, lnN)).toFixed(1), longStraddlePct: +(100 * stradL / Math.max(1, lnN)).toFixed(1), centrePct: +(100 * centreN / Math.max(1, lnN)).toFixed(1), lcPerKm: +(lcN / Math.max(0.1, dist / 1000)).toFixed(2), maxLatAcc: +maxLatAcc.toFixed(1), hardBrakesPerKm: +(hard / 30 / Math.max(0.1, dist / 1000)).toFixed(2), reds, crosses, hits: ovl, alley: Math.round(alT), busLane: Math.round(busT), tail: [AP.tail, AP.tN, +(AP.gd || 0).toFixed(0)], goalM: +Math.hypot(car.pos.x - gx, car.pos.z - gz).toFixed(1), piers: piers.length, pierHits: sHits, errs, hb, why: Object.fromEntries(Object.entries(why).map(([a, b]) => [a, Math.round(b)])) };
     rows.push(r);
+    if (mode === 'out') {
+      // 신촌오거리 동쪽 방향. 정차한 구급차 뒤에서 4초 기다리면
+      // 정지 차량 우회만 중앙 버스전용차로로 들어가 차체가 걸쳤다.
+      const c = { id: car.id, pos: new THREE.Vector3(-3660.286, 0, 1255.717), yaw: 4.369, speed: 0 };
+      const fx = -Math.sin(c.yaw), fz = -Math.cos(c.yaw), amb = FleetSpecs.ambulance;
+      const front = { kind: 0, x: c.pos.x + fx * 7, z: c.pos.z + fz * 7, y: 0,
+        ref: { sig: 3, len: amb.length, wid: amb.width, motion: [0, 0, 0, 0, 0, 0, 0, fx, fz] } };
+      const right = { ...front, x: c.pos.x - fz * 3.6, z: c.pos.z + fx * 3.6 };
+      let occupied = true;
+      const probe = createAutopilot({ ...traffic.apm.X, st: { mode: 'drive', car: c },
+        sig: () => 0, hit: () => false, obs(x, z, r, add) { add(front); if (occupied) add(right); } });
+      await new Promise(setImmediate);
+      assert.ok(probe.set(true, gx, gz));
+      const state = probe.AP, road = state.path[0];
+      assert.ok((probe.busOf(road) & 1) && probe.X.laneCount(road) === 3 && state.lane === 1, '신촌 일반차로');
+      for (let i = 0; i < 121; i++) probe.update(1 / 30);
+      assert.equal(state.lane, 1, '오른쪽이 막히면 중앙 버스차로에 들어가지 않고 대기');
+      occupied = false;
+      probe.update(1 / 30);
+      assert.equal(state.ov?.l, 2, '정차 구급차 옆 일반차로로 우회');
+    }
     console.log('[autopilot-drive]', JSON.stringify(r));
   }
   traffic.dispose();
@@ -331,6 +388,10 @@ try {
     // A faster taxi from the other approach used the same exit just before the destination.
     if (r.name === '강남역') assert.equal(r.hits, 0, 'Gangnam station merge');
     assert.ok(r.laneDevAvg <= 0.4, `${r.name}: average ${r.laneDevAvg} m off the lane centre`);
+    // 기준(2026-12-18 고치기 전): 차선에 걸친 표본 5~15%, 한 간선에서 차로를 오가 최대 11회/km.
+    // 2026-12-19: 차 폭보다 좁게 모인 차로 사이를 경계에서 뺀 대신 한도를 10%에서 8%로 조였다 (여섯 구간 2.5 ~ 6.4%).
+    assert.ok(r.straddlePct <= 8, `${r.name}: body over a lane line in ${r.straddlePct}% of samples`);
+    assert.ok(r.lcPerKm <= 4, `${r.name}: ${r.lcPerKm} lane changes per km`);
     assert.ok(r.maxLatAcc <= 9, `${r.name}: lateral acceleration ${r.maxLatAcc} m/s2`);
     assert.ok(r.hardBrakesPerKm <= 1.5, `${r.name}: ${r.hardBrakesPerKm} s of braking over 6 m/s2 per km`);
   }

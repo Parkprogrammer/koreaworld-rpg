@@ -44,36 +44,100 @@ function rebaseIndices(dst, src, base, start, end) {
   for (let i = start; i < end; i++) dst[i] = src[i] + base;
 }
 
-export function createShellPool(root, scene) {
+export function createShellPool(root, scene, present) {
   const pools = new Map(), I4 = new THREE.Matrix4(), indexBuffers = new Map();
   let MT, IT, gl, upF = -1, upB = 0;
   const UPB = 6 << 20;
   const recycle = a => {
     if (a.buffer.byteLength <= 1 << 20) indexBuffers.set(a.buffer.byteLength, a.buffer);
   };
-  const sb = scene.onBeforeRender; // 그림자 패스가 버퍼를 만들기(onUploadCallback) 전에 GL 컨텍스트 확보
-  scene.onBeforeRender = function (r, ...a) { gl ||= r.getContext(); return sb.call(this, r, ...a); };
-  const list = (rr, page, cam, shadow) => {
-    const m = page.m, S = m._multiDrawStarts, C = m._multiDrawCounts, P = planes(cam, I4), W = gl.COPY_WRITE_BUFFER;
-    if (page.buf.size === page.n && page.q.length) { // 속성 + 인덱스 버퍼가 모두 생성된 뒤 대기 중 업로드 반영 → 범위 활성화(인덱스 항목이 범위의 마지막)
-      // 한 프레임 업로드 상한(UPB): 빠른 비행 중 청크가 몰려 오면 한 프레임에 20 MB 넘게 올라가 GPU 프레임이 20 ms를 넘던 문제(노트북 RTX 4060 측정).
-      // 순서대로 상한까지만 올리고 나머지는 다음 프레임으로, 범위는 인덱스(마지막 항목)가 올라간 뒤에만 켜지므로 반쯤 그려지는 일은 없다.
-      // (a renderer without info.render.frame, as the node test renderers: every call is a new frame, NaN never equals upF)
-      const f = rr.info?.render?.frame ?? NaN; if (f !== upF) upF = f, upB = 0;
-      let i = 0;
-      for (; i < page.q.length && upB < UPB; i++) {
-        const [at, off, data, r, rebased] = page.q[i];
-        if (!r.dead) {
-          gl.bindBuffer(W, page.buf.get(at)); gl.bufferSubData(W, off, data); upB += data.byteLength;
-          if (at === m.geometry.index) r.ok = 1;
-        }
-        if (rebased) recycle(data);
-      }
-      gl.bindBuffer(W, null);
-      page.q.splice(0, i);
+  // Upload in tile order, not material order. Otherwise every distant wall
+  // could go up before the pavement under the camera. Build the draw lists
+  // only after the GL writes, so shadows and the main pass see the same city.
+  const pending = new Set(), order = [], ready = [];
+  function stage(handles, tx, tz, size, ready) {
+    const batch = { x: (tx + .5) * size, z: (tz + .5) * size, half: size / 2, ready, left: 0 };
+    for (const r of handles) if (!r.p) {
+      r.ok = 0;
+      if (r.q) { r.batch = batch; batch.left++; }
     }
+    if (!batch.left) ready();
+  }
+
+  // Resolved storefronts use the existing colour stream. If planning finished
+  // while uploading, replace the whole job, including any already sent prefix.
+  function recolor(r, colors) {
+    if (!r.page.ranges.has(r) || colors.length !== r.nv * 3) return;
+    const at = r.page.m.geometry.attributes.color;
+    const job = [at, r.vs * 12, colors];
+    const q = r.q ||= [], i = q.findIndex(j => j[0] === at);
+    if (i < 0) q.unshift(job); // keep the recyclable index job last
+    else q[i] = job;
+    pending.add(r);
+  }
+
+  function upload(renderer, camera) {
+    const f = renderer.info?.render?.frame ?? NaN;
+    if (upF !== f) { upF = f; upB = 0; }
+    if (!pending.size || upB === UPB) return;
+    const W = gl.COPY_WRITE_BUFFER, pos = camera.position;
+    for (const r of pending) {
+      if (r.page.buf.size !== r.page.n) continue; // three creates each page on first draw
+      const b = r.batch;
+      if (b) {
+        const dx = Math.max(0, Math.abs(pos.x - b.x) - b.half);
+        const dz = Math.max(0, Math.abs(pos.z - b.z) - b.half);
+        r.priority = dx * dx + dz * dz - b.half * .001;
+      } else r.priority = r.ok ? -1 : Infinity; // late visible updates before uncommitted ranges
+      order.push(r);
+    }
+    order.sort((a, b) => a.priority - b.priority);
+    for (const r of order) {
+      const q = r.q;
+      while (q.length && upB < UPB) {
+        const job = q[0], [at, off, data, rebased] = job;
+        gl.bindBuffer(W, r.page.buf.get(at));
+        const left = UPB - upB;
+        if (data.byteLength > left) {
+          if (r.ok && data.byteLength <= UPB) break; // defer a complete visible colour change
+          // All streams, including widened indices, are 32-bit.
+          gl.bufferSubData(W, off, data.subarray(0, left / 4));
+          job[1] += left; job[2] = data.subarray(left / 4);
+          upB = UPB;
+          break;
+        }
+        gl.bufferSubData(W, off, data); upB += data.byteLength;
+        if (rebased) recycle(data);
+        q.shift();
+      }
+      if (!q.length) {
+        pending.delete(r); r.q = null;
+        const b = r.batch; r.batch = null;
+        if (b) { if (!--b.left) ready.push(b.ready); }
+        else if (r.ok !== 0) r.ok = 1; // colour-only update can finish before a held batch
+      }
+      if (upB === UPB) break;
+    }
+    if (order.length) { gl.bindBuffer(W, null); order.length = 0; }
+    if (ready.length) {
+      if (present) present(ready, camera);
+      else for (const fn of ready) fn();
+      ready.length = 0;
+    }
+  }
+  const sb = scene.onBeforeRender;
+  scene.onBeforeRender = function (r, s, camera, ...a) {
+    gl ||= r.getContext();
+    upload(r, camera);
+    return sb.call(this, r, s, camera, ...a);
+  };
+  const list = (page, cam, shadow) => {
+    const m = page.m, S = m._multiDrawStarts, C = m._multiDrawCounts, P = planes(cam, I4);
     let k = 0;
     for (const r of page.ranges) if (r.ok && (!shadow || r.cast) && r.vis.visible && k < MAXD && inSphere(P, r.x, r.y, r.z, r.rad)) { S[k] = r.is * 4; C[k++] = r.ni; }
+    // three creates a page's GL buffers on its first draw and upload() waits for them, while no range is ok before its upload:
+    // keep one zero-length draw until then, or the empty draw skip (scripts/vite-three-lean.mjs) holds the page back for good.
+    if (!k && page.buf.size !== page.n) { S[0] = C[0] = 0; k = 1; }
     m._multiDrawCount = k;
   };
   const makePage = (pool, vcap, icap) => {
@@ -86,18 +150,22 @@ export function createShellPool(root, scene) {
     };
     for (const [name, , sz] of pool.attrs) g.setAttribute(name, mk(Float32Array, sz, vcap));
     g.setIndex(mk(Uint32Array, 1, icap, 1));
-    const m = new THREE.Mesh(g, pool.mat), page = { m, buf, n: pool.attrs.length + 1, q: [], vf: [[0, vcap]], xf: [[0, icap]], ranges: new Set() };
+    const m = new THREE.Mesh(g, pool.mat), page = { m, buf, n: pool.attrs.length + 1, vf: [[0, vcap]], xf: [[0, icap]], ranges: new Set() };
     Object.assign(m, {
       isBatchedMesh: true, frustumCulled: false, castShadow: true, receiveShadow: pool.recv, renderOrder: pool.mat.userData.ro | 0, boundingSphere: new THREE.Sphere(new THREE.Vector3(), 1e6),
       _matricesTexture: MT, _indirectTexture: IT, _colorsTexture: null, _multiDrawStarts: new Int32Array(MAXD), _multiDrawCounts: new Int32Array(MAXD), _multiDrawCount: 0,
-      raycast() {}, onBeforeRender: (r, s, cam) => list(r, page, cam), onBeforeShadow: (r, o, cam, sc) => list(r, page, sc, 1),
+      raycast() {}, onBeforeRender: (r, s, cam) => list(page, cam), onBeforeShadow: (r, o, cam, sc) => list(page, sc, 1),
     });
     root.add(m); pool.pages.push(page);
     return page;
   };
   function free(r) {
     if (r.page.ranges.delete(r)) {
-      r.dead = true;
+      if (pending.delete(r)) {
+        const index = r.q[r.q.length - 1];
+        if (index[3]) recycle(index[2]);
+        r.q = r.batch = null;
+      }
       give(r.page.vf, r.vs, r.nv); give(r.page.xf, r.is, r.ni);
     }
   }
@@ -137,8 +205,9 @@ export function createShellPool(root, scene) {
           if (j + step < ni) yield;
         }
       }
-      for (const [an, f, sz] of attrs) page.q.push([G.attributes[an], vs * sz * 4, pack[f], r]);
-      page.q.push([G.index, is * 4, indices, r, rebase]);
+      r.q = attrs.map(([an, f, sz]) => [G.attributes[an], vs * sz * 4, pack[f]]);
+      r.q.push([G.index, is * 4, indices, rebase]);
+      pending.add(r);
       done = true;
       return r;
     } finally {
@@ -148,5 +217,56 @@ export function createShellPool(root, scene) {
       }
     }
   }
-  return { prepare, free };
+
+  // Allocate the initial pages without rendering the city (or compiling a
+  // dummy shader). Draws normally create these *after* scene.onBeforeRender.
+  // Jobs and recolouring key on the very same attributes, so give them Three's
+  // GLBufferAttribute fields in place. Later pages keep the normal upload path.
+  async function prime(renderer, camera, frame = requestAnimationFrame) {
+    if (gl || !pending.size) return;
+    gl = renderer.getContext();
+    if (gl.isContextLost()) return;
+    const A = gl.ARRAY_BUFFER, E = gl.ELEMENT_ARRAY_BUFFER;
+    const a = gl.getParameter(A + 2), e = gl.getParameter(E + 2);
+    gl.canvas.addEventListener('webglcontextlost', () => {
+      for (const pool of pools.values()) for (const { buf } of pool.pages) {
+        for (const at of buf.keys()) { at.isGLBufferAttribute = false; at.buffer = null; }
+        buf.clear();
+      }
+    }, { once: true });
+    try {
+      for (const pool of pools.values()) for (const { m } of pool.pages) {
+        const g = m.geometry;
+        for (const at of [...Object.values(g.attributes), g.index]) {
+          const idx = at === g.index, buffer = gl.createBuffer();
+          if (!buffer) return;
+          gl.bindBuffer(idx ? E : A, buffer);
+          at.onUploadCallback();
+          Object.assign(at, { isGLBufferAttribute: true, buffer, type: idx ? gl.UNSIGNED_INT : gl.FLOAT, elementSize: 4 });
+        }
+      }
+    } finally {
+      // The element binding belongs to the active VAO.
+      gl.bindBuffer(A, a); gl.bindBuffer(E, e);
+    }
+    // No renderer frame counter advances during the fade. Give each of two
+    // distinct RAFs its normal 6 MiB budget, then restore normal accounting.
+    for (let i = 0; i < 2 && pending.size; i++) {
+      await new Promise(frame);
+      if (gl.isContextLost()) return;
+      upF = -1;
+      upload(renderer, camera);
+    }
+    upF = -1;
+  }
+  // A paused photo has no frame loop. Spend one frame's allowance, then let
+  // the renderer allocate new buffer pages only if no queued range could move.
+  function advance(renderer, camera) {
+    if (!pending.size) return true;
+    if (!gl) return false;
+    upF = -1;
+    upload(renderer, camera);
+    return upB > 0;
+  }
+  return { prime, advance, prepare, stage, free, recolor, get pending() { return pending.size; } };
 }

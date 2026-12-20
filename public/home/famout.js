@@ -96,8 +96,8 @@ export function start(G = window.__game) {
       const way = o && o.ak && o.ak !== 'home' ? wayTo(p, o.ak) : null, c = way && at(way, min(o.s, way[way.length - 1][2]));
       (home || c ? N.hide.add(p.c.uuid) : N.hide.delete(p.c.uuid));
       if (!c) continue;
-      const q = p.q ||= { id: p.c.uuid, age: p.c.age, sex: p.c.sex, kid: p.c.age < 13, x: 0, y: 0, z: 0, yaw: 0, mode: 'walk', p: 0 };
-      q.x = c[0]; q.z = c[1]; q.y = G.heightAt?.(c[0], c[1]) ?? p0.y; q.yaw = o.out ? c[2] : c[2] + Math.PI; q.p = (o.s * .75) % 1;
+      const q = p.q ||= { npc: p.c, id: p.c.uuid, x: 0, y: 0, z: 0, yaw: 0, mode: 'walk', p: 0 };
+      q.x = c[0]; q.z = c[1]; q.y = G.heightAt?.(c[0], c[1]) ?? p0.y; q.yaw = o.out ? c[2] : c[2] + Math.PI;
       list.push(q);
       const key = q.id + (o.out ? 'o' : 'b') + floor(h);
       if (!hello.has(key) && hypot(p0.x - q.x, p0.z - q.z) < 3) { hello.add(key); say(p.c, o.out); }

@@ -1,0 +1,133 @@
+"""Navigation and distant skyline. Northern places never enter the Republic of Korea statistics table."""
+import json
+import math
+from pathlib import Path
+import sqlite3
+import hashlib
+import zlib
+from collections import defaultdict
+import numpy as np
+import shapely as geom
+from paging import encode
+from grounds import green_pads
+from sources import OUT, PUBLIC, LON, LAT, KX, KZ, MACRO, landmarks, country, HERITAGE
+
+DEST = PUBLIC / 'north'
+
+
+def pack(p, data):
+    p.write_bytes(zlib.compress(json.dumps(data, separators=(',', ':'), ensure_ascii=False).encode(), 9, wbits=-15))
+
+
+def distant():
+    blocks = defaultdict(list)
+    for path in sorted(Path('roofs').glob('far_*.json')):
+        _, gx, gz = path.stem.split('_')
+        packet = zlib.decompress((OUT/f't_{gx}_{gz}.bin').read_bytes(), -15)
+        n = 401
+        a = np.frombuffer(packet, 'u1', n*n*2, 8).reshape(2, n, n)
+        h = (a[0].astype('i2') + a[1].astype('i2') * 256).cumsum(0).cumsum(1) * .5
+        for x, z, w, d, height, angle, roof, kind in json.loads(path.read_text()):
+            if math.hypot((x - (125.75-LON)*KX), (z - (LAT-39.025)*KZ)) > 12500:
+                continue
+            altitude = h[max(0, min(400, round((z-int(gz)*MACRO)/40))), max(0, min(400, round((x-int(gx)*MACRO)/40)))]
+            blocks[f'{x//500},{z//500}'].append([x, z, round(altitude), w, d, height, angle, roof, kind])
+    pack(DEST / 'skyline.bin', blocks)
+
+
+def start_map():
+    # Same longitude scaling and pixel size as the original loading map.
+    outline = country().simplify(.022)
+    path = []
+    for p in geom.get_parts(outline):
+        if p.area < .0012:
+            continue
+        pts = [(round((lon-124.0)*80.9017, 1), round((43.25-lat)*100, 1))
+               for lon, lat in p.exterior.coords]
+        path.append('M'+'L'.join(f'{x:g} {z:g}' for x, z in pts[:-1])+'Z')
+    (DEST / 'outline.svgpath').write_text(''.join(path)+'\n')
+
+
+def pages():
+    """Bundle adjacent cells without inflating neighbours. One request often covers all four layers."""
+    pages, tiles, entries = [], {}, []
+    for i, kind in enumerate(('t', 'r', 'rw', 'm')):
+        keys = [tuple(map(int, f.stem.split('_')[1:])) for f in OUT.glob(kind + '_*.bin')]
+        tiles[kind] = [v for k in sorted(keys) for v in k]
+        for x, z in keys:
+            # Stable spatial order inside independent groups. Rebuilding a city leaves other groups alone.
+            morton = sum((((v & 7) >> b) & 1) << (2*b+j) for j, v in enumerate((x, z)) for b in range(3))
+            entries.append(((x//8, z//8), morton, i, kind, x, z))
+    target = 690 * 1024
+    data = bytearray()
+    contents = []
+    def flush():
+        if not contents:
+            return
+        name = hashlib.sha256(data).hexdigest()[:16]
+        (DEST / f'p_{name}.bin').write_bytes(data)
+        pages.append([name, *contents])
+    group = None
+    for g, _, i, kind, x, z in sorted(entries):
+        blob = encode(kind, (OUT / f'{kind}_{x}_{z}.bin').read_bytes())
+        if g != group or len(data)+len(blob) > target:
+            flush()
+            group, data, contents = g, bytearray(), []
+        data.extend(blob)
+        contents.extend([i, x, z, len(data)])
+    flush()
+    active = {f'p_{e[0]}.bin' for e in pages}
+    for f in DEST.glob('p_' + '[0-9a-f]'*16 + '.bin'):
+        if f.name not in active:
+            f.unlink()
+    return tiles, pages
+
+
+def main():
+    if not (OUT / 'surface.bin').is_file():
+        raise ValueError('Build the full terrain before the atlas')
+    DEST.mkdir(exist_ok=True)
+    (DEST / 'surface.bin').write_bytes((OUT / 'surface.bin').read_bytes())
+    db = sqlite3.connect('north.sqlite')
+    # One search result per structure, even for a replacement like Taedong Gate.
+    custom = {s['key'] for s in HERITAGE}
+    sites = [a for a, p in landmarks(db) if a['key'] not in custom]
+    for site in HERITAGE:
+        place = {k: v for k, v in site.items() if k not in ('exclude', 'ways', 'trim')}
+        sites.append(dict(place, estimated=True))
+    green_pads(sites)
+    # Local paths for anonymous walkers. Never part of the public directory or traffic graph.
+    walks = json.loads(Path(__file__).with_name('promenades.json').read_text())
+    for p in sites:
+        if p['key'] in walks:
+            p['walks'] = walks.pop(p['key'])
+    if walks:
+        raise ValueError('Unknown pedestrian site: ' + ', '.join(walks))
+    cities = [[t['name'], t.get('name:en', ''), lat, lon]
+              for lat, lon, tags in db.execute("""SELECT lat,lon,tags FROM features WHERE kind='point'
+                        AND json_extract(tags,'$.place')='city' ORDER BY id""")
+              if (t := json.loads(tags)) and t.get('name')]
+    priority = '평양시 개성시 함흥시 청진시 남포시 원산시 신의주시 해주시 혜산시 강계시 라선시 사리원시'.split()
+    cities.sort(key=lambda c: priority.index(c[0]) if c[0] in priority else 100)
+    db.close()
+    net = json.loads(Path('network.json').read_text())
+    tiles, groups = pages()
+    pack(DEST / 'atlas.bin', dict(country='KP', pages=groups, provinces=json.loads(Path('regions.json').read_text()),
+         cities=cities, roads=net['roads'], sites=sites, tiles=tiles,
+         fronts=json.loads((OUT / 'front-cells.json').read_text()),
+         places=[['백두산', 'Paektu Mountain', 41.9934043, 128.0783021, 'p'],
+                 ['묘향산', 'Mount Myohyang', 40.0189157, 126.3337224, 'p'],
+                 ['미래과학자거리', 'Mirae Scientists Street', 38.9953, 125.7335, 'l'],
+                 ['려명거리', 'Ryomyong Street', 39.0610036, 125.7587428, 'l'],
+                 ['옥류교', 'Okryu Bridge', 39.0250917, 125.7613291, 'l'],
+                 ['대동강', 'Taedong River', 39.01959, 125.75614, 'p']]))
+    start_map()
+    distant()
+    summary = dict(buildings=json.loads(Path('buildings.json').read_text()), streets=net['totals'],
+                   validation=json.loads(Path('validation.json').read_text()))
+    Path('coverage.json').write_text(json.dumps(summary, indent=2) + '\n')
+    print(len(cities), 'cities', len(sites), 'landmarks', sum(p.stat().st_size for p in DEST.glob('*.bin')), 'bytes')
+
+
+if __name__ == '__main__':
+    main()

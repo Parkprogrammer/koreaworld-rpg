@@ -1,4 +1,5 @@
-import { canWave, nextPromise, restorePromise } from './citizen-promise.js';
+import { canWave, nextPromise, promiseState, restorePromise } from './citizen-promise.js';
+import { answeredPlan, walkInvitation, walkStage, pendingVisit } from './bond-greeting.js';
 import { canStop, sameLevel, introductionTie, tipKind, closeTie } from './citizen-ties.js';
 // Transport-independent, one instance per player identity. All times are supplied
 // by the caller in epoch milliseconds. No private dialogue enters the relay.
@@ -33,6 +34,7 @@ function trail(o) {
   if (stopKey(o?.walkEnd)) t.walkEnd = o.walkEnd;
   if (stopKey(o?.streetEnd)) t.streetEnd = o.streetEnd;
   if (t.favorite && o.greeted === true) t.greeted = true;
+  if (t.favorite && o.retraced === true) t.retraced = true;
   if (o?.returning === true && t.favorite && o.next === t.favorite && t[t.favorite+'Shared']) t.returning = true;
   return t;
 }
@@ -101,6 +103,9 @@ export function citizenMemory(snapshot, changed = () => {}) {
   const arrivals = new Set(snapshot?.version === 1 && Array.isArray(snapshot.arrivals) ?
     snapshot.arrivals.slice(0,MAX_PEOPLE).filter(stopKey) : []);
   const waiting = new Set();
+  // One chance to appear for each invitation, one more for completing
+  // the walk. An offscreen walker cannot claim repeated priority.
+  const offered = new WeakMap();
   let latest = null, referral = 0;
   function retain(p) {
     people.delete(p.id);
@@ -236,6 +241,17 @@ export function citizenMemory(snapshot, changed = () => {}) {
     if (type === 'outing') {
       if (!stopKey(origin) || !Number.isSafeInteger(at) || at < p?.outing?.at) return null;
       const prior = p?.outing?.origin === origin ? p.outing : null;
+      if (action === 'waterway') {
+        // Keep the original square, other walk and preference intact.
+        const d = prior?.detour;
+        if (!prior || prior.at !== ref || prior.favorite !== 'street' || prior.street !== start ||
+            !stopKey(pin) || pin === origin || pin === start || prior.sent || prior.returning ||
+            d && (d.kind !== 'street' || d.start !== start || d.ref) ||
+            !(prior.next === 'street' || prior.next === 'detour' && d && d.pin === prior.streetEnd && d.pin !== pin)) return null;
+        const detour = {kind:'street',start,pin};
+        save(id,{outing:{...prior,detour,next:'detour',fresh:false,at}});
+        return {next:'detour'};
+      }
       if (action === 'askFriend') {
         // Verify the claim again after dialogue generation. Keep just the
         // two public pins, never the other contact's messages or identity.
@@ -280,11 +296,20 @@ export function citizenMemory(snapshot, changed = () => {}) {
         }
         if (branch(kind) && stopKey(pin)) {
           if (!repeat) delete t[kind+'Shared'];
-          if (!repeat && t.favorite === kind) { delete t.favorite; delete t.greeted; }
+          if (!repeat && t.favorite === kind) { delete t.favorite; delete t.greeted; delete t.retraced; }
           t[kind] = pin;
         }
         save(id,{outing:{origin,visited:brief(place),next:kind,at,fresh:true,repeat,...t}});
         return {first};
+      }
+      if (action === 'retrace') {
+        if (p?.promise?.phase === 'declined' || p?.promise?.style === 'quiet') return null;
+        if (!prior || prior.retraced || prior.fresh || prior.at !== ref || prior.sent ||
+            prior.returning || !branch(kind) || prior.next !== kind || prior.favorite !== kind ||
+            !stopKey(pin) || prior[kind] !== pin || at - ref < 60000 || at - ref >= 7*TTL) return null;
+        // A few steps toward the place are neither an arrival nor a new visit.
+        save(id,{outing:{...prior,retraced:true}});
+        return true;
       }
       if (action === 'prefer' || action === 'welcome') {
         const o = p?.outing;
@@ -297,7 +322,7 @@ export function citizenMemory(snapshot, changed = () => {}) {
         }
         const outing = {...o,favorite:kind,next:kind,at,fresh:false};
         delete outing.returning;
-        if (o.favorite !== kind) delete outing.greeted;
+        if (o.favorite !== kind) { delete outing.greeted; delete outing.retraced; }
         save(id,{outing});
         return {next:kind};
       }
@@ -409,7 +434,7 @@ export function citizenMemory(snapshot, changed = () => {}) {
       }
       return guide;
     },
-    reunionPicker:(place,at,weekend) => reunionPicker(people.values(),place,at,weekend),
+    reunionPicker:(place,at,weekend,book) => reunionPicker(people,place,at,weekend,book,offered),
     snapshot:() => ({ version:1, people:[...people.values()],arrivals:[...arrivals] }),
   };
 }
@@ -437,22 +462,45 @@ export function canWaveBack(p,place,at) {
 // One choice per street refresh, made only after a sidewalk position is free.
 // The worker has already checked the hour, activity, chunk and population cap.
 // Neither the worker nor the network needs access to a player's memories.
-function reunionPicker(people, place, at, weekend) {
+function reunionPicker(people, place, at, weekend, book, offered) {
   if (!place) return null;
   let ranks;
-  for (const p of people) {
+  function nominate(key,rank,bond) {
+    if (typeof key !== 'string' || !key.startsWith('census:')) return;
+    const id = Number(key.slice(7));
+    if (!stopKey(id) || key !== 'census:'+id || ranks?.get(id)?.rank <= rank) return;
+    if (bond) {
+      const q = people.get(key)?.promise;
+      if (bond.greeted || offered.get(bond.walk || bond) === walkStage(bond) || q?.style === 'quiet' && q.place === place) return;
+    }
+    (ranks ||= new Map()).set(id,{rank,bond});
+  }
+  for (const p of people.values()) {
     if (!p.id.startsWith('census:')) continue;
-    const id = Number(p.id.slice(7));
-    if (!Number.isSafeInteger(id) || id <= 0 || p.id !== 'census:'+id) continue;
     const q = p.promise, tip = p.tip;
     let rank;
     if (canWave(q,place,at)) rank = q.phase === 'agreed' ? 0 : 3;
+    // Seeing the wave and answering it are separate turns. On a later visit
+    // keep a missed reply reachable behind fresh invitations, without waving again.
+    else if (q?.place === place && q.wave && at - q.wave >= 60000 && promiseState(q,at) === 'due') rank = 1;
     else if (reunion(p,place,at)) rank = 1;
     else if (pendingNewsReply(p,place,at)) rank = 2;
     else if ((!p.cheer?.waved && sawGreeting(p,place,at)) || (tip && !tip.noticed && !p.visits &&
         tip.place === place && tip.at <= at && at < tip.until)) rank = 2;
     else continue;
-    (ranks ||= new Map()).set(id,rank);
+    nominate(p.id,rank);
+  }
+  // The drawer has a separate, bounded book. A returned greeting is more
+  // urgent than a walk, but an agreed meeting still comes first.
+  for (const key in book) {
+    const b = book[key]?.bond;
+    if (!b) continue;
+    const r = b.receipt, host = r && book[r.from]?.bond;
+    if (r && key !== r.from && answeredPlan(r,host?.plan,place,at)) nominate(r.from,1,host);
+    const w = b.walk || b;
+    if (w.place === place && pendingVisit(b,at) && stopKey(b.at) && at - b.at >= 60000 &&
+        (b.walked === true || walkInvitation(b)))
+      nominate(key,2,b);
   }
   if (!ranks) return null;
   const checked = new Set();
@@ -471,7 +519,7 @@ function reunionPicker(people, place, at, weekend) {
     checked.add(rows);
     let best, score = Infinity;
     for (const r of rows) {
-      const rank = ranks.get(r.id);
+      const rank = ranks.get(r.id)?.rank;
       if (rank < score && !reserved.has(r.id)) {
         best = r;
         score = rank;
@@ -479,6 +527,8 @@ function reunionPicker(people, place, at, weekend) {
       }
     }
     if (best) {
+      const turn = ranks.get(best.id).bond;
+      if (turn) offered.set(turn.walk || turn,walkStage(turn));
       chosen = rows;
       if (weekend) household = best.household;
     }

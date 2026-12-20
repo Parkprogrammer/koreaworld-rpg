@@ -10,7 +10,8 @@ const element = () => ({
   appendChild(el) { this.children.push(el); el.parentNode = this; }, append() {}, prepend() {},
   remove() { if (this.parentNode) this.parentNode.children = this.parentNode.children.filter(e => e !== this); this.parentNode = null; },
   set innerHTML(v) { for (const el of [...this.children]) el.remove(); },
-  get firstChild() { return this.children[0]; }, addEventListener() {}, setAttribute() {},
+  get firstChild() { return this.children[0]; }, addEventListener() {}, setAttribute(k, v) { (this.attrs ||= {})[k] = v; },
+  querySelectorAll(q) { const k = q.slice(1, -1), out = [], walk = e => { for (const c of e.children) { if (c.attrs && k in c.attrs) out.push(c); walk(c); } }; walk(this); return out; },
 });
 const D = globalThis.document = { baseURI: new URL('../public/', import.meta.url).href, defaultView: globalThis, createElement: element, body: element(), head: element(), getElementById: () => null, addEventListener() {}, removeEventListener() {} };
 Object.assign(globalThis, { window: globalThis, location: { search: '' }, addEventListener() {}, dispatchEvent() {}, fetch: async url => new Response(fs.readFileSync(url)), requestAnimationFrame() {}, cancelAnimationFrame() {} });
@@ -21,8 +22,15 @@ const st = { mode: 'walk', pos: new THREE.Vector3(), camYaw: 0, camPitch: 0, yaw
 let won = 100000, riding = null;
 const wallet = { stats: () => ({ won }), addWon(n) { won += n; } };
 const tr = { agents: [], get riding() { return riding; }, nearestBus: () => ({ agent: {} }), toggleBusRide: () => { riding = { lineNo: 1 }; return true; } };
-const ci = await createCityInteract({ THREE, st, keys: new Set(), camera: new THREE.PerspectiveCamera(), scene: new THREE.Scene(), velVec: new THREE.Vector3(), getPerson: () => new THREE.Group(), heightAt: () => 0, env: { tod: 'noon' }, npc: () => null, toast() {}, toLL: () => [37.5, 127], quests: async () => wallet, traffic: () => tr, streamer: { nearestRoad: () => null }, subway: () => ({ toggleModal() {} }) });
-const all = (cls, el = D.body) => el.children.flatMap(e => e.className === cls ? [e] : all(cls, e));
+const streamer = { nearestRoad: () => null }, coll = { roofAt: () => -Infinity };
+const ci = await createCityInteract({ THREE, st, keys: new Set(), camera: new THREE.PerspectiveCamera(), scene: new THREE.Scene(), velVec: new THREE.Vector3(), getPerson: () => new THREE.Group(), heightAt: () => 0, env: { tod: 'noon' }, npc: () => null, toast() {}, toLL: () => [37.5, 127], quests: async () => wallet, traffic: () => tr, streamer, coll, subway: () => ({ toggleModal() {} }) });
+const find = (cls, el = D.body) => el.children.flatMap(e => e.className === cls ? [e] : find(cls, e));
+// a priced row is picked first and paid with the confirm button (city-interact.js show): one press here does both
+const all = (cls, el = D.body) => {
+  const r = find(cls, el);
+  if (cls === 'ci-row') for (const b of r) if (b.attrs && 'aria-pressed' in b.attrs && !b.twoStep) { const pick = b.onclick; b.twoStep = true; b.onclick = () => { pick(); return find('ci-confirm').at(-1).onclick(); }; }
+  return r;
+};
 const text = () => all('ci-sub').map(e => e.textContent).join(' | ');
 const tick = n => { for (let i = 0; i < n; i++) ci.update(0.2); };
 const gate = async () => { await ci.run({ kind: 'subway', s: { name: '시청' }, x: 0, z: 0 }); const t = text(); await all('ci-row')[0].onclick(); return t; };
@@ -64,5 +72,25 @@ assert.equal(await busNo('9401'), J.fare.busKind.metro); assert.equal(await busN
 now += 180 * 6e4; await paid(gate); now += 5 * 6e4; tr.nearestBus = () => ({ agent: {}, showNo: '9401' }); assert.equal((await paid(bus))[0], J.fare.busKind.metro - J.fare.subway, '지하철 뒤 광역버스 환승은 차액');
 assert.deepEqual([J.fare.busKind.metro, J.fare.busKind.village], [3000, 1200]);
 tr.nearestBus = () => ({ agent: {} });
+// 9. 모전교 물가와 다리 위에서 도로까지 수평 거리는 같아도 승차 가능 여부는 다르다.
+ci.close();
+const road = { x:114.64, z:-299.02 };
+streamer.nearestRoad = (x, z, r) => Math.hypot(x-road.x, z-road.z)<r ? road : null;
+const hail = (y, x=109.05) => { st.pos.set(x,y,-299.34); tick(1); return ci.current?.kind === 'taxi'; };
+coll.roadAt = () => -Infinity;
+assert.ok(hail(35.4), '도로 높이가 없는 청크에서 기존 동작 보존');
+let level;
+coll.roadAt = (x,z,maxY,refY) => { level = [x,z,maxY,refY]; return 40.05; };
+assert.equal(hail(35.4),false,'다리 아래');
+assert.deepEqual(level,[road.x,road.z,Infinity,35.4]);
+assert.equal(hail(45),false,'도로 위 다른 층');
+assert.equal(hail(40,99),false,'9m 밖');
+assert.ok(hail(38.8),'완만한 경사');
+assert.ok(hail(40.05),'같은 도로');
+st.pos.y = 35.4;
+assert.ok(ci.use());
+assert.equal(ci.open,false,'다음 스캔 전에 층이 바뀐 경우');
+coll.roadAt = (x,z,maxY,refY) => refY < 38 ? 35.45 : 40.05;
+assert.ok(hail(35.4),'고가 아래 실제 도로도 있는 경우');
 Date.now = realNow;
 console.log('transit-transfer OK');

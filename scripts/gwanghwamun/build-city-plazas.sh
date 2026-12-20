@@ -6,11 +6,29 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 ROOT=$(pwd)
+# 청계광장만 다시 굽는 경우 지형, 다른 광장, 스프링, 청크, 공용 JSON을 쓰지 않는다.
+pack_cheonggye_plaza() {
+  local target=public/models/heroes/cheonggye-plaza.glb
+  node_modules/.bin/gltfpack -i "$target" -o "$target.tmp.glb" -cc -ke -kn -km -vp 15 -vt 12 -vn 8
+  mv "$target.tmp.glb" "$target"
+  node scripts/watermark-assets.mjs --file "$target"
+}
+if [[ ${1-} == --falls-only ]]; then
+  if [[ -n ${BPY-} ]]; then
+    "$BPY" scripts/gwanghwamun/gen_city_plazas.py cheonggye-plaza
+  else
+    blender -b --factory-startup -t 1 --python-use-system-env --python-exit-code 1 \
+      -P scripts/gwanghwamun/gen_city_plazas.py -- cheonggye-plaza
+  fi
+  pack_cheonggye_plaza
+  exit 0
+fi
 BPY=${BPY:-python3.11}
 python3 scripts/gwanghwamun/flatten_seoul_plaza_dem.py
 python3 scripts/gwanghwamun/trim_cheonggye_head_cover.py
 for a in seoul-plaza cheonggye-plaza; do
   (cd /tmp && "$BPY" "$ROOT/scripts/gwanghwamun/gen_city_plazas.py" "$a")
+  if [[ $a == cheonggye-plaza ]]; then pack_cheonggye_plaza; continue; fi
   f=public/models/heroes/$a.glb
   npx gltfpack -i "$f" -o "$f.tmp.glb" -kn -km -vp 14 -vt 12 -vn 8 >/dev/null
   mv "$f.tmp.glb" "$f"

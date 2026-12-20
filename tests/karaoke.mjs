@@ -9,11 +9,17 @@ const ctx = new Proxy({ measureText: () => ({ width: 30 }), createLinearGradient
 const element = () => ({
   ownerDocument: globalThis.document, children: [], classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
   style: {}, dataset: {}, clientWidth: 360, clientHeight: 480, getContext: () => ctx,
-  appendChild(el) { this.children.push(el); el.parentNode = this; }, append() {}, prepend() {},
+  appendChild(el) { el.remove(); this.children.push(el); el.parentNode = this; },
+  append(...els) { for (const el of els) this.appendChild(el); }, prepend() {},
   remove() { if (this.parentNode) this.parentNode.children = this.parentNode.children.filter(e => e !== this); this.parentNode = null; },
   set innerHTML(v) { for (const el of [...this.children]) el.remove(); },
   get firstChild() { return this.children[0]; },
-  addEventListener() {}, setAttribute() {},
+  addEventListener() {}, attributes: {},
+  setAttribute(key, value) { this.attributes[key] = value; },
+  querySelectorAll(selector) {
+    assert.equal(selector, '[aria-pressed]');
+    return this.children.filter(el => 'aria-pressed' in el.attributes);
+  },
 });
 const D = globalThis.document = {
   baseURI: new URL('../public/', import.meta.url).href, defaultView: globalThis, createElement: element,
@@ -40,6 +46,15 @@ const ci = await createCityInteract({
 const enter = () => ci.run({ kind: 'shop', sk: 'kara', name: '노래방', icon: '🎤', x: 0, z: 0 });
 const all = (cls, el = D.body) => el.children.flatMap(e => e.className === cls ? [e] : all(cls, e));
 const rows = () => all('ci-row');
+const choose = index => {
+  const button = rows()[index], confirm = all('ci-confirm')[0], before = charges;
+  assert.ok(confirm.hidden);
+  button.onclick();
+  assert.equal(charges, before, 'selecting a song must not charge the wallet');
+  assert.equal(button.attributes['aria-pressed'], 'true');
+  assert.equal(confirm.hidden, false);
+  return confirm;
+};
 const step = n => { for (let i = 0; i < n; i++) { st.seat(1 / 60); ci.update(1 / 60); } };
 
 await enter();
@@ -54,17 +69,21 @@ keys.clear();
 assert.ok(z - pos.z > 2.5, 'walk past the central table');
 assert.equal(ci.current?.sk, 'kara');
 ci.use();
-await rows()[0].onclick();
+await choose(0).onclick();
 assert.ok(ci.open && !frames.size && !charges, 'not enough money');
 
 won = 2500;
-const pending = rows()[0].onclick();
+const pending = choose(0).onclick();
 ci.close();
 await pending;
 assert.ok(!ci.open && !charges && !frames.size, 'closing before the wallet resolves cancels payment');
 step(10);
 ci.use();
-await Promise.all(rows().slice(0, 2).map(b => b.onclick()));
+const confirm = choose(1);
+rows()[0].onclick();
+assert.equal(rows()[1].attributes['aria-pressed'], 'false');
+assert.equal(rows()[0].attributes['aria-pressed'], 'true');
+await Promise.all([confirm.onclick(), confirm.onclick()]);
 assert.equal(won, 2000);
 assert.equal(charges, 1);
 assert.equal(frames.size, 1);
@@ -81,7 +100,8 @@ globalThis.performance = { now: () => now };
 for (let i = 0; i < 4; i++) {
   await enter();
   if (i) assert.equal(rows().length, 3);
-  await rows()[i ? 0 : 3].onclick();
+  if (i) await rows()[0].onclick();
+  else await choose(3).onclick();
   assert.equal(won, 0);
   assert.equal(charges, 2);
   assert.equal(frames.size, 1);

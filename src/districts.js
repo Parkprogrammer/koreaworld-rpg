@@ -126,6 +126,25 @@ export function inHeroLandmarkExclusion(ex, x, z, clearance = 0) {
   return pipFlat(x, z, ex.poly) || (margin > 0 && edgeDistFlat(x, z, ex.poly) <= margin);
 }
 
+// 많은 배제 영역(서울 히어로 랜드마크 1,316곳)을 점마다 모두 훑지 않게 128 m 칸 격자로 묶는다. 각 영역은 중심 ± (r + margin + maxC) 상자의 칸에 들어간다
+// (inHeroLandmarkExclusion이 그 상자 밖이면 늘 false이므로 답은 전체 훑기와 같다). clearance가 maxC보다 크면 전체를 훑는다.
+export function heroExclusionIndex(list, maxC = 8, cell = 128) {
+  const grid = new Map(), K = (i, j) => (i + 32768) * 65536 + (j + 32768);
+  for (const ex of list) {
+    if (!ex) continue;
+    const e = ex.r + (ex.margin || 0) + maxC;
+    for (let i = Math.floor((ex.x - e) / cell); i <= Math.floor((ex.x + e) / cell); i++) for (let j = Math.floor((ex.z - e) / cell); j <= Math.floor((ex.z + e) / cell); j++) {
+      const k = K(i, j), b = grid.get(k); if (b) b.push(ex); else grid.set(k, [ex]);
+    }
+  }
+  return (x, z, c = 0) => {
+    if (!(c <= maxC)) return list.some(l => inHeroLandmarkExclusion(l, x, z, c));
+    const b = grid.get(K(Math.floor(x / cell), Math.floor(z / cell)));
+    if (b) for (let i = 0; i < b.length; i++) if (inHeroLandmarkExclusion(b[i], x, z, c)) return true;
+    return false;
+  };
+}
+
 // 건물 판정: 원형은 기존대로 중심점, 다각형은 중심점,건물 꼭짓점,외곽 꼭짓점 상호 포함으로 외벽 관통 건물까지 검출
 export function heroLandmarkHitsBuilding(ex, pts, cx, cz) {
   if (!ex || !Number.isFinite(cx) || !Number.isFinite(cz)) return false;

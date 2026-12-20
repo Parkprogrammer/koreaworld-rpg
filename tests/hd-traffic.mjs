@@ -3,8 +3,13 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import '../scripts/lib/han-river.mjs';
+import makeRoadArrows from '../public/app-ext/road-arrows.js';
+import { MEDIANS } from '../public/structs/road-paint.js';
 import { buildRoadGraph, signalPhaseState } from '../src/traffic/index.js';
+import { parseSeoulSignals } from '../public/traffic-ext/regional.js';
+import { hdNear } from '../public/traffic-ext/hd-roads.js';
 import { hdTraffic } from '../public/traffic-ext/hd-traffic.js';
+const noControl = e => !e.hd || !e.hd.zones.length && e.hd.fallback == null && !e.hd.mid && !e.hd.control;
 
 function junction(x,z,regional) {
   const graph = buildRoadGraph([
@@ -87,6 +92,59 @@ for (const [x,z,regional] of [[0,0,false],[175000,267000,true]]) {
   hd.dispose();
 }
 
+// Surveyed lanes and a left-turn pocket. Eastbound two-way approach (the
+// lane offset is right of the centre line): through lanes at 3.2 and 6.5 m, a
+// pocket opening left of lane 0 (on the old centre line) with a taper from
+// 55 m and full from 45 m.
+// A deck or expressway takes the same lane centres but no pocket or control.
+{
+  const g = junction(0,0,false), e = g.edges.find(e => e.el === 0 && e.dx1 === 1);
+  const lane = (z,a,b) => { const out = []; for (let x = a; x < b; x += 10) out.push([x,z,x+10,z,1,0]); return out; };
+  const links = [...lane(3.2,-100,-5), ...lane(6.5,-100,-5), [-55,2.3,-45,0,1,0], ...lane(0,-45,-5)];
+  const hd = hdTraffic(g,estimate,() => {},async () => ({links}));
+  await hd.update(0,0,0);
+  const ln = e.hd?.ln;
+  assert.ok(ln && ln.n === 2, 'two surveyed through lanes');
+  assert.ok(Math.abs(ln.at(30,0)-3.2) < .05 && Math.abs(ln.at(30,1)-6.5) < .05);
+  assert.ok(ln.pk && ln.pk.s0 >= 40 && ln.pk.s0 <= 50, 'pocket start '+ln.pk?.s0);
+  assert.ok(Math.abs(ln.pk.at(85)) < .3, 'pocket centre '+ln.pk.at(85));
+  close(ln.pk.at(10),ln.at(10,0));
+  const car = (s,turn,lane=0) => ({motion:[s],len:4.5,turn,lane,nf:e,edge:e,active:true});
+  const a = car(60,1), b = car(62,1), c = car(70,0), d = car(30,1);
+  hd.speed(a,e,15); hd.speed(b,e,15); hd.speed(c,e,15); hd.speed(d,e,15);
+  assert.ok(a.pk === e, 'left turner enters the pocket');
+  assert.ok(!b.pk, 'no second car alongside in the pocket');
+  assert.ok(!c.pk && !d.pk, 'through car and an early car stay in lane 0');
+  a.turn = 0; hd.speed(a,e,15);
+  assert.ok(!a.pk, 'a changed route leaves the pocket');
+  assert.equal(ln.pk.kind, 3, 'no link out of the pocket: left or U (estimate)');
+  hd.dispose();
+  // The links leaving the pocket over the junction tell what it is for.
+  const kindOf = async out => {
+    const gk = junction(0,0,false), ek = gk.edges.find(e => e.el === 0 && e.dx1 === 1);
+    const h = hdTraffic(gk,estimate,() => {},async () => ({links:[...links, ...out]}));
+    await h.update(0,0,0);
+    const k = ek.hd?.ln?.pk?.kind, left = {motion:[60],len:4.5,turn:1,lane:0,nf:ek,edge:ek,active:true,nx:{dx0:0,dz0:-1}};
+    const u = {...left, nx:{dx0:-1,dz0:0}};
+    h.speed(left,ek,15); const lp = left.pk === ek;
+    left.pk = null; left.turn = 0; h.speed(left,ek,15);
+    h.speed(u,ek,15);
+    const t = {...left, motion:[62], turn:0, nx:{dx0:1,dz0:0}, pk:null}; left.pk = null; h.speed(t,ek,15);
+    h.dispose();
+    return [k, lp, u.pk === ek, t.pk === ek];
+  };
+  assert.deepEqual(await kindOf([[-5,0,0,-4,1,0],[0,-4,1,-30,1,0]]), [1,true,false,false], 'left pocket: left turners only');
+  assert.deepEqual(await kindOf([[-5,0,-1,-3,1,0],[-1,-3,-1,-7,1,0],[-1,-7,-4,-10,1,0],[-4,-10,-20,-10,1,0]]), [2,false,true,false], 'U-turn pocket: U-turners only');
+  assert.deepEqual(await kindOf([[-5,0,10,0,1,0],[10,0,30,0,1,0]]), [4,false,false,true], 'through lane on the left: through traffic only');
+  assert.deepEqual(await kindOf([[-5,0,0,-4,1,0],[0,-4,1,-30,1,0],[-5,0,-1,-3,1,0],[-1,-3,-1,-7,1,0],[-1,-7,-4,-10,1,0],[-4,-10,-20,-10,1,0]]), [3,true,true,false], 'left and U arrows');
+  const g2 = junction(0,0,false), x = g2.edges.find(e => e.el === 0 && e.dx1 === 1);
+  for (const o of g2.edges) o.c = 0;
+  const hd2 = hdTraffic(g2,estimate,() => {},async () => ({links, stops:[[-17,.5,-17,7]], crossings:[[-9,0,1,0,6,2]]}));
+  await hd2.update(0,0,0);
+  assert.ok(x.hd?.ln?.n === 2 && !x.hd.ln.pk && noControl(x), 'expressway lanes without ground controls');
+  hd2.dispose();
+}
+
 // A C1-only tile can place a nearby head without a new controller.
 {
   const g = junction(0,0,true), L = g.lights[0];
@@ -142,13 +200,14 @@ for (const [x,z,regional] of [[0,0,false],[175000,267000,true]]) {
   const bridge = hd.update(0,0,2);
   pending[4](sample(0,0));
   await bridge;
-  assert.ok(!e.hd);
+  // A deck may take surveyed lane centres (e.hd.ln), never ground controls.
+  assert.ok(noControl(e));
   e.bridge = false;
   e.c = 0;
   const viaduct = hd.update(0,0,3);
   pending[5](sample(0,0));
   await viaduct;
-  assert.ok(!e.hd,'a riverside expressway must ignore controls on a street beneath it');
+  assert.ok(noControl(e),'a riverside expressway must ignore controls on a street beneath it');
   e.c = 2;
   const offline = hd.update(0,0,4);
   hd.dispose();
@@ -174,7 +233,7 @@ for (const [x,z,regional] of [[0,0,false],[175000,267000,true]]) {
       for (const [a,b] of e.hd.zones) close(speed(e,(a+b)/2),30/3.6);
     }
     for (const e of deck) {
-      assert.ok(!e.hd, 'ground controls on viaduct '+e.ri);
+      assert.ok(noControl(e), 'ground controls on viaduct '+e.ri);
       for (let s=0; s<e.L; s++) close(speed(e,s),15);
     }
   }
@@ -191,6 +250,149 @@ for (const [x,z,regional] of [[0,0,false],[175000,267000,true]]) {
     await hd.update(-3280,5560,0);
     check([edge(-3590,5608,-3348,5636),edge(-3228,5616,-2943,5455)],
       [edge(-2766,5878,-2978,5843),edge(-2978,5855,-2781,5888)]);
+    // At Munseong-ro the two one-way ribbons used to meet as incoming
+    // edges only. Check both through paths, including the far junctions.
+    const west = [10895,10897,10888,14560,9392];
+    const east = [9393,10889,14557,14558,14559,10894];
+    function directed(i) {
+      const edges = g.edges.filter(e=>e.ri===i);
+      assert.equal(m.mapOW[i],'1','Preserve the one-way route '+i);
+      assert.equal(edges.length,1,'Expected one directed edge for '+i);
+      return edges[0];
+    }
+    // Yeongdong-daero, ASEM Tower to GBC. Keep the real SSIG controller
+    // found by fuseRealSignals on the southbound edge, which projects its
+    // centre beyond the zebras. The east detour misses its lateral search.
+    {
+      const {xs,zs,yaws,flags}=parseSeoulSignals(readFileSync(new URL('../public/data/seoul-signals.bin',import.meta.url)));
+      const i=xs.findIndex((x,j)=>Math.abs(x-7385.4)<.1 && zs[j]===6123);
+      assert.ok(i>=0);
+      const L=Object.assign([xs[i],zs[i],Math.sin(yaws[i]),Math.cos(yaws[i]),0,null,
+        flags[i]&15,6+2*(flags[i]>>4)],{real:1});
+      const a={...directed(12639),el:0}, b={...directed(12647),el:-1};
+      const old=[[352.7804454540169,1,0]];
+      a.ms=old;
+      const lights=[[7467,6345,0,1,0,null,8,12],L];
+      const tile=await hdNear(7388,6106,500);
+      let data=tile,rev=0;
+      const overlay=hdTraffic({edges:[a,b],lights,edgeBuckets:new Map([[29*100003+24,[0,1]]])},
+        estimate,()=>{},async()=>data);
+      const load=()=>overlay.update(7388,6106,++rev);
+      await load();
+      for(const [e,s] of [[a,321.70611159024967],[b,95.396925474001]]) {
+        assert.equal(e.ms?.length,1);
+        const q=e.ms[0];
+        assert.deepEqual(q.slice(1),[1,0]);
+        close(q[0]-3.7,s);
+        close(e.hd.mid.get(q),s);
+        const first=Math.min(...e.hd.zones.filter(z=>z[0]>s).map(z=>z[0]));
+        assert.ok(first-s>5 && first-s<6);
+        for(let t=0;t<42;t+=.25)if(signalPhaseState(L,t,1).ped===1)
+          assert.equal(signalPhaseState(lights[q[1]],t,q[2]).veh,1);
+      }
+      assert.equal(lights.length,2);
+      assert.deepEqual([a.el,b.el],[0,-1]);
+      const unchanged=async()=>{
+        await load();
+        assert.equal(a.ms,old);
+        assert.equal(b.ms,undefined);
+      };
+      lights.push([7412,6102,0,1,0,null,8,12]);
+      await unchanged(); // nearer signal at one side only
+      lights.pop();
+      data={...tile,stops:tile.stops.filter(([x,z])=>Math.hypot(x-7369,z-6096)>15)};
+      await unchanged();
+      data={...tile,crossings:tile.crossings.filter(([x])=>x!==7403.9)};
+      await unchanged();
+      data=tile;
+      const own=b.ms=[[104,0,1]];
+      await load();
+      assert.equal(b.ms,own);
+      assert.equal(a.ms,old);
+      b.ms=undefined;
+      await load();
+      assert.ok(b.hd.mid);
+      overlay.dispose();
+      assert.equal(a.ms,old);
+      assert.equal(b.ms,undefined);
+    }
+    for (const route of [west,east]) {
+      const path = route.map(directed);
+      for (let i=1; i<path.length; i++) {
+        const a=path[i-1], b=path[i];
+        assert.equal(a.v,b.u,'Disconnected Munseong-ro approach '+a.ri);
+        assert.ok(g.nodes[a.v][3].includes(b.id));
+        assert.ok(a.dx1*b.dx0+a.dz1*b.dz0>.98,'Forced turn at '+a.ri);
+        assert.ok(a.sep>4 && a.sep<5,'Opposite lane missing for '+a.ri);
+      }
+    }
+    for (const i of [10896,10899]) assert.equal(directed(i).w,11);
+    // Project mapped A055_P direction arrows onto the painted median.
+    const [,,x,z,dx,dz]=MEDIANS[-12][19];
+    const {parseArrowsBinary,queryCells}=makeRoadArrows({});
+    const arrows=parseArrowsBinary(readFileSync(new URL('../public/data/seoul-turn-arrows.bin',import.meta.url)));
+    const counts=[0,0];
+    for (const p of queryCells(arrows,x+50*dx,z+50*dz,60)) {
+      const s=(p.x-x)*dx+(p.z-z)*dz, d=(p.z-z)*dx-(p.x-x)*dz;
+      if (s<1 || s>98 || Math.abs(d)>6) continue;
+      const e=directed(d>0 ? 10888 : 14557), rad=p.deg*Math.PI/180;
+      assert.ok(Math.cos(rad)*e.dx0-Math.sin(rad)*e.dz0>.98,'Wrong direction on '+e.ri);
+      const tx=x+s*dx-e.pts[0], tz=z+s*dz-e.pts[1];
+      const along=tx*e.dx0+tz*e.dz0, lateral=tz*e.dx0-tx*e.dz0;
+      assert.ok(along>0 && along<e.L && Math.abs(lateral+e.sep/2)<.4,'Lane crosses the median');
+      counts[+(d>0)]++;
+    }
+    assert.deepEqual(counts,[6,2]);
+    await hd.update(-5602,9862,0);
+    const e=directed(14557);
+    assert.ok(e.hd?.fallback && e.sr>18 && e.sr<19,'Keep the measured eastbound stop');
+
+    // Jangseungbaegi-ro. Preserve through travel on both sides of the
+    // median. At the north end the right turn is not the only exit.
+    const north=[10661,10663,14561,14562,14563,10603,10604,14565].map(directed);
+    const south=[10605,14564,10602,10599,10600,10601,14566].map(directed);
+    const trunk=edge(-3334,5912,-3334,5884), end=edge(-3396,6763,-3406,6804);
+    const back=edge(-3334,5884,-3334,5912), start=edge(-3406,6804,-3396,6763);
+    assert.equal(m.mapOW[trunk.ri],'0');
+    assert.equal(back.ri,trunk.ri);
+    for (const route of [[start,...north,trunk],[back,...south,end]]) {
+      for (let i=1; i<route.length; i++) {
+        const a=route[i-1], b=route[i];
+        assert.equal(a.v,b.u,'Disconnected Jangseungbaegi-ro at '+a.ri);
+        assert.ok(g.nodes[a.v][3].includes(b.id));
+        assert.ok(a.dx1*b.dx0+a.dz1*b.dz0>.75,'Forced turn at '+a.ri);
+      }
+    }
+    assert.ok(trunk.L>=28,'Do not attach a second stop to the same light');
+    await hd.update(-3331,5930,0);
+    assert.ok(trunk.hd?.fallback && trunk.sr>16 && trunk.sr<17,'Northbound stop');
+    // Cross-sections of each painted stretch. Each traffic axis must
+    // run between two HD links going its way, with its inner boundary
+    // on the surveyed pair of solid yellow lines.
+    const [,,ox,oz,ax,az]=MEDIANS[-7][12];
+    const {lanes,links}=await hdNear(ox+ax*85,oz+az*85,180);
+    for (const s of [20,44,66,116,130,145]) {
+      const cut=([x,z,X,Z],dir=0)=>{
+        const u=(x-ox)*ax+(z-oz)*az, v=(X-ox)*ax+(Z-oz)*az;
+        if (s<Math.min(u,v) || s>=Math.max(u,v) || (v-u)*dir<0) return [];
+        const d=(z-oz)*ax-(x-ox)*az, w=(Z-z)*ax-(X-x)*az;
+        if (Math.abs(w)>.2*Math.abs(v-u)) return [];
+        return [d+w*(s-u)/(v-u)];
+      };
+      const lines=lanes.filter(p=>p[4]===501 && p[5]===111)
+        .flatMap(p=>cut(p)).filter(d=>d>-6 && d<0);
+      assert.equal(lines.length,2);
+      const mid=(lines[0]+lines[1])/2;
+      for (const [dir,a] of [[1,north[3]],[-1,s<80?south[4]:south[3]]]) {
+        const ds=links.flatMap(p=>cut(p,dir)).filter(d=>Math.abs(d-mid)<7);
+        assert.equal(ds.length,2);
+        const axis=[];
+        for (let i=0; i<a.pts.length-2; i+=2) axis.push(...cut(a.pts.subarray(i,i+4),dir));
+        assert.equal(axis.length,1);
+        assert.ok(Math.min(...ds)<axis[0] && axis[0]<Math.max(...ds));
+        assert.ok(Math.abs(axis[0]-dir*a.sep/2-mid)<.4,'Misplaced median at '+[s,a.ri]);
+      }
+    }
   } finally {
     globalThis.fetch = original;
     hd.dispose();

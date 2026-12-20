@@ -344,8 +344,9 @@ export function decodeMapRoads(u8) {
   const v = () => { let z = 0, s = 1, c; do z += ((c = u8[o++]) & 127) * s, s *= 128; while (c & 128); return z % 2 ? -(z + 1) / 2 : z / 2; };
   const out = new Array(v());
   for (let k = 0; k < out.length; k++) {
-    const r = [v(), v() / 10], n = v(); let x = 0, z = 0;
-    for (let i = 0; i < n; i++) r.push(x += v(), z += v());
+    // A negative count selects decimetres only for this road.
+    const r = [v(), v() / 10], n = v(), scale = n < 0 ? 10 : 1;
+    for (let i = 0, x = 0, z = 0; i < Math.abs(n); i++) r.push((x += v()) / scale, (z += v()) / scale);
     out[k] = r;
   }
   return out;

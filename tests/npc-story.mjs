@@ -47,5 +47,21 @@ assert.ok(clean(ft), ft);
 const a1 = ST.tell(w, { activity: 'lunch_local', todHour: 12.5 }, 'job', 'L1'), a2 = ST.tell(w, { activity: 'lunch_local', todHour: 12.5 }, 'job', 'L1');
 assert.notEqual(a1, a2, 'no immediate repeat');
 // 6. 문장 모음 자체에도 금지 문장부호가 없다
+// One schedule key covers all three meals. Check before, during and after
+// the meal in both registers, and keep the source plan unchanged.
+for (const lv of ['L0','L1']) for (const [t,label] of [[8,'아침'],[12,'점심'],[18.5,'저녁']]) {
+  const plan = [[t,t+.5,'lunch_local','work']], n = {...w,plan};
+  for (const m of [-.5,.25,.75]) {
+    const s = ST.tell(n,{activity:m===.25?'lunch_local':'park_leisure',todHour:t+m},'day',lv);
+    assert.ok(s.includes(label),s);
+    if (label !== '점심') assert.ok(!s.includes('점심'),s);
+  }
+  assert.equal(plan[0][2],'lunch_local');
+}
+for (const [t,label] of [[9.75,'아침'],[15.75,'점심']]) {
+  const n = {...w,plan:[[t,t+.5,'lunch_local','work']]};
+  const s = ST.tell(n,{activity:'lunch_local',todHour:t+.3},'day','L1');
+  assert.ok(s.includes(label),s);
+}
 assert.ok(BAD.every(b => !JSON.stringify(J).includes(b)), 'stories.json clean');
 console.log(`npc-story ok: ${people.length} citizens, ${n} stories. e.g. ${ST.tell(w, { activity: 'lunch_local', todHour: 12.5 }, 'all', 'L1')}`);

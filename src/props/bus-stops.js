@@ -1,4 +1,5 @@
 // 서울 버스정류장 쉘터 + BIS 안내판, traffic busStops(실제 서울 정류장, Overture ODbL; 로드 전 역,구청 임시 53곳) 연동 보도 정렬, 추가 Draw Call ≤ 2
+import { stepPlacement } from '../street-props.js';
 import * as THREE from '../three-ns.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { SHELTER_LEN, SHELTER_DEPTH, SIGN_DX, SIGN_DV, SIDEWALK_LIFT, stopAnchors, placeBusStops, placeBusStopsSteps, fitFixedStops } from './bus-stop-placement.js';
@@ -19,9 +20,10 @@ function buildShelterGeometry() {
   if (!TM.shelterSpecs) return new THREE.BoxGeometry(1, 1, 1);
   const PAL = TM.shelterPal, H = 2.62, sz = -SHELTER_DEPTH / 2 + SIGN_DV;
   const parts = [
-    [[0, SHELTER_LEN + .3, .12, H + .05, 3], ...(TM.roofRibs || [])].map(([x, w, h, y, ci]) => colorPart(new THREE.BoxGeometry(w, h, SHELTER_DEPTH + .35).rotateX(-.05), x, y, -.1, PAL[ci], 0)),
+    [[0, SHELTER_LEN + .28, .12, H + .05, 3], ...(TM.roofRibs || [])].map(([x, w, h, y, ci]) => colorPart(new THREE.BoxGeometry(w, h, SHELTER_DEPTH + .31).rotateX(-.05), x, y, -.1, PAL[ci], 0)),
     colorPart(new THREE.CylinderGeometry(0.045, 0.055, 3.4, 8), SIGN_DX, 1.25, sz, PAL[1], 0),
-    ...TM.shelterSpecs.map(([w, h, d, x, y, z, ci, k]) => colorPart(new THREE.BoxGeometry(w, h, d), x, y, z, PAL[ci], k)),
+    ...TM.shelterSpecs.map(([w, h, d, x, y, z, ci, k]) => colorPart(
+      k === 6 ? new THREE.CylinderGeometry(w / 2, w / 2, d, 24).rotateX(Math.PI / 2) : new THREE.BoxGeometry(w, h, d), x, y, z, PAL[ci], k)),
   ].flat();
   const merged = mergeGeometries(parts, false);
   parts.forEach(g => g.dispose());
@@ -29,15 +31,16 @@ function buildShelterGeometry() {
 }
 
 export const SHELTER_SNOW = 'diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.86,.88,.9),uSnow*.6*(1.-isKind(1.))*smoothstep(.55,.9,dot(normal,normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz))));';
-function buildShelterMaterial(uGlow, uTime) {
-  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.45 });
+function buildShelterMaterial(uGlow) {
+  // Keep depth writes for all the solids. The last two parts in each instance are glass.
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.45, transparent: true });
   mat.onBeforeCompile = s => {
     const TM = getTrafficMeta();
     if (!TM.shelterVert) return;
-    s.uniforms.uGlow = uGlow; s.uniforms.uTime = uTime;
+    s.uniforms.uGlow = uGlow;
     s.vertexShader = patchShader(s.vertexShader, [['common', TM.shelterVert[0]], ['begin_vertex', TM.shelterVert[1]]]);
     s.fragmentShader = patchShader(s.fragmentShader, TM.shelterFrag.map((v, i) => [['common', 'roughnessmap_fragment', 'metalnessmap_fragment', 'emissivemap_fragment', 'color_fragment'][i], v]));
-    // 눈: 쉘터 지붕, 의자처럼 위를 보는 면을 하얗게(최대 60%, 추정). 땅, 나무와 같은 값(tree-wind SNOW_U). 빛나는 안내판(kind 1)은 빼고
+    // 눈: 쉘터 지붕, 의자처럼 위를 보는 면을 하얗게(최대 60%, 추정). 땅, 나무와 같은 값(tree-wind SNOW_U). 유리(kind 1)는 빼고
     s.uniforms.uSnow = SNOW_U;
     s.fragmentShader = s.fragmentShader.replace('void main', 'uniform float uSnow;\nvoid main').replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + SHELTER_SNOW);
   };
@@ -49,8 +52,8 @@ export function createBusStops({ scene, manifest, graph, heightAt, coverAt, stre
   loadStreetTrees(manifest?.streetTreesUrl || 'data/seoul-street-trees.bin').then(g => !disposed && g && streamer.setTreeGrid?.(g));
   let anchors = stopAnchors(graph), anchorVersion = graph?.busStopsVersion || 0, xsV = 0, fixed = [];
   const maxCount = MAX_SHELTERS;
-  const uGlow = { value: 0 }, uTime = { value: 0 };
-  const geo = buildShelterGeometry(), mat = buildShelterMaterial(uGlow, uTime);
+  const uGlow = { value: 0 };
+  const geo = buildShelterGeometry(), mat = buildShelterMaterial(uGlow);
   const shelters = new THREE.InstancedMesh(geo, mat, maxCount);
   shelters.name = 'bus-stops'; shelters.count = 0; shelters.receiveShadow = true;
   shelters.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -61,7 +64,7 @@ export function createBusStops({ scene, manifest, graph, heightAt, coverAt, stre
 
   const matrix = new THREE.Matrix4();
   const isBlocked = createPropBlocker({ manifest, streamer, coll }), tiltPool = createTiltPool({ streamer, heightAt, coverAt });
-  let bx, bz, lastCommit, lastLampVersion, compactKey = '', placedKey = '', placed = [], sinceRebuild = Infinity, disposed = false, radius = 0;
+  let bx, bz, lastCommit, lastLampVersion, compactKey = '', placedKey = '', cityKey = '', placed = [], sinceRebuild = Infinity, disposed = false, radius = 0;
 
   // 다시 놓기는 정류장 닻 하나씩 여러 프레임(프레임당 3 ms)에 나눠 계산하고, 다 되면 한 프레임에 바꿔 단다.
   // 차 속도로 달리면 0.5 초마다 다시 놓아 한 번에 50 ~ 90 ms씩 멈췄다. requestAnimationFrame이 없거나(node 시험) 처음이면 바로 끝낸다
@@ -73,13 +76,13 @@ export function createBusStops({ scene, manifest, graph, heightAt, coverAt, stre
     stepJob(sync ? Infinity : 3);
   }
   function stepJob(ms) {
-    const t0 = performance.now(); let r;
-    while (!(r = job.g.next()).done) if (performance.now() - t0 > ms) return;
+    const r = stepPlacement(job.g, ms);
+    if (!r.done) return;
     const { x, z, lowSpec, roads } = job; job = null;
     apply(r.value, x, z, lowSpec, roads);
   }
   function apply(pl, x, z, lowSpec, roads) {
-    placed = pl;
+    placed = pl; const nCity = pl.length;
     // 서울 밖: 빌드 때 자리를 정한 쉘터(가운데 x,z, 길 방향 tx,tz, 정류장 쪽 = (-tz, tx)). 마을 정류장(v, korea-stops.js)은 public/props/rural-stops.js 몫
     //   발자국이 건물,차도,물에 걸리면 길 따라 6 m까지 밀고, 겹치는 같은 정류장은 하나만(fitFixedStops). 안 맞는 정류장은 scene.userData.xsK(xsKV)로 넘겨 rural-stops가 작은 쉘터(또는 표지 기둥)를 세움
     const fit = fitFixedStops(fixed, { cx: x, cz: z, R: radius, roads, isBlocked, coverAt, taken: placed, ready: (px, pz) => streamer.hasTerrainAt(px, pz) });
@@ -94,6 +97,9 @@ export function createBusStops({ scene, manifest, graph, heightAt, coverAt, stre
     // [BLDG-B] the fitted city shelters (centre, road direction) for the people waiting there (public/npc/regional-crowd.js createShelterWait)
     const pk = fit.placed.map(p => `${p.x.toFixed(1)},${p.z.toFixed(1)}`).join(';');
     if (pk !== placedKey) { placedKey = pk; scene.userData.xsP = fit.placed.map(p => ({ x: p.x, z: p.z, tx: p.f.tx, tz: p.f.tz })); scene.userData.xsPV = (scene.userData.xsPV | 0) + 1; }
+    // Seoul shelters (placed by the worker) for the people waiting there too, same shape (road direction from the shelter yaw)
+    const sk = placed.slice(0, nCity).map(p => `${p.x.toFixed(1)},${p.z.toFixed(1)}`).join(';');
+    if (sk !== cityKey) { cityKey = sk; scene.userData.xsS = placed.slice(0, nCity).map(p => ({ x: p.x, z: p.z, tx: Math.cos(p.yaw), tz: -Math.sin(p.yaw) })); scene.userData.xsSV = (scene.userData.xsSV | 0) + 1; }
     if (placed.length > maxCount) placed.length = maxCount;
     let poolCount = 0;
     placed.forEach((p, i) => {
@@ -105,6 +111,10 @@ export function createBusStops({ scene, manifest, graph, heightAt, coverAt, stre
     shelters.instanceMatrix.needsUpdate = pools.instanceMatrix.needsUpdate = true;
     shelters.computeBoundingSphere(); pools.computeBoundingSphere();
     streamer.setTreeAvoid?.(placed);
+    // Low-spec skips the rooftop batch that normally refreshes bus-boards.js.
+    // Keep the last placement for a late module load, never poll it per frame.
+    scene.userData.busLabelView = lowSpec ? { x, z } : null;
+    if (lowSpec) scene.userData.refreshBusLabels?.();
     bx = x; bz = z;
   }
 
@@ -122,7 +132,6 @@ export function createBusStops({ scene, manifest, graph, heightAt, coverAt, stre
       lastCommit = commit; lastLampVersion = lampVersion; sinceRebuild = 0; radius = nextRadius;
       rebuild(p.x, p.z, lowSpec, typeof requestAnimationFrame === 'undefined' || bx === undefined);
     }
-    uTime.value += dt;
     stepTodGlow(uGlow, tod, dt);
     shelters.visible = shelters.count > 0;
     pools.visible = pools.count > 0 && uGlow.value > 0.01;
@@ -140,6 +149,7 @@ export function createBusStops({ scene, manifest, graph, heightAt, coverAt, stre
       for (const o of [shelters, pools, geo, poolGeo, mat, poolMat]) o.dispose();
       shelters.count = pools.count = 0; shelters.visible = pools.visible = false;
       placed = []; streamer.setTreeAvoid?.([]);
+      delete scene.userData.busLabelView;
       if (scene.userData.xsK?.length) { scene.userData.xsK = []; scene.userData.xsKV = (scene.userData.xsKV | 0) + 1; }
       if (scene.userData.xsP?.length) { scene.userData.xsP = []; scene.userData.xsPV = (scene.userData.xsPV | 0) + 1; }
     },

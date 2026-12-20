@@ -84,7 +84,7 @@ export function createMobileTouch({ renderer, sun, env, st, keys, vehicles, subw
   const buzz = (ms = 10) => { try { navigator.vibrate?.(ms); } catch {} };
 
   // 자동 비행, 자동 운전(Z). 지도, 퀘스트, 아바타는 메뉴(☰)와 미니맵이 맡는다
-  const btnAuto = mkAct('mb-btn-auto', '🎯 자동');
+  const btnAuto = mkAct('mb-btn-auto', '🎯 자동 비행');
   btnAuto.onclick = e => { e.stopPropagation(); for (const t of ['keydown', 'keyup']) dispatchEvent(new KeyboardEvent(t, { code: 'KeyZ', key: 'z' })); };
   ctxEl.prepend(btnAuto);
   const rootEl = mk('div', { id: 'mb-root' }, stickZone, lookZone, LEl, actionsEl, ctxEl);
@@ -240,6 +240,9 @@ export function createMobileTouch({ renderer, sun, env, st, keys, vehicles, subw
       else btnBoost.removeAttribute('aria-pressed');
     }
     const dr = m === 'drive', fl = m === 'fly', wheel = drive.show(dr && !air);
+    rootEl.dataset.mode = m;
+    btnAuto.hidden = dr && air;
+    lab(btnAuto, dr ? '🎯 자동 운전' : '🎯 자동 비행');
     lab(btnCar, dr ? '🚶 내리기' : '🚗 차'); btnCar.classList.toggle('accent-car', dr);
     btnVehCycle.hidden = !dr; btnSubway.hidden = !cut;
     lab(btnBoost, dr ? '🔥 부스트' : fl ? '🔥 가속' : '⚡ 달리기');

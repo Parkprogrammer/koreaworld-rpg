@@ -99,7 +99,7 @@ if (fs.existsSync(RAW)) {
 
 let setN = 0, clrN = 0, nAir = 0, nGround = 0;
 for (const j of joints) {
-  // 땅 판정은 세지만 고치지 않는다: 청크 교량이 실제보다 길게 남은 곳(scripts/realign-expressway-bridges.mjs, 미완)에서 CONT를 지우면 고가 한가운데가 땅으로 꺼진다
+  // 이음점 하나만 보고 CONT를 지우면 고가 한가운데가 땅으로 꺼진다. 구간 대조는 읽기 전용 realign-expressway-bridges.mjs로 한다.
   const v = decide.get(j.k); if (v == null) continue;
   if (!v) { nGround++; continue; }
   nAir++;

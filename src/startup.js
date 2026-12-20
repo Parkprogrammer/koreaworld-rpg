@@ -13,7 +13,7 @@ export function afterStartPaint(start, frame = requestAnimationFrame, schedule =
 
 // 입력을 처리한 뒤 선택한 시민이 정해지면 첫 장면을 연다.
 // 느린 망에서 모델 하나가 응답하지 않아도 도시 자체를 잠그지 않는다.
-export function startWhenReady(open, prepare, limit = 10000) {
+export function startWhenReady(open, prepare, avatar, limit = 10000) {
   let started = false;
   const enter = () => {
     if (started) return;
@@ -22,7 +22,23 @@ export function startWhenReady(open, prepare, limit = 10000) {
     open();
   };
   const timer = setTimeout(enter, limit);
-  return prepare(enter).finally(enter);
+  const city = prepare(enter);
+  // 시작을 누른 뒤에만 부른다. 시민 전환과 같은 요청을 공유하되 내 코디를 기다리느라 조작을 막지 않는다.
+  avatar?.ensureReady().catch(e => console.warn('[avatar]', e));
+  return city.finally(enter);
+}
+
+// 첫 렌더가 GPU에서 늦게 끝나면 파란 대역만 찍힌 장면이 로딩창 뒤에 남는다.
+// 원래 대역만 가리고, 화면을 연 뒤에도 응답이 없을 때만 되살린다.
+export function hideStandIn(host, avatar) {
+  // 시민 전환 중에는 입고 있던 모습이 있어도 ready가 잠깐 꺼진다.
+  if (avatar.ready || avatar.profile) return;
+  const original = host.children.slice();
+  for (const part of original) part.visible = false;
+  return () => {
+    if (!avatar.ready && host.children.length === original.length)
+      for (const part of original) part.visible = true;
+  };
 }
 
 // 시작과 큰 장면 전환 때만 GPU가 끝내지 못한 화면을 쌓지 않는다.

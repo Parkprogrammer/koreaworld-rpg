@@ -1,3 +1,4 @@
+import { sampled } from './helpers/coverage.mjs';
 // [BLDG-B] Night beaches (lead request after gpu-a 1215: Gwangalli, Yeongildae and Haeundae at 20 h read as black slabs): beach floodlights
 // lighting the sand, evening strollers on the sand and the promenade (ESTIMATED places, heights, spacing and crowd)
 //   node tests/regional-beach-nights.mjs              (parent: runs the checks, spawns itself for the beach runs)
@@ -128,13 +129,16 @@ if (!process.argv[2]) {
   console.log('[PASS] 2. floodlights: ' + lampRes.join(', '));
   // 3
   const crowd = [];
-  for (const [name, la, lo] of POINTS) {
+  // Keep every light layout and the full measurement window. Sampled runs only
+  // need one representative beach to exercise the shared crowd simulation.
+  const sites = sampled ? POINTS.slice(0, 1) : POINTS;
+  for (const [name, la, lo] of sites) {
     const r = kid(la, lo), m = /^RES (.*)$/m.exec(r.stdout || '');
     assert.ok(m, `${name} crowd: ${(r.stderr || '').slice(-1500)}`);
     const R = JSON.parse(m[1]);
-    for (const k of ['3 20', '5 20']) { assert.ok(R[k].in80 >= 12, `${name} ${k}: ${R[k].in80} within 80 m`); assert.ok(R[k].sand80 >= 4, `${name} ${k}: ${R[k].sand80} on the sand within 80 m`); }
+    for (const k of ['3 20', '5 20']) { assert.ok(R[k].in80 + R[k].far80 >= 12, `${name} ${k}: ${R[k].in80} + ${R[k].far80} far within 80 m`); assert.ok(R[k].sand80 >= 4, `${name} ${k}: ${R[k].sand80} on the sand within 80 m`); }
     assert.ok(R['3 23'].in80 <= 3, `${name}: quiet at 23 h`);
-    for (const v of Object.values(R)) assert.ok(v.ms < 1, `${name}: ${v.ms} ms a frame`);
+    for (const v of Object.values(R)) assert.ok(v.ms < 1 && !(v.amb >= .7), `${name}: ${v.ms} ms a frame (far crowd ${v.amb} ms, own budget .7)`);
     crowd.push(`${name} 20 h ${R['3 20'].in80} within 80 m (${R['3 20'].sand80} on the sand)`);
   }
   console.log('[PASS] 3. crowd: ' + crowd.join(', '));
@@ -240,19 +244,30 @@ const npc = createNpcManager(scene, camera, () => null, manifest, () => 0, () =>
 await npc.readyPromise;
 // 3) the citizen manager at the scene
 let tNpc = 0, nNpc = 0;
+// the far street crowd (ambient-crowd.js) is its own tier with its own budget: the citizen budget below is the near tier
+let aNpc = 0; const ambT = () => npc.ambient?.spent?.() || 0;
 const frames = async (n) => { for (let k = 0; k < n; k++) { const t0 = performance.now(); npc.update(1 / 30, st.pos, env.tod, 'clear'); tNpc += performance.now() - t0; nNpc++; T.update(1 / 30, st.pos, null, null); if (k % 30 === 29) await new Promise(r => setTimeout(r, 1)); } };
 
+// Prime the manager at its initial 10:00 before switching time of day.
+// Every sampled hour then gets the same 360 settling and 330 measured
+// frames. Keep the cold cost visible separately from the steady-state budget.
+await frames(600);
+const cold = { near: +((tNpc - ambT()) / nNpc).toFixed(3), far: +(ambT() / nNpc).toFixed(3) };
+console.log('COLD ' + JSON.stringify(cold));
 const res = {};
 for (const [wd, h] of [[3, 14], [3, 20], [5, 20], [3, 23]]) {
   globalThis.__game.weekday = wd; globalThis.__game.hour = h; env.tod = h >= 19 || h < 6 ? 'night' : 'noon';
   await frames(30 * 12);
-  tNpc = nNpc = 0;
-  let s = 0, s80 = 0, sp = 0, sd = 0, sd80 = 0, n = 0; for (let k = 0; k < 6; k++) { await frames(30); const L = npc.crowd.filter(a => !a.ab); s += L.length; s80 += L.filter(a => Math.hypot(a.x - st.pos.x, a.z - st.pos.z) < 80).length; sp += L.filter(a => a.ch?.pr).length; sd += L.filter(a => a.ch?.sand).length; sd80 += L.filter(a => a.ch?.sand && Math.hypot(a.x - st.pos.x, a.z - st.pos.z) < 80).length; n++; }
+  tNpc = nNpc = 0; aNpc = ambT();
+  let s = 0, s80 = 0, f80 = 0, sp = 0, sd = 0, sd80 = 0, n = 0; for (let k = 0; k < 6; k++) { await frames(30); const L = npc.crowd.filter(a => !a.ab); s += L.length; s80 += L.filter(a => Math.hypot(a.x - st.pos.x, a.z - st.pos.z) < 80).length; sp += L.filter(a => a.ch?.pr).length; sd += L.filter(a => a.ch?.sand).length; sd80 += L.filter(a => a.ch?.sand && Math.hypot(a.x - st.pos.x, a.z - st.pos.z) < 80).length;
+    // the far crowd (ambient-crowd.js) walks the same beach and sand lines: a longer beach spreads the near citizens thinner, the far walkers fill in
+    const S = npc.ambient?.sim; if (S) for (let i = 0; i < S.N; i++) if (S.ch[i] && S.fade[i] > .5 && Math.hypot(S.x[i] - st.pos.x, S.z[i] - st.pos.z) < 80) { f80++; if (S.ch[i].sand) sd80++; }
+    n++; }
   const r = npc.countInView().regional;
   if (h === 20 && wd === 3) { const c = npc.countInView(); console.log('CIV ' + JSON.stringify({ walkNets: c.walkNets, walkChains: c.walkChains, crowdWanted: c.crowdWanted, cands: c.cands, rejected: c.rejected, hidden: c.hidden, active: c.active })); }
   let tx = 0; for (let k = 0; k < 10; k++) { await frames(15); tx += T.agents.filter(q => q.active && !q.off && q.kind === 'taxi' && Math.hypot(q.motion[4] - st.pos.x, q.motion[6] - st.pos.z) < 300).length; }
   const f0 = +RC.at(st.pos.x, st.pos.z, h, 11, undefined).f.toFixed(4);
-  res[wd + ' ' + h] = { people: Math.round(s / n), in80: Math.round(s80 / n), prom: Math.round(sp / n), sand: Math.round(sd / n), sand80: Math.round(sd80 / n), taxi300: +(tx / 10).toFixed(1), ms: +(tNpc / nNpc).toFixed(3), f: +r?.f?.toFixed(2), f0, cap: r?.cap, night: r?.night, down: r?.down };
+  res[wd + ' ' + h] = { people: Math.round(s / n), in80: Math.round(s80 / n), far80: Math.round(f80 / n), prom: Math.round(sp / n), sand: Math.round(sd / n), sand80: Math.round(sd80 / n), taxi300: +(tx / 10).toFixed(1), ms: +((tNpc - ambT() + aNpc) / nNpc).toFixed(3), amb: +((ambT() - aNpc) / nNpc).toFixed(3), f: +r?.f?.toFixed(2), f0, cap: r?.cap, night: r?.night, down: r?.down };
 }
 console.log('RES ' + JSON.stringify(res));
 process.exit(0);

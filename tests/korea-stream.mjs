@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { inflateRawSync } from 'node:zlib';
+import { Scene } from 'three';
 import {
   CHUNK_SIZE, TERRAIN_TILE_SIZE,
   decodeChunk, decodeTerrainTile, decodeTerrainOverview,
@@ -98,6 +99,42 @@ const toXZ = (lat, lon) => [(lon - O.lon) * O.kx, -(lat - O.lat) * O.kz];
   };
 
   try {
+    // A 2 km cell over the Sincheon expressway in Daegu rises above the
+    // 1 km street tiles. Loading any subset must hide only those quadrants.
+    {
+      const scene=new Scene();
+      const view=createKoreaStreamer({
+        scene,manifest,assetUrl:p=>p,seoulOv,seoulTilesByNum,
+        terrainDetailInstaller:m=>{m.onBeforeCompile=s=>{s.uniforms.terrain=true;};},
+      });
+      const {kov}=await view.readyP;
+      const {material,geometry}=scene.children[0];
+      const shader={uniforms:{},fragmentShader:'#include <clipping_planes_fragment>'};
+      material.onBeforeCompile(shader);
+      assert.equal(shader.uniforms.terrain,true);
+      assert.match(shader.fragmentShader,/texelFetch\(uTiles/);
+      const tex=shader.uniforms.uTiles.value;
+      const [x,z]=shader.uniforms.uCorner.value;
+      const q=((186-z)/2)*(kov.nx-1)+(144-x)/2;
+      const indices=()=>Array.from(geometry.index.array.subarray(q*6,q*6+6));
+      const original=indices(),pending=new Set();
+      assert.ok(original.every(n=>n>0));
+      for(const [i,on] of [[2,true],[2,true],[1,true],[0,true],[3,true],[2,false],[1,false],[0,false],[3,false]]) {
+        const changed=pending.has(i)!==on;
+        const v=tex.version;
+        if(on)pending.add(i);else pending.delete(i);
+        view.setTileMasked(144+(i&1),186+(i>>1),on);
+        assert.equal(tex.version,v+Number(changed));
+        assert.deepEqual(indices(),pending.size===4?Array(6).fill(0):original);
+        const channels=tex.image.data.subarray(q*4,q*4+4);
+        assert.deepEqual(Array.from(channels),[0,1,2,3].map(k=>pending.has(k)?255:0));
+      }
+      let freed=false;
+      tex.addEventListener('dispose',()=>{freed=true;});
+      geometry.dispose();
+      material.dispose();
+      assert.ok(freed);
+    }
     const kr = createKoreaStreamer({
       scene: null,
       manifest,

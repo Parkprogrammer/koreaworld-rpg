@@ -5,6 +5,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
 import { tmpdir } from 'node:os';
+import { streetLightCheck } from './lib/avatar-exposure.mjs';
 
 const out = process.argv[2] || fs.mkdtempSync(path.join(tmpdir(), 'citizen-poses-'));
 fs.mkdirSync(out, { recursive: true });
@@ -28,12 +29,18 @@ try {
     const url = new URL(route.request().url());
     if (url.origin !== 'http://localhost') return route.abort();
     const f = url.pathname;
+    if (f === '/src/glb-lite.js' || f === '/src/three-ns.js') return route.fulfill({ path:f.slice(1) });
     if (f === '/') return route.fulfill({ contentType: 'text/html', body:
       '<style>body{margin:0}</style><script type=importmap>{"imports":{"three":"/three/build/three.module.js"}}</script>' });
     const file = path.join(f.startsWith('/three/') ? 'node_modules' : 'public', f);
     return fs.existsSync(file) ? route.fulfill({ path: file }) : route.fulfill({ status: 404, body: '' });
   });
   for (const [gesture, time, varied = false] of [
+    // Same commuter just before a one-frame stop and on the first step back.
+    ['resume', .65, true], ['resume', 41/60, true],
+    ['nod', .85, true],
+    ['bench', .1, true], ['bench', 1.5, true], ['bench-rain', 1.5, true], ['bench-short', 1.5, true],
+    ['bench-skirt', 1.5, true],
     ['umbrella', .55, true], ['umbrella', .95, true],
     ['phone', 1.25], ['phone', 1.8], ['phone', 5.4],
     // Include first contact on both swipes. The idle clip shifts the wrist
@@ -72,22 +79,105 @@ try {
       const light = new T.DirectionalLight(0xfff8e8, 1.85);
       light.position.set(4, 6, 6);
       scene.add(new T.HemisphereLight(0xffffff, 0xd7ced0, 1.8), light);
-      const wet = gesture === 'umbrella';
+      const wet = gesture === 'umbrella' || gesture === 'bench-rain';
+      const nod = gesture === 'nod' && (await import('/npc/gait.js')).stepPosture;
+      if (nod) camera.position.y = 1.4;
+      const benches = gesture.startsWith('bench') && (await data('npc/places')).bn;
       const people = [];
+      if (gesture === 'resume') {
+        camera.left = -3; camera.right = 3;
+        camera.top = 1.075; camera.bottom = -1.075; camera.position.y = .95;
+        camera.updateProjectionMatrix();
+      }
       if (wet) {
         camera.left = -2.48; camera.right = 2.48;
         camera.top = .89; camera.bottom = -.89; camera.position.y = 1.45;
         camera.updateProjectionMatrix();
       }
+      if (benches) {
+        camera.left = -3.5; camera.right = 3.5;
+        camera.top = 1.255; camera.bottom = -1.255; camera.position.y = .88;
+        camera.updateProjectionMatrix();
+        const floor = new T.Mesh(new T.BoxGeometry(9,.3,3), new T.MeshStandardMaterial({ color:0x918a81 }));
+        floor.position.y = -.15;
+        scene.add(floor);
+      }
       let count = 0;
-      for (const [i, arch] of ['kr-youth-m', 'kr-office-f', 'kr-office-m', 'kr-youth-f'].entries()) {
-        const p = look.archAvatar({ uuid: 'preset' + i, age: 27 }, arch);
-        const shape = varied ? { bw:[2, -2, -1, 1][i], ht:[1, 2, -2, -1][i] } : { bw:0 };
-        const d = await mgr.makeDouble({ ...p, acc: {}, face: 1, brow: 1, mouth: 1, fs: 1, ...shape, bd: 0 });
+      const short = gesture === 'bench-short', skirt = gesture === 'bench-skirt';
+      if (skirt) {
+        camera.position.y = 2.9;
+        camera.lookAt(0, .65, .24);
+      }
+      const archetypes = skirt ? ['kr-office-f', 'kr-youth-f', 'kr-office-f', 'kr-youth-f']
+        : short ? ['kr-child-boy', 'kr-child-girl', 'kr-office-m', 'kr-youth-f']
+        : ['kr-youth-m', 'kr-office-f', 'kr-office-m', 'kr-youth-f'];
+      for (const i of archetypes.keys()) {
+        const sample = nod ? i >> 1 : i, arch = archetypes[sample];
+        const p = look.archAvatar({ uuid: 'preset' + sample, age: short && i < 2 ? 9 : 27 }, arch);
+        const shape = varied ? { bw:[2, -2, -1, 1][sample], ht:[1, 2, -2, -1][sample] } : { bw:0 };
+        if (skirt) {
+          shape.heightM = [1.32,1.49,1.76,1.87][i];
+          shape.legs = 'f-formal-legs';
+        } else if (benches && i === 2) shape.feet = 'm-worker-feet';
+        if (short) {
+          shape.heightM = [1.32,1.33,1.6,1.48][i];
+          if (i === 3) shape.legs = 'f-formal-legs';
+        }
+        const profile = { ...p, acc: {}, face: 1, brow: 1, mouth: 1, fs: 1, ...shape, bd: 0 };
+        const d = await mgr.makeDouble(profile);
         scene.add(d.obj);
         d.obj.position.x = (i - 1.5) * (wet ? 1.21 : .81);
         d.obj.rotation.y = [.1, -1.35, 1.3, -.35][i];
         const a = { yaw: 0, hdY: 0, gaitMode: 0, pq: .3, gesture };
+        if (nod) {
+          // Each pair shares one gait phase and gaze. The second person
+          // nods at peak lift or stoop, both of which used to mask the cue.
+          a.gaitMode = 1;
+          a.hdY = sample ? 1.05 : -1.05;
+          d.obj.rotation.y = a.yaw = sample ? .37 : -.37;
+          if (i % 2) a.nodAt = time - .32;
+          for (let f = 1; f <= Math.round(time * 60); f++) {
+            nod(a, f/60, sample ? .95 : 0, sample ? 0 : .98);
+            d.step(1/60, 1.4, undefined, a);
+          }
+          continue;
+        }
+        if (benches) {
+          const [name, dx, dz] = benches[[1, 0, 2, 1][i]];
+          const seat = (await new GLTFLoader().loadAsync('models/' + name + '.glb')).scene;
+          const x = (i - 1.5) * 1.7, yaw = [-1.34, -.48, 1.42, .23][i];
+          seat.position.x = d.obj.position.x = x;
+          seat.rotation.y = d.obj.rotation.y = yaw;
+          seat.translateX(-dx).translateZ(-dz);
+          scene.add(seat);
+          seat.updateMatrixWorld(true);
+          // Cast onto a slat beside the centre seam.
+          const top = seat.localToWorld(new T.Vector3(dx, .8, dz + .05));
+          const height = new T.Raycaster(top, new T.Vector3(0,-1,0)).intersectObject(seat)[0]?.point.y;
+          if (!(Math.abs(height - .462) < .01)) throw Error(name + ' bench height ' + height);
+          Object.assign(a, { x, y:0, z:0, yaw, _gy:0, hs0:i, sit:true, st:{ seatHeight:.462 }, wt:9, gesture:'none', gaitMode:-2 });
+          if (wet) {
+            const hM = look.baseHeight(profile.body) * look.heightScale(profile);
+            people.push({ d, a:{ ...a, p:.2, hM, npc:{ uuid:'rain'+i, age:27 } } });
+            continue;
+          }
+          for (let f = 1; f <= Math.round(time * 60); f++) {
+            a.fadeTime = f/60;
+            a.fadeMode = a.fadeTime < .38 ? 0 : null;
+            if (i === 3 && f > 50) { a.chat = 1; a.hdY = Math.min(.95, (f - 50) * .035); }
+            d.step(1/60, 0, undefined, a);
+          }
+          continue;
+        }
+        if (gesture === 'resume') {
+          d.obj.position.x = (i - 1.5) * 1.46;
+          d.obj.rotation.y = i < 2 ? -1.4 : .65;
+          for (let f = 1; f <= Math.round(time * 60); f++) {
+            a.gaitMode = f === 40 ? 0 : 1;
+            d.step(1/60, a.gaitMode * 1.35, undefined, a);
+          }
+          continue;
+        }
         if (wet) {
           const height = new T.Box3().setFromObject(d.obj, true).getSize(new T.Vector3()).y;
           people.push({ d, a: { ...a, gesture:'none', gaitMode:1, x:d.obj.position.x, y:0, z:0,
@@ -105,26 +195,37 @@ try {
           d.obj.updateMatrixWorld(true);
           const proj = new T.Matrix4().copy(phone.matrixWorld).invert();
           const v = new T.Vector3();
-          let nearest = -Infinity, thumb = -Infinity;
+          let nearest = -Infinity, thumb = -Infinity, hold = Infinity, clear = Infinity;
           d.obj.traverseVisible(o => {
             if (!o.isSkinnedMesh) return;
             const tip = o.skeleton.bones.findIndex(b => b.name === 'Index3R');
             const support = o.skeleton.bones.findIndex(b => b.name === 'Thumb3L');
             if (tip < 0 && support < 0) return;
+            const fingers = o.skeleton.bones.map(b => /^(Index|Middle|Ring|Pinky)3L$/.test(b.name) ? 1 :
+              /^(Middle|Ring|Pinky)[23]R$/.test(b.name) ? 2 : 0);
             const { skinIndex, skinWeight } = o.geometry.attributes;
             for (let j=0; j<skinIndex.count; j++) {
               for (let k=0; k<4; k++) {
                 const bone = skinIndex.getComponent(j,k);
-                if ((bone !== tip && bone !== support) || skinWeight.getComponent(j,k) <= .25) continue;
+                if ((bone !== tip && bone !== support && !fingers[bone]) || skinWeight.getComponent(j,k) <= .25) continue;
                 o.getVertexPosition(j,v).applyMatrix4(o.matrixWorld).applyMatrix4(proj);
                 if (bone === tip && Math.abs(v.x)<.033 && Math.abs(v.y)<.068) nearest = Math.max(nearest,v.z);
                 // The holding thumb rests on the upper right of the phone.
                 if (bone === support && v.x>0 && v.x<.037 && v.y>0 && v.y<.075) thumb = Math.max(thumb,v.z);
+                // A perfect index tap can still hide other fingers passing
+                // through the case, or a hovering left hand.
+                if (fingers[bone]) {
+                  const gap = Math.max(Math.abs(v.x)-.037, Math.abs(v.y)-.075, Math.abs(v.z)-.0045);
+                  if (fingers[bone] === 1) hold = Math.min(hold,gap);
+                  else clear = Math.min(clear,gap);
+                }
                 break;
               }
             }
           });
           const holdGap = -.0046 - thumb;
+          if (hold < -.003 || hold > .005) throw Error(arch + ' supporting fingers to case ' + hold + ' at ' + time);
+          if (!(clear > 0 && clear < .05)) throw Error(arch + ' curled fingers to case ' + clear + ' at ' + time);
           if (!Number.isFinite(holdGap) || Math.abs(holdGap) > .003) throw Error(arch + ' thumb/glass gap ' + holdGap + ' at ' + time);
           const gap = -.0046 - nearest;
           if (!Number.isFinite(gap) || gap < -.003 || gap > .005) throw Error(arch + ' finger/glass gap ' + gap + ' at ' + time);
@@ -136,10 +237,10 @@ try {
           scene, ar:{}, THREE:T, ok:()=>true, wx:()=> 'rain' });
         const actors = people.map(p=>p.a), finger = new T.Vector3();
         for (let j=1; j<=Math.round(time*60); j++) {
-          for (const a of actors) a.p = j/60;
+          if (!benches) for (const a of actors) a.p = j/60;
           places.props(actors,true);
           for (const {d,a} of people) {
-            d.step(1/60,1.4,undefined,a);
+            d.step(1/60, benches ? 0 : 1.4, undefined, a);
             const grip = a.soloCanopy;
             const nearest = Math.min(...['L','R'].map(side=>{
               d.obj.getObjectByName('Middle3'+side).getWorldPosition(finger);
@@ -152,7 +253,7 @@ try {
       renderer.render(scene, camera);
       return count;
     }, [gesture, time, varied]);
-    await page.screenshot({ path: path.join(out, gesture + '-' + time + (varied ? '-shapes' : '') + '.png') });
+    await page.screenshot({ path: path.join(out, gesture + '-' + (gesture === 'resume' ? Math.round(time * 60) : time) + (varied ? '-shapes' : '') + '.png') });
     assert.equal(phones, gesture === 'phone' && time < 5 ? 4 : 0, gesture + ' at ' + time);
     assert.deepEqual(errors, []);
   }
@@ -345,6 +446,17 @@ try {
       for (const d of models) { d.obj.removeFromParent(); d.dispose(); }
     }, refit);
     await page.screenshot({ path: path.join(out, refit ? 'hair-refit.png' : 'hair.png') });
+  }
+  const shots = await page.evaluate(streetLightCheck);
+  for (const {id,gray,navy,png} of shots) {
+    fs.writeFileSync(path.join(out, 'suits-'+id+'.png'), Buffer.from(png.split(',')[1], 'base64'));
+    assert.ok(gray[1]>16 && gray[1]<81 && navy[2]-navy[0]>10 && gray[0]-navy[0]>5,
+      'coats must retain their dyes at game exposure: '+JSON.stringify({id,gray,navy}));
+    if (id.endsWith('-far')) {
+      const close = shots.find(s=>s.id===id.replace('-far','-near'));
+      for (const k of ['gray','navy'])
+        assert.ok(close[k].every((c,i)=>Math.abs(c-(k==='gray'?gray:navy)[i])<=16), 'coat pops at '+id);
+    }
   }
   assert.deepEqual(errors, []);
   console.log('[PASS] motion renders', out);

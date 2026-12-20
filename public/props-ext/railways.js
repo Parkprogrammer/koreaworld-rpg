@@ -189,6 +189,81 @@ function mastGeo(THREE) {
   const n = g.toNonIndexed(); n.computeVertexNormals(); g.dispose(); return n;
 }
 
+// Estimated station finishes, not a survey of individual interiors. Reuse
+// the rail mesh, its existing aR attribute and the game's light cycle.
+const HALL_FINISH = `
+// The unused aR ranges encode distances on station surfaces. Keep the
+// existing ballast path and use its two floats, including on mobile.
+uniform float hallNight;
+float hallBand(float dist, float radius, float pixel) {
+  return clamp(.5+(radius-dist)/pixel,0.,1.)*min(1.,2.*radius/pixel);
+}
+vec2 hallSeam(vec2 pos, vec2 pitch) {
+  return abs(fract(pos/pitch+.5)-.5)*pitch;
+}
+void finishHall(inout vec3 base, inout vec3 emission) {
+  vec2 px=max(fwidth(vR),vec2(.001));
+  if(vR.y<0.){
+    // Metal ceiling trays with recessed linear battens on a 3 x 6 m grid.
+    vec2 p=vR+vec2(0.,512.);
+    vec2 seam=hallSeam(p,vec2(1.5,3.));
+    float rib=max(hallBand(seam.x,.05,px.x),hallBand(seam.y,.09,px.y));
+    float joint=max(hallBand(seam.x,.018,px.x),hallBand(seam.y,.026,px.y));
+    vec2 d=hallSeam(p+vec2(.75,1.5),vec2(3.,6.));
+    float recess=hallBand(d.x,.16,px.x)*hallBand(d.y,1.02,px.y);
+    float lamp=hallBand(d.x,.075,px.x)*hallBand(d.y,.92,px.y);
+    float wash=max(0.,1.-.64*d.x)*max(0.,1.-.36*d.y);
+    base*=.52+.22*rib-.37*joint-.34*recess;
+    emission+=vec3(1.,.91,.76)*((.72+.58*hallNight)*lamp+.088*wash*wash);
+  }else if(vR.y<32.){
+    // Each pier is 90 cm wide. Heights start at the local pavement.
+    float y=vR.y-16., side=min(vR.x,.9-vR.x);
+    float edge=1.-smoothstep(0.,.045,side);
+    float joint=hallBand(hallSeam(vec2(y),vec2(.75)).x,.009,px.y);
+    float foot=1.-smoothstep(.29,.31,y);
+    float trim=hallBand(abs(y-.32),.022,px.y);
+    base*=mix(vec3(.77,.76,.73),vec3(.24,.27,.29),foot);
+    base*=(1.-.45*joint-.25*edge+.4*trim)*(.54+.46*smoothstep(0.,.46,y));
+    emission+=base*hallNight*(.046+.13*smoothstep(2.,9.,y));
+  }else if(vR.y<64.){
+    vec2 d=hallSeam(vR,vec2(1.5,.5));
+    base*=.72-.28*max(hallBand(d.x,.009,px.x),hallBand(d.y,.009,px.y));
+  }else{
+    // The glass strip is measured in bays and storeys. Align mullions to
+    // the two ends of each elevation, even on a short return.
+    vec2 p=vR-vec2(0.,64.), f=fract(p);
+    vec2 d=abs(f-.5);
+    float frame=max(hallBand(.5-d.x,.022,px.x),hallBand(.5-d.y,.038,px.y));
+    float bar=hallBand(abs(f.y-.71),.012,px.y);
+    float detail=1.-smoothstep(.12,.65,max(px.x,px.y));
+    // Recess the inner light line behind the window. Its displacement
+    // depends on the view ray in world space, never the camera pitch.
+    vec3 ray=normalize(vViewPosition);
+    float elevation=-dot(ray,viewMatrix[1].xyz);
+    float incidence=max(.24,abs(dot(ray,vNormal)));
+    float interior=f.y+.16*elevation/incidence;
+    float band=hallBand(d.y,.328,px.y);
+    float zone=fract(dot(floor(p*vec2(.25,1.)),vec2(.618,.39))+.27);
+    float lit=smoothstep(.25,.41,zone);
+    float pier=hallBand(hallSeam(p,vec2(6.,1.)).x,.155,px.x);
+    float stone=max(pier,1.-band);
+    float joint=max(hallBand(.5-d.y,.006,px.y),hallBand(.5-d.x,.01,px.x));
+    vec3 precast=vec3(.54,.55,.53)*(.97-.51*joint-.20*hallBand(abs(d.y-.346),.014,px.y));
+    float reflection=smoothstep(-.12,.52,elevation);
+    vec3 glass=vec3(.044,.093,.129)*(.81+detail*(.30*f.y+.29*zone));
+    float shade=hallBand(abs(interior-.67),.058,px.y);
+    float mask=max(frame,bar)*detail;
+    base=mix(mix(glass,vec3(.32,.34,.35),mask),precast,stone);
+    vec3 light=mix(vec3(1.,.72,.42),vec3(.80,.88,1.),smoothstep(.66,.84,zone));
+    float inside=hallBand(abs(interior-.742),.010,px.y);
+    float glow=.07+.108*smoothstep(.22,.71,interior)+.29*inside-.032*shade;
+    vec3 sky=vec3(.044,.078,.119)*reflection*(.9+.16*zone*detail);
+    vec3 room=light*mix(.065,lit*glow,detail);
+    emission+=mix(sky,room,hallNight)*(1.-mask)*(1.-stone);
+  }
+}
+`;
+
 export function createRailways({ THREE }, scene, heightAt) {
   // 저사양은 옥상 소품 재배치를 건너뛰므로 선로 로딩과 지형 보정은 별도로 진행한다.
   // 일반 모드에서도 모듈이 늦게 로드되면 다음 재배치까지 정지한 채 기다리지 않는다.
@@ -196,17 +271,20 @@ export function createRailways({ THREE }, scene, heightAt) {
   let low = false, R = 1500, dead = false;
   let D = null, key = '', mesh = null, masts = null, wires = null, sleepers = null, probes = [], lastProbe = 0;
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .92, metalness: 0, side: THREE.DoubleSide });
+  const hallNight = { value: 0 };
   mat.onBeforeCompile = s => {
+    s.uniforms.hallNight = hallNight;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aR;varying vec2 vR;varying float vNy;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvR=aR;vNy=normalize(mat3(modelMatrix)*objectNormal).y;');
     // 고가 상판 밑면(아래를 보는 면)은 반구광 땅색만 받아 거의 검게 보였음. 실제 밑면은 밝은 길바닥에서 튄 빛으로 회색이라, 하늘빛의 일부를 되비춤으로 더함(밤엔 하늘빛을 따라 어두워짐)
     s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n#if NUM_HEMI_LIGHTS>0\nreflectedLight.indirectDiffuse+=BRDF_Lambert(diffuseColor.rgb)*dot(hemisphereLights[0].skyColor,vec3(.8,1.1,.8))*clamp(-vNy*faceDirection,0.,1.);\n#endif');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vR;varying float vNy;').replace('#include <color_fragment>', `#include <color_fragment>
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vR;varying float vNy;').replace('#include <normal_pars_fragment>', '#include <normal_pars_fragment>' + HALL_FINISH).replace('#include <color_fragment>', `#include <color_fragment>
 if(abs(vR.y)<5.){float fu=fract(vR.x/.6),aw=clamp(fwidth(vR.x)*1.2,.0,1.),sl=mix(step(fu,.4),.4,clamp(aw*2.-.3,0.,1.))*step(abs(vR.y),1.3);
 float n=fract(sin(dot(floor(vR*vec2(6.,6.)),vec2(12.9898,78.233)))*43758.5453);
 diffuseColor.rgb=mix(diffuseColor.rgb*(.86+.28*n*(1.-clamp(aw*3.,0.,1.))),vec3(.52,.51,.49),sl);
-float rw=max(fwidth(vR.y),.035),rl=clamp((.07-abs(abs(vR.y)-${GAUGE})+rw)/(2.*rw),0.,1.)*min(1.,.07/rw);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.36,.28,.22),rl);}`);
+float rw=max(fwidth(vR.y),.035),rl=clamp((.07-abs(abs(vR.y)-${GAUGE})+rw)/(2.*rw),0.,1.)*min(1.,.07/rw);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.36,.28,.22),rl);}
+else if(vR.y>12. || vR.y< -16.) finishHall(diffuseColor.rgb,totalEmissiveRadiance);`);
   };
-  mat.customProgramCacheKey = () => 'railways-v7';
+  mat.customProgramCacheKey = () => 'railways-v8';
   const mgeo = mastGeo(THREE), mmat = new THREE.MeshStandardMaterial({ color: 0x8a8e90, metalness: .3, roughness: .6, side: THREE.DoubleSide });
   const lmat = new THREE.LineBasicMaterial({ color: 0x2c2f33 });
   const sgeo = sleeperGeo(THREE), smat = new THREE.MeshStandardMaterial({ color: new THREE.Color().setRGB(...C_SL), roughness: .95, metalness: 0 });
@@ -230,7 +308,13 @@ float rw=max(fwidth(vR.y),.035),rl=clamp((.07-abs(abs(vR.y)-${GAUGE})+rw)/(2.*rw
     for (let i = 0; i < L.length; i += 2) { const gx = L[i], gz = L[i + 1], cx = Math.max(gx * S, Math.min(px, gx * S + S)), cz = Math.max(gz * S, Math.min(pz, gz * S + S)); if ((cx - px) ** 2 + (cz - pz) ** 2 < R * R) o.push(gx + '_' + gz); }
     return o;
   };
-  const ktiles = (px, pz) => near(D.k, 16000, px, pz);
+  let activeRail;
+  const northRail = () => window.__game?.streamer?.korea?.north;
+  const ktiles = (px, pz) => {
+    const kp = northRail(), tiles = near(D.k, 16000, px, pz);
+    if (kp) for (const key of near(kp.railTiles, 16000, px, pz)) tiles.push('kp:' + key);
+    return tiles;
+  };
   const nearYongsan = (x, z) => (x + 1154) ** 2 + (z - 4049) ** 2 < (R + 200) ** 2;
   let wangsimni = [], yongsan = [];
   const tracksOf = (px, pz) => {
@@ -248,7 +332,11 @@ float rw=max(fwidth(vR.y),.035),rl=clamp((.07-abs(abs(vR.y)-${GAUGE})+rw)/(2.*rw
       for (let i = 0; i < a.length; i += 3) { x += a[i]; z += a[i + 1]; s += a[i + 2]; p.push([x / 10, z / 10, (s >> 2) / 10, s & 3]); if (!near && (x / 10 - px) ** 2 + (z / 10 - pz) ** 2 < R * R) near = true; }
       if (near) {
         const q = tileApproach(cls,p);
-        if (q.length > 1) { q.kr = 1; out.push([cls,q]); }
+        if (q.length > 1) {
+          q.kr = 1;
+          if (cls === 1 && k.startsWith('kp:')) q.kpTram = true;
+          out.push([cls,q]);
+        }
       }
     }
     return out;
@@ -276,7 +364,7 @@ float rw=max(fwidth(vR.y),.035),rl=clamp((.07-abs(abs(vR.y)-${GAUGE})+rw)/(2.*rw
   function* buildGen(px, pz) {
     // 첫 조각을 만들기 전 도착한 타일은 아래 tracksOf에 이미 반영된다.
     dirty = 0;
-    const newProbes = [], newTrk = [], newPlat = [], newCross = []; kG.clear();
+    const newProbes = [], newTrk = [], newPlat = [], newCross = [], newTrams = []; kG.clear();
     const nTG = new Map(), nPier = [], nSG = new Map(), nSlab = [];
     const P = [], N = [], C = [], A = [], I = [], W = [];
     // [BLDG-A] V72 sleeper instances [x, y, z, yaw] (regional, near the player)
@@ -344,6 +432,12 @@ float rw=max(fwidth(vR.y),.035),rl=clamp((.07-abs(abs(vR.y)-${GAUGE})+rw)/(2.*rw
           const ya = i ? S[i - 1][2] : g[i], yb = j + 1 < S.length ? S[j + 1][2] : g[j], d0 = S[i][4], d1 = S[j][4] || d0 + 1;
           for (let k = i; k <= j; k++) S[k][2] = Math.max(ya + (yb - ya) * (S[k][4] - d0) / (d1 - d0 || 1), g[k] + S[k][5]);
           i = j;
+        }
+        if (p.kpTram) {
+          // Embedded street tracks run near asphalt grade. Share these
+          // final samples with the tram wheels and overhead contact wire.
+          for (let i=0;i<S.length;i++) if (S[i][3]!==1) S[i][2]=g[i]-.31;
+          newTrams.push(S);
         }
         for (const s of S) { const kk = Math.floor(s[0] / 20) + ',' + Math.floor(s[1] / 20); (kG.get(kk) || kG.set(kk, []).get(kk)).push(s); }
         if (cls === 0) newTrk.push(airportRun(S).map(s => [s[0], s[1], s[2]]));
@@ -415,7 +509,7 @@ float rw=max(fwidth(vR.y),.035),rl=clamp((.07-abs(abs(vR.y)-${GAUGE})+rw)/(2.*rw
           }
         }
         // 전차선(땅,상판 위 5.45 m, 레일 윗면 위 약 5 m), 조가선(6.6 m). 전주 팔 높이와 같음, 처짐은 생략
-        W.push(a[0], a[2] + 5.45, a[1], b[0], b[2] + 5.45, b[1], a[0], a[2] + 6.6, a[1], b[0], b[2] + 6.6, b[1]);
+        if (!p.kpTram) W.push(a[0], a[2] + 5.45, a[1], b[0], b[2] + 5.45, b[1], a[0], a[2] + 6.6, a[1], b[0], b[2] + 6.6, b[1]);
       }
       // [BLDG-A] V72 regional level crossing posts: where the track enters or leaves a road run (state 2), 2 m back along the track
       //   from the run end and 3.2 m to each side: a white post with black bands, a crossbuck, twin lamps, a raised red and white boom
@@ -477,15 +571,53 @@ float rw=max(fwidth(vR.y),.035),rl=clamp((.07-abs(abs(vR.y)-${GAUGE})+rw)/(2.*rw
       const hall = southHall(pp), close = (X(0) - px) ** 2 + (Z(0) - pz) ** 2 < R * R;
       if (!hall && !close) return;
       if (hall) hallRoof(quad, Yt, close);
-      const tri3 = (ia, ib, ic, y, ny, col) => { const o = P.length / 3; for (const i of [ia, ib, ic]) { P.push(X(i), y, Z(i)); N.push(0, ny, 0); C.push(col[0] * 255, col[1] * 255, col[2] * 255); A.push(0, 9); } I.push(o, o + 1, o + 2); };
-      for (let t = 0; t < tri.length; t += 3) { tri3(tri[t], tri[t + 2], tri[t + 1], Yd, -1, C_CON2); tri3(tri[t], tri[t + 1], tri[t + 2], Yt, 1, C_ROOF); }
-      const b1 = Math.min(Yd + 1.2, Yt), b2 = Math.max(b1, Yt - .9);
+      // Align the soffit to the longest wall. One basis per footprint
+      // keeps the panel grid continuous through all the roof triangles.
+      let ux = 1, uz = 0, longest = 0;
       for (let i = 0; i < n; i++) {
-        const j = (i + 1) % n, a = [X(i), 0, Z(i)], b = [X(j), 0, Z(j)], w = (y0, y1, c) => quad([a[0], y0, a[2]], [b[0], y0, b[2]], [b[0], y1, b[2]], [a[0], y1, a[2]], c);
-        w(Yd, b1, C_CON); w(b1, b2, C_GLS); w(b2, Yt, C_CON);
-        if (hall && close) {
-          const dx = b[0] - a[0], dz = b[2] - a[2], len = Math.hypot(dx, dz);
-          const pt = (t, y, out = .15) => [a[0] + (dx * t + dz * out) / len, y, a[2] + (dz * t - dx * out) / len];
+        const j = (i + 1) % n, dx = X(j) - X(i), dz = Z(j) - Z(i), len2 = dx * dx + dz * dz;
+        if (len2 > longest) { ux = dx; uz = dz; longest = len2; }
+      }
+      const span = Math.sqrt(longest) || 1;
+      ux /= span; uz /= span;
+      const tri3 = (ia, ib, ic, y, ny, col) => {
+        const o = P.length / 3;
+        for (const i of [ia, ib, ic]) {
+          const x = X(i), z = Z(i), dx = x - X(0), dz = z - Z(0);
+          P.push(x, y, z); N.push(0, ny, 0); C.push(col[0] * 255, col[1] * 255, col[2] * 255);
+          if (ny < 0) A.push(dx * ux + dz * uz, dz * ux - dx * uz - 512);
+          else A.push(0, 9);
+        }
+        I.push(o, o + 1, o + 2);
+      };
+      for (let t = 0; t < tri.length; t += 3) { tri3(tri[t], tri[t + 2], tri[t + 1], Yd, -1, C_CON2); tri3(tri[t], tri[t + 1], tri[t + 2], Yt, 1, C_ROOF); }
+      // Write wall and pier faces directly into the rail batch. No corner
+      // arrays per face. In aR.y the track bed uses |y| < 5 and plain
+      // faces use 9. Pier bases start at 15.7, stone at 32, panes at 64.
+      function wall(x, z, ex, ez, y0, y1, color, u0, u1, v0, v1) {
+        const o = P.length / 3, h = y1 - y0, nx = (z - ez) * h, nz = (ex - x) * h;
+        const len = Math.hypot(nx, nz) || 1;
+        const r = color[0] * 255, g = color[1] * 255, b = color[2] * 255;
+        P.push(x,y0,z, ex,y0,ez, ex,y1,ez, x,y1,z);
+        for (let k = 0; k < 4; k++) { N.push(nx / len, 0, nz / len); C.push(r, g, b); }
+        A.push(u0,v0, u1,v0, u1,v1, u0,v1);
+        I.push(o, o + 1, o + 2, o, o + 2, o + 3);
+      }
+      const b1 = Math.min(Yd + 1.2, Yt), b2 = Math.max(b1, Yt - .9);
+      const levels = Math.max(1, Math.round((b2 - b1) / 4));
+      // Keep adjacent returns in phase and make the window pattern stable
+      // across tile reloads, independent of the player or the LOD radius.
+      let bay = Math.abs(pp[0] + pp[1]) % 72;
+      for (let i = 0; i < n; i++) {
+        const j = (i + 1) % n, x = X(i), z = Z(i), ex = X(j), ez = Z(j);
+        const dx = ex - x, dz = ez - z, len = Math.hypot(dx, dz);
+        const panes = Math.max(1, Math.round(len / 1.55));
+        wall(x, z, ex, ez, Yd, b1, C_CON, 0, len, 32, 32 + b1 - Yd);
+        wall(x, z, ex, ez, b1, b2, C_GLS, bay, bay + panes, 64, 64 + levels);
+        wall(x, z, ex, ez, b2, Yt, C_CON, 0, len, 32, 32 + Yt - b2);
+        bay += panes;
+        if (hall && close && len) {
+          const pt = (t, y, out = .15) => [x + (dx * t + dz * out) / len, y, z + (dz * t - dx * out) / len];
           const bays = Math.ceil(len / 4);
           for (let k = 0; k < bays; k++) {
             const t = len * k / bays;
@@ -496,8 +628,13 @@ float rw=max(fwidth(vR.y),.035),rl=clamp((.07-abs(abs(vR.y)-${GAUGE})+rw)/(2.*rw
       }
       const g0 = g10 / 10;
       for (let k = 0; k < cols.length; k += close ? 2 : 16) {
-        const x = cols[k] / 10, z = cols[k + 1] / 10, y0 = gnd(x, z, g0) - .3, c = [[x - .45, z - .45], [x + .45, z - .45], [x + .45, z + .45], [x - .45, z + .45]];
-        for (let e = 0; e < 4; e++) { const u = c[e], v = c[(e + 1) % 4]; quad([u[0], y0, u[1]], [v[0], y0, v[1]], [v[0], Yd, v[1]], [u[0], Yd, u[1]], C_CON2); }
+        const x = cols[k] / 10, z = cols[k + 1] / 10, y0 = gnd(x, z, g0) - .3;
+        const v = 15.7 + Math.max(0, Math.min(16, Yd - y0));
+        const l = x - .45, r = x + .45, a = z - .45, b = z + .45;
+        wall(l, a, r, a, y0, Yd, C_CON2, 0, .9, 15.7, v);
+        wall(r, a, r, b, y0, Yd, C_CON2, 0, .9, 15.7, v);
+        wall(r, b, l, b, y0, Yd, C_CON2, 0, .9, 15.7, v);
+        wall(l, b, l, a, y0, Yd, C_CON2, 0, .9, 15.7, v);
       }
     }
     // 서울 밖 승강장: 높이 = 가까운 선로 + 1.6 m
@@ -520,6 +657,7 @@ float rw=max(fwidth(vR.y),.035),rl=clamp((.07-abs(abs(vR.y)-${GAUGE})+rw)/(2.*rw
     yield; const fA = new Float32Array(A), fI = P.length / 3 > 65535 ? new Uint32Array(I) : new Uint16Array(I);
     yield;
     clear(); probes = newProbes; tG = nTG; pierL = nPier; sG = nSG; slabL = nSlab; gridVer++;
+    northRail()?.tramTracks?.(newTrams, px, pz);
     if (newTrk.length && !trP) trP = import('./trains.js').then(m => { if (D) TR = m.createTrains({ THREE, scene }); }, () => {});
     trP?.then(() => { TR?.setPlayer(px, pz); TR?.setTracks(newTrk, newPlat); TR?.setCrossings?.(newCross); });
     if (I.length) {
@@ -563,6 +701,8 @@ float rw=max(fwidth(vR.y),.035),rl=clamp((.07-abs(abs(vR.y)-${GAUGE})+rw)/(2.*rw
     trackNear(x, z, r) { return gridNear(tG, x, z, r); },
     // [BLDG-A] V77 a drawn bridge (viaduct) track point within r m (at most 20) of (x, z), or null
     deckNear(x, z, r) { return gridNear(tG, x, z, r, 1); },
+    // drawn bridge (viaduct) track points [x, z, rail y, 1] with a 20 m cell in the box (x0, z0) to (x1, z1) (viaduct-lights.js)
+    decks(x0, z0, x1, z1) { const out = []; for (let gx = Math.floor(x0 / 20); gx <= Math.floor(x1 / 20); gx++) for (let gz = Math.floor(z0 / 20); gz <= Math.floor(z1 / 20); gz++) for (const s of tG.get(gx + ',' + gz) || []) if (s[3]) out.push(s); return out; },
     // [BLDG-A] V80 ground track segments [ax, az, bx, bz] (world x, z; states 0 and 2, no bridges) with a 20 m cell in the box (x0, z0)
     //   to (x1, z1); version: a new number each time the near track is rebuilt (the player moved on), for layers that cache by it
     segs(x0, z0, x1, z1) { const out = new Set(); for (let gx = Math.floor(x0 / 20); gx <= Math.floor(x1 / 20); gx++) for (let gz = Math.floor(z0 / 20); gz <= Math.floor(z1 / 20); gz++) for (const s of sG.get(gx + ',' + gz) || []) out.add(s); return [...out]; },
@@ -580,6 +720,8 @@ float rw=max(fwidth(vR.y),.035),rl=clamp((.07-abs(abs(vR.y)-${GAUGE})+rw)/(2.*rw
     // [BLDG-A] V75 drawn piers [x, z] within r m of (x, z)
     piersNear(x, z, r) { return pierL.filter(p => (p[0] - x) ** 2 + (p[1] - z) ** 2 < r * r); },
     update(px, pz) {
+      const tod = window.__game?.env?.tod;
+      hallNight.value = tod === 'night' ? 1 : tod === 'sunset' ? .5 : 0;
       lp = [px, pz]; TR?.setPlayer(px, pz);
       if (!D) return;
       const light = forceLow || !!window.__game?.mobile?.lowSpecActive;
@@ -587,11 +729,19 @@ float rw=max(fwidth(vR.y),.035),rl=clamp((.07-abs(abs(vR.y)-${GAUGE})+rw)/(2.*rw
         low = light; R = low ? 750 : 1500;
         gen = null; key = '';
       }
+      if (activeRail !== northRail()) {
+        activeRail = northRail();
+        for (const t of KT.keys()) if (t.startsWith('kp:')) KT.delete(t);
+        dirty = 1; gen = null; key = '';
+      }
       if (gen) { sliceT = performance.now(); if (gen.next().done) gen = null; }
       const kt = ktiles(px, pz);
       for (const t of kt) if (!KT.has(t)) {
         KT.set(t, null);
-        fetch(new URL(`korea/rw_${t}.json`, document.baseURI)).then(r => r.ok ? r.json() : null).then(j => { if (j && KT.has(t)) { KT.set(t, j); dirty = 1; kick(); } }, () => {});
+        const source = t.startsWith('kp:') && activeRail;
+        const data = source ? source.rail(t.slice(3))
+          : fetch(new URL(`korea/rw_${t}.json`, document.baseURI)).then(r => r.ok ? r.json() : null);
+        data.then(j => { if (j && KT.has(t) && (!source || source === activeRail)) { KT.set(t, j); dirty = 1; kick(); } }, () => {});
       }
       // 멀어진 전국 타일은 버린다(메모리)
       if (KT.size > kt.length + 2) for (const t of KT.keys()) if (!kt.includes(t)) KT.delete(t);

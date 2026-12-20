@@ -29,6 +29,7 @@ export function createSuitUp(profile) {
   let on = false, t = 0, suit = null, host = null, done = null, parts = [], ac = null;
   let view, facing, lamps, pull = 1, nearDist;
   const clink = k => {
+    if (globalThis.__koopSfx?.cue?.('suit_clink', k < 4 ? .3 : .6, undefined, undefined, { own: true, rate: 1 + k * .04 })) return; // 녹음(public/sfx), 없으면 아래 합성음
     const AC = window.AudioContext; if (!AC) return;
     try {
       const c = ac ||= globalThis.__koopAC ||= new AC(); if (c.state !== 'running') return void c.resume?.();

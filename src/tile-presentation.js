@@ -1,0 +1,59 @@
+// CPU road queries must see the new tile immediately. Keep only the last
+// *drawn* generation as a stand-in until all of its replacement is on the GPU.
+export function isTilePresented(tile) {
+  return !!tile && (!tile.waiting || !!tile.back);
+}
+
+export function createTilePresentation(scene, pool, free, dispose, mask) {
+  function remove(e) {
+    const node = e.group || e.mesh;
+    node.removeFromParent();
+    free(node);
+    dispose(e.group || e.mesh.geometry);
+    if (e.lakeMesh) {
+      e.lakeMesh.removeFromParent();
+      dispose(e.lakeMesh.geometry);
+    }
+  }
+
+  function replace(e, previous, size) {
+    const node = e.group || e.mesh, ranges = node.userData.shell;
+    if (previous?.waiting) {
+      e.back = previous.back;
+      previous.back = null;
+      remove(previous);
+    } else if (previous) {
+      e.back = previous;
+      // Outside the query root so signs, rooftops and roads aren't counted twice.
+      scene.add(previous.group || previous.mesh);
+      if (previous.lakeMesh) scene.add(previous.lakeMesh);
+    }
+
+    const reveal = () => {
+      if (e.back) { remove(e.back); e.back = null; }
+      if (e.waiting) {
+        e.waiting = false;
+        node.visible = true;
+        if (e.lakeMesh) e.lakeMesh.visible = true;
+        for (const h of ranges) {
+          if (h.p) { h.p.hs.add(h); h.p.d = 1; }
+          else h.ok = 1;
+        }
+      }
+      mask(e, true);
+    };
+    if (!ranges?.some(h => h.q)) return reveal();
+    e.waiting = true;
+    node.visible = false;
+    if (e.lakeMesh) e.lakeMesh.visible = false;
+    for (const h of ranges) if (h.p) { h.p.hs.delete(h); h.p.d = 1; }
+    pool.stage(ranges, e.tx, e.tz, size, reveal);
+  }
+
+  function evict(e) {
+    remove(e);
+    if (e.back) { remove(e.back); e.back = null; }
+    mask(e, false);
+  }
+  return { replace, evict };
+}

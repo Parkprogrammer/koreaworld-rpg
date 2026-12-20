@@ -27,11 +27,11 @@ npm run perf:quick   # production build and bundle size budget
 
 Please keep signs and descriptions free of phone numbers, emails, ads, private homes and insults. `npm run contrib:check` blocks most of these. Assets must be your own work or CC0, CC BY or MIT, with no logos or brand designs.
 
-Code is MIT. Map data and assets keep the license of their source, listed in [docs/ASSETS.md](docs/ASSETS.md).
+Code is AGPL-3.0-or-later ([LICENSE](LICENSE)). Own-work 3D models are CC-BY-SA-4.0, and map data and third-party assets keep the license of their source, listed in [LICENSE-DATA.md](LICENSE-DATA.md) and [docs/ASSETS.md](docs/ASSETS.md).
 
 ## Credit
 
-Every contribution merged into `main` is counted in [CONTRIBUTORS.md](CONTRIBUTORS.md): your points, your share of the whole project in percent, what you did and a thank you. Points grow with steady, real work that passes the quality checks; splitting commits or padding lines does not help, and reverted work counts zero. Reach 10 points to join the thanks list, 100 to become a core contributor. Use the same email in your commits, or add `Co-authored-by:` when you pair. Rules: `credits/rules.json`.
+Every contribution merged into `main` is counted in [CONTRIBUTORS.md](CONTRIBUTORS.md): your points, your share of the whole project in percent, what you did and a thank you. Points grow with steady, real work that passes the quality checks; splitting commits or padding lines does not help, and reverted work counts zero. Reach 10 points to join the thanks list, 100 to become a core contributor. There is a weekly board too, so you can top it in your first week. Use the same email in your commits (GitHub's private noreply address links to your account automatically), add `Co-authored-by:` when you pair, and `Requested-by: your-login` if an AI agent commits for you. The whole system, with worked examples: [docs/OPEN-SOURCE-CREDITS.md](docs/OPEN-SOURCE-CREDITS.md).
 
 ---
 
@@ -51,6 +51,8 @@ Every contribution merged into `main` is counted in [CONTRIBUTORS.md](CONTRIBUTO
 
 PR 전에는 `npm run check`와 `npm run perf:quick`을 돌려 주세요. 간판과 설명에 전화번호, 이메일, 광고, 개인 주택, 비방을 넣지 말아 주세요. 에셋은 직접 만든 것이거나 CC0, CC BY, MIT여야 하고, 로고나 브랜드 디자인은 넣지 않습니다.
 
+코드는 AGPL-3.0 이상([LICENSE](LICENSE)), 자체 제작 3D 모델은 CC-BY-SA-4.0을 따르며, 지도 데이터와 외부 에셋은 [LICENSE-DATA.md](LICENSE-DATA.md)와 [docs/ASSETS.md](docs/ASSETS.md)에 적힌 각 원출처 라이선스를 유지합니다.
+
 ### 기여 기록
 
-`main`에 들어간 모든 기여는 [CONTRIBUTORS.md](CONTRIBUTORS.md)에 점수, 프로젝트 전체에서 차지하는 비율(퍼센트), 한 일, 감사 인사로 남습니다. 품질 검사를 통과한 꾸준한 진짜 작업일수록 점수가 오르고, 커밋을 쪼개거나 줄을 부풀려도 늘지 않으며, 되돌린 작업은 0점입니다. 10점이면 감사 명단, 100점이면 핵심 기여자에 오릅니다. 커밋에는 같은 이메일을 쓰고, 함께 작업했다면 `Co-authored-by:`를 넣어 주세요. 규칙: `credits/rules.json`.
+`main`에 들어간 모든 기여는 [CONTRIBUTORS.md](CONTRIBUTORS.md)에 점수, 프로젝트 전체에서 차지하는 비율(퍼센트), 한 일, 감사 인사로 남습니다. 품질 검사를 통과한 꾸준한 진짜 작업일수록 점수가 오르고, 커밋을 쪼개거나 줄을 부풀려도 늘지 않으며, 되돌린 작업은 0점입니다. 10점이면 감사 명단, 100점이면 핵심 기여자에 오릅니다. 이번 주 순위도 있어서 첫 주에 1등을 할 수 있습니다. 커밋에는 같은 이메일을 쓰고(GitHub 비공개 noreply 주소는 자동으로 계정에 연결), 함께 작업했다면 `Co-authored-by:`, AI 에이전트가 대신 커밋하면 `Requested-by: 내-아이디`를 넣어 주세요. 예시까지 담은 전체 설명: [docs/OPEN-SOURCE-CREDITS.md](docs/OPEN-SOURCE-CREDITS.md#한국어).

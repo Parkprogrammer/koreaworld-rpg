@@ -4,7 +4,11 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Scene } from 'three';
-import { parseGlbGeometries } from '../src/glb-lite.js';
+import { gunzipSync } from 'node:zlib';
+import { tmpdir } from 'node:os';
+import { execFileSync } from 'node:child_process';
+import { liteGeometryPaths } from '../scripts/lib/lite-geometry-paths.mjs';
+import { parseGlbGeometries, loadGlbGeometries } from '../src/glb-lite.js';
 import { buildUnitGeometry, createWallUnits } from '../src/wall-units.js';
 import { checkManifest } from '../scripts/validate-assets.mjs';
 
@@ -81,9 +85,48 @@ ok('licence record complete (manifest, ASSETS.md, LICENSE file, validator)', () 
 ok('budgets: file size and build compression lists', () => {
   const bytes = fs.statSync(GLB).size;
   assert.ok(bytes < 48 * 1024, `GLB under 48 KB (${bytes})`);
-  for (const s of ['scripts/gzip-lite-glbs.mjs', 'scripts/meshopt-lite-glbs.mjs'])
-    assert.ok(fs.readFileSync(path.join(ROOT, s), 'utf8').includes(`'${ID}'`), `${s} compresses the GLB for glb-lite`);
+  const names = liteGeometryPaths(ROOT, path.join(ROOT, 'public'));
+  assert.equal(names.filter(p => p === `models/${ID}.glb`).length, 1);
   assert.ok(fs.readFileSync(path.join(ROOT, 'src/wall-units.js'), 'utf8').includes(`models/${ID}.glb`));
 });
+
+// Use the production packers. The tiny AC mesh normally skips Meshopt
+// when that stage saves less than 5 percent. Exercise its path twice, with
+// a compressible control first, then the real mesh with the normal policy.
+const temp = fs.mkdtempSync(path.join(tmpdir(), 'wall-unit-pack-'));
+try {
+  const models = path.join(temp, 'models');
+  assert.ok(liteGeometryPaths(ROOT, temp).includes('models/' + ID + '.glb'));
+  fs.mkdirSync(models);
+  const target = path.join(models, ID + '.glb');
+  const pack = name => execFileSync(process.execPath, [path.join(ROOT, 'scripts', name + '-lite-glbs.mjs'), temp]);
+  const control = fs.readFileSync(path.join(ROOT, 'public/models/school-yard.glb'));
+  assert.ok(!control.includes('EXT_meshopt_compression'));
+  fs.writeFileSync(target, control);
+  pack('meshopt');
+  assert.ok(fs.readFileSync(target).includes('EXT_meshopt_compression'), 'Meshopt visits the AC path');
+
+  fs.copyFileSync(GLB, target);
+  pack('meshopt');
+  const mesh = fs.readFileSync(target);
+  pack('gzip');
+  const packed = fs.readFileSync(target);
+  assert.equal(packed.readUInt16BE(0), 0x1f8b, 'the shipped AC is gzip encoded');
+  assert.deepEqual(gunzipSync(packed), mesh);
+  assert.ok(packed.length <= .8 * fs.statSync(GLB).size);
+  const unpacked = await loadGlbGeometries('data:model/gltf-binary;base64,' + packed.toString('base64'));
+  const original = load();
+  ok('both packers visit the AC path and the game recovers its exact mesh', () => {
+    assert.deepEqual(Object.keys(unpacked), Object.keys(original));
+    for (const [name, a] of Object.entries(original)) {
+      const b = unpacked[name];
+      assert.deepEqual(a.index?.array, b.index?.array);
+      assert.deepEqual(Object.keys(a.attributes), Object.keys(b.attributes));
+      for (const key of Object.keys(a.attributes)) assert.deepEqual(a.attributes[key].array, b.attributes[key].array);
+    }
+  });
+} finally {
+  fs.rmSync(temp, { recursive: true, force: true });
+}
 
 console.log(`[cc0-wall-ac-unit] ${n} checks passed`);

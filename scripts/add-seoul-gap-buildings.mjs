@@ -17,7 +17,11 @@
  * 높이는 전국 데이터(Overture, 층수 없으면 용도별 추정)라 모두 추정 플래그(hEst)를 단다.
  * 북촌 한옥 청크(worker-tables 19번 건물 순번 마스크)는 건너뛴다.
  * 덧붙인 뒤: arch-inst 머리(건물 수, SHA), arch-map 색인(SHA, 건물 수, 배정 표에 0 = 미배정 끼우기)과 manifest(bytes, b, maxH, stats.buildings)를 고친다.
- * 사용: node scripts/add-seoul-gap-buildings.mjs [--check]   (멱등: 이미 넣은 건물은 겹침 규칙으로 다시 안 들어감)
+ * 상가 빈자리(2026-12-19): --shops=<json>이면 Overture 건물(scripts/fetch-overture-shop-gap-buildings.py, 저장소 밖 raw)도 후보로 넣는다.
+ *   가게 점(public/chunks/s_*.json)이 12 m 안에 청크 건물이 하나도 없는 자리(scripts/audit-shops-without-buildings.mjs) 30 m 안의
+ *   건물만, 넓이 SHOP_MIN_A m² 이상(동네 상가 건물은 작다). 역사(train_station), 주차장, 지붕만 있는 구조물은 뺀다(역 안 가게,지하상가는
+ *   건물이 없는 게 맞다). 용도,높이는 patch-korea-buildings-overture.mjs 규칙(층수,높이 없으면 추정, hEst).
+ * 사용: node scripts/add-seoul-gap-buildings.mjs [--check] [--shops=<json>]   (멱등: 이미 넣은 건물은 겹침 규칙으로 다시 안 들어감)
  *   이어서 node scripts/hlod-add-tall.mjs && node scripts/recolor-hlod.mjs && node scripts/audit-conflicts.mjs
  */
 import fs from 'node:fs';
@@ -30,11 +34,14 @@ import { detectSeoulDistrictStrict, SEOUL_HERO_LANDMARKS, overlapsHeroLandmark }
 import { heroConflictExclusions, isAuditedRoad } from './lib/conflict-geometry.mjs';
 import { carriageIndex, carriageFraction, isHiddenFootprint } from './lib/carriageway-buildings.mjs';
 import './lib/world-static.mjs';
+import { local as gbcLocal } from './fit-gbc-yard.mjs';
+import { fitPolygon, mapOvertureKind, resolveHeight, pickRoofAndGlass } from './patch-korea-buildings-overture.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '..'), DIR = path.join(ROOT, 'public/chunks'), MAN = path.join(DIR, 'manifest.json');
 const INST = path.join(ROOT, 'public/data/arch-inst'), ARCH = path.join(ROOT, 'public/data/arch-map/index.json');
 const CHECK = process.argv.includes('--check');
-const MIN_A = 300, MAX_COVER = 0.05, MAX_CW = 0.05;
+const MIN_A = 300, MAX_COVER = 0.05, MAX_CW = 0.05, SHOP_MIN_A = 30;
+const SHOPS = process.argv.find(a => a.startsWith('--shops='))?.slice(8);
 const manTxt = fs.readFileSync(MAN, 'utf8'), manifest = JSON.parse(manTxt), O = manifest.origin;
 const toLL = (x, z) => [O.lat - z / O.kz, O.lon + x / O.kx];
 
@@ -153,9 +160,13 @@ const stationHalls = [
 ];
 function accept(b) {
   const P = b.P, A = area(P), bb = bbox(P);
-  if (A < MIN_A) return false;
+  if (A < (b.shop ? SHOP_MIN_A : MIN_A)) return false;
   if (!detectSeoulDistrictStrict(...toLL(bb.cx, bb.cz))) return false;
   if (sliverReason(P)) return no('sliver');
+  // The empty excavation is deliberate. Its old footprints are archived in
+  // station_gbc_survey.json and would otherwise be selected again as gaps.
+  const [uGbc,vGbc] = gbcLocal(bb.cx,bb.cz);
+  if (Math.abs(uGbc)<124 && Math.abs(vGbc)<141) return no('gbcYard');
   if (stationHalls.some(([x,z]) => Math.hypot(bb.cx-x,bb.cz-z) < 2)) return no('stationHall');
   for (const o of query(bGrid, bb)) {
     if (o.x1 < bb.x0 || o.x0 > bb.x1 || o.z1 < bb.z0 || o.z0 > bb.z1) continue;
@@ -182,7 +193,7 @@ function accept(b) {
     let e = ex.r + ex.margin;
     if (ex.poly) { e = -Infinity; for (let i = 0; i < ex.poly.length; i += 2) e = Math.max(e, (ex.poly[i] - ex.x) * dx + (ex.poly[i + 1] - ex.z) * dz); e += ex.margin; }
     const C = clipHalf(P, ex.x, ex.z, dx, dz, e + 3);
-    if (C.length < 6 || area(C) < Math.max(MIN_A, A * 0.3)) return no('hero');
+    if (C.length < 6 || area(C) < Math.max(b.shop ? SHOP_MIN_A : MIN_A, A * 0.3)) return no('hero');
     return accept({ ...b, P: C, clipped: 1 });
   }
   for (const z of campus) if (!(z.x1 < bb.x0 || z.x0 > bb.x1 || z.z1 < bb.z0 || z.z0 > bb.z1) && (pip(bb.cx, bb.cz, z.P) || P.some((v, i) => !(i & 1) && pip(v, P[i + 1], z.P)))) return no('campus');
@@ -195,7 +206,7 @@ function accept(b) {
     const th = 0.5 * Math.atan2(2 * sxz, sxx - szz), nx = -Math.sin(th), nz = Math.cos(th);
     let s0 = Infinity, s1 = -Infinity; for (const [x, z] of railPts) { const t = (x - mx) * nx + (z - mz) * nz; s0 = Math.min(s0, t); s1 = Math.max(s1, t); }
     const sides = [clipHalf(P, mx, mz, nx, nz, s1 + 4), clipHalf(P, mx, mz, -nx, -nz, -s0 + 4)].filter(C => C.length >= 6).sort((a, c) => area(c) - area(a));
-    if (!sides.length || area(sides[0]) < Math.max(MIN_A, A * 0.3)) return no('rail');
+    if (!sides.length || area(sides[0]) < Math.max(b.shop ? SHOP_MIN_A : MIN_A, A * 0.3)) return no('rail');
     return accept({ ...b, P: sides[0], railCut: 1 });
   }
   const F = query(fixedGrid, bb).filter(([x, z]) => pip(x, z, P));
@@ -206,7 +217,7 @@ function accept(b) {
     const L = Math.hypot(dx, dz); if (L < 1) return no('bakedSpot'); dx /= L; dz /= L;
     const e = Math.min(...F.map(([x, z]) => (x - bb.cx) * dx + (z - bb.cz) * dz)) - 3;
     const C = clipHalf(P, bb.cx, bb.cz, -dx, -dz, -e);
-    if (C.length < 6 || area(C) < Math.max(MIN_A, A * 0.5)) return no('bakedSpot');
+    if (C.length < 6 || area(C) < Math.max(b.shop ? SHOP_MIN_A : MIN_A, A * 0.5)) return no('bakedSpot');
     return accept({ ...b, P: C, spotCut: 1 });
   }
   for (const o of picked) if (!(o.x1 < bb.x0 || o.x0 > bb.x1 || o.z1 < bb.z0 || o.z0 > bb.z1) && (pip(bb.cx, bb.cz, o.P) || pip(o.cx, o.cz, P))) return no('dupCandidate');
@@ -219,6 +230,27 @@ const HANOK_MASK = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/data/worke
 for (const m of Object.values(manifest.chunks)) {
   if (m.kr || HANOK_MASK[`${m.tx},${m.tz}`]) continue;
   for (const b of nationalSlot(m.tx, m.tz)) accept(b);
+}
+// Overture buildings next to shops that stand on no chunk building (see header)
+if (SHOPS) {
+  const shopGrid = new Map(), ORPH = [];
+  for (const f of fs.readdirSync(DIR)) if (/^s_-?\d+_-?\d+\.json$/.test(f)) for (const [x, z, , , label] of JSON.parse(fs.readFileSync(path.join(DIR, f), 'utf8'))) if (label) put(shopGrid, { x0: x, x1: x, z0: z, z1: z }, [x, z]);
+  const nearB = (x, z) => query(bGrid, { x0: x - 12, x1: x + 12, z0: z - 12, z1: z + 12 }).some(o => {
+    if (pip(x, z, o.P)) return true;
+    for (let i = 0, n = o.P.length / 2; i < n; i++) { const j = (i + 1) % n, ax = o.P[i * 2], az = o.P[i * 2 + 1], dx = o.P[j * 2] - ax, dz = o.P[j * 2 + 1] - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); if (Math.hypot(ax + dx * t - x, az + dz * t - z) < 12) return true; }
+    return false;
+  });
+  let nOv = 0;
+  for (const o of JSON.parse(fs.readFileSync(SHOPS, 'utf8'))) {
+    if (/train_station|parking|carport|roof|transportation/.test(`${o.c || ''} ${o.s || ''}`)) continue;
+    const raw = o.P, bb0 = bbox(raw), A0 = area(raw);
+    const orphan = query(shopGrid, { x0: bb0.x0 - 30, x1: bb0.x1 + 30, z0: bb0.z0 - 30, z1: bb0.z1 + 30 }).some(([x, z]) => !nearB(x, z));
+    if (!orphan) continue;
+    const P = fitPolygon(raw), bb = bbox(P), xs = bb.x1 - bb.x0, zs = bb.z1 - bb.z0, aspect = Math.max(xs, zs) / Math.max(1, Math.min(xs, zs));
+    const k = mapOvertureKind(o.c, o.s, o.h || 0, o.f || 0, A0, aspect), { h } = resolveHeight(k, o.h || 0, o.f || 0, A0, aspect, bb.cx, bb.cz), { roofIdx, glass } = pickRoofAndGlass(k, h, bb.cx, bb.cz);
+    if (accept({ h, k, flags: (glass ? 2 : 0) | (roofIdx << 2), P, shop: 1 })) nOv++;
+  }
+  console.log(`[gap-buildings] shop gaps: ${nOv} Overture buildings picked from ${SHOPS}`);
 }
 picked.sort((a, b) => b.A - a.A);
 console.log(`[gap-buildings] picked ${picked.length} (>= ${MIN_A} m2), total ${Math.round(picked.reduce((a, b) => a + b.A, 0))} m2; rejected`, why);

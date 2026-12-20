@@ -3,7 +3,7 @@
 // 5 m 순고 + 1.38 m 충돌 두께를 확보하고, 계단은 도로와 건물 사이로 내린다.
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { STATION_UNDERPASSES } from './lib/station-underpasses.mjs';
+import { hasBakedRun } from './lib/baked-run.mjs';
 
 export function nodeulFootbridge(items, ht) {
   const river = JSON.parse(fs.readFileSync(new URL('../public/data/han-river.json', import.meta.url)));
@@ -45,16 +45,9 @@ export function nodeulFootbridge(items, ht) {
         pt(491,39.4), pt(489.5,39.4), pt(483.5,39.2)],
       Y:[y,y,y,y,21.2,21.2,18.4] }
   ];
-  // Station underpasses form the replaceable suffix. Insert immediately
-  // before it, leaving all named items and their indices untouched.
-  const end = items.length - 3 * STATION_UNDERPASSES.length;
-  if (items[end]?.type !== 4 || items.slice(end).some(it => it.nm)) throw Error('Missing station underpass suffix');
-  const replacing = links.every(({P,type}, i) => {
-    const it = items[end-links.length+i];
-    return it.type === type && Math.hypot(it.P[0][0]-P[0][0], it.P[0][1]-P[0][1]) < .5;
-  });
-  const n = replacing ? links.length : 0;
-  items.splice(end-n, n, ...links);
+  // These branches start at the main deck and stair endpoints. Compare the
+  // branches separately. Append missing ones after all named and unnamed rows.
+  if (!hasBakedRun(items, links, 'Nodeul links', [deck,...stairs])) items.push(...links);
 }
 
 // 원본 Overture 파일 없이도 현재 구조물 파일을 갱신한다. 항목 순서와 이름 부록은 보존.

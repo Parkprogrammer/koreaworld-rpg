@@ -32,6 +32,7 @@ import math
 import os
 import struct
 import sys
+import tempfile
 import bpy
 import bmesh
 from mathutils import Vector, Matrix, Euler, Quaternion
@@ -492,6 +493,9 @@ ARCHETYPES = [
             "Skin": "#e5be9e", "Hair": "#1a1718", "Eyebrows": "#1a1718", "Eye": "#161414",
             "Suit": "#232e42", "White": "#edf1f6", "Tie": "#6b2330", "Black": "#1b1a1c",
         },
+        # Distinct even after the crowd shader's 8-bit linear colour key.
+        # Reusing the jacket swatch also dyed the trousers on a two-piece look.
+        "part_overrides": {"m-suit-legs.glb": {"Suit": "#292e3b"}},
         "pose": {"style": "adult", "right_arm_damp": 0.30},
         "accessories": ["briefcase"],
         "target_tris": 1260,
@@ -607,11 +611,11 @@ ARCHETYPES = [
         "parts": ["m-suit-head.glb", "m-worker-top.glb", "m-casual2-legs.glb", "m-farmer-feet.glb"],
         "colors": {
             "Skin": "#deb493", "Hair": "#c6cbd3", "Eyebrows": "#9ca2ac", "Eye": "#1a1718",
-            "LightBrown": "#e0dbd0", "Worker_Vest": "#54654c", "Worker_Yellow": "#42503b",
-            "LightBlue": "#9f917b", "Brown": "#3c342c", "Brown2": "#2a241f",
+            "LightBrown": "#e0dbd0", "Worker_Vest": "#e0dbd0", "Worker_Yellow": "#e0dbd0",
+            "LightBlue": "#9f917b", "Brown": "#756440", "Brown2": "#5c4e32",
         },
         "pose": {"style": "senior", "stoop_deg": 6.0, "right_arm_damp": 0.55},
-        "accessories": ["senior_cap", "cane"],
+        "accessories": ["cane"],
         "target_tris": 1250,
     },
     {
@@ -634,7 +638,8 @@ ARCHETYPES = [
 
 def clean_mesh_normals(me):
     """Strip imported Quaternius custom split normals & sharp tags so shading is 100% smooth & compact."""
-    me.use_auto_smooth = False
+    if hasattr(me, 'use_auto_smooth'):  # Removed in Blender 4.1
+        me.use_auto_smooth = False
     if hasattr(me, "free_normals_split"):
         me.free_normals_split()
     for aname in ("sharp_edge", "sharp_face", "custom_normal"):
@@ -804,7 +809,7 @@ def verify_exported_glb_uv(glb_path):
     return len(used_bones)
 
 
-def build_archetype(spec, rig):
+def build_archetype(spec, rig, stage):
     clear_scene()
     aid = spec["id"]
     pose_cfg = spec["pose"]
@@ -850,8 +855,6 @@ def build_archetype(spec, rig):
             all_objs.extend(bm_hair_clip((head_p.x, head_p.y, head_p.z + 0.06), "#eb4e5b", aid))
         elif acc == "girl_school_pack":
             all_objs.extend(bm_backpack(chest_p, 0.26, 0.130, 0.33, "#f4c422", "#e67c8e", "#363e52", aid, safety_strip=True))
-        elif acc == "senior_cap":
-            all_objs.extend(bm_cap((head_p.x, head_p.y + 0.002, head_p.z + 0.158), 0.130, 0.144, 0.098, "#4b5a46", "#394535", aid))
         elif acc == "cane":
             # Pass height relative to bind_zmin so cane bottom lands just above floor
             all_objs.extend(bm_cane(Vector((palm_r.x, palm_r.y, palm_r.z - bind_zmin)), "#593822", "#1e1c1c", aid))
@@ -1016,7 +1019,7 @@ def build_archetype(spec, rig):
     clean_mesh_normals(me)
 
     # Export single-primitive binary GLB WITH TEXCOORD_0 bone weights!
-    out_path = os.path.join(OUT_DIR, f"{aid}.glb")
+    out_path = os.path.join(stage, f"{aid}.glb")
     bpy.ops.object.select_all(action='DESELECT')
     obj.select_set(True)
     bpy.context.view_layer.objects.active = obj
@@ -1132,7 +1135,7 @@ def render_walk_cycle_sheet(manifest_items, bones_bin_path, out_png):
 
     for r_i, aid in enumerate(showcase):
         a_idx = id_to_idx[aid]
-        glb_path = os.path.join(ROOT, "public", manifest_items[a_idx]["file"])
+        glb_path = os.path.join(os.path.dirname(bones_bin_path), os.path.basename(manifest_items[a_idx]["file"]))
         pz = row_z[r_i]
         # Stage backdrop + floor line
         add_bm_mesh(f"Floor_{r_i}", bm_box(7.2, 1.2, 0.04, (0.0, 0.0, pz - 0.02)), "#475569", smooth=False)
@@ -1201,7 +1204,7 @@ def render_walk_cycle_sheet(manifest_items, bones_bin_path, out_png):
     print(f"[build_korean_citizens] Rendered 4x4 walk-cycle GPU skinning sheet -> {out_png}")
 
 
-def main():
+def build_pack(stage):
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     walk_sheet_path = None
     only_id = None
@@ -1216,30 +1219,40 @@ def main():
         "f": GltfAnimRig(os.path.join(AVATAR_DIR, "anims-f.glb")),
     }
 
-    mpath = os.path.join(OUT_DIR, "manifest.json")
-    bones_path = os.path.join(OUT_DIR, "walk-bones.bin")
+    mpath = os.path.join(stage, "manifest.json")
+    bones_path = os.path.join(stage, "walk-bones.bin")
 
     if only_id:
         idx = next((i for i, s in enumerate(ARCHETYPES) if s["id"] == only_id), None)
         assert idx is not None, f"Unknown archetype: {only_id}"
         spec = ARCHETYPES[idx]
-        meta, arch_mats = build_archetype(spec, rigs[spec["gender"]])
-        # Verify bone matrices match existing walk-bones.bin slice closely (no pivot drift)
-        with open(bones_path, "rb") as fp:
+        with open(os.path.join(OUT_DIR, "manifest.json"), encoding="utf-8") as fp:
+            manifest = json.load(fp)
+        assert manifest["archetypes"][idx]["id"] == only_id, "Archetype order changed"
+        # Phone, seated, greeting and run poses follow the original walk/idle block.
+        # Use the on-disk stride, including those poses, even on a single-model bake.
+        ba = manifest["boneAnimation"]
+        stride = ba["framesPerArchetype"]
+        assert stride >= TOTAL_FRAMES and ba["boneNames"] == CANON_BONES
+        assert ba["quantScale"] == QUANT_SCALE and ba["walkFrames"] == WALK_FRAMES
+        assert ba["idleFrames"] == IDLE_FRAMES and ba["bones"] == NUM_BONES
+        with open(os.path.join(OUT_DIR, "walk-bones.bin"), "rb") as fp:
             raw = fp.read()
+        assert len(raw) == len(ARCHETYPES) * stride * NUM_BONES * 24
+        assert hashlib.sha256(raw).hexdigest() == ba["sha256"], "Wrong walk-bones.bin"
+        meta, arch_mats = build_archetype(spec, rigs[spec["gender"]], stage)
+        # Verify bone matrices match existing walk-bones.bin slice closely (no pivot drift)
         vals = struct.unpack(f"<{len(raw)//2}h", raw)
         max_lsb_diff = 0
         for fi, f_mats in enumerate(arch_mats):
             for bi, m in enumerate(f_mats):
-                base = ((idx * TOTAL_FRAMES + fi) * NUM_BONES + bi) * 12
+                base = ((idx * stride + fi) * NUM_BONES + bi) * 12
                 for r in range(3):
                     for c in range(4):
                         q = max(-32767, min(32767, int(round(m[r][c] * QUANT_SCALE))))
                         max_lsb_diff = max(max_lsb_diff, abs(q - vals[base + r * 4 + c]))
         print(f"[build_korean_citizens] --only {only_id}: max walk-bones.bin Int16 diff = {max_lsb_diff} LSB ({max_lsb_diff/QUANT_SCALE*1000:.2f} mm)")
         assert max_lsb_diff <= 10, f"walk-bones.bin drift too large ({max_lsb_diff} LSB)!"
-        with open(mpath, "r", encoding="utf-8") as fp:
-            manifest = json.load(fp)
         manifest["archetypes"][idx] = meta
         with open(mpath, "w", encoding="utf-8") as fp:
             json.dump(manifest, fp, ensure_ascii=False, indent=2)
@@ -1250,7 +1263,7 @@ def main():
     items = []
     all_arch_mats = []
     for spec in ARCHETYPES:
-        meta, arch_mats = build_archetype(spec, rigs[spec["gender"]])
+        meta, arch_mats = build_archetype(spec, rigs[spec["gender"]], stage)
         items.append(meta)
         all_arch_mats.append(arch_mats)
 
@@ -1278,7 +1291,6 @@ def main():
         },
         "archetypes": items,
     }
-    mpath = os.path.join(OUT_DIR, "manifest.json")
     with open(mpath, "w", encoding="utf-8") as fp:
         json.dump(manifest, fp, ensure_ascii=False, indent=2)
         fp.write("\n")
@@ -1289,4 +1301,9 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    # A failed export, budget check or bind comparison must leave the live GLBs
+    # and their hashes alone. Stage on the same filesystem, publish manifest last.
+    with tempfile.TemporaryDirectory(dir=OUT_DIR) as stage:
+        build_pack(stage)
+        for name in sorted(os.listdir(stage), key=lambda n: n == "manifest.json"):
+            os.replace(os.path.join(stage, name), os.path.join(OUT_DIR, name))

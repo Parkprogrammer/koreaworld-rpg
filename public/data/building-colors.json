@@ -70,6 +70,17 @@
       "detail": ["crown", "band"]
     },
     {
+      "n": "연세세브란스빌딩",
+      "lat": 37.5570331,
+      "lon": 126.9735608,
+      "r": 1,
+      "wall": "#91b8c1",
+      "style": "glass",
+      "detail": [],
+      "frontage": 3,
+      "estimated": ["wall", "style", "frontage"]
+    },
+    {
       "n": "서울스퀘어",
       "lat": 37.55545,
       "lon": 126.97407,
@@ -101,6 +112,52 @@
       "accent": "#334252",
       "style": "panel",
       "detail": ["crown", "band"]
+    },
+    {
+      "n": "종로3가 교차로 북서쪽 상가",
+      "lat": 37.57071,
+      "lon": 126.9919079,
+      "r": 2,
+      "wall": "#8b5846",
+      "style": "panel",
+      "detail": [],
+      "floors": 6,
+      "bayWidth": 1.6,
+      "estimated": ["wall", "style", "floors", "bayWidth"]
+    },
+    {
+      "n": "돈화문로 24",
+      "lat": 37.5707408,
+      "lon": 126.9923295,
+      "r": 4,
+      "wall": "#edeae4",
+      "style": "panel",
+      "detail": [],
+      "floors": 5,
+      "bayWidth": 2.2,
+      "frontage": 2,
+      "estimated": ["wall", "style", "bayWidth", "signSize", "signColors", "frontage"],
+      "signFaces": [
+        ["한국표준다이아몬드", 2, 225, 0.60, 0.98, "#202950", "#f7f5ef"],
+        ["장갑성애플치과의원", 3, 270, 0.77, 0.68, "#d9d6ce", "#243455"]
+      ]
+    },
+    {
+      "n": "단성골드빌딩",
+      "lat": 37.5709705,
+      "lon": 126.9925698,
+      "r": 4,
+      "wall": "#83b5aa",
+      "style": "glass",
+      "detail": [],
+      "floors": 10,
+      "bayWidth": 1.2,
+      "frontage": 1,
+      "estimated": ["wall", "bayWidth", "signSize", "signColors", "signPosition", "frontage"],
+      "signFaces": [
+        ["신한은행", 2, 270, 0.16, 0.84, "#212637", "#f7f6ed"],
+        ["단성사", 1, 265, 0.185, 0.88, "#805a36", "#fff5db", 0.7059]
+      ]
     },
     {
       "n": "광화문 흥국생명빌딩",
@@ -250,11 +307,33 @@
       "lat": 37.57216,
       "lon": 126.97787,
       "r": 20,
-      "wall": "#c4ccd4",
+      "wall": "#849dac",
       "roof": "#7c848c",
-      "accent": "#323b45",
+      "accent": "#536572",
       "style": "panel",
-      "detail": ["crown", "band"]
+      "detail": ["crown"]
+    },
+    {
+      "n": "롯데월드몰과 롯데콘서트홀",
+      "lat": 37.5138172847,
+      "lon": 127.1046831772,
+      "r": 3,
+      "wall": "#929fa7",
+      "roof": "#78848a",
+      "accent": "#526673",
+      "style": "panel",
+      "detail": []
+    },
+    {
+      "n": "롯데월드몰 서측",
+      "lat": 37.5129161894,
+      "lon": 127.1018926386,
+      "r": 3,
+      "wall": "#546b7a",
+      "roof": "#6b7a85",
+      "accent": "#35434c",
+      "style": "panel",
+      "detail": []
     }
   ]
 }

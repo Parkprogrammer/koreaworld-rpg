@@ -116,7 +116,7 @@ await kr2.readyP;
 const ctx = Math.floor(X / CHUNK_SIZE), ctz = Math.floor(Z / CHUNK_SIZE), full = new Map();
 for (let dz = -3; dz <= 3; dz++) for (let dx = -3; dx <= 3; dx++) {
   const d = decodeChunk((await kr2.buildChunk(ctx + dx, ctz + dz)).raw);
-  full.set((ctx + dx) + ',' + (ctz + dz), d.roads.map(r => { const pts = []; for (let i = 0; i < r.pts.length; i += 2) pts.push([r.pts[i], r.pts[i + 1]]); return { c: r.c, w: r.w, o: r.flags & 1 ? 1 : 0, pts }; }));
+  full.set((ctx + dx) + ',' + (ctz + dz), d.roads.map(r => { const pts = []; for (let i = 0; i < r.pts.length; i += 2) pts.push([r.pts[i], r.pts[i + 1]]); return { c: r.c, w: r.w, f: r.flags, o: r.flags >> 1 & 1, bridge: !!(r.flags & 1), pts }; }));
 }
 const loaded = new Map();
 let ccN = 1;
@@ -150,13 +150,33 @@ for (const g of G) assert.ok(yardDist(g.y, g.x, g.z) < 60, 'gate by its yard');
 // the player by the first gate, looking along its road
 const g0 = G[0]; st.pos.set(g0.x + 25, 0, g0.z + 25);
 const stops = [], over = [], runs = new Map();
+// A truck used to commit to the stopped parent's lane during its
+// turn. Its visible body was still following the first lane and then
+// jumped 3.67 m sideways as soon as the curve ended.
+const bends = new Map();
+let exits = 0, largest = 0;
 let maxVans = 0;
 for (let k = 0; k < 600 * 30; k++) {
   T.update(1 / 30, st.pos, null, null);
   if (k % 30 === 29) await new Promise(r => setTimeout(r, 1));
   const A = T.agents.filter(a => a.active);
+  // Include the approach before a driver pulls up at a gate.
+  const gateRoads = new Set(A.filter(a=>a.sch || runs.has(a)).map(a=>a.edge));
   maxVans = Math.max(maxVans, A.filter(a => a.kind === 'schoolvan').length);
   for (const a of A) {
+    const b = bends.get(a);
+    if (b && b.spawn === a.spawnN && b.edge === a.edge) {
+      const m = a.motion, extra = Math.hypot(m[4]-b.x,m[6]-b.z) - m[1]/30;
+      if (!a.cv) {
+        exits++;
+        largest = Math.max(largest,extra);
+        assert.ok(extra < .6, 'turn exit jump '+a.kind+' '+extra+' m');
+      }
+    }
+    if (a.cv?.[7] && gateRoads.has(a.edge)) bends.set(a,{
+      edge:a.edge, spawn:a.spawnN, x:a.motion[4], z:a.motion[6]
+    });
+    else if (b) bends.delete(a);
     // Slots repeat across vehicle types. Track the actual agent and its current spawn.
     let run = runs.get(a);
     if (run && run.spawn !== a.spawnN) { runs.delete(a); run = null; }
@@ -169,7 +189,9 @@ for (let k = 0; k < 600 * 30; k++) {
     if (a.motion[2] > 0 && !run.stopped) {
       run.stopped = true;
       const g = run.g, gs = g.e === a.edge ? g.s - a.motion[0] - a.len / 2 : NaN;
-      stops.push({ kind: a.kind, d: gs, dwell: a.motion[2] });
+      // queued: another vehicle just ahead on the gate road (bumper gap under 4 m), standing or just pulling away
+      const q = A.some(b => b !== a && b.edge === a.edge && b.motion[0] > a.motion[0] && b.motion[0] - a.motion[0] - (a.len + b.len) / 2 < 4);
+      stops.push({ kind: a.kind, d: gs, dwell: a.motion[2], q });
     }
     // Watch until the car leaves the gate road. A passing car cut back into a departing
     // SUV at the next red light, after its stop timer ended, blocking the vans behind it.
@@ -179,17 +201,21 @@ for (let k = 0; k < 600 * 30; k++) {
   const R = A.filter(a => runs.has(a));
   for (const a of R) for (const b of A) if (b !== a && b.edge === a.edge && Math.abs(a.motion[0] - b.motion[0]) < (a.len + b.len) / 2 - 0.5 && Math.abs(a.lo - b.lo) < (a.wid + b.wid) / 2 - 0.3) over.push([k, a.kind, b.kind, a.motion[0] | 0, b.motion[0] | 0]);
 }
+assert.ok(exits>0,'no turn exits observed on the gate roads');
+console.log('[info] curve exits on gate roads', exits, 'max excess travel (m)', largest.toFixed(2));
 const s1 = { ...SR().stats };
 const vs = stops.filter(s => s.kind === 'schoolvan'), cs = stops.filter(s => s.kind !== 'schoolvan');
 console.log(`[info] 10 min, Wednesday 08:12: ${JSON.stringify(s1)}; most vans running ${maxVans}; stops ${vs.length} vans (dwell ${vs.map(s => s.dwell.toFixed(0)).join(',')} s), ${cs.length} cars (${[...new Set(cs.map(s => s.kind))].join(',')}); front to gate ${stops.map(s => s.d.toFixed(1)).join(',')} m; overlaps ${over.length}`);
 assert.ok(vs.length >= 2 && cs.length >= 5, 'vans and parents\' cars stop at the gates');
 assert.equal(vs.length, s1.vanStops, 'each van stop observed once');
 assert.equal(cs.length, s1.carStops, 'each parent stop observed once, including matching slots of different models');
-const atGate = stops.filter(s => Math.abs(s.d) <= 3).length;
-assert.ok(stops.every(s => s.d >= -3 && s.d <= 25) && atGate >= stops.length / 2, `front at the gate, or queued close behind a car standing there (${atGate} of ${stops.length} at the gate)`);
+// Every stop is at the gate or in the queue behind it (a car standing just ahead). How many reach the front swings
+// with traffic order (14 to 17 of 31 for the same code), so the share at the front is a loose floor only.
+const atGate = stops.filter(s => Math.abs(s.d) <= 3).length, queued = stops.filter(s => Math.abs(s.d) > 3 && s.q).length;
+assert.ok(stops.every(s => s.d >= -3 && s.d <= 25 && (Math.abs(s.d) <= 3 || s.q)) && atGate >= stops.length / 3, `front at the gate, or queued close behind a car standing there (${atGate} of ${stops.length} at the gate, ${queued} queued)`);
 assert.ok(vs.every(s => s.dwell <= VAN_DWELL[1] + 0.1) && cs.every(s => s.dwell <= CAR_DWELL[1] + 0.1), 'short stops');
 assert.equal(over.length, 0, `no school run car runs into another ${JSON.stringify(over.slice(0, 3))}`);
-console.log(`[PASS] 2. Cheongju, 10 min at 08:12 on a Wednesday: ${vs.length} van stops, ${cs.length} parents' car stops at ${G.length} gates, ${atGate} with the front at the gate (the rest queued behind), no overlaps`);
+console.log(`[PASS] 2. Cheongju, 10 min at 08:12 on a Wednesday: ${vs.length} van stops, ${cs.length} parents' car stops at ${G.length} gates, ${atGate} with the front at the gate, ${queued} queued behind, no overlaps`);
 
 // 3) noon and Saturday: none
 for (const [h, wd, what] of [[12, 3, 'noon'], [8.2, 6, 'Saturday']]) {

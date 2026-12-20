@@ -1,0 +1,48 @@
+# Code, Data and 3D Asset License Notice (코드, 지도 데이터 및 3D 에셋 라이선스 안내)
+
+## Source Code: GNU AGPL-3.0-or-later
+
+All source code in KO-OP (`src/`, `scripts/`, `tests/`, `index.html`, `public/**/*.js`, `research/`) is licensed under the **GNU Affero General Public License v3.0 or later (`AGPL-3.0-or-later`)**. See [LICENSE](LICENSE) for the full text.
+
+Under AGPL-3.0 (including Section 13), anyone who modifies KO-OP and distributes it or operates it as a publicly accessible web app or network service must preserve copyright and attribution notices ([NOTICE](NOTICE)) and make the complete corresponding source code of their modified version available under AGPL-3.0.
+
+### Compatibility with Prior MIT Contributions
+
+Revisions of this repository prior to the AGPL-3.0 upgrade were published under the MIT License (`Copyright (c) 2026 Youngjae Yu and SeoulWorld RPG / KO-OP Contributors`). Those prior commits retain their original MIT license notices, and MIT-licensed contributions are combined into this project under `AGPL-3.0-or-later` with full preservation of original copyright attribution.
+
+---
+
+## Geodata, Elevation, Textures and 3D Assets
+
+Geodata, elevation tiles, textures and 3D assets follow their respective open data and open content licenses (documented in full in [docs/ASSETS.md](docs/ASSETS.md)):
+
+- North Korea / 북한 (`public/north/`) uses OSM and Overture (ODbL-1.0), Copernicus DEM, Sentinel, ESA WorldCover and 3D-GloBFP. See [source credits and terms / 자료 출처와 이용 조건](docs/NORTH.md).
+- Map and Vector Footprint Data (`public/chunks/`, `public/data/`, OpenFreeMap MVT):
+  (c) OpenStreetMap contributors (ODbL-1.0) and Overture Maps Foundation (ODbL-1.0)
+- Elevation / DEM (`public/chunks/terrain_*.bin`, `public/data/korea-overview.bin`):
+  AWS Terrain Tiles (SRTM / ETOPO1 / GMTED2010 public domain sources)
+- PBR Textures and Modular Citizen / Avatar Meshes (`public/textures/`, `public/avatar-assets/`):
+  Poly Haven and Quaternius (CC0-1.0 Public Domain)
+- Korean Public Administrative, Commercial and Building Records (when imported):
+  MOLIT V-World, Architecture HUB, SBIZ, Seoul Open Data Plaza (KOGL Type 1 / 공공누리 제1유형)
+- Land cover (`public/korea/lc_*.bin`, Seoul terrain cover): ESA WorldCover 2021 v200
+  (CC BY 4.0, (c) ESA WorldCover project / Contains modified Copernicus Sentinel data)
+- Places and facilities: Overture Maps Foundation places/base themes (CDLA-Permissive-2.0,
+  OpenStreetMap-derived parts ODbL-1.0)
+- Subway stations and lines (`data/transit/`): Wikidata (CC0-1.0)
+- Road names: Ministry of the Interior and Safety road name address map (KOGL Type 1)
+- Citizen persona attributes (`public/data/npc/`): NVIDIA Nemotron-Personas-Korea (CC-BY-4.0)
+- Original procedural 3D models made for KO-OP (`public/models/`, `public/models/heroes/`,
+  `public/models/arch/`, `public/zones/*.glb`, excluding third-party CC0 items such as
+  `public/models/wall-ac-unit-polyhaven.glb`, `public/models/citizens/`, `public/avatar-assets/`,
+  and `public/textures/`): **CC-BY-SA-4.0**, attribution `KO-OP (yj-yu/koreaworld-rpg)`,
+  unless a file states otherwise. Own-work GLB models carry dual invisible watermarks and
+  provenance metadata; do not strip them. Generator scripts (`scripts/blender/`,
+  `scripts/gen-*.mjs`) are licensed under `AGPL-3.0-or-later`, same as the source code.
+- Sound effects (`public/sfx/*.mp3`): generated with ElevenLabs on a paid plan. **Not** licensed under
+  CC-BY-SA-4.0 or AGPL; they may be used only as part of KO-OP and must not be extracted or redistributed
+  as standalone audio, samples or a sound library. Without them `public/sfx/sfx.js` synthesizes each sound.
+- Real business and institution names come from the public records above. Trademarks
+  and logos belong to their owners; the game does not draw brand logos.
+- Community Contributions (`contributions/**`, `public/zones/**`):
+  Contributed under CC0-1.0, CC-BY-4.0, CC-BY-SA-4.0, ODbL-1.0, MIT or AGPL-3.0-or-later as declared per entry.

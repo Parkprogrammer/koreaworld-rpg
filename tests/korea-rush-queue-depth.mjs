@@ -37,7 +37,7 @@ const ctx = Math.floor(X / CHUNK_SIZE), ctz = Math.floor(Z / CHUNK_SIZE), full =
 for (let dz = -3; dz <= 3; dz++) for (let dx = -3; dx <= 3; dx++) {
   const d = decodeChunk((await kr.buildChunk(ctx + dx, ctz + dz)).raw);
   // streamer roadSegs shape: { c, w, o, pts: [[x, z], ...] }
-  full.set((ctx + dx) + ',' + (ctz + dz), d.roads.map(r => { const pts = []; for (let i = 0; i < r.pts.length; i += 2) pts.push([r.pts[i], r.pts[i + 1]]); return { c: r.c, w: r.w, o: r.flags & 1 ? 1 : 0, pts }; }));
+  full.set((ctx + dx) + ',' + (ctz + dz), d.roads.map(r => { const pts = []; for (let i = 0; i < r.pts.length; i += 2) pts.push([r.pts[i], r.pts[i + 1]]); return { c: r.c, w: r.w, f: r.flags, o: r.flags >> 1 & 1, bridge: !!(r.flags & 1), pts }; }));
 }
 const nRoads = [...full.values()].reduce((s, a) => s + a.filter(r => r.c <= 4).length, 0);
 assert.ok(nRoads > 1000, `real Seomyeon near chunks carry city roads (${nRoads})`);
@@ -94,6 +94,73 @@ function chains() {
   for (const a of S) if (!taken.has(a)) { let n = 1, c = a; while (follower.has(c)) { c = follower.get(c); n++; } out.push({ n, front: a }); }
   return out;
 }
+// On wide turns the lane axes meet before the road node. A control point
+// behind either end makes a bus reverse through adjacent traffic.
+const inspected = new WeakSet();
+let rightTurns = 0;
+function checkTurn(a) {
+  const b = a.edge, c = a.nx, v = a.cv;
+  if (!a.active || !a.isBus || !v || v[7] || inspected.has(v) || a.turn !== 2 ||
+      !b?.kr || !c?.kr || b.ow || c.ow || Math.min(b.L,c.L)<40) return;
+  inspected.add(v);
+  const dot = b.dx1*c.dx0 + b.dz1*c.dz0;
+  if (dot<=-.5 || dot>=.97 || Math.max(b.w,c.w)<18) return;
+  const [x, z, bx, bz, qx, qz] = v;
+  const enter = (bx-x)*b.dx1 + (bz-z)*b.dz1;
+  const leave = (qx-bx)*c.dx0 + (qz-bz)*c.dz0;
+  assert.ok(enter>0 && leave>0, `reverse tangent on bus turn ${b.id} to ${c.id}: ${enter}, ${leave}`);
+  rightTurns++;
+}
+
+// Don't reward a large queue made by a vehicle that cannot leave the junction.
+// Count only connected edge changes with the same car and spawn generation.
+const flow = new Map();
+let passed = 0, busyPassed = 0, frozen = 0, boxWait = 0, simultaneous = 0;
+function passage() {
+  for (const a of T.agents) {
+    checkTurn(a);
+    if (!ok(a)) { flow.delete(a); continue; }
+    const e = a.edge, m = a.motion;
+    let v = flow.get(a);
+    if (!v || v.n !== a.spawnN) {
+      v = { n: a.spawnN, e, at: m[0], held: 0, blocked: 0 };
+      flow.set(a, v);
+    }
+    if (v.e !== e) {
+      if (!a.respawn && v.e.v === e.u && v.e.jc) { passed++; if (v.e.jb) busyPassed++; }
+      v.e = e;
+      v.at = m[0];
+      v.held = 0;
+      v.previous = null;
+      v.committed = false;
+    }
+    // A straight car may enter on simultaneous green but not on a
+    // protected-left arrow alone. Follow the front bumper across frames.
+    if (e.jc && !a.turn && !a.pursuit && !a.sr && e.sr > 0 && !e.ib) {
+      const line = e.L - e.sr - a.len * .5;
+      if (v.previous != null && v.previous < line && m[0] >= line) {
+        const lamp = T.vehOf(e) % 2;
+        assert.ok(lamp < .75, 'crossed on red or on a left-only arrow');
+        if (lamp === .25) {
+          simultaneous++;
+          v.committed = true;
+        }
+      }
+      if (v.committed && m[0] < line + 1 && m[1] < .3 &&
+          T.vehOf(e) % 2 === .75 && a._who === -1) {
+        assert.fail('stopped at the phase change despite clearing the line on green');
+      }
+    }
+    v.previous = m[0];
+    if (m[1] >= 0.5 || Math.abs(m[0] - v.at) > 0.5) { v.held = 0; v.at = m[0]; }
+    else if (e.jc || e.ju) frozen = Math.max(frozen, ++v.held);
+    const L = T.graph.lights[a.bx];
+    // Inside the crossing, excluding the stop line and a vehicle waiting on the exit side.
+    if (L && m[1] < 0.3 && Math.hypot(m[4] - L[0], m[6] - L[1]) < L[7] - 6) boxWait = Math.max(boxWait, ++v.blocked);
+    else v.blocked = 0;
+  }
+}
+
 const res = {}, JC = T.graph.edges.filter(e => e.kr && !e.dead && e.jc);
 // Watch only the first frame of each queue start. A later turn can legitimately
 // take the driver into an inside lane. These undivided 26 m approaches have
@@ -106,6 +173,7 @@ for (const h of [13, 8]) {
   let samples = 0, maxSum = 0, five = 0, spillCars = 0, spillN = 0, overlap = 0;
   for (let k = 0; k < 120 * 30; k++) {
     frame(); if (k % 30 === 0) await new Promise(r => setTimeout(r, 1));
+    if (h === 8 && k > 900) passage();
     for (const a of freight) {
       if (starts.get(a) === a.spawnN) continue;
       starts.set(a, a.spawnN);
@@ -132,11 +200,18 @@ for (const h of [13, 8]) {
 assert.ok(res[8].max >= 6 && res[8].max > res[13].max + 2, `long queues at 08 (${res[8].max.toFixed(1)} against ${res[13].max.toFixed(1)})`);
 assert.ok(res[8].five >= 0.6, `chains of 5+ on most samples at 08 (${(100 * res[8].five).toFixed(0)} %)`);
 console.log(`[PASS] 1. 08:00 longest chain ${res[8].max.toFixed(1)} (13:00 ${res[13].max.toFixed(1)}), 5+ in ${(100 * res[8].five).toFixed(0)} % of samples`);
-assert.ok(res[8].spill >= 24 && res[8].spill > res[13].spill * 2, `queues spill back past the approach at 08 (${res[8].spill.toFixed(1)} against ${res[13].spill.toFixed(1)})`);
+// 24대에서 22대로 다시 맞춤(2026-12-17): 앞차가 움직이면 그 속도를 따라 교차로에 들어가게 되어 완전히 멈춘 차가 조금 줄었다(24.2에서 23.4대).
+assert.ok(res[8].spill >= 22 && res[8].spill > res[13].spill * 2, `queues spill back past the approach at 08 (${res[8].spill.toFixed(1)} against ${res[13].spill.toFixed(1)})`);
 console.log(`[PASS] 2. spill back at 08:00: ${res[8].spill.toFixed(1)} cars on the street before a core approach`);
 assert.equal(res[8].overlap, 0, 'no overlapping cars at 08');
 console.log(`[PASS] 3. no overlapping cars at 08:00 (13:00, no queue starts: ${res[13].overlap})`);
 assert.ok(kerbStarts > 0, 'observed kerbside queue starts');
 console.log(`[PASS] 4. ${kerbStarts} freight queue starts in the kerb lane`);
+console.log(`[info] 08:00 samples from 30 to 120 s: ${passed} through, ${busyPassed} on busiest approaches; max stationary ${(frozen/30).toFixed(1)} s, inside crossing ${(boxWait/30).toFixed(1)} s`);
+assert.ok(simultaneous > 0, 'observed simultaneous through-green entries');
+assert.ok(rightTurns > 0, 'observed right turns on wide roads');
+assert.ok(passed > 0 && busyPassed > 0, 'a queue must drain into actual connected exits');
+assert.ok(frozen < 60 * 30, 'waiting in place on a core approach through another full green');
+assert.ok(boxWait < 6 * 30, 'a stationary car is blocking the crossing');
 console.log('=== KOREA RUSH QUEUE DEPTH TESTS PASSED ===');
 process.exit(0);

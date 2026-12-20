@@ -4,15 +4,17 @@ import { SkyProbe } from './sky-probe.js';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { presetSun, nightMoon, daySun } from './sun-pos.js';
 import { createMoonDisc } from './moon-disc.js';
+import { cloudSky } from './sky-clouds.js';
 
 let TOD_PRESETS = [], SKY_FRAG = '';
 export const setTodPresets = l => (TOD_PRESETS = Array.isArray(l) ? l : []);
 export const setSkyFrag = s => { if (s) SKY_FRAG = s; };
 
 const QO = ['high', 'med', 'low', 'ultra'], QL = { high: '고화질', med: '중화질', low: '저화질', ultra: '최고화질' };
+const DAY_GAIN = 2.9, CLOUD_GAIN = 1.55;
 const G = {
   noon: [0, 2.46, 0xb8d9ff, 0, .64, .28, 0xc0d4e8, 0, 0, .08],
-  sunset: [0xff9b52, 2.65, 0x8d9ec8, 0x6c6066, .9, .44, 0xc69d8e, .5, .004, .22],
+  sunset: [0xffb476, 2.65, 0xa6b8dc, 0x81716a, .9, .44, 0xb88989, .56, .004, .26],
   night: [0, .72, 0, 0, .76, .58],
 };
 
@@ -68,14 +70,21 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
   let qTok = 0, todIndex = 0, cutaway = false, qualityIdx = 0, envRT = null, disposed = false;
   const skyglow = { value: 0 }, hAmt = { value: .08 }, ovc = { value: 0 };
   Object.assign(sky.material.uniforms, { uCitySkyglow: skyglow, uHa: hAmt, uOvc: ovc });
-  if (SKY_FRAG) sky.material.fragmentShader = 'uniform float uCitySkyglow,uHa,uOvc;\n' + sky.material.fragmentShader.replace('#include <tonemapping_fragment>', SKY_FRAG);
+  // Vite already folded the four cloud layers into the shared sky source.
+  if (SKY_FRAG) {
+    const src = sky.material.fragmentShader;
+    const packed = typeof __PACKED_SKY__ !== 'undefined' && __PACKED_SKY__;
+    sky.material.fragmentShader = (packed ? src : cloudSky(src))
+      .replace('#include <tonemapping_fragment>', SKY_FRAG);
+  }
   sky.material.needsUpdate = true;
   const defMieG = sky.material.uniforms.mieDirectionalG.value;
   const clearDensity = sky.material.uniforms.cloudDensity?.value ?? 0;
 
   const pmrem = new SkyProbe(renderer), envScene = new THREE.Scene(), envSky = new Sky();
   envSky.scale.setScalar(10);
-  if (SKY_FRAG) { Object.assign(envSky.material.uniforms, { uCitySkyglow: { value: 0 }, uHa: hAmt, uOvc: ovc }); envSky.material.fragmentShader = 'uniform float uCitySkyglow,uHa,uOvc;\n' + envSky.material.fragmentShader.replace('#include <tonemapping_fragment>', SKY_FRAG); }
+  envSky.material.uniforms.time = sky.material.uniforms.time;
+  if (SKY_FRAG) { Object.assign(envSky.material.uniforms, { uCitySkyglow: { value: 0 }, uHa: hAmt, uOvc: ovc }); envSky.material.fragmentShader = sky.material.fragmentShader; }
   const envGroundMat = new THREE.MeshBasicMaterial({ color: 0x4e4c48, side: THREE.DoubleSide });
   const envGround = new THREE.Mesh(new THREE.PlaneGeometry(18, 18).rotateX(-Math.PI / 2), envGroundMat);
   envGround.position.y = -2;
@@ -89,7 +98,7 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
   const envNightDome = new THREE.Mesh(new THREE.SphereGeometry(4.2, 16, 12), envNightMat);
   envNightDome.visible = false;
   envScene.add(envSky, envGround, envNightDome);
-  const moon = createMoonDisc(); scene.add(moon.mesh); // 밤하늘 달 원반(src/moon-disc.js)
+  const moon = createMoonDisc(camera); scene.add(moon.mesh); // 밤하늘 달 원반(src/moon-disc.js)
   // 밤하늘 별(public/lib/star-sky.js, 처음 밤이 될 때 불러옴): 게임 시각과 위치의 실제 별자리, 도시 빛, 달빛, 구름 따라 보이는 별만
   let stars = null, starsP = null, starMod = null;
   // 밤 하늘 지평선 도시 빛(uCitySkyglow): 서울, 광역시 도심 1, 먼 산골 0 쪽으로(star-sky cityGlow, 자연 하늘 대비 100배면 1, 추정). 불러오기 전엔 1
@@ -123,6 +132,10 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
     su.sunPosition.value.copy(sunDir);
     if (p.lightPhi !== undefined) sunDir.setFromSphericalCoords(1, d2r(p.lightPhi), d2r(p.lightTheta ?? p.theta));
     esu.sunPosition.value.copy(su.sunPosition.value);
+    // 정오 프리셋의 반사용 하늘에는 해 원반을 그리지 않는다. 원반은 값이 6만까지 올라가는데 128칸 큐브에서는 한 칸보다 작아,
+    // 해 위치에 따라 칸에 걸렸다 빠졌다 하면서 바닥 환경광이 며칠 사이에도 6배까지 튀었다(3월 시청 앞 보도 0.05 ~ 0.33).
+    // 햇빛은 방향광이 이미 맡는다. 아침과 노을은 이 원반 빛까지 넣어 맞춘 값이라 그대로 둔다(그쪽도 같은 흔들림이 남아 있음).
+    if (esu.showSunDisc) esu.showSunDisc.value = +(p0.id !== 'noon');
     if (su.cloudCoverage) esu.cloudCoverage.value = su.cloudCoverage.value = ({ noon: .32, sunset: .42, night: .25, morning: .3 })[p.id] ?? .4;
     for (const [k, v] of [['turbidity', p.turbidity], ['rayleigh', p.rayleigh], ['mieCoefficient', g[8] || p.mie], ['mieDirectionalG', p.mieG ?? defMieG]]) esu[k].value = su[k].value = v;
     skyglow.value = +(p.nightFactor === 1) && glowAt();
@@ -149,6 +162,12 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
     const nf = p.nightFactor || 0, lk = nf < .3 ? 1 + .6 * (1 - dk) : nf < .6 ? 1.35 : 1; // 노을(nightFactor .3~.6): 그늘진 거리가 검갈색으로 가라앉아 1.35배
     hemi.intensity *= (1 - .45 * dk) * lk; scene.environmentIntensity *= (1 - .45 * dk) * lk;
     sun.intensity *= 1 + .1 * dk; renderer.toneMappingExposure *= 1 + .15 * dk;
+    // 낮 빛 세기(추정): 정오 프리셋에서 해 든 땅이 하늘에 비해 사진보다 약 3배 어두웠다. 2026-12 시청 앞에서 화면값이
+    // 아스팔트 30, 화강석 보도 103, 북쪽 하늘 (62,111,171)이었고, 맑은 날 사진은 대략 아스팔트 90 ~ 110, 보도 170 ~ 190이다.
+    // 재질 반사율(아스팔트 0.10, 보도 0.44, 차선 0.46)과 하늘 밝기는 맞으므로 햇빛, 하늘 채움광, 환경광만 같은 배수로 올린다.
+    // 그늘과 양지의 비율은 그대로다. 배수는 사진 어림에서 잡은 추정값이다.
+    // 흐린 날은 하늘이 고르게 밝아 땅 밝기가 반사율 x 하늘 밝기로 정해진다. 그 관계로 잰 배수는 1.55여서 setOvercast가 흐릴수록 그쪽으로 옮긴다.
+    if (p0.id === 'noon') { sun.intensity *= DAY_GAIN; hemi.intensity *= DAY_GAIN; scene.environmentIntensity *= DAY_GAIN; }
 
     const gf = p.groundFill ?? 0;
     streamer?.setGroundFill?.(gf);
@@ -163,7 +182,7 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
     curP = p; streamer?.setTod?.(p); landmarks?.setTod?.(p);
     moon.set(p0.id === 'night' ? mn : null, 1 - ocv);
     if (mn) starLoad(); starSet();
-    B = { sun: sun.intensity, hemi: hemi.intensity, env: scene.environmentIntensity, exp: renderer.toneMappingExposure, fog: scene.fog.color.clone(),
+    B = { sun: sun.intensity, hemi: hemi.intensity, env: scene.environmentIntensity, exp: renderer.toneMappingExposure, fog: scene.fog.color.clone(), dg: p0.id === 'noon',
       cc: su.cloudCoverage?.value ?? 0, tb: su.turbidity.value, rl: su.rayleigh.value };
     // 시간대가 바뀌면 날씨까지 반영한 하늘로 한 번만 굽는다.
     setOvercast(ocv, true);
@@ -172,7 +191,7 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
   // 날이 바뀌거나 위도, 경도가 0.3도(약 30 km) 넘게 바뀌면 해 방향을 다시 잡는다 (30초마다 확인)
   let sunAt = null, sunT = 0, curP = null;
   function sunCheck() {
-    let ll = null; try { ll = here?.(); } catch { return; }
+    let ll; try { ll = here?.(); } catch { return; }
     if (!ll || !sunAt || !Number.isFinite(ll[0]) || !Number.isFinite(ll[1])) return;
     if (Math.floor((Date.now() + 9 * 36e5) / 864e5) !== sunAt.day || !Number.isFinite(sunAt.lat) || !Number.isFinite(sunAt.lon) || Math.abs(ll[0] - sunAt.lat) > .3 || Math.abs(ll[1] - sunAt.lon) > .3) applyTod(todIndex);
   }
@@ -220,8 +239,10 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
       if (u.cloudDensity) u.cloudDensity.value = mx(clearDensity, .9);
       u.turbidity.value = Math.min(20, mx(B.tb, 12) + 8 * d); u.rayleigh.value = mx(B.rl, .6) * (1 - .5 * d);
     }
-    sun.intensity = B.sun * (1 - .8 * o) * (1 - .35 * d); hemi.intensity = B.hemi * (1 + .5 * o);
-    scene.environmentIntensity = B.env * (1 + .6 * o); renderer.toneMappingExposure = B.exp * (1 - .12 * o);
+    const dg = B.dg ? 1 - (1 - CLOUD_GAIN / DAY_GAIN) * o : 1; // 낮 빛 세기 배수를 흐린 날 값으로
+    sun.intensity = B.sun * (1 - .8 * o) * (1 - .35 * d) * dg; hemi.intensity = B.hemi * (1 + .5 * o) * dg;
+    scene.environmentIntensity = B.env * (1 + .6 * o) * dg; renderer.toneMappingExposure = B.exp * (1 - .12 * o);
+    streamer?.setSkyCover?.(o); // 유리와 물이 비추는 하늘색도 흐린 하늘을 따라가게
     const l = B.fog.r * .3 + B.fog.g * .59 + B.fog.b * .11;
     scene.fog.color.copy(B.fog).lerp(_fg.setRGB(l, l * 1.01, l * 1.03), .75 * o);
     if (d > 0) scene.fog.color.lerp(y ? _fg.setRGB(l * 1.2, l * 1.02, l * .68) : _fg.setRGB(l * 1.05, l, l * .9), .6 * d);
@@ -288,6 +309,8 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
   }
 
   function recordFrame(dt) {
+    // 구름은 천천히 흘려 보내고 반사맵은 다음 날씨 변화 때만 같은 시각으로 굽는다.
+    sky.material.uniforms.time.value += .15 * Math.min(dt, .16);
     fts[ftIdx] = dt * 1e3; ftIdx = (ftIdx + 1) % BUF; if (ftCount < BUF) ftCount++;
     if ((sunT += dt) > (sunAt && sunAt.lat == null ? 2 : 30)) { sunT = 0; sunCheck(); } sunDrift(dt); moon.frame(camera); stars?.frame(camera, renderer.getPixelRatio?.() || 1); // 시작 때 위치가 아직 없으면 2초마다
     const now = performance.now(); if (now - lastHud < 350) return;

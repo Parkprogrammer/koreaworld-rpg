@@ -2,9 +2,19 @@ import assert from 'node:assert/strict';
 import { citizenMemory, greetingWitness, exchangeNews, confideOnce, introduceNeighbour, localPair, MAX_PEOPLE, TTL } from '../public/npc/citizen-memory.js';
 import { memoryStorage } from '../public/npc/memory-storage.js';
 import { canApologize, settleBump, introductionTie } from '../public/npc/citizen-ties.js';
-import { recallLine, witnessLine, streetIntroduction, promiseTurn, promiseHint, promiseReplies, streetPromise, rumourTurn } from '../public/npc/memory-lines.js';
+import { homeWords, recallLine, witnessLine, streetIntroduction, promiseTurn, promiseHint, promiseReplies, promiseWelcome, streetPromise, rumourTurn } from '../public/npc/memory-lines.js';
 import { SocialEngine, stepNeighborGreeting } from '../public/npc/core.js';
 
+// The biography, address row and first memory share these two fields.
+for (const [label,kind,part] of [
+  ['마포구 서교동 3층 다세대주택','다세대주택','3층 다세대주택'],
+  ['마포구 서교동 6층 오피스텔','주택 이외의 거처','6층 오피스텔'],
+  ['마포구 서교동','아파트','아파트']
+]) {
+  const n = {anchors:{home:{label}},housing_type:kind};
+  assert.deepEqual(homeWords(n),{hl:'마포구 서교동',housing_type:part});
+  assert.equal(n.anchors.home.label,label);
+}
 const j = citizenMemory();
 const [a,b,c,d,e] = ['Min','Jun','Sun','Yu','Ha'].map((displayName,i) => ({
   uuid:'census:'+i, displayName, age:28, occupation:'student', districtShort:'Mapo', anchors:{home:{lat:37,lon:127}}
@@ -237,6 +247,26 @@ for (const state of [{y:12},{xg:1},{_crossWalk:true},{ab:1},{kdT:2},{y:.55}]) {
   assert.equal(stepNeighborGreeting(actors,6,1/60),1);
   assert.equal(actors[0].grW,actors[target]);
   assert.equal(greetingWitness(m,actors,actors[0],{x:0,y:0,z:0},60101),actors[target].npc.uuid);
+}
+// An agreed appointment holds the actual actor, not other waiting
+// pedestrians. No phantom exchange, cooldown or affinity for either order.
+for (const i of [0,1]) {
+  const actors = [a,b,c].map((npc,x) => ({npc,x,z:0,wt:20}));
+  const held = actors[i], social = new SocialEngine();
+  held.meetUntil = 20;
+  const tick = {agents:actors,natural3d:1,todHour:19.9,now:10};
+  const [talk] = social.stepSocialTick(tick).encounters;
+  assert.equal(talk.sp,actors[1-i]);
+  assert.equal(talk.li,actors[2]);
+  assert.equal(social.edges.size,1);
+  assert.equal(social.feed.length,1);
+  if (i) delete held.meetUntil;
+  else held.wt = 0;
+  held.chatGap = 1.2;
+  assert.equal(social.stepSocialTick({...tick,now:10.25}).encounters.length,0,'a farewell cannot start a second conversation');
+  assert.equal(social.edges.size,1);
+  held.chatGap = 0;
+  assert.equal(social.stepSocialTick({...tick,now:11}).encounters[0].li,actors[1]);
 }
 assert.equal(localPair(waiting,positions,place,60102,3)[1].npc,family);
 assert.equal(localPair(waiting,positions,place,60102,2)[1].npc,worker);
@@ -501,6 +531,50 @@ assert.equal(j.recall('p0'),undefined);
   close.apply({type:'talk',id:'census:9',place,at:now,comforted:true});
   assert.equal(close.reunionPicker(place,now+59999,false),null);
   assert.equal(close.reunionPicker(place,now+60000,false)([{id:9}],new Set()).id,9);
+}
+// First pass: an unseen greeting loses the bubble. Second pass: the citizen
+// is still scheduled nearby and the player can answer a previously seen wave.
+{
+  const now = Date.parse('2026-12-18T12:00:00+09:00'), id = 'census:52';
+  const rows = [{id:999},{id:52}];
+  let book = citizenMemory();
+  const person = () => book.recall(id);
+  const reload = () => { book = citizenMemory(JSON.parse(JSON.stringify(book.snapshot()))); };
+  const meet = (at, gu = place, reserved = new Set()) =>
+    book.reunionPicker(gu,at,false)?.(rows,reserved)?.id;
+  const approach = at => promiseWelcome(person().promise,place,at,'lunch_local');
+  const act = (action,at) => book.apply({type:'promise',action,id,place,at});
+  book.apply({type:'talk',at:now-TTL-60000,id,place});
+  assert.equal(meet(now-TTL),undefined);
+  assert.ok(act('offer',now-TTL));
+  assert.ok(act('agree',now-TTL+1));
+  assert.equal(meet(now),52);
+  const hidden = approach(now);
+  assert.match(hidden.line,/점심/);
+  reload();
+  assert.equal(person().promise.wave,0);
+  const visible = approach(now+250);
+  assert.deepEqual(visible,hidden);
+  assert.ok(book.apply({...visible.event,id,at:now+250}));
+  reload();
+  const later = now+60250;
+  assert.equal(meet(later-1),undefined);
+  assert.equal(meet(later,'Jongno'),undefined);
+  assert.equal(meet(later,place,new Set([52])),undefined);
+  assert.equal(meet(later),52);
+  assert.equal(approach(later),undefined);
+  assert.equal(meet(now+3*TTL),undefined);
+  const [reply] = promiseReplies(person().promise,later,place);
+  const answer = promiseTurn(reply,false,person(),later,place,true);
+  assert.equal(act(answer.action,later).phase,'kept');
+  reload();
+  assert.equal(meet(later+60000),undefined);
+  assert.equal(act(answer.action,later+60000),null);
+  assert.equal(act('quiet',later+60001).style,'quiet');
+  const silent = approach(now+TTL);
+  assert.equal(silent.line,'');
+  assert.ok(book.apply({...silent.event,id,at:now+TTL}));
+  assert.equal(approach(now+TTL+1),undefined);
 }
 // Only the affected, nearby pedestrian can receive this check-in, and only once.
 {

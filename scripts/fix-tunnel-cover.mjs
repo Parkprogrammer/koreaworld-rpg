@@ -10,7 +10,8 @@
 // 평지 입구: 입구에서 덮개가 땅에 묻히는 곳까지 OPEN_MIN m 넘게 드러나면(신림 강남순환로, 신월여의 등) 그 구간을
 // 열린 진입로(type 3: 지형 구멍, 노면, 옹벽, 땅 위 1 m 방호벽)로 덧붙인다. 진입로 땅쪽 끝은 터널 끝점과 같은 자리라
 // road-structs.js와 tunnels.js가 그 끝의 입구벽을 진입로 안쪽 끝으로 옮긴다. 땅 위에 콘크리트 상자와 입구벽이 서서
-// 차로를 막던 것이 없어진다. 터널 항목의 양 끝은 그대로라 교통 터널 길(add-tunnel-map-roads)과 도로 이음 검사는 같다.
+// 차로를 막던 것이 없어진다. 원칙적으로 터널 양 끝은 보존한다. 예외인 우면산 북단은
+// 아래 정밀 링크 끝점을 쓰며, tunnel-roads.json의 기존 차량 통행 터널에는 포함되지 않는다.
 //   node scripts/fix-tunnel-cover.mjs [--check]   (--check: 바꿀 것이 있으면 실패)
 import fs from 'node:fs';
 import path from 'node:path';
@@ -69,19 +70,40 @@ for (let k = 0, n = dv.getUint32(4, true); k < n; k++) {
   items.push({ t, wb, P });
 }
 // 전에 덧붙인 진입로(땅쪽 끝이 터널 끝점과 같은 type 3)는 빼고 다시 만든다. 이름 부록 번호는 옮겨 적는다
-let tail = buf.subarray(o);
+let tail = buf.subarray(o), rampAt = -1;
 {
   const ends = new Set(items.filter(it => it.t == 2).flatMap(it => [it.P[0], it.P.at(-1)].map(p => p[0] + ',' + p[1])));
   const drop = items.map(it => it.t == 3 && ends.has(it.P.at(-1)[0] + ',' + it.P.at(-1)[1])), map = [];
-  let j = 0; for (let k = 0; k < items.length; k++) map.push(drop[k] ? -1 : j++);
+  let j = 0; for (let k = 0; k < items.length; k++) { if (drop[k] && rampAt < 0) rampAt = j; map.push(drop[k] ? -1 : j++); }
   if (drop.some(Boolean)) {
     const nt = Buffer.from(tail);
     for (let q = 0, nn = nt.readUInt16LE(0), p = 2; q < nn; q++) { const i = nt.readUInt16LE(p); if (map[i] < 0) throw new Error('name on a dropped ramp'); nt.writeUInt16LE(map[i], p); p += 3 + nt[p + 2]; }
     tail = nt; for (let k = items.length - 1; k >= 0; k--) if (drop[k]) items.splice(k, 1);
   }
 }
+// 우면산터널 북단. VWorld 정밀도로지도 링크의 남행과 북행 각 두 차로가
+// 끊기는 지점의 평균을 개방부 시작으로 삼는다. 지상 양쪽은 계속 이어진다.
+// U턴 링크(91)와 보행선(c7), 정밀 횡단보도 두 줄은 그 위에 있어야 한다.
+// 양쪽 개방부의 폭, 덮개 시작과 종단은 도로와 지형에서 추정한 값이다.
+// 모든 좌표는 RSTR과 같은 데시미터. 재생성 때는 공통 종단 계산부터 반복한다.
+const umyeon = [
+  {east:false, original:[30719,94688,533], start:[30112,93089,434], portal:[30682,94582,463],
+   next:[30701,94632,464], join:[30832,95144,471], oldY:500},
+  {east:true, original:[30778,94666,532], start:[30192,93059,434], portal:[30762,94552,462],
+   next:[30781,94602,463], join:[30958,95232,470], oldY:490},
+];
+const same = (a,b) => a?.[0]===b[0] && a[1]===b[1];
+for (const {east,original,start,join,oldY} of umyeon) {
+  const tube = items.find(it => it.t===2 && same(it.P.at(east?-1:0),start));
+  if (!tube) continue;
+  const route = east ? tube.P.reverse() : tube.P;
+  if (!same(route[3],join)) throw Error('우면산터널 연결점 확인 필요');
+  route.splice(0,3,original);
+  route[1][2]=oldY;
+  if (east) route.reverse();
+}
 const ramps = [];
-let openM = 0, skipped = 0, cut = 0;
+let skipped = 0, cut = 0;
 let changed = 0, lowered = 0, maxDrop = 0;
 for (const it of items) {
   if (!(it.t in CEIL) || it.P.length < 2) continue;
@@ -130,7 +152,7 @@ for (const it of items) {
         const last = a == from || a == to, vtx = S[a].f == 1 && a != 0, bend = !last && Math.abs(Yf[a] - (Yf[a - dir] + Yf[a + dir]) / 2) > .05;
         if (last || vtx || bend) { const p = S[a]; const [ax, az] = P[p.i - 1], [bx, bz] = P[p.i]; R.push(a == 0 ? [it.P[0][0], it.P[0][1], Math.round(Yf[a] * 10)] : a == n - 1 ? [it.P.at(-1)[0], it.P.at(-1)[1], Math.round(Yf[a] * 10)] : [Math.round((ax + (bx - ax) * p.f) * 10), Math.round((az + (bz - az) * p.f) * 10), Math.round(Yf[a] * 10)]); }
       }
-      ramps.push({ t: 3, wb: it.wb, P: R }); openM += Math.abs(S[from].s - S[to].s);
+      ramps.push({ t: 3, wb: it.wb, P: R });
     }
   }
   if (drop < .5) continue;
@@ -154,10 +176,35 @@ for (const it of items) {
   changed++; lowered += S.filter((p, a) => p.y - Y[a] > .05).length * STEP; maxDrop = Math.max(maxDrop, drop);
   it.P = out;
 }
+// 원본 축의 산측 구간은 위의 일반 계산 결과를 쓴다. 둘 모두 같은 위치에
+// 입구, 절개 구간, 지형 마스크를 배치해야 지상 횡단보도와 유턴이 보존된다.
+for (const {east,original,start,portal,next,join} of umyeon) {
+  const tube = items.find(it => it.t===2 && same(it.P.at(east?-1:0),original));
+  if (!tube) continue;
+  const ramp = ramps.find(r => same(r.P.at(-1),original));
+  const mask = items.find(it => it.t===5 && it.P.some(p=>same(p,original)||same(p,start)));
+  const route = east ? tube.P.reverse() : tube.P;
+  const i = route.findIndex(p=>same(p,join));
+  if (!ramp || !mask || i<1) throw Error('우면산터널 북측 원본 확인 필요');
+  route.splice(0,i+1,start,portal,next,join);
+  if (east) route.reverse();
+  ramp.wb = 78;
+  ramp.P = [portal,start];
+  mask.wb = 88;
+  mask.P = [portal,start].map(([x,z])=>[x,z,0]);
+}
 // 진입로는 이름 붙은 마지막 항목 바로 뒤에 (이름 번호는 그대로, add-station-underpasses.mjs 항목은 늘 맨 뒤에 남는다)
 let lastNamed = -1;
 for (let q = 0, nn = tail.readUInt16LE(0), p = 2; q < nn; q++) { lastNamed = Math.max(lastNamed, tail.readUInt16LE(p)); p += 3 + tail[p + 2]; }
-items.splice(lastNamed + 1, 0, ...ramps);
+// A rerun puts them back where the last run left them: items added later (scripts/fit-mangwon-underpass.mjs appends the
+// named Mangwon passage) keep their indices, which tunnels.js and the name appendix rely on.
+const at = rampAt >= 0 ? rampAt : lastNamed + 1;
+items.splice(at, 0, ...ramps);
+// names on items after the ramps move with them
+if (at <= lastNamed) { tail = Buffer.from(tail); for (let q = 0, nn = tail.readUInt16LE(0), p = 2; q < nn; q++) { const i = tail.readUInt16LE(p); if (i >= at) tail.writeUInt16LE(i + ramps.length, p); p += 3 + tail[p + 2]; } }
+let openM = 0;
+for (const {P} of ramps) for (let i = 1; i < P.length; i++)
+  openM += Math.hypot(P[i][0]-P[i-1][0], P[i][1]-P[i-1][1]) / 10;
 console.log(`[fix-tunnel-cover] ${changed} tunnels lowered (${Math.round(lowered)} m of road, max drop ${maxDrop.toFixed(1)} m), ${ramps.length} open approaches at flat portals (${Math.round(openM)} m), ${skipped} tunnels never under ground left as they are, ${cut} approaches stopped before a crossing street`);
 let size = 8 + tail.length; for (const it of items) size += 4 + it.P.length * 10;
 const nb = Buffer.alloc(size); buf.copy(nb, 0, 0, 8);

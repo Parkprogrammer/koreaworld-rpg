@@ -1,6 +1,10 @@
+import { createTilePresentation, isTilePresented } from '../src/tile-presentation.js';
 import assert from 'node:assert/strict';
-import { Group, MeshBasicMaterial, Object3D, PerspectiveCamera, Scene } from 'three';
+import { Group, Mesh, MeshBasicMaterial, Object3D, PerspectiveCamera, Scene } from 'three';
 import { createShellPool } from '../src/shell-pool.js';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { threeLeanPlugin } from '../scripts/vite-three-lean.mjs';
 
 const scene = new Scene(), root = new Group(), material = new MeshBasicMaterial();
 const pool = createShellPool(root, scene);
@@ -23,7 +27,7 @@ const pack = length => ({
 const terrainPack16 = () => ({
   pos: new Float32Array(9), idx: new Uint16Array([0, 1, 2]), bs: [0, 0, 0, 500],
 });
-const drain = () => {
+const drawPass = () => {
   scene.onBeforeRender(renderer, scene, camera);
   for (const mesh of root.children) {
     for (const attr of [mesh.geometry.attributes.position, mesh.geometry.index]) {
@@ -31,9 +35,33 @@ const drain = () => {
     }
     mesh.onBeforeRender(renderer, scene, camera);
   }
-  assert.equal(bound, null);
+  assert.ok(bound == null);
 };
+// Newly created GL pages are not available until the next scene pass.
+const drain = () => { drawPass(); drawPass(); };
 const first = pool.prepare('wall', material, true, true, pack(3), new Object3D(), false).next().value;
+// The production renderer can discard an empty batch before it binds an
+// index. A cold page cannot publish a range until that binding happens.
+{
+  const file = fileURLToPath(import.meta.resolve('three/src/renderers/WebGLRenderer.js'));
+  const code = threeLeanPlugin().transform(readFileSync(file, 'utf8'), file).code;
+  const start = code.indexOf('this.renderBufferDirect = function');
+  const end = code.indexOf('const frontFaceCW', start);
+  assert.ok(start > 0 && end > start);
+  const attrs = new Map(), api = {};
+  new Function('attributes', code.slice(start, end) + 'return true; };').call(api, attrs);
+  const page = root.children[0], g = page.geometry;
+  const needsBinding = () => api.renderBufferDirect(camera, scene, g, material, page, null) === true;
+  assert.equal(page._multiDrawCount, 0);
+  assert.ok(needsBinding(), 'first pass must create the index even with no published ranges');
+  attrs.set(g.index, {});
+  assert.ok(!needsBinding(), 'skip a cached page with no ranges in view');
+  attrs.clear();
+  assert.ok(needsBinding(), 'restore the binding after a context reset');
+  g.index.isGLBufferAttribute = true;
+  assert.ok(!needsBinding(), 'a pre-uploaded empty page needs no setup');
+  delete g.index.isGLBufferAttribute;
+}
 const large = pack(32769), proxy = new Object3D();
 proxy.visible = false;
 const cancelled = pool.prepare('wall', material, true, true, large, proxy, true);
@@ -92,3 +120,276 @@ assert.deepEqual(values.get(0), new Uint32Array([0, 1, 2]));
 pool.free(terr1);
 pool.free(terrStep.value);
 console.log('[PASS] Shell preparation slices, cancellation, Uint16->Uint32 vs=0 terrain widening and visibility');
+
+// Charge GL bytes across both passes and all materials. A partial stream or
+// rebased index tail never contributes a draw, even if its slot is reused.
+{
+  const scene = new Scene(), root = new Group(), pool = createShellPool(root, scene);
+  const cap = 6 << 20, uploaded = new Set(), writes = [];
+  let bytes = 0;
+  const r = { ...renderer, info: { render: { frame: 0 } } };
+  gl.bufferSubData = (_, off, data) => {
+    assert.ok(data.length > 0);
+    writes.push({ off, len: data.byteLength, first: data[0], last: data.at(-1) });
+    bytes += data.byteLength;
+  };
+  const add = (kind, n, indices) => {
+    const pos = new Float32Array(n * 3);
+    for (let i = 0; i < pos.length; i++) pos[i] = i;
+    return pool.prepare(kind, material, true, true, {
+      pos, idx: Uint32Array.from({ length: indices }, (_, i) => i % n), bs: [0, 0, 0, 2]
+    }, new Object3D(), false).next().value;
+  };
+  function draw() {
+    bytes = writes.length = 0;
+    scene.onBeforeRender(r, scene, camera);
+    r.info.render.frame++;
+    for (const m of root.children) {
+      for (const attr of [m.geometry.attributes.position, m.geometry.index]) {
+        if (!uploaded.has(attr)) { uploaded.add(attr); attr.onUploadCallback(); }
+      }
+      m.onBeforeShadow(r, scene, camera, camera);
+      const shadows = m._multiDrawCount;
+      m.onBeforeRender(r, scene, camera);
+      assert.equal(m._multiDrawCount, shadows);
+    }
+    assert.ok(bytes <= cap, 'shell uploads in one frame: ' + bytes + ' > ' + cap);
+    return root.children.map(m => m._multiDrawCount);
+  }
+  const large = add('wall', 600000, 3), other = add('road', 9, 9);
+  assert.deepEqual(draw(), [0, 0]); // allocate the two pages
+  assert.equal(bytes, 0);
+  assert.deepEqual(draw(), [0, 0]);
+  assert.equal(bytes, cap);
+  assert.deepEqual(writes, [{ off: 0, len: cap, first: 0, last: cap / 4 - 1 }]);
+  assert.deepEqual(draw(), [1, 1]);
+  assert.deepEqual(writes[0], { off: cap, len: 7200000 - cap, first: cap / 4, last: 1799999 });
+  assert.equal(bytes, 7200000 - cap + 12 + 144);
+  pool.free(large); pool.free(other);
+
+  // Leave only 12 bytes for the second range's rebased indices, cancel
+  // before the next pass and immediately reuse the same allocation.
+  const prefix = add('wall', 3, 3), partial = add('wall', 524283, 9);
+  assert.deepEqual(draw(), [1, 0]);
+  assert.equal(bytes, cap);
+  assert.deepEqual(writes.at(-1), { off: 12, len: 12, first: 3, last: 5 });
+  pool.free(partial);
+  const replace = add('wall', 3, 3);
+  assert.equal(replace.vs, partial.vs);
+  assert.deepEqual(draw(), [2, 0]);
+  assert.equal(bytes, 48);
+  assert.deepEqual(writes.at(-1), { off: 12, len: 12, first: 3, last: 5 });
+  pool.free(prefix); pool.free(replace);
+
+  for (let cycle = 0; cycle < 2; cycle++) {
+    const first = add('wall', 3, 3), tail = add('wall', 524283, 9);
+    assert.deepEqual(draw(), [1, 0]);
+    assert.equal(bytes, cap);
+    assert.deepEqual(writes.at(-1), { off: 12, len: 12, first: 3, last: 5 });
+    assert.deepEqual(draw(), [2, 0]);
+    assert.deepEqual(writes, [{ off: 24, len: 24, first: 6, last: 11 }]);
+    assert.equal(tail.ok, 1);
+    pool.free(first); pool.free(tail);
+  }
+
+  const masks = new Set(), disposed = new Set(), map = new Group();
+  const visual = createTilePresentation(scene, pool, node => {
+    for (const h of node.userData.shell || []) h.p ? h.p.hs.delete(h) : pool.free(h);
+  }, object => {
+    if (!object) return;
+    assert.ok(!disposed.has(object), 'disposed a visual twice');
+    disposed.add(object);
+  }, (e, on) => on ? masks.add(e.tx) : masks.delete(e.tx));
+  const tree = () => ({ p: { hs: new Set() } });
+  function stage(tx, handles, old, terrain) {
+    const node = terrain ? handles[0].vis : new Group();
+    const e = terrain ? { tx, tz: 0, mesh: node, lakeMesh: new Mesh() } : { tx, tz: 0, group: node };
+    node.userData.shell = handles;
+    map.add(node);
+    if (terrain) map.add(e.lakeMesh);
+    for (const h of handles) if (h.p) h.p.hs.add(h);
+    visual.replace(e, old, terrain ? 1000 : 500);
+    return e;
+  }
+  // At a teleport, the nearest tile wins even if a large distant wall was
+  // queued first. Neither that wall nor the new tree should leak through.
+  const farTree = tree(), far = stage(6, [add('wall', 530000, 3), add('road', 3, 3), farTree]);
+  const near = stage(0, [add('road', 3, 3)]);
+  assert.equal(masks.size, 0);
+  assert.deepEqual(draw(), [0, 1]);
+  assert.deepEqual([...masks], [0]);
+  assert.ok(!isTilePresented(undefined) && !isTilePresented(far) && isTilePresented(near));
+  assert.ok(!far.group.visible && !farTree.p.hs.size);
+  assert.deepEqual(draw(), [1, 2]);
+  assert.ok(far.group.visible && farTree.p.hs.has(farTree));
+  assert.deepEqual([...masks], [0, 6]);
+  visual.evict(far);
+
+  // Double replacement: partial B never appears, A remains until all of C is
+  // ready. Only C lives under the CPU query root during that transition.
+  const interim = stage(0, [add('road', 40000, 3), add('wall', 490000, 3)], near);
+  assert.deepEqual(draw(), [0, 1]);
+  assert.equal(near.group.parent, scene);
+  assert.ok(!interim.group.visible);
+  assert.ok(isTilePresented(interim), 'keep decorations mounted on the previous drawn host');
+  const last = stage(0, [add('wall', 530000, 3)], interim);
+  assert.deepEqual(map.children, [last.group]);
+  assert.ok(disposed.has(interim.group));
+  assert.deepEqual(draw(), [0, 1]);
+  assert.ok(!disposed.has(near.group) && masks.has(0));
+  assert.deepEqual(draw(), [1, 0]);
+  assert.ok(disposed.has(near.group) && last.group.visible);
+  visual.evict(last);
+
+  // Paused cameras should not need to redraw the scene to settle uploads.
+  const still = stage(0, [add('wall', 530000, 3)]);
+  assert.ok(!isTilePresented(still));
+  bytes = 0;
+  assert.ok(pool.advance(r, camera));
+  assert.equal(bytes, cap);
+  assert.ok(!isTilePresented(still));
+  bytes = 0;
+  assert.ok(pool.advance(r, camera));
+  assert.ok(bytes > 0 && bytes < cap && isTilePresented(still));
+  assert.equal(pool.pending, 0);
+  visual.evict(still);
+
+  // Terrain and its lake transition together. Eviction must free both the
+  // waiting generation and the one being drawn, including unuploaded bytes.
+  const tile = stage(2, [add('terrain', 3, 3)], null, true);
+  assert.equal(pool.advance(r, camera), false, 'new pages require a first draw');
+  draw();
+  assert.ok(!tile.lakeMesh.visible && !masks.has(2));
+  assert.deepEqual(draw(), [0, 0, 1]);
+  assert.ok(tile.lakeMesh.visible && masks.has(2));
+  const next = stage(2, [add('terrain', 530000, 3)], tile, true);
+  assert.ok(!next.lakeMesh.visible && tile.lakeMesh.visible);
+  visual.evict(next);
+  assert.equal(pool.pending, 0);
+  assert.ok(disposed.has(next.lakeMesh.geometry) && disposed.has(tile.lakeMesh.geometry));
+  assert.equal(map.children.length + scene.children.length + masks.size, 0);
+  assert.ok(draw().every(n => n === 0));
+  assert.equal(bytes, 0);
+  console.log('[PASS] Shell GL cap, close pavement first, atomic generation swaps, terrain, cancellation and recycling');
+}
+
+// Shop categories can arrive before the first draw, part way through the
+// colour data, during a hold for other materials, or after a shop is visible.
+{
+  const scene = new Scene(), root = new Group(), pool = createShellPool(root, scene);
+  const uploads = [], live = new Set(), cap = 6 << 20;
+  const r = { ...renderer, info: { render: { frame: 0 } } };
+  gl.bufferSubData = (_, off, data) => uploads.push([off, data.byteLength, data[0]]);
+  function draw() {
+    uploads.length = 0;
+    ++r.info.render.frame;
+    scene.onBeforeRender(r, scene, camera);
+    for (const m of root.children) {
+      for (const attr of [...Object.values(m.geometry.attributes), m.geometry.index]) {
+        if (!live.has(attr)) { live.add(attr); attr.onUploadCallback(); }
+      }
+      m.onBeforeRender(r, scene, camera);
+    }
+    assert.ok(uploads.reduce((sum, [, size]) => sum + size, 0) <= cap);
+  }
+  const shop = (n = 4) => pool.prepare('shop', material, true, false, {
+    ...pack(6), pos: new Float32Array(3*n), col: new Float32Array(3*n).fill(.5),
+  }, new Object3D(), false).next().value;
+  const colors = (h, tag) => new Float32Array(3*h.nv).fill(tag);
+  const first = shop(), second = shop();
+  pool.recolor(second, colors(second, -12));
+  draw(); draw();
+  assert.deepEqual(uploads.filter(a => a.at(-1) === -12), [[48, 48, -12]]);
+  pool.recolor(first, colors(first, -4));
+  pool.recolor(first, colors(first, -6));
+  assert.equal(pool.pending, 1);
+  draw();
+  assert.deepEqual(uploads, [[0, 48, -6]]);
+  assert.equal(root.children[0]._multiDrawCount, 2);
+  pool.recolor(second, colors(second, -7));
+  pool.free(second);
+  const reused = shop();
+  assert.equal(reused.vs, second.vs);
+  pool.recolor(second, colors(second, -8));
+  draw();
+  assert.deepEqual(uploads[1], [48, 48, .5], 'a stale callback cannot write to the recycled slot');
+  pool.free(first); pool.free(reused);
+
+  const large = shop(262148), tail = shop(524288);
+  pool.stage([large, tail], 0, 0, 500, () => { large.ok = tail.ok = 1; });
+  draw(); draw();
+  assert.deepEqual(uploads.at(-1), [0, cap / 2 - 48, .5]);
+  pool.recolor(large, colors(large, -9));
+  draw();
+  assert.deepEqual(uploads[0], [0, cap / 2 + 48, -9], 'rewrites the whole colour stream');
+  assert.equal(large.q, null);
+  assert.equal(large.ok, 0, 'a fully written range still waits for the rest of the tile');
+  pool.recolor(large, colors(large, -10));
+  draw();
+  assert.equal(large.ok, 0);
+  for (let i = 0; i < 4 && pool.pending; ++i) draw();
+  assert.equal([large, tail].every(h => h.ok && !h.q), true);
+  assert.equal(pool.pending, 0);
+  console.log('[PASS] Storefront colour jobs coalesce without releasing a tile or writing stale ranges');
+}
+
+// A cold start makes no city draw before the transition. Use Three's real
+// attribute cache so accidentally allocating a fresh VBO on frame one fails.
+{
+  const { WebGLAttributes } = await import('three/src/renderers/webgl/WebGLAttributes.js');
+  const root = new Group(), scene = new Scene(), pool = createShellPool(root, scene);
+  const cap = 6 << 20, slots = new Map([[34962, {}], [34963, {}]]), old = new Map(slots);
+  const bytes = [0], queue = [];
+  let created = 0;
+  const gl = {
+    ARRAY_BUFFER: 34962, ELEMENT_ARRAY_BUFFER: 34963, COPY_WRITE_BUFFER: 36663,
+    FLOAT: 5126, UNSIGNED_INT: 5125, canvas: new EventTarget(), isContextLost: () => false,
+    getParameter: k => slots.get(k - 2), createBuffer: () => ({ id: ++created }),
+    bindBuffer: (target, b) => slots.set(target, b),
+    bufferData(target, size) { slots.get(target).bytes = size.byteLength ?? size; },
+    bufferSubData(target, off, data) {
+      assert.ok(off + data.byteLength <= slots.get(target).bytes);
+      bytes[bytes.length - 1] += data.byteLength;
+    },
+  };
+  const r = { getContext: () => gl, info: { render: { frame: 0 } } };
+  const batch = ['wall', 'road'].map(kind => pool.prepare(kind, material, true, true, {
+    ...pack(3), pos: new Float32Array(cap / 4),
+  }, new Object3D(), false).next().value);
+  pool.stage(batch, 0, 0, 500, () => { for (const h of batch) h.ok = 1; });
+  const prime = pool.prime(r, camera, cb => queue.push(cb));
+  for (const [target, buffer] of old) assert.equal(slots.get(target), buffer, 'restore active VAO bindings');
+  assert.equal(created, 4);
+  for (let i = 0; i < 2; i++) {
+    assert.equal(queue.length, 1);
+    bytes.push(0);
+    queue.shift()();
+    await Promise.resolve();
+    assert.ok(batch.every(h => !h.ok), 'the index tail is still pending');
+  }
+  await prime;
+  await pool.prime(r, camera, () => assert.fail('prime must be one-shot'));
+  assert.deepEqual(bytes, [0, cap, cap]);
+  bytes.push(0);
+  scene.onBeforeRender(r, scene, camera);
+  assert.deepEqual(bytes, [0, cap, cap, 24], 'only the remaining bytes on the first actual draw');
+  assert.equal(pool.pending, 0);
+  const update = cache => {
+    for (const mesh of root.children) {
+      const g = mesh.geometry;
+      for (const at of [g.attributes.position, g.index]) {
+        cache.update(at, at === g.index ? gl.ELEMENT_ARRAY_BUFFER : gl.ARRAY_BUFFER);
+        assert.equal(cache.get(at).type, at === g.index ? gl.UNSIGNED_INT : gl.FLOAT);
+        assert.equal(cache.get(at).bytesPerElement, 4);
+      }
+      mesh.onBeforeRender(r, scene, camera);
+      assert.equal(mesh._multiDrawCount, 1, 'wall and road on the first draw');
+    }
+  };
+  update(WebGLAttributes(gl));
+  assert.equal(created, 4, 'Three reused every prewarmed buffer');
+  gl.canvas.dispatchEvent(new Event('webglcontextlost'));
+  update(WebGLAttributes(gl));
+  assert.equal(created, 8, 'a restored context does not reuse lost VBOs');
+  console.log('[PASS] Cold first city draw, startup upload budget, VAO bindings and context reset');
+}

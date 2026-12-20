@@ -22,11 +22,15 @@ export function make({ THREE, createStreetProps, pip, hash, run, mergeParts, war
   // 반환 [{ t: 메시, ph: 0 늘 / 1 밤 / 2 낮, x, y, z, yaw, s, col, r }], 로컬 +Z = 벽 바깥, +X = 면 방향
   function* placeSteps(ctx) {
     const { shop, rd, bAt, H, ter, rm, tx, tz, kr } = ctx, faces = facesFromShop(shop), out = [];
+    const uv = shop.attributes.uv?.array;
     const boards = (yield* placeBoardsSteps({ ...ctx, faces })).map(b => [b.x, b.z]);
     const G = yield* groundIndex(rm, H, tx, tz);
     const ped = ctx.ped || (() => false), onRoad = (x, z) => rd(x, z, 0.3, 9, 0, 1) && !ped(x, z), inB = (x, z) => bAt(x, z).some(b => isBldg(b) && pip(x, z, b.pts));
     // [BLDG-B] 보행 쇼핑 거리 소품 자리(ctx.pedSlots, ped-streets.js slotsOf [x, z, r])는 처음부터 차 있음
     const occ = (ctx.pedSlots || []).filter(([x, z]) => x > tx * 500 - 30 && x < tx * 500 + 530 && z > tz * 500 - 30 && z < tz * 500 + 530); // 놓인 바닥 소품 원 [x, z, r](칸,면 사이 겹침 방지)
+    const porches = [];
+    for (const b of ctx.coll || []) if (b.porch) porches.push(b.porch);
+    occ.push(...porches);
     let k = 0;
     for (const f of faces) {
       if (++k % 8 === 0) yield;
@@ -43,7 +47,12 @@ export function make({ THREE, createStreetProps, pip, hash, run, mergeParts, war
       };
       for (let j = 0; j < sb; j++) {
         const t = (j + 0.5) * w, [cx, cz] = P(t, 0, 0.2), h = i => hash(cx * (0.71 + i * 0.13) + i, cz * (0.53 + i * 0.07) - i);
-        const r = h(0), kind = r < 0.35 ? 1 : r < 0.47 ? 2 : 0, side = h(1) < 0.5 ? -1 : 1; // 1 식당, 2 편의점, 0 소매
+        if (porches.length && porches.some(([x, z, r]) => Mhypot(cx - x, cz - z) < r + w / 2)) continue;
+        const r = h(0), kind = r < 0.35 ? 1 : r < 0.47 ? 2 : 0; // 1 식당, 2 편의점, 0 소매
+        // Use the same bay number and viewer's right as the glass shader,
+        // including clockwise faces and the first bay of the next wall.
+        const u = (uv?.[(k-1)*8] || 0) + j;
+        const side = (ux*nz - uz*nx < 0 ? -1 : 1) * (Mround(u) & 1 ? -1 : 1);
         // 지방(kr): 빈 가게 vac(편의점 제외 15%, 낮에도 셔터, 바닥 소품 없음), 밤에 닫는 식당 rc(40%, 탁자 없음)
         // [BLDG-B] 보행 쇼핑 거리 앞 칸(ps): 지방 규칙 없음, 진열대 60%
         const ps = ped(...P(t, 0, 1.5)), krF = kr && !ps;
@@ -55,17 +64,23 @@ export function make({ THREE, createStreetProps, pip, hash, run, mergeParts, war
         const room = (a, d, r) => { const [x, z] = P(t, a, d); return occ.every(([p, q, e]) => Mhypot(p - x, q - z) > e + r) && occ.push([x, z, r]); };
         if (hh >= 1.8 && hh <= 3.2) {
           at(0, 0, top, { t: 0, ph: 0, s: [w - 0.4, 1, 1], col: ONE });
-          if (w >= 2.6) at(side * (w / 2 - 0.8), 0, g0, { t: 0, ph: 0, s: [1, 1, -1], col: ONE });
+          if (w >= 2.6) {
+            // Match the glass lintel on a sloped street without burying the sill.
+            const foot = shop.attributes.position.array[(k-1)*12+1];
+            const doorH = Mmin(2.35, Mmax(1.9, foot-g0+(f.st-foot)*2.12/4.2));
+            at(side * (w / 2 - 0.8), 0, g0, { t: 0, ph: 0, s: [1,doorH/2.12,-1], col: ONE });
+          }
           if (vac) at(0, 0, g0, { t: 1, ph: 0, s: [w - 0.45, hh, 1], col: DULL });
           else if (!kind && h(2) < (krF ? 0.95 : 0.8) || rc) at(0, 0, g0, { t: 1, ph: 1, s: [w - 0.45, hh, 1], col: ONE });
         }
         // 낮 진열대(소매): 벽 앞 0.05~0.95m, 칸 가운데 쪽
         let y;
         if (!vac && !kind && h(3) < (ps ? 0.6 : 0.42) && w >= 4.1 && (y = free(t, -0.7, 0.7, 0.05, 0.95)) === y && room(0, 0.5, 0.85)) at(0, 0, y, { t: 1, ph: 2, s: [1, 1, -1], col: ONE, r: 160 });
-        // 밤 탁자 세트: 문 쪽, 벽 앞 1.5m(세트 반경 0.95)
+        // Leave the 95 cm door and a little elbow room clear up to the kerb.
         let tables = 0;
         if (kind && !vac && !rc && h(4) < (kind === 1 ? 0.45 : 0.7)) for (let i = 0, m = 1 + (w >= 4 && h(5) < 0.5); i < m; i++) {
-          const a = side * (w / 2 - 1.2 - i * 2);
+          const a = -side * (w / 2 - 1.2 - i * 2);
+          if (w < 3.55 + i * 2) continue;
           if (Math.abs(a) + 0.95 > w / 2 + 0.4 || (y = free(t, a - 0.95, a + 0.95, 0.55, 2.45)) !== y || !room(a, 1.5, 0.95)) continue; // 세트가 칸 밖 0.4m 넘으면 생략
           at(a, 1.5, y, { t: 2, ph: 1, yaw: yaw + h(6 + i) * 0.6 - 0.3, col: PLASTIC[Mround(h(8) * 3)], r: 160 });
           tables++;
@@ -89,10 +104,17 @@ export function make({ THREE, createStreetProps, pip, hash, run, mergeParts, war
   const pl = (w, h, x, y, z) => new THREE.PlaneGeometry(w, h).translate(x, y + h / 2, z);
   const mirror = parts => parts.map(([g, c]) => [g.scale(1, 1, -1), c]);
   function buildGeometries() {
-    const galv = lin([0.62, 0.63, 0.62]), alu = lin([0.22, 0.23, 0.24]), glass = lin([0.16, 0.2, 0.23]), steel = lin([0.75, 0.76, 0.77]), slat = lin([0.5, 0.51, 0.5]);
+    const galv = lin([0.62, 0.63, 0.62]), alu = lin([0.34, 0.35, 0.36]), steel = lin([0.79, 0.8, 0.8]), slat = lin([0.5, 0.51, 0.5]);
     // 0: 셔터 함(단위 폭 1, 높이 0.3, 깊이 0.26) / 유리문 0.95 × 2.1m(알루미늄 틀 + 유리 + 손잡이)
-    const house = [[bx(1, 0.3, 0.26, 0, 0, 0.13), galv]];
-    const door = [[pl(0.85, 2.0, 0, 0.05, 0.02), glass], ...[-0.45, 0.45].map(x => [bx(0.05, 2.1, 0.05, x, 0, 0.025), alu]), [bx(0.95, 0.06, 0.05, 0, 2.06, 0.025), alu], [bx(0.95, 0.05, 0.05, 0, 0, 0.025), alu], [bx(0.025, 0.6, 0.04, 0.33, 0.8, 0.07), steel]];
+    const house = [[bx(1, 0.21, 0.21, 0, 0.04, 0.105), galv], [pl(1, .025, 0, .041, .212), alu]];
+    // The glass and reflection already exist in shop-rooms. A second
+    // opaque pane used to black out the whole entry, including at night.
+    const door = [
+      ...[-.455,.455].map(x => [bx(.04,2.12,.05,x,0,.026),alu]),
+      [bx(.87,.06,.05,0,2.06,.026),alu], [bx(.87,.052,.05,0,0,.026),steel],
+      [bx(.027,.66,.027,-.343,.76,.072),steel],
+      ...[.82,1.34].map(y => [pl(.05,.05,-.343,y,.015),alu]),
+    ];
     // 1: 셔터(단위 1 × 1, 벽 앞 0.1m, 가로 골 12줄 + 밑 막대) / 3단 진열대(1.4 × 0.9m, 초록 단 + 상자 6개)
     const shut = [[pl(1, 1, 0, 0, 0.1), galv], ...[...Array(12)].map((_, i) => [pl(1, 0.012, 0, (i + 0.5) / 12, 0.105), slat]), [bx(1, 0.04, 0.05, 0, 0, 0.1), alu]];
     const tier = lin([0.2, 0.42, 0.24]), goods = [[0.8, 0.2, 0.1], [0.9, 0.55, 0.1], [0.85, 0.75, 0.2], [0.35, 0.6, 0.2]].map(lin);
@@ -140,13 +162,13 @@ export function make({ THREE, createStreetProps, pip, hash, run, mergeParts, war
     //   밤 탁자(t 2)는 밤이고 연 시각, 낮 진열대(ph 2)는 낮이고 연 시각. 시계 15분 단위가 바뀌면 다시 그림
     let hb = -1;
     // [BLDG-B] 보행 쇼핑 거리 판정(pedOf): car-free.json + regional-crowd.js pedLines, 실패하면 null(예전 그대로)
-    //   + 그 거리 소품 자리(ped-streets.js slotsOf, ped-streets-data.js 네 거리 + ped-streets-more-data.js)
+    //   + 그 거리 소품 자리(ped-streets.js slotsOf가 포장에 쓰는 거리 전체)
     let pedF = o.shopFrontsPed !== undefined ? o.shopFrontsPed : undefined, pedS = null;
     if (pedF === undefined) {
       const O = o.manifest?.origin;
       if (!O) pedF = null;
-      else Promise.all([fetch(new URL('../traffic-ext/car-free.json', import.meta.url)).then(r => (r.ok ? r.json() : null)), fetch(new URL('../traffic-ext/car-free-more.json', import.meta.url)).then(r => (r.ok ? r.json() : null), () => null), import('../npc/regional-crowd.js'), import('./ped-streets.js'), import('./ped-streets-more-data.js'), import('./ped-streets-data.js')])
-        .then(([cf, cfm, rc, ps, pm, p0]) => { pedS = ps.slotsOf ? ps.slotsOf([...p0.PED_STREETS.p, ...pm.PED_STREETS_MORE.p], [...p0.PED_STREETS.e, ...pm.PED_STREETS_MORE.e]) : null; pedF = cf && rc.pedLines ? pedOf(rc.pedLines([...cf.w, ...(cfm?.w || []), ...(cfm?.wMore || [])], O)) : null; }, () => { pedF = null; });
+      else Promise.all([fetch(new URL('../traffic-ext/car-free.json', import.meta.url)).then(r => (r.ok ? r.json() : null)), fetch(new URL('../traffic-ext/car-free-more.json', import.meta.url)).then(r => (r.ok ? r.json() : null), () => null), import('../npc/regional-crowd.js'), import('./ped-streets.js')])
+        .then(([cf, cfm, rc, ps]) => { pedS = ps.slotsOf(); pedF = cf && rc.pedLines ? pedOf(rc.pedLines([...cf.w, ...(cfm?.w || []), ...(cfm?.wMore || [])], O)) : null; }, () => { pedF = null; });
     }
     const hbNow = () => { const h = clockHour(); return h === null ? -1 : Math.floor(h * 4); };
     const draw = placed => {

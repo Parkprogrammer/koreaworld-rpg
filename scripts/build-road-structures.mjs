@@ -14,6 +14,7 @@ import { decodeChunk, decodeTerrainTile, decodeTerrainOverview, terrainTileCoord
 import { SEOUL_ORIGIN } from '../src/districts.js';
 import { stationUnderpassItems } from './lib/station-underpasses.mjs';
 import { nodeulFootbridge } from './nodeul-footbridge.mjs';
+import { seoulloSpan, mojeonSpan } from './fit-seoullo-structures.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CH = path.join(ROOT, 'public/chunks');
@@ -216,7 +217,7 @@ for (const ch of chains(footBr)) {
   while (sq.length > 1 && sq[0].cls === 'steps') head.push(sq.shift());
   while (sq.length > 1 && sq.at(-1).cls === 'steps') tail.unshift(sq.pop());
   const DP = []; for (const q of sq) for (const p of q.P) if (!DP.length || Math.hypot(p[0] - DP.at(-1)[0], p[1] - DP.at(-1)[1]) > .05) DP.push(p);
-  if (DP.length < 2) continue;
+  if (DP.length < 2 || seoulloSpan(DP) || mojeonSpan(DP)) continue;
   const lead = [head.reverse().flatMap(q => q.P.slice().reverse()), tail.flatMap(q => q.P)];
   const P = resample(DP, 1.5), L = len(P);
   if (L < 8 || L > 160) continue;
@@ -457,7 +458,20 @@ let nRw = 0;
 for (const b of raw.rw || []) {
   const P = resample(b.c.map(toXZ), 4), h = Math.min(8, Math.max(1.2, b.h > .8 ? b.h : 2.5));
   let run = [];
-  const flush = () => { if (len(run) >= 6) { const [Q] = simp(run, run.map(() => 0), .3); items.push({ type: 10, w: h, P: Q, Y: Q.map(p => ht(...p)) }); nRw++; } run = []; };
+  const flush = () => {
+    if (len(run) >= 6) {
+      const [Q] = simp(run, run.map(() => 0), .3);
+      // Haechi Madang: this lower-level retaining wall follows the ramp cut-out
+      // in overture-square.json. The plaza GLB already supplies its surface edge.
+      const ramp = [[-887,-6090],[-870,-5330],[-998,-5327],[-999,-5376],[-1046,-5375]];
+      if (!(h === 2.5 && Q.length === ramp.length && Q.every(([x,z],i) =>
+        Math.round(x*10) === ramp[i][0] && Math.round(z*10) === ramp[i][1]))) {
+        items.push({ type: 10, w: h, P: Q, Y: Q.map(p => ht(...p)) });
+        nRw++;
+      }
+    }
+    run = [];
+  };
   for (const p of P) { if (onCarriage(p[0], p[1], .2) || inBldg(...p)) flush(); else run.push(p); }
   flush();
 }
@@ -510,8 +524,8 @@ for (const b of tbs) {
   console.log(`[toll] ${nm || '(이름 없음)'} ${cl.length} booths, ${(hi - lo).toFixed(0)} m wide, class ${best[5]}`);
 }
 // underpasses under rail station houses on piloti (estimated, not in the Overture input): last, as scripts/add-station-underpasses.mjs appends them
-for (const it of stationUnderpassItems(ht)) items.push(it);
 nodeulFootbridge(items, ht);
+for (const it of stationUnderpassItems(ht)) items.push(it);
 const named = items.map((it, i) => [i, Buffer.from(it.nm || '')]).filter(([, b]) => b.length && b.length < 256);
 let bytes = 8;
 for (const it of items) bytes += 4 + it.P.length * 10;

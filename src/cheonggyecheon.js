@@ -1,10 +1,10 @@
 // [CGC] 청계천 복원 구간: 도로보다 약 5 m 낮은 석축 수로, 양쪽 벽 아래 산책로, 가운데 물길 (data/cheonggyecheon.json, scripts/build-cheonggyecheon.mjs)
-// 지형은 수로 띠 안 삼각형을 빼고(streamer.js), 이 모듈이 벽,산책로,바닥,가장자리 포장과 수면을 1 km 구간 메시로 그린다(구간당 2 Draw Call, 시야 밖 컬링).
+// 지형은 수로 띠 안 삼각형을 빼고(streamer.js), 이 모듈이 벽,산책로,바닥,가장자리 포장과 수면을 3 km 구간 메시로 그린다(구간당 2 Draw Call, 시야 밖 컬링).
 // heightAt은 띠 안에서 바닥 높이를 돌려주고, 차도가 건너는 다리 구간(cross)은 도로 높이 그대로 둔다.
 import * as THREE from './three-ns.js';
 import { dropCpu } from './zero-hitch.js';
 
-const { floor: Mf, hypot: Mh, max: Mx, min: Mn, abs: Ma, round: Mr } = Math;
+const { floor: Mf, hypot: Mh, max: Mx, min: Mn, abs: Ma } = Math;
 const BK = 25;
 let D = null, B = null, bb = null, cs = null;
 
@@ -58,7 +58,7 @@ export function cgcFloorAt(x, z) {
 const COL = { apron: [.3, .295, .28], wall: [.56, .54, .5], cap: [.66, .65, .62], walk: [.5, .48, .44], bed: [.1, .115, .11] };
 export function buildCgcMeshes(parent, waterMat) {
   if (!D) return null;
-  const S = D.s, N = S.length, SEG = 200, dep = D.depth, wk = D.walk, grp = new THREE.Group(); grp.name = 'cheonggyecheon';
+  const S = D.s, N = S.length, SEG = 600, dep = D.depth, wk = D.walk, grp = new THREE.Group(); grp.name = 'cheonggyecheon';
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .92, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
   const nrm = i => { const a = S[Mx(0, i - 1)], b = S[Mn(N - 1, i + 1)], L = Mh(b[0] - a[0], b[1] - a[1]) || 1; return [-(b[1] - a[1]) / L, (b[0] - a[0]) / L]; };
   for (let s0 = 0; s0 < N - 1; s0 += SEG) {

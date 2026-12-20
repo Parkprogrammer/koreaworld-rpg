@@ -3,13 +3,15 @@
 // 파크 하얏트 서울: 서울 강남구 테헤란로 606 (대치동 995-14), 삼성역 1번 출구 바로 앞, 지상 24층, 청크 높이 100.9m.
 // 데이터 출처: OpenStreetMap / V-World 기반 게임 청크 외곽선 (public/chunks/c_14_12.bin, public/chunks/c_15_12.bin).
 // 층별 높이, 패널 색, 야간 조명, 창 분할은 공개 건축 정보(층수, 곡면 유리 커튼월과 어두운 화강석 유리 외관)에 맞춘 추정(approxFacade, approxDims).
-// 저층 상가(지상 1층)와 옥상 건물명 표지 공간은 가리지 않고 남겨 둔다.
+// 저층 상가와 옥상 여유 공간은 보존하고, 사진에서 확인한 면에만 이름을 한 번씩 둔다.
+// 공개 사진과 측정 범위는 samseong-station.md를 참조한다.
 import { readFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { Document, NodeIO } from '@gltf-transform/core';
 import { Color } from 'three';
+import { stationGlass, H, W, FLOOR, CAP, TRUSS, LOBBY } from './samseong-glass.mjs';
 import { decodeChunk } from '../src/chunk-decode.js';
 
 function loadBuildings(chunkPath) {
@@ -37,39 +39,254 @@ function getRing(b) {
   return { pts, ox, oz };
 }
 
-async function exportBuckets(buckets, names, emissive, outPath, prefix) {
+async function exportBuckets(buckets, names, hotel, outPath, prefix) {
   const doc = new Document();
   const buffer = doc.createBuffer();
   const scene = doc.createScene();
+  const [day, night] = await stationGlass(hotel);
+  const texture = (bytes, id) => doc.createTexture(id).setImage(bytes).setMimeType('image/png');
   for (const [lit, faces] of buckets.entries()) {
     if (!faces.length) continue;
-    const pos = [], norm = [], color = [], idx = [];
-    for (const [pts, n, c] of faces) {
-      const k = pos.length / 3;
-      for (const q of pts) {
-        pos.push(...q);
-        norm.push(...n);
-        color.push(...c);
-      }
-      idx.push(k, k + 1, k + 2, k, k + 2, k + 3);
+    const pos = [], norm = [], color = [], idx = [], tex = [];
+    // Share each vertex along the continuous rings. Keep the distinct UVs
+    // either side of a texture seam and the hard normals on folded metal.
+    const vertices = new Map();
+    for (const [pts, n, c, uv] of faces) {
+      const corners = pts.map((xyz, i) => {
+        const normal = Array.isArray(n[0]) ? n[i] : n;
+        const rgb = Array.isArray(c[0]) ? c[i] : c;
+        const st = uv?.slice(2 * i, 2 * i + 2) || [];
+        const key = [...xyz, ...normal, ...rgb, ...st].map(v => Math.round(v * 1e5)).join(',');
+        if (vertices.has(key)) return vertices.get(key);
+        const id = pos.length / 3;
+        vertices.set(key, id);
+        pos.push(...xyz);
+        norm.push(...normal);
+        color.push(...rgb);
+        tex.push(...st);
+        return id;
+      });
+      const [a, b, x, y] = corners;
+      idx.push(a, b, x, a, x, y);
     }
     const attr = (array, type = 'VEC3') => doc.createAccessor().setBuffer(buffer).setType(type).setArray(array);
-    const mat = doc.createMaterial().setRoughnessFactor(lit ? 0.34 : 0.40).setMetallicFactor(lit ? 0.08 : 0.22);
-    if (lit) mat.setEmissiveFactor(emissive);
+    const mat = doc.createMaterial(names[lit]).setRoughnessFactor(lit ? 0.27 : 0.4).setMetallicFactor(lit ? 0.21 : 0.25);
+    if (lit) {
+      mat.setBaseColorTexture(texture(day, 'day')).setEmissiveTexture(texture(night, 'night')).setEmissiveFactor([1, 1, 1]);
+    }
     const IndexArr = pos.length / 3 > 65535 ? Uint32Array : Uint16Array;
     const prim = doc.createPrimitive().setMaterial(mat).setIndices(attr(new IndexArr(idx), 'SCALAR'));
     for (const [k, a] of Object.entries({ POSITION: pos, NORMAL: norm, COLOR_0: color })) {
       prim.setAttribute(k, attr(new Float32Array(a)));
     }
+    if (lit) prim.setAttribute('TEXCOORD_0', attr(new Float32Array(tex), 'VEC2'));
     scene.addChild(doc.createNode(names[lit]).setMesh(doc.createMesh().addPrimitive(prim)));
   }
   const tmp = mkdtempSync(join(tmpdir(), prefix));
   try {
     const file = join(tmp, 'raw.glb');
     await new NodeIO().write(file, doc);
-    execFileSync('node_modules/.bin/gltf-transform', ['meshopt', file, outPath, '--level', 'medium']);
+    // Octahedral normals free space for the detailed office lighting.
+    if (hotel) execFileSync('node_modules/.bin/gltf-transform', ['meshopt', file, outPath, '--level', 'medium']);
+    else execFileSync('node_modules/.bin/gltfpack', ['-i',file,'-o',outPath,'-cc','-km','-vp','13','-vt','16','-vn','8']);
   } finally {
     rmSync(tmp, { recursive: true, force: true });
+  }
+}
+
+// Match the exact chunk ring. Joined offsets prevent gaps on either bend.
+// Use smooth normals only where adjoining panes describe one curved face.
+const paint = hex => new Color(hex).toArray();
+// The bright gap on the north curve fades towards street level. Vertex
+// tints on the same ring give nearby panes a shared, broad reflection.
+function skyTint(n, upper) {
+  const edge = n[2] < 0 ? Math.max(0, 1 - Math.abs(n[0])/.36) : 0;
+  const light = upper ? .89 + edge*.11 : .67 + edge*.17;
+  return [light*(.80 + edge*.20), light*(.92 + edge*.06), light];
+}
+function elevations(target, hotel, buckets) {
+  const { pts, ox, oz } = getRing(target);
+  let len = 0;
+  const walls = pts.map(([x, z], i) => {
+    const [bx, bz] = pts[(i + 1) % pts.length];
+    const w = Math.hypot(bx - x, bz - z), u = (bx - x) / w, v = (bz - z) / w;
+    const s = len;
+    len += w;
+    return { s, w, u, v, x: x - ox, z: z - oz, normal: [v, 0, -u] };
+  });
+  const seam = walls.map(({ u, v, normal: n }, i) => {
+    const { normal: p } = walls[(i + walls.length - 1) % walls.length];
+    const k = p[0] * v - p[2] * u;
+    return [(p[0] + n[0]) / (1 + k), 0, (p[2] + n[2]) / (1 + k)];
+  });
+  const glassU = s => (hotel ? 4 : 3) * (1 - s / len);
+  const lobbyU = s => (hotel ? 5 : 4) * (1 - s / len);
+  const smooth = (q, n) => {
+    const h = Math.hypot(...q);
+    return hotel || h > 1.03 ? n : [q[0] / h, 0, q[2] / h];
+  };
+
+  for (const [i, { w, u, v, x, z, normal, s }] of walls.entries()) {
+    const a = seam[i], b = seam[(i + 1) % walls.length];
+    const left = smooth(a, normal), right = smooth(b, normal);
+    const pt = (t, y, d) => [
+      x + u * t + (a[0] + (b[0] - a[0]) * t / w) * d, y,
+      z + v * t + (a[2] + (b[2] - a[2]) * t / w) * d
+    ];
+    const face = (l, r, low, high, d) => [pt(l, low, d), pt(l, high, d), pt(r, high, d), pt(r, low, d)];
+    const panel = (l, r, low, high, d, c) => {
+      const normals = l === 0 && r === w ? [left, left, right, right] : normal;
+      buckets[0].push([face(l, r, low, high, d), normals, paint(c)]);
+    };
+    const floor = (l, r, y, back, front, c) => {
+      const n = [0, Math.sign(front - back), 0];
+      buckets[0].push([[pt(l, y, back), pt(r, y, back), pt(r, y, front), pt(l, y, front)], n, paint(c)]);
+    };
+    const side = (t, low, high, back, front, c) => {
+      const sign = Math.sign(back - front);
+      buckets[0].push([[pt(t, low, back), pt(t, high, back), pt(t, high, front), pt(t, low, front)], [sign * u, 0, sign * v], paint(c)]);
+    };
+    const wall = (l, r, low, high, d, [top, bottom], start, end, lower, upper) => {
+      // The outside observer looks against the ring's tangent. Cut strips
+      // only where U wraps, so the exporter can quantize 0..1 coordinates.
+      const va = (top + 0.5) / H, vb = (bottom - 0.5) / H;
+      const lo = paint(lower), hi = paint(upper);
+      const office = !hotel && top === FLOOR[0];
+      for (let turn = Math.floor(start); turn >= Math.floor(end); turn--) {
+        const first = Math.min(start, turn + 1), last = Math.max(end, turn);
+        if (first - last < 1e-6) continue;
+        const x0 = l + (start - first) * (r - l) / (start - end);
+        const x1 = l + (start - last) * (r - l) / (start - end);
+        const u0 = first - turn, u1 = last - turn;
+        const uv = [u0, vb, u0, va, u1, va, u1, vb];
+        const color = office
+          ? [skyTint(left, false), skyTint(left, true), skyTint(right, true), skyTint(right, false)]
+          : [lo, hi, hi, lo];
+        buckets[1].push([face(x0, x1, low, high, d), [left, left, right, right], color, uv]);
+      }
+    };
+    const canopy = (l, r, y, depth, first, last) => {
+      // Soffit, rain channel, shadow of the fascia and recessed warm strip.
+      floor(l, r, y, depth, .13, '#766d61');
+      floor(l, r, y + .47, .13, depth, '#5e6d75');
+      panel(l, r, y, y + .12, depth, '#263744');
+      panel(l, r, y + .12, y + .47, depth, '#a7b5bb');
+      wall(l, r, y + .05, y + .1, depth + .025, [367, 369], 6/W, 2/W, '#d7d1bf', '#ffffff');
+      if (first) side(l, y, y + .47, .13, depth, '#656976');
+      if (last) side(r, y, y + .47, depth, .13, '#656976');
+    };
+    // Local coordinates are relative to DEM + yOff, not each shop's sill.
+    // On the steep rear side retain extra headroom for the existing signs.
+    const base = hotel
+      ? (i === 19 ? 8.12 : i >= 4 && i <= 10 ? 6.82 : i === 11 ? 5.86 : 4.96)
+      : (i === 34 || i === 70 ? 6.46 : 4.86);
+    const podium = hotel ? 10.76 : 12.6;
+    const shaft = hotel ? 91.83 : 127.56;
+    const sign = hotel ? 95.82 : 129.58;
+    const top = hotel ? 98.52 : 135.67;
+    const dark = hotel && (i === 13 || i === 19);
+    const a0 = glassU(s), a1 = glassU(s + w);
+    wall(0, w, base, podium, .13, LOBBY, lobbyU(s), lobbyU(s + w), '#b8bfc5', '#edf2f6');
+    wall(0, w, podium, shaft, .15, hotel ? [0, 294] : FLOOR, a0, a1,
+      dark ? '#8a95a0' : '#b3bfcc', dark ? '#adbccb' : '#ffffff');
+    wall(0, w, shaft, sign, .11, TRUSS, a0, a1, '#d0dbe2', '#feffff');
+    panel(0, w, podium - .35, podium + .16, .23, hotel ? '#bec6c6' : '#576670');
+    if (hotel || i < 14 || i >= 68) {
+      panel(0, w, shaft - .19, shaft + .03, .26, hotel ? '#b4c1c6' : '#747f86');
+      panel(0, w, sign - .16, sign + .04, .28, '#454e55');
+      panel(0, w, top - .15, top + .05, .27, '#9eabb4');
+      floor(0, w, sign, .26, .1, '#2e3745');
+      floor(0, w, top + .04, .0, .26, '#697989');
+    }
+
+    const cap = (l, r, start, end) =>
+      wall(l, r, sign, top, .21, CAP, start, end, '#f8faf9', '#ffffff');
+    if (hotel && i === 12) {
+      // West face. The name is to the right of the middle, not centred.
+      cap(0, 3.5, 4/W, 1/W);
+      cap(3.5, 20, 1, 0);
+      cap(20, w, 4/W, 1/W);
+    } else if (!hotel && i >= 72) {
+      // One continuous name facing the crossing around the north-east arc.
+      const run = len - walls[72].s;
+      cap(0, w, (len - s) / run, (len - s - w) / run);
+    } else {
+      const blank = 3.5 / W, low = (CAP[1] - .5) / H, high = (CAP[0] + .5) / H;
+      buckets[1].push([face(0, w, sign, top, .21), [left, left, right, right], paint('#ffffff'),
+        [blank, low, blank, high, blank, high, blank, low]]);
+    }
+
+    // The polished divisions between office floors are pronounced on
+    // the convex arc facing the station. Turn each strip at the actual
+    // polygon joint, following the two ends of its shallow setback.
+    if (!hotel && i >= 70) {
+      for (let f = 1; f < 28; f++) {
+        const y = shaft - (shaft - podium) * f / 28;
+        panel(0,w,y-.229,y+.099,.219,'#9aabb1');
+      }
+    }
+    // Silver edges at every guestroom slab. Give the most visible bays real
+    // depth so they catch oblique light as the player crosses the avenue.
+    if (hotel && i >= 12 && i <= 14) {
+      for (let f = 0; f < 21; f++) {
+        const y = shaft - (shaft - podium) * f / 21;
+        panel(0, w, y - .19, y - .03, .25, dark ? '#879395' : '#c3c9c9');
+        if (i === 12 || i === 14) floor(0, w, y - .19, .25, .14, '#4a5c69');
+      }
+    }
+    // Snap the pilasters to the actual mullion spacing in the atlas.
+    const p = lobbyU(s), q = lobbyU(s + w);
+    for (let t = Math.ceil(q * 8); t < p * 8; t++) {
+      const mid = (p - t / 8) * w / (p - q);
+      if (mid < .2 || mid > w - .2) continue;
+      panel(mid - .12, mid + .12, base, podium, .34, hotel ? '#9daab0' : '#66757f');
+      side(mid - .12, base, podium, .11, .34, '#435260');
+      side(mid + .12, base, podium, .34, .11, '#2d3f53');
+    }
+    if (hotel && i === 12) {
+      canopy(5.8, 19.5, 5.46, 1.64, true, true);
+      // The open metalwork sits over a flush pane. Keep the entire frame
+      // inside the original roof so a landing never creates a street wall.
+      const frame = (t, y, d) => [x + u*t + v*d, y, z + v*t - u*d];
+      const plate = (poly, n, c) => buckets[0].push([poly, n, paint(c)]);
+      const faceAt = (l, r, b, t, d, color, rear = false) => {
+        const q = [frame(l,b,d), frame(l,t,d), frame(r,t,d), frame(r,b,d)];
+        plate(rear ? q.reverse() : q, rear ? [-v,0,u] : normal, color);
+      };
+      const rim = (l, r, d0, d1, y, color) => {
+        plate([frame(l,y,d0), frame(r,y,d0), frame(r,y,d1), frame(l,y,d1)], [0,1,0], color);
+      };
+      const end = (l, b, t, d0, d1, color) => {
+        const sign = Math.sign(d0 - d1);
+        plate([frame(l,b,d0), frame(l,t,d0), frame(l,t,d1), frame(l,b,d1)], [sign*u,0,sign*v], color);
+      };
+      const l = 10.5, r = 26.5, low = 101.68, high = 107.12, inside = -8.25, front = -1.65;
+      // Plane levels relative to the GLB, i.e. ground + yOff.
+      rim(l, r, inside, front, high - .035, '#5c7483');
+      end(l, low, high, inside, front, '#687887');
+      end(r, low, high, front, inside, '#4c5965');
+      faceAt(l, r, low, high, inside, '#5a6976', true);
+      faceAt(l, r, low, high, front - .22, '#566977');
+      for (let k = 0; k <= 8; k++) {
+        const p = l + (r - l - .4) * k/8;
+        faceAt(p, p + .4, low, high, front, '#aeb5b9');
+        end(p, low, high, front - .23, front, '#3d4658');
+        end(p + .4, low, high, front, front - .23, '#445566');
+        rim(p, p + .4, inside, front, high, '#b1b9ba');
+      }
+      for (let k = 0; k <= 4; k++) {
+        const y = low + (high - low - .24)*k/4;
+        faceAt(l, r, y, y + .24, front - .06, k === 4 ? '#adc0c2' : '#343e4b');
+        end(l - .035, y, y + .24, inside, front, '#344253');
+        end(r + .035, y, y + .24, front, inside, '#344253');
+        const s = inside + (front - inside - .23)*k/4;
+        rim(l, r, s, s + .23, high - .016, '#383e4c');
+      }
+      panel(0, .24, podium, top, .28, '#bbbeb3');
+      panel(w - .24, w, podium, top, .28, '#757f8c');
+    } else if (!hotel && i >= 72 && i <= 74) {
+      canopy(0, w, 5.4, 1.73, i === 72, i === 74);
+    }
   }
 }
 
@@ -78,73 +295,9 @@ async function buildGlassTower() {
   const buildings = loadBuildings('public/chunks/c_14_12.bin');
   const target = buildings.find(b => Math.abs(b.h - 138.0) < 0.2 && b.pts.length === 158);
   if (!target) throw new Error('Glass Tower footprint changed');
-  const { pts, ox, oz } = getRing(target);
   const buckets = [[], []];
-  const glass = ['#33687e', '#3c758c', '#2b5d72', '#447f96'];
-  const silver = '#d4dce4';
-  const mullion = '#243844';
-
-  const base = 4.8;
-  const podiumTop = 13.4;
-  const midBand = 71.0;
-  const shaftTop = 129.0;
-  const crownTop = 134.5; // roof 138.0m (leave 3.5m for rooftop sign)
-
-  for (let i = 0; i < pts.length; i++) {
-    const [ax, az] = pts[i], [bx, bz] = pts[(i + 1) % pts.length];
-    const dx = bx - ax, dz = bz - az, w = Math.hypot(dx, dz);
-    if (w < 0.45) continue;
-    const u = dx / w, v = dz / w;
-    const x = ax - ox, z = az - oz;
-    const pt = (a, y, d) => [x + u * a + v * d, y, z + v * a - u * d];
-    const rect = (l, r, b, t, d, hex, lit = 0) => {
-      if (!(l < r && b < t)) return;
-      buckets[lit].push([[pt(l, b, d), pt(l, t, d), pt(r, t, d), pt(r, b, d)], [v, 0, -u], new Color(hex).toArray()]);
-    };
-
-    // 전층 유리 커튼월, 포디엄 띠, 중간 기계실 띠, 최상층 크라운
-    rect(-0.04, w + 0.04, base, shaftTop, 0.13, glass[i % glass.length]);
-    rect(-0.05, w + 0.05, podiumTop - 0.55, podiumTop + 0.25, 0.24, silver);
-    rect(-0.05, w + 0.05, midBand, midBand + 3.4, 0.20, '#22333f');
-    rect(-0.05, w + 0.05, shaftTop, crownTop, 0.19, '#243a47');
-    rect(-0.06, w + 0.06, crownTop - 0.75, crownTop, 0.27, '#e2e9f0');
-
-    // 곡면 세그먼트가 많으므로 2칸 간격으로 수직 멀리온과 야간 테두리, 사무실 조명 배치
-    if (i % 2 === 0 || w >= 3.5) {
-      rect(0, 0.08, base, crownTop - 0.75, 0.19, mullion);
-      rect(0, w, crownTop - 0.52, crownTop - 0.24, 0.30, '#cfe8f7', 1);
-      rect(0, w, podiumTop - 0.36, podiumTop - 0.18, 0.27, '#f0deb8', 1);
-    }
-
-    // 대표 수평 스팬드럴(4층 간격) 및 자연스러운 야간 사무실 불빛
-    if (w >= 4.0) {
-      for (let y = podiumTop + 12.0; y < shaftTop - 4.0; y += 14.0) {
-        if (Math.abs(y - midBand) < 5.0) continue;
-        rect(-0.04, w + 0.04, y, y + 0.55, 0.22, silver);
-      }
-      const bays = Math.max(2, Math.round(w / 5.5)), bw = w / bays;
-      for (let k = 0; k < bays; k++) {
-        for (let f = 0; f < 10; f++) {
-          const hash = (k * 11 + f * 17 + i * 5) % 13;
-          if (hash < 3) {
-            const y = podiumTop + 4.0 + f * 11.2;
-            if (Math.abs(y - midBand) < 5.0 || y + 3.2 > shaftTop) continue;
-            rect(k * bw + 0.2, (k + 1) * bw - 0.2, y, y + 3.1, 0.17, hash === 0 ? '#d8edf5' : '#eddcb6', 1);
-          }
-        }
-      }
-    } else if (i % 3 === 0) {
-      for (let f = 0; f < 5; f++) {
-        const y = podiumTop + 8.0 + f * 22.0;
-        if (Math.abs(y - midBand) < 5.0 || y + 3.2 > shaftTop) continue;
-        if ((i * 7 + f * 11) % 5 < 2) {
-          rect(0.06, w - 0.06, y, y + 3.2, 0.17, (i + f) % 3 === 0 ? '#d8edf5' : '#eddcb6', 1);
-        }
-      }
-    }
-  }
-
-  await exportBuckets(buckets, ['GlassTower_panel', 'GlassTower_glow'], [0.60, 0.64, 0.56], 'public/models/heroes/glass-tower.glb', 'glass-tower-');
+  elevations(target, false, buckets);
+  await exportBuckets(buckets, ['GlassTower_panel', 'GlassTower_glow'], false, 'public/models/heroes/glass-tower.glb', 'glass-tower-');
   console.log('Generated public/models/heroes/glass-tower.glb', buckets[0].length * 2, '+', buckets[1].length * 2, 'tris');
 }
 
@@ -153,78 +306,9 @@ async function buildParkHyattSeoul() {
   const buildings = loadBuildings('public/chunks/c_15_12.bin');
   const target = buildings.find(b => Math.abs(b.h - 100.9) < 0.2 && b.pts.length === 40);
   if (!target) throw new Error('Park Hyatt Seoul footprint changed');
-  const { pts, ox, oz } = getRing(target);
   const buckets = [[], []];
-  const glass = ['#243440', '#2b3d4b', '#1f2e39', '#314554'];
-  const darkStone = '#35393e';
-  const bronzeTrim = '#5a5248';
-  const steel = '#282c30';
-
-  const base = 4.8;
-  const podiumTop = 12.8;
-  const floors = 20;
-  const stride = 3.9;
-  const shaftTop = podiumTop + floors * stride; // 90.8m
-  const crownTop = 97.6; // roof 100.9m (leave 3.3m for rooftop sign)
-
-  for (let i = 0; i < pts.length; i++) {
-    const [ax, az] = pts[i], [bx, bz] = pts[(i + 1) % pts.length];
-    const dx = bx - ax, dz = bz - az, w = Math.hypot(dx, dz);
-    if (w < 1.2) continue;
-    const u = dx / w, v = dz / w;
-    const x = ax - ox, z = az - oz;
-    const pt = (a, y, d) => [x + u * a + v * d, y, z + v * a - u * d];
-    const rect = (l, r, b, t, d, hex, lit = 0) => {
-      if (!(l < r && b < t)) return;
-      buckets[lit].push([[pt(l, b, d), pt(l, t, d), pt(r, t, d), pt(r, b, d)], [v, 0, -u], new Color(hex).toArray()]);
-    };
-
-    const bays = Math.max(1, Math.round(w / 5.4));
-    const bw = w / bays;
-
-    // 1) 저층부 짙은 화강석 포디엄 (4.8 ~ 12.8m)
-    rect(-0.06, w + 0.06, base, podiumTop, 0.15, darkStone);
-    rect(-0.08, w + 0.08, podiumTop - 0.45, podiumTop + 0.2, 0.27, bronzeTrim);
-    if (w >= 6.0) {
-      rect(0.4, w - 0.4, podiumTop - 0.3, podiumTop - 0.14, 0.29, '#f0d4a0', 1);
-    }
-
-    // 2) 본체 전면 통유리 + 짙은 화강석 양끝 필라스터 (12.8 ~ 90.8m)
-    rect(-0.06, w + 0.06, podiumTop, shaftTop, 0.13, glass[i % glass.length]);
-    if (w >= 7.0) {
-      rect(-0.06, 0.72, base, crownTop, 0.27, darkStone);
-      rect(w - 0.72, w + 0.06, base, crownTop, 0.27, darkStone);
-    }
-    for (let k = 1; k < bays; k++) {
-      const cx = k * bw;
-      rect(cx - 0.08, cx + 0.08, podiumTop, shaftTop, 0.20, steel);
-    }
-
-    // 20개 객실층: 수평 슬림 다크스틸 프레임(2층 간격 강조)과 따뜻한 호텔 객실 조명
-    for (let f = 0; f < floors; f += 2) {
-      const y = podiumTop + f * stride;
-      rect(-0.04, w + 0.04, y, y + 0.36, 0.22, steel);
-      for (let k = 0; k < bays; k++) {
-        const hash = (k * 13 + f * 7 + i * 5) % 11;
-        if (hash < 3) {
-          const pad = w >= 7.0 ? 0.85 : 0.2;
-          const l = Math.max(pad, k * bw + 0.22);
-          const r = Math.min(w - pad, (k + 1) * bw - 0.22);
-          rect(l, r, y + 0.55, y + stride - 0.2, 0.17, '#f2d8a6', 1);
-        }
-      }
-    }
-
-    // 3) 최상층 스카이라운지, 인피니티풀 유리 크라운 (90.8 ~ 97.6m)
-    rect(-0.06, w + 0.06, shaftTop, crownTop, 0.16, '#2e414f');
-    rect(-0.08, w + 0.08, shaftTop, shaftTop + 0.5, 0.28, bronzeTrim);
-    rect(-0.08, w + 0.08, crownTop - 0.75, crownTop, 0.30, darkStone);
-    if (w >= 4.0) {
-      rect(0.4, w - 0.4, shaftTop + 1.2, crownTop - 1.4, 0.20, '#f3d8a4', 1);
-    }
-  }
-
-  await exportBuckets(buckets, ['ParkHyattSeoul_panel', 'ParkHyattSeoul_glow'], [0.68, 0.56, 0.38], 'public/models/heroes/park-hyatt-seoul.glb', 'park-hyatt-seoul-');
+  elevations(target, true, buckets);
+  await exportBuckets(buckets, ['ParkHyattSeoul_panel', 'ParkHyattSeoul_glow'], true, 'public/models/heroes/park-hyatt-seoul.glb', 'park-hyatt-seoul-');
   console.log('Generated public/models/heroes/park-hyatt-seoul.glb', buckets[0].length * 2, '+', buckets[1].length * 2, 'tris');
 }
 

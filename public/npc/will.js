@@ -10,7 +10,9 @@ import { hourSeconds } from './daily-life.js';
 //   하루 다양성: 오늘 이미 간 종류(밥집, 카페...)는 다시 덜 고르고(개방성이 클수록 더), 사람마다 종류 취향이 다르다
 //   (해시 + 성격: 외향은 노래방, PC방, 개방은 책방, 영화관, 사진관, 신경성은 늘 가던 편의점).
 //   수치는 놀이 규칙이며 실측이 아니다 (추정). 문구: public/data/npc/life.json will
-import { isOpenAt } from '../lib/shop-hours.js';
+import { cultureDay, dayType, isOpenAt, subKind } from '../lib/shop-hours.js';
+import { isMeal, mealBoard, mealPrice } from '../lib/meal-options.js';
+import { REGIONS } from '../lib/kr-life-economy.js';
 import { daysToPay } from '../lib/kr-holidays.js';
 const { hypot, min, max, abs } = Math;
 const h32 = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
@@ -25,16 +27,20 @@ const FOR = {
 };
 // 계획 활동이 도착 뒤 무엇을 하는지
 const PLAN_DO = {
-  lunch_local: { need: 'hun' }, cafe_break: { need: 'ene' }, errand_shop: { kinds: ['conv', 'bakery', 'flower', 'book'], fx: 'eat' },
+  lunch_local: { need: 'hun' }, cafe_break: { need: 'ene' }, errand_shop: { kinds: ['conv', 'bakery', 'flower', 'book'] },
   exercise_run: { stroll: 1, fx: 'fit' }, hike: { stroll: 1, fx: 'fit' }, park_leisure: { stroll: 1 }, dog_walk: { stroll: 1 },
   social_chat: { talk: 1 }, work_focus: { stay: 1 }, home_rest: { stay: 1, home: 1 }, commute_transit: { stay: 1 },
 };
+// 활동에 맞는 메뉴만 고른다. PC방의 컵라면은 게임이 아니고, 얼음컵과 생수는 한 끼가 아니다.
+const ACTION = { pc: 'game', kara: 'song', cinema: 'fade', book: 'read', photo: 'flash', flower: 'gift', conv: 'eat', bakery: 'eat' };
+const MEAL_BY = Object.fromEntries(Object.values(REGIONS).filter(r => r.id !== 'national' && r.id !== 'gangnam').map(r => [r.label, r.mealIdx / REGIONS.seoul.mealIdx]));
 const OBLIG = /work|commute/;
 const pointKey = (x, z) => (x | 0) + ',' + (z | 0);
 // 같은 목적지를 두 이유(일과와 욕구)로 골라도 걷던 길을 다시 시작하지 않는다.
 export function goalKey(q) {
   if (q.do?.shop) return 'shop:' + q.do.shop.key;
   if (q.do?.talk?.npc) return 'talk:' + q.do.talk.npc.uuid;
+  if (q.do?.meet) return 'meet:' + q.do.meet;
   return q.t ? 'place:' + pointKey(q.t.x, q.t.z) + ':' + (q.do?.fx || (q.do?.stroll ? 'stroll' : 'stay')) : q.k;
 }
 
@@ -93,12 +99,13 @@ export function createPace(g, secondsPerHour) {
 export async function createWill({ g, n, ci, b5 = [0, 0, 0, 0, 0], active = () => [], affinity, secondsPerHour = 3600 }) {
   const [O, C, E, , N] = b5, uuid = n.uuid, seen = new Map(); // 오늘 들른 가게 (x,z 키 -> 게임 시각)
   let cur = null, lastH = -1, scale = secondsPerHour;
-  const kc = new Map(); // 오늘 간 가게 종류 횟수
+  const kc = new Map(), previous = new Map(); // 오늘 간 가게 종류 횟수와 업종별 마지막 주문
   const aff = k => (jit(uuid, 'k' + k) - .5) * .5 + (k === 'kara' || k === 'pc' ? .2 * E : 0) + (k === 'book' || k === 'cinema' || k === 'photo' ? .2 * O : 0) + (k === 'conv' ? .1 * N : 0);
   // 다음 월급날(lib/kr-holidays.js payDay: 25일, 쉬는 날이면 그 전 평일)까지 남은 날 (한국 날짜). 하루 몫 = 지갑 / 남은 날
   // 일과 예측만 돌릴 때는 실제 시간, npc-life는 게임 시계(한 시간에 90초)를 전달한다.
   // 보도 우회(추정 15%)와 실제 걷기 배율을 반영하고 입구 반경은 걷는 거리에서 뺀다.
-  const walkH = (d, r = 4.5) => max(0, d - r) * 1.15 / (g.st?.bike ? 6.5 : 1.4 * (g.st?.walkMul || 1)) / scale;
+  const speed = () => g.st?.bike ? 6.5 : 1.4 * (g.st?.walkMul || 1);
+  const walkH = (d, r = 4.5) => max(0, d - r) * 1.15 / speed() / scale;
   const blocked = new Map();
   const unavailable = key => (blocked.get(key) || 0) > performance.now();
   const failed = q => {
@@ -110,58 +117,201 @@ export async function createWill({ g, n, ci, b5 = [0, 0, 0, 0, 0], active = () =
   // 간판으로 가게 찾기 (wish.js와 같은 규칙: 1층 간판만, 간판 이름으로 종류를 나눈다)
   // 간판 글씨는 가까운 청크에만 만들어지므로, 청크의 가게 목록(streamer.shopsAt: 간판과 같은 실제 가게 자료)도 미리 받아 둔다.
   //   목록에는 층 높이가 없어 위층 가게도 들어 있다: 그 건물 입구까지 가는 것으로 친다 (단순화)
-  const raw = new Map(), CS = 500;
-  const prefetch = p => { for (let tx = Math.floor((p.x - 650) / CS); tx <= Math.floor((p.x + 650) / CS); tx++) for (let tz = Math.floor((p.z - 650) / CS); tz <= Math.floor((p.z + 650) / CS); tz++) { const k = tx + ',' + tz; if (raw.has(k)) continue; raw.set(k, null); Promise.resolve(g.streamer?.shopsAt?.(tx, tz)).then(a => raw.set(k, a || []), () => raw.delete(k)); } if (raw.size > 64) for (const k of [...raw.keys()].slice(0, raw.size - 64)) raw.delete(k); };
+  const raw = new Map(), labels = new WeakMap(), CS = 500, CELL = 64;
+  // 후보가 될 수 있는 청크만 처음 살필 때 64m 칸으로 나눈다. 이름과 영업시간은 가까운 칸부터 확인한다.
+  function cells(rows) {
+    const byCell = new Map();
+    for (let i = 0; i < rows.length; i++) {
+      const row = rows[i]; if (!row) continue;
+      const x = Math.floor(row[0] / CELL) * CELL, z = Math.floor(row[1] / CELL) * CELL, id = x + ',' + z;
+      if (!byCell.has(id)) byCell.set(id, { x, z, ids: [] });
+      byCell.get(id).ids.push(i);
+    }
+    return [...byCell.values()];
+  }
+  function nearby(p, tb) {
+    // 가장 빠른 편의점(.15시간)도 왕복할 수 없는 거리는 뺀다. 2.3 = 보도 우회 1.15 x 왕복.
+    const R = min(650, 18 + max(0, tb - STAYH.conv) * speed() * scale / 2.3);
+    const bands = Array.from({ length: 1 + Math.floor(R / CELL) }, () => ({ shops: [], tiles: [], parts: [] }));
+    const range = (x, z, span) => {
+      const d = hypot(max(0, x - p.x, p.x - x - span), max(0, z - p.z, p.z - z - span));
+      return d > R ? -1 : Math.floor(d / CELL);
+    };
+    let seq = 0;
+    const had = new Set(), upper = new Map();
+    function add(row, sign, rank) {
+      const x = row[0], z = row[1], dx = x - p.x, dz = z - p.z;
+      const d2 = dx * dx + dz * dz;
+      // 같은 상호의 원래 점은 간판을 붙인 외벽에서 16m 안일 수 있다.
+      // 위층 간판은 실내로 직접 들어갈 수 있지만 노상 자동 주문은 받지 않는다.
+      if (sign && row[7] > 1) {
+        if (d2 <= (R+16)**2) {
+          const key = row[3], list = upper.get(key);
+          if (list) list.push(row); else upper.set(key,[row]);
+        }
+        return;
+      }
+      if (d2 > R * R) return;
+      const name = row[sign ? 3 : 4], cat = row[sign ? 4 : 3];
+      if (typeof name !== 'string') return;
+      if (!sign && upper.get(name)?.some(s => (x-s[0])**2+(z-s[1])**2 <= 256)) return;
+      const key = name + (x >> 3) + ',' + (z >> 3);
+      if (had.has(key)) return;
+      had.add(key);
+      const d = hypot(dx, dz);
+      bands[Math.floor(d / CELL)].shops.push({ row, sign, rank, x, z, d, name, cat });
+    }
+    for (const grp of g.streamer?.root?.children || []) for (const o of grp.children) for (const sg of o.userData.signInfo || []) add(sg, true, seq++);
+    for (let tx = Math.floor((p.x - R) / CS); tx <= Math.floor((p.x + R) / CS); tx++) {
+      for (let tz = Math.floor((p.z - R) / CS); tz <= Math.floor((p.z + R) / CS); tz++) {
+        // 청크 결정 후 좌표를 반올림하므로 경계를 1m 늘린다.
+        const i = range(tx * CS - 1, tz * CS - 1, CS + 2);
+        if (i < 0) continue;
+        const k = tx + ',' + tz;
+        if (!raw.has(k)) {
+          raw.set(k, null);
+          Promise.resolve(g.streamer?.shopsAt?.(tx, tz)).then(a => {
+            if (raw.has(k)) raw.set(k, { rows: a || [] });
+          }, () => raw.delete(k));
+        }
+        const chunk = raw.get(k);
+        if (!chunk?.rows.length) continue;
+        bands[i].tiles.push({ chunk, seq });
+        seq += chunk.rows.length;
+      }
+    }
+    while (raw.size > 64) raw.delete(raw.keys().next().value);
+    function expand(i) {
+      const band = bands[i];
+      for (const { chunk, seq } of band.tiles) {
+        const grid = chunk.grid ||= cells(chunk.rows);
+        for (const { x, z, ids } of grid) {
+          const j = range(x, z, CELL);
+          if (j >= 0) bands[max(i, j)].parts.push({ rows: chunk.rows, ids, seq });
+        }
+      }
+      for (const { rows, ids, seq } of band.parts) for (const id of ids) add(rows[id], false, seq + id);
+      band.tiles.length = band.parts.length = 0;
+      return band.shops;
+    }
+    return { length: bands.length, expand };
+  }
+  function classify(s, p) {
+    const { row, x, z, name, cat } = s;
+    if (s.sign && row[2] - (g.heightAt?.(x, z) ?? p.y) > 7) return s.k = 'info';
+    let label = labels.get(row);
+    if (!label || label.name !== name || label.cat !== cat) {
+      let hit = ci.re.find(([, re]) => !re || re.test(name));
+      if (cat === 0 && ci.notFood?.includes(hit?.[0])) hit = ci.re.at(-1);
+      const k = hit && (hit[1] || cat === 0 ? hit[0] : 'info');
+      const board = mealBoard(ci, k, name);
+      // 끼니에는 디저트와 업종이 불분명한 가게보다 식사 메뉴가 보이는 집을 조금 더 선호한다.
+      const unsure = k === 'food' && board && board === ci.board.food && !/식당|밥상|밥집|백반|정식|한식|비빔밥|찌개/.test(name);
+      const penalty = /와플|핫도그/.test(name) ? .3 : unsure ? .14 : 0;
+      label = { name, cat, k, icon: hit?.[2] || '🏬', board, penalty, taste: jit(uuid, name) * .6 };
+      labels.set(row, label);
+    }
+    s.k = label.k || 'info'; s.icon = label.icon; s.label = label;
+    return s.k;
+  }
   // 청소년보호법 (만 19세 미만, city-interact.json minor): 술집은 안 가고, PC방, 노래방은 22시부터 9시까지 못 들어간다 (가게 카드와 같은 규칙)
   const young = +n.age >= 0 && +n.age < 19, MN = ci?.minor || { nightKinds: ['pc', 'kara'], night: [22, 9] };
   const barred = (k, t) => young && (k === 'pub' || MN.nightKinds?.includes(k) && ((t %= 24) >= MN.night[0] || t < MN.night[1]));
-  function shops(p, kinds, h, R = 650) {
-    if (!ci) return [];
-    const out = [], ok = new Set(kinds), had = new Set();
-    const add = (x, z, name, cat) => {
-      const d = hypot(x - p.x, z - p.z); if (d > R) return;
-      const key = name + (x >> 3) + ',' + (z >> 3); if (had.has(key)) return; had.add(key);
-      const hit = ci.re.find(([, re]) => !re || re.test(name)), k = hit && (hit[1] || cat === 0 ? hit[0] : 'info');
-      if (!ok.has(k)) return;
-      if (!isOpenAt(k, h, ci, Date.now(), name + '@' + Math.round(x) + ',' + Math.round(z))) return;
-      // 도착하거나 식사하는 도중에 영업이 끝나거나 쉬는 시간이 시작되는 곳은 피한다.
-      const id = name + '@' + Math.round(x) + ',' + Math.round(z), now = Date.now();
-      const arrival = h + walkH(d), finish = arrival + (STAYH[k] ?? .4);
-      const open = time => isOpenAt(k, time % 24, ci, now + Math.floor(time / 24) * 864e5, id);
-      if (!open(arrival) || !open(finish - 1e-6)) return;
-      if (barred(k, arrival) || barred(k, finish - 1e-6)) return;
-      out.push({ x, z, d, k, name, icon: hit?.[2] || '🏬' });
-    };
-    for (const grp of g.streamer?.root?.children || []) for (const o of grp.children) for (const sg of o.userData.signInfo || []) {
-      if (sg[2] - (g.heightAt?.(sg[0], sg[1]) ?? p.y) > 7) { had.add(sg[3] + (sg[0] >> 3) + ',' + (sg[1] >> 3)); continue; } // 위층 간판은 빼고, 목록 쪽에서도 다시 넣지 않는다
-      add(sg[0], sg[1], sg[3], sg[4]);
-    }
-    prefetch(p);
-    for (const a of raw.values()) if (a) for (const r of a) if (typeof r?.[4] === 'string') add(r[0], r[1], r[4], r[3]);
-    return out;
+  const open = ({ k, x, z, name }, h) => !barred(k, h) && isOpenAt(k, h, ci, Date.now(), name + '@' + Math.round(x) + ',' + Math.round(z));
+  function canVisit(s, h) {
+    if (!open(s, h)) return false;
+    const id = s.name + '@' + Math.round(s.x) + ',' + Math.round(s.z), now = Date.now();
+    const arrival = h + walkH(s.d), finish = arrival + STAYH[s.k] - 1e-6;
+    const ok = t => !barred(s.k, t) && isOpenAt(s.k, t % 24, ci, now + Math.floor(t / 24) * 864e5, id);
+    return ok(arrival) && ok(finish);
   }
-  const priceOf = (k, fx) => { const m = ci?.menu[k]; if (m) { const r = m.filter(r => !fx || r[2] === fx).sort((a, b) => a[1] - b[1]); const r0 = r[min(r.length - 1, 1)] || m[0]; return r0 && [r0[0], r0[1], r0[2]]; } const ml = ci?.meal?.[k]; return ml ? [ml[0], ml[1], 'eat'] : null; };
-  // 가게 하나 고르기: 거리(걷는 수고), 값(지갑), 처음 가 보는 곳(개방성), 사람마다 다른 단골 취향(해시)
-  function pickShop(p, kinds, fx, h, won, tb = Infinity, meal = false) {
-    let best = null, bs = -Infinity;
-    const day = won != null ? won / daysToPay() : null;
-    for (const s of shops(p, kinds, h)) {
-      const pr = priceOf(s.k, fx); if (!pr) continue;
-      if (pr[1] > 0 && (!Number.isFinite(won) || pr[1] > won)) continue;
-      const key = pointKey(s.x, s.z), last = seen.get(key);
-      if (unavailable('shop:' + key) || last != null && h - last < .5) continue;
-      const need = walkH(s.d) + (STAYH[s.k] ?? .4) + walkH(s.d, 18);
-      if (need > tb) continue; // 다음 의무 전에 다녀올 수 없다
-      // 뒤늦게 간판이 뜰 때마다 같은 끼니를 위해 돌아서지 않는다. 영업, 잔액, 동선과
-      // 남은 시간을 다시 확인한 뒤에만 목적지를 유지한다. 다른 욕구와의 비교는 choose에서 한다.
-      const target = cur?.do?.shop;
-      if (target?.key === key && target.name === s.name && target.k === s.k) return { ...s, key, item: pr };
-      const sc = -s.d / 140 - (day != null ? pr[1] / max(4000, day * .5) * (.35 + .12 * C) : 0) + (last == null ? .25 * (1 + O * .5) : -.8) + jit(uuid, s.name) * .6
-        - (kc.get(s.k) || 0) * .3 * (1 + .4 * O) + aff(s.k) - (need > tb * .7 ? .3 : 0)
-        - (meal && (s.k === 'conv' || s.k === 'snack') && day != null && day > 9000 ? .35 : 0); // 끼니(점심 계획)는 돈이 있으면 밥집에서
-      if (sc > bs) { bs = sc; best = { ...s, key, item: pr }; }
+  // 가게 카드의 대표 메뉴, 시도별 물가, 조조 및 문화가 있는 날 요금. 날씨와 단골 취향은 추정이다.
+  function priceOf(k, fx, { won = Infinity, h = 12, day = Infinity, ratio = 1, rain } = {}, board = ci?.board?.[k]) {
+    const meal = ci?.meal?.[k];
+    const menu = board || ci?.menu?.[k] || (meal ? [[...meal, 'eat']] : []);
+    const want = fx || ACTION[k] || (board || meal ? 'eat' : menu[0]?.[2]), local = board || ci?.svcRegion?.kinds?.includes(k);
+    const wx = g.weather, t = wx?.feelsC ?? wx?.liveData?.tempC;
+    const hotMeal = rain || wx?.mode === 'rain' || wx?.mode === 'snow' || t < 8;
+    let best = null, score = -Infinity;
+    for (const [name, base, action] of menu) {
+      const effect = board ? 'eat' : action;
+      if (effect !== want || ci.season?.[name] || want === 'eat' && !isMeal(k,name)) continue;
+      let price = base;
+      if (k === 'cinema') {
+        const early = ci.timePrice?.[name]?.find(([a, b]) => h >= a && h < b);
+        const offer = ci.cultureDay?.items?.includes(name) && cultureDay(h);
+        price = min(ci.dayPrice?.[name]?.[dayType()] ?? base, early?.[2] ?? Infinity, offer ? young ? offer.youth : offer.adult : Infinity);
+      }
+      if (local) price = mealPrice(price, ratio);
+      if (!(price >= 0 && price <= won)) continue;
+      const comfort = hotMeal && /라면|찌개|칼국수|수제비|어묵|만둣국|국밥|라멘|우동|쌀국수|짬뽕/.test(name) || !hotMeal && t >= 28 && /냉면|쫄면/.test(name);
+      const sc = jit(uuid, name) + (comfort ? 1 : 0) - price / max(4000, day * .5) - (previous.get(k) === name ? 1.5 : 0);
+      if (sc > score) { score = sc; best = [name, price, effect]; }
     }
     return best;
+  }
+  // 백반 값이 없어도 만두는 살 수 있다. 거리 탐색 상한에는 업종 안에서 가장 싼 전문 메뉴까지 반영한다.
+  const floor = {};
+  for (const k of Object.keys(ci?.board || {})) if (Array.isArray(ci.specialties?.[k])) {
+    for (const group of ci.specialties[k]) for (const [, price] of group.items) floor[k] = min(floor[k] ?? Infinity, price);
+  }
+  // 같은 순간 동네 간판은 한 번씩, 주문은 서로 다른 메뉴판마다 한 번씩만 살핀다.
+  function pickShop(m, F, meal) {
+    const { day, h, tb, p, area } = m;
+    const base = new Map(), fresh = .25 * (1 + O * .5);
+    const cost = max(0, .35 + .12 * C) / max(4000, day * .5);
+    const order = (k, board) => {
+      const key = board || k;
+      if (!m.orders.has(key)) m.orders.set(key, priceOf(k, F.fx, m, board));
+      return m.orders.get(key);
+    };
+    let best, item, bs = -Infinity, upper = -Infinity;
+    for (const k of F.kinds) {
+      if (STAYH[k] > tb) continue;
+      const price = min(order(k, ci.board?.[k])?.[1] ?? Infinity, floor[k] == null ? Infinity : mealPrice(floor[k], m.ratio));
+      if (price > m.won) continue;
+      const value = aff(k)
+        - (kc.get(k) || 0) * .3 * (1 + .4 * O)
+        - (meal && (k === 'conv' || k === 'snack') && day > 9000 ? .35 : 0);
+      base.set(k, value);
+      upper = max(upper, value - price * cost + max(fresh, -.8) + .6);
+    }
+    if (!base.size) return null;
+    const target = cur?.do?.shop;
+    const keep = target && base.has(target.k) ? hypot(target.x - p.x, target.z - p.z) : -1;
+    const tests = ci.re.filter(([k, re]) => re && base.has(k));
+    // 바깥 가게에 취향 최대점(.6)과 첫 방문 점수를 다 줘도 이길 수 없으면 멈춘다.
+    // 걷고 있는 목적지까지는 꼭 살핀다. 동점은 원래 간판 순서로 정한다.
+    search: for (let i = 0; i < area.length; i++) {
+      if (i * CELL > keep && upper - i * CELL / 140 < bs) break;
+      for (const s of area.expand(i)) {
+        if (target?.name !== s.name && upper - s.d / 140 < bs) continue;
+        if (!s.k) {
+          if (!(s.cat === 0 && base.has('food')) && !tests.some(([, re]) => re.test(s.name))) continue;
+          classify(s, p);
+        }
+        const k = s.k; if (!base.has(k)) continue;
+        const need = walkH(s.d) + STAYH[k] + walkH(s.d, 18);
+        if (need > tb) continue;
+        const key = pointKey(s.x, s.z), last = seen.get(key);
+        if (unavailable('shop:' + key) || last != null && h - last < .5) continue;
+        if (k === 'photo' && subKind(k, ci, s.name) === 'studio') continue;
+        const pr = order(k, s.label.board); if (!pr) continue;
+        const pinned = target?.key === key && target.name === s.name && target.k === k;
+        const sc = base.get(k) - pr[1] * cost - s.d / 140 + (last == null ? fresh : -.8) + s.label.taste
+          - (need > tb * .7 ? .3 : 0) - (meal ? s.label.penalty : 0);
+        if (!pinned && (sc < bs || sc === bs && s.rank > best.rank)) continue;
+        if (!(s.allowed ??= canVisit(s, h))) continue;
+        best = s; bs = sc; item = pr;
+        if (pinned) break search;
+      }
+    }
+    if (!best) return null;
+    const { x, z, d, k, name, icon } = best;
+    const s = best.sign && best.row;
+    const shop = { x, z, d, k, name, icon, key: pointKey(x, z), item };
+    if (s && Math.abs(hypot(s[5],s[6])-1)<.01) shop.front = {x:s[5],z:s[6],y:s[2]};
+    return shop;
   }
   const talked = new Map(); // 방금 이야기한 사람은 10분 동안 다시 고르지 않는다
   function citizen(p) {
@@ -195,6 +345,35 @@ export async function createWill({ g, n, ci, b5 = [0, 0, 0, 0, 0], active = () =
     if (!obA) for (const r of c.n?.plan || []) { const dh = (r[0] - h + 24) % 24; if (OBLIG.test(r[2]) && dh > 0 && dh < tb) tb = dh; }
     // 일과를 마친 뒤 같은 끼니를 다시 사지 않는다. 다음 의무 전에는 대화, 산책 시간도 남겨야 한다.
     const free = min(tb, b[1] - h);
+    let market, lastFor, lastMeal, lastPick, guaranteed = -Infinity, gs = null;
+    const mk = () => {
+      if (!market) {
+        const O = g.traffic?.regional && g.manifest?.origin;
+        const sido = O && g.streamer?.korea?.detectRegion?.(O.lat - p.z / O.kz, O.lon + p.x / O.kx)?.sido;
+        market = { p, area: nearby(p, free), orders: new Map(), day: s.won / daysToPay(), won: s.won, h, tb: free, rain: c.rain, ratio: MEAL_BY[sido] ?? 1 };
+      }
+      return market;
+    };
+    // 15차 비평: '일과 따라가기'가 HUD 목표와 다른 가게로 걸어갔다 (390초 동안 936 -> 1,000 m).
+    //   HUD가 보이는 목표 가게(npc-ui.js goalFor, life-goal.js)가 있으면 그 가게로 간다. 값을 못 내면 평소처럼 고른다
+    const goalShop = F => {
+      const a = c.an;
+      if (!a?.shop || !ci || !Number.isFinite(s.won) || s.won < 0) return null;
+      const x = a.sx ?? c.tx, z = a.sz ?? c.tz, k = a.shop, name = a.label, m = mk();
+      const item = priceOf(k, F?.fx, m, mealBoard(ci, k, name) || ci.board?.[k]);
+      if (!item?.[2]) return null;
+      const shop = { x, z, d: hypot(x - p.x, z - p.z), k, name, icon: ci.re.find(([kk]) => kk === k)?.[2] || '🏬', key: pointKey(x, z), item };
+      const f = a.front; if (f && Math.abs(hypot(f.x, f.z) - 1) < .01) shop.front = f;
+      return shop;
+    };
+    const pick = (F, meal) => {
+      if (!ci || !Number.isFinite(s.won) || s.won < 0 || free < STAYH.conv) return null;
+      mk();
+      // 점심 계획을 따를 때와 허기를 달랠 때 같은 조건이면 동네를 다시 찾지 않는다.
+      if (lastFor === F && lastMeal === meal) return lastPick;
+      lastFor = F; lastMeal = meal;
+      return lastPick = pickShop(market, F, meal);
+    };
     // 1) 계획: 성실할수록 지키고, 시간이 지날수록 급하다. 의무(일, 출근)는 더 무겁다
     const pd = PLAN_DO[act] || { stay: 1 };
     if (!c.done) {
@@ -202,28 +381,43 @@ export async function createWill({ g, n, ci, b5 = [0, 0, 0, 0, 0], active = () =
       // 점심, 커피, 장보기는 앵커 자체가 아니라 그 근처에서 문 연 가게를 골라 간다
       //   (지금 있는 곳 둘레에서 찾는다: 점심 먹으러 멀리 있는 일터 동네까지 지하철을 타지 않는다)
       const F = pd.need ? FOR[pd.need] : pd.kinds ? { kinds: pd.kinds, fx: pd.fx } : null;
-      const sh = F && pickShop(p, F.kinds, F.fx, h, s.won, free, act === 'lunch_local');
-      const peer = pd.talk && citizen(p);
+      gs = F && goalShop(F);
+      const sh = gs || F && pick(F, act === 'lunch_local');
+      const peer = pd.talk && citizen(p), ag = pd.talk && c.an?.talk && c.an.ag;
       if (peer) cand.push({ k: 'plan', u, why: 'plan', t: { ag: peer, get x() { return peer.x; }, get z() { return peer.z; }, r: 2.2 }, do: { talk: peer }, plan: 1 });
-      else if (sh) cand.push({ k: 'plan', u, why: 'plan', t: { x: sh.x, z: sh.z, r: 4.5 }, do: { shop: sh, fin: 1 }, plan: 1 });
+      // 수다: HUD가 가리키는 사람에게 걸어가거나(곁에 가면 위의 대화로), 사람이 없으면 HUD의 '사람을 만날 곳'(카페)에서 기다린다
+      else if (ag) cand.push({ k: 'plan', u: u + .3, why: 'plan', t: { x: ag.x, z: ag.z, r: 2 }, do: { meet: ag.npc?.uuid, stay: 1 }, plan: 1 });
+      else if (pd.talk && c.an?.shop) cand.push({ k: 'plan', u: u + .3, why: 'plan', t: { x: c.tx, z: c.tz, r: 6 }, do: { stay: 1 }, plan: 1 });
+      else if (sh) {
+        guaranteed = u + (gs ? .3 : 0);
+        cand.push({ k: 'plan', u: u + (gs ? .3 : 0), why: 'plan', t: { x: sh.x, z: sh.z, r: 4.5 }, do: { shop: sh, fin: 1 }, plan: 1 });
+      }
       else if (!pd.talk && !F) cand.push({ k: 'plan', u, why: ob ? 'oblig' : 'plan', t: { x: c.tx, z: c.tz, r: 18 }, do: pd, plan: 1 });
     }
     // 2) 욕구: 모자랄수록 급해진다 (제곱). 의무 시간에는 아주 급할 때만
     for (const k of NEEDS) {
       const v = s.need?.[k]; if (v == null) continue;
-      if (c.done && pd.need === k && v >= 15) continue;
+      if (c.done && pd.need === k && v >= 15 || gs && pd.need === k) continue; // HUD 목표 가게가 같은 욕구를 채운다
       const x = (100 - v) / 100, w = k === 'hun' ? 1 : k === 'ene' ? .8 : k === 'soc' ? .6 * (1 + .3 * E - .1 * N) : k === 'fun' ? .55 * (1 + .25 * O) : .5;
       let u = w * x * x * 1.6 + (k === 'hun' && !c.done && act === 'lunch_local' ? .3 : 0);
       if (obA && v > 15) u *= .4; // 일하는 시간에는 아주 급할 때만 자리를 뜬다
+      else if (act === 'home_rest' && c.done && v > 15 && k !== 'hyg' && k !== 'ene') u *= .4; // 16차: 집에서 쉬는 칸도 급할 때만 집을 나선다 (씻기, 쉬기는 집 안)
       if (u < .12) continue;
       if (k === 'soc') { const a = citizen(p); if (a) cand.push({ k, u, why: k, t: { ag: a, get x() { return a.x; }, get z() { return a.z; }, r: 2.2 }, do: { talk: a } }); continue; }
       if (k === 'hyg' || (k === 'ene' && N > .3)) { const hm = s.home; if (hm && hypot(hm.x - p.x, hm.z - p.z) < 400) { cand.push({ k, u: u * (k === 'ene' ? 1 : 1.05), why: k + 'H', t: { x: hm.x, z: hm.z, r: 12 }, do: { fx: k === 'hyg' ? 'wash' : 'heal', home: 1 } }); continue; } }
-      const F = FOR[k]; if (!F) continue;
-      const sh = pickShop(p, F.kinds, F.fx, h, s.won, free, k === 'hun' && (h >= 11 && h < 14 || h >= 17.5 && h < 20.5)); if (sh) cand.push({ k, u: u - sh.d / 2000, why: k, t: { x: sh.x, z: sh.z, r: 4.5 }, do: { shop: sh } });
-      else if (k === 'fun') cand.push({ k, u: u * .7, why: 'funW', t: null, do: { stroll: 1 } });
+      // 이미 가능한 선택을 관성(.15)을 받아도 앞설 수 없는 욕구에는 동네를 다시 살피지 않는다.
+      const F = FOR[k]; if (!F || u + .15 < guaranteed) continue;
+      const sh = pick(F, k === 'hun' && (h >= 11 && h < 14 || h >= 17.5 && h < 20.5));
+      if (sh) {
+        const score = u - sh.d / 2000;
+        guaranteed = max(guaranteed, score);
+        cand.push({ k, u: score, why: k, t: { x: sh.x, z: sh.z, r: 4.5 }, do: { shop: sh } });
+      }
+      else if (k === 'fun' && act !== 'home_rest') cand.push({ k, u: u * .7, why: 'funW', t: null, do: { stroll: 1 } });
     }
     // 3) 둘러보기: 마음이 열린 사람일수록, 심심할수록. 4) 머무르기: 계획한 곳에 와 있으면 그 일을 한다
-    if (!obA && tb >= .5) cand.push({ k: 'explore', u: .16 + .08 * O + .12 * (1 - (s.need?.fun ?? 70) / 100) + jit(uuid, 'x' + (h | 0)) * .06, why: 'explore', t: null, do: { stroll: 1, far: 1 } });
+    // 16차 비평: 집에서 쉬는 칸에 둘러보기로 집을 떠났다 (Follow 중 26 m). 쉬는 칸에는 둘러보기, 심심풀이 산책을 넣지 않는다
+    if (!obA && tb >= .5 && act !== 'home_rest') cand.push({ k: 'explore', u: .16 + .08 * O + .12 * (1 - (s.need?.fun ?? 70) / 100) + jit(uuid, 'x' + (h | 0)) * .06, why: 'explore', t: null, do: { stroll: 1, far: 1 } });
     if (c.done) cand.push({ k: 'stay', u: (obA ? .75 : .34) + .1 * C - .05 * O, why: 'stay', t: { x: c.tx, z: c.tz, r: 25 }, do: { stay: 1 } });
     // 같은 종류가 아니라 같은 목적지에만 관성을 준다. 이미 도착이 불가능하면 다른 후보를 고른다.
     let best = null;
@@ -238,17 +432,18 @@ export async function createWill({ g, n, ci, b5 = [0, 0, 0, 0, 0], active = () =
       if (q.do.stroll && tb < .5) continue;
       if (cur && key === goalKey(cur)) q.u += .15;
       // 식사 계획과 배고픔 해소가 같은 방문이면 한 번의 결제로 둘 다 끝난다.
-      if (!c.done && ((q.do.shop && q.k === pd.need) || (pd.talk && q.do.talk))) q.plan = 1;
+      if (!c.done && ((q.do.shop && (q.k === pd.need || pd.kinds?.includes(q.do.shop.k))) || (pd.talk && q.do.talk))) q.plan = 1;
       if (!best || q.u > best.u) best = q;
     }
     return best;
   }
   return {
     choose, failed, pace: createPace(g, secondsPerHour),
-    open: (shop, h) => isOpenAt(shop.k, h, ci, Date.now(), shop.name + '@' + Math.round(shop.x) + ',' + Math.round(shop.z)),
-    same: (a, b) => goalKey(a) === goalKey(b),
+    open,
+    visitSeconds: k => STAYH[k] * hourSeconds(secondsPerHour),
+    same: (a, b) => goalKey(a) === goalKey(b) && a.do?.shop?.name === b.do?.shop?.name,
     set cur(q) { cur = q; }, get cur() { return cur; },
-    seen: (key, h, k) => { seen.set(key, h); if (k) kc.set(k, (kc.get(k) || 0) + 1); },
+    seen: (key, h, k, item) => { seen.set(key, h); if (k) kc.set(k, (kc.get(k) || 0) + 1); if (item) previous.set(k, item[0]); },
     talked: u => u && talked.set(u, performance.now()),
     priceOf,
   };

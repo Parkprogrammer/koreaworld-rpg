@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { decodeChunk } from '../src/chunk-decode.js';
-import { parkingClearZones } from '../scripts/lib/parking-clear.mjs';
+import { parkingClearZones, clearParkedTile } from '../scripts/lib/parking-clear.mjs';
 import { cellOf } from '../scripts/lib/korea-cells.mjs';
 
 const CH = 'public/chunks', roads = [], shops = new Map();
@@ -12,10 +12,21 @@ for (const f of fs.readdirSync(CH)) {
   let m = f.match(/^c_(-?\d+)_(-?\d+)\.bin$/);
   if (m) { const b = fs.readFileSync(`${CH}/${f}`); roads.push(decodeChunk(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)).roads); continue; }
   m = f.match(/^s_(-?\d+)_(-?\d+)\.json$/);
-  if (m) for (const [x, z, , , label] of JSON.parse(fs.readFileSync(`${CH}/${f}`, 'utf8'))) if (label) { const sx = +m[1] * 500 + x, sz = +m[2] * 500 + z, k = Math.floor(sx / 50) + ',' + Math.floor(sz / 50); (shops.get(k) || shops.set(k, []).get(k)).push([sx, sz]); }
+  if (m) for (const [x, z, , , label] of JSON.parse(fs.readFileSync(`${CH}/${f}`, 'utf8'))) if (label) { const sx = x, sz = z, k = Math.floor(sx / 50) + ',' + Math.floor(sz / 50); (shops.get(k) || shops.set(k, []).get(k)).push([sx, sz]); }
 }
 const clear = parkingClearZones(roads, fs.readFileSync('public/data/seoul-crossings.bin'));
 assert.ok(clear.pads > 50000 && clear.corners > 50000, `clear zones: ${clear.pads} pads, ${clear.corners} corners`);
+// Hangang-daero by Yongsan Station. The marked side arm used to have a
+// procedurally placed car 4.21 m from its crossing centre. Restore it in
+// memory only. Recompilation must keep every other row byte for byte.
+{
+  const tile = fs.readFileSync('public/data/parking/p_-1_2.bin');
+  const old = Buffer.concat([tile, Buffer.from('ed49c30f2604', 'hex')]);
+  old.writeUInt32LE(tile.readUInt32LE(4) + 1, 4);
+  const zones = parkingClearZones([], fs.readFileSync('public/data/seoul-crossings.bin'));
+  assert.deepEqual(clearParkedTile(old, -1, 2, zones), tile, 'Yongsan crossing did not clear parked car');
+  assert.deepEqual(clearParkedTile(tile, -1, 2, zones), tile, 'parking repair is not stable');
+}
 const beside = (pts, x, z, fx, fz) => pts.some(([sx, sz]) => { const u = (sx - x) * fx + (sz - z) * fz, v = Math.abs(-(sx - x) * fz + (sz - z) * fx); return Math.abs(u) < 3.35 - 0.2 && v > 1.2 && v < 9.8; });
 let n = 0, zone = 0, shop = 0;
 for (const f of fs.readdirSync('public/data/parking').filter(f => /^p_/.test(f))) {

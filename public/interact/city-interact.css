@@ -3,6 +3,12 @@
   font: 700 13px Pretendard Variable, system-ui, sans-serif; color: #f8fafc; background: rgba(12, 18, 28, .82); backdrop-filter: blur(12px);
   border: 1px solid rgba(250, 204, 21, .6); box-shadow: 0 6px 24px rgba(0, 0, 0, .4); cursor: pointer; white-space: nowrap; }
 .ci-prompt kbd { display: inline-block; margin-right: 6px; padding: 1px 6px; border-radius: 5px; background: #ca8a04; color: #fff; font: 800 12px inherit; }
+.ci-prompt.ci-store { width:max-content; max-width:calc(100vw - 28px); box-sizing:border-box; padding:8px 12px; min-height:44px; }
+.ci-store span { display:inline-block; max-width:clamp(64px, 100vw - 208px, 270px); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; vertical-align:middle; }
+.ci-store strong { margin-left:5px; color:#fde68a; vertical-align:middle; }
+body.mb-port .ci-store span { max-width:calc(100vw - 238px); }
+body.mb-port .ci-store strong { display:block; margin:2px 0 0; white-space:nowrap; }
+body.mb-land .ci-store span { max-width:min(270px, 100vw - 338px); }
 .ci-panel:empty { display: none; }
 .ci-panel { position: fixed; inset: 0; z-index: 12; display: flex; align-items: center; justify-content: center; padding: 14px; background: rgba(6, 10, 18, .55); }
 .ci-card { width: min(380px, 94vw); max-height: 82vh; overflow: auto; border-radius: 16px; color: #f1f5f9; font: 14px Pretendard Variable, system-ui, sans-serif;
@@ -48,6 +54,19 @@
 body.ci-inside:has(.ci-select) .ci-prompt { bottom: min(176px, 53vh); }
 .ci-panel.ci-song-list, .ci-game.ci-kara { z-index: 95; }
 .ci-song-list ~ .ci-win.on { z-index: 96; }
+/* Leave the whole bill reachable without tapping the room's exit behind it. */
+body.ci-inside:has(.ci-panel:not(:empty)) #ci-ui,
+body.ci-inside:has(#npc-drawer.open) :is(#ci-ui,.ci-prompt) { visibility: hidden; }
+body.mb-touch.ci-inside .ci-ft button { min-height: 40px; }
+body.mb-touch.ci-inside .ci-prompt.ci-table { min-height: 44px; }
+@media (max-height: 500px) {
+  body.ci-inside .ci-panel:not(.ci-song-list) .ci-card { display: flex; flex-direction: column; max-height: calc(100dvh - 58px); }
+  body.ci-inside .ci-panel:not(.ci-song-list) .ci-list:not(:empty) { overflow-y: auto; min-height: 54px; }
+  body.ci-inside .ci-row { flex: none; }
+  body.ci-inside .ci-ft { padding-block: 4px 7px; }
+  body.mb-touch.ci-inside:has(.ci-panel:not(:empty)) #toast { top: calc(3px + var(--mb-t, 0px)) !important; max-width: calc(100vw - 32px - var(--mb-l) - var(--mb-r)) !important; padding-block: 3px; }
+}
+
 .ci-song-list .ci-card { background: linear-gradient(145deg, #29224b, #131626 52%); border-color: #514578; max-height: calc(100dvh - 32px); }
 .ci-song-list .ci-hd { font-size: 18px; padding-block: 16px 10px; }
 .ci-song-list .ci-bal { font-size: 13px; font-weight: 650; }
@@ -78,3 +97,68 @@ body.ci-inside:has(.ci-select) .ci-prompt { bottom: min(176px, 53vh); }
 body:has(.ci-kara) #ci-ui, body:has(.ci-kara) .ci-prompt { visibility: hidden; }
 /* 가게 안 사람 이름표 (shop-people.js): 머리 위에 이름, 나이, 지금 하는 일 */
 .ci-tag { position: fixed; z-index: 30; display: none; transform: translate(-50%, -100%); pointer-events: none; padding: 3px 9px; border-radius: 10px; background: rgba(20, 22, 28, .78); color: #fff; font: 600 12px/1.35 Pretendard Variable, system-ui, sans-serif; white-space: nowrap; box-shadow: 0 2px 8px rgba(0, 0, 0, .25); }
+
+/* Keep both diners visible while the drawer still catches taps outside the conversation. */
+@media (max-width: 780px) and (min-height: 520px) and (orientation: portrait),
+       (min-width: 560px) and (min-height: 320px) and (max-height: 500px) {
+  body.ci-inside:has(#npc-drawer.open.at-table) {
+    --talk-h: clamp(346px, 47dvh, 456px);
+    --talk-pad: max(6px, env(safe-area-inset-bottom));
+  }
+  body.ci-inside:has(#npc-drawer.open.at-table) #c {
+    translate: 0 calc((var(--talk-h) + var(--talk-pad)) / -2);
+  }
+  body.ci-inside:has(#npc-drawer.open.at-table) #npc-drawer {
+    align-items: flex-end;
+    padding: 6px 6px var(--talk-pad);
+    background: linear-gradient(transparent calc(100% - var(--talk-h) - var(--talk-pad) - 24px), #080b10 calc(100% - var(--talk-h)));
+    backdrop-filter: none;
+  }
+  body.ci-inside:has(#npc-drawer.open.at-table) :is(#mb-top, #mini, #npc-life-btn, #npc-life, #god-wish) { visibility: hidden; }
+  body.ci-inside #npc-drawer.open.at-table .npc-id { flex-wrap: nowrap; gap: 4px; }
+  body.ci-inside #npc-drawer.open.at-table .npc-id :is(h2, .meta) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  body.ci-inside #npc-drawer.open.at-table .npc-id h2 { flex-shrink: 0; max-width: 55%; }
+  body.ci-inside #npc-drawer.open.at-table .npc-shell { width: min(560px, 100%); height: var(--talk-h); }
+  body.ci-inside #npc-drawer.open.at-table .npc-hdr { gap: 3px; padding: 6px 10px; flex-wrap: wrap; }
+  body.ci-inside #npc-drawer.open.at-table .npc-hdr-r { width: 100%; }
+  body.ci-inside #npc-drawer.open.at-table .npc-hdr-r select { flex: 1; min-width: 0; }
+  body.ci-inside #npc-drawer.open.at-table .npc-body { display: block; overflow-y: auto; }
+  body.ci-inside #npc-drawer.open.at-table .npc-pane:first-child { height: calc(100% - 23px); padding-inline: 10px; }
+  body.ci-inside #npc-drawer.open.at-table .npc-pane + .npc-pane { padding-top: 3px; }
+  /* Let the tone caption share the picker. Keep the actual select in focus order
+     and let both actions wrap before any part of the row can slide out of view. */
+  body.ci-inside #npc-drawer.open.at-table .npc-pane:first-child .npc-bar {
+    position: relative; --tone: 36%; flex-wrap: nowrap; gap: 4px; flex: none; align-items: stretch;
+  }
+  body.ci-inside #npc-drawer.open.at-table .npc-bar #ni-reg {
+    position: absolute; inset: 5px 0 auto auto; box-sizing: border-box; width: var(--tone);
+    padding: 0 8px; display: block; overflow: hidden; text-overflow: ellipsis;
+    border: 0; background: none; line-height: 12px; pointer-events: none;
+  }
+  body.ci-inside #npc-drawer.open.at-table .npc-pane:first-child .npc-bar :is(select, button) {
+    box-sizing: border-box; min-height: 40px; min-width: 0; padding-inline: 5px;
+  }
+  body.ci-inside #npc-drawer.open.at-table .npc-pane:first-child .npc-bar button {
+    flex: 1 1 0; white-space: normal; word-break: keep-all; overflow-wrap: anywhere; text-wrap: balance; text-align: center;
+    line-height: 1.12; padding-block: 2px; border-radius: 10px;
+  }
+  body.ci-inside #npc-drawer.open.at-table .npc-bar #ni-rel {
+    flex: 0 0 var(--tone); text-overflow: ellipsis; padding-block: 17px 1px;
+  }
+  body.ci-inside #npc-drawer.open.at-table :focus-visible { outline: 2px solid #7dd3fc; outline-offset: -3px; }
+}
+@media (min-width: 560px) and (min-height: 320px) and (max-height: 500px) {
+  body.ci-inside:has(#npc-drawer.open.at-table) {
+    --talk-w: clamp(316px, 47vw, 386px);
+    --talk-right: max(6px, env(safe-area-inset-right));
+  }
+  body.ci-inside:has(#npc-drawer.open.at-table) #c { translate: calc((var(--talk-w) + var(--talk-right)) / -2) 0; }
+  body.ci-inside:has(#npc-drawer.open.at-table) #npc-drawer {
+    justify-content: flex-end;
+    padding-right: var(--talk-right);
+    background: linear-gradient(to right, transparent calc(100% - var(--talk-w) - var(--talk-right) - 24px), #080b10 calc(100% - var(--talk-w)));
+  }
+  body.ci-inside #npc-drawer.open.at-table .npc-hdr { padding-block: 3px; }
+  body.ci-inside #npc-drawer.open.at-table .npc-shell { width: var(--talk-w); height: 100%; }
+  body.ci-inside #npc-drawer.open.at-table .npc-pane:first-child { height: 100%; }
+}

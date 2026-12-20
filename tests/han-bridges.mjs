@@ -45,6 +45,34 @@ for (const b of HAN_BRIDGE_PROFILES) {
       const [ex, ez] = P(sEnd), endGap = deckYAt(d, sEnd) - H(ex, ez);
       const [fx, fz] = P(sEnd + dir * 8), footGap = deckYAt(d, sEnd + dir * 8) - H(fx, fz);
       if (d.abutA && dir === 1 || d.abutB && dir === -1) { fails.push(`${b.name} 교대 처리(접지 실패)`); continue; }
+
+      // Dongjak south carries both directions over Olympic-daero alongside
+      // the existing line 4 railheads. The clearance here is the difference
+      // to the tracks, not the terrain below this elevated junction.
+      if (b.name==='동작대교' && dir===1) {
+        assert.ok(AUDIT.bridges[12].decks[0].viaductA);
+        assert.ok(endGap>6 && footGap>6);
+        assert.ok(Math.abs(d.D-d.yA) < .06*(d.sa-d.sA));
+        assert.equal(HAN_RIVER.rail[12].length,2);
+        const at=([x,z])=>(x-b.x1)*b.ux+(z-b.z1)*b.uz;
+        for (const [a,c] of HAN_RIVER.rail[12]) for (const s of [d.sA,d.sA+8,d.sa]) {
+          const rail=a[2]+(c[2]-a[2])*(s-at(a))/(at(c)-at(a));
+          const delta=rail-deckYAt(d,s);
+          assert.ok(delta>.45 && delta<.8, `Dongjak south rail gap ${delta} at ${s}`);
+        }
+        joined++;
+        continue;
+      }
+      // Banpo's upper south deck continues on two raised carriageways.
+      // Check both physical joins on actual worker geometry below.
+      if (b.name==='반포대교' && d===b.decks[0] && dir===1) {
+        assert.equal(sEnd,129);
+        assert.ok(endGap>10 && footGap>10);
+        assert.ok(Math.abs(deckYAt(d,sEnd)-24.3)<.01);
+        assert.ok(Math.abs(deckYAt(d,sEnd+8)-23.96)<.05);
+        joined++;
+        continue;
+      }
       // The through lanes at Dongho are carried over both riverbank roads.
       // A2 at the south and north joints, plus the central truss track.
       if (b.name==='동호대교') {
@@ -58,6 +86,17 @@ for (const b of HAN_BRIDGE_PROFILES) {
             assert.ok(Math.abs(h-.15-deckYAt(d,Math.min(d.sB,Math.max(d.sA,s))))<.01);
           }
         }
+        joined++;
+        continue;
+      }
+      const north=({월드컵대교:[1204,24.6],성산대교:[1206,20.4],양화대교:[981,27.6],영동대교:[828,27.5]})[b.name];
+      if (north && dir===-1) {
+        const [s,y]=north;
+        assert.equal(sEnd,s);
+        assert.ok(endGap>7 && footGap>7,b.name+' elevated north end');
+        assert.ok(Math.abs(deckYAt(d,s)-y)<.01);
+        assert.ok(Math.abs(deckYAt(d,s-8)-y)<.31);
+        assert.equal(AUDIT.bridges[HAN_BRIDGE_PROFILES.indexOf(b)].decks[0].viaductB,true);
         joined++;
         continue;
       }
@@ -145,4 +184,5 @@ const report = {
 };
 console.log(JSON.stringify(report, null, 2));
 if (fails.length) { console.error('FAIL\n' + fails.join('\n')); process.exit(1); }
+await import('./helpers/banpo-approach.mjs');
 console.log('PASS han-bridges');

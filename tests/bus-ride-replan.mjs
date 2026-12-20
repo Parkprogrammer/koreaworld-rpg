@@ -32,7 +32,7 @@ const ctx = Math.floor(X / CHUNK_SIZE), ctz = Math.floor(Z / CHUNK_SIZE), full =
 for (let dz = -3; dz <= 3; dz++) for (let dx = -3; dx <= 3; dx++) {
   const d = decodeChunk((await kr.buildChunk(ctx + dx, ctz + dz)).raw);
   // streamer roadSegs shape: { c, w, o, pts: [[x, z], ...] }
-  full.set((ctx + dx) + ',' + (ctz + dz), d.roads.map(r => { const pts = []; for (let i = 0; i < r.pts.length; i += 2) pts.push([r.pts[i], r.pts[i + 1]]); return { c: r.c, w: r.w, o: r.flags & 1 ? 1 : 0, pts }; }));
+  full.set((ctx + dx) + ',' + (ctz + dz), d.roads.map(r => { const pts = []; for (let i = 0; i < r.pts.length; i += 2) pts.push([r.pts[i], r.pts[i + 1]]); return { c: r.c, w: r.w, f: r.flags, o: r.flags >> 1 & 1, bridge: !!(r.flags & 1), pts }; }));
 }
 const nRoads = [...full.values()].reduce((s, a) => s + a.filter(r => r.c <= 4).length, 0);
 assert.ok(nRoads > 1000, `real Seomyeon near chunks carry city roads (${nRoads})`);
@@ -128,8 +128,9 @@ for (const nm of ['경상감영공원 ~ 경대사대부설고등학교', name0, 
 }
 assert.equal(tr('공공시설 ~ 병원'), 'Public facility ~ Hospital');
 assert.match(tr('부전시장 ~ 경남공고'), / ~ Gyeongnam Technical High School$/);
-// 이름이 아닌 글은 그대로(로마자로 바꾸지 않음)
-assert.equal(tr('내리기 ~ 타기'), '내리기 ~ 타기');
+// 타고 내리는 동작은 지명으로 읽지 않고 동작으로 번역한다.
+assert.equal(tr('타기'), 'Get in');
+assert.equal(tr('내리기 ~ 타기'), 'Get out ~ Get in');
 console.log('[PASS] bus ride re-plan: the riding bus keeps its route label and its next stops through regional route re-plans; next stops have distinct names; route names translate in English');
 process.exit(0);
 

@@ -43,6 +43,22 @@ assert.ok(cv(1, 1, { wt: 0, mac: 1 }) <= .14 + 1e-9, 'paint between tracks: snow
 const jn = stmt(road, 'rdSn=S(hw-1.35,hw-.55,abs(ac))', ';}');
 const jv = ac => run(jn, { hw: 5, ac, rdSn: 0 }, ['rdSn']).rdSn;
 assert.ok(jv(4.9) < .01 && jv(4.4) > .9 && jv(2) === 0, 'junction marks: gutter gap, band, centre clear');
+// Nighttime junction and median paint uses the same local ambient light as
+// the carriageway. Water weakens the return and snow hides the underlying paint.
+const night = Object.fromEntries(J.road).emissivemap_fragment;
+const fill = stmt(night, 'float rdFill=', 'rdSpill+=');
+assert.match(night, /if\(uNight>\.3\)\{[^}]*float rdFill=[^}]*rdSpill\+=[^;]*\*rdFill;/);
+const paintFill = (rdDet, rdWet, rdSn) => run(fill, {
+  rdDet, rdWet, rdSn, mix: (a,b,t) => a+(b-a)*t,
+}, ['rdFill']).rdFill;
+for (const det of [2,3,4,5]) {
+  const dry = paintFill(det,0,0), wet = paintFill(det,1,0);
+  assert.ok(wet > 0 && wet < dry && dry < 1);
+  assert.equal(paintFill(det,1,1), 0);
+  assert.equal(paintFill(det,1,.5), wet*.5);
+}
+for (const det of [-2,-1,0,1,6]) assert.equal(paintFill(det,0,0), 0);
+assert.equal(paintFill(16,1,0), 1);
 const loc = stmt(road, 'float rdCx=', ';float sz=');
 const lv = (d, det = 0, mac = .5) => run(loc, { vRdUv: { x: d * .2 }, mac, rdDet: det, rdSn: 0 }, ['rdSn']).rdSn;
 assert.ok(lv(.85) < .15, 'local road tyre track ' + lv(.85));

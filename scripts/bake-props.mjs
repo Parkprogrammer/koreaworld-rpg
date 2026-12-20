@@ -20,6 +20,8 @@ import path from 'node:path';
 import { decodeTerrainTile, decodeTerrainOverview, terrainTileCoords, decodeChunk, RFLAG_BRIDGE } from '../src/chunk-format.js';
 import './lib/node-shim.mjs'; // bake 스크립트가 동적 import하는 src/ 모듈의 CSS,상대 fetch 대역(모든 bake 스크립트가 이 파일을 import)
 
+import { fitStationFixtures } from './lib/station-fixtures.mjs';
+
 const ROOT = path.resolve(import.meta.dirname, '..');
 const argv = process.argv.slice(2), ai = argv.indexOf('--dir');
 const r1 = v => Math.round(v * 10) / 10, r2 = v => Math.round(v * 100) / 100;
@@ -56,12 +58,25 @@ export const bakeRow = (slot, [x, y, z, yaw, sx = 1, sy = 1, sz = 1]) => {
   return r;
 };
 
+// OSM 7143825285 is a facility point, not a freestanding building on
+// Yunseul's mirrors. The public entrance is against the Seoullo office.
+// https://blog.naver.com/bluesoso/224476237676
+// Keep drinking fountain 13714484604 at its mapped position. The apron is
+// 31.057 m there, so round the foot down to 31.0 m, not the DEM at 30.7 m.
+// Match only these two decimetre keys, including on fresh Overture bakes.
+export function fitYunseulFixtures(name, rows) {
+  if (name === 'public-toilet') return rows.filter(([x, , z]) => r1(x) !== -823.6 || r1(z) !== 1206.9);
+  if (name !== 'park-drinking-fountain-illustrative-drain-grid') return rows;
+  return rows.map(r => r1(r[0]) === -821.8 && r1(r[2]) === 1216.3 ? [r[0], 31, ...r.slice(2)] : r);
+}
+
 // part: 한 슬롯을 여러 스크립트가 나눠 구울 때(예: 소화전 11 = 골목 + 큰길 C107) 행 끝에 이름표를 붙여 그 이름표 행만 교체.
 //   이름표는 빌드 원본 bake.json에만 있고 런타임 1km 타일 파일에선 뺌(런타임 행 형식 그대로). part 없으면 예전처럼 이름표 없는 행 = 기본 몫
 const partOf = r => typeof r[r.length - 1] == 'string' ? r[r.length - 1] : undefined, bare = r => partOf(r) === undefined ? r : r.slice(0, -1);
 export function bakeSlot(name, rows, { dir, check = argv.includes('--check'), part } = {}) {
   const slot = FILES.indexOf(name);
   if (slot < 0) throw new Error(`[bake] FILES에 '${name}' 없음, src/props/rooftop-props.js FILES 끝에 추가`);
+  rows = fitYunseulFixtures(name, rows);
   const { PUB, MAN } = ctx(dir);
   // lock: regen-bldg-derived runs independent bakes in parallel; bakeSlot reads bake.json, swaps its slot, then writes it with the tiles and index,
   //   without serializing, a later writer would wipe an earlier one's slot (lost update), and a --check could see a write half done. Directory lock (mkdir is atomic); one older than 10 minutes counts as left by a crashed run and is removed.
@@ -131,7 +146,7 @@ function bakeSlotLocked(name, rows, slot, MAN, check, part) {
   const key = r => [Math.floor(r[1] / size), Math.floor(r[3] / size)], cmp = (a, b) => { const [ax, az] = key(a), [bx, bz] = key(b); return ax - bx || az - bz || a[0] - b[0] || a[1] - b[1] || a[3] - b[3] || a[2] - b[2] || a[4] - b[4]; };
   // 다른 슬롯의 예전 행도 지금 정밀도로 다시 반올림(같은 bakeRow, 이미 반올림된 행이면 그대로)
   const tag = (r, t) => t === undefined ? r : [...r, t];
-  const bake = [...old.filter(r => r[0] !== slot || partOf(r) !== part).map(r => tag(bakeRow(r[0], bare(r).slice(1)), partOf(r))), ...rows.map(row => tag(bakeRow(slot, row), part)).filter(r => clear(r[1], r[3]))].filter(keep).sort(cmp);
+  const bake = fitStationFixtures(man, [...old.filter(r => r[0] !== slot || partOf(r) !== part).map(r => tag(bakeRow(r[0], bare(r).slice(1)), partOf(r))), ...rows.map(row => tag(bakeRow(slot, row), part)).filter(r => clear(r[1], r[3]))].filter(keep)).sort(cmp);
   const used = bake.reduce((m, r) => r[0] > m ? r[0] : m, -1) /* [BLDG-C107] 펼침 인자는 행 6.5만 개 넘으면 호출 스택 초과, 같은 최댓값 */, meta = { names: FILES.slice(0, used + 1) }, n = bake.filter(r => r[0] === slot && partOf(r) === part).length;
   // 런타임은 1km 타일(DEM 지형 타일과 같은 격자 ⌊x/1000⌋_⌊z/1000⌋)마다 bake_{tx}_{tz}.json만 받음(플레이어 400m 안에 걸치는 타일), 행 있는 타일 키 목록 bake-tiles.json을 먼저 받아
   //   빈 타일은 요청하지 않음(404 0). bake.json은 빌드 원본(다음 굽기,trim-school-cover 등 도구가 읽음, 런타임은 안 받음). 타일 행 = bake.json 순서 그대로 나눔

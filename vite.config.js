@@ -1,3 +1,5 @@
+import { propBounds } from './scripts/prop-bounds.mjs';
+import { publicModulesPlugin } from './scripts/vite-public-modules.mjs';
 import { threeQuietPlugin } from './scripts/vite-three-quiet.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -6,6 +8,7 @@ import { threeShaderAssetsPlugin } from './scripts/vite-three-shader-assets.mjs'
 import { noWebXRPlugin } from './scripts/vite-no-webxr.mjs';
 import { gltfLeanPlugin } from './scripts/vite-gltf-lean.mjs';
 import { threeLeanPlugin } from './scripts/vite-three-lean.mjs';
+import { bootPreloadPlugin } from './scripts/vite-boot-preload.mjs';
 
 const R2_SPLIT_DIRS = ['chunks', 'korea', 'textures', 'zones', 'snu', 'avatar-assets'];
 
@@ -42,15 +45,22 @@ const OUTPUT_COMMENTS = { legal: true, annotation: false, jsdoc: false };
 // Emit the module worker in the same build graph as the page so both can
 // import the same hashed geometry utilities from the browser cache.
 function sharedChunkWorkerPlugin() {
-  const workerUrl = "new URL('./chunk-worker.js', import.meta.url)";
+  const entries = [
+    ['/src/streamer.js', 'chunk-worker'],
+    ['/src/chunk-worker.js', 'station-spans'],
+    ['/src/map-base.js', 'map-worker'],
+  ];
   return {
     name: 'seoul-shared-chunk-worker',
     apply: 'build',
     enforce: 'pre',
     transform(code, id) {
-      if (!id.endsWith('/src/streamer.js') || !code.includes(workerUrl)) return;
-      const worker = path.join(path.dirname(id), 'chunk-worker.js');
-      const ref = this.emitFile({ type: 'chunk', id: worker, name: 'chunk-worker' });
+      const name = entries.find(([file]) => id.endsWith(file))?.[1];
+      if (!name) return;
+      const workerUrl = `new URL('./${name}.js', import.meta.url)`;
+      if (!code.includes(workerUrl)) return;
+      const worker = path.join(path.dirname(id), name + '.js');
+      const ref = this.emitFile({ type: 'chunk', id: worker, name, preserveSignature: 'strict' });
       return { code: code.replace(workerUrl, `import.meta.ROLLUP_FILE_URL_${ref}`), map: null };
     },
   };
@@ -58,12 +68,15 @@ function sharedChunkWorkerPlugin() {
 
 export default {
   base: './',
-  define: { __HAS_BUILDING_ERA__: JSON.stringify(fs.existsSync('public/data/bldg-era.bin')) },
+  define: {
+    __PROP_BOUNDS__: JSON.stringify(propBounds),
+    __HAS_BUILDING_ERA__: JSON.stringify(fs.existsSync('public/data/bldg-era.bin')),
+  },
   resolve: {
     // Roll down the original ESM modules so unused Three.js exports can be removed individually.
     alias: [{ find: /^three$/, replacement: 'three/src/Three.js' }],
   },
-  plugins: [threeQuietPlugin(), noWebXRPlugin(), gltfLeanPlugin(), threeLeanPlugin(), splitR2AssetsPlugin(), glslMinifyPlugin(), threeShaderAssetsPlugin(), sharedChunkWorkerPlugin()],
+  plugins: [threeQuietPlugin(), noWebXRPlugin(), gltfLeanPlugin(), threeLeanPlugin(), splitR2AssetsPlugin(), glslMinifyPlugin(), threeShaderAssetsPlugin(), bootPreloadPlugin(), sharedChunkWorkerPlugin(), publicModulesPlugin()],
   build: {
     target: 'es2022',
     // [JS-DIET-4] es2022 대상 브라우저는 <link rel=modulepreload> 기본 지원, 폴리필(index 청크 ~1KB) 미포함
@@ -76,16 +89,9 @@ export default {
             { name: 'chunk-shared', includeDependenciesRecursively: false, test: /[\\/]src[\\/](chunk-decode|earcut|night-windows)\.js$/ },
             { name: 'vendor-three', test: /node_modules[\\/]three[\\/](build|src)/ },
             { name: 'districts', includeDependenciesRecursively: false, test: /[\\/]src[\\/]districts\.js$/ },
-            {
-              name: 'streamer',
-              includeDependenciesRecursively: false,
-              test: /[\\/]src[\\/](streamer|worker-init-data|chunk-format|signs|han-geo|glb-lite|three-ns|shell-pool)\.js$/,
-            },
-            {
-              name: 'lazy-app',
-              includeDependenciesRecursively: false,
-              test: /[\\/]src[\\/](lazy-entry|zones|subway|weather|mobile-touch|community|korea-stream|street-props-bundle|street-props|street-poles|projecting-signs|wall-units|rooftop-props|civic-props|alley-pots|sidewalk-boards|apt-numbers|arch-instancing)\.js$|[\\/]src[\\/](fleet|npc|traffic|props)[\\/]|[\\/]src[\\/](quests|racing|avatar|search)[\\/]index\.js$|three[\\/]examples[\\/]jsm[\\/](loaders[\\/]GLTFLoader|utils[\\/]SkeletonUtils)\.js$/,
-            },
+            // Keep the streamer's static dependencies together. Dynamic imports
+            // still split at their entry points without a second list of filenames.
+            { name: 'streamer', includeDependenciesRecursively: true, test: /[\\/]src[\\/]streamer\.js$/ },
           ],
         },
       },

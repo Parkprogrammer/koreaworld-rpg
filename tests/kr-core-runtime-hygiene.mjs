@@ -86,8 +86,9 @@ await test('i18n.js guards non-string inputs, recovers from failed fetch, preser
   assert.equal(docEl.lang, 'en');
   assert.equal(i18n.tr('설정'), 'Settings');
   assert.equal(i18n.tr('3명'), '3 people');
-  // Brand / apartment names stay Korean via keepKo
-  assert.equal(i18n.en('래미안아파트'), '래미안아파트');
+  // Brand / apartment names: since the 10th critic round English never leaves Hangul; a brand word that would romanize into
+  // gibberish is dropped and the place type stays ('래미안아파트' -> 'Apartment complex')
+  assert.match(i18n.en('래미안아파트'), /^[^가-힣]*Apartment[^가-힣]*$/);
   assert.equal(i18n.en('부산역'), 'Busan Station');
 
   i18n.dispose();

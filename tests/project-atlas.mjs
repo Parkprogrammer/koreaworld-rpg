@@ -42,9 +42,19 @@ for (const [english, labels] of [[true, JSON.parse(en)], [false, JSON.parse(ko)]
   class HTMLElement {
     attachShadow() { return { querySelector: sel => parts[sel] }; }
   }
-  const customElements = { define(tag, Component) { new Component().connectedCallback(); } };
+  let atlas;
+  const customElements = { define(tag, Component) { atlas = new Component(); atlas.connectedCallback(); } };
   runInNewContext(script, { document, HTMLElement, customElements });
   assert.equal(sheet['aria-valuetext'], labels[0]);
+  const preview = { style: {} };
+  const result = atlas.sites.indexOf(labels.at(-1));
+  atlas.selectSite(result, preview);
+  assert.equal(sheet['aria-valuetext'], labels.at(-1));
+  assert.equal(parts['#lens'].hidden, true, 'Search should not cover the input');
+  assert.match(preview.style.backgroundImage, /landmarks-full/);
+  assert.equal(preview.style.backgroundPosition, (result % columns) * 100 / (columns - 1) + '% 100%');
+  atlas.selectSite(null);
+  assert.equal(parts['#mark'].hidden, true);
   const key = key => sheet.onkeydown({ key, preventDefault() {}, stopPropagation() {} });
   key('End');
   assert.equal(sheet['aria-valuetext'], labels.at(-1));
@@ -55,6 +65,28 @@ for (const [english, labels] of [[true, JSON.parse(en)], [false, JSON.parse(ko)]
   assert.equal(parts.strong.textContent, labels.at(-1));
   hover(labels.length);
   assert.ok(parts['#lens'].hidden, 'End of grid must not show an unrelated model');
+
+  // At the middle of a short landscape display neither vertical direction
+  // has space for the image plus its caption. Keep both the selected tile
+  // and the caption visible, including on a narrower phone without a gutter.
+  for (const [vw,vh,lw,lh] of [[844,390,156,203],[720,320,156,184],[568,320,156,202],[320,720,120,197]]) {
+    const w = Math.min(vw-40,Math.round(.95*vh)), h = Math.round(w*rows/columns);
+    const left=(vw-w)/2, top=(vh-h)/2;
+    Object.assign(document.documentElement,{clientWidth:vw,clientHeight:vh});
+    Object.assign(sheet,{clientWidth:w,clientHeight:h,
+      getBoundingClientRect:()=>({left,top,width:w,height:h,right:left+w})});
+    const lens=parts['#lens'];
+    Object.assign(lens,{offsetWidth:lw,offsetHeight:lh});
+    for(let y=0;y<rows-1;y++)for(const x of [0,Math.floor(columns/2),columns-1]){
+      const clientX=left+(x+.5)*w/columns, clientY=top+(y+.5)*h/rows;
+      sheet.onpointermove({pointerType:'mouse',clientX,clientY});
+      assert.equal(sheet['aria-valuetext'],labels[y*columns+x]);
+      const u=left+parseFloat(lens.style.left), v=top+parseFloat(lens.style.top);
+      assert.ok(u>=0 && u+lw<=vw && v>=0 && v+lh<=vh,'Clipped caption at '+[vw,vh,x,y]);
+      assert.ok(clientX<u || clientX>u+lw || clientY<v || clientY>v+lh,'Lens covers the pointer');
+    }
+  }
+
 }
 
 const version = createHash('sha256').update(script);

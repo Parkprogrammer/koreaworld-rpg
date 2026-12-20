@@ -35,6 +35,14 @@ check('child 6-12 walk speed', mean(rows.filter(r => r.n.age >= 6 && r.n.age <= 
 for (const [a0, a1] of [[20, 29], [40, 49], [60, 69]]) assert.ok(mean(sel(M, a0, a1).map(r => r.h)) > mean(sel(F, a0, a1).map(r => r.h)), `men taller ${a0}`);
 assert.ok(mean(sel(M, 20, 29).map(r => r.h)) > mean(sel(M, 70, 85).map(r => r.h)), 'older shorter');
 
+// 6. 걸으며 휴대폰 (walk-style.js): 서울 횡단보도 관찰 16.4% (건너는 중) ~ 20.5% (기다리는 중), 걸을 때는 그보다 조금 낮게 본다
+{
+  const { pickStyle, STY } = await import('../public/npc/walk-style.js');
+  let n = 0, k = 0;
+  for (const [i, r] of rows.entries()) if (r.n.age >= 13) for (let t = 0; t < 400; t += 40) { const s = pickStyle({ seed: i * 7919 + 1, age: r.n.age, male: r.n.sex === '남자' }, { t, tempC: 15, hour: 14 }); n++; k += s === STY.call || s === STY.screen; }
+  check('walking phone share', k / n, .12, .22);
+}
+
 console.log(report.join('\n'));
 assert.equal(bad.length, 0, 'realism critic failed: ' + bad.join(', '));
 console.log('npc-realism ok');

@@ -6,7 +6,7 @@ setLandmarkDemY(world.landmarkDemY);
 setSeoulHeroLandmarks(world.heroLandmarks);
 const {LandmarkAssembler,SEOUL_TOP15_META}=await import('/src/landmarks/index.js');
 export const meta=SEOUL_TOP15_META;
-const regions=['city-hall','jongno','namsan','central-han','southeast','west','northeast','station'];
+const regions=['city-hall','jongno','namsan','central-han','southeast','west','northeast'];
 const builders=Object.assign({},...await Promise.all(regions.map(r=>import('/src/landmarks/hero-regions/hero-'+r+'.js'))));
 export async function make(id) {
   if(!builders[id])throw Error('No procedural builder: '+id);

@@ -1,5 +1,6 @@
 import { SEOUL_ORIGIN } from './districts.js';
 import { decodeEraTable } from './building-era.js';
+import { CHUNK_SIZE, chunkKey } from './chunk-format.js';
 
 // 'RST2'(빌드가 dist에서 바꿈, scripts/pack-chunks-v2.mjs): 항목 머리 4바이트를 바이트 자리끼리, 점은 앞 점과의 차이(zigzag LEB128). 'RSTR' 배치로 되돌린다
 const rst1 = ab => {
@@ -36,13 +37,31 @@ export function loadWorkerData(assetUrl) {
   ]).then(([bc, tc, tables, cm, structs, bldgEra]) => {
     const hex = s => (typeof s === 'string' && s.length === 7 ? [1, 3, 5].map(o => Math.pow(parseInt(s.slice(o, o + 2), 16) / 255, 2.2)) : null);
     const sm = { panel: 1, stone: 2, brick: 3, glass: 4 }, dm = { crown: 1, band: 2, fins: 4, sign: 8 };
-    const toRow = b => {
+    const signFaces = new Map();
+    const toRow = (b, community) => {
+      const x = (b.lon - SEOUL_ORIGIN.lon) * SEOUL_ORIGIN.kx, z = (SEOUL_ORIGIN.lat - b.lat) * SEOUL_ORIGIN.kz;
+      if (community?.some(c => (c[0] - x) ** 2 + (c[1] - z) ** 2 < 64)) return null;
       const wc = hex(b.wall) || [.7, .7, .68], rc = hex(b.roof) || [-1, 0, 0], ac = hex(b.accent) || wc.map(v => v * .42);
       let m = 0; for (const t of (b.detail || [])) m |= dm[t] || 0; const rad = b.r || 18;
-      return [(b.lon - SEOUL_ORIGIN.lon) * SEOUL_ORIGIN.kx, (SEOUL_ORIGIN.lat - b.lat) * SEOUL_ORIGIN.kz, rad * rad, ...wc, ...rc, ...ac, sm[b.style] || 1, m];
+      // Keep the 14-number worker row. Low four bits are the existing flags,
+      // then 8 each for floors and bay decimetres, then a 12-bit frontage ID.
+      if (Number.isInteger(b.floors) && b.floors > 0 && b.floors < 256) m |= b.floors << 4;
+      if (b.bayWidth >= .5 && b.bayWidth <= 25) m |= Math.round(b.bayWidth * 10) << 12;
+      if (community && b.frontage) m |= b.frontage << 20;
+      // Existing tenant, floor, outward bearing, share of wall, height (m),
+      // panel, lettering and optional position along the edge. Keep these on the client, out of worker messages.
+      if (community && b.signFaces) {
+        const key = chunkKey(Math.floor(x / CHUNK_SIZE), Math.floor(z / CHUNK_SIZE));
+        if (!signFaces.has(key)) signFaces.set(key, []);
+        for (const [name, floor, bearing, share, height, bg, fg, along] of b.signFaces) {
+          const a = bearing * Math.PI / 180;
+          signFaces.get(key).push([x, z, name, floor, Math.sin(a), -Math.cos(a), share, height, b.floors, [bg, fg], along]);
+        }
+      }
+      return [x, z, rad * rad, ...wc, ...rc, ...ac, sm[b.style] || 1, m];
     };
-    const cmRows = (Array.isArray(cm?.buildings) ? cm.buildings : []).map(toRow);
-    const baseRows = (Array.isArray(bc?.buildings) ? bc.buildings : []).map(toRow).filter(r => !cmRows.some(c => (c[0] - r[0]) ** 2 + (c[1] - r[1]) ** 2 < 64));
+    const cmRows = (Array.isArray(cm?.buildings) ? cm.buildings : []).map(b => toRow(b));
+    const baseRows = (Array.isArray(bc?.buildings) ? bc.buildings : []).map(b => toRow(b, cmRows)).filter(Boolean);
     const bldgColors = [...cmRows, ...baseRows];
     const treeClear = (Array.isArray(tc?.circles) ? tc.circles : []).map(([la, lo, r]) => [(lo - SEOUL_ORIGIN.lon) * SEOUL_ORIGIN.kx, (SEOUL_ORIGIN.lat - la) * SEOUL_ORIGIN.kz, r * r]);
     const commSigns = new Map();
@@ -52,6 +71,6 @@ export function loadWorkerData(assetUrl) {
       let arr = commSigns.get(ck); if (!arr) commSigns.set(ck, arr = []);
       arr.push([wx, wz, 0, s[3] ?? 0, s[4]]);
     }
-    return { bldgColors, treeClear, tables: Array.isArray(tables) ? tables : null, community: cm && typeof cm === 'object' ? cm : null, commSigns, structs, bldgEra: bldgEra && decodeEraTable(bldgEra) };
+    return { bldgColors, signFaces, treeClear, tables: Array.isArray(tables) ? tables : null, community: cm && typeof cm === 'object' ? cm : null, commSigns, structs, bldgEra: bldgEra && decodeEraTable(bldgEra) };
   });
 }

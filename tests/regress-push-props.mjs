@@ -56,6 +56,7 @@ const originalFetch = globalThis.fetch, originalWarn = console.warn;
 // 도로변,입면 소품(7~12,22~24,27 등)도 빌드 단계(scripts/bake-street-props.mjs), 이 장면에서 옛 런타임 판정(scripts/lib/street-props-place.mjs)이 놓던 자리를 bake 행으로(A50 반올림)
 const streetRows = [[7, 0, 0, 0, 1.57, 0.97], [8, 72.6, 0, -9.7, -1.98], [9, 109.9, 0, 11.4, -0.52], [10, -59, 0.5, -9.6, 0], [10, -59, 0.5, 9.6, 3.14], [10, 77.3, 0.5, -6.8, -0.52], [10, 96.4, 0.5, 4.1, -0.52], [10, 87, 0.5, 20.7, 2.62], [10, 115.5, 0.5, 15, -0.52], [10, 106.1, 0.5, 31.6, 2.62], [10, 134.6, 0.5, 25.9, -0.52], [10, 125.2, 0.5, 42.5, 2.62], [11, -42, 0.5, 10.1, 3.14], [11, 36, 0.5, -10.1, 0], [11, 113.2, 0.5, 13.1, -0.52], [12, -56, 0.5, -10.4, 0], [12, -56, 0.5, 10.4, 3.14], [12, -36, 0.5, -10.4, 0], [12, -36, 0.5, 10.4, 3.14], [12, -16, 0.5, -10.4, 0], [12, -16, 0.5, 10.4, 3.14], [12, 4, 0.5, -10.4, 0], [12, 4, 0.5, 10.4, 3.14], [12, 24, 0.5, -10.4, 0], [12, 24, 0.5, 10.4, 3.14], [12, 44, 0.5, -10.4, 0], [12, 44, 0.5, 10.4, 3.14], [12, 64, 0.5, -10.4, 0], [12, 64, 0.5, 10.4, 3.14], [12, 87.3, 0.5, -2.1, -0.52], [12, 104.7, 0.5, 7.8, -0.52], [12, 94.3, 0.5, 25.9, 2.62], [12, 122.1, 0.5, 17.7, -0.52], [12, 111.7, 0.5, 35.9, 2.62], [12, 139.4, 0.5, 27.6, -0.52], [12, 129.1, 0.5, 45.8, 2.62], [22, -24, 0.5, -10.6, 0], [22, 118.5, 0.5, 40, 2.62], [23, 90.5, 0.5, 24.7, 2.62], [24, -46, 0.5, -11.1, 0], [24, -46, 0.5, 11.1, 3.14], [24, -12, 0.5, 11.1, 3.14], [24, -12, 0.5, -11.1, 0], [24, 56, 0.5, -11.1, 0], [24, 56, 0.5, 11.1, 3.14], [24, 92.8, 0.5, 0.3, -0.52], [24, 81.9, 0.5, 19.5, 2.62], [27, 50, 0.5, 10.3, 3.14], [27, 132.4, 0.5, 23.8, -0.52]];
 const bakeRows = [[15, 0, 0, 60, 0], [28, -20, 0, -60, 0], [29, 0, 0, -60, 0], [30, 20, 0, -60, 0], ...streetRows], tileOf = r => Math.floor(r[1] / 1e3) + '_' + Math.floor(r[3] / 1e3);
+for (const [i,slot] of [15,69,148,148,148,148].entries()) bakeRows.push([slot,121+i*3,0,60,0]);
 const warnings = [];
 let props, pending;
 try {
@@ -112,9 +113,27 @@ try {
   props.update(1, camera, 'night');
   assert.equal(scene.children.filter(mesh => mesh.visible).length, 0);
   assert.equal(coll.propObstacles, null, 'hidden low-spec props cannot block movement');
+  const seats = () => scene.children.filter(m=>m.visible).flatMap(m=>
+    Array.from({length:m.count},(_,i)=>[m.name,m.instanceMatrix.array[i*16+12]]));
+  const close = {x: 120, z: 60};
+  props.update(.2,close,'night');
+  assert.deepEqual(seats().map(r=>r[1]).sort(),[121,124,127,130]);
+  assert.equal(new Set(seats().map(r=>r[0])).size,3,'only the three park seat models');
+  assert.ok(coll.hits({x:121,z:60},.29) && !coll.hits({x:136,z:60},.29));
+  const saved=globalThis.__game;
+  try {
+    globalThis.__game={npc:{crowd:[{st:{x:136,z:60,trail:[1,2]}}]}};
+    props.update(.2,{x:115,z:60},'night');
+    assert.deepEqual(seats().map(r=>r[1]).sort(),[121,124,127,136],'do not hide the occupied seat');
+    assert.ok(coll.hits({x:136,z:60},.29) && !coll.hits({x:130,z:60},.29));
+  } finally { globalThis.__game=saved; }
+  props.update(.2,camera,'night');
+  assert.equal(seats().length,0);
+  assert.equal(coll.propObstacles,null);
   low = false;
   props.update(1, camera, 'night');
   assert.ok(coll.propObstacles.length > 0);
+  assert.ok(gantry.visible && coll.hits({x:130,z:60},.29), 'full batch restored');
 
   const disposed = new Map();
   const resources = new Set(scene.children.flatMap(mesh => [mesh, mesh.geometry, mesh.material]));

@@ -21,7 +21,8 @@ const body = name => { const i = src.indexOf(`function ${name}(`); assert.ok(i >
 const ra = body('refreshActive'), up = body('update');
 assert.match(ra, /key = crowdKey\(wKey, h\)/); assert.match(ra, /lastKey = key/);
 assert.match(up, /key = crowdKey\(wKey, h\)/); assert.match(up, /key !== lastKey[^\n]*refreshActive\(/);
-assert.equal((src.match(/\$\{~~\(h \*/g) || []).length, 1, 'the time slot key is built in crowdKey only');
+// the far street crowd (ambKey, quarter hour + weekend + net count) is a separate cache with its own key, not a copy of crowdKey
+assert.equal(src.split('\n').filter(l => /\$\{~~\(h \*/.test(l) && !/ambKey|wkEnd/.test(l)).length, 1, 'the time slot key is built in crowdKey only');
 console.log('[PASS] 2. refreshActive stores and update compares the same key; no other copy');
 
 // 3) the key itself, evaluated from the source
@@ -42,4 +43,17 @@ assert.equal(mk(2, 5, .7)('clear', 13), mk(2, 5, .71)('clear', 13), 'small tempe
 assert.notEqual(k('clear', 11), mk(2, 5, 1, true)('clear', 11), 'class time');
 assert.notEqual(k('clear', 14), mk(2, 5, 1, false, false, true)('clear', 14), "Children's Day");
 console.log('[PASS] 3. key equal for equal inputs, updates every 15 minutes with census, 30 otherwise');
+// 4) A nearby weather refresh must not suppress an unrelated change.
+const keep = src.match(/const weatherOnly = (\(before, after\) => \{[^}]*\});/);
+assert.ok(keep);
+const sameWindow = new Function('return '+keep[1])();
+const a = k('rain', 13);
+assert.ok(sameWindow(a, k('clear',13)));
+assert.ok(sameWindow(a, mk(2,5,.7)('rain',13)));
+for (const next of ['', k('rain',13.5), mk(3,5)('clear',13), mk(2,6)('clear',13),
+  mk(2,5,1,true)('clear',13), mk(2,5,1,false,false,true)('clear',13)]) {
+  assert.ok(!sameWindow(a,next) && !sameWindow(next,a), 'fresh roster for '+next);
+}
+assert.ok(!sameWindow(census('rain',8.24),census('clear',8.25)));
+console.log('[PASS] 4. preserve a walk only in the current time window');
 console.log('=== NPC CROWD KEY TESTS PASSED ===');

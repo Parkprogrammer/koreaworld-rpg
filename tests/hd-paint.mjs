@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { BufferAttribute, BufferGeometry, Mesh, Raycaster, Vector3 } from 'three';
 import { readFileSync } from 'node:fs';
 import { applyHdPaint } from '../public/traffic-ext/hd-paint.js';
-import { encodeChunk, encodeTerrainTile } from '../src/chunk-format.js';
+import { encodeChunk, encodeTerrainTile, RFLAG_ONEWAY, RFLAG_BUSLANE, RFLAG_CURBBUS } from '../src/chunk-format.js';
 import { WORKER_TABLES } from '../src/worker-tables.js';
 import { ChunkCollider } from '../src/streamer.js';
 
@@ -11,9 +11,9 @@ let msg, transfers;
 globalThis.self = { postMessage: (m, t) => { msg = m; transfers = t; } };
 await import('../src/chunk-worker.js');
 self.onmessage({ data: { type: 'init', grid: { x0:0, z0:0, nx:2, nz:2, cell:500 }, tables: WORKER_TABLES } });
-function build(offset=0, hd=null, c=2) {
+function build(offset=0, hd=null, c=2, w=14, flags=0) {
   const tx = offset/500, x=100+offset;
-  const road = { c, w:14, pts:[x,40,x,180] };
+  const road = { c, w, flags, pts:[x,40,x,180] };
   const heights = Float32Array.from({length:105*105}, (_,i) => 4 + .15*(i%105) + .42*Math.floor(i/105));
   const demBuf = encodeTerrainTile({ tx:tx/2, tz:0, heights, cover:new Uint8Array(heights.length) });
   self.onmessage({ data:{type:'build', lod:'near', buffer:encodeChunk(tx,0,[],[road]), demBuf,
@@ -62,6 +62,68 @@ for (const offset of [0,180000]) {
     assert.ok(ny>0,'front face points up');
   }
 }
+// Sample the same vertex bits and barycentric weights as the road shader.
+// One white survey stripe used to erase others across a shared ribbon row.
+function checkDividers(width, lanes, samples, flags=0, baked=0) {
+  const road=build(0,null,2,width,flags);
+  if (baked) for (let i=0;i<road.detail.length;i++) if (road.detail[i]>=10)
+    road.detail[i]=Math.floor(road.detail[i])+baked/32;
+  assert.equal(applyHdPaint(road,{lanes}).lanes,lanes.length);
+  const geom=new BufferGeometry();
+  geom.setAttribute('position',new BufferAttribute(road.pos,3));
+  geom.setIndex(new BufferAttribute(road.idx.filter(i=>road.detail[i]>=10),1));
+  const mesh=new Mesh(geom), ray=new Raycaster(new Vector3(),new Vector3(0,-1,0));
+  for (const [x,z,bit,replaced] of samples) {
+    ray.ray.origin.set(x,100,z);
+    const {face:{a,b,c},barycoord:w}=ray.intersectObject(mesh)[0];
+    const active=i=>(road.col[3*i+2]&bit) ? 1 : 0;
+    const value=w.x*active(a)+w.y*active(b)+w.z*active(c);
+    assert.equal(value>=.5,replaced,'divider at '+[x,z]+' bit '+bit+' weight '+value);
+  }
+  geom.dispose();
+  mesh.material.dispose();
+}
+checkDividers(14,[[96.75,100,96.75,140,503,212]],[
+  [96.75,120,16,true], [103.25,120,4,false]
+]);
+checkDividers(22,[[103.5,100,103.5,140,503,212]],[
+  [103.5,120,4,true], [107,120,8,false], [96.5,120,16,false]
+]);
+// Two parallel survey dashes can both round to slot 1. Neither may
+// obscure the aligned road dividers or introduce a fourth travel lane.
+const shifted=build(0,null,2,22), original=structuredClone(shifted);
+assert.equal(applyHdPaint(shifted,{lanes:[
+  [102.2,100,102.2,140,503,212], [105.1,100,105.1,140,503,212],
+  [95.6,100,95.6,140,503,212], [92.5,100,92.5,140,503,212]
+]}).lanes,0);
+assert.deepEqual(shifted,original);
+// A shallow taper crosses two slots. Assign the clipped portion on each
+// triangle, independent of survey direction or the whole stripe's midpoint.
+checkDividers(22,[[106.3,140,104.2,100,503,212]],[
+  [103.5,105,4,true], [107,105,8,false], [103.5,135,4,false], [107,135,8,true]
+]);
+// The one-way road is baked with three lanes. Width alone suggests four.
+checkDividers(14,[[97.83,100,97.83,140,503,212]],[
+  [97.83,120,8,true], [102.17,120,4,false]
+],RFLAG_ONEWAY,3);
+// A curbside bus lane shares a flag with roundabouts but keeps two directions.
+checkDividers(22,[[96.5,100,96.5,140,503,212]],[
+  [96.5,120,16,true], [103.5,120,4,false]
+],RFLAG_CURBBUS);
+// White dashes cannot replace a bus stripe or run over the fixed edge.
+// Reject the skewed mark atomically, without clearing the road's own slots.
+for (const [width,flags,line] of [
+  [14.8,RFLAG_ONEWAY|RFLAG_CURBBUS,[96.55,100,96.55,140]],
+  [22,RFLAG_BUSLANE,[103.5,140,103.5,100]],
+  [11,RFLAG_ONEWAY,[103.4,100,105.3,130]],
+]) {
+  const road=build(0,null,2,width,flags), before=structuredClone(road);
+  assert.equal(applyHdPaint(road,{lanes:[[...line,503,212]]}).lanes,0,'conflicting dash '+line);
+  assert.deepEqual(road,before);
+}
+checkDividers(14.8,[[100,100,100,140,503,212]],[
+  [100,120,8,true], [96.55,120,16,false]
+],RFLAG_ONEWAY|RFLAG_CURBBUS);
 // The clipped lane crosses many worker triangles. A flat incline needs just
 // four corners. The same footprint on a crest must keep its interior samples.
 for (const crest of [false,true]) {
@@ -98,17 +160,48 @@ assert.equal(accepted.lanes,3,'skip duplicate, unsupported and implausibly align
 for (let i=0; i<phased.detail.length; i++) {
   if (phased.detail[i]===4) assert.ok(Math.abs(phased.uv[i*2+1]-(phased.pos[i*3+2]-100))<.001,'dashes continue across joins');
 }
-// A reverse survey cut can overlap the same yellow stripe for its entire
-// length. Preserve a distinct parallel stripe and a change from solid to dash.
-const centres=build(), centreStart=centres.detail.length;
-assert.equal(applyHdPaint(centres,{lanes:[
+// Reverse surveys, displaced parallel copies and bends describe the
+// style on the road axis. None should leave a second mesh in a traffic lane.
+function checkCentre(lanes,expected,flags=0) {
+  const m=build(0,null,2,14,flags);
+  const bytes=m.pos.length, tri=m.idx.length;
+  assert.equal(applyHdPaint(m,{lanes}).lanes,expected);
+  assert.equal(m.pos.length,bytes,'no floating yellow paint');
+  assert.equal(m.idx.length,tri,'no displaced centre mesh');
+  const styles=new Map();
+  for(let j=0;j<m.detail.length;j++) {
+    if(m.detail[j]<10)continue;
+    const b=m.col[3*j+2]|0,z=m.pos[3*j+2];
+    if(styles.has(z))assert.equal(styles.get(z),b,'entire cross section must have one centre');
+    styles.set(z,b);
+  }
+  return [...styles.values()].filter(v=>v&2);
+}
+const centres=checkCentre([
   [100,100,100,125,501,111], [100.04,125.5,99.97,100.3,501,111],
   [100.3,125,100.3,100,501,111], [100,125,100,145,501,112]
-]}).lanes,3);
-assert.ok(centres.detail.includes(3) && centres.detail.includes(4));
-for (let i=centreStart; i<centres.detail.length; i++) {
-  assert.ok(centres.col[3*i+2]<.05,'surveyed yellow paint');
+],3);
+assert.ok(centres.includes(2) && centres.includes(194),'solid and dashed sections both retained');
+const turn=checkCentre([[100,99,101.5,104,501,111],[101.5,104,100,109,501,111]],2);
+assert.ok(turn.length>=4 && turn.every(b=>b===2));
+const near=[100.8,110,100.8,138,501,111], far=[101.2,135,101.2,110,501,111];
+assert.deepEqual(checkCentre([near,far],2),checkCentre([far,near],2));
+assert.deepEqual(checkCentre([near],0,RFLAG_ONEWAY),[]);
+// The roundabout bit is inferred by the worker, independent of raw way flags.
+const roundabout=build();
+for(let i=0;i<roundabout.detail.length;i++)if(roundabout.detail[i]>=10)roundabout.detail[i]|=4;
+assert.equal(applyHdPaint(roundabout,{lanes:[near]}).lanes,0);
+function style(h,flip=false) {
+  const bits=checkCentre([flip?[101,135,101,110,501,h]:[101,110,101,135,501,h]],1);
+  assert.ok(bits.length>4 && bits.every(b=>b===bits[0]));
+  return bits[0];
 }
+assert.equal(style(121),34);
+assert.equal(style(122),226);
+assert.equal(style(123),style(124,true));
+assert.equal(style(124),style(123,true));
+assert.deepEqual([style(123),style(124)].sort((a,b)=>a-b),[98,162]);
+
 // The same stripe can arrive out of order, even with a reverse duplicate.
 // The shader's longitudinal UV repeats every 8 metres, in either direction.
 function checkDash(road, lanes, expected) {

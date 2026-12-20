@@ -3,6 +3,7 @@
 //   1) grade-road-terrain --check: 표본 지역에서 더 낮출 지형 꼭짓점이 없다 (데이터 단계가 적용된 상태)
 //   2) audit-road-terrain: 표본 지역의 지상 도로 위 10 cm 넘게 솟은 5 m 칸 수가 상한 아래
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -48,10 +49,10 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const run = (s, a) => spawnSync(process.execPath, ['--max-old-space-size=6000', path.join(ROOT, 'scripts', s), ...a], { encoding: 'utf8' });
 const AREAS = [
   // [이름, 범위, 도로 삼각형 1천 개당 남아도 되는 칸 수]: 언덕 동네는 옹벽, 절벽 옆 길(CLIFF 규칙으로 남김)이 많다
-  ['taereung-school', '37.6185,127.0747,250', .5],
-  ['gongneung', '37.6173,127.0753,700', .6],
-  ['sillim-hills', '37.4800,126.9300,400', 3.5],
-  ['bukchon', '37.5826,126.9836,400', 2],
+  ['taereung-school', '37.6185,127.0747,250', .2],
+  ['gongneung', '37.6173,127.0753,700', .25],
+  ['sillim-hills', '37.4800,126.9300,400', 1.8],
+  ['bukchon', '37.5826,126.9836,400', .3],
 ];
 for (const [name, near, perK] of AREAS) {
   const g = run('grade-road-terrain.mjs', ['--check', `--near=${near}`]);
@@ -68,7 +69,41 @@ for (const [name, near, perK] of AREAS) {
 const sc = run('fix-stream-crossings.mjs', ['--check']);
 assert.equal(sc.status, 0, `fix-stream-crossings --check\n${sc.stdout}${sc.stderr}`);
 // 도로 종단과 횡단이 지형 굴곡을 따라 출렁이지 않아야 한다 (고치기 전 1 km당 출렁임 80, 옆기울기 47)
-const sm = run('smooth-road-profiles.mjs', ['--check', '--lim-bump=45', '--lim-xs=20']);
+const sm = run('smooth-road-profiles.mjs', ['--check', '--lim-bump=38', '--lim-xs=10', '--lim-curv=6.8', '--lim-art-xs=3.8']);
 assert.equal(sm.status, 0, `smooth-road-profiles --check\n${sm.stdout}${sm.stderr}`);
 console.log(sm.stdout.trim().split('\n').pop());
+// 인접 지형 타일(height_*.bin)의 공유 경계 및 halo 꼭짓점 고도와 지표 분류가 모두 일치해야 한다
+{
+  const DIR = path.join(ROOT, 'public/chunks');
+  const hFiles = fs.readdirSync(DIR).filter(f => /^height_-?\d+_-?\d+\.bin$/.test(f)).sort();
+  assert.ok(hFiles.length > 0, 'no height_*.bin tiles found');
+  let gx0 = Infinity, gz0 = Infinity, gx1 = -Infinity, gz1 = -Infinity, cell = 10;
+  const tiles = hFiles.map(f => {
+    const b = fs.readFileSync(path.join(DIR, f));
+    const tx = b.readInt16LE(6), tz = b.readInt16LE(8), c = b.readUInt16LE(10), n = b.readUInt16LE(12), halo = b.readUInt16LE(14);
+    cell = c;
+    const x0 = tx * 1000 - halo * c, z0 = tz * 1000 - halo * c;
+    gx0 = Math.min(gx0, x0); gz0 = Math.min(gz0, z0);
+    gx1 = Math.max(gx1, x0 + (n - 1) * c); gz1 = Math.max(gz1, z0 + (n - 1) * c);
+    return { b, n, x0, z0 };
+  });
+  const nx = (gx1 - gx0) / cell + 1, nz = (gz1 - gz0) / cell + 1;
+  const H = new Int16Array(nx * nz), C = new Uint8Array(nx * nz), V = new Uint8Array(nx * nz);
+  let hMm = 0, cMm = 0, maxDm = 0;
+  for (const t of tiles) {
+    const oi = (t.x0 - gx0) / cell, oj = (t.z0 - gz0) / cell, n = t.n, b = t.b, cOff = 16 + n * n * 2;
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+      const idx = j * n + i, g = (oj + j) * nx + oi + i;
+      const h = b.readInt16LE(16 + idx * 2), c = b[cOff + idx];
+      if (!V[g]) { H[g] = h; C[g] = c; V[g] = 1; }
+      else {
+        if (H[g] !== h) { hMm++; const d = Math.abs(H[g] - h); if (d > maxDm) maxDm = d; }
+        if (C[g] !== c) cMm++;
+      }
+    }
+  }
+  assert.equal(hMm, 0, `height_*.bin cross-tile seam mismatches: ${hMm} (max ${(maxDm / 10).toFixed(1)} m)`);
+  assert.equal(cMm, 0, `height_*.bin cross-tile cover mismatches: ${cMm}`);
+  console.log(`[road-terrain] tile seams: ${tiles.length} height tiles, 0 height/cover mismatches`);
+}
 console.log('[road-terrain] ok');

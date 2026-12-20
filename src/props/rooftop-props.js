@@ -1,6 +1,7 @@
 // Push 7..12: 서울 옥상,입면,도로,보도,따릉이,공원,문주,빌라현관 통합 인스턴서
 // 본체는 번들 밖 public/app-ext/rooftops.js (번들 줄이기 2회차 2026-12-13). 이 파일(번들 안, 작음)은 자료 받기(J)와 의존성을 넘겨 본체를 한 번 불러
 // make 를 부르고 같은 이름을 내보낸다. 게임은 loadRooftopProps()(안내표지판 본체 먼저)를 기다린 뒤 createRooftopProps, node 는 불러올 때 받아 둠.
+import { tex, planes, inSphere } from '../shell-pool.js';
 import * as THREE from '../three-ns.js';
 import { assetUrl, pointInPoly } from '../streamer.js';
 import { loadGlbGeometries } from '../glb-lite.js';
@@ -17,6 +18,6 @@ const J = {
   'data/seoul-community-props.json': () => fetch('data/seoul-community-props.json'),
 };
 let B, bP;
-export const loadRooftopProps = () => (bP ||= Promise.all([loadGuideSigns(), import(/* @vite-ignore */ appExtUrl('rooftops.js'))]).then(([, m]) => (B = m.default({ THREE, assetUrl, pointInPoly, loadGlbGeometries, createGuideSigns, createRoofBillboards, createAptNumbers, createBridgeNames, createTowerNames, SEOUL_HERO_LANDMARKS, heroLandmarkExclusion, inHeroLandmarkExclusion, J }))));
+export const loadRooftopProps = () => (bP ||= Promise.all([loadGuideSigns(), import(/* @vite-ignore */ appExtUrl('rooftops.js'))]).then(([, m]) => (B = m.default({ THREE, tex, planes, inSphere, assetUrl, pointInPoly, loadGlbGeometries, createGuideSigns, createRoofBillboards, createAptNumbers, createBridgeNames, createTowerNames, SEOUL_HERO_LANDMARKS, heroLandmarkExclusion, inHeroLandmarkExclusion, J }))));
 if (!import.meta.env?.PROD) await loadRooftopProps();
 export function createRooftopProps(o) { return B.createRooftopProps(o); }

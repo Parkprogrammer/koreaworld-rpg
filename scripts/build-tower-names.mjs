@@ -41,14 +41,46 @@ for (const d of JSON.parse(fs.readFileSync(RAW, 'utf8')).rows.sort((a, b) => a.i
   if (a1 - a0 < b1 - b0) { [ux, uz] = [-uz, ux]; [a0, a1, b0, b1] = [b0, b1, -a1, -a0]; }
   // The dedicated facade already carries the open rooftop sign.
   if (Math.hypot(x + 2282, z - 9493) < 30 && name === '에그옐로우') continue;
+  // Seoul Square has its own smaller, illuminated sign over the podium.
+  if (name === '서울스퀘어' && Math.hypot(x + 372, z - 1217) < 45) continue;
+  // Seoul City Tower has a street-level title on its own entrance canopy.
+  if (name === '서울시티타워' && Math.hypot(x + 350.5, z - 1353.5) < 3) continue;
+  // The Severance crown carries its bilingual name only on the station side.
+  if (name === '연세세브란스빌딩' && Math.hypot(x + 391.7, z - 1050.4) < 3) continue;
+  // The Parc.1 towers extend above the baked chunk roofs, including their old signs.
+  if (name === '파크원 타워1' && Math.hypot(x + 4480, z - 4420) < 40) continue;
+  if (name === 'NH금융타워' && Math.hypot(x + 4421, z - 4373) < 40) continue;
+  // Archium and Seoul Institute photographs show the open lattice at the roof.
+  if (name === '어반하이브' && Math.hypot(x - 4129.8, z - 6832.4) < 21) continue;
   // The station-side facades have no large rooftop name boards.
   if (name === '테크노마트' && Math.hypot(x - 10375, z - 3401) < 100) continue;
   if (name === '서부금융센터' && Math.hypot(x + 7753, z - 6590) < 100) continue;
+  if (name === '파르나스타워' && Math.hypot(x - 7308, z - 6353) < 10) continue;
+  // Curved Glass Tower and folded Park Hyatt carry one name each on the observed face.
+  if (name === '글라스타워' && Math.hypot(x - 7483.7, z - 6486) < 35) continue;
+  if (name === '파크 하얏트' && Math.hypot(x - 7607.4, z - 6428.9) < 38) continue;
   if (name === '아셈타워' && Math.hypot(x - 7217, z - 5942) < 60) continue;
+  // I-Park's ring carries its own sign on the Yeongdong-daero side.
+  if (name === '현대아이파크타워' && Math.hypot(x - 7338.92, z - 5865.68) < 38) continue;
+  // The minimum rectangle spans empty air outside Dundun's angled street face.
+  if (name === '던던' && Math.hypot(x - 2564, z - 81) < 42) continue;
   if (name === '한화빌딩' && Math.hypot(x - 753, z + 115) < 40) continue;
+  // The renewed west building has no repeated full-width name on its sides.
+  if (name === 'KT광화문빌딩 West' && Math.hypot(x + 12.3, z + 628.2) < 50) continue;
   if (b.h < 40 || b1 - b0 < 10) { small++; continue; }
   if (signsOf(Math.floor(x / 500) + '_' + Math.floor(z / 500)).some(s => pip(s[0], s[1], b.pts))) { dupSign++; continue; }
   const ca = (a0 + a1) / 2, cb = (b0 + b1) / 2, cx = ca * ux - cb * uz, cz = ca * uz + cb * ux, key = (cx | 0) + ',' + (cz | 0);
+  // 2023 and 2024 Money Museum views show only the curved glass roof at this corner.
+  if (name === '한국은행 소공별관' && r1(cx) === 265.3 && r1(cz) === 443.2) continue;
+  // The Avenuel model carries the two names on its fins and street facade.
+  if (name === '에비뉴엘' && r1(cx) === 324.2 && r1(cz) === 254.2) continue;
+  // Seorin has a small corner logo. A repeated Korean roof caption covers the upper grid.
+  if (name === 'SK 서린빌딩' && r1(cx) === 202.9 && r1(cz) === -366.4) continue;
+  // Gangnam's angled frontages and open crown use fitted lettering.
+  if (['아라타워', '이즈타워', '통영빌딩', '대각빌딩', '강남센터빌딩', '미진프라자', '메리츠타워', '서초현대타워주상복합', '홍우빌딩',
+    '에이플러스에셋타워', '덕흥빌딩', '대륭강남타워', '화인타워', '스타플렉스', '주류성빌딩', '유화빌딩',
+    '강남빌딩', 'BNK디지털타워', '그레이츠 강남', 'KB손해보험 본사', '캠브리지빌딩'].includes(name) &&
+      Math.hypot(cx - 4376.57, cz - 7605.62) < 480) continue;
   if (seen.has(key)) continue; seen.add(key);
   out.push([r1(cx), r1(cz), r3(ux), r3(uz), r1((a1 - a0) / 2), r1((b1 - b0) / 2), r1(b.h), name]);
 }

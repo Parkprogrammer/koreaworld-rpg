@@ -17,6 +17,7 @@ const cap = s => s ? s[0].toUpperCase() + s.slice(1) : s;
 const TAIL = [['사거리', ' Intersection'], ['삼거리', ' Junction'], ['오거리', ' Five-way Intersection'], ['육거리', ' Six-way Intersection'], ['교차로', ' Intersection'], ['로터리', ' Rotary'], ['입구', ' Entrance'], ['역', ' Station'], ['교', ' Bridge'], ['앞', ''], ['동', '-dong']];
 export function romanizeJunction(ko) {
   const s = ko.replace(/\s+/g, '');
+  if (s === '예술의전당') return 'Seoul Arts Center';
   for (const [k, e] of TAIL) if (s.endsWith(k) && s.length > k.length) return (romanizeJunction(s.slice(0, -k.length)) + e).trim().replace(/ -/g, '-');
   return cap(romanizeKo(s).replace(/(\d)([a-z])/g, '$1 $2'));
 }

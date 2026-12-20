@@ -48,9 +48,29 @@ for (const k of C.LAYERS) {
 }
 assert.throws(() => C.renderLayer('siren', '부산'));
 
+// 50 ms 구간에서 이웃 표본의 합과 차로 저역과 고역의 세기를 나눠 본다.
+// 한 음절 포락선으로 전 대역을 여닫으면 두 세기가 거의 같이 변한다.
+for (const id of C.SND_CITIES) {
+  const samples = C.renderLayer('market', id), block = Math.round(C.SND_SR / 20);
+  const lo = [], hi = [];
+  for (let i = 0; i + block <= samples.length; i += block) {
+    let a = 0, b = 0;
+    for (let j = i + 1; j < i + block; j++) {
+      a += (samples[j] + samples[j - 1]) ** 2;
+      b += (samples[j] - samples[j - 1]) ** 2;
+    }
+    lo.push(Math.sqrt(a)); hi.push(Math.sqrt(b));
+  }
+  const center = x => { const avg = x.reduce((s, v) => s + v, 0) / x.length; return x.map(v => v - avg); };
+  const dot = (x, y) => x.reduce((s, v, i) => s + v * y[i], 0);
+  const a = center(lo), b = center(hi), corr = dot(a, b) / Math.sqrt(dot(a, a) * dot(b, b));
+  assert.ok(Math.abs(corr) < .93, id + ' market bands pulse together: ' + corr);
+}
+
 // 4. 재생 모듈: 가짜 AudioContext
 const made = [], stopped = [];
-const param = v => ({ value: v, setTargetAtTime(x) { this.value = x; } });
+const ramps = [];
+const param = v => ({ value: v, setTargetAtTime(x) { this.value = x; ramps.push(x); } });
 class FakeAC {
   constructor() { this.state = 'running'; this.currentTime = 0; this.destination = {}; this.sampleRate = 48000; }
   createGain() { return { gain: param(1), connect() {}, disconnect() {} }; }
@@ -60,7 +80,8 @@ class FakeAC {
 }
 let tmr = null, cleared = 0;
 globalThis.setInterval = f => (tmr = f, 1); globalThis.clearInterval = () => { cleared++; tmr = null; };
-const doc = { hidden: false }, P = { x: hx, y: 0, z: hz }, st = { mode: 'walk' }, game = () => ({ env: { tod: 'noon' }, weather: { mode: 'clear' }, heightAt: () => 0 });
+const interact = { inside: false }, weather = { mode: 'clear' };
+const doc = { hidden: false }, P = { x: hx, y: 0, z: hz }, st = { mode: 'walk' }, game = () => ({ env: { tod: 'noon' }, weather, interact, heightAt: () => 0 });
 delete globalThis.__koopAC;
 const { createCitySounds } = await import('../public/journey/city-sounds.js');
 const S = createCitySounds({ P, st, toXZ, game, AC: FakeAC, doc });
@@ -70,6 +91,20 @@ assert.ok(globalThis.__koopAC instanceof FakeAC, 'shares the one audio context')
 ticks(5);
 assert.equal(S.state().city, '부산'); assert.equal(made.length, 4, 'four loops, one built per tick');
 assert.ok(made.every(s => s.loop && s.buffer.length === N && s.buffer.sampleRate === C.SND_SR));
+ramps.length = 0;
+ticks(20); assert.deepEqual(ramps, [], 'no duplicate fades at rest');
+interact.inside = true; ticks(3);
+assert.equal(ramps.length, 1); assert.ok(ramps[0] > 0 && ramps[0] < C.MAX_VOL);
+doc.hidden = true; ticks(2); assert.equal(ramps.at(-1), 0);
+doc.hidden = false; ticks(2); assert.equal(ramps.at(-1), ramps[0]);
+interact.inside = false; ticks(3); assert.equal(ramps.at(-1), C.MAX_VOL);
+assert.equal(ramps.length, 4, 'only master changes on entry, hide, show and exit');
+weather.mode = 'rain'; ticks(1);
+const wetRamps = ramps.length;
+assert.ok(wetRamps > 4 && S.state().mix.gains.gulls < .35);
+ticks(10); assert.equal(ramps.length, wetRamps);
+weather.mode = 'clear'; ticks(1); assert.ok(ramps.length > wetRamps);
+assert.equal(made.length, 4, 'no new loops for room or weather changes');
 // 대구 시장으로: 줄이고 바꿈
 P.x = mx; P.z = mz; ticks(8);
 assert.equal(S.state().city, '대구'); assert.equal(stopped.length, 4, 'Busan loops stopped'); assert.equal(made.length, 8);
@@ -93,9 +128,15 @@ assert.equal(createCitySounds({ P, st, toXZ, game, AC: null, doc }).set(true), f
 
 // 5. 설정: 기본 꺼짐, 켤 때만 불러옴, 기본값으로 되돌리면 꺼짐
 const menu = rd('public/ui/menu.js'), html = rd('index.html'), en = JSON.parse(rd('public/i18n/en.json'));
-assert.ok(menu.includes('tips: 1, guide: 0, snd: 0, places: [] };'), 'off by default');
+const defaults = menu.match(/\bconst DEF\s*=\s*\{([^}]*)\}/)?.[1] ?? '';
+assert.match(defaults, /\btips:\s*1\s*(?:,|$)/);
+assert.match(defaults, /\bguide:\s*0\s*(?:,|$)/);
+assert.match(defaults, /\bplaces:\s*\[\]\s*(?:,|$)/);
+assert.deepEqual([...defaults.matchAll(/\bsnd:\s*([^,]+)/g)].map(m => m[1].trim()), ['0'], 'off by default');
+assert.match(menu, /Object\.assign\(s,\s*\{\s*\.\.\.DEF\b(?![^}]*\bsnd:)[^}]*\}\)/, 'reset restores the sound default');
 assert.ok(menu.includes("if (s.snd || sndP) (sndP ||= import('../journey/city-sounds.js')"), 'loaded only when switched on');
-assert.ok(html.includes('<b>도시 거리 소리</b>') && html.includes('data-g="snd"'));
+const soundLabel = html.match(/<b id="([^"]+)">도시 거리 소리<\/b>/)?.[1];
+assert.ok(soundLabel && html.match(/<button [^>]*data-g="snd"[^>]*>/)?.[0].includes('aria-labelledby="' + soundLabel + '"'));
 assert.equal(en['도시 거리 소리'], 'City street sounds');
 assert.ok(en['광역시에서 시장 웅성임/갈매기/버스 소리를 작게 (녹음 없는 합성음)'].includes('no recordings'));
 // 녹음,외부 소리 파일 없음

@@ -1,49 +1,15 @@
+"""Yonsei University Underwood Hall (Seoul), Blender 4, MIT.
+
+    blender -b -t 1 --python-exit-code 1 -P scripts/blender/gen_a78_yonsei_underwood.py
+    f=public/models/heroes/yonsei-underwood.glb
+    npx --no-install gltf-transform quantize "$f" "$f" --quantize-position 16 --quantize-normal 8
+
+Uses the existing survey footprint from chunk c_-7_0, building 99.
+Proportions and summer ivy estimated from Wikimedia Commons photographs
+File:20230624 연세대학교 언더우드홀.jpg and File:Yonsei University Underwood Hall.jpg.
+All six meshes use vertex colours, without external images or animation.
 """
-scripts/blender/gen_a78_yonsei_underwood.py -- Blender 4.0.2 Headless Hero Landmark Generator (MIT License)
-
-A78 (#100 CENTENNIAL SEOUL HERO MILESTONE!!) Seodaemun-gu Yonsei University Underwood Hall
-(연세대학교 언더우드관, National Historic Site No. 276, Henry Murphy & Dana, 1924)
-(37.566426, 126.938780, ry = -0.2524 rad, demY = 48.62 m, h = 28.5 m,
- replacing c_-7_0 #99 [52.1 m x 14.6 m] and its 1 arch-inst record archId=27;
- strictly preserves Appenzeller Hall #101, campus paths r#6/#118/#123, and Ewha ECC A74 900 m away!)
-Zero-JS GLB Hero Asset (`public/models/heroes/yonsei-underwood.glb`, +0 B JS), paired with
-`farShapes["yonsei-underwood"]` in `public/data/landmarks-meta.json`.
-
-Architecture (National Historic Site No. 276 Collegiate Gothic stone masterpiece):
-  - Rusticated Collegiate Gothic Granite Terrace Plinth & Ceremonial Courtyard Steps:
-    * Main terrace floor cleanly at y_base = +3.4 m (clearing the +3.1 m East hillside slope!)
-      with deep dark-granite foundation skirt plunging to -3.5 m on the West/North drop.
-    * Broad symmetrical front granite entry stairs descending from the gothic portico (+3.4 m)
-      down to the historic Underwood Courtyard (+0.2 m, lz = +15.8), flanked by stone cheek
-      balustrades and warm heritage brass campus lantern posts.
-  - Textured Grey Granite Ashlar Main Wing (lx = -26.5..+24.7, lz = -3.3..+10.3, 51.2 m x 13.6 m):
-    * 3-story symmetrical Collegiate Gothic masonry wings with projecting West & East end-gable
-      pavilions (lz = +11.1), stepped vertical stone buttresses, pale limestone horizontal
-      stringcourses, Gothic crenellated parapet accents, and stone chimney stacks.
-    * Steeply pitched dark-slate gabled roof (y = 14.4..20.4 m) pierced by 6 sculpted stone gabled
-      dormer windows on both South (courtyard) and North roof slopes.
-  - Iconic Central Square Crenellated Gothic Clock/Bell Tower (lx = -5.6..+3.8, lz = -1.6..+9.6):
-    * Rises heroically to y = 28.5 m with 4 corner stepped stone buttress turrets, tall recessed
-      pointed-arch Gothic lancet windows with limestone tracery mullions, illuminated circular
-      campus clock dial facing South down Baekyang-ro, and authentic crenellated stone battlements!
-  - Projecting Stone Gothic Entry Portico (lx = -5.2..+3.4, lz = +9.6..+13.4):
-    * Pointed-arch Collegiate Gothic granite portal, carved limestone architrave, crenellated
-      portico parapet, and warm glowing Gothic transom window & flanking brass lanterns.
-  - Signature Climbing Yonsei Ivy Accents:
-    * Rich deep-green ivy foliage clusters climbing organically along the lower granite ashlar
-      walls and flanking stone buttresses!
-
-6 merged PBR meshes (6 Draw Calls total, zero embedded textures, vertex-colored COLOR_0):
-  1. YONSEI_Grey_Granite     (roughness 0.72, metallic 0.04, non-emissive)
-  2. YONSEI_Limestone_Trim   (roughness 0.58, metallic 0.06, non-emissive)
-  3. YONSEI_Dark_Slate_Roof  (roughness 0.52, metallic 0.16, non-emissive)
-  4. YONSEI_Ivy_Foliage      (roughness 0.86, metallic 0.02, non-emissive)
-  5. YONSEI_Gothic_Glass     (roughness 0.12, metallic 0.66, non-emissive)
-  6. YONSEI_Warm_Campus_Glow (roughness 0.20, metallic 0.08, warm gothic lancets, clock & campus lanterns)
-
-Usage:
-  /usr/bin/blender --background --python-exit-code 1 --python scripts/blender/gen_a78_yonsei_underwood.py
-"""
+import random
 import math
 import os
 import bpy
@@ -162,28 +128,9 @@ class BucketBuilder:
             except ValueError:
                 pass
 
-    def gable_prism_z(self, cx, cz, y0, ridge_h, width_x, length_z, hex_c, shade=1.0):
-        """Cross-gabled roof prism with ridge running along Z (ideal for end pavilions & dormers)."""
-        hx, hz = width_x * 0.5, length_z * 0.5
-        x0, x1 = cx - hx, cx + hx
-        z0, z1 = cz - hz, cz + hz
-        yr = y0 + ridge_h
-        c0 = hex_rgb(hex_c, shade * 0.93)
-        c1 = hex_rgb(hex_c, shade * 1.08)
-        r0, r1 = (c0[0], c0[1], c0[2], 1.0), (c1[0], c1[1], c1[2], 1.0)
-        n_w = self._v((x0, y0, z0), r0); n_e = self._v((x1, y0, z0), r0); n_t = self._v((cx, yr, z0), r1)
-        s_w = self._v((x0, y0, z1), r0); s_e = self._v((x1, y0, z1), r0); s_t = self._v((cx, yr, z1), r1)
-        for vs in (
-            (n_w, s_w, s_t, n_t),  # West roof slope (-X)
-            (s_e, n_e, n_t, s_t),  # East roof slope (+X)
-            (s_w, s_e, s_t),       # South gable triangle (+Z)
-            (n_e, n_w, n_t),       # North gable triangle (-Z)
-            (n_w, n_e, s_e, s_w),  # Underside
-        ):
-            try:
-                self.bm.faces.new(vs).smooth = False
-            except ValueError:
-                pass
+    def face(self, points, color, shade=1.0):
+        rgba = (*hex_rgb(color, shade), 1.0)
+        self.bm.faces.new([self._v(pt, rgba) for pt in points]).smooth = False
 
     def disc_z(self, cx, cy, z_face, radius, segs, hex_c, shade=1.0, facing_pos_z=True):
         """Circular gothic clock dial or rose medallion on a Z-normal facade."""
@@ -274,224 +221,202 @@ class BucketBuilder:
 
 
 def build_yonsei_underwood(granite, lime, slate, ivy, glass, glow):
-    # Exact surveyed footprint of c_-7_0 #99: lx = -27.0..+25.1 (center -0.95), lz = -3.8..+10.8 (center +3.5)
-    cx = -0.95
-    cz = 3.50
-    y_base = 3.4   # Cleanly clears the +3.1 m East hillside slope!
-    y_eave = 14.6  # 3-story Collegiate Gothic eaves (11.2 m wall height)
+    # Keep the survey centre, hill skirt and the existing courtyard approach.
+    cx, cz = -.95, 3.50
+    base, eave = 3.4, 14.6
+    rng = random.Random(1925)
+    granite.box(cx, -3.5, cz, 52.8, base+3.5, 15.6, GRANITE_BASE)
+    lime.box(cx, 3.05, cz, 53.3, .42, 16.1, LIME_TRIM)
+    granite.box(cx, base, cz, 51.20, eave-base, 13.6, GRANITE_MAIN)
+    slate.gable_prism_x(cx, cz, eave-.05, 3.25, 52.40, 14.72, SLATE_DARK)
+    slate.box(cx, 17.71, cz, 52.48, .25, .32, SLATE_RIDGE)
+    for side in (-1, 1):
+        slate.box(cx, 14.36, cz+side*7.12, 52.4, .23, .49, SLATE_RIDGE)
+        for i in range(1, 9):
+            slate.box(cx, 14.54+i*.35, cz+side*(7.36-i*.79), 52.3, .075, .09, 0x51565B)
+        # Gable infill at the two short ends.
+        edge = cx+25.62*side
+        granite.face([(edge, 14.59, cz+6.8*side), (edge, 14.59, cz-6.8*side),
+                      (edge, 17.65, cz)], GRANITE_ASHLAR)
+        for z in (cz-4.25, cz, cz+4.25):
+            for y in (4.72, 9.47):
+                lime.quad_x(edge+.04*side, y, z, 2.58, 3.72, LIME_TRIM, facing_pos_x=side>0)
+                glass.quad_x(edge+.08*side, y+.13, z, 2.29, 3.43, GLASS_GOTHIC, facing_pos_x=side>0)
+                lime.quad_x(edge+.11*side, y+.13, z, .15, 3.43, LIME_TRIM, facing_pos_x=side>0)
+                lime.quad_x(edge+.11*side, y+2.29, z, 2.29, .15, LIME_TRIM, facing_pos_x=side>0)
 
-    # =========================================================================
-    # 1. RUSTICATED COLLEGIATE GOTHIC GRANITE TERRACE PLINTH & COURTYARD STEPS
-    # =========================================================================
-    # Deep rusticated granite foundation plinth absorbing -1.7..+3.1 m campus hill seamlessly
-    granite.box(cx, -3.5, cz, 52.8, y_base + 3.5, 15.6, GRANITE_BASE, 0.96, cap_top=True)
-    lime.box(cx, y_base - 0.35, cz, 53.3, 0.42, 16.1, LIME_TRIM, 1.03, cap_top=True)
+    def foliage(x, y, z, width, height, count):
+        # A broken, faceted skyline and lower edge. Leaves are part of
+        # the existing ivy batch, with no alpha cards or per-frame wind.
+        for i in range(count):
+            px = x+rng.uniform(-.5, .5)*width
+            py = y+rng.random()*height
+            r = rng.uniform(.12, .36)
+            pz = z+rng.uniform(.04, .27)
+            leaf = [(px-.91*r, py+.40*r, pz), (px+.1*r, py-1.25*r, pz+.1),
+                    (px+r, py+.27*r, pz), (px, py+.91*r, pz-.04)]
+            ivy.face(leaf, rng.choice([IVY_DEEP, IVY_RICH, IVY_LIGHT]), rng.uniform(.7, 1.18))
 
-    # Broad Ceremonial Stone Entry Steps descending South toward historic Underwood Courtyard (lz=+11.3..+16.5)
-    for si in range(7):
-        sy_top = y_base - (si + 1) * 0.46
-        sz_pos = 12.6 + si * 0.56
-        lime.box(cx, -3.0, sz_pos, 11.4 + si * 0.45, sy_top + 3.0, 0.60, LIME_STEP, 1.03 - si * 0.015, cap_top=True)
-    # Flanking stone stair cheek walls & heritage campus brass entry lanterns
-    for side in (-1.0, 1.0):
-        lx_ch = cx + side * 6.5
-        granite.box(lx_ch, -3.0, 14.3, 1.15, 6.8, 4.4, GRANITE_ASHLAR, 1.00, cap_top=True)
-        lime.box(lx_ch, 3.8, 14.3, 1.32, 0.32, 4.6, LIME_TRIM, 1.05, cap_top=True)
-        # Campus heritage lamp post glowing warmly at the courtyard entrance
-        slate.box(lx_ch, 4.12, 16.0, 0.36, 1.45, 0.36, SLATE_DARK, 1.04, cap_top=True)
-        glow.box(lx_ch, 5.57, 16.0, 0.46, 0.72, 0.46, DAY_LANTERN, 1.12, cap_top=True)
-        slate.box(lx_ch, 6.29, 16.0, 0.56, 0.20, 0.56, SLATE_DARK, 1.04, cap_top=True)
+    def bay(x, y, z, width, height, count, lit, front=True):
+        # A deep shadow reveal around joined casements, stained transoms
+        # over tall clear lights, pale stone lintels and projecting sills.
+        sign = 1 if front else -1
+        def pane(batch, py, dz, w, h, col, dx=0):
+            batch.quad_z(x+dx, py, z+sign*dz, w, h, col, facing_pos_z=front)
+        pane(granite, y-.16, .02, width+.32, height+.36, 0x54524D)
+        pane(lime, y-.09, .048, width+.15, height+.18, LIME_TRACERY)
+        pane(glass, y, .07, width, height, GLASS_TOWER)
+        for i in range(count):
+            px = width*((i+.5)/count-.5)
+            pane(glow if lit else glass, y+.09, .10, width/count-.16, height*.61,
+                 DAY_LANTERN if lit else GLASS_GOTHIC, px)
+            pane(glass, y+height*.69, .10, width/count-.15, height*.275, 0x506369, px)
+            pane(lime, y+height*.69, .13, .052, height*.28, LIME_TRACERY, px)
+            if i:
+                pane(lime, y, .154, .113, height, LIME_TRIM, px-width/(2*count))
+        pane(lime, y+height*.635, .162, width+.12, .115, LIME_TRIM)
+        lime.box(x, y-.24, z+sign*.10, width+.50, .18, .38 if front else .20, LIME_STEP)
+        lime.box(x, y+height+.07, z+sign*.09, width+.39, .16, .28 if front else .20, LIME_TRIM)
 
-    # =========================================================================
-    # 2. TEXTURED GREY GRANITE ASHLAR MAIN WING & END-GABLE PAVILIONS (y = 3.4..14.6 m)
-    # =========================================================================
-    # Main horizontal granite ashlar body (50.8 m x 13.4 m)
-    granite.box(cx, y_base, cz, 50.8, y_eave - y_base, 13.4, GRANITE_MAIN, 1.00, cap_top=True)
+    # Photograph-facing elevation has two rows of continuous casements
+    # above the partly exposed cellar. The courtyard side carries thick ivy.
+    bays = [(8.57, 4.55, 4), (15.47, 4.76, 4), (22.30, 2.55, 2)]
+    for front, face_z in [(True, 10.30), (False, -3.30)]:
+        for side in (-1, 1):
+            for j, (dist, w, lights) in enumerate(bays):
+                x = cx+side*dist
+                for k, y in enumerate([4.70, 9.47]):
+                    lit = (j+k+(side>0)+front) % 3 == 1
+                    bay(x, y, face_z+.14 if front else face_z, w, 3.49, lights, lit, front)
+                bay(x, 1.32, 11.34 if front else -4.34, w-.42, 1.26, lights, False, front)
+            if front:
+                for off, width in [(5.67, .97), (11.93, 1.90), (19.46, 2.74), (24.69, 1.61)]:
+                    px = cx + side*off
+                    ivy.box(px, 3.48, 10.24, width, 10.94, .68, IVY_DEEP)
+                    foliage(px, 3.55, 10.48, width, 10.83, 52)
+                for y, h in [(3.45, 1.02), (8.42, .83), (13.23, 1.08)]:
+                    ivy.box(cx+side*15.28, y, 10.32, 20.05, h, .36, IVY_DEEP)
+                    foliage(cx+side*15.28, y, 10.45, 19.8, h, 94)
 
-    # Projecting West & East Collegiate Gothic End-Gable Pavilions (8.8 m wide, stepping forward +0.9 m)
-    for side in (-1.0, 1.0):
-        px = cx + side * 21.6
-        granite.box(px, y_base, cz + 0.15, 8.8, y_eave - y_base + 0.5, 14.6, GRANITE_ASHLAR, 1.02, cap_top=True)
-        # Triangular stone end-gable walls rising cleanly into the cross-gable roofs!
-        granite.gable_prism_z(px, cz + 0.15, y_eave + 0.4, 5.8, 8.6, 14.4, GRANITE_MAIN, 1.03)
-        # Steeply pitched dark-slate cross-gable roof overhanging the end pavilion
-        slate.gable_prism_z(px, cz + 0.15, y_eave + 0.25, 6.3, 9.6, 15.6, SLATE_DARK, 1.02)
-        # Limestone gable coping & Gothic finial spire at each end pavilion peak
-        lime.box(px, y_eave + 6.45, cz + 7.65, 0.78, 1.25, 0.78, LIME_TRIM, 1.06, cap_top=True)
-        lime.box(px, y_eave + 6.45, cz - 7.35, 0.78, 1.25, 0.78, LIME_TRIM, 1.04, cap_top=True)
-        # Corner stepped Collegiate Gothic buttresses flanking each end pavilion
-        for bx_off in (-4.4, 4.4):
-            for bz_off in (-7.2, 7.5):
-                granite.box(px + bx_off, y_base, cz + bz_off, 1.15, 11.4, 1.15, GRANITE_BUTT, 1.02, cap_top=True)
-                lime.box(px + bx_off, y_eave + 0.4, cz + bz_off, 1.04, 0.72, 1.04, LIME_TRIM, 1.06, cap_top=True)
+    # Compact central tower with a flat parapet and a projecting three-light
+    # bay. Its rear sits in the main roof. No dormers or corner pinnacles.
+    granite.box(cx, base, 4.55, 10.35, 19.58, 11.86, GRANITE_ASHLAR)
+    ivy.box(cx, 3.48, 10.55, 10.31, 19.48, .30, IVY_DEEP)
+    slate.box(cx, 22.94, 4.55, 10.54, .22, 12.14, SLATE_RIDGE)
+    for side in (-1, 1):
+        px = cx+side*3.86
+        ivy.box(px, 3.47, 11.3, 1.98, 19.51, 1.78, IVY_DEEP)
+        ivy.box(px, 3.5, 12.13, 1.32, 14.82, .61, IVY_RICH)
+        foliage(px, 3.54, 12.36, 1.72, 14.51, 133)
+        foliage(px, 18.08, 12.14, 1.98, 4.94, 48)
+        slate.box(px, 22.98, 11.30, 2.03, .15, 1.89, SLATE_RIDGE)
+        for story in (8.52, 13.22, 18.18):
+            bay(cx+side*2.37, story, -1.41, 2.86, 3.11, 3, story == 13.22, False)
+    granite.box(cx, 7.67, 11.16, 5.94, 12.53, 1.86, GRANITE_ASHLAR)
+    for y in (8.53, 13.18):
+        bay(cx, y, 12.22, 4.60, 3.42, 3, y > 10)
+        for side in (-1, 1):
+            lime.box(cx+side*2.51, y-.28, 12.19, .31, 3.96, .54, LIME_TRIM)
+        lime.box(cx, y-.50, 12.19, 5.48, .26, .70, LIME_TRIM)
+        ivy.box(cx, y+3.70, 12.17, 5.67, .39, .48, IVY_DEEP)
+        foliage(cx, y+3.76, 12.39, 5.58, .42, 34)
+    for side in (-1, 1):
+        for z in (4.42, 8.04):
+            glass.quad_x(cx+5.21*side, 18.05, z, 1.47, 3.26, GLASS_GOTHIC, facing_pos_x=side>0)
+            lime.quad_x(cx+5.25*side, 18.05, z, .15, 3.26, LIME_TRIM, facing_pos_x=side>0)
+    # Dressed stone clock surround immediately below the mastheads.
+    lime.box(cx, 17.52, 12.02, 5.66, .29, .70, LIME_TRIM)
+    granite.box(cx, 17.81, 11.31, 5.40, 5.53, 1.72, GRANITE_BUTT)
+    for i in range(5):
+        for j in range(7):
+            granite.quad_z(cx+(i-2)*1.06, 17.85+j*.77, 12.18, 1.035, .745,
+                           rng.choice([0x9C9892, 0x8C8882, 0xA39E98]))
+    for i in range(-2, 3):
+        slate.quad_z(cx+i*.87, 18.21, 12.25, .64, 1.01, SLATE_DARK)
+        lime.quad_z(cx+i*.87, 18.65, 12.29, .66, .08, LIME_TRIM)
+    lime.box(cx, 19.48, 12.10, 5.48, .21, .60, LIME_TRIM)
+    lime.box(cx, 23.23, 11.49, 5.64, .25, 1.82, LIME_TRIM)
+    for batch, z, radius, color in [(lime, 12.31, 1.49, LIME_STEP), (slate, 12.34, 1.28, 0x514C41),
+                                    (glow, 12.38, 1.09, DAY_CLOCK)]:
+        batch.disc_z(cx, 21.40, z, radius, 32, color)
+    for hour in range(12):
+        angle = hour*math.pi/6
+        slate.disc_z(cx+.90*math.cos(angle), 21.40+.90*math.sin(angle), 12.43, .055, 6, SLATE_DARK)
+    slate.box(cx, 21.33, 12.44, .105, .80, .064, SLATE_DARK)
+    slate.box(cx-.29, 21.35, 12.44, .57, .108, .065, SLATE_DARK)
+    for side in (-1, 1):
+        lime.box(cx+side*1.73, 23.33, 9.18, .12, 5.26, .12, LIME_TRIM)
+        lime.box(cx+side*1.73, 23.39, 9.18, .30, .54, .30, LIME_STEP)
 
-    # Crisp pale limestone horizontal stringcourses dividing the 3 Collegiate Gothic stories
-    for ys in (7.1, 10.9, 14.35):
-        lime.box(cx, ys, cz, 51.6, 0.34, 14.0, LIME_TRIM, 1.04, cap_top=True)
+    # Draped flags use a few opaque strips, with the folds and the geometry
+    # of the Taegeukgi baked into the same batches as the masonry.
+    def flag(pole_x, national):
+        def point(u, v, layer=0):
+            return (pole_x+u, 27.77+v-.166*u, 9.18+.085*math.sin(4.15*u)+layer)
+        for i in range(12):
+            a, b = i*.14, (i+1)*.14
+            lime.face([point(a, -.56), point(b, -.56), point(b, .56), point(a, .56)],
+                      0xF2F0E9 if national else 0x193C76)
+        if not national:
+            # Plain school-blue field. Leave the university seal off at this scale.
+            return
+        tilt = math.atan2(2, 3)
+        def polar(r, a, layer=.021):
+            return point(.84+r*math.cos(a), r*math.sin(a), layer)
+        for i in range(24):
+            a = i*math.pi/12-tilt
+            lime.face([point(.84, 0, .021), polar(.28, a), polar(.28, a+math.pi/12)],
+                      0xCD2E3A if i < 12 else 0x0A4787)
+        for sign in (-1, 1):
+            u, v = .84+sign*.14*math.cos(tilt), -sign*.14*math.sin(tilt)
+            for i in range(10):
+                a = i*math.pi/10-tilt+(math.pi if sign < 0 else 0)
+                def edge(t):
+                    return point(u+.14*math.cos(t), v+.14*math.sin(t), .043)
+                lime.face([point(u, v, .043), edge(a), edge(a+math.pi/10)],
+                          0xCD2E3A if sign < 0 else 0x0A4787)
+        for angle, broken in [(math.pi-tilt, ()), (tilt, (0, 2)), (math.pi+tilt, (1,)), (-tilt, (0, 1, 2))]:
+            def mark(radius, offset):
+                return point(.84+radius*math.cos(angle)-offset*math.sin(angle),
+                             radius*math.sin(angle)+offset*math.cos(angle), .028)
+            for i in range(3):
+                r = .421+.070*i
+                bars = [(-.14, -.013), (.013, .14)] if i in broken else [(-.14, .14)]
+                for lo, hi in bars:
+                    slate.face([mark(r, lo), mark(r+.046, lo), mark(r+.046, hi), mark(r, hi)], 0x171719)
 
-    # Rhythmic vertical granite buttresses along the main South & North facades
-    for wx in (-15.8, -10.8, 8.9, 13.9):
-        for sz_b in (cz - 6.85, cz + 6.85):
-            granite.box(wx, y_base, sz_b, 0.92, 11.0, 0.92, GRANITE_BUTT, 1.02, cap_top=True)
+    flag(cx-1.73, True)
+    flag(cx+1.73, False)
 
-    # =========================================================================
-    # 3. STEEPLY PITCHED DARK-SLATE GABLED ROOF, 6 GOTHIC DORMERS & CHIMNEYS
-    # =========================================================================
-    # Main steeply pitched dark-slate gabled roof (y = 14.4..20.5 m)
-    slate.gable_prism_x(cx, cz, y_eave - 0.15, 6.2, 51.8, 14.6, SLATE_DARK, 1.01)
-    slate.box(cx, y_eave + 5.95, cz, 51.6, 0.38, 0.48, SLATE_RIDGE, 1.06, cap_top=True)
-
-    # 6 Sculpted Collegiate Gothic Stone Gabled Dormer Windows on South & 4 on North slope
-    for side, d_xs in ((1.0, (-16.2, -11.4, -7.2, 5.4, 9.6, 14.4)), (-1.0, (-15.0, -9.0, 7.2, 13.2))):
-        for dx in d_xs:
-            dz = cz + side * 4.55
-            granite.box(dx, y_eave + 0.1, dz, 2.15, 2.35, 2.6, GRANITE_MAIN, 1.03, cap_top=False)
-            slate.gable_prism_z(dx, dz, y_eave + 2.40, 1.45, 2.55, 3.1, SLATE_DARK, 1.04)
-            glow.quad_z(dx, y_eave + 0.50, dz + side * 1.35, 1.08, 1.58, DAY_LANTERN, 1.06, facing_pos_z=(side > 0))
-
-    # Twin Collegiate Gothic stone chimney stacks rising proudly through the slate roof
-    for chx in (-18.4, 16.5):
-        granite.box(chx, y_eave + 3.2, cz - 2.6, 1.85, 5.2, 1.65, GRANITE_ASHLAR, 1.02, cap_top=True)
-        lime.box(chx, y_eave + 8.35, cz - 2.6, 2.15, 0.38, 1.95, LIME_TRIM, 1.06, cap_top=True)
-
-    # =========================================================================
-    # 4. COLLEGIATE GOTHIC MULLIONED WINDOWS ACROSS ALL 3 STORIES (SOUTH, NORTH, ENDS)
-    # =========================================================================
-    def add_gothic_window(wx, y0, wz, w, h, on_z=True, sign=1.0, lit=True, detailed=False):
-        if on_z:
-            pos = sign > 0
-            lime.quad_z(wx, y0 - 0.16, wz + sign * 0.10, w + 0.42, h + 0.34, LIME_TRACERY, 1.04, facing_pos_z=pos)
-            (glow if lit else glass).quad_z(wx, y0, wz + sign * 0.17, w, h, DAY_LANTERN if lit else GLASS_GOTHIC, 1.05, facing_pos_z=pos)
-            if detailed:
-                lime.quad_z(wx, y0, wz + sign * 0.23, 0.18, h, LIME_TRACERY, 1.06, facing_pos_z=pos)
-                lime.quad_z(wx, y0 + h * 0.62, wz + sign * 0.23, w, 0.16, LIME_TRACERY, 1.06, facing_pos_z=pos)
-        else:
-            pos = sign > 0
-            lime.quad_x(wx + sign * 0.10, y0 - 0.16, wz, w + 0.42, h + 0.34, LIME_TRACERY, 1.04, facing_pos_x=pos)
-            (glow if lit else glass).quad_x(wx + sign * 0.17, y0, wz, w, h, DAY_LANTERN if lit else GLASS_GOTHIC, 1.05, facing_pos_x=pos)
-            if detailed:
-                lime.quad_x(wx + sign * 0.23, y0, wz, 0.18, h, LIME_TRACERY, 1.06, facing_pos_x=pos)
-
-    # Front South & Rear North main wing windows (3 stories!)
-    win_xs = (-22.6, -13.4, -8.4, 6.5, 11.5, 20.6)
-    for fi, wy in enumerate((4.3, 8.0, 11.7)):
-        for wi, wx in enumerate(win_xs):
-            is_end = abs(wx - cx) > 17.0
-            wz_s = cz + (7.45 if is_end else 6.72)
-            wz_n = cz - (7.15 if is_end else 6.72)
-            ww = 3.2 if is_end else 2.4
-            wh = 2.45 if fi < 2 else 2.15
-            add_gothic_window(wx, wy, wz_s, ww, wh, on_z=True, sign=1.0, lit=(fi != 2 or wi % 2 == 0), detailed=(fi < 2))
-            add_gothic_window(wx, wy, wz_n, ww, wh, on_z=True, sign=-1.0, lit=(fi == 1 or wi % 2 == 1), detailed=False)
-
-    # Gable attic lancet windows & East/West outer end-wall gothic windows
-    for side in (-1.0, 1.0):
-        px = cx + side * 21.6
-        add_gothic_window(px, y_eave + 1.4, cz + 7.35, 1.8, 2.6, on_z=True, sign=1.0, lit=True, detailed=True)
-        add_gothic_window(px, y_eave + 1.4, cz - 7.05, 1.8, 2.6, on_z=True, sign=-1.0, lit=False)
-        ex = cx + side * 26.0
-        for wy in (4.4, 8.1, 11.8):
-            add_gothic_window(ex, wy, cz - 2.6, 2.2, 2.3, on_z=False, sign=side, lit=True)
-            add_gothic_window(ex, wy, cz + 2.8, 2.2, 2.3, on_z=False, sign=side, lit=(wy < 11.0))
-
-    # =========================================================================
-    # 5. ICONIC CENTRAL SQUARE CRENELLATED GOTHIC CLOCK/BELL TOWER (y = 3.4..28.5 m!)
-    #    The centerpiece silhouette of Yonsei University!
-    # =========================================================================
-    tw_w, tw_d = 9.4, 11.0
-    tw_z = cz + 0.65
-    y_tw_top = 26.8
-
-    # Towering square grey-granite central tower shaft rising cleanly above the slate roof
-    granite.box(cx, y_base, tw_z, tw_w, y_tw_top - y_base, tw_d, GRANITE_MAIN, 1.03, cap_top=True)
-
-    # 4 Monumental Corner Stepped Gothic Buttress Turrets rising to 28.6 m!
-    for sx in (-1.0, 1.0):
-        for sz in (-1.0, 1.0):
-            bx = cx + sx * (tw_w * 0.5 - 0.15)
-            bz = tw_z + sz * (tw_d * 0.5 - 0.15)
-            granite.box(bx, y_base, bz, 1.75, 14.5, 1.75, GRANITE_BUTT, 1.02, cap_top=True)
-            granite.box(bx, y_base + 14.5, bz, 1.42, 10.6, 1.42, GRANITE_BUTT, 1.04, cap_top=True)
-            lime.box(bx, y_tw_top + 1.45, bz, 1.56, 0.34, 1.56, LIME_TRACERY, 1.08, cap_top=True)
-
-    # Limestone horizontal belt stringcourses wrapping the Gothic clock tower
-    for yt in (15.2, 20.6, 26.3):
-        lime.box(cx, yt, tw_z, tw_w + 0.7, 0.42, tw_d + 0.7, LIME_TRIM, 1.05, cap_top=True)
-
-    # Authentic Collegiate Gothic Crenellated Battlements (Merlons & Embrasures) crowning all 4 tower sides!
-    for side in (-1.0, 1.0):
-        for mi in range(4):
-            mx = cx - 2.7 + mi * 1.8
-            granite.box(mx, y_tw_top, tw_z + side * (tw_d * 0.5 - 0.35), 1.00, 1.25, 0.75, GRANITE_MAIN, 1.04, cap_top=True)
-        for mi in range(4):
-            mz = tw_z - 3.0 + mi * 2.0
-            granite.box(cx + side * (tw_w * 0.5 - 0.35), y_tw_top, mz, 0.75, 1.25, 1.05, GRANITE_MAIN, 1.04, cap_top=True)
-
-    # Tall Recessed Pointed-Arch Gothic Belfry Lancet Windows on all 4 upper tower faces (y = 21.3..25.4 m)
-    for side in (-1.0, 1.0):
-        for lx_off in (-1.65, 1.65):
-            add_gothic_window(cx + lx_off, 21.3, tw_z + side * (tw_d * 0.5), 1.60, 4.1, on_z=True, sign=side, lit=True, detailed=True)
-        for lz_off in (-1.85, 1.85):
-            add_gothic_window(cx + side * (tw_w * 0.5), 21.3, tw_z + lz_off, 1.65, 4.1, on_z=False, sign=side, lit=True)
-
-    # Mid-Tower Tall Gothic Hall Window (y = 12.1..15.0 m, clearly above portico!) & Iconic Clock Dial (y = 17.9 m)!
-    add_gothic_window(cx, 12.1, tw_z + tw_d * 0.5, 3.4, 2.8, on_z=True, sign=1.0, lit=True, detailed=True)
-    # Circular Limestone Clock Frame + Warm Glowing Clock Dial facing South down Baekyang-ro!
-    z_clk = tw_z + tw_d * 0.5
-    lime.disc_z(cx, 17.9, z_clk + 0.18, 1.78, 14, LIME_TRACERY, 1.06, facing_pos_z=True)
-    glow.disc_z(cx, 17.9, z_clk + 0.28, 1.46, 14, DAY_CLOCK, 1.08, facing_pos_z=True)
-    # Crisp vertical minute hand (12 o'clock) + horizontal hour hand (3 o'clock)!
-    slate.quad_z(cx, 17.86, z_clk + 0.35, 0.15, 1.12, SLATE_DARK, 1.00, facing_pos_z=True)
-    slate.quad_z(cx + 0.44, 17.82, z_clk + 0.35, 0.88, 0.16, SLATE_DARK, 1.00, facing_pos_z=True)
-    lime.disc_z(cx, 17.9, tw_z - tw_d * 0.5 - 0.18, 1.65, 12, LIME_TRACERY, 1.04, facing_pos_z=False)
-    glow.disc_z(cx, 17.9, tw_z - tw_d * 0.5 - 0.28, 1.35, 12, DAY_CLOCK, 1.06, facing_pos_z=False)
-
-    # =========================================================================
-    # 6. PROJECTING COLLEGIATE GOTHIC STONE ENTRY PORTICO (lz = +9.6..+12.8)
-    # =========================================================================
-    pz_port = tw_z + tw_d * 0.5 + 1.45
-    granite.box(cx - 3.3, y_base, pz_port, 2.3, 6.4, 3.0, GRANITE_ASHLAR, 1.03, cap_top=True)
-    granite.box(cx + 3.3, y_base, pz_port, 2.3, 6.4, 3.0, GRANITE_ASHLAR, 1.03, cap_top=True)
-    granite.box(cx, y_base + 4.4, pz_port, 8.9, 2.2, 3.0, GRANITE_MAIN, 1.04, cap_top=True)
-    lime.box(cx, y_base + 6.55, pz_port, 9.3, 0.42, 3.35, LIME_TRIM, 1.06, cap_top=True)
-    lime.box(cx, y_base + 4.05, pz_port + 1.48, 4.6, 0.55, 0.36, LIME_TRACERY, 1.07, cap_top=True)
-    lime.box(cx, y_base + 4.55, pz_port + 1.48, 2.8, 0.48, 0.36, LIME_TRACERY, 1.07, cap_top=True)
-    glass.box(cx, y_base + 0.1, pz_port + 0.65, 4.3, 4.1, 0.32, GLASS_TOWER, 1.02)
-    glow.box(cx, y_base + 0.35, pz_port + 0.82, 3.8, 3.6, 0.22, DAY_LANTERN, 1.10)
-    for mi in range(4):
-        mx = cx - 3.0 + mi * 2.0
-        granite.box(mx, y_base + 6.97, pz_port + 1.25, 0.96, 0.78, 0.55, GRANITE_MAIN, 1.05, cap_top=True)
-
-    # =========================================================================
-    # 7. SCULPTED ORGANIC CLIMBING YONSEI IVY ACCENTS (STRICTLY BETWEEN WINDOWS!)
-    # =========================================================================
-    # Low ground-hugging ivy base ribbons + stepped organic vine tendrils climbing stone buttresses
-    ivy_clusters = [
-        # Outer pavilion corners (strictly clear of windows at -22.6 and +20.6!)
-        (-25.8, y_base, cz + 7.55, 1.6, 2.6, 0.44, IVY_DEEP),
-        (-25.4, y_base + 2.6, cz + 7.55, 1.1, 2.2, 0.38, IVY_RICH),
-        (-19.2, y_base, cz + 7.55, 1.7, 3.2, 0.44, IVY_RICH),
-        (-19.0, y_base + 3.2, cz + 7.55, 1.1, 2.8, 0.38, IVY_LIGHT),
-        # Main South stone buttresses at -15.8, -10.8, +8.9, +13.9 (zero window overlap!)
-        (-15.8, y_base, cz + 7.18, 1.45, 3.6, 0.46, IVY_DEEP),
-        (-15.8, y_base + 3.6, cz + 7.18, 1.00, 3.0, 0.40, IVY_RICH),
-        (-10.8, y_base, cz + 7.18, 1.40, 2.4, 0.46, IVY_RICH),
-        (-10.8, y_base + 2.4, cz + 7.18, 0.92, 2.1, 0.40, IVY_LIGHT),
-        (  8.9, y_base, cz + 7.18, 1.45, 3.4, 0.46, IVY_DEEP),
-        (  8.9, y_base + 3.4, cz + 7.18, 0.95, 2.6, 0.40, IVY_RICH),
-        ( 13.9, y_base, cz + 7.18, 1.45, 4.0, 0.46, IVY_RICH),
-        ( 13.9, y_base + 4.0, cz + 7.18, 0.95, 2.8, 0.40, IVY_LIGHT),
-        ( 17.5, y_base, cz + 7.55, 1.6, 2.8, 0.44, IVY_DEEP),
-        ( 24.0, y_base, cz + 7.55, 1.6, 2.4, 0.44, IVY_RICH),
-        # Portico flanking stone piers
-        (cx - 4.3, y_base, pz_port + 1.42, 1.35, 3.0, 0.42, IVY_RICH),
-        (cx + 4.3, y_base, pz_port + 1.42, 1.35, 2.8, 0.42, IVY_DEEP),
-        # North & side ivy base accents
-        (-26.8, y_base, cz + 0.5, 0.44, 3.4, 4.2, IVY_DEEP),
-        ( 25.0, y_base, cz - 0.5, 0.44, 3.2, 4.0, IVY_RICH),
-    ]
-    for ix, iy, iz, iw, ih, id_, col in ivy_clusters:
-        ivy.box(ix, iy, iz, iw, ih, id_, col, 1.02, cap_top=True)
+    # Recessed entry with individual arch stones and glass double doors.
+    granite.box(cx, 3.36, 11.62, 5.73, 4.32, 2.08, GRANITE_MAIN)
+    slate.quad_z(cx, 3.42, 12.72, 3.45, 2.47, SLATE_DARK)
+    def archpt(i, radius, z):
+        a = math.pi*i/16
+        return (cx+radius*math.cos(a), 5.72+radius*.78*math.sin(a), z)
+    for i in range(16):
+        slate.face([(cx, 5.72, 12.74), archpt(i, 1.75, 12.74), archpt(i+1, 1.75, 12.74)], SLATE_DARK)
+        for low, high, z, col in [(1.76, 2.15, 12.84, LIME_STEP), (2.17, 2.30, 12.89, LIME_TRIM)]:
+            lime.face([archpt(i, low, z), archpt(i, high, z),
+                       archpt(i+.98, high, z), archpt(i+.98, low, z)], col, .98 if i%2 else 1.06)
+    for side in (-1, 1):
+        lime.box(cx+side*2.02, 3.40, 12.71, .56, 2.35, .37, LIME_STEP)
+        lime.box(cx+side*2.02, 5.66, 12.78, .70, .21, .42, LIME_TRIM)
+        slate.box(cx+side*2.50, 5.04, 12.81, .31, .89, .31, SLATE_DARK)
+        glow.box(cx+side*2.50, 5.14, 12.87, .26, .63, .36, 0xE3D3AD)
+        for i in range(3):
+            glass.quad_z(cx+side*.74, 3.75+i*.73, 12.77, 1.31, .64, 0x405164)
+        lime.box(cx+side*.13, 4.32, 12.79, .05, .54, .065, LIME_TRIM)
+    for i in range(-2, 3):
+        glow.quad_z(cx+i*.48, 5.99, 12.76, .40, .74-.10*i*i, DAY_LANTERN)
+    # More, lower treads within the original approach footprint.
+    lime.box(cx, -3., 12.35, 7.86, 6.44, 1.87, LIME_STEP)
+    for i in range(15):
+        top, z = 3.43-.219*(i+1), 13.39+.22*i
+        lime.box(cx, -3., z, 7.84, top+3, .226, LIME_STEP)
+        for side in (-1, 1):
+            granite.box(cx+side*4.19, -3., z, .56, top+3.74, .226, GRANITE_ASHLAR)
+            lime.box(cx+side*4.19, top+.74, z, .67, .14, .229, LIME_TRIM)
 
 
 def main():
@@ -506,6 +431,11 @@ def main():
                             emissive_rgb=(1.00, 0.80, 0.44), emissive_strength=1.90)
 
     build_yonsei_underwood(granite, lime, slate, ivy, glass, glow)
+
+    import sys
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from yonsei_quad import build_quad
+    build_quad(granite, lime, slate, ivy, glass, glow)
 
     objs = [b.to_object() for b in (granite, lime, slate, ivy, glass, glow)]
     total_tris = sum(len(o.data.polygons) for o in objs)

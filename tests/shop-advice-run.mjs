@@ -2,19 +2,25 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as THREE from 'three';
+import { buildInterior } from '../public/interact/interiors.js';
 import { createCityInteract } from '../public/interact/city-interact.js';
+import { atMealDoor, tableCompanion } from '../public/npc/bond-greeting.js';
 
 const element = () => ({
   ownerDocument: globalThis.document, children: [], classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
   style: {}, dataset: {}, clientWidth: 360, clientHeight: 480, getContext: () => null,
-  appendChild(el) { this.children.push(el); el.parentNode = this; }, append() {}, prepend() {},
+  appendChild(el) { this.children.push(el); el.parentNode = this; }, append(...items) { for (const item of items) { item.remove(); this.appendChild(item); } }, prepend() {},
   remove() { if (this.parentNode) this.parentNode.children = this.parentNode.children.filter(e => e !== this); this.parentNode = null; },
   set innerHTML(v) { for (const el of [...this.children]) el.remove(); },
-  get firstChild() { return this.children[0]; }, addEventListener() {}, setAttribute() {},
+  get firstChild() { return this.children[0]; }, addEventListener() {},
+  setAttribute(key, value) { this[key] = value; },
+  querySelectorAll(selector) {
+    assert.equal(selector, '[aria-pressed]');
+    return this.children.filter(row => 'aria-pressed' in row);
+  },
 });
 const D = globalThis.document = { baseURI: new URL('../public/', import.meta.url).href, defaultView: globalThis, createElement: element, body: element(), head: element(), getElementById: () => null, addEventListener() {}, removeEventListener() {} };
-Object.assign(globalThis, { window: globalThis, location: { search: '' }, addEventListener() {}, dispatchEvent() {}, fetch: async url => new Response(fs.readFileSync(url)), requestAnimationFrame() {}, cancelAnimationFrame() {} });
-globalThis.__game = { hour: 12, weekday: 3 };
+Object.assign(globalThis, { window: globalThis, innerWidth: 360, innerHeight: 480, location: { search: '' }, addEventListener() {}, dispatchEvent() {}, fetch: async url => new Response(fs.readFileSync(url)), requestAnimationFrame() {}, cancelAnimationFrame() {} });
 globalThis.__game = { hour: 14, weekday: 3 };
 const J = JSON.parse(fs.readFileSync(new URL('../public/data/city-interact.json', import.meta.url)));
 const st = { mode: 'walk', pos: new THREE.Vector3(), camYaw: 0, camPitch: 0, yaw: 0 };
@@ -22,10 +28,451 @@ const toasts = [], wallet = { stats: () => ({ won: 1e5 }), addWon() {} };
 let gu = '마포구';
 let worker = null;
 let wxNow = { mode: 'clear' };
-const openPanel = () => createCityInteract({ THREE, st, keys: new Set(), camera: new THREE.PerspectiveCamera(), scene: new THREE.Scene(), velVec: new THREE.Vector3(), getPerson: () => new THREE.Group(), heightAt: () => 0, env: { tod: 'noon' }, npc: () => worker, toast: t => toasts.push(t), toLL: () => [37.5, 127], guAt: () => gu, quests: async () => wallet, traffic: () => ({ agents: [] }), streamer: { nearestRoad: () => null }, subway: () => ({ toggleModal() {} }), weather: () => wxNow });
-const ci = await openPanel();
+const openPanel = (sido = null, keys = new Set(), scene = new THREE.Scene()) => createCityInteract({ THREE, st, keys, camera: new THREE.PerspectiveCamera(), scene, velVec: new THREE.Vector3(), getPerson: () => new THREE.Group(), heightAt: () => 0, env: { tod: 'noon' }, npc: () => worker, toast: t => toasts.push(t), toLL: () => [37.5, 127], guAt: () => gu, quests: async () => wallet, traffic: () => ({ agents: [], regional: !!sido }), streamer: { nearestRoad: () => null, korea: { detectRegion: () => ({ sido }) } }, subway: () => ({ toggleModal() {} }), weather: () => wxNow });
+const keys = new Set(), ci = await openPanel(null, keys);
 const all = (cls, el = D.body) => el.children.flatMap(e => e.className === cls ? [e] : all(cls, e));
-const press = async c => { await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, ...c }); const rows = all('ci-row'); assert.ok(rows.length, 'rows ' + c.name); await rows[0].onclick(); return toasts.at(-1); };
+// A paid row selects an item. Only the footer button commits the purchase.
+function pay(row) {
+  const card = row.parentNode.parentNode;
+  const [confirm] = all('ci-confirm', card);
+  row.onclick();
+  assert.equal(row['aria-pressed'], 'true');
+  assert.equal(confirm.hidden, false);
+  return confirm.onclick();
+}
+const press = async c => { await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, ...c }); const rows = all('ci-row'); assert.ok(rows.length, 'rows ' + c.name); await ('aria-pressed' in rows[0] ? pay(rows[0]) : rows[0].onclick()); return toasts.at(-1); };
+// 영업 시각, 배치, 지갑의 비동기 결과를 실제 E 키 경로로 함께 확인한다.
+{
+  const scene = new THREE.Scene(), old = wallet.addWon, paid = [], receipts = [];
+  const stall = new THREE.InstancedMesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial(), 1);
+  stall.name = 'market-stall-awning';
+  stall.setMatrixAt(0, new THREE.Matrix4().makeTranslation(592, 38, 426));
+  scene.add(stall);
+  const panel = await openPanel(null,new Set(),scene);
+  wallet.addWon = n => paid.push(n);
+  worker = { life: { n: { age: 28 }, manual: (...args) => receipts.push(args) } };
+  const scan = h => { __game.hour = h; panel.update(.2); return panel.current?.kind; };
+  st.pos.set(592,38,427); __game.month = 7;
+  assert.equal(scan(14),undefined); assert.equal(scan(16),'street');
+  st.pos.y = 48; assert.equal(scan(16),undefined);
+  st.pos.y = 38;
+  for (const change of ['close','hide','leave','cancel','order']) {
+    assert.equal(scan(22.5),'street'); assert.ok(panel.use());
+    assert.ok(all('ci-sub').some(p => p.textContent.includes('16:00') && p.textContent.includes('23:00')));
+    const row = all('ci-row')[0];
+    assert.equal(row.children[0].textContent, '떡볶이');
+    const pending = [pay(row),pay(row)];
+    if (change === 'close') __game.hour = 23;
+    if (change === 'hide') stall.visible = false;
+    if (change === 'leave') st.pos.x += 10;
+    if (change === 'cancel') panel.close();
+    await Promise.all(pending);
+    assert.equal(panel.open,false);
+    if (change !== 'order') assert.deepEqual([paid,receipts],[[],[]]);
+    stall.visible = true; st.pos.x = 592;
+  }
+  assert.deepEqual(paid,[-4000]); assert.deepEqual(receipts,[['street',['떡볶이'],J.t.stallFood,4000]]); // 12차: 낸 값도 일과 완료에 넘긴다 (life-pay)
+  assert.equal(scan(23),undefined);
+  stall.name = 'hanriver-ramen-kiosk';
+  const river = await openPanel(null,new Set(),scene);
+  river.update(.2); assert.equal(river.current.kind,'ramen');
+  stall.geometry.dispose(); stall.material.dispose(); stall.dispose();
+  wallet.addWon = old; worker = null; st.pos.set(0,0,0);
+  delete __game.month; __game.hour = 14; toasts.length = 0;
+}
+// A sign on the far side of the pavement must yield to a newly
+// loaded counter. Its vendor's side never captures the shop prompt.
+{
+  const scene = new THREE.Scene();
+  const street = await openPanel(null,new Set(),scene);
+  const row = {kind:'shop',sk:'info',x:570,z:318,r:5,name:'가게',label:'가게',icon:''};
+  street.register({ near(x,z,out) { out.push({...row,d:Math.hypot(x-row.x,z-row.z)}); } });
+  const node = new THREE.Object3D();
+  node.name = 'myeongdong-central'; node.count = 1;
+  node.instanceMatrix = {array:new THREE.Matrix4().makeRotationY(Math.PI/2).setPosition(573,0,318).elements};
+  const at = x => { st.pos.set(x,0,318); street.update(.2); return street.current?.kind; };
+  __game.hour = 18;
+  assert.equal(at(574.2),'shop');
+  scene.userData.myeongdongStalls = () => node;
+  assert.equal(at(574.2),'street');
+  assert.equal(at(571.9),'shop');
+  assert.equal(at(574.2),'street');
+  delete scene.userData.myeongdongStalls;
+  assert.equal(at(574.2),'shop');
+  __game.hour = 14; st.pos.set(0,0,0);
+}
+// 첫날 밤에 고른 간식과 이튿날 친구와 다시 찾은 같은 매대. 실내 합석 기록은 별개다.
+{
+  const scene = new THREE.Scene(), panel = await openPanel(null,new Set(),scene);
+  const node = Object.assign(new THREE.Object3D(),{name:'myeongdong-central',count:1});
+  scene.userData.myeongdongStalls = () => node;
+  const saved = { timer:setTimeout, now:Date.now, add:wallet.addWon };
+  const store = new Map(), key = 'seoulworld-rpg.life.v1', serve = [], paid = [];
+  const owner = {n:{uuid:'me1',age:31},done:new Set()}, other = {n:{uuid:'other'}};
+  let button, reads = 0;
+  Object.defineProperty(all('ci-prompt').at(-1), 'innerHTML', { set:value => { button = value; } });
+  const approach = (x=573) => {
+    node.instanceMatrix = {array:new THREE.Matrix4().makeRotationY(Math.PI/2).setPosition(x,0,318).elements};
+    st.pos.set(x+1.2,0,318); panel.update(.2);
+    assert.equal(panel.current?.kind,'street');
+    return button;
+  };
+  const visit = x => {
+    approach(x); assert.ok(panel.use());
+    assert.ok(all('ci-sub').some(p => p.textContent.includes('추정')));
+    return all('ci-row').map(r => r.children[0].textContent);
+  };
+  const leave = () => { const msg = all('ci-sub')[0].textContent; panel.close(); return msg; };
+  let now = Date.UTC(2026,6,15,11);
+  try {
+    Date.now = () => now;
+    globalThis.setTimeout = (f,ms) => ms === 1500 ? serve.push(f) : queueMicrotask(f);
+    globalThis.localStorage = { getItem(k) { if (k===key) reads++; return store.get(k); }, setItem:(k,v)=>store.set(k,v) };
+    __game.manifest = {worldId:'seoul-world'}; __game.hour = 20; __game.month = 7;
+    const calls = [];
+    worker = {life:owner, greetStall(c) {
+      calls.push([worker.life.n.uuid,__game.manifest.worldId,c.x,c.z]);
+      return calls.length > 1; // busy on the first scan
+    }};
+    wallet.addWon = n => paid.push(n);
+    assert.deepEqual(visit(),['떡볶이','어묵 꼬치','찐 옥수수']);
+    const skew = all('ci-row')[1];
+    await Promise.all([pay(skew),pay(skew)]);
+    assert.deepEqual(paid,[-1000]); assert.equal(panel.beforeBody(),false);
+    const { recentSpend } = await import('../public/lib/spend-log.js');
+    assert.deepEqual(recentSpend().map(r => r.slice(2)),[['명동8길 어묵 꼬치',1000]]);
+    assert.ok(!store.has(key));
+    assert.match(approach(),/노점에서 사 먹기/);
+    serve.shift()();
+    assert.match(approach(),/어묵 꼬치 먹던 노점/);
+    const before = reads;
+    for (let i=0; i<8; i++) assert.match(approach(),/어묵 꼬치 먹던 노점/);
+    assert.match(approach(582),/노점에서 사 먹기/);
+    assert.equal(reads,before,'standing or passing another stall must not poll storage');
+    const state = JSON.parse(store.get(key));
+    assert.equal(state.stallOrders[0][1],'어묵 꼬치');
+    __game.life = {state:{}};
+    assert.match(approach(),/노점에서 사 먹기/,'live inventory replaces the earlier snapshot');
+    __game.life = {state};
+    now += 86400000; __game.weekday = 4;
+    assert.equal(visit(582)[0],'떡볶이'); leave();
+    worker.life = other; assert.equal(visit()[0],'떡볶이'); leave();
+    assert.match(approach(),/노점에서 사 먹기/);
+    worker.life = owner; __game.manifest.worldId = 'other';
+    assert.match(approach(),/노점에서 사 먹기/);
+    assert.equal(visit()[0],'떡볶이'); leave(); __game.manifest.worldId = 'seoul-world';
+    assert.match(approach(),/어묵 꼬치 먹던 노점/);
+    assert.deepEqual(paid,[-1000],'recognizing a stall is not a purchase');
+    assert.equal(visit()[0],'어묵 꼬치');
+    assert.equal(all('ci-row')[0].children[1].textContent,(1000).toLocaleString()+'원');
+    assert.equal(leave(),'지난번처럼 어묵 꼬치 드릴까요?');
+    // Standing by the counter, changing bodies, or trying another world is not a return.
+    assert.deepEqual(calls,[]);
+    approach(582); __game.hour = 21.5;
+    approach(); assert.equal(calls.length,1);
+    approach(); assert.equal(calls.length,2);
+    st.pos.set(576.9,0,318); panel.update(.2);
+    assert.equal(panel.current,null);
+    for (let i=0;i<6;i++) { visit(); leave(); }
+    assert.deepEqual(calls,Array(2).fill(['me1','seoul-world',573,318]));
+    assert.deepEqual(paid,[-1000]);
+    __game.hour = 20;
+    const w = owner.lastWalk = {id:'p',at:now,body:owner.n.uuid,day:owner.done,start:19,end:21,revision:3};
+    const friend = {npc:{uuid:'p',age:35,anchors:{home:{}},plan:[[]]},activity:'social_chat',x:574,z:319,y:0,shared:w};
+    const bond = {friends:true,at:now,revision:3};
+    worker.takeCompanion = (c,preview) => {
+      assert.equal(preview,true);
+      if (atMealDoor(w,friend,c)) return tableCompanion(owner,friend,bond,now,20,st,{});
+    };
+    visit(); assert.equal(leave(),'같이 오셨네요. 지난번에 드신 어묵 꼬치도 있어요.');
+    assert.ok(!w.entered && !state.dining && !state.autoOrders);
+    w.request = {}; visit(); assert.ok(!leave().includes('같이')); delete w.request;
+    friend.x += 4; visit(); assert.ok(!leave().includes('같이')); friend.x -= 4;
+    now += 30001; visit(); assert.ok(!leave().includes('같이'));
+    // A failed order should mention a real dish the guest can afford.
+    // Neither the accepted menu order nor the remembered dish may change.
+    const stats = wallet.stats, balanceBefore = paid.slice();
+    try {
+      const options = visit(), hours = all('ci-sub')[1].textContent;
+      let funds = 1000;
+      wallet.stats = () => ({won:funds});
+      await pay(all('ci-row')[1]);
+      assert.deepEqual(all('ci-sub').map(p=>p.textContent), [(3000).toLocaleString()+'원이 더 필요해요. 어묵 꼬치 어떠세요?', hours]);
+      assert.deepEqual(all('ci-row').map(r=>r.children[0].textContent), options);
+      funds = 0;
+      await pay(all('ci-row')[0]);
+      assert.deepEqual(all('ci-sub').map(p=>p.textContent), ['이 주문에는 '+(1000).toLocaleString()+'원이 더 필요해요.', hours]);
+      assert.deepEqual(paid, balanceBefore);
+      assert.equal(serve.length,0);
+      assert.equal(state.stallOrders[0][1],'어묵 꼬치');
+    } finally { wallet.stats = stats; panel.close(); }
+    visit(); wallet.addWon = () => false; await pay(all('ci-row')[1]); panel.close();
+    assert.ok(!serve.length); assert.equal(state.stallOrders[0][1],'어묵 꼬치');
+    wallet.addWon = n => paid.push(n);
+    visit(); await pay(all('ci-row')[1]); worker.life = other; serve.shift()(); worker.life = owner;
+    assert.equal(state.stallOrders[0][1],'어묵 꼬치');
+    visit(); await pay(all('ci-row')[2]); serve.shift()();
+    assert.equal(state.stallOrders.length,1); assert.equal(state.stallOrders[0][1],'찐 옥수수');
+    assert.match(approach(),/찐 옥수수 먹던 노점/);
+    now = Date.UTC(2026,11,16,11); __game.month = 12; __game.weekday = 3;
+    assert.match(approach(),/노점에서 사 먹기/);
+    approach(582);
+    const winter = visit();
+    assert.equal(calls.length,2,'no cue for a dish which has left the menu');
+    assert.equal(winter[0],'떡볶이'); assert.ok(!winter.includes('찐 옥수수'));
+    assert.ok(!leave().includes('지난번'));
+  } finally {
+    panel.close(); worker = null; st.pos.set(0,0,0);
+    delete __game.manifest; delete __game.life; delete __game.month; __game.hour = 14; __game.weekday = 3;
+    Date.now = saved.now; globalThis.setTimeout = saved.timer; wallet.addWon = saved.add;
+    delete globalThis.localStorage; toasts.length = 0;
+  }
+}
+// Read the actual interaction rows at a fixed open hour. A dental or
+// traditional clinic must not be given a general clinic's vaccinations.
+{
+  const saved=Date.now;
+  try {
+    Date.now=()=>Date.UTC(2026,11,16,5);
+    for(const [name,kind] of [['경희한의원','kmed'], ['서울치과의원','dent'], ['연세내과의원','hosp']]) {
+      await ci.run({kind:'shop', sk:'hosp', inRoom:true, x:-8.7, z:19.7, name, cat:2, icon:'🏥'});
+      const rows=all('ci-row').map(row=>row.children[0].textContent);
+      assert.ok(rows.includes(J.menu[kind][0][0]), name+' '+rows);
+      for (const other of ['kmed','dent','hosp']) if (other!==kind) {
+        for (const [service] of J.menu[other]) assert.ok(!rows.includes(service),name+' '+service);
+      }
+      if (kind==='dent') assert.ok(rows.includes(J.menu.dent[1][0]));
+    }
+  } finally { ci.close(); Date.now=saved; }
+}
+// 실제 계산대 카드와 결제 금액. 지갑 한 번으로 같은 업종의 가게를 바꿔도 메뉴와 값이 남지 않는다.
+{
+  // 선불 주문의 실제 1.5초 대기가 아래 실내 정산 시계와 섞이지 않게 한다.
+  const counter = await openPanel(), regional = await openPanel('전북'), prior = wallet.addWon;
+  const paid = [], receipts = [];
+  worker = { life: { n: { age: 28 }, manual: (...args) => receipts.push(args.slice(0, 3)) } };
+  wallet.addWon = n => paid.push(n);
+  for (const [shop, name, dish, price] of [[counter, '와플샵', '사과잼 와플', 3200], [counter, '장수왕만두', '고기만두', 5500],
+    [regional, '장수왕만두', '고기만두', 4800], [counter, '은행골', '모둠초밥', 14000], [counter, '동네식당', J.meal.food[0], J.meal.food[1]]]) {
+    await shop.run({ kind: 'shop', sk: 'food', name, x: 0, z: 0, cat: 0, icon: '🍚', inRoom: true });
+    const row = all('ci-row')[0];
+    assert.equal(row.children[0].textContent, dish);
+    assert.equal(row.children[1].textContent, price.toLocaleString() + '원');
+    assert.ok(all('ci-sub').some(el => el.textContent.includes('추정')));
+    await Promise.all([pay(row), pay(row)]);
+    assert.deepEqual(paid.splice(0), [-price]);
+    assert.deepEqual(receipts.splice(0), [['food', [dish], name]]);
+  }
+  // 앉아서 주문한 뒤 계산대에 들르지 않고 퇴장해도 지갑과 시민 기억에 같은 상호가 남는다.
+  const saved = { now: Date.now, timer: setTimeout, create: D.createElement }, store = new Map();
+  const context = new Proxy({ measureText: () => ({ width: 20 }) }, { get: (o,k) => o[k] ?? (() => {}) });
+  D.createElement = () => Object.assign(element(), { getContext: () => context });
+  globalThis.localStorage = { getItem: k => store.get(k), setItem: (k,v) => store.set(k,v) };
+  globalThis.ResizeObserver = class { observe() {} };
+  globalThis.getComputedStyle = () => ({ getPropertyValue: () => '' });
+  globalThis.setTimeout = f => queueMicrotask(f);
+  Date.now = () => Date.UTC(2026,11,16,5);
+  const c = { kind: 'shop', sk: 'food', name: '와플샵', x: 0, z: 0, cat: 0, icon: '🍚' };
+  // Entering waits for modules and a fade. A later possession or warp takes precedence.
+  for (const swap of [true, false]) {
+    const priorWorker = worker;
+    const request = ci.run(c);
+    if (swap) { ci.beforeBody(); worker = { life: { n: { uuid: 'another', age: 32 } } }; }
+    else st.pos.x = 45;
+    await request;
+    assert.ok(!ci.inside && st.pos.x === (swap ? 0 : 45), swap ? 'stale shop after possession' : 'stale shop after warp');
+    st.pos.x = 0; worker = priorWorker;
+  }
+  const { recentSpend } = await import('../public/lib/spend-log.js');
+  for (const counter of [false, true]) {
+    await ci.run(c);
+    assert.ok(ci.inside);
+    ci.run({ kind: 'seat', x: -.35, z: -2.75, yaw: Math.PI, y: 0, seatHeight: .47 });
+    await ci.run({ ...c, inRoom: true });
+    const order = all('ci-row')[1];
+    assert.equal(order.children[0].textContent, '생크림 와플');
+    await pay(order);
+    assert.equal(paid.length, 0);
+    let pending;
+    if (counter) {
+      keys.add('KeyW'); st.seat(1 / 60); keys.clear();
+      await ci.run({ ...c, inRoom: true });
+      pending = pay(all('ci-row')[0]);
+    }
+    ci.exitRoom(); ci.exitRoom();
+    await pending;
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(paid.splice(0), [-3800]);
+    assert.deepEqual(receipts.splice(0), [['food', ['생크림 와플'], c.name]]);
+    assert.deepEqual(recentSpend().map(r => r.slice(2)), [[c.name, 3800]]);
+    store.clear();
+  }
+  // 실제 직원이 있는 카페. 선불 직후 영수증만으로 자리를 기억하지 않고, 마실 때까지 앉아 있어야 한다.
+  const cafe = { ...c, sk: 'cafe', name: '메가MGC커피', x: -2342.3, z: 9403, icon: '☕' };
+  // Use the left chair nearest the entrance for this storefront's layout.
+  // A position from the former fixed plan can be empty floor.
+  const room = buildInterior(THREE, 'cafe', cafe.name, J.menu.cafe, cafe.sk, { shop: cafe, real: true });
+  const [sx, sz, yaw, seatHeight] = room.seats.filter(([x]) => x < room.door[0] - .5).sort((a,b) => b[1]-a[1])[0];
+  room.dispose();
+  const G = globalThis.__game;
+  let savedSeat, serve;
+  G.life = { state: {}, save() { savedSeat = JSON.stringify(this.state); } };
+  worker = { life: { n: { uuid: 'visitor', age: 28 } }, meshes: [new THREE.Group()], pool: () => [{ uuid: 'counter', age: 28 }] };
+  for (const receive of [false, true]) {
+    await ci.run(cafe);
+    const [ox, y, oz] = ci.people().o;
+    ci.run({ kind: 'seat', x: ox + sx, z: oz + sz, yaw, y, seatHeight });
+    await ci.run({ ...cafe, inRoom: true });
+    globalThis.setTimeout = (f, ms) => ms === 1500 ? (serve = f) : queueMicrotask(f);
+    await pay(all('ci-row')[0]);
+    assert.deepEqual(paid.splice(0), [-3500]); assert.equal(savedSeat, undefined);
+    if (!receive) { keys.add('KeyW'); st.seat(1 / 60); keys.clear(); }
+    assert.equal(ci.beforeBody(), false, 'give the drink to the payer first');
+    serve(); ci.exitRoom(); assert.notEqual(ci.beforeBody(), false);
+    assert.equal(!!savedSeat, receive);
+  }
+  G.life.state = JSON.parse(savedSeat);
+  assert.deepEqual(G.life.state.dining[0].slice(1,4), [sx, sz, yaw]);
+  await ci.run(cafe);
+  assert.equal(toasts.at(-1), J.t.oldSeatLeft);
+  ci.exitRoom();
+  // Loading a pre-refit receipt should lead to the corresponding chair.
+  G.life.state.dining[0].splice(1,3,-1.75,2.2,-Math.PI/2);
+  toasts.length = 0;
+  await ci.run(cafe);
+  assert.equal(toasts.at(-1), J.t.oldSeatLeft);
+  ci.exitRoom();
+  // 후불 식당에서 받았으면 나갈 때 기억한다. 다시 들어가 먼저 스친 옆자리 문구에 묶이지 않아야 한다.
+  globalThis.setTimeout = f => queueMicrotask(f);
+  await ci.run(c);
+  const [ox, y, oz] = ci.people().o;
+  ci.run({ kind: 'seat', x: ox - 3.25, z: oz + 4.1, yaw: Math.PI, y, seatHeight: .47 });
+  worker.life.manual = (...args) => receipts.push(args.slice(0, 3));
+  await ci.run({ ...c, inRoom: true }); await pay(all('ci-row')[1]);
+  assert.equal(ci.beforeBody(), false); assert.equal(toasts.at(-1), J.t.waitMeal);
+  for (let i = 0; i < 350; i++) { st.seat(.2); if (i % 5 === 0) await new Promise(r => setImmediate(r)); }
+  assert.equal(JSON.parse(savedSeat).dining.length, 1);
+  ci.update(.2); assert.ok(ci.current?.inRoom);
+  const oldSpends = recentSpend(), priorStats = wallet.stats;
+  wallet.then = (_, reject) => reject(new Error('wallet offline'));
+  assert.equal(await ci.beforeBody(), false); delete wallet.then;
+  assert.equal(toasts.at(-1), J.t.payUnavailable);
+  wallet.stats = () => ({ won: 500 });
+  assert.equal(await ci.beforeBody(), false); wallet.stats = priorStats;
+  assert.deepEqual([paid, receipts, recentSpend()], [[], [], oldSpends]);
+  assert.equal(JSON.parse(savedSeat).dining.length, 1);
+  const a = ci.beforeBody(), b = ci.beforeBody();
+  ci.exitRoom(); assert.deepEqual(await Promise.all([a, b, ci.beforeBody()]), [true, true, true]);
+  assert.deepEqual(receipts.splice(0), [['food', ['생크림 와플'], c.name]]);
+  assert.equal(recentSpend().length, oldSpends.length + 1);
+  assert.equal(ci.current, null, 'cannot re-open an indoor order just after stepping outside');
+  assert.deepEqual(paid.splice(0), [-3800]);
+  G.life.state = JSON.parse(savedSeat);
+  assert.equal(G.life.state.dining.length, 2);
+  // Approach with the original outdoor camera facing directly out of the shop.
+  Object.assign(st, { camYaw: 3.0165, camPitch: .28, camDist: 7, yaw: 6.1581 });
+  const view = () => [st.camYaw, st.camPitch, st.camDist, st.yaw, ...st.pos.toArray()];
+  const before = view();
+  await ci.run(c);
+  assert.equal(st.camYaw, 0);
+  assert.equal(st.yaw, Math.PI);
+  assert.ok(st.camDist > 1.7 && st.camDist < 3, 'camera stays inside the front wall');
+  const [rx, , rz] = ci.people().o;
+  const lookup = D.getElementById, prompt = all('ci-prompt')[0];
+  for (const folded of [false, true]) {
+    D.getElementById = id => id === 'ci-ui' ? { classList: { contains: cls => folded && cls === 'mini' } } : lookup(id);
+    ci.update(.2);
+    assert.equal(ci.current?.kind, 'exit');
+    assert.equal(prompt.style.display, folded ? 'block' : 'none', 'no second free exit next to the dock');
+  }
+  D.getElementById = lookup;
+  // The first frame now starts 55 cm further into the room. Walk back to the
+  // same cross aisle behind the chairs, then pass the neighbouring seat.
+  for (const [k, n] of [['KeyS', 7], ['KeyA', 15]]) {
+    keys.add(k);
+    for (let i = 0; i < n; i++) { st.seat(.1); ci.update(.1); }
+    keys.clear();
+    if (k === 'KeyS') assert.ok(st.pos.z - rz > 4.4 && st.pos.z - rz < 4.65, 'clear of the chair backs');
+  }
+  assert.ok(Math.abs(st.pos.x - rx + 3.3) < .01, 'walked to the remembered seat');
+  ci.update(.2);
+  assert.equal(ci.current.label, J.t.sitAgain); ci.use(); st.seat(.1);
+  assert.ok(Math.abs(st.pos.x - ci.people().o[0] + 3.25) < .001);
+  assert.ok(Math.abs(st.pos.z - rz - 4.1) < .001);
+  // A real main returns once at the top. A second tap appends to the same bill.
+  const menu = async () => { await ci.run({ ...c, inRoom:true }); return all('ci-row'); };
+  const usual = await menu();
+  assert.equal(usual[0].children[0].textContent,'생크림 와플');
+  assert.equal(usual.filter(row => row.children[0].textContent === '생크림 와플').length,1);
+  assert.equal(usual[0].children[1].textContent,'3,800원');
+  assert.ok(all('ci-sub')[0].textContent.includes('생크림 와플'));
+  wallet.stats = () => ({ won: 3500 });
+  await pay(usual[0]);
+  assert.ok(ci.open, 'unaffordable order stays at the menu');
+  assert.equal(ci.beforeBody(), undefined);
+  assert.match(toasts.at(-1), /3,800/);
+  await pay(all('ci-row').find(row => row.children[0].textContent === '사과잼 와플'));
+  wallet.stats = () => ({ won: 6000 });
+  const more = await menu();
+  assert.equal(more[0].children[0].textContent,'생크림 와플');
+  assert.ok(!all('ci-sub').some(row => row.textContent.includes('생크림 와플')));
+  await pay(more[0]);
+  assert.match(toasts.at(-1), /7,000/, 'include the first order when checking funds');
+  wallet.stats = priorStats;
+  ci.exitRoom();
+  await new Promise(r => setImmediate(r));
+  assert.equal(toasts.at(-1),J.t.tabSkipped);
+  assert.deepEqual([paid,receipts],[[],[]], 'no meal receipt for an unserved order');
+
+  await ci.run(c);
+  ci.run({kind:'seat',x:ox-3.25,z:oz+4.1,yaw:Math.PI,y,seatHeight:.47});
+  const order = (await menu()).find(row => row.children[0].textContent === '사과잼 와플');
+  await Promise.all([pay(order), pay(order)]);
+  for (let i=0; i<350; i++) { st.seat(.2); if (!(i%5)) await new Promise(r=>setImmediate(r)); }
+  await pay((await menu()).find(row => row.children[0].textContent === '생크림 와플'));
+  ci.exitRoom();
+  await ci.beforeBody();
+  assert.deepEqual(paid.splice(0),[-3200]);
+  assert.deepEqual(receipts.splice(0),[['food',['사과잼 와플'],c.name]]);
+  assert.equal(JSON.parse(savedSeat).dining[0][4],'사과잼 와플');
+  G.life.state.dining[0][4] = '동지 팥죽';
+  await ci.run(c);
+  ci.run({kind:'seat',x:ox-3.25,z:oz+4.1,yaw:Math.PI,y,seatHeight:.47});
+  await menu();
+  assert.ok(!all('ci-sub').some(row=>row.textContent.includes('동지 팥죽')), 'never suggest an unavailable dish');
+  ci.exitRoom();
+  // 명동의 실제 음식명 간판으로 다른 메뉴를 고른 뒤, 저장을 다시 읽고 첫 줄과 가격을 확인한다.
+  const restaurant = { ...c, name: '오다리집간장게장', x: 549.8, z: 512 };
+  const rest = buildInterior(THREE, 'rest', restaurant.name, J.menu.rest, restaurant.sk, { real: true, shop: restaurant });
+  const [x0,z0,turn,high] = rest.seats[0];
+  rest.dispose();
+  for (const back of [false,true]) {
+    if (back) G.life.state = JSON.parse(savedSeat);
+    await ci.run(restaurant);
+    const [px,py,pz] = ci.people().o;
+    ci.run({kind:'seat', x:px+x0, z:pz+z0, yaw:turn, y:py, seatHeight:high});
+    await ci.run({...restaurant, inRoom:true});
+    const rows = all('ci-row');
+    assert.equal(rows[0].children[0].textContent, back ? '양념게장 정식' : '간장게장 정식');
+    if (back) {
+      assert.equal(rows[0].children[1].textContent,'23,000원');
+      assert.ok(all('ci-sub')[0].textContent.includes('양념게장 정식'));
+    } else {
+      await pay(rows[1]);
+      for (let i=0; i<350; i++) { st.seat(.2); if (!(i%5)) await new Promise(r=>setImmediate(r)); }
+    }
+    ci.exitRoom();
+    await ci.beforeBody();
+    assert.deepEqual(paid.splice(0),back ? [] : [-23000]);
+    assert.deepEqual(receipts.splice(0),back ? [] : [['food',['양념게장 정식'],restaurant.name]]);
+    assert.equal(JSON.parse(savedSeat).dining[0][4],'양념게장 정식');
+  }
+  delete G.life;
+  assert.deepEqual(view(), before, 'exit restores the street camera, heading and coordinates');
+  Date.now = saved.now; globalThis.setTimeout = saved.timer; D.createElement = saved.create;
+  delete globalThis.ResizeObserver; delete globalThis.getComputedStyle; delete globalThis.localStorage;
+  wallet.addWon = prior; worker = null;
+}
 assert.match(await press({ sk: 'realty', name: '신촌부동산', cat: 4, icon: '🏠' }), /약 64만 원/);
 gu = '강남구'; assert.match(await press({ sk: 'realty', name: '역삼부동산', cat: 4, icon: '🏠' }), /약 93만 원/);
 await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, sk: 'realty', name: '역삼부동산', cat: 4, icon: '🏠' }); await all('ci-row')[1].onclick(); assert.equal(toasts.at(-1), J.t.realtyTip); // 계약 전 확인(등기부, 반환보증, 전입신고)
@@ -81,7 +528,7 @@ await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, sk: 'photo', name: '명성�
   const r0 = all('ci-row'); assert.match(r0[0].children[0].textContent, /당첨 확인 \(1게임\)/);
   await r0[0].onclick(); assert.match(toasts.at(-1), /꽝|당첨/);
   assert.equal(JSON.parse(mem['seoulworld-rpg.lotto.v1']).length, 0);
-  await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, ...lot }); await all('ci-row')[0].onclick();
+  await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, ...lot }); await pay(all('ci-row')[0]);
   assert.equal(toasts.at(-1), J.t.lottoStop);
   Date.now = realNow; delete globalThis.localStorage;
 }
@@ -98,7 +545,7 @@ await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, sk: 'photo', name: '명성�
   globalThis.setTimeout0 = globalThis.setTimeout; const later = []; globalThis.setTimeout = (f, ms) => (ms === 1500 ? later.push(f) : globalThis.setTimeout0(f, ms), 0);
   st.car = { hp: 100, fuel: 10, tank: 50 }; // 연료통 10 L(app-ext/fleet.js FUEL): 5만 원어치가 다 들어감
   await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, sk: 'fuel', inRoom: true, name: 'OO주유소', cat: 4, icon: '⛽' });
-  await all('ci-row').find(r => r.children.some(c => c.textContent.includes('주유 5만원어치'))).onclick(); later.forEach(f => f()); globalThis.setTimeout = globalThis.setTimeout0;
+  await pay(all('ci-row').find(r => r.children.some(c => c.textContent.includes('주유 5만원어치')))); later.forEach(f => f()); globalThis.setTimeout = globalThis.setTimeout0;
   const l = (J.menu.fuel[0][1] / (J.fuelPrice.region['서울'] + Math.round(J.fuelPrice.self.gap * J.fuelPrice.self.share))).toFixed(1); // OO주유소는 이름 해시로 직원 주유
   assert.ok(toasts.some(t => t.includes(l + ' L') && t.includes('서울 시세') && t.startsWith('⛽ 직원이')), toasts.slice(-3).join(' | '));
   assert.ok(J.fuelPrice.region['대구'] < J.fuelPrice.region['서울'] && Object.keys(J.fuelPrice.region).length === 17);
@@ -116,7 +563,7 @@ await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, sk: 'photo', name: '명성�
   wallet.addWon = n => { ledger.push(n); };
   st.car = { hp: 100, fuel: 10, tank: 50, vid: 'sedan_mid' }; globalThis.setTimeout = (f, ms) => (ms === 1500 ? later.push(f) : globalThis.setTimeout0(f, ms), 0); later.length = 0;
   await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, sk: 'fuel', inRoom: true, name: 'OO주유소', cat: 4, icon: '⛽' });
-  await all('ci-row').find(r => r.children.some(c => c.textContent.includes('주유 5만원어치'))).onclick(); later.forEach(f => f()); globalThis.setTimeout = globalThis.setTimeout0;
+  await pay(all('ci-row').find(r => r.children.some(c => c.textContent.includes('주유 5만원어치')))); later.forEach(f => f()); globalThis.setTimeout = globalThis.setTimeout0;
   assert.ok(toasts.at(-1).includes('LPG 약') && toasts.at(-1).includes('1,238원') && st.car.fuel === 50 && toasts.at(-1).includes('돌려받'), toasts.at(-1)); await new Promise(r => setTimeout(r, 0)); // 돌려받는 돈(비동기)이 다음 블록 지갑에 섞이지 않게. 5만 원 / 1,238원 = 40.4 L > 남은 40 L
   assert.deepEqual(ledger, [-50000, 480]); // 40 L at 1,238 won per litre
   ledger.length = 0;
@@ -125,7 +572,7 @@ await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, sk: 'photo', name: '명성�
   await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, sk: 'fuel', inRoom: true, name: 'OO주유소', cat: 4, icon: '⛽' });
   const rw = all('ci-row'), dp = fuelOf(J.fuelPrice, 'truck_1t', '서울', 'OO주유소').p, fw = Math.round(35 * dp);
   assert.ok(rw[0].children.map(c => c.textContent).join(' ').includes('가득 넣기 (약 35 L)') && rw[0].children.map(c => c.textContent).join(' ').includes(fw.toLocaleString()), rw[0].children.map(c => c.textContent).join(' '));
-  await rw[0].onclick(); later.forEach(f => f()); globalThis.setTimeout = globalThis.setTimeout0;
+  await pay(rw[0]); later.forEach(f => f()); globalThis.setTimeout = globalThis.setTimeout0;
   assert.ok(Math.abs(st.car.fuel - 50) < .01 && toasts.at(-1).includes('경유 약 35.0 L') && !toasts.at(-1).includes('돌려받'), st.car.fuel + ' ' + toasts.at(-1));
   await new Promise(r => setTimeout(r, 0));
   assert.deepEqual(ledger, [-fw]);
@@ -274,7 +721,54 @@ await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, sk: 'photo', name: '명성�
 // 술 마신 뒤 운전 경고(J.dui): 캔맥주를 사고 차를 몰면 2초 안에 한 번 알림
 { await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, sk: 'ramen', name: 'OO라면', cat: 0, icon: '🍜', inRoom: true });
   const row = all('ci-row').find(r => r.children[0]?.textContent === '캔맥주'); assert.ok(row, 'beer row: ' + all('ci-row').map(r => r.children[0]?.textContent).join('|'));
-  await row.onclick(); st.mode = 'drive'; await new Promise(r => setTimeout(r, 2300)); assert.ok(toasts.includes(J.t.duiWarn), 'drink-drive warning');
+  await pay(row); st.mode = 'drive'; await new Promise(r => setTimeout(r, 2300)); assert.ok(toasts.includes(J.t.duiWarn), 'drink-drive warning');
   const n = toasts.filter(t => t === J.t.duiWarn).length; await new Promise(r => setTimeout(r, 2100)); assert.equal(toasts.filter(t => t === J.t.duiWarn).length, n, 'once'); st.mode = 'walk'; }
+// Walk from the north face of a café to the next shop (3.65 m between signs).
+// Both are still in range. Do not keep the first action by name.
+{
+  const street = await openPanel(), prompt = all('ci-prompt').at(-1);
+  let html;
+  Object.defineProperty(prompt, 'innerHTML', { set: value => { html = value; } });
+  street.register({ near(x, z, out) {
+    for (const [u, name, sk] of [[0, '투썸플레이스', 'cafe'], [3.65, '진우리참치', 'food']])
+      out.push({ kind: 'shop', sk, name, label: name + ' 주문하기', x: u, z: 0, d: Math.hypot(x - u, z), r: 5 });
+  } });
+  __game.hour = 13;
+  st.pos.set(0, 0, 1.65); street.update(.2);
+  assert.equal(street.current.name, '투썸플레이스');
+  assert.ok(html.includes(J.t.enterShop));
+  __game.hour = 3; street.update(.2);
+  assert.ok(html.includes(J.t.shopHours));
+  __game.hour = 13; st.pos.x = 1.9; street.update(.2);
+  assert.equal(street.current.name, '투썸플레이스', 'small movement near the middle does not flicker');
+  st.pos.x = 3.65; street.update(.2);
+  assert.equal(street.current.name, '진우리참치');
+}
+// Near Daehanmun the second floor projects only 40 cm from the cafe.
+{
+  const street = await openPanel(), prompt = all('ci-prompt').at(-1);
+  let html, here=false;
+  Object.defineProperty(prompt, 'innerHTML', { set:value => { html = value; } });
+  const cafe={name:'카페돌담콩',x:-156.43,z:184.66,sk:'cafe'};
+  const upper={name:'돌담길',x:-156.81,z:184.78,sk:'food'};
+  street.register({near(x,z,out) {
+    for(const s of [cafe,upper])out.push({...s,kind:'shop',label:s.name,d:Math.hypot(x-s.x,z-s.z),r:5});
+  }});
+  worker={life:{n:{age:30},lastWalk:{shop:cafe}},takeCompanion(c,preview) {
+    assert.equal(preview,true,'a preview cannot spend the visit');
+    return c.name===cafe.name && here;
+  }};
+  st.pos.set(-157.72,40.3,183.78);street.update(.2);
+  assert.equal(street.current.name,upper.name,'still waiting to cross');
+  here=true;street.update(.2);street.update(.2);
+  assert.equal(street.current.name,cafe.name);assert.ok(html.includes(J.t.enterTogether));
+  worker=null;street.update(.2);
+  assert.equal(street.current.name,upper.name);
+  st.pos.x=-156.95;street.update(.2);
+  assert.equal(street.current.name,upper.name,'no flicker around the midpoint');
+  st.pos.x=-156.6;street.update(.2);
+  assert.equal(street.current.name,cafe.name,'both doors remain reachable when alone');
+  assert.ok(html.includes(J.t.enterShop));
+}
 console.log('shop-advice-run OK');
 process.exit(0);

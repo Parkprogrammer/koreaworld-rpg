@@ -71,6 +71,39 @@ assert.ok(T.t0.L1[T.ab.dog_walk].some(l => dog.reply.startsWith(fmtTpl(l, []).sl
 
 const met = await bridge.generateDialogue({ npc: c0, interlocutor: ir, worldCtx: { met: true, lt: '길 좀 알려주세요' }, memories: [], userUtterance: '안녕하세요', rng: () => .1 });
 assert.ok(met.reply.includes('길 좀 알려주세요'), met.reply);
+// 4b. The shelter can be across town. A greeting must not present it as
+// today's street, and a favourite walking area is not a turn instruction.
+{
+  const walker = C.find(c => c.uuid === '042ad273b6ee446287ad8ecc7cf8c267');
+  const guest = C.find(c => c.uuid === '04808080b5b845d58b0fad229e24916c');
+  assert.equal(walker.anchors.leisure.label, '홍대입구');
+  assert.equal(guest.anchors.shelter.label, '구로디지털단지역');
+  for (const [activity, npc, h] of [
+    ['social_chat',guest,13.55], ['park_leisure',walker,17], ['commute_transit',guest,8],
+    ['lunch_local',walker,18], ['rain_shelter',guest,16],
+  ]) {
+    const cell = T.t0.L1[activity === 'rain_shelter' ? 1 : T.ab[activity] ?? 3];
+    for (let i = 0; i < cell.length; i++) {
+      const { reply } = await bridge.generateDialogue({ npc, interlocutor:ir, userUtterance:T.ui.gr,
+        worldCtx:{ activity, todHour:h, placeLabel:'서울대입구역', nearbyLandmark:npc.anchors.shelter.label,
+          weather:activity === 'rain_shelter' ? 'rain' : 'clear' }, rng:() => (i + .5) / cell.length });
+      assert.ok(!reply.includes(npc.anchors.shelter.label), reply);
+      assert.doesNotMatch(reply,/시간\s*시간대|홍대입구이|이 길 따라가면/);
+      if (activity === 'lunch_local') assert.doesNotMatch(reply,/점심/);
+      if (activity === 'rain_shelter') assert.match(reply,/비|빗/);
+    }
+  }
+  const tip = await bridge.generateDialogue({npc:walker,interlocutor:ir,userUtterance:'산책할 곳 추천해 주세요',
+    worldCtx:{activity:'park_leisure',todHour:17},rng:()=>.2});
+  assert.match(tip.reply,/홍대입구/);
+  const en = J('public/i18n/en.json'), fields = t => (t.match(/\{\w+\}/g) || []).sort();
+  const scripts = [...Object.values(T.t0).flat(2), ...['p','c'].flatMap(k => Object.values(T.ci[k]).flat())];
+  for (const ko of scripts) {
+    assert.ok(en[ko]?.trim(), ko);
+    assert.deepEqual(fields(en[ko]),fields(ko),ko);
+  }
+}
+
 // 5. tier3: 브라우저 모델(fetchFn)이 준비되면 그 답을 쓰고, 실패하면 미리 써둔 대사로 돌아간다.
 const fake = async (_u, init) => {
   const b = JSON.parse(init.body); assert.equal(b.messages[0].role, 'system'); assert.ok(/오늘 일과: 08:30 일과/.test(b.messages[0].content) && /대화 상대: 종로구에 사는/.test(b.messages[0].content), 'plan-aware prompt'); assert.ok(b.messages[1].content.includes('길 좀'));
@@ -102,7 +135,8 @@ assert.match(fs.readFileSync('public/npc/npc-ui.js', 'utf8'), /function liveAs\(
   let day = new Date(2026, 11, 10), wxv = '';
   const objs = { 'market-stall-awning': mk(1, [[10, 10]]), 'park-bench-lamp': mk(3, [[0, 0], [5, 0], [10, 0]]), 'bus-stops': mk(1, [[20, -20]]) }, added = [];
   const THREE = await import('three');
-  const pl = await create({ getJ: async p => JSON.parse(fs.readFileSync('public/' + p, 'utf8')), toX, toZ, scene: { getObjectByName: n => objs[n], add: m => added.push(m), remove() {} }, ar: AR, THREE, ok: (x, z) => (x * 7 + z * 3) % 5 < 2.5, now: () => day, wx: () => wxv, pg: () => ({ '0,0': [[250, 250, .3, 40, -25], [251, 250, 1, 40, 25], [252, 250, 2, 30, 20], [253, 250, 0, 45, -30]] }) });
+  const scn = { getObjectByName: n => objs[n], add: m => added.push(m), remove() {}, userData: {} };
+  const pl = await create({ getJ: async p => JSON.parse(fs.readFileSync('public/' + p, 'utf8')), toX, toZ, scene: scn, ar: AR, THREE, ok: (x, z) => (x * 7 + z * 3) % 5 < 2.5, now: () => day, wx: () => wxv, pg: () => ({ '0,0': [[250, 250, .3, 40, -25], [251, 250, 1, 40, 25], [252, 250, 2, 30, 20], [253, 250, 0, 45, -30]] }) });
   const [sl, so] = PL.st[0], sx = toX(so), sz = toZ(sl);
   assert.ok(pl.mul(sx, sz, 8, false) > 1.5 && pl.mul(sx + 4000, sz + 4000, 8, false) >= 1 && pl.mul(sx, sz, 8, true) < 1.5, 'rush multiplier at stations on weekdays only');
   { const W0 = globalThis.__game, m = (g, h0) => { globalThis.__game = { ...(W0 || {}), ...g }; const v = pl.mul(sx, sz, h0, false); globalThis.__game = W0; return v; };
@@ -174,7 +208,16 @@ assert.match(fs.readFileSync('public/npc/npc-ui.js', 'utf8'), /function liveAs\(
     globalThis.__game = { weather: { liveOn: true, liveData: { pm25: 50, pm10: 60, tempC: 10 }, feelsC: 10 } }; assert.equal(Array.from({ length: 300 }, (_, i) => pl.act(hx, hz, 6.5, i * 977)).filter(Boolean).length, 0, 'no joggers on a bad-air day');
     globalThis.__game.weather = { feelsC: 35 }; assert.ok(!Array.from({ length: 300 }, (_, i) => pl.act(hx, hz, 19, i * 977)).some(Boolean), 'no joggers in a heat wave'); delete globalThis.__game; }
   pl.props([{ x: 0, y: 0, z: 0, yaw: 0, hM: 1.7, activity: 'dog_walk', npc: { uuid: 'a' } }, { x: 3, y: 0, z: 0, yaw: 1, hM: 1.6, activity: 'cafe_break', npc: { uuid: 'b' } }], true);
-  const [um, dg, ms, sm, , , kt] = added; assert.ok(added.length === 8 && added[7].name === 'npc-breath' && added[7].count === 0 && um.count === 2 && dg.count === 1 && um.visible && kt.count === 0 && !kt.visible, 'umbrellas in rain, dog beside walker');
+  const [um, dg, ms, sm, , , kt] = added; assert.ok(added.length === 11 && added[10].name === 'npc-breath' && added[10].count === 0 && um.count === 2 && dg.count === 1 && um.visible && kt.count === 0 && !kt.visible, 'umbrellas in rain, dog beside walker');
+  // 비 오는 날 정류장 지붕 아래 서 있는 사람은 우산을 접고, 지붕 밖이나 걸어 지나가는 사람은 쓴다
+  { scn.userData.xsS = [{ x: 300, z: 300, tx: 1, tz: 0 }];
+    const ppl = dx => Array.from({ length: 24 }, (_, i) => ({ x: 300 + (i % 8) - 3.5 + dx, y: 0, _gy: 0, z: 300 + (i >> 3) * .3 - .3, yaw: 0, hM: 1.7, gaitMode: 0, npc: { uuid: 'sh' + i } }));
+    pl.props(ppl(0), true); const under = added[0].count; pl.props(ppl(9), true); const out = added[0].count;
+    const walk = ppl(0).map(a => ({ ...a, gaitMode: 1 })); pl.props(walk, true); const pass = added[0].count;
+    assert.ok(under === 0 && out > 5 && pass === out, 'umbrellas folded under a shelter roof ' + [under, out, pass]); scn.userData.xsS = null; }
+  // 앉아 쉬는 부모의 유모차와 장 본 봉지는 사라지지 않고 옆에 놓인다
+  pl.props([{ x: 0, y: 0, _gy: 0, z: 0, yaw: 0, hM: 1.7, sit: 1, strl: true, npc: { uuid: 'p' } }, { x: 4, y: 0, _gy: 0, z: 0, yaw: 0, hM: 1.6, sit: 1, sbg: 1, npc: { uuid: 'q' } }], false);
+  assert.ok(added[7].count === 1 && added[9].count === 1 && added[7].visible && added[9].visible, 'parked stroller and bag beside a seated parent');
   {
     const walkers = Array.from({length:97}, (_,i)=>({x:i*2,y:0,z:0,yaw:.4,hM:1.7,p:.2,npc:{uuid:'u'+i}}));
     walkers[96].sharedCanopy = {x:192,y:2,z:.4,weight:1};
@@ -186,7 +229,24 @@ assert.match(fs.readFileSync('public/npc/npc-ui.js', 'utf8'), /function liveAs\(
     um.getMatrixAt(0,matrix);
     const held = walkers[0].soloCanopy;
     assert.ok(held && Math.hypot(held.x-matrix.elements[12],held.y-matrix.elements[13],held.z-matrix.elements[14]) < 1e-5);
-    pl.props(walkers,false);
+    const first = walkers[0], top = held.y;
+    Object.assign(first, { sit: true, st: { seatHeight:.462 }, fadeMode:1, fadeWeight:.5 });
+    pl.props([first],true);
+    const mid = first.soloCanopy.y;
+    first.fadeMode = null;
+    pl.props([first],true);
+    const seated = first.soloCanopy.y;
+    assert.ok(seated < mid && mid < top && Math.abs((seated+top)/2-mid)<1e-6, 'umbrella follows the descent');
+    first.hM = 1.32;
+    pl.props([first],true);
+    assert.ok(first.soloCanopy.y-.77 > .462+.1, 'the short rig can reach the seated handle above its knees');
+    const end=walkers[1].coverAt;
+    pl.props(walkers,false,end+.1);
+    assert.equal(um.count,94,'only standing solo owners fold, seats and the shared grip release');
+    pl.props(walkers,false,end+.98);
+    assert.ok(walkers[1].soloCanopy?.pitch > 0, 'a dry umbrella turns down in the same hand');
+    pl.props(walkers,false,end+2);
+    assert.equal(um.count,0,'all 96 slots available after folding');
     assert.ok(!walkers.some(a=>a.soloCanopy), 'release a dry crowd');
   }
   {
@@ -261,8 +321,26 @@ assert.match(fs.readFileSync('public/npc/npc-ui.js', 'utf8'), /function liveAs\(
     day = new Date(2026, 11, 30); assert.ok(sa().length, 'still on Dec 30'); day = new Date(2027, 0, 2); assert.ok(!sa().length, 'none in January'); day = new Date(2026, 11, 10);
   }
   pl.props([{ x: 0, y: 0, z: 0, yaw: 0, hM: 1.7, activity: 'park_leisure', npc: { uuid: 'a' } }], false); assert.ok(um.count === 0 && !dg.visible); pl.dispose();
-  const st = pl.seat({ x: 5.5, z: 0, activity: 'park_leisure' }); assert.ok(st && st.k === 'park-bench-lamp1' && !pl.seat({ x: 0, z: 0, activity: 'exercise_run' }), 'nearest bench for resting citizens');
-  assert.ok(pl.seat({ x: 5.5, z: 0, activity: 'park_leisure' }).k !== st.k, 'one citizen per bench'); pl.free(st.k);
+  const bench = objs['park-bench-lamp'];
+  bench.visible = false;
+  bench.streetBatch = { visible: false };
+  assert.equal(pl.seat({ x: 5.5, z: 0, activity: 'park_leisure' }), 0, 'hidden bench is not offered');
+  bench.streetBatch.visible = true;
+  bench.instanceMatrix.array[16 + 5] = 1.125;
+  bench.instanceMatrix.array[16 + 13] = 37;
+  const visitor = { x: 5.5, z: 0, activity: 'park_leisure' };
+  const st = pl.seat(visitor); assert.ok(st && st.k === 'park-bench-lamp:472:0' && !pl.seat({ x: 0, z: 0, activity: 'exercise_run' }), 'nearest bench for resting citizens');
+  assert.equal(st.seatHeight, .462 * 1.125, 'batched seat height respects instance scale');
+  assert.equal(st.y, 37, 'bench base stays at the street elevation');
+  const next = pl.seat(visitor);
+  assert.ok(next && next.k !== st.k && next.x !== st.x, 'one citizen per bench'); pl.free(next.k);
+  const instances = bench.instanceMatrix.array, first = instances.slice(0,16);
+  instances.copyWithin(0,16,32); instances.set(first,16);
+  const reloaded = pl.seat(visitor);
+  assert.equal(reloaded.x, next.x, 'cannot double book a seat after reordering street instances');
+  pl.free(reloaded.k); pl.free(st.k);
+  assert.equal(pl.seat(visitor).k, st.k, 'same seat reopens after release'); pl.free(st.k);
+  instances.copyWithin(16,0,16); instances.set(first,0);
   assert.ok(xs.every(x => AR.includes(x.a) && Number.isFinite(x.x + x.z + x.y)) && pl.ex(0, 0, 12, true).every(x => !x.i.startsWith('cc:')), 'no park circles in rain');
 }
 
@@ -274,8 +352,9 @@ assert.match(fs.readFileSync('public/npc/npc-ui.js', 'utf8'), /function liveAs\(
   for (const [u, h] of Object.entries(RT.homes)) { assert.ok(Number.isFinite(h.lat + h.lon) && /\d+층 /.test(h.label), h.label); assert.ok(HM.homes[u].moved < 1300); }
   assert.ok(LF.ap.btn.length === 2 && LF.ap.walkR > 100 && Object.keys(LF.th).length >= 10 && LF.c.fam.length > 4);
   for (const k of Object.keys(T.ib)) assert.ok(LF.th[k]?.length >= 3, 'thoughts for ' + k);
-  const src = fs.readFileSync('public/npc/npc.js', 'utf8') + fs.readFileSync('public/npc/npc-ui.js', 'utf8');
-  assert.match(src, /npc\/npc-life\.js/); assert.match(src, /rt\.homes\?\.\[c\.uuid\]/);
+  const spawn = fs.readFileSync('public/npc/life-spawn.js', 'utf8');
+  assert.match(spawn, /npc\/npc-life\.js/);
+  assert.match(fs.readFileSync('public/npc/npc.js', 'utf8'), /rt\.homes\?\.\[c\.uuid\]/);
 }
 
 // 10. 추적 NPC 1명: 계획 행이 바뀌면 목적지 앵커를 갱신하고, 실내 행 앵커에 닿으면 들어가 사라지며,

@@ -163,9 +163,11 @@ const npc = rd('public/npc/npc.js'), nui = rd('public/npc/npc-ui.js');
 assert.ok(npc.includes("import { createRegionalCitizens } from './regional-citizen.js';"));
 assert.ok(npc.includes('const regCit = createRegionalCitizens({ hash: hashString, trait: npkTrait, T: () => T });'));
 assert.ok(/curDia = krR \? dialectFor\(krR\.sido\) : null;\n\s*regCur = krR \? regCit\.poolAt\(krR, citizens, streamer\.korea\?\.regions, streamer\.korea\?\.places\) : null;/.test(npc));
-assert.ok(npc.includes('function poolFor(wx, wz, gu, n = 3) {\n    if (regCur) return [regCur.gu, regCur.pool];'));
+// (the North Korea map, which has no citizen pool, is checked first)
+assert.match(npc, /function poolFor\(wx, wz, gu, n = 3\) \{\n(?:    if \(northAt\(wx, wz\)\) return \['', \[\]\];\n)?    if \(regCur\) return \[regCur\.gu, regCur\.pool\];/);
 assert.ok(npc.includes('for (const npc of regCur ? regCur.pool : citizens) {'));
-assert.ok(npc.includes('citizens.find(c => c.uuid === u) || regCit.find(u);'));
+// Check the lookup order as well as the active national citizen fallback.
+assert.ok(npc.includes('findAg(u)?.npc || citizens.find(c => c.uuid === u) || regCit.find(u) || (u && ux?.life?.n?.uuid === u ? ux.life.n : null);'));
 assert.ok(npc.includes('fitLook(e.a, (regCur?.pool || citizens)['));
 assert.ok(nui.includes('const loc = poolFor(st?.pos.x || 0, st?.pos.z || 0, S.curGu)[1];'), 'drawer list from poolFor');
 // Keep recalled places intact. Localise generated replies before saving them.

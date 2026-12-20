@@ -2,7 +2,7 @@
 // 공휴일(lib/kr-holidays.js)에 바뀌는 업종만. null이면 그날 쉰다. 은행은 토, 일, 공휴일 휴무, 의원은 토요일 오전만, 약국은
 // 일요일과 공휴일 대부분 휴무, 다만 공공심야, 휴일지킴이 약국처럼 날마다 돌아가며 문을 여는 당번 약국이 있다(DUTY). 시각은 게임 시각, 날짜는 실제 KST 날짜.
 // openDay.lunar: 설날, 추석 당일에만 더 바뀌는 업종 (동네 식당, 미용실, 옷가게 등은 쉬고 치킨, 빵집, 카페는 짧게; 편의점, PC방은 그대로, 추정).
-import { bokOf, holidayOf, isSuneung, kstDate, lunarEve, schoolCeremony, summerPeak } from './kr-holidays.js';
+import { bokOf, holidayOf, isSuneung, kstDate, lunarEve, lunarPhase, schoolCeremony, summerPeak } from './kr-holidays.js';
 
 // 'wd' 평일, 'sat' 토요일, 'rest' 일요일과 공휴일(토요일인 공휴일 포함). __game.weekday(0 일 .. 6 토)가 있으면 그 요일로 본다 (점검용)
 // 시내 도로 속도(km/h, city-interact.json taxiSpeed): 쉬는 날이면 휴일 값, 평일이면 출퇴근 시간대 값 또는 평일 평균. 여름 휴가 절정(kr-holidays summerPeak,
@@ -29,6 +29,21 @@ export function dayType(t = Date.now(), g = globalThis.__game?.weekday) {
   const w = Number.isInteger(g) ? g : kstDate(t).wd;
   if (w === 0 || (!Number.isInteger(g) && holidayOf(t))) return 'rest';
   return w === 6 ? 'sat' : 'wd';
+}
+// 명동 노점 시작 시각은 서울신문 2016-06-20(20160620800093), 하절기 마감은 파이낸셜뉴스
+// 2023-07-10(202307101002533036) 참고. 동절기 11~2월과 22시 마감은 추정.
+// 나머지 시장은 시민 상인 시간(places.json k.vend), 설과 추석 당일은 기존 상인 휴무 규칙을 따른다.
+const MARKET_HOURS = [9.5, 21.5];
+export function streetStallHours(x, z, t = Date.now()) {
+  if (lunarPhase(t) === 2) return null;
+  if (!(x >= 510 && x <= 630 && z >= 279 && z <= 650)) return MARKET_HOURS;
+  const m = globalThis.__game?.month ?? kstDate(t).m, winter = m <= 2 || m >= 11;
+  return [dayType(t) !== 'wd' ? 14 : winter ? 15 : 16, winter ? 22 : 23];
+}
+globalThis.__koopStallHours = streetStallHours; // app-ext/rooftops.js(import 없는 파일)가 명동 수레 불빛을 끌 때 읽는다
+export function streetStallOpen(x, z, h, t = Date.now()) {
+  const hours = streetStallHours(x, z, t);
+  return !!hours && h >= hours[0] && h < hours[1];
 }
 // 가게 손님 요일 배율(city-interact.json crowd.dayMul: 업종 -> [평일, 금요일, 토요일, 일요일과 공휴일], 추정): 술집, 노래방은 금토 밤,
 // 카페, PC방은 주말에 붐빈다. 시간대 곡선(crowd 업종 값)에 곱한다. 없으면 1
@@ -84,6 +99,16 @@ export function weeklyOff(k, id, t = Date.now(), g = globalThis.__game?.weekday)
 // 밤에 닫는 24시간 업종: 편의점 다섯 곳에 한 곳꼴은 심야(0~7시)에 문을 닫는다 (가맹사업법상 심야 영업 단축, 업계 보도의 미영업 점포
 // 비율 어림, 추정). 가게 열쇠로 고름
 export const NIGHT_OFF = { conv: { share: 0.2, h: [7, 24] } };
+// Service clues in the sign select an illustrative fit-out and price list.
+// Keep these separate from hours: a repair counter is not a 24-hour laundry.
+export function laundryService(name = '') {
+  const sign = (name || '').replace(/\s/g, '');
+  if (/빨래방|코인|셀프세탁/.test(sign)) return 'coin';
+  if (/구두수선|신발수선|구두.*수선/.test(sign)) return 'cobbler';
+  if (/수선/.test(sign) && !/세탁|크리닝/.test(sign)) return 'tailor';
+  return 'laundry';
+}
+
 // 같은 간판 분류 안에서 시간이 다른 곳 (J.byName: 분류 -> [[이름 조각, 시간 분류]]): 은행 분류의 우체국은 우편 창구 시간(post)
 export const subKind = (k, J, id = '') => (id && J?.byName?.[k]?.find(([w]) => id.split('@')[0].includes(w))?.[1]) || k;
 // 대형마트, 준대규모점포(기업형 슈퍼) 의무휴업(유통산업발전법 12조의2): 한 달 두 번, 대부분 시군구가 둘째, 넷째 일요일 (몇 곳은 평일로

@@ -7,6 +7,7 @@ import { buildHanRiverSystem, setHanRiverData } from '../src/hanriver.js';
 import { SEOUL_ORIGIN } from '../src/districts.js';
 import { crossings, tileApproach, approachPier } from '../public/props-ext/han-tracks.js';
 import { decodeTerrainTile, decodeChunk } from '../src/chunk-format.js';
+import { hangangSupports } from '../scripts/lib/hangang-rail.mjs';
 import { sampleTri } from '../src/streamer.js';
 
 const dem = new Map(), ends = new Map(), towardGround = new Map();
@@ -100,6 +101,7 @@ assert.ok(clearance >= 5);
 
 // Compare the actual rendered pier footprints to the road edges. The
 // centreline, pier spacing and vertical datum are game estimates.
+assert.deepEqual(data.hangang,hangangSupports(data.packed,data.rail));
 setHanRiverData(data);
 const system = buildHanRiverSystem(new Scene(), SEOUL_ORIGIN);
 system.update(0,null,'night',true);
@@ -113,7 +115,9 @@ for (let tx=-6; tx<=-4; tx++) for (let tz=9; tz<=11; tz++) {
   }
 }
 const rows = new Map(), underside = [], caps = [];
-const walls = Array.from({length:23},()=>[]);
+const supports = Array.from({length:29},(_,i)=>i<8 ? 145+60*i : 625+20*(i-8));
+const walls = supports.map(()=>[]), envelope = [];
+const rowAt = s => supports.findIndex(site => Math.abs(site-s)<2.7);
 let minGap = Infinity;
 system.group.updateMatrixWorld(true);
 system.group.traverseVisible(o => {
@@ -123,16 +127,14 @@ system.group.traverseVisible(o => {
   const idx = o.geometry.index;
   for (let i=0; i<idx.count; i+=3) {
     const j = idx.getX(i), ny = n.getY(j);
-    if (Math.abs((p.getZ(j)-z0)*ux-(p.getX(j)-x0)*uz)>100) continue;
+    const s = station([p.getX(j),p.getZ(j)]);
+    if (s < -50 || s>1150 || Math.abs((p.getZ(j)-z0)*ux-(p.getX(j)-x0)*uz)>100) continue;
+    const face = [0,1,2].map(k=>new Vector3().fromBufferAttribute(p,idx.getX(i+k)).applyMatrix4(o.matrixWorld));
+    if (face.some(v=>v.y>23)) envelope.push(face);
     if (Math.abs(ny)<.99) {
-      if (Math.abs(ny)>.01) continue;
-      const s = station([p.getX(j),p.getZ(j)]), row = Math.round((s-145)/40);
-      if (walls[row] && Math.abs(s-145-40*row)<2) {
-        walls[row].push([0,1,2].map(k=>new Vector3().fromBufferAttribute(p,idx.getX(i+k)).applyMatrix4(o.matrixWorld)));
-      }
+      walls[rowAt(s)]?.push(face);
       continue;
     }
-    const face = [0,1,2].map(k=>new Vector3().fromBufferAttribute(p,idx.getX(i+k)).applyMatrix4(o.matrixWorld));
     (ny<0 ? underside : caps).push(face);
   }
   for (let i=0;i<p.count;i++) {
@@ -141,8 +143,8 @@ system.group.traverseVisible(o => {
     const x = p.getX(i), z = p.getZ(i);
     const s = (x-x0)*ux+(z-z0)*uz, lateral = (z-z0)*ux-(x-x0)*uz;
     if (Math.abs(lateral)>100 || s< -50 || s>1150) continue;
-    const row = Math.round((s-145)/40);
-    assert.ok(row>=0 && row<23 && Math.abs(s-145-40*row)<1.3,'misaligned pier '+[x,z]);
+    const row = rowAt(s);
+    assert.ok(row>=0,'misaligned pier '+[x,z]);
     if (!rows.has(row)) rows.set(row,new Set());
     rows.get(row).add(x+','+z);
     for (const [a,b,A,B,half] of banks) {
@@ -166,28 +168,118 @@ function cast(x,z,y,dir,faces) {
   return y+dir*gap;
 }
 for (const row of rows.keys()) for (const [track,line] of crossings[10].entries()) {
-  const s = 145+40*row, i = line.findIndex(q=>station(q)>=s);
+  const s = supports[row], i = line.findIndex(q=>station(q)>=s);
   assert.ok(i>0,'track missing at pier row '+row);
   const a = line[i-1], b = line[i], t = (s-station(a))/(station(b)-station(a));
   const [x,z,y] = a.map((v,k)=>v+(b[k]-v)*t);
   const bottom = cast(x,z,y-2,1,underside), top = cast(x,z,y-1,-1,caps);
   assert.ok(Math.abs(y-1.55-bottom)<.01 && Math.abs(top-bottom)<.01,
     'pier contact at row '+row+' track '+track+' top '+top+' underside '+bottom);
-  // End caps alone can pass on a hollow gap. Check each visible side
-  // above the waterline, at mid-height and just below the beam.
-  const dx = b[0]-a[0], dz = b[1]-a[1], len = Math.hypot(dx,dz);
-  for (const h of [system.waterY+.1,(system.waterY+top)/2,top-.1]) {
-    for (const [vx,vz,radius] of [[dx,dz,1.1],[-dz,dx,1.4]]) for (const sign of [-1,1]) {
-      ray.direction.set(vx*sign/len,0,vz*sign/len);
-      ray.origin.set(x,h,z).addScaledVector(ray.direction,-2);
-      assert.ok(walls[row].some(([p,q,r])=>ray.intersectTriangle(p,q,r,true,hit)
-        && Math.abs(ray.origin.distanceTo(hit)+radius-2)<.01),
-        'open pier side at row '+row+' track '+track+' height '+h);
+}
+
+// Keep survey stationing independent of the pier generator. Check every
+// physical shaft in both directions and the width of the opening at water.
+function trackAt(line,s) {
+  const i=line.findIndex(p=>station(p)>s), a=line[i-1], b=line[i];
+  const t=(s-station(a))/(station(b)-station(a));
+  const [x,z,y]=a.map((v,k)=>v+t*(b[k]-v));
+  return [(z-z0)*ux-(x-x0)*uz,y];
+}
+const at = (s,l,h) => new Vector3(x0+ux*s-uz*l,h,z0+uz*s+ux*l);
+for (const [row,corners] of rows) {
+  const s=supports[row], tracks=crossings[10].map(line=>trackAt(line,s));
+  const [a,b,c,d,e,f]=tracks.map(([l])=>l), mid=(c+d)/2, foot=system.waterY;
+  const piers = [[(a+b)/2,6.2],[mid,6.77],...(s<925 ? [[e,3.74],[f,3.74]] : [[(e+f)/2,3.35+(f-e)/2]])];
+  assert.equal(corners.size,6*(piers.length+1),'missing foundation in row '+row);
+  function side(l,h,sign,radius=0) {
+    const far=radius ? radius+.2 : 4;
+    ray.direction.set(radius ? -uz*sign : ux*sign,0,radius ? ux*sign : uz*sign).normalize();
+    ray.origin.copy(at(s,l,h)).addScaledVector(ray.direction,-far);
+    let distance=Infinity;
+    for (const face of walls[row]) {
+      if (ray.intersectTriangle(...face,true,hit)) distance=Math.min(distance,ray.origin.distanceTo(hit));
+    }
+    return far-distance;
+  }
+  const top = tracks[0][1]-1.55;
+  for (const [l,w] of piers) {
+    const arch = l===mid, legs = arch ? [l-4.63,l+4.63] : [l];
+    const base = arch ? 6.16 : w*.85, span = arch ? 5.24 : w*.79;
+    for (const sign of [-1,1]) {
+      for (const x of legs) {
+        assert.ok(Math.abs(side(x,foot+.1,sign)-(arch?2.62:2.58))<.01,'wet foundation '+[s,x]);
+        const shoulder=side(x,top-.1,sign);
+        assert.ok(shoulder>1.31 && shoulder<1.56,'missing bearing '+[s,x,top,shoulder]);
+        const middle=side(x,(foot+top)/2,sign);
+        assert.ok(middle>shoulder && middle<2,'shaft must taper '+[s,x,middle]);
+      }
+      // Check lateral profile at water, halfway up the shaft and near the
+      // bearing. Feet of adjacent spans must remain distinct at the bend.
+      const rim = arch ? .07 : .071;
+      for (const fraction of [.005,.5,.995]) {
+        const h=foot+(top-foot)*fraction;
+        const width=fraction<rim ? w : base+(span-base)*(fraction-rim)/(1-rim);
+        const edge=side(l,h,sign,w);
+        assert.ok(Math.abs(edge-width)<.013,'lateral profile '+[s,l,h,edge,width]);
+      }
     }
   }
+  for (const sign of [-1,1]) {
+    assert.equal(side(mid,foot+3,sign),-Infinity,'blocked water passage');
+    assert.ok(side(mid,foot+5,sign)>1,'open arch crown');
+    assert.equal(side(mid+sign*2,foot+3,1),-Infinity,'narrow arch');
+  }
 }
-system.dispose();
-assert.equal(rows.size,23);
-for (const [row,corners] of rows) assert.equal(corners.size,6*4,'six pier bases in row '+row);
+assert.equal(rows.size,supports.length);
 assert.ok(Number.isFinite(minGap) && minGap>20,'pier clearance at bank roads '+minGap);
-console.log('[PASS] Hangang rail, 12 connected approaches, 23 rows of six piers, nearest road edge',minGap.toFixed(2),'m');
+
+// Two paired peaks behind the flat single-track chords. A vertical ray
+// farther north should meet only the low guard on a plate girder.
+for (const s of [205,265,325,385,445,505,800]) {
+  for (const [track,line] of crossings[10].entries()) {
+    const [l,y]=trackAt(line,s), single=track>=4;
+    const {x,z}=at(s,l+(single ? 2.55 : track%2 ? 2.15 : -2.15),0);
+    const highest=cast(x,z,y+17,-1,envelope)-y;
+    const target=s===800 ? 1.15 : single || s===325 || s===505 ? 9.26 : 14.25;
+    assert.ok(Math.abs(highest-target)<.13,'truss profile '+[track,s,highest,target]);
+  }
+}
+
+// Sweep a carriage along both faces of every turn. Test clipped faces rather
+// than isolated stations: a long inner guard can enter a neighbouring train
+// envelope in the middle of a bend with both endpoints beyond the sample.
+function clip(points,axis,sign,edge) {
+  const out=[];
+  for (let i=0; i<points.length; i++) {
+    const a=points[i], b=points[(i+1)%points.length];
+    const d=(a[axis]-edge)*sign, e=(b[axis]-edge)*sign;
+    if (d>=0) out.push(a);
+    if ((d>0 && e<0) || (d<0 && e>0)) out.push(a.map((x,k)=>x+(b[k]-x)*d/(d-e)));
+  }
+  return out;
+}
+function clearanceOf(inside) {
+  const violations=[];
+  for (const [track,line] of crossings[10].entries()) for (let i=1; i<line.length; i++) {
+    const [x,z,y] = line[i-1], [X,Z,Y] = line[i], length = Math.hypot(X-x,Z-z);
+    const vx=(X-x)/length, vz=(Z-z)/length;
+    for (const face of inside) {
+      let polygon = face.map(p => {
+        const s=(p.x-x)*vx+(p.z-z)*vz;
+        return [s,(p.z-z)*vx-(p.x-x)*vz,p.y-y-(Y-y)*s/length];
+      });
+      // The rail head is +.47. Include a small margin around a 3.05 m
+      // carriage with 6 m headroom, including the overhead cross ties.
+      for (const [axis,sign,edge] of [[1,1,-1.6],[1,-1,1.6],[0,1,0],[0,-1,length],[2,1,.5],[2,-1,6.47]]) {
+        polygon=clip(polygon,axis,sign,edge);
+        if (!polygon.length) break;
+      }
+      if (polygon.length) violations.push([track,polygon.map(([u])=>station([x+vx*u,z+vz*u]))]);
+    }
+  }
+  return violations;
+}
+
+assert.deepEqual(clearanceOf(envelope),[],'girder or guard inside train envelope');
+system.dispose();
+console.log('[PASS] Hangang rail, 12 approaches,',rows.size*6,'track bearings, nearest road edge',minGap.toFixed(2),'m');

@@ -34,11 +34,28 @@ export function stopAnchors(graph) {
 
 // 생성기 판: 정류장 닻 하나, 밀어 보는 자리 하나마다 멈춘다(yield). 버스 정류장 모듈이 여러 프레임에 나눠 돌린다. 결과는 한 번에 돌린 것과 같다
 export function placeBusStops(o) { const g = placeBusStopsSteps(o); let r; while (!(r = g.next()).done); return r.value; }
+// box of each 16-segment block of a sidewalk run (points k*16 .. k*16+16), kept per run array
+const RB = new WeakMap();
+const runBox = run => {
+  let B = RB.get(run);
+  if (B) return B;
+  B = new Float64Array(Math.ceil(Math.max(1, run.length - 1) / 16) * 4);
+  for (let b = 0; b < B.length; b += 4) {
+    let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+    for (let i = b * 4, e = Math.min(run.length, i + 17); i < e; i++) { const p = run[i]; if (p[0] < x0) x0 = p[0]; if (p[0] > x1) x1 = p[0]; if (p[1] < z0) z0 = p[1]; if (p[1] > z1) z1 = p[1]; }
+    B[b] = x0; B[b + 1] = x1; B[b + 2] = z0; B[b + 3] = z1;
+  }
+  RB.set(run, B);
+  return B;
+};
+
 export function* placeBusStopsSteps({ anchors, roads, cx, cz, R, heightAt, coverAt, isBlocked, avoid = [], stats = null }) {
   const localAnchors = anchors.filter(a => (a.x - cx) ** 2 + (a.z - cz) ** 2 <= R * R);
   if (!localAnchors.length) return [];
   const grid = new Map(), reach = R + 60, near = Array.from(roads).filter(r => r.c <= 7);
+  let nY = 0;
   for (const r of near) {
+    if (!(++nY & 31)) yield; // 차도 격자도 나눠 만든다(넓은 반경의 도로 수백 개를 한 프레임에 칸에 넣으면 10 ms 넘게 멈췄다)
     if (r.c > 5) continue;
     const m = r.w / 2 + 1;
     for (let i = 1; i < r.pts.length; i++) {
@@ -55,21 +72,24 @@ export function* placeBusStopsSteps({ anchors, roads, cx, cz, R, heightAt, cover
   const onCarriageway = (x, z) => (grid.get(key(Mfloor(x / CELL), Mfloor(z / CELL))) || []).some(s => segDist(x, z, s.ax, s.az, s.bx, s.bz) < s.w / 2 + ROAD_PAD);
   const inSidewalk = (x, z, cands) => cands.some(road => {
     const lo = road.w / 2 + 0.15, hi = road.w / 2 + SIDEWALK_W[road.c] - 0.1;
-    for (const run of road.sidewalkRuns) for (let i = 1; i < run.length; i++) {
+    // 16-segment blocks whose box (grown by hi) misses the point are skipped: a hit needs the foot of the perpendicular on the segment
+    for (const run of road.sidewalkRuns) { const B = runBox(run); for (let b = 0, i = 1; i < run.length; b += 4, i = b * 4 + 1) {
+      if (x < B[b] - hi || x > B[b + 1] + hi || z < B[b + 2] - hi || z > B[b + 3] + hi) continue;
+      for (const e = Mmin(run.length, i + 16); i < e; i++) {
       const [ax, az] = run[i - 1], [bx, bz] = run[i], dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz;
       if (L2 < 1e-6) continue;
       const t = ((x - ax) * dx + (z - az) * dz) / L2;
       if (t < 0 || t > 1) continue;
       const d = Mabs((x - ax) * dz - (z - az) * dx) / Msqrt(L2);
       if (d >= lo && d <= hi) return true;
-    }
+    } } }
     return false;
   });
 
   const placed = [], arterials = near.filter(r => (r.c === 1 || r.c === 2) && !r.bridge && r.sidewalkRuns?.length);
   // 간선 선분 64m 칸 격자: 정류장마다 48m 안 칸의 선분만 본다(전체 간선 x 정류장 수를 매번 훑지 않게). 순서는 간선, 선분 순 그대로.
   const AG = new Map(), AC = 64;
-  arterials.forEach((r, ri) => { for (let i = 1; i < r.pts.length; i++) { const [ax, az] = r.pts[i - 1], [bx, bz] = r.pts[i]; for (let gi = Mfloor(Mmin(ax, bx) / AC); gi <= Mfloor(Mmax(ax, bx) / AC); gi++) for (let gj = Mfloor(Mmin(az, bz) / AC); gj <= Mfloor(Mmax(az, bz) / AC); gj++) { const k = key(gi, gj), b = AG.get(k), v = ri * 65536 + i; if (b) b.push(v); else AG.set(k, [v]); } } });
+  for (let ri = 0; ri < arterials.length; ri++) { const r = arterials[ri]; if (!(ri & 31)) yield; for (let i = 1; i < r.pts.length; i++) { const [ax, az] = r.pts[i - 1], [bx, bz] = r.pts[i]; for (let gi = Mfloor(Mmin(ax, bx) / AC); gi <= Mfloor(Mmax(ax, bx) / AC); gi++) for (let gj = Mfloor(Mmin(az, bz) / AC); gj <= Mfloor(Mmax(az, bz) / AC); gj++) { const k = key(gi, gj), b = AG.get(k), v = ri * 65536 + i; if (b) b.push(v); else AG.set(k, [v]); } } }
   for (const a of localAnchors) {
     yield;
     const matches = [];
@@ -134,6 +154,8 @@ for (const u of [-2, -1, 0, 1, 2]) for (const v of [-1.15, 0, 1.15]) COMPACT_FP.
 for (const v of [-0.95, -0.85]) COMPACT_FP.push([-2.3, v]);
 // ready(x, z): 정류장 자리 지형이 올라왔는지(아직이면 이번엔 건너뜀, 막힘으로 보지 않음)
 export function fitFixedStops(fixed, { cx, cz, R, roads = [], isBlocked = () => false, coverAt = () => 0, taken = [], ready = () => true }) {
+  // 반경 안에 맞출 정류장이 없으면(서울 안은 늘 그렇다) 차도 격자를 만들지 않는다: 반경 480 m 도로를 칸에 넣는 데 수 ms 걸렸다. 결과는 같다(빈 목록)
+  if (!fixed.some(f => !f.v && (f.x - cx) ** 2 + (f.z - cz) ** 2 < R * R)) return { placed: [], compact: [] };
   const grid = new Map();
   for (const r of roads) {
     if (!(r.c <= 5) || !r.pts) continue;

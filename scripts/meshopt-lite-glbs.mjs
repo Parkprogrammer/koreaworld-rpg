@@ -68,13 +68,10 @@ function same(raw, packed) {
   });
 }
 
-const meta = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/data/rooftop-props-meta.json'), 'utf8'));
-const archDir = path.join(DIST, 'models/arch');
-const names = [...new Set([...meta.files, 'seoul-traffic', 'seoul-bus', 'seoul-traffic-2', 'seoul-signal', 'wall-ac-unit-polyhaven', ...['child-boy', 'child-girl', 'office-f', 'office-m', 'senior-f', 'senior-m', 'worker', 'youth-f', 'youth-m'].map(n => 'citizens/kr-' + n)])];
-if (fs.existsSync(archDir)) for (const f of fs.readdirSync(archDir)) if (f.endsWith('.glb')) names.push('arch/' + f.slice(0, -4));
+import { liteGeometryPaths } from './lib/lite-geometry-paths.mjs';
 let n = 0, a = 0, b = 0;
-for (const f of names) {
-  const p = path.join(DIST, 'models', f + '.glb');
+for (const f of liteGeometryPaths(ROOT, DIST)) {
+  const p = path.join(DIST, f);
   if (!fs.existsSync(p)) continue;
   const raw = fs.readFileSync(p);
   if (raw[0] !== 0x67 || raw.includes('EXT_meshopt_compression')) continue; // gzip이거나 이미 부호화됨

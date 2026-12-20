@@ -1,5 +1,105 @@
 import assert from 'node:assert/strict';
-import { rainWalk, recentRain, rainGreetingBit, walkGreeting, OTHER_STREET, SHARED_STREET, FRIEND_STREET, canJoinWalk, isWalkOffer } from '../public/npc/walking.js';
+import { reunionWalk, tableCompanion, mealRoute, sharedOrder, orderStop, atMealDoor } from '../public/npc/bond-greeting.js';
+import { turnStride } from '../public/npc/gait.js';
+import { pedestrianFlow, rainWalk, recentRain, rainGreetingBit, walkGreeting, OTHER_STREET, SHARED_STREET, FRIEND_STREET, MEET_STREET, offerRoom, canJoinWalk, isWalkOffer } from '../public/npc/walking.js';
+
+// A shared table is scoped to the receipt's world, owner, friend and
+// branch, even when the next sign on the pavement has the same name.
+{
+  const shop={sk:'cafe',name:'카페돌담콩',x:-156.43,z:184.66};
+  const key=JSON.stringify(['seoul','me',shop.sk,-1564,1847,shop.name]);
+  const bill=[key,1.15,2.2,Math.PI/2,'카페라테','peer',10,9];
+  const g={manifest:{worldId:'seoul'},life:{state:{dining:[bill]}}};
+  const order=sharedOrder(g,'me','peer');
+  assert.ok(orderStop(order,[shop])===shop && order.dish==='카페라테');
+  for(const delta of [{x:-156.5},{z:184.6},{name:'다른 집'},{sk:'food'}])
+    assert.ok(!orderStop(order,[{...shop,...delta}]));
+  const next={...shop,x:-156.5},arrived={_np:{meal:{arrived:true}}},walk={request:order};
+  assert.equal(orderStop(order,[next,shop]),shop);
+  assert.ok(!orderStop(order,[shop,{...shop,x:-156.431}]),'ambiguous key');
+  assert.ok(!atMealDoor(walk,arrived,shop),'no route to this door');
+  walk.shop=shop;
+  assert.ok(!atMealDoor(walk,{},shop) && !atMealDoor(walk,arrived,next));
+  assert.ok(atMealDoor(walk,arrived,shop) && atMealDoor({}, {}, next));
+  assert.ok(!sharedOrder(g,'other','peer') && !sharedOrder(g,'me','friend'));
+  g.manifest.worldId='busan';
+  assert.ok(!sharedOrder(g,'me','peer'));
+  g.manifest.worldId='seoul';
+  for(const rows of [[bill.slice(0,5)],[null],[[...bill.slice(0,7),10]],
+                     [bill.with(4,'')],[bill.with(0,'{')],[0,0,0,0,bill]]) {
+    g.life.state.dining=rows;
+    assert.ok(!sharedOrder(g,'me','peer'));
+  }
+}
+
+
+// A meeting only continues through the door with the same nearby walker.
+{
+  const at=1700000000000, done=new Set(), w={id:'p',at,body:'me',day:done,start:12,end:14,revision:3};
+  const a={npc:{uuid:'p',age:67,anchors:{home:{}},plan:[[]]},activity:'social_chat',x:0,z:1,y:2,shared:w};
+  const life={n:{uuid:'me'},lastWalk:w,done}, bond={friends:true,at,revision:3};
+  const st={pos:{x:1,z:1,y:2},mode:'walk'};
+  const check=(actor=a,t=at,profile=bond,avatar=st,self=life,h=13,coll={})=>tableCompanion(self,actor,profile,t,h,avatar,coll);
+  assert.equal(check(),a.npc);assert.equal(check(a,at+30000),a.npc);
+  assert.ok(!check(a,at+30001) && !check(a,at-1) && !check(a,at,bond,st,life,14));
+  for (const d of [{x:3.51},{y:8},{xg:1},{_crossWalk:true},{st:{}},{wt:1},{shared:{}},{bkT:1},{ab:true},{talkT:1}])
+    assert.ok(!check({...a,...d}));
+  for (const d of [{tpFrom:[]},{inCar:true},{seat:true},{onGround:false},{mode:'fly'}])assert.ok(!check(a,at,bond,{...st,...d}));
+  assert.ok(!check(a,at,{...bond,plan:{}}) && !check(a,at,{...bond,revision:4}));
+  assert.ok(!check(a,at,bond,st,{...life,done:new Set()}) && !check(a,at,bond,st,{...life,n:{uuid:'other'}}));
+  assert.ok(!check(a,at,bond,st,life,13,{kindAt:()=>1}));
+  assert.equal(check({...a,wt:3,_np:{meal:{arrived:true}}}),a.npc);
+  // Loading the room adds a 450 ms fade after the button was tapped.
+  const door = (actor,now,tap,walk=w) => tableCompanion(life,actor,bond,at+now,13,st,{}, {walk,at:at+tap});
+  assert.equal(door(a,30150,29700),a.npc);
+  assert.ok(!door(a,30150,30001) && !door(a,30150,29700,{...w}) && !door(a,60100,29700));
+  assert.ok(!door({...a,x:5},30150,29700) && !door({...a,xg:1},30150,29700));
+  // Same walk at low frame rate or after a red light. Only the agreed
+  // shop can start its own wait, and only while the companion is there.
+  const shop=w.shop={x:1,z:1,sk:'cafe',name:'카페돌담콩'};
+  const meal={walk:w,shop,arrived:true,arrivedAt:at+32750};
+  const reached={...a,wt:5.2,_np:{meal}};
+  assert.equal(check(reached,at+33000),a.npc);
+  assert.equal(door(reached,33450,33000),a.npc);
+  assert.ok(!check({...reached,wt:0},at+33000));
+  assert.ok(!check(reached,at+62800));
+  for (const change of [{arrived:false},{walk:{...w}},{shop:{...shop}},{arrivedAt:at-1},{arrivedAt:at+34000}])
+    assert.ok(!check({...reached,_np:{meal:{...meal,...change}}},at+33000));
+  w.entered=true;assert.ok(!check() && !door(reached,33450,33000));
+  const road={ok:true,pts:[[0,1],[3,1],[6,1]],grid:{kind:[2,3]}};
+  const walk=(r=road,p={...a,spd:1},pass=(x,z,stripes)=>x<2||x>4||stripes) =>
+    mealRoute(p,r,(_,x)=>+(x>=2 && x<=4),pass);
+  assert.deepEqual(walk(),[[0,1],[3,1],[6,1],[3,1],[0,1]]);
+  assert.ok(!walk({...road,part:true}) && !walk({...road,grid:{kind:[2,1]}}));
+  assert.ok(!walk(road,{...a,x:3,spd:1}) && !walk(road,{...a,spd:.1}) && !walk(road,{...a,spd:1},()=>false));
+}
+
+// Yesterday's walk can be recognised once at the actual pavement, not
+// on the same date, on a phone preview or on the far side of the district.
+{
+  const at=Date.parse('2026-11-24T19:30:00+09:00'), day=86400000;
+  const last=['',at,.8,1,2,['p','meetWalk','홍대입구']];
+  const record={bond:{friends:true,at},m:[last]};
+  const guest={x:2,z:1,npc:{uuid:'neighbour',anchors:{leisure:{label:'홍대입구'}}}};
+  const today=new Set(), life={done:today,lastWalk:{id:'neighbour',at,day:today}};
+  const check=(t=at+day)=>reunionWalk(record,guest,t,x=>x,z=>z,life);
+  assert.equal(check(),last);
+  assert.equal(check(at+90000),undefined);
+  life.done=new Set();
+  assert.equal(check(at+90000),last,'a night of solo play');
+  life.online=true;
+  assert.equal(check(at+90000),undefined);
+  assert.equal(check(at-1),undefined);
+  assert.equal(check(at+7*day),undefined);
+  guest.x+=31;
+  assert.equal(check(),undefined);
+  guest.x-=31;
+  record.bond.status='hurt';
+  assert.equal(check(),undefined);
+  delete record.bond.status;
+  last[5][1]='meet';
+  assert.equal(check(),undefined);
+}
 
 function street(hz = 60, pavement = () => true, remembers, dry) {
   const pair = rainWalk(pavement, remembers, dry), dt = 1 / hz;
@@ -162,8 +262,69 @@ for (const hz of [15,30,60,120]) {
   pair.changeBody([a]);
   assert.equal(a.strollUntil,0);
 }
-// Only the completed dry walk unlocks a second street. A reminder seen
-// once stays spent after a reload, even if the player just walks past.
+// Reproduce the 390 px Hongdae approach, projected onto the friend's
+// route. Holding the stick straight put the two paths 15.4 degrees apart.
+// Losing speed at every sidestep used to make 60 and 120 Hz fail first.
+for (const hz of [15,30,60,120]) {
+  const {a,p,pair}=street(hz,()=>true,()=>true,true);
+  Object.assign(a,{yaw:-1.04,vi:1,_tx:0,_tz:7.26,rainBit:MEET_STREET});
+  p.x=-.501; p.z=-Math.sqrt(2.57**2-p.x**2);
+  const dt=1/hz, dx=Math.sin(.2694)*1.4*dt, dz=Math.cos(.2694)*1.4*dt;
+  const flow=pedestrianFlow(()=>true);
+  for(let i=0;i<hz/2;i++) pair.readOffer(a,i*dt,dt);
+  let done;
+  for(let i=0;i<hz*6 && !done;i++) {
+    flow.frame([a],dt);
+    p.x+=dx; p.z+=dz;
+    if(!a.afterMeet && Math.hypot(a.x-p.x,a.z-p.z)<1.44)
+      a.afterMeet={leg:a.vi,fx:0,fz:1,room:offerRoom(a,p,dx,dz,{kindAt:()=>2})};
+    const t=.6+i*dt, d=Math.hypot(a.x,a._tz-a.z), fx=-a.x/d, fz=(a._tz-a.z)/d;
+    if(!a.afterMeet) a.yaw*=1-4*dt;
+    else {
+      const speed=pair.match(a,1.34,p,dx,dz,fx,fz,t,dt);
+      const w=flow.steer(a,fx,fz,speed,dt,pair.shoulder);
+      const step=speed*dt*w.scale*turnStride(a,w.fx,w.fz,dt);
+      a.x+=step*w.fx; a.z+=step*w.fz;
+    }
+    done=pair.step(a,p,dx,dz,t,dt);
+    assert.ok(Math.abs(a.x)<1.1 && Math.hypot(a.x-p.x,a.z-p.z)>.62);
+  }
+  assert.equal(done,'stroll',hz+' Hz');
+}
+// Repeat the Hongdae handoff with a third citizen waiting alongside.
+// The lane is 1.48 m wide here. Neither shoulder may enter the bump radius.
+for (const hz of [15,30,60,120]) for (const sign of [-1,1]) {
+  const {a,p,pair}=street(hz,()=>true,()=>true,true);
+  const bystander={x:-1.16*sign,y:a.y,z:1.95};
+  Object.assign(a,{yaw:.98*sign,vi:1,_tx:0,_tz:9.964,rainBit:MEET_STREET});
+  p.x=.5651*sign; p.z=-2.4923;
+  const dt=1/hz, dx=Math.sin(-.05488)*sign*1.4*dt, dz=Math.cos(.05488)*1.4*dt;
+  const flow=pedestrianFlow(()=>true);
+  for (let i=0;i<hz/2;i++) pair.readOffer(a,i*dt,dt);
+  let action;
+  for (let i=0;i<6*hz && !action;i++) {
+    flow.frame([a,bystander],dt);
+    p.x+=dx; p.z+=dz;
+    const gap=Math.hypot(a.x-p.x,a.z-p.z);
+    assert.ok(gap>.62,'do not step into the player');
+    if (!a.afterMeet && gap<1.44)
+      a.afterMeet={leg:a.vi,fx:0,fz:1,room:offerRoom(a,p,dx,dz,{kindAt:()=>2})};
+    const t=.6+i*dt, d=Math.hypot(a.x,a._tz-a.z), fx=-a.x/d, fz=(a._tz-a.z)/d;
+    if (!a.afterMeet) a.yaw*=1-4*dt;
+    else {
+      const speed=pair.match(a,1.34,p,dx,dz,fx,fz,t,dt);
+      const w=flow.steer(a,fx,fz,speed,dt,pair.shoulder,p,dx,dz);
+      const step=speed*dt*w.scale*turnStride(a,w.fx,w.fz,dt);
+      a.x+=step*w.fx; a.z+=step*w.fz;
+    }
+    assert.ok(Math.hypot(a.x-bystander.x,a.z-bystander.z)>.62,'leave the bystander room');
+    action=pair.step(a,p,dx,dz,t,dt);
+  }
+  assert.equal(action,'stroll',hz+' Hz');
+}
+
+// A visible reminder leaves the original invitation open if interrupted.
+// A completed walk stays spent across reloads, including legacy saves.
 {
   const t = 1e9, x = lon => lon * 90000, z = lat => -lat * 111000;
   const rain = ['umbrella',t-60000,.85,35,129,['p','umbrella']];
@@ -180,6 +341,12 @@ for (const hz of [15,30,60,120]) {
   assert.equal(bit(200,t+864e5),OTHER_STREET);
   assert.equal(bit(200,t+7*864e5),0);
   assert.equal(bit(200,t-10),2);
+  record.walkOffer=t+1;
+  assert.equal(bit(200,t+2),0,'no immediate repeat on reload');
+  assert.equal(bit(200,t+36e5),0);
+  assert.equal(bit(200,t+36e5+1),OTHER_STREET,'a missed crossing can be retried');
+  assert.equal(bit(200,t+864e5),OTHER_STREET);
+  delete record.walkOffer;
   record.strollSeen=t+1;
   assert.equal(bit(200,t+2),0);
   // Reading the invitation alone leaves no next-day greeting. Finishing
@@ -198,6 +365,10 @@ for (const hz of [15,30,60,120]) {
   assert.equal(bit(270,t+7*864e5+5),0);
   record.m = [shared];
   assert.ok(isWalkOffer(bit(270,nextDay)));
+  record.walkOffer=nextDay;
+  assert.equal(bit(270,nextDay+1),0);
+  assert.equal(bit(270,nextDay+864e5),SHARED_STREET,'a second street is only spent by walking');
+  delete record.walkOffer;
   record.sharedSeen = nextDay;
   assert.equal(bit(270,nextDay+1),0);
   record.m.push([...rain.slice(0,1),t+2,...rain.slice(2)]);
@@ -206,6 +377,26 @@ for (const hz of [15,30,60,120]) {
 {
   const {a,p} = street();
   assert.ok(canJoinWalk(a,p,1,()=>true));
+  assert.ok(isWalkOffer(MEET_STREET));
+  const col={kindAt:()=>2};
+  a._tx=8; a._tz=0;
+  p.x=-1.3; p.z=-.05;
+  const side = offerRoom(a,p,.05,0,col);
+  assert.equal(side,1,'leave room on the other side of the approaching player');
+  assert.equal(offerRoom(a,p,0,.05,col),0);
+  assert.equal(offerRoom(a,p,-.05,0,col),0);
+  assert.equal(offerRoom(a,p,.05,.045,col),0,'already walking around the friend');
+  assert.equal(offerRoom({...a,xg:1},p,.05,0,col),0);
+  assert.equal(offerRoom({...a,_tx:3},p,.05,0,col),0,'too little room before a turn');
+  assert.equal(offerRoom(a,p,.05,0,{kindAt:(x,z)=>Math.abs(z)>1.3?1:2}),0);
+  assert.equal(offerRoom(a,p,.05,0,{...col,hits:({z})=>z>0}),-1);
+  assert.equal(offerRoom(a,p,.05,0,{...col,inTrafficLane:x=>x>2}),0);
+  const pair=rainWalk(()=>true,()=>true,true);
+  Object.assign(a,{afterMeet:{id:a.npc.uuid},rainBit:MEET_STREET});
+  for(let i=0;i<16;i++)pair.readOffer(a,i/30,1/30);
+  assert.equal(pair.pending,a);
+  pair.changeBody([a]);
+  assert.ok(!a.afterMeet && !a.strollUntil && !pair.pending,'the new body did not accept this invitation');
   assert.ok(!canJoinWalk(a,p,1,()=>false));
   for (const key of ['_crossWalk','sit','st','wt','cmp','hl','talkT','grT','wv','kdT'])
     assert.ok(!canJoinWalk({...a,[key]:1},p,1,()=>true));

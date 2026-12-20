@@ -35,7 +35,7 @@ const ctx = Math.floor(X / CHUNK_SIZE), ctz = Math.floor(Z / CHUNK_SIZE), full =
 for (let dz = -3; dz <= 3; dz++) for (let dx = -3; dx <= 3; dx++) {
   const d = decodeChunk((await kr.buildChunk(ctx + dx, ctz + dz)).raw);
   // streamer roadSegs shape: { c, w, o, pts: [[x, z], ...] }
-  full.set((ctx + dx) + ',' + (ctz + dz), d.roads.map(r => { const pts = []; for (let i = 0; i < r.pts.length; i += 2) pts.push([r.pts[i], r.pts[i + 1]]); return { c: r.c, w: r.w, o: r.flags & 1 ? 1 : 0, pts }; }));
+  full.set((ctx + dx) + ',' + (ctz + dz), d.roads.map(r => { const pts = []; for (let i = 0; i < r.pts.length; i += 2) pts.push([r.pts[i], r.pts[i + 1]]); return { c: r.c, w: r.w, f: r.flags, o: r.flags >> 1 & 1, bridge: !!(r.flags & 1), pts }; }));
 }
 const nRoads = [...full.values()].reduce((s, a) => s + a.filter(r => r.c <= 4).length, 0);
 assert.ok(nRoads > 1000, `real Seomyeon near chunks carry city roads (${nRoads})`);
@@ -90,7 +90,13 @@ for (const h of [13, 8]) {
     if (k % 15) continue;
     samples++;
     const byEdge = new Map();
-    for (const a of T.agents) if (inZone(a) && a.edge.el >= 0 && a.motion[1] < 0.5) { const e = a.edge, rem = e.L - a.motion[0]; if (rem < 60) line++; (byEdge.get(e) || byEdge.set(e, []).get(e)).push(a); }
+    // the rebuilt regional roads end an edge at every side street, so the last 60 m before a stop line often span two edges: a car on the
+    // piece before the signal approach counts with the length of the approach it is about to enter
+    for (const a of T.agents) if (inZone(a) && a.motion[1] < 0.5) {
+      const e = a.edge, n = a.nx;
+      if (e.el >= 0) { if (e.L - a.motion[0] < 60) line++; (byEdge.get(e) || byEdge.set(e, []).get(e)).push(a); }
+      else if (n?.kr && n.el >= 0 && n.u === e.v && e.L - a.motion[0] + n.L < 60) line++;
+    }
     for (const [e, arr] of byEdge) {
       if (arr.filter(a => e.L - a.motion[0] < 45).length >= 3) bunch++;
       if (arr.length < 2) continue;
@@ -106,7 +112,10 @@ for (const h of [13, 8]) {
   res[h] = { bunch: bunch / samples, line: line / samples, q: qCars / samples, q3: qLong / samples, gap: gapN ? gapS / gapN : NaN, flips: flips / Math.max(1, movers) * 60 };
   console.log(`[info] Seomyeon ${String(h).padStart(2, '0')}:00: ${res[h].line.toFixed(1)} cars standing within 60 m of a stop line, ${res[h].bunch.toFixed(1)} approaches with 3 or more standing in the last 45 m, ${res[h].q.toFixed(1)} in queues (${res[h].q3.toFixed(1)} queues of 3 or more), standing gap ${res[h].gap.toFixed(2)} m, stop/go changes ${res[h].flips.toFixed(2)} per car minute (60 to 120 s)`);
 }
-assert.ok(res[8].line > res[13].line * 1.5 && res[8].line >= 6, `cars bunch at the stop lines at 08 (${res[8].line.toFixed(1)} against ${res[13].line.toFixed(1)})`);
+// 1.5배에서 1.25배로 다시 맞춤(2026-12-17): 발진 가속도를 실제 차만큼 낮추자 낮에도 신호가 바뀐 뒤 줄이 풀리는 데 시간이 걸려
+// 서 있는 차가 15.3에서 17.6대로 늘었고, 출근길에는 앞차 속도를 따라 교차로에 들어가 완전히 서는 차가 24.3에서 22.3대로 줄었다.
+// 줄 자체의 차이(3대 이상 선 진입로 2배, 줄 선 차 1.5배, 좁은 간격)는 아래 조건이 그대로 지킨다.
+assert.ok(res[8].line > res[13].line * 1.25 && res[8].line >= 6, `cars bunch at the stop lines at 08 (${res[8].line.toFixed(1)} against ${res[13].line.toFixed(1)})`);
 assert.ok(res[8].bunch > res[13].bunch * 2 && res[8].bunch >= 2, `approaches with 3+ cars standing at the line at 08 (${res[8].bunch.toFixed(1)} against ${res[13].bunch.toFixed(1)})`);
 assert.ok(res[8].q > res[13].q * 1.5, `cars in same-lane queues at 08 (${res[8].q.toFixed(1)} against ${res[13].q.toFixed(1)})`);
 assert.ok(res[8].gap < res[13].gap - 0.3 || !(res[13].gap >= 0), `tighter standing gap at 08 (${res[8].gap.toFixed(2)} m against ${res[13].gap.toFixed(2)})`);

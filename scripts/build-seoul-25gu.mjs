@@ -8,6 +8,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { PNG } from 'pngjs';
 import * as chunkFmt from '../src/chunk-format.js';
+import { seoulloGroundRoads } from './fit-seoullo-walks.mjs';
 import { SEOUL_ORIGIN, SEOUL_DISTRICTS, SEOUL_HERO_LANDMARKS, heroLandmarkExclusion, inHeroLandmarkExclusion, overlapsHeroLandmark } from '../src/districts.js';
 import './lib/world-static.mjs'; // [JS-DIET] SEOUL_HERO_LANDMARKS ← public/data/world-static.json
 import { HAN_RIVER_SPINE } from '../src/han-bridges-src.js';
@@ -941,7 +942,7 @@ async function main() {
   let totalChunkBytes = 0;
 
   for (const [key, ch] of chunks) {
-    const buf = chunkFmt.encodeChunk(ch.tx, ch.tz, ch.buildings, ch.roads);
+    const buf = chunkFmt.encodeChunk(ch.tx, ch.tz, ch.buildings, seoulloGroundRoads(ch));
     const file = `c_${ch.tx}_${ch.tz}.bin`;
     fs.writeFileSync(path.join(OUT_DIR, file), Buffer.from(buf));
     chunkIndex[key] = {

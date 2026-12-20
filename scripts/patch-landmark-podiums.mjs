@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
-import { decodeChunk, encodeChunk, decodeHLOD, encodeHLOD } from '../src/chunk-format.js';
+import { BFLAG_GLASS, decodeChunk, encodeChunk, decodeHLOD, encodeHLOD } from '../src/chunk-format.js';
 
 const read = file => readFileSync(new URL('../public/' + file, import.meta.url));
 const json = file => JSON.parse(read(file));
@@ -20,6 +20,39 @@ const pack = () => Buffer.from(encodeHLOD(blocks));
 assert.ok(pack().equals(bytes), 'HLOD format changed');
 const outputs = {};
 const sites = [
+  // Seoul Dragon City. The eastern footprint combines the ballrooms and
+  // two taller wings. Keep the three hotel pins at their original heights.
+  // Podium estimate from https://junglim.com/seoul-dragon-city/
+  { key: '-3,7', i: 265, start: [-1283.6, 3874.8], count: 12,
+    centre: [-1391.78, 3831.13], old: 140, roof: 32, geometryOnly: true },
+  // Hapjeong. The old office height was on the park-side shops. Keep
+  // the office name attached to its pin and move it to the 12 m podium at
+  // index 148. The new SeAH model has its own upper collision and far mesh.
+  // GS E&C site plan and CTBUH tower positions: https://www.skyscrapercenter.com/complex/874
+  // Estimated shop height matches the other low wing of the complex.
+  { key: '-12,3', i: 147, name: '메세나폴리스 오피스', start: [-5682.3, 1695.4], count: 30,
+    centre: [-5707, 1692], pin: [-5699, 1813], old: 164, roof: 17.4, top: 164, glass: true, annex: true },
+  // OSM ways 461258168 (102) and 461258169 (103). Compare 101 at index 139.
+  // Roof estimates: https://skyscraperpage.com/cities/?buildingID=84545 and 84546.
+  { key: '-12,3', i: 149, start: [-5718.1, 1697.8], count: 30,
+    centre: [-5712, 1716], old: 92, roof: 137.4, geometryOnly: true },
+  { key: '-12,3', i: 140, start: [-5660.9, 1640.1], count: 26,
+    centre: [-5652, 1656], old: 112, roof: 102.2, geometryOnly: true },
+  // OSM 322662076/7 and 342411422/3: two pairs of Y-shaped apartment
+  // towers on the shopping blocks. Podium heights are estimates.
+  // Place each building pin on an actual tower instead of above the gap.
+  // https://www.haeahn.com/en/project/detail.do?prjctSeq=918
+  { key: '-12,3', i: 383, name: '마포 한강 푸르지오', start: [-5858.3, 1808], count: 57,
+    centre: [-5801, 1829], pin: [-5784, 1825], old: 122.3, roof: 14.2, top: 122.3, annex: true },
+  { key: '-12,3', i: 384, name: '마포 한강 2차 푸르지오', start: [-5882.5, 1660.4], count: 62,
+    centre: [-5832, 1712], pin: [-5852, 1737], old: 118.2, roof: 12.6, top: 118.2, annex: true },
+  // Hyundai Mokdong (OSM way 254292805) is a seven-storey store, not a
+  // fourth Hyperion tower. Estimate 5 m/floor including the roof garden.
+  // https://www.ehyundai.com/newPortal/DP/FG/FG000000_V.do?branchCd=B00142000
+  // Only the residential complex has a map pin. Leave its position and
+  // the store's independent shop and delivery records alone.
+  { key: '-19,8', i: 0, name: '현대백화점 목동점', start: [-9027.4, 4410.3], count: 11,
+    centre: [-9063.1, 4445.95], old: 220, roof: 35, geometryOnly: true },
   { key: '20,6', i: 96, name: '강변테크노마트', start: [10352.5, 3454.9], count: 61,
     centre: [10375, 3401], pin: [10375, 3477], old: 188.7, roof: 43.5, top: 188.7,
     mass: { w: 113, d: 100, r: 173, g: 171, b: 164 } },
@@ -59,9 +92,16 @@ for (const key of new Set(sites.map(s => s.key))) {
     assert.equal(b.pts.length, s.count * 2);
     assert.ok(Math.hypot(b.pts[0] - s.start[0], b.pts[1] - s.start[1]) < .02);
     assert.ok(Math.abs(b.h - s.old) < .01 || Math.abs(b.h - s.roof) < .01);
+    // Lowering a commercial block below 20 m would otherwise switch its
+    // material and regenerate the upper signs behind the new shop windows.
+    if (s.glass) b.flags |= BFLAG_GLASS;
     b.h = s.roof;
     if (s.old !== s.roof) b.hEst = 1;
     const [x, z] = s.centre;
+    const near = blocks.filter(b => Math.hypot(b.cx - x, b.cz - z) < 1);
+    assert.equal(near.length, 1);
+    Object.assign(near[0], { h: s.roof }, s.mass);
+    if (s.geometryOnly) continue;
     const [px, pz] = s.pin || s.centre;
     const matches = manifest.namedBuildings.filter(([u, v, , label]) =>
       (label === s.name || label === s.source) && ((u === x && v === z) || (u === px && v === pz)));
@@ -70,9 +110,6 @@ for (const key of new Set(sites.map(s => s.key))) {
     pin[3] = s.name;
     if (s.pin) [pin[0], pin[1]] = s.pin;
     pin[2] = Math.round(s.top);
-    const near = blocks.filter(b => Math.hypot(b.cx - x, b.cz - z) < 1);
-    assert.equal(near.length, 1);
-    Object.assign(near[0], { h: s.roof }, s.mass);
     if (!s.annex) {
       assert.equal(sFile, 's_' + tx + '_' + tz + '.json');
       const areas = (pickupAreas[sFile] || []).filter(([name]) => name !== s.name);

@@ -70,6 +70,8 @@ body.hm-in #hm-ui.mini,body.ci-inside #ci-ui.mini{display:flex;padding:3px;borde
       const bottom = b.top + b.dy + b.h;
       const near = left + b.w > activity.getBoundingClientRect().left - 8 && top + b.h > bottom - 72;
       activity.style.bottom = win.innerHeight - (near ? top - 8 : bottom) + 'px';
+      // 가구 상호작용도 진행 중인 행동과 같은 빈자리에 표시한다.
+      doc.body.style.setProperty('--hm-bottom', activity.style.bottom);
     }
   }
   bar.addEventListener('pointerdown', e => {

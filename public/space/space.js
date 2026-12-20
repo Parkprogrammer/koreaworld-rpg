@@ -2,8 +2,11 @@
 // index.html의 작은 스크립트가 나로우주센터 3 km 안에 오거나 Shift+L, 폰 앱, 권능 칸을 누를 때만 이 파일을 받는다.
 // 발사부터 귀환까지는 main.js 루프를 window.__loopHook으로 넘겨받는다. 우주에 있는 동안 한국 세상 갱신은 멈추고,
 // 청크 스트리밍 기준점을 세상 밖으로 옮겨 지형, 건물 지오메트리를 돌려준다. 귀환하면 내릴 곳에서 다시 불러온다.
-// 거리와 크기는 보기 좋게 줄였다. 행성 위치는 오늘 날짜의 평균 경도로 둔 원 궤도 근사(J2000 궤도 요소)이고,
+// 거리와 크기는 보기 좋게 줄였다. 행성은 NASA JPL 근사 궤도 요소로 계산한 타원 궤도 위의 오늘 위치에, 달은 천문력 저정밀 식의 위치에 둔다 (orbits.js).
+// 지구 둘레에는 국제우주정거장과 아리랑, 천리안 위성이 공개 제원의 궤도를 돈다 (궤도 위 위치는 추정).
+// V 키로 시점을 바꾼다: 따라가기(우주선 뒤), 고정: 태양계(카메라는 그대로 있고 로켓만 움직인다), 고정: 천체(로켓이 있는 천체 둘레).
 // 지구 자전은 그리니치 항성시로 돌려 낮과 밤이 실제 시각과 맞는다. 지구 해안선은 Natural Earth(퍼블릭 도메인).
+import { planetElements, orbitPointEcl, planetEcl, moonEcl, SATS, satDir, satDirAt, satNodeRad, altU } from './orbits.js';
 const D = globalThis.document, M = Math, PI = M.PI, RAD = PI / 180, J2000 = 946728e6;
 const NARO = [34.4319, 127.5347]; // 나로우주센터 (전남 고흥 외나로도), 발사대 위치는 근사
 const KOREA = [36.4, 127.9];
@@ -48,6 +51,9 @@ body.mb-touch #sp-thr{display:grid}
 #sp-labels{inset:0;pointer-events:none;z-index:38}
 #sp-labels span{position:absolute;transform:translate(-50%,-130%);padding:1px 7px;border-radius:8px;background:#0008;color:#e2e8f0;font-size:11.5px;white-space:nowrap;pointer-events:auto;cursor:pointer}
 #sp-labels span.k{color:#fde68a;background:#78350f99}
+#sp-labels span.s{color:#bae6fd;background:#0c4a6e99;font-size:10.5px}
+#sp-labels span.me{color:#fecaca;background:#7f1d1d99;transform:translate(-50%,-210%)}
+#sp-bar .view{background:#1d4ed840;border-color:#60a5fa77;color:#bfdbfe}#sp-hud .vw{display:block;color:#bfdbfe;margin-top:3px}body.mb-touch #sp-hud .vw{display:none}
 #sp-home{left:50%;top:50%;transform:translate(-50%,-50%);display:grid;gap:8px;padding:16px;border-radius:16px;background:#0b1020f2;border:1px solid #ffffff22;min-width:250px}
 #sp-home button{all:unset;cursor:pointer;padding:9px 12px;border-radius:10px;background:#ffffff12;border:1px solid #ffffff1a;text-align:center}
 #sp-home button:hover{background:#ffffff26}
@@ -178,6 +184,10 @@ const GAME_CODES = /^(Key[A-Z]|Digit\d|Space|Shift(Left|Right)|Enter|Tab|Arrow\w
 function onKey(e) {
   if (!mode || keysOff || /^(INPUT|TEXTAREA|SELECT)$/.test(D.activeElement?.tagName || '')) return;
   if (e.code === 'Escape') { if (mode === 1 && launch.t < 0) { e.stopImmediatePropagation(); abort(); } return; }
+  if (e.code === 'Tab' || (e.target?.closest?.('.sp-ui button,.sp-ui summary') && ['Space', 'Enter'].includes(e.code))) {
+    e.stopImmediatePropagation();
+    return;
+  }
   if (!GAME_CODES.test(e.code)) return;
   e.stopImmediatePropagation(); e.preventDefault();
   if (e.type === 'keyup') { kd.delete(e.code); return; }
@@ -188,11 +198,17 @@ function onKey(e) {
     if (e.code === 'KeyT') setRate(S.ri + 1);
     if (e.code === 'KeyR') homeMenu();
     if (e.code === 'KeyH') S.hideUi = !S.hideUi, D.body.classList.toggle('sp-hide', S.hideUi);
+    if (e.code === 'KeyV') setView(S.view + 1);
+    if (e.code === 'KeyB') nextSat();
   }
 }
 const onMove = e => { if (!mode) return; if (D.pointerLockElement || mouse.drag) { mouse.dx += e.movementX || 0; mouse.dy += e.movementY || 0; } };
 const onDown = e => { if (mode && e.target === G.renderer.domElement) mouse.drag = true; };
 const onUp = () => { mouse.drag = false; };
+// 고정 시점에서는 마우스를 잠그지 않는다: 커서로 이름표를 누르고, 끌 때만 보는 각도가 바뀐다 (본 게임의 캔버스 클릭 잠금을 막는다)
+const onClick = e => { if (mode === 2 && S?.view && e.target === G.renderer.domElement) e.stopImmediatePropagation(); };
+// 고정 시점에서 휠로 확대와 축소 (시점마다 정한 범위 안에서)
+const onWheel = e => { if (mode !== 2 || !S?.view || keysOff || e.target?.closest?.('.sp-ui')) return; const F = S.fx; F.d1 = M.max(F.lo, M.min(F.hi, F.d1 * M.exp(M.max(-1, M.min(1, e.deltaY * .0015))))); };
 let tch = null;
 const onTS = e => { if (mode && e.target === G.renderer.domElement && e.touches.length === 1) tch = [e.touches[0].clientX, e.touches[0].clientY]; };
 const onTM = e => { if (!tch || !mode) return; const t = e.touches[0]; mouse.dx += (t.clientX - tch[0]) * 1.6; mouse.dy += (t.clientY - tch[1]) * 1.6; tch = [t.clientX, t.clientY]; };
@@ -200,7 +216,7 @@ const onTE = () => { tch = null; };
 function bindInput(on) {
   const f = on ? addEventListener : removeEventListener;
   f('keydown', onKey, true); f('keyup', onKey, true); f('mousemove', onMove); f('mousedown', onDown); f('mouseup', onUp);
-  f('touchstart', onTS, { passive: true }); f('touchmove', onTM, { passive: true }); f('touchend', onTE);
+  f('touchstart', onTS, { passive: true }); f('touchmove', onTM, { passive: true }); f('touchend', onTE); f('wheel', onWheel, { passive: true }); f('click', onClick, true);
   kd.clear(); G.keys?.clear?.();
 }
 
@@ -226,7 +242,13 @@ export async function go() {
   const p = G.scene.getObjectByName('player'); if (p) p.visible = false;
   D.body.classList.add('sp-on'); bindInput(true);
   el('sp-veil', '').style.background = '#000';
-  el('sp-cd', '<b>10</b><small>나로호 발사 준비. Enter로 건너뛰기, Esc로 취소</small>');
+  const cd = el('sp-cd', `
+    <div class="count"><b>10</b></div>
+    <div><small>나로우주센터 / 전남 고흥</small><strong>나로호 발사 준비</strong></div>
+    <footer><button type="button" data-abort>취소 <kbd>Esc</kbd></button>
+      <button type="button" data-skip>건너뛰기 <kbd>Enter</kbd></button></footer>`);
+  cd.querySelector('[data-abort]').onclick = () => { if (mode === 1 && launch.t < 0) abort(); };
+  cd.querySelector('[data-skip]').onclick = () => { if (mode === 1 && launch.t < -3) launch.t = -3; };
   window.__loopHook = launchFrame;
   // 카운트다운 동안 우주 장면을 만들고 셰이더를 미리 컴파일한다 (발사 순간 끊김 없게)
   spaceP ||= buildSpace();
@@ -244,8 +266,17 @@ function launchFrame(dt) {
   const L = launch, cam = G.camera, r = pad.rocket; L.t += dt; const t = L.t;
   const V = _v.a ||= new T.Vector3(), Q = _v.b ||= new T.Vector3(), U = _v.c ||= new T.Vector3();
   const cd = D.getElementById('sp-cd');
-  if (t < 0) { if (cd) cd.firstChild.textContent = M.ceil(-t); }
-  else if (cd && t > 2.5) rmEl('sp-cd'); else if (cd) { cd.firstChild.textContent = '발사!'; cd.lastChild.textContent = ''; }
+  if (cd && t > 2.5) rmEl('sp-cd');
+  else if (cd) {
+    cd.style.setProperty('--elapsed', M.min(100, (10 + t) * 10) + '%');
+    const count = M.max(0, M.ceil(-t));
+    if (cd.dataset.count !== String(count)) {
+      cd.dataset.count = count;
+      cd.querySelector('b').textContent = count;
+      cd.querySelector('[data-skip]').disabled = count <= 3;
+      if (!count) cd.querySelector('strong').textContent = '나로호 이륙';
+    }
+  }
   // 고도: 처음엔 느리게, 점점 빠르게. 8초 뒤부터 남남동으로 기울며 나아간다 (연출용 근사)
   const tt = M.max(0, t - .6), alt = 4.5 * tt * tt + .16 * tt * tt * tt, hor = alt * .32 * sm(7, 30, tt);
   r.position.set(L.dir.x * hor, .9 + alt, L.dir.z * hor);
@@ -273,7 +304,14 @@ function launchFrame(dt) {
   if (L.s1Free) { L.s1v.y -= 9.8 * dt; pad.s1.position.addScaledVector(L.s1v, dt); pad.s1.rotateX(dt * .25); }
   // 카메라: 카운트다운은 천천히 돌며 보고, 이륙 뒤 땅에서 올려다보다가 로켓 뒤 위에서 따라간다
   const W0 = pad.g.position, rw = r.getWorldPosition(Q);
-  if (t < 0) { const a = 2.4 + t * .05; L.cam.set(W0.x + M.cos(a) * 105, W0.y + 48, W0.z + M.sin(a) * 105); cam.position.copy(L.cam); cam.lookAt(W0.x, W0.y + 16, W0.z); cam.fov = 50; }
+  if (t < 0) {
+    // Keep the launch tower to the left of the rocket and frame the complete stack.
+    const a = 1.68 + t * .035;
+    L.cam.set(W0.x + M.cos(a) * 70, W0.y + 30, W0.z + M.sin(a) * 70);
+    cam.position.copy(L.cam);
+    cam.lookAt(W0.x, W0.y + 19, W0.z);
+    cam.fov = 50;
+  }
   else {
     const k = sm(6, 11, tt), sh = M.max(0, 1 - tt / 12) * sm(0, .6, t) * .5;
     U.copy(L.cam); V.set(rw.x - L.dir.x * 45 - L.dir.z * 38, rw.y + 4, rw.z - L.dir.z * 45 + L.dir.x * 38); // 뒤 옆에서 나란히 날며 본다
@@ -291,12 +329,13 @@ function launchFrame(dt) {
 }
 
 // ---------- 태양계 ----------
+// 행성 위치와 궤도선은 orbits.js의 궤도 요소(이심률, 기울기 포함)로 계산한다. 아래 표의 장반경은 궤도가 있는 천체인지 가리는 데만 쓴다.
 // [id, 이름, 종류, 장반경 AU, J2000 평균 경도 도, 100년당 경도 변화 도, 반지름 km, 자전축 기울기 도, 자전 주기 시간(음수 역행), 색 A, B, C, 무늬 배율, 설명]
 const BODY = [
   ['sun', '태양', 9, 0, 0, 0, 696340, 7.25, 609, [1, .62, .2], [1, .93, .7], [1, 1, 1], 9, '반지름 696,340 km. 태양계 질량의 99.8%를 차지하는 별이고 표면 온도는 약 5,500도입니다.'],
   ['mercury', '수성', 0, .3871, 252.2503, 149472.6741, 2440, .03, 1407.6, [.62, .58, .54], [.33, .31, .29], [0, 0, 0], 5, '반지름 2,440 km, 태양에서 0.39 AU, 공전 88일. 대기가 거의 없어 낮과 밤의 온도 차가 600도 가까이 됩니다.'],
   ['venus', '금성', 1, .7233, 181.9791, 58517.8153, 6052, 2.6, -5832.5, [.93, .84, .62], [.78, .64, .40], [0, 0, 0], 3, '반지름 6,052 km, 0.72 AU, 공전 225일. 두꺼운 이산화탄소 대기 때문에 표면이 약 460도로 가장 뜨거운 행성이고, 다른 행성과 거꾸로 돕니다.'],
-  ['earth', '지구', 2, 1, 100.4646, 35999.3724, 6371, 23.44, 0, [.3, .5, 1], [0, 0, 0], [0, 0, 0], 6, '반지름 6,371 km, 1 AU, 공전 365.25일. 낮과 밤은 그리니치 항성시로 돌려 실제 시각(모형 시간)과 맞습니다. 노란 점이 대한민국입니다.'],
+  ['earth', '지구', 2, 1, 100.4646, 35999.3724, 6371, 23.44, 0, [.3, .5, 1], [0, 0, 0], [0, 0, 0], 6, '반지름 6,371 km, 1 AU, 공전 365.25일. 낮과 밤은 그리니치 항성시로 돌려 실제 시각(모형 시간)과 맞습니다. 노란 점이 대한민국입니다. 둘레에 국제우주정거장과 한국 위성의 궤도를 그려 두었습니다.'],
   ['moon', '달', 0, 0, 0, 0, 1737, 6.7, 0, [.72, .72, .72], [.36, .36, .37], [0, 0, 0], 4, '반지름 1,737 km, 지구에서 평균 384,400 km, 27.3일에 한 바퀴 돌며 늘 같은 면을 지구로 향합니다. 한국의 달 궤도선 다누리(2022년 발사)도 그려 두었습니다.'],
   ['mars', '화성', 3, 1.5237, -4.5534, 19140.3027, 3390, 25.2, 24.62, [.78, .40, .21], [.50, .24, .14], [0, 0, 0], 4, '반지름 3,390 km, 1.52 AU, 공전 687일, 하루 24시간 37분. 산화철 먼지 때문에 붉고, 극지방에 얼음 극관이 있습니다.'],
   ['jupiter', '목성', 5, 5.2029, 34.3964, 3034.7461, 69911, 3.1, 9.93, [.86, .76, .62], [.62, .45, .32], [.96, .93, .86], 13, '반지름 69,911 km, 5.2 AU, 공전 11.9년, 하루 약 10시간. 가장 큰 행성이고 대적점은 지구보다 큰 폭풍입니다.'],
@@ -305,6 +344,28 @@ const BODY = [
   ['neptune', '해왕성', 4, 30.0699, -55.1203, 218.4594, 24622, 28.3, 16.11, [.28, .45, .88], [.20, .33, .72], [.56, .69, .96], 8, '반지름 24,622 km, 30.1 AU, 공전 165년. 태양계에서 가장 빠른 바람이 부는 곳으로 알려져 있습니다.'],
 ];
 const distU = a => 760 * a ** .55, radU = km => 6 * (km / 6371) ** .55, MOON_D = 24;
+// 황도 좌표(AU) -> 장면 좌표: 방향은 그대로 두고 태양까지의 거리만 줄인다. 장면의 y가 황도 북쪽, -z가 황경 90도 쪽이다
+const eclScene = (e, out) => { const r = M.hypot(e[0], e[1], e[2]) || 1, k = distU(r) / r; return out.set(e[0] * k, e[2] * k, -e[1] * k); };
+// 지구 중심에서 본 달 자리 (장면 단위). 평균 거리가 MOON_D이고 근지점, 원지점에 따라 조금 가까워졌다 멀어진다
+const moonAt = (m, out) => { const cl = M.cos(m.lat), k = MOON_D * m.dist / 60.27; return out.set(cl * M.cos(m.lon) * k, M.sin(m.lat) * k, -cl * M.sin(m.lon) * k); };
+const _e3 = [0, 0, 0], _mn = { lon: 0, lat: 0, dist: 60.27 };
+// 화면에서 크기가 일정한 점 (행성 자리, 인공위성): 멀리서도 어디 있는지 보인다
+const PTV = 'attribute vec3 cl;attribute float sz;uniform float uPR;varying vec3 vC;void main(){vC=cl;gl_PointSize=sz*uPR;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}';
+const PTF = 'varying vec3 vC;void main(){float d=length(gl_PointCoord-.5);gl_FragColor=vec4(vC,smoothstep(.5,.3,d));}';
+const RING_N = 96, TRAIL_N = 240;
+// 인공위성 모형: 금빛 몸통, 태양전지판 두 장, 지구 쪽 안테나 (실제 위성을 본뜨지 않은 단순형)
+const satParts = () => [box(.36, .5, .36, 0, 0, 0, 0xd9b36a), box(1, .02, .34, .72, 0, 0, 0x1d3c7a), box(1, .02, .34, -.72, 0, 0, 0x1d3c7a), [new T.CylinderGeometry(.16, .05, .14, 12), 0, -.32, 0, 0xdfe3e8]];
+// 고정 시점에서 로켓 자리를 알리는 그림 (위쪽이 기수)
+function rocketTex() {
+  const c = D.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
+  g.translate(32, 32); g.lineJoin = 'round';
+  g.fillStyle = '#ff9a3a'; g.beginPath(); g.moveTo(-6, 16); g.lineTo(0, 30); g.lineTo(6, 16); g.fill();
+  g.fillStyle = '#c8323c'; for (const k of [-1, 1]) { g.beginPath(); g.moveTo(9 * k, 6); g.lineTo(17 * k, 20); g.lineTo(7 * k, 17); g.fill(); }
+  g.fillStyle = '#f4f6f8'; g.strokeStyle = '#0b1020'; g.lineWidth = 3;
+  g.beginPath(); g.moveTo(0, -28); g.quadraticCurveTo(11, -12, 9, 17); g.lineTo(-9, 17); g.quadraticCurveTo(-11, -12, 0, -28); g.closePath(); g.stroke(); g.fill();
+  g.fillStyle = '#1f4fa8'; g.beginPath(); g.arc(0, -6, 4.5, 0, PI * 2); g.fill();
+  const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t;
+}
 const NOISE = 'float h3(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}float vn(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}float fbm(vec3 p){float a=.5,s=0.;for(int i=0;i<5;i++){s+=a*vn(p);p=p*2.03+1.7;a*=.5;}return s;}';
 const PV = 'varying vec3 vN,vW,vP;varying vec2 vU;void main(){vU=uv;vP=normalize(position);vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;vN=normalize(mat3(modelMatrix)*normal);gl_Position=projectionMatrix*viewMatrix*w;}';
 const PF = `uniform int uK;uniform vec3 uA,uB,uC;uniform float uT,uS;uniform sampler2D uMap;varying vec3 vN,vW,vP;varying vec2 vU;${NOISE}
@@ -343,7 +404,7 @@ function buildSpace() {
       const axis = new T.Group(); axis.add(mesh);
       if (id === 'earth') axis.rotation.x = -tilt * RAD; else axis.rotation.z = tilt * RAD; // 지구 북극은 황경 90도 쪽으로 기운다 (12월엔 해 반대편)
       scene.add(axis);
-      bodies.push({ id, name, k, a, L0, n, r, day, info, mesh, axis, pos: axis.position, R: a ? distU(a) : 0 });
+      bodies.push({ id, name, k, a, L0, n, r, day, info, mesh, axis, pos: axis.position, R: a ? distU(a) : 0, A });
     }
     const by = Object.fromEntries(bodies.map(b => [b.id, b]));
     // 태양 빛무리 (스프라이트 2장, 톤매핑 없이 가산)
@@ -362,12 +423,43 @@ function buildSpace() {
     // 다누리 (한국 달 궤도선, 작은 상자와 태양전지판)
     const dn = new T.Group(), dm = new T.MeshStandardMaterial({ color: 0xd9b36a, metalness: .6, roughness: .4 }), pm = new T.MeshStandardMaterial({ color: 0x1d3c7a, metalness: .3, roughness: .5 });
     dn.add(new T.Mesh(new T.BoxGeometry(.12, .12, .12), dm)); const pn = new T.Mesh(new T.BoxGeometry(.5, .005, .1), pm); dn.add(pn); scene.add(dn);
-    // 궤도선 (LineSegments 한 번에)
-    const op = [];
-    for (const b of bodies) if (b.R) for (let i = 0; i < 180; i++) { const a0 = i / 180 * PI * 2, a1 = (i + 1) / 180 * PI * 2; op.push(M.cos(a0) * b.R, 0, -M.sin(a0) * b.R, M.cos(a1) * b.R, 0, -M.sin(a1) * b.R); }
-    const og = new T.BufferGeometry(); og.setAttribute('position', new T.Float32BufferAttribute(op, 3));
-    const orbits = new T.LineSegments(og, new T.LineBasicMaterial({ color: 0x5a7ea8, transparent: true, opacity: .35, toneMapped: false, depthWrite: false }));
+    // 궤도선 (LineSegments 한 번에): 실제 타원 궤도를 이심 근점 이각 2도 간격으로 잇는다. 기울기와 이심률은 그대로, 태양까지의 거리만 줄인다
+    const op = [], oc = [], d0 = (Date.now() - J2000) / 864e5, ov = new T.Vector3(), tint = new T.Color(), haze = new T.Color(0x6f8fb8);
+    for (const b of bodies) if (b.R) {
+      const el = planetElements(b.id, d0), pts = [];
+      for (let i = 0; i <= 180; i++) { eclScene(orbitPointEcl(el, i / 180 * PI * 2, _e3), ov); pts.push(ov.x, ov.y, ov.z); }
+      tint.setRGB(b.A[0], b.A[1], b.A[2]).lerp(haze, .45);
+      for (let i = 0; i < 180; i++) { for (let j = 0; j < 6; j++) op.push(pts[i * 3 + j]); oc.push(tint.r, tint.g, tint.b, tint.r, tint.g, tint.b); }
+    }
+    const og = new T.BufferGeometry(); og.setAttribute('position', new T.Float32BufferAttribute(op, 3)); og.setAttribute('color', new T.Float32BufferAttribute(oc, 3));
+    const orbits = new T.LineSegments(og, new T.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: .55, toneMapped: false, depthWrite: false }));
     scene.add(orbits);
+    // 행성 자리 점 (Points 한 번에, 태양은 빛무리가 있어 뺀다)
+    const uPR = { value: M.min(devicePixelRatio, 1.5) }, ptMat = () => new T.ShaderMaterial({ uniforms: { uPR }, transparent: true, depthWrite: false, vertexShader: PTV, fragmentShader: PTF });
+    const dg = new T.BufferGeometry(), dcl = new Float32Array(bodies.length * 3), dsz = new Float32Array(bodies.length);
+    bodies.forEach((b, i) => { dcl.set(b.id === 'earth' ? [.45, .7, 1] : b.A, i * 3); dsz[i] = b.id === 'sun' ? 0 : b.id === 'moon' ? 3 : 5; });
+    dg.setAttribute('position', new T.BufferAttribute(new Float32Array(bodies.length * 3), 3)); dg.setAttribute('cl', new T.BufferAttribute(dcl, 3)); dg.setAttribute('sz', new T.BufferAttribute(dsz, 1));
+    const dots = new T.Points(dg, ptMat()); dots.frustumCulled = false; scene.add(dots);
+    // 달 궤도선: 지금부터 앞뒤 반 달 동안 달이 지나는 길 (지구를 따라 움직인다)
+    const mg = new T.BufferGeometry(); mg.setAttribute('position', new T.BufferAttribute(new Float32Array(RING_N * 6), 3));
+    const moonRing = new T.LineSegments(mg, new T.LineBasicMaterial({ color: 0x9aa3b5, transparent: true, opacity: .5, toneMapped: false, depthWrite: false }));
+    moonRing.frustumCulled = false; scene.add(moonRing);
+    // 인공위성: 지구 자전축에 맞춘 적도 좌표 묶음 안에 둔다 (x 춘분점, y 북극). 궤도선 1번, 점 1번, 모형 1번(InstancedMesh)으로 그린다
+    const E0 = by.earth, satG = new T.Group(); E0.axis.add(satG);
+    const sats = SATS.map(s => ({ ...s, sat: true, host: E0, r: .05 * s.size, R: altU(s.alt, E0.r), pos: new T.Vector3(), loc: new T.Vector3() }));
+    const rcl = new Float32Array(sats.length * RING_N * 6), scl = new Float32Array(sats.length * 3), ssz = new Float32Array(sats.length);
+    sats.forEach((s, i) => { scl.set(s.color, i * 3); ssz[i] = 3.5 + s.size; for (let j = 0; j < RING_N * 2; j++) rcl.set(s.color.map(c => c * .62), (i * RING_N * 2 + j) * 3); });
+    const rgG = new T.BufferGeometry(); rgG.setAttribute('position', new T.BufferAttribute(new Float32Array(sats.length * RING_N * 6), 3)); rgG.setAttribute('color', new T.BufferAttribute(rcl, 3));
+    const satRing = new T.LineSegments(rgG, new T.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: .8, toneMapped: false, depthWrite: false })); satRing.frustumCulled = false;
+    const spG = new T.BufferGeometry(); spG.setAttribute('position', new T.BufferAttribute(new Float32Array(sats.length * 3), 3)); spG.setAttribute('cl', new T.BufferAttribute(scl, 3)); spG.setAttribute('sz', new T.BufferAttribute(ssz, 1));
+    const satPts = new T.Points(spG, ptMat()); satPts.frustumCulled = false;
+    const satMesh = new T.InstancedMesh(merge(satParts()), new T.MeshStandardMaterial({ vertexColors: true, roughness: .5, metalness: .35 }), sats.length);
+    satMesh.instanceMatrix.setUsage(T.DynamicDrawUsage); satMesh.frustumCulled = false; satG.add(satRing, satPts, satMesh);
+    // 고정 시점용: 로켓 표식(화면에서 크기가 일정한 스프라이트)과 지나온 길
+    const mk = new T.Sprite(new T.SpriteMaterial({ map: rocketTex(), sizeAttenuation: false, depthTest: false, depthWrite: false, toneMapped: false, transparent: true }));
+    mk.scale.setScalar(.055); mk.renderOrder = 9; mk.raycast = () => {}; scene.add(mk); // 처음엔 보이게 둬서 카운트다운 중 셰이더를 미리 컴파일한다 (우주에 들어설 때 숨긴다)
+    const tgm = new T.BufferGeometry(); tgm.setAttribute('position', new T.BufferAttribute(new Float32Array((TRAIL_N - 1) * 6), 3)); tgm.setAttribute('color', new T.BufferAttribute(new Float32Array((TRAIL_N - 1) * 6), 3)); tgm.setDrawRange(0, 0);
+    const trail = new T.LineSegments(tgm, new T.LineBasicMaterial({ vertexColors: true, blending: T.AdditiveBlending, transparent: true, toneMapped: false, depthWrite: false })); trail.frustumCulled = false; scene.add(trail);
     // 별: 무작위 별 4,500개와 은하수 띠 5,500개 (실제 별 목록이 아닌 배경)
     const NS = 1e4, sp = new Float32Array(NS * 3), sc = new Float32Array(NS * 3), ss = new Float32Array(NS);
     let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
@@ -393,27 +485,64 @@ function buildSpace() {
     const ship = new T.Group(), jet = new T.Sprite(new T.SpriteMaterial({ map: glowTex([[0, '#fff2d0ff'], [.3, '#ff9a3aaa'], [1, '#ff500000']]), blending: T.AdditiveBlending, depthWrite: false, toneMapped: false, transparent: true }));
     jet.position.z = .16; jet.raycast = () => {}; ship.add(shipM, jet); scene.add(ship);
     S = { scene, cam, bodies, by, stars, ship, jet, dn, land, d: 0, ri: 1, yaw: 0, pitch: 0, vel: new T.Vector3(), q: new T.Quaternion(), auto: null, follow: null, rel: new T.Vector3(), ready: true, kp: new T.Vector3(), camP: new T.Vector3(), t: 0 };
+    Object.assign(S, {
+      dots, moonRing, mrD: NaN, sats, sat: { pts: satPts, mesh: satMesh, ring: satRing, g: satG, ringD: NaN }, satI: -1, mk, trail,
+      tr: { pts: new Float32Array(TRAIL_N * 3), n: 0, last: new T.Vector3() }, view: 0, cut: false,
+      fx: { yaw: .5, pitch: .95, dist: 9000, d1: 9000, lo: 200, hi: 16000, body: null, pv: new T.Vector3(), from: new T.Vector3(), k: 1 },
+    });
     return S;
   });
 }
-const RATES = [[0, '멈춤'], [1 / 24, '1시간/초'], [1, '1일/초'], [10, '10일/초'], [100, '100일/초']];
+const RATES = [[0, '멈춤'], [1 / 1440, '1분/초'], [1 / 24, '1시간/초'], [1, '1일/초'], [10, '10일/초'], [100, '100일/초']];
 function setRate(i) { S.ri = (i + RATES.length) % RATES.length; D.querySelectorAll('#sp-bar [data-r]').forEach(b => b.classList.toggle('on', +b.dataset.r === S.ri)); }
 const _s = {};
 function placeBodies() {
   const d = Number.isFinite(S.d) ? S.d : 0, E = S.by.earth;
   for (const b of S.bodies) {
-    if (b.R) { const [ox, oy, oz] = orbitPosition(b.R, b.L0, b.n, d); b.pos.set(ox, oy, oz); }
+    if (b.R) eclScene(planetEcl(b.id, d, _e3), b.pos); // 타원 궤도 위의 그 날짜 위치
     if (b.id === 'earth') b.mesh.rotation.y = earthGmstRad(d); // 그리니치 항성시
     else if (b.day) b.mesh.rotation.y = ((d * 24 / b.day) % 1) * PI * 2;
   }
-  const Lm = (218.316 + 13.176396 * d) * RAD, mo = S.by.moon;
-  mo.pos.set(E.pos.x + M.cos(Lm) * MOON_D, 0, E.pos.z - M.sin(Lm) * MOON_D); mo.mesh.rotation.y = Lm + PI; // 같은 면이 지구를 본다
+  const mn = moonEcl(d, _mn), mo = S.by.moon, Lm = mn.lon; // 달: 황위와 거리 변화까지
+  moonAt(mn, mo.pos).add(E.pos); mo.mesh.rotation.y = Lm + PI; // 같은 면이 지구를 본다
   const da = (d * 24 / 2) % 1 * PI * 2, dr = mo.r * 1.35; // 다누리: 달 극궤도 약 2시간
   S.dn.position.set(mo.pos.x + M.cos(da) * dr * .2, mo.pos.y + M.sin(da) * dr, mo.pos.z + M.cos(da) * dr);
   for (const b of S.bodies) b.mesh.material.uniforms.uT.value = S.t;
   E.axis.updateMatrixWorld(true);
   const [kx, ky, kz] = koreaSurfaceDir(KOREA[0], KOREA[1]);
   S.kp.set(kx, ky, kz).applyMatrix4(E.mesh.matrixWorld);
+  placeNearEarth(d);
+}
+// 행성 자리 점, 달 궤도선, 인공위성 (지구 행렬을 갱신한 뒤에 부른다)
+function placeNearEarth(d) {
+  const E = S.by.earth, A = S.sat, v = _s.nv ||= new T.Vector3(), dp = S.dots.geometry.attributes.position;
+  S.bodies.forEach((b, i) => dp.setXYZ(i, b.pos.x, b.pos.y, b.pos.z)); dp.needsUpdate = true;
+  S.moonRing.position.copy(E.pos);
+  if (!(M.abs(d - S.mrD) < .05)) { // 달이 지나는 길은 조금씩 달라져서 0.05일마다 다시 잇는다
+    S.mrD = d; const a = S.moonRing.geometry.attributes.position; let o = 0, px = 0, py = 0, pz = 0;
+    for (let i = 0; i <= RING_N; i++) {
+      moonAt(moonEcl(d + (i / RING_N - .5) * 27.32, _mn), v);
+      if (i) { a.setXYZ(o++, px, py, pz); a.setXYZ(o++, v.x, v.y, v.z); }
+      px = v.x; py = v.y; pz = v.z;
+    }
+    a.needsUpdate = true;
+  }
+  const m4 = _s.m4 ||= new T.Matrix4(), q = _s.sq ||= new T.Quaternion(), sc = _s.sc ||= new T.Vector3(), Y = _s.sy ||= new T.Vector3(0, 1, 0), sp = A.pts.geometry.attributes.position;
+  S.sats.forEach((s, i) => {
+    satDir(s, d, _e3); v.set(_e3[0], _e3[2], -_e3[1]); q.setFromUnitVectors(Y, v);
+    s.loc.copy(v).multiplyScalar(s.R); sp.setXYZ(i, s.loc.x, s.loc.y, s.loc.z);
+    A.mesh.setMatrixAt(i, m4.compose(s.loc, q, sc.setScalar(.11 * s.size)));
+    s.pos.copy(s.loc).applyMatrix4(A.g.matrixWorld);
+  });
+  sp.needsUpdate = true; A.mesh.instanceMatrix.needsUpdate = true;
+  if (!(M.abs(d - A.ringD) < .002)) { // 궤도면은 하루에 1 ~ 5도쯤 돌아서 약 3분(모형 시간)마다 다시 잇는다
+    A.ringD = d; const a = A.ring.geometry.attributes.position; let o = 0;
+    for (const s of S.sats) {
+      const node = s.kind === 'geo' ? 0 : satNodeRad(s, d);
+      for (let j = 0; j < RING_N; j++) for (let k = j; k <= j + 1; k++) { satDirAt(s, node, k / RING_N * PI * 2, _e3); a.setXYZ(o++, _e3[0] * s.R, _e3[2] * s.R, -_e3[1] * s.R); }
+    }
+    a.needsUpdate = true;
+  }
 }
 
 // ---------- 우주에 들어가기, 날기 ----------
@@ -424,7 +553,9 @@ function enterSpace() {
   FAR ||= new T.Vector3(-9e6, 0, -9e6);
   try { G.streamer.preempt(FAR.x, FAR.z); G.streamer.update(FAR, null, true); G.streamer.drainDisposals?.(); } catch (e) { console.warn('[space] unload', e); }
   pad.g.visible = false; G.renderer.toneMappingExposure = launch.exp; G.camera.fov = launch.fov; G.camera.updateProjectionMatrix();
-  S.d = (Date.now() - J2000) / 864e5; setRate(1); S.t = 0; S.auto = S.follow = null; S.vel.set(0, 0, 0);
+  S.d = (Date.now() - J2000) / 864e5; setRate(2); S.t = 0; S.auto = S.follow = null; S.vel.set(0, 0, 0);
+  S.view = 0; S.cut = true; S.mk.visible = false; S.tr.n = 0; S.trail.geometry.setDrawRange(0, 0); S.satI = -1;
+  Object.assign(S.fx, { yaw: .5, pitch: .95, dist: 9000, d1: 9000, lo: 200, hi: 16000, body: null, k: 1 });
   placeBodies();
   // 출발: 대한민국 위 궤도에서 지구를 내려다본다
   const E = S.by.earth, up = new T.Vector3().subVectors(S.kp, E.pos).normalize();
@@ -442,9 +573,66 @@ function lookAt(p, k) {
   let dy = yaw - S.yaw; dy = M.atan2(M.sin(dy), M.cos(dy)); S.yaw += dy * k; S.pitch += (pitch - S.pitch) * k;
 }
 function warpTo(b) {
-  if (mode !== 2) return;
+  if (mode !== 2 || !b) return;
+  if (b.sat && RATES[S.ri][0] > 1 / 1440) setRate(1); // 인공위성은 90분에 한 바퀴라 1분/초로 늦춰야 따라가며 볼 수 있다
   S.auto = { b, from: S.ship.position.clone(), t: 0, dur: M.max(2.2, M.min(6, S.ship.position.distanceTo(b.pos) / 700)) };
   S.follow = null; S.vel.set(0, 0, 0); S.focus = b; info(b);
+}
+// 다음 인공위성으로 (B 키, 목록의 인공위성 칸)
+function nextSat() { if (mode !== 2) return; S.satI = (S.satI + 1) % S.sats.length; warpTo(S.sats[S.satI]); }
+// ---------- 시점 ----------
+// 0 따라가기: 우주선 뒤에서 본다 (마우스로 우주선을 돌린다)
+// 1 고정: 태양계: 카메라는 태양계를 내려다보는 자리에 그대로 있고 로켓만 움직인다
+// 2 고정: 천체: 로켓이 있는 천체(인공위성이면 지구) 둘레를 내려다보는 자리에 있다. 로켓이 다른 천체에 닿으면 그쪽으로 옮긴다
+const VIEWS = ['따라가기', '고정: 태양계', '고정: 천체'];
+const VIEW_TIP = ['', '고정 시점: 카메라는 그대로 있고 로켓만 움직입니다. W/A/S/D는 화면 기준, 끌기로 보는 각도, 휠로 확대와 축소', '고정 시점: 로켓이 있는 천체 둘레를 봅니다. W/A/S/D는 화면 기준, 끌기로 보는 각도, 휠로 확대와 축소'];
+const hostOf = b => b?.host || b || S.by.earth;
+function fixTarget(b) {
+  const F = S.fx; F.body = b;
+  if (b) { F.d1 = M.max(14, M.min(700, b.r * 7)); F.lo = b.r * 1.5 + 1; F.hi = b.r * 80 + 300; } else { F.d1 = 9000; F.lo = 200; F.hi = 16000; }
+}
+function setView(v) {
+  if (mode !== 2 || !S) return;
+  const F = S.fx, was = S.view; v = ((v % 3) + 3) % 3; S.view = v;
+  if (v) { // 지금 보던 자리에서 새 자리로 미끄러지듯 옮긴다. 따라가기에서 오면 로켓에서 물러나며 넓어진다
+    F.from.copy(was ? F.pv : S.ship.position); if (!was) F.dist = 3;
+    F.k = 0; fixTarget(v === 2 ? hostOf(S.focus) : null);
+    if (D.pointerLockElement) D.exitPointerLock?.();
+  } else S.cut = true;
+  S.mk.visible = !!v;
+  const b = D.querySelector('#sp-bar [data-v]'); if (b) b.textContent = VIEWS[v];
+  const t = D.querySelector('#sp-hud .vw'); if (t) t.textContent = VIEW_TIP[v];
+  fitUi();
+}
+function fixedCam(dt) {
+  const F = S.fx, pv = F.pv, to = _s.pt ||= new T.Vector3(), c = S.cam;
+  if (S.view === 2) { const b = hostOf(S.focus); if (b !== F.body) { F.from.copy(pv); F.k = 0; fixTarget(b); } }
+  if (F.body) to.copy(F.body.pos); else to.set(0, 0, 0);
+  if (F.k < 1) { F.k = M.min(1, F.k + dt / 1.2); pv.lerpVectors(F.from, to, ease(F.k)); } else pv.copy(to);
+  F.dist += (F.d1 - F.dist) * M.min(1, dt * (F.k < 1 ? 2.6 : 8));
+  const cp = M.cos(F.pitch);
+  c.position.set(pv.x + cp * M.sin(F.yaw) * F.dist, pv.y + M.sin(F.pitch) * F.dist, pv.z + cp * M.cos(F.yaw) * F.dist);
+  c.up.set(0, 1, 0); c.lookAt(pv); S.camP.copy(c.position);
+  if (c.fov !== 62) { c.fov = 62; c.updateProjectionMatrix(); }
+  // 로켓 표식: 화면에서 기수가 향하는 쪽으로 돌린다
+  const P = S.ship.position, a = _s.ma ||= new T.Vector3(), b = _s.mb ||= new T.Vector3();
+  c.updateMatrixWorld(); S.mk.position.copy(P);
+  a.copy(P).project(c); b.set(0, 0, -1).applyQuaternion(S.q).multiplyScalar(c.position.distanceTo(P) * .02).add(P).project(c);
+  const dx = (b.x - a.x) * c.aspect, dy = b.y - a.y;
+  if (dx * dx + dy * dy > 1e-10) S.mk.material.rotation = M.atan2(dy, dx) - PI / 2;
+}
+// 지나온 길: 조금 움직일 때마다 점을 하나 잇고, 오래된 쪽부터 흐려진다
+function trailPush(P, step) {
+  const R = S.tr; if (R.n && R.last.distanceToSquared(P) < step * step) return;
+  if (R.n === TRAIL_N) { R.pts.copyWithin(0, 3); R.n--; }
+  P.toArray(R.pts, R.n * 3); R.n++; R.last.copy(P);
+  const g = S.trail.geometry, pa = g.attributes.position.array, ca = g.attributes.color.array, n = R.n;
+  for (let i = 0; i < n - 1; i++) {
+    for (let j = 0; j < 6; j++) pa[i * 6 + j] = R.pts[i * 3 + j];
+    const a = ((i + 1) / n) ** 2 * .9, b = ((i + 2) / n) ** 2 * .9;
+    ca[i * 6] = a; ca[i * 6 + 1] = a * .72; ca[i * 6 + 2] = a * .38; ca[i * 6 + 3] = b; ca[i * 6 + 4] = b * .72; ca[i * 6 + 5] = b * .38;
+  }
+  g.attributes.position.needsUpdate = g.attributes.color.needsUpdate = true; g.setDrawRange(0, M.max(0, n - 1) * 2);
 }
 const _w = {};
 function warpTarget(b, out) {
@@ -452,32 +640,44 @@ function warpTarget(b, out) {
   if (b.id === 'earth') dir.subVectors(S.kp, b.pos).normalize();
   else if (b.id === 'sun') dir.set(.3, .35, 1).normalize();
   else dir.copy(b.pos).multiplyScalar(-1).normalize().add(_w.u ||= new T.Vector3(0, .45, 0)).normalize().applyAxisAngle(_w.y ||= new T.Vector3(0, 1, 0), .5);
-  return out.copy(b.pos).addScaledVector(dir, b.r * (b.id === 'sun' ? 3.2 : b.id === 'saturn' ? 4.6 : 3.4));
+  return out.copy(b.pos).addScaledVector(dir, b.sat ? .9 : b.r * (b.id === 'sun' ? 3.2 : b.id === 'saturn' ? 4.6 : 3.4)); // 인공위성은 로켓에 가리지 않게 0.9 떨어져 선다
 }
 function spaceFrame(dt) {
   dt = clampSpaceDt(dt);
   S.t += dt; S.d += RATES[S.ri][0] * dt; placeBodies();
   const ship = S.ship, P = ship.position, fwd = _s.f ||= new T.Vector3(), rt = _s.r ||= new T.Vector3(), up = _s.u ||= new T.Vector3(), tg = _s.t ||= new T.Vector3();
-  // 시선
-  S.yaw -= mouse.dx * .0022; S.pitch = M.max(-1.45, M.min(1.45, S.pitch - mouse.dy * .0022)); mouse.dx = mouse.dy = 0;
-  if (kd.has('ArrowLeft')) S.yaw += dt * 1.2; if (kd.has('ArrowRight')) S.yaw -= dt * 1.2; if (kd.has('ArrowUp')) S.pitch = M.min(1.45, S.pitch + dt); if (kd.has('ArrowDown')) S.pitch = M.max(-1.45, S.pitch - dt);
-  // 추진 (가장 가까운 천체에 가까울수록 최고 속도를 줄여 지나치지 않게)
+  const F = S.fx, fixed = S.view > 0 && mode === 2;
+  // 시선: 따라가기는 우주선을 돌리고, 고정 시점은 카메라가 보는 각도만 바꾼다
+  if (fixed) {
+    F.yaw -= mouse.dx * .004; F.pitch += mouse.dy * .004; mouse.dx = mouse.dy = 0;
+    if (kd.has('ArrowLeft')) F.yaw -= dt * 1.1; if (kd.has('ArrowRight')) F.yaw += dt * 1.1; if (kd.has('ArrowUp')) F.pitch += dt * .8; if (kd.has('ArrowDown')) F.pitch -= dt * .8;
+    F.pitch = M.max(-1.3, M.min(1.5, F.pitch));
+  } else {
+    S.yaw -= mouse.dx * .0022; S.pitch = M.max(-1.45, M.min(1.45, S.pitch - mouse.dy * .0022)); mouse.dx = mouse.dy = 0;
+    if (kd.has('ArrowLeft')) S.yaw += dt * 1.2; if (kd.has('ArrowRight')) S.yaw -= dt * 1.2; if (kd.has('ArrowUp')) S.pitch = M.min(1.45, S.pitch + dt); if (kd.has('ArrowDown')) S.pitch = M.max(-1.45, S.pitch - dt);
+  }
+  // 추진 (가장 가까운 천체에 가까울수록 최고 속도를 줄여 지나치지 않게). 고정 시점에서는 화면에 보이는 넓이에 맞춰 빨라진다
   let near = null, nd = 1e9; for (const b of S.bodies) { const d = P.distanceTo(b.pos) - b.r; if (d < nd) { nd = d; near = b; } }
-  const boost = kd.has('ShiftLeft') || kd.has('ShiftRight'), vmax = (boost ? 900 : 70) * M.max(.06, M.min(1, nd / (near.r * 12)));
+  const boost = kd.has('ShiftLeft') || kd.has('ShiftRight'), slow = M.max(.06, M.min(1, nd / (near.r * 12)));
+  const vmax = (fixed ? M.max(70, M.min(900, F.dist * .1)) * (boost ? 2 : 1) : boost ? 900 : 70) * slow;
   const ax = (kd.has('KeyW') || S.thr ? 1 : 0) - (kd.has('KeyS') ? 1 : 0), sx = (kd.has('KeyD') ? 1 : 0) - (kd.has('KeyA') ? 1 : 0), sy = (kd.has('Space') ? 1 : 0) - (kd.has('KeyC') ? 1 : 0);
   if (S.auto) {
     const A = S.auto; A.t += dt; const f = M.min(1, A.t / A.dur), e = ease(f);
     warpTarget(A.b, tg); P.lerpVectors(A.from, tg, e); lookAt(A.b.pos, M.min(1, dt * 3.5));
-    S.cam.fov = 62 + 26 * M.sin(f * PI); S.cam.updateProjectionMatrix();
+    if (!fixed) { S.cam.fov = 62 + 26 * M.sin(f * PI); S.cam.updateProjectionMatrix(); }
     if (f >= 1) { S.auto = null; S.follow = A.b; S.rel.subVectors(P, A.b.pos); if (A.done) A.done(); }
   } else {
     if (ax || sx || sy) S.follow = null;
-    (_s.e ||= new T.Euler(0, 0, 0, 'YXZ')).set(S.pitch, S.yaw, 0, 'YXZ'); S.q.setFromEuler(_s.e);
-    fwd.set(0, 0, -1).applyQuaternion(S.q); rt.set(1, 0, 0).applyQuaternion(S.q); up.set(0, 1, 0).applyQuaternion(S.q);
+    if (fixed) { fwd.set(-M.sin(F.yaw), 0, -M.cos(F.yaw)); rt.set(M.cos(F.yaw), 0, -M.sin(F.yaw)); up.set(0, 1, 0); } // 화면 위쪽, 오른쪽, 황도 북쪽
+    else {
+      (_s.e ||= new T.Euler(0, 0, 0, 'YXZ')).set(S.pitch, S.yaw, 0, 'YXZ'); S.q.setFromEuler(_s.e);
+      fwd.set(0, 0, -1).applyQuaternion(S.q); rt.set(1, 0, 0).applyQuaternion(S.q); up.set(0, 1, 0).applyQuaternion(S.q);
+    }
     const acc = vmax * 1.6;
     S.vel.addScaledVector(fwd, ax * acc * dt).addScaledVector(rt, sx * acc * dt).addScaledVector(up, sy * acc * dt);
     if (S.vel.length() > vmax) S.vel.setLength(vmax);
     if (!ax && !sx && !sy) S.vel.multiplyScalar(M.max(0, 1 - dt * 1.5));
+    if (fixed && !S.follow && S.vel.lengthSq() > 1) lookAt(tg.copy(P).add(S.vel), M.min(1, dt * 6)); // 기수는 가는 쪽으로
     if (S.follow) P.copy(S.follow.pos).add(S.rel); else P.addScaledVector(S.vel, dt);
   }
   if (mode === 3) reentry(dt);
@@ -485,12 +685,16 @@ function spaceFrame(dt) {
   else for (const b of S.bodies) { const v = tg.subVectors(P, b.pos), d = v.length(), m = b.r * 1.12; if (d < m) { P.copy(b.pos).addScaledVector(v.normalize(), m); S.vel.multiplyScalar(.3); } }
   if (S.follow) S.rel.subVectors(P, S.follow.pos);
   _s.e ||= new T.Euler(0, 0, 0, 'YXZ'); _s.e.set(S.pitch, S.yaw, 0, 'YXZ'); S.q.setFromEuler(_s.e); ship.quaternion.copy(S.q);
-  const th = S.auto ? 1 : M.max(ax > 0 ? 1 : 0, boost && ax ? 1.6 : 0); S.jet.scale.setScalar(.035 + th * .22 * (.85 + M.random() * .3));
-  // 3인칭 카메라 (우주선 뒤 조금 위)
-  fwd.set(0, 0, -1).applyQuaternion(S.q); up.set(0, 1, 0).applyQuaternion(S.q);
-  tg.copy(P).addScaledVector(fwd, -1.1).addScaledVector(up, .45);
-  S.camP.lerp(tg, S.auto ? 1 : M.min(1, dt * 9)); S.cam.position.copy(S.camP); S.cam.quaternion.copy(S.q);
-  if (!S.auto && S.cam.fov !== 62) { S.cam.fov += (62 - S.cam.fov) * M.min(1, dt * 4); if (M.abs(S.cam.fov - 62) < .05) S.cam.fov = 62; S.cam.updateProjectionMatrix(); }
+  const th = S.auto ? 1 : M.max(ax > 0 || (fixed && (ax || sx || sy)) ? 1 : 0, boost && ax ? 1.6 : 0); S.jet.scale.setScalar(.035 + th * .22 * (.85 + M.random() * .3));
+  if (fixed) fixedCam(dt);
+  else {
+    // 3인칭 카메라 (우주선 뒤 조금 위)
+    fwd.set(0, 0, -1).applyQuaternion(S.q); up.set(0, 1, 0).applyQuaternion(S.q);
+    tg.copy(P).addScaledVector(fwd, -1.1).addScaledVector(up, .45);
+    S.camP.lerp(tg, S.auto || S.cut ? 1 : M.min(1, dt * 9)); S.cut = false; S.cam.position.copy(S.camP); S.cam.quaternion.copy(S.q);
+    if (!S.auto && S.cam.fov !== 62) { S.cam.fov += (62 - S.cam.fov) * M.min(1, dt * 4); if (M.abs(S.cam.fov - 62) < .05) S.cam.fov = 62; S.cam.updateProjectionMatrix(); }
+  }
+  trailPush(P, M.max(.15, S.cam.position.distanceTo(P) * .004));
   S.stars.position.copy(S.cam.position);
   if (keysOff) G.map.drawMini(G.st, G.camera);
   else if (mode === 2) { try { G.streamer.update(FAR, null, false); } catch {} }
@@ -500,24 +704,40 @@ function spaceFrame(dt) {
 
 // ---------- 화면 ----------
 function buildUi() {
-  el('sp-hud', '<b>🚀 태양계</b> <span class="t"></span><p></p><div class="n">거리와 크기는 보기 좋게 줄였습니다. 행성 위치는 오늘 날짜 기준 원 궤도 근사입니다.<br>마우스(끌기)로 둘러보기, W/S 앞뒤, A/D 옆, Space/C 위아래, Shift 가속, T 시간 빠르기, H 화면 숨기기, R 귀환</div>');
-  const L = el('sp-list', S.bodies.map((b, i) => `<button type="button" data-b="${i}"><kbd>${(i + 1) % 10}</kbd>${b.name}</button>`).join(''));
-  L.onclick = e => { const b = e.target.closest('[data-b]'); if (b) warpTo(S.bodies[+b.dataset.b]); };
-  const B = el('sp-bar', RATES.map(([, l], i) => `<button type="button" data-r="${i}">${l}</button>`).join('') + '<button type="button" class="home" data-h="1">🌏 지구로 귀환</button>');
-  B.onclick = e => { const r = e.target.closest('[data-r]'); if (r) setRate(+r.dataset.r); if (e.target.closest('[data-h]')) homeMenu(); };
+  el('sp-hud', '<b>태양계 비행</b> <span class="t"></span><p></p><details class="n"><summary>비행 안내</summary>거리와 크기는 보기 좋게 줄였습니다. 행성과 달은 오늘 날짜의 궤도 위치이고, 인공위성은 궤도만 실제 제원입니다(궤도 위 위치는 추정).<br>마우스(끌기)로 둘러보기, W/S 앞뒤, A/D 옆, Space/C 위아래, Shift 가속, V 시점 바꾸기, B 인공위성, T 시간 빠르기, H 화면 숨기기, R 귀환<span class="vw"></span></details>');
+  const L = el('sp-list', S.bodies.map((b, i) => `<button type="button" data-b="${i}" data-body="${b.id}"><kbd>${(i + 1) % 10}</kbd>${b.name}</button>`).join('') + '<button type="button" data-s="1"><kbd>B</kbd>인공위성</button>');
+  L.onclick = e => { const b = e.target.closest('[data-b]'); if (b) warpTo(S.bodies[+b.dataset.b]); if (e.target.closest('[data-s]')) nextSat(); };
+  const B = el('sp-bar', RATES.map(([, l], i) => `<button type="button" data-r="${i}">${l}</button>`).join('') + '<button type="button" class="view" data-v="1" title="V">따라가기</button><button type="button" class="home" data-h="1">지구로 귀환</button>');
+  B.onclick = e => { const r = e.target.closest('[data-r]'); if (r) setRate(+r.dataset.r); if (e.target.closest('[data-v]')) setView(S.view + 1); if (e.target.closest('[data-h]')) homeMenu(); };
   setRate(S.ri);
-  const lb = el('sp-labels', S.bodies.map((b, i) => `<span data-b="${i}">${b.name}</span>`).join('') + '<span class="k" data-k="1">대한민국</span><span data-d="1">다누리</span>');
-  lb.onclick = e => { const b = e.target.closest('[data-b]'); if (b) warpTo(S.bodies[+b.dataset.b]); if (e.target.closest('[data-k]')) warpTo(S.by.earth); if (e.target.closest('[data-d]')) warpTo(S.by.moon); };
-  const th = el('sp-thr', '🔥', 'button'); th.onpointerdown = () => { S.thr = 1; }; th.onpointerup = th.onpointerleave = () => { S.thr = 0; };
-  S.lbl = [...lb.children]; info(S.by.earth);
+  const lb = el('sp-labels', S.bodies.map((b, i) => `<span data-b="${i}">${b.name}</span>`).join('') + '<span class="k" data-k="1">대한민국</span><span data-d="1">다누리</span>' + S.sats.map((s, i) => `<span class="s" data-s="${i}">${s.name}</span>`).join('') + '<span class="me">내 로켓</span>');
+  lb.onclick = e => { const b = e.target.closest('[data-b]'); if (b) warpTo(S.bodies[+b.dataset.b]); if (e.target.closest('[data-k]')) warpTo(S.by.earth); if (e.target.closest('[data-d]')) warpTo(S.by.moon); const s = e.target.closest('[data-s]'); if (s) warpTo(S.sats[S.satI = +s.dataset.s]); };
+  const th = el('sp-thr', '추진', 'button'); th.onpointerdown = () => { S.thr = 1; }; th.onpointerup = th.onpointercancel = th.onpointerleave = () => { S.thr = 0; };
+  S.lbl = [...lb.children]; info(S.by.earth); fitUi();
+  // 영어로 바뀌거나 막대가 접혀 크기가 달라지면 다시 맞춘다
+  if (typeof ResizeObserver === 'function') { S.ro?.disconnect(); S.ro = new ResizeObserver(fitUi); S.ro.observe(B); S.ro.observe(L); }
 }
-function info(b) { S.focus = b; const p = D.querySelector('#sp-hud p'); if (p) p.innerHTML = `<b>${b.name}</b> ${b.info}`; D.querySelectorAll('#sp-list [data-b]').forEach(x => x.classList.toggle('on', S.bodies[+x.dataset.b] === b)); }
+// 폰: 아래 막대가 몇 줄로 접히든 천체 목록과 추진 단추가 그 위에, 서로 나란히 오게 한다 (겹침 0)
+function fitUi() {
+  if (!D.body.classList.contains('mb-touch')) return;
+  const bar = D.getElementById('sp-bar'), L = D.getElementById('sp-list'), th = D.getElementById('sp-thr'); if (!bar || !L) return;
+  const up = M.round(innerHeight - bar.getBoundingClientRect().top + 8) + 'px';
+  L.style.bottom = up; if (th) th.style.bottom = up;
+}
+function info(b) {
+  S.focus = b;
+  const p = D.querySelector('#sp-hud p');
+  if (p) p.innerHTML = `<b>${b.name}</b> ${b.info}`;
+  D.querySelectorAll('#sp-list [data-b]').forEach(x => x.classList.toggle('on', S.bodies[+x.dataset.b] === b));
+  D.querySelector('#sp-list [data-s]')?.classList.toggle('on', !!b.sat);
+  D.querySelector('#sp-list .on')?.scrollIntoView?.({block:'nearest', inline:'nearest'});
+}
 const _h = { v: null, n: 0 };
 function hud(near, nd, dt) {
   if ((_h.n += dt) > .25) {
     _h.n = 0; const t = D.querySelector('#sp-hud .t');
     if (t) { const dd = new Date(J2000 + S.d * 864e5); t.textContent = `${dd.getFullYear()}.${dd.getMonth() + 1}.${dd.getDate()} ${String(dd.getHours()).padStart(2, '0')}:${String(dd.getMinutes()).padStart(2, '0')}`; }
-    if (!S.auto && near !== S.focus && nd < near.r * 6) info(near);
+    if (!S.auto && near !== S.focus && nd < near.r * 6 && !S.follow?.sat) info(near); // 인공위성을 따라가는 동안은 그 설명을 둔다
   }
   const v = _h.v ||= new T.Vector3(), w = innerWidth, h = innerHeight, cp = S.cam.position, toB = _h.c ||= new T.Vector3();
   const put = (e, p, r, hideBehind) => {
@@ -535,12 +755,16 @@ function hud(near, nd, dt) {
   S.bodies.forEach((b, i) => put(S.lbl[i], b.pos, b.r * 1.05, null));
   const kl = S.lbl[S.bodies.length]; if (cp.distanceTo(S.by.earth.pos) < 160) put(kl, S.kp, 0, S.by.earth); else kl.style.display = 'none';
   const dn = S.lbl[S.bodies.length + 1]; if (cp.distanceTo(S.by.moon.pos) < 60) put(dn, S.dn.position, .1, S.by.moon); else dn.style.display = 'none';
+  // 인공위성 이름표는 지구 가까이에서만, 내 로켓 이름표는 고정 시점에서만
+  const base = S.bodies.length + 2, nearE = cp.distanceTo(S.by.earth.pos) < 90;
+  S.sats.forEach((s, i) => { const e = S.lbl[base + i]; if (nearE) put(e, s.pos, s.r * 2, S.by.earth); else e.style.display = 'none'; });
+  const me = S.lbl[base + S.sats.length]; if (S.view) put(me, S.ship.position, 0, null); else me.style.display = 'none';
 }
 
 // ---------- 귀환 ----------
 function homeMenu() {
   if (mode !== 2) return;
-  const m = el('sp-home', '<b>🌏 어디로 내려갈까요?</b><button type="button" data-g="naro">🚀 나로우주센터</button><button type="button" data-g="pick">🗺️ 지도에서 고르기</button><button type="button" data-g="x">계속 우주에 있기</button>');
+  const m = el('sp-home', '<b>지구로 귀환</b><button type="button" data-g="naro">나로우주센터</button><button type="button" data-g="pick">지도에서 고르기</button><button type="button" data-g="x">계속 우주에 있기</button>');
   m.onclick = async e => {
     const g = e.target.closest('[data-g]')?.dataset.g; if (!g) return; rmEl('sp-home'); if (g === 'x') return;
     let x, z; if (g === 'naro') { [x, z] = site || naroXZ(); x += 45; z += 55; }
@@ -553,7 +777,7 @@ function homeMenu() {
   };
 }
 function startHome(x, z) {
-  warpTo(S.by.earth); mode = 3; S.re = { t: 0, ok: false, x, z, from: null }; S.auto.dur = M.min(S.auto.dur, 3.5);
+  setView(0); warpTo(S.by.earth); mode = 3; S.re = { t: 0, ok: false, x, z, from: null }; S.auto.dur = M.min(S.auto.dur, 3.5);
   S.auto.done = () => { S.re.from = S.ship.position.clone(); S.re.go = true; };
   // 내릴 곳의 세상을 미리 불러온다 (우주 장면을 그리는 동안 비동기로)
   (async () => { try { await G.streamer.ensureInitial(x, z); await G.teleport(x, z); } catch (e) { console.warn('[space] home', e); } S.re.ok = true; })();
@@ -573,7 +797,7 @@ function reentry(dt) {
   if (f >= 1 && R.ok) finishHome();
 }
 function finishHome() {
-  mode = 0; window.__loopHook = null; bindInput(false);
+  mode = 0; window.__loopHook = null; bindInput(false); S.ro?.disconnect(); S.ro = null;
   ['sp-hud', 'sp-list', 'sp-bar', 'sp-labels', 'sp-thr', 'sp-home'].forEach(rmEl);
   D.body.classList.remove('sp-on', 'sp-hide');
   const p = G.scene.getObjectByName('player'); if (p) p.visible = true;
@@ -588,6 +812,7 @@ export function disposeSpaceScene(sceneObj) {
   if (!sceneObj?.scene) return;
   const geos = new Set(), mats = new Set(), texs = new Set();
   sceneObj.scene.traverse(o => {
+    if (o.isInstancedMesh) o.dispose?.();
     if (o.geometry) geos.add(o.geometry);
     if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => {
       if (!m) return;
@@ -609,7 +834,7 @@ export function disposeSpace() {
   ['sp-btn', 'sp-cd', 'sp-veil', 'sp-hud', 'sp-list', 'sp-bar', 'sp-labels', 'sp-thr', 'sp-home'].forEach(rmEl);
   D?.body?.classList?.remove('sp-on', 'sp-hide', 'sp-pick');
   dropPad();
-  if (S) { disposeSpaceScene(S); S = null; spaceP = null; }
+  if (S) { S.ro?.disconnect(); disposeSpaceScene(S); S = null; spaceP = null; }
   if (G?.space) G.space = null;
   G = null;
 }
@@ -617,7 +842,7 @@ export function disposeSpace() {
 export function init(g) {
   if (G) return; G = g; T = g.THREE;
   const s = D.createElement('style'); s.textContent = CSS + 'body.sp-hide #sp-hud,body.sp-hide #sp-list,body.sp-hide #sp-bar,body.sp-hide #sp-labels{display:none}'; D.head.appendChild(s);
-  onResize = () => { if (S) { S.cam.aspect = innerWidth / innerHeight; S.cam.updateProjectionMatrix(); } };
+  onResize = () => { if (S) { S.cam.aspect = innerWidth / innerHeight; S.cam.updateProjectionMatrix(); if (mode >= 2) fitUi(); } };
   addEventListener('resize', onResize);
   nearTimer = setInterval(nearTick, 1000); nearTick();
   g.space = { L: launch, go, home: () => homeMenu(), get mode() { return mode; }, get S() { return S; }, warp: id => S && warpTo(S.by[id]), dispose: disposeSpace };

@@ -16,14 +16,19 @@ COL = {'gothic': (0x9a4a3a, 0x46505c), 'romanesque': (0xbdb7aa, 0xa5543e)}
 
 
 def main():
+    from apply_palace_meta import STANDALONE, merge_keep_order as mk
+
+    def keep(key):
+        return key in STANDALONE or not key.startswith(PREFIX)
+
     ws = json.load(open(WS_PATH))
     lm = json.load(open(LM_PATH))
-    heroes = [h for h in ws['heroLandmarks'] if not h['id'].startswith(PREFIX)]
-    metas = [m for m in lm['meta'] if not m['id'].startswith(PREFIX)]
-    far = {k: v for k, v in lm['farShapes'].items() if not k.startswith(PREFIX)}
-    dem = {k: v for k, v in ws['landmarkDemY'].items() if not k.startswith(PREFIX)}
+    heroes = [h for h in ws['heroLandmarks'] if keep(h['id'])]
+    metas = [m for m in lm['meta'] if keep(m['id'])]
+    far = {k: v for k, v in lm['farShapes'].items() if keep(k)}
+    dem = {k: v for k, v in ws['landmarkDemY'].items() if keep(k)}
     ids = sorted(f[:-5] for f in os.listdir(BUILD) if f.endswith('.json') and not f.endswith('.meta.json'))
-    ids = [i for i in ids if os.path.exists(os.path.join(ROOT, f'public/models/heroes/{i}.glb')) and os.path.exists(os.path.join(BUILD, i + '.meta.json'))]
+    ids = [i for i in ids if i not in STANDALONE and os.path.exists(os.path.join(ROOT, f'public/models/heroes/{i}.glb')) and os.path.exists(os.path.join(BUILD, i + '.meta.json'))]
     data = {i: (json.load(open(os.path.join(BUILD, i + '.json'))), json.load(open(os.path.join(BUILD, i + '.meta.json')))) for i in ids}
     gus = json.loads(subprocess.run(['node', os.path.join(ROOT, 'scripts/palaces/detect-gu.mjs')], input=json.dumps([[data[i][0]['lat'], data[i][0]['lon']] for i in ids]),
                                     capture_output=True, text=True, check=True).stdout)
@@ -49,7 +54,6 @@ def main():
                 shapes.append(['b', round((min(xs) + max(xs)) / 2, 1), 0, round((min(zs) + max(zs)) / 2, 1), round(max(xs) - min(xs), 1), round(max(2.0, c['h']), 2), round(max(zs) - min(zs), 1), 0, body])
         far[i] = shapes
     # 기존 순서 유지 (뒤에 붙은 다른 히어로와 순서가 바뀌면 world-static diff가 수천 줄이 된다)
-    from apply_palace_meta import merge_keep_order as mk
     ws['heroLandmarks'] = mk(ws['heroLandmarks'], [h for h in heroes if h['id'].startswith(PREFIX)], lambda h: h['id'], PREFIX)
     ws['landmarkDemY'] = {k: dem[k] for k in mk(list(ws['landmarkDemY']), [k for k in dem if k.startswith(PREFIX)], lambda k: k, PREFIX)}
     lm['meta'] = mk(lm['meta'], [m for m in metas if m['id'].startswith(PREFIX)], lambda m: m['id'], PREFIX)

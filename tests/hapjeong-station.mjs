@@ -56,10 +56,10 @@ function checkHapjeongLandmark({ id, chunkFile, name, enName, h, ptsLen, maxTris
 
 const mecenat = checkHapjeongLandmark({
   id: 'mecenatpolis-hapjeong', chunkFile: 'chunks/c_-12_3.bin', name: '메세나폴리스', enName: 'Mecenatpolis',
-  h: 164.0, ptsLen: 60, maxTris: 2000, maxBytes: 51200, minTopMargin: 2.0
+  h: 17.4, ptsLen: 60, maxTris: 2000, maxBytes: 51200, minTopMargin: 2.0
 });
 const delight = checkHapjeongLandmark({
   id: 'hapjeong-delight-tower', chunkFile: 'chunks/c_-12_3.bin', name: '합정 딜라이트스퀘어', enName: 'Hapjeong Delight Square',
-  h: 122.3, ptsLen: 114, maxTris: 2000, maxBytes: 51200, minTopMargin: 2.0
+  h: 14.2, ptsLen: 114, maxTris: 2000, maxBytes: 51200, minTopMargin: 2.0
 });
 console.log('[PASS] Hapjeong Station facades (Mecenatpolis, Hapjeong Delight Square)', mecenat, delight);

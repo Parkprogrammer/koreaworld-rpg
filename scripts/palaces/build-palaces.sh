@@ -8,7 +8,9 @@ BLENDER=${BLENDER:-"blender --background --python-exit-code 1 --python"}
 python3 scripts/palaces/prepare_palaces.py "$@"
 if [[ "$BLENDER" == blender* ]]; then $BLENDER scripts/blender/gen_palaces.py -- "$@"; else $BLENDER scripts/blender/gen_palaces.py "$@"; fi
 for f in public/models/heroes/palace-*.glb; do
-  id=$(basename "$f" .glb); id=${id#palace-}
+  id=$(basename "$f" .glb)
+  if grep -Fxq "$id" scripts/palaces/standalone.txt; then continue; fi
+  id=${id#palace-}
   if [[ $# -gt 0 && ! " $* " =~ " $id " ]]; then continue; fi
   npx gltfpack -i "$f" -o "$f.tmp.glb" -kn -km -vp 14 -vt 12 -vn 8 >/dev/null
   mv "$f.tmp.glb" "$f"
@@ -22,7 +24,11 @@ python3 scripts/palaces/apply_citywall_meta.py
 # 근대 성당 (약현, 성공회 서울주교좌, 정동제일교회 벧엘예배당): Overture 외곽선 -> Blender
 python3 scripts/palaces/prepare_churches.py >/dev/null
 $BLENDER scripts/blender/gen_churches.py
-for f in public/models/heroes/church-*.glb; do npx gltfpack -i "$f" -o "$f.tmp.glb" -kn -km -vp 14 -vt 12 -vn 8 >/dev/null && mv "$f.tmp.glb" "$f"; done
+for f in public/models/heroes/church-*.glb; do
+  if grep -Fxq "$(basename "$f" .glb)" scripts/palaces/standalone.txt; then continue; fi
+  npx gltfpack -i "$f" -o "$f.tmp.glb" -kn -km -vp 14 -vt 12 -vn 8 >/dev/null
+  mv "$f.tmp.glb" "$f"
+done
 python3 scripts/palaces/apply_church_meta.py
 # 같은 아틀라스 JPEG를 GLB마다 담지 않게 public/models/heroes/tex/로 빼서 공유 (런타임 shareTex 플러그인)
 node scripts/palaces/share-textures.mjs

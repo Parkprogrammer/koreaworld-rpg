@@ -77,6 +77,31 @@ x0, z0, x1, z1 = zone.bounds
 roads_all = node('scripts/gwanghwamun/dump-roads.mjs', [x0, z0, x1, z1, 9])
 roads = [r for r in roads_all if r['c'] <= 5]
 big = unary_union([LineString(r['pts']).buffer(r['w'] / 2 + 1.0, cap_style=2) for r in roads if r['c'] <= LAY.get('big_c', 3) and len(r['pts']) > 1])   # 전국 도로 타일은 골목도 c3이라 big_c 2로 낮춘다
+
+def save_street(meta, reclass):
+    if reclass is not None and not reclass.is_empty:
+        geom = reclass.simplify(1.0)
+        meta['reclass'] = {
+            'from': LAY['reclass_from'], 'to': 6,
+            'polys': [[[round(x, 1), round(z, 1)] for x, z in list(p.exterior.coords)[:-1]]
+                      for p in getattr(geom, 'geoms', [geom]) if p.area > 50],
+        }
+    os.makedirs(BUILD, exist_ok=True)
+    with open(os.path.join(BUILD, AREA + '-street.meta.json'), 'w') as f:
+        json.dump(meta, f)
+
+
+if AREA == 'myeongdong':
+    # Keep the pedestrian classification from Overture. The dedicated
+    # exporter lays out both storefront rows, the poles and the carts.
+    os.chdir(ROOT)
+    sys.path.insert(0, os.path.join(ROOT, 'scripts', 'blender'))
+    from myeongdong_street import export
+    export(OUT)
+    save_street({}, zone.difference(big))
+    subprocess.run(['node', 'scripts/fit-myeongdong-stalls.mjs', '--write'], check=True)
+    os._exit(0)
+
 allr = unary_union([LineString(r['pts']).buffer(r['w'] / 2, cap_style=2) for r in roads if len(r['pts']) > 1])
 
 # ── DEM: 필요한 점만 표본 (2 m 격자, 대상 띠 안) ──
@@ -133,8 +158,8 @@ def stall(x, z, yaw, k):
     blob(GLOW, gx_, y + 2.05, gz_, 0.12, 0.12, 0.12, 0xffd890, jit=0.05, sub=0)
 
 
-if AREA in ('myeongdong', 'namdaemun', 'mangwon', 'gwangjang'):
-    # 명동길, 명동8길 가운데 한 줄 노점 (서울시 노점 실명제 거리, 위치와 간격 추정)
+if AREA in ('namdaemun', 'mangwon', 'gwangjang'):
+    # 보행길 가운데 한 줄 노점 (위치와 간격 추정)
     k = 0; sp = LAY['stall_step']
     for ln in stall_lines:
         for s in np.arange(LAY['stall_end_gap'], ln.length - LAY['stall_end_gap'], sp):
@@ -159,7 +184,7 @@ if AREA in ('myeongdong', 'namdaemun', 'mangwon', 'gwangjang'):
                     if int(s0 / 4.0) % 2 == 0:
                         cyl(STONE, a0[0], a0[1], 0.08, 0.08, H(*a0), y0, 0x6a6e72, n=6, top=False)
                         box(GLOW, p.x, p.y, 0.6, 0.12, y0 + 0.55, y0 + 0.62, 0xfff2d8, yaw=yaw)
-    # 보행 거리 가로등 (명동길 계열 중심선 따라 30 m, 추정)
+    # 보행 거리 가로등 (중심선 따라 30 m, 추정)
     n = 0; lb = sb.buffer(60)
     for ln in (lines if LAY.get('lights', True) else []):
         for s in np.arange(10, ln.length - 5, 30.0):
@@ -450,7 +475,7 @@ K.bpy.ops.object.select_all(action='DESELECT')
 for ob in obs:
     if ob: ob.select_set(True)
 K.bpy.ops.export_scene.gltf(filepath=OUT, export_format='GLB', use_selection=True, export_yup=True, export_apply=True, export_normals=True,
-                            export_texcoords=False, export_materials='EXPORT', export_vertex_color='ACTIVE', export_all_vertex_colors=False)
+                            export_texcoords=bool(K.PAVE.f), export_materials='EXPORT', export_vertex_color='ACTIVE', export_all_vertex_colors=False)
 ex = sbox(AX - 1.0, AZ - 1.0, AX + 1.0, AZ + 1.0)   # 2 m 상자 (districts.js 면적 검사 > 1 m2)
 pts_all = [Point(x, z) for acc in (STONE, GLOW, K.PAVE) for x, _, z in [(v[0] + AX, 0, v[2] + AZ) for v in acc.v[::7]]]
 meta = {'anchor': {'x': AX, 'z': AZ, 'lat': round(O['lat'] - AZ / O['kz'], 7), 'lon': round(O['lon'] + AX / O['kx'], 7)}, 'demY': round(DEMY, 2),
@@ -461,10 +486,6 @@ if STREET_TREES: meta['streetTrees'] = STREET_TREES
 if AREA == 'garosugil':   # 절차 가로수와 겹치지 않게 거리 중심선 따라 수목 제외 원 (landmark-tree-clear.json)
     meta['tree_clear'] = [[round(O['lat'] - q.y / O['kz'], 6), round(O['lon'] + q.x / O['kx'], 6), 16]
                           for ln in lines for q in [ln.interpolate(t_) for t_ in np.arange(0, ln.length + 1, 24.0)]]
-if reclass is not None and not reclass.is_empty:
-    g = max(getattr(reclass, 'geoms', [reclass]), key=lambda g: g.area) if reclass.geom_type == 'MultiPolygon' else reclass
-    meta['reclass'] = {'from': LAY['reclass_from'], 'to': 6, 'polys': [[[round(x, 1), round(z, 1)] for x, z in list(p.exterior.coords)[:-1]]
-                       for p in getattr(reclass.simplify(1.0), 'geoms', [reclass.simplify(1.0)]) if p.area > 50]}
-json.dump(meta, open(os.path.join(BUILD, AREA + '-street.meta.json'), 'w'))
+save_street(meta, reclass)
 print(AREA, meta['faces'], info, 'r', meta['r'], '->', OUT)
 os._exit(0)

@@ -2,6 +2,8 @@
 // to walkable landings. A single tall box over the full parcel must fail.
 import assert from 'node:assert/strict';
 import { readFileSync as read } from 'node:fs';
+import sharp from 'sharp';
+import { heightAt as terrainAt } from '../scripts/bake-props.mjs';
 import { gzipSync } from 'node:zlib';
 import { NodeIO } from '@gltf-transform/core';
 import { KHRMeshQuantization } from '@gltf-transform/extensions';
@@ -29,20 +31,90 @@ assert.equal(store.h,56.5);
 const bytes=read('public/'+m.glb);
 const doc=await new NodeIO().registerExtensions([KHRMeshQuantization]).readBinary(bytes);
 const root=doc.getRoot();
-assert.equal(root.listTextures().length,0);
-assert.equal(root.listMaterials().filter(m=>m.getEmissiveFactor()[0]>0).length,1);
+// A single source replaces flat, uniformly coloured emitters. Reject a
+// separate night download, a full-size lightmap or a missing UV channel.
+const textures=root.listTextures();
+assert.equal(textures.length,1);
+const [atlas]=textures;
+assert.equal(atlas.getMimeType(),'image/png');
+assert.ok(atlas.getImage().length<16*1024);
+const {data:rgb,info}=await sharp(atlas.getImage()).removeAlpha().raw()
+  .toBuffer({resolveWithObject:true});
+assert.deepEqual([info.width,info.height,info.channels],[512,256,3]);
+const luminous=root.listMaterials().filter(m=>m.getEmissiveFactor()[0]>0);
+assert.equal(luminous.length,1);
+const [panes]=luminous;
+assert.equal(panes.getBaseColorTexture(),atlas);
+assert.equal(panes.getEmissiveTexture(),atlas);
+assert.equal(panes.getBaseColorTextureInfo().getTexCoord(),0);
+assert.equal(panes.getEmissiveTextureInfo().getTexCoord(),1);
+assert.equal(panes.getExtras().receiveShadow,true);
+
+// Below the original 4.8 m skirt the only additions allowed are shallow
+// window panels on non-shop edges of the northern building. Keep the real
+// shop strip at 17..19, shop 49 and the tenant/sign openings at 34/35.
+const datum=json('public/data/world-static').landmarkDemY[id];
+const fronts=[];
+for(let i=17;i<=65;i++){
+  const [u,v,U,V]=hotel.pts.slice(2*i,2*i+4);
+  const w=Math.hypot(U-u,V-v),dx=(U-u)/w,dz=(V-v)/w;
+  const display=[20,22,24,33,35].includes(i) || i>=36 && i!==49;
+  fronts.push({i,u,v,w,dx,dz,display});
+}
+function checkSkirt(x,y,z){
+  const edge=fronts.find(({i,u,v,w,dx,dz,display})=>{
+    if(!display)return false;
+    const along=(x-u)*dx+(z-v)*dz, out=(x-u)*dz-(z-v)*dx;
+    if(i===35 && along>5.87 && along<11.43)return false;
+    return along>.039 && along<w-.039 && out>.03 && out<.095;
+  });
+  assert.ok(edge,'ground floor outside display envelope '+[x,y,z]);
+  assert.ok(y+datum-terrainAt(x,z)>=1,'display sill at '+[x,y,z]);
+}
+
 const objects=[], skirt=[];
 let faces=0;
 for(const node of root.listNodes()) for(const primitive of node.getMesh().listPrimitives()){
   const g=new BufferGeometry();
   g.setAttribute('position',new Float32BufferAttribute(primitive.getAttribute('POSITION').getArray(),3));
   g.setIndex(new BufferAttribute(primitive.getIndices().getArray(),1));
+  if(primitive.getMaterial()===panes){
+    for(const i of [0,1]){
+      const src=primitive.getAttribute('TEXCOORD_'+i);
+      assert.ok(src.getNormalized() && src.getArray() instanceof Uint16Array);
+      const uv=new BufferAttribute(src.getArray(),2,true);
+      assert.equal(uv.count,g.attributes.position.count);
+      g.setAttribute(i?'uv1':'uv',uv);
+    }
+    const {uv,uv1}=g.attributes;
+    for(let i=0;i<uv.count;i++){
+      assert.ok(uv.getX(i)>0 && uv.getX(i)<.5 && uv1.getX(i)<1);
+      assert.ok(Math.abs(uv1.getX(i)-uv.getX(i)-.5)<.00002);
+      assert.equal(uv1.getY(i),uv.getY(i));
+    }
+  }
+
   g.applyMatrix4(new Matrix4().fromArray(node.getWorldMatrix()));
   g.translate(x,0,z);
   const mesh=new Mesh(g);
   objects.push(mesh);
   const bounds=new Box3().setFromObject(mesh);
-  assert.ok(bounds.min.y>=4.79 && bounds.max.y<=m.h+.01, 'ground-floor shops remain clear');
+  assert.ok(bounds.max.y<=m.h+.01);
+  if(bounds.min.y<4.79){
+    const p=g.attributes.position;
+    for(let i=0;i<p.count;i++) if(p.getY(i)<4.79) checkSkirt(p.getX(i),p.getY(i),p.getZ(i));
+    // A sill spanning the crest of the ramp can dip below a metre even
+    // with high enough end points, so sample its edge between jambs too.
+    const indices=g.index.array;
+    for(let i=0;i<indices.length;i++){
+      const a=indices[i], b=indices[i%3===2 ? i-2 : i+1];
+      if(p.getY(a)>2.7 || p.getY(b)>2.7 || Math.hypot(p.getX(a)-p.getX(b),p.getZ(a)-p.getZ(b))<.5) continue;
+      for(let t=1;t<16;t++){
+        const lerp=axis=>p[axis](a)+(p[axis](b)-p[axis](a))*t/16;
+        checkSkirt(lerp('getX'),lerp('getY'),lerp('getZ'));
+      }
+    }
+  }
   const a=g.attributes.position;
   for(let j=0;j<a.count;j++) if(Math.abs(a.getY(j)-4.8)<.01) skirt.push([a.getX(j),a.getZ(j)]);
   faces+=g.index.count/3;
@@ -62,5 +134,83 @@ for(const [u,v] of [[183,99],[248,117],[332,190],[376,130]]){
   assert.equal(heightAt(u,v),-Infinity,'no overhead collider at '+[u,v]);
   assert.equal(down(u,v),undefined,'keep low wing, southern chunk roof and street open');
 }
+// Cast from the street side through the ribs. Read the image through the
+// actual interpolated UVs, so a backwards face or solid foreground panel
+// cannot pass just because a bright tile happens to exist in the atlas.
+const north=new Vector3(0,0,1);
+const sight=(x,y,z)=>new Raycaster(new Vector3(x,y,z-4),north,0,8).intersectObjects(objects)[0];
+function light(p) {
+  if(!p) return 0;
+  const i=(Math.floor(p.y*info.height)*info.width+Math.floor(p.x*info.width))*3;
+  return (2*rgb[i]+3*rgb[i+1]+rgb[i+2])/6;
+}
+const average=s=>s.reduce((a,b)=>a+b,0)/s.length;
+const hotelDay=[], hotelNight=[];
+for(const [lo,z,w,top,bays,stories] of [[190,125,71,132.3,19,27],[261,109,67,130,14,26]]){
+  const span=(w-5)/bays, pitch=(top-38)/stories;
+  const windows=[];
+  for(let j=0;j<bays;j++) for(let k=0;k<stories;k++){
+    // Check every room, alternating the two sides of each window.
+    const u=(k+j)%2 ? .74 : .29;
+    const hit=sight(lo+2.5+(j+u)*span,20+(k+.58)*pitch,z);
+    assert.ok(hit?.uv && hit.uv1, 'blocked guest room '+[lo,j,k,u]);
+    hotelDay.push(light(hit.uv));
+    hotelNight.push(light(hit.uv1));
+    windows.push(light(hit.uv1));
+  }
+  // Guests occupy only some rooms. Distinguish them from both a blackout
+  // and a uniform tower of unshaded lights.
+  const n=windows.filter(v=>v>60).length;
+  assert.ok(n/windows.length>.08 && n/windows.length<.39,'room count '+n);
+  const r=lo+2.5+span*5;
+  const fin=sight(r,70,z);
+  const room=sight(r+.42*span,70,z);
+  const upper=sight(lo+2.5+span*.61,top-12,z);
+  assert.ok(room.distance-fin.distance>.47);
+  assert.ok(upper.uv1 && upper.distance-room.distance>.72);
+}
+const foyer=[];
+for(let x=330;x<370;x+=.73){
+  const hit=sight(x,8.4,116);
+  if(hit?.uv1) foyer.push(light(hit.uv1));
+}
+console.log('window samples',average(hotelDay),average(hotelNight),average(foyer),foyer.length);
+assert.ok(foyer.length>38 && average(foyer)>average(hotelNight)*1.8);
+assert.ok(average(hotelDay)>average(hotelNight)*1.45);
+
+// On the store and hotel side streets the shop planner uses the original
+// footprints. Keep the inward-facing edges of six blades and the southern
+// fascia clear of projecting stonework, especially just above the shops.
+for(const [x,z,nx,nz,lo,hi,offset] of [
+  [223.13,150.69,-1,.07,4.82,6.84,.11],[242.3,151.72,-.01,1,4.61,5.75,.11],
+  [308.57,166.05,.27,-.96,4.84,6.86,.11],[297.77,195.12,-.97,-.24,4.85,8.19,.11],
+  [331.05,172.4,.27,-.96,4.7,6.72,.11],[347.13,175.38,-.27,.96,4.71,6.73,.11],
+  [329.89,220.72,-.27,.96,4.1,4.82,.024],
+]){
+  const dir=new Vector3(nx,0,nz).normalize();
+  for(const y of [lo,(lo+hi)*.5,hi]){
+    const p=new Vector3(x,y,z).addScaledVector(dir,1);
+    assert.equal(new Raycaster(p,dir.clone().negate(),0,1-offset).intersectObjects(objects).length,0,'blocked shop at '+[x,y,z]);
+  }
+}
+
+// Probe from the street at pedestrian eye height. Sign and shop spans
+// must remain clear while the shallow display windows admit both UVs.
+for(const {i,u,v,w,dx,dz,display} of fronts){
+  const normal=new Vector3(dz,0,-dx);
+  const samples=i===35 ? [3.2,6.8,8.55,10.35,23.6,39.1] : [.284*w];
+  for(const t of samples){
+    const open=!display || i===35 && t>5.9 && t<11.4;
+    const a=u+t*dx,b=v+t*dz;
+    for(const h of (open?[1.7,2.9,4.1]:[2.1])){
+      const position=new Vector3(a,terrainAt(a,b)-datum+h,b).addScaledVector(normal,1);
+      const hit=new Raycaster(position,normal.clone().negate(),0,.985).intersectObjects(objects)[0];
+      if(open){
+        if(position.y<4.79)assert.ok(!hit,'covered ground shop '+[i,t,h]);
+      } else assert.ok(hit?.uv1,'missing display '+[i,t,h]);
+    }
+  }
+}
+
 assert.ok(faces<13500 && objects.length===3 && bytes.length<510*1024 && gzipSync(bytes).length<145*1024);
 console.log('Sogong-dong',faces,'triangles,',objects.length,'draws,',bytes.length,'bytes, gzip',gzipSync(bytes).length);

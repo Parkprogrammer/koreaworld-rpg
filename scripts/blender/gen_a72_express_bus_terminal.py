@@ -10,41 +10,26 @@ A72 Seocho-gu Express Bus Terminal & Shinsegae Department Store Gangnam
 Zero-JS GLB Hero Asset (`public/models/heroes/express-bus-terminal.glb`, +0 B JS), paired with
 `farShapes["express-bus-terminal"]` in `public/data/landmarks-meta.json`.
 
-Architecture (strictly within the surveyed twin block footprints of c_4_13 #49 & #53):
-  - West Complex: Central City, Shinsegae Department Store Gangnam & JW Marriott Seoul
-    (lx = -82.4..-23.2, lz = -98.0..+103.5, strictly clearing Central Ave r#93, kiosk #43, & south annex #55):
-    * Deep -3.5 m dark-granite urban retaining skirt absorbing Banpo grade (-1.2..+3.2 m) seamlessly.
-    * 11-Story Luxury French-Limestone & Dark-Bronze Curtainwall Retail Podium (y = 2.8..44.0 m):
-      classical-modernist limestone pilasters, sculpted cornice friezes, recessed bronze-tinted
-      luxury display bays, grand recessed East luxury entry canopy projecting toward Central Avenue
-      (lx = -23.2..-20.2, lz = -16..+16) with warm champagne soffit glow, and Famille Station
-      glazed domed skylight atrium crown on the south terrace (y = 44.0..52.5 m).
-    * 34-Story JW Marriott Seoul Upper Setback Hotel Tower (lx = -73.0..-33.0, lz = -74.0..-12.0,
-      y = 44.0..144.5 m): warm champagne-limestone corner piers, dark-bronze reflective glazing,
-      rhythmic horizontal spandrels, stepped upper penthouse setbacks, and warm-gold crown halo.
-  - East Complex: Gyeongbu Express Bus Terminal
-    (lx = +38.8..+87.2, lz = -98.5..+80.5, strictly clearing Central Ave r#93 & east road r#91):
-    * Modernist colonnade & express bus boarding concourse base (y = 2.4..14.0 m) with rhythmic
-      vertical piers, projecting NW/SW transit arrival canopies, and illuminated transit fascia.
-    * 10-Story Modernist Horizontal Ribbon-Window Terminal Block (y = 14.0..50.6 m): stacked
-      travertine-concrete horizontal spandrel bands alternating with continuous dark-bronze ribbon
-      windows, rooftop mechanical penthouse, and crisp transit sky-cyan + warm civic crown lighting.
+The long terminal elevation faces the boarding area (+X). Its stepped slab
+edges, slanted ribs, roof boards and the triangular north (-Z) sign tower
+follow the references in terminal_letters.py. Heights, bays, lighting,
+roof equipment and unobserved elevations are approximations. Both blocks
+share six vertex-coloured materials. No additional runtime code.
 
-6 merged PBR meshes (6 Draw Calls total, zero embedded textures, vertex-colored COLOR_0):
-  1. EBT_Warm_Limestone      (roughness 0.56, metallic 0.08, non-emissive)
-  2. EBT_Dark_Bronze_Glass   (roughness 0.14, metallic 0.70, non-emissive)
-  3. EBT_Granite_Skirt_Metal (roughness 0.66, metallic 0.24, non-emissive)
-  4. EBT_Modernist_Concrete  (roughness 0.68, metallic 0.06, non-emissive)
-  5. EBT_Luxury_Warm_Glow    (roughness 0.20, metallic 0.08, warm champagne hotel, canopy & facade uplighting)
-  6. EBT_Transit_Accent_Glow (roughness 0.18, metallic 0.12, crisp express-terminal transit sky-cyan accent)
-
-Usage:
-  /usr/bin/blender --background --python-exit-code 1 --python scripts/blender/gen_a72_express_bus_terminal.py
+Usage from the repository root:
+  blender -b --factory-startup --python-exit-code 1 -P scripts/blender/gen_a72_express_bus_terminal.py
 """
 import math
 import os
+import sys
+import tempfile
+import subprocess
 import bpy
 import bmesh
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import terminal_letters
+import terminal_west
 
 OUT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "public", "models", "heroes"))
 os.makedirs(OUT_DIR, exist_ok=True)
@@ -258,14 +243,14 @@ def build_express_bus_terminal(lime, glass, skirt, conc, warm_glow, transit_glow
     for cz in (-11.0, -3.6, 3.6, 11.0):
         skirt.box(-20.2, 3.0, cz, 0.65, 7.6, 0.65, BRONZE_METAL, 1.02, cap_top=False)
 
-    # Famille Station / Shinsegae Rooftop Garden & Glazed Skylight Dome Pavilion (South terrace, lz = +58..+92)
-    lime.box(w_cx, 44.0, 68.0, 44.0, 2.4, 52.0, LIME_WARM, 1.02, cap_top=True)
-    glass.frustum(w_cx, 72.0, 14.5, 11.8, 46.4, 51.8, 16, GLASS_ATRIUM, 1.05, cap_top=True)
-    warm_glow.frustum(w_cx, 72.0, 14.68, 12.0, 47.0, 50.8, 16, DAY_WARM_GLOW, 1.06, cap_top=False)
-    skirt.frustum(w_cx, 72.0, 12.2, 8.2, 51.8, 53.0, 16, BRONZE_METAL, 1.04, cap_top=True)
+    # Famille Station / Shinsegae Rooftop Garden & Glazed Skylight Dome Pavilion (North terrace)
+    lime.box(w_cx, 44.0, -49.0, 44.0, 2.4, 52.0, LIME_WARM, 1.02, cap_top=True)
+    glass.frustum(w_cx, -45.0, 14.5, 11.8, 46.4, 51.8, 16, GLASS_ATRIUM, 1.05, cap_top=True)
+    warm_glow.frustum(w_cx, -45.0, 14.68, 12.0, 47.0, 50.8, 16, DAY_WARM_GLOW, 1.06, cap_top=False)
+    skirt.frustum(w_cx, -45.0, 12.2, 8.2, 51.8, 53.0, 16, BRONZE_METAL, 1.04, cap_top=True)
 
-    # 2. JW Marriott Seoul Upper Setback Luxury Hotel Tower (lx = -73.0..-32.6, lz = -78.0..-12.0, y = 44.0..144.5 m)
-    t_cx, t_cz = -52.8, -45.0
+    # 2. JW Marriott Seoul Upper Setback Luxury Hotel Tower (lx = -73.0..-32.6, lz = +32.0..+98.0, y = 44.0..144.5 m)
+    t_cx, t_cz = -52.8, 65.0
     t_w, t_d = 40.4, 66.0
 
     # Lower hotel tower shaft (y = 44.0..118.0 m)
@@ -275,7 +260,7 @@ def build_express_bus_terminal(lime, glass, skirt, conc, warm_glow, transit_glow
         for sz in (-1.0, 1.0):
             lime.box(t_cx + sx * (t_w * 0.5 - 2.6), 44.0, t_cz + sz * (t_d * 0.5 - 2.6),
                      5.4, 74.0, 5.4, LIME_TOWER, 1.04, cap_top=True)
-    for pz in (-60.0, -45.0, -30.0):
+    for pz in (50.0, 65.0, 80.0):
         lime.box(t_cx - t_w * 0.5 + 0.4, 44.0, pz, 1.4, 74.0, 2.2, LIME_CREAM, 1.02, cap_top=False)
         lime.box(t_cx + t_w * 0.5 - 0.4, 44.0, pz, 1.4, 74.0, 2.2, LIME_CREAM, 1.04, cap_top=False)
     # Rhythmic limestone horizontal spandrel rings & warm glowing hotel suite window ribbons
@@ -312,7 +297,7 @@ def build_express_bus_terminal(lime, glass, skirt, conc, warm_glow, transit_glow
     e_w, e_d = 48.0, 158.0  # Main block lz = -94.5..+63.5 (+ sculpted N/S terminal bays to -98.5/+80.5)
 
     # Deep -3.5 m dark-granite urban plinth & skirt absorbing Banpo grade cleanly
-    skirt.box(e_cx, -3.5, e_cz, e_w + 0.8, 6.0, e_d + 0.8, SKIRT_DARK, 0.98, cap_top=True)
+    skirt.box(e_cx, -3.5, e_cz, 43.8, 6.0, e_d + 0.8, SKIRT_DARK, 0.98, cap_top=True)
     skirt.box(63.2, -3.5, 71.4, 18.2, 6.0, 16.4, SKIRT_DARK, 0.98, cap_top=True)
     skirt.box(63.0, -3.5, -96.0, 24.0, 6.0, 5.2, SKIRT_DARK, 0.98, cap_top=True)
 
@@ -344,27 +329,186 @@ def build_express_bus_terminal(lime, glass, skirt, conc, warm_glow, transit_glow
     glass.box(63.2, 4.0, 71.4, 17.5, 5.2, 13.6, GLASS_BRONZE, 1.02, cap_top=False)
     conc.box(63.2, 18.6, 71.4, 18.6, 1.4, 17.2, CONC_BAND, 1.04, cap_top=True)
 
-    # 2. Modernist Horizontal Ribbon-Window Terminal & Flower Market Tower Massing (y = 14.2..50.6 m)
-    # Recessed dark-bronze glass core behind the stacked horizontal travertine spandrels
-    glass.box(e_cx, 14.2, e_cz, e_w - 1.0, 32.8, e_d - 1.0, GLASS_BRONZE, 1.02, cap_top=True)
+    terminal_hall(lime, glass, skirt, conc, warm_glow, transit_glow)
+    terminal_west.detail(lime, glass, skirt, conc, warm_glow, transit_glow)
+    terminal_letters.detail(lime, glass, skirt, conc, warm_glow, transit_glow)
 
-    # Iconic continuous horizontal modernist spandrel bands + alternating illuminated ribbon windows (6 tiers)
-    for bi in range(6):
-        yb = 14.2 + bi * 5.4
-        conc.box(e_cx, yb, e_cz, e_w + 0.4, 2.35, e_d + 0.4, CONC_BAND if bi % 2 == 0 else CONC_TERM, 1.02, cap_top=False)
-        if bi in (0, 2, 3, 5):
-            warm_glow.box(e_cx, yb + 2.65, e_cz, e_w - 0.62, 2.45, e_d - 0.62, DAY_HOTEL_GLOW, 1.02, cap_top=False)
 
-    # Crisp vertical end-bay & mid-bay modernist concrete shear-wall fins breaking up the 158 m elevation
-    for pz in (-92.0, -52.0, -14.0, 24.0, 61.0):
-        conc.box(39.1, 14.2, pz, 1.4, 33.4, 3.2, CONC_BAND, 1.04, cap_top=False)
-        conc.box(86.9, 14.2, pz, 1.4, 33.4, 3.2, CONC_TERM, 1.00, cap_top=False)
+def terminal_hall(lime, glass, metal, stone, warm, blue):
+    chalk, ivory, seam = 0xece9dd, 0xd2ccba, 0x626975
+    red, russet, dark = 0xaa7061, 0x845249, 0x383d47
+    cx, cz = 63, -15.5
 
-    # Crown cornice fascia, transit sky-cyan beacon stripe & rooftop mechanical penthouse (y = 46.6..50.6 m)
-    conc.box(e_cx, 46.4, e_cz, e_w + 1.4, 2.0, e_d + 1.4, CONC_BAND, 1.06, cap_top=True)
-    transit_glow.box(e_cx, 46.95, e_cz, e_w + 1.66, 0.72, e_d + 1.66, DAY_TRANSIT, 1.08, cap_top=False)
-    skirt.box(e_cx, 48.4, -46.0, 26.0, 2.2, 46.0, CANOPY_STEEL, 1.02, cap_top=True)
-    skirt.box(e_cx, 48.4, 18.0, 26.0, 2.2, 42.0, CANOPY_STEEL, 1.02, cap_top=True)
+    def raked(bucket, x, y, z, width, height, depth, color, dx=0, dz=0, taper=0):
+        # Shift top vertices in Blender's XY plane, leaving the foot fixed.
+        start = len(bucket.bm.verts)
+        bucket.box(x, y, z, width, height, depth, color, cap_bot=True)
+        bucket.bm.verts.ensure_lookup_table()
+        for i in range(start + 4, start + 8):
+            v = bucket.bm.verts[i]
+            v.co.x += dx + (x - v.co.x) * taper
+            v.co.y -= dz
+
+    # Concourse. Provide a continuous ceiling and full-height glass behind
+    # the columns, including the low side of the sloping arrival street.
+    metal.box(cx, 13.78, cz, 47.8, .52, 158, dark, cap_bot=True)
+    for sign in (-1, 1):
+        def side(mat, offset, y, z, w, h, d, color, **kw):
+            mat.box(cx + sign * offset, y, z, w, h, d, color, **kw)
+
+        side(glass, 22.32, -3.5, cz, .24, 16.58, 152, 0x385468)
+        for y in (.42, 4.05, 7.56, 11.85):
+            side(metal, 22.54, y, cz, .24, .19, 151.5, seam)
+        for i in range(11):
+            z = -90 + (i+.5)*150/11
+            for j in range(-2, 3):
+                side(metal, 22.51, -.8, z + j*2.65, .21, 14.62, .13, 0x9ba0a2)
+                side(glass, 22.47, 4.32, z + j*2.65, .09, 3.1, 2.49,
+                     (0x456375, 0x375162, 0x293e51)[(i+j)%3])
+            # Double sliding leaves, push rails and the lintel light box.
+            side(glass, 22.67, -.7, z, .16, 4.71, 4.76, 0x203a47)
+            for dz in (-2.32, 0, 2.32):
+                side(metal, 22.78, -.68, z+dz, .11, 4.72, .12, 0xbec5c4)
+            for y in (1.25, 1.49):
+                side(metal, 22.81, y, z, .1, .082, 4.65, chalk)
+            side(metal, 22.82, 4.02, z, .35, 1.1, 5.26, 0x15516b, cap_bot=True)
+            side(warm, 22.86, 3.92, z, .29, .11, 4.8, 0xffe1be, cap_bot=True)
+            # Seven-segment gate numbers. The module order is a game convention.
+            for k, c in enumerate(str(i+1).zfill(2)):
+                for n in ('abcdef','bc','abdeg','abcdg','bcfg','acdfg',
+                          'acdefg','abc','abcdefg','abcdfg')[int(c)]:
+                    u,v = dict(a=(0,1), b=(1,.5), c=(1,-.5), d=(0,-1),
+                               e=(-1,-.5), f=(-1,.5), g=(0,0))[n]
+                    side(blue, 23.025, 4.54+v*.34, z-sign*((k-.5)*.66+u*.22),
+                         .06, .08 if not u else .33, .46 if not u else .08, 0xd3f2ff)
+        for i in range(12):
+            z = -90 + i*150/11
+            side(stone, 23.4, -1.45, z, 1.54, 4.08, 1.86, ivory)
+            side(metal, 23.4, -3.5, z, 1.62, 4.56, 1.91, seam)
+            side(metal, 24.18, 2.6, z, .13, 8.8, .66, 0x746f69)
+            side(warm, 24.28, 3.25, z, .09, 2.72, .15, 0xffedc4)
+        # Terraced flower market gallery. Narrower floor plates on top.
+        for level, (y, width) in enumerate(((14.2,48.65),(21.6,48.1),(29.0,47.1),(35.5,44.8))):
+            if sign == 1:
+                stone.box(cx, y, cz, width, 1.22, 158-level*3, ivory, cap_bot=True)
+                stone.box(cx, y+.78, cz, width+.33, .58, 158.6-level*3, chalk, cap_bot=True)
+                metal.box(cx, y-.19, cz, width-.52, .22, 157.8-level*3, seam, cap_bot=True)
+            if level == 3:
+                continue
+            edge = width/2
+            side(glass, edge-3.04, y+1.23, cz, .28, 6.18, 150-level*3, 0x344456)
+            side(stone, edge-2.8, y+1.28, cz, .28, 1.27, 150-level*3, ivory)
+            for j in range(21):
+                z = cz+(j-10)*(7.34-.15*level)
+                raked(stone, cx+sign*(edge-.63), y+1.32, z, .82, 6.12, .79,
+                      chalk, dx=-sign*1.51)
+                side(metal, edge-2.78, y+1.6, z+1.6, .11, 5.6, .17, seam)
+                if level == 1 and j < 20:
+                    side(glass, edge-.27, y+1.33, z+3.56, .09, 1.12, 6.25, 0x638283)
+            for rail in (1.52,2.58):
+                side(metal, edge-.26, y+rail, cz, .13, .12, 147-level*3, seam)
+        # Continuous boarding deck directions.
+        side(stone, 23.18, 30.4, cz, .64, 3.2, 145.4, chalk, cap_bot=True)
+        for j in range(23):
+            side(metal, 23.515, 30.45, cz+(j-11)*6.26, .04, 3.1, .04, 0xaba69b)
+        for j in range(19):
+            z = cz+(j-9)*7.41
+            side(metal, 21.55, 36.75, z, 1.44, .83, 7.38, russet)
+            for k in range(4):
+                t = j*4+k
+                stone.frustum(cx+sign*21.42, z+k*1.72-2.52, .89, .52,
+                              37.55, 38.44+(t*13%7)*.2, 6,
+                              (0x425a46,0x657553,0x536634,0x43623d)[t%4])
+
+    # Backing for the upper hall and narrow high-level clerestories.
+    glass.box(cx, 14.18, cz, 38, 22.1, 143, 0x243849)
+    for z in (-84, 53):
+        for x in (46, 80):
+            metal.box(x, 36.7, z, 1.14, 9.91, 3.33, russet)
+    # The two upper sign boards are intentionally blank of advertisements.
+    stone.box(cx, 36.73, cz, 38, 10.02, 135, chalk)
+    for z in (-72, 41):
+        for x in (44,82):
+            for j in range(4):
+                glass.box(x, 41.6, z+(j-1.5)*3.6, .18, 1.55, 1.28, dark)
+        metal.box(cx, 46.75, z, 36, 3.85, 11, seam)
+        for x in (45,81):
+            metal.box(x, 46.77, z, .32, 3.72, 17, dark, cap_bot=True)
+            glass.box(x + (.19 if x>63 else -.19), 47.08, z, .13, 3.04, 16.4, 0x304863)
+    for z in range(-52,25,14):
+        metal.box(cx, 46.75, z, 16, 1.78, 10, seam)
+        for k in range(6):
+            metal.box(cx, 48.53, z-4+k*1.6, 14, .2, .94, 0x969b9a)
+
+    # Glazed windbreaks at the two ends of the arrival canopy.
+    for z in (-32.4, 4.41):
+        for j in range(3):
+            glass.box(36.8+1.36*j, -.58, z, 1.29, 3.9, .12, 0x507381)
+            metal.box(36.11+1.36*j, -.68, z, .12, 4.1, .18, seam)
+        for y in (1.14, 1.34, 3.29):
+            metal.box(38.15, y, z, 4.19, .076, .16, ivory)
+    # The north triangular tower overlaps the main block. Keep the wide
+    # slope inside its surveyed footprint, narrowing to the sign at the nose.
+    stone.box(cx, -.85, -96, 23.94, 11, 4.98, russet)
+    raked(stone, cx, 7.4, -93, 42.6, 36.3, 4.46, red, taper=.69)
+    raked(stone, cx, 7.4, -95.6, 23.88, 37.8, 4.5, 0xa46d60, taper=.53)
+    for j in range(18):
+        y = 8+j*2
+        metal.box(cx, y, -97.865, 23.55-.67*j, .045, .06, russet)
+        metal.box(cx, y, -95.26, 42-1.62*j, .045, .12, russet)
+    stone.box(cx, 7.9, -98, 7, 32.45, 1.1, chalk, cap_bot=True)
+    for y in range(9,41):
+        stone.box(cx, y, -98.56, 6.98, .034, .035, 0xaaa79f)
+    # Black stairwell glazing with a semicircular fanlight on the skyline.
+    glass.box(67.71, 8.1, -98, 2.3, 33.55, .92, 0x2c3034)
+    for j in range(22):
+        metal.box(67.71, 8.5+j*1.52, -98.48, 2.34, .087, .12, 0x96938d)
+    for j in range(23):
+        angle = j*math.pi/22
+        glass.box(66.56+2.3*math.cos(angle), 40.31, -98, .36,
+                  1.09+2.3*math.sin(angle), .92, 0x303c47)
+        if j%4==1:
+            raked(metal, 66.56, 40.37, -98.53, .089, 1.08+2.3*math.sin(angle),
+                  .11, ivory, dx=2.3*math.cos(angle))
+    stone.box(63, 42.9, -94, 10.6, 2.6, 3.47, russet)
+    metal.box(63, 45.5, -94, 13, 4.68, 1.14, seam)
+    stone.box(63, 45.73, -94.62, 12.62, 4.18, .15, ivory)
+    for x in (56, 70):
+        glass.box(x, -.7, -98.49, 7.84, 7.31, .12, 0x305468)
+        for j in range(6):
+            metal.box(x+j*1.48-3.7, -.65, -98.61, .109, 7.25, .12, seam)
+    metal.box(cx, 6.58, -97.1, 23.9, 1.4, 3.33, dark, cap_bot=True)
+    warm.box(cx, 6.54, -98.55, 23.7, .15, .4, 0xffdeb4, cap_bot=True)
+    # Recessed strips under the projecting market decks.
+    for i in range(3):
+        for j in range(5):
+            warm.box(48+j*7.5, 14.01+i*7.4, -94.39+i*1.5, 6.86, .14, .41,
+                     0xd3c5ab, cap_bot=True)
+    # Rain hoods on the boarding side. All posts are behind the curb.
+    for j in range(11):
+        z = -90+(j+.5)*150/11
+        metal.box(86.21, 5.86, z, 2.84, .27, 12.91, 0x71878a, cap_bot=True)
+        metal.box(87.55, 5.63, z, .20, .51, 12.97, ivory, cap_bot=True)
+        for end in (-1, 1):
+            raked(metal, 87.21, 5.93, z+end*4.79, .11, 1.88, .12, seam, dx=-1.92)
+        warm.box(86.64, 5.76, z, .24, .13, 8.38, 0xffecd0, cap_bot=True)
+    # Deeper ceiling beams and drainage ribs on the arrival canopy.
+    for j in range(17):
+        metal.box(37.49, 9.02, -34+j*2.5, 6.33, .4, .14, seam, cap_bot=True)
+    for j in range(4):
+        metal.box(35.6, -.88, (-31,-19.5,-8.5,3)[j], .61, 3.42, .61, seam)
+    for z in (-34.6,6.6):
+        metal.box(37.5, 9.25, z, 6.3, .65, .18, seam, cap_bot=True)
+    # Enclose short elevations behind the terraced slabs.
+    for k in range(3):
+        for sign in (-1,1):
+            z = cz+sign*(76-k*1.5)
+            glass.box(cx, 15.49+k*7.4, z, 42-k, 6.13, .69, 0x374655)
+            for j in range(-9,10):
+                metal.box(cx+j*2.1, 15.57+k*7.4, z+sign*.4, .15, 6, .18, seam)
+    for j in range(11):
+        glass.box(cx+(j-5)*1.46, 2.14, 79.36, 1.31, 6.26, .18, 0x375660)
+        metal.box(cx+(j-5)*1.46, 10.4, 79.36, 1.29, 5.39, .16, 0x6a7479)
 
 
 def main():
@@ -387,8 +531,13 @@ def main():
     for o in objs:
         print(f"  - {o.name}: {len(o.data.polygons)} tris, {len(o.data.vertices)} verts")
 
+    with tempfile.TemporaryDirectory() as temp:
+        export(os.path.join(temp, "terminal.glb"))
+
+
+def export(raw):
     bpy.ops.export_scene.gltf(
-        filepath=OUT_GLB,
+        filepath=raw,
         export_format="GLB",
         export_yup=True,
         export_apply=True,
@@ -401,6 +550,10 @@ def main():
         export_cameras=False,
         export_animations=False,
     )
+    root = os.path.abspath(os.path.join(OUT_DIR, "../../.."))
+    subprocess.run([os.path.join(root, "node_modules/.bin/gltfpack"), "-i", raw,
+                    "-o", OUT_GLB, "-vp", "16", "-kn", "-km"], check=True)
+    subprocess.run(["node", "scripts/watermark-assets.mjs", "--file", OUT_GLB], cwd=root, check=True)
     size = os.path.getsize(OUT_GLB)
     print(f"[express-bus-terminal] Exported {OUT_GLB} ({size:,} B / {size/1024:.1f} KiB)")
 

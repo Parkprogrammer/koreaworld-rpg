@@ -33,6 +33,8 @@ jobs:
       - name: Push review branch
         env:
           ISSUE: ${{ github.event.issue.number }}
+          UPLOADER: ${{ github.event.issue.user.login }}
+          UPLOADER_ID: ${{ github.event.issue.user.id }}
         run: |
           ok=$(node -e "const o=require('/tmp/out.json');process.stdout.write(o.ok?'1':'0')")
           [ "$ok" = 1 ] || exit 0
@@ -41,7 +43,8 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -b "$branch"
           node -e "for (const f of require('/tmp/out.json').files) console.log(f)" | xargs -d '\n' git add --
-          git commit -m "Asset from issue #${ISSUE} (asset intake)"
+          # The uploader is the author, so the contribution ledger credits them (docs/OPEN-SOURCE-CREDITS.md)
+          git commit --author "${UPLOADER} <${UPLOADER_ID}+${UPLOADER}@users.noreply.github.com>" -m "Asset from issue #${ISSUE} (asset intake)"
           git push -f origin "$branch"
       - name: Comment the result
         env:

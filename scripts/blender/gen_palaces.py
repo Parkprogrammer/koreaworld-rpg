@@ -29,6 +29,9 @@ import numpy as np
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 BUILD = os.path.join(ROOT, 'build', 'palaces')
 OUT = os.path.join(ROOT, 'public', 'models', 'heroes')
+# Standalone Blender models and their collision shapes are maintained together.
+with open(os.path.join(ROOT, 'scripts/palaces/standalone.txt')) as f:
+    STANDALONE = frozenset(f.read().split())
 
 # ── 색 (sRGB hex) ─────────────────────────────────────────────────────────────
 C_STONE = 0xcfc8bb
@@ -320,7 +323,7 @@ def g_prof(t):
     return 0.52 * t + 0.48 * t * t
 
 
-def roof(F, W, D, ye, yr, kind, tint=C_GIWA, ridge=True, thick=0.32, soffit_to=0.3, japsang=0, plain=False, gable_inset=0.4, lift=None, royal_tomb=False):
+def roof(F, W, D, ye, yr, kind, tint=C_GIWA, ridge=True, thick=0.32, soffit_to=0.3, japsang=0, plain=False, gable_inset=0.4, lift=None, royal_tomb=False, fascia=None):
     """W×D 처마 외곽, ye 처마 높이(가운데), yr 용마루 높이. kind: paljak, ujingak, matbae, pyramid."""
     # lift: 추녀 끝 솟음(m). 주지 않으면 궁궐 비례, 민가(minga)는 낮게 준다
     if lift is None: lift = min(1.6, 0.045 * W + 0.15) if kind != 'matbae' else 0.12
@@ -375,6 +378,12 @@ def roof(F, W, D, ye, yr, kind, tint=C_GIWA, ridge=True, thick=0.32, soffit_to=0
                 q = [(a[0], a[1] - thick, a[2]), (b[0], b[1] - thick, b[2]), (c[0], c[1] - thick, c[2]), (d[0], d[1] - thick, d[2])]
                 wl = math.dist((a[0], a[2]), (b[0], b[2])) / 4.0
                 ATL.poly(q, under if not plain else lin(0xc8b49a), quad_uv(sreg, 0, wl), (0, -1, 0))
+                if fascia is not None:
+                    # Finish the inner ends of the raised rafters against the
+                    # upper frame, so no strip of sky shows beneath the roof.
+                    a0, a1 = q[3], q[2]
+                    ATL.poly([a0, a1, (a1[0], fascia, a1[2]), (a0[0], fascia, a0[2])],
+                             C_WHITE, quad_uv('band', 0, 1), outward)
                 # 막새 (처마 끝 세움면)
                 f = [a, b, (b[0], b[1] - thick, b[2]), (a[0], a[1] - thick, a[2])]
                 ATL.poly(f, C_WHITE, [uvr('tileend', 0, 1), uvr('tileend', wl, 1), uvr('tileend', wl, 0), uvr('tileend', 0, 0)], outward)
@@ -574,7 +583,124 @@ def glow_strip(F, u0, u1, v, y):
     GLOW.poly([F.p(u0, y, v), F.p(u1, y, v), F.p(u1, y + 0.16, v), F.p(u0, y + 0.16, v)], lin(C_GLOW), None, F.d(0, 1 if v > 0 else -1))
 
 
-def building(b, r, idx_total, royal_tomb=False):
+# Named two-storey gate and the low envelope + separate roof polygons
+# describing the same place, from data/palaces/overture-palaces.json.
+# Keep the insert local to the Gyeongbokgung record. Never drop an
+# anonymous courtyard elsewhere just because its centre is under a roof.
+HEUNG_GATE = 'ef361d38-3a71-409a-9caa-cc142d3f06a9'
+HEUNG_PARTS = {
+    '6e78fbad-4774-4ae6-b5be-810372fc2a5b', '1c843049-a554-415a-9838-7fa84cf3517e',
+    'efa55c65-716a-407f-8cc1-a64e0497b2fa', 'e5112a67-c42e-4355-b8af-34d75c33de5c',
+    '081156fe-8ef0-4361-b3b9-840a98f83574',
+}
+
+
+def heung_records(data):
+    gates = [b for b in data['buildings'] if b.get('osm') == HEUNG_GATE]
+    if not gates:
+        return None
+    gate = gates[0]
+    if (len(gates) != 1 or gate['name'] != '흥례문' or gate['kind'] != 'gate' or not gate['double'] or
+            gate['woldae'] or gate['raise'] or len(gate['rects']) != 1):
+        raise ValueError('review changed Heungnyemun source')
+    r = gate['rects'][0]
+    if not (abs(r['x'] - 12) < .2 and abs(r['z'] - 335) < .2 and
+            19.3 < r['w'] < 19.6 and 11.5 < r['d'] < 11.8 and abs(math.sin(r['a'])) < .05):
+        raise ValueError('review changed Heungnyemun axis')
+    for b in data['buildings']:
+        if b.get('osm') in HEUNG_PARTS:
+            if (b['name'] or len(b['poly']) < 3 or
+                    any(abs(x - r['x']) > 11.5 or abs(z - r['z']) > 8 for x, z in b['poly'])):
+                raise ValueError('review changed Heungnyemun roof part')
+    return gate
+
+
+def heung_threshold(F, floor, ws, ds, plat):
+    # Same opening, columns and lower roof profile as the named gate.
+    # The gallery colliders start at 11.5 m, their wall faces at 12.4 m.
+    # Two tiers and galleries: Wikimedia Commons, File:경복궁 광화문 내부 (1).jpg.
+    # Stair runs, door detailing and window light are approximations for the game.
+    def walk(half, z0, z1, level):
+        pts = [F.p(u, 0, v) for u, v in ((-half, z0), (half, z0), (half, z1), (-half, z1))]
+        plat.append({'pts': [[round(x, 3), round(z, 3)] for x, _, z in pts],
+                     'h': round(level, 3), 'slope': [round(level, 3), 0, 0]})
+
+    for j in range(6):
+        z0, z1 = -ds + ds * j / 3, -ds + ds * (j + 1) / 3
+        ATL.poly([F.p(-ws, floor, z0), F.p(ws, floor, z0), F.p(ws, floor, z1), F.p(-ws, floor, z1)],
+                 C_WHITE, quad_uv('ashlar', 0, ws / 2), (0, 1, 0))
+    walk(1.62, -ds, ds, floor)
+    # The north-west corner is 1.44 m below the landing in the game.
+    # Extend the treads around the exposed ends too, so approaching from
+    # the side cannot snap the player up to the full height in one frame.
+    for side, count, step in ((1, 4, .19), (-1, 7, .186)):
+        for j in range(count):
+            half = 1.62 + .39 * j
+            v0, v1 = sorted((side * ds, side * (ds + .39 * (j + 1))))
+            y = floor - step * (j + 1)
+            box(F, -half, half, v0, v1, y - step, y, C_STONE_D, topcol=C_STONE_TOP,
+                sides=(side > 0, side < 0, 1, 1))
+            walk(half, v0, v1, y)
+
+    for sg in (-1, 1):
+        u0, u1 = sorted((sg * (ws - .05), sg * 12.72))
+        box(F, u0, u1, -3.58, 3.58, floor - 2.15, floor, C_STONE, 'ashlar', topcol=C_STONE_TOP)
+        box(F, u0, u1, -3.12, 3.12, floor, floor + 3.05, C_WHITE, 'wall')
+        box(F, u0, u1, -3.35, 3.35, floor + 3.05, floor + 3.52, C_WHITE, 'band')
+        box(F, u0, u1, -3.55, 3.55, floor + 3.52, floor + 3.68, 0x393d41)
+        # Return under the adjoining gallery eaves.
+        for end in (-1, 1):
+            a = end * 3.64
+            ATL.poly([F.p(u0, floor + 3.68, a), F.p(u1, floor + 3.68, a),
+                      F.p(u1, floor + 4.72, 0), F.p(u0, floor + 4.72, 0)],
+                     C_RIDGE_T, None, (0, 1, 0))
+        add_coll(F, u0, u1, -3.58, 3.58, floor + 3.68)
+        for v in (-3.12, 3.12):
+            column(F, sg * (ws + 1.34), v, floor, floor + 3.15, .15, C_COLUMN)
+
+
+def heung_panels(F, us, vs, y0, y1):
+    # Studded red leaves beside the clear centre bay. The passage has a
+    # timber ceiling, and its inner sides share the palace door atlas.
+    def leaves(u0, u1, depth, normal, inside=False):
+        # Repeat the studded gate strip vertically at timber scale.
+        for j in range(6):
+            a = y0 + (y1 - y0) * j / 6
+            b = y0 + (y1 - y0) * (j + 1) / 6
+            pts = [(u0, a), (u1, a), (u1, b), (u0, b)]
+            ATL.poly([F.p(depth, h, x) if inside else F.p(x, h, depth) for x, h in pts],
+                     C_WHITE, quad_uv('gate', 0, 2 if inside else 1), normal)
+
+    for sg in (-1, 1):
+        v = sg * (vs[-1] - .1)
+        for i in (1, 3):
+            u, w = us[i], us[i + 1]
+            leaves(u, w, v, F.d(0, sg))
+            for y in (.25, 1.78, 3.55):
+                box(F, u, w, v - .055, v + .055, y0 + y, y0 + y + .105,
+                    0x713027, sides=(sg > 0, sg < 0, 0, 0), bottom=True)
+        depth = vs[-1] - .12
+        leaves(-depth, depth, sg * us[3], F.d(-sg, 0), True)
+        for i in (0, 4):
+            u, w = us[i], us[i + 1]
+            ATL.poly([F.p(u, y0, v), F.p(w, y0, v), F.p(w, y1, v), F.p(u, y1, v)],
+                     C_WHITE, quad_uv('wall', 0, 1), F.d(0, sg))
+            box(F, u, w, v - .09, v + .09, y0 + 1.65, y0 + 1.79, C_COLUMN, bottom=True)
+        u = sg * us[-1]
+        ATL.poly([F.p(u, y0, -depth), F.p(u, y0, depth), F.p(u, y1, depth), F.p(u, y1, -depth)],
+                 C_WHITE, quad_uv('wall', 0, 2), F.d(sg, 0))
+        box(F, -1.57, 1.57, v - .14, v + .14, y1 - .32, y1, 0x7f2c23, bottom=True)
+    for j in range(4):
+        v0, v1 = -4 + j * 2, -2 + j * 2
+        ATL.poly([F.p(-1.6, y1 - .03, v0), F.p(1.6, y1 - .03, v0),
+                  F.p(1.6, y1 - .03, v1), F.p(-1.6, y1 - .03, v1)],
+                 C_WHITE, quad_uv('rafter', 0, 1), (0, -1, 0))
+    for vbeam in (-2.65, 0, 2.65):
+        box(F, -1.63, 1.63, vbeam - .14, vbeam + .14, y1 - .24, y1 + .08,
+            C_WHITE, 'band', top=False, bottom=True)
+
+
+def building(b, r, idx_total, royal_tomb=False, heung=None):
     name = b['name']
     kind = b['kind']
     W, D = r['w'], r['d']
@@ -597,7 +723,7 @@ def building(b, r, idx_total, royal_tomb=False):
     Wc, Dc = max(1.5, W - 2 * e), max(1.2, D - 2 * e)
     # 기단, 월대
     hs = 0.45 if kind == 'corridor' else min(1.1, max(0.55, 0.035 * D + 0.4))
-    floor = gmax + hs
+    floor = gmax + (hs if heung is None else .48)
     ws, ds = Wc / 2 + 0.9, Dc / 2 + 0.9
     if b['woldae']:
         wt = b['woldae']
@@ -650,7 +776,9 @@ def building(b, r, idx_total, royal_tomb=False):
         box(F, -ws, ws, -ds, ds, ytop - 0.1, floor, C_STONE, 'ashlar', tile=4.0, topcol=C_STONE_TOP)
     else:
         drop = floor - gmin
-        if drop > 1.8 and kind != 'corridor' and not royal_tomb:
+        if heung is not None:
+            box(F, -ws, ws, -ds, ds, gmin - .6, floor, C_STONE, 'ashlar', tile=4, top=False)
+        elif drop > 1.8 and kind != 'corridor' and not royal_tomb:
             # 비탈: 높은 석축 한 덩어리 대신 계단식 축대 여러 단 (아랫단일수록 넓게, 단 높이 1.2 m 안팎)
             nt = min(4, math.ceil(drop / 1.25))
             for k in range(nt):
@@ -659,7 +787,9 @@ def building(b, r, idx_total, royal_tomb=False):
                 box(F, -ws - m, ws + m, -ds - m, ds + m, gmin - 0.6, y1, C_STONE, 'ashlar', tile=4.0, topcol=C_STONE_TOP)
         else:
             box(F, -ws, ws, -ds, ds, gmin - 0.6, floor, C_STONE, 'ashlar', tile=4.0, topcol=C_STONE_TOP)
-    if kind not in ('corridor',) and not fort:
+    if heung is not None:
+        heung_threshold(F, floor, ws, ds, heung)
+    elif kind not in ('corridor',) and not fort:
         sv = ds if front > 0 else -ds
         nst = max(2, round((floor - gmin) / 0.22))
         sw = min(2.6, Wc / 6 + 0.8)
@@ -743,7 +873,10 @@ def building(b, r, idx_total, royal_tomb=False):
             pv = bv + sg * 0.14
             pts = [F.p(us[0], floor - 0.05, pv), F.p(us[-1], floor - 0.05, pv), F.p(us[-1], y_band0, pv), F.p(us[0], y_band0, pv)]
             ATL.poly(pts, C_WHITE if not plain else 0xd9c8b0, quad_uv('wall', 0, len(us) - 1), F.d(0, sg))
-    bays_panels(F, us, vs, floor, y_band0, r_col, front, kind, plain)
+    if heung is not None:
+        heung_panels(F, us, vs, floor, y_band0)
+    else:
+        bays_panels(F, us, vs, floor, y_band0, r_col, front, kind, plain)
     if kind in ('pavilion',) and not b['raise']:
         box(F, us[0] - 0.3, us[-1] + 0.3, vs[0] - 0.3, vs[-1] + 0.3, floor, floor + 0.45, C_FLOOR, 'white', topreg='floorwood', topcol=C_WHITE)
         railing(F, us, vs, floor + 0.45, plain)
@@ -775,7 +908,11 @@ def building(b, r, idx_total, royal_tomb=False):
         y_pent_top = y_pent + (e + inset) * 0.55
         lift = min(1.2, 0.04 * W)
         # 차양: 바깥 처마 → 위층 벽선
-        pent_skirt(F, W, D, Wu, Du, y_pent, y_pent_top, lift, plain)
+        # Use the existing 21.68 x 14.15 m outer envelope once for the lower eaves.
+        skirt = (W, D) if heung is None else (21.68, 14.15)
+        pent_skirt(F, *skirt, Wu, Du, y_pent, y_pent_top, lift, plain, .82 if heung is not None else .45)
+        if heung is not None:
+            band(F, us, vs, y_band1, y_band1 + .6, 'band', .05)
         # 위층
         us2, vs2 = grid_columns(Wu, Du, Wu / 5, Du / 5) if name == '근정전' else grid_columns(Wu, Du, 3.6, 3.3)
         hc2 = max(2.4, hc * 0.62)
@@ -810,12 +947,24 @@ def building(b, r, idx_total, royal_tomb=False):
         ye = top - 0.5
     if rk == 'pyramid': yr = ye + 0.55 * rd
     soff = min(0.45, (min(e, 2.2) + 0.4) / (rd / 2))
-    roof(F, rw, rd, ye, yr, rk, tint=tint, ridge=not b['noRidge'], soffit_to=soff, japsang=jap, plain=plain, royal_tomb=royal_tomb)
-    if major:
+    roof(F, rw, rd, ye, yr, rk, tint=tint, ridge=not b['noRidge'], soffit_to=soff, japsang=jap, plain=plain,
+         royal_tomb=royal_tomb, fascia=y2b1 - .08 if heung is not None else None)
+    if heung is not None:
+        # Recessed light in each upper door bay, not a strip in mid-air
+        # on the lower gate's wider footprint.
+        for v in (Du / 2 - .08, -Du / 2 + .08):
+            for a, b2 in zip(us2, us2[1:]):
+                for t in (3/8, 5/8):
+                    u, y = a + (b2 - a) * t, y2b0 - .85
+                    GLOW.poly([F.p(u + w, y + h, v) for w, h in
+                               ((-.025, 0), (.025, 0), (.025, .42), (-.025, .42))], C_GLOW, None, F.d(0, v))
+    elif major:
         glow_strip(F, -Wc / 2, Wc / 2, front * (Dc / 2 + 0.25), y_glow + 0.05)
     # 충돌
     if kind == 'gate':
         mid_w = (us[1] - us[0]) * (1 if len(us) <= 4 else 1) / 2
+        if heung is not None:
+            mid_w -= r_col + .10
         add_coll(F, -ws, -mid_w, -ds, ds, yr)
         add_coll(F, mid_w, ws, -ds, ds, yr)
     else:
@@ -1021,7 +1170,7 @@ def xg_of(kind, W, D):
     return {'paljak': max(0.8, W / 2 - D * 0.5 * 0.62), 'ujingak': max(0.4, W / 2 - D / 2 * 0.9), 'pyramid': 0.2}.get(kind, W / 2)
 
 
-def pent_skirt(F, W, D, Wu, Du, y0, y1, lift, plain):
+def pent_skirt(F, W, D, Wu, Du, y0, y1, lift, plain, soffit=.45):
     gcol = lin(C_GIWA)
     ns_l, ns_s, nt = 8, 6, 3
 
@@ -1051,7 +1200,7 @@ def pent_skirt(F, W, D, Wu, Du, y0, y1, lift, plain):
         for i in range(ns):
             sa, sb = -1 + 2 * i / ns, -1 + 2 * (i + 1) / ns
             a, b = ring(sa, side, 0), ring(sb, side, 0)
-            c, d = ring(sb, side, 0.45), ring(sa, side, 0.45)
+            c, d = ring(sb, side, soffit), ring(sa, side, soffit)
             q = [(p[0], p[1] - 0.3, p[2]) for p in (a, b, c, d)]
             wl = math.dist((a[0], a[2]), (b[0], b[2])) / 4.0
             ATL.poly(q, C_WHITE if not plain else 0xc8b49a, quad_uv('rafter', 0, wl), (0, -1, 0))
@@ -4161,7 +4310,18 @@ def run(pid, atlas_img, giwa_img, use_auto_img=False):
     RT_Y_CLAMP = -19.18 if pid == 'seonjeongneung' else -19.5
     data = json.load(open(os.path.join(BUILD, pid + '.json')))
     top = 0
+    gate = heung_records(data) if pid == 'gyeongbokgung' else None
+    plat = []
     for b in data['buildings']:
+        if gate and b.get('osm') in HEUNG_PARTS:
+            continue
+        if b is gate:
+            r = dict(b['rects'][0])
+            if math.cos(r['a']) < 0:
+                r['a'] += math.pi
+            r['f'] = 1
+            top = max(top, building(b, r, 1, heung=plat))
+            continue
         try:
             if is_royal and b.get('royalRole') == 'jeongjagak':
                 top = max(top, royal_jeongjagak(b, lod=tomb_lod))
@@ -4237,6 +4397,8 @@ def run(pid, atlas_img, giwa_img, use_auto_img=False):
     bpy.ops.export_scene.gltf(**ex_kw)
     tri = sum(len(a.f) for a in (ATL, GIWA, GLOW))
     meta = {'id': pid, 'coll': COLL, 'far': FAR, 'top': round(top, 2), 'faces': tri, 'verts': len(ATL.v) + len(GIWA.v) + len(GLOW.v)}
+    if plat:
+        meta['plat'] = plat
     json.dump(meta, open(os.path.join(BUILD, pid + '.meta.json'), 'w'))
     print(pid, 'faces', tri, 'verts', meta['verts'], 'coll', len(COLL), 'far', len(FAR), '->', out)
 
@@ -4261,4 +4423,6 @@ if __name__ == '__main__':
     atlas, auto_a = load_canonical_tex('palace-atlas', make_atlas)
     giwa, auto_g = load_canonical_tex('palace-giwa', make_giwa)
     for pid in ids:
+        if 'palace-' + pid in STANDALONE and os.path.samefile(OUT, os.path.join(ROOT, 'public/models/heroes')):
+            continue
         run(pid, atlas, giwa, use_auto_img=(auto_a and auto_g))

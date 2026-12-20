@@ -13,7 +13,8 @@ export const getJ = (u, m = 'json') => fetch(u).then(r => { if (!r.ok) throw Err
 export function loadSeoulBootData(boot) {
   return Promise.all([
     getJ(assetUrl('chunks/manifest.json')).then(m => (m.chunksP && (m.chunks = unpackChunkIndex(m.chunksP), delete m.chunksP), m)).then(m => m.mapRoadsBin ? getJ(assetUrl('chunks/' + m.mapRoadsBin), 'arrayBuffer').then(b => (m.mapRoads = decodeMapRoads(new Uint8Array(b)), delete m.mapRoadsBin, m)) : m),
-    getJ(assetUrl('data/streamer-shaders.json')).then(s => { boot.ui = s.ui; setStreamerShaders(s); setHanWaterShader(s.hanWater); setSkyFrag(s.skyFrag); }),
+    // The road shader and the worker's packed paint bits must change together.
+    getJ(assetUrl('data/streamer-shaders.json') + '?paint=3').then(s => { boot.ui = s.ui; setStreamerShaders(s); setHanWaterShader(s.hanWater); setSkyFrag(s.skyFrag); }),
     getJ(SEOUL_DONGS_URL).then(setSeoulDongs),
     getJ(WORLD_STATIC_URL).then(j => {
       boot.worldStatic = j; setSeoulDistricts(j.districts); setLandmarkDemY(j.landmarkDemY);

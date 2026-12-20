@@ -7,7 +7,7 @@ const host = { count: 1, instanceMatrix: { array: new Float32Array(16) } };
 const meshes = new Set(), requests = new Map();
 const scene = { userData: {}, getObjectByName: () => host, add: mesh => meshes.add(mesh) };
 let label, disposed = 0;
-const boards = createBusBoards({
+const deps = {
   line(atlas, uv, positions, u, i, name) { positions.push(0, 0, 0); label = name; },
   legendMesh(atlas, positions) {
     return {
@@ -18,7 +18,8 @@ const boards = createBusBoards({
       },
     };
   },
-}, scene);
+};
+const boards = createBusBoards(deps, scene);
 const move = x => { host.instanceMatrix.array[12] = x; boards.update(x, 0); };
 const respond = async (path, data) => {
   assert.ok(requests.has(path), path);
@@ -29,7 +30,8 @@ const respond = async (path, data) => {
 const { fetch, document, performance } = globalThis;
 try {
   globalThis.document = { baseURI: 'https://scene.test/' };
-  globalThis.performance = { now: () => 1000 };
+  let now = 1000;
+  globalThis.performance = { now: () => now };
   globalThis.fetch = url => new Promise(resolve => requests.set(url.pathname, resolve));
   move(0);
   assert.ok(boards.busy);
@@ -54,7 +56,61 @@ try {
   await respond('/busb/b_0_0.json', { '0,0': [[0, 0, '시청']] });
   assert.equal(boards.busy, false);
   assert.equal(meshes.size, 0);
-  console.log('bus-boards: rapid teleport, empty shelters and late tile disposal passed');
+
+  // Use the real board layout at an oblique stop. The signs turn with the pole,
+  // use only available names, references and routes, and leave the cache together.
+  const c = Math.cos(.71), s = Math.sin(.71);
+  host.instanceMatrix.array.set([c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, 10, 13, 20, 1]);
+  const faces = [];
+  const near = createBusBoards({
+    ...deps,
+    line(atlas, uv, p, u, i, name, x, z, nx, nz, hw, y, h) {
+      p.push(0, 0, 0);
+      const lx = c * (x - 10) - s * (z - 20), lz = s * (x - 10) + c * (z - 20);
+      if (lx < 4) return;
+      assert.ok(Math.abs(lx - 4.65) + hw < .272 && lz < -.512 && lz > -.516, 'text fits in front of the panel');
+      assert.ok(y - 13 > 1.458 && y + h - 13 < 2.522);
+      assert.ok(Math.abs(nx + s) + Math.abs(nz + c) < 1e-6, 'text faces the road');
+      faces.push(name);
+    },
+  }, scene);
+  near.update(201, 20);
+  await respond('/data/bus-boards.json', { s: [0, 0] });
+  const lines = '9-3;461;641;643;650;5413;5524;5528;5530;6515';
+  await respond('/busb/b_0_0.json', { '0,0': [[10, 20, '서울대입구역1번출구.샤로수길', '21121', lines]] });
+  assert.deepEqual(faces, [], 'no extra pole text beyond the approach range');
+  now += 800;
+  near.update(10, 20);
+  assert.deepEqual(faces, ['서울대입구역1번출구', '샤로수길', '21121', ...lines.split(';')]);
+  assert.equal(meshes.size, 1, 'all labels share the existing legend mesh');
+  const old = [...meshes][0];
+  now += 800;
+  near.update(201, 20);
+  assert.ok(!meshes.has(old) && meshes.size === 1, 'drop close labels after leaving the stop');
+  near.dispose();
+  assert.equal(meshes.size, 0);
+  assert.equal(scene.userData.refreshBusLabels, undefined);
+
+  // Low-spec doesn't run the rooftop batch. Start after placement, with the
+  // board data just across a tile boundary, then move away in the same frame.
+  host.instanceMatrix.array[12] = 3990;
+  scene.userData.busLabelView = { x: 3990, z: 20 };
+  const low = createBusBoards(deps, scene);
+  await respond('/data/bus-boards.json', { s: [0, 0, 1, 0, 2, 0] });
+  assert.deepEqual([...requests.keys()], ['/busb/b_0_0.json', '/busb/b_1_0.json']);
+  await respond('/busb/b_0_0.json', {});
+  await respond('/busb/b_1_0.json', { '4,0': [[4002, 20, '광화문']] });
+  assert.deepEqual([...meshes].map(m => m.label), ['광화문']);
+  scene.userData.busLabelView.x = 4150;
+  scene.userData.refreshBusLabels();
+  assert.equal(meshes.size, 0, 'skip all distant signs in low-spec');
+  scene.userData.busLabelView.x = 3990;
+  scene.userData.refreshBusLabels();
+  assert.equal(meshes.size, 1);
+  low.dispose();
+  assert.equal(scene.userData.refreshBusLabels, undefined);
+  assert.equal(meshes.size, 0);
+  console.log('bus-boards: pole layout, mobile signs, tile boundaries, teleport and disposal passed');
 } finally {
   globalThis.fetch = fetch;
   globalThis.performance = performance;

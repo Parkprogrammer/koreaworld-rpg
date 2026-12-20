@@ -30,7 +30,8 @@ await T.readySignals;
 const [X, Z] = toXZ(37.5700, 126.9900); // 종로
 st.pos.set(X, 0, Z); T.onTeleport(st.pos);
 const calls = new Map(); let doors = 0, frames = 0;
-for (let i = 0; i < 30 * 240; i++) {
+// 420초: 정류장 셋을 지나는지는 버스가 고르는 길에 달려 있어, 곡선과 앞차를 미리 보고 줄이게 된 뒤(traffic-natural) 240초로는 두 번에 그칠 때가 있다.
+for (let i = 0; i < 30 * 420; i++) {
   T.update(1 / 30, st.pos, null, null); frames++;
   for (const a of T.agents) if (a.isBus && a.active && !a.edge?.kr && a.motion[2] > 0 && a.doorAt != null && !calls.has(a.slot + ':' + a.doorAt)) calls.set(a.slot + ':' + a.doorAt, a._dw);
   const im = scene.getObjectByName('regional-bus-doors'); if (im?.count > 0) doors++;

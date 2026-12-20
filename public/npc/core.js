@@ -40,6 +40,15 @@ export const setSchoolDay = fn => { schoolDay = typeof fn === 'function' ? fn : 
 export const inClass = h => h >= SCHOOL_HOURS[0] && h < SCHOOL_HOURS[1] && !!schoolDay();
 // 쉬는 날(토, 일, 공휴일)에는 정장 차림 직장인(arGrp 0)이 거리에 드묾: OFFICE_REST(0.3, 추정; 쉬는 날 출근하는 직장인 몫과 나들이 정장 어림).
 // 그 몫만큼 평상복 시민(청년, 노년 등)의 비중이 커짐. 부르는 쪽이 setRestDay(fn)로 알려 줌
+// 16차 비평: 영어 화면에서 길 대화 말풍선이 한국어였다 (시간대, 장소를 채운 뒤 잘라 사전이 맞추지 못함).
+//   틀(en.json 키)과 값(화제, 장소, 동네, 시간대)을 따로 옮긴 뒤 채운다. I: window.__i18n (꺼져 있으면 한국어 그대로)
+export function socSay(e, I) {
+  if (!I?.on) return e.reply;
+  const H = /[가-힣]/, en = s => { let r = I.tr(String(s ?? '')); if (H.test(r)) r = I.place(r); return r; };
+  const t = e.tpl && I.tr(e.tpl);
+  if (t && t !== e.tpl && !H.test(t)) return fmtTpl(t, [en(e.args[0]).replace(/^(The|A|Word)\b/, w => w.toLowerCase()), en(e.args[1]), en(e.args[2]), en(e.args[3]).toLowerCase()]);
+  const r = I.tr(e.reply); return H.test(r) ? en(r) : r;
+}
 export const OFFICE_REST = 0.3;
 let restDayFn = () => false;
 export const setRestDay = fn => { restDayFn = typeof fn === 'function' ? fn : () => false; };
@@ -52,9 +61,10 @@ const distOf = n => n?.districtShort || String(n?.district || T.pr.d.dist).repla
 const plOf = (a, n) => a.placeLabel || a.target?.label || distOf(n);
 const distAg = (a, b) => (fin(a.x) && fin(b.x) ? hy(a.x - b.x, a.z - b.z) : distanceMeters(a.lat, a.lon, b.lat, b.lon));
 
+let swMemo = new WeakMap();
 export function setNpcTemplates(tpl) {
   if (!tpl) return;
-  T = tpl; Object.assign(HONORIFIC_REGISTERS, tpl.reg); R = { npk: (tpl.npk || []).map(([p, l]) => [new RegExp(p), l]) };
+  T = tpl; swMemo = new WeakMap(); Object.assign(HONORIFIC_REGISTERS, tpl.reg); R = { npk: (tpl.npk || []).map(([p, l]) => [new RegExp(p), l]) };
   (tpl.ar || []).forEach((k, i) => {
     const [cadence, l0] = CG[arGrp(i)], strideLen = rd(l0 - ((i & 1) ^ (i > 4)) * 0.06, 2);
     ARCHETYPE_CADENCE[k] = { cadence, speed: rd(cadence * strideLen * 0.82, 2), strideLen };
@@ -280,7 +290,22 @@ export function stepTrack(t, h, w, lat, lon) {
   }
   return !t.in && t.ind && distanceMeters(lat, lon, a.lat, a.lon) <= 45 ? (t.in = 1, 2) : 0;
 }
+// The street roster asks this for thousands of citizens each time the player walks or drives 55 m, and the answer only changes when
+// one of its inputs does. Keep the last answer per citizen with those inputs (hour window and plan row, weather, zone, district,
+// event, the anchors it can point at, profile fields) and return it while they all match. Same object fields as computing anew.
+const samePf = (a, n) => { if (!a) return !T.pf; for (let i = 0; i < a.length; i++) if (a[i] !== n[T.pf[i]]) return false; return true; };
 export function computeSpawnWeight(n, c = {}) {
+  if (!n || typeof n !== 'object') return spawnWeight0(n, c);
+  const h = normH(c.todHour), br = todReg(h), pb = !isRainW(c.weather) && planAt(n, h), an = n.anchors, ak = T.sp.ak, M = swMemo.get(n);
+  if (M && M.T === T && M.br === br && M.pb === pb && M.w === c.weather && M.z === c.zoneType && M.g === c.district && M.e === c.activeEvent &&
+      M.an === an && (!an || M.a0 === an[ak[0]] && M.a1 === an[ak[1]] && M.a2 === an[ak[2]] && M.a3 === an[ak[3]] && M.a4 === (pb ? an[pb[3]] : undefined) && M.hm === an.home && M.wk === an.work) &&
+      M.age === n.age && M.oc === n.occupation && M.ht === n.housing_type && M.ds === n.districtShort && M.di === n.district && samePf(M.pf, n)) return M.r;
+  const r = spawnWeight0(n, c);
+  swMemo.set(n, { T, br, pb, w: c.weather, z: c.zoneType, g: c.district, e: c.activeEvent, an, a0: an?.[ak[0]], a1: an?.[ak[1]], a2: an?.[ak[2]], a3: an?.[ak[3]],
+    a4: pb && an ? an[pb[3]] : undefined, hm: an?.home, wk: an?.work, age: n.age, oc: n.occupation, ht: n.housing_type, ds: n.districtShort, di: n.district, pf: T.pf ? T.pf.map(k => n[k]) : null, r });
+  return r;
+}
+function spawnWeight0(n, c = {}) {
   const h = normH(c.todHour), isR = isRainW(c.weather), br = todReg(h), S = T.sp, W = S.w, [HM, WK, LE, SH] = S.ak, Z = S.z;
   const cat = occCat(n), age = num(n?.age, 35), an = n?.anchors || {}, d = distOf(n), ez = !import.meta.env?.PROD && !/auto|mix/.test(c.zoneType || 'auto') ? c.zoneType : '';
   let w = 1, ak = HM, ti = 0, cg = null;
@@ -338,6 +363,7 @@ export function freeProfile(arch, person, pool, seed, used) {
 export const HB = [96, 103, 110, 116, 122, 128, 133, 139, 145, 151, 159, 165, 169, 171, 173, 174], HG = [95, 102, 109, 115, 121, 127, 133, 139, 146, 152, 156, 158, 160, 160, 160, 161];
 export const HM = [174, 174, 172, 170, 167, 164], HF = [161, 161, 159, 157, 155, 151];
 export const realHs = (n, h0, mh) => {
+  if (n?.streetId) h0 = hashString(n.streetId);
   const z = cl((((h0 >>> 4) & 255) + ((h0 >>> 12) & 255) + ((h0 >>> 20) & 255)) / 255 - 1.5, -1.5, 1.5) * 2, f = n?.sex === T.ch.sx[1];
   if (!n) return .96 + (h0 % 8) * .01;
   const age = cl(+n.age || 35, 3, 99), cm = age < 19 ? (f ? HG : HB)[cl(Math.round(age) - 3, 0, 15)] * (1 + z * .025) : (f ? HF : HM)[cl(Math.floor(age / 10) - 2, 0, 5)] + z * 5.4;
@@ -369,30 +395,33 @@ export function pickCrowdArchetype(d, h, w, seed, av = T.ar, z = '') {
   return av[0];
 }
 
-const greetingCandidates = [], greetingGroups = [];
+const greetingCandidates = [], greetingGroups = [], greetingX = [], greetingZ = [];
 export function stepNeighborGreeting(ag = [], now = 0, dt = 0, o = {}) {
   const md = !import.meta.env?.PROD ? (o.maxDistM ?? 2.3) : 2.3, cd = !import.meta.env?.PROD ? (o.cooldownSec ?? 18) : 18, mp = !import.meta.env?.PROD ? (o.maxPairs ?? 2) : 2;
   let n = 0;
-  const ok = a => a && canStop(a) && !(a.hl || a.grT || a.talkT || a.specT || a.wt) && ((!import.meta.env?.PROD && !a.pts) || a.pts.length > 2) && now - (a.grCd ?? -1e9) >= cd && (a.gu || (!import.meta.env?.PROD && a.npc?.districtShort));
+  const ok = a => a && canStop(a) && !(a.hl || a.grT || a.talkT || a.specT || a.wt || a.afterMeet || a.chatGap > 0) && ((!import.meta.env?.PROD && !a.pts) || a.pts.length > 2) && now - (a.grCd ?? -1e9) >= cd && (a.gu || (!import.meta.env?.PROD && a.npc?.districtShort));
   for (const a of ag) if (a?.grT > 0 && !(a.grT = mx(0, a.grT - dt))) a.grW = null;
-  greetingCandidates.length = greetingGroups.length = 0;
+  // Snapshot only positions. A greeting can claim a later candidate in this same pass.
+  let count = 0;
   for (let i = 0; i < ag.length; i++) {
-    const group = ok(ag[i]);
-    if (group) { greetingCandidates.push(i); greetingGroups.push(group); }
+    const a = ag[i], group = ok(a);
+    if (!group) continue;
+    greetingCandidates[count] = i; greetingGroups[count] = group;
+    greetingX[count] = a.x; greetingZ[count++] = a.z;
   }
   // Keep the original pair order and indexes, including the indexes used by the seed.
-  for (let k = 0; k < greetingCandidates.length && n < mp; k++) {
-    const i = greetingCandidates[k], a = ag[i], ga = greetingGroups[k], planar = fin(a.x);
+  for (let k = 0; k < count && n < mp; k++) {
+    const i = greetingCandidates[k], a = ag[i], ga = greetingGroups[k], x = greetingX[k], z = greetingZ[k], planar = fin(x);
     if (a.grT) continue;
-    for (let l = k + 1; l < greetingCandidates.length; l++) {
+    for (let l = k + 1; l < count; l++) {
+      if (planar && fin(greetingX[l]) && (Math.abs(x - greetingX[l]) > md || Math.abs(z - greetingZ[l]) > md)) continue;
       if (greetingGroups[l] !== ga) continue;
       const j = greetingCandidates[l], b = ag[j];
-      if (b.grT || (planar && fin(b.x) && (Math.abs(a.x - b.x) > md || Math.abs(a.z - b.z) > md)) || !(distAg(a, b) <= md) || !sameLevel(a,b)) continue;
+      if (b.grT || !(distAg(a, b) <= md) || !sameLevel(a,b)) continue;
       a.grT = b.grT = (120 + (((a.hs0 ^ b.hs0 ^ i ^ j ^ ~~(now / cd)) >>> 0) % 61)) / 100;
       a.grW = b; b.grW = a; a.grCd = b.grCd = now; n++; break;
     }
   }
-  greetingCandidates.length = greetingGroups.length = 0;
   return n;
 }
 
@@ -498,7 +527,8 @@ export class SocialEngine {
     const ag = o.agents || [], now = o.now || 0, wallNow = num(o.wallNow, now), rng = (!import.meta.env?.PROD && o.rng) || this._r, maxP = o.maxPairs ?? 3, enc = [], evs = !import.meta.env?.PROD ? [] : null, busy = new Set();
     const { _cd: cd, _s: s, feed } = this, at = this.journal ? this.journal.active(wallNow) : this._topic, todKo = todKoOf(o.todHour ?? 12.5);
     const knows = id => this.hasTopic(id, at, wallNow), recent = id => this.knownTopic(id, wallNow);
-    const ok = x => x && !busy.has(x.npc.uuid) && x.activity !== 'home_rest' && !(x.talkT > 0) && (!o.natural3d || canStop(x));
+    const ok = x => x && !busy.has(x.npc.uuid) && x.activity !== 'home_rest' && !(x.talkT > 0) &&
+      (!o.natural3d || canStop(x) && !x.afterMeet && !(x.chatGap > 0 || x.wt > 0 && x.meetUntil > o.todHour));
     for (let i = 0; i < ag.length && enc.length < maxP; i++) if (ok(ag[i])) {
       for (let j = i + 1; j < ag.length && enc.length < maxP; j++) if (ok(ag[j])) {
         const a = ag[i], b = ag[j], au = a.npc.uuid, bu = b.npc.uuid, k = pK(au, bu), d = distAg(a, b);
@@ -526,7 +556,7 @@ export class SocialEngine {
           }
         }
         if (this.journal && tp && !this.hasTopic(pair[1], tp, wallNow)) tp = null;
-        const pool = T.soc.ln[lvl][tp ? 't' : 'c'], reply = (!import.meta.env?.PROD && o.replyFn?.(sn, ln, reg, tp, pl)) || fmtTpl(pool[~~(rng() * pool.length)], [spkTp(tp), pl, distOf(sn), todKo]), cp = evaluateHonorificCompliance(reply, lvl);
+        const pool = T.soc.ln[lvl][tp ? 't' : 'c'], tpl = pool[~~(rng() * pool.length)], args = [spkTp(tp), pl, distOf(sn), todKo], reply = (!import.meta.env?.PROD && o.replyFn?.(sn, ln, reg, tp, pl)) || fmtTpl(tpl, args), cp = evaluateHonorificCompliance(reply, lvl);
         cd.set(k, now); busy.add(pair[0]); busy.add(pair[1]); s[0]++; s[1]++; s[2] += !cp.compliant;
         if (this.journal) {
           if (cd.size > 512) cd.delete(cd.keys().next().value);
@@ -535,7 +565,7 @@ export class SocialEngine {
         ed.turns++; ed.lastHonorific = lvl; ed.lastTs = now; ed.affinity = rd(cl(ed.affinity + (diff || same ? 0.08 : 0.05), -1, 1));
         for (const [x, y] of [[sp, pair[3]], [li, pair[2]]]) addM(o.getMemory?.(x.npc), 2, [y, pl, lvl, fmtA(ed.affinity), reply.slice(0, 48)], wallNow, 0.72, x.lat, x.lon, ['social', lvl, pl]);
         const ev = mkE(10, 2, [...pair, lvl, cp.detectedLevel, cp.compliant, ed.affinity, ed.turns, tp, diff, rd(d, 2), pl, o.weather || 'clear', reply]);
-        feed.unshift(ev) > 24 && feed.pop(); enc.push({ ...ev, sp, li }); if (!import.meta.env?.PROD) evs.push(ev);
+        feed.unshift(ev) > 24 && feed.pop(); enc.push({ ...ev, sp, li, tpl: reply === fmtTpl(tpl, args) ? tpl : null, args }); if (!import.meta.env?.PROD) evs.push(ev); // 16차: 영어 화면은 보일 때 틀과 값을 따로 옮긴다 (socSay)
         break; // the speaker and listener are both busy until the next tick
       }
     }

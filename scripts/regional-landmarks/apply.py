@@ -4,14 +4,15 @@
 #   public/data/landmarks-meta.json meta (glb, ry, yOff, 바닥 상자 충돌, 가까울 때만 받는 반경 near)
 #   public/data/landmark-tree-clear.json 나무 제외 원
 # 같은 id 가 이미 있으면 값만 바꾼다(다시 돌려도 같은 결과). 파일 모양은 apply_palace_meta.py 와 같다.
-import json, math, os
+import json, math, os, re
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 P = lambda *a: os.path.join(ROOT, *a)
 WS_PATH, LM_PATH, TC_PATH = P('public/data/world-static.json'), P('public/data/landmarks-meta.json'), P('public/data/landmark-tree-clear.json')
 src = json.load(open(P('build/regional-landmarks/place.json'), encoding='utf8'))['out']
 ws = json.load(open(WS_PATH, encoding='utf8'))
-lm = json.load(open(LM_PATH, encoding='utf8'))
+# Python's int('-0') loses the sign on the reusable ride coordinates.
+lm = json.load(open(LM_PATH, encoding='utf8'), parse_int=lambda n: -0.0 if n == '-0' else int(n))
 tc = json.load(open(TC_PATH, encoding='utf8'))
 TAG = '지방 랜드마크 '
 
@@ -26,7 +27,7 @@ def upsert(arr, item):
 # Automatic estimates must not overwrite them when other models are added.
 fitted = {h['id'] for h in ws['heroLandmarks'] if h.get('exclusionOutline') or h.get('exclusionPoly')}
 fitted.update(m['id'] for m in lm['meta'] if m.get('inline'))
-fitted.add('jeju-gwandeokjeong')
+fitted.update(('jeju-gwandeokjeong', 'namwon-gwanghallu', 'jecheon-cheongpung-hanbyeongnu'))
 src = [e for e in src if e['id'] not in fitted]
 replace = {TAG + e['name'] for e in src}
 tc['circles'] = [c for c in tc['circles'] if len(c) < 4 or c[3] not in replace]
@@ -70,5 +71,8 @@ if add:
     json.loads(body)
 open(TC_PATH, 'w', encoding='utf8').write(json.dumps(tc, ensure_ascii=False, indent=2))
 open(WS_PATH, 'w', encoding='utf8').write(json.dumps(ws, ensure_ascii=False, indent=2) + '\n')
-json.dump(lm, open(LM_PATH, 'w', encoding='utf8'), ensure_ascii=False, separators=(',', ':'))
+packed = json.dumps(lm, ensure_ascii=False, separators=(',', ':'))
+packed = re.sub(r'(?<=[:,\[])-0\.0(?=[,\]}])', '-0', packed)
+assert json.loads(packed) == lm
+open(LM_PATH, 'w', encoding='utf8').write(packed)
 print(f'[regional-landmarks] {len(src)} placed (heroLandmarks {len(ws["heroLandmarks"])}, meta {len(lm["meta"])})')

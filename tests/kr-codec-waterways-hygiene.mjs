@@ -97,6 +97,24 @@ import { offsetAt, bridgeSurfaceAt, splitPolylineOutsideHanWater } from '../src/
   assert.equal(parent.children.length, 0);
   assert.ok(geosDisposed >= 2, `disposed ${geosDisposed} geometries once`);
   assert.equal(waterDisposed, 0, 'caller waterMat not disposed');
+  // Shared stone and water are both visible looking east from Independence Gate.
+  // Retain all 13 masonry ribbons, the water strip and their common end rows.
+  const full = JSON.parse(fs.readFileSync('public/data/cheonggyecheon.json', 'utf8'));
+  setCheonggyeData(full);
+  const built = buildCgcMeshes(parent, waterMat);
+  for (const [name, strips] of [['cgc-stone', 13], ['cgc-water', 1]]) {
+    const parts = built.group.children.filter(o => o.name === name).map(o => o.geometry);
+    assert.ok(parts.length <= 3, name + ' batches ' + parts.length);
+    assert.equal(parts.reduce((n, g) => n + g.index.count, 0), (full.s.length - 1) * strips * 6);
+    for (let i = 1; i < parts.length; i++) {
+      const prev = parts[i - 1].attributes.position.array, next = parts[i].attributes.position.array;
+      for (let j = 0; j < strips; j++) {
+        const end = prev.length / strips * (j + 1), start = next.length / strips * j;
+        assert.deepEqual(prev.slice(end - 6, end), next.slice(start, start + 6));
+      }
+    }
+  }
+  built.dispose();
   waterMat.dispose();
   setCheonggyeData(null);
 }

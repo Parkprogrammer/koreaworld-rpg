@@ -1,0 +1,1485 @@
+"""Stdlib unittest suite for GPU-native TileIndex.for_tiles, occupied_top, and the RTX 5080 backbone.
+
+Runnable without pytest, websockets, or torch:
+    python3 -m unittest research/nationsim/tests/test_backbone.py -v
+"""
+from __future__ import annotations
+
+import asyncio
+import base64
+import hashlib
+import http.server
+import json
+import os
+import re
+import signal
+import socket
+import struct
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import types
+import unittest
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+import numpy as np
+
+RESEARCH_DIR = str(Path(__file__).resolve().parents[2])
+if RESEARCH_DIR not in sys.path:
+    sys.path.insert(0, RESEARCH_DIR)
+
+from nationsim import backbone, minds_bridge, plans, population, regions, roadpath, tiles  # noqa: E402
+from nationsim.backend import Backend  # noqa: E402
+from nationsim.clock import WorldClock  # noqa: E402
+from nationsim.engine import Engine  # noqa: E402
+from nationsim.server import TileHub  # noqa: E402
+
+BACKBONE_SCRIPT = str(Path(__file__).resolve().parents[1] / "backbone.py")
+
+
+# ------------------------------------------------------------------------------ Pure stdlib RFC 6455 test client
+class _MiniWSClient:
+    """Minimal blocking RFC 6455 client over stdlib socket for loopback E2E testing."""
+
+    def __init__(self, host: str, port: int, path: str = "/", extra_headers: dict[str, str] | None = None):
+        self.sock = socket.create_connection((host, port), timeout=5.0)
+        self.sock.settimeout(5.0)
+        key = base64.b64encode(os.urandom(16)).decode("ascii")
+        hdrs = [
+            f"GET {path} HTTP/1.1",
+            f"Host: {host}:{port}",
+            "Upgrade: websocket",
+            "Connection: Upgrade",
+            f"Sec-WebSocket-Key: {key}",
+            "Sec-WebSocket-Version: 13",
+        ]
+        for k, v in (extra_headers or {}).items():
+            hdrs.append(f"{k}: {v}")
+        self.sock.sendall(("\r\n".join(hdrs) + "\r\n\r\n").encode("ascii"))
+        self.buf = bytearray()
+        while b"\r\n\r\n" not in self.buf:
+            chunk = self.sock.recv(4096)
+            if not chunk:
+                raise RuntimeError("EOF during WS handshake")
+            self.buf.extend(chunk)
+        idx = self.buf.index(b"\r\n\r\n")
+        head = bytes(self.buf[:idx]).decode("iso-8859-1")
+        del self.buf[:idx + 4]
+        status_line = head.splitlines()[0]
+        self.status_code = int(status_line.split(" ")[1])
+        self.headers = {}
+        for line in head.splitlines()[1:]:
+            if ":" in line:
+                k, v = line.split(":", 1)
+                self.headers[k.strip().lower()] = v.strip()
+        if self.status_code == 101:
+            expected = base64.b64encode(
+                hashlib.sha1((key + backbone.WS_GUID).encode("ascii")).digest()
+            ).decode("ascii")
+            if self.headers.get("sec-websocket-accept") != expected:
+                raise AssertionError("Sec-WebSocket-Accept mismatch")
+
+    def _read_exact(self, n: int) -> bytes:
+        while len(self.buf) < n:
+            chunk = self.sock.recv(max(4096, n - len(self.buf)))
+            if not chunk:
+                raise EOFError("socket closed")
+            self.buf.extend(chunk)
+        out = bytes(self.buf[:n])
+        del self.buf[:n]
+        return out
+
+    def send_frame(self, opcode: int, payload: bytes, fin: bool = True):
+        mask = os.urandom(4)
+        b0 = (0x80 if fin else 0x00) | (opcode & 0x0F)
+        n = len(payload)
+        if n < 126:
+            hdr = bytes((b0, 0x80 | n))
+        elif n < 65536:
+            hdr = struct.pack("!BBH", b0, 0x80 | 126, n)
+        else:
+            hdr = struct.pack("!BBQ", b0, 0x80 | 127, n)
+        masked = bytes(b ^ mask[i & 3] for i, b in enumerate(payload))
+        self.sock.sendall(hdr + mask + masked)
+
+    def send_text(self, text: str):
+        self.send_frame(0x1, text.encode("utf-8"), fin=True)
+
+    def send_json(self, obj: dict):
+        self.send_text(json.dumps(obj))
+
+    def recv_frame(self, timeout: float = 5.0) -> tuple[int, bytes]:
+        self.sock.settimeout(timeout)
+        h = self._read_exact(2)
+        op = h[0] & 0x0F
+        ln = h[1] & 0x7F
+        if ln == 126:
+            ln = struct.unpack("!H", self._read_exact(2))[0]
+        elif ln == 127:
+            ln = struct.unpack("!Q", self._read_exact(8))[0]
+        payload = self._read_exact(ln) if ln else b""
+        return op, payload
+
+    def close(self):
+        try:
+            self.send_frame(0x8, struct.pack("!H", 1000))
+        except Exception:
+            pass
+        try:
+            self.sock.close()
+        except Exception:
+            pass
+
+
+# ------------------------------------------------------------------------------ Mock Mind Service HTTP server
+class _MockMindHandler(http.server.BaseHTTPRequestHandler):
+    chat_calls: list[dict] = []
+    stats_calls: int = 0
+    chat_delay: float = 0.0
+
+    def log_message(self, fmt, *args):
+        return
+
+    def _send(self, code: int, obj: dict):
+        raw = json.dumps(obj, ensure_ascii=False).encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(raw)))
+        self.end_headers()
+        self.wfile.write(raw)
+
+    def do_GET(self):
+        if self.path.startswith("/stats"):
+            type(self).stats_calls += 1
+            self._send(200, {"hot": 3, "cold": 0, "brain": "pooled:rule", "ticks": 1, "failures": 0})
+            return
+        self._send(404, {"error": "not found"})
+
+    def do_POST(self):
+        clen = int(self.headers.get("Content-Length", "0"))
+        body = json.loads((self.rfile.read(clen) if clen else b"{}").decode("utf-8") or "{}")
+        if self.path == "/chat":
+            if type(self).chat_delay > 0.0:
+                time.sleep(type(self).chat_delay)
+            type(self).chat_calls.append(body)
+            self._send(200, {
+                "reply": f"안녕하세요, {body.get('id')}입니다. 오늘 잘 지내시나요?",
+                "knows": len(type(self).chat_calls) > 1,
+                "memories": ["이전 대화 기억"],
+            })
+            return
+        if self.path == "/tick":
+            ids = body.get("ids") or []
+            self._send(200, {i: {"thought": "날씨가 괜찮네요", "mood": 0.2, "memories": 1, "reflections": 0} for i in ids})
+            return
+        if self.path == "/observe":
+            self._send(200, {"ok": True})
+            return
+        self._send(404, {"error": "not found"})
+
+
+def _raw_http(
+    host: str,
+    port: int,
+    raw_req: bytes,
+    timeout: float = 5.0,
+    half_close: bool = False,
+) -> tuple[int, dict[str, str], bytes]:
+    with socket.create_connection((host, port), timeout=timeout) as sock:
+        sock.settimeout(timeout)
+        sock.sendall(raw_req)
+        if half_close:
+            sock.shutdown(socket.SHUT_WR)
+        chunks = []
+        while True:
+            try:
+                data = sock.recv(4096)
+            except socket.timeout:
+                break
+            if not data:
+                break
+            chunks.append(data)
+    resp = b"".join(chunks)
+    sep = resp.find(b"\r\n\r\n")
+    if sep < 0:
+        raise RuntimeError(f"incomplete HTTP response: {resp!r}")
+    head_lines = resp[:sep].decode("iso-8859-1").split("\r\n")
+    status = int(head_lines[0].split(" ")[1])
+    hdrs: dict[str, str] = {}
+    for line in head_lines[1:]:
+        if ":" in line:
+            k, v = line.split(":", 1)
+            hdrs[k.strip().lower()] = v.strip()
+    return status, hdrs, resp[sep + 4:]
+
+
+def _http_req(url: str, method: str = "GET", body: dict | None = None, headers: dict[str, str] | None = None):
+    data = json.dumps(body).encode("utf-8") if body is not None else None
+    hdrs = dict(headers or {})
+    if data is not None:
+        hdrs.setdefault("Content-Type", "application/json")
+    req = urllib.request.Request(url, data=data, headers=hdrs, method=method)
+    try:
+        with urllib.request.urlopen(req, timeout=5.0) as r:
+            raw = r.read().decode("utf-8")
+            return r.status, dict(r.headers), (json.loads(raw) if raw else None)
+    except urllib.error.HTTPError as e:
+        raw = e.read().decode("utf-8")
+        try:
+            parsed = json.loads(raw) if raw else None
+        except Exception:
+            parsed = raw
+        return e.code, dict(e.headers), parsed
+
+
+# ------------------------------------------------------------------------------ Part 1: TileIndex & Engine Tests
+class TestSpatialFiltering(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.reg = regions.synthetic(5, 5)
+        cls.pop = population.build(cls.reg, 30_000, seed=77)
+        cls.eng = Engine(cls.pop, Backend("numpy"), t_start=8.2 * 3600.0)
+        cls.eng.run_until(8.35 * 3600.0)
+        cls.full_idx = tiles.TileIndex(cls.eng)
+        cls.occ = sorted(cls.full_idx.occupied(), key=lambda t: -t[2])
+
+    def test_engine_positions_bit_identical_to_segments(self):
+        sg = self.eng.segments()
+        ref_x, ref_z = plans.lerp_position(self.eng.B, sg["fx"], sg["fz"], sg["tx"], sg["tz"], sg["t0"], sg["t1"], self.eng.now)
+        got_x, got_z = self.eng.positions()
+        self.assertTrue(np.array_equal(got_x, ref_x))
+        self.assertTrue(np.array_equal(got_z, ref_z))
+
+        ids = np.array([0, 7, 123, 9999], dtype=np.int64)
+        sg_sub = self.eng.segments(ids)
+        rx2, rz2 = plans.lerp_position(self.eng.B, sg_sub["fx"], sg_sub["fz"], sg_sub["tx"], sg_sub["tz"],
+                                       sg_sub["t0"], sg_sub["t1"], self.eng.now + 30.0)
+        gx2, gz2 = self.eng.positions(self.eng.now + 30.0, ids=ids)
+        self.assertTrue(np.array_equal(gx2, rx2))
+        self.assertTrue(np.array_equal(gz2, rz2))
+
+    def test_for_tiles_dense_sparse_empty_ident_and_sampled_bit_identical(self):
+        top_tx, top_tz, _ = self.occ[0]
+        dense_nb = tiles.neighborhood(top_tx, top_tz, r=1)
+        idx_dense = tiles.TileIndex.for_tiles(self.eng, dense_nb)
+        self.assertIsNone(idx_dense.x)
+        self.assertIsNone(idx_dense.z)
+        self.assertEqual(
+            tiles.encode_tiles(idx_dense, dense_nb, ident=True),
+            tiles.encode_tiles(self.full_idx, dense_nb, ident=True),
+        )
+        # String keys accepted identically
+        str_keys = [tiles.tile_key(tx, tz) for tx, tz in dense_nb]
+        idx_str = tiles.TileIndex.for_tiles(self.eng, str_keys)
+        self.assertEqual(
+            tiles.encode_tiles(idx_str, dense_nb, ident=True, include="all"),
+            tiles.encode_tiles(self.full_idx, dense_nb, ident=True, include="all"),
+        )
+        # Sparse multi-region tiles (non-rectangular set)
+        sparse = [(tx, tz) for tx, tz, _ in (self.occ[0], self.occ[min(5, len(self.occ) - 1)], self.occ[-1])]
+        idx_sparse = tiles.TileIndex.for_tiles(self.eng, sparse)
+        self.assertEqual(
+            tiles.encode_tiles(idx_sparse, sparse, ident=True),
+            tiles.encode_tiles(self.full_idx, sparse, ident=True),
+        )
+        # F_SAMPLED cap hit
+        self.assertEqual(
+            tiles.encode_tiles(idx_dense, [(top_tx, top_tz)], include="all", max_records=12, ident=True),
+            tiles.encode_tiles(self.full_idx, [(top_tx, top_tz)], include="all", max_records=12, ident=True),
+        )
+        # Empty want_keys and zero-match out-of-bounds tiles
+        idx_empty = tiles.TileIndex.for_tiles(self.eng, [])
+        self.assertEqual(len(idx_empty.order), 0)
+        oob = [(9999, 9999), (-9999, -9999)]
+        idx_oob = tiles.TileIndex.for_tiles(self.eng, oob)
+        self.assertEqual(len(idx_oob.order), 0)
+        self.assertEqual(
+            tiles.encode_tiles(idx_oob, oob, ident=True),
+            tiles.encode_tiles(self.full_idx, oob, ident=True),
+        )
+
+    def test_for_tiles_overlay_engine_bit_identical(self):
+        view = minds_bridge.OverlayEngine(self.eng)
+        top_tx, top_tz, _ = self.occ[0]
+        ids = self.full_idx.slice(top_tx, top_tz)
+        aid = int(ids[0])
+        view.set_override({
+            "agent": aid,
+            "kind": "shop",
+            "day": int(self.eng.now // plans.DAY),
+            "t0": self.eng.now - 10.0,
+            "t1": self.eng.now + 600.0,
+            "segments": [{
+                "fx": float(top_tx * 1000 + 250.0),
+                "fz": float(top_tz * 1000 + 250.0),
+                "tx": float(top_tx * 1000 + 450.0),
+                "tz": float(top_tz * 1000 + 450.0),
+                "t0": self.eng.now - 10.0,
+                "t1": self.eng.now + 600.0,
+                "act": plans.TRANSIT,
+                "dest": plans.SHOP,
+            }],
+        })
+        nb = tiles.neighborhood(top_tx, top_tz, r=1)
+        self.assertEqual(
+            tiles.encode_tiles(tiles.TileIndex.for_tiles(view, nb), nb, ident=True),
+            tiles.encode_tiles(tiles.TileIndex(view), nb, ident=True),
+        )
+
+    def test_for_tiles_paths_raw_delta_and_auto_guard(self):
+        if not (roadpath.DEFAULT_PATH.exists() and (roadpath.REPO / "public/chunks").is_dir()):
+            self.skipTest("roadpath_korea.npz or public/chunks not present")
+        pop_kr = population.build(regions.load_korea(), 50_000, seed=2026)
+        eng_kr = Engine(pop_kr, Backend("numpy"), t_start=8 * 3600.0)
+        nb = tiles.neighborhood(0, 0, r=1)
+        full = tiles.TileIndex(eng_kr)
+        for codec in ("raw", "delta"):
+            rp_a = roadpath.RoadPaths()
+            rp_b = roadpath.RoadPaths()
+            idx_ring = tiles.TileIndex.for_tiles(eng_kr, nb, ring=tiles.PATH_RING)
+            a = tiles.encode_tiles(idx_ring, nb, ident=True, paths=rp_a, path_tiles=True, path_codec=codec)
+            b = tiles.encode_tiles(full, nb, ident=True, paths=rp_b, path_tiles=True, path_codec=codec)
+            self.assertEqual(a, b, f"mismatch for path_codec={codec}")
+        # Auto-guard when caller forgets ring=PATH_RING
+        idx_noring = tiles.TileIndex.for_tiles(eng_kr, nb, ring=0)
+        guarded = tiles.encode_tiles(idx_noring, nb, ident=True, paths=roadpath.RoadPaths(), path_tiles=True, path_codec="delta")
+        expected = tiles.encode_tiles(full, nb, ident=True, paths=roadpath.RoadPaths(), path_tiles=True, path_codec="delta")
+        self.assertEqual(guarded, expected)
+
+    def test_for_tiles_speedup_benchmark(self):
+        pop_big = population.build(regions.synthetic(8, 8), 150_000, seed=9)
+        eng_big = Engine(pop_big, Backend("numpy"), t_start=8.2 * 3600.0)
+        want = tiles.neighborhood(0, 0, r=1)
+        # Warm once
+        tiles.TileIndex(eng_big)
+        tiles.TileIndex.for_tiles(eng_big, want)
+        t0 = time.perf_counter()
+        full_i = tiles.TileIndex(eng_big)
+        t_full = time.perf_counter() - t0
+        t1 = time.perf_counter()
+        fast_i = tiles.TileIndex.for_tiles(eng_big, want)
+        t_fast = time.perf_counter() - t1
+        self.assertEqual(
+            tiles.encode_tiles(fast_i, want, ident=True),
+            tiles.encode_tiles(full_i, want, ident=True),
+        )
+        self.assertLess(t_fast, t_full, f"expected for_tiles ({t_fast:.4f}s) faster than full ({t_full:.4f}s)")
+
+    def test_occupied_top_fast_and_fallback_parity(self):
+        expected = self.occ[:10]
+        got_fast = tiles.occupied_top(self.eng, limit=10)
+        got_cls = tiles.TileIndex.occupied_top(self.eng, limit=10)
+        self.assertEqual(got_fast, expected)
+        self.assertEqual(got_cls, expected)
+        self.assertEqual(tiles.occupied_top(self.eng, limit=0), [])
+
+        # Exercise span > _OCCUPIED_BINCOUNT_SPAN fallback branch explicitly
+        old_span = tiles._OCCUPIED_BINCOUNT_SPAN
+        try:
+            tiles._OCCUPIED_BINCOUNT_SPAN = 1
+            got_fallback = tiles.occupied_top(self.eng, limit=10)
+            self.assertEqual(got_fallback, expected)
+        finally:
+            tiles._OCCUPIED_BINCOUNT_SPAN = old_span
+
+    def test_tilehub_encode_changed_collect_and_minds_candidates_parity(self):
+        hub = TileHub(self.eng, WorldClock(), push_every=1.0, ident=True)
+        keys = [tiles.tile_key(tx, tz) for tx, tz, _ in self.occ[:4]]
+        changed = hub.encode_changed(keys, 100.0)
+        expected = tiles.encode_tiles(self.full_idx, [tiles.parse_key(k) for k in keys], ident=True)
+        self.assertEqual(changed, expected)
+
+        # TileHub.collect() parity
+        hub2 = TileHub(self.eng, WorldClock(), push_every=1.0, ident=True)
+        coords = [tiles.parse_key(k) for k in keys]
+        hub2.subscribe("c1", coords)
+        msgs = hub2.collect(100.0)
+        self.assertEqual(len(msgs), len(coords))
+        by_key = {tiles.tile_key(tiles.decode_tile(b)["tx"], tiles.decode_tile(b)["tz"]): b for _, b in msgs}
+        self.assertEqual(by_key, expected)
+
+        # MindsBridge.candidates() uses TileIndex.for_tiles cleanly
+        mhub = minds_bridge.MindsTileHub(self.eng, WorldClock(), push_every=1.0)
+        br = minds_bridge.MindsBridge(mhub, minds_bridge.MindClient("http://127.0.0.1:1"))
+        cands = br.candidates(keys)
+        self.assertIsInstance(cands, list)
+        self.assertLessEqual(len(cands), br.l1_max)
+
+
+# ------------------------------------------------------------------------------ Part 2: Profiles & Preflight Tests
+class TestProfilesAndPreflight(unittest.TestCase):
+    def test_rtx5080_profiles_and_16gb_budget_invariants(self):
+        for name in ("rtx5080-balanced", "rtx5080-mega", "rtx5080-dev"):
+            self.assertIn(name, backbone.PROFILES)
+            p = backbone.PROFILES[name]
+            resident_gb = (p["agents"] * 52) / (1024 ** 3)
+            self.assertLess(resident_gb, p["est_vram_gb"])
+            self.assertLess(p["est_vram_gb"], p["vram_limit_gb"])
+            self.assertLess(p["vram_limit_gb"], backbone.RTX5080_TOTAL_VRAM_GB)
+        # Balanced profile must leave >= 10 GB VRAM on 16 GB RTX 5080 for co-resident LLM
+        bal = backbone.PROFILES["rtx5080-balanced"]
+        self.assertGreaterEqual(backbone.RTX5080_TOTAL_VRAM_GB - bal["vram_limit_gb"], 10.0)
+        self.assertEqual(bal["agents"], 2_000_000)
+        self.assertTrue(bal["paths"])
+        self.assertEqual(bal["path_codec"], "delta")
+        self.assertEqual(backbone.PROFILES["rtx5080-mega"]["agents"], 10_000_000)
+
+    def test_preflight_mock_cuda_success_and_memory_fraction(self):
+        recorded = {}
+
+        class _FakeTensor:
+            def __init__(self, arr):
+                self._a = arr
+
+            def __add__(self, v):
+                return _FakeTensor(self._a + v)
+
+            def sum(self):
+                return _FakeTensor(self._a.sum())
+
+            def item(self):
+                return int(self._a)
+
+        fake_cuda = types.SimpleNamespace(
+            is_available=lambda: True,
+            get_device_name=lambda i=0: "NVIDIA GeForce RTX 5080",
+            get_device_capability=lambda i=0: (12, 0),
+            get_device_properties=lambda i=0: types.SimpleNamespace(total_memory=16 * 1024 ** 3),
+            mem_get_info=lambda i=0: (15 * 1024 ** 3, 16 * 1024 ** 3),
+            memory_allocated=lambda i=0: 0,
+            memory_reserved=lambda i=0: 0,
+            set_per_process_memory_fraction=lambda frac, i=0: recorded.update(frac=frac, dev=i),
+            get_arch_list=lambda: ["sm_89", "sm_90", "sm_120"],
+        )
+        fake_torch = types.SimpleNamespace(
+            __version__="2.7.0+cu128",
+            version=types.SimpleNamespace(cuda="12.8"),
+            cuda=fake_cuda,
+            arange=lambda n, device=None: _FakeTensor(np.arange(n, dtype=np.int64)),
+        )
+        res = backbone.preflight_gpu(backend="torch", device="cuda", vram_limit_gb=5.0, torch_mod=fake_torch)
+        self.assertTrue(res["ok"])
+        self.assertEqual((res["backend"], res["device"]), ("torch", "cuda"))
+        self.assertEqual(res["gpu"]["compute_cap"], "sm_120")
+        self.assertAlmostEqual(recorded["frac"], 5.0 / 16.0, places=4)
+
+    def test_preflight_sm120_missing_guidance_and_cpu_fallback(self):
+        fake_cuda = types.SimpleNamespace(
+            is_available=lambda: True,
+            get_device_name=lambda i=0: "NVIDIA GeForce RTX 5080",
+            get_device_capability=lambda i=0: (12, 0),
+            get_device_properties=lambda i=0: types.SimpleNamespace(total_memory=16 * 1024 ** 3),
+            mem_get_info=lambda i=0: (15 * 1024 ** 3, 16 * 1024 ** 3),
+            memory_allocated=lambda i=0: 0,
+            memory_reserved=lambda i=0: 0,
+            set_per_process_memory_fraction=lambda frac, i=0: None,
+            get_arch_list=lambda: ["sm_80", "sm_89"],  # missing sm_120
+        )
+        fake_torch = types.SimpleNamespace(
+            __version__="2.5.1+cu124",
+            version=types.SimpleNamespace(cuda="12.4"),
+            cuda=fake_cuda,
+            arange=lambda n, device=None: (_ for _ in ()).throw(RuntimeError("no kernel image is available")),
+        )
+        strict = backbone.preflight_gpu(backend="torch", device="cuda", allow_cpu_fallback=False, torch_mod=fake_torch)
+        self.assertFalse(strict["ok"])
+        self.assertIn("cu128", strict["guidance"])
+
+        fb = backbone.preflight_gpu(backend="torch", device="cuda", allow_cpu_fallback=True, torch_mod=fake_torch)
+        self.assertTrue(fb["ok"])
+        self.assertTrue(fb["fallback"])
+        self.assertEqual((fb["backend"], fb["device"]), ("numpy", None))
+        self.assertIn("cu128", fb["guidance"])
+
+    def test_preflight_nvidia_smi_when_no_torch(self):
+        smi = lambda: {"source": "nvidia-smi", "name": "RTX 5080", "vram_total_mb": 16303.0,
+                       "vram_free_mb": 15900.0, "vram_used_mb": 403.0, "compute_cap": "sm_120"}
+        res = backbone.preflight_gpu(backend="auto", device=None, torch_mod=None, nvidia_smi_fn=smi)
+        self.assertTrue(res["ok"])
+        self.assertEqual(res["backend"], "numpy")
+        self.assertEqual(res["gpu"]["compute_cap"], "sm_120")
+
+
+# ------------------------------------------------------------------------------ Part 3: Live Loopback Server E2E
+class TestLiveBackboneLoopback(unittest.TestCase):
+    @staticmethod
+    def _close_proc(proc: subprocess.Popen | None):
+        if proc is None:
+            return
+        try:
+            if proc.poll() is None:
+                proc.terminate()
+                proc.wait(timeout=5.0)
+        finally:
+            for stream in (proc.stdout, proc.stderr):
+                if stream is not None:
+                    try:
+                        stream.close()
+                    except Exception:
+                        pass
+
+    def _spawn_backbone(self, extra_args: list[str], env_extra: dict[str, str] | None = None):
+        env = os.environ.copy()
+        env["PYTHONPATH"] = RESEARCH_DIR + (":" + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
+        if env_extra:
+            env.update(env_extra)
+        proc = subprocess.Popen(
+            [sys.executable, BACKBONE_SCRIPT, *extra_args],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            env=env,
+        )
+        ready_line = ""
+        deadline = time.monotonic() + 15.0
+        while time.monotonic() < deadline:
+            line = proc.stdout.readline()
+            if not line:
+                if proc.poll() is not None:
+                    err = proc.stderr.read()
+                    self._close_proc(proc)
+                    raise RuntimeError(f"backbone exited early ({proc.returncode}): {err}")
+                time.sleep(0.05)
+                continue
+            if "nationsim backbone listening " in line:
+                ready_line = line.strip()
+                break
+        if not ready_line:
+            self._close_proc(proc)
+            raise RuntimeError("timed out waiting for backbone ready line")
+        m = re.search(r"http://([^:\s]+):(\d+)\s+ws://([^:\s]+):(\d+)", ready_line)
+        self.assertIsNotNone(m, f"unexpected ready line: {ready_line}")
+        return proc, m.group(1), int(m.group(2)), ready_line
+
+    def test_full_http_ws_minds_idle_active_and_checkpoint(self):
+        _MockMindHandler.chat_calls = []
+        _MockMindHandler.stats_calls = 0
+        mind_srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _MockMindHandler)
+        mind_port = mind_srv.server_address[1]
+        mind_thread = threading.Thread(target=mind_srv.serve_forever, daemon=True)
+        mind_thread.start()
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            proc = None
+            try:
+                proc, host, port, ready_line = self._spawn_backbone([
+                    "--profile", "rtx5080-dev",
+                    "--synthetic", "4x4",
+                    "--agents", "2000",
+                    "--host", "127.0.0.1",
+                    "--port", "0",
+                    "--tick", "0.1",
+                    "--idle-tick", "1.5",
+                    "--rate", "5.0",
+                    "--heartbeat", "2.0",
+                    "--minds", f"http://127.0.0.1:{mind_port}",
+                    "--state-dir", tmpdir,
+                    "--checkpoint-every", "60.0",
+                ])
+                self.assertIn("profile=rtx5080-dev", ready_line)
+                self.assertIn("agents=2000", ready_line)
+
+                base = f"http://{host}:{port}"
+
+                # 1. CORS OPTIONS preflight -> 204
+                code, hdrs, _ = _http_req(f"{base}/api/world", method="OPTIONS")
+                self.assertEqual(code, 204)
+                self.assertEqual(hdrs.get("Access-Control-Allow-Origin"), "*")
+
+                # 2. GET /healthz (idle before any WS client)
+                code, hdrs, hz = _http_req(f"{base}/healthz")
+                self.assertEqual(code, 200)
+                self.assertTrue(hz["ok"])
+                self.assertEqual(hz["mode"], "idle")
+                self.assertEqual(hz["agents"], 2000)
+                self.assertEqual(hz["clients"], 0)
+                self.assertEqual(hdrs.get("Access-Control-Allow-Origin"), "*")
+
+                # 3. GET /api/world
+                code, _, wd = _http_req(f"{base}/api/world")
+                self.assertEqual(code, 200)
+                self.assertTrue(wd["estimated"])
+                self.assertIn("disclaimer", wd)
+                self.assertEqual(sum(wd["activities"].values()), 2000)
+                self.assertGreater(len(wd["hot_tiles"]), 0)
+
+                # 4. POST /api/chat -> proxies to mock mind-service
+                code, _, ch = _http_req(f"{base}/api/chat", method="POST", body={"id": 0, "text": "안녕하세요"})
+                self.assertEqual(code, 200)
+                self.assertTrue(ch["ok"] and ch["available"] and ch["estimated"])
+                self.assertEqual(ch["mind_id"], "nsim:0:0")
+                self.assertIn("nsim:0:0", ch["reply"])
+
+                # 5. Stdlib RFC 6455 WS on /ws + instant idle -> active transition
+                ws = _MiniWSClient(host, port, "/ws")
+                self.assertEqual(ws.status_code, 101)
+                try:
+                    # Wait briefly for active mode transition
+                    deadline = time.monotonic() + 2.0
+                    mode_seen = "idle"
+                    while time.monotonic() < deadline:
+                        _, _, hz2 = _http_req(f"{base}/healthz")
+                        mode_seen = hz2["mode"]
+                        if mode_seen == "active":
+                            break
+                        time.sleep(0.05)
+                    self.assertEqual(mode_seen, "active")
+
+                    # Ping -> Pong control frame
+                    ws.send_frame(0x9, b"ping-rtx5080")
+                    got_pong = False
+                    # Subscribe to hottest tile using a fragmented text frame to test RFC 6455 fragmentation
+                    hot_key = wd["hot_tiles"][0][0]
+                    sub_bytes = json.dumps({"sub": [hot_key]}).encode("utf-8")
+                    mid_pt = len(sub_bytes) // 2
+                    ws.send_frame(0x1, sub_bytes[:mid_pt], fin=False)
+                    ws.send_frame(0x0, sub_bytes[mid_pt:], fin=True)
+
+                    ws.send_json({"agent": 0, "rid": 11})
+                    ws.send_json({"world": 1, "rid": 12})
+                    ws.send_json({"chat": {"id": 0, "text": "날씨 좋죠?"}, "rid": 13})
+                    ws.send_json({"stats": 1})
+
+                    got_tile = got_agent = got_world = got_chat = got_stats = False
+                    t_end = time.monotonic() + 6.0
+                    while time.monotonic() < t_end and not (got_pong and got_tile and got_agent and got_world and got_chat and got_stats):
+                        op, payload = ws.recv_frame(timeout=3.0)
+                        if op == 0xA and payload == b"ping-rtx5080":
+                            got_pong = True
+                        elif op == 0x2:
+                            dec = tiles.decode_tile(payload)
+                            self.assertEqual(tiles.tile_key(dec["tx"], dec["tz"]), hot_key)
+                            got_tile = True
+                        elif op == 0x1:
+                            msg = json.loads(payload.decode("utf-8"))
+                            if msg.get("rid") == 11 and "agent" in msg:
+                                self.assertEqual(msg["agent"]["id"], 0)
+                                got_agent = True
+                            elif msg.get("rid") == 12 and "world" in msg:
+                                self.assertTrue(msg["world"]["estimated"])
+                                got_world = True
+                            elif msg.get("rid") == 13 and "chat" in msg:
+                                self.assertTrue(msg["chat"]["ok"])
+                                self.assertTrue(msg["chat"]["knows"])
+                                got_chat = True
+                            elif "stats" in msg:
+                                self.assertGreaterEqual(msg["stats"]["clients"], 1)
+                                got_stats = True
+                    self.assertTrue(got_pong, "missing pong")
+                    self.assertTrue(got_tile, "missing binary NSIM tile")
+                    self.assertTrue(got_agent, "missing agent reply")
+                    self.assertTrue(got_world, "missing world reply")
+                    self.assertTrue(got_chat, "missing chat reply")
+                    self.assertTrue(got_stats, "missing stats reply")
+                finally:
+                    ws.close()
+
+                # Also verify WS on "/" works and closing returns to idle
+                ws_root = _MiniWSClient(host, port, "/")
+                self.assertEqual(ws_root.status_code, 101)
+                ws_root.close()
+
+                deadline = time.monotonic() + 2.0
+                while time.monotonic() < deadline:
+                    _, _, hz3 = _http_req(f"{base}/healthz")
+                    if hz3["mode"] == "idle" and hz3["clients"] == 0:
+                        break
+                    time.sleep(0.05)
+                self.assertEqual(hz3["mode"], "idle")
+
+                # GET /api/stats check
+                code, _, st = _http_req(f"{base}/api/stats")
+                self.assertEqual(code, 200)
+                self.assertIn("tick_ms_p50", st)
+                self.assertIn("tick_ms_p99", st)
+                self.assertIn("checkpoint", st)
+                self.assertTrue(st["minds"]["connected"])
+
+                # 6. SIGTERM clean exit 0 + atomic checkpoint verification
+                proc.send_signal(signal.SIGTERM)
+                rc = proc.wait(timeout=10.0)
+                self._close_proc(proc)
+                proc = None
+                self.assertEqual(rc, 0, f"expected clean exit 0 on SIGTERM, got {rc}")
+
+                ckpt_file = Path(tmpdir) / "backbone-state.json"
+                self.assertTrue(ckpt_file.exists(), "checkpoint file missing after SIGTERM")
+                tmp_files = list(Path(tmpdir).glob("*.tmp"))
+                self.assertEqual(tmp_files, [], f"stray .tmp files left behind: {tmp_files}")
+                ckpt = json.loads(ckpt_file.read_text("utf-8"))
+                self.assertEqual(ckpt["version"], 1)
+                self.assertEqual(ckpt["agents"], 2000)
+                self.assertTrue(ckpt["estimated"])
+                self.assertGreaterEqual(ckpt["ticks"], 1)
+            finally:
+                self._close_proc(proc)
+                mind_srv.shutdown()
+                mind_srv.server_close()
+
+    def test_token_auth_and_offline_minds_503(self):
+        secret = "unit-test-bearer-token-value"
+        proc = None
+        try:
+            proc, host, port, _ = self._spawn_backbone([
+                "--profile", "rtx5080-dev",
+                "--synthetic", "3x3",
+                "--agents", "500",
+                "--host", "127.0.0.1",
+                "--port", "0",
+                "--token", secret,
+            ])
+            base = f"http://{host}:{port}"
+
+            # /healthz reachable without token and never leaks token
+            code, _, hz = _http_req(f"{base}/healthz")
+            self.assertEqual(code, 200)
+            self.assertTrue(hz["auth"])
+            self.assertNotIn(secret, json.dumps(hz))
+
+            # /api/world blocked without token -> 401
+            code, _, _ = _http_req(f"{base}/api/world")
+            self.assertEqual(code, 401)
+
+            # /api/world allowed with Bearer header and with ?token=
+            code, _, wd = _http_req(f"{base}/api/world", headers={"Authorization": f"Bearer {secret}"})
+            self.assertEqual(code, 200)
+            self.assertEqual(wd["agents"], 500)
+
+            code, _, _ = _http_req(f"{base}/api/stats?token={secret}")
+            self.assertEqual(code, 200)
+
+            # POST /api/chat with no --minds configured -> clean 503 structured JSON
+            code, _, ch = _http_req(
+                f"{base}/api/chat",
+                method="POST",
+                body={"id": 1, "text": "hello"},
+                headers={"Authorization": f"Bearer {secret}"},
+            )
+            self.assertEqual(code, 503)
+            self.assertFalse(ch["ok"])
+            self.assertFalse(ch["available"])
+            self.assertEqual(ch["error"], "minds_unavailable")
+            self.assertTrue(ch["estimated"])
+
+            # WS upgrade blocked without token -> 401
+            ws_bad = _MiniWSClient(host, port, "/ws")
+            self.assertEqual(ws_bad.status_code, 401)
+            ws_bad.close()
+
+            # WS upgrade allowed with ?token= -> 101
+            ws_ok = _MiniWSClient(host, port, f"/ws?token={secret}")
+            self.assertEqual(ws_ok.status_code, 101)
+            ws_ok.close()
+
+            proc.send_signal(signal.SIGTERM)
+            rc = proc.wait(timeout=10.0)
+            self._close_proc(proc)
+            proc = None
+            self.assertEqual(rc, 0)
+        finally:
+            self._close_proc(proc)
+
+
+# ------------------------------------------------------------------------------ Part 4: Hardening Regressions
+class TestBackboneHardeningRegressions(unittest.TestCase):
+    def _spawn(self, extra_args: list[str], env_extra: dict[str, str] | None = None):
+        return TestLiveBackboneLoopback._spawn_backbone(self, extra_args, env_extra=env_extra)
+
+    def _close(self, proc: subprocess.Popen | None):
+        TestLiveBackboneLoopback._close_proc(proc)
+
+    def test_stdlib_ws_close_returns_quickly_on_stuck_drain_and_locked_send(self):
+        class _StuckWriter:
+            def __init__(self, unblock_ev: asyncio.Event):
+                self._ev = unblock_ev
+                self.closed = False
+                self.writes: list[bytes] = []
+
+            def get_extra_info(self, key, default=None):
+                return ("127.0.0.1", 55555) if key == "peername" else default
+
+            def write(self, data: bytes):
+                self.writes.append(data)
+
+            async def drain(self):
+                await self._ev.wait()
+
+            def close(self):
+                self.closed = True
+
+        async def _run():
+            ev1 = asyncio.Event()
+            w1 = _StuckWriter(ev1)
+            ws1 = backbone.StdlibWS(asyncio.StreamReader(), w1)
+            t0 = time.monotonic()
+            await ws1.close(1013, "slow client")
+            dt1 = time.monotonic() - t0
+            self.assertLess(dt1, 1.0, f"close() on stuck drain took {dt1:.3f}s")
+            self.assertTrue(ws1.closed)
+            self.assertTrue(w1.closed)
+
+            # Also verify close() returns quickly when _send_lock is already held indefinitely
+            ev2 = asyncio.Event()
+            w2 = _StuckWriter(ev2)
+            ws2 = backbone.StdlibWS(asyncio.StreamReader(), w2)
+            await ws2._send_lock.acquire()
+            try:
+                t1 = time.monotonic()
+                await ws2.close(1001, "server shutting down")
+                dt2 = time.monotonic() - t1
+                self.assertLess(dt2, 1.0, f"close() with held _send_lock took {dt2:.3f}s")
+                self.assertTrue(ws2.closed)
+                self.assertTrue(w2.closed)
+            finally:
+                ws2._send_lock.release()
+
+        asyncio.run(_run())
+
+    def test_rfc6455_framing_rejections_and_non_ascii_ws_key(self):
+        secret = "rfc6455-test-token"
+        proc = None
+        try:
+            proc, host, port, _ = self._spawn([
+                "--profile", "rtx5080-dev",
+                "--synthetic", "3x3",
+                "--agents", "400",
+                "--host", "127.0.0.1",
+                "--port", "0",
+                "--token", secret,
+            ])
+
+            # 1. Non-ASCII Sec-WebSocket-Key -> HTTP 400 (never 500)
+            bad_key_req = (
+                f"GET /ws?token={secret} HTTP/1.1\r\n"
+                f"Host: {host}:{port}\r\n"
+                "Upgrade: websocket\r\n"
+                "Connection: Upgrade\r\n"
+                "Sec-WebSocket-Key: "
+            ).encode("ascii") + b"\xff\xfe\r\nSec-WebSocket-Version: 13\r\n\r\n"
+            status, _, _ = _raw_http(host, port, bad_key_req)
+            self.assertEqual(status, 400)
+
+            def _assert_close_1002(raw_frame: bytes, label: str):
+                ws = _MiniWSClient(host, port, f"/ws?token={secret}")
+                self.assertEqual(ws.status_code, 101, label)
+                try:
+                    ws.sock.sendall(raw_frame)
+                    op, payload = ws.recv_frame(timeout=3.0)
+                    self.assertEqual(op, 0x8, f"{label}: expected close frame, got opcode {op}")
+                    self.assertGreaterEqual(len(payload), 2, f"{label}: missing close code")
+                    close_code = struct.unpack("!H", payload[:2])[0]
+                    self.assertEqual(close_code, 1002, f"{label}: expected 1002, got {close_code}")
+                finally:
+                    ws.close()
+
+            # 2. Unmasked client text frame (MASK=0)
+            unmasked_payload = b'{"stats":1}'
+            _assert_close_1002(bytes((0x81, len(unmasked_payload))) + unmasked_payload, "unmasked frame")
+
+            # 3. Masked frame with RSV1=1 (0xC1)
+            mask = b"\x12\x34\x56\x78"
+            masked_stats = bytes(b ^ mask[i & 3] for i, b in enumerate(unmasked_payload))
+            _assert_close_1002(bytes((0xC1, 0x80 | len(unmasked_payload))) + mask + masked_stats, "RSV1=1")
+
+            # 4. Fragmented Ping (FIN=0, opcode=0x9)
+            ping_data = b"hi"
+            masked_ping = bytes(b ^ mask[i & 3] for i, b in enumerate(ping_data))
+            _assert_close_1002(bytes((0x09, 0x80 | len(ping_data))) + mask + masked_ping, "fragmented ping")
+
+            # 5. 200-byte Ping (control payload > 125)
+            big_ping = b"x" * 200
+            masked_big = bytes(b ^ mask[i & 3] for i, b in enumerate(big_ping))
+            _assert_close_1002(struct.pack("!BBH", 0x89, 0x80 | 126, len(big_ping)) + mask + masked_big, "200-byte ping")
+
+            # 6. 64-bit payload length with MSB set (1 << 63)
+            _assert_close_1002(struct.pack("!BBQ", 0x82, 0x80 | 127, 1 << 63) + mask, "64-bit MSB length")
+        finally:
+            self._close(proc)
+
+    def test_non_ascii_auth_tokens_and_chunked_post_chat(self):
+        secret = "chunked-auth-token"
+        _MockMindHandler.chat_calls = []
+        _MockMindHandler.stats_calls = 0
+        _MockMindHandler.chat_delay = 0.0
+        mind_srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _MockMindHandler)
+        mind_port = mind_srv.server_address[1]
+        threading.Thread(target=mind_srv.serve_forever, daemon=True).start()
+
+        proc = None
+        try:
+            proc, host, port, _ = self._spawn([
+                "--profile", "rtx5080-dev",
+                "--synthetic", "3x3",
+                "--agents", "400",
+                "--host", "127.0.0.1",
+                "--port", "0",
+                "--token", secret,
+                "--minds", f"http://127.0.0.1:{mind_port}",
+            ])
+
+            # 1. Non-ASCII query token -> 401 (never 500)
+            status, _, _ = _raw_http(
+                host,
+                port,
+                f"GET /api/world?token=%ED%95%9C%EA%B8%80 HTTP/1.1\r\nHost: {host}:{port}\r\n\r\n".encode("ascii"),
+            )
+            self.assertEqual(status, 401)
+
+            # 2. Non-ASCII Authorization Bearer header -> 401 (never 500)
+            raw_bearer = (
+                f"GET /api/world HTTP/1.1\r\nHost: {host}:{port}\r\nAuthorization: Bearer "
+            ).encode("ascii") + b"\xc3\xa9\r\n\r\n"
+            status, _, _ = _raw_http(host, port, raw_bearer)
+            self.assertEqual(status, 401)
+
+            # 3. POST /api/chat with Transfer-Encoding: chunked (multi-chunk + extension + trailer) -> 200
+            p1 = b'{"id": 0, '
+            p2 = '"text": "안녕하세요"}'.encode("utf-8")
+            chunked_body = (
+                f"{len(p1):x};ext=1\r\n".encode("ascii") + p1 + b"\r\n"
+                + f"{len(p2):x}\r\n".encode("ascii") + p2 + b"\r\n"
+                + b"0\r\nX-Trailer: ok\r\n\r\n"
+            )
+            chunked_req = (
+                f"POST /api/chat HTTP/1.1\r\n"
+                f"Host: {host}:{port}\r\n"
+                f"Authorization: Bearer {secret}\r\n"
+                "Content-Type: application/json\r\n"
+                "Transfer-Encoding: chunked\r\n\r\n"
+            ).encode("ascii") + chunked_body
+            status, _, resp_body = _raw_http(host, port, chunked_req)
+            self.assertEqual(status, 200, f"chunked POST /api/chat failed: {resp_body!r}")
+            parsed = json.loads(resp_body.decode("utf-8"))
+            self.assertTrue(parsed["ok"] and parsed["available"] and parsed["estimated"])
+            self.assertEqual(parsed["mind_id"], "nsim:0:0")
+
+            # 4. Malformed chunked framing -> 400
+            bad_chunk_req = (
+                f"POST /api/chat HTTP/1.1\r\n"
+                f"Host: {host}:{port}\r\n"
+                f"Authorization: Bearer {secret}\r\n"
+                "Transfer-Encoding: chunked\r\n\r\n"
+                "ZZZ\r\nhello\r\n0\r\n\r\n"
+            ).encode("ascii")
+            status, _, _ = _raw_http(host, port, bad_chunk_req)
+            self.assertEqual(status, 400)
+
+            # 5. Oversized chunked payload (> 65536) -> 413
+            big_chunk_req = (
+                f"POST /api/chat HTTP/1.1\r\n"
+                f"Host: {host}:{port}\r\n"
+                f"Authorization: Bearer {secret}\r\n"
+                "Transfer-Encoding: chunked\r\n\r\n"
+                "10001\r\n"
+            ).encode("ascii")
+            status, _, _ = _raw_http(host, port, big_chunk_req)
+            self.assertEqual(status, 413)
+        finally:
+            self._close(proc)
+            mind_srv.shutdown()
+            mind_srv.server_close()
+
+    def test_slow_minds_does_not_stall_sim_loop_during_periodic_checkpoint(self):
+        _MockMindHandler.chat_calls = []
+        _MockMindHandler.stats_calls = 0
+        _MockMindHandler.chat_delay = 1.6
+        mind_srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _MockMindHandler)
+        mind_port = mind_srv.server_address[1]
+        threading.Thread(target=mind_srv.serve_forever, daemon=True).start()
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            proc = None
+            ws = None
+            try:
+                proc, host, port, _ = self._spawn([
+                    "--profile", "rtx5080-dev",
+                    "--synthetic", "3x3",
+                    "--agents", "600",
+                    "--host", "127.0.0.1",
+                    "--port", "0",
+                    "--tick", "0.1",
+                    "--idle-tick", "2.0",
+                    "--checkpoint-every", "1.0",
+                    "--state-dir", tmpdir,
+                    "--minds", f"http://127.0.0.1:{mind_port}",
+                ])
+                base = f"http://{host}:{port}"
+                ws = _MiniWSClient(host, port, "/ws")
+                self.assertEqual(ws.status_code, 101)
+
+                # Wait until active mode is running
+                deadline = time.monotonic() + 2.0
+                while time.monotonic() < deadline:
+                    _, _, hz = _http_req(f"{base}/healthz")
+                    if hz["mode"] == "active":
+                        break
+                    time.sleep(0.05)
+
+                # Fire 5 concurrent slow POST /api/chat requests saturating all 4 threads of http_pool
+                results: list[int] = []
+
+                def _slow_chat(idx: int):
+                    c, _, _ = _http_req(f"{base}/api/chat", method="POST", body={"id": idx, "text": "hello"})
+                    results.append(c)
+
+                threads = [threading.Thread(target=_slow_chat, args=(i,)) for i in range(5)]
+                for t in threads:
+                    t.start()
+
+                # Sample /api/stats across the periodic checkpoint window while slow chats hold http_pool
+                time.sleep(0.15)
+                _, _, st0 = _http_req(f"{base}/api/stats")
+                prev_ticks = st0["sim_ticks"]
+                max_stall_ticks = 0
+                ckpt_seen_during_window = False
+                for _ in range(7):
+                    time.sleep(0.22)
+                    _, _, st = _http_req(f"{base}/api/stats")
+                    if st["sim_ticks"] == prev_ticks:
+                        max_stall_ticks += 1
+                    else:
+                        max_stall_ticks = 0
+                        prev_ticks = st["sim_ticks"]
+                    if st["checkpoint"]["count"] >= 1:
+                        ckpt_seen_during_window = True
+
+                _, _, st_end = _http_req(f"{base}/api/stats")
+                self.assertGreaterEqual(
+                    st_end["sim_ticks"] - st0["sim_ticks"],
+                    6,
+                    f"sim_loop stalled during slow chats + checkpoint: {st0['sim_ticks']} -> {st_end['sim_ticks']}",
+                )
+                self.assertLessEqual(max_stall_ticks, 2, "sim_loop froze while http_pool was saturated")
+                self.assertTrue(ckpt_seen_during_window or st_end["checkpoint"]["count"] >= 1,
+                                "periodic checkpoint did not complete on dedicated ckpt_pool")
+
+                for t in threads:
+                    t.join(timeout=6.0)
+                self.assertEqual(len(results), 5)
+                self.assertTrue(all(code == 200 for code in results), f"unexpected chat codes: {results}")
+            finally:
+                if ws is not None:
+                    ws.close()
+                self._close(proc)
+                _MockMindHandler.chat_delay = 0.0
+                mind_srv.shutdown()
+                mind_srv.server_close()
+
+    def test_mid_work_idle_to_active_wakeup_race_and_sub_wakeup(self):
+        reg = regions.synthetic(3, 3)
+        pop = population.build(reg, 400, seed=19)
+        eng = Engine(pop, Backend("numpy"), t_start=8.0 * 3600.0)
+        hub = TileHub(eng, WorldClock(), push_every=0.2)
+
+        async def _run():
+            srv = backbone.BackboneServer(
+                hub,
+                profile="rtx5080-dev",
+                tick_real_s=0.1,
+                idle_tick_s=4.0,
+                heartbeat_s=60.0,
+            )
+            srv._stop = asyncio.Event()
+            srv._wake = asyncio.Event()
+
+            orig_work = srv._work
+            in_idle_work = threading.Event()
+            active_tick_t: list[float] = []
+            calls = {"n": 0}
+
+            def _wrapped_work(game_s, keys, now_real):
+                calls["n"] += 1
+                if calls["n"] == 1:
+                    in_idle_work.set()
+                    time.sleep(0.15)
+                elif srv.mode == "active":
+                    active_tick_t.append(time.monotonic())
+                return orig_work(game_s, keys, now_real)
+
+            srv._work = _wrapped_work
+            loop = asyncio.get_running_loop()
+            sim_task = asyncio.ensure_future(srv._sim_loop())
+            try:
+                # Wait until _sim_loop is inside the first idle _work() call
+                await loop.run_in_executor(None, lambda: in_idle_work.wait(2.0))
+                self.assertTrue(in_idle_work.is_set(), "_sim_loop did not enter idle _work")
+
+                # Connect Client #1 mid-_work() (the exact race window)
+                t_connect = time.monotonic()
+                srv._on_client_change(1)
+
+                deadline = time.monotonic() + 1.5
+                while not active_tick_t and time.monotonic() < deadline:
+                    await asyncio.sleep(0.02)
+                self.assertTrue(active_tick_t, "no active tick ran after mid-_work connect")
+                elapsed = active_tick_t[0] - t_connect
+                self.assertLess(elapsed, 0.5, f"mid-_work idle->active stalled for {elapsed:.3f}s (idle_tick_s=4.0)")
+
+                # Also verify tile subscription wakes active sleep promptly (tick_real_s=3.0)
+                srv.tick_real_s = 3.0
+                await asyncio.sleep(0.15)
+                before_sub = len(active_tick_t)
+                t_sub = time.monotonic()
+                srv.fan.subs["0_0"] = set()
+                srv._on_tiles_changed()
+                deadline2 = time.monotonic() + 1.5
+                while len(active_tick_t) == before_sub and time.monotonic() < deadline2:
+                    await asyncio.sleep(0.02)
+                self.assertGreater(len(active_tick_t), before_sub, "tile sub did not wake active sleep")
+                self.assertLess(active_tick_t[before_sub] - t_sub, 0.5, "tile sub wakeup stalled for tick_real_s")
+            finally:
+                srv.stop()
+                sim_task.cancel()
+                await asyncio.gather(sim_task, return_exceptions=True)
+                srv.ckpt_pool.shutdown(wait=True, cancel_futures=True)
+                srv.pool.shutdown(wait=True, cancel_futures=True)
+                srv.http_pool.shutdown(wait=True, cancel_futures=True)
+
+        asyncio.run(_run())
+
+    def test_chat_invalid_ids_return_400_and_preserve_minds_connected(self):
+        _MockMindHandler.chat_calls = []
+        _MockMindHandler.stats_calls = 0
+        _MockMindHandler.chat_delay = 0.0
+        mind_srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _MockMindHandler)
+        mind_port = mind_srv.server_address[1]
+        threading.Thread(target=mind_srv.serve_forever, daemon=True).start()
+
+        proc = None
+        try:
+            proc, host, port, _ = self._spawn([
+                "--profile", "rtx5080-dev",
+                "--synthetic", "3x3",
+                "--agents", "400",
+                "--host", "127.0.0.1",
+                "--port", "0",
+                "--minds", f"http://127.0.0.1:{mind_port}",
+            ])
+            base = f"http://{host}:{port}"
+
+            # Wait until initial _minds_probe_loop marks minds_connected == True
+            deadline = time.monotonic() + 3.0
+            connected = False
+            while time.monotonic() < deadline:
+                _, _, wd = _http_req(f"{base}/api/world")
+                if wd["minds_connected"]:
+                    connected = True
+                    break
+                time.sleep(0.05)
+            self.assertTrue(connected, "mock mind-service did not become connected")
+
+            for bad_id in ("", "   ", True, -1):
+                code, _, res = _http_req(
+                    f"{base}/api/chat",
+                    method="POST",
+                    body={"id": bad_id, "text": "hello"},
+                )
+                self.assertEqual(code, 400, f"expected 400 for id={bad_id!r}, got {code} ({res})")
+                self.assertEqual(res["error"], "bad_request")
+                self.assertFalse(res["ok"])
+
+            _, _, wd_after = _http_req(f"{base}/api/world")
+            self.assertTrue(wd_after["minds_connected"], "invalid chat ids must not poison minds_connected")
+            self.assertEqual(_MockMindHandler.chat_calls, [], "invalid chat ids must not call mind-service")
+        finally:
+            self._close(proc)
+            mind_srv.shutdown()
+            mind_srv.server_close()
+
+    def test_corrupt_checkpoint_logs_warning_and_rejects_bool_saved_utc_ms(self):
+        # Case A: Corrupt JSON logs warning to stderr and boots cleanly
+        with tempfile.TemporaryDirectory() as tmpdir1:
+            ckpt1 = Path(tmpdir1) / "backbone-state.json"
+            ckpt1.write_text("{CORRUPT_JSON!!!", encoding="utf-8")
+            proc = None
+            try:
+                proc, host, port, _ = self._spawn([
+                    "--profile", "rtx5080-dev",
+                    "--backend", "numpy",
+                    "--synthetic", "3x3",
+                    "--agents", "300",
+                    "--host", "127.0.0.1",
+                    "--port", "0",
+                    "--state-dir", tmpdir1,
+                ])
+                code, _, st = _http_req(f"http://{host}:{port}/api/stats")
+                self.assertEqual(code, 200)
+                self.assertIsNone(st["checkpoint"]["restored_from_utc_ms"])
+
+                proc.send_signal(signal.SIGTERM)
+                rc = proc.wait(timeout=10.0)
+                stderr_text = proc.stderr.read()
+                self._close(proc)
+                proc = None
+                self.assertEqual(rc, 0)
+                self.assertIn("warning", stderr_text.lower(), f"expected warning in stderr, got: {stderr_text!r}")
+                repaired = json.loads(ckpt1.read_text("utf-8"))
+                self.assertEqual(repaired["version"], 1)
+            finally:
+                self._close(proc)
+
+        # Case B: Boolean saved_utc_ms: true is rejected (restored_from_utc_ms is None)
+        with tempfile.TemporaryDirectory() as tmpdir2:
+            ckpt2 = Path(tmpdir2) / "backbone-state.json"
+            ckpt2.write_text(json.dumps({"version": 1, "saved_utc_ms": True}), encoding="utf-8")
+            proc = None
+            try:
+                proc, host, port, _ = self._spawn([
+                    "--profile", "rtx5080-dev",
+                    "--backend", "numpy",
+                    "--synthetic", "3x3",
+                    "--agents", "300",
+                    "--host", "127.0.0.1",
+                    "--port", "0",
+                    "--state-dir", tmpdir2,
+                ])
+                code, _, st = _http_req(f"http://{host}:{port}/api/stats")
+                self.assertEqual(code, 200)
+                self.assertIsNone(st["checkpoint"]["restored_from_utc_ms"])
+
+                proc.send_signal(signal.SIGTERM)
+                rc = proc.wait(timeout=10.0)
+                stderr_text = proc.stderr.read()
+                self._close(proc)
+                proc = None
+                self.assertEqual(rc, 0)
+                self.assertIn("warning", stderr_text.lower(), f"expected warning for bool saved_utc_ms: {stderr_text!r}")
+            finally:
+                self._close(proc)
+
+    def test_chunked_truncated_eof_strict_rfc9112_and_unicode_chat_id(self):
+        _MockMindHandler.chat_calls = []
+        _MockMindHandler.stats_calls = 0
+        _MockMindHandler.chat_delay = 0.0
+        mind_srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _MockMindHandler)
+        mind_port = mind_srv.server_address[1]
+        threading.Thread(target=mind_srv.serve_forever, daemon=True).start()
+
+        proc = None
+        try:
+            proc, host, port, _ = self._spawn([
+                "--profile", "rtx5080-dev",
+                "--backend", "numpy",
+                "--synthetic", "3x3",
+                "--agents", "400",
+                "--host", "127.0.0.1",
+                "--port", "0",
+                "--minds", f"http://127.0.0.1:{mind_port}",
+            ])
+            base = f"http://{host}:{port}"
+            req_head = (
+                f"POST /api/chat HTTP/1.1\r\n"
+                f"Host: {host}:{port}\r\n"
+                "Content-Type: application/json\r\n"
+                "Transfer-Encoding: chunked\r\n\r\n"
+            ).encode("ascii")
+
+            # 1. All 5 half-closed (SHUT_WR) truncated chunked EOF cases -> HTTP 400 bad_chunked_encoding
+            truncated_cases = (
+                ("eof_mid_size", b"5"),
+                ("eof_mid_data", b"a\r\nhello"),
+                ("eof_missing_crlf", b"5\r\nhello"),
+                ("eof_after_zero_chunk", b"5\r\nhello\r\n0\r\n"),
+                ("eof_mid_trailer", b"5\r\nhello\r\n0\r\nX-Tr: 1\r\n"),
+            )
+            for label, body in truncated_cases:
+                status, _, resp_body = _raw_http(host, port, req_head + body, half_close=True)
+                self.assertEqual(status, 400, f"{label}: expected 400, got {status} ({resp_body!r})")
+                parsed = json.loads(resp_body.decode("utf-8"))
+                self.assertEqual(parsed.get("error"), "bad_chunked_encoding", f"{label}: {parsed}")
+
+            # 2. Valid 20-byte JSON with malformed chunk-size lines or bare CR/LF in trailer -> HTTP 400
+            valid_json = b'{"id":0,"text":"ok"}'
+            self.assertEqual(len(valid_json), 0x14)
+            bad_size_lines = (
+                ("bare_lf", b"14\n\r\n"),
+                ("bare_cr", b"14\r\r\n"),
+                ("vertical_tab", b"14\x0b\r\n"),
+                ("leading_space", b" 14\r\n"),
+                ("leading_tab", b"\t14\r\n"),
+                ("trailing_space_no_ext", b"14 \r\n"),
+            )
+            for label, size_line in bad_size_lines:
+                payload = size_line + valid_json + b"\r\n0\r\n\r\n"
+                status, _, resp_body = _raw_http(host, port, req_head + payload)
+                self.assertEqual(status, 400, f"{label}: expected 400, got {status} ({resp_body!r})")
+                parsed = json.loads(resp_body.decode("utf-8"))
+                self.assertEqual(parsed.get("error"), "bad_chunked_encoding", f"{label}: {parsed}")
+
+            bad_trailer = b"14\r\n" + valid_json + b"\r\n0\r\nX-Tr: a\nb\r\n\r\n"
+            status, _, resp_body = _raw_http(host, port, req_head + bad_trailer)
+            self.assertEqual(status, 400, f"bare_lf_trailer: got {status} ({resp_body!r})")
+            self.assertEqual(json.loads(resp_body.decode("utf-8")).get("error"), "bad_chunked_encoding")
+
+            # Valid optional BWS immediately before chunk extension -> HTTP 200
+            valid_ext_payload = b"14 ;ext=1\r\n" + valid_json + b"\r\n0\r\n\r\n"
+            status, _, resp_body = _raw_http(host, port, req_head + valid_ext_payload)
+            self.assertEqual(status, 200, f"valid ext chunk failed: {status} ({resp_body!r})")
+            ok_parsed = json.loads(resp_body.decode("utf-8"))
+            self.assertTrue(ok_parsed["ok"] and ok_parsed["available"])
+            self.assertEqual(ok_parsed["mind_id"], "nsim:0:0")
+
+            # 3. Unsupported Transfer-Encoding codings -> HTTP 501
+            for te_hdr in (
+                "Transfer-Encoding: gzip\r\n",
+                "Transfer-Encoding: chunked, gzip\r\n",
+                "Transfer-Encoding: gzip\r\nTransfer-Encoding: chunked\r\n",
+            ):
+                raw_te = (
+                    f"POST /api/chat HTTP/1.1\r\n"
+                    f"Host: {host}:{port}\r\n"
+                    f"{te_hdr}\r\n"
+                ).encode("ascii")
+                status, _, resp_body = _raw_http(host, port, raw_te)
+                self.assertEqual(status, 501, f"TE {te_hdr!r}: expected 501, got {status} ({resp_body!r})")
+                self.assertEqual(json.loads(resp_body.decode("utf-8")).get("error"), "unsupported_transfer_encoding")
+
+            # 4. Unicode superscript digit id ("\u00b2") -> never 500 (handled as opaque mind id)
+            code, _, res = _http_req(
+                f"{base}/api/chat",
+                method="POST",
+                body={"id": "\u00b2", "text": "hello"},
+            )
+            self.assertNotEqual(code, 500)
+            self.assertEqual(code, 200, f"unexpected status for superscript id: {code} ({res})")
+            self.assertTrue(res["ok"])
+            self.assertEqual(res["mind_id"], "\u00b2")
+        finally:
+            self._close(proc)
+            mind_srv.shutdown()
+            mind_srv.server_close()
+
+    def test_sigterm_with_idle_half_open_http_socket_exits_promptly_and_checkpoints(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            proc = None
+            idle_sock = None
+            try:
+                proc, host, port, _ = self._spawn([
+                    "--profile", "rtx5080-dev",
+                    "--backend", "numpy",
+                    "--synthetic", "3x3",
+                    "--agents", "300",
+                    "--host", "127.0.0.1",
+                    "--port", "0",
+                    "--state-dir", tmpdir,
+                    "--checkpoint-every", "60.0",
+                ])
+
+                # Open an idle half-open HTTP TCP socket holding incomplete headers
+                idle_sock = socket.create_connection((host, port), timeout=5.0)
+                idle_sock.sendall(b"GET /healthz HTTP/1.1\r\n")
+
+                # Confirm server is up and accepted the socket before sending SIGTERM
+                code, _, hz = _http_req(f"http://{host}:{port}/healthz")
+                self.assertEqual(code, 200)
+                self.assertTrue(hz["ok"])
+
+                t0 = time.monotonic()
+                proc.send_signal(signal.SIGTERM)
+                rc = proc.wait(timeout=5.0)
+                elapsed = time.monotonic() - t0
+                self._close(proc)
+                proc = None
+
+                self.assertEqual(rc, 0, f"expected clean exit 0 on SIGTERM, got {rc}")
+                self.assertLess(elapsed, 3.0, f"SIGTERM with idle HTTP socket took {elapsed:.3f}s (>= 3.0s)")
+
+                ckpt_file = Path(tmpdir) / "backbone-state.json"
+                self.assertTrue(ckpt_file.exists(), "backbone-state.json missing after SIGTERM")
+                ckpt = json.loads(ckpt_file.read_text("utf-8"))
+                self.assertEqual(ckpt["version"], 1)
+                self.assertEqual(ckpt["agents"], 300)
+            finally:
+                if idle_sock is not None:
+                    try:
+                        idle_sock.close()
+                    except Exception:
+                        pass
+                self._close(proc)
+
+    def test_context_and_oracle_proxy_without_key_leak(self):
+        from http.server import BaseHTTPRequestHandler, HTTPServer
+
+        secret_key = "sk-ant-super-secret-do-not-leak-999"
+        seen = {}
+
+        class FakeClaudeHandler(BaseHTTPRequestHandler):
+            def log_message(self, fmt, *args):
+                return
+
+            def do_POST(self):
+                length = int(self.headers.get("Content-Length", "0"))
+                body = json.loads(self.rfile.read(length).decode("utf-8") or "{}")
+                seen["path"] = self.path
+                seen["api_key"] = self.headers.get("x-api-key")
+                seen["model"] = body.get("model")
+                seen["system"] = body.get("system", "")
+                out = json.dumps({
+                    "model": body.get("model", "claude-sonnet-4-6"),
+                    "content": [{"type": "text", "text": "한국 지역소멸과 수도권 격차를 실측과 추정으로 구분해 설명합니다."}],
+                }).encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(out)))
+                self.end_headers()
+                self.wfile.write(out)
+
+        fake_srv = HTTPServer(("127.0.0.1", 0), FakeClaudeHandler)
+        fake_port = fake_srv.server_address[1]
+        t = threading.Thread(target=fake_srv.serve_forever, daemon=True)
+        t.start()
+
+        proc = None
+        old_key = os.environ.get("ANTHROPIC_API_KEY")
+        os.environ["ANTHROPIC_API_KEY"] = secret_key
+        try:
+            proc, host, port, _ = self._spawn([
+                "--profile", "rtx5080-dev",
+                "--backend", "numpy",
+                "--synthetic", "2x2",
+                "--agents", "120",
+                "--host", "127.0.0.1",
+                "--port", "0",
+                "--oracle-provider", "anthropic",
+                "--oracle-url", f"http://127.0.0.1:{fake_port}/v1/messages",
+                "--oracle-model", "claude-sonnet-4-6",
+            ])
+
+            code, _, ctx = _http_req(f"http://{host}:{port}/api/context")
+            self.assertEqual(code, 200)
+            self.assertTrue(ctx["ok"])
+            self.assertEqual(ctx["oracle"]["provider"], "claude")
+            self.assertTrue(ctx["oracle"]["upstream_configured"])
+            self.assertNotIn(secret_key, json.dumps(ctx))
+
+            code, _, stats = _http_req(f"http://{host}:{port}/api/stats")
+            self.assertEqual(code, 200)
+            self.assertNotIn(secret_key, json.dumps(stats))
+
+            code, _, res = _http_req(
+                f"http://{host}:{port}/api/oracle",
+                method="POST",
+                body={"prompt": "한국의 핵심 구조 문제를 짚어 줘", "scope": "nation"},
+            )
+            self.assertEqual(code, 200)
+            self.assertTrue(res["ok"])
+            self.assertEqual(res["provider"], "claude")
+            self.assertIn("실측과 추정", res["reply"])
+            self.assertEqual(seen.get("api_key"), secret_key)
+            self.assertNotIn(secret_key, json.dumps(res))
+        finally:
+            if old_key is None:
+                os.environ.pop("ANTHROPIC_API_KEY", None)
+            else:
+                os.environ["ANTHROPIC_API_KEY"] = old_key
+            self._close(proc)
+            fake_srv.shutdown()
+            fake_srv.server_close()
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -86,6 +86,55 @@ export const TEMP_SEA = { w: 8, s: 23 };
 export const seasonByTemp = t => t < TEMP_SEA.w ? 'w' : t >= TEMP_SEA.s ? 's' : 'm';
 const liveFeels = () => { const W = globalThis.__game?.weather; return W?.liveOn || W?.climOn ? W.feelsC : null; };
 
+// 각 열은 같은 사람이 날씨에 따라 고르는 세 벌의 상의다. 진한 남색 코트는
+// 간절기의 청록 재킷과 여름의 옥스퍼드 셔츠로 이어진다. 값과 비중은 연출용 추정.
+// 첫 두 줄은 출근복과 일상복 공용, 마지막 줄은 채도가 높은 나들이 옷이다.
+const swatches = s => s.split(' ').map(x => '#' + x);
+const layers = {
+  w: swatches('1e2b42 464958 303330 6b493e 45546d 595143 214e50 753046 735a78 6e8682 883f34 3d5a82 835647 39533e a098ac 263648 b0bdc9 586b82 376d73 8a926c 87705c 962f48 a57829 405fa4 27706a 9a4d30 785399 e2e5e3'),
+  m: swatches('2e5361 485c78 35343b 937768 505771 6d6359 287879 9c4d62 876e98 91ada0 a34839 40709d 874b48 586e52 b6b4cd 305282 cbdce8 6e95a7 42948f 93a16e 948575 b6405c c69233 497bd2 358673 b75b37 956cc1 f1f1e8'),
+  s: swatches('a1c8e3 627d9b 34425a b5c7d1 8182ae f1f2ee 8ed1c9 b75873 b3a5cd a8d3b4 a4404a 76a7d7 934349 648966 d6d8ed 376ba4 e8eef2 96bdcb 569f95 91ab76 9aa0aa d55371 dba735 638de2 48ac9c d06045 a689cf f9f8ee')
+};
+const trousers = swatches('212329 303b50 554840 5a626c 393b40 3d5773 314369 626546 726453 7e8ea2 687c94 dfe0db 9b9fa3');
+const twoPiece = swatches('1c2537 333c4d 423c42 4b535c 393a34 5e4741 3f5454 4f4a63');
+// 겨울 겉옷 (추정): 체감 8도 아래 거리에서는 윗옷 색이 아니라 패딩, 코트 색이 보인다. 서울 겨울 거리는 검정 겉옷이 절반쯤이고
+// 나머지도 회색, 남색, 베이지, 아이보리, 카키가 대부분이다 (공개 통계가 없어 거리 관찰에 맞춘 추정값, 실측 아님).
+// 한 색(hex)이 화면을 덮지 않게 검정은 네 가지 농도로 나눈다. [색, 비중]
+const PUFF = [['#17181b', 13], ['#1f2023', 13], ['#121316', 11], ['#25272c', 11], ['#3a3d43', 7], ['#1c2740', 7], ['#eceae6', 8], ['#9a917f', 5], ['#4d4f3c', 7], ['#8d9095', 6], ['#d6d8d6', 3], ['#5d2c33', 2], ['#3f5f8e', 2], ['#a9b7c6', 3]];
+const COAT = [['#18191c', 12], ['#202124', 12], ['#26282d', 11], ['#33363c', 11], ['#1c2740', 11], ['#8a7557', 11], ['#9b927f', 7], ['#6c6f75', 8], ['#4f3b2e', 6], ['#e8e7e3', 5], ['#4a4b3a', 3], ['#5d2c33', 2]];
+// 패딩 몫 (추정): 아이와 청년 75%, 어르신과 현장 일 60%. 제 색 옷을 그대로 입는 사람 8%.
+// 단순화: 직장인 체형은 윗옷 꼴이 정장 재킷뿐이라 패딩을 입히지 않고 모두 코트 색으로 둔다 (실제로는 정장 위 패딩도 흔하다)
+const PUFF_P = { child: .75, youth: .75, office: 0, senior: .6, worker: .6 }, OWN_P = .08;
+// 치마 아래 스타킹, 레깅스 색 (추정: 겨울 맨다리는 드물다고 보고 모두 검정 계열 한 색)
+export const TIGHTS = '#1d1d21';
+export const isDark = hex => { const n = parseInt(String(hex).slice(1), 16); return (n >> 16 & 255) * .21 + (n >> 8 & 255) * .72 + (n & 255) * .07 < 70; };
+function dress(look, id, group, season) {
+  const r = rng(hashOf('closet:' + id)), pick = a => a[Math.floor(r()*a.length)];
+  const office = group === 'office', young = group === 'youth' || group === 'child';
+  // A separate stream keeps the face, age, glasses and body unchanged.
+  const full = office && r() < .24;
+  const high = r() < (young ? .43 : office ? .09 : .23);
+  const k = high ? 21 + Math.floor(r()*7) : Math.floor(r()*21);
+  const top = full ? pick(twoPiece) : layers[season][k];
+  const light = k === 16 || k === 27 || season === 's' && [0,3,5,6,8,9,11,14,17].includes(k);
+  const bottoms = light ? '0123456678' : office ? '012344678bc' : '0123456789abc';
+  const bottom = full ? top : trousers[parseInt(pick(bottoms),16)];
+  let trim = '';
+  if (office) trim = pick(['','','','pin','check']);
+  else if (group === 'senior' && look.sex === 'm') trim = r() < .38 ? 'check' : '';
+  else if (group !== 'worker') {
+    const varsity = young && look.sex === 'm' && !light && season !== 's';
+    trim = pick(['','','',light ? 'stripe' : 'track', varsity ? 'varsity' : 'argyle', varsity ? 'varsity' : '']);
+  }
+  if (season === 'w') {
+    // 옷장과 다른 난수 줄기: 봄가을, 여름 옷과 얼굴은 그대로다
+    const c = rng(hashOf('coat:' + id)), own = c() < OWN_P, puff = c() < (PUFF_P[group] ?? .6), outer = own ? top : pickW(c, puff ? PUFF : COAT);
+    // 패딩은 누빔 무늬, 코트는 직장인과 어르신의 체크만 남긴다 (트랙 줄, 아가일, 배색 점퍼는 겉옷 아래에 가려진다)
+    return { ...look, top: outer, bottom, formal: false, trim: puff ? 'puffer' : trim === 'check' || trim === 'pin' ? trim : '', outer: puff ? 'puffer' : 'coat' };
+  }
+  return { ...look, top, bottom, formal:full, trim };
+}
+
 /**
  * 시민 한 명의 겉모습. c: { uuid, age, sex('남자'|'여자'|'m'|'f'), occupation? }, o: { month, formal }
  * formal(정장 차림 체형)이면 위아래를 같은 정장색으로 맞춘다.
@@ -99,7 +148,8 @@ export function citizenLook(c, o = {}) {
   const glasses = r() < glassesRate(age) ? (r() < .55 ? 'square' : 'round') : null;
   // 새 항목은 뒤에서 뽑는다(앞의 값들이 예전과 같게)
   const bw = buildOf(r, sex, age), bd = beardOf(r, sex, age);
-  return { sex, age, skin, hair, top, bottom, glasses, formal, bw, bd };
+  const look = { sex, age, skin, hair, top, bottom, glasses, formal, bw, bd };
+  return o.street ? dress(look, c.uuid, o.street, sea) : look;
 }
 
 /** 겉모습 → 아바타 꾸미기 값(colors, acc). base 프로필에 덮어쓴다 */
@@ -131,7 +181,7 @@ const AGE_OF = { child: 9, youth: 26, office: 40, senior: 71, worker: 46 };
 /** 시민 n(없으면 해시 hs0)의 체형 arch에 맞는 겉모습. 성별은 체형을 따른다(길에서 보이는 몸과 늘 같게) */
 export function archLook(n, arch, hs0 = 0) {
   const k = String(arch || '').replace('kr-', ''), b = k.split('-')[0], f = /-f$|girl/.test(k);
-  return citizenLook({ uuid: n?.uuid || 'h' + hs0, age: n?.age ?? AGE_OF[b] ?? 35, sex: f ? 'f' : 'm' }, { formal: b === 'office' });
+  return citizenLook({ uuid: n?.streetId || n?.uuid || 'h' + hs0, age: n?.age ?? AGE_OF[b] ?? 35, sex: f ? 'f' : 'm' }, { formal: b === 'office', street:b });
 }
 // 일상 표정은 눈꼬리와 눈썹 곡선을 함께 고른다. 윙크 등은 직접 선택한 경우에만 쓴다.
 export function portraitFeatures(r) {
@@ -147,7 +197,7 @@ export function archAvatar(n, arch, extra = {}, look = archLook(n, arch), seed =
   const P = ARCH[arch] || ARCH['kr-youth-m'];
   // 얼굴을 아이디에 묶어 계절이나 옷이 달라져도 유지한다.
   return toAvatar(look, { body: P[0], head: P[1], top: P[2], legs: P[3], feet: P[4],
-    ...portraitFeatures(rng(hashOf(n?.uuid || 'h' + seed))), ...extra });
+    ...(look.trim && { trim:look.trim }), ...portraitFeatures(rng(hashOf(n?.streetId || n?.uuid || 'h' + seed))), ...extra });
 }
 
 // 8차 사이즈코리아 20~30대 평균을 반올림한 기준 키(m). 꾸미기 높이 한 단계는 4%다.

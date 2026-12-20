@@ -1,5 +1,35 @@
 // 번들 밖 모듈(public/app-ext): src 의 같은 이름 파일(번들 안, 작음)이 자료(JSON) 받기 J 와 의존성을 넘겨 make 를 부르고 같은 이름으로 내보냄(게임은 URL, node 는 파일 경로로 불러옴)
 // 서울 도시철도 1~9호선 + 신분당선 50개 주요역 네트워크 & S-Map 지하 승강장 Cutaway 투시
+// Show the number at the same point as its entrance canopy. Extra exits
+// can belong to a station outside the visible circle. Never move a badge
+// to avoid another marker, keep the nearer one readable.
+export function drawExitNumbers(g, pt, radius, boxes, compact, stations, exits) {
+  const size = compact ? 23 : 17, points = [];
+  function add(x, z, e) {
+    if (!e?.[3]) return;
+    const [u,v] = pt(x,z), d = Math.hypot(u-radius,v-radius);
+    if (d < radius-size-8) points.push({u,v,d,number:e[3]});
+  }
+  for (const s of stations) add(s.exitX,s.exitZ,s.exits?.[0]);
+  for (const x of exits) add(x.x,x.z,x.e);
+  points.sort((a,b) => a.d-b.d);
+  g.save();
+  g.font = '800 ' + (compact ? 33 : 24) + 'px system-ui';
+  g.textBaseline = 'middle';
+  g.textAlign = 'center';
+  let left = compact ? 3 : 5;
+  for (const {u,v,number} of points) {
+    if (boxes.some(([x,y,w,h]) => Math.abs(u-x)<size+3+w && Math.abs(v-y)<size+3+h)) continue;
+    boxes.push([u,v,size+3,size+3]);
+    g.beginPath(); g.arc(u,v,size,0,Math.PI*2);
+    g.fillStyle = '#ffda55'; g.fill();
+    g.strokeStyle = '#253248'; g.lineWidth = 2.5; g.stroke();
+    g.fillStyle = '#162033'; g.fillText(number,u,v+1,2*size-5);
+    if (!--left) break;
+  }
+  g.restore();
+}
+
 export default function make(__lib) {
 const { THREE, mergeGeometries, SEOUL_ORIGIN, pip, quadsOf, fmt, segProj, getSh, colGeo, mkCv, mkEl, n3, matchKorean, J } = __lib;
 
@@ -55,12 +85,15 @@ function makeBadgeTex() {
   return cTex(cv);
 }
 
-function createSubwaySystem({ scene, origin = SEOUL_ORIGIN, heightAt, sampleTerrainPair, mapRoads = null, mapW = null, streamer = null, onTeleport, onToast, stationsRaw = [] }) {
+function createSubwaySystem({ scene, isDriving, origin = SEOUL_ORIGIN, heightAt, sampleTerrainPair, mapRoads = null, mapW = null, streamer = null, onTeleport, onToast, stationsRaw = [] }) {
   let O = origin || SEOUL_ORIGIN;
   const SUB = getSh().ui.sub, SI = SUB.id, M = META, { geo: MG, sh: SH, banner: MB } = M, hAt = (x, z, fb = 0) => (heightAt ? heightAt(x, z) : fb);
   const root = Object.assign(new THREE.Group(), { name: SI[13] }); scene.add(root);
   if (!Array.isArray(stationsRaw)) { SEOUL_METRO_LINES = stationsRaw.lines || {}; LINE_ROUTES = stationsRaw.routes || {}; LINE_LINKS = stationsRaw.links || {}; stationsRaw = stationsRaw.stations || []; }
-  const stations = stationsRaw.map((s, i) => ({ ...s, _i: i, x: 0, y: 0, z: 0, exitX: 0, exitZ: 0, exitYaw: 0, totemX: 0, totemY: 0, totemZ: 0, spawnX: 0, spawnZ: 0, _cs: 0, _ns: [], primaryColor: SEOUL_METRO_LINES[s.lines[0]]?.color || REGIONAL_METRO_LINES[s.lines[0]]?.color || SI[16] }));
+  // Templates add 역. Keep the official name and ID for route lookup.
+  const stations = stationsRaw.map((s, i) => ({ ...s,
+    labelName: s.id === 'seoul-stn' && s.name === '서울역' ? '서울' : s.name,
+    _i: i, x: 0, y: 0, z: 0, exitX: 0, exitZ: 0, exitYaw: 0, totemX: 0, totemY: 0, totemZ: 0, spawnX: 0, spawnZ: 0, _cs: 0, _ns: [], primaryColor: SEOUL_METRO_LINES[s.lines[0]]?.color || REGIONAL_METRO_LINES[s.lines[0]]?.color || SI[16] }));
 
   const uN = { value: 0 }, lCol = (l, fb = SI[17]) => SEOUL_METRO_LINES[l]?.color || REGIONAL_METRO_LINES[l]?.color || fb;
   const wM = (m, v, f, k, ex) => { m.onBeforeCompile = s => { s.uniforms.uNight = uN; ex && Object.assign(s.uniforms, ex); s.vertexShader = pSh(s.vertexShader, v); s.fragmentShader = pSh(s.fragmentShader, f); }; m.customProgramCacheKey = () => k; return m; };
@@ -88,7 +121,7 @@ function createSubwaySystem({ scene, origin = SEOUL_ORIGIN, heightAt, sampleTerr
     });
     const t0 = x + 46 + (n - 1) * sp + r, mw = x + 404 - t0, nm = s.name.endsWith('역') ? s.name : s.name + '역';
     fTx(nm, t0, y + 36, nm.length > 6 ? 22 : 28, '#fff', 'left', mw);
-    fTx(s.id.replace(/-/g, ' ').toUpperCase(), t0, y + 62, 13, '#cde', 'left', mw);
+    if (s.signEn) fTx(s.signEn, t0, y + 62, 16, '#cde', 'left', mw);
     fc.fillStyle = '#013'; fc.beginPath(); fc.roundRect(x + 412, y + 17, 88, 56, 7); fc.fill(); fc.strokeStyle = '#fd0'; fc.stroke();
     fTx('출구', x + 478, y + 36, 15, '#fff'); fTx('EXIT', x + 478, y + 56, 10, '#fd0');
     fc.setTransform(1, 0, 0, 1, 0, 0);
@@ -149,7 +182,12 @@ function createSubwaySystem({ scene, origin = SEOUL_ORIGIN, heightAt, sampleTerr
     // of projecting every candidate against the whole block.
     const roads = mapped ? segs.filter(s => segProj(x,z,s.ax,s.az,s.bx,s.bz)[3] <= (30 + s.w * .5) ** 2) : segs;
     const probes = yaw => M.rPts.map(([a,b,p]) => [Ms(yaw)*a+Mc(yaw)*b,Mc(yaw)*a-Ms(yaw)*b,p]);
+    const scale = st.exits?.[0]?.[4] || 1;
     const fixed = mapped && probes(mapped[2]);
+    if (fixed && scale !== 1) {
+      for (const row of fixed) for (let i = 0; i < 3; i++) row[i] *= scale;
+      for (const [a,p] of [[0,1.8],[-3.8,1.5],[-3.2,.5]]) fixed.push([Ms(mapped[2])*a, Mc(mapped[2])*a, p]);
+    }
     const bld = [];
     const clr = ([cx, cz, yaw], useLaneWidth = false) => {
       const dx = Ms(yaw), dz = Mc(yaw), rx = dz, rz = -dx, tx = cx - dx * 3.8, tz = cz - dz * 3.8;
@@ -209,18 +247,23 @@ function createSubwaySystem({ scene, origin = SEOUL_ORIGIN, heightAt, sampleTerr
     setEx(st, ...(cands.find(p => clr(p)) || cands[0] || [st.x + 5, st.z + 3, 0]));
   }
   // 추가 출구는 플레이어 900 m 안의 것만 인스턴스 앞쪽 칸에 모아 그린다(전 역 약 1천 개, 멀리 있는 것은 그리지 않음)
-  let xN = [], xP = null, SL = stations, XB = NS;
-  const upX = (x, k) => { x.k = k; _q.setFromAxisAngle(_yA, x.yw); _m4.compose(_p.set(x.x, x.y, x.z), _q, _s); canI.setMatrixAt(XB + k, _m4); glI.setMatrixAt(XB + k, _m4); _c.setStyle(x.s.primaryColor, THREE.SRGBColorSpace); canI.setColorAt(XB + k, _c); aI.array[XB + k] = x.s._c ?? BL; aN.array[XB + k] = noOf(x.e); };
+  const links = XE.filter(x => x.e[4] === 0);
+  let xN = [], mapExits = links, xP = null, SL = stations, XB = NS;
+  // Optional plan scale for a bounded vestibule on a narrow pavement.
+  const plan = new THREE.Vector3(), sizeOf = e => { const f = e?.[4] || 1; return plan.set(f, 1, f); };
+  const upX = (x, k) => { x.k = k; _q.setFromAxisAngle(_yA, x.yw); _m4.compose(_p.set(x.x, x.y, x.z), _q, sizeOf(x.e)); canI.setMatrixAt(XB + k, _m4); glI.setMatrixAt(XB + k, _m4); _c.setStyle(x.s.primaryColor, THREE.SRGBColorSpace); canI.setColorAt(XB + k, _c); aI.array[XB + k] = x.s._c ?? BL; aN.array[XB + k] = noOf(x.e); };
   const syncX = pos => {
     if (pos) xP = { x: pos.x, z: pos.z }; if (!xP) return false;
-    const nn = []; for (const x of XE) if (Mh(x.x - xP.x, x.z - xP.z) < 900) nn.push(x);
+    const nn = []; for (const x of XE) if (x.e[4] !== 0 && Mh(x.x - xP.x, x.z - xP.z) < 900) nn.push(x);
+    if (!nn.length) mapExits = links;
     if (nn.length === xN.length && nn.every((x, k) => x === xN[k])) return false;
-    xN = nn; nn.forEach((x, k) => { x.y = hAt(x.x, x.z); upX(x, k); }); canI.count = glI.count = XB + nn.length; aI.needsUpdate = aN.needsUpdate = true; return true;
+    mapExits = nn.concat(links);
+    xN = nn; nn.forEach((x, k) => { x.y = hAt(x.x, x.z); upX(x, k); }); canI.count = glI.count = XB + nn.length; aI.needsUpdate = aN.needsUpdate = canI.instanceColor.needsUpdate = true; return true;
   };
 
   const upInst = st => {
     const j = st._slot ?? st._i; if (j < 0) return;
-    _q.setFromAxisAngle(_yA, st.exitYaw); _m4.compose(_p.set(st.exitX, st.y, st.exitZ), _q, _s);
+    _q.setFromAxisAngle(_yA, st.exitYaw); _m4.compose(_p.set(st.exitX, st.y, st.exitZ), _q, sizeOf(st.exits?.[0]));
     canI.setMatrixAt(j, _m4); glI.setMatrixAt(j, _m4);
     _c.setStyle(st.primaryColor, THREE.SRGBColorSpace); canI.setColorAt(j, _c);
     _m4.compose(_p.set(st.totemX, st.totemY, st.totemZ), _q, _s);
@@ -247,15 +290,30 @@ function createSubwaySystem({ scene, origin = SEOUL_ORIGIN, heightAt, sampleTerr
       s._exit = s.exits?.length ? exXZ(s.exits[0]) : null;
       s._rx = s._exit?.[0] ?? s.x; s._rz = s._exit?.[1] ?? s.z;
     }
+    // Index the projected main exits. Keep station slots
+    // and each exit's road order stable, including ties when snapping.
+    const byX = stations.filter(s => Number.isFinite(s._rx) && Number.isFinite(s._rz)).sort((a,b) => a._rx - b._rx);
+    function firstAt(x) {
+      let lo = 0, hi = byX.length;
+      while (lo < hi) {
+        const mid = (lo + hi) >>> 1;
+        if (byX[mid]._rx < x) lo = mid + 1;
+        else hi = mid;
+      }
+      return lo;
+    }
     for (let j = 0; j < (mapRoads?.length || 0); j++) {
       const r = mapRoads[j], c = r[0], w = r[1]; if (c > 4 || c === 8 || r.length < 6) continue;
       let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
       for (let i = 2; i + 1 < r.length; i += 2) { x0 = Mn(x0, r[i]); x1 = Mx(x1, r[i]); z0 = Mn(z0, r[i + 1]); z1 = Mx(z1, r[i + 1]); }
-      for (const s of stations) if (s._rx >= x0 - 105 && s._rx <= x1 + 105 && s._rz >= z0 - 105 && s._rz <= z1 + 105)
+      for (let k = firstAt(x0 - 105); k < byX.length && byX[k]._rx <= x1 + 105; k++) {
+        const s = byX[k];
+        if (s._rz < z0 - 105 || s._rz > z1 + 105) continue;
         for (let i = 2; i + 3 < r.length; i += 2) {
           const ax = r[i], az = r[i + 1], bx = r[i + 2], bz = r[i + 3];
           if (Mn(ax, bx) <= s._rx + 95 && Mx(ax, bx) >= s._rx - 95 && Mn(az, bz) <= s._rz + 95 && Mx(az, bz) >= s._rz - 95) s._ns.push({ c, w, ax, az, bx, bz, laneW: mapW?.[j] });
         }
+      }
     }
     for (const s of stations) { snapSt(s, 0); s.y = hAt(s.exitX, s.exitZ); s.totemY = hAt(s.totemX, s.totemZ, s.y); upInst(s); }
     for (const x of XE) [x.x, x.z, x.yw] = exXZ(x.e); xN = []; canI.count = glI.count = XB; syncX();
@@ -276,6 +334,82 @@ function createSubwaySystem({ scene, origin = SEOUL_ORIGIN, heightAt, sampleTerr
     if (ch) insts.forEach(m => { m.instanceMatrix.needsUpdate = true; }); return ch;
   }
   projectAll(O);
+
+  // 지상 2km 안 출구 중 화면에 닿는 것만 GPU로 넘긴다. 캐노피와 유리, 기둥과
+  // 배지는 한 쌍이다. 제자리 회전만 하므로 네 모서리와 부속을 모두 포함한 구로 검사한다.
+  const frustum = new THREE.Frustum(), view = new THREE.Matrix4(), bound = new THREE.Sphere();
+  function groupView(a, b, fields) {
+    const slots = new Uint32Array(a.instanceMatrix.count);
+    const attrs = [a.instanceMatrix, b.instanceMatrix, a.instanceColor, b.instanceColor, ...fields].filter(Boolean).map(attr => ({
+      attr, src: attr.array, dst: new Float32Array(attr.array.length), version: -1,
+    }));
+    const radius = Mx(...[a.geometry, b.geometry].map(g => g.boundingSphere.radius + g.boundingSphere.center.length())) + .1;
+    let size = -1, total = -1;
+    return {
+      draw(cull) {
+        if (!a.visible && !b.visible) return;
+        const mat = a.instanceMatrix.array;
+        total = a.count;
+        let n = 0, changed = false;
+        bound.radius = radius;
+        for (let i = 0; i < total; i++) {
+          if (cull) {
+            bound.center.fromArray(mat, i * 16 + 12);
+            if (!frustum.intersectsSphere(bound)) continue;
+          }
+          if (slots[n] !== i) changed = true;
+          slots[n++] = i;
+        }
+        changed ||= size !== n;
+        a.count = b.count = size = n;
+        if (!n) return;
+        for (let k = 0; k < attrs.length; k++) {
+          const data = attrs[k], { attr, src, dst } = data;
+          attr.array = dst;
+          if (!changed && data.version === attr.version) continue;
+          const step = attr.itemSize;
+          for (let i = 0, t = 0; i < n; i++) {
+            const from = slots[i] * step;
+            for (let j = 0; j < step; j++) dst[t++] = src[from + j];
+          }
+          attr.clearUpdateRanges();
+          attr.addUpdateRange(0, n * step);
+          attr.needsUpdate = true;
+          data.version = attr.version;
+        }
+      },
+      restore() {
+        if (total < 0) return;
+        for (let i = 0; i < attrs.length; i++) attrs[i].attr.array = attrs[i].src;
+        a.count = b.count = total;
+        total = -1;
+      },
+    };
+  }
+  const covers = groupView(canI, glI, [aI, aN]), markers = groupView(totI, bdgI, [aT]);
+  // 물체 콜백에서는 정점 업로드가 이미 끝난다. 장면 그리기 동안만 배열을
+  // 교체하고 차량 충돌, 지면 높이와 출구 번호 갱신에는 역 전체를 남긴다.
+  const before = scene.onBeforeRender, after = scene.onAfterRender;
+  let disposed = false;
+  function prepare(renderer, s, camera) {
+    before.apply(this, arguments);
+    if (disposed || !root.visible) return;
+    const cull = camera.isCamera && !camera.isArrayCamera;
+    if (cull) frustum.setFromProjectionMatrix(view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(root.matrixWorld));
+    covers.draw(cull); markers.draw(cull);
+  }
+  function restore() {
+    covers.restore(); markers.restore();
+    after.apply(this, arguments);
+  }
+  scene.onBeforeRender = prepare; scene.onAfterRender = restore;
+  function detach() {
+    disposed = true;
+    covers.restore(); markers.restore();
+    if (scene.onBeforeRender === prepare) scene.onBeforeRender = before;
+    if (scene.onAfterRender === restore) scene.onAfterRender = after;
+  }
+
 
   const pGrp = Object.assign(new THREE.Group(), { name: SI[14], visible: false }), mkMsh = (g, m, r) => Object.assign(new THREE.Mesh(g, m), { renderOrder: r });
   const pG = mBoxes(MG.platform), pM = bm({ vertexColors: true, transparent: true, opacity: .92 });
@@ -301,7 +435,7 @@ function createSubwaySystem({ scene, origin = SEOUL_ORIGIN, heightAt, sampleTerr
     if (cutOn && actSt) {
       actSt.y = hAt(actSt.x, actSt.z, actSt.y); pGrp.position.set(actSt.x, actSt.y - 9.2, actSt.z);
       tM.color.setStyle(actSt.primaryColor).lerp(_c.setHex(0xffffff), .62); trT = 0; tMesh.position.z = -32; paintB(actSt);
-      onToast?.(fmt(M.toastOn, { n: actSt.name, d: actSt.depth }));
+      onToast?.(fmt(M.toastOn, { n: actSt.labelName ?? actSt.name, d: actSt.depth }));
     } else if (!cutOn) onToast?.(M.toastOff);
     return cutOn;
   }
@@ -313,22 +447,56 @@ function createSubwaySystem({ scene, origin = SEOUL_ORIGIN, heightAt, sampleTerr
     if (sxK !== sxV || SX.length !== n * 4) { sxK = sxV; if (SX.length !== n * 4) SX = new Float64Array(n * 4); for (let i = 0; i < n; i++) { const s = stations[i]; SX[i * 4] = s.x; SX[i * 4 + 1] = s.z; SX[i * 4 + 2] = s.exitX ?? NaN; SX[i * 4 + 3] = s.exitZ ?? NaN; } }
     let b = -1, bd = md * md;
     for (let i = 0, o = 0; i < n; i++, o += 4) { const ax = SX[o] - x, az = SX[o + 1] - z, ex = SX[o + 2] - x, ez = SX[o + 3] - z, d = Mn(ax * ax + az * az, ex * ex + ez * ez); if (d < bd) { bd = d; b = i; } }
+    // The nearby instanced exits also lead to their station, even when the
+    // primary entrance is across the railway or several blocks away.
+    for (const e of mapExits) {
+      const d = (e.x - x) ** 2 + (e.z - z) ** 2;
+      if (d < bd) { bd = d; b = e.s._i; }
+    }
     nsD = Msq(bd); return b < 0 ? null : stations[b];
   };
   const getNearestStation = (x, z, md = Infinity) => { const b = nearestSt(x, z, md); return b ? { station: b, dist: nsD } : null; };
 
-  const prEl = mkEl('div', { id: SI[0], onclick: () => (cutOn ? toggleCutawayPlatform(false) : nearSt && toggleCutawayPlatform(nearSt)) }, D.body); prEl.style.display = 'none';
+  const local = s => globalThis.__i18n?.tr?.(s) ?? s;
+  const stationName = st => fmt(local('{n}역'), { n: st.labelName });
+  const lineNames = st => st.lines.map(lineLbl).join(', ');
+  const platformLabel = () => local(cutOn ? '승강장 닫기' : '승강장 보기');
+  const togglePlatform = () => toggleCutawayPlatform(cutOn ? false : nearSt);
+  const prEl = mkEl('div', { id: SI[0] }, D.body);
+  prEl.style.display = 'none';
   const mEl = mkEl('div', { id: SI[1], innerHTML: M.modalHtml }, D.body);
   const $ = s => mEl.querySelector(s), lBar = $(SI[2]), svgE = $(SI[3]), lstE = $(SI[4]);
-  $(SI[5]).onclick = () => toggleModal(false); $(SI[6]).onclick = () => { toggleModal(false); toggleCutawayPlatform(actSt); };
+  const closeBtn = $(SI[5]), platformBtn = $(SI[6]);
+  closeBtn.onclick = () => toggleModal(false);
+  platformBtn.onclick = () => {
+    toggleModal(false);
+    toggleCutawayPlatform(cutOn ? false : nearD < 45 ? nearSt : actSt);
+  };
+  function showPrompt(st, compact, touch) {
+    if (!compact) {
+      prEl.onclick = togglePlatform;
+      prEl.textContent = fmt(META[touch ? 'promptT' : 'prompt'], { n: st.labelName, ls: st.lines.map(lineLbl).join(',') });
+      return;
+    }
+    prEl.onclick = null;
+    prEl.textContent = '';
+    const name = stationName(st);
+    const platform = mkEl('button', { type: 'button', textContent: name, onclick: togglePlatform }, prEl);
+    platform.title = name + ' (' + lineNames(st) + ') ' + platformLabel();
+    platform.setAttribute('aria-label', platform.title);
+    const map = mkEl('button', { type: 'button', onclick: () => toggleModal(true) }, prEl);
+    mkEl('kbd', { textContent: 'U' }, map);
+    mkEl('span', { textContent: local('노선도') }, map);
+  }
   mEl.onclick = e => { if (e.target === mEl) toggleModal(false); };
   const sInp = mkEl('input', { className: SI[7], placeholder: M.searchPh, oninput: () => { sQ = sInp.value; renderM(); } });
   const stByN = n => stations.find(s => s.name === n || s.id === n);
   function rideTo(tg, cut = false) {
     const st = typeof tg === 'string' ? stByN(tg) : tg; if (!st) return null; actSt = st; st.y = hAt(st.exitX, st.exitZ, st.y);
     onTeleport?.(st.spawnX, st.spawnZ, st);
+    globalThis.__koopSfx?.cue?.('subway_arrive', .55); // 열차 도착과 문 열림(public/sfx, 효과음을 켰을 때만)
     if (cut) toggleCutawayPlatform(st); else if (cutOn) { pGrp.position.set(st.x, st.y - 9.2, st.z); paintB(st); }
-    onToast?.(fmt(M.toastRide, { l: SEOUL_METRO_LINES[st.lines[0]]?.name || '지하철', n: st.name, gu: st.gu }));
+    onToast?.(fmt(M.toastRide, { l: SEOUL_METRO_LINES[st.lines[0]]?.name || '지하철', n: st.labelName ?? st.name, gu: st.gu }));
     if (mOpen) toggleModal(false); return st;
   }
   const pills = () => {
@@ -337,6 +505,36 @@ function createSubwaySystem({ scene, origin = SEOUL_ORIGIN, heightAt, sampleTerr
       mkEl('button', { className: SI[8] + (selL === ln.id ? ' on' : ''), textContent: ln.name, onclick: () => { selL = ln.id; pills(); renderM(); } }, lBar).style.background = ln.color;
     lBar.appendChild(sInp);
   };
+  const mapWrap = svgE.parentElement;
+  const focusStation = mkEl('div', {className:'sm-focus'}, mapWrap);
+  const mapTools = mkEl('div', {className:'sm-controls'}, mapWrap);
+  let zoom = 1, chosen = null;
+  function frameStation() {
+    const dot = svgE.querySelector('[data-stn].chosen');
+    const w = 560 / zoom, h = 440 / zoom;
+    const x = dot ? +dot.getAttribute('cx') : 280, y = dot ? +dot.getAttribute('cy') : 220;
+    svgE.setAttribute('viewBox', [Math.max(0,Math.min(560-w,x-w/2)),Math.max(0,Math.min(440-h,y-h/2)),w,h].join(' '));
+  }
+  for (const [label, scale] of [['확대',2],['축소',.5],['전체',0]]) {
+    mkEl('button',{type:'button',textContent:label,onclick:()=>{
+      zoom = scale ? Math.min(8, Math.max(1,zoom*scale)) : 1;
+      frameStation();
+    }},mapTools);
+  }
+  function highlight(s, scroll) {
+    chosen = s;
+    for (const node of mEl.querySelectorAll('.chosen')) node.classList.remove('chosen');
+    focusStation.textContent = s ? stationName(s) + '　' + lineNames(s) : local('검색 결과가 없습니다');
+    if (s) {
+      const row = [...lstE.children].find(el=>el.dataset.station===s.id);
+      row?.classList.add('chosen');
+      if (row && scroll) lstE.scrollTop += row.getBoundingClientRect().top - lstE.getBoundingClientRect().top;
+      for (const dot of svgE.querySelectorAll(SI[10])) {
+        if (dot.getAttribute(SI[20])===s.id) dot.classList.add('chosen');
+      }
+    }
+    frameStation();
+  }
   function renderM() {
     const mp = M.map, sx = lo => mp[0] + (lo - mp[1]) / mp[2] * mp[3], sy = la => mp[4] - (la - mp[5]) / mp[6] * mp[7];
     let svg = fmt(M.svgRiver, { y0: sy(mp[8]), y1: sy(mp[9]), y2: sy(mp[10]), y3: sy(mp[11]) });
@@ -346,20 +544,52 @@ function createSubwaySystem({ scene, origin = SEOUL_ORIGIN, heightAt, sampleTerr
       const pts = ns.map(stByN).filter(Boolean).map(s => `${sx(s.lon).toFixed(1)},${sy(s.lat).toFixed(1)}`);
       if (pts.length >= 2) svg += fmt(M.svgLine, { pts: pts.join(' '), c: lCol(lid, '#fff'), w: selL === lid ? 4.2 : 2.6 });
     }
-    const flt = stations.filter(s => (selL === 'ALL' || s.lines.includes(selL)) && matchKorean(`${s.name}역 ${s.gu} ${s.lines.join(' ')}`, sQ)), fSet = new Set(flt.map(s => s.id));
+    const flt = stations.filter(s => (selL === 'ALL' || s.lines.includes(selL)) && matchKorean(`${s.labelName}역 ${s.gu} ${s.lines.join(' ')}`, sQ)), fSet = new Set(flt.map(s => s.id));
     for (const s of stations) {
       const a = fSet.has(s.id), cx = sx(s.lon).toFixed(1), cy = sy(s.lat).toFixed(1);
       if (nearSt?.id === s.id) svg += fmt(M.svgRing, { cx, cy });
-      svg += fmt(M.svgNode, { id: s.id, cx, cy, r: s.lines.length > 1 ? 5.2 : 3.8, fill: a ? SI[19] : SI[18], st: s.primaryColor, op: a ? 1 : .25, n: s.name, gu: s.gu });
+      svg += fmt(M.svgNode, { id: s.id, cx, cy, r: s.lines.length > 1 ? 5.2 : 3.8, fill: a ? SI[19] : SI[18], st: s.primaryColor, op: a ? 1 : .25, n: s.labelName, gu: s.gu });
     }
-    svgE.innerHTML = svg; svgE.querySelectorAll(SI[10]).forEach(e => { e.onclick = () => rideTo(e.getAttribute(SI[20])); });
+    svgE.innerHTML = svg;
+    svgE.querySelectorAll(SI[10]).forEach(e => {
+      e.onclick = () => {
+        const stop = stByN(e.getAttribute(SI[20]));
+        if (stop && fSet.has(stop.id)) highlight(stop, true);
+      };
+    });
     lstE.innerHTML = '';
     for (const s of flt) {
       const r = mkEl('div', { className: SI[9], innerHTML: fmt(M.rowTpl, { n: s.name.replace(/역$/, ''), gu: s.gu, b: s.lines.map(l => fmt(M.badgeTpl, { c: lCol(l), l: lineLbl(l) })).join(''), dl: M.depthLabel, d: s.depth, id: s.id, cb: M.cutBtn, rb: M.rideBtn }) }, lstE);
+      r.dataset.station = s.id;
+      const name = r.querySelector('.sm-nm');
+      name.tabIndex = 0;
+      name.setAttribute('role','button');
+      name.onkeydown = e => { if (e.key==='Enter' || e.key===' ') { e.preventDefault(); highlight(s,false); } };
+      r.onclick = e => { if (!e.target.closest('button')) highlight(s,false); };
       r.querySelector(SI[11]).onclick = () => rideTo(s, true); r.querySelector(SI[12]).onclick = () => rideTo(s, false);
     }
+    highlight(flt.includes(chosen) ? chosen : flt[0], true);
   }
-  const toggleModal = (f = null) => { mOpen = typeof f === 'boolean' ? f : !mOpen; mEl.style.display = mOpen ? 'flex' : 'none'; if (mOpen) { D.exitPointerLock?.(); pills(); renderM(); } return mOpen; };
+  const toggleModal = (f = null) => {
+    mOpen = typeof f === 'boolean' ? f : !mOpen;
+    mEl.style.display = mOpen ? 'flex' : 'none';
+    if (mOpen) {
+      D.exitPointerLock?.();
+      if (D.body.classList.contains('explore')) {
+        const title = $('.sm-title');
+        const station = nearD < 45 ? nearSt : null;
+        title.textContent = station ? stationName(station) : local('지하철 노선도');
+        title.nextElementSibling.textContent = station ? lineNames(station) : '';
+        closeBtn.textContent = local('닫기');
+        platformBtn.textContent = platformLabel();
+      }
+      chosen = nearSt; zoom = 1;
+      pills();
+      renderM();
+    }
+    return mOpen;
+  };
+  let promptTouch, promptCompact, promptCut;
 
   function update(dt, pos, todId) {
     dt = Mn(.1, Mx(0, Number(dt) || 0));
@@ -368,10 +598,15 @@ function createSubwaySystem({ scene, origin = SEOUL_ORIGIN, heightAt, sampleTerr
     if (todId) uN.value = SUB.tod[todId] || 0;
     if (pos) {
       nearSt = nearestSt(pos.x, pos.z, Infinity); nearD = nearSt ? nsD : Infinity;
-      if (nearSt && nearD < 45 && !mOpen) {
-        if (pSt !== nearSt) { pSt = nearSt; prEl.textContent = fmt(META[document.body.classList.contains('mb-touch') ? 'promptT' : 'prompt'], { n: nearSt.name, ls: nearSt.lines.map(lineLbl).join(',') }); }
+      // Keep tracking the nearest station for the map while driving.
+      if (nearSt && nearD < 45 && !mOpen && !isDriving?.()) {
+        const touch = D.body.classList.contains('mb-touch'), compact = D.body.classList.contains('explore');
+        if (pSt !== nearSt || promptTouch !== touch || promptCompact !== compact || promptCut !== cutOn) {
+          pSt = nearSt; promptTouch = touch; promptCompact = compact; promptCut = cutOn;
+          showPrompt(nearSt, compact, touch);
+        }
         if (!pShw) { pShw = true; prEl.style.display = 'block'; }
-      } else if (pShw) { pShw = false; prEl.style.display = 'none'; }
+      } else if (pShw) { pShw = false; pSt = null; prEl.style.display = 'none'; prEl.textContent = ''; } // 숨길 때 글도 비운다 (11차 비평: 숨은 안내가 먼 역 이름을 들고 있음)
     }
     if (cutOn && actSt) {
       trT = (trT + dt) % 11;
@@ -384,19 +619,20 @@ function createSubwaySystem({ scene, origin = SEOUL_ORIGIN, heightAt, sampleTerr
   let mxC = null, mxCV = -1;
   scene.userData.mxSeoul = () => {
     if (mxC && mxCV === sxV) return mxC;
-    mxCV = sxV; const o = [], add = (x, z, yaw, y) => { if (Number.isFinite(x) && Number.isFinite(z) && Number.isFinite(yaw)) o.push(Number.isFinite(y) ? { x, z, yaw, mx: x - Ms(yaw) * 2.6, mz: z - Mc(yaw) * 2.6, y } : { x, z, yaw, mx: x - Ms(yaw) * 2.6, mz: z - Mc(yaw) * 2.6, get y() { return hAt(x, z); } }); }; /* 나머지 출구 높이는 쓸 때 지형에서 */
-    for (const st of stations) add(st.exitX, st.exitZ, st.exitYaw, st.y);
-    for (const x of XE) add(x.x, x.z, x.yw, null);
+    mxCV = sxV; const o = [], add = (x, z, yaw, y, scale = 1) => { if (Number.isFinite(x) && Number.isFinite(z) && Number.isFinite(yaw)) o.push(Number.isFinite(y) ? { x, z, yaw, mx: x - Ms(yaw) * 2.6 * scale, mz: z - Mc(yaw) * 2.6 * scale, y } : { x, z, yaw, mx: x - Ms(yaw) * 2.6 * scale, mz: z - Mc(yaw) * 2.6 * scale, get y() { return hAt(x, z); } }); }; /* 나머지 출구 높이는 쓸 때 지형에서 */
+    for (const st of stations) add(st.exitX, st.exitZ, st.exitYaw, st.y, st.exits?.[0]?.[4]);
+    for (const x of XE) if (x.e[4] !== 0) add(x.x, x.z, x.yw, null, x.e[4]);
     return (mxC = o);
   };
 
   return {
+    drawExits: (g,pt,r,boxes,touch) => drawExitNumbers(g,pt,r,boxes,touch,SL,mapExits),
     root, lines: SEOUL_METRO_LINES, regionalLines: REGIONAL_METRO_LINES, stations, lineLabel: lineLbl, metroSchedule,
     get modalOpen() { return mOpen; }, get cutawayOpen() { return cutOn; }, get activeStation() { return actSt; }, get nearestStation() { return nearSt; }, get nearestDist() { return nearD; },
     setOrigin: projectAll, refreshHeights, getNearestStation,
     interactAtEntrance: pos => { const n = getNearestStation(pos.x, pos.z, 45); return n ? (toggleCutawayPlatform(cutOn ? false : n.station), true) : false; },
     toggleCutawayPlatform, toggleModal, rideTo, update,
-    dispose: () => { scene.remove(root); [...insts, canG, canFar, canM, glG, glM, totG, totM, bdgG, bdgT, bdgM, fascT, noT, pG, pM, tG, tM, bG, bTex, bM].forEach(o => o.dispose()); prEl.remove(); mEl.remove(); },
+    dispose: () => { detach(); scene.remove(root); [...insts, canG, canFar, canM, glG, glM, totG, totM, bdgG, bdgT, bdgM, fascT, noT, pG, pM, tG, tM, bG, bTex, bM].forEach(o => o.dispose()); prEl.remove(); mEl.remove(); },
   };
 }
 return { SEOUL_METRO_LINES, loadSubwayMeta, createSubwaySystem };

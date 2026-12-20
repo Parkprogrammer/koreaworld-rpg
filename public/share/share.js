@@ -110,27 +110,29 @@ function compose(src, { where, review, stars, withText }) {
   return c;
 }
 
-export function openShare({ shot, where = '', lat, lon, toast = () => {}, onClose } = {}) {
+export function openShare({ shot, where = '', lat, lon, toast = () => {}, onClose, review = '' } = {}) {
   if (!shot) return;
   activeClose?.();
   css(); el?.remove();
   const D = document, saved = (() => { try { return JSON.parse(localStorage.getItem(LS)) || {}; } catch { return {}; } })();
   const shareUrl = buildShareUrl(URL0, { lat, lon, label: where });
-  let stars = clampStars(saved.stars), blob = null, url = '', withText = saved.wt !== 0, busy = 0, closed = false;
+  let stars = clampStars(saved.stars), blob = null, url = '', withText = !!review || saved.wt !== 0, busy = 0, closed = false;
   const name = 'KO-OP_' + new Date().toISOString().slice(0, 19).replace(/[-:T]/g, '') + '.png';
   el = D.createElement('div'); el.id = 'koop-share'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', '공유하기');
-  el.innerHTML = `<div class="ks-box"><button class="ks-x" data-a="x" aria-label="닫기">✕</button><h3>\u{1F517} 이 장면 공유하기</h3>
+  el.innerHTML = `<div class="ks-box"><button class="ks-x" data-a="x" aria-label="닫기">✕</button><h3>사진 공유</h3><div class="ks-place"></div>
 <img alt="공유할 사진 미리보기">
 <textarea maxlength="120" placeholder="한 줄 후기를 남겨 보세요 (선택, 120자)"></textarea>
 <div class="ks-row ks-stars" aria-label="별점">${[1, 2, 3, 4, 5].map(i => `<button data-s="${i}" aria-label="${i}" aria-pressed="false">★</button>`).join('')}
 <label style="margin-left:auto"><input type="checkbox" data-a="wt"${withText ? ' checked' : ''}> 사진에 후기와 장소 넣기</label></div>
-<div class="ks-row ks-act">
+<div class="ks-target">공유할 곳</div><div class="ks-row ks-act">
 <button class="pri" data-a="share">\u{1F4E4} 공유하기</button><button data-a="xcom">X에 올리기</button><button data-a="threads">Threads에 올리기</button>
 <button data-a="save">\u{1F4BE} 사진 저장</button><button data-a="copy">\u{1F4CB} 문구 복사</button><button data-a="dev">\u{1F4AC} 만든 사람에게 후기 보내기</button></div>
-<div class="ks-n">내 계정으로 직접 올리는 글입니다. KO-OP는 어디에도 대신 올리지 않고, 후기는 이 기기에만 저장됩니다.</div></div>`;
+<div class="ks-n">X와 Threads는 사진을 저장한 뒤 작성 창을 열어요. 저장된 사진을 첨부해 직접 올려 주세요. 후기는 이 기기에만 저장돼요.</div></div>`;
   D.body.appendChild(el);
   const img = el.querySelector('img'), ta = el.querySelector('textarea');
-  ta.value = saved.last || '';
+  el.querySelector('.ks-place').textContent = where;
+  ta.setAttribute('aria-label','사진 후기');
+  ta.value = review || saved.last || '';
   const paintStars = () => el.querySelectorAll('[data-s]').forEach(b => {
     const on = +b.dataset.s <= stars;
     b.classList.toggle('on', on);

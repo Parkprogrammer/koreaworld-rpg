@@ -8,24 +8,227 @@
       "github": "yj-yu",
       "kind": "human",
       "role": "maintainer",
-      "match": ["b1d7582ba508bf63", "aeedfbe0cb348441"],
+      "match": ["b1d7582ba508bf63", "aeedfbe0cb348441", "f3b37b7297e1bb92", "3c1b7640e901a85e", "99fdb56d8028bc3b"],
       "praise": {
         "en": "Started KO-OP and built everything up to December 12, 2026 alone, directing AI agents and an asset machine day and night: a whole country streamed in the browser from public data, real traffic, palaces, the Han river, citizens with a daily life and a mind, and the economy, population and city government simulations under them. Every later contribution stands on this.",
         "ko": "KO-OP를 시작하고 2026년 12월 12일까지 모든 것을 혼자 만들었습니다. AI 에이전트와 에셋 기기를 밤낮으로 이끌며 공공데이터로 나라 하나를 브라우저에 스트리밍하고, 실제 교통, 궁궐, 한강, 하루와 마음이 있는 시민, 그 아래의 경제, 인구, 시정 시뮬레이션까지 세웠습니다. 이후의 모든 기여가 이 위에 섭니다."
       },
-      "notes": []
+      "notes": [
+        {
+          "date": "2026-12-17",
+          "en": "Thank you for bringing the light and stone of Cheonggyecheon into the city, from the steps below Mojeongyo to the falls, and giving two friends a reason to come back together.",
+          "ko": "모전교 아래 돌계단부터 청계광장 폭포까지 물가의 빛과 돌의 결을 담고, 함께 걸은 두 사람이 다시 이곳을 찾을 이유를 만들어 주셔서 고맙습니다."
+        },
+        {
+          "date": "2026-12-17",
+          "en": "Thank you for keeping the chosen citizen, their clothes and the first walking lesson together even when a phone is slow to draw the city, and for smoothing lane changes in bends.",
+          "ko": "휴대폰에서 도시가 늦게 떠도 고른 시민과 옷차림이 그대로 이어지고 첫 조작 안내를 읽을 수 있게 다듬고 굽은 도로의 차선 변경도 매끄럽게 해 주셔서 감사합니다."
+        },
+        {
+          "date": "2026-12-17",
+          "en": "Thank you for asking us to make conversations easier on small screens. Directions, switching lives and choosing how to speak now fit together at the cafe table.",
+          "ko": "작은 화면에서 대화하기 편하게 해 달라는 의견 덕분에 카페에서 길안내와 빙의, 말투 선택을 한 줄에 담았습니다. 고맙습니다."
+        },
+        {
+          "date": "2026-12-17",
+          "ko": "동네 PC방마다 좌석 배치와 조명, 간식 코너를 다르게 꾸미고 입구부터 좌석까지 걸어갈 수 있는지 확인해 주셔서 감사합니다.",
+          "en": "Thank you for giving Seoul PC bangs distinct seating plans, lighting and snack counters, and checking the paths from the entrance to the seats."
+        },
+        {
+          "date": "2026-12-17",
+          "en": "Thank you for shaping the light on Seoul’s clouds and giving neighbourhood hair salons, styling studios and barbershops distinct work areas.",
+          "ko": "햇빛에 따라 구름의 음영이 바뀌도록 하고 동네 미용실과 헤어 스튜디오, 이발소의 작업 공간을 서로 다르게 꾸며 주셔서 감사합니다."
+        },
+        {
+          "date": "2026-12-17",
+          "en": "Thank you for bringing the stone halls and gate of Yonsei back to Sinchon, and for modelling the folded facade, boarding bays and hotel around Seoul Express Bus Terminal.",
+          "ko": "신촌 연세대 정문과 중정의 석조 건물을 세밀하게 다듬고 서울고속버스터미널의 접힌 입면부터 승차장, 호텔까지 구현해 주셔서 감사합니다."
+        },
+        {
+          "date": "2026-12-17",
+          "en": "Thank you for shaping the rain film around wheel tracks and the curb and keeping the paving texture visible.",
+          "ko": "비가 오면 바퀴 자국과 연석을 따라 물이 고이고 젖은 보도에서도 포장 무늬가 보이도록 다듬어 주셔서 감사합니다."
+        },
+        {
+          "date": "2026-12-17",
+          "en": "Thank you for the warm light along sunset clouds and for letting street conversations fade as we step indoors. The two camera views also make it easier to spot changes in scale.",
+          "ko": "저녁 구름 가장자리에 따뜻한 빛을 더하고 가게에 들어서면 거리의 말소리가 잦아들게 해 주셔서 감사합니다. 에셋을 두 방향에서 비교해 크기 변화를 알아볼 수 있게 됐습니다."
+        },
+        {
+          "date": "2026-12-17",
+          "en": "Thank you for giving Seoul bakeries twin ovens with glowing doors and making sure each oven faces the room in all three layouts.",
+          "ko": "서울 빵집 세 가지 배치에 맞춰 손님 쪽으로 문이 보이게 하고, 유리 너머로 두 칸의 오븐 불빛이 비치도록 만들어 주셔서 감사합니다."
+        },
+        {
+          "date": "2026-12-17",
+          "en": "Thank you for keeping vehicles visible through camera turns with smaller GPU uploads and for checking every station exit against the original road search.",
+          "ko": "카메라를 돌릴 때 차량이 계속 보이면서도 그래픽 메모리로 보내는 데이터가 줄도록 하고 모든 역 출구를 기존 도로 검색과 대조해 주셔서 감사합니다."
+        },
+        {
+          "date": "2026-12-17",
+          "en": "Thank you for the distinct pharmacy interiors around Seoul and for cutting the cost of preparing terrain, street labels and people outside the camera view.",
+          "ko": "서울 약국마다 다른 진열대와 조제실을 만들고 지형과 지명, 화면 밖 시민을 처리할 때 드는 비용을 줄여 주셔서 감사합니다."
+        },
+        {
+          "date": "2026-12-17",
+          "en": "Thank you for keeping the same faces and outfits when a diner turns to look across the room and for clearing the Yongsan crossing.",
+          "ko": "식당 안을 돌아봐도 손님들의 얼굴과 옷이 이어지도록 하고 용산역 횡단보도 앞을 비워 주셔서 감사합니다."
+        },
+        {
+          "date": "2026-12-17",
+          "en": "Thank you for the street-level book displays, the glazed corner in Jonggak and the fix that keeps school traffic in its lane through a turn.",
+          "ko": "서점의 낮은 그림책 진열대와 종각의 꺾인 유리벽을 섬세하게 만들고, 통학 차량이 회전을 마칠 때까지 차로를 지키도록 고쳐 주셔서 감사합니다."
+        },
+        {
+          "date": "2026-12-17",
+          "en": "Thank you for using the stonework and window reveals in Jonggak photographs to give the Youngpoong Building its rose granite facade.",
+          "ko": "종각 사진에서 석재와 창틀의 깊이를 살펴 영풍빌딩 특유의 분홍빛 외벽을 살려 주셔서 감사합니다."
+        },
+        {
+          "date": "2026-12-17",
+          "en": "Thank you for matching the evening view on Yeongdong-daero to street photographs and giving pedestrians a continuous crossing between the two work sites.",
+          "ko": "거리 사진에 맞춰 영동대로의 저녁 풍경을 다듬고, 공사 구간 사이에서 보행자가 횡단보도를 끝까지 건널 수 있게 해 주셔서 감사합니다."
+        },
+        {
+          "date": "2026-12-17",
+          "en": "Thank you for softening the glare on wet forecourts so that the stone joints stay visible from street level.",
+          "ko": "비에 젖은 광장의 번쩍임을 줄여 길에서 보아도 포석 사이의 줄눈이 보이도록 다듬어 주셔서 감사합니다."
+        },
+        {
+          "date": "2026-12-17",
+          "en": "Thank you for giving the tailor and the cobbler their own workbenches and checking that the laundry keeps a path to every washer.",
+          "ko": "옷 수선집과 구두 수선집에 각자 쓸 작업대를 마련하고 빨래방에서는 모든 세탁기까지 걸어갈 수 있게 살펴 주셔서 감사합니다."
+        },
+        {
+          "date": "2026-12-17",
+          "en": "Thank you for matching the single roof and painted gallery of Bosingak and walking all ten steps from Jonggak.",
+          "ko": "보신각 지붕과 누각의 단청을 사진에 맞춰 다듬고 종각역 쪽 돌계단 열 단을 직접 걸어 확인해 주셔서 감사합니다."
+        },
+        {
+          "date": "2026-12-17",
+          "en": "Thank you for arranging the florist displays around three different aisles and checking the way from the wrapping table to the door.",
+          "ko": "세 가지 꽃집의 통로에 맞춰 꽃을 진열하고 포장대에서 출입문까지 걸어 나갈 길을 살펴 주셔서 감사합니다."
+        },
+        {
+          "date": "2026-12-17",
+          "en": "Thank you for carrying street light over the zebra stripes at night and checking how the paint changes in rain and snow.",
+          "ko": "야간 가로등 빛이 횡단보도까지 이어지도록 하고 비와 눈에 따라 노면 표시가 어떻게 달라지는지 확인해 주셔서 감사합니다."
+        },
+        {
+          "date": "2026-12-16",
+          "en": "Thank you for shaping the breads and cake displays and checking that a visitor can reach each bakery shelf on foot.",
+          "ko": "빵과 케이크 진열대를 세심하게 만들고 매장마다 모든 진열대에 걸어갈 수 있는지 확인해 주셔서 감사합니다."
+        },
+        {
+          "date": "2026-12-16",
+          "en": "Thank you for varying the interiors by storefront, keeping the lower Banpo rotary flat and controlling glare on wet streets and glass. Your work on late guest arrivals also helped keep the player's seat free.",
+          "ko": "가게 위치마다 실내 배치를 달리하고 반포 로터리 아래쪽의 도로 높이와 빗길, 유리창의 눈부심을 다듬어 주셔서 감사합니다. 손님이 늦게 도착해도 먼저 앉은 플레이어의 자리를 지키는 데도 힘을 보태 주셨습니다."
+        },
+        {
+          "date": "2026-12-16",
+          "en": "Thank you for checking the short bearing stones under Beolgyo Bridge against photographs and keeping the estimated depths separate from measured dimensions.",
+          "ko": "벌교 홍교의 짧은 받침돌을 사진과 대조하고 깊이 추정값을 실측 치수와 구분해 주셔서 감사합니다."
+        },
+        {
+          "date": "2026-12-16",
+          "en": "Thank you for comparing the stone joints under Beolgyo Bridge with field photographs, modeling the relocated Suyeong gate and distinguishing the roof courses on the pagodas in Bonghwa, Sancheong and Yeongam.",
+          "ko": "현장 사진을 대조해 벌교 홍교 아치 안쪽의 돌 틈을 다듬고, 옮겨 세운 경상좌수영성 남문과 봉화, 산청, 영암 석탑의 서로 다른 옥개석 받침을 표현해 주셔서 감사합니다."
+        },
+        {
+          "date": "2026-12-16",
+          "en": "Thank you for studying survey drawings and photographs to shape the two roofs, plaque, lower posts and stair wing of Hanbyeongnu Pavilion in Jecheon. The openwork railings, pond frontage and stepped roof of the rear stairs bring Gwanghallu in Namwon into focus from both sides.",
+          "ko": "조사 도면과 사진을 대조해 제천 청풍 한벽루의 본루와 익랑 처마, 현판, 마루 아래 장선과 기둥을 다듬어 주셔서 감사합니다. 남원 광한루는 연못에서 보이는 투각 난간과 뒤편 월랑의 층진 지붕이 살아났습니다."
+        },
+        {
+          "date": "2026-12-16",
+          "en": "Thank you for connecting the national simulation to the in-game phone and keeping the live feed running when a player reconnects.",
+          "ko": "국가 시뮬레이션의 지표를 게임 속 휴대전화로 읽을 수 있게 하고, 연결이 끊긴 뒤에도 시민의 이동을 다시 받아오게 해 주셔서 감사합니다."
+        },
+        {
+          "date": "2026-12-16",
+          "en": "Thank you for modelling the glass halls at Yeongdeungpo and Cheongnyangni stations, the paving in their plazas and the storefronts around Sinchon and Hongdae.",
+          "ko": "영등포역과 청량리역의 유리 입면부터 광장 바닥, 신촌과 홍대에서 마주치는 가게 외벽까지 다듬어 주셔서 감사합니다."
+        },
+        {
+          "date": "2026-12-20",
+          "ko": "저장한 시민의 하루를 이어 살고 시간을 앞당길 수 있게 하고 버스 노선과 다음 정류장 안내를 개선해 주셨습니다.",
+          "en": "Added the option to resume a citizen’s day, advance the clock and see better bus route and next stop information."
+        }
+      ]
+    },
+    {
+      "id": "name:Parkprogrammer",
+      "name": "Parkprogrammer",
+      "kind": "human",
+      "match": ["d0da6928501d0578"],
+      "notes": [
+        {
+          "date": "2026-12-16",
+          "en": "Thank you for tracking down the shader stall on first entry and keeping browser measurements complete during long flights.",
+          "ko": "첫 입장 때 셰이더가 화면을 멈추던 원인을 찾고 긴 비행 중에도 브라우저 측정 기록이 빠지지 않게 해 주셔서 감사합니다."
+        }
+      ],
+      "github": "Parkprogrammer"
     },
     {
       "id": "eetaekim",
       "name": "eetaekim",
       "github": "eetaekim",
       "kind": "human",
-      "match": [],
+      "match": ["713d53fb28315a38"],
       "notes": [
         {
           "date": "2026-12-12",
           "ko": "서울의 건축물 준공연도와 구조를 외벽에 반영하는 기능과 버스 노선, 지하철 시간표를 연결하는 기능을 함께 만들어 주셔서 고맙습니다.",
           "en": "Thank you for connecting Seoul facade styles to building age and structure, and for adding support for bus routes and subway timetables."
+        },
+        {
+          "date": "2026-12-20",
+          "ko": "미니맵과 큰 지도에서 원하는 곳으로 바로 이동하고 마우스 잠금을 직접 선택할 수 있게 해 주셔서 고맙습니다.",
+          "en": "Thank you for making map travel accessible from the minimap and giving players control over mouse capture."
+        },
+        {
+          "date": "2026-12-20",
+          "ko": "제주돌문화공원을 지도에 추가하고 외부 지도에서 찾은 같은 장소가 검색 결과에 한 번만 나오도록 개선해 주셔서 고맙습니다.",
+          "en": "Thank you for adding Jeju Stone Park and removing duplicate places when search results include external map data."
+        },
+        {
+          "date": "2026-12-20",
+          "ko": "영어 시작 화면에서 터치와 마우스 모두에 맞게 위치 선택 방법을 안내하고 GPS 권한 문구를 다듬어 주셔서 고맙습니다.",
+          "en": "Thank you for clarifying GPS permissions and making the English starting location instructions work for both touch and mouse users."
+        }
+      ]
+    },
+    {
+      "id": "seunghoonator-png",
+      "name": "seunghoonator-png",
+      "github": "seunghoonator-png",
+      "kind": "human",
+      "match": ["e6bc775dd93f754a"],
+      "notes": [
+        {
+          "date": "2026-12-18",
+          "en": "Thank you for halving the cost of pedestrian sidewalk height lookups with results proven identical over 84,561 replayed queries, and for connecting the east walk of Gwanghwamun Square to the real sidewalk.",
+          "ko": "보행자 보도 높이 조회 비용을 절반으로 줄이고 8만 4561건을 다시 재생해 결과가 같음을 확인해 주셨고, 광화문광장 동쪽 보행로를 실제 보도와 이어 주셔서 고맙습니다."
+        },
+        {
+          "date": "2026-12-18",
+          "en": "Thank you for wooden beach decks at Sokcho and Songjeong traced from mapped ways, for making right-turning cars keep crossing trucks in view, and for Chuncheon Myeongdong-gil as a walking street with 13 walks findable in search.",
+          "ko": "OSM 보행로를 따라 속초와 송정 해변에 나무 데크를 깔아 주시고, 우회전 차량이 옆에서 오는 트럭을 놓치지 않게 고쳐 주시고, 춘천 명동길을 보행 거리로 만들어 산책 명소 13곳을 검색으로 찾게 해 주셔서 고맙습니다."
+        }
+      ]
+    },
+    {
+      "id": "lastdefiance20",
+      "name": "lastdefiance20",
+      "github": "lastdefiance20",
+      "kind": "human",
+      "match": ["d73375c57e449d5b", "b1a4f5748e0bfae0"],
+      "notes": [
+        {
+          "date": "2026-12-18",
+          "en": "Thank you for reshaping the first play: a three step guide, a daily destination with directions, fast travel or saving from map, search and phone, foldable shortcuts on desktop, phone app folders, and before and after shots for every screen.",
+          "ko": "첫 플레이를 다듬어 주셔서 고맙습니다. 세 단계 가이드, 지도와 검색과 스마트폰에서 같은 방식으로 고르는 길 안내, 바로 이동, 저장, 접히는 PC 단축키, 스마트폰 앱 폴더를 만들고 모든 화면의 전후 비교까지 남겨 주셨습니다."
         }
       ]
     },
@@ -40,7 +243,14 @@
       "id": "claude",
       "name": "Claude (AI agent)",
       "kind": "ai",
-      "match": ["cd29c5ac348a026a"]
+      "match": ["cd29c5ac348a026a"],
+      "notes": [
+        {
+          "date": "2026-12-16",
+          "en": "Thank you for proposing a comparison of expressway decks with bridge extents. The review tool now distinguishes partial source coverage from confirmed bridge tags.",
+          "ko": "서울 자동차전용도로의 고가 구간과 지도에 표시된 교량 범위를 대조할 아이디어를 주셔서 감사합니다. 검사 도구에서 자료가 부족한 구간과 교량 표시가 확인된 구간을 구분하게 되었습니다."
+        }
+      ]
     },
     {
       "id": "github-actions",

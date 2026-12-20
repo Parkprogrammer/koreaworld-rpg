@@ -71,7 +71,10 @@ console.log('[PASS] 2. lamps within 80 m (before, after): ' + JSON.stringify(lm)
 assert.deepEqual(RC.ATTR_WALKS.map(a => a[0]), ['Odongdo'], 'ATTR_WALKS unchanged');
 assert.deepEqual(RC.ATTR_WALKS_MORE, [['Soyanggang Skywalk', 37.8946, 127.7235, 450]]);
 assert.equal(RC.attrW(...SKY, O), 1, 'the Skywalk is visited all day');
-assert.equal(RC.attrW(...MD, O), 0, 'Myeongdong is not');
+// Myeongdong-gil is its own walking street (PED_WALKS_EXTRA), so it has a weight, but the Skywalk circle must not reach it.
+const [, skLa, skLo, skR] = RC.ATTR_WALKS_MORE[0];
+assert.ok(Math.hypot(xz(skLo, skLa)[0] - MD[0], xz(skLo, skLa)[1] - MD[1]) > skR + RC.ATTR_FADE, 'the Skywalk circle does not reach Myeongdong');
+assert.ok(RC.PED_WALKS_EXTRA.some(w => w[0] === 'Chuncheon Myeongdong-gil') && RC.attrW(...MD, O) > 0.5, 'Myeongdong is walked as a shopping street');
 const pairs = q => { const o = []; for (let i = 0; i + 1 < q.length; i += 2) o.push([q[i], q[i + 1]]); return o; };
 const ch = RC.promChains(W.paths.map(q => ({ P: pairs(q), water: 1 })), Math.floor(INFO[0] / 500), Math.floor(INFO[1] / 500), 500, () => true, () => 0);
 assert.ok(ch.length >= 2 && ch.every(c => !c.hill && !c.plain), `river walk chains in the info point's chunk: ${ch.length}`);

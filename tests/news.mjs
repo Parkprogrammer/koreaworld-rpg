@@ -9,6 +9,7 @@ const MK = JSON.parse(fs.readFileSync('public/data/seoul-markets.json', 'utf8'))
 const at = s => Date.parse(s + '+09:00');
 const ev = s => dayEvents(at(s), J, PU, MK);
 
+assert.ok(!ev('2027-02-04T12:00').some(e => e.id.startsWith('mkt:myeongdong-central:')));
 assert.equal(PU.gus.length, 25, '25 districts');
 assert.ok(PU.est && PU.dep.length === 24 && PU.od.length >= 24, 'pulse shape');
 for (const g of PU.gus) for (const k of ['wd', 'we', 'ow', 'oe']) assert.equal(g[k].length, 24, g.n + k);

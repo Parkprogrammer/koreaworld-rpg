@@ -1,0 +1,129 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { pointInPoly as pip, quadsOf, fmt, segProj, getSh, colGeo, n3 } from '../src/streamer.js';
+import '../scripts/lib/world-static.mjs';
+import '../scripts/lib/han-river.mjs';
+import make from '../public/app-ext/subway.js';
+
+const json = file => JSON.parse(fs.readFileSync('public/' + file));
+const { origin, mapRoads, mapW } = json('chunks/manifest.json');
+const stationsRaw = json('data/subway-stations.json');
+const M = json('data/subway-meta.json');
+let prompt, toast;
+const mkEl = (tag, props) => {
+  const el = {style:{}, querySelector:mkEl, appendChild(){}, remove(){}};
+  if (props?.id === getSh().ui.sub.id[0]) prompt = el;
+  return el;
+};
+const mkCv = () => [{},new Proxy({},{get: (o,k) => o[k] ?? (() => {})})];
+globalThis.document = {body:mkEl()};
+const metro = make({THREE,mergeGeometries,SEOUL_ORIGIN:origin,pip,quadsOf,fmt,segProj,getSh,colGeo,mkCv,mkEl,n3,
+  J:{'data/subway-meta.json':async()=>({ok:true,json:async()=>M})}});
+await metro.loadSubwayMeta();
+
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(60, 16/9, .3, 24000);
+let calls = 0, finished = 0, y = 27;
+const before = scene.onBeforeRender = () => calls++, after = scene.onAfterRender = () => finished++;
+const metroView = metro.createSubwaySystem({ scene, stationsRaw, origin, mapRoads, mapW, heightAt: () => y, onToast: s => { toast = s; } });
+const { root, stations } = metroView;
+const [canopy, glass, post, badge] = root.children;
+const frustum = new THREE.Frustum(), matrix = new THREE.Matrix4(), sphere = new THREE.Sphere();
+const center = { x: -93, y: y + 1.6, z: -546 };
+const attrs = mesh => [mesh.instanceMatrix, mesh.instanceColor, mesh.geometry.attributes.aIdx, mesh.geometry.attributes.aNo].filter(Boolean);
+const rows = mesh => Array.from({ length: mesh.count }, (_, i) => attrs(mesh).flatMap(a => [...a.array.subarray(i*a.itemSize, (i+1)*a.itemSize)]));
+const meshes = [canopy, glass, post, badge];
+const versions = () => meshes.flatMap(m => attrs(m).map(a => a.version));
+let frames = 0;
+function frame(pos, yaw, pitch, all = false) {
+  const angle = yaw * Math.PI / 180;
+  camera.position.copy(pos);
+  camera.lookAt(pos.x + Math.sin(angle), pos.y + Math.tan(pitch * Math.PI / 180), pos.z - Math.cos(angle));
+  camera.updateMatrixWorld(); scene.updateMatrixWorld();
+  camera.isArrayCamera = all;
+  frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+  const old = meshes.map(rows), arrays = meshes.flatMap(attrs).map(a => a.array);
+  scene.onBeforeRender(null, scene, camera);
+  let count, total;
+  for (const [j, mesh] of meshes.entries()) {
+    if (!mesh.visible) continue;
+    const actual = rows(mesh), src = old[j];
+    // Test each geometry independently, down to the glass and disc at either side.
+    let k = 0;
+    for (const row of src) {
+      matrix.fromArray(row).premultiply(mesh.matrixWorld);
+      const inView = all || frustum.intersectsSphere(sphere.copy(mesh.geometry.boundingSphere).applyMatrix4(matrix));
+      if (actual[k]?.every((v,i) => v === row[i])) k++;
+      else assert.ok(!inView, 'missing visible instance or mismatched plate, matrix, color or exit number');
+    }
+    assert.equal(k, actual.length, 'source order, no stale duplicates');
+    if (!j) { count = actual.length; total = src.length; }
+    for (const a of attrs(mesh)) {
+      for (const range of a.updateRanges) assert.ok(range.start === 0 && range.count <= mesh.count * a.itemSize);
+      a.clearUpdateRanges();
+    }
+  }
+  assert.equal(canopy.count, glass.count);
+  assert.equal(post.count, badge.count);
+  scene.onAfterRender(null, scene, camera);
+  assert.deepEqual(meshes.map(rows), old, 'collisions and height sampling must always see the full station set');
+  meshes.flatMap(attrs).forEach((a,i) => assert.equal(a.array, arrays[i]));
+  assert.equal(calls, ++frames); assert.equal(finished, frames);
+  return [count, total];
+}
+
+metroView.refreshHeights(center);
+const [front, total] = frame(center, 0, 4);
+console.log('Gwanghwamun canopies', front, '/', total);
+assert.ok(total >= 48 && front > 0 && front < total * .5);
+const stable = versions();
+frame(center, 0, 4);
+assert.deepEqual(versions(), stable, 'same camera cannot upload the same plates again');
+for (const deg of [0, 8, 90, 183, 231, 355]) frame(center, deg, 1);
+assert.equal(frame(center, 0, 81)[0], 0);
+assert.deepEqual(frame(center, 0, 81, true), [total, total]);
+assert.equal(frame(center, 0, 4)[0], front);
+y += .15;
+metroView.refreshHeights(center);
+frame(center, 0, 4);
+assert.equal(canopy.instanceMatrix.array[13], Math.fround(y));
+globalThis.document.body.classList = { contains: () => false };
+const high = { ...center, y: y + 200 };
+metroView.update(.1, high);
+assert.equal(post.visible, false);
+frame(high, 320, -15);
+metroView.update(.1, center);
+assert.equal(post.visible, true);
+for (const name of ['시청','광화문','혜화','서울대입구','합정']) {
+  const s = stations.find(v => v.name === name);
+  const p = { x:s.exitX, y:y + 1.6, z:s.exitZ };
+  metroView.refreshHeights(p);
+  for (const angle of [0, 120, 244]) frame(p, angle, 0);
+}
+// Names in the station data can already carry the suffix.
+const seoul = stations.find(s => s.id === 'seoul-stn');
+const cityHall = stations.find(s => s.name === '시청');
+for (const touch of [false,true]) {
+  document.body.classList.contains = name => touch && name === 'mb-touch';
+  for (const [s,label] of [[cityHall,'시청역'],[seoul,'서울역']]) {
+    metroView.update(.1, {x:s.exitX, z:s.exitZ, y});
+    assert.ok(prompt.textContent.startsWith('🚇 ' + label + ' ('), prompt.textContent);
+    assert.equal(prompt.textContent.includes('눌러서'),touch);
+  }
+}
+assert.equal(seoul.name,'서울역');
+assert.equal(seoul.labelName,'서울');
+assert.ok(stations.every(s => s === seoul || s.labelName === s.name));
+assert.equal(metroView.rideTo('서울역'),seoul);
+assert.ok(toast.includes('서울역 (중구)'),toast);
+metroView.toggleCutawayPlatform(seoul);
+assert.ok(toast.includes('[서울역]'),toast);
+metroView.toggleCutawayPlatform(false);
+metroView.setOrigin({ ...origin, lon:origin.lon + .002 });
+root.position.set(12.5, -2, 67);
+metroView.refreshHeights(center);
+frame(center, 210, 4);
+metroView.dispose();
+assert.equal(scene.onBeforeRender, before); assert.equal(scene.onAfterRender, after);
+console.log('[PASS] Station visibility, exit labels, collisions, heights, flight and shifted origin', frames);

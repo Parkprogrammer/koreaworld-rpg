@@ -12,10 +12,10 @@ const hourKST = () => { const c = G()?.clockH?.(), s = G()?.npc?.simH; return c 
 export const noWork = n => !n?.occupation || /무직/.test(n.occupation) || n.age >= 65 || n.age < 20;
 const seen = new Map(); // `${uuid}:${id}` -> 이룬 시각 (30분 동안 같은 소원은 다시 내지 않는다)
 
-/** box: 붙일 자리(div), J: wishes.json, n: 깃든 시민. 반환 { tick(p), stop(), count() } */
+/** box: 붙일 자리(div), J: wishes.json, n: 깃든 시민. 반환 { tick(p, steps), stop(), count() } */
 export function mount(box, J, n, onChange) {
   const S = J.sm || [], XP = J.smXp || 15, MAX = 3, nw = noWork(n);
-  let list = [], won = null, lastP = null, home = null, tN = 0;
+  let list = [], won = null, home = null, tN = 0;
   const O = G()?.manifest?.origin, a = n.anchors?.home;
   if (O && a && Number.isFinite(+a.lat)) home = { x: (+a.lon - O.lon) * O.kx, z: -(+a.lat - O.lat) * O.kz };
   const need = () => G()?.life?.state?.n || null;
@@ -56,16 +56,18 @@ export function mount(box, J, n, onChange) {
   G()?.ensureQuests?.().then(q => { won = q.state.won; pick(); }, () => pick());
   pick();
   return {
-    tick(p) { // 1초마다 (wish.js)
+    tick(p, steps) { // 1초마다 (wish.js)
       if (!p) return;
       if (++tN >= 20) { tN = 0; pick(); }
       let ch = 0;
       for (const x of list) {
         if (x.ok) continue;
         if (x.c.k === 'home' && home) { if (Math.hypot(home.x - p.x, home.z - p.z) < 40) { x.t++; ch = 1; if (x.t >= x.c.s) done(x); } }
-        else if (x.c.k === 'walk' && lastP) { const m = Math.hypot(p.x - lastP[0], p.z - lastP[1]); if (m < 30 && m > .3) { x.d += m; ch = 1; if (x.d >= x.c.m) done(x); } }
+        else if (x.c.k === 'walk' && steps > .3) {
+          x.d += steps; ch = 1;
+          if (x.d >= x.c.m) done(x);
+        }
       }
-      lastP = [p.x, p.z];
       const q = G()?.quests; const w = q && typeof q === 'object' ? q.state?.won : null;
       if (w != null) { if (won == null) won = w; for (const x of list) if (x.c.k === 'earn' && !x.ok) { if (x.w0 == null) x.w0 = w; if (w - x.w0 >= x.c.v) done(x); else ch = 1; } won = w; }
       if (ch) draw();

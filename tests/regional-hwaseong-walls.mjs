@@ -85,7 +85,7 @@ if (!process.argv[2]) {
   const npc = fs.readFileSync('public/npc/npc.js', 'utf8');
   assert.ok(npc.includes("'props-ext/wall-walks.json'") && npc.includes('wallL = m.wallLines ? m.wallLines(wwj) : null'), 'npc.js loads the wall lines');
   assert.ok(npc.includes('promM.promChains(wallL, tx, tz, CS, () => true, heightAt)') && npc.includes('promM.WALL_K'), 'npc.js walks them');
-  assert.ok(npc.includes('const groundAt = (a, gy) => { const wy = wallY(a); if (wy != null) return wy;') && npc.includes('ty = a._syT = groundAt(a, gy);'), 'walkway height');
+  assert.ok(npc.replace(/\s+/g, ' ').includes('const groundAt = (a, gy) => { const wy = wallY(a); if (wy != null) return wy;') && npc.includes('ty = a._syT = groundAt(a, gy);'), 'walkway height');
   console.log(`[PASS] 2. ${WL.length} wall lines, ${chs.length} chains on the longest with wy; attrW 1 on the wall; Haenggung-dong floors day ${R.floorAt(hx, hz, 14)}, 20 h 120`);
 
   // 3
@@ -94,7 +94,7 @@ if (!process.argv[2]) {
   for (const [id, la, lo] of [['by Janganmun', 37.28832, 127.01338], ['by Hwahongmun', 37.28732, 127.0184]]) {
     const r = child(la, lo);
     for (const k of ['3 14', '3 20', '5 20']) assert.ok(r[k].wall >= 5, `${id} ${k}: ${r[k].wall} on the wall`);
-    for (const v of Object.values(r)) { assert.equal(v.wallOff, 0, `${id}: off the walkway height`); assert.ok(v.ms < 1, `${id}: ${v.ms} ms`); }
+    for (const v of Object.values(r)) { assert.equal(v.wallOff, 0, `${id}: off the walkway height`); assert.ok(v.ms < 1 && !(v.amb >= .7), `${id}: ${v.ms} ms (far crowd ${v.amb} ms)`); }
     assert.ok(r['3 23'].wall <= 2, `${id}: ${r['3 23'].wall} on the wall at 23 h`);
     out.push(`${id} ${r['3 14'].wall} at 14 h, ${r['3 20'].wall} at 20 h on the wall (of ${r['3 20'].people})`);
   }
@@ -190,13 +190,15 @@ const npc = createNpcManager(scene, camera, () => null, manifest, () => 0, () =>
 await npc.readyPromise;
 // 3) the citizen manager at the scene
 let tNpc = 0, nNpc = 0;
+// the far street crowd (ambient-crowd.js) is its own tier with its own budget: the citizen budget below is the near tier
+let aNpc = 0; const ambT = () => npc.ambient?.spent?.() || 0;
 const frames = async (n) => { for (let k = 0; k < n; k++) { const t0 = performance.now(); npc.update(1 / 30, st.pos, env.tod, 'clear'); tNpc += performance.now() - t0; nNpc++; T.update(1 / 30, st.pos, null, null); if (k % 30 === 29) await new Promise(r => setTimeout(r, 1)); } };
 
 const res = {};
 for (const [wd, h] of [[3, 14], [3, 20], [5, 20], [3, 23]]) {
   globalThis.__game.weekday = wd; globalThis.__game.hour = h; env.tod = h >= 19 || h < 6 ? 'night' : 'noon';
   await frames(30 * 12);
-  tNpc = nNpc = 0;
+  tNpc = nNpc = 0; aNpc = ambT();
   // wall: walkers on a wall top chain (c.wy, regional-crowd.js wallLines); wallOff: those within 3 m of it more than 0.3 m off the walkway
   //   height there, or farther out (over a gap to the next piece) more than 1 m below the chain's lowest point
   const wallAt = a => { const c = a.ch, p = c.p, w = c.wy; let b = 1 / 0, y = w[0]; for (let i = 1; i < w.length; i++) { const dx = p[i * 2] - p[i * 2 - 2], dz = p[i * 2 + 1] - p[i * 2 - 1], L2 = dx * dx + dz * dz, t = L2 > 1e-9 ? Math.min(1, Math.max(0, ((a.x - p[i * 2 - 2]) * dx + (a.z - p[i * 2 - 1]) * dz) / L2)) : 0, d = Math.hypot(p[i * 2 - 2] + dx * t - a.x, p[i * 2 - 1] + dz * t - a.z); if (d < b) { b = d; y = w[i - 1] + (w[i] - w[i - 1]) * t; } } a._wd = b; return y; };
@@ -207,7 +209,7 @@ for (const [wd, h] of [[3, 14], [3, 20], [5, 20], [3, 23]]) {
   if (h === 20 && wd === 3) { const c = npc.countInView(); console.log('CIV ' + JSON.stringify({ walkNets: c.walkNets, walkChains: c.walkChains, crowdWanted: c.crowdWanted, cands: c.cands, rejected: c.rejected, hidden: c.hidden, active: c.active })); }
   let tx = 0; for (let k = 0; k < 10; k++) { await frames(15); tx += T.agents.filter(q => q.active && !q.off && q.kind === 'taxi' && Math.hypot(q.motion[4] - st.pos.x, q.motion[6] - st.pos.z) < 300).length; }
   const f0 = +RC.at(st.pos.x, st.pos.z, h, 11, undefined).f.toFixed(4);
-  res[wd + ' ' + h] = { people: Math.round(s / n), in80: Math.round(s80 / n), prom: Math.round(sp / n), sand: Math.round(sd / n), sand80: Math.round(sd80 / n), wall: Math.round(sw / n), wallOff: Math.round(swo / n), taxi300: +(tx / 10).toFixed(1), ms: +(tNpc / nNpc).toFixed(3), f: +r?.f?.toFixed(2), f0, cap: r?.cap, night: r?.night, down: r?.down };
+  res[wd + ' ' + h] = { people: Math.round(s / n), in80: Math.round(s80 / n), prom: Math.round(sp / n), sand: Math.round(sd / n), sand80: Math.round(sd80 / n), wall: Math.round(sw / n), wallOff: Math.round(swo / n), taxi300: +(tx / 10).toFixed(1), ms: +((tNpc - ambT() + aNpc) / nNpc).toFixed(3), amb: +((ambT() - aNpc) / nNpc).toFixed(3), f: +r?.f?.toFixed(2), f0, cap: r?.cap, night: r?.night, down: r?.down };
 }
 console.log('RES ' + JSON.stringify(res));
 process.exit(0);

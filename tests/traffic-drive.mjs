@@ -18,7 +18,14 @@ globalThis.postMessage = (...a) => globalThis.self?.postMessage(...a);
 
 const trafficMeta = JSON.parse(fs.readFileSync('public/data/traffic-meta.json', 'utf8'));
 const worldStatic = JSON.parse(fs.readFileSync('public/data/world-static.json', 'utf8'));
-const manifest = JSON.parse(fs.readFileSync('public/chunks/manifest.json', 'utf8'));
+const baseManifest = JSON.parse(fs.readFileSync('public/chunks/manifest.json', 'utf8'));
+// 게임과 같은 교통 그래프(src/lazy-entry.js): 지도 도로선 뒤에 터널 차로와 끊긴 길을 잇는 선을 붙인다.
+// 예전에는 지도 도로선만 써서 간선의 28%가 다른 길과 이어지지 않는 조각이었고, 차가 그 위에서 제자리 유턴을 되풀이했다.
+const tunnelRoads = JSON.parse(fs.readFileSync('public/data/tunnel-roads.json', 'utf8'));
+const roadLinks0 = JSON.parse(fs.readFileSync('public/data/road-links.json', 'utf8')), sideRoads = process.env.NO_SIDE ? { roads: [], ow: '' } : JSON.parse(fs.readFileSync('public/data/side-roads.json', 'utf8'));
+const turnLinks = process.env.NO_SIDE ? { roads: [], ow: '' } : JSON.parse(fs.readFileSync('public/data/turn-links.json', 'utf8'));
+const roadLinks = { roads: roadLinks0.roads.concat(sideRoads.roads, turnLinks.roads), ow: roadLinks0.ow + sideRoads.ow + turnLinks.ow }; // 게임(src/lazy-entry.js)과 같이 동네 간선을 붙인다
+const manifest = { ...baseManifest, mapRoads: baseManifest.mapRoads.concat(tunnelRoads, roadLinks.roads), mapOW: baseManifest.mapOW + '0'.repeat(tunnelRoads.length) + roadLinks.ow };
 const fmbBytes = fs.readFileSync('public/models/traffic-pack.fmb');
 const glbBytes = fs.readFileSync('public/models/seoul-signal.glb');
 const sigBytes = fs.readFileSync('public/data/seoul-signals.bin');
@@ -79,6 +86,7 @@ const coll = {
 const origFetch = globalThis.fetch;
 globalThis.fetch = async url => {
   const s = String(url);
+  if (s.startsWith('file:') && s.includes('/data/hd/')) { const f = new URL(s.split('?')[0]); if (!fs.existsSync(f)) return { ok: false, status: 404 }; const b = fs.readFileSync(f); return { ok: true, json: async () => JSON.parse(b), arrayBuffer: async () => ab(b) }; } // 정밀도로지도 차로 중심(게임과 같이)
   if (s.includes('traffic-pack.fmb')) return { ok: true, arrayBuffer: async () => ab(fmbBytes) };
   if (s.includes('seoul-signal.glb')) return { ok: true, arrayBuffer: async () => ab(glbBytes) };
   if (s.includes('seoul-signals.bin')) return { ok: true, arrayBuffer: async () => ab(sigBytes) };
@@ -99,6 +107,7 @@ function bodyGap(a, b, dx, dz) {
   );
 }
 
+const inBoxT = e => e.ib;
 function centreAt(e, fraction) {
   const s = fraction * e.L, c = e.cumLen;
   const i = c.findIndex(t => t >= s), t = (s - c[i-1]) / (c[i] - c[i-1]);
@@ -106,6 +115,8 @@ function centreAt(e, fraction) {
   return [p[j-2] + t*(p[j]-p[j-2]), p[j-1] + t*(p[j+1]-p[j-1])];
 }
 
+if (process.env.NO_HDLN) globalThis.__noHdLn = 1;
+globalThis.__dbgE = +process.env.DBG_E || -9;
 try {
   setTrafficMeta(trafficMeta);
   if (process.env.TD_REAL === '1') setFleetSpecs(worldStatic.fleetSpecs);
@@ -173,6 +184,7 @@ try {
     // Keep the raw exit metric and log the entry phase to diagnose late exits.
     const entries = process.env.TD_DEBUG ? new Map() : null;
     for (let k = 0; k < 900; k++) {
+      if (k % 60 === 2) await new Promise(r => setImmediate(r)); // 정밀도로지도 차로 중심을 읽을 틈(게임은 비동기로 읽는다)
       traffic.update(1 / 30, st.pos, null, npc); T += 1 / 30;
       // 적색 이탈: 신호 간선을 떠날 때(새로 나타난 차, 교차로 안에서 시작한 간선, 추격,긴급 차 제외) 지금과 2초 전 모두 적색이면 센다.
       for (const a of traffic.agents) {
@@ -205,12 +217,15 @@ try {
             trace.last = next;
           }
         }
+        // 처음 5초는 세지 않는다: 정밀도로지도 정지선을 비동기로 읽는 순간 선이 최대 14 m 뒤로 옮겨져, 이미 옛 선 가까이 달려온 차가
+        // 새 선 앞에 설 수 없다(게임에서도 지역에 들어선 직후 한 번 생기는 일).
+        if (k < 150) continue;
         if (!a.active || !L || sn !== a.spawnN || pe === a.edge || a.pursuit || a.sr || Math.hypot(pe.pts[0] - L[0], pe.pts[1] - L[1]) < Math.max(10, L[7] * 0.6)) continue;
         crossN++;
         if (signalPhaseState(L, T, pe.ea, {}).veh === 1 && signalPhaseState(L, T - 2, pe.ea, {}).veh === 1) {
           redRun++;
           const entry = entries?.get(a)?.crossed.get(pe.id);
-          if (entries) console.log('RED',name,a.kind,pe.id,entry
+          if (entries) console.log('RED',name,a.kind,pe.id,'L',pe.L.toFixed(1),'sr',pe.sr?.toFixed(1),'fb',pe.hd?.fallback?.toFixed?.(1),'ib',inBoxT(pe),'pur',a.pursuit,'cv',!!a.cv,'jq',!!a.jq,'fz',a.fz,'emg',a.emg,'slot',a.slot,'edgeNow',a.edge?.id,'m0',a.motion[0].toFixed(1),entry
             ? JSON.stringify({...entry, time:+(T-entry.time).toFixed(2)}) : 'entry unobserved');
         }
         entries?.get(a)?.crossed.delete(pe.id);
@@ -298,7 +313,8 @@ try {
     }
     xwalkers += walkers.length;
     const npc = { active: walkers, crowd: [] }, hit = new Set(), close = new Set(), yielding = new Map();
-    for (let k = 0; k < 900; k++) {
+    // 60 s: a car that yields on its green often meets the red next and only drives on after a full cycle
+    for (let k = 0; k < 1800; k++) {
       traffic.update(1 / 30, st.pos, null, npc);
       for (const w of walkers) {
         if (w.wait) { if (npc.pedGo?.(w.cx, w.cz, w.px * w.d, w.pz * w.d)) w.wait = 0; else continue; }

@@ -1,3 +1,4 @@
+import { districtContext } from '../ui/district-context.js';
 // 인구 시뮬레이션 대시보드 (서울 자치구 상세와 전국 17개 시도): 폰 앱(👪 인구)과 큰 창. Vite 번들 밖 모듈이라 부팅 JS에 들어가지 않는다.
 // 데이터는 public/data/demography.json (npm run sim:demography, research/seoulsim/demography.mjs) 와
 // public/data/korea-demography.json (npm run sim:korea, research/seoulsim/korea.mjs, 전국 탭을 처음 열 때 받는다).
@@ -279,7 +280,7 @@ export async function createPopulation({ G = window.__game, toast = () => {} } =
   const play = () => { stop(); if (sel >= NY - 1) sel = 0; playT = setInterval(() => { sel++; if (sel >= NY - 1) { sel = NY - 1; stop(); } draw(); }, 650); draw(); };
   function stop() { if (playT) { clearInterval(playT); playT = 0; } }
   function open(t) {
-    if (!el) build(); if (t) tab = t; el.classList.add('on'); D.exitPointerLock?.();
+    if (!el) build(); if (t) tab = t; districtContext(el, G); el.classList.add('on'); D.exitPointerLock?.();
     clearInterval(liveT); liveT = setInterval(() => tab === 'now' && draw(), 1000); draw();
   }
   function close() { stop(); clearInterval(liveT); el?.classList.remove('on'); }

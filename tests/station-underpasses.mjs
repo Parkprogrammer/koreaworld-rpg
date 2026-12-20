@@ -9,14 +9,36 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { decodeTerrainOverview } from '../src/chunk-format.js';
 import { WORKER_TABLES } from '../src/worker-tables.js';
 import { ROOF_PALETTE } from '../src/chunk-format.js';
-import { STATION_UNDERPASSES, HEADROOM } from '../scripts/lib/station-underpasses.mjs';
+import { hasBakedRun } from '../scripts/lib/baked-run.mjs';
+import { STATION_UNDERPASSES, HEADROOM, stationUnderpassItems } from '../scripts/lib/station-underpasses.mjs';
 globalThis.postMessage = (...a) => globalThis.self?.postMessage(...a);
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), CH = path.join(ROOT, 'public/chunks');
 const ab = f => { const b = fs.readFileSync(f); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); };
 
+
+// A later writer can append other structures after the station and island.
+// Accept a complete run anywhere, append only when absent, and reject a damaged
+// group even when the first vertex still matches.
+{
+  const group = stationUnderpassItems(() => 29);
+  const other = {type:2,w:7,P:[[0,0],[1,1]],Y:[4,5]};
+  const has = rows => hasBakedRun(rows, group,'station');
+  assert.equal(has([other]),false);
+  assert.equal(has([other,...group,other]),true);
+  assert.throws(() => has(group.slice(1)),/partial/);
+  assert.throws(() => has([group[0],other,...group.slice(1)]),/partial/);
+  assert.throws(() => has([other,...group,...group,other]),/duplicate/);
+  for (const edit of [r=>r.w++, r=>r.P[2][1]++, r=>r.Y[1]++, r=>r.P.pop()]) {
+    const copy = structuredClone(group);
+    edit(copy[1]);
+    assert.throws(() => has(copy),/changed/);
+  }
+}
+
 // 1) the baked file is up to date (the script would write nothing)
 execFileSync(process.execPath, [path.join(ROOT, 'scripts/add-station-underpasses.mjs'), '--check'], { stdio: 'pipe' });
+execFileSync(process.execPath, [path.join(ROOT, 'scripts/nodeul-footbridge.mjs'), '--check'], { stdio: 'pipe' });
 const buf = ab(path.join(ROOT, 'public/data/road-structures.bin')), dv = new DataView(buf), items = [];
 for (let k = 0, n = dv.getUint32(4, true), o = 8; k < n; k++) {
   const t = dv.getUint8(o), w = dv.getUint8(o + 1) / 10, m = dv.getUint16(o + 2, true), P = [], Y = [];

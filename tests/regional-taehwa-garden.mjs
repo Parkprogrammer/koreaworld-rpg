@@ -114,7 +114,6 @@ const CF = await loadCarFree();
   for (const [la, lo] of [[37.87896, 127.72676], [36.63439, 127.48913], [35.9400, 126.9460], [35.8698, 128.5938], [36.5390, 128.5180], [35.14776, 126.91711], [35.5385, 129.3400]]) {
     const [px, pz] = toXZ(la, lo); assert.equal(CF.near(px, pz, 10), C0.near(px, pz, 10)); assert.equal(CF.parkOk(px, pz), C0.parkOk(px, pz)); assert.equal(CF.edgeCarFree([px - 20, pz, px + 20, pz], 4), C0.edgeCarFree([px - 20, pz, px + 20, pz], 4));
   }
-  assert.match(fs.readFileSync('src/traffic/index.js', 'utf8'), /e\.cf = CF \? CF\.edgeCarFree\(e\.pts, e\.c\) : 0;/, 'traffic passes the class');
   console.log('[PASS] 2. car-free garden area: class 3+ edges inside the outline, class 2 open, no parking; other places unchanged');
 }
 // 3
@@ -192,7 +191,7 @@ const kr = createKoreaStreamer({ scene: null, manifest, assetUrl: p => p });
 await kr.readyP;
 const chunksAt = async (X, Z, R = 3) => {
   const ctx = Math.floor(X / CHUNK_SIZE), ctz = Math.floor(Z / CHUNK_SIZE), m = new Map();
-  for (let dz = -R; dz <= R; dz++) for (let dx = -R; dx <= R; dx++) { const d = decodeChunk((await kr.buildChunk(ctx + dx, ctz + dz)).raw); m.set((ctx + dx) + ',' + (ctz + dz), d.roads.map(r => { const pts = []; for (let i = 0; i < r.pts.length; i += 2) pts.push([r.pts[i], r.pts[i + 1]]); return { c: r.c, w: r.w, o: r.flags & 1 ? 1 : 0, pts }; })); }
+  for (let dz = -R; dz <= R; dz++) for (let dx = -R; dx <= R; dx++) { const d = decodeChunk((await kr.buildChunk(ctx + dx, ctz + dz)).raw); m.set((ctx + dx) + ',' + (ctz + dz), d.roads.map(r => { const pts = []; for (let i = 0; i < r.pts.length; i += 2) pts.push([r.pts[i], r.pts[i + 1]]); return { c: r.c, w: r.w, f: r.flags, o: r.flags >> 1 & 1, bridge: !!(r.flags & 1), pts }; })); }
   return m;
 };
 const segD = (x, z, ax, az, bx, bz) => { const dx = bx - ax, dz = bz - az, L = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L)); return Math.hypot(x - ax - dx * t, z - az - dz * t); };
@@ -204,7 +203,8 @@ async function run(la, lo, secs, hour, wd) {
   const st = { pos: new THREE.Vector3(X, 0, Z), mode: 'walk', yaw: 0, vy: 0, onGround: true }, scene = new THREE.Scene();
   const T = createTrafficManager({ scene, manifest, heightAt: () => 0, coverAt: () => 0, coll, st, streamer, busLines: ws.busLines });
   await T.readySignals; T.onTeleport(st.pos);
-  const S = { in150: 0, along: 0, flagged: 0, carOnCf: 0, busOnCf: 0, onCf: 0, eye: 0, seen: 0, live: 0, samples: [] };
+  const checked = new Set();
+  const S = { areaOnly: 0, in150: 0, along: 0, flagged: 0, carOnCf: 0, busOnCf: 0, onCf: 0, eye: 0, seen: 0, live: 0, samples: [] };
   for (let f = 0; f < secs * 10; f++) {
     T.update(0.1, st.pos, null, null);
     if (f % 10 === 0) await new Promise(r => setTimeout(r, 5));
@@ -212,7 +212,18 @@ async function run(la, lo, secs, hour, wd) {
     const live = T.graph.edges.filter(e => e.kr && !e.dead && e.pts?.length >= 4);
     S.live = Math.max(S.live, live.length);
     // an edge along a car-free line (by the module's own rule) that is not flagged; flagged edges near the shot
-    for (const e of live) if (Math.hypot(e.mx - X, e.mz - Z) < 400) { if (CF.edgeCarFree(e.pts, e.c) && !e.cf) S.along++; if (e.cf) S.flagged++; }
+    for (const e of live) if (Math.hypot(e.mx - X, e.mz - Z) < 400) {
+      // Check the attached graph, including lanes which change classification
+      // only when the actual road class is passed to the park outline rule.
+      const expected = CF.edgeCarFree(e.pts, e.c);
+      if (!checked.has(e)) {
+        checked.add(e);
+        assert.equal(e.cf, expected, `garden edge ${e.id}, class ${e.c}`);
+        if (expected && !CF.edgeCarFree(e.pts)) S.areaOnly++;
+      }
+      if (expected && !e.cf) S.along++;
+      if (e.cf) S.flagged++;
+    }
     for (const a of T.agents) if (a.active && a.edge?.cf) a.isBus ? S.busOnCf++ : S.carOnCf++;
     const onLive = (x, z) => live.some(e => { if (e.cf) return false; for (let i = 0; i + 3 < e.pts.length; i += 2) if (segD(x, z, e.pts[i], e.pts[i + 1], e.pts[i + 2], e.pts[i + 3]) < (e.w || 6) / 2 + 1) return true; return false; });
     scene.traverse(o => {
@@ -236,10 +247,11 @@ async function run(la, lo, secs, hour, wd) {
 const res = [];
 for (const [id, la, lo] of [['th2', 35.5473, 129.2988], ['th0', 35.5480, 129.2980]]) for (const h of [13, 20]) {
   const S = await run(la, lo, 40, h, 3);
-  console.log(`[info] ${id} Wed ${h}:00: ${S.live} live edges, ${S.flagged} flagged near (${S.along} car-free unflagged), cars on flagged ${S.carOnCf} (buses ${S.busOnCf}), vehicle samples in 150 m ${S.in150}, in 250 m ${S.seen}, in the garden off open edges ${S.onCf} ${JSON.stringify(S.samples)}`);
+  console.log(`[info] ${id} Wed ${h}:00: ${S.live} live edges, ${S.areaOnly} class-dependent, ${S.flagged} flagged near (${S.along} car-free unflagged), cars on flagged ${S.carOnCf} (buses ${S.busOnCf}), vehicle samples in 150 m ${S.in150}, in 250 m ${S.seen}, in the garden off open edges ${S.onCf} ${JSON.stringify(S.samples)}`);
   res.push([id + ' ' + h, S]);
 }
 for (const [id, S] of res) {
+  assert.ok(S.areaOnly > 0, `${id}: traffic flags garden lanes by road class`);
   assert.ok(S.flagged > 0 && S.along === 0, `${id}: garden lane edges flagged (${S.flagged}, ${S.along} not)`);
   assert.equal(S.carOnCf, 0, `${id}: no car on a garden lane edge`);
   assert.equal(S.onCf, 0, `${id}: no vehicle inside the garden off an open edge`);

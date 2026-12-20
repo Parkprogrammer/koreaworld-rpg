@@ -12,7 +12,7 @@ import { SWAY_U, waveHan } from './tree-wind.js';
 export { HAN_RIVER_URL };
 export let HAN_RIVER_SPINE = [];
 export let HAN_BRIDGES = [];
-let _hanWater = null, railSpans;
+let _hanWater = null, railSpans, hangang;
 // 한강 물 팔레트(시간대마다 update가 바꿈). 호수, 지천 물 셰이더도 같은 색을 써서 한강과 지천 경계에서 색이 튀지 않게 한다.
 export const HAN_PAL = [0x3a5f62, 0x52787a, 0xb3c8d2, 0xfff3db].map(x => new THREE.Color(x));
 export const setHanWaterShader = s => { _hanWater = s; };
@@ -20,10 +20,11 @@ export function setHanRiverData(d) {
   HAN_RIVER_SPINE = d.spine;
   HAN_BRIDGES = d.bridges;
   railSpans = d.rail;
+  hangang = d.hangang;
   setHanBridgePacked(d.packed,d.rail);
 }
 
-// 교량 인덱스별 야간 경관 조명 색 (상,하위 12-bit RGB 쌍, 철교 1,6,10,20 제외, 13 반포=무지개)
+// 교량 인덱스별 야간 경관 조명 색 (상,하위 12-bit RGB 쌍, 철교 1,10,20 제외, 13 반포=무지개)
 const BL = { 0: 0xf846df, 2: 0x39f7cf, 3: 0xfff8cf, 4: 0xfc78ed, 7: 0xf55fba, 8: 0xeff9cf, 11: 0xfc6fea, 12: 0xfb5fd9, 13: 1, 15: 0xfa4feb, 16: 0xb6f3df, 17: 0xf6afcd, 18: 0x5eacfe, 19: 0xf85fda, 21: 0xfd7ffd, 24: 0xdeffff };
 const c12 = h => ((h & 0xf00) * 0x1100) | ((h & 0xf0) * 0x110) | ((h & 0xf) * 0x11);
 const S = [1, -1], _lc = new THREE.Color(), _lc2 = new THREE.Color();
@@ -64,14 +65,17 @@ function mkBuf(hasUv, hasN) {
     let nx = by * dz - bz * dy, ny = bz * dx - bx * dz, nz = bx * dy - by * dx;
     const len = Math.hypot(nx, ny, nz) || 1;
     nx /= len; ny /= len; nz /= len;
+    if (hasN < 0) { nx = bx; ny = by; nz = bz; } // Tangent of an illuminated edge.
     const flip = h && nx * h[0] + ny * h[1] + nz * h[2] < 0;
     if (flip) { nx = -nx; ny = -ny; nz = -nz; }
-    const r = ((col >> 16) & 255) / 255, g = ((col >> 8) & 255) / 255, b = (col & 255) / 255;
     for (let i = 0; i < 4; i++) {
       const j = flip ? (4 - i) & 3 : i, k = (i0 + i) * 3;
       const v = j === 0 ? A : j === 1 ? B : j === 2 ? C : D;
       p[k] = v[0]; p[k + 1] = v[1]; p[k + 2] = v[2];
-      c[k] = r; c[k + 1] = g; c[k + 2] = b;
+      const tone = typeof col === 'number' ? col : col[j];
+      c[k] = ((tone >> 16) & 255) / 255;
+      c[k+1] = ((tone >> 8) & 255) / 255;
+      c[k+2] = (tone & 255) / 255;
       if (n) { n[k] = nx; n[k + 1] = ny; n[k + 2] = nz; }
       if (u) {
         const t = (i0 + i) * 2;
@@ -124,13 +128,29 @@ function mkBuf(hasUv, hasN) {
   }];
 }
 
+// 반포 달빛무지개분수 가동: 3월 15일 ~ 10월 31일, 12:00, 19:30, 20:00, 20:30, 21:00부터 20분씩 (6 ~ 9월은 21:30 추가), 비나 눈이 오면 쉰다
+//   (서울시 미래한강본부 "반포 달빛무지개분수 소개", 2026-12 확인). 바람 7 m/s 이상, 탁도 15 NTU 이상 중지는 반영하지 않았다 (단순화).
+//   1 가동, 0 쉼, -1 철 안인데 게임 시각을 모름 (예전처럼 해 질 녘과 밤에 켠다)
+export function fountainOn(now, hour, wet) {
+  const k = new Date(now + 324e5), m = k.getUTCMonth() + 1, mn = hour * 60;
+  if (wet || m < 3 || m > 10 || m === 3 && k.getUTCDate() < 15) return 0;
+  if (!Number.isFinite(mn)) return -1;
+  for (const t of [720, 1170, 1200, 1230, 1260, m > 5 && m < 10 ? 1290 : -99]) if (mn >= t && mn < t + 20) return 1;
+  return 0;
+}
 export function buildHanRiverSystem(scene, origin, waterY = 3.55) {
   const group = new THREE.Group(); group.name = 'han-river-system';
+  const beams = _hanWater?.beam;
   const brA = [], brB = [], brC = [], isRail = i => (1 << i) & 0x100442;
   HAN_BRIDGE_PROFILES.forEach((b, bi) => {
-    if (isRail(bi)) return;
+    if (isRail(bi) && !(beams && bi===6)) return;
     const U = b.decks[0], c = brCol(bi, (U.sa + U.sb) * 0.5, U.sB - U.sA);
-    brA.push(b.x1, b.z1, b.ux, b.uz); brB.push(U.sa, U.sb, b.w * 0.5, BL[bi] === 1 ? 1 : 0); brC.push(c.r, c.g, c.b);
+    brA.push(b.x1, b.z1, b.ux, b.uz);
+    // The signed half-width distinguishes the railway. A negative height
+    // denotes Banpo's changing colour. Keep older shader/data pairs usable.
+    const hue = BL[bi] === 1;
+    brB.push(U.sa, U.sb, bi===6 ? -5 : b.w*.5, beams ? (U.D-waterY)*(hue?-1:1) : +hue);
+    brC.push(c.r, c.g, c.b);
   });
   const litN = brA.length / 4;
 
@@ -160,7 +180,13 @@ export function buildHanRiverSystem(scene, origin, waterY = 3.55) {
   const riverMesh = new THREE.Mesh(mkGeo(rPos, rIdx, 0, 0, rUv), waterMat); riverMesh.renderOrder = 1; riverMesh.name = 'han-water'; group.add(riverMesh);
 
   const C = 0x9ea4ac, CD = 0x7c828b, WD = 0x5d646d, W = 0xe0e6ee, ST = 0x52728a, DK = 0x484f58, GD = 0xd9a844;
-  const [Dq, Dp, Dg] = mkBuf(1, 1), [, Ap, Ag] = mkBuf(0, 1), [, Gp, Gg] = mkBuf(0, 0);
+  const [Dq, Dp, Dg] = mkBuf(1, 1), [Aq, Ap, Ag] = mkBuf(0, 1), [Gq, bulb, Gg] = mkBuf(!!beams, beams ? -1 : 0);
+  // One screen-facing ribbon per source. Reuse the builder's normal slot
+  // for the tangent. The vertex shader expands the two sides of the line.
+  const Gp = !beams ? bulb : (a,b,w,h,c) => {
+    const size = Math.min(Math.max(w,h),1.6);
+    Gq(a,b,b,a,c,0,[-size,0,-size,1,size,1,size,0]);
+  };
   const as = (A, B, s, c) => Ap(A, B, s, s, c), gs = (A, B, s, c) => Gp(A, B, s, s, c);
   const gl = (A, B, dy, c) => gs([A[0], A[1] + dy, A[2]], [B[0], B[1] + dy, B[2]], 0.25, c);
   const oct = (pr, x, z, y0, y1, r, c) => { const s = r * 1.84; pr([x, y0, z], [x, y1, z], s, s, c, 1, [1, 0, 0]); pr([x, y0, z], [x, y1, z], s, s, c, 1, [0.7, 0, 0.7]); };
@@ -183,7 +209,12 @@ export function buildHanRiverSystem(scene, origin, waterY = 3.55) {
     // Both the running rails and their supports follow the same endpoints.
     // Keep the full crossing in the existing river batches, independent of
     // the approach tiles and their shorter viewing radius on phones.
-    const lines = railSpans?.[bi];
+    const lines = railSpans?.[bi], iron = bi===10 && hangang;
+    if (iron) for (const [s,l,y,w,k] of iron.rows) {
+      const [v,f] = iron.forms[k];
+      const p = v.map(([x,z,t]) => pt(s+x,l+z*w,waterY+(t<0 ? t : t*(y-waterY))));
+      for (const [a,b,c,d,tone] of f) Dq(p[a],p[b],p[c],p[d],tone);
+    }
     if (lines) for (const [j, path] of lines.entries()) {
       for (let i = 1; i < path.length; i++) {
         const [x,z,y] = path[i-1], [X,Z,Y] = path[i], dx = X-x, dz = Z-z;
@@ -193,33 +224,81 @@ export function buildHanRiverSystem(scene, origin, waterY = 3.55) {
         const single = bi === 10 && j >= 4, side = j%2 ? 1 : -1;
         // The centre of a shared road bridge already has a deck.
         const depth = !rail && i > 1 && i < path.length-1 ? .28 : 1.85;
-        bar(Dp,0,.3-depth/2,single ? 5.6 : 4.5,depth,DK);
+        bar(Dp,0,.3-depth/2,single ? 5.6 : 4.5,depth,iron ? 0x182625 : DK);
         for (const s of S) bar(Ap,s*.7175,.385,.09,.17,0x87827b);
         if (rail) {
-          const col = bi === 10 ? (j < 2 || j === 5 ? 0x387865 : 0x98ada8) : ST;
-          // Leave both banks free of trusses over crossing roads. Align
-          // pier rows across parallel tracks by station on the common axis.
+          const col = bi===10 ? (single ? 0x023c30 : j<2 ? 0x074320 : 0x545e66) : ST;
+          // Build along each track in its own frame. Older profiles still
+          // get the original simple supports until the next data refresh.
           const start = (x-b.x1)*b.ux+(z-b.z1)*b.uz, rate = ux*b.ux+uz*b.uz;
-          const lo = Math.max(0,((bi===10 ? 140 : U.sa)-start)/rate), hi = Math.min(len,(U.sb-start)/rate);
-          // Continue the shorter girder spans across the north bank as far as
-          // station 1025. Gangbyeon Expressway starts at station 1053.
+          const lo = Math.max(0,((bi===10 ? 145 : U.sa)-start)/rate);
+          const hi = Math.min(len,((iron ? 625 : U.sb)-start)/rate);
           const lastPier = bi===10 ? Math.min(len,(1040-start)/rate) : hi;
-          for (let s = (Math.ceil((start-U.sa)/40)*40+U.sa-start)/rate; s < lastPier; s += 40/rate) {
+          if (!iron) for (let s = (Math.ceil((start-U.sa)/40)*40+U.sa-start)/rate; s < lastPier; s += 40/rate) {
             if (s < lo-1e-5) continue;
             const p = pos(s,0,-1.55);
+            if (beams && bi===6) {
+              const q = pos(s,side*1.45,-1.7);
+              Gp([q[0],waterY+.15,q[2]],q,1.25,1,0xffac47);
+            }
             Dp([p[0],waterY-3,p[2]],p,2.8,2.2,C,1,[ux,0,uz]);
           }
+          if (beams && bi===6 && hi>lo)
+            Gp(pos(lo,side*2.34,-.44),pos(hi,side*2.34,-.44),.4,.73,0x41dffc);
           for (const l of single ? [-2.55,2.55] : [side*2.15]) {
-            bar(Ap,l,.7,.28,.9,col);
-            if (bi !== 10 && bi !== 6) continue;
-            const n = Math.ceil((hi-lo)/14);
-            for (let k = 0; k < n; k++) {
-              const a = lo+k*(hi-lo)/n, b = lo+(k+1)*(hi-lo)/n;
-              const top = s => pos(s,l,bi === 10 ? 8+4*Math.abs(Math.sin((start+s*rate-U.sa)*Math.PI/112)) : 8);
-              const t = top(a), u = top(b), v = pos(a,l,.4);
-              as(t,u,.52,col); as(v,t,.4,col);
-              as(k%2 ? v : t,k%2 ? u : pos(b,l,.4),.32,col);
-              if (k === n-1) as(u,pos(b,l,.4),.4,col);
+            // The inner rails end before the two eastern girders converge.
+            // The two decks are within 6 cm here, while their inside
+            // railings still clear one another and the rolling stock.
+            const end = single && (j===4)===(l>0) ? Math.min(len,(936-start)/rate) : len;
+            if (end>0) Ap(pos(-.1,l,.7),pos(end+.1,l,.7),.28,.9,col,1);
+            if (bi !== 10 && bi !== 6 || hi<=lo) continue;
+            // A bend in line 5 splits a truss run. Lay out panel joints
+            // in station space so its posts still coincide with the piers.
+            const phase = Math.round((start+lo*rate-145)/5);
+            const n = iron ? (single ? Math.round((hi-lo)*rate/5) : 48) : Math.ceil((hi-lo)/14);
+            const panel = k => iron && single && k && k<n
+              ? (145+5*(phase+k)-start)/rate : lo+k*(hi-lo)/n;
+            const top = s => {
+              // Paired high points on the continuous trusses, straight top
+              // chords on the two single-track bridges facing Nodeul.
+              const a = Math.min(7.5,(start+s*rate-145)/60)%3;
+              const peak = Math.max(0,1-2*Math.min(Math.abs(1-a),Math.abs(2-a)));
+              return pos(s,l,!iron ? 8 : single ? 9 : 9+5*peak*peak);
+            };
+            if (iron && single) as(top(lo),top(hi),.52,col);
+            for (let k=0; k<n; k++) {
+              const a = panel(k), b = panel(k+1);
+              const t = top(a), u = top(b), v = pos(a,l,.4), w = pos(b,l,.4);
+              if (iron) {
+                // Opposed webs read on both faces. Keep full-depth chords,
+                // with cross ties above the train envelope.
+                const web = (p,q) => {
+                  const r = [p[0],p[1]+.65,p[2]], s = [q[0],q[1]-.65,q[2]];
+                  Aq(p,s,q,r,col); Aq(s,p,r,q,col);
+                };
+                if (single) web(k%2 ? w : v,k%2 ? t : u);
+                else {
+                  // Three consecutive bays under the shallow chord can
+                  // share a single beam without breaking the peak profile.
+                  const bay = k % 18;
+                  if (bay===0 || bay===15) as(t,top(b+2*(b-a)),.6,col);
+                  else if (bay>=3 && bay<15) as(t,u,.6,col);
+                  web(v,u); web(w,t);
+                }
+                if ((single ? (phase+k)%12 : k%3)===0) {
+                  // A capped post closes the mitre at each raised peak.
+                  const peak = t[1]-v[1]>12;
+                  Ap(v,peak ? pos(a,l,14.25) : t,.42,.42,col,peak);
+                  if (l>0) {
+                    const width = single ? 5.1 : j<2 ? 9.32-.001*(start+a*rate) : 8.69;
+                    as(t,pos(a,l-width,t[1]-v[1]+.4),.32,col);
+                  }
+                }
+              } else {
+                as(t,u,.52,col); as(v,t,.4,col);
+                as(k%2 ? v : t,k%2 ? u : w,.32,col);
+              }
+              if (k===n-1 && (!iron || hi<len)) as(u,w,.4,col);
             }
           }
         }
@@ -300,7 +379,12 @@ export function buildHanRiverSystem(scene, origin, waterY = 3.55) {
       vp(Dp, s, 0, sT, yT, pw * 0.7, 3.4, CD, pw * 0.94, 4.4);
       if (ha > 0.2 && yT > waterY + 5) for (const sg of S) Dp(pt(s + sg * 14, 0, yT - 0.1), pt(s, 0, yT - ha * 0.5), pw * 0.86, 0.3, CD, 0, 0, pw * 0.86, ha);
     };
-    const rPiers = (d, tw, ha) => { const f = s => pier(s, deckYAt(d, s) - d.t, d.w * 0.72, tw, ha); run(d.sA + 14, d.sa - 20, 42, f); run(d.sb + 40, d.sB - 12, 42, f); };
+    const rPiers = (d, tw, ha) => {
+      const f = s => pier(s, deckYAt(d, s) - d.t, d.w * 0.72, tw, ha);
+      run(d.sA + 14, d.sa - 20, 42, f);
+      // Leave the northbound landing clear of both riverside roads.
+      run(d.sb + 40, d.sB - 12, 42, s => f(bi===4 && s===1170 ? 1159 : s));
+    };
 
     const hD = bi === 9 ? 2.4 : b.style === 'beam' && !rail ? 1.3 : 0.6;
     b.decks.forEach((d, di) => {
@@ -323,7 +407,11 @@ export function buildHanRiverSystem(scene, origin, waterY = 3.55) {
       if (!road) railBed(K, 0, 0, 3.2);
       const sides = (sg, path) => {
         const gap=d.exits?.[sg>0?1:0];
-        return gap ? [path.filter(([s])=>s<=gap[0]),path.filter(([s])=>s>=gap[1])] : [path];
+        if (!gap) return [path];
+        const runs=[];
+        for (let j=0;j<=gap.length;j+=2)
+          runs.push(path.filter(([s])=>(!j || s>=gap[j-1]) && (j===gap.length || s<=gap[j])));
+        return runs;
       };
       for (const sg of S) for (const path of sides(sg,K)) { st(Ap, path, 0.25, 0.55, sg * (dhw - 0.25), cS, 0.55); st(Ap, path, 0.1, 0.15, sg * (dhw - 0.25), W, 1.15); }
       if (road && d.med) for (let k=1;k<K.length;k++) {
@@ -480,7 +568,11 @@ export function buildHanRiverSystem(scene, origin, waterY = 3.55) {
 
   const deckMat = new THREE.MeshStandardMaterial({ map: deckTex, vertexColors: true, roughness: 0.94, metalness: 0.02, envMapIntensity: 0.25 }); // 청크 도로 mats.road와 같은 반사(r .94, mt .02, ev .25)
   const accentMat = new THREE.MeshStandardMaterial({ vertexColors: true, emissive: new THREE.Color(0xffe4b8), emissiveIntensity: 0, roughness: 0.42, metalness: 0.36 });
-  const lightMat = new THREE.MeshBasicMaterial({ vertexColors: true });
+  const lightMat = beams ? new THREE.ShaderMaterial({
+    uniforms:{uF:waterMat.uniforms.uF}, vertexShader:beams[0], fragmentShader:beams[1],
+    vertexColors:true, transparent:true, side:THREE.DoubleSide, forceSinglePass:true,
+    blending:THREE.AdditiveBlending, depthWrite:false
+  }) : new THREE.MeshBasicMaterial({ vertexColors: true });
   const fountainMat = new THREE.ShaderMaterial({
     uniforms: { uT: { value: 0 }, uA: { value: 0.85 } },
     vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
@@ -491,7 +583,9 @@ export function buildHanRiverSystem(scene, origin, waterY = 3.55) {
   const addM = (g, m, o) => { if (!g) return null; const x = Object.assign(new THREE.Mesh(g, m), o); group.add(x); return x; };
   addM(Dg(), deckMat, { receiveShadow: true });
   addM(Ag(), accentMat);
-  const lightMesh = addM(Gg(), lightMat, { name: 'han-bridge-lights', visible: false });
+  const ribbons = Gg();
+  if (beams && ribbons) ribbons.setAttribute('axis',ribbons.attributes.normal).deleteAttribute('normal');
+  const lightMesh = addM(ribbons, lightMat, { name: 'han-bridge-lights', visible: false, renderOrder: 2 });
   const fountainMesh = addM(fountainGeo, fountainMat, { name: 'banpo-rainbow-fountain', visible: false, renderOrder: 2 });
   scene.add(group); warmHidden(lightMesh); warmHidden(fountainMesh);
 
@@ -508,10 +602,13 @@ export function buildHanRiverSystem(scene, origin, waterY = 3.55) {
     update(elapsed, sunDir, todId, lowSpec = false) {
       if (disposed) return;
       const t = Number.isFinite(elapsed) ? elapsed : 0;
-      const u = waterMat.uniforms, night = todId === 'night', dusk = todId === 'sunset', lv = lowSpec ? 0 : night ? 1 : dusk ? 0.55 : 0;
+      const u = waterMat.uniforms, night = todId === 'night', dusk = todId === 'sunset', lv = lowSpec && !beams ? 0 : night ? 1 : dusk ? 0.55 : 0;
       u.uF.value.set(t, dusk ? 1.85 : night ? 0.6 : 1.05, lv); fountainMat.uniforms.uT.value = t;
-      if (lightMesh) { lightMesh.visible = lv > 0; lightMat.color.setScalar(night ? 1 : 0.72); }
-      if (fountainMesh) { fountainMesh.visible = lv > 0; fountainMat.uniforms.uA.value = night ? 0.86 : 0.56; }
+      if (lightMesh) { lightMesh.visible = lv > 0; lightMat.color?.setScalar(night ? 1 : 0.72); }
+      if (fountainMesh) {
+        const G = globalThis.__game, on = fountainOn(Date.now(), G?.hour ?? G?.clockH?.(), /rain|snow/.test(G?.weather?.mode));
+        fountainMesh.visible = !lowSpec && (on < 0 ? lv > 0 : on > 0); fountainMat.uniforms.uA.value = night ? 0.86 : 0.56;
+      }
       if (sunDir) u.uL.value.copy(sunDir);
       const pal = night ? [0x071324, 0x102542, 0x1c365c, 0x8ab2eb, 0.14] : dusk ? [0x2c3644, 0x41505f, 0xa9b0bc, 0xffd280, 0.08] : [0x3a5f62, 0x52787a, 0xb3c8d2, 0xfff7e2, 0]; // 낮: 실제 한강처럼 탁한 청회녹색(예전 남색은 바다 같았음)
       for (let i = 0; i < 4; i++) u.uC.value[i].setHex(pal[i]);

@@ -71,12 +71,19 @@ export function approachY(x,z) {
   if (s >= 1107 && s <= 1280 && Math.abs(l) < 50) return 26.1 - Math.max(0,s-1111)*(l < -8 ? .063 : .0618);
   return -Infinity;
 }
-export const approachPier = (x,z) => station(x,z) > 1135 || station(x,z) < 0;
+// Dongjak south, line 4. Use shared stations from the existing rail tile at
+// both LODs, off the three Olympic-daero carriageways and both slip roads.
+// Pier placement is estimated. Keep the terrain, wires and running lines.
+const dongjak = (x,z) => x>185 && x<211 && z>6800 && z<6950;
+export const approachPier = (x,z) => dongjak(x,z)
+  ? z<6810 || Math.abs(z-6837)<2.5 || Math.abs(z-6878)<1 || Math.abs(z-6915)<1 || z>=6942
+  : station(x,z) > 1135 || station(x,z) < 0;
 
 // Trim only the original continuous run between its surveyed tile anchors.
 // Leave unrelated station tracks, platforms and roads intact.
 export function tileApproach(cls, p) {
   const [x,z] = p[0];
+  if (cls===1 && p.length>1 && dongjak(x,z)) p.approach=true;
   if (cls===1 && p.length>1 && cheongdamStation(x,z)) {
     // Fill the two 119 m holes on the surveyed viaduct. Keep both
     // tracks independent and attach each to its actual tile neighbour.

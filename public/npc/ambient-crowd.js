@@ -1,0 +1,1277 @@
+// Far street crowd: hundreds of cheap pedestrians on the same pavement graph as the near citizens (npc.js chunk nets).
+// The near tier (npc.js active and crowd, about 50 people) keeps the detailed life: names, talk, plans, benches, shops.
+// This tier only walks, so it scales: typed arrays, no per person objects, one sort per frame, no allocation per frame.
+// Rules (all estimated, simplified for a game, not a forecast):
+//   Density: a chunk's outdoor people (citizen-density.js outdoorAt, living population fit) times a pavement share by zone,
+//     split over the chunk's chains by length x habitability x road class (main streets and station streets carry most,
+//     alleys little), capped per metre by class. Rebuilt every quarter hour or when the nets change (npc.js ambFrame).
+//   Keep right: most people keep to the right of the pavement (Seoul right-hand walking campaign since 2010), some drift.
+//   Speed: free speed 1.0 to 1.6 m/s (mean about 1.3, older people slower), slowed by local density with Weidmann's
+//     fundamental diagram v = v0 (1 - exp(-1.913 (1/rho - 1/5.4))), and by the person ahead (0.8 s headway).
+//   Passing: a faster walker passes on the left, oncoming walkers both step to their own right. The near citizens and the
+//     player are obstacles too (E.oth), and within 45 m of the player the carjack avoid() keeps them off lamps, trees,
+//     shelters and the player (same code as the near tier, staggered, through small proxy objects).
+//   Crossings: wait at the kerb until the walk light is steady (traffic pedGo, same rule as the near citizens) and no
+//     vehicle is in the way (crosswalk.js crossingClear), then cross a little faster. Waiting people spread along the kerb.
+//   Direction: at rush hours the walking direction follows the commute flow of the area (citizen-density flowAt).
+//   Churn: people step into shops and doorways and others come out, but only out of view or far away, never in front of
+//     the camera (E.seen). Dead ends in view make people turn back instead of vanishing.
+//   Pairs: about one in five walk with a companion side by side; they glance at each other now and then (head turn).
+//   Stops: on busy streets some stop by the building side to look at a window or a phone.
+//   Player car: a car coming along the pavement makes people jump aside and stop.
+// The sim part (createAmbientSim) has no THREE and no DOM so it can be tested in node (tests/ambient-crowd.mjs).
+
+import { hypot } from '../lib/hyp.js'; // Math.hypot와 같은 값, 호출마다 배열을 만들지 않음
+const { abs, min, max, exp, floor, ceil, atan2, cos, sin, round, sqrt } = Math;
+const FREE = 0, WALK = 1, WAIT = 2, CROSS = 3, STOP = 4;
+// own random stream (mulberry32): the far crowd steps by a time budget, so drawing from Math.random shifted every other system's
+// random sequence by machine speed (a seeded test of a friend walk passed or failed by run)
+export function ambRand(seed) { let t = seed >>> 0; return () => { t = (t + 0x6D2B79F5) >>> 0; let r = Math.imul(t ^ (t >>> 15), 1 | t); r = (r + Math.imul(r ^ (r >>> 7), 61 | r)) ^ r; return ((r ^ (r >>> 14)) >>> 0) / 4294967296; }; }
+
+export const AMB = {
+  share: { commercial: .45, subway: .5, campus: .35, park: .3, residential: .15 }, // outdoor people on the pavements (estimated)
+  shareOther: .2,
+  cap: { main: 1.2, side: .8, alley: .35, residential: .25 }, // people per metre of chain
+  classW: [1.8, 1.8, 1.3, 1.3, 1, .55, .55, .5], // by road class c (0..7)
+  keepRight: .78,  // share keeping right (estimated)
+  pairs: .2,       // share walking in pairs (estimated)
+  rIn: 0,          // drawn from here (0: no hole around the player; the near citizens and avoid() keep them apart)
+  band: 1,
+  rOut: 200,       // simulated and drawn up to here
+  seen: 110,       // within this distance nobody appears or vanishes in view
+  lowN: 90,        // phones and low spec machines: at most this many, three body types (three draw calls), no outer ring
+  tIn: 130,        // the light outer ring (tail) lives past here; the full walkers fill the streets inside it
+  tHand: 122,      // a tail walker coming nearer than this becomes a full walker (same look, place and pace)
+  cOut: 145,       // a full walker going further than this becomes a tail walker
+  stopRate: 1 / 70, // stops per second of walking on a commercial chain (window, phone), estimated
+  churn: 1 / 240,  // doorway exits per second of walking (estimated)
+};
+
+// Seoul rail terminals: people walking between the station doors and the street (bus transfer, offices, hotels) on top of
+// the building based density, which counts no travellers. [lat, lon, station users a day, share leaving by the street].
+// Users a day are rounded estimates from Korail station figures as reported (Seoul about 100k, Yongsan, Yeongdeungpo,
+// Cheongnyangni, Suseo less); the street share is a guess (many change to the subway underground). All estimated.
+export const RAIL_HUBS = [[37.5547, 126.9707, 1e5, .45], [37.5298, 126.9648, 6e4, .35], [37.5156, 126.9073, 4e4, .35], [37.5804, 127.0469, 3.5e4, .35], [37.4876, 127.1016, 4e4, .35]];
+const RAIL_H = [0, 0, 0, 0, 0, .01, .035, .065, .08, .07, .06, .06, .06, .06, .06, .06, .065, .07, .075, .065, .055, .045, .035, .02], RAIL_S = RAIL_H.reduce((a, b) => a + b, 0);
+// people from one hub on the street within about 220 m at hour h: users x hour share x street share x 150 s each
+export function railHubPeople(perDay, share, h, wkEnd) {
+  const i = floor(((h % 24) + 24) % 24), f = h - floor(h), r = (RAIL_H[i] * (1 - f) + RAIL_H[(i + 1) % 24] * f) / RAIL_S;
+  return perDay * (wkEnd ? 1.1 : 1) * r * share * 150 / 3600;
+}
+
+// Night: what share of a chunk's evening (20:30) outdoor people is still on the street at hour h (estimated, simplified).
+// The offline day curves (citizen-density curves.json) send nearly everyone home by 22:00, but nightlife districts stay busy past
+// midnight (bars, clubs, last trains, taxis) and Friday and Saturday nights run later. Rows: hour 21..29 (29 = 5 a.m.).
+// Relative to 20:30 (the floor eases in from there). nl: nightlife district (npc-places nt), cm: other commercial or station chunk, else residential. late: Friday or Saturday night.
+// Shape only from the general pattern (late card spending and living population in nightlife areas peak 20 to 23 h and fall
+// through the small hours, quieter since 2020); the numbers are model estimates, not counts.
+export const NIGHT = {
+  nl: [.95, .85, .7, .5, .32, .18, .1, .06, .07],
+  nlLate: [1, .95, .85, .7, .55, .38, .22, .12, .09],
+  cm: [.6, .4, .24, .12, .06, .035, .02, .02, .04],
+  res: [.35, .2, .1, .05, .025, .015, .01, .01, .03],
+};
+export function nightKeep(h, kind, late) {
+  const t = h < 6 ? h + 24 : h; if (t < 20.5 || t > 30) return 0;
+  const R = kind === 'nl' ? late ? NIGHT.nlLate : NIGHT.nl : kind === 'cm' ? NIGHT.cm : NIGHT.res;
+  const x = max(0, t - 21), k = min(R.length - 1, floor(x)), f = min(1, x - k);
+  const v = R[k] * (1 - f) + R[min(R.length - 1, k + 1)] * f;
+  return t < 21 ? v * (t - 20.5) * 2 : v;
+}
+
+// Squares and setbacks beside a main road in a station or shopping zone (paved ground with no building and no carriageway, E.pave open):
+// the pavement chains only follow the kerb, so open paving more than about 10 m back stayed empty. Sampled once per chain every 12 m on
+// both sides (pave(x, z, true) out to 45 m, 1.5 m steps); where it runs 16 m or more deep, paths are added: a loop in and across to the
+// next deep spot and back out to the road (a shortcut over the square), or where there is no neighbour a path in to the far side and
+// back (a doorway, a station exit). Paths join the road chain at their arc t (hops with an arc), walkers take them in passing (p).
+// All shares estimated. budgetMs splits the work over frames. Returns new chains (same fields as the net chains); marks the base chain with _pz entries.
+export function plazaChains(chs, pave, ground, rnd = Math.random, budgetMs = Infinity) {
+  const tEnd = performance.now() + budgetMs; // over budget: stop after the current chain and say so (out.more); done chains are marked
+  const out = [], mk = (pts, base, t0, t1) => {
+    const u = [0]; for (let k = 2; k < pts.length; k += 2) u.push(u.at(-1) + hypot(pts[k] - pts[k - 2], pts[k + 1] - pts[k - 1]));
+    const y0 = ground?.(pts[0], pts[1]) ?? base.y0 ?? 0, y1 = ground?.(pts.at(-2), pts.at(-1)) ?? y0;
+    const P = { p: Float32Array.from(pts), u, l: u.at(-1), c: 2, v: .5, zn: base.zn, tx: base.tx, tz: base.tz, x: (pts[0] + pts.at(-2)) / 2, z: (pts[1] + pts.at(-1)) / 2, y0, y1,
+      n0: [], n1: [], hp0: [base, 0, false, t0], hp1: t1 == null ? null : [base, 0, false, t1], plaza: 1, _wr: 2.2, _wl: 2.2, _pv: false }; // open ground: spread 2 m either side
+    out.push(P); return P;
+  };
+  const line = (ax, az, bx, bz) => { const L = hypot(bx - ax, bz - az), n = ceil(L / 1.5); for (let k = 1; k < n; k++) if (!pave(ax + (bx - ax) * k / n, az + (bz - az) * k / n, true)) return false; return true; };
+  for (const c of chs) {
+    if (c._pzDone || !c.u || !(c.c <= 1 && (c.zn === 'subway' || c.zn === 'commercial')) || c.plaza) continue;
+    if (performance.now() > tEnd) { out.more = true; break; }
+    c._pzDone = 1;
+    const deep = [[], []], p = c.p, u = c.u, n = u.length - 1;
+    for (let t = 6, g = 0; t < c.l - 6; t += 12) {
+      while (g < n - 1 && u[g + 1] < t) g++;
+      const L = u[g + 1] - u[g] || 1, f = (t - u[g]) / L, j = 2 * g, dx = p[j + 2] - p[j], dz = p[j + 3] - p[j + 1], dl = hypot(dx, dz) || 1;
+      const x = p[j] + dx * f, z = p[j + 1] + dz * f, tx = dx / dl, tz = dz / dl;
+      for (let k = 0; k < 2; k++) {
+        const sg = k ? -1 : 1, nx = -tz * sg, nz = tx * sg;
+        let r = 1.5; while (r < 45 && pave(x + nx * r, z + nz * r, true)) r += 1.5;
+        deep[k].push(r >= 16 ? { t, x, z, nx, nz, r: r - 3 } : null);
+      }
+    }
+    const pz = c._pz || (c._pz = []);
+    for (const D of deep) for (let q = 0; q < D.length; q++) {
+      const a = D[q]; if (!a) continue;
+      const b = D[q + 1], r0 = 2.5, ax = a.x + a.nx * r0, az = a.z + a.nz * r0, aX = a.x + a.nx * a.r, aZ = a.z + a.nz * a.r;
+      if (b) {
+        const dd = min(a.r, b.r) * (.5 + rnd() * .4), A2x = a.x + a.nx * dd, A2z = a.z + a.nz * dd, B2x = b.x + b.nx * dd, B2z = b.z + b.nz * dd;
+        if (line(A2x, A2z, B2x, B2z)) {
+          const P = mk([ax, az, A2x, A2z, B2x, B2z, b.x + b.nx * r0, b.z + b.nz * r0], c, a.t, b.t);
+          pz.push({ t: a.t, P, e: 0, p: .18 }, { t: b.t, P, e: 1, p: .18 }); continue;
+        }
+      }
+      // in to the far side and back (a doorway or a station exit there)
+      const P = mk([ax, az, aX, aZ], c, a.t, null); pz.push({ t: a.t, P, e: 0, p: .08 });
+    }
+    if (!pz.length) delete c._pz;
+  }
+  return out;
+}
+
+// Park footways and apartment yards: the near tier walks only pavements beside streets (and a few screened park walks), so parks
+// and apartment complexes stood empty. A chunk net's left out footways and paths (OSM classes 6 and 7, on the line) and service
+// lanes (class 5: the lanes inside apartment complexes, walked at the edge, both sides) become far crowd chains where the ground is
+// walkable (A.foot: no water, roof or carriageway), within the chunk, not steeper than 14 % over 2 m (steps and steep hill paths
+// drop out), more than 2.5 m (lanes) or 4.5 m (footways) from a pavement chain (no double lines) and within 90 m of one or inside a park's lawns (A.park: deep
+// in a big park; no lone mountain trails). Each takes its zone from the nearest pavement chain and .6 of its liveliness (estimated). Ends meet each other (3 m) and join a pavement
+// chain within 6 m (a hop with an arc, and the pavement chain lets passers turn in: p .07 in a park, .05 elsewhere, estimated).
+// Budgeted like plazaChains (net._ydI resumes); returns the chains once the net is done, else out.more.
+export function yardChains(net, A, budgetMs = Infinity) {
+  const tEnd = performance.now() + budgetMs, out = [], CS = A.CS || 500, X0 = net.tx * CS, Z0 = net.tz * CS;
+  const L = net._ydL ||= [], fw = net.fw || [], g0 = !net._ydG;
+  // pavement chain segments on a 10 m grid
+  const G = net._ydG ||= (() => { const g = new Map(); for (const c of net.chs) { if (!c.u || c.plaza) continue; const p = c.p; for (let j = 0; j + 3 < p.length; j += 2) {
+    const ax = p[j], az = p[j + 1], bx = p[j + 2], bz = p[j + 3];
+    for (let gx = floor(min(ax, bx) / 10) - 1; gx <= floor(max(ax, bx) / 10) + 1; gx++) for (let gz = floor(min(az, bz) / 10) - 1; gz <= floor(max(az, bz) / 10) + 1; gz++) {
+      const k = gx * 65536 + gz, a = g.get(k); (a || (g.set(k, []), g.get(k))).push(c, j);
+    } } } return g; })();
+  if (g0 && budgetMs < Infinity) { out.more = true; return out; } // the grid took this frame's share
+  const near = (x, z, R) => { // nearest pavement chain within R (R <= 10): [chain, arc t, distance]
+    let best = null, bd = R; const a = G.get(floor(x / 10) * 65536 + floor(z / 10)); if (!a) return null;
+    for (let q = 0; q < a.length; q += 2) {
+      const c = a[q], j = a[q + 1], p = c.p, ax = p[j], az = p[j + 1], dx = p[j + 2] - ax, dz = p[j + 3] - az, ll = dx * dx + dz * dz || 1;
+      const f = max(0, min(1, ((x - ax) * dx + (z - az) * dz) / ll)), dd = hypot(x - ax - dx * f, z - az - dz * f);
+      if (dd < bd) { bd = dd; best = [c, c.u[j >> 1] + f * (c.u[(j >> 1) + 1] - c.u[j >> 1]), dd]; }
+    }
+    return best;
+  };
+  const zoneOf = (x, z) => { let best = null, bd = 90; for (const c of net.chs) { if (!c.u || c.plaza) continue; const dd = hypot(c.x - x, c.z - z); if (dd < bd) { bd = dd; best = c; } } return best; };
+  const mk = (pts, ys, c5, fwy) => { const low = fwy?.low;
+    const u = [0]; for (let k = 2; k < pts.length; k += 2) u.push(u.at(-1) + hypot(pts[k] - pts[k - 2], pts[k + 1] - pts[k - 1]));
+    const mx = pts[pts.length >> 2 << 1], mz = pts[(pts.length >> 2 << 1) + 1], b = zoneOf(mx, mz) || (fwy?.low || A.park?.(mx, mz) ? { zn: 'park', v: .4 } : null); if (!b) { if (A.why) A.why.nozone = (A.why.nozone || 0) + 1; return; }
+    const w = c5 ? 1 : .9;
+    L.push({ p: Float32Array.from(pts), u, l: u.at(-1), c: c5 ? 5 : 7, v: +((b.v || .5) * .6).toFixed(3), zn: low ? 'park' : b.zn === 'campus' ? 'campus' : b.zn === 'park' || A.park?.(mx, mz) ? 'park' : 'residential',
+      tx: net.tx, tz: net.tz, x: mx, z: mz, y0: ys[0], y1: ys.at(-1), n0: [], n1: [], yd: 1, _wr: w, _wl: w, _pv: false, ...(low ? { low: 1, pkK: fwy.pk || 1 } : null) }); // low: a stream walkway (a linear park, its own visitor floor pkK x the park path floor)
+  };
+  for (net._ydI ||= 0; net._ydI < fw.length; net._ydI++) {
+    if (performance.now() > tEnd) { out.more = true; return out; }
+    const w = fw[net._ydI], P = w.pts, c5 = w.c === 5, hw = (w.w || (c5 ? 4 : 2.4)) * .5; if (!c5 && hw < .6) continue; // too narrow to meet anyone on
+    for (const off of c5 ? [hw + .7, -hw - .7] : [0]) {
+      let pts = [], ys = [], run = 0, lx = 0, lz = 0, ly = 0, keep = 0;
+      const flush = () => { if (run >= 20 && pts.length >= 4) mk(pts, ys, c5, w); else if (A.why && pts.length) A.why.short = (A.why.short || 0) + 1; pts = []; ys = []; run = 0; };
+      for (let i = 0; i + 1 < P.length; i++) {
+        const [x0, z0] = P[i], [x1, z1] = P[i + 1], sl = hypot(x1 - x0, z1 - z0); if (sl < .3) continue;
+        const ux = (x1 - x0) / sl, uz = (z1 - z0) / sl, n = max(1, round(sl / 2));
+        for (let j = i && pts.length ? 1 : 0; j <= n; j++) {
+          const x = x0 + (x1 - x0) * j / n - uz * off, z = z0 + (z1 - z0) * j / n + ux * off;
+          // low: a walkway below street level (stream-walks.js) is not the pavement above it, and the land cover grid calls it water, so its own
+          // height decides: the ground must be the walkway (w.ys), not a bridge deck over it
+          const why = x < X0 || x >= X0 + CS || z < Z0 || z >= Z0 + CS ? 'out' : (w.low ? abs((A.groundLow || A.ground)(x, z) - (w.ys[i] + (w.ys[i + 1] - w.ys[i]) * j / n)) > .6 : !A.foot(x, z)) ? 'foot' : !w.low && near(x, z, c5 ? 2.5 : 4.5) ? 'pave' : ''; // footways mapped beside a street (OSM sidewalks) are that pavement again
+          if (A.why) A.why[why || 'ok'] = (A.why[why || 'ok'] || 0) + 1;
+          if (why) { flush(); continue; }
+          const y = (w.low && A.groundLow || A.ground)(x, z);
+          if (pts.length) { const dd = hypot(x - lx, z - lz); if (dd < .5) continue; if (dd > 6 || abs(y - ly) / dd > .14) { if (A.why) A.why.steep = (A.why.steep || 0) + 1; flush(); } }
+          // a vertex every 4 m or where the line bends
+          if (!pts.length || ++keep % 2 === 0 || j === n) { if (pts.length) run += hypot(x - pts.at(-2), z - pts.at(-1)); pts.push(x, z); ys.push(y); }
+          lx = x; lz = z; ly = y;
+          if (run >= 140) { const t = [x, z], ty = y; flush(); pts.push(...t); ys.push(ty); }
+        }
+      }
+      flush();
+    }
+  }
+  // links: ends that meet, and hops onto the pavement
+  const ends = new Map(), ek = (x, z) => floor(x / 3) * 65536 + floor(z / 3);
+  for (const c of L) for (const e of [0, 1]) { const x = e ? c.p.at(-2) : c.p[0], z = e ? c.p.at(-1) : c.p[1], k = ek(x, z); (ends.get(k) || (ends.set(k, []), ends.get(k))).push(c, e, x, z); }
+  for (const c of L) for (const e of [0, 1]) {
+    const x = e ? c.p.at(-2) : c.p[0], z = e ? c.p.at(-1) : c.p[1], to = e ? c.n1 : c.n0;
+    for (let gx = floor(x / 3) - 1; gx <= floor(x / 3) + 1; gx++) for (let gz = floor(z / 3) - 1; gz <= floor(z / 3) + 1; gz++) {
+      const a = ends.get(gx * 65536 + gz); if (a) for (let q = 0; q < a.length; q += 4) if (a[q] !== c && hypot(a[q + 2] - x, a[q + 3] - z) < 3) to.push([a[q], a[q + 1]]);
+    }
+    const b = !c.low && near(x, z, 6); // no hop from a sunken walkway up the wall
+    if (b) { c[e ? 'hp1' : 'hp0'] = [b[0], 0, false, b[1]]; (b[0]._pz ||= []).push({ t: b[1], P: c, e, p: c.zn === 'park' ? .07 : .05 }); }
+  }
+  out.push(...L); net._ydL = null; net._ydG = null;
+  return out;
+}
+
+// Weidmann (1993) speed at density rho (people per m2), as a factor of the free speed.
+export const weidmann = rho => rho <= .05 ? 1 : max(.08, 1 - exp(-1.913 * (1 / rho - 1 / 5.4)));
+// Park visitors per metre of park path, by hour. Street density comes from where people live and work, which leaves big parks
+// nearly empty, so park paths get a floor from visit counts instead. Base: the Han river parks log roughly 70 to 80 million
+// visits a year over about 40 km2 (Seoul city counts), about 2 h a visit and some 20 km of path per km2, so about .036 people per
+// metre on an average open hour. Hour shape, weekend lift, season and rain are estimates.
+const PK_H = [.15, .08, .04, .03, .03, .1, .45, .7, .6, .55, .7, .9, 1.1, 1.25, 1.4, 1.55, 1.6, 1.6, 1.55, 1.4, 1.15, .85, .55, .3];
+const PK_M = [.45, .5, .8, 1.25, 1.4, 1.2, 1.15, 1.15, 1.25, 1.4, 1, .55];
+const PK_MEAN = PK_H.reduce((a, b) => a + b, 0) / 24;
+export function parkPerM(h, wkEnd, month, rain) {
+  const i = ((floor(h) % 24) + 24) % 24, f = h - floor(h), sh = PK_H[i] + (PK_H[(i + 1) % 24] - PK_H[i]) * f;
+  // winter evenings empty out early, summer nights stay busy along the river (estimated)
+  const m = PK_M[((month | 0) % 12 + 12) % 12], eve = h >= 19 || h < 5 ? (m < .7 ? .5 : m > 1.1 ? 1.25 : 1) : 1;
+  return .036 * sh / PK_MEAN * (wkEnd ? 1.6 : .75) * m * eve * (rain ? .25 : 1);
+}
+
+export const classWeight = c => AMB.classW[min(7, max(0, c | 0))] || .5;
+export const zoneCap = c => c.zn === 'residential' ? AMB.cap.residential : c.c > 4 ? AMB.cap.alley : c.c <= 1 ? AMB.cap.main : AMB.cap.side;
+
+// TN: the light outer ring (tail). Past AMB.tIn people only glide along the pavement lines in straight pieces of at most 12 m
+// (start point, velocity, start time), with no avoiding, stopping or crossing: a few pixels tall, nobody can tell, and each costs a
+// few multiplications a frame instead of the full step. They take the outer streets' share of the density, so the full walkers
+// (capped by time, capN) are all spent inside 130 m; at the boundary they are handed over both ways with the same look.
+// Ground under a walker: the pavement surface, except on a walkway below street level (chain.low, stream-walks.js), where a street
+// pavement can overhang the channel and the terrain itself is the walkway (E.groundLow).
+const gAt = (E, c, x, z) => c && c.low && E.groundLow ? E.groundLow(x, z) : E.ground(x, z);
+export function createAmbientSim(N, rand = Math.random, TN = 0) {
+  const ch = new Array(N).fill(null), pv = new Array(N).fill(null), path = new Array(N).fill(null), nx = new Array(N).fill(null), px = new Array(N).fill(null);
+  const F = () => new Float32Array(N);
+  const s = F(), lat = F(), latT = F(), rr = F(), v0 = F(), v = F(), tm = F(), fade = F(), x = F(), y = F(), z = F(), yaw = F(), ph = F(), yT = F(), yG = F(), cap = F(), ev = F(), hd = F(), hdT = F(), hdA = F(), sdT = F(), pvT = F(), nxW = F(), nzW = F(), stk = F();
+  const hl = new Uint8Array(N), tp = new Uint8Array(N), hlT = new Float32Array(N), dr = new Uint8Array(N), drX = new Float32Array(N), drZ = new Float32Array(N), d = new Int8Array(N), st = new Uint8Array(N), sg = new Int16Array(N), fdir = new Int8Array(N), mate = new Int16Array(N).fill(-1), g3 = new Int16Array(N).fill(-1), gait = new Int8Array(N), sd = new Int8Array(N);
+  const seed = new Uint32Array(N), arch = new Uint8Array(N), order = new Int32Array(N), okey = new Float64Array(N), inO = new Uint8Array(N), far = new Uint8Array(N), vxS = new Float32Array(N), vzS = new Float32Array(N);
+  // the comparator returns small integers only (a double result is boxed on every call)
+  const byKey = (p, q) => okey[p] < okey[q] ? -1 : okey[p] > okey[q] ? 1 : p - q, ordOk = i => ch[i] && (st[i] === WALK || st[i] === STOP || st[i] === WAIT);
+  let live = 0, cid = 0, cands = [], candW = [], candD = [], capped = false, candT = 0, target = 0, sinceCand = 1e9, nOrd = 0, frameN = 0;
+  // tail bodies: chain, segment, direction, lateral offset, speed, piece (start arc, end arc, start time, end time, start point,
+  // velocity), pose, look, leader (-1) or follower of tlead, fade
+  const tc = new Array(TN).fill(null), tg = new Int32Array(TN), td = new Int8Array(TN), tl = new Float32Array(TN), tv = new Float32Array(TN);
+  const tsB = new Float64Array(TN), tt0 = new Float64Array(TN), tEnd = new Float64Array(TN), tAx = new Float32Array(TN), tAy = new Float32Array(TN), tAz = new Float32Array(TN);
+  const tVx = new Float32Array(TN), tVy = new Float32Array(TN), tVz = new Float32Array(TN), tyaw = new Float32Array(TN), tph = new Float32Array(TN), tarch = new Uint8Array(TN), tseed = new Uint32Array(TN);
+  const tlead = new Int16Array(TN).fill(-1), tfol = new Int16Array(TN).fill(-1), tpid = new Uint32Array(TN), tfade = new Float32Array(TN), tfd = new Int8Array(TN), tx = new Float32Array(TN), ty = new Float32Array(TN), tz = new Float32Array(TN), tpv = new Array(TN).fill(null);
+  let tLive = 0, tTarget = 0, tOn = false, tcands = [], tcandW = [], tcandT = 0, tPid = 0;
+  const stats = { tail: 0, tailTarget: 0, handIn: 0, handOut: 0, hails: 0, taxis: 0, boarded: 0, plaza: 0, n: 0, walk: 0, wait: 0, cross: 0, stop: 0, target: 0, spawned: 0, left: 0, crossings: 0, redStarts: 0, turned: 0, dodged: 0, jumps: 0 };
+  const ob = [];
+  const id = c => c._ai || (c._ai = ++cid);
+  const chainOk = (E, c) => !E.ok || (c._okF === frameN ? c._ok : (c._okF = frameN, c._ok = E.ok(c))); // once a chain a frame
+  const OG = new Map(), OGT = new Map(); let ON = new Int32Array(0); // other people grid (near citizens, player): first and last index per cell, next index
+  const SH = new Int32Array(1024); let SN = new Int32Array(0); // far walkers by 1 m cell, hashed into 1024 buckets (separation pass; a shared bucket only costs a distance test)
+  const shk = (gx, gz) => (Math.imul(gx, 73856093) ^ Math.imul(gz, 19349663)) & 1023;
+
+  // Point and tangent at arc length t on chain c. g is a segment hint, returns the segment.
+  const P = { x: 0, z: 0, tx: 1, tz: 0 };
+  function at(c, t, g) {
+    const u = c.u, p = c.p, n = u.length - 1;
+    if (!(g >= 0 && g < n)) g = 0;
+    while (g < n - 1 && u[g + 1] < t) g++;
+    while (g > 0 && u[g] > t) g--;
+    const L = u[g + 1] - u[g] || 1, f = min(1, max(0, (t - u[g]) / L)), i = 2 * g;
+    const dx = p[i + 2] - p[i], dz = p[i + 3] - p[i + 1], l = hypot(dx, dz) || 1;
+    P.x = p[i] + dx * f; P.z = p[i + 1] + dz * f; P.tx = dx / l; P.tz = dz / l;
+    return g;
+  }
+  // Lateral room on a chain. The chain line is not the middle of the pavement (it follows the kerb at a fixed offset), so the
+  // pavement on each side is measured once per chain at three points (E.width: metres of pavement along +lat and -lat, the
+  // widest counts, so a station plaza beside the kerb is used too), else by road class. People keep .5 m off the edge and
+  // spread over a wide pavement instead of filing along one line; each walker checks its own spot once a second (E.pave)
+  // and pulls back where the pavement narrows.
+  const latBase = c => c.c <= 3 ? .8 : c.c === 4 ? .6 : .55;
+  let EE = null;
+  // open paving beside the line (setbacks, station squares) counts only along main roads in station and commercial zones
+  const openSide = c => c.c >= 5 && !c.yd && !c.plaza && !c.trail ? 2 : c.c <= 1 && (c.zn === 'subway' || c.zn === 'commercial');
+  function room(c) {
+    if (c._wr !== undefined) return;
+    const b = latBase(c), op = openSide(c); let r = 1e9, l = 1e9, n = 0;
+    // the narrowest of the samples: a setback or square at one point must not carry the spread into the buildings along the rest
+    if (EE?.width) for (const f of [.15, .38, .62, .85]) { at(c, c.l * f, 0); const w = EE.width(P.x, P.z, -P.tz, P.tx, op); if (w) { n++; r = min(r, w[0]); l = min(l, w[1]); } }
+    c._wr = n ? max(b, min(10, r - .5)) : b; c._wl = n ? max(b, min(10, l - .5)) : b; c._pv = n > 0;
+    // the kerb side: trees, poles and the tactile strip take the metre or so next to the carriageway, so walkers keep 1.2 m off
+    // it (estimated furnishing zone); c._kz is that strip, used by people who step to the kerb on purpose (taxi hails)
+    if (n && c.c <= 4 && EE?.kerb) { at(c, c.l * .5, 0); const k = EE.kerb(P.x, P.z, -P.tz, P.tx), m = c.c <= 3 ? 1.2 : .8; if (k > 0) { const w = max(.15, min(c._wr, r - m)); c._kz = c._wr - w; c._wr = w; } else if (k < 0) { const w = max(.15, min(c._wl, l - m)); c._kz = c._wl - w; c._wl = w; } }
+  }
+  const latMax = (c, sgn) => c._wr === undefined ? latBase(c) : sgn < 0 ? c._wl : c._wr;
+  const clampLat = (c, v) => max(-latMax(c, -1), min(latMax(c, 1), v));
+  // kerb side of a chain in lat units (+1: the carriageway is on the +lat side (-tz, tx)), from E.kerb(x, z, nx, nz) once per chain
+  const kerb = (c, E) => c._kb || (c._kb = (E.kerb ? (at(c, c.l * .5, 0), E.kerb(P.x, P.z, -P.tz, P.tx)) : 0) || 1);
+
+  function place(i, c, t, dir, E) {
+    id(c); EE = E; room(c);
+    ch[i] = c; s[i] = t; d[i] = dir; sg[i] = at(c, t, 0); pv[i] = null; path[i] = null; nx[i] = null;
+    lat[i] = latT[i] = dir * rr[i] * latMax(c, dir * rr[i]);
+    // right of travel for d = +1 is (-tz, tx)
+    x[i] = P.x - P.tz * lat[i]; z[i] = P.z + P.tx * lat[i];
+    yaw[i] = atan2(P.tx * dir, P.tz * dir);
+    const g = gAt(E, c, x[i], z[i]); y[i] = yG[i] = Number.isFinite(g) ? g : (dir > 0 ? c.y0 : c.y1) ?? 0;
+    yT[i] = rand() * (c.groundDelay ?? .35); st[i] = WALK; v[i] = v0[i];
+    ev[i] = 5 + rand() * 40; hd[i] = hdA[i] = 0; hdT[i] = 2 + rand() * 6; sd[i] = 0; sdT[i] = 0;
+    if (px[i]) { const o = px[i]; o._cx = o._cz = o._sd = o._sdT = o._st = o._esc = undefined; }
+  }
+
+  // direction along the chain: the commute flow of the area at rush hours (E.flow(c) -> [ux, uz, bias] or null)
+  function pickDir(c, E) {
+    const f = E.flow?.(c);
+    if (!f) return rand() < .5 ? 1 : -1;
+    at(c, c.l * .5, 0);
+    const dot = P.tx * f[0] + P.tz * f[1], p = .5 + .5 * f[2] * dot; // bias > 0: toward work (jobs gradient)
+    return rand() < p ? 1 : -1;
+  }
+
+  let newView = false;
+  function spawn(i, c, t, dir, E, fadeIn, look) {
+    seed[i] = (rand() * 4294967295) >>> 0;
+    const old = rand() < (E.oldShare ?? .17);
+    v0[i] = ((old ? 1.05 : 1.34) + (rand() - .5) * .36) * (E.hurry || 1);
+    // late at night in nightlife districts some people have had a few drinks: slower, a gentle sway (E.tipsy share, estimated)
+    tp[i] = E.tipsy > 0 && !old && rand() < E.tipsy ? 1 : 0; if (tp[i]) v0[i] *= .8; hl[i] = 0;
+    rr[i] = rand() < AMB.keepRight ? .1 + rand() * .9 : (rand() * 2 - 1) * .8;
+    mate[i] = -1; g3[i] = -1; stk[i] = 0; ph[i] = rand(); gait[i] = 1; cap[i] = 9;
+    place(i, c, t, dir, E);
+    fade[i] = fadeIn && !(newView && c.kp) ? 0 : 1; fdir[i] = 1;
+    arch[i] = look ? look(i, seed[i], old) : 0;
+    live++; stats.spawned++;
+  }
+  const falls = new Map();
+  function free(i) {
+    falls.delete(i);
+    if (!ch[i] && st[i] === FREE) return;
+    ch[i] = pv[i] = path[i] = nx[i] = null; st[i] = FREE; fade[i] = 0; fdir[i] = 0; hl[i] = dr[i] = 0;
+    if (mate[i] >= 0 && mate[mate[i]] === i) mate[mate[i]] = -1;
+    mate[i] = -1; g3[i] = -1; live--;
+    for (let j = 0; j < N; j++) if (g3[j] === i) g3[j] = -1;
+  }
+  // a couple in the rain: about half share one umbrella held by the leader (estimated), walking closer
+  const shareUmb = m => (seed[m] >>> 9 & 3) < 2;
+  const leave = i => { if (fdir[i] >= 0) { fdir[i] = -1; stats.left++; const m = mate[i]; if (m >= 0 && fdir[m] >= 0) fdir[m] = -1; } };
+  const seen = (i, E) => !!E.seen && E.seen(x[i], z[i], y[i]);
+
+  // Chains within reach and their weight (people). Rebuilt every 2 s or when the nets change.
+  function candidates(E) {
+    cands = []; candW = []; candD = []; candT = 0; tcands = []; tcandW = []; tcandT = 0;
+    const R = AMB.rOut; tOn = TN > 0 && (E.tcap ?? TN) >= 40; let all = 0;
+    for (const net of E.nets) for (const c of net.chs) {
+      if (!(c.l > 0) || !c.u || !chainOk(E, c)) continue;
+      const dx = c.x - E.px, dz = c.z - E.pz, r = R + c.l * .5;
+      if (abs(dx) > r || abs(dz) > r) continue;
+      const dd = hypot(dx, dz); if (dd > r) continue;
+      const rho = min(zoneCap(c) * (E.capF ? E.capF(c) : 1), E.density(c)); if (!(rho > 0)) continue; // capF: night share of the cap
+      const inside = min(1, max(.15, (R - dd) / c.l + .5)), w = rho * c.l * inside;
+      all += w;
+      if (tOn) { // the part of the chain inside AMB.tIn goes to the full walkers, the rest to the tail (5 samples)
+        let n = 0; for (let k = 0; k < 5; k++) { at(c, c.l * (k + .5) / 5, 0); if (hypot(P.x - E.px, P.z - E.pz) < AMB.tIn) n++; }
+        if (n < 5) { tcands.push(c); tcandW.push(w * (5 - n) / 5); tcandT += w * (5 - n) / 5; }
+        if (!n) continue;
+        const wi = w * n / 5; cands.push(c); candW.push(wi); candT += wi; candD.push(dd); continue;
+      }
+      cands.push(c); candW.push(w); candT += w; candD.push(dd);
+    }
+    tTarget = tOn ? min(E.tcap ?? TN, TN, round(tcandT)) : 0; stats.tailTarget = tTarget;
+    const NC = min(N, E.capN || N); // the render side lowers the cap when the far crowd runs over its time (capN)
+    target = min(NC, round(candT));
+    stats.target = target; stats.want = round(all); // before the cap
+    // over the cap: fill the near streets first (beyond 120 m people are a few pixels tall), the outer ring thinned to 30% at 200 m
+    capped = candT > NC * 1.05;
+    if (capped) { candT = 0; for (let k = 0; k < cands.length; k++) { const dd = candD[k]; candW[k] *= dd < 120 ? 1 : max(.3, 1 - (dd - 120) / 115); candT += candW[k]; } }
+  }
+  function pickChain() {
+    let r = rand() * candT;
+    for (let k = 0; k < cands.length; k++) if ((r -= candW[k]) <= 0) return cands[k];
+    return cands[cands.length - 1];
+  }
+  // A point on the chain inside reach and, after the first fill, out of sight: nobody appears in front of the camera.
+  function spawnPoint(c, E, first) {
+    for (let k = 0; k < 6; k++) {
+      const t = rand() * c.l; at(c, t, 0);
+      const dd = hypot(P.x - E.px, P.z - E.pz);
+      if (dd > (tOn ? AMB.tIn : AMB.rOut)) continue;
+      if (first || !E.seen || !E.seen(P.x, P.z, (c.y0 + c.y1) * .5)) return t;
+    }
+    return -1;
+  }
+
+  // Next way at a chain end: on along a linked chain, across a marked crossing, a hop at a dead end, or into a doorway.
+  function chooseNext(i, E) {
+    const c = ch[i], end = d[i] > 0 ? 1 : 0, links = (end ? c.n1 : c.n0) || [];
+    let best = null, bw = 0, any = null;
+    // a companion follows the leader's choice
+    const m = mate[i];
+    if (m >= 0 && m < i && mate[m] === i) for (const l of links) if (l === nx[m] || l === path[m]?.l || l[0] === ch[m]) return l;
+    const L3 = g3[i]; if (L3 >= 0) for (const l of links) if (l === nx[L3] || l === path[L3]?.l || l[0] === ch[L3]) return l;
+    const tx = end ? c.p.at(-2) - c.p.at(-4) : c.p[0] - c.p[2], tz = end ? c.p.at(-1) - c.p.at(-3) : c.p[1] - c.p[3], tl = hypot(tx, tz) || 1;
+    for (const l of links) {
+      const B = l[0];
+      if (!B?.u || !chainOk(E, B)) continue;
+      any = l;
+      if (B === pv[i] && links.length > 1) continue;
+      // Mostly straight on, but turns are common: weight by heading change, random per person. A busier street draws more.
+      const p = B.p, j = l[1] ? p.length - 2 : 0, k = l[1] ? p.length - 4 : 2;
+      const bx = p[k] - p[j], bz = p[k + 1] - p[j + 1], bl = hypot(bx, bz) || 1, dot = (tx * bx + tz * bz) / (tl * bl);
+      const w = (.35 + max(0, dot)) * (.5 + rand()) * (.6 + .4 * min(1, (B.v || .5) * classWeight(B.c)));
+      if (w > bw) { bw = w; best = l; }
+    }
+    best ||= any;
+    if (best) return best;
+    const hop = end ? c.hp1 : c.hp0;
+    if (hop && hop[0]?.u && chainOk(E, hop[0])) return [hop[0], -1, !!hop[2], null, hop[1], hop[3]];
+    return null;
+  }
+  function enterChain(i, B, e, vi, sA) {
+    pv[i] = ch[i]; ch[i] = B; id(B); room(B);
+    if (e === -1 && sA != null) { // a square path ends on this chain at arc sA: either way along it
+      d[i] = seed[i] >>> 3 & 1 ? 1 : -1; s[i] = max(0, min(B.l, sA));
+    } else if (e === -1) { // hop onto vertex vi, either way
+      const n = B.u.length - 1;
+      d[i] = vi <= 0 ? 1 : vi >= n ? -1 : (seed[i] & 1 ? 1 : -1); s[i] = B.u[min(n, max(0, vi))];
+    } else { d[i] = e ? -1 : 1; s[i] = e ? B.l : 0; }
+    sg[i] = at(B, s[i], d[i] > 0 ? 0 : B.u.length - 2);
+    latT[i] = d[i] * rr[i] * latMax(B, d[i] * rr[i]);
+  }
+  function startCross(i, l, E) {
+    const B = l[0], c = ch[i];
+    const p = B.p, bx = l[1] === -1 ? p[2 * l[4]] : l[1] ? p.at(-2) : p[0], bz = l[1] === -1 ? p[2 * l[4] + 1] : l[1] ? p.at(-1) : p[1];
+    const pts = [x[i], z[i]];
+    if (l[3]?.length >= 4) for (let k = 0; k < l[3].length; k += 2) pts.push(l[3][k], l[3][k + 1]);
+    pts.push(bx + (rand() - .5) * .8, bz + (rand() - .5) * .8);
+    // keep to the right on the zebra (the same keep-right habit as on the pavement, up to 1.2 m off the line), so the two flows pass
+    // each other instead of walking through; Seoul crossings are 4 m wide or more
+    { const ex = pts.at(-2) - pts[0], ez = pts.at(-1) - pts[1], L = hypot(ex, ez) || 1, o = rr[i] * 1.2, ox = -ez / L * o, oz = ex / L * o;
+      for (let k = 2; k < pts.length; k += 2) { pts[k] += ox; pts[k + 1] += oz; } }
+    path[i] = { pts, k: 0, l, c };
+    st[i] = CROSS; stats.crossings++;
+    if (E.red?.(pts[0], pts[1], pts.at(-2) - pts[0], pts.at(-1) - pts[1])) stats.redStarts++;
+  }
+  // Kerb spot: back from the edge by a queue row, spread along the kerb
+  function waitAt(i) {
+    const q = (seed[i] >>> 3) % 4, side = ((seed[i] >>> 7) % 100) / 100 - .5;
+    lat[i] = latT[i] = clampLat(ch[i], side * 1.6);
+    s[i] = d[i] > 0 ? max(0, ch[i].l - .2 - q * .55) : min(ch[i].l, .2 + q * .55);
+  }
+
+  function step(i, dt, E) {
+    const c = ch[i];
+    if (st[i] === CROSS) {
+      const P2 = path[i], pts = P2.pts;
+      let rem = v[i] * dt;
+      while (rem > 0 && P2.k < pts.length - 2) {
+        const bx = pts[P2.k + 2], bz = pts[P2.k + 3];
+        const dx = bx - x[i], dz = bz - z[i], L = hypot(dx, dz);
+        if (L <= rem) { x[i] = bx; z[i] = bz; rem -= L; P2.k += 2; continue; }
+        x[i] += dx / L * rem; z[i] += dz / L * rem; yaw[i] = atan2(dx, dz); rem = 0;
+      }
+      if (P2.k >= pts.length - 2) {
+        const l = P2.l; path[i] = null; st[i] = WALK;
+        enterChain(i, l[0], l[1], l[4], l[5]);
+        at(ch[i], s[i], sg[i]);
+        lat[i] = ((x[i] - P.x) * -P.tz + (z[i] - P.z) * P.tx);
+        lat[i] = clampLat(ch[i], lat[i]);
+      }
+      return;
+    }
+    if (st[i] === WAIT) {
+      gait[i] = 0;
+      if ((tm[i] -= dt) <= 0) {
+        tm[i] = .3 + rand() * .2;
+        const l = nx[i], P2 = l && l[0];
+        if (!P2?.u || !chainOk(E, P2)) { st[i] = WALK; d[i] = -d[i]; nx[i] = null; return; }
+        const pts = l[3]?.length >= 4 ? l[3] : null, bx = l[1] === -1 ? P2.p[2 * l[4]] : l[1] ? P2.p.at(-2) : P2.p[0], bz = l[1] === -1 ? P2.p[2 * l[4] + 1] : l[1] ? P2.p.at(-1) : P2.p[1];
+        const ex = pts ? pts.at(-2) : bx, ez = pts ? pts.at(-1) : bz, sx = pts ? pts[0] : x[i], sz = pts ? pts[1] : z[i];
+        const dx = ex - sx, dz = ez - sz;
+        if (E.walk(sx + dx * .5, sz + dz * .5, dx, dz, x[i], z[i], y[i])) { nx[i] = null; gait[i] = 1; v[i] = v0[i] * 1.1; startCross(i, l, E); }
+        else if ((cap[i] -= .4) < -110) { st[i] = WALK; d[i] = -d[i]; nx[i] = null; } // a light that never turns: give up (about 2 min)
+      }
+      return;
+    }
+    if (st[i] === STOP) {
+      if (!dr[i] && (tm[i] -= dt) <= 0) {
+        // a taxi stopped for them (out of sight), or they give up and walk on
+        if (hl[i] && !seen(i, E)) { leave(i); hl[i] = 0; tm[i] = 99; gait[i] = 0; stats.taxis++; return; }
+        hl[i] = 0; st[i] = WALK; gait[i] = 1; latT[i] = d[i] * rr[i] * latMax(c, d[i] * rr[i]);
+      }
+      return;
+    }
+    // walking along the chain; off the measured pavement (a plaza that ended, a kiosk) the lateral aim comes back toward the line
+    latT[i] = clampLat(c, latT[i]);
+    if (c._pv && EE?.pave && (pvT[i] -= dt) <= 0) {
+      pvT[i] = .8 + rand() * .4; at(c, s[i], sg[i]);
+      const b = latBase(c), lt = latT[i], op = openSide(c);
+      if (abs(lt) > b && !EE.pave(P.x - P.tz * lt, P.z + P.tx * lt, op)) latT[i] = abs(lt) * .5 > b ? lt * .5 : (lt < 0 ? -b : b);
+      if (abs(lat[i]) > b + .2 && !EE.pave(x[i], z[i], op)) latT[i] = lat[i] < 0 ? -b : b;
+    }
+    const sw = tp[i] ? .32 * sin(clk * 1.9 + (seed[i] & 63)) * min(1, latMax(c, 1) / .8) : 0;
+    lat[i] += max(-.7 * dt, min(.7 * dt, clampLat(c, latT[i] + sw) - lat[i]));
+    const s0 = s[i]; s[i] += d[i] * v[i] * dt;
+    // a square beside the road (plazaChains): now and then a walker turns off across it (solo walkers, estimated share)
+    if (c._pz && mate[i] < 0 && !hl[i]) for (const q of c._pz) if ((q.t - s0) * (q.t - s[i]) < 0 && rand() < q.p && chainOk(E, q.P)) {
+      enterChain(i, q.P, q.e, 0); stats.plaza++; break;
+    }
+    if (ch[i] === c && (s[i] < 0 || s[i] > c.l)) {
+      s[i] = max(0, min(c.l, s[i]));
+      const l = chooseNext(i, E);
+      if (!l) {
+        // Dead end: a doorway or a shop when nobody watches; in view, turn back (vanishing in front of the camera looks wrong).
+        if (rand() < .6 && !seen(i, E)) leave(i); else { d[i] = -d[i]; latT[i] = d[i] * rr[i] * latMax(c, d[i] * rr[i]); stats.turned++; }
+      } else if (l[2]) {
+        nx[i] = l; st[i] = WAIT; tm[i] = 0; cap[i] = 0; waitAt(i); gait[i] = 0;
+      } else enterChain(i, l[0], l[1], l[4], l[5]);
+    }
+    // events: a stop by the building side on a busy street, a doorway out of sight
+    if ((ev[i] -= dt) <= 0 && st[i] === WALK && mate[i] < 0) {
+      const busy = c.zn === 'commercial' || c.zn === 'subway' || c.v >= .75;
+      ev[i] = 8 + rand() * 30;
+      const r = rand();
+      // late night by a main or side road: hail a taxi at the kerb, facing the traffic (E.hail by hour and district, estimated)
+      if (E.hail > 0 && c.c <= 3 && rand() < E.hail) {
+        st[i] = STOP; hl[i] = 1; hlT[i] = rand() * 3; tm[i] = 25 + rand() * 70; gait[i] = 0; stats.hails++;
+        { const k = kerb(c, E); latT[i] = k * (latMax(c, k) + (c._kz || 0)); }
+      }
+      else if (r < (busy ? AMB.stopRate : AMB.stopRate * .4) * 30 * (E.stopMul || 1)) {
+        st[i] = STOP; tm[i] = (3 + rand() * 9) * (E.stopMul > 1 ? 1.6 : 1); gait[i] = rand() < .4 && !E.umb ? -1 : 0; // no phone pose under an umbrella
+        { const k = -kerb(c, E); latT[i] = k * latMax(c, k); } // by the building side, out of the stream
+      }
+      else if (r > 1 - AMB.churn * 30 * (busy ? 1.6 : .8) && !seen(i, E)) leave(i);
+    }
+  }
+
+  // Leader to follower and passing, from the chain order; other people (near citizens, player) from a 2 m grid.
+  function interact(dt, E) {
+    // chain then position; ties keep index order (the same order as a stable sort). Last frame's order is nearly sorted (people
+    // move centimetres a frame), so it is kept and insertion sorted: about n steps instead of a comparator sort (n log n calls)
+    const prev = nOrd, el = ordOk; nOrd = 0; inO.fill(0);
+    for (let k = 0; k < prev; k++) { const i = order[k]; if (el(i)) { order[nOrd++] = i; inO[i] = 1; } }
+    for (let i = 0; i < N; i++) if (!inO[i] && el(i)) order[nOrd++] = i;
+    for (let k = 0; k < nOrd; k++) { const i = order[k]; okey[i] = ch[i]._ai * 1e5 + s[i]; }
+    for (let k = 1; k < nOrd; k++) { const i = order[k]; let q = k - 1; while (q >= 0 && byKey(order[q], i) > 0) { order[q + 1] = order[q]; q--; } order[q + 1] = i; }
+    OG.clear(); OGT.clear();
+    const oth = E.oth, no = E.nOth | 0;
+    // 2 m cells as small integer keys (cells 65 km apart share a key; the distance tests below drop them), people per cell as a list in index order
+    const gk = (gx, gz) => (gx & 32767) * 32768 + (gz & 32767);
+    if (ON.length < no) ON = new Int32Array(no * 2);
+    let ox0 = 1e9, ox1 = -1e9, oz0 = 1e9, oz1 = -1e9; // their box: walkers outside it (most of them) skip the grid
+    for (let k = 0; k < no; k++) { const X = oth[k * 2], Z = oth[k * 2 + 1], q = gk(floor(X / 2) + 32768, floor(Z / 2) + 32768), t = OGT.get(q); ON[k] = -1; if (t === undefined) OG.set(q, k); else ON[t] = k; OGT.set(q, k);
+      if (X < ox0) ox0 = X; if (X > ox1) ox1 = X; if (Z < oz0) oz0 = Z; if (Z > oz1) oz1 = Z; }
+    // under umbrellas people keep wider gaps: canopies about 1 m across (gk 1 dry)
+    const uk = E.umb > 0 ? 1.45 : 1;
+    for (let k = 0; k < nOrd; k++) {
+      const i = order[k];
+      if (st[i] !== WALK) { v[i] = 0; continue; }
+      if (far[i] && (i + frameN) & (far[i] - 1)) continue; // stepped on a later frame (frame lod)
+      const c = ch[i], di = d[i];
+      let gap = 99, lead = -1, cnt = 0, oncoming = 0;
+      for (let q = k + 1, dir = 1; ; q += dir) {
+        if (q >= nOrd) { dir = -1; q = k; continue; }
+        if (q < 0) break;
+        const j = order[q], ds = s[j] - s[i];
+        if (ch[j] !== c || ds * dir > 6) { if (dir > 0) { dir = -1; q = k; continue; } break; }
+        if (abs(ds) < 5) cnt++;
+        const ahead = ds * di; if (ahead <= 0) continue;
+        const dl = abs(lat[j] - lat[i]);
+        if (d[j] === di || st[j] !== WALK) { if (dl < .5 * uk && ahead < gap) { gap = ahead; lead = j; } }
+        else if (dl < .6 * uk && ahead < 4) oncoming = 1;
+      }
+      // other people (near citizens, player) within 1.7 m ahead: like a slower leader
+      let blockLat = 0, blocked = false;
+      if (no && x[i] > ox0 - 4 && x[i] < ox1 + 4 && z[i] > oz0 - 4 && z[i] < oz1 + 4) {
+        const fx = sin(yaw[i]), fz = cos(yaw[i]), gx = floor((x[i] + fx * .8) / 2) + 32768, gz = floor((z[i] + fz * .8) / 2) + 32768;
+        for (let ax = -1; ax <= 1; ax++) for (let az = -1; az <= 1; az++) {
+          const h0 = OG.get(gk(gx + ax, gz + az)); if (h0 === undefined) continue;
+          for (let q = h0; q >= 0; q = ON[q]) {
+            const ox = oth[q * 2] - x[i], oz = oth[q * 2 + 1] - z[i], ah = ox * fx + oz * fz, lt = -ox * fz + oz * fx;
+            if (ah > -.3 && ah < 2.2 && abs(lt) < .7 && ah < gap) { gap = max(0, ah); lead = -1; blocked = true; blockLat = lt; }
+          }
+        }
+      }
+      // local density over 10 m of the pavement (measured width when known, else about 3 m)
+      const rho = cnt / (10 * (c._wr !== undefined ? c._wl + c._wr + 1 : c.c <= 3 ? 3 : 2.2));
+      let vc = v0[i] * weidmann(rho) * (E.pace ? E.pace(i) : 1); // 휴대폰을 보거나 통화하면 느리다(walk-style.js pace)
+      if (mate[i] >= 0 && mate[mate[i]] === i && i > mate[i]) vc = v[mate[i]] || vc;
+      if (blocked) {
+        // slow, never a full stop: sliding around a standing person is what people do
+        vc = min(vc, gap < .3 ? .2 : max(.4, (gap - .5) / .8));
+        // step to the side with more room, remembered 1.2 s so nobody wobbles
+        if (sdT[i] <= 0) { sd[i] = blockLat >= 0 ? -1 : 1; sdT[i] = 1.2; stats.dodged++; }
+        latT[i] = clampLat(c, lat[i] + sd[i] * di * .55);
+      } else if (lead >= 0) {
+        vc = min(vc, max(0, (gap - .7 * uk) / .8));
+        const slower = st[lead] !== WALK || v0[lead] < v0[i] - .06;
+        if (gap < 2.6 * uk && slower && mate[i] !== lead) {
+          const left = lat[lead] - di * .7 * uk;
+          latT[i] = left === clampLat(c, left) ? left : lat[lead] + di * .7 * uk;
+        }
+      } else if (!oncoming) latT[i] += (di * rr[i] * latMax(c, di * rr[i]) - latT[i]) * min(1, dt * .5);
+      if (oncoming && !blocked) latT[i] = lat[i] + di * .45 * uk;
+      const dI = far[i] ? dt * far[i] : dt;
+      if (sdT[i] > 0) sdT[i] -= dI;
+      v[i] += max(-3 * dI, min(dI, vc - v[i]));
+      if (v[i] < 0) v[i] = 0;
+    }
+    // bodies apart across chains (junctions, a square path beside the pavement, the two ends of a crossing) and oncoming people on
+    // one chain: the chain pass above only sees people on the same chain. Under .55 m centre to centre (about a shoulder width and
+    // a little), a walker steers off along its chain normal. 1 m cells, people standing or crossing
+    // count as obstacles
+    const sR = E.umb > 0 ? 1 : .55; // umbrellas: canopies about 1 m across
+    SH.fill(-1); if (SN.length < N) SN = new Int32Array(N * 2);
+    const ex = E.px, ez = E.pz, R2 = 75 * 75; // only where it can be seen up close (bodies passing through each other read at street distance)
+    for (let i = 0; i < N; i++) if (ch[i] && fade[i] > .3 && (x[i] - ex) ** 2 + (z[i] - ez) ** 2 < R2) { const q = shk(floor(x[i]), floor(z[i])); SN[i] = SH[q]; SH[q] = i; }
+    for (let k = 0; k < nOrd; k++) {
+      const i = order[k]; if ((st[i] !== WALK && st[i] !== WAIT) || fade[i] <= .3 || (i ^ frameN) & 1 || (x[i] - ex) ** 2 + (z[i] - ez) ** 2 >= R2) continue; // half of them a frame
+      const gx = floor(x[i]), gz = floor(z[i])
+      let pl = 0;
+      for (let ax = -1; ax <= 1; ax++) for (let az = -1; az <= 1; az++) {
+        for (let j = SH[shk(gx + ax, gz + az)]; j >= 0; j = SN[j]) {
+          if (j === i || mate[i] === j && mate[j] === i || g3[i] === j || g3[j] === i || g3[i] >= 0 && g3[i] === mate[j] || g3[j] >= 0 && g3[j] === mate[i]) continue;
+          const ox = x[i] - x[j], oz = z[i] - z[j], dd = hypot(ox, oz); if (dd >= sR || dd < 1e-4) continue;
+          pl += (ox * nxW[i] + oz * nzW[i]) / dd * (sR - dd);
+        }
+      }
+      if (pl) { if (st[i] === WAIT) lat[i] = latT[i] = clampLat(ch[i], lat[i] + pl * .5); else latT[i] = clampLat(ch[i], lat[i] + pl * 1.6); } // a waiting crowd at the kerb shuffles apart
+    }
+  }
+
+  // the player's car on or beside the pavement: people within reach jump aside and stop (estimated reach 7 m ahead of the car)
+  function carScare(i, E, dt) {
+    const car = E.car; if (!car || st[i] === CROSS) return;
+    const ox = x[i] - car.x, oz = z[i] - car.z, ah = ox * car.fx + oz * car.fz, lt = -ox * car.fz + oz * car.fx;
+    if (ah < -1 || ah > 7 + car.v * .8 || abs(lt) > 2.4) return;
+    const c = ch[i];
+    // away from the car's line: the car's side direction (lt sign) projected on the chain normal (-tz, tx)
+    at(c, s[i], sg[i]);
+    const sx = -car.fz, sz = car.fx, nl = sx * -P.tz + sz * P.tx;
+    const side = (lt >= 0 ? 1 : -1) * (nl >= 0 ? 1 : -1);
+    latT[i] = clampLat(c, lat[i] + side * .8);
+    lat[i] += max(-2.5 * dt, min(2.5 * dt, latT[i] - lat[i]));
+    if (st[i] === WALK || st[i] === STOP) { st[i] = STOP; tm[i] = max(tm[i], 1.5 + rand()); gait[i] = 0; }
+  }
+
+  let lastPx = NaN, lastPz = NaN, freshT = 0;
+  let clk = 0;
+
+  // ---- tail (light outer ring) ----
+  function tPick() { let r = rand() * tcandT; for (let k = 0; k < tcands.length; k++) if ((r -= tcandW[k]) <= 0) return tcands[k]; return tcands[tcands.length - 1]; }
+  function tSlot() { for (let b = 0; b < TN; b++) if (!tc[b]) return b; return -1; }
+  // the next straight piece from where the body is (A = the last end, so a junction never jumps) to at most 12 m on along the
+  // segment; followers take the leader's piece at their own lateral offset and the leader's ground heights
+  function tPiece(b, E, fresh) {
+    const c = tc[b], dir = td[b], L = tlead[b];
+    if (L >= 0) {
+      if (tc[b] !== tc[L] || td[b] !== td[L]) { const q = tl[b] * td[b]; tc[b] = tc[L]; td[b] = td[L]; tl[b] = clampLat(tc[b], q * td[b]); } // keeps its side of travel
+      tg[b] = tg[L]; tsB[b] = tsB[L]; tt0[b] = tt0[L]; tEnd[b] = tEnd[L]; tpid[b] = tpid[L]; tyaw[b] = tyaw[L];
+      // the chain's +lat side is (-tz, tx) of the chain direction; travel is dir times that direction (yaw = atan2(dx, dz))
+      const nx0 = -td[L] * cos(tyaw[L]), nz0 = td[L] * sin(tyaw[L]), o = tl[b] - tl[L];
+      // from where the follower is to beside the leader's end point, in the leader's time (a turn is walked round, not jumped)
+      const du = max(.05, tEnd[L] - tt0[L]), ex = tAx[L] + tVx[L] * du + nx0 * o, ez = tAz[L] + tVz[L] * du + nz0 * o, ey = tAy[L] + tVy[L] * du;
+      if (fresh) { tAx[b] = tAx[L] + nx0 * o; tAz[b] = tAz[L] + nz0 * o; tAy[b] = tAy[L]; } else { tAx[b] = tx[b]; tAy[b] = ty[b]; tAz[b] = tz[b]; }
+      // the leader stopped: step level at walking pace, then stand (the place holds at tEnd)
+      const fd = tVx[L] === 0 && tVz[L] === 0 ? min(du, max(.05, hypot(ex - tAx[b], ez - tAz[b]) / 1.2)) : du;
+      tVx[b] = (ex - tAx[b]) / fd; tVy[b] = (ey - tAy[b]) / fd; tVz[b] = (ez - tAz[b]) / fd; tEnd[b] = tt0[b] + fd;
+      return;
+    }
+    const s0 = tsB[b], g = tg[b] = at(c, min(c.l, max(0, s0 + dir * 1e-3)), tg[b]);
+    if (fresh) { tAx[b] = P.x - P.tz * tl[b]; tAz[b] = P.z + P.tx * tl[b]; const y0 = gAt(E, c, tAx[b], tAz[b]); tAy[b] = Number.isFinite(y0) ? y0 : c.y0 ?? 0; }
+    else { tAx[b] = tx[b]; tAy[b] = ty[b]; tAz[b] = tz[b]; }
+    const sE = dir > 0 ? c.u[g + 1] : c.u[g], s1 = dir > 0 ? min(sE, s0 + 12) : max(sE, s0 - 12);
+    at(c, s1, g);
+    const bx = P.x - P.tz * tl[b], bz = P.z + P.tx * tl[b], gy = gAt(E, c, bx, bz), by = Number.isFinite(gy) ? gy : tAy[b];
+    const dx = bx - tAx[b], dz = bz - tAz[b], len = hypot(dx, dz), dur = max(.05, len / tv[b]);
+    tVx[b] = dx / dur; tVy[b] = max(-.5, min(.5, (by - tAy[b]) / dur)); tVz[b] = dz / dur;
+    if (len > .05) tyaw[b] = atan2(dx, dz);
+    tsB[b] = s1; tt0[b] = clk; tEnd[b] = clk + dur; tpid[b] = ++tPid;
+  }
+  function tFree(b) {
+    if (!tc[b]) return;
+    tc[b] = null; tLive--; const f = tfol[b]; tfol[b] = -1;
+    if (tlead[b] >= 0 && tfol[tlead[b]] === b) tfol[tlead[b]] = -1;
+    tlead[b] = -1; if (f >= 0 && tlead[f] === b) { tlead[f] = -1; tFree(f); }
+  }
+  // on along a linked chain at a chain end (no crossings: a crossing needs the full step), else out of sight (past 122 m)
+  function tNext(b, E) {
+    const c = tc[b], end = td[b] > 0, links = (end ? c.n1 : c.n0) || [];
+    const tx0 = end ? c.p.at(-2) - c.p.at(-4) : c.p[0] - c.p[2], tz0 = end ? c.p.at(-1) - c.p.at(-3) : c.p[1] - c.p[3], tl0 = hypot(tx0, tz0) || 1;
+    let best = null, bw = 0;
+    for (const l of links) {
+      const B = l[0]; if (l[2] || l[1] === -1 || !B?.u || !chainOk(E, B) || (B === tpv[b] && links.length > 1)) continue;
+      const p = B.p, j = l[1] ? p.length - 2 : 0, k = l[1] ? p.length - 4 : 2;
+      const bx = p[k] - p[j], bz = p[k + 1] - p[j + 1], bl = hypot(bx, bz) || 1, dot = (tx0 * bx + tz0 * bz) / (tl0 * bl);
+      const w = (.35 + max(0, dot)) * (.5 + rand()) * (.6 + .4 * min(1, (B.v || .5) * classWeight(B.c)));
+      if (w > bw) { bw = w; best = l; }
+    }
+    if (!best) return false;
+    const B = best[0], q = tl[b] * td[b]; id(B); EE = E; room(B); tpv[b] = c; tc[b] = B; td[b] = best[1] ? -1 : 1; tsB[b] = best[1] ? B.l : 0; tg[b] = best[1] ? B.u.length - 2 : 0;
+    tl[b] = clampLat(B, q * td[b]); // the same side of travel (keeping right)
+    return true;
+  }
+  function tSpawn(c, t, dir, E, fadeIn, lead) {
+    const b = tSlot(); if (b < 0) return -1;
+    id(c); EE = E; room(c);
+    tc[b] = c; td[b] = dir; tsB[b] = t; tg[b] = at(c, t, 0); tpv[b] = null; tLive++;
+    tseed[b] = (rand() * 4294967295) >>> 0;
+    const old = rand() < (E.oldShare ?? .17);
+    tv[b] = ((old ? 1.05 : 1.34) + (rand() - .5) * .36) * (E.hurry || 1);
+    const r = rand() < AMB.keepRight ? .1 + rand() * .9 : (rand() * 2 - 1) * .8;
+    tl[b] = dir * r * latMax(c, dir * r); tph[b] = rand(); tfade[b] = fadeIn ? 0 : 1; tfd[b] = 1;
+    tlead[b] = -1; tfol[b] = -1;
+    if (lead >= 0) { tlead[b] = lead; tfol[lead] = b; tv[b] = tv[lead]; tl[b] = clampLat(c, tl[lead] - dir * .6); }
+    tarch[b] = E.tlook ? E.tlook(b, tseed[b], old, lead >= 0 && E.tkid?.(lead)) : 0;
+    tPiece(b, E, true);
+    tx[b] = tAx[b]; ty[b] = tAy[b]; tz[b] = tAz[b];
+    return b;
+  }
+  // a full walker past AMB.cOut goes on as a tail walker (with its companion), when the tail has room
+  function toTail(i, E, swap) {
+    const m = mate[i], pr = m > i && mate[m] === i && ch[m] === ch[i] && st[m] === WALK;
+    if (m >= 0 && !pr) return false;
+    if (tLive + (pr ? 2 : 1) > tTarget + 2 + (swap ? 2 : 0)) return false;
+    const ids = pr ? [i, m] : [i]; let L = -1;
+    for (const k of ids) {
+      const b = tSlot(); if (b < 0) { if (L >= 0) tFree(L); return false; }
+      tc[b] = ch[k]; td[b] = d[k]; tsB[b] = s[k]; tg[b] = sg[k]; tpv[b] = pv[k]; tLive++;
+      tseed[b] = seed[k]; tarch[b] = arch[k]; tv[b] = max(.6, v0[k] * (E.pace ? E.pace(k) : 1)); tl[b] = lat[k]; tph[b] = ph[k]; tfade[b] = fade[k]; tfd[b] = 1; tyaw[b] = yaw[k];
+      tx[b] = x[k]; ty[b] = y[k]; tz[b] = z[k]; tlead[b] = L; tfol[b] = -1; if (L >= 0) tfol[L] = b;
+      E.toTail?.(b, k);
+      tPiece(b, E, false); if (L < 0) L = b;
+    }
+    for (const k of ids) { if (mate[k] >= 0) mate[k] = -1; free(k); }
+    stats.handOut++;
+    return true;
+  }
+  // a tail walker nearer than AMB.tHand becomes a full walker (its companion too), else it turns off out of sight
+  function fromTail(b, E) {
+    const f = tfol[b], need = f >= 0 ? 2 : 1, NC = min(N, E.capN || N);
+    // full: the full walker furthest out (past the ring edge, walking alone) goes on as a tail walker, making room
+    for (let k = 0; k < need && live + need > NC; k++) {
+      let far = -1, fd = AMB.tIn; for (let i = 0; i < N; i++) if (ch[i] && st[i] === WALK && mate[i] < 0 && g3[i] < 0 && !hl[i] && fade[i] >= 1) { const dd = hypot(x[i] - E.px, z[i] - E.pz); if (dd > fd) { fd = dd; far = i; } }
+      if (far < 0 || !toTail(far, E, true)) break;
+    }
+    if (live + need > NC) { stats.tailFade = (stats.tailFade || 0) + 1; return false; }
+    let i0 = -1; tPos(b); if (f >= 0) tPos(f);
+    for (const q of f >= 0 ? [b, f] : [b]) {
+      let i = -1; for (let k = 0; k < N; k++) if (!ch[k] && st[k] === FREE) { i = k; break; } if (i < 0) break;
+      spawn(i, tc[q], min(tc[q].l, max(0, tsB[q] - td[q] * hypot(tVx[q], tVz[q]) * max(0, tEnd[q] - clk))), td[q], E, false, null);
+      const wk = hypot(tVx[q], tVz[q]) * (min(clk, tEnd[q]) - tt0[q]);
+      seed[i] = tseed[q]; arch[i] = tarch[q]; E.adopt?.(i, q); tph[q] = E.phase ? E.phase(tph[q], wk, tarch[q]) : tph[q]; v0[i] = v[i] = tv[q] / (E.pace ? E.pace(i) || 1 : 1); x[i] = tx[q]; y[i] = yG[i] = ty[q]; z[i] = tz[q]; yaw[i] = tyaw[q]; ph[i] = tph[q];
+      lat[i] = latT[i] = clampLat(tc[q], tl[q]); const lm = latMax(tc[q], td[q] * lat[i] >= 0 ? 1 : -1) || 1; rr[i] = max(-.8, min(1, td[q] * lat[i] / lm)); fade[i] = tfade[q];
+      if (i0 >= 0) { mate[i] = i0; mate[i0] = i; v0[i] = v0[i0]; rr[i0] = .65; rr[i] = .05; } else i0 = i;
+    }
+    stats.handIn++; tFree(b);
+    return true;
+  }
+  // place now on the piece; at the piece end the stride phase moves on by the piece length (the renderer adds the part walked)
+  function tPos(b) { const e = min(clk, tEnd[b]) - tt0[b]; tx[b] = tAx[b] + tVx[b] * e; ty[b] = tAy[b] + tVy[b] * e; tz[b] = tAz[b] + tVz[b] * e; }
+  function tEndAt(b, E) {
+    const du = tEnd[b] - tt0[b], len = hypot(tVx[b], tVz[b]) * du;
+    tx[b] = tAx[b] + tVx[b] * du; ty[b] = tAy[b] + tVy[b] * du; tz[b] = tAz[b] + tVz[b] * du;
+    if (len > 1e-5) tph[b] = E.phase ? E.phase(tph[b], len, tarch[b]) : (tph[b] + len * .7) % 1;
+  }
+  // cut the piece short where the body is now (a turn back): place now, stride phase on by the part walked
+  function tCut(b, E) {
+    const e = max(0, min(clk, tEnd[b]) - tt0[b]), len = hypot(tVx[b], tVz[b]) * e;
+    tx[b] = tAx[b] + tVx[b] * e; ty[b] = tAy[b] + tVy[b] * e; tz[b] = tAz[b] + tVz[b] * e;
+    if (len > 1e-5) tph[b] = E.phase ? E.phase(tph[b], len, tarch[b]) : (tph[b] + len * .7) % 1;
+  }
+  function tailFrame(dt, E, fresh, first) {
+    if (!TN) return;
+    // fill toward the tail target out past AMB.tIn (out of the seen range, so no fade is needed, but they fade in all the same)
+    let budget = first ? TN : fresh ? max(12, ceil(TN * dt / 2.5)) : 6;
+    while (tOn && tcands.length && tLive < tTarget && budget-- > 0) {
+      const c = tPick();
+      let t = -1; for (let k = 0; k < 6; k++) { const u = rand() * c.l; at(c, u, 0); const dd = hypot(P.x - E.px, P.z - E.pz); if (dd >= AMB.tIn && dd <= AMB.rOut) { t = u; break; } }
+      if (t < 0) continue;
+      const dir = pickDir(c, E), b = tSpawn(c, t, dir, E, !first, -1);
+      // a child is never out alone here (no school gate check this far out): always with an adult
+      if (b >= 0 && (E.tkid?.(b) || rand() < (E.pairs ?? AMB.pairs) && tLive < tTarget)) tSpawn(c, t, dir, E, !first, b);
+    }
+    let over = tOn ? tLive - tTarget - max(4, tTarget * .1) | 0 : tLive;
+    // per frame only the piece ends and the fades; the place (tPos) is worked out where needed: by the renderer for the
+    // bodies in view, here for the distance checks every 8th frame
+    for (let b = 0; b < TN; b++) {
+      if (!tc[b]) continue;
+      const L = tlead[b];
+      if (L >= 0) { if (!tc[L]) { tFree(b); continue; } if (tpid[b] !== tpid[L]) { if (clk < tEnd[b]) tCut(b, E); else tEndAt(b, E); tPiece(b, E, false); } }
+      else if (clk >= tEnd[b]) {
+        tEndAt(b, E);
+        const c = tc[b], moving = tVx[b] !== 0 || tVz[b] !== 0, atEnd = td[b] > 0 ? tsB[b] >= c.l - 1e-3 : tsB[b] <= 1e-3;
+        // a stop now and then (a shop window, a phone, waiting for someone), as the full walkers do: about one a minute of
+        // walking on a busy street, 3 to 12 s (AMB.stopRate, estimated); a companion comes level and waits too
+        const busy = c.zn === 'commercial' || c.zn === 'subway' || c.v >= .75;
+        if (moving && !atEnd && rand() < (tEnd[b] - tt0[b]) * (busy ? AMB.stopRate : AMB.stopRate * .4) * (E.stopMul || 1)) {
+          tAx[b] = tx[b]; tAy[b] = ty[b]; tAz[b] = tz[b]; tVx[b] = tVy[b] = tVz[b] = 0; tt0[b] = clk; tEnd[b] = clk + (3 + rand() * 9) * (E.stopMul > 1 ? 1.6 : 1); tpid[b] = ++tPid;
+          stats.tailStops = (stats.tailStops || 0) + 1;
+        } else {
+          if (atEnd && !tNext(b, E)) { tFree(b); continue; }
+          tPiece(b, E, false);
+        }
+      }
+      if (tfade[b] < 1 || tfd[b] < 0) tfade[b] = min(1, tfade[b] + tfd[b] * dt / (tfd[b] > 0 ? 1.4 : .9));
+      if (L >= 0) continue;
+      if (tfd[b] < 0) { if (tfade[b] <= 0) tFree(b); continue; }
+      if ((b + frameN) & 7) continue;
+      tPos(b);
+      const dd = hypot(tx[b] - E.px, tz[b] - E.pz);
+      if (dd > AMB.rOut + 25 || !chainOk(E, tc[b])) { tFree(b); continue; }
+      if (dd < AMB.tHand && !fromTail(b, E)) {
+        // no room nearer: half go into a doorway (fade), half turn back the way they came, as people do
+        // (already walking away and still too near, the player catching up: a doorway)
+        if (tseed[b] >>> 19 & 1 || tVx[b] * (tx[b] - E.px) + tVz[b] * (tz[b] - E.pz) > 0) { tfd[b] = -1; const f = tfol[b]; if (f >= 0) tfd[f] = -1; continue; }
+        const sNow = tsB[b] - td[b] * hypot(tVx[b], tVz[b]) * max(0, tEnd[b] - clk), c = tc[b];
+        tCut(b, E); td[b] = -td[b]; tl[b] = clampLat(c, -tl[b]); tsB[b] = min(c.l, max(0, sNow)); tPiece(b, E, false); stats.tailTurn = (stats.tailTurn || 0) + 1;
+        continue;
+      }
+      if (over > 0 && dd > AMB.seen) { tfd[b] = -1; const f = tfol[b]; if (f >= 0) tfd[f] = -1; over -= f >= 0 ? 2 : 1; }
+    }
+    stats.tail = tLive;
+  }
+  function frame(dt, E) {
+    frameN++; EE = E; clk += dt;
+    if (!E.nets?.length) { stats.n = live; return; }
+    // a teleport (subway, warp, shot): drop the walkers left behind and fill the new place as at the start, in view too, fading in
+    const jump = hypot(E.px - lastPx, E.pz - lastPz); lastPx = E.px; lastPz = E.pz;
+    if (jump > 120) { for (let i = 0; i < N; i++) if (ch[i] && hypot(x[i] - E.px, z[i] - E.pz) > AMB.rOut) free(i); for (let b = 0; b < TN; b++) tFree(b); sinceCand = 1e9; freshT = 5; stats.jumps++; }
+    if ((sinceCand += dt) > 2 || E.netsChanged) { sinceCand = 0; candidates(E); }
+    const first = !stats.spawned; if (first) freshT = 5;
+    // On a jump between disjoint views, populate the destination plaza immediately.
+    newView = jump > 2 * AMB.rOut;
+    const fresh = first || (freshT -= dt) > 0;
+    // spawn toward the target: everyone at the first fill, the whole cap within about 2.5 s while the place is fresh (so a slow
+    // frame rate fills it just as fast), else a few per frame out of sight
+    let budget = first ? N : fresh ? max(12, ceil(N * dt / 2.5)) : 4;
+    if (cands.length) for (let i = 0; i < N && live < target && budget > 0; i++) {
+      if (ch[i] || st[i] !== FREE) continue;
+      const c = pickChain(), t = spawnPoint(c, E, fresh); if (t < 0) { budget--; continue; }
+      spawn(i, c, t, pickDir(c, E), E, !first, E.look); budget--;
+      // young children are not out alone away from the school gates: a parent or grandparent walks with them, at the child's pace
+      const esc = !!E.escort?.(i); if (E.escort && !esc && E.kidAt?.(i)) stats.kidsFree = (stats.kidsFree || 0) + 1;
+      if ((esc || rand() < (E.pairs ?? AMB.pairs)) && live < target) for (let j = i + 1; j < N; j++) if (!ch[j] && st[j] === FREE) {
+        spawn(j, c, t, d[i], E, !first, esc ? E.lookAdult : E.look);
+        if (esc) { v0[i] = min(v0[i], 1.15); stats.escorted = (stats.escorted || 0) + 1; }
+        mate[j] = i; mate[i] = j; v0[j] = v0[i]; rr[i] = .65; rr[j] = .05;
+        lat[i] = latT[i] = d[i] * .65 * latMax(c, d[i]); lat[j] = latT[j] = d[i] * .05;
+        // a third (coworkers going to lunch, friends out at night: E.trio of the pairs, estimated) walks on the leader's other side
+        if (E.trio > 0 && rand() < E.trio && live < target) for (let k = j + 1; k < N; k++) if (!ch[k] && st[k] === FREE) {
+          spawn(k, c, t, d[i], E, !first, E.look); g3[k] = i; v0[k] = v0[i]; lat[k] = latT[k] = lat[i]; s[k] = max(0, min(c.l, s[i] - d[i] * .9)); stats.trios = (stats.trios || 0) + 1;
+          break;
+        }
+        break;
+      }
+    }
+    let over = live - target - max(4, target * .1) | 0;
+    interact(dt, E);
+    stats.walk = stats.wait = stats.cross = stats.stop = 0;
+    ob.length = 0;
+    const av = E.avoid, avR = 45, phase3 = frameN % 3; let gN = 0;
+    for (let i = 0; i < N; i++) {
+      if (!ch[i]) continue;
+      const dd = hypot(x[i] - E.px, z[i] - E.pz);
+      // Near the car use the same impulse as the individually simulated citizens.
+      let fall = falls.get(i);
+      if (!fall && E.car && dd < 15 && fade[i] > .5) {
+        const kick = E.pedestrianHit?.({ x:x[i], y:y[i], z:z[i] },dt);
+        if (kick) {
+          fall = { ...kick, t:0, angle:0 };
+          falls.set(i,fall);
+          yaw[i] = atan2(kick.vx,kick.vz);
+          gait[i] = 0;
+        }
+      }
+      if (fall) {
+        fall.t += dt;
+        x[i] += fall.vx*dt; z[i] += fall.vz*dt;
+        const ground = gAt(E, ch[i], x[i], z[i]);
+        if (Number.isFinite(ground)) yG[i] = ground;
+        fall.vy -= 9.81*dt;
+        y[i] = max(yG[i],y[i]+fall.vy*dt);
+        if (y[i] <= yG[i]) {
+          const drag = Math.exp(-7*dt);
+          fall.vx *= drag; fall.vz *= drag;
+        }
+        fall.angle = min(1.48,fall.t*fall.spin)*min(1,max(0,3-fall.t));
+        if (fall.t >= 3) falls.delete(i);
+        continue;
+      }
+      // walkers past 50 m (walking): the full step every other frame at twice the time; in between they glide on at their last
+      // velocity and stride phase (vxS, vzS), so the motion stays smooth at about half the cost
+      // past 110 m (a few pixels tall) every fourth frame
+      const lod = dd > 50 && st[i] === WALK && !hl[i] && fade[i] >= 1 && mate[i] < 0 && g3[i] < 0, lk = lod ? dd > 110 ? 4 : 2 : 1; far[i] = lod ? lk : 0;
+      if (lod && (i + frameN) & (lk - 1)) {
+        stats.walk++; const ex = vxS[i] * dt, ez = vzS[i] * dt; x[i] += ex; z[i] += ez;
+        const e = hypot(ex, ez); if (e > 1e-5) ph[i] = E.phase ? E.phase(ph[i], e, arch[i], i) : (ph[i] + e * .7) % 1;
+        continue;
+      }
+      const dl = dt * lk;
+      if (dd > AMB.rOut + 25 || !chainOk(E, ch[i]) && st[i] !== CROSS) { free(i); continue; }
+      if (tOn && dd > AMB.cOut && fdir[i] > 0 && st[i] === WALK && fade[i] >= 1 && g3[i] < 0 && !hl[i] && toTail(i, E)) continue;
+      if (over > 0 && fdir[i] > 0 && st[i] === WALK && !seen(i, E)) { leave(i); over--; }
+      // over the cap the outer ring keeps its thinner share: walkers who drift past 150 m turn off unseen (a doorway, a side
+      // street) about once a minute, and their places respawn by the weights above, mostly near the player
+      else if (capped && dd > 150 && fdir[i] > 0 && st[i] === WALK && mate[i] < 0 && g3[i] < 0 && ((seed[i] + frameN) % 1800) < lk && !seen(i, E)) leave(i);
+      fade[i] += fdir[i] * dl / (fdir[i] > 0 ? 1.4 : .9);
+      if (fade[i] <= 0 && fdir[i] < 0) { free(i); continue; }
+      if (fade[i] > 1) fade[i] = 1;
+      const m = mate[i];
+      if (m >= 0 && m < i && mate[m] === i && ch[m] === ch[i] && st[m] === WALK && st[i] === WALK) {
+        // follower keeps beside the leader, unless stepping around somebody (sdT)
+        s[i] = s[m]; d[i] = d[m]; v[i] = v[m];
+        lat[i] += max(-.7 * dl, min(.7 * dl, (sdT[i] > 0 ? latT[i] : lat[m] - d[m] * (E.umb > 0 ? shareUmb(m) ? .5 : .95 : .6)) - lat[i]));
+      } else if (g3[i] >= 0 && ch[g3[i]] === ch[i] && st[g3[i]] === WALK && st[i] === WALK && sdT[i] <= 0) {
+        // the third keeps level with the leader, one shoulder width past it (the pair's other side)
+        // (or past the pair's second, or a step behind the leader when the pavement has no room for three abreast)
+        const L3 = g3[i], c3 = ch[i], w3 = E.umb > 0 ? .95 : .62, fits = u => abs(u) <= .8 * latMax(c3, u < 0 ? -1 : 1);
+        const a3 = lat[L3] + d[L3] * w3, b3 = lat[L3] - d[L3] * 2 * w3, tl = fits(a3) ? a3 : fits(b3) ? b3 : null;
+        d[i] = d[L3]; v[i] = v[L3]; const sT = tl === null || abs(tl - lat[i]) > .3 ? s[L3] - d[L3] * .9 : s[L3]; // level only once beside (no sliding through the leader)
+        s[i] = max(0, min(c3.l, s[i] + (sT + d[L3] * v[L3] * .4 - s[i]) * min(1, dl * 2.5))); // eased, no jumps along
+        lat[i] += max(-.7 * dl, min(.7 * dl, clampLat(c3, tl === null ? lat[L3] : tl) - lat[i]));
+      } else step(i, dl, E);
+      if (!ch[i]) continue;
+      if (E.car && dd < 60) carScare(i, E, dl);
+      const S = st[i];
+      if (S === WALK) {
+        stats.walk++;
+        // a jam (a narrow path blocked by someone standing, a short dead-end piece): after 6 s at a standstill a walker gives up the
+        // way, out of sight it leaves, in sight it turns back (as people do), so a queue never grows without end
+        if (v[i] < .05 && !(mate[i] >= 0 && mate[mate[i]] === i && mate[i] < i) && g3[i] < 0) { if ((stk[i] += dl) > 6) { stk[i] = 0; stats.unjam = (stats.unjam || 0) + 1; if (!seen(i, E)) leave(i); else { d[i] = -d[i]; latT[i] = d[i] * rr[i] * latMax(ch[i], d[i] * rr[i]); v[i] = v0[i] * .5; } } }
+        else stk[i] = 0;
+        sg[i] = at(ch[i], s[i], sg[i]);
+        const tx = P.x - P.tz * lat[i], tz = P.z + P.tx * lat[i], k = min(1, dl * 7);
+        const ox = x[i], oz = z[i]; nxW[i] = -P.tz; nzW[i] = P.tx;
+        x[i] += (tx - x[i]) * k; z[i] += (tz - z[i]) * k;
+        // props, the player and the near citizens: the carjack avoid() through a proxy, every third frame near the player
+        if (av && dd < avR && i % 3 === phase3) {
+          const o = px[i] ||= { x: 0, y: 0, z: 0 };
+          o.x = x[i]; o.z = z[i]; o.y = y[i];
+          av(o, dl * 3);
+          if (o.x !== x[i] || o.z !== z[i]) {
+            const mx = o.x - x[i], mz = o.z - z[i];
+            x[i] = o.x; z[i] = o.z;
+            const dl = -mx * P.tz + mz * P.tx, c2 = ch[i];
+            const mg = o._pk ? 2.3 : .4; // 주차된 차를 돌아갈 때는 차 폭만큼 더 벗어날 수 있다 (carjack avoid가 표시)
+            lat[i] = max(-latMax(c2, -1) - mg, min(latMax(c2, 1) + mg, lat[i] + dl)); latT[i] = clampLat(c2, lat[i]);
+          }
+        }
+        const mx = x[i] - ox, mz = z[i] - oz, ml = hypot(mx, mz);
+        vxS[i] = mx / dl; vzS[i] = mz / dl;
+        if (ml > 1e-4) { const ty = atan2(mx, mz), dy = atan2(sin(ty - yaw[i]), cos(ty - yaw[i])); yaw[i] += dy * min(1, dl * 6); }
+        gait[i] = v[i] > .12 ? 1 : 0;
+        ph[i] = E.phase ? E.phase(ph[i], ml, arch[i], i) : (ph[i] + ml * .7) % 1;
+      } else if (S === WAIT) {
+        stats.wait++;
+        sg[i] = at(ch[i], s[i], sg[i]);
+        const tx = P.x - P.tz * lat[i], tz = P.z + P.tx * lat[i], k = min(1, dl * 3);
+        const ox = x[i], oz = z[i]; x[i] += (tx - x[i]) * k; z[i] += (tz - z[i]) * k;
+        const ml = hypot(x[i] - ox, z[i] - oz);
+        if (ml > .01 * dl * 60) { gait[i] = 1; ph[i] = E.phase ? E.phase(ph[i], ml, arch[i], i) : (ph[i] + ml * .7) % 1; } else gait[i] = 0;
+        // face the crossing
+        const l = nx[i]; if (l) { const p = l[0].p, j = l[1] === -1 ? 2 * l[4] : l[1] ? p.length - 2 : 0, ty = atan2(p[j] - x[i], p[j + 1] - z[i]); yaw[i] += atan2(sin(ty - yaw[i]), cos(ty - yaw[i])) * min(1, dl * 4); }
+      } else if (S === CROSS) {
+        stats.cross++; gait[i] = 1;
+        ph[i] = E.phase ? E.phase(ph[i], v[i] * dl, arch[i], i) : (ph[i] + v[i] * dl * .7) % 1;
+        ob.push(i);
+      } else if (dr[i]) {
+        // a taxi stopped for them: walk off the kerb to its door (the traffic sets the door point and takes them in, door())
+        stats.stop++;
+        const ox = drX[i] - x[i], oz = drZ[i] - z[i], L = hypot(ox, oz), st2 = min(L, 1.25 * dl);
+        if (L > .02) { x[i] += ox / L * st2; z[i] += oz / L * st2; const ty = atan2(ox, oz); yaw[i] += atan2(sin(ty - yaw[i]), cos(ty - yaw[i])) * min(1, dl * 6); }
+        gait[i] = L > .1 ? 1 : 0; ph[i] = E.phase ? E.phase(ph[i], st2, arch[i], i) : (ph[i] + st2 * .7) % 1;
+      } else {
+        stats.stop++;
+        // a stop by the building side: drift there
+        sg[i] = at(ch[i], s[i], sg[i]);
+        lat[i] += max(-.5 * dl, min(.5 * dl, latT[i] - lat[i]));
+        const tx = P.x - P.tz * lat[i], tz = P.z + P.tx * lat[i], k = min(1, dl * 2);
+        x[i] += (tx - x[i]) * k; z[i] += (tz - z[i]) * k;
+        if (hl[i]) {
+          // hailing: turn to the road, arm up for about 2.5 s every 7 s (the wave clip, -3), else stand watching the traffic
+          const kb = kerb(ch[i], E), ry = atan2(-P.tz * kb, P.tx * kb);
+          yaw[i] += atan2(sin(ry - yaw[i]), cos(ry - yaw[i])) * min(1, dl * 3);
+          const c7 = ((hlT[i] += dl) % 7);
+          if (c7 < 2.5 && abs(lat[i] - latT[i]) < .3) { gait[i] = -3; ph[i] = .4 + .1 * sin(c7 * 7); } else gait[i] = 0;
+        }
+      }
+      // head: companions glance at each other, people glance at a player within 5 m ahead (like the near citizens), else ahead
+      let ht = 0;
+      if ((hdT[i] -= dl) <= 0) { hdT[i] = 3 + rand() * 7; hdA[i] = m >= 0 && mate[m] === i ? (rand() < .6 ? 1.2 : 0) : rand() < .25 ? 1 : 0; }
+      if (hdA[i] > 0) {
+        hdA[i] -= dl;
+        if (m >= 0 && mate[m] === i) { const r = atan2(x[m] - x[i], z[m] - z[i]) - yaw[i]; ht = max(-1, min(1, atan2(sin(r), cos(r)))); }
+        else ht = (seed[i] >>> 2) & 1 ? .6 : -.6;
+      } else if (dd < 5 && S !== CROSS) {
+        const r = atan2(E.px - x[i], E.pz - z[i]) - yaw[i], rr2 = atan2(sin(r), cos(r));
+        if (abs(rr2) < 1.6 && ((seed[i] >>> 5) % 10) < 6) ht = max(-1, min(1, rr2));
+      }
+      hd[i] += (ht - hd[i]) * min(1, dl * 3.5);
+      // Compare before the doubled time step beyond 50 m can hide a stale
+      // timer. Round like the Float32Array, so .075 is not always overdue.
+      const delay = dd < 55 ? Math.fround(ch[i]?.groundDelay ?? .5) : .5;
+      yT[i] = yT[i] > delay ? 0 : yT[i] - dl;
+      if (yT[i] <= 0 && gN < 32) {
+        gN++;
+        yT[i] = delay;
+        const g = gAt(E, ch[i], x[i], z[i]);
+        if (Number.isFinite(g)) yG[i] = g;
+      }
+      y[i] += max(-2 * dl, min(2 * dl, yG[i] - y[i])); if (abs(yG[i] - y[i]) > 1.5) y[i] = yG[i];
+    }
+    stats.n = live;
+    tailFrame(dt, E, fresh, first);
+  }
+
+  return {
+    N, frame, stats, ob, falls, shareUmb, hl, tp, dr,
+    // the traffic's taxi called this hailer to its door (x, z), or let them go (null); board: they got in
+    door(i, X, Z) { if (!hl[i] || st[i] !== STOP) return; if (X == null) { dr[i] = 0; return; } dr[i] = 1; drX[i] = X; drZ[i] = Z; },
+    board(i) { if (!ch[i]) return; stats.boarded++; free(i); }, st, x, y, z, yaw, ph, gait, fade, arch, seed, ch, d, lat, s, v, v0, mate, g3, hd,
+    get live() { return live; }, get target() { return target; },
+    tail: { TN, tc, tx, ty, tz, tyaw, tph, tarch, tseed, tfade, tlead, tAx, tAy, tAz, tVx, tVy, tVz, tt0, tEnd, pos: tPos, get clk() { return clk; }, get live() { return tLive; } },
+    clear() { for (let i = 0; i < N; i++) if (ch[i]) free(i); for (let b = 0; b < TN; b++) tFree(b); stats.spawned = 0; sinceCand = 1e9; },
+    STATES: { FREE, WALK, WAIT, CROSS, STOP },
+  };
+}
+
+// Rendering: the citizen merged geometry split by archetype (drawRange on shared buffers, so no copy), one InstancedMesh per
+// archetype, the citizen material with a screen door fade. Per instance culling against the camera frustum.
+import { pickStyle, styPose, crowdPerson, strideOf, paceOf, switchOk } from './walk-style.js';
+
+export function createAmbientCrowd(o) {
+  const { THREE, scene, G, mat, archs, animName, look, phase, low, umb } = o;
+  const N = low ? 0 : (o.max || 360), TN = N ? o.tail || 0 : 0;
+  const sim = createAmbientSim(N, ambRand(o.seed ?? 0x5eed), TN);
+  // tail looks (the light outer ring): picked once, handed over with the walker both ways
+  const tlooks = new Array(TN).fill(null), tpers = new Array(TN).fill(null), tsty = new Uint8Array(TN);
+  const meshes = [], looks = new Array(N).fill(null), pers = new Array(N).fill(null), sty = new Uint8Array(N), styN = new Uint8Array(N), styP = new Uint8Array(N), styB = new Float32Array(N), styT = new Float32Array(N);
+  let styClock = 0, umbOn = false, umbT = -1e9, umbS = 0;
+  // archetype index ranges in the merged index
+  const kd = G.attributes.aKd.array, idx = G.index?.array;
+  const ranges = [];
+  if (!idx) {
+    let k0 = kd[0], st0 = 0;
+    for (let t = 1; t <= kd.length; t++) if (t === kd.length || kd[t] !== k0) { ranges[k0] = [st0, t - st0]; if (t < kd.length) { k0 = kd[t]; st0 = t; } }
+  } else {
+    let k0 = kd[idx[0]], st0 = 0;
+    for (let t = 3; t <= idx.length; t += 3) if (t === idx.length || kd[idx[t]] !== k0) { ranges[k0] = [st0, t - st0]; if (t < idx.length) { k0 = kd[idx[t]]; st0 = t; } }
+  }
+  const amat = mat.clone();
+  amat.onBeforeCompile = sh => {
+    mat.onBeforeCompile(sh);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aAmb;\nvarying float vAmb;').replace(/void\s+main\s*\(\s*\)\s*\{/, 'void main(){vAmb=aAmb;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vAmb;').replace(/void\s+main\s*\(\s*\)\s*\{/, 'void main(){if(vAmb<.999&&fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))>vAmb)discard;');
+  };
+  amat.customProgramCacheKey = () => 'koop-amb';
+  amat.userData = mat.userData;
+  const cap = N + TN;
+  if (N) archs.forEach((a, k) => {
+    const r = ranges[k]; if (!r) return;
+    const g = new THREE.BufferGeometry();
+    for (const n in G.attributes) g.setAttribute(n, G.attributes[n]);
+    g.setIndex(G.index); g.setDrawRange(r[0], r[1]);
+    const m = new THREE.InstancedMesh(g, amat, cap);
+    const IA = m.instanceMatrix.constructor;
+    const an = new IA(new Float32Array(cap * 3), 3), fa = new IA(new Float32Array(cap * 4), 4), am = new IA(new Float32Array(cap), 1);
+    fa.setUsage(THREE.DynamicDrawUsage);
+    for (const b of [an, fa, am]) b.setUsage(THREE.DynamicDrawUsage);
+    g.setAttribute(animName, an); g.setAttribute('aFade', fa); g.setAttribute('aAmb', am);
+    let la = null; if (G.attributes.aCls) { la = new IA(new Float32Array(cap * 3), 3); la.setUsage(THREE.DynamicDrawUsage); g.setAttribute('aLk', la); }
+    m.setColorAt(0, new THREE.Color(1, 1, 1));
+    // shadows like the near tier (bind pose depth, no bone pass); the near citizens cast, so a far walker beside them must too
+    Object.assign(m, { count: 0, visible: false, castShadow: true, receiveShadow: true, frustumCulled: false, name: 'ambient-crowd' });
+    scene.add(m);
+    meshes[k] = { m, an, am, la, fa, k: 0, h: a.h || 1.68, id: a.id, gw: 0 };
+  });
+  const usable = meshes.map((m, k) => m ? k : -1).filter(k => k >= 0);
+  // low spec: an office worker, a young adult and a senior (one draw call each), so a phone gets a street crowd within its budget
+  const lowUse = [/office/, /youth/, /senior/].map(r => usable.find(k => r.test(meshes[k].id))).filter(k => k != null);
+  let lowOn = false;
+  // Umbrellas in the rain: the near tier's canopy (npc-places k.umbrellaMesh), one InstancedMesh, held in the same baked grip
+  // as the near citizens (aFade.w: hand position packed for the arm reach in gait.js blendPoses). Sway from k.umbrellaStride.
+  let U = null;
+  if (N && umb?.mesh && mat.userData?.grip) {
+    const { p, c, i } = umb.mesh, g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(c.flatMap(v => [v / 100, v / 100, v / 100]), 3));
+    g.setIndex(i); g.scale(.001, .001, .001); g.computeVertexNormals();
+    const m = new THREE.InstancedMesh(g, new THREE.MeshLambertMaterial({ vertexColors: true }), N + TN);
+    Object.assign(m, { count: 0, visible: false, castShadow: true, frustumCulled: false, name: 'ambient-umbrellas' });
+    m.setColorAt(0, new THREE.Color(1, 1, 1));
+    scene.add(m);
+    U = { m, n: 0, cl: [] };
+  }
+  const byte = v => min(255, max(0, round(v)));
+  const up = (a, n) => { a.clearUpdateRanges(); a.addUpdateRange(0, n * a.itemSize); a.needsUpdate = true; };
+  const fr = new THREE.Frustum(), pm = new THREE.Matrix4(), sp = new THREE.Sphere(new THREE.Vector3(), 1.4), col = new THREE.Color();
+  let ms = 0, visible = 0, spentT = 0, capN = N, tcap = TN >> 1, wv = 16, lastW = 0; // spentT: all ms spent in frame() (tests take the far crowd out of the citizen budget)
+  let kidSolo = false; // the last look picked was a child out alone (not by a school gate at school-out)
+  const lookAs = (i, sd, old, adult) => {
+    const U2 = lowOn && lowUse.length ? lowUse : usable, k = o.pick ? o.pick(sd, old, U2, sim.x[i], sim.z[i], adult) : U2[sd % U2.length];
+    const M = meshes[k]; looks[i] = look(M.id, sd, M.h); pers[i] = crowdPerson(M.id, sd); styT[i] = 0;
+    kidSolo = !adult && /child/.test(M.id) && !o.pick?.school;
+    return k;
+  };
+  const tLookAs = (b, sd, old, adult) => {
+    let k = o.pick ? o.pick(sd, old, usable, undefined, undefined, adult) : usable[sd % usable.length];
+    const M = meshes[k]; tlooks[b] = look(M.id, sd, M.h); tpers[b] = crowdPerson(M.id, sd); tsty[b] = tpers[b] ? pickStyle(tpers[b], tctx) : 0;
+    return k;
+  };
+  const tctx = { tempC: undefined, hour: 12, rain: false, t: 0 };
+  const E0 = { tlook: tLookAs, tkid: b => /child/.test(meshes[sim.tail.tarch[b]]?.id || ''),
+    adopt: (i, b) => { looks[i] = tlooks[b]; pers[i] = tpers[b]; sty[i] = styN[i] = styP[i] = tsty[b]; styB[i] = 0; styT[i] = styClock + 1 + (i & 7) * .1; },
+    toTail: (b, i) => { tlooks[b] = looks[i]; tpers[b] = pers[i]; tsty[b] = sty[i]; },
+    look: (i, sd, old) => lookAs(i, sd, old, false), lookAdult: (i, sd, old) => lookAs(i, sd, old, true), escort: () => kidSolo, kidAt: i => /child/.test(meshes[sim.arch[i]]?.id || ''), phase: (p, dist, k, i) => phase(p, i == null ? dist : dist / strideOf(sty[i]), meshes[k]?.id), pace: i => paceOf(sty[i]) * (umbOn && styClock - umbT < 90 && caught(i) ? 1.22 : 1) };
+  // caught by the rain: in the first minute and a half, people with no umbrella yet (still getting it out, or none at all) walk faster
+  const caught = i => { const sd = sim.seed[i], a = styClock - umbT; return a < 2 + ((sd >>> 17) % 64) * .9 || (sd >>> 5) % 100 >= umbS * 100; }; // 보폭이 짧은 걸음걸이는 발걸음이 잦다
+  let camX = 0, camZ = 0;
+  const seenAt = (x, z, y) => { const dd = hypot(x - camX, z - camZ); if (dd > AMB.seen) return false; sp.center.set(x, (y || 0) + .9, z); return fr.intersectsSphere(sp); };
+  // umbrella in the hand: to the side and forward, over the couple when shared (sh, toward sgn); returns the packed grip
+  function umbPut(X, Y, Z, YW, PH, hs, w, L, M, sd, sh, sgn) {
+    let gw = 0;
+    const hM = M.h * hs, reach = max(.67, min(1, hM * (L.wf || 1) / 1.73)), S = umb.stride, b = S?.[(PH * 48 | 0) % 48] || S?.[0] || [0, .38, 0];
+    const side = sgn * .21 * reach + b[0], fwd = .34 * reach + b[2] + max(0, hM - 1.68) * .3, cy = cos(YW), sy = sin(YW);
+    const gx = X + cy * side + sy * fwd, gz = Z - sy * side + cy * fwd, gy = Y + hM + .77 + (b[1] - .38);
+    // hand in the instance's local frame (crowdGrip in npc-places.js, walking clip so no pose tilt)
+    const lx = (cy * (gx - X) - sy * (gz - Z)) / w, ly = (gy - .77 - Y) / hs, lz = (sy * (gx - X) + cy * (gz - Z)) / w;
+    gw = (lx >= 0 ? 1 : -1) * (byte(lx * 160 + 96) * 65536 + byte(ly * 128) * 256 + byte(lz * 160 + 96));
+    // People lean the shaft back toward the head so the crown sits over it (canopy a little forward into the rain, or
+    // between the two when shared). The hand keeps the handle (.77 m below the crown): turn the canopy about the handle.
+    const cl = sh ? sgn * .25 : sgn * .05, cf = .1 + max(0, hM - 1.68) * .2, hx = gx, hy = gy - .77, hz = gz;
+    let ux = X + cy * cl + sy * cf - hx, uz = Z - sy * cl + cy * cf - hz;
+    const hl = hypot(ux, uz), lim = .77 * .42; if (hl > lim) { ux *= lim / hl; uz *= lim / hl; } // at most about 25 degrees
+    const uy = sqrt(.5929 - ux * ux - uz * uz) / .77; ux /= .77; uz /= .77;
+    // local x: the walker's right made square to the leaned shaft, z = x cross up
+    const rd = cy * ux - sy * uz; let rx = cy - rd * ux, ry = -rd * uy, rz = -sy - rd * uz; const rn = hypot(rx, ry, rz); rx /= rn; ry /= rn; rz /= rn;
+    const u = U.n++, ue = U.m.instanceMatrix.array, uq = u * 16;
+    ue[uq] = rx; ue[uq + 1] = ry; ue[uq + 2] = rz; ue[uq + 3] = 0; ue[uq + 4] = ux; ue[uq + 5] = uy; ue[uq + 6] = uz; ue[uq + 7] = 0;
+    ue[uq + 8] = ry * uz - rz * uy; ue[uq + 9] = rz * ux - rx * uz; ue[uq + 10] = rx * uy - ry * ux; ue[uq + 11] = 0;
+    ue[uq + 12] = hx + .77 * ux; ue[uq + 13] = hy + .77 * uy; ue[uq + 14] = hz + .77 * uz; ue[uq + 15] = 1;
+    // canopy colour converted to linear once per colour (setHex runs the sRGB curve on every call)
+    const ci = (sd >>> 11) % (umb.colors?.length || 1), uc = U.cl[ci] || (U.cl[ci] = (col.setHex(umb.colors?.[ci] ?? 0x1f2937), [col.r, col.g, col.b]));
+    const ua = U.m.instanceColor; if (ua) ua.array.set(uc, u * 3); else U.m.setColorAt(u, col.setRGB(uc[0], uc[1], uc[2]));
+    return gw;
+  }
+  function frame(dt, E, camera) {
+    if (!N || !camera) return; // 카메라 없이 도는 시험(perf-guard-regional)과 시작 전 프레임
+    const t0 = performance.now();
+    // the tail costs little CPU to walk but its bodies are full meshes to draw: held by the frame interval (a GPU bound machine
+    // draws fewer) and by the far crowd's own time (under about .8 ms with the full walkers)
+    { const now = performance.now(); if (lastW) { const iv = now - lastW; if (iv < 250) wv = wv * .97 + iv * .03; } lastW = now;
+      const f = globalThis.__koopTail; tcap = f != null ? min(TN, +f) : wv > 24 || ms > .85 ? max(0, tcap - 3) : wv < 19 && ms < .75 ? min(TN, tcap + 1) : tcap; E.tcap = tcap; }
+    // low spec on or off: start again with the other set of body types
+    if (!!E.low !== lowOn) { lowOn = !!E.low; sim.clear(); }
+    if (lowOn) { tcap = 0; E.tcap = 0; E.capN = min(capN, AMB.lowN); }
+    E.tlook = E0.tlook; E.tkid = E0.tkid; E.adopt = E0.adopt; E.toTail = E0.toTail;
+    E.look = E0.look; E.lookAdult = E0.lookAdult; E.escort = E0.escort; E.kidAt = E0.kidAt; E.phase = E0.phase; E.pace = E0.pace; E.seen = seenAt;
+    camera.updateMatrixWorld(); pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); fr.setFromProjectionMatrix(pm);
+    camX = camera.position.x; camZ = camera.position.z;
+    sim.frame(dt, E);
+    syncHail();
+    // 걸음걸이 개성(walk-style.js): 보이는 사람만 1초 남짓마다 다시 고른다(휴대폰 꺼내기, 기온)
+    styClock += dt;
+    const gm = globalThis.__game, wx = gm?.weather, sctx = { tempC: wx?.liveData?.tempC, hour: +gm?.hour || 12, rain: wx?.mode === 'rain', t: styClock };
+    Object.assign(tctx, sctx);
+    for (const M of meshes) if (M) M.k = 0;
+    const { x, y, z, yaw, ph, gait, fade, arch, ch, hd, seed, mate } = sim, rIn = AMB.rIn, band = AMB.band;
+    // rain starting or stopping: people open (or fold) their umbrellas over the next minute or so, not all on the same frame
+    const wet = U ? E.umb || 0 : 0; if (U) U.n = 0;
+    if ((wet > 0) !== umbOn) { umbOn = wet > 0; umbT = styClock < 3 ? -1e9 : styClock; if (wet > 0) umbS = wet; }
+    const share = umbOn ? wet : umbS, umbAge = styClock - umbT;
+    visible = 0;
+    for (let i = 0; i < N; i++) {
+      if (!ch[i] || fade[i] <= 0) continue;
+      const dd = hypot(x[i] - E.px, z[i] - E.pz); if (dd < rIn) continue;
+      const f = fade[i] * min(1, (dd - rIn) / band); if (f <= .02) continue;
+      const L = looks[i], M = meshes[arch[i]]; if (!L || !M) continue;
+      sp.center.set(x[i], y[i] + .9, z[i]); if (!fr.intersectsSphere(sp)) continue;
+      const k = M.k++, hs = L.hs || 1, w = hs * (L.wf || 1), c = cos(yaw[i]) * w, s = sin(yaw[i]) * w, e = M.m.instanceMatrix.array, q = k * 16;
+      e[q] = c; e[q + 1] = 0; e[q + 2] = -s; e[q + 3] = 0; e[q + 4] = 0; e[q + 5] = hs; e[q + 6] = 0; e[q + 7] = 0; e[q + 8] = s; e[q + 9] = 0; e[q + 10] = c; e[q + 11] = 0;
+      e[q + 12] = x[i]; e[q + 13] = y[i]; e[q + 14] = z[i]; e[q + 15] = 1;
+      const fall = sim.falls.get(i);
+      if (fall) {
+        const u = sin(fall.angle), v = cos(fall.angle);
+        e[q+4] = hs*u*s/w; e[q+5] = hs*v; e[q+6] = hs*u*c/w;
+        e[q+8] = s*v; e[q+9] = -w*u; e[q+10] = c*v;
+        e[q+13] += .23*u;
+      }
+      // the look's colour converted once (setHex runs the sRGB to linear curve on every call)
+      const ic = M.m.instanceColor, lc = L._cl && L._ch === L.c ? L._cl : (col.setHex(L.c), L._ch = L.c, L._cl = [col.r, col.g, col.b]);
+      if (ic) { ic.array[k * 3] = lc[0]; ic.array[k * 3 + 1] = lc[1]; ic.array[k * 3 + 2] = lc[2]; } else M.m.setColorAt(k, col.setRGB(lc[0], lc[1], lc[2]));
+      // aAnim.x: walk phase + head turn code (npc-geo.js look: 1 + (angle + 1.2) * 100), aAnim.y: clip, aAnim.z: archetype + mood
+      const h = hd[i];
+      M.an.array[k * 3] = (ph[i] - floor(ph[i])) + (abs(h) > .01 ? 1 + round((max(-1.2, min(1.2, h)) + 1.2) * 100) : 0);
+      // umbrella: share of people by the rain rate (umbShare), a couple shares the leader's
+      const sd = seed[i], m2 = mate[i], fol = m2 >= 0 && m2 < i && mate[m2] === i, pair = m2 >= 0 && mate[m2] === i;
+      const late = umbAge < 2 + ((sd >>> 17) % 64) * .9, holder = share > 0 && (umbOn ? !late : late) && (sd >>> 5) % 100 < share * 100 && !(fol && sim.shareUmb(m2));
+      const fresh = styT[i] === 0;
+      if (styT[i] <= styClock && pers[i]) { styT[i] = styClock + 1 + (i & 7) * .06; sctx.umbrella = holder; styN[i] = pickStyle(pers[i], sctx); }
+      // 팔다리가 몸 옆을 지날 때만 바꿔 튀지 않게 (walk-style.js switchOk)
+      if (styN[i] !== sty[i] && (fresh || switchOk(M.id, ph[i], gait[i] === 1))) { styP[i] = sty[i]; styB[i] = fresh ? 0 : 1; sty[i] = styN[i]; }
+      if (styB[i] > 0) styB[i] = max(0, styB[i] - dt * 2.5); // 0.4초 섞기
+      M.an.array[k * 3 + 1] = gait[i] + (gait[i] >= 0 ? .38 * styPose(0, sty[i], styP[i], styB[i]) : 0); M.an.array[k * 3 + 2] = arch[i] + .19 + .19 * .2;
+      M.am.array[k] = f;
+      if (M.la && L.lk) { const la = M.la.array, lk = L.lk, q3 = k * 3; la[q3] = lk[0]; la[q3 + 1] = lk[1]; la[q3 + 2] = lk[2]; } // (set() of a 3 item array costs more)
+      // umbrella in the hand: to the side and forward, over the couple when shared
+      let gw = 0;
+      if (holder && f > .5) {
+        {
+          // over the couple when shared: toward the companion's side
+          const sh = pair && !fol && sim.shareUmb(i), sgn = sh ? (sin(yaw[i]) * (z[m2] - z[i]) - cos(yaw[i]) * (x[m2] - x[i]) > 0 ? -1 : 1) : sd & 1 ? 1 : -1;
+          gw = umbPut(x[i], y[i], z[i], yaw[i], ph[i], hs, w, L, M, sd, sh, sgn);
+        }
+      }
+      M.fa.array[k * 4 + 3] = gw; if (gw) M.gw = 2;
+      visible++;
+    }
+    // the tail: placed by the sim (straight pieces), drawn after the full walkers in the same meshes (no extra draw calls)
+    const T = sim.tail, tk = T.clk, { tc: Tc, tfade: Tf, tarch: Ta, tEnd: Te, tt0: T0, tAx: Ax, tAy: Ay, tAz: Az, tVx: Vx, tVy: Vy, tVz: Vz } = T; let tvis = 0;
+    if (TN) for (let b = 0; b < TN; b++) {
+      if (Tf[b] <= .02 || !Tc[b]) continue;
+      const L = tlooks[b], M = meshes[Ta[b]]; if (!L || !M) continue;
+      const te = min(tk, Te[b]) - T0[b], X = Ax[b] + Vx[b] * te, Y = Ay[b] + Vy[b] * te, Z = Az[b] + Vz[b] * te;
+      sp.center.set(X, Y + .9, Z); if (!fr.intersectsSphere(sp)) continue;
+      const k = M.k++, hs = L.hs || 1, w = hs * (L.wf || 1), yw = T.tyaw[b], c = cos(yw) * w, s = sin(yw) * w, e = M.m.instanceMatrix.array, q = k * 16;
+      e[q] = c; e[q + 1] = 0; e[q + 2] = -s; e[q + 3] = 0; e[q + 4] = 0; e[q + 5] = hs; e[q + 6] = 0; e[q + 7] = 0; e[q + 8] = s; e[q + 9] = 0; e[q + 10] = c; e[q + 11] = 0;
+      e[q + 12] = X; e[q + 13] = Y; e[q + 14] = Z; e[q + 15] = 1;
+      const ic = M.m.instanceColor, lc = L._cl && L._ch === L.c ? L._cl : (col.setHex(L.c), L._ch = L.c, L._cl = [col.r, col.g, col.b]);
+      if (ic) { ic.array[k * 3] = lc[0]; ic.array[k * 3 + 1] = lc[1]; ic.array[k * 3 + 2] = lc[2]; } else M.m.setColorAt(k, col.setRGB(lc[0], lc[1], lc[2]));
+      const ph = E0.phase(T.tph[b], hypot(T.tVx[b], T.tVz[b]) * te, T.tarch[b]), sd = T.tseed[b];
+      M.an.array[k * 3] = ph - floor(ph); M.an.array[k * 3 + 1] = ((Vx[b] !== 0 || Vz[b] !== 0) && tk < Te[b] ? 1 : 0) + .38 * styPose(0, tsty[b], tsty[b], 0); M.an.array[k * 3 + 2] = T.tarch[b] + .19 + .19 * .2;
+      M.am.array[k] = T.tfade[b];
+      if (M.la && L.lk) { const la = M.la.array, lk = L.lk, q3 = k * 3; la[q3] = lk[0]; la[q3 + 1] = lk[1]; la[q3 + 2] = lk[2]; } // (set() of a 3 item array costs more)
+      const late = umbAge < 2 + ((sd >>> 17) % 64) * .9, holder = share > 0 && (umbOn ? !late : late) && (sd >>> 5) % 100 < share * 100;
+      const gw = holder && T.tfade[b] > .5 ? umbPut(X, Y, Z, yw, ph, hs, w, L, M, sd, false, sd & 1 ? 1 : -1) : 0;
+      M.fa.array[k * 4 + 3] = gw; if (gw) M.gw = 2;
+      tvis++;
+    }
+    visible += tvis; sim.stats.tailSeen = tvis;
+    for (const M of meshes) if (M) {
+      const m = M.m; m.count = M.k; m.visible = M.k > 0;
+      if (!m.visible) continue;
+      // upload only the drawn instances (bufferSubData of k items, not the whole capacity of every archetype each frame)
+      up(m.instanceMatrix, M.k); up(M.an, M.k); up(M.am, M.k);
+      if (M.la) up(M.la, M.k); if (m.instanceColor) up(m.instanceColor, M.k);
+      // the grip column only while someone holds one (and one more frame to clear it)
+      if (M.gw > 0) { up(M.fa, max(M.k, M.gk || 0)); M.gw--; }
+      M.gk = M.k;
+    }
+    if (U) { const m = U.m; m.count = U.n; m.visible = U.n > 0; if (U.n) { up(m.instanceMatrix, U.n); if (m.instanceColor) up(m.instanceColor, U.n); } }
+    const tq = performance.now() - t0; ms = ms * .95 + tq * .05; spentT += tq;
+    // hold the far crowd near .5 ms a frame: a slow machine draws fewer of them (never under 300), a fast one up to the cap
+    capN = ms > .6 ? max(300, capN - 1) : ms < .45 ? min(N, capN + 1) : capN; E.capN = lowOn ? min(capN, AMB.lowN) : capN;
+  }
+  function hide() { for (const M of meshes) if (M) M.m.visible = false; if (U) U.m.visible = false; }
+  function dispose() { for (const M of meshes) if (M) { scene.remove(M.m); M.m.geometry.dispose(); M.m.dispose?.(); } if (U) { scene.remove(U.m); U.m.geometry.dispose(); U.m.material.dispose(); U.m.dispose?.(); } amat.dispose(); sim.clear(); }
+  // objects for the traffic obstacle grid (people on the carriageway)
+  const obs = Array.from({ length: 64 }, () => ({ x: 0, y: 0, z: 0, ab: 0, amb: 1 })), obList = [];
+  // Hailers stand in the traffic's people grid as crowd citizens (isCrowd), so a passing taxi pulls over for them with the same rule as
+  // for the near citizens (src/traffic hail): it sets st (the door point beside it) and, once they are there, ab (aboard).
+  const hp = new Map();
+  function syncHail() {
+    const { hl, st, ch, x, y, z } = sim;
+    for (const [i, h] of hp) {
+      if (!ch[i] || !hl[i] || st[i] !== 4) { h.ab = 1; hp.delete(i); continue; } // walked on or gone: the taxi lets go (dropHail)
+      if (h.ab) { hp.delete(i); sim.board(i); continue; }
+      h.x = x[i]; h.y = y[i]; h.z = z[i];
+      if (h.st?.tx) sim.door(i, h.st.x, h.st.z); else if (sim.dr[i]) sim.door(i, null);
+    }
+    for (let i = 0; i < sim.N && hp.size < 16; i++) if (ch[i] && hl[i] && st[i] === 4 && !hp.has(i) && sim.fade[i] >= 1) hp.set(i, { x: x[i], y: y[i], z: z[i], isCrowd: true, amb: 1, ab: 0, st: 0, wt: 0 });
+  }
+  return {
+    sim, frame, hide, dispose,
+    get ob() {
+      obList.length = 0; for (let k = 0; k < sim.ob.length && k < 48; k++) { const i = sim.ob[k], b = obs[k]; b.x = sim.x[i]; b.y = sim.y[i]; b.z = sim.z[i]; obList.push(b); }
+      for (const [i, h] of hp) obList.push(h);
+      return obList;
+    },
+    stats: () => ({ ...sim.stats, visible, umbrellas: U?.n || 0, ms: +ms.toFixed(3), cap: N }), spent: () => spentT,
+  };
+}

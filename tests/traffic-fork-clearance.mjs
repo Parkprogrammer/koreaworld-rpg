@@ -110,6 +110,10 @@ try {
     assert.ok(road?.ow, 'Missing one-way fork at ' + [ax, az]);
     return { road, passed: new Set(), encounters: 0 };
   });
+  // Track all arms, including a nearly straight handoff from the southeast.
+  // The bumper check alone missed stopped vehicles snapping to a new lane.
+  const previous = new Map(), hub = approaches[0].road.v;
+  let samples = 0, traversals = 0, jump = 0, slide = 0;
   for (let k = 0; k < 3000; k++) {
     traffic.update(1 / 30, st.pos, null, npc);
     for (const c of crowd) if (c.st && c.wt > 0) {
@@ -123,6 +127,16 @@ try {
 
     const cars = traffic.agents.filter(a => a.active && a.edge && Math.hypot(a.motion[4] - 5068, a.motion[6] - 590) < 30);
     for (const a of cars) {
+      const prev = previous.get(a), m = a.motion;
+      if (prev?.frame === k-1 && prev.spawn === a.spawnN && prev.edge.v === hub &&
+          (a.edge === prev.edge || a.edge.u === hub)) {
+        const ds = Math.hypot(m[4]-prev.x, m[6]-prev.z);
+        jump = Math.max(jump, ds - Math.max(m[1],prev.speed)/30);
+        if (m[1] < .1 && prev.speed < .1) slide = Math.max(slide, ds);
+        samples++;
+        if (a.edge !== prev.edge) traversals++;
+      }
+      previous.set(a, { frame:k, spawn:a.spawnN, edge:a.edge, x:m[4], z:m[6], speed:m[1] });
       const entry = approaches.find(p => p.road === a.edge);
       if (!entry) continue;
       for (const b of cars) {
@@ -136,6 +150,8 @@ try {
       }
     }
   }
+  console.log('Wangsimni approach and seam', {samples, traversals, jump, slide});
+  assert.ok(samples > 6000 && traversals >= 20 && jump < .5 && slide < .1);
   for (const {road, passed, encounters} of approaches) {
     console.log('Wangsimni 3000 frames, approach', road.id, 'encounters', encounters, 'passing cars', passed.size);
     assert.ok(encounters > 0 && passed.size > 0, 'No opposing vehicles traversed the fork');
@@ -150,6 +166,7 @@ try {
     const left = traffic.graph.nodes[incoming.v][3].map(i => traffic.graph.edges[i])
       .find(e => e.pts.at(-2) === 5046 && e.pts.at(-1) === 557);
     assert.ok(left && exit);
+    assert.equal(turnOf(incoming,exit), 1, 'Do not use the reverse fork for a through movement');
     const bus = traffic.agents.find(a => a.kind === 'greenBus');
     const truck = traffic.agents.find(a => a.kind === 'firetruck');
     const place = (a, e, nx, lane, turn, lo, motion) => {
@@ -199,7 +216,8 @@ try {
     });
     const [a,b] = pair, passed = new Set();
     let step = 0, gap = Infinity;
-    for(let k=0;k<360 && passed.size<2;k++) {
+    // 20초: 트럭과 청소차 발진 가속도 1.3 m/s²(추정)에 급각 우회전 곡선 속도 시속 14 km(곡률로 잰 상한)로 둘째 차가 출구 20 m에 닿는 데 18초쯤 걸린다.
+    for(let k=0;k<600 && passed.size<2;k++) {
       const prev = pair.map(q=>[q.motion[4],q.motion[6]]);
       traffic.update(1/30,st.pos,null);
       for(const [i,q] of pair.entries()) {
@@ -296,7 +314,8 @@ try {
         const dx=q.motion[4]-p.motion[4], dz=q.motion[6]-p.motion[6];
         return Math.max(clearance(p,q,dx,dz),clearance(q,p,dx,dz));
       };
-      for (let k=0;k<60;k++) {
+      // 2초에서 3초로 늘림: 서 있던 차가 출발 반응 뒤 발진 가속도 2.6 m/s²(추정)로 갈림길을 넘는 데 2.6초쯤 걸린다.
+      for (let k=0;k<90;k++) {
         const x = c.motion[4], z = c.motion[6];
         traffic.setSimTime(351.8+k/30);
         traffic.update(1/30,st.pos,null);
@@ -350,10 +369,10 @@ try {
       const dx=b.motion[4]-a.motion[4], dz=b.motion[6]-a.motion[6];
       return Math.max(clearance(a,b,dx,dz),clearance(b,a,dx,dz));
     };
-    const outsideCorners = q => {
+    const outsideCorners = (q, fraction=.45) => {
       const m=q.motion;
       let bad=0;
-      for (const u of [-.45,.45]) for (const v of [-.5,.5]) {
+      for (const u of [-fraction,fraction]) for (const v of [-.5,.5]) {
         const x=m[4]+m[7]*q.len*u+m[8]*q.wid*v, z=m[6]+m[8]*q.len*u-m[7]*q.wid*v;
         if (classify(x,z)!==1) bad++;
       }
@@ -390,7 +409,8 @@ try {
 
     // 막고 있던 차체가 사라진 뒤에는 직진 차량이 교차로로 나아가야 한다.
     taxi.active=false;
-    for (let k=0;k<120 && truck.edge===approach;k++) {
+    // 4초에서 8초로 늘림: 서 있던 트럭이 발진 가속도 1.3 m/s²(추정)로 교차로에 들어서기까지 시간이 더 걸린다.
+    for (let k=0;k<240 && truck.edge===approach;k++) {
       traffic.setSimTime(197+k/30);
       traffic.update(1/30,st.pos,null);
     }
@@ -469,7 +489,8 @@ try {
       });
       const passed=new Set();
       let minGap=Infinity, maxStep=0, off=0;
-      for (let k=0;k<180 && passed.size<turning.length;k++) {
+      // 6초에서 11초로 늘림: 발진 가속도를 실제만큼(승용 2.6, 버스와 트럭 1.3 m/s², 추정) 낮춰 회전 차량이 모두 빠져나가는 데 시간이 더 걸린다.
+      for (let k=0;k<330 && passed.size<turning.length;k++) {
         const prev=turning.map(q=>[q.motion[4],q.motion[6]]);
         traffic.setSimTime((hong?150:300)+((hong?161:341)+k)/30);
         traffic.update(1/30,st.pos,null);
@@ -571,6 +592,209 @@ try {
       }
       console.log('SNU kerb', {edge:edge.id,kind,bad,maxStep});
       assert.ok(q.active && q.edge===edge && q.motion[0]>=end && maxStep<limit && bad===0);
+    }
+
+    // 장승배기로 북행. 정차 트럭이 바깥 차로 중앙에 걸치면
+    // 2.8 m를 비켜도 통과할 수 없다. 연석에 붙고 왼쪽이 비면 통과한다.
+    st.pos.set(-3340,0,6580);
+    loadSpot(st.pos.x,st.pos.z);
+    traffic.onTeleport(st.pos);
+    const path=road(-3361,6615,-3339,6448), ahead=road(-3339,6448,-3333,6271);
+    // 차체 방향뿐 아니라 화면에서 보간된 회전각으로도 두 차의 외곽을 대조한다.
+    const rendered = a => {
+      const m = Array.from(a.motion);
+      m[7]=Math.sin(m[9]); m[8]=Math.cos(m[9]);
+      return {motion:m,len:a.len,wid:a.wid};
+    };
+    const bodyGap = (a,b) => Math.min(measure(a,b),measure(rendered(a),rendered(b)));
+    const face = a => { a.motion[9]=Math.atan2(a.motion[7],a.motion[8]); };
+    for (const kind of ['hatch','garbage']) for (const [adjacent,protruding] of [[true,true],[false,false],[false,true],[true,false]]) {
+      for (const q of traffic.agents) { q.active=false; q.spT=Infinity; }
+      const car=kind==='hatch'
+        ? place(kind,1,path,ahead,1,2.5,0,[18.225,.53,0,5,-3355.46,0,6597.46,.1684,-.9858])
+        : place(kind,0,path,ahead,1,2.5,0,[17.485,.492,0,5,-3355.588,0,6598.186,.1684,-.9858]);
+      const van=place('kcar_box',1,path,ahead,0,-1.5,0,[18.321,0,5,5,-3359.39,0,6596.69,.1684,-.9858]);
+      const t=protruding ? .485 : 3;
+      const truck=place('truck',2,path,ahead,1,t,0,[24.599,0,5,5,-3356.85+.9858*t,0,6590.75+.1684*t,.1684,-.9858]);
+      const stop=truck.motion[0];
+      // 실제 정차 직전 남아 있던 추월 타이머로 출발 때 옆 차로에 다시 파고들지 않는다.
+      if (protruding) truck.swT=1.667;
+      van.active=adjacent;
+      car.stuckT=0;
+      for (const a of [car,van,truck]) face(a);
+      let gap=Infinity,off=0,step=0,at4;
+      // 9초에서 13초로 늘림: 앞 트럭이 발진 가속도 1.3 m/s²(추정)로 출발해 뒤차가 30 m를 넘는 데 시간이 더 걸린다.
+      for (let k=0;k<390;k++) {
+        const before=car.lo;
+        traffic.setSimTime(110+k/30);
+        traffic.update(1/30,st.pos,null);
+        gap=Math.min(gap,bodyGap(car,truck));
+        if (adjacent) gap=Math.min(gap,bodyGap(car,van));
+        step=Math.max(step,Math.abs(car.lo-before));
+        off+=outsideCorners(car,.5)+outsideCorners(rendered(car),.5);
+        // 4초에서 4.8초로 옮김: 발진 가속도 2.6 m/s²(추정)로는 서 있는 트럭 옆을 지나기까지 조금 더 걸린다(트럭은 5초 동안 서 있다).
+        if (k===143) { at4=car.motion[0]; assert.equal(truck.motion[0],stop); }
+        if (protruding && k===156) assert.ok(truck.lo>=t-.001);
+      }
+      console.log('Jangseungbaegi stopped truck',{kind,adjacent,protruding,gap,off,step,at4,end:car.motion[0]});
+      assert.ok(car.active && truck.active && (!adjacent || van.active));
+      assert.ok(gap>=0 && off===0 && car.motion[0]>30 && truck.motion[0]>30);
+      assert.ok(step<=1.8/30+1e-6);
+      // 트럭의 정차 5초 안에 간격이 넉넉할 때만 트럭 중심을 지난다.
+      // 길이 비어 있으면 그때 이미 트럭 옆으로 나서 있다(청소차는 1.3 m/s²라 아직 트럭을 다 지나지는 못한다). 막혀 있으면 4 m 넘게 뒤에서 기다린다.
+      assert.ok(adjacent || protruding ? at4<stop-4 : at4>stop-4 && (kind!=='hatch' || at4>stop));
+    }
+
+    // 북쪽 일방 분기. 바깥 차로에서 우회전하는 버스의 뒤 모서리가
+    // 바로 옆 직진 진입로에 서 있는 택시를 스치지 않아야 한다.
+    st.pos.set(-3331,0,5930);
+    loadSpot(st.pos.x,st.pos.z);
+    traffic.onTeleport(st.pos);
+    for (const q of traffic.agents) { q.active=false; q.spT=Infinity; }
+    {
+      const approach=road(-3582,5902,-3383,5886), straight=road(-3383,5886,-3334,5884);
+      const branch=road(-3383,5886,-3334,5912), exit=road(-3334,5884,-3308,5882);
+      const lanes=JSON.parse(fs.readFileSync('public/data/road-lanes.json','utf8')).v;
+      for (const e of [straight,branch]) {
+        e.nl=+lanes[e.ri*2];
+        assert.equal(e.nl,1);
+      }
+      const bus=place('blueBus',0,approach,branch,2,3.633,2,[180,9,0,5,-3402.5,0,5891.8,.994,-.112]);
+      const taxi=place('taxi',9,straight,exit,0,.75,0,[5.433,0,5,5,-3377.54,0,5886.53,.999,-.041]);
+      face(bus); face(taxi);
+      let gap=Infinity,off=0,jump=0,yaw=0;
+      const m=bus.motion;
+      // 5.5초: 갈림 곡선은 곡률로 잰 속도(횡가속 3.5 m/s²)까지 줄여 돈다.
+      for (let k=0;k<165;k++) {
+        const x=m[4], z=m[6], angle=m[9];
+        traffic.setSimTime(67+k/30);
+        traffic.update(1/30,st.pos,null);
+        gap=Math.min(gap,bodyGap(bus,taxi));
+        jump=Math.max(jump,Math.hypot(x-m[4],z-m[6]));
+        yaw=Math.max(yaw,Math.abs(Math.atan2(Math.sin(m[9]-angle),Math.cos(m[9]-angle))));
+        off+=outsideCorners(bus,.5)+outsideCorners(rendered(bus),.5);
+      }
+      console.log('Jangseungbaegi bus fork',{gap,off,jump,yaw,end:m[0]});
+      assert.ok(jump<.65 && yaw<.08);
+      assert.ok(bus.active && taxi.active && bus.edge===branch && bus.motion[0]>20 && gap>=0 && off===0);
+    }
+
+    // 우면산터널 북단. 유턴과 북행 차량이 신호 없이 같은 차로로
+    // 진입한다. 두 차 모두 빠져나가고 다음 차로도 연속이어야 한다.
+    st.pos.set(3074,0,9450);
+    loadSpot(st.pos.x,st.pos.z);
+    traffic.onTeleport(st.pos);
+    for (const q of traffic.agents) { q.active=false; q.spT=Infinity; }
+    {
+      const bend=road(3061,9470,3086,9464), through=road(3106,9515,3086,9464);
+      const lane=road(3086,9464,3058,9392), exit=road(3058,9392,3006,9280);
+      const turning=place('hatch',2,bend,lane,0,-.4,turnOf(bend,lane),
+        [22.726,4.913,0,3.133,3079.849,0,9470.954,.832,-.555]);
+      const straight=place('sedan_l',0,through,lane,0,1.2,0,
+        [43.655,3.065,0,3.133,3090.647,0,9474.641,-.243,-.97]);
+      face(turning); face(straight);
+      let gap=Infinity,step=0,first=null;
+      for (let k=0;k<360;k++) {
+        const m=straight.motion, x=m[4], z=m[6];
+        traffic.setSimTime(62+k/30);
+        traffic.update(1/30,st.pos,null);
+        if (straight.edge===lane || turning.edge===lane) first??=straight.edge===lane?straight:turning;
+        gap=Math.min(gap,bodyGap(turning,straight));
+        step=Math.max(step,Math.hypot(x-m[4],z-m[6]));
+        if (straight.edge===exit && m[0]>12) break;
+      }
+      console.log('Umyeon merge',{gap,step,throughFirst:first===straight});
+      assert.ok(first===straight && gap>=0 && step<.75);
+      assert.ok(straight.active && straight.edge===exit && straight.motion[0]>12);
+      assert.ok(turning.active && (turning.edge===lane && turning.motion[0]>12 || turning.edge===exit));
+    }
+
+    // 유턴 직후의 버스가 첫 정류장 쪽으로 붙는 동안 차로의
+    // 중심에서 연석까지 한 프레임에 건너뛰지 않아야 한다.
+    for (const q of traffic.agents) { q.active=false; q.spT=Infinity; }
+    {
+      const {parseTransitPoints}=await import('../src/transit-points.js');
+      const {fuseBusStops}=await import('../public/traffic-ext/regional.js');
+      fuseBusStops(traffic.graph,parseTransitPoints(fs.readFileSync('public/data/seoul-transit-points.bin')),0);
+      const bend=road(3061,9470,3086,9464), lane=road(3086,9464,3058,9392);
+      const bus=place('blueBus',0,bend,lane,0,-.4,turnOf(bend,lane),
+        [22.726,4.913,0,3.133,3079.849,0,9470.954,.832,-.555]);
+      face(bus);
+      let lateral=0,step=0,off=0;
+      for (let k=0;k<240;k++) {
+        const m=bus.motion, x=m[4], z=m[6], dx=m[7], dz=m[8];
+        traffic.setSimTime(62+k/30);
+        traffic.update(1/30,st.pos,null);
+        if (bus.edge!==lane) continue;
+        step=Math.max(step,Math.hypot(x-m[4],z-m[6]));
+        lateral=Math.max(lateral,Math.abs((x-m[4])*dz-(z-m[6])*dx));
+        off+=outsideCorners(bus,.5)+outsideCorners(rendered(bus),.5);
+        if (m[0]>34) break;
+      }
+      console.log('Umyeon bus stop',{step,lateral,off,lo:bus.lo,stop:lane.stopS});
+      assert.ok(lane.stopS>40 && lane.stopS<50);
+      assert.ok(bus.active && bus.edge===lane && bus.motion[0]>34 && bus.lo>4);
+      assert.ok(step<.65 && lateral<.15 && off===0);
+    }
+
+    // 우면산터널 지상로에서 좌회전한 직후 다음 우회전이 잡히는 경우.
+    // 느린 정체를 가정해 속도만 4m/s로 제한한다. 좌회전 도중 새 목표
+    // 차로로 점프하거나, 이후 곡선의 꺾인 점에서 차량이 튀면 안 된다.
+    for (const q of traffic.agents) { q.active=false; q.spT=Infinity; }
+    {
+      const south=road(3033,9394,3061,9470), link=road(3061,9470,3081,9525);
+      const west=road(3081,9525,3050,9543);
+      const car=place('sedan',6,south,link,0,-3.27,turnOf(south,link),
+        [70.25,4,0,3,3060.36,0,9458.79,.346,.938]);
+      const limit=car.maxSpeed;
+      car.maxSpeed=4;
+      car.n2e=link; car.n2=west;
+      face(car);
+      let step=0,lateral=0,off=0,changed=false;
+      for (let k=0;k<440;k++) {
+        const m=car.motion,x=m[4],z=m[6],dx=m[7],dz=m[8];
+        traffic.setSimTime(71+k/30);
+        traffic.update(1/30,st.pos,null);
+        if (car.edge!==link) continue;
+        step=Math.max(step,Math.hypot(x-m[4],z-m[6]));
+        lateral=Math.max(lateral,Math.abs((x-m[4])*dz-(z-m[6])*dx));
+        off+=outsideCorners(car,.5)+outsideCorners(rendered(car),.5);
+        if (car.cv?.[7] && car.lane) changed=true;
+        if (m[0]>38) break;
+      }
+      car.maxSpeed=limit;
+      console.log('Umyeon consecutive turns',{step,lateral,off,changed});
+      assert.ok(car.active && car.edge===link && car.motion[0]>38 && car.lane===3 && car.lo>4);
+      assert.ok(!changed && step<.45 && lateral<.12 && off===0);
+    }
+
+    // 같은 지상 분기에서 유턴하는 11m 버스의 후미가 직진 SUV와
+    // 겹치지 않아야 한다. 물리 방향과 실제 화면의 회전각 모두 검사한다.
+    for (const q of traffic.agents) { q.active=false; q.spT=Infinity; }
+    {
+      const south=road(3033,9394,3061,9470), bend=road(3061,9470,3086,9464);
+      const through=road(3061,9470,3050,9543);
+      const bus=place('greenBus',1,south,bend,0,-3.275,turnOf(south,bend),
+        [63.077,11.5,0,0,3057.879,52.296,9452.056,.346,.938]);
+      const suv=place('suv',1,south,through,1,.175,turnOf(south,through),
+        [51.939,14.7,0,0,3050.791,51.599,9442.797,.346,.938]);
+      face(bus); face(suv);
+      let gap=Infinity,off=0,yaw=0,step=0;
+      // 6초: 버스는 꺾이는 곡선(곡률로 잰 상한 시속 14 km)을 시속 41 km에서 줄여 돈다.
+      for (let k=0;k<180;k++) {
+        const m=bus.motion,x=m[4],z=m[6],angle=m[9];
+        traffic.setSimTime(180+(416+k)/30);
+        traffic.update(1/30,st.pos,null);
+        gap=Math.min(gap,bodyGap(bus,suv));
+        off+=outsideCorners(bus,.5)+outsideCorners(rendered(bus),.5)
+          +outsideCorners(suv,.5)+outsideCorners(rendered(suv),.5);
+        step=Math.max(step,Math.hypot(x-m[4],z-m[6]));
+        yaw=Math.max(yaw,Math.abs(Math.atan2(Math.sin(m[9]-angle),Math.cos(m[9]-angle))));
+      }
+      console.log('Umyeon bus swing',{gap,off,yaw,step,bus:[bus.edge===bend,bus.motion[0],bus.motion[1]],suv:[suv.edge===through,suv.motion[0]]});
+      assert.ok(bus.active && bus.edge===bend && bus.motion[0]>16);
+      assert.ok(suv.active && suv.edge===through && suv.motion[0]>16);
+      assert.ok(gap>=0 && off===0 && step<.7 && yaw<.09);
     }
   }
 } finally {

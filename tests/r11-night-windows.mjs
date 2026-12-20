@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { isWindowLit, WINDOW_LIGHT_RATES, windowBuildingSeed, windowUvOffset } from '../src/night-windows.js';
+import { isWindowLit, windowRatesForHour, WINDOW_LIGHT_RATES, windowBuildingSeed, windowUvOffset } from '../src/night-windows.js';
 
 const shaders = JSON.parse(readFileSync(new URL('../public/data/streamer-shaders.json', import.meta.url), 'utf8'));
 const worldStatic = JSON.parse(readFileSync(new URL('../public/data/world-static.json', import.meta.url), 'utf8'));
@@ -65,14 +65,13 @@ function t45Sample(seed, bay, row) {
 
 const todMap = Object.fromEntries(worldStatic.todPresets.map(p => [p.id, p]));
 
-function r11Lit(sd, bay, row, kind, todId) {
+function r11Lit(sd, bay, row, kind, todId, ur = WINDOW_LIGHT_RATES[todId]) {
   const uN = todMap[todId].nightFactor;
-  const ur = WINDOW_LIGHT_RATES[todId];
   if (uN < 0.16) return 0;
   const dsk = S(0.20, 0.92, uN), d2 = dsk * dsk, bH = t45Sample(sd, 0, -17);
   if (kind === 2) return step(t45Sample(sd, bay, row), ur[3] * mix(0.26, 1, d2));
   if (kind === 1) {
-    const base = mix(ur[2], 0.24, S(0.7, 1, uN)) * (0.78 + 0.44 * bH) * mix(0.22, 1, d2);
+    const base = ur[2] * (0.78 + 0.44 * bH) * mix(0.22, 1, d2);
     const fh = t45Sample(sd, -11, row), flM = fh < 0.26 ? 0.14 : fh < 0.66 ? 0.91 : 1.78;
     const p = clamp(base * flM, 0, 0.92);
     const sh = t45Sample(sd, Math.floor(bay / 3), row + 73), wh = t45Sample(sd, bay, row);
@@ -234,3 +233,18 @@ for (let b = 0; b < 100; b++) for (let floor = 0; floor < 40; floor++) {
 }
 assert.ok(Math.abs(duty / 4000 - .25) < .005);
 console.log('[PASS] same flat color agreement', oldSame / pairs, 'to', same / pairs, 'neighbor', next / pairs, 'distant lit share', duty / 4000);
+
+// Same office windows, different hours. A night preset must not override the clock.
+for (const sec of ['px','wall','shop']) {
+  assert.ok(getHook(sec, 'common').includes('base=uWindowRates.z*'));
+}
+const litAt = (h, weekend) => {
+  const q = windowRatesForHour(h, weekend);
+  let count = 0;
+  for (let sd = 0; sd < 32; sd++) for (let bay = 0; bay < 15; bay++) for (let row = 0; row < 18; row++)
+    count += r11Lit(sd, bay, row, 1, 'night', q);
+  return count;
+};
+const evening = litAt(20, false), late = litAt(2, false), rest = litAt(20, true);
+assert.ok(late > 0 && evening > late * 3 && rest < evening * .6);
+console.log('[PASS] 8640 office bays at 20:00, 02:00, weekend 20:00',evening,late,rest);

@@ -1,67 +1,143 @@
 #!/usr/bin/env node
-/**
- * gen-public-toilet-glb.mjs, 공원,길가 공중화장실(public/models/public-toilet.glb) 생성. 정점색 한 primitive, 텍스처 없음(glb-lite 그대로 읽음).
- *   6 m(로컬 X) x 4 m(로컬 Z) 단층, 높이 3.1 m. 앞면 = 로컬 +Z: 남녀 출입구 두 개(어두운 개구부), 위에 파랑(남),빨강(여) 표시판, 가운데 흰 안내판.
- *   벽 연베이지 돌, 아래 화강석 띠, 평지붕 처마 0.3 m, 바닥 치마 -0.8 m(경사 덮음). 배치는 scripts/bake-street-furniture.mjs.
- *   모양,색은 서울 공원 화장실 일반형 예시(estimated)이며 개별 시설 실측이 아니다. 위치만 OSM(Overture) 실제 점.
- * 사용: node scripts/gen-public-toilet-glb.mjs
- */
+// 공원, 길가 공중화장실 일반형. 기존 6 m x 4 m 본체, 두 입구(+Z), 남녀 표시와 평지붕을 유지한다.
+// OSM / Overture 근거는 배치점뿐이다(scripts/bake-street-furniture.mjs). 치수, 재료와 외관은 추정.
+// node scripts/gen-public-toilet-glb.mjs
 import fs from 'node:fs';
-import path from 'node:path';
+import { buildGlbBuffer, watermarkGlbBuffer } from './lib/glb-watermark.mjs';
 
-const ROOT = path.resolve(import.meta.dirname, '..'), OUT = path.join(ROOT, 'public/models/public-toilet.glb');
-const P = [], N = [], C = [], I = [];
-const quad = (a, b, c, d, n, col) => { const o = P.length / 3; for (const v of [a, b, c, d]) { P.push(...v); N.push(...n); C.push(...col); } I.push(o, o + 1, o + 2, o, o + 2, o + 3); };
-// 축 정렬 상자(6면, 바깥 법선)
-const box = (x0, y0, z0, x1, y1, z1, col, skip = '') => {
-  if (!skip.includes('t')) quad([x0, y1, z0], [x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [0, 1, 0], col);
-  if (!skip.includes('b')) quad([x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], [0, -1, 0], col);
-  quad([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], [0, 0, 1], col);
-  quad([x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], [0, 0, -1], col);
-  quad([x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [1, 0, 0], col);
-  quad([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], [-1, 0, 0], col);
-};
-const WALL = [0.80, 0.74, 0.64], BASE = [0.52, 0.51, 0.50], ROOF = [0.30, 0.31, 0.33], DARK = [0.07, 0.08, 0.09], BLUE = [0.10, 0.32, 0.70], RED = [0.78, 0.16, 0.18], WHITE = [0.92, 0.92, 0.90], FRAME = [0.36, 0.37, 0.39];
-const HX = 3, HZ = 2, H = 2.85;
-box(-HX - .05, -.8, -HZ - .05, HX + .05, .45, HZ + .05, BASE, 'b');   // 화강석 띠 + 치마
-box(-HX, .45, -HZ, HX, H, HZ, WALL, 'b');                                // 벽
-box(-HX - .3, H, -HZ - .3, HX + .3, H + .22, HZ + .3, ROOF);             // 평지붕 처마
-box(-HX - .1, H - .12, -HZ - .1, HX + .1, H, HZ + .1, FRAME, 't');       // 처마 아래 띠
-// 앞면 출입구 두 개(남 왼쪽, 여 오른쪽), 표시판, 가운데 안내판
-for (const [cx, col] of [[-1.55, BLUE], [1.55, RED]]) {
-  box(cx - .6, .0, HZ, cx + .6, 2.2, HZ + .03, DARK, 'bt');
-  box(cx - .7, 2.2, HZ, cx + .7, 2.28, HZ + .06, FRAME, 'b');
-  box(cx - .32, 2.36, HZ, cx + .32, 2.72, HZ + .05, col, 'b');
-  // 표시판 안 흰 사람 모양(머리 + 몸)
-  box(cx - .04, 2.60, HZ + .05, cx + .04, 2.68, HZ + .065, WHITE, 'b');
-  box(cx - .08, 2.42, HZ + .05, cx + .08, 2.58, HZ + .065, WHITE, 'b');
+const P = [], C = [], I = [];
+// Independent flat faces let glb-lite recover normals. Bake contact shade into RGBA8.
+function quad(a, b, c, d, col, light = [1, 1, 1, 1]) {
+  const o = P.length / 3;
+  P.push(...a, ...b, ...c, ...d);
+  for (const l of light) C.push(...col.map(v => Math.round(v * l * 255)), 255);
+  I.push(o, o + 1, o + 2, o, o + 2, o + 3);
 }
-box(-.5, 1.1, HZ, .5, 2.0, HZ + .04, WHITE, 'b');                         // 가운데 안내판
-box(-.42, 1.75, HZ + .04, .42, 1.9, HZ + .05, BLUE, 'b');                 // 안내판 머리띠
-// 뒤 높은 환기창(어두운 띠)
-for (const s of [-1]) box(-2.4, 2.25, s * HZ - (s > 0 ? 0 : .02), 2.4, 2.55, s * HZ + (s > 0 ? .02 : 0), DARK, 'bt');
-// glTF 2.0 바이너리
-const f32 = a => Buffer.from(new Float32Array(a).buffer), u16 = a => Buffer.from(new Uint16Array(a).buffer);
-const pad4 = b => b.length % 4 ? Buffer.concat([b, Buffer.alloc(4 - b.length % 4)]) : b;
-const bp = pad4(f32(P)), bn = pad4(f32(N)), bc = pad4(f32(C)), bi = pad4(u16(I)), bin = Buffer.concat([bp, bn, bc, bi]);
-const mn = [0, 1, 2].map(k => Math.min(...P.filter((_, i) => i % 3 === k))), mx = [0, 1, 2].map(k => Math.max(...P.filter((_, i) => i % 3 === k)));
-const vC = P.length / 3;
+const wall = (x, z, X, Z, lo, hi, ...paint) =>
+  quad([x,lo,z], [X,lo,Z], [X,hi,Z], [x,hi,z], ...paint);
+const front = (x, X, lo, hi, z, ...paint) => wall(x, z, X, z, lo, hi, ...paint);
+const cap = (x, X, z, Z, h, ...paint) =>
+  quad([x,h,z], [x,h,Z], [X,h,Z], [X,h,z], ...paint);
+const stone = [.64,.59,.49], granite = [.27,.28,.26], metal = [.095,.12,.13];
+const edge = [.28,.33,.34], shade = [.026,.034,.038], oak = [.42,.23,.105];
+const ledge = [.63,.64,.59], white = [.95,.95,.93];
+
+// The plinth stops at the jambs. The original continuous base hid the bottom
+// 45 cm of both entrances. The skirt below the threshold still covers slopes.
+front(-3.05, 3.05, -.8, .025, 2.05, granite);
+for (const [x, X] of [[-3,-2.18],[-.92,.92],[2.18,3]]) {
+  const l = x === -3 ? -3.05 : x, r = X === 3 ? 3.05 : X;
+  front(l, r, .025, .4, 2.05, granite, [.52,.52,1,1]);
+  cap(l, r, 2, 2.05, .4, ledge);
+  front(x, X, .4, 2.25, 2, stone, [.87,.87,1,1]);
+}
+front(-3, 3, 2.25, 2.87, 2, stone, [1,1,.49,.49]);
+for (const [x, z, X, Z] of [[3,2,3,-2],[3,-2,-3,-2],[-3,-2,-3,2]]) {
+  const sx = x + Math.sign(x)*.05, sz = z + Math.sign(z)*.05;
+  const ex = X + Math.sign(X)*.05, ez = Z + Math.sign(Z)*.05;
+  wall(sx, sz, ex, ez, -.8, .4, granite, [.35,.35,1,1]);
+  quad([x,.4,z], [sx,.4,sz], [ex,.4,ez], [X,.4,Z], ledge);
+  wall(x, z, X, Z, .4, 2.87, stone, [.93,.93,.68,.68]);
+
+  // High ventilation band with angled blades and vertical frame divisions.
+  const dx = Math.sign(X-x), dz = Math.sign(Z-z), span = dx ? 4.8 : 2.8;
+  const at = (u, y, v) => [(x+X)/2 + dx*u - dz*v, y, (z+Z)/2 + dz*u + dx*v];
+  const panel = (u, U, y, Y, v, V, ...paint) =>
+    quad(at(u,y,v), at(U,y,v), at(U,Y,V), at(u,Y,V), ...paint);
+  for (let j = -1; j <= 1; j++) {
+    const u = j * (dx ? 1.5 : 1);
+    panel(u-.008, u+.008, .4, 2.12, .004, .004, granite);
+  }
+  const h = span / 2;
+  panel(-h, h, 2.14, 2.59, .008, .008, shade);
+  for (let j = 0; j < 4; j++) {
+    const y = 2.18 + j*.1;
+    panel(-h, h, y, y+.063, .046, .012, edge, [.9,.9,.49,.49]);
+  }
+  const n = dx ? 6 : 4;
+  for (let j = 0; j <= n; j++) {
+    const u = span * j/n - h;
+    panel(u-.024, u+.024, 2.14, 2.59, .05, .05, metal);
+  }
+  panel(-h-.024, h+.024, 2.12, 2.17, .05, .05, edge);
+}
+
+// Recessed privacy screens, a flush stone sill and a metal reveal at each entry.
+for (const [x, badge] of [[-1.55,[.03,.20,.46]],[1.55,[.52,.054,.065]]]) {
+  const l = x-.63, r = x+.63, back = 1.19;
+  front(l, r, .025, 2.25, back, shade, [.88,.88,.23,.23]);
+  cap(l, r, back, 2.05, .025, ledge, [.18,1,1,.18]);
+  cap(l, r, 2, back, 2.25, metal);
+  for (const s of [-1, 1]) {
+    const u = x + s*.63;
+    wall(u, s < 0 ? 2 : back, u, s < 0 ? back : 2, .025, 2.25,
+      oak, s < 0 ? [.76,.14,.08,.51] : [.14,.76,.51,.08]);
+    wall(u, s < 0 ? 2.05 : 2, u, s < 0 ? 2 : 2.05, .025, .4, granite);
+    front(u-.048, u+.048, .4, 2.32, 2.012, metal);
+  }
+  front(l-.05, r+.05, 2.25, 2.32, 2.016, metal);
+  front(l-.05, r+.05, 2.32, 2.35, 2.016, edge);
+
+  // Keep the two original colour cues. No names or invented facility numbers.
+  front(x-.225, x+.225, 2.39, 2.78, 2.016, badge);
+  const icon = (a, b, y, Y) => front(x+a, x+b, y, Y, 2.025, white);
+  const p = (u,y) => [x+u,y,2.025];
+  icon(-.035,.035,2.67,2.7);
+  quad(p(-.015,2.65),p(.015,2.65),p(.035,2.67),p(-.035,2.67),white);
+  quad(p(-.035,2.7),p(.035,2.7),p(.015,2.72),p(-.015,2.72),white);
+  for (const s of [-1,1]) {
+    const dx = s*.071;
+    icon(dx-.011,dx+.011,2.562,2.629);
+  }
+  const hem = x < 0 ? .04 : .078;
+  quad([x-hem,2.512,2.025], [x+hem,2.512,2.025],
+    [x+.039,2.635,2.025], [x-.039,2.635,2.025], white);
+  icon(-.035,-.009,2.45,2.512);
+  icon(.009,.035,2.45,2.512);
+}
+
+// Vertical battens over a recessed backing between the two bays.
+front(-.695,.695,.4,2.8,2.008,shade);
+for (let j = -5; j <= 5; j++) {
+  const x = .126*j, tint = [1,.87,.95][(j+5)%3];
+  front(x-.046,x+.046,.41,2.8,2.045,oak,[tint,tint,.57,.57]);
+  wall(x+.046,2.045,x+.046,2.008,.41,2.8,oak,[.64,.25,.14,.48]);
+  wall(x-.046,2.008,x-.046,2.045,.41,2.8,oak,[.25,.64,.48,.14]);
+}
+cap(-.695,.695,2.008,2.045,2.8,metal);
+
+// Thin folded coping and a shaded soffit, within the existing 30 cm overhang.
+cap(-3.3,3.3,2.3,-2.3,2.87,oak);
+for (const [x,z,X,Z] of [[-3.3,2.3,3.3,2.3],[3.3,2.3,3.3,-2.3],[3.3,-2.3,-3.3,-2.3],[-3.3,-2.3,-3.3,2.3]]) {
+  wall(x,z,X,Z,2.87,3.034,metal,[.58,.58,1,1]);
+  wall(x,z,X,Z,3.034,3.063,edge);
+}
+cap(-3.3,3.3,-2.3,2.3,3.063,metal);
+for (let i = -4; i <= 4; i++) cap(i*.72-.012,i*.72+.012,-2.23,2.23,3.07,edge);
+
+const positions = Buffer.from(new Float32Array(P).buffer);
+const indices = Buffer.from(new Uint16Array(I).buffer);
+const bin = Buffer.concat([positions, Buffer.from(C), indices]);
+const count = P.length / 3;
+const bounds = fn => [0,1,2].map(k => fn(...P.filter((v,i) => i%3 === k)));
 const json = {
-  asset: { version: '2.0', generator: 'gen-public-toilet-glb.mjs' }, scene: 0, scenes: [{ nodes: [0] }], nodes: [{ mesh: 0, name: 'public-toilet' }],
-  meshes: [{ name: 'public-toilet', primitives: [{ attributes: { POSITION: 0, NORMAL: 1, COLOR_0: 2 }, indices: 3, material: 0 }] }],
-  materials: [{ name: 'toilet', pbrMetallicRoughness: { baseColorFactor: [1, 1, 1, 1], metallicFactor: 0, roughnessFactor: 0.9 } }],
+  asset: { version: '2.0', generator: 'gen-public-toilet-glb.mjs' },
+  scene: 0, scenes: [{ nodes: [0] }], nodes: [{ mesh: 0, name: 'public-toilet' }],
+  meshes: [{ name: 'public-toilet', primitives: [{ attributes: { POSITION: 0, COLOR_0: 1 }, indices: 2, material: 0 }] }],
+  materials: [{ name: 'toilet', pbrMetallicRoughness: { metallicFactor: 0, roughnessFactor: .9 } }],
   buffers: [{ byteLength: bin.length }],
   bufferViews: [
-    { buffer: 0, byteOffset: 0, byteLength: bp.length, target: 34962 }, { buffer: 0, byteOffset: bp.length, byteLength: bn.length, target: 34962 },
-    { buffer: 0, byteOffset: bp.length + bn.length, byteLength: bc.length, target: 34962 }, { buffer: 0, byteOffset: bp.length + bn.length + bc.length, byteLength: I.length * 2, target: 34963 },
+    { buffer: 0, byteOffset: 0, byteLength: positions.length, target: 34962 },
+    { buffer: 0, byteOffset: positions.length, byteLength: C.length, target: 34962 },
+    { buffer: 0, byteOffset: positions.length + C.length, byteLength: indices.length, target: 34963 },
   ],
   accessors: [
-    { bufferView: 0, componentType: 5126, count: vC, type: 'VEC3', min: mn, max: mx }, { bufferView: 1, componentType: 5126, count: vC, type: 'VEC3' },
-    { bufferView: 2, componentType: 5126, count: vC, type: 'VEC3' }, { bufferView: 3, componentType: 5123, count: I.length, type: 'SCALAR' },
+    { bufferView: 0, componentType: 5126, count, type: 'VEC3', min: bounds(Math.min), max: bounds(Math.max) },
+    { bufferView: 1, componentType: 5121, normalized: true, count, type: 'VEC4' },
+    { bufferView: 2, componentType: 5123, count: I.length, type: 'SCALAR' },
   ],
 };
-const js = pad4(Buffer.from(JSON.stringify(json)).length % 4 ? Buffer.concat([Buffer.from(JSON.stringify(json)), Buffer.alloc(4 - Buffer.from(JSON.stringify(json)).length % 4, 0x20)]) : Buffer.from(JSON.stringify(json)));
-const hdr = Buffer.alloc(12); hdr.writeUInt32LE(0x46546c67, 0); hdr.writeUInt32LE(2, 4); hdr.writeUInt32LE(12 + 8 + js.length + 8 + bin.length, 8);
-const ch = (t, b) => { const h = Buffer.alloc(8); h.writeUInt32LE(b.length, 0); h.writeUInt32LE(t, 4); return Buffer.concat([h, b]); };
-fs.writeFileSync(OUT, Buffer.concat([hdr, ch(0x4e4f534a, js), ch(0x004e4942, bin)]));
-console.log(`[public-toilet] ${OUT} ${vC} verts, ${I.length / 3} tris, ${fs.statSync(OUT).size} B`);
+const file = 'models/public-toilet.glb';
+const marked = watermarkGlbBuffer(buildGlbBuffer(json, bin), file);
+fs.writeFileSync(new URL('../public/' + file, import.meta.url), marked.buffer);
+console.log(`[public-toilet] ${count} verts, ${I.length/3} tris, ${marked.bytes} B`);

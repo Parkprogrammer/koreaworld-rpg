@@ -15,5 +15,5 @@
     126.923425,
     37.556071
   ],
-  "notes": "Procedural exterior facade overlay for LG Palace Hongdae (156 Yanghwa-ro, Mapo-gu, Seoul, directly above Hongik Univ Station Exit 9) matched to the exact OSM/V-World chunk footprint (public/chunks/c_-10_2.bin, 71.9 m, 20 floors). Warm beige granite pilasters, blue-grey ribbon windows, open ground-floor retail arcade with corner pilasters to y=0, and night-lit cornice and windows. Floor divisions, cladding tones, and night lighting are estimated (approxFacade, approxDims). Generated via scripts/gen-hongdae-station.mjs in meters, +Y up, 2 draw calls, zero embedded textures."
+  "notes": "Stone piers and horizontal window bands. Original Blender exterior on the existing 71.9 m game block. Ground-floor shops and roof come from the map. Elevation details, depth and night lighting are estimates. Sources and reconstruction limits in the West Seoul section of docs/ASSETS.md."
 }

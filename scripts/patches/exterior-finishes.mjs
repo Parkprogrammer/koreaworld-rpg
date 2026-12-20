@@ -1,4 +1,7 @@
 // Reapply the readable shader sections after changing this file. No runtime patching.
+import { applyShopRooms } from './shop-rooms.mjs';
+import { applyStreetFacades } from './street-facades.mjs';
+import { applyShopSpill } from './shop-spill.mjs';
 import { readFileSync, writeFileSync } from 'node:fs';
 const path = new URL('../../public/data/streamer-shaders.json', import.meta.url);
 const shader = JSON.parse(readFileSync(path, 'utf8'));
@@ -83,30 +86,57 @@ if(wD>.5&&wWm<.99&&uExterior>.5&&stFoot<.065){
 }
 wQb*=1.-stMix;
 wQt*=1.-stMix;`);
+// Pane masks separate dielectric glass from frames and opaque cladding.
+// Rebuild these blocks before appending finishRoughness and sharedGlass.
+Object.assign(ui.mats.glass, { r: .34, mt: .04 });
+wall[2][1] = 'roughnessFactor=mix(mix(mix(mix(mix(mix(roughnessFactor,mix(mix(max(wRg,.46),.18,wWm),.58,wLod),wFc),.8,rRf),.58,rPl),rRg,rCo),mix(.56,.18,wWm),wSp),.55,wS);';
+wall[3][1] = 'metalnessFactor=mix(metalnessFactor,mix(mix(wMt,.04,wWm),.08,wLod),wFc)*(1.-wS*.85);';
+shader.px[2][1] = 'roughnessFactor=mix(max(roughnessFactor,.31),mix(max(gSr,.4),.18+.18*gLod,gPm),gWm);';
+shader.px[3][1] = 'metalnessFactor=mix(metalnessFactor,mix(gSm,.04,gPm),gWm);';
+
+// Seoul roads are crowned toward their edges, so rain leaves a thin film on
+// most asphalt while deeper water survives in wheel depressions and beside
+// the curb. This is illustrative material behaviour, not surveyed drainage.
+const roadColor = shader.road[1];
+if (!roadColor[1].includes('float rdDrain=')) {
+  const oldTracks = 'rdPud=wt*.22+gtr*.18;';
+  if (!roadColor[1].includes(oldTracks)) throw Error('Unexpected road track puddles');
+  roadColor[1] = roadColor[1].replace(oldTracks,
+    'float rdDrain=gtr*(.26+.08*mac);rdPud=wt*.23+rdDrain;');
+}
+if (!roadColor[1].includes('S(.50,.70,mac+rdPud)')) {
+  const oldPools = 'rdPud=max(S(.45,.67,mac+rdPud)*uWet,rdSl*.45);';
+  if (!roadColor[1].includes(oldPools)) throw Error('Unexpected road pool threshold');
+  roadColor[1] = roadColor[1].replace(oldPools,
+    'rdPud=max(S(.50,.70,mac+rdPud)*uWet,rdSl*.45);');
+}
+
+// Only exposed asphalt collects smooth pools. Keep painted lines and pavers
+// textured, even when uWet reaches 1. Retain the snow and slush masks.
+shader.road[2][1] = `vec3 stPbr=vec3(0.);
+#ifdef USE_ROUGHNESSMAP
+stPbr=(texelRoughness.rgb-.502)*(stNear*stRoad);
+#endif
+if(stRoad>.0)rdRough=clamp(rdRough+.17*stPbr.b-.19*stOil,.66,1.);
+float rdFilm=mix(.60,.35,rdPud);
+if(rdRough>=0.)roughnessFactor=mix(mix(rdRough,.82-.11*walkSeal,stPaved),mix(.64,rdFilm,stRoad),uWet);
+if(isWalk>.5)roughnessFactor+=uWet*(.07-.10*walkSeal-.12*rdPud);
+roughnessFactor=mix(mix(roughnessFactor,.44,rdSl),.55,rdSn);`;
 section(wall[2], 'finishRoughness', `
-roughnessFactor=mix(roughnessFactor,clamp(stRough,.28,.94),.84*stMix*(1.-wSp));`);
+roughnessFactor=mix(roughnessFactor,clamp(stRough,.50,.94),.84*stMix*(1.-wSp));`);
 section(wall[4], 'finishNormals', `
 vec2 gradFinish=vec2(dFdx(stRelief),dFdy(stRelief));
 normal=normalize(normal-vec3(clamp(gradFinish,vec2(-.21),vec2(.21)),0.)*stMix*(1.-.55*wSp));`);
 
 // Give occupied panes a brighter ceiling and a soft falloff. Keep all original
 // occupancy, shutter, sign and window masks. Do not add point lights per building.
-section(shop[6], 'shopLights', `
-#ifdef USE_MAP
-if(shG*shOcc>.001&&uNight>.24){
-  vec2 pane=fract(vMapUv);
-  float ceiling=S(.46,.625,pane.y)*(1.-S(.64,.71,pane.y));
-  float spots=1.-S(.025,.34,abs(fract(pane.x*3.+.05)-.5));
-  float lamp=ceiling*(.12+.88*spots)+.32*spots*S(.18,.58,pane.y);
-  vec3 tint=mix(vec3(1.,.62,.28),vec3(.78,.90,1.),S(.52,.87,shTemp));
-  float amt=shG*shOcc*S(.24,.88,uNight);
-  totalEmissiveRadiance+=tint*amt*(.04+lamp*.94+S(.15,.68,pane.y)*.08);
-}
-#endif`);
+applyShopRooms(shader);
 section(wall[5], 'windowLights', `
 if(wWm>.5&&uNight>.32&&wLod<.95){
   float lamp=S(.35,.70,wFu.y)*(1.-S(.73,.88,wFu.y));
   float center=1.-S(.04,.32,abs(wFu.x-mix(.28,.72,w1)));
   totalEmissiveRadiance*=1.+(lamp*(.25+.72*center)-.27*(1.-S(.21,.52,wFu.y)))*S(.32,.84,uNight)*(1.-wLod);
 }`);
+applyStreetFacades(shader, section);
+applyShopSpill(shader);
 writeFileSync(path, JSON.stringify(shader));

@@ -37,3 +37,35 @@ assert.ok(collider.push({ ...near }, .3));
 collider.setChunk('0,0', null);
 assert.equal(collider.roofAt(near.x, near.z, Infinity), -Infinity);
 console.log('[PASS] Shared collision grid with cross-chunk overhangs, radius and eviction');
+
+// A 24 m leg straddles a cell edge. Obstacles along either 1.5 m detour
+// must give the same answer as a full query, including the body radius.
+const props = new ChunkCollider(), L=23.99;
+const pole=(x,z)=>({x0:x-.06,x1:x+.06,z0:z-.06,z1:z+.06,top:2,
+  pts:[x-.06,z-.06,x+.06,z-.06,x+.06,z+.06,x-.06,z+.06]});
+const fixtures=props.propObstacles=Array.from({length:96},(_,i)=>pole(700+i,120));
+for (const [x,z,yaw] of [[20,20,0],[-12,-32,Math.PI/2],[64,16,-Math.PI/4],[30,73,Math.PI]]) {
+  const ux=Math.cos(yaw), uz=Math.sin(yaw);
+  const pt=(d,w=0)=>({x:x+d*ux-w*uz,z:z+d*uz+w*ux});
+  for (const side of [-1.5,1.5]) {
+    fixtures.length=96;
+    for (const d of [0,L/2,L]) {
+      const p=pt(d,side);
+      fixtures.push(pole(p.x,p.z));
+    }
+    const a=props.nearbyProps(pt(L*.25)), b=props.nearbyProps(pt(L*.75)), list=a===b?a:a.concat(b);
+    assert.ok(list.length<fixtures.length/4);
+    for (let i=0;i<=48;i++) for (const offset of [-1.5,0,1.5]) {
+      const p=pt(i*L/48,offset);
+      assert.equal(props.hits(p,.38,list),props.hits(p,.38));
+    }
+    assert.ok(props.hits(pt(0,side),.38,list) && props.hits(pt(L,side),.38,list));
+  }
+}
+props.addExtra([pole(12,14)]);
+assert.equal(props.hits({x:12,z:14},.38,[]),true);
+props.propObstacles=[pole(10,10)];
+assert.equal(props.nearbyProps({x:10,z:10}),props.propObstacles);
+props.propObstacles=null;
+assert.deepEqual(props.nearbyProps({x:10,z:10}),[]);
+console.log('[PASS] Full and narrowed street fixture checks on both sides of a cell boundary');

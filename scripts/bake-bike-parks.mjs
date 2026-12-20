@@ -141,7 +141,8 @@ const { createSubwaySystem } = await import(P('src/subway.js'));
 const { stopAnchors, placeBusStops } = await import(P('src/props/bus-stop-placement.js'));
 const { placeStreetlights, createStreetlightPlacementScratch } = await import(P('src/props/streetlight-placement.js'));
 const { createPropBlocker } = await import(P('src/props/streetlights.js'));
-const { buildRoadGraph, fuseRealBusStops } = await import(P('src/traffic/index.js'));
+const { buildRoadGraph } = await import(P('src/traffic/index.js'));
+const { fuseBusStops } = await import(P('public/traffic-ext/regional.js'));
 const hasT = (x, z) => !!demF(Math.floor(x / TERRAIN_TILE_SIZE), Math.floor(z / TERRAIN_TILE_SIZE)) || (x >= OV.x0 && z >= OV.z0 && x <= OV.x0 + (OV.nx - 1) * OV.cell && z <= OV.z0 + (OV.nz - 1) * OV.cell);
 const waysAround = (x, z, r) => { const out = []; for (let tx = Math.floor((x - r) / 500); tx <= Math.floor((x + r) / 500); tx++) for (let tz = Math.floor((z - r) / 500); tz <= Math.floor((z + r) / 500); tz++) out.push(...(ways.get(tx + ',' + tz) || [])); return out; };
 const stub = { roadSegsAround: (x, z, r, mc = 9) => segs.filter(s => s.c <= mc && Math.min(Math.hypot(s.ax - x, s.az - z), Math.hypot(s.bx - x, s.bz - z)) < r + 60), collider: coll, isChunkLoaded: () => true, hasTerrainAt: hasT, roadWaysAround: waysAround };
@@ -156,7 +157,7 @@ if (AVOID) {
   const M4 = new THREE.Matrix4(), V3 = new THREE.Vector3();
   (sub.root || sub.group)?.children?.forEach(im => { if (!im.isInstancedMesh) return; for (let i = 0; i < im.count; i++) { im.getMatrixAt(i, M4); V3.setFromMatrixPosition(M4); metro.push([V3.x, V3.z]); } });
   const g = buildRoadGraph(man.mapRoads, man.places, man.zones);
-  fuseRealBusStops(g, tp); // 런타임과 같은 실제 정류장 앵커
+  fuseBusStops(g, tp, 0); // TRANSIT_KIND.BUS // 런타임과 같은 실제 정류장 앵커
   busAnch = stopAnchors(g);
   isBlocked = createPropBlocker({ manifest: man, streamer: stub, coll });
   lampScratch = createStreetlightPlacementScratch();

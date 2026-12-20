@@ -41,7 +41,7 @@ if (!process.argv[2]) {
     assert.ok(R['3 21'].in80 >= 6 && R['5 21'].in80 >= 10 && R['5 21'].in80 >= R['3 21'].in80, `${name}: people within 80 m, Wed 21 ${R['3 21'].in80}, Fri 21 ${R['5 21'].in80}`);
     assert.ok(R['3 23'].night === null && Math.abs(R['3 23'].f - R['3 23'].f0) < 0.006, `${name} Wed 23: no lift (${R['3 23'].f})`);
     assert.ok(Math.abs(R['3 14'].f - R['3 14'].f0) < 0.006, `${name}: Wednesday 14:00 no lift (${R['3 14'].f})`);
-    assert.ok(Object.values(R).every(v => v.ms < 1), `${name}: citizens under 1 ms a frame (${Object.values(R).map(v => v.ms)})`);
+    assert.ok(Object.values(R).every(v => v.ms < 1 && !(v.amb >= .7)), `${name}: citizens under 1 ms a frame, far crowd under .7 (${Object.values(R).map(v => v.ms + '/' + v.amb)})`);
   }
   console.log('[PASS] 0. evening window, taxi share; 1, 2. people placed / within 80 m, taxis within 300 m: ' + JSON.stringify(out));
   console.log('=== REGIONAL WEEKDAY EVENING TESTS PASSED ===');
@@ -144,18 +144,20 @@ const npc = createNpcManager(scene, camera, () => null, manifest, () => 0, () =>
 await npc.readyPromise;
 // 3) the citizen manager at the scene
 let tNpc = 0, nNpc = 0;
+// the far street crowd (ambient-crowd.js) is its own tier with its own budget: the citizen budget below is the near tier
+let aNpc = 0; const ambT = () => npc.ambient?.spent?.() || 0;
 const frames = async (n) => { for (let k = 0; k < n; k++) { const t0 = performance.now(); npc.update(1 / 30, st.pos, env.tod, 'clear'); tNpc += performance.now() - t0; nNpc++; T.update(1 / 30, st.pos, null, null); if (k % 30 === 29) await new Promise(r => setTimeout(r, 1)); } };
 
 const res = {};
 for (const [wd, h] of process.env.WE_CASES ? JSON.parse(process.env.WE_CASES) : [[3, 14], [3, 19], [3, 21], [3, 23], [5, 21]]) {
   globalThis.__game.weekday = wd; globalThis.__game.hour = h; env.tod = h >= 19 || h < 6 ? 'night' : 'noon';
   await frames(30 * 12);
-  tNpc = nNpc = 0;
+  tNpc = nNpc = 0; aNpc = ambT();
   let s = 0, s80 = 0, n = 0; for (let k = 0; k < 6; k++) { await frames(30); const L = npc.crowd.filter(a => !a.ab); s += L.length; s80 += L.filter(a => Math.hypot(a.x - st.pos.x, a.z - st.pos.z) < 80).length; n++; }
   const r = npc.countInView().regional;
   let tx = 0; for (let k = 0; k < 10; k++) { await frames(15); tx += T.agents.filter(q => q.active && !q.off && q.kind === 'taxi' && Math.hypot(q.motion[4] - st.pos.x, q.motion[6] - st.pos.z) < 300).length; }
   const f0 = +RC.at(st.pos.x, st.pos.z, h, 11, undefined).f.toFixed(4);
-  res[wd + ' ' + h] = { people: Math.round(s / n), in80: Math.round(s80 / n), taxi300: +(tx / 10).toFixed(1), ms: +(tNpc / nNpc).toFixed(3), f: +r?.f?.toFixed(2), f0, cap: r?.cap, night: r?.night, down: r?.down };
+  res[wd + ' ' + h] = { people: Math.round(s / n), in80: Math.round(s80 / n), taxi300: +(tx / 10).toFixed(1), ms: +((tNpc - ambT() + aNpc) / nNpc).toFixed(3), amb: +((ambT() - aNpc) / nNpc).toFixed(3), f: +r?.f?.toFixed(2), f0, cap: r?.cap, night: r?.night, down: r?.down };
 }
 console.log('RES ' + JSON.stringify(res));
 process.exit(0);

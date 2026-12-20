@@ -1,7 +1,10 @@
+import { checkWaterway } from './helpers/citizen-waterway.mjs';
+import { syncDay } from '../public/npc/daily-life.js';
+import { autoContacts } from '../public/npc/npc-ui.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { citizenMemory, MAX_PEOPLE } from '../public/npc/citizen-memory.js';
-import { destinations, selectedStop, outingWelcome, outingReplies, outingTurn, friendWalk, askFriend,
+import { canWelcome, citizenMemory, MAX_PEOPLE } from '../public/npc/citizen-memory.js';
+import { destinations, walkingPoint, placeStationGuide, selectedStop, outingWelcome, outingReplies, outingTurn, friendWalk, askFriend,
   walkStory, reverseStart, reverseWalk } from '../public/npc/outing.js';
 
 const load = name => JSON.parse(readFileSync('public/data/' + name + '.json','utf8'));
@@ -19,6 +22,7 @@ assert.equal(destinations(fallback,markets).first,undefined);
 const { citizens } = load('npc/seoul-citizens');
 const { ui } = load('npc/templates');
 const en = JSON.parse(readFileSync('public/i18n/en.json','utf8'));
+checkWaterway(citizens,pins,load('landmarks-meta').meta,ui,en);
 const guides = citizens.filter(n => n.anchors.leisure.label === '홍대입구');
 const route = destinations(guides[0],pins);
 assert.equal(route.walk.label,'연남동 경의선숲길');
@@ -44,6 +48,59 @@ for (const n of citizens) {
     const d = Math.hypot((a.lat-p.lat)*110950,(a.lon-p.lon)*111320*Math.cos(a.lat*Math.PI/180));
     assert.ok(d >= 100 && d <= 1600 && p.key !== a.key);
   }
+}
+// At Seoul Station the walk ends at the former station clock. Only the
+// person told about this particular square should remember it on return.
+const unchanged = guides[0].anchors.leisure;
+placeStationGuide(guides[0]);
+assert.equal(guides[0].anchors.leisure,unchanged);
+const locals = citizens.filter(n => n.anchors.leisure.label === '서울역');
+assert.ok(locals.length >= 2);
+for (const n of locals) {
+  const other = locals.find(p => p !== n).uuid;
+  const r = destinations(n,pins), { first,street } = r;
+  const scheduled = {...n,anchors:{...n.anchors}};
+  placeStationGuide(scheduled);
+  const gate = scheduled.anchors.leisure;
+  assert.deepEqual(gate,{...walkingPoint(first),label:'서울역'});
+  placeStationGuide(scheduled);
+  assert.equal(scheduled.anchors.leisure,gate);
+  assert.deepEqual(destinations(scheduled,pins),r);
+  assert.equal(street.label,'서울역 광장');
+  assert.equal(first.key,375553012697080);
+  assert.equal(street.key,375561312697233);
+  assert.deepEqual(walkingPoint(destinations(n,[]).first),walkingPoint(first));
+  const local = {anchors:{home:n.anchors.leisure}};
+  const square = destinations(local,pins.filter(p => p.id === 'seoul-station-street'));
+  assert.deepEqual(walkingPoint(square.first),walkingPoint(street));
+  assert.equal(walkingPoint(route.street),route.street);
+  let journal = citizenMemory();
+  const current = () => journal.recall(n.uuid).outing;
+  const event = {type:'outing',id:n.uuid,at:100,origin:first.key};
+  for (const stop of [first,street]) {
+    assert.ok(journal.apply({...event,action:'arrive',kind:stop.kind,pin:stop.key,place:stop.label}));
+    assert.equal(outingWelcome(r,current(),25),undefined);
+  }
+  const reply = text => journal.apply({...event,...outingTurn(text,false,r,current(),ui.rd.sAsk)});
+  assert.equal(reply('거리가 좋았어요').next,'street');
+  const saved = JSON.stringify(journal.snapshot());
+  assert.equal(reply('처음 추천한 곳으로').next,'first');
+  assert.equal(outingWelcome(r,current(),25),undefined);
+  journal = citizenMemory(JSON.parse(saved));
+  assert.equal(canWelcome(current(),60099),false);
+  assert.equal(canWelcome(current(),60100),true);
+  assert.equal(outingWelcome(r,current(),66),undefined);
+  assert.equal(outingWelcome({...r,street:{...street,key:street.key+1}},current(),25),undefined);
+  const {line,event:hello} = outingWelcome(r,current(),25);
+  assert.match(line,/옛 서울역 시계/);
+  assert.ok(en[line]);
+  const seen = {...hello,id:n.uuid,at:60100};
+  assert.equal(journal.apply({...seen,id:other}),null);
+  assert.equal(journal.recall(other),undefined);
+  assert.ok(journal.apply(seen).greeted);
+  journal = citizenMemory(JSON.parse(JSON.stringify(journal.snapshot())));
+  assert.equal(journal.apply(seen),null);
+  assert.equal(canWelcome(current(),96100),false);
 }
 const id = guides[0].uuid, origin = route.first.key, place = route.first.label;
 const arrival = {type:'outing',id,at:100,action:'arrive',kind:'first',origin,place};
@@ -312,4 +369,72 @@ for (const a of named.values()) {
 }
 for (const expected of ['yeonnamdong-street','sinchon-street','palace-gate-gwanghuimun','kspo-dome','national-palace-museum'])
   assert.ok(targets.has(expected),expected);
+// A real visit and a reply to this guide can change one optional direction
+// tomorrow. A few steps cannot pay, report an arrival, or add a meeting.
+{
+  const firstDay = Date.parse('2026-12-15T13:00:00+09:00'), now = Date.now;
+  const S = {curGu:'마포구',outingHost:guides[0]}, social = {};
+  const toX = l => (l-O.lon)*O.kx, toZ = l => (O.lat-l)*O.kz;
+  const p = {x:toX(route.first.lon),z:toZ(route.first.lat),y:2};
+  const st = {pos:{...p},mode:'walk',onGround:true};
+  const coll = {sidewalkAt:() => 2}, n = guides[1], life = {n};
+  const c = {n,b:[12,14,'lunch_local'],done:true,h:12.5};
+  const ask = autoContacts({S,st,coll,social,toX,toZ},life).retrace;
+  const positions = [];
+  try {
+    for (const kind of ['walk','street']) {
+      const j = social.journal = citizenMemory(), at = firstDay;
+      life.done = new Set();
+      syncDay(life,13);
+      const end = route[kind], action = {type:'outing',id,origin,at};
+      const reply = kind === 'walk' ? '산책이 좋았어요' : en['거리가 좋았어요'];
+      j.apply({type:'talk',id,at,place:S.curGu});
+      j.apply({...arrival,at});
+      j.apply({...action,action:kind});
+      j.apply({...arrival,at,kind,pin:end.key,place:end.label});
+      Date.now = () => at + 120000;
+      assert.equal(ask(c),undefined);
+      j.apply({...action,...turn(reply,j.recall(id).outing)});
+      life.liked = {id,at,day:life.done};
+      assert.equal(ask(c),undefined);
+      syncDay(life,23); syncDay(life,0);
+      assert.ok(ask(c));
+      assert.equal(ask({...c,online:true}),undefined);
+      for (const extra of [{rain:true},{done:false},{b:[13,16,'home_rest']},{n:guides[0]}])
+        assert.equal(ask({...c,...extra}),undefined);
+      S.curGu = '종로구'; assert.equal(ask(c),undefined); S.curGu = '마포구';
+      coll.sidewalkAt = () => 8; assert.equal(ask(c),undefined); coll.sidewalkAt = () => 2;
+      const old = ask(c);
+      social.journal = reload(j);
+      delete life.liked;
+      Date.now = () => at + 86400000;
+      const before = structuredClone(social.journal.snapshot()), step = ask(c);
+      assert.equal(step.pin.key,end.key);
+      assert.ok(en[end.label] && en['{n} 씨가 알려 준 {p} 쪽으로 조금 걸어 볼까?']);
+      const distance = a => Math.hypot(a.x-toX(end.lon),a.z-toZ(end.lat));
+      assert.ok(distance(p)-distance(step) > 4);
+      positions.push(step);
+      step.finish(); // did not move
+      st.pos = {x:step.x,z:step.z,y:step.y};
+      old.finish(); // stale control after a reload
+      assert.deepEqual(social.journal.snapshot(),before);
+      step.finish();
+      before.people[0].outing.retraced = true;
+      assert.deepEqual(social.journal.snapshot(),before);
+      st.pos = {...p}; social.journal = reload(social.journal);
+      assert.equal(ask(c),undefined);
+      social.journal = j;
+      const interrupted = ask(c);
+      for (const action of ['offer','decline'])
+        assert.ok(j.apply({type:'promise',id,action,place:S.curGu,at:Date.now()}));
+      assert.equal(ask(c),undefined);
+      st.pos = {x:interrupted.x,y:interrupted.y,z:interrupted.z};
+      interrupted.finish();
+      assert.equal(j.recall(id).outing.retraced,undefined);
+      st.pos = {...p};
+    }
+    assert.ok(Math.hypot(positions[0].x-positions[1].x,positions[0].z-positions[1].z) > 20);
+  } finally { Date.now = now; }
+}
+
 console.log('[PASS] outings', citizens.length,'guides,',all.size,'first stops,',one,'with another stop,',both,'with both choices');

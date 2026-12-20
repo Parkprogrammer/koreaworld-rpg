@@ -20,11 +20,71 @@ const run = (k, h = 8, late, n = 600) => {
   }
   return F.stats.up;
 };
+// Even on the smaller roster a shopper may actually enter a station.
+// Only a background journey starting at an unrelated exit borrows a slot.
+{
+  const mouth = { x:0, z:0, yaw:0, mx:0, mz:-2.6, y:0 };
+  const ctx = { unseen:()=>true, px:0, pz:0, h:19.5, wkEnd:false };
+  const walkers = n=>Array.from({length:n},(_,i)=>({
+    x:24+i, z:0, y:0, yaw:0, pts:[24+i,0,44,0], vi:1, d:1,
+    marketWalk:true, ch:{c:6},
+  }));
+  const coming = M.createMetroFlow({ rate:()=>[60,0] }), people = walkers(5);
+  for(let i=0;i<5;i++) coming.frame(1,i,[mouth],people,ctx);
+  assert.equal(coming.stats.up,2);
+  assert.equal(people.filter(a=>!a._rd).length,3);
+  const leaving = M.createMetroFlow({ rate:()=>[0,60] }), group = walkers(3);
+  group[0].x=.4;
+  leaving.frame(1,0,[mouth],group,ctx);
+  assert.equal(group[0]._rd,5,'ordinary boarding at the steps');
+  const normal = M.createMetroFlow({ rate:()=>[60,0] });
+  for (const n of [5,20]) {
+    const outside=walkers(n);
+    if (n===5) for (const a of outside) a.marketWalk=false;
+    for(let i=0;i<5;i++) normal.frame(1,i,[mouth],outside,ctx);
+    assert.equal(outside.filter(a=>a._rd===4).length,5);
+  }
+}
 const a = run(0), b = run(M.SEOUL_METRO_K);
 assert.ok(a > 5 && b > a * (M.SEOUL_METRO_K - 0.6), a + ' ' + b);
 // 서울 평일 0시 54분에도 막차(0시 30분)에서 내린 사람이 올라옴, 지방 어림은 닫힘
 assert.equal(run(0, 0.9, undefined, 4000), 0); assert.ok(run(M.SEOUL_METRO_K, 0.9, M.SEOUL_METRO_LATE, 4000) > 0);
 const npc = fs.readFileSync(new URL('../public/npc/npc.js', import.meta.url), 'utf8'), sub = fs.readFileSync(new URL('../public/app-ext/subway.js', import.meta.url), 'utf8');
-assert.match(npc, /metS = m\.createMetroFlow\(\{ k: m\.SEOUL_METRO_K, late: m\.SEOUL_METRO_LATE \}\)/); assert.match(npc, /mxSN = \(scene\.userData\.mxSeoul\?\.\(\) \|\| \[\]\)\.filter/); assert.match(npc, /metS\.frame\(dt, simT, !lastRc \? mxSN : \[\]/);
+assert.match(npc, /metS = m\.createMetroFlow\(\{ k: m\.SEOUL_METRO_K, late: m\.SEOUL_METRO_LATE, pulse: 1 \}\)/); assert.match(npc, /mxSN = \(scene\.userData\.mxSeoul\?\.\(\) \|\| \[\]\)\.filter/); assert.match(npc, /metS\.frame\(dt, simT, !lastRc \? mxSN : \[\]/);
 assert.match(sub, /scene\.userData\.mxSeoul = \(\) => \{/);
 console.log('seoul-metro-flow ok', a, b);
+
+// Gwanghwamun, mobile portrait. Looking north put the same pedestrian
+// just outside the screen at 8.4 m. A remote exit took them from the
+// square to its pavement in a single frame. No actor should be forced in.
+{
+  const ctx = {px:-110.21,pz:-783.31,h:12.5,wkEnd:false,unseen:x=>x!==-44};
+  const exit = {x:-53.4,z:-665.7,mx:-53.48,mz:-668.3,yaw:Math.PI/100,y:37.76};
+  const make = (x,z)=>({x,z,pts:[x,z,x,z+3],vi:1,d:1,wt:0,y:38});
+  for (const direction of [0,1]) {
+    const f=M.createMetroFlow({rate:()=>direction?[0,60]:[60,0]});
+    const near=make(-102.8,-779.33), a=make(-145,-820), b=make(-140,-689);
+    const seen=make(-44,-655), busy={...make(-140,-659),wt:10};
+    const old=b.pts;
+    const crowd=[near,seen,busy];
+    f.frame(1,1,[exit],crowd,ctx);
+    assert.ok(!near._rd && !seen._rd && !busy._rd,'retain nearby, visible and waiting citizens');
+    assert.equal(f.walking,0);
+    crowd.push(a,b);
+    f.frame(1,2,[exit],crowd,ctx);
+    assert.equal(b._rd,direction?5:4,'a distant idle pedestrian takes the role');
+    assert.ok(!near._rd && !a._rd);
+    f.frame(1,3,[],[],ctx);
+    assert.ok(!b._rd && !b._rb && b.pts===old && b.x===old[0] && b.z===old[1],'release on departure');
+  }
+  const walker=make(-102.8,-779.33), f=M.createMetroFlow({rate:()=>[0,60]});
+  f.frame(1,1,[{...exit,x:-102,z:-777,mx:-102,mz:-778}],[walker],ctx);
+  assert.ok(walker._rd===5 && walker.x===-102.8 && walker.z===-779.33,'a nearby pedestrian can still walk in');
+}
+
+// exits come up in waves after each train: mean kept, a burst a little after the arrival, quiet between
+{ const m = { mx: 812, mz: -2290 }, H = M.seoulHeadway(12, false) * 60; let s = 0, hi = 0, lo = 9; const N = H * 20;
+  for (let t = 0; t < N; t++) { const v = M.metroPulse(m, t, 12, false); s += v; hi = Math.max(hi, v); lo = Math.min(lo, v); }
+  console.log(`[metro] pulse mean ${(s / N).toFixed(3)}, ${lo.toFixed(2)} to ${hi.toFixed(2)}, headway ${H / 60} min`);
+  assert.ok(Math.abs(s / N - 1) < .02 && hi > 3 && lo <= M.PULSE.steady + 1e-9, 'train waves keep the mean');
+  assert.equal(M.seoulHeadway(8, false), 3); assert.equal(M.seoulHeadway(8, true), 7); }

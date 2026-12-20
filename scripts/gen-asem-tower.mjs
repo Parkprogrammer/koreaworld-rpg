@@ -41,6 +41,9 @@ const color = c => new Color(c);
 const roof = h - .14, base = 4.88, start = 8.7, pitch = (roof-4.5-start)/38;
 let seed = 9709;
 const random = () => (seed = (Math.imul(seed,1664525)+1013904223) >>> 0) / 4294967296;
+// Standardised blind drops and lamp widths let adjacent workspaces
+// read as part of one building and keep the compressed mesh compact.
+const step = n => Math.floor(n*random());
 for (let e = 0; e < count; e++) {
   const p = perimeter[e], q = perimeter[(e+1)%count];
   const {i,w,nx,nz} = p;
@@ -53,9 +56,9 @@ for (let e = 0; e < count; e++) {
       (1-t)*(p.z+d*p.mz) + t*(q.z+d*q.mz)
     ];
   };
-  function rect(a,b,l,r,d,bottom,top=bottom,lit=false) {
+  function rect(a,b,l,r,d,bottom,top=bottom,lit=false,right=bottom,edge=top) {
     const g = batches[+lit], k = g.positions.length/3;
-    for (const [s,y,c] of [[l,a,bottom],[l,b,top],[r,b,top],[r,a,bottom]]) {
+    for (const [s,y,c] of [[l,a,bottom],[l,b,top],[r,b,edge],[r,a,right]]) {
       g.positions.push(...at(s,y,d));
       g.normals.push(nx,0,nz);
       g.colors.push(...c.toArray());
@@ -65,61 +68,104 @@ for (let e = 0; e < count; e++) {
   const band = (a,b,d,lo,hi) => rect(a,b,0,w,d,color(lo),color(hi || lo));
   const west = i===0 || i>=40;
   const north = i>=1 && i<13;
-  const side = i===1 || i===2 || i===12 || i===20 || i===22 || i===44;
-  const bright = west || i===22;
-  const topTrim = bright ? '#e2e3df' : side ? '#9cbed7' : '#b6c7ce';
-  const lowerTrim = bright ? '#9ca8af' : side ? '#6387aa' : '#768fa3';
-  // Two storeys behind a dark glazed lobby, with a silver reveal.
-  band(base,start,.15,'#263644','#516269');
-  band(start-.51,start-.12,.30,lowerTrim,topTrim);
-  band(start-.12,start,.26,'#364859');
-  // Daylight is baked into vertex tints. The glass behind the horizontal
-  // spandrels is continuous, also under the short panels on the curved ends.
-  band(start,roof,.142,bright?'#273b55':'#243a52',bright?'#718897':'#7d98ac');
+  const side = i===1 || i===12;
+
+  // Looking south from Bongeunsa-ro, a darker blade of glazing folds
+  // around the curved end. From the temple the return is pale stone.
+  const blade = (i>=2 && i<=4) || i===20 || i===22 || i===45;
+  const silver = !blade && (west || i===13);
+  const lip = w>=9 || i===3 || i===5;
   const bays = Math.max(1,Math.round(w/1.64));
-  for (let j=0;j<bays;j++) {
-    const x = j*w/bays;
-    if (w<.55) continue;
-    rect(base,roof-.26,x,x+(j ? .066 : .104),.243,color('#30425a'),color('#6c879b'));
+  const floors = north ? 36 : 38, crown = start+floors*pitch;
+  const topTrim = silver ? '#fffcf3' : blade ? '#82b7ec' : '#c4cfda';
+  const lowerTrim = silver ? '#b3b6b8' : blade ? '#204c7d' : '#6c8399';
+  const trim = blade ? 1 : silver ? 1.39 : side ? 1.06 : 1.32;
+
+  // Preserve street shops. A shadow across the back of the two-storey
+  // lobby meets the silver sill at the base of the office block.
+  band(base,start,.15,'#263843','#527585');
+  band(start-.55,start-.11,.30,lowerTrim,topTrim);
+  band(start-.11,start,.26,'#1d344b');
+
+  // Cast an irregular skyline between two runs of coloured glass. Rows meet
+  // on the same 46-point outline, even across the recessed corners.
+  const reflected = Math.max(1,Math.round(w/5.8));
+  const fade = (.5+.5*Math.sin(i*1.24))*.29+.77;
+  for (let j=0; j<reflected; j++) {
+    const l=w*j/reflected, r=w*(j+1)/reflected;
+    const level=start+pitch*(6+step(8));
+    // The ivory piers read against recessed, shaded panes on the west.
+    const t=fade*(.82+.24*random())*(silver ? .52 : 1);
+    const glass=(blue,grey)=>color(blade ? blue : grey).multiplyScalar(t);
+    rect(start,level,l,r,.142,glass('#15344a','#152c40'),glass('#31587c','#3d5770'));
+    rect(level,crown,l,r,.142,glass('#466f9d','#5a7c91'),glass('#649cca','#8ba5b9'),false,
+      glass('#37658e','#486880'),glass('#80b5df','#a1b8c5'));
   }
-  const trim = side ? 1.05 : west ? 1.56 : 1.28;
-  // The taller slab has office bands up to the plant floor. Continue the
-  // existing solid mass over the lower wing with shaded louvres.
-  const floors = north ? 36 : 38;
-  for (let k=0;k<floors;k++) {
-    const y = start+k*pitch, low = y+pitch-trim;
-    const scale = .86 + .14*k/37;
+  for (let j=0; j<bays; j++) {
+    const x=j*w/bays;
+    if (w>.55) rect(base,roof-.26,x,x+(j ? .073 : .112),.243,color('#1b2d43'),color('#536f88'));
+  }
+
+  const wing = north ? 0 : i<23 ? 1 : west ? 2 : 3;
+  for (let k=0; k<floors; k++) {
+    const y=start+k*pitch, low=y+pitch-trim;
+    const scale=.8+.2*k/37;
+    // Reserve a rolled lip for long spans and the prominent north bend.
+    // Elsewhere the gradient carries its highlight at no extra cost.
     rect(low,y+pitch,0,w,.295,color(lowerTrim).multiplyScalar(scale),color(topTrim).multiplyScalar(scale));
-    if (w>1.7) {
-      band(low-.13,low,.25,'#223347');
-      band(y+pitch-.13,y+pitch,.345,topTrim);
+    if (lip) {
+      band(low-.14,low,.255,'#11243c');
+      band(y+pitch-.11,y+pitch,.345,topTrim);
     }
-    // Stagger short runs of occupied offices. Lights stay behind the metal
-    // fins and silver bands, never on the vertical corner pillars.
-    for (let j=0;j<bays;) {
-      const n = Math.min(1+Math.floor(random()*5),bays-j);
-      if (w>1.25 && random() < (k%6===1 ? .46 : .23)) {
-        const left = w*j/bays+.07, right = w*(j+n)/bays-.07;
-        const tint = color(random()<.42 ? '#34465d' : '#57677a');
-        const sill = .2 + random()*.92;
-        rect(y+sill,low-.22,left,right,.196,tint,tint.clone().multiplyScalar(1.3),true);
-      }
+
+    // Offices are occupied in connected runs. Keep two bands of busier
+    // floors and dark gaps between work groups. Adjacent facets share an
+    // occupancy profile, with individual suites on a seeded schedule.
+    const upper=k>=31 && k<35, middle=k>=11 && k<15;
+    const busy=upper || middle;
+    const phase=.5+.5*Math.cos(wing*1.7+k*1.47);
+    const share=busy ? .67+.22*phase : k%10===7 ? .11 : .14+.35*phase;
+    if (w<1.28) continue;
+    for (let j=0; j<bays;) {
+      const n=Math.min(2+step(6),bays-j);
+      const left=w*j/bays+.095, right=w*(j+n)/bays-.095;
       j+=n;
+      if (random()>share) continue;
+      const warm=(k+wing*5)%9===3 || random()<.12;
+      const shade=(.7+step(5)*.07)*(silver ? .67 : 1), sill=y+.22+step(4)*.24;
+      const top=low-.22, lamp=top-(busy ? .66 : .43)-step(4)*.11;
+      const t=color(warm?'#dfaa6c':'#9dbbd1').multiplyScalar(shade);
+      const seat=color(warm?'#614c40':'#293e56').multiplyScalar(shade);
+      rect(sill,top,left,right,.17,seat,t);
+      const width=right-left;
+      const pad=Math.min(width*.16,.23+step(4)*.16);
+      // White ceiling strips over copper or blue interior linings.
+      // Leave pockets of reflected glass at the ends of each unit.
+      const lit=warm?color('#ffde98'):color('#c2d5eb');
+      const a=left+pad, b=right-pad;
+      if (b-a>4.35 && (k+i+j)%5!==0) {
+        const split=a+(b-a)*(.34+.08*((k+i+3*j)%5));
+        rect(lamp,top,a,split-.19,.198,t,lit,true);
+        rect(lamp+.11,top-.03,split+.19,b,.198,t,lit,true);
+      } else {
+        rect(lamp,top,a,b,.198,t,lit,true);
+      }
     }
   }
-  // Two exposed slab edges are emphasised by return mullions and clipped
-  // strip ends. The wider western elevation has pale dividing piers.
+  // Pale piers on the west side and the two sides of the projecting
+  // slabs. Keep the bands visible between the stepped ends.
   if (i===0 || i===22 || i===43 || i===45 || i===13 || i===20) {
-    const n = west ? Math.max(1, Math.round(w/5.6)) : 1;
+    const n=west ? Math.max(1,Math.round(w/5.6)) : 1;
     for (let j=0; j<n; j++) {
-      const u=j*w/n, width=i===43 ? .46 : .28;
+      const u=j*w/n, width=i===43 || i===0 ? .92 : .32;
       rect(start,roof,u,u+width,.38,color(lowerTrim),color(topTrim));
-      rect(start,roof,u,u+.08,.43,color('#d7dee2'));
+      rect(start,roof,u,u+.09,.43,color('#e2eaeb'));
     }
   }
-  const crown=start+floors*pitch;
-  band(crown,roof,.216,north?'#426482':'#3a5363',north?'#728ca9':'#748796');
-  for (let y=crown+.55;y<roof-.5;y+=1.35) band(y,y+.22,.246,'#899aa4');
+  // The underlying roof is continuous. Let the lower wing disappear
+  // into a deep recess below the folded line of the upper parapet.
+  band(crown,roof,.216,north?'#182d44':'#3a5363',north?'#304965':'#748796');
+  for (let y=crown+.55; y<roof-.5; y+=1.35) band(y,y+.19,.246,north?'#465c77':'#899aa4');
   band(roof-.35,roof,.34,lowerTrim,topTrim);
 }
 
@@ -127,8 +173,11 @@ const doc = new Document(), buffer = doc.createBuffer(), scene = doc.createScene
 doc.createExtension(KHRMeshQuantization).setRequired(true);
 const accessor = (data,type='VEC3') => doc.createAccessor().setBuffer(buffer).setType(type).setArray(data);
 for (const [lit,g] of batches.entries()) {
-  const material = doc.createMaterial().setRoughnessFactor(.44).setMetallicFactor(.18);
-  if (lit) material.setEmissiveFactor([.24,.225,.19]);
+  const material = doc.createMaterial().setName(lit ? 'ASEM office lighting' : 'ASEM curtainwall')
+    .setRoughnessFactor(lit ? .42 : .39).setMetallicFactor(lit ? .08 : .14);
+  // One neutral emission channel for the entire tower. Warm/cool tints
+  // belong to the interior linings and the reflected colour of each lamp.
+  if (lit) material.setEmissiveFactor([.78,.731,.652]);
   const scale = 128;
   if (g.positions.length/3>65535 || g.positions.some(v=>Math.abs(v*scale)>32767)) throw Error('ASEM buffer overflow');
   const prim = doc.createPrimitive().setMaterial(material)

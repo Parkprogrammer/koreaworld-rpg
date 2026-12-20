@@ -1,0 +1,138 @@
+// One upload and one multi-draw for both historic silhouettes and lit towers.
+// Metadata order follows farShapes. 0 preserves the surface. 1 office, 2 hotel,
+// 3 red steel, 4 stair, 5 upper lattice, 6 mall, 7 amber bevel, 8 glass shaft,
+// 9 atrium, 10 vertical fins, 11 concourse, 12 open office, 13 busy hotel,
+// 14 cool office bands under a pale roof edge.
+// Negative tags share levels across adjacent solids.
+// Run with node tests/landmark-skyline.mjs.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { Scene, ShaderLib } from 'three';
+import '../scripts/lib/world-static.mjs';
+
+const data = JSON.parse(readFileSync(new URL('../public/data/landmarks-meta.json', import.meta.url)));
+const { skyline, ...legacy } = data;
+assert.ok(skyline?.lights, 'Missing skyline finishes');
+const { walls } = skyline;
+for (const id of ['parc1', 'ifc-parc1', 'yongsan-station', 'amorepacific-hq', 'lotte-tower']) {
+  assert.ok(walls[id]?.some(Boolean), id);
+}
+if (data.farShapes['yeongdeungpo-times-square']) {
+  assert.deepEqual(walls['yeongdeungpo-times-square'].slice(2), [2, 0, 0, 0, 9, 0],
+    'The cinema, retail walls and skylight should stay unlit');
+}
+if (data.farShapes['yongsan-station'].length === 15) {
+  assert.deepEqual(walls['yongsan-station'].slice(1, 4), [0, 0, 0], 'No office lights on the curved roof');
+}
+const { document, fetch } = globalThis;
+async function sample(doc, version) {
+  globalThis.document = { createElement: () => ({ getContext: () => ({
+    fillRect() {}, createLinearGradient: () => ({ addColorStop() {} }),
+  }) }) };
+  globalThis.fetch = async file => {
+    assert.equal(file, 'data/landmarks-meta.json');
+    return Response.json(doc);
+  };
+  const { createLandmarkManager, LandmarkAssembler } = await import('../src/landmarks/index.js?' + version);
+  const scene = new Scene();
+  const lm = createLandmarkManager({ scene, nearScale: () => .6 });
+  const batch = scene.getObjectByName('lm-far-batch');
+  assert.ok(batch?.isBatchedMesh);
+  return { lm, batch, LandmarkAssembler };
+}
+
+let old, now;
+try {
+  old = await sample(legacy, 'cached');
+  now = await sample(data, 'live');
+  const { lm, batch } = now;
+  const a = old.batch.geometry.attributes, b = batch.geometry.attributes;
+  assert.deepEqual(Object.keys(a), Object.keys(b));
+  for (const key of ['position', 'color', 'normal']) assert.deepEqual(a[key].array, b[key].array);
+  assert.equal(a.uv.count, b.uv.count);
+  const marked = [];
+  let offset = 0;
+  for (const { id, farMesh } of lm.entries) {
+    if (!farMesh) continue;
+    const tags = walls[id]?.flat(), end = offset + farMesh.geometry.attributes.uv.count;
+    // Derive the range of each shape separately. Multiple adjoining shapes
+    // may reuse one material with opposite vertical anchors.
+    const parts = [];
+    if (tags) {
+      assert.equal(walls[id].length, data.farShapes[id].length, id);
+      for (const [i, t] of walls[id].entries()) {
+        const [op, ...args] = data.farShapes[id][i];
+        const a = new now.LandmarkAssembler();
+        a[{ b: 'box', f: 'frustum', r: 'ringShell' }[op]]('glass', ...args);
+        const from = parts.at(-1)?.to ?? offset;
+        const to = from + a.b.glass.uv.length / 2;
+        parts.push({ from, to, t, top: args[1] + args[op === 'b' ? 4 : 7] });
+        if (t) {
+          assert.ok(op === 'b' || op === 'f', id + ' unsupported wall');
+          const scale = op === 'b' ? 8 : 11;
+          assert.ok(!args[scale] && !args[scale + 1], id + ' requires metric UVs');
+        }
+        if (Array.isArray(t)) {
+          assert.equal(data.farShapes[id][i][0], 'b');
+          assert.equal(t.length, 4, id + ' face count');
+        }
+      }
+      assert.equal(parts.at(-1).to, end, id + ' shape allocation');
+      assert.ok(tags.every(t => Number.isInteger(t) && Math.abs(t) <= 14));
+    }
+    const actual = new Set();
+    for (let start = offset; start < end; start += 3) {
+      const tag = b.uv.getX(start) < -64 ? Math.floor(-b.uv.getX(start) / 64) : 0;
+      const part = parts.find(p => p.from <= start && start < p.to);
+      const label = Array.isArray(part?.t) ? part.t[Math.floor((start - part.from) / 6)] : part?.t;
+      const wall = Math.abs(b.normal.getY(start)) <= .5 ? label || 0 : 0;
+      assert.equal(tag, Math.abs(wall), id + ' wrong finish');
+      for (let i = start; i < start + 3; i++) {
+        const u = b.uv.getX(i), v = b.uv.getY(i);
+        assert.ok(a.uv.getX(i) > -64, id + ' base UV uses reserved range');
+        if (tag) {
+          assert.ok(tags && Math.abs(b.normal.getY(i)) <= .5, id + ' non-wall illumination');
+          assert.equal(Math.floor(-u / 64), tag, id + ' mixed tag on triangle');
+          assert.ok(Number.isFinite(v));
+          const y = b.position.getY(i);
+          assert.ok(Math.abs(v * 6 - (wall < 0 ? y : part.top - y)) < .001, id + ' floor seam');
+          actual.add(tag);
+        } else {
+          assert.equal(u, a.uv.getX(i), id);
+          assert.equal(v, a.uv.getY(i), id);
+        }
+      }
+    }
+    if (tags) {
+      assert.deepEqual(actual, new Set(tags.filter(Boolean).map(Math.abs)), id);
+      farMesh.visible = true;
+      marked.push(id);
+    }
+    offset = end;
+  }
+  assert.equal(offset, b.uv.count);
+  assert.deepEqual(marked.sort(), Object.keys(walls).sort());
+  batch.onBeforeRender();
+  assert.equal(batch._multiDrawCount, marked.length);
+
+  const m = batch.material, version = m.version;
+  assert.equal(m.emissiveMap, null);
+  assert.equal(m.defines.USE_UV, '');
+  const shader = { fragmentShader: ShaderLib.standard.fragmentShader };
+  m.onBeforeCompile(shader);
+  const base = { fragmentShader: ShaderLib.standard.fragmentShader };
+  old.batch.material.onBeforeCompile(base);
+  assert.equal(shader.fragmentShader, base.fragmentShader.replace('#include <emissivemap_fragment>', skyline.lights));
+  for (const [id, value] of [['night', 1], ['sunset', .35], ['noon', 0], ['morning', 0]]) {
+    lm.setTod({ id });
+    old.lm.setTod({ id });
+    assert.equal(m.emissive.r, value);
+    assert.equal(m.version, version, 'Time change rebuilt the batch shader');
+    assert.equal(old.batch.material.emissive.r, 0, 'Cached metadata must stay unlit');
+  }
+  console.log('[PASS] Landmark skyline', { lit: marked.length, vertices: offset });
+} finally {
+  now?.lm.dispose();
+  old?.lm.dispose();
+  Object.assign(globalThis, { document, fetch });
+}

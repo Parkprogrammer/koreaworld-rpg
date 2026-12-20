@@ -127,10 +127,20 @@ export function* gridSteps(items, box, C = CELL) { // C: 칸 크기(civic은 워
 //   처음 보일 때 올리면 renderer.info.memory가 배치가 끝나는 아무 프레임에 +1 → perf 'Avatar geometry leak +1' 간헐 실패(아바타 측정 두 시점 사이에 소품이 처음 보임)
 //   frustumCulled = false 동안(첫 렌더 전)은 숨기지 않음: 보임 갱신은 `count > 0 || !o.frustumCulled`
 export const warm = o => { o.visible = true; o.frustumCulled = false; o.onBeforeRender = () => { o.frustumCulled = true; delete o.onBeforeRender; }; };
-const F = { end: 0, tok: 0, at: 0 };
+// shared with streetlights and bus stops (src/props), so all placement jobs of one frame take the same few ms, not a few ms each
+const F = globalThis.__koopF ||= { end: 0, tok: 0, at: 0 };
 // 굶음 방지(재리뷰3 important 4): 예산이 없어 못 돈 모듈이 F.tok(차례표)을 잡으면, 다음 프레임엔 그 모듈이 돌 때까지 다른 모듈은 시작하지 않음
 //   → 호출 순서가 고정이어도 기다리는 모듈들이 차례로 첫 예산을 받음(라운드로빈). 차례 주인이 1초 넘게 update되지 않으면(해제,호출 중단) 차례표 무효
 const frameEnd = ms => F.end || (queueMicrotask(() => { F.end = 0; }), F.end = performance.now() + ms);
+// Advance at least once even if another layer has spent this frame's budget.
+export function stepPlacement(steps, ms) {
+  const end = ms === Infinity ? Infinity : frameEnd(ms);
+  let result;
+  do {
+    result = steps.next();
+  } while (!result.done && performance.now() <= end);
+  return result;
+}
 const late = () => F.end && performance.now() >= F.end;
 export const gridIndex = (items, box) => run(gridSteps(items, box));
 
@@ -141,6 +151,10 @@ export const gridIndex = (items, box) => run(gridSteps(items, box));
 //   rd = 길 색인 하나(c ≤ 9, 상자 ±(폭/2 + 0.3)): 쓰는 곳은 모두 hi(5,6),다리 제외를 조회 인자로 줌 → 거리,등급 판정이 정확해 전 레이어별 색인(c ≤ 5,6, pad 0,0.3)과 결과 같음
 //   어느 레이어든 반경 밖(+2칸)으로 지우는 청크면 함께 지움(공용 입력은 재계산할 때만 쓰므로 지워져도 다시 만들 뿐)
 const NB = new Map();
+export function atPorch({ porch }, x, z, pad) {
+  return porch && Mhypot(x - porch[0], z - porch[1]) < porch[2] + pad;
+}
+
 export function createStreetProps({ scene, streamer, coll, isLowSpec, heightAt, geometry, material = new THREE.MeshLambertMaterial({ vertexColors: true }), maxCount, radius: [R_HI, R_LO], move, target = 'road', withShop, ground, compute, write, onRebuild, morph, mo = { morphTargetInfluences: [0] }, col, shadow = true, onDispose }) {
   const useShop = target === 'shop';
   const mesh = new THREE.InstancedMesh(geometry, material, maxCount); // mesh.name 제거(디버그 전용, 코드,테스트 사용처 없음, totalJS)
@@ -203,11 +217,13 @@ export function createStreetProps({ scene, streamer, coll, isLowSpec, heightAt, 
   }
   // 실제 재계산하는 청크만 이웃 목록 복사,격자 구축(리뷰 nit 2), 단계마다 yield(시간 분할)
   function* chunkJob(tx, tz, shop, rm, sig) { // rm: 이 청크 ±12m에 닿는 도로 메시 geometry(groundIndex용), 서명과 같은 목록
+    if (streamer.korea?.north?.skipProps(mesh.name, tx, tz)) return [];
     const k = `${tx},${tz}`, s = sig.slice(1, 37);
     let e = NB.get(k), r;
     if (!same(e?.s, s)) NB.set(k, e = { s, j: near(tx, tz) }); // 공용 3×3 입력
     while (!e.v) (r = e.j.next()).done ? e.v = r.value : yield;
-    return yield* compute({ tx, tz, own: roadsOf(tx, tz), coll: collOf(tx, tz), ...e.v, shop, H: heightAt, ter, rm }); // compute는 모두 생성기(apt-numbers도 생성기로)
+    const items = yield* compute({ tx, tz, own: roadsOf(tx, tz), coll: collOf(tx, tz), ...e.v, shop, H: heightAt, ter, rm });
+    return streamer.korea?.north?.filterProps?.(items) || items; // compute는 모두 생성기(apt-numbers도 생성기로)
   }
   function* near(tx, tz) { // 이웃 목록 복사,건물 격자,길 색인(단계마다 yield, 시간 분할)
     const roads = [], blds = [];

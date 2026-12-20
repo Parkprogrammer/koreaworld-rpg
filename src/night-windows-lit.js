@@ -34,7 +34,7 @@ export function windowRatesForHour(hour, weekend = false, set = NaN, rise = NaN)
   return [+rb.toFixed(3), +rs.toFixed(3), +of.toFixed(3), +rt.toFixed(3)];
 }
 
-function sample(seed, bay, floor) {
+export function sample(seed, bay, floor) {
   let h = Math.imul(seed + 1, 73856093) ^ Math.imul(bay, 19349663) ^ Math.imul(floor, 83492791);
   h = Math.imul(h ^ (h >>> 16), 0x7feb352d);
   return ((h ^ (h >>> 15)) & 65535) / 65536;

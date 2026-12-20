@@ -199,7 +199,9 @@ export const PED_WALKS_EXTRA = [['Chungjang-ro', 35.1500, 126.9140, 550, [0]],
   // walking down it): the OSM pedestrian ways of car-free.json (Jungang-ro 164beon-gil, the Euneungjeongi street, and the lanes east
   // of it toward Daejeon station) and car-free-more.json wMore. The circle holds the street (36.3271 to 36.3294, 127.4277 to 127.4290)
   // and the east lanes (to 127.4325). ESTIMATED
-  ['Eunhaeng-dong', 36.3290, 127.4300, 450, [0]]];
+  ['Eunhaeng-dong', 36.3290, 127.4300, 450, [0]],
+  // Chuncheon Myeongdong-gil and its pedestrian side streets. Estimated shopping radius.
+  ['Chuncheon Myeongdong-gil', 37.8785, 127.72625, 280, [0]]];
 const pedAll = () => [...PED_WALKS.map(q => [...q, [0]]), ...PED_WALKS_MORE, ...PED_WALKS_EXTRA];
 // and PED_CAP more people in view inside the circle while the shops are open (PED_OPEN to PED_CLOSE h; at() ped). ESTIMATED
 export const PED_CAP = 16, PED_OPEN = 10, PED_CLOSE = 22;
@@ -436,7 +438,7 @@ const HOME_BATCH = 64;
 function* gBuild(graph) {
   let o = gIx.get(graph);
   if (o?.done) return o;
-  if (!o) { o = { E: [], at: new Map(), line: new Map(), off: new Map(), i: 0, done: false }; gIx.set(graph, o); }
+  if (!o) { o = { E: [], nearby: new Map(), at: new Map(), line: new Map(), off: new Map(), i: 0, done: false }; gIx.set(graph, o); }
   const all = graph.edges;
   while (o.i < all.length) {
     for (const n = Math.min(all.length, o.i + HOME_BATCH); o.i < n; o.i++) {
@@ -478,18 +480,18 @@ function* offLineGen(G, e, dir, s, ok, warm) {
       D.push([C[j][0], C[j][1], tx, tz]);
     }
     o = [];
-    let di = 0;
     for (const [cx, cz, tx, tz] of D) {
-      if (di) yield;
-      di++;
+      yield;
       // the walkable spot nearest the offset d (side s): pavement first, then open ground (a lane: anything not under a roof); open
       // ground within 2 m ends the search
       let x = cx - tz * d * s, z = cz + tx * d * s, best = 9;
       if (ok) for (let k = 0; k <= HOME_ADAPT * 2 && best > 0 && !(best === 1 && k > 4); k++) {
+        // Two terrain probes per step, even at a completely blocked curb.
+        if (k && !(k & 1)) yield;
         const dd = d + (k & 1 ? 1 : -1) * Math.ceil(k / 2); if (dd < (lane ? 0 : e.w / 2 - HOME_ADAPT) || dd < 0) continue;
         const qx = cx - tz * dd * s, qz = cz + tx * dd * s;
-        if (warm) while (!warm(qx, qz)) yield;
-        const q = ok(qx, qz), r = lane ? (q >= 0 ? 0 : 9) : q === 2 ? 0 : q === 0 ? 1 : 9;
+        if (warm) while (!warm(qx, qz, lane)) yield;
+        const q = ok(qx, qz, lane), r = lane ? (q >= 0 ? 0 : 9) : q === 2 ? 0 : q === 0 ? 1 : 9;
         if (r < best) { best = r; x = qx; z = qz; }
       }
       if (!o.length || Math.hypot(x - o[o.length - 2], z - o[o.length - 1]) > 0.3) o.push(x, z);
@@ -508,11 +510,11 @@ function* walkOkGen(G, k, pts, ok, lit, lane, warm) {
     outer: for (let i = 2; i < pts.length; i += 2) {
       const ax = pts[i - 2], az = pts[i - 1], L = Math.hypot(pts[i] - ax, pts[i + 1] - az), n = Math.max(1, Math.ceil(L / HOME_STEP));
       for (let t = i === 2 ? 0 : 1; t <= n; t++) {
-        if (sc && (sc & 1) === 0) yield;
+        if ((sc & 1) === 0) yield;
         sc++;
         const x = ax + (pts[i] - ax) * t / n, z = az + (pts[i + 1] - az) * t / n;
-        if (warm) while (!warm(x, z)) yield;
-        const q = ok(x, z);
+        if (warm) while (!warm(x, z, lane)) yield;
+        const q = ok(x, z, lane);
         if (q === -2) { v = false; break outer; }
         if (q === -1) { roof += L / n; if (roof > HOME_ROOF) { v = false; break outer; } continue; }
         roof = 0;
@@ -537,10 +539,21 @@ export function* homeSearch(graph, x, z, hk, ok, lit, warm, goal) {
   // the nearest points of the HOME_SNAP_N nearest walkable edges within HOME_SNAP, with the walker's side of each (relative to u to v)
   // Gather destination lanes in the same pass. Two uninterrupted scans used to run
   // before the first search yield, even when the graph index was already warm.
+  // Riders exiting in the same 256 m cell reuse an ordered shortlist. A long
+  // edge can be snapped near its end even when its centre is beyond HOME_MAX.
+  // Publish only a complete scan. Other searches may run between yields.
+  const cx = Math.floor(x / 256), cz = Math.floor(z / 256), cell = cx + ',' + cz;
+  const cached = G.nearby.get(cell), edges = cached || G.E, nearby = cached || [];
   const cand = [], goals = new Set();
-  for (let j = 0; j < G.E.length; j++) {
+  for (let j = 0; j < edges.length; j++) {
     if (j && j % HOME_BATCH === 0) yield;
-    const e = G.E[j], ax = Math.abs(e.mx - x), az = Math.abs(e.mz - z);
+    const e = edges[j], mx = e.mx, mz = e.mz;
+    if (!cached) {
+      const limit = 128 + Math.max(HOME_MAX, e.L / 2 + HOME_SNAP);
+      if (Math.abs(mx - (cx * 256 + 128)) > limit || Math.abs(mz - (cz * 256 + 128)) > limit) continue;
+      nearby.push(e);
+    }
+    const ax = Math.abs(mx - x), az = Math.abs(mz - z);
     if (e.c >= HOME_CLASS && ax <= HOME_MAX && az <= HOME_MAX) {
       const dist = Math.hypot(ax, az);
       if (dist >= HOME_MIN && dist <= HOME_MAX) goals.add(e);
@@ -554,6 +567,10 @@ export function* homeSearch(graph, x, z, hk, ok, lit, warm, goal) {
       if (d < bd) { bd = d; b = [d, e, i >> 1, t, (-dz * (x - P[i]) + dx * (z - P[i + 1])) >= 0 ? 1 : -1]; }
     }
     if (b) cand.push(b);
+  }
+  if (!cached && !G.nearby.has(cell)) {
+    if (G.nearby.size >= 8) G.nearby.delete(G.nearby.keys().next().value);
+    G.nearby.set(cell, nearby);
   }
   if (!cand.length) return null;
   cand.sort((p, q) => p[0] - q[0]);
@@ -589,11 +606,19 @@ export function* homeSearch(graph, x, z, hk, ok, lit, warm, goal) {
       if (e2 === e && nb.length > 1) continue;
       const dir2 = e2.u === node ? 1 : -1;
       for (const s2 of [s, -s]) {
-        const l2 = yield* offLineGen(G, e2, dir2, s2, ok, warm), k2 = skey(e2, dir2, s2), lk = [ex, ez, l2[0], l2[1]], c2 = c + Math.hypot(lk[2] - ex, lk[3] - ez);
+        // The junction crossing adds nonnegative distance. Avoid probing it
+        // if even a zero-length crossing cannot improve this directed side.
+        const k2 = skey(e2, dir2, s2), destination = goals.has(e2);
+        if (destination ? found.some(f => f[1] === e2) : cost.get(k2) <= c + e2.L) continue;
+        if (G.line.get('w' + k2) === false) continue;
+        const l2 = yield* offLineGen(G, e2, dir2, s2, ok, warm);
+        const c2 = c + Math.hypot(l2[0] - ex, l2[1] - ez);
+        if (!destination && cost.get(k2) <= c2 + e2.L) continue;
+        const lk = [ex, ez, l2[0], l2[1]];
         yield;
         if (!(yield* walkOkGen(G, 'l' + k + ':' + k2, lk, ok, lit, false, warm))) continue;
         if (!(yield* walkOkGen(G, 'w' + k2, l2, ok, lit, e2.c >= HOME_CLASS, warm))) continue;
-        if (goals.has(e2)) { if (!found.some(f => f[1] === e2)) found.push([k, e2, dir2, s2, 0]); continue; }
+        if (destination) { found.push([k, e2, dir2, s2, 0]); continue; }
         go(e2, dir2, s2, c2 + e2.L, k);
       }
     }
@@ -669,20 +694,22 @@ function homeward(stats) {
     // out of view, else on along the lanes (homeOn); after HOME_T s hidden once out of view; done ones go to the pool
     frame(now, ctx, pool, walkers) {
       if (now !== hmNow) { hmNow = now; hmLeft = HOME_MS; }
-      const t0 = performance.now();
-      while (Q.length && performance.now() - t0 < hmLeft) {
-        const q = Q[0], r = q.it.next();
-        if (!r.done) continue;
-        Q.shift();
-        const wi = walkers.findIndex(w => w.a === q.a), w = r.value;
-        if (wi < 0) { stats.homeLate = (stats.homeLate || 0) + 1; continue; }
-        if (!w || w.pts.length < 4) { stats.homeNo = (stats.homeNo || 0) + 1; continue; }
-        const a = q.a; walkers.splice(wi, 1);
-        Object.assign(a, { pts: [a.x, a.z, ...w.pts], vi: 1, d: 1, ch: null, pCh: null, _g: 0, _tv: -1 });
-        L.push({ a, t: now, w, hk: q.hk, x0: a.x, z0: a.z, on: 0 }); stats.home = (stats.home || 0) + 1;
+      if (Q.length && hmLeft > 0) {
+        const t0 = performance.now();
+        while (Q.length && performance.now() - t0 < hmLeft) {
+          const q = Q[0], r = q.it.next();
+          if (!r.done) continue;
+          Q.shift();
+          const wi = walkers.findIndex(w => w.a === q.a), w = r.value;
+          if (wi < 0) { stats.homeLate = (stats.homeLate || 0) + 1; continue; }
+          if (!w || w.pts.length < 4) { stats.homeNo = (stats.homeNo || 0) + 1; continue; }
+          const a = q.a; walkers.splice(wi, 1);
+          Object.assign(a, { pts: [a.x, a.z, ...w.pts], vi: 1, d: 1, ch: null, pCh: null, _g: 0, _tv: -1 });
+          L.push({ a, t: now, w, hk: q.hk, x0: a.x, z0: a.z, on: 0 }); stats.home = (stats.home || 0) + 1;
+        }
+        // homeMsMax: the longest search slice of a frame (one state can run over the budget)
+        const dt = performance.now() - t0; hmLeft = Math.max(0, hmLeft - dt); if (dt > (stats.homeMsMax || 0)) stats.homeMsMax = dt;
       }
-      // homeMsMax: the longest search slice of a frame (one state can run over the budget)
-      const dt = performance.now() - t0; hmLeft = Math.max(0, hmLeft - dt); if (dt > (stats.homeMsMax || 0)) stats.homeMsMax = dt;
       // searches whose walker is gone (hidden, or dropped by the npc manager)
       for (let i = Q.length - 1; i >= 0; i--) if (!walkers.some(w => w.a === Q[i].a)) { Q.splice(i, 1); stats.homeLate = (stats.homeLate || 0) + 1; }
       for (let i = L.length - 1; i >= 0; i--) {
@@ -702,6 +729,22 @@ function homeward(stats) {
 // A flow handed an empty list is leaving the area. It must release
 // everyone, even when the other flow already has a full roster.
 const noCrowd = new Set();
+const idle = q => !q.ab && !q.ch?.sky && !q.st && !q._rd && !(q.wt > 0);
+// A turn of the camera should not move the passer-by at your shoulder
+// to a distant exit. Protect a short walking radius (estimated metres)
+// when casting a background passenger, never on a real boarding or return.
+function backgroundWalker(crowd, ctx) {
+  let pick, best = 16 * 16, shopping = 0;
+  for (const q of crowd || []) {
+    if (!idle(q)) continue;
+    // 적은 정원에서는 시장 보행자 세 명까지 먼 출구로 빌려 보내지 않는다.
+    // 정류장과 계단 앞의 실제 승하차, 기존 승객의 복귀는 그대로 둔다.
+    if (q.marketWalk && crowd.length<=7 && q.ch?.c===6 && ++shopping<=3) continue;
+    const d = (q.x - ctx.px) ** 2 + (q.z - ctx.pz) ** 2;
+    if (d > best && ctx.unseen(q.x, q.z)) { pick = q; best = d; }
+  }
+  return pick;
+}
 const roster = (crowd, ctx) => crowd?.length ? ctx?.liveCrowd || new Set(crowd) : noCrowd;
 const RIDE_R = 14, RIDE_MAX = 6, RIDE_OUT = 0.7, RIDE_NEAR = 160, RIDE_WALK = 1.3, BOARD_S = 2.6, RIDE_HOLD = 25;
 // Freeze the destination when the passenger boards. Population-clock and
@@ -812,6 +855,7 @@ export function createBusRiders(opt = {}) {
     calls.delete(ag);
   }
   function frame(dt, now, agents, crowd, ctx0) {
+    if (agents.length === 0 && !calls.size && !pool.length && !walkers.length && !hw.L.length && !hw.Q.length) return;
     const ctx = withEnv(ctx0, api.env);
     const live = roster(crowd, api.env);
     hw.cap = Math.max(2, Math.round((crowd?.length || 0) * HOME_CAP));
@@ -839,7 +883,7 @@ export function createBusRiders(opt = {}) {
         const door = [m[4] + fx * fo + rx * out, m[6] + fz * fo + rz * out], rear = [m[4] + fx * ro + rx * (1.25 + 0.3), m[6] + fz * ro + rz * (1.25 + 0.3)];
         c = { t0: now, spawn: ag.spawnN, door: ag.doorAt, board: [], alight: [], nb: 0, na: 0, near: 0, q: 0, qd: -1 };
         // boarders: idle citizens near the front door, queue first, then nearest
-        const near = (crowd || []).filter(a => !a.ab && !a.st && !(a.wt > 99 && a.activity !== 'commute_transit') && !a._rd && Math.hypot(a.x - door[0], a.z - door[1]) < RIDE_R)
+        const near = (crowd || []).filter(a => !a.ab && !a.ch?.sky && !a.st && !(a.wt > 99 && a.activity !== 'commute_transit') && !a._rd && Math.hypot(a.x - door[0], a.z - door[1]) < RIDE_R)
           .sort((a, b) => (b.activity === 'commute_transit') - (a.activity === 'commute_transit') || Math.hypot(a.x - door[0], a.z - door[1]) - Math.hypot(b.x - door[0], b.z - door[1]));
         c.near = near.length; c.q = near.filter(a => a.activity === 'commute_transit').length;
         for (const q of crowd || []) if (q.activity === 'commute_transit' && !q._rd) { const d = Math.hypot(q.x - door[0], q.z - door[1]); if (c.qd < 0 || d < c.qd) c.qd = Math.round(d); }
@@ -858,7 +902,7 @@ export function createBusRiders(opt = {}) {
         for (let k = 0; k < Math.max(na, exits.length); k++) {
           const passenger = exits[k], g = passenger?.goal;
           let a = passenger?.a;
-          if (!a) a = (crowd || []).find(q => !q.ab && !q.st && !q._rd && !(q.wt > 0) && ctx.unseen(q.x, q.z));
+          if (!a) a = backgroundWalker(crowd, ctx);
           if (!a) break;
           save(a); a._rd = 2; a.ab = 1; a.st = 0;
           const p1 = [rear[0] + rx * 2.2, rear[1] + rz * 2.2];
@@ -981,11 +1025,25 @@ export const metroUpRate = (h, wkEnd) => (!wkEnd && h >= 17.5 && h < METRO_EVE ?
 // 다름(일반적인 운행 시간을 어림한 추정). 그 밖에는 출입구가 닫혀(셔터) 아무도 드나들지 않음
 export const METRO_HOURS = { down: [5.25, 24], up: [5.6, 24.75] };
 export const metroOpen = (h, way, late = 0) => { if (!Number.isFinite(h)) return 1; const [a, b] = METRO_HOURS[way], x = h < 3 ? h + 24 : h; return x >= a && x < Math.max(b, late) ? 1 : 0; };
+// Seoul exits come up in waves: a train empties at the platform and its passengers reach the street some 35 s later (stairs and
+// gates), most within the first minute. Headways follow app-ext/subway.js metroSchedule (3 min at the weekday peaks, 5.5 off
+// peak, 7 weekends, 8 to 9 late). Two trains (one each way) per station, phases hashed from a 400 m cell so the exits of one
+// station mostly share them; a quarter of the people coming up is steady (transfers, slow walkers). Shape and delay estimated.
+export const PULSE = { delay: 35, span: 60, steady: .25 };
+export const seoulHeadway = (h, wkEnd) => { const x = ((h % 24) + 24) % 24; if (!wkEnd && ((x >= 7.5 && x < 9) || (x >= 18 && x < 20))) return 3; if (x < 7 || x >= 22.5) return wkEnd ? 9 : 8; return wkEnd ? 7 : 5.5; };
+export function metroPulse(m, now, h, wkEnd) {
+  const H = seoulHeadway(h, wkEnd) * 60, hk = (Math.imul(Math.floor(m.mx / 400), 0x9e3779b1) ^ Math.imul(Math.floor(m.mz / 400), 0x85ebca6b)) >>> 0, pk = 2 * H / PULSE.span;
+  let f = 0;
+  for (let s = 0; s < 2; s++) { const ph = ((hk >>> (s * 11)) & 2047) / 2048 * H, age = ((now + ph) % H + H) % H - PULSE.delay; if (age >= 0 && age < PULSE.span) f += pk * (1 - age / PULSE.span); }
+  return PULSE.steady + (1 - PULSE.steady) * f / 2;
+}
 // opt.rate(m, ctx) -> [up, down] people a minute for one entrance (station doors after a train, createStationFlow below); default metroRate
 export function createMetroFlow(opt = {}) {
   const acc = new Map(), pool = [], walkers = [], downs = [];
   const stats = { up: 0, down: 0, entrances: 0 }, hw = homeward(stats);
   function frame(dt, now, mx, crowd, ctx0) {
+    // An unloaded entrance can still have passengers coming or going. Drain them first.
+    if (!mx?.length && !pool.length && !walkers.length && !downs.length && !hw.L.length && !hw.Q.length) { stats.entrances = 0; return; }
     const ctx = withEnv(ctx0, api.env), live = roster(crowd, api.env);
     hw.cap = Math.max(2, Math.round((crowd?.length || 0) * HOME_CAP));
     for (const L of [pool, walkers, downs, hw.L]) for (let i = L.length - 1; i >= 0; i--) if (!live.has(L[i].a)) { restoreRb(L[i].a); L.splice(i, 1); }
@@ -998,12 +1056,14 @@ export function createMetroFlow(opt = {}) {
       const hk = (Math.imul(Math.round(m.x * 10), 0x9e3779b1) ^ Math.imul(Math.round(m.z * 10), 0x85ebca6b)) >>> 0;
       // start phases hashed from the place (reproducible), each way in [0, 1)
       const t = (acc.get(k) || [(hk & 1023) / 1024, ((hk >>> 10) & 1023) / 1024])
-        .map((v, i) => v + (opt.rate ? opt.rate(m, ctx)[i] / 60 : (i ? r0 : rU) * metroEvent(m) * (opt.k || 1)) * dt);
+        .map((v, i) => v + (opt.rate ? opt.rate(m, ctx)[i] / 60 : (i ? r0 : rU * (opt.pulse ? metroPulse(m, now, ctx.h, ctx.wkEnd) : 1)) * metroEvent(m) * (opt.k || 1)) * dt);
       // up: from 1.2 m inside the canopy (top of the stairs) out of the mouth, then 12 to 18 m along the pavement
       if (t[0] >= 1) {
         t[0] -= 1;
         let a = pool.shift()?.a;
-        if (!a) a = (crowd || []).find(q => !q.ab && !q.st && !q._rd && !(q.wt > 0) && ctx.unseen(q.x, q.z));
+        if (!a) a = backgroundWalker(crowd, ctx);
+        // a train wave can outrun the people free to borrow: keep up to 4 waiting for the next free one (Seoul pulse only)
+        if (!a && opt.pulse) t[0] = Math.min(t[0] + 1, 4);
         if (a) {
           saveRb(a);
           const h = (stats.up * 2654435761) >>> 0, L = 12 + (h % 7), x0 = m.mx + fx * -1.2, z0 = m.mz + fz * -1.2, x1 = m.mx + fx * 3, z1 = m.mz + fz * 3;
@@ -1018,11 +1078,11 @@ export function createMetroFlow(opt = {}) {
       // down: an idle passer-by within 12 m walks into the mouth (hidden 1 m inside, at the top of the stairs); with none, a borrowed
       // citizen starts 12 to 18 m out on the pavement where nobody sees it appear and walks in
       if (t[1] >= 1) {
-        let a = (crowd || []).filter(q => !q.ab && !q.st && !q._rd && !(q.wt > 0) && Math.hypot(q.x - m.mx, q.z - m.mz) < 12)
+        let a = (crowd || []).filter(q => idle(q) && Math.hypot(q.x - m.mx, q.z - m.mz) < 12)
           .sort((p, q) => Math.hypot(p.x - m.mx, p.z - m.mz) - Math.hypot(q.x - m.mx, q.z - m.mz))[0];
         const h = (stats.down * 2246822519 + 7) >>> 0, L = 12 + (h % 7), sx = m.mx + fx * (3 + L), sz = m.mz + fz * (3 + L);
         if (!a && ctx.unseen(sx, sz)) {
-          a = pool.shift()?.a || (crowd || []).find(q => !q.ab && !q.st && !q._rd && !(q.wt > 0) && ctx.unseen(q.x, q.z));
+          a = pool.shift()?.a || backgroundWalker(crowd, ctx);
           if (a) { saveRb(a); Object.assign(a, { x: sx, z: sz, y: null, ab: 0, wt: 0, _tv: -1, yaw: m.yaw }); }
         }
         if (a) { t[1] -= 1; saveRb(a); a._rd = 5; a.st = { x: m.mx - fx * 1, z: m.mz - fz * 1, y: m.y, yaw: m.yaw, s: 1, h: 1 }; a.wt = 25; downs.push({ a, t: now }); }
@@ -1073,8 +1133,8 @@ export const TERM_NEAR = 170, TERM_MAX = 2, TERM_QMAX = 10, TERM_BOARD = 18, TER
 export function createTerminalFlow() {
   const Q = new Map(), pool = [], walkers = [], seenArr = new Map();
   const stats = { bays: 0, joined: 0, boarded: 0, alighted: 0, maxQueue: 0, departures: [] };
-  const idle = q => !q.ab && !q.st && !q._rd && !(q.wt > 0);
   function frame(dt, now, tb, crowd, ctx) {
+    if (!tb?.length && !Q.size && !pool.length && !walkers.length) return;
     const live = roster(crowd, ctx);
     // (an alighting walker has no citizen until its turn: a null a is kept)
     for (const L of [pool, walkers]) for (let i = L.length - 1; i >= 0; i--) if (L[i].a && !live.has(L[i].a)) { restoreRb(L[i].a); L.splice(i, 1); }
@@ -1107,7 +1167,7 @@ export function createTerminalFlow() {
         let a = (crowd || []).filter(v => idle(v) && Math.hypot(v.x - b.x, v.z - b.z) < 30).sort((u, v) => Math.hypot(u.x - b.x, u.z - b.z) - Math.hypot(v.x - b.x, v.z - b.z))[0];
         const sx = b.x - b.fx * 20, sz = b.z - b.fz * 20;
         if (!a && ctx.unseen(sx, sz)) {
-          a = pool.shift()?.a || (crowd || []).find(v => idle(v) && ctx.unseen(v.x, v.z));
+          a = pool.shift()?.a || backgroundWalker(crowd, ctx);
           if (a) { saveRb(a); Object.assign(a, { x: sx, z: sz, y: null, ab: 0, wt: 0, _tv: -1, yaw }); }
         }
         if (a) { saveRb(a); a._rd = 6; q.line.push(a); stats.joined++; }
@@ -1147,7 +1207,7 @@ export function createTerminalFlow() {
       if (!w.a) {
         if (now < w.at) continue;
         const b = w.b; if (!nearSet.has(b)) { walkers.splice(i, 1); continue; }
-        const a = pool.shift()?.a || (crowd || []).find(v => idle(v) && ctx.unseen(v.x, v.z));
+        const a = pool.shift()?.a || backgroundWalker(crowd, ctx);
         if (!a) { walkers.splice(i, 1); continue; }
         saveRb(a);
         const x0 = b.dx === b.dx ? b.dx : b.x, z0 = b.dz === b.dz ? b.dz : b.z;
@@ -1179,11 +1239,14 @@ export function createTerminalFlow() {
 // Same borrowing as the bus riders (saveRb / restoreRb). Estimated behaviour (no ridership or stop-level demand data).
 export const WAIT_NEAR = 140, WAIT_SH = 5, WAIT_MAX = 4, WAIT_PEAK = 4, WAIT_DOOR = 16, WAIT_LONG = 240, WAIT_HOLD = 60, WAIT_HOLDBUS = 8;
 // ev: 행사 인파 배율(evCrowd, 경기 끝나고 가까운 정류장에 줄이 길어짐, 추정), 줄은 여전히 WAIT_MAX까지
-export const waitTarget = (h, hk, we = false, ev = 1) => Math.min(WAIT_MAX, Math.floor(WAIT_PEAK * pedDensity(h, we) * ev * (0.6 + (hk % 5) * 0.2) + ((hk >>> 5) % 10) / 10));
-export function createShelterWait(riders) {
+// Seoul city buses: about 4.4 million boardings a day over some 11,000 stops (Seoul bus statistics, rounded), so a stop takes on
+// roughly 400 a day, 25 to 40 an hour at the commute peaks; with several routes calling every few minutes about 3 to 6 people wait
+// at once, more at the trunk stops. WAIT_SEOUL: [peak, cap]; estimated
+export const WAIT_SEOUL = [6, 7];
+export const waitTarget = (h, hk, we = false, ev = 1, pk = WAIT_PEAK, mx = WAIT_MAX) => Math.min(mx, Math.floor(pk * pedDensity(h, we) * ev * (0.6 + (hk % 5) * 0.2) + ((hk >>> 5) % 10) / 10));
+export function createShelterWait(riders, opt = {}) {
   const S = new Map(), pool = [], walkers = [], calls = new Map();
   const stats = { shelters: 0, joined: 0, boarded: 0, gaveUp: 0, maxWait: 0, calls: 0, perCall: [] };
-  const idle = q => !q.ab && !q.st && !q._rd && !(q.wt > 0);
   const hash = (x, z) => (Math.imul(Math.round(x * 2), 0x9e3779b1) ^ Math.imul(Math.round(z * 2), 0x85ebca6b)) >>> 0;
   let tick = 0;
   function release(a) { a._bus = null; restoreRb(a); }
@@ -1198,6 +1261,11 @@ export function createShelterWait(riders) {
     calls.delete(ag);
   }
   function frame(dt, now, h, shelters, agents, crowd, ctx) {
+    if (!shelters?.length && !agents?.length && !S.size && !calls.size && !pool.length && !walkers.length) {
+      // An empty scene still advances the one-second refresh cadence.
+      if ((tick -= dt) <= 0) { tick = 1; stats.shelters = 0; }
+      return;
+    }
     const live = roster(crowd, ctx);
     for (const L of [pool, walkers]) for (let i = L.length - 1; i >= 0; i--) if (!live.has(L[i].a)) { restoreRb(L[i].a); L.splice(i, 1); }
     for (const q of S.values()) for (let i = q.line.length - 1; i >= 0; i--) if (!live.has(q.line[i])) { release(q.line[i]); q.line.splice(i, 1); }
@@ -1210,7 +1278,7 @@ export function createShelterWait(riders) {
         if (S.has(k)) continue;
         const tl = Math.hypot(s.tx, s.tz) || 1, ux = s.tx / tl, uz = s.tz / tl, nx = -uz, nz = ux, hk = hash(s.x, s.z);
         // stand spots: along the shelter (or around the pole, 2.3 m back along the road, 0.9 m toward it), on the pavement if one is
-        const base = s.k === 2 ? [[-2.3, -0.2], [-3.4, -0.2], [-1.2, -0.2], [-4.5, -0.2]] : s.k === 1 ? [[-1, -0.2], [1, -0.2], [0, 0.3], [-2.2, -0.4]] : [[-2.4, -0.3], [-0.8, -0.3], [0.8, -0.3], [2.4, -0.3]];
+        const base = s.k === 2 ? [[-2.3, -0.2], [-3.4, -0.2], [-1.2, -0.2], [-4.5, -0.2]] : s.k === 1 ? [[-1, -0.2], [1, -0.2], [0, 0.3], [-2.2, -0.4]] : [[-2.4, -0.3], [-0.8, -0.3], [0.8, -0.3], [2.4, -0.3]].concat(opt.seoul ? [[-3.8, -0.6], [3.8, -0.6], [-1.6, -1.1], [1.6, -1.1]] : []); // Seoul: past the ends and toward the kerb when it fills
         const slots = base.map(([u, v]) => { for (const dv of [0, 0.5, -0.5]) { const x = s.x + ux * u + nx * (v + dv), z = s.z + uz * u + nz * (v + dv); if (!ctx.ok || ctx.ok(x, z)) return [x, z]; } return [s.x + ux * u + nx * v, s.z + uz * u + nz * v]; });
         S.set(k, { x: s.x, z: s.z, ux, uz, nx, nz, hk, slots, line: [], t: 2 + hk % 4, yaw: Math.atan2(-nx, -nz) });
       }
@@ -1218,13 +1286,13 @@ export function createShelterWait(riders) {
       stats.shelters = keep.size;
     }
     for (const q of S.values()) {
-      const want = waitTarget(h, q.hk, !!ctx.we, evCrowd(q.x, q.z));
+      const want = opt.seoul ? waitTarget(h, q.hk, !!ctx.we, evCrowd(q.x, q.z), WAIT_SEOUL[0], WAIT_SEOUL[1]) : waitTarget(h, q.hk, !!ctx.we, evCrowd(q.x, q.z));
       if ((q.t -= dt) <= 0 && q.line.length < want) {
         q.t = 5 + (q.hk + stats.joined) % 5;
         let a = (crowd || []).filter(v => idle(v) && Math.hypot(v.x - q.x, v.z - q.z) < 35).sort((u, v) => Math.hypot(u.x - q.x, u.z - q.z) - Math.hypot(v.x - q.x, v.z - q.z))[0];
         const sd = (q.hk + stats.joined) & 1 ? 1 : -1, sx = q.x + q.ux * 18 * sd + q.nx * 0.2, sz = q.z + q.uz * 18 * sd + q.nz * 0.2;
         if (!a && ctx.unseen(sx, sz)) {
-          a = pool.shift()?.a || (crowd || []).find(v => idle(v) && ctx.unseen(v.x, v.z));
+          a = pool.shift()?.a || backgroundWalker(crowd, ctx);
           if (a) { saveRb(a); Object.assign(a, { x: sx, z: sz, y: null, ab: 0, wt: 0, _tv: -1, yaw: Math.atan2(-q.ux * sd, -q.uz * sd) }); }
         }
         if (a) { saveRb(a); a._rd = 10; a._wt0 = now; a._wh = (Math.imul(a.hs0 | 0, 0x27d4eb2d) ^ stats.joined) >>> 0; q.line.push(a); stats.joined++; }
@@ -1235,7 +1303,7 @@ export function createShelterWait(riders) {
     for (const [ag,c] of calls) if (!busInService(ag, c.spawn) || ag.doorAt !== c.at || !agents?.includes(ag)) close(ag,c);
     // a regional bus standing at a shelter takes on its riders through the front door
     for (const ag of agents || []) {
-      const m = ag.motion, dw = ag.isBus && busInService(ag, ag.spawnN) && ag.edge?.kr && m[2] > 0 && ag._dw > 0;
+      const m = ag.motion, dw = ag.isBus && busInService(ag, ag.spawnN) && ag.edge && !ag.edge.kr === !!opt.seoul && m[2] > 0 && ag._dw > 0;
       let c = calls.get(ag);
       if (!dw) { if (c) close(ag,c); continue; }
       if (!c) {
@@ -1267,6 +1335,9 @@ export function createShelterWait(riders) {
       }
     }
     // everyone waiting stands in a spot under the shelter; a long wait ends in a walk off along the pavement
+    // 버스가 정류장에 서 있으면 타지 않을 사람도 그 버스(앞문) 쪽을 본다 (번호를 확인하는 눈길)
+    const atQ = new Map();
+    for (const c of calls.values()) if (c.q) atQ.set(c.q, c.door);
     for (const q of S.values()) {
       let k = 0;
       for (let i = q.line.length - 1; i >= 0; i--) {
@@ -1278,7 +1349,17 @@ export function createShelterWait(riders) {
           walkers.push({ a, t: now, end: [x2, z2] });
         }
       }
-      for (const a of q.line) { if (a._rd !== 10) continue; const [x, z] = q.slots[k++ % q.slots.length]; a.st = { x, z, y: a.y, yaw: q.yaw, s: 1 }; a.wt = 60; }
+      // 기다리는 사람은 차도를 똑바로 보며 줄 맞춰 서지 않는다: 열에 일곱은 버스가 오는 쪽(우측 통행이라 차도를 보고 왼쪽)으로 20~60도 돌아서고,
+      // 나머지는 앞이나 조금 오른쪽을 본다. 자리도 사람마다 길 따라 +-15 cm, 차도 쪽으로 +-10 cm 어긋난다 (각도와 폭은 추정)
+      for (const a of q.line) {
+        if (a._rd !== 10) continue;
+        const [x0, z0] = q.slots[k++ % q.slots.length], h = Math.imul(a._wh ^ a._wh >>> 16, 0x45d9f3b) >>> 0, j = (h >>> 3) % 100 / 100, du = ((h >>> 10) % 31 - 15) / 100, dn = ((h >>> 15) % 21 - 10) / 100;
+        const x = x0 + q.ux * du + q.nx * dn, z = z0 + q.uz * du + q.nz * dn, ok = !ctx.ok || ctx.ok(x, z);
+        if (a.st?.qk !== q || a.st.x !== (ok ? x : x0)) a.st = { x: ok ? x : x0, z: ok ? z : z0, y: a.y, yaw: q.yaw + (j < .7 ? .35 + .7 * j : -.35 + .5 * j), s: 1, qk: q };
+        const door = atQ.get(q), y0 = q.yaw + (j < .7 ? .35 + .7 * j : -.35 + .5 * j);
+        a.st.yaw = door ? Math.atan2(door[0] - a.st.x, door[1] - a.st.z) : y0;
+        a.wt = 60;
+      }
     }
     for (let i = walkers.length - 1; i >= 0; i--) { const w = walkers[i], a = w.a; if (Math.hypot(a.x - w.end[0], a.z - w.end[1]) < 0.8 || now - w.t > 30) { a.ab = 1; walkers.splice(i, 1); pool.push({ a, t: now }); } }
     for (let i = pool.length - 1; i >= 0; i--) { const p = pool[i], r = p.a._rb; if (now - p.t > WAIT_HOLD && (!r || ctx.unseen(r.x, r.z))) { restoreRb(p.a); pool.splice(i, 1); } }

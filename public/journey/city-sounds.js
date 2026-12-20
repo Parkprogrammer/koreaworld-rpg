@@ -21,7 +21,13 @@ export function createCitySounds({ P, st, toXZ, game = () => globalThis.window?.
   // 자동 재생 막힘: 저장된 켜짐으로 시작했으면 첫 클릭,키에서 문맥을 깨움
   const wake = () => { if (ctx?.state === 'suspended') ctx.resume?.().catch?.(() => {}); };
   const drop = () => { for (const s of srcs) { try { s.stop(); } catch {} s.disconnect(); } for (const g of Object.values(gains)) g.disconnect(); srcs = []; gains = {}; city = null; want = null; todo = []; };
-  const ramp = (p, v) => p.setTargetAtTime(v, ctx.currentTime, TAU);
+  // 페이드 중인 현재 값 대신 마지막 목표와 비교한다. 새 도시의 노드는 새 목표를 받는다.
+  const targets = new WeakMap();
+  function ramp(p, v) {
+    if (targets.get(p) === v) return;
+    p.setTargetAtTime(v, ctx.currentTime, TAU);
+    targets.set(p, v);
+  }
   function tick() {
     if (!ensure()) return;
     const g = game(), mode = st?.mode || 'walk', alt = mode === 'fly' ? (P.y || 0) - (g?.heightAt?.(P.x, P.z) ?? 0) : 0;
@@ -47,7 +53,8 @@ export function createCitySounds({ P, st, toXZ, game = () => globalThis.window?.
     }
     if (!mix.city) want = null;
     for (const k of LAYERS) if (gains[k]) ramp(gains[k].gain, mix.gains[k]);
-    ramp(master.gain, on && !hidden && city ? MAX_VOL * mix.level : 0);
+    const outside = g?.interact?.inside ? .22 : 1;
+    ramp(master.gain, on && !hidden && city ? MAX_VOL * mix.level * outside : 0);
     // 꺼짐: 다 줄면 멈추고 시계도 멈춤
     if (!on && (idle += TICK_MS) > 3e3) { drop(); clearInterval(timer); timer = 0; }
   }

@@ -1,5 +1,45 @@
-import { canInvite, nextPromise, promiseState } from './citizen-promise.js';
+import { canInvite, canWave, nextPromise, promiseState } from './citizen-promise.js';
 import { reunion, sawGreeting, pendingNewsReply } from './citizen-memory.js';
+
+// Only a scripted exchange can open a second conversation. A later
+// answer closes the thread, even while the original note is still saved.
+export function previousCheckIn(memories, now) {
+  const m = memories.findLast(e => e.tags?.[0] === 'p' && e.tags[1] === 'checkIn');
+  if (!m || !(m.timestamp <= now - 60000 && m.timestamp > now - 7 * 86400000) ||
+      !['text','here'].includes(m.tags[2]) || !['f','nb'].includes(m.tags[3])) return;
+  return m;
+}
+
+export function checkInLines(m) {
+  if (m.ask) return [m.ask,m.reply,m.role === 'f' ? '어, 여기서 다 보네!' : '오랜만에 뵙네요. 안녕하세요!'];
+  const [, ,how,role,activity] = m.tags, friend = role === 'f';
+  if (how === 'here') return friend ?
+    ['그날은 내 얘기만 했네. 넌 오늘 어땠어?', null, '지난번엔 얘기하다 시간 가는 줄 몰랐어.'] :
+    ['저번에 인사만 하고 헤어졌죠. 오늘은 어떠셨어요?', null, '지난번에 먼저 말 걸어 주셔서 참 반가웠어요.'];
+  // The only context kept from the text is a broad activity. Never
+  // expose a private address, a route or any words the player typed.
+  const reply = activity === 'work_focus' ? (friend ?
+    '한창 집중하던 참이었어. 화면에 네 이름이 뜨니까 좋더라.' :
+    '한창 집중하던 참이었는데 문자 보고 잠깐 웃었어요.') :
+    activity === 'commute_transit' ? (friend ?
+    '이동 중이었어. 그 문자 덕분에 가는 길이 덜 심심했어.' :
+    '이동 중이었어요. 안부 문자 덕분에 가는 길이 덜 심심했어요.') :
+    activity === 'home_rest' ? (friend ?
+    '집에 있었어. 반가워서 두 번이나 읽었다니까.' :
+    '집에서 쉬고 있었어요. 반가워서 두 번이나 읽었어요.') :
+    friend ? '뭐 하던 때더라? 네 이름이 떠서 반가웠던 건 기억나.' :
+    '뭘 하고 있었는지는 가물가물한데 안부 물어 주셔서 참 고마웠어요.';
+  return friend ?
+    ['내 문자 받았을 때 뭐 하고 있었어?', reply, '문자로 얘기하다 얼굴 보니까 더 좋네!'] :
+    ['그때 제 문자 받으셨을 때 뭐 하고 계셨어요?', reply, '문자 주셨죠? 이렇게 뵈니 더 반가워요.'];
+}
+
+// Baked homes include both the floor and the building type. Census and
+// regional anchors can still have a plain neighbourhood label.
+export function homeWords(n) {
+  const hl = n.anchors?.home?.label, split = typeof hl==='string' && hl.match(/^(.+) (\d+층 .+)$/);
+  return split ? {hl:split[1],housing_type:split[2]} : {hl,housing_type:n.housing_type};
+}
 // Presentation only. No raw player utterance becomes a rumour.
 export function memoryLine(news) {
   if (!news) return '';
@@ -135,6 +175,12 @@ export function streetPromise(q, activity) {
     if (activity === 'errand_shop') return '볼일 보러 나왔다가 딱 만났네요! 오늘도?';
   }
   return q.phase === 'kept' ? '오늘도 파이팅! 우리 인사 잊지 않았죠?' : '오늘도? 우리 인사 기억나세요?';
+}
+
+// Candidate only. Losing the street bubble must not spend the day's greeting.
+export function promiseWelcome(q, place, at, activity) {
+  if (canWave(q,place,at))
+    return {line:streetPromise(q,activity), event:{type:'promise',action:'wave',place}};
 }
 
 // Recognise only complete replies. Questions about a plan never advance it.

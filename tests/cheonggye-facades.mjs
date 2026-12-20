@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
+import { MeshStandardMaterial, ShaderLib } from 'three';
+import { prepareLandmarkMaterial } from '../src/surface-highlights.js';
 import { NodeIO } from '@gltf-transform/core';
 import { KHRMeshQuantization } from '@gltf-transform/extensions';
 import { decodeChunk } from '../src/chunk-decode.js';
@@ -36,6 +38,35 @@ for (const [id, chunk, height, n] of [
   const root = (await io.readBinary(bytes)).getRoot();
   assert.equal(root.listTextures().length, 0);
   assert.equal(root.listMaterials().filter(m => m.getEmissiveFactor()[0] > 0).length, 1);
+  if (id === 'youngpoong-jonggak') {
+    const surfaces = new Map();
+    for (const mesh of root.listMeshes()) for (const p of mesh.listPrimitives()) {
+      const material = p.getMaterial(), uv = p.getAttribute('TEXCOORD_0');
+      assert.equal(uv.getCount(), p.getAttribute('POSITION').getCount());
+      assert.ok(uv.getNormalized());
+      const shader = { fragmentShader: ShaderLib.standard.fragmentShader };
+      const m = new MeshStandardMaterial({ name: material.getName() });
+      prepareLandmarkMaterial(m);
+      m.onBeforeCompile(shader);
+      assert.ok(Object.hasOwn(m.defines, 'USE_UV'));
+      assert.ok(shader.fragmentShader.includes('totalEmissiveRadiance *= recess'));
+      assert.ok(shader.fragmentShader.includes('directSpecular *= gain'));
+      m.dispose();
+      // Each indexed triangle belongs entirely to one finish. No interpolated
+      // material boundaries on long strips at the corners.
+      const indices = p.getIndices().getArray(), packed = uv.getArray();
+      const finish = i => [0,128].includes(packed[2*i]) ? 'pane' : ({156:'atrium',184:'atrium',192:'metal',255:'stone'})[packed[2*i]];
+      for (let j=0; j<indices.length; j+=3) {
+        const key = finish(indices[j]);
+        assert.ok(key && key === finish(indices[j+1]) && key === finish(indices[j+2]));
+        surfaces.set(key, (surfaces.get(key) || 0) + 1);
+      }
+      if (material.getName() === 'JonggakStone') assert.ok(material.getRoughnessFactor() >= .66);
+    }
+    assert.equal(surfaces.get('atrium'), 8, 'four sloped glazed returns');
+    assert.equal(surfaces.get('pane'), 52 * 20 * 2);
+    assert.ok(surfaces.get('metal') >= 2 * 12 * 6 * 2 && surfaces.get('stone') > 0);
+  }
   let tris = 0, draws = 0;
   // Check actual decoded vertices, including glTF quantization transforms. Keep
   // both skins close to the building, above shop doors, below the roof signs.

@@ -23,6 +23,13 @@ const segDist = (px, pz, s) => {
 };
 
 export const isHiddenFootprint = P => P.every((v, i) => v === P[i & 1]);
+// A retired parcel has every vertex on exactly the same point. Its ID
+// remains in the chunk for saves. A wall, however thin, is still audited.
+export function centresOverlap(a, b) {
+  return (pip(a.cx, a.cz, b.P) || pip(b.cx, b.cz, a.P)) &&
+    !isHiddenFootprint(a.P) && !isHiddenFootprint(b.P);
+}
+
 
 // roadLists: 각 청크의 decodeChunk().roads 배열들
 export function carriageIndex(roadLists) {
