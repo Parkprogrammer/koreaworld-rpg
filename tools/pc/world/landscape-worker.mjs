@@ -19,7 +19,7 @@ function prune([x,z]) {
     const keep=(level===1?range.vista:range.district)+1;
     for(const [id,[a,b]] of ready[level]) {
       if(Math.abs(a-x)<=keep && Math.abs(b-z)<=keep) continue;
-      for(const ext of ['.kwr','.json']) rmSync(join(folders[level],id+ext),{force:true});
+      for(const ext of ['.kwr','.json','.ktf']) rmSync(join(folders[level],id+ext),{force:true});
       ready[level].delete(id);
     }
   }
@@ -43,6 +43,14 @@ async function paint() {
           if(result.instances.length) publish(file+'.json',JSON.stringify({
             layout:{axes:['north','east','up'],units:'cm',instances:result.instances}
           }));
+          if (level===2) {
+            if (result.treeIssue && !reported) {
+              parentPort.postMessage({warning:id+' '+result.treeIssue});
+              reported=true;
+            }
+            if (result.trees) publish(file+'.ktf',result.trees);
+            else rmSync(file+'.ktf',{force:true});
+          }
           publish(file+'.kwr',result.bytes);
         }
         ready[level].set(id,[x,z]);

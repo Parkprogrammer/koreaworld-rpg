@@ -124,7 +124,7 @@ export const sampleTerrainPair = p => { readH(p[0], p[1], p, 0); readH(p[2], p[3
 // The worker uses raw DEM heights. Re-seat both species on the smoothed
 // Bamseom bank and skip roots on the newly submerged edge. Compact once,
 // before splitting crowns and trunks so the instance indices stay paired.
-function settleBankTrees(built) {
+export function settleBankTrees(built, hasTile=getCachedT, elevation=readH, cover=coverAt) {
   const b = built.treeBs;
   if (!b || Mh(b[0]+3870, b[2]-3320) > b[3]+160) return;
   for (const key of ['trees0Mats', 'trees1Mats']) {
@@ -133,9 +133,9 @@ function settleBankTrees(built) {
     let out = 0;
     for (let i = 0; i < a.length; i += 16) {
       const x = a[i+12], z = a[i+14];
-      if (x >= -3960 && x <= -3780 && z >= 3190 && z <= 3450 && getCachedT(x,z)) {
-        const y = readH(x,z);
-        if (y < 5.8 || coverAt(x,z) === 3) continue;
+      if (x >= -3960 && x <= -3780 && z >= 3190 && z <= 3450 && hasTile(x,z)) {
+        const y = elevation(x,z);
+        if (y < 5.8 || cover(x,z) === 3) continue;
         a[i+13] = y;
       }
       if (out !== i) a.copyWithin(out, i, i+16);

@@ -38,7 +38,7 @@ const meta = { schema: 1, world: world.id, tile: [tx, tz], anchor, origin: manif
   axes: ['east', 'up', 'south'], units: 'm', estimated: true, referenceOnly: true,
   credits: 'KO-OP (yj-yu/koreaworld-rpg), see LICENSE-DATA.md and docs/ASSETS.md' };
 if (panorama) meta.neighbours = 1;
-setHanRiverData(json('data/han-river.json'));
+if (!region) setHanRiverData(json('data/han-river.json'));
 const doc = new Document(), buffer = doc.createBuffer(), scene = doc.createScene(national ? 'Korea' : 'Seoul').setExtras(meta);
 doc.getRoot().setDefaultScene(scene);
 const add = tileGeometry(doc,buffer,scene,anchor,national);

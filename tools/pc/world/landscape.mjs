@@ -6,7 +6,6 @@ import { MeshoptSimplifier } from 'meshoptimizer';
 import { initTerrainOverview,getTerrainOverview,buildHLODMesh,buildOvMesh,
   fillGridIdx,tCol } from '../../../src/streamer.js';
 import { TERRAIN_TILE_SIZE as side,quadFlip } from '../../../src/chunk-format.js';
-import { setHanRiverData } from '../../../src/hanriver.js';
 import { windowBuildingSeed,windowUvOffset } from '../../../src/night-windows.js';
 import { encodeMesh } from '../unreal.mjs';
 import { shoreChannels } from '../surface.mjs';
@@ -15,6 +14,7 @@ import { openMap,manifest,validTile } from './terrain.mjs';
 import { bundle } from './region.mjs';
 import { placements,landmarks } from './landmarks.mjs';
 import { tileGeometry } from './tile-geometry.mjs';
+import { forest } from './trees.mjs';
 import { localWorker } from './local-worker.mjs';
 import { readFileSync } from './build-inputs.mjs';
 
@@ -175,7 +175,6 @@ function geometry(tx,tz) {
 }
 
 export async function openLandscape() {
-  setHanRiverData(JSON.parse(read('data/han-river.json')));
   initTerrainOverview(manifest.grid,data(manifest.terrain.overview));
   const map=await openMap();
   let dispatch;
@@ -198,13 +197,20 @@ export async function openLandscape() {
       add('terrain','terrain',detail,detail.shore);
       add('lake','water',tile.lake,stream);
       dispatch??=await localWorker(manifest);
+      const stands=[];
       for(let x=2*tx;x<=2*tx+1;x++) for(let z=2*tz;z<=2*tz+1;z++) {
         const cell=await map.cell(x,z,'mid');
         const chunk=await dispatch({type:'build',id:1,lod:'mid',...cell},'built');
+        map.clearTrees(chunk);
+        if (chunk.trees0Mats?.length) stands.push({trees0Mats:chunk.trees0Mats});
         for(const group of ['road','wall','glass','shop','det'])
           add(group+'_'+x+'_'+z,group,chunk[group]);
       }
-      return {bytes:finish(),instances:placements(tx,tz,tile),terrain:detail.idx.length/3,full:tile.idx.length/3,error:detail.error};
+      let trees,treeIssue;
+      try { trees=forest(tx,tz,detail,tile.lake,stands); }
+      catch (e) { treeIssue=e.message; }
+      return {bytes:finish(),instances:placements(tx,tz,tile),trees,treeIssue,
+        terrain:detail.idx.length/3,full:tile.idx.length/3,error:detail.error};
     }
     return {render,ground,city,map,close:map.restore};
   } catch (e) {map.restore();throw e;}

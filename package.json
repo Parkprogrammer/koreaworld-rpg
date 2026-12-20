@@ -56,6 +56,7 @@
     "test:pc-layers": "node tools/pc/world/test-layers.mjs",
     "test:pc-windows": "node tools/pc/world/test-windows.mjs",
     "test:pc-weather": "node tools/pc/world/test-weather.mjs",
+    "test:pc-trees": "node tools/pc/world/test-trees.mjs",
     "test:pc-scenery": "node tools/pc/world/test-scenery.mjs",
     "test:pc-outfit": "node tools/pc/world/test-outfit.mjs",
     "test:pc-expression": "node tools/pc/world/test-expression.mjs",
