@@ -20,6 +20,7 @@ import { checkCrossings } from './verify-crossings.mjs';
 import { verifyTrolley } from './verify-trolley.mjs';
 import { facade, verifyCounters } from './verify-fronts.mjs';
 import { loadNorth, unpackCars, unpackDetail, vectorSlots, unpackField } from '../../public/app-ext/north-world.js';
+import { modelGroups } from './models.mjs';
 import { detailPlanes, Model } from './model-kit.mjs';
 import { plazaTrips } from '../../public/app-ext/north-plaza.js';
 import { parkedCabs, stationTaxis } from './station-taxis.mjs';
@@ -106,6 +107,14 @@ for(const s of atlas.sites) {
   group.push(s.key);
 }
 assert.equal(new Set(atlas.sites.map(s=>s.key)).size,atlas.sites.length);
+// Loading the shipped meshes alone misses broken imports and missing
+// recipes. Check the complete generator registry without rebuilding it.
+const groups=modelGroups(atlas.sites);
+assert.deepEqual(new Set(groups.map(([key])=>key)),new Set(streams.keys()));
+for(const [key,group,recipes] of groups){
+  assert.deepEqual(group.map(p=>p.key),streams.get(key),key);
+  for(const p of group)assert.equal(typeof recipes[p.key],'function','Missing model '+p.key);
+}
 for (const [key,wanted] of streams) {
   const models = inflate(key), start=4+models.readUInt32LE(0);
   const entries = JSON.parse(models.subarray(4,start));
@@ -1401,6 +1410,27 @@ for(const p of heritage) {
         assert.ok(nearby.push({x:a,z:b},.36,p.y+1.54));
         checkKerb(p,traffic,a,b,Math.atan2(u-a,v-b),0);
       }
+    }
+  }
+  if(p.key==='eyeHospital'){
+    assert.ok(details.has(p.key)&&p.estimated);
+    assert.ok(counts.get(p.key)[0]<=500*3&&counts.get(p.key)[1]<=17400*3);
+    assert.ok(p.walks.length>=8);
+    // A car can pass left to right under the canopy. Walking to a
+    // door from the forecourt stays under it until the last low sill.
+    await crossSite(p,nearby,[[-7.17,21.47,0],[-2.79,20.09,0],[7.05,19.92,0],[11.58,21.28,0]]);
+    for(const x of [-.67,2.14,4.95])await crossSite(p,nearby,[[x,23.92,0],[x,17.37,.09]]);
+    for(const x of [-1.61,.01,5.82])for(let i=-4;i<=4;i++){
+      const [u,v]=world(p,x,20+i*.37);
+      assert.ok(!nearby.push({x:u,z:v},.4,p.y+3.81),'Low canopy '+[x,i]);
+      assert.ok(nearby.push({x:u,z:v},.27,p.y+4.7),'Missing slab '+[x,i]);
+    }
+    for(const [x,z,h] of [[0,1,19.28],[-29.32,28.75,34.26],[8,-23.7,7.78],[2.14,20.2,4.94]]){
+      const [u,v]=world(p,x,z);
+      const raw=await w.buildChunk(Math.floor(u/500),Math.floor(v/500));
+      assert.ok(!decodeChunk(raw.raw).buildings.some(o=>pointInPoly(u,v,o.pts)));
+      const top=nearby.roofAt(u,v,p.y+h+1);
+      assert.ok(Math.abs(top-p.y-h)<.05,'Missing roof '+[p.key,top,h]);
     }
   }
   if(p.pack==='sports-village'){
