@@ -161,7 +161,9 @@ assert.match(fs.readFileSync('public/app-ext/weather.js', 'utf8'), /autoMode !==
   const { createWeatherSystem } = await import('../src/weather.js'), THREE = await import('../src/three-ns.js'), W = createWeatherSystem({ scene: new THREE.Scene() });
   const wk = W.climWeek(Date.parse('2027-01-01T03:00Z'), 60, 37.75, 128.89, NaN); assert.ok(wk.every(d => d.cm === 0 || d.wet && d.snow));
   const ps = (la, lo) => { let c = 0; for (let y = 2025; y < 2033; y++) c += W.climWeek(Date.parse(y + '-01-01T03:00Z'), 365, la, lo, NaN).filter(d => d.cm >= 5).length; return c / 8; };
-  const gn = ps(37.75, 128.89), se = ps(37.57, 126.97); assert.ok(gn > se && gn >= 2 && se <= 3, 'heavy snow days ' + gn + ' ' + se); console.log('snow depth OK', gn, se); }
+  const gn = ps(37.75, 128.89), se = ps(37.57, 126.97); assert.ok(gn > se && gn >= 2 && se <= 3, 'heavy snow days ' + gn + ' ' + se);
+  const cj = ps(36.64, 127.44), jj = ps(35.84, 127.12); assert.ok(Math.abs(cj - 1.9) < .6 && Math.abs(jj - 1.9) < .6, 'cheongju, jeonju heavy snow ' + cj + ' ' + jj); /* 신평년 폭설일 1.9, 1.9 */
+  console.log('snow depth OK', gn, se, cj, jj); }
 // 26) 여름 비 날 서늘, 마른 날 더움(wetShift): 6~9월만, 그달 평균은 0(비 날 비율로)
 { const { wetShift, climDays: cdz, WET_COOL } = await import('../public/app-ext/weather.js'); const t = Date.UTC(2027, 6, 15, 3), p = cdz(37.57, 126.98)[6] / 31;
   assert.equal(wetShift(Date.UTC(2027, 0, 15, 3), 37.57, 126.98, true), 0); assert.equal(wetShift(t, 37.57, 126.98, true), -WET_COOL);

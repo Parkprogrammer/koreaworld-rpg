@@ -155,9 +155,9 @@ export const snowT = (DAYS = RAIN_DAYS) => 1 + seaSnow(DAYS), flurryT = (DAYS = 
 // 눈 깊이 배율(물 1 mm당 cm, 추정): 기본 1(물 1 mm = 눈 1 cm)에 관측소마다 곱함. 영동, 호남 서해안은 바다를 건너온 가볍고 많은 눈, 서울, 대전, 영남은
 //   젖은 눈이 많아 덜 쌓임. 모형 폭설일(하루 5 cm 이상)이 기상청 신평년(서울 1.4, 강릉 4.1, 대전 1.3, 광주 3.5, 부산 0.2, 대구 0.5, 제주 0.3일;
 //   2021-03-25 보도자료)에 가깝도록 맞춘 값, 춘천은 서울 값. 제주는 영상 기온의 젖은 눈, 싸락눈이 대부분이라 작게
-//   새 관측소는 가까운 비슷한 곳의 값(추정): 목포 광주, 전주는 광주와 대전 사이 1.2(눈 날 24.4일, 광주보다 덜 쌓임), 청주 대전, 원주 춘천, 안동 대구, 포항 진주 부산
+//   청주 .7, 전주 .7은 같은 보도자료 폭설일(둘 다 1.9일)에 8년 모형으로 맞춤(2.0일). 나머지 새 관측소는 비슷한 이웃 값(추정): 목포 광주, 원주 춘천, 안동 대구, 포항 진주 부산
 export const SNOW_K = { seoul: .6, busan: .3, daegu: .6, gangneung: 2, gwangju: 1.7, jeju: .25, daejeon: .55, chuncheon: .6,
-  mokpo: 1.7, jeonju: 1.2, cheongju: .55, wonju: .6, andong: .6, pohang: .3, jinju: .3 };
+  mokpo: 1.7, jeonju: .7, cheongju: .7, wonju: .6, andong: .6, pohang: .3, jinju: .3 };
 export const snowK0 = (DAYS = RAIN_DAYS) => SNOW_K[CLIM_ST.find(c => c[3] === DAYS)?.[0]] ?? 1;
 export function flurryBlock(t = Date.now(), DAYS = RAIN_DAYS) {
   const k = new Date(t + 9 * 36e5), m = k.getUTCMonth(); if (m > 2 && m < 10) return null;
