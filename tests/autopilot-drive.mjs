@@ -424,13 +424,13 @@ try {
     await traffic.prepareAutopilot();
     const X = traffic.apm.X;
     piers.length = 0;
-    for (const hz of [30, 60]) for (const mode of ['stopped', 'blocked', 'red', 'queue', 'empty']) {
+    for (const hz of [30, 60]) for (const mode of ['stopped', 'blocked', 'close', 'red', 'queue', 'empty']) {
       const edges = [0, 1, 2].map(id => Object.assign(X.mkEdge(1, 10.5, [140 * id, 0, 140 * (id + 1), 0]),
         { id, u: id, v: id + 1, ow: 1 }));
-      const red = mode === 'red', blocked = mode === 'blocked', queue = red || mode === 'queue';
+      const red = mode === 'red', blocked = mode === 'blocked', queue = red || mode === 'queue', close = mode === 'close';
       if (red) edges[0].el = 0;
-      const car = { id: 'sedan_c', pos: new THREE.Vector3(24, 0, 3.5), yaw: -Math.PI / 2, speed: 5, steer: 0 };
-      const x = red ? 140 - 6 - spec.length / 2 : blocked ? 48 : 63;
+      const car = { id: 'sedan_c', pos: new THREE.Vector3(24, 0, 3.5), yaw: -Math.PI / 2, speed: close ? 9 : 5, steer: 0 };
+      const x = red ? 140 - 6 - spec.length / 2 : blocked || close ? 48 : 63;
       const stopped = (x, z, lane) => ({ kind: 0, x, y: 0, z, ref: { edge: edges[0], lane,
         _who: mode === 'queue' ? 0 : -1, len: spec.length, wid: spec.width, motion: [x, 0, 0, 0, x, 0, z, 1, 0] } });
       const front = stopped(x, 3.5, 2), side = stopped(36, 0, 1);
@@ -447,6 +447,8 @@ try {
         occupied = blocked && i < 6 * hz;
         pilot.update(1 / hz);
         stepCar(car, spec, 1 / hz);
+        // 60 Hz에서 범퍼 간격 1.24982 m에 도달한 순간 경로 표본이 1에서 0으로 바뀌며 급제동했다.
+        if (close) assert.ok(pilot.AP.aD >= -6, '평행 정차 차량에서 멀어지며 급제동');
         if (mode !== 'empty') assert.ok(!obbHit(x - car.pos.x, 3.5 - car.pos.z, -Math.sin(car.yaw), -Math.cos(car.yaw),
           spec.length, spec.width, 1, 0, spec.length, spec.width), '직진 중 정차 차량 접촉');
         if (queue || occupied || mode === 'empty') assert.equal(pilot.AP.lane, 2, '직진 차로 유지 ' + mode);

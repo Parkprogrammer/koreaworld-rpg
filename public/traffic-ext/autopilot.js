@@ -1087,7 +1087,28 @@ export function createAutopilot(X) {
         // 차로를 바꾸며 멀어지는 경로는 그 차의 중심 옆에서는 비켜 있어도 내 앞머리가 그 차 뒤 끝에 닿는 순간에는 아직 덜 비켰을 수 있다
         // (신호 대기 줄 끝 차의 뒤 모서리를 스침): 선 차는 그 순간의 경로 자리에서도 옆 거리를 재어 가까운 쪽을 쓴다. 곧은 경로에서는 두 값이 같다.
         let latN = lat;
-        if (car && !tau && ov < 1) { const kb = max(0, min(bk, Math.round((along - reach - hl) / STEP))); if (kb < bk) latN = min(lat, abs((qx - rx[kb]) * -rtz[kb] + (qz - rz[kb]) * rtx[kb])); }
+        if (car && !tau && ov < 1) {
+          const at = (along - reach - hl) / STEP, kb = max(0, min(bk, Math.round(at)));
+          if (kb < bk) {
+            let side = (qz - rz[kb]) * rtx[kb] - (qx - rx[kb]) * rtz[kb];
+            // 차로를 옮겨 평행한 정차 차량에서 멀어질 때, 범퍼가 닿을 자리를
+            // 1.25 m 앞에서 현재 점으로 반올림하면 한 프레임 급제동할 수 있다.
+            // 차체가 현재 진행 방향에서도 완전히 비었을 때만 첫 구간 안에서 보간한다.
+            if (at > 0 && at < 1 && !ov && !inJ && o.ref.edge === e &&
+                Number.isInteger(o.ref.lane) && o.ref.lane !== AP.lane &&
+                !o.ref.shiftE && rtx[0] === rtx[1] && rtz[0] === rtz[1] &&
+                om[7] * rtx[0] + om[8] * rtz[0] > 1 - 1e-6) {
+              const lateral = (qz - c.pos.z) * fx - (qx - c.pos.x) * fz;
+              const drift = om[7] * fz - om[8] * fx;
+              if (lateral * drift < 0 && abs(lateral) > wid() * .5 + ow + olen * abs(drift) + .25) {
+                const now = (qz - rz[0]) * rtx[0] - (qx - rx[0]) * rtz[0];
+                const next = (qz - rz[1]) * rtx[1] - (qx - rx[1]) * rtz[1];
+                if (lateral * now > 0 && lateral * (next - now) > 0) side = now + (next - now) * at;
+              }
+            }
+            latN = min(lat, abs(side));
+          }
+        }
         // 차로를 옮기는 중인 차(shiftE: 차로 번호는 이미 새 차로, 차체는 아직 옛 차로)는 옮겨 갈 자리도 차지한 것으로 본다:
         // 깜빡이를 켜고 내 차로로 들어오려는 앞차 옆으로 나란히 올라가 옆구리를 받히던 것 (강남역 평일 신호 대기 줄).
         if (car && !tau && o.ref.shiftE && o.ref.shiftE === o.ref.edge && Number.isInteger(o.ref.lane) && o.ref.lane < X.laneCount(o.ref.edge)) {
