@@ -17,11 +17,17 @@ export async function launchLocal(browser,url,slot,options={}) {
   if (slot) await page.addInitScript(({origin,seal})=>{
     if (location.origin!==origin || window!==window.top || location.pathname!=='/') return;
     localStorage.removeItem(seal);
-    addEventListener('pagehide',()=>{
-      localStorage.removeItem(seal);
+    function checkpoint() {
+      // A window close can destroy a busy WebGL process before pagehide.
+      // Flush before teardown, then again on a normal navigation. A failed
+      // first write must never be hidden by a later listener.
+      if (localStorage.getItem(seal)==='blocked') return;
+      localStorage.setItem(seal,'blocked');
       const saved=dispatchEvent(new CustomEvent('koop:body-save',{cancelable:true}));
-      localStorage.setItem(seal,saved?'ok':'blocked');
-    },{capture:true});
+      if (saved) localStorage.setItem(seal,'ok');
+    }
+    addEventListener('beforeunload',checkpoint,{capture:true});
+    addEventListener('pagehide',checkpoint,{capture:true});
   },{origin:new URL(url).origin,seal});
   const blank=url+'__slot_'+crypto.randomUUID();
   // Navigating here runs the game's normal pagehide handlers. If the user

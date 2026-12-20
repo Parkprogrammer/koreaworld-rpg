@@ -39,6 +39,12 @@ noteAdvance(10320,initial,'day-test',[[8,9]]);
 logSpend('☕','동네 카페',3000,now,initial);
 
 let browser;
+async function closeTab(page) {
+  // An ordinary window close asks the document to unload. Playwright's
+  // default hard close may destroy a busy WebGL renderer before pagehide.
+  await Promise.all([page.waitForEvent('close'),page.close({runBeforeUnload:true})]);
+}
+
 async function visit(slot,byTab) {
   const server=await openGame();
   let page;
@@ -86,7 +92,7 @@ async function visit(slot,byTab) {
     assert.equal(info.xp,expectedXp);
     console.log('Resumed a Busan resident',info,byTab?'close tab':'close sidecar');
     // Test both the user closing the tab and the UE process exiting.
-    if (byTab) await page.close();
+    if (byTab) await closeTab(page);
     await session.finish();
     assert.deepEqual(errors,[]);
     const rows=slot.rows;
@@ -124,7 +130,7 @@ async function refusePartialSnapshot(slot) {
         event.preventDefault();
       });
     },QUEST);
-    await page.close();
+    await closeTab(page);
     await assert.rejects(session.finish(),/Incomplete body snapshot/);
     assert.equal(slot.revision,before);
     console.log('[PASS] A cancelled flush leaves the previous slot intact');

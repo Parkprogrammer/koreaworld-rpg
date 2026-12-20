@@ -7,6 +7,8 @@ import { snapshot } from '../bridge.mjs';
 import { regions, nation, residents, lifeAt } from './nation.mjs';
 import { shift } from './shift.mjs';
 import { accrue, paidIv, noteAdvance, workPay, minWageAt } from '../../../public/npc/life-pay.js';
+import { earns } from '../../../public/lib/kr-occupation.js';
+import { SELF } from '../../../public/god/body.js';
 
 const root = new URL('../../../public/', import.meta.url);
 const menu = JSON.parse(readFileSync(new URL('data/city-interact.json', root)));
@@ -37,7 +39,7 @@ export async function compareShifts(browser, url) {
       const area = regions.find(r => r.sido === province);
       const resident = residents(area.key, now).find(n => {
         const work = n.plan.find(b => b[2] === 'work_focus');
-        return work && work[1]-work[0] >= 1 && n.plan.some(b => b[2] === 'lunch_local' && b[0] >= work[1]);
+        return earns(n) && work && work[1]-work[0] >= 1 && n.plan.some(b => b[2] === 'lunch_local' && b[0] >= work[1]);
       });
       assert.ok(resident, province);
       Object.defineProperty(globalThis, 'localStorage', { value: memory(), configurable: true });
@@ -45,6 +47,7 @@ export async function compareShifts(browser, url) {
       const pc = await shift({ ...input, root: root.href });
       assert.ok(Math.abs(pc.hours - 1) < 1e-12);
       assert.equal(pc.duplicateHours, 0);
+      assert.ok(pc.rate>=minWageAt(now));
       assert.equal(pc.wage, pc.rate);
       assert.equal(pc.closingWon, pc.openingWon + pc.wage - pc.item[1]);
       assert.equal(pc.receipts.length, 1);
@@ -68,13 +71,23 @@ export async function compareShifts(browser, url) {
 export function replayAll() {
   const seen = new Set();
   const midnight = Date.parse('2027-01-01T00:00:00+09:00');
-  let worked = 0, changed = 0;
+  let worked = 0, changed = 0, unpaid = 0;
   for (const region of regions) for (const n of residents(region.key, now)) {
     assert.ok(!seen.has(n.uuid), 'citizen shared across areas');
     seen.add(n.uuid);
     const past = lifeAt(n, 10, midnight-1), next = lifeAt(n, 10, midnight);
+    if (!earns(n)) {
+      // School destinations and job seekers do not create paid hours.
+      assert.equal(past.hourlyWon,0);
+      assert.equal(next.hourlyWon,0);
+      assert.equal(next.firstHourEstimate??0,0);
+      unpaid++;
+      continue;
+    }
     assert.equal(next.hourlyWon, Math.max(past.hourlyWon, minWageAt(midnight)));
-    if (next.firstHourEstimate != null) assert.equal(next.firstHourEstimate, Math.round(next.hourlyWon * 1.5 / 10)*10);
+    const factor=SELF.test(n.occupation||'')?1:1.5;
+    if (next.firstHourEstimate != null)
+      assert.equal(next.firstHourEstimate, Math.round(next.hourlyWon * factor / 10)*10);
     if (next.hourlyWon !== past.hourlyWon) changed++;
     const work = n.plan?.find(t => t[2] === 'work_focus' && t[1] - t[0] >= 1);
     if (!work) continue;
@@ -90,7 +103,7 @@ export function replayAll() {
   }
   const full = nation(sample);
   assert.equal(full.count, seen.size);
-  assert.ok(worked > 0);
+  assert.ok(worked > 0 && unpaid > 0);
   assert.ok(changed > 0 && changed < seen.size, 'hourly estimates follow the replay date');
   assert.equal(provinces.length, 17);
   assert.deepEqual(new Set(full.economy.map(r => r.sido)), new Set(provinces));
@@ -109,6 +122,7 @@ export function replayAll() {
   assert.equal(weekEnd.kst.hour, 0);
   console.log('[PASS]', regions.length, 'areas,', seen.size, 'synthetic roles,', worked, 'wage replays per ledger format');
   console.log('[PASS]', changed, 'hourly estimates changed at midnight KST');
+  console.log('[PASS]', unpaid, 'residents without a wage stay at zero on both dates');
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
