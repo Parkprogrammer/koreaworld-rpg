@@ -99,7 +99,7 @@ const PAL = Object.freeze({
 // 1. Lean GLB Quantizer (adapted from gen-reusable-kr-public-civic-halls)
 // ============================================================================
 
-async function packLeanGlb(outPath, millimetres = false) {
+async function packLeanGlb(outPath) {
   const io = new NodeIO().registerExtensions([KHRMeshQuantization]);
   const doc = await io.read(outPath);
   doc.createExtension(KHRMeshQuantization).setRequired(true);
@@ -140,20 +140,11 @@ async function packLeanGlb(outPath, millimetres = false) {
         }
         newIdx.push(ni);
       }
-      if (millimetres && newPos.some(v => Math.abs(v) > 32.767)) throw new Error('Park too wide for millimetres');
-      posAcc.setArray(millimetres
-        ? Int16Array.from(newPos, v => Math.round(v * 1000))
-        : new Float32Array(newPos));
+      posAcc.setArray(new Float32Array(newPos));
       normAcc.setArray(new Int8Array(newNorm)).setNormalized(true);
       colAcc.setArray(new Uint8Array(newCol)).setNormalized(true);
       const IndexArr = newPos.length / 3 > 65535 ? Uint32Array : Uint16Array;
       idxAcc.setArray(new IndexArr(newIdx));
-    }
-  }
-  // Restore metres at the mesh nodes without changing the park pivot.
-  if (millimetres) {
-    for (const node of doc.getRoot().listNodes()) {
-      if (node.getMesh()) node.setScale([.001, .001, .001]);
     }
   }
   await io.write(outPath, doc);
@@ -1540,8 +1531,7 @@ async function buildHwasunDolmenPark() {
   addCleanBroadleafTree(b, { x: 17.4, z: 2.8, y: 0.0, scale: 1.04, seed: 404, tint: 'zelkova' });
 
   const outPath = path.join(REPO_ROOT, 'public/models/heroes/hwasun-dolmen-park.glb');
-  const stat = await exportHeritageGlb(b, { prefix: 'hwasun_dolmen_park', outPath });
-  await packLeanGlb(outPath, true);
+  const stat = await exportHeritageGlb(b, { prefix: 'hwasun_dolmen_park', outPath, millimetres: true });
   stat.bytes = markHeritageGlb('hwasun-dolmen-park', outPath);
   return stat;
 }

@@ -496,6 +496,7 @@ try {
         'models/heroes/jongmyo.glb',
         'models/heroes/gyeongju-donggung-wolji.glb',
         'models/heroes/gyeongju-bunhwangsa-pagoda.glb',
+        'models/heroes/ganghwa-bugeunri-dolmen.glb',
         'models/heroes/changdeokgung-donhwamun.glb',
         'models/heroes/gyeongju-cheomseongdae.glb',
         'models/heroes/jongno-tower.glb',

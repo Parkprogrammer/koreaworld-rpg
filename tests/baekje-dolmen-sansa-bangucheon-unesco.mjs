@@ -292,7 +292,8 @@ for (let i = 0; i < batch.landmarks.length; i++) {
     assert.ok(mesh.material.userData.receiveShadow && mesh.material.emissive.r > mesh.material.emissive.b);
     const shader = { vertexShader: '#include <begin_vertex>', fragmentShader: '#include <emissivemap_fragment>' };
     mesh.material.onBeforeCompile(shader);
-    assert.match(shader.vertexShader, /vPark\.xyz = mat3\(modelMatrix\) \* position/);
+    assert.match(shader.vertexShader, /vPark\.xyz = position \* metres/);
+    assert.equal(mesh.material.defines.GANGHWA, undefined);
     assert.match(shader.fragmentShader, /totalEmissiveRadiance \*= diffuseColor/);
     for (const box of meta.coll) {
       const overlapsWalkwayZ = box[2] < 4.2 && box[3] > 1.4;

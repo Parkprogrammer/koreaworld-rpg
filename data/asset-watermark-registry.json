@@ -9572,17 +9572,31 @@
     {
       "path": "models/heroes/ganghwa-bugeunri-dolmen.glb",
       "watermarkId": "models/heroes/ganghwa-bugeunri-dolmen.glb",
-      "sha256": "270f822c143305ab1056138e55942c0586ef3b70d00a6e65381aadbc71578320",
-      "bytes": 324816,
+      "sha256": "b83300e4abbb07bbf520737872d51a96fdec297257b7da42bf1fb6fabde8b75d",
+      "bytes": 241056,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
-      "geomStep": 0.0001,
+      "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 543,
-      "matchedBits": 543,
-      "matchRate": 1,
-      "zScore": 23.3024,
-      "tris": 6060
+      "geomBits": 674,
+      "matchedBits": 665,
+      "matchRate": 0.986647,
+      "zScore": 25.2682,
+      "tris": 7982,
+      "quantTransforms": [
+        {
+          "s": [
+            0.001,
+            0.001,
+            0.001
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
     },
     {
       "path": "models/heroes/ganghwa-gyodong-south-gate.glb",
@@ -10950,17 +10964,31 @@
     {
       "path": "models/heroes/gochang-dolmen-park.glb",
       "watermarkId": "models/heroes/gochang-dolmen-park.glb",
-      "sha256": "299a281f1ddc9c12afbd91fee2f6f1c7a6dd81ab4ac2a1ac1cbbaf61a61ebccc",
-      "bytes": 239404,
+      "sha256": "121556be897b15eb9a51a9ed2dcadd46d0fc3185da53146aef664c365e4b13ea",
+      "bytes": 288812,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
-      "geomStep": 0.0001,
+      "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 499,
-      "matchedBits": 499,
-      "matchRate": 1,
-      "zScore": 22.3383,
-      "tris": 5637
+      "geomBits": 1243,
+      "matchedBits": 1241,
+      "matchRate": 0.998391,
+      "zScore": 35.1427,
+      "tris": 18051,
+      "quantTransforms": [
+        {
+          "s": [
+            0.001,
+            0.001,
+            0.001
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
     },
     {
       "path": "models/heroes/gochang-seonunsa-pagoda.glb",
