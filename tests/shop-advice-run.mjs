@@ -29,7 +29,7 @@ let gu = '마포구';
 let worker = null;
 let wxNow = { mode: 'clear' };
 const openPanel = (sido = null, keys = new Set(), scene = new THREE.Scene()) => createCityInteract({ THREE, st, keys, camera: new THREE.PerspectiveCamera(), scene, velVec: new THREE.Vector3(), getPerson: () => new THREE.Group(), heightAt: () => 0, env: { tod: 'noon' }, npc: () => worker, toast: t => toasts.push(t), toLL: () => [37.5, 127], guAt: () => gu, quests: async () => wallet, traffic: () => ({ agents: [], regional: !!sido }), streamer: { nearestRoad: () => null, korea: { detectRegion: () => ({ sido }) } }, subway: () => ({ toggleModal() {} }), weather: () => wxNow });
-const keys = new Set(), ci = await openPanel(null, keys);
+const keys = new Set(), scene0 = new THREE.Scene(), ci = await openPanel(null, keys, scene0);
 const all = (cls, el = D.body) => el.children.flatMap(e => e.className === cls ? [e] : all(cls, e));
 // A paid row selects an item. Only the footer button commits the purchase.
 function pay(row) {
@@ -586,12 +586,27 @@ await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, sk: 'photo', name: '명성�
     assert.ok(toasts.at(-1).includes('이미 80 %'), toasts.at(-1)); assert.deepEqual(ledger, []);
     globalThis.__game.fuelStationsOsm.evNear = () => ({ x: 3, z: 0, d: 3, bays: 2 }); st.car.batt = 30; ci.update(0.2); assert.ok(ci.current.label.includes('50 kW'));
     { const { restEv } = await import('../public/interact/city-interact.js'), L = new Map([[1, { ox: 1000, oz: 0, ux: 1, uz: 0, nx: 0, nz: 1, lu0: 0, lu1: 60, nA: 0 }]]);
-      const r = restEv(L, 1030, 15); assert.ok(r && r.rest && r.bays === 3 && r.d < 1, JSON.stringify(r)); assert.equal(restEv(L, 1030, 80), null); assert.equal(restEv(undefined, 0, 0), null); assert.match(fs.readFileSync('public/interact/city-interact.js', 'utf8'), /evNear\?\.\(x, z, 12\) \|\| restEv\(g\.scene\?\.userData\?\.restLots, x, z\)/); }
+      const r = restEv(L, 1030, 15); assert.ok(r && r.rest && r.bays === 3 && r.d < 1, JSON.stringify(r)); assert.equal(restEv(L, 1030, 80), null); assert.equal(restEv(undefined, 0, 0), null); const { evNearest } = await import('../public/lib/ev-charge.js'), Gx = { fuelStationsOsm: { evNear: (x, z, r) => r >= 900 ? { x: 1900, z: 0, d: 870, bays: 2 } : null }, scene: { userData: { restLots: L } } };
+      assert.equal(evNearest(Gx, 1030, 15, 3000).rest, true, '휴게소가 더 가까움'); assert.equal(evNearest(Gx, 2700, 15, 3000).bays, 2, '충전소가 더 가까움'); assert.equal(evNearest({}, 0, 0, 3000), null);
+      assert.match(fs.readFileSync('public/phone/phone.js', 'utf8'), /map: \[\(\) => roadView\(\) \+ evCard\(\) \+/); assert.match(fs.readFileSync('public/interact/city-interact.js', 'utf8'), /evNear\?\.\(x, z, 12\) \|\| restEv\(g\.scene\?\.userData\?\.restLots, x, z\)/); }
     st.car.ev = false; ci.update(0.2); assert.notEqual(ci.current?.kind, 'ev', '내연기관 차는 충전 안내 없음');
+    // 휴게소 주차장: 내연기관 차는 주유 안내(휴게소 주유소), 전기차는 충전
+    scene0.userData.restLots = new Map([[1, { ox: 0, oz: -15, ux: 1, uz: 0, nx: 0, nz: 1, lu0: -30, lu1: 30, nA: 0 }]]); globalThis.__game.fuelStationsOsm.evNear = () => null;
+    ci.update(0.2); assert.equal(ci.current?.kind, 'shop'); assert.equal(ci.current.sk, 'fuel'); assert.ok(ci.current.label.startsWith('휴게소 주유소'), ci.current.label);
+    st.car.ev = true; ci.update(0.2); assert.equal(ci.current?.kind, 'ev'); assert.ok(ci.current.label.includes('100 kW')); delete scene0.userData.restLots;
     st.car = { hp: 100, ev: true, cap: 80, batt: 30 };
     await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, sk: 'fuel', inRoom: true, name: 'OO주유소', cat: 4, icon: '⛽' });
     const er = all('ci-row'); assert.equal(er.length, 1); assert.ok(er[0].children.map(c => c.textContent).join(' ').includes('전기차는 기름을 넣지 않아요'));
     ci.close(); delete globalThis.__game.fuelStationsOsm; st.mode = mode0; st.car = null; ledger.length = 0; }
+  // 휴게소 건물 앞 차양 아래를 걸으면 먹거리 매장(J.menu.restFood, 전국 평균 값)
+  { const p0 = { x: st.pos.x, z: st.pos.z }, { restFront } = await import('../public/lib/ev-charge.js');
+    const L = new Map([[1, { ox: 0, oz: -15, ux: 1, uz: 0, nx: 0, nz: 1, lu0: -30, lu1: 30, nA: 0, fu: 0, fn: 20, fw: 40 }]]);
+    assert.ok(restFront(L, 10, 6)?.d < 2); assert.equal(restFront(L, 40, 5), null); assert.equal(restFront(L, 0, 20), null); assert.equal(restFront(new Map([[1, { ox: 0, oz: 0 }]]), 0, 0), null);
+    scene0.userData.restLots = L; st.mode = 'walk'; st.pos.x = 0; st.pos.z = 5; ci.update(0.2);
+    assert.equal(ci.current?.kind, 'restFood'); assert.equal(ci.current.label, J.t.restFood);
+    await ci.run(ci.current); const rows = all('ci-row').map(r => r.children.map(c => c.textContent).join(' ')).join(' ');
+    assert.ok(rows.includes('호두과자') && rows.includes('5,400') && rows.includes('11,500'), rows);
+    ci.close(); delete scene0.userData.restLots; st.pos.x = p0.x; st.pos.z = p0.z; }
   wallet.addWon = addWon;
 }
 // 인력사무소(J.dayLabor): 낮에는 안내만, 새벽 6시면 현장에 나가 노임 - 수수료 10 % - 고용보험 0.9 %를 받음
