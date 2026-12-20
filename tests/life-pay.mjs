@@ -98,3 +98,26 @@ console.log(`[PASS] life-pay: 6 h service shift ${shift.won.toLocaleString()} wo
   assert.equal(minWageAt(Date.parse('2026-12-31T23:59:00+09:00')), 10320); assert.equal(minWageAt(Date.parse('2027-01-01T00:00:00+09:00')), 10700);
   const LAW = (await import('../public/economy/econ-core.js')).LAW; assert.equal(LAW.find(l => l.date === '2027-01-01').patch.minWage, 10700);
   console.log('min wage by date OK'); }
+
+// A past or future replay must use KST at the supplied instant, even on a
+// host whose calendar is on the other side of the change.
+{
+  const before = Date.parse('2026-12-31T14:59:59.999Z'), after = before + 1;
+  const cleaner = { ...server, occupation: '청소' }, realTime = Date.now;
+  try {
+    for (const [clock, replay, oldRate, replayRate] of [
+      [before,after,10320,10700],[after,before,10700,10320]
+    ]) {
+      Date.now = () => clock;
+      assert.equal(hourly(cleaner), oldRate);
+      assert.equal(workPay(cleaner, 2).won, oldRate * 2);
+      assert.equal(hourly(cleaner, replay), replayRate);
+      assert.equal(workPay(cleaner, 2, replay).won, replayRate * 2);
+      assert.equal(workPay(cleaner, 2, replay).rate, replayRate);
+      assert.equal(workPay(lawyer, 2, replay).rate, hourly(lawyer, clock));
+    }
+  } finally {
+    Date.now = realTime;
+  }
+  console.log('[PASS] Replay KST and live wage dates stay independent');
+}

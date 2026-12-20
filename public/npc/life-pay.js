@@ -17,8 +17,8 @@ const OCC = [[/관리자|임원|대표이사/, 1.9], [/판매|영업|계산원|�
   [/음식|조리|서빙|바텐더|바리스타|미용|숙박|여행|서비스/, .65], [/변호사|의사|약사|회계사|교수|교사|연구원|개발|프로그래머|기술자|전문가|엔지니어|관제사|컨설턴트|보안/, 1.3],
   [/사무|비서|경리|총무|상담원|접수|행정|부사관|공무원/, 1.1], [/운전|조작원|조립|기계|정비|설치/, .9], [/기능|기사|용접|건설/, .95]];
 export const NOJOB = /무직|은퇴|구직|주부|학생|해당없음|^없음$/;
-export function hourly(n) {
-  const mw = minWageAt(); if (!n) return mw;
+export function hourly(n, at) {
+  const mw = minWageAt(at); if (!n) return mw;
   const k = OCC.find(([re]) => re.test(n.occupation || ''))?.[1] ?? 1;
   return Math.max(mw, Math.round(payOf(n) * 1e4 / MONTH_H * k / 10) * 10);
 }
@@ -76,8 +76,8 @@ export function slotReward(act, { name = '', place = '', price = 0, manual = fal
   return { xp, won: 0, t: manual ? '{0} 완료, {1} (+{2} XP)' : '{0} 완료, {1} 도착 (+{2} XP)', a: [name, place, xp] };
 }
 // 근무가 끝났을 때 받는 몫
-export function workPay(n, hrs) {
-  const r = hourly(n), h = Math.round(hrs * 4) / 4, won = Math.round(h * r / 10) * 10;
+export function workPay(n, hrs, at) {
+  const r = hourly(n, at), h = Math.round(hrs * 4) / 4, won = Math.round(h * r / 10) * 10;
   return { won, xp: 10 + Math.round(h * 8), h, rate: r, t: '💼 근무 {0}시간 끝, {1}: +{2}원, +{3} XP (시급 {4}원, 모형 추정)' };
 }
 // 깃들어 번 임금을 몸의 저장 칸에 적는다 (다음 월급날 실수령에서 뺌)
