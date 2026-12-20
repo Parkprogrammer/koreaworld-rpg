@@ -33494,12 +33494,30 @@
       "id": "yeongju-buseoksa-muryangsujeon",
       "name": "영주 부석사 무량수전",
       "gu": "경북 영주시",
-      "lat": 36.9987,
-      "lon": 128.68755,
-      "h": 11.2,
+      "lat": 36.998955969,
+      "lon": 128.687488832,
+      "h": 11.5,
       "exclusionRadius": 15,
       "kr": 1,
-      "est": 1
+      "est": 1,
+      "exclusionOutline": [
+        [
+          -10.8699,
+          -11.2554
+        ],
+        [
+          14.2694,
+          -6.4206
+        ],
+        [
+          10.8699,
+          11.2554
+        ],
+        [
+          -14.2694,
+          6.4206
+        ]
+      ]
     },
     {
       "id": "hapcheon-haeinsa-janggyeong",
@@ -43831,7 +43849,7 @@
     "gyeongju-donggung-wolji": 55.17,
     "iksan-mireuksa-pagoda": 38,
     "gongju-gongsanseong-geumseoru": 54,
-    "yeongju-buseoksa-muryangsujeon": 490.48,
+    "yeongju-buseoksa-muryangsujeon": 493.38,
     "hapcheon-haeinsa-janggyeong": 653.37,
     "gangneung-ojukheon": 14,
     "yeosu-jinnamgwan": 31.48,

@@ -4,7 +4,7 @@
 // Four axes fitted to OpenStreetMap contributor footprints in the game data.
 import sharp from 'sharp';
 import {NodeIO} from '@gltf-transform/core';
-import {PNG} from 'pngjs';
+import {tileCourses} from './lib/tile-courses.mjs';
 import {weld} from '@gltf-transform/functions';
 import {addBox,addQuad,addStrut,createHeritageBuilder,exportHeritageGlb} from './lib/heritage-park-kit.mjs';
 import {stoneWash} from './lib/stone-wash.mjs';
@@ -203,17 +203,7 @@ for(let i=0;i<pos.getCount();i++){
   const gain=y<.5?.055:Math.abs(z)>17?.26:.43+.45*Math.exp(-Math.abs(x)/4);
   wash.setElement(i,[Math.max(.006,Math.min(.99,wash.getElement(i,[])[0]*gain)),.5]);
 }
-const png=new PNG({width:256,height:256});
-for(let y=0;y<256;y++)for(let x=0;x<256;x++){
-  const t=x%32;
-  const value=Math.round(85+11*Math.cos(t*Math.PI/16)+25*Math.exp(-((t-4)**2)/12)
-    -(y%32<2?13:0)+(x*7+y*11)%9);
-  png.data.set([value,value+2,value+6,255],4*(256*y+x));
-}
-roof.setAttribute('TEXCOORD_0',doc.createAccessor().setBuffer(doc.getRoot().listBuffers()[0])
-  .setType('VEC2').setArray(new Float32Array(uv)));
-roof.getMaterial().setName('Fired grey tile').setBaseColorTexture(doc.createTexture('Tile courses')
-  .setImage(PNG.sync.write(png)).setMimeType('image/png')).setExtras({receiveShadow:true});
+tileCourses(doc,roof,uv);
 const plaque=doc.getRoot().listMeshes()[2].listPrimitives()[0];
 const names=['經藏大萬八','藏羅多修','藏羅多修','殿寶法'];
 const svg='<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 384 384"><rect width="384" height="384" fill="#34261f"/>'+names.map((name,i)=>
