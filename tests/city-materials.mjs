@@ -69,7 +69,11 @@ const variance = values => { const m = mean(values); return mean(values.map(x =>
 {
   const code = sh.road[1][1];
   assert.ok(code.includes('lanePaint=anyP;stRoad*=1.-anyP;'));
-  const extract = name => code.slice(code.indexOf('if(uTrace>1.5')).match(new RegExp('(?:^| )'+name+'=([^;]+);','m'))[1];
+  assert.ok(code.includes('pathEdge=pe-(pn*.9-.12);if(pathEdge<0.)discard;'));
+  assert.ok(code.includes('edge*(1.-rdSn)*(1.-S(.05,.13,rdFw))'));
+  const coatingStart = code.indexOf('if(uTrace>1.5',code.indexOf('float coat=0.'));
+  assert.ok(coatingStart>0);
+  const extract = name => code.slice(coatingStart).match(new RegExp('(?:^| )'+name+'=([^;]+);','m'))[1];
   const coating = new Function('S','max','lanePaint','decal','rdSn','rdFw','return '+extract('coat'));
   const chips = new Function('S','mix','pits','fade','return '+extract('chips'));
   for (const [lane,crossing] of [[1,0],[0,1]]) {

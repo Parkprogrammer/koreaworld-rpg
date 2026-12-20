@@ -86,7 +86,22 @@ if (!color[1].includes('float lanePaint=')) {
     .replace('stRoad*=1.-anyP;', 'lanePaint=anyP;stRoad*=1.-anyP;');
 }
 assert.ok(color[1].includes('lanePaint=anyP;'));
+// Footpaths are a separate ribbon over the terrain. Carry its existing
+// ragged boundary into the material instead of cutting to asphalt at once.
+color[1]=color[1].replace('if(pe<pn*.9-.12)discard;', 'pathEdge=pe-(pn*.9-.12);if(pathEdge<0.)discard;')
+  .replace('float lanePaint=0.;float rdDet=', 'float lanePaint=0.;float pathEdge=1.;float rdDet=');
+assert.ok(color[1].includes('pathEdge=pe-'));
 edit('color_fragment', `
+if(uTrace>1.5 && pathEdge<.5 && rdFw<.13){
+  float grit=trN(r03(stPos,21.,1024.));
+  float patchiness=trN(r03(stPos,6.25,1024.));
+  float shoulder=pathEdge+.11*(grit-.5)+.19*(patchiness-.5);
+  float edge=1.-S(.012,.29,shoulder);
+  vec3 fines=mix(vec3(.10,.065,.037),vec3(.26,.208,.139),grit);
+  vec3 shoots=vec3(.095,.134,.044)*(.63+.68*grit);
+  vec3 verge=mix(fines,shoots,1.-S(-.038,.11,shoulder));
+  diffuseColor.rgb=mix(diffuseColor.rgb,verge,edge*(1.-rdSn)*(1.-S(.05,.13,rdFw)));
+}
 // The road mask already excludes paint, utility lids and sidewalk paving.
 // Bitumen stays smoother between the stones under a rain film.
 vec3 roadScan=vec3(0.);
