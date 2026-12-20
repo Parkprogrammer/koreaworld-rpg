@@ -7,6 +7,12 @@ import { QUEST, PHONE, ACTIVE } from '../life-state.mjs';
 import { openSlot,openTransfer } from './slots.mjs';
 import { openPlaySlot } from './exchange.mjs';
 import { JOURNEY,PENDING } from './progress.mjs';
+import { policyAt } from '../../../public/economy/econ-core.js';
+import { recall } from '../../../public/economy/job-shift.js';
+import { normPolicy } from '../../../public/gov/gov-model.js';
+import { normNation } from '../../../public/gov/gov-nation.js';
+import { ECONOMY,GOVERNMENT,POWERS,WORKDAY,TRAINING,CHECKUP,PARTTIME } from './player-records.mjs';
+import { calcTransitFare } from '../../../public/lib/kr-life-economy.js';
 import { SPEND } from '../../../public/lib/spend-log.js';
 
 const root=mkdtempSync(join(tmpdir(),'KO-OP slots '));
@@ -36,6 +42,50 @@ try {
   assert.equal(now.rows[SPEND.monthKey],total);
   await assert.rejects(now.importFrom(legacy),/Different histories/);
   assert.equal(now.rows[SPEND.monthKey],total);
+  // Played outcomes are portable. Device preferences, photo blobs and
+  // questionnaire answers must never hitch a ride in these mixed records.
+  const earned=await profile('earned'),otherClient=await profile('earned','b');
+  const when=Date.UTC(2026,11,16,1);
+  const params={mode:'sub',region:'서울',km:5,hour:10,nowMs:when};
+  const tap=calcTransitFare(params).nextTap;
+  const phone={gift:1,cnt:{bike:3},ach:['bike1'],bike:when,lastTap:tap,paid:{customer:'2026-12-16'},ckN:{customer:2026}};
+  const voted={policy:normPolicy({wfh:.24,tax:-.01}),npolicy:normNation({balance:.55}),
+    log:[{d:'12/16 10:00',t:'시행 기록'}]};
+  const plan={tl:[{week:2,patch:{minWage:12000,autoRate:false,rentCapPct:null}},
+    {week:4,patch:{baseRate:4.5,wfh:.24}}],newsDay:20803,work:{n:1,won:48700,rep:{shop:{d:20803,g:'good'}}}};
+  const earnedRows={...wallet(45000),
+    [GOVERNMENT]:JSON.stringify({...voted,chip:'private'}),
+    [ECONOMY]:JSON.stringify({...plan,toast:'private'}),
+    [POWERS]:'{"a":{"possess":1},"gift":1,"b":"private"}',
+    [PHONE]:JSON.stringify({...phone,ct:[],wall:1,shots:['private'],voice:'private'}),
+    [TRAINING]:'1',[PARTTIME]:'20803',[WORKDAY]:'{"day":20803,"ids":["me","customer"]}',
+    [CHECKUP]:'{"customer":2026}'};
+  await earned.save(earnedRows);
+  earned.exportTo(file('earned'));
+  assert.ok(!readFileSync(file('earned'),'utf8').includes('private'));
+  await otherClient.importFrom(file('earned'));
+  const restored=otherClient.rows;
+  assert.deepEqual(JSON.parse(restored[PHONE]),{...phone,ct:[]});
+  assert.deepEqual(JSON.parse(restored[POWERS]),{a:{possess:1},gift:1});
+  const policies=JSON.parse(restored[GOVERNMENT]),economy=JSON.parse(restored[ECONOMY]);
+  assert.deepEqual(policies,voted);
+  assert.deepEqual(economy,plan);
+  assert.equal(recall(economy.work.rep.shop,20804),'again');
+  for (const week of [0,2,3,4,52])
+    assert.deepEqual(policyAt({},economy.tl,week),policyAt({},plan.tl,week));
+  for(const k of [TRAINING,PARTTIME,WORKDAY,CHECKUP]) assert.equal(restored[k],earnedRows[k]);
+  const fare=prevTap=>calcTransitFare({...params,mode:'bus',prevTap,nowMs:when+60000});
+  assert.deepEqual(fare(JSON.parse(restored[PHONE]).lastTap),fare(tap));
+  assert.ok(fare(tap).transfer);
+  assert.equal(await otherClient.save(restored),false);
+  const stampBefore=otherClient.stamp;
+  for (const [k,v] of [[PHONE,{gift:2}],[PHONE,{lastTap:{...tap,count:-1}}],
+    [PHONE,{ach:[1]}],[POWERS,{a:{possess:'wrong'}}],[CHECKUP,{customer:-8}],
+    [ECONOMY,{tl:[{week:1,patch:{foreign:true}}]}],[GOVERNMENT,{policy:{share:{safety:[]}}}],
+    [WORKDAY,{day:9,ids:['me',44]}],[TRAINING,2], [PARTTIME,-1]])
+    await assert.rejects(otherClient.save({...restored,[k]:JSON.stringify(v)}),/gameplay record/);
+  assert.equal(otherClient.stamp,stampBefore);
+  console.log('[PASS] Policies, phone credit, achievements, pay, transfer, work and checkup. No photos or settings');
   for (const bad of ['','A','a/../../b','../slot','x.y','/','a '.repeat(80)])
     await assert.rejects(profile(bad),/letters/);
   const a=await profile('서울');

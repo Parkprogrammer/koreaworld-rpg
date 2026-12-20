@@ -4,6 +4,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { MAX_JSON,validate } from '../../../public/journey/save-code.js';
 import { SHELF } from '../../../public/journey/shelf-core.js';
 import { captureLife,lifeKeys,parseGameRecord,QUEST,RESUME,ACTIVE } from '../life-state.mjs';
+import { playerKeys,takeRecords,restoreRecords,checkRecords } from './player-records.mjs';
 import { energyKeys,checkEnergy } from './energy.mjs';
 import { wardrobeKeys,checkWardrobe,takeWardrobe } from './wardrobe.mjs';
 import { SCULPT,verifyEdits,facialEdits } from './appearance.mjs';
@@ -11,7 +12,7 @@ import { SCULPT,verifyEdits,facialEdits } from './appearance.mjs';
 export const JOURNEY='koreaCityStamps', PENDING=JOURNEY+':held';
 // Private to the local playtest. No extra record on the public site.
 export const FLIGHT='koop.flight.v1';
-export const slotKeys=Object.freeze([...lifeKeys,JOURNEY,PENDING,FLIGHT,...energyKeys,...wardrobeKeys]);
+export const slotKeys=Object.freeze([...lifeKeys,JOURNEY,PENDING,FLIGHT,...energyKeys,...wardrobeKeys,...playerKeys]);
 const count=n=>Number.isSafeInteger(n)&&n>=0;
 const map=x=>x && typeof x==='object' && !Array.isArray(x);
 const text=x=>typeof x==='string'&&x.length<=512;
@@ -57,7 +58,8 @@ function flight(f,rows) {
 }
 
 export function checkPlayer(player) {
-  if (!fields(player,['quest','journey','pending','flight','energy','wardrobe','portraits'])) throw Error('Invalid player state');
+  if (!fields(player,['quest','journey','pending','flight','energy','wardrobe','portraits','records'])) throw Error('Invalid player state');
+  if (player.records!==undefined) checkRecords(player.records);
   if (player.portraits!==undefined) verifyEdits(player.portraits);
   if (player.wardrobe!==undefined) checkWardrobe(player.wardrobe);
   if (player.energy!==undefined) checkEnergy(player.energy);
@@ -71,6 +73,8 @@ export function checkPlayer(player) {
 export async function captureProgress(records) {
   const {[JOURNEY]:history,[PENDING]:pending,[FLIGHT]:pose,...rows}=records;
   const player={};
+  const gameplay=takeRecords(rows);
+  if (gameplay) player.records=gameplay;
   if (rows[SCULPT]!==undefined) {
     player.portraits=facialEdits(rows);
     delete rows[SCULPT];
@@ -99,6 +103,7 @@ export async function captureProgress(records) {
 
 export function restoreProgress({life,player}) {
   const rows={...life.rows};
+  if (player.records!==undefined) restoreRecords(rows,player.records);
   if (player.portraits!==undefined) rows[SCULPT]=JSON.stringify(verifyEdits(player.portraits));
   if (player.wardrobe!==undefined) {
     for (const [k,v] of Object.entries(checkWardrobe(player.wardrobe))) rows[k]=JSON.stringify(v);

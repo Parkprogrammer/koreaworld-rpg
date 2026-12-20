@@ -25,6 +25,7 @@
 | 지갑(돈) | 몸 | `seoulworld.quests.v1`의 `won` |
 | 깃들어 일한 임금 중 다음 월급날 실수령에서 뺄 몫 | 몸 | `seoulworld-rpg.wage.v1` (12차, `public/npc/life-pay.js`) |
 | 최근 영수증과 이번 달 지출, 지난달 합계 | 몸 | `seoulworld-rpg.spend.v1`, `seoulworld-rpg.spend-month.v1` |
+| K-패스 승차 내역과 추첨 대기표 | 몸 | `seoulworld-rpg.kpass.v1`, `seoulworld-rpg.lotto.v1` |
 | 연락처, 함께 사는 가족, 메시지, 집, 전화번호 | 몸 | `seoulworld-rpg.phone.v1`의 `ct fam msgs unread home num` |
 | 수배 단계 | 몸 (저장 안 함) | 몸을 바꾸면 풀린다 |
 | 시민이 이 몸에 대해 가진 호감, 대화, 함께한 기억 | 몸 | `seoulsim.nim.key.mem` |
@@ -105,6 +106,7 @@ The active ID in `seoulworld-rpg.body.v1` must agree with the citizen resume key
 | Needs, mood, skills, traits, goals, diary and furnishings | Body | `seoulworld-rpg.life.v1` |
 | Wallet | Body | `won` in `seoulworld.quests.v1` |
 | Advance against the next paycheck, recent receipts and monthly spending | Body | `seoulworld-rpg.wage.v1`, `seoulworld-rpg.spend.v1`, `seoulworld-rpg.spend-month.v1` |
+| K-Pass rides and pending tickets | Body | `seoulworld-rpg.kpass.v1`, `seoulworld-rpg.lotto.v1` |
 | Contacts, family, messages, home and phone number | Body | `ct`, `fam`, `msgs`, `unread`, `home` and `num` in `seoulworld-rpg.phone.v1` |
 | Conversations, social memory and familiarity | Body | `seoulsim.nim.key.mem`, `seoulsim.nim.key.citizen-memory`, `seoulsim.nim.key.seen` |
 | Companionship, deeds and local reputation | Body | `seoulworld-rpg.psy.v1`, `seoulsim.nim.key.deed`, `seoulsim.nim.key.rep` |
