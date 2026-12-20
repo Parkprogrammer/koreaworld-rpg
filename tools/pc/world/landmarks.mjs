@@ -1,7 +1,7 @@
 // Native placement of the game's static GLB landmarks. Keep the same
 // identity and fitted ground datum when swapping the art. One tile owns a
 // landmark even if its geometry crosses into several neighbouring cells.
-import { readFileSync } from 'node:fs';
+import { readFileSync } from './build-inputs.mjs';
 import { hasFixedGround } from '../../../src/landmarks/ground-reference.js';
 import { TERRAIN_TILE_SIZE as size } from '../../../src/chunk-format.js';
 import { WORLD_STATIC } from '../../../scripts/lib/world-static.mjs';

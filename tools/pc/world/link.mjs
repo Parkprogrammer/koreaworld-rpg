@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { launchUnreal,unrealClient } from './unreal-client.mjs';
 import { parseArgs } from 'node:util';
 import { setTimeout as delay } from 'node:timers/promises';
-import { openGame } from './session.mjs';
+import { playGame } from './session.mjs';
 import { launchLocal } from './checkpoint.mjs';
 import { openPlaySlot } from './exchange.mjs';
 import { worldFrame } from './frame.mjs';
@@ -155,9 +155,9 @@ export function connect(page, folder, queue) {
   return { tick, session, release: () => receive(null, Infinity) };
 }
 
-async function run() {
-  const { values: { pack, editor, client, radius, web, slot, exchange } } = parseArgs({ options: { pack: { type:'string' },
-    web:{type:'boolean'},slot:{type:'string'},exchange:{type:'string'},
+export async function run(args=process.argv.slice(2)) {
+  const { values: { pack, built, editor, client, radius, web, slot, exchange } } = parseArgs({ args,options: { pack: { type:'string' },
+    web:{type:'boolean'},built:{type:'boolean'},slot:{type:'string'},exchange:{type:'string'},
     client:{type:'string'},
     editor: { type:'string' }, radius: { type:'string', default:'1' } } });
   const target=unrealClient({editor,client,web});
@@ -165,7 +165,7 @@ async function run() {
   if (!/^\d{1,4}$/.test(radius) || +radius > 1000) throw Error('Use a radius in kilometres within the atlas');
   const save=await openPlaySlot(slot,exchange);
   if (save?.exchangeOnOpen) console.log('교환 폴더 / Exchange',save.exchangeOnOpen);
-  const { url,close } = await openGame(pack);
+  const { url,close } = await playGame({pack,built});
   const folder = mkdtempSync(join(tmpdir(), 'KO-OP-'));
   const regions = join(folder,'Regions');
   mkdirSync(regions);
@@ -214,7 +214,7 @@ async function run() {
     }
     catch (error) { saveError=error; }
     await browser?.close().catch(() => {});
-    close();
+    await close();
     await queue.stop().catch(() => {});
     rmSync(folder, { recursive: true, force: true, maxRetries: 3 });
     if (saveError) throw saveError;

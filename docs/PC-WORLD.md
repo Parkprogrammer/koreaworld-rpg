@@ -72,6 +72,34 @@ A citizen eats in Jeju, works, travels to Seoul, rides the metro and goes home. 
 
 These checks are samples. People and the economy are model estimates. Coverage varies across locations, features, languages and hardware. Read [body ownership](GOD-BODY.md) and the [save contract](CLIENTS.md#life).
 
+## Development
+
+### 게임을 한 번만 고치기
+
+매일 개발할 때는 같은 체크아웃에서 다음 명령을 쓴다. 최초 설치에는 Node 22.23.3, `npm ci`, Playwright Chromium이 필요하다. 언리얼에는 Python 3.10 이상과 설치한 UE 5.6 이상의 5.x 에디터 및 플랫폼 빌드 도구가 필요하다. 다른 컴퓨터에서 개발할 때는 같은 Git 리비전으로 맞춘다. 이 명령은 Git이나 운영 배포를 수정하지 않는다.
+
+```sh
+npm run pc:dev -- --web --slot busan
+npm run pc:dev -- --slot busan
+npm run pc:source:check
+```
+
+1. 첫 명령에서 인물을 고른 뒤 창을 정상 종료한다. 다음 명령은 설치된 에디터를 찾아 같은 게임에 언리얼 뷰를 연결한다. 필요하면 `UE_ROOT`를 `Engine`의 상위 폴더로 지정하거나 `--editor`에 실행 파일을 준다. 저장 없이 확인할 때는 두 명령 모두 `--slot`을 뺀다.
+2. 웹 원본을 고치면 다음 실행부터 같은 Vite 엔트리, 게임 모듈과 UI를 사용한다. `pc:local`과 `pc:link`도 기본은 원본이다. 저장 도중 갑자기 다시 로드되지 않도록 자동 새로고침은 꺼 둔다. 전체 게임은 로컬 창 한 곳에서 동작한다. 언리얼이 아직 그리지 않는 메뉴, 구매와 일과는 그 창에 그대로 있다. 두 버전에서 각각 보상 함수를 부르지 않는다.
+3. 도로와 지형은 이동할 때 원본에서 읽는다. 에디터의 기본 모델, 고급 모델과 재질이 바뀌면 입력을 준비한다. 첫 실행 시에는 전국 자료 준비와 C++ 빌드가 오래 걸릴 수 있다. 이후에는 변경된 부분을 확인하고 다시 빌드한다. 조작 또는 게임 규칙 변경에 에디터 재컴파일은 필요 없다. 에디터 소스 변경에는 다시 컴파일한다. 에디터 실행 중 파일을 바꿨다면 창을 닫고 다시 시작한다.
+4. 배포 후보는 따로 `pc:sync`로 만든다. `pc:local -- --built`와 `pc:link -- --built`는 만들어 둔 배포본을 명시적으로 고른다. 에셋은 변환기, 원본, 정점 데이터와 재질 이미지가 일치할 때 재사용한다. 17개 검증 지역은 읽은 타일과 경계 양편의 이웃 파일까지 확인한다. 새 이웃도 변경으로 센다. 전체를 다시 생성하려면 `pc:sync -- --force`를 쓴다.
+5. `pc:source:check`는 원본으로, `pc:world:check`는 보관한 배포본으로 이동, 귀가, 상점과 교통을 검사한다. 엔진별 화면, 입력과 성능은 별도로 확인한다. 게임에 없는 에셋이나 아직 구현하지 않은 고급 효과를 자동으로 만드는 도구는 아니다.
+
+### Change the game once
+
+Use the commands above from one checkout with Node 22.23.3, `npm ci` and Playwright Chromium. Install Python 3.10+ and UE 5.6 or newer 5.x with platform tools for native development. Keep the same Git revision across machines. These commands leave Git and production deployment alone.
+
+1. Choose a resident in the first session and close it normally. The next command locates the editor and connects its viewport. Optionally set `UE_ROOT` to the directory containing Engine or pass the editor executable with `--editor`. Omit the slot for a disposable session.
+2. After a source change, restart. Both launchers, `pc:local` and `pc:link`, use the same Vite entry and web game by default. Automatic reload is disabled to avoid interrupting saves. The local game owns the single simulation. Menus, purchases and routines without native presentation remain available in the original window. Never award an event once in each renderer.
+3. Live sessions read current roads and terrain as the player moves. The editor prepares base and higher art tiers when the asset inputs change. Initial national conversion and C++ compilation can take time. Subsequent launches compare the previous build, editor code and content. Rule changes can run without compiling C++. Close both windows before restarting after edits.
+4. Use `pc:sync` separately for release candidates. Select that build explicitly with `pc:local -- --built` or `pc:link -- --built`. Reuse requires matching converter, source, mesh and texture hashes. Each of the 17 reference regions tracks its actual inputs, including missing neighbours and shared edges. Use `pc:sync -- --force` to regenerate all targets.
+5. Run `pc:source:check` for the source game and `pc:world:check` for the archived build. Check engine rendering, controls and performance separately. New high-end art and effects still require authoring.
+
 ## Sync
 
 ### 같은 원본을 쓰는 방법

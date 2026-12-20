@@ -1,7 +1,7 @@
 // Process-local instance of the original geometry worker. Editors and
 // headless clients must provide the same exclusions, data tables, bridges,
 // road segments and palette. Call only in an isolated Node worker/process.
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from './build-inputs.mjs';
 import { haloRoadSegs } from '../../../src/streamer.js';
 import { getWorkerBridges } from '../../../src/han-geo.js';
 import { ROOF_PALETTE, decodeTerrainOverview } from '../../../src/chunk-format.js';

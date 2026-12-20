@@ -1,6 +1,6 @@
 // Offline placement for the PC street renderer. Dimensions and exclusion
 // tests come from the game. Pole spacing and photometry are estimates.
-import { readFileSync } from 'node:fs';
+import { readFileSync } from './build-inputs.mjs';
 import { createHash } from 'node:crypto';
 import { Document,NodeIO } from '@gltf-transform/core';
 import { BoxGeometry,CylinderGeometry } from 'three';

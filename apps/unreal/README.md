@@ -145,7 +145,8 @@ python3 BuildTools/prepare.py visit --place jeju --period night --base
 This experiment needs a baked project and a full checkout. Run from the repository root. Supply the editor executable using `--editor`. On macOS use `Engine/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor` and on Windows use `Engine/Binaries/Win64/UnrealEditor.exe`. On a small machine start with `--radius 0`. Increase it to prefetch neighbours without changing the area you can travel through.
 
 ```sh
-npm run pc:world
+npm run pc:dev
+# 이미 준비된 편집기 / Already prepared editor
 npm run pc:link -- --radius 1 --editor "$UE_ROOT/Engine/Binaries/Linux/UnrealEditor"
 ```
 

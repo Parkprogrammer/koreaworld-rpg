@@ -19,7 +19,13 @@ const targets={
   godot:{ task:'pc:native', extra:art, output:['out/pc-native'] }
 };
 const block=Buffer.allocUnsafe(1024*1024);
-const version=1;
+const version=2;
+// These original modules run only in player sessions. None creates baked
+// geometry, a reference day, shader data or a PC camera. Unclassified
+// changes still use the full builder, which can reuse unchanged conversions.
+const sessionOnly=new Set(['public/god/body.js','public/npc/life-pay.js',
+  'public/lib/kr-occupation.js','public/lib/kr-paycheck.js','public/lib/kr-life-economy.js',
+  'public/lib/spend-log.js','tools/pc/life-state.mjs','tools/pc/life.mjs']);
 function digest(file) {
   const fd=openSync(file,'r'), hash=createHash('sha256');
   try {
@@ -28,7 +34,7 @@ function digest(file) {
     return hash.digest('hex');
   } finally {closeSync(fd);}
 }
-function fingerprint(folder,relative,cache=new Map()) {
+function fingerprint(folder,relative,cache=new Map(),separate) {
   if (cache.has(relative)) return cache.get(relative);
   const file=join(folder,relative);
   const stat=lstatSync(file,{throwIfNoEntry:false});
@@ -40,22 +46,41 @@ function fingerprint(folder,relative,cache=new Map()) {
   for (const name of readdirSync(file).sort()) {
     if (['.DS_Store','.godot','__pycache__'].includes(name)) continue;
     const child=relative+'/'+name;
-    hash.update(JSON.stringify([name,fingerprint(folder,child,cache)]));
+    if (separate?.has(child)) continue;
+    hash.update(JSON.stringify([name,fingerprint(folder,child,cache,separate)]));
   }
   const value=hash.digest('hex');
   cache.set(relative,value);
   return value;
 }
-const record=(folder,files,cache)=>Object.fromEntries(files.map(k=>[k,fingerprint(folder,k,cache)]));
+const record=(folder,files,cache,separate)=>Object.fromEntries(files.map(k=>[k,fingerprint(folder,k,cache,separate)]));
 const changed=(prev,next)=>Object.keys(next).filter(k=>next[k]!==prev?.[k]);
 function sources(folder,name,cache) {
-  const inputs=record(folder,[...shared,...targets[name].extra],cache);
+  const separate=name==='web'?null:new Set(
+    JSON.parse(readFileSync(join(folder,'tools/pc/runtime-files.json'))).filter(path=>sessionOnly.has(path)));
+  const inputs=record(folder,[...shared,...targets[name].extra],cache,separate);
+  if (separate) for (const path of separate) {
+    const value=fingerprint(folder,path);
+    if (!value) throw Error('Missing rule '+path);
+    inputs['session/'+path]=value;
+  }
   for (const [path,value] of Object.entries(inputs))
     if (value===null && !path.startsWith('out/pc/')) throw Error('Missing input '+path);
   return { ...inputs,node:process.versions.node,platform:process.platform,arch:process.arch };
 }
 function products(folder,name) {
   return record(folder,targets[name].output);
+}
+
+// Only these assets are baked for the live UE viewport. World rules,
+// roads and tile layout are loaded from source when the session runs.
+// Explicit release sync still checks every source and archive in full.
+export function liveArt(folder=root) {
+  const inputs=['world.json','package-lock.json','public/models','public/chunks/bake_5_-8.json',
+    'public/data/landmarks-meta.json','public/data/world-static.json','src/fleet','src/suit.js',
+    'public/npc/gait.js','tools/pc','out/pc/detail','out/pc/ultra','out/pc/actors'];
+  return createHash('sha256').update(JSON.stringify([process.versions.node,process.platform,process.arch,
+    record(folder,inputs)])).digest('hex');
 }
 function receipt(folder,name) {
   return join(folder,'out','pc-sync',name+'.json');
@@ -90,15 +115,27 @@ export function checkRules(folder,name) {
   return files.length;
 }
 
-function execute(folder,command,args) {
-  const p=spawnSync(command,args,{cwd:folder,stdio:'inherit'});
+function execute(folder,command,args,force=false) {
+  const env=force?{...process.env,KOOP_REBUILD:'1'}:process.env;
+  const p=spawnSync(command,args,{cwd:folder,stdio:'inherit',env});
   if (p.error) throw p.error;
   if (p.status!==0) throw Error('Build or verification failed for '+args.at(-1));
 }
-function build(folder,name) {
+function build(folder,name,{rules,force}={}) {
+  if (rules?.length) {
+    const dir=join(folder,'out',name==='unreal'?'pc-ue':'pc-native','simulation');
+    for (const path of rules) {
+      if (!sessionOnly.has(path)) throw Error('Unexpected session module');
+      const copy=join(dir,path),temp=copy+'.'+randomUUID();
+      writeFileSync(temp,readFileSync(join(folder,path)),{flag:'wx'});
+      try {renameSync(temp,copy);}
+      finally {if (existsSync(temp)) unlinkSync(temp);}
+    }
+    return;
+  }
   const task=targets[name].task;
-  if (process.env.npm_execpath) execute(folder,process.execPath,[process.env.npm_execpath,'run',task]);
-  else execute(folder,'npm',['run',task]);
+  if (process.env.npm_execpath) execute(folder,process.execPath,[process.env.npm_execpath,'run',task],force);
+  else execute(folder,'npm',['run',task],force);
   if (name==='unreal') execute(folder,python,
     ['-B','apps/unreal/BuildTools/prepare.py','verify']);
 }
@@ -109,13 +146,14 @@ export function synchronize({folder=root,requested=['web','unreal'],check=false,
                              run=build,log=console.log}={}) {
   if (!requested.length || requested.some(k=>!Object.hasOwn(targets,k)) || check && force)
     throw Error('Choose web, unreal or godot, and either --check or --force');
-  const cache=new Map(), results=[];
+  const native=new Map(), results=[];
   const selected=[...new Set(requested)];
-  const plans=selected.map(name=>({name,source:sources(folder,name,cache)}));
+  const plans=selected.map(name=>({name,source:sources(folder,name,name==='web'?new Map():native)}));
   for (const {name,source} of plans) {
     const last=readReceipt(folder,name);
     const reasons=!last?['first build']:changed(last.source,source);
-    if (!reasons.length) reasons.push(...changed(last.output,products(folder,name)));
+    if (!reasons.length || reasons.every(k=>k.startsWith('session/')))
+      reasons.push(...changed(last.output,products(folder,name)));
     if (force) reasons.push('requested');
     // Keep environment-specific builds isolated without reading or storing secrets.
     if (name==='web' && (readdirSync(folder).some(k=>/^\.env($|\.)/.test(k)) ||
@@ -126,7 +164,10 @@ export function synchronize({folder=root,requested=['web','unreal'],check=false,
       log(name+' 갱신 필요 / needs refresh ('+reasons.join(', ')+')');
       if (check) status='stale';
       else {
-        run(folder,name);
+        const rules=name!=='web' && reasons.every(k=>k.startsWith('session/'))
+          ? reasons.map(k=>k.slice('session/'.length)) : [];
+        if (rules.length) log('공통 규칙만 갱신 / Rules only, no asset builds: '+rules.join(', '));
+        run(folder,name,{rules,force});
         const output=products(folder,name);
         if (Object.values(output).some(v=>v===null)) throw Error('Incomplete output for '+name);
         if (name!=='web') checkRules(folder,name);

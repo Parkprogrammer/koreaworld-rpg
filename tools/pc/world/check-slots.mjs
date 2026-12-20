@@ -6,11 +6,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
 import { seedOf,swap } from '../../../public/god/body.js';
-import { noteAdvance,paidIv } from '../../../public/npc/life-pay.js';
+import { planAt } from '../../../public/npc/core.js';
+import { noteAdvance,paidIv,slotReward } from '../../../public/npc/life-pay.js';
 import { logSpend } from '../../../public/lib/spend-log.js';
 import { ACTIVE,RESUME,QUEST,sampleStorage } from '../life-state.mjs';
 import { regions,residents } from './nation.mjs';
-import { openGame } from './session.mjs';
+import { playGame } from './session.mjs';
+
 import { launchLocal } from './checkpoint.mjs';
 import { openSlot } from './slots.mjs';
 import { openPlaySlot } from './exchange.mjs';
@@ -19,6 +21,7 @@ import { worldFrame } from './frame.mjs';
 import { JOURNEY,FLIGHT } from './progress.mjs';
 import { REWARD } from '../../../public/journey/city-discovery.js';
 
+const local=()=>playGame({pack:process.env.KOOP_TEST_PACK,built:process.argv.includes('--built')});
 const root=mkdtempSync(join(tmpdir(),'KO-OP handoff '));
 const storage=values=>({
   getItem:k=>values[k]??null,
@@ -33,7 +36,10 @@ swap(initial,resident.uuid,()=>seedOf(resident,{},now),now);
 initial.setItem(ACTIVE,resident.uuid);
 const {lat,lon}=resident.anchors.home;
 const expectedWon=432100+REWARD.arrive[1]+REWARD.spot[1];
-const expectedXp=123+REWARD.arrive[0]+REWARD.spot[0];
+// A workday at home can finish an actual schedule slot on arrival.
+const block=planAt(resident,12.5);
+const homeXp=block[2]==='home_rest' && block[3]==='home'?slotReward(block[2]).xp:0;
+const expectedXp=123+REWARD.arrive[0]+REWARD.spot[0]+homeXp;
 let firstStamp,native,hover,portrait;
 initial.setItem(RESUME,JSON.stringify({u:resident.uuid,nm:resident.displayName,
   pl:resident.district,h:12.5,t:now,lat,lon}));
@@ -49,7 +55,7 @@ async function closeTab(page) {
 }
 
 async function visit(slot,byTab) {
-  const server=await openGame(process.env.KOOP_TEST_PACK);
+  const server=await local();
   const origin=JSON.parse(slot.rows[RESUME]);
   let page;
   try {
@@ -127,6 +133,11 @@ async function visit(slot,byTab) {
     assert.equal(JSON.parse(rows[RESUME]).u,resident.uuid);
     assert.equal(JSON.parse(rows[QUEST]).won,expectedWon);
     assert.deepEqual(paidIv('day-test',storage(rows)),[[8,9]]);
+    if (homeXp) {
+      const progress=JSON.parse(rows['seoulworld-rpg.life.v1']).autoOrders;
+      assert.equal(progress.uuid,resident.uuid);
+      assert.equal(progress.slots.filter(s=>s===JSON.stringify(block.slice(0,4))).length,1);
+    }
     assert.equal(rows.unrelated,undefined);
     assert.equal(JSON.parse(rows[QUEST]).xp,expectedXp);
     const ledger=JSON.parse(rows[JOURNEY]);
@@ -148,11 +159,11 @@ async function visit(slot,byTab) {
     console.log('After pagehide',delta.h,Math.round(Math.hypot((delta.lat-lat)*111000,(delta.lon-lon)*91000)),'m');
   } finally {
     await page?.context().close();
-    server.close();
+    await server.close();
   }
 }
 async function refusePartialSnapshot(slot) {
-  const server=await openGame(process.env.KOOP_TEST_PACK);
+  const server=await local();
   const before=slot.revision;
   let page;
   try {
@@ -172,7 +183,7 @@ async function refusePartialSnapshot(slot) {
     console.log('[PASS] A cancelled flush leaves the previous slot intact');
   } finally {
     await page?.context().close();
-    server.close();
+    await server.close();
   }
 }
 

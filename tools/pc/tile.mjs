@@ -1,6 +1,7 @@
 // Export one terrain tile and its four near chunks as a local, Y-up
 // metric reference. PC materials can change without changing game geometry.
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync,readFileSync,recipe } from './world/build-inputs.mjs';
 import { parentPort } from 'node:worker_threads';
 import { Document, NodeIO } from '@gltf-transform/core';
 import { buildTerrainTileMesh, chunkTerrainOffsets, initTerrainOverview, decodeSurfaceTile } from '../../src/streamer.js';
@@ -141,7 +142,7 @@ const bytes = await new NodeIO().writeBinary(doc);
 if (national && parentPort) {
   const { packageRegion } = await import('./world/region.mjs');
   const packed = await packageRegion(bytes, meta);
-  parentPort.postMessage({ packed, trees, landmarks, meta, lighting:lighting.finish() }, [packed.buffer]);
+  parentPort.postMessage({ packed, trees, landmarks, meta, inputs:recipe(), lighting:lighting.finish() }, [packed.buffer]);
 } else {
   const out = new URL('../../out/pc/tiles/', import.meta.url);
   mkdirSync(out, { recursive: true });
