@@ -36,3 +36,11 @@ assert.ok(ui.includes('T.bodyHbSeol') && ph.includes('(mo.hb || 0)'));
 const lu = JSON.parse(fs.readFileSync(new URL('../public/data/life-ui.json', import.meta.url), 'utf8')), en = JSON.parse(fs.readFileSync(new URL('../public/i18n/en.json', import.meta.url), 'utf8'));
 for (const k of ['bodyHbSeol', 'bodyHbChu']) assert.ok(en[lu.t[k]], k);
 console.log('holiday-bonus ok', share.toFixed(2), got.length);
+// 공무원 명절휴가비(공무원수당 등에 관한 규정 18조의3): 모두, 월봉급액 60 % (봉급은 보수의 0.65 어림), 20일 보수 지급일 기준 달
+{ const civ = seeds.map(s => holBonus(4e6, s, 2026, 9, true).won);
+  assert.ok(civ.every(v => v === Math.round(4e6 * HOL_BONUS.civil * HOL_BONUS.netK / 1000) * 1000), 'every civil servant ' + civ[0]);
+  assert.equal(holBonus(4e6, 's1', 2026, 8, true).won, 0);
+  const { CIVIL } = await import('../public/god/body.js'); assert.ok(CIVIL.test('공공행정 사무') && !CIVIL.test('제조 사무'));
+  const fs = await import('node:fs'), ph = fs.readFileSync(new URL('../public/phone/phone.js', import.meta.url), 'utf8'), PJ = JSON.parse(fs.readFileSync(new URL('../public/data/phone.json', import.meta.url), 'utf8'));
+  assert.ok(/payHbCiv/.test(ph) && /명절휴가비/.test(PJ.t.payHbCivChu));
+  console.log('civil holiday allowance OK'); }
