@@ -5,7 +5,7 @@ import { sampleKoPersona } from './ko-personas.js';
 import { regionalize } from './regional-citizen.js';
 import { hashString } from './core.js';
 import { isRestDay } from '../lib/kr-holidays.js';
-import { varyDay } from './work-day.js';
+import { varyDay, restWorks } from './work-day.js';
 
 export function createDirectory({ areas, origin }, tables, { citizens }, routines, pool) {
   const exits = new Map(pool.c);
@@ -36,7 +36,7 @@ export function createDirectory({ areas, origin }, tables, { citizens }, routine
       // 이 지역의 집과 정류장을 배치한 뒤 일과를 맞춘다. 일하지 않는 사람은 직장에서 점심을 먹지 않는다.
       const planW = varyDay(local(routines.plans[base.uuid]), { uuid, age: base.age, occupation: traits.occupation, anchors: n.anchors });
       // Keep the local cast ID for this area only. Saves keep their original key.
-      return Object.assign(n, { streetId: n.uuid, uuid, planW, planR, plan: rest ? planR : planW,
+      return Object.assign(n, { streetId: n.uuid, uuid, planW, planR, plan: rest && !restWorks(traits) ? planR : planW,
         occupation: traits.occupation, hobbies_and_interests: traits.hobbies.join(', '),
         persona: [n.region, traits.occupation, ...traits.hobbies].join(', ') });
     });
