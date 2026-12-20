@@ -2,6 +2,10 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { gunzipSync } from 'node:zlib';
+import { zipSync } from 'three/addons/libs/fflate.module.js';
 import path from 'node:path';
 import {
   tmToWgs84,
@@ -335,6 +339,37 @@ try {
   assert.equal(result.layers.signals[0].id, 'TL01');
   assert.equal(result.layers.signals[0].pos[1], 27.4);
   assert.equal(result.layers.signals[0].linkId, 'L001');
+
+  // Reuse the survey fixture for the public GeoJSON exporter. It runs
+  // without the original survey archive or a network connection.
+  const share = fileURLToPath(new URL('../scripts/share-ngii-layer.mjs', import.meta.url));
+  const run = (...args) => execFileSync(process.execPath, [share, ...args], { cwd: tmpDir, stdio: 'pipe' });
+  const readLayer = name => JSON.parse(gunzipSync(fs.readFileSync(path.join(tmpDir, name))));
+  const files = ['A1_NODE.shp', 'A1_NODE.dbf', 'A1_NODE.prj'];
+  const archive = Object.fromEntries(files.map(name => [name, fs.readFileSync(path.join(tmpDir, name))]));
+  fs.writeFileSync(path.join(tmpDir, 'nodes.zip'), zipSync(archive));
+  const args = ['nodes.zip', '--out=nodes.geojson.gz', '--drop=NodeType'];
+  run(...args);
+  const nodes = readLayer('nodes.geojson.gz');
+  assert.equal(nodes.type, 'FeatureCollection');
+  assert.equal(nodes.features.length, 2);
+  assert.deepEqual(nodes.features[0], {
+    type: 'Feature', properties: { ID: 'N001' },
+    geometry: { type: 'Point', coordinates: [127.02762, 37.49795] },
+  });
+  run(...args, '--check');
+  assert.throws(() => run(...args.slice(0, 2), '--check'), /differs from rebuild/);
+
+  // Seoul point tables use Korean headers and may contain rows without XY.
+  const sheet = '<worksheet><sheetData>' +
+    '<row><c r="A1" t="inlineStr"><is><t>X좌표</t></is></c><c r="B1" t="inlineStr"><is><t>Y좌표</t></is></c></row>' +
+    '<row><c r="A2"><v>200000</v></c><c r="B2"><v>600000</v></c></row>' +
+    '<row><c r="A3"><v>200000</v></c></row></sheetData></worksheet>';
+  fs.writeFileSync(path.join(tmpDir, '서울.xlsx'), zipSync({ 'xl/worksheets/sheet1.xml': Buffer.from(sheet) }));
+  run('서울.xlsx', '--out=points.geojson.gz');
+  const points = readLayer('points.geojson.gz');
+  assert.equal(points.layers[0].rows_without_xy, 1);
+  assert.deepEqual(points.features.map(f => f.geometry.coordinates), [[127, 38]]);
 } finally {
   fs.rmSync(tmpDir, { recursive: true, force: true });
 }
@@ -359,4 +394,4 @@ try {
   }
 }
 
-console.log('[PASS] ngii-hdmap-importer: 3D SHP/DBF, EPSG:5186/5179 accuracy, 5 NGII layers, CP949, bounds & hygiene');
+console.log('[PASS] ngii-hdmap-importer: 3D SHP/DBF, EPSG:5186/5179 accuracy, 5 NGII layers, GeoJSON from SHP and XLSX, CP949, bounds & hygiene');
