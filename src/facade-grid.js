@@ -15,11 +15,14 @@ export function* facadeGrid(packs, sliced) {
   const nx = Math.floor(x1/CELL)-x0+1, nz = Math.floor(z1/CELL)-z0+1;
   if (!(nx > 0 && nz > 0 && nx*nz <= 16384)) return;
   const cells = new Uint8Array(nx*nz);
+  // Carry the slice across wall, detail, glass and shop packs. Resetting
+  // at each boundary could run four nearly full batches without yielding.
+  let triangles = 0;
   for (const pack of packs) {
     if (!pack) continue;
     const {pos, idx} = pack;
     for (let i=0; i<idx.length; i+=3) {
-      if (sliced && i && i%12288===0) yield;
+      if (sliced && ++triangles > 512) { triangles = 1; yield; }
       const a=idx[i]*3, b=idx[i+1]*3, c=idx[i+2]*3;
       const left=Math.floor(Math.min(pos[a],pos[b],pos[c])/CELL)-x0;
       const right=Math.floor(Math.max(pos[a],pos[b],pos[c])/CELL)-x0;

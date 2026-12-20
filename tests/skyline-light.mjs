@@ -142,6 +142,11 @@ console.log('[PASS] Linear HDR, atlas dimensions, view axes, atomic panorama, ca
   assert.equal(build({...gap,box:[-5000,0,-5000,5000,0,5000]}),undefined,'bound memory on large spans');
   const long={...pane,idx:Array(4100).fill(pane.idx).flat()};
   assert.deepEqual(build(long,true), build(pane));
+  const pack={...pane,idx:Array(300).fill(pane.idx).flat()};
+  const batches=facadeGrid([pack,null,pack,pack,pack],true);
+  assert.equal(batches.next().done,false,'small packs share a slice budget');
+  assert.equal(batches.next().done,false,'the second slice also spans packs');
+  assert.deepEqual(batches.next(),{done:true,value:build(pane)});
   const tile={facades:[box],facadeGrid:build(gap)};
   const effect=createCityLight(T,renderer,camera,{scene,env,cityLight:u,loadPbr,facadeTiles:new Map([[1,tile]])});
   const count=frames.length;

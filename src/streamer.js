@@ -1625,6 +1625,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     try {
       if (near && !ARCH_ON) {
         built.facadeGrid = yield* facadeGrid([built.wall,built.det,built.glass,built.shop], sliced);
+        if (sliced && built.facadeGrid) yield;
       }
       yield* add('wall', mats.wall, sn, sn);
       if (sliced && built.wall) yield;
