@@ -5,6 +5,7 @@
 // for Accurate Indirect Occlusion (2016). No temporal history across camera cuts.
 import { createGlow } from './cinematic-glow.js';
 import { createCityLight } from './skyline-light.js';
+import { accumulation, createTemporal } from './temporal-light.js';
 
 const vertexShader = `
 varying vec2 vUv;
@@ -41,6 +42,7 @@ uniform sampler2D image;
 layout(location=1) out highp vec4 reflection;
 #endif
 uniform vec2 projection, gatherSize;
+uniform float samplePhase;
 
 vec3 positionAt(vec2 uv, float d) {
   return vec3((2. * uv - 1.) / projection, -1.) * linearDepth(d);
@@ -74,8 +76,11 @@ vec3 filteredHit(vec2 hit,float z,float travel,float mask){
   if(spread>.025){
     vec2 footprint=vec2(2.1,4.7)*spread/vec2(textureSize(image,0));
     const vec2 taps[4]=vec2[4](vec2(.86,.5),vec2(-.86,-.5),vec2(-.5,.86),vec2(.5,-.86));
+    float turn=samplePhase*3.14159265;
+    vec2 cs=vec2(cos(turn),sin(turn));
+    mat2 rotation=mat2(cs,vec2(-cs.y,cs.x));
     for(int i=0;i<4;i++){
-      vec2 uv=hit+footprint*taps[i];
+      vec2 uv=hit+footprint*(rotation*taps[i]);
       float w=1.-smoothstep(.02,.12,abs(linearDepth(raw(uv))-z)/max(z,.1));
       vec3 tap=textureLod(image,uv,0.).rgb;
       sum+=sceneLight(tap)*w;
@@ -142,7 +147,7 @@ void main(){
   vec3 eye=normalize(-p);
   vec3 n=dot(grad,grad)>1e-16 ? normalize(grad) : eye;
   if(dot(n,eye)<0.)n=-n;
-  float noise=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+  float noise=fract(samplePhase+52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
   const float turn=3.14159265/float(slices);
   float angle=noise*turn;
   vec2 dir=vec2(cos(angle),sin(angle));
@@ -150,6 +155,9 @@ void main(){
   float nz=clamp(dot(n,eye),.0001,1.);
   float bias=.008-.0011*p.z;
   vec3 bounce=vec3(0.);
+#ifdef SCENE_HDR
+  float contact=0.;
+#endif
   for(int slice=0;slice<slices;slice++){
     vec3 axis=vec3(dir,0.);
     vec3 tangent=normalize(axis-eye*dot(eye,axis));
@@ -179,7 +187,14 @@ void main(){
         float cosine=max(0.,dot(delta,n)-bias)*inv;
         if(cosine>.015){
           vec3 light=textureLod(image,at,0.).rgb;
-          bounce+=min(sceneLight(light),vec3(2.5))*(cosine*(1.-smoothstep(.25,9.,r2)));
+          float transfer=cosine*(1.-smoothstep(.25,9.,r2));
+#ifdef SCENE_HDR
+          // Nearby luminaires and shop walls cast a stronger local return.
+          // Bound total energy where many taps land on the same emitter.
+          transfer*=1.+.82*(1.-smoothstep(.06,1.55,r2));
+          contact+=transfer;
+#endif
+          bounce+=min(sceneLight(light),vec3(2.5))*transfer;
         }
 #endif
       }
@@ -193,6 +208,9 @@ void main(){
 #ifdef COLOR_BOUNCE
   // Keep incident light and obscurance separate, so a bright shop can
   // illuminate dark paving even when its wall blocks most of the sky.
+  #ifdef SCENE_HDR
+  bounce/=max(1.,contact*(2.4/float(slices*steps)));
+  #endif
   gl_FragColor=vec4(min(bounce*(fade*.148*12./float(slices*steps)),vec3(.48)),ao);
   float mask=1.-textureLod(image,uv,0.).a;
   if(mask>.035 && fade>.01)reflection=traceReflection(p,n,noise,mask)*fade;
@@ -201,8 +219,31 @@ void main(){
   gl_FragColor=vec4(ao,floor(scaled)/255.,fract(scaled),1.);
 #endif
 }`;
-const composite = depth + `
+const display = `
+// Grade luma after the display transfer. Work in display
+// space to keep lit signs neutral, with a gentle toe, a shoulder on bright
+// skies and subtle separation of cool shadows and warm sunlight.
+vec3 printGrade(vec3 rgb){
+  const vec3 luma=vec3(.2126,.7152,.0722);
+  float y=dot(rgb,luma);
+  float mid=4.*y*(1.-y);
+  float toe=.014*(1.-smoothstep(.0,.28,y));
+  float shoulder=.032*smoothstep(.71,1.,y);
+  float value=y+mid*(.104*(y-.42))+toe-shoulder;
+  float shadow=1.-smoothstep(.12,.56,y);
+  float warm=smoothstep(.42,.82,y);
+  vec3 split=mix(vec3(-.017,.004,.019)*shadow,vec3(.035,.006,-.033),warm)*mid;
+  vec3 chroma=(rgb-y)*(1.+.067*mid-.12*shadow-.18*warm)+split;
+  // Compress out-of-gamut chroma instead of clipping individual primaries.
+  float peak=max(max(chroma.r,chroma.g),chroma.b);
+  float low=min(min(chroma.r,chroma.g),chroma.b);
+  float room=min((1.-value)/max(peak,.0001),value/max(-low,.0001));
+  return vec3(value)+chroma*min(1.,room);
+}
+`;
+const composite = depth + display + `
 uniform sampler2D image, obscurance;
+${accumulation}
 #ifdef CINEMATIC
 uniform sampler2D glow[3];
 #ifdef SCENE_HDR
@@ -229,26 +270,6 @@ vec3 aerialLight(float z){
 }
 #endif
 #endif
-// Grade luma after the display transfer. Work in display
-// space to keep lit signs neutral, with a gentle toe, a shoulder on bright
-// skies and subtle separation of cool shadows and warm sunlight.
-vec3 printGrade(vec3 rgb){
-  const vec3 luma=vec3(.2126,.7152,.0722);
-  float y=dot(rgb,luma);
-  float mid=4.*y*(1.-y);
-  float toe=.014*(1.-smoothstep(.0,.28,y));
-  float shoulder=.032*smoothstep(.71,1.,y);
-  float value=y+mid*(.104*(y-.42))+toe-shoulder;
-  float shadow=1.-smoothstep(.12,.56,y);
-  float warm=smoothstep(.42,.82,y);
-  vec3 split=mix(vec3(-.017,.004,.019)*shadow,vec3(.035,.006,-.033),warm)*mid;
-  vec3 chroma=(rgb-y)*(1.+.067*mid-.12*shadow-.18*warm)+split;
-  // Compress out-of-gamut chroma instead of clipping individual primaries.
-  float peak=max(max(chroma.r,chroma.g),chroma.b);
-  float low=min(min(chroma.r,chroma.g),chroma.b);
-  float room=min((1.-value)/max(peak,.0001),value/max(-low,.0001));
-  return vec3(value)+chroma*min(1.,room);
-}
 #ifdef COLOR_BOUNCE
 uniform sampler2D reflections;
 #endif
@@ -323,6 +344,11 @@ void main() {
 #endif
 #endif
 #ifdef SCENE_HDR
+  #ifdef TEMPORAL
+    vec3 stable=accumulate(radiance,sceneLight(color.rgb),z,gain,clamp(1.-color.a,0.,1.));
+    gl_FragColor=vec4(stable,min(z,65000.));
+    return;
+  #endif
   #ifdef TONE_MAPPING
     radiance=toneMapping(radiance);
   #endif
@@ -392,7 +418,7 @@ export function createStreetAO(T, renderer, camera, tracePass = { value: 0 }, ci
       uniforms: { sceneDepth: { value: scene.depthTexture }, clipPlanes: { value: clip }, ...uniforms },
     });
   }
-  const ao = pass(occlusion, { image: { value: scene.texture }, projection: { value: projection }, gatherSize: { value: gatherSize } });
+  const ao = pass(occlusion, { samplePhase: { value:0 }, image: { value: scene.texture }, projection: { value: projection }, gatherSize: { value: gatherSize } });
   const resolve = pass(composite, { image: { value: scene.texture }, obscurance: { value: half.texture },
     ...(bounce && { reflections: { value: half.textures[1] } }) });
   const sunScreen = new T.Vector3(), hazeTint = new T.Vector3();
@@ -413,7 +439,23 @@ export function createStreetAO(T, renderer, camera, tracePass = { value: 0 }, ci
     hazeTint.set(.105+.135*warm,.106+.036*warm,.115-.056*warm);
     sunScreen.set(x,y,Math.min(1,edge*13)*clear*Math.min(1,(sun.y+.07)*12));
   }
-  let glow;
+  let glow, temporal, phase=0;
+  function resetHistory(width,height) {
+    temporal?.dispose();
+    temporal = null;
+    delete resolve.defines.TEMPORAL;
+    resolve.needsUpdate = true;
+    // Two RGBA16F histories stay below 64 MiB together. Keep single-frame
+    // HDR if the driver rejects an attachment or the display is larger.
+    if (!hdr || width*height>4194304) return;
+    const history = createTemporal(T,camera,resolve,vertexShader,display);
+    if (!history.allocate(renderer,width,height,complete)) {
+      history.dispose();
+      return;
+    }
+    temporal = history;
+    resolve.defines.TEMPORAL = 1;
+  }
   function setCinematic(active) {
     if (active === !!glow) return;
     const nextHDR = active && hdrSamples > 0;
@@ -485,8 +527,17 @@ export function createStreetAO(T, renderer, camera, tracePass = { value: 0 }, ci
           renderer.setRenderTarget(scene);
           if (!complete()) return false;
         }
+        if (resized) {
+          resetHistory(width,height);
+          renderer.setRenderTarget(scene);
+        }
         tracePass.value = hdr ? 2 : bounce ? 1 : 0;
-        draw();
+        let output = null;
+        if (temporal) {
+          output = temporal.draw(draw,width,height,city?.env.tod);
+          phase = (phase + .618033989) % 1;
+        } else draw();
+        ao.uniforms.samplePhase.value = temporal ? phase : 0;
         tracePass.value = 0;
         clip.set(camera.near, camera.far);
         const m = camera.projectionMatrix.elements;
@@ -497,9 +548,15 @@ export function createStreetAO(T, renderer, camera, tracePass = { value: 0 }, ci
         renderer.setRenderTarget(half);
         quad.material = ao;
         renderer.render(quad, ortho);
-        renderer.setRenderTarget(null);
+        renderer.setRenderTarget(output);
         quad.material = resolve;
         renderer.render(quad, ortho);
+        if (temporal) {
+          renderer.setRenderTarget(null);
+          quad.material = temporal.present;
+          renderer.render(quad, ortho);
+          temporal.commit();
+        }
         return true;
       } finally {
         tracePass.value = 0;
@@ -508,6 +565,7 @@ export function createStreetAO(T, renderer, camera, tracePass = { value: 0 }, ci
       }
     },
     dispose() {
+      temporal?.dispose();
       glow?.dispose();
       lighting?.dispose();
       scene.dispose(); half.dispose();

@@ -70,8 +70,9 @@ for (const f of walk('public/app-ext')) {
     assert.match(rd('public/ui/transport.js'), /import\('\.\/turntable\.js'\)/);
     assert.ok(fs.existsSync(new URL('../public/ui/turntable.js', import.meta.url)));
   } else if (f === 'public/app-ext/street-ao.js') {
-    // Keep both desktop lighting helpers local to the public renderer.
-    assert.deepEqual(imps, ['./cinematic-glow.js', './skyline-light.js']);
+    // Keep the desktop lighting helpers local to the public renderer.
+    assert.deepEqual(imps, ['./cinematic-glow.js', './skyline-light.js', './temporal-light.js']);
+    assert.equal(typeof (await import('../public/app-ext/temporal-light.js')).createTemporal, 'function');
     assert.equal(typeof (await import('../public/app-ext/cinematic-glow.js')).createGlow, 'function');
     assert.equal(typeof (await import('../public/app-ext/skyline-light.js')).createCityLight, 'function');
   } else if (f === 'public/app-ext/north-fronts.js') {

@@ -1,0 +1,126 @@
+// The history contains scene-linear RGB and positive view depth in metres.
+// Reproject pixel centres with the unjittered matrices. The taps within each
+// pixel move, but the accumulated result always represents the centre.
+export const accumulation = `
+#ifdef TEMPORAL
+uniform sampler2D previousFrame;
+uniform mat4 clipToPrevious;
+uniform float historyWeight;
+
+vec3 accumulate(vec3 current, vec3 source, float z, float gain, float mask){
+  if(historyWeight<=0.)return current;
+  float depth=texture2D(sceneDepth,vUv).x;
+  vec4 old=clipToPrevious*vec4(2.*vUv-1.,2.*depth-1.,1.);
+  if(old.w<=0.)return current;
+  vec2 uv=.5+.5*old.xy/old.w;
+  vec2 size=vec2(textureSize(image,0));
+  if(any(greaterThan(abs(uv-.5),.5-.5/size)))return current;
+  vec4 history=textureLod(previousFrame,uv,0.);
+  float predicted=old.w*z;
+  float error=abs(predicted-history.a)/(.035+.015*predicted);
+  if(error>=1.)return current;
+
+  // Local radiance bounds limit trails on passing cars, moving leaves
+  // and changing lights without requiring per-object motion vectors.
+  vec3 low=source, high=source;
+  const vec2 offset4[4]=vec2[4](vec2(0.,1.),vec2(0.,-1.),vec2(-1.,0.),vec2(1.,0.));
+  for(int j=0;j<4;j++){
+    vec3 c=sceneLight(textureLod(image,vUv+offset4[j]/size,0.).rgb);
+    low=min(low,c);
+    high=max(high,c);
+  }
+  vec3 margin=.0018+.065*current;
+  vec3 limited=clamp(history.rgb,max(vec3(0.),current+gain*(low-source)-margin),
+                     current+gain*(high-source)+margin);
+  vec3 diff=abs(limited-current)/(.018+current+limited);
+  float change=max(diff.r,max(diff.g,diff.b));
+  float motion=length((uv-vUv)*size);
+  float stability=(1.-smoothstep(.12,1.,error))*(1.-.6*smoothstep(.1,.54,change));
+  float weight=mix(.82,.37,smoothstep(.3,15.,motion))*(1.-.42*mask);
+  return mix(current,limited,weight*stability*historyWeight);
+}
+#endif`;
+
+// Eight centred Halton samples, in pixels.
+const offsets = [
+  [1/16,-1/6],[-3/16,1/6],[5/16,-7/18],[-5/16,-1/18],
+  [3/16,5/18],[-1/16,-5/18],[7/16,1/18],[-7/16,7/18],
+];
+
+export function createTemporal(T, camera, resolve, vertexShader, display) {
+  const frames = [0,1].map(() => new T.WebGLRenderTarget(1,1,{
+    type:T.HalfFloatType, depthBuffer:false,
+  }));
+  const previousFrame = { value:null }, historyWeight = { value:0 };
+  const clipToPrevious = { value:new T.Matrix4() };
+  Object.assign(resolve.uniforms, { previousFrame, historyWeight, clipToPrevious });
+  const source = { value:null };
+  const present = new T.ShaderMaterial({
+    vertexShader, depthWrite:false, depthTest:false, toneMapped:true,
+    uniforms:{ source },
+    fragmentShader:display+`
+      varying vec2 vUv;
+      uniform sampler2D source;
+      void main(){
+        vec3 c=texture2D(source,vUv).rgb;
+        #ifdef TONE_MAPPING
+          c=toneMapping(c);
+        #endif
+        c=linearToOutputTexel(vec4(c,1.)).rgb;
+        gl_FragColor=vec4(printGrade(clamp(c,0.,1.)),1.);
+      }`,
+  });
+  const previous = new T.Matrix4(), world = new T.Matrix4(), inverse = new T.Matrix4();
+  let index=0, sample=0, last=-Infinity, fov, preset;
+  return {
+    present,
+    allocate(renderer, width, height, complete) {
+      for (const frame of frames) {
+        frame.setSize(width,height);
+        renderer.setRenderTarget(frame);
+        if (!complete()) return false;
+      }
+      return true;
+    },
+    draw(draw, width, height, tod) {
+      const now=performance.now(), elapsed=now-last;
+      last=-Infinity; // A failed frame must never seed the next one.
+      const proj=camera.projectionMatrix, inv=camera.projectionMatrixInverse;
+      const e=proj.elements, x=e[8], y=e[9], jitter=offsets[sample];
+      inverse.copy(inv);
+      try {
+        e[8]+=2*jitter[0]/width;
+        e[9]+=2*jitter[1]/height;
+        inv.copy(proj).invert();
+        draw();
+      } finally {
+        e[8]=x;
+        e[9]=y;
+        inv.copy(inverse);
+      }
+      const a=world.elements, b=camera.matrixWorld.elements;
+      const facing=a[8]*b[8]+a[9]*b[9]+a[10]*b[10];
+      const distance=(a[12]-b[12])**2+(a[13]-b[13])**2+(a[14]-b[14])**2;
+      const stable=elapsed<180 && facing>.91 && distance<36 && fov===e[5] && tod===preset;
+      historyWeight.value=stable ? 1 : 0;
+      clipToPrevious.value.multiplyMatrices(previous,camera.matrixWorld).multiply(inv);
+      previous.multiplyMatrices(proj,camera.matrixWorldInverse);
+      world.copy(camera.matrixWorld);
+      preset=tod;
+      fov=e[5];
+      previousFrame.value=frames[1-index].texture;
+      source.value=frames[index].texture;
+      return frames[index];
+    },
+    commit() {
+      last=performance.now();
+      sample=(sample+1)%offsets.length;
+      index=1-index;
+    },
+    dispose() {
+      for (const frame of frames) frame.dispose();
+      present.dispose();
+      for (const key of ['previousFrame','historyWeight','clipToPrevious']) delete resolve.uniforms[key];
+    },
+  };
+}

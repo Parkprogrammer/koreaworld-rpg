@@ -124,7 +124,13 @@ frames.length = 0;
 const normalDraws = draws;
 assert.ok(lit.render(draw, true));
 assert.equal(draws, normalDraws + 1);
-assert.equal(frames.length, 6);
+assert.equal(frames.length, 7);
+const historyA=frames[5][0], present=frames[6][1];
+assert.equal(frames[6][0],null);
+assert.equal(present.uniforms.source.value,historyA.texture);
+assert.equal(apply.uniforms.historyWeight.value,0);
+assert.equal(apply.defines.TEMPORAL,1);
+assert.equal(present.toneMapped,true);
 assert.equal(target.texture.internalFormat, 'RGBA16F');
 assert.equal(target.texture.type, THREE.HalfFloatType);
 assert.equal(target.isXRRenderTarget, false);
@@ -150,7 +156,10 @@ frames.length=0;
 assert.ok(lit.render(draw,true));
 assert.equal(meter.uniforms.history.value,meterTarget.texture);
 assert.notEqual(frames[0][0],meterTarget);
-const pending = new Set([...glow,filter,meter,meterTarget,frames[0][0],target]);
+assert.equal(apply.uniforms.historyWeight.value,1);
+assert.equal(apply.uniforms.previousFrame.value,historyA.texture);
+assert.notEqual(historyA,frames[5][0]);
+const pending = new Set([historyA,frames[5][0],present,...glow,filter,meter,meterTarget,frames[0][0],target]);
 for (const item of pending) item.addEventListener('dispose',()=>pending.delete(item));
 frames.length = 0;
 assert.ok(lit.render(draw, false));
@@ -224,3 +233,46 @@ console.log('[PASS] HDR metering history, display fallback and resource disposal
   world.dispose();
 }
 console.log('[PASS] Cinematic shader warm-up keeps drawing and respects mode changes');
+
+// Restore asymmetric projections even after a failed draw. Never use the
+// old image on a camera cut or resize, or if either history buffer fails.
+{
+  const temporal=createStreetAO(THREE,renderer,camera,trace);
+  const fresh=()=>{
+    frames.length=0;
+    assert.ok(temporal.render(()=>{camera.updateMatrixWorld(); draw();},true));
+    return frames[5][1];
+  };
+  const projection=camera.projectionMatrix.clone(), inverse=camera.projectionMatrixInverse.clone();
+  assert.throws(()=>temporal.render(()=>{
+    assert.notDeepEqual(camera.projectionMatrix.elements,projection.elements);
+    throw Error('interrupted');
+  },true),/interrupted/);
+  assert.deepEqual(camera.projectionMatrix.elements,projection.elements);
+  assert.deepEqual(camera.projectionMatrixInverse.elements,inverse.elements);
+  assert.equal(fresh().uniforms.historyWeight.value,0);
+  camera.position.x+=.08;
+  const uniforms=fresh().uniforms;
+  assert.equal(uniforms.historyWeight.value,1);
+  const motion=uniforms.clipToPrevious.value.elements;
+  assert.ok(Math.abs(motion[12]+motion[8])>0);
+  camera.position.x+=80;
+  assert.equal(fresh().uniforms.historyWeight.value,0);
+  assert.equal(fresh().uniforms.historyWeight.value,1);
+  renderer.domElement.width++;
+  assert.equal(fresh().uniforms.historyWeight.value,0);
+  const check=gl.checkFramebufferStatus;
+  gl.checkFramebufferStatus=()=>bound.width===renderer.domElement.width && !bound.depthBuffer ? 0 : 1;
+  renderer.domElement.width++;
+  assert.equal(fresh().defines.TEMPORAL,undefined);
+  assert.equal(frames.length,6);
+  assert.equal(frames.at(-1)[0],null);
+  assert.equal(trace.value,0);
+  gl.checkFramebufferStatus=check;
+  renderer.domElement.width=3840;
+  renderer.domElement.height=2160;
+  assert.equal(fresh().defines.TEMPORAL,undefined);
+  assert.equal(frames.length,6);
+  temporal.dispose();
+}
+console.log('[PASS] Temporal reprojection, history rejection, draw recovery and memory cap');
