@@ -171,13 +171,82 @@ async function cityLines({tx,tz}) {
   return lines.length?lines:undefined;
 }
 
+// HGP1. Query the measured paths near this road mesh only. The index is
+// sparse even inside a 16 km pack. One 500 m cell owns a whole curve,
+// including where its ends extend into the neighbouring worker's mesh.
+let guideIndex;
+const guideCache=new Map();
+async function guidePack(id,rev) {
+  let job=guideCache.get(id);
+  if(job)guideCache.delete(id);
+  else job=get('../hd-guides/'+id+'.bin?v='+rev).then(bytes=>{
+    const d=new DataView(bytes),count=d.getUint16(4,true);
+    if(d.getUint32(0)!==0x48475031 || !count || count>1024)throw Error('Invalid HGP1');
+    const cells=new Map();
+    let prev=-1;
+    for(let i=0,o=6;i<count;i++,o+=6) {
+      const slot=d.getUint16(o,true),start=d.getUint32(o+2,true);
+      const end=i+1<count?d.getUint32(o+8,true):d.byteLength;
+      if(slot<=prev || slot>=1024 || !i && start!==6+6*count || end<start+10 || end>d.byteLength)
+        throw Error('Invalid guide cell');
+      for(let p=start;p<end;) {
+        const style=d.getUint8(p),n=d.getUint8(p+1);
+        p+=2+n*4;
+        if(n<2 || p>end || style>2)throw Error('Invalid guide');
+      }
+      cells.set(slot,[start,end]);
+      prev=slot;
+    }
+    return {d,cells};
+  }).catch(()=>{if(guideCache.get(id)===job)guideCache.delete(id);});
+  guideCache.set(id,job);
+  if(guideCache.size>6)guideCache.delete(guideCache.keys().next().value);
+  return job;
+}
+async function surveyLines({tx,tz}) {
+  const {ids}=await (guideIndex??=get('../hd-guides/index.json').catch(e=>{
+    guideIndex=null;
+    throw e;
+  }));
+  const jobs=new Map(),paths=[],turns=[];
+  for(let i=tx-1;i<=tx+1;i++)for(let j=tz-1;j<=tz+1;j++) {
+    const id=((i+16)>>5)+'_'+((j+16)>>5);
+    if(!ids[id])continue;
+    if(!jobs.has(id))jobs.set(id,{pack:guidePack(id,ids[id]),cells:[]});
+    jobs.get(id).cells.push([i,j]);
+  }
+  for(const job of jobs.values()) {
+    const pack=await job.pack;
+    if(!pack)continue;
+    const {d,cells}=pack;
+    for(const [i,j] of job.cells) {
+      const span=cells.get(((i+16)&31)+32*((j+16)&31));
+      if(!span)continue;
+      const x=i*500+250,z=j*500+250;
+      for(let p=span[0];p<span[1];) {
+        const style=d.getUint8(p++),n=d.getUint8(p++);
+        const row=[style];
+        let near=false;
+        for(let k=0;k<n;k++,p+=4) {
+          const a=x+d.getInt16(p,true)*.02,b=z+d.getInt16(p+2,true)*.02;
+          row.push(a,b);
+          if(Math.abs(a-tx*500-250)<340 && Math.abs(b-tz*500-250)<340)near=true;
+        }
+        if(near)(style===2?turns:paths).push(row);
+      }
+    }
+  }
+  if(paths.length || turns.length)return {paths,turns};
+}
+
 // Begin I/O alongside chunk decoding. Use the same bounded request as traffic
 // so cold-cache chunks also receive their matching stop lines.
 export async function hdChunk(m) {
   const border=[];
-  const [{stops,crossings,bumps,lanes,links},paint,city]=await Promise.all([
-    hdNear(500*m.tx+250,500*m.tz+250,250,border),paintChunk(m).catch(()=>null),cityLines(m).catch(()=>null)
+  const [{stops,crossings,bumps,lanes,links},paint,city,survey]=await Promise.all([
+    hdNear(500*m.tx+250,500*m.tz+250,250,border),paintChunk(m).catch(()=>null),
+    cityLines(m).catch(()=>null),surveyLines(m).catch(()=>null)
   ]);
-  return city || paint || stops.length || crossings.length || bumps.length || lanes.length ?
-    {stops,crossings,bumps,lanes,paint,city,border,movements:city?.some(r=>r[4]===14)?links:undefined} : null;
+  return survey || city || paint || stops.length || crossings.length || bumps.length || lanes.length ?
+    {stops,crossings,bumps,lanes,paint,city,border,survey,movements:city?.some(r=>r[4]===14)?links:undefined} : null;
 }

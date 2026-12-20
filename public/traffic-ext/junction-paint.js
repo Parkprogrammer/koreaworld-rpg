@@ -2,6 +2,7 @@
 // The coordinates are surveyed. Width, dash length and spacing are estimates.
 // Work on the same triangle grid as the national road markings.
 import {corners,noses} from './traffic-islands.js';
+import {guideCurves} from './guide-curves.js';
 const {abs, floor, hypot, max, min}=Math;
 
 function edge([x,z,X,Z]) {
@@ -47,9 +48,10 @@ function boxes(rows,verified,emit) {
 }
 
 export function junctionPaint(hd,{pos:p,detail,uv},out,{grid,cell,deckStart,bridges,pads,remove,stats,limit,unplaced,clearPads,bands}) {
+  const guides=hd.guides||[];
   const stops=(hd.stops || []).filter(Boolean).map(edge);
   const boundaries=[],verified=new Set();
-  for(const row of hd.guides)if(row[4]===14) {
+  for(const row of guides)if(row[4]===14) {
     const a=edge(row);
     if(a.h<4)continue;
     // The older municipal outline alone cannot retire a crossing. Require
@@ -83,7 +85,7 @@ export function junctionPaint(hd,{pos:p,detail,uv},out,{grid,cell,deckStart,brid
   // Sample the top of overlapping ground ribbons. Unlike a clipped long
   // stripe, an individual dash can cross several arms of the junction.
   // Reject the sample if there is also a deck, or no supporting triangle.
-  function surface(x,z,allowHighway=false) {
+  function surface(x,z,allowHighway=false,ground=false) {
     const tris=grid.get(cell(floor(x/16),floor(z/16)));
     if(!tris)return;
     let y=-Infinity;
@@ -97,7 +99,10 @@ export function junctionPaint(hd,{pos:p,detail,uv},out,{grid,cell,deckStart,brid
       if(u<0 || v<0 || u+v>1)continue;
       // A different level is a hard veto. An empty triangle between
       // three same-level roads can be tested separately by corners().
-      if((t.source?.a??t.a)>=deckStart || !allowHighway && t.code&8)return null;
+      if((t.source?.a??t.a)>=deckStart || !allowHighway && t.code&8) {
+        if(ground)continue;
+        return null;
+      }
       y=max(y,p[i+1]*(1-u-v)+p[j+1]*u+p[k+1]*v);
     }
     if(y>-Infinity)return y+.022;
@@ -139,7 +144,7 @@ export function junctionPaint(hd,{pos:p,detail,uv},out,{grid,cell,deckStart,brid
   }
   // Only complete outlines supported by the road at every station. Use
   // the material for the short inward strokes, not a quad per stroke.
-  boxes(hd.guides,verified,(ring,inner,sides,inward)=>{
+  boxes(guides,verified,(ring,inner,sides,inward)=>{
     const verts=[],ids=[];
     for(let i=0;i<4;i++) {
       const j=i+1&3,n=Math.ceil(sides[i].h*2/1.5),len=Math.round(2*sides[i].h);
@@ -170,14 +175,16 @@ export function junctionPaint(hd,{pos:p,detail,uv},out,{grid,cell,deckStart,brid
     out.idx.push(...ids);
     corners(hd,ring,sides,inward,{out,base:detail.length,limit,surface,nearDeck,occupied});
   });
+  const claimed=hd.survey?.paths?.length && guideCurves(hd,out,detail.length,limit,surface,occupied,
+    boundaries.length && hd.station?.bus);
   // A missing national pack must not lose a complete city guide network.
   // A closed municipal loop may support its own interior dots, never
   // a new yellow boundary, island, stop or removal of a pedestrian pad.
   const loops=[];
-  if(!stops.length)boxes(hd.guides,new Set(hd.guides),(ring,inner,sides,inward)=>{
+  if(!stops.length)boxes(guides,new Set(guides),(ring,inner,sides,inward)=>{
     loops.push((x,z)=>sides.every(a=>inward*((z-a.z)*a.u-(x-a.x)*a.v)>=-.1));
   });
-  for(const row of hd.guides) {
+  for(const row of guides) {
     const [x,z,X,Z,code]=row;
     // 52 is the separately checked A058_L 017/002 median bus guide.
     const bus=code===52;
@@ -192,6 +199,7 @@ export function junctionPaint(hd,{pos:p,detail,uv},out,{grid,cell,deckStart,brid
       if(b-a<.12)continue;
       if(out.detail.length+4>limit)return;
       const mx=x+(a+b)*.5*ux,mz=z+(a+b)*.5*uz;
+      if(claimed && claimed(mx,mz,ux,uz,bus))continue;
       if(!anchored && !loops.some(inside=>inside(mx,mz)))continue;
       if(nearDeck(mx,mz,1))continue;
       if(occupied(mx,mz,.75))continue;

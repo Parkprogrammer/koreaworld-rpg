@@ -28,6 +28,12 @@
 
 서울의 교차로는 A058의 유도선(012), 정차금지지대(014), 중앙버스전용차로(017)도 읽습니다. 네 변이 맞는 정차금지지대에만 황색 테두리와 안쪽 짧은 선을 그립니다. 정밀지도 정지선과 함께 위치가 확인되면 그 안을 가로지르는 추정 횡단보도를 제외합니다. 유도선의 점선 간격과 모서리의 안전지대 모양은 추정입니다. 항공사진은 모양을 눈으로 대조할 때만 사용합니다.
 
+#### 3D 지도에서 읽는 교차로 유도선
+
+국토지리정보원 정밀도로지도 [data-hdmap의 survey-3d](https://github.com/yj-yu/koreaworld-rpg/tree/657649b55/survey-3d)에서 B2 유도선(525)과 유턴 구역선(502)을 읽습니다. A2 지상 차로와 다섯 지점의 상대 높이를 대조합니다. 높이의 기준면이 다를 수 있어 실제 표고를 그대로 적용하지 않습니다. [HGP1 색인](../public/data/hd-guides/index.json)은 원본 색인 해시와 출처, 집계를 담습니다. 별도 체크아웃에서 `node scripts/build-hd-guides.mjs ../data-hdmap/survey-3d`로 대조하고 `--write`로 생성합니다.
+
+교차로 유도선의 위치와 색은 조사 자료에서 가져옵니다. 선 폭 20 cm와 칠한 부분 1 m, 빈 부분 1 m는 추정값입니다. 고가 상판, 노면이 없는 부분, 횡단보도와 정지선은 피합니다. 기존 서울시 유도선은 새 자료를 적용할 수 없는 곳에 남습니다. 강남역에서 서울시 중앙버스전용차로 두 줄과 같은 위치로 확인한 유도선은 파란색으로 표시합니다.
+
 #### 중앙선과 역 주변 횡단보도
 
 마주 보는 일방통행 차도가 겹치면 양쪽에서 같은 중앙선을 먼저 구하고 차선을 배치합니다. B2 중앙선이 양쪽에 있으면 그 사이를 기준으로 삼습니다. 자료가 끊기는 지점의 연결 기울기와 차로 폭은 추정입니다. 교차로와 유턴 허용 구간, 중앙섬을 가로질러 황색선을 잇지 않습니다.
@@ -197,6 +203,12 @@ In Seoul, [T-GIS OA-15537](https://data.seoul.go.kr/dataList/OA-15537/S/1/datase
 Extract `A058_L_차선.zip` to `raw/a058/` and run `node scripts/build-seoul-lines.mjs raw/a058 --write`. Omit `--write` to verify the files.
 
 Seoul also uses A058 guide lines (012), keep-clear areas (014) and central bus lanes (017). Four matching sides establish a yellow box with inward ticks. The renderer suppresses an estimated zebra inside the box only with additional HD stop line evidence. Guide spacing and the corner island shapes are estimates. Aerial images serve as visual references only.
+
+### Junction guides from the 3D survey
+
+The NGII [survey-3d data on data-hdmap](https://github.com/yj-yu/koreaworld-rpg/tree/657649b55/survey-3d) supplies B2 guides (525) and U-turn lines (502). Compare relative heights with ground A2 lanes at five samples. The vertical datum may differ from the game's. The [HGP1 index](../public/data/hd-guides/index.json) records the input index hash, source and totals. With a separate checkout, run `node scripts/build-hd-guides.mjs ../data-hdmap/survey-3d` to verify, adding `--write` to rebuild.
+
+Guide paths and colours come from the survey. Stroke width (20 cm) and timing (1 m paint, 1 m gap) are estimates. The paths avoid decks, gaps in the pavement, crossings and stop bars. Existing city guides cover missing areas. Two matching Gangnam Station bus guides take their blue colour from the Seoul median bus lane survey.
 
 ### Centre lines and station crossings
 

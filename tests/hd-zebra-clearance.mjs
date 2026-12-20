@@ -55,6 +55,25 @@ function mesh(...strips) {
     detail:Float32Array.from(detail),idx:Uint32Array.from(idx),norm:new Float32Array(pos.length)};
 }
 const zebra=[0,0,0,1,7,1.2];
+// A ground guide uses arc length, including the distance hidden under a
+// crossing. A deck alone must never receive a ground-level measurement.
+{
+  const survey={paths:[[0,1,-9,1,-3.2,1,9],[1,-1,-9,-1,1,-3,8]]};
+  const road=mesh({},{deck:true}),deck=road.detail.indexOf(1128);
+  applyHdPaint(road,{survey,crossings:[zebra]},deck);
+  for(const z of [-6.5,-3.1,2.5,8.8]) {
+    const hit=sample(road,1,z,d=>d===4);
+    assert.ok(hit && hit.u>1 && Math.abs(hit.v-4*(z+9))<.001 && Math.abs(hit.y-.022)<.001);
+  }
+  assert.ok(!sample(road,1,.5,d=>d===4),'no guide through zebra gaps');
+  assert.ok(sample(road,-2,4.5,d=>d===4).ink>.63,'blue curve turns on the far side');
+  const upper=mesh({deck:true}),before=structuredClone(upper);
+  applyHdPaint(upper,{survey},0);
+  assert.deepEqual(upper,before);
+  const cut=mesh({end:-1},{start:1});
+  applyHdPaint(cut,{survey});
+  assert.ok(!sample(cut,1,0,d=>d===4),'no paint floating between surfaces');
+}
 // A city double crossing is one facility. The second band may miss
 // the asphalt, or a hole may be disguised by an overlapping ribbon.
 {
@@ -321,7 +340,7 @@ function gap(m,x,z,type,covered=false) {
   assert.ok(Math.abs(bar.u)<bar.hw-.52 && (covered ? zf<.16 : zf>.32),
     type+' sample '+(covered ? 'within' : 'between')+' the white bands');
   const other=sample(m,x,z,d=>d>=3&&d<=5);
-  assert.ok(!other || other.y<base.y || (other.code===4 && other.v%8>3),'no second painted surface');
+  assert.ok(!other || other.y<base.y || (other.code===4 && other.v%8>(other.u>1?4:3)),'no second painted surface');
   const ac=base.u*5;
   if (type==='yellow') {
     assert.equal(base.code,1760+3/32);

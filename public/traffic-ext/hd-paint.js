@@ -222,7 +222,7 @@ function clearJunction({pos,col,detail},deckStart,edges) {
 export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), sources) {
   const stats = { stops: 0, crossings: 0, bumps: 0, lanes: 0, replaced: 0 };
   if (!hd || !road?.idx?.length || !road.detail ||
-      !(hd.lanes?.length || hd.crossings?.length || hd.bumps?.length || hd.stops?.length || hd.guides?.length || hd.gores?.length || hd.station?.walks)) return stats;
+      !(hd.lanes?.length || hd.crossings?.length || hd.bumps?.length || hd.stops?.length || hd.guides?.length || hd.gores?.length || hd.station?.walks || hd.survey?.paths?.length)) return stats;
   const {walks,side,perimeters,duplicates}=hd.station||{};
   const { pos: p, col: c, idx: ix, detail: d, uv } = road;
   const grid = new Map(), pads = [], seen = new Set();
@@ -241,6 +241,12 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
       for (let tx=floor(x0/16); tx<=floor(x1/16); tx++) for (let tz=floor(z0/16); tz<=floor(z1/16); tz++)
         grid.set(cell(tx,tz), null);
     }
+  }
+  for(const path of hd.survey?.paths||[])for(let i=3;i<path.length;i+=2) {
+    const x=path[i-2],z=path[i-1],X=path[i],Z=path[i+1];
+    if(!(hypot(X-x,Z-z)<=131))continue;
+    for(let a=floor((min(x,X)-.15)/16);a<=floor((max(x,X)+.15)/16);a++)
+      for(let b=floor((min(z,Z)-.15)/16);b<=floor((max(z,Z)+.15)/16);b++)grid.set(cell(a,b),null);
   }
   if (!grid.size) return stats;
   for (let i = 0; i < ix.length; i += 3) {
@@ -681,7 +687,7 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
     }
     // Dense intersections must keep their measured guidance even when
     // the remaining lane overlays would exhaust the tile budget.
-    if(key==='lanes' && (hd.guides?.length || hd.gores?.length))
+    if(key==='lanes' && (hd.guides?.length || hd.gores?.length || hd.survey?.paths?.length))
       junctionPaint(hd,road,out,{grid,cell,deckStart,bridges,pads,remove,stats,limit:LIMIT,unplaced,clearPads,bands});
     const rows = hd[key];
     if (!rows) continue;

@@ -11,10 +11,11 @@ const read = path => new Uint8Array(fs.readFileSync(file(path))).buffer;
 const manifest = JSON.parse(fs.readFileSync(file('chunks/manifest.json')));
 const {origin:O} = manifest;
 const calls = new Set();
-let broken=false,brokenCity=false,timeout=false,cityReads=0;
+let broken=false,brokenCity=false,timeout=false,cityReads=0,guideReads=0;
 globalThis.fetch=async url=>{
   calls.add(url.href);
   const data=fs.readFileSync(url);
+  if(url.pathname.endsWith('/hd-guides/0_0.bin'))guideReads++;
   if (url.search) assert.equal(createHash('sha256').update(data).digest('hex').slice(0,10),url.searchParams.get('v'));
   if(url.pathname.endsWith('/seoul-lines/1_1.bin')) {
     cityReads++;
@@ -23,7 +24,7 @@ globalThis.fetch=async url=>{
       throw new DOMException('slow pack','TimeoutError');
     }
   }
-  return new Response(broken || brokenCity && url.pathname.includes('/seoul-lines/') && url.search ?
+  return new Response(broken || brokenCity && /\/(seoul-lines|hd-guides)\//.test(url.pathname) && url.search ?
     data.subarray(0,25) : data);
 };
 async function region(lat,lon) {
@@ -47,14 +48,22 @@ assert.equal((await gangnam()).links.length,0,'truncated data safely ignored');
 broken=false;
 assert.ok((await gangnam()).links.length,'retry after transient failure');
 assert.ok(![...calls].some(s=>s.includes('/seoul-lines/')),'traffic skips city paint');
+assert.ok(![...calls].some(s=>s.includes('/hd-guides/')),'traffic skips the 3D paint supplement');
 brokenCity=true;
 const cold=await hdChunk({tx:8,tz:15});
 assert.ok(!cold.city && cold.lanes.length,'an incomplete city file keeps the national survey');
+assert.equal(cold.survey,undefined,'corrupt guides do not reach the mesh');
+assert.equal(guideReads,1);
 brokenCity=false;
 assert.equal(cityReads,1,'do not retry corrupt binary content');
 timeout=true;
 const [recovered,shared]=await Promise.all([hdChunk({tx:8,tz:15}),hdChunk({tx:8,tz:15})]);
 assert.equal(cityReads,3,'retry one timed out pack once for both pending meshes');
+assert.equal(guideReads,2,'share one replacement curve pack');
+assert.deepEqual(recovered.survey,shared.survey);
+assert.equal(recovered.survey.paths.length,11,'all 525 paths in Gangnam');
+assert.ok(recovered.survey.paths.some(p=>p.length>29 && p[0]===0),'curved white junction guide');
+assert.ok(recovered.survey.turns.some(p=>p[0]===2 && Math.hypot(p[1]-4354.8,p[2]-7611.3)<.1));
 assert.ok(shared.city.some(([x,z,,,k])=>k>=32 && k<52 && Math.hypot(x-4377,z-7605)<25),
   'Gangnam guides survive the first load without leaving the chunk');
 assert.ok(recovered.city.some(a=>a[4]===17),'central bus lines after a retry');

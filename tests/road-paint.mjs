@@ -502,19 +502,24 @@ for(const [key,fit] of Object.entries(STATIONS)) {
     corners.add((u>0?1:0)+(v>0?2:0));
   }
   assert.equal(corners.size,4,'a separate safety marking at each surveyed slip');
-  assert.ok(detail.some((k,i)=>k===3 && near(i,6)),'junction guidance dots');
+  const curve=(k,i)=>k===4 && gangnam.uv[2*i]===2;
+  assert.ok(detail.some((k,i)=>curve(k,i) && near(i,6)),'junction guidance dots');
+  assert.ok(detail.filter((k,i)=>curve(k,i) && near(i,12)).length>=40,
+    'surveyed junction curves through the middle of Gangnam Station');
   // Losing the national pack must preserve supported city guidance,
   // without inventing islands or a keep-clear box from the older loop.
-  const {city}=await hdChunk({tx:8,tz:15});
-  const dots=({detail,uv,pos})=>{
+  const full=await hdChunk({tx:8,tz:15}),{city}=full;
+  const dots=({detail,uv,pos,col})=>{
     let count=0;
-    for(let i=0;i+3<detail.length;i++)if(detail[i]===3 && uv[2*i]===0 &&
+    for(let i=0;i+3<detail.length;i++)if(detail[i]===3 && col[3*i]>.6 && uv[2*i]===0 &&
       uv[2*i+1]===0 && uv[2*i+2]===1 && uv[2*i+5]===1 &&
       Math.hypot(pos[3*i]-4377,pos[3*i+2]-7605)<12)count++;
     return count;
   };
   const backup=await build(8,15,{hd:{city,stops:[],lanes:[],crossings:[],bumps:[]}});
-  assert.ok(dots(gangnam)>35 && dots(backup)>35,'white guidance inside Gangnam Station junction');
+  const local=await build(8,15,{hd:{...full,survey:undefined}});
+  assert.ok(dots(local)>35 && dots(backup)>35,'city guidance inside Gangnam without the new curves');
+  assert.equal(dots(gangnam),0,'do not mix the two white guide layouts');
   const blue=m=>m.detail.filter((d,i)=>d===3 && m.col[3*i+2]>.635 && m.col[3*i]<.1).length;
   assert.ok(blue(gangnam)>=120 && !blue(backup),'two bus guide lines require the surveyed outline');
   assert.ok(liveWalks(gangnam).some(p=>p.w<3 && Math.hypot(p.x-4322.9,p.z-7650.9)<.01));

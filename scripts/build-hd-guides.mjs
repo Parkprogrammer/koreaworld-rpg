@@ -1,0 +1,180 @@
+// Offline only. Pass the survey-3d directory from the data-hdmap branch.
+// Keep the index, source attribution and relative height checks with the bake.
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {mkdirSync,readFileSync,writeFileSync} from 'node:fs';
+import {join} from 'node:path';
+import {gunzipSync} from 'node:zlib';
+
+const root=process.argv[2];
+assert.ok(root && !root.startsWith('-'),'node scripts/build-hd-guides.mjs /path/to/survey-3d [--write]');
+const folder='public/data/hd-guides',write=process.argv.includes('--write');
+const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
+const index=readFileSync(join(root,'index.json'));
+const {format,origin,tiles,layers,source,licence,fetched}=JSON.parse(index);
+assert.equal(format,'KO-OP survey 1');
+assert.deepEqual(origin,JSON.parse(readFileSync('public/chunks/manifest.json')).origin);
+assert.deepEqual(layers.B2.fields.slice(0,5),['id','kind','type','l_linkid','r_linkid']);
+assert.deepEqual(layers.A2.fields.slice(8,11),['roadtype','roadno','linktype']);
+const {abs,floor,hypot,min,max,round}=Math;
+
+// Two passes, so a link and its marking can have different tile owners.
+// Never flatten a multipart line across the gap between its components.
+function scan(layer,visit) {
+  let count=0;
+  for(const [key,meta] of Object.entries(tiles)) {
+    if(!meta.counts[layer])continue;
+    const file=readFileSync(join(root,'tiles',key+'.jsonl.gz'));
+    assert.equal(hash(file),meta.sha256,key);
+    for(const row of gunzipSync(file).toString().split('\n')) {
+      if(row.slice(2,4)!==layer)continue;
+      const [code,,bounds,flags,props,parts]=JSON.parse(row);
+      assert.equal(code,layer);
+      count++;
+      if(!(flags&7))visit(bounds,props,parts);
+    }
+  }
+  assert.equal(count,layers[layer].counts.objects);
+}
+
+// For each line sample one point near each end and three in between.
+// Find the nearest A2 segments at the same level, including across tile
+// boundaries. A link ID alone is ambiguous in the national collection.
+const cell=(i,j)=>i*1e6+j;
+const grid=new Map(),lines=[];
+const totals={guides:0,bus:0,turns:0};
+const kinds=['guides','bus','turns'];
+scan('B2',(_,props,parts)=>{
+  const [,kind,type,left,right]=props;
+  const style=kind==='502' && type==='212'?2:kind==='525'?type==='212'?0:type==='312'?1:-1:-1;
+  if(style<0)return;
+  for(const path of parts) {
+    let x=0,z=0,h=0,len=0;
+    const points=[];
+    for(let i=0;i<path.length;i+=3) {
+      x+=path[i];z+=path[i+1];h+=path[i+2];
+      if(i)len+=hypot(path[i],path[i+1]);
+      points.push([x,z,h,len]);
+    }
+    if(len<70 || len>13000)continue;
+    const samples=[];
+    let j=1;
+    for(const f of [.08,.25,.5,.75,.92]) {
+      while(points[j][3]<len*f)j++;
+      const a=points[j-1],b=points[j],t=(len*f-a[3])/(b[3]-a[3]);
+      const s={x:a[0]+(b[0]-a[0])*t,z:a[1]+(b[1]-a[1])*t,h:a[2]+(b[2]-a[2])*t,
+        left,right,same:false,linked:false,junction:false,level:false};
+      const k=cell(floor(s.x/3200),floor(s.z/3200));
+      if(!grid.has(k))grid.set(k,[]);
+      grid.get(k).push(s);
+      samples.push(s);
+    }
+    lines.push({style,points,samples});
+  }
+});
+scan('A2',(_,props,parts)=>{
+  const id=props[0],junction=props[10]==='1';
+  if(props[8]!=='1')return;
+  for(const path of parts) {
+    let x=path[0],z=path[1],h=path[2];
+    for(let j=3;j<path.length;j+=3) {
+      const dx=path[j],dz=path[j+1],dh=path[j+2],len=dx*dx+dz*dz;
+      const i0=floor((x+min(dx,0)-1600)/3200),i1=floor((x+max(dx,0)+1600)/3200);
+      const k0=floor((z+min(dz,0)-1600)/3200),k1=floor((z+max(dz,0)+1600)/3200);
+      if(len)for(let i=i0;i<=i1;i++)for(let k=k0;k<=k1;k++) {
+        const list=grid.get(cell(i,k));
+        if(!list)continue;
+        for(const s of list) {
+          const a=s.x-x,b=s.z-z,t=max(0,min(1,(a*dx+b*dz)/len));
+          const d2=(a-dx*t)**2+(b-dz*t)**2,dhit=abs(s.h-h-t*dh);
+          if(junction && d2<=1600**2 && dhit<=45)s.level=true;
+          if(d2>750**2 || dhit>95)continue;
+          s.same=true;
+          if(id && (s.left===id || s.right===id))s.linked=true;
+          if(junction)s.junction=true;
+        }
+      }
+      x+=dx;z+=dz;h+=dh;
+    }
+  }
+});
+grid.clear();
+
+// Douglas-Peucker with a 5 cm tolerance in the local horizontal plane.
+// Source elevations are not absolute game heights. Project the accepted
+// lines onto the actual ground mesh in the worker.
+function simplify(p) {
+  const out=[p[0]];
+  function span(i,j) {
+    const [x,z]=p[i],dx=p[j][0]-x,dz=p[j][1]-z,len=dx*dx+dz*dz;
+    let split,best=25;
+    for(let k=i+1;k<j;k++) {
+      const a=p[k][0]-x,b=p[k][1]-z,t=len?max(0,min(1,(a*dx+b*dz)/len)):0;
+      const d=(a-dx*t)**2+(b-dz*t)**2;
+      if(d>best){split=k;best=d;}
+    }
+    if(split) {
+      span(i,split);
+      span(split,j);
+    } else out.push(p[j]);
+  }
+  span(0,p.length-1);
+  return out;
+}
+const packs=new Map(),seen=new Set();
+for(const {style,points,samples} of lines) {
+  const linked=samples.some(s=>s.linked),hits=samples.filter(s=>s.same).length;
+  // On a broad, level intersection an outer lane can be missing from
+  // A2. Allow a wider search at the ends only if all five elevations
+  // agree within 45 cm and the middle touches a junction movement.
+  const level=style!==2 && samples[2].junction && samples.every(s=>s.level);
+  if(!level && (!samples[2].same || hits<4 || !linked && hits!==5 ||
+      style!==2 && !samples.slice(1,4).some(s=>s.junction)))continue;
+  const path=simplify(points);
+  const end=p=>[round(p[0]/20),round(p[1]/20)].join('/');
+  const key=[style,...[end(path[0]),end(path.at(-1))].sort(),end([samples[2].x,samples[2].z])].join(':');
+  if(seen.has(key))continue;
+  seen.add(key);
+  const i=floor(samples[2].x/50000),j=floor(samples[2].z/50000);
+  const id=((i+16)>>5)+'_'+((j+16)>>5),slot=((i+16)&31)+32*((j+16)&31);
+  if(!packs.has(id))packs.set(id,new Map());
+  const pack=packs.get(id);
+  if(!pack.has(slot))pack.set(slot,[]);
+  // HGP1. Store the original path order. Signed 2 cm offsets from
+  // the 500 m cell centre keep even long curves inside Int16.
+  assert.ok(path.length>=2 && path.length<=255);
+  const line=Buffer.alloc(2+4*path.length);
+  line[0]=style;line[1]=path.length;
+  for(const [m,[x,z]] of path.entries()) {
+    line.writeInt16LE(round((x-50000*i-25000)/2),2+4*m);
+    line.writeInt16LE(round((z-50000*j-25000)/2),4+4*m);
+  }
+  pack.get(slot).push(line);
+  totals[kinds[style]]++;
+}
+if(write)mkdirSync(folder,{recursive:true});
+function emit(file,bytes) {
+  const target=join(folder,file);
+  if(write)writeFileSync(target,bytes);
+  else assert.ok(readFileSync(target).equals(bytes),'stale road guides '+file);
+}
+const ids={};
+let bytes=0;
+for(const [id,pack] of [...packs].sort(([a],[b])=>a<b?-1:a>b?1:0)) {
+  const head=Buffer.alloc(6+6*pack.size),body=[head];
+  head.write('HGP1');
+  head.writeUInt16LE(pack.size,4);
+  let start=head.length,k=6;
+  for(const [slot,rows] of [...pack].sort(([a],[b])=>a-b)) {
+    head.writeUInt16LE(slot,k);
+    head.writeUInt32LE(start,k+2);
+    k+=6;
+    for(const row of rows){body.push(row);start+=row.length;}
+  }
+  const data=Buffer.concat(body);
+  ids[id]=hash(data).slice(0,10);
+  bytes+=data.length;
+  emit(id+'.bin',data);
+}
+emit('index.json',Buffer.from(JSON.stringify({source,licence,fetched,survey:hash(index),totals,ids})));
+console.log('HD guides',totals,packs.size,'packs',bytes,'bytes');
