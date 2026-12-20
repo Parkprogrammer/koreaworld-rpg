@@ -4,7 +4,7 @@
 // evidence of a merge. Distances here are in metres on the horizontal plane.
 const {abs,min,max,hypot}=Math;
 
-export function roadJoins(ways,nearby,neighbours,dist) {
+export function roadJoins(ways,nearby,neighbours,dist,turns) {
   const main=new Map(),ramps=new Map();
   const put=(map,r,join)=>{
     if(!map.has(r))map.set(r,[]);
@@ -23,6 +23,10 @@ export function roadJoins(ways,nearby,neighbours,dist) {
     }
     for(const s of nearby(x,z))visit(s,ways[s[7]]);
     for(const s of neighbours(x,z))visit(s);
+    // A U-turn pocket can share the merge node. Only an unambiguous
+    // pair of through arms may claim the main carriageway.
+    if(arms.length>2)for(let i=arms.length-1;i>=0;i--)
+      if(turns.has(arms[i].road))arms.splice(i,1);
     if(arms.length!==2)return;
     const [a,b]=arms,A=a.road,B=b.road;
     if(A && B && (A.c!==B.c || A.o!==B.o || A.o && a.side===b.side))return;

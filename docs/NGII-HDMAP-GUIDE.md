@@ -36,6 +36,8 @@
 
 #### 중앙선과 역 주변 횡단보도
 
+지상 유턴 구역선(502)은 차도 방향과 맞을 때만 해당 구간의 황색 중앙선을 흰색 점선으로 바꿉니다. 분리되지 않은 차도에서는 좌우 차로 폭을 유지합니다. 서로 겹치는 두 차도에서는 중앙버스전용차로와 가로변 버스전용차로 구간도 같은 기준을 씁니다. 좁은 차도는 복선이 확인되어야 하며, 그 양 끝은 같은 두 차도가 겹치는 범위에서 최대 14 m까지 보완합니다.
+
 마주 보는 일방통행 차도가 겹치면 양쪽에서 같은 중앙선을 먼저 구하고 차선을 배치합니다. B2 중앙선이 양쪽에 있으면 그 사이를 기준으로 삼습니다. 자료가 끊기는 지점의 연결 기울기와 차로 폭은 추정입니다. 교차로와 유턴 허용 구간, 중앙섬을 가로질러 황색선을 잇지 않습니다.
 
 [서울시 횡단보도 시설 자료](../data/ngii/README.md)의 점은 위치와 종류만 알려 줍니다. 정밀도로 B3가 빠진 일부 지점에서는 차도 폭과 정지선을 이용해 방향, 폭, 두 줄 사이의 간격을 추정합니다. 이단 횡단보도는 두 줄 모두 같은 높이의 차도 위에 놓일 때만 적용합니다. 보행 경로는 실제 그려진 횡단보도에서 계산합니다. 대각선의 양 끝을 확인할 수 없는 곳은 자동으로 연결하지 않습니다.
@@ -211,6 +213,8 @@ The NGII [survey-3d data on data-hdmap](https://github.com/yj-yu/koreaworld-rpg/
 Guide paths and colours come from the survey. Stroke width (20 cm) and timing (1 m paint, 1 m gap) are estimates. The paths avoid decks, gaps in the pavement, crossings and stop bars. Existing city guides cover missing areas. Two matching Gangnam Station bus guides take their blue colour from the Seoul median bus lane survey.
 
 ### Centre lines and station crossings
+
+Ground U-turn markings (502) replace the yellow centre with white dashes only along aligned sections. Undivided roads keep both lane widths. Opposing roads with a median or kerbside bus lane share the same centre reference. Narrow pairs require a confirmed double line. At its ends the fit can extend up to 14 m along the same overlapping pair.
 
 Where opposing one-way carriageways overlap, the renderer aligns their centre before placing dividers. A pair of B2 centre lines supplies a common reference. The taper between observations and the lane width are estimates. Junctions, confirmed U-turn openings and islands interrupt the yellow line.
 

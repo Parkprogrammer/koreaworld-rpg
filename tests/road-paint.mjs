@@ -411,6 +411,36 @@ for(const m of [measured,tilted]) {
 }
 const separated=street([pair[0],r([160,78,40,78],2,20)]).road;
 assert.equal(shift(separated,100),-1);
+// On an undivided road, change the paint at the projected station.
+// Preserve both lane widths even if the surveyed street is offset.
+{
+  const survey={turns:[[2,80,101,96,101,111,101],[2,111,101,97,101,80,101],
+    [2,130,92,130,108],[2,55,109,66,109]]};
+  const u=street(avenue,{survey});
+  for(const key of ['idx','pos','detail','uv'])assert.deepEqual(u.road[key],bare.road[key]);
+  for(const x of [85,99,107])assert.equal(row(u.road,x,100,1120).b&1,1);
+  for(const x of [60,75,116,130])assert.equal(row(u.road,x,100,1120).b&1,0);
+  // One matched opening on both sides of a centre bus lane.
+  const busPair=[pair[0],r([160,82,40,82],6,20)];
+  const fitted=street(busPair,{survey:{turns:[[2,112,91,101,91],[2,101,91,80,91]]}}).road;
+  for(const [z,code] of [[100,1601],[82,1603]]) {
+    const a=row(fitted,100,z,code),b=row(fitted,135,z,code);
+    assert.ok((a.paint&16384) && (a.b&2) && (a.paint>>17)>0);
+    assert.ok(!(b.paint&16384) && (b.paint>>17)>0);
+  }
+}
+// Two nine metre carriageways do not automatically imply a median.
+// On the same pair, continue a confirmed double line to the nearby bar.
+{
+  const roads=[r([40,100,160,100],2,9),r([160,92,40,92],2,9)];
+  const none=street(roads).road,marked=street(roads,{city:[[80,96,120,96,121]]}).road;
+  for(const z of [92,100]) {
+    const mask=(m,x)=>row(m,x,z,721).paint>>17;
+    assert.equal(mask(none,100),0);
+    assert.ok(mask(marked,100)>0 && mask(marked,127)>0);
+    assert.equal(mask(marked,148),0);
+  }
+}
 // A short bus-only paint gap must have both neighbours AND survey support.
 const bus=[r([10,100,90,100],6,20),r([90,100,109,100],2,20),r([109,100,180,100],6,20)];
 const central={city:[[85,93.65,115,93.65,17]]};
@@ -520,6 +550,9 @@ for(const [key,fit] of Object.entries(STATIONS)) {
   const local=await build(8,15,{hd:{...full,survey:undefined}});
   assert.ok(dots(local)>35 && dots(backup)>35,'city guidance inside Gangnam without the new curves');
   assert.equal(dots(gangnam),0,'do not mix the two white guide layouts');
+  const west=m=>m.detail.some((k,i)=>k>=10 && m.col[3*i]<0 && m.col[3*i+2]&2 &&
+    Math.floor(-4*m.col[3*i])&64 && Math.hypot(m.pos[3*i]-4344,m.pos[3*i+2]-7615.5)<4);
+  assert.ok(west(gangnam) && !west(local),'two 502 segments at the western Gangnam approach');
   const blue=m=>m.detail.filter((d,i)=>d===3 && m.col[3*i+2]>.635 && m.col[3*i]<.1).length;
   assert.ok(blue(gangnam)>=120 && !blue(backup),'two bus guide lines require the surveyed outline');
   assert.ok(liveWalks(gangnam).some(p=>p.w<3 && Math.hypot(p.x-4322.9,p.z-7650.9)<.01));
