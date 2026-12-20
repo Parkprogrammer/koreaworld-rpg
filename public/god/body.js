@@ -113,6 +113,12 @@ export function skillsOf(n) {
   return sk;
 }
 /** 월 소득(만원, 추정): 일하는 사람은 연령대 평균 임금 x 사는 시도의 임금 비(kr-paycheck wageK), 소득 없는 사람은 용돈, 연금 수준 (walletOf 와 같은 기준) */
+// 산업별 월평균 소득(만원): 국가데이터처 2024 임금근로일자리 소득(2026-02-23) 산업 대분류 평균, 전체 375. 시민 직업이 KSIC-16 짧은 이름
+//   ('제조 사무' 같은 ko-personas 꼴)으로 시작하면 연령대 임금에 (산업 평균 / 375)를 곱한다(연령과 산업을 따로 곱하는 단순화, 추정).
+//   기반산업은 농림어업 244, 광업 524, 전기가스 699, 수도하수 411이 섞인 묶음이라 수도하수 값으로 둠(추정)
+export const IND_PAY = { 기반산업: 411, 제조: 488, 건설: 324, 도소매: 328, 운수: 355, 음식숙박: 188, 정보통신: 517, 금융: 777, 부동산: 299, 전문서비스: 447, 사업지원: 252, 공공행정: 430, 교육: 418, 보건복지: 276, 여가: 295, 개인서비스: 229 };
+export const IND_ALL = 375;
+export const indPayK = n => { const k = String(n?.occupation || '').split(' ')[0]; return IND_PAY[k] ? IND_PAY[k] / IND_ALL : 1; };
 export const placeOf = n => n.district || n.districtShort || n.sido || n.anchors?.home?.label || '';
 // 혼자 사는 일 없는 25~64세(연금 전)는 가족 용돈 대신 기초생활보장 생계급여 1인 가구 최대액(기준 중위소득 32 %; 2026 820,556원, 2027 875,533원,
 //   보건복지부 중앙생활보장위원회). 소득, 재산이 없다고 보고 모두 받는다고 단순화(추정: 실제 수급은 신청과 재산 기준을 거침)
@@ -131,7 +137,7 @@ export const rentTier = (regId, place = '') => /^(seoul|gangnam)$/.test(regId) ?
 export const housingBenAt = (tier, t = Date.now()) => { const ym = new Date(t + 9 * 36e5).toISOString().slice(0, 7); return ([...HOUSING_BEN].reverse().find(r => ym >= r[0]) ?? HOUSING_BEN[0])[1][tier - 1]; };
 export function payOf(n) {
   const age = +n.age || 35;
-  return n.sim?.wageMan || (NOJOB.test(n.occupation || '') ? (age < 25 ? 40 : age >= 65 ? 120 : npOn(age) ? NP_AVG_MAN : onLivelihood(n) ? Math.round((livelihoodAt() + (/월세/.test(n.housing_type || '') ? housingBenAt(rentTier(detectRegion(placeOf(n)).id, placeOf(n))) : 0)) / 1e3) / 10 : 60) : Math.round(PAY.find(p => age < p[0])[1] * wageK(detectRegion(placeOf(n)).id))); /* 63, 64세는 출생 연도에 따라 국민연금만(기초연금은 65세부터) */
+  return n.sim?.wageMan || (NOJOB.test(n.occupation || '') ? (age < 25 ? 40 : age >= 65 ? 120 : npOn(age) ? NP_AVG_MAN : onLivelihood(n) ? Math.round((livelihoodAt() + (/월세/.test(n.housing_type || '') ? housingBenAt(rentTier(detectRegion(placeOf(n)).id, placeOf(n))) : 0)) / 1e3) / 10 : 60) : Math.round(PAY.find(p => age < p[0])[1] * wageK(detectRegion(placeOf(n)).id) * indPayK(n))); /* 산업 임금 비(indPayK). 63, 64세는 출생 연도에 따라 국민연금만(기초연금은 65세부터) */
 }
 // ===== 지갑: 월급날과 고정 지출 (단순화, 추정) =====
 // 2024 가계동향: 가구 월평균 소비지출 289만원, 평균소비성향 약 69% (2024 4분기 69.0%). 실수령은 lib/kr-paycheck.js netPay

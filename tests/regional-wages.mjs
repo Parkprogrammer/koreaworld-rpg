@@ -27,4 +27,12 @@ assert.ok(monthOf({ uuid: 'w1', age: 42, occupation: '회사원', district: '마
 const { spouseOf } = await import('../public/god/body.js');
 const sp = d => spouseOf({ uuid: 'w2', age: 42, occupation: '주부', district: d, household_type: '부부' }, [{ k: 'sp' }]);
 assert.ok(sp('마포구').net > sp('제주시').net, 'spouse pay by region ' + sp('마포구').net + ' ' + sp('제주시').net);
+// 6. 산업별 임금 비(국가데이터처 2024 임금근로일자리 소득): ko-personas 직업 '산업 직업' 꼴
+const { indPayK, IND_PAY } = await import('../public/god/body.js');
+const wi = o => payOf({ age: 42, occupation: o, district: '마포구' });
+assert.ok(wi('금융 사무') > wi('제조 사무') && wi('제조 사무') > wi('음식숙박 서비스'), 'industry order ' + wi('금융 사무') + ' ' + wi('제조 사무') + ' ' + wi('음식숙박 서비스'));
+assert.equal(indPayK({ occupation: '회사원' }), 1, '산업 모르면 1');
+assert.ok(Math.abs(indPayK({ occupation: '금융 전문가' }) - 777 / 375) < 1e-9);
+assert.equal(Object.keys(IND_PAY).length, 16, 'KSIC-16 모두');
+assert.equal(payOf({ age: 42, occupation: '금융 사무', district: '마포구', sim: { wageMan: 300 } }), 300, '모형 임금이 있으면 그대로');
 console.log('[PASS] regional-wages');
