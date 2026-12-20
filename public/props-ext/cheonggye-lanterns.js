@@ -85,7 +85,7 @@ export function layout(D) {
     const F = frame(D, s), sd = k % 2 ? 1 : -1, o = sd > 0 ? F.hl + .12 : -(F.hr + .12), x = F.x + F.nx * o, z = F.z + F.nz * o, y = F.walk;
     shapes.push([0, x, y + 1.05, z, 0, 0, .05, 2.1, .05, FRAME, 0]);
     shapes.push([2, x, y + 2.0, z, 0, 0, .24, .17, .24, RED, 1], [2, x, y + 1.83, z, 0, 0, .24, .17, .24, BLUE, 1], [2, x, y + 2.11, z, 0, 0, .1, .05, .1, FRAME, 0]);
-    pools.push([x - F.nx * sd * .5, y + .03, z - F.nz * sd * .5, 1.3, PAPER]);
+    pools.push([x - F.nx * sd * .35, y + .03, z - F.nz * sd * .35, .9, PAPER.map(v => v * .5)]); // a small silk lantern, a small dim pool
     rows.push([x, z, sd]);
   }
   return { shapes, pieces, rows, pools };
