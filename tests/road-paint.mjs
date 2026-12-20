@@ -581,6 +581,79 @@ for(const mesh of samseong) {
   mesh.geometry.dispose();
   mesh.material.dispose();
 }
+function checkBus(pair,roads,from=-Infinity,to=Infinity) {
+  let probes=0;
+  const surfaces=roads.map(road=>{
+    const g=new BufferGeometry();
+    // Match the vertex shader. The shared part of a turning branch
+    // sits below the through lanes in the depth buffer.
+    const position=road.pos.slice();
+    for(let i=0;i<road.detail.length;i++) {
+      const bits=Math.floor(Math.max(0,-4*road.col[3*i]));
+      if((bits&256) && bits<512)position[3*i+1]-=.025;
+    }
+    g.setAttribute('position',new BufferAttribute(position,3));
+    g.setAttribute('uv',new BufferAttribute(road.uv,2));
+    g.setIndex(new BufferAttribute(road.idx.filter(i=>road.detail[i]>=10),1));
+    const mesh=new Mesh(g);
+    mesh.userData=road;
+    return mesh;
+  });
+  for(let k=4;k<pair.length;k+=2) {
+    const [x,z,X,Z]=pair.slice(k-2,k+2),d=Math.hypot(X-x,Z-z),u=(Z-z)/d,v=(x-X)/d;
+    const [gap,width]=pair,h=gap/2;
+    for(let s=k===4?2:0;s<d;s+=1)for(const off of [0,h,-h,h+width,-h-width]) {
+      const a=x+u*off-v*s,b=z+v*off+u*s;
+      if(a<from || a>to)continue;
+      probes++;
+      const [hit]=new Raycaster(new Vector3(a,200,b),new Vector3(0,-1,0)).intersectObjects(surfaces);
+      assert.ok(hit,'continuous pavement '+[a,b]);
+      const {face,barycoord:w,object:{userData:m}}=hit;
+      const blend=fn=>w.x*fn(face.a)+w.y*fn(face.b)+w.z*fn(face.c);
+      const code=i=>Math.floor(-4*m.col[3*i]);
+      assert.ok(blend(i=>code(i)&131072?1:0)>.5 && blend(i=>24*m.col[3*i+1]-6)>4.75,
+        'paired bus corridor '+[a,b]);
+      const packed=i=>(code(i)>>9&255)-1;
+      const med=.5+.05*blend(i=>3+packed(i)%9),hw=Math.floor(m.detail[face.a]/16)*.1;
+      const extra=blend(i=>.5*(Math.floor(packed(i)/9)-13));
+      const distance=Math.abs(hit.uv.x*5+hw+extra-med);
+      const stripe=off===0?0:med-.5+(Math.abs(off)>h?3.15:0);
+      assert.ok(Math.abs(distance-stripe)<.15,'bus stripe alignment '+[a,b,distance,stripe]);
+    }
+  }
+  for(const m of surfaces){m.geometry.dispose();m.material.dispose();}
+  assert.ok(probes>=160,'both sides of a surveyed bus median');
+}
+// The central lanes west of the Sinchon platforms were missing even
+// where the A4 polygons show neither a platform nor a traffic island.
+{
+  const {survey}=await hdChunk({tx:-8,tz:2});
+  const pair=survey.medians.find(p=>Math.hypot(p[2]+3971,p[3]-1111)<4);
+  assert.ok(pair && pair.clearance>5);
+  checkBus(pair,[await build(-8,2)],-3956,-3916);
+}
+// A double zebra west of Gwanghwamun. Both yellow lines and the blue
+// line must stop. Asphalt must continue through the gap in the 501s.
+{
+  const {pos,idx,col,detail}=await build(-1,-1);
+  const g=new BufferGeometry();
+  g.setAttribute('position',new BufferAttribute(pos,3));
+  g.setIndex(new BufferAttribute(idx,1));
+  const mesh=new Mesh(g);
+  for(let i=0;i<32;i++) {
+    const x=-385.5+i*.3,z=-405.25-i*.004;
+    const hits=new Raycaster(new Vector3(x,160,z),new Vector3(0,-1,0)).intersectObject(mesh);
+    const road=hits.find(h=>detail[h.face.a]>=10);
+    assert.ok(road,'asphalt beneath the zebra at '+x);
+    const {face,barycoord:w}=road;
+    const blend=fn=>w.x*fn(col[3*face.a+2])+w.y*fn(col[3*face.b+2])+w.z*fn(col[3*face.c+2]);
+    assert.ok(blend(c=>(c>>8&255)-128)>=0 && blend(c=>(c>>16)-64)>=0,'lane clearance at '+x);
+    if(Math.min(Math.abs(x+383.4),Math.abs(x+378.1))<1.8)
+      assert.ok(hits.some(h=>detail[h.face.a]===2),'zebra at '+x);
+  }
+  mesh.geometry.dispose();
+  mesh.material.dispose();
+}
 {
   const {pos,detail}=gangnam;
   const near=(i,d)=>Math.hypot(pos[3*i]-4377,pos[3*i+2]-7605)<d;
@@ -605,41 +678,7 @@ for(const mesh of samseong) {
   // original surfaces left a slit as wide as 1.9 m on this approach.
   const pair=full.survey.medians.find(p=>Math.hypot(p[2]-4372,p[3]-7582)<.25);
   assert.ok(pair && pair.at(-1)<7500);
-  const surfaces=[gangnam,await build(8,14)].map(road=>{
-    const g=new BufferGeometry();
-    // Match the vertex shader. The shared part of a turning branch
-    // sits below the through lanes in the depth buffer.
-    const position=road.pos.slice();
-    for(let i=0;i<road.detail.length;i++) {
-      const bits=Math.floor(Math.max(0,-4*road.col[3*i]));
-      if((bits&256) && bits<512)position[3*i+1]-=.025;
-    }
-    g.setAttribute('position',new BufferAttribute(position,3));
-    g.setAttribute('uv',new BufferAttribute(road.uv,2));
-    g.setIndex(new BufferAttribute(road.idx.filter(i=>road.detail[i]>=10),1));
-    const mesh=new Mesh(g);
-    mesh.userData=road;
-    return mesh;
-  });
-  for(let k=4;k<pair.length;k+=2) {
-    const [x,z,X,Z]=pair.slice(k-2,k+2),d=Math.hypot(X-x,Z-z),u=(Z-z)/d,v=(x-X)/d;
-    const [gap,width]=pair,h=gap/2;
-    for(let s=k===4?2:0;s<d;s+=1)for(const off of [0,h,-h,h+width,-h-width]) {
-      const a=x+u*off-v*s,b=z+v*off+u*s;
-      const [hit]=new Raycaster(new Vector3(a,200,b),new Vector3(0,-1,0)).intersectObjects(surfaces);
-      assert.ok(hit,'continuous pavement '+[a,b]);
-      const {face,barycoord:w,object:{userData:m}}=hit;
-      const blend=fn=>w.x*fn(face.a)+w.y*fn(face.b)+w.z*fn(face.c);
-      const code=i=>Math.floor(-4*m.col[3*i]);
-      assert.ok(blend(i=>code(i)&131072?1:0)>.5 && blend(i=>24*m.col[3*i+1]-6)>4.75,
-        'paired bus corridor '+[a,b]);
-      const med=blend(i=>.05*((code(i)>>9&255)-1)),hw=Math.floor(m.detail[face.a]/16)*.1;
-      const distance=Math.abs(hit.uv.x*5+hw-med);
-      const stripe=off===0?0:med-.5+(Math.abs(off)>h?3.15:0);
-      assert.ok(Math.abs(distance-stripe)<.15,'bus stripe alignment '+[a,b,distance,stripe]);
-    }
-  }
-  for(const m of surfaces){m.geometry.dispose();m.material.dispose();}
+  checkBus(pair,[gangnam,await build(8,14)]);
   // Both short bus bars are staggered back from the wide regular
   // stops. The overlap must not suppress the markings on either side.
   const bars=full.stops.filter(([x,z,X,Z])=>Math.hypot(x-X,z-Z)<3.5 &&
@@ -718,10 +757,10 @@ assert.ok(mid.paint&65536,'the short turning branch yields to the main carriagew
 // These unchanged road nodes have new transverse offsets from the
 // paired bus paint. Check visibility both with and without that fit.
 const noBus=await build(8,15,{hd:{...await hdChunk({tx:8,tz:15}),survey:undefined}});
-assert.ok(row(noBus,4352.5,7569.2,1731).j>6 && row(gangnam,4352.5,7569.2,1731,3.17).j>6,
+assert.ok(row(noBus,4352.5,7569.2,1731).j>6 && row(gangnam,4352.5,7569.2,1731,.17).j>6,
   'Gangnam through lanes stay visible');
 assert.ok(row(noBus,4409.3,7666.8,1587).j>13.5);
-const link=row(gangnam,4409.3,7666.8,1587,-.93);
+const link=row(gangnam,4409.3,7666.8,1587,.07);
 assert.ok(link.j>13.5,'the 7.5 m slip does not cut the bus lane');
 assert.equal(link.count,5,'no sixth lane on the 17.7 m gap between measured five-lane sections');
 for(let i=mid.i-12;i<=mid.i+12;i++) assert.equal(gangnam.detail[i],1649);
