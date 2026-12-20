@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import * as THREE from '../src/three-ns.js';
 
-const el = () => ({ style: {}, classList: { contains: () => false }, append() {}, appendChild() {}, blur() {}, set textContent(v) {}, get textContent() { return ''; } });
+const el = () => ({ style: {}, firstChild: {}, lastChild: {}, classList: { contains: () => false }, append() {}, appendChild() {}, blur() {}, set textContent(v) {}, get textContent() { return ''; } });
 globalThis.document = { createElement: el, body: el(), activeElement: null, baseURI: 'http://x/', head: el() };
 globalThis.addEventListener = () => {};
 globalThis.dispatchEvent = () => {};
@@ -137,3 +137,33 @@ assert.ok(!ofc.some(o => o.children.some(c => c.isMesh)), 'no primitive body whe
 pf.dispose();
 assert.ok(doubles.every(d => d.gone), 'avatars released');
 console.log('[PASS] officers on foot wear the citizen avatar');
+
+// 5. 과속: 제한속도보다 20 km/h 넘게 달리는 것을 70 m 안의 순찰차가 보면 수배 +1 (30초에 한 번)
+{
+  const sig = (2166136261).toString(36) + ':0';
+  globalThis.innerWidth = 1280;
+  globalThis.fetch = async () => ({ json: async () => ({ n: 0, sig, v: [], s: '' }) });
+  const edge = { id: 0, vl: 50 / 3.6, vo: true, pts: [-40, 0, 0, 0, 40, 0], u: 0, v: 1, L: 400, dx1: 1, dz1: 0 };
+  const pc = { police: true, active: true, edge, motion: new Float64Array(14) };
+  const got = [];
+  const tr = { agents: [pc], graph: { edges: [edge], nodes: [] }, wanted: { add: (n, r) => got.push([n, r]) } };
+  const car = { pos: new THREE.Vector3(), speed: 0 };
+  const g0 = globalThis.__game;
+  globalThis.__game = { traffic: tr, st: { mode: 'drive', pos: car.pos, car }, fleet: { currentSpec: { kind: 'car' } }, manifest: { mapRoads: [] } };
+  const { createStreetTraffic } = await import('../public/carjack/street-traffic.js');
+  const ST = createStreetTraffic();
+  const run = async s => { for (let i = 0; i < 10 * s; i++) { ST.update(0.1); if (i % 10 === 0) await tick(); } };
+  pc.motion[4] = 40;
+  car.speed = 65 / 3.6; await run(2);
+  assert.equal(got.length, 0, '65 in a 50 zone is under the threshold');
+  car.speed = 80 / 3.6; await run(2);
+  assert.equal(got.length, 1, '80 in a 50 zone seen by police: +1');
+  await run(10);
+  assert.equal(got.length, 1, 'once per 30 s');
+  pc.motion[4] = 120; await run(30);
+  assert.equal(got.length, 1, 'no police within 70 m, no star');
+  pc.motion[4] = 40; await run(2);
+  assert.equal(got.length, 2);
+  globalThis.__game = g0;
+  console.log('[PASS] speeding seen by police raises the wanted level');
+}
