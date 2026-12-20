@@ -96,6 +96,12 @@ The anonymous walkers around Pyongyang Station and in the capital wear dark suit
 
 Only the first northern crowd requests `npc/north-wardrobe.js`. Collars and pockets follow the bones on the nine shared citizen models. Each body keeps one draw range. Returning south releases the fitted meshes. Missing weather falls back to the same monthly clothing rules used elsewhere.
 
+### 평양역 앞 택시 / Taxis outside Pyongyang Station
+
+역 광장 양쪽에 초록색 택시 두 대와 흰색 택시 한 대가 서 있다. [사진을 참고한 차체](NORTH_PHOTOS.md#평양역--pyongyang-station)는 역에 가까워질 때 받는 건물 파일에 들어 있다. 세 대는 외관 연출용이며 탑승이나 호출 기능은 없다. 중앙 계단으로 이어지는 길은 비워 뒀다.
+
+Two green taxis and a white checker cab flank the station entrance. The detailed station file includes all three cars. They are parked scenery with no hail or ride service. The path to the central steps stays open.
+
 ### 옥류관 앞 교통보안원 / The traffic officer by Okryu Restaurant
 
 `옥류관`을 검색한 뒤 정문 앞의 옥류거리와 골목이 만나는 모퉁이로 걸어간다. 오전 7시부터 오후 6시 30분 전까지 폭풍이 없을 때 수신호를 하는 교통보안원이 보인다. 흰 제복과 짙은 푸른 제복, 두꺼운 깃이 달린 겨울 외투는 체감온도에 따라 바뀐다. 움직임 줄이기 설정을 켜면 신호봉을 내리고 선다.
