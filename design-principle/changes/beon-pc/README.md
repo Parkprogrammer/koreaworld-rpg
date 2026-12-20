@@ -1,7 +1,7 @@
 # 번동 PC 검증판 / Beon PC preview
 
-- Before `1292efccf2df8ab59c8f9b7466363037febf99da` (origin/main)
-- After `2ce4ab91e9fc878317aa3dd833add0fe404a932b` (codex/beon-preview)
+- Before `5a1d47a966e220a2b40382e642b2821ea18bf5b2` (origin/main)
+- After `2d98e3036459251db81229f4e1f5ef7a4b40847f` (codex/beon-preview)
 
 ## 한국어
 
@@ -19,7 +19,7 @@ Prepare optional models using the [asset recipes](../../../docs/CLIENTS.md#tools
 npm run pc:native
 KOOP_NODE="$(command -v node)" godot --path out/pc-native --resolution 1440x900 -- --verify --capture --require-simulation
 export KOOP_PC_AFTER="${XDG_DATA_HOME:-$HOME/.local/share}/KO-OP-Beon-Preview"
-npm run ui:visual -- --before https://github.com/yj-yu/koreaworld-rpg/tree/1292efccf2df8ab59c8f9b7466363037febf99da --after https://github.com/yj-yu/koreaworld-rpg/tree/2ce4ab91e9fc878317aa3dd833add0fe404a932b --scenario design-principle/beon-pc.mjs --out design-principle/changes/beon-pc
+npm run ui:visual -- --before https://github.com/yj-yu/koreaworld-rpg/tree/5a1d47a966e220a2b40382e642b2821ea18bf5b2 --after https://github.com/yj-yu/koreaworld-rpg/tree/2d98e3036459251db81229f4e1f5ef7a4b40847f --scenario design-principle/beon-pc.mjs --out design-principle/changes/beon-pc
 ```
 
 | 화면 / View | Before | After | Diff |
