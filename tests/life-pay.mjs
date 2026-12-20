@@ -165,3 +165,8 @@ console.log(`[PASS] life-pay: 6 h service shift ${shift.won.toLocaleString()} wo
   const mem = new Map(), ls = { getItem: k => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v) };
   na(1000, ls, 'w1', [[9, 12]]); na(1000, ls, 'w2', [[13, 15.5]]); assert.equal(dayPaidH(ls), 5.5); nwd(ls); assert.equal(dayPaidH(ls), 0);
   console.log('overtime pay OK'); }
+// ko-personas KSCO-9 이름('운수 장치조작')도 직업 비에 걸림
+{ const { payOf } = await import('../public/god/body.js');
+  const n = { age: 45, occupation: '제조 장치조작', district: '마포구' };
+  assert.equal(hourly(n), Math.max(10320, Math.round(payOf(n) * 1e4 / 209 * .9 / 10) * 10), '장치조작 .9');
+  console.log('ksco names OK'); }
