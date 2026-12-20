@@ -96,7 +96,8 @@ export function inspect(root,loaded=new Set(),activity) {
   const rows=files.map(file=>({
     ...modules.get(file),group:family(file),importedBy:[...direct.get(file)??[]].sort(),
     reachableFrom:[...via.get(file)??[]].sort(),observed:loaded.has(file),offline:offline.has(file),
-    ...(activity && {phases:[...(activity.get(file)?.phases??[])],called:activity.get(file)?.spans.size??0})
+    ...(activity && {phases:[...(activity.get(file)?.phases??[])],called:activity.get(file)?.spans.size??0,
+      requestedBy:[...(activity.get(file)?.requestedBy??[])].filter(f=>modules.has(f)).sort()})
   }));
   const stats=set=>{
     const n=pred=>set.filter(pred).length;

@@ -22,7 +22,7 @@ export function impact(before,after) {
     for(const row of data.rows) {
       if (typeof row?.file!=='string' || !/^(?:public|src)\/[\w./-]+\.m?js$/.test(row.file) ||
           row.file.includes('..') || byPath.has(row.file) || !/^[a-f0-9]{64}$/.test(row.sha256) ||
-          ![row.imports,row.reachableFrom,row.phases??[]].every(a=>Array.isArray(a) && a.every(k=>typeof k==='string')))
+          ![row.imports,row.reachableFrom,row.phases??[],row.requestedBy??[]].every(a=>Array.isArray(a) && a.every(k=>typeof k==='string')))
         throw Error('Invalid source inventory row');
       byPath.set(row.file,row);
     }
@@ -30,16 +30,20 @@ export function impact(before,after) {
   }
   const old=indexed(before),now=indexed(after);
   const dependents=new Map(),touched=new Set(),phases=new Set(),clients=new Set();
+  const link=(dependency,caller)=>{
+    if (!dependents.has(dependency)) dependents.set(dependency,new Set());
+    dependents.get(dependency).add(caller);
+  };
   const files=[...new Set([...old.keys(),...now.keys()])].sort();
   const changes=[];
   for (const name of files) {
     const a=old.get(name),b=now.get(name);
-    for(const row of [a,b]) if (row) for(const path of row.imports) {
-      if (!dependents.has(path)) dependents.set(path,new Set());
-      dependents.get(path).add(name);
+    for(const row of [a,b]) if (row) {
+      for(const path of row.imports) link(path,name);
+      for(const parent of row.requestedBy??[]) if (old.has(parent)||now.has(parent)) link(name,parent);
     }
     if (a?.sha256===b?.sha256) continue;
-    changes.push({file:name,change:!a?'added':!b?'removed':'modified',
+    changes.push({file:name,change:!a?'added':!b?'removed':'modified',group:(b??a).group,
       offline:!!(a?.offline || b?.offline),observed:!!a?.observed,
       previous:a?.phases??[],computed:!!(a?.dynamic || b?.dynamic)});
     touched.add(name);
@@ -56,6 +60,9 @@ export function impact(before,after) {
   const commands=new Set();
   if (changes.length) commands.add('pc:source:check -- --trace');
   if (changes.some(c=>c.offline)) commands.add('test:clients');
+  if (changes.some(c=>c.group==='mobility')) {
+    for (const name of ['test:pc-motion','test:pc-vehicles','test:pc-city']) commands.add(name);
+  }
   for(const name of clients) if (Object.hasOwn(handles,name)) for(const command of handles[name]) commands.add(command);
   return {changes,affected:touched.size,adapters:[...clients].sort(),phases:[...phases].sort(),
     extraPlayback:changes.filter(row=>!row.previous.length || row.computed).map(row=>row.file),

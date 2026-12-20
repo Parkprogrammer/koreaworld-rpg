@@ -29,6 +29,8 @@
 
 수정 전에 `npm run pc:source:check -- --trace`를 실행한다. 실제 게임이 시작되고 외형, 걷기, 운전, 비행, 시민, 실내, 야간, 부산, 제주, 서울, 지하철을 검사한다. `out/pc-coverage/trace.json`에 변경 전 모듈 정보와 실행 단계를 남긴다. 수정 후 새 기록을 만들기 전에 `npm run pc:impact`를 실행한다. 이전 기록을 따로 보관했다면 `-- --from 경로`로 지정한다. JSON 출력은 `-- --json`이다.
 
+`requestedBy`는 그 플레이에서 브라우저가 알려 준 요청자 중 원본에 해당하는 첫 스크립트를 담는다. 실행할 때 파일 이름을 조합하는 교통과 언어 모듈도 불러온 쪽까지 따라갈 수 있다. 경로를 계산한 모듈, 단계별로 실행한 함수, 로드한 파일을 서로 구분한다. 캐시, 워커, 다른 실행 조건에 따라 기록이 비어 있을 수 있다. 이동 관련 변경에는 주행과 차량, 시민 재생도 추천한다.
+
 - `observed`는 해당 파일을 요청해 받은 경우다. `called`는 메인 페이지에서 실제 실행한 개발용 JS 함수의 고유 위치 수다. 파일 전체가 평가된 것만으로는 세지 않는다. `phases`는 함수 실행을 관측한 단계다. 단계가 겹치는 동안 다른 작업도 실행될 수 있다.
 - 실행 기록에는 주소 매개변수, 소스 본문, 함수 이름과 인수, 개인 저장값을 넣지 않는다. 계측은 별도 검사에서만 한다. 계측 시간은 성능 측정에 쓰지 않는다. 워커와 엔진 내부의 함수는 집계 대상 밖이다.
 - 이전과 현재 참조 양쪽을 거슬러 변경, 추가, 삭제된 JS와 MJS의 영향을 찾는다. 기록이 없거나 실행 중 경로를 정하는 모듈은 해당 동작을 별도로 재생한다. 데이터, 모델, HTML과 스타일 변경은 자체 검사와 `pc:sync -- --check`로 확인한다.
@@ -87,6 +89,8 @@ The goal is one simulation of Korea. The browser remains a lightweight explorati
 ### Retesting a change
 
 Before editing, run `npm run pc:source:check -- --trace`. It starts the actual local game and checks the outfit, walking, driving, flight, residents, rooms, night, Busan, Jeju, Seoul and the metro. The baseline lives in `out/pc-coverage/trace.json`. Run `npm run pc:impact` after editing and before replacing the baseline. Use `-- --from PATH` for a saved report or `-- --json` for machine-readable output.
+
+`requestedBy` records the first known game script in a loader stack when Chromium supplies it. This lets the comparison follow computed names such as traffic extensions and locale packs. A loader, a function seen during a phase and a file response are distinct observations. Workers, cached requests and unplayed branches can leave gaps. Mobility changes also suggest motion, vehicle and street playbacks.
 
 - `observed` identifies received scripts. `called` counts distinct executed function spans in the main page's transformed development scripts. Top-level script evaluation alone is excluded. `phases` lists intervals with activity. Background tasks can overlap an interval.
 - Reports omit URL parameters, source text, function names and arguments and personal saves. Profiling is opt-in and unsuitable for timing. Worker and engine functions are outside this count.

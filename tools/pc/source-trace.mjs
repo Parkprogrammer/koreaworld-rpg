@@ -16,6 +16,27 @@ export function gamePath(origin,address) {
   return /^(?:src|public)\//.test(name)?name:'public/'+name;
 }
 
+function entry(activity,path) {
+  if (!activity.has(path)) activity.set(path,{phases:new Set(),spans:new Set(),requestedBy:new Set()});
+  return activity.get(path);
+}
+
+// Dynamic helpers can construct an import from a file name or choose a
+// language at run time. Retain the first in-game initiator when available.
+// This is distinct from a static import or a call in the target module.
+export function recordLoader(activity,origin,{type,request,initiator}) {
+  if (type!=='Script' || initiator?.type!=='script') return;
+  const file=gamePath(origin,request?.url);
+  if (!file) return;
+  const paths=[initiator.url,...(initiator.stack?.callFrames??[]).map(frame=>frame.url)];
+  for(const url of paths) {
+    const parent=gamePath(origin,url);
+    if (!parent || file===parent) continue;
+    entry(activity,file).requestedBy.add(parent);
+    break;
+  }
+}
+
 export function addPhase(activity,origin,phase,scripts) {
   if (!known.has(phase)) throw Error('Unknown source trace phase');
   for(const {url,functions} of scripts) {
@@ -26,8 +47,7 @@ export function addPhase(activity,origin,phase,scripts) {
       // V8 reports source offsets in the dev server's transformed script.
       const r=fn.ranges[0];
       if (!r || r.count<=0 || r.startOffset<=0 || !(r.endOffset>r.startOffset)) continue;
-      let row=activity.get(path);
-      if (!row) activity.set(path,row={phases:new Set(),spans:new Set()});
+      const row=entry(activity,path);
       row.phases.add(phase);
       row.spans.add(r.startOffset+'-'+r.endOffset);
     }
@@ -39,6 +59,8 @@ export async function traceSession(page,url) {
   if (!gamePath(origin,url+'src/main.js')) throw Error('Trace a local development page only');
   const profiler=await page.context().newCDPSession(page);
   const activity=new Map();
+  profiler.on('Network.requestWillBeSent',event=>recordLoader(activity,origin,event));
+  await profiler.send('Network.enable',{maxPostDataSize:0});
   await profiler.send('Profiler.enable');
   await profiler.send('Profiler.startPreciseCoverage',{callCount:true,detailed:false});
   return {

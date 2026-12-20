@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { addPhase,gamePath } from '../tools/pc/source-trace.mjs';
+import { addPhase,gamePath,recordLoader } from '../tools/pc/source-trace.mjs';
 import { impact } from '../tools/pc/impact.mjs';
 
 const origin='http://127.0.0.1:9321';
@@ -24,6 +24,14 @@ assert.deepEqual([...log.keys()],['src/main.js']);
 assert.equal(log.get('src/main.js').spans.size,2);
 assert.deepEqual([...log.get('src/main.js').phases],['walk','drive']);
 assert.throws(()=>addPhase(log,origin,'invalid',[]));
+const traffic={type:'Script',request:{url:origin+'/traffic-ext/a.js?private=1'},
+  initiator:{type:'script',stack:{callFrames:[{url:'blob:ignore'},{url},{url:origin+'/src/b.js'}]}}};
+recordLoader(log,origin,{...traffic,type:'Fetch'});
+recordLoader(log,origin,{...traffic,initiator:{type:'other'}});
+assert.equal(log.size,1);
+recordLoader(log,origin,traffic);
+assert.deepEqual([...log.get('public/traffic-ext/a.js').requestedBy],['src/main.js']);
+assert.equal(log.get('public/traffic-ext/a.js').spans.size,0);
 
 const row=(file,info={})=>({file,sha256:'a'.repeat(64),imports:[],reachableFrom:[],...info});
 const old={format:1,rows:[
@@ -43,6 +51,10 @@ assert.deepEqual(out.extraPlayback,['public/fare.js','public/menu.js','src/road.
 assert.ok(['test:clients','test:pc-motion','pc:slot:check'].every(k=>out.commands.includes(k)));
 assert.deepEqual(impact(old,old).changes,[]);
 assert.deepEqual(impact(old,old).commands,[]);
+const loaded=impact({...old,rows:[...old.rows,row('public/traffic-ext/a.js',
+  {requestedBy:['src/road.js'],group:'mobility'})]},old);
+assert.deepEqual(loaded.adapters,['movement']);
+assert.ok(loaded.commands.includes('test:pc-vehicles'));
 assert.throws(()=>impact({...old,format:8},after));
 assert.throws(()=>impact({...old,rows:[row('src/../../personal.js')]},after));
 assert.throws(()=>impact({...old,rows:[...old.rows,old.rows[0]]},after));
