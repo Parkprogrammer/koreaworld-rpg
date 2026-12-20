@@ -1,5 +1,6 @@
 #include "KoopBakeCommandlet.h"
 #include "KoopMaterials.h"
+#include "KoopSurfaces.h"
 #include "KoopSkips.h"
 #include "KoopMesh.h"
 #include "KwtReader.h"
@@ -252,14 +253,15 @@ int32 UKoopBakeCommandlet::Main(const FString& Params)
         Character->SetStringField(TEXT("material"),TEXT("portrait1"));
         Character->SetBoolField(TEXT("twoSided"),true);
         if (!BakeMaterial(Source,Character,FString())) return 2;
-        // Keep the baked mesh and texture cache. Only the live facade
-        // materials need a new version for the split window attributes.
-        for (const auto* Surface : {TEXT("wall"),TEXT("glass"),TEXT("shop")})
+        // Shader edits should never return a stale generated material or
+        // invalidate thousands of unrelated mesh and texture packages.
+        const FString Revision=KoopSurfaces::Suffix();
+        for (const auto* Style : KoopSurfaces::Styles)
         {
-            auto Facade=MakeShared<FJsonObject>();
-            Facade->SetStringField(TEXT("material"),Surface);
-            Facade->SetBoolField(TEXT("twoSided"),false);
-            if (!BakeMaterial(Source,Facade,TEXT("_F1"))) return 2;
+            auto Surface=MakeShared<FJsonObject>();
+            Surface->SetStringField(TEXT("material"),Style);
+            Surface->SetBoolField(TEXT("twoSided"),false);
+            if (!BakeMaterial(Source,Surface,Revision)) return 2;
         }
     }
     int32 Count = 0;

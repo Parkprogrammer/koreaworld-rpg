@@ -28,7 +28,7 @@ EXTRA = {
     "Occlusion": {"OcclusionMap": "float3", "Amount": "float"},
     "Emission": {"LensRGB": "float3", "GlowMap": "float3"},
 }
-SCALAR = {"Roughness", "Metalness", "Occlusion", "Wet gravel", "Water roughness", "Rain film"}
+SCALAR = {"Facade finish", "Roughness", "Metalness", "Occlusion", "Wet gravel", "Water roughness", "Rain film"}
 
 
 def expressions(header=HEADER):

@@ -72,8 +72,8 @@ function sampleGround(mesh) {
     out.set(mesh.pos[k]+','+mesh.pos[k+2],{h:mesh.pos[k+1],u:mesh.shore?.[k/3*2],v:mesh.shore?.[k/3*2+1]});
   return out;
 }
-async function compare(source,lat,lon) {
-  const [x,z]=locate(lat,lon).tile;
+async function compare(source,lat,lon,iEast=0,iSouth=0) {
+  const [a,b]=locate(lat,lon).tile,x=a+iEast,z=b+iSouth;
   const tile=await source.map.mesh(x,z);
   const {land}=shoreChannels(tile);
   const detail=await simplifyTerrain(tile,land),samples=sampleGround(detail);
@@ -114,17 +114,25 @@ async function compare(source,lat,lon) {
     const dest=join(folder,x+'_'+z+'_'+level+'.kwr');
     writeFileSync(dest,bytes);packetArgs.push(String(x),String(z),dest);
   }
+  for(let i=-1;i<=1;i++) for(let j=-1;j<=1;j++) {
+    if(!i&&!j) continue;
+    const neighbour=await source.render(x+i,z+j,1);
+    const dest=join(folder,x+'_'+z+'_edge_'+i+'_'+j+'.kwr');
+    writeFileSync(dest,neighbour.bytes);
+    packetArgs.push(String(x+i),String(z+j),dest);
+  }
 }
 
 try {
   const source=await openLandscape();
   try {
     await assert.rejects(source.render(5,-8,3));
-    await compare(source,37.6341,127.03827);
-    if (args.includes('--country')) {
-      for (const [lat,lon] of [[37.5663,126.9779],[35.1578,129.0598],[33.5134,126.5214],[33.3617,126.5292],[37.4822,130.9053]])
-        await compare(source,lat,lon);
-    }
+    const places=[[37.6341,127.03827]],offsets=[[0,0]];
+    if(args.includes('--country') || args.includes('--sweep'))
+      places.push([37.5663,126.9779],[35.1578,129.0598],[33.5134,126.5214],[33.3617,126.5292],[37.4822,130.9053]);
+    if(args.includes('--sweep')) offsets.push([2,0],[2,1],[0,2],[-2,0]);
+    for(const [lat,lon] of places)
+      for(const [dx,dz] of offsets) await compare(source,lat,lon,dx,dz);
   } finally {source.close();}
   const flags=args.includes('--sanitize')?['-fsanitize=address,undefined','-fno-omit-frame-pointer']:[];
   execFileSync(process.env.CXX||'c++',['-std=c++17','-Wall','-Wextra','-Werror',...flags,cpp,'-o',bin],{stdio:'inherit'});

@@ -133,23 +133,55 @@ inline void Create(UMaterial* M, const FString& Style, bool DoubleSided, const T
             "uint2 h=uint2(key^((uint)ij.x*19349663u)^((uint)ij.y*83492791u),key^((uint)(-17)*83492791u));\n"
             "h=(h^(h>>16u))*0x7feb352du; float2 seed=(float2)((h^(h>>15u))&65535u)/65536.;\n"
             "float rnd=seed.x; float2 d=abs(frac(q)-.5); float2 pixel=fwidth(q);\n"
-            "float2 aa=clamp(pixel*.52,.001,.38); float2 size=retail?float2(.44,.39):float2(.324,.277);\n"
+            "bool office=(tag&1)!=0; float4 type=frac(seed.y*float4(51.4,72.84,3.52,9.72));\n"
+            "float2 aa=clamp(pixel*.52,.001,.38); float2 size=retail?float2(.44,.39):\n"
+            " (office?lerp(float2(.343,.292),float2(.475,.387),type.x):lerp(float2(.26,.234),float2(.375,.319),type.y));\n"
             "float2 pane=1-smoothstep(size-aa,size+aa,d);\n"
             "float facing=step(abs(n.z),.45)*step(-.1,RoadTag.y);\n"
-            "float glass=pane.x*pane.y*smoothstep(.003,.013+aa.x,d.x)*facing;\n"
+            "float roof=smoothstep(.9,.998,abs(n.z)); float2 lod=smoothstep(.27,1.23,pixel);\n"
+            "float filtered=max(lod.x,lod.y); float2 meanPane=(size-float2(.009,0))*2;\n"
+            "pane.x*=smoothstep(.003,.013+aa.x,d.x); float glazing=pane.x*pane.y*facing;\n"
+            "float2 aperture=lerp(pane,meanPane,lod); float glass=aperture.x*aperture.y*facing;\n"
             "float2 surrounds=1-smoothstep(size+.028-aa,size+.028+aa,d);\n"
-            "float frame=saturate(surrounds.x*surrounds.y*facing-glass);\n"
+            "float frame=lerp(saturate(surrounds.x*surrounds.y*facing-glazing),.069*facing,filtered);\n"
             "float shade=1-.45*smoothstep(.14,.22,frac(q.y)-frac(rnd*13.93)*1.3);\n");
+        // The roof membrane and drainage seams repeat over 1 km origin shifts.
+        // Fade joints and fine grain independently.
         Data->BaseColor.Connect(0, Custom(TEXT("Facade"), Grid + TEXT(
-            "float3 sky=lerp(float3(.036,.073,.11),float3(.20,.32,.43),rnd);\n"
-            "float3 wall=lerp(Tint*.86,Tint*.32+.036,frame);\n"
-            "return lerp(wall,sky*shade,glass);"), -610));
+            "float3 sky=lerp(float3(.038,.074,.102),float3(.178,.287,.362),.35*type.z+.65*lerp(rnd,.5,filtered));\n"
+            "float lintel=smoothstep(.31,.45,frac(q.y))*facing*(1-lod.y);\n"
+            "float3 wall=lerp(Tint*(.82+.095*type.z-.09*lintel),Tint*.30+.033,frame);\n"
+            "float3 facade=lerp(wall,sky*lerp(shade,.855,filtered),glass)*(1-.13*Wetness);\n"
+            "float2 r=p.xy; float texel=max(length(ddx(r)),length(ddy(r)));\n"
+            "float2 seam=abs(frac(r/float2(5,2.5)+.5)-.5)*float2(5,2.5);\n"
+            "float ridge=1-smoothstep(.012,.06+.45*texel,min(seam.x,seam.y));\n"
+            "float grit=sin(6.2831853*(r.x*.67+r.y*.31))*cos(6.2831853*(r.y*.72-r.x*.43));\n"
+            "float flake=(.041*grit-.17*ridge)*(1-smoothstep(.15,1.28,texel));\n"
+            "float drain=sin(6.2831853*(.04*r.x+.07*r.y))*.55+cos(6.2831853*r.x*.13)*.45;\n"
+            "drain*=1-smoothstep(1.,5.,texel);\n"
+            "float3 deck=Tint*(.83+flake+.074*drain)*(1-Wetness*(.265-.11*drain));\n"
+            "deck=lerp(deck,float3(.79,.835,.894),saturate(SnowCover*(.9+.12*drain)));\n"
+            "return lerp(facade,deck,roof);"), -610));
+        auto* Finish=Custom(TEXT("Facade finish"), Grid + TEXT(
+            "float coating=lerp(.79,.4,Wetness); float paneGloss=lerp(.21,.095,Wetness);\n"
+            "float f=lerp(coating,paneGloss,glass);\n"
+            "return lerp(f,lerp(coating,.94,SnowCover),roof);"), 130);
+        Finish->OutputType=CMOT_Float1;
+        Data->Roughness.Connect(0,Finish);
+        // For a distant pane, integrate its projected area with the same
+        // occupancy rate. The nearby grid still uses the web sample per cell.
         auto* Windows=Custom(TEXT("Evening windows"), Grid + TEXT(
-            "bool office=(tag&1)!=0; float rate=retail?RetailRate:(office?OfficeRate:HomeBase+HomeSpread*seed.y);\n"
+            "float rate=retail?RetailRate:(office?OfficeRate:HomeBase+HomeSpread*seed.y);\n"
             "float lit=1-step(rate,rnd);\n"
-            "float3 warm=lerp(float3(1,.48,.20),float3(.9,.84,.67),frac(rnd*11));\n"
-            "float3 lamp=(office&&!retail)?lerp(warm,float3(.72,.87,1),.74):warm;\n"
-            "return lamp*glass*lit*shade*NightAmount*(1.1+1.6*frac(rnd*33.71));"), -290);
+            "float3 warm=lerp(float3(1,.395,.153),float3(.98,.745,.524),frac(rnd*11));\n"
+            "float3 lamp=(office&&!retail)?lerp(warm,float3(.63,.799,1),.42+.4*type.w):warm;\n"
+            "float3 close=lamp*glazing*lit*shade*(.23+.912*frac(rnd*33.71));\n"
+            "float3 mean=(office&&!retail)?float3(.77,.712,.748):float3(.99,.57,.339);\n"
+            "uint floorKey=key^((uint)ij.y*83492791u); floorKey=(floorKey^(floorKey>>16u))*0x7feb352du;\n"
+            "float floorShade=((floorKey^(floorKey>>15u))&65535u)/65536.;\n"
+            "float light=lerp(.084+.582*floorShade,.375,lod.y);\n"
+            "float3 farLight=mean*glass*saturate(rate)*light;\n"
+            "return lerp(close,farLight,filtered)*NightAmount;"), -290);
         Input(Windows,TEXT("HomeBase"),Param(TEXT("HomeBase"),.36f,2080));
         Input(Windows,TEXT("HomeSpread"),Param(TEXT("HomeSpread"),0,2260));
         Input(Windows,TEXT("OfficeRate"),Param(TEXT("OfficeRate"),.36f,2440));

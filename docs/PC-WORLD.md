@@ -272,6 +272,8 @@ node tools/pc/world/test-city.mjs --profile full --all
 
 - 먼 산은 서울 100 m 지형과 전국 개요를 읽는다. 서울의 원경 건물은 웹과 같은 위치, 방향, 크기, 색을 쓴다. 큰 랜드마크는 설치된 팩에서 찾는다. 서울 밖의 일반 건물은 중간 단계를 불러올 때 나타난다. 원경 지형과 창문 배치는 추정이다.
 - 중간 단계는 웹의 `chunk-worker.js`에 같은 지형, 도로, 건물 데이터를 건넨다. 지형 경계와 수변 삼각형을 보호하고 수면과 수심 채널을 보존한다. 전체 지형과 개요의 해상도가 다르므로 단계 변경 시 산의 윤곽이 달라질 수 있다.
+- 이웃이 고해상도로 바뀌면 `KoopEdges.h`가 맞닿은 개요 지형에만 세밀한 경계점을 추가한다. 모서리를 공유하는 최대 네 구역은 같은 꼭짓점을 쓴다. 이웃을 비우면 보관한 원본에서 다시 만든다. 물, 도로와 건물에는 이 보정을 적용하지 않는다.
+- `npm run test:pc-scenery -- --sweep --sanitize`는 산지, 해안과 도심 30곳에서 이웃 여덟 방향의 256가지 조합을 확인한다. 접합 후 높이, 삼각형의 방향과 면적, 해제 후 원본 복원을 검사한다. 측정 범위는 실제로 검사한 경계에 한한다.
 - `Vista`, `District`, `Regions`는 매 실행의 임시 폴더다. 완성된 상위 단계가 하위 단계를 대체한다. 새 세션에 이전 파일을 복사하지 않는다. 이 자료는 렌더링 전용이다. 게임의 이동 가능 영역이나 충돌, NPC와 생활 기록은 원래 게임이 결정한다.
 - `npm run test:pc-scenery -- --country`로 여섯 지점과 서울에서 제주로의 전환을 검사한다. C++ 판독기와 원본을 확인하는 검사다. 언리얼 편집기에서 실내 출입, 비행, 실제 화면과 프레임 시간도 따로 검토한다.
 
@@ -281,6 +283,8 @@ In Unreal Development sessions, `pc:link` and `pc:drive` prioritise streaming by
 
 - Start with the 100 m Seoul relief and national overview. Use the web skyline's transforms and colours in Seoul. Large landmarks come from installed models. Outside Seoul, ordinary buildings arrive with the district pass. Distant terrain and window layouts are estimates.
 - The middle pass uses the original `chunk-worker.js`, buildings, roads and ground. Keep boundary and shoreline vertices, the water surface and depth channels. Silhouettes may shift when switching from coarse relief to the measured grid.
+- When a neighbour streams in at higher resolution, `KoopEdges.h` adds the matching edge samples to the adjacent relief only. Up to four tiles agree on each corner. Rebuild from the original grid on eviction. Water, roads and buildings keep their own meshes.
+- Run `npm run test:pc-scenery -- --sweep --sanitize` to check 256 neighbourhoods at each of 30 coastal, mountain and city sites. Check the shared heights, winding, nonzero area and restoration after eviction. Results cover only the sampled boundaries.
 - Each session owns temporary `Vista`, `District` and `Regions` folders. A complete higher tier replaces the earlier mesh. Never copy these caches across sessions. The game owns travel limits, collision, residents and life records. These meshes are visual only.
 - Run `npm run test:pc-scenery -- --country` for six sites and a transfer from Seoul to Jeju. This checks the data and C++ reader. Review interiors, flight, image quality and frame time separately in Unreal.
 

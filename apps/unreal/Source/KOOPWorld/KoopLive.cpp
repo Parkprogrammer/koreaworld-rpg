@@ -1,6 +1,8 @@
 #include "KoopGameMode.h"
 #include "KoopFrame.h"
 #include "KoopScenery.h"
+#include "KoopEdges.h"
+#include "KoopSurfaces.h"
 #include "KoopDress.h"
 #include "KoopCrowdLayer.h"
 
@@ -81,9 +83,6 @@ struct FPartMotion
     }
 };
 using FTileData = TPair<KoopLive::Surface, FProcMeshSection>;
-const TCHAR* const LiveSurfaces[] = { TEXT("terrain"), TEXT("water"), TEXT("road"), TEXT("wall"),
-    TEXT("glass"), TEXT("shop"), TEXT("det"), TEXT("prop") };
-static_assert(UE_ARRAY_COUNT(LiveSurfaces) == int32(KoopLive::Surface::Count));
 
 FVector LivePoint(const KoopLive::Position& P) { return FVector(P.X, P.Y, P.Z); }
 FVector FrameOffset(FIntPoint Key, FIntPoint Centre)
@@ -95,8 +94,24 @@ const TCHAR* RegionFolder(int32 Level)
     return Level==KoopScenery::Streets ? TEXT("Regions") :
         Level==KoopScenery::District ? TEXT("District") : TEXT("Vista");
 }
+using FGround = TSharedPtr<KoopEdges::Grid,ESPMode::ThreadSafe>;
+void BuildVertex(FProcMeshSection& Section,int32 I,const KoopGeometry::Vertex& Source)
+{
+    FProcMeshVertex& V = Section.ProcVertexBuffer[I];
+    V.Position = FVector(Source.P[0], Source.P[1], Source.P[2]);
+    V.Normal = FVector(Source.N[0], Source.N[1], Source.N[2]).GetSafeNormal();
+    if (V.Normal.IsNearlyZero()) V.Normal = FVector::UpVector;
+    FVector Tangent, Bitangent;
+    V.Normal.FindBestAxisVectors(Tangent, Bitangent);
+    V.Tangent = FProcMeshTangent(Tangent, false);
+    V.UV0 = FVector2D(Source.UV[0], Source.UV[1]);
+    V.UV1 = FVector2D(Source.Tags[0], Source.Tags[1]);
+    V.Color = FLinearColor(Source.Colour[0],Source.Colour[1],Source.Colour[2],Source.Colour[3]).ToFColor(false);
+    Section.SectionLocalBox += V.Position;
+}
 struct FPendingRegion
 {
+    FGround Ground;
     int32 Level = KoopScenery::Streets;
     FIntPoint Key;
     TArray<FTileData> Data;
@@ -105,7 +120,7 @@ struct FPendingRegion
 using FIncoming = TSharedPtr<FPendingRegion, ESPMode::ThreadSafe>;
 
 // Only POD geometry here. Create and register UObjects on the game thread.
-FIncoming ReadRegion(const FString& Base, FIntPoint Key)
+FIncoming ReadRegion(const FString& Base, FIntPoint Key,int32 Layer=0)
 {
     TArray<uint8> Data;
     KoopLive::Tile Record;
@@ -117,6 +132,11 @@ FIncoming ReadRegion(const FString& Base, FIntPoint Key)
         FFileHelper::LoadFileToString(Result->Decorations, *(Base + TEXT(".json")));
     Record.Each([&](KoopLive::Surface Type, const KoopGeometry::View& Mesh)
     {
+        if (Layer && Result->Data.IsEmpty() && Type==KoopLive::Surface::Terrain)
+        {
+            auto Grid=MakeShared<KoopEdges::Grid,ESPMode::ThreadSafe>();
+            if (Grid->Read(Mesh,Layer!=KoopScenery::Vista)) Result->Ground=Grid;
+        }
         auto& Pair = Result->Data.Emplace_GetRef(Type, FProcMeshSection{});
         FProcMeshSection& Section = Pair.Value;
         Section.bEnableCollision = false;
@@ -125,18 +145,7 @@ FIncoming ReadRegion(const FString& Base, FIntPoint Key)
         Section.ProcIndexBuffer.SetNumUninitialized(Mesh.Indices);
         for (uint32 I = 0; I < Mesh.Vertices; ++I)
         {
-            const auto Source = Mesh.At(I);
-            FProcMeshVertex& V = Section.ProcVertexBuffer[I];
-            V.Position = FVector(Source.P[0], Source.P[1], Source.P[2]);
-            V.Normal = FVector(Source.N[0], Source.N[1], Source.N[2]).GetSafeNormal();
-            if (V.Normal.IsNearlyZero()) V.Normal = FVector::UpVector;
-            FVector Tangent, Bitangent;
-            V.Normal.FindBestAxisVectors(Tangent, Bitangent);
-            V.Tangent = FProcMeshTangent(Tangent, false);
-            V.UV0 = FVector2D(Source.UV[0], Source.UV[1]);
-            V.UV1 = FVector2D(Source.Tags[0], Source.Tags[1]);
-            V.Color = FLinearColor(Source.Colour[0],Source.Colour[1],Source.Colour[2],Source.Colour[3]).ToFColor(false);
-            Section.SectionLocalBox += V.Position;
+            BuildVertex(Section,I,Mesh.At(I));
         }
         for (uint32 I = 0; I < Mesh.Indices; ++I) Section.ProcIndexBuffer[I] = Mesh.Index(I);
     });
@@ -182,7 +191,7 @@ FSceneryBatch FindRegions(const FString& Root,FIntPoint Centre,KoopScenery::Rang
     {
         const FString Path=FPaths::Combine(Root,RegionFolder(Job.Level),
             FString::Printf(TEXT("%d_%d"),Job.Key.X,Job.Key.Y));
-        auto Payload=ReadRegion(Path,Job.Key);
+        auto Payload=ReadRegion(Path,Job.Key,Range.Horizon ? Job.Level : 0);
         if (!Payload.IsValid()) continue;
         Payload->Level=Job.Level;
         for (const auto& Pair : Payload->Data)
@@ -195,6 +204,8 @@ FSceneryBatch FindRegions(const FString& Root,FIntPoint Centre,KoopScenery::Rang
 
 struct FLoadedRegion
 {
+    FGround Ground;
+    bool bRefined=false;
     int32 Level = KoopScenery::Empty;
     TArray<FStreetHead> Streets;
     TWeakObjectPtr<UProceduralMeshComponent> Mesh;
@@ -328,17 +339,17 @@ struct FKoopLiveView
         {
             const bool bFacade=Kind==KoopLive::Surface::Wall || Kind==KoopLive::Surface::Glass ||
                 Kind==KoopLive::Surface::Shop;
-            const FString Name = FString::Printf(TEXT("M_V4_%s_Front%s"), LiveSurfaces[Id],
-                bFacade ? TEXT("_F1") : TEXT(""));
-            const FString Path = TEXT("/Game/KOOP/Generated/V4/") + Name + TEXT(".") + Name;
-            auto* Base = LoadObject<UMaterialInterface>(nullptr,*Path);
-            if (!Base && bFacade)
+            const FString Legacy=FString::Printf(TEXT("M_V4_%s_Front"),KoopSurfaces::Name(Kind));
+            auto Load=[](const FString& Name)
             {
-                // Keep an older editor bake usable until the next material import.
-                const FString Legacy=FString::Printf(TEXT("M_V4_%s_Front"),LiveSurfaces[Id]);
-                const FString Fallback=TEXT("/Game/KOOP/Generated/V4/")+Legacy+TEXT(".")+Legacy;
-                Base=LoadObject<UMaterialInterface>(nullptr,*Fallback);
-            }
+                const FString Path=TEXT("/Game/KOOP/Generated/V4/")+Name+TEXT(".")+Name;
+                return LoadObject<UMaterialInterface>(nullptr,*Path,nullptr,LOAD_NoWarn);
+            };
+            auto* Base=Id < int32(UE_ARRAY_COUNT(KoopSurfaces::Styles)) ?
+                Load(Legacy+KoopSurfaces::Suffix()) : nullptr;
+            // Older development bakes are still useful for inspection.
+            if (!Base && bFacade) Base=Load(Legacy+TEXT("_F1"));
+            if (!Base) Base=Load(Legacy);
             if (Base)
             {
                 Weak = UMaterialInstanceDynamic::Create(Base,Owner);
@@ -384,6 +395,42 @@ struct FKoopLiveView
         for (int32 I = Lamps.Num()-1; I >= 0; --I)
             if (!Lamps[I].IsValid()) Lamps.RemoveAtSwap(I);
             else if (bNightChanged) Lamps[I]->SetScalarParameterValue(TEXT("Night"),Night);
+    }
+    void Relief(FIntPoint Key)
+    {
+        auto* Tile=Loaded.Find(Key);
+        if (!Tile || !Tile->Ground.IsValid() || Tile->Ground->Fine || !Tile->Mesh.IsValid()) return;
+        KoopEdges::Around Ring{};
+        bool bAdjacent=false;
+        for (int32 J=-1;J<=1;++J) for (int32 I=-1;I<=1;++I)
+        {
+            const auto* Next=Loaded.Find(FIntPoint(Key.X+I,Key.Y+J));
+            if (Next && Next->Ground.IsValid() && Next->Ground->Fine)
+            {
+                Ring[(J+1)*3+I+1]=Next->Ground.Get();
+                bAdjacent=true;
+            }
+        }
+        // Always start at the original elevations. Unloading the last
+        // detailed neighbour must also undo the previous join, exactly.
+        if (!bAdjacent && !Tile->bRefined) return;
+        KoopEdges::Surface Rebuilt;
+        if (!Rebuilt.Build(*Tile->Ground,Ring)) return;
+        FProcMeshSection SectionData;
+        SectionData.bEnableCollision=false;
+        SectionData.bSectionVisible=true;
+        SectionData.ProcVertexBuffer.SetNum(int32(Rebuilt.Points.size()));
+        for (int32 I=0;I<SectionData.ProcVertexBuffer.Num();++I)
+            BuildVertex(SectionData,I,Rebuilt.Points[I]);
+        SectionData.ProcIndexBuffer.Append(Rebuilt.Indices.data(),int32(Rebuilt.Indices.size()));
+        Tile->Mesh->SetProcMeshSection(0,SectionData);
+        Tile->bRefined=bAdjacent;
+    }
+    void JoinNeighbours(FIntPoint Key)
+    {
+        if (!Range.Horizon) return;
+        for (int32 J=-1;J<=1;++J) for (int32 I=-1;I<=1;++I)
+            if (I || J) Relief(FIntPoint(Key.X+I,Key.Y+J));
     }
     void CancelUpload()
     {
@@ -558,13 +605,21 @@ struct FKoopLiveView
             } while (Section<Upload->Data.Num() && FPlatformTime::Seconds()<Until);
             if (Section<Upload->Data.Num()) return;
             const FVector Offset=FrameOffset(Key,Centre);
-            if (auto* PreviousEntry=Loaded.Find(Key)) PreviousEntry->Dispose();
+            bool bRemovedEdge=false;
+            if (auto* PreviousEntry=Loaded.Find(Key))
+            {
+                bRemovedEdge=PreviousEntry->Ground.IsValid() && PreviousEntry->Ground->Fine;
+                PreviousEntry->Dispose();
+            }
             FLoadedRegion& Entry=Loaded.Add(Key,FLoadedRegion{});
             Entry.Level=Upload->Level;
             Entry.Mesh=Staging;
+            Entry.Ground=Upload->Ground;
+            if (Entry.Ground.IsValid() && !Entry.Ground->Fine) Relief(Key);
             Staging->SetWorldLocation(Offset);
             Staging->RegisterComponent();
             Staging.Reset();
+            if (bRemovedEdge || (Entry.Ground.IsValid() && Entry.Ground->Fine)) JoinNeighbours(Key);
             if (!Upload->Decorations.IsEmpty()) AttachProps(Owner,Entry,Upload->Decorations,Offset);
             Upload.Reset();
             if (FPlatformTime::Seconds()>=Until) return;
@@ -1012,11 +1067,18 @@ void AKoopController::TickLocalGame()
                 L.CancelUpload();
                 L.BatchReady.Reset();
                 L.NextRegion=0;
+                TArray<FIntPoint> Removed;
                 for (auto It=L.Loaded.CreateIterator(); It; ++It)
                     if (L.Range.Wants(Centre.X,Centre.Y,It.Key().X,It.Key().Y,It.Value().Level,
                                       L.Range.Horizon>0 ? 1 : 0))
                         It.Value().Move(FrameOffset(It.Key(),Centre));
-                    else { It.Value().Dispose(); It.RemoveCurrent(); }
+                    else
+                    {
+                        if (It.Value().Ground.IsValid() && It.Value().Ground->Fine) Removed.Add(It.Key());
+                        It.Value().Dispose();
+                        It.RemoveCurrent();
+                    }
+                for (const auto& Cell : Removed) L.JoinNeighbours(Cell);
             }
             APawn* Pawn = GetPawn();
             if (Pawn)
