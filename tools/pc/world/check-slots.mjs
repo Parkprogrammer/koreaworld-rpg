@@ -109,6 +109,31 @@ async function visit(slot,byTab) {
     server.close();
   }
 }
+async function refusePartialSnapshot(slot) {
+  const server=await openGame(process.env.KOOP_TEST_PACK);
+  const before=slot.revision;
+  let page;
+  try {
+    const session=await launchLocal(browser,server.url,slot);
+    page=session.page;
+    await page.route(session.start,r=>r.fulfill({contentType:'text/html',body:'<!doctype html>'}));
+    await page.goto(session.start);
+    await page.evaluate(key=>{
+      addEventListener('koop:body-save',event=>{
+        localStorage.setItem(key,'{"won":1}');
+        event.preventDefault();
+      });
+    },QUEST);
+    await page.close();
+    await assert.rejects(session.finish(),/Incomplete body snapshot/);
+    assert.equal(slot.revision,before);
+    console.log('[PASS] A cancelled flush leaves the previous slot intact');
+  } finally {
+    await page?.context().close();
+    server.close();
+  }
+}
+
 try {
   browser=await chromium.launch({executablePath:process.env.CHROME_PATH||undefined,
     args:['--use-gl=angle','--use-angle=swiftshader-webgl','--enable-unsafe-swiftshader']});
@@ -123,6 +148,7 @@ try {
   right.exportTo(back);
   await left.importFrom(back);
   assert.equal(left.revision,right.revision);
+  await refusePartialSnapshot(left);
   console.log('[PASS] Two local game origins, same body, location, wallet and paid interval');
 } finally {
   await browser?.close();
