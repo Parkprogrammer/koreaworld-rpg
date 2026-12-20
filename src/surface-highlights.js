@@ -359,6 +359,28 @@ export const facade = shader => softenHighlights(shader, 'wall');
 export function prepareLandmarkMaterial(m, glass = /glass|glazing|curtainwall/i.test(m.name), time, frontage, id) {
   if (!m.isMeshStandardMaterial) return;
   if (m.userData?.roadSurface === true) Object.assign(m, roadDepth);
+  if (id === 'haenam-daeheungsa-daeungbojeon' && m.name === 'daeheungsa_panel') {
+    // Warm sanctuary light, shaded brackets and the lantern over the drum.
+    // Use the original vertex colours and the existing time of day gain.
+    m.userData.receiveShadow = true;
+    m.emissive.setRGB(.58,.35,.15);
+    m.onBeforeCompile = shader => {
+      const varying = 'varying float vTempleLight;\n';
+      const hook = '#include <begin_vertex>';
+      shader.vertexShader = varying + shader.vertexShader.replace(hook, hook + `
+        vec3 local = position * (length(modelMatrix[0].xyz) < .01 ? .001 : 1.);
+        float sanctuary = 1. - smoothstep(2.2,4.6,length(local - vec3(0.,3.7,-9.2)));
+        float drum = 1. - smoothstep(.7,4.8,length(local - vec3(-1.55,4.8,13.)));
+        float beams = 1. - smoothstep(.5,3.2,length(local.yz - vec2(5.5,-2.)));
+        beams *= 1. - smoothstep(6.,9.,abs(local.x));
+        vTempleLight = (.54 * sanctuary + .5 * drum + .43 * beams) * (.72 + .28 * normal.z);
+      `);
+      const light = '#include <emissivemap_fragment>';
+      shader.fragmentShader = varying + shader.fragmentShader.replace(light,
+        light + '\ntotalEmissiveRadiance *= diffuseColor.rgb * vTempleLight;');
+    };
+    return;
+  }
   if (id === 'gyeongju-cheomseongdae') {
     // Keep the 27 granite courses in a single untextured draw. The game
     // controls the amber wash with its existing sunset and night gain.
