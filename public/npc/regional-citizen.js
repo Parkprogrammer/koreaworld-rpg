@@ -137,7 +137,7 @@ export const HOUSE_SIDO = {
 };
 /** 서울 시민의 집 형태 ht를 시도 sido 구성으로 옮긴 형태. u, v: 0~1 해시 둘 */
 // 혼자 사는 지방 시민: 서울 시민 묶음 가족 형태(혼자 거주가 많음)를 그대로 쓰면 1인 가구가 적은 경기, 울산에도 서울만큼 혼자 살았다.
-//   2025 인구주택총조사(등록센서스) 표 51 시도별 1인 가구 비율(%)을 서울 값으로 나눈 몫만큼 혼자를 남기고, 나머지는 35세 아래면 부모와,
+//   2025 인구주택총조사(등록센서스) 표 51 시도별 1인 가구 비율(%)로 65세 아래 1인 가구 몫(youngAloneK)의 서울 비만큼 혼자를 남기고, 나머지는 35세 아래면 부모와,
 //   그 위는 배우자와 사는 것으로 바꾼다(가구 비율을 사람 몫 비로 쓴 어림, 바꿀 형태도 추정). 서울보다 높은 시도는 없음(대전 40.3도 그대로)
 export const ALONE_SIDO = { 서울: 40.5, 부산: 37.8, 대구: 36.1, 인천: 33.1, 광주: 37.7, 대전: 40.3, 울산: 32.3, 세종: 33.3, 경기: 32.2, 강원: 40.1, 충북: 39.7, 충남: 38.7, 전북: 38.9, 전남: 38.3, 경북: 39.6, 경남: 36.2, 제주: 34.3 };
 // 혼자 사는 어르신(65세 이상)은 따로: 등록센서스 표 56 시도별 고령자 1인가구 비율(전체 가구 중 %)을 65세 이상 인구 비(region-ages.js OLD_SIDO,
@@ -146,11 +146,15 @@ export const ALONE_SIDO = { 서울: 40.5, 부산: 37.8, 대구: 36.1, 인천: 33
 export const OLD_ALONE_SIDO = { 서울: 9.1, 부산: 13.5, 대구: 12.0, 인천: 9.5, 광주: 10.3, 대전: 9.5, 울산: 9.4, 세종: 5.6, 경기: 8.6, 강원: 14.7, 충북: 12.2, 충남: 12.3, 전북: 14.8, 전남: 16.7, 경북: 15.0, 경남: 13.4, 제주: 9.6 };
 export const HH_SIZE = 2.2, OLD_ALONE0 = 4 / 41, OLD_SP0 = 16 / 41;
 export const oldAloneT = sido => (OLD_ALONE_SIDO[sido] && OLD_SIDO[sido] ? OLD_ALONE_SIDO[sido] / HH_SIZE / OLD_SIDO[sido] : null);
+// 65세 아래만의 1인 가구 몫: 표 51 1인 가구 비율에서 표 56 고령자 1인가구를 빼고 65세 아래 인구 몫(100 - OLD_SIDO)으로 나눈 값의 서울 비.
+//   전체 비율 그대로 쓰면 1인 가구 대부분이 어르신인 전남, 경북에도 젊은 1인 가구가 서울만큼 남았다(전남 .95 -> .77)
+export const youngAlone = sido => (ALONE_SIDO[sido] && OLD_ALONE_SIDO[sido] != null && OLD_SIDO[sido] ? (ALONE_SIDO[sido] - OLD_ALONE_SIDO[sido]) / (100 - OLD_SIDO[sido]) : null);
+export const youngAloneK = sido => { const y = youngAlone(sido); return y == null ? null : Math.min(1, y / youngAlone('서울')); };
 export function regionAlone(ft, sido, age, u) {
   if (+age >= 65) { const T = oldAloneT(sido); if (T == null || sido === '서울') return ft;
     if (/^혼자/.test(ft)) return u < T / OLD_ALONE0 ? ft : '배우자와 거주';
     return ft === '배우자와 거주' && u < (T - OLD_ALONE0) / OLD_SP0 ? '혼자 거주' : ft; }
-  const r = ALONE_SIDO[sido]; if (!r || sido === '서울' || !/^혼자/.test(ft) || u < r / ALONE_SIDO.서울) return ft;
+  const k = youngAloneK(sido); if (k == null || sido === '서울' || !/^혼자/.test(ft) || u < k) return ft;
   return +age < 35 ? '부모와 동거' : '배우자와 거주';
 }
 // 혼인 상태: 서울 시민 묶음 그대로면 30~64세 미혼이 서울만큼(혼자 사는 사람, 부모와 사는 사람) 많았다. 2025 인구주택총조사(등록센서스)
