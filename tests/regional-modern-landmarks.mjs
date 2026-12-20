@@ -15,6 +15,7 @@ const heights = new Map([
   ['jeju-dream-tower', 169], ['daejeon-expo-tower', 193],
   ['daegu-the-arc', 19.8], ['yeosu-sky-tower', 67],
   ['busan-maritime-museum', 34.9], ['cheongju-culture-factory', 33],
+  ['gangneung-skybay', 91.64], ['busan-nurimaru', 24.6], ['gyeongju-jungdo-tower', 68],
 ]);
 const json = path => JSON.parse(readFileSync(path));
 const { origin } = json('public/chunks/manifest.json');
@@ -33,14 +34,26 @@ function checkSite(e) {
   assert.deepEqual(spec.files, [e.glb]);
   const glb = inspectGlb(readFileSync('public/' + e.glb));
   const museum = id === 'busan-maritime-museum';
-  assert.ok(glb.drawCalls <= 4 && glb.tris <= (museum ? 14000 : 12000) &&
-    glb.bytes < (museum ? 500 : 350) * 1024, id);
+  const [triangles, kib] = {
+    'busan-maritime-museum': [14000, 500],
+    'gangneung-skybay': [14000, 490],
+    'busan-nurimaru': [15000, 510],
+    'gyeongju-jungdo-tower': [17000, 620],
+  }[id] ?? [12000, 350];
+  assert.ok(glb.drawCalls <= 4 && glb.tris <= triangles && glb.bytes < kib * 1024, id);
   assert.ok(glb.min[1] < 0 && Math.abs(glb.max[1] - heights.get(id)) < .05, id);
   const exclusion = heroLandmarkExclusion(site,
     lon => (lon - origin.lon) * origin.kx, lat => (origin.lat - lat) * origin.kz);
-  if (museum || id === 'cheongju-culture-factory') {
+  const entrance = {
+    'busan-maritime-museum': [11.5, 75],
+    'cheongju-culture-factory': [-7, 16],
+    'gangneung-skybay': [19, 18],
+    'busan-nurimaru': [0, -35],
+    'gyeongju-jungdo-tower': [0, 17],
+  }[id];
+  if (entrance) {
     assert.ok(site.excludeYards && exclusion.poly, 'keep procedural parking and lamps off the model');
-    const u = museum ? 11.5 : -7, v = museum ? 75 : 16;
+    const [u, v] = entrance;
     const c = Math.cos(e.ry), s = Math.sin(e.ry);
     assert.ok(pointInPoly(x + u*c + v*s, z - u*s + v*c, exclusion.poly), id + ' entrance within yard mask');
   }
@@ -63,18 +76,23 @@ function checkSite(e) {
   }
 }
 
-// Walk on the real colliders from the foot of the museum stairs to the
-// recessed portal. The terrain at the middle of the building is 4 m higher.
-function walkToMuseum(e, coll) {
-  const c = Math.cos(e.ry), s = Math.sin(e.ry);
-  const pos = new Vector3(e.x + 11.5*c + 77*s, e.y, e.z - 11.5*s + 77*c);
-  const state = { pos, camYaw: e.ry, yaw: e.ry, onGround: true, vy: 0, walkPhase: 0 };
+// Start facing inward from a local approach and use the real walking capsule.
+function approach(e, coll, lateral, distance, base, yaw = e.ry) {
+  const c = Math.cos(yaw), s = Math.sin(yaw), foot = e.y + base;
+  const pos = new Vector3(e.x + lateral*c + distance*s, foot, e.z - lateral*s + distance*c);
+  const state = { pos, camYaw: yaw, yaw, onGround: true, vy: 0, walkPhase: 0 };
   const actor = new Group();
   for (const k of ['la','ra','ll','rl']) actor.userData[k] = new Group();
   const keys = new Set(['KeyW']);
-  const surface = (x, z, y, step) => Math.max(e.y, manager.platformAt(x, z, y, step));
+  const surface = (x, z, y, step) => Math.max(foot, manager.platformAt(x, z, y, step));
   const walk = createWalking([coll, state, {}, {}, keys, new Vector3()],
-    [() => e.y, surface, () => {}, () => actor], { t: [], lsK: [] });
+    [() => foot, surface, () => {}, () => actor], { t: [], lsK: [] });
+  const depth = () => (pos.x - e.x)*s + (pos.z - e.z)*c;
+  return { pos, walk, keys, depth };
+}
+
+function walkToMuseum(e, coll) {
+  const { pos, walk, keys, depth } = approach(e, coll, 11.5, 77, 0);
   const levels = new Set();
   for (let i = 0; i < 370; i++) {
     walk.updateWalk(.1);
@@ -82,12 +100,23 @@ function walkToMuseum(e, coll) {
   }
   assert.equal(levels.size, 33, 'all 32 risers accessible without jumping');
   assert.ok(Math.abs(pos.y - e.y - 5.6) < .01, 'terrace elevation');
-  const depth = () => (pos.x - e.x)*s + (pos.z - e.z)*c;
   assert.ok(depth() > 30 && depth() < 30.4, 'stop outside the glass doors');
   keys.clear();
   keys.add('KeyS');
   for (let i = 0; i < 355; i++) walk.updateWalk(.1);
   assert.ok(depth() > 78 && Math.abs(pos.y - e.y) < .01, 'return to the plaza');
+}
+
+function walkFlight(e, coll, side, lateral, from, base, target, top, doorway = false) {
+  const { pos, walk, keys, depth } = approach(e, coll, lateral, from, base, e.ry + side*Math.PI/2);
+  const label = e.id + ' approach ' + side;
+  for (let i = 0; i < 265 && (doorway || depth() > target); i++) walk.updateWalk(.05);
+  assert.ok(Math.abs(depth() - target) < .09, label + ' clearance');
+  assert.ok(Math.abs(pos.y - e.y - top) < .01, label + ' landing');
+  keys.clear();
+  keys.add('KeyS');
+  for (let i = 0; i < 265 && depth() < from; i++) walk.updateWalk(.05);
+  assert.ok(depth() >= from && Math.abs(pos.y - e.y - base) < .01, label + ' descent');
 }
 
 const restore = localLandmarkFiles();
@@ -101,8 +130,10 @@ try {
   const museum = WORLD_STATIC.heroLandmarks.find(l => l.id === 'busan-maritime-museum');
   const mx = (museum.lon - origin.lon) * origin.kx, mz = (origin.lat - museum.lat) * origin.kz;
   const atApron = (x,z) => Math.hypot(x - mx + 61.84, z - mz - 45.65) < .1;
+  const atBridge = (x,z) => Math.hypot(x - 191790.51, z - 267819.12) < .15;
   manager = createLandmarkManager({ scene: new Scene(), origin, coll, nearScale: () => scale,
-    hasTerrainAt: (x,z) => sampling && atApron(x,z), heightAt: (x,z) => atApron(x,z) ? 3.2 : 7.23 });
+    hasTerrainAt: (x,z) => sampling && (atApron(x,z) || atBridge(x,z)),
+    heightAt: (x,z) => atApron(x,z) ? 3.2 : atBridge(x,z) ? 23.4 : 7.23 });
   assert.deepEqual(new Set(manager.entries.map(e => e.id)), new Set(heights.keys()));
   for (const e of manager.entries) {
     checkSite(e);
@@ -125,6 +156,34 @@ try {
     if (e.id === 'cheongju-culture-factory') {
       assert.ok(solid(-30, 38, 1.6) && !solid(10, 38, 1.6), 'open west lawn');
       assert.ok(!solid(-7, 19, 1.6) && solid(-7, 19, 4.5) && solid(-7, 16, 1.6), 'atrium canopy');
+    }
+    if (e.id === 'gangneung-skybay') {
+      assert.ok(solid(29, 0, 40) && solid(-29, 0, 40) && !solid(0, 0, 40) && solid(0, 0, 75), 'sky bridge');
+      for (const x of [-19, 19]) {
+        assert.ok(!solid(x, 17, 1.6) && solid(x, 17, 5) && solid(x, 14.5, 1.6), 'recessed hotel doors');
+        walkFlight(e, coll, 0, x, 22, 0, 15, 0, true);
+      }
+    }
+    if (e.id === 'busan-nurimaru') {
+      sampling = true;
+      at(250);
+      await e.nearPromise;
+      assert.ok(Math.abs(e.y - 12.4) < .01, 'align the upper bridge with the hillside');
+      assert.ok(!solid(0, 14, 1.6) && solid(0, 14, 5) && !solid(0, 14, 7), 'open sea-facing galleries');
+      const bx = e.x - 30*Math.sin(e.ry), bz = e.z - 30*Math.cos(e.ry);
+      assert.equal(manager.platformAt(bx, bz, 23.4), 23.4, 'bridge deck');
+      assert.ok(!solid(0, -30, 7) && solid(0, -30, 10.7), 'clear below the bridge');
+      walkFlight(e, coll, 2, 0, 36, 11, 21.9, 11, true);
+      walkFlight(e, coll, 0, 0, 35, -4.76, 22, 0);
+      walkFlight(e, coll, 3, 19.65, 11, 0, -2, 5.5);
+      at(4000);
+    }
+    if (e.id === 'gyeongju-jungdo-tower') {
+      // Allow for the slope just beyond the bottom treads on the two low sides.
+      for (const [side, base] of [-1.49, 1.5, .38, -1.73].entries()) {
+        walkFlight(e, coll, side, 0, 20, base, 11.52, 1.9, true);
+      }
+      assert.ok(!solid(14, 0, 5) && solid(14, 0, 8) && !solid(14, 0, 48), 'tapering roofs');
     }
     if (e.id === 'daegu-the-arc') {
       assert.ok(!solid(0, -16, 1.6) && solid(0, -16, 8) && solid(0, -12, 1.6), 'recessed entrance');
