@@ -1,3 +1,4 @@
+import { sampled } from './helpers/coverage.mjs';
 // [BLDG-A] V58 cars pulling in to the pumps of regional fuel stations and leaving (public/traffic-ext/lot-gates.js fuel lots, setFuel; the
 //   forecourts public/traffic-ext/fuel-stations.js draws: generic white canopy, no brand marks; estimated stations, visits and dwell):
 //  1. standing cars: staticSlots(cb) is the slot rule fuel-stations.js update() draws (its car instances, all stations of both files, by day)
@@ -228,7 +229,7 @@ async function runtime(LAT, LON) {
       const F = foot([a.x, a.z, a.yaw], a.j);
       for (const g of T.agents) if (g.active && g.edge && Math.hypot(g.motion[4] - a.x, g.motion[6] - a.z) < 12 && sat(F, foot([g.motion[4], g.motion[6], Math.atan2(g.motion[7], g.motion[8])], 0), 0.2)) hit++;
     }
-    if (process.env.KOOP_TEST_SCOPE === 'pr' && onRoad && k % 30 === 0) {
+    if (sampled && onRoad && k % 30 === 0) {
       const s = T.stats().lotGates;
       if (s.parks >= 1 && s.gone >= 1) break;
     }

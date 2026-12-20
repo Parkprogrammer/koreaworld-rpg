@@ -1,3 +1,4 @@
+import { sampled } from './helpers/coverage.mjs';
 // [BLDG-B] Night beaches (lead request after gpu-a 1215: Gwangalli, Yeongildae and Haeundae at 20 h read as black slabs): beach floodlights
 // lighting the sand, evening strollers on the sand and the promenade (ESTIMATED places, heights, spacing and crowd)
 //   node tests/regional-beach-nights.mjs              (parent: runs the checks, spawns itself for the beach runs)
@@ -128,9 +129,9 @@ if (!process.argv[2]) {
   console.log('[PASS] 2. floodlights: ' + lampRes.join(', '));
   // 3
   const crowd = [];
-  // Keep every light layout and the full measurement window. PRs only
+  // Keep every light layout and the full measurement window. Sampled runs only
   // need one representative beach to exercise the shared crowd simulation.
-  const sites = process.env.KOOP_TEST_SCOPE === 'pr' ? POINTS.slice(0, 1) : POINTS;
+  const sites = sampled ? POINTS.slice(0, 1) : POINTS;
   for (const [name, la, lo] of sites) {
     const r = kid(la, lo), m = /^RES (.*)$/m.exec(r.stdout || '');
     assert.ok(m, `${name} crowd: ${(r.stderr || '').slice(-1500)}`);

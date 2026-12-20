@@ -1,6 +1,28 @@
 import assert from 'node:assert/strict';
-import { executionPlan, plan, phaseFor } from '../scripts/ci-tests.mjs';
+import { browserChecks, executionPlan, plan, phaseFor, regressionGroups } from '../scripts/ci-tests.mjs';
+import { representativeStations, sampled, spread } from './helpers/coverage.mjs';
 
+for (const path of ['src/environment.js', 'src/camera.js', 'src/renderer.js', 'src/shaders/fog.frag']) {
+  assert.deepEqual(browserChecks([path]), { render: true, flight: false }, path);
+}
+for (const path of ['src/streamer.js', 'src/zero-hitch.js', 'src/gpu-upload.js', 'src/chunk-worker.js', 'public/chunks/c_1_2.bin']) {
+  assert.deepEqual(browserChecks([path]), { render: false, flight: true }, path);
+}
+for (const paths of [['src/main.js'], ['tests/perf-budget.mjs'], ['src/streamer.js', 'src/environment.js']]) {
+  assert.deepEqual(browserChecks(paths), { render: true, flight: true });
+}
+for (const path of ['README.md', 'public/npc/npc.js', 'public/phone/phone.js', 'public/i18n/en.json', 'public/korea/bs_1_2.json', 'src/ui/menu.css']) {
+  assert.deepEqual(browserChecks([path]), { render: false, flight: false }, path);
+}
+const mixed = plan(['src/streamer.js', 'public/phone/phone.js']);
+assert.ok(mixed.flight && !mixed.render && mixed.areas === 'phone');
+const sites = ['서울역', '강남', '성수', '여의도', '시청'].map(name => ({ name }));
+assert.equal(representativeStations(sites).length, sampled ? 4 : 5);
+assert.deepEqual(spread([0, 1, 2, 3, 4], 3), sampled ? [0, 2, 4] : [0, 1, 2, 3, 4]);
+const probes = executionPlan(['autopilot-drive.mjs', 'regional-beach-nights.mjs', 'new-test.mjs']);
+assert.deepEqual(regressionGroups(probes, true), [probes.slice(0, 1), probes.slice(1)]);
+assert.deepEqual(regressionGroups(probes, false), [[], probes]);
+assert.equal(phaseFor('korea-evening-home.mjs'), 'isolated');
 assert.equal(phaseFor('regional-daejeon-eunhaeng.mjs'), 'isolated');
 assert.equal(phaseFor('autopilot-drive.mjs'), 'world');
 assert.equal(phaseFor('sidewalk-props.mjs'), 'world');

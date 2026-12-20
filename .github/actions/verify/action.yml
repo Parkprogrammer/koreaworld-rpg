@@ -69,6 +69,15 @@ runs:
           node scripts/ci-tests.mjs related HEAD^1 remaining
           wait "$world"
         fi
+    # Timing probes need an idle runner, after all Node workers have exited.
+    - name: Check affected rendering, GPU memory and mobile budgets
+      if: inputs.mode == 'pr' && steps.plan.outputs.render == 'true'
+      shell: bash
+      run: npm run perf -- --render-only
+    - name: Check affected flight streaming and GPU uploads
+      if: inputs.mode == 'pr' && steps.plan.outputs.flight == 'true'
+      shell: bash
+      run: npm run perf -- --flight-only
     # Heavy map simulations can starve Chromium of animation frames on
     # two-core runners. Keep one job, but give UI input its own step.
     - name: Verify HUD layout, design and interaction (ko, en)

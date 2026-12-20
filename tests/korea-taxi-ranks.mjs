@@ -1,3 +1,4 @@
+import { sampled } from './helpers/coverage.mjs';
 // Regional taxi ranks (rest-veh rank taxis, scripts/bake-rest-vehicles.mjs) at real places (Gumi terminal, Busan station; real public/korea
 // tiles, offline): now and then a citizen on the pavement walks to the head taxi's kerb door and boards, the head taxi pulls out as a
 // live traffic taxi and drives off, the queue moves up one place and a new taxi joins at the tail once that spot is out of view.
@@ -110,7 +111,7 @@ for (let k = 0; k < 300 * 30; k++) {
   for (const a of taxisNear()) if (a.kb > 0 && !prevNear.has(a)) { prevNear.add(a); a._t0 = k; a._p0 = [a.motion[4], a.motion[6]]; }
   // farthest within 10 s, not the spot at 10 s: a forecourt loop road brings the taxi back past the rank (Ulsan station)
   for (const a of prevNear) if (a.active && a._t0 <= k && k <= a._t0 + 300) { a._dm = Math.max(a._dm || 0, Math.hypot(a.motion[4] - a._p0[0], a.motion[6] - a._p0[1])); if (k === a._t0 + 300 && a._dm > 20) drove++; }
-  if (process.env.KOOP_TEST_SCOPE === 'pr' && r.boards >= 2 && r.departs >= 2 &&
+  if (sampled && r.boards >= 2 && r.departs >= 2 &&
       r.joins >= 1 && drove && jumps.length && (!queue || queue.done())) break;
 }
 queue?.verify(T);

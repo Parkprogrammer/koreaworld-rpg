@@ -280,7 +280,7 @@ if (process.argv.includes('--static-only')) {
 }
 
 const [phase, ...extraArgs] = process.argv.slice(2);
-assert.ok(!extraArgs.length && [undefined, '--scenes-only', '--flight-only', '--flight-stress'].includes(phase), 'Unknown perf phase');
+assert.ok(!extraArgs.length && [undefined, '--render-only', '--scenes-only', '--flight-only', '--flight-stress'].includes(phase), 'Unknown perf phase');
 const stress = phase === '--flight-stress';
 
 // 4) dist/ 실브라우저 WebGL + Web Worker 스트리밍 검증
@@ -633,7 +633,7 @@ with sync_playwright() as p:
     page.evaluate("() => { document.getElementById('loading').style.display = 'none'; }")
 
     print("[perf] main tour start", file=sys.stderr, flush=True)
-    res = page.evaluate("""async () => {
+    res = page.evaluate("""async renderOnly => {
         const g = window.__game;
 """ + polling + """
         window.__perfMark("main tour: ensureAll");
@@ -692,6 +692,15 @@ with sync_playwright() as p:
         g.fleet.selectVehicle('avante', true);
         g.renderer.render(g.scene, g.camera);
         const memSwap2 = memSnap();
+
+        // The PR renderer probe uses the same real frames and two memory
+        // passes. Only the full scene tour needs the subsequent teleports.
+        if (renderOnly) return {
+            stats: s0, calls: calls0, tris: tris0, prewarm,
+            tod1, liveTod1, tod2, cutOn, cutOff, cutWallOn, cutWallOff, lmCutOn, lmCutOff,
+            hasEnvMap, memTod1, memTod2, memSwap1, memSwap2,
+            cameraFinite: [...g.camera.matrixWorld.elements, ...g.camera.projectionMatrix.elements].every(Number.isFinite)
+        };
 
         // 경찰 경광등 토글, 헬기 상승, 공중 탈출 낙하산, 세스나 이륙
         window.__perfMark?.("경찰 경광등 토글 헬기 상승 공중 탈출 낙하산 세스나 이륙");
@@ -1172,12 +1181,16 @@ with sync_playwright() as p:
             hlodSnuCheck,
             hlodCityCheck,
         };
-    }""")
+    }""", sys.argv[2] == "render")
 
     page.close()
     print("[perf] main tour done", file=sys.stderr, flush=True)
     print("[perf] mobile", file=sys.stderr, flush=True)
     mobile = measure_mobile(browser)
+    if sys.argv[2] == "render":
+        browser.close()
+        print(json.dumps({"bootMs": boot_ms, "bootJs": boot_js, "errors": errors, "mobile": mobile, **res}))
+        sys.exit(0)
     # 시작 버튼을 누른 뒤 3초 동안 플레이어,차 위치가 유한해야 한다 (carjack 내 차 충돌 상자 NaN으로 화면이 검게 되던 회귀)
     page = open_game(browser)
     try:
@@ -1258,7 +1271,7 @@ async function measure(phase) {
   return report;
 }
 
-function checkScenes(report) {
+function checkRenderer(report) {
   const mobile = report.mobile;
   const mobileScene = `City Hall walk, ${mobile.viewport.join('x')}, near=${mobile.near}, mid=${mobile.mid}`;
   assert.deepEqual(mobile.viewport, [844, 390], 'T50 mobile layout viewport mismatch');
@@ -1274,6 +1287,22 @@ function checkScenes(report) {
   assert.ok(report.stats.near >= 4, `Expected >=4 near chunks loaded, got ${report.stats.near}`);
   assert.ok(report.stats.terrainLoaded >= 1, `Expected >=1 tiled DEM mesh loaded, got ${report.stats.terrainLoaded}`);
   assert.ok(report.calls <= BUDGET.maxDrawCalls, `Draw calls ${report.calls} exceeded budget ${BUDGET.maxDrawCalls}`);
+  assert.ok(report.lmCutOn && report.lmCutOff, 'T16 landmarks S-Map cutaway sync failed');
+  assert.equal(report.tod1, 'sunset');
+  assert.equal(report.liveTod1, 'sunset');
+  assert.equal(report.tod2, 'night');
+  assert.equal(report.cutOn, true);
+  assert.equal(report.cutOff, false);
+  assert.ok(report.cutWallOn && report.cutWallOff, 'S-Map cutaway failed to toggle transparent shader variant');
+  assert.ok(report.hasEnvMap, 'Expected sky-baked PMREMGenerator scene.environment IBL');
+  assert.equal(report.memTod2.textures, report.memTod1.textures, `ToD PMREM texture leak: ${report.memTod1.textures} -> ${report.memTod2.textures}`);
+  assert.equal(report.memTod2.geometries, report.memTod1.geometries, `ToD PMREM geometry leak: ${report.memTod1.geometries} -> ${report.memTod2.geometries}`);
+  assert.equal(report.memSwap2.geometries, report.memSwap1.geometries, `Fleet geometry leak: ${report.memSwap1.geometries} -> ${report.memSwap2.geometries}`);
+  assert.equal(report.memSwap2.textures, report.memSwap1.textures, `Fleet texture leak: ${report.memSwap1.textures} -> ${report.memSwap2.textures}`);
+}
+
+function checkScenes(report) {
+  checkRenderer(report);
   assert.ok(report.callsShot <= BUDGET.maxDrawCalls, `Shot draw calls ${report.callsShot} exceeded budget ${BUDGET.maxDrawCalls}`);
   assert.ok(report.callsAvatar <= BUDGET.maxDrawCalls, `Avatar draw calls ${report.callsAvatar} exceeded budget ${BUDGET.maxDrawCalls}`);
   assert.ok(report.callsLotte <= BUDGET.maxDrawCalls, `Lotte Tower draw calls ${report.callsLotte} exceeded budget ${BUDGET.maxDrawCalls}`);
@@ -1286,28 +1315,16 @@ function checkScenes(report) {
   console.log(`  T16 lazy heroes: ${heroLoaded.length}/${report.heroNearTotal} builders fetched during tour (${heroLoaded.join(', ')})`);
   assert.ok((report.lmStatsLotte?.total || 0) >= 15, `Expected >=15 Top Seoul hero landmarks, got ${report.lmStatsLotte?.total}`);
   assert.ok((report.lmStatsLotte?.nearVis || 0) >= 1, 'Expected Lotte Tower near hero landmark visible at Jamsil');
-  assert.ok(report.lmCutOn && report.lmCutOff, 'T16 landmarks S-Map cutaway sync failed');
   assert.ok(report.gwanghwamunWalked, 'T16 Gwanghwamun central hongyemun portal was not walkable');
   for (const gate of report.gateChecks) {
     assert.ok(gate.visible && gate.shared && gate.meshes === gate.buckets && gate.walked,
       `Gate visibility, material batching or portal failed: ${JSON.stringify(gate)}`);
     assert.ok(gate.calls < BUDGET.maxDrawCalls, `${gate.id} draw calls ${gate.calls} exceeded budget`);
   }
-  assert.equal(report.tod1, 'sunset');
-  assert.equal(report.liveTod1, 'sunset');
-  assert.equal(report.tod2, 'night');
-  assert.equal(report.cutOn, true);
-  assert.equal(report.cutOff, false);
-  assert.ok(report.cutWallOn && report.cutWallOff, 'S-Map cutaway failed to toggle transparent shader variant');
   assert.ok(report.sirenOn && report.sirenOff, 'Police siren toggle failed');
   assert.ok(report.heliClimb > 2, `Heli failed to climb: ${report.heliClimb}m`);
   assert.ok(report.paraOpened, 'Parachute failed to auto-deploy on airborne aircraft bailout');
   assert.ok(report.planeSpd > 20 && report.planeClimb > 1, `Cessna failed takeoff: spd=${report.planeSpd}, climb=${report.planeClimb}m`);
-  assert.ok(report.hasEnvMap, 'Expected sky-baked PMREMGenerator scene.environment IBL');
-  assert.equal(report.memTod2.textures, report.memTod1.textures, `ToD PMREM texture leak: ${report.memTod1.textures} -> ${report.memTod2.textures}`);
-  assert.equal(report.memTod2.geometries, report.memTod1.geometries, `ToD PMREM geometry leak: ${report.memTod1.geometries} -> ${report.memTod2.geometries}`);
-  assert.equal(report.memSwap2.geometries, report.memSwap1.geometries, `Fleet geometry leak: ${report.memSwap1.geometries} -> ${report.memSwap2.geometries}`);
-  assert.equal(report.memSwap2.textures, report.memSwap1.textures, `Fleet texture leak: ${report.memSwap1.textures} -> ${report.memSwap2.textures}`);
   assert.ok(report.memChunk2.geometries <= report.memChunk1.geometries, `Chunk geometry leak: ${report.memChunk1.geometries} -> ${report.memChunk2.geometries}`);
   assert.ok(report.memChunk2.textures <= report.memChunk1.textures, `Chunk texture leak: ${report.memChunk1.textures} -> ${report.memChunk2.textures}`);
   assert.ok(report.avatarPresets >= 8 && report.avatarParts >= 80, `Expected >=8 presets and >=80 parts, got ${report.avatarPresets}/${report.avatarParts}`);
@@ -1411,7 +1428,13 @@ function checkFlight(report) {
 
 try {
   if (!phase || phase === '--scenes-only') checkScenes(await measure('scenes'));
-  if (phase !== '--scenes-only') checkFlight(await measure('flight'));
+  if (phase === '--render-only') {
+    const report = await measure('render');
+    checkRenderer(report);
+    assert.ok(report.cameraFinite && report.calls > 0 && report.tris > 0, 'Missing camera or rendered geometry');
+    console.log('[PASS] Renderer, camera, environment and fleet GPU memory, mobile draw calls');
+  }
+  if (!phase || phase === '--flight-only' || stress) checkFlight(await measure('flight'));
 } finally {
   server.close();
 }

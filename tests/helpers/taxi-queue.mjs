@@ -1,11 +1,12 @@
+import { sampled } from './coverage.mjs';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 
 export const STATIONS = [['busan', 35.11702, 129.04134], ['dongdaegu', 35.88047, 128.62825], ['daejeon', 36.33377, 127.43212], ['gwangju-songjeong', 35.13815, 126.79279]];
 
 // Observe the same slot snapshots as the boarding test. A queue measurement
-// finishes after two observed shifts on PRs or three in a full run.
-const shifts = process.env.KOOP_TEST_SCOPE === 'pr' ? 2 : 3;
+// finishes after two observed shifts on PRs and nightly or three in a full run.
+const shifts = sampled ? 2 : 3;
 export function observeQueue(taxiIM, trafficMeta, slotPos) {
   const M = new THREE.Matrix4(), V = new THREE.Vector3(), C = new THREE.Color();
   // generic livery: every drawn rank taxi colour is one of the plain taxi body colours, the agentSpec taxi colours or the per-city
@@ -31,7 +32,7 @@ export function observeQueue(taxiIM, trafficMeta, slotPos) {
   function verify(T) {
     console.log(`[info] ${JSON.stringify(T.stats().taxiRanks)}; ${drawn} rank taxis drawn, ${offPal} off the taxi palette; departures checked ${checks.length}: ${checks.map(c => `head spot ${c.atHead.toFixed(1)} m, ${c.moved} of ${c.n} moved one place, ${c.far} further`).join(' | ')}`);
     assert.equal(offPal, 0, 'rank taxis keep the generic taxi palette');
-    assert.ok(checks.length >= (process.env.KOOP_TEST_SCOPE === 'pr' ? shifts : 1), 'too few observed queue shifts');
+    assert.ok(checks.length >= (sampled ? shifts : 1), 'too few observed queue shifts');
     const good = checks.filter(c => c.atHead < 1.5 && c.moved >= 1 && c.far === 0);
     assert.ok(good.length >= 1 && good.length >= checks.length - 1, `the queue moves up after a departure (${good.length} of ${checks.length})`);
     console.log(`[result] ${good.length} of ${checks.length} departures: next taxi at the head spot ${Math.max(...good.map(c => c.atHead)).toFixed(1)} m, ${good.reduce((s, c) => s + c.moved, 0)} taxis moved one place`);

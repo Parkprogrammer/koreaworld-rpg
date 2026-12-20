@@ -1,3 +1,4 @@
+import { sampled } from './helpers/coverage.mjs';
 // [BLDG-B] Daejeon Eunhaeng-dong (lead request 2026-12-13): the pedestrian streets with evening crowds and no through traffic, as Cheongju
 // Seongan-gil, and the Jungang-ro underground mall exits
 //   node tests/regional-daejeon-eunhaeng.mjs
@@ -169,7 +170,7 @@ for (const [, S] of res) S.T.dispose?.();
 // 6
 const crowd = [];
 // The geometry checks above still visit both ends of the same street.
-const sites = process.env.KOOP_TEST_SCOPE === 'pr' ? STREET.slice(0, 1) : STREET;
+const sites = sampled ? STREET.slice(0, 1) : STREET;
 for (const [id, la, lo] of sites) {
   const r = spawnSync(process.execPath, ['tests/regional-beach-nights.mjs', String(la), String(lo)], { encoding: 'utf8', maxBuffer: 1 << 26 }), m = /^RES (.*)$/m.exec(r.stdout || '');
   assert.ok(m, `${id} crowd: ${(r.stderr || '').slice(-1500)}`);

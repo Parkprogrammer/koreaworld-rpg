@@ -1,3 +1,4 @@
+import { sampled } from './helpers/coverage.mjs';
 // [BLDG-A] V61 fuel station arrivals with the player looking at the forecourt (gpu-a shots-1213-q 1: at Busan Seomyeon
 //   fuel-stations-osm:1367 and Dongdaegu osm:1203 no car came in 5 min while the player looked at the station: the traced upstream kerb
 //   lane was 55 to 112 m, and an arrival starts only on it at a point out of view (and START_MIN m away) or START_FAR m away, so looking
@@ -167,7 +168,7 @@ async function runtime(LAT, LON) {
       const F = foot([a.x, a.z, a.yaw], a.j);
       for (const g of T.agents) if (g.active && g.edge && Math.hypot(g.motion[4] - a.x, g.motion[6] - a.z) < 12 && sat(F, foot([g.motion[4], g.motion[6], Math.atan2(g.motion[7], g.motion[8])], 0), 0.2)) hit++;
     }
-    if (process.env.KOOP_TEST_SCOPE === 'pr' && onRoad && k % 30 === 0) {
+    if (sampled && onRoad && k % 30 === 0) {
       const s = T.stats().lotGates;
       if (s.arrivals >= 2 && s.parks >= 2) break;
     }

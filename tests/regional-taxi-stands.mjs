@@ -1,3 +1,4 @@
+import { sampled } from './helpers/coverage.mjs';
 // V30 regional taxi stands at the big KTX stations and bus terminals of the five regional metro cities (scripts/bake-rest-vehicles.mjs
 //   rest-veh rank taxis, kind 9; runtime public/traffic-ext/regional.js createTaxiRanks via src/traffic/index.js refreshParked). Estimated.
 //   1. data: Dongdaegu, Busan, Gwangju-Songjeong, Daejeon, Ulsan stations: at least 9 rank taxis within 400 m in at least 2 ranks
@@ -51,12 +52,11 @@ const src = fs.readFileSync('src/traffic/index.js', 'utf8');
 assert.ok(/PK_N = lowSpec \? 3 : 10, PK_A = lowSpec \? 0 : 12/.test(src) && src.includes('pk <= 5 || pk === 9 ? PK_A : 0') && src.includes('krN && j === 9 ? lim : PK_N') && src.includes('best[9].slice(0, PK_N + PK_A)'), 'taxi rank pool 10 + 12 in regional cities');
 // Combine the two tests only for identical five-decimal player positions.
 // Data checks above cover every location. Exercise a straight queue and
-// the Ulsan loop on PRs. Full runs retain all stations and fallback points.
-const sample = process.env.KOOP_TEST_SCOPE === 'pr';
-const runtime = sample ? runAt.filter(([name]) => name === '부산역' || name === '울산') : runAt;
-assert.equal(runtime.length, sample ? 2 : STATIONS.length);
+// the Ulsan loop on PRs and nightly. Full runs retain all stations and fallback points.
+const runtime = sampled ? runAt.filter(([name]) => name === '부산역' || name === '울산') : runAt;
+assert.equal(runtime.length, sampled ? 2 : STATIONS.length);
 const queues = new Set(process.argv.includes('--with-queue') ?
-  QUEUES.filter(([name]) => !sample || name === 'busan').map(([,lat,lon]) => [lat.toFixed(5),lon.toFixed(5)].join(',')) : []);
+  QUEUES.filter(([name]) => !sampled || name === 'busan').map(([,lat,lon]) => [lat.toFixed(5),lon.toFixed(5)].join(',')) : []);
 // 3. runtime at each station
 for (const [n, la, lo] of runtime) {
   console.log(`[info] runtime at ${n}`);

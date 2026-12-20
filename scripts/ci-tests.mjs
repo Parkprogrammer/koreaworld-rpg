@@ -1,5 +1,6 @@
 // The PR checkout is a synthetic merge. HEAD^1 is its base, even for a
 // multi-commit PR. Disable rename detection to include both old and new owners.
+import { availableParallelism } from 'node:os';
 import { createInterface } from 'node:readline';
 import { execFileSync, spawn } from 'node:child_process';
 import { appendFileSync, readFileSync, readdirSync } from 'node:fs';
@@ -9,6 +10,22 @@ import { pathToFileURL } from 'node:url';
 const standalone = new Set(['asset-audit.mjs', 'perf-budget.mjs']);
 const suite = readdirSync('tests').filter(f => f.endsWith('.mjs') && !standalone.has(f)).sort();
 const docs = /^(?:docs\/|design-principle\/changes\/|\.github\/(?:ISSUE_TEMPLATE\/|PULL_REQUEST_TEMPLATE\.md$))|\.md$/i;
+
+// Run each affected probe once on the shared build. The flight starts in
+// Seoul and cannot validate a regional bus stop or distant map data.
+const engine = /^(?:src\/(?:main|startup|seoul-boot|lazy-entry|world|three-ns)\.js|tests\/perf-budget\.mjs|package(?:-lock)?\.json|vite\.config\.[^/]+)$/;
+const rendering = /^src\/(?:render|camera|shad|environment|pbr-|sky-|night-window|flight-fx|surface-highlights|tree-wind|weather|arch-instancing|glb-|gltf-|fleet\/models)/;
+const streaming = /^(?:src\/(?:streamer|streaming|zero-hitch|gpu-upload|chunk-|worker-|korea-stream|tile-presentation|shell-pool|autofly|dem-patches)|public\/(?:chunks\/|data\/worker-tables)|scripts\/(?:pack-chunks|build-chunks))/;
+
+export function browserChecks(files) {
+  let render = false, flight = false;
+  for (const f of files) {
+    if (engine.test(f)) return { render: true, flight: true };
+    if (rendering.test(f) || /\.(?:glsl|vert|frag)$/.test(f)) render = true;
+    if (streaming.test(f)) flight = true;
+  }
+  return { render, flight };
+}
 
 // Include lazy-loaded screens, HUD entry points and the checks themselves.
 const uiPaths = [
@@ -130,7 +147,7 @@ export function plan(files, tests = suite, read = name => readFileSync('tests/' 
   // Test-only edits still run their selected checks, including any which
   // read dist. Skip the game launch when no deployed files changed.
   const testsOnly = changes.size > 0 && [...changes].every(f => f.startsWith('tests/') && !standalone.has(basename(f)));
-  return { docsOnly: !changes.size, geometry, testsOnly, ui: !!areas, areas, selected };
+  return { ...browserChecks(changes), docsOnly: !changes.size, geometry, testsOnly, ui: !!areas, areas, selected };
 }
 
 function changedFiles(base) {
@@ -146,7 +163,7 @@ function changedFiles(base) {
 
 // Run the near/far pedestrian frame budget on an otherwise idle runner.
 export function phaseFor(name) {
-  if (['regional-beach-nights.mjs', 'regional-daejeon-eunhaeng.mjs', 'regional-hwaseong-walls.mjs'].includes(name)) return 'isolated';
+  if (['regional-beach-nights.mjs', 'regional-daejeon-eunhaeng.mjs', 'regional-hwaseong-walls.mjs', 'korea-evening-home.mjs'].includes(name)) return 'isolated';
   // These read-only simulations can overlap the build once timing is over.
   if (['autopilot-drive.mjs', 'sidewalk-props.mjs', 'regional-taxi-stands.mjs',
     'regional-ktx-taxi-queue.mjs'].includes(name)) return 'world';
@@ -168,6 +185,34 @@ const independent = new Set([
   'regional-taxi-stands', 'regional-downtown-lamps', 'regional-civic-fronts-look',
   'regional-fuel-rail', 'regional-fuel-arrivals', 'korea-taxi-ranks',
 ].map(name => name + '.mjs'));
+
+// Only these independent read-only integrations can run concurrently at
+// night. Keep fixture writers, frame budgets and unknown tests isolated.
+const nightlyParallel = new Set([
+  ...independent,
+  ...[
+    'autopilot-drive', 'regional-civic-fronts', 'seoul-cyclists', 'korea-cyclists',
+    'traffic-drive', 'korea-school-runs', 'regional-late-taxis', 'korea-crowd-connected',
+    'korea-rush-hours', 'korea-terminals', 'korea-bus-shelters', 'korea-roadworks',
+    'regional-emergency', 'regional-lot-gates', 'regional-lot-bay-lines', 'north-map',
+    'regional-lamp-density', 'regional-block-yards-rails', 'traffic-fork-clearance',
+    'korea-bus-day', 'korea-arterial-rush', 'regional-city-buses', 'regional-roadworks-excavator',
+    'regional-fuel-traffic', 'korea-regional-coaches', 'korea-intercity-daejeon',
+    'korea-rush-congestion', 'traffic-long-jump', 'korea-intercity-coaches', 'traffic-snu',
+    'korea-rush-queues', 'korea-rush-queue-depth', 'korea-night-services', 'seoul-school-runs',
+    'regional-emergency-livery', 'regional-props-rail', 'seoul-bus-dwell', 'regional-bare-plazas',
+    'regional-meal-delivery', 'regional-block-yards', 'regional-apt-lots', 'regional-school-buses',
+    'regional-campus-tracks', 'regional-hanok-ridge', 'regional-apt-lots-ground',
+    'regional-yard-stall-clear', 'regional-terminal-bays', 'regional-ktx-forecourts',
+    'regional-osm-fuel-ev', 'regional-night-buses', 'regional-station-plazas',
+    'regional-seongnam-arcade',
+  ].map(name => name + '.mjs'),
+]);
+
+export function regressionGroups(entries, nightly) {
+  const safe = nightly ? nightlyParallel : independent;
+  return [entries.filter(e => safe.has(e.name)), entries.filter(e => !safe.has(e.name))];
+}
 
 export function executionPlan(names, hosted = false) {
   const files = new Set(names);
@@ -235,29 +280,35 @@ async function run(entries, { retry = false, workers = 1, strict = false } = {})
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   const [mode, base = 'origin/main', phase] = process.argv.slice(2);
-  // Only the related-test command opts in, including its nested simulations.
-  // Direct file runs, nightly and manual full regressions stay exhaustive.
-  process.env.KOOP_TEST_SCOPE = mode === 'related' ? 'pr' : 'full';
-  if (mode === 'full') {
+  // Child simulations inherit the scope. Direct file runs remain exhaustive.
+  const nightly = mode === 'nightly' || (mode === 'terrain' && base === 'nightly');
+  process.env.KOOP_TEST_SCOPE = mode === 'related' ? 'pr' : nightly ? 'nightly' : 'full';
+  if (mode === 'full' || mode === 'nightly') {
     const entries = executionPlan(suite, base === '--hosted');
-    await run(entries.filter(e => independent.has(e.name)), { retry: true, workers: 2 });
-    await run(entries.filter(e => !independent.has(e.name)), { retry: true });
+    const [parallel, serial] = regressionGroups(entries, nightly);
+    const workers = Math.min(availableParallelism(), nightly ? 3 : 2);
+    console.log(mode + ': ' + parallel.length + ' independent (' + workers + ' workers), ' + serial.length + ' isolated');
+    await run(parallel, { retry: true, workers });
+    await run(serial, { retry: true });
   } else if (mode === 'terrain' || mode === 'blender') {
     const names = mode === 'terrain' ? terrain : blender;
     await run(names.map(name => ({ name, args: ['--require-' + mode] })), { strict: true });
   } else if (mode === 'plan' || mode === 'related') {
-    const { docsOnly, geometry, testsOnly, ui, areas, selected } = plan(changedFiles(base));
+    const { docsOnly, geometry, testsOnly, ui, areas, render, flight, selected } = plan(changedFiles(base));
     if (!phase) {
       console.log(docsOnly ? 'Documentation only' : 'Related tests: ' + selected.size);
+      if (render) console.log('Browser: renderer, GPU memory and mobile');
+      if (flight) console.log('Browser: flight streaming and GPU uploads');
       if (ui) console.log('UI verification (ko, en): ' + areas);
       if (testsOnly) console.log('Tests only, skip game launch');
       for (const [name, file] of selected) console.log('  ' + name + ' <- ' + JSON.stringify(file));
-      if (!docsOnly && !selected.size) {
+      if (!docsOnly && !selected.size && !ui && !render && !flight) {
         console.log('No matching feature tests. Review the mapping. The workflow still runs the common checks.');
       }
     }
     if (mode === 'plan' && process.env.GITHUB_OUTPUT) {
-      appendFileSync(process.env.GITHUB_OUTPUT, 'docs=' + docsOnly + '\ngeometry=' + geometry + '\ntestsOnly=' + testsOnly + '\nui=' + ui + '\nareas=' + areas + '\n');
+      const outputs = { docs: docsOnly, geometry, testsOnly, ui, areas, render, flight };
+      appendFileSync(process.env.GITHUB_OUTPUT, Object.entries(outputs).map(([k, v]) => k + '=' + v + '\n').join(''));
     }
     if (mode === 'related') {
       if (phase && !['isolated', 'world', 'remaining'].includes(phase)) throw new Error('Unknown phase ' + phase);
@@ -267,5 +318,5 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
         await run(executionPlan(names.filter(n => phase ? phaseFor(n) === phase : phaseFor(n) !== 'isolated')), { workers: 2 });
       }
     }
-  } else throw new Error('Expected plan, related, full, terrain or blender');
+  } else throw new Error('Expected plan, related, nightly, full, terrain or blender');
 }

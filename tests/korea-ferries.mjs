@@ -8,6 +8,7 @@
 //    queue before it boards and boards in the window; the other quay's load has driven off before boarding starts; cars per trip by hour
 // 4) runtime: loaded by han-water.js; near Mokpo at 08:00 one ferry and its cars over a full cycle (queue at the berth, the load on deck
 //    during the crossing on deck height, cars driving off at the island), hidden when its cell is land, nothing off service, 2 meshes
+import { sampled } from './helpers/coverage.mjs';
 import { renderedTerrain } from './helpers/rendered-terrain.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -54,7 +55,10 @@ if (RT) {
   let checks = 0, off = 0;
   for (const r of D.routes) {
     const T = F.routeTable(r.path);
-    for (let s = 0; s <= T.L; s += 5) {
+    // Keep both berths and the channel on every route at night.
+    const distances = sampled ? [0, 5, T.L / 2, T.L - 5, T.L] :
+      Array.from({ length: Math.floor(T.L / 5) + 1 }, (_, i) => i * 5);
+    for (const s of distances) {
       const [x, z] = T.at(s), y = F.headingAt(T, s), fx = Math.sin(y), fz = Math.cos(y);
       for (const a of [0, F.HULL[0], -F.HULL[0]]) for (const w of [0, F.HULL[1], -F.HULL[1]]) { const v = await RT.coverAt(x + fx * a + fz * w, z + fz * a - fx * w); checks++; off += v !== 3; }
     }

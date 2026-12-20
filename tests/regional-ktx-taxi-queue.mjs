@@ -1,3 +1,4 @@
+import { sampled } from './helpers/coverage.mjs';
 // [BLDG-A] V54 regional KTX station taxi queues (rest-veh rank taxis, runtime public/traffic-ext/regional.js createTaxiRanks; built in V30
 //   by bldg-b, tests/regional-taxi-stands.mjs and tests/korea-taxi-ranks.mjs cover boarding, departure and refill). This test checks
 //   what those do not: the queue moves up. At Busan, Dongdaegu, Daejeon and Gwangju-Songjeong stations, each time a rank head pulls
@@ -8,7 +9,7 @@
 import { execFileSync } from 'node:child_process';
 import { STATIONS } from './helpers/taxi-queue.mjs';
 
-const defaults = process.env.KOOP_TEST_SCOPE === 'pr' ? STATIONS.slice(0, 1) : STATIONS;
+const defaults = sampled ? STATIONS.slice(0, 1) : STATIONS;
 const stations = process.argv.length < 4 ? defaults : [['custom', ...process.argv.slice(2, 4)]];
 const res = [];
 for (const [name, la, lo] of stations) {

@@ -13,7 +13,20 @@
 
 예를 들어 비행 검사는 각 방향에서 지도 반영 10회 이상, 목표 속도, 업로드와 자원 해제를 모두 확인하면 다음 방향으로 넘어갑니다. 장거리 비행은 수동 `flight-stress`에서 확인합니다.
 
-[PR 검사](ci.yml)는 기존 [공통 작업](../actions/verify/action.yml)의 빌드를 재사용합니다. 전수 검사와 장시간 반복은 [야간·수동 전체 검사](full.yml)에 둡니다.
+### 실행 범위
+
+[PR의 verify](ci.yml)는 [공통 작업](../actions/verify/action.yml)에서 한 번 빌드합니다. `npm run ci:plan`에 표시된 브라우저 성능 검사는 다른 시뮬레이션이 끝나면 같은 빌드로 차례로 실행합니다. 일반 PR은 5분, 엔진 PR은 5~10분, 야간은 15~20분이 목표입니다. 실제 소요 시간은 변경 범위와 러너에 따라 다릅니다.
+
+| 변경 또는 실행 방식 | 추가 검사 |
+|---|---|
+| UI, 번역, NPC 등 | 해당 기능을 검사하고 UI 관련 변경이면 한영 PC·모바일 조작도 검사 |
+| 렌더러, 카메라, 셰이더 | `npm run perf -- --render-only`로 PC·모바일 그리기 비용, 카메라, 시간대·차량 교체 시 GPU 메모리 확인 |
+| 청크, 스트리밍, GPU 업로드 | `npm run perf -- --flight-only`로 세 방향의 짧은 비행 확인 |
+| 공통 엔진, 성능 검사 코드 또는 두 영역을 모두 변경 | 두 검사 각 1회 |
+| 매일 02:17 KST 또는 수동 `nightly` | 모든 기능의 대표 사례, UI 전체, 온라인 지형 표본, Blender, 장면·모바일·메모리 검사와 통과 후 짧은 비행 |
+| 수동 `full` | 원래 지역과 시뮬레이션 범위, 전체 지형, Blender, UI 전체, 장면 통과 후 방향별 600틱 장거리 비행 |
+
+[Full regression](full.yml)의 `scenes`는 장면·모바일·메모리만, `flight-stress`는 장거리 비행만 실행합니다. `diagnostic`은 전체 Node 검사와 장면 검사를 실행하고 장면 실패 시에도 짧은 비행을 시도합니다. 로컬 Node 검사는 `npm run ci:nightly`와 `npm run ci:full`로 비교합니다. 온라인 지형을 별도로 재현하려면 `node scripts/ci-tests.mjs terrain nightly` 또는 `node scripts/ci-tests.mjs terrain full`을 실행합니다.
 
 **머지 조건**은 그대로입니다. 최신 `main`과 현재 PR 커밋을 합친 결과에서 Quality Gate CI의 `verify`가 통과한 뒤에만 머지합니다. 새 커밋을 올리면 그 결과를 다시 확인합니다. UI/UX 변경에는 [AGENTS.md 6.1절](../../AGENTS.md#61-uiux-변경-필수-지침)의 승인도 필요합니다.
 
@@ -28,6 +41,19 @@
 
 For example, the flight check advances only after at least ten map updates in the current direction, target speed, uploads and resource disposal. Use the manual `flight-stress` mode for long flights.
 
-[PR checks](ci.yml) reuse the build from the [shared action](../actions/verify/action.yml). Keep exhaustive checks and long runs in the [nightly and manual suite](full.yml).
+### When checks run
+
+The [PR verify job](ci.yml) reuses the [shared build](../actions/verify/action.yml). The performance checks listed by `npm run ci:plan` run sequentially after other simulations finish. Targets are five minutes for ordinary PRs, five to ten for engine PRs and fifteen to twenty for nightly runs. Actual times depend on the runner and changes.
+
+| Change or mode | Coverage |
+|---|---|
+| UI, translations, NPCs and other features | Related checks plus Korean and English desktop and mobile journeys for UI changes |
+| Renderer, camera or shaders | `npm run perf -- --render-only` checks desktop and mobile draw calls, camera and GPU memory across lighting and vehicle swaps |
+| Chunks, streaming or GPU uploads | `npm run perf -- --flight-only` checks short flights in three directions |
+| Shared engine, performance checks or changes to both areas | Both probes once each |
+| Daily at 02:17 KST or manual `nightly` | Representative cases for every feature, all UI, sampled online terrain, Blender, scenes, mobile and memory, then a short flight if scenes pass |
+| Manual `full` | Original location and simulation coverage, full terrain, Blender, all UI and a 600-tick flight per direction after scenes pass |
+
+[Full regression](full.yml) also offers `scenes` for scenes, mobile and memory, `flight-stress` for long flights alone and `diagnostic` for full Node coverage and a short flight even after scene failure. Compare the local Node suites with `npm run ci:nightly` and `npm run ci:full`. Run online terrain separately with `node scripts/ci-tests.mjs terrain nightly` or `node scripts/ci-tests.mjs terrain full`.
 
 **Merge only after Quality Gate CI’s `verify` passes** on the current PR head combined with the latest `main`. Check the new result after each push. UI/UX changes also require approval under [AGENTS.md §6.1](../../AGENTS.md#61-required-uiux-review).
