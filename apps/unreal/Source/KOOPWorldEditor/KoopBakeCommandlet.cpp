@@ -258,6 +258,11 @@ int32 UKoopBakeCommandlet::Main(const FString& Params)
         const FString Revision=KoopSurfaces::Suffix();
         Character->SetStringField(TEXT("material"),TEXT("portrait2"));
         if (!BakeMaterial(Source,Character,Revision)) return 2;
+        auto Weather=MakeShared<FJsonObject>();
+        Weather->SetStringField(TEXT("material"),TEXT("weather"));
+        Weather->SetBoolField(TEXT("twoSided"),true);
+        Weather->SetStringField(TEXT("alpha"),TEXT("Blend"));
+        if (!BakeMaterial(Source,Weather,Revision)) return 2;
         for (const auto* Style : KoopSurfaces::Styles)
         {
             auto Surface=MakeShared<FJsonObject>();

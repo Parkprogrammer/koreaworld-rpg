@@ -111,16 +111,8 @@ struct FView
         const FString Path=FPaths::Combine(Folder,TEXT("Citizens.kgc"));
         const int64 Bytes=IFileManager::Get().FileSize(*Path);
         TArray<uint8> Table;
-        const bool bValid=Bytes>=16 && Bytes<=Collection::Budget &&
+        Ready=Bytes>=16 && Bytes<=Collection::Budget &&
             FFileHelper::LoadFileToArray(Table,*Path) && Data.Open(Table.GetData(),Table.Num(),Session);
-        TArray<uint8> Ack;
-        const uint32 Feature=2u | (bValid ? 1u : 0u);
-        Ack.Append(reinterpret_cast<const uint8*>("KXA1"),4);
-        Ack.Append(reinterpret_cast<const uint8*>(&Session),4);
-        Ack.Append(reinterpret_cast<const uint8*>(&Feature),4);
-        const FString Out=FPaths::Combine(Folder,TEXT("Features.kxl"));
-        const FString Temp=Out+TEXT(".partial");
-        Ready=FFileHelper::SaveArrayToFile(Ack,*Temp) && IFileManager::Get().Move(*Out,*Temp,true) && bValid;
     }
 
     template<typename Accept>

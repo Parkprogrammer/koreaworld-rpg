@@ -7,6 +7,7 @@
 #include "Materials/MaterialExpressionTextureSample.h"
 #include "Materials/MaterialExpressionMultiply.h"
 #include "Materials/MaterialExpressionCustom.h"
+#include "Materials/MaterialExpressionDepthFade.h"
 #include "Materials/MaterialExpressionScalarParameter.h"
 #include "Materials/MaterialExpressionTextureCoordinate.h"
 #include "Materials/MaterialExpressionTime.h"
@@ -69,6 +70,105 @@ inline void Create(UMaterial* M, const FString& Style, bool DoubleSided, const T
         S->UpdateParameterGuid(true, true);
         return S;
     };
+    if (Style==TEXT("weather"))
+    {
+        M->SetShadingModel(MSM_Unlit);
+        auto Vector=[M](const TCHAR* Key,int32 Y)
+        {
+            auto* V=Node<UMaterialExpressionVectorParameter>(M,-850,Y);
+            V->ParameterName=FName(Key);
+            V->UpdateParameterGuid(true,true);
+            return V;
+        };
+        auto* Corner=Node<UMaterialExpressionTextureCoordinate>(M,-850,-1000);
+        auto* Identity=Node<UMaterialExpressionTextureCoordinate>(M,-850,-850);
+        Identity->CoordinateIndex=1;
+        auto* Fall=Vector(TEXT("Fall"),-720);
+        auto WeatherCustom=[&](const TCHAR* Title,const FString& Code,int32 Y)
+        {
+            auto* E=Node<UMaterialExpressionCustom>(M,-380,Y);
+            E->Description=Title;
+            E->Code=Code;
+            E->Inputs.Reset();
+            Input(E,TEXT("Ribbon"),Corner);
+            Input(E,TEXT("Fall"),Fall);
+            return E;
+        };
+        // No scene texture, world-position or pixel-only operations in WPO.
+        auto* Move=WeatherCustom(TEXT("Weather motion"),TEXT(
+            "// RoadTag holds two exact 8-bit integers even on half-precision UVs.\n"
+            "uint id = uint(RoadTag.x+.5) + 256u*uint(RoadTag.y+.5);\n"
+            "bool outer = (id%3u)==0u;\n"
+            "bool flakes = Fall.y>.5;\n"
+            "float2 corner = 2.*Ribbon-1.;\n"
+            "float3 rest = float3(outer ? 1. : -1.,corner)*8192.;\n"
+            "uint4 h = (id+1u)*uint4(48611u,7331u,26713u,38351u);\n"
+            "h ^= h >> 16; h *= 0x7feb352du; h ^= h >> 15; h *= 0x846ca68bu; h ^= h >> 16;\n"
+            "float4 seed = float4(h >> 8)*(1./16777216.);\n"
+            "if (seed.w>=Fall.x) return -rest;\n"
+            "float scale = float((h.w ^ h.x) & 65535u)/65535.;\n"
+            "float width = outer ? (flakes ? 160. : 96.) : (flakes ? 32. : 28.);\n"
+            "float height = outer ? (flakes ? 68. : 54.) : 20.;\n"
+            "float3 phase = seed.xyz + (outer ? FarPhase : NearPhase);\n"
+            "float speed = flakes ? 3.4+1.2*scale : 6.5+3.6*scale;\n"
+            "phase.z -= round(speed*1024./height)*Breeze.z;\n"
+            "if (flakes) {\n"
+            "    float2 sway = 6.2831853*(float2(244.,293.)*Breeze.z+seed.xy);\n"
+            "    phase.xy += float2(.733333*cos(sway.x),-.611111*cos(sway.y))/width;\n"
+            "}\n"
+            "float3 cell = frac(phase)-.5;\n"
+            "float3 centre = cell*float3(width,width,height);\n"
+            "float ahead = dot(centre,ViewRay);\n"
+            "if (ahead<.12) return -rest;\n"
+            "float edge = max(abs(cell.x),max(abs(cell.y),abs(cell.z)));\n"
+            "float fade = smoothstep(.25,1.8,ahead)*(1.-smoothstep(.41,.50,edge));\n"
+            "float3 right = normalize(cross(ViewRise,ViewRay));\n"
+            "float px = max(.0001,ahead*Fall.z);\n"
+            "float3 offset;\n"
+            "if (flakes) {\n"
+            "    float radius = (.007+.024*scale)*(outer ? 2. : 1.);\n"
+            "    offset = (corner.x*right+corner.y*ViewRise)*max(.85*px,radius)*fade;\n"
+            "} else {\n"
+            "    float3 velocity = float3(Breeze.xy,-speed);\n"
+            "    float3 axis = cross(velocity,ViewRay);\n"
+            "    float3 side = dot(axis,axis)<.0001 ? right : normalize(axis);\n"
+            "    float exposure = (.018+.016*scale)*(outer ? 1.48 : 1.);\n"
+            "    float halfWidth = max(.001+.0015*scale,.46*px);\n"
+            "    offset = (side*corner.x*halfWidth-velocity*Ribbon.y*exposure)*fade;\n"
+            "}\n"
+            "return (centre+offset)*100.-rest;\n"),-680);
+        Move->OutputType=CMOT_Float3;
+        Input(Move,TEXT("RoadTag"),Identity);
+        Input(Move,TEXT("NearPhase"),Vector(TEXT("NearPhase"),-570));
+        Input(Move,TEXT("FarPhase"),Vector(TEXT("FarPhase"),-420));
+        Input(Move,TEXT("Breeze"),Vector(TEXT("Breeze"),-270));
+        Input(Move,TEXT("ViewRay"),Vector(TEXT("ViewRay"),-120));
+        Input(Move,TEXT("ViewRise"),Vector(TEXT("ViewRise"),30));
+        Data->WorldPositionOffset.Connect(0,Move);
+        auto* Soft=WeatherCustom(TEXT("Weather opacity"),TEXT(
+            "float2 q = 2.*Ribbon-1.;\n"
+            "float alpha;\n"
+            "if (Fall.y>.5) {\n"
+            "    float d = dot(q,q);\n"
+            "    float3 sector = abs(float3(q.x,.5*q.x+.866025*q.y,.5*q.x-.866025*q.y));\n"
+            "    float ridge = min(sector.x,min(sector.y,sector.z));\n"
+            "    float branch = .53*(1.-smoothstep(.025,.17,ridge));\n"
+            "    alpha = saturate(1.-smoothstep(.02,.52,d)+branch)*(1.-smoothstep(.52,1.,d));\n"
+            "} else {\n"
+            "    float head = smoothstep(0.,.060,Ribbon.y);\n"
+            "    alpha = (1.-smoothstep(.02,1.,abs(q.x)))*head*pow(1.-saturate(Ribbon.y),1.4);\n"
+            "}\n"
+            "return saturate(alpha*Visibility);\n"),310);
+        Soft->OutputType=CMOT_Float1;
+        Input(Soft,TEXT("Visibility"),Param(TEXT("Visibility"),0,230));
+        auto* Contact=Node<UMaterialExpressionDepthFade>(M,-140,410);
+        Contact->InOpacity.Connect(0,Soft);
+        Contact->FadeDistanceDefault=16.f;
+        Data->Opacity.Connect(0,Contact);
+        Data->EmissiveColor.Connect(0,Vector(TEXT("Scatter"),-1200));
+        M->PostEditChange();
+        return;
+    }
     auto* Base = Node<UMaterialExpressionVertexColor>(M, -850, -750);
     UMaterialExpressionMultiply* Opacity = nullptr;
     if (!Alpha.IsEmpty())
@@ -112,6 +212,48 @@ inline void Create(UMaterial* M, const FString& Style, bool DoubleSided, const T
         Input(E, TEXT("SnowCover"), Snow);
         return E;
     };
+    const FString Soil = TEXT(
+        "// Tileable snow and damp patches. Derive the pixel footprint before\n"
+        "// wrapping. Fixed integer periods keep the field continuous on recenter.\n"
+        "float extent=length(fwidth(Pcm.xy))*.01;\n"
+        "float2 land=frac(Pcm.xy*.00001);\n"
+        "float mottling=0.;\n"
+        "[unroll] for(int octave=0;octave<3;++octave){\n"
+        "    uint size=octave==0?37u:(octave==1?161u:733u);\n"
+        "    float filter=1.-smoothstep(.19,.85,extent*float(size)*.001);\n"
+        "    float2 q=land*float(size);\n"
+        "    uint2 ij=uint2(floor(q));\n"
+        "    uint4 v=uint4(ij.x,ij.x+1u,ij.x,ij.x+1u)%size;\n"
+        "    v+=uint4(ij.y,ij.y,ij.y+1u,ij.y+1u)%size*7283u;\n"
+        "    v=(v+59u)*0x7feb352du; v^=v>>15; v*=0x846ca68bu; v^=v>>16;\n"
+        "    float4 field=float4(v>>8)*(1./16777216.);\n"
+        "    float2 uvn=smoothstep(0.,1.,frac(q));\n"
+        "    float2 pair=lerp(field.xz,field.yw,uvn.x);\n"
+        "    float weight=octave==0?.52:(octave==1?.31:.17);\n"
+        "    mottling+=(lerp(pair.x,pair.y,uvn.y)-.5)*filter*weight;\n"
+        "}\n");
+    const FString Drops = TEXT(
+        "// Active drops excite a film. A damp surface alone does not.\n"
+        "float2 puddleSlope=0.;\n"
+        "float footprint=length(fwidth(Pcm.xy))*.01;\n"
+        "float rippleStrength=RainRate*(1.-smoothstep(.018,.085,footprint));\n"
+        "if(rippleStrength>.0001){\n"
+        "    [unroll] for(int j=0;j<2;++j){\n"
+        "        float2 cellPos=frac(Pcm.xy*.00001)*4000.+float(j)*float2(.37,.81);\n"
+        "        uint2 c=uint2(floor(cellPos))%4000u;\n"
+        "        uint h=(c.x+4000u*c.y+16000000u*uint(j)+1u)*0x7feb352du;\n"
+        "        h^=h>>15; h*=0x846ca68bu; h^=h>>16;\n"
+        "        float3 random=float3(uint3(h,h>>10,h>>20)&1023u)/1023.;\n"
+        "        float age=frac(SecondsInScene*1.81+random.z);\n"
+        "        float2 delta=(frac(cellPos)-.5-(random.xy-.5)*.26)*.25;\n"
+        "        float r=max(.0005,length(delta));\n"
+        "        float wave=r-.008-.085*age;\n"
+        "        float fade=smoothstep(0.,.12,age)*(1.-smoothstep(.4,1.,age));\n"
+        "        float amplitude=fade*(1.-smoothstep(.073,.091,r))*exp2(-5200.*wave*wave);\n"
+        "        puddleSlope+=amplitude*delta/r*sin(wave*228.);\n"
+        "    }\n"
+        "    puddleSlope*=rippleStrength;\n"
+        "}\n");
     if (Style == TEXT("portrait1"))
     {
         Data->BaseColor.Connect(0, Base);
@@ -235,7 +377,7 @@ inline void Create(UMaterial* M, const FString& Style, bool DoubleSided, const T
     }
     else if (Style == TEXT("road"))
     {
-        Data->BaseColor.Connect(0, Custom(TEXT("Lane and crossing paint"), TEXT(
+        Data->BaseColor.Connect(0, Custom(TEXT("Lane and crossing paint"), Soil + TEXT(
             "float2 uv=Ribbon; float tag=RoadTag.x; float3 c=Tint*.85;\n"
             "float aa=clamp(fwidth(uv.x),.004,1.2);\n"
             "if(tag>9.5){ float bits=floor(tag+.5); float h=max(.1,floor(bits/16)*.1);\n"
@@ -258,14 +400,15 @@ inline void Create(UMaterial* M, const FString& Style, bool DoubleSided, const T
             "float xroad=uv.x*5.; float lane=floor(xroad/3.2+.5)*3.2;\n"
             "float laneDist=abs(abs(xroad-lane)-.79);\n"
             "float track=(1-smoothstep(.08,.33+fwidth(xroad),laneDist))*step(9.5,tag);\n"
-            "float patch=.93+.07*sin(Pcm.x*.013+sin(Pcm.y*.009));\n"
+            "float patch=.93+.3*mottling;\n"
             "float snow=saturate(SnowCover*patch*(.77-.52*track));\n"
             "return lerp(c*(1.-.36*Wetness),float3(.76,.81,.86),snow);"), -620));
-        auto* Film = Custom(TEXT("Rain film"), TEXT(
+        auto* Film = Custom(TEXT("Rain film"), Soil + Drops + TEXT(
             "float2 p=Pcm.xy*.01; float d=length(fwidth(p));\n"
-            "float pool=smoothstep(.3,.88,sin(.73*p.x+.59*p.y)*cos(.41*p.x-1.27*p.y));\n"
+            "float pool=smoothstep(.055,.24,mottling);\n"
             "float cover=Wetness*(.72+.28*pool*(1.-smoothstep(.15,1.4,d)));\n"
-            "return lerp(lerp(.84,.12,cover),.92,SnowCover);"), 180);
+            "return lerp(lerp(.84,.12,cover)+.13*pool*length(puddleSlope),.92,SnowCover);"), 180);
+        Input(Film,TEXT("RainRate"),Param(TEXT("RainRate"),0,2110));
         Film->OutputType = CMOT_Float1;
         Data->Roughness.Connect(0, Film);
         Data->EmissiveColor.Connect(0, Custom(TEXT("Street light pools"), TEXT(
@@ -279,15 +422,15 @@ inline void Create(UMaterial* M, const FString& Style, bool DoubleSided, const T
         const FString Bank = TEXT(
             "float edge=smoothstep(.05,.94,Ribbon.y);\n"
             "float wet=edge*smoothstep(-.095,.012,Ribbon.x);\n");
-        Data->BaseColor.Connect(0, Custom(TEXT("Alluvial bank"), Bank + TEXT(
+        Data->BaseColor.Connect(0, Custom(TEXT("Alluvial bank"), Bank + Soil + TEXT(
             "float2 p=float2(Pcm.y,-Pcm.x)*.01; float px=length(fwidth(p));\n"
             "float close=1-smoothstep(.08,.46,px); float gravel=1-smoothstep(.01,.084,px);\n"
             "float band=edge*smoothstep(-.38,-.12,Ribbon.x);\n"
             "float speckle=frac(52.982*frac(dot(floor(p*20),float2(.06711,.00583))))-.5;\n"
             "float grain=.21*speckle*gravel+.063*sin(p.x*3.6+sin(p.y*4.1))*cos(p.y*2.1)*close;\n"
             "float3 sediment=lerp(Tint,float3(.24,.203,.154),band*.57);\n"
-            "float damp=max(wet,.72*Wetness); float3 dry=sediment*(1+grain*band)*(1-.39*damp);\n"
-            "return lerp(dry,float3(.81,.85,.91),saturate(SnowCover*(1.-wet)*(.87+.13*sin(p.x+p.y))));"), -620));
+            "float damp=max(wet,.72*Wetness); float3 dry=sediment*(1+grain*band+.28*mottling)*(1-.39*damp);\n"
+            "return lerp(dry,float3(.81,.85,.91),saturate(SnowCover*(1.-wet)*(.87+.36*mottling)));"), -620));
         auto* Sheen = Custom(TEXT("Wet gravel"), Bank + TEXT(
             "return lerp(lerp(.89,.36,max(wet,.65*Wetness)),.94,SnowCover*(1.-wet));"), -310);
         Sheen->OutputType = CMOT_Float1;
@@ -309,7 +452,7 @@ inline void Create(UMaterial* M, const FString& Style, bool DoubleSided, const T
         // Advection happens in world metres. Cross-fade two bounded offsets
         // instead of projecting large absolute positions on a turning tangent.
         // The current remains continuous across tile edges and phase wraps.
-        auto* Ripples = Custom(TEXT("Moving ripple normal"), Stream + TEXT(
+        auto* Ripples = Custom(TEXT("Moving ripple normal"), Stream + Drops + TEXT(
             "float fine=1-smoothstep(.018,.12,px); float broad=1-smoothstep(.16,1.6,px);\n"
             "float medium=1-smoothstep(.07,.49,px); float cycle=frac(t*.25);\n"
             "float fade=smoothstep(0,1,abs(2*cycle-1)); float2 slope=0;\n"
@@ -326,6 +469,7 @@ inline void Create(UMaterial* M, const FString& Style, bool DoubleSided, const T
             "float2 delta=p-hits[k].xy-RoadTag*age*.45; float r=max(.001,length(delta));\n"
             "float ring=r-.055-1.12*age; float envelope=exp2(-95*ring*ring)*(1-smoothstep(.12,.8,age));\n"
             "slope+=.16*fine*envelope*sin(ring*54)*delta/r; }}\n"
+            "slope+=.12*float2(-puddleSlope.y,puddleSlope.x);\n"
             "slope*=smoothstep(.003,.13,depth);\n"
             "return normalize(float3(slope.y,-slope.x,1.));"), -300);
         for (int32 Index = 0; Index < KoopArc::RippleSlots; ++Index)
@@ -337,6 +481,7 @@ inline void Create(UMaterial* M, const FString& Style, bool DoubleSided, const T
             Hit->UpdateParameterGuid(true, true);
             Input(Ripples, *Key, Hit);
         }
+        Input(Ripples,TEXT("RainRate"),Param(TEXT("RainRate"),0,2110));
         Data->Normal.Connect(0, Ripples);
         auto* Clarity = Custom(TEXT("Water roughness"), Stream + TEXT(
             "return .148+.11*(1-smoothstep(.006,.12,depth))+.065*smoothstep(.13,1.6,px);"), 40);

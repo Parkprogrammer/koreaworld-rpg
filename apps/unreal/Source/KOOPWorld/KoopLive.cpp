@@ -5,6 +5,7 @@
 #include "KoopSurfaces.h"
 #include "KoopDress.h"
 #include "KoopCrowdLayer.h"
+#include "KoopWeatherLayer.h"
 
 #include "Async/Async.h"
 #include "Components/DirectionalLightComponent.h"
@@ -256,8 +257,9 @@ struct FKoopLiveView
     TWeakObjectPtr<UProceduralMeshComponent> Room;
     TFuture<FIncoming> Furniture;
     uint32 RoomSerial = 0;
-    float Night = 0, Wet = 0, Snow = 0;
+    float Night = 0, Wet = 0, Snow = 0, RainRate = 0;
     float WindowRates[4]={.36f,0.f,.36f,.36f};
+    KoopWeather::FShower Shower;
     bool bInspect = false, bInside = false, bBaseOnly = false;
     TFuture<FSceneryBatch> Reading;
     FSceneryBatch BatchReady;
@@ -270,6 +272,21 @@ struct FKoopLiveView
     float FractionX = 0, FractionY = 0;
     uint32 Session = 0, Sequence = 0, Last = 0, Mask = 0;
     double ScanAt = 0, KeyAt = 0, Seen = 0;
+
+    void InviteLayers()
+    {
+        if (bBaseOnly) return;
+        Crowd.Attach(Folder,Session);
+        const uint32 Features=KoopLayers::Supported(Crowd.Ready);
+        TArray<uint8> Ack;
+        Ack.Append(reinterpret_cast<const uint8*>("KXA1"),4);
+        Ack.Append(reinterpret_cast<const uint8*>(&Session),4);
+        Ack.Append(reinterpret_cast<const uint8*>(&Features),4);
+        const FString Out=FPaths::Combine(Folder,TEXT("Features.kxl"));
+        const FString Temp=Out+TEXT(".partial");
+        if (!FFileHelper::SaveArrayToFile(Ack,*Temp) || !IFileManager::Get().Move(*Out,*Temp,true))
+            UE_LOG(LogTemp,Warning,TEXT("KOOP_LINK no layer acknowledgement, keeping base view"));
+    }
 
     void ClearRoom()
     {
@@ -284,6 +301,7 @@ struct FKoopLiveView
     {
         Outfit.Clear();
         Crowd.Clear();
+        Shower.Clear();
         ClearRoom();
         for (auto& Spot : StreetPool) if (Spot.IsValid()) Spot->DestroyComponent();
         StreetPool.Empty();
@@ -382,15 +400,17 @@ struct FKoopLiveView
         Mat->SetScalarParameterValue(TEXT("Night"),Night);
         Mat->SetScalarParameterValue(TEXT("Wetness"),Wet);
         Mat->SetScalarParameterValue(TEXT("SnowCover"),Snow);
+        Mat->SetScalarParameterValue(TEXT("RainRate"),RainRate);
     }
-    void Weather(float InNight, float InWet, float InSnow)
+    void Weather(float InNight, float InWet, float InSnow, float InRate)
     {
         if (FMath::IsNearlyEqual(Night,InNight) && FMath::IsNearlyEqual(Wet,InWet) &&
-            FMath::IsNearlyEqual(Snow,InSnow)) return;
+            FMath::IsNearlyEqual(Snow,InSnow) && FMath::IsNearlyEqual(RainRate,InRate)) return;
         const bool bNightChanged = !FMath::IsNearlyEqual(Night,InNight);
         Night = InNight;
         Wet = InWet;
         Snow = InSnow;
+        RainRate = InRate;
         for (auto& Pair : Materials) if (Pair.Value.IsValid()) ApplyWeather(Pair.Value.Get());
         for (int32 I = Lamps.Num()-1; I >= 0; --I)
             if (!Lamps[I].IsValid()) Lamps.RemoveAtSwap(I);
@@ -1049,7 +1069,7 @@ void AKoopController::TickLocalGame()
         {
             L.Remove();
             L.Session = F.Session;
-            if (!L.bBaseOnly) L.Crowd.Attach(L.Folder,F.Session);
+            L.InviteLayers();
             L.Sequence = L.Last = 0;
             L.LookX = L.LookY = L.Mask = 0;
             L.FractionX = L.FractionY = 0;
@@ -1094,15 +1114,19 @@ void AKoopController::TickLocalGame()
                 FOV(FMath::RadiansToDegrees(2.f*FMath::Atan(Aspect*FMath::Tan(FMath::DegreesToRadians(.5f*V.VerticalFov)))));
             }
             const float Daylight = FMath::SmoothStep(-6.f,7.f,F.Altitude);
+            const auto Air=KoopWeather::World(Layers);
             Sun->SetWorldRotation(FRotator(-F.Altitude,F.Azimuth+180.,0));
-            Sun->SetIntensity(8.f * FMath::SmoothStep(-2.f,12.f,F.Altitude) * (1.f-.65f*F.Cloud));
+            Sun->SetIntensity(8.f * FMath::SmoothStep(-2.f,12.f,F.Altitude) * (1.f-.65f*Air.Cloud));
             Sun->SetLightColor(FLinearColor::LerpUsingHSV(FLinearColor(1.f,.42f,.18f),
                 FLinearColor(1.f,.93f,.78f),FMath::SmoothStep(0.f,15.f,F.Altitude)));
             Moon->SetWorldRotation(FRotator(-F.MoonAltitude,F.MoonAzimuth+180.,0));
             Moon->SetIntensity(.45f * F.MoonFraction * (1.f-Daylight) *
-                FMath::SmoothStep(0.f,12.f,F.MoonAltitude) * (1.f-.8f*F.Cloud));
-            Sky->SetIntensity(FMath::Lerp(.14f,.95f,Daylight));
-            Haze->SetFogDensity(.014f+.028f*F.Cloud+.025f*F.Wet+(F.Weather == 1 ? .055f : 0.f));
+                FMath::SmoothStep(0.f,12.f,F.MoonAltitude) * (1.f-.8f*Air.Cloud));
+            Sky->SetIntensity(FMath::Lerp(.14f,.95f,Daylight)*(1.f+3.f*Air.Flash));
+            Haze->SetFogDensity(.014f+.028f*Air.Cloud+.025f*F.Wet+
+                FMath::Max(.055f*Air.Dust,F.Weather == 1 ? .055f : 0.f));
+            const float Dust=Air.Dust*Layers.Atmosphere.Yellow;
+            Sky->SetLightColor(FLinearColor(1.f,1.f-.11f*Dust,1.f-.29f*Dust));
             L.Interior(this,Packet);
             if (L.bInside)
             {
@@ -1112,11 +1136,16 @@ void AKoopController::TickLocalGame()
                 Haze->SetFogDensity(0);
             }
             L.Windows(Layers);
-            L.Weather(1.f-Daylight,L.bInside ? 0.f : F.Wet,L.bInside ? 0.f : F.Snow);
+            L.Weather(1.f-Daylight,L.bInside ? 0.f : Air.Wet,L.bInside ? 0.f : Air.Snow,
+                !L.bInside && F.Weather==2 ? Layers.Atmosphere.Density : 0.f);
+            L.Shower.Set(Layers,Daylight);
             L.Animate(this,Layers);
         }
     }
     if (!L.Last) return;
+    int32 ViewWidth=0,ViewHeight=0;
+    GetViewportSize(ViewWidth,ViewHeight);
+    L.Shower.Draw(this,Now,!L.bBaseOnly && !L.bInside && Now-L.Seen<=.5,ViewHeight);
     const UGameViewportClient* Client = GetWorld()->GetGameViewport();
     const bool bFocused = Client && Client->Viewport && Client->Viewport->HasFocus();
     L.Controls(this,Now,(L.bInside && !L.Room.IsValid()) || !bFocused || Now-L.Seen > .5);

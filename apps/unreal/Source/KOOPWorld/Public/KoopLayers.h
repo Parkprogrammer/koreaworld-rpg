@@ -9,6 +9,14 @@ namespace KoopLayers
 {
 using KoopLive::Byte;
 using KoopLive::U32;
+
+// Advertise only features that can be consumed by this renderer. A new
+// feature does not require a protocol revision or an unrelated asset pack.
+enum Feature : U32 { MotionData=1u, LightSchedules=2u, WeatherData=4u };
+inline U32 Supported(bool HasRig)
+{
+    return LightSchedules | WeatherData | (HasRig ? MotionData : 0u);
+}
 struct Gait
 {
     U32 Index;
@@ -37,11 +45,28 @@ inline bool Split(const char* Name,U32& Length,U32& Row)
     return Row<48;
 }
 
+struct Air
+{
+    float Density,Opacity,Film,Falling,Frost,Flash,Dust,Yellow,North,East;
+    bool Valid(const KoopLive::Frame& F) const
+    {
+        return !F.Inside && (!Density || F.Weather==2 || F.Weather==3) &&
+            KoopLive::Level(Density) && KoopLive::Level(Opacity) &&
+            KoopLive::Level(Film) && KoopLive::Level(Falling) &&
+            KoopLive::Level(Frost) && KoopLive::Level(Flash) &&
+            KoopLive::Level(Dust) && (Yellow==0 || Yellow==1) &&
+            North>=-256 && North<=256 && East>=-256 && East<=256;
+    }
+};
+static_assert(sizeof(Air)==40,"Unexpected weather packing");
+
 struct Frame
 {
     KoopLive::Packet Base;
     // Default matches the original constant evening estimate on KWF4.
     float Rates[4]={.36f,0.f,.36f,.36f};
+    Air Atmosphere{};
+    bool HasAir=false;
     const Byte* Motion=nullptr;
     U32 Count=0;
 
@@ -81,6 +106,13 @@ struct Frame
                 if (Bytes!=sizeof(Result.Rates)) return false;
                 std::memcpy(Result.Rates,Data+Cursor,Bytes);
                 for (const float Rate:Result.Rates) if (!KoopLive::Level(Rate)) return false;
+            }
+            else if (!std::memcmp(Tag,"ATM1",4))
+            {
+                if (Bytes!=sizeof(Air)) return false;
+                std::memcpy(&Result.Atmosphere,Data+Cursor,Bytes);
+                if (!Result.Atmosphere.Valid(Result.Base.State)) return false;
+                Result.HasAir=true;
             }
             else if (!std::memcmp(Tag,"GAI1",4))
             {

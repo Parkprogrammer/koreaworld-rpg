@@ -62,7 +62,8 @@
 2. 구형 연결로 먼저 시작한다. 현재 세션의 `KXA1` 응답이 명시한 기능만 `KXL1`에 붙인다. 첫 항목은 항상 원본 `KWF4`다. 모르는 블록은 건너뛰고 길이가 잘못되거나 중복된 블록은 거절한다. 추가 정보가 없으면 원래 프레임만 보낸다. 웹 배포와 계정 저장에는 이 파일이 없다.
 3. 시민은 원래 9종 모델의 관절과 자세를 사용한다. `GAI1`은 발의 진행도와 자세 전환만 추가한다. 가까운 인원은 `r.KOOP.CrowdRigCount`로 조절한다. 전용 모델이 있으면 우선하며 관절 자료가 손상됐더라도 창 조명과 기본 자세는 유지한다.
 4. 창 위치는 원래 청크의 가로 칸과 층을 보존한다. `WIN1`은 웹 점등 곡선에서 받아온 주거 기본값과 편차, 업무 및 상업 점등률을 전한다. 공휴일과 현지 일출, 일몰을 반영하는 추정치다. 실제 점유 기록은 없다. 새로 변환한 창 재질이 없으면 기존 재질로 돌아간다.
-5. 원본과의 수치 비교, 이전 버전 연결, 누락과 손상 검사를 추가한다. 메시와 재질을 구울 때 필요한 원본을 캐시 의존성에 포함한다. 아래 검사는 개발용이다. 출시판은 실제 기기에서 다시 측정한다.
+5. `ATM1`은 원본 날씨의 강수 밀도와 밝기, 바람, 남은 물기, 내리는 눈과 서리, 번개, 먼지와 황사 여부만 보낸다. 비와 눈의 위치는 GPU에서 계산한다. 카메라가 이동해도 가까운 입자와 먼 입자는 전국 좌표에 남는다. 실제 기상 관측이나 물리 계산을 추가하지 않는다. `r.KOOP.Precipitation`은 0으로 끌 수 있다. mini 6,144개, full 16,384개, ultra 49,152개가 입자 후보이며 실제 양은 원본이 정한다. 날씨만으로는 비가 오는 실외와 지붕 아래를 구별할 수 없다. 실내 전환이 없는 처마와 터널은 별도 가림 검사가 필요하다.
+6. 원본과의 수치 비교, 이전 버전 연결, 누락과 손상 검사를 추가한다. 메시와 재질을 구울 때 필요한 원본을 캐시 의존성에 포함한다. 아래 검사는 개발용이다. 출시판은 실제 기기에서 다시 측정한다.
 
 ### 다음 검증판의 합격 조건
 
@@ -113,7 +114,8 @@ Before editing, run `npm run pc:source:check -- --trace`. It starts the actual l
 2. Start in legacy mode. Attach only features acknowledged by the current session's `KXA1` response. `KXL1` keeps an exact `KWF4` as its first payload. Skip unknown blocks. Reject duplicate blocks and malformed lengths. With no payload, send only the original frame. The link is private to local development and never enters web delivery or account storage.
 3. Nearby citizens use the original nine models, joints and pose library. `GAI1` adds stride phase and blends. Adjust the local budget with `r.KOOP.CrowdRigCount`. Custom art takes precedence. If the skeleton table fails, base models and windows still work.
 4. Preserve the original chunk's bay and floor. `WIN1` carries residential base and variation, office and retail rates from the web curve. These estimates account for holidays, sunrise and sunset. They do not record actual occupants. An older bake keeps its existing materials.
-5. Compare against the source numerically. Test old peers, missing inputs and malformed data. Include mesh and material dependencies in bake invalidation. Repeat measurements on real hardware for a release.
+5. `ATM1` carries source precipitation density and opacity, wind, wet film, falling snow, frost, flash, dust and yellow dust. The GPU moves two particle volumes in national coordinates. These are presentation samples. The game owns the forecast, ground conditions and physics. `r.KOOP.Precipitation` controls the number of candidates (mini 6,144, full 16,384, ultra 49,152, zero disables particles). The original emitter sets the active density. Indoor scenes disable particles. Outdoor overhangs and tunnels without an interior transition still need shelter occlusion.
+6. Compare against the source numerically. Test old peers, missing inputs and malformed data. Include mesh and material dependencies in bake invalidation. Repeat measurements on real hardware for a release.
 
 ### Release evidence
 
@@ -138,6 +140,7 @@ npm run test:pc-expression
 npm run test:pc-outfit -- --all
 npm run test:pc-layers -- --city --sanitize
 npm run test:pc-windows
+npm run test:pc-weather -- --sanitize
 npm run pc:fit -- --animate --look 1 --level ultra --output gallery.glb
 npm run pc:appearance -- --slot busan --output face.json
 npm run pc:appearance -- --slot busan --input face.json

@@ -36,7 +36,9 @@ export function launchUnreal({exe,args},folder,radius,budget) {
   // console variables stay adjustable independently from simulation density.
   if (budget?.level) {
     const [street,car,walkers]=[[120,52,0],[120,52,12],[200,92,32],[320,150,64]][budget.level];
-    options.push('-ExecCmds=r.KOOP.StreetLightDistance '+street+',r.KOOP.VehicleLightDistance '+car+',r.KOOP.CrowdRigCount '+walkers);
+    const weather=[0,6144,16384,49152][budget.level];
+    options.push('-ExecCmds=r.KOOP.StreetLightDistance '+street+',r.KOOP.VehicleLightDistance '+car+
+      ',r.KOOP.CrowdRigCount '+walkers+',r.KOOP.Precipitation '+weather);
   }
   const {vista,district}=distances(budget);
   return spawn(exe,options,{env:{...process.env,KOOP_LINK:resolve(folder),KOOP_RADIUS:String(Number(radius)),

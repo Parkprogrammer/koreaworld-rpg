@@ -7,7 +7,7 @@ import { windowBlock } from './windows.mjs';
 import { writeFade } from '../../../public/npc/gait.js';
 import { encodeFrame,publish } from './protocol.mjs';
 
-export const capabilities=Object.freeze({gait:1,windows:2});
+export const capabilities=Object.freeze({gait:1,windows:2,atmosphere:4});
 const rowBytes=48*20*12*2;
 export async function rigTable(session) {
   const [{citizenRigs},{encodeMesh}]=await Promise.all([import('./models.mjs'),import('../unreal.mjs')]);
@@ -64,6 +64,23 @@ export function gaitBlock(frame) {
   return rows;
 }
 
+export function skyBlock(frame) {
+  if (!frame.atmosphere || frame.player.inside) return;
+  const {density,opacity,north,east,film,falling,frost,flash,dust,yellow}=frame.atmosphere;
+  const bytes=Buffer.alloc(40);
+  const levels=[density,opacity,film,falling,frost,flash,dust,yellow];
+  for (const [i,value] of levels.entries()) {
+    if (value!==undefined && !(Number.isFinite(value) && value>=0 && value<=1)) return;
+    bytes.writeFloatLE(value??0,4*i);
+  }
+  if (![north,east].every(v=>Number.isFinite(v) && Math.abs(v)<=256)) return;
+  if (yellow!==undefined && yellow!==0 && yellow!==1) return;
+  if (density && !['rain','snow'].includes(frame.sky.weather)) return;
+  bytes.writeFloatLE(north,32);
+  bytes.writeFloatLE(east,36);
+  return bytes;
+}
+
 export function withLayers(base,blocks) {
   const list=Object.entries(blocks).filter(([,data])=>data?.length);
   if (!list.length) return base;
@@ -88,7 +105,7 @@ export function frameWriter(folder,session,now=()=>performance.now()) {
   const ready=join(folder,'Features.kxl');
   let enabled=0,advertised=0,next=0;
   async function prepare() {
-    enabled|=capabilities.windows;
+    enabled|=capabilities.windows|capabilities.atmosphere;
     try {
       const table=await rigTable(session);
       publish(join(folder,'Citizens.kgc'),table);
@@ -114,6 +131,7 @@ export function frameWriter(folder,session,now=()=>performance.now()) {
     const blocks={};
     if ((advertised&capabilities.gait) && frame.gait?.length && frame.actors.length) blocks.GAI1=gaitBlock(frame);
     if ((advertised&capabilities.windows) && !frame.player.inside) blocks.WIN1=windowBlock(frame);
+    if (advertised&capabilities.atmosphere) blocks.ATM1=skyBlock(frame);
     return withLayers(base,blocks);
   }
   return {prepare,write};
