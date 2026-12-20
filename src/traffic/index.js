@@ -351,6 +351,7 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
       // every field that is first written later (here, traffic-ext, carjack, news) is added now in one fixed order, so all agents share one hidden class and the
       //   per-car property reads stay monomorphic; undefined reads exactly like a missing field. Added by assignment because an object literal of 128 or more
       //   properties starts in dictionary mode.
+      ag.rankFare = false;
       ag.hl = ag.run = ag.sch = ag.ns = ag.pT = ag._u = ag.spawnN = ag.sr = ag.respawn = ag.bx = ag.bt = ag.jrG = ag._le = ag._hE = ag.nf = ag.nx = ag.n2 = ag.n2e = ag._who = ag._fd = ag._wr = ag.bxE = ag.releasePair =
         ag._pE = ag._pH = ag._pN = ag._pC = ag.rc = ag.rc0 = ag.doorAt = ag.waitUntil = ag.servedStop = ag.showNo = ag.showName = ag.spT = ag.pk = ag.kb = ag.kri = ag.kro = ag.krt = ag.rkE = ag.rkS = ag.rent = ag.pN =
         ag.icHx = ag.icHz = ag.icN = ag.icS = ag._whoH = ag._srN = ag._srT = ag._rs = ag._gd = ag._gn = ag._ckT = ag._ckZ = ag._rwL = ag._rwP = ag._rwS = ag._rwT = ag._rwZ = ag._ms0 = ag._b = ag._ut = ag._rtX =
@@ -1115,7 +1116,7 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
   const congestion = (ag, e) => e.jw && jamL && !ag.pursuit && !ag.sr ? e.jw * jamL : 0;
   // 이륜차(배달, 시골 오토바이: scooter_125)는 고속도로에 못 들어간다(도로교통법 제63조)
   const noHw = (ag, e) => e.kr && !e.c && (ag.kind === 'delivery' || ag.kind === 'meal' || ag.kind === 'moto' || ag.kind === 'post');
-  function spawnAgent(ag, px, pz, salt, ring, tries = 4, at = null) {
+  function spawnAgent(ag, px, pz, salt, ring, tries = 4, at = null, rankDeparture = false) {
     if (ag.skid || ag.condition != null) impacts?.forget(ag);
     if (ag.isBus) { ag.doorAt = null; ag.waitUntil = 0; ag.servedStop = false; }
     dropHail(ag); ag.run = null; ag.sch = null; ag.ns = null; ag.pT = null; ag.rb = ag.fr = ag.pull = 0; perfN.spawns++;
@@ -1191,6 +1192,10 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
         ((qe !== e && o.edge === e) || (qe === e && o.edge === e.jup)) && e.jup?.el < 0 && e.jup.dx1 * e.dx0 + e.jup.dz1 * e.dz0 > .96 &&
         Mhypot(o.motion[4]-m[4],o.motion[6]-m[6]) > (o.len+ag.len)*.5)) && Mabs(o.motion[4] - m[4]) < 10 && Mabs(o.motion[6] - m[6]) < 10 && (!o.edge.ys && !e.ys || Mabs(o.motion[5] - m[5]) < 3.5)) {
       if (jq && rush.opposite(qe, ag, o)) continue;
+      // A rank departure replaces an existing parked taxi at the kerb. A car
+      // in the next carriageway can be inside the 10 m box without touching it.
+      if (rankDeparture && Mhypot(o.motion[4] - m[4], o.motion[6] - m[6]) >
+          (Mhypot(o.len, o.wid) + Mhypot(ag.len, ag.wid)) * .5 + 1.5) continue;
       blocked = true; break;
     }
     // [BLDG-B] on an expressway a car appears only with a following gap to the cars in its lane (1.5 s at the speed it starts with, or
@@ -1203,6 +1208,8 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
       if (tries && !at && !ag.ic) { ag.jrF = _jamF; return spawnAgent(ag, px, pz, salt + 17, ring, tries - 1); }
       ag.active = false; ag.edge = null; ag.jrF=_jamF; writeInstanceMatrix(ag); return false;
     }
+    ag.rankFare = rankDeparture;
+    if (rankDeparture) ag.xo = false;
     // A busy lane may have rejected this exact departure. Only consume
     // its timetable slot after a collision-free start.
     if (ag.ic && !at) {
@@ -1291,7 +1298,7 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
     // 승강장에 서 있던 택시가 나가는 것이라 지방 자리 몫으로 쉬는 차(off)도 쓴다: 길이 적은 역(울산역)은 쉬지 않는 택시가 없어 손님이 타도 떠나지 못했다.
     // off인 채로 나간 차는 200 m 밖에서 안 보일 때 다시 쉰다(아래 retire). 저사양 상한 밖(c0) 차는 그대로 쓰지 않는다
     const ag = agents.find(a => a.kind === 'taxi' && !a.c0 && a !== ridingAgent && (!a.active || (a.motion[4] - rkPX) ** 2 + (a.motion[6] - rkPZ) ** 2 > 40000 && canRetire(a, rkPX, rkPZ)));
-    return !!ag && spawnAgent(ag, rkPX, rkPZ, 1, null, 0, [be, bs]) !== false;
+    return !!ag && spawnAgent(ag, rkPX, rkPZ, 1, null, 0, [be, bs], true) !== false;
   };
   // [BLDG-A] an emergency run starts at the kerb of the nearest regional road within 120 m of the base, on an agent of that kind that is idle
   // or out of sight 200 m away, with its lights on (sr) until it next respawns
@@ -2549,7 +2556,19 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
     sampleEdgeAt(e, m, _sampleOut);
     if (near && !e.cr) curbOf(e);
     // 버스는 정류장 40m 앞부터 연석 쪽으로 붙어 선다.
-    const sK = ag.isBus ? e.stopS : ag.hw && !ag.ic ? e.ts : 0, l0 = sK > 0 && m[0] > sK - 40 && m[0] < sK + 8 || ag.kb > simTime || ag.hl && ag.hl.s - m[0] < 40 ? kerbSide(e, m[0], ag.len) - ag.wid * 0.5 - 0.3 : ownOff(ag, e, m[0]), lt = ag.swT > 0 ? Mmin(l0, Mmax(laneMin(e, ag.wid, m[0]), l0 - 2.8)) : l0;
+    const sK = ag.isBus ? e.stopS : ag.hw && !ag.ic ? e.ts : 0, l0 = sK > 0 && m[0] > sK - 40 && m[0] < sK + 8 || ag.kb > simTime || ag.hl && ag.hl.s - m[0] < 40 ? kerbSide(e, m[0], ag.len) - ag.wid * 0.5 - 0.3 : ownOff(ag, e, m[0]);
+    let lt = ag.swT > 0 ? Mmin(l0, Mmax(laneMin(e, ag.wid, m[0]), l0 - 2.8)) : l0;
+    // A car can restart alongside a kerb stop after its passing timer expired.
+    // Keep the actual lateral clearance until its rear has passed the stopped car.
+    if (near && dt && !ag.cv && lt > ag.lo && m[1] > 0) {
+      const ix = Mfloor(m[4] / OB), iz = Mfloor(m[6] / OB);
+      for (let i = 0; i < 9; i++) for (const o of obAt(ix + i % 3 - 1, iz + ((i / 3) | 0) - 1) || []) {
+        const q = !o.kind && o.ref;
+        if (!q || q === ag || q.edge !== e || !(q.motion[2] > 0) || q.lo <= ag.lo ||
+            Mabs(m[0] - q.motion[0]) >= (ag.len + q.len) * .5 + .3) continue;
+        lt = Mmin(lt, Mmax(ag.lo, q.lo - (q.wid + ag.wid) * .5 - .2));
+      }
+    }
     // 합류 직전까지 차로를 옮기고 있다면 횡속도를 제한하고 현재 위치에서 회전을 시작한다.
     const merging = ag.turn === 2 && ag.nx?.sep && rightBend(e, ag.nx);
     const lo0 = ag.lo;
@@ -3042,7 +3061,8 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
     // [BLDG-B] place thinning; a car in the band between the place share and the expressway share (hwKv) runs as an expressway-only car
     function xoOff(ag, r, d, full) {
       if (full) { ag.xo = false; return r > d; }
-      ag.xo = hwKv > plK && r > d * plK && !ag.isBus && !ag.fz && ag.kind !== 'delivery' && ag.kind !== 'meal' && ag.kind !== 'moto' && ag.kind !== 'post';
+      // A taxi leaving a rank has a local fare until its next spawn.
+      ag.xo = !ag.rankFare && hwKv > plK && r > d * plK && !ag.isBus && !ag.fz && ag.kind !== 'delivery' && ag.kind !== 'meal' && ag.kind !== 'moto' && ag.kind !== 'post';
       return r > d * (ag.xo ? hwKv : plK);
     }
     function densityWeight(kind) {

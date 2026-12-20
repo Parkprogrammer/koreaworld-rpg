@@ -46,6 +46,12 @@ assert.match(readFileSync(new URL('../public/traffic-ext/roadworks.js', import.m
   P = walk(600, 60, undefined, 10); assert.equal(P.stats.parked || 0, 0, '차 옆(20 m 안)에 있으면 없음');
   globalThis.__game.st.car.pos = { x: 100, z: 2 }; P = walk(600, 100); assert.equal(P.stats.parked || 0, 0, '구역 아닌 길'); assert.equal(P.stats.parkChecks, 1);
   globalThis.__game.st.car.vid = 'ambulance'; globalThis.__game.st.car.pos = { x: 52, z: 2 }; P = walk(600, 52); assert.equal(P.stats.parkChecks || 0, 0, '긴급차');
+  // 전기차 충전구역: 일반차는 5분 뒤 10만 원(사전 납부 8만), 전기차는 1시간 넘기면 10만 원, 1시간 안은 없음
+  globalThis.__game.st.car = { pos: { x: 100, z: 2 }, vid: 'suv_c' }; globalThis.__game.fuelStationsOsm = { evNear: (x, z, r) => Math.hypot(x - 101, z - 2) < r ? { x: 101, z: 2, d: 1, bays: 2 } : null };
+  won = 100000; P = walk(400, 100); assert.equal(P.stats.parked, 1); await new Promise(r => setTimeout(r, 10)); assert.equal(won, 20000); assert.match(toasts.at(-1), /전기차 충전구역에 일반차를 세워 과태료 100,000원/);
+  globalThis.__game.st.car = { pos: { x: 100, z: 2 }, vid: 'suv_ev', ev: true }; P = walk(3000, 100); assert.equal(P.stats.parked || 0, 0, '전기차 1시간 안');
+  won = 100000; P = walk(700, 100, P, 3); assert.equal(P.stats.parked, 1, '1시간 넘김(차 옆에 있어도)'); await new Promise(r => setTimeout(r, 10)); assert.match(toasts.at(-1), /1시간 넘게/);
+  delete globalThis.__game.fuelStationsOsm;
   for (const k of Object.values(PARK_MSG)) assert.ok(en[k], k);
   assert.ok(PARK.wait >= 60); }
 console.log('school-cam OK');
