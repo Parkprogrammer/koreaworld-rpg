@@ -9133,6 +9133,7 @@
   "❌ 저장 코드 모양이 아니에요": "❌ That does not look like a save code",
   "❌ 코드 안 기록이 올바르지 않아요": "❌ The records inside the code are not valid",
   "❌ 코드가 너무 커요": "❌ The code is too large",
+  "❌ 저장 실패. 남은 공간과 권한을 확인하세요": "❌ Could not save. Check storage space and browser permissions.",
   "❌ 코드가 잘렸거나 바뀌었어요 (검사값이 안 맞음)": "❌ The code is cut off or changed (checksum mismatch)",
   "다른 브라우저로 옮기기: 코드를 복사해 그쪽 J 창에서 붙여 넣으면 합치거나 덮어써요. 서버로 보내지 않아요": "To move to another browser: copy the code and paste it in the J window there to merge or replace. Nothing is sent to a server",
   "덮어쓰기": "Replace",
