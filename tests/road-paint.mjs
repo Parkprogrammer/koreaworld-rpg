@@ -13,6 +13,7 @@ import { MEDIANS,forkEdges,deckPaint,setPaint,stationSignature,streetSignature,m
 import { STATIONS, SAMSEONG, PLATFORM_WALKS } from '../public/structs/station-paint.js';
 import { platformPads, streetPads } from '../public/traffic-ext/crossing-paint.js';
 import { throughStreets } from '../scripts/lib/through-streets.mjs';
+import { medianWalks } from '../scripts/lib/median-walks.mjs';
 import { platformWalks, accessOffset } from '../scripts/lib/platform-walks.mjs';
 import { supportSpan } from '../public/structs/overpass-grades.js';
 import { hdChunk,hdNear } from '../public/traffic-ext/hd-roads.js';
@@ -525,14 +526,45 @@ function liveWalks(road) {
   while(!result.done)result=live.next();
   return result.value;
 }
+// Two facility points alone give no evidence that an arterial can
+// be crossed. Keep an uninterrupted median or an existing B3 intact.
+{
+  const points=[[100,90,'이단'],[100,110,'이단']];
+  const stops=[[92,100,92,117],[108,83,108,100]];
+  const west=[.8,3.25,65,100,94,100],east=[.8,3.25,106,100,135,100];
+  const fit=(data={},city=points)=>medianWalks(city,{stops,crossings:[],survey:{medians:[west,east]},...data},0,0);
+  assert.deepEqual(fit(),[[100,100,1,0,16.7,1.95,1,94,100,106,100]]);
+  assert.deepEqual(fit({},[points[0],[100,110,'일단']]),[]);
+  assert.deepEqual(fit({stops:stops.slice(1)}),[]);
+  assert.deepEqual(fit({stops:[stops[0],[108,100,108,117]]}),[]);
+  assert.deepEqual(fit({survey:{medians:[west]}}),[]);
+  assert.deepEqual(fit({survey:{medians:[west,east,[.8,3.25,94,100,106,100]]}}),[]);
+  assert.deepEqual(fit({survey:{medians:[west,[.8,3.25,106,104,135,104]]}}),[]);
+  assert.deepEqual(fit({crossings:[[102,90,1,0,8,2]]}),[]);
+}
 const gangnam=await build(8,15);
 const samseong=[];
+let medianPairs=0;
 // Check both bands as the pedestrian code sees them. A closed junction
 // must not keep extra estimated crossings from its short internal ways.
 for(const [key,fit] of Object.entries(STATIONS)) {
   const [tx,tz]=key.split(',').map(Number);
   const road=key==='8,15'?gangnam:await build(tx,tz);
   const paths=liveWalks(road);
+  if(fit.corridor) {
+    medianPairs+=fit.walks?.length||0;
+    const hd=await hdChunk({tx,tz}),ch=decodeChunk(await read(tx,tz));
+    assert.equal(forkEdges(hd,ch).marks.station,fit);
+    assert.ok(!forkEdges({...hd,survey:{...hd.survey,medians:[]}},ch).marks?.station);
+    if(key==='18,2') {
+      const near=p=>Math.hypot(p.x-9492,p.z-1297)<12;
+      assert.equal(paths.filter(near).length,2);
+      assert.equal(liveWalks(await build(tx,tz,{neighbours:false})).filter(near).length,0);
+      assert.deepEqual(fit.walks,STATIONS['19,2'].edges);
+    }
+    if(key==='19,2')assert.ok(!paths.some(p=>Math.hypot(p.x-9492,p.z-1297)<12));
+    if(key==='-20,3')assert.equal(paths.filter(p=>Math.hypot(p.x+9717,p.z-1899)<52).length,4);
+  }
   const at=(x,z)=>paths.find(p=>Math.hypot(p.x-x,p.z-z)<.025);
   for(const [x,z,u,v,w,h,split] of fit.walks||[])for(const t of split?[-h-.2,h+.2]:[0]) {
     const bar=at(x+t*u,z+t*v);
@@ -582,6 +614,7 @@ for(const [key,fit] of Object.entries(STATIONS)) {
 }
 // Both tiles clip the same movement to their own surfaces. Probe the
 // combined result, including the section over the central road opening.
+assert.equal(medianPairs,5,'registered pairs at Gangdong, Gangseo, Gwangjang and Simin Church');
 assert.equal(SAMSEONG.length,20);
 for(const line of SAMSEONG) {
   let len=0,painted=0;

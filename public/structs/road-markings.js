@@ -254,32 +254,76 @@ function platformAt(platforms,x,z,ux,uz) {
   return false;
 }
 
-// Yellow 501 features end on either side of a zebra, while the asphalt
-// continues under it. Only bridge a short gap on the same two roads,
-// with a B3 band spanning the measured axis. HD clearance still masks
-// the lane markings beneath the crossing.
+// When a paired municipal crossing cuts a 501, either carriageway can
+// end in the middle of the walk. Interpolate between the two measured
+// ends, including the road on the next tile. Start from a confirmed
+// bus row on this ribbon and stop at a bay or a change in direction.
+function throughWalk(P,rows,hw,[,,,,,,,x,z,X,Z]) {
+  const u=X-x,v=Z-z,L=hypot(u,v);
+  for(let i=0;i<P.length;i++) {
+    const a=rows[i];
+    if(!a?.bus || a.end)continue;
+    for(const step of [-1,1]) {
+      if(!P[i+step] || rows[i+step]?.bus)continue;
+      let last=a.target;
+      for(let j=i;P[j] && (i===j || !rows[j]?.bus);j+=step) {
+        if(rows[j]?.bay || rows[j]?.opening)break;
+        const [A,B]=P[max(0,j-1)],[C,D]=P[min(j+1,P.length-1)];
+        const [c,d]=P[j],dx=C-A,dz=D-B,len=hypot(dx,dz),dot=dx*u+dz*v;
+        if(!len || abs(dot)<.97*L*len)break;
+        const t=((c-x)*dx+(d-z)*dz)/dot;
+        if(max(0,-t,t-1)*L>(i===j?5:2))break;
+        const target=hw+((z+t*v-d)*dx-(x+t*u-c)*dz)/len;
+        if(abs(target-last)>(i===j?.85:.16+.2*hypot(c-P[j-step][0],d-P[j-step][1])))break;
+        if(i!==j)rows[j]={...a,target,end:true};
+        last=target;
+      }
+    }
+  }
+}
+
+// Boundaries stop at a zebra even when the underlying road continues.
+// The opposite carriageway can split into two records at that crossing.
+function continuation(a,b) {
+  if(a.c!==b.c || abs(a.w-b.w)>2.5)return false;
+  const p=a.pts,q=b.pts,[x,z]=p.at(-1);
+  if(q[0][0]!==x || q[0][1]!==z)return false;
+  const u=x-p.at(-2)[0],v=z-p.at(-2)[1],U=q[1][0]-x,V=q[1][1]-z;
+  return u*U+v*V>.985*hypot(u,v)*hypot(U,V);
+}
 function acrossZebras(P,profile,hw,crossings) {
   for(let i=0;i<profile.length-2;i++) {
     const a=profile[i];
-    if(!a?.bus || profile[i+1] || !a.partner)continue;
+    if(!a?.bus || a.end || profile[i+1] || !a.partner)continue;
     let j=i+2;
     while(j<profile.length && !profile[j])j++;
     const b=profile[j];
-    if(!b?.bus || a.partner!==b.partner)continue;
+    if(!b?.bus || b.end || !b.partner || a.partner!==b.partner &&
+      !continuation(a.partner,b.partner) && !continuation(b.partner,a.partner))continue;
     const [x,z]=P[i],dx=P[j][0]-x,dz=P[j][1]-z,len=hypot(dx,dz);
-    if(len>19 || len<1 || abs(a.target-b.target)>.15*len)continue;
-    const u=dx/len,v=dz/len;
-    const zebra=crossings.some(([X,Z,U,V,w,h])=>{
+    if(len>28 || len<1 || abs(a.target-b.target)>.15*len)continue;
+    const u=dx/len,v=dz/len,bands=[];
+    const zebra=crossings.some(p=>{
+      if(!p)return false;
+      const [X,Z,U,V,w,h]=p;
       const along=u*(X-x)+v*(Z-z),side=u*(Z-z)-v*(X-x);
       const offset=hw-a.target+(a.target-b.target)*along/len;
-      return abs(U*u+V*v)>.96 && w>=6 && along>0 && along<len &&
-        abs(side+offset)+1<w && abs(along-len*.5)<h+2;
+      if(abs(U*u+V*v)<.96 || w<2.8 || abs(side+offset)+1>=w ||
+          along<=0 || along>=len)return false;
+      if(w>=6 && len<=19 && abs(along-len*.5)<h+2)return true;
+      // The narrow half of a platform crossing or a longer break
+      // needs two distinct, aligned bands over the same centre.
+      if(bands.some(([t,s,H])=>abs(s-side)<1.7 && abs(abs(along-t)-H-h)<1.1 &&
+          abs(t+along-len)<10 && abs(t-along)>2.6))return true;
+      bands.push([along,side,h]);
+      return false;
     });
     if(!zebra)continue;
     for(let k=i+1;k<j;k++) {
       const t=hypot(P[k][0]-x,P[k][1]-z)/len;
       profile[k]={...a,target:a.target+(b.target-a.target)*t,bus:t<.5?a.bus:b.bus};
     }
+    i=j-1;
   }
 }
 
@@ -531,6 +575,10 @@ export function roadMarkings(ways,nearby,neighbours,dist,hd,bridges,fitted,heigh
       any ||= !!match;
     }
     if(!any)return;
+    if(bus?.length && hd.station?.corridor) {
+      for(const p of hd.station.walks||[])if(p.length>7)throughWalk(P,profile,hw,p);
+      for(const p of hd.station.edges||[])throughWalk(P,profile,hw,p);
+    }
     if(bus?.length && hd.crossings?.length)acrossZebras(P,profile,hw,hd.crossings);
     // A paired 501 can stop at the bus stop bar, a few metres before
     // the cross street starts. Carry the pavement to that street and

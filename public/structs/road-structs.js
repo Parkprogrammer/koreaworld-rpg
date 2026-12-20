@@ -107,6 +107,15 @@ export function mk(I, b, h) {
     f.fw = ways && nearby ? (P, dy) => besideRoad(P, nearby, dist, dy) : undefined;
     if(ways && nearby && hd?.survey?.platforms?.length)hd=supportedPlatforms(hd,nearby,neighbours,dist);
     forks=hd && ways ? forkEdges(hd,ch) : null;
+    const station=forks?.marks?.station;
+    if(station?.corridor && station.walks && neighbours) {
+      const strips=walkAprons(ways,neighbours,station.walks);
+      if(strips.length)forks.marks.station={...station,aprons:(station.aprons||[]).concat(strips)};
+    }
+    if(station?.edges) {
+      const edges=neighbours && station.edges.filter(p=>walkAprons(ways,neighbours,[p]).length);
+      forks.marks.station={...forks.marks.station,edges};
+    }
     platforms=ways && hd?.survey?.platforms?.length ? hd : null;
     swReset(B, ways, ch, TB, ht, hd, forks?.marks?.station);
     f.cross=ways && neighbours ? neighbourCrossings(neighbours,dist) : undefined;
@@ -212,6 +221,34 @@ export function mk(I, b, h) {
   };
   f.piers = buildPiers; f.p = piers; f.e = k => DECK[k]; f.cap = deckCap; f.x = P => loop(P) || han[15] && donghoArm(P);
   return f;
+}
+
+// Crossing polygons can straddle a road ownership cut. A municipal pair
+// needs pavement from both tiles to pass the three height/span checks.
+// Reuse only the part of the adjacent ground segment under the crossing.
+// Require its actual junction and tangent, also when the tile is rebuilt.
+function walkAprons(ways,neighbours,walks) {
+  const out=[];
+  for(const [x,z,u,v,half,h,,median] of walks)if(median!=null)for(const r of ways) {
+    if(!r.o || r.t || r.f>10 || r.w<9 || r.c<1 || r.c>3 || r.pts.length<2)continue;
+    for(const end of [false,true]) {
+      const [a,b]=r.pts.at(end?-1:0),[c,d]=r.pts.at(end?-2:1);
+      const t=(a-x)*u+(b-z)*v,s=(b-z)*u-(a-x)*v;
+      if(abs(t)>2*h+.6 || abs(s)>half || abs(s)<r.w*.25)continue;
+      const [U,V]=dir([c,d],[a,b]);
+      if(abs(U*u+V*v)<.99)continue;
+      for(const [A,B,C,D,w,dx,dz,L] of neighbours(a,b)) {
+        if(abs(2*w-r.w)>.6 || (end?A:C)!==a || (end?B:D)!==b)continue;
+        const X=end?dx:-dx,Z=end?dz:-dz;
+        if(X*U+Z*V<.997)continue;
+        const l=2*h+.5-t*(X*u+Z*v)+w*abs(X*v-Z*u);
+        if(l<.2 || l>L)continue;
+        out.push([a-.4*X,b-.4*Z,a+l*X,b+l*Z,2*w]);
+        break;
+      }
+    }
+  }
+  return out;
 }
 
 // Ground only, just under the through ribbons, like a kerb fillet.

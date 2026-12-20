@@ -119,6 +119,21 @@ const zebra=[0,0,0,1,7,1.2];
   }
   assert.ok(!sample(road,0,0,d=>d===2));
 }
+// One owner paints the zebra. The same crossing must still stop the
+// neighbour's lane paint without creating another pedestrian route.
+{
+  const station={edges:[[0,0,0,1,7,1.5,1]]};
+  const road=mesh({end:.45});
+  assert.equal(applyHdPaint(road,{station}).crossings,0);
+  assert.ok(!road.detail.includes(2));
+  for(const x of [-5,0,5]) {
+    assert.ok(sample(road,x,-1.7).clearance>=0);
+    assert.ok(sample(road,x,-5).clearance<0);
+  }
+  const deck=mesh({deck:true}),before=structuredClone(deck);
+  applyHdPaint(deck,{station},0);
+  assert.deepEqual(deck,before);
+}
 // Through lanes terminate inside each crossing, but only if all the
 // reference bands were actually placed. Deck colour stays untouched.
 {

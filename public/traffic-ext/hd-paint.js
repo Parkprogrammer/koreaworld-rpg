@@ -288,13 +288,14 @@ function clearJunction({pos,col,detail},deckStart,edges) {
 export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), sources) {
   const stats = { stops: 0, crossings: 0, bumps: 0, lanes: 0, replaced: 0 };
   if (!hd || !road?.idx?.length || !road.detail ||
-      !(hd.lanes?.length || hd.crossings?.length || hd.bumps?.length || hd.stops?.length || hd.guides?.length || hd.gores?.length || hd.station?.walks || hd.survey?.paths?.length)) return stats;
-  const {walks,sides,perimeters,duplicates}=hd.station||{};
+      !(hd.lanes?.length || hd.crossings?.length || hd.bumps?.length || hd.stops?.length || hd.guides?.length || hd.gores?.length || hd.station?.walks || hd.station?.edges || hd.survey?.paths?.length)) return stats;
+  const {walks,edges,sides,perimeters,duplicates}=hd.station||{};
+  const walkBoxes=edges?(walks||[]).concat(edges):walks;
   const { pos: p, col: c, idx: ix, detail: d, uv } = road;
   const grid = new Map(), pads = [], seen = new Set();
   // Index only cells reached by markings, not every street in a 500 m chunk.
   for (const key of ['crossings','walks','bumps','stops','lanes','guides','gores','bikes']) {
-    const rows = key==='walks'?walks:key==='bikes'?hd.survey?.bikes:hd[key];
+    const rows = key==='walks'?walkBoxes:key==='bikes'?hd.survey?.bikes:hd[key];
     for (let i=0; i<min(rows?.length||0,1200); i++) {
       if (!rows[i]) continue;
       const [x,z,a,b,w,depth,split] = rows[i], box = key==='crossings' || key==='walks' || key==='bumps' || key==='bikes';
@@ -496,7 +497,7 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
     out.pos.length=out.col.length=out.norm.length=start*3;
     out.uv.length=start*2; out.detail.length=start; out.idx.length=startI;
   }
-  function stamp(x,z,ux,uz,hw,hdp,detail,color,mask=0,style=0,pending) {
+  function stamp(x,z,ux,uz,hw,hdp,detail,color,mask=0,style=0,pending,edgeOnly=false) {
     // ux,uz along traffic. u is transverse and v longitudinal.
     if (!(hw > .04 && hw <= 45 && hdp > .05 && hdp <= 65 &&
           Number.isFinite(x) && Number.isFinite(z) && abs(ux*ux + uz*uz - 1) < .02)) return false;
@@ -573,6 +574,10 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
             if (near(row.a)||near(row.b)||near(row.f))
               clearance(row,x,z,ux,uz,hw,hdp,sign);
           }
+          if(edgeOnly) {
+            for(let j=2;j<n;j+=3){lo=min(lo,poly[j]);hi=max(hi,poly[j]);}
+            continue;
+          }
           if (mask===2) {
             // 2 surveyed, 32 double, 64/128 broken on negative/positive U.
             // For a mixed pair follow the survey direction, not triangle winding.
@@ -617,6 +622,11 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
       }
     }
     const ratio = area/(4*hw*hdp);
+    if(edgeOnly) {
+      if(!invalid && ratio>0 && ratio<1.25 && hi-lo<=.65+.24*max(hw,hdp))
+        commit({x,z,ux,uz},touched);
+      return;
+    }
     if (mask && !invalid && abs(ratio-1)<1e-6 && out.detail.length>start+4)
       planarStripe(start,startI,x,z,ux,uz,hw,hdp);
     const fittedStop=stop && hd.station?.works?.bars.some(([a,b,c,d])=>abs(a+c-2*x)+abs(b+d-2*z)<.05);
@@ -725,7 +735,7 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
   // only the audited fits. Each pair is atomic, including its clearances.
   function stationWalks() {
     let count=0;
-    for(const [x,z,u,v,w,h,split] of walks) {
+    for(const [x,z,u,v,w,h,split,median] of walks) {
       const pending=[],start=out.detail.length,first=out.idx.length,before=bands.length;
       const offsets=split?[-h-.2,h+.2]:[0];
       if(!offsets.every(t=>stamp(x+t*u,z+t*v,u,v,w,h,2,[w/30,0,0],0,0,pending))) {
@@ -736,7 +746,10 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
       for(const [bar,mask] of pending)commit(bar,mask);
       for(const pad of pads) {
         const a=pad.x+1.8*pad.dx-x,b=pad.z+1.8*pad.dz-z;
-        if(abs(pad.dx*u+pad.dz*v)>.9 && abs(a*u+b*v)<min(15,4+pad.hw) && abs(a*v-b*u)<max(pad.hw,w))retire(pad);
+        const through=median!=null && pad.len>4 && pad.hw>=4 &&
+          abs(a*v-b*u)+.6*pad.hw<w && abs(pad.dx*u+pad.dz*v)>.985;
+        if(abs(pad.dx*u+pad.dz*v)>.9 && abs(a*u+b*v)<(through?18.5:min(15,4+pad.hw)) &&
+            abs(a*v-b*u)<max(pad.hw,w))retire(pad);
       }
       stats.crossings+=offsets.length;
       count++;
@@ -758,6 +771,10 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
   for (const key of ['crossings','bumps','stops','lanes']) {
     if(key==='bumps' && hd.station) {
       if(walks)stationWalks();
+      // The owning tile paints the entire pair. Clip only the stripe
+      // clearances on the confirmed continuation in the adjacent tile.
+      for(const [x,z,u,v,w,h] of edges||[])for(const t of [-h-.2,h+.2])
+        stamp(x+t*u,z+t*v,u,v,w,h,2,null,0,0,null,true);
       const band=([x,z])=>bands.find(a=>hypot(a.x-x,a.z-z)<2);
       for(const edge of perimeters||[])clearJunction(road,deckStart,edge.map(band));
       for(const [x,z,a,b,u,v] of duplicates||[]) {

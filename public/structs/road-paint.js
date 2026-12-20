@@ -215,7 +215,8 @@ export function forkEdges(hd,ch) {
   // Keep the national records unchanged for traffic. If a road, crossing
   // or stop has moved, the extra station fit automatically falls away.
   let marks=workZone(ch,hd);
-  if(station && hd && stationSignature(ch,hd)===station.sig) {
+  if(station && hd && stationSignature(ch,hd)===station.sig &&
+      (!station.corridor || station.corridor===streetSignature(ch,hd))) {
     marks={...(marks||hd),station};
     if(station.works)samseong(marks,station.works);
   }
