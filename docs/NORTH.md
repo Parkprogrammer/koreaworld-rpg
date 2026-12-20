@@ -96,6 +96,12 @@ The anonymous walkers around Pyongyang Station and in the capital wear dark suit
 
 Only the first northern crowd requests `npc/north-wardrobe.js`. Collars and pockets follow the bones on the nine shared citizen models. Each body keeps one draw range. Returning south releases the fitted meshes. Missing weather falls back to the same monthly clothing rules used elsewhere.
 
+### 평양역 앞 택시 / Taxis outside Pyongyang Station
+
+역 광장 양쪽에 초록색 택시 두 대와 흰색 택시 한 대가 서 있다. [사진을 참고한 차체](NORTH_PHOTOS.md#평양역--pyongyang-station)는 역에 가까워질 때 받는 건물 파일에 들어 있다. 세 대는 외관 연출용이며 탑승이나 호출 기능은 없다. 중앙 계단으로 이어지는 길은 비워 뒀다.
+
+Two green taxis and a white checker cab flank the station entrance. The detailed station file includes all three cars. They are parked scenery with no hail or ride service. The path to the central steps stays open.
+
 ### 옥류관 앞 교통보안원 / The traffic officer by Okryu Restaurant
 
 `옥류관`을 검색한 뒤 정문 앞의 옥류거리와 골목이 만나는 모퉁이로 걸어간다. 오전 7시부터 오후 6시 30분 전까지 폭풍이 없을 때 수신호를 하는 교통보안원이 보인다. 흰 제복과 짙은 푸른 제복, 두꺼운 깃이 달린 겨울 외투는 체감온도에 따라 바뀐다. 움직임 줄이기 설정을 켜면 신호봉을 내리고 선다.
@@ -153,6 +159,10 @@ Search for `DMZ` to visit three fictional scenes. Walk past the western reeds to
 [정전협정 제1조](https://www.archives.gov/milestone-documents/armistice-agreement-restoration-south-korean-state)의 양쪽 2 km를 참고했다. 게임의 행정 경계를 단순화한 약 244 km의 선을 따라 노란 표지판을 세우고 양쪽에 철책을 그린다. 표지판 간격과 철책의 열린 부분은 게임용 설정이다. 세 초소의 위치와 배치도 창작했다. 실제 시설이나 출입 경로를 안내하는 자료로 쓸 수 없다.
 
 The game follows Article I of the armistice for the approximate 2 km on each side. A simplified line about 244 km long through the game's administrative map guides the yellow markers and two fence lines. Marker intervals, gaps, guard posts and layouts are invented for play. This depiction cannot identify real installations or routes.
+
+초소 가까이에서는 갈대 잎과 이삭이 흔들리고 지붕 위 깃발의 주름이 움직인다. 주변 들판의 풀도 같은 방향으로 기운다. 눈이 오면 흔들림이 약해지고 폭풍 때는 커진다. 기기의 동작 줄이기 설정을 켜면 멈춘다. 낮은 그래픽 품질에서는 주변 들판을 정지 상태로 그린다.
+
+Near the posts, look for swaying reed heads and folds moving along the flags. Grass in the surrounding fields bends in the same direction. The effect eases in snow and intensifies in storms. The device's reduced motion setting stops both effects. At low graphics quality the outlying fields stay still.
 
 서부와 중부의 겨울 들판에서는 목을 숙여 먹이를 찾는 두루미와 재두루미를 볼 수 있다. 가까이 가면 고개를 들고 한 쌍이 차례로 떠오른다. 장소와 마릿수, 행동은 연출이다. [사진과 자연사 자료](NORTH_PHOTOS.md#dmz)에는 깃털과 날개 동작을 그릴 때 살펴본 종별 자료가 있다.
 
