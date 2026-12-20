@@ -8,8 +8,9 @@ import { parseArgs } from 'node:util';
 import { collection } from '../../../public/avatar/collection.js';
 import { atelier } from './atelier.mjs';
 import { fitPortrait,checkSculpt } from './portrait.mjs';
+import { fabric } from './fabric.mjs';
 
-export function sections(root) {
+export function sections(root,level='shared') {
   const layers=[];
   root.updateMatrixWorld(true);
   root.traverseVisible(mesh=>{
@@ -37,7 +38,7 @@ export function sections(root) {
       if (!vertices.length) continue;
       const name=material.name || mesh.name || 'cloth';
       const rough=material.roughness??(/hair/i.test(name)?.47:/skin/i.test(name)?.56:.79);
-      layers.push({name,mesh,index,vertices,colours,rough});
+      layers.push(fabric({name,mesh,index,vertices,colours,rough},level));
     }
   });
   return layers;
@@ -50,14 +51,14 @@ export function sample(layer) {
     if (!Number.isFinite(v.x+v.y+v.z)) throw Error('Invalid fitted point');
     v.toArray(p,i*3);
   }
-  return p;
+  return layer.smooth?layer.smooth(p):p;
 }
 
-export async function display(root) {
+export async function display(root,level='shared') {
   const doc=new Document(),block=doc.createBuffer();
   const scene=doc.createScene('Studio');
   const attr=(t,a)=>doc.createAccessor().setBuffer(block).setType(t).setArray(a);
-  for (const layer of sections(root)) {
+  for (const layer of sections(root,level)) {
     const xyz=sample(layer),g=new BufferGeometry();
     g.setAttribute('position',new Float32BufferAttribute(xyz,3));
     g.setIndex(layer.index);
@@ -91,7 +92,7 @@ async function run() {
   try {
     const model=await studio.dress(base);
     const face=['full','ultra'].includes(level) && fitPortrait(model,sculpt,level);
-    const bytes=await display(model.obj);
+    const bytes=await display(model.obj,level);
     writeFileSync(output,bytes,{flag:'wx',mode:0o600});
     console.log('외형 / Appearance',face?level:'shared',bytes.byteLength,'bytes');
     model.dispose();

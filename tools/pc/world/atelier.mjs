@@ -18,6 +18,13 @@ const meta=JSON.parse(read('data/avatar-meta.json'));
 const pack=JSON.parse(read(meta.keys[3]));
 const models=new Set([...Object.values(pack.bodies).map(b=>b.anims),
   ...pack.parts.map(p=>p.file)].map(f=>meta.keys[2]+f));
+let mask;
+async function atlas() {
+  const {default:sharp}=await import('sharp');
+  const {data,info}=await sharp(read(meta.keys[2]+'suiting.webp')).greyscale()
+    .raw().toBuffer({resolveWithObject:true});
+  return {width:info.width,height:info.height,pixels:data};
+}
 class WardrobeLoader extends GLTFLoader {
   loadAsync(path) {
     if (!models.has(path)) throw Error('Unknown garment');
@@ -50,6 +57,10 @@ export async function atelier() {
       });
       if (!model) throw Error('The avatar manager could not build this outfit');
       model.fittings=fittings;
+      for(const {sl,m} of fittings.pieces) if (sl==='top' || sl==='legs' || sl==='feet') {
+        const chart=m.geometry.attributes.uv && model.profile[sl]?.endsWith('-suit-'+sl);
+        m.userData.koopGarment={slot:sl,atlas:chart?await (mask??=atlas()):null};
+      }
       model.pose=(key,phase)=>{
         const clip=rig.ac[key];
         if (!clip || !(phase>=0 && phase<1)) throw Error('Unknown avatar clip');

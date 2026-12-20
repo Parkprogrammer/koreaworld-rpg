@@ -6,7 +6,7 @@ import { sections,sample } from './fitting.mjs';
 import { fitPortrait } from './portrait.mjs';
 
 const byte=v=>Math.max(0,Math.min(255,Math.round(v*255)));
-const count=layers=>layers.reduce(([nv,ni],l)=>[nv+l.vertices.length,ni+l.index.length],[0,0]);
+const count=layers=>layers.reduce(([nv,ni],l)=>[nv+l.colours.length/3,ni+l.index.length],[0,0]);
 const owned=(obj,ancestor)=>{
   for(let o=obj;o;o=o.parent) if(o===ancestor) return true;
   return false;
@@ -29,7 +29,7 @@ export function encodeOutfit(model,session,serial,{level='full',sculpt={}}={}) {
   const hd=(level==='full'||level==='ultra') && fitPortrait(model,sculpt,level);
   const head=model.fittings.head;
   const body=[],rigid=[];
-  for(const part of sections(model.obj))
+  for(const part of sections(model.obj,level))
     (head && !part.mesh.isSkinnedMesh && owned(part.mesh,head) ? rigid:body).push(part);
   const [b,bi]=count(body),[h,hi]=count(rigid);
   const bytes=32+4*(b+bi+h+hi)+h*24+48*(48+b*24);
@@ -59,7 +59,7 @@ export function encodeOutfit(model,session,serial,{level='full',sculpt={}}={}) {
   }
   const geos=body.map(l=>{
     const g=new BufferGeometry();
-    g.setAttribute('position',new Float32BufferAttribute(new Float32Array(l.vertices.length*3),3));
+    g.setAttribute('position',new Float32BufferAttribute(new Float32Array(l.colours.length),3));
     g.setIndex(l.index);
     return g;
   });

@@ -151,7 +151,7 @@ export function connect(page, folder, queue, budget, records) {
     if (!ready || !newSample) return null;
     past = frame.frame;
     if (outfits && frame.player.mode==='walk') {
-      if (performance.now()>=inspectAt) {
+      if (force || performance.now()>=inspectAt) {
         inspectAt=performance.now()+250;
         const fitted=await page.evaluate(()=>{
           const g=globalThis.__game;

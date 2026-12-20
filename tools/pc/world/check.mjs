@@ -12,6 +12,8 @@ import { connect } from './link.mjs';
 import { indoorVisit } from './indoor.mjs';
 import { openGame, localOnly } from './session.mjs';
 import { replayAll, compareShifts } from './replay.mjs';
+import { collection } from '../../../public/avatar/collection.js';
+import { SCULPT } from './appearance.mjs';
 
 const { values: { pack, capture, source } } = parseArgs({ options: { pack: { type: 'string' }, capture: { type: 'string' }, source: { type: 'boolean' } } });
 if (source && pack) throw Error('Choose the current source or a game pack');
@@ -90,7 +92,8 @@ try {
   // or write a real player's saves, keyboard, desktop or personal browser.
   const temp = mkdtempSync(join(tmpdir(),'KO-OP-test-'));
   const seen = [];
-  const stream = connect(page,temp,{ update: f => { seen.push(f.tile); } });
+  const stream = connect(page,temp,{ update: f => { seen.push(f.tile); } },{name:'full'},
+    {[SCULPT]:JSON.stringify({me:{jaw:.2,tilt:-.1}})});
   try {
     const prev = await stream.tick();
     assert.deepEqual(seen,[prev.tile]);
@@ -131,6 +134,28 @@ try {
     await page.evaluate(() => document.body.classList.add('ui-modal'));
     assert.ok(!(await send(5,1,40))[0], 'modal should release an already held key');
     await page.evaluate(() => document.body.classList.remove('ui-modal'));
+    let previous=0;
+    for (const {label,...look} of collection.slice(0,2)) {
+      const base=await page.evaluate(async profile=>{
+        const avatar=await window.__game.ensureAvatar();
+        if (!await avatar.apply(profile,false)) throw Error('Cannot wear outfit');
+        return window.__game.avatar?.profile;
+      },look);
+      assert.equal(base?.top,look.top);
+      assert.equal(base?.hair,look.hair);
+      await stream.tick(true);
+      await stream.outfits.idle();
+      const current=await stream.tick(true);
+      const outfit=readFileSync(join(temp,'Outfit.kwo'));
+      assert.ok(stream.outfits.summary?.face);
+      assert.equal(current.player.outfit,stream.outfits.ready);
+      assert.ok(current.player.outfit>previous);
+      previous=current.player.outfit;
+      assert.equal(outfit.readUInt32LE(4),stream.session);
+      assert.equal(outfit.readUInt32LE(8),previous);
+      assert.equal(readFileSync(join(temp,'Latest.kwf')).readUInt32LE(216),previous);
+      console.log('Fitted from live wardrobe',look.top,stream.outfits.summary);
+    }
     assert.ok((await send(6,1,40))[0]);
     await stream.release();
     assert.ok(!await page.evaluate(() => window.__game.keys.has('KeyW')));
