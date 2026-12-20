@@ -58,7 +58,9 @@ export function paintHeritage(g,cell,lamps){
     g.textAlign='center';g.textBaseline='middle';
     g.fillStyle=blue;
     g.font='bold 73px sans-serif';
-    g.fillText(cell===8?'도 착':'출 발',128,79,224);
+    // Fixed bays keep the two glyphs centred even with a fallback font.
+    const label=cell===8?'도착':'출발';
+    g.fillText(label[0],81,79,83);g.fillText(label[1],175,79,83);
     g.font='bold 45px sans-serif';
     g.fillText(cell===8?'ARRIVALS':'DEPARTURES',128,171,225);
     fill(15,223,226,12,lamps?'#a3772b':'#e5b246');
