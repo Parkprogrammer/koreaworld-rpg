@@ -107,6 +107,7 @@ npcNow = null; globalThis.__game.hour = 12;
   const cut = J.menu.hair[0][1], B = J.svcRegion.by, r = B['전남'][2] / B['서울'][2]; assert.match(J.menu.hair[0][0], /남자/); assert.ok(r > 1.1, '전남 이발은 서울보다 비쌈');
   const { svcRatio } = await import('../public/interact/city-interact.js');
   assert.equal(svcRatio(B, '전남', 'hair', '여자 커트'), B['전남'][3] / B['서울'][3]); assert.equal(svcRatio(B, '제주', 'laundry'), 13500 / 11692); assert.equal(svcRatio(B, '부산', 'stay'), 56000 / 53000);
+  assert.equal(svcRatio(B, '경기', 'jjim'), 10552 / 11000); assert.ok(J.svcRegion.kinds.includes('jjim'));
   assert.equal(svcRatio(B, '세종', 'hair'), null); assert.equal(svcRatio(B, '서울', 'bath'), null); assert.ok(Math.abs(svcRatio(B, '광주', 'kara') - Math.exp((Math.log(9200 / 11692) + Math.log(15200 / 13231) + Math.log(17800 / 24462) + Math.log(8100 / 11000)) / 4)) < 1e-12);
   const sp = await price('서울', 'hair', 'OO헤어'); assert.ok(sp[0].includes(cut.toLocaleString()), sp[0]);
   const jn = await price('전남', 'hair', 'OO헤어'); assert.ok(jn[0].includes((Math.round(cut * r / 100) * 100).toLocaleString()), jn[0] + ' ' + r);

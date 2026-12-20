@@ -8,6 +8,7 @@ import { treeSeason, seasonTint } from '../../src/season.js';
 import * as runtimeThree from '../../src/three-ns.js';
 import { ambRand, classWeight, createAmbientSim } from '../../public/npc/ambient-crowd.js';
 import * as land from '../../public/app-ext/north-land.js';
+import { shallows } from '../../public/dmz/heron.js';
 import { lookouts } from '../../public/app-ext/north-guide.js';
 import { verifyShelters } from './verify-stops.mjs';
 import { paintedCrossings } from '../../public/npc/crosswalk.js';
@@ -1073,6 +1074,13 @@ function checkSeasons(p,x,z,obj) {
         game.weather=before;
       }
     }
+    if(p.key==='reedGP'){
+      assert.ok(turf>0 && leaves>turf,'The wall vine needs its own seasonal range');
+      const shader={uniforms:{},vertexShader:THREE.ShaderLib.lambert.vertexShader};
+      obj.material.onBeforeCompile(shader);
+      assert.equal(shader.uniforms.kpFirstGrass.value,turf);
+      assert.equal(shader.uniforms.kpEndGrass.value,leaves);
+    }
     if(p.key==='namdae') {
       // Cell 10 holds the dressed blocks. In cell 9 only the ivy swatch
       // on the two portal faces should follow the seasonal colour.
@@ -1464,9 +1472,26 @@ for(const p of heritage) {
   }
   // From the end of the worn trail to each landing and back. In the
   // middle exhibit the path must also clear both leaves of the gate.
-  if(p.key==='reedGP')await crossSite(p,nearby,[
-    [-3.8,39.5,-.1],[-6.1,33.3,-.1],[-5.7,25.48,-.1],[-4.4,19,-.1],
-    [-2.12,14,-.1],[0,9.08,-.1],[0,5.8,-.1],[0,3.92,.56],[-.81,3.39,.56]]);
+  if(p.key==='reedGP'){
+    await crossSite(p,nearby,[
+      [-3.8,39.5,-.1],[-6.1,33.3,-.1],[-5.7,25.48,-.1],[-4.4,19,-.1],
+      [-2.12,14,-.1],[0,9.08,-.1],[0,5.8,-.1],[0,3.92,.56],[-.81,3.39,.56],
+      [-.81,1.98,.56],[-.81,-.9,.56],[.52,-.9,.56],[.52,.07,.56],[.52,1.92,.56]]);
+    // An open window offers a view of the summer pool but the sill,
+    // bench and sketch table are solid. Check the rendered near model.
+    for(const [u,v] of [[1.34,2.56],[-1.83,-1.08],[1.96,-.26]]){
+      const [x,z]=world(p,u,v);
+      assert(nearby.push({x,z},.35,p.y+1.06),'Missing reed room obstacle '+[u,v]);
+    }
+    obj.updateWorldMatrix(true,false);
+    const [a,b]=world(p,shallows.x,shallows.z);
+    for(const [u,v] of [[.52,.07],[.52,1.92]]){
+      const [x,z]=world(p,u,v),eye=new THREE.Vector3(x,p.y+2.18,z);
+      const delta=new THREE.Vector3(a-x,.55-2.18,b-z);
+      const ray=new THREE.Raycaster(eye,delta.clone().normalize(),0,delta.length());
+      assert.equal(ray.intersectObject(obj).length,0,'Obstructed view of shallows '+[u,v]);
+    }
+  }
   if(p.key==='hillGP')await crossSite(p,nearby,[
     [4.5,40,.53],[5.1,36.9,.30],[5.6,34.3,.11],[6.25,31,-.07],
     [5.8,27.7,-.1],[4.1,22.3,-.1],[2.39,17.8,-.1],[1.8,13.4,-.1],
