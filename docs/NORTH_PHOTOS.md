@@ -62,6 +62,10 @@ The Encyclopedia of Korean Culture gives a height of 60 m, a 50 by 36.1 m base, 
 
 The mapped main building and neighbouring parts anchor two rows of nine columns and a four-faced clock on a 41 m tower. Side, platform, rooftop and night views show the pediments, hall windows, steel canopy and station lettering. Step heights, rear doors, roof member spacing and light intensity are estimates.
 
+[2014년 역 앞](https://commons.wikimedia.org/?curid=31721114)과 [2018년 역 앞](https://commons.wikimedia.org/?curid=99548530)을 보고 초록 차체의 주황 띠, 흰 지붕등과 앞 범퍼를 그렸다. [고려항공 사무소 앞](https://commons.wikimedia.org/?curid=31720921)에서도 밝은 차체 옆면의 바둑판 무늬와 두 가지 색으로 칠한 택시를 함께 볼 수 있다. 차종, 글씨와 광장에 세운 세 대의 위치는 추정했다. 지도에서 승강장 위치를 확인하지 못해 보행로와 차도 사이를 골랐다.
+
+Views of the forecourt in 2014 and 2018 show the orange belt and front bumper on green cars with white roof signs. A street view outside the Air Koryo office also shows a pale checker cab alongside the two-tone cars. The body shapes, lettering and positions of the three parked cars are estimates. No mapped taxi rank was available here, so the cars occupy the space between the footpath and the road.
+
 ### 인민대학습당 / Grand People's Study House
 
 [한국민족문화대백과사전](https://encykorea.aks.ac.kr/Article/E0046889)에 기록된 길이 190.4m, 너비 150.8m, 높이 63.6m와 [건물 외곽](https://www.openstreetmap.org/way/594224301)을 기준으로 했다. [정면](https://commons.wikimedia.org/?curid=31660383), [분수공원 쪽](https://commons.wikimedia.org/?curid=42597235), [높은 시점](https://commons.wikimedia.org/?curid=131748949), [계단](https://commons.wikimedia.org/?curid=99516253), [현관과 익랑](https://commons.wikimedia.org/?curid=99516254), [야경](https://commons.wikimedia.org/?curid=57298542)에서 녹색 지붕의 단차, 주랑과 좌우 시계를 대조했다. 서쪽 출입구와 지붕 접합부, 계단 폭과 단차는 추정했다.
@@ -101,6 +105,13 @@ These additional Wikimedia Commons files informed garment shapes and colours. Th
 | 겨울 겉옷과 세운 옷깃 / Winter outerwear and standing collars | [1](https://commons.wikimedia.org/?curid=31632870), [2](https://commons.wikimedia.org/?curid=57298526), [3](https://commons.wikimedia.org/?curid=57298501) |
 | 재킷과 치마, 가방, 개성 거리 / Jackets, skirts, bags and Kaesong street clothing | [1](https://commons.wikimedia.org/?curid=21196557), [2](https://commons.wikimedia.org/?curid=10551414), [3](https://commons.wikimedia.org/?curid=12143770), [4](https://commons.wikimedia.org/?curid=21478502) |
 | 학생의 셔츠와 목수건 / School shirts and neckerchiefs | [1](https://commons.wikimedia.org/?curid=31723165), [2](https://commons.wikimedia.org/?curid=31723169), [3](https://commons.wikimedia.org/?curid=31723175) |
+
+<a id="conference-court"></a>
+### 판문점 회담장 사이 / Between the conference halls at Panmunjom
+
+[회담장 창에서 본 모습](https://commons.wikimedia.org/?curid=57298692)은 왼쪽이 남측이라고 설명한다. 짙은 자갈과 고운 흙의 경계, 벽을 따라 놓인 쇠살 배수 덮개, 밝은 기단과 높은 창을 살폈다. [다른 각도의 사진](https://commons.wikimedia.org/?curid=363770)에서 낮은 턱이 배수로 위를 가로지르는 모습과 콘크리트의 이음매를 확인했다. [건물 세 채를 함께 담은 사진](https://commons.wikimedia.org/?curid=57298622)과 [입구](https://commons.wikimedia.org/?curid=47410161)는 지붕의 골과 문 위 작은 차양을 그릴 때 참고했다. 사진을 게임에 넣지 않았다. 창의 수와 깊이, 자갈 분포, 건물 간격은 축약한 모형에 맞춘 추정이다.
+
+The [view from a conference room](https://commons.wikimedia.org/?curid=57298692) identifies the left side as South Korea. It shows gravel meeting fine earth, long metal grilles, a light plinth and a row of high windows. A [second angle](https://commons.wikimedia.org/?curid=363770) shows the concrete joints and how the sill crosses the grilles. The [three halls](https://commons.wikimedia.org/?curid=57298622) and [entrance](https://commons.wikimedia.org/?curid=47410161) informed the sheet roofing and the porch. The photos are references only. Window count and depth, gravel distribution and spacing between buildings are estimates for the compact model.
 
 <a id="dmz"></a>
 ### 비무장지대의 경관과 야생동물 / Landscapes and wildlife of the DMZ
@@ -180,3 +191,21 @@ The 2017 photograph outside the restaurant shows a white jacket, dark trousers, 
 | 신호봉을 들어 올린 자세 / Raised baton | [Commons 57298497](https://commons.wikimedia.org/?curid=57298497) |
 | 팔을 뻗은 자세 / Extended arm | [Commons 57298493](https://commons.wikimedia.org/?curid=57298493) |
 | 도로 가장자리 보도에서의 자세 / Posture on the pavement beside a road | [Commons 21298460](https://commons.wikimedia.org/?curid=21298460) |
+
+<a id="wonsan-fishing"></a>
+### 원산 방파제와 낚시 / Wonsan causeway and angling
+
+2015년 9월 사진에서 다리 너머 길은 양옆으로 난간이 이어지지 않는다. 하늘색 가로등, 낮은 턱, 물가의 돌, 낚싯대를 쥔 자세를 참고했다. 다리와 그 사이의 길은 [서쪽 다리](https://www.openstreetmap.org/way/148256117), [보행로](https://www.openstreetmap.org/way/300974596), [부두 외곽](https://www.openstreetmap.org/way/301136627), [동쪽 다리](https://www.openstreetmap.org/way/300974598)를 따랐다. 가로등 간격, 시멘트의 균열과 석축 아래 바위의 모양은 추정했다.
+
+The September 2015 photographs show a low, open edge beyond the suspension bridge. Pale blue lamps, rocks at the waterline and the angling poses informed the model. The west and east spans, footway and quay rim follow the four mapped ways linked above. The lamp spacing, cracks in the concrete and outlines of the rocks are estimates.
+
+| 관찰 항목 / Observation | 사진 / Photograph |
+| --- | --- |
+| 흰 모자와 검은 상의, 낮은 턱에 걸터앉은 자세, 붉은 손잡이 / Pale cap, dark jacket, seated posture and red grip | [Commons 75726614](https://commons.wikimedia.org/?curid=75726614) |
+| 보행로 가장자리의 가로등과 낮은 기단, 바다 앞에 선 사람 / Painted lamps, concrete feet and a person standing by the water | [Commons 75726620](https://commons.wikimedia.org/?curid=75726620) |
+| 등주가 이어지는 방향, 길과 물가의 높이 차 / Alignment of lamp columns and drop to the water | [Commons 75726618](https://commons.wikimedia.org/?curid=75726618) |
+| 현수교 양쪽과 물 위를 건너는 구간 / Approaches and suspended section over open water | [Commons 141027872](https://commons.wikimedia.org/?curid=141027872) |
+
+[원산 해안선](https://www.openstreetmap.org/way/22805141)과 [장덕도](https://www.openstreetmap.org/way/300974599) 사이에서 40m 격자 27곳의 높이가 주변 바다보다 높았다. [Sentinel-2 L2A의 2026년 5월 1일 분류](https://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2a-cogs/52/S/CJ/2026/5/S2B_52SCJ_20260501_0_L2A/SCL.tif)에서 각 격자 중심을 포함하는 20m 화소가 모두 물(분류 6)이었다. 길보다 큰 화소이므로 수면 판별에만 썼다. 이곳의 물을 게임의 공통 해수면으로 되돌리고 보행 높이는 별도로 유지했다. 조수와 실제 바닥 높이는 측정하지 않았다.
+
+Between the mainland and Jangdok, 27 samples of the 40 m elevation grid rose above the surrounding sea. The 20 m Sentinel-2 scene classification pixel at each centre was water (class 6) on 1 May 2026. These pixels exceed the width of the path. We used them to identify water and kept the mapped walk on a separate deck over the game's continuous sea plane. Tide and actual deck elevation were not measured.
