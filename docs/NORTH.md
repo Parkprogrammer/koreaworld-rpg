@@ -28,6 +28,14 @@ While in the North, open search (`/`), choose **3D gallery**, select a place and
 
 Trams in Pyongyang, Wonsan and Chongjin use track geometry and stops from ten directional OpenStreetMap route relations. Car bodies, frequency, speed and dwell time are visual estimates. Service availability and schedules are unverified.
 
+평양, 청진, 원산 전차의 대차는 노선과 가장 가까운 화면 속 선로의 중심에 놓인다. 정차 시각과 운행 거리는 원래 경로가 정한다. 포장된 곳은 침목을 드러내지 않고, 대략적인 노면 위에 두 레일을 놓는다. 터널 내부는 그리지 않는다.
+
+The bogies follow the nearest visible track centre in Pyongyang, Chongjin and Wonsan. The route itself sets service distance and stop times. On paved segments, the two rails sit just above the estimated road surface and the sleepers are hidden. Tunnel interiors are omitted.
+
+평양 전차가 정류장에 멈추면 오른쪽 출입문이 열린다. 창이 넓고 앞이 기울어진 차량은 양옆으로 미닫문을 밀고, 나머지는 문을 안으로 접는다. 긴 전차는 세 칸이 이어지고, 짧은 전차는 둥근 앞면과 나란히 달린 전조등이 보인다. 정차하는 14초 가운데 처음과 마지막 0.75초에는 문이 닫혀 있다. 동작 줄이기를 켜면 문은 계속 닫혀 있다. [사진과 추정 범위](NORTH_PHOTOS.md#streetcars)에는 도색과 문 위치의 근거를 정리했다. 외관만 구현해 승차할 수 없다.
+
+In Pyongyang, watch the right-hand doors at a stop. The sloping cab with wide windows has sliding pairs. The other cars have folding leaves. Long cars have three sections. Short cars have rounded cabs with twin headlights. The doors stay latched for the first and last 0.75 seconds of the estimated 14 second stop, and at all times with reduced motion. See the [photos and estimates](NORTH_PHOTOS.md#streetcars) for the livery and door positions. The models are exteriors without boarding.
+
 **보통강 만수교** 부근에서 평양 8번 무궤도전차가 다닌다. 황금벌과 개선문 사이의 [한 방향](https://www.openstreetmap.org/relation/11304313)과 [반대 방향](https://www.openstreetmap.org/relation/11375858)에 표시된 16개 정차 지점과 전차선이 있는 도로를 따랐다. [2019년 사진](https://commons.wikimedia.org/?curid=141031332)을 참고했다. 두 집전봉은 각각 전선을 따라가고, 급커브에서는 앞바퀴가 서로 다른 각도로 돌아간다. 노선 근처에 가야 차량과 전선이 로드된다. 차종과 배차, 정차 시간, 전선의 위치와 지주 높이는 추정이다. 탑승 기능은 없다.
 
 Near **Mansu Bridge over the Pothong River**, look for route 8 between Hwanggumbol and Kaeson. It follows wired roads and 16 stops in the two mapped directions. Each trolley pole tracks a separate conductor. The two front wheels steer through different angles at the terminals. Cars and wires load only near the route. The exterior draws on a 2019 photograph. The vehicle type in service, frequency, dwell time, wire alignment and support heights are inferred. The vehicles are scenery and cannot be boarded.
@@ -393,6 +401,8 @@ node "$tools/okryu-signal.mjs"
 node "$tools/shore-fishing.mjs"
 node "$tools/fair-stall.mjs"
 python "$tools/transit.py"
+# 새 전차는 tram-cars.bin을 사용한다. cars.bin은 이전 탭용이다.
+# New game sessions use tram-cars.bin. Keep cars.bin for older open tabs.
 node "$tools/transit-models.mjs"
 node "$tools/trolley-model.mjs"
 node "$tools/trolley-profile.mjs"
