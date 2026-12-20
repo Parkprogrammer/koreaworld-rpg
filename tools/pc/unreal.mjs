@@ -11,6 +11,7 @@ import { inspect } from './catalog.mjs';
 import { stageScene } from './stage.mjs';
 import { texturePack } from './ue-textures.mjs';
 import { writeCurrents } from './current.mjs';
+import { cookSkips } from './skip-table.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
@@ -155,6 +156,9 @@ export async function exportUnreal(out, art = JSON.parse(readFileSync(new URL('u
     }
     product.groups.push({ id, category: id === manifest.light ? 'studio' : 'prop', variants });
   }
+  const skips = cookSkips(product.metadata.shore);
+  product.skipTable = sha(skips);
+  writeFileSync(join(pack, 'Skips.kws'), skips);
   writeFileSync(join(pack, 'World.json'), JSON.stringify(product));
   console.log('UE editor input:', product.groups.length, 'groups,', count, 'parts,', triangles, 'source triangles');
   return product;

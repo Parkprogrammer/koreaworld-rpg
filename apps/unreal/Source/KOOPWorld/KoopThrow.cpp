@@ -1,15 +1,15 @@
 #include "KoopGameMode.h"
 #include "KoopArc.h"
-#include "Async/Async.h"
+#include "KoopSkips.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Dom/JsonObject.h"
 #include "Engine/StaticMesh.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PawnMovementComponent.h"
-#include "HAL/PlatformProcess.h"
 #include "HAL/PlatformTime.h"
 #include "Materials/MaterialInstanceDynamic.h"
-#include "Serialization/JsonSerializer.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
 
 namespace
 {
@@ -25,8 +25,13 @@ bool AKoopController::PrepareShore()
     const auto Data = Document->GetObjectField(TEXT("metadata"))->GetObjectField(TEXT("shore"));
     Shore = PositionCm(Data->GetArrayField(TEXT("origin")), 0);
     Aim = PositionCm(Data->GetArrayField(TEXT("direction")), 0).GetSafeNormal();
-    Period = Data->GetNumberField(TEXT("period"));
     WindLimit = Data->GetNumberField(TEXT("limit"));
+    const auto Path = FPaths::Combine(FPaths::ProjectContentDir(), TEXT("KOOP/Runtime/Skips.kws"));
+    KoopSkips::Result First{};
+    if (!FFileHelper::LoadFileToArray(SkipTable, *Path) ||
+        WindLimit * 1000. != KoopSkips::Samples-1 ||
+        !KoopSkips::Resolve(SkipTable.GetData(), SkipTable.Num(), 0, 0, false, 0, 0, First))
+        return false;
     UStaticMesh* Sphere = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere"));
     if (!Sphere) return false;
     for (int32 I = 0; I < 2; ++I)
@@ -74,7 +79,7 @@ void AKoopController::UpdateRipples()
 
 void AKoopController::Toss(bool bReplay)
 {
-    if (!bShore || ThrowEntry.IsEmpty() || bThrowPending || Flight >= 0) return;
+    if (!bShore || SkipTable.IsEmpty() || Flight >= 0) return;
     if (bReplay)
     {
         if (!Contacts.IsEmpty()) { Wind = -1.; Flight = 0.; }
@@ -88,53 +93,26 @@ void AKoopController::Toss(bool bReplay)
     }
     const int32 Millis = FMath::RoundToInt((Now - Wind) * 1000.);
     Wind = -1.;
-    bThrowPending = true;
-    const FString Args = FString::Printf(TEXT("\"%s\" %d %d %d %d"), *ThrowEntry, Millis,
-        FMath::RandRange(0, 999999), Best, Throws);
-    const TWeakObjectPtr<AKoopController> Weak(this);
-    Async(EAsyncExecution::ThreadPool, [Weak, Runtime = LocalRuntime, Args]()
-    {
-        int32 Code = -1;
-        FString Result, Errors;
-        if (!FPlatformProcess::ExecProcess(*Runtime, *Args, &Code, &Result, &Errors) || Code != 0)
-            Result.Empty();
-        AsyncTask(ENamedThreads::GameThread, [Weak, Text = MoveTemp(Result)]()
-        {
-            if (Weak.IsValid()) Weak->FinishThrow(Text);
-        });
-    });
-}
-
-void AKoopController::FinishThrow(const FString& Text)
-{
-    bThrowPending = false;
-    TSharedPtr<FJsonObject> Reply;
-    if (Text.Len() > 32768 || !FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Text), Reply) ||
-        !Reply || Reply->GetStringField(TEXT("place")) != TEXT("seoul") ||
-        Reply->GetIntegerField(TEXT("throws")) != Throws + 1 || Reply->GetIntegerField(TEXT("prev")) != Best ||
-        !Reply->HasTypedField<EJson::Array>(TEXT("points")))
+    // This practice scene has calm water. The pack also includes rough-water
+    // outcomes for future shared weather inputs. A replay never rolls again.
+    const int32 Draw = FMath::RandRange(0, KoopSkips::Rolls-1);
+    KoopSkips::Result Shot{};
+    if (!KoopSkips::Resolve(SkipTable.GetData(), SkipTable.Num(), Millis, Draw, false, Best, Throws, Shot))
     {
         Notice = bEnglish ? TEXT("Throw unavailable") : TEXT("돌을 던질 수 없습니다");
         NoticeTime = 3;
         RefreshText();
         return;
     }
-    const auto& Points = Reply->GetArrayField(TEXT("points"));
-    const int32 Skips = Reply->GetIntegerField(TEXT("n"));
-    if (Skips < 0 || Skips > 12 || Points.Num() != Skips + 2) return;
-    TArray<FVector4> Next;
-    for (const auto& Point : Points)
+    Contacts.Reset(Shot.Count + 2);
+    for (int32 I = 0; I < Shot.Count + 2; ++I)
     {
-        const auto& Row = Point->AsArray();
-        if (Row.Num() != 4) return;
-        const double T = Row[0]->AsNumber();
-        if (Next.IsEmpty() ? T != 0 : T <= Next.Last().W) return;
-        Next.Emplace(PositionCm(Row, 1), T);
+        const auto& P = Shot.Points[I];
+        Contacts.Emplace(FVector(-P.South, P.East, P.Up)*100., P.Time);
     }
-    Contacts = MoveTemp(Next);
-    Best = Reply->GetIntegerField(TEXT("best"));
-    Throws = Reply->GetIntegerField(TEXT("throws"));
-    Gravity = Reply->GetNumberField(TEXT("gravity")) * 100.;
+    Best = Shot.Best;
+    Throws = Shot.Throws;
+    Gravity = Shot.Gravity * 100.;
     if (bShore) Flight = 0.;
     RefreshText();
 }

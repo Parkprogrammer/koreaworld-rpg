@@ -68,13 +68,12 @@ private:
     FString Notice;
     FString LocalRuntime;
     FString LocalEntry;
-    FString ThrowEntry;
+    TArray<uint8> SkipTable;
     TArray<FVector4> Contacts;
     FVector Focus = FVector::ZeroVector;
     FVector Shore = FVector::ZeroVector;
     FVector Aim = FVector::ForwardVector;
     double Gravity = 981.;
-    double Period = 1.2;
     double WindLimit = 6.;
     double Wind = -1.;
     double Flight = -1.;
@@ -82,7 +81,6 @@ private:
     int32 Best = 0;
     int32 Throws = 0;
     bool bShore = false;
-    bool bThrowPending = false;
     TMap<FString, FKoopModelLevels> Levels;
     FVector LastEye = FVector::ZeroVector;
     FString LampTier;
@@ -123,7 +121,6 @@ private:
     void ResetThrow();
     void UpdateRipples();
     void Toss(bool bReplay);
-    void FinishThrow(const FString& Text);
     void FollowThrow(float DeltaSeconds);
     void SetupLighting();
     void UpdateView();

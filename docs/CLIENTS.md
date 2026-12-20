@@ -12,6 +12,8 @@
 
 ### 기능을 추가하는 사람의 판단 기준
 
+**전환 대상은 게임 전체다.** 번동 한 구역은 같은 입력을 비교할 고정 시험 장소다. 서울과 다른 지역, 이동 수단, 시민 생활, 경제와 행정, 집과 소지품, 관계, 여행과 도전, 온라인 기능을 모두 전환 대상에 둔다. 장소 한 곳이나 미니게임 하나가 작동해도 전체 기능 호환으로 집계하지 않는다. 기능마다 원래 규칙과 필요한 데이터, 저장 소유자, 실제로 동작하는 클라이언트를 구분해 확인한다.
+
 | 변경 | 공통으로 구현할 것 | 판마다 자유롭게 만들 것 |
 |---|---|---|
 | 상점 문을 연다 | 영업시간, 출입 가능 여부, 좌표, 재고, 가격, 결제와 영수증 | 웹의 짧은 메뉴, PC의 실제 문과 진열대, 계산 애니메이션 |
@@ -65,6 +67,8 @@ A citizen crosses the Ui stream for lunch in Beon-dong. Follow them on a phone m
 **Current scope.** The [existing desktop shell](../apps/README.md) runs the web client. The [Godot preview](../tools/pc/README.md) loads Beon, compares models, exchanges locations and supports day and wage experiments. The [Unreal 5 project](../apps/unreal/README.md) is source to build and validate with a local engine. The [tools](#tools) stage one scene and reuse the original JS rules for citizens and the national economy. The web game exports journey stamps. A developer tool can also stage separately supplied [offline body records](#life). Full saves, real-time synchronization, purchases, driving and Steam release are milestones below.
 
 ### Decide where a change belongs
+
+**The whole game is in scope.** Beon is a repeatable test location. Track Seoul and other regions, transport, daily life, the economy and government, homes and inventory, relationships, travel and challenges, and online services. For each feature identify its original rules, data, save owner and working clients. One working scene or activity does not establish game-wide support.
 
 | Change | Shared rules and data | Independent presentation |
 |---|---|---|

@@ -134,13 +134,19 @@ def build_tools(root):
             batch / ("RunUAT.bat" if SYSTEM == "Windows" else "RunUAT.sh"))
 
 
+def has_rule(pack, name):
+    # A custom --scene can supply data, never an adjacent program to execute.
+    return (pack.resolve() == INPUT.resolve() and
+            (INPUT.parent / "simulation/tools/pc" / name).is_file())
+
+
 def diagnose(root, pack, profile):
     version = engine_version(root) if root else None
     builder, automation = build_tools(root) if root and TARGET else (None, None)
     info = {**hardware(), "unreal": version, "sceneReady": (pack / "World.json").is_file(),
             "profile": profile, "builder": bool(builder and builder.is_file()),
             "packager": bool(automation and automation.is_file()),
-            "rules": (pack.parent / "simulation/tools/pc/day.mjs").is_file()}
+            "rules": has_rule(pack, "day.mjs")}
     notes = []
     if not info["sceneReady"]:
         notes.append("Run npm run pc:unreal in the checkout or extract the complete project.")
@@ -204,6 +210,9 @@ def check_water(payload, nv, seams):
 
 def check_pack(directory):
     data = json.loads((directory / "World.json").read_bytes())
+    skips = (directory / "Skips.kws").read_bytes()
+    ensure(hashlib.sha256(skips).hexdigest() == data["skipTable"] and skips[:4] == b"KWS1",
+           "Incorrect or stale stone table")
     ensure(data["schema"] == 1 and data["world"] == "seoulworld-rpg", "Unknown scene")
     ensure(data["unit"] == "cm" and data["coordinates"] == ["north", "east", "up"], "Incorrect axes")
     shore = data["metadata"]["shore"]
@@ -289,13 +298,21 @@ def check_reader(meshes):
         return
     with tempfile.TemporaryDirectory() as work:
         exe = Path(work) / ("check.exe" if SYSTEM == "Windows" else "check")
-        for name in ("overlay", "check"):
+        root = meshes[0].parents[1]
+        for name in ("overlay", "skips", "check"):
             subprocess.run([compiler, "-std=c++17", "-O2", str(PROJECT / "BuildTools" / (name + ".cpp")),
                             "-o", str(exe)], check=True)
             if name == "overlay":
                 subprocess.run([str(exe)], check=True)
+            if name == "skips":
+                if shutil.which("node") and has_rule(root, "stone.mjs"):
+                    shots = Path(work) / "cases.bin"
+                    subprocess.run([str(exe), str(shots)], cwd=root, check=True)
+                    subprocess.run(["node", str(PROJECT / "BuildTools/skips.mjs"), str(shots)], cwd=root, check=True)
+                else:
+                    subprocess.run([str(exe)], cwd=root, check=True)
+                    print("No bundled JS runtime or rules. Skipped the independent JavaScript comparison.")
         # Send only verified local names. A large pack can exceed Win32's command length.
-        root = meshes[0].parents[1]
         names = "\n".join(f.relative_to(root).as_posix() for f in meshes)
         subprocess.run([str(exe)], cwd=root, input=names, text=True, check=True)
 
@@ -386,7 +403,7 @@ def main():
     env = os.environ.copy()
     env["KOOP_SCENE"] = str(pack)
     js = pack.parent / "simulation/tools/pc/day.mjs"
-    if js.is_file() and shutil.which("node"):
+    if has_rule(pack, "day.mjs") and shutil.which("node"):
         env.update(KOOP_NODE=shutil.which("node"), KOOP_DAY_SCRIPT=str(js))
     else:
         env.pop("KOOP_DAY_SCRIPT", None)
@@ -427,6 +444,9 @@ def main():
         runtime = PROJECT / "Content/KOOP/Runtime/World.json"
         ensure(runtime.is_file() and runtime.read_bytes() == (pack / "World.json").read_bytes(),
                "Run bake first for this revision")
+        table = runtime.with_name("Skips.kws")
+        ensure(table.is_file() and table.read_bytes() == (pack / table.name).read_bytes(),
+               "Run bake to stage the matching stone table")
     if evaluate or args.action in ("all", "smoke"):
         editor("smoke", "-game", "-KoopVerify", "-unattended", *preview)
     if args.action == "play":

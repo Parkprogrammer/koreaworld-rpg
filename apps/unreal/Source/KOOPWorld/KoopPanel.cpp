@@ -1,4 +1,5 @@
 #include "KoopGameMode.h"
+#include "KoopSkips.h"
 #include "KoopOverlay.h"
 
 #include "Brushes/SlateRoundedBoxBrush.h"
@@ -316,7 +317,7 @@ void AKoopController::RefreshText()
     View.Playing = bPlaying;
     View.Alternative = bAlternative;
     View.Local = !LocalRuntime.IsEmpty();
-    View.CanThrow = !ThrowEntry.IsEmpty();
+    View.CanThrow = !SkipTable.IsEmpty();
     View.Computing = bBusy;
     View.Day = Day;
     View.Slot = Slot;
@@ -329,7 +330,6 @@ void AKoopController::RefreshText()
     if (bStudio) View.Tier = Utf8((bEntrance ? EntranceTier : LampTier).ToUpper());
     else if (bShore && View.CanThrow)
     {
-        View.Pending = bThrowPending;
         View.Flying = Flight >= 0;
         View.Winding = Wind >= 0;
         View.Throws = Throws;
@@ -343,8 +343,10 @@ void AKoopController::RefreshText()
         }
         if (View.Winding)
         {
-            const double Cycle = FMath::Fmod((FPlatformTime::Seconds()-Wind) / Period, 1.);
-            View.Meter = float(1.-FMath::Abs(2.*Cycle-1.));
+            const int32 Millis = FMath::RoundToInt((FPlatformTime::Seconds()-Wind)*1000.);
+            KoopSkips::Result Meter{};
+            if (KoopSkips::Resolve(SkipTable.GetData(), SkipTable.Num(), Millis, 0, false, 0, 0, Meter))
+                View.Meter = float(Meter.Power);
         }
     }
     else

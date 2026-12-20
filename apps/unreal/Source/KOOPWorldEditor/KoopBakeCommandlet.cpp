@@ -1,5 +1,6 @@
 #include "KoopBakeCommandlet.h"
 #include "KoopMaterials.h"
+#include "KoopSkips.h"
 #include "KwmReader.h"
 #include "KwtReader.h"
 #include "Engine/Texture2D.h"
@@ -239,6 +240,10 @@ int32 UKoopBakeCommandlet::Main(const FString& Params)
     FAssetCompilingManager::Get().FinishAllCompilation();
     const FString Runtime = FPaths::Combine(FPaths::ProjectContentDir(), TEXT("KOOP/Runtime"));
     if (!IFileManager::Get().MakeDirectory(*Runtime, true)) return 3;
+    TArray<uint8> Skips;
+    if (!FFileHelper::LoadFileToArray(Skips, *FPaths::Combine(Source, TEXT("Skips.kws"))) ||
+        !KoopSkips::Valid(Skips.GetData(), Skips.Num()) ||
+        !FFileHelper::SaveArrayToFile(Skips, *FPaths::Combine(Runtime, TEXT("Skips.kws")))) return 3;
     if (!Count || !FFileHelper::SaveStringToFile(Text, *FPaths::Combine(Runtime, TEXT("World.json")),
         FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM)) return 3;
     UE_LOG(LogTemp, Display, TEXT("KOOP_BAKE_OK parts=%d"), Count);

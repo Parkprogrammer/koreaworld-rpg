@@ -107,11 +107,12 @@ def unreal(arc):
         arc.add(source, name)
     for sub in ("BuildTools", "Source", "Config"):
         for file in sorted((source / sub).rglob("*")):
-            if file.suffix in {".h", ".cpp", ".cs", ".py", ".ini"}:
+            if file.suffix in {".h", ".cpp", ".cs", ".py", ".ini"} or file.name == "skips.mjs":
                 arc.add(source, file.relative_to(source).as_posix())
     pack = OUT / "pc-ue"
     arc.add(pack, "Unreal/World.json", "Inputs/Unreal/World.json")
     world = json.loads((pack / "Unreal/World.json").read_bytes())
+    arc.add(pack, "Unreal/Skips.kws", "Inputs/Unreal/Skips.kws", expected=world["skipTable"])
     for group in world["groups"]:
         for variant in group["variants"]:
             for part in variant["parts"]:

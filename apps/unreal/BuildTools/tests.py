@@ -153,6 +153,15 @@ class LocalTools(unittest.TestCase):
             self.assertNotIn(str(self.path), str(result))
             self.assertIsNone(prepare.diagnose(None, self.path, "mini")["unreal"])
 
+    def test_custom_scene_is_data_only(self):
+        script = self.path / "simulation/tools/pc/day.mjs"
+        script.parent.mkdir(parents=True)
+        script.write_text("throw Error('never run from custom data')")
+        self.assertFalse(prepare.has_rule(self.path / "Unreal", "day.mjs"))
+        with patch.object(prepare, "INPUT", self.path / "Unreal"):
+            self.assertTrue(prepare.has_rule(self.path / "Unreal", "day.mjs"))
+            self.assertFalse(prepare.has_rule(self.path / "Unreal", "stone.mjs"))
+
     def test_stale_log(self):
         # A no-op editor cannot reuse success from a preceding run.
         pack = self.path / "Inputs/Unreal"

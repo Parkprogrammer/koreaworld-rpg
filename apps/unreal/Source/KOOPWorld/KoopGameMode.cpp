@@ -151,11 +151,6 @@ bool AKoopController::LoadWorld()
     LocalEntry = FPlatformMisc::GetEnvironmentVariable(TEXT("KOOP_DAY_SCRIPT"));
     if (FPaths::IsRelative(LocalEntry) || FPaths::IsRelative(LocalRuntime) ||
         !FPaths::FileExists(LocalEntry) || !FPaths::FileExists(LocalRuntime)) LocalRuntime.Empty();
-    if (!LocalRuntime.IsEmpty())
-    {
-        const auto Script = FPaths::Combine(FPaths::GetPath(LocalEntry), TEXT("throw.mjs"));
-        if (FPaths::FileExists(Script)) ThrowEntry = Script;
-    }
 #endif
     return DrawGroups(false);
 }
@@ -554,7 +549,8 @@ void AKoopController::RunChecks()
         if (CheckedFrames == 24) { bStudio = false; ToggleModels(); Slot = 37; Day = 1; ResetView(); TimeChange(); }
         if (CheckedFrames == 36)
         {
-            if (!GetPawn() || !PlacedCount || !Studio.Num() || !City.Num() || LampTier.IsEmpty() || EntranceTier.IsEmpty())
+            if (!GetPawn() || !PlacedCount || !Studio.Num() || !City.Num() ||
+                LampTier.IsEmpty() || EntranceTier.IsEmpty() || !PrepareShore())
             {
                 Fail(TEXT("Missing scene components"));
                 return;

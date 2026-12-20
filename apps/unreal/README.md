@@ -49,7 +49,7 @@ python3 BuildTools/prepare.py evaluate --profile mini
 
 상단에서 도시 탐사, 시민과 경제, 강변, 모델 비교를 선택한다. 마우스 드래그는 회전, 휠은 확대, WASD는 이동, Q와 E는 높이, R은 시점 복원이다. 1은 도시, 2는 보행등, 3은 공동현관, 4는 강변이다. M은 기본 모델과 설치한 상세 모델 비교, C는 주변 구역 전환이다. Ctrl+C와 Ctrl+V로 웹 위치 링크의 좌표만 주고받는다.
 
-아래 시간 막대를 드래그하거나 P와 좌우 방향키로 30분씩 이동한다. H는 평일과 공휴일, V는 임금 가정, Tab은 시민 패널 열기와 다음 시민이다. B와 N으로 날짜, -와 +로 임금을 조절하고 Enter로 새 하루를 계산한다. L은 언어, F1은 패널 숨김과 복원이다. 로컬 Node가 있으면 강변에서 Space 또는 K로 힘을 모으고 다시 눌러 던진다. J로 마지막 던지기를 다시 본다. 기록은 현재 실행 중에만 남는다.
+아래 시간 막대를 드래그하거나 P와 좌우 방향키로 30분씩 이동한다. H는 평일과 공휴일, V는 임금 가정, Tab은 시민 패널 열기와 다음 시민이다. B와 N으로 날짜, -와 +로 임금을 조절하고 Enter로 새 하루를 계산한다. L은 언어, F1은 패널 숨김과 복원이다. 강변에서 Space 또는 K로 힘을 모으고 다시 눌러 던진다. J로 마지막 던지기를 다시 본다. 기록은 현재 실행 중에만 남는다. 웹의 판정 결과를 1밀리초 단위로 묶어 PC 전용 파일에 저장하므로 이 연습은 Node 없이도 실행한다. 검증 시 Node와 C++가 있으면 모든 점수 구간의 양 끝에서 웹과 대조한다.
 
 ### 화면, 성능과 패키지
 
@@ -97,7 +97,7 @@ Run from the extracted project with a licensed editor installed. The command che
 
 Use the top bar to explore, select a resident, visit the shore or inspect a model. Drag to look or orbit, use the wheel to zoom, WASD to move, Q/E for height, and R to reset. Keys 1 through 4 select city, light, entrance and shore. M switches detail and C toggles the surroundings. Ctrl+C and Ctrl+V exchange location coordinates via a web link.
 
-Drag the timeline or use P and the arrow keys. H changes the day sample, V toggles the wage scenario and Tab opens the resident panel or selects the next person. With Node 22.23.3 on PATH, B and N change the date, minus and plus adjust the wage, and Enter computes a day. At the shore, press Space or K twice to charge and release, J to replay. Scores remain local to this session. Without Node, two sample days remain available. L switches languages and F1 toggles the panels.
+Drag the timeline or use P and the arrow keys. H changes the day sample, V toggles the wage scenario and Tab opens the resident panel or selects the next person. With Node 22.23.3 on PATH, B and N change the date, minus and plus adjust the wage, and Enter computes a day. At the shore, press Space or K twice to charge and release, J to replay. Scores remain local to this session. Without Node, two sample days and the shore practice remain available. The PC pack stores the web results at integer milliseconds. With C++ and Node, verify compares both ends of every scoring interval against the original rules. L switches languages and F1 toggles the panels.
 
 ### Rendering, measurements and packaging
 
