@@ -770,7 +770,7 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
     else if (ev?.type === 'fly') { pgDraw(ev.flock, now); pgFly(); }
     else if (ev?.type === 'gather') {
       pgDraw(ev.flock, now);
-      if (ev.first) { const pay = () => { toast?.(`🕊️ ${c?.name || ev.flock.city} 비둘기들이 곁에 모였어요 (비둘기 도시 ${ev.n}곳) +${PIGEON_XP} XP`); try { reward?.(PIGEON_XP, 0); } catch {} }; if (jumpHeld(x, z)) held.push(pay); else pay(); save(); }
+      if (ev.first) { const r = { xp: PIGEON_XP, won: 0, msg: `🕊️ ${c?.name || ev.flock.city} 비둘기들이 곁에 모였어요 (비둘기 도시 ${ev.n}곳) +${PIGEON_XP} XP` }; if (jumpHeld(x, z)) holdPay(r); else payHeld(r); save(); }
     }
     return ev;
   }
@@ -3355,15 +3355,28 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
   };
 
   // 22차 비평: 검색 순간이동 한 번에 첫 도착 도장 +120 XP, 기념품, 비둘기 +10 XP가 한꺼번에 들어왔다. 순간이동으로 내린 뒤에는
-  //   그 자리에서 100 m를 걷거나 1분을 머물러야 받는다 (도장은 바로 찍히고 보상만 기다림). 걸어서, 차로, 기차로 들어오면 예전처럼 바로
+  //   그 자리에서 100 m를 걷거나 1분을 머물러야 받는다 (도장은 바로 찍히고 보상만 기다림). 걸어서, 차로, 기차로 들어오면 예전처럼 바로.
+  //   기차 여행도 순간이동(st.tpFrom)이라, 검색 순간이동(app-ext/search.js 가 teleport 바로 앞에 찍는 st.tpSearch)만 골라 기다리게 한다.
+  //   기다리는 보상은 자료로 따로 저장(HELD_KEY): 1분 안에 게임을 꺼도 다음에 켜면 받는다 (첫 도착은 다시 얻을 수 없어서)
   let jumpAt = null;
-  const held = [], HOLD_M = 100, HOLD_MS = 6e4;
+  const HOLD_M = 100, HOLD_MS = 6e4, HELD_KEY = STORE_KEY + ':held';
+  const held = (() => { try { const a = JSON.parse(globalThis.localStorage?.getItem(HELD_KEY) || '[]'); return Array.isArray(a) ? a.filter(r => r && Number.isFinite(r.xp)) : []; } catch { return []; } })();
+  const keepHeld = () => { try { globalThis.localStorage?.setItem(HELD_KEY, JSON.stringify(held)); } catch {} };
+  const holdPay = r => { held.push(r); keepHeld(); };
   function jumpHeld(x, z) {
-    const tp = G?.st?.tpFrom;
-    if (tp && tp !== jumpAt?.tp && !(tp[2] < performance.now() - 5e3)) jumpAt = { tp, x, z };
+    const tp = G?.st?.tpFrom, ts = G?.st?.tpSearch;
+    if (tp && tp !== jumpAt?.tp && !(tp[2] < performance.now() - 5e3)) jumpAt = ts <= tp[2] + 50 && tp[2] - ts < 3e4 ? { tp, x, z } : null; // 검색 뒤 국경 넘기 등으로 늦어도 30초 안
     return !!jumpAt && performance.now() - jumpAt.tp[2] < HOLD_MS && Math.hypot(x - jumpAt.x, z - jumpAt.z) < HOLD_M;
   }
-  const flushHeld = (x, z) => { if (held.length && !jumpHeld(x, z)) for (const f of held.splice(0)) { try { f(); } catch {} } };
+  // r: { xp, won, msg 알림, gift 기념품 도시 id }. 목록을 먼저 비우고 저장한 뒤 준다(두 번 주지 않게)
+  function payHeld(r) {
+    const g = r.gift ? souv.grant(r.gift) : null;
+    if (r.msg) toast?.(r.msg);
+    if (g) setTimeout(() => toast?.(`🎁 기념품: ${g.icon} ${g.name}`), 2200);
+    if (r.xp || r.won) try { reward?.(r.xp, r.won || 0); } catch {}
+    if (r.gift) save();
+  }
+  const flushHeld = (x, z) => { if (held.length && !jumpHeld(x, z)) { const list = held.splice(0); keepHeld(); for (const r of list) { try { payHeld(r); } catch {} } } };
   function tick(x, z) {
     lastX = x; lastZ = z;
     flushHeld(x, z);
@@ -3386,16 +3399,7 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
     const gift = ev.first && ev.arrive && !hold ? souv.grant(ev.arrive.id) : null;
     const fe = ev.arrive ? festFor(ev.arrive.id) : null;
     if (ev.arrive) banner(ev.arrive, ev.first, [...ev.found, ...ev.foodFound], xp - nC * R.complete[0] - nFC * R.foodComplete[0], gift, fe, hold);
-    if (hold) {
-      const nth = core.stampCount();
-      held.push(() => {
-        const g = souv.grant(ac.id);
-        toast?.(`🎫 ${ac.name} 첫 도착 도장 (도시 ${nth}곳째) +${R.arrive[0]} XP`);
-        if (g) setTimeout(() => toast?.(`🎁 기념품: ${g.icon} ${g.name}`), 2200);
-        try { reward?.(R.arrive[0], R.arrive[1]); } catch {}
-        save();
-      });
-    }
+    if (hold) holdPay({ xp: R.arrive[0], won: R.arrive[1], gift: ac.id, msg: `🎫 ${ac.name} 첫 도착 도장 (도시 ${core.stampCount()}곳째) +${R.arrive[0]} XP` });
     if (quiz && c && c.id !== quiz.city) closeQuiz(); // 21차 비평: 부산에서 제주로 옮겨도 '부산 퀴즈'가 남았다
     if (ev.arrive) { cineArrive(ev.arrive); queueQuiz(ev.arrive); }
     else {
@@ -3405,8 +3409,8 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
     if (ev.complete) setTimeout(() => toast?.(`🏅 ${ev.complete.name} 도장 완성! (완성 도시 ${core.completeCount()}곳) +${R.complete[0]} XP`), 1900);
     // 맛 지도 완성: 소개 글을 읽을 수 있게 배너로 (도장 완성 알림 뒤)
     if (ev.foodComplete) { const fc = ev.foodComplete; setTimeout(() => show(`<div class="cb-sub">${fc.full}</div><div class="cb-name">🍲 ${fc.name} 맛 지도 완성</div><div class="cb-line"></div><div class="cb-meta">+${R.foodComplete[0]} XP, ${R.foodComplete[1].toLocaleString()}원 (완성 ${core.foodCompleteCount()}곳)</div><div class="cb-blurb">${fc.blurb[0]}</div>`), ev.complete ? 3800 : 1900); }
-    const xp0 = xp - (hold ? R.arrive[0] : 0), won0 = won - (hold ? R.arrive[1] : 0), payNow = () => { try { reward?.(xp0, won0); } catch {} };
-    if (xp0) { if (jumpHeld(x, z)) held.push(payNow); else payNow(); } // 내린 자리에서 찾은 곳의 XP도 걷거나 머문 뒤에
+    const xp0 = xp - (hold ? R.arrive[0] : 0), won0 = won - (hold ? R.arrive[1] : 0);
+    if (xp0) { if (jumpHeld(x, z)) holdPay({ xp: xp0, won: won0 }); else try { reward?.(xp0, won0); } catch {} } // 내린 자리에서 찾은 곳의 XP도 걷거나 머문 뒤에
     if (ev.first || nS || nF) save();
     const nx = mealStop ? { spot: mealStop, d: Math.hypot(mealStop.x - x, mealStop.z - z) } : core.nextSpot(x, z);
     hintV = nx && { name: nx.spot.name + ' ✨', d: nx.d };
