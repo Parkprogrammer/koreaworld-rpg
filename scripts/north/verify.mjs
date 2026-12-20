@@ -2639,6 +2639,26 @@ await verifyTrolley(local,scene,collider,JSON.parse(inflate('trolley')),requests
   const {createRailways}=await import('../../public/props-ext/railways.js');
   const p=sites.station,[x,z]=world(p,-52,0);
   await local.prime(x,z,collider);
+  const arrivals=()=>scene.children.filter(o=>o.name==='KP platform passenger');
+  const visits=()=>requests.filter(v=>v==='north/stop-passengers.bin').length;
+  const initial=visits();
+  local.update(p,new Map(),collider);
+  assert.equal(visits(),initial);
+  displayHour=22;
+  local.update({x,z},new Map(),collider);
+  assert.equal(visits(),initial);
+  displayHour=12;
+  for(let j=0;j<75&&!arrivals().length;j++){
+    local.update({x,z},new Map(),collider);
+    await new Promise(done=>setTimeout(done,8));
+  }
+  assert.equal(visits(),initial+1);
+  assert.equal(arrivals().length,8);
+  for(const {position:q} of arrivals())assert.equal(q.y,local.deck(q.x,q.z));
+  displayHour=22;
+  local.update({x,z},new Map(),collider);
+  assert.equal(arrivals().length,0);
+  displayHour=12;
   local.update({x,z},new Map(),collider);
   const platform=local.deck(x,z);
   assert.ok(Math.abs(platform-p.y-1.028)<.004);

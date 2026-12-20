@@ -834,7 +834,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
   const cycleCells=new Set(meta.cycleCells);
   // These vignettes use independent requests. Traversing the rest of the
   // city should never allocate their meshes or keep an old collider alive.
-  function streetFigure(key,offset,moduleName,fileName,make,open,close,dry,sharedFile){
+  function streetFigure(key,offset,moduleName,fileName,make,open,close,dry,sharedFile,enter=95,leave=126){
     const site=sites.find(p=>p.key===key);
     if(!site || !scene || !loadHeritage)return;
     const [x,z,spot]=offset(site);
@@ -849,7 +849,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
     function watch(pos,light,collider){
       if(signal.aborted)return;
       const d2=(pos.x-x)**2+(pos.z-z)**2;
-      if(d2>126**2){
+      if(d2>leave**2){
         if(actor||pending)clear();
         return;
       }
@@ -859,7 +859,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
         if(pending||actor)clear();
         return;
       }
-      if(actor||pending || sharedFile?.loading || !game?.THREE || d2>95**2 || Date.now()<retryAt)return;
+      if(actor||pending || sharedFile?.loading || !game?.THREE || d2>enter**2 || Date.now()<retryAt)return;
       const job=pending=new AbortController();
       if(sharedFile)sharedFile.loading=job;
       const data=sharedFile?.bytes??(fileName&&file(fileName,job.signal).then(restoreFigure));
@@ -890,6 +890,12 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
     const a=p.angle*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
     return [p.x-1.65*c-26.2*s,p.z-1.65*s+26.2*c];
   },'north-forecourt.js','hamhung-pair','forecourt',7,18.5,true);
+  // A short radius keeps the station forecourt and the city approach
+  // independent of these figures. Only the two raised decks can host them.
+  const passengers=streetFigure('station',p=>{
+    const a=p.angle*Math.PI/180;
+    return [p.x-56*Math.cos(a),p.z-56*Math.sin(a),footing];
+  },'north-waiting.js','stop-passengers','platformGroup',6,20.5,false,null,46,65);
   const garden=streetFigure('mansuFountainPark',p=>{
     const a=p.angle*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
     return [p.x-40.521346*c-26.476198*s,p.z-40.521346*s+26.476198*c];
@@ -1080,6 +1086,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
       fair?.clear();
       clearFilm();
       coach?.clear();
+      passengers?.clear();
       garden?.clear();
       corner?.clear();
       for(const person of anglers)person?.clear();
@@ -1157,6 +1164,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
       plaza?.watch(pos,light,collider);
       fair?.watch(pos,light,collider);
       coach?.watch(pos,light,collider);
+      passengers?.watch(pos,light,collider);
       covers(pos,collider);
       garden?.watch(pos,light,collider);
       corner?.watch(pos,light,collider);

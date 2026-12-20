@@ -78,6 +78,10 @@ The [station](https://www.openstreetmap.org/node/32539105) and [electrified trac
 
 Views of the domestic coaches, vestibule, station interior and platform inform the green sides, pale band, silver frames, curtains, recessed steps, stone column bases and platform levels. Two freight photographs show the drop doors, ribs and long open boxes. Couplers, bogie spacings, coach and wagon dimensions, hidden roof details, stair count and the roughly 31 cm platform height above rail are estimates.
 
+[역 구내의 기둥 옆 대기 공간](https://commons.wikimedia.org/?curid=31812352)과 [짐을 들고 모인 사람들](https://commons.wikimedia.org/?curid=31660437)을 참고했다. 두 승강장의 통로와 계단을 비우고 서류 가방과 소포, 작은 가방과 지팡이를 든 인물을 배치했다. 오전 6시부터 오후 8시 30분 전까지 낮에는 여덟 명, 아침과 저녁 혼잡 시간에는 최대 열 명이 보인다. 저사양 설정은 가까운 세 명만 표시한다. 인원, 배치와 시간은 연출이다. 기존 북한 정류장 인물의 옷차림과 시선 움직임을 함께 사용하며 인구 통계와 연결하지 않는다.
+
+Photos of the station columns and groups with baggage informed the clusters on both platforms. Travellers carry briefcases, a parcel, a handbag or a walking stick. The stairs and aisles remain clear. Between 06:00 and 20:30 the scene has eight people, up to ten during the morning and evening peaks, or up to three on low settings. Placement, numbers and times are illustrative. The anonymous figures reuse the northern bus shelter clothing and glance movements. They do not affect population statistics.
+
 ### 인민대학습당 / Grand People's Study House
 
 [한국민족문화대백과사전](https://encykorea.aks.ac.kr/Article/E0046889)에 기록된 길이 190.4m, 너비 150.8m, 높이 63.6m와 [건물 외곽](https://www.openstreetmap.org/way/594224301)을 기준으로 했다. [정면](https://commons.wikimedia.org/?curid=31660383), [분수공원 쪽](https://commons.wikimedia.org/?curid=42597235), [높은 시점](https://commons.wikimedia.org/?curid=131748949), [계단](https://commons.wikimedia.org/?curid=99516253), [현관과 익랑](https://commons.wikimedia.org/?curid=99516254), [야경](https://commons.wikimedia.org/?curid=57298542)에서 녹색 지붕의 단차, 주랑과 좌우 시계를 대조했다. 서쪽 출입구와 지붕 접합부, 계단 폭과 단차는 추정했다.
