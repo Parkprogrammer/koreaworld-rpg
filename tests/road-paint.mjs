@@ -530,14 +530,14 @@ for(const [from,to,x,z,w,flags] of [
   assert.equal(a.count,b.count);
   assert.ok(phaseError(a.arc,b.arc)<.0021);
 }
-// At the start of the median bus lane near Gwanghwamun and a second
-// boundary in the east, both road ends share a transverse row and
-// dash phase. The surface codes still distinguish the bus designation.
-for(const [ax,az,bx,bz,x,z,c] of [
-  [-2,-1,-1,-1,-518,-391,1073],[14,1,14,0,7244.5,498.7,1233]
+// Two surface bus flag changes plus a measured median on a curved
+// approach. Only a change of designation should change the surface code.
+for(const [ax,az,bx,bz,x,z,c,delta=2,ac=0] of [
+  [6,-2,5,-2,2987.9,-613,993],[14,1,14,0,7244.5,498.7,1233],
+  [-2,-1,-1,-1,-518,-398,1075,0,-.206]
 ]) {
   const first=await build(ax,az),next=await build(bx,bz);
-  const a=row(first,x,z,c),b=row(next,x,z,c+2);
+  const a=row(first,x,z,c,ac),b=row(next,x,z,c+delta,ac);
   assert.ok(a.dist<.001 && b.dist<.001);
   assert.ok(phaseError(a.arc,b.arc)<.002);
   assert.equal(a.count,b.count);
@@ -901,6 +901,17 @@ for(const [tx,tz,x,z,probes] of [
   if(tx===-10)assert.equal(p.refs.length,1);
   const section=tx===-15?[...p.slice(0,2),...p.slice(10,16)]:p;
   checkBus(section,[await build(tx,tz,{hd})],-Infinity,Infinity,probes);
+}
+// Saemunan-ro between the museum platform and the Salvation Army.
+// The original routes left part of the bend without any pavement.
+{
+  const {survey}=await hdChunk({tx:-2,tz:-1});
+  const meshes=[await build(-2,-1),await build(-1,-1)];
+  for(const [x,n] of [[-583.86,35],[-577.26,420],[-503.48,50]]) {
+    const pair=survey.medians.find(p=>Math.abs(p[2]-x)<.02);
+    assert.ok(pair);
+    checkBus(pair,meshes,-Infinity,-491,n);
+  }
 }
 // A double zebra west of Gwanghwamun. Both yellow lines and the blue
 // line must stop. Asphalt must continue through the gap in the 501s.

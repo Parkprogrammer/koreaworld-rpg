@@ -321,6 +321,10 @@ To replace the runtime packs, use `--write` in place of both `--check` flags in 
 
 ### 서울 접속부와 지하차도
 
+새문안로 서울역사박물관에서 구세군회관 앞까지는 `node scripts/fit-median-routes.mjs --check`로 확인합니다. 원본은 아래 고정 버전의 `data-hdmap`이며 로컬 사본은 `--root=../data-hdmap/survey-3d`로 지정합니다. 양방향 B2 501 사이에서 직각으로 단면을 잡고 양쪽 A2 버스차로와 일반차로 세 개의 방향, 연결 노드, 상대 높이를 확인합니다. 승강장에서 더 넓은 쪽은 맨 바깥 차로로 경계를 정합니다. 501이 끝나는 교차로 안에서는 A2로 도로 형태만 연결합니다. 차도와 주행 지도, 골목, 보행로의 접점을 함께 수정합니다.
+
+형상을 다시 만들 때는 같은 명령의 `--write`로 적용하고 `node scripts/build-station-paint.mjs --write`, `node scripts/build-road-paint.mjs --write`를 차례로 실행합니다. `node tests/road-paint.mjs`로 굽은 구간의 노면, 중앙선 두 줄과 버스전용차로 양쪽 선을 1m 간격으로 검사합니다.
+
 사당역 고가도로와 한강대교 양안은 [저장한 차로 단면](../data/roads/approach-sections.json)을 씁니다. A2의 진행 방향과 연결 노드를 따라 20m마다 차로 위치를 읽고, 사당역 아래의 회전 동선은 4m 간격으로 읽습니다. 한강대교 본선 아래로 강변북로와 올림픽대로가 지나갑니다. 원효대교 쪽 진입로는 강변북로를 위로 건넌 뒤 다섯 차로 중 1차로가 됩니다. 이촌동에서는 분기 차로와 직진 차로를 따로 잇습니다. 상대 높이는 참고값입니다. 상판 두께, 절대 표고, 갓길 폭과 접속 경사는 게임 지형에 맞춘 추정입니다.
 
 [이촌로64길 끝의 통로](https://www.openstreetmap.org/way/412420687)는 OSM의 지하 구간입니다. 강변북로 아홉 차로와 평면으로 만나던 조각을 빼고 공원 쪽까지 걸어서 지나갈 수 있게 했습니다. 남단에서 이어지는 차도와 차량 통행 허용 여부는 확인되지 않았습니다. 입구 경사, 바닥 높이와 통로 폭은 추정값입니다.
@@ -340,6 +344,10 @@ To replace the runtime packs, use `--write` in place of both `--check` flags in 
 전국 도로 보정 단계가 서울 경계에서 원본 도로의 진행 방향과 지나는 층을 비교해 두 자료를 잇습니다. `node scripts/join-seoul-edge-roads.mjs --check`는 구운 결과만으로 경계 양쪽의 노면이 닿는지 검사합니다. 도로 중심선이 일치하는지와 모든 회전이 가능한지는 별도의 검사가 필요합니다. 오류가 있으면 원본 연결을 확인하고 위의 전국 도로와 차선 생성 단계를 다시 실행합니다.
 
 ### Seoul boundaries and underpasses
+
+Check the Saemunan-ro bend between Seoul Museum of History and the Salvation Army with `node scripts/fit-median-routes.mjs --check`. The script reads `data-hdmap` revision `657649b55caa501460f009686f20dc0753d8617b` through the local survey reader. Use `--root=../data-hdmap/survey-3d` for an unpacked copy. Take normals to the paired B2 501s. Validate the direction, nodes and relative heights of each A2 bus lane and its three adjacent through lanes. The outermost lane allows a wider section at the boarding island. In the unmarked junction only the road shape follows the connecting A2 links. Keep road, graph, alley and pedestrian endpoints together.
+
+To regenerate, run the same command with `--write`, then `node scripts/build-station-paint.mjs --write` and `node scripts/build-road-paint.mjs --write`. Run `node tests/road-paint.mjs` to probe the surface, both yellow stripes and both bus boundaries at 1 m intervals.
 
 At Sadang and on both banks of Hangang Bridge, the road fit uses [A2 cross sections](../data/roads/approach-sections.json) every 20 m and 4 m samples along the turning paths under Sadang. Both expressways run below Hangang Bridge. At Wonhyo the ramp crosses above Gangbyeonbuk-ro, then becomes the inside lane of five. The Ichon exit and through lanes have separate connections. The survey provides relative elevation evidence. Deck thickness, absolute heights, shoulders and tie-in slopes are game estimates.
 
