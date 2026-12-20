@@ -1593,43 +1593,138 @@ function edgeBox(e) {
   for (let j = 0; j + 1 < P.length; j += 2) { const x = P[j], z = P[j + 1]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z; }
   eBox.set(e, b = [x0, z0, x1, z1, P]); return b;
 }
-// 실제 서울 버스정류장(Overture, ODbL)을 버스 통행 간선(e.b)의 우측 진행 방향 엣지에 붙인다.
-// 매칭이 하나라도 되면 역,구청 기반 임시 정류장을 실제 정류장으로 교체한다. 엣지당 정류장 1개(가장 가까운 것).
+// Midpoint buckets miss long streets. Put the observed points in cells
+// and visit the full bounds of each road, for both stops and crossings.
+const SURVEY_CELL = 150;
+function addSurvey(grid, x, z, id) {
+  const key = cellKey(Mfloor(x / SURVEY_CELL), Mfloor(z / SURVEY_CELL));
+  const list = grid.get(key);
+  if (list) list.push(x,z,id); else grid.set(key, [x,z,id]);
+}
+
+function visitSurvey(e, grid, visit) {
+  const [x0,z0,x1,z1] = edgeBox(e), reach = e.w * .5 + 9;
+  const u1 = Mfloor((x1 + reach) / SURVEY_CELL), v1 = Mfloor((z1 + reach) / SURVEY_CELL);
+  for (let u = Mfloor((x0 - reach) / SURVEY_CELL); u <= u1; u++) {
+    for (let v = Mfloor((z0 - reach) / SURVEY_CELL); v <= v1; v++) {
+      const points = grid.get(cellKey(u, v));
+      if (!points) continue;
+      for (let j = 0; j < points.length; j += 3) {
+        const x = points[j], z = points[j+1];
+        if (x < x0 - reach || x > x1 + reach || z < z0 - reach || z > z1 + reach) continue;
+        visit(e, points[j+2], x, z, reach);
+      }
+    }
+  }
+}
+
+// The graph stores outgoing edges. A one-way side street can also end
+// at this node. Include both sets of tangents before shortening a setback.
+function stopMargins({ edges, nodes }) {
+  const incoming = new Int32Array(nodes?.length || 0), prevIn = new Int32Array(edges.length);
+  for (let i = 0; i < edges.length; i++) {
+    const e = edges[i];
+    if (e.kr || e.dead || trafficDeck(e)) { prevIn[i] = -1; continue; }
+    prevIn[i] = incoming[e.v];
+    incoming[e.v] = i + 1; // 0 ends a list, including at node 0
+  }
+  function margin(e, start) {
+    const id = start ? e.u : e.v, node = nodes?.[id];
+    if (!node || node[4] >= 0) return 30;
+    const dx = start ? e.dx0 : e.dx1, dz = start ? e.dz0 : e.dz1;
+    // A change from a divided road to a one-way approach can start a
+    // taper even where the centreline itself is straight.
+    const junction = (q, x, z) => !!q.sep !== !!e.sep || !!q.ow !== !!e.ow || Mabs(dx*x + dz*z) < .94;
+    for (const i of node[3]) {
+      const q = edges[i];
+      if (q !== e && prevIn[i] >= 0 && junction(q, q.dx0, q.dz0)) return 30;
+    }
+    for (let i = incoming[id] - 1; i >= 0; i = prevIn[i] - 1) {
+      const q = edges[i];
+      if (q !== e && junction(q, q.dx1, q.dz1)) return 30;
+    }
+    return 18;
+  }
+  return { margin, prevIn };
+}
+
+// Match the nearest part of the road first. On a bend the next segment
+// can put a stop on the wrong side even when it lies inside the radius.
+function curbStop(margin, e, x, z, reach) {
+  const P = e.pts, C = e.cumLen;
+  let best = Infinity, s = -1, right = false;
+  for (let j = 0; j + 3 < P.length; j += 2) {
+    const ax = P[j], az = P[j+1], dx = P[j+2] - ax, dz = P[j+3] - az;
+    const len2 = dx * dx + dz * dz;
+    if (!len2) continue;
+    const t = Mmax(0, Mmin(1, ((x - ax) * dx + (z - az) * dz) / len2));
+    const d2 = (x - ax - dx*t) ** 2 + (z - az - dz*t) ** 2;
+    if (d2 >= best) continue;
+    best = d2;
+    s = C[j >> 1] + t * Msqrt(len2);
+    right = (z - az) * dx > (x - ax) * dz;
+  }
+  if (!right || best > reach * reach) return;
+  // Use the same station and tangent as the shelter. A junction setback
+  // can move the bus around a corner, or beyond the original 30 m margin.
+  const lo = margin(e, true), hi = margin(e, false);
+  // A straight seam only needs the driver's 18 m stopping distance.
+  // If two 30 m junction buffers overlap, share the space evenly.
+  // With only one junction, give it everything beyond the far 18 m.
+  if (e.L < lo + hi) s = lo === hi ? e.L * .5 : lo > hi ? e.L - 18 : 18;
+  else s = Mmin(e.L - hi, Mmax(lo, s));
+  let i = 1;
+  while (i < C.length - 1 && C[i] < s) i++;
+  const j = 2*i - 2, len = C[i] - C[i-1];
+  if (len <= 0) return;
+  const dx = (P[j+2] - P[j]) / len, dz = (P[j+3] - P[j+1]) / len;
+  const px = x - P[j] - dx * (s - C[i-1]), pz = z - P[j+1] - dz * (s - C[i-1]);
+  const side = pz * dx - px * dz;
+  if (side <= 0 || side > reach || Mabs(px * dx + pz * dz) > 30 + 1e-5) return;
+  return { e, s, road: best, d2: px * px + pz * pz };
+}
+
+// Seoul stops from the Overture survey (ODbL). One directed approach per
+// observation, one served stop per approach.
+// Keep source order for ties and preserve the raw coordinates for queries.
 export function fuseBusStops(graph, pts, BUS) {
   if (!graph || !pts?.count) return 0;
-  const { edges, edgeBuckets, busStops } = graph, BUCKET = 250, best = new Map();
+  const { edges, busStops } = graph, grid = new Map(), nearest = new Array(pts.count);
   for (let i = 0; i < pts.count; i++) {
-    if (pts.kinds[i] !== BUS) continue;
-    const x = pts.xs[i], z = pts.zs[i];
-    let be = null, bd = Infinity, bs = 0;
-    eachNear(edgeBuckets, Mfloor(x / BUCKET), Mfloor(z / BUCKET), eid => {
-      const e = edges[eid], P = e.pts;
-      if (!e.b || e.bridge || e.L < 40) return;
-      const lim = e.w / 2 + 9;
-      for (let j = 0; j + 3 < P.length; j += 2) {
-        const ax = P[j], az = P[j + 1], dx = P[j + 2] - ax, dz = P[j + 3] - az, L2 = dx * dx + dz * dz;
-        if (L2 < 1) continue;
-        const t = Mmax(0, Mmin(1, ((x - ax) * dx + (z - az) * dz) / L2)), px = x - ax - dx * t, pz = z - az - dz * t, d2 = px * px + pz * pz;
-        // 우측통행: 정류장은 진행 방향 오른쪽 법선 (−dz, dx) 쪽에 있어야 한다
-        if (d2 >= bd || d2 > lim * lim || px * -dz + pz * dx <= 0) continue;
-        bd = d2; be = e; bs = e.cumLen[j >> 1] + t * Msqrt(L2);
-      }
-    });
-    if (!be) continue;
-    const prev = best.get(be.id);
-    if (!prev || bd < prev.d2) best.set(be.id, { d2: bd, s: bs, i });
+    if (pts.kinds[i] === BUS) addSurvey(grid, pts.xs[i], pts.zs[i], i);
+  }
+  if (!grid.size) return 0;
+  const { margin, prevIn } = stopMargins(graph);
+  function match(e, i, x, z, reach) {
+    const stop = curbStop(margin, e, x, z, reach);
+    // Pick the nearest street first, then the best actual boarding
+    // position if several survey records compete for the same street.
+    if (stop && (!nearest[i] || stop.road < nearest[i].road)) nearest[i] = stop;
+  }
+  for (let i = 0; i < edges.length; i++) {
+    const e = edges[i];
+    if (e.b && prevIn[i] >= 0 && e.L >= 36) visitSurvey(e, grid, match);
+  }
+  const best = new Map();
+  for (let i = 0; i < nearest.length; i++) {
+    const stop = nearest[i];
+    if (!stop) continue;
+    const prev = best.get(stop.e);
+    if (!prev || stop.d2 < prev.d2) best.set(stop.e, { d2: stop.d2, s: stop.s, i });
   }
   if (!best.size) return 0;
-  for (const e of edges) { e.stopS = -1; e.sn = ''; }
-  busStops.length = 0;
-  for (const [eid, m] of best) {
-    const e = edges[eid];
-    e.stopS = Mmax(18, Mmin(e.L - 30, Mmax(30, m.s)));
-    e.sn = pts.nameOf(m.i) || '정류소';
-    busStops.push({ name: e.sn, edgeId: eid, x: pts.xs[m.i], z: pts.zs[m.i], real: 1 });
+  // A late Seoul download can finish after a regional bus route is live.
+  for (const e of edges) if (!e.kr) { e.stopS = -1; e.sn = ''; }
+  let kept = 0;
+  for (const stop of busStops) if (edges[stop.edgeId]?.kr) busStops[kept++] = stop;
+  busStops.length = kept;
+  for (const [e, { s, i }] of best) {
+    e.stopS = s;
+    e.sn = pts.nameOf(i) || '정류소';
+    busStops.push({ name: e.sn, edgeId: e.id, x: pts.xs[i], z: pts.zs[i], real: 1 });
   }
   graph.busStopsVersion = (graph.busStopsVersion || 0) + 1;
-  return busStops.length;
+  return best.size;
 }
 
 function bindMidStop(e, lid, L, lim) {
@@ -1655,8 +1750,8 @@ function bindMidStop(e, lid, L, lim) {
 export function fuseSignals(parsed, { lights, edges, nodes, corridorOffset, SIGNAL_FLAG }) {
     if (!parsed?.count) return 0;
     const CELL = 50, grid = new Map();
-    function put(x, z, lid, cell = CELL) {
-      const k = cellKey(Mfloor(x / cell), Mfloor(z / cell));
+    function put(x, z, lid) {
+      const k = cellKey(Mfloor(x / CELL), Mfloor(z / CELL));
       const list = grid.get(k);
       if (list) list.push(lid); else grid.set(k, [lid]);
     }
@@ -1709,32 +1804,13 @@ export function fuseSignals(parsed, { lights, edges, nodes, corridorOffset, SIGN
         });
         if (match >= 0) { const L = lights[match]; e.el = match; e.ea = Mabs(e.dx1 * L[2] + e.dz1 * L[3]) >= 0.65 ? 0 : 1; bound[match] = 1; }
       }
-      // The traffic index stores only an edge midpoint. A long road can
-      // have a crossing several cells away from it. Search the signal grid
-      // over the full bounds of each surface road instead.
-      const span = 150;
       grid.clear();
       for (let lid = 0; lid < lights.length; lid++) {
         const L = lights[lid];
-        if (L.real && !bound[lid]) put(L[0], L[1], lid, span);
+        if (L.real && !bound[lid]) addSurvey(grid, L[0], L[1], lid);
       }
-      for (const e of edges) {
-        if (trafficDeck(e)) continue;
-        const [x0,z0,x1,z1] = edgeBox(e), reach = e.w * .5 + 9;
-        const u1 = Mfloor((x1 + reach) / span), v1 = Mfloor((z1 + reach) / span);
-        for (let u = Mfloor((x0 - reach) / span); u <= u1; u++) {
-          for (let v = Mfloor((z0 - reach) / span); v <= v1; v++) {
-            const ids = grid.get(cellKey(u, v));
-            if (!ids) continue;
-            for (const lid of ids) {
-              const L = lights[lid];
-              if (L[0] < x0 - reach || L[0] > x1 + reach ||
-                  L[1] < z0 - reach || L[1] > z1 + reach) continue;
-              bindMidStop(e, lid, L, reach * reach);
-            }
-          }
-        }
-      }
+      const mid = (e, lid, x, z, reach) => bindMidStop(e, lid, lights[lid], reach * reach);
+      for (const e of edges) if (!trafficDeck(e)) visitSurvey(e, grid, mid);
     }
     return count;
 }
