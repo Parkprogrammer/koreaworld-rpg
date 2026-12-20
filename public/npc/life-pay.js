@@ -6,7 +6,7 @@
 //   돈 흐름: 일한 몫은 근무가 끝날 때 지갑에 들어오고, 다음 월급날 실수령에서 먼저 받은 몫으로 빠진다
 //     (god/body.js settleWallet adv, 저장 칸 seoulworld-rpg.wage.v1). 그래서 월급을 두 번 받지 않는다.
 //   여가, 이웃 만남, 출퇴근, 집에서 쉬기: 경험치만, 돈 0원. 식사, 카페, 장보기: 가게에서 낸 값 그대로(결제 때 이미 지갑에서 나감).
-import { payOf } from '../god/body.js';
+import { payOf, IND_PAY } from '../god/body.js';
 
 export const MIN_WAGE = 10320, MONTH_H = 209, NEAR_WORK = 150;
 // 최저임금 고시(한국 날짜부터): 2026 10,320원, 2027 10,700원(고용노동부 고시 2026-08-05, economy/econ-core.js LAW와 같은 값)
@@ -19,7 +19,9 @@ const OCC = [[/관리자|임원|대표이사/, 1.9], [/판매|영업|계산원|�
 export const NOJOB = /무직|은퇴|구직|주부|학생|해당없음|^없음$/;
 export function hourly(n) {
   const mw = minWageAt(); if (!n) return mw;
-  const k = OCC.find(([re]) => re.test(n.occupation || ''))?.[1] ?? 1;
+  /* '음식숙박 서비스'처럼 산업 이름이 앞에 오면 월급에 이미 산업 비가 있어서 직업 비는 뒤의 직업 대분류만 본다(산업 낱말로 두 번 깎지 않게) */
+  const o = String(n.occupation || ''), w = o.split(' '), job = IND_PAY[w[0]] && w.length > 1 ? w.slice(1).join(' ') : o;
+  const k = OCC.find(([re]) => re.test(job))?.[1] ?? 1;
   return Math.max(mw, Math.round(payOf(n) * 1e4 / MONTH_H * k / 10) * 10);
 }
 // 예전 저장은 시각을 소수 셋째 자리까지 반올림했다. 경계를 가로지를 때만 최대 1.8초의 오차를 허용한다.

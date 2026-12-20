@@ -98,3 +98,9 @@ console.log(`[PASS] life-pay: 6 h service shift ${shift.won.toLocaleString()} wo
   assert.equal(minWageAt(Date.parse('2026-12-31T23:59:00+09:00')), 10320); assert.equal(minWageAt(Date.parse('2027-01-01T00:00:00+09:00')), 10700);
   const LAW = (await import('../public/economy/econ-core.js')).LAW; assert.equal(LAW.find(l => l.date === '2027-01-01').patch.minWage, 10700);
   console.log('min wage by date OK'); }
+// 산업 이름이 앞에 오는 직업('정보통신 사무'): 직업 비는 뒤 낱말만 보고, 산업 낱말('음식숙박')로 한 번 더 깎지 않음
+{ const { payOf } = await import('../public/god/body.js');
+  const a = { age: 45, occupation: '음식숙박 사무', district: '마포구' }, b = { age: 45, occupation: '정보통신 사무', district: '마포구' };
+  assert.equal(hourly(a), Math.max(10320, Math.round(payOf(a) * 1e4 / 209 * 1.1 / 10) * 10), '음식숙박 사무는 사무 비 1.1');
+  assert.ok(hourly(b) > hourly(a), 'industry ratio carries into hourly');
+  console.log('industry hourly OK'); }
