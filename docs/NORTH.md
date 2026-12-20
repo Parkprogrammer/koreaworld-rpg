@@ -168,6 +168,10 @@ Near the posts, look for swaying reed heads and folds moving along the flags. Gr
 
 Red-crowned and white-naped cranes forage in the western and central fields in winter. As the player approaches they look up and take off a moment apart. Locations, numbers and behaviour are illustrative. See the [photographs and field guides](NORTH_PHOTOS.md#dmz) for plumage and wing references.
 
+여름에는 서부 초소 입구에서 오른쪽 갈대밭을 살펴보자. 오전 5시 30분부터 오후 7시 30분 전까지 폭풍이 없으면 [왜가리](NORTH_PHOTOS.md#dmz) 한 마리가 얕은 물에서 먹이를 찾는다. 부리가 물에 닿으면 파문이 번진다. 가까이 다가가면 목을 펴서 살핀 뒤 날아오른다. 기기의 움직임 줄이기 설정을 켜면 새와 물결이 멈춘다. 풀과 물웅덩이는 가상의 풍경이다.
+
+In summer, look among the reeds to the right of the path approaching the western post. A grey heron fishes in the shallows from 05:30 until 19:30 outside storms. Rings spread where its bill touches the surface. Come closer and the bird straightens its neck, then lifts off. Reduced motion keeps the bird and water still. The summer scene loads only near this fictional exhibit.
+
 동부 초소의 앞 계단에서 왼쪽으로 돌아 바깥 계단을 오르면 전망실이 있다. 긴 나무 의자 사이에서 소나무 숲을 바라보거나, 안쪽 책상에 놓인 관찰 수첩과 보온병을 찾아보자. 계단과 실내는 게임을 위해 창작했다.
 
 Turn left on the first terrace of the eastern post and follow the outside stairs to the viewing room. Look out over the pines from between the wooden benches, or find the notebook and flask on the desk. The stairs and interior were invented for the game.
