@@ -154,6 +154,10 @@ Search for `DMZ` to visit three fictional scenes. Walk past the western reeds to
 
 The game follows Article I of the armistice for the approximate 2 km on each side. A simplified line about 244 km long through the game's administrative map guides the yellow markers and two fence lines. Marker intervals, gaps, guard posts and layouts are invented for play. This depiction cannot identify real installations or routes.
 
+초소 가까이에서는 갈대 잎과 이삭이 흔들리고 지붕 위 깃발의 주름이 움직인다. 주변 들판의 풀도 같은 방향으로 기운다. 눈이 오면 흔들림이 약해지고 폭풍 때는 커진다. 기기의 동작 줄이기 설정을 켜면 멈춘다. 낮은 그래픽 품질에서는 주변 들판을 정지 상태로 그린다.
+
+Near the posts, look for swaying reed heads and folds moving along the flags. Grass in the surrounding fields bends in the same direction. The effect eases in snow and intensifies in storms. The device's reduced motion setting stops both effects. At low graphics quality the outlying fields stay still.
+
 서부와 중부의 겨울 들판에서는 목을 숙여 먹이를 찾는 두루미와 재두루미를 볼 수 있다. 가까이 가면 고개를 들고 한 쌍이 차례로 떠오른다. 장소와 마릿수, 행동은 연출이다. [사진과 자연사 자료](NORTH_PHOTOS.md#dmz)에는 깃털과 날개 동작을 그릴 때 살펴본 종별 자료가 있다.
 
 Red-crowned and white-naped cranes forage in the western and central fields in winter. As the player approaches they look up and take off a moment apart. Locations, numbers and behaviour are illustrative. See the [photographs and field guides](NORTH_PHOTOS.md#dmz) for plumage and wing references.
