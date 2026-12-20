@@ -403,11 +403,14 @@ export function prepareLandmarkMaterial(m, glass = /glass|glazing|curtainwall/i.
     };
     return;
   }
-  if (id === 'hwasun-dolmen-park' && m.name === 'hwasun_dolmen_park_panel') {
+  const ganghwa = id === 'ganghwa-bugeunri-dolmen' && m.name === 'ganghwa_dolmen_panel';
+  if (ganghwa || (id === 'hwasun-dolmen-park' && m.name === 'hwasun_dolmen_park_panel')) {
+    if (ganghwa) m.defines.GANGHWA = 1;
     m.metalness = 0;
     m.roughness = .96;
     m.userData.receiveShadow = true;
-    m.emissive.setRGB(.44, .3, .16);
+    if (ganghwa) m.emissive.setRGB(.75, .54, .3);
+    else m.emissive.setRGB(.44, .3, .16);
     m.onBeforeCompile = shader => {
       const hook = '#include <emissivemap_fragment>';
       // Reuse the stone grain hash. The fourth component confines stronger
@@ -415,23 +418,43 @@ export function prepareLandmarkMaterial(m, glass = /glass|glazing|curtainwall/i.
       const point = 'varying vec4 vPark;\n';
       shader.vertexShader = point + shader.vertexShader.replace('#include <begin_vertex>',
         `#include <begin_vertex>
+#ifdef GANGHWA
+        vPark = vec4(position, 0.);
+#else
         vPark.xyz = mat3(modelMatrix) * position;
-        vPark.w = float(abs(vPark.x + 1.2) < 3.7 && abs(vPark.z + 3.8) < 2.55 && vPark.y > .39);`);
+        vPark.w = float(abs(vPark.x + 1.2) < 3.7 && abs(vPark.z + 3.8) < 2.55 && vPark.y > .39);
+#endif
+`);
       shader.fragmentShader = point + shader.fragmentShader.replace(hook, hook + `
         vec3 stoneNormal = inverseTransformDirection(normal, viewMatrix);
+#ifdef GANGHWA
+        vec3 toPath = vec3(2.6, .4, 1.4) - vPark.xyz;
+        vec3 toRail = vec3(-5.6, .4, -4.4) - vPark.xyz;
+#else
         vec3 toPath = vec3(-4.8, 1.1, 1.2) - vPark.xyz;
+        vec3 toRail = vec3(3.6, 1.3, .6) - vPark.xyz;
+#endif
         float falloff = 1. - smoothstep(2., 9., length(toPath));
         float facing = max(0., dot(stoneNormal, normalize(toPath)));
-        vec3 toRail = vec3(3.6, 1.3, .6) - vPark.xyz;
         float fill = max(0., dot(stoneNormal, normalize(toRail))) * (1. - smoothstep(2., 8., length(toRail)));
         vec3 seed = fract(floor(vPark.xyz * (68. + 46. * vPark.w)) * vec3(.1031, .1030, .0973));
         seed += dot(seed, seed.yzx + 33.33);
         float grit = fract((seed.x + seed.y) * seed.z) - .5;
+#ifdef GANGHWA
+        vec3 flake = floor(vPark.xyz * vec3(16., 32., 16.) + grit * .55);
+        vec3 mineral = fract(flake * vec3(.1031, .11369, .13787));
+        mineral += dot(mineral, mineral.yzx + 19.19);
+        float mica = fract((mineral.x + mineral.y) * mineral.z);
+        float closeUp = smoothstep(.64, .82, vPark.y) * (1. - smoothstep(.018, .046, length(fwidth(vPark.xyz))));
+        diffuseColor.rgb *= 1. + closeUp * ((mica - .5) * .28 + grit * .14);
+        diffuseColor.rgb *= 1. + .22 * grit * (1. - smoothstep(.009, .036, length(fwidth(vPark.xyz))));
+#else
         float pixel = length(fwidth(vPark.xyz)) * (1. - .27 * vPark.w);
         grit *= 1. - smoothstep(.009, .036, pixel);
         diffuseColor.rgb *= 1. + (.22 + .26 * vPark.w) * grit;
         float pale = smoothstep(.21, .40, vPark.w * (diffuseColor.g + .22 * grit));
         diffuseColor.rgb += vec3(0.24, 0.25, 0.23) * pale;
+#endif
         totalEmissiveRadiance *= diffuseColor.rgb * (falloff * (.16 + .94 * facing) + .52 * fill);
       `);
     };
