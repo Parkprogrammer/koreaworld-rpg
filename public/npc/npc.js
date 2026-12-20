@@ -1052,8 +1052,9 @@ export function createNpcManager(
     const keepWalk = key !== lastKey && moved < 55 && weatherOnly(lastKey,key);
     if (moved > 220 || key !== lastKey && !keepWalk) warmed = false;
     const [cLat, cLon] = toLL(px, pz, 6), dGu = detectDistrict?.(cLat, cLon)?.name, krR = !dGu && streamer.korea?.detectRegion?.(cLat, cLon);
-    curDia = krR ? dialectFor(krR.sido) : null; curSido = krR?.sido || null; /* 거리 사람 나이 비(region-ages.js) */
+    curDia = krR ? dialectFor(krR.sido) : null;
     regCur = krR ? regCit.poolAt(krR, citizens, streamer.korea?.regions, streamer.korea?.places) : null;
+    curSido = krR?.sido || null; // 거리 사람 나이 비(region-ages.js)
     // [BLDG-B] regional citizens by hour and five-day market crowds (npc/regional-crowd.js): rc.f scales the walking crowd, rc.cap the
     // people in view; the sidewalk zone weights and the chunk capacity are read at the curve's peak hour (12.5, as Seoul at lunch) and
     // rc.f (<= 1, 1 at the peak) scales them down at other hours, so the hour shape comes from rc alone
