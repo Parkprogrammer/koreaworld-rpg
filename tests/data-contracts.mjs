@@ -232,7 +232,7 @@ assert.ok(cityCount>0);
 assert.equal(cityCount,citySource.segments);
 const {ids:guidePacks,totals,survey}=json('hd-guides/index.json');
 assert.match(survey,/^[a-f0-9]{64}$/);
-const features={guides:0,bus:0,turns:0,bikes:0,medians:0,corridors:0,platforms:0};
+const features={guides:0,bus:0,turns:0,bikes:0,medians:0,corridors:0,platforms:0,raised:0};
 const inboard=new Set(),requiredPlatforms=new Set(),stations=new Map(),shortRuns=[];
 assert.deepEqual(files('public/data/hd-guides',/\.bin$/).sort(),
   Object.keys(guidePacks).map(id=>'public/data/hd-guides/'+id+'.bin').sort());
@@ -240,7 +240,7 @@ for(const [id,rev] of Object.entries(guidePacks)) {
   assert.match(id,/^-?\d+_-?\d+$/);
   const b=read('public/data/hd-guides/'+id+'.bin');
   const [I,J]=id.split('_').map(Number);
-  let hasBikes=false,hasMedians=false,hasPlatforms=false;
+  let hasBikes=false,hasMedians=false,hasPlatforms=false,hasRaised=false;
   assert.equal(createHash('sha256').update(b).digest('hex').slice(0,10),rev);
   const n=b.readUInt16LE(4);
   assert.ok(n>0 && n<=1024);
@@ -254,7 +254,28 @@ for(const [id,rev] of Object.entries(guidePacks)) {
       25000*(J*32+(cell>>5)-16)+b.readInt16LE(q+2)].join('/');
     while(p<end) {
       const style=b[p++],count=b[p++];
-      assert.ok(style<=6 && count>=2 && p+4*count<=end);
+      assert.ok(style<=7 && count>=2 && p+4*count<=end);
+      if(style===7) {
+        hasRaised=true;
+        assert.ok(count===3 || count===6,'one complete raised crossing');
+        let first;
+        for(let q=p;q<p+4*count;q+=12) {
+          const [x,z,u,v,w,h]=Array.from({length:6},(_,i)=>b.readInt16LE(q+2*i));
+          assert.ok(Math.abs(Math.hypot(u,v)-10000)<1,'unit approach axis');
+          assert.ok(w>=200 && w<=3200 && h>=75 && h<=460 && w>=1.12*h);
+          if(first) {
+            const [a,b,U,V,H]=first;
+            assert.ok(u===-U && v===-V,'shared raised crossing orientation');
+            const gap=Math.abs((x-a)*u+(z-b)*v)/5000-h-H;
+            assert.ok(gap>=2 && gap<=95,'distinct parallel bands');
+            assert.ok(Math.abs((x-a)*v-(z-b)*u)/5000<=224,'kerb offset');
+          } else {
+            assert.ok(Math.abs(x)<=12500 && Math.abs(z)<=12500,'first band in owner tile');
+            first=[x,z,u,v,h];
+          }
+          features.raised++;
+        }
+      }
       if(style===3) {
         hasBikes=true;
         assert.equal(count,4);
@@ -303,12 +324,12 @@ for(const [id,rev] of Object.entries(guidePacks)) {
           prev=[x,z,X,Z];
         }
       }
-      features[['guides','bus','turns','bikes','medians','platforms','medians'][style]]++;
+      if(style!==7)features[['guides','bus','turns','bikes','medians','platforms','medians'][style]]++;
       p+=4*count;
     }
     assert.equal(p,end);
   }
-  assert.equal(b.toString('ascii',0,4),hasMedians?'HGP5':hasPlatforms?'HGP4':hasBikes?'HGP2':'HGP1');
+  assert.equal(b.toString('ascii',0,4),hasRaised?'HGP6':hasMedians?'HGP5':hasPlatforms?'HGP4':hasBikes?'HGP2':'HGP1');
 }
 for(const k of requiredPlatforms)assert.ok(inboard.has(k),'missing platform '+k);
 for(const ends of shortRuns)assert.ok(ends.some(k=>stations.get(k)>1),'detached taper '+ends);
