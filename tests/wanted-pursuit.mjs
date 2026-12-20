@@ -132,6 +132,34 @@ for (const [la, lo, name] of [[37.5716, 126.9769, '광화문'], [37.4979, 127.02
   assert.equal(officers().length, 0, '수배가 풀리면 차로 돌아감');
 }
 
+// 4c) After a long chase the car can be 70 m behind its officers.
+// Use a one-star chase so this distance is independent of taser hits.
+{
+  const { createPoliceFoot } = await import('../public/traffic-ext/police-foot.js');
+  const scene = new THREE.Scene(), dt = 1 / 30, motion = new Float64Array(14);
+  motion[7] = 1;
+  const patrol = { motion, slot: 0, fr: true, active: true, pursuit: true };
+  let t = 0;
+  const foot = createPoliceFoot({ THREE, scene, heightAt: () => 0, coll,
+    cops: [patrol], T: () => t, WS, unseen: () => false });
+  for (let f = 0; f < 390; f++, t += dt) foot.frame(dt, 18 + t * 5, 0, 0, 1, null);
+  assert.equal(foot.officers.length, 2);
+  assert.ok(foot.officers.every(o => o.x > 69) && motion[2] > 1e5, 'departed patrol must stay parked');
+  patrol.pursuit = false;
+  let walked = false;
+  for (let f = 0; f < 600; f++, t += dt) {
+    foot.frame(dt, 83, 0, 0, 0, null);
+    for (const o of foot.officers) {
+      assert.ok(o.v <= 5.6, 'return at most at pursuit speed');
+      if (Math.hypot(o.x, o.z) < 5 && o.v <= 2.41) walked = true;
+    }
+  }
+  assert.equal(foot.officers.length, 0, 'both officers back within 20 s after a long chase');
+  assert.ok(walked && !patrol.ofc && motion[2] < 1, 'walk up to the car and release the parking brake');
+  assert.equal(scene.getObjectByName('police-officer'), undefined);
+  foot.dispose();
+}
+
 // 5) 헬기
 {
   const scene = new THREE.Scene(), H = createPoliceHeli({ THREE, scene, heightAt: () => 0, spec: WS });
