@@ -57,7 +57,7 @@ export function rainLevel(mode, precipMm) {
   return Number.isFinite(mm) && mm >= 0 ? Math.min(1, .3 + .7 * Math.log1p(mm) / Math.log(16)) : .6;
 }
 
-// 지붕 아래 빗소리는 줄지만 완전히 끊기지는 않는다. 실내와 차량은 별도 차폐 수준을 쓴다.
+// 지붕 아래 감쇠율 .45는 효과음 혼합을 위한 추정값이다. 실내와 차량은 별도 차폐 수준을 쓴다.
 export function rainShelter({ indoor = false, roofed = false, driving = false, flying = false } = {}) {
   if (indoor) return .25;
   if (driving) return .7;

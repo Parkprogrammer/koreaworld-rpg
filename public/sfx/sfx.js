@@ -151,9 +151,17 @@ export function createSfx({ G = () => globalThis.__game, AC = globalThis.AudioCo
 
     // 비: 지붕, 고가 아래에서는 빗방울이 직접 들리지 않아 조금 작게, 실내와 차량은 더 차폐
     const flying = mode === 'drive' && !!fleet?.isAircraft, coll = g.streamer?.collider, raining = W?.mode === 'rain';
-    if (raining && !indoor && !driving && !flying && mode !== 'fly' && coll?.roofAt) {
+    if (raining && !indoor && !driving && !flying && mode !== 'fly' && (coll?.roofAt || coll?.roadCeilAt)) {
       if (now >= roofT || Math.hypot(P.x - roofX, P.z - roofZ) > 2) {
-        roofT = now + 250; roofX = P.x; roofZ = P.z; roofed = coll.roofAt(P.x, P.z, (P.y || 0) + 1) > (P.y || 0) + 1.6;
+        roofT = now + 250; roofX = P.x; roofZ = P.z;
+        const py = P.y || 0, y1 = py + 8;
+        let roofTop = -Infinity;
+        if (coll.roofAt) {
+          const lastRoof = coll.lastRoof;
+          try { roofTop = coll.roofAt(P.x, P.z, y1 - .6); } finally { coll.lastRoof = lastRoof; }
+        }
+        const deckBottom = coll.roadCeilAt?.(P.x, P.z, py + 1.6, y1) ?? Infinity;
+        roofed = roofTop > py + 1.6 && roofTop <= y1 || deckBottom > py + 1.6 && deckBottom < y1;
       }
     } else { roofed = false; roofT = 0; }
     const shelter = rainShelter({ indoor, roofed: !!roofed, driving, flying: flying || mode === 'fly' });

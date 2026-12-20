@@ -114,9 +114,15 @@ S.walkPhase += 4; await run4(); assert.ok(asked.includes('step_grass'), 'park gr
 g4.weather.snowCover = .9; S.walkPhase += 4; await run4(); assert.ok(asked.includes('step_snow'));
 g4.weather.snowCover = 0; body.classList.has.add('ci-inside'); g4.weather.mode = 'rain'; S.walkPhase += 4; await run4(); assert.ok(asked.includes('step_indoor'));
 assert.ok(Math.abs(sfx4.loops.rain.g.gain.value - rainLevel('rain') * .25 * .5) < 1e-9, 'rain muffled indoors');
-body.classList.has.clear(); g4.weather.mode = 'rain'; g4.streamer = { collider: { roofAt: () => 4 } }; await run4();
+const roofMarker = {}; let roofTop = 4, deckBottom = Infinity;
+const collider = { lastRoof: roofMarker,
+  roofAt: (_x, _z, y, step = .6) => roofTop <= y + step ? roofTop : -Infinity,
+  roadCeilAt: () => deckBottom };
+body.classList.has.clear(); g4.weather.mode = 'rain'; g4.streamer = { collider }; await run4();
 assert.ok(Math.abs(sfx4.loops.rain.g.gain.value - rainLevel('rain') * .45 * .5) < 1e-9, 'rain muffled below an overhead roof');
-g4.streamer.collider.roofAt = () => -Infinity; S.pos.x = 3; await run4(); assert.ok(Math.abs(sfx4.loops.rain.g.gain.value - rainLevel('rain') * .5) < 1e-9, 'rain returns to outdoor level after leaving cover');
+assert.equal(collider.lastRoof, roofMarker, 'roof check preserves the movement collider scratch value');
+roofTop = -Infinity; deckBottom = 4; S.pos.x = 6; await run4(); assert.ok(Math.abs(sfx4.loops.rain.g.gain.value - rainLevel('rain') * .45 * .5) < 1e-9, 'rain muffled under an elevated road deck');
+deckBottom = Infinity; S.pos.x = 9; await run4(); assert.ok(Math.abs(sfx4.loops.rain.g.gain.value - rainLevel('rain') * .5) < 1e-9, 'rain returns to outdoor level after leaving cover');
 g4.weather.mode = 'clear';
 g4.weather.liveData.windSpeedMs = 12; await run4(); assert.ok(sfx4.loops.wind.g.gain.value > 0, 'wind loop'); g4.weather.liveData.windSpeedMs = 2; await run4(); assert.equal(sfx4.loops.wind.g.gain.value, 0);
 g4.weather.flash = .8; await run4(); assert.ok(asked.includes('thunder')); await run4(); const s4 = started; await run4(2); assert.equal(started, s4, 'one thunder per flash, none while it stays lit'); g4.weather.flash = 0; await run4();
