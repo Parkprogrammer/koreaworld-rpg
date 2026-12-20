@@ -158,6 +158,11 @@
           "date": "2026-12-20",
           "ko": "고속도로의 차량 구성과 화물차 경로를 다듬고 새 도로망에 맞춰 심야 버스와 카페리 운항을 개선해 주셨습니다.",
           "en": "Improved expressway traffic, freight routes, night bus coverage and ferry access on the rebuilt road network."
+        },
+        {
+          "date": "2026-12-20",
+          "ko": "겨울옷을 입은 거리 시민의 손목에서 소매 조각이 튀어나오던 문제를 고쳐 주셨습니다.",
+          "en": "Fixed sleeve fragments protruding from the wrists of street avatars in winter."
         }
       ]
     },
