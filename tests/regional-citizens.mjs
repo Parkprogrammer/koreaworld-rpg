@@ -162,7 +162,8 @@ for (const sx of ['f', 'm']) for (const g of GIVEN[sx]) for (const su of SUR.sli
 const npc = rd('public/npc/npc.js'), nui = rd('public/npc/npc-ui.js');
 assert.ok(npc.includes("import { createRegionalCitizens } from './regional-citizen.js';"));
 assert.ok(npc.includes('const regCit = createRegionalCitizens({ hash: hashString, trait: npkTrait, T: () => T });'));
-assert.ok(/curDia = krR \? dialectFor\(krR\.sido\) : null;\n\s*regCur = krR \? regCit\.poolAt\(krR, citizens, streamer\.korea\?\.regions, streamer\.korea\?\.places\) : null;/.test(npc));
+// The street age distribution, dialect and citizen pool follow the same detected region.
+assert.ok(/curDia = krR \? dialectFor\(krR\.sido\) : null;\s*curSido = krR\?\.sido \|\| null;\s*(?:\/\*[^\n]*?\*\/)?\s*regCur = krR \? regCit\.poolAt\(krR, citizens, streamer\.korea\?\.regions, streamer\.korea\?\.places\) : null;/.test(npc));
 // (the North Korea map, which has no citizen pool, is checked first)
 assert.match(npc, /function poolFor\(wx, wz, gu, n = 3\) \{\n(?:    if \(northAt\(wx, wz\)\) return \['', \[\]\];\n)?    if \(regCur\) return \[regCur\.gu, regCur\.pool\];/);
 assert.ok(npc.includes('for (const npc of regCur ? regCur.pool : citizens) {'));
