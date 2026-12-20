@@ -508,11 +508,14 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
   };
   let tipK = '';
   function currentTip() {
+    if (!s.tips || !s.guide || isOpen || pm() || coach.classList.contains('open') ||
+        D.body.matches('.mb-touch,.hm-in,.ci-inside') || st.car?.raceMode || map.bigOpen || isBusy()) return '';
     const mode = $('keys').dataset.mode;
-    return !s.tips || !s.guide || isOpen || pm() || coach.classList.contains('open') || D.body.classList.contains('mb-touch') || map.bigOpen || isBusy() ? ''
-      : mode !== 'walk' ? (TIPS[mode] ? mode : '')
-      : $('seoul-metro-prompt')?.style.display === 'block' ? 'st'
-      : $('use-action')?.dataset?.action === 'npc' ? 'talk' : noCar() ? 'walkN' : 'walk';
+    if (mode !== 'walk') return TIPS[mode] ? mode : '';
+    if ($('seoul-metro-prompt')?.style.display === 'block') return 'st';
+    // F handles a nearby vehicle first, even when the nearest action is a citizen.
+    if ($('use-action')?.dataset?.action === 'npc' && !G()?.cj?.nearCar) return 'talk';
+    return noCar() ? 'walkN' : 'walk';
   }
   setInterval(() => {
     const k = currentTip();

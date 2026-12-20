@@ -54,7 +54,7 @@ console.log('ok: stable DPR, burst filtering, overload, restoration, preset and 
 const el = { addEventListener() {}, querySelectorAll: () => [], classList: { toggle() {} }, style: { setProperty() {} } };
 let poll, onNetworkChange, menuKey, suggest;
 const network = {}, sky = { querySelectorAll: () => [] };
-const suggestion = { addEventListener() {}, hidden: true };
+const suggestion = { addEventListener(type, fn) { this[type] = fn; }, blur() {}, hidden: true };
 Object.assign(globalThis, {
   document: { body: el, getElementById: id => id === 'net-btn' ? network : id === 'ui-sky' ? sky : id === 'key-suggestion' ? suggestion : el },
   window: { __fps: 20 },
@@ -105,6 +105,7 @@ const keys = { dataset: { mode: 'walk' } }, station = { style: {} }, npc = { dat
 const controls = { keys, 'seoul-metro-prompt': station, 'use-action': npc };
 document.getElementById = id => controls[id] || el;
 el.classList.contains = () => false;
+el.matches = () => false;
 ui.settings.guide = 1;
 for (const [mode, near, talk, key] of [
   ['walk',false,false,'/'], ['walk',false,true,'F'], ['walk',true,true,'U'],
@@ -117,6 +118,21 @@ for (const [mode, near, talk, key] of [
   assert.equal(suggestion.hidden, false);
   assert.ok(suggestion.innerHTML.includes('<b>'+key+'</b>'), mode+' '+key);
 }
+keys.dataset.mode = 'drive';
+suggest();
+st.car = { raceMode: true };
+suggestion.click(); // A stale recommendation must not send Z after the race starts.
+suggest();
+assert.equal(suggestion.hidden, true);
+st.car.raceMode = false;
+for (const cls of ['.mb-touch', '.hm-in', '.ci-inside']) {
+  el.matches = selector => selector.split(',').includes(cls);
+  suggest();
+  assert.equal(suggestion.hidden, true, cls);
+}
+el.matches = () => false;
+suggest();
+assert.equal(suggestion.hidden, false);
 ui.settings.tips = 0;
 suggest();
 assert.equal(suggestion.hidden, true);
