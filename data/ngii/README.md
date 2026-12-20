@@ -35,6 +35,33 @@ Game coordinates: use `wgs84ToLocal(lat, lon)` in `scripts/lib/ngii-hdmap.js`.
 
 Licence: Korea Open Government Licence Type 1 (공공누리 제1유형) for NGII and Seoul data. Credit the original publisher.
 
+### Checking the Seoul signals
+
+Run `node tests/seoul-signal-sources.mjs` for an offline comparison with the 21,775 located crossings.
+The [Seoul workbook](https://data.seoul.go.kr/dataList/OA-23081/F/1/datasetView.do) for 2026-08-24
+has one more row without coordinates. Its 6,607 groups with a pedestrian signal come first in
+`public/data/seoul-signals.bin`. The header stores this count at byte 12. A zero there denotes a legacy
+city-only table. Another 1,838 positions fill gaps using Overture Maps 2026-11-18.0 and OpenStreetMap
+contributors (ODbL). Points within 60 m of a city record are excluded before clustering within 40 m.
+
+Signal axes are estimates. A2 lane tangents and B2 stop lines vote within 24 m, treating opposing and
+perpendicular directions as one pair of axes. A 3.2 m stop bar gets as much weight as a lane running through the centre
+(32 weighted metres). Sparse or conflicting evidence falls back to the map and crossing geometry.
+The workbook records crossing types and pedestrian lights. Vehicle turns, signal phases, intersection
+spans and the signal attributes inferred for the OSM gaps are model assumptions.
+
+To verify a full rebuild, supply the original workbook and fetch the matching Overture release.
+
+```sh
+python scripts/fetch-overture-signals.py 2026-11-18.0
+node scripts/build-osm-signal-gaps.mjs --xlsx path/to/crossings.xlsx --check
+```
+
+Omit `--check` to write the combined table in one replacement. Omit `--xlsx` to keep the existing city
+records. To inspect the city records alone, run
+`node scripts/build-seoul-signals.mjs path/to/crossings.xlsx --out out/city.bin`.
+The gap builder also accepts `--input out/city.bin`, `--source path/to/signals.json` and `--out out/all.bin`.
+
 ### Checking the road markings
 
 Run `node tests/seoul-turn-arrows.mjs` to compare every stored marking against the Seoul TOPIS A055_P export.
@@ -132,6 +159,24 @@ node scripts/share-ngii-layer.mjs <zip or xlsx> --out=data/ngii/<name>.geojson.g
 Exact arguments per file are in `data/ngii/sources.json`. Add `--check` to compare with the committed file.
 
 ## 한국어
+
+### 서울 신호 자료 검사
+
+`node tests/seoul-signal-sources.mjs`로 좌표가 있는 횡단보도 21,775곳과 신호 표를 오프라인에서 대조합니다.
+[서울시 2026년 8월 24일 자료](https://data.seoul.go.kr/dataList/OA-23081/F/1/datasetView.do)에는 좌표가 빈 행이 하나 더 있습니다.
+`public/data/seoul-signals.bin` 앞에는 보행등이 있는 교차로 6,607곳을 담습니다. 머리의 12바이트 위치에
+그 수를 기록합니다. 예전 표에서 0이면 전체가 서울시 자료입니다. 나머지 1,838곳은 Overture Maps 2026-11-18.0과
+OpenStreetMap 기여자 자료(ODbL)로 보완합니다. 서울시 좌표에서 60 m 미만인 점을 제외하고 중심에서 40 m
+미만인 점을 묶습니다.
+
+신호 방향은 반경 24 m의 A2 차로와 B2 정지선으로 추정합니다. 반대 방향과 직각 방향은 같은 축 쌍으로 봅니다.
+차로 하나를 가로지르는 3.2 m 정지선과 중심을 관통하는 차로(가중 길이 32 m)에 같은 비중을 둡니다.
+자료가 적거나 서로 어긋나면 지도와 횡단보도에서 추정한 방향을 유지합니다. 서울시 자료에 있는 항목은 횡단보도
+종류와 보행등 유무입니다. 차량 회전, 신호 주기, 교차로 폭과 OSM 보완 지점의 신호 속성은 모형의 추정입니다.
+
+[전체 재생성 명령](#checking-the-seoul-signals)에 원본 엑셀 파일을 지정합니다. `--check`를 빼면 두 자료가 모두
+준비된 뒤 한 번에 교체합니다. `--xlsx`를 빼면 기존 서울시 부분을 유지합니다. `--input`은 서울시 표,
+`--source`는 Overture 가공본, `--out`은 별도 출력 파일입니다.
 
 `node tests/seoul-turn-arrows.mjs`로 게임의 도로 표시와 서울시 TOPIS A055_P 가공본을 대조합니다.
 가공본은 좌표를 반올림하고 표시 여부를 제외했습니다. 시설을 다시 선별할 때는 원본 SHP와 DBF가 필요합니다.

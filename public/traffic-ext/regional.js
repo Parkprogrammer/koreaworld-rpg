@@ -1571,7 +1571,7 @@ export function parseSeoulSignals(buf) {
   if (dv.getUint8(0) !== 83 || dv.getUint8(1) !== 83 || dv.getUint8(2) !== 73 || dv.getUint8(3) !== 71) return null;
   if (dv.getUint16(4, true) !== 1) return null;
   const stepM = dv.getUint16(6, true) / 1000, count = dv.getUint32(8, true);
-  if (!count || dv.byteLength < 16 + count * 6) return null;
+  if (!stepM || !count || dv.getUint32(12, true) > count || dv.byteLength !== 16 + count * 6) return null;
   const offX = 16, offZ = offX + count * 2, offF = offZ + count * 2, offY = offF + count;
   const xs = new Float32Array(count), zs = new Float32Array(count), flags = new Uint8Array(count), yaws = new Float32Array(count);
   const kAng = Math.PI / 256;
