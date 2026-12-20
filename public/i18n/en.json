@@ -15242,9 +15242,9 @@
   "함께하기": "Together",
   "친구 초대": "Invite friends",
   "초대 링크": "Invite link",
-  "함께하기 접속자, 초대, 나가기": "Together · Players, invite and leave",
-  "함께하기 · 채널 {0}": "Together · Channel {0}",
-  "함께하기 · 친구 채널": "Together · Private channel",
+  "함께하기 접속자, 초대, 나가기": "Together: players, invite and leave",
+  "함께하기, 채널 {0}": "Together, Channel {0}",
+  "함께하기, 친구 채널": "Together, Private channel",
   "초대 링크를 복사했어요.": "Invite link copied.",
   "초대 링크를 선택해 복사해 주세요.": "Select and copy the invite link.",
   "채널에 입장했어요. 친구를 초대해 보세요.": "Connected. Invite a friend to join you.",
@@ -15252,5 +15252,6 @@
   "초대 링크를 보내면 친구가 열자마자 같은 채널로 들어옵니다": "Share a link to this channel",
   "KO-OP에서 같은 채널로 만나요!": "Join my channel in KO-OP!",
   "채팅": "Chat",
-  "같이 달리기": "Race together"
+  "같이 달리기": "Race together",
+  "🌐 함께하기 연결! 아직 혼자예요. 친구 초대로 링크를 보내 보세요": "🌐 Together connected! You're alone for now. Send a link with Invite friends"
 }
