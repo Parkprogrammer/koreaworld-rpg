@@ -42763,6 +42763,16 @@
       ],
       "kr": 1,
       "est": 1
+    },
+    {
+      "id": "seoul-wongaksa",
+      "name": "서울 원각사지 십층석탑",
+      "gu": "종로구",
+      "lat": 37.57167,
+      "lon": 126.98833,
+      "h": 15,
+      "exclusionRadius": 6.6,
+      "est": 1
     }
   ],
   "photoSpots": [
@@ -44448,7 +44458,8 @@
     "hangaram-art-museum": 55.86,
     "hapjeong-mecenat-court": 20.377,
     "goyang-kintex-1": 9,
-    "goyang-kintex-2": 11.99
+    "goyang-kintex-2": 11.99,
+    "seoul-wongaksa": 35.74
   },
   "jumpSpots": [
     [
