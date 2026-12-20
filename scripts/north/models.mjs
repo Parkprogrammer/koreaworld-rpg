@@ -165,6 +165,7 @@ import * as frontier from './dmz-scenery.mjs';
 import * as chongsan from './chongsan.mjs';
 import * as village from './village-hall.mjs';
 import * as sportVillage from './sport-village.mjs';
+import * as chongchunEast from './chongchun-east.mjs';
 import * as chongchun from './chongchun-hotels.mjs';
 import * as farmhomes from './hill-farm.mjs';
 import * as changjon from './changjon-blocks.mjs';
@@ -174,6 +175,7 @@ const heritage = {
   ...chongsan,
   ...village,
   ...sportVillage,
+  ...chongchunEast,
   ...chongchun,
   ...farmhomes,
   ...changjon,
