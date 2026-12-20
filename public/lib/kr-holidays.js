@@ -1,9 +1,10 @@
-import { sunLon, termDay } from './sun-times.js';
+import { termDay } from './sun-times.js';
 // 대한민국 공휴일 달력 (전국 공통, 번들 밖, lib/sun-times.js 절기만 씀). 시민 일과, 거리 인파, 등하교, 학원, 밤거리, 뉴스가 같은 달력을 본다.
 // 근거: 공휴일에 관한 법률과 관공서의 공휴일에 관한 규정(2026년 개정으로 노동절 5/1, 제헌절 7/17이 공휴일, 둘 다 대체공휴일 적용).
 // 대체공휴일 규칙: 설날, 추석 연휴는 일요일이나 다른 공휴일과 겹칠 때, 어린이날, 삼일절, 노동절, 제헌절, 광복절, 개천절, 한글날,
 //   부처님오신날, 성탄절은 토요일, 일요일이나 다른 공휴일과 겹칠 때 그다음 첫 평일이 쉬는 날. 신정, 현충일은 대체하지 않는다.
-// 음력 날짜(설날, 추석, 부처님오신날)는 한국천문연구원 월력요항 기준 표. 표 밖의 해는 양력 공휴일만 안다.
+// 음력 날짜(설날, 추석, 부처님오신날)는 한국천문연구원 음양력변환계산 기준. 표 밖의 해는 양력 공휴일만 안다.
+// https://astro.kasi.re.kr/kor/life/pageView/8 (평달 1/1, 8/15, 4/8). 장래 휴일은 현행 규칙에 따른 모의 결과.
 // 선거일은 정해진 것만 넣는다 (2026 지방선거, 2028 국회의원 총선거). 임시공휴일은 지정될 때 표에 더한다.
 // 날짜는 모두 KST. 쉬는 날은 시뮬레이션에서 주말처럼 다룬다 (주말 생활 곡선, 등교 없음). 이것은 단순화이며, 실제로는
 //   공휴일에도 일하는 업종이 있다 (citizen-sim.js의 주말 근무 비율이 그대로 적용된다).
@@ -17,6 +18,22 @@ export const LUNAR = {
   2028: ['0127', '1003', '0502'],
   2029: ['0213', '0922', '0520'],
   2030: ['0203', '0912', '0509'],
+  2031: ['0123', '1001', '0528'],
+  2032: ['0211', '0919', '0516'],
+  2033: ['0131', '0908', '0506'],
+  2034: ['0219', '0927', '0525'],
+  2035: ['0208', '0916', '0515'],
+  2036: ['0128', '1004', '0503'],
+  2037: ['0215', '0924', '0522'],
+  2038: ['0204', '0913', '0511'],
+  2039: ['0124', '1002', '0430'],
+  2040: ['0212', '0921', '0518'],
+  2041: ['0201', '0910', '0507'],
+  2042: ['0122', '0928', '0526'],
+  2043: ['0210', '0917', '0516'],
+  2044: ['0130', '1005', '0505'],
+  2045: ['0217', '0925', '0524'],
+  2046: ['0206', '0915', '0513'],
 };
 // Two observances can share a date, such as Chuseok and National Foundation
 // Day on 2028-10-03. Shops, traffic and last trains use the same KST days.
@@ -185,7 +202,7 @@ export function boknal(y) {
 // 오늘(KST)이 복날이면 'cho' | 'jung' | 'mal', 아니면 null
 export function bokOf(t = Date.now()) { const k = kstDate(t), md = pad(k.m) + pad(k.d), b = boknal(k.y); return Object.keys(b).find(x => b[x] === md) || null; }
 // 음력 날짜(일): 삭(新月) 시각은 Meeus, Astronomical Algorithms 49장 식(주요 보정항, 오차 1분 안팎), 한국 음력은 KST 날짜 기준이라
-//   삭이 든 KST 날이 초하루. 2025~2030 설(1일), 부처님오신날(8일), 추석(15일)과 같음(시험). 윤달 여부는 셈하지 않는다
+//   삭이 든 KST 날이 초하루. 2025~2046 설(1일), 부처님오신날(8일), 추석(15일)과 같음(시험). 윤달 여부는 셈하지 않는다
 const DR = Math.PI / 180, NM = new Map();
 export function newMoon(k) {
   if (NM.has(k)) return NM.get(k);
@@ -195,13 +212,25 @@ export function newMoon(k) {
 }
 const nmK = t => { const d = kDay(t); let k = Math.floor((t / 864e5 / 365.2425 - 30) * 12.3685) + 1; while (kDay(newMoon(k)) > d) k--; return k; };
 export function lunarDay(t = Date.now()) { return kDay(t) - kDay(newMoon(nmK(t))) + 1; }
-// 음력 달: 설(LUNAR 표의 1월 1일)부터 센다. 중기(태양 황경 30도의 배수)가 들지 않은 달은 윤달(앞 달 번호). 표 밖의 해는 m null
-const noZhongqi = k => { const a = kDay(newMoon(k)) * 864e5 - 9 * 36e5, b = kDay(newMoon(k + 1)) * 864e5 - 9 * 36e5; return Math.floor(sunLon(a) / 30) === Math.floor(sunLon(b) / 30); };
+// 한국천문연구원 '특정 음력일 찾기'의 윤달 초하루 기준. 2033년처럼 중기가 없는
+// 달이 여럿일 때도 같은 달 번호를 두 번 쓰는 위치는 한 해에 한 곳뿐이다.
+const LEAP_MONTH = { 2025: 6, 2028: 5, 2031: 3, 2033: 11, 2036: 6, 2039: 5, 2042: 2, 2044: 7 };
 export function lunarDate(t = Date.now()) {
-  const k = nmK(t), d = kDay(t) - kDay(newMoon(k)) + 1, y = kstDate(t).y, seol = yy => LUNAR[yy] && Date.parse(`${yy}-${LUNAR[yy][0].slice(0, 2)}-${LUNAR[yy][0].slice(2)}T12:00:00+09:00`);
-  let s = seol(y); if (s && s > t + 12 * 36e5) s = seol(y - 1); if (!s) return { m: null, d, leap: false };
-  let m = 1, leap = false; for (let j = nmK(s) + 1; j <= k; j++) { if (noZhongqi(j) && !leap) leap = true; else { m++; leap = false; } }
-  return { m, d, leap };
+  const k = nmK(t), d = kDay(t) - kDay(newMoon(k)) + 1;
+  const civilYear = new Date(t + KST).getUTCFullYear();
+  // The last supported lunar year continues into the next January.
+  const y = LUNAR[civilYear] ? civilYear : civilYear - 1;
+  const seol = LUNAR[y]?.[0];
+  if (!seol) return { m: null, d, leap: false };
+  // Count new moons from Seollal. In January or February before Seollal,
+  // count back into the previous lunar year, which may have 13 months.
+  const first = Date.UTC(y, +seol.slice(0, 2) - 1, +seol.slice(2), 3);
+  let offset = k - nmK(first);
+  const extra = LEAP_MONTH[offset < 0 ? y - 1 : y];
+  const months = extra ? 13 : 12;
+  if (offset < 0) offset += months;
+  if (offset >= months) return { m: null, d, leap: false };
+  return { m: extra && offset >= extra ? offset : offset + 1, d, leap: offset === extra };
 }
 // 물때: 음력 날짜로 세는 조석 단계(바다타임 물때 안내). 서해는 7물때식, 동해 남해는 8물때식. 'J' 조금(조차 가장 작음), 'M' 무시(서해, 조금 다음 날).
 //   음력 1~15일과 16~30일이 같은 차례. 사리(조차 가장 큼)는 대개 서해 7~8물, 남해 동해 7~8물 무렵
