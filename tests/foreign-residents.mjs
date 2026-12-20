@@ -11,14 +11,14 @@ for (const s of ['충남', '부산', '서울']) assert.ok(Math.abs(share(s, 35)[
 assert.ok(share('충남', 35)[0] > share('경기', 35)[0] && share('경기', 35)[0] > share('부산', 35)[0], 'order');
 assert.equal(share('충남', 70)[0], 0); assert.equal(share('충남', 15)[0], 0); assert.equal(share('없는곳', 35)[0], 0);
 assert.equal(share('충남', FOREIGN_AGE[0])[0] > 0, true); assert.equal(share('충남', FOREIGN_AGE[1])[0] > 0, true);
-// 2. 국적 비: 한국계 중국 > 베트남 > 중국 > 태국 (535 : 318 : 221 : 159)
+// 2. 국적 비: 표 15 상위 아홉의 비 (한국계 중국 535, 베트남 318, ... 필리핀 60)
 { const [, c] = share('경기', 30), tot = FOREIGN_NAT.reduce((a, q) => a + q[1], 0), n = Object.values(c).reduce((a, b) => a + b, 0);
-  for (const [k, v] of FOREIGN_NAT) assert.ok(Math.abs(c[k] / n - v / tot) < .03, k + ' ' + c[k] / n); }
+  for (const [k, v] of FOREIGN_NAT) assert.ok(Math.abs(c[k] / n - v / tot) < .03, k + ' ' + c[k] / n); assert.equal(FOREIGN_NAT.length, 9); }
 // 3. 이름: 국적마다 성과 성별 이름, 영어 화면 이름은 en.json에 전체로 있음(한글 소리대로 읽지 않음)
 const en = JSON.parse(fs.readFileSync(new URL('../public/i18n/en.json', import.meta.url), 'utf8'));
 for (const nat of Object.keys(FN)) for (const sx of ['f', 'm']) for (let h = 0; h < 200; h++) {
   const nm = foreignName(nat, sx, h * 2654435761 >>> 0);
-  assert.ok(FN[nat][sx].some(g => nm.includes(g)) && FN[nat].sur.some(s => nm.includes(s)), nm);
+  assert.ok(FN[nat][sx].some(g => nm.includes(g)) && FN[nat].sur.some(s => nm.includes(sx === 'f' && nat === '우즈베키스탄' ? s.replace(/프$/, '바') : s)), nm);
   assert.ok(/^[A-Z][a-z]+( [A-Z][a-z]+)+$/.test(en[nm] || ''), nm + ' > ' + en[nm]);
 }
 assert.equal(en['{0} 씨는 {1}에서 와 {2} {3}에 사는 주민입니다.'], '{0} came from {1} and lives in {3}, {2}.');

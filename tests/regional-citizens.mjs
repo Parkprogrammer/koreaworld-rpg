@@ -65,7 +65,7 @@ for (const C of CASES) {
     // 이름: 성 + 성별에 맞는 이름
     // 외국인 주민(RC.foreignOf): 국적별 이름(한국계 중국인은 한국식), persona에 국적
     const F = n.nationality && RC.FN[n.nationality], sxk = o.sex === '여자' ? 'f' : 'm';
-    if (F) assert.ok(F[sxk].some(g => n.displayName.includes(g)) && F.sur.some(x => n.displayName.includes(x)) && n.persona.includes(n.nationality), n.displayName);
+    if (F) assert.ok(F[sxk].some(g => n.displayName.includes(g)) && F.sur.some(x => n.displayName.includes(x) || n.displayName.includes(x.replace(/프$/, '바'))) && n.persona.includes(n.nationality), n.displayName);
     else assert.ok(SUR.includes(n.displayName[0]) && GIVEN[sxk].includes(n.displayName.slice(1)), n.displayName);
     // 사는 곳: 그 지역 구, 서울 구 아님
     assert.equal(n.districtShort, gu); assert.ok(!SEOUL_GU.has(n.districtShort));
