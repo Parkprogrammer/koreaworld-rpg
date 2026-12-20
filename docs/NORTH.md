@@ -178,6 +178,10 @@ Near the posts, look for swaying reed heads and folds moving along the flags. Gr
 
 Red-crowned and white-naped cranes forage in the western and central fields in winter. As the player approaches they look up and take off a moment apart. Locations, numbers and behaviour are illustrative. See the [photographs and field guides](NORTH_PHOTOS.md#dmz) for plumage and wing references.
 
+서부 초소의 돌계단 위에는 나무문이 열려 있다. 1층 벽에 걸린 [새 그림](NORTH_PHOTOS.md#dmz)에서 목을 길게 뻗은 두루미와 목을 접은 왜가리의 날갯짓을 비교해 보자. 책상 옆에서 몸을 돌리면 문 옆 창으로 갈대밭의 얕은 물이 보인다. 가을에는 돌벽의 덩굴이 물들고 겨울에는 가지만 남는다. 이 방과 가구는 산책 중에 쉬어 갈 수 있도록 상상해서 꾸몄다.
+
+At the western post, climb the stone steps and enter through the open wooden door. On the [field plate](NORTH_PHOTOS.md#dmz), compare the crane's outstretched neck with the heron's folded neck in flight. Turn from the field desk to look through the window by the door towards the shallows in the reeds. The vine on the stone wall changes colour in autumn and drops its leaves in winter. The room and furniture are an imagined stop along the trail.
+
 여름에는 서부 초소 입구에서 오른쪽 갈대밭을 살펴보자. 오전 5시 30분부터 오후 7시 30분 전까지 폭풍이 없으면 [왜가리](NORTH_PHOTOS.md#dmz) 한 마리가 얕은 물에서 먹이를 찾는다. 부리가 물에 닿으면 파문이 번진다. 가까이 다가가면 목을 펴서 살핀 뒤 날아오른다. 기기의 움직임 줄이기 설정을 켜면 새와 물결이 멈춘다. 풀과 물웅덩이는 가상의 풍경이다.
 
 In summer, look among the reeds to the right of the path approaching the western post. A grey heron fishes in the shallows from 05:30 until 19:30 outside storms. Rings spread where its bill touches the surface. Come closer and the bird straightens its neck, then lifts off. Reduced motion keeps the bird and water still. The summer scene loads only near this fictional exhibit.
