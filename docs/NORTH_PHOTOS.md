@@ -150,6 +150,10 @@ Photographs taken at ponds and streams, including a pond in Busan and reed wetla
 
 [Animal Diversity Web](https://animaldiversity.org/accounts/Hydropotes_inermis/) gives a body length of 775 to 1,000 mm and describes the fur and grassland habitat. The 2014 photographs from the Civilian Control Zone show the size of a young deer against the grass. An adult female in Gyeonggi informed the outline of the game animal. Its presence at the fictional central post is illustrative.
 
+중부 초소에 걸린 고라니 그림은 [여주에서 찍은 사진](https://commons.wikimedia.org/?curid=71589302)의 둥근 귀와 밝은 턱, [걷는 모습](https://commons.wikimedia.org/?curid=130792974)의 뒷다리와 등선을 보며 그렸다. [갈대 이삭](https://commons.wikimedia.org/?curid=39094537)의 작은 가지가 늘어진 모습과 [잎의 방향](https://commons.wikimedia.org/?curid=73640694)은 실내의 마른 갈대와 표본 그림에 참고했다. 서랍장 위의 굽은 물길과 주변 지형은 상상으로 만든 모형이다.
+
+The central room's field plate draws on the ears and pale jaw of a [water deer in Yeoju](https://commons.wikimedia.org/?curid=71589302) and the hocks and back of a [walking deer](https://commons.wikimedia.org/?curid=130792974). The drawings and dried stems use the hanging side branches of a [reed panicle](https://commons.wikimedia.org/?curid=39094537) and the [angle of its blades](https://commons.wikimedia.org/?curid=73640694). The stream and banks on the cabinet form an invented landscape.
+
 [유네스코 강원생태평화 생물권보전지역](https://www.unesco.org/en/mab/gangwon-eco-peace)의 동부 산악 지형 설명을 참고했다. 산양은 [동물다양성정보망](https://animaldiversity.org/accounts/Naemorhedus_caudatus/)이 소개한 어깨높이 55~80cm 범위에서 약 73cm로 그렸다. 국립생태원에서 찍은 사진에서는 뿔의 마디와 목의 흰 털, 발굽 위의 밝은 털을 살폈다. 바위와 산양이 고개를 돌리는 거리는 연출이다.
 
 UNESCO describes the transition from plains to mountains toward the east. The goral stands about 73 cm at the shoulder, within the 55 to 80 cm range in Animal Diversity Web. Photographs taken at the National Institute of Ecology in Korea informed the horn ridges, white throat and light fur above the hooves. The ledge and reaction distances are artistic choices.

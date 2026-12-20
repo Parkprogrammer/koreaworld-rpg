@@ -190,6 +190,10 @@ At the western post, climb the stone steps and enter through the open wooden doo
 
 In summer, look among the reeds to the right of the path approaching the western post. A grey heron fishes in the shallows from 05:30 until 19:30 outside storms. Rings spread where its bill touches the surface. Come closer and the bird straightens its neck, then lifts off. Reduced motion keeps the bird and water still. The summer scene loads only near this fictional exhibit.
 
+중부 초소에서는 철문 사이로 계단을 오르자. 나무 미닫문을 지나면 [고라니 그림과 갈대 표본](NORTH_PHOTOS.md#dmz)이 보인다. 서랍장 위에는 물길과 갈대밭을 작게 만든 모형이 있다. 긴 의자 옆 창으로 철문 밖의 풀밭을 볼 수 있다. 건물과 전시물은 게임 속 가상의 자연 관찰실이다.
+
+At the central post, walk between the old gates and up the steps. Beyond the sliding door, look for the [water deer illustration and pressed reeds](NORTH_PHOTOS.md#dmz). A miniature stream winds through a reed bed on the specimen cabinet. Look through the window near the bench to see the verge beyond the gates. This field room and its collection are fictional.
+
 봄부터 가을까지는 중부 초소의 옛 철문을 바라보고 왼쪽 풀밭을 보자. [고라니](NORTH_PHOTOS.md#dmz)가 풀을 뜯다가 사람이 다가가면 귀를 세운다. 더 다가가면 풀밭을 따라 몇 걸음 옮겨 선다. 게임 시각 오전 5시부터 오후 7시 30분 전까지 폭풍이 없을 때 나타난다. 기기에서 동작 줄이기를 켜면 제자리에 서 있다. 출현 장소와 시각, 동작은 연출이다.
 
 From spring through autumn, face the old gate of the fictional central post and look to the left. A water deer grazes, raises its ears as you approach and steps farther into the grass. This scene appears from 05:00 to just before 19:30 outside storms. The device's reduced motion setting keeps the animal still. Its location, hours and response are illustrative.

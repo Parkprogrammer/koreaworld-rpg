@@ -9,6 +9,7 @@ import * as runtimeThree from '../../src/three-ns.js';
 import { ambRand, classWeight, createAmbientSim } from '../../public/npc/ambient-crowd.js';
 import * as land from '../../public/app-ext/north-land.js';
 import { shallows } from '../../public/dmz/heron.js';
+import { verge } from '../../public/dmz/water-deer.js';
 import { lookouts } from '../../public/app-ext/north-guide.js';
 import { verifyShelters } from './verify-stops.mjs';
 import { paintedCrossings } from '../../public/npc/crosswalk.js';
@@ -1492,10 +1493,32 @@ for(const p of heritage) {
       assert.equal(ray.intersectObject(obj).length,0,'Obstructed view of shallows '+[u,v]);
     }
   }
-  if(p.key==='hillGP')await crossSite(p,nearby,[
-    [4.5,40,.53],[5.1,36.9,.30],[5.6,34.3,.11],[6.25,31,-.07],
-    [5.8,27.7,-.1],[4.1,22.3,-.1],[2.39,17.8,-.1],[1.8,13.4,-.1],
-    [1.8,8.64,-.1],[1.8,5.1,.93]]);
+  if(p.key==='hillGP'){
+    // From the approach, climb the stairs and pass the retracted door.
+    // Inspect the relief from both sides, then cross to the open bay.
+    await crossSite(p,nearby,[
+      [4.5,40,.53],[5.1,36.9,.30],[5.6,34.3,.11],[6.25,31,-.07],
+      [5.8,27.7,-.1],[4.1,22.3,-.1],[2.39,17.8,-.1],[1.8,13.4,-.1],
+      [1.8,8.64,-.1],[1.8,5.1,.93],[1.8,2.11,.93],[-2.45,1.25,.93],
+      [-4.54,1.45,.93],[-4.54,-2.36,.93],[-2.47,-2.36,.93],[1.8,-2.36,.93],
+      [1.8,.92,.93],[4.86,.92,.93],[4.86,3.12,.93]]);
+    for(const [u,v] of [[4.86,3.81],[-2.485,-.43],[4.224,-1.258],[-.42,4.23],[3.08,5.43]]){
+      const [x,z]=world(p,u,v);
+      assert(nearby.push({x,z},.35,p.y+1.39),'Missing field room obstacle '+[u,v]);
+    }
+    obj.updateWorldMatrix(true,false);
+    // The actual wire, handrail and window mullions must clear the
+    // meadow at eye level even after the animal has moved to the left.
+    for(const [u,v] of [[4.86,3.12],[4.91,3.03]]){
+      const [x,z]=world(p,u,v),eye=new THREE.Vector3(x,p.y+2.55,z);
+      for(const dx of [0,-1.77,-3.55]){
+        const [a,b]=world(p,verge.x+dx,verge.z);
+        const delta=new THREE.Vector3(a-x,.56-2.55,b-z);
+        const ray=new THREE.Raycaster(eye,delta.clone().normalize(),0,delta.length());
+        assert.equal(ray.intersectObject(obj).length,0,'Obstructed meadow view '+[u,v,dx]);
+      }
+    }
+  }
   if(p.key==='pineGP')await crossSite(p,nearby,[
     [-13.5,39.3,-.01],[-9.9,33.3,-.08],[-7.8,26,-.1],[-6.6,20.6,-.1],
     [-5.14,17.03,-.1],[-2.77,13.42,-.1],[-1.13,9.55,-.1],[-1.13,3.5,1.75]]);
