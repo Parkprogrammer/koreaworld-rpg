@@ -24,7 +24,7 @@ const text = n => ['persona', 'sports_persona', 'arts_persona', 'culinary_person
 
 // 행동 정의: 앵커, 속도, 실내, 욕구 효과(15분당), 가능한 시간대, 최소,최대 지속(시간), 하루 최대 횟수
 const ACT = {
-  home_rest:   { an: 'home',    sp: 1.0,  in: 1, g: { e: .07, h: 0, s: 0, f: .01 }, win: [[0, 24]], min: .5, max: 24, n: 9 },
+  home_rest:   { an: 'home',    sp: 1.0,  in: 1, g: { e: .07, h: 0, s: .02, f: .03 }, win: [[0, 24]], min: .5, max: 24, n: 9 },
   lunch_local: { an: 'work',    sp: 1.05, in: 0, g: { e: .01, h: .5, s: .04, f: .02 }, win: [[11.25, 14], [17.5, 20]], min: .75, max: 1.25, n: 2 },
   park_leisure:{ an: 'leisure', sp: 1.0,  in: 0, g: { e: -.005, h: 0, s: .01, f: .1 }, win: [[6, 21.5]], min: .5, max: 2, n: 2 },
   social_chat: { an: 'leisure', sp: 1.0,  in: 0, g: { e: 0, h: 0, s: .16, f: .04 }, win: [[9, 22]], min: .5, max: 1.5, n: 2 },
@@ -35,6 +35,20 @@ const ACT = {
   hike:        { an: 'leisure', sp: 1.1,  in: 0, g: { e: -.03, h: -.01, s: .03, f: .13 }, win: [[6, 12]], min: 1.5, max: 3, n: 1 },
 };
 const DECAY = { e: -.018, h: -.04, s: -.022, f: -.02 };
+// 집에 머무는 쪽의 기본 효용. 전에는 집이 재미 .01, 사교 0이라 두 욕구를 밖에서만 채웠고, 빈 시간의 집 효용이 0이라 취향 가산만으로도 나갔다.
+//   그 결과 집 밖 여가(공원, 산행, 운동, 수다, 카페)가 평일 5.1시간, 쉬는 날 6.6시간이었다. 통계청 2024년 생활시간조사(2025-07-28 발표,
+//   10세 이상 하루 평균)는 여가 5시간 8분 가운데 미디어가 2시간 45분, 스포츠와 레포츠가 35분이라 집 밖 여가는 많아야 2.4시간이다.
+//   집의 재미 .03과 사교 .02(TV와 영상, 가족, 전화), HOME_BASE, REST_BONUS는 그 방향으로 고른 추정값이다 (조사에 나이와 요일을 맞춘 표가 없다).
+//   HOME_BASE를 .15로 두면 평일 2.4시간이 되지만 역 출구 등장 후보가 120명 아래로 줄어 .1에 두었다. 장보기는 여가가 아니라 가사라서
+//   ERRAND_BASE로 전과 비슷하게 유지한다.
+const HOME_BASE = .1, ERRAND_BASE = .1, REST_BONUS = .5;
+
+// 고정 칸: 이야기 장면이 기대는 시민의 빈 시간 칸. 효용 값이나 난수가 바뀌어도 이 칸은 남는다 (일, 잠, 출퇴근 같은 의무 칸은 덮지 않는다).
+//   [평일 칸, 쉬는 날 칸], 칸은 [시작, 끝, 활동]. 전에는 효용 값의 우연으로 맞아떨어져 있었고, 값을 조금만 바꿔도 장면이 사라졌다.
+const PIN = {
+  '00817c31cfd0442fa8067f1206498203': [[[6.75, 8.75, 'park_leisure']], [[7.5, 9, 'park_leisure']]], // 올림픽공원 아침 노래 (tests/step-song.mjs)
+  '042ad273b6ee446287ad8ecc7cf8c267': [[[19.5, 21, 'social_chat']], []], // 저녁 만남 약속 (tests/citizen-drawer.mjs)
+};
 
 const re = (s) => new RegExp(s);
 const P = {
@@ -77,7 +91,7 @@ function bake(n, rest = false) {
     }
     return null;
   };
-  const need = { e: .9, h: .6, s: .5, f: .5 }, used = {}, slots = [];
+  const need = { e: .9, h: .6, s: .5, f: .5 }, used = {}, slots = [], pins = PIN[n.uuid]?.[rest ? 1 : 0] || [];
   let cur = null, curT = 0;
   for (let h = 0; h < 24; h += STEP) {
     const fx = fixed(h);
@@ -97,13 +111,14 @@ function bake(n, rest = false) {
         let u = 0;
         for (const d of 'ehsf') u += Math.max(0, A.g[d]) * (1 - need[d]) * 6;
         u += { dog_walk: .5, exercise_run: .35, hike: .6, cafe_break: like.cafe ? .3 : 0, park_leisure: like.walk ? .25 : 0,
-          errand_shop: like.cook ? .25 : .05, social_chat: like.social ? .2 : 0, home_rest: h >= bed - 1.5 ? .4 : 0 }[k] || 0;
-        if (rest) u += { park_leisure: .2, social_chat: .2, hike: .3, cafe_break: .1, errand_shop: .1 }[k] || 0;
+          errand_shop: (like.cook ? .25 : .05) + ERRAND_BASE, social_chat: like.social ? .2 : 0, home_rest: (h >= bed - 1.5 ? .4 : 0) + HOME_BASE }[k] || 0;
+        if (rest) u += ({ park_leisure: .2, social_chat: .2, hike: .3, cafe_break: .1, errand_shop: .1 }[k] || 0) * REST_BONUS;
         if (cont) u += curT < A.min ? 2 : .25;
         u += (r() - .5) * .16;
         if (u > best) { best = u; act = k; }
       }
       act ||= 'home_rest'; why = 'free';
+      const pin = pins.find(([a, b]) => h >= a && h < b); if (pin) act = pin[2]; // 난수 순서를 지키려고 고르기는 그대로 돌린 뒤 덮는다
     }
     if (act !== cur) { used[act] = (used[act] || 0) + 1; cur = act; curT = 0; }
     curT += STEP;
