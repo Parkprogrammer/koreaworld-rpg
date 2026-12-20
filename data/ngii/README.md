@@ -57,6 +57,13 @@ kind count once. The map needs 40% coverage within half a road width plus 4 m. C
 least 20 m within half a road width plus 2 m. These estimates account for the different road geometries.
 A chunk favours a median lane and preserves the separate use of the kerb bit on explicit roads.
 
+If two road edits conflict in the compact `public/data/arch-map/index.json`, finish merging the chunks,
+the manifest and the matching `arch-inst` tiles first. Run `node scripts/resolve-arch-index.mjs` to check
+the two versions in the conflict markers. It accepts only identical building assignments and verifies each
+chunk against its instance header and at least one side of the index. Add `--write` to replace the conflicted
+file. Rebuild the driving table with `node scripts/build-bus-lane-roads.mjs` after a map change.
+Run the checks above and `node tests/data-contracts.mjs` before staging either index.
+
 ### Field codes
 
 Tunnels (`SCLS`): `A0110020` road tunnel, `A0071213` railway tunnel. `LENG` length m, `WIDT` width m, `HEIG` height m, `NAME` name (may be missing).
@@ -128,6 +135,12 @@ Exact arguments per file are in `data/ngii/sources.json`. Add `--check` to compa
 지도에서는 도로 반폭에 4 m를 더한 거리 안에서 40% 이상, 청크에서는 2 m를 더한 거리 안에서 45% 이상이면서
 20 m 이상인 경우를 채택합니다. 두 도로망의 선형 차이를 고려한 추정 기준입니다.
 청크는 중앙차로를 우선하고 별도 지정 도로에서는 가로변 차로와 같은 비트에 든 기존 정보를 유지합니다.
+
+두 도로 수정이 `public/data/arch-map/index.json` 한 줄에서 충돌하면 청크와 매니페스트, 해당
+`arch-inst` 파일부터 병합합니다. 충돌 표시가 남은 색인에서 `node scripts/resolve-arch-index.mjs`를
+실행합니다. 건물 배정이 양쪽에서 같고 각 청크가 인스턴스 머리와 양쪽 색인 중 하나에 일치해야 합니다.
+확인 후 `--write`를 붙이면 색인을 갱신합니다. 지도 변경 후에는 `node scripts/build-bus-lane-roads.mjs`로
+주행 표를 다시 만들고 위 검사와 `node tests/data-contracts.mjs`를 거쳐 두 색인을 반영합니다.
 
 정밀도로 작업은 [3D 조회 예제](#ngii-hd-road-map-정밀도로지도)에서 시작합니다. 원본은 프로젝트 드라이브에 보관합니다. [도로 자료 안내](../../docs/ROAD-SOURCES.md#한국어), [API 목록](road-apis.json), [필드별 코드](hd-codes.json)를 함께 확인하세요.
 
