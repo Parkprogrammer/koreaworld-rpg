@@ -4100,7 +4100,7 @@
   "휠로 지도 범위 변경": "Scroll to change the map area",
   "드래그로 둘러보고 휠로 거리를 조절하세요. 우클릭하면 마우스가 잠기고 Esc로 풀립니다. 미니맵이나 M으로 지도를 열고 원하는 곳을 누르면 순간이동합니다.": "Drag to look around and scroll to zoom. Right-click to lock the mouse and press Esc to release it. Click the minimap or press M, then select a spot to teleport.",
   "화면을 드래그하세요. 우클릭으로 마우스를 잠그고 Esc로 풀 수 있어요.": "Drag to look around. Right-click to lock the mouse and press Esc to release it.",
-  "미니맵을 누르고 큰 지도에서 원하는 곳을 눌러 순간이동하세요.": "Open the minimap, then select a spot to teleport there.",
+  "미니맵을 열고 갈 곳을 누르면 순간이동해요.": "Open the minimap, then select a spot to teleport there.",
   "드래그": "Drag",
   "마우스 잠금": "Lock mouse",
   "우클릭": "Right-click",
