@@ -102,7 +102,7 @@ with tempfile.TemporaryDirectory() as tmp:
         [[-5, 2, -1], [-3, 2, None], [1, 2, -1.76]], [[2, 2, 0], [3, 2, None]]]
     target = base / 'mark.geojson'
     run(*args, '--out', target)
-    run(*args, '--out', target, fails='File exists')
+    run(*args, '--out', target, fails='[Errno 17]')
     geo = json.loads(target.read_text())['features'][0]['geometry']['coordinates']
     assert len(geo[0][1]) == 2 and geo[1][0][2] == 0
     assert math.dist(geo[0][2], point(1, 2, -1.76)) < 1e-9

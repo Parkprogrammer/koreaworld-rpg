@@ -221,7 +221,7 @@ def build(archive, out, tmp, game):
         source = json.loads(z.read('manifest.json'))
         stamp = datetime.fromisoformat(source['fetched'].replace('Z', '+00:00'))
         coverage, chunks = inventory(z, source)
-        expected = json.loads(game.read_text())['inputs'] if game else {}
+        expected = json.loads(game.read_text(encoding='utf8'))['inputs'] if game else {}
         catalog = {
             'format': 'KO-OP survey 1', 'fetched': stamp.isoformat(),
             'source': '국토교통부 국토지리정보원 정밀도로지도, V-World WFS 2.0',
