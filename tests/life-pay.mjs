@@ -104,3 +104,10 @@ console.log(`[PASS] life-pay: 6 h service shift ${shift.won.toLocaleString()} wo
   assert.equal(hourly(a), Math.max(10320, Math.round(payOf(a) * 1e4 / 209 * 1.1 / 10) * 10), '음식숙박 사무는 사무 비 1.1');
   assert.ok(hourly(b) > hourly(a), 'industry ratio carries into hourly');
   console.log('industry hourly OK'); }
+// 야간근로 가산(근로기준법 56조): 22~6시 일한 시간 50 % 더
+{ const { nightHours } = await import('../public/npc/life-pay.js');
+  assert.equal(nightHours([[20, 24]]), 2); assert.equal(nightHours([[23, 26.5]]), 3.5); assert.equal(nightHours([[1, 3], [9, 18]]), 2); assert.equal(nightHours([[9, 18]]), 0);
+  const n = { uuid: 'x2', age: 41, occupation: '총무 사무원', district: '서울-강남구' }, day = workPay(n, 4, [[9, 13]]), night = workPay(n, 4, [[22, 26]]);
+  assert.equal(day.nh, 0); assert.equal(night.nh, 4); assert.equal(night.won, Math.round(4 * 1.5 * night.rate / 10) * 10); assert.ok(/50 %/.test(night.t) && !/50 %/.test(day.t));
+  assert.equal(workPay(n, 4).won, day.won, 'iv 없으면 가산 없음');
+  console.log('night pay OK'); }

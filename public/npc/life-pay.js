@@ -78,9 +78,17 @@ export function slotReward(act, { name = '', place = '', price = 0, manual = fal
   return { xp, won: 0, t: manual ? '{0} 완료, {1} (+{2} XP)' : '{0} 완료, {1} 도착 (+{2} XP)', a: [name, place, xp] };
 }
 // 근무가 끝났을 때 받는 몫
-export function workPay(n, hrs) {
-  const r = hourly(n), h = Math.round(hrs * 4) / 4, won = Math.round(h * r / 10) * 10;
-  return { won, xp: 10 + Math.round(h * 8), h, rate: r, t: '💼 근무 {0}시간 끝, {1}: +{2}원, +{3} XP (시급 {4}원, 모형 추정)' };
+// 야간근로 가산(근로기준법 56조 3항): 22시부터 다음 날 6시 사이 일한 시간은 통상임금의 50 %를 더 준다.
+//   5인 미만 사업장은 적용 제외(11조)지만 시민의 사업장 규모를 몰라 모두 준다(단순화, 추정). iv: 일한 [시작, 끝] 게임 시각(24 넘으면 다음 날)
+export const NIGHT_PAY = { from: 22, to: 30, add: .5 };
+export const nightHours = (iv = []) => {
+  let s = 0;
+  for (const [x, y] of iv) for (const o of [-24, 0, 24]) s += Math.max(0, Math.min(y, NIGHT_PAY.to + o) - Math.max(x, NIGHT_PAY.from + o));
+  return s;
+};
+export function workPay(n, hrs, iv) {
+  const r = hourly(n), h = Math.round(hrs * 4) / 4, nh = Math.min(h, Math.round(nightHours(iv) * 4) / 4), won = Math.round((h + NIGHT_PAY.add * nh) * r / 10) * 10;
+  return { won, xp: 10 + Math.round(h * 8), h, nh, rate: r, t: nh > 0 ? '💼 근무 {0}시간 끝, {1}: +{2}원, +{3} XP (시급 {4}원, 밤 10시~아침 6시 {5}시간은 50 % 더, 모형 추정)' : '💼 근무 {0}시간 끝, {1}: +{2}원, +{3} XP (시급 {4}원, 모형 추정)' };
 }
 // 깃들어 번 임금을 몸의 저장 칸에 적는다 (다음 월급날 실수령에서 뺌)
 export const WAGE_KEY = 'seoulworld-rpg.wage.v1';
