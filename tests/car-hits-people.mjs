@@ -56,8 +56,9 @@ assert.equal(bus.reck, false, 'buses always stop');
 console.log('[PASS] reckless driver roll (once per approach, not buses)');
 
 // 2. 시속 43 km 차에 치인 플레이어: 날아가 구르고 쓰러졌다가 일어난다. 보통 운전자는 선다
-st.pos.set(0, 0, 0); agent.reck = false;
+st.pos.set(0, 0, 0);
 agent.motion.set([0, 12, 0, 0, 0, 0, -4, 0, 1, 0], 0);
+walk(); agent.reck = false; // 다가올 때 한 번 정한 값을 이 시험에서는 '본 운전자'로 둔다
 let lying = 0, peak = 0, maxD = 0, upAt = 0;
 for (let i = 0; i < 60 * 12; i++) {
   const m = agent.motion; if (!(m[2] > 0)) m[6] += m[1] * dt;
