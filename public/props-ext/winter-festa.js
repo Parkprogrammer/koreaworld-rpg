@@ -25,6 +25,7 @@ const forced = () => { try { const v = new URLSearchParams(globalThis.location?.
 const hash = (a, b) => { let h = (a * 374761393 + b * 668265263) | 0; h = (h ^ (h >>> 13)) * 1274126177; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 
 // Layout only (no THREE): boxes [x, y0, z, yaw, sx, sy, sz, rgb, roll], bulbs [x, y, z, s, rgb, sx, sy, sz] (box of 1.4 m x scale), colliders. ground(x, z) = walking surface.
+import { every } from './season-tick.js';
 export function layout(ground) {
   const boxes = [], bulbs = [], colls = [], huts = [];
   for (const row of ROWS) for (let z = Z0 + HUT.w / 2, k = 0; z <= Z1 - HUT.w / 2; z += PITCH, k++) {
@@ -82,7 +83,7 @@ function box(cx, cz, hx, hz, top) {
 }
 
 export function createWinterFesta({ THREE: T0 }, scene, heightAt) {
-  let D = null, built = null, dead = 0, lit = -1, timer = 0, checkAt = 0;
+  let D = null, built = null, dead = 0, lit = -1, timer = null, checkAt = 0;
   const G = () => window.__game;
   const ground = (x, z) => { const s = G()?.surfaceAt; const v = s ? s(x, z, heightAt(x, z) + 1.5) : heightAt(x, z); return Number.isFinite(v) ? v : heightAt(x, z); };
   fetch(new URL('../data/news/events.json', import.meta.url)).then(r => r.json()).then(j => { D = (j?.fest || []).find(f => f.id === 'winter-light') || null; }, () => {});
@@ -134,8 +135,8 @@ export function createWinterFesta({ THREE: T0 }, scene, heightAt) {
         if (l) built.lm.material.color.setScalar(Math.min(1.6, 0.6 + g * 0.5));
       }
     },
-    dispose() { dead = 1; clearInterval(timer); clear(); },
+    dispose() { dead = 1; timer?.(); clear(); },
   };
-  timer = setInterval(() => { const p = G()?.st?.pos; if (p) api.update(p.x, p.z); }, 500);
+  timer = every(500, () => { const p = G()?.st?.pos; if (p) api.update(p.x, p.z); });
   return api;
 }

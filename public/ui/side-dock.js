@@ -184,8 +184,9 @@ function activityTray() {
   D.body.appendChild(tray);
   const update = () => {
     const n = list.querySelectorAll(':scope > .on').length;
-    count.textContent = String(n);
-    tray.hidden = n === 0;
+    // 23차: 놀이 카드 class가 바뀔 때마다(초당 1 ~ 2번) 같은 값을 다시 쓰던 것. 바뀔 때만 쓴다
+    if (count.textContent !== String(n)) count.textContent = String(n);
+    if (tray.hidden !== (n === 0)) tray.hidden = n === 0;
     if (!n || D.getElementById('journey-yut-board')?.classList.contains('on')) tray.open = false;
   };
   const watch = new MutationObserver(update);

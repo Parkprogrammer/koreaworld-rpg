@@ -492,11 +492,14 @@ function createSubwaySystem({ scene, isDriving, origin = SEOUL_ORIGIN, heightAt,
   const sInp = mkEl('input', { className: SI[7], placeholder: M.searchPh, oninput: () => { sQ = sInp.value; renderM(); } });
   const stByN = n => stations.find(s => s.name === n || s.id === n);
   function rideTo(tg, cut = false) {
-    const st = typeof tg === 'string' ? stByN(tg) : tg; if (!st) return null; actSt = st; st.y = hAt(st.exitX, st.exitZ, st.y);
+    const st = typeof tg === 'string' ? stByN(tg) : tg; if (!st) return null;
+    // 23차 비평: 홍대입구(2호선, 공항철도, 경의중앙선)에서 서울역으로 가도 '1호선 열차'라고 했다. 탄 역과 내린 역이 함께 지나는 노선을 먼저, 없으면 탄 역의 노선
+    const from = nearSt && nearD < 200 && nearSt !== st ? nearSt : null, lid = (from && st.lines.find(l => from.lines.includes(l))) || from?.lines[0] || st.lines[0];
+    actSt = st; st.y = hAt(st.exitX, st.exitZ, st.y);
     onTeleport?.(st.spawnX, st.spawnZ, st);
     globalThis.__koopSfx?.cue?.('subway_arrive', .55); // 열차 도착과 문 열림(public/sfx, 효과음을 켰을 때만)
     if (cut) toggleCutawayPlatform(st); else if (cutOn) { pGrp.position.set(st.x, st.y - 9.2, st.z); paintB(st); }
-    onToast?.(fmt(M.toastRide, { l: SEOUL_METRO_LINES[st.lines[0]]?.name || '지하철', n: st.labelName ?? st.name, gu: st.gu }));
+    onToast?.(fmt(M.toastRide, { l: SEOUL_METRO_LINES[lid]?.name || '지하철', n: st.labelName ?? st.name, gu: st.gu }));
     if (mOpen) toggleModal(false); return st;
   }
   const pills = () => {

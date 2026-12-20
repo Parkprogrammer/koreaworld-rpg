@@ -90,3 +90,48 @@ console.log(`npc-story ok: ${people.length} citizens, ${n} stories. e.g. ${ST.te
   }
 }
 console.log('npc story english ok');
+// 8. 23차 비평: 대화가 그 사람과 어긋났다 (27세 무직이 '은퇴하고 나니', 구직자가 '일이 잘 풀려서', 'former Bartender, Being a now job hunting',
+//    세 사람 모두 '10시 반쯤', 신림과 강남이 모두 '명동 성탄 거리', '근처' 단골이 2 ~ 3 km, 'Live as Bangjae-myeon')
+{
+  const vm = await import('node:vm');
+  const { varyDay } = await import('../public/npc/work-day.js');
+  const dict = JSON.parse(fs.readFileSync('public/i18n/en.json', 'utf8'));
+  const win = { __i18nDict: Promise.resolve({ ok: true, json: async () => dict }) };
+  const ctx = vm.createContext({ window: win, document: { documentElement: { lang: 'ko', nodeType: 0 }, baseURI: 'http://x/' }, MutationObserver: class { observe() {} }, URL, fetch: () => win.__i18nDict });
+  vm.runInContext(fs.readFileSync('public/i18n/i18n.js', 'utf8'), ctx);
+  await win.__i18n.enable();
+  const rt = JSON.parse(fs.readFileSync('public/data/npc/routines.json', 'utf8'));
+  const named = JSON.parse(fs.readFileSync('public/data/npc/seoul-citizens.json', 'utf8')).citizens.map(c => ({ ...c, anchors: JSON.parse(JSON.stringify(c.anchors)) }));
+  for (const c of named) c.plan = varyDay(rt.plans?.[c.uuid], c);
+  const kx2 = 111320 * Math.cos(37.5665 * Math.PI / 180), xz = (la, lo) => [(lo - 126.978) * kx2, -(la - 37.5665) * 110950];
+  const S2 = create(J, { now: () => 17.9, game: () => ({ news: { active: [] } }), hobby: () => '등산', xz });
+  const idle = named.filter(c => /무직|구직/.test(c.occupation) && c.age < 55);
+  assert.ok(idle.length >= 10, 'job seekers in the named pool');
+  const ROM2 = /\b[a-z]+ [A-Z][a-z]+,? Being a\b/;
+  for (const c of idle) for (const lv of ['L0', 'L1']) for (const tp of ['job', 'all', 'day', 'mind', 'recent']) for (let k = 0; k < 3; k++) {
+    const s = S2.tell(c, { activity: 'park_leisure', weather: 'clear', todHour: 17.9 }, tp, lv), e = win.__i18n.tr(s);
+    assert.ok(!/은퇴/.test(s) && !/retir/i.test(e), 'job seeker under 55 never retired: ' + c.age + ' ' + c.occupation + ' ' + e);
+    assert.ok(!/일이 잘 풀려/.test(s) && !/Work went well/.test(e), 'job seeker work went well: ' + e);
+    assert.ok(!ROM2.test(e), 'broken job phrase: ' + e);
+  }
+  // 전직이 있는 구직자는 한 줄로 ('I used to work as a bartender, and now I'm job hunting.')
+  const bt = idle.find(c => /전직 .+, 현재 구직중/.test(c.occupation)), jobs = [0, 1, 2, 3, 4, 5].map(() => win.__i18n.tr(S2.tell(bt, { todHour: 12 }, 'job', 'L1'))).join(' ');
+  assert.match(jobs, /I used to work as an? [a-z]/, jobs);
+  // 일하지 않는 사람들의 '오늘' 답은 저마다 자기 일과 시각 (모두 10:30이 아니다)
+  const times = new Set();
+  for (const c of idle.slice(0, 12)) { const last = c.plan.filter(r => r[2] !== 'home_rest' && r[1] <= 17.9).at(-1); if (last) times.add(last[0]); }
+  assert.ok(times.size >= 3, 'idle citizens leave at different times: ' + [...times].join(','));
+  // 단골이 1 km 밖이면 거리를 말한다
+  const far = named.find(c => { const h = c.anchors.home, l = c.anchors.leisure; return l && Math.hypot((l.lat - h.lat) * 111, (l.lon - h.lon) * 88) > 1.5; });
+  for (let k = 0; k < 8; k++) { const s = S2.tell(far, { todHour: 12 }, 'home', 'L1'); if (s.includes(far.anchors.leisure.label)) assert.match(s, /\d(\.\d)?km/, 'far favourite states the distance: ' + s); }
+  // 소식은 그 사람 집 가까운 것 (시민 위치를 모를 때 집 자리로)
+  const hm = idle[0].anchors.home, [hx, hz] = xz(hm.lat, hm.lon);
+  const S3 = create(J, { now: () => 15, xz, game: () => ({ news: { active: [{ k: 'fest', n: '먼 곳 축제', p: 2, x: hx + 9000, z: hz }, { k: 'fest', n: '우리 동네 축제', p: 2, x: hx + 600, z: hz }] } }) });
+  assert.equal(S3.facts(idle[0], { todHour: 15 }).ev?.n, '우리 동네 축제');
+  const S4 = create(J, { now: () => 15, xz, game: () => ({ news: { active: [{ k: 'fest', n: '먼 곳 축제', p: 2, x: hx + 9000, z: hz }] } }) });
+  assert.equal(S4.facts(idle[0], { todHour: 15 }).ev, null, 'no far-away news as local talk');
+  // '살아보기' 단추와 이름표는 같은 사람 이름 로마자, 취미는 문장 가운데서 소문자
+  for (const nm of ['방재면', '최유리', '김민서', '구재구']) assert.equal(win.__i18n.tr(nm + ' 씨로 살아보기'), 'Live as ' + win.__i18n.person(nm));
+  assert.equal(win.__i18n.tr('최유리 씨는 요즘 잘 지내나.'), 'I wonder how Choi Yuri is doing these days.');
+  console.log('npc story consistency ok: ' + idle.length + ' job seekers, ' + times.size + ' outing times');
+}

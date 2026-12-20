@@ -10,6 +10,7 @@
 //   (vertex flag aTint), the kind (price board cell) in a tiny y scale offset. Stalls are solid. Out of the main bundle (sign-extras.js).
 import { kerbSpot, pick as kioskPick, hash } from './street-kiosks.js';
 import { kstMD } from './winter-festa.js';
+import { every } from './season-tick.js';
 
 const R = 300, MAX = 48, SIZE = [2.3, 1.5, 2.3], SHARE = .3;
 export const KINDS = [
@@ -167,7 +168,7 @@ export function createWinterStalls({ THREE }, scene) {
     scene.userData.winterStalls = { on: on(g), stalls: n, ...why };
     return !cold;
   }
-  const tick = setInterval(() => {
+  const tick = every(1000, () => {
     if (dead || !S) return;
     const g = G(), P = g?.st?.pos, sr = g?.streamer;
     if (!P || !sr?.roadSegsAround || !sr.collider?.kindAt) return;
@@ -178,11 +179,11 @@ export function createWinterStalls({ THREE }, scene) {
     if (k === key) return;
     key = k;
     if (!rebuild(P.x, P.z)) key = '';
-  }, 1000);
+  });
   return {
     get count() { return mesh ? mesh.count : 0; },
     dispose() {
-      dead = 1; clearInterval(tick);
+      dead = 1; tick();
       const ex = G()?.streamer?.collider?.extra;
       if (ex) for (const c of colls) { const i = ex.indexOf(c); if (i >= 0) ex.splice(i, 1); }
       if (mesh) { mesh.removeFromParent(); mesh.geometry.dispose(); mesh.material.map?.dispose(); mesh.material.dispose(); mesh.dispose?.(); }

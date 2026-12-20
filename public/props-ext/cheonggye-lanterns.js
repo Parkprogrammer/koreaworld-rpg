@@ -12,6 +12,7 @@
 //   low tier, soft additive light pools on the water and the walkway under the lit lanterns (+1). No colliders: everything stands in the water or on the kerb line at the water's edge.
 //   Out of the main bundle (public/props-ext, loaded by sign-extras.js), it follows the player by itself.
 import { kstMD, inWindow } from './winter-festa.js';
+import { every } from './season-tick.js';
 
 export const NEAR = 650, S0 = 14, S1 = 788, PITCH = 26, ROW = 8, SEASON = ['1212', '0118'], HOURS = [18, 22];
 export const KINDS = ['moon', 'gate', 'carp', 'pagoda', 'lotus', 'crane'];
@@ -92,7 +93,7 @@ export function layout(D) {
 }
 
 export function createCheonggyeLanterns({ THREE: T0 }, scene) {
-  let D = null, F = null, built = null, dead = 0, lit = -1, timer = 0, checkAt = 0, mid = null;
+  let D = null, F = null, built = null, dead = 0, lit = -1, timer = null, checkAt = 0, mid = null;
   const G = () => window.__game;
   fetch(new URL('../data/news/events.json', import.meta.url)).then(r => r.json()).then(j => { F = (j?.fest || []).find(f => f.id === 'lantern') || null; }, () => {});
   fetch(new URL('../data/cheonggyecheon.json', import.meta.url)).then(r => r.json()).then(j => { if (j?.s?.length) { D = j; const f = frame(j, (S0 + S1) / 2); mid = [f.x, f.z]; } }, () => {});
@@ -161,8 +162,8 @@ export function createCheonggyeLanterns({ THREE: T0 }, scene) {
         scene.userData.cheonggyeLanterns = { lit: !!l, pieces: built.pieces, rows: built.rows };
       }
     },
-    dispose() { dead = 1; clearInterval(timer); clear(); },
+    dispose() { dead = 1; timer?.(); clear(); },
   };
-  timer = setInterval(() => { const p = G()?.st?.pos; if (p) api.update(p.x, p.z); }, 500);
+  timer = every(500, () => { const p = G()?.st?.pos; if (p) api.update(p.x, p.z); });
   return api;
 }
