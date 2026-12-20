@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { attachRoutine, varyDay } from '../public/npc/work-day.js';
+import { commuteMode, modeCommute } from '../public/npc/commute-time.js';
+import { hashString } from '../public/npc/core.js';
 import {
   setNpcTemplates, planAt, computeSpawnWeight, NemotronBridge, evaluateHonorificCompliance, fmtTpl, stepTrack,
 } from '../public/npc/core.js';
@@ -48,14 +50,17 @@ assert.ok(acts.size >= 8, 'routines should mix at least 8 activities');
   assert.ok(off >= 20 && kept >= 5, `off ${off} kept ${kept}`);
   const npcSrc = fs.readFileSync('public/npc/npc.js', 'utf8');
   assert.match(npcSrc, /attachRoutine\(c,\s*rt\)/);
-  assert.match(fs.readFileSync('public/npc/work-day.js', 'utf8'), /c\.planR = rt\.plansRest/);
+  assert.match(fs.readFileSync('public/npc/work-day.js', 'utf8'), /c\.planR = modeCommute\(rt\.plansRest/);
   assert.match(npcSrc, /function restSync\(/); assert.match(npcSrc, /wd === 0 \|\| wd === 6/);
   for (const raw of C) {
     const c = structuredClone(raw);
     assert.equal(attachRoutine(c, R), c);
-    assert.deepEqual(c.planW, varyDay(R.plans[c.uuid], raw));
+    const mode = commuteMode('서울', ((hashString('cm' + raw.uuid) >>> 0) % 997) / 997);
+    assert.equal(c.commute, mode);
+    assert.deepEqual(c.planW, modeCommute(varyDay(R.plans[c.uuid], raw), mode));
     assert.equal(c.plan, c.planW);
-    assert.equal(c.planR, R.plansRest[c.uuid]);
+    assert.deepEqual(c.planR, modeCommute(R.plansRest[c.uuid], mode));
+    if (mode === 'transit') assert.equal(c.planR, R.plansRest[c.uuid]);
     assert.deepEqual(c.anchors.home, { ...raw.anchors.home, ...R.homes?.[c.uuid] });
     assert.deepEqual(c.anchors.hike, R.hikes?.[c.uuid] ?? raw.anchors.hike);
     assert.deepEqual(c.rel, R.rel?.[c.uuid]);

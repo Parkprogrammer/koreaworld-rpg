@@ -7,8 +7,9 @@
 import { NO_WORKPLACE } from '../lib/kr-occupation.js';
 import { FARM_MONTH } from '../traffic-ext/farm-vehicles.js';
 import { lunarPhase } from '../lib/kr-holidays.js';
-const hash = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
-const u01 = (s, k) => (hash(s + ':' + k) % 10007) / 10007;
+import { hashString } from './core.js';
+import { commuteMode, modeCommute } from './commute-time.js';
+const u01 = (s, k) => (hashString(s + ':' + k) % 10007) / 10007;
 const r5 = h => Math.round(h * 12) / 12; // 5분 단위
 export const PROD = /생산|조작원|제조|조립|기계|정비|설치|건설|용접|가공|단순 종사|운전|배송|택배|경비|청소|공장|기능원|기사$/;
 export const SERV = /판매|매장|음식|조리|주방|서빙|바리스타|바텐더|미용|이용사|계산|점원|가게|사장|숙박|서비스|요리|제빵|상인|소매/;
@@ -31,8 +32,10 @@ const MEAL = /^(?:lunch_local|dinner_local|breakfast_local)$/;
 // Both the live roster and a resumed local resident need the same base
 // schedule and home before applying the resident's individual time shift.
 export function attachRoutine(c,rt) {
-  c.planW = c.plan = varyDay(rt.plans?.[c.uuid],c);
-  c.planR = rt.plansRest?.[c.uuid];
+  // 서울도 출퇴근 수단(2025 센서스 표 27)을 고른다. 차와 걷기는 정류장에 서지 않는다.
+  c.commute = commuteMode('서울', ((hashString('cm' + c.uuid) >>> 0) % 997) / 997);
+  c.planW = c.plan = modeCommute(varyDay(rt.plans?.[c.uuid], c), c.commute);
+  c.planR = modeCommute(rt.plansRest?.[c.uuid], c.commute);
   if (rt.homes?.[c.uuid]) Object.assign(c.anchors.home,rt.homes[c.uuid]);
   // 산행은 이 시민에게 배정한 실제 봉우리를 향한다 (bake-npc-routines.mjs).
   if (rt.hikes?.[c.uuid]) c.anchors.hike = rt.hikes[c.uuid];
