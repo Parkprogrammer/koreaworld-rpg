@@ -145,7 +145,7 @@ function* sleeveG(g, names) {
   for (let f = 0; f < a.length; f += 3) (isArm[a[f]] + isArm[a[f + 1]] + isArm[a[f + 2]] >= 1 ? A : H).push(a[f], a[f + 1], a[f + 2]);
   // 기존 긴소매의 손목 띠는 32~42개, 덧칠할 반팔은 144개 이상이다.
   if (A.length / 3 < 100) return;
-  // 위팔·아래팔 본 번호는 같은 옷을 입는 시민들이 공유한다.
+  // 위팔과 아래팔의 본 번호는 같은 옷을 입는 시민들이 공유한다.
   const bones = arm.flatMap((yes, i) => yes ? [i] : []);
   while (bones.length < 4) bones.push(-1);
   g.userData.slvArm = bones.slice(0, 4);
