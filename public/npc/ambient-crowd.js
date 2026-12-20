@@ -1040,10 +1040,11 @@ export function createAmbientCrowd(o) {
   const amat = mat.clone();
   amat.onBeforeCompile = sh => {
     mat.onBeforeCompile(sh);
+    o.fabric?.(sh);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aAmb;\nvarying float vAmb;').replace(/void\s+main\s*\(\s*\)\s*\{/, 'void main(){vAmb=aAmb;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vAmb;').replace(/void\s+main\s*\(\s*\)\s*\{/, 'void main(){if(vAmb<.999&&fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))>vAmb)discard;');
   };
-  amat.customProgramCacheKey = () => 'koop-amb';
+  amat.customProgramCacheKey = () => o.fabric ? 'koop-amb-kp' : 'koop-amb';
   amat.userData = mat.userData;
   const cap = N + TN;
   if (N) archs.forEach((a, k) => {

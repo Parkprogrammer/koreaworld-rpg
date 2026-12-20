@@ -85,3 +85,19 @@ The footprint and mast have separate centres. A Sentinel-2 scene helped check th
 [건물의 윤곽과 지붕 개구부](https://www.openstreetmap.org/relation/6365399), [축구장](https://www.openstreetmap.org/way/1286327185), [육상 트랙](https://www.openstreetmap.org/relation/17633282), [외부 계단](https://www.openstreetmap.org/way/1208042484)의 위치는 지도에 맞췄다. [정면](https://commons.wikimedia.org/?curid=141029930)과 [회랑](https://commons.wikimedia.org/?curid=99395226)에서 보이는 목란 모양의 흰 아치 16개 아래에 주황색 장식과 체육 종목 부조를 두었다. [관중석](https://commons.wikimedia.org/?curid=99395488)의 색 배치와 [야간 조명](https://commons.wikimedia.org/?curid=99395227)을 참고했다. 아치 단면과 통로, 개별 좌석과 부조의 순서는 추정했다.
 
 The outer shell, roof opening, pitch, track and exterior stair locations follow map geometry. Sixteen white arches form a magnolia-shaped canopy over orange galleries and round sports reliefs. From inside the ring road walkers can take the outer stairs to the upper gallery. The photographs guide the seating colours and lighting. Truss sections, circulation spaces, individual seating and the sequence of sports reliefs are estimates.
+
+<a id="street-clothes"></a>
+
+### 일상복을 그릴 때 추가로 본 자료 / Additional street clothing references
+
+사진 속 사람을 특정하지 않고 옷의 형태와 색 조합만 참고했다. 사진은 게임 파일에 포함하지 않는다. 각 링크에서 촬영자와 이용 조건을 볼 수 있다.
+
+These additional Wikimedia Commons files informed garment shapes and colours. The game distributes original geometry. Each file page identifies the photographer and licence.
+
+| 장소와 관찰 항목 / Places and details | 참고 사진 / References |
+| --- | --- |
+| 평양 거리, 어두운 상의와 작은 옷깃 장식 / Dark jackets and lapel details | [1](https://commons.wikimedia.org/?curid=47776479), [2](https://commons.wikimedia.org/?curid=47776484), [3](https://commons.wikimedia.org/?curid=47776491) |
+| 지하철역 주변, 셔츠와 바지 / Shirts and trousers near metro stations | [1](https://commons.wikimedia.org/?curid=115319135), [2](https://commons.wikimedia.org/?curid=32145604), [3](https://commons.wikimedia.org/?curid=22754970) |
+| 겨울 겉옷과 세운 옷깃 / Winter outerwear and standing collars | [1](https://commons.wikimedia.org/?curid=31632870), [2](https://commons.wikimedia.org/?curid=57298526), [3](https://commons.wikimedia.org/?curid=57298501) |
+| 재킷과 치마, 가방, 개성 거리 / Jackets, skirts, bags and Kaesong street clothing | [1](https://commons.wikimedia.org/?curid=21196557), [2](https://commons.wikimedia.org/?curid=10551414), [3](https://commons.wikimedia.org/?curid=12143770), [4](https://commons.wikimedia.org/?curid=21478502) |
+| 학생의 셔츠와 목수건 / School shirts and neckerchiefs | [1](https://commons.wikimedia.org/?curid=31723165), [2](https://commons.wikimedia.org/?curid=31723169), [3](https://commons.wikimedia.org/?curid=31723175) |

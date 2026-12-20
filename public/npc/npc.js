@@ -70,7 +70,7 @@ export function createNpcManager(
   let lastBody, lastPX = 1e9, lastPZ = 1e9, lastKey = '', warmed = false, simT = 0, unread = 0, ride = null, trk = null, trkT = 0, hmT = 0;
   const homeIn = new Map(), atHome = (n, h) => homeIn.get(n.uuid) === planAt(n, h)?.[0];
   // 지방 도시 시민(npc/regional-citizen.js): 서울 시민 묶음을 그 지역 이름,동네,장소로 바꾼 묶음. refreshActive 가 지역마다 정함
-  let regCur = null, inNorth = false;
+  let regCur = null, inNorth = false, northClothes = null, streetLook = null;
   let tradMk = []; // 전통시장 가운데 (data/seoul-markets.json): 장 본 봉지, 끌개 몫에 쓴다
   const northAt = (x, z) => !!streamer.korea?.north?.has(x, z);
   // The KP layer has only anonymous pavement walkers. Keep the KR residents, their
@@ -80,7 +80,10 @@ export function createNpcManager(
     inNorth = value;
     lastKey = ambKey = ''; warmed = false;
     ambNets = null; ambGh.length = 0;
-    amb?.sim.clear(); amb?.hide();
+    // The country-specific meshes are private to the ambient tier. Release
+    // them even if the next scene has the crowd disabled (e.g. on a phone).
+    amb?.dispose(); amb = ambP = northClothes = streetLook = null;
+    ambHub.clear(); ambPkM = 0; slvT = -1e9;
     ambLen.clear(); ambRho.clear(); ambFlow.clear(); ambCapF.clear();
     active = []; crowd = []; liveAct.clear(); liveCr.clear();
     regCur = nearest = sel = curDia = null; curGu = '';
@@ -1928,16 +1931,34 @@ export function createNpcManager(
     if (!amb) {
       // wait for npc-places (umbrella kit, nightlife districts) a few seconds; without it the crowd still runs, dry and plain
       if (!pl && (ambWait += dt) < 8) return;
-      ambP ||= import('./ambient-crowd.js').then(m => {
-        if (disposed || !ambG) return;
+      if (ambP) return;
+      const loading = ambP = Promise.all([import('./ambient-crowd.js'),
+        inNorth ? import('./north-wardrobe.js').catch(e => {
+          console.warn('[amb] KP clothing unavailable', e.message);
+          return null;
+        }) : null]);
+      loading.then(([m, clothes]) => {
+        // A crossing can finish in either direction during the imports.
+        if (disposed || !ambG || ambP !== loading) return;
+        northClothes = clothes;
         const ids = ambArs.map(a => a.id), kids = ids.map((id, k) => AMB_KID.test(id) ? k : -1).filter(k => k >= 0), youth = ids.map((id, k) => /youth/.test(id) ? k : -1).filter(k => k >= 0), work = ids.map((id, k) => /worker/.test(id) ? k : -1).filter(k => k >= 0), office = ids.map((id, k) => /office/.test(id) ? k : -1).filter(k => k >= 0), old = ids.map((id, k) => AMB_OLD.test(id) ? k : -1).filter(k => k >= 0);
-        amb = m.createAmbientCrowd({ THREE, scene, G: ambG, mat: cMat, max: 600, tail: 800, archs: ambArs.map(a => ({ id: a.id, h: a.heightM || 1.68 })), animName: NID[10], umb: pl?.umbKit?.(),
-          look: (id, sd, hM) => { const hs = .93 + (sd % 15) * .01; return { hs, ...lookFor(null, id, sd, hM * hs) }; },
+        const G = clothes ? clothes.tailor(THREE, ambG, ids) : ambG;
+        amb = m.createAmbientCrowd({ THREE, scene, G, fabric: clothes?.fabric, mat: cMat, max: 600, tail: 800, archs: ambArs.map(a => ({ id: a.id, h: a.heightM || 1.68 })), animName: NID[10], umb: pl?.umbKit?.(),
+          look: (id, sd, hM) => {
+            if (streetLook) return streetLook.look(id, sd);
+            const hs = .93 + (sd % 15) * .01;
+            return { hs, ...lookFor(null, id, sd, hM * hs) };
+          },
           phase: (p, dist, id) => stepWalkPhase(p, dist, id, 1),
           // seniors and kids by the hour's group mix (citizen-density groupMixAt), else office, youth and workers
           // and by the school gates when school lets out (npc-places schoolOut: children by a primary school, students by a middle
           // or high school, the same share as the near crowd there)
           pick: function pick(sd, oldP, usable, x, z, adult) {
+            if (streetLook) return streetLook.pick(ids, usable, sd, oldP, adult, effH());
+            if (inNorth) { // Anonymous adult fallback if an optional file is missing.
+              const adults = usable.filter(i => !kids.includes(i));
+              return adults[(sd >>> 0) % adults.length] ?? usable[0];
+            }
             const so = !adult && !oldP && pl?.schoolOut && x !== undefined ? pl.schoolOut(x, z, effH(), isWeekend()) : 0, sc = so && ((sd >>> 7) % 1000) / 1000 < (pl.scAr ?? .5);
             const kd = !adult && (so ? sc && so === 1 : ambKids > 0 && (sd % 1000) / 1000 < ambKids), ra = ((sd >>> 13) % 1000) / 1000;
             pick.school = !!so; // children by a school gate at school-out walk with friends, not with a parent
@@ -1947,11 +1968,21 @@ export function createNpcManager(
             return (pool.length ? pool : usable)[(sd >>> 4) % (pool.length || usable.length)];
           } });
         ambM = m;
-      }, e => { console.warn('[amb] off', e.message); ambP = null; ambG = null; });
+      }).catch(e => {
+        if (ambP !== loading || disposed) return;
+        console.warn('[amb] off', e.message);
+        if (!inNorth) ambG = null;
+      });
       return;
     }
     const nets = sidewalks.active(floor(px / CS), floor(pz / CS)), wkEnd = isWeekend();
-    if (inNorth) streamer.korea?.north?.addPromenades?.(nets, px, pz);
+    if (inNorth) {
+      const north = streamer.korea?.north;
+      north?.addPromenades?.(nets, px, pz);
+      // Pick once at spawn. Walkers carried between detail tiers keep their
+      // clothes even if the weather changes while in view.
+      streetLook = northClothes?.wardrobe(north?.capitalAt?.(px, pz), SLEEVE.value);
+    }
     const key = `${~~(h * 4)}:${wKey}:${wkEnd}:${nets.length}`;
     if (inNorth) {
       // Visual spacing only. No population claim or shared population accumulator.
@@ -1961,7 +1992,7 @@ export function createNpcManager(
         ambKey = key; ambRho.clear(); ambFlow.clear(); ambCapF.clear();
         for (const net of nets) for (const ch of net.chs) ambRho.set(ch.tx + ',' + ch.tz, pace);
         ambKids = 0;
-        Object.assign(ambE, { oldShare: 0, pairs: .12, hurry: 1, stopMul: 1, hail: 0, tipsy: 0, umb: wKey === NK[26] ? .65 : 0 });
+        Object.assign(ambE, { oldShare: .14, pairs: .12, hurry: 1, stopMul: 1, hail: 0, tipsy: 0, umb: wKey === NK[26] ? .65 : 0 });
       }
     } else if (key !== ambKey || nets !== ambNets && nets.length !== ambNets?.length || !!ambMx !== ambHubMx) {
       ambHubMx = !!ambMx;
@@ -2183,6 +2214,23 @@ export function createNpcManager(
     if (gate) return !st?.bike && !st?.seat && atCorner(distance,p,gate,path);
     return abs(p.y - (ground ?? heightAt(p.x,p.z))) <= 1.5 || abs(p.y - swA(p.x,p.z)) <= 1.5;
   }
+  // Both crowd passes use the same sleeve, coat and mask uniforms.
+  // Re-evaluate on arrival even if the last city check was a frame ago.
+  function dressForWeather() {
+    if (abs(uT.value - slvT) < 5) return;
+    slvT = uT.value;
+    const met = weather?.liveOn || weather?.climOn;
+    const fc = met ? weather.feelsC : NaN, mo = new Date(Date.now() + 324e5).getUTCMonth() + 1;
+    SLEEVE.value = sleeveShare(fc, mo);
+    PAD.value = padOf(fc, mo);
+    const pm = met ? weather.liveData?.pm25 : null;
+    MASK.value = maskShare(fc, mo, pm > 75 ? 3 : pm > 35 ? 2 : 0);
+    if (inNorth) return;
+    skyU ||= scene?.children?.find(o => o.material?.uniforms?.sunPosition)?.material.uniforms.sunPosition.value;
+    const sv = skyU, L = sv && hy(sv.x, sv.z), el = sv && Math.atan2(sv.y, L);
+    sunLow = sv && L > 1e-6 && el > .05 && el < .31 && /^(clear|wind)$/.test(weather?.mode ?? 'clear') && !(weather?.liveData?.cloudPct > 60) ? [sv.x / L, sv.z / L] : null;
+    coldS = fc < -8 ? .22 : fc < 0 ? .13 : fc < 5 ? .05 : fc >= 5 ? 0 : mo === 12 || mo <= 2 ? .08 : 0;
+  }
   function update(dt, playerPos, tod = NK[24], wMode = NK[25]) {
     if (disposed || !ready || !slots.size) return;
     setNorth(northAt(playerPos.x, playerPos.z));
@@ -2206,6 +2254,7 @@ export function createNpcManager(
         const { x, z } = playerPos;
         uN.value = tod === 'night' ? 1 : 0;
         uT.value = performance.now() / 1e3 % 1e4;
+        dressForWeather();
         if (coll.sidewalkAt) sidewalks.tick(floor(x / CS), floor(z / CS), low);
         ambFrame(dt, x, z, effH(), effW(wMode), low);
       } else amb?.hide();
@@ -2223,7 +2272,7 @@ export function createNpcManager(
     const sp = sunPhase(h, oLat - pz / kz, oLon + px / kx); // 시민 불빛: 그 날 실제 해 진 뒤 밤, 지기 1시간 전부터 저녁
     uN.value = tod === 'night' || sp === 'night' ? 1 : tod === 'sunset' || sp === 'sunset' ? .35 : 0;
     uT.value = performance.now() / 1e3 % 1e4;
-    if (!(abs(uT.value - slvT) < 5)) { slvT = uT.value; const fc = weather?.liveOn || weather?.climOn ? weather.feelsC : NaN, mo = new Date(Date.now() + 324e5).getUTCMonth() + 1; SLEEVE.value = sleeveShare(fc, mo); PAD.value = padOf(fc, mo); const pm = weather?.liveOn || weather?.climOn ? weather.liveData?.pm25 : null; MASK.value = maskShare(fc, mo, pm > 75 ? 3 : pm > 35 ? 2 : 0); skyU ||= scene?.children?.find(o => o.material?.uniforms?.sunPosition)?.material.uniforms.sunPosition.value; { const sv = skyU, L = sv && hy(sv.x, sv.z), el = sv && Math.atan2(sv.y, L); sunLow = sv && L > 1e-6 && el > .05 && el < .31 && /^(clear|wind)$/.test(weather?.mode ?? 'clear') && !(weather?.liveData?.cloudPct > 60) ? [sv.x / L, sv.z / L] : null; } coldS = fc < -8 ? .22 : fc < 0 ? .13 : fc < 5 ? .05 : fc >= 5 ? 0 : mo === 12 || mo <= 2 ? .08 : 0; } // 긴소매 몫 (walk-style.js, 추정). 추위에는 어깨를 웅크리고 고개를 묻는다 (체감 5도, 0도, 영하 8도 아래, 추정)
+    dressForWeather();
     const routesChanged = coll.sidewalkAt && sidewalks.tick(tx0, tz0, low);
     sim?.warm(tx0, tz0, isWeekend());
     if (routesChanged || low !== lastLow || key !== lastKey || marketChanged(px,pz) || lastBody !== ux?.life?.n || d2(px, pz, lastPX, lastPZ) > 55) refreshActive(px, pz, tod, wMode);

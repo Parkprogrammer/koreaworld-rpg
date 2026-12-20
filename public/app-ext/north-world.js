@@ -843,6 +843,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
       if(this.owns(tx,tz))return shopCells.has(tx*65536+tz)?shops:walls;
     },
     has: (x, z) => !!surf.codeAt(x, z),
+    capitalAt: (x,z) => meta.provinces[surf.codeAt(x,z)] === '평양시',
     owns: (tx, tz) => tz < -260 ? surf.terrainAt(tx >> 1, tz >> 1)
       : !!(surf.codeAt(tx*C, tz*C) || surf.codeAt(tx*C+250, tz*C) ||
            surf.codeAt(tx*C, tz*C+250) || surf.codeAt(tx*C+250, tz*C+250)),

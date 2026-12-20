@@ -82,6 +82,16 @@ The [reference list](NORTH_REFERENCES.csv) groups maps, photographs and survey r
 
 The streams at Pakyon Falls, Kuryong Falls, Okryu Valley, Ryongyon Falls, Ullim Falls, Suyang Falls, Rimyongsu Falls and Pibong Falls move at close range. Photographs guide the shape of the rocks and channels. Flow speed and volume are estimates. Enabling reduced motion on the device keeps the water still.
 
+### 평양과 다른 지역의 옷차림 / Street clothes in Pyongyang and beyond
+
+평양역과 시내에서는 짙은 양복, 얇은 셔츠, 색이 다른 재킷과 치마를 볼 수 있다. 다른 시도에서는 회녹색과 흙빛 옷, 덮개 주머니가 달린 상의를 더 자주 입는다. 학생의 목수건, 어르신의 챙 달린 모자, 겨울의 두꺼운 옷과 스타킹도 가까이서 볼 수 있다. 행인의 차림과 등장 빈도는 [거리 사진](NORTH_PHOTOS.md#street-clothes)을 참고해 만든 연출이다. 사람들의 직업이나 인구 비중을 추정하는 자료로 쓰지 않는다.
+
+The anonymous walkers around Pyongyang Station and in the capital wear dark suits, shirts, jackets and skirts. Other regions favour more grey greens, earth tones and flap pockets. Look for school scarves, flat caps and the thicker coats and dark stockings in cold weather. Street photos inform these combinations. Clothing and frequency are illustrative. The characters have no individual records or employment data.
+
+북한의 첫 군중을 그릴 때만 `npc/north-wardrobe.js`를 요청한다. 기존 시민 아홉 종류의 뼈대에 맞춰 옷깃과 주머니를 붙인다. 남한에 돌아오면 전용 메시를 해제한다. 실황이나 기후 자료로 체감온도를 알 수 없으면 게임의 기존 월별 옷차림 기준을 따른다.
+
+Only the first northern crowd requests `npc/north-wardrobe.js`. Collars and pockets follow the bones on the nine shared citizen models. Each body keeps one draw range. Returning south releases the fitted meshes. Missing weather falls back to the same monthly clothing rules used elsewhere.
+
 ## 휴전선과 메모리 / Crossing and memory
 
 남한에서 시작할 때 북쪽 지형, 시설, 교통 자료를 받지 않는다. 전국 지도와 지명 검색에는 외곽선과 이름을 담은 작은 목록을 쓴다. 경계에 접근하면 250 m 간격의 분류표로 이동할 지역을 판단한다. 게임 경계는 행정구역 자료를 바탕으로 그린 근삿값이다. 실제 휴전선이나 통행 가능 구간을 안내하지 않는다.
