@@ -56,12 +56,15 @@ export function regionalize(n, reg, places, T, hash, trait, usedNames = new Set(
   const sp0 = stops.length ? stops.reduce((b, p) => (km(p, home) < km(b, home) ? p : b)) : null, sp = sp0 && km(sp0, home) <= STOP_KM ? sp0 : null;
   const shelter = sp ? { lat: sp.lat, lon: sp.lon, label: placeName(sp.name) } : { ...around(reg, h >>> 8, 0.2, 0.8), label: `${gu} 버스 정류장` };
   const out = { ...n };
+  let farmW = null;
   // 농부가 된 시민은 평일 일과도 농부 출근 시각(work-day farm 6~7시)으로 다시 옮긴다(이미 옮긴 일과를 새 시작 시각으로 밀기). 쉬는 날 일과는 그대로.
   //   밤, 저녁 근무 일과(첫 행부터 일하거나 14시 넘어 시작)인 시민은 농부로 바꾸지 않는다
   const wk = Array.isArray(n.planW) ? n.planW.findIndex(r => r[2] === 'work_focus') : -1, dayJob = !Array.isArray(n.planW) || wk > 0 && n.planW[wk][0] < 14;
   if (earns(n) && dayJob && ((h >>> 11) % 1000) / 1000 < farmShare(reg.sido, n.age)) {
     out.occupation = FARM_OCC;
     if (Array.isArray(n.planW)) { out.planW = varyDay(n.planW, { ...n, occupation: FARM_OCC }); if (n.plan === n.planW) out.plan = out.planW; delete out.planS; }
+    // 일터는 시내가 아니라 지역 중심에서 FARM_KM km 떨어진 논밭(방향, 거리는 해시, 추정: 시군 중심 둘레 들녘)
+    farmW = { ...around(reg, h >>> 13, FARM_KM[0], FARM_KM[1]), label: fill(FARM_WORK, gu) };
   }
   for (const k of SEOUL_TEXT) delete out[k];
   // 취미: 원래 취미 가운데 서울 이름 없는 것, 없으면 흔한 동네 취미 하나(해시)
@@ -70,7 +73,7 @@ export function regionalize(n, reg, places, T, hash, trait, usedNames = new Set(
   out.hobbies_and_interests = hob.map(s => s[0]).join(' ');
   Object.assign(out, {
     uuid: `kr:${reg.sido}:${reg.sigungu}:${n.uuid}`, base: n.uuid, displayName: name, district: `${reg.sido} ${gu}`, districtShort: gu, province: reg.sido, region: `${reg.sido} ${reg.sigungu}`,
-    anchors: { home, work, leisure, shelter }, rel: [], ties: [], met: {}, sim: false,
+    anchors: { home, work: farmW || work, leisure, shelter }, rel: [], ties: [], met: {}, sim: false,
     persona: `${name} 씨는 ${reg.sido} ${gu}에 사는 동네 주민입니다.`,
   });
   return out;
@@ -79,6 +82,7 @@ export function regionalize(n, reg, places, T, hash, trait, usedNames = new Set(
 //   2025 상반기 지역별고용조사 농업 구성비, 임업, 어업 비 AGRI_ALL)만큼, 65세 이상은 일하는 노인 농림어업 몫(OLD_JOBS, 2023 노인실태조사 20.3 %) x 시도 비
 //   (상한 .6)만큼 FARM_OCC로 바꾼다(해시로 고름, 추정). 이름은 KSCO 대분류 6(농림어업 숙련 종사자)
 export const FARM_OCC = '농림어업 숙련 종사자';
+export const FARM_KM = [1.5, 4], FARM_WORK = '{0} 들녘 논밭';
 export function farmShare(sido, age) {
   const a = AGRI_SIDO[sido]; if (!a) return 0;
   const all = a / 100 * AGRI_ALL; return +age >= OLD_JOB_AGE ? Math.min(.6, all / (AGRI_ALL * .047) * OLD_JOBS.농림어업 / 100) : all;

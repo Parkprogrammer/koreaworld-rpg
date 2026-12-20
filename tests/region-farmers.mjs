@@ -21,6 +21,7 @@ assert.ok(SELF.test(FARM_OCC) && jobKind(FARM_OCC) === 'farm' && indPayK({ occup
   let nf = 0;
   for (const gu of ['가', '나', '다', '라']) for (const n of regionPool(base, { sido: '경북', sigungu: gu + '군', lat: 36, lon: 128.5 }, [], T, hash, () => [])) {
     if (n.occupation !== FARM_OCC) continue; nf++;
+    assert.ok(/들녘 논밭$/.test(n.anchors.work.label), '일터는 논밭'); const dk = Math.hypot((n.anchors.work.lat - 36) * 111, (n.anchors.work.lon - 128.5) * 111 * Math.cos(36 * Math.PI / 180)); assert.ok(dk >= 1.4 && dk <= 4.1, '논밭 거리 ' + dk);
     const w = n.planW.find(r => r[2] === 'work_focus'); assert.ok(w && w[0] >= 6 && w[0] <= 7.1, 'farmer starts ' + w?.[0]);
     let t = 0; for (const r of n.planW) { assert.ok(Math.abs(r[0] - t) < 1e-6 && r[1] > r[0]); t = r[1]; } assert.ok(Math.abs(t - 24) < 1e-6);
   }
