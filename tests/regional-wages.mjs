@@ -53,7 +53,9 @@ console.log('[PASS] regional-wages');
 // 19세 아래 학생은 용돈(KID_ALLOW): 초등 저학년 2만, 고등학생 8.5만, 주거비 몫 0
 { const { KID_ALLOW, monthOf: mo } = await import('../public/god/body.js');
   const k = a => ({ uuid: 'k' + a, age: a, occupation: '학생', district: '마포구', family_type: '부모와 자녀' });
-  assert.equal(payOf(k(8)), 2); assert.equal(payOf(k(17)), 8.5); assert.equal(payOf(k(20)), 51, '대학생 용돈(알바몬 2024)'); assert.equal(KID_ALLOW.length, 4);
+  assert.equal(payOf({ ...k(8), district: '' }), 2); assert.equal(payOf({ ...k(17), district: '' }), 8.5); assert.equal(payOf({ ...k(20), district: '' }), 51, '대학생 용돈(알바몬 2024)');
+  // 시도 가계소득 비(dispK): 마포 1.16배, 경북 .89배
+  assert.equal(payOf(k(17)), 9.8); assert.equal(payOf(k(20)), 59); assert.equal(payOf({ ...k(17), district: '경상북도 안동시' }), 7.6); assert.equal(payOf({ uuid: 'u1', age: 40, occupation: '무직', family_type: '부부', district: '마포구' }), 69); assert.equal(KID_ALLOW.length, 4);
   assert.equal(mo(k(12), Date.UTC(2026, 11, 10, 3)).housingShare, 0); assert.ok(mo(k(30), Date.UTC(2026, 11, 10, 3)).housingShare > 0);
   const T = Date.UTC(2026, 11, 10, 3), solo = { ...k(21), uuid: 's21', family_type: '혼자 거주', housing_type: '월세' };
   assert.equal(mo(k(21), T).housingShare, 0, '부모와 사는 대학생은 집세 없음'); assert.ok(mo(solo, T).housingShare > 0, '혼자 사는 대학생은 주거비');
