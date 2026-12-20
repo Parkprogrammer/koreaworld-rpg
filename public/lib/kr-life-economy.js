@@ -207,6 +207,11 @@ export const REG_ST = { busan: 'busan', ulsan: 'busan', gyeongnam: 'busan', daeg
 const regTemp = id => ST_MEAN[REG_ST[id]] || SEOUL_NORMAL_C;
 const CDD = T => T.map((t, i) => Math.max(0, t - 22) * MDAYS[i]), CDD_SEOUL = CDD(SEOUL_NORMAL_C);
 const HDD_SUM = HDD.reduce((a, b) => a + b, 0), HEAT_YEAR = 330000;
+// 도시가스 값 시도 차이: 한국소비자원 참가격 공공요금 2026-07 가정 취사용 소비자요금(516 MJ 환산, 원). 도매요금은 전국 같고 소매비용(시도 고시)만 달라
+//   난방비에 서울 대비 비로 곱함(난방용 요금도 같은 소매비용 구조라 봄, 추정). 강남권은 서울, 전국은 1
+export const GAS_516 = { seoul: 11539, busan: 11981, daegu: 12302, incheon: 11614, gwangju: 11365, daejeon: 11988, ulsan: 11805, sejong: 12726, gyeonggi: 11673,
+  gangwon: 12618, chungbuk: 12119, chungnam: 12487, jeonbuk: 12108, jeonnam: 12412, gyeongbuk: 12276, gyeongnam: 12605, jeju: 13964 };
+export const gasK = id => (GAS_516[id === 'gangnam' ? 'seoul' : id] || GAS_516.seoul) / GAS_516.seoul;
 export function seasonalUtility(month1to12, regionId = 'national', hhSize = 2.3) {
   const m = +month1to12;
   const reg = REGIONS[regionId] || REGIONS.national;
@@ -218,7 +223,7 @@ export function seasonalUtility(month1to12, regionId = 'national', hhSize = 2.3)
   }
   const hdd = m >= 1 && m <= 12 ? Math.max(0, 18 - T[m - 1]) * MDAYS[m - 1] : 0;
   if (hdd > 0) {
-    const won = Math.round(HEAT_YEAR * hdd / HDD_SUM * scale / 1000) * 1000;
+    const won = Math.round(HEAT_YEAR * hdd / HDD_SUM * scale * gasK(reg.id) / 1000) * 1000;
     if (won > 0) return { extraWon: won, season: m === 12 || m <= 2 ? 'winter' : 'heat', label: '난방비(추정)' };
   }
   return { extraWon: 0, season: 'mild', label: '' };
