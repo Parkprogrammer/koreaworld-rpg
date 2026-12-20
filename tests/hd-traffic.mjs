@@ -106,6 +106,13 @@ for (const [x,z,regional] of [[0,0,false],[175000,267000,true]]) {
   await hd.update(0,0,0);
   const ln=e.hd?.ln;
   const {laneOffset}=await import('../src/traffic/lanes.js');
+  // Yeouido, three surveyed lanes on a narrow one-way carriageway.
+  // Between kerb samples the leftmost car used to clip the pavement.
+  const narrow = { w:9, ow:true, cl:4.75, cr:4.75,
+    hd:{ ln:{ n:3, at:(_,i)=>[-3.76,-.81,2.14][i] } } };
+  const centres = [0,1,2].map(i=>laneOffset(narrow,i,1.85,145));
+  assert.ok(centres[0] - 1.85/2 >= -4 - 1e-6);
+  assert.ok(centres[1]-centres[0] >= 2.4 && centres[2]-centres[1] >= 2.4);
   assert.equal(ln?.n,2);
   let prior;
   for(let s=0;s<=e.L;s+=.25) {

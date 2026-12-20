@@ -30,10 +30,14 @@ export const laneOffset = (e, lane, wid = 1.9, s = -1) => {
     const L = e.hd.ln, n = L.n, i = Mmax(0,Mmin(lane|0,n-1)), v = L.at(s,i);
     if (v != null) {
       const first = i ? L.at(s,0) : v, last = i < n-1 ? L.at(s,n-1) : v;
-      const lo = laneMin(e,wid,s)-.24, hi = laneRight(e,s)-wid*.5-.06;
-      if (last-first <= hi-lo) return v + Mmax(lo-first,Mmin(0,hi-last));
       const step = 2.4, reserve = step*(n-1);
-      if (hi-lo <= reserve) return .5*(lo+hi) + (i-.5*(n-1))*step;
+      const left = laneMin(e,wid,s)-.24, right = laneRight(e,s)-wid*.5-.06;
+      // On narrow one-way lanes (up to 3 m each), leave up to one kerb
+      // sample of clearance (0.06 + 0.44 m) while preserving the 2.4 m spacing.
+      const pad = e.ow && !e.sep && n > 1 && e.w <= 3*n ? Mmin(.44, Mmax(0, (right-left-reserve)*.5)) : 0;
+      const lo = left+pad, hi = right-pad;
+      if (last-first <= hi-lo) return v + Mmax(lo-first,Mmin(0,hi-last));
+      if (hi-lo <= reserve + 1e-6) return .5*(lo+hi) + (i-.5*(n-1))*step;
       return lo+i*step + (v-first-i*step)*(hi-lo-reserve)/(last-first-reserve);
     }
   }
