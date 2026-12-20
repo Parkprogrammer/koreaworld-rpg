@@ -43729,6 +43729,35 @@
       "kr": 1,
       "est": 1,
       "excludeYards": true
+    },
+    {
+      "id": "gwangmyeong-ktx",
+      "name": "광명역 KTX 역사",
+      "gu": "경기 광명시",
+      "lat": 37.4163963,
+      "lon": 126.8847629,
+      "h": 34.11,
+      "exclusionRadius": 110,
+      "exclusionPoly": [
+        [
+          37.4178267,
+          126.8849722
+        ],
+        [
+          37.4174977,
+          126.8859293
+        ],
+        [
+          37.414966,
+          126.8845535
+        ],
+        [
+          37.415295,
+          126.8835964
+        ]
+      ],
+      "kr": 1,
+      "est": 1
     }
   ],
   "photoSpots": [
@@ -45434,7 +45463,8 @@
     "iksan-mireuksa-east-pagoda": 49,
     "gangneung-skybay": 4.21,
     "busan-nurimaru": 11.52,
-    "gyeongju-jungdo-tower": 112.6
+    "gyeongju-jungdo-tower": 112.6,
+    "gwangmyeong-ktx": 8.43
   },
   "jumpSpots": [
     [

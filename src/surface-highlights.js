@@ -403,6 +403,27 @@ export function prepareLandmarkMaterial(m, glass = /glass|glazing|curtainwall/i.
     };
     return;
   }
+  if (id === 'gwangmyeong-ktx' && !m.name.endsWith('_glow')) {
+    // Reflected concourse light on the steel and indirect pools between lamps.
+    m.userData.receiveShadow = true;
+    m.emissive.setRGB(.46,.45,.39);
+    m.onBeforeCompile = shader => {
+      const point = 'varying vec3 vStation;\n';
+      const hook = '#include <emissivemap_fragment>';
+      shader.vertexShader = point + shader.vertexShader.replace('#include <begin_vertex>',
+        '#include <begin_vertex>\nvStation = position;');
+      shader.fragmentShader = point + shader.fragmentShader.replace(hook, hook + `
+        vec3 hall = abs(vStation);
+        float side = smoothstep(36.,45.,hall.x);
+        float edge = max(side, smoothstep(150.,153.,hall.z));
+        float lamp = length(vec3(hall.x - 45., hall.y - 19.7, mod(vStation.z + 5.6,15.) - 7.5));
+        float up = inverseTransformDirection(normal, viewMatrix).y;
+        float wash = .055 + (1. - smoothstep(.55,.91,up)) * (edge * .32 + .92 * (1. - smoothstep(.7,8.,lamp)));
+        totalEmissiveRadiance *= diffuseColor.rgb * wash;
+      `);
+    };
+    return;
+  }
   const ganghwa = id === 'ganghwa-bugeunri-dolmen' && m.name === 'ganghwa_dolmen_panel';
   const gochang = id === 'gochang-dolmen-park' && m.name === 'gochang_panel';
   if (ganghwa || gochang || (id === 'hwasun-dolmen-park' && m.name === 'hwasun_dolmen_park_panel')) {
