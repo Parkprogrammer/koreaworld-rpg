@@ -7,6 +7,7 @@ import { TERMINALS } from '../traffic-ext/terminals.js';
 import { AGRI_SIDO, AGRI_ALL, OLD_JOBS, OLD_JOB_AGE } from './ko-personas.js';
 import { earns } from '../lib/kr-occupation.js';
 import { varyDay, restWorks } from './work-day.js';
+import { shortCommute, commuteK } from './commute-time.js';
 export const SUR = ['김', '이', '박', '최', '정', '강', '조', '윤', '장', '임', '한', '오', '서', '신', '권', '황', '안', '송', '류', '홍', '전', '고', '문', '양', '배'];
 // 이름은 사람 이름이라 영어 화면에서 i18n.js 가 로마자로 읽음(서울 시민 이름처럼 사전에 넣지 않음): 그래서 사전 뽑기(i18n-extract)가 건너뛰는 객체 키로 둠
 const NAMES = {
@@ -75,6 +76,8 @@ export function regionalize(n, reg, places, T, hash, trait, usedNames = new Set(
     // 일터는 시내가 아니라 지역 중심에서 FARM_KM km 떨어진 논밭(방향, 거리는 해시, 추정: 시군 중심 둘레 들녘)
     farmW = { ...around(reg, h >>> 13, FARM_KM[0], FARM_KM[1]), label: fill(FARM_WORK, gu) };
   }
+  // 출퇴근길은 시도 평균 통근 시간 비로 줄인다(commute-time.js, 2025 센서스 표 28). 지금 일과(plan)가 가리키던 것을 그대로 가리키게
+  { const ck = commuteK(reg.sido); if (ck < 1) for (const k of ['planW', 'planR', 'planS']) if (Array.isArray(out[k])) { const p = shortCommute(out[k], ck); if (out.plan === out[k]) out.plan = p; out[k] = p; } }
   for (const k of SEOUL_TEXT) delete out[k];
   // 취미: 원래 취미 가운데 서울 이름 없는 것, 없으면 흔한 동네 취미 하나(해시)
   const safe = safeHobbies(T.npk), keep = (trait || []).map(l => safe.find(s => s[1] === l)).filter(Boolean);
