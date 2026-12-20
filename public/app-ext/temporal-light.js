@@ -7,9 +7,8 @@ uniform sampler2D previousFrame;
 uniform mat4 clipToPrevious;
 uniform float historyWeight;
 
-vec3 accumulate(vec3 current, vec3 source, float z, float gain, float mask){
+vec3 accumulate(vec3 current, vec3 source, float depth, float z, float gain, float mask){
   if(historyWeight<=0.)return current;
-  float depth=texture2D(sceneDepth,vUv).x;
   vec4 old=clipToPrevious*vec4(2.*vUv-1.,2.*depth-1.,1.);
   if(old.w<=0.)return current;
   vec2 uv=.5+.5*old.xy/old.w;
@@ -22,16 +21,21 @@ vec3 accumulate(vec3 current, vec3 source, float z, float gain, float mask){
 
   // Local radiance bounds limit trails on passing cars, moving leaves
   // and changing lights without requiring per-object motion vectors.
-  vec3 low=source, high=source;
-  const vec2 offset4[4]=vec2[4](vec2(0.,1.),vec2(0.,-1.),vec2(-1.,0.),vec2(1.,0.));
-  for(int j=0;j<4;j++){
-    vec3 c=sceneLight(textureLod(image,vUv+offset4[j]/size,0.).rgb);
-    low=min(low,c);
-    high=max(high,c);
-  }
+  // If history already lies inside the tightest possible bounds, none
+  // of the four neighbours can change the result (smooth skies and walls).
   vec3 margin=.0018+.065*current;
-  vec3 limited=clamp(history.rgb,max(vec3(0.),current+gain*(low-source)-margin),
-                     current+gain*(high-source)+margin);
+  vec3 limited=max(history.rgb,vec3(0.));
+  if(any(greaterThan(abs(history.rgb-current),margin))){
+    vec3 low=source, high=source;
+    const vec2 offset4[4]=vec2[4](vec2(0.,1.),vec2(0.,-1.),vec2(-1.,0.),vec2(1.,0.));
+    for(int j=0;j<4;j++){
+      vec3 c=sceneLight(textureLod(image,vUv+offset4[j]/size,0.).rgb);
+      low=min(low,c);
+      high=max(high,c);
+    }
+    limited=clamp(history.rgb,max(vec3(0.),current+gain*(low-source)-margin),
+                  current+gain*(high-source)+margin);
+  }
   vec3 diff=abs(limited-current)/(.018+current+limited);
   float change=max(diff.r,max(diff.g,diff.b));
   float motion=length((uv-vUv)*size);

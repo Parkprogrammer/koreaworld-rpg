@@ -152,6 +152,14 @@ assert.deepEqual(glow.map(rt=>rt.width), [200,100,50]);
 assert.deepEqual(apply.uniforms.glow.value, glow.map(rt=>rt.texture));
 assert.ok(glow.every(rt=>rt.texture.type===THREE.HalfFloatType));
 const filter = frames[1][1];
+// The quarter-size glow pass must read the active HDR depth buffer,
+// including after a resize. Sky visibility reuses alpha, never an extra pass.
+assert.equal(filter.uniforms.sceneDepth.value,target.depthTexture);
+assert.equal(filter.uniforms.clipPlanes.value,apply.uniforms.clipPlanes.value);
+assert.equal(filter.uniforms.sunScreen.value,apply.uniforms.sunScreen.value);
+assert.match(filter.fragmentShader,/if\(!extract \|\| sunScreen.z<=0\.\)return 0\.;/);
+assert.match(apply.fragmentShader,/aerialLight\(z,nearGlow.a\)/);
+assert.doesNotMatch(apply.fragmentShader,/vUv\+ray\*\(t\*t\)/);
 frames.length=0;
 assert.ok(lit.render(draw,true));
 assert.equal(meter.uniforms.history.value,meterTarget.texture);
@@ -261,6 +269,7 @@ console.log('[PASS] Cinematic shader warm-up keeps drawing and respects mode cha
   const fresh=()=>{
     frames.length=0;
     assert.ok(temporal.render(()=>{camera.updateMatrixWorld(); draw();},true));
+    assert.equal(frames[1][1].uniforms.sceneDepth.value,target.depthTexture);
     return frames[5][1];
   };
   const projection=camera.projectionMatrix.clone(), inverse=camera.projectionMatrixInverse.clone();

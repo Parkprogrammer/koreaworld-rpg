@@ -114,18 +114,30 @@ vec3 sevit(vec2 p,vec2 view,float slope,vec2 wave,vec2 axis,vec2 radii,float hei
 }
 void main(){
   float t=uF.x,dm=length(cameraPosition-vW),a=.52;
-  vec2 q=vW.xz*.13;
-  vec3 w=vec3(0.);
-  mat2 R=mat2(.8,-.6,.6,.8),M=mat2(1.);
-  for(int i=0;i<4;i++){
-    vec3 n=vn(q+vec2(t*(i==1?-.34:.38),t*(i==2?-.28:.24)));
-    w+=vec3(n.x*a,(n.yz*M)*a);
-    q=R*q*2.1+17.3;M=R*M*2.1;a*=.6;
-  }
-  float h=w.x*2.-.93,spk=vn(vW.xz*.55+vec2(t*.9,-t*.65)).x;
-  float de=exp(-dm*.0017),ea=S(.004,.18,min(vU,1.-vU)+(h-.07)*.032),wb=1.-ea;
   vec2 foot=fwidth(vW.xz);
   float pixel=max(foot.x,foot.y);
+  vec2 q=vW.xz*.13;
+  vec3 w=vec3(.5*.52*(1.+.6+.36+.216),0.,0.);
+  mat2 R=mat2(.8,-.6,.6,.8),M=mat2(1.);
+  // One lattice cell projects to less than one pixel near the horizon.
+  // Converge to its mean height, removing the unresolved slope without
+  // changing the waterline. Later octaves have even smaller cells.
+  // At grazing angles the footprint is long and narrow. Its area keeps
+  // cross-view variations that the longest axis alone would erase.
+  vec2 dx=dFdx(vW.xz),dy=dFdy(vW.xz);
+  float cellWidth=sqrt(abs(dx.x*dy.y-dx.y*dy.x));
+  float footprint=.13*cellWidth;
+  for(int i=0;i<4;i++){
+    if(footprint>=1.)break;
+    vec3 n=vn(q+vec2(t*(i==1?-.34:.38),t*(i==2?-.28:.24)));
+    n=(n-vec3(.5,0.,0.))*(1.-S(.25,1.,footprint));
+    w+=vec3(n.x*a,(n.yz*M)*a);
+    footprint*=2.1;
+    q=R*q*2.1+17.3;M=R*M*2.1;a*=.6;
+  }
+  float h=w.x*2.-.93,spk=.5;
+  if(cellWidth<1.82)spk=mix(vn(vW.xz*.55+vec2(t*.9,-t*.65)).x,.5,S(.45,1.82,cellWidth));
+  float de=exp(-dm*.0017),ea=S(.004,.18,min(vU,1.-vU)+(h-.07)*.032),wb=1.-ea;
   // Keep the broad motion, but reduce its slope to 40% of the old
   // value. Reuse the moving noise to bend and vary short wave packets
   // independently of the camera, without an extra noise lookup.

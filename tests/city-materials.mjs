@@ -56,6 +56,18 @@ const variance = values => { const m = mean(values); return mean(values.map(x =>
   assert.ok(walk.includes('if(isWalk>.5)rdPud*=') && walk.includes('walkHeight='));
   assert.ok(walk.includes('float rdDrain=gtr*(.26+.08*mac)'));
   assert.ok(walk.includes('S(.50,.70,mac+rdPud)'));
+  // Co-located road ends can carry unrelated station coordinates.
+  // Near lights must agree there, and a drain must end inside the ribbon.
+  const roadField = name => walk.match(new RegExp('float '+name+'=([^;]+);'))[1];
+  const blend = new Function('S','uTrace','distanceToEye','return '+roadField('stationMix'));
+  const drain = new Function('S','inset','return '+roadField('trough'));
+  assert.ok(walk.includes('rdSpill=mix(ambient,estimate,stationMix);'));
+  assert.equal(blend(smooth,2,10),0);
+  assert.equal(blend(smooth,2,100),1);
+  assert.equal(blend(smooth,1,10),1);
+  assert.equal(drain(smooth,0),0);
+  assert.equal(drain(smooth,.17),1);
+  assert.equal(drain(smooth,.5),0);
   const roadPool = (macro, wheel, gutter) => smooth(.50, .70,
     macro + wheel * .23 + gutter * (.26 + .08 * macro));
   assert.equal(roadPool(.42, 0, 0), 0, 'the road crown keeps a textured rain film');

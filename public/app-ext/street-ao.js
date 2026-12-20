@@ -259,20 +259,12 @@ uniform sampler2D adaptation;
 uniform vec3 sunScreen, hazeTint;
 // Integrate sunlight over the visible air between the camera and the
 // surface. Occluders on the path to the projected sun break up the halo.
-vec3 aerialLight(float z){
+vec3 aerialLight(float z,float openSky){
   if(sunScreen.z<=0. || z<2.)return vec3(0.);
   vec2 ray=sunScreen.xy-vUv;
   vec2 size=vec2(textureSize(sceneDepth,0));
   float angle=length(ray*size/size.y);
   if(angle>.64)return vec3(0.);
-  float jitter=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))));
-  float openSky=0.;
-  for(int i=0;i<10;i++){
-    float t=(float(i)+jitter)*.1;
-    vec2 at=vUv+ray*(t*t);
-    float dist=linearDepth(textureLod(sceneDepth,at,0.).x);
-    openSky+=smoothstep(125.,1100.,dist)*(.15-.1*t);
-  }
   float lobe=(1.-smoothstep(.14,.64,angle))/(1.+32.*angle*angle);
   return hazeTint*(sunScreen.z*lobe*openSky*(1.-exp(-.032*(z-2.))));
 }
@@ -284,7 +276,8 @@ uniform sampler2D reflections;
 void main() {
   vec4 color = texture2D(image, vUv);
   vec3 radiance=sceneLight(color.rgb);
-  float z = linearDepth(texture2D(sceneDepth, vUv).x);
+  float rawDepth = texture2D(sceneDepth, vUv).x;
+  float z = linearDepth(rawDepth);
   if (z < rangeEnd) {
     vec2 size = vec2(textureSize(obscurance, 0));
     vec2 at = vUv * size;
@@ -339,21 +332,22 @@ void main() {
 #ifdef CINEMATIC
   // Veiling glare fades into the shoulder. Keep whites neutral and
   // avoid raising the black level throughout the whole scene.
-  vec3 spill=texture2D(glow[0],vUv).rgb*.055
+  vec4 nearGlow=texture2D(glow[0],vUv);
+  vec3 spill=nearGlow.rgb*.055
             +texture2D(glow[1],vUv).rgb*.068
             +texture2D(glow[2],vUv).rgb*.092;
 #ifdef SCENE_HDR
   // Combine the reflected scene and scattered light before the single
   // display transform. Three supplies the same ACES preset as direct mode.
   float gain=exp2(texture2D(adaptation,vec2(.5)).r);
-  radiance=(radiance+.52*spill+aerialLight(z))*gain;
+  radiance=(radiance+.52*spill+aerialLight(z,nearGlow.a))*gain;
 #else
   radiance+=spill*(1.-clamp(radiance,0.,1.));
 #endif
 #endif
 #ifdef SCENE_HDR
   #ifdef TEMPORAL
-    vec3 stable=accumulate(radiance,sceneLight(color.rgb),z,gain,clamp(1.-color.a,0.,1.));
+    vec3 stable=accumulate(radiance,sceneLight(color.rgb),rawDepth,z,gain,clamp(1.-color.a,0.,1.));
     gl_FragColor=vec4(stable,min(z,65000.));
     return;
   #endif
@@ -478,7 +472,7 @@ export function createStreetAO(T, renderer, camera, tracePass = { value: 0 }, ci
       resolve.toneMapped = hdr;
     }
     if (active) {
-      glow = createGlow(T, vertexShader, hdr);
+      glow = createGlow(T, vertexShader, hdr, scene.depthTexture, clip, sunScreen);
       resolve.uniforms.glow = { value: glow.textures };
       if (hdr) resolve.uniforms.adaptation = glow.adaptation;
     } else {

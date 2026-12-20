@@ -86,6 +86,45 @@ if (!color[1].includes('float lanePaint=')) {
     .replace('stRoad*=1.-anyP;', 'lanePaint=anyP;stRoad*=1.-anyP;');
 }
 assert.ok(color[1].includes('lanePaint=anyP;'));
+// At junctions two ribbons can have different station origins, widths
+// and distances to the junction at the same world point. The near lamp
+// meshes already light this area. Use one continuous ambient term there,
+// blending to the station-based estimate beyond the detailed pools.
+const spillStart=color[1].indexOf('if(uNight>.3&&hw>3.)');
+const spillEnd=color[1].indexOf('float isCb=',spillStart);
+assert.ok(spillStart>=0 && spillEnd>spillStart);
+color[1]=color[1].slice(0,spillStart)+`
+if(uNight>.3&&hw>3.){
+  float distanceToEye=length(vR01W-cameraPosition);
+  float stationMix=uTrace>1.5?S(38.,93.,distanceToEye):1.;
+  vec3 ambient=vec3(.051,.040,.031)*(.84+.32*mac);
+  rdSpill=ambient;
+  if(stationMix>.0){
+    float widthK=S(3.,10.,hw),edge=absA/max(hw,1.);
+    float farK=S(95.,470.,distanceToEye);
+    float pool=abs(fract(al/34.+.16)-.5)*2.;
+    float d=pool*pool*3.6+(edge-.77)*(edge-.77)*6.;
+    float light=mix(1./(1.+d*d),.34,S(5.,26.,rdAz));
+    vec3 tint=mix(vec3(1.,.54,.22),vec3(1.,.83,.61),isExp);
+    float blend=S(3.,13.,jDist);
+    float local=.046+blend*light*.107;
+    vec3 estimate=tint*(mix(.66,1.,widthK*blend)*local+farK*widthK*(.32+.97*light));
+    rdSpill=mix(ambient,estimate,stationMix);
+  }
+}
+`.trimStart()+color[1].slice(spillEnd);
+// Fade the drain back out at the outer mesh edge. A road end can overlap
+// another carriageway there, so a hard wet stripe would cross live lanes.
+const drainStart=color[1].indexOf(',gtr=');
+const drainEnd=color[1].indexOf('vec3 col=',drainStart);
+assert.ok(drainStart>=0 && drainEnd>drainStart);
+color[1]=color[1].slice(0,drainStart)+`,gtr=S(hw-.45,hw,absA)*S(0.,2.,jDist);
+if(uTrace>1.5){
+  float inset=hw-absA;
+  float trough=S(.01,.16,inset)*(1.-S(.18,.48,inset));
+  gtr=trough*S(1.,5.,jDist)*S(.23,.71,mac+.35*stGrain);
+}
+`+color[1].slice(drainEnd);
 // Footpaths are a separate ribbon over the terrain. Carry its existing
 // ragged boundary into the material instead of cutting to asphalt at once.
 color[1]=color[1].replace('if(pe<pn*.9-.12)discard;', 'pathEdge=pe-(pn*.9-.12);if(pathEdge<0.)discard;')

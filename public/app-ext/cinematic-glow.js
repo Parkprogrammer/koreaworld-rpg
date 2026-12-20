@@ -31,6 +31,28 @@ uniform bool extract;
 #ifdef SCENE_HDR
 uniform float exposure;
 uniform sampler2D adaptation;
+uniform highp sampler2D sceneDepth;
+uniform vec2 clipPlanes;
+uniform vec3 sunScreen;
+// Store the slowly varying sun visibility in the first glow level's
+// unused alpha. The full-size composite still evaluates the exact surface
+// depth and angular falloff. No additional targets or world draws.
+float visibleSky(){
+  if(!extract || sunScreen.z<=0.)return 0.;
+  vec2 ray=sunScreen.xy-vUv;
+  vec2 size=vec2(textureSize(sceneDepth,0));
+  if(length(ray*size/size.y)>.65)return 0.;
+  float jitter=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))));
+  float visibility=0.;
+  const int taps=20;
+  for(int i=0;i<taps;i++){
+    float t=(float(i)+jitter)/float(taps);
+    float d=textureLod(sceneDepth,vUv+ray*(t*t),0.).x;
+    float z=clipPlanes.x*clipPlanes.y/mix(clipPlanes.y,clipPlanes.x,d);
+    visibility+=smoothstep(125.,1100.,z)*(1.5-t);
+  }
+  return visibility/float(taps);
+}
 #endif
 vec3 lightAt(vec2 uv) {
   vec3 c=texture2D(source,uv).rgb;
@@ -52,10 +74,14 @@ void main(){
   c+=2.*(lightAt(vUv+vec2(d.x,0.))+lightAt(vUv-vec2(d.x,0.))
         +lightAt(vUv+vec2(0.,d.y))+lightAt(vUv-vec2(0.,d.y)));
   c+=lightAt(vUv+d)+lightAt(vUv-d)+lightAt(vUv+vec2(d.x,-d.y))+lightAt(vUv+vec2(-d.x,d.y));
-  gl_FragColor=vec4(c/16.,1.);
+  float visibility=1.;
+#ifdef SCENE_HDR
+  visibility=visibleSky();
+#endif
+  gl_FragColor=vec4(c/16.,visibility);
 }`;
 
-export function createGlow(T, vertexShader, hdr) {
+export function createGlow(T, vertexShader, hdr, sceneDepth, clipPlanes, sunScreen) {
   const target = () => new T.WebGLRenderTarget(1,1,{ depthBuffer:false, ...(hdr && { type:T.HalfFloatType }) });
   const levels = [target(),target(),target()];
   const adaptation = { value:null }, exposure = { value:1 };
@@ -64,6 +90,9 @@ export function createGlow(T, vertexShader, hdr) {
     depthTest:false, depthWrite:false, toneMapped:false,
   });
   const uniforms = { source:{ value:null }, extract:{ value:false }, exposure, adaptation };
+  if (hdr) Object.assign(uniforms, {
+    sceneDepth:{ value:sceneDepth }, clipPlanes:{ value:clipPlanes }, sunScreen:{ value:sunScreen },
+  });
   const material = pass(filter,uniforms);
   const metering = hdr && pass(meter,{ source:uniforms.source, exposure, history:{ value:null }, dt:{ value:0 } });
   let previousEV = hdr && target(), nextEV = hdr && target(), last;
