@@ -35,7 +35,7 @@ export function make(L) {
       const yawU = Matan2(-s.uz, s.ux), yawN = Matan2(-s.nz, s.nx), at = (u, n) => xzOf(s, u, n);
       const box = (u, n, y, sz, col, yaw = yawU) => { const [x, z] = at(u, n); out.push({ x, y, z, yaw, s: sz, col }); };
       const rect = (u, n, hu, hn) => [[0, 0], [-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b]) => at(u + a * hu, n + b * hn));
-      let nA = s.hw + 12;
+      const nA = s.hw + 12;
       // 건물 찾기
       const [cx, cz] = at(0, s.d), seen = new Set();
       let best = null;
@@ -73,19 +73,6 @@ export function make(L) {
       // 주차장
       const nB = nF - 10, lu0 = Mmax(bu0 - 25, cm - 70), lu1 = Mmin(bu1 + 25, cm + 70);
       if (nB - nA < 20) { stat.sites++; continue; }
-      // A service road can run parallel to the entire front bay (Maesong).
-      // If no coach fits, move the whole grid back by one or two tile rows.
-      // Keep its shared aisle and enough space for at least one car row.
-      const room = n => {
-        for (let u = lu0 + 5; u + 5 <= lu1; u += 10) {
-          if ([3, 9].every(d => rect(u, n + d, 5, 3).every(([x, z]) => free(x, z)))) return true;
-        }
-        return false;
-      };
-      // Prefer a full bay depth so reversing coaches also clear the road.
-      if (!room(nA)) for (const shift of [12, 6]) {
-        if (nB - nA >= shift + 25 && room(nA + shift)) { nA += shift; break; }
-      }
       for (let u = lu0; u + 10 <= lu1 + 1e-6; u += 10) for (let n = nA; n + 6 <= nB + 1e-6; n += 6) {
         const pts = rect(u + 5, n + 3, 5, 3);
         if (!pts.every(([x, z]) => free(x, z))) continue;

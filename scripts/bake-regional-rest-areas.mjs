@@ -37,21 +37,18 @@ for (const g of cl) {
   const x = g.x / g.n, z = g.z / g.n, tx = Math.floor(x / 500), tz = Math.floor(z / 500);
   if (seoulChunk(tx, tz)) continue;
   let best = null;
-  for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const [hw, Q, c, br, oneway] of cellOf(tx + a, tz + b).r) {
+  for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const [hw, Q, c, br] of cellOf(tx + a, tz + b).r) {
     if (c !== 0 || br) continue;
     for (let i = 0; i + 3 < Q.length; i += 2) {
       const ax = Q[i], az = Q[i + 1], dx = Q[i + 2] - ax, dz = Q[i + 3] - az, l2 = dx * dx + dz * dz; if (l2 < 1) continue;
       const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2)), px = ax + dx * t, pz = az + dz * t, d = Math.hypot(x - px, z - pz);
-      if (!best || d < best.d) best = { d, px, pz, dx, dz, hw, oneway };
+      if (!best || d < best.d) best = { d, px, pz, dx, dz, hw };
     }
   }
   if (!best || best.d > 220) continue;
   const l = Math.hypot(best.dx, best.dz), ux = best.dx / l, uz = best.dz / l;
   let nx = -uz, nz = ux;
-  // Some stop points lie on a split carriageway. Resolve its side by
-  // the direction of travel instead of pushing the lot into the median.
-  const onLane = best.oneway && best.d < best.hw + 2;
-  if (!onLane && (x - best.px) * nx + (z - best.pz) * nz < 0) nx = -nx, nz = -nz;
+  if ((x - best.px) * nx + (z - best.pz) * nz < 0) nx = -nx, nz = -nz;
   const r1 = v => Math.round(v * 10) / 10, r4 = v => Math.round(v * 1e4) / 1e4;
   sites.push({ o: [r1(best.px), r1(best.pz)], u: [r4(ux), r4(uz)], n: [r4(nx), r4(nz)], hw: r1(best.hw), d: r1(Math.max(0, best.d)) });
 }

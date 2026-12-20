@@ -13,7 +13,7 @@ export async function checkShopAge(J, sk, name, message) {
     for (const age of [12,18,19]) {
       const nodes = [];
       function element() {
-        const el = {style:{}, children:[], setAttribute(k,v) { this[k]=v; }, append(...items) { this.children.push(...items); }, appendChild(e) { this.children.push(e); }};
+        const el = {style:{}, children:[], appendChild(e) { this.children.push(e); }};
         nodes.push(el);
         return el;
       }
