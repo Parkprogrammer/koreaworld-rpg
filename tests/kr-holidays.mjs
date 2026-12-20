@@ -5,6 +5,20 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { yearHolidays, holidayOf, isRestDay, lifeWeekday, upcoming } from '../public/lib/kr-holidays.js';
 
+// Civil dates and the last trains' 06:00 service boundary are distinct.
+{
+  const { LUNAR, lunarPhase, lunarEve, lunarLate } = await import('../public/lib/kr-holidays.js');
+  const day = 86400000, six = 6 * 3600000;
+  for (const [year, dates] of Object.entries(LUNAR)) for (const md of dates.slice(0, 2)) {
+    const start = Date.UTC(+year, +md.slice(0, 2) - 1, +md.slice(2), -9);
+    const before = [-3 * day - 1, -3 * day, -2 * day, -day, -1, 0];
+    assert.deepEqual(before.map(dt => lunarEve(start + dt)), [false, true, true, true, true, false], year + md);
+    assert.deepEqual([-1, 0, day - 1, day].map(dt => lunarPhase(start + dt)), [1, 2, 2, 1], year + md);
+    assert.deepEqual([-1, 0, 2 * day - 1, 2 * day].map(dt => lunarLate(start + six + dt)),
+      [false, true, true, false], year + md);
+  }
+}
+
 // 평일, 주말 구분 없이 그해 쉬는 공휴일 전부 (MMDD), 대체공휴일은 *
 const WANT = {
   2026: '0101 0216 0217 0218 0301 0302* 0501 0505 0524 0525* 0603 0606 0717 0815 0817* 0924 0925 0926 1003 1005* 1009 1225',

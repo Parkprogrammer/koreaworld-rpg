@@ -18,6 +18,14 @@ export const LUNAR = {
   2029: ['0213', '0922', '0520'],
   2030: ['0203', '0912', '0509'],
 };
+// Two observances can share a date, such as Chuseok and National Foundation
+// Day on 2028-10-03. Shops, traffic and last trains use the same KST days.
+const kDay = t => Math.floor((t + KST) / DAY);
+const festivals = new Set();
+for (const [year, dates] of Object.entries(LUNAR)) {
+  for (const md of dates.slice(0, 2)) festivals.add(Date.UTC(+year, +md.slice(0, 2) - 1, +md.slice(2)) / DAY);
+}
+
 export const ELECTIONS = { '2026-06-03': '지방선거일', '2028-04-12': '총선일' };
 // [MMDD, 이름, 대체 여부]
 const SOLAR = [
@@ -120,19 +128,20 @@ export function daysSincePay(t = Date.now()) {
 // 설날, 추석 연휴의 날: 2 명절 당일, 1 앞뒤 연휴와 그 대체공휴일, 0 그 밖 (__game.weekday로 요일을 고정한 시험에서는 0)
 export function lunarPhase(t = Date.now()) {
   if (Number.isInteger(globalThis.__game?.weekday)) return 0;
-  const n = holidayOf(t)?.name || '';
-  return /^(설날|추석)$/.test(n) ? 2 : /설날|추석/.test(n) ? 1 : 0;
+  if (festivals.has(kDay(t))) return 2;
+  return /설날|추석/.test(holidayOf(t)?.name || '') ? 1 : 0;
 }
 // 설날, 추석 당일과 다음날 밤: 서울 도시철도 막차 연장(city-interact J.subwayLunar), 수도권 광역전철 심야 연장(props-ext/trains.js). 날짜는 KST 6시에 바뀌게(UTC+3시 날짜, subwayNye와 같은 셈), 요일을 고정한 점검은 false
 export function lunarLate(t = Date.now()) {
   if (Number.isInteger(globalThis.__game?.weekday)) return false;
-  const d = new Date(t + 3 * 36e5), L = LUNAR[d.getUTCFullYear()], md = v => String(v.getUTCMonth() + 1).padStart(2, '0') + String(v.getUTCDate()).padStart(2, '0'), k = md(d), k1 = md(new Date(t + 3 * 36e5 - 864e5));
-  return !!L && [L[0], L[1]].some(x => x === k || x === k1);
+  const serviceDay = kDay(t - 6 * 36e5);
+  return festivals.has(serviceDay) || festivals.has(serviceDay - 1);
 }
 // 설날, 추석 당일 앞 1~3일인가: 장보기 철 (요일을 고정한 점검에서는 false)
 export function lunarEve(t = Date.now(), g = globalThis.__game?.weekday) {
   if (Number.isInteger(g)) return false;
-  for (let n = 1; n <= 3; n++) if (/^(설날|추석)$/.test(holidayOf(t + n * DAY)?.name || '')) return true;
+  const day = kDay(t);
+  for (let n = 1; n <= 3; n++) if (festivals.has(day + n)) return true;
   return false;
 }
 export function lifeWeekday(t = Date.now()) {
@@ -184,7 +193,6 @@ export function newMoon(k) {
   const J = 2451550.09766 + 29.530588861 * k + 0.00015437 * T * T - 0.4072 * s(Mp) + 0.17241 * E * s(M) + 0.01608 * s(2 * Mp) + 0.01039 * s(2 * F) + 0.00739 * E * s(Mp - M) - 0.00514 * E * s(Mp + M) + 0.00208 * E * E * s(2 * M) - 0.00111 * s(Mp - 2 * F) - 0.00057 * s(Mp + 2 * F) + 0.00056 * E * s(2 * Mp + M) - 0.00042 * s(3 * Mp) + 0.00042 * E * s(M + 2 * F) + 0.00038 * E * s(M - 2 * F) - 0.00024 * E * s(2 * Mp - M) - 0.00017 * s(O) - 0.00007 * s(Mp + 2 * M) + 0.00004 * s(2 * Mp - 2 * F) + 0.00004 * s(3 * M) + 0.00003 * s(Mp + M - 2 * F) + 0.00003 * s(2 * Mp + 2 * F) - 0.00003 * s(Mp + M + 2 * F) + 0.00003 * s(Mp - M + 2 * F) - 0.00002 * s(Mp - M - 2 * F) - 0.00002 * s(3 * Mp + M) + 0.00002 * s(4 * Mp);
   const t = (J - 2440587.5) * 864e5 - 69e3; NM.set(k, t); return t; // TT에서 UT로(델타T 약 69초)
 }
-const kDay = t => Math.floor((t + 9 * 36e5) / 864e5);
 const nmK = t => { const d = kDay(t); let k = Math.floor((t / 864e5 / 365.2425 - 30) * 12.3685) + 1; while (kDay(newMoon(k)) > d) k--; return k; };
 export function lunarDay(t = Date.now()) { return kDay(t) - kDay(newMoon(nmK(t))) + 1; }
 // 음력 달: 설(LUNAR 표의 1월 1일)부터 센다. 중기(태양 황경 30도의 배수)가 들지 않은 달은 윤달(앞 달 번호). 표 밖의 해는 m null
