@@ -10,7 +10,7 @@ export const junctionMark=([,,,,type])=>type===14 || type>=32 && type<52;
 // All asphalt reds are linear and below .25. Encode a marked row as
 // -(flags/4 + red). The vertex shader unpacks it before interpolation.
 // Leave the blue channel entirely available to the HD clearance masks.
-const SOLID=1, DASH=8, SINGLE=64, OPEN=128, TURN=256, MEDIAN=512;
+const SOLID=1, DASH=8, SINGLE=64, OPEN=128, TURN=256, MEDIAN=512, BUS=131072;
 function mark(col,j,bits) {
   const red=col[3*j];
   col[3*j]=red<0 ? red-.25*(bits&~floor(-4*red)) : -red-.25*bits;
@@ -130,6 +130,7 @@ function indexLines() {
 function fairMedian(P,rows,edge=.52) {
   const low=[],high=[],reach=[];
   function sweep(i,j) {
+    if(rows[i]?.end && !rows[j])return;
     const d=.2*hypot(P[i][0]-P[j][0],P[i][1]-P[j][1]);
     low[i]=min(low[i],low[j]+d);
     high[i]=max(high[i],high[j]-d);
@@ -169,7 +170,8 @@ function sharePhase(pairs,ribbons,uv,pos) {
       for(let i=1;i<P.length;i++)if(distance(i)<distance(cursor))cursor=i;
     }
     const first=start+n*cursor,last=first+n-1,m=first+(n>>1);
-    const u=(pos[3*first+2]-pos[3*last+2])/other.w,v=(pos[3*last]-pos[3*first])/other.w;
+    const dx=pos[3*first+2]-pos[3*last+2],dz=pos[3*last]-pos[3*first];
+    const w=hypot(dx,dz)||other.w,u=dx/w,v=dz/w;
     const delta=.6-uv[2*m+1]-.2*((x-pos[3*m])*u+(z-pos[3*m+2])*v)-uv[2*a+1];
     shift=delta-1.6*round((delta-(next?shift:0))/1.6);
     for(let j=a;j<=end;j++)uv[2*j+1]+=shift;
@@ -210,7 +212,23 @@ function isTurn(r,nearby,ways) {
   return cos<.82 ? fork(a) || fork(d) : fork(a) && fork(d);
 }
 
-export function roadMarkings(ways,nearby,neighbours,dist,hd,bridges,fitted) {
+// Intersect the surveyed axis with a transverse row between two
+// directed roads. Use the original 501 pair as an independent guard.
+function busAxis(paths,x,z,ux,uz,expect) {
+  let best=Infinity,hit;
+  for(const p of paths)for(let i=4;i<p.length;i+=2) {
+    const a=p[i-2],b=p[i-1],u=p[i]-a,v=p[i+1]-b,dot=u*ux+v*uz;
+    if(dot*dot<.97*(u*u+v*v) || !dot)continue;
+    const t=((x-a)*ux+(z-b)*uz)/dot,shift=((x-a)*v-(z-b)*u)/dot;
+    const beyond=max(0,-t,t-1)*abs(dot),error=abs(shift-expect);
+    if(error>.48 || beyond>1.4 || error+beyond>=best)continue;
+    hit={shift,gap:p[0],width:p[1]};
+    best=error+beyond;
+  }
+  return hit;
+}
+
+export function roadMarkings(ways,nearby,neighbours,dist,hd,bridges,fitted,height) {
   const ribbons=[],fills=[],lines=indexLines(),paired=[];
   const turns=new Set(),removed=new Set();
   const joins=roadJoins(ways,nearby,neighbours,dist,turns);
@@ -364,6 +382,7 @@ export function roadMarkings(ways,nearby,neighbours,dist,hd,bridges,fitted) {
     if(!r.o || !r.c || turns.has(r))return;
     const profile=[],urban=r.f<=10 && !r.t && r.c<=4;
     const narrow=hw<(fitted?6.2:6.5);
+    const bus=!fitted && (r.f===6 || r.f===2) && r.c<=3 && hw>=6.5 && !P.taper && hd?.survey?.medians;
     if(narrow && (!urban || hw<4 || fitted))return;
     let any=false;
     for(let i=0,a=start;i<P.length;i++,a+=n) {
@@ -385,12 +404,16 @@ export function roadMarkings(ways,nearby,neighbours,dist,hd,bridges,fitted) {
           // eight metres on a turn approach. Keep the pairing through
           // the width change while both axes are outside the other strip.
           const shared=max(8,min(9.6,.92*min(hw,s[4])));
-          if(overlap<0 || overlap>(wide?min(shared,1.1*min(hw,s[4])):min(6.2,hw*.5)))continue;
+          const canMeet=bus?.length && s[4]>=6.45 && (!o || o.f===2 || o.f===6);
+          if(overlap<(canMeet?-4.2:0) || overlap>(wide?min(shared,1.1*min(hw,s[4])):min(6.2,hw*.5)))continue;
           const along=(X-gap*nx)*s[5]+(Z-gap*nz)*s[6];
           const beyond=max(0,-along,along-hypot(s[2]-s[0],s[3]-s[1]));
           if(beyond>(wide?4:2) || beyond>=best)continue;
           const base=round(10*overlap)*.05,ac=base-hw;
           const centre=lines.offset(x+nx*ac,z+nz*ac,ux,uz,wide);
+          const axis=canMeet && centre?.confirmed &&
+            busAxis(bus,x+nx*ac,z+nz*ac,ux,uz,centre.shift);
+          const joined=axis && min(base+axis.shift,base-axis.shift)>=-3.35 && abs(axis.shift)<=4;
           // Neighbour strips carry no traffic flags. Require the two
           // surveyed sides before accepting a cross-tile continuation.
           if(foreign && !centre?.confirmed)continue;
@@ -398,14 +421,16 @@ export function roadMarkings(ways,nearby,neighbours,dist,hd,bridges,fitted) {
             lines.match(x+nx*ac,z+nz*ac,ux,uz,true,false,true)!==121;
           const bay=wide && (hasTurns && lines.bay(x+nx*ac,z+nz*ac,ux,uz,4.7) ||
             hasBay && turnBay(x+nx*ac,z+nz*ac,ux,uz));
+          if(overlap<0 && (!joined || bay))continue;
           const shift=bay?.shift??centre?.shift??0;
-          const target=wide ? base+max(-base-2.55,min(base+2.55,shift)) :
+          const target=joined && !bay?base+axis.shift:wide ? base+max(-base-2.55,min(base+2.55,shift)) :
             base+(abs(shift)<base-.25?shift:0);
           const opening=!hd?.survey && centre?.gap>=12 && hd?.movements?.some(([X,Z,A,B,k])=>k===91 &&
             abs((A-X)*ux+(B-Z)*uz)>.96*hypot(A-X,B-Z) &&
             dist(x+nx*(target-hw),z+nz*(target-hw),X,Z,A,B)<2.6);
           best=beyond;
-          match={target,wide,opening:bay?.open??opening,bay,tentative,partner:o,other:o && (abs(ux)>abs(uz)?ux:uz)<0?o:null};
+          match={target,wide,bus:joined && !bay && axis,opening:bay?.open??opening,bay,tentative,
+            partner:o,other:o && (abs(ux)>abs(uz)?ux:uz)<0?o:null};
           if(!best)break;
         }
       };
@@ -415,6 +440,32 @@ export function roadMarkings(ways,nearby,neighbours,dist,hd,bridges,fitted) {
       any ||= !!match;
     }
     if(!any)return;
+    // A paired 501 can stop at the bus stop bar, a few metres before
+    // the cross street starts. Carry the pavement to that street and
+    // keep the last measured row pinned through the approach. Normal
+    // stop and junction masks still cut the paint.
+    if(bus?.length && hd.stops?.length)for(let i=0;i<P.length;i++) {
+      const row=profile[i];
+      if(!row?.bus || row.end)continue;
+      for(const step of [-1,1]) {
+        if(!P[i+step] || profile[i+step])continue;
+        const a=3*(start+n*i),b=a+3*(n-1);
+        const nx=(pos[a]-pos[b])/r.w,nz=(pos[a+2]-pos[b+2])/r.w;
+        const x=P[i][0]+nx*(row.target-hw),z=P[i][1]+nz*(row.target-hw);
+        if(!hd.stops.some(([X,Z,A,B])=>min(hypot(x-X,z-Z),hypot(x-A,z-B))<4 &&
+            abs((X-A)*nx+(Z-B)*nz)>.95*hypot(X-A,Z-B)))continue;
+        for(let j=i+step;P[j] && !profile[j];j+=step) {
+          const dx=P[j][0]-P[i][0],dz=P[j][1]-P[i][1];
+          if(hypot(dx,dz)>8.6)break;
+          const X=x+dx,Z=z+dz;
+          if(nearby(X,Z).some(s=>!s[9] && s[8]<=3 && abs(s[5]*nx+s[6]*nz)>.85 &&
+            dist(X,Z,s[0],s[1],s[2],s[3])<s[4]+.35)) {
+            for(let h=i+step;h!==j+step;h+=step)profile[h]={...row,end:true};
+            break;
+          }
+        }
+      }
+    }
     // A city line can end a few rows before the zebra. Only carry
     // a confirmed centre along the same overlapping pair, for up to
     // 14 m. Never use a provisional row to confirm the next one.
@@ -435,7 +486,35 @@ export function roadMarkings(ways,nearby,neighbours,dist,hd,bridges,fitted) {
     if(urban)fairMedian(P,profile);
     return profile;
   }
-  function finish({col,detail,pos,uv},portals,limit) {
+  // Only extend the inner edge towards a surveyed, unobstructed
+  // opposing bus pair. Keep the driving samples and outer kerb fixed.
+  // The paint frame at the first divider follows the A2 bus lane width.
+  function fitBus({pos,uv,bs},a,end,hw,nx,nz,target,bus) {
+    const k=3*end,x=pos[k],z=pos[k+2];
+    const reach=max(0,.32-target);
+    if(reach>0) {
+      const X=x-reach*nx,Z=z-reach*nz,h=height(X,Z)-height(x,z);
+      if(!(abs(h)<.1+reach*.10))return;
+      pos[k]=X;pos[k+1]+=h;pos[k+2]=Z;
+      bs[3]=max(bs[3],hypot(X-bs[0],pos[k+1]-bs[1],Z-bs[2]));
+    }
+    const half=bus.gap?bus.gap*.5:.145;
+    const scale=3.15/max(2.8,min(3.8,bus.width));
+    const inset=.5+.05*max(3,min(11,round(20*half*scale)));
+    uv[2*end]=.2*(inset-hw+scale*(-reach-target));
+    // On a large overlap the centre can lie beyond the innermost
+    // quad. Use one scale throughout the inner half so that every
+    // triangle there projects to the same yellow lines.
+    const middle=(a+end)>>1;
+    for(let j=middle;j<end;j++) {
+      const d=(pos[3*j]-x)*nx+(pos[3*j+2]-z)*nz;
+      uv[2*j]=.2*(inset-hw+scale*(d-target));
+    }
+    if(middle-a===2)uv[2*a+2]=(uv[2*a]+uv[2*middle])*.5;
+    return inset;
+  }
+  function finish(road,portals,limit) {
+    const {col,detail,pos,uv}=road;
     if(!fitted)openRings({col,detail,pos},portals,limit);
     const data=collect();
     for(const ribbon of ribbons) {
@@ -507,7 +586,8 @@ export function roadMarkings(ways,nearby,neighbours,dist,hd,bridges,fitted) {
         const median=profile?.[i];
         if(median) {
           const {target,wide,opening,other}=median;
-          const inset=wide?max(.5,target):min(3.1,target);
+          const fittedBus=median.bus?fitBus(road,a,end,hw,nx,nz,target,median.bus):undefined;
+          const inset=fittedBus??(wide?max(.5,target):min(3.1,target));
           const code=1+round(20*inset);
           // Only the southbound three-lane stretch alongside the square.
           // Suppress the third divider until an actual fourth lane fits
@@ -518,13 +598,13 @@ export function roadMarkings(ways,nearby,neighbours,dist,hd,bridges,fitted) {
             // Put the same centre in the paint frame of both surfaces.
             // Retain the original kerb even if the centre lies just
             // beyond the edge of the narrower one.
-            const drift=.05*(code-1)-target;
+            const drift=fittedBus==null?.05*(code-1)-target:0;
             for(let j=a+1;j<=end;j++)uv[2*j]+=.2*drift*min(1,2*(j-a)/(n-1));
             if(other)paired.push({a,end,x,z,other,r});
           }
           // The single-line bit is free on one-way streets.
           for(let j=a;j<=end;j++) {
-            mark(col,j,code*MEDIAN|(opening?SINGLE:0));
+            mark(col,j,code*MEDIAN|(fittedBus==null?0:BUS)|(opening?SINGLE:0));
             // HD centre styles otherwise belong only to two-way roads.
             if(median.bay?.open)col[3*j+2]|=2;
             if(narrow)col[3*j+2]|=16;
