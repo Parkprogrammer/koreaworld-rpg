@@ -100,6 +100,11 @@ const shared = new Map(Object.entries({
   'public/i18n/i18n.js': ['i18n-names-en', 'i18n-place-names'],
   'public/journey/city-discovery.js': ['city-discovery'],
   'public/contribute/asset-checks.mjs': ['validate-assets'],
+  'data/roads/approach-sections.json': ['sadang-overpass','han-bank-clearance','noryang-rail-crossing'],
+  'scripts/lib/approach-grade.mjs': ['han-levee','han-bank-clearance','noryang-rail-crossing','road-paint'],
+  'scripts/lib/deck-forks.mjs': ['road-continuity','han-bank-clearance'],
+  'scripts/fit-approach-lanes.mjs': ['sadang-overpass','hd-zebra-clearance','han-bank-clearance','noryang-rail-crossing','han-levee'],
+  'scripts/grade-river-lanes.mjs': ['road-paint'],
   'scripts/lib/han-river.mjs': ['han-bridges', 'han-bank-clearance'],
   'scripts/lib/world-static.mjs': ['data-contracts', 'landmark-anchors'],
 }));
@@ -120,6 +125,7 @@ const northPacks = new Map(Object.entries({
 // reliable import edge. List the feature's integration tests explicitly.
 const owners = [
   [/^(?:tools\/pc\/(?:life(?:-state)?\.mjs|runtime-files\.json)|public\/(?:god\/body|npc\/life-pay|lib\/spend-log|share\/share)\.js)$/, ['pc-life']],
+  [/^(?:tools\/pc\/(?:(?:runtime(?:-index)?|browser-check|life-state)\.mjs|runtime-files\.json|archive\.py)|public\/(?:god\/body|lib\/(?:tenure|kr-paycheck|kr-life-economy)|npc\/life-pay)\.js)$/, ['pc-offline']],
   [/^scripts\/(?:build-korea-crossings\.mjs|lib\/korea-crossings\.mjs|extract-korea-crossings\.py)$/, ['korea-crossings']],
   [/^public\/korea\/xw_-?\d+_-?\d+\.bin$/, ['korea-crossings']],
   [/^public\/data\/korea-atlas\.json$/, ['korea-stream', 'korea-crossings']],
@@ -132,6 +138,7 @@ const owners = [
   [/^tools\/pc\/(?:sync\.mjs|runtime-files\.json)$/, ['pc-sync']],
   [/^tools\/pc\/(?:develop|sync|mesh-cache|unreal|stage|world\/(?:region-cache|compile-region|build-inputs|visits))\.mjs$/, ['pc-reuse']],
   [/^(?:tools\/pc\/world\/|apps\/unreal\/(?:BuildTools\/world\.cpp|Source\/KOOPWorld\/(?:Public\/Koop(?:Mesh|Frame)\.h|KoopLive\.cpp)))/, ['pc-world']],
+  [/^(?:apps\/unreal\/|tools\/pc\/(?:unreal|skip-table|stone|ue-textures)\.mjs$|public\/journey\/skip-core\.js$)/, ['pc-unreal']],
   [/^tests\/helpers\/taxi-queue\.mjs$/, ['regional-taxi-stands', 'regional-ktx-taxi-queue']],
   [/^public\/nationsim\/tiles(?:-busan)?\//, ['nationsim-tiles']],
   [/^research\/nationsim\/data\/(?:(?:capacity_1km|roadpath_korea|travel_korea)\.npz|kosis_calib\.json)$/, ['nationsim-tiles']],

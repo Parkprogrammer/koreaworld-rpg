@@ -69,6 +69,22 @@ try {
   assert.deepEqual(results({check:true}),['stale','stale']);
   assert.deepEqual(results({requested:['unreal','godot','web']}),['refreshed','refreshed','refreshed']);
   assert.deepEqual(results({requested:['godot']}),['current']);
+  const fee='public/lib/tenure.js',packed='out/pc-ue/simulation/'+fee;
+  put(fee,'export const ratio=.25;');
+  assert.deepEqual(results(),['refreshed','refreshed']);
+  // The new import is the only edit. A rule-only copy of the parent
+  // would leave out its unmodified dependency and fail after launch.
+  put(rule,"export {ratio} from '../lib/tenure.js';");
+  assert.throws(()=>results(),/rule differs/);
+  assert.deepEqual(results({run(...a){options.run(...a);put(packed,text(fee));}}),['current','refreshed']);
+  put(fee,'export const ratio=.45;');
+  const patch=synchronize({...options,requested:['unreal'],run:undefined});
+  assert.deepEqual(patch[0].reasons,['session/'+fee]);
+  assert.equal(text(packed),text(fee));
+  assert.equal(text(mesh),'0');
+  put(rule,'export const ratio=.5;');
+  assert.deepEqual(results({check:true}),['stale','stale']);
+  assert.deepEqual(results(),['refreshed','refreshed']);
   process.env.VITE_TEST='local';
   assert.deepEqual(results({check:true}),['stale','current']);
   assert.throws(()=>results({requested:['invalid']}));
