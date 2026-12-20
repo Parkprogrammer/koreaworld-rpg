@@ -455,6 +455,7 @@ const local = await loadNorth({ toXZ:xy, scene, land,
     if(name==='north-signals.js')return import('../../public/app-ext/north-signals.js');
     if(name==='north-fair.js')return import('../../public/app-ext/north-fair.js');
     if(name==='north-anglers.js')return import('../../public/app-ext/north-anglers.js');
+    if(name==='north-forecourt.js')return import('../../public/app-ext/north-forecourt.js');
     if(name==='north-park.js')return import('../../public/app-ext/north-park.js');
     if(name==='north-waiting.js')return import('../../public/app-ext/north-waiting.js');
     if(name==='north-trolley.js')return import('../../public/app-ext/north-trolley.js');
@@ -519,6 +520,7 @@ assert.equal(requests.includes('north/stops.bin'),false,'Mountain approach must 
 assert(!requests.includes('north/stop-passengers.bin'));
 assert(!requests.includes('north/fair-stall.bin'));
 assert(!requests.includes('north/okryu-signal.bin'));
+assert(!requests.includes('north/hamhung-pair.bin'));
 for (const id of ['kaesimTemple','namdae','station','square','walkway','wonsan','friendship','kwaksan','goeup','ryugyong']) {
   const p=sites[id], city=p.city || '평양';
   if(id==='walkway')displayHour=23;
@@ -1297,6 +1299,43 @@ for(const p of heritage) {
     displayHour=12;
     local.update({x,z},new Map(),collider);
     assert(stall.visible&&solid());
+  }
+  if(p.key==='hamhungRail'){
+    const name='KP Hamhung travellers',pos={x,z};
+    for(let i=0;i<80&&!scene.getObjectByName(name);i++){
+      await new Promise(done=>setTimeout(done,10));
+      local.update(pos,new Map(),collider);
+    }
+    const group=scene.getObjectByName(name);
+    const [gx,gz]=world(p,-3.15,26.2);
+    assert(group?.visible&&requests.includes('north/hamhung-pair.bin'));
+    assert(Math.hypot(group.position.x-gx,group.position.z-gz)<.001);
+    const apron=await streetSampler(w,manifest,[[gx,gz]],local);
+    const h=group.position.y;
+    // Front tyre, rider and visitor. Verify that all three obstacles
+    // leave with the people, even if the station itself stays loaded.
+    function occupied(on){
+      const test=new ChunkCollider();
+      test.addExtra(boxes);
+      for(const [u,v] of [[-.54,.158],[.114,-.448],[-1.395,-.135]]){
+        const [x,z]=world(p,-3.15+u,26.2+v);
+        assert.equal(!!test.push({x,z},.18,h+.55),on);
+      }
+    }
+    occupied(true);
+    displayHour=21;
+    local.update(pos,new Map(),collider);
+    assert(!group.visible);
+    occupied(false);
+    for(let i=-35;i<=22;i++)for(let j=-15;j<=11;j++){
+      const [u,v]=world(p,-3.15+i*.05,26.2+j*.05);
+      assert(Math.abs(apron.surfaceAt(u,v)-h)<.02,'Uneven station paving');
+      assert.notEqual(apron.collider.kindAt(u,v),1,'Keep the station lane free');
+    }
+    displayHour=12;
+    local.update(pos,new Map(),collider);
+    assert(group.visible);
+    occupied(true);
   }
   if(p.key==='okryugwan'){
     // Sample the rendered pavement, not the map centreline. The officer

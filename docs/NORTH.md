@@ -112,6 +112,16 @@ Search for `Okryu Restaurant` and follow the pavement in front of the entrance t
 
 The anonymous figure is based on [period street photographs](NORTH_PHOTOS.md#okryu-traffic). The game moves the officer from the roadway to the pavement. The location, schedule and sequence are illustrative. They convey no current staffing information and have no effect on driving, traffic lights or South Korean population records.
 
+### 함흥역 앞의 약도 / Directions at Hamhung Station
+
+`함흥역`을 검색하고 시계탑 아래로 걸어가면 승합차 오른쪽에 자전거가 서 있다. 짐표를 단 가방을 든 여행객이 약도를 올려 보이면 자전거를 잡은 사람이 차 쪽을 가리킨다. 두 사람은 비와 눈, 폭풍이 없는 날 오전 7시부터 오후 6시 30분 전까지 보인다. 동작 줄이기를 켜면 가만히 서 있다.
+
+Search for `Hamhung Station` and approach the clock tower. Look for the bicycle to the right of the coach. A traveller carrying a tagged case holds up a folded sketch and the person at the handlebars gestures toward the coach. They appear in dry weather from 7 am to 6:30 pm and hold a still pose with reduced motion.
+
+[역전 사진](NORTH_PHOTOS.md#hamhung-forecourt)을 바탕으로 만든 장면이다. 두 사람과 몸짓, 짐, 약도는 창작이다. 실제 열차나 버스의 운행 정보를 나타내지 않는다. 주민 통계에 들어가지 않으며 차에 타는 기능은 없다.
+
+The [forecourt photographs](NORTH_PHOTOS.md#hamhung-forecourt) informed the scene. The travellers, gestures, luggage and sketch are fictional. They provide no actual service information or boarding option and do not enter population statistics.
+
 ### 만수대분수공원의 기념사진 / A wedding portrait in Mansudae Fountain Park
 
 `만수대분수공원`을 검색하면 만수대예술극장 앞의 낮은 산책로에서 시작한다. 비나 눈이 오지 않는 낮에는 석폭포 앞에서 기념사진을 찍는 신혼부부와 하객이 보인다. 신부의 연두색 저고리와 진분홍 치마, 고름과 치맛단을 가까이서 볼 수 있다. 사진사가 카메라를 내릴 때 사람들이 잠시 옆을 본다. 동작 줄이기를 켜면 촬영 자세를 유지한다.
@@ -238,9 +248,9 @@ In KP the game first loads silhouettes, collision boundaries and walking surface
 
 Each near vertex occupies 13 bytes. The encoder groups bytes by position and stores the difference from the preceding vertex before compression. The build decodes every file with the game function and compares all bytes with the original. The atlas uses `detailPlanes` for this format. The loader also reads older `detail` indexes.
 
-정류소 승객, 만수대분수공원의 일행, 옥류관 앞 교통보안원, 원산 산책로의 낚시꾼은 각 장소에 가까워져야 불러온다. 파일에는 삼각형을 이루는 정점 번호와 각 축의 밀리미터 좌표를 앞 값과의 차이로 저장한다. 게임이 원래 값을 한 번 복원하고 나면 같은 메모리에서 옷 색과 동작을 읽는다. 남한의 인물 파일과 분리돼 있다.
+정류소 승객, 만수대분수공원의 일행, 옥류관 앞 교통보안원, 원산 산책로의 낚시꾼, 함흥역의 여행객은 각 장소에 가까워져야 불러온다. 파일에는 삼각형을 이루는 정점 번호와 각 축의 밀리미터 좌표를 앞 값과의 차이로 저장한다. 게임이 원래 값을 한 번 복원하고 나면 같은 메모리에서 옷 색과 동작을 읽는다. 남한의 인물 파일과 분리돼 있다.
 
-The waiting passengers, wedding party, traffic officer and anglers load only near their respective stops, park, junction and sea walk. Each file stores differences between consecutive vertex indices and millimetre positions along each axis. The game reconstructs them once in the same buffer used for clothing and movement. These files are separate from South Korean character data.
+The waiting passengers, wedding party, traffic officer, anglers and travellers load only near their respective stops, park, junction, sea walk and station. Each file stores differences between consecutive vertex indices and millimetre positions along each axis. The game reconstructs them once in the same buffer used for clothing and movement. These files are separate from South Korean character data.
 
 지도는 16km 구역을 묶어 전송한다. 지형 높이 차이는 부호가 다른 작은 값도 가깝게 모아 압축한다. 건물과 도로는 첫 꼭짓점과 다음 점까지의 차이를 저장한다. 사각 건물은 네 번째 모서리가 평행사변형에서 얼마나 벗어나는지도 기록한다. 내려받은 구역 안에서 500m 단위로 필요한 부분의 좌표만 복원한다. 지형 파일의 크기가 10% 넘게 줄지 않으면 기존 형식을 쓴다. 철길은 그대로 둔다.
 
