@@ -65,6 +65,9 @@ import * as Dist from '../src/districts.js';
 import '../scripts/lib/world-static.mjs';
 import '../scripts/lib/han-river.mjs';
 
+// Walking pauses are random. Replay the same pedestrian decisions in each isolated town process.
+THREE.MathUtils.seededRandom(1);
+Math.random = () => THREE.MathUtils.seededRandom();
 const ROOT = process.cwd(), PUB = path.join(ROOT, 'public');
 const manifest = JSON.parse(fs.readFileSync(path.join(PUB, 'chunks/manifest.json'), 'utf8')), O = manifest.origin;
 const ab = b => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength);
