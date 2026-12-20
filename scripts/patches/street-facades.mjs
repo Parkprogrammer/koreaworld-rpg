@@ -98,7 +98,7 @@ export function applyStreetFacades({ wall, px, ui }, section) {
   // With an untagged wall use the same neutral seed everywhere. Taking the
   // block or ambient occlusion from a fragment can split a lit window.
   between(wall[5], 'if(wFc>.01&&wWs>.5){','float il=r11Lit', 'int wSd=wCl.x;');
-  between(wall[1], 'int wA=1;', 'ivec4 wCl=', 'vec3 wLight=vec3(0.);float wTrim=0.;');
+  between(wall[1], 'int wA=1;', 'ivec4 wCl=', 'vec3 wLight=vec3(0.);float wTrim=0.;vec3 sillProfile=vec3(0.);');
   between(wall[1], 'wWm=gMk*wFc;', '{float fF=S(.14,.46', `
     float edgeX=min(wFu.x,1.-wFu.x);
     float frame=wA==0?.07:wA==1?.21:wA==2?.02:wA==3||wA==6?.12:wA==4?.24:.09;
@@ -185,7 +185,14 @@ export function applyStreetFacades({ wall, px, ui }, section) {
         float openRoom=(1.-blind*height)*resolved*(1.-wFr)*(1.-uNight);
         view*=1.-.34*shade*clear;
         view*=1.+openRoom*(.53*head-.37*corner-.16);
-        wLight*=1.-.56*blind*height*clear;
+        // Glass sits behind the projecting head. Occlusion falls off into
+        // the reveal and is independent of the street reflection.
+        float hood=(1.-S(.008,.095+aw,lintel-wFu.y))*resolved;
+        float sideShade=S(.34,.49,abs(wFu.x-.5))*resolved;
+        float occlusion=(.57*hood+.25*sideShade)*(1.-.74*uNight);
+        view*=1.-occlusion;
+        wLight*=(1.-.65*blind*height*clear)*(1.-occlusion);
+        wLight*=mix(.70,1.18,w2);
         view=mix(view,vec3(.026,.032,.037),max(bar,seal*.8)*clear);
         view+=vec3(.12,.128,.125)*light*transom*clear;
         wLight*=1.-.63*max(bar,seal)*clear;
@@ -206,15 +213,22 @@ export function applyStreetFacades({ wall, px, ui }, section) {
         float post=1.-S(.001,.04+fx,abs(col));
         float line=1.-S(.001,.024+fy,min(abs(yd),abs(wFu.y-lintel)));
         float within=S(-.025,.012,col);
-        float lip=(1.-S(.007,.065+fy,abs(yd+.047)))*within;
+        // One profile per real opening. Below the edge the exposed metal
+        // folds down, with a narrower highlight and a shaded underside.
+        float apron=S(-.033-fx,-.019+fx,col);
+        float ym=-yd;
+        float lip=apron*(1.-S(.035,.088+fy,ym))*S(.016,.038,ym);
+        float cap=apron*(1.-S(.006,.012+.5*fy,abs(ym-.012)))*min(1.,.016/fy);
+        float cornerRun=1.-S(.006,.058+fx,abs(col+.009));
+        float wetEdge=S(.015,.055,ym)*(1.-S(.06,.19+.11*w2,ym));
+        sillProfile=vec3(cap,lip,cornerRun*wetEdge)*clear;
+        wTrim=max(wTrim,cap*clear);
         float pocket=max(post*vert,line*within);
         float middle=within*step(0.,yd)*step(wFu.y,lintel);
-        wTrim=max(middle,pocket*.85)*clear;
-        float relief=1.-.27*lip-.37*pocket;
+        wTrim=max(wTrim,max(middle,pocket*.85)*clear);
+        float relief=1.-.37*pocket;
         wlC=mix(wlC,wlC*relief,clear);
         wlC=mix(wlC,vec3(.054,.065,.074),middle*clear*.91);
-        float sillEdge=1.-S(.002,.009+fy,abs(yd+.009));
-        wlC+=vec3(.16,.17,.17)*sillEdge*within*clear*min(1.,.013/fy);
         if(wA==6||wA==5||wA==1){
           float seam=1.-S(.004,.018+fy,abs(wFu.y-.055));
           float lit=1.-S(.006,.022+fx,abs(col+.051));
@@ -237,6 +251,7 @@ function applyCurtainGlass(px,section) {
   // highlights separate so a dark window never tints its metal trim.
   between(px[1], 'gSm=.36,gWm=0.;','#ifdef USE_MAP',`
     vec3 gReflect=vec3(0.),gTrim=vec3(0.);
+    vec2 paneTilt=vec2(0.);
     #ifdef USE_ROUGHNESSMAP
     vec2 gProbeUV=vRoughnessMapUv;
     vec4 gTint=vec4(0.);
@@ -266,8 +281,15 @@ function applyCurtainGlass(px,section) {
     vec3 gSk=mix(skT,mix(vec3(dot(uSkyTint,vec3(.3,.59,.11))),uSkyTint,.52),.46)*skB;
     vec3 pane=mix(glT,gSk*(.62+.56*S(-.16,.4,-gEye.y)),clamp(.22+gFr*.76,0.,.94))*sh;
     vec3 steel=spC*(.92+.12*light);
+    // The pressure bow displaces only the reflection. The mullions,
+    // blinds and interiors stay aligned with the original storey grid.
+    vec2 bay=floor(gUV);
+    float variation=pxH(bay+vec2(13.4,5.1));
+    vec2 bow=pu-.5;
+    paneTilt=bow*(.008+.025*dot(bow,bow))*(.62+variation)*(1.-gLod);
+    pane*=mix(vec3(.86,.89,.96),vec3(1.07,1.058,1.03),variation);
     #ifdef USE_ROUGHNESSMAP
-    gProbeUV=glassUV(gEye,gN,vPxW,pu,fl);
+    gProbeUV=glassUV(gEye,gN,vPxW,pu,fl)+paneTilt*vec2(.31,.60);
     gTint=vec4(skT,gFr);
     gReflect=vec3(1.);
     #else
@@ -318,7 +340,28 @@ function applyCurtainGlass(px,section) {
       diffuseColor.rgb*=1.-block;
       diffuseColor.rgb+=vec3(.205,.217,.22)*bevel*closeUp*min(1.,.01/px);
       gPm*=1.-.95*visible;
+      // Reveal the aluminium return on the side facing the camera.
+      float facing=dot(gEye.xz,vec2(gN.z,-gN.x));
+      float returnWidth=.012+.037*abs(facing);
+      float side=S(.0,.01,border)*(1.-S(returnWidth,returnWidth+px,border));
+      side*=closeUp*S(-.13,.09,sign(edgeX)*facing);
+      float seat=1.-S(.012,.09,1.-pu.y);
+      float recess=closeUp*seat*(1.-rail);
+      // Partly drawn roller shades one layer behind the exposed glass.
+      // Mask off the opaque slab, top rail and the night room schedule.
+      float blindEnd=.25+.5*fract(variation*5.19);
+      float screenY=pu.y-.097*gEye.y/max(.32,dot(gN,gEye));
+      float cover=S(blindEnd-gFw.y,blindEnd+gFw.y+.004,screenY);
+      float curtain=step(.74,variation)*gPm*(1.-uNight)*closeUp*(1.-gFr);
+      float weighted=curtain*cover;
+      float hem=1.-S(.004,.014+gFw.y,abs(screenY-blindEnd));
+      vec3 fabric=mix(vec3(.15,.166,.165),vec3(.27,.244,.202),light);
+      diffuseColor.rgb=mix(diffuseColor.rgb,fabric*(1.-.58*hem),weighted*.61);
+      gReflect*=1.-weighted*.31;
+      diffuseColor.rgb*=1.-.46*recess;
+      diffuseColor.rgb=mix(diffuseColor.rgb,steel*.43,side);
       gReflect*=1.-block;
+      gReflect*=1.-max(.8*side,.52*recess);
     }
   `);
   section(px[2], 'sharedGlass', `
@@ -326,7 +369,9 @@ function applyCurtainGlass(px,section) {
     #undef vRoughnessMapUv
     gReflect*=skyGlass(texelRoughness.rb,gTint.rgb,gTint.a);
     #endif
-    gReflect=streetReflection(uBlock,gReflect,vPxW,normalize(vPxN),gWm*gPm*(1.-gLod));
+    vec3 paneN=normalize(vPxN);
+    paneN=normalize(paneN+vec3(paneN.z*paneTilt.x,paneTilt.y,-paneN.x*paneTilt.x));
+    gReflect=streetReflection(uBlock,gReflect,vPxW,paneN,gWm*gPm*(1.-gLod));
     gReflect+=gTrim;`);
   between(px[4], 'vec2 pBlk=floor(vPxW.xz*.04);', 'float cLt=r11Lit',`
     int pSd=tgd?wCl.x:int(pBlk.x)*37+int(pBlk.y)*97,pBay=int(floor(vMapUv.x*uRS.x));

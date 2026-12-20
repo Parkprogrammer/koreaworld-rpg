@@ -117,7 +117,33 @@ function coatedGlazing(shader) {
   float dir = sign(n.x);
   float travel = (33. - p.x * dir) / max(.15,d.x * dir);
   vec2 hit = vec2(p.y,at.y) + vec2(d.y,ray.y) * travel;
+  // Use the model's atlas to locate glazing beads and existing blinds.
+  // The same sheet can cover a whole floor or just one panel. An extra
+  // procedural grid here would double the mullions on curved elevations.
   float facing = clamp(dot(normal,eye),0.,1.);
+  float bead = 0.;
+  float bend = 0.;
+#ifdef USE_MAP
+  vec2 texel = 1. / vec2(textureSize(map,0));
+  float closeUp = 1.-smoothstep(.52,1.35,max(fwidth(vMapUv).x/texel.x,fwidth(vMapUv).y/texel.y));
+  vec2 dx = vec2(texel.x,0.);
+  vec2 dy = vec2(0.,texel.y);
+  float left = texture2D(map,vMapUv-dx).g;
+  float right = texture2D(map,vMapUv+dx).g;
+  float below = texture2D(map,vMapUv-dy).g;
+  float above = texture2D(map,vMapUv+dy).g;
+  float centre = sampledDiffuseColor.g;
+  float surround = (left+right+above+below)*.25;
+  float detail = clamp((centre-surround)/max(.027,surround),-.65,.6)*closeUp;
+  bead = max(0.,-detail);
+  bend = clamp((right-left)/max(.035,surround),-1.,1.)*closeUp;
+  reflectedLight.indirectDiffuse *= 1.+detail*.78;
+  reflectedLight.directDiffuse *= 1.+detail*.65;
+  reflectedLight.indirectSpecular *= 1.-.85*bead;
+#endif
+  // Local curvature changes the reflected ray, never the baked floor lines.
+  vec2 film = sin(vec2(p.y*2.26,at.y*1.57)+.22*sin(p.y+at.y));
+  hit += (film*.004+vec2(.017*bend,0.))*clamp(travel,0.,90.);
   float activeSide = smoothstep(.76,.96,abs(n.x)) * smoothstep(.15,.38,d.x * dir);
   float activeBlock = smoothstep(3.,24.,travel) * (1.-smoothstep(90.,120.,abs(p.x)));
   float end = side > 0. ? 304. : 430.;
@@ -130,11 +156,11 @@ function coatedGlazing(shader) {
   opposite = mix(.21,opposite,smoothstep(-1.,8.,hit.y));
   float pane = smoothstep(.015,.12,diffuseColor.g);
   float fresnel = .69+.30*(1.-facing);
-  float amount = energy * fresnel * pane;
+  float amount = energy * fresnel * pane * (1.-bead);
   reflectedLight.indirectDiffuse *= 1.-amount*.82;
   reflectedLight.directDiffuse *= 1.-amount*.64;
   vec3 tint = mix(vec3(.51,.73,.88),diffuseColor.rgb*2.,.35);
-  reflectedLight.indirectDiffuse += tint*sky*(opposite*opposite*.43+.013)*amount;
+  reflectedLight.indirectDiffuse += tint*sky*(opposite*opposite*.53+.008)*amount;
 }
 #endif
 #endif

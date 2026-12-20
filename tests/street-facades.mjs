@@ -94,6 +94,13 @@ for (const hook of [px,wall]) {
 assert.match(wall[1][1], /wWm\*=1\.-\.985\*wTrim/);
 assert.match(wall[1][1], /stMix=.*\(1\.-wTrim\)/);
 assert.ok(px[1][1].includes('gPm*=1.-.95*visible;'));
+// The sill profile must survive the masonry pass and the live panorama
+// must follow the pane tilt, without moving the actual window grid.
+const colour=wall[1][1];
+assert.ok(colour.indexOf('/* sillEdge */')>colour.indexOf('/* /masonry */'));
+assert.ok(colour.includes('wTrim=max(wTrim,cap*clear)'));
+assert.ok(wall[2][1].includes('sillProfile.x'));
+assert.ok(px[1][1].includes('paneTilt=bow') && px[2][1].includes('vPxW,paneN,'));
 
 // The four directions share one image. Check that the projected road gap
 // remains open and each strip has both buildings and sky after compression.
@@ -118,6 +125,9 @@ for (const [name, texture, enabled] of [
   assert.equal(pass.fragmentShader.includes('#define STREET_GLASS'),enabled);
   assert.equal(pass.uniforms.uFrontage?.value,enabled ? map : undefined);
   if (enabled) {
+    assert.ok(pass.fragmentShader.includes('float centre = sampledDiffuseColor.g;'));
+    assert.ok(pass.fragmentShader.includes('texture2D(map,vMapUv-dx)'));
+    assert.ok(pass.fragmentShader.includes('texture2D(map,vMapUv+dy)'));
     const { origin } = JSON.parse(read('chunks/manifest.json'));
     const site = JSON.parse(read('data/landmarks-meta.json')).meta.find(m=>m.id==='gangnam-crossing');
     const anchor = pass.fragmentShader.match(/at -= vec3\(([.\d,]+)\)/)[1].split(',').map(Number);

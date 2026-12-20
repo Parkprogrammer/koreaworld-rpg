@@ -132,10 +132,22 @@ if(wD>.5&&wWm<.99&&uExterior>.5&&stFoot<.065){
       // Break the uniform grey with stone grain and oxidised vertical runs.
       finishColor*=vec3(1.+.14*tint,1.+.044*tint,1.-.08*tint)*(1.+.21*cut);
       finishColor*=1.-trail*vec3(.18,.21,.24);
-      finishColor*=1.-.55*grout-.095*bevel;
+      // Opposed bevels catch different light at each panel joint.
+      vec2 dir=sign(.5-uv);
+      vec2 normalCut=edge.x<edge.y?vec2(dir.x,0.):vec2(0.,dir.y);
+      float flank=bevel*(1.-grout)*min(1.,.014/aw);
+      wallSlope-=normalCut*.49*flank;
+      finishColor*=1.-.64*grout-.13*bevel-.17*flank*normalCut.y;
       stRelief-=.007*bevel+.003*grout;
       stRough+=.13*cut+.18*grout+.08*trail;
     }
+    // Low-frequency exposure remains legible when the scan mips out.
+    float weathering=trN(stFacade*vec2(1.25,.25)+seed*31.);
+    float erosion=trN(stFacade*vec2(13.,.75)+seed*11.);
+    float runoff=sillProfile.z*S(.21,.82,erosion*.67+weathering*.33);
+    finishColor*=1.+(.28*weathering+.095*erosion-.1875)*(id<2.?.46:1.);
+    finishColor*=1.-vec3(.41,.46,.49)*runoff;
+    stRough+=.13*runoff+.11*(weathering-.5);
     diffuseColor.rgb=mix(diffuseColor.rgb,finishColor,stMix*(1.-.30*wSp));
   }
   if(stBase<3.6){
@@ -251,8 +263,13 @@ if(isWalk>.5){
   roughnessFactor=clamp(roughnessFactor+stPaved*(pores+.16*(mac-.5))+uWet*(.07-.10*walkSeal-.12*rdPud),.36,.98);
 }
 roughnessFactor=mix(mix(roughnessFactor,.44,rdSl),.55,rdSn);`;
+section(wall[1], 'sillEdge', `
+diffuseColor.rgb*=1.-.58*sillProfile.y;
+diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.36,.38,.39),.85*sillProfile.x);
+`);
 section(wall[2], 'finishRoughness', `
-roughnessFactor=mix(roughnessFactor,clamp(stRough,.50,.94),.84*stMix*(1.-wSp));`);
+roughnessFactor=mix(roughnessFactor,clamp(stRough,.50,.94),.84*stMix*(1.-wSp));
+roughnessFactor=mix(roughnessFactor,.32,sillProfile.x);`);
 section(wall[4], 'finishNormals', `
 vec2 gradFinish=vec2(dFdx(stRelief),dFdy(stRelief));
 vec3 finishX=-dFdx(vViewPosition),finishY=-dFdy(vViewPosition);

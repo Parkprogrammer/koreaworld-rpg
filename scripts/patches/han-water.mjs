@@ -5,6 +5,7 @@
 import {readFileSync,writeFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import {pathToFileURL} from 'node:url';
+import {ripples,lakeRipples} from './water-ripples.mjs';
 import {rings} from './rain-rings.mjs';
 import {halls} from '../../src/landmarks/sebit-site.js';
 
@@ -58,6 +59,7 @@ uniform vec3 uF,uL,uC[4],uP[NB];
 uniform samplerCube uRiverSky;
 uniform vec3 uRiverLight;
 ${rings}
+${ripples}
 uniform vec4 uA[NB],uB[NB];
 varying vec3 vW;
 varying float vU,vIndex;
@@ -75,13 +77,19 @@ void skyline(inout vec3 col,vec4 b,vec3 tint,vec2 view,float slope,vec2 wave,flo
   if(along<5.||along>3800.)return;
   float y=slope*along;
   if(y>1.32*b.w)return;
-  float jitter=2.2+min(23.,.033*along);
-  float edge=abs(dot(ray,vec2(view.y,-view.x))+wave.x*jitter);
+  float jitter=2.2+min(42.,.056*along);
+  // A facet tilted across the sightline moves the image sideways.
+  // The longitudinal tilt breaks the column into bands of sky and glass.
+  vec2 side=vec2(view.y,-view.x);
+  float split=dot(wave,side);
+  float edge=abs(dot(ray,side)+split*jitter*1.6);
   float mask=1.-S(b.z*.67,b.z+jitter,edge);
   if(mask<=0.)return;
-  float head=(y+wave.y*jitter*1.5)/b.w;
+  float head=(y+dot(view,wave)*jitter*2.4)/b.w;
   mask*=S(-.03,.09,head)*(1.-S(.88,1.18,head))*(1.-S(1800.,3800.,along));
-  vec3 day=mix(vec3(.105,.161,.22),tint,.44+.17*head);
+  float face=.5+.5*split;
+  vec3 day=mix(vec3(.085,.14,.19),tint,.23+.13*head);
+  mask*=mix(.34,1.,S(.02,.88,face));
   float glow=S(.12,.85,wave.y+.43);
   vec3 night=tint*(.035+glow*glow*(.24+.24*S(.7,1.,head)));
   col=mix(col,mix(day,night,S(.16,.99,uF.z)),mask*glass);
@@ -115,21 +123,22 @@ void main(){
   }
   float h=w.x*2.-.93,spk=vn(vW.xz*.55+vec2(t*.9,-t*.65)).x;
   float de=exp(-dm*.0017),ea=S(.004,.18,min(vU,1.-vU)+(h-.07)*.032),wb=1.-ea;
-  vec2 g=w.yz*de;
-  // At 160 m the fine normal contributes less than .002 before slope scale.
-  if(dm<160.)g+=vn(vW.xz*1.9+vec2(t*1.1,-t*.8)).yz*.5*exp(-dm*.035);
   vec2 foot=fwidth(vW.xz);
-  float close=1.-S(.012,.10,max(foot.x,foot.y));
+  float pixel=max(foot.x,foot.y);
+  vec2 drift=vec2(h,spk)*.22+w.yz*.042;
+  vec2 crests=windRipples(vW.xz,t,foot,drift);
+  vec2 g=w.yz*de*.66+crests*(1.42+.37*h);
+  float close=1.-S(.012,.10,pixel);
   if(close>.001){
-    // Short wind ripples travel across the longer waves.
-    vec2 chop=vn(R*vW.xz*6.+vec2(-t*2.2,t*.87)).yz*R;
-    g+=chop*(.27*close);
+    vec2 chop=vn(R*vW.xz*11.+vec2(-t*2.2,t*.87)).yz*R;
+    g+=chop*(.46*close);
     if(uRiverLight.y>.001)g+=rainSlope(vW.xz,t,min(foot.x,foot.y))*close*uRiverLight.y*1.6;
   }
   vec3 N=normalize(vec3(g.x*.16,1.,g.y*.16));
-  vec3 N2=normalize(N+vec3((spk-.5)*.22*de,0.,h*.14));
   vec3 V=normalize(cameraPosition-vW),H=normalize(normalize(uL)+V);
-  float fr=.04+.96*pow(1.-max(dot(N,V),0.),3.4),nh=max(dot(N,H),0.),nh2=max(dot(N2,H),0.);
+  // Air to water, n = 1.333. Keep crest backs dark at grazing angles.
+  float fr=.0204+.9796*pow(1.-C(dot(N,V)),5.);
+  float nh=C(dot(N,H));
   vec3 col=mix(mix(uC[0],uC[1],C(.5+.3*h)),uC[2],min(fr*(.74+uF.z*.12),.84))*mix(1.,.94,wb);
   if(uRiverLight.x>.5){
     // Sample the shared filtered sky. Keep rays that dip below the
@@ -151,7 +160,7 @@ void main(){
       float silt=vn(bed*.64).x;
       body=mix(body,vec3(.19,.161,.092)*(.62+.68*silt),bank*exp(-depth*.64)*(1.-uF.z));
     }
-    float mirror=(.085+.84*fr)*S(-.12,.13,V.y);
+    float mirror=(.115+.83*fr)*S(-.12,.13,V.y);
     vec3 water=mix(body*(1.-.24*uRiverLight.z),sky,mirror);
     col=mix(col,water,.34+.52*day);
   }
@@ -161,7 +170,7 @@ void main(){
   float slope=max(.00001,eye/dl);
   float aa=max(.02,min(5.,fwidth(dm)));
   float glass=(1.-S(.45,1.15,slope))*S(.02,1.3,eye)*(.68-.32*S(400.,1900.,dl))*ea;
-  vec2 wave=clamp(g*.34+vec2(h*.61+(spk-.5)*.33,h*.31+spk-.5),vec2(-1.),vec2(1.));
+  vec2 wave=clamp(N.xz*3.35+vec2(h*.61+(spk-.5)*.33,h*.31+spk-.5),vec2(-1.),vec2(1.));
 `;
 
 // Metres in Hangang Bridge coordinates. The silhouette covers the main
@@ -217,7 +226,7 @@ SEVIT
     float tip=(y-level)/spread;
     float line=1./(1.+tip*tip);
     float smear=(1.-S(.42*reach,reach,along))*(1.-S(44.,beacon?210.:98.,y))*ends;
-    float flutter=C(.47+wave.y*.72+wave.x*.37);
+    float flutter=C(.42+wave.y*.84+wave.x*.46);
     if(uF.z==0.){
       shade=max(shade,(.05+.38*line)*smear);
       continue;
@@ -226,7 +235,7 @@ SEVIT
     vec3 hue=rail?vec3(.079,.64,1.):uP[i];
     if(b.w<0.||(legacy&&b.w>0.))hue=C(abs(mod((span-b.x)/(b.y-b.x)*5.1+vec3(0.,4.,2.),6.)-3.)-1.);
     float width=rail?40.:52.;
-    float dx=span-b.x+wave.x*min(rail?9.:18.,2.4+.059*along);
+    float dx=span-b.x+wave.x*min(rail?16.:22.,2.4+.092*along);
     float bulb=abs(fract((dx-(rail?0.:18.))/width+.5)-.5)*width;
     float fleck=(1.-S(0.,3.2+aa,bulb));
     float projection=mix(.24,1.,line)*(.47+.53*line);
@@ -262,8 +271,9 @@ SEVIT
   col*=1.-.39*shade;
   // Smooth saturated specular peaks to keep some colour at bright centres.
   col+=shine*uF.z*(.84+.16*de)/(1.+.31*shine);
-  col+=uC[3]*uF.y*(1.-.97*uRiverLight.z)*(pow(nh2,240.)*(1.7+2.3*S(.42,.86,spk))+
-       pow(nh,38.)*.52*S(.05,.72,h+spk*.32)+pow(nh,9.)*.15*(.35+.65*fr))*(1.-wb*.5)*(1.-.73*shade);
+  float glint=waterGlint(nh,pixel);
+  float radiance=4.8*glint+pow(nh,94.)*.43+pow(nh,11.)*.105*(.35+.65*fr);
+  col+=uC[3]*uF.y*(1.-.97*uRiverLight.z)*radiance*(1.-wb*.5)*(1.-.73*shade);
   gl_FragColor=vec4(col,.96*ea);
 }`;
 
@@ -311,13 +321,16 @@ ${lights}
 }
 if(process.argv[1] && pathToFileURL(process.argv[1]).href===import.meta.url){
   const url=new URL('../../public/data/streamer-shaders.json',import.meta.url);
-  const source=readFileSync(url,'utf8'), row=JSON.parse(source).hanWater;
+  const source=readFileSync(url,'utf8'), {hanWater:row,lake}=JSON.parse(source);
+  const fragment=lakeRipples(lake[1]);
   const fresh=hanWater();
   if (process.argv.includes('--write')) {
-    const patched=source.replace(JSON.stringify(row),()=>JSON.stringify({...row,...fresh}));
+    const patched=source.replace(JSON.stringify(lake[1]),()=>JSON.stringify(fragment))
+      .replace(JSON.stringify(row),()=>JSON.stringify({...row,...fresh}));
     assert.deepEqual(JSON.parse(patched).hanWater,{...row,...fresh});
     writeFileSync(url,patched);
   } else {
+    assert.equal(lake[1],fragment);
     for (const key of Object.keys(fresh)) assert.deepEqual(row[key],fresh[key]);
   }
 }
