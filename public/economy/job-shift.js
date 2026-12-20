@@ -32,35 +32,52 @@ export const grade = (served, n) => (n <= 0 ? 'ok' : served / n >= GOOD ? 'good'
 /** 그 가게가 이 사람을 어떻게 기억하나: rep = { d: 일한 날(KST 날짜 번호), g: 평가 } -> 'again' (다시 와 달라), 'no' (한동안 안 부름), '' */
 export const recall = (rep, day) => (!rep ? '' : rep.g === 'good' && day - rep.d <= GOOD_DAYS ? 'again' : rep.g === 'bad' && day - rep.d < BAD_DAYS ? 'no' : '');
 
-// 주문 카드: 화면 오른쪽 작은 카드 (하루 장면 카드와 같은 자리, 그 카드는 근무 동안 숨는다). 게임을 멈추지 않는다.
-const CSS = `#job-order{position:fixed;right:14px;z-index:45;width:min(260px,42vw);padding:9px 11px 9px;border-radius:14px;background:linear-gradient(165deg,#10291fe8,#0e131ceb);color:#e5e7eb;box-shadow:0 10px 30px #0008;border:1px solid #6ee7b72b;font:500 12px/1.5 system-ui,-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;overflow:hidden}
-#job-order .k{font-size:10.5px;font-weight:800;letter-spacing:.05em;color:#6ee7b7}#job-order .t{margin:4px 0 0;color:#f1f5f9;font-size:12.5px;overflow-wrap:anywhere}#job-order .t em{font-style:normal;color:#fde68a;margin-left:6px;white-space:nowrap}
-#job-order button{all:unset;cursor:pointer;margin-top:6px;padding:5px 8px;border-radius:8px;background:#ffffff16;color:#f8fafc;font-weight:700;font-size:12px;display:flex;gap:7px;align-items:center;min-height:22px}#job-order button:hover{background:#ffffff2a}
-#job-order kbd{font:800 10px system-ui;color:#0b0f16;background:#a7f3d0;border-radius:4px;padding:0 5px}body.mb-touch #job-order kbd{display:none}
-#job-order .tb{position:absolute;left:0;bottom:0;height:2px;width:100%;background:#34d399;transform-origin:left;animation:job-order-t var(--d,8s) linear forwards}@keyframes job-order-t{to{transform:scaleX(0)}}
-body:not(.mb-touch) #job-order{--map-space:272px;bottom:var(--map-space)}@media(max-width:1120px),(max-height:600px){body:not(.mb-touch) #job-order{--map-space:212px}}
-body.mb-touch #job-order{right:calc(64px + var(--mb-r,0px));width:min(230px,58vw);top:calc(150px + var(--mb-t,0px));padding:8px 10px;font-size:11.5px}
-body.mb-land #job-order{top:calc(10px + var(--mb-t,0px));right:calc(274px + var(--mb-r,0px))}
-body.photo-mode #job-order,body.ui-modal #job-order,body:has(#npc-drawer.open,#ui-menu.open) #job-order{display:none}
-body:has(#job-order) #god-vg{visibility:hidden}`;
+let activeOrder;
 /** 주문 카드를 띄운다. 받으면 onServe() 한 번. 돌려주는 close() 로 닫는다 (받지 못하고 닫으면 아무 일 없음) */
-export function orderCard(D, { head, item, price, verb, ms = WAIT_S * 1e3 }, onServe) {
+export function orderCard(D, { head, time, item, price, verb, ms = WAIT_S * 1e3 }, onServe) {
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
-  if (!D.getElementById('job-order-css')) { const s = D.createElement('style'); s.id = 'job-order-css'; s.textContent = CSS; D.head.appendChild(s); }
-  D.getElementById('job-order')?.remove();
-  const el = D.createElement('div'); el.id = 'job-order'; el.setAttribute('role', 'status'); el.style.setProperty('--d', ms + 'ms');
-  el.innerHTML = `<div class="k">${esc(head)}</div><p class="t"><span>${esc(item)}</span>${price ? `<em>${esc(price)}</em>` : ''}</p><button type="button"><kbd>1</kbd><span>${esc(verb)}</span></button><i class="tb"></i>`;
+  activeOrder?.();
+  const el = D.createElement('div');
+  el.id = 'job-order';
+  el.setAttribute('role', 'status');
+  el.style.setProperty('--wait', ms + 'ms');
+  el.innerHTML = `<div class="job-meta">
+    <span>${esc(head)}</span>${time ? `<time>${esc(time)}</time>` : ''}
+    <span class="job-left" aria-hidden="true"></span>
+  </div>
+  <div class="job-item"><strong>${esc(item)}</strong>${price ? `<span>${esc(price)}</span>` : ''}</div>
+  <button type="button" data-primary aria-keyshortcuts="1"><kbd>1</kbd><span>${esc(verb)}</span></button>`;
   D.body.appendChild(el);
-  let open = true;
-  const close = () => { if (!open) return; open = false; globalThis.removeEventListener?.('keydown', kd, true); el.remove(); };
-  const serve = () => { if (!open) return; close(); onServe?.(); };
+  const deadline = Date.now() + ms, left = el.querySelector('.job-left');
+  let open = true, timer;
+  const close = () => {
+    if (!open) return;
+    open = false;
+    clearTimeout(timer);
+    globalThis.removeEventListener?.('keydown', kd, true);
+    activeOrder = null;
+    el.remove();
+  };
+  const serve = () => {
+    if (!open || Date.now() >= deadline) return;
+    close();
+    onServe?.();
+  };
+  const tick = () => {
+    const remaining = deadline - Date.now();
+    if (remaining <= 0) return close();
+    left.textContent = '0:' + String(Math.ceil(remaining / 1000)).padStart(2, '0');
+    timer = setTimeout(tick, (remaining - 1) % 1000 + 1);
+  };
   const kd = e => {
-    if (!open || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.code !== 'Digit1' || /^(INPUT|TEXTAREA|SELECT)$/.test(D.activeElement?.tagName || '')) return;
+    if (!open || e.repeat || e.isComposing || D.activeElement?.isContentEditable || e.ctrlKey || e.metaKey || e.altKey || e.code !== 'Digit1' || /^(INPUT|TEXTAREA|SELECT)$/.test(D.activeElement?.tagName || '')) return;
     if (!el.isConnected || !el.getClientRects?.().length) return; // 메뉴나 폰에 가려 안 보이는 동안은 받지 않는다
     e.preventDefault(); e.stopImmediatePropagation(); serve();
   };
   globalThis.addEventListener?.('keydown', kd, true);
   el.querySelector('button').onclick = serve;
+  activeOrder = close;
+  tick();
   return close;
 }
 /** 실제 시간 근무에서 el 초 일하고 나올 때 임금을 받는 시간(시): 가운데 쉬는 시간은 빼고, 약속한 시간까지만 */

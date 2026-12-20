@@ -59,6 +59,23 @@ console.log('[PASS] part time labour rules: no work under 15, no night work unde
   const ev = code => ({ code, preventDefault() {}, stopImmediatePropagation() {} });
   ls[0](ev('Digit2')); assert.equal(n, 0); ls[0](ev('Digit1')); assert.equal(n, 1); assert.equal(ls.length, 0, 'key handler removed after serving');
   made.btn.onclick(); assert.equal(n, 1, 'served once');
+  const order = { head: '손님 2/4', time: '12:15', item: '계산해 주세요', verb: '계산하기' };
+  S.orderCard(D, order, () => n++);
+  const previous = made;
+  S.orderCard(D, order, () => n++);
+  assert.equal(previous.isConnected, false);
+  assert.equal(ls.length, 1, 'one live customer at a time');
+  previous.btn.onclick();
+  D.activeElement = { isContentEditable: true };
+  ls[0](ev('Digit1'));
+  D.activeElement = null;
+  assert.equal(n, 1, 'editing text or pressing a stale button cannot serve an order');
+  made.btn.onclick();
+  assert.equal(n, 2, 'payment accepted');
+  S.orderCard(D, { ...order, ms: 0 }, () => n++);
+  made.btn.onclick();
+  assert.equal(n, 2, 'expired order cannot be served');
+  assert.equal(ls.length, 0);
   assert.match(eco, /stepShift\(job, el\)/); assert.match(eco, /rc === 'no' \|\|/);
   console.log(`[PASS] shift work: ${lunch.length} customers on an 11:00 noodle shop shift, ${dawn.length} at 06:30, real menu rows, one at a time, none during the break; the shop remembers good and bad shifts`);
 }

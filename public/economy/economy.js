@@ -216,7 +216,10 @@ export async function createEconomy({ G, toast = () => {}, toLL, gu: guAt, regio
     const c = j.cu[j.ci];
     if (j.open < 0 && c && el >= c.t) {
       const i = j.ci++; j.open = i;
-      j.close = SH.orderCard(D, { head: `🧾 ${hm(c.h)} 손님 ${i + 1}/${j.cu.length}`, item: c.item || '계산해 주세요', price: c.price ? won(c.price) : '', verb: c.item ? '주문 받기' : '계산하기' }, () => { j.served++; j.sales += c.price; j.open = -1; j.close = null; });
+      j.close = SH.orderCard(D, {
+        head: `손님 ${i + 1}/${j.cu.length}`, time: hm(c.h), ms: Math.max(0, c.t + SH.WAIT_S - el) * 1000,
+        item: c.item || '계산해 주세요', price: c.price ? won(c.price) : '', verb: c.item ? '주문 받기' : '계산하기',
+      }, () => { j.served++; j.sales += c.price; j.open = -1; j.close = null; });
     }
   }
   // 14차: 멀티플레이(접속 중)는 시계가 현실 시각이라 근무도 실제 시간으로 흐른다. 4시간 근무는 실제 4시간 30분이고,

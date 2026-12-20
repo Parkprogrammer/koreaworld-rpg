@@ -14055,7 +14055,7 @@
   "계산해 주세요": "Ready to pay",
   "주문 받기": "Take the order",
   "🚶 손님이 기다리다 갔어요": "🚶 A customer got tired of waiting and left",
-  "🧾 {0} 손님 {1}/{2}": "🧾 {0} customer {1}/{2}",
+  "손님 {0}/{1}": "Customer {0}/{1}",
   "🧾 손님 {0}명 가운데 {1}명을 맞았어요 (판 금액 {2}). 사장님이 다음에도 와 달래요": "🧾 You served {1} of {0} customers (sales {2}). The owner asks you to come again",
   "🧾 손님 {0}명 가운데 {1}명을 맞았어요 (판 금액 {2}). 놓친 손님이 많아 한동안 이 가게 공고는 안 보여요": "🧾 You served {1} of {0} customers (sales {2}). Too many were missed, so this shop's posts stay hidden for a while",
   "🧾 손님 {0}명 가운데 {1}명을 맞았어요 (판 금액 {2}). 사장님이 수고했대요": "🧾 You served {1} of {0} customers (sales {2}). The owner says thanks for the work",
