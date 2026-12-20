@@ -259,7 +259,7 @@ function stripeGrid(out,bands,r) {
 // Clip the synthetic through lanes to the inside of the measured zebra
 // perimeter. The stop and guide overlays are separate. A missing arm or
 // a partial download must never create an unmarked approach.
-function clearJunction({pos,col,detail},deckStart,edges) {
+function clearJunction({pos,col,detail},deckStart,edges,pads,retire) {
   if(edges.some(e=>!e) || edges.length<3)return;
   let x=0,z=0,r=0;
   for(const e of edges){x+=e.x;z+=e.z;}
@@ -272,6 +272,19 @@ function clearJunction({pos,col,detail},deckStart,edges) {
     const s=Math.sign(d);
     planes.push([s*e.u,s*e.v,abs(d)]);
     r=max(r,hypot(a,b)+e.w*.5);
+  }
+  // A short internal link can stamp a worker pad from each end. Only
+  // retire estimates enclosed by accepted crossings on all four sides
+  // and at the same height. Preserve short registered pads.
+  if(pads && edges.length>=4 &&
+      planes.every(([u,v])=>planes.some(([U,V])=>u*U+v*V<-.84)) &&
+      planes.some(([u,v])=>abs(u*planes[0][0]+v*planes[0][1])<.45)) {
+    const lo=min(...edges.map(e=>e.lo)),hi=max(...edges.map(e=>e.hi));
+    for(const pad of pads) {
+      const X=pad.x+1.8*pad.dx-x,Z=pad.z+1.8*pad.dz-z,Y=pad.y+1.8*pad.dy;
+      if(pad.len>4 && Y>=lo-.5 && Y<=hi+.5 &&
+          planes.every(([u,v,d])=>u*X+v*Z<d-1))retire(pad);
+    }
   }
   for(let j=0;j<deckStart;j++) {
     if(detail[j]<10 || detail[j]&8)continue;
@@ -776,7 +789,7 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
       for(const [x,z,u,v,w,h] of edges||[])for(const t of [-h-.2,h+.2])
         stamp(x+t*u,z+t*v,u,v,w,h,2,null,0,0,null,true);
       const band=([x,z])=>bands.find(a=>hypot(a.x-x,a.z-z)<2);
-      for(const edge of perimeters||[])clearJunction(road,deckStart,edge.map(band));
+      for(const edge of perimeters||[])clearJunction(road,deckStart,edge.map(band),pads,retire);
       for(const [x,z,a,b,u,v] of duplicates||[]) {
         if(!band([a,b]) || u!=null && !band([u,v]))continue;
         for(const pad of pads)if(pad.len>4 && hypot(pad.x+1.8*pad.dx-x,pad.z+1.8*pad.dz-z)<.35)retire(pad);

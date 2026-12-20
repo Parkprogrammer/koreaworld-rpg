@@ -257,6 +257,34 @@ async function tile(tx,tz) {
   const {crossing}=await tile(-3,8);
   crossing(33644,[[50,1],[51,3]]);
 }
+// Dapsimni Station. Two municipal points describe the crossing, but
+// only one carriageway has B3. Recover the spacing and shared centre
+// from its two surveyed bands. Require a clear, aligned stop on the
+// other carriageway before following those bands across the median.
+{
+  const {crossing,surveyed,perimeter,hd}=await tile(13,0);
+  const east=crossing(14403,[[160,2]],14401);
+  const [x,z,u,v,w]=east,[X,Z]=registry.get(14401);
+  assert.ok(!hd.crossings.some(([a,b])=>hypot(a-x,b-z)<6));
+  const pair=hd.crossings.filter(([a,b,U,V])=>hypot(a-X,b-Z)<5 && abs(U*u+V*v)>.99);
+  assert.equal(pair.length,2);
+  const [[a,b],[A,B]]=pair;
+  const t=((a+A)/2-x)*u+((b+B)/2-z)*v;
+  const depth=(abs((a-A)*u+(b-B)*v)-.4)*.5;
+  assert.ok(abs(t)<2 && abs(depth-2)<.18);
+  east[0]=cm(x+t*u);
+  east[1]=cm(z+t*v);
+  east[5]=cm(depth);
+  const along=(x,z)=>(x-east[0])*u+(z-east[1])*v;
+  const side=(x,z)=>(z-east[1])*u-(x-east[0])*v;
+  assert.ok(hd.stops.some(([a,b,A,B])=>
+    abs(along(a,b)-along(A,B))<.65 && abs(side(a,b)+side(A,B))<2.5 &&
+    abs(side(a,b)-side(A,B))>1.8*w && min(along(a,b),along(A,B))> -14 &&
+    max(along(a,b),along(A,B))< -2*depth-1));
+  const inner=[east[0]+(depth+.2)*u,east[1]+(depth+.2)*v];
+  perimeter(surveyed(14398),surveyed(14399),surveyed(14400),inner,
+    surveyed(14401),crossing(31273,[[1,0]]));
+}
 // Wangsimni Station. The diagonal facility has no surveyed direction.
 // Do not guess which corners it connects from the point alone.
 {

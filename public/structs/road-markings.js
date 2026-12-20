@@ -228,7 +228,7 @@ function busAxis(paths,x,z,ux,uz,expect) {
     const t=((x-a)*ux+(z-b)*uz)/dot,shift=((x-a)*v-(z-b)*u)/dot;
     const beyond=max(0,-t,t-1)*abs(dot),error=abs(shift-expect);
     if(error>.48 || beyond>1.4 || error+beyond>=best)continue;
-    hit={shift,gap:p[0],width:p[1],clearance:p.clearance??2.7,
+    hit={shift,path:p,k:i,gap:p[0],width:p[1],clearance:p.clearance??2.7,
       own:p.sides?.[+(dot>0)],facing:p.sides?.[+(dot<0)],refs:p.refs};
     best=error+beyond;
   }
@@ -325,6 +325,48 @@ function acrossZebras(P,profile,hw,crossings) {
     }
     i=j-1;
   }
+}
+
+// The two B3 bands after a bus stop can precede the cross street by
+// over ten metres. Keep both ribbons on the same surveyed chord. Use
+// it beyond the crossing only with an opposing 501 endpoint and an
+// aligned A2 lane on each side at the crossing.
+function stopApproach(hd,row,x,z,dx,dz) {
+  const {path:p,k}=row.bus;
+  if(!row.partner || !p || !hd.crossings?.length)return;
+  const sign=(p[k]-p[k-2])*dx+(p[k+1]-p[k-1])*dz>0?1:-1;
+  const end=sign>0?k:k-2,X=p[end],Z=p[end+1];
+  if(hypot(x-X,z-Z)>3.5)return;
+  const a=X-p[end-2*sign],b=Z-p[end+1-2*sign],len=hypot(a,b);
+  let u=a/len,v=b/len,through=0;
+  const hits=[];
+  for(const q of hd.crossings)if(q) {
+    const [A,B,U,V,w,h]=q,t=(A-X)*u+(B-Z)*v,s=(B-Z)*u-(A-X)*v;
+    if(t<2.5 || t>15 || w<3 || abs(s)>w-.6 || abs(U*u+V*v)<.95)continue;
+    for(const [d,e,H] of hits)if(abs(t-d)>2.6 && abs(abs(t-d)-h-H)<1.25 && abs(s-e)<1.8)
+      through=max(t+h,d+H);
+    hits.push([t,s,h]);
+  }
+  if(!through)return;
+  let best=86;
+  for(const q of hd.survey.medians)if(q!==p)for(const j of [2,q.length-2]) {
+    const A=q[j]-X,B=q[j+1]-Z,L=hypot(A,B);
+    if(L<through+8 || L>=best || A*a+B*b<.988*L*len)continue;
+    const n=j===2?j+2:j-2,r=q[n]-q[j],s=q[n+1]-q[j+1];
+    if(r*a+s*b<.96*hypot(r,s)*len)continue;
+    best=L;
+    u=A/L;
+    v=B/L;
+  }
+  let sides=0;
+  for(const [A,B,C,D,lane] of hd.movements||[]) {
+    const U=C-A,V=D-B,dot=U*u+V*v;
+    if(lane>2 || lane<1 || !dot || abs(dot)<.965*hypot(U,V))continue;
+    const t=((X-A)*u+(Z-B)*v+through-4)/dot;
+    const s=((B-Z)+V*t)*u-((A-X)+U*t)*v;
+    if(t>=-.02 && t<=1.02 && abs(s)<5.5 && dot*s>0)sides|=dot<0?1:2;
+  }
+  return {X,Z,u,v,through,long:sides===3 && best<86};
 }
 
 export function roadMarkings(ways,nearby,neighbours,dist,hd,bridges,fitted,height) {
@@ -594,15 +636,35 @@ export function roadMarkings(ways,nearby,neighbours,dist,hd,bridges,fitted,heigh
         const x=P[i][0]+nx*(row.target-hw),z=P[i][1]+nz*(row.target-hw);
         if(!hd.stops.some(([X,Z,A,B])=>min(hypot(x-X,z-Z),hypot(x-A,z-B))<4 &&
             abs((X-A)*nx+(Z-B)*nz)>.95*hypot(X-A,Z-B)))continue;
+        const approach=stopApproach(hd,row,x,z,step*nz,-step*nx);
+        const reach=approach?approach.through+(approach.long?16:3):8.6;
         for(let j=i+step;P[j] && !profile[j];j+=step) {
-          const dx=P[j][0]-P[i][0],dz=P[j][1]-P[i][1];
-          if(hypot(dx,dz)>8.6)break;
+          const dx=P[j][0]-P[i][0],dz=P[j][1]-P[i][1],d=hypot(dx,dz);
+          if(d>max(8.6,reach))break;
           const X=x+dx,Z=z+dz;
-          if(nearby(X,Z).some(s=>!s[9] && s[8]<=3 && abs(s[5]*nx+s[6]*nz)>.85 &&
-            dist(X,Z,s[0],s[1],s[2],s[3])<s[4]+.35)) {
-            for(let h=i+step;h!==j+step;h+=step)profile[h]={...row,end:true};
-            break;
+          const street=nearby(X,Z).some(s=>!s[9] && s[8]<=3 && abs(s[5]*nx+s[6]*nz)>.85 &&
+            dist(X,Z,s[0],s[1],s[2],s[3])<s[4]+.35);
+          if(!street && !(approach && !P[j+step] && abs(d-approach.through)<7.5))continue;
+          if(d>8.6 && step*(dx*nz-dz*nx)<.965*d)break;
+          // Include the next row inside the transverse pavement so
+          // the last triangle cannot retreat before the overlap.
+          if(approach?.long && street && P[j+step] && !profile[j+step] &&
+              hypot(P[j+step][0]-P[j][0],P[j+step][1]-P[j][1])<=5)j+=step;
+          const fill=[];
+          let valid=true;
+          for(let h=i+step;h!==j+step;h+=step) {
+            let target=row.target;
+            if(approach) {
+              const {X,Z,u,v}=approach,c=3*(start+n*h),e=c+3*(n-1);
+              const U=(pos[c]-pos[e])/r.w,V=(pos[c+2]-pos[e+2])/r.w;
+              const dot=u*V-v*U;
+              target=hw+((Z-P[h][1])*u-(X-P[h][0])*v)/dot;
+              if(!(abs(dot)>=.94 && target<=hw-1.35 && target>=min(-7.65,row.target-.6)))valid=false;
+            }
+            fill.push({...row,target,end:true,apron:!!approach});
           }
+          if(valid)for(let h=0;h<fill.length;h++)profile[i+(h+1)*step]=fill[h];
+          break;
         }
       }
     }
@@ -829,6 +891,7 @@ export function roadMarkings(ways,nearby,neighbours,dist,hd,bridges,fitted,heigh
             col[k]=max(col[k],(limit+6)/24);
           }
         }
+        if(median?.apron)for(let j=a;j<=end;j++)col[3*j+1]=min(col[3*j+1],.25);
         if(fitted || !hasStyles || r.c===0 || one && count===1 ||
             local.some(s=>s[9] && dist(x,z,s[0],s[1],s[2],s[3])<s[4]+hw) ||
             overlapsBridge && bridges.some(b=>x>=b.x0-hw && x<=b.x1b+hw && z>=b.z0-hw && z<=b.z1b+hw))continue;

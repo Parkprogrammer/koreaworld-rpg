@@ -60,6 +60,8 @@ HGP5는 중앙선에서 양쪽으로 차도를 넓힐 수 있는 거리를 따�
 
 [서울시 횡단보도 시설 자료](../data/ngii/README.md)의 점은 위치와 종류만 알려 줍니다. 정밀도로 B3가 빠진 일부 지점에서는 차도 폭과 정지선을 이용해 방향, 폭, 두 줄 사이의 간격을 추정합니다. 이단 횡단보도는 두 줄 모두 같은 높이의 차도 위에 놓일 때만 적용합니다. 보행 경로는 실제 그려진 횡단보도에서 계산합니다. 대각선의 양 끝을 확인할 수 없는 곳은 자동으로 연결하지 않습니다.
 
+답십리역은 양쪽 정지선과 교차로 사이가 깁니다. 이단 횡단보도 밑에서 차도를 잇고, 양쪽 중앙선 끝과 두 방향의 정밀도로 A2 직진 경로가 함께 맞을 때 교차로 안쪽까지 노면을 연장합니다. 이때 중앙선과 차선은 칠하지 않습니다. 한쪽 차도에 빠진 이단 횡단보도는 반대편 실측 띠의 간격, 두 등록점과 정지선으로 추정했습니다. 네 방향에서 실제로 그려진 횡단보도가 둘러싼 안쪽은 같은 높이의 긴 추정 표시만 걷어냅니다.
+
 강동역, 강서보건소 앞 두 곳, 광장사거리, 시민교회 앞은 횡단보도 면이 빠져 있습니다. 서울시 이단 횡단보도 두 점의 방향과 양쪽 정지선, 중앙버스차로의 두 중앙선 끝을 함께 대조했습니다. 공중사진으로 두 띠의 배치를 확인하고 폭과 깊이는 도로 자료에서 추정합니다. 구역 경계에서 차도가 나뉘면 끝점과 폭, 방향이 맞는 지상 차도만 이어서 높이를 검사합니다. 횡단보도 한 쌍과 보행 경로는 한 구역에만 두고 이웃 구역에서도 흰 줄 아래의 차선을 비웁니다.
 
 중앙 승강장 끝 37곳은 양쪽에 서울시 이단 횡단보도가 있고 각각 B3 띠 두 개가 맞습니다. 네 띠의 자료가 그대로 있고 해당 쪽 두 띠가 노면에 그려졌을 때만 같은 방향의 추정 표시를 걷어냅니다. 옆 구역에 두 띠가 모두 있는 경우에는 반대쪽 쌍도 확인합니다. 다른 등록점 근처의 표시는 그 골목의 횡단보도가 그려질 때까지 남깁니다.
@@ -271,6 +273,8 @@ Ground U-turn markings (502) replace the yellow centre with white dashes only al
 Where opposing one-way carriageways overlap, the renderer aligns their centre before placing dividers. A pair of B2 centre lines supplies a common reference. The taper between observations and the lane width are estimates. Junctions, confirmed U-turn openings and islands interrupt the yellow line.
 
 The [Seoul crossing register](../data/ngii/README.md) supplies a point and a crossing type. At selected sites missing from B3, the fit estimates bearing, width and band spacing from road sections and stop lines. Both bands of a double crossing must fit continuous pavement at the same level. Walking paths come from the visible triangles. A point alone cannot establish the endpoints of a diagonal crossing.
+
+At Dapsimni Station, a wide gap separates the bus stops from the transverse street. Continue the pavement beneath paired B3 bands. Match the two 501 endpoints and through A2 lanes in both directions before extending far into a junction. Leave the centre and lane lines off this extension. Use two municipal points, a stop bar and the spacing on the measured carriageway to fit the missing pair. Within a checked perimeter, retire long estimates only when placed bands enclose them on all four sides at the same level.
 
 Five crossings near Gangdong Station, Gangseo Health Center, Gwangjang Junction and Simin Church lack B3 polygons. Match two registered split crossing points, opposing stops and a gap between measured bus medians. Aerial imagery checks the layout. Road data supplies the estimated width and depth. At a tile cut, verify the shared ground endpoint, direction, width and height. One tile draws both bands and supplies the walking route. Clear the underlying lines on the continuation in the adjacent tile as well.
 

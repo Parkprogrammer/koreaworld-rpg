@@ -402,14 +402,37 @@ await self.onmessage({data:{type:'init',grid:manifest.grid,tables:WORKER_TABLES,
   overview:decodeTerrainOverview(ab(manifest.terrain.overview)),hanBridges:getWorkerBridges(),
   roofPalette:ROOF_PALETTE,structs:ab('data/road-structures.bin'),sm:url('structs/road-structs.js').href}});
 assert.equal(msg.type,'ready');
-async function near(tx,tz) {
+async function near(tx,tz,override) {
   const chunk=(i,j)=>ab('chunks/'+manifest.chunks[i+','+j].file);
-  const nbBufs=[],hd=await hdChunk({tx,tz});
+  const nbBufs=[],hd=override??await hdChunk({tx,tz});
   for (let i=-1;i<=1;i++) for (let j=-1;j<=1;j++) if (i||j) nbBufs.push(chunk(tx+i,tz+j));
   self.onmessage({data:{type:'build',lod:'near',buffer:chunk(tx,tz),nbBufs,hd,
     demBuf:ab('chunks/height_'+(tx>>1)+'_'+(tz>>1)+'.bin')}});
   assert.equal(msg.type,'built',msg.message);
   return msg.road;
+}
+// Dapsimni Station. The 501s stop about 56 m apart. Follow the chord
+// between the measured ends. Keep the asphalt but no yellow stripes
+// across either crossing or inside the junction.
+{
+  const hd=await hdChunk({tx:13,tz:0}),m=await near(13,0,hd);
+  const end=x=>hd.survey.medians.find(p=>Math.abs(p[2]-x)<.02).slice(2,4);
+  const [x,z]=end(6750.82),[X,Z]=end(6789.38);
+  const at=(road,t)=>sample(road,x+(X-x)*t,z+(Z-z)*t);
+  for(let i=0;i<=112;i++) {
+    const hit=at(m,i/112);
+    assert.ok(hit,'Dapsimni pavement '+i);
+    if(i>=11 && i<=101)assert.ok(hit.j<4.3,'do not paint across the junction');
+  }
+  const walk=(road,x,z)=>sample(road,x,z,d=>d===2);
+  for(const [x,z] of [[6753.93,145.24],[6790.95,130.6],[6794.13,133.52]])
+    assert.ok(walk(m,x,z),'registered crossing');
+  assert.ok(!walk(m,6768.86,128.89) && !walk(m,6783.54,126.4),'no internal worker pads');
+  const partial=await near(13,0,{...hd,crossings:hd.crossings.filter(([a,b])=>Math.hypot(a-6762.7,b-112.5)>1)});
+  assert.ok(walk(partial,6768.86,128.89),'retain the fallback when the perimeter is incomplete');
+  assert.ok(!at(partial,.25));
+  const missing=await near(13,0,{...hd,movements:[]});
+  assert.ok(!at(missing,.25) && !at(missing,.75),'long extensions need both A2 directions');
 }
 function gap(m,x,z,type,covered=false) {
   const base=sample(m,x,z),bar=sample(m,x,z,d=>d===2);
