@@ -13,6 +13,7 @@ for (const [id, name] of [
   ['ganghwa-bugeunri-dolmen', 'ganghwa_dolmen_panel'],
   ['gochang-dolmen-park', 'gochang_panel'],
   ['hwasun-dolmen-park', 'hwasun_dolmen_park_panel'],
+  ['suncheon-seonamsa-seungseongyo', 'seonamsa_panel'],
 ]) {
   const mat = new MeshStandardMaterial();
   mat.name = name;
