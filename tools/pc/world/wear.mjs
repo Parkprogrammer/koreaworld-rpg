@@ -26,7 +26,7 @@ function colourAndIndices(out,at,layers,base) {
   return base;
 }
 export function encodeOutfit(model,session,serial,{level='full',sculpt={}}={}) {
-  const hd=(level==='full'||level==='ultra') && fitPortrait(model,sculpt,level);
+  const hd=['mini','full','ultra'].includes(level) && fitPortrait(model,sculpt,level);
   const head=model.fittings.head;
   const body=[],rigid=[];
   for(const part of sections(model.obj,level))

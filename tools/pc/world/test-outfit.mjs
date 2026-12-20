@@ -20,7 +20,7 @@ try {
   execFileSync(process.env.CXX||'c++',['-std=c++17','-O1','-Wall','-Wextra','-Werror',...flags,cpp,'-o',exe]);
   const looks=collection.map(({label,...rest})=>rest);
   const frame={player:{mode:'walk'}};
-  for (const level of ['mini','full','ultra']) {
+  for (const level of ['shared','mini','full','ultra']) {
     const d=dresser(root,13,level);
     try {
       assert.throws(()=>d.set({head:'invalid'}),/appearance/);
@@ -32,7 +32,7 @@ try {
       assert.equal(d.ready,0);
       assert.equal(d.summary,null);
       assert.equal(existsSync(file+'.partial'),false);
-      if (level==='mini') assert.equal(existsSync(file),false);
+      if (level==='shared') assert.equal(existsSync(file),false);
       d.set(looks[2]);
       let serial=4;
       for(const k of values.all && level==='ultra'?looks.keys():[1,0]) {
@@ -45,7 +45,7 @@ try {
         d.set(structuredClone(looks[k]),{...sculpt});
         assert.equal(d.ready,serial);
         const {bytes,triangles,face}=d.summary;
-        assert.equal(face,level!=='mini');
+        assert.equal(face,level!=='shared');
         assert.ok(triangles>1000 && bytes>1000 && bytes<96*1024**2);
         const data=readFileSync(file);
         assert.equal(data.length,bytes);

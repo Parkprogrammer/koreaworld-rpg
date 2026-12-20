@@ -52,6 +52,7 @@
     "test:pc-wardrobe": "node tools/pc/world/test-wardrobe.mjs",
     "test:pc-outfit": "node tools/pc/world/test-outfit.mjs",
     "pc:fit": "node tools/pc/world/fitting.mjs",
+    "pc:appearance": "node tools/pc/world/portrait-slot.mjs",
     "test:unreal": "node tools/pc/python.mjs apps/unreal/BuildTools/tests.py && node tools/pc/python.mjs apps/unreal/BuildTools/shaders.py && node tools/pc/python.mjs apps/unreal/BuildTools/prepare.py verify",
     "ue:doctor": "node tools/pc/python.mjs apps/unreal/BuildTools/prepare.py doctor",
     "pc:export": "node tools/pc/export.mjs",

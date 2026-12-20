@@ -2,6 +2,8 @@
 // offline exchange used when moving between a PC and a fresh web client.
 import assert from 'node:assert/strict';
 import { SCULPT,verifyEdits,facialEdits } from './appearance.mjs';
+import { portraitSession } from './portrait-slot.mjs';
+import { portraitFile,readPortrait } from './portrait-file.mjs';
 import { mkdtempSync,rmSync,readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -66,6 +68,26 @@ try {
   assert.deepEqual(trip.balance(),{won:430000,xp:900});
   assert.deepEqual(pc.rows,slot.rows);
   assert.deepEqual(facialEdits(pc.rows),edits);
+  const first=portraitSession(pc),stale=portraitSession(pc);
+  assert.deepEqual(first.base,profile);
+  const shared=portraitFile(first.sculpt);
+  assert.ok(!shared.includes(n.uuid));
+  assert.deepEqual(readPortrait(shared),edits[n.uuid]);
+  assert.throws(()=>readPortrait(shared+' '.repeat(4096)),/portrait/);
+  assert.throws(()=>readPortrait(JSON.stringify({...JSON.parse(shared),account:1})),/portrait/);
+  await assert.rejects(first.apply({jaw:-2}),/adjustment/);
+  const change={jaw:.17,lip:.3,malar:-.81};
+  assert.ok(await first.apply(change));
+  assert.equal(await first.apply(change),false);
+  await assert.rejects(stale.apply({}),/Slot changed/);
+  const reopened=await openSlot('pc',root);
+  assert.deepEqual(portraitSession(reopened).sculpt,change);
+  assert.deepEqual(facialEdits(reopened.rows).me,edits.me);
+  assert.deepEqual({...reopened.rows,[SCULPT]:null},{...slot.rows,[SCULPT]:null});
+  assert.ok(await first.apply({}));
+  assert.deepEqual(facialEdits(pc.rows),{me:edits.me});
+  await first.apply(readPortrait(shared));
+  assert.deepEqual(pc.rows,slot.rows);
   const before=pc.revision;
   await assert.rejects(pc.save({...pc.rows,[AVATAR]:'{"body":"m","heightM":9}'}),/appearance/);
   assert.equal(before,pc.revision);

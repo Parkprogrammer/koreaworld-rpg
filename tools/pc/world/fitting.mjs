@@ -91,7 +91,7 @@ async function run() {
   const studio=await atelier();
   try {
     const model=await studio.dress(base);
-    const face=['full','ultra'].includes(level) && fitPortrait(model,sculpt,level);
+    const face=['mini','full','ultra'].includes(level) && fitPortrait(model,sculpt,level);
     const bytes=await display(model.obj,level);
     writeFileSync(output,bytes,{flag:'wx',mode:0o600});
     console.log('외형 / Appearance',face?level:'shared',bytes.byteLength,'bytes');

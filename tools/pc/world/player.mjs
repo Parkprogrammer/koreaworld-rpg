@@ -1,4 +1,5 @@
 import { profile } from './detail.mjs';
+import { loadPortrait } from './portrait-slot.mjs';
 import { dresser } from './dresser.mjs';
 import { facialEdits } from './appearance.mjs';
 import { collection } from '../../../public/avatar/collection.js';
@@ -37,7 +38,7 @@ export async function drive(argv=process.argv.slice(2)) {
     editor:{type:'string'}, client:{type:'string'}, radius:{type:'string',default:'1'}, list:{type:'boolean'},
     vehicle:{type:'string',default:'sedan_c'}, weather:{type:'string',default:'clear'},
     place:{type:'string'}, lat:{type:'string'}, lon:{type:'string'}, at:{type:'string'},
-    profile:{type:'string'},look:{type:'string'},empty:{type:'boolean'},slot:{type:'string'},exchange:{type:'string'}
+    profile:{type:'string'},portrait:{type:'string'},look:{type:'string'},empty:{type:'boolean'},slot:{type:'string'},exchange:{type:'string'}
   }});
   const {radius,vehicle,weather,at}=values;
   const refs=await driverReferences();
@@ -46,6 +47,9 @@ export async function drive(argv=process.argv.slice(2)) {
     console.log('차량 / Vehicles',Object.keys(refs).join(' '));
     return;
   }
+  if (values.portrait && (values.slot || values.profile==='shared'))
+    throw Error('Use --portrait for a temporary PC session or pc:appearance for a slot');
+  const sculpt=values.portrait?loadPortrait(values.portrait):undefined;
   const target=unrealClient(values);
   if (!target) throw Error('Select a baked --editor or a Development --client');
   if (!/^\d{1,4}$/.test(radius) || Number(radius)>1000 || !Object.hasOwn(refs,vehicle)) throw Error('Bad radius or vehicle');
@@ -81,7 +85,7 @@ export async function drive(argv=process.argv.slice(2)) {
     const month=new Date(spawnAt.utcMs+9*36e5).getUTCMonth()+1;
     const {label,...outfit}=collection[Number(values.look??(month>=5 && month<=9?2:0))];
     const rows=save?.rows;
-    outfits.set(args.body?.profile??outfit,facialEdits(rows)[rows?.[ACTIVE]??'me']);
+    outfits.set(args.body?.profile??outfit,sculpt??facialEdits(rows)[rows?.[ACTIVE]??'me']);
     const frame=session.frame();
     const centre=frame.tile.join('_');
     lastBuild=queue.update(frame);

@@ -8,7 +8,7 @@ export function weave(mesh,level) {
   const g=mesh.geometry,{position:p,normal:n,uv}=g.attributes;
   if (!uv || !n || mesh.isSkinnedMesh || !g.index || !mesh.material?.map?.image?.data) return;
   const texture=mesh.material.map.image;
-  const density=level==='ultra'?1760:720;
+  const density=level==='ultra'?1760:level==='full'?720:240;
   const pos=[],normals=[],colors=[],index=[];
   const dye=mesh.material.color;
   const a=new Vector3(),b=new Vector3(),na=new Vector3(),nb=new Vector3();
@@ -30,8 +30,8 @@ export function weave(mesh,level) {
     lateral.crossVectors(normal,tangent).normalize();
     if (last!==undefined) {
       edge.fromArray(pos,(last+1)*3).sub(opposite.fromArray(pos,last*3));
-      if (edge.dot(lateral)<0) lateral.negate();
-      const swap=edge.dot(v.crossVectors(normal,tangent))<0?1:0;
+      const swap=edge.dot(lateral)<0?1:0;
+      if (swap) lateral.negate();
       lateral.add(edge.normalize()).normalize();
       ends[at]=last+swap;
       ends[at+1]=last+1-swap;
@@ -65,7 +65,7 @@ export function weave(mesh,level) {
       tangent.subVectors(b,a).normalize();
       const f=Math.sin(id*38.21),h=.5+.5*Math.sin(id*9.136);
       const fly=level==='ultra' && id%23===1;
-      const width=(level==='ultra'?.00021:.00035)*(.9+f*.26);
+      const width=(level==='ultra'?.00021:level==='full'?.00035:.00046)*(.9+f*.26);
       const lift=.00027+.00056*h+(fly?.0027:0);
       const u=t*mesh.material.map.repeat.x;
       const grain=texture.data[4*Math.floor((u-Math.floor(u))*texture.width)]/255;
