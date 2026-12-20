@@ -39,9 +39,14 @@ const DECAY = { e: -.018, h: -.04, s: -.022, f: -.02 };
 //   그 결과 집 밖 여가(공원, 산행, 운동, 수다, 카페)가 평일 5.1시간, 쉬는 날 6.6시간이었다. 통계청 2024년 생활시간조사(2025-07-28 발표,
 //   10세 이상 하루 평균)는 여가 5시간 8분 가운데 미디어가 2시간 45분, 스포츠와 레포츠가 35분이라 집 밖 여가는 많아야 2.4시간이다.
 //   집의 재미 .03과 사교 .02(TV와 영상, 가족, 전화), HOME_BASE, REST_BONUS는 그 방향으로 고른 추정값이다 (조사에 나이와 요일을 맞춘 표가 없다).
-//   HOME_BASE를 .15로 두면 평일 2.4시간이 되지만 역 출구 등장 후보가 120명 아래로 줄어 .1에 두었다. 장보기는 여가가 아니라 가사라서
+//   HOME_BASE를 더 올리면(.1 이상) 평일 2.3시간까지 줄지만 낮에 한 번도 나가지 않는 사람이 늘어 역 출구 등장 후보가 120명 아래로 줄어든다. 그래서 .05에 두었다. 장보기는 여가가 아니라 가사라서
 //   ERRAND_BASE로 전과 비슷하게 유지한다.
-const HOME_BASE = .1, ERRAND_BASE = .1, REST_BONUS = .5;
+// 끼니. 전에는 먹는 행동이 밖에서 먹기(lunch_local)뿐이라 평일에 모두가 점심을, 88%가 저녁을 밖에서 먹었다 (일하지 않는 63명도 날마다 점심 외식).
+//   질병관리청 국민건강통계의 하루 1회 이상 외식률은 2021년 25.5%(남 31.4%, 여 19.4%, 만 1세 이상)다. 일터 점심은 그대로 두고,
+//   일터 점심이 아닌 끼니(일하지 않는 사람의 점심, 모두의 저녁)를 밖에서 먹을지는 사람과 끼니마다 MEAL_OUT 확률로 정한다 (그 통계를 빌려 쓴 추정,
+//   끼니별 외식 비율 공표값은 찾지 못했다). 집에서 먹는 끼니는 HOME_MEAL 시간대에 집에 있으면 허기가 차고, 배고프면 그 시간에 집에 있으려 한다.
+const MEAL_OUT = .25, HOME_MEAL = [[7, 8.5], [12, 13], [18.5, 20]];
+const HOME_BASE = .05, ERRAND_BASE = .1, REST_BONUS = .5;
 
 // 고정 칸: 이야기 장면이 기대는 시민의 빈 시간 칸. 효용 값이나 난수가 바뀌어도 이 칸은 남는다 (일, 잠, 출퇴근 같은 의무 칸은 덮지 않는다).
 //   [평일 칸, 쉬는 날 칸], 칸은 [시작, 끝, 활동]. 전에는 효용 값의 우연으로 맞아떨어져 있었고, 값을 조금만 바꿔도 장면이 사라졌다.
@@ -91,6 +96,7 @@ function bake(n, rest = false) {
     }
     return null;
   };
+  const eatOut = [0, 1].map(i => hash(n.uuid + ':meal' + i + (rest ? 'r' : '')) / 4294967296 < MEAL_OUT); // [점심, 저녁]
   const need = { e: .9, h: .6, s: .5, f: .5 }, used = {}, slots = [], pins = PIN[n.uuid]?.[rest ? 1 : 0] || [];
   let cur = null, curT = 0;
   for (let h = 0; h < 24; h += STEP) {
@@ -105,6 +111,7 @@ function bake(n, rest = false) {
         if (k === 'hike' && !like.hike) continue;
         if (k === 'exercise_run' && !like.run) continue;
         if (k === 'lunch_local' && k !== cur && need.h > .55) continue;
+        if (k === 'lunch_local' && !eatOut[h < 16 ? 0 : 1]) continue;
         const cont = k === cur;
         if (!cont && (used[k] || 0) >= A.n) continue;
         if (cont && curT >= A.max) continue;
@@ -112,6 +119,7 @@ function bake(n, rest = false) {
         for (const d of 'ehsf') u += Math.max(0, A.g[d]) * (1 - need[d]) * 6;
         u += { dog_walk: .5, exercise_run: .35, hike: .6, cafe_break: like.cafe ? .3 : 0, park_leisure: like.walk ? .25 : 0,
           errand_shop: (like.cook ? .25 : .05) + ERRAND_BASE, social_chat: like.social ? .2 : 0, home_rest: (h >= bed - 1.5 ? .4 : 0) + HOME_BASE }[k] || 0;
+        if (k === 'home_rest' && HOME_MEAL.some(([a, b]) => h >= a && h < b)) u += (1 - need.h) * 3;
         if (rest) u += ({ park_leisure: .2, social_chat: .2, hike: .3, cafe_break: .1, errand_shop: .1 }[k] || 0) * REST_BONUS;
         if (cont) u += curT < A.min ? 2 : .25;
         u += (r() - .5) * .16;
@@ -124,7 +132,7 @@ function bake(n, rest = false) {
     curT += STEP;
     const g = ACT[act]?.g || (act === 'work_focus' ? { e: -.012, h: 0, s: .02, f: 0 } : { e: 0, h: 0, s: .01, f: 0 });
     for (const d of 'ehsf') need[d] = Math.min(1, Math.max(0, need[d] + DECAY[d] + g[d] + (d === 'e' && h < wake ? .05 : 0)));
-    if (act === 'home_rest' && ((h >= 7 && h < 8.5) || (h >= 18.5 && h < 20))) need.h = Math.min(1, need.h + .3); // 집밥
+    if (act === 'home_rest' && HOME_MEAL.some(([a, b]) => h >= a && h < b)) need.h = Math.min(1, need.h + .3); // 집밥
     slots.push([h, act, why]);
   }
   // 같은 행동의 연속 칸을 블록으로 합친다.
