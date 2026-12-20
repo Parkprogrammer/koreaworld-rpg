@@ -1699,7 +1699,11 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
       if (!b.roadSegs) for (const r of prev.rs || []) r.sidewalkSurfaces = undefined;
     }
     if (defD) pDets++;
-    loaded.set(k, { key: k, tx: m.tx, tz: m.tz, m, lod, group, signMesh, ps, sf: false, pd: defD ? b.det : null, rs: b.roadSegs || prev?.rs || null, wu: 0 });
+    // The worker already measured these world bounds. Include deferred detail
+    // and unpooled shells, both of which can sample the local panorama.
+    const facades = [];
+    for (const pack of [b.wall, b.det, b.glass, b.shop]) if (pack) facades.push(pack.box);
+    loaded.set(k, { facades, key: k, tx: m.tx, tz: m.tz, m, lod, group, signMesh, ps, sf: false, pd: defD ? b.det : null, rs: b.roadSegs || prev?.rs || null, wu: 0 });
     visual.replace(loaded.get(k), prev, CHUNK_SIZE);
     collider.setChunk(k, lod === 'near' ? b.coll || [] : null, b.bounds); collider.setRoad(k, b.road, b.roadSegs);
     if (ARCH_ON) archSet(k, b.arch);
@@ -2082,7 +2086,8 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
   const p95 = () => { const n = Mn(P[9], 1024); return n ? +Array.from(cMsRing.subarray(0, n)).sort((a, b) => a - b)[Mn(n - 1, Mf(.95 * n))].toFixed(2) : 0; };
 
   return {
-    root, mats, hlod, lakeUniforms: lakeMat.uniforms, collider, terrainHeightAt: readH,
+    // Instanced archetypes keep their own bounds outside the tile shells.
+    facadeTiles: ARCH_ON ? null : loaded, root, mats, hlod, lakeUniforms: lakeMat.uniforms, collider, terrainHeightAt: readH,
     shopsAt: (tx, tz) => { const m = getMeta(tx, tz); return m ? fetchSigns(m[0], m[1], false) : Promise.resolve(null); }, // 청크의 실제 가게 목록 [x, z, 방향, 분류, 이름] (자동 생활 가게 고르기)
     archNear: (cam, normalNear) => archM?.cameraNear(cam, normalNear) ?? normalNear,
     arch: () => ({ chunks: archC.size, ...(archM?.stats() || { on: ARCH_ON }) }),

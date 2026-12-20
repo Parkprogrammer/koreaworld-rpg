@@ -176,19 +176,27 @@ void main(){
       float x=nx*signX;
       float base=clamp(-x/len,-1.,1.);
       float horizon=base;
+      float jitter=.55*fract(noise*7.3+float(slice+side)*.31);
       for(int i=0;i<steps;i++){
-        float phase=(float(i)+.32+.55*fract(noise*7.3+float(slice+side)*.31))/float(steps);
+        float phase=(float(i)+.32+jitter)/float(steps);
         float radius=max(.018,2.55*phase*phase);
         vec2 at=uv+signX*dir*projection*(.5*radius/-p.z);
         if(any(greaterThan(abs(at-.5),vec2(.5))))break;
         at=(floor(at*size)+.5)/size;
-        vec3 delta=positionAt(at,raw(at))-p;
+        // A subpixel step can land back on the receiver. Beyond three
+        // metres in depth neither horizon nor diffuse transfer can change.
+        if(all(equal(at,uv)))continue;
+        float neighbour=linearDepth(raw(at));
+        if(abs(neighbour+p.z)>=3.)continue;
+        vec3 delta=vec3((2.*at-1.)/projection,-1.)*neighbour-p;
         float r2=dot(delta,delta);
         if(r2<.00001 || r2>9.)continue;
         float inv=inversesqrt(r2);
-        float elevation=(dot(delta,eye)-bias)*inv;
-        float weight=1.-smoothstep(.09,3.24,r2);
-        horizon=max(horizon,mix(base,elevation,weight));
+        if(r2<3.24){
+          float elevation=(dot(delta,eye)-bias)*inv;
+          float weight=1.-smoothstep(.09,3.24,r2);
+          horizon=max(horizon,mix(base,elevation,weight));
+        }
 #ifdef COLOR_BOUNCE
         // Diffuse light from visible neighbours in the receiver hemisphere.
         // Limit isolated highlights before integrating nearby diffuse light.
@@ -206,8 +214,9 @@ void main(){
         }
 #endif
       }
-      openArc+=arc(acos(base),x,nz);
-      visibility+=arc(acos(clamp(horizon,-1.,1.)),x,nz);
+      float clearArc=arc(acos(base),x,nz);
+      openArc+=clearArc;
+      visibility+=horizon==base ? clearArc : arc(acos(clamp(horizon,-1.,1.)),x,nz);
     }
     dir=mat2(cos(turn),sin(turn),-sin(turn),cos(turn))*dir;
   }
@@ -272,20 +281,37 @@ vec3 aerialLight(float z,float openSky){
 #endif
 #ifdef COLOR_BOUNCE
 uniform sampler2D reflections;
+uniform bool sparse;
+// Each bilinear lookup covers a 2x2 block. The four blocks overlap
+// at the centre and cover every tap of the bilateral filter. Both
+// diffuse radiance and obscurance are nonnegative, so cannot cancel.
+bool emptyLight(vec2 cell, vec2 size){
+  vec4 sum=textureLod(obscurance,cell/size,0.)
+          +textureLod(obscurance,(cell+vec2(1.,0.))/size,0.)
+          +textureLod(obscurance,(cell+vec2(0.,1.))/size,0.)
+          +textureLod(obscurance,(cell+1.)/size,0.);
+  return all(equal(sum,vec4(0.)));
+}
 #endif
 void main() {
   vec4 color = texture2D(image, vUv);
   vec3 radiance=sceneLight(color.rgb);
   float rawDepth = texture2D(sceneDepth, vUv).x;
   float z = linearDepth(rawDepth);
-  if (z < rangeEnd) {
-    vec2 size = vec2(textureSize(obscurance, 0));
-    vec2 at = vUv * size;
+  vec2 size = vec2(textureSize(obscurance, 0));
+  vec2 at = vUv * size;
+  bool gather = z < rangeEnd;
+#ifdef COLOR_BOUNCE
+  float mask=1.-color.a;
+  // Skip the extra test on dense streets. In open areas a reflective
+  // surface still needs the full kernel even without diffuse light.
+  if(sparse && gather && mask<=.035) gather=!emptyLight(floor(at),size);
+#endif
+  if (gather) {
     vec2 fullSize = vec2(textureSize(sceneDepth, 0));
     float blocked = 0.;
 #ifdef COLOR_BOUNCE
     vec3 indirect=vec3(0.);
-    float mask=1.-color.a;
     vec4 ray=vec4(0.);
 #endif
     float weights = .001;
@@ -411,7 +437,8 @@ export function createStreetAO(T, renderer, camera, tracePass = { value: 0 }, ci
   }
   const half = new T.WebGLRenderTarget(1, 1, {
     ...(bounce && { type: T.HalfFloatType, count: 2 }),
-    depthBuffer: false, minFilter: T.NearestFilter, magFilter: T.NearestFilter,
+    depthBuffer: false, minFilter: bounce ? T.LinearFilter : T.NearestFilter,
+    magFilter: bounce ? T.LinearFilter : T.NearestFilter,
   });
   const clip = new T.Vector2(), projection = new T.Vector2(), gatherSize = new T.Vector2();
   function pass(fragmentShader, uniforms) {
@@ -422,7 +449,8 @@ export function createStreetAO(T, renderer, camera, tracePass = { value: 0 }, ci
     });
   }
   const ao = pass(occlusion, { samplePhase: { value:0 }, image: { value: scene.texture }, projection: { value: projection }, gatherSize: { value: gatherSize } });
-  const resolve = pass(composite, { image: { value: scene.texture }, obscurance: { value: half.texture },
+  const sparse = { value:false };
+  const resolve = pass(composite, { sparse, image: { value: scene.texture }, obscurance: { value: half.texture },
     ...(bounce && { reflections: { value: half.textures[1] } }) });
   const sunScreen = new T.Vector3(), hazeTint = new T.Vector3();
   resolve.uniforms.sunScreen = { value: sunScreen };
@@ -510,7 +538,7 @@ export function createStreetAO(T, renderer, camera, tracePass = { value: 0 }, ci
       const resized = scene.width !== width || scene.height !== height || cinematic !== !!glow;
       setCinematic(cinematic);
       scene.setSize(width, height);
-      lighting?.update();
+      sparse.value = lighting?.update() === true;
       if (cinematic && city?.coverAt && !meadow) meadow=createMeadow(T,camera,city);
       meadow?.update(cinematic && !city.env.cutaway);
       const reset = renderer.info.autoReset;

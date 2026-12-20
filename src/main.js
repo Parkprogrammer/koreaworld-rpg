@@ -81,7 +81,7 @@ try {
   initTerrainOverview(manifest.grid, overviewBuf);
   await step(UI.st[0], .5);
   const terrainOverview = buildTerrainOverview(scene);
-  hanRiver = buildHanRiverSystem(scene, manifest.origin);
+  hanRiver = buildHanRiverSystem(scene, manifest.origin, undefined, renderer);
   await step(UI.st[1], .6);
   streamer = createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroHitch, renderer.getContextAttributes().antialias);
   coll = streamer.collider;
@@ -857,7 +857,7 @@ function drawWorld() {
     loadingAO ||= import(/* @vite-ignore */ new URL('app-ext/street-ao.js', D.baseURI).href)
       .then(m => { createAO = m.createStreetAO; }).catch(e => console.warn('Street AO', e));
     if (createAO) {
-      streetAO ||= createAO(THREE, renderer, camera, tracePass, { scene, env, coverAt, heightAt:streamer.terrainHeightAt, coll, lake: streamer.lakeUniforms, cityLight, loadPbr, sunPosition: su.sunPosition, weather });
+      streetAO ||= createAO(THREE, renderer, camera, tracePass, { scene, env, facadeTiles:streamer.facadeTiles, coverAt, heightAt:streamer.terrainHeightAt, coll, lake: streamer.lakeUniforms, cityLight, loadPbr, sunPosition: su.sunPosition, weather });
       if (streetAO.render(zeroHitch.renderFrame)) return;
       streetAO.dispose();
       streetAO = createAO = null;

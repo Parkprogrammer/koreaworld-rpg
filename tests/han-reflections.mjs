@@ -172,6 +172,46 @@ for(let k=0;k<n;k++) {
 }
 han.dispose();
 assert.equal(scene.children.length,0);
+// A lost context invalidates the cached corners. Restore the exact target
+// or fall back to procedural noise when a float attachment fails.
+{
+  assert.equal(material.defines.RIVER_LATTICE,undefined);
+  const canvas=new EventTarget(), previous={};
+  let bound=previous, complete=true, draws=0, released=0;
+  const renderer={
+    domElement:canvas, extensions:{has:key=>key==='EXT_color_buffer_float'},
+    getRenderTarget:()=>bound, setRenderTarget:t=>{bound=t;},
+    getContext:()=>({FRAMEBUFFER_COMPLETE:1, checkFramebufferStatus:()=>+complete}),
+    render(mesh) {
+      assert.equal(mesh.material.fragmentShader,shader.lattice);
+      assert.deepEqual([bound.width,bound.height],[289,289]);
+      if(!draws) bound.addEventListener('dispose',()=>released++);
+      draws++;
+    },
+  };
+  const cached=buildHanRiverSystem(scene,origin,3.55,renderer);
+  const m=cached.group.getObjectByName('han-water').material;
+  assert.equal(m.defines.RIVER_LATTICE,1);
+  assert.equal(bound,previous);
+  for(let i=0;i<5;i++)cached.update(i,null,'noon');
+  assert.equal(draws,1);
+  const restore=()=>canvas.dispatchEvent(new Event('webglcontextrestored'));
+  restore();
+  assert.equal(draws,2);
+  complete=false;
+  restore();
+  assert.equal(m.defines.RIVER_LATTICE,undefined);
+  assert.equal(bound,previous);
+  assert.ok(released);
+  complete=true;
+  restore();
+  assert.equal(m.defines.RIVER_LATTICE,1);
+  const before=released;
+  cached.dispose();
+  assert.equal(released,before+1);
+  restore();
+  assert.equal(draws,3);
+}
 setHanWaterShader({ff:shader.ff});
 const fallback=buildHanRiverSystem(scene,origin);
 fallback.update(5,null,'night',true);

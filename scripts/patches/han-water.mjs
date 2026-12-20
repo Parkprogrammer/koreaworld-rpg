@@ -53,6 +53,15 @@ void main(){
   }
   gl_Position=projectionMatrix*viewMatrix*w;
 }`;
+// Bake the same four lattice corners on the rendering GPU. Keep interpolation
+// and analytic derivatives live so time, wind and footprint filtering agree.
+const corners=`
+vec4 corners(vec2 i){
+  vec4 j=mod(vec4(i,i+1.),289.);
+  return fract(sin(j.xzxz*127.1+j.yyww*311.7)*43758.5);
+}`;
+const lattice=corners+`
+void main(){gl_FragColor=corners(floor(gl_FragCoord.xy));}`;
 const common=`
 #define S smoothstep
 #define C(x) clamp(x,0.,1.)
@@ -64,9 +73,18 @@ ${riverRipples}
 uniform vec4 uA[NB],uB[NB];
 varying vec3 vW;
 varying float vU,vIndex;
+#ifdef RIVER_LATTICE
+uniform highp sampler2D uLattice;
+#else
+${corners}
+#endif
 vec3 vn(vec2 p){
   vec2 i=floor(p),f=fract(p),u=f*f*(3.-2.*f);
-  vec4 j=mod(vec4(i,i+1.),289.),h=fract(sin(j.xzxz*127.1+j.yyww*311.7)*43758.5);
+  #ifdef RIVER_LATTICE
+  vec4 h=texelFetch(uLattice,ivec2(mod(i,289.)),0);
+  #else
+  vec4 h=corners(i);
+  #endif
   float a=h.y-h.x,b=h.z-h.x,k=h.w-h.z-a;
   return vec3(h.x+a*u.x+(b+k*u.x)*u.y,6.*f*(1.-f)*vec2(a+k*u.y,b+k*u.x));
 }
@@ -384,6 +402,7 @@ export function hanWater(){
   const {landmarkDemY,heroLandmarks}=json('data/world-static.json');
   const {farShapes,meta}=json('data/landmarks-meta.json');
   const number=n=>n.toFixed(2);
+  const cluster=[];
   function block(id,index,tint){
     const record=meta.find(m=>m.id===id);
     const site=record.inline?record:heroLandmarks.find(m=>m.id===id);
@@ -393,6 +412,7 @@ export function hanWater(){
     const height=landmarkDemY[id]+(tall?(id==='63-building'?249.6:site.h):b+h)-3.55;
     assert.ok(height>150 && (tall||kind==='b'&&w>20&&d>20));
     const radius=tall?w*.94:Math.hypot(w,d)*.465;
+    if(id==='parc1'||id==='ifc-parc1')cluster.push([x,z,radius]);
     return 'skyline(col,vec4('+[x,z,radius,height].map(number).join(',')+'),vec3('+tint+'),view,slope,wave,glass);';
   }
   const west=[
@@ -400,7 +420,23 @@ export function hanWater(){
     block('parc1',0,'.94,.37,.32'),block('parc1',7,'.78,.39,.38'),
     ...[0,1,2].map(i=>block('ifc-parc1',i,'.27,.45,.64'))
   ],east=block('lotte-tower',0,'.48,.59,.78');
-  const city='if(glass>.001){if(vW.x<1600.&&vW.x> -8200.){'+west.join('')+'}else if(vW.x>6200.&&vW.x<15300.){'+east+'}}\n';
+  // A side-on ray cannot reach the five Yeouido towers outside their
+  // projected disk. Include both the edge feather and maximum lateral wave.
+  const centreOf=k=>cluster.reduce((sum,row)=>sum+row[k],0)/cluster.length;
+  const cx=centreOf(0),cz=centreOf(1);
+  const reach=Math.ceil(Math.max(...cluster.map(([x,z,r])=>Math.hypot(x-cx,z-cz)+r))
+                         +44.2*(1+1.6*Math.SQRT2)+1);
+  const city=`
+  if(glass>.001){
+    if(vW.x<1600.&&vW.x> -8200.){
+      ${west[0]}
+      vec2 offset=vec2(${number(cx)},${number(cz)})-vW.xz;
+      if(abs(dot(offset,vec2(view.y,-view.x)))<${reach}.){
+        ${west.slice(1).join('')}
+      }
+    }else if(vW.x>6200.&&vW.x<15300.){${east}}
+  }
+`;
   const island=heroLandmarks.find(m=>m.id==='sebit');
   const centre=[(island.lon-origin.lon)*origin.kx,(origin.lat-island.lat)*origin.kz].map(number);
   const lights=halls.map(([x,z,a,b,t,h])=>{
@@ -425,7 +461,7 @@ ${lights}
   const spans=bridge.replace('PIER_OFFSETS',offsets.join('\n        ')).replace('SKIP_PIERS',[11,13,18].map(atPier).join('||'))
                     .replace('WEST_PIERS',[8,9].map(atPier).join('||'))
                     .replace('WIDE_PIERS',atPier(4));
-  return {concrete, v:vertex, f:common+city+spans.replace('SEVIT',sevit).replace('NODEUL_X','('+number(nodeul)+')'), beam:[beamVertex,beamFragment]};
+  return {concrete, lattice, v:vertex, f:common+city+spans.replace('SEVIT',sevit).replace('NODEUL_X','('+number(nodeul)+')'), beam:[beamVertex,beamFragment]};
 }
 if(process.argv[1] && pathToFileURL(process.argv[1]).href===import.meta.url){
   const url=new URL('../../public/data/streamer-shaders.json',import.meta.url);

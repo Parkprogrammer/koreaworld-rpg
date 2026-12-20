@@ -94,3 +94,32 @@ start().dispose();
 await new Promise(setImmediate);
 assert.equal(textures.size,0,'late image loads are released');
 console.log('[PASS] Linear HDR, atlas dimensions, view axes, atomic panorama, camera cuts, cutaway and disposal');
+
+// Empty water, a pending tile's old facade, and a newly visible shop.
+{
+  env.cutaway=false;
+  camera.position.set(0,0,0);
+  const tile={facades:[[100,0,100,120,12,115]]};
+  const effect=createCityLight(T,renderer,camera,{scene,env,cityLight:u,loadPbr,facadeTiles:new Map([[1,tile]])});
+  const before=frames.length;
+  assert.equal(effect.update(0),true);
+  assert.equal(frames.length,before);
+  tile.back={facades:[[-2,0,1,3,4,6]]};
+  assert.ok(!effect.update(50));
+  assert.equal(frames.length,before+1);
+  tile.back=null;
+  effect.update(100);
+  assert.equal(frames.length,before+1);
+  camera.position.set(50,0,50);
+  for(const t of [150,200,250]) effect.update(t);
+  assert.equal(u.uBlockMix.value,0);
+  effect.update(300);
+  assert.equal(u.uBlockMix.value,1);
+  camera.position.y=150;
+  effect.update(350);
+  assert.equal(u.uBlockMix.value,0);
+  assert.equal(frames.length,before+5);
+  effect.dispose();
+  await new Promise(setImmediate);
+  assert.equal(textures.size,0);
+}

@@ -1,6 +1,7 @@
 // 한강 본류 실시간 물결 셰이더 + 서울 한강 교량 27개 실형상 3D (주간 3, 노을/야간 5 Draw Calls)
 // 교량 야간 경관 라인 조명(1 call, 주간 숨김) + 수면 교량 조명 반사 띠,노을 윤슬 강화(셰이더, 0 call)
 // [SENTINEL-10] public/data/han-river.json 지형 접합 프로파일 스윕, [Push8] 27개 교량 고유 공학 구조(주탑,아치,트러스,복층,분수,차선)
+import { FloatType } from 'three';
 import * as THREE from './three-ns.js';
 import { dropCpu } from './zero-hitch.js';
 import { jamsilSide, jamsilEntryDrop, bridgeSurfaceAt, inTurnGap, turnGaps, offsetAt, HAN_BRIDGE_PROFILES, deckYAt, setHanBridgePacked, HAN_RIVER_URL } from './han-geo.js';
@@ -140,7 +141,47 @@ export function fountainOn(now, hour, wet) {
   for (const t of [720, 1170, 1200, 1230, 1260, m > 5 && m < 10 ? 1290 : -99]) if (mn >= t && mn < t + 20) return 1;
   return 0;
 }
-export function buildHanRiverSystem(scene, origin, waterY = 3.55) {
+// 289^2 RGBA32F texels, once per context. Keep the procedural path on
+// devices without a renderable float attachment.
+function cacheLattice(renderer, water, fragmentShader) {
+  if (!fragmentShader || !renderer?.extensions.has('EXT_color_buffer_float')) return;
+  const target = new THREE.WebGLRenderTarget(289, 289, {
+    depthBuffer: false, type: FloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter,
+  });
+  function bake() {
+    const previous = renderer.getRenderTarget(), gl = renderer.getContext();
+    const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+      vertexShader: 'void main(){gl_Position=vec4(position.xy,0.,1.);}',
+      fragmentShader, depthTest: false, depthWrite: false, toneMapped: false,
+    }));
+    quad.frustumCulled = false;
+    try {
+      renderer.setRenderTarget(target);
+      if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) {
+        delete water.defines.RIVER_LATTICE;
+        water.needsUpdate = true;
+        target.dispose();
+        return;
+      }
+      renderer.render(quad, new THREE.OrthographicCamera());
+      water.uniforms.uLattice = {value:target.texture};
+      water.defines.RIVER_LATTICE = 1;
+      water.needsUpdate = true;
+    } finally {
+      renderer.setRenderTarget(previous);
+      quad.geometry.dispose();
+      quad.material.dispose();
+    }
+  }
+  bake();
+  renderer.domElement.addEventListener('webglcontextrestored', bake);
+  water.addEventListener('dispose', () => {
+    renderer.domElement.removeEventListener('webglcontextrestored', bake);
+    target.dispose();
+  });
+}
+
+export function buildHanRiverSystem(scene, origin, waterY = 3.55, renderer) {
   const group = new THREE.Group(); group.name = 'han-river-system';
   const beams = _hanWater?.beam;
   const brA = [], brB = [], brC = [], isRail = i => (1 << i) & 0x100442;
@@ -180,6 +221,7 @@ export function buildHanRiverSystem(scene, origin, waterY = 3.55) {
     fragmentShader: _hanWater?.f ? waveHan(_hanWater.f) : 'void main(){gl_FragColor=vec4(.18,.38,.52,.94);}',
     transparent: true, depthWrite: false,
   });
+  cacheLattice(renderer, waterMat, _hanWater?.lattice);
   const riverMesh = new THREE.Mesh(mkGeo(rPos, rIdx, 0, 0, rUv), waterMat); riverMesh.renderOrder = 1; riverMesh.name = 'han-water'; group.add(riverMesh);
 
   const C = 0x9ea4ac, CD = 0x7c828b, WD = 0x5d646d, W = 0xe0e6ee, ST = 0x52728a, DK = 0x484f58, GD = 0xd9a844;

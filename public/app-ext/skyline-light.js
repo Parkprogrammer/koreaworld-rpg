@@ -37,9 +37,23 @@ function measuredDay(T, map) {
   };
 }
 
+// The pane shader fades to zero at 36 m. Start a complete capture early
+// and allow the previous panorama to lag by the 20 m camera cut distance.
+// A pending tile may still have its predecessor on screen.
+function needsPanorama(tiles, {x,y,z}) {
+  for (const tile of tiles.values()) {
+    for (let t=tile; t; t=t.back) {
+      for (const b of t.facades) {
+        if (!b || (x>=b[0]-60 && x<=b[3]+60 && y>=b[1]-60 && y<=b[4]+60 && z>=b[2]-60 && z<=b[5]+60)) return true;
+      }
+    }
+  }
+  return false;
+}
+
 // Four 90 degree perspective views for upright glazing. Render one face
 // per update, never expose a partial panorama or sample the active target.
-export function createCityLight(T, renderer, camera, {scene, env, cityLight: u, loadPbr}) {
+export function createCityLight(T, renderer, camera, {scene, env, cityLight: u, loadPbr, facadeTiles}) {
   const view = new T.PerspectiveCamera(90,1,1.15,165);
   const origin = new T.Vector3();
   let size = 256;
@@ -84,6 +98,11 @@ export function createCityLight(T, renderer, camera, {scene, env, cityLight: u, 
       if (env.cutaway) return;
     }
     if (now<due) return;
+    if (facadeTiles && !needsPanorama(facadeTiles,pos)) {
+      face=0;
+      u.uBlockMix.value=0;
+      return true; // Also a candidate for sparse light filtering.
+    }
     if (face===0) origin.copy(pos);
     view.position.copy(origin);
     // local -Z points along +X, -X, +Z and -Z in that order.

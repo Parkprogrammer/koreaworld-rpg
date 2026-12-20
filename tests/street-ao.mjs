@@ -64,7 +64,8 @@ for(let i=1;i<=255;i++){
   last = v;
 }
 assert.ok(last > .95);
-assert.match(ao.fragmentShader, /openArc.*arc\(acos\(base\)/);
+assert.match(ao.fragmentShader, /clearArc=.*arc\(acos\(base\)/);
+assert.match(ao.fragmentShader, /openArc\+=clearArc/);
 assert.match(ao.fragmentShader, /visibility.*arc\(acos\(clamp\(horizon/);
 assert.equal(bound, null);
 assert.equal(renderer.info.autoReset, true);
