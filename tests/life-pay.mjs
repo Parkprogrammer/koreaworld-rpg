@@ -93,3 +93,8 @@ for (let i = 1; i <= 3600; i++) accrue(tiny, 9 + i / 3600, 2);
 assert.ok(Math.abs(tiny.hrs - 1) < 1e-6, 'ordinary one-second ticks keep earning');
 newWageDay(ls); assert.equal(paidIv(slot, ls).length, 0, 'a new game day clears the ledger');
 console.log(`[PASS] life-pay: 6 h service shift ${shift.won.toLocaleString()} won (${hourly(server).toLocaleString()}/h), office ${hourly(office).toLocaleString()}/h, chat 0, cafe -${cafe}, lunch -${lunch}, errand -${errand}, payday advance deducted, leave pays the citizen, repeat pays only unpaid hours`);
+// 최저임금은 한국 날짜로 바뀜: 2026-12-31 10,320원, 2027-01-01 0시(한국) 10,700원
+{ const { minWageAt } = await import('../public/npc/life-pay.js');
+  assert.equal(minWageAt(Date.parse('2026-12-31T23:59:00+09:00')), 10320); assert.equal(minWageAt(Date.parse('2027-01-01T00:00:00+09:00')), 10700);
+  const LAW = (await import('../public/economy/econ-core.js')).LAW; assert.equal(LAW.find(l => l.date === '2027-01-01').patch.minWage, 10700);
+  console.log('min wage by date OK'); }
