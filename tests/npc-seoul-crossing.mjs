@@ -1139,7 +1139,9 @@ if (alley || survey) {
     globalThis.__game.hour=13.99;
     step();
     const adult=npc.citizens.find(n=>n.age>=20);
-    const speaker={...npc.active[0],arch:npc.crowd[0].arch,npc:adult,x,y:coll.sidewalkAt(x,z),z,
+    // A new speaker must not inherit another pedestrian's greeting,
+    // conversation or signal wait from the preceding street simulation.
+    const speaker={arch:npc.crowd[0].arch,npc:adult,x,y:coll.sidewalkAt(x,z),z,
       vi:0,pts:[x,z],d:1,hs:1,hs0:7,spd:1.2,p:0,yaw:0,hM:1.68,hl:0,wt:0,_escort:false,cmp:null,activity:'park_leisure'};
     npc.active.length=0; npc.active.push(speaker);
     let credited=0;
