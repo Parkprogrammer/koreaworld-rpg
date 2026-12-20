@@ -62,7 +62,7 @@ function uiScope(files) {
 const shared = new Map(Object.entries({
   'public/npc/npc.js': ['npc-sim', 'npc-daily-life', 'npc-spawn-identity', 'npc-seoul-crossing', 'citizen-drawer'],
   'tests/helpers/real-chunks.mjs': ['real-chunks-cache', 'station-artium', 'traffic-fork-clearance'],
-  'src/streamer.js': ['stream-collision-grid', 'stream-shell-prepare', 'zero-hitch-skip'],
+  'src/streamer.js': ['stream-collision-grid', 'stream-shell-prepare', 'zero-hitch-skip', 'seoul-stream-water'],
   'src/chunk-worker.js': ['worker-geometry-check', 'worker-commercial-trim'],
   'src/worker-tables.js': ['worker-geometry-check', 'worker-commercial-trim'],
   'src/chunk-format.js': ['data-contracts', 'worker-geometry-check'],
@@ -93,6 +93,7 @@ const owners = [
   // Streamed map pages and baked landmark models are addressed by
   // short pack names or hashes in the northern atlas.
   [/^(?:public\/north\/|scripts\/north\/|public\/app-ext\/north-world\.js)/, ['north-map']],
+  [/^(?:tools\/pc|apps\/unreal)\//, ['pc-compat']],
   [/^tests\/helpers\/taxi-queue\.mjs$/, ['regional-taxi-stands', 'regional-ktx-taxi-queue']],
   [/^public\/racing\//, ['kr-racing-walking-realism']],
   [/^public\/mobile\//, ['citizen-drawer', 'mobile-shop-choice']],
