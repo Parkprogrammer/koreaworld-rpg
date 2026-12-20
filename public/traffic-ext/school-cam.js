@@ -35,8 +35,10 @@ export function edgeHere(ctx, x, z) {
 //   횡단보도: 신호 반폭 + 5 m)에 차를 세우고 20 m 넘게 떨어져 있으면, 신고가 1분 간격 사진 2장으로 들어오는 데 PARK.wait초 걸린다고 보고(추정)
 //   한 번 과태료(승용, 도로교통법 시행령 별표 6, 행정안전부 2023-08 주민신고제 1분 통일): 어린이보호구역 8~20시 12만, 그 밖 4만 원. 사전 납부 20 % 감경.
 //   소화전, 인도는 자리 자료가 없어 뺌. 일반 길가 주차(고정 CCTV, 단속 요원)는 놀이에서 차를 아무 데나 내리므로 넣지 않음(단순화)
-export const PARK = { wait: 300, away: 20, bus: 10, corner: 5, sz: 120000, gen: 40000, moved: 1 };
-export const PARK_MSG = { sz: '🚫 어린이보호구역에 세운 차가 주민신고로 단속됐어요. 과태료 {w}원', bus: '🚫 버스정류소 앞에 세운 차가 주민신고로 단속됐어요. 과태료 {w}원', cross: '🚫 교차로 모퉁이, 횡단보도에 세운 차가 주민신고로 단속됐어요. 과태료 {w}원', spend: '주정차 위반 과태료' };
+//   전기차 충전구역(지방 충전소 칸, traffic-ext/fuel-stations.js evNear PARK.ev m 안): 일반차를 세우면, 전기차라도 급속 1시간을 넘기면 과태료 10만 원
+//   (환경친화적 자동차법, 서울시 미디어허브 2025 안내). 전기차 1시간은 세워 둔 시간(떨어져 있지 않아도) 기준
+export const PARK = { wait: 300, away: 20, bus: 10, corner: 5, sz: 120000, gen: 40000, moved: 1, ev: 5, evFine: 100000, evHour: 3600 };
+export const PARK_MSG = { sz: '🚫 어린이보호구역에 세운 차가 주민신고로 단속됐어요. 과태료 {w}원', bus: '🚫 버스정류소 앞에 세운 차가 주민신고로 단속됐어요. 과태료 {w}원', cross: '🚫 교차로 모퉁이, 횡단보도에 세운 차가 주민신고로 단속됐어요. 과태료 {w}원', evBay: '🔌 전기차 충전구역에 일반차를 세워 과태료 {w}원이 나왔어요', evLong: '🔌 급속충전 구역에 1시간 넘게 세워 둬 과태료 {w}원이 나왔어요', spend: '주정차 위반 과태료' };
 /** 차가 선 자리의 주민신고 구역: 'sz' | 'bus' | 'cross' | null. G는 교통 그래프(busStops [{x, z}], lights [[x, z, ..., 폭]]) */
 export function parkZone(ctx, G, x, z) {
   const e = edgeHere(ctx, x, z); if (!e) return null;
@@ -59,12 +61,20 @@ export function createSchoolCam() {
     const c = globalThis.__game?.st?.car, mode = globalThis.__game?.st?.mode;
     if (ctx?.drive?.() || !c?.pos || mode !== 'walk' || SCAM_EXEMPT.has(c.vid)) { if (ctx?.drive?.()) pk = null; return; }
     const cx = c.pos.x, cz = c.pos.z;
-    if (!pk || Math.hypot(cx - pk.x, cz - pk.z) > PARK.moved) pk = { x: cx, z: cz, t: 0, done: false };
-    if (pk.done || Math.hypot(x - cx, z - cz) < PARK.away) return;
+    if (!pk || Math.hypot(cx - pk.x, cz - pk.z) > PARK.moved) pk = { x: cx, z: cz, t: 0, all: 0, done: false, bay: !!globalThis.__game?.fuelStationsOsm?.evNear?.(cx, cz, PARK.ev) };
+    if (pk.done) return;
+    if (pk.bay && c.ev && (pk.all += span) >= PARK.evHour) { pk.done = true; return fineMsg('evLong', PARK.evFine, ctx); }
+    if (Math.hypot(x - cx, z - cz) < PARK.away) return;
     if ((pk.t += span) < PARK.wait) return;
-    pk.done = true; const k = parkZone(ctx, globalThis.__game?.traffic?.graph, cx, cz); stats.parkChecks = (stats.parkChecks || 0) + 1; if (!k) return;
-    const w = parkFine(k, h), tr = s => globalThis.__i18n?.tr?.(s) ?? s; stats.parked = (stats.parked || 0) + 1; stats.won += w;
-    pay(w, tr(PARK_MSG[k]).replace('{w}', w.toLocaleString()), ctx, '🚫', PARK_MSG.spend);
+    stats.parkChecks = (stats.parkChecks || 0) + 1;
+    if (pk.bay && !c.ev) { pk.done = true; return fineMsg('evBay', PARK.evFine, ctx); }
+    if (pk.bay) return; // 전기차는 1시간까지 충전구역에 세워도 됨
+    pk.done = true; const k = parkZone(ctx, globalThis.__game?.traffic?.graph, cx, cz); if (!k) return;
+    fineMsg(k, parkFine(k, h), ctx);
+  }
+  function fineMsg(k, w, ctx) {
+    const tr = s => globalThis.__i18n?.tr?.(s) ?? s; stats.parked = (stats.parked || 0) + 1; stats.won += w;
+    pay(w, tr(PARK_MSG[k]).replace('{w}', w.toLocaleString()), ctx, k.startsWith('ev') ? '🔌' : '🚫', PARK_MSG.spend);
   }
   return {
     stats,

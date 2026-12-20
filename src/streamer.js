@@ -347,9 +347,7 @@ function extractSeoulLakes(H, CV, n, halo, stp, cell, bX, bZ, edgeY, lyg) {
   return { pos: new Float32Array(lPos), idx: new Uint32Array(lIdx), bs: [cx, cy, cz, r2 ** .5] };
 }
 
-// [STREAM-BANKS] 소하천 수면: 물 정점(cover 3, 호수,한강 제외)에 whOf 높이 + 0.25 m 수면 삼각형을 호수 메시에 합쳐 그린다(추가 Draw Call 0~1).
-// 둑 높이는 scripts/smooth-stream-banks.mjs가 가장자리 거리로 미리 다듬어 두었으므로 수면과 지형의 교선(물가선)이 격자 계단 대신 매끈하다.
-// 물 정점 색은 둑 지면을 어둡게(젖은 바닥) 칠해 지형 셰이더의 파란 물 판정이 계단 모양으로 번지지 않게 한다.
+// [STREAM-BANKS] 소하천은 기존 호수 메시와 합치고 물 아래 바닥은 젖은 둑 색으로 그린다.
 const STREAM_DY = .25;
 let _hanS = null;
 function hanSegs() {
@@ -414,22 +412,68 @@ function streamWaterMask(CV, lyg, n, halo, stp, cell, bX, bZ, H) {
   return cnt ? m : null;
 }
 const streamBankCv = (CV, q, n) => { for (const o of [-1, 1, -n, n, -n - 1, -n + 1, n - 1, n + 1]) { const c = CV[q + o]; if (c !== undefined && c != 3) return c; } return 0; };
-// 물가 쪽 꼭짓점(물 아닌 칸)은 그 땅보다 15 cm 아래까지만: 예전엔 물 높이 평균으로 평평히 뻗어 물보다 낮은 둑길,횡단보도를 10 m 띠로 덮었다 (대림역 도림천, 2026-12-12)
-function buildStreamWater(H, CV, sw, n, halo, stp, cell, bX, bZ) {
-  // 둑 위 DEM 때문에 물 칸이 옆 땅보다 높으면 물판이 잔디 위에 떠 네모 타일처럼 보인다(양재천 둔치): 물높이를 옆 땅보다 높지 않게
-  const tY = q => whOf(CV, H, q), pos = [], idx = [], vm = new Map(), wy = q => [1, -1, n, -n].reduce((y, o) => sw[q + o] === 0 ? Mn(y, tY(q + o) + .05) : y, tY(q) + STREAM_DY);
+// Draw the same diagonals as the ground. One height per grid point keeps the
+// shoreline continuous across faces and the shared halo keeps tile edges equal.
+function buildStreamWater(H, CV, sw, bed, n, halo, stp, cell, bX, bZ) {
+  const pos = [], idx = [], vm = new Uint16Array(n * n);
+  const kernel = [1, 5, 8, 5, 1];
+  const vertex = q => {
+    if (vm[q]) return vm[q] - 1;
+    const wet = sw[q] === 1, x = q % n, z = Mf(q / n);
+    // Smooth the 10 m mask over the shared two-cell halo. Keep the sign
+    // even on one-cell channels. Never cover a path on a low bank.
+    let weight = 0, sum = 0, dx = 0, dz = 0, bank = Infinity;
+    for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) {
+      const p = q + j * n + i;
+      if (sw[p] === 1) {
+        const w = kernel[i + 2] * kernel[j + 2];
+        sum += whOf(CV, H, p) * w;
+        weight += w; dx += i * w; dz += j * w;
+      } else if (i * i + j * j <= 2) bank = Mn(bank, H[p]);
+    }
+    // Use both coverage and its first moment. A thin centreline and a bank
+    // can have the same coverage, but only the bank is strongly one-sided.
+    const shift = Mh(dx, dz), y = whOf(CV, H, q);
+    // Estimated signed depths in metres, fitted to narrow skew channels.
+    const depth = wet ? (weight - .5 * shift) / 180 - .78 : (weight - .75 * shift) / 114 - .53;
+    const mean = sum / weight + STREAM_DY;
+    // A low outlier on a steep hillside must not cut a deep pit under
+    // the walking surface. Limit the estimated drop to one metre.
+    const level = wet ? Mx(y - 1, Mn(mean, bank - .15, y + STREAM_DY)) : Mn(mean + .7, y + Mn(-.15, depth));
+    // The DEM can include the bridge or embankment. Lower only the visual
+    // bed under water, never the shared DEM used by roads and collision.
+    if (wet) bed[q] = level - Mx(.15, Mn(.75, depth));
+    vm[q] = pos.length / 3 + 1;
+    pos.push(bX + (x - halo) * cell, level, bZ + (z - halo) * cell);
+    return vm[q] - 1;
+  };
+  const ground = q => sw[q] === 1 ? bed[q] : sw[q] === 2 ? Mn(H[q], 3.2) : whOf(CV, H, q);
+  // Work in the ground's diagonal order (a,d). If it cuts across a
+  // corner, split that edge at its midpoint. Interpolate depth along
+  // the bank instead. Keep the original faces on steep outliers, where
+  // following the bank would introduce a spike in the water surface.
+  const quad = (a, b, c, d) => {
+    const A = sw[a] === 1, B = sw[b] === 1, C = sw[c] === 1, D = sw[d] === 1;
+    if (B === C && (A !== D || (B && !A))) {
+      const u = vertex(b), v = vertex(c);
+      const left = A || B ? vertex(a) : -1, right = D || B ? vertex(d) : -1;
+      const delta = (ground(a) + ground(d) - ground(b) - ground(c)) * .5;
+      if (Math.abs(delta) <= 1) {
+        const m = pos.length / 3;
+        for (let i = 0; i < 3; i++) pos.push((pos[3 * u + i] + pos[3 * v + i]) * .5 + (i === 1 ? delta : 0));
+        if (left >= 0) idx.push(left, v, m, left, m, u);
+        if (right >= 0) idx.push(u, m, right, m, v, right);
+        return;
+      }
+    }
+    if (A || C || D) idx.push(vertex(a), vertex(c), vertex(d));
+    if (A || B || D) idx.push(vertex(a), vertex(d), vertex(b));
+  };
   for (let j = 0; j < stp; j++) for (let i = 0; i < stp; i++) {
-    const q00 = (j + halo) * n + i + halo, qs = [q00, q00 + 1, q00 + n, q00 + n + 1];
-    let s = 0, c = 0;
-    for (const q of qs) if (sw[q]) { s += wy(q); c++; }
-    if (!c) continue;
-    const yl = s / c, vi = qs.map((q, e) => {
-      const key = sw[q] ? q : -(q * 4 + e) - 1;
-      let v = vm.get(key);
-      if (v === undefined) { v = pos.length / 3; vm.set(key, v); pos.push(bX + (i + (e & 1)) * cell, sw[q] ? wy(q) : Mn(yl, whOf(CV, H, q) - .15), bZ + (j + (e >> 1)) * cell); }
-      return v;
-    });
-    idx.push(vi[0], vi[2], vi[1], vi[1], vi[2], vi[3]);
+    const a = (j + halo) * n + i + halo, b = a + 1, c = a + n, d = c + 1;
+    if (!((sw[a] | sw[b] | sw[c] | sw[d]) & 1)) continue;
+    if (quadFlip(H, CV, a, n)) quad(a, b, c, d);
+    else quad(b, d, a, c);
   }
   return idx.length ? { pos, idx } : null;
 }
@@ -462,14 +506,16 @@ export async function buildTerrainTileMesh(buf, imm, isSeoul = false, edgeY = nu
   const lyg = isSeoul ? new Float32Array(n * n).fill(-1e9) : null;
   const lk = isSeoul ? extractSeoulLakes(H, CV, n, halo, stp, cell, bX, bZ, edgeY, lyg) : null;
   const sw = isSeoul ? streamWaterMask(CV, lyg, n, halo, stp, cell, bX, bZ, H) : null;
-  const lake = sw ? mergeWaterPk(lk, buildStreamWater(H, CV, sw.map(v => v & 1), n, halo, stp, cell, bX, bZ)) : lk;
+  // Reuse the lake scratch grid for stream beds after classification.
+  const lake = sw ? mergeWaterPk(lk, buildStreamWater(H, CV, sw, lyg, n, halo, stp, cell, bX, bZ)) : lk;
   const pos = new Float32Array(v3), norm = new Float32Array(v3), col = new Float32Array(v3), gc = [0, 0, 0];
+  // Sample normals from the uncarved DEM so both sides of a seam see the same halo.
   const yq = q => sw?.[q] == 2 ? Mn(H[q], 3.2) : whOf(CV, H, q), hc = (x, y) => yq(Mx(0, Mn(n - 1, y)) * n + Mx(0, Mn(n - 1, x)));
   let k = 0, x0 = 1e9, y0 = 1e9, z0 = 1e9, x1 = -1e9, y1 = -1e9, z1 = -1e9;
   for (let j = 0; j <= stp; j++) {
     const lj = j + halo, z = bZ + j * cell, gj = Mr(z / cell);
     for (let i = 0; i <= stp; i++, k += 3) {
-      const li = i + halo, x = bX + i * cell, q = lj * n + li, y = yq(q);
+      const li = i + halo, x = bX + i * cell, q = lj * n + li, y = sw?.[q] == 1 ? lyg[q] : yq(q);
       pos[k] = x; pos[k + 1] = y; pos[k + 2] = z;
       x0 = Mn(x0, x); x1 = Mx(x1, x); y0 = Mn(y0, y); y1 = Mx(y1, y); z0 = Mn(z0, z); z1 = Mx(z1, z);
       const dx = (hc(li + 1, lj) - hc(li - 1, lj)) / (2 * cell), dz = (hc(li, lj + 1) - hc(li, lj - 1)) / (2 * cell), inv = 1 / Mh(-dx, 1, -dz);

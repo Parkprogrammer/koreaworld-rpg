@@ -15,6 +15,16 @@ const { busEtaMin, crowdDayMul, cultureDay, eventMul, dayType, hoursFor, inCore,
 // 차에 맞는 연료(J.fuelPrice.kind: 1톤 탑차 경유, 택시 LPG, 나머지 휘발유)와 그 시도 평균값
 // 셀프 주유소(J.fuelPrice.self): 이름에 셀프가 있거나 이름 해시가 share 안이면 셀프(평균 - gap x (1 - share)), 아니면 직원 주유(평균 + gap x share). LPG는 직원만
 export const selfStation = (S, name) => { if (/셀프/.test(name || '')) return true; let h = 2166136261; for (const c of String(name || '')) h = Math.imul(h ^ c.codePointAt(0), 16777619); h ^= h >>> 16; h = Math.imul(h, 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); return ((h ^ h >>> 16) >>> 0) / 4294967296 < S.share; };
+// 고속도로 휴게소 주차장(props/rest-areas.js scene.userData.restLots: 틀 o, u, n, 승용 칸 nA + 20부터)에도 급속충전기: 휴게소마다 있음(한국도로공사, 추정 배치).
+//   주차장 가운데에서 반폭 + 10 m(적어도 25 m) 안이면 4칸 지붕형(100 kW)으로 본다
+export const restEv = (lots, x, z) => {
+  let b = null;
+  for (const L of lots?.values?.() || []) {
+    const u = (L.lu0 + L.lu1) / 2, n = L.nA + 15, cx = L.ox + L.ux * u + L.nx * n, cz = L.oz + L.uz * u + L.nz * n, d = Math.hypot(cx - x, cz - z);
+    if (d < Math.max(25, (L.lu1 - L.lu0) / 2 + 10) && (!b || d < b.d)) b = { x: cx, z: cz, d, bays: 3, rest: true };
+  }
+  return b;
+};
 export const fuelOf = (FP, vid, sido, name) => {
   const k = FP.kind?.[vid] ?? 'gas', t = k === 'gas' ? { all: FP.gas, region: FP.region } : FP[k], p = t.region?.[sido] ?? t.all, S = FP.self;
   if (!S || name == null || !S.kinds.includes(k)) return { k, p, self: false };
@@ -229,9 +239,9 @@ export async function createCityInteract(g) {
   // 전기차를 몰고 충전소(traffic-ext/fuel-stations.js 지방 OSM 충전 칸) 12 m 안: 급속충전(J.evCharge, 배터리는 app-ext/fleet.js BATT)
   const evNear = (x, z, out) => {
     const c = st.car, E = J.evCharge; if (!E || !c?.ev) return;
-    const b = globalThis.__game?.fuelStationsOsm?.evNear?.(x, z, 12); if (!b) return;
+    const b = globalThis.__game?.fuelStationsOsm?.evNear?.(x, z, 12) || restEv(g.scene?.userData?.restLots, x, z); if (!b) return;
     const { kW, p } = b.bays >= 3 ? E.fast : E.std;
-    out.push({ kind: 'ev', x: b.x, z: b.z, d: b.d, r: 12, icon: '🔌', name: T.evName, label: fmt(T.evAt, { kw: kW }), run: () => evCharge(kW, p) });
+    out.push({ kind: 'ev', x: b.x, z: b.z, d: b.d, r: b.rest ? b.d + 1 : 12, icon: '🔌', name: T.evName, label: fmt(T.evAt, { kw: kW }), run: () => evCharge(kW, p) });
   };
   const evCharge = (kW, p, fast = 0.8) => {
     const c = st.car, cap = c?.cap ?? 80, b = Number.isFinite(c?.batt) ? c.batt : cap * fast, need = cap * fast - b, B = Math.round(fast * 100);
