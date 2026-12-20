@@ -140,9 +140,9 @@ Search for `bicycle rental` or `bicycle parking` to visit the three sites around
 
 Search for `Wonsan sea walk` and cross the first bridge. A seated angler in a pale cap faces the water on the right. Another stands about 200 m along the wall toward Jangdok Lighthouse. Visit from 06:30 to just before 18:30, outside rain, snow and storms. The float dips and the rod tip flexes as the angler lifts the pole. Reduced motion keeps this still.
 
-부두의 네 돌출부는 [지도와 해안 사진](NORTH_PHOTOS.md#wonsan-fishing)을 참고했다. 등대로 이어지는 두 다리와 그 사이의 콘크리트 길을 걸을 수 있다. 두 사람의 위치와 장비, 옷, 동작과 등장 시각은 연출했다. 낚시 게임이나 어획량 통계는 없다. 인물 파일은 해당 위치에 95m 이내로 접근할 때만 요청하고, 멀어지면 모델과 충돌 영역을 없앤다.
+부두의 네 돌출부는 [지도와 해안 사진](NORTH_PHOTOS.md#wonsan-fishing)을 참고했다. 등대로 이어지는 두 다리와 그 사이의 콘크리트 길을 걸을 수 있다. 두 사람의 위치와 장비, 옷, 동작과 등장 시각은 연출했다. 낚시 게임이나 어획량 통계는 없다. 두 사람은 파일 하나를 공유한다. 95m 이내에 접근할 때 처음 받고, 각 사람과 126m를 넘게 떨어지면 그 사람의 모델과 충돌 영역을 없앤다. 산책로 중심에서 500m를 벗어나면 공통 데이터도 비운다.
 
-The two bridges and the concrete walk between them are traversable. The four projecting bays follow the [map and coastal photographs](NORTH_PHOTOS.md#wonsan-fishing). Both figures, their spots, clothes, equipment, movements and schedules are illustrative. The scene has no playable fishing or catch statistics. Only an approach within 95 m can request the people. Walking away releases their models and collision areas.
+The two bridges and the concrete walk between them are traversable. The four projecting bays follow the [map and coastal photographs](NORTH_PHOTOS.md#wonsan-fishing). Both figures, their spots, clothes, equipment, movements and schedules are illustrative. The scene has no playable fishing or catch statistics. Both figures share a single file fetched within 95 m of either spot. Each model and its collision areas are released beyond 126 m. The shared bytes are dropped beyond 500 m from the centre of the walk.
 
 ### 비무장지대 둘러보기 / The demilitarized zone
 

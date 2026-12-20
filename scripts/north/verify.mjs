@@ -573,6 +573,29 @@ for (const id of ['kaesimTemple','namdae','station','square','walkway','wonsan',
     displayHour=12;
     local.update({x,z},positions,collider);
     assert(person.visible);
+
+    // Moving 200 m releases each mesh independently. Both should read the
+    // same file until we leave the waterfront, even on a return walk.
+    const casts=()=>requests.filter(k=>k==='north/shore-fishing.bin').length;
+    async function approach(i){
+      const spot=land.pierSpots[i],q={x:p.x+spot.x-3,z:p.z+spot.z};
+      const target=i?'KP standing angler':name;
+      for(let j=0;j<80&&!scene.getObjectByName(target)?.visible;j++){
+        local.update(q,positions,collider);
+        await new Promise(done=>setTimeout(done,10));
+      }
+      assert(scene.getObjectByName(target)?.visible);
+      assert(!scene.getObjectByName(i?name:'KP standing angler'));
+    }
+    await approach(1);
+    testDeck(false);
+    await approach(0);
+    testDeck(true);
+    assert.equal(casts(),1);
+    local.update({x:p.x+550,z:p.z},positions,collider);
+    assert(!scene.getObjectByName(name));
+    await approach(0);
+    assert.equal(casts(),2);
   }
   if(id==='wonsan')assert(!scene.getObjectByName('KP seated angler'));
   if (id==='station') {
