@@ -116,7 +116,7 @@ g4.weather.snowCover = 0; body.classList.has.add('ci-inside'); g4.weather.mode =
 assert.ok(Math.abs(sfx4.loops.rain.g.gain.value - rainLevel('rain') * .25 * .5) < 1e-9, 'rain muffled indoors');
 const roofMarker = {}; let roofTop = 4, deckBottom = Infinity;
 const collider = { lastRoof: roofMarker,
-  roofAt: (_x, _z, y, step = .6) => roofTop <= y + step ? roofTop : -Infinity,
+  roofAt(_x, _z, y, step = .6) { this.lastRoof = { top: roofTop }; return roofTop <= y + step ? roofTop : -Infinity; },
   roadCeilAt: () => deckBottom };
 body.classList.has.clear(); g4.weather.mode = 'rain'; g4.streamer = { collider }; await run4();
 assert.ok(Math.abs(sfx4.loops.rain.g.gain.value - rainLevel('rain') * .45 * .5) < 1e-9, 'rain muffled below an overhead roof');
