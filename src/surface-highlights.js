@@ -403,6 +403,40 @@ export function prepareLandmarkMaterial(m, glass = /glass|glazing|curtainwall/i.
   if (!m.isMeshStandardMaterial) return;
   if (m.userData?.roadSurface === true) Object.assign(m, roadDepth);
   if (ridgeLamps[id] && m.name.endsWith('_panel')) return lightRidge(m, ridgeLamps[id]);
+  if (id === 'andong-byeongsanseowon-mandaeru' && m.name === 'mandaeru_panel') {
+    m.userData.receiveShadow = true;
+    m.emissive.setRGB(.69,.44,.22);
+    m.onBeforeCompile = shader => {
+      const varying = 'varying vec3 vPavilion;\n';
+      const hook = '#include <emissivemap_fragment>';
+      shader.vertexShader = varying + shader.vertexShader.replace('#include <begin_vertex>',
+        '#include <begin_vertex>\nvPavilion = position * .001;');
+      shader.fragmentShader = varying + shader.fragmentShader.replace(hook,hook + `
+        vec3 p = vPavilion;
+        vec2 span = abs(p.xz);
+        float pine = step(.023,diffuseColor.r - diffuseColor.b) * step(1.35,p.y);
+        float horizontal = max(step(2.99,p.y)*(1.-step(3.7,p.y)),step(5.94,p.y));
+        float board = mix(p.x + .64*p.z, p.y + .3*p.z + .005*sin(p.x*4.), horizontal);
+        float grain = board*86. + sin(p.y*3. + board*7.) + sin(board*19.);
+        diffuseColor.rgb *= 1. + pine * (.084*sin(grain) + .065*sin(2.7*grain));
+        if (p.y > 6.29 && diffuseColor.b > diffuseColor.r) {
+          float u = span.x > 9.25 && span.y < 1.875 + (span.x-9.25)*.68 ? p.z : p.x;
+          float rib = .5 + .5*cos(u*21.);
+          float course = fract((p.y + .035*span.y)*6.);
+          float light = .73 + .94*rib*rib + .36*step(.94,rib);
+          diffuseColor.rgb *= light * (.74+.26*smoothstep(.0,.17,course));
+          if (dot(normal,viewMatrix[1].xyz) < -.52 && p.y < 8.8) {
+            diffuseColor.rgb = mix(vec3(.14,.07,.03),vec3(.37,.29,.19),smoothstep(.25,.64,rib));
+          }
+        }
+        float pools = .54+.46*cos(p.x*2.244);
+        float wash = 1. - smoothstep(.15,3.5,length(vec2(p.y-4.8,span.y-2.52)));
+        float path = 1. - smoothstep(.1,2.6,abs(p.y-1.25));
+        totalEmissiveRadiance *= diffuseColor.rgb * (.055 + .75*wash*(.46+pools) + path*.34*pools);
+      `);
+    };
+    return;
+  }
   if (id === 'haenam-daeheungsa-daeungbojeon' && m.name === 'daeheungsa_panel') {
     // Warm sanctuary light, shaded brackets and the lantern over the drum.
     // Use the original vertex colours and the existing time of day gain.

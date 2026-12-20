@@ -33712,12 +33712,30 @@
       "id": "andong-byeongsanseowon-mandaeru",
       "name": "안동 병산서원 만대루",
       "gu": "경북 안동시",
-      "lat": 36.54108,
-      "lon": 128.55297,
+      "lat": 36.5404108,
+      "lon": 128.5527204,
       "h": 8.4,
       "exclusionRadius": 16,
       "kr": 1,
-      "est": 1
+      "est": 1,
+      "exclusionPoly": [
+        [
+          36.5403899,
+          128.5525801
+        ],
+        [
+          36.540492,
+          128.5528199
+        ],
+        [
+          36.5404316,
+          128.5528606
+        ],
+        [
+          36.5403295,
+          128.5526208
+        ]
+      ]
     },
     {
       "id": "seosan-haemieupseong-jinnammun",
@@ -45082,7 +45100,7 @@
     "yangyang-naksansa-uisangdae": 7.71,
     "yesan-sudeoksa-daeungjeon": 162.64,
     "jeju-samseonghyeol": 58.45,
-    "andong-byeongsanseowon-mandaeru": 90.13,
+    "andong-byeongsanseowon-mandaeru": 87.35,
     "seosan-haemieupseong-jinnammun": 38.5,
     "ganghwa-jeondeungsa-daeungbojeon": 148.1,
     "pyeongchang-woljeongsa-pagoda": 661.99,
