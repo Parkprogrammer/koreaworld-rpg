@@ -10,7 +10,8 @@
 #include "GameFramework/Pawn.h"
 #include "HAL/PlatformTime.h"
 #include "InputCoreTypes.h"
-#include "Rendering/DrawElements.h"
+#include "Rendering/DrawElementTypes.h"
+#include "Rendering/SlateLayoutTransform.h"
 #include "Rendering/SlateRenderer.h"
 #include "Styling/CoreStyle.h"
 #include "Widgets/SLeafWidget.h"
@@ -42,9 +43,9 @@ public:
         const Scale Fit(Bounds.X, Bounds.Y);
         if (Fit.Zoom <= 0.f) return Layer;
         const auto Measure = FSlateApplication::Get().GetRenderer()->GetFontMeasureService();
-        static const FSlateRoundedBoxBrush Large(FLinearColor::White, 16.f);
-        static const FSlateRoundedBoxBrush Small(FLinearColor::White, 9.f);
-        static const FSlateRoundedBoxBrush Dot(FLinearColor::White, 7.f);
+        static const FSlateRoundedBoxBrush Large(FLinearColor::White, 16.f, FVector2f(32,32));
+        static const FSlateRoundedBoxBrush Small(FLinearColor::White, 9.f, FVector2f(18,18));
+        static const FSlateRoundedBoxBrush Dot(FLinearColor::White, 7.f, FVector2f(14,14));
         static const auto* Flat = FCoreStyle::Get().GetBrush(TEXT("WhiteBrush"));
         for (const auto& Item : Content.Items)
         {
@@ -70,7 +71,7 @@ public:
             const FString Line(UTF8_TO_TCHAR(Item.Text.c_str()));
             const auto Font = FCoreStyle::GetDefaultFontStyle(Item.Bold ? TEXT("Bold") : TEXT("Regular"),
                 FMath::RoundToInt(Item.Size * .75f));
-            const auto Extent = Measure->Measure(Line, Font);
+            const auto Extent = Measure->Measure(FStringView(Line), Font, 1.f);
             // Only fit within the reserved text area. Resizing the window or a
             // different system fallback font must never move the hit target.
             const float Size = Fit.Zoom * FMath::Min(1.f, FMath::Min(
@@ -217,6 +218,9 @@ void AKoopController::PanelAction(KoopOverlay::Action Key, int32 Index)
             const bool Show = Panel->GetVisibility() == EVisibility::Collapsed;
             Panel->SetVisibility(Show ? EVisibility::Visible : EVisibility::Collapsed);
             bShowMouseCursor = Show;
+            if (Show) SetInputMode(FInputModeGameAndUI().SetHideCursorDuringCapture(false)
+                .SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock));
+            else SetInputMode(FInputModeGameOnly());
         }
         return;
     case A::Language:

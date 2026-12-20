@@ -609,6 +609,12 @@ void AKoopController::PlayerTick(float DeltaSeconds)
     auto Press = [this](FKey Key){ return WasInputKeyJustPressed(Key); };
     using A = KoopOverlay::Action;
     if (Press(EKeys::F1)) PanelAction(A::Hide);
+    if (!bShowMouseCursor && IsInputKeyDown(EKeys::LeftMouseButton))
+    {
+        float DX = 0.f, DY = 0.f;
+        GetInputMouseDelta(DX, DY);
+        Look(DX, -DY);
+    }
     if (Press(EKeys::L)) PanelAction(A::Language);
     if (Press(EKeys::R)) PanelAction(A::Reset);
     if (Press(EKeys::Four)) PanelAction(A::River);
