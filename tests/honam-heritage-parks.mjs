@@ -92,7 +92,12 @@ for (const entry of batch.landmarks) {
     const live = lm.meta.find(m => m.id === id);
     assert.deepEqual(live.plat, meta.plat);
     assert.equal(live.yOff, .03);
-    assert.ok(verifyGlbBuffer(glbBuf).passed);
+    const credit = verifyGlbBuffer(glbBuf);
+    assert.ok(credit.passed);
+    const registry = JSON.parse(readFileSync('data/asset-watermark-registry.json', 'utf8'));
+    assert.equal(registry.assets.find(a => a.path === meta.glb)?.sha256, credit.sha256);
+    assert.equal(live.plat.length, 96);
+    assert.equal(live.plat.filter(({pts}) => pts[0][1] >= -7 && pts[2][1] <= 7).length, 56);
     const stone = scene.children.find(o => o.material?.name === 'seonamsa_panel');
     prepareLandmarkMaterial(stone.material, false, null, null, id);
     assert.equal(stone.material.defines.SEUNGSEONGYO, 1);
@@ -153,6 +158,26 @@ for (const entry of batch.landmarks) {
   assert.ok(meta.r >= Math.ceil(halfDiag), `${id}: meta.r=${meta.r} < ${Math.ceil(halfDiag)}`);
 
   const json = JSON.parse(glbBuf.toString('utf8', 20, 20 + glbBuf.readUInt32LE(12)));
+  if (id === 'haenam-daeheungsa-daeungbojeon') {
+    const live = lm.meta.find(m => m.id === id);
+    const credit = verifyGlbBuffer(glbBuf);
+    const registry = JSON.parse(readFileSync('data/asset-watermark-registry.json', 'utf8'));
+    assert.ok(credit.passed);
+    assert.equal(registry.assets.find(a => a.path === meta.glb)?.sha256, credit.sha256);
+    assert.equal(ws.heroLandmarks.find(e => e.id === id).h, 10.26);
+    assert.deepEqual(live.coll, meta.coll);
+    assert.deepEqual(live.plat, meta.plat);
+    assert.equal(live.plat.length, 9);
+    for (const [i, step] of live.plat.slice(1).entries()) {
+      assert.equal(step.h, (8-i)/5);
+      assert.equal(step.pts[0][1], live.plat[i].pts[2][1]);
+      assert.ok(live.coll.every(([l,r,a,b]) => l>0 || r<0 || b<=step.pts[0][1] || a>=step.pts[2][1]));
+    }
+    const glow = json.materials.find(m => m.name === 'daeheungsa_glow');
+    assert.equal(glow.emissiveTexture.index, glow.pbrMetallicRoughness.baseColorTexture.index);
+    assert.equal(json.textures.length, 1);
+    assert.equal(json.images[json.textures[0].source].name, 'Daeungbojeon and Chimgyeru');
+  }
   const mats = json.materials || [];
   const hasWater = WATER_IDS.has(id);
   assert.equal(st.drawCalls, hasWater ? 3 : 2, `${id}: expected ${hasWater ? 3 : 2} draw calls`);
