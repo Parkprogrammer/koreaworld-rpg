@@ -120,3 +120,13 @@ console.log(`[PASS] life-pay: 6 h service shift ${shift.won.toLocaleString()} wo
   globalThis.__game = { weekday: 3 }; assert.equal(workPay(n, 4, [[9, 13]]).hol, false, '요일 고정 판은 공휴일 아님'); delete globalThis.__game;
   assert.equal(workPay(n, 4, [[9, 13]]).hol, !!holidayOf());
   console.log('holiday pay OK'); }
+// 연장근로 가산(56조 1항): 오늘 이미 받은 시간까지 더해 하루 8시간 넘긴 몫 50 %
+{ const { dayPaidH, newWageDay: nwd, noteAdvance: na } = await import('../public/npc/life-pay.js');
+  const n = { uuid: 'x2', age: 41, occupation: '총무 사무원', district: '서울-강남구' };
+  const a = workPay(n, 5, [[13, 18]], false, 4), b = workPay(n, 10, [[8, 18]], false), c = workPay(n, 4, [[9, 13]], false, 0), d = workPay(n, 4, [[14, 18]], true, 6);
+  assert.equal(a.ot, 1); assert.equal(a.won, Math.round((5 + .5) * a.rate / 10) * 10); assert.equal(b.ot, 2); assert.equal(c.ot, 0);
+  assert.equal(d.ot, 0); assert.equal(d.won, Math.round((4 + .5 * 2 + 1 * 2) * d.rate / 10) * 10, '공휴일은 8시간까지 50, 넘으면 100');
+  assert.ok(/8시간 넘긴/.test(a.t) && /\{6\}/.test(a.t));
+  const mem = new Map(), ls = { getItem: k => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v) };
+  na(1000, ls, 'w1', [[9, 12]]); na(1000, ls, 'w2', [[13, 15.5]]); assert.equal(dayPaidH(ls), 5.5); nwd(ls); assert.equal(dayPaidH(ls), 0);
+  console.log('overtime pay OK'); }
