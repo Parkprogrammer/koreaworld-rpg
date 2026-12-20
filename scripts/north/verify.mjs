@@ -1,5 +1,6 @@
 // Offline integration check against the same fetch/decode/mesh input path as the game.
 import { strict as assert } from 'node:assert';
+import { blocks as changjon } from './changjon-outlines.mjs';
 import { readFileSync, readdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { inflateRawSync } from 'node:zlib';
@@ -9,6 +10,7 @@ import * as runtimeThree from '../../src/three-ns.js';
 import { ambRand, classWeight, createAmbientSim } from '../../public/npc/ambient-crowd.js';
 import * as land from '../../public/app-ext/north-land.js';
 import { shallows } from '../../public/dmz/heron.js';
+import { verge } from '../../public/dmz/water-deer.js';
 import { lookouts } from '../../public/app-ext/north-guide.js';
 import { verifyShelters } from './verify-stops.mjs';
 import { paintedCrossings } from '../../public/npc/crosswalk.js';
@@ -168,6 +170,31 @@ for (const [key,wanted] of streams) {
           const a=source.readInt16LE(i+13)-u,b=source.readInt16LE(i+15)-v,c=source.readInt16LE(i+17)-w;
           const x=source.readInt16LE(i+26)-u,y=source.readInt16LE(i+28)-v,z=source.readInt16LE(i+30)-w;
           if(a*y===b*x && c*x===a*z && b*z===c*y)assert.fail('Collapsed face '+entry.key);
+        }
+      }
+      if(key==='changjon'){
+        const plan=changjon[entry.key],heights=new Set();
+        assert.equal(entry.colliders.length,plan.length*2);
+        for(let i=offset;i<offset+count*13;i+=13)heights.add(source.readInt16LE(i+2));
+        for(const [i,[name,x,z,y,,levels,h,outline]] of plan.entries()){
+          const [top,,...ring]=entry.colliders[i*2];
+          assert.ok(heights.has(Math.round((y+h)*50)),level+' roof '+name);
+          assert.ok(levels>=15&&levels<=45&&top<y+h&&top>y+h-5);
+          assert.equal(ring.length,outline.length*2);
+          assert.ok(pointInPoly(x,z,ring),'Missing tower '+name);
+          if(name==='5'&&level==='near'){
+            // The generic facade no longer has a footprint. Check the
+            // replacement lettering on the road side of the curved wall.
+            const a=plan[i][4]*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
+            let lettering=0;
+            for(let j=offset;j<offset+count*13;j+=13){
+              const h=source.readInt16LE(j+2)/50-y;
+              if(h<2.92||h>3.76)continue;
+              const u=source.readInt16LE(j)/50-x,v=source.readInt16LE(j+4)/50-z;
+              if(Math.abs(u*c+v*s+.14)<1.22&&Math.abs(v*c-u*s-11.32)<.024)lettering++;
+            }
+            assert(lettering>=84,'Missing restaurant sign at Changjon 5');
+          }
         }
       }
       if(entry.key==='unha'){
@@ -951,7 +978,23 @@ async function checkPromenades(p,collider,px,pz,traffic,bridge) {
   const sim=createAmbientSim(360,ambRand(401));
   const env={nets:[net],px,pz,ok:c=>c.kp,density:c=>.028*c.v*classWeight(c.c),
     oldShare:0,pairs:.12,ground:(x,z)=>bridge?bridge.collider.sidewalkAt(x,z,1):local.deck(x,z)??p.y};
-  for(let i=0;i<300;i++)sim.frame(.05,env);
+  // Near a bend, the few frames between distant updates must share
+  // a stride. A single full correction here used to move a walker 90 cm.
+  const steps=p.key==='changjonArc'?new Map():null;
+  let turns=0;
+  for(let i=0;i<300;i++){
+    sim.frame(.05,env);
+    if(!steps)continue;
+    for(let j=0;j<sim.N;j++)if(sim.ch[j]){
+      const old=steps.get(j),x=sim.x[j],z=sim.z[j];
+      if(old&&old.frame===i-1&&old.seed===sim.seed[j]){
+        assert.ok(Math.hypot(x-old.x,z-old.z)<.18,'Skipped a stride at '+[p.key,i,j]);
+        if(sim.ch[j]!==old.path)turns++;
+      }
+      steps.set(j,{x,z,frame:i,seed:sim.seed[j],path:sim.ch[j]});
+    }
+  }
+  if(steps)assert.ok(turns>0,'No turn exercised');
   assert.ok(sim.live && sim.stats.walk,p.key);
   assert.equal(sim.stats.taxis+sim.stats.hails,0);
   for(let i=0;i<sim.N;i++)if(sim.ch[i]) {
@@ -1273,6 +1316,23 @@ for(const p of heritage) {
   }
   nearby.addExtra(boxes);
   assert(!nearby.push({x,z},.35,y+.5),'blocked view '+[p.key,x,z,y]);
+  if(p.pack==='changjon'){
+    const plan=changjon[p.key],walls=boxes.filter(b=>b.name===p.name);
+    assert.equal(walls.length,plan.length*2);
+    assert.ok(p.walks.length>=10&&p.estimated);
+    for(const [i,[name,u,v]] of plan.entries()){
+      const pos={x:p.x+u,z:p.z+v};
+      assert.ok(nearby.push(pos,.35,p.y+.5),'Missing wall at '+name);
+      assert.ok(walls[i*2+1].top>p.y-1,'Missing porch at '+name);
+    }
+    // Keep this street view out of the enclosed court across the road.
+    if(p.key==='changjonRound')for(const [,u,v] of plan){
+      for(let i=1;i<=20;i++){
+        const t=i*.04,q={x:x+(p.x+u-x)*t,z:z+(p.z+v-z)*t};
+        assert.ok(!nearby.push(q,.1,y+1.6),'Obscured round tower '+[u,v]);
+      }
+    }
+  }
   if(p.key==='sunan'){
     const floor=await streetSampler(w,manifest,[world(p,-32,53),world(p,64,53)],local);
     // Walk along each level, sample both edges of the road and measure
@@ -1565,10 +1625,32 @@ for(const p of heritage) {
       assert.equal(ray.intersectObject(obj).length,0,'Obstructed view of shallows '+[u,v]);
     }
   }
-  if(p.key==='hillGP')await crossSite(p,nearby,[
-    [4.5,40,.53],[5.1,36.9,.30],[5.6,34.3,.11],[6.25,31,-.07],
-    [5.8,27.7,-.1],[4.1,22.3,-.1],[2.39,17.8,-.1],[1.8,13.4,-.1],
-    [1.8,8.64,-.1],[1.8,5.1,.93]]);
+  if(p.key==='hillGP'){
+    // From the approach, climb the stairs and pass the retracted door.
+    // Inspect the relief from both sides, then cross to the open bay.
+    await crossSite(p,nearby,[
+      [4.5,40,.53],[5.1,36.9,.30],[5.6,34.3,.11],[6.25,31,-.07],
+      [5.8,27.7,-.1],[4.1,22.3,-.1],[2.39,17.8,-.1],[1.8,13.4,-.1],
+      [1.8,8.64,-.1],[1.8,5.1,.93],[1.8,2.11,.93],[-2.45,1.25,.93],
+      [-4.54,1.45,.93],[-4.54,-2.36,.93],[-2.47,-2.36,.93],[1.8,-2.36,.93],
+      [1.8,.92,.93],[4.86,.92,.93],[4.86,3.12,.93]]);
+    for(const [u,v] of [[4.86,3.81],[-2.485,-.43],[4.224,-1.258],[-.42,4.23],[3.08,5.43]]){
+      const [x,z]=world(p,u,v);
+      assert(nearby.push({x,z},.35,p.y+1.39),'Missing field room obstacle '+[u,v]);
+    }
+    obj.updateWorldMatrix(true,false);
+    // The actual wire, handrail and window mullions must clear the
+    // meadow at eye level even after the animal has moved to the left.
+    for(const [u,v] of [[4.86,3.12],[4.91,3.03]]){
+      const [x,z]=world(p,u,v),eye=new THREE.Vector3(x,p.y+2.55,z);
+      for(const dx of [0,-1.77,-3.55]){
+        const [a,b]=world(p,verge.x+dx,verge.z);
+        const delta=new THREE.Vector3(a-x,.56-2.55,b-z);
+        const ray=new THREE.Raycaster(eye,delta.clone().normalize(),0,delta.length());
+        assert.equal(ray.intersectObject(obj).length,0,'Obstructed meadow view '+[u,v,dx]);
+      }
+    }
+  }
   if(p.key==='pineGP')await crossSite(p,nearby,[
     [-13.5,39.3,-.01],[-9.9,33.3,-.08],[-7.8,26,-.1],[-6.6,20.6,-.1],
     [-5.14,17.03,-.1],[-2.77,13.42,-.1],[-1.13,9.55,-.1],[-1.13,3.5,1.75]]);
@@ -2111,6 +2193,28 @@ for(const p of heritage) {
     motion.matches=false;
     local.update({x,z},new Map(),collider);
     assert.equal(scene.getObjectByName(p.name).material.customProgramCacheKey(),'north-falls');
+  }
+}
+// The towers replace 17 ordinary skyline records. Approaching from across
+// the river must reveal them before the nearer heritage packs load.
+{
+  const keys=Object.keys(changjon);
+  assert.equal(keys.length,3);
+  assert.equal(Object.values(changjon).flat().length,17);
+  assert.ok(keys.reduce((sum,key)=>sum+counts.get(key)[0],0)<=10500*3);
+  assert.ok(keys.reduce((sum,key)=>sum+counts.get(key)[1],0)<=85000*3);
+  const {x,z}=sites.changjonArc;
+  for(const distance of [6700,4810,6800]){
+    const pos={x:x+distance,z};
+    await local.prime(pos.x,pos.z,collider);
+    local.update(pos,new Map(),collider);
+    for(const k of keys){
+      const mesh=scene.getObjectByName(sites[k].name);
+      if(distance===4810){
+        assert.ok(mesh?.parent.visible,k);
+        assert.equal(mesh.geometry.attributes.position.count,counts.get(k)[0],k);
+      }else assert.ok(!mesh,k);
+    }
   }
 }
 // The two river pumps are visible across the water. Only the nearest
