@@ -15414,5 +15414,7 @@
 "🚫 어린이보호구역에 세운 차가 주민신고로 단속됐어요. 과태료 {w}원": "🚫 Your car parked in a school zone was reported by a resident. Fine {w} won",
 "🚫 버스정류소 앞에 세운 차가 주민신고로 단속됐어요. 과태료 {w}원": "🚫 Your car parked at a bus stop was reported by a resident. Fine {w} won",
 "🚫 교차로 모퉁이, 횡단보도에 세운 차가 주민신고로 단속됐어요. 과태료 {w}원": "🚫 Your car parked on an intersection corner or crosswalk was reported by a resident. Fine {w} won",
-"주정차 위반 과태료": "Illegal parking fine"
+"주정차 위반 과태료": "Illegal parking fine",
+"🔌 전기차 충전구역에 일반차를 세워 과태료 {w}원이 나왔어요": "🔌 You parked a non-EV in an EV charging bay: fine {w} won",
+"🔌 급속충전 구역에 1시간 넘게 세워 둬 과태료 {w}원이 나왔어요": "🔌 You left the car in a fast-charging bay over an hour: fine {w} won"
 }
