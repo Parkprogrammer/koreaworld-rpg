@@ -702,45 +702,54 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
     return job.task;
   }
   const cycleCells=new Set(meta.cycleCells);
-  // A separate, small scene at the lower cascade. Even a trip to the
-  // theatre should not allocate the figures until the player nears them.
-  const garden=sites.find(p=>p.key==='mansuFountainPark');
-  let party,photoJob,retryAt=0;
-  function leaveGarden(){
-    photoJob?.abort();
-    photoJob=null;
-    party?.dispose();
-    party=null;
-  }
-  function gardenWalk(pos,light,collider){
-    if(!garden || !scene || !loadHeritage || signal.aborted)return;
-    const dx=pos.x-garden.x,dz=pos.z-garden.z;
-    if(dx*dx+dz*dz>180**2){
-      if(party||photoJob)leaveGarden();
-      return;
+  // These vignettes use independent requests. Traversing the rest of the
+  // city should never allocate their meshes or keep an old collider alive.
+  function streetFigure(key,offset,moduleName,fileName,make,open,close,dry){
+    const site=sites.find(p=>p.key===key);
+    if(!site || !scene || !loadHeritage)return;
+    const [x,z]=offset(site);
+    let actor,pending,retryAt=0;
+    function clear(){
+      pending?.abort();
+      pending=null;
+      actor?.dispose();
+      actor=null;
     }
-    const a=garden.angle*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
-    const d2=(dx*c+dz*s+40.521346)**2+(dz*c-dx*s-26.476198)**2;
-    if(d2>126**2){
-      if(party||photoJob)leaveGarden();
-      return;
+    function watch(pos,light,collider){
+      if(signal.aborted)return;
+      const d2=(pos.x-x)**2+(pos.z-z)**2;
+      if(d2>126**2){
+        if(actor||pending)clear();
+        return;
+      }
+      if(actor)return actor.update(pos,light);
+      const game=globalThis.__game,h=light??game?.clockH?.()??12,wx=game?.weather?.mode;
+      if(h<open||h>=close||wx==='storm'||(dry&&(wx==='rain'||wx==='snow'))){
+        if(pending)clear();
+        return;
+      }
+      if(pending || !game?.THREE || d2>95**2 || Date.now()<retryAt)return;
+      const job=pending=new AbortController();
+      Promise.all([loadHeritage(moduleName),file(fileName,job.signal)])
+        .then(([module,bytes])=>{
+          if(job!==pending || signal.aborted)return;
+          actor=module[make]({T:game.THREE,scene,site,collider,bytes,x,z});
+        }).catch(error=>{
+          if(!signal.aborted && pending===job){
+            retryAt=Date.now()+30000;
+            console.warn('KP figure unavailable',key,error);
+          }
+        }).finally(()=>{if(pending===job)pending=null;});
     }
-    if(party)return party.update(pos,light);
-    const game=globalThis.__game,h=light??game?.clockH?.()??12,wx=game?.weather?.mode;
-    if(wx==='rain'||wx==='snow'||wx==='storm')return;
-    if(photoJob || !game?.THREE || d2>95**2 || h<8 || h>=17.5 || Date.now()<retryAt)return;
-    const job=photoJob=new AbortController();
-    Promise.all([loadHeritage('north-park.js'),file('park-portrait',job.signal)])
-      .then(([module,bytes])=>{
-        if(job!==photoJob || signal.aborted)return;
-        party=module.portrait({T:game.THREE,scene,site:garden,collider,bytes});
-      }).catch(error=>{
-        if(!signal.aborted && photoJob===job) {
-          retryAt=Date.now()+30000;
-          console.warn('KP park unavailable',error);
-        }
-      }).finally(()=>{if(photoJob===job)photoJob=null;});
+    return {watch,clear};
   }
+  const garden=streetFigure('mansuFountainPark',p=>{
+    const a=p.angle*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
+    return [p.x-40.521346*c-26.476198*s,p.z-40.521346*s+26.476198*c];
+  },'north-park.js','park-portrait','portrait',8,17.5,true);
+  // On the pavement at the junction of ways 23715226 and 1105574676.
+  const corner=streetFigure('okryugwan',p=>[p.x-42.4,p.z-35.57],
+    'north-signals.js','okryu-signal','signalFigure',7,18.5,false);
 
   let cycles,cycleJob;
   function cycleways(x,z,collider) {
@@ -891,7 +900,8 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
       river?.dispose();
       panel?.then(bitmap => bitmap?.close());
       vehicles?.dispose();
-      leaveGarden();
+      garden?.clear();
+      corner?.clear();
       cycleJob?.controller.abort();
       cycles?.dispose();cycles=null;
       rideJob?.controller.abort();
@@ -956,7 +966,8 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
       else shelters?.rebuild(pos.x,pos.z);
       const light=lightHour();
       shelters?.watch(pos,light);
-      gardenWalk(pos,light,collider);
+      garden?.watch(pos,light,collider);
+      corner?.watch(pos,light,collider);
       for (const d of districts.values()) d.city?.update(pos, loaded, treeSeason, seasonTint, light);
     },
   };
