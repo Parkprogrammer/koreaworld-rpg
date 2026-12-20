@@ -55,11 +55,13 @@ The exception covers the player's powers, not the world they act on. The citizen
 
 ## 6. Flow
 
+Follow the **[minimum CI coverage rules](.github/workflows/README.md#minimum-ci-coverage)** when adding or expanding CI. Identify the regression first. Reuse existing checks and builds. Run only affected paths, representative cases and essential boundaries on PRs. Keep exhaustive runs in the nightly and manual suite. Preserve pass criteria and the merge gate below.
+
 Full regression runs daily at 02:17 KST and on demand in Actions. It includes all Node checks, online terrain, Blender and browser performance. In full mode, flight runs only after scenes pass. Manual scenes mode runs just the browser scenes, mobile and memory checks. Diagnostic mode also runs flight after a scene failure. The flight sample requires 10 or more map commits per direction, uploads, disposals and the target speed. For the original 600 ticks per direction, select flight-stress manually or run `npm run perf -- --flight-stress`. PRs target five minutes. Add an owner rule in `scripts/ci-tests.mjs` for dynamically loaded features when direct imports do not cover them. Review the plan and run missing tests locally. Pages verifies its own build before deployment.
 
 1. Work on a branch. While working, run only the tests for what you changed.
 2. Before pushing, review `npm run ci:plan` and run `npm run ci:related`, then `npm run perf:quick` if code or assets changed, `node scripts/audit-conflicts.mjs` if buildings, roads or campuses changed, and `npm run smoke` for anything that touches boot or gameplay.
-   Related checks use representative locations and stop simulations when the required events have occurred. Keep the original coverage for direct test runs and the nightly and manual full suites.
+   Stop PR simulations when all required events occur. Fail if the limit is reached first. Keep the original coverage for direct test runs and the nightly and manual full suites.
 3. Never push to `main` directly. Open a pull request and merge it only after its Quality Gate CI (`verify`) has passed on the current head, merged with the latest `main`. UI/UX work also requires approval under section 6.1. If a check fails, fix it first; never skip or disable a test to get green. The scheduled workflows (contribution ledger, asset sync) are the only direct writers.
 4. Visual or content quality must never drop for the sake of speed, and speed must not drop for new features. If you cannot keep both, say so and propose a way.
 5. UI changes always think of convenience: every tap gets visible feedback, hiding something never loses information the player needs, fewer steps, and `npm run ui:overlap` shows no collisions between essential fixed HUD controls.
@@ -143,11 +145,13 @@ KO-OP는 나를 이해하고 세상을 이해하게 되는 시뮬레이터를 �
 
 ## 6. 작업 흐름
 
+CI를 추가하거나 확대할 때는 **[최소 검사 원칙](.github/workflows/README.md#최소-검사-원칙)**을 따릅니다. 먼저 잡아야 할 오류를 정하고 기존 검사와 빌드를 재사용합니다. PR에서는 영향받는 경로의 대표 사례와 필수 경계값만 검사합니다. 전수 검사는 야간·수동 실행에 둡니다. 합격 기준과 아래 머지 조건은 유지합니다.
+
 전체 검사는 매일 한국 시각 새벽 2시 17분에 실행하고, Actions에서 Full regression을 선택해 수동으로도 실행합니다. 전체 Node 검사, 온라인 지형, Blender, 브라우저 성능을 검사합니다. 기본 full 모드에서는 장면 검사를 통과하면 비행을 검사합니다. 수동 scenes 모드에서는 브라우저 장면, 모바일, 메모리만 검사합니다. diagnostic 모드에서는 장면 검사가 실패해도 비행까지 검사합니다. 기본 비행 검사는 방향마다 지도 데이터 반영 10회 이상, 업로드, 자원 해제와 목표 속도를 확인합니다. 기존 방향별 600틱 장거리 검사는 수동으로 flight-stress를 선택하거나 `npm run perf -- --flight-stress`로 실행합니다. 일반 PR은 5분 이내를 목표로 합니다. 동적 로딩 등으로 직접 참조를 찾을 수 없으면 `scripts/ci-tests.mjs`에 기능과 테스트의 연결을 추가합니다. 계획을 확인해 누락된 검사는 로컬에서 실행합니다. Pages는 배포할 빌드 자체를 검증합니다.
 
 1. 브랜치에서 작업하고, 작업 중에는 바꾼 기능의 시험만 돌립니다.
 2. 푸시 전에 `npm run ci:plan`으로 대상을 확인하고 `npm run ci:related`로 변경한 기능을 검사합니다. 코드나 에셋을 바꿨다면 `npm run perf:quick`, 건물, 도로, 캠퍼스를 바꿨다면 `node scripts/audit-conflicts.mjs`, 시작이나 플레이에 닿는 변경이면 `npm run smoke`.
-   PR 관련 검사는 대표 위치를 사용하고 필수 동작을 관측하면 시뮬레이션을 종료합니다. 개별 테스트 직접 실행과 야간·수동 전체 검사에서는 기존 범위를 유지합니다.
+   PR 시뮬레이션은 필수 동작을 모두 관측하면 종료하고 상한까지 확인하지 못하면 실패합니다. 개별 테스트 직접 실행과 야간·수동 전체 검사에서는 기존 범위를 유지합니다.
 3. `main`에 직접 푸시하지 않습니다. PR을 열고, 최신 `main`을 병합한 현재 커밋에서 Quality Gate CI(`verify`)가 통과한 뒤에만 병합합니다. UI/UX 작업은 6.1절에 따른 승인도 받습니다 (관리자의 요청, 2026년 12월 18일: 직접 푸시로 하루에 `main`이 아홉 번 깨졌습니다). 실패하면 먼저 고칩니다. 통과시키려고 시험을 건너뛰거나 끄지 않습니다. 예약 워크플로(기여 원장, 에셋 동기화)만 직접 씁니다.
 4. 속도를 위해 화질이나 콘텐츠 품질을 낮추지 않고, 새 기능 때문에 속도를 낮추지도 않습니다. 둘 다 지킬 수 없으면 그렇다고 말하고 방법을 제안합니다.
 5. UI를 고칠 때는 항상 편의를 생각합니다. 누르면 눈에 보이는 반응이 있고, 숨겨도 필요한 정보는 잃지 않고, 단계는 줄이고, `npm run ui:overlap`에서 고정 핵심 HUD 간 겹침 0건을 확인합니다.
