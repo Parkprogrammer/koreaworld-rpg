@@ -1821,7 +1821,8 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
       if (!arr) continue;
       for (let i = 0; i < arr.length; i++) {
         const o = arr[i];
-        if (o.ref === ag || o.kind > 3 || Mabs(o.y - y) > 3.5 || o.ref === RS && (ag.rlT > simTime || ag.sr) || o.kind === 3 && ramK && ag.pursuit) continue;
+        // 걸어가는 플레이어(kind 2)를 못 본 운전자(ag.reck, public/carjack/carjack.js rollReck)는 서지 않는다
+        if (o.ref === ag || o.kind > 3 || o.kind === 2 && ag.reck || Mabs(o.y - y) > 3.5 || o.ref === RS && (ag.rlT > simTime || ag.sr) || o.kind === 3 && ramK && ag.pursuit) continue;
         const dx = o.x - x, dz = o.z - z;
         let along = dx * tx + dz * tz;
         const lat = Mabs(dx * tz - dz * tx);
@@ -3243,7 +3244,7 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
     for (const im of meshList) if (im.sigU) im.sigU = 0, im.geometry.attributes.aSig.needsUpdate = true;
     // [BLDG-B] regional buses at a stop: kerb-side doorways (traffic-ext/regional.js busDoors)
     RX?.busDoors(THREE, scene, agents, simTime);
-    if (wanted.tick(dt, chaseD < 120 || heliSees || PU?.near, !car && PU?.foot ? PU.hold : stopped) && car) {
+    if (wanted.tick(dt, (PU ? PU.sees : chaseD < 180) || heliSees, !car && PU?.foot ? PU.hold : stopped) && car) {
       APM?.set(false);
       car.speed = 0;
     }
