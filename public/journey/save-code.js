@@ -40,6 +40,16 @@ function mapOf(v, ok, path) {
   const out = {}; for (const k of ks) { if (!okKey(k) || !ok(v[k])) throw new SaveCodeError('schema', `${path}.${k}`); out[k] = Array.isArray(v[k]) ? [...v[k]] : v[k]; }
   return out;
 }
+// Fixed records can gain fields in a newer client. Report omitted fields
+// before returning a normalized copy, including fields on a running tour.
+// Stamp and counter maps have user-defined keys and stay open-ended.
+function checkedRecord(raw, result, path, dropped) {
+  for (const key of Object.keys(raw)) {
+    if (!Object.hasOwn(result, key)) dropped.push(path + '.' + key);
+  }
+  return result;
+}
+
 const CHECK = {
   stamp: (v, p) => mapOf(v, num, p),
   count: (v, p) => mapOf(v, x => num(x) && x <= 1e6, p),
@@ -47,13 +57,13 @@ const CHECK = {
   pass: (v, p) => mapOf(v, x => Array.isArray(x) && x.length === 2 && num(x[0]) && okStr(x[1]), p),
   day: (v, p) => mapOf(v, okStr, p),
   flag: (v, p) => { if (v !== 1) throw new SaveCodeError('schema', p); return 1; },
-  trips(v, p) {
+  trips(v, p, dropped) {
     if (!isObj(v) || !num(v.km) || !num(v.n)) throw new SaveCodeError('schema', p);
     const at = v.at == null ? null : Array.isArray(v.at) && v.at.length === 3 && Number.isFinite(v.at[0]) && Number.isFinite(v.at[1]) && (v.at[2] === null || okStr(v.at[2])) ? [...v.at] : undefined;
     if (at === undefined) throw new SaveCodeError('schema', p + '.at');
-    return { km: v.km, n: v.n, at };
+    return checkedRecord(v, { km: v.km, n: v.n, at }, p, dropped);
   },
-  tour(v, p) {
+  tour(v, p, dropped) {
     if (!isObj(v)) throw new SaveCodeError('schema', p);
     const done = v.done == null ? {} : mapOf(v.done, num, p + '.done');
     let active = null;
@@ -73,7 +83,8 @@ const CHECK = {
         active.order = [...names];
       }
     }
-    return { active, done };
+    if (active) checkedRecord(v.active, active, p + '.active', dropped);
+    return checkedRecord(v, { active, done }, p, dropped);
   },
   week(v, p) {
     if (!isObj(v) || !Object.keys(v).every(okKey) || typeof v.key !== 'string' || !/^\d{4}-W\d{2}$/.test(v.key) ||
@@ -113,7 +124,7 @@ export function validate(obj) {
   const data = {}, dropped = [];
   for (const k of Object.keys(obj)) {
     if (!Object.hasOwn(SCHEMA, k)) { dropped.push(k); continue; }
-    data[k] = SCHEMA[k] === 'activity' ? activities[k].read(obj[k], k) : CHECK[SCHEMA[k]](obj[k], k);
+    data[k] = SCHEMA[k] === 'activity' ? activities[k].read(obj[k], k) : CHECK[SCHEMA[k]](obj[k], k, dropped);
   }
   return { data, dropped };
 }
