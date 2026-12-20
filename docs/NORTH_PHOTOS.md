@@ -252,3 +252,14 @@ The September 2015 photographs show a low, open edge beyond the suspension bridg
 [원산 해안선](https://www.openstreetmap.org/way/22805141)과 [장덕도](https://www.openstreetmap.org/way/300974599) 사이에서 40m 격자 27곳의 높이가 주변 바다보다 높았다. [Sentinel-2 L2A의 2026년 5월 1일 분류](https://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2a-cogs/52/S/CJ/2026/5/S2B_52SCJ_20260501_0_L2A/SCL.tif)에서 각 격자 중심을 포함하는 20m 화소가 모두 물(분류 6)이었다. 길보다 큰 화소이므로 수면 판별에만 썼다. 이곳의 물을 게임의 공통 해수면으로 되돌리고 보행 높이는 별도로 유지했다. 조수와 실제 바닥 높이는 측정하지 않았다.
 
 Between the mainland and Jangdok, 27 samples of the 40 m elevation grid rose above the surrounding sea. The 20 m Sentinel-2 scene classification pixel at each centre was water (class 6) on 1 May 2026. These pixels exceed the width of the path. We used them to identify water and kept the mapped walk on a separate deck over the game's continuous sea plane. Tide and actual deck elevation were not measured.
+
+<a id="sunan"></a>
+### 순안공항 제2항공역사 / Sunan Terminal 2
+
+[청사 정면](https://commons.wikimedia.org/?curid=62426816)에서 지붕 아래로 말려 들어가는 금속판, 둥근 기둥과 옥상 글자를 보았다. [계류장 쪽](https://commons.wikimedia.org/?curid=47774919)은 아랫부분에 유리창과 흰 띠가 교차하고 윗부분은 넓은 유리벽이다. [탑승교 옆 사진](https://commons.wikimedia.org/?curid=45948086)을 참고해 날개 달린 말과 노란 번호판을 그렸다. [기체 옆면](https://commons.wikimedia.org/?curid=26361655)과 [기수와 엔진](https://commons.wikimedia.org/?curid=31660762)을 보고 두 엔진과 날개 끝, 붉은 창문 띠를 만들었다.
+
+The [street side](https://commons.wikimedia.org/?curid=62426816) shows the rolled metal canopy, round columns and rooftop lettering. On the [apron](https://commons.wikimedia.org/?curid=47774919), ribbons of glazing and white panels sit below the upper glass wall. A [view along that wall](https://commons.wikimedia.org/?curid=45948086) informed the winged horse drawing and yellow gate signs. [Side](https://commons.wikimedia.org/?curid=26361655) and [front](https://commons.wikimedia.org/?curid=31660762) views informed the twin engines, upturned wingtips and red window stripe.
+
+[지도](https://www.openstreetmap.org/way/365298038)의 청사 외곽과 층수, [출발층 도로](https://www.openstreetmap.org/way/588207197), 탑승교 선 여섯 개를 참고했다. 기체의 주기 위치, 짐수레, 조명, 승하차 공간의 높이와 시민의 이동은 장면을 위해 추정했다. 사진 파일은 배포하지 않는다.
+
+The model follows the mapped [terminal outline and storey count](https://www.openstreetmap.org/way/365298038), the [departures ramp](https://www.openstreetmap.org/way/588207197) and six boarding bridge traces. The aircraft stand, baggage train, lighting, kerb heights and walking paths are estimates. The photographs stay outside the game.
