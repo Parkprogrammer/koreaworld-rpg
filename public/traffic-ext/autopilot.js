@@ -301,11 +301,12 @@ export function createAutopilot(X) {
         a.dx1 * e.dx0 + a.dz1 * e.dz0 <= .94 || e.dx1 * b.dx0 + e.dz1 * b.dz0 <= .94 ||
         X.laneCount(a) !== 1 || X.laneCount(b) !== 1) return fallback;
     const w = wid(), from = LOr(a, 0, w, a.L), to = LOr(b, 0, w, 0);
+    const n = X.laneCount(e);
     let best = fallback, dist = Infinity;
-    for (let l = 0; l < X.laneCount(e); l++) {
+    for (let l = 0; l < n; l++) {
       if (!canPass(e, l)) continue;
       const d = max(abs(LOr(e, l, w, 0) - from), abs(LOr(e, l, w, e.L) - to));
-      if (d < dist) { best = l; dist = d; }
+      if (d < dist || d === dist && l === fallback) { best = l; dist = d; }
     }
     return best;
   }
@@ -739,8 +740,9 @@ export function createAutopilot(X) {
       if (p[0] > e.L - 0.6 || q[0] > OFF(AP.k + 1) + 0.5 && q[2] <= p[2] + 0.25 && p[0] > e.L - cornerR(AP.k) - 2) {
         const t = turnAt(AP.k), nl = X.laneCount(n);
         AP.pl = AP.lane; AP.k++; e = n; p = q;
-        AP.lane = fitLane(n, busFit(n, t === 1 ? 0 : t === 2 ? nl - 1 : straightLane(AP.k, min(nl - 1, AP.lane)), t === 2));
+        AP.lane = fitLane(n, busFit(n, t === 1 ? 0 : t === 2 ? nl - 1 : min(nl - 1, AP.lane), t === 2));
         AP.ov = AP.nud = null;
+        if (!t) AP.lane = straightLane(AP.k, AP.lane);
         if (AP.goL && X.lights[E(AP.k - 1).el] === AP.goL) AP.goL = null;
         if (AP.k > 40 && !AP.dest) { for (const a of [AP.path, AP.off, AP.ix, AP.iz]) a.splice(0, 30); AP.k -= 30; if (AP.rorK >= 0) AP.rorK -= 30; }
       } else break;
