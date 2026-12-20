@@ -86,6 +86,24 @@ assert.equal(draw.count, mesh.count);
 assert.deepEqual(b, a);
 assert.deepEqual(palette, colors);
 
+// Several pages of hidden blocks, followed by non-LIFO reuse. Exercise
+// rotated bases in both halves of each page through the actual skyline draw.
+const dense = new T.Scene(), towers = Array.from({length:810}, (_,i) => ({
+  cx:(i % 3)*500+15+(i%19)*24, cz:20+(i%17)*25, w:9, d:12, h:40+i%34,
+  yaw:(i%27-13)*.09, r:120, g:140, b:166, kind:i%7
+}));
+const district = buildHLODMesh(dense, encodeHLOD(towers)), start = district.mesh.instanceMatrix.array.slice();
+for (const [tx, hide] of [[0,true],[1,true],[2,true],[1,false],[0,false],[1,true],[2,false],[0,true],[0,false],[1,false]]) {
+  district.setChunkMasked(tx,0,hide);
+  dense.onBeforeRender(null,dense,new T.ArrayCamera());
+  const mat = dense.children[0].instanceMatrix.array;
+  for (let i=0; i<towers.length; i++) for (const k of [0,2,5,8,10]) {
+    const j=i*16+k;
+    assert.equal(mat[j], district.isMasked(i%3,0)?0:start[j]);
+  }
+}
+assert.deepEqual(district.mesh.instanceMatrix.array, start);
+
 // A rotated tower spans the tile boundary. Clearing one of the two tiles
 // must not expose the duplicate in a slot that survived a camera turn.
 const s = new T.Scene(), h = buildHLODMesh(s, encodeHLOD([

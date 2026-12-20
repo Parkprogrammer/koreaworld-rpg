@@ -1257,7 +1257,12 @@ export function buildHLODMesh(scene, buf) {
   });
   const im = Object.assign(new THREE.InstancedMesh(geo, mat, blocks.length), { frustumCulled: false });
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0), c = new THREE.Color();
-  const byC = new Map(), refs = new Uint8Array(blocks.length), hidden = new Array(blocks.length), spare = [], cMsk = new Set();
+  const byC = new Map(), refs = new Uint8Array(blocks.length), hidden = new Uint32Array(blocks.length), cMsk = new Set();
+  // These upright blocks only rotate about Y. Save the five variable basis
+  // entries in pages of 256 slots. A free slot points to the next free one.
+  // No per-building allocations when an entire district changes detail.
+  const pages = [];
+  let free = -1, used = 0;
   const ckOf = (tx, tz) => (tx + 32768) * 65536 + tz + 32768;
   for (let i = 0; i < blocks.length; i++) {
     const b = blocks[i], yaw = b.yaw || 0;
@@ -1282,16 +1287,19 @@ export function buildHLODMesh(scene, buf) {
     for (const idx of list) {
       if (wh ? refs[idx]++ : --refs[idx]) continue;
       const o = idx * 16;
-      // Reuse basis storage across tiles, keeping the last reference to
-      // a straddling tower until both sides have left the detailed view.
+      const slot = wh ? (free < 0 ? used++ : free) : hidden[idx];
+      const basis = pages[slot >> 8] ||= new Float32Array(256 * 5), j = (slot & 255) * 5;
       if (wh) {
-        const basis = hidden[idx] = spare.pop() || new Float32Array(11);
-        for (let j = 0; j < 11; j++) { basis[j] = arr[o + j]; arr[o + j] = 0; }
+        if (free >= 0) free = basis[j];
+        hidden[idx] = slot;
+        basis[j] = arr[o]; basis[j+1] = arr[o+2]; basis[j+2] = arr[o+5];
+        basis[j+3] = arr[o+8]; basis[j+4] = arr[o+10];
+        arr[o] = arr[o+2] = arr[o+5] = arr[o+8] = arr[o+10] = 0;
       } else {
-        const basis = hidden[idx];
-        arr.set(basis, o);
-        hidden[idx] = null;
-        if (spare.length < 512) spare.push(basis);
+        arr[o] = basis[j]; arr[o+2] = basis[j+1]; arr[o+5] = basis[j+2];
+        arr[o+8] = basis[j+3]; arr[o+10] = basis[j+4];
+        basis[j] = free;
+        free = slot;
       }
       dirty(idx);
       ch = true;
