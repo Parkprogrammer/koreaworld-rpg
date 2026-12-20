@@ -4,7 +4,7 @@
 // 지역 자료의 장소 이름: korea-atlas places, 시외버스 터미널(traffic-ext/terminals.js), 오일장(journey/market-data.js) = regional-crowd 와 같은 자료),
 // 서울 이야기가 든 글(페르소나 등)은 빼고 취미는 서울 이름 없는 것만(없으면 흔한 동네 취미). 나이, 성별, 학력, 집 형태, 가족, 하루 일정 시각은 그대로(직업은 지역 농업 몫만큼 농부로, farmShare)
 import { TERMINALS } from '../traffic-ext/terminals.js';
-import { OLD_SIDO } from './region-ages.js';
+import { OLD_SIDO, KID_SIDO } from './region-ages.js';
 import { AGRI_SIDO, AGRI_ALL, OLD_JOBS, OLD_JOB_AGE } from './ko-personas.js';
 import { earns } from '../lib/kr-occupation.js';
 import { varyDay, restWorks } from './work-day.js';
@@ -87,6 +87,7 @@ export function regionalize(n, reg, places, T, hash, trait, usedNames = new Set(
   const out = { ...n };
   let farmW = null;
   if (n.family_type) out.family_type = regionAlone(n.family_type, reg.sido, n.age, ((h >>> 23) % 997) / 997); /* 1인 가구 비율(시도) */
+  regionMarital(n, out, reg.sido, ((hash(`ms|${reg.sido}|${n.uuid}`) >>> 0) % 997) / 997); /* 혼인 상태(시도 미혼율) */
   if (n.housing_type) out.housing_type = regionHouse(n.housing_type, reg.sido, ((h >>> 3) % 997) / 997, ((h >>> 17) % 991) / 991);
   // 농부가 된 시민은 평일 일과도 농부 출근 시각(work-day farm 6~7시)으로 다시 옮긴다(이미 옮긴 일과를 새 시작 시각으로 밀기). 쉬는 날 일과는 그대로.
   //   밤, 저녁 근무 일과(첫 행부터 일하거나 14시 넘어 시작)인 시민은 농부로 바꾸지 않는다
@@ -151,6 +152,29 @@ export function regionAlone(ft, sido, age, u) {
     return ft === '배우자와 거주' && u < (T - OLD_ALONE0) / OLD_SP0 ? '혼자 거주' : ft; }
   const r = ALONE_SIDO[sido]; if (!r || sido === '서울' || !/^혼자/.test(ft) || u < r / ALONE_SIDO.서울) return ft;
   return +age < 35 ? '부모와 동거' : '배우자와 거주';
+}
+// 혼인 상태: 서울 시민 묶음 그대로면 30~64세 미혼이 서울만큼(혼자 사는 사람, 부모와 사는 사람) 많았다. 2025 인구주택총조사(등록센서스)
+//   표 13 시도별 18세 이상 미혼율(%)에서 65세 이상 몫(region-ages.js OLD_SIDO / 18세 이상 몫, 18세 이상 = 100 - 0~14세 x 1.2, 추정)과
+//   그 나이 미혼율 MARRY_OLD 2.6(표 12 70대 2.7, 80세 이상 2.4)을 빼 18~64세 미혼율을 구하고(UNWED_YOUNG), 서울 값과의 비만큼 30~64세 미혼을 남긴다.
+//   나머지는 배우자가 있는 것으로(45세 아래 배우자, 자녀와 / 그 위 배우자와, 추정). 18~29세는 어디나 96 %가 미혼이라 그대로(표 12).
+//   혼인 상태도 바뀐 가족 형태와 맞춘다: 혼자 살다 배우자와 살게 된 시민은 배우자있음, 배우자와 살다 혼자가 된 어르신은 사별(추정)
+export const UNWED_SIDO = { 서울: 37.1, 부산: 29.3, 대구: 28.3, 인천: 29.9, 광주: 31.1, 대전: 32.3, 울산: 26.1, 세종: 27.0, 경기: 29.6, 강원: 25.2, 충북: 27.4, 충남: 26.7, 전북: 25.9, 전남: 22.2, 경북: 24.0, 경남: 24.2, 제주: 26.8 };
+export const MARRY_OLD = 2.6, MARRY_AGE = [30, 64];
+export function unwedYoung(sido) {
+  const r = UNWED_SIDO[sido], o = OLD_SIDO[sido], k = KID_SIDO[sido]; if (r == null || o == null || k == null) return null;
+  const f = o / (100 - k * 1.2); return (r - MARRY_OLD * f) / (1 - f);
+}
+export function regionMarital(n, out, sido, u) {
+  const ms = n.marital_status; if (!ms) return out;
+  if (out.family_type !== n.family_type) {
+    if (/^배우자/.test(out.family_type) && ms !== '배우자있음') out.marital_status = '배우자있음';
+    else if (/^혼자/.test(out.family_type) && /^배우자/.test(n.family_type)) out.marital_status = '사별';
+    return out;
+  }
+  const a = +n.age, y = unwedYoung(sido), y0 = unwedYoung('서울');
+  if (ms !== '미혼' || sido === '서울' || y == null || !(a >= MARRY_AGE[0] && a <= MARRY_AGE[1]) || u < y / y0) return out;
+  out.marital_status = '배우자있음'; out.family_type = a < 45 ? '배우자,자녀와 거주' : '배우자와 거주';
+  return out;
 }
 export function regionHouse(ht, sido, u, v) {
   const S = HOUSE_SIDO.서울, R = HOUSE_SIDO[sido], k = HOUSE_KINDS.indexOf(ht);
