@@ -255,9 +255,12 @@ export function seasonalUtility(month1to12, regionId = 'national', hhSize = 2.3)
 /**
  * 점유 형태(lib/tenure.js tenureOf)에 따른 주거비 비중 조정(추정): 월세는 높고, 자가는 관리비 중심이라 낮다.
  */
-export function housingShareOf(region, housingType = '') {
+export function housingShareOf(region, housingType = '', pub = false) {
   const base = (region || REGIONS.national).housingShare;
   const ht = String(housingType || '');
+  // 공공임대(LH 국민임대 시세 60~80 %, 영구임대 30 % 안팎): 시세 세입자보다 주거비 몫이 작게, 월세 base, 전세 base - 0.04 (추정)
+  if (pub && /월세|사글세/.test(ht)) return base;
+  if (pub && /전세/.test(ht)) return Math.max(0.06, base - 0.04);
   if (/월세|사글세/.test(ht)) return Math.min(0.32, base + 0.05);
   if (/자가/.test(ht)) return Math.max(0.06, base - 0.04);
   if (/전세/.test(ht)) return Math.max(0.07, base - 0.02);
