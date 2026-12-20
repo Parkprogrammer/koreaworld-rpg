@@ -123,7 +123,9 @@ export function skillsOf(n) {
 //   기반산업은 농림어업 244, 광업 524, 전기가스 699, 수도하수 411이 섞인 묶음이라 수도하수 값으로 둠(추정)
 export const IND_PAY = { 기반산업: 411, 제조: 488, 건설: 324, 도소매: 328, 운수: 355, 음식숙박: 188, 정보통신: 517, 금융: 777, 부동산: 299, 전문서비스: 447, 사업지원: 252, 공공행정: 430, 교육: 418, 보건복지: 276, 여가: 295, 개인서비스: 229 };
 export const IND_ALL = 375;
-export const indPayK = n => { const k = String(n?.occupation || '').split(' ')[0]; return IND_PAY[k] ? IND_PAY[k] / IND_ALL : 1; };
+// 농림어업 직업(ko-personas '기반산업 농림어업')은 묶음 값 대신 같은 자료의 농림어업 평균 244
+export const IND_AGRI = 244;
+export const indPayK = n => { const o = String(n?.occupation || '').split(' '), k = o[0]; return k === '기반산업' && o[1] === '농림어업' ? IND_AGRI / IND_ALL : IND_PAY[k] ? IND_PAY[k] / IND_ALL : 1; };
 export const placeOf = n => n.district || n.districtShort || n.sido || n.anchors?.home?.label || '';
 // 혼자 사는 일 없는 25~64세(연금 전)는 가족 용돈 대신 기초생활보장 생계급여 1인 가구 최대액(기준 중위소득 32 %; 2026 820,556원, 2027 875,533원,
 //   보건복지부 중앙생활보장위원회). 소득, 재산이 없다고 보고 모두 받는다고 단순화(추정: 실제 수급은 신청과 재산 기준을 거침)
