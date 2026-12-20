@@ -1702,10 +1702,21 @@ export function fuseSignals(parsed, { lights, edges, nodes, corridorOffset, SIGN
     // A survey can confirm an existing light without adding a new one.
     if (edges.length) {
       const bound = new Uint8Array(lights.length);
+      // Classify every directed edge once. A deck can end at a surface
+      // intersection, so keep both incoming and outgoing ground links.
+      const deck = new Uint8Array(edges.length), ground = new Uint8Array(nodes.length);
+      for (let i = 0; i < edges.length; i++) {
+        const e = edges[i];
+        if (trafficDeck(e)) deck[i] = 1;
+        else ground[e.u] = ground[e.v] = 1;
+      }
       for (const e of edges) {
         if (e.el >= 0 && !(lights[e.el].dup >= 0)) { bound[e.el] = 1; continue; }
         const v = nodes[e.v];
         if (!v) continue;
+        // A through connection between decks cannot acquire the signal
+        // underneath it. Keep existing controls and ramp terminals.
+        if (e.el < 0 && !ground[e.v] && v[3]?.some(id => edges[id].v !== e.u)) continue;
         let match = e.el >= 0 ? lights[e.el].dup : -1, bestD2 = 784;
         eachNear(grid, Mfloor(v[0] / CELL), Mfloor(v[1] / CELL), lid => {
           const L = lights[lid], d2 = (L[0] - v[0]) ** 2 + (L[1] - v[1]) ** 2;
@@ -1722,8 +1733,9 @@ export function fuseSignals(parsed, { lights, edges, nodes, corridorOffset, SIGN
         const L = lights[lid];
         if (L.real && !bound[lid]) put(L[0], L[1], lid, span);
       }
-      for (const e of edges) {
-        if (trafficDeck(e)) continue;
+      for (let i = 0; i < edges.length; i++) {
+        if (deck[i]) continue;
+        const e = edges[i];
         const [x0,z0,x1,z1] = edgeBox(e), reach = e.w * .5 + 9;
         const u1 = Mfloor((x1 + reach) / span), v1 = Mfloor((z1 + reach) / span);
         for (let u = Mfloor((x0 - reach) / span); u <= u1; u++) {

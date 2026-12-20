@@ -1374,6 +1374,35 @@ for(const p of heritage) {
       [15.26,28.97,.6],[17.81,28.97,.045]]);
   }
 
+  if(p.pack==='chongchun-east'){
+    assert.ok(details.has(p.key)&&p.estimated);
+    assert.ok(counts.get(p.key)[0]<=700*3&&counts.get(p.key)[1]<=18000*3);
+    assert.ok(p.walks.length>=7);
+    const [start,end,h,u,a,b,t]={
+      athleticsHall:[50.4,41.13,2.55,3.83,0,0,29.64],
+      athletesDorm:[29.98,21.96,1.87,3.96,0,14.2,48.59],
+      tableTennisHall:[48.9,36.911,2.55,3.57,0,0,23.03]
+    }[p.key];
+    const [rx,rz]=world(p,a,b);
+    const raw=await w.buildChunk(Math.floor(rx/500),Math.floor(rz/500));
+    assert.ok(!decodeChunk(raw.raw).buildings.some(o=>pointInPoly(rx,rz,o.pts)));
+    assert.ok(nearby.push({x:rx,z:rz},.35,p.y+.68));
+    const roof=nearby.roofAt(rx,rz,p.y+t+1);
+    assert.ok(Math.abs(roof-p.y-t)<.06,'Missing roof '+[p.key,roof,t]);
+    assert.ok(!nearby.push({x:rx,z:rz},.4,roof+.5),'Blocked roof '+p.key);
+    for(const x of [-u,0,u])await crossSite(p,nearby,[[x,start,0],[x,end,h]]);
+    if(p.key==='athleticsHall'){
+      // The other end joins a separate building. No path through it.
+      for(const z of [-4.3,0,4.3])await crossSite(p,nearby,[[81.7,z,0],[70.91,z,2.72]]);
+    }
+    if(p.key==='tableTennisHall'){
+      for(const [x,z] of [[12.94,80.06],[-21.44,51.63],[-14.61,53.59]]){
+        const [a,b]=world(p,x,z),[u,v]=world(p,x,z+4);
+        assert.ok(nearby.push({x:a,z:b},.36,p.y+1.54));
+        checkKerb(p,traffic,a,b,Math.atan2(u-a,v-b),0);
+      }
+    }
+  }
   if(p.pack==='sports-village'){
     assert.ok(details.has(p.key)&&p.estimated);
     assert.ok(counts.get(p.key)[0]<=700*3 && counts.get(p.key)[1]<=15000*3);
