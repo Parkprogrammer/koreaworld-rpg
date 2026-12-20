@@ -238,6 +238,12 @@ body.explore:not(.photo-mode) #life-pill { display: grid; grid-template-columns:
   background: linear-gradient(to right,var(--c) var(--v),#ffffff52 var(--v)); box-shadow: 0 1px 3px #000b; }
 .mb-touch.explore #life-pill canvas { width: 40px; height: 40px; }
 .mb-touch.explore .explore-name { font-size: 12px; }
+/* Leave space for the clock and news (108px), the portrait column (49px)
+   and the gaps on either side of the time controls (14px). */
+body.explore.mb-port .explore-name {
+  max-width: calc(100vw - var(--edge-x) - var(--end-x) - var(--radar) - 171px);
+  white-space: normal; overflow-wrap: anywhere; line-height: 15px;
+}
 .mb-touch.explore #life-pill i { width: 7px; }
 .explore #keys { background: none; border: 0; box-shadow: none; backdrop-filter: none; transform: none; }
 /* Only text over the street needs an outline. The shortcut panel has its own surface. */
