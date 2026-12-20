@@ -8,7 +8,7 @@ import { worldFrame } from './frame.mjs';
 import { driverReferences } from './models.mjs';
 import { encodeFrame } from './protocol.mjs';
 
-const {url,close}=await openGame();
+const {url,close}=await openGame(process.env.KOOP_TEST_PACK);
 const refs=await driverReferences();
 let browser,play;
 try {

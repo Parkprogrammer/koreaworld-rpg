@@ -39,6 +39,7 @@ struct Frame
     float Steer, Spin, Brake;
     U32 HasWheels;
     float Thrust;
+    float PlayerScale;
 };
 struct Input { char Tag[4]; U32 Session, Serial, Mask, LookX, LookY; };
 // Only indoor frames append this section, immediately after the actor array.
@@ -69,7 +70,7 @@ inline Rotor Wheel(double Steer, double Spin)
     return {-S*U,-C*U,-S*V,C*V};
 }
 static_assert(sizeof(Interior) == 16 && sizeof(Lamp) == 32, "Unexpected room padding");
-static_assert(sizeof(Frame) == 212 && sizeof(Actor) == 84 && sizeof(Input) == 24, "Unexpected frame padding");
+static_assert(sizeof(Frame) == 216 && sizeof(Actor) == 84 && sizeof(Input) == 24, "Unexpected frame padding");
 
 inline bool Setup(const Byte* P, std::size_t Size, const char* Code)
 {
@@ -141,6 +142,7 @@ public:
             F.Weather > 4 || F.Inside > 1 || !Valid(F.Wind) || !Level(F.MoonFraction) ||
             F.HasWheels > 1 || (F.HasWheels && F.Mode != 2) ||
             !Level(F.Thrust) || (F.Thrust != 0 && F.Mode != 3) ||
+            !(F.PlayerScale >= .7f && F.PlayerScale <= 1.45f) || (F.PlayerScale != 1 && F.Mode != 1) ||
             !(std::abs(F.Steer) <= 1.6f && std::abs(F.Spin) <= 3.142f && Level(F.Brake)) ||
             !std::isfinite(F.Pitch) || !std::isfinite(F.Roll) || !std::isfinite(F.MoonAzimuth) ||
             !(F.MoonAltitude >= -90 && F.MoonAltitude <= 90)) return false;

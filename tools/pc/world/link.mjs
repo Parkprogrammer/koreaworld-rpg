@@ -66,6 +66,18 @@ export function regionQueue(folder, build = buildRegion, radius = 1) {
   return { update, ready, async stop() { stopped = true; await running; } };
 }
 
+// Look up the current resident inside the game window. Only the render
+// archetype and height ratio leave this process, even after a switch.
+export async function installBody() {
+  const base=document.baseURI;
+  const [look,pack]=await Promise.all([
+    import(new URL('npc/core.js',base).href),
+    fetch(new URL('models/citizens/manifest.json',base)).then(r=>r.json())
+  ]);
+  const heights=Object.fromEntries(pack.archetypes.map(a=>[a.id,a.heightM]));
+  window.__game.residentBody={look,heights};
+}
+
 export function connect(page, folder, queue) {
   const session = randomInt(1,0xffffffff);
   const input = join(folder, 'Keys.kwi'), output = join(folder, 'Latest.kwf');
@@ -99,11 +111,13 @@ export function connect(page, folder, queue) {
     try {
       if (statSync(input).size === 24) bytes = readFileSync(input);
     } catch (e) { if (!['ENOENT','EBUSY','EACCES'].includes(e.code)) throw e; }
-    const frame = await page.evaluate(worldFrame);
+    let frame = await page.evaluate(worldFrame);
     if (frame && !installed) {
       const { driverReferences } = await import('./models.mjs');
       await page.evaluate(refs => { window.__koopWheelRefs = refs; },await driverReferences());
       await page.evaluate(installRooms);
+      await page.evaluate(installBody);
+      frame = await page.evaluate(worldFrame);
       installed = true;
     }
     const entering = !!frame?.player.inside;

@@ -14,6 +14,7 @@
 | [전국 로컬 검증판](../tools/pc/world/README.md) | 검증한 웹 빌드 전체를 PC에 두고 같은 동작을 오프라인으로 반복 | 웹 UI와 WebGL을 쓴다. 온라인 전용 자료와 계정은 포함하지 않는다. 로컬 저장은 주소별로 분리된다. |
 | [Godot](../tools/pc/README.md) | 번동 독립 조작, 시민과 경제 실험, 변환한 모델 비교 | 전국 장면 검사 도구는 변환 좌표, 카메라와 재질 입력을 검토한다. 실제 언리얼의 화질이나 성능과는 다르다. |
 | [Unreal Engine 5](../apps/unreal/README.md#korea) | C++ 프로젝트에서 기본 장면, 17개 지역의 개발용 자유 시점과 로컬 게임에 연결하는 실험을 준비 | 엔진을 설치한 기기에서 컴파일, 입력, 화면, 프레임, 패키지를 확인해야 한다. 브라우저 없이 모든 규칙과 UI를 독립 실행하는 Steam판은 후속 단계다. |
+| [직접 조작](#motion) | PC에서 원본 이동과 차량, 시가지 활동, 비행, 도시 발견을 실행하고 같은 인물의 기록을 이어 간다. | Node와 개발용 UE가 필요하다. 실내 활동, 결제와 생활 메뉴는 로컬 웹에서 처리한다. |
 
 ### 같은 결과, 독립된 표현
 
@@ -48,6 +49,7 @@ A citizen eats in Jeju, works, travels to Seoul, rides the metro and goes home. 
 | [Local Korea playtest](../tools/pc/world/README.md) | Replay the entire web release from verified local files | Uses the web UI and WebGL. Online-only data and accounts are excluded. Each local origin has separate storage. |
 | [Godot](../tools/pc/README.md) | Independent Beon controls, citizen and economic experiments, asset comparison | The regional inspection tool checks converted coordinates, cameras and material inputs. Its images and performance do not represent Unreal. |
 | [Unreal Engine 5](../apps/unreal/README.md#korea) | C++ project for the default scene, free inspection of 17 examples and a second viewport linked to local play | Verify compilation, controls, images, timing and packaging with the installed engine. A self-contained Steam client with native controls for every system is a later milestone. |
+| [Direct controls](#motion) | Run shared movement, street life, vehicles, flight and discovery on PC. Continue with the same character. | Requires Node and a Development UE build. Use the local game for interiors, purchases and life menus. |
 
 ### Shared outcomes, independent presentation
 
@@ -169,7 +171,7 @@ npm run test:pc-vehicles
 npm run test:pc-city -- --all
 npm run test:pc-city -- --place seoul --crossings
 npm run test:pc-flight
-npm run test:pc-trip
+npm run test:pc-trip -- --all
 npm run pc:slot:check -- --motion
 npm run test:pc-motion
 ```

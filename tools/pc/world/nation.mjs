@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
 import { createDirectory } from '../../../public/npc/national-citizens.js';
-import { planAt } from '../../../public/npc/core.js';
+import * as look from '../../../public/npc/core.js';
 import { varyDay } from '../../../public/npc/work-day.js';
 import { suneungPlan } from '../../../public/npc/suneung-plan.js';
 import { workPay, hourly } from '../../../public/npc/life-pay.js';
@@ -17,6 +17,19 @@ const json = name => JSON.parse(readFileSync(new URL('../../../public/data/' + n
 const [areas, tables, people, routines, pool] = ['citizen-areas','ko-personas-tables','seoul-citizens','routines','spawn-pool']
   .map(name => json('npc/' + name));
 const directory = createDirectory(areas, tables, people, routines, pool);
+let heights;
+// The character stays in the game process. Only a mesh key and a scale
+// factor enter the frame. Resolve again on open so roster updates apply.
+export function residentBody(id,utcMs) {
+  const person=directory.resolve(id,isRestDay(utcMs)) || people.citizens.find(n=>n.uuid===id);
+  if (!person) return;
+  if (!heights) {
+    look.setNpcTemplates(json('npc/templates'));
+    const source=new URL('../../../public/models/citizens/manifest.json',import.meta.url);
+    heights=Object.fromEntries(JSON.parse(readFileSync(source)).archetypes.map(a=>[a.id,a.heightM]));
+  }
+  return {person,look,heights};
+}
 export const regions = directory.regions.map(({ key, sido, district }) => ({ key, sido, district }));
 const world = 'seoulworld-rpg';
 
@@ -39,7 +52,7 @@ export function residents(key, utcMs) {
 }
 
 export function lifeAt(n, hour, utcMs) {
-  const block = planAt(n, hour);
+  const block = look.planAt(n, hour);
   const point = block && n.anchors[block[3]];
   return { id: n.uuid, job: n.occupation, activity: block?.[2] ?? null,
     planTarget: point && Number.isFinite(point.lat) && Number.isFinite(point.lon) ? [point.lat,point.lon] : null,
@@ -55,7 +68,7 @@ export function nation(input) {
     const list = residents(r.key, utcMs);
     const activities = {};
     for (const n of list) {
-      const type = planAt(n, hour)?.[2] || 'unscheduled';
+      const type = look.planAt(n, hour)?.[2] || 'unscheduled';
       activities[type] = (activities[type] || 0) + 1;
     }
     return { ...r, count: list.length, activities, example: lifeAt(list[0],hour,utcMs) };

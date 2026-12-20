@@ -10,12 +10,14 @@ import { REWARD } from '../../../public/journey/city-discovery.js';
 import { seoulHour } from '../../../src/session-time.js';
 import { ACTIVE,RESUME,QUEST } from '../life-state.mjs';
 import { JOURNEY,PENDING,FLIGHT } from './progress.mjs';
-import { regions,residents } from './nation.mjs';
+import { regions,residents,residentBody } from './nation.mjs';
+import { manifest } from './terrain.mjs';
+import { worldFrame } from './frame.mjs';
 import { openSlot } from './slots.mjs';
 import { openTrip } from './trip.mjs';
 import { openPhysics } from './physics.mjs';
 import { control } from './control.mjs';
-import { keys,publish } from './protocol.mjs';
+import { keys,publish,encodeFrame } from './protocol.mjs';
 
 const storage=state=>({
   getItem:k=>state[k]??null,
@@ -43,6 +45,14 @@ export async function travel(slot,folder,now) {
   try {
     assert.ok(!globalThis.document && !globalThis.window);
     const first=await game.tick(0);
+    if (first.player.mode==='walk') {
+      const {person,look,heights}=trip.start.body;
+      const arch=look.pickCitizenArchetype(person);
+      assert.equal(person.uuid,slot.rows[ACTIVE]);
+      assert.equal(first.player.model,arch+'_16');
+      assert.equal(first.player.scale,look.realHs(person,look.hashString(person.uuid),heights[arch]));
+      assert.ok(!JSON.stringify(first).includes(person.uuid));
+    }
     await game.tick(elapsed=300);
     assert.ok(!game.connected);
     assert.equal(first.frame,play.frame().frame);
@@ -72,7 +82,7 @@ export async function travel(slot,folder,now) {
     assert.equal(after.h,+last.sky.hour.toFixed(3));
     const flight=JSON.parse(slot.rows[FLIGHT]);
     assert.equal(last.player.position[1],flight.alt);
-    return {won,xp,horizontal,after,flight};
+    return {won,xp,horizontal,after,flight,model:first.player.model,scale:first.player.scale};
   } finally {
     await game.release();
     play.close();
@@ -121,4 +131,38 @@ async function test() {
   } finally {rmSync(tmp,{recursive:true,force:true});}
 }
 
-if (process.argv[1]?.endsWith('test-trip.mjs')) await test();
+// Manual sweep. Check every adult template and one real lookup per area,
+// without regenerating a whole district for each resident or reading saves.
+function appearances() {
+  const now=Date.parse('2026-12-15T03:30:00Z');
+  const game={manifest,worldFrames:1,st:{pos:{x:0,y:1,z:0},mode:'walk',yaw:0},
+    camera:{position:{x:0,y:2,z:3},quaternion:{x:0,y:0,z:0,w:1},fov:60,aspect:1}};
+  const models=new Set();
+  let count=0, maxError=0;
+  for (const {key} of regions) {
+    const list=residents(key,now), sample=list[count%list.length];
+    const {look,heights,person}=residentBody(sample.uuid,now);
+    assert.equal(person.uuid,sample.uuid);
+    assert.equal(look.pickCitizenArchetype(person),look.pickCitizenArchetype(sample));
+    for (const n of list) {
+      const arch=look.pickCitizenArchetype(n);
+      assert.ok(heights[arch]>0);
+      const scale=look.realHs(n,look.hashString(n.uuid),heights[arch]);
+      const frame=worldFrame({...game,residentBody:{look,heights,person:n}});
+      assert.equal(frame.player.model,arch+'_16');
+      assert.equal(frame.player.scale,scale);
+      const bytes=encodeFrame(frame,7,++count);
+      assert.ok(!bytes.includes(n.uuid));
+      maxError=Math.max(maxError,Math.abs(bytes.readFloatLE(212)-scale)*heights[arch]);
+      models.add(arch);
+    }
+  }
+  assert.ok(maxError<.000001 && models.size>1);
+  console.log('[PASS] Active appearance',regions.length,'areas',count,'residents',
+    models.size,'archetypes, max height error',maxError,'m');
+}
+
+if (process.argv[1]?.endsWith('test-trip.mjs')) {
+  await test();
+  if (process.argv.includes('--all')) appearances();
+}

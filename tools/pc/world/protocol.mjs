@@ -6,7 +6,7 @@ import { renameSync, writeFileSync } from 'node:fs';
 
 const modes = ['walk', 'drive', 'fly'];
 const skies = ['clear', 'haze', 'rain', 'snow', 'wind'];
-export const frameSize = 212, actorSize = 84;
+export const frameSize = 216, actorSize = 84;
 const vehicle = name => typeof name === 'string' && /^[a-z0-9_-]{1,31}$/i.test(name) ? name : '';
 const unit = a => Math.min(1, Math.max(0, a ?? 0));
 const dir = ({ x,y,z }) => [-z,x,y];
@@ -82,6 +82,10 @@ export function encodeFrame(frame, session, serial) {
   if (!(Number.isFinite(thrust) && thrust >= 0 && thrust <= 1) ||
       (thrust !== 0 && player.mode !== 'fly')) throw Error('Invalid flight thrust');
   f(208,thrust);
+  const scale=player.scale??1;
+  if (!(scale>=.7 && scale<=1.45) || (scale!==1 && player.mode!=='walk'))
+    throw Error('Invalid resident height');
+  f(212,scale);
   const ids = new Set();
   let at = frameSize;
   for (const [id,type,model,x,y,z,yaw,speed,scale,pitch=0,roll=0,spin=0,steer=0,signal=0] of actors) {

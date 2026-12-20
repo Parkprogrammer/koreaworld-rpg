@@ -94,7 +94,8 @@ def validate(pack):
         for period, frame in row["frames"].items():
             path = folder / (name + "-" + period + ".kwf")
             values = checked(path, frame["hash"])
-            require(len(values) == 212 and values[:4] == b"KWF3" and
+            require(len(values) == 216 and values[:4] == b"KWF3" and
+                    struct.unpack_from("<f",values,212)[0] == 1.0 and
                     struct.unpack_from("<iiII",values,12) == (*tile,3,0), "Invalid inspection frame")
             frames[period] = path
         places[name] = {"geometry": geometry, "layout": layout, "frames": frames}

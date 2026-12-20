@@ -42,6 +42,16 @@ const frame = worldFrame(game), bytes = encodeFrame(frame,1,2);
 assert.deepEqual(frame.tile,[-1,0]);
 assert.deepEqual(frame.player.position,[999,9,12]);
 assert.equal(frame.player.model,'kr-youth-m_8');
+assert.equal(bytes.readFloatLE(212),1);
+const body={person:{uuid:'hidden-resident'},heights:{'kr-worker':1.72},
+  look:{pickCitizenArchetype:()=> 'kr-worker',hashString:()=>32,realHs:(_n,_seed,m)=>1.68/m}};
+const live=worldFrame({...game,residentBody:body,npc:{active:[{...person,npc:body.person}]}});
+assert.equal(live.player.model,'kr-worker_8');
+assert.equal(live.actors.length,1);
+assert.ok(!JSON.stringify(live).includes('hidden-resident'));
+assert.ok(Math.abs(encodeFrame(live,1,3).readFloatLE(212)*1.72-1.68)<1e-6);
+for (const scale of [0,1.46,NaN,Infinity])
+  assert.throws(()=>encodeFrame({...live,player:{...live.player,scale}},1,4),/height/);
 assert.equal(frame.actors.length,2);
 assert.equal(frame.actors[1][2],'kr-office-f_12');
 const crossing = worldFrame({...game,npc:{active:[person],crowd:[person,{...person}]}});
@@ -228,7 +238,8 @@ try {
   execFileSync(process.env.CXX || 'c++',['-std=c++20','-O1','-Wall','-Wextra','-Werror',...flags,cpp,'-o',exe]);
   const output = execFileSync(exe,[kwf,kwr],{ encoding:'utf8' });
   assert.match(output,/tile -1,0 faces 1 traffic 1 people 1/);
-  for (const [offset,bad] of [[192,0x7fc00000],[196,0x7f800000],[200,0xbf800000],[204,1],
+  for (const [offset,bad] of [[212,0],[212,0x7fc00000],[212,0x40000000],
+    [192,0x7fc00000],[196,0x7f800000],[200,0xbf800000],[204,1],
     [208,0x7fc00000],[208,0x3f000000],[frameSize+64,0x7fc00000],[frameSize+76,0x7fc00000],[frameSize+80,32]]) {
     const damaged = Buffer.from(sample);
     damaged.writeUInt32LE(bad,offset);

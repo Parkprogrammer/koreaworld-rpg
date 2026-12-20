@@ -47,7 +47,7 @@ function fleetAdapter(pack,context) {
   }
 }
 
-export async function openPhysics({ x,z,yaw=pi,utcMs,weather='clear',street=false,city=false,flight }) {
+export async function openPhysics({ x,z,yaw=pi,utcMs,weather='clear',street=false,city=false,flight,body }) {
   if (globalThis.__game || globalThis.document || globalThis.__koopWheelRefs)
     throw Error('Use a dedicated Node worker for one simulation');
   if (![x,z,yaw].every(Number.isFinite) || !Number.isSafeInteger(utcMs) ||
@@ -103,7 +103,7 @@ export async function openPhysics({ x,z,yaw=pi,utcMs,weather='clear',street=fals
     const alerts=[];
     const toast=msg=>{ if (alerts.length>=32) alerts.shift(); alerts.push(String(msg)); };
     const scene=new Scene();
-    const game={ manifest,st,keys,camera,worldFrames:1,env:{},clockH:()=>seoulHour(utcMs),
+    const game={ manifest,st,keys,camera,worldFrames:1,env:{},residentBody:body,clockH:()=>seoulHour(utcMs),
       get hour(){return seoulHour(utcMs);},get weekday(){return new Date(utcMs+32400000).getUTCDay();} };
     globalThis.__koopWheelRefs=refs;
     globalThis.__game=game;

@@ -14,6 +14,8 @@ import { openGame } from './session.mjs';
 import { launchLocal } from './checkpoint.mjs';
 import { openSlot } from './slots.mjs';
 import { openPlaySlot } from './exchange.mjs';
+import { installBody } from './link.mjs';
+import { worldFrame } from './frame.mjs';
 import { JOURNEY,FLIGHT } from './progress.mjs';
 import { REWARD } from '../../../public/journey/city-discovery.js';
 
@@ -32,7 +34,7 @@ initial.setItem(ACTIVE,resident.uuid);
 const {lat,lon}=resident.anchors.home;
 const expectedWon=432100+REWARD.arrive[1]+REWARD.spot[1];
 const expectedXp=123+REWARD.arrive[0]+REWARD.spot[0];
-let firstStamp,native,hover;
+let firstStamp,native,hover,portrait;
 initial.setItem(RESUME,JSON.stringify({u:resident.uuid,nm:resident.displayName,
   pl:resident.district,h:12.5,t:now,lat,lon}));
 initial.setItem(QUEST,JSON.stringify({won:432100,xp:123}));
@@ -47,7 +49,7 @@ async function closeTab(page) {
 }
 
 async function visit(slot,byTab) {
-  const server=await openGame();
+  const server=await openGame(process.env.KOOP_TEST_PACK);
   const origin=JSON.parse(slot.rows[RESUME]);
   let page;
   try {
@@ -81,6 +83,13 @@ async function visit(slot,byTab) {
       getComputedStyle(document.querySelector('#loading')).display==='none');
     if (await page.locator('#uc-skip').isVisible()) await page.click('#uc-skip');
     await page.waitForFunction(id=>window.__game.npc?.life?.n?.uuid===id,resident.uuid);
+    await page.evaluate(installBody);
+    const live=await page.evaluate(worldFrame);
+    assert.ok(!JSON.stringify(live).includes(resident.uuid));
+    if (!hover) {
+      portrait={model:live.player.model,scale:live.player.scale};
+      console.log('Walking body',portrait);
+    }
     if (hover) {
       const pose=await page.evaluate(()=>{
         const {mode,pos,flyVel,yaw}=window.__game.st;
@@ -143,7 +152,7 @@ async function visit(slot,byTab) {
   }
 }
 async function refusePartialSnapshot(slot) {
-  const server=await openGame();
+  const server=await openGame(process.env.KOOP_TEST_PACK);
   const before=slot.revision;
   let page;
   try {
@@ -182,6 +191,7 @@ try {
     const {travel}=await import('./test-trip.mjs');
     const trip=await travel(right,root,Date.now());
     assert.deepEqual([trip.won,trip.xp],[0,0]);
+    assert.deepEqual({model:trip.model,scale:trip.scale},portrait);
     native=trip.after;
     hover=trip.flight;
     console.log('Independent movement',trip.horizontal,'m without a browser renderer');

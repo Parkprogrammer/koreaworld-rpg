@@ -702,7 +702,7 @@ void FKoopLiveView::Animate(AKoopController* Owner, const KoopLive::Packet& Pack
         if (F.HasWheels) Wheels.FindOrAdd(ID).Emplace(F.Steer,F.Spin);
     }
     else
-        Add(FString(TEXT("crowd/")) + UTF8_TO_TCHAR(F.Model),F.Player,F.Yaw,1,F.Pitch,F.Roll);
+        Add(FString(TEXT("crowd/")) + UTF8_TO_TCHAR(F.Model),F.Player,F.Yaw,F.PlayerScale,F.Pitch,F.Roll);
     for (uint32 I = 0; I < F.Count; ++I)
     {
         const auto A = Packet.At(I);

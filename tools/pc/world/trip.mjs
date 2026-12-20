@@ -4,6 +4,7 @@
 import { ACTIVE,RESUME,QUEST,parseGameRecord as read } from '../life-state.mjs';
 import { JOURNEY,FLIGHT } from './progress.mjs';
 import { locate, manifest } from './terrain.mjs';
+import { residentBody } from './nation.mjs';
 import { createCityCore } from '../../../public/journey/city-core.js';
 import { CITY_DATA } from '../../../public/journey/city-data.js';
 import { FOOD_DATA } from '../../../public/journey/food-data.js';
@@ -81,5 +82,6 @@ export function openTrip(slot,clock=Date.now) {
     return found?{xp,won}:undefined;
   }
   const flight=rows[FLIGHT] && read(rows[FLIGHT]);
-  return {start:{x,z,street:false,utcMs,flight},balance,update,flush};
+  const body=residentBody(before.u,utcMs);
+  return {start:{x,z,street:false,utcMs,flight,body},balance,update,flush};
 }

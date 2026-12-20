@@ -48,8 +48,9 @@ export function worldFrame(g = globalThis.__game) {
     actor(a,'traffic',a.kind,m[4],y,m[6],yaw,m[1],1,pitch,roll,
       (optional(a.wp) ?? 0)*Math.PI*2,optional(a.sa) ?? 0,signal & 31);
   }
+  const body=g.residentBody, person=body?.person ?? g.npc?.life?.n;
   for (const group of [g.npc?.active,g.npc?.crowd]) for (const a of group?.[Symbol.iterator] ? group : []) {
-    if (!a || a.ab) continue;
+    if (!a || a.ab || (person?.uuid && a.npc?.uuid===person.uuid)) continue;
     // Same 48-row bone layout as npc/gait.js. Only a render model and a
     // pose index leave this page. The simulation owns speed and gait.
     const mode = a.gaitMode ?? 0, phase = (mode > 0 ? a.p : a.idlePhase) || 0;
@@ -84,6 +85,15 @@ export function worldFrame(g = globalThis.__game) {
   const row = moving ? (g.keys.has('ShiftLeft') || g.keys.has('ShiftRight') ? 32 : 0)
     + Math.floor(16 * (phase - Math.floor(phase))) : 16;
   const flight = st.mode === 'fly' && st.flyVel;
+  let arch='kr-youth-m',scale=1;
+  if (body && person?.uuid && st.mode==='walk') {
+    const {pickCitizenArchetype,realHs,hashString}=body.look;
+    const key=pickCitizenArchetype(person);
+    if (Object.hasOwn(body.heights,key) && /^kr-[a-z-]+$/.test(key)) {
+      arch=key;
+      scale=realHs(person,hashString(person.uuid),body.heights[key]);
+    }
+  }
   // Match the source suit's lean and shoulder animation. Vertical thrust
   // moves the arms and exhaust even when horizontal velocity is zero.
   const lean = flight ? Math.min(1.3, Math.hypot(flight.x,flight.z)/30) : 0;
@@ -98,7 +108,8 @@ export function worldFrame(g = globalThis.__game) {
     lat: origin.lat - pos.z/origin.kz, lon: origin.lon + pos.x/origin.kx,
     player: { mode: st.mode, position: point(pos.x,pos.y,pos.z), yaw, rig,
       camYaw: st.camYaw, camPitch: st.camPitch,
-      model: st.mode === 'drive' ? null : st.mode === 'fly' ? 'sky_suit' : 'kr-youth-m_' + row,
+      model: st.mode === 'drive' ? null : st.mode === 'fly' ? 'sky_suit' : arch + '_' + row,
+      scale,
       pitch: st.mode === 'drive' ? optional(st.car.pitch) : lean,
       thrust,
       roll: st.mode === 'drive' ? optional(st.car.roll) : 0,
