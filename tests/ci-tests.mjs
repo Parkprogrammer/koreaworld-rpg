@@ -72,6 +72,9 @@ assert.equal(plan(['public/npc/north-wardrobe.js', 'public/npc/npc-ui.js']).area
 assert.equal(plan(['public/npc/npc-geo.js', 'public/phone/phone.js']).areas, 'phone');
 assert.equal(plan(['public/npc/new-feature.js']).areas, 'all');
 
+assert.deepEqual(names(['scripts/share-ngii-layer.mjs']), ['ngii-hdmap-importer.mjs']);
+assert.deepEqual(names(['scripts/export-hd-tiles-geojson.mjs']), ['export-hd-tiles-geojson.mjs']);
+
 const before = { scripts: { build: 'vite build' } };
 const pc = { scripts: { ...before.scripts, 'pc:play': 'node tools/pc/play.mjs', 'test:pc-native': 'node tools/pc/play.mjs --verify' } };
 const withPackage = (after, ...paths) => plan(['package.json', ...paths], undefined, undefined, { before, after });
