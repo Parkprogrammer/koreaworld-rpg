@@ -2,6 +2,7 @@
 // Development build. Shipping builds never opt into the developer link.
 import { statSync, existsSync } from 'node:fs';
 import { join, resolve, dirname, basename } from 'node:path';
+import { distances } from './scenery.mjs';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
@@ -37,6 +38,8 @@ export function launchUnreal({exe,args},folder,radius,budget) {
     const [street,car,walkers]=[[120,52,0],[120,52,12],[200,92,32],[320,150,64]][budget.level];
     options.push('-ExecCmds=r.KOOP.StreetLightDistance '+street+',r.KOOP.VehicleLightDistance '+car+',r.KOOP.CrowdRigCount '+walkers);
   }
-  return spawn(exe,options,{env:{...process.env,KOOP_LINK:resolve(folder),KOOP_RADIUS:String(Number(radius))},
+  const {vista,district}=distances(budget);
+  return spawn(exe,options,{env:{...process.env,KOOP_LINK:resolve(folder),KOOP_RADIUS:String(Number(radius)),
+    KOOP_VISTA:String(vista),KOOP_DISTRICT:String(district)},
     stdio:'inherit',shell:false});
 }

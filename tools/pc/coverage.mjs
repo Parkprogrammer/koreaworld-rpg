@@ -7,7 +7,7 @@ import { moduleRequests,runtimeFiles } from './runtime-index.mjs';
 import { pathToFileURL } from 'node:url';
 
 const required=[
-  'src/night-windows-lit.js','public/lib/sun-times.js','public/npc/gait.js',
+  'src/chunk-worker.js','src/korea-stream.js','src/night-windows-lit.js','public/lib/sun-times.js','public/npc/gait.js',
   'src/walking.js','src/autofly.js','src/streamer.js','src/traffic/index.js','src/fleet/boarding.js',
   'public/app-ext/fleet.js','public/avatar/avatar.js','public/economy/econ-core.js','public/god/body.js',
   'public/npc/npc.js','public/npc/work-day.js','public/npc/life-pay.js','public/npc/daily-life.js','public/journey/city-core.js'
@@ -57,7 +57,7 @@ const entries={
   citizens:['tools/pc/world/city.mjs','tools/pc/world/nation.mjs'],
   save:['tools/pc/world/trip.mjs','tools/pc/world/checkpoint.mjs'],
   rendering:['tools/pc/world/layers.mjs','tools/pc/tile.mjs'],
-  world:['tools/pc/world/region.mjs','tools/pc/world/rooms.mjs']
+  world:['tools/pc/world/region.mjs','tools/pc/world/rooms.mjs','tools/pc/world/landscape-worker.mjs']
 };
 
 export function inspect(root,loaded=new Set()) {

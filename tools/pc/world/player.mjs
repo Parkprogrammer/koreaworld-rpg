@@ -1,3 +1,4 @@
+import { withScenery } from './scenery.mjs';
 import { profile } from './detail.mjs';
 import { mindChannel } from './mind-channel.mjs';
 import { loadPortrait } from './portrait-slot.mjs';
@@ -79,7 +80,7 @@ export async function drive(argv=process.argv.slice(2)) {
   process.once('SIGTERM',stop);
   try {
     mkdirSync(regions);
-    queue=regionQueue(regions,undefined,Number(radius));
+    queue=withScenery(regionQueue(regions,undefined,Number(radius)),folder,budget);
     session=await openPhysics(args);
     if (!values.empty) session.minds=mindChannel(budget,null,values.model);
     channel=control(session,folder,vehicle);

@@ -257,6 +257,33 @@ node tools/pc/world/test-city.mjs --profile ultra --place busan
 node tools/pc/world/test-city.mjs --profile full --all
 ```
 
+## Scenery
+
+### 멀리 보이는 지형과 도시
+
+언리얼 개발판의 `pc:link`와 `pc:drive`는 실행 중인 게임의 위치와 시선 방향으로 다음 구역의 우선순위를 정한다. `pc:dev`도 이 경로를 사용한다. `--radius`는 가장 가까운 단계의 반경이다. 기본값은 1 km이다. 한 구역은 1 km 정사각형이며 아래 반경은 동서와 남북에 각각 적용한다. 중심 구역은 항상 포함한다.
+
+| 설정 / Profile | 지형 개요 / Relief | 건물과 도로 / District | 상세 거리 / Streets |
+|---|---:|---:|---:|
+| shared | 꺼짐 / off | 꺼짐 / off | --radius |
+| mini | 4 km | 2 km | --radius |
+| full | 8 km | 3 km | --radius |
+| ultra | 12 km | 5 km | --radius |
+
+- 먼 산은 서울 100 m 지형과 전국 개요를 읽는다. 서울의 원경 건물은 웹과 같은 위치, 방향, 크기, 색을 쓴다. 큰 랜드마크는 설치된 팩에서 찾는다. 서울 밖의 일반 건물은 중간 단계를 불러올 때 나타난다. 원경 지형과 창문 배치는 추정이다.
+- 중간 단계는 웹의 `chunk-worker.js`에 같은 지형, 도로, 건물 데이터를 건넨다. 지형 경계와 수변 삼각형을 보호하고 수면과 수심 채널을 보존한다. 전체 지형과 개요의 해상도가 다르므로 단계 변경 시 산의 윤곽이 달라질 수 있다.
+- `Vista`, `District`, `Regions`는 매 실행의 임시 폴더다. 완성된 상위 단계가 하위 단계를 대체한다. 새 세션에 이전 파일을 복사하지 않는다. 이 자료는 렌더링 전용이다. 게임의 이동 가능 영역이나 충돌, NPC와 생활 기록은 원래 게임이 결정한다.
+- `npm run test:pc-scenery -- --country`로 여섯 지점과 서울에서 제주로의 전환을 검사한다. C++ 판독기와 원본을 확인하는 검사다. 언리얼 편집기에서 실내 출입, 비행, 실제 화면과 프레임 시간도 따로 검토한다.
+
+### Distant terrain and districts
+
+In Unreal Development sessions, `pc:link` and `pc:drive` prioritise streaming by the player's location and view direction. `pc:dev` uses these paths too. The table above gives square radii on each axis in 1 km tiles. The centre is always included. `--radius` sets the street radius and defaults to 1 km.
+
+- Start with the 100 m Seoul relief and national overview. Use the web skyline's transforms and colours in Seoul. Large landmarks come from installed models. Outside Seoul, ordinary buildings arrive with the district pass. Distant terrain and window layouts are estimates.
+- The middle pass uses the original `chunk-worker.js`, buildings, roads and ground. Keep boundary and shoreline vertices, the water surface and depth channels. Silhouettes may shift when switching from coarse relief to the measured grid.
+- Each session owns temporary `Vista`, `District` and `Regions` folders. A complete higher tier replaces the earlier mesh. Never copy these caches across sessions. The game owns travel limits, collision, residents and life records. These meshes are visual only.
+- Run `npm run test:pc-scenery -- --country` for six sites and a transfer from Seoul to Jeju. This checks the data and C++ reader. Review interiors, flight, image quality and frame time separately in Unreal.
+
 ## Commands
 
 Windows에서도 `npm run pc:sync`와 PC 검사를 그대로 실행한다. Python 실행 파일은 Windows에서 `python`, Linux와 macOS에서 `python3`으로 찾는다. 가상 환경이나 별도 설치본은 `PYTHON`에 실행 파일의 전체 경로를 지정한다. 공백이 있는 경로도 그대로 사용한다.

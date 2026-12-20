@@ -54,6 +54,7 @@
     "test:pc-wardrobe": "node tools/pc/world/test-wardrobe.mjs && node tools/pc/world/test-street.mjs",
     "test:pc-layers": "node tools/pc/world/test-layers.mjs",
     "test:pc-windows": "node tools/pc/world/test-windows.mjs",
+    "test:pc-scenery": "node tools/pc/world/test-scenery.mjs",
     "test:pc-outfit": "node tools/pc/world/test-outfit.mjs",
     "test:pc-expression": "node tools/pc/world/test-expression.mjs",
     "pc:fit": "node tools/pc/world/fitting.mjs",

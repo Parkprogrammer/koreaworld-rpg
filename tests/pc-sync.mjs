@@ -39,6 +39,12 @@ try {
   assert.deepEqual(results({run(){assert.fail('Unchanged layers must be skipped');}}),['current','current']);
   put('tools/pc/studio/editor.mjs','preview');
   put('tools/pc/world/portrait.mjs','dynamic portrait');
+  for(const name of ['scenery','landscape-worker','landscape','test-scenery'])
+    put('tools/pc/world/'+name+'.mjs','live scenery');
+  assert.deepEqual(results({check:true}),['current','current']);
+  put('tools/pc/world/tile-geometry.mjs','common coordinate conversion');
+  assert.deepEqual(results({check:true}),['current','stale']);
+  assert.deepEqual(results(),['current','refreshed']);
   assert.deepEqual(results({check:true}),['current','current']);
   put('tools/pc/world/new-asset-layer.mjs','not classified');
   assert.deepEqual(results({check:true}),['current','stale']);

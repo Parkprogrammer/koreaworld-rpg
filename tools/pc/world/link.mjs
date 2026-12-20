@@ -1,3 +1,4 @@
+import { withScenery } from './scenery.mjs';
 import { profile,attachDetail } from './detail.mjs';
 import { mindChannel } from './mind-channel.mjs';
 import { dresser } from './dresser.mjs';
@@ -198,7 +199,7 @@ export async function run(args=process.argv.slice(2)) {
   const regions = join(folder,'Regions');
   mkdirSync(regions);
   let browser, native, stream, done = false, fault,session;
-  const queue = regionQueue(regions,buildRegion,Number(radius));
+  const queue = withScenery(regionQueue(regions,buildRegion,Number(radius)),folder,target && budget);
   function stop() { done = true; }
   process.once('SIGINT',stop);
   process.once('SIGTERM',stop);

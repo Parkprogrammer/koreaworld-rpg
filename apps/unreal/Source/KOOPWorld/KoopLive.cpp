@@ -1,5 +1,6 @@
 #include "KoopGameMode.h"
 #include "KoopFrame.h"
+#include "KoopScenery.h"
 #include "KoopDress.h"
 #include "KoopCrowdLayer.h"
 
@@ -89,12 +90,14 @@ FVector FrameOffset(FIntPoint Key, FIntPoint Centre)
 {
     return FVector((double(Centre.Y)-Key.Y)*100000., (double(Key.X)-Centre.X)*100000., 0);
 }
-FString RegionName(const FString& Root, FIntPoint Key)
+const TCHAR* RegionFolder(int32 Level)
 {
-    return FPaths::Combine(Root, TEXT("Regions"), FString::Printf(TEXT("%d_%d"), Key.X, Key.Y));
+    return Level==KoopScenery::Streets ? TEXT("Regions") :
+        Level==KoopScenery::District ? TEXT("District") : TEXT("Vista");
 }
 struct FPendingRegion
 {
+    int32 Level = KoopScenery::Streets;
     FIntPoint Key;
     TArray<FTileData> Data;
     FString Decorations;
@@ -140,8 +143,59 @@ FIncoming ReadRegion(const FString& Base, FIntPoint Key)
     return Result;
 }
 
+using FSceneryBatch = TArray<FIncoming>;
+struct FCandidate
+{
+    FIntPoint Key;
+    int32 Level;
+    int64 Score;
+};
+
+FSceneryBatch FindRegions(const FString& Root,FIntPoint Centre,KoopScenery::Range Range,
+                          const TMap<FIntPoint,int32>& Resident)
+{
+    // Snapshot only. File discovery, validation and vertex conversion
+    // happen off the game thread. No UObject access on this path.
+    TArray<FCandidate> Requests;
+    TSet<FIntPoint> Picked;
+    for (int32 Level=KoopScenery::Streets; Level>=KoopScenery::Vista; --Level)
+    {
+        if (!Range.Wants(Centre.X,Centre.Y,Centre.X,Centre.Y,Level)) continue;
+        TArray<FString> Files;
+        IFileManager::Get().FindFiles(Files,*FPaths::Combine(Root,RegionFolder(Level),TEXT("*.kwr")),true,false);
+        for (const auto& File : Files)
+        {
+            FString East,South;
+            FIntPoint Key;
+            if (!FPaths::GetBaseFilename(File).Split(TEXT("_"),&East,&South) ||
+                !LexTryParseString(Key.X,*East) || !LexTryParseString(Key.Y,*South) ||
+                Picked.Contains(Key) ||
+                !Range.Offer(Centre.X,Centre.Y,Key.X,Key.Y,Level,Resident.FindRef(Key))) continue;
+            Picked.Add(Key);
+            Requests.Add(FCandidate{Key,Level,KoopScenery::Range::Rank(Centre.X,Centre.Y,Key.X,Key.Y,Level)});
+        }
+    }
+    Requests.Sort([](const FCandidate& A,const FCandidate& B){ return A.Score<B.Score; });
+    FSceneryBatch Result;
+    int64 Decoded=0;
+    for (const FCandidate& Job : Requests)
+    {
+        const FString Path=FPaths::Combine(Root,RegionFolder(Job.Level),
+            FString::Printf(TEXT("%d_%d"),Job.Key.X,Job.Key.Y));
+        auto Payload=ReadRegion(Path,Job.Key);
+        if (!Payload.IsValid()) continue;
+        Payload->Level=Job.Level;
+        for (const auto& Pair : Payload->Data)
+            Decoded+=Pair.Value.ProcVertexBuffer.GetAllocatedSize()+Pair.Value.ProcIndexBuffer.GetAllocatedSize();
+        Result.Add(MoveTemp(Payload));
+        if (Job.Level==KoopScenery::Streets || Result.Num()>=16 || Decoded>=12*1024*1024) break;
+    }
+    return Result;
+}
+
 struct FLoadedRegion
 {
+    int32 Level = KoopScenery::Empty;
     TArray<FStreetHead> Streets;
     TWeakObjectPtr<UProceduralMeshComponent> Mesh;
     TArray<TWeakObjectPtr<UInstancedStaticMeshComponent>> Props;
@@ -194,9 +248,13 @@ struct FKoopLiveView
     float Night = 0, Wet = 0, Snow = 0;
     float WindowRates[4]={.36f,0.f,.36f,.36f};
     bool bInspect = false, bInside = false, bBaseOnly = false;
-    TFuture<FIncoming> Reading;
+    TFuture<FSceneryBatch> Reading;
+    FSceneryBatch BatchReady;
+    int32 NextRegion = 0;
+    KoopScenery::Range Range;
+    TWeakObjectPtr<UProceduralMeshComponent> Staging;
     FIncoming Upload;
-    int32 Section = 0, Radius = 1;
+    int32 Section = 0;
     uint32 LookX = 0, LookY = 0;
     float FractionX = 0, FractionY = 0;
     uint32 Session = 0, Sequence = 0, Last = 0, Mask = 0;
@@ -229,8 +287,10 @@ struct FKoopLiveView
         Motions.Empty();
         Materials.Empty();
         Lamps.Empty();
-        Reading = TFuture<FIncoming>();
-        Upload.Reset();
+        Reading = TFuture<FSceneryBatch>();
+        CancelUpload();
+        BatchReady.Reset();
+        NextRegion = 0;
         ScanAt = 0;
         bInside = false;
     }
@@ -325,9 +385,11 @@ struct FKoopLiveView
             if (!Lamps[I].IsValid()) Lamps.RemoveAtSwap(I);
             else if (bNightChanged) Lamps[I]->SetScalarParameterValue(TEXT("Night"),Night);
     }
-    bool Near(FIntPoint P) const
+    void CancelUpload()
     {
-        return FMath::Abs(int64(P.X)-Centre.X) <= Radius && FMath::Abs(int64(P.Y)-Centre.Y) <= Radius;
+        if (Staging.IsValid()) Staging->DestroyComponent();
+        Staging.Reset();
+        Upload.Reset();
     }
     void AttachProps(AKoopController* Owner, FLoadedRegion& Destination, const FString& Text, FVector Offset);
     void Animate(AKoopController* Owner, const KoopLayers::Frame& Layers);
@@ -452,65 +514,72 @@ struct FKoopLiveView
         }
         if (Reading.IsValid() && Reading.IsReady())
         {
-            Upload = Reading.Get();
-            Reading = TFuture<FIncoming>();
-            Section = 0;
+            BatchReady = Reading.Get();
+            Reading = TFuture<FSceneryBatch>();
+            NextRegion = 0;
+            if (BatchReady.IsEmpty()) ScanAt = Now + .12;
         }
-        if (Upload && !Near(Upload->Key)) Upload.Reset();
-        if (Upload)
+        const double Until = FPlatformTime::Seconds() + .002;
+        while (Upload.IsValid() || NextRegion<BatchReady.Num())
         {
-            const auto Key = Upload->Key;
-            const FVector Offset = FrameOffset(Key,Centre);
-            auto& Entry = Loaded.FindOrAdd(Key);
-            if (!Entry.Mesh.IsValid())
+            if (!Upload.IsValid())
             {
-                auto* Mesh = NewObject<UProceduralMeshComponent>(Owner);
+                Upload=MoveTemp(BatchReady[NextRegion++]);
+                Section=0;
+            }
+            const auto Key=Upload->Key;
+            const auto* Previous=Loaded.Find(Key);
+            if (!Range.Offer(Centre.X,Centre.Y,Key.X,Key.Y,Upload->Level,
+                             Previous ? Previous->Level : KoopScenery::Empty))
+            {
+                CancelUpload();
+                continue;
+            }
+            // Keep the old tile visible while the replacement is being
+            // assembled. An unregistered component cannot render half of
+            // the new mesh over a previous layer, including on a room exit.
+            if (!Staging.IsValid())
+            {
+                auto* Mesh=NewObject<UProceduralMeshComponent>(Owner);
                 Owner->AddInstanceComponent(Mesh);
                 Mesh->SetMobility(EComponentMobility::Movable);
                 Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
                 Mesh->SetCanEverAffectNavigation(false);
-                Mesh->SetWorldLocation(Offset);
-                Mesh->RegisterComponent();
-                Entry.Mesh = Mesh;
+                if (Upload->Level==KoopScenery::Vista) Mesh->SetCastShadow(false);
+                Staging=Mesh;
+                Section=0;
             }
-            // Bound game-thread work. Neighbouring tiles are ready before
-            // most crossings. The original game is the sole collision owner.
-            const double Until = FPlatformTime::Seconds() + .002;
             do
             {
-                auto& Pair = Upload->Data[Section];
-                Entry.Mesh->SetMaterial(Section,Surface(Owner,Pair.Key));
-                Entry.Mesh->SetProcMeshSection(Section,Pair.Value);
+                auto& Pair=Upload->Data[Section];
+                Staging->SetMaterial(Section,Surface(Owner,Pair.Key));
+                Staging->SetProcMeshSection(Section,Pair.Value);
                 ++Section;
-            } while (Section < Upload->Data.Num() && FPlatformTime::Seconds() < Until);
-            if (Section < Upload->Data.Num()) return;
-            AttachProps(Owner,Entry,Upload->Decorations,Offset);
+            } while (Section<Upload->Data.Num() && FPlatformTime::Seconds()<Until);
+            if (Section<Upload->Data.Num()) return;
+            const FVector Offset=FrameOffset(Key,Centre);
+            if (auto* PreviousEntry=Loaded.Find(Key)) PreviousEntry->Dispose();
+            FLoadedRegion& Entry=Loaded.Add(Key,FLoadedRegion{});
+            Entry.Level=Upload->Level;
+            Entry.Mesh=Staging;
+            Staging->SetWorldLocation(Offset);
+            Staging->RegisterComponent();
+            Staging.Reset();
+            if (!Upload->Decorations.IsEmpty()) AttachProps(Owner,Entry,Upload->Decorations,Offset);
             Upload.Reset();
+            if (FPlatformTime::Seconds()>=Until) return;
         }
-        if (Reading.IsValid() || Now < ScanAt) return;
-        ScanAt = Now + .12;
-        // Scan only complete tiles, nearest first. No disk probes for cells
-        // that have not been built yet, even at long view distances.
-        TArray<FString> Files;
-        IFileManager::Get().FindFiles(Files,*FPaths::Combine(Folder,TEXT("Regions"),TEXT("*.kwr")),true,false);
-        int64 Closest = MAX_int64;
-        FIntPoint P = Centre;
-        for (const auto& File : Files)
-        {
-            FString East, South;
-            if (!FPaths::GetBaseFilename(File).Split(TEXT("_"),&East,&South)) continue;
-            FIntPoint Candidate;
-            if (!LexTryParseString(Candidate.X,*East) || !LexTryParseString(Candidate.Y,*South) ||
-                !Near(Candidate) || Loaded.Contains(Candidate)) continue;
-            const FIntPoint D = Candidate - Centre;
-            const int64 Distance = int64(D.X)*D.X + int64(D.Y)*D.Y;
-            if (Distance < Closest) { Closest = Distance; P = Candidate; }
-        }
-        if (Closest != MAX_int64)
-        {
-            const auto Path = RegionName(Folder,P);
-            Reading = Async(EAsyncExecution::ThreadPool,[Path,P]() { return ReadRegion(Path,P); });
-        }
+        if (Reading.IsValid() || Now<ScanAt) return;
+        BatchReady.Reset();
+        NextRegion=0;
+        TMap<FIntPoint,int32> Resident;
+        Resident.Reserve(Loaded.Num());
+        for (const auto& Pair : Loaded) Resident.Add(Pair.Key,Pair.Value.Level);
+        Reading=Async(EAsyncExecution::ThreadPool,
+            [Root=Folder,Origin=Centre,Limits=Range,Current=MoveTemp(Resident)]()
+            {
+                return FindRegions(Root,Origin,Limits,Current);
+            });
     }
 };
 
@@ -841,8 +910,19 @@ bool AKoopController::LinkLocalGame()
     Live->bInspect = FParse::Param(FCommandLine::Get(),TEXT("KoopInspect"));
     Live->bBaseOnly = FParse::Param(FCommandLine::Get(),TEXT("KoopBase"));
     const FString RadiusText = FPlatformMisc::GetEnvironmentVariable(TEXT("KOOP_RADIUS"));
-    if (!RadiusText.IsEmpty() && (!LexTryParseString(Live->Radius,*RadiusText) ||
-        Live->Radius < 0 || Live->Radius > 1000)) Live->Radius = 1;
+    if (!RadiusText.IsEmpty() && (!LexTryParseString(Live->Range.Radius,*RadiusText) ||
+        Live->Range.Radius < 0 || Live->Range.Radius > 1000)) Live->Range.Radius = 1;
+    // Inspection captures have a fixed baked neighbourhood.
+    if (!Live->bInspect)
+    {
+        const FString Horizon=FPlatformMisc::GetEnvironmentVariable(TEXT("KOOP_VISTA"));
+        const FString Detail=FPlatformMisc::GetEnvironmentVariable(TEXT("KOOP_DISTRICT"));
+        if (!LexTryParseString(Live->Range.Horizon,*Horizon) ||
+            Live->Range.Horizon<0 || Live->Range.Horizon>12) Live->Range.Horizon=0;
+        if (!LexTryParseString(Live->Range.Detail,*Detail) ||
+            Live->Range.Detail<0 || Live->Range.Detail>5 ||
+            Live->Range.Detail>Live->Range.Horizon) Live->Range.Detail=0;
+    }
     for (const auto& V : Document->GetArrayField(TEXT("groups")))
     {
         const auto G = V->AsObject();
@@ -929,8 +1009,13 @@ void AKoopController::TickLocalGame()
                 L.Centre = Centre;
                 L.StreetAt = 0;
                 L.ScanAt = 0;
+                L.CancelUpload();
+                L.BatchReady.Reset();
+                L.NextRegion=0;
                 for (auto It=L.Loaded.CreateIterator(); It; ++It)
-                    if (L.Near(It.Key())) It.Value().Move(FrameOffset(It.Key(),Centre));
+                    if (L.Range.Wants(Centre.X,Centre.Y,It.Key().X,It.Key().Y,It.Value().Level,
+                                      L.Range.Horizon>0 ? 1 : 0))
+                        It.Value().Move(FrameOffset(It.Key(),Centre));
                     else { It.Value().Dispose(); It.RemoveCurrent(); }
             }
             APawn* Pawn = GetPawn();
