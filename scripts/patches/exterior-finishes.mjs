@@ -24,10 +24,20 @@ if (!ui.pbr.includes('exterior_finishes')) {
   wall[1][1] = wall[1][1].split('float stBase=')[0].trimEnd();
   shop[6][1] = shop[6][1].split('totalEmissiveRadiance+=vec3(.052')[0].trimEnd();
 }
+// The full shader already occupies 16 fragment units. The HD atlas contains
+// brick, so use the legacy brick slot for the local panorama in this mode.
+wall[0][1]=wall[0][1].replace('vec3 r02Brk(vec3 c,vec2 m,vec2 dx,vec2 dy){vec3 a=',
+  'float hdBrick(vec2 m,vec2 dx,vec2 dy);vec3 r02Brk(vec3 c,vec2 m,vec2 dx,vec2 dy){float hd=hdBrick(m,dx,dy);if(hd>=0.)return c*hd;vec3 a=');
 section(wall[0], 'finishes', `
 ${scans}
 uniform sampler2D tExterior;
-uniform float uExterior;
+uniform float uExterior,uCladding;
+float hdBrick(vec2 m,vec2 dx,vec2 dy){
+  if(uCladding<.5)return -1.;
+  const float k=1.;
+  vec3 albedo=readScan(vec2(0.,1.),m*k,dx*k,dy*k).tint;
+  return dot(vec3(.30,.58,.12),albedo);
+}
 vec2 exteriorCell(float id,vec2 uv,vec2 dx,vec2 dy){
   vec2 cell=vec2(mod(id,4.),3.-floor(id*.25));
   vec2 coord=(cell*256.+4.+fract(uv)*248.)/1024.;
@@ -72,7 +82,27 @@ if(wD>.5&&wWm<.99&&uExterior>.5&&stFoot<.065){
     vec2 panelRate=id==4.?vec2(.875,1.75):id==7.?vec2(.5,.625):vec2(.75,1.);
     vec2 panel=stFacade*panelRate+vec2(seed,.06);
     vec2 panelID=mod(floor(panel),8192.*panelRate);
-    if(uScans>.5&&id>=4.&&id!=5.){
+    if(uCladding>.5){
+      // Preserve contiguous brick courses. Granite can change at panel cuts.
+      // Quantised metres per repeat avoid a pop when the 8192 m anchor moves.
+      bool brick=id<2., stone=id==4.||id==5., render=id==6.||id==9.||id==3.;
+      vec2 tile=brick?vec2(0.,1.):stone?vec2(1.):render?vec2(0.):vec2(1.,0.);
+      float scale=brick?1.:stone?.43505859375:render?.5:.462890625;
+      vec2 phase=vec2(seed,fract(seed*13.7));
+      if(id==4.)phase+=vec2(trH(panelID+1.3),trH(panelID+8.1));
+      SurfaceSample finishScan=readScan(tile,stFacade*scale+phase,stFX*scale,stFY*scale);
+      float influence=(1.-S(.018,.06,stFoot))*(wQt>.5?.28:1.);
+      vec3 mineral=clamp(finishScan.tint*finishScan.tint,.24,2.45);
+      vec3 base=brick?mix(body,vec3(.31,.149,.092),.38):body;
+      if(brick){
+        base=mix(base,vec3(.34,.295,.257),.55*S(1.32,2.45,mineral.b));
+        mineral=clamp(mix(vec3(1.),mineral,.59),.56,1.46);
+      }
+      finishColor=mix(finishColor,base*mineral,influence*(brick?.96:stone?.90:.77));
+      wallSlope=finishScan.slope*influence*(brick?1.22:.92);
+      stRelief*=1.-.95*influence;
+      stRough=mix(stRough,(stone?.56:brick?.76:.79)+finishScan.rough,influence);
+    }else if(uScans>.5&&id>=4.&&id!=5.){
       vec2 rate=id==8.?vec2(.5,.375):vec2(.5);
       // Change the texture origin at actual panel cuts. Mortar hides the
       // discontinuity while uninterrupted render keeps a continuous sample.

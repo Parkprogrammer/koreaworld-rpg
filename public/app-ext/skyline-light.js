@@ -1,0 +1,118 @@
+// A measured sky contributes to the environment convolution only. Retain the
+// game's visible clouds, directional sun, night sky and time-of-day exposure.
+function measuredDay(T, map) {
+  const gain = { value: 0 }, tint = { value: new T.Color() };
+  map.wrapT = T.ClampToEdgeWrapping;
+  const material = new T.ShaderMaterial({
+    uniforms: { map: { value: map }, gain, tint },
+    vertexShader: `
+      varying vec3 direction;
+      void main(){
+        direction=position;
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+      }`,
+    fragmentShader: `
+      varying vec3 direction;
+      uniform sampler2D map;
+      uniform float gain;
+      uniform vec3 tint;
+      void main(){
+        vec3 v=normalize(direction);
+        vec2 p=vec2(atan(v.z,v.x)*.159154943+.5,asin(clamp(v.y,-1.,1.))*.318309886+.5);
+        vec3 linear=(exp2(textureLod(map,p,0.).rgb*10.)-1.)*.01;
+        gl_FragColor=vec4(linear*tint,gain);
+      }`,
+    transparent: true, depthWrite: false, toneMapped: false, side: T.DoubleSide,
+  });
+  const mesh = new T.Mesh(new T.SphereGeometry(1.6,32,16),material);
+  return {
+    mesh,
+    update(tod, cloud, dust) {
+      mesh.visible = tod !== 'night';
+      gain.value = (tod === 'noon' ? .34 + .22*cloud : .19) * (1-.55*dust);
+      if (tod === 'sunset') tint.value.setRGB(.64,.32,.19);
+      else tint.value.setRGB(.76,.81,.87).multiplyScalar(1-.48*cloud);
+    },
+    dispose() { mesh.geometry.dispose(); material.dispose(); map.dispose(); },
+  };
+}
+
+// Four 90 degree perspective views for upright glazing. Render one face
+// per update, never expose a partial panorama or sample the active target.
+export function createCityLight(T, renderer, camera, {scene, env, cityLight: u, loadPbr}) {
+  const view = new T.PerspectiveCamera(90,1,1.15,165);
+  const origin = new T.Vector3();
+  const size = 256;
+  function target() {
+    const rt = new T.WebGLRenderTarget(4*size,size,{
+      colorSpace: renderer.outputColorSpace, internalFormat: 'RGBA8',
+    });
+    rt.isXRRenderTarget = true;
+    rt.scissorTest = true;
+    return rt;
+  }
+  const yaw=[-Math.PI/2,Math.PI/2,Math.PI,0];
+  let read=target(), write=target(), face=0, due=0, preset, stopped=false, dome;
+  const load = key => loadPbr('textures/'+key+'.webp',false,1);
+  load('urban_light').then(map => {
+    if (!map) return;
+    if (stopped) return map.dispose();
+    dome = measuredDay(T,map);
+    env.setDaylight(dome);
+  });
+  Promise.all([load('cladding_tint'),load('cladding_relief')]).then(([tint,relief]) => {
+    if (stopped || !tint || !relief) { tint?.dispose(); relief?.dispose(); return; }
+    u.tScanTint=tint; u.tScanRelief=relief; u.uScans=1;
+    u.uCladding.value=1;
+  });
+  function update(now=performance.now()) {
+    if (stopped) return;
+    const pos=camera.position;
+    if (env.cutaway || preset!==env.tod || pos.distanceToSquared(origin)>400) {
+      face=0; due=0; preset=env.tod;
+      u.uBlockMix.value=0;
+      if (env.cutaway) return;
+    }
+    if (now<due) return;
+    if (face===0) origin.copy(pos);
+    view.position.copy(origin);
+    // local -Z points along +X, -X, +Z and -Z in that order.
+    view.rotation.y=yaw[face];
+    write.viewport.set(face*size,0,size,size);
+    write.scissor.copy(write.viewport);
+    const shadow=renderer.shadowMap, auto=shadow.autoUpdate, pending=shadow.needsUpdate;
+    const previous=renderer.getRenderTarget(), weight=u.uBlockMix.value;
+    try {
+      // Exclude last cycle's reflections from this capture. Otherwise two
+      // opposing panes repeatedly feed back into one another.
+      u.uBlockMix.value=0;
+      shadow.autoUpdate=shadow.needsUpdate=false;
+      renderer.setRenderTarget(write);
+      renderer.render(scene,view);
+    } finally {
+      u.uBlockMix.value=weight;
+      renderer.setRenderTarget(previous);
+      shadow.autoUpdate=auto; shadow.needsUpdate=pending;
+    }
+    if (++face===4) {
+      face=0;
+      [read,write]=[write,read];
+      u.uBlock.value=read.texture;
+      u.uBlockEye.value.copy(origin);
+      u.uBlockMix.value=1;
+    }
+    due=now+(env.quality==='ultra' ? 32 : 49);
+  }
+  return {
+    update,
+    dispose() {
+      stopped=true;
+      if (dome) { env.setDaylight(null); dome.dispose(); }
+      u.uBlock.value=null; u.uBlockMix.value=0;
+      read.dispose(); write.dispose();
+      u.tScanTint?.dispose(); u.tScanRelief?.dispose();
+      delete u.tScanTint; delete u.tScanRelief; delete u.uScans;
+      u.uCladding.value=0;
+    },
+  };
+}

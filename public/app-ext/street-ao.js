@@ -1,8 +1,10 @@
 // Depth edge selection adapted from N8AO 2.1.2 (CC0-1.0), https://github.com/N8python/n8ao
-// Perspective WebGL2. One city draw, half-resolution horizon integration,
+// Perspective WebGL2. One main view, half-resolution horizon integration,
 // colour transfer and reflection tracing, then a full-resolution bilateral resolve.
 // Horizon formulation follows Jimenez et al., Practical Real-Time Strategies
 // for Accurate Indirect Occlusion (2016). No temporal history across camera cuts.
+import { createCityLight } from './skyline-light.js';
+
 const vertexShader = `
 varying vec2 vUv;
 void main() {
@@ -225,7 +227,8 @@ void main() {
   gl_FragColor = vec4(color.rgb,1.);
 }`;
 
-export function createStreetAO(T, renderer, camera, tracePass = { value: 0 }) {
+export function createStreetAO(T, renderer, camera, tracePass = { value: 0 }, city) {
+  const lighting = city && createCityLight(T, renderer, camera, city);
   const scene = new T.WebGLRenderTarget(1, 1, {
     depthTexture: new T.DepthTexture(1, 1), samples: 4,
     colorSpace: renderer.outputColorSpace, internalFormat: 'RGBA8',
@@ -264,6 +267,7 @@ export function createStreetAO(T, renderer, camera, tracePass = { value: 0 }) {
       const resized = scene.width !== width || scene.height !== height;
       scene.setSize(width, height);
       half.setSize(Math.ceil(width / 2), Math.ceil(height / 2));
+      lighting?.update();
       const reset = renderer.info.autoReset;
       try {
         if (resized) {
@@ -293,6 +297,7 @@ export function createStreetAO(T, renderer, camera, tracePass = { value: 0 }) {
       }
     },
     dispose() {
+      lighting?.dispose();
       scene.dispose(); half.dispose();
       quad.geometry.dispose(); ao.dispose(); resolve.dispose();
     },

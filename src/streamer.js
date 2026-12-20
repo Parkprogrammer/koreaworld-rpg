@@ -584,7 +584,7 @@ function folTex(pine, sz = treeSeason()) {
   return Object.assign(new THREE.CanvasTexture(c), { colorSpace: THREE.SRGBColorSpace, anisotropy: 4 });
 }
 
-const loadPbr = (rel, srgb, ry) => new Promise(res => {
+export const loadPbr = (rel, srgb, ry) => new Promise(res => {
   if (typeof Image > 'u') return res(null);
   const img = new Image(); img.crossOrigin = 'anonymous';
   img.onload = () => {
@@ -609,6 +609,15 @@ const street = {
   tExterior: { value: null }, uExterior: { value: 0 },
   tStreetWear: { value: null }, uStreetWear: { value: 0 }
 };
+// Replace the wall pair in place so a fully lit facade still fits WebGL2's
+// 16 fragment texture units. Ground and asphalt retain the original scans.
+export const cityLight = {
+  uBlock: { value: null }, uBlockEye: { value: new THREE.Vector3() }, uBlockMix: { value: 0 },
+  uCladding: { value: 0 },
+};
+const glazing = { ...cityLight }, facade = { ...glazing };
+for (const key of ['tScanTint', 'tScanRelief', 'uScans'])
+  facade[key] = { get value() { return cityLight[key] ?? street[key].value; } };
 const _px = { ...street, tSeoulNight: { value: null }, uTime: { value: 0 }, uNight: { value: 0 }, uFacadeFill: { value: 0 }, uSkyTint: { value: new THREE.Color(0x7bb2e2) }, uWindowRates: { value: WINDOW_LIGHT_RATES.noon }, uWet: { value: 0 }, uSnow: SNOW_U, uHo: { value: new Float32Array(128) }, uSZ: { value: new Float32Array(96) }, uR01O: { value: new THREE.Vector3() } };
 // uR01O: 8192 m grid anchor near the camera. Fine world-space detail (wall, roof, road, terrain, ground, shop) reads world position minus this
 // (vR01L, v*L in wvV, vGdW) with an exact anchor phase (r03 in data/streamer-shaders.json), so float precision holds 300 km from the Seoul origin.
@@ -1198,9 +1207,12 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
   })]));
   { const tt = seasonTint(treeSeason()); mats.tree1.color.setRGB(tt[0], tt[1], tt[2]); } // 활엽 가로수 철 색 (치는 비용 없음: 재질 색 하나)
   const [r01W, r01R] = UI.r01.map(s => Object.fromEntries(s.split(',').map(k => [k, { value: k[0] === 'u' ? 0 : null }])));
+  const wallLight = { ...facade, tR01BrickA: {
+    get value() { return cityLight.uCladding.value ? cityLight.uBlock.value : r01W.tR01BrickA.value; }
+  } };
   const uS = [{ uRS: { value: new THREE.Vector2(.5, 1) }, uRD: { value: .72 } }, r01W, null, r01R];
   for (const [mk, ck, ui, vp, vh, fk, t4] of UI.hk) hookM(mats[mk], ck, s => {
-    Object.assign(s.uniforms, uS[ui], _px);
+    Object.assign(s.uniforms, uS[ui], _px, mk === 'wall' ? wallLight : mk === 'glass' ? glazing : null);
     s.vertexShader = vp === 'r01v' ? pFrag(s.vertexShader, SH?.misc?.r01v) : wvV(s.vertexShader, vp, vh || undefined);
     if (vh === 'rd') s.vertexShader = pFrag(s.vertexShader, [['common', SH.misc.gl[4]], ['worldpos_vertex', SH.misc.gl[5]]]);
     s.fragmentShader = pFrag(s.fragmentShader, SH?.[fk]); if (t4) t45Uv(s);

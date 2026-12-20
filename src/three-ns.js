@@ -11,6 +11,7 @@ export {
   BufferGeometry,
   CanvasTexture,
   CircleGeometry,
+  ClampToEdgeWrapping,
   Color,
   CustomBlending,
   CylinderGeometry,

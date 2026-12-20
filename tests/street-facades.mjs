@@ -82,7 +82,7 @@ assert.match(ShaderChunk.roughnessmap_fragment,/texelRoughness\s*=\s*texture2D\(
 assert.ok(px[0][1].includes('#ifdef USE_ROUGHNESSMAP') && px[0][1].includes('vec2 glassUV('));
 assert.ok(px[1][1].includes('#define vRoughnessMapUv gProbeUV') && px[1][1].includes('gProbeUV=glassUV(gEye'));
 assert.ok(px[2][1].includes('#undef vRoughnessMapUv') && px[2][1].includes('skyGlass(texelRoughness.rb,'));
-for (const [,body] of px) assert.doesNotMatch(body,/\btexture\w*\s*\(/, 'reuse the standard roughness sample');
+for (const [,body] of px) assert.doesNotMatch(body.replace('textureLod(panorama,uv,0.)',''),/\btexture\w*\s*\(/, 'reuse the standard roughness sample');
 assert.ok(px[1][1].includes('#else\ngReflect=skyGlass(gEye'), 'textureless glass retains the analytic sky');
 assert.ok(px[4][1].includes('if(tgd&&pRow==0&&d2<19600.)'), 'entrance detail only at street level nearby');
 for (const hook of [px,wall]) {

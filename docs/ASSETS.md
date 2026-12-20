@@ -84,7 +84,25 @@ Two generated 2048 px atlases serve terrain, road and wall shaders. Each 1024 px
 
 Run `node scripts/textures/build-surface-scans.mjs` to download and verify the twelve 1K source maps and rebuild the pair. The shared sampler is in `scripts/patches/surface-scans.mjs`. Reapply it with `node scripts/patches/vegetation.mjs --write`, `node scripts/patches/wet-pavement.mjs --write` and `node scripts/patches/exterior-finishes.mjs`. Running `node scripts/textures/build-glass-street.mjs` also stores the existing Jongno day and night elevations in the unused red and blue channels of `wall_rough.webp`, retaining green roughness.
 
-네 종류의 재질을 두 장에 묶어 사용합니다. 원본의 색상 편차와 미세한 음영, 표면 기울기와 거칠기를 함께 보존합니다. 낙엽 분포와 재질 배치는 추정한 모습입니다. 일반 창의 반사는 게임에 들어 있는 종로 건물 자료를 재사용하므로 실제 맞은편 건물과 다를 수 있습니다.
+네 종류의 재질을 두 장에 묶어 사용합니다. 원본의 색상 편차와 미세한 음영, 표면 기울기와 거칠기를 함께 보존합니다. 낙엽 분포와 재질 배치는 추정한 모습입니다. 반사 프로브가 닿지 않는 곳에서는 종로 건물 자료로 만든 반사 이미지를 사용합니다.
+
+### Measured daylight and local glazing / 도시 환경광과 창문 반사
+
+Desktop High and Ultra load three additional [Poly Haven CC0](https://polyhaven.com/license) maps with the street lighting pass. Run `node scripts/textures/build-city-light.mjs` to verify the source hashes and rebuild them. No external requests are made by the game for these sources.
+
+| Source | Contributors | Use |
+| --- | --- | --- |
+| [Urban Street 02](https://polyhaven.com/a/urban_street_02) | Andreas Mischok | 1024 × 512 radiance panorama |
+| [Red Brick 03](https://polyhaven.com/a/red_brick_03) | Rob Tuytel | Top left |
+| [Granite Tile](https://polyhaven.com/a/granite_tile) | Charlotte Baglioni | Top right |
+| [Painted Plaster Wall](https://polyhaven.com/a/painted_plaster_wall) | Amal Kumar | Bottom left |
+| [Concrete Wall 007](https://polyhaven.com/a/concrete_wall_007) | Charlotte Baglioni, Rico Cilliers, Dario Barresi | Bottom right |
+
+`urban_light.webp` stores logarithmic radiance from a London street. The environment pass decodes it before convolution. Its intensity and tint follow the weather and daytime preset. The skyline stays local. Four street-level cameras update a 1024 × 256 reflection strip for nearby glazing. This provides an estimate for buildings outside the main view. The water surface and vertical directions keep their existing sky lighting.
+
+`cladding_tint.webp` and `cladding_relief.webp` are shared 3072 × 3072 atlases. Each 2K scan occupies a 1440 px tile with a 48 px wrapping guard. The first stores relative diffuse colour and cavity shading. The second stores OpenGL normal slopes and roughness variation. At full resolution the two GPU textures with mipmaps use about 96 MiB combined. Material selection follows the generated building tag and palette. Floors, shop signs, and glazing keep separate masks.
+
+환경광은 런던에서 촬영된 HDRI를 사용합니다. 가까운 일반 건물의 창에는 게임 내 거리의 네 방향을 번갈아 렌더링해 반영합니다. 외벽 재료와 색은 건물 분류와 색상에 따라 추정했습니다. 각 건물의 실측 자료는 아닙니다.
 
 ### Turf and trees / 잔디와 나무
 

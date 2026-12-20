@@ -49,11 +49,11 @@ const streamer = read('src/streamer.js').toString();
 assert.equal((streamer.match(/new THREE\.Mesh\(/g) || []).length, 6, 'streamer.js mesh constructions unchanged');
 
 // 4. Sampler budget: three r187 standard material with map, emissiveMap, roughnessMap, envMap, dfgLUT and one sun shadow map = 6,
-//    plus the wall hook samplers must stay well under the WebGL2 minimum of 16 texture units
+//    plus the street irradiance texture and nine wall samplers fill the WebGL2 minimum.
 const wallCommon = hook('wall', 'common');
 const hookSamplers = (wallCommon.match(/uniform sampler2D ([^;]+);/g) || []).flatMap(s => s.replace('uniform sampler2D ', '').replace(';', '').split(','));
-assert.deepEqual(hookSamplers, ['tR01GiwaA', 'tR01GiwaN', 'tR01GranA', 'tR01GranN', 'tR01BrickA', 'tR01At', 'tExterior']);
-assert.ok(6 + hookSamplers.length <= 13, 'wall fragment texture units <= 13 of 16');
+assert.deepEqual(hookSamplers, ['tR01GiwaA', 'tR01GiwaN', 'tR01GranA', 'tR01GranN', 'tR01BrickA', 'tR01At', 'tScanTint', 'tScanRelief', 'tExterior']);
+assert.ok(7 + hookSamplers.length <= 16, 'wall fragment texture units <= 16');
 
 // 5. Shader contract: local precision safe coordinates, flag guarded, night windows and weather untouched
 const r01v = Object.fromEntries(SH.misc.r01v);
@@ -93,4 +93,4 @@ const assetsMd = read('docs/ASSETS.md').toString();
 for (const s of [...Object.keys(FILES).map(n => n + '.webp'), 'red_brick_03', 'painted_concrete', 'painted_plaster_wall', 'long_white_tiles']) assert.ok(assetsMd.includes(s), `docs/ASSETS.md lists ${s}`);
 for (const m of manifests) assert.ok(!/[\u00B7\u2013\u2014]/.test(JSON.stringify(m)), 'plain ASCII punctuation');
 
-console.log(`[PASS] facade PBR textures: ${Object.keys(FILES).length} files ${(bytes / 1024).toFixed(1)} KB, wall samplers ${6 + hookSamplers.length}/16, villa archetypes ${villa.join('')}, 0 new materials`);
+console.log(`[PASS] facade PBR textures: ${Object.keys(FILES).length} files ${(bytes / 1024).toFixed(1)} KB, wall samplers ${7 + hookSamplers.length}/16, villa archetypes ${villa.join('')}, 0 new materials`);

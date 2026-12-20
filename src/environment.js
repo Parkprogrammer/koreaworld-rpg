@@ -111,7 +111,9 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
       .then(([m, d]) => { if (disposed) return; starMod = m; if (skyglow.value) skyglow.value = glowAt(); stars = m.createStarSky(THREE, d); scene.add(stars.points); starSet(); }).catch(() => {});
   }
   const probeSize = () => QO[qualityIdx] === 'ultra' ? 256 : 128;
+  let daylight;
   function refreshProbe() {
+    daylight?.update(TOD_PRESETS[todIndex].id, ocv, dsv);
     envRT?.dispose();
     envRT = pmrem.fromScene(envScene, 0, .1, 100, { size: probeSize() });
     scene.environment = envRT.texture;
@@ -383,6 +385,13 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
     },
     setOvercast, toggleCutaway, setQuality, cycleQuality, togglePerf, recordFrame, dispose,
     get sunShade() { return shade; },
+    setDaylight(dome) {
+      if (disposed) return;
+      if (daylight) envScene.remove(daylight.mesh);
+      daylight = dome;
+      if (dome) envScene.add(dome.mesh);
+      refreshProbe();
+    },
     sampleFps: dpr.sample, get quality() { return QO[qualityIdx]; },
     syncLandmarks: () => { landmarks?.setTod?.(curP || TOD_PRESETS[todIndex]); landmarks?.setCutaway?.(cutaway); },
     get tod() { return TOD_PRESETS[todIndex].id; },

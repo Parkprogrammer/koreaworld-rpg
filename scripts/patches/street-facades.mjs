@@ -57,11 +57,40 @@ ${glaze.trim()}
 #endif
 `;
 
+// The live strip contains display RGB. Use the centre of the actual capture
+// and a local 38 m sphere to approximate parallax without a second depth map.
+const block = `
+uniform vec3 uBlockEye;
+uniform float uBlockMix;
+vec3 streetReflection(sampler2D panorama,vec3 fallback,vec3 pos,vec3 normal,float pane){
+  if(uBlockMix<.01 || pane<.01)return fallback;
+  vec3 offset=pos-uBlockEye;
+  float r=length(offset);
+  if(r>36.)return fallback;
+  vec3 eye=normalize(cameraPosition-pos);
+  vec3 ray=reflect(-eye,normal);
+  float b=dot(offset,ray);
+  vec3 hit=offset+ray*(sqrt(b*b+1444.-r*r)-b);
+  bool x=abs(hit.x)>abs(hit.z);
+  float m=x?hit.x:hit.z;
+  float id=(x?0.:2.)+step(m,0.);
+  vec2 coord=vec2((x?hit.z:-hit.x)*sign(m),hit.y)/max(.001,abs(m));
+  float w=1.-smoothstep(.78,.985,abs(coord.y));
+  if(w<.001)return fallback;
+  vec2 uv=.5+.5*clamp(coord,vec2(-.995),vec2(.995));
+  uv.x=(uv.x+id)*.25;
+  vec3 rgb=textureLod(panorama,uv,0.).rgb;
+  float fresnel=1.-clamp(dot(eye,normal),0.,1.);
+  vec3 tint=mix(vec3(.69,.86,.96),vec3(1.),fresnel);
+  vec3 local=tint*rgb*rgb*(.46+.62*fresnel);
+  return mix(fallback,local,w*pane*(1.-smoothstep(16.,36.,r))*.83);
+}`;
+
 export function applyStreetFacades({ wall, px, ui }, section) {
   ui.hk.find(h => h[0] === 'wall')[1]='r01-wall-detail-v6-t45';
   ui.hk.find(h => h[0] === 'glass')[1]='seoul-parallax-glass-v4-t45';
-  section(wall[0], 'dayGlass', glaze);
-  section(px[0], 'dayGlass', street);
+  section(wall[0], 'dayGlass', block + glaze);
+  section(px[0], 'dayGlass', 'uniform sampler2D uBlock;' + block + street);
   between(wall[1], 'wWs=step(1e-5,wfw.x)*step(1e-5,wfw.y);','if(wWs>.5)',`
     w1=t45Sample(wCl.x,wCl.y,wCl.z+203);
     w2=t45Sample(wCl.x,wCl.y,wCl.z-83);
@@ -129,6 +158,7 @@ export function applyStreetFacades({ wall, px, ui }, section) {
         view*=1.-clear*(1.-uNight)*(.31-.22*sky);
       }
       #endif
+      if(uCladding>.5)wLight=streetReflection(tR01BrickA,wLight,vR01W,rN,clear);
       if(clear>.01){
         // A dark rubber gasket, the brushed sill and a narrow opening light.
         // The bar follows the bay, not a coarse world-space coordinate.
@@ -296,6 +326,7 @@ function applyCurtainGlass(px,section) {
     #undef vRoughnessMapUv
     gReflect*=skyGlass(texelRoughness.rb,gTint.rgb,gTint.a);
     #endif
+    gReflect=streetReflection(uBlock,gReflect,vPxW,normalize(vPxN),gWm*gPm*(1.-gLod));
     gReflect+=gTrim;`);
   between(px[4], 'vec2 pBlk=floor(vPxW.xz*.04);', 'float cLt=r11Lit',`
     int pSd=tgd?wCl.x:int(pBlk.x)*37+int(pBlk.y)*97,pBay=int(floor(vMapUv.x*uRS.x));

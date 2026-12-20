@@ -6,7 +6,10 @@ import { readFileSync } from 'node:fs';
 const sh = JSON.parse(readFileSync(new URL('../public/data/streamer-shaders.json', import.meta.url)));
 const src = ['wall', 'px', 'hlod', 'road'].map(k => JSON.stringify(sh[k])).join('\n');
 const count = re => src.match(re)?.length || 0;
-assert.ok(count(/\btexture(?:Grad|Lod)?\(/g) <= 8);
+// Each window shader has one conditional lookup into the live panorama.
+const localReads = count(/\btextureLod\(panorama,/g);
+assert.equal(localReads, 2);
+assert.ok(count(/\btexture(?:Grad|Lod)?\(/g) - localReads <= 8);
 assert.ok(count(/\b(?:pow|exp)\(/g) <= 3);
 assert.ok(count(/\bfwidth\(/g) <= 11);
 
