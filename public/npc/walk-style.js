@@ -84,7 +84,11 @@ const LEISURE = new Set(['park_leisure', 'dog_walk', 'night_fountain', 'social_c
 //   서울 밖은 시도의 0~14세 인구 비율을 서울 값으로 나눈 비(region-ages.js ageK, 행안부 주민등록 2026-11)를 곱한다: 세종 약 2배, 경북 1.06배
 //   (0~2세 대신 0~14세 비를 쓴 어림, 추정)
 export const STROLLER = 40;
-export const pushesStroller = (seed, age, hour, rain, activity, sido) => !rain && hour >= 9 && hour < 19 && age >= 28 && age <= 42 && ((Math.imul(seed ^ 0x2c1b3c6d, 0x297a2d39) >>> 0) % 1000) < STROLLER * ageK(sido)[0] && !/commute|work|exercise|hike|dog_walk|run/.test(activity || '');
+// 낮에 집에서 부모가 보는 아이 몫(2025 인구주택총조사 표본 표 16 시도별 아동보육, 12세 이하 주간 돌봄 중 '부모' 비중, 복수응답 %):
+//   어린이집, 유치원에 더 많이 맡기는 시도(제주 41.7, 강원 42.9)는 낮 유모차가 서울(52.6)보다 적다. 12세 이하 전체 비를 0~2세에 쓴 어림(추정)
+export const HOME_CARE = { 서울: 52.6, 부산: 49.8, 대구: 50.3, 인천: 54.2, 광주: 46.9, 대전: 48.1, 울산: 50.1, 세종: 49.4, 경기: 53.6, 강원: 42.9, 충북: 47.2, 충남: 47.8, 전북: 43.4, 전남: 44.4, 경북: 47.3, 경남: 45.8, 제주: 41.7 };
+export const careK = sido => (HOME_CARE[sido] ? HOME_CARE[sido] / HOME_CARE.서울 : 1);
+export const pushesStroller = (seed, age, hour, rain, activity, sido) => !rain && hour >= 9 && hour < 19 && age >= 28 && age <= 42 && ((Math.imul(seed ^ 0x2c1b3c6d, 0x297a2d39) >>> 0) % 1000) < STROLLER * ageK(sido)[0] * careK(sido) && !/commute|work|exercise|hike|dog_walk|run/.test(activity || '');
 // 장바구니 끌개 (추정): 60세 이상이 장보러 나왔을 때 여자 30%, 남자 8%, 시장 골목이면 1.5배. 낮 8~19시, 비 안 올 때
 export const pullsTrolley = (seed, age, female, hour, rain, activity, market) => !rain && hour >= 8 && hour < 19 && age >= 60 && (market || activity === 'errand_shop') && ((seed >>> 17) % 100) < (female ? 30 : 8) * (market ? 1.5 : 1);
 // 앉아서 휴대폰 보는 시간 몫 (추정): 젊을수록 길다. 사람마다 150초 주기에서 그만큼 화면을 보고 나머지는 쉬며 둘러본다
