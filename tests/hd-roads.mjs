@@ -5,6 +5,33 @@ import { createHash } from 'node:crypto';
 import { ROOF_PALETTE } from '../src/chunk-format.js';
 import { WORKER_TABLES } from '../src/worker-tables.js';
 import { hdNear, hdChunk } from '../public/traffic-ext/hd-roads.js';
+import { busSurvey } from '../scripts/lib/bus-medians.mjs';
+
+// Eastbound and westbound bus lanes, each with a 501 on its left.
+// Keep survey centimetres, including height, throughout the compiler.
+{
+  function sample({grade=0,date='2025',footway=false,kind='4',length=2000,type='111'}={}) {
+    const s=busSurvey(),bounds=[0,-200,length,200];
+    const link=(id,type)=>[id,,,,,,,,'1',,type,,,'2025'];
+    s.add(link('a',kind),[[0,200,0,length,0,0]]);
+    s.add(link('b','4'),[[length,-200,grade,-length,0,0]]);
+    return s.medians((layer,visit)=>{
+      if(layer==='B2') {
+        visit(bounds,['m','501',type,null,'a','2025'],[[0,40,0,length,0,0]]);
+        visit(bounds,['n','501',type,null,'b',date],[[length,-40,grade,-length,0,0]]);
+      }
+      if(layer==='A4' && footway)visit(bounds,['kerb','3'],[[[
+        0,-25,0,length,0,0,0,50,0,-length,0,0,0,-50,0
+      ]]]);
+    });
+  }
+  const segments=sample();
+  assert.equal(segments.length,1);
+  assert.deepEqual(sample({type:'121'}),segments,'one centre for two opposed double lines');
+  assert.ok(segments[0].every(([,z,gap,left,right])=>z===0 && gap===80 && left+right===320));
+  for(const bad of [{grade:90},{date:'2022'},{footway:true},{kind:'6'},{length:220}])
+    assert.deepEqual(sample(bad),[]);
+}
 
 const file = name => new URL('../public/'+name, import.meta.url);
 const read = path => new Uint8Array(fs.readFileSync(file(path))).buffer;
@@ -64,6 +91,8 @@ assert.deepEqual(recovered.survey,shared.survey);
 assert.equal(recovered.survey.paths.length,11,'all 525 paths in Gangnam');
 assert.ok(recovered.survey.paths.some(p=>p.length>29 && p[0]===0),'curved white junction guide');
 assert.ok(recovered.survey.turns.some(p=>p[0]===2 && Math.hypot(p[1]-4354.8,p[2]-7611.3)<.1));
+assert.ok(recovered.survey.medians.some(([gap,width,x,z])=>gap>.8 && gap<1 && width>3 && width<3.5 &&
+  Math.hypot(x-4372,z-7581.9)<.2),'paired bus lanes approaching Gangnam');
 assert.ok(shared.city.some(([x,z,,,k])=>k>=32 && k<52 && Math.hypot(x-4377,z-7605)<25),
   'Gangnam guides survive the first load without leaving the chunk');
 assert.ok(recovered.city.some(a=>a[4]===17),'central bus lines after a retry');

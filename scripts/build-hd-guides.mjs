@@ -6,6 +6,7 @@ import {mkdirSync,readFileSync,writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {gunzipSync} from 'node:zlib';
 import {bicycleCrossings} from './lib/hd-crossings.mjs';
+import {busSurvey} from './lib/bus-medians.mjs';
 
 const root=process.argv[2];
 assert.ok(root && !root.startsWith('-'),'node scripts/build-hd-guides.mjs /path/to/survey-3d [--write]');
@@ -18,6 +19,9 @@ assert.deepEqual(origin,JSON.parse(readFileSync('public/chunks/manifest.json')).
 assert.deepEqual(layers.B2.fields.slice(0,5),['id','kind','type','l_linkid','r_linkid']);
 assert.deepEqual(layers.A2.fields.slice(8,11),['roadtype','roadno','linktype']);
 assert.deepEqual(layers.B3.fields,['id','kind','type','linkid','updatedate']);
+assert.deepEqual(layers.A4.fields.slice(0,2),['id','subtype']);
+assert.equal(layers.A2.fields.at(-1),'updatedate');
+assert.equal(layers.B2.fields[5],'updatedate');
 const {abs,floor,hypot,min,max,round}=Math;
 
 // Two passes, so a link and its marking can have different tile owners.
@@ -74,7 +78,9 @@ scan('B2',(_,props,parts)=>{
     lines.push({style,points,samples});
   }
 });
+const dedicated=busSurvey();
 scan('A2',(_,props,parts)=>{
+  dedicated.add(props,parts);
   const id=props[0],junction=props[10]==='1';
   if(props[8]!=='1')return;
   for(const path of parts) {
@@ -170,6 +176,23 @@ for(const [a,b] of bicycleCrossings(scan)) {
   cellRows(i,j).push(line);
   totals.bikes++;
 }
+// HGP3 adds ground medians with dedicated bus lanes in both
+// directions. The first pair gives the yellow line separation (0 for
+// a single 121 feature) and estimated bus lane width, in centimetres.
+totals.medians=0;
+for(const run of dedicated.medians(scan)) {
+  const [a,b]=run[run.length>>1],i=floor(a/50000),j=floor(b/50000);
+  const path=simplify(run),line=Buffer.alloc(6+4*path.length);
+  line[0]=4;line[1]=1+path.length;
+  line.writeInt16LE(round(run.reduce((s,p)=>s+p[2],0)/run.length),2);
+  line.writeInt16LE(round(run.reduce((s,p)=>s+p[3]+p[4],0)/run.length),4);
+  for(const [m,[x,z]] of path.entries()) {
+    line.writeInt16LE(round((x-50000*i-25000)/2),6+4*m);
+    line.writeInt16LE(round((z-50000*j-25000)/2),8+4*m);
+  }
+  cellRows(i,j).push(line);
+  totals.medians++;
+}
 if(write)mkdirSync(folder,{recursive:true});
 function emit(file,bytes) {
   const target=join(folder,file);
@@ -180,7 +203,8 @@ const ids={};
 let bytes=0;
 for(const [id,pack] of [...packs].sort(([a],[b])=>a<b?-1:a>b?1:0)) {
   const head=Buffer.alloc(6+6*pack.size),body=[head];
-  head.write([...pack.values()].some(rows=>rows.some(row=>row[0]===3))?'HGP2':'HGP1');
+  const has=style=>[...pack.values()].some(rows=>rows.some(row=>row[0]===style));
+  head.write(has(4)?'HGP3':has(3)?'HGP2':'HGP1');
   head.writeUInt16LE(pack.size,4);
   let start=head.length,k=6;
   for(const [slot,rows] of [...pack].sort(([a],[b])=>a-b)) {

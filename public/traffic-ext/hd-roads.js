@@ -171,7 +171,7 @@ async function cityLines({tx,tz}) {
   return lines.length?lines:undefined;
 }
 
-// HGP1 paths and HGP2 crossing supplements. The index is
+// HGP1 paths, HGP2 crossings and HGP3 central bus lanes. The index is
 // sparse even inside a 16 km pack. One 500 m cell owns a whole curve,
 // including where its ends extend into the neighbouring worker's mesh.
 let guideIndex;
@@ -181,7 +181,7 @@ async function guidePack(id,rev) {
   if(job)guideCache.delete(id);
   else job=get('../hd-guides/'+id+'.bin?v='+rev).then(bytes=>{
     const d=new DataView(bytes),count=d.getUint16(4,true),magic=d.getUint32(0);
-    if(magic!==0x48475031 && magic!==0x48475032 || !count || count>1024)throw Error('Invalid guide pack');
+    if(magic<0x48475031 || magic>0x48475033 || !count || count>1024)throw Error('Invalid guide pack');
     const cells=new Map();
     let prev=-1;
     for(let i=0,o=6;i<count;i++,o+=6) {
@@ -192,7 +192,8 @@ async function guidePack(id,rev) {
       for(let p=start;p<end;) {
         const style=d.getUint8(p),n=d.getUint8(p+1);
         p+=2+n*4;
-        if(n<2 || p>end || style>3 || style===3 && (magic!==0x48475032 || n!==4))
+        if(n<2 || p>end || style>4 || style===3 && (magic<0x48475032 || n!==4) ||
+            style===4 && (magic<0x48475033 || n<3 || n>97))
           throw Error('Invalid guide');
       }
       cells.set(slot,[start,end]);
@@ -209,7 +210,7 @@ async function surveyLines({tx,tz}) {
     guideIndex=null;
     throw e;
   }));
-  const jobs=new Map(),paths=[],turns=[],bikes=[];
+  const jobs=new Map(),paths=[],turns=[],bikes=[],medians=[];
   for(let i=tx-1;i<=tx+1;i++)for(let j=tz-1;j<=tz+1;j++) {
     const id=((i+16)>>5)+'_'+((j+16)>>5);
     if(!ids[id])continue;
@@ -238,17 +239,24 @@ async function surveyLines({tx,tz}) {
           continue;
         }
         const row=[style];
+        if(style===4) {
+          const gap=d.getInt16(p,true),width=d.getInt16(p+2,true);
+          if(gap!==0 && (gap<13 || gap>105) || width<220 || width>472){p+=4*n;continue;}
+          row[0]=gap*.01;
+          row.push(width*.01);
+          p+=4;
+        }
         let near=false;
-        for(let k=0;k<n;k++,p+=4) {
+        for(let k=style===4?1:0;k<n;k++,p+=4) {
           const a=x+d.getInt16(p,true)*.02,b=z+d.getInt16(p+2,true)*.02;
           row.push(a,b);
           if(Math.abs(a-tx*500-250)<340 && Math.abs(b-tz*500-250)<340)near=true;
         }
-        if(near)(style===2?turns:paths).push(row);
+        if(near)(style===4?medians:style===2?turns:paths).push(row);
       }
     }
   }
-  if(paths.length || turns.length || bikes.length)return {paths,turns,bikes};
+  if(paths.length || turns.length || bikes.length || medians.length)return {paths,turns,bikes,medians};
 }
 
 // Begin I/O alongside chunk decoding. Use the same bounded request as traffic

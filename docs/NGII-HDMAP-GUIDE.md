@@ -40,6 +40,10 @@
 
 HGP2 파일은 같은 날 조사한 횡단보도(5321)와 나란한 B3 자전거횡단보도(534)를 추가로 담습니다. 두 면의 위치, 방향, 높이와 폭이 맞고 게임에서도 인접한 횡단보도와 차도가 확인될 때만 그립니다. 붉은 색과 흰 점선의 간격은 추정값입니다. 534는 보행 경로를 만들지 않습니다. 광화문 KT 앞은 서울시 이단 횡단보도와 나란한 붉은 구간을 표현하되 원본의 5321 분류를 유지합니다.
 
+HGP3 파일은 양방향 중앙버스전용차로의 공통 기준선을 담습니다. 같은 갱신일의 A2 지상 버스전용차로(차로 기능 코드 4)와 B2 중앙선(501)을 95 cm 이하 간격으로 대조합니다. 1줄(111)과 2줄(121) 표시는 방향별 기록이 있으면 한 쌍으로 묶습니다. 높이 차가 35 cm를 넘거나 A4 보도 또는 자전거도로가 기준선에서 2.7 m 이내에 있으면 제외합니다.
+
+게임에서는 양쪽 차도 방향과 기존 중앙선 자료가 맞는 곳에서만 안쪽 끝을 이어 줍니다. 차도 폭과 점선의 진행 방향은 같은 기준선에서 계산합니다. 버스차로 폭은 A2 중심과 B2 경계의 거리로 추정합니다. 정지선과 교차로 사이의 짧은 포장 연결도 추정입니다. 차도의 바깥쪽 가장자리와 차량 경로는 유지합니다.
+
 #### 중앙선과 역 주변 횡단보도
 
 하나의 횡단보도가 여러 B3 면으로 나뉘면 가장 긴 횡단 구간에서 시작해 이웃한 면을 찾습니다. 방향 차이, 높이, 폭, 중심 간격을 확인한 뒤 흰색 칸의 방향과 96 cm 간격을 공유합니다. 보행 경로와 각 면의 끝점은 그대로 둡니다. 높이가 다르거나 중간이 멀리 떨어진 구간은 각각 그립니다.
@@ -233,6 +237,10 @@ The NGII [survey-3d data on data-hdmap](https://github.com/yj-yu/koreaworld-rpg/
 Guide paths and colours come from the survey. Stroke width (20 cm) and timing (1 m paint, 1 m gap) are estimates. The paths avoid decks, gaps in the pavement, crossings and stop bars. Existing city guides cover missing areas. Two matching Gangnam Station bus guides take their blue colour from the Seoul median bus lane survey.
 
 HGP2 packs add B3 bicycle crossings (534) beside pedestrian bands (5321) from the same survey date. Check position, heading, height and width. Draw only on a continuous street surface next to a visible pedestrian crossing. The red colour and border dash spacing are estimates. A 534 polygon creates no pedestrian route. Near KT at Gwanghwamun the red strip next to the registered double crossing retains its source classification (5321).
+
+HGP3 packs add a shared axis for opposing dedicated bus lanes. Sample ground A2 bus lanes (LinkType 4) and B2 centre markings (501) at intervals of at most 95 cm. Require matching update dates. Both single (111) and double (121) lines can have a record for each direction. Pair them once. Exclude height differences over 35 cm and axes within 2.7 m of an A4 footway or cycleway.
+
+Extend only the inside edge where the road directions and existing centre survey agree. Both strips use that axis for stripe placement and dash alignment. Bus lane widths are estimated from A2 centres and B2 boundaries. Short pavement joins from stop bars to crossing streets are estimates. Keep outer kerbs and vehicle paths in place.
 
 ### Centre lines and station crossings
 

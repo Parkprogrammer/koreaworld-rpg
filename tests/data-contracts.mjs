@@ -232,13 +232,13 @@ assert.ok(cityCount>0);
 assert.equal(cityCount,citySource.segments);
 const {ids:guidePacks,totals,survey}=json('hd-guides/index.json');
 assert.match(survey,/^[a-f0-9]{64}$/);
-const features={guides:0,bus:0,turns:0,bikes:0};
+const features={guides:0,bus:0,turns:0,bikes:0,medians:0};
 assert.deepEqual(files('public/data/hd-guides',/\.bin$/).sort(),
   Object.keys(guidePacks).map(id=>'public/data/hd-guides/'+id+'.bin').sort());
 for(const [id,rev] of Object.entries(guidePacks)) {
   assert.match(id,/^-?\d+_-?\d+$/);
   const b=read('public/data/hd-guides/'+id+'.bin');
-  let hasBikes=false;
+  let hasBikes=false,hasMedians=false;
   assert.equal(createHash('sha256').update(b).digest('hex').slice(0,10),rev);
   const n=b.readUInt16LE(4);
   assert.ok(n>0 && n<=1024);
@@ -250,7 +250,7 @@ for(const [id,rev] of Object.entries(guidePacks)) {
     prev=cell;
     while(p<end) {
       const style=b[p++],count=b[p++];
-      assert.ok(style<=3 && count>=2 && p+4*count<=end);
+      assert.ok(style<=4 && count>=2 && p+4*count<=end);
       if(style===3) {
         hasBikes=true;
         assert.equal(count,4);
@@ -259,12 +259,21 @@ for(const [id,rev] of Object.entries(guidePacks)) {
         assert.ok(Math.abs(Math.hypot(u,v)-10000)<1,'unit axis');
         assert.ok(w>=200 && w<=3200 && h>=44 && h<=190 && w+1>=2*h);
       }
-      features[['guides','bus','turns','bikes'][style]]++;
+      if(style===4) {
+        hasMedians=true;
+        const gap=b.readInt16LE(p),width=b.readInt16LE(p+2);
+        assert.ok(count>=3 && count<=97 && (!gap || gap>=13 && gap<=105) && width>=220 && width<=472);
+        let length=0;
+        for(let q=p+8;q<p+4*count;q+=4)length+=.02*Math.hypot(
+          b.readInt16LE(q)-b.readInt16LE(q-4),b.readInt16LE(q+2)-b.readInt16LE(q-2));
+        assert.ok(length>=4 && length<=100,'bounded bus median length '+length);
+      }
+      features[['guides','bus','turns','bikes','medians'][style]]++;
       p+=4*count;
     }
     assert.equal(p,end);
   }
-  assert.equal(b.toString('ascii',0,4),hasBikes?'HGP2':'HGP1');
+  assert.equal(b.toString('ascii',0,4),hasMedians?'HGP3':hasBikes?'HGP2':'HGP1');
 }
 assert.deepEqual(features,totals);
 const paintIndex = json('paint/index.json');
