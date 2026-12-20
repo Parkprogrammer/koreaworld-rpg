@@ -50,7 +50,7 @@ from nationsim import population, regions, talk, tiles  # noqa: E402
 from nationsim.backend import Backend  # noqa: E402
 from nationsim.clock import WorldClock  # noqa: E402
 from nationsim.engine import Engine  # noqa: E402
-from nationsim.fanout import MAX_SUB, Client, Fanout, parse_sub, raise_nofile  # noqa: E402
+from nationsim.fanout import MAX_SUB, Client, Fanout, parse_sub, raise_nofile, stop_on_stdin_close  # noqa: E402
 from nationsim.plans import ACT_NAMES  # noqa: E402
 from nationsim.server import TileHub  # noqa: E402
 
@@ -1892,6 +1892,7 @@ def build_args(argv=None):
     ap.add_argument("--vram-limit-gb", type=float, default=None, help="per-process CUDA VRAM cap in GB")
     ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--port", type=int, default=8765)
+    ap.add_argument("--stop-on-stdin-close", action="store_true", help="stop when a supervising process closes stdin")
     ap.add_argument("--token", default="", help="optional bearer/query auth token (or NSIM_TOKEN env var)")
     ap.add_argument("--heartbeat", type=float, default=5.0)
     ap.add_argument("--max-clients", type=int, default=10000)
@@ -2117,6 +2118,8 @@ def main(argv=None):
     )
 
     def ready(bound_port):
+        if a.stop_on_stdin_close:
+            stop_on_stdin_close(srv.stop)
         print(
             f"nationsim backbone listening http://{cfg['host']}:{bound_port} "
             f"ws://{cfg['host']}:{bound_port} profile={cfg['profile']} "
