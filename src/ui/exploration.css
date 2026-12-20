@@ -442,6 +442,11 @@ body.explore:not(.mb-touch) #topbar:has(#more-btn[aria-expanded=true]) { z-index
   body.explore #topbar > button.explore-tool { width: min(40px, 10vw); height: 38px; }
   body.explore:not(.mb-touch) #hud-time { top: 55px; flex-direction: row; gap: 8px; }
 }
+/* In narrow desktop windows, the toolbar starts immediately beside the radar.
+   Drop the clock group below the toolbar so its hit targets stay clear. */
+@media (660px < width <= 820px) {
+  body.explore:not(.mb-touch) #hud-time { top: calc(var(--edge-y) + 60px); }
+}
 /* At 431px news moves beside the clock. Reserve space for both controls
    even with wider system fonts and a translated citizen name. */
 @media (430px < width <= 660px) {
