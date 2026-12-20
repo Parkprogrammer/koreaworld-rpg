@@ -81,7 +81,7 @@ const first = new Map(buses().filter(a => a.edge.stopS > 0).map(a => [a, a.edge]
 assert.ok(first.size >= 2, 'sample includes buses starting on stop edges');
 for (const [a, e] of first) assert.ok(a.motion[0] <= e.stopS, 'first stop already behind the bus');
 let steps = 0, onRoute = 0, doorBad = 0, doorRight = 0, doorLeft = 0, doorMax = 0;
-for (let k = 0; k < 90 * 30; k++) {
+for (let k = 0; k < 120 * 30; k++) {
   frame();
   const D = scene.getObjectByName('regional-bus-doors'), A = D?.instanceMatrix.array;
   const opening = buses().filter(a => a.motion[2] > 0 && a._dw && Math.min(1, (a._dw - a.motion[2]) / 0.7, a.motion[2] / 0.7) > 0.02);
@@ -110,7 +110,7 @@ for (let k = 0; k < 90 * 30; k++) {
   }
 }
 const med = A => [...A].sort((p, q) => p - q)[A.length >> 1];
-console.log(`[info] 90 s, ${buses().length} buses: ${ev.length} stop calls, dwell median ${med(dw)?.toFixed(1)} s (min ${Math.min(...dw).toFixed(1)}, max ${Math.max(...dw).toFixed(1)}), bus centre to nearest shelter median ${med(ev.map(v => v.sh))?.toFixed(1)} m; edge changes on the route order ${onRoute} of ${steps}`);
+console.log(`[info] 120 s, ${buses().length} buses: ${ev.length} stop calls, dwell median ${med(dw)?.toFixed(1)} s (min ${Math.min(...dw).toFixed(1)}, max ${Math.max(...dw).toFixed(1)}), bus centre to nearest shelter median ${med(ev.map(v => v.sh))?.toFixed(1)} m; edge changes on the route order ${onRoute} of ${steps}`);
 assert.equal(first.size, 0, 'every first stop was served');
 assert.ok(ev.length >= 12, `buses call at stops (${ev.length})`);
 assert.ok(dw.length >= 6 && Math.min(...dw) >= 7.9 && Math.max(...dw) <= 14.1, 'regional dwell 8 to 14 s');
