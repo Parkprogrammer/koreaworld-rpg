@@ -1096,6 +1096,21 @@ for(const p of heritage) {
   }
   nearby.addExtra(boxes);
   assert(!nearby.push({x,z},.35,y+.5),'blocked view '+[p.key,x,z,y]);
+  // Keep the rental stands on their own raised slabs. The two gates
+  // on each small bay line up across the aisle between the bike banks.
+  if(p.pack==='kwangbok-bikes'){
+    const park=p.key==='kwangbokPark';
+    assert(details.has(p.key));
+    const [far,bikes]=counts.get(p.key);
+    assert(far<4300 && bikes>far*8 && bikes<78000);
+    if(park){
+      await crossSite(p,nearby,[[0,5.95,-.15],[0,5.1,0],[0,1.4,0],[-10.7,1.4,0]]);
+      await crossSite(p,nearby,[[0,1.4,0],[11.6,1.4,0]]);
+    }else{
+      const h=p.key==='kwangbokWest'?-.19:-.09;
+      await crossSite(p,nearby,[[1.84,3.4,h],[1.84,2.73,0],[1.84,0,0],[1.84,-2.73,0],[1.84,-3.4,h]]);
+    }
+  }
   // Walk both flights of the footbridge, the crossing above the road and the paths below it.
   if(p.key==='songhwa'){
     await crossSite(p,nearby,[[35.9,231.5,-0.607],[12,196.4,0],[14.7,194.2,0],[1.3,173.3,0],

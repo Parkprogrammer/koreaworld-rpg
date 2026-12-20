@@ -106,6 +106,10 @@ The sample covers 174 sections, about 41.7 km, of public OSM cycleways. It omits
 
 After entry in the north, only nearby paths trigger `north/cycles.bin` and the rider code. Up to five riders appear nearby, or two on low-spec devices. Leaving the area releases their meshes.
 
+지도에서 `자전거 임대소`나 `자전거 보관소`를 검색하면 광복거리와 광복다리 일대의 세 곳을 찾아갈 수 있다. 외관과 정차한 자전거를 볼 수 있다. 대여 기능은 없다.
+
+Search for `bicycle rental` or `bicycle parking` to visit the three sites around Kwangbok Street and Kwangbok Bridge. The models show the exterior and the parked bicycles. Rentals are unavailable.
+
 ### 비무장지대 둘러보기 / The demilitarized zone
 
 지도에서 `비무장지대`로 검색하면 가상의 경관 세 곳으로 갈 수 있다. 서부의 갈대밭을 지나 돌벽 초소로 가거나, 중부의 철문을 지나 오래된 석축을 살펴보거나, 동부 산길의 소나무 사이로 계단을 오를 수 있다. 판문점 회담장 사이에는 걸어서 지나는 낮은 경계턱이 있다.
