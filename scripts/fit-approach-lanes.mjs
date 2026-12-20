@@ -4,27 +4,17 @@ import fs from 'node:fs';
 import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { decodeChunk, encodeChunk, decodeTerrainTile, encodeTerrainTile } from '../src/chunk-format.js';
+import { sample, local, centre, northHeight, noryangHeight } from './lib/approach-grade.mjs';
 import { prepareRoadData } from './lib/map-road-data.mjs';
 
 const write = process.argv.includes('--write');
 assert.ok(write !== process.argv.includes('--check'), 'Use --write or --check');
-const sample = JSON.parse(fs.readFileSync('data/roads/approach-sections.json'));
 const { x1, z1, ux, uz } = sample.southAndNorth;
 const { abs, hypot, round } = Math;
 const dm = v => round(v * 10) / 10;
-const local = ([x,z]) => [(z-z1)*ux-(x-x1)*uz, (x-x1)*ux+(z-z1)*uz];
 const world = (l,s) => [x1+ux*s-uz*l, z1+uz*s+ux*l].map(dm);
 const between = (a,b,x) => (x-a)*(x-b) < 0;
 const points = a => Array.from({length:a.length/2}, (_,i) => [dm(a[2*i]),dm(a[2*i+1])]);
-const centre = (name, t) => {
-  const {start,lanes} = sample.sections[name];
-  const f = (t-start)/sample.step;
-  const i = Math.min(Math.floor(f), lanes[0].values.length-2);
-  assert.ok(i >= 0 && f-i <= 1, 'Outside survey ' + [name,t]);
-  const at = ({values:a}) => a[i]+(a[i+1]-a[i])*(f-i);
-  return lanes.length === 3 ? at(lanes[1]) : .5*(at(lanes[0])+at(lanes.at(-1)));
-};
-
 const edits = new Map(), touched = new Map();
 function stage(file, bytes) {
   if (!fs.readFileSync(file).equals(bytes)) edits.set(file, bytes);
@@ -157,6 +147,11 @@ function surfaceRoad(key, flags, width, pts) {
   roads[0].pts = pts;
 }
 surfaceRoad('0_19',2,18.1,[314.3,9934.9, 315.2,9941, 314.7,9953, 314.4,9961, 313.1,9965.9]);
+// A2 3462..3464 cross this entire box. Respect the junction interior
+// on both carriageways. The measured B3 crossings 3229/3230 and
+// 3250/3251 lie outside it. A single 25 m chord attracts two spurious
+// crossing pads in the middle, facing each other under the flyover.
+surfaceRoad('0_19',6,19,[313.1,9965.9, 312.8,9978.5, 312.4,9991.2]);
 surfaceRoad('0_19',6,22,[331.9,9993.4, 332.8,9988, 333.3,9974, 333.5,9968]);
 surfaceRoad('0_19',2,21.2,[331.5,10005.9, 331.9,9993.4]);
 surfaceRoad('0_20',2,21.2,[330.2,10052.7, 330.7,10030.9, 331.5,10005.9]);
@@ -649,26 +644,10 @@ Object.assign(map.laneRoutes ??= {}, routes);
   const source=fs.readFileSync(path);
   const tile=decodeTerrainTile(Uint8Array.from(source).buffer);
   assert.ok(Buffer.from(encodeTerrainTile(tile)).equals(source));
-  const ramp=(t,L)=>t<=0?0:t<L?t*t/(2*L):t-L/2;
   for (let i=0;i<tile.heights.length;i++) {
     if (tile.cover[i]===3) continue;
     const x=tile.x0+i%tile.n*tile.cell, z=tile.z0+Math.floor(i/tile.n)*tile.cell;
-    const [t,s]=local([x,z]);
-    if (x===-2640 && z===5450) tile.heights[i]=Math.min(tile.heights[i],17.9);
-    if (t<-825 || t>-500) continue;
-    const lateral=s-centre('southWest',t);
-    // Keep the eastbound ground road clear of the railway too. The local
-    // DEM rises over 5 m in a single 10 m cell near the apron. Smooth
-    // the blend toward the parallel road (10549). The fork at t=-535
-    // joins the two eastern ramps at an estimated 20.9 m in game datum.
-    if (lateral>(t< -680 ? -43.5 : -49.5) && lateral<-.5) {
-      const w=Math.min(1,Math.max(0,(lateral+44.5)/11));
-      const street=.016*ramp(t+614,34);
-      const road=.008*ramp(t+690,36)-.024*ramp(t+560,40);
-      tile.heights[i]=dm(15.32+.016*(t+820)+w*road-(1-w)*street);
-    }
-    if (t< -640 || lateral< -21 || lateral>15) continue;
-    tile.heights[i]=Math.min(tile.heights[i],dm(17.3+.058*(t+680)));
+    tile.heights[i]=noryangHeight(x,z,tile.heights[i]);
   }
   stage(path,Buffer.from(encodeTerrainTile(tile)));
 }
@@ -685,35 +664,7 @@ for (const [tx,tz] of [[-3,4],[-2,4],[-2,5],[-1,5]]) {
   for (let i = 0; i < t.heights.length; i++) {
     if (t.cover[i] === 3) continue;
     const x=t.x0+i%t.n*t.cell, z=t.z0+Math.floor(i/t.n)*t.cell;
-    // The south shoulder of the Ichon eastbound lanes also skirts
-    // a low grid sample (-1130,5160) next to the river bank.
-    if (x===-1130 && z===5160) t.heights[i] = 19;
-    // Three isolated low cells alongside the Ichon underpass, over 4 m
-    // below both neighbours. Continue the 0.8% surface above them.
-    if (x===-1000 && z===5190 || (x===-990 || x===-980) && z===5200)
-      t.heights[i] = dm(19.9 + (x+1000)*.008);
-    const [l,s] = local([x,z]);
-    // The grid clipped the outside lane at the next bend in Ichon.
-    if (l>=880 && l<=954 && s>998 && s<1018)
-      t.heights[i]=Math.max(t.heights[i],dm(22.3-.0067*(l-890)));
-    // Join the lower lanes under A2238C800393. Keep the upper branch
-    // a road deck. Reconcile the coarse DEM at both abutments.
-    if (l > -850 && l < -600 && s>=916 && s<=1120) {
-      const mid=centre('northEast',Math.max(l,-840));
-      const d=Math.max(0,mid-20-s,s-mid-49);
-      const bed=Math.min(l>-746?14.7:15.6,11.35+.055*Math.max(0,abs(l+746)-17));
-      if (d===0 && l>=-833 && l<-610) t.heights[i]=dm(bed);
-      else if (d<12) t.heights[i]=Math.min(t.heights[i],dm(bed+.3*d));
-    }
-    if (l < -700 || l > 300 || s < 864 || s > 1072) continue;
-    const east = centre('northEast',l);
-    const west = l < -600 ? east+20 : centre('northWest',Math.min(80,l));
-    const side = Math.max(0,east-20-s,s-west-20);
-    const shoulder = l < -240 ? .23 : .47;
-    const westCap = 14.7 + .03*Math.max(0,-600-l) + Math.min(1.1,.008*Math.max(0,l+510));
-    const ramp = 11.8 + .035*Math.max(0,abs(l+12)-60);
-    const cap = (l<0 ? Math.min(westCap,ramp) : ramp) + shoulder*side;
-    t.heights[i] = Math.min(t.heights[i], dm(cap));
+    t.heights[i]=northHeight(x,z,t.heights[i]);
   }
   stage(path, Buffer.from(encodeTerrainTile(t)));
 }

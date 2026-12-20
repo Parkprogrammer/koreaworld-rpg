@@ -231,6 +231,8 @@ To replace the runtime packs, use `--write` in place of both `--check` flags in 
 
 작업자는 `git fetch origin data-hdmap` 뒤 `node scripts/sample-approach-lanes.mjs --check`로 고정된 원본 버전과 비교할 수 있습니다. 기준을 바꿀 때는 새 출처와 노드 순서를 검토한 다음 `--write`로 단면을 생성합니다. 게임과 일반 CI는 가공된 단면만 읽습니다. 마포대교 북단과 천호대교 남단은 B2의 상대 경사로 지형을 맞춥니다. 아래 두 보정기는 `--check`로 재생성 차이를 확인할 수 있습니다.
 
+사당역은 교차로 바깥의 B3 3229, 3230, 3250, 3251 네 구간을 사용합니다. 교차로 안의 짧은 연결로 양끝에 횡단보도를 추정해 넣지 마세요. 제방과 하부도로를 다시 만들 때는 `scripts/lib/approach-grade.mjs`에서 같은 단면을 참조합니다. 제방 검사에서 보호한 위치는 하부도로 보정기로 다시 검사합니다.
+
 한강 북단의 월드컵대교, 성산대교, 양화대교, 영동대교는 지형과 진입로 길이, OpenStreetMap의 교차 순서와 접속점을 사용합니다. 높이와 경사, 구조물 치수는 추정입니다. 망원나들목 표지의 3.0m는 차량 제한 높이입니다. 상하부 도로의 노면 간격으로 실제 통과 높이를 알 수는 없습니다.
 
 지형과 도로를 바꾼 뒤에는 아래 영문 절의 순서로 굽습니다. 보행 통로와 차량 통로는 구분합니다. 차선 자료나 측량 높이가 새로 들어오면 접속부를 다시 검사합니다.
@@ -246,6 +248,8 @@ At Sadang and on both banks of Hangang Bridge, the road fit uses [A2 cross secti
 [The passage at the end of Ichon-ro 64-gil](https://www.openstreetmap.org/way/412420687) is mapped as a tunnel in OpenStreetMap. Its walkable floor passes under nine motorway lanes. A vehicle connection at the park end and vehicle access are unverified. Entrance slopes, floor level and width are estimated.
 
 After `git fetch origin data-hdmap`, use `node scripts/sample-approach-lanes.mjs --check` to compare with the pinned revision. Review changed link IDs, directions and joins before refreshing with `--write`. Normal builds and CI use the committed sections. At Mapo north and Cheonho south, the terrain fit uses B2 relative grades. Both fitters below also accept `--check`.
+
+At Sadang the two pairs of B3 crosswalks (3229, 3230, 3250 and 3251) sit outside the junction. Keep the short connectors inside the box free of estimated crossings. The levee generator uses the same fitted ground profiles as the lower roads in `scripts/lib/approach-grade.mjs`. The levee test also checks both fitters.
 
 The north approaches of World Cup, Seongsan, Yanghwa and Yeongdong bridges use the terrain, ramp lengths, OpenStreetMap crossing order and shared nodes. Elevations, grades and structural dimensions are estimates. The observed 3.0 m limit at Mangwon applies to vehicles. Surface separation does not establish real headroom. Keep the pedestrian and vehicle bores separate. Recheck connections when new lane or elevation surveys arrive.
 
@@ -265,6 +269,8 @@ node scripts/build-road-paint.mjs --write
 node tests/han-north-ramps.mjs
 node tests/mangwon.mjs
 node tests/sadang-overpass.mjs
+node tests/hd-zebra-clearance.mjs
+node tests/han-levee.mjs
 node tests/han-bank-clearance.mjs
 node tests/noryang-rail-crossing.mjs
 node tests/deck-seams.mjs

@@ -11,20 +11,31 @@ function section(r, end) {
   return { x,z, ux:(a-x)/len, uz:(b-z)/len, y:r.ys.at(end?-1:0) };
 }
 
-// Project each lane on the normal at the seam. Require overlap along
-// the road and at least a vehicle width across it on both projections.
+// Clip one end face against the other lane in its own coordinates.
+// A turn can leave daylight at the outside of a wide deck even when
+// the two centre points coincide. Check usable width on BOTH faces.
 export function lanesMeet(a,b,from,to) {
   const u=section(a,true), v=section(b,false);
-  if (!(abs(u.y-v.y)<.05 && u.ux*v.ux+u.uz*v.uz>.98)) return false;
-  const x=v.x-u.x, z=v.z-u.z;
-  for (const {ux,uz} of [u,v]) {
-    const s=x*ux+z*uz, t=z*ux-x*uz;
-    if (!(s<=0 && s>=-8)) return false;
-    const left=a.w*(from/a.n-.5), right=t+b.w*(to/b.n-.5);
-    const width=Math.min(left+a.w/a.n,right+b.w/b.n)-Math.max(left,right);
-    if (!(width>=2.7)) return false;
+  const cosine=u.ux*v.ux+u.uz*v.uz;
+  if (!(abs(u.y-v.y)<.05 && cosine>.98)) return false;
+  function contact(p,q,i,j,h,k,sign) {
+    const x=p.x-q.x, z=p.z-q.z;
+    const side=z*q.ux-x*q.uz, along=sign*(x*q.ux+z*q.uz);
+    const slope=sign*(p.ux*q.uz-p.uz*q.ux);
+    const left=h.w*(i/h.n-.5), other=k.w*(j/k.n-.5)-side;
+    let lo=Math.max(left,other/cosine);
+    let hi=Math.min(left+h.w/h.n,(other+k.w/k.n)/cosine);
+    // At lateral offset t the overlap is along + slope*t.
+    if (abs(slope)<1e-9) {
+      if (along<0 || along>8) return false;
+    } else {
+      const a=-along/slope, b=(8-along)/slope;
+      lo=Math.max(lo,Math.min(a,b));
+      hi=Math.min(hi,Math.max(a,b));
+    }
+    return hi-lo>=2.7;
   }
-  return true;
+  return contact(u,v,from,to,a,b,1) && contact(v,u,to,from,b,a,-1);
 }
 
 export async function forkContacts(map,roads) {

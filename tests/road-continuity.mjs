@@ -350,6 +350,10 @@ assert.equal(forks.count,4,'two incoming and two outgoing deck contacts');
   const strip=(x,z,y,w,n)=>({pts:[[x,z],[x,z+10]],ys:[y,y],w,n});
   const a=strip(0,0,18,20,5), b=strip(8,9,18,4,1);
   assert.ok(lanesMeet(a,b,0,0));
+  const turn=strip(0,10,18,20,5);
+  turn.pts[1]=[.8,10+Math.sqrt(100-.8*.8)];
+  assert.ok(!lanesMeet(a,turn,4,4),'outside lane gap at a turn');
+  assert.ok(lanesMeet(a,turn,0,0),'inside lane still overlaps');
   assert.ok(!lanesMeet(a,b,1,0)); // Wrong lane.
   assert.ok(!lanesMeet(a,strip(8,10.1,18,4,1),0,0)); // Open end.
   assert.ok(!lanesMeet(a,strip(8,9,18.6,4,1),0,0)); // Step.
