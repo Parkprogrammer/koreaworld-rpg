@@ -489,6 +489,7 @@ const local = await loadNorth({ toXZ:xy, scene, land,
     if(name==='north-forecourt.js')return import('../../public/app-ext/north-forecourt.js');
     if(name==='north-park.js')return import('../../public/app-ext/north-park.js');
     if(name==='north-waiting.js')return import('../../public/app-ext/north-waiting.js');
+    if(name==='north-trains.js')return import('../../public/app-ext/north-trains.js');
     if(name==='north-trolley.js')return import('../../public/app-ext/north-trolley.js');
     const {paintHeritage,animateRides,createFountains,postWind}=await import('../../public/app-ext/'+name);
     return {animateRides,createFountains,postWind,paintHeritage(g,cell,lamps,art) {
@@ -2628,6 +2629,70 @@ await verifyTrolley(local,scene,collider,JSON.parse(inflate('trolley')),requests
   view(24,300);
   assert(!near());
   delete collider.byChunk;
+}
+// Reuse the actual railway renderer, KP page, station deck, crossing
+// controller and optional fleet. A raised kerb once lifted the entire
+// train when the shoulder samples landed on the platform.
+{
+  assert(!requests.includes('north/rail-lines.bin'));
+  assert(!requests.includes('north/rail-cars.bin'));
+  const {createRailways}=await import('../../public/props-ext/railways.js');
+  const p=sites.station,[x,z]=world(p,-52,0);
+  await local.prime(x,z,collider);
+  local.update({x,z},new Map(),collider);
+  const platform=local.deck(x,z);
+  assert.ok(Math.abs(platform-p.y-1.028)<.004);
+  const oldWindow=globalThis.window,oldFrame=globalThis.requestAnimationFrame,oldCancel=globalThis.cancelAnimationFrame;
+  globalThis.window=globalThis;
+  globalThis.requestAnimationFrame=()=>0;
+  globalThis.cancelAnimationFrame=()=>{};
+  const current=globalThis.__game.streamer;
+  globalThis.__game.streamer={korea:{north:local}};
+  const rail=createRailways({THREE},scene,(a,b)=>local.deck(a,b)??p.y);
+  const vehicle=key=>scene.getObjectByName('KP regional trains')?.children.find(o=>o.name===key+' near'&&o.visible);
+  try{
+    for(let k=0;k<450&&!vehicle('coach');k++){
+      rail.update(x,z);
+      rail.trains?.tick(0);
+      if(!vehicle('coach'))await new Promise(resolve=>setTimeout(resolve,8));
+    }
+    assert.equal(requests.filter(q=>q==='north/rail-cars.bin').length,1);
+    assert.equal(vehicle('coach')?.count,4);
+    assert.equal(vehicle('electric')?.count,1);
+    const tr=rail.trains,matrix=new THREE.Matrix4();
+    assert.equal(tr.runs.length,0,'A northern line entered the southern train pool');
+    for(const [key,n] of [['six',2],['four',8]]){
+      const trucks=vehicle(key);
+      assert.equal(trucks.count,n);
+      for(let i=0;i<n;i++){
+        trucks.getMatrixAt(i,matrix);
+        const [a,y,b]=matrix.elements.slice(12,15),bed=rail.trackNear(a,b,1.4);
+        assert.ok(bed && Math.abs(bed[2]+.47-y)<.018);
+        assert.ok(platform-y>.29 && platform-y<.33);
+      }
+    }
+    // The existing crossing controller must see the local consist.
+    vehicle('electric').getMatrixAt(0,matrix);
+    const [a,y,b]=matrix.elements.slice(12,15);
+    tr.setCrossings([{x:a,z:b,p:[[a,y,b]],posts:[]}]);
+    tr.tick(.1);
+    assert.equal(tr.shut().length,1);
+    for(let i=0;i<1500&&!vehicle('gondola');i++)tr.tick(.1);
+    assert.ok(vehicle('gondola'));
+    assert.equal(tr.mesh.count,0);
+    tr.setTracks([],[]);
+    assert.equal(scene.getObjectByName('KP regional trains').visible,false);
+    // A late fleet promise cannot replace the empty track set.
+    tr.setTracks([],[],Promise.resolve(()=>assert.fail('Late rail attachment')));
+    tr.setTracks([],[]);
+    await Promise.resolve();
+  }finally{
+    rail.dispose();
+    globalThis.window=oldWindow;
+    globalThis.requestAnimationFrame=oldFrame;
+    globalThis.cancelAnimationFrame=oldCancel;
+    globalThis.__game.streamer=current;
+  }
 }
 local.dispose();
 await Promise.resolve();

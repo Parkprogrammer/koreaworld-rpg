@@ -1027,6 +1027,24 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
     }
     return Promise.all(work);
   }
+  // Preserve provenance through the common track mesh. The traffic
+  // controller activates the newest rebuild only after these files load.
+  let regional, preparingRail;
+  function railTraffic(sections) {
+    if(!scene || !loadHeritage || !sections?.length || signal.aborted)return;
+    preparingRail ||= Promise.all([loadScenery(),loadHeritage('north-trains.js'),file('rail-lines'),file('rail-cars')])
+      .then(([models,routes,data,cars])=>{
+        if(signal.aborted)return;
+        regional=routes.railFleet({T:globalThis.__game.THREE,scene,decode:models.decoder,
+          service:JSON.parse(td.decode(data)),cars:unpackCars(cars)});
+        return regional;
+      }).catch(error=>{
+        preparingRail=null;
+        if(!signal.aborted)console.warn('KP rail',error);
+      });
+    return preparingRail.then(fleet=>fleet && !signal.aborted
+      ? (join,x,z)=>fleet.rebuild(sections,join,x,z) : null);
+  }
   // Do not load vehicle meshes in a city until the railway renderer
   // publishes an actual surface tram track. Keep the last request if the
   // player moves again before the modules arrive.
@@ -1057,6 +1075,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
       river?.dispose();
       panel?.then(bitmap => bitmap?.close());
       vehicles?.dispose();
+      regional?.dispose();
       plaza?.clear();
       fair?.clear();
       clearFilm();
@@ -1123,7 +1142,12 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
     blocked,clearTrees,filterProps,
     deck(x,z) { return bank.deck(x,z) ?? pier(x,z) ?? footing(x,z); },
     railTiles: meta.tiles.rw,
-    rail: async key => JSON.parse(td.decode(await fetchTile('rw', key))),
+    railTraffic, railPlatform:footing,
+    async rail(key) {
+      const tile=JSON.parse(td.decode(await fetchTile('rw',key)));
+      tile.t.forEach(([cls,path],slot)=>{if(cls===0){path.tile=key;path.slot=slot;}});
+      return tile;
+    },
     update(pos, loaded, collider, treeSeason, seasonTint) {
       relief?.update(pos.x,pos.z);
       if((pos.x-lastX)**2+(pos.z-lastZ)**2>90**2)primeCity(pos.x,pos.z,collider);

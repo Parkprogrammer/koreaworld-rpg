@@ -67,6 +67,17 @@ The mapped main building and neighbouring parts anchor two rows of nine columns 
 
 Views of the forecourt in 2014 and 2018 show the orange belt and front bumper on green cars with white roof signs. A street view outside the Air Koryo office also shows a pale checker cab alongside the two-tone cars. The body shapes, lettering and positions of the three parked cars are estimates. No mapped taxi rank was available here, so the cars occupy the space between the footpath and the road.
 
+<a id="rail-fleet"></a>
+#### 평의선 승강장과 차량 / Pyongui Line platform and rolling stock
+
+[평양역](https://www.openstreetmap.org/node/32539105)과 [표준궤 전철 구간](https://www.openstreetmap.org/way/1041868275)을 기존 철골 지붕에 맞췄다. [평양발 신의주행 열차](https://commons.wikimedia.org/?curid=31812354)의 둥근 모서리, 앞창 아래로 꺾이는 금속 띠, 붉은기5048 명판과 집전기를 참고했다. [앞면](https://commons.wikimedia.org/?curid=10784123), [옆면](https://commons.wikimedia.org/?curid=46196823), [지붕](https://commons.wikimedia.org/?curid=46258322)을 대조했다. [공개 제원](https://en.wikipedia.org/wiki/Red_Flag_1-class_locomotive)에 나온 길이 약 18.86m, 너비 2.9m, 바퀴 지름 약 1.37m와 3축 대차 두 개를 기준으로 했다. 번호는 사진 속 한 사례다. 측면 큰 글자와 읽기 어려운 문구는 생략했다.
+
+The [station](https://www.openstreetmap.org/node/32539105) and [electrified track](https://www.openstreetmap.org/way/1041868275) align with the existing shed. The Pyongyang to Sinuiju photograph shows the rounded cab corners, dipping metal band, Red Flag 5048 plate and pantographs. Front, side and rooftop views inform the equipment. Published dimensions give an approximate length of 18.86 m, width of 2.9 m, wheel diameter of 1.37 m and two three-axle trucks. The number identifies one example in a photograph. Large side inscriptions and indistinct lettering are omitted.
+
+[신의주와 평양 사이의 객차](https://commons.wikimedia.org/?curid=785103), [출입문](https://commons.wikimedia.org/?curid=21131465), [역 구내](https://commons.wikimedia.org/?curid=31812352)와 [승강장 전경](https://commons.wikimedia.org/?curid=31660445)을 보고 녹색 차체와 띠, 은색 창틀과 커튼, 계단형 발판, 기둥 하단의 돌 마감과 승강장의 높이를 정했다. [무개화차](https://commons.wikimedia.org/?curid=11722226)와 [수송 열차](https://commons.wikimedia.org/?curid=56741869)는 측문과 보강대, 긴 짐칸의 참고 자료다. 연결기와 대차 간격, 객차와 화차 크기, 지붕 뒤쪽 설비, 승강장 단수와 레일 위 약 31cm 높이는 추정이다.
+
+Views of the domestic coaches, vestibule, station interior and platform inform the green sides, pale band, silver frames, curtains, recessed steps, stone column bases and platform levels. Two freight photographs show the drop doors, ribs and long open boxes. Couplers, bogie spacings, coach and wagon dimensions, hidden roof details, stair count and the roughly 31 cm platform height above rail are estimates.
+
 ### 인민대학습당 / Grand People's Study House
 
 [한국민족문화대백과사전](https://encykorea.aks.ac.kr/Article/E0046889)에 기록된 길이 190.4m, 너비 150.8m, 높이 63.6m와 [건물 외곽](https://www.openstreetmap.org/way/594224301)을 기준으로 했다. [정면](https://commons.wikimedia.org/?curid=31660383), [분수공원 쪽](https://commons.wikimedia.org/?curid=42597235), [높은 시점](https://commons.wikimedia.org/?curid=131748949), [계단](https://commons.wikimedia.org/?curid=99516253), [현관과 익랑](https://commons.wikimedia.org/?curid=99516254), [야경](https://commons.wikimedia.org/?curid=57298542)에서 녹색 지붕의 단차, 주랑과 좌우 시계를 대조했다. 서쪽 출입구와 지붕 접합부, 계단 폭과 단차는 추정했다.
