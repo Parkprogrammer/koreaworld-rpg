@@ -28,14 +28,21 @@ const places=a.places.map(([name,sub,kind,lat,lon])=>({name,sub,kind,lat,lon}));
 for(const n of citizens) { placeStationGuide(n); attachRoutine(n,rt); }
 const cast=createRegionalCitizens({hash:hashString,trait:npkTrait,T,MAX:1});
 const examples=[], ids=new Set();
+const houses=new Map();
 for(const region of regions) {
   for(const n of citizens) {
     const key='kr:'+region.sido+':'+region.sigungu+':'+n.uuid;
     assert.ok(safeID(key),key);
     ids.add(key);
   }
-  if (!['부산진구 서면','제주시 조천,함덕'].includes(region.sigungu)) continue;
+  const exchangeHere=['부산진구 서면','제주시 조천,함덕'].includes(region.sigungu);
+  if (!exchangeHere && houses.has(region.sido)) continue;
   const {pool}=cast.poolAt(region,citizens,regions,places);
+  // Choose a resident whose dwelling actually changed where one exists.
+  // Loading the Seoul template directly would otherwise look plausible.
+  if (!houses.has(region.sido)) houses.set(region.sido,
+    pool.find((n,i)=>n.housing_type && n.housing_type!==citizens[i].housing_type)??pool[0]);
+  if (!exchangeHere) continue;
   for (const n of pool)
     for (const row of [...n.planW,...n.planR]) if (row[2]==='hike')
       assert.ok(row[3]==='leisure' && n.anchors[row[3]]);
@@ -44,6 +51,16 @@ for(const region of regions) {
 }
 assert.equal(examples.length,2);
 assert.equal(ids.size,regions.length*citizens.length);
+assert.equal(houses.size,new Set(regions.map(r=>r.sido)).size);
+houses.set('서울',citizens.find(n=>n.housing_type && n.anchors?.home));
+assert.equal(houses.size,17);
+for (const n of houses.values()) {
+  const body=residentBody(n.uuid,now);
+  assert.ok(n.housing_type);
+  assert.equal(body.person.housing_type,n.housing_type);
+  assert.deepEqual(body.person.anchors.home,n.anchors.home);
+}
+console.log('[PASS] Regional dwelling type and home across',houses.size,'provinces');
 const old=examples[0];
 assert.equal(cast.find(old.uuid),null);
 assert.deepEqual(cast.restore(old.uuid,citizens,regions,places),old);
