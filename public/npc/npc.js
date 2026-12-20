@@ -1846,7 +1846,7 @@ export function createNpcManager(
       // 벤치에 앉기 (public/npc/npc-places.js seat): 쉬는 활동이면 근처 빈 벤치로 걸어가 앉는다
       if (a.st = pl?.seat(a, seatClear) || pl?.door?.(a, effH())) { a.wt += 6 + r * 30; a.ph = 0; }
       // 담배 한 대 (추정): 흡연자가 일하다, 쉬다, 먹고 나서 멈추면 반쯤은 그 자리에서 40~70초 피운다. 공원, 아이 곁, 비 오는 날은 안 피운다
-      else if (a.npc && !isKid(a.npc) && a.zone !== 'park' && !a.cmp && !a.strl && !a.trl && /work|cafe|lunch|social|dinner|errand|night|bar/.test(a.activity || '') && weather?.mode !== 'rain' && smokes(a.hs0, a.npc.age ?? 30, a.npc.sex === T.ch.sx[0]) && Math.random() < .45) {
+      else if (a.npc && !isKid(a.npc) && a.zone !== 'park' && !a.cmp && !a.strl && !a.trl && /work|cafe|lunch|social|dinner|errand|night|bar/.test(a.activity || '') && weather?.mode !== 'rain' && smokes(a.hs0, a.npc.age ?? 30, a.npc.sex === T.ch.sx[0], curSido) && Math.random() < .45) {
         a.smk = simT - (a.hs0 & 7); a.wt = max(a.wt, 40 + (a.hs0 % 31)); a.ph = 0; }
       else if (a.marketWalk && a.ch?.c === 6 && !a._rd && !a._np && canStop(a) && pl.marketAisle(market,a.x,a.z)) {
         // 구경하려 서는 곳만 통행로에서 양옆으로 한정한다.

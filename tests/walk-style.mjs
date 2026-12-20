@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import * as T from 'three';
-import { STYLES, STY, styPose, styOf, pickStyle, phoneShare, crowdPerson, walkStyleShader, nearPose, bakeArmStyles, BAKED, BAKE_WIDTH, strideOf, paceOf, neutralPhases, switchOk, ROWS, styBlend, pushesStroller, seatPhoneOn, pullsTrolley, seatCross, shopBag, smokes, smokeBeat, sleeveShare, longSleeve, SLEEVE, coupleHold, PAD, padOf, MASK, maskShare, masked, grpPace, crossOk, takeoutCup, crossLook } from '../public/npc/walk-style.js';
+import { STYLES, STY, styPose, styOf, pickStyle, phoneShare, crowdPerson, walkStyleShader, nearPose, bakeArmStyles, BAKED, BAKE_WIDTH, strideOf, paceOf, neutralPhases, switchOk, ROWS, styBlend, pushesStroller, seatPhoneOn, pullsTrolley, seatCross, shopBag, smokes, smokeRate, smokeBeat, sleeveShare, longSleeve, SLEEVE, coupleHold, PAD, padOf, MASK, maskShare, masked, grpPace, crossOk, takeoutCup, crossLook } from '../public/npc/walk-style.js';
 
 // 1. 인코딩: 자세 경계(0.5)와 번호가 그대로 남는다
 for (let s = 0; s < 16; s++) for (const q of [0, .2, .49, .4999, .5, .51, .8, .99]) for (const mode of [-1, 0, 1, 2]) {
@@ -245,10 +245,15 @@ assert.ok(freezing.f('rub') + freezing.f('warm') > .3 && mild.f('rub') + mild.f(
   assert.ok(Math.abs(1 - m[0] - .55) < .03 && m[1] > m[2] && m[3] === 0 && Math.abs(e[3] - .3) < .03 && e[1] + e[2] === 0 && w[0] === 1, 'shop bag shares ' + m + ' ' + e);
   for (let i = 0; i < 2000; i++) { const sd = Math.imul(i + 1, 2654435761) >>> 0; assert.ok(!shopBag(sd, 'errand_shop', true, 11, true) && !shopBag(sd, 'errand_shop', true, 22, false)); }
 }
-// 흡연: 성인 남자 30%, 여자 6% 안팎(국민건강영양조사 2023 궐련 흡연율 남 32.4, 여 6.3에 맞춘 추정), 미성년 0. 11초 주기로 손이 입에 갔다가 내려오고, 연기는 그 뒤 2초
+// 흡연: 40대 남자 31.4 %, 여자 5.0 %(국민건강영양조사 2025 잠정 궐련), 미성년 0. 11초 주기로 손이 입에 갔다가 내려오고, 연기는 그 뒤 2초
 {
   let m = 0, f = 0, y = 0; for (let i = 0; i < 20000; i++) { const sd = Math.imul(i + 1, 2654435761) >>> 0; m += smokes(sd, 40, true) ? 1 : 0; f += smokes(sd, 40, false) ? 1 : 0; y += smokes(sd, 17, true) ? 1 : 0; }
-  assert.ok(Math.abs(m / 2e4 - .3) < .02 && Math.abs(f / 2e4 - .06) < .01 && y === 0, 'smoking shares ' + [m, f, y]);
+  assert.ok(Math.abs(m / 2e4 - .314) < .02 && Math.abs(f / 2e4 - .05) < .01 && y === 0, 'smoking shares ' + [m, f, y]);
+  // 나이(국민건강영양조사 2025): 50대 남자가 가장 높고 70세 이상은 절반쯤. 시도(지역사회건강조사 2025): 충남 > 서울 > 세종, 모르면 전국
+  assert.ok(smokeRate(55, true) > smokeRate(25, true) && smokeRate(75, true) < smokeRate(55, true) * .5 && smokeRate(17, true) === 0);
+  assert.ok(smokeRate(40, true, '충남') > smokeRate(40, true, '서울') && smokeRate(40, true, '서울') > smokeRate(40, true, '세종') && smokeRate(40, true, null) === smokeRate(40, true));
+  let cn = 0, se = 0; for (let i = 0; i < 2e4; i++) { const sd = Math.imul(i + 1, 2654435761) >>> 0; cn += smokes(sd, 55, true, '충남') ? 1 : 0; se += smokes(sd, 55, true, '세종') ? 1 : 0; }
+  assert.ok(Math.abs(cn / 2e4 - .344 * 19.8 / 16.7) < .02 && Math.abs(se / 2e4 - .344 * 12.4 / 16.7) < .02, 'sido smoking ' + [cn, se]);
   const up = smokeBeat(1)[0], down = smokeBeat(5)[0], puff = smokeBeat(3)[1];
   assert.ok(up === 1 && down === 0 && puff > .4 && puff < .6 && smokeBeat(1)[1] < 0 && smokeBeat(-10)[0] >= 0, 'smoke beat ' + [up, down, puff]);
 }

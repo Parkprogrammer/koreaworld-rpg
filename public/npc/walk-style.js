@@ -98,14 +98,22 @@ export const takeoutCup = (seed, activity, hour, rain, age, cold) => {
   const h = Math.imul(seed ^ 0x6a09e667, 0x85ebca6b) >>> 0;
   return h % 100 >= p ? 0 : ((h >>> 8) % 100 < (cold ? 40 : 75) ? 4 : 5);
 };
-// 흡연 (현재 흡연율: 성인 남자 약 30%, 여자 약 6%, 국민건강영양조사 2023 근사). 19세 이상, 사람마다 고정
+// 흡연 (현재 흡연율: 아래 SMOKE_AGE 나이, 성별 x SMOKE_SIDO 시도 비). 19세 이상, 사람마다 고정
 // 연인 손잡기 (추정): 19~39살 남녀 둘이 일, 출퇴근이 아닌 길을 같이 걸으면 그중 45%를 연인으로 보고(쌍마다 해시), 연인은 80초 주기의 65% 동안 손을 잡는다
 export const coupleHold = (sa, sb, ageA, ageB, maleA, maleB, activity, t) => {
   if (maleA === maleB || !(ageA >= 19 && ageA <= 39 && ageB >= 19 && ageB <= 39) || Math.abs(ageA - ageB) > 8 || /commut|work|exercise|run|hike/.test(activity || '')) return false;
   const h = Math.imul((sa ^ sb) >>> 0, 0x85ebca6b) >>> 0;
   return h % 1000 < 450 && (((t + (h >>> 12) % 80) % 80) + 80) % 80 < 52;
 };
-export const smokes = (seed, age, male) => age >= 19 && ((Math.imul(seed ^ 0x5bd1e995, 0x9e3779b1) >>> 0) % 1000) < (male ? 300 : 60);
+// 나이, 성별 흡연율(%): 국민건강영양조사 2025(잠정) 일반담배 현재흡연율 [나이 상한, 남, 여]. 19~29 남 25.2, 50대 남 34.4가 가장 높고 70세 이상 16.6
+export const SMOKE_AGE = [[30, 25.2, 6.9], [40, 28.2, 7.7], [50, 31.4, 5.0], [60, 34.4, 4.3], [70, 25.6, 2.9], [999, 16.6, 1.4]];
+// 시도 흡연율(%): 2025 지역사회건강조사 시도별 현재흡연율(19세 이상, 연령 표준화; Trends in the Prevalence Gap of Current Smoking
+//   by City and Province, 2016~2025). 전국 값은 시도 2024 추계인구 가중 평균(16.7)으로 나눈 비를 곱한다. 시도를 모르면 1
+export const SMOKE_SIDO = { 서울: 14.9, 부산: 14.8, 대구: 16.6, 인천: 17.3, 광주: 16.9, 대전: 18.0, 울산: 18.6, 세종: 12.4, 경기: 16.2, 강원: 19.5, 충북: 19.6, 충남: 19.8, 전북: 16.4, 전남: 18.2, 경북: 19.4, 경남: 17.0, 제주: 17.2 };
+export const SMOKE_NAT = 16.7;
+export const smokeK = sido => (SMOKE_SIDO[sido] ? SMOKE_SIDO[sido] / SMOKE_NAT : 1);
+export const smokeRate = (age, male, sido) => { if (!(age >= 19)) return 0; const r = SMOKE_AGE.find(a => age < a[0]); return (male ? r[1] : r[2]) / 100 * smokeK(sido); };
+export const smokes = (seed, age, male, sido) => age >= 19 && ((Math.imul(seed ^ 0x5bd1e995, 0x9e3779b1) >>> 0) % 1000) < smokeRate(age, male, sido) * 1000;
 // 담배 한 모금 주기 11초 (추정): 0~1.8초 손을 입에(빨기), 1.8~2.4초 내림, 2~4초 내뿜음. 반환 [손이 입에 간 정도 0~1, 내뿜음 진행 0~1 또는 -1]
 export const smokeBeat = t => { const u = ((t % 11) + 11) % 11, k = u < .5 ? u / .5 : u < 1.8 ? 1 : u < 2.4 ? 1 - (u - 1.8) / .6 : 0, s = k * k * (3 - 2 * k); return [s, u >= 2 && u < 4 ? (u - 2) / 2 : -1]; };
 // 앉아서 다리 꼬기 (추정): 앉은 시간 중 다리를 꼰 몫. 관찰 연구는 자주 꼰다는 방향만 준다(성인 절반 이상이 습관적으로 꼰다).
