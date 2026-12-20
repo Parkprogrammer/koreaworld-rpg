@@ -27,14 +27,17 @@ const ACT = {
   home_rest:   { an: 'home',    sp: 1.0,  in: 1, g: { e: .07, h: 0, s: .02, f: .03 }, win: [[0, 24]], min: .5, max: 24, n: 9 },
   lunch_local: { an: 'work',    sp: 1.05, in: 0, g: { e: .01, h: .5, s: .04, f: .02 }, win: [[11.25, 14], [17.5, 20]], min: .75, max: 1.25, n: 2 },
   park_leisure:{ an: 'leisure', sp: 1.0,  in: 0, g: { e: -.005, h: 0, s: .01, f: .1 }, win: [[6, 21.5]], min: .5, max: 2, n: 2 },
-  social_chat: { an: 'leisure', sp: 1.0,  in: 0, g: { e: 0, h: 0, s: .16, f: .04 }, win: [[9, 22]], min: .5, max: 1.5, n: 2 },
+  social_chat: { an: 'leisure', sp: 1.0,  in: 0, g: { e: 0, h: 0, s: .16, f: .04 }, win: [[9, 22]], min: .5, max: 1.5, n: 1 },
   errand_shop: { an: 'home',    sp: 1.0,  in: 0, g: { e: -.005, h: 0, s: .02, f: .03 }, win: [[10, 20.5]], min: .5, max: 1.5, n: 1 },
   cafe_break:  { an: 'shelter', sp: 1.0,  in: 0, g: { e: .02, h: .05, s: .05, f: .06 }, win: [[9.5, 21.5]], min: .5, max: 1.5, n: 1 },
   dog_walk:    { an: 'home',    sp: .9,   in: 0, g: { e: -.005, h: 0, s: .04, f: .08 }, win: [[6.5, 9], [17.5, 21.5]], min: .5, max: 1, n: 2 },
   exercise_run:{ an: 'leisure', sp: 2.0,  in: 0, g: { e: -.03, h: -.01, s: .01, f: .12 }, win: [[5.5, 8.5], [18.5, 22]], min: .5, max: 1, n: 1 },
   hike:        { an: 'leisure', sp: 1.1,  in: 0, g: { e: -.03, h: -.01, s: .03, f: .13 }, win: [[6, 12]], min: 1.5, max: 3, n: 1 },
 };
-const DECAY = { e: -.018, h: -.04, s: -.022, f: -.02 };
+// 사교 욕구가 줄어드는 속도는 .022였고 수다는 하루 두 번까지였다. 그 값에서는 평일에 98%가 수다와 카페로 2.35시간을 썼다.
+//   생활시간조사 2024의 여가에서 미디어와 스포츠를 뺀 나머지(교제, 문화, 그 밖 전부)가 1시간 48분이라, 수다를 하루 한 번으로 하고
+//   속도를 .018로 낮췄다 (평일 69%가 1.2시간, 쉬는 날 2.5시간. 교제 행위자 비율 공표값을 찾지 못한 추정).
+const DECAY = { e: -.018, h: -.04, s: -.018, f: -.02 };
 // 집에 머무는 쪽의 기본 효용. 전에는 집이 재미 .01, 사교 0이라 두 욕구를 밖에서만 채웠고, 빈 시간의 집 효용이 0이라 취향 가산만으로도 나갔다.
 //   그 결과 집 밖 여가(공원, 산행, 운동, 수다, 카페)가 평일 5.1시간, 쉬는 날 6.6시간이었다. 통계청 2024년 생활시간조사(2025-07-28 발표,
 //   10세 이상 하루 평균)는 여가 5시간 8분 가운데 미디어가 2시간 45분, 스포츠와 레포츠가 35분이라 집 밖 여가는 많아야 2.4시간이다.
@@ -53,6 +56,8 @@ const HOME_BASE = .05, ERRAND_BASE = .1, REST_BONUS = .5;
 const PIN = {
   '00817c31cfd0442fa8067f1206498203': [[[6.75, 8.75, 'park_leisure']], [[7.5, 9, 'park_leisure']]], // 올림픽공원 아침 노래 (tests/step-song.mjs)
   '042ad273b6ee446287ad8ecc7cf8c267': [[[19.5, 21, 'social_chat']], []], // 저녁 만남 약속 (tests/citizen-drawer.mjs)
+  '06282231204446a08e7f8ac47bdb9ebd': [[[14.75, 16.25, 'social_chat']], []], // 15시 동대문디자인플라자에서 친구를 기다림 (tests/citizen-drawer.mjs)
+  '16f95abbf0824b1eb2e822d4ed3bb151': [[[19.5, 21, 'social_chat']], []], // 그 친구가 퇴근 뒤 만나러 옴 (tests/citizen-drawer.mjs)
 };
 
 const re = (s) => new RegExp(s);
