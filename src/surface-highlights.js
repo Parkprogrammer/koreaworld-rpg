@@ -359,6 +359,34 @@ export const facade = shader => softenHighlights(shader, 'wall');
 export function prepareLandmarkMaterial(m, glass = /glass|glazing|curtainwall/i.test(m.name), time, frontage, id) {
   if (!m.isMeshStandardMaterial) return;
   if (m.userData?.roadSurface === true) Object.assign(m, roadDepth);
+  if (id === 'gyeongju-cheomseongdae') {
+    // Keep the 27 granite courses in a single untextured draw. The game
+    // controls the amber wash with its existing sunset and night gain.
+    m.metalness = 0;
+    m.roughness = .94;
+    m.userData.receiveShadow = true;
+    m.emissive.setRGB(1, .42, .078);
+    m.onBeforeCompile = shader => {
+      const hook = '#include <emissivemap_fragment>';
+      const point = 'varying vec3 vGranite;\n';
+      shader.vertexShader = point + shader.vertexShader.replace('#include <begin_vertex>',
+        '#include <begin_vertex>\nvGranite = position;');
+      shader.fragmentShader = point + shader.fragmentShader.replace(hook, hook + `
+        vec3 nStone = inverseTransformDirection(normal, viewMatrix);
+        float level = clamp(vGranite.y / 9.17, 0., 1.);
+        float outside = smoothstep(.98, 1.38, length(vGranite.xz));
+        float lamp = .64 + .36 * abs(nStone.x - .42 * nStone.z);
+        float shade = clamp(.8 - .65 * nStone.y, .08, 1.);
+        vec3 cell = fract(floor(vGranite * 79.) * vec3(.1031, .1030, .0973));
+        cell += dot(cell, cell.yzx + 33.33);
+        float grain = fract((cell.x + cell.y) * cell.z);
+        float pixel = length(fwidth(vGranite));
+        diffuseColor.rgb *= .915 + .31 * (grain - .5) * (1. - smoothstep(.008, .032, pixel));
+        totalEmissiveRadiance *= diffuseColor.rgb * outside * lamp * shade * (2.26 - .91 * level);
+      `);
+    };
+    return;
+  }
   if (id === 'jongmyo' && m.name === 'Night_Emissive') m.emissive.setRGB(.32, .176, .0704);
   if (id === 'jongmyo' && (m.name === 'Timber_Dancheong' || m.name === 'Roof_Giwa')) {
     // Apply reflected light to the paint and tiles, preserving dark iron and joints.
