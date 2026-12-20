@@ -364,12 +364,23 @@ export function createAutopilot(X) {
     return fitLane(E(i), busFit(E(i), t === 1 ? 0 : t === 2 ? n - 1 : straightLane(i, min(n - 1, i - 1 === AP.k ? AP.lane : wantLane(i))), t === 2));
   }
   const laneAt = i => (i === AP.k ? AP.lane : i === AP.k - 1 ? AP.pl : entryLane(i));
+  // 둔각 우회전 직후 양방향 차도가 더 오른쪽으로 굽으면 바깥 차로에서
+  // 11 m 곡선을 따라가지 못해 맞은편으로 밀린다. 진출로 곡선과 차로 폭을 감안해 먼저 꺾는다.
+  const BEND_START = 17.5, BEND_SPEED = 5;
+  function bendingRight(i, e, n, dot) {
+    if (dot >= 0 || dot <= -.5 || e.v < 0 || e.v !== n.u || OFF(i + 1) || n.ow || n.sep ||
+        n.w < 10.5 || e.ys || n.ys || e.laneRoutes || e.dx1 * n.dz0 <= e.dz1 * n.dx0 ||
+        min(e.L - OFF(i), n.L) * .45 < BEND_START) return false;
+    m2[0] = BEND_START; X.sample(n, m2, o7);
+    return n.dx0 * o7[3] - n.dz0 * o7[2] > .2;
+  }
   // 교차로 곡선 반경: 간선 i와 i+1이 꺾이는 곳(거의 직진이거나 유턴이면 0)
   function cornerR(i) {
     const e = E(i), n = E(i + 1);
     if (!e || !n || e.ys || n.ys) return 0;
     if (e.laneRoutes && incoming(e, n, AP.lane) >= 0) return min(20, (e.L - OFF(i)) * .45, (n.L - OFF(i + 1)) * .45);
     const dot = e.dx1 * AP.ix[i + 1] + e.dz1 * AP.iz[i + 1];
+    if (bendingRight(i, e, n, dot)) return BEND_START;
     return dot < 0.985 && dot > -0.5 ? min(11, (e.L - OFF(i)) * 0.45, (n.L - OFF(i + 1)) * 0.45) : 0;
   }
   // 지금 간선의 횡 위치 계획(AP.lc): 차로를 옮기거나 간선에 들어설 때 그 순간의 횡 위치 l0(s0)에서 목표 차로 중심까지
@@ -924,14 +935,17 @@ export function createAutopilot(X) {
       }
     }
     // --- 속도 계획: 허용 속도 = min(제한, 곡선, 앞 구간 제한)에서 편안한 감속으로 거꾸로 계산
-    let v0 = lim(e);
+    let v0 = lim(e), turnA = A_MAX;
     const cap = (d, vc) => { v0 = min(v0, sqrt(vc * vc + 2 * B_COMF * max(0, d))); };
     if (abs(al) > 1.3 || far) v0 = min(v0, far ? 5 : 3);
     const H = min(150, max(45, spd * spd / (2 * B_COMF) + 30));
     // 골목으로 꺾어 들거나 골목에서 큰길로 나가는 곳은 15 km/h(좁은 입구, 보도 턱)
     { let d = rem; for (let i = AP.k + 1, ed = E(i); ed && d < H; ed = E(++i)) {
       // 간선이 꺾이는 각도로도 거른다(짧은 교차로 안 간선을 끼고 연달아 꺾는 곳은 기준 경로 곡률만으로 놓쳤다): 90도면 약 20 km/h
-      const pe = E(i - 1), th = acos(max(-1, min(1, pe.dx1 * ed.dx0 + pe.dz1 * ed.dz0)));
+      const pe = E(i - 1), dot = pe.dx1 * ed.dx0 + pe.dz1 * ed.dz0, th = acos(max(-1, min(1, dot)));
+      // 굽은 우회전은 꺾기 시작할 때까지 5 m/s로 줄일 감속을 구한다.
+      if (spd > BEND_SPEED && bendingRight(i - 1, pe, ed, dot))
+        turnA = min(turnA, max(-4.5, (BEND_SPEED * BEND_SPEED - spd * spd) / (2 * max(1, d - BEND_START))));
       cap(d, min(!ed.al !== !pe.al ? 4 : lim(ed), th > 0.5 ? max(4, sqrt(A_LAT * (8 + 10 * (1 - th / Math.PI)))) : 1e9)); d += ed.L - OFF(i); } }
     // 기준 경로 점(STEP 간격): 곡률과 앞차 찾기에 같이 쓴다.
     let ns = 0, endAt = Infinity;
@@ -1207,7 +1221,7 @@ export function createAutopilot(X) {
     // --- IDM: 자유 주행 항 + 앞 대상마다 간격 항, 가장 작은 가속도
     // 희망 속도보다 빠르면 IIDM(Treiber, Kesting 2013)처럼 편안한 감속 B_COMF 안에서 줄인다(원래 IDM의 (v/v0)^4는 급제동이 된다).
     const vv = max(0, v), ab2 = 2 * sqrt(A_MAX * B_COMF), fr = vv > v0 ? 1 + B_COMF / A_MAX * (1 - (max(0.1, v0) / vv) ** (A_MAX * 4 / B_COMF)) : (vv / max(0.1, v0)) ** 4;
-    let a = A_MAX * (1 - fr);
+    let a = min(turnA, A_MAX * (1 - fr));
     AP.why = v0 < 1 ? 'v0' : '';
     for (const q of stops) {
       // 예측 위치(1,2초 뒤)로 잡은 대상은 불확실하므로 3.5 m/s² 넘게 세우지 않는다(그 사이 지금 위치로 다시 잡히면 그때 제대로 선다).
