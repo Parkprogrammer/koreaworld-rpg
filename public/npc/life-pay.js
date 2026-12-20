@@ -7,6 +7,7 @@
 //     (god/body.js settleWallet adv, 저장 칸 seoulworld-rpg.wage.v1). 그래서 월급을 두 번 받지 않는다.
 //   여가, 이웃 만남, 출퇴근, 집에서 쉬기: 경험치만, 돈 0원. 식사, 카페, 장보기: 가게에서 낸 값 그대로(결제 때 이미 지갑에서 나감).
 import { payOf, IND_PAY } from '../god/body.js';
+import { holidayOf } from '../lib/kr-holidays.js';
 
 export const MIN_WAGE = 10320, MONTH_H = 209, NEAR_WORK = 150;
 // 최저임금 고시(한국 날짜부터): 2026 10,320원, 2027 10,700원(고용노동부 고시 2026-08-05, economy/econ-core.js LAW와 같은 값)
@@ -86,9 +87,22 @@ export const nightHours = (iv = []) => {
   for (const [x, y] of iv) for (const o of [-24, 0, 24]) s += Math.max(0, Math.min(y, NIGHT_PAY.to + o) - Math.max(x, NIGHT_PAY.from + o));
   return s;
 };
-export function workPay(n, hrs, iv) {
-  const r = hourly(n), h = Math.round(hrs * 4) / 4, nh = Math.min(h, Math.round(nightHours(iv) * 4) / 4), won = Math.round((h + NIGHT_PAY.add * nh) * r / 10) * 10;
-  return { won, xp: 10 + Math.round(h * 8), h, nh, rate: r, t: nh > 0 ? '💼 근무 {0}시간 끝, {1}: +{2}원, +{3} XP (시급 {4}원, 밤 10시~아침 6시 {5}시간은 50 % 더, 모형 추정)' : '💼 근무 {0}시간 끝, {1}: +{2}원, +{3} XP (시급 {4}원, 모형 추정)' };
+// 휴일근로 가산(근로기준법 56조 2항): 공휴일(관공서 공휴일, 대체공휴일, 선거일; 5인 이상 사업장은 2022년부터 유급휴일)에 일하면
+//   8시간까지 50 %, 넘는 시간은 100 % 더. 일요일은 시민마다 주휴일이 달라 넣지 않음(단순화). 야간 가산과 겹치면 둘 다
+export const HOL_PAY = { upTo: 8, add: .5, over: 1 };
+const holNow = () => !Number.isInteger(globalThis.__game?.weekday) && !!holidayOf(); /* 요일을 고정한 시험 판은 공휴일 아님 */
+// 연장근로 가산(56조 1항): 하루 8시간을 넘긴 시간은 50 % 더. prevH는 이 게임 하루에 이미 받은 근무 시간(dayPaidH, 점심으로 나뉜 근무를 이어 셈).
+//   공휴일에 8시간을 넘긴 몫은 휴일 가산 100 %가 이미 연장을 품어 따로 더하지 않음. 5인 미만 사업장 제외는 단순화로 뺌
+export const OT_PAY = { day: 8, add: .5 };
+export function workPay(n, hrs, iv, hol = holNow(), prevH = 0) {
+  const r = hourly(n), h = Math.round(hrs * 4) / 4, nh = Math.min(h, Math.round(nightHours(iv) * 4) / 4), p0 = Math.max(0, +prevH || 0);
+  const hx = hol ? HOL_PAY.add * Math.min(h, Math.max(0, HOL_PAY.upTo - p0)) + HOL_PAY.over * Math.min(h, Math.max(0, p0 + h - HOL_PAY.upTo)) : 0;
+  const ot = hol ? 0 : Math.min(h, Math.max(0, p0 + h - OT_PAY.day)), won = Math.round((h + NIGHT_PAY.add * nh + hx + OT_PAY.add * ot) * r / 10) * 10;
+  const t = ot > 0 ? (nh > 0 ? '💼 근무 {0}시간 끝, {1}: +{2}원, +{3} XP (시급 {4}원, 하루 8시간 넘긴 {6}시간과 밤 10시~아침 6시 {5}시간 가산, 모형 추정)' : '💼 근무 {0}시간 끝, {1}: +{2}원, +{3} XP (시급 {4}원, 하루 8시간 넘긴 {6}시간은 50 % 더, 모형 추정)')
+    : hol && nh > 0 ? '💼 근무 {0}시간 끝, {1}: +{2}원, +{3} XP (시급 {4}원, 공휴일 근무와 밤 10시~아침 6시 {5}시간 가산, 모형 추정)'
+    : hol ? '💼 근무 {0}시간 끝, {1}: +{2}원, +{3} XP (시급 {4}원, 공휴일 근무라 50 % 더, 모형 추정)'
+    : nh > 0 ? '💼 근무 {0}시간 끝, {1}: +{2}원, +{3} XP (시급 {4}원, 밤 10시~아침 6시 {5}시간은 50 % 더, 모형 추정)' : '💼 근무 {0}시간 끝, {1}: +{2}원, +{3} XP (시급 {4}원, 모형 추정)';
+  return { won, xp: 10 + Math.round(h * 8), h, nh, ot, hol: !!hol, rate: r, t };
 }
 // 깃들어 번 임금을 몸의 저장 칸에 적는다 (다음 월급날 실수령에서 뺌)
 export const WAGE_KEY = 'seoulworld-rpg.wage.v1';
@@ -101,6 +115,8 @@ export function noteAdvance(won, ls = globalThis.localStorage, k, iv) {
   try { ls.setItem(WAGE_KEY, JSON.stringify(o)); } catch {}
 }
 export const paidIv = (k, ls = globalThis.localStorage) => periods((ls && rdW(ls).paid?.[k]) || []);
+/** 이 게임 하루에 이미 임금을 받은 근무 시간(모든 일 칸 합) */
+export const dayPaidH = (ls = globalThis.localStorage) => { const p = (ls && rdW(ls).paid) || {}; let s = 0; for (const k in p) for (const [x, y] of periods(p[k] || [])) s += y - x; return s; };
 export function newWageDay(ls = globalThis.localStorage) {
   const o = ls && rdW(ls); if (!o?.paid) return;
   delete o.paid; try { ls.setItem(WAGE_KEY, JSON.stringify(o)); } catch {}
