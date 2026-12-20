@@ -119,6 +119,67 @@ function entrance(m,key,p,floor,warm){
   });
 }
 
+// A mapped restaurant occupies the street side of block 5. Three bays
+// follow the surveyed curve. Only the category is known. The brass doors,
+// screened tables and hand-drawn category sign are estimates.
+function restaurant(m,p,y){
+  const walnut=0x744439,brass=0xc8a263,wine=0x802536;
+  for(const edge of [5,6,7]){
+    const [x,z]=p[edge],[u,v]=p[edge+1],w=hypot(u-x,v-z)/2;
+    m.frame((x+u)/2,(z+v)/2,Math.atan2(v-z,u-x),()=>{
+      const pane=(a,b,h,t,d,c,tex=0)=>m.face([a,y+h,d],[b,y+h,d],[b,y+t,d],[a,y+t,d],c,tex);
+      const bar=(x,w,b,t,d,c)=>m.box(x,d,w,.065,y+b,y+t,c);
+      const center=edge===6;
+      m.box(0,.084,w*2,.18,y-.34,y+3.76,walnut);
+      pane(-w,w,.06,.46,.19,stone);
+      pane(-w,w,2.74,3.71,.19,center?wine:walnut);
+      for(const h of [2.76,3.66])pane(-w,w,h,h+.044,.22,brass);
+      for(const s of [-1,1]){
+        const left=center?.98:.04,span=w-.12-left;
+        const n=center?2:3;
+        for(let i=0;i<n;i++){
+          const mid=s*(left+(i+.5)*span/n),r=.5*span/n-.031;
+          pane(mid-r,mid+r,.52,2.6,.2,0x233b4c);
+          pane(mid-r,mid+r,1.19,2.16,.23,0x42647a);
+          pane(mid-r,mid+r,.73,1.13,.23,walnut);
+          for(const h of [.75,1.08,2.16])pane(mid-r,mid+r,h,h+.046,.25,brass);
+          pane(mid-r,mid+r,2.29,2.51,.23,0x9ca9ab);
+          pane(mid-r,mid+r,2.44,2.5,.25,white,6);
+          bar(mid+s*(r+.028),.062,.47,2.68,.234,pale);
+        }
+        bar(s*(w-.11),.21,-.15,3.8,.22,brass);
+        if(center){
+          bar(s*.49,.918,.04,2.55,.2,0x193542);
+          bar(s*.49,.81,.23,2.17,.245,0x43596b);
+          for(const h of [.19,1.07,2.14])bar(s*.49,.82,h,h+.06,.276,brass);
+          bar(s*.12,.063,.79,1.39,.32,brass);
+          bar(s*.92,.103,.04,2.62,.28,brass);
+        }
+      }
+      m.box(0,.36,w*2+.06,.76,y+2.61,y+2.73,pale);
+      if(!center){
+        bar(0,.104,.47,2.68,.24,brass);
+        return;
+      }
+      m.box(0,.29,2.06,.53,y-.067,y+.061,stone);
+      // Raised ivory strokes read from the pavement, above the canopy.
+      const pen=(x0,...points)=>{
+        for(let i=2;i<points.length;i+=2){
+          const [a,b,c,d]=points.slice(i-2,i+2);
+          const l=hypot(c-a,d-b),tx=(c-a)/l,tz=(d-b)/l;
+          const at=(x,h,k,r)=>[x0+.043*(x-9+tx*k-tz*r),y+3.235-.043*(h-9+tz*k+tx*r),.253];
+          m.face(at(a,b,-.38,-1),at(c,d,.38,-1),at(c,d,.38,1),at(a,b,-.38,1),white);
+        }
+      };
+      pen(-.65,5.5,1,4.6,5,1,9);pen(-.65,4.6,5,9.6,9);
+      pen(-.65,15,1,15,9.6);pen(-.65,3,12,15,12,15,17);
+      pen(.65,9,1.9,1.8,1.9,1.8,8.7,9.4,8.7);
+      pen(.65,13,1,13,9.6);pen(.65,13,5,17.5,5);
+      pen(.65,4,13,6,11.5,12,11.5,14,13,14,15.3,12,17,6,17,4,15.3,4,13);
+    });
+  }
+}
+
 function tower(m,[suffix,x,z,floor,angle,levels,height,outline]){
   const code=parseInt(suffix,10),paired=code<=3,roundWing=code>=12;
   const west=code>=8&&code<=11;
@@ -130,6 +191,7 @@ function tower(m,[suffix,x,z,floor,angle,levels,height,outline]){
   m.frame(x,z,angle*DEG,()=>{
     const p=outline;
     m.block(p,t);
+    if(m.near&&code===5)restaurant(m,p,floor+.1);
     if(m.near)entrance(m,suffix,p,floor,paired||small);
     if(m.near){
       wall(m,p,floor-2.48,floor+.31,stone);

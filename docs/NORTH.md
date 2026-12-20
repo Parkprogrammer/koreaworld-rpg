@@ -124,9 +124,9 @@ The [forecourt photographs](NORTH_PHOTOS.md#hamhung-forecourt) informed the scen
 
 ### 창전거리 / Changjon Street
 
-평양에서 `창전거리`를 검색하면 네거리에서 만수대살림집을 올려다본다. 양 끝이 둥근 45층 두 동은 밤이 되면 옥탑 아래에 불이 들어온다. 서쪽에는 지붕 높이가 달라지는 일곱 동이 있다. 세 번째 도착 지점은 인민극장 맞은편의 푸른 계단실이 보이는 길목이다. 17개 동은 외관만 구현했다. [사진과 추정 범위](NORTH_PHOTOS.md#changjon)
+평양에서 `창전거리`를 검색하면 네거리에서 만수대살림집을 올려다본다. 양 끝이 둥근 45층 두 동은 밤이 되면 옥탑 아래에 불이 들어온다. 서쪽에는 지붕 높이가 달라지는 일곱 동이 있다. 세 번째 도착 지점은 인민극장 맞은편의 푸른 계단실이 보이는 길목이다. 5동은 도로 쪽으로 휜 1층 외벽을 따라 식당의 진열창 세 칸과 간판이 보인다. 지도에서 확인한 것은 업종과 건물이다. 층과 간판, 문 위치는 추정했다. 17개 동은 외관만 구현했다. [사진과 추정 범위](NORTH_PHOTOS.md#changjon)
 
-Search for `Changjon Street` in Pyongyang to look up from the junction at the Mansudae Apartments. The two 45-storey towers light up below their round crowns at night. Seven buildings step down to the west. A third view takes in the blue stairwells opposite the People's Theatre. The models cover the exteriors of all 17 buildings. [Photos and estimates](NORTH_PHOTOS.md#changjon)
+Search for `Changjon Street` in Pyongyang to look up from the junction at the Mansudae Apartments. The two 45-storey towers light up below their round crowns at night. Seven buildings step down to the west. A third view takes in the blue stairwells opposite the People's Theatre. A restaurant sign and three bays follow the street curve at block 5. The map identifies the use and building. The floor, lettering and door position are estimates. The models cover the exteriors of all 17 buildings. [Photos and estimates](NORTH_PHOTOS.md#changjon)
 
 ### 순안공항 / Sunan Airport
 

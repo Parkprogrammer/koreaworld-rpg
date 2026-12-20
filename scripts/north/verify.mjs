@@ -181,6 +181,19 @@ for (const [key,wanted] of streams) {
           assert.ok(levels>=15&&levels<=45&&top<y+h&&top>y+h-5);
           assert.equal(ring.length,outline.length*2);
           assert.ok(pointInPoly(x,z,ring),'Missing tower '+name);
+          if(name==='5'&&level==='near'){
+            // The generic facade no longer has a footprint. Check the
+            // replacement lettering on the road side of the curved wall.
+            const a=plan[i][4]*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
+            let lettering=0;
+            for(let j=offset;j<offset+count*13;j+=13){
+              const h=source.readInt16LE(j+2)/50-y;
+              if(h<2.92||h>3.76)continue;
+              const u=source.readInt16LE(j)/50-x,v=source.readInt16LE(j+4)/50-z;
+              if(Math.abs(u*c+v*s+.14)<1.22&&Math.abs(v*c-u*s-11.32)<.024)lettering++;
+            }
+            assert(lettering>=84,'Missing restaurant sign at Changjon 5');
+          }
         }
       }
       if(entry.key==='unha'){
