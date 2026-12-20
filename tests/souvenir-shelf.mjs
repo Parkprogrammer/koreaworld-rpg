@@ -83,7 +83,7 @@ assert.ok(paid.slice(pBefore).some(([x, w]) => x === SHELF_REWARD[0] && w === SH
 { const s = nextSpot(); cd.tick(s.x, s.z); } assert.equal(bsGot(), SHELF_GOAL + 1); assert.deepEqual(cd.checkShelf(), []);
 assert.equal(paid.filter(([x, w]) => x === SHELF_REWARD[0] && w === SHELF_REWARD[1]).length, 1, 'reward once');
 assert.ok(JSON.parse(mem.get('koreaCityStamps')).shelf.부산 > 0, 'saved');
-assert.ok(rd('public/journey/city-discovery.js').includes('setInterval(() => { safe.checkShelf(); safe.checkScene('), 'polled first: the souvenir notice comes the poll after the stamp that earned it');
+{ const poll = rd('public/journey/city-discovery.js').match(/const iv = setInterval\(\(\) => \{([^\n]*)/)?.[1] || ''; assert.ok(poll.includes('safe.checkShelf(); safe.checkScene(') && poll.indexOf('safe.checkShelf()') < poll.indexOf('checkRail('), 'polled first: the souvenir notice comes the poll after the stamp that earned it'); }
 // 3. 저장 코드: 인천 도장 5개가 든 코드를 들이면 선반에 조용히(다른 기기에서 받은 것은 다시 보상하지 않음)
 const ic = cd.core.cities.find(c => c.id === '인천');
 const other = { cities: { 인천: 1 }, spots: Object.fromEntries(ic.spots.slice(0, 4).map(s => [s.id, 1])), food: {} };

@@ -1013,10 +1013,12 @@ export function create(X) {
     // 건너뛰는 동안 2시간마다 나던 요약은 모아 두었다가 '앞당겼어요' 다음에 한 번만 (요약이 먼저, 시각이 늦게 뜨던 순서)
     // 지나간 시각의 일과 알림은 띄우지 않는다 (src/main.js toast가 __skipQuiet 동안 버림, 요약 한 장에 모음)
     skipping = globalThis.__skipQuiet = 1;
+    // 22차 비평: 저녁에 누르면 밤을 굶고 'Worn out'으로 깼다. 누르기 45분 전 끼니때도 세고(18:45에 누르면 18:30 저녁), 깨어날 때 아침을 먹는다
+    life.ph = (h0 - .75 + 24) % 24; life.wasSlp = life.sleeping;
     let i = 0;
     try { S.lifeP = [p.x, p.z]; lifeStep(0, p.x, p.z); } catch {} // 누른 때 하던 일과도 화면 밖에서 마친 것으로 (첫 칸이 바뀌며 '놓침'으로 세지 않게)
     const end = () => {
-      S.speedMult = sm; skipping = globalThis.__skipQuiet = 0;
+      S.speedMult = sm; skipping = globalThis.__skipQuiet = 0; globalThis.__needQuietTo = performance.now() + 2e4; // 끝난 뒤 20초는 욕구 알림을 묶는다 (요약 한 장이 먼저, 22차 비평)
       if (life !== l0) return;
       const sp = g.teleport && spotAt(life.n, S.simClockH, nearLeisure), sx = sp && toX(sp.lon), sz = sp && toZ(sp.lat), sd = sp ? d2(sx, sz, p.x, p.z) : 0;
       if (sd > 60 && sd < 450) placeAt(g, sx, sz).catch(() => {}); // 깃들 때와 같은 자리(그 시각 일과의 자리 둘레 보도). 450 m 밖이면 새 청크를 한꺼번에 읽어 화면이 몇 초 멈추므로 그대로 두고 장소 카드가 길을 알린다
@@ -1145,7 +1147,13 @@ export function create(X) {
     if (!waiting && d <= (an.r || 45) && !life.done.has(k) && meetsPlan(b[2]) && !pendingFx && !lx?.owns?.(b[2])) fin();
     else if (skipping && !waiting && !life.done.has(k)) offDone(b[2], fin, an.label || S.curGu || ak);
     // 끼니때(8시, 12시 반, 18시 반)를 지나는데 3시간 안에 먹은 끼니가 없으면 집이나 근처에서 먹은 것으로 (집밥 장보기 몫, 추정). 15시 반은 오후 간식 (2,000원, 추정)
-    if (skipping && !life.sleeping) { const ph = life.ph ?? h; life.ph = h; for (const t of [8, 12.5, 15.5, 18.5]) if ((t - ph + 24) % 24 < (h - ph + 24) % 24 && !((h - (life.ate ?? -99) + 24) % 24 < 3)) { const sn = t === 15.5; if (!sn) life.ate = h; dispatchEvent(new CustomEvent('koop:act', { detail: { fx: sn ? 'eat' : 'offmeal', w: sn ? .6 : 1, slot: 1 } })); const v = Math.min(sn ? 2000 : HOME_MEAL, QW?.state?.won ?? 0); if (v > 0 && QW.addWon?.(-v) !== false && !sn) ffNote({ meal: 1 }); } } else life.ph = null;
+    //   22차: 요약에 끼니 이름(아침, 점심, 저녁)을 남기고, 잠에서 깨면 3시간 안에 먹은 끼니가 없을 때 아침을 먹는다 (집밥, 같은 지갑 길)
+    if (skipping) {
+      const ph = life.ph ?? h, woke = life.wasSlp && !life.sleeping, fed = () => (h - (life.ate ?? -99) + 24) % 24 < 3; life.ph = h; life.wasSlp = life.sleeping;
+      const eat = (t, sn) => { if (!sn) life.ate = h; dispatchEvent(new CustomEvent('koop:act', { detail: { fx: sn ? 'eat' : 'offmeal', w: sn ? .6 : 1, slot: 1 } })); const v = Math.min(sn ? 2000 : HOME_MEAL, QW?.state?.won ?? 0); if (v > 0 && QW.addWon?.(-v) !== false && !sn) ffNote({ meal: 1, done: t < 10.5 ? '아침 식사' : t < 16 ? '점심 식사' : '저녁 식사' }); };
+      if (woke && !fed()) eat(h < 10.5 ? 8 : h);
+      if (!life.sleeping) for (const t of [8, 12.5, 15.5, 18.5]) if ((t - ph + 24) % 24 < (h - ph + 24) % 24 && !fed()) eat(t, t === 15.5);
+    } else life.ph = null;
     // 작은 사건: 출근,업무 블록 절반이 지나도 멀면 직장 전화, 자유 시간엔 가까운 이웃의 심부름 부탁.
     if (dutyNow(n, b) && life.ptDay !== life.done && !life.done.has(k) && life.lw !== k && h - b[0] > (b[1] - b[0]) * .5 && d > 300) { life.lw = k; if (!ffOn()) onToast?.(trTpl(L.late, [an.label], [0])); }
     const q = life.q, due = !q && (life.qT = (life.qT || 0) + dt) > 100 && !/comm|work|home/.test(b[2]);

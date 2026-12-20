@@ -15477,5 +15477,9 @@
 "오늘은 시간이 좀 빨리 가네요.": "Today is going by quickly.",
 "나쁘지 않은 하루야.": "Not a bad day.",
 "그럭저럭 괜찮은 하루야.": "A decent day, all in all.",
-"오늘은 시간이 좀 빨리 가네.": "Today is going by quickly."
+"오늘은 시간이 좀 빨리 가네.": "Today is going by quickly.",
+"🎫 {0} 첫 도착 도장 (도시 {1}곳째) +{2} XP": "🎫 {0} first arrival stamp (city no. {1}) +{2} XP",
+"🎫 첫 도착 도장 (도시 {0}곳째): 100 m 걷거나 1분 머물면 +{1} XP": "🎫 First arrival stamp (city no. {0}): walk 100 m or stay a minute for +{1} XP",
+"🎫 첫 도착 도장 (도시 {0}곳째): 100 m 걷거나 1분 머물면 +{1} XP, 발견 {2}/{3}": "🎫 First arrival stamp (city no. {0}): walk 100 m or stay a minute for +{1} XP, found {2}/{3}",
+"+{0}곳 더": "+{0} more"
 }
