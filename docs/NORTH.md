@@ -134,6 +134,16 @@ After entry in the north, only nearby paths trigger `north/cycles.bin` and the r
 
 Search for `bicycle rental` or `bicycle parking` to visit the three sites around Kwangbok Street and Kwangbok Bridge. The models show the exterior and the parked bicycles. Rentals are unavailable.
 
+### 원산 해상산책로 / Wonsan sea walk
+
+`원산 해상산책로`를 검색하고 첫 다리를 건너면 오른쪽에 흰 모자를 쓴 사람이 앉아 있다. 방파제를 따라 장덕도등대 쪽으로 200m 더 가면 서서 낚시하는 사람을 만난다. 오전 6시 30분부터 오후 6시 30분 전까지 비, 눈, 폭풍이 없을 때 볼 수 있다. 찌가 잠시 가라앉으면 손잡이가 들리고 낚싯대 끝이 휘었다가 돌아온다. 동작 줄이기를 켜면 정지해 있다.
+
+Search for `Wonsan sea walk` and cross the first bridge. A seated angler in a pale cap faces the water on the right. Another stands about 200 m along the wall toward Jangdok Lighthouse. Visit from 06:30 to just before 18:30, outside rain, snow and storms. The float dips and the rod tip flexes as the angler lifts the pole. Reduced motion keeps this still.
+
+부두의 네 돌출부는 [지도와 해안 사진](NORTH_PHOTOS.md#wonsan-fishing)을 참고했다. 등대로 이어지는 두 다리와 그 사이의 콘크리트 길을 걸을 수 있다. 두 사람의 위치와 장비, 옷, 동작과 등장 시각은 연출했다. 낚시 게임이나 어획량 통계는 없다. 인물 파일은 해당 위치에 95m 이내로 접근할 때만 요청하고, 멀어지면 모델과 충돌 영역을 없앤다.
+
+The two bridges and the concrete walk between them are traversable. The four projecting bays follow the [map and coastal photographs](NORTH_PHOTOS.md#wonsan-fishing). Both figures, their spots, clothes, equipment, movements and schedules are illustrative. The scene has no playable fishing or catch statistics. Only an approach within 95 m can request the people. Walking away releases their models and collision areas.
+
 ### 비무장지대 둘러보기 / The demilitarized zone
 
 지도에서 `비무장지대`로 검색하면 가상의 경관 세 곳으로 갈 수 있다. 서부의 갈대밭을 지나 돌벽 초소로 가거나, 중부의 철문을 지나 오래된 석축을 살펴보거나, 동부 산길의 소나무 사이로 계단을 오를 수 있다. 판문점 회담장 사이에는 걸어서 지나는 낮은 경계턱이 있다.
@@ -219,7 +229,7 @@ python scripts/north/verify-gallery.py http://127.0.0.1:4173/
 | [Copernicus DEM GLO-30](https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM) | 지표면 높이의 재투영, 평활화 / reprojected and filtered surface elevations | Copernicus DEM licence, see below |
 | [ESA WorldCover 2021 v200](https://doi.org/10.5281/zenodo.7254221) | 토지 피복 재분류 / reclassified land cover | © ESA WorldCover project 2021, CC BY 4.0. Contains modified Copernicus Sentinel data (2021) |
 | [Sentinel-2 L2A](https://registry.opendata.aws/sentinel-2-l2a-cogs/) | 평양 51SYD, 수목과 지붕 색 및 그림자 추정 / vegetation, roof colour and shadow evidence in Pyongyang | Contains modified Copernicus Sentinel data (2025, 2026). 2025-09-21 S2C and 2026-05-14 S2B |
-| [Sentinel-2 L2A](https://registry.opendata.aws/sentinel-2-l2a-cogs/) | 지붕색 보조 분류 / Regional roof samples | Contains modified Copernicus Sentinel data (2025, 2026). 23 scenes at 51SXC, 51SXD, 51SYB, 51SYC, 51SYD, 51TXE, 51TYE, 52SBH, 52SBJ, 52SCH, 52SCJ, 52TBL, 52TCK, 52TCL, 52TDK, 52TDL, 52TDM, 52TEL, 52TEM, 52TEN, 52TFM. [촬영일과 원본 / Dates and sources](../scripts/north/sources.json) |
+| [Sentinel-2 L2A](https://registry.opendata.aws/sentinel-2-l2a-cogs/) | 지붕색과 원산만 수면 확인 / Regional roof samples and Wonsan Bay water check | Contains modified Copernicus Sentinel data (2025, 2026). 23 scenes at 51SXC, 51SXD, 51SYB, 51SYC, 51SYD, 51TXE, 51TYE, 52SBH, 52SBJ, 52SCH, 52SCJ, 52TBL, 52TCK, 52TCL, 52TDK, 52TDL, 52TDM, 52TEL, 52TEM, 52TEN, 52TFM. [촬영일과 원본 / Dates and sources](../scripts/north/sources.json) |
 | [Building height of Asia in 3D-GloBFP](https://doi.org/10.5281/zenodo.12674244) | 건물 높이 추정치 / building height estimates | Yangzi Che et al. (2024), CC BY 4.0 |
 
 > produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA&#59; all rights reserved.
@@ -293,6 +303,7 @@ node "$tools/models.mjs"
 node "$tools/park-portrait.mjs"
 node "$tools/stop-passengers.mjs"
 node "$tools/okryu-signal.mjs"
+node "$tools/shore-fishing.mjs"
 python "$tools/transit.py"
 node "$tools/transit-models.mjs"
 node "$tools/trolley-model.mjs"

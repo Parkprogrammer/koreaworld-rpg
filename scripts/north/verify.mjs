@@ -386,6 +386,19 @@ for (const s of w.north.sites) {
 for (const [nx,nz] of [[-112,-161],[-111,-161],[-108,-161],[-112,-162],[-111,-162],
     [-108,-162],[-109,-162],[-109,-161],[39,-179],[40,-179],[-38,-46],[96,-491]]) {
   const [a,b,c] = await Promise.all([[nx,nz],[nx+1,nz],[nx,nz+1]].map(([x,z])=>w.buildTerrain(x,z).then(buf=>decodeTerrainTile(buf))));
+  if(nz===-179 && (nx===39||nx===40)){
+    // No stepped freshwater surface at the Jangdok causeway. The ocean
+    // plane continues beneath the deck, while the western shore stays dry.
+    for(let x=39800;x<=40880;x+=40){
+      if(Math.floor(x/1000)!==nx)continue;
+      for(let z=-178640;z<=(x<39880?-178520:-178480);z+=40){
+        const k=2+(x-1000*nx)/10+105*(2+(z-1000*nz)/10);
+        assert.equal(a.cover[k],3);
+        assert.equal(a.heights[k],0);
+      }
+    }
+    if(nx===39)assert.notEqual(a.cover[86+105*54],3);
+  }
   for (const prop of ['heights','cover']) for(let i=0;i<105;i++) for(let j=0;j<5;j++){
     assert.equal(a[prop][i*105+100+j],b[prop][i*105+j]);
     assert.equal(a[prop][(100+j)*105+i],c[prop][j*105+i]);
@@ -425,6 +438,7 @@ const local = await loadNorth({ toXZ:xy, scene, land,
   loadHeritage:async name=>{
     if(name==='north-cycles.js')return import('../../public/app-ext/north-cycles.js');
     if(name==='north-signals.js')return import('../../public/app-ext/north-signals.js');
+    if(name==='north-anglers.js')return import('../../public/app-ext/north-anglers.js');
     if(name==='north-park.js')return import('../../public/app-ext/north-park.js');
     if(name==='north-waiting.js')return import('../../public/app-ext/north-waiting.js');
     if(name==='north-trolley.js')return import('../../public/app-ext/north-trolley.js');
@@ -490,6 +504,7 @@ assert(!requests.includes('north/stop-passengers.bin'));
 assert(!requests.includes('north/okryu-signal.bin'));
 for (const id of ['kaesimTemple','namdae','station','square','walkway','wonsan','friendship','kwaksan','goeup','ryugyong']) {
   const p=sites[id], city=p.city || '평양';
+  if(id==='walkway')displayHour=23;
   await local.prime(p.x,p.z,collider);
   local.update(p,new Map(),collider);
   assert.deepEqual(scene.children.filter(v=>v.visible && !v.name.startsWith('KP ')).map(v=>v.name),p.pack?[]:[city]);
@@ -517,6 +532,49 @@ for (const id of ['kaesimTemple','namdae','station','square','walkway','wonsan',
   assert.ok(obj?.geometry.boundingSphere.radius>1,p.name);
   assert.ok(Math.hypot(obj.position.x-p.x,obj.position.z-p.z)<.01);
   if (id==='namdae')assert(!requests.includes('north/station-art.webp'));
+  if(id==='walkway'){
+    // The first approach to the pier is already in range of the sitter.
+    // Earlier cities and the closed waterfront must not request this model.
+    assert(!requests.includes('north/shore-fishing.bin'));
+    const [x,z]=local.view(p.name,p.x,p.z),positions=new Map(),spot=land.pierSpots[0];
+    const point={x:p.x+spot.x,z:p.z+spot.z},name='KP seated angler';
+    assert.equal(displayHour,23);
+    local.update({x,z},positions,collider);
+    assert(!requests.includes('north/shore-fishing.bin'));
+    displayHour=12;
+    for(let j=0;j<80&&!scene.getObjectByName(name);j++){
+      local.update({x,z},positions,collider);
+      await new Promise(done=>setTimeout(done,10));
+    }
+    local.update({x,z},positions,collider);
+    const person=scene.getObjectByName(name);
+    assert(person?.visible&&requests.includes('north/shore-fishing.bin'));
+    assert(!scene.getObjectByName('KP standing angler'));
+    const testDeck=visible=>{
+      const around=new ChunkCollider();
+      around.addExtra(boxes);
+      assert.equal(!!around.push({...point},.27,p.y+.36),visible);
+      // Follow each segment of the centre line with the angler and pail
+      // present. A visitor in either direction must reach the next span.
+      for(let j=1;j<seaWalk.length;j++){
+        const [u,v]=seaWalk[j-1],[a,b]=seaWalk[j];
+        const n=Math.ceil(Math.hypot(a-u,b-v)/.24);
+        for(let t=0;t<=n;t++){
+          const q={x:p.x+u+(a-u)*t/n,z:p.z+v+(b-v)*t/n};
+          assert(!around.push(q,.36,p.y+.44),'Obstacle on the sea walk');
+        }
+      }
+    };
+    testDeck(true);
+    displayHour=22;
+    local.update({x,z},positions,collider);
+    assert(!person.visible);
+    testDeck(false);
+    displayHour=12;
+    local.update({x,z},positions,collider);
+    assert(person.visible);
+  }
+  if(id==='wonsan')assert(!scene.getObjectByName('KP seated angler'));
   if (id==='station') {
     assert(requests.includes(details.get('station')));
     assert(!requests.includes(details.get('rungrado')),'Distant stadium detail at central station');

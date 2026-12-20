@@ -707,7 +707,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
   function streetFigure(key,offset,moduleName,fileName,make,open,close,dry){
     const site=sites.find(p=>p.key===key);
     if(!site || !scene || !loadHeritage)return;
-    const [x,z]=offset(site);
+    const [x,z,spot]=offset(site);
     let actor,pending,retryAt=0;
     function clear(){
       pending?.abort();
@@ -733,7 +733,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
       Promise.all([loadHeritage(moduleName),file(fileName,job.signal)])
         .then(([module,bytes])=>{
           if(job!==pending || signal.aborted)return;
-          actor=module[make]({T:game.THREE,scene,site,collider,bytes,x,z});
+          actor=module[make]({T:game.THREE,scene,site,collider,bytes,x,z,spot});
         }).catch(error=>{
           if(!signal.aborted && pending===job){
             retryAt=Date.now()+30000;
@@ -750,6 +750,9 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
   // On the pavement at the junction of ways 23715226 and 1105574676.
   const corner=streetFigure('okryugwan',p=>[p.x-42.4,p.z-35.57],
     'north-signals.js','okryu-signal','signalFigure',7,18.5,false);
+
+  const anglers=land.pierSpots.map(spot=>streetFigure('walkway',
+    p=>[p.x+spot.x,p.z+spot.z,spot],'north-anglers.js','shore-fishing','fishing',6.5,18.5,true));
 
   let cycles,cycleJob;
   function cycleways(x,z,collider) {
@@ -849,9 +852,11 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
       const panel=station || d.sites.some(s=>s.key==='pyArena'||s.key==='kumsusan'||s.key==='tokwonAcademy'||s.key==='hungnamRail'||
         s.key==='hamhungRail'||s.key==='rajinRail'||
         s.key==='jongjuStation'||s.key==='unjonStation'||s.key==='aprilHall'||s.key==='tongsin');
+      const finish=d.pack ? palette?.file||'heritage.js'
+        : d.sites.some(p=>p.key==='walkway')?'north-wonsan.js':null;
       const task=Promise.all([loadScenery(), capital && file('skyline'),
         d.pack ? file(d.pack) : modelData(capital?'models':'cities'),
-        panel && stationArt(), d.pack && loadHeritage?.(palette?.file||'heritage.js')]).then(([m,buf,models,art,paint])=>{
+        panel && stationArt(), finish && loadHeritage?.(finish)]).then(([m,buf,models,art,paint])=>{
         if (signal.aborted || d.task!==task)return;
         d.city=m.createPyongyang({
           scene, name:d.name, sites:d.sites, collider, models, detail:d.detail, blocks:buf && JSON.parse(td.decode(buf)),
@@ -902,6 +907,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
       vehicles?.dispose();
       garden?.clear();
       corner?.clear();
+      for(const person of anglers)person?.clear();
       cycleJob?.controller.abort();
       cycles?.dispose();cycles=null;
       rideJob?.controller.abort();
@@ -968,6 +974,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
       shelters?.watch(pos,light);
       garden?.watch(pos,light,collider);
       corner?.watch(pos,light,collider);
+      for(const person of anglers)person?.watch(pos,light,collider);
       for (const d of districts.values()) d.city?.update(pos, loaded, treeSeason, seasonTint, light);
     },
   };
