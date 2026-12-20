@@ -225,6 +225,10 @@ To replace the runtime packs, use `--write` in place of both `--check` flags in 
 
 ### 서울 접속부와 지하차도
 
+사당역 고가도로와 한강대교 양안은 [저장한 차로 단면](../data/roads/approach-sections.json)을 씁니다. A2의 진행 방향과 연결 노드를 따라 20m마다 차로 위치를 읽고, 사당역 아래의 회전 동선은 4m 간격으로 읽습니다. 한강대교 본선 아래로 강변북로와 올림픽대로가 지나갑니다. 원효대교 쪽 진입로는 강변북로를 위로 건넌 뒤 다섯 차로 중 1차로가 됩니다. 이촌동에서는 분기 차로와 직진 차로를 따로 잇습니다. 상대 높이는 참고값입니다. 상판 두께, 절대 표고, 갓길 폭과 접속 경사는 게임 지형에 맞춘 추정입니다.
+
+작업자는 `git fetch origin data-hdmap` 뒤 `node scripts/sample-approach-lanes.mjs --check`로 고정된 원본 버전과 비교할 수 있습니다. 기준을 바꿀 때는 새 출처와 노드 순서를 검토한 다음 `--write`로 단면을 생성합니다. 게임과 일반 CI는 가공된 단면만 읽습니다. 마포대교 북단과 천호대교 남단은 B2의 상대 경사로 지형을 맞춥니다. 아래 두 보정기는 `--check`로 재생성 차이를 확인할 수 있습니다.
+
 한강 북단의 월드컵대교, 성산대교, 양화대교, 영동대교는 지형과 진입로 길이, OpenStreetMap의 교차 순서와 접속점을 사용합니다. 높이와 경사, 구조물 치수는 추정입니다. 망원나들목 표지의 3.0m는 차량 제한 높이입니다. 상하부 도로의 노면 간격으로 실제 통과 높이를 알 수는 없습니다.
 
 지형과 도로를 바꾼 뒤에는 아래 영문 절의 순서로 굽습니다. 보행 통로와 차량 통로는 구분합니다. 차선 자료나 측량 높이가 새로 들어오면 접속부를 다시 검사합니다.
@@ -235,6 +239,10 @@ To replace the runtime packs, use `--write` in place of both `--check` flags in 
 
 ### Seoul boundaries and underpasses
 
+At Sadang and on both banks of Hangang Bridge, the road fit uses [A2 cross sections](../data/roads/approach-sections.json) every 20 m and 4 m samples along the turning paths under Sadang. Both expressways run below Hangang Bridge. At Wonhyo the ramp crosses above Gangbyeonbuk-ro, then becomes the inside lane of five. The Ichon exit and through lanes have separate connections. The survey provides relative elevation evidence. Deck thickness, absolute heights, shoulders and tie-in slopes are game estimates.
+
+After `git fetch origin data-hdmap`, use `node scripts/sample-approach-lanes.mjs --check` to compare with the pinned revision. Review changed link IDs, directions and joins before refreshing with `--write`. Normal builds and CI use the committed sections. At Mapo north and Cheonho south, the terrain fit uses B2 relative grades. Both fitters below also accept `--check`.
+
 The north approaches of World Cup, Seongsan, Yanghwa and Yeongdong bridges use the terrain, ramp lengths, OpenStreetMap crossing order and shared nodes. Elevations, grades and structural dimensions are estimates. The observed 3.0 m limit at Mangwon applies to vehicles. Surface separation does not establish real headroom. Keep the pedestrian and vehicle bores separate. Recheck connections when new lane or elevation surveys arrive.
 
 ```sh
@@ -243,12 +251,20 @@ node scripts/fit-seongsan-approach.mjs --write
 node scripts/fit-mangwon-underpass.mjs --write
 node scripts/build-side-roads.mjs
 node scripts/build-roundabouts.mjs
+node scripts/fit-approach-lanes.mjs --write
+node scripts/grade-river-lanes.mjs --write
+node scripts/build-hd-elevated.mjs
 node scripts/build-deck-ends.mjs
 node scripts/build-deck-profiles.mjs --write
 node scripts/build-pier-veto.mjs
 node scripts/build-road-paint.mjs --write
 node tests/han-north-ramps.mjs
 node tests/mangwon.mjs
+node tests/sadang-overpass.mjs
+node tests/han-bank-clearance.mjs
+node tests/noryang-rail-crossing.mjs
+node tests/hd-traffic.mjs
+node tests/road-paint.mjs
 ```
 
 Finish the Seoul chunks and terrain before fitting regional roads. For Yeouiharyu IC run `node scripts/fit-yeoui-interchange.mjs --write`, `node scripts/link-map-road-gaps.mjs`, `node scripts/build-deck-ends.mjs` and `node scripts/build-pier-veto.mjs` in order. Headroom and pillar spacing are estimates. Run `node tests/yeoui-interchange.mjs` to check the clearance between the A2 lane envelopes and the modelled structures.

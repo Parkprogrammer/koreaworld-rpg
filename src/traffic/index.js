@@ -138,7 +138,13 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
     const gh = heightAt(x, z), f = r < 1e8;
     let y = e?.bridge ? bridgeSurfaceAt(x, z, 4.7, f ? r + 2.8 : Infinity) : null;
     if (y !== null) return y;
-    y = streamer?.deckHeightAt?.(cx, cz, r, 2.8, tx, tz, f && r > gh + 2 ? 7 : 1.5);
+    // A cold start has no previous height. Keep known parallel streets
+    // on the ground and let fitted decks reacquire their own surface.
+    if (e?.deckLanes === 0) {
+      const road = coll?.roadAt(x, z, gh + 1.5, gh);
+      return road > gh - 1.5 ? road : gh + roadLift(e);
+    }
+    y = streamer?.deckHeightAt?.(cx, cz, e?.deckLanes ? Infinity : r, 2.8, tx, tz, f && r > gh + 2 ? 7 : 1.5);
     // A roundabout and its approaches can run directly beneath a
     // parallel viaduct. Prefer pavement on the lower road even when
     // the deck descends into the ordinary step-up range.
@@ -165,7 +171,7 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
     for (const s of streamer.roadWaysAround(px, pz, 550)) if (s.ys && !krW.has(s) && s.c <= 4 && s.w >= 4.5) {
       let list = decks.get(s);
       if (!list) {
-        list = viaductEdges(s, deckId);
+        list = viaductEdges(s, deckId, manifest?.deckSections, manifest?.routedDecks);
         deckId -= list.length;
         // Deck IDs are allocated in chunk load order. Derive a stable
         // direction-specific seed without changing routing or merge IDs.
@@ -1105,6 +1111,8 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
   function pickLane(ag, e, keep, from = ag.edge) {
     const n = laneCount(e);
     if (n === 1) return 0;
+    const path = keep && from?.laneRoutes?.[ag.lane];
+    if (path && path[0] === e) return Mmin(n - 1, path[1]);
     if (keep && from?.krMerge===e) return n-1;
     // 사이렌을 켜도 폭이 같은 일방통행 본선이 분리도로로 이어지는 순간에 차로를 건너뛰지 않는다.
     if (ag.sr && keep && !ag.turn && from.ow && e.sep && from.w === e.w && from.dx1 * e.dx0 + from.dz1 * e.dz0 > .99 && ag.lane < n) return ag.lane;
@@ -1561,6 +1569,8 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
       if (planned) return planned;
       const nx = cur.nbs[ag.krt]; if (nx && !nx.dead && (!ok || ok(nx))) return nx;
     }
+    const next = cur.laneRoutes?.[ag.lane]?.[0];
+    if (next && !next.dead && (!ok || ok(next))) return next;
     const m = ag.motion, n = cur.pts.length, ex = cur.pts[n - 2], ez = cur.pts[n - 1], ey = cur.ys ? cur.ys[cur.ys.length - 1] : m[5];
     let best = null, bs = -Infinity;
     const tryC = (c, maxD, minDot, cy, maxDy) => {
@@ -2309,6 +2319,8 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
     // 교차로 회전: 다음 간선을 미리 골라 꺾이는 각도만큼 진입 전에 줄인다(직진 18, 직각 5m/s).
     const rem = e.L - m[0], hl = ag.len * 0.5, v = m[1];
     // 다음 길은 150m 앞에서 미리 골라(회전 차로로 옮길 거리 확보) 깜빡이와 차로 변경을 일찍 시작한다.
+    if (e.laneRoutes && !ag.isBus && !ag.pursuit && !ag.cv && ag.nf === e &&
+        ag.nx !== e.laneRoutes[ag.lane]?.[0]) ag.nf = ag.n2e = null;
     if (!ag.pursuit && ag.nf !== e && rem < 150) { ag.nf = e; ag.nx = ag.n2e === e && ag.n2 ? ag.n2 : chooseNextEdge(ag, e); ag.n2 = ag.nx?.L < 60 ? chooseNextEdge(ag, ag.nx) : null; /* 60 m 안 다음 간선이면 그다음 회전과 신호도 미리 본다 */ ag.n2e = ag.nx; ag.turn = turnOf(e, ag.nx);
       // 넓은 교차로는 노드 둘(사이에 짧은 간선)로 그려져 좌회전이 두 칸에 걸친다: 짧은 간선 다음 회전이 이 길 기준으로도 같은 쪽이면 미리 그 회전 차로로 간다.
       if (!ag.turn && ag.n2 && ag.nx.L < 35) { const t2 = turnOf(e, ag.n2); if (t2 && turnOf(ag.nx, ag.n2) === t2) ag.turn = t2; }
@@ -2635,7 +2647,8 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
       const tight = dot <= -.5 && dot > -.8 && e.ow && n.sep && ag.turn === 2 && !e.ring && !n.ring && e.L >= 40 && n.L >= 40;
       // 거의 직진이어도 분리도로에서 양방향 도로로 나가면 차로 중심이 옆으로 이동한다.
       // Surveyed lane centres may move sideways even when both axes line up.
-      let join = deck || dot >= .97 && (e.forkEnd || e.taperEnd || n.forkStart || e.fitted || n.fitted || e.jc && e.w !== n.w || e.ju && n.jc && dot < .9999 || e.slipRight != null && (e.slipRight === n.id || n.slipLimit));
+      const routed = e.laneRoutes?.[ag.lane]?.[0] === n;
+      let join = routed || deck || dot >= .97 && (e.forkEnd || e.taperEnd || n.forkStart || e.fitted || n.fitted || e.jc && e.w !== n.w || e.ju && n.jc && dot < .9999 || e.slipRight != null && (e.slipRight === n.id || n.slipLimit));
       // A long bus needs room for the tail to clear the through lane
       // before it finishes a shallow turn onto a one-way branch.
       // Also allow that clearance entering a surveyed U-turn from a
@@ -2646,7 +2659,10 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
       // Keep both tangent handles forward, with room for the tail, and turn only
       // after the front bumper has crossed the line. Respect both short links.
       // 곧게 이어지며 옆으로 옮겨 가는 합류(join)는 속도에 맞춰 길게 옮긴다: 예전에는 시속 45 km에서도 18 m 안에서 3 m를 옮겨 횡가속이 16 m/s²였다(잠실 17824).
-      if (join && !deck && dot >= .97) R = Mmax(R, Mmin(m[1] * 1.6, e.L * .45, n.L * .45));
+      // A shared map node can put the first tangent across several lanes.
+      // Start the blend before the diverging ribbons, also for slow coaches.
+      if (routed) R = Mmax(R, Mmin(20, e.L * .45, n.L * .45));
+      else if (join && !deck && dot >= .97) R = Mmax(R, Mmin(m[1] * 1.6, e.L * .45, n.L * .45));
       const corner = e.kr && n.kr && !e.ow && !n.ow && ag.turn===2 && dot>-.5 && dot<.97;
       if (corner && e.L-m[0]<e.w+ag.len+n.w) {
         const s=e.dx1*n.dz0-e.dz1*n.dx0;

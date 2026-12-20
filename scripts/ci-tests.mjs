@@ -97,6 +97,9 @@ const shared = new Map(Object.entries({
   'public/i18n/i18n.js': ['i18n-names-en', 'i18n-place-names'],
   'public/journey/city-discovery.js': ['city-discovery'],
   'public/contribute/asset-checks.mjs': ['validate-assets'],
+  'data/roads/approach-sections.json': ['sadang-overpass','han-bank-clearance','noryang-rail-crossing'],
+  'scripts/fit-approach-lanes.mjs': ['sadang-overpass','han-bank-clearance','noryang-rail-crossing'],
+  'scripts/grade-river-lanes.mjs': ['road-paint'],
   'scripts/lib/han-river.mjs': ['han-bridges', 'han-bank-clearance'],
   'scripts/lib/world-static.mjs': ['data-contracts', 'landmark-anchors'],
 }));

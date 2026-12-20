@@ -912,7 +912,9 @@ export class ChunkCollider {
     const x0 = tx*CHUNK_SIZE-ROAD_REACH, z0 = tz*CHUNK_SIZE-ROAD_REACH;
     const x1 = x0+CHUNK_SIZE+2*ROAD_REACH, z1 = z0+CHUNK_SIZE+2*ROAD_REACH;
     let cells;
-    for (const r of roads) if (r.ys && r.c<=4) {
+    // Ground carriageways also cross ownership boundaries. An A2 link
+    // on Gangbyeonbuk-ro starts 96 m outside its source chunk.
+    for (const r of roads) if (r.c<=4) {
       const pad = r.w*.5+3;
       for (let j=1; j<r.pts.length; j++) {
         const a=r.pts[j-1], b=r.pts[j];

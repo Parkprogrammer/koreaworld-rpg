@@ -21,12 +21,13 @@ const laneSpan = (e, s, L = laneLeft(e, s), right) => {
 
 // e.nl: OSM 차로 수(public/carjack/street-traffic.js가 채움). 그린 차도 폭보다 많을 수는 없다
 // e.hd.ln: 정밀도로지도 차로 중심(public/traffic-ext/hd-traffic.js, 플레이어 근처 간선만). 있으면 차로 수와 횡 위치를 그대로 따른다.
-export const laneCount = e => (e.hd?.ln ? Mmin(6, e.hd.ln.n) : e.krLanes || (e.ys && !e.ow && !e.kr ? 1 : Mmax(1, Mmin(e.nl || 4, 4, Mround((laneRight(e) - laneSpan(e)) / 3.4)))));
+// A surveyed surface merge can have more lanes than either 2D projection.
+export const laneCount = e => e.fitLanes || (e.hd?.ln ? Mmin(6, e.hd.ln.n) : e.deckLanes || e.krLanes || (e.ys && !e.ow && !e.kr ? 1 : Mmax(1, Mmin(e.nl || 4, 4, Mround((laneRight(e) - laneSpan(e)) / 3.4)))));
 export const laneMin = (e, wid, s) => (e.sep || e.ys || e.ow ? laneSpan(e, s) : -laneLeft(e, s)) + wid * 0.5 + 0.3;
 export const laneOffset = (e, lane, wid = 1.9, s = -1) => {
   // Translate the ordered centres together. If the kerbs are closer,
   // reserve the minimum separation and scale only the extra spacing.
-  if (s >= 0 && e.hd?.ln) {
+  if (s >= 0 && e.hd?.ln && !e.fitLanes) {
     const L = e.hd.ln, n = L.n, i = Mmax(0,Mmin(lane|0,n-1)), v = L.at(s,i);
     if (v != null) {
       const first = i ? L.at(s,0) : v, last = i < n-1 ? L.at(s,n-1) : v;

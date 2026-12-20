@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import '../scripts/lib/han-river.mjs';
 import makeRoadArrows from '../public/app-ext/road-arrows.js';
 import { MEDIANS } from '../public/structs/road-paint.js';
-import { buildRoadGraph, signalPhaseState } from '../src/traffic/index.js';
+import { buildRoadGraph, signalPhaseState, viaductEdges, turnOf } from '../src/traffic/index.js';
 import { parseSeoulSignals } from '../public/traffic-ext/regional.js';
 import { hdNear } from '../public/traffic-ext/hd-roads.js';
 import { hdTraffic } from '../public/traffic-ext/hd-traffic.js';
@@ -273,7 +273,7 @@ for (const [x,z,regional] of [[0,0,false],[175000,267000,true]]) {
 // Use the deployed HD tiles and both directions of the real road graph.
 {
   const m = JSON.parse(readFileSync(new URL('../public/chunks/manifest.json',import.meta.url)));
-  const g = buildRoadGraph(m.mapRoads,m.places,m.zones,m.mapOW,m.mapW);
+  const g = buildRoadGraph(m.mapRoads,m.places,m.zones,m.mapOW,m.mapW,m);
   const edge = (x,z,X,Z) => {
     const e = g.edges.find(({pts:p}) => p[0]===x && p[1]===z && p.at(-2)===X && p.at(-1)===Z);
     assert.ok(e, 'missing approach '+[x,z,X,Z]);
@@ -313,6 +313,84 @@ for (const [x,z,regional] of [[0,0,false],[175000,267000,true]]) {
       assert.equal(m.mapOW[i],'1','Preserve the one-way route '+i);
       assert.equal(edges.length,1,'Expected one directed edge for '+i);
       return edges[0];
+    }
+    // No connection at Sadang's former shared 4 m graph cells. The
+    // approach leading onto the flyover must not inflate the street below.
+    {
+      const {laneCount,laneOffset}=await import('../src/traffic/lanes.js');
+      // Ichon, north bank of the Hangang Bridge. A2 394 splits from
+      // the inside. Link 050 adds a new inside lane further east.
+      // Compare the same directed lanes before and after the HD tiles load.
+      for (const [x,z,flows] of [
+        [-2201,4357,[
+          [1220,[[1225,1],[1225,2],[1225,3],[1225,4]]],
+          [1228,[[1225,0]]]
+        ]],
+        [-2120,4570,[
+          [1225,[[1222,0],[1257,0],[1257,1],[1257,2],[1257,3]]],
+          [1255,[[1224,0],[1224,1],[1223,0],[1223,1]]]
+        ]],
+        [-637,5373,[
+          [1341,[[1339,0]]],
+          [1343,[[1339,1],[1339,2],[1339,3],[1339,4]]],
+          [1339,[[1337,0],[1337,1],[1337,2],[1337,3],[1337,4]]]
+        ]]
+      ]) {
+        const checkPaths=()=>{
+          const used=new Set();
+          for (const [i,paths] of flows) {
+            const e=directed(i);
+            assert.equal(laneCount(e),paths.length,'approach '+i);
+            for (const [lane,[j,out]] of paths.entries()) {
+              const [next,target]=e.laneRoutes[lane];
+              assert.equal(next.ri,j);
+              assert.equal(e.v,next.u);
+              assert.equal(target,out);
+              assert.equal(turnOf(e,next),0,'through lane '+[i,lane]);
+              assert.ok(target<laneCount(next));
+              assert.ok(!used.has(j+':'+out),'two cars into one lane '+[i,j,out]);
+              used.add(j+':'+out);
+              if (target) assert.ok(laneOffset(next,target,1.825,20) -
+                laneOffset(next,target-1,1.825,20)>3,'lane spacing '+[j,out]);
+            }
+          }
+        };
+        checkPaths();
+        await hd.update(x,z,0);
+        checkPaths();
+      }
+      // The same deck must not spawn a second set of agents on the
+      // temporary chunk route. Other decks remain independently routable.
+      const owners=new Set();
+      for (const [key,ri] of Object.entries(m.routedDecks)) {
+        const [x,z,X,Z]=key.split(',').map(Number);
+        const e=directed(ri);
+        const road={o:1,c:0,w:e.w,pts:[[x,z],[X,Z]],ys:[19,19]};
+        assert.equal(viaductEdges(road,-1,m.deckSections)[0].deckLanes,laneCount(e));
+        assert.equal(viaductEdges(road,-1,m.deckSections,m.routedDecks).length,0);
+        owners.add(ri);
+      }
+      for (const i of [1220,1222,1225,1228,1257,1341]) assert.ok(owners.has(i));
+      for (const [x,z,roads] of [[324,9977,[[10711,3],[11314,3]]],
+          [-1920,5800,[[10806,5],[10809,2],[10810,2]]]]) {
+        await hd.update(x,z,0);
+        for (const [i,count] of roads) {
+          const e=directed(i);
+          assert.equal(e.deckLanes,count);
+          assert.equal(laneCount(e),count);
+          assert.ok(noControl(e) && !e.hd?.ln,'ground projection on '+i);
+          for (let j=0; j<count; j++) {
+            const d=laneOffset(e,j,1.825,e.L/2);
+            assert.ok(Math.abs(d) < e.w/2-1);
+            if (j) assert.ok(d-laneOffset(e,j-1,1.825,e.L/2)>3);
+          }
+        }
+        if (x===324) {
+          for (const i of [11539,11541,11546,11548,11549]) assert.equal(directed(i).deckLanes,0);
+          assert.equal(laneCount(directed(11548)),3);
+          assert.equal(laneCount(directed(11549)),3);
+        }
+      }
     }
     // Yeongdong-daero, ASEM Tower to GBC. Keep the real SSIG controller
     // found by fuseRealSignals on the southbound edge, which projects its

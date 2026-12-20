@@ -63,7 +63,7 @@ function segments({ edges, edgeBuckets }, x, z, signalEdge) {
         // Expressways, bridges and decks (dk) take surveyed lane centres only.
         // The tiles carry no height, so a stop bar, crossing or speed of the
         // road below must never bind to a deck above it (or the reverse).
-        const dk = e.c === 0 || !!e.bridge || !!e.ys || !e.kr && elevated.has(deckKey(e));
+        const dk = !!e.deckLanes || e.c === 0 || !!e.bridge || !!e.ys || !e.kr && elevated.has(deckKey(e));
         const p = e.pts;
         if (signalEdge && !dk && e.el >= 0 && abs(p.at(-2)-x) <= radius+40 && abs(p.at(-1)-z) <= radius+40) signalEdge(e);
         for (let k = 0; k + 3 < p.length; k += 2) {
@@ -149,9 +149,13 @@ function centres(grid, rows, state) {
         const l = (pz-a.z)*a.dx - (px-a.x)*a.dz, d = abs(l);
         if (d > min(7, a.e.w*(a.e.ow || a.e.sep ? .5 : .25)+1)) continue;
         const o = l + (a.e.ow || a.e.sep ? 0 : a.e.w/4);
-        if (a.deck) { if (d < deckD) { deckD = d; deck = a.e; deckS = a.base+u; deckO = o; } }
+        // The tails of a fitted deck can be ground links in A2. Let
+        // those match their own carriageway instead of the street beside
+        // it, but retain the baked lane count along the entire deck.
+        if (a.deck && !a.e.deckLanes) { if (d < deckD) { deckD = d; deck = a.e; deckS = a.base+u; deckO = o; } }
         else if (d < bestD) { bestD = d; best = a.e; station = a.base+u; off = o; }
       }
+      if (best?.deckLanes) continue;
       if (best) (state(best).ln ||= []).push(station, off);
       else if (deck) { const r = state(deck); r.deck = 1; (r.ln ||= []).push(deckS, deckO); }
     }
