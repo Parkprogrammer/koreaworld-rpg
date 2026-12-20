@@ -142,6 +142,20 @@ against the previous commit with a state and tile hash, and in `tests/test_calen
 
 ## Usage
 
+The Node checks use `python` on Windows and `python3` elsewhere. Set `PYTHON` to one executable path
+to use a virtual environment, or `NSIM_PY` to override it for NationSim clients. The live tests start the
+engine and relay at game time Thursday noon so the selected tiles contain active trips. On Windows the
+test parent gives `run_server.py`, `relay.py` and `backbone.py` a pipe and `--stop-on-stdin-close`.
+Closing it lets the service finish normally, including any backbone checkpoint. Only use this option with
+a supervisor that holds stdin open. It is off by default.
+
+Node 검사는 Windows에서 `python`, 그 외에서는 `python3`을 사용합니다. 가상 환경을 쓰려면
+`PYTHON`에 실행 파일 경로를 넣으세요. NationSim 클라이언트에서는 `NSIM_PY`가 우선합니다.
+실시간 전송 검사는 이동 중인 시민을 확인할 수 있도록 게임 시각 목요일 정오에 시작합니다.
+Windows에서는 상위 프로세스가 `run_server.py`, `relay.py`, `backbone.py`에 표준 입력 파이프와
+`--stop-on-stdin-close`를 전달합니다. 파이프를 닫으면 서버가 정상 종료하고 백본의 체크포인트도
+저장됩니다. 표준 입력을 열어 두는 상위 프로세스가 있을 때만 이 옵션을 사용하세요. 기본값은 꺼짐입니다.
+
 ```bash
 # tests (numpy only)
 python3 -m venv /tmp/nsim-venv && /tmp/nsim-venv/bin/pip install numpy pytest websockets
