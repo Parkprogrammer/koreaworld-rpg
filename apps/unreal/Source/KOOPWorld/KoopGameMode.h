@@ -54,6 +54,8 @@ private:
     UPROPERTY(Transient) TArray<TObjectPtr<UInstancedStaticMeshComponent>> Studio;
     UPROPERTY(Transient) TArray<TObjectPtr<UMaterialInstanceDynamic>> Dynamic;
 
+    UPROPERTY(Transient) TArray<TObjectPtr<UMaterialInstanceDynamic>> RiverMaterials;
+
     TSharedPtr<FJsonObject> Document;
     TSharedPtr<FJsonObject> CustomDay;
     friend class SKoopPanel;
@@ -119,6 +121,7 @@ private:
     void UpdateLevels(bool bForce = false);
     bool PrepareShore();
     void ResetThrow();
+    void UpdateRipples();
     void Toss(bool bReplay);
     void FinishThrow(const FString& Text);
     void FollowThrow(float DeltaSeconds);

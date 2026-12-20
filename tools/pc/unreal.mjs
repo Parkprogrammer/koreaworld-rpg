@@ -10,6 +10,7 @@ import { Matrix3, Matrix4, Vector3 } from 'three';
 import { inspect } from './catalog.mjs';
 import { stageScene } from './stage.mjs';
 import { texturePack } from './ue-textures.mjs';
+import { writeCurrents } from './current.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
@@ -88,6 +89,7 @@ export async function exportUnreal(out, art = JSON.parse(readFileSync(new URL('u
   const pack = join(out, 'Unreal'), geom = join(pack, 'Meshes');
   mkdirSync(geom, { recursive: true });
   const textures = texturePack(pack);
+  const rivers = [];
   const read = entry => {
     const bytes = readFileSync(join(out, 'data', entry.path));
     if (sha(bytes) !== entry.sha256) throw Error('invalid source digest');
@@ -106,13 +108,10 @@ export async function exportUnreal(out, art = JSON.parse(readFileSync(new URL('u
       for (const prim of node.getMesh()?.listPrimitives() ?? []) {
         const surface = await textures(prim);
         if (surface.maps && category === 'map') throw Error('map layers have dedicated shaders');
-        const bytes = encodeMesh(node, prim, !!surface.maps), hash = sha(bytes);
+        const bytes = encodeMesh(node, prim, !!surface.maps);
         const mat = prim.getMaterial();
         const material = category === 'map' ? mat?.getName() : 'prop';
         if (!['prop','terrain','road','wall','shop','glass','det','water'].includes(material)) throw Error('unknown surface');
-        // Distinct editor build settings must not alias an old cached mesh.
-        const name = 'SM_1_' + material + (mat?.getDoubleSided() ? '_Both_' : '_Front_') + hash.slice(0, 24) +
-          (surface.maps ? '_P' + surface.surfaceKey : '');
         const ior = mat?.getExtension('KHR_materials_ior')?.getIOR() ?? 1.5;
         const spec = mat?.getExtension('KHR_materials_specular');
         const specular = ((ior - 1) / (ior + 1)) ** 2 * (spec?.getSpecularFactor() ?? 1) / 0.08;
@@ -120,20 +119,32 @@ export async function exportUnreal(out, art = JSON.parse(readFileSync(new URL('u
         const indexCount = bytes.readUInt32LE(8);
         triangles += indexCount / 3;
         count++;
-        writeFileSync(join(geom, name + '.kwm'), bytes);
-        parts.push({ name, hash, material, ...surface, sourceNode: node.getName(), vertices: bytes.readUInt32LE(4),
+        const part = { material, ...surface, sourceNode: node.getName(), vertices: bytes.readUInt32LE(4),
           indices: indexCount, recalcNormals: !prim.getAttribute('NORMAL'),
           roughness: mat?.getRoughnessFactor() ?? 0.8, metal: mat?.getMetallicFactor() ?? 0,
           specular, emission: (mat?.getEmissiveFactor() ?? [0, 0, 0]).map(v => v * strength), twoSided: mat?.getDoubleSided() ?? false,
-          nanite: material !== 'water' && indexCount >= 1536 });
+          nanite: material !== 'water' && indexCount >= 1536 };
+        parts.push(part);
+        if (material === 'water') rivers.push({ part, bytes });
+        else saveMesh(part, bytes);
       }
     }
     if (!parts.length) throw Error('empty mesh ' + id);
     return { tier, sourceHash: entry.sha256, credit: entry.credit ?? 'KO-OP', license: entry.license ?? 'Review LICENSE-DATA.md', parts };
   }
+  function saveMesh(part, bytes) {
+    // Hash the final UV channels. Different build settings must not alias a cached mesh.
+    part.hash = sha(bytes);
+    part.name = 'SM_1_' + part.material + (part.twoSided ? '_Both_' : '_Front_') +
+      part.hash.slice(0, 24) + (part.maps ? '_P' + part.surfaceKey : '');
+    writeFileSync(join(geom, part.name + '.kwm'), bytes);
+  }
   for (const [id, entry] of [['centre', manifest.tile], ['context', manifest.context], ['banks', manifest.banks]]) {
     product.groups.push({ id, category: 'map', variants: [await parts(id, 'base', entry, 'map')] });
   }
+  const channels = writeCurrents(rivers.map(({ bytes }) => bytes));
+  for (const { part, bytes } of rivers) saveMesh(part, bytes);
+  console.log('Estimated surface drift, connected reaches:', channels);
   for (const [id, assets] of Object.entries(manifest.assets)) {
     const variants = [];
     const rules = art[id] ?? {};

@@ -32,7 +32,7 @@ namespace
 {
 using FKoopJson = TSharedPtr<FJsonObject>;
 const FVector LampOrigin(-50000, 36000, 220000);
-const FString AssetRoot(TEXT("/Game/KOOP/Generated/V2/"));
+const FString AssetRoot(TEXT("/Game/KOOP/Generated/V3/"));
 
 FVector VectorField(const FKoopJson& Obj, const TCHAR* Key)
 {
@@ -264,7 +264,11 @@ bool AKoopController::DrawGroup(const FKoopJson& Group, bool bShowcase)
                     Mat->SetScalarParameterValue(TEXT("LensG"), Glow.Y);
                     Mat->SetScalarParameterValue(TEXT("LensB"), Glow.Z);
                 }
-                if (Surface == TEXT("water")) Batch->SetCastShadow(false);
+                if (Surface == TEXT("water"))
+                {
+                    Batch->SetCastShadow(false);
+                    if (ID == TEXT("centre")) RiverMaterials.Add(Mat);
+                }
                 Batch->SetMaterial(0, Mat);
                 Dynamic.Add(Mat);
             }

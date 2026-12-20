@@ -106,6 +106,19 @@ class LocalTools(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Texture changed"):
             prepare.check_surface(self.path, part, {})
 
+    def test_current(self):
+        def mesh(depth, x, z):
+            return bytes(16) + struct.pack("<14f", 350, 425, 3000, 0, 0, 1, depth, 1, x, z, 1, 1, 1, 1)
+        seams = {}
+        for _ in range(2):
+            prepare.check_water(mesh(.25, .14, .35), 1, seams)
+        self.assertEqual(len(seams), 1)
+        with self.assertRaisesRegex(ValueError, "boundary"):
+            prepare.check_water(mesh(.25, .14, -.35), 1, seams)
+        for row in [mesh(0, .14, .35), mesh(.25, 0, 1)]:
+            with self.assertRaisesRegex(ValueError, "Invalid surface"):
+                prepare.check_water(row, 1, {})
+
     def test_detection(self):
         with patch.dict(os.environ, {"UE_ROOT": ""}), patch.object(prepare, "TARGET", "Mac"), \
                 patch.object(prepare, "install_candidates", side_effect=lambda: self.path.glob("UE_5.*")):

@@ -108,6 +108,11 @@ Drag the timeline or use P and the arrow keys. H changes the day sample, V toggl
 
 ## Art
 
+- **우이천** 저장소의 `tools/pc/current.mjs`가 주변 타일을 포함한 수면 삼각형에서 물에 잠긴 꼭짓점을 연결한다. 양 끝 주변의 중간 높이로 하류를 고르고 같은 물길을 따라 앞뒤 90 m씩 살펴 방향을 추정한다. 길이 180 m 미만이거나 양 끝 높이 차가 0.5 m 미만이면 바람만 표현한다. UV0의 수심과 UV1의 동쪽 및 남쪽 성분은 연출용 추정값이다. 실제 유속, 수위 예보, 충돌, 통행이나 던지기 판정에 쓰지 않는다.
+- 돌이 닿으면 최근 여섯 번의 접촉 위치와 각 접촉 뒤 지난 시간을 수면 재질에 전달한다. 파문이 하류로 밀려나면서 0.8초 내에 사라진다. 다시 보거나 다른 시점으로 바꾸면 남은 파문을 지운다. `verify`는 타일 경계의 일치와 마른 곳의 유속을 검사한다. 강변에서 직접 던져 수면 반사와 물방울이 같은 지점에서 시작하는지 확인한다.
+- **Ui Stream** The checkout's `tools/pc/current.mjs` follows connected wet triangles across the tile ring. The median elevation near each end determines downstream, with a tangent fitted over 90 m on either side along the reach. Short reaches under 180 m and elevation differences below 0.5 m receive wind only. UV0 depth and UV1 east and south drift are visual estimates. They have no bearing on flood prediction, navigation, collisions or the throw result.
+- The surface material follows up to six recent contacts. Expanding ripples drift downstream and fade within 0.8 seconds of flight time. Resetting a throw clears the old contacts from the material. `verify` checks dry points and matching boundary vectors. Check the reflections and splash positions in a local river throw as well.
+
 - 공동현관의 선택형 PBR 재질은 저장소의 `node tools/pc/entry-materials.mjs`로 준비한다. 기본색, 표면 법선, 주변광 차폐와 거칠기 및 금속성 맵을 넣고 에디터에서 메시와 함께 굽는다. 하천과 지형의 UV0.x에는 물과 지표면 사이의 높이 차를 담는다. 이 추정값으로 수변 흙의 젖은 정도와 얕은 물의 빛을 조절한다. 실제 수심 측량이나 충돌 판정으로 사용하지 않는다.
 - The optional entrance finish uses `node tools/pc/entry-materials.mjs` from the checkout. Bake base colour, normal and packed occlusion, roughness and metallic textures with the geometry. Terrain and river UV0.x carry an estimated signed separation between water and ground. It drives the wet bank and shallow tint. Use it only for rendering. It cannot supply measured depth or collisions.
 

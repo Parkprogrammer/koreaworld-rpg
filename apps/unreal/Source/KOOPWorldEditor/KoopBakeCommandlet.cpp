@@ -19,7 +19,7 @@
 
 namespace
 {
-const FString ContentRoot = TEXT("/Game/KOOP/Generated/V2/");
+const FString ContentRoot = TEXT("/Game/KOOP/Generated/V3/");
 const FName SlotName(TEXT("Surface"));
 
 bool SaveGenerated(UObject* Asset)
@@ -75,7 +75,7 @@ UMaterial* BakeMaterial(const FString& Directory, const TSharedPtr<FJsonObject>&
 {
     const FString Kind = Part->GetStringField(TEXT("material"));
     const bool DoubleSided = Part->GetBoolField(TEXT("twoSided"));
-    const FString Name = TEXT("M_V2_") + Kind + (DoubleSided ? TEXT("_Both") : TEXT("_Front")) + Suffix;
+    const FString Name = TEXT("M_V3_") + Kind + (DoubleSided ? TEXT("_Both") : TEXT("_Front")) + Suffix;
     const FString Path = ContentRoot + Name;
     if (FPackageName::DoesPackageExist(Path))
         return LoadObject<UMaterial>(nullptr, *(Path + TEXT(".") + Name));

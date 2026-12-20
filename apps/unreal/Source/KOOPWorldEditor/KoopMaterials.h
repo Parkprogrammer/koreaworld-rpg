@@ -1,6 +1,8 @@
 #pragma once
 
 #include "Engine/Texture2D.h"
+#include "KoopArc.h"
+#include "Materials/MaterialExpressionVectorParameter.h"
 #include "Materials/Material.h"
 #include "Materials/MaterialExpressionTextureSample.h"
 #include "Materials/MaterialExpressionCustom.h"
@@ -159,15 +161,38 @@ inline void Create(UMaterial* M, const FString& Style, bool DoubleSided, const T
             "float3 grit=float3(.164,.147,.095)*(.9+.16*light);\n"
             "float3 body=float3(.012,.073,.09)*(.9+.16*light);\n"
             "return lerp(body,grit,exp(-depth*float3(10.,6.,5.)));"), -620));
-        Data->Normal.Connect(0, Custom(TEXT("Moving ripple normal"), Stream + TEXT(
-            "float2 flow=float2(.41,.912); float2 r=float2(flow.y,-flow.x);\n"
-            "float a=dot(p,flow); float b=dot(p,r); float fine=1-smoothstep(.018,.12,px);\n"
-            "float broad=1-smoothstep(.16,1.6,px); float medium=1-smoothstep(.07,.49,px);\n"
-            "float bend=sin(.63*b+.55*t)+.68*cos(.41*a-.66*t);\n"
-            "float u=.024*cos(3.1*a-.91*b-5.6*t+bend)*broad+.017*sin(10.2*a+3.2*b-10.1*t+bend)*medium;\n"
-            "float v=.016*cos(5.4*b+2.1*a-7.5*t+bend)*medium+.012*cos(34.*b+9.*a-18.6*t+2.*bend)*fine;\n"
-            "float2 slope=(u*flow+v*r)*smoothstep(.003,.13,depth);\n"
-            "return normalize(float3(slope.y,-slope.x,1.));"), -300));
+        // Advection happens in world metres. Cross-fade two bounded offsets
+        // instead of projecting large absolute positions on a turning tangent.
+        // The current remains continuous across tile edges and phase wraps.
+        auto* Ripples = Custom(TEXT("Moving ripple normal"), Stream + TEXT(
+            "float fine=1-smoothstep(.018,.12,px); float broad=1-smoothstep(.16,1.6,px);\n"
+            "float medium=1-smoothstep(.07,.49,px); float cycle=frac(t*.25);\n"
+            "float fade=smoothstep(0,1,abs(2*cycle-1)); float2 slope=0;\n"
+            "[unroll] for(int j=0;j<2;++j){\n"
+            "float2 q=p-RoadTag*(frac(cycle+.5*j)*4-2);\n"
+            "float bend=sin(dot(q,float2(.75,-.35))+.43*t)+.68*cos(dot(q,float2(.32,.41))-.62*t);\n"
+            "float2 w=float2(.42,.91)*.026*cos(dot(q,float2(1.45,3.15))-.85*t+bend)*broad;\n"
+            "w+=float2(-.31,.95)*.018*sin(dot(q,float2(-3.27,9.96))-1.1*t+bend)*medium;\n"
+            "w+=float2(.93,.37)*.015*cos(dot(q,float2(5.4,2.1))-.88*t-bend)*medium;\n"
+            "w+=float2(.97,-.25)*.012*cos(dot(q,float2(34.,-9.))-2.2*t+2*bend)*fine;\n"
+            "slope+=w*(j==0?1-fade:fade); }\n"
+            "if(Hit0.z>0 && fine>0){ float3 hits[6]={Hit0,Hit1,Hit2,Hit3,Hit4,Hit5};\n"
+            "[unroll] for(int k=0;k<6;++k){ float age=hits[k].z; if(age<=0) continue;\n"
+            "float2 delta=p-hits[k].xy-RoadTag*age*.45; float r=max(.001,length(delta));\n"
+            "float ring=r-.055-1.12*age; float envelope=exp2(-95*ring*ring)*(1-smoothstep(.12,.8,age));\n"
+            "slope+=.16*fine*envelope*sin(ring*54)*delta/r; }}\n"
+            "slope*=smoothstep(.003,.13,depth);\n"
+            "return normalize(float3(slope.y,-slope.x,1.));"), -300);
+        for (int32 Index = 0; Index < KoopArc::RippleSlots; ++Index)
+        {
+            const FString Key = FString::Printf(TEXT("Hit%d"), Index);
+            auto* Hit = Node<UMaterialExpressionVectorParameter>(M, -1450, Index * 170);
+            Hit->ParameterName = FName(*Key);
+            Hit->DefaultValue = FLinearColor::Black;
+            Hit->UpdateParameterGuid(true, true);
+            Input(Ripples, *Key, Hit);
+        }
+        Data->Normal.Connect(0, Ripples);
         auto* Clarity = Custom(TEXT("Water roughness"), Stream + TEXT(
             "return .148+.11*(1-smoothstep(.006,.12,depth))+.065*smoothstep(.13,1.6,px);"), 40);
         Clarity->OutputType = CMOT_Float1;

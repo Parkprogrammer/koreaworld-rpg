@@ -189,6 +189,19 @@ def check_surface(directory, part, textures):
     return "_P" + key
 
 
+def check_water(payload, nv, seams):
+    for row in struct.iter_unpack("<14f", memoryview(payload)[16:16+56*nv]):
+        north, east, elevation = row[:3]
+        depth = row[6]
+        drift = row[8:10]
+        speed = math.hypot(*drift)
+        ensure(speed <= .581 and (not speed or depth > 0), "Invalid surface drift")
+        if depth <= 0:
+            continue
+        point = (round(north), round(east), round(elevation))
+        ensure(seams.setdefault(point, drift) == drift, "Inconsistent flow on tile boundary")
+
+
 def check_pack(directory):
     data = json.loads((directory / "World.json").read_bytes())
     ensure(data["schema"] == 1 and data["world"] == "seoulworld-rpg", "Unknown scene")
@@ -205,6 +218,7 @@ def check_pack(directory):
     ids = set()
     paths = set()
     textures = {}
+    seams = {}
     triangles = 0
     for group in data["groups"]:
         name = group["id"]
@@ -241,6 +255,8 @@ def check_pack(directory):
                 ensure(all(i < nv for i, in struct.iter_unpack("<I", memoryview(payload)[16+56*nv:])), "Invalid index")
                 ensure(all(math.isfinite(v) for v, in struct.iter_unpack("<f", memoryview(payload)[16:16+56*nv])),
                        "Non-finite geometry")
+                if material == "water":
+                    check_water(payload, nv, seams)
                 paths.add(path)
                 triangles += ni // 3
     ensure({"centre", "context", data["light"], data["entrance"]}.issubset(ids), "Missing views")
@@ -261,6 +277,7 @@ def check_pack(directory):
         for i, frame in enumerate(d["samples"]):
             ensure(frame["schema"] == 1 and frame["world"] == data["world"] and frame["kst"]["hour"] == i / 2 and
                    frame["utcMs"] == d["samples"][0]["utcMs"] + 1800000*i, "Mismatched KST")
+    print(f"River drift checked on {len(seams)} unique wet vertices")
     print(f"Pack verified: {len(paths)} meshes, {len(textures)} PBR maps, {triangles} source faces, {len(poses)} placements, 96 time samples")
     return sorted(paths) + sorted(textures)
 

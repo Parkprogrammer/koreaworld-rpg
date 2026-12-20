@@ -2,13 +2,38 @@
 #include "../Source/KOOPWorldEditor/KwmReader.h"
 #include "../Source/KOOPWorldEditor/KwtReader.h"
 #include "../Source/KOOPWorld/KoopDetail.h"
-#include "../Source/KOOPWorld/KoopArc.h"
+#include "../Source/KOOPWorld/Public/KoopArc.h"
 #include <algorithm>
 #include <fstream>
 #include <iostream>
 #include <iterator>
 #include <string>
 #include <vector>
+
+bool CheckRipples()
+{
+    struct Vec { double X, Y, W; };
+    const Vec Hits[] = {{0,0,0}, {-300,500,.25}, {-400,550,.5}, {-480,600,.74}, {-530,650,1.}};
+    Vec Slots[KoopArc::RippleSlots]{};
+    for (const double Flight : {.2, .5, .6, 1.2, 1.9, .8, -1.})
+    {
+        KoopArc::Ripples(Hits, 5, Flight, [&](int I, double East, double South, double Age) {
+            Slots[I] = {East, South, Age};
+        });
+        int N = 0;
+        for (int I = 4; I > 0; --I)
+        {
+            const double Age = Flight - Hits[I].W;
+            if (Age <= 0 || Age >= KoopArc::RippleLifetime) continue;
+            const Vec V = Slots[N++];
+            if (std::abs(V.X-Hits[I].Y/100.) > .00001 || std::abs(V.Y+Hits[I].X/100.) > .00001 ||
+                std::abs(V.W-Age) > .00001) return false;
+        }
+        for (; N < KoopArc::RippleSlots; ++N)
+            if (Slots[N].X || Slots[N].Y || Slots[N].W) return false;
+    }
+    return true;
+}
 
 // Replay a moving camera and three different completeness levels. Model
 // independent UE arrays with swap removal and compare against a full rebuild.
@@ -68,6 +93,7 @@ int main(int argc, char** argv)
     if (KoopArc::Rise(.4, 0., 981.) != 0 || KoopArc::Rise(.4, .5, 981.) != 0 ||
         std::abs(KoopArc::Rise(.4, .2, 981.) - 19.62) > .001) return 7;
     if (!CheckMigration()) return 11;
+    if (!CheckRipples()) return 12;
     using KoopDetail::Select;
     if (Select(300,0,true,true) != 2 || Select(6500,2,true,true) != 1 ||
         Select(24000,1,true,true) != 0 || Select(300,0,true,false) != 1 ||

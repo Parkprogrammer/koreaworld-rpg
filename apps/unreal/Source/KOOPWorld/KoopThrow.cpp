@@ -52,8 +52,24 @@ bool AKoopController::PrepareShore()
 void AKoopController::ResetThrow()
 {
     Wind = Flight = -1.;
+    UpdateRipples();
     if (Stone) Stone->ClearInstances();
     if (Drops) Drops->ClearInstances();
+}
+
+// The trajectory is already decided by the shared rules. Move only the
+// reflected light on the water. Skip the launch point at index zero.
+void AKoopController::UpdateRipples()
+{
+    static const FName Keys[] = {
+        TEXT("Hit0"), TEXT("Hit1"), TEXT("Hit2"), TEXT("Hit3"), TEXT("Hit4"), TEXT("Hit5")
+    };
+    static_assert(UE_ARRAY_COUNT(Keys) == KoopArc::RippleSlots);
+    KoopArc::Ripples(Contacts, Contacts.Num(), Flight, [this](int Slot, double East, double South, double Age)
+    {
+        for (const auto& Mat : RiverMaterials)
+            Mat->SetVectorParameterValue(Keys[Slot], FLinearColor(float(East), float(South), float(Age), 1.f));
+    });
 }
 
 void AKoopController::Toss(bool bReplay)
@@ -134,6 +150,7 @@ void AKoopController::FollowThrow(float DeltaSeconds)
     if (Flight >= 0 && Contacts.Num() >= 2)
     {
         Flight += DeltaSeconds * .68;
+        UpdateRipples();
         const double End = Contacts.Last().W;
         int32 Step = 1;
         while (Step < Contacts.Num() - 1 && Flight > Contacts[Step].W) ++Step;
@@ -155,10 +172,6 @@ void AKoopController::FollowThrow(float DeltaSeconds)
             {
                 const double Angle = J * UE_DOUBLE_PI / 12.;
                 const FVector Axis(FMath::Cos(Angle), FMath::Sin(Angle), 0);
-                const double Radius = 8. + 90. * FMath::Sqrt(T);
-                const double Size = (1.05 - T) * .031;
-                Spray.Emplace(FRotator(0, J*15., 0), Hit + Axis * Radius + FVector(0,0,2),
-                    FVector(Size, Radius * .0021, Size * .55));
                 const FVector V = Axis * (40. + 23.*(J%5)) + Aim * 110. + FVector(0,0,130. + 26.*(J%7));
                 const FVector Drop = Hit + V*T - FVector(0, 0, .5*Gravity*T*T);
                 if (Drop.Z > Hit.Z) Spray.Emplace(FQuat::Identity, Drop, FVector(.032,.032,.052));
