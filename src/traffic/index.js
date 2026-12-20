@@ -1009,6 +1009,8 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
       if (!coll.hasRoad(Mfloor(p[0] / 500), Mfloor(p[1] / 500)) || coll.roadReady?.(p[0], p[1], e.w * 0.5 + 40) === false) return;
     }
     const R = new Float32Array(N + 1), Lf = new Float32Array(N + 1);
+    const paint = !e.bridge && !e.ow && !e.sep && e.w >= 10.5 && e.L >= 30 ? {code:0} : null;
+    let code = 0, samples = 0;
     for (let k = 0; k <= N; k++) {
       const p = curbSamples[k], x = p[0], z = p[1], tx = p[2], tz = p[3];
       // 가로로 0.5m씩 훑어 보도가 아닌 도로면(차도) 구간을 찾고, 선에 가장 가까운 구간의 양 끝을 연석으로 본다.
@@ -1016,8 +1018,9 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
       // and a ramp crossing overhead are on other levels.
       const W = e.w * 0.5 + 10, level = surfY(e, x, z, Infinity, tx, tz);
       let best = null, bd = 1e9, a0 = NaN, near2 = -1, bR = null, bL = 0, onC = 0;
+      if (paint) paint.code = 0;
       for (let o = -W; o <= W + 1e-6; o += 0.5) {
-        const px = x - tz * o, pz = z + tx * o, kd = coll.kindAt(px, pz, e.bridge, level), sw = kd > 1, cw = kd === 1;
+        const px = x - tz * o, pz = z + tx * o, kd = coll.kindAt(px, pz, e.bridge, level, paint && Mabs(o)<.25 ? paint : null), sw = kd > 1, cw = kd === 1;
         if ((sw || cw) && o > -2 && o < 2) near2 = 1;
         if (cw && o > -0.6 && o < 0.6) onC = 1;
         if (cw && a0 !== a0) a0 = o;
@@ -1028,6 +1031,10 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
           if (b0 - a0 >= 5 && b0 <= 0 && b0 > -10) bL = 1;
           a0 = NaN;
         }
+      }
+      if (paint?.code > 0) {
+        code = !code || code === paint.code ? paint.code : -1;
+        samples++;
       }
       // 지도 선이 차도 밖으로 비껴 있으면(가까운 구간 4.5m 이내, 선 위가 빈 땅이면 16m 이내) 그 구간을 따른다. 한쪽 끝이 w/2보다 더 나가는 것은
       // 반대쪽이 그만큼 모자랄 때(선이 어긋남)만 허용해 옆 주차면,골목까지 차로로 넓히지 않는다.
@@ -1093,6 +1100,11 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
     curbBudget -= N;
     const med = a => Array.from(a).sort((p, q) => p - q)[a.length >> 1];
     e.crA = R; e.clA = Lf; e.cr = med(R); e.cl = med(Lf);
+    // Same width and lane count as hd-paint. Only a plain two-way
+    // road with one painted divider per side has an unambiguous slot.
+    const span = Mfloor(code/16)*.1-.5;
+    const lanes = (code-Mfloor(code))*32 || Mfloor(span/3.15+.35);
+    e.hdDivider = samples >= 2 && !(code&15) && lanes === 2 ? span*.5 : 0;
   };
   const tlS = [0, 0];
   // 다음 간선 차로: 직진은 타던 차로를 이어 가고(새로 나타날 때만 무작위), 회전 직후는 돈 쪽 가장자리 차로.

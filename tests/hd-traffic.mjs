@@ -121,6 +121,29 @@ for (const mode of ['both','partial','narrow','reverse','pocket','swap','neighbo
     assert.deepEqual([a.hd.ln.n,b.hd.ln.n],[2,2]);
     close(laneOffset(a,0,1.9,50),1.5);
     close(laneOffset(b,0,1.9,50),1.5);
+    // Kerbs arrive after binding. Sample the reverse array in road
+    // order. A driveway can also push just the unfiltered left side out.
+    a.crA=Float32Array.of(6,6.25,6,6); a.clA=Float32Array.of(6,9,6,6);
+    b.crA=Float32Array.of(6,6,5.75,6); b.clA=Float32Array.of(6,6,6.25,6);
+    close(laneOffset(a,0,1.9,a.L/3),1.75);
+    close(laneOffset(b,0,1.9,b.L*2/3),1.25);
+    // Same two through lanes beside a wider mouth. Both car centres
+    // must stay a half body width plus the double line away from zero.
+    a.crA[1]=7.25;
+    for (const [e,s] of [[a,a.L/3],[b,b.L*2/3]]) {
+      assert.ok(laneOffset(e,0,1.825,s) > 1.825/2+.22);
+      assert.ok(laneOffset(e,1,1.825,s)-laneOffset(e,0,1.825,s) >= 2.4);
+    }
+    // Where the rendered road has two wide lanes, A2 lane 2 can
+    // otherwise sit directly on its only white line.
+    a.crA=b.crA=a.clA=b.clA=Float32Array.of(8.75,8.75);
+    a.hdDivider=4.15;
+    for (const w of [1.825,2.5]) {
+      close(laneOffset(a,0,w,50),1.5);
+      close(laneOffset(a,1,w,50),5.7);
+    }
+    a.hdDivider=0;
+    close(laneOffset(a,1,1.825,50),4.4);
     a.hd.ln.facing={n:1};
     assert.ok(Number.isFinite(laneOffset(a,0,1.9,50)));
   }

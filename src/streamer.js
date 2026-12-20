@@ -1086,7 +1086,7 @@ export class ChunkCollider {
   // 보도 2, 차도 1, 없음 0: sidewalkAt(x, z) + roadAt(x, z)를 칸 한 번 훑기로 (br이면 한강 교량 상판도 차도)
   // Prefer surfaces at the car's road height. Preserve the old answer
   // where no surface agrees, including uncertain shoulder elevations.
-  kindAt(x,z,br,level) {
+  kindAt(x,z,br,level,paint) {
     let k=0, other=0;
     for(const {p,s,d} of this._rc(x,z))for(let i=0;i<s.length;i+=3) {
       const y=triHitY(p,s[i],s[i+1],s[i+2],x,z);
@@ -1095,7 +1095,13 @@ export class ChunkCollider {
       if(level!=null && Ma(y-level)>1.4) {
         if(sw||!other)other=sw?2:1;
       } else {
-        if(sw)return 2;
+        if (sw) { if (paint) paint.code = -1; return 2; }
+        // Keep a single asphalt profile. Different overlapping roads
+        // make the painted divider ambiguous at this sample.
+        if (paint && d?.[s[i]/3] >= 10) {
+          const code = d[s[i]/3];
+          paint.code = !paint.code || paint.code === code ? code : -1;
+        }
         k=1;
       }
     }

@@ -46,8 +46,14 @@ export const laneOffset = (e, lane, wid = 1.9, s = -1) => {
       // The opposite right kerb is filtered for driveways, unlike the
       // left sample. Both directions then follow the same drawn axis.
       const back = L.otherKerb?.();
-      const axis = back && e.crA ?
-        Mmax(-.75, Mmin(.75, (right+width*.5+margin-curbAt(back,e,e.L-s))*.5)) : 0;
+      let axis = 0;
+      if (back && e.crA) {
+        const own = right+width*.5+margin, other = curbAt(back,e,e.L-s);
+        // Extra pavement at a junction or driveway can move just one
+        // kerb out. The nearer kerb must also support a sideways shift.
+        const limit = Mmin(.75, Mmax(.25, e.w*.5-Mmin(own,other)));
+        axis = Mmax(-limit, Mmin(limit, (own-other)*.5));
+      }
       let lo = left+pad;
       if (facing) {
         // Reserve one gap at the divider. If the drawn road lacks room
@@ -67,7 +73,13 @@ export const laneOffset = (e, lane, wid = 1.9, s = -1) => {
         const across = lo + gap + step * (facing.n-1);
         lo = Mmax(lo, Mmin(hi-reserve, Mmax(across, (first-opposite+gap)*.5 + axis)));
       }
-      if (last-first <= hi-lo) return v + Mmax(lo-first,Mmin(axis,hi-last));
+      if (last-first <= hi-lo) {
+        const centre = v + Mmax(lo-first,Mmin(axis,hi-last));
+        // Where the painted road is wider than the fitted A2 pair,
+        // leave room for a 2.5 m bus and 30 cm beyond the white line.
+        return L.estimatedMedian && i === 1 && e.hdDivider ?
+          Mmax(centre, Mmin(hi, axis+e.hdDivider+1.55)) : centre;
+      }
       if (hi-lo <= reserve + 1e-6) return .5*(lo+hi) + (i-.5*(n-1))*step;
       return lo+i*step + (v-first-i*step)*(hi-lo-reserve)/(last-first-reserve);
     }
