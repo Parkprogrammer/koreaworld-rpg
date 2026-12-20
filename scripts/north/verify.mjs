@@ -1304,6 +1304,19 @@ for(const p of heritage) {
       path(-57.9,202.27),path(-52,202.27),path(-52,216.28),path(-52,241.76),
       path(-57.9,241.76),path(-55,256)]);
   }
+  if(p.key==='panmungak'){
+    // Cross each aisle both ways. The drain grilles parallel to the huts
+    // are only a finish. Neither those nor the stones obstruct the walk.
+    for(const u of [-7.985,2.585]){
+      await crossSite(p,nearby,[[u,32.4,.16],[u,39.7,.16],[u,40,.23],[u,40.3,.16],[u,47.6,.16]]);
+      for(const z of [36,40,44]){
+        const h=z===40?.23:.16;
+        await crossSite(p,nearby,[[u-1.96,z,h],[u+1.96,z,h]]);
+        const [x,y]=world(p,u,z);
+        assert(Math.abs(local.deck(x,y)-p.y-h)<.002,'Wrong conference court level');
+      }
+    }
+  }
   // From the end of the worn trail to each landing and back. In the
   // middle exhibit the path must also clear both leaves of the gate.
   if(p.key==='reedGP')await crossSite(p,nearby,[

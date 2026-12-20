@@ -146,9 +146,9 @@ The two bridges and the concrete walk between them are traversable. The four pro
 
 ### 비무장지대 둘러보기 / The demilitarized zone
 
-지도에서 `비무장지대`로 검색하면 가상의 경관 세 곳으로 갈 수 있다. 서부의 갈대밭을 지나 돌벽 초소로 가거나, 중부의 철문을 지나 오래된 석축을 살펴보거나, 동부 산길의 소나무 사이로 계단을 오를 수 있다. 판문점 회담장 사이에는 걸어서 지나는 낮은 경계턱이 있다.
+지도에서 `비무장지대`로 검색하면 가상의 경관 세 곳으로 갈 수 있다. 서부의 갈대밭을 지나 돌벽 초소로 가거나, 중부의 철문을 지나 오래된 석축을 살펴보거나, 동부 산길의 소나무 사이로 계단을 오를 수 있다. `판문점 판문각과 파란 회담장`의 두 통로에서 [낮은 경계턱](NORTH_PHOTOS.md#conference-court)을 넘으면 남쪽의 자갈과 북쪽의 흙바닥이 갈린다. 창 아래의 배수로는 건물 옆면을 따라 이어진다.
 
-Search for `DMZ` to visit three fictional scenes. Walk past the western reeds to a stone watch house, inspect the weathered gate and old masonry on the central plain, or take the eastern mountain steps among the pines. A low sill runs between the meeting rooms at Panmunjom.
+Search for `DMZ` to visit three fictional scenes. Walk past the western reeds to a stone watch house, inspect the weathered gate and old masonry on the central plain, or take the eastern mountain steps among the pines. In each of the two aisles at `Panmun Hall and blue conference buildings`, step across the [low sill](NORTH_PHOTOS.md#conference-court) from gravel in the south to packed earth in the north. Grilles run along the façades beneath the high windows.
 
 [정전협정 제1조](https://www.archives.gov/milestone-documents/armistice-agreement-restoration-south-korean-state)의 양쪽 2 km를 참고했다. 게임의 행정 경계를 단순화한 약 244 km의 선을 따라 노란 표지판을 세우고 양쪽에 철책을 그린다. 표지판 간격과 철책의 열린 부분은 게임용 설정이다. 세 초소의 위치와 배치도 창작했다. 실제 시설이나 출입 경로를 안내하는 자료로 쓸 수 없다.
 

@@ -102,6 +102,13 @@ These additional Wikimedia Commons files informed garment shapes and colours. Th
 | 재킷과 치마, 가방, 개성 거리 / Jackets, skirts, bags and Kaesong street clothing | [1](https://commons.wikimedia.org/?curid=21196557), [2](https://commons.wikimedia.org/?curid=10551414), [3](https://commons.wikimedia.org/?curid=12143770), [4](https://commons.wikimedia.org/?curid=21478502) |
 | 학생의 셔츠와 목수건 / School shirts and neckerchiefs | [1](https://commons.wikimedia.org/?curid=31723165), [2](https://commons.wikimedia.org/?curid=31723169), [3](https://commons.wikimedia.org/?curid=31723175) |
 
+<a id="conference-court"></a>
+### 판문점 회담장 사이 / Between the conference halls at Panmunjom
+
+[회담장 창에서 본 모습](https://commons.wikimedia.org/?curid=57298692)은 왼쪽이 남측이라고 설명한다. 짙은 자갈과 고운 흙의 경계, 벽을 따라 놓인 쇠살 배수 덮개, 밝은 기단과 높은 창을 살폈다. [다른 각도의 사진](https://commons.wikimedia.org/?curid=363770)에서 낮은 턱이 배수로 위를 가로지르는 모습과 콘크리트의 이음매를 확인했다. [건물 세 채를 함께 담은 사진](https://commons.wikimedia.org/?curid=57298622)과 [입구](https://commons.wikimedia.org/?curid=47410161)는 지붕의 골과 문 위 작은 차양을 그릴 때 참고했다. 사진을 게임에 넣지 않았다. 창의 수와 깊이, 자갈 분포, 건물 간격은 축약한 모형에 맞춘 추정이다.
+
+The [view from a conference room](https://commons.wikimedia.org/?curid=57298692) identifies the left side as South Korea. It shows gravel meeting fine earth, long metal grilles, a light plinth and a row of high windows. A [second angle](https://commons.wikimedia.org/?curid=363770) shows the concrete joints and how the sill crosses the grilles. The [three halls](https://commons.wikimedia.org/?curid=57298622) and [entrance](https://commons.wikimedia.org/?curid=47410161) informed the sheet roofing and the porch. The photos are references only. Window count and depth, gravel distribution and spacing between buildings are estimates for the compact model.
+
 <a id="dmz"></a>
 ### 비무장지대의 경관과 야생동물 / Landscapes and wildlife of the DMZ
 
