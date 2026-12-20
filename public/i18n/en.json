@@ -1,4 +1,6 @@
 {
+  "실상사": "Silsangsa",
+  "정암사": "Jeongamsa",
   "망원나들목": "Mangwon Entrance",
   "망원지하보도": "Mangwon Pedestrian Underpass",
   "내 위치가 한반도 권역 밖이라 갈 수 없어요": "Your location is outside the Korean Peninsula map.",
@@ -15561,5 +15563,9 @@
 "오늘 공무원 보수 지급일(20일)이에요. 실수령 {n} 가운데 저축 {s}를 빼고 {v}이 생활비 통장에 들어왔어요.": "Today is civil service payday (the 20th). Of {n} take-home pay, {s} went to savings and {v} landed in your living-expenses account.",
   "고양 킨텍스 제1전시장": "Goyang KINTEX Exhibition Center 1",
   "고양 킨텍스 제2전시장": "Goyang KINTEX Exhibition Center 2",
-  "서울 원각사지 십층석탑": "Ten-story Stone Pagoda at Wongaksa Temple Site, Seoul"
+  "서울 원각사지 십층석탑": "Ten-story Stone Pagoda at Wongaksa Temple Site, Seoul",
+  "경주 황복사지 삼층석탑": "Three-story Stone Pagoda at Hwangboksa Temple Site",
+  "경주 정혜사지 십삼층석탑": "Thirteen-story Stone Pagoda at Jeonghyesa Temple Site",
+  "남원 실상사 백장암 삼층석탑": "Three-story Stone Pagoda at Baekjangam Hermitage of Silsangsa Temple",
+  "정선 정암사 수마노탑": "Sumanotap Pagoda at Jeongamsa Temple"
 }

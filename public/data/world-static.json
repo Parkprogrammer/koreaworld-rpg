@@ -42773,6 +42773,50 @@
       "h": 15,
       "exclusionRadius": 6.6,
       "est": 1
+    },
+    {
+      "id": "gyeongju-hwangboksa-pagoda",
+      "name": "경주 황복사지 삼층석탑",
+      "gu": "경북 경주시",
+      "lat": 35.831975,
+      "lon": 129.242335,
+      "h": 7.84,
+      "exclusionRadius": 4.15,
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "gyeongju-jeonghyesa-pagoda",
+      "name": "경주 정혜사지 십삼층석탑",
+      "gu": "경북 경주시",
+      "lat": 36.01917,
+      "lon": 129.15778,
+      "h": 5.9,
+      "exclusionRadius": 3.4,
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "namwon-baekjangam-pagoda",
+      "name": "남원 실상사 백장암 삼층석탑",
+      "gu": "전북 남원시",
+      "lat": 35.442937,
+      "lon": 127.620049,
+      "h": 5.42,
+      "exclusionRadius": 2.25,
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "jeongseon-sumanotap",
+      "name": "정선 정암사 수마노탑",
+      "gu": "강원 정선군",
+      "lat": 37.15722,
+      "lon": 128.90228,
+      "h": 9,
+      "exclusionRadius": 3.05,
+      "kr": 1,
+      "est": 1
     }
   ],
   "photoSpots": [
@@ -44459,7 +44503,11 @@
     "hapjeong-mecenat-court": 20.377,
     "goyang-kintex-1": 9,
     "goyang-kintex-2": 11.99,
-    "seoul-wongaksa": 35.74
+    "seoul-wongaksa": 35.74,
+    "gyeongju-hwangboksa-pagoda": 70.87,
+    "gyeongju-jeonghyesa-pagoda": 95.07,
+    "namwon-baekjangam-pagoda": 565.75,
+    "jeongseon-sumanotap": 1127.82
   },
   "jumpSpots": [
     [
