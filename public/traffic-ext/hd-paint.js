@@ -346,11 +346,15 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
   if (!grid.size) return stats;
   for (let i = 0; i < ix.length; i += 3) {
     const a = ix[i], b = ix[i+1], f = ix[i+2], code = d[a];
+    let width;
     // On terrain cuts the first vertex may lie halfway across the
     // street. Only the original ribbon carries the uncut width.
     if (code < 10) {
       if(code!==0 || !sides)continue;
-      const width=abs(uv[2*(sources?.get(i)?.a??a)])*10;
+      const parent=sources?.get(i);
+      // A wide access road has a middle vertex. Either outer edge
+      // carries its full half-width, including at a cut face.
+      width=10*max(abs(uv[2*(parent?.a??a)]),abs(uv[2*(parent?.b??b)]),abs(uv[2*(parent?.f??f)]));
       if(!sides.some(([x,z,w])=>abs(width-w)<.01 && abs(p[3*a]-x)<12 && abs(p[3*a+2]-z)<12))continue;
     }
     const x0 = min(p[3*a],p[3*b],p[3*f]), x1 = max(p[3*a],p[3*b],p[3*f]);
@@ -371,7 +375,7 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
         const dx = p[3*u] - p[3*v], dz = p[3*u+2] - p[3*v+2], len = hypot(dx,dz);
         if (!(len > .1)) continue;
         const center = (uv[2*u] > uv[2*v] ? 5 : -5)*uv[2*u];
-        tri = { a,b,f,source, positive:uv[2*u]>uv[2*v], dx:dx/len, dz:dz/len, code, x0,x1,z0,z1, mark:0,
+        tri = { a,b,f,source,width, positive:uv[2*u]>uv[2*v], dx:dx/len, dz:dz/len, code, x0,x1,z0,z1, mark:0,
           offset: center - (p[3*u]*dx + p[3*u+2]*dz)/len };
       }
       if (!bucket) grid.set(key, bucket = []);
@@ -558,8 +562,8 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
         if (!bucket) continue;
         for (const t of bucket) {
           if (t.mark === serial || t.x1 < x-rx || t.x0 > x+rx || t.z1 < z-rz || t.z0 > z+rz) continue;
-          if(!t.code && !(detail===2 && sides.some(([a,b,w])=>abs(x-a)<.05 && abs(z-b)<.05 &&
-              abs(abs(uv[2*(t.source?.a??t.a)])*10-w)<.01)))continue;
+          if(!t.code && !(detail===2 && sides.some(([a,b,w,fit])=>
+              (!fit || pending) && abs(x-a)<.05 && abs(z-b)<.05 && abs(t.width-w)<.01)))continue;
           t.mark = serial;
           const aligned = abs(t.dx*uz-t.dz*ux) >= (mask ? .95 : .82);
           const row=t.source || t;

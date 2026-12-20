@@ -1,6 +1,6 @@
 import {insideYeoui,yeouiGrade,yeouiPortal} from './yeoui.js';
 import {junctionMark,roadMarkings} from './road-markings.js';
-import {setPaint,deckPaint,neighbourCrossings,forkEdges,CROSSING_FITS,fitCrossings} from './road-paint.js';
+import {setPaint,deckPaint,neighbourCrossings,entrances,forkEdges,CROSSING_FITS,fitCrossings} from './road-paint.js';
 import { prepareRamp, donghoArm, donghoGrade } from './ramp-curves.js';
 import { deckCap, easeGrade, sadangGrade, supportSpan } from './overpass-grades.js';
 import { deckKey, applyProfile } from './deck-profiles.js';
@@ -120,6 +120,7 @@ export function mk(I, b, h) {
       forks.marks.station={...forks.marks.station,edges};
     }
     platforms=ways && hd?.survey?.platforms?.length ? hd : null;
+    if(ways)entrances(ch,ways);
     swReset(B, ways, ch, TB, ht, hd, forks?.marks?.station);
     f.cross=ways && neighbours ? neighbourCrossings(neighbours,dist) : undefined;
     paint=ways && nearby ? roadMarkings(ways,nearby,neighbours,dist,forks?.marks || hd,han,forks?.fitted,ht) : null;

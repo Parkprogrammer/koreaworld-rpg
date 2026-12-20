@@ -41,8 +41,11 @@ export function sideStreet(hd) {
   return {north,south,x,X,
     approach:[...sample(72,2,[-430.5,-437,-444,-452,-459,-464]),
       ...sample(75,2,[-468,-475,-492,-510,-528,-545]),x,-559.2],
-    street:[X,-566.5,...sample(73,3,[-574,-580]),
-      ...sample(98,4,[-586,-605,-622]),...sample(94,83,[-626,-642]),
+    street:[X,-566.5,...sample(73,3,[-580]),
+      ...sample(98,4,[-586,-605,-622]),...sample(94,83,[-626]),
+      // Estimate the transition at the western 515 kerb. A2 015 is
+      // already turning into the entrance at this section.
+      -469.2,-642,
       ...sample(14,96,[-648,-655,-663,-671,-679]),
       ...sample(99,96,[-682,-694,-710]),...sample(13,5,[-720,-730,-742]),
       ...sample(9,7,[-749,-757,-765,-780,-790,-805,-817]),-465.3,-836.7]};

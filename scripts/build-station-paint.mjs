@@ -325,6 +325,22 @@ const {pavement,islands}=JSON.parse(fs.readFileSync(url('data/ngii/sejong-kerbs.
 {
   const {entry,ch,hd,crossing,surveyed,perimeter}=await tile(-1,-2);
   entry.undivided=undivided(ch,hd,5,1);
+  // One full cross-section per entrance. The two raised bands have a
+  // different source width, so the ordinary width-match test skips them.
+  const entrances=JSON.parse(fs.readFileSync(url('data/roads/saemunan-entrances.json')));
+  for(const [i,key,x,z,j,h,pair] of entrances) {
+    const {c,w,flags,pts}=ch.roads[i];
+    assert.equal(key,paintKey(c,w,flags,pts));
+    const k=j*2,[u,v]=unit(pts[k+2]-pts[k],pts[k+3]-pts[k+1]);
+    assert.ok(abs((x-pts[k])*v-(z-pts[k+1])*u)<.02);
+    (entry.walks??=[]).push([x,z,axis(u),axis(v),cm(w/2),h,pair]);
+    // For a split crossing, include both centres to match terrain cuts.
+    if(c===5) {
+      (entry.entrances??=[]).push(key);
+      for(const offset of pair?[-h-.2,h+.2]:[0])
+        (entry.sides??=[]).push([cm(x+u*offset),cm(z+v*offset),cm(w),1]);
+    }
+  }
   assert.ok(abs(ch.roads[41].w-19.4)<.01);
   entry.verge=[41,pavement.profile.filter(([z])=>z<=-523)];
   crossing(30532,[[66,4]]);

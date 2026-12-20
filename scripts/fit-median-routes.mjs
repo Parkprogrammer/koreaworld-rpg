@@ -1,5 +1,6 @@
 // Offline geometry. Regenerate road paint after moving the shared knots.
 import {paintKey} from '../public/traffic-ext/paint-key.js';
+import {sideEntrances} from './lib/side-entrances.mjs';
 import {sideStreet,lanePaths} from './lib/street-sections.mjs';
 import fs from 'node:fs';
 import {busLaneCoverage,decodeBusLanes,enoughLane} from './lib/seoul-bus-lanes.mjs';
@@ -65,7 +66,7 @@ function road(tx,c,x,X) {
   return found[0];
 }
 
-const source=survey(-475,-607,267,root);
+const source=survey(-475,-607,267,root,'A2,B2,B3');
 const fitSide=sideStreet(source);
 const {north:N,south:S}=fitSide;
 const a=road(-2,1,-633.2,-518),b=tile(-1,-1).roads[2],c=tile(-1,-1).roads[25];
@@ -104,16 +105,18 @@ function set(r,w,p,source) {
 set(lower[1],11.5,[...south,...north],1215553994);
 set(lower[0],10.7,[...north,...fitSide.approach],3377079316);
 set(lower[4],10.6,[-468.2,-325.4,-470.6,-340.5,-473,-359.5,S,-378,...south],1045922098);
-set(upper[6],9.4,[fitSide.x,-559.2,fitSide.X,-566.5],3998152128);
-set(upper[5],10.5,fitSide.street,1379762511);
+set(upper[6],11.4,[fitSide.x,-559.2,fitSide.X,-566.5],3640040464);
+set(upper[5],10.5,fitSide.street,2999355139);
 function move(r,pt,end=0,limit=5,old) {
   const i=end?r.pts.length-2:0;
   if(old)assert.ok([old,pt].some(([x,z])=>dm(r.pts[i])===x && dm(r.pts[i+1])===z));
   assert.ok(hypot(r.pts[i]-pt[0],r.pts[i+1]-pt[1])<limit);
   r.pts.set(pt,i);
 }
-move(upper[7],[fitSide.x,-559.2],0,10,[-477.2,-559.2]);
-move(upper[13],[fitSide.X,-566.5],0,10,[-477,-566.5]);
+const entrances=sideEntrances(source,upper);
+const entranceFile=new URL('../data/roads/saemunan-entrances.json',import.meta.url);
+const access='[\n  '+entrances.map(a=>JSON.stringify(a)).join(',\n  ')+'\n]\n';
+if(!write)assert.equal(fs.readFileSync(entranceFile,'utf8'),access,'rebuild access crossings');
 for(const [i,end] of [[1,1],[4,0],[22,0]])
   move(upper[i],fitSide.street.slice(-2),end,5,[-468.4,-836.7]);
 for(const [x,ty]of [[-533.3,5],[-609.9,7],[-417.5,5],[-365.1,7]]) {
@@ -142,3 +145,4 @@ const packed='[\n'+details.map(([k,...lines])=>'  ['+k+',\n    '+lines.map(p=>JS
 if(!write)assert.equal(fs.readFileSync(file,'utf8'),packed,'rebuild asymmetric lane paths');
 save(write,{before,maxMove:8,ids:changed});
 if(write)fs.writeFileSync(file,packed);
+if(write)fs.writeFileSync(entranceFile,access);

@@ -153,6 +153,15 @@ function workZone(ch,hd) {
   return {...hd,crossings,stops};
 }
 
+// Separate driveways with verified zebra approaches from the many
+// parking aisles drawn under sidewalks. This is physical pavement, so
+// it must not depend on HD pack availability or request order.
+export function entrances(ch,ways) {
+  const keys=STATIONS[ch.tx+','+ch.tz]?.entrances;
+  if(keys)for(const r of ways)if(r.c===5 && !r.f && !r.paintPath &&
+    keys.includes(paintKey(r.c,r.w,r.f,r.pts)))r.entrance=true;
+}
+
 // At a shallow urban fork the through lanes must keep their dashes.
 // Clip only the two facing kerb lines, where they enter the other carriageway.
 // The centre-dash bits are unused on ordinary one-way roads.
@@ -290,7 +299,7 @@ function sadang(roads,hd,{pos,col,uv,detail}) {
 export const MEDIANS={
   14:{13:[798755415,[2344292750,3640270382],7030.1,6846.3,.3981158,.9173352,107,3,
     [[45.11,112.558,-5.702,.0057422,10.7,0,2]],null,[[44,11,40,1137],[98,30,59,1233]]]},
-  "-1":{"-2":[63963959,[24620080,2295332707,2451313982,4119216388],
+  "-1":{"-2":[998915544,[24620080,2295332707,2451313982,4119216388],
     -81.3,-930.9,0.02189544,0.99976027,196.199,-3.65358,-0.00488337,-0.0047064,0.7432881,
     [872956892,[[134,5,1553],[53,3,881],[43,3,1153.125],[15,3,1009.125]],67,254,270,266.15,75,88.5,246.4,220,6.59,
       [[111,28],[217,0],[270,28]],[[102,28],[144,0],[177,16],[183,0],[214.5,8],[270,28]],

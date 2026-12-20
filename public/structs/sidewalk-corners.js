@@ -30,10 +30,10 @@ export const reset = (b, ways, ch, T, h, hd, station) => {
   sections=verge?[]:null;
   B = b; TB = T; ht = h; cx0 = ch.tx * 500; cz0 = ch.tz * 500; S = new Map(); F = []; D = new Set(); XS = hd?.crossings?.length ? hd.crossings : null;
   (ways || []).forEach((r, wi) => {
-    if (r.c < 1 || r.c > 4 || r.b) return;
+    if (r.c < 1 || (r.c > 4 && !r.entrance) || r.b) return;
     const pad=MAX_REACH+13+r.w*.5;
     for (let i=1;i<r.pts.length;i++) {
-      const [x,z]=r.pts[i-1],[u,v]=r.pts[i],row=[x,z,u,v,r.w*.5,wi];
+      const [x,z]=r.pts[i-1],[u,v]=r.pts[i],row=[x,z,u,v,r.w*.5,wi,r.entrance];
       for (let a=Math.floor((min(x,u)-pad)/64);a<=Math.floor((max(x,u)+pad)/64);a++)
         for (let b=Math.floor((min(z,v)-pad)/64);b<=Math.floor((max(z,v)+pad)/64);b++) {
           const key=gridKey(a,b), group=S.get(key);
@@ -49,7 +49,7 @@ const cr = (ax, az, bx, bz) => ax * bz - az * bx;
 function corner(E, S) {
   const [d1x, d1z] = E.d, [m1x, m1z] = E.m, [kx, kz] = E.k;
   let best = null;
-  for (const [ax, az, bx, bz, hw, wi] of S) {
+  for (const [ax, az, bx, bz, hw, wi, entrance] of S) {
     if (wi === E.wi) continue;
     const ux0 = bx - ax, uz0 = bz - az, L = hypot(ux0, uz0);
     if (L < .5) continue;
@@ -60,18 +60,24 @@ function corner(E, S) {
     if (off < hw + .2) continue;
     const m2x = -uz * side, m2z = ux * side, lx = ax + m2x * hw, lz = az + m2z * hw;
     const t = cr(lx - kx, lz - kz, ux, uz) / X;
-    if (!(t > -.5 && t < MAX_REACH) || (best && t >= best.t)) continue;
+    if (!(t > -.5 && t < MAX_REACH)) continue;
+    const adjacent = best && wi >= 0 && wi === best.wi && abs(t - best.t) <= 1;
+    if (best && !adjacent && t >= best.t) continue;
     const K = [kx + d1x * t, kz + d1z * t], s = (K[0] - lx) * ux + (K[1] - lz) * uz;
     // along that road, toward the corner from its sidewalk side
     const d2 = m1x * ux + m1z * uz < 0 ? [ux, uz] : [-ux, -uz];
     if (d1x * m2x + d1z * m2z > -.2) continue;
-    const th = acos(max(-1, min(1, d1x * d2[0] + d1z * d2[1]))), tn = tan(th / 2), Rw = rOf(max(E.W, hw * 2));
+    const th = acos(max(-1, min(1, d1x * d2[0] + d1z * d2[1]))), tn = tan(th / 2), Rw = entrance ? 2.6 : rOf(max(E.W, hw * 2));
     const R = Rw * min(1, tn), Lt = R / tn;
     // the fillet's far tangent point must lie on this piece: a piece across the junction (the same street going on, maybe at
     // another width) also meets this kerb line but does not bound this corner
     const sT = s - Lt * (d2[0] * ux + d2[1] * uz);
     if (sT < -1 || sT > L + 1) continue;
-    best = { neighbour: wi === -1, t, K, d2, m2: [m2x, m2z], R, Lt, R0: R, Lt0: Lt, tn, wm: min(wOf(E.W), wOf(hw * 2)) };
+    // On a bend two adjacent segments may both reach this corner.
+    // Prefer the one containing the true tangent, then the nearer kerb.
+    const outside = max(0, -sT, sT - L);
+    if (adjacent && (outside > best.outside || outside === best.outside && t >= best.t)) continue;
+    best = { entrance, wi, outside, neighbour: wi === -1, t, K, d2, m2: [m2x, m2z], R, Lt, R0: R, Lt0: Lt, tn, wm: entrance ? 1.5 : min(wOf(E.W), wOf(hw * 2)) };
   }
   // Surveyed zebras end at the real kerb: the curve may not start before a zebra that lands on either kerb line
   if (best && XS) for (const row of XS) {
@@ -295,7 +301,7 @@ function trim(q, e, len) {
 }
 
 // kerb line path from the strip end to the middle of the fillet: [x, z, inward x, inward z, width, along]
-function half(E, { t, K, d2, m2, R, Lt, wm }) {
+function half(E, { t, K, d2, m2, R, Lt, wm, entrance }) {
   const [d1x, d1z] = E.d, [m1x, m1z] = E.m;
   const T1 = [K[0] - d1x * Lt, K[1] - d1z * Lt], T2 = [K[0] - d2[0] * Lt, K[1] - d2[1] * Lt];
   const cx = T1[0] + m1x * R, cz = T1[1] + m1z * R;
@@ -305,13 +311,16 @@ function half(E, { t, K, d2, m2, R, Lt, wm }) {
   if (da > PI) da -= 2 * PI; else if (da < -PI) da += 2 * PI;
   const P = [[...E.k, m1x, m1z]], straight = t - Lt > .3;
   if (straight) P.push([...T1, m1x, m1z]);
-  const n = max(1, ceil(abs(da) * R / 2 / STEP)), i0 = P.length - (straight ? 1 : 0);
+  // An access drive has no opposite sidewalk strip to draw the
+  // second half. Continue the curve all the way to its kerb.
+  if (!entrance) da /= 2;
+  const n = max(1, ceil(abs(da) * R / STEP)), i0 = P.length - (straight ? 1 : 0);
   for (let k = straight ? 1 : 0; k <= n; k++) {
-    const a = a1 + da / 2 * k / n, x = cx + cos(a) * R, z = cz + sin(a) * R;
+    const a = a1 + da * k / n, x = cx + cos(a) * R, z = cz + sin(a) * R;
     P.push([x, z, (cx - x) / R, (cz - z) / R]);
   }
   let s = 0;
-  const tot = max(0, t - Lt) + abs(da) / 2 * R;
+  const tot = max(0, t - Lt) + abs(da) * R;
   const g = P.map((p, i) => {
     if (i) s += hypot(p[0] - P[i - 1][0], p[1] - P[i - 1][1]);
     return [...p, E.w + (wm - E.w) * min(1, s / (tot || 1)), s];

@@ -335,6 +335,8 @@ To replace the runtime packs, use `--write` in place of both `--check` flags in 
 
 회전 차로가 열리는 비대칭 구간에서는 도로 폭의 중간과 B2 501을 따로 계산합니다. 양쪽에서 같은 선을 기록했으면 하나만 남기고, 합류점에서 갈라지는 두 줄은 보존합니다. B2 503과 506의 방향과 높이를 인접한 A2와 대조합니다. 정지선, 횡단보도, 과속방지턱에서 선을 자르되 점선의 간격은 이어집니다. 선 폭 16cm와 점선의 칠한 길이 3m, 빈 길이 5m는 추정값입니다. 도로와 조사 자료를 확인한 후 `scripts/fit-median-routes.mjs`의 `--write`로 `data/roads/saemunan-lines.json`을 만들고 `node scripts/build-station-paint.mjs --write`로 반영합니다. 구간 전체를 같은 도로 면에 놓을 수 없으면 기본 차선을 유지합니다.
 
+같은 명령이 `data/roads/saemunan-entrances.json`에 여섯 진입부의 횡단보도 위치도 기록합니다. B3 5321과 533의 중심, 방향과 폭을 차도에 맞춥니다. 동쪽 한 쌍은 폭이 서로 달라 양쪽 544 경사로의 위치도 확인합니다. 누락된 짧은 입구는 A2 015와 081이 같은 노드에서 끝나고 082가 반대쪽에서 출발하는 범위까지 복원했습니다. 차도 폭과 굽은 구간의 연결, 끝부분 여유 30cm는 추정값입니다. 해당 도로의 경로와 폭이 맞으면 정밀도로 파일이 늦게 도착해도 입구를 보도로 막지 않습니다.
+
 형상을 다시 만들 때는 같은 명령의 `--write`로 적용하고 `node scripts/build-station-paint.mjs --write`, `node scripts/build-road-paint.mjs --write`를 차례로 실행합니다. `node tests/road-paint.mjs`로 굽은 구간의 노면, 중앙선 두 줄과 버스전용차로 양쪽 선을 1m 간격으로 검사합니다.
 
 사당역 고가도로와 한강대교 양안은 [저장한 차로 단면](../data/roads/approach-sections.json)을 씁니다. A2의 진행 방향과 연결 노드를 따라 20m마다 차로 위치를 읽고, 사당역 아래의 회전 동선은 4m 간격으로 읽습니다. 한강대교 본선 아래로 강변북로와 올림픽대로가 지나갑니다. 원효대교 쪽 진입로는 강변북로를 위로 건넌 뒤 다섯 차로 중 1차로가 됩니다. 이촌동에서는 분기 차로와 직진 차로를 따로 잇습니다. 상대 높이는 참고값입니다. 상판 두께, 절대 표고, 갓길 폭과 접속 경사는 게임 지형에 맞춘 추정입니다.
@@ -362,6 +364,8 @@ Check the Saemunan-ro bend between Seoul Museum of History and the Salvation Arm
 At Salvation Army Hall, the north and south arms follow the outer A2 lanes and B2 530 stop markings surveyed in 2024. Widths and transitions beyond the survey are estimates. Keep the inner junction pads until both the northern B3 533 crossing and the southern city crossing 51281 land on the pavement. Esri Wayback imagery served only as a visual check of the layout.
 
 On the asymmetric approach, keep the pavement midpoint independent of the B2 501 while the turn pocket opens. Collapse duplicate observations of the same stripe. Retain both traces that diverge at the tip. Check B2 503 and 506 against the adjacent A2 directions and elevations. Clip around stops, crossings and humps while keeping dash phase. The 16 cm stroke and 3 m painted, 5 m unpainted pattern are estimates. After inspecting the road and survey, use `--write` on `scripts/fit-median-routes.mjs` to generate `data/roads/saemunan-lines.json`, then run `node scripts/build-station-paint.mjs --write`. If the complete set cannot fit on the matched road surface, retain the default paint.
+
+The same commands store six entrances in `data/roads/saemunan-entrances.json`. Fit B3 5321 and 533 centres, axes and widths to the pavement. The eastern pair has unequal widths, so check both outer 544 ramps as well. For the missing short approach, A2 015 and 081 end at the same node with 082 starting on the opposite side. Road widths, interpolated bends and a 30 cm margin past the endpoints are estimates. If the road path and width match, keep the entrance open even when a survey pack loads late.
 
 To regenerate, run the same command with `--write`, then `node scripts/build-station-paint.mjs --write` and `node scripts/build-road-paint.mjs --write`. Run `node tests/road-paint.mjs` to probe the surface, both yellow stripes and both bus boundaries at 1 m intervals.
 

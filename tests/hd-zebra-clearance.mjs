@@ -646,6 +646,28 @@ console.log('[PASS] Sadang opposing approaches share the same zebra phase');
   const stale=await near(-1,-1,{...data,lanes});
   assert.equal(solid(stale,-472.89,-445),undefined,'changed survey');
   assert.ok(sample(stale,-476,-445).clearance<0,'restore procedural paint');
+  // Eight B3 bands at six side entrances. A walking axis under the
+  // sidewalk is insufficient. Sample the uppermost face, including
+  // the outer two quarters of the transverse section.
+  for(const [x,z,u,v,w,h] of [
+    [-474.91,-560.95,1,.017,2.6,.98],[-460.98,-567.7,1,0,4.2,1.39],
+    [-457.8,-567.7,1,0,4.2,1.39],[-461.41,-616.4,1,0,2.6,1.52],
+    [-475.91,-638.09,-.975,.221,4.25,1.09],[-460.48,-691.8,1,0,4.4,1.25],
+    [-479.51,-731.2,1,0,5.2,1.43],[-476.25,-731.2,1,0,5.2,1.43]
+  ])for(const f of [-.85,0,.85])for(const g of [-.7,0,.7]) {
+    const band=top(north,x+v*w*f+u*h*g,z-u*w*f+v*h*g);
+    assert.equal(band?.code,2,'unobstructed side crossing '+[x,z,f,g]);
+    assert.ok(Math.abs(band.hw-w)<.01);
+  }
+  // Preserve the opposite kerb, including with a cold HD cache.
+  const plain=await near(-1,-2,{});
+  for(const m of [north,plain]) {
+    for(const [x,z] of [[-473.5,-692],[-460.4,-731.4],[-462,-638.2],[-474.7,-616.4]])
+      assert.equal(top(m,x,z)?.code,1,'opposite pavement '+[x,z]);
+    assert.notEqual(top(m,-461.4,-616.4)?.code,1,'entrance');
+    for(const [x,z] of [[-463,-561],[-474,-644],[-461.91,-573]])
+      assert.ok(top(m,x,z),'gap inside kerb '+[x,z]);
+  }
   // The Saemunan-ro approach in the southern tile continues 59 m
   // past its boundary. Only its pavement carries the raised pair.
   for(const [x,z] of [[-469.36,-550.22],[-469.09,-553.41]]) {

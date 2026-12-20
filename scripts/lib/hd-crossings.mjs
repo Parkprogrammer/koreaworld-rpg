@@ -31,6 +31,20 @@ function rectangle(path,date) {
   if(box && abs(area)>=1.64*best && box.w>200 && box.w<3200 && hi-lo<60+.22*box.w)return box;
 }
 
+// The local reader expands the original centimetre deltas to metres.
+// Use the same bounds and fill test as the nationwide pack.
+export function crossingBox(points) {
+  let x=0,z=0,h=0;
+  const path=[];
+  for(const [a,b,y] of points) {
+    const X=Math.round(100*a),Z=Math.round(100*b),H=Math.round(100*y);
+    path.push(X-x,Z-z,H-h);
+    x=X;z=Z;h=H;
+  }
+  const q=rectangle(path);
+  if(q)return [q.x/100,q.z/100,q.u,q.v,q.w/100,q.h/100];
+}
+
 const cell=(x,z)=>floor(x/1200)*1e6+floor(z/1200);
 export function surveyCrossings(scan) {
   const bikes=[],raised=[],walks=new Map();

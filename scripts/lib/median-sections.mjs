@@ -7,9 +7,9 @@ import { python } from './python.mjs';
 const ref='657649b55caa501460f009686f20dc0753d8617b';
 const {abs,hypot}=Math;
 
-export function survey(x,z,radius,root) {
+export function survey(x,z,radius,root,layers='A2,B2') {
   const args=['scripts/hd-survey.py',...root?['--root',root]:['--ref',ref],
-    '--world',x,z,'--radius',radius,'--layers','A2,B2','--format','game'];
+    '--world',x,z,'--radius',radius,'--layers',layers,'--format','game'];
   const {features}=JSON.parse(execFileSync(python,args.map(String),{
     encoding:'utf8',maxBuffer:16<<20,env:{...process.env,PYTHONUTF8:'1'}}));
   function line(id) {
