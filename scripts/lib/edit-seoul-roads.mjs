@@ -94,7 +94,7 @@ export function editSeoulRoads() {
     }
     else if(roadSig(map.mapRoads.slice(0,n))!==sig)throw Error('Existing map geometry changed');
     if(n!==map.mapRoads.length) {
-      Object.assign(bus,busLaneRoads(map.mapRoads,read('../data/roads/seoul-bus-lanes-oa22396.bin'),map.mapOW));
+      Object.assign(bus,busLaneRoads(map.mapRoads,read('../data/roads/seoul-bus-lanes-oa22396.bin'),map.mapOW,map.mapW));
       speed.n=map.mapRoads.length;
       speed.sig=lanes.sig=bus.sig;
     }
