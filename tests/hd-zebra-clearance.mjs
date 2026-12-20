@@ -55,6 +55,31 @@ function mesh(...strips) {
     detail:Float32Array.from(detail),idx:Uint32Array.from(idx),norm:new Float32Array(pos.length)};
 }
 const zebra=[0,0,0,1,7,1.2];
+// Project the complete undivided street or keep its original painted
+// surface. Sampling either a deck or a second ribbon is not a valid fit.
+{
+  const m=mesh({}),end=m.detail.length;
+  const paths=[[111,2,-9,2,9],[212,-1,-9,-1,9]];
+  const undivided={start:0,end,paths};
+  applyHdPaint(m,{undivided,crossings:[zebra]});
+  for(const x of [-1,2]) {
+    assert.equal(sample(m,x,1.22,d=>d===3 || d===4),undefined);
+    for(const z of [-1.36,1.36]) {
+      const stripe=sample(m,x,z,d=>d===3 || d===4);
+      assert.equal(stripe.code,x===2?3:4);
+      assert.ok(Math.abs(stripe.v-(z+9))<.001,'preserve dash phase across the crossing');
+    }
+  }
+  for(const [road,list] of [
+    [mesh({},{offset:13}),[paths[0],[212,9,-9,9,9]]],
+    [mesh({},{deck:true}),paths],
+    [mesh({}),Array(500).fill(paths[0])]
+  ]) {
+    const original=structuredClone(road);
+    applyHdPaint(road,{undivided:{start:0,end,paths:list}});
+    assert.deepEqual(road,original,'a rejected trace must leave no lane mask or partial stripe');
+  }
+}
 // 534 is painted beside its matching pedestrian polygon. It must not
 // create a second pedestrian axis, cover a stop or bridge a missing lane.
 {
@@ -600,6 +625,27 @@ console.log('[PASS] Sadang opposing approaches share the same zebra phase');
 {
   const north=await near(-1,-2),south=await near(-1,-1);
   const top=(m,x,z)=>sample(m,x,z,()=>true);
+  // The turning lane starts on a single yellow that forks into
+  // a pair. Its white divider must leave room at the tip of the fork.
+  const solid=(m,x,z)=>sample(m,x,z,d=>d===3)?.ink;
+  for(const [m,x,z] of [[south,-473.55,-480.5],[south,-472.89,-445],
+      [south,-472.58,-445],[south,-470.35,-525],[north,-466.54,-594],
+      [north,-465.79,-788],[north,-465.41,-788]]) {
+    assert.ok(Math.abs(solid(m,x,z)-.03)<.001,'yellow trace at '+[x,z]);
+    assert.ok(sample(m,x,z).clearance>=0,'no centre paint underneath');
+  }
+  assert.equal(solid(south,-472.735,-445),undefined,'keep the gap between yellow strokes');
+  assert.equal(sample(south,-474.39,-467.14,d=>d===4),undefined);
+  assert.equal(sample(south,-474.55,-465,d=>d===4)?.code,4);
+  for(const x of [-479.29,-476.28])assert.ok(solid(south,x,-431)>.6,'solid before stop');
+  assert.equal(solid(north,-466,-661),undefined,'speed hump');
+  assert.equal(solid(north,-465,-824.5),undefined,'zebra');
+  const data=await hdChunk({tx:-1,tz:-1});
+  const lanes=data.lanes.filter(([x,z])=>Math.hypot(x+474.4,z+467.2)>.1);
+  assert.ok(lanes.length<data.lanes.length);
+  const stale=await near(-1,-1,{...data,lanes});
+  assert.equal(solid(stale,-472.89,-445),undefined,'changed survey');
+  assert.ok(sample(stale,-476,-445).clearance<0,'restore procedural paint');
   // The Saemunan-ro approach in the southern tile continues 59 m
   // past its boundary. Only its pavement carries the raised pair.
   for(const [x,z] of [[-469.36,-550.22],[-469.09,-553.41]]) {

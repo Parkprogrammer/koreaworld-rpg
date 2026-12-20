@@ -164,6 +164,9 @@ export function forkEdges(hd,ch) {
   let extra;
   const arms=new Map();
   function add(P,r,base) {
+    if(measured && !r.f && r.c===4 && !r.beforeClip && !r.paintPath && r.w>7 && r.w<16 &&
+        measured[1]===paintKey(r.c,r.w,r.f,r.pts))
+      marks.undivided={start:base,end:base+P.length*3,paths:measured.slice(2)};
     if(rows && (fit ? r.f===2 && !r.beforeClip : r.c===1 || r.c===4))
       rows.set(paintKey(r.c,r.w,r.f,r.pts),[base,P.length]);
     if (!r.o || !r.c || r.c>2 || r.u || r.v || r.b || r.t || r.beforeClip || r.w<=7 || r.w>=12.9) return;
@@ -220,6 +223,8 @@ export function forkEdges(hd,ch) {
     marks={...(marks||hd),station};
     if(station.works)samseong(marks,station.works);
   }
+  const laneSet=marks?.station?.undivided;
+  const measured=laneSet && stripeSignature(ch,hd,laneSet.slice(2))===laneSet[0] && laneSet;
   const streets=ch && SIDE_STREETS[ch.tx+','+ch.tz];
   if(streets && hd?.survey?.medians?.length && streetSignature(ch,hd)===streets[0])
     marks={...(marks||hd),streets:streets.slice(1)};
@@ -317,6 +322,20 @@ function geometrySignature(ch,layers,walks=false) {
 }
 export function medianSignature(ch,hd) {
   return geometrySignature(ch,[hd.stops,hd.crossings,hd.bumps,hd.lanes]);
+}
+// A change to one corridor must not revoke an independent set of
+// stripes on a different street in the same tile. Include the road
+// shape, crossing and bump masks, and every lane reaching the approach.
+export function stripeSignature(ch,hd,paths) {
+  let l=Infinity,r=-Infinity,t=Infinity,b=-Infinity;
+  for(const row of paths)for(let i=1;i<row.length;i+=2) {
+    const x=row[i],z=row[i+1];
+    l=Math.min(l,x-6);r=Math.max(r,x+6);
+    t=Math.min(t,z-6);b=Math.max(b,z+6);
+  }
+  const lanes=hd.lanes?.filter(row=>row && Math.max(row[0],row[2])>=l &&
+    Math.min(row[0],row[2])<=r && Math.max(row[1],row[3])>=t && Math.min(row[1],row[3])<=b);
+  return geometrySignature(ch,[hd.stops,hd.crossings,hd.bumps,lanes],true);
 }
 // Do not discard measured walking routes because a distant lane style
 // has changed. Stops and crossing shapes are part of the fit. The two

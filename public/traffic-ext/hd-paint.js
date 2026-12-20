@@ -302,7 +302,7 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
   const stats = { stops: 0, crossings: 0, bumps: 0, lanes: 0, replaced: 0 };
   const raised=hd?.survey?.raised;
   if (!hd || !road?.idx?.length || !road.detail ||
-      !(raised?.length || hd.lanes?.length || hd.crossings?.length || hd.bumps?.length || hd.stops?.length || hd.guides?.length || hd.gores?.length || hd.station?.walks || hd.station?.edges || hd.streets?.length || hd.survey?.paths?.length)) return stats;
+      !(hd.undivided || raised?.length || hd.lanes?.length || hd.crossings?.length || hd.bumps?.length || hd.stops?.length || hd.guides?.length || hd.gores?.length || hd.station?.walks || hd.station?.edges || hd.streets?.length || hd.survey?.paths?.length)) return stats;
   const {edges,perimeters,duplicates}=hd.station||{};
   let {walks,sides}=hd.station||{};
   // An existing B3 band carries only its centre. Append a full fitted
@@ -332,7 +332,7 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
         grid.set(cell(tx,tz), null);
     }
   }
-  for(const path of hd.survey?.paths||[])for(let i=3;i<path.length;i+=2) {
+  for(const paths of [hd.survey?.paths,hd.undivided?.paths])for(const path of paths||[])for(let i=3;i<path.length;i+=2) {
     const x=path[i-2],z=path[i-1],X=path[i],Z=path[i+1];
     if(!(hypot(X-x,Z-z)<=131))continue;
     for(let a=floor((min(x,X)-.15)/16);a<=floor((max(x,X)+.15)/16);a++)
@@ -832,6 +832,7 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
   // Phase is measured over the complete survey, even where a parallel
   // section is drawn directly by the asphalt material.
   const {phase:dash,stretch}=dashPhases(hd.phaseRows || hd.lanes);
+  let projected;
   for (const key of ['crossings','bumps','stops','lanes']) {
     if(key==='bumps' && (hd.station || walks)) {
       if(walks)stationWalks();
@@ -849,8 +850,8 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
     if(key==='bumps' && raised?.length)raisedStrips(hd,bands,reserved,raisedWalks);
     // Dense intersections must keep their measured guidance even when
     // the remaining lane overlays would exhaust the tile budget.
-    if(key==='lanes' && (hd.guides?.length || hd.gores?.length || hd.survey?.paths?.length))
-      junctionPaint(hd,road,out,{grid,cell,deckStart,bridges,pads,remove,stats,limit:LIMIT,unplaced,clearPads,bands});
+    if(key==='lanes' && (hd.undivided || hd.guides?.length || hd.gores?.length || hd.survey?.paths?.length))
+      projected=junctionPaint(hd,road,out,{grid,cell,deckStart,bridges,pads,remove,stats,limit:LIMIT,unplaced,clearPads,bands});
     const rows = hd[key];
     if (!rows) continue;
     seen.clear();
@@ -859,7 +860,7 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
       if (!row || row.length<4) continue;
       const [a,b,u,v,w,h] = row;
       if (key==='lanes') {
-        if (dash[i]<0) continue;
+        if (dash[i]<0 || projected?.has(row)) continue;
       } else {
         const sig=key==='stops' ? lineKey(a,b,u,v,w,h) : [a,b,abs(u),abs(v),w,h].join(',');
         if (seen.has(sig)) continue;

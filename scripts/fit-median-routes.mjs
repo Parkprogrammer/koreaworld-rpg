@@ -1,6 +1,6 @@
 // Offline geometry. Regenerate road paint after moving the shared knots.
 import {paintKey} from '../public/traffic-ext/paint-key.js';
-import {sideStreet} from './lib/street-sections.mjs';
+import {sideStreet,lanePaths} from './lib/street-sections.mjs';
 import fs from 'node:fs';
 import {busLaneCoverage,decodeBusLanes,enoughLane} from './lib/seoul-bus-lanes.mjs';
 import {RFLAG_BUSLANE,RFLAG_CURBBUS,RFLAG_ONEWAY} from '../src/chunk-decode.js';
@@ -65,7 +65,8 @@ function road(tx,c,x,X) {
   return found[0];
 }
 
-const fitSide=sideStreet(survey(-475,-607,267,root));
+const source=survey(-475,-607,267,root);
+const fitSide=sideStreet(source);
 const {north:N,south:S}=fitSide;
 const a=road(-2,1,-633.2,-518),b=tile(-1,-1).roads[2],c=tile(-1,-1).roads[25];
 const d=tile(-2,-1).roads[57],e=tile(-1,-1).roads[22];
@@ -124,4 +125,20 @@ for(const [x,ty]of [[-533.3,5],[-609.9,7],[-417.5,5],[-365.1,7]]) {
 // All four routes meet at the two ends of the same connector.
 assert.deepEqual(map.mapRoads[70].slice(-2),map.mapRoads[74].slice(2,4));
 assert.deepEqual(map.mapRoads[73].slice(-2),map.mapRoads[71].slice(2,4));
+// A pair of 501s sometimes describes the same physical line twice.
+// Use one when both agree to within a stripe and keep the two where
+// the lines visibly separate. A2 012 is the auxiliary turning lane.
+const turn=source.line('A2239I032012');
+assert.equal(+turn.p.laneno,91);
+const details=[
+  [lower[0],[[154,145,'B2248H006553'],[144],[152,177],[153],[155],[156],[127],[130],[129],
+    [146],[128,182]]],
+  [upper[5],[[114,179],[111,112],[98],[94],[95],[96,188],[97],[92],[91],
+    [72],[76,217,192],[74],[75],[77],[78],[115,178],[99],[93,189]]]
+].map(([r,ids])=>[paintKey(r.c,r.w,r.flags,r.pts),...lanePaths(source,ids)]);
+assert.deepEqual(details.map(a=>a.length-1),[9,15],'merged or missing B2 stripe');
+const file=new URL('../data/roads/saemunan-lines.json',import.meta.url);
+const packed='[\n'+details.map(([k,...lines])=>'  ['+k+',\n    '+lines.map(p=>JSON.stringify(p)).join(',\n    ')+']').join(',\n')+'\n]\n';
+if(!write)assert.equal(fs.readFileSync(file,'utf8'),packed,'rebuild asymmetric lane paths');
 save(write,{before,maxMove:8,ids:changed});
+if(write)fs.writeFileSync(file,packed);

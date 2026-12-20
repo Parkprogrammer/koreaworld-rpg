@@ -3,6 +3,47 @@
 // the whole curve even when a crossing or missing pavement interrupts it.
 const {abs,ceil,hypot,max,min}=Math;
 
+// Retain bends and changes of grade within a small fraction of a stripe.
+// Adjacent sections share vertices. Heights follow the road surface.
+export function simplifyStroke(points) {
+  const kept=[points[0]];
+  for(let i=1;i<points.length;) {
+    const a=kept.at(-1);
+    let j=i;
+    extend:while(j+1<points.length && points[j+1].s-a.s<=5) {
+      const b=points[j+1];
+      for(let k=i;k<=j;k++) {
+        const p=points[k],f=(p.s-a.s)/(b.s-a.s);
+        if(abs(p.y-a.y-f*(b.y-a.y))>.009 ||
+           hypot(p.x-a.x-f*(b.x-a.x),p.z-a.z-f*(b.z-a.z))>.023)break extend;
+      }
+      j++;
+    }
+    kept.push(points[j]);
+    i=j+1;
+  }
+  return kept;
+}
+
+const white=[.67,.66,.62],blue=[.055,.28,.65];
+export function paintStroke(out,base,kept,width,code,rgb=white,guide) {
+  for(let i=0;i<kept.length;i++) {
+    const {x,y,z,s}=kept[i],a=kept[max(i-1,0)],b=kept[min(i+1,kept.length-1)];
+    const scale=width/max(.01,hypot(b.x-a.x,b.z-a.z)),dx=(b.z-a.z)*scale,dz=(a.x-b.x)*scale;
+    const n=base+out.detail.length;
+    out.pos.push(x-dx,y,z-dz,x+dx,y,z+dz);
+    out.norm.push(0,1,0,0,1,0);
+    out.col.push(...rgb,...rgb);
+    out.detail.push(code,code);
+    if(guide)out.uv.push(2,s*4,3,s*4);
+    else out.uv.push(-width,s,width,s);
+    if(i) {
+      out.idx.push(n-2,n,n-1,n-1,n,n+1);
+      if(guide)guide.segments.push([a.x,a.z,x,z,rgb===blue,guide.path]);
+    }
+  }
+}
+
 export function guideCurves(hd,out,base,limit,surface,occupied,busLanes) {
   const segments=[],bay=hd.station?.turn;
   function along(x,z,ux,uz,[a,b,A,B],d) {
@@ -11,43 +52,12 @@ export function guideCurves(hd,out,base,limit,surface,occupied,busLanes) {
     const t=((x-a)*dx+(z-b)*dz)/l;
     return t>=-d && t<=l+d && abs((x-a)*dz-(z-b)*dx)<l*d;
   }
-  // Keep bends, split at changes of grade. Adjacent sections share one
-  // pair of vertices. This leaves room for the other paint in dense tiles.
   function emit(points,path) {
     const bus=path[0]===1;
     if(points.length<2 || points.at(-1).s-points[0].s<.35)return;
-    const kept=[points[0]];
-    for(let i=1;i<points.length;) {
-      const a=kept.at(-1);
-      let j=i;
-      extend:while(j+1<points.length && points[j+1].s-a.s<=5) {
-        const b=points[j+1];
-        for(let k=i;k<=j;k++) {
-          const p=points[k],f=(p.s-a.s)/(b.s-a.s);
-          if(abs(p.y-a.y-f*(b.y-a.y))>.009 ||
-             hypot(p.x-a.x-f*(b.x-a.x),p.z-a.z-f*(b.z-a.z))>.023)break extend;
-        }
-        j++;
-      }
-      kept.push(points[j]);
-      i=j+1;
-    }
+    const kept=simplifyStroke(points);
     if(out.detail.length+kept.length*2>limit)return;
-    for(let i=0;i<kept.length;i++) {
-      const {x,y,z,s}=kept[i],a=kept[max(i-1,0)],b=kept[min(i+1,kept.length-1)];
-      const scale=.1/max(.01,hypot(b.x-a.x,b.z-a.z)),dx=(b.z-a.z)*scale,dz=(a.x-b.x)*scale;
-      const n=base+out.detail.length;
-      out.pos.push(x-dx,y,z-dz,x+dx,y,z+dz);
-      out.norm.push(0,1,0,0,1,0);
-      if(bus)out.col.push(.055,.28,.65,.055,.28,.65);
-      else out.col.push(.67,.66,.62,.67,.66,.62);
-      out.detail.push(4,4);
-      out.uv.push(2,s*4,3,s*4);
-      if(i) {
-        out.idx.push(n-2,n,n-1,n-1,n,n+1);
-        segments.push([a.x,a.z,x,z,bus,path]);
-      }
-    }
+    paintStroke(out,base,kept,.1,4,bus?blue:white,{segments,path});
   }
   for(const path of hd.survey.paths) {
     const bus=path[0]===1;

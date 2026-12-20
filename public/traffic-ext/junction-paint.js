@@ -2,6 +2,7 @@
 // The coordinates are surveyed. Width, dash length and spacing are estimates.
 // Work on the same triangle grid as the national road markings.
 import {corners,noses} from './traffic-islands.js';
+import {streetLines} from './street-lines.js';
 import {guideCurves} from './guide-curves.js';
 const {abs, floor, hypot, max, min}=Math;
 
@@ -47,7 +48,7 @@ function boxes(rows,verified,emit) {
   }
 }
 
-export function junctionPaint(hd,{pos:p,detail,uv},out,{grid,cell,deckStart,bridges,pads,remove,stats,limit,unplaced,clearPads,bands}) {
+export function junctionPaint(hd,{pos:p,detail,uv,col},out,{grid,cell,deckStart,bridges,pads,remove,stats,limit,unplaced,clearPads,bands}) {
   const guides=hd.guides||[];
   const stops=(hd.stops || []).filter(Boolean).map(edge);
   const boundaries=[],verified=new Set();
@@ -85,7 +86,7 @@ export function junctionPaint(hd,{pos:p,detail,uv},out,{grid,cell,deckStart,brid
   // Sample the top of overlapping ground ribbons. Unlike a clipped long
   // stripe, an individual dash can cross several arms of the junction.
   // Reject the sample if there is also a deck, or no supporting triangle.
-  function surface(x,z,allowHighway=false,ground=false) {
+  function surface(x,z,allowHighway=false,ground=false,street) {
     // Han bridges are separate meshes and their ramps can be within
     // centimetres of the land. The triangle grid cannot disambiguate them.
     if(ground && nearDeck(x,z,.25))return null;
@@ -107,6 +108,10 @@ export function junctionPaint(hd,{pos:p,detail,uv},out,{grid,cell,deckStart,brid
         if(!ground)return null;
         deck=min(deck,h);
         continue;
+      }
+      if(street) {
+        const i=t.source?.a??t.a;
+        if(i<street.start || i>=street.end)continue;
       }
       y=max(y,h);
     }
@@ -224,4 +229,6 @@ export function junctionPaint(hd,{pos:p,detail,uv},out,{grid,cell,deckStart,brid
       out.idx.push(i,i+2,i+1,i+1,i+2,i+3);
     }
   }
+  if(hd.undivided)
+    return streetLines(hd,detail,col,out,limit,(x,z)=>surface(x,z,false,false,hd.undivided),avoid,bands);
 }
