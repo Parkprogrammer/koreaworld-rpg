@@ -359,7 +359,7 @@ export function createOnline(g) {
   function renderPanel() {
     if (panel.hidden) return;
     const on = state === 'online';
-    title.textContent = on ? (CHANNELS.includes(roomKey) ? `함께하기 · 채널 ${CHANNELS.indexOf(roomKey) + 1}` : '함께하기 · 친구 채널') : state === 'connecting' ? '🌐 연결 중' : '🌐 함께하기 (꺼짐)';
+    title.textContent = on ? (CHANNELS.includes(roomKey) ? `함께하기, 채널 ${CHANNELS.indexOf(roomKey) + 1}` : '함께하기, 친구 채널') : state === 'connecting' ? '🌐 연결 중' : '🌐 함께하기 (꺼짐)';
     info.textContent = on ? `지금 ${peers.size + 1}명이 같은 서울에 있어요.` : state === 'connecting' ? '서버에 붙는 중이에요.' : '버튼을 누르면 바로 다시 들어갑니다.';
     if (D.activeElement !== nameIn) nameIn.value = myName || PP().get().name || '';
     chatB.disabled = inviteB.disabled = !on;
