@@ -13,8 +13,9 @@ import { indoorVisit } from './indoor.mjs';
 import { openGame, localOnly } from './session.mjs';
 import { replayAll, compareShifts } from './replay.mjs';
 
-const { values: { pack, capture } } = parseArgs({ options: { pack: { type: 'string' }, capture: { type: 'string' } } });
-const { url, close } = await openGame(pack);
+const { values: { pack, capture, source } } = parseArgs({ options: { pack: { type: 'string' }, capture: { type: 'string' }, source: { type: 'boolean' } } });
+if (source && pack) throw Error('Choose the current source or a game pack');
+const { url, close } = source ? await (await import('./source.mjs')).openSource() : await openGame(pack);
 let browser;
 try {
   browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined,
@@ -274,5 +275,5 @@ try {
   assert.deepEqual(external, []);
   assert.deepEqual([...missed], []);
 } finally {
-  try { await browser?.close(); } finally { close(); }
+  try { await browser?.close(); } finally { await close(); }
 }

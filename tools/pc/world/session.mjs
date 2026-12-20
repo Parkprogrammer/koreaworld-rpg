@@ -4,6 +4,14 @@ import { fileURLToPath } from 'node:url';
 import { createInterface } from 'node:readline';
 import { python } from '../../../scripts/lib/python.mjs';
 
+// Interactive development always follows the checkout. Archived releases
+// are explicit so a leftover World.zip can never shadow a source edit.
+export async function playGame({pack,built}={}) {
+  if (pack!==undefined && built) throw Error('Choose --built or --pack');
+  if (pack!==undefined || built) return openGame(pack);
+  return (await import('./source.mjs')).openSource();
+}
+
 // Share a read-only archive on loopback. Never reuse another app's port.
 export async function openGame(pack) {
   const runner = fileURLToPath(new URL('./play.py', import.meta.url));

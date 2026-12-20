@@ -10,7 +10,9 @@ import { noteAdvance,paidIv } from '../../../public/npc/life-pay.js';
 import { logSpend } from '../../../public/lib/spend-log.js';
 import { ACTIVE,RESUME,QUEST,sampleStorage } from '../life-state.mjs';
 import { regions,residents } from './nation.mjs';
-import { openGame } from './session.mjs';
+import { playGame } from './session.mjs';
+
+const local=()=>playGame({pack:process.env.KOOP_TEST_PACK,built:process.argv.includes('--built')});
 import { launchLocal } from './checkpoint.mjs';
 import { openSlot } from './slots.mjs';
 import { JOURNEY } from './progress.mjs';
@@ -46,7 +48,7 @@ async function closeTab(page) {
 }
 
 async function visit(slot,byTab) {
-  const server=await openGame();
+  const server=await local();
   let page;
   try {
     const session=await launchLocal(browser,server.url,slot,
@@ -117,11 +119,11 @@ async function visit(slot,byTab) {
     console.log('After pagehide',delta.h,Math.round(Math.hypot((delta.lat-lat)*111000,(delta.lon-lon)*91000)),'m');
   } finally {
     await page?.context().close();
-    server.close();
+    await server.close();
   }
 }
 async function refusePartialSnapshot(slot) {
-  const server=await openGame(process.env.KOOP_TEST_PACK);
+  const server=await local();
   const before=slot.revision;
   let page;
   try {
@@ -141,7 +143,7 @@ async function refusePartialSnapshot(slot) {
     console.log('[PASS] A cancelled flush leaves the previous slot intact');
   } finally {
     await page?.context().close();
-    server.close();
+    await server.close();
   }
 }
 

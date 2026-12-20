@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
 import { parseArgs } from 'node:util';
 import { setTimeout as delay } from 'node:timers/promises';
-import { openGame } from './session.mjs';
+import { playGame } from './session.mjs';
 import { launchLocal } from './checkpoint.mjs';
 import { openSlot } from './slots.mjs';
 import { worldFrame } from './frame.mjs';
@@ -140,7 +140,7 @@ export function connect(page, folder, queue) {
 }
 
 async function run() {
-  const { values: { pack, editor, radius, web, slot } } = parseArgs({ options: { pack: { type:'string' },
+  const { values: { pack, built, editor, radius, web, slot } } = parseArgs({ options: { pack: { type:'string' }, built:{type:'boolean'},
     web:{type:'boolean'},slot:{type:'string'},
     editor: { type:'string' }, radius: { type:'string', default:'1' } } });
   if (web && editor) throw Error('Choose web or the Unreal link');
@@ -149,7 +149,7 @@ async function run() {
   if (editor && (!/^UnrealEditor(\.exe)?$/.test(basename(editor)) || !statSync(editor).isFile()))
     throw Error('Pass the path to UnrealEditor');
   const save=slot===undefined ? undefined : await openSlot(slot);
-  const { url,close } = await openGame(pack);
+  const { url,close } = await playGame({pack,built});
   const folder = mkdtempSync(join(tmpdir(), 'KO-OP-'));
   const regions = join(folder,'Regions');
   mkdirSync(regions);
@@ -193,7 +193,7 @@ async function run() {
     try { await session?.finish(); }
     catch (error) { saveError=error; }
     await browser?.close().catch(() => {});
-    close();
+    await close();
     await queue.stop().catch(() => {});
     rmSync(folder, { recursive: true, force: true, maxRetries: 3 });
     if (saveError) throw saveError;
