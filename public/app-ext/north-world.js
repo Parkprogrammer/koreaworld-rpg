@@ -788,7 +788,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
   },'north-fair.js','fair-stall','exhibition',9,17.5,true);
   const coach=streetFigure('hamhungRail',p=>{
     const a=p.angle*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
-    return [p.x-3.15*c-26.2*s,p.z-3.15*s+26.2*c];
+    return [p.x-1.65*c-26.2*s,p.z-1.65*s+26.2*c];
   },'north-forecourt.js','hamhung-pair','forecourt',7,18.5,true);
   const garden=streetFigure('mansuFountainPark',p=>{
     const a=p.angle*Math.PI/180,c=Math.cos(a),s=Math.sin(a);

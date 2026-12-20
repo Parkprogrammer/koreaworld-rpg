@@ -1307,7 +1307,7 @@ for(const p of heritage) {
       local.update(pos,new Map(),collider);
     }
     const group=scene.getObjectByName(name);
-    const [gx,gz]=world(p,-3.15,26.2);
+    const [gx,gz]=world(p,-1.65,26.2);
     assert(group?.visible&&requests.includes('north/hamhung-pair.bin'));
     assert(Math.hypot(group.position.x-gx,group.position.z-gz)<.001);
     const apron=await streetSampler(w,manifest,[[gx,gz]],local);
@@ -1318,7 +1318,7 @@ for(const p of heritage) {
       const test=new ChunkCollider();
       test.addExtra(boxes);
       for(const [u,v] of [[-.54,.158],[.114,-.448],[-1.395,-.135]]){
-        const [x,z]=world(p,-3.15+u,26.2+v);
+        const [x,z]=world(p,-1.65+u,26.2+v);
         assert.equal(!!test.push({x,z},.18,h+.55),on);
       }
     }
@@ -1328,7 +1328,7 @@ for(const p of heritage) {
     assert(!group.visible);
     occupied(false);
     for(let i=-35;i<=22;i++)for(let j=-15;j<=11;j++){
-      const [u,v]=world(p,-3.15+i*.05,26.2+j*.05);
+      const [u,v]=world(p,-1.65+i*.05,26.2+j*.05);
       assert(Math.abs(apron.surfaceAt(u,v)-h)<.02,'Uneven station paving');
       assert.notEqual(apron.collider.kindAt(u,v),1,'Keep the station lane free');
     }
