@@ -111,8 +111,9 @@ export const REGIONS = {
   gyeongnam: {
     id: 'gyeongnam', label: '경남', platePrefix: '경남',
     costIdx: 0.92, mealIdx: 0.90, rentIdx: 0.62, housingShare: 0.11, climate: 'warm',
+    // 시내버스: 창원 2025-08-01부터 200원 올라(아시아경제 2025-07-10) 카드 1,450 -> 1,650원으로 봄(추정, 다른 시군도 같게)
     // 중형택시 4,600원, 128 m당 100원(창원 등 7개 시 2026-07-01, 도 상한 4,600원, 서울신문 2026-06-29; 군 지역은 단순화로 같게, 기본거리는 그대로 추정)
-    transit: { sub: 1500, bus: 1450, earlyPct: 0, taxiBase: 4600, taxiBaseM: 2000, taxiStepM: 128, taxiStep: 100, nightPeak: 1.2 },
+    transit: { sub: 1500, bus: 1650, earlyPct: 0, taxiBase: 4600, taxiBaseM: 2000, taxiStepM: 128, taxiStep: 100, nightPeak: 1.2 },
     lat: 35.0936, lon: 128.5286,
   },
   jeju: {
