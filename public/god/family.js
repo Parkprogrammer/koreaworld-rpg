@@ -60,7 +60,7 @@ export function famCitizens(n, pool = [], o = {}) {
       .map(c => [Math.abs((+c.age || 40) - P.age), c]).sort((a, b) => a[0] - b[0]).slice(0, 6);
     const t = cand.length ? cand[h32(uuid) % cand.length][1] : null;
     /* 일하지 않는 사람의 'work' 일과(장보기, 점심)는 동네(가까운 역 둘레)에서. 빌린 시민의 회사로 가지 않는다 */
-    const an = t ? { home, work: works ? { ...t.anchors.work } : { ...(n.anchors.shelter || home) }, leisure: { ...(n.anchors.leisure || t.anchors.leisure) }, shelter: { ...(n.anchors.shelter || t.anchors.shelter) } } : { ...n.anchors, home };
+    const an = t ? { home, work: works ? { ...t.anchors.work } : { ...(n.anchors.shelter || home) }, leisure: { ...(n.anchors.leisure || t.anchors.leisure) }, shelter: { ...(n.anchors.shelter || t.anchors.shelter) }, ...(t.anchors.hike ? { hike: { ...t.anchors.hike } } : {}) } : { ...n.anchors, home };
     out.push({ ...base, occupation: works ? (t?.occupation || '회사원') : P.age >= 60 ? '은퇴' : '주부', education_level: t?.education_level, anchors: an,
       plan: t?.plan || n.plan, planW: t?.planW || t?.plan || n.plan, planR: t?.planR || t?.plan || n.plan, tpl: t?.uuid });
   });
