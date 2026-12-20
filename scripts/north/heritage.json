@@ -2951,5 +2951,23 @@
     "lat": 39.02489474, "lon": 125.78060853, "h": 51.83, "y": 14.09, "angle": -78.61, "city": "평양시", "pack": "maternity",
     "finish": "maternity", "near": 242, "view": [39.02458716,125.78141328,285.002,-0.373], "horizon": 2800,
     "clear": [[-15,-1,222,82],[-14,35.68,98,83,14.09,17]]
+  },
+  {
+    "key": "handballHall", "id": "w24150928", "name": "청춘거리 핸드볼 경기장", "en": "Handball Gymnasium on Chongchun Street",
+    "lat": 39.00899209, "lon": 125.68902966, "h": 27.34, "y": 10.15, "angle": 66.86, "city": "평양시", "pack": "chongchun-courts",
+    "finish": "chongchuncourts", "near": 198, "view": [39.00875123,125.68818285,71.699,-0.247], "horizon": 2400,
+    "clear": [[0,0,81,77],[0,44.95,81,42,10.15,18],[0,77,59,23]]
+  },
+  {
+    "key": "basketballHall", "id": "w24150924", "name": "롱구경기관", "en": "Basketball Gymnasium",
+    "lat": 39.01154216, "lon": 125.68436334, "h": 19.62, "y": 12.63, "angle": -113.74, "city": "평양시", "pack": "chongchun-courts",
+    "finish": "chongchuncourts", "near": 198, "view": [39.01182111,125.68521971,247.151,-0.172], "horizon": 2400,
+    "clear": [[0,0,90,75],[0,44.23,92,35,12.63,16],[0,75,40,29]]
+  },
+  {
+    "key": "sportsFactory", "id": "r9516328", "name": "평양체육기자재공장", "en": "Pyongyang Sports Equipment and Materials Factory",
+    "lat": 39.02115661, "lon": 125.68338348, "h": 14.14, "y": 29.29, "angle": 60.8, "city": "평양시", "pack": "chongchun-courts",
+    "finish": "chongchuncourts", "near": 198, "view": [39.02081709,125.68242168,68.029,-0.151], "horizon": 2400,
+    "clear": [[2,-5,73,119],[1,53.71,77,31,29.29,18],[1,83,19,45]]
   }
 ]
