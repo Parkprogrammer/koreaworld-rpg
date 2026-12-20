@@ -12,4 +12,5 @@ await import('./north-park.mjs');
 await import('./north-waiting.mjs');
 await import('./north-signals.mjs');
 await import('./north-pier.mjs');
+await import('./north-fair.mjs');
 await import('./dmz-goral.mjs');
