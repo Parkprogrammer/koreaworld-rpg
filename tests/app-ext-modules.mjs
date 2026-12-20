@@ -69,6 +69,10 @@ for (const f of walk('public/app-ext')) {
     assert.equal(typeof (await import('../public/ui/transport.js')).garagePicker, 'function');
     assert.match(rd('public/ui/transport.js'), /import\('\.\/turntable\.js'\)/);
     assert.ok(fs.existsSync(new URL('../public/ui/turntable.js', import.meta.url)));
+  } else if (f === 'public/app-ext/street-ao.js') {
+    // The desktop lighting pass owns the local probe and measured daylight.
+    assert.deepEqual(imps, ['./skyline-light.js']);
+    assert.equal(typeof (await import('../public/app-ext/skyline-light.js')).createCityLight, 'function');
   } else if (f === 'public/app-ext/north-fronts.js') {
     // The worker can decorate a mapped northern shop with the regional
     // building renderer and its lookup table. Both are public siblings.

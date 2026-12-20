@@ -1,5 +1,6 @@
 // The contact pass shares the game's renderer, camera and frame counters.
 import '../scripts/patches/screen-light.mjs';
+import './skyline-light.mjs';
 import assert from 'node:assert/strict';
 import * as THREE from '../src/three-ns.js';
 import { createStreetAO } from '../public/app-ext/street-ao.js';
