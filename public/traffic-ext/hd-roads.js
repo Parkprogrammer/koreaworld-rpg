@@ -240,10 +240,11 @@ async function surveyLines({tx,tz}) {
         }
         const row=[style];
         if(style===4) {
-          const gap=d.getInt16(p,true),width=d.getInt16(p+2,true);
-          if(gap!==0 && (gap<13 || gap>105) || width<220 || width>472){p+=4*n;continue;}
+          const gap=d.getInt16(p,true),packed=d.getUint16(p+2,true),width=packed&511;
+          if(gap!==0 && (gap<13 || gap>105) || packed>32767 || width<220 || width>472){p+=4*n;continue;}
           row[0]=gap*.01;
           row.push(width*.01);
+          row.clearance=2.7+.05*(packed>>9);
           p+=4;
         }
         let near=false;

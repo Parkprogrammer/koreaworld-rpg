@@ -179,13 +179,17 @@ for(const [a,b] of bicycleCrossings(scan)) {
 // HGP3 adds ground medians with dedicated bus lanes in both
 // directions. The first pair gives the yellow line separation (0 for
 // a single 121 feature) and estimated bus lane width, in centimetres.
+// Six bits above the 9-bit width hold a conservative lower bound for
+// footway clearance, in 5 cm steps from 2.7 m.
 totals.medians=0;
 for(const run of dedicated.medians(scan)) {
   const [a,b]=run[run.length>>1],i=floor(a/50000),j=floor(b/50000);
   const path=simplify(run),line=Buffer.alloc(6+4*path.length);
   line[0]=4;line[1]=1+path.length;
   line.writeInt16LE(round(run.reduce((s,p)=>s+p[2],0)/run.length),2);
-  line.writeInt16LE(round(run.reduce((s,p)=>s+p[3]+p[4],0)/run.length),4);
+  const space=min(...run.map(p=>p[5]));
+  const width=round(run.reduce((s,p)=>s+p[3]+p[4],0)/run.length);
+  line.writeInt16LE(width+512*min(63,floor((space-270)/5)),4);
   for(const [m,[x,z]] of path.entries()) {
     line.writeInt16LE(round((x-50000*i-25000)/2),6+4*m);
     line.writeInt16LE(round((z-50000*j-25000)/2),8+4*m);

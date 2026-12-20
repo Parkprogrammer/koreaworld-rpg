@@ -40,16 +40,40 @@ function spread(index,p,r,props) {
     if(s.len>1)index.add([min(x,X),min(z,Z),max(x,X),max(z,Z)],r,{...s,...props});
   }
 }
-function blocked(x,z,p) {
-  let inside=false;
+// Keep enough room for the inner edge of either carriageway. Measure
+// the nearest point of each kerb, including the ends of small islands.
+function clearance(x,z,p) {
+  let inside=false,d=640**2;
   for(let j=1;j<p.length;j++) {
     const [a,b]=p[j-1],[A,B]=p[j];
     if((b>z)!==(B>z) && a+(A-a)*(z-b)/(B-b)>x)inside=!inside;
     const u=A-a,v=B-b,t=min(1,max(0,((x-a)*u+(z-b)*v)/(u*u+v*v||1)));
-    if((x-a-t*u)**2+(z-b-t*v)**2<=270**2)return true;
+    d=min(d,(x-a-t*u)**2+(z-b-t*v)**2);
   }
-  return inside;
+  return inside?0:Math.sqrt(d);
 }
+
+// A platform at the end of an otherwise clear section must not narrow
+// the entire approach. Store adjacent paths with a shared endpoint.
+// Choose the split that recovers the most usable area, keeping at
+// least seven intervals on each side.
+function splitAtKerb(run,result) {
+  if(run.length<8)return;
+  const last=run.length-1,after=[];
+  let d=585;
+  for(let i=last;i>=0;i--)after[i]=d=min(d,run[i][5]);
+  let best=0,cut=0,before=585;
+  for(let i=0;i<=last-7;i++) {
+    before=min(before,run[i][5]);
+    if(i<7 || abs(before-after[i])<50)continue;
+    const gain=(before-d)*i+(after[i]-d)*(last-i);
+    if(gain>best){best=gain;cut=i;}
+  }
+  if(!cut){result.push(run);return;}
+  splitAtKerb(run.slice(0,cut+1),result);
+  splitAtKerb(run.slice(cut),result);
+}
+
 export function busSurvey() {
   const ids=new Set(),lanes=grid();
   function add(p,parts) {
@@ -74,8 +98,8 @@ function medians(scan,ids,lanes) {
     }
   });
   scan('A4',(bounds,[,sub],parts)=>{
-    if((sub==='3' || sub==='4') && lanes.nearby(bounds,280))
-      for(const polygon of parts)areas.add(bounds,280,path(polygon[0]));
+    if((sub==='3' || sub==='4') && lanes.nearby(bounds,640))
+      for(const polygon of parts)areas.add(bounds,640,path(polygon[0]));
   });
   const result=[];
   for(const {id,type,link,date,p} of paths) {
@@ -83,7 +107,7 @@ function medians(scan,ids,lanes) {
     if(n<7)continue;
     let k=1,run=[];
     function close() {
-      if(run.length>=8)result.push(run);
+      splitAtKerb(run,result);
       run=[];
     }
     for(let i=0;i<=n;i++) {
@@ -124,7 +148,10 @@ function medians(scan,ids,lanes) {
         if(!self && q-width>=110 && q-width<=236)left=min(left??Infinity,q-width);
       }
       const X=x+width*v/2,Z=z-width*u/2;
-      if(!left || !right || areas.at(X,Z).some(p=>blocked(X,Z,p))){close();continue;}
+      if(!left || !right){close();continue;}
+      let space=640;
+      for(const polygon of areas.at(X,Z))space=min(space,clearance(X,Z,polygon));
+      if(space<=270){close();continue;}
       // Limit drift in the separation within one stored section.
       // A shared endpoint avoids a seam in the simplified paths.
       const gap=width>=13?width:0;
@@ -133,7 +160,7 @@ function medians(scan,ids,lanes) {
         close();
         if(!!gap===!!last[2])run.push(last);
       }
-      run.push([X,Z,gap,left,right]);
+      run.push([X,Z,gap,left,right,space]);
     }
     close();
   }

@@ -261,7 +261,8 @@ for(const [id,rev] of Object.entries(guidePacks)) {
       }
       if(style===4) {
         hasMedians=true;
-        const gap=b.readInt16LE(p),width=b.readInt16LE(p+2);
+        const gap=b.readInt16LE(p),packed=b.readUInt16LE(p+2),width=packed&511;
+        assert.ok(packed<=32767,'six bits of footway clearance');
         assert.ok(count>=3 && count<=97 && (!gap || gap>=13 && gap<=105) && width>=220 && width<=472);
         let length=0;
         for(let q=p+8;q<p+4*count;q+=4)length+=.02*Math.hypot(

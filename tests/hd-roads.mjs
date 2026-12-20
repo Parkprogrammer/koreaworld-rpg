@@ -10,7 +10,7 @@ import { busSurvey } from '../scripts/lib/bus-medians.mjs';
 // Eastbound and westbound bus lanes, each with a 501 on its left.
 // Keep survey centimetres, including height, throughout the compiler.
 {
-  function sample({grade=0,date='2025',footway=false,kind='4',length=2000,type='111'}={}) {
+  function sample({grade=0,date='2025',footway,start=0,kind='4',length=2000,type='111'}={}) {
     const s=busSurvey(),bounds=[0,-200,length,200];
     const link=(id,type)=>[id,,,,,,,,'1',,type,,,'2025'];
     s.add(link('a',kind),[[0,200,0,length,0,0]]);
@@ -20,8 +20,8 @@ import { busSurvey } from '../scripts/lib/bus-medians.mjs';
         visit(bounds,['m','501',type,null,'a','2025'],[[0,40,0,length,0,0]]);
         visit(bounds,['n','501',type,null,'b',date],[[length,-40,grade,-length,0,0]]);
       }
-      if(layer==='A4' && footway)visit(bounds,['kerb','3'],[[[
-        0,-25,0,length,0,0,0,50,0,-length,0,0,0,-50,0
+      if(layer==='A4' && footway!=null)visit([start,footway,length,footway+50],['kerb','3'],[[[
+        start,footway,0,length-start,0,0,0,50,0,start-length,0,0,0,-50,0
       ]]]);
     });
   }
@@ -29,7 +29,15 @@ import { busSurvey } from '../scripts/lib/bus-medians.mjs';
   assert.equal(segments.length,1);
   assert.deepEqual(sample({type:'121'}),segments,'one centre for two opposed double lines');
   assert.ok(segments[0].every(([,z,gap,left,right])=>z===0 && gap===80 && left+right===320));
-  for(const bad of [{grade:90},{date:'2022'},{footway:true},{kind:'6'},{length:220}])
+  assert.ok(segments[0].every(p=>p[5]===640));
+  const close=sample({footway:380});
+  assert.equal(close.length,1);
+  assert.ok(close[0].every(p=>p[5]===380));
+  const split=sample({footway:360,start:2500,length:4500});
+  assert.ok(split.length>1 && split[0].every(p=>p[5]>=580));
+  assert.equal(split.at(-1).at(-1)[5],360);
+  for(let i=1;i<split.length;i++)assert.deepEqual(split[i-1].at(-1),split[i][0]);
+  for(const bad of [{grade:90},{date:'2022'},{footway:-25},{footway:270},{kind:'6'},{length:220}])
     assert.deepEqual(sample(bad),[]);
 }
 
