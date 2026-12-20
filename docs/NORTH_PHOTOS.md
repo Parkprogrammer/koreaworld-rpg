@@ -199,6 +199,20 @@ The 2017 photograph outside the restaurant shows a white jacket, dark trousers, 
 | 팔을 뻗은 자세 / Extended arm | [Commons 57298493](https://commons.wikimedia.org/?curid=57298493) |
 | 도로 가장자리 보도에서의 자세 / Posture on the pavement beside a road | [Commons 21298460](https://commons.wikimedia.org/?curid=21298460) |
 
+<a id="exhibition-stall"></a>
+
+### 평양 전람회장의 간식 매대 / Pyongyang trade fair stalls
+
+| 관찰한 부분 / Features | 2014년 9월 사진 / September 2014 photographs |
+| --- | --- |
+| 천막 끝단, 세 칸 진열장과 뒤 선반, 두 판매원의 차림, 오른쪽 손수레 / Scalloped edge, cases, shelves, clothing and trolley | [매대 / Counter](https://commons.wikimedia.org/?curid=36440020) |
+| 이동식 천막, 탁자와 컵 / Temporary canopies, tables and cups | [1](https://commons.wikimedia.org/?curid=36440024), [2](https://commons.wikimedia.org/?curid=36440008) |
+| 전시관과 앞뜰, 은빛 구가 있는 전자공업관과 야외 전시의 관계 / Grounds, outdoor displays and the silver sphere | [1](https://commons.wikimedia.org/?curid=36440022), [2](https://commons.wikimedia.org/?curid=36440023), [3](https://commons.wikimedia.org/?curid=36440026) |
+
+사진은 3대혁명전시관에서 열린 제10차 평양가을철국제상품전람회 당시 모습이다. 사진에 나온 매대의 정확한 위치는 확인되지 않았다. 게임에서는 [전자공업관](https://www.openstreetmap.org/way/42416733) 앞뜰의 계단과 경사로, 보행로를 피해 배치했다. 색과 포장, 동작은 직접 만들었다.
+
+These photographs show the tenth autumn trade fair at the Three Revolutions Exhibition. The exact location of the counter is unknown. The game places it on the [Electronics Hall](https://www.openstreetmap.org/way/42416733) forecourt, clear of the stairs, ramps and footpaths. Colours, packaging and gestures are original interpretations.
+
 <a id="wonsan-fishing"></a>
 ### 원산 방파제와 낚시 / Wonsan causeway and angling
 
