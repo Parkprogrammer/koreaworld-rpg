@@ -97,7 +97,8 @@ export const REGIONS = {
   jeonnam: {
     id: 'jeonnam', label: '전남', platePrefix: '전남',
     costIdx: 0.83, mealIdx: 0.86, rentIdx: 0.60, housingShare: 0.10, climate: 'warm',
-    transit: { sub: 1500, bus: 1400, earlyPct: 0, taxiBase: 4300, taxiBaseM: 2000, taxiStepM: 130, taxiStep: 100, nightPeak: 1.2 },
+    // 시내버스: 목포, 여수, 순천, 광양 약 1,600원, 나주 1,450원, 군 지역은 950원부터 무료까지(아시아경제 2026-07-08). 도시 값 1,600원(추정)
+    transit: { sub: 1500, bus: 1600, earlyPct: 0, taxiBase: 4300, taxiBaseM: 2000, taxiStepM: 130, taxiStep: 100, nightPeak: 1.2 },
     lat: 34.8356, lon: 127.0363,
   },
   gyeongbuk: {

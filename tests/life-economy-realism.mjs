@@ -165,3 +165,4 @@ console.log('[PASS] 경북 경남 택시');
 assert.equal(REGIONS.jeonbuk.transit.bus, 1650); assert.equal(REGIONS.chungbuk.transit.bus, 1650); assert.equal(REGIONS.jeonbuk.transit.taxiStepM, 134);
 console.log('[PASS] 전북 충북 버스');
 assert.deepEqual([REGIONS.sejong.transit.taxiBase, REGIONS.sejong.transit.taxiStepM], [4000, 97], '세종 택시 2024-08');
+assert.equal(REGIONS.jeonnam.transit.bus, 1600, '전남 시 지역 시내버스 2026-07');
