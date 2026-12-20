@@ -76,6 +76,8 @@ export function varyDay(plan, n) {
   for (const r of plan.slice(0, c0)) { if (r[0] >= ms - .25) continue; out.push([r[0], Math.min(r[1], ms), ...r.slice(2)]); }
   if (!out.length) out.push([0, ms, 'home_rest', 'home', 1, 1, 'sleep']);
   out[out.length - 1][1] = ms;
+  // 출근이 앞당겨져 잠 행이 출근길에 바로 붙으면 30분 일찍 일어나 챙긴다 (scripts/bake-npc-routines.mjs의 PREP와 같은 값, 추정)
+  { const l = out[out.length - 1]; if (l[6] === 'sleep' && ms - .5 > 3) { l[1] = ms - .5; out.push([ms - .5, ms, 'home_rest', 'home', 1, 1, 'home_rest']); } }
   // 생산직은 출근 전 공원 산책을 하지 않는다 (7시대 출근)
   if (jobKind(n?.occupation) === 'prod') for (const r of out) if (r[2] === 'park_leisure') Object.assign(r, { 2: 'home_rest', 3: 'home', 5: 1, 6: r[0] === 0 ? 'sleep' : 'home_rest' });
   out.push(...mid);

@@ -49,7 +49,7 @@ const DECAY = { e: -.018, h: -.04, s: -.018, f: -.02 };
 //   일터 점심이 아닌 끼니(일하지 않는 사람의 점심, 모두의 저녁)를 밖에서 먹을지는 사람과 끼니마다 MEAL_OUT 확률로 정한다 (그 통계를 빌려 쓴 추정,
 //   끼니별 외식 비율 공표값은 찾지 못했다). 집에서 먹는 끼니는 HOME_MEAL 시간대에 집에 있으면 허기가 차고, 배고프면 그 시간에 집에 있으려 한다.
 const MEAL_OUT = .25, HOME_MEAL = [[7, 8.5], [12, 13], [18.5, 20]];
-const HOME_BASE = .05, ERRAND_BASE = .1, REST_BONUS = .5;
+const PREP = .5, HOME_BASE = .05, ERRAND_BASE = .1, REST_BONUS = .5;
 
 // 고정 칸: 이야기 장면이 기대는 시민의 빈 시간 칸. 효용 값이나 난수가 바뀌어도 이 칸은 남는다 (일, 잠, 출퇴근 같은 의무 칸은 덮지 않는다).
 //   [평일 칸, 쉬는 날 칸], 칸은 [시작, 끝, 활동]. 전에는 효용 값의 우연으로 맞아떨어져 있었고, 값을 조금만 바꿔도 장면이 사라졌다.
@@ -93,9 +93,12 @@ function bake(n, rest = false) {
     const o = n.occupation || '', w0 = workHours(n, rw);
     wk = w0 && (shiftJob(o) || /바텐더/.test(o)) ? w0 : null; com = .5 + rw() * .5;
   }
+  // 일어나서 집을 나서기까지 씻고 챙기는 시간 (PREP, 추정). 전에는 124명 가운데 24명이 눈뜬 그 칸에 산이나 일터로 떠났다.
+  // 출근이 기상 직후면 그만큼 일찍 일어난다. 난수 순서는 그대로 둔다.
+  const up = wk && wk[0] - com < wake + PREP && wk[0] - com > 3 ? wk[0] - com - PREP : wake;
   const like = { dog: P.dog.test(t), run: P.run.test(t), hike: P.hike.test(t), cafe: P.cafe.test(t), walk: P.walk.test(t), cook: P.cook.test(t), social: P.social.test(t) || senior };
   const fixed = h => {
-    if (h < wake || h >= bed) return ['home_rest', 'sleep'];
+    if (h < up || h >= bed) return ['home_rest', 'sleep'];
     if (wk) {
       const [a, b] = wk;
       if (h >= a - com && h < a) return ['commute_transit', 'commute'];
@@ -134,6 +137,7 @@ function bake(n, rest = false) {
         if (u > best) { best = u; act = k; }
       }
       act ||= 'home_rest'; why = 'free';
+      if (h < up + PREP - .01) act = 'home_rest';
       const pin = pins.find(([a, b]) => h >= a && h < b); if (pin) act = pin[2]; // 난수 순서를 지키려고 고르기는 그대로 돌린 뒤 덮는다
     }
     if (act !== cur) { used[act] = (used[act] || 0) + 1; cur = act; curT = 0; }
