@@ -110,17 +110,23 @@ console.log(`[PASS] life-pay: 6 h service shift ${shift.won.toLocaleString()} wo
     ]) {
       Date.now = () => clock;
       assert.equal(hourly(cleaner), oldRate);
-      assert.equal(workPay(cleaner, 2).won, oldRate * 2);
+      assert.equal(workPay(cleaner, 2).won, oldRate * (clock === after ? 3 : 2));
+      const holiday = replay === after;
       assert.equal(hourly(cleaner, replay), replayRate);
-      const night = workPay(cleaner, 2, [[22,24]], replay);
+      const night = workPay(cleaner, 2, [[22,24]], undefined, 0, replay);
       assert.equal(night.nh, 2);
-      assert.equal(night.won, replayRate * 3);
-      const split = workPay(cleaner, 2, [[5.5,6.5],[21.5,22.5]], replay);
+      assert.equal(night.hol, holiday);
+      assert.equal(night.won, replayRate * (holiday ? 4 : 3));
+      const late = workPay(cleaner, 2, [[22,24]], undefined, 8, replay);
+      assert.equal(late.ot, holiday ? 0 : 2);
+      assert.equal(late.won, replayRate * (holiday ? 5 : 4));
+      assert.equal(workPay(cleaner, 2, [[22,24]], false, 0, replay).won, replayRate*3);
+      const split = workPay(cleaner, 2, [[5.5,6.5],[21.5,22.5]], undefined, 0, replay);
       assert.equal(split.nh, 1);
-      assert.equal(split.won, replayRate * 2.5);
-      assert.equal(workPay(cleaner, 2, undefined, replay).won, replayRate * 2);
-      assert.equal(workPay(cleaner, 2, undefined, replay).rate, replayRate);
-      assert.equal(workPay(lawyer, 2, undefined, replay).rate, hourly(lawyer, clock));
+      assert.equal(split.won, replayRate * (holiday ? 3.5 : 2.5));
+      assert.equal(workPay(cleaner, 2, undefined, undefined, 0, replay).won, replayRate * (holiday ? 3 : 2));
+      assert.equal(workPay(cleaner, 2, undefined, undefined, 0, replay).rate, replayRate);
+      assert.equal(workPay(lawyer, 2, undefined, undefined, 0, replay).rate, hourly(lawyer, clock));
     }
   } finally {
     Date.now = realTime;
@@ -140,3 +146,22 @@ console.log(`[PASS] life-pay: 6 h service shift ${shift.won.toLocaleString()} wo
   assert.equal(day.nh, 0); assert.equal(night.nh, 4); assert.equal(night.won, Math.round(4 * 1.5 * night.rate / 10) * 10); assert.ok(/50 %/.test(night.t) && !/50 %/.test(day.t));
   assert.equal(workPay(n, 4).won, day.won, 'iv 없으면 가산 없음');
   console.log('night pay OK'); }
+// 휴일근로 가산(근로기준법 56조 2항): 공휴일 8시간까지 50 %, 넘으면 100 %
+{ const n = { uuid: 'x2', age: 41, occupation: '총무 사무원', district: '서울-강남구' };
+  const a = workPay(n, 4, [[9, 13]], false), b = workPay(n, 4, [[9, 13]], true), c = workPay(n, 10, [[9, 19]], true), d = workPay(n, 4, [[22, 26]], true);
+  assert.equal(b.won, Math.round(4 * 1.5 * b.rate / 10) * 10); assert.equal(c.won, Math.round((10 + 4 + 2) * c.rate / 10) * 10); assert.equal(d.won, Math.round((4 + 2 + 2) * d.rate / 10) * 10);
+  assert.ok(b.hol && !a.hol && /공휴일/.test(b.t) && /공휴일/.test(d.t) && /\{5\}/.test(d.t));
+  const { holidayOf } = await import('../public/lib/kr-holidays.js');
+  globalThis.__game = { weekday: 3 }; assert.equal(workPay(n, 4, [[9, 13]]).hol, false, '요일 고정 판은 공휴일 아님'); delete globalThis.__game;
+  assert.equal(workPay(n, 4, [[9, 13]]).hol, !!holidayOf());
+  console.log('holiday pay OK'); }
+// 연장근로 가산(56조 1항): 오늘 이미 받은 시간까지 더해 하루 8시간 넘긴 몫 50 %
+{ const { dayPaidH, newWageDay: nwd, noteAdvance: na } = await import('../public/npc/life-pay.js');
+  const n = { uuid: 'x2', age: 41, occupation: '총무 사무원', district: '서울-강남구' };
+  const a = workPay(n, 5, [[13, 18]], false, 4), b = workPay(n, 10, [[8, 18]], false), c = workPay(n, 4, [[9, 13]], false, 0), d = workPay(n, 4, [[14, 18]], true, 6);
+  assert.equal(a.ot, 1); assert.equal(a.won, Math.round((5 + .5) * a.rate / 10) * 10); assert.equal(b.ot, 2); assert.equal(c.ot, 0);
+  assert.equal(d.ot, 0); assert.equal(d.won, Math.round((4 + .5 * 2 + 1 * 2) * d.rate / 10) * 10, '공휴일은 8시간까지 50, 넘으면 100');
+  assert.ok(/8시간 넘긴/.test(a.t) && /\{6\}/.test(a.t));
+  const mem = new Map(), ls = { getItem: k => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v) };
+  na(1000, ls, 'w1', [[9, 12]]); na(1000, ls, 'w2', [[13, 15.5]]); assert.equal(dayPaidH(ls), 5.5); nwd(ls); assert.equal(dayPaidH(ls), 0);
+  console.log('overtime pay OK'); }

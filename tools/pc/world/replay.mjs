@@ -74,13 +74,13 @@ export function replayAll() {
     seen.add(n.uuid);
     const past = lifeAt(n, 10, midnight-1), next = lifeAt(n, 10, midnight);
     assert.equal(next.hourlyWon, Math.max(past.hourlyWon, minWageAt(midnight)));
-    if (next.firstHourEstimate != null) assert.equal(next.hourlyWon, next.firstHourEstimate);
+    if (next.firstHourEstimate != null) assert.equal(next.firstHourEstimate, Math.round(next.hourlyWon * 1.5 / 10)*10);
     if (next.hourlyWon !== past.hourlyWon) changed++;
     const work = n.plan?.find(t => t[2] === 'work_focus' && t[1] - t[0] >= 1);
     if (!work) continue;
     const [a,b] = work, ls = memory();
     const first = accrue({ hrs: 0, h: a }, a + 1, b-a);
-    noteAdvance(workPay(n,first.hrs,first.iv,now).won, ls, 'work', first.iv);
+    noteAdvance(workPay(n,first.hrs,first.iv,undefined,0,now).won, ls, 'work', first.iv);
     const old = first.iv.map(span => span.map(t => +t.toFixed(3)));
     for (const pd of [paidIv('work', ls), old]) {
       const next = accrue({ hrs: 0, h: a, pd }, a + 1, b-a);
