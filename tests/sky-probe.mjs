@@ -118,7 +118,8 @@ assert.match(blueHour, /smoothstep\(\.035,\.12,vSunDirection.y\)\)\*\(1\.-uOvc\)
   const fragments = Array.from(skin.matchAll(/threeShaderData\[(\d+)\]/g), m=>assets[0][+m[1]]);
   const expected = Array.from(raw.matchAll(/\/\* glsl \*\/\s*\x60([^\x60]*)\x60/g),
     ([, text])=>'\n'+minifyGLSL(text,false)+'\n');
-  assert.equal(expected.length,10);
+  assert.equal(expected.length,11);
+  assert.equal(fragments.filter(s=>s.includes('textureLod(uStreetLight')).length,1);
   assert.deepEqual(fragments,expected);
   assert.ok(fragments.some(s=>s.startsWith('\n#if NUM_HEMI_LIGHTS')));
   const slot = name => assets[0][Number(packed.match(new RegExp(name + String.raw`: threeShaderData\[(\d+)\]`))[1])];
