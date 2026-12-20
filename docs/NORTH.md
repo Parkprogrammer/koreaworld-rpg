@@ -146,6 +146,12 @@ The [forecourt photographs](NORTH_PHOTOS.md#hamhung-forecourt) informed the scen
 
 Search for `Changjon Street` in Pyongyang to look up from the junction at the Mansudae Apartments. The two 45-storey towers light up below their round crowns at night. Seven buildings step down to the west. A third view takes in the blue stairwells opposite the People's Theatre. A restaurant sign and three bays follow the street curve at block 5. The map identifies the use and building. The floor, lettering and door position are estimates. The models cover the exteriors of all 17 buildings. [Photos and estimates](NORTH_PHOTOS.md#changjon)
 
+### 평양산원 / Pyongyang Maternity Hospital
+
+평양에서 `평양산원`을 검색하고 두 분수 사이의 계단을 올라가 보자. 현관 앞에서 옆을 보면 양쪽으로 굽은 진입로가 보인다. 병동을 따라 양옆으로 돌아가면 연결동 아래로도 지나갈 수 있다. 실내는 닫혀 있다. [사진과 추정한 부분](NORTH_PHOTOS.md#maternity)
+
+Search for `Pyongyang Maternity Hospital` and climb the steps between the two fountains. Turn under the portico to follow either curved ramp back down. At each end of the main building, a lane leads under a connecting wing. The interior is closed. [References and estimates](NORTH_PHOTOS.md#maternity)
+
 ### 류경안과종합병원 / Ryugyong General Ophthalmic Hospital
 
 평양에서 `류경안과종합병원`을 검색하면 병동과 눈 모양 유리창이 함께 보인다. 차도를 건너면 정문 앞의 검은 표석에서 작은 눈 무늬를 볼 수 있다. 차양 밑으로 지나가거나 건물 바깥을 둘러볼 수 있다. 실내는 닫혀 있다. [사진과 추정한 부분](NORTH_PHOTOS.md#ophthalmic)
