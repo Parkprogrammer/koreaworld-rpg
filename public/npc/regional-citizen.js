@@ -141,14 +141,19 @@ export const HOUSE_SIDO = {
 //   그 위는 배우자와 사는 것으로 바꾼다(가구 비율을 사람 몫 비로 쓴 어림, 바꿀 형태도 추정). 서울보다 높은 시도는 없음(대전 40.3도 그대로)
 export const ALONE_SIDO = { 서울: 40.5, 부산: 37.8, 대구: 36.1, 인천: 33.1, 광주: 37.7, 대전: 40.3, 울산: 32.3, 세종: 33.3, 경기: 32.2, 강원: 40.1, 충북: 39.7, 충남: 38.7, 전북: 38.9, 전남: 38.3, 경북: 39.6, 경남: 36.2, 제주: 34.3 };
 // 혼자 사는 어르신(65세 이상)은 따로: 등록센서스 표 56 시도별 고령자 1인가구 비율(전체 가구 중 %)을 65세 이상 인구 비(region-ages.js OLD_SIDO,
-//   주민등록 2026-11)와 가구당 인원 HH_SIZE 2.2(전국, 시도 차이는 무시, 추정)로 나누면 65세 이상 가운데 혼자 사는 몫 T(서울 .19, 전남 .26, 세종 .20).
+//   주민등록 2026-11)로 사람 몫으로 바꾸면 65세 이상 가운데 혼자 사는 몫 T(서울 .20, 전남 .27, 세종 .18).
 //   서울 시민 묶음 65세 이상 41명 가운데 혼자 4명(OLD_ALONE0), 배우자와 16명(OLD_SP0)이라 T에 모자란 만큼 배우자와 사는 어르신을 혼자로 돌린다
 export const OLD_ALONE_SIDO = { 서울: 9.1, 부산: 13.5, 대구: 12.0, 인천: 9.5, 광주: 10.3, 대전: 9.5, 울산: 9.4, 세종: 5.6, 경기: 8.6, 강원: 14.7, 충북: 12.2, 충남: 12.3, 전북: 14.8, 전남: 16.7, 경북: 15.0, 경남: 13.4, 제주: 9.6 };
-export const HH_SIZE = 2.2, OLD_ALONE0 = 4 / 41, OLD_SP0 = 16 / 41;
-export const oldAloneT = sido => (OLD_ALONE_SIDO[sido] && OLD_SIDO[sido] ? OLD_ALONE_SIDO[sido] / HH_SIZE / OLD_SIDO[sido] : null);
-// 65세 아래만의 1인 가구 몫: 표 51 1인 가구 비율에서 표 56 고령자 1인가구를 빼고 65세 아래 인구 몫(100 - OLD_SIDO)으로 나눈 값의 서울 비.
+//   가구 비율을 사람 몫으로 바꿀 때는 시도 일반가구 수(표 56, 천)와 18세 이상 인구(표 13, 천), 그 가운데 65세 이상 몫(oldF, 혼인 상태와 같은 어림)을 쓴다
+//   (예전엔 전국 가구당 인원 2.2로 나눴음: 서울 .19 -> .20, 전남 .26 -> .27)
+export const HH_SIDO = { 서울: 4194, 부산: 1472, 대구: 1052, 인천: 1296, 광주: 631, 대전: 666, 울산: 466, 세종: 161, 경기: 5666, 강원: 707, 충북: 736, 충남: 974, 전북: 792, 전남: 802, 경북: 1176, 경남: 1425, 제주: 281 };
+export const ADULT_SIDO = { 서울: 7980, 부산: 2794, 대구: 2018, 인천: 2563, 광주: 1197, 대전: 1246, 울산: 913, 세종: 303, 경기: 11381, 강원: 1302, 충북: 1369, 충남: 1817, 전북: 1478, 전남: 1483, 경북: 2160, 경남: 2692, 제주: 540 };
+export const OLD_ALONE0 = 4 / 41, OLD_SP0 = 16 / 41;
+export const oldF = sido => (OLD_SIDO[sido] && KID_SIDO[sido] && ADULT_SIDO[sido] && HH_SIDO[sido] ? OLD_SIDO[sido] / (100 - KID_SIDO[sido] * 1.2) : null); /* 18세 이상 가운데 65세 이상 몫(추정) */
+export const oldAloneT = sido => { const f = oldF(sido); return OLD_ALONE_SIDO[sido] && f ? OLD_ALONE_SIDO[sido] / 100 * HH_SIDO[sido] / (f * ADULT_SIDO[sido]) : null; };
+// 65세 아래만의 1인 가구 몫: 표 51 1인 가구 비율에서 표 56 고령자 1인가구를 뺀 가구 수를 18~64세 인구로 나눈 값의 서울 비.
 //   전체 비율 그대로 쓰면 1인 가구 대부분이 어르신인 전남, 경북에도 젊은 1인 가구가 서울만큼 남았다(전남 .95 -> .77)
-export const youngAlone = sido => (ALONE_SIDO[sido] && OLD_ALONE_SIDO[sido] != null && OLD_SIDO[sido] ? (ALONE_SIDO[sido] - OLD_ALONE_SIDO[sido]) / (100 - OLD_SIDO[sido]) : null);
+export const youngAlone = sido => { const f = oldF(sido); return ALONE_SIDO[sido] && OLD_ALONE_SIDO[sido] != null && f != null ? (ALONE_SIDO[sido] - OLD_ALONE_SIDO[sido]) / 100 * HH_SIDO[sido] / ((1 - f) * ADULT_SIDO[sido]) : null; };
 export const youngAloneK = sido => { const y = youngAlone(sido); return y == null ? null : Math.min(1, y / youngAlone('서울')); };
 export function regionAlone(ft, sido, age, u) {
   if (+age >= 65) { const T = oldAloneT(sido); if (T == null || sido === '서울') return ft;
@@ -165,8 +170,8 @@ export function regionAlone(ft, sido, age, u) {
 export const UNWED_SIDO = { 서울: 37.1, 부산: 29.3, 대구: 28.3, 인천: 29.9, 광주: 31.1, 대전: 32.3, 울산: 26.1, 세종: 27.0, 경기: 29.6, 강원: 25.2, 충북: 27.4, 충남: 26.7, 전북: 25.9, 전남: 22.2, 경북: 24.0, 경남: 24.2, 제주: 26.8 };
 export const MARRY_OLD = 2.6, MARRY_AGE = [30, 64];
 export function unwedYoung(sido) {
-  const r = UNWED_SIDO[sido], o = OLD_SIDO[sido], k = KID_SIDO[sido]; if (r == null || o == null || k == null) return null;
-  const f = o / (100 - k * 1.2); return (r - MARRY_OLD * f) / (1 - f);
+  const r = UNWED_SIDO[sido], f = oldF(sido); if (r == null || f == null) return null;
+  return (r - MARRY_OLD * f) / (1 - f);
 }
 export function regionMarital(n, out, sido, u) {
   const ms = n.marital_status; if (!ms) return out;
