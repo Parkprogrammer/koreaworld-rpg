@@ -75,7 +75,8 @@ export const REGIONS = {
     id: 'chungbuk', label: '충북', platePrefix: '충북',
     costIdx: 0.84, mealIdx: 0.85, rentIdx: 0.62, housingShare: 0.105, climate: 'cold',
     // next: 바뀌는 요금(from 한국 날짜부터 덮어씀). 충북 중형택시 4,000 -> 4,700원, 거리 단위 127 -> 125 m (아이뉴스24 2026-11-24, 12월 19일쯤 시행 예정이라 날짜는 추정)
-    transit: { sub: 1500, bus: 1400, earlyPct: 0, taxiBase: 4000, taxiBaseM: 1800, taxiStepM: 127, taxiStep: 100, nightPeak: 1.2, next: { from: '2026-12-19', taxiBase: 4700, taxiStepM: 125 } },
+    // 시내, 농어촌버스 일반형 현금 1,500 -> 1,700원, 카드 할인 100 -> 50원(2024-11-23 예정 보도, KPI뉴스 2024-10-25)이라 카드 1,650원(추정)
+    transit: { sub: 1500, bus: 1650, earlyPct: 0, taxiBase: 4000, taxiBaseM: 1800, taxiStepM: 127, taxiStep: 100, nightPeak: 1.2, next: { from: '2026-12-19', taxiBase: 4700, taxiStepM: 125 } },
     lat: 36.8731, lon: 127.8599,
   },
   chungnam: {
@@ -87,7 +88,9 @@ export const REGIONS = {
   jeonbuk: {
     id: 'jeonbuk', label: '전북', platePrefix: '전북',
     costIdx: 0.83, mealIdx: 0.92, rentIdx: 0.60, housingShare: 0.10, climate: 'mild',
-    transit: { sub: 1500, bus: 1450, earlyPct: 0, taxiBase: 4300, taxiBaseM: 2000, taxiStepM: 137, taxiStep: 100, nightPeak: 1.2 },
+    // 시내버스 어른 카드 1,650원: 전주 현금 1,500 -> 1,700원(2025-08-01, 세계일보 2025-07-31), 카드 50원 할인. 도 소비자정책위 결정이라 다른 시군도 같게 봄(추정)
+    // 중형택시 4,300원 2 km, 134 m당 100원(2023-08-01, 쿠키뉴스 2023-07-25)
+    transit: { sub: 1500, bus: 1650, earlyPct: 0, taxiBase: 4300, taxiBaseM: 2000, taxiStepM: 134, taxiStep: 100, nightPeak: 1.2 },
     lat: 35.7606, lon: 127.0371,
   },
   jeonnam: {
