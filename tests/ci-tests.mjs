@@ -58,6 +58,7 @@ assert.ok(!names(['src/startup.js']).includes('autopilot-drive.mjs'));
 assert.equal(plan(['src/streamer.js']).geometry, true);
 assert.equal(plan(['public/ui/screens.js']).geometry, false);
 assert.ok(names(['src/streamer.js']).includes('stream-collision-grid.mjs'));
+assert.ok(names(['src/streamer.js']).includes('seoul-stream-water.mjs'));
 assert.ok(!names(['src/streamer.js']).includes('aloft-footway.mjs'));
 assert.deepEqual(names(['public/i18n/en.json']).sort(), ['i18n-names-en.mjs', 'i18n-no-romanised-ui.mjs']);
 assert.ok(names(['tests/helpers/real-chunks.mjs']).includes('real-chunks-cache.mjs'));
