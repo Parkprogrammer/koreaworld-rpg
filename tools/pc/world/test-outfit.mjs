@@ -76,5 +76,5 @@ try {
     assert.equal(d.ready,0);
     assert.throws(()=>d.set(null),/Closed/);
   }
-  console.log('[PASS] Wardrobe switches, fallbacks, 21 controls, modes and private publication');
+  console.log('[PASS] Wardrobe switches, fallbacks, face controls, modes and private publication');
 } finally {rmSync(root,{recursive:true,force:true});}

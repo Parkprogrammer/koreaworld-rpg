@@ -9,12 +9,17 @@ import { motionTargets } from './expression.mjs';
 
 export const features=Object.freeze([
   ['jaw','턱 너비','Jaw width'],['chin','턱 길이','Chin length'],['malar','광대','Cheekbones'],
-  ['fullness','볼살','Cheek fullness'],['brow','눈썹 높이','Brow height'],['arch','눈썹 곡선','Brow arch'],
+  ['fullness','볼살','Cheek fullness'],['jawAngle','턱선 각도','Jaw angle'],['chinDepth','턱끝 돌출','Chin profile'],
+  ['brow','눈썹 높이','Brow height'],['arch','눈썹 곡선','Brow arch'],['browWeight','눈썹 두께','Brow thickness'],
   ['gap','눈 사이','Eye spacing'],['eye','눈 크기','Eye size'],['tilt','눈꼬리','Eye tilt'],
-  ['fold','눈꺼풀','Lid crease'],['iris','홍채','Iris'],['bridge','콧대','Nose bridge'],
-  ['tip','코끝','Nose tip'],['alar','콧볼','Nose width'],['mouth','입 너비','Mouth width'],
-  ['lip','입술 두께','Lip fullness'],['smile','입꼬리','Mouth corners'],['flush','생기','Blush'],
-  ['tint','입술색','Lip colour'],['liner','눈매','Eyeliner'],['freckles','주근깨','Freckles']
+  ['fold','눈꺼풀','Lid crease'],['underEye','눈 밑 볼륨','Lower lid'],['iris','홍채 크기','Iris size'],
+  ['irisShade','홍채 색조','Iris tone'],
+  ['bridge','콧대','Nose bridge'],['tip','코끝','Nose tip'],['alar','콧볼','Nose width'],
+  ['noseLength','코 길이','Nose length'],['noseAngle','코끝 각도','Tip angle'],
+  ['mouth','입 너비','Mouth width'],['lip','입술 두께','Lip fullness'],['smile','입꼬리','Mouth corners'],
+  ['lipRatio','윗입술과 아랫입술','Lip balance'],['cupid','입술 산','Cupid’s bow'],
+  ['flush','생기','Blush'],['tint','입술색','Lip colour'],['liner','눈매','Eyeliner'],
+  ['freckles','주근깨','Freckles'],['warmth','피부 색조','Undertone'],['contour','음영','Contour']
 ]);
 export function checkSculpt(values) {
   if (!values || typeof values!=='object' || Array.isArray(values)) throw Error('Expected face adjustments');
@@ -107,10 +112,12 @@ export function faceRig(bind,values={},level='full',live=false) {
   const fringe=surface(root,null,'hairline',.56);
   const jewel=surface(root,null,'earrings',.23,.75);
   const tone=bind.skin;
+  const undertone=rgb(tone,hex(s('warmth')<0?'#d499a4':'#e9a256'),abs(s('warmth'))*.29);
   const brows=rgb(hex('#241912'),bind.hair,.42);
   const flesh=rgb(lit(tone,.67),hex('#b34648'),.52);
   const dark=rgb(hex('#200e11'),tone,.06);
-  const baseIris=p.irisColor?hex(p.irisColor):hex('#523328');
+  const baseIris=rgb(p.irisColor?hex(p.irisColor):hex('#523328'),
+    hex(s('irisShade')<0?'#354555':'#9a7340'),abs(s('irisShade'))*.94);
   const size=(p.eyeSize??0)/2, gap=(p.eyeGap??0)/2, tilt=(p.eyeTilt??0)/2;
   const shape=(p.fs??1),nose=(p.ns??1);
   const jaw=5*male+9*s('jaw')+[0,0,-4,5,2][shape];
@@ -121,19 +128,21 @@ export function faceRig(bind,values={},level='full',live=false) {
   const ht=6.15-.7*male+.8*size+1.38*s('eye')+((p.face??1)%3-1)*.38;
   const corner=2.1+1.45*tilt+2.3*s('tilt')+(p.face===8?1:p.face===9?-1:0);
   const irisR=6.64+.43*(p.irisSize??0)+.91*s('iris');
+  const length=4.2*s('noseLength'),turn=2.6*s('noseAngle');
   const noseW=12.9+1.5*male+2.4*s('alar');
-  const mouthY=-69-1.7*male;
+  const mouthY=-68.2-1.7*male-.25*length;
   const mouthW=23+1.3*male+4.4*s('mouth');
   if (motion) Object.assign(motion,{centre:cx,mouth:mouthW});
   const lids={LidHalf:.5,Blink:1};
-  const lipSize=1+.28*s('lip');
+  const lipSize=1.14+.32*s('lip');
   const smile=.95+[0,.75,1.76,-.5,-1.2,1.1,.35,2,-1.9,-1][p.mouth??1]+4.4*s('smile');
-  const lineY=u=>mouthY+smile*u*u-.63*bell(u/.22)+.52*bell((abs(u)-.35)/.24);
+  const lineY=u=>mouthY+smile*u*u-(.44+.33*s('cupid'))*bell(u/.22)+.36*bell((abs(u)-.35)/.24);
   const browY=u=>20.5+4*s('brow')-1.3*male+(4.7+3*s('arch')+
     [0,0,-1.2,2.2,1.3,-.8][p.brow??1])*bell((u-.63)/.38)-4.4*pow(u,4);
   function dims(y) {
     const [w,front,mid,back]=section(y);
-    return [w+jaw*bell((y+76)/32)+s('malar')*4*bell((y+24)/19)+1.9*male,
+    const angle=s('jawAngle')*(3.7*bell((y+65)/22)-3.1*bell((y+96)/15));
+    return [w+jaw*bell((y+76)/32)+s('malar')*4*bell((y+24)/19)+1.9*male+angle,
       front,mid,back];
   }
   function relief(x,y) {
@@ -141,18 +150,19 @@ export function faceRig(bind,values={},level='full',live=false) {
     const brow=spot(x,y,cx,16,29,12);
     const socket=spot(x,y,cx,2,20,14);
     const cheek=spot(x,y,41,-26,30,27);
-    const bridge=bell(x/(10.4+male+2.75*s('bridge')))*bell((y+18)/34);
-    const tip=spot(x,y,0,-39,11.3+1.2*male,11);
-    const wing=spot(x,y,noseW,-44,6.4,6.5);
-    const groove=spot(x,y,noseW*.69,-48,3.4,2.3);
-    const ridge=spot(x,y,0,-47,4.5,6);
-    const philtrum=spot(x,y,3.9,-57,2.8,7.2);
+    const yn=y+length;
+    const bridge=bell(x/(10.4+male+2.75*s('bridge')))*bell((y+18+.53*length)/(34+.47*length));
+    const tip=spot(x,yn,0,-39+turn,11.3+1.2*male,11);
+    const wing=spot(x,yn,noseW,-44,6.4,6.5);
+    const groove=spot(x,yn,noseW*.69,-48+.4*turn,3.4,2.3);
+    const ridge=spot(x,yn,0,-47+.67*turn,4.5,6);
+    const philtrum=spot(x,y,3.9,-57-.63*length,2.8,7.2-.24*length);
     const lipBed=spot(x,y,0,mouthY,23,13);
     return (3.3+male)*brow-3.58*socket+(4.2+full)*cheek
       +(11.5+nose*1.8+4*s('bridge'))*bridge+(10.6+nose*1.6+4*s('tip'))*tip
       +6.35*wing-2.4*groove+5.1*ridge+.95*philtrum+4.55*lipBed
-      -1.8*spot(x,y,0,mouthY-13,16,4.7)+2.1*spot(x,y,0,-98,19,11)
-      -1.1*spot(x,y,noseW+6-(y+44)*.43,-53,3.6,15)
+      -1.8*spot(x,y,0,mouthY-13,16,4.7)+(2.1+4.45*s('chinDepth'))*spot(x,y,0,-101,22,15)
+      -1.1*spot(x,yn,noseW+6-(yn+44)*.43,-53,3.6,15)
       -1.4*spot(x,y,mouthW,mouthY+smile,3.8,5.2);
   }
   function front(x,y,d=dims(y)) {
@@ -161,15 +171,15 @@ export function faceRig(bind,values={},level='full',live=false) {
   }
   const yOf=y=>y-chin*smooth((-y-67)/51);
   function colour(x,y) {
-    const X=abs(x);
+    const X=abs(x),yn=y+length;
     const shade=.30*spot(X,y,cx,6,22,11)+.058*spot(X,y,cx,-9,17,5.6)
-      +.16*spot(X,y,noseW,-47,9,4.2)+.3*spot(X,y,6,-50,8,3)
+      +.16*spot(X,yn,noseW,-47,9,4.2)+.3*spot(X,yn,6,-50,8,3)
       +.1*spot(X,y,mouthW,mouthY+smile,5,6)+.085*spot(X,y,0,mouthY-11,19,4)
       +.16*spot(X,y,52,19,21,31)+.17*spot(X,y,58,-59,21,38)+.26*smooth((y-45)/40);
     const blush=spot(X,y,43,-23,25,17)*(.39-.16*male+s('flush')*.31+(p.cheek??0)*.02)
-      +.21*spot(X,y,0,-42,14,8)+.25*spot(X,y,cx,6,25,9);
+      +.21*spot(X,yn,0,-42,14,8)+.25*spot(X,y,cx,6,25,9);
     const temples=.08*spot(X,y,52,-24,22,61)+.08*spot(X,y,19,-5,15,10);
-    let c=rgb(rgb(tone,hex('#a46d62'),temples),hex('#dc6c78'),blush);
+    let c=rgb(rgb(rgb(tone,undertone,smooth((y+120)/42)),hex('#a46d62'),temples),hex('#dc6c78'),blush);
     c=rgb(c,hex('#70352f'),shade);
     if (p.bd===1 || p.bd===4) {
       const beard=spot(X,y,3,-96,50,21)+spot(X,y,13,-60,13,5)
@@ -177,8 +187,8 @@ export function faceRig(bind,values={},level='full',live=false) {
       c=rgb(c,brows,beard*(p.bd===1?.31:.65)*(.86+.14*sin(x*71+13*y)));
     }
     const contour=.13*spot(X,y,11,-24,5.5,17)+.12*spot(X,y,59,-55,9,17);
-    const high=.24*spot(X,y,0,-27,4,16)+.20*spot(X,y,0,-40,6,4)+.11*spot(X,y,38,-17,18,5);
-    c=rgb(rgb(c,hex('#854843'),contour),hex('#ffeadc'),high);
+    const high=.24*spot(X,y,0,-27,4,16)+.20*spot(X,yn,0,-40,6,4)+.11*spot(X,y,38,-17,18,5);
+    c=rgb(rgb(c,hex('#854843'),contour*(1+.92*s('contour'))),hex('#ffeadc'),high*(1+.77*s('contour')));
     return lit(c,1+.013*sin(37*x+19*y)*sin(41*y)+.006*sin(9*x+27*y));
   }
   // Dense cheek, nose, orbit and lip loops. Fewer samples on the skull.
@@ -233,7 +243,7 @@ export function faceRig(bind,values={},level='full',live=false) {
     // Nostrils follow the alar wing even as the nose width changes.
     skin.grid(24,5,(u,v)=>{
       const a=PI*2*u, r=.01+.99*v;
-      const X=noseW*.68+cos(a)*3.05*r, y=-48.2+sin(a)*1.62*r+cos(a)*.62*r;
+      const X=noseW*.68+cos(a)*3.05*r, y=-48.2-length+.4*turn+sin(a)*(1.62+.15*turn)*r+cos(a)*.62*r;
       return [sign*X,y,front(X,y)+.68,rgb(dark,colour(X,y),.8*pow(r,2.5))];
     },sign>0,true);
   }
@@ -287,13 +297,14 @@ export function faceRig(bind,values={},level='full',live=false) {
         // margin slightly proud of the cornea at intermediate samples.
         const factor=1-smooth(max(0,direction*(y-edge)/abs(outer)));
         const z=front(xx,y)+(cornea(t,y)-front(x,y))*factor
-          +(upper?.89:.43)*bell((v-.19)/.22)*taper
+          +(upper?.89:.51+.63*s('underEye'))*bell((v-.19)/.22)*taper
           +.16-.32*smooth((v-.57)/.43)+blink*.35*factor;
         return [xx,y,z,edge];
       };
       skin.grid(72,14,(u,v,blink)=>{
         const t=u*2-1,[x,y,z]=row(t,v,blink);
-        const ink=upper?bell((v-.32)/.11)*(.42+k*.22):.045*bell((v-.15)/.14);
+        const ink=upper?bell((v-.32)/.11)*(.35+k*.22):
+          (.075+.056*s('underEye'))*bell((v-.36)/.1)+.04*bell((v-.03)/.11);
         const c=rgb(colour(x,y),flesh,.29*(1-v)**3*(1-t*t));
         return [sign*x,y,z,rgb(c,brows,ink*bell(t/.87))];
       },sign*direction<0,false,lids);
@@ -323,7 +334,7 @@ export function faceRig(bind,values={},level='full',live=false) {
     // Each brow follows the brow ridge. A low-density underlayer supports
     // tapered individual strands so they read from a distance too.
     function brow(u,v) {
-      const x=cx-22+u*45,thick=3.32+1.15*male+((p.brow??1)===2?.65:0);
+      const x=cx-22+u*45,thick=3.32+1.15*male+1.48*s('browWeight')+((p.brow??1)===2?.65:0);
       const y=browY(u)+(v-.5)*thick*(1.55-.67*u)*smooth((1-u)*5)*(.73+.27*smooth(u*5));
       return [x,y,front(x,y)+.64];
     }
@@ -345,12 +356,13 @@ export function faceRig(bind,values={},level='full',live=false) {
     const base=rgb(lit(tone,.66),hex('#ca334e'),.73-.35*male+.24*s('tint'));
     lip.grid(84,18,(u,v)=>{
       const t=u*2-1,x=t*mouthW;
-      const h=(upper?4.82+1.01*bell((abs(t)-.31)/.23)-1.02*bell(t/.2):6.31);
+      const bow=(.85+.72*s('cupid'))*(bell((abs(t)-.31)/.23)-bell(t/.2));
+      const h=(upper?4.98+bow:6.51)*(1+.25*k*s('lipRatio'));
       const y=lineY(t)+k*lipSize*(.12+h*v)*pow(max(0,1-t*t),.88);
       const z=front(x,y)+.28+(1-t*t)*((1-v)*1.25+(upper?1.9:2.6)*pow(sin(PI*v),1.5));
       let c=rgb(base,dark,upper?.14:.047);
-      c=lit(c,1+.047*sin(113*t)+.15*bell((v-.4)/.24));
-      c=rgb(c,dark,.39*pow(1-v,4));
+      c=lit(c,1+.039*sin(113*t+.6*v)+.019*cos(89*t)+.15*bell((v-.4)/.24));
+      c=rgb(c,dark,.31*pow(1-v,4));
       c=rgb(c,colour(x,y),.98*pow(v,3));
       if (!upper) c=rgb(c,hex('#ffbcaf'),.36*spot(abs(t),v,.22,.42,.26,.19));
       return [x,yOf(y),z,c];

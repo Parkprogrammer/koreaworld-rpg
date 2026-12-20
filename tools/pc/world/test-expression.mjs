@@ -5,8 +5,9 @@ import { AnimationMixer } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { collection } from '../../../public/avatar/collection.js';
 import { atelier } from './atelier.mjs';
-import { fitPortrait } from './portrait.mjs';
+import { faceRig,features,fitPortrait } from './portrait.mjs';
 import { channels,expression,weights } from './expression.mjs';
+import { portraitFile,readPortrait } from './portrait-file.mjs';
 import { display } from './fitting.mjs';
 
 const zero=weights();
@@ -21,6 +22,37 @@ try {
     model.pose('idle',0);
     const portrait=fitPortrait(model,{eye:.28,tilt:-.25,smile:.23},'full',true);
     assert.ok(portrait);
+    // The editor and the packer must use the very same landmark controls.
+    // Exercise each adjustment in isolation on a rig made by the web wardrobe.
+    const rig=values=>faceRig(portrait.bind,values,'draft');
+    const neutral=rig({});
+    const extremes={};
+    for (const [key] of features) {
+      const adjusted=rig({[key]:1});
+      assert.deepEqual(adjusted.position,neutral.position,key);
+      let different=false;
+      for (const m of adjusted.children) {
+        const rest=neutral.getObjectByName(m.name);
+        for (const k of ['position','color','normal']) {
+          const a=m.geometry.attributes[k].array,b=rest.geometry.attributes[k].array;
+          if (a.length!==b.length) different=true;
+          for (let j=0;j<a.length;j++) {
+            if (!Number.isFinite(a[j])) assert.fail('Nonfinite '+key+' '+m.name+' '+k);
+            if (Math.abs(a[j]-b[j])>1e-6) different=true;
+          }
+        }
+        m.geometry.dispose();
+        m.material.dispose();
+      }
+      assert.ok(different,key+' must change the fitted model');
+      extremes[key]=1;
+    }
+    assert.deepEqual(readPortrait(portraitFile(extremes)),extremes);
+    const old={jaw:-.37,arch:.1,eye:.18,smile:.53,tint:.17};
+    assert.deepEqual(readPortrait(portraitFile(old)),old);
+    assert.throws(()=>portraitFile({future:0}));
+    for (const m of neutral.children) {m.geometry.dispose();m.material.dispose();}
+    console.log('[PASS] Individual adjustments on the same head anchor',features.length);
     const load=async live=>{
       const bytes=await display(portrait.mesh,'full',live);
       return new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),'');
