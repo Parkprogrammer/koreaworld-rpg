@@ -796,6 +796,38 @@ try {
       assert.ok(suv.active && suv.edge===through && suv.motion[0]>16);
       assert.ok(gap>=0 && off===0 && step<.7 && yaw<.09);
     }
+    // 서울대입구. 두 차로가 하나로 합쳐지는 곳에서 앞차가 대기한다.
+    // 바깥 차로의 승용차는 앞차 옆까지 온 다음 차체를 밀며 합류하곤 했다.
+    {
+      const approach=road(-1085,8547,-994,8750), exit=road(-994,8750,-903,8843);
+      st.mode='drive';
+      st.pos.set(-989.281,0,8754.147);
+      st.car={id:'sedan_c',pos:st.pos.clone(),speed:0,steer:0,yaw:3.891};
+      loadSpot(st.pos.x,st.pos.z);
+      traffic.onTeleport(st.pos);
+      for (const q of traffic.agents) { q.active=false; q.spT=Infinity; }
+      // Reproduce the measured lane centres near the join without waiting
+      // for the asynchronous HD tiles in this fixture.
+      await import('../public/traffic-ext/hd-traffic.js');
+      approach.hd={zones:[],ln:{n:2,at:(_,i)=>i ? 2.442 : -.589}};
+      exit.hd={zones:[],ln:{n:1,at:()=>-.439}};
+      const dx=approach.dx1,dz=approach.dz1;
+      const car=place('sedan',6,approach,exit,1,2.442,0,
+        [approach.L-8,6,0,0,-994-dx*8-dz*2.442,0,8750-dz*8+dx*2.442,dx,dz]);
+      face(car);
+      const front={len:4.8,wid:2,motion:[0,0,0,0,st.pos.x,0,st.pos.z,-Math.sin(st.car.yaw),-Math.cos(st.car.yaw)]};
+      let gap=Infinity;
+      for (let k=0;k<150;k++) {
+        traffic.update(1/30,st.pos,st.car.pos);
+        gap=Math.min(gap,measure(car,front));
+      }
+      console.log('Seoul National University Station merge',{gap,s:car.motion[0],v:car.motion[1],who:car._who});
+      assert.ok(car.active && car._who===3 && car.motion[1]<.3 && gap>=0);
+      st.car.pos.x+=exit.dx0*30;
+      st.car.pos.z+=exit.dz0*30;
+      for (let k=0;k<120;k++) traffic.update(1/30,st.pos,st.car.pos);
+      assert.ok(car.active && car.edge===exit && car.motion[0]>6,'follow the departing player');
+    }
   }
 } finally {
   globalThis.fetch = origFetch;
