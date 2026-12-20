@@ -15,7 +15,7 @@ export const GRIP_MSG = { snow: '❄️ 눈길이에요. 미끄러우니 천천�
 //   FUEL.warn 몫 아래로 내려가면 경고등 알림, 다 떨어지면 가속이 안 된다. 주유소에서 산 리터(interact/city-interact.js fuel)만큼 다시 찬다(c.tank까지).
 //   남은 양은 localStorage(FUEL.key)에 5초마다
 export const FUEL = { tank: 50, kmL: 12, warn: .1, key: 'seoulworld-rpg.fuel.v1' };
-export const FUEL_MSG = { low: '⛽ 연료 경고등이 켜졌어요. 남은 연료로 약 {km} km, 가까운 주유소에 들르세요', empty: '⛽ 연료가 떨어졌어요. 걸어서 주유소에 가 기름을 사면 차에 채워져요(단순화)' };
+export const FUEL_MSG = { low: '⛽ 연료 경고등이 켜졌어요. 남은 연료로 약 {km} km, 가까운 주유소에 들르세요(폰 지도에서 보여요)', empty: '⛽ 연료가 떨어졌어요. 걸어서 주유소에 가 기름을 사면 차에 채워져요(단순화)' };
 // 추위: 영하 6.7도(20 F)에서 시내 연비가 25도(77 F)보다 약 15 % 낮다(미국 에너지부 fueleconomy.gov 추운 날씨 연비). 그 사이는 곧게, 더 추우면 그대로(추정)
 export const FUEL_COLD = { t: [25, -6.7], drop: .15 };
 export const coldK = T => { if (!Number.isFinite(T)) return 1; const [a, b] = FUEL_COLD.t, c = Math.max(0, Math.min(1, (a - T) / (a - b))); return 1 / (1 - FUEL_COLD.drop * c); };
@@ -31,7 +31,7 @@ export const NO_FUEL = new Set(['police_ev', 'roadster', 'roadster_open', 'shutt
 //   (기후에너지환경부 무공해차 누리집 인증값, 보도) 20 %로 둠, 그 사이는 연료와 같은 꼴. 공공 급속충전기는 80 %까지(BATT.fast)
 export const EV = new Set(['roadster', 'roadster_open', 'shuttle', 'suv_ev', 'pickup_ev', 'cab_2s']);
 export const BATT = { kWh: 80, kmK: 5.5, cold: .2, hot: .2, fast: .8, key: 'seoulworld-rpg.batt.v1' };
-export const BATT_MSG = { low: '🔋 배터리가 10 % 아래예요. 남은 전기로 약 {km} km, 가까운 전기차 충전소에 들르세요', empty: '🔋 배터리가 다 닳았어요. 보험 긴급출동이 약 {km} km 갈 만큼 충전해 줬어요(추정), 가까운 충전소로 가세요' };
+export const BATT_MSG = { low: '🔋 배터리가 10 % 아래예요. 남은 전기로 약 {km} km, 가까운 전기차 충전소에 들르세요(폰 지도에서 보여요)', empty: '🔋 배터리가 다 닳았어요. 보험 긴급출동이 약 {km} km 갈 만큼 충전해 줬어요(추정), 가까운 충전소로 가세요' };
 // 다 닳으면 긴급출동 충전(자동차보험 특약 어림, 추정): BATT_SOS km 갈 만큼만
 export const BATT_SOS = 10;
 export const evColdK = T => { if (!Number.isFinite(T)) return 1; const [a, b] = FUEL_COLD.t, c = Math.max(0, Math.min(1, (a - T) / (a - b))); return 1 / (1 - BATT.cold * c); };
@@ -273,10 +273,10 @@ function createFleetManager({ scene, st, coll, heightAt, surfaceAt, clampWorld, 
       c.spin = abs(c.spin) < .01 ? 0 : c.spin * Math.exp(-3 * gk * dt);
     }
     if (fuelOn && !c.speed && !c.wrecked && c.fuel > 0) c.fuel = max(0, c.fuel - idleUse(dt, currentId));
-    if (fuelOn && c.speed) { const f0 = c.fuel; c.fuel = max(0, f0 - fuelUse(c.speed * dt, globalThis.__game?.weather?.liveData?.tempC, currentId, c.speed)); if (f0 > c.tank * FUEL.warn && c.fuel <= c.tank * FUEL.warn) onToast?.((globalThis.__i18n?.tr?.(FUEL_MSG.low) ?? FUEL_MSG.low).replace('{km}', Math.round(c.fuel * (KML[currentId] ?? FUEL.kmL) / coldK(globalThis.__game?.weather?.liveData?.tempC)))); if (f0 > 0 && c.fuel <= 0) onToast?.(FUEL_MSG.empty);
+    if (fuelOn && c.speed) { const f0 = c.fuel; c.fuel = max(0, f0 - fuelUse(c.speed * dt, globalThis.__game?.weather?.liveData?.tempC, currentId, c.speed)); if (f0 > c.tank * FUEL.warn && c.fuel <= c.tank * FUEL.warn) onToast?.((globalThis.__i18n?.tr?.(FUEL_MSG.low) ?? FUEL_MSG.low).replace('{km}', Math.round(c.fuel / fuelUse(1000, globalThis.__game?.weather?.liveData?.tempC, currentId, c.speed)))); if (f0 > 0 && c.fuel <= 0) onToast?.(FUEL_MSG.empty);
       if ((c._fs = (c._fs || 0) + dt) > 5) { c._fs = 0; try { globalThis.localStorage?.setItem(FUEL.key, c.fuel.toFixed(2)); } catch {} } }
     if (evOn && c.speed) { const b0 = c.batt, T = globalThis.__game?.weather?.liveData?.tempC; c.batt = max(0, b0 - battUse(c.speed * dt, T, c.speed)); const tr = m => globalThis.__i18n?.tr?.(m) ?? m;
-      if (b0 > c.cap * FUEL.warn && c.batt <= c.cap * FUEL.warn) onToast?.(tr(BATT_MSG.low).replace('{km}', Math.round(c.batt * BATT.kmK / evColdK(T)))); if (b0 > 0 && c.batt <= 0) { c.batt = BATT_SOS / BATT.kmK; onToast?.(tr(BATT_MSG.empty).replace('{km}', BATT_SOS)); }
+      if (b0 > c.cap * FUEL.warn && c.batt <= c.cap * FUEL.warn) onToast?.(tr(BATT_MSG.low).replace('{km}', Math.round(c.batt / battUse(1000, T, c.speed)))); if (b0 > 0 && c.batt <= 0) { c.batt = BATT_SOS / BATT.kmK; onToast?.(tr(BATT_MSG.empty).replace('{km}', BATT_SOS)); }
       if ((c._bs = (c._bs || 0) + dt) > 5) { c._bs = 0; try { globalThis.localStorage?.setItem(BATT.key, c.batt.toFixed(2)); } catch {} } }
     { const gk = fuelOn ? 1 : evOn ? 2 : 0; if (!ai && ((c._fg = (c._fg || 0) + dt) > .5 || c._fgOn !== gk)) { c._fg = 0; c._fgOn = gk; fuelGauge(gk > 0, evOn ? c.batt : c.fuel, evOn ? c.cap : c.tank, undefined, evOn ? '🔋' : '⛽'); } }
     const hit = coll.push(c.pos, clamp(spec.width * .88, 1.1, 2.6), c.pos.y + .6);
