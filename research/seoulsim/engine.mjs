@@ -183,12 +183,12 @@ export function assignDestinations(W, P, opt = {}) {
   for (let i = 0; i < P.N; i++) {
     const r = rngFor(P.seed, 4, i), ro = P.role[i], hz = W.zOf[P.home[i]];
     let w = NO_CHUNK;
-    if (P.outb[i]) { let s = 0; const hx = cap.tx[P.home[i]], hy = cap.tz[P.home[i]]; for (let k = 0; k < edges.length; k++) edgeOd[k] = s += edgeW[k] * Math.exp(-Math.hypot(cap.tx[edges[k]] - hx, cap.tz[edges[k]] - hy) / extDecay); }
+    if (P.outb?.[i]) { let s = 0; const hx = cap.tx[P.home[i]], hy = cap.tz[P.home[i]]; for (let k = 0; k < edges.length; k++) edgeOd[k] = s += edgeW[k] * Math.exp(-Math.hypot(cap.tx[edges[k]] - hx, cap.tz[edges[k]] - hy) / extDecay); }
     if (ro === ROLE.WORKER || ro === ROLE.NIGHT) w = inZone(zJobs, row(P.ext[i] ? odExt : odJob, hz, r()), r());
     else if (ro === ROLE.STUDENT) w = inZone(zStu, row(odSch, hz, r()), r());
     else if (ro === ROLE.CHILD) w = inZone(zStu, row(odKid, hz, r()), r());
     else if (ro === ROLE.SHOPKEEPER) { const zz = W.zRetail; w = W.zStart[hz + 1] > W.zStart[hz] && zz[W.zStart[hz + 1] - 1] > 0 ? W.zChunks[pick(zz, r(), W.zStart[hz], W.zStart[hz + 1])] : NO_CHUNK; }
-    if (P.outb[i] && edges.length) w = edges[pick(edgeOd, r())];
+    if (P.outb?.[i] && edges.length) w = edges[pick(edgeOd, r())];
     P.work[i] = w;
   }
 }
@@ -222,7 +222,7 @@ function schedView(W, P) {
 
 // A resident who works outside Seoul is out of the city while at work, and during outings in the zone of the exit chunk
 // (lunch and after work near the workplace). Travel to and from the edge still counts.
-const awayAtWork = (W, P, i, act, chunk) => P.outb[i] === 1 && (act === ACT.WORK || act === ACT.OUT && W.zOf[chunk] === W.zOf[P.work[i]]);
+const awayAtWork = (W, P, i, act, chunk) => P.outb?.[i] === 1 && (act === ACT.WORK || act === ACT.OUT && W.zOf[chunk] === W.zOf[P.work[i]]);
 
 // Location of agent at hour midpoint from a segment buffer: [chunk, act]
 function locAt(W, seg, n, h, out) {
