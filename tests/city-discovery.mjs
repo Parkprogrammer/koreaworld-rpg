@@ -214,4 +214,15 @@ cd.tick(busanC.spots[0].x, busanC.spots[0].z); const hv = cd.hint(); assert.ok(!
   assert.ok(paid7.length > n8, 'train arrival after a used search pays at once');
 }
 
+// 새 클라이언트: main.js 가 내린 순간 tpFrom[3]='search' 를 적는다. 지도를 늦게 받아도 같은 판정으로 미룬다
+{
+  mem.clear();
+  const now = performance.now(), paid9 = [], c9 = CITY_DATA.cities.find(c => c.regions.length);
+  const G9 = { st: { pos: { x: 0, z: 0 } } };
+  const cd9 = createCityDiscovery({ toast: () => {}, toXZ, G: G9, reward: (xp, won) => paid9.push([xp, won]), requestedAt: now });
+  const r9 = c9.regions[0]; G9.st.tpFrom = [0, 0, performance.now(), 'search'];
+  cd9.checkTrip(r9.x, r9.z); cd9.checkRail(r9.x, r9.z); cd9.tick(r9.x, r9.z); cd9.checkWeek(r9.x, r9.z);
+  assert.deepEqual(paid9, [], 'tagged search jump pays nothing at once');
+  assert.equal(cd9.trips.km, 0, 'tagged search jump adds no trip distance');
+}
 console.log(`[PASS] city discovery: ${CITY_DATA.cities.length} cities, ${spotIds.size} spots, arrive/find/complete/save`);

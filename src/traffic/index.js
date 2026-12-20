@@ -1,6 +1,7 @@
 // 서울시 버스 노선,배차 기반 AI 시내버스 + 도로 그래프 기반 AI 차량 및 신호등 연동
 import { Mmin, Mmax, Mabs, Mfloor, Mround, Mceil, Msin, Mcos, Matan2, Msqrt, PI } from './math.js';
 import { CELL_SIZE as OB, createObstacleGrid } from './obstacles.js';
+import { parkingPlane } from './parking-plane.js';
 import { busDisplay } from './bus-display.js';
 import { BOARD_RADIUS, WAVE_RADIUS, canWaveToBus, waveToBus, stepBusDoors, frameBusExit } from './bus-call.js';
 import * as THREE from '../three-ns.js';
@@ -2896,6 +2897,9 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
           wid: j === 13 ? 5.2 : j === 11 || j === 12 || j === 14 ? 2.5 : j === 7 || j === 8 ? 2.4 : spec?.width || 1.85,
         };
         vehicle.im = im; vehicle.i = vehicle.slot = im.pk0 + i;
+        // Authored lots supply their own level deck. Only draped roadside
+        // bays need a fit, once on placement rather than on every render.
+        vehicle.draped = ay === undefined;
         displaced.delete(bay);
         parked.push(vehicle);
         placeImpact(vehicle, 0, 0);
@@ -3319,6 +3323,13 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
   function placeImpact(ag, pitch, roll) {
     const m = ag.motion;
     m[12] = m[13] = NaN;
+    if (ag.draped && !ag.skid?.height && !ag.skid?.tip) {
+      const plane = parkingPlane(ag, heightAt, coll);
+      if (plane) {
+        setM(ag.im, ag.slot, m[4], m[5] + plane.lift, m[6], plane.pitch + pitch, m[9], _scale, plane.roll + roll);
+        return;
+      }
+    }
     setM(ag.im, ag.slot, m[4], m[5] + (ag.skid?.tip ? .28*Math.abs(Math.sin(roll)) : 0), m[6], m[10] + pitch, m[9], _scale, roll);
   }
   const impactOptions = {

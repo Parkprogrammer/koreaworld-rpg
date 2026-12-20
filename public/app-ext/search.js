@@ -79,9 +79,9 @@ function createSearchManager({ manifest, st, teleport, onToast, bridges, map, st
         st.camPitch = view[3] ?? -.04; st.yaw = st.camYaw - Math.PI;
       }
     }
-    st.tpSearch = performance.now(); // 21차 비평: 검색 순간이동은 주간 도전 '도시 사이 50 km 이동'에 세지 않는다 (public/journey/city-discovery.js checkTrip)
-    const ok = await teleport(x, z, i[0], a, o, { approach: (!src || src === 'offline') && i[2] !== 'e' && i[2] !== 'o' });
-    if (ok === false) { st.tpSearch = null; return { ok:false, cancelled:true }; } // 취소된 검색이 다음 순간이동(기차 등)에 붙지 않게
+    // Tag the successful move, so cancelled or slow searches cannot change trip credit.
+    const ok = await teleport(x, z, i[0], a, o, { search: true, approach: (!src || src === 'offline') && i[2] !== 'e' && i[2] !== 'o' });
+    if (ok === false) return { ok:false, cancelled:true };
     // A guide angle belongs to its walking spot, including in recents.
     // Apply it only after travel, so cancelling a crossing keeps the old view.
     const angle = i[2] === 'l' && Array.isArray(i[6]) && i[6].length === 2 && i[6].every(Number.isFinite) && i[6];

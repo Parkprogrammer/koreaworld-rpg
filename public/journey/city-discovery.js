@@ -172,19 +172,13 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
   try { const tEl = D.getElementById?.('toast'); if (tEl && !tEl.getAttribute?.('aria-live')) { tEl.setAttribute('role', 'status'); tEl.setAttribute('aria-live', 'polite'); } } catch {}
   // 철도 여행 카드(순간이동이 KTX,SRT 역에 내릴 때)와 철도 여행자 도장. 도장은 같은 저장 객체의 .rail
   const rail = createRailCore(RAIL_DATA, toXZ, core.saved);
-  // 23차 비평: 검색 순간이동 판정을 한곳에서. 검색(app-ext/search.js)은 teleport 앞에 st.tpSearch 를 찍고, 지방으로 가면 지도를 받느라
-  //   st.tpFrom(main.js teleport)이 수십 초 늦게 찍힌다. 모듈도 서울 밖에서 늦게 받아진다. 그래서 '새 출발 기록마다, 아직 안 쓴 가장 최근
-  //   검색(60초 안)이 그보다 앞이면 검색 순간이동'으로 본다. 한 검색은 순간이동 하나에만 쓰고, 이미 본 출발 기록은 다시 판정하지 않는다
+  // 23차 비평: 검색 순간이동 판정을 한곳에서(searchJump). main.js teleport 가 내린 순간 st.tpFrom[3]에 'search'를 적고,
+  //   첫 도착, 찾은 곳, 철도 여행자 도장, 주간 50 km 이동이 모두 이 판정을 지난다. 이미 본 출발 기록은 다시 판정하지 않는다
   const tpSeenSet = new WeakSet();
-  let jumpAt = null, jumpTs = -Infinity;
+  let jumpAt = null;
   function seeJump(x, z) {
-    const tp = G?.st?.tpFrom, ts = G?.st?.tpSearch;
-    if (Array.isArray(tp) && !tpSeenSet.has(tp)) {
-      tpSeenSet.add(tp);
-      const search = typeof ts === 'number' && ts > jumpTs && ts <= tp[2] + 500 && tp[2] - ts < 6e4;
-      if (search) jumpTs = ts;
-      jumpAt = search ? { tp, x, z } : null;
-    }
+    const tp = G?.st?.tpFrom;
+    if (Array.isArray(tp) && !tpSeenSet.has(tp)) { tpSeenSet.add(tp); jumpAt = searchJump(tp) ? { tp, x, z } : null; }
     return jumpAt;
   }
   // 광역시 기차 순례(hopper-core.js): 하루(한국 시간 날짜) 안에 기차 여행으로 광역시 HOP_GOAL 곳, J 창 카드(hopperCard)
@@ -277,18 +271,38 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
   const SEOUL_R = 16e3;
   const ctxAt = (x, z) => core.cityAt(x, z)?.id || (Math.hypot(x, z) < SEOUL_R ? 'seoul' : null);
   const trips = createTripLog(core.saved);
+  // The web client starts a new position session. A point from the last
+  // session is not evidence of an actual departure in this one.
+  trips.saved.at = null;
+  // 출발 기록마다 한 번만 판정해 기억한다 (seeJump 와 checkTrip 이 같은 답을 보게)
+  const jumpKind = new WeakMap();
+  let jumpTs = -Infinity;
+  function searchJump(tp) {
+    if (tp[3]) return tp[3] === 'search';
+    if (jumpKind.has(tp)) return jumpKind.get(tp);
+    // Older clients only recorded the search request time. 지방은 지도를 받느라 출발 기록이 검색보다 수십 초 늦으므로,
+    // 60초 안의 아직 쓰지 않은 가장 새 검색과 맞추고 한 검색은 순간이동 하나에만 쓴다
+    const ts = G?.st?.tpSearch, v = typeof ts === 'number' && ts > jumpTs && ts <= tp[2] + 500 && tp[2] - ts < 6e4;
+    if (v) jumpTs = ts;
+    jumpKind.set(tp, v);
+    return v;
+  }
+  const relocation = tp => tp[3] === 'spawn' || searchJump(tp);
   // 여행 돌아보기(review-core.js)용 기차 거리: 기차 여행 한 번마다 출발역과 도착역 사이 직선 거리
   const railLog = createRailLog(core.saved);
   // A slow first download should not erase the trip that requested it.
-  { const tp = G?.st?.tpFrom; if (tp && tp[2] >= requestedAt - 5e3 && !(G.st.tpSearch > requestedAt - 6e4)) trips.seed(tp[0], tp[1], ctxAt(tp[0], tp[1])); }
-  let tpSeen = null;
+  let tpSeen = G?.st?.tpFrom;
+  if (tpSeen && tpSeen[2] >= requestedAt - 5e3 && !relocation(tpSeen)) {
+    trips.seed(tpSeen[0], tpSeen[1], ctxAt(tpSeen[0], tpSeen[1]));
+  }
   function checkTrip(x, z) {
-    const place = ctxAt(x, z), ts = G?.st?.tpSearch;
-    // 검색으로 순간이동했으면 출발점을 버린다 (열차, 지하철, 비행, 운전으로 간 거리만 센다)
-    // 지방은 지도를 받는 동안(수십 초) 출발지에 머물러 이 확인이 출발점을 다시 적으므로, 내린 순간(새 출발 기록)에 버린다
-    const j = seeJump(x, z);
-    if (j && j.tp !== tpSeen) { tpSeen = j.tp; trips.saved.at = null; }
-    if (typeof ts === 'number' && ts > jumpTs && performance.now() - ts < 6e4) return null; // 검색으로 가는 중
+    const place = ctxAt(x, z), tp = G?.st?.tpFrom;
+    // A request can be cancelled or take several polls to load terrain.
+    // Consume the actual move once, including jumps outside a city.
+    if (tp && tp !== tpSeen) {
+      tpSeen = tp;
+      if (relocation(tp)) trips.saved.at = null;
+    }
     // The regional HUD tick stops in Seoul. Release the previous city's
     // visit and borrowed pin on return, without granting any new stamps.
     if (place === 'seoul' && (core.current || mealStop)) {
@@ -3382,7 +3396,7 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 0}
 
   // 22차 비평: 검색 순간이동 한 번에 첫 도착 도장 +120 XP, 기념품, 비둘기 +10 XP가 한꺼번에 들어왔다. 순간이동으로 내린 뒤에는
   //   그 자리에서 100 m를 걷거나 1분을 머물러야 받는다 (도장은 바로 찍히고 보상만 기다림). 걸어서, 차로, 기차로 들어오면 예전처럼 바로.
-  //   기차 여행도 순간이동(st.tpFrom)이라, 검색 순간이동(app-ext/search.js 가 teleport 바로 앞에 찍는 st.tpSearch)만 골라 기다리게 한다.
+  //   기차 여행도 순간이동(st.tpFrom)이라, 실제 도착한 이동 중 검색만 골라 기다리게 한다.
   //   기다리는 보상은 자료로 따로 저장(HELD_KEY): 1분 안에 게임을 꺼도 다음에 켜면 받는다 (첫 도착은 다시 얻을 수 없어서)
   const HOLD_M = 100, HOLD_MS = 6e4, HELD_KEY = STORE_KEY + ':held';
   const held = (() => { try { const a = JSON.parse(globalThis.localStorage?.getItem(HELD_KEY) || '[]'); return Array.isArray(a) ? a.filter(r => r && Number.isFinite(r.xp)) : []; } catch { return []; } })();
@@ -4509,6 +4523,8 @@ body.photo-mode #view-hint{display:none}`;
     } catch (e) { return { ok: false, msg: codeErr(e) }; }
     // Replacing with an older save must leave live counters usable.
     next.trips ??= { km: 0, n: 0, at: null };
+    // Import totals, retaining only a departure witnessed on this device.
+    next.trips.at = trips.saved.at;
     next.tour ??= { active: null, done: {} };
     const hadTourDestination = tourD && map()?.dest === tourD;
     for (const k of ['cities', 'spots', 'food']) if (!next[k]) next[k] = {};
