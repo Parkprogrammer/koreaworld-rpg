@@ -109,9 +109,9 @@ npm run pc:link -- --slot busan --editor "$UE_ROOT/Engine/Binaries/Linux/UnrealE
 ```
 
 - 게임 창을 정상 종료하면 웹 게임의 `pagehide` 처리가 끝난 뒤 [인물별 기록](GOD-BODY.md)을 저장한다. 강제 종료, 충돌이나 전원 차단으로 마지막 플레이를 잃을 수 있다. 기본은 임시 실행이다. 저장 칸을 쓰려면 직접 만든 기본 로컬 팩으로 실행한다. 임의의 `--pack`과 동시에 사용할 수 없다.
-- 원래 게임과 같이 최근 12시간 이내의 유효한 이어하기 기록이 있으면 해당 시민과 장소, 시각으로 돌아간다. 인물별 지갑, 선지급 임금, 영수증, 연락처, 기억이 따라간다. 계정, 인증 정보, 기기 설정과 사진은 옮기지 않는다. 서버 진행, 여정 코드, 메뉴 상태와 차량의 순간 물리 상태는 별도다.
+- 원래 게임과 같이 최근 12시간 이내의 유효한 이어하기 기록이 있으면 해당 시민과 장소, 시각으로 돌아간다. 인물별 지갑, 선지급 임금, 영수증, 연락처, 기억이 따라간다. 플레이어의 경험치와 퀘스트 진행, 여행 도장, 기념품과 대기 보상은 인물과 별도 항목으로 보관한다. 예를 들어 부산에 처음 도착한 뒤 해운대해수욕장을 발견하면 1,000원과 500원을 받는다. 다음 기기에 두 도장이 함께 넘어가므로 같은 첫 방문 보상을 다시 받지 않는다. 계정, 인증 정보, 기기 설정과 사진 원본은 옮기지 않는다. 서버 진행, 여정 코드, 메뉴 상태와 차량의 순간 물리 상태는 별도다.
 - 다른 기기로 옮길 때는 첫 기기에서 내보낸 파일을 비공개로 전달하고 두 번째 기기에서 가져온다. 돌아올 때는 새 파일명으로 반대로 반복한다. 원본이 바뀌었다면 가져오기를 중단한다. 양쪽에서 진행한 기록을 모두 남기려면 다른 이름의 빈 칸을 쓴다. 충돌한 두 잔액이나 지급 내역을 합산하지 않는다.
-- 같은 컴퓨터에서 동시에 저장하면 먼저 저장한 기록과 나중에 생긴 충돌 파일을 분리한다. 충돌 파일은 안내된 경로에서 새 칸으로 가져올 수 있다. 각 칸에는 현재 기록과 직전 네 개가 남는다. 파일에는 위치와 대화가 평문으로 포함될 수 있다. 개인 파일을 저장소, 빌드, 로그나 공개 폴더에 두지 않는다.
+- 같은 컴퓨터에서 동시에 저장하면 먼저 저장한 기록과 나중에 생긴 충돌 파일을 분리한다. 충돌 파일은 안내된 경로에서 새 칸으로 가져올 수 있다. 각 칸에는 현재 기록과 직전 네 개가 남는다. 이전 세션 식별자는 최대 128개를 보관한다. 이전 기록을 확인할 수 없으면 새 칸을 쓴다. 파일에는 위치와 대화가 평문으로 포함될 수 있다. 개인 파일을 저장소, 빌드, 로그나 공개 폴더에 두지 않는다.
 
 ```sh
 npm run pc:slot -- export --slot busan --file "$HOME/to-pc.json"
@@ -124,7 +124,7 @@ npm run pc:slot:check
 `pc:sync` refreshes the local builds. To retain a citizen, specify `--slot`. Use the same name for local web play and the Unreal link on one computer. Close one session normally and wait for the launcher to exit before opening the other. The local game owns time, movement and transactions. The UE link requires a built project, the engine and a checkout.
 
 - Slots are opt-in and work with the default local build. Custom packs run without access to slots. After the web game's normal `pagehide`, the launcher saves the registered [body records](GOD-BODY.md). A crash or forced exit can lose the current session.
-- The original game offers continuation for a valid record younger than 12 hours. The actor, wallet, paid intervals, receipts, contacts and memories follow the body. Account state, credentials, local preferences, photos, server progress, journey codes, UI and exact vehicle physics remain separate.
+- The original game offers continuation for a valid record younger than 12 hours. The actor, wallet, paid intervals, receipts, contacts and memories follow the body. Player XP, quest progress, discovery stamps, souvenir history and pending rewards travel separately from the body. On a return to Busan the city stamp and Haeundae Beach stamp keep the two first visits from paying twice. Account state, credentials, local preferences, picture files, server progress, journey codes, UI and exact vehicle physics remain separate.
 - For a second device, export to a new private file and transfer it yourself. Import there. Use a fresh file and reverse the process on the way back. Only a matching history advances an existing slot. When both devices have changed, use another empty slot. Never add two wallet balances or paid intervals together. Files have integrity checks and carry up to 128 prior session identifiers. Only use your own trusted files.
 - A concurrent local writer keeps a separate conflict file that can be imported to an empty slot. Each slot retains four previous generations. Use `status` to find the current file. The files can contain private locations and conversations in plain text. Keep them out of builds, logs, repositories and public folders. There is no account or cloud service. The deployed website never accesses these files.
 

@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { QUEST, PHONE, ACTIVE } from '../life-state.mjs';
 import { openSlot,openTransfer } from './slots.mjs';
+import { JOURNEY,PENDING } from './progress.mjs';
 
 const root=mkdtempSync(join(tmpdir(),'KO-OP slots '));
 const profile=(name,machine='a')=>openSlot(name,join(root,machine));
@@ -54,6 +55,32 @@ try {
   assert.equal(balance(c),9000);
   assert.equal(balance(await profile('서울')),11000);
 
+  const traveler=await profile('visitor');
+  const journey={cities:{'부산':10},spots:{'부산/부산 해운대해수욕장':11},shelf:{'부산':12}};
+  const pending=[{xp:120,won:1000,gift:'부산',msg:'first'}];
+  const record={...wallet(5000),[JOURNEY]:JSON.stringify(journey),[PENDING]:JSON.stringify(pending)};
+  await traveler.save(record);
+  const receipt=traveler.revision;
+  traveler.exportTo(file('trip'));
+  const moved=await profile('visitor','c');
+  await moved.importFrom(file('trip'));
+  assert.deepEqual(JSON.parse(moved.rows[JOURNEY]),journey);
+  assert.deepEqual(JSON.parse(moved.rows[PENDING]),pending);
+  const packed=await openTransfer(file('trip'));
+  assert.deepEqual(packed.player.quest,{xp:22});
+  assert.deepEqual(JSON.parse(packed.life.rows[QUEST]),{won:5000});
+  assert.ok(!Object.hasOwn(packed.life.rows,JOURNEY));
+  assert.equal(moved.revision,receipt);
+  await moved.save({...record,[PENDING]:'[]'});
+  assert.notEqual(moved.revision,receipt,'zero-won changes also move the save forward');
+  for (const extra of [{[PENDING]:'[{"won":1000}]'}, {[QUEST]:'{"xp":-5}'},
+      {[QUEST]:'{"won":0,"login":"bad"}'}, {[JOURNEY]:'{"shelf":{"unknown":1}}'},
+      {[JOURNEY]:'{"future":0}'}, {[JOURNEY]:'{"spots":{"__proto__":1}}'}]) {
+    await assert.rejects(traveler.save({...record,...extra}));
+    assert.equal(traveler.revision,receipt);
+  }
+  writeFileSync(file('changed'),JSON.stringify({...packed,player:{...packed.player,quest:{xp:999}}}));
+  await assert.rejects(openTransfer(file('changed')),/Damaged/);
   const outgoing=JSON.parse(readFileSync(file('fork')));
   for (const broken of [{...outgoing,parents:[]},{...outgoing,version:42},
       {...outgoing,life:{...outgoing.life,rows:wallet(99999)}},{...outgoing,extra:1}]) {
