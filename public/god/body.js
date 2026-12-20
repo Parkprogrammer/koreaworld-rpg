@@ -118,6 +118,11 @@ export const placeOf = n => n.district || n.districtShort || n.sido || n.anchors
 //   보건복지부 중앙생활보장위원회). 소득, 재산이 없다고 보고 모두 받는다고 단순화(추정: 실제 수급은 신청과 재산 기준을 거침)
 export const LIVELIHOOD = [['2026-01', 820556], ['2027-01', 875533]];
 export const livelihoodAt = (t = Date.now()) => { const ym = new Date(t + 9 * 36e5).toISOString().slice(0, 7); return [...LIVELIHOOD].reverse().find(r => ym >= r[0])?.[1] ?? LIVELIHOOD[0][1]; };
+// 공무원 보수 지급일: 매월 20일, 토요일, 공휴일이면 그 전날(공무원보수규정 20조). 시민 직업이 공공행정 업종(ko-personas '공공행정 …', 국방 행정 포함)이거나
+//   이름에 공무원, 경찰, 소방이 들어가면 20일(kr-holidays benefitDay와 같은 날짜 규칙, 추정: 국공립 교원은 업종 '교육'에 사교육과 섞여 있어 뺌)
+export const CIVIL = /^공공행정 |공무원|경찰|소방/;
+/** 20일에 돈이 들어오는 시민(생계급여 또는 공무원) */
+export const pays20 = n => onLivelihood(n) || CIVIL.test(n?.occupation || '');
 export const onLivelihood = n => { const age = +n.age || 35; return /무직|^없음$|해당없음/.test(n.occupation || '') && /혼자/.test(n.family_type || '') && age >= 25 && age < 65 && !npOn(age); };
 // 주거급여(국토교통부, 기준 중위소득 48 % 이하): 생계급여 받는 사람이 월세면 그 급지 1인 기준임대료를 더 받음(월세가 기준임대료 이상이라고 단순화, 추정).
 //   급지: 1 서울, 2 경기, 인천, 3 광역시, 세종, 수도권 밖 특례시(창원), 4 그 밖. 1인 기준임대료 2026 36.9만, 30만, 24.7만, 21.2만, 2027 38.1만, 31.3만, 25.9만, 23.4만 원
@@ -189,7 +194,7 @@ const caOf = (n, fam, regId, t) => { const k = kd(t); return childAllow(childAge
 const eitcOf = (gross, sp, job, month) => job && month === EITC.m ? eitc((gross + (sp?.work ? sp.net / 0.9 : 0)) * 12 / 1e4, sp ? sp.work ? 'dual' : 'one' : 'single') : 0;
 /** 지갑 시작값(원, 추정): 월급날에서 며칠 지났는지에 따라 이번 달 생활비가 얼마나 남았는지 */
 export function walletOf(n, now = Date.now()) {
-  const { C } = monthOf(n, now), t = kd(now), since = Math.min(31, onLivelihood(n) ? daysSinceBenefit(now) : daysSincePay(now)), /* 생계급여는 20일에 들어옴 */ r = (h32('w' + n.uuid) % 1000) / 1000;
+  const { C } = monthOf(n, now), t = kd(now), since = Math.min(31, pays20(n) ? daysSinceBenefit(now) : daysSincePay(now)), /* 생계급여와 공무원 보수는 20일에 들어옴 */ r = (h32('w' + n.uuid) % 1000) / 1000;
   return Math.max(1e4, Math.round(C * (0.2 + 0.8 * (1 - since / 31)) * (0.85 + 0.3 * r) / 1e3) * 1e3);
 }
 /**
@@ -198,7 +203,7 @@ export function walletOf(n, now = Date.now()) {
  */
 export function settleWallet(n, won, h, now = Date.now(), adv = 0) {
   const { net, C, save, housingShare, gross, sp, rentIdx, regId, head } = monthOf(n, now), w0 = Number.isFinite(won) ? won : walletOf(n, now);
-  let w = w0, inc = 0, sav = 0, out = 0, pay = 0, ye = 0; const liv = onLivelihood(n); /* ye: 연말정산과 명절 상여를 합친 월급 외 몫 */
+  let w = w0, inc = 0, sav = 0, out = 0, pay = 0, ye = 0; const liv = pays20(n); /* ye: 연말정산과 명절 상여를 합친 월급 외 몫 */
   const start = now - Math.min(h, 92 * 24) * 36e5;
   for (let t = Math.ceil((start + 9 * 36e5) / 864e5) * 864e5 - 9 * 36e5; t <= now; t += 864e5) { // KST 자정마다
     const d = kd(t).d;
