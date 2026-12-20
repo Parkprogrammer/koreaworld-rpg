@@ -911,8 +911,20 @@ export function createAutopilot(X) {
           const sh = X.laneOff(o.ref.edge, o.ref.lane, o.ref.wid, om[0]) - o.ref.lo;
           if (abs(sh) > 1.2 && abs(sh) < 4.5) latN = min(latN, abs((qx - om[8] * sh - rx[bk]) * -rtz[bk] + (qz + om[7] * sh - rz[bk]) * rtx[bk]));
         }
-        if (latN > wid() * 0.5 + radius + (car ? 0.25 : 0.6) || along < hl * 0.3) continue;
         const vl = car ? vx * rtx[bk] + vz * rtz[bk] : 0;
+        // A lane change can point the front corner at a bicycle even when
+        // the planned path misses it. Project that corner across the lane
+        // if the gap can close within one second at the current speeds.
+        let halfWidth = wid() * .5;
+        if (!tau && car && o.ref.kind === 'bicycle') {
+          const lateral = ddz * rtx[bk] - ddx * rtz[bk];
+          const turn = fz * rtx[bk] - fx * rtz[bk];
+          const forward = fx * rtx[bk] + fz * rtz[bk];
+          if (turn * lateral > 0 && along - hl - reach < spd * forward - vl) {
+            halfWidth = max(halfWidth, abs(forward) * halfWidth + abs(turn) * hl);
+          }
+        }
+        if (latN > halfWidth + radius + (car ? .25 : .6) || along < hl * .3) continue;
         // 예측: 그 시각에 내가 그 지점 근처(1초 안)에 있을 때만. 같은 방향으로 띠 안에 있는 차는 tau 0이 본다.
         if (tau && (abs(along / max(spd, 2.5) - tau) > 1.1 || vl > ov * 0.8)) continue;
         let gap = along - hl - reach;
