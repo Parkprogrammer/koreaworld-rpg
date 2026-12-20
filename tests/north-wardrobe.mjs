@@ -53,14 +53,52 @@ for (const [name, attr] of Object.entries(g.attributes)) {
 }
 assert.ok(g.index.count > src.index.count && g.index.count < src.index.count*1.06);
 const additions = ids.map(() => new Set());
+const seams = new Map();
+let joined = 0;
 for (let i = nv; i < position.count; ++i) {
   const bone = uv.getX(i), w = uv.getY(i);
   assert.ok(Number.isInteger(bone) && (bone >> 8) < 20 && (bone & 255) < 20);
   assert.ok(w >= .5 && w <= 1);
   assert.ok(Math.abs(new T.Vector3().fromBufferAttribute(normal, i).length()-1)<1e-5);
   additions[aKd.getX(i)].add(aCls.getX(i));
+  // A padded seam cannot separate as its two triangles move outward.
+  if (aCls.getX(i) === 10 || aCls.getX(i) === 11) {
+    const key = [aKd.getX(i), position.getX(i), position.getY(i), position.getZ(i)].join('/');
+    const vector = [normal.getX(i), normal.getY(i), normal.getZ(i), bone, w];
+    if (seams.has(key)) {
+      assert.deepEqual(vector, seams.get(key));
+      joined++;
+    } else seams.set(key, vector);
+  }
 }
+assert.ok(joined > 50);
 assert.ok(additions.every(s => s.has(10)));
+// A paired ring wraps the two thighs. The upper two rings stay at the
+// hips. Both legs must be available before the shader's weight blend.
+const trim = ids.map(() => 0);
+let shell=0, waist=0;
+for(let i=nv;i<position.count;++i) {
+  if(aCls.getX(i)===7) {
+    assert.equal(uv.getX(i),5*256+5);
+    assert.equal(uv.getY(i),1);
+    ++trim[aKd.getX(i)];
+  }
+  if(aCls.getX(i)!==13)continue;
+  assert.equal(ids[aKd.getX(i)],'kr-office-f');
+  if(position.getY(i)>.9){
+    assert.equal(uv.getX(i),0);
+    waist++;
+  }else{
+    assert.equal(uv.getX(i),(14<<8)|17);
+    assert.equal(uv.getY(i),.5);
+    const start=i*3;
+    const x=g.attributes.color.array[start+1]-.5, z=g.attributes.color.array[start+2]-.5;
+    assert.ok(x!==0 && Math.hypot(x,z)<.115);
+    shell++;
+  }
+}
+assert.ok(shell && waist);
+assert.ok(trim.every(n=>n>0));
 assert.ok(additions[ids.indexOf('kr-senior-m')].has(12));
 assert.ok(additions[ids.indexOf('kr-office-f')].has(13));
 let last = -1;
@@ -77,13 +115,18 @@ assert.equal(tailor(T, partial.deleteAttribute('aCls'), ids), partial);
 
 // Verify that shader substitutions still match the production colour hook.
 const templates = JSON.parse(read('data/npc/templates.json'));
-const vertex = templates.ui.gl.find(([token]) => token === '#include <color_vertex>')[1];
-assert.ok(vertex);
+let vertex=T.ShaderLib.standard.vertexShader;
+for (const replacement of templates.ui.gl.slice(0,4)) vertex=vertex.replace(...replacement);
 for (const animated of [false,true]) {
-  const sh = { uniforms:{}, vertexShader:'#include <common>\nvoid bM(int b){}\n' + vertex + '\n#include <begin_vertex>' };
+  const sh = { uniforms:{}, vertexShader:vertex };
   if (animated) walkStyleShader(sh, {}, ids.length);
   fabric(sh);
   assert.match(sh.vertexShader, /_k==13/);
+  assert.ok(sh.vertexShader.includes('vec3 _hem;'));
+  assert.ok(sh.vertexShader.includes('transformed=_hem;'));
+  assert.ok(sh.vertexShader.includes('modelViewMatrix * instanceMatrix[3]'));
+  assert.ok(sh.vertexShader.includes('mat3(instanceMatrix) * transformed'));
+  assert.ok(!sh.vertexShader.includes('#include <project_vertex>'));
   assert.equal(sh.vertexShader.includes('uSlv>=1.'), animated);
   assert.equal(sh.vertexShader.includes('_k==11)transformed+=normal*uPad'), animated);
 }
