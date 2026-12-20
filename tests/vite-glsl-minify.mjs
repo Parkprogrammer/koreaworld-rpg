@@ -10,6 +10,7 @@ const js = (minifyGLSLInCode(src) || src).replace(/from '(\.\/[^']+)'/g,
   (_, file) => 'from ' + JSON.stringify(new URL('../src/' + file, import.meta.url).href));
 const { prepareLandmarkMaterial } = await import('data:text/javascript;base64,' + Buffer.from(js).toString('base64'));
 for (const [id, name, varying = 'vParkNormal'] of [
+  ['andong-byeongsanseowon-mandaeru', 'mandaeru_panel', 'vPavilion'],
   ['ganghwa-bugeunri-dolmen', 'ganghwa_dolmen_panel'],
   ['gochang-dolmen-park', 'gochang_panel'],
   ['hwasun-dolmen-park', 'hwasun_dolmen_park_panel'],
