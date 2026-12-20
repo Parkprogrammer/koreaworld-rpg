@@ -12,7 +12,7 @@ import { hashString,npkTrait,setNpcTemplates } from '../../../public/npc/core.js
 import { attachRoutine } from '../../../public/npc/work-day.js';
 import { placeStationGuide } from '../../../public/npc/outing.js';
 import { citizenAvatar } from '../../../public/npc/citizen-avatar.js';
-import { swap,seedOf } from '../../../public/god/body.js';
+import { swap,seedOf,monthOf,dailyHousing } from '../../../public/god/body.js';
 import { ACTIVE,RESUME,QUEST,safeID } from '../life-state.mjs';
 import { SCULPT,facialEdits } from './appearance.mjs';
 import { openSlot } from './slots.mjs';
@@ -59,6 +59,11 @@ for (const n of houses.values()) {
   assert.ok(n.housing_type);
   assert.equal(body.person.housing_type,n.housing_type);
   assert.deepEqual(body.person.anchors.home,n.anchors.home);
+  for(const date of [now,Date.parse('2026-08-07T03:30:00Z')]) {
+    const source=monthOf(n,date);
+    assert.deepEqual(monthOf(body.person,date),source);
+    assert.equal(dailyHousing(body.person,1e6,date),Math.round(source.C*source.housingShare/3000)*100);
+  }
 }
 console.log('[PASS] Regional dwelling type and home across',houses.size,'provinces');
 const old=examples[0];

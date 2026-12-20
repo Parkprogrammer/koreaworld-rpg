@@ -13,6 +13,8 @@ import { FOOD_DATA } from '../../../public/journey/food-data.js';
 import { discoveryPay } from '../../../public/journey/city-discovery.js';
 import { createSouvenirs } from '../../../public/journey/souvenir.js';
 import { seoulHour } from '../../../src/session-time.js';
+import { dailyHousing } from '../../../public/god/body.js';
+import { syncDay,storedLifeHour } from '../../../public/npc/daily-life.js';
 
 const o=manifest.origin;
 const toXZ=(lat,lon)=>[(lon-o.lon)*o.kx,(o.lat-lat)*o.kz];
@@ -30,7 +32,7 @@ export function openTrip(slot,clock=Date.now) {
   const wallet=read(rows[QUEST]||'{}');
   const energy=fleetStorage(rows);
   const balance=()=>({won:wallet.won??0,xp:wallet.xp??0});
-  let latest,failed=false,busy=false,lastCheck=-Infinity,lastSave=-Infinity;
+  let latest,failed=false,busy=false,lastSample=-1,lastCheck=-Infinity,lastSave=-Infinity;
   const flush=async()=>{
     if (failed || busy) throw Error('Reopen the local trip before saving again');
     if (!latest) return false;
@@ -38,7 +40,8 @@ export function openTrip(slot,clock=Date.now) {
     const t=clock();
     if (!validTime(t)) throw Error('Invalid local clock');
     const fix={lat:+lat.toFixed(6),lon:+lon.toFixed(6)};
-    rows[RESUME]=JSON.stringify({...before,...fix,h:+sky.hour.toFixed(3),pl:core.current?.name||before.pl,t});
+    const h=storedLifeHour(sky.hour);
+    rows[RESUME]=JSON.stringify({...before,...fix,h,pl:core.current?.name||before.pl,t});
     // Resume hovering, never replay a stale thrust key or a cruise target.
     if (player.mode==='fly') {
       const angle=a=>Math.atan2(Math.sin(a),Math.cos(a));
@@ -60,15 +63,36 @@ export function openTrip(slot,clock=Date.now) {
   async function update(frame) {
     if (failed || busy) throw Error('Trip unavailable');
     const {lat,lon,sky}=frame;
-    if (!Number.isSafeInteger(frame.frame) || frame.frame<lastCheck || !(sky?.hour>=0&&sky.hour<=24))
+    if (!Number.isSafeInteger(frame.frame) || frame.frame<lastSample || frame.frame<0 ||
+        !Number.isFinite(sky?.hour) || !(sky.hour>=0&&sky.hour<=24))
       throw Error('Invalid trip frame');
-    latest=frame;
-    // Native simulation is 60 Hz. The game polls for discoveries at 2 Hz.
-    if (frame.frame-lastCheck<30) return;
-    lastCheck=frame.frame;
-    const pos=locate(lat,lon);
+    if (frame.frame===lastSample) return;
+    const poll=frame.frame-lastCheck>=30;
     const now=clock();
     if (!validTime(now)) throw Error('Invalid local clock');
+    const pos=poll && locate(lat,lon);
+    lastSample=frame.frame;
+    latest=frame;
+    let midnight=false;
+    if (day) {
+      const previous=day.done;
+      if (syncDay(day,sky.hour)!==previous && !day.online) {
+        midnight=true;
+        const cost=dailyHousing(body.person,balance().won,now);
+        if (cost>0) {
+          wallet.won-=cost;
+          rows[QUEST]=JSON.stringify(wallet);
+        }
+      }
+    }
+    // Native simulation is 60 Hz. The game polls for discoveries at 2 Hz.
+    // Commit the new hour, charges and any simultaneous discovery in
+    // the same durable write, including ticks between discovery polls.
+    if (!poll) {
+      if (midnight) await flush();
+      return;
+    }
+    lastCheck=frame.frame;
     const event=core.step(pos.x,pos.z,now);
     const {xp,won}=discoveryPay(event);
     if (event.first) gifts.grant(event.arrive.id,now);
@@ -82,10 +106,11 @@ export function openTrip(slot,clock=Date.now) {
     }
     // No teleport is available in a slot-bound drive. Previously held web
     // payments stay with the web session until its own release condition.
-    if (found || frame.frame-lastSave>=300) await flush();
+    if (midnight || found || frame.frame-lastSave>=300) await flush();
     return found?{xp,won}:undefined;
   }
   const flight=rows[FLIGHT] && read(rows[FLIGHT]);
   const body=residentBody(before.u,utcMs,localResident(rows,before.u),before);
+  const day=body?.person && {prevH:before.h%24,done:new Set()};
   return {start:{x,z,street:false,utcMs,flight,body,energy},balance,update,flush};
 }

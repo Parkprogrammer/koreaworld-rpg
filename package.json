@@ -47,7 +47,7 @@
     "test:pc-city": "node tools/pc/world/test-city.mjs",
     "test:pc-vehicles": "node tools/pc/world/test-vehicles.mjs",
     "test:pc-motion": "node tools/pc/world/compare-motion.mjs",
-    "test:pc-trip": "node tools/pc/world/test-trip.mjs",
+    "test:pc-trip": "node tools/pc/world/test-trip.mjs && node tools/pc/world/test-life-clock.mjs",
     "test:pc-energy": "node tools/pc/world/test-energy.mjs",
     "test:pc-detail": "node tools/pc/world/test-detail.mjs",
     "test:pc-minds": "node tools/pc/world/test-minds.mjs",

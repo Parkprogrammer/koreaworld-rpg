@@ -9,7 +9,7 @@ import { pathToFileURL } from 'node:url';
 const required=[
   'src/walking.js','src/autofly.js','src/streamer.js','src/traffic/index.js','src/fleet/boarding.js',
   'public/app-ext/fleet.js','public/avatar/avatar.js','public/economy/econ-core.js','public/god/body.js',
-  'public/npc/npc.js','public/npc/work-day.js','public/npc/life-pay.js','public/journey/city-core.js'
+  'public/npc/npc.js','public/npc/work-day.js','public/npc/life-pay.js','public/npc/daily-life.js','public/journey/city-core.js'
 ];
 const script=/\.m?js$/;
 const digest=bytes=>createHash('sha256').update(bytes).digest('hex');

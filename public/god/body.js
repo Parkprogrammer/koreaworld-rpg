@@ -205,6 +205,13 @@ export function shareOf(n, fam = familyOf(n), net, t = Date.now(), sp = spouseOf
   }
   return 0.85;
 }
+// 게임에서 시민으로 자정을 넘길 때. 현재 잔액을 넘지 않고 100원 단위로 반올림한다.
+export function dailyHousing(n, won, now = Date.now()) {
+  if (!(Number.isFinite(won) && won > 0)) return 0;
+  const mo = monthOf(n, now);
+  return Math.min(Math.round(mo.C * mo.housingShare / 30 / 100) * 100, won);
+}
+
 /** 한 달 돈의 흐름(원, 모형 추정): 실수령, 이 몸이 쓰는 생활비(지역 물가, 계절 광열비 반영), 저축. 배우자 벌이(sp)도 함께 */
 export function monthOf(n, now = null) {
   const t = now ?? Date.now();

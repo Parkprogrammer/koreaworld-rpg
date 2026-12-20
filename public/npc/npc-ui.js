@@ -13,7 +13,7 @@ import { slotReward, workPay, hourly, accrue, noteAdvance, paidIv, newWageDay, d
 import { spotAt, placeAt, nearLeisure, prepareLifeControls } from './life-spawn.js';
 export { nearLeisure, prepareLifeControls };
 import { createLifeGoals, SHOP_KINDS } from './life-goal.js';
-import { dailyNeeds, sleepPeriod, syncDay, onlineHour, hourSeconds, lifeHour, advanceLife } from './daily-life.js';
+import { dailyNeeds, sleepPeriod, syncDay, onlineHour, hourSeconds, lifeHour, lifeTravel, storedLifeHour, advanceLife } from './daily-life.js';
 import { dialectHtml, DIALECT_CSS } from './dialect.js';
 import { regionText, GIVEN, SUR } from './regional-citizen.js';
 import { citizenAvatar } from './citizen-avatar.js';
@@ -774,7 +774,7 @@ export function create(X) {
     // Memory locations default to four decimals. Resuming needs the
     // actual pavement, including when the player returns from a PC trip.
     const [lat, lon] = toLL(p.x, p.z, 6);
-    svJ(CONT_KEY, { u: life.n.uuid, cell: life.cell, nm: life.n.displayName, pl: S.curGu || life.n.districtShort || '', h: +(S.simClockH ?? effH()).toFixed(3), t: Date.now(), lat: +lat.toFixed(6), lon: +lon.toFixed(6) });
+    svJ(CONT_KEY, { u: life.n.uuid, cell: life.cell, nm: life.n.displayName, pl: S.curGu || life.n.districtShort || '', h: storedLifeHour(S.simClockH ?? effH()), t: Date.now(), lat: +lat.toFixed(6), lon: +lon.toFixed(6) });
   } catch {} };
   // T 키, 시계 누르기, 하늘 바꾸기 메뉴는 모두 env.cycleTod 를 부른다: 깃든 동안은 그 사람의 시계를 앞당긴다 (skipBand)
   if (env && !env.__skipT) { const c0 = env.cycleTod; env.__skipT = 1; env.cycleTod = (...a) => skipBand() ?? c0.apply(env, a); }
@@ -944,8 +944,8 @@ export function create(X) {
   function dayEnd(l) {
     const me = l.n;
     BP.then(body => G()?.ensureQuests?.().then(q => {
-      if (life !== l || !body?.monthOf || !q?.addWon) return;
-      const mo = body.monthOf(me, Date.now()), hv = Math.min(round(mo.C * mo.housingShare / 30 / 100) * 100, q.state?.won ?? 0);
+      if (life !== l || !body?.dailyHousing || !q?.addWon) return;
+      const hv = body.dailyHousing(me, q.state?.won);
       if (!(hv > 0) || q.addWon(-hv) === false) return;
       const t = trTpl('🏠 주거비 (하루 몫, 모형 추정) -{0}원', [hv.toLocaleString()]);
       onToast?.(t);
@@ -1053,7 +1053,7 @@ export function create(X) {
   function lifeStep(dt, px, pz) {
     cls(tickerEl, 'show', 0);
     if (!skipping) { const tn = Date.now(); if (tn - contT > 5e3) { contT = tn; saveCont(); } }
-    const g0 = G(), tf = g0?.traffic, how = (typeof tf === 'function' ? tf() : tf)?.riding ? 'bus' : st.mode === 'walk' && !st.seat && !st.inCar ? (st.bike ? 'drive' : 'walk') : st.mode === 'drive' && !g0?.fleet?.isAircraft ? 'drive' : '';
+    const g0 = G(), tf = g0?.traffic, how = lifeTravel(st, (typeof tf === 'function' ? tf() : tf)?.riding, g0?.fleet?.isAircraft);
     const L = ui.lv, n = life.n, h = lifeHour(S, dt, effH, px, pz, how), b = planAt(n, h), ti = todIdx(h, ...toLL(px, pz)), g = G();
     const prevDay = life.done, today = syncDay(life, h);
     if (prevDay && today !== prevDay && !life.online) dayEnd(life);

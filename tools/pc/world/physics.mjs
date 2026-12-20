@@ -14,6 +14,7 @@ import { getFleetMeta, loadFleetPack, thrust } from '../../../src/fleet/models.j
 import { disposeObject3D } from '../../../src/zero-hitch.js';
 import { lifeText } from '../../../src/traffic/street-life.js';
 import { seoulHour } from '../../../src/session-time.js';
+import { lifeHour,lifeTravel } from '../../../public/npc/daily-life.js';
 import { moonFraction, moonPosition, sunPosition } from '../../../src/sun-pos.js';
 import makeFleet from '../../../public/app-ext/fleet.js';
 import makeWeather from '../../../public/app-ext/weather.js';
@@ -114,8 +115,13 @@ export async function openPhysics({ x,z,yaw=pi,utcMs,weather='clear',street=fals
     const alerts=[];
     const toast=msg=>{ if (alerts.length>=32) alerts.shift(); alerts.push(String(msg)); };
     const scene=new Scene();
-    const game={ manifest,st,keys,camera,worldFrames:1,env:{},residentBody:body,clockH:()=>seoulHour(utcMs),
-      get hour(){return seoulHour(utcMs);},get weekday(){return new Date(utcMs+32400000).getUTCDay();} };
+    // Only a possessed citizen uses the game day. Keep the ordinary
+    // developer clock for unbound sessions and the player's own avatar.
+    const life=body?.person && {simClockH:seoulHour(utcMs)};
+    let midnight=life && Math.round(utcMs-life.simClockH*36e5);
+    const clockH=()=>life?.simClockH??seoulHour(utcMs);
+    const game={ manifest,st,keys,camera,worldFrames:1,env:{},residentBody:body,clockH,
+      get hour(){return clockH();},get weekday(){return new Date(utcMs+32400000).getUTCDay();} };
     globalThis.__koopWheelRefs=refs;
     globalThis.__game=game;
     fleet=fleetAdapter(pack,{scene,st,coll,heightAt,surfaceAt,clampWorld,onToast:toast});
@@ -237,7 +243,13 @@ export async function openPhysics({ x,z,yaw=pi,utcMs,weather='clear',street=fals
       if (![pos.x,pos.y,pos.z,st.yaw,car.fuel??0,car.batt??0,car.speed].every(Number.isFinite))
         throw Error('Non-finite motion');
       game.worldFrames++;
-      utcMs+=dt*1000;
+      if (life) {
+        const previous=life.simClockH;
+        const mode=lifeTravel(st,residents?.traffic?.riding,fleet.isAircraft);
+        const hour=lifeHour(life,dt,clockH,pos.x,pos.z,mode);
+        if (previous-hour>12) midnight+=86400000;
+        utcMs=midnight+hour*36e5;
+      } else utcMs+=dt*1000;
     }
     async function step(count=1,dt=1/60) {
       if(!Number.isSafeInteger(count)||count<1||count>600) throw Error('Invalid tick count');
