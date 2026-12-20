@@ -74,6 +74,13 @@ export class Model {
   rect(x,z,w,d,top,low) {
     this.block([[x-w/2,z-d/2],[x+w/2,z-d/2],[x+w/2,z+d/2],[x-w/2,z+d/2]],top,low);
   }
+  // Elevated floors over a passage are reached from a neighbouring landing.
+  // Ground-level travellers must keep the lower walking surface.
+  loft(x,z,w,d,top,low) {
+    if(!(low<top && w>0 && d>0))throw Error('Invalid upper deck '+this.site.key);
+    if(this.near)(this.lofts??=[]).push(this.obstacles.length);
+    this.rect(x,z,w,d,top,low);
+  }
   tread(x,z,w,d,top) {
     if(this.near)this.treads.push(this.obstacles.length);
     this.rect(x,z,w,d,top);
@@ -106,7 +113,55 @@ export class Model {
       this.face(add(a,u),add(a,v),add(b,v),add(b,u),color);
     }
   }
+  // Exposed turf is contiguous, between permanent masonry and seasonal
+  // leaves. It follows the local snow line without a second surface.
+  turf(draw) {
+    const solid=this.data;
+    this.data=this.grass??=[];
+    try {draw();} finally {this.data=solid;}
+  }
+  // Append deciduous crowns to the same vertex stream as the wood. One
+  // draw range can then omit every leaf without a separate winter asset.
+  foliage(draw) {
+    const solid=this.data;
+    this.data=this.leaves??=[];
+    try {draw();} finally {this.data=solid;}
+  }
+  // Only near rigs split into moving pieces. Local pivots follow nested
+  // model frames exactly, including tilted axles on sloping ground.
+  moving([x,y,z],[u,v,w],period,draw) {
+    if(!this.near)return draw();
+    const [px,pz]=add(this.org,turn(x,z,this.angle)),[ax,az]=turn(u,w,this.angle);
+    const parts=this.parts??=[],solid=this.data;
+    const vertices=this.data=[];
+    try{draw();}finally{this.data=solid;}
+    if(!vertices.length)throw Error('Empty moving part '+this.site.key);
+    const clean=x=>round(x*1e5)/1e5;
+    parts.push({vertices,pivot:[px,y,pz].map(clean),axis:[ax,v,az].map(clean),period});
+  }
   finish() {
+    if(this.parts) {
+      if(this.leaves || this.shine!=null)throw Error('Overlapping animated ranges '+this.site.key);
+      let start=this.data.length/6;
+      this.motion=this.parts.map(({vertices,...part})=>{
+        const entry={start,...part};
+        start+=vertices.length/6;
+        return entry;
+      });
+      this.data=this.data.concat(...this.parts.map(p=>p.vertices));
+    }
+    const start=this.grass?.length?this.data.length/6:-1;
+    if(start>=0) {
+      if(this.motion||this.shine!=null)throw Error('Overlapping turf '+this.site.key);
+      this.data=this.data.concat(this.grass);
+      this.turfStart=start;
+    }
+    const leaf=this.leaves?.length?this.data.length/6:-1;
+    if(leaf>=0) {
+      if(this.shine!=null)throw Error('Overlapping finish ranges '+this.site.key);
+      this.data=this.data.concat(this.leaves);
+      this.leaf=leaf;
+    }
     const b=Buffer.alloc(this.data.length/6*13);
     for(let i=0,k=0;i<this.data.length;i+=6,k+=13){
       const [x,y,z,color,u,v]=this.data.slice(i,i+6);
@@ -120,9 +175,12 @@ export class Model {
     // the same points at 2 cm precision. Keep the first opaque face only.
     // Vertex offsets for the separately shaded bronze use this same stream.
     const seen=new Set(), shine=this.shine;
-    let end=0;
+    let end=0,part=0;
     for(let i=0;i<b.length;i+=39) {
+      if(this.motion && i===this.motion[part]?.start*13)this.motion[part++].start=end/13;
       if(i===shine*13)this.shine=end/13;
+      if(i===start*13)this.turfStart=end/13;
+      if(i===leaf*13)this.leaf=end/13;
       const a=b.readUIntLE(i,6), c=b.readUIntLE(i+13,6), d=b.readUIntLE(i+26,6);
       if(a===c || c===d || d===a)continue;
       const delta=k=>b.readInt16LE(i+k+13)-b.readInt16LE(i+k);
@@ -140,7 +198,43 @@ export class Model {
 }
 function floor4(i) { return i>>2; }
 
-export function packModels(sites, recipes) {
+// Water artwork shares the stone atlas. Check that only whole triangles use
+// the reserved rectangle before marking the near material for animation.
+function flowPatch([cell,x,y,w,h],bytes) {
+  const left=cell%4*256+x,bottom=1024-floor4(cell)*256-y-h;
+  let crest=-Infinity;
+  for(let i=0;i<bytes.length;i+=39) {
+    let hits=0;
+    for(let k=i;k<i+39;k+=13) {
+      const u=bytes.readUInt16LE(k+9)*1024/65535-left;
+      const v=bytes.readUInt16LE(k+11)*1024/65535-bottom;
+      if(u<-.021||u>w+.021||v<-.021||v>h+.021)continue;
+      crest=max(crest,bytes.readInt16LE(k+2)/50);
+      hits++;
+    }
+    if(hits && hits!==3)throw Error('Partial water triangle in cell '+cell);
+  }
+  if(!Number.isFinite(crest))throw Error('Empty cascade in cell '+cell);
+  return [left/1024,bottom/1024,w/1024,h/1024,crest];
+}
+
+// Group matching bytes before deflate. A repeated height, colour or UV
+// now costs a zero and no extra quantisation or vertex reordering is needed.
+export function detailPlanes(vertices) {
+  if (!vertices.length || vertices.length % 39) throw Error('Incomplete KP triangle');
+  const out=Buffer.allocUnsafe(vertices.length);
+  for (let byte=0, i=0;byte<13;byte++) {
+    let prev=0;
+    for (let j=byte;j<vertices.length;j+=13) {
+      const next=vertices[j];
+      out[i++]=next-prev;
+      prev=next;
+    }
+  }
+  return out;
+}
+
+export function packModels(sites, recipes, writeDetail) {
   const blocks=[], directory=[];
   let offset=0;
   for(const site of sites){
@@ -150,11 +244,26 @@ export function packModels(sites, recipes) {
       recipes[site.key](m);
       const bytes=m.finish();
       entry[near?'near':'far']=[offset,bytes.length/13];
+      if(m.turfStart!=null)(entry.turf??=[])[near?1:0]=m.turfStart;
+      if(m.leaf!=null)(entry.leaves??=[])[near?1:0]=m.leaf;
       if(m.shine!=null)entry[near?'nearShine':'farShine']=m.shine;
       if(near)entry.colliders=m.obstacles;
       if(near && m.treads.length)entry.treads=m.treads;
-      offset+=bytes.length;
-      blocks.push(bytes);
+      if(near && m.lofts)entry.lofts=m.lofts;
+      if(near && m.motion)entry.motion=m.motion;
+      if(near && m.jet)entry.flow=flowPatch(m.jet,bytes);
+      // Tiny houses and towers stay inline. Keep collision and both sets
+      // of counts in the district even when near vertices load separately.
+      if(near && writeDetail && bytes.length>=100000) {
+        // Older pages may still have the previous decoder in memory.
+        // Their inline near range must be a complete, valid mesh too.
+        entry.detail={hash:writeDetail(bytes),count:entry.near[1],shine:entry.nearShine};
+        entry.near=entry.far;
+        entry.nearShine=entry.farShine;
+      } else {
+        offset+=bytes.length;
+        blocks.push(bytes);
+      }
     }
     directory.push(entry);
   }

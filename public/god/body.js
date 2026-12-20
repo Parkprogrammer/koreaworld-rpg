@@ -251,7 +251,7 @@ export function switchTo(id, n = null, ctx = {}) {
   if (cur(ls) === id) return { prev: id, fresh: false, away: 0, same: true };
   dispatchEvent(new CustomEvent('koop:body-save'));
   const r = swap(ls, id, () => n && seedOf(n, ctx), Date.now(), n && id !== 'me' ? (d, h) => {
-    if (h < 1) return null; const q = d['seoulworld.quests.v1'] ||= {}, wg = d['seoulworld-rpg.wage.v1'], x = settleWallet(n, q.won, h, undefined, wg?.adv || 0); q.won = x.w; if (wg?.adv) d['seoulworld-rpg.wage.v1'] = { ...wg, adv: x.adv }; return x;
+    if (h < 1) return null; const q = d['seoulworld.quests.v1'] ||= {}, wg = d['seoulworld-rpg.wage.v1'], x = settleWallet(n, q.won, h, undefined, wg?.adv || 0); q.won = x.w; if (wg?.adv) { d['seoulworld-rpg.wage.v1'] = { ...wg, adv: x.adv }; x.ad = wg.adv - x.adv; } return x;
   } : null);
   dispatchEvent(new CustomEvent('koop:body', { detail: { id, prev: r.prev, n, fresh: r.fresh, away: r.away } }));
   return r;

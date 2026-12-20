@@ -1335,6 +1335,9 @@ export function createShelterWait(riders, opt = {}) {
       }
     }
     // everyone waiting stands in a spot under the shelter; a long wait ends in a walk off along the pavement
+    // 버스가 정류장에 서 있으면 타지 않을 사람도 그 버스(앞문) 쪽을 본다 (번호를 확인하는 눈길)
+    const atQ = new Map();
+    for (const c of calls.values()) if (c.q) atQ.set(c.q, c.door);
     for (const q of S.values()) {
       let k = 0;
       for (let i = q.line.length - 1; i >= 0; i--) {
@@ -1346,7 +1349,17 @@ export function createShelterWait(riders, opt = {}) {
           walkers.push({ a, t: now, end: [x2, z2] });
         }
       }
-      for (const a of q.line) { if (a._rd !== 10) continue; const [x, z] = q.slots[k++ % q.slots.length]; a.st = { x, z, y: a.y, yaw: q.yaw, s: 1 }; a.wt = 60; }
+      // 기다리는 사람은 차도를 똑바로 보며 줄 맞춰 서지 않는다: 열에 일곱은 버스가 오는 쪽(우측 통행이라 차도를 보고 왼쪽)으로 20~60도 돌아서고,
+      // 나머지는 앞이나 조금 오른쪽을 본다. 자리도 사람마다 길 따라 +-15 cm, 차도 쪽으로 +-10 cm 어긋난다 (각도와 폭은 추정)
+      for (const a of q.line) {
+        if (a._rd !== 10) continue;
+        const [x0, z0] = q.slots[k++ % q.slots.length], h = Math.imul(a._wh ^ a._wh >>> 16, 0x45d9f3b) >>> 0, j = (h >>> 3) % 100 / 100, du = ((h >>> 10) % 31 - 15) / 100, dn = ((h >>> 15) % 21 - 10) / 100;
+        const x = x0 + q.ux * du + q.nx * dn, z = z0 + q.uz * du + q.nz * dn, ok = !ctx.ok || ctx.ok(x, z);
+        if (a.st?.qk !== q || a.st.x !== (ok ? x : x0)) a.st = { x: ok ? x : x0, z: ok ? z : z0, y: a.y, yaw: q.yaw + (j < .7 ? .35 + .7 * j : -.35 + .5 * j), s: 1, qk: q };
+        const door = atQ.get(q), y0 = q.yaw + (j < .7 ? .35 + .7 * j : -.35 + .5 * j);
+        a.st.yaw = door ? Math.atan2(door[0] - a.st.x, door[1] - a.st.z) : y0;
+        a.wt = 60;
+      }
     }
     for (let i = walkers.length - 1; i >= 0; i--) { const w = walkers[i], a = w.a; if (Math.hypot(a.x - w.end[0], a.z - w.end[1]) < 0.8 || now - w.t > 30) { a.ab = 1; walkers.splice(i, 1); pool.push({ a, t: now }); } }
     for (let i = pool.length - 1; i >= 0; i--) { const p = pool[i], r = p.a._rb; if (now - p.t > WAIT_HOLD && (!r || ctx.unseen(r.x, r.z))) { restoreRb(p.a); pool.splice(i, 1); } }

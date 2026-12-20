@@ -1,4 +1,5 @@
 // 서울 보도 가로등 + 야간 발광, 상세 Near 간선도로 보도 스냅, 추가 Draw Call ≤ 2
+import { stepPlacement } from '../street-props.js';
 import * as THREE from '../three-ns.js';
 import { pointInPoly } from '../streamer.js';
 import { SEOUL_HERO_LANDMARKS, heroLandmarkExclusion, heroExclusionIndex, TIME_MACHINE_RECONSTRUCTIONS } from '../districts.js';
@@ -208,8 +209,8 @@ export function createStreetlights({ scene, manifest, heightAt, coverAt, streame
     stepJob(sync ? Infinity : 3);
   }
   function stepJob(ms) {
-    const t0 = performance.now(); let r;
-    while (!(r = job.g.next()).done) if (performance.now() - t0 > ms) return;
+    const r = stepPlacement(job.g, ms);
+    if (!r.done) return;
     const { x, z } = job; job = null; apply(r.value, x, z);
   }
   function apply(lamps, x, z) {
@@ -217,7 +218,11 @@ export function createStreetlights({ scene, manifest, heightAt, coverAt, streame
     const od = poolOverlapDims(lamps.map(p => { const [rx, rz] = poolSize(p.c, p.w), k = p.tee ? p.pool || 1 : 1; return p.tee ? { x: p.x, z: p.z, yaw: p.yaw, rx: rx * k, rz: rz * k } : { x: p.hx, z: p.hz, yaw: p.yaw, rx, rz }; }));
     lamps.forEach((p, li) => {
       matrix.makeRotationY(p.yaw).setPosition(p.x, p.y, p.z);
-      if (p.tee && teeCount < TEE_MAX) teeMesh().setMatrixAt(teeCount++, matrix); else poles.setMatrixAt(poleCount++, matrix);
+      const tee = p.tee && teeCount < TEE_MAX;
+      const pole = tee ? teeMesh() : poles, slot = tee ? teeCount++ : poleCount++;
+      pole.setMatrixAt(slot, matrix);
+      pole.poolMesh = pools;
+      (pole.poolSlots ||= [])[slot] = -1;
       const [rx, rz, lift] = poolSize(p.c, p.w);
       let pm = null;
       // T 자형: 두 등이 1 m 남짓 떨어져 있어 빛 웅덩이를 둘 그리면 겹쳐서 두 배로 밝아진다. 기둥 밑에 하나만, 넓게(p.pool 배) 그린다.
@@ -230,6 +235,7 @@ export function createStreetlights({ scene, manifest, heightAt, coverAt, streame
         // The light is above the pole's foundation. A tilted pool is at the
         // road elevation under the arm. A shared T pool has no central LED.
         head.array[poolCount] = p.tee ? 0 : p.y + 9.91 - pm.elements[13];
+        pole.poolSlots[slot] = poolCount;
         pools.setMatrixAt(poolCount++, pm);
       }
     });

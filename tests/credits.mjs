@@ -7,6 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import {
   update, render, check, score, parseLedger, appendLines, baselineEntry, entryFromCommit, readCommits, emailHash,
+  leaderboard, applyReadme,
 } from '../scripts/credits.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -58,8 +59,18 @@ commit('github-actions[bot]', '41898282+github-actions[bot]@users.noreply.github
 // Co-authors share equally.
 commit('Gina', 'gina@example.org', { 'src/gina.js': lines(400, 'g') }, 'pair work\n\nCo-authored-by: Hana <hana@example.org>', DAY2);
 
+// A GitHub web commit with the private noreply email: linked to the account, so one person is one row.
+commit('Ivy Kim', '4242+ivy-k@users.noreply.github.com', { 'src/ivy.js': lines(100, 'i') }, 'ivy web edit', DAY2);
+commit('ivy-k', 'ivy@example.org', { 'src/ivy2.js': lines(100, 'j') }, 'ivy laptop\n\nCo-authored-by: ivy-k <4242+ivy-k@users.noreply.github.com>', DAY2);
+
 const added = update(tmp, 'HEAD');
-assert.equal(added, 1 + 10 + 1 + 1 + 1 + 2 + 1 + 1, 'bot commit skipped, others (incl. the ledger commit) recorded');
+assert.equal(added, 1 + 10 + 1 + 1 + 1 + 2 + 1 + 1 + 2, 'bot commit skipped, others (incl. the ledger commit) recorded');
+{
+  const pp = JSON.parse(read('credits/people.json'));
+  const ivy = pp.people.find(p => p.id === 'ivy-k');
+  assert.ok(ivy && ivy.github === 'ivy-k' && ivy.match.includes(emailHash('4242+ivy-k@users.noreply.github.com')), 'noreply email linked to its GitHub account');
+  Object.assign(people, pp);
+}
 const ledger = parseLedger(read('credits/ledger.jsonl'));
 assert.deepEqual(ledger.errors, []);
 const { rows } = score(ledger.entries, people, rules);
@@ -75,6 +86,19 @@ assert.equal(P('claude'), undefined, 'AI agent is never ranked itself');
 assert.ok(Math.abs(P('name:Gina').pts - P('name:Hana').pts) < 1e-9, 'co-authors share equally');
 assert.ok(Math.abs(rows.reduce((s, r) => s + r.share, 0) - 1) < 1e-9, 'shares add up to 100%');
 assert.equal(P('yj-yu').p.role, 'maintainer');
+assert.ok(P('ivy-k'), 'linked noreply identity is ranked under the GitHub account');
+
+// Public leaderboard: all time and this week (last 7 days, no founder base line).
+{
+  const lb = leaderboard(ledger.entries, people, rules);
+  assert.equal(lb.asOf, '2026-12-21');
+  assert.equal(lb.weekFrom, '2026-12-15');
+  assert.ok(lb.rows.some(r => r.id === 'yj-yu' && r.maintainer));
+  assert.ok(!lb.week.some(r => r.id === 'yj-yu'), 'founding base line is not this week');
+  assert.ok(lb.week.length > 3 && Math.abs(lb.week.reduce((a, r) => a + r.share, 0) - 100) < 0.6);
+  const md = applyReadme('x\n<!-- credits:top:start -->\nold\n<!-- credits:top:end -->\ny\n<!-- credits:top:start -->\n<!-- credits:top:end -->\n', ledger.entries, people, rules);
+  assert.ok(md.includes('Open source leaderboard') && md.includes('오픈소스 리더보드') && !md.includes('old'));
+}
 
 // Publish the ledger and page, then try to cheat.
 write('CONTRIBUTORS.md', render(ledger.entries, people, rules));

@@ -6,13 +6,15 @@ Values are means over seeds with 95% t intervals in brackets. Methods: [SEOULSIM
 
 ## 1. Validation against the Seoul living population (OA-15439, 2025)
 
-Only weekday 14:00 is used for calibration; every other district x hour x day type cell is held out.
+Calibration uses the 25 weekday observations at 14:00. The holdout combines 575 other weekday observations and all 600 weekend observations across the 25 districts.
+
+서울 25개 구의 평일 14시 생활인구로 모형을 보정했다. 평일의 다른 시간대 575개와 주말 600개를 합한 1,175개 관측값으로 모형을 평가했다.
 
 | Metric | Calibrated | Uncalibrated (all A = 1) |
 |---|---|---|
 | Calibration cells, Pearson r | 1.000 [1.000, 1.000] | 0.971 [0.968, 0.975] |
 | Calibration cells, NRMSE | 0.005 [0.004, 0.006] | 0.113 [0.109, 0.116] |
-| Held out cells (575), Pearson r | 0.993 [0.992, 0.993] | 0.983 [0.981, 0.985] |
+| Held out cells (1,175), Pearson r | 0.993 [0.992, 0.993] | 0.983 [0.981, 0.985] |
 | Held out cells, NRMSE | 0.048 [0.046, 0.050] | 0.069 [0.066, 0.072] |
 | Held out change from 03:00, Pearson r | 0.965 [0.964, 0.966] | 0.909 [0.906, 0.912] |
 | Day to night ratio across districts, Pearson r | 0.999 [0.998, 1.000] | 0.965 [0.963, 0.967] |

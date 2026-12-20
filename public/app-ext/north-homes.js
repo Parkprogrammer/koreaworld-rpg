@@ -14,8 +14,9 @@ const walls = {
 export default Object.assign(draw,walls);
 
 const { min, max, abs, hypot, floor, round, fround, cos, sin, PI } = Math;
-const tint = (c, f) => c.map(v => v * f);
+const tint = (c, f) => [c[0]*f,c[1]*f,c[2]*f];
 const linear = rgb => rgb.map(v => v ** 2.2);
+const surfaces = Object.values(walls).map(list=>list.map(linear));
 const trim = linear([.91,.90,.84]), lime = linear([.87,.84,.76]), coal = linear([.24,.25,.25]);
 const timber = linear([.36,.24,.17]), brick = linear([.61,.40,.29]), slate = linear([.41,.46,.47]);
 const finishes = [[.30,.53,.52],[.21,.40,.45],[.42,.50,.44],[.32,.46,.55],[.57,.33,.23]].map(linear);
@@ -60,7 +61,7 @@ function slopes(shape, half, run, inset) {
 }
 
 function draw({pts, h, k, flags}, wall, detail, coll, base, top, height, box, quad, earcut,
-              ax, az, u0, v0, u1, v1, palette) {
+              ax, az, u0, v0, u1, v1, palette, counter) {
   // Glass landmarks retain the common curtain-wall path. Bits 6 and 7 are
   // local to KP slots, the four colour bits below them are shared with KR.
   const shape = flags >>> 6, idx = flags >>> 2 & 15;
@@ -92,17 +93,22 @@ function draw({pts, h, k, flags}, wall, detail, coll, base, top, height, box, qu
   const seed=(Math.imul(round(cx*10),73856093) ^ Math.imul(round(cz*10),19349663))>>>0;
   const f=(seed%997)/997, g=((seed>>>9)%991)/991;
   const paint=finishes[seed%finishes.length], band=bands[(seed>>>8)%bands.length];
-  const choices=walls[k] || walls[0];
+  const choices=surfaces[k] || surfaces[0];
   const wc=barrel ? tint(sheet,.86) : tiled ? tint(trim,.93+.08*f) :
-    tint(linear(choices[floor(choices.length*f)]),.92+.12*g);
+    tint(choices[floor(choices.length*f)],.92+.12*g);
   const rc=barrel ? sheet : tint(linear(palette[idx] || palette[5]),.91+.17*g);
-  const ridgeColor=tint(rc,.78), dark=tint(wc,.50), rim=tiled ? timber : tint(rc,.71);
+  const ridgeColor=tint(rc,home&&!tiled?1.29:.78), dark=tint(wc,.50), rim=tiled ? timber : tint(rc,.71);
   const feet=height(cx,cz), minWall=barrel ? .9 : 2.48;
   const rise=shape ? min(max(.12,top-high-minWall), barrel ? min(3.8,run*.8) :
     industrial ? min(2.45,run*.24) : min(tiled ? 2.65 : 2.1,run*(tiled ? .52 : .36+.12*g))) : 0;
   const eave=top-rise, inset=shape===2 ? min(half*.82,run*(tiled ? .85 : .69)) : 0;
   const span=half-inset, rows=max(1,round((eave-feet)/(home ? 3.18 : industrial ? 4.6 : 3.03)));
   const floorH=max(2.48,(eave-feet)/rows);
+  // Material code 7 selects the existing plaster and divided sash. This
+  // retains the normal window lights and avoids applying storefront glass
+  // or the regional brick replacement to blue-grey residential walls.
+  const longBlock=k===0 && rows>=3 && rows<=5 && half>=11 && half>1.55*run;
+  const plaster=home || k===1 || longBlock;
   const phase=(1+2*(floor(cx*13.7+cz*17.3)&31))*512+16;
   // Test triangle area in the Float32 coordinates used by the renderer.
   // Two intersections a fraction of a millimetre apart can be the same
@@ -118,7 +124,53 @@ function draw({pts, h, k, flags}, wall, detail, coll, base, top, height, box, qu
   const lip=rect && shape && !barrel ? min(tiled ? .52 : industrial ? .22 : .32,run*.16) : 0;
   const U=half+(inset ? inset/run*lip : lip), V=run+lip;
   const roofPolys=[];
-  if (rect) roofPolys.push([[-U,-V],[U,-V],[U,V],[-U,V]]);
+  // Two courses of tiles with varying slopes carry the dark eaves up at the corners.
+  // Use the same parameter t on the long faces and both hips so their
+  // seams meet even after conversion to the world's Float32 coordinates.
+  const curved=rect && tiled && rise>.58 && run>1.38 && span>.56;
+  const tip=curved ? min(.23,rise*.14,lip*.51) : 0;
+  const sweep=(t,r)=>top-rise*t*(1.23-.23*t)+tip*t*t*r*r;
+  const hip=(sign,z,t,r)=>{
+    const a=span+inset*t,b=run*t,y=sweep(t,r);
+    return z ? at(a*r,y,sign*b) : at(sign*a,y,b*r);
+  };
+  if(curved) {
+    const end=V/run;
+    for(const sign of [-1,1])for(const z of [false,true]) {
+      let prev;
+      for(const t of [0,.48,end]) {
+        const row=[];
+        for(const r of [-1,0,1]) {
+          if (!z && t===0 && row.length) {
+            // The end hip tapers to a single point on the ridge.
+            row.push(row[0]);
+            continue;
+          }
+          const slope=rise*(1.23-.46*t)-2*tip*t*r*r;
+          const across=z ? -2*tip*t*t*r/(span+inset*t) : -2*tip*t*r/run;
+          const a=z ? across : sign*(slope-r*across*run)/inset;
+          const b=z ? sign*(slope-r*across*inset)/run : across;
+          const l=hypot(a,b,1);
+          const vertex=wall.v(...hip(sign,z,t,r),(ax*a-az*b)/l,1/l,(az*a+ax*b)/l,rc,onRoof);
+          row.push(vertex);
+        }
+        if(prev)for(let i=0;i<2;i++)wall.q(prev[i],row[i],row[i+1],prev[i+1]);
+        prev=row;
+      }
+      const rimAt=(r,dy)=>{
+        const v=hip(sign,z,end,r);
+        v[1]-=dy;
+        return v;
+      };
+      const joint=r=>z?at(half*r,eave-.115,sign*run):at(sign*half,eave-.115,run*r);
+      for(const r of [-1,0]) {
+        const a=rimAt(r,0),b=rimAt(r+1,0),c=rimAt(r+1,.115),d=rimAt(r,.115);
+        quad(wall,[a,b,c,d],sign*(z?-az:ax),0,sign*(z?ax:az),rim);
+        if(detail)quad(detail,[d,c,joint(r+1),joint(r)],0,-1,0,rim);
+      }
+    }
+  }
+  else if (rect) roofPolys.push([[-U,-V],[U,-V],[U,V],[-U,V]]);
   else if (poly.every(([u,v],i)=>{
     const [a,b]=poly[(i+1)%n], [x,z]=poly[(i+2)%n];
     return ((a-u)*(z-b) - (b-v)*(x-a))*orient>=0;
@@ -126,7 +178,15 @@ function draw({pts, h, k, flags}, wall, detail, coll, base, top, height, box, qu
   else {
     const tris=earcut(pts);
     if (!tris.length) return false;
-    for (let i=0; i<tris.length; i+=3) roofPolys.push([poly[tris[i]],poly[tris[i+1]],poly[tris[i+2]]]);
+    if (!shape) {
+      // Concave flat roofs have a single plane and material. Triangles
+      // sharing an outline corner can also share its GPU vertex.
+      const start=wall.p.length/3;
+      for (const [u,v] of poly) wall.v(...at(u,top,v),0,1,0,rc,onRoof);
+      for (let i=0; i<tris.length; i+=3) wall.t(start+tris[i],start+tris[i+1],start+tris[i+2]);
+    } else {
+      for (let i=0; i<tris.length; i+=3) roofPolys.push([poly[tris[i]],poly[tris[i+1]],poly[tris[i+2]]]);
+    }
   }
   for (const plane of planes) {
     const [a,b,c]=plane, norm=hypot(a*rise,b*rise,1);
@@ -164,17 +224,16 @@ function draw({pts, h, k, flags}, wall, detail, coll, base, top, height, box, qu
     const tx=dx/len, tz=dz/len, nx=orient*tz, nz=-orient*tx;
     const front=abs(du)>abs(dv), south=nz>.22;
     const side=(s,y,d=0)=>[fround(x+s*tx+d*nx),fround(y),fround(z+s*tz+d*nz)];
-    const face=(B,a,b,y,Y,d,color)=>quad(B,[side(a,y,d),side(b,y,d),side(b,Y,d),side(a,Y,d)],nx,0,nz,color);
-    const beam=(s,y,d,w,b,t,c)=>box(detail,...side(s,y,d),w,b,t,c,tx,tz,undefined,true);
+    const face=(B,a,b,y,Y,d,color,style)=>quad(B,[side(a,y,d),side(b,y,d),side(b,Y,d),side(a,Y,d)],nx,0,nz,color,style);
     const shadow=.87+.13*abs(nx), plain=barrel || len<1.6 || (home && !front && len<4.4) ||
       (k===1 && !front && len<run*2.2 && half>1.55*run);
     const bays=max(1,round(len/(industrial ? 4.25 : home ? 2.92+.65*g : 3.07)));
     const tone=tint(wc,plain && k===1 ? .79 : shadow);
-    if (plain) face(wall,0,len,base,eave,0,tone);
+    if (plain) face(wall,0,len,base,eave,0,tone,plaster?7000:undefined);
     else {
       const vertex=(end,y)=>{
         const pos=side(end*len,y);
-        return wall.v(...pos,nx,0,nz,tone,y-height(pos[0],pos[2]),end*bays,phase+(y-feet)/floorH);
+        return wall.v(...pos,nx,0,nz,tone,plaster?7000:y-height(pos[0],pos[2]),end*bays,phase+(y-feet)/floorH);
       };
       wall.q(vertex(0,base),vertex(1,base),vertex(1,eave),vertex(0,eave));
       windows+=bays*rows;
@@ -200,48 +259,100 @@ function draw({pts, h, k, flags}, wall, detail, coll, base, top, height, box, qu
     const skirt=min(eave-.24,max(base+.08,feet+(home ? .4 : .64)));
     face(detail,0,len,base,skirt,.035,industrial ? slate : dark);
     if (len>3 && home) {
-      face(detail,0,len,eave-.16,eave,.036,tiled ? timber : paint);
-      if (tiled) for (const s of [.08,len-.08]) face(detail,s-.07,s+.07,skirt,eave,.055,timber);
+      // Shade the plaster under both projecting and flush eaves, including
+      // every return of a courtyard. The timber posts meet the plinth.
+      if (shape) face(detail,0,len,eave-.31,eave-.125,.036,dark);
+      face(detail,0,len,eave-(shape ? .125 : .16),eave,.046,tiled ? timber : paint);
+      if (tiled) {
+        const count=front?bays:1;
+        for(let j=0;j<=count;j++){
+          const s=max(.08,min(len-.08,len*j/count));
+          face(detail,s-.074,s+.074,skirt,eave,.063,timber);
+        }
+        face(detail,0,len,skirt,skirt+.076,.052,timber);
+      }
     }
+    const stairs=(k===1 || longBlock) && rows>=3 && front && len>9;
+    const stride=stairs ? max(1,round(bays/6)) : 0, slot=len/bays;
+    const core=j=>{
+      const at=(j+.5)*bays/stride;
+      return j*2+1>stride ? Math.ceil(at)-1 : floor(at);
+    };
     // An inset, painted plywood door with a high transom and a shallow step.
-    if (i===entrance && len>3.2) {
-      const slot=len/bays, s=(floor((bays-1)*(.34+g*.32))+.5)*slot;
+    if (i===entrance && i!==counter?.edge && len>3.2) {
+      const entranceBay=stairs ? core(floor(g*stride)) : floor((bays-1)*(.34+g*.32));
+      const s=(entranceBay+.5)*slot;
       const [px,,pz]=side(s,0), y=height(px,pz)+.13, w=min(slot*.43,industrial ? 1.8 : .67);
       const H=min(industrial ? 3.5 : 2.19,eave-y-.16);
       if (H>1.7) {
-        face(detail,s-w,s+w,y-.09,y+H,.07,coal);
+        if(home)face(detail,s-slot*.33,s+slot*.33,skirt,min(eave-.13,max(y+H+.27,feet+.87*floorH)),.067,tiled?timber:wc);
+        face(detail,s-w,s+w,y-.09,y+H,.085,coal);
         face(detail,s-w+.09,s+w-.09,y+.015,y+H-.12,.10,paint);
         face(detail,s-w+.15,s+w-.15,y+.58*H,y+.91*H,.13,tint(slate,.63));
         face(detail,s-.032,s+.032,y+.58*H,y+.91*H,.16,lime);
-        beam(s,y-.25,.21,w*2+.32,.25,.54,slate);
-        if (!lip) beam(s,y+H+.02,.35,2*w+.42,.14,.86,trim);
+        // The rear of each slab is embedded in the wall. Cover the
+        // underside on sloping ground where the downhill end is exposed.
+        const slab=(half,y,Y,d,c,under)=>{
+          const a=s-half,b=s+half,back=-.06;
+          face(detail,a,b,y,Y,d,c);
+          for (const end of [-1,1]) {
+            const p=end<0?a:b;
+            quad(detail,[side(p,y,back),side(p,y,d),side(p,Y,d),side(p,Y,back)],tx*end,0,tz*end,c);
+          }
+          const plate=(h,up,f)=>quad(detail,[side(a,h,back),side(a,h,d),side(b,h,d),side(b,h,back)],0,up,0,tint(c,f));
+          plate(Y,1,.8);
+          if (under) plate(y,-1,.56);
+        };
+        const exposed=[-1,1].some(t=>{
+          const [x,,z]=side(s+t*(w+.16),0,.48);
+          return height(x,z)<y-.25;
+        });
+        slab(w+.16,y-.25,y,.48,slate,exposed);
+        if (!lip) slab(w+.21,y+H+.02,y+H+.16,.78,trim,true);
       }
     }
-    if (k===1 && rows>=4 && front && len>9) {
+    if (stairs) {
       // Pastel stair cores and recessed loggia bands. Keep the blank gable
       // ends of slab blocks clear of balconies and shop signs.
-      const stride=max(1,round(bays/6)), pitch=len/stride;
       for (let j=0; j<stride; j++) {
-        const s=(j+.5)*pitch, w=min(1.25,pitch*.16);
+        const s=(core(j)+.5)*slot, w=min(1.25,slot*.42);
         face(detail,s-w,s+w,skirt,eave,.058,band);
         for (let r=1; r<rows; r++) {
           const y=feet+(r+.27)*floorH;
           face(detail,s-.48,s+.48,y,y+floorH*.39,.096,slate);
         }
       }
-      if (south || ax<.24 && nx>.3) {
-        for (let r=1; r<rows; r++) {
+      // Keep the less certain low-rise blocks to stair windows and paint.
+      if (k===1 && (south || ax<.24 && nx>.3)) {
+        // Short paired stacks, a central gallery or the continuous gallery
+        // of a tall slab. One arrangement for the entire elevation.
+        const bay=len/bays, short=rows<=5 && bays>=6 && (rows===3 || f<.62);
+        const edge=rows<9 && bays>5 && g<.73 ? bay+.02 : .11;
+        const cols=short ? min(core(0),bays-core(stride-1)-1,2,max(1,floor(bays*.19))) : 0;
+        const sideGap=short ? min(core(0)-cols,bays-core(stride-1)-1-cols,2,max(1,floor(bays*.14)))*bay : 0;
+        const ranges=short?[[sideGap,sideGap+cols*bay],[len-sideGap-cols*bay,len-sideGap]]:[[edge,len-edge]];
+        const panel=tint(wc,.88), D=short ? .87 : .77;
+        for(const [a,b] of ranges)for(let r=1;r<rows;r++){
           const y=feet+r*floorH;
-          beam(len*.5,y-.13,.35,len-.18,.17,.84,trim);
-          face(detail,.11,len-.11,y+.04,y+.70,.77,tint(wc,.91));
-          face(detail,.11,len-.11,y+.7,y+.78,.78,trim);
+          const lip=(d,bottom,up)=>quad(detail,[side(a,bottom,.01),side(a,bottom,d),
+            side(b,bottom,d),side(b,bottom,.01)],0,up,0,trim);
+          lip(D,y-.13,-1);
+          lip(D,y+.035,1);
+          face(detail,a,b,y-.13,y+.08,D,trim);
+          face(detail,a,b,y+.08,y+.73,D,panel);
+          face(detail,a,b,y+.73,y+.82,D,trim);
+          for(const end of [-1,1]){
+            const s=end<0?a:b;
+            quad(detail,[side(s,y-.13,.01),side(s,y-.13,D),side(s,y+.82,D),side(s,y+.82,.01)],
+              tx*end,0,tz*end,trim);
+          }
         }
       }
-      beam(len*.5,eave-.22,.07,len,.29,.4,trim);
+      face(detail,0,len,eave-.25,eave,.106,trim);
     }
   }
 
-  if (lip) {
+  if (lip && !curved) {
     const y=eave-rise*lip/run;
     for (const s of [-1,1]) {
       const a=at(-U,y,s*V), b=at(U,y,s*V);
@@ -262,16 +373,19 @@ function draw({pts, h, k, flags}, wall, detail, coll, base, top, height, box, qu
     }
   }
   if (detail) {
-    const block=(u,y,v,w,b,d,c)=>box(detail,...at(u,y,v),w,b,d,c,ax,az,undefined,true);
+    const block=(u,y,v,w,b,d,c,closed=false)=>box(detail,...at(u,y,v),w,b,d,c,ax,az,undefined,closed);
     if (shape && !barrel && rect) {
       const lift=tiled ? .18 : .09;
       block(0,top-.055,0,2*(inset ? span : U),lift,.20,ridgeColor);
       if (tiled) {
         for (const side of [-1,1]) {
-          block(side*span,top-.02,0,.28,.25,.25,ridgeColor);
+          block(side*span,top-.02,0,.28,.25,.25,ridgeColor,true);
           for (const s of [-1,1]) {
-            const A=at(side*span,top+.075,0), B=at(side*U,eave-rise*lip/run+.055,s*V);
-            for (const d of [-.105,.105]) {
+            const outer=V/run;
+            const cap=t=>at(side*(span+inset*t),(curved?sweep(t,1):top-rise*t)+.075,s*run*t);
+            const profile=curved?[0,.48,outer]:[0,outer];
+            for(let i=1;i<profile.length;i++)for (const d of [-.105,.105]) {
+              const A=cap(profile[i-1]),B=cap(profile[i]);
               const offset=([x,y,z])=>[x+ax*d,y-.09,z+az*d];
               quad(detail,[A,B,offset(B),offset(A)],ax*d*5,.78,az*d*5,ridgeColor);
             }
@@ -281,7 +395,7 @@ function draw({pts, h, k, flags}, wall, detail, coll, base, top, height, box, qu
       if (home && rows<=2 && half>3 && g<.66) {
         const u=span*.62, v=-run*.53, y=roofY(u,v);
         block(u,y-.37,v,.36,top-y+.81,.40,f<.42 ? brick : slate);
-        block(u,top+.4,v,.48,.13,.5,coal);
+        block(u,top+.4,v,.48,.13,.5,coal,true);
       }
     }
     if (barrel && rect) {
@@ -297,6 +411,10 @@ function draw({pts, h, k, flags}, wall, detail, coll, base, top, height, box, qu
       }
     }
     coll.push({pts,x0,z0,x1,z1,top,k,ridge,gw:false,win:windows,proceduralFacade:shape===2 ? 4 : shape===1 ? 2 : 0});
+  }
+  if (counter) {
+    counter.ceiling=eave-.16;
+    counter.storey=feet+floorH-.12;
   }
   return true;
 }

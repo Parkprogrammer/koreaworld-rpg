@@ -2,7 +2,9 @@
 scripts/blender/gen_seoul_traffic.py -- procedural detailed AI traffic vehicles for src/traffic/index.js
 
 Writes public/models/seoul-bus.glb (bus), public/models/seoul-traffic.glb (taxi/sedan/suv) and public/models/seoul-traffic-2.glb (sedan_l, suv_mid,
-kcar_box, ev, truck, police, delivery; lighter level of detail) with named meshes (KHR_mesh_quantization int16 POSITION, stride 8;
+kcar_box, ev, truck, police, delivery; lighter level of detail) with named meshes
+(2026-12-19: the game loads only seoul-bus.glb; street cars use public/models/traffic-pack.fmb, the drivable fleet design,
+so the two traffic GLBs are no longer shipped. Copy only seoul-bus.glb after a run.) (KHR_mesh_quantization int16 POSITION, stride 8;
 the 4th short is a palette index into mesh.extras.pal, expanded to a colour attribute by src/glb-lite.js; no NORMAL
 so three.js computeVertexNormals() rebuilds smooth/hard shading from the split vertices):
   'bus'   -- generic Seoul low-floor 10.9 m city bus (shared by traffic-blueBus / traffic-greenBus)
@@ -758,30 +760,34 @@ def lin_space(a, b, n):
 
 
 CAR_SPECS = {
+    # 2026-12-19: 전장,전폭,지붕 높이, 앞바퀴 위치, 축거, 타이어를 실제 차와 traffic-pack(scripts/lib/fleet-bake/models.js REAL 표)에 맞춤.
+    #   taxi=sedan_mid(쏘나타급 4,910x1,860x1,445, 축거 2,840), sedan=sedan_c(아반떼급 4,710x1,825x1,420, 2,720), suv=suv_c(투싼급 4,640x1,865x1,665, 2,755),
+    #   sedan_l(그랜저급 5,035x1,880x1,460, 2,895), suv_mid(쏘렌토급 4,815x1,900x1,695, 2,815), kcar_box(레이급 3,595x1,595x1,700, 2,520),
+    #   police=police_ev(4,635x1,890, 축거 3,000). L,W,roof_y는 결과 겉치수가 제원과 같아지도록 맞춘 값(차체 끝 장식, 펜더가 더하는 만큼 뺌).
     # mid-size sedan (taxi body)
-    "taxi": dict(L=4.90, W=1.86, wb=2.84, f_oh=0.96, r=0.330, tw=0.225, rim=0.215,
-                 roof_y=1.465, nose_y=0.715, cowl_y=0.965, deck_y=1.02, tail_y=0.99, clear=0.155,
+    "taxi": dict(L=4.8714, W=1.8462, wb=2.84, f_oh=0.9507, r=0.334, tw=0.2277, rim=0.2176,
+                 roof_y=1.4559, nose_y=0.715, cowl_y=0.965, deck_y=1.02, tail_y=0.99, clear=0.155,
                  zA_off=1.72, ws_len=0.82, roof_len=0.86, bl_len=0.96, suv=False, paint=TAXI_PAINT),
     # compact sedan
-    "sedan": dict(L=4.66, W=1.81, wb=2.72, f_oh=0.90, r=0.318, tw=0.215, rim=0.205,
-                  roof_y=1.435, nose_y=0.70, cowl_y=0.945, deck_y=1.00, tail_y=0.975, clear=0.15,
+    "sedan": dict(L=4.6714, W=1.8111, wb=2.72, f_oh=0.9107, r=0.318, tw=0.215, rim=0.205,
+                  roof_y=1.4222, nose_y=0.70, cowl_y=0.945, deck_y=1.00, tail_y=0.975, clear=0.15,
                   zA_off=1.60, ws_len=0.80, roof_len=0.80, bl_len=0.92, suv=False, paint=PAINT),
     # compact SUV
-    "suv": dict(L=4.56, W=1.86, wb=2.70, f_oh=0.92, r=0.358, tw=0.235, rim=0.230,
-                roof_y=1.645, nose_y=0.84, cowl_y=1.035, deck_y=1.06, tail_y=1.04, clear=0.20,
+    "suv": dict(L=4.608, W=1.822, wb=2.755, f_oh=0.874, r=0.369, tw=0.2422, rim=0.2371,
+                roof_y=1.6254, nose_y=0.84, cowl_y=1.035, deck_y=1.06, tail_y=1.04, clear=0.20,
                 zA_off=1.40, ws_len=0.70, roof_len=2.14, bl_len=0.22, suv=True, paint=PAINT),
     # ---- seoul-traffic-2.glb (lighter level of detail: lod < 1)
     # large sedan
-    "sedan_l": dict(L=5.16, W=1.88, wb=2.885, f_oh=0.99, r=0.345, tw=0.235, rim=0.225,
-                     roof_y=1.405, nose_y=0.72, cowl_y=0.975, deck_y=1.04, tail_y=1.00, clear=0.15,
+    "sedan_l": dict(L=4.9977, W=1.8667, wb=2.895, f_oh=0.9813, r=0.358, tw=0.2439, rim=0.2335,
+                     roof_y=1.4622, nose_y=0.72, cowl_y=0.975, deck_y=1.04, tail_y=1.00, clear=0.15,
                      zA_off=1.80, ws_len=0.86, roof_len=1.00, bl_len=1.00, suv=False, paint=PAINT, lod=0.7, dn=0.02, dt=0.025),
     # mid-size SUV
-    "suv_mid": dict(L=4.94, W=1.90, wb=2.815, f_oh=0.94, r=0.365, tw=0.24, rim=0.235,
-                    roof_y=1.668, nose_y=0.88, cowl_y=1.06, deck_y=1.09, tail_y=1.07, clear=0.20,
+    "suv_mid": dict(L=4.787, W=1.857, wb=2.815, f_oh=0.926, r=0.369, tw=0.2426, rim=0.2376,
+                    roof_y=1.6555, nose_y=0.88, cowl_y=1.06, deck_y=1.09, tail_y=1.07, clear=0.20,
                     zA_off=1.44, ws_len=0.72, roof_len=2.36, bl_len=0.22, suv=True, paint=PAINT, lod=0.7, dn=0.04, dt=0.03),
     # tall kei box car
-    "kcar_box": dict(L=3.70, W=1.60, wb=2.52, f_oh=0.62, r=0.29, tw=0.185, rim=0.19,
-                roof_y=1.655, nose_y=0.80, cowl_y=1.00, deck_y=1.02, tail_y=1.00, clear=0.15,
+    "kcar_box": dict(L=3.5592, W=1.5715, wb=2.52, f_oh=0.5121, r=0.277, tw=0.1767, rim=0.1815,
+                roof_y=1.7022, nose_y=0.80, cowl_y=1.00, deck_y=1.02, tail_y=1.00, clear=0.15,
                 zA_off=0.72, ws_len=0.72, roof_len=1.86, bl_len=0.10, suv=True, paint=PAINT, lod=0.7, dn=-0.04, dt=-0.04,
                 rails=False, over=dict(Rf=0.40, Rr=0.24, nf=3.4, nr=5.0)),
     # electric crossover (closed nose, light bars)
@@ -790,7 +796,7 @@ CAR_SPECS = {
                zA_off=1.46, ws_len=0.95, roof_len=1.28, bl_len=0.78, suv=True, paint=PAINT, lod=0.7, dn=-0.08, dt=-0.04,
                rails=False, grille="closed"),
     # police crossover hatch (baked white/blue livery + generic light bar; no emblem)
-    "police": dict(L=4.66, W=1.89, wb=2.98, f_oh=0.82, r=0.35, tw=0.235, rim=0.23,
+    "police": dict(L=4.5452, W=1.847, wb=3.0, f_oh=0.7726, r=0.371, tw=0.2491, rim=0.2438,
                    roof_y=1.565, nose_y=0.80, cowl_y=1.00, deck_y=1.06, tail_y=1.04, clear=0.17,
                    zA_off=1.36, ws_len=0.80, roof_len=1.78, bl_len=0.30, suv=True, paint=PAINT, lod=0.7, dn=-0.04, dt=0.0,
                    rails=False, grille="closed", police=True),
@@ -1727,7 +1733,8 @@ FIRE_D = (0.30, 0.018, 0.008)
 def make_firetruck():
     """Generic Korean pump fire engine: red cab-over crew cab, shuttered equipment body, roof ladder, red/blue light bar (no text or emblem)."""
     g = Geo()
-    zF, zR, W = 4.45, -4.45, 2.30
+    # 2026-12-19: 겉길이를 traffic-pack 소방차 제원 8.6 m에 맞춤(범퍼와 사다리 포함, 예전 9.21 m)
+    zF, zR, W = 4.145, -4.145, 2.30
     hw, r = W / 2, 0.48
     za_f, za_r = zF - 1.05, -2.10
     zc0 = zF - 2.45                                     # crew cab rear wall

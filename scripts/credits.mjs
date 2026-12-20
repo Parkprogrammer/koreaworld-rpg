@@ -16,16 +16,17 @@ import { fileURLToPath } from 'node:url';
 import { fixAiPunct, hasAiPunct, AI_PUNCT_NAMES } from './lib/ai-punct.mjs';
 
 const ROOT_DEFAULT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const REL = { ledger: 'credits/ledger.jsonl', people: 'credits/people.json', rules: 'credits/rules.json', out: 'CONTRIBUTORS.md' };
+const REL = { ledger: 'credits/ledger.jsonl', people: 'credits/people.json', rules: 'credits/rules.json', out: 'CONTRIBUTORS.md', json: 'public/data/credits.json', readme: 'README.md' };
+export const WEEK_DAYS = 7;
 
 export const emailHash = e => crypto.createHash('sha256').update(String(e || '').trim().toLowerCase()).digest('hex').slice(0, 16);
 const chainHash = (prev, body) => crypto.createHash('sha256').update(prev + body).digest('hex').slice(0, 24);
 const r1 = x => Math.round(x * 10) / 10;
 
 function git(root, args, opts = {}) {
-  return execFileSync('git', args, { cwd: root, encoding: 'utf8', maxBuffer: 1 << 30, stdio: ['ignore', 'pipe', opts.quiet ? 'ignore' : 'pipe'] });
+  return execFileSync('git', args, { cwd: root, encoding: 'utf8', maxBuffer: 1 << 30, input: opts.input, stdio: [opts.input != null ? 'pipe' : 'ignore', 'pipe', opts.quiet ? 'ignore' : 'pipe'] });
 }
-function gitTry(root, args) { try { return git(root, args, { quiet: true }); } catch { return null; } }
+function gitTry(root, args, input) { try { return git(root, args, { quiet: true, input }); } catch { return null; } }
 
 // ---------- path classes ----------
 function globRe(g) {
@@ -168,7 +169,7 @@ export function dayPoints(W, assets, rules) {
 }
 const dayKey = (iso, tz) => new Date(new Date(iso).getTime() + tz * 3600e3).toISOString().slice(0, 10);
 
-export function score(ledger, people, rules) {
+export function score(ledger, people, rules, { sinceDay = null } = {}) {
   const R = resolver(people);
   const reverted = new Set();
   for (const e of ledger) if (e.rv) { reverted.add(e.sha); for (const x of ledger) if (x.sha && x.sha.startsWith(e.rv)) reverted.add(x.sha); }
@@ -181,12 +182,13 @@ export function score(ledger, people, rules) {
     return P.get(id);
   };
   for (const e of ledger) {
-    if (e.kind === 'base') { const x = get(e.for); x.pts += e.pts; x.base += e.pts; x.commits += e.commits; x.baseDays = e.days; continue; }
+    if (e.kind === 'base') { if (sinceDay) continue; const x = get(e.for); x.pts += e.pts; x.base += e.pts; x.commits += e.commits; x.baseDays = e.days; continue; }
     if (reverted.has(e.sha)) continue;
     const who = creditees(e, people, R);
     if (!who.length) continue;
     const W = weightedLines(e.w, rules) / who.length, A = e.w.a / who.length;
     const day = dayKey(e.t, rules.dayTimezoneHours);
+    if (sinceDay && day < sinceDay) continue;
     for (const c of who) {
       const x = get(c.id);
       x.commits++;
@@ -272,9 +274,46 @@ export function baselineEntry(root, untilRev, people, rules, note, sinceDay) {
   return { kind: 'base', until, since: sinceDay, t, for: people.maintainer, w: e.w, pts: r1(pts), commits: +commits, days, s: note };
 }
 
+// ---------- identities: GitHub noreply emails prove the account ----------
+const NOREPLY = /^(?:\d+\+)?([A-Za-z0-9](?:[A-Za-z0-9-]{0,38}))@users\.noreply\.github\.com$/i;
+export function formatPeople(d) {
+  return JSON.stringify(d, null, 2).replace(/"match": \[\s*([^\]]*?)\s*\]/g, (m, a) => '"match": [' + a.split(',').map(x => x.trim()).filter(Boolean).join(', ') + ']') + '\n';
+}
+// Attach every unmapped GitHub noreply email in history to that GitHub account, so one person is one row.
+export function linkNoreply(root, people, rev = 'HEAD') {
+  const out = git(root, ['log', '--no-merges', '--format=%an%x1f%ae%x1f%(trailers:key=Co-authored-by,valueonly,separator=%x1e)', rev]);
+  const owner = new Map();
+  for (const p of people.people) for (const h of p.match || []) owner.set(h, p);
+  const linked = [];
+  const seen = new Set();
+  for (const line of out.split('\n')) {
+    if (!line) continue;
+    const [an, ae, co] = line.split('\x1f');
+    const ids = [{ n: an, e: ae }, ...(co || '').split('\x1e').map(t => parseIdent(t.trim())).filter(Boolean)];
+    for (const { n, e } of ids) {
+      const m = String(e).trim().match(NOREPLY);
+      if (!m || /\[bot\]$/i.test(m[1]) || /\[bot\]/i.test(e)) continue;
+      const h = emailHash(e);
+      if (owner.has(h) || seen.has(h)) continue;
+      seen.add(h);
+      const login = m[1];
+      let p = people.people.find(x => x.github && x.github.toLowerCase() === login.toLowerCase())
+        || people.people.find(x => x.id === 'name:' + n && !x.github && x.kind === 'human' && n.toLowerCase() === login.toLowerCase());
+      if (!p) { p = { id: login, name: login, github: login, kind: 'human', match: [] }; people.people.push(p); }
+      if (!p.github) p.github = login;
+      p.match = [...(p.match || []), h];
+      owner.set(h, p);
+      linked.push(`${login} -> ${p.id}`);
+    }
+  }
+  return linked;
+}
+
 // ---------- update ----------
 export function update(root, ref) {
   const { rules, people, ledgerText } = load(root);
+  const linked = linkNoreply(root, people, ref);
+  if (linked.length) fs.writeFileSync(path.join(root, REL.people), formatPeople(people));
   const { entries, errors, last } = parseLedger(ledgerText);
   if (errors.length) throw new Error(errors.join('\n'));
   const base = entries.find(e => e.kind === 'base');
@@ -293,6 +332,55 @@ export function update(root, ref) {
   return add.length;
 }
 
+// ---------- public leaderboard (project page, game menu, README) ----------
+const addDays = (day, n) => new Date(Date.parse(day) + n * 864e5).toISOString().slice(0, 10);
+export function asOfDay(ledger, rules) {
+  const real = ledger.filter(e => e.kind !== 'base');
+  const t = (real.length ? real[real.length - 1].t : ledger[0]?.t) || '';
+  return t ? dayKey(t, rules.dayTimezoneHours) : '';
+}
+const topAreas = (x, n = 3) => [...x.areas].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).slice(0, n).map(a => a[0]);
+export function leaderboard(ledger, people, rules) {
+  const asOf = asOfDay(ledger, rules);
+  const since = asOf ? addDays(asOf, 1 - WEEK_DAYS) : null;
+  const all = score(ledger, people, rules);
+  const wk = score(ledger, people, rules, { sinceDay: since });
+  const weekPts = new Map(wk.rows.map(x => [x.p.id, x]));
+  const row = (x, i) => ({
+    rank: i + 1, id: x.p.id, name: x.p.name || x.p.github || x.p.id, github: x.p.github || null,
+    maintainer: x.p.role === 'maintainer', pts: r1(x.pts), share: Math.round(x.share * 1000) / 10,
+    week: r1(weekPts.get(x.p.id)?.pts || 0), withAI: x.pts ? Math.round(x.assistedPts / x.pts * 100) : 0,
+    commits: x.commits, tier: x.tier ? x.tier.id : null, areas: topAreas(x),
+  });
+  return {
+    about: 'Generated by scripts/credits.mjs from credits/ledger.jsonl. Points come only from merged git history.',
+    asOf, weekFrom: since, rulesVersion: rules.version,
+    tiers: rules.tiers.map(t => ({ id: t.id, min: t.min, en: t.en, ko: t.ko })),
+    people: all.rows.length, totalPts: r1(all.total),
+    rows: all.rows.map(row),
+    week: wk.rows.slice(0, 10).map((x, i) => ({ rank: i + 1, id: x.p.id, name: x.p.name || x.p.github || x.p.id, github: x.p.github || null, pts: r1(x.pts), share: Math.round(x.share * 1000) / 10, areas: topAreas(x, 2) })),
+  };
+}
+export function leaderboardJson(ledger, people, rules) { return JSON.stringify(leaderboard(ledger, people, rules)) + '\n'; }
+const RM_START = '<!-- credits:top:start -->', RM_END = '<!-- credits:top:end -->';
+export function readmeBlock(ledger, people, rules, lang) {
+  const lb = leaderboard(ledger, people, rules);
+  const tier = id => { const t = lb.tiers.find(x => x.id === id); return t ? t[lang] : ''; };
+  const who = r => r.github ? `[${esc(r.name)}](https://github.com/${r.github})` : esc(r.name);
+  const L = [lang === 'en'
+    ? `Open source leaderboard, ${lb.asOf}. Points come only from merged work; see [how credit works](docs/OPEN-SOURCE-CREDITS.md) and [everyone](CONTRIBUTORS.md).`
+    : `오픈소스 리더보드, ${lb.asOf} 기준. 점수는 머지된 작업에서만 나옵니다. [점수 방식](docs/OPEN-SOURCE-CREDITS.md#한국어), [전체 명단](CONTRIBUTORS.md#기여자).`, '',
+  lang === 'en' ? '| # | Who | Share | Points | This week | Recognition |' : '| # | 누구 | 비율 | 점수 | 이번 주 | 인정 |', '|---:|---|---:|---:|---:|---|'];
+  for (const r of lb.rows.slice(0, 10)) L.push(`| ${r.rank} | ${who(r)} | ${r.share.toFixed(1)}% | ${r.pts.toFixed(1)} | ${r.week ? r.week.toFixed(1) : ''} | ${tier(r.tier)} |`);
+  return fixAiPunct(L.join('\n'));
+}
+export function applyReadme(text, ledger, people, rules) {
+  let n = 0;
+  const langs = ['en', 'ko'];
+  const re = new RegExp(RM_START.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '[\\s\\S]*?' + RM_END.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g');
+  return text.replace(re, () => `${RM_START}\n${readmeBlock(ledger, people, rules, langs[Math.min(n++, 1)])}\n${RM_END}`);
+}
+
 // ---------- render ----------
 const pct = x => (x * 100).toFixed(1) + '%';
 const esc = s => String(s).replace(/\|/g, '/').replace(/[<>]/g, '');
@@ -302,8 +390,7 @@ function personLink(p) {
 export function render(ledger, people, rules) {
   const { rows } = score(ledger, people, rules);
   const real = ledger.filter(e => e.kind !== 'base');
-  const lastT = (real.length ? real[real.length - 1].t : ledger[0]?.t) || '';
-  const asOf = lastT.slice(0, 10);
+  const asOf = asOfDay(ledger, rules);
   const tiersOf = lang => rules.tiers.map(t => `${t[lang]} ${t.min}+`).join(', ');
   const L = [];
   const table = lang => {
@@ -340,6 +427,14 @@ export function render(ledger, people, rules) {
   L.push('# Contributors', '', '[English](#contributors) | [한국어](#기여자)', '');
   L.push(`Who built KO-OP and how much, as of ${asOf}. Thank you all. Points come only from the git history on \`main\` (work that passed the quality gate), computed by \`scripts/credits.mjs\`; nobody, human or AI, writes a number by hand.`, '');
   table('en');
+  const lb = leaderboard(ledger, people, rules);
+  const weekTable = lang => {
+    if (!lb.week.length) return;
+    L.push('', lang === 'en' ? `### This week (${lb.weekFrom} to ${lb.asOf})` : `### 이번 주 (${lb.weekFrom} ~ ${lb.asOf})`, '');
+    L.push(lang === 'en' ? '| # | Who | Points | Share of the week |' : '| # | 누구 | 점수 | 이번 주 비율 |', '|---:|---|---:|---:|');
+    for (const r of lb.week) L.push(`| ${r.rank} | ${r.github ? `[${esc(r.name)}](https://github.com/${r.github})` : esc(r.name)} | ${r.pts.toFixed(1)} | ${r.share.toFixed(1)}% |`);
+  };
+  weekTable('en');
   L.push('', `Share is each person's points over all people's points. "With AI" is the part done through AI agents or machines working for that person. Recognition: ${tiersOf('en')} points.`, '');
   L.push('## What each person did', '');
   people_('en');
@@ -349,10 +444,11 @@ export function render(ledger, people, rules) {
     '- Only work merged into `main`, which passes the tests, performance and visual checks, counts. A reverted commit and its revert both count zero, so only changes that move the project forward stay.',
     '- Work by an AI agent or a machine is credited to the person who asked for it (`Requested-by: github-login` trailer, the maintainer when absent). Co-authors share a commit equally.',
     '- Anti-cheating: the ledger is append-only and hash chained, CI rejects any edited or removed line, a known email can never move to another person, rules changes need a new version and a changelog line, and this page must match the ledger exactly.',
-    `- Full rules: \`credits/rules.json\` (version ${rules.version}). How to get on the list: [CONTRIBUTING.md](CONTRIBUTING.md).`, '');
+    `- Full rules: \`credits/rules.json\` (version ${rules.version}). The whole system, with examples and how to check it yourself: [docs/OPEN-SOURCE-CREDITS.md](docs/OPEN-SOURCE-CREDITS.md).`, '');
   L.push('---', '', '# 기여자', '');
   L.push(`${asOf} 기준으로 KO-OP를 누가 얼마나 만들었는지 적습니다. 모두 고맙습니다. 점수는 \`main\`에 들어간(품질 검사를 통과한) git 기록에서만 \`scripts/credits.mjs\`가 계산하고, 사람이든 AI든 숫자를 손으로 쓰지 않습니다.`, '');
   table('ko');
+  weekTable('ko');
   L.push('', `비율은 전체 점수 가운데 그 사람의 점수입니다. "AI와 함께"는 그 사람을 위해 AI 에이전트나 기기가 한 부분입니다. 인정 단계: ${tiersOf('ko')}점.`, '');
   L.push('## 각자 한 일', '');
   people_('ko');
@@ -362,7 +458,7 @@ export function render(ledger, people, rules) {
     '- 시험, 성능, 시각 검사를 통과해 `main`에 들어간 작업만 셉니다. 되돌린 커밋과 그 되돌림은 둘 다 0점이라, 프로젝트를 앞으로 나아가게 한 변경만 남습니다.',
     '- AI 에이전트나 기기가 한 일은 맡긴 사람의 몫입니다(`Requested-by: github-login` 트레일러, 없으면 메인테이너). 공동 작성자는 커밋을 똑같이 나눕니다.',
     '- 치팅 방지: 원장은 덧붙이기만 되고 해시로 이어져 있어서 한 줄이라도 고치거나 지우면 CI가 막습니다. 이미 알려진 이메일은 다른 사람으로 옮길 수 없고, 규칙을 바꾸려면 새 버전과 변경 기록이 필요하며, 이 페이지는 원장과 정확히 같아야 합니다.',
-    `- 전체 규칙: \`credits/rules.json\` (버전 ${rules.version}). 명단에 오르는 방법: [CONTRIBUTING.md](CONTRIBUTING.md#기여-안내).`, '');
+    `- 전체 규칙: \`credits/rules.json\` (버전 ${rules.version}). 예시와 직접 검증하는 법까지 담은 전체 설명: [docs/OPEN-SOURCE-CREDITS.md](docs/OPEN-SOURCE-CREDITS.md#한국어).`, '');
   return fixAiPunct(L.join('\n'));
 }
 
@@ -418,6 +514,12 @@ export function check(root, { base = null, full = false, ref = 'HEAD' } = {}) {
   if (full) {
     let n = 0, missing = 0;
     entries.forEach((e, i) => { e._new = i >= baseCount; });
+    // read every recorded commit in a few git calls instead of one per line
+    const have = new Map(), shas = entries.filter(e => e.sha).map(e => e.sha);
+    const present = new Set(shas.length ? (gitTry(root, ['cat-file', '--batch-check=%(objectname) %(objecttype)'], shas.join('\n')) || '').split('\n').filter(l => / commit$/.test(l)).map(l => l.split(' ')[0]) : []);
+    const list = shas.filter(h => present.has(h));
+    const onRef = new Set((gitTry(root, ['rev-list', ref]) || '').split('\n'));
+    for (let i = 0; i < list.length; i += 400) for (const c of readCommits(root, ['--no-walk=unsorted', ...list.slice(i, i + 400)])) have.set(c.sha, c);
     for (const e of entries) {
       if (e.kind === 'base') {
         if (gitTry(root, ['cat-file', '-e', e.until + '^{commit}']) === null) { missing++; continue; }
@@ -425,17 +527,17 @@ export function check(root, { base = null, full = false, ref = 'HEAD' } = {}) {
         if (b.pts !== e.pts || b.commits !== e.commits || b.days !== e.days) info.push(`base line differs from today's rules (pts ${e.pts} vs ${b.pts}); kept as recorded`);
         continue;
       }
-      if (gitTry(root, ['cat-file', '-e', e.sha + '^{commit}']) === null) {
+      if (!have.has(e.sha)) {
         if (e._new) errors.push(`ledger ${e.sha.slice(0, 7)}: new line for a commit not in git`);
         missing++; continue;
       }
-      if (gitTry(root, ['merge-base', '--is-ancestor', e.sha, ref]) === null) errors.push(`ledger ${e.sha.slice(0, 7)}: not on ${ref}, only merged work counts`);
-      const [c] = readCommits(root, ['--no-walk', e.sha]);
+      if (!onRef.has(e.sha)) errors.push(`ledger ${e.sha.slice(0, 7)}: not on ${ref}, only merged work counts`);
+      const c = have.get(e.sha);
       const want = entryFromCommit(c, rules);
       const { ch, _new, ...got } = e;
       if (JSON.stringify(got) !== JSON.stringify(want)) {
         // lines recorded under an older rules version may differ in weights only; facts must match
-        const facts = x => JSON.stringify([x.sha, x.t, x.au, x.req || null, x.rv || null]);
+        const facts = x => JSON.stringify([x.sha, Date.parse(x.t), x.au, x.req || null, x.rv || null]); // git versions print UTC as Z or +00:00
         if (facts(got) !== facts(want)) errors.push(`ledger ${e.sha.slice(0, 7)}: does not match the commit (author, date or trailers)`);
         else if (JSON.stringify(got.w) !== JSON.stringify(want.w)) errors.push(`ledger ${e.sha.slice(0, 7)}: line counts do not match the commit`);
       }
@@ -448,6 +550,10 @@ export function check(root, { base = null, full = false, ref = 'HEAD' } = {}) {
   const want = render(entries, people, rules);
   const got = fs.existsSync(path.join(root, REL.out)) ? fs.readFileSync(path.join(root, REL.out), 'utf8') : '';
   if (got !== want) errors.push('CONTRIBUTORS.md is not what the ledger says: run node scripts/credits.mjs render (never edit it by hand)');
+  const jp = path.join(root, REL.json);
+  if (fs.existsSync(path.dirname(jp)) && (!fs.existsSync(jp) || fs.readFileSync(jp, 'utf8') !== leaderboardJson(entries, people, rules))) errors.push(`${REL.json} is not what the ledger says: run node scripts/credits.mjs render`);
+  const rp = path.join(root, REL.readme);
+  if (fs.existsSync(rp)) { const t = fs.readFileSync(rp, 'utf8'); if (t !== applyReadme(t, entries, people, rules)) errors.push('README.md leaderboard block is stale: run node scripts/credits.mjs render'); }
   return { errors, info };
 }
 
@@ -461,12 +567,22 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const cmd = process.argv[2];
   const writeOut = () => {
     const { rules, people, ledgerText } = load(root);
-    fs.writeFileSync(path.join(root, REL.out), render(parseLedger(ledgerText).entries, people, rules));
+    const entries = parseLedger(ledgerText).entries;
+    fs.writeFileSync(path.join(root, REL.out), render(entries, people, rules));
+    if (fs.existsSync(path.join(root, path.dirname(REL.json)))) fs.writeFileSync(path.join(root, REL.json), leaderboardJson(entries, people, rules));
+    const rp = path.join(root, REL.readme);
+    if (fs.existsSync(rp)) { const t = fs.readFileSync(rp, 'utf8'), n = applyReadme(t, entries, people, rules); if (n !== t) fs.writeFileSync(rp, n); }
   };
   if (cmd === 'update') {
     const n = update(root, arg('--ref', 'origin/main'));
     writeOut();
     console.log(`credits: ${n} new ledger lines`);
+  } else if (cmd === 'link') {
+    const { people } = load(root);
+    const linked = linkNoreply(root, people, arg('--ref', 'HEAD'));
+    if (linked.length) fs.writeFileSync(path.join(root, REL.people), formatPeople(people));
+    writeOut();
+    console.log(`credits: linked ${linked.length} GitHub noreply identities${linked.length ? ': ' + linked.join(', ') : ''}`);
   } else if (cmd === 'render') {
     writeOut();
     console.log('credits: CONTRIBUTORS.md written');

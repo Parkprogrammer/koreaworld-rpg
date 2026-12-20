@@ -2,7 +2,7 @@
 // drawn here, without shipping photographs, fonts or fetching images at play time.
 export function paintHeritage(g,cell,lamps) {
   if(cell===12){paintPass(g,lamps);paintFalls(g,lamps);return true;}
-  const draw=cell===7?paintPyGates:cell===8?paintKae:cell===9?paintEast:
+  const draw=cell===7?paintPyGates:cell===9?paintEast:
     cell===11?paintTemples:cell===13?paintPanel:cell===14?paintHwang:cell===15?paintHanok:null;
   if(!draw)return false;
   draw(g,lamps);
@@ -120,72 +120,6 @@ function paintPyGates(g,lamps) {
   }
 }
 
-// Kaesong. The eaves, door leaves and tablets share a single non-luminous cell.
-function paintKae(g,lamps) {
-  if(lamps)return;
-  function rect(x,y,w,h,c){g.fillStyle=c;g.fillRect(x,y,w,h);}
-  function dot(x,y,r,c){
-    g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.fillStyle=c;g.fill();
-  }
-  function text(str,x,y,h,c){
-    g.fillStyle=c;g.textAlign='center';g.textBaseline='middle';
-    g.font='bold '+h+'px "Noto Serif CJK KR",serif';g.fillText(str,x,y);
-  }
-  const wood='#613427',ink='#332d2c',ivory='#f3e6c4',jade='#326760',red='#90382d';
-  rect(0,0,256,256,wood);
-  // Outer gate. A pair is made with mirrored UVs.
-  for(let j=0;j<6;j++){
-    rect(2+12*j,2,11,126,j%2?'#893930':'#963f32');
-    for(let i=0;i<4;i++)dot(8+12*j,12+i*34,1.9,ink);
-  }
-  dot(60,69,8,ink);dot(60,69,6,'#755341');dot(60,73,5,ink);dot(60,73,3,red);
-  // Taesong's turquoise grilles and gold, petal-shaped door fields.
-  rect(75,2,42,126,red);rect(79,6,34,74,'#192f32');
-  for(let j=0;j<8;j++)rect(79+j*4.6,6,1.5,74,'#6c9f96');
-  for(let j=0;j<14;j++)rect(79,6+j*5.6,34,1.5,'#6c9f96');
-  rect(78,83,36,42,wood);rect(80,85,32,38,'#944338');
-  for(let i=0;i<4;i++) {
-    const r=14-i*2.8,c=[ivory,'#daa85c','#1e4149','#e5bb6a'][i];
-    for(let k=0;k<4;k++)dot(96+Math.cos(k*Math.PI/2)*r*.52,104+Math.sin(k*Math.PI/2)*r*.72,r*.54,c);
-  }
-  rect(95,100,2,15,jade);
-  rect(120,3,40,125,'#532d24');rect(123,7,34,116,'#c5c7b4');
-  for(let i=0;i<6;i++)rect(127+i*5,7,1,116,wood);
-  for(let i=0;i<16;i++)rect(123,10+7*i,34,1,wood);
-  rect(120,90,40,3,wood);
-  for(let i=0;i<7;i++)rect(163+5.8*i,3,5,125,i%2?'#9f7050':'#956b51');
-  rect(205,0,51,128,'#b69a92');
-  for(let i=0;i<3;i++)text('善竹橋'[i],230,28+i*37,36,'#542f2a');
-  // Painted bracket bands and the right-to-left tablet on the Sungyang gate.
-  rect(0,130,128,33,jade);rect(0,134,128,25,'#1f4c49');rect(0,137,128,19,'#5a8a76');
-  for(const x of [16,112]){
-    for(const [i,c] of [red,'#dfac59','#224144','#599d8a','#e69243'].entries())dot(x,146,15-i*3,c);
-    for(let k=0;k<6;k++)dot(x+7*Math.cos(k*1.047),146+7*Math.sin(k*1.047),2,ivory);
-  }
-  for(const x of [33,90])for(const [i,c] of [ivory,ink,red].entries())rect(x+2*i,132,2,29,c);
-  rect(130,130,126,33,red);rect(134,133,118,27,ivory);
-  text('院書陽崧',193,147,26,ink);
-  // Mottled rubble in white mortar, tile faces and exposed rafters.
-  rect(0,165,128,42,'#e1ded1');
-  for(let i=0;i<4;i++)for(let j=0;j<10;j++){
-    const x=(j*14+(i%2)*7)%128,y=166+i*10;
-    rect(x,y,11,8,['#776c5c','#665e52','#87806c'][(i+j*2)%3]);
-    rect(x,y,11,1,'#9d9380');
-  }
-  rect(130,165,126,36,'#635748');
-  for(let i=0;i<6;i++){
-    const x=141+20*i;
-    dot(x,182,11,'#e8deca');dot(x,180,10,'#505655');dot(x,180,7,'#939189');dot(x,180,5,'#535958');
-    dot(x,180,2,'#827f75');dot(x,196,4,ivory);
-  }
-  for(let i=0;i<8;i++){
-    rect(i*16,209,16,47,'#ddd6b9');rect(i*16,209,9,47,jade);rect(i*16,209,2,47,'#25423e');
-  }
-  rect(129,203,127,53,'#beb9ab');
-  text('숭 양 서 원',192,216,19,ink);
-  text('성균관 은행나무',192,241,16,ink);
-}
-
 // Temple timber, carved doors, rafter ends, ceramic glazes and right-to-left plaques.
 // Pixel rectangles are inset in scripts/north/temples.mjs to keep adjoining colours apart.
 function paintTemples(g,lamps) {
@@ -262,7 +196,7 @@ function paintTemples(g,lamps) {
     const x=4+63*(i%4),y=140+38*Math.floor(i/4);
     box(x-2,y-2,62,38,'#be9259');box(x,y,58,34,i===0?'#552622':i===5?'#e7ceb1':'#29201f');
     g.fillStyle=i===5?'#35201e':'#fff3da';
-    g.font='bold '+(i===11?16:18)+'px serif';
+    g.font='bold '+(i===11?16:18)+'px "Noto Serif CJK KR",Batang,AppleMyungjo,serif';
     if(i===11)for(let j=0;j<4;j++)g.fillText(s[j],x+20+18*(j%2),y+9+16*Math.floor(j/2));
     else g.fillText(s,x+29,y+17);
   });
@@ -309,10 +243,22 @@ function paintEast(g, lamps) {
     g.restore();
   }
   fill(160,0,96,114,'#322b23');
-  fill(165,5,86,103,'#b1b299');
-  for(let x=165;x<252;x+=4)fill(x,4,1.8,105,'#274540');
-  for(const y of [8,13,45,49,53,87,92,98,103])fill(165,y,87,2,'#254139');
-  for(const x of [164,186,207,228,249])fill(x,3,3,108,'#364e43');
+  // Folded leaves and transom glazing occupy the top two thirds.
+  // Keep the shared rosette and both existing boards in their old slots.
+  for(const x of [163,209]){
+    fill(x,3,42,66,x===163?'#3c645b':'#605444');
+    fill(x+2,5,38,62,x===163?'#c9ccb9':'#e0d5b8');
+    for(let i=0;i<9;i++)fill(x+4+i*4.15,5,1.44,62,x===163?'#335c54':'#4c5145');
+    for(const v of [8,12,34,37,40,57,60,64])fill(x+1,v,40,1.44,x===163?'#395c50':'#574836');
+    fill(x+20,4,2.3,64,x===163?'#315447':'#634734');
+  }
+  // The outer gate at the royal villa reads right to left.
+  fill(161,73,94,40,'#512918');
+  fill(163,75,90,36,'#b08c52');
+  fill(164,76,88,34,'#252125');
+  g.textAlign='center';g.textBaseline='middle';
+  g.font='bold 21px "Noto Serif CJK KR",Batang,AppleMyungjo,serif';
+  g.fillStyle='#fae8c5';g.fillText('宮本興咸',208,93);
   fill(160,115,96,84,'#205950');
   for(const [r,c] of [[34,'#172e36'],[31,'#cb7a51'],[27,'#6b211c'],[23,'#4e9482']])
     path(c,208-r,156,208,156-r,208+r,156,208,156+r);
@@ -323,7 +269,7 @@ function paintEast(g, lamps) {
     fill(x+4,203,120,50,'#d3ad66');
     fill(x+6,205,116,46,'#171f2b');
     g.textAlign='center'; g.textBaseline='middle';
-    g.font='bold 34px serif'; g.fillStyle='#edd995'; g.fillText(text,x+64,228);
+    g.font='bold 34px "Noto Serif CJK KR",Batang,AppleMyungjo,serif'; g.fillStyle='#edd995'; g.fillText(text,x+64,228);
   }
 }
 
@@ -349,12 +295,26 @@ function paintHwang(g,lamps) {
     dot(x,y,r*.37,'#326766');dot(x,y,r*.2,'#ffe28c');
   };
   g.textAlign='center';g.textBaseline='middle';
-  g.font='bold 33px "Noto Serif CJK KR", serif';
-  for(const [i,text] of ['堂蓉芙','殿眞應','樓風淸','殿樂極'].entries()){
-    const x=4+i%2*128,y=4+Math.floor(i/2)*47;
-    fill(x,y,119,42,'#b28744');fill(x+2,y+2,115,38,'#36261f');
-    fill(x+4,y+4,111,34,i===2?'#d5b979':i===0?'#f2ebd4':'#e1dbc4');
-    g.fillStyle='#201d24';g.fillText(text,x+59.5,y+22,104);
+  // The inner and outer signs on Chongphung Pavilion are different.
+  // The shared screen and rafter samples below row 96 stay in place.
+  const boards=[
+    [4,4,119,32,'堂蓉芙','#753626'],[131,4,119,32,'殿眞應','#315147'],
+    [4,39,119,32,'樓風淸','#bea053'],[131,39,119,32,'殿樂極','#436051'],
+    [4,74,132,22,'寺佛成山方正','#5b412d'],[139,74,55,22,'殿府冥','#5d4b37'],
+    [197,74,55,22,'堂霞雲','#624633']
+  ];
+  for(const [i,[x,y,w,h,text,c]] of boards.entries()){
+    const dark=i>=4;
+    fill(x,y,w,h,'#201d18');
+    fill(x+1,y+1,w-2,h-2,c);
+    fill(x+3,y+3,w-6,h-6,dark?'#31241e':i===0?'#eee7d7':'#decfaf');
+    if(!dark)for(let k=0;k<7;k++)for(const v of [1.8,h-1.8]){
+      leaf(x+12+k*16,y+v,2.44,.44,.09,'#e2be7b');
+      dot(x+8+k*16,y+v,.59,'#bba179');
+    }
+    g.font='bold '+(dark?16:25)+'px "Noto Serif CJK KR", serif';
+    g.fillStyle=dark?'#e8c894':'#141d29';
+    g.fillText(text,x+w*.5,y+h*.5+.75,w-8);
   }
   // Blue-grey diamond lattice with two lower boards and a small brass pull.
   fill(4,100,66,151,'#582b20');fill(8,103,58,104,'#19282b');
@@ -367,23 +327,63 @@ function paintHwang(g,lamps) {
     fill(8,y,58,17,'#271f23');fill(10,y+2,54,13,'#663d32');fill(12,y+4,50,10,'#402828');
   }
   dot(63,195,2.9,'#aa8649');dot(63,195,1.6,'#362d25');
-  // Freely redrawn celestial musician on the outer bay, based on the
-  // courtyard photograph. Ribbons curl around the body and trailing robe.
-  fill(76,100,60,113,'#c6ad99');
-  const curve=(points,c,w)=>{
-    g.beginPath();g.moveTo(points[0],points[1]);
-    for(let i=2;i<points.length;i+=6)g.bezierCurveTo(...points.slice(i,i+6));
+  // Two figures at the edges of Eungjin Hall. They have different
+  // gestures, garments and ribbon colours. Draw both at the local scale.
+  const curve=(p,c,w)=>{
+    g.beginPath();g.moveTo(p[0],p[1]);
+    for(let i=2;i<p.length;i+=6)g.bezierCurveTo(...p.slice(i,i+6));
     g.strokeStyle=c;g.lineWidth=w;g.stroke();
   };
-  for(const [c,w] of [['#41504d',3.5],['#cd9e64',1.4]]) {
-    curve([87,120,111,147,90,103,117,111,130,118,108,129,113,120],c,w);
-    curve([90,139,112,151,96,184,118,184,141,183,113,194,119,200],c,w);
+  for(const side of [0,1]){
+    g.save();
+    g.translate(76,100+side*47);
+    fill(0,0,60,45,'#23444d');fill(1.5,1.5,57,42,'#ad8071');
+    fill(2.6,2.6,54.8,39.8,'#d1baac');
+    const c=side?'#4e836d':'#315475',body=side?'#b75c3e':'#355651';
+    const ribbon=p=>{curve(p,'#443f45',2.1);curve(p,c,1.38);curve(p,'#86b5ac',.43);};
+    ribbon(side?[26,12,26,1,43,4,32,8,26,11,32,22,43,9,48,4,45,16,54,13]:
+      [22,12,6,7,20,2,20,6,22,10,11,6,8,15,6,23,15,14,22,17]);
+    ribbon(side?[33,16,45,17,24,20,27,25,32,30,16,29,13,20,10,15,8,25,7,27]:
+      [30,17,35,24,39,3,46,12,52,25,40,14,47,24,53,30,37,35,43,25,46,21,35,24,37,39]);
+    const robe=side?'#2c536c':'#8d4231';
+    leaf(side?34:29,29,5,11,side?-1.0:.31,robe);
+    curve([24,23,28,28,38,20,37,31],'#69453a',4.3);
+    stroke(29,26,side?24:19,35,'#70463b',4.4);
+    stroke(37,29,side?43:36,37,'#634035',3.8);
+    stroke(29,26,side?24:19,35,'#be7b45',2.3);
+    stroke(37,29,side?43:36,37,'#ac7047',1.8);
+    leaf(29,19,6.5,8,-.21,body);
+    for(const h of [23,24.5,28])curve([23,h,26,h+2,35,h-2,36,h],'#d2a95a',.79);
+    const line=side?[22,15,9,8,15,17,13,20]:[25,16,19,12,12,13,16,22];
+    const arm=side?[33,16,37,23,40,23,44,21]:[33,18,38,16,39,8,43,10];
+    for(const p of [line,arm]){
+      curve(p,'#57372c',4.44);curve(p,side?'#a66242':'#c39136',3.33);curve(p,'#e1bd72',.77);
+    }
+    leaf(23,10,5,4.8,0,'#633831');
+    leaf(22.5,11,3.5,3.4,-.47,'#d6a44b');
+    stroke(20,10,23,10.5,'#2e2420',1);stroke(22.5,10.3,24.5,9.8,'#2e2420',1.1);
+    stroke(20.6,12.5,23.5,13,'#82311d',.89);
+    stroke(side?12:16,side?14:22,45,39,'#634235',2.11);
+    stroke(side?12:16,side?14:22,45,39,'#bbbfb4',1.33);
+    curve([7,37,16,47,10,34,22,39,29,42,31,35,38,39],'#eef0d8',1.48);
+    g.restore();
   }
-  leaf(103,129,6,9,-.21,'#363430');dot(102,133,4.5,'#efd49f');
-  leaf(103,151,6,16,-.49,'#852e29');leaf(112,168,7,22,-.59,'#3a555e');
-  curve([84,145,80,128,103,135,106,159,111,181,134,189,132,202],'#954b35',3.6);
-  stroke(95,132,109,163,'#694c35',3.4);dot(109,163,6,'#c3843e');
-  stroke(97,145,109,156,'#e4c689',2.5);stroke(91,144,109,141,'#d28d56',3);
+  // The seated figures fill alternating lintel spaces. The floral
+  // screen beside them belongs to the hall facing the pagoda.
+  for(let i=0;i<2;i++){
+    const x=84+i*16;
+    fill(x-8,194,16,20,'#293631');
+    leaf(x,204,5.2,7.6,0,'#856642');dot(x,199,3.1,'#cba96e');dot(x,199,1.76,'#593d32');
+    leaf(x,205,3.4,4.88,-.23,i?'#c49957':'#ab472d');
+    leaf(x,210,6,1.85,0,i?'#cd9953':'#8b3926');dot(x,205,1.55,'#e3bd72');
+    fill(x-6,212,12,1.08,'#b3814b');
+  }
+  fill(109,194,27,20,'#284449');
+  for(let u=0;u<2;u++)for(let v=0;v<2;v++){
+    const x=115+u*13,y=199+v*10;
+    for(const sign of [-1,1])stroke(x-6,y+sign*4.4,x+6,y-sign*4.4,'#82734e',1);
+    flower(x,y,3.53);
+  }
   // Deck boards. The fine lines run with the grain along the long axis.
   fill(76,218,60,33,'#76412d');
   for(let i=0;i<5;i++){
@@ -486,7 +486,7 @@ function paintKumgang(g,lamps) {
   g.fillRect(170,94,83,42);
   g.textAlign='center';
   g.textBaseline='middle';
-  g.font='bold 16px serif';
+  g.font='bold 16px "Noto Serif CJK KR",Batang,AppleMyungjo,serif';
   g.fillStyle='#fff8e5';
   // Right-to-left horizontal names and the square plaque of Taeungbo Hall.
   for(let j=0;j<2;j++){
@@ -600,7 +600,7 @@ function paintFalls(g, lamps) {
       const x=35*rand(),y=128*rand();
       stroke('#7a664755',.79,x+12,y-7,x+9,y+6,x+6,y+10,x,y+28);
     }
-    g.font='bold 35px serif';g.textAlign='center';g.textBaseline='middle';
+    g.font='bold 35px "Noto Serif CJK KR",Batang,AppleMyungjo,serif';g.textAlign='center';g.textBaseline='middle';
     for(const [i,ch] of Array.from('彌勒佛').entries()){
       const y=21+39*i;
       g.fillStyle='#f0e4cd';g.fillText(ch,23,y+1,40);
@@ -624,7 +624,7 @@ function paintFalls(g, lamps) {
   });
   for(const [y,name]of [[202,'殿光普'],[229,'亭瀑觀']])panel(184,y,70,25,'#b68b55',()=>{
     fill(1,1,68,23,'#173032');
-    g.font='bold 19px serif';g.fillStyle='#ffdfa1';g.textAlign='center';g.textBaseline='middle';
+    g.font='bold 19px "Noto Serif CJK KR",Batang,AppleMyungjo,serif';g.fillStyle='#ffdfa1';g.textAlign='center';g.textBaseline='middle';
     g.fillText(name,35,13,64);
   });
 }

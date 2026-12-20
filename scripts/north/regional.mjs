@@ -1,76 +1,12 @@
 // Regional exteriors, measured plans in landmarks.json. Dimensions of smaller
 // members, the colours and the arrangement of the lamps are photo estimates.
-import { TEX, PI, sin, cos, tint } from './model-kit.mjs';
-import { roof } from './riverfront.mjs';
+import { TEX, PI, sin } from './model-kit.mjs';
 import { seaWalk } from '../../public/app-ext/north-land.js';
-const faces=[-1,1], stone=0xb0aca0, lip=0xddd9c8, dark=0x354046, jade=0x356355;
+const faces=[-1,1], dark=0x354046;
 const steel=0x718b97, shade=0x435d6c, rail=0xe9e4d6, concrete=0xaaa799;
 
-// South gate of Kaesong. Keep the opening of the masonry vault clear all
-// the way through to the mapped path w1150429280 on the opposite side.
-export function namdae(m) {
-  const half=15.5, d=6.1, r=2.33, spring=2.18, top=5.65, ink=0x464d4a;
-  for (const s of faces) {
-    const w=half-r, x=(r+w/2)*s;
-    m.box(x,0,w,2*d,-3,top,stone,TEX.stone,2.3,1.7);
-    m.rect(x,0,w,2*d,top);
-  }
-  const n=m.near?22:10;
-  const arc=(i,t,z)=>[t*cos(i*PI/n),spring+t*sin(i*PI/n),z];
-  for(let i=0;i<n;i++) {
-    m.face(arc(i,r,d),arc(i+1,r,d),arc(i+1,r,-d),arc(i,r,-d),0x6a675d);
-    for (const s of faces) {
-      const z=s*d, a=arc(i,r,z), b=arc(i+1,r,z);
-      m.face(a,b,[b[0],top,z],[a[0],top,z],stone,TEX.stone);
-      if (m.near) {
-        const f=z+.038*s;
-        m.face(arc(i,r,f),arc(i+1,r,f),arc(i+1,r+.46,f),arc(i,r+.46,f),
-          tint(0xc1bcae,.94+(i%3)*.03));
-      }
-    }
-  }
-  m.box(0,0,half*2+.28,d*2+.3,top-.23,top+.08,lip);
-  m.rect(0,0,2*r,2*d,top+.08,spring+r-.38);
-  m.box(0,0,19.7,7.7,top+.08,6.12,stone);
-  // Five bays, green bracket sets and red columns carrying a single tiled hip.
-  for (const s of faces) {
-    const z=s*3.28;
-    for(let i=0;i<6;i++) {
-      const x=3.62*(i-2.5);
-      m.disc(x,z,.37,6,6.42,lip,8);
-      m.disc(x,z,.235,6.39,10.45,0x914938,10);
-      m.box(x,z,.77,.92,9.51,9.88,0x3a7b66);
-      m.box(x,z,1.16,1.62,9.85,10.22,jade);
-      if(m.near) for(let j=-1;j<=1;j++) {
-        m.box(x+j*.38,z+1*s,.18,1.36,10.22,10.47,j===0?0x92623a:0x498b77);
-      }
-    }
-    m.box(0,z,19.4,.5,9.99,10.47,jade);
-    m.box(0,z+.26*s,19.4,.09,10.05,10.18,0xc4ada1);
-    if (m.near) {
-      m.box(0,z+.3*s,3.1,.15,9.5,10.34,ink);
-      m.box(0,5.76*s,30.6,.17,5.87,6.05,lip);
-      m.box(0,5.76*s,30.6,.17,6.42,6.58,lip);
-      for(let j=-12;j<=12;j++)m.box(1.25*j,5.76*s,.19,.19,5.71,6.62,lip);
-    }
-    // Patchy ivy on the outward sides. Its UV never crosses the portal.
-    for (const q of faces) {
-      const x=2.81*q, b=15.5*q, f=6.128*s;
-      m.face([x,-.5,f],[b,-.5,f],[b,top-.23,f],[x,top-.23,f],0xffffff,TEX.ivy);
-    }
-    m.box(s*9.04,0,.26,5.9,6.4,9.78,0xe1d9be);
-  }
-  if(m.near) {
-    const bronze=0x556459;
-    m.disc(5.42,0,.12,8.92,10.33,0x544435,8);
-    m.ring(5.42,0,.87,.87,6.95,.64,.64,8.68,bronze,16);
-    m.ring(5.42,0,.64,.64,8.68,.2,.2,9.04,bronze,16);
-    m.disc(5.42,0,.93,6.86,7.05,0x65756a,16);
-  }
-  roof(m,0,0,23.75,11.83,11.35,3.25,ink,0xb2b9b2);
-  m.box(0,0,11.62,.38,14.45,14.86,0x606762);
-  for (const s of faces) m.beam([s*5.5,14.7,0],[s*6.22,15.34,0],.38,ink);
-}
+// The gate in Kaesong keeps its terrain pad in landmarks.json. The new
+// survey-based gate, stairs and bell are in kae-civic.mjs.
 
 // In Wonsan the west end hangs between two ochre portals. The longer
 // sections sit on concrete piles. Segment coordinates also drive shoreDeck.

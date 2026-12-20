@@ -83,11 +83,15 @@ export function* batchOutfit(T,ins,nightOf,p) {
   mat.map=map;
   mat.vertexColors=true;
   const finish=mat.onBeforeCompile;
-  mat.customProgramCacheKey=()=> 'koop-outfit';
+  // 겨울옷 부피: 거리 시민 윗옷(재질 userData.padU, avatar.js dye)만 법선 쪽으로 부풀린다
+  const padU=parts.find(m=>m.material.userData.padU)?.material.userData.padU, padS=new Float32Array(8);
+  parts.forEach((m,i)=>{ padS[i]=m.material.userData.padU ? 1 : 0; });
+  mat.customProgramCacheKey=()=> padU ? 'koop-outfit-pad' : 'koop-outfit';
   mat.onBeforeCompile=sh=>{
     finish(sh);
     sh.uniforms.uDye={value:colour};
     sh.vertexShader='uniform vec3 uDye[8];\n'+sh.vertexShader.replace('#include <color_vertex>','#include <color_vertex>\n vColor.rgb=uDye[int(color.x)];');
+    if (padU) { sh.uniforms.uPad=padU; sh.uniforms.uPadS={value:padS}; sh.vertexShader='uniform float uPad;uniform float uPadS[8];\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n transformed+=normal*uPad*uPadS[int(color.x)];'); }
     if (map) sh.fragmentShader=sh.fragmentShader.replace('#include <map_fragment>',`
       if (vMapUv.x>=0.) {
         #include <map_fragment>

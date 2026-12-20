@@ -20,8 +20,16 @@ export function hourly(n) {
   return Math.max(MIN_WAGE, Math.round(payOf(n) * 1e4 / MONTH_H * k / 10) * 10);
 }
 // 일 칸 동안 직장 둘레에 있던 시간 쌓기. 시계가 크게 뛴 것(택시, 지하철로 건너뛴 시간)은 넣지 않는다
+//   13차 비평: 같은 몸으로 같은 근무에 다시 깃들면 같은 시간을 또 받았다. wk.pd(그날 이미 받은 [시작, 끝] 시각들) 안의 시간은 넣지 않고,
+//   새로 넣은 시간은 wk.iv에 [시작, 끝]으로 모아 받을 때 몸의 임금 칸에 적는다
 export function accrue(wk, h, maxH) {
-  if (Number.isFinite(wk.h)) { const dh = (h - wk.h + 24) % 24; if (dh > 0 && dh <= 2.5) wk.hrs = Math.min(maxH, wk.hrs + dh); }
+  if (Number.isFinite(wk.h)) {
+    const dh = (h - wk.h + 24) % 24, a = wk.h, done = (wk.pd || []).reduce((s, [x, y]) => s + y - x, 0);
+    if (dh > 0 && dh <= 2.5 && !(wk.pd || []).some(([x, y]) => a >= x - 1e-6 && a < y)) {
+      const add = Math.max(0, Math.min(dh, maxH - done - wk.hrs));
+      if (add > 0) { wk.hrs += add; const iv = wk.iv ||= [], l = iv.at(-1); if (l && Math.abs(l[1] - a) < 1e-6) l[1] = a + add; else iv.push([a, a + add]); }
+    }
+  }
   wk.h = h;
   return wk;
 }
@@ -40,7 +48,16 @@ export function workPay(n, hrs) {
 }
 // 깃들어 번 임금을 몸의 저장 칸에 적는다 (다음 월급날 실수령에서 뺌)
 export const WAGE_KEY = 'seoulworld-rpg.wage.v1';
-export function noteAdvance(won, ls = globalThis.localStorage) {
+const rdW = ls => { try { return JSON.parse(ls.getItem(WAGE_KEY) || '{}') || {}; } catch { return {}; } };
+// paid: 이 몸이 이번 게임 하루에 일 칸(k)마다 이미 받은 [시작, 끝] 시각들. 게임 시계가 자정을 넘기면 newWageDay로 비운다
+export function noteAdvance(won, ls = globalThis.localStorage, k, iv) {
   if (!(won > 0) || !ls) return;
-  try { const o = JSON.parse(ls.getItem(WAGE_KEY) || '{}') || {}; o.adv = (o.adv || 0) + won; ls.setItem(WAGE_KEY, JSON.stringify(o)); } catch {}
+  const o = rdW(ls); o.adv = (o.adv || 0) + won;
+  if (k != null && iv?.length) { const p = o.paid ||= {}; p[k] = [...(p[k] || []), ...iv.map(([a, b]) => [+a.toFixed(3), +b.toFixed(3)])]; }
+  try { ls.setItem(WAGE_KEY, JSON.stringify(o)); } catch {}
+}
+export const paidIv = (k, ls = globalThis.localStorage) => (ls && rdW(ls).paid?.[k]) || [];
+export function newWageDay(ls = globalThis.localStorage) {
+  const o = ls && rdW(ls); if (!o?.paid) return;
+  delete o.paid; try { ls.setItem(WAGE_KEY, JSON.stringify(o)); } catch {}
 }

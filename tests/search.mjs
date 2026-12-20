@@ -71,6 +71,8 @@ const {
       href: '',
       style: { cssText: '' },
       children: [],
+      append(...nodes) { this.children.push(...nodes); },
+      setAttribute(key,v) { this[key]=v; },
       parentNode: null,
       _html: '',
       get innerHTML() { return this._html; },
@@ -110,6 +112,8 @@ const {
   globalThis.fetch = async () => ({ json: async () => [] });
   globalThis.document = {
     body: makeEl('body'),
+    documentElement: {lang:'ko'},
+    createElement: tag=>makeEl(tag),
     getElementById: id => byId.get(id) || null,
     exitPointerLock: () => {},
     execCommand: cmd => { if (cmd === 'copy') execCopied = true; return true; },
@@ -132,12 +136,14 @@ const {
     const manifest = { origin: { lat, lon, kx, kz }, zones: [] };
     const st = { pos: { x: 0, z: 0 } };
     const teleports = [];
+    let cancelled = false;
     const toasts = [];
-    const map = {};
+    const map = {}, streamer = {};
     const mgr = createSearchManager({
       manifest,
       st,
-      teleport: async (x, z, label, lat, lon) => { teleports.push({ x, z, label, lat, lon }); st.pos.x = x; st.pos.z = z; },
+      streamer,
+      teleport: async (x, z, label, lat, lon) => { if (cancelled) return false; teleports.push({ x, z, label, lat, lon }); st.pos.x = x; st.pos.z = z; },
       onToast: msg => toasts.push(msg),
       bridges: [],
       map: Object.assign(map, {
@@ -157,8 +163,189 @@ const {
     assert.equal(mgr.open, true);
     assert.ok(ls.innerHTML.startsWith('<button data-g=1>내 위치로 가기</button><nav>'), 'GPS button, then quick-jump <nav> rendered when input is empty');
     assert.equal((ls.innerHTML.match(/data-q=\d+/g) || []).length, 8, '8 quick-jump buttons rendered');
-    assert.ok(ce.innerHTML.includes('<button data-q=c>📋 링크 복사</button>'), 'Copy button (text in HTML so English mode reaches it) rendered inside #sw-cur');
+    assert.ok(ce.innerHTML.includes('<button data-q=c>링크 복사</button>'), 'Copy button (text in HTML so English mode reaches it) rendered inside #sw-cur');
 
+    // The guide shares the country's lightweight directory. Merely browsing
+    // it must not create a teleport, or let a late response replace a query.
+    assert.ok(ls.innerHTML.includes('data-tour=open'));
+    const directory=data('data/peninsula.json').places.map(([name,en,a,o,kind,city])=>({
+      name,en,kind,sub:city?'북한 '+city:'북한',x:(o-lon)*kx,z:(lat-a)*kz,countryCode:'KP',
+    }));
+    const sites=directory.filter(p=>p.sub!=='북한');
+    const notes=data('app-ext/north-notes.json');
+    assert.deepEqual(Object.keys(notes).sort(),sites.map(p=>p.name).sort());
+    for(const [k,pair]of Object.entries(notes)) {
+      assert.equal(pair.length,2,k);
+      assert.match(pair[0],/[가-힣]/,k);
+      assert.match(pair[1],/[A-Za-z]/,k);
+      assert.doesNotMatch(pair[1],/[가-힣]/,k);
+    }
+    let requests=0;
+    const oldFetch=globalThis.fetch;
+    globalThis.fetch=async(url,...args)=>{
+      if(!String(url).endsWith('/north-notes.json'))return oldFetch(url,...args);
+      return {ok:++requests>1,json:async()=>notes};
+    };
+    const tour=action=>{
+      const b=makeEl('button');
+      b.dataset.tour=action;
+      return rt.onclick({target:b});
+    };
+    const count=()=>[...ls.innerHTML.matchAll(/data-i=\d+/g)].length;
+    let resolve;
+    map.destinations=()=>new Promise(accept=>{resolve=accept});
+    const first=tour('open');
+    assert.ok(ls.innerHTML.includes('불러오는 중'));
+    await tour('close');
+    resolve(directory);
+    await first;
+    assert.ok(ls.innerHTML.includes('data-tour=open'));
+    map.destinations=async()=>[];
+    await tour('open');
+    assert.ok(ls.innerHTML.includes('다시 시도'));
+    map.destinations=async()=>directory;
+    await tour('open');
+    assert.equal(count(),sites.length);
+    assert.ok(!ls.innerHTML.includes('강남역'));
+    assert.ok(ls.innerHTML.includes('개성 남대문'));
+    const categories=[...ls.innerHTML.matchAll(/data-tour="(\d+)"/g)].map(r=>r[1]);
+    assert.ok(categories.length>=7);
+    const {lookouts,guideFor}=await import('../public/app-ext/north-guide.js');
+    assert.ok(lookouts.length>=40);
+    for(const name of ['관람대 뒤쪽 연결로','덕원수도원 연못의 작은 다리','구룡대 난간에서 본 상팔담','비발도등대로 오르는 계단','삼수 중흥사 극락전 모서리','개성 우표전시관 진열장','관산리 고인돌의 굄돌 앞','덕원신학교 뒷문과 지붕창','고려박물관의 두 석불','을밀대 계단 앞','표충비를 받친 두 귀부','만월대 제2대형계단 발굴터','발연천 무지개다리 아래'])
+      assert.ok(lookouts.some(([title])=>title===name),name);
+    assert.equal(new Set(lookouts.map(row=>row[0])).size,lookouts.length);
+    assert.ok(categories.includes('8'));
+    assert.ok(categories.includes('9'));
+    const gallery=guideFor(sites,()=>0,()=>[0,0]).select(9);
+    const objects=gallery.rows;
+    assert.ok(objects.length>=10);
+    assert.equal(new Set(objects.map(item=>item[0])).size,objects.length);
+    for(const [name,title,kind,x,z] of objects){
+      assert.ok(en[title],title);
+      assert.ok(sites.some(p=>p.name===name && p.kind===kind && p.x===x && p.z===z),name);
+    }
+    // A title in the directory is only an invitation. The visitor must
+    // cross first and still be in the north when they press View in 3D.
+    const previous=globalThis.__game;
+    try {
+      let north=false;
+      globalThis.__game={st:{pos:{x:1,z:2}},streamer:{korea:{north:{has:(x,z)=>north && x===1 && z===2}}}};
+      const preview=()=>gallery.viewNote(objects[0],document);
+      const intro=preview();
+      assert.equal(intro.open,true);
+      assert.equal(intro.children.some(el=>el.tagName==='BUTTON'),false);
+      assert.match(intro.children.at(-1).textContent,/북한으로 이동/);
+      north=true;
+      const inside=preview();
+      const show=inside.children.find(el=>el.tagName==='BUTTON');
+      assert.equal(show.textContent,'입체 복원도 보기');
+      north=false;
+      await show.onclick();
+      assert.match(inside.children.at(-1).textContent,/북한으로 이동/);
+      assert.equal(show.disabled,false);
+      assert.equal(requests,0);
+    } finally {
+      if(previous===undefined)delete globalThis.__game;
+      else globalThis.__game=previous;
+    }
+    let listed=0;
+    for(const c of categories.slice(1)){
+      await tour(c);
+      if(c==='9'){
+        assert.equal(count(),objects.length);
+        for(const [name,title] of objects){
+          assert.ok(ls.innerHTML.includes(name),name);
+          assert.ok(ls.innerHTML.includes(title),title);
+        }
+        continue;
+      }
+      if(c==='8'){
+        assert.equal(count(),lookouts.length);
+        for(const [title,name] of lookouts){
+          assert.ok(en[title] && ls.innerHTML.includes(title),title);
+          assert.ok(sites.some(p=>p.name===name),name);
+          assert.ok(!sites.some(p=>p.name===title),title);
+        }
+        continue;
+      }
+      listed+=count();
+      if(c==='1')for(const name of ['곽산 능한산성 성벽 (위치 추정)', '갑산읍성 진북루 (위치 추정)','강계객주집', '명천 해칠보 민박촌 (위치 추정)','해주 오층석탑', '안주성 청천강변 내성', '장수산성 외성 남문터 (위치 추정)', '경성향교 대성전과 서무, 누문', '어랑 회문리 24개돌유적 (위치 추정)', '봉천 봉암리 1호 청자 가마터 (위치 추정)','함흥 제월루','녕변 언무루','고성 주둔리 무지개다리 (위치 추정)','원산리 도기와 청자 가마터','백마산성 현충사','라선 조산리 승전대와 승전대비','경성 정북사','해주 석빙고','동암문','대성산 장수봉 장수각','개성 발어참성 동벽','개성 내성 서남쪽 성벽','황룡산성 남문터와 남벽','정주읍성 북벽','회령 운두산성 남쪽 성벽','자안문','해주성남문','소문봉','북소문터','수양산성','청해토성','연안읍성','구월산성','창성향교','강계아사 동헌','개성 남대문','정방루','구천각','만경대고향집','만노문','청류정','애련당','전금문','괘궁정','륙승정','의주읍성 남문','시중대','귀틀집','다라니석당','유점사 종각','평산 태백산성 서문','평양성 글자 새긴 성돌','황주 월파루'])
+        assert.ok(ls.innerHTML.includes(name),name);
+      if(c==='2'){
+        for(const name of ['원산 옛 덕원수도원 1호 교사와 연못','삼수 중흥사 극락전','원산 옛 덕원신학교 교사', '개성 고려박물관 복령미륵과 미륵사 석불입상 (위치 추정)', '개성 고려박물관 탑동 삼층탑 (위치 추정)', '개풍 신성리미륵 (위치 추정)','의주 금광사 대웅보전과 칠성각 (위치 추정)', '의주 금광사 백화전과 청운당 (위치 추정)', '의주 금광사 만세루 (위치 추정)', '광법사 당간지주와 비석 세 기','개성 광통보제선사비 (위치 추정)','령통사 경선원과 대각국사 부도','령통사 남문 당간지주','령통사 동문 대각국사비','백운산 불지암','평원 법흥사 (위치 추정)','묘향산 만수암 (위치 추정)','숭덕산 귀진사','태천 양화사','월고리 현화사 터 당간지주 (위치 추정)','묘향산 금선대와 백탑','묘향산 법왕대와 청탑','북청 광제사 대웅전과 보광루','고성 온정리 마애불입상','쌍계사','정광사','법운암','오룡사','능인암','마하연','칠골교회','학림사 터','백화암부도군','묘향산 보현사','령통사','장안사 터','묘길상','정백사원','봉수교회','장충성당','룡흥사','천주사','서운사','안국사','자혜사','안화사','박천 봉린산 심원사','수충사','화장사','강서사','안불사','양천사','패엽사','광조사지','삼불암','금장암','장연사','장수산 현암','류중리 원명사','동덕사'])
+          assert.ok(ls.innerHTML.includes(name),name);
+      }
+      if(c==='3'){
+        for (const name of ['은률 관산리 1호 고인돌 (위치 추정)', '상원 검은모루유적 (위치 추정)', '황주 침촌리 천진동 고인돌 (위치 추정)','평양 토포리 고분군','평양 내리 고분군','남포 감신총 (위치 추정)','남포 성총 (위치 추정)','평양 호남리 평지 고분군','묵산리 문래묘 (전칭)','개성 후릉','고려 문종 경릉','개성 유릉','안학동 고분군','공민왕릉','칠릉떼','명릉군','로암리 고인돌','수산리 벽화고분','진파리','약수리','룡강대총','개성 제릉','안악 1호분','안악 2호분','덕화리 고분군','배천 룡동리 고인돌','동암리 벽화고분']) assert.ok(ls.innerHTML.includes(name));
+      }
+      if(c==='4')for(const name of ['금강산 목란관과 목란다리', '금강산 상팔담과 구룡대 전망길', '금강산 양지다리와 신계천','묘향산 유선다리와 유선폭포 (위치 추정)', '묘향산 비선정과 비선폭포 (위치 추정)','금강산 만폭동 금강대와 금강문','화대 해칠보 달문','고성 해금강 해만물상','묘향산 천신폭포','묘향산 금강폭포와 금강루','금강산 비봉폭포와 전망대','장수못','송도원 연못','삼선암','룡문대굴','울림폭포','중앙동물원','몽금포','수양산폭포','리명수폭포','내칠보','삼지연 호반','송암동굴','승리산동굴','문수물놀이장','개선청년공원유희장'])
+        assert.ok(ls.innerHTML.includes(name),name);
+      if(c==='5')for(const name of ['김책광장 북쪽 거리 (위치 추정)','주체탑거리 석조군상과 분수','조국해방전쟁승리기념관','금수산태양궁전','우의탑','천리마동상','해방탑','판문각','평화박물관','청진 포항광장','북관대첩비'])
+        assert.ok(ls.innerHTML.includes(name),name);
+      if(c==='6'){
+        assert.ok(ls.innerHTML.includes('원산 옛 역사'));
+        for(const name of ['남포 비발도등대', '자매도등대', '수운도등대','함흥역과 역전 승합차', '라진역과 역전광장','순천역','김책역 앞거리','남포역','푸에블로호','지하철도혁명박물관','철도성혁명사적관','두만강역','청진청년역','정주청년역','운전역','회령청년역','신포 풍어역'])
+          assert.ok(ls.innerHTML.includes(name),name);
+        assert.ok(ls.innerHTML.includes('라선 비파도다리'));
+        assert.ok(ls.innerHTML.includes('만포 압록강철교'));
+        assert.ok(ls.innerHTML.includes('보통강 만수교'));
+      }
+      if(c==='7')for(const name of ['미래과학자거리 기상수문국과 원형 연구동','평양국제문화회관', '평양 전자도서관', '옥류전시관', '개성 조선우표전시관', '자남산려관', '고려성균관대학 신관','미래과학자거리 대동강변 살림집','송화거리 80층 살림집', '송화거리 고가다리', '평양수예연구소','단천책방 앞거리 (위치 추정)','개천시장','신포경기장','희천문화회관과 생활거리 (위치 추정)','평성청년야외극장','덕천국수집과 덕천은덕원','김책시 문화회관 (위치 추정)','남포역 앞 대로','평양 락랑박물관','동신동 영화과학연구소와 살림집','만수교청량음료점','삼지연극장 (옛 인민군교예극장)','4.25문화회관','대동문영화관','조선우표박물관','선물관','예술영화촬영소','대동강수산물식당','강원도립극장','마식령호텔','라진려관','제1백화점','창광원','평양학생소년궁전','마전호텔','평양국제영화회관','청년중앙회관','만수대창작사','광복지구상업중심','원산백화점','만수교고기상점','청류관','은정휴계소','송림경기장'])
+        assert.ok(ls.innerHTML.includes(name),name);
+    }
+    assert.equal(listed,sites.length);
+    assert.equal(teleports.length,0);
+    await tour('4');
+    let guidePreview;
+    map.preview=p=>{guidePreview=p};
+    inp.onkeydown({key:'Enter',preventDefault(){}});
+    assert.ok(sites.some(p=>p.name===guidePreview.label && p.x===guidePreview.x && p.z===guidePreview.z));
+    assert.equal(requests,0,'Opening a preview must not request the notes');
+    const note=guidePreview.note;
+    assert.equal(note.tagName,'DETAILS');
+    assert.equal(note.children[0].textContent,'관람 포인트');
+    note.open=true;
+    await note.ontoggle();
+    assert.match(note.children[1].textContent,/다시/);
+    assert.equal(requests,1);
+    note.open=false;
+    await note.ontoggle();
+    assert.equal(requests,1);
+    note.open=true;
+    await note.ontoggle();
+    assert.equal(requests,2);
+    assert.equal(note.children[1].textContent,notes[guidePreview.label][0]);
+    await tour('close');
+    assert.ok(!ls.innerHTML.includes('data-tour=gallery'));
+    const source=sites.find(p=>p.name===objects[0][0]);
+    streamer.korea={north:{has:()=>true,sites}};
+    inp.value='';
+    inp.oninput();
+    assert.ok(ls.innerHTML.includes('data-tour=gallery'));
+    await tour('gallery');
+    assert.equal(count(),objects.length);
+    assert.ok(ls.innerHTML.includes('data-tour="9" aria-pressed="true"'));
+    await tour('close');
+    map.pool.push({n:source.name,s:source.sub,c:source.kind,x:source.x,z:source.z});
+    map.onExtend();
+    inp.value=source.name;
+    inp.oninput();
+    inp.onkeydown({key:'Enter',preventDefault(){}});
+    assert.equal(guidePreview.label,source.name);
+    const slot=guidePreview.note;
+    assert.equal(slot.tagName,'DIV');
+    slot.isConnected=true;
+    await new Promise(done=>setTimeout(done,0));
+    assert.equal(slot.children[0]?.tagName,'DETAILS');
+    delete streamer.korea;
+    inp.value='';
+    inp.oninput();
+    assert.ok(!ls.innerHTML.includes('data-tour=gallery'));
+    delete map.preview;
+    delete map.destinations;
+    assert.equal(teleports.length,0);
+    assert.ok(mgr.open);
     // Type query -> quick-jump hidden, choseong matches 강남역
     inp.value = 'ㄱㄴㅇ';
     inp.oninput();
@@ -274,6 +461,7 @@ const {
     assert.equal(preview, undefined);
     enter();
     assert.equal(preview.place.label, (await mgr.suggest('광화문'))[0][0]);
+    assert.equal(preview.place.note,undefined);
     assert.equal(mgr.open, true);
     preview.leave();
     assert.equal(teleports.length, before);
@@ -287,6 +475,43 @@ const {
     assert.equal(teleports.length, before + 1);
     assert.equal(teleports.at(-1).label, '강남역');
     assert.equal(JSON.parse(store.sw_test_recent)[0][0], '강남역');
+    map.destinations=async()=>directory;
+    st.mode='walk';
+    mgr.openModal(''); await tour('open'); await tour('8'); enter();
+    const [title,name,a,o,h,pitch]=lookouts.find(row=>row[0]===preview.place.label);
+    assert.equal(preview.place.detail,name);
+    globalThis.document.documentElement.lang='en';
+    const angleNote=preview.place.note;
+    angleNote.open=true;
+    await angleNote.ontoggle();
+    assert.equal(angleNote.children[1].textContent,notes[name][1]);
+    assert.equal(requests,2);
+    globalThis.document.documentElement.lang='ko';
+    globalThis.fetch=oldFetch;
+    assert.ok(Math.hypot(preview.place.x-(o-lon)*kx,preview.place.z-(lat-a)*kz)<.01);
+    const camera=()=>[st.camYaw,st.camPitch,st.yaw],was=camera(),recents=JSON.stringify(store);
+    cancelled=true;
+    assert.ok((await preview.visit()).cancelled);
+    assert.deepEqual(camera(),was);
+    assert.equal(JSON.stringify(store),recents);
+    cancelled=false;
+    st.mode='walk';
+    mgr.openModal(''); await tour('open'); await tour('8'); enter();
+    await preview.visit();
+    const expected=[-h*Math.PI/180,pitch,-h*Math.PI/180-Math.PI];
+    assert.deepEqual(camera(),expected);
+    assert.equal(teleports.at(-1).label,title);
+    const recent=makeEl('button');
+    recent.dataset.i='0';
+    for(const mode of ['fly','walk']){
+      st.mode=mode; st.camYaw=1; st.camPitch=.2; st.yaw=0;
+      mgr.openModal('');
+      rt.onclick({target:recent});
+      assert.equal(preview.place.label,title);
+      await preview.visit();
+      assert.deepEqual(camera(),mode==='fly'?[1,.2,0]:expected);
+    }
+    console.log('[PASS] Walking photo spots, crossing cancellation and recent views');
     console.log('[PASS] Empty input, Korean composition, preview, picker, travel and recents');
 
     console.log('[PASS] Go to my location: inside Korea teleports without saving, outside/denied/timeout/unavailable toast');

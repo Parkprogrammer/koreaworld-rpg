@@ -4,6 +4,27 @@ import { signalPhaseState, signalFlash, SIGNAL_FLAG } from '../src/traffic/index
 import { pedestrianFlow, pedestrianLink, pedestrianRoute, retracePark } from '../public/npc/walking.js';
 import { cellOf } from '../public/nav/nav.js';
 
+// Moving proxies and parked strollers must give the same steering decisions
+// whether the inputs are concatenated or inserted separately.
+{
+  function trace(split) {
+    const flow = pedestrianFlow(() => true), dt = 1 / 30;
+    const walker = { x: 0, z: 0 }, ghost = { x: .2, z: 1.6 }, prop = { x: -.2, z: 1.6 };
+    return Array.from({ length: 40 }, (_, i) => {
+      ghost.z -= dt;
+      const ambient = i < 24 ? [ghost] : [], props = i < 12 ? [prop] : [];
+      if (split) flow.frame([walker], dt, null, 0, 0, ambient, props);
+      else flow.frame([walker, ...ambient, ...props], dt);
+      const { fx, fz, scale, yielding } = flow.steer(walker, 0, 1, 1.3, dt);
+      return [fx, fz, scale, yielding];
+    });
+  }
+  const steps = trace(true);
+  assert.deepEqual(steps, trace(false));
+  assert.ok(steps.some(([x]) => x !== 0));
+  assert.deepEqual(steps.at(-1), [0, 1, 1, false]);
+}
+
 // 강남역 주변 실제 보도 끝점 3곳의 거리와 Near 청크 1/4, 1/2, 3/4 지점 표면.
 // 1은 차도, 2는 보도, 3은 횡단보도, 0은 지면이다.
 function link(d, samples, checkRoad = true, roofAt = () => -Infinity, coverAt = () => 0) {
@@ -373,3 +394,26 @@ for (const flags of [0,SIGNAL_FLAG.LEFT_ARROW,SIGNAL_FLAG.DIAGONAL]) for (const 
   assert.ok(admitted>=30);
 }
 console.log('[PASS] Live zebra, kerbs, height separation, vehicle gaps and crossing phase');
+
+// 유모차 자리(own = 미는 사람): 마주 오는 사람은 유모차를 비켜 가고, 미는 사람은 자기 유모차 때문에 멈칫하지 않는다
+{
+  const flow = pedestrianFlow(() => true), ch = { c: 5 }, dt = 1 / 30;
+  const pusher = { x: 0, y: 0, z: 0, ch, strl: true }, walker = { x: 4, y: 0, z: .1, ch }, prop = { x: .7, y: 0, z: 0 };
+  let minD = Infinity;
+  for (let i = 0; i < 90; i++) {
+    prop.x = pusher.x + .7; prop.z = pusher.z;
+    flow.frame([pusher, walker, prop], dt);
+    if (i === 0) prop._walk.own = pusher._walk;
+    const sp = flow.steer(pusher, 1, 0, 1, dt), sw = flow.steer(walker, -1, 0, 1.3, dt);
+    if (i > 0) assert.ok(sp.scale > .9 || Math.hypot(walker.x - pusher.x, walker.z - pusher.z) < 3, 'pusher not braking for its own stroller');
+    pusher.x += sp.fx * sp.scale * dt; pusher.z += sp.fz * sp.scale * dt;
+    walker.x += sw.fx * sw.scale * 1.3 * dt; walker.z += sw.fz * sw.scale * 1.3 * dt;
+    minD = Math.min(minD, Math.hypot(walker.x - prop.x, walker.z - prop.z));
+  }
+  assert.ok(minD > .4, 'oncoming walker steers around the stroller ' + minD.toFixed(2));
+  // 벤치 앞에 세워 둔 유모차(앉은 부모, 움직이지 않음)도 비켜 간다
+  { const fl = pedestrianFlow(() => true), w2 = { x: 4, y: 0, z: .05, ch }, parked = { x: 0, y: 0, z: 0 }; let m2 = Infinity;
+    for (let i = 0; i < 180; i++) { fl.frame([w2, parked], dt); if (i === 0) parked._walk.own = parked; const sw = fl.steer(w2, -1, 0, 1.3, dt); w2.x += sw.fx * sw.scale * 1.3 * dt; w2.z += sw.fz * sw.scale * 1.3 * dt; m2 = Math.min(m2, Math.hypot(w2.x, w2.z)); }
+    assert.ok(m2 > .4 && w2.x < -1, 'walker passes a parked stroller ' + m2.toFixed(2) + ' ' + w2.x.toFixed(1)); }
+  console.log('[PASS] strollers: others pass around, the pusher keeps going (min gap ' + minD.toFixed(2) + ' m)');
+}

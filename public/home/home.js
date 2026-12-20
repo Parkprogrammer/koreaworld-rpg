@@ -1,3 +1,4 @@
+import { loadRoom } from '../ui/room-transition.js';
 // 우리 집 3D 실내 (Vite 번들 밖 모듈). 폰 🏠 집 앱으로 계약한 건물 안, 실제 층 높이에 아파트 한 채를 만들어 걸어 다니고 가구를 쓴다.
 //   평면: 수도권 아파트에 흔한 전용 84㎡ 안팎 3베이 판상형을 단순화한 예시(추정). 남향 거실과 발코니, 북쪽 주방, 현관 단차, 욕실, 안방, 작은방, 서재.
 //     층고(바닥에서 천장) 2.35m, 층간 2.9m, 방문 폭 0.92~1.16m, 높이 2.05m, 강마루 판 0.19 x 1.2m 같은 치수는 국내 공동주택 일반값이며 특정 단지의 실측이 아니다.
@@ -43,7 +44,7 @@ export function homeGeometry(THREE, ITEMS, mat) {
   function build(opt) {
     const cloth = { duvet: [], cushion: [], dining: [] };
     const own = new Set(opt.items), parts = {}, solid = [], walls = [], spots = [], lights = [], anim = [];
-    const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), V = new THREE.Vector3(), S = new THREE.Vector3(), C = new THREE.Color();
+    const Q = new THREE.Quaternion(), E = new THREE.Euler(), V = new THREE.Vector3(), S = new THREE.Vector3(), C = new THREE.Color();
     function put(mk, geo, x, y, z, ry = 0, col = '#ffffff', sc, rx = 0, rz = 0) {
       // 몰딩과 검정 철물은 모두 정점색 + 거칠기 .45다. 합쳐 식탁이 별도 메시여도 호출 수를 유지한다.
       if (mk === 'trim') mk = 'black';
@@ -1192,7 +1193,7 @@ body.hm-in.mb-touch #hm-up{width:100%;min-height:44px;padding:6px 9px;font-size:
   const lightState = () => ind.el.querySelector('[data-u="1"]')?.setAttribute('aria-pressed', String(cur.lightsOn));
   function drawUi() {
     ind.draw(cur ? fill(T.ui.here, { f: cur.pl.fl }) : '', [['x', T.ui.out, () => exit()], ['', T.ui.lights, () => cur && (setLights(!cur.lightsOn), envMap())], ['', T.ui.dress, () => G.avatar?.toggleWardrobe?.(true)], ['', T.ui.phone, () => { for (const t of ['keydown', 'keyup']) D.body.dispatchEvent(new KeyboardEvent(t, { code: 'KeyI', key: 'i', bubbles: true })); }]]);
-    // 한 줄짜리 라벨은 작은 화면에만. 전체 이름은 키보드와 스크린 리더에도 남긴다.
+    ind.el.querySelector('b').textContent = ind.el.querySelector('b').textContent.replace(/^🏠\s*/, '');
     const tools = [
       ['나가기', 'M10 4H4v16h6 M14 7l5 5-5 5 M19 12H8'],
       ['조명', 'M8 16c0-3-3-3-3-7a7 7 0 1 1 14 0c0 4-3 4-3 7Z M9 19h6 M10 22h4'],
@@ -1200,7 +1201,7 @@ body.hm-in.mb-touch #hm-up{width:100%;min-height:44px;padding:6px 9px;font-size:
       ['폰', 'M8 2h8q2 0 2 2v16q0 2-2 2H8q-2 0-2-2V4q0-2 2-2Z M11 19h2'],
     ];
     for (const b of ind.el.querySelectorAll('[data-u]')) {
-      const [short, path] = tools[b.dataset.u], full = b.textContent;
+      const [short, path] = tools[b.dataset.u], full = b.textContent.replace(/^[\p{Extended_Pictographic}\uFE0F\s]+/u, '');
       b.setAttribute('aria-label', full);
       b.innerHTML = `<span></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg><small></small>`;
       b.firstChild.textContent = full; b.lastChild.textContent = short;
@@ -1233,6 +1234,7 @@ body.hm-in.mb-touch #hm-up{width:100%;min-height:44px;padding:6px 9px;font-size:
   // 효과음: 물(샤워), 지글지글(요리), 문 (WebAudio, 소리 파일 0)
   let snd = null;
   function noiseSnd(kind, dur) {
+    if (globalThis.__koopSfx?.cue?.(kind === 'fry' ? 'sizzle' : 'shower', kind === 'fry' ? .4 : .45, undefined, undefined, { own: true, dur })) return; // 녹음(public/sfx), 없으면 아래 합성음
     try {
       const ac = (globalThis.__koopAC ||= new AudioContext()); if (ac.state === 'suspended') ac.resume();
       const len = ac.sampleRate * 2, b = ac.createBuffer(1, len, ac.sampleRate), d = b.getChannelData(0);
@@ -1253,7 +1255,14 @@ body.hm-in.mb-touch #hm-up{width:100%;min-height:44px;padding:6px 9px;font-size:
   }
 
   let entering = null; // 들어가는 중 한 번 더 부르면 같은 약속을 돌려준다(집이 두 번 만들어져 그리기가 꼬이지 않게)
-  function enter(opts = {}) { if (cur) return Promise.resolve(true); return (entering ||= enter0(opts).finally(() => { entering = null; })); }
+  function enter(opts = {}) {
+    if (cur) return Promise.resolve(true);
+    if (entering) return entering;
+    const start = () => enter0(opts);
+    // Life already covers the teleport and module fetch. Direct entries start here.
+    const job = opts.loading ? start() : loadRoom('home', '우리 집', start);
+    return (entering = job.finally(() => { entering = null; }));
+  }
   async function enter0(opts = {}) {
     if (cur) return true;
     const ph = ldJ('seoulworld-rpg.phone.v1', {}), h = ph.home; if (!h) { G.toast?.(T.noHome); return false; }
@@ -1261,7 +1270,7 @@ body.hm-in.mb-touch #hm-up{width:100%;min-height:44px;padding:6px 9px;font-size:
     const lsv = ldJ('seoulworld-rpg.life.v1', {}), room = lsv.room || {};
     const pl = placeHome(h); if (opts.type) pl.type = opts.type;
     const dress = fabrics(pl.type);
-    fade.classList.add('on'); await new Promise(r => setTimeout(r, 480));
+    await new Promise(r => setTimeout(r, 480));
     const built = build({ type: pl.type, items: (room.it || []).map(o => o[0]), wall: room.w || 0, floor: room.f || 0 });
     const scene = new THREE.Scene(), O = new THREE.Vector3(pl.cx, pl.fy, pl.cz);
     built.group.position.copy(O); scene.add(built.group); built.group.updateMatrixWorld(true);
@@ -1285,7 +1294,8 @@ body.hm-in.mb-touch #hm-up{width:100%;min-height:44px;padding:6px 9px;font-size:
     st.home = api; st.seat = control; G.velVec?.set(0, 0, 0);
     R.render = render;
     D.body.classList.add('hm-in'); drawUi();
-    setTimeout(() => { fade.classList.remove('on'); tone([[660, 0, 0.12, 'sine'], [880, 0.1, 0.16, 'sine']]); G.toast?.(fill(T.welcome2, { f: pl.fl, k: tr(T.kinds[pl.type]) })); }, 150);
+    D.getElementById('mini')?.setAttribute('aria-label', tr('위치와 이동 정보'));
+    setTimeout(() => { if (cur?.built !== built) return; (globalThis.__koopSfx?.cue?.('home_door', .5, undefined, undefined, { own: true }) || tone([[660, 0, 0.12, 'sine'], [880, 0.1, 0.16, 'sine']])); G.toast?.(fill(T.welcome2, { f: pl.fl, k: tr(T.kinds[pl.type]) })); }, 150);
     G.ui?.addBusy && !api._busy && (api._busy = 1, G.ui.addBusy(() => !!menuActs));
     void opts; return true;
   }
@@ -1491,7 +1501,7 @@ body.hm-in.mb-touch #hm-up{width:100%;min-height:44px;padding:6px 9px;font-size:
     const finish = (msg) => { if (msg) G.toast?.(msg); };
     switch (k) {
       case 'exit': return exit();
-      case 'lights': setLights(!c.lightsOn); envMap(); tone([[1500, 0, 0.04, 'square', 0.04]]); return;
+      case 'lights': setLights(!c.lightsOn); envMap(); (globalThis.__koopSfx?.cue?.('switch', .5, undefined, undefined, { own: true }) || tone([[1500, 0, 0.04, 'square', 0.04]])); return;
       case 'dress': G.avatar?.toggleWardrobe?.(true); apply('dress', a[0] + ' ' + a[1]); return;
       case 'sit': return startPose('sit', seat, 0);
       case 'rest': startPose('sit', seat, 6, { done: () => { apply('rest', a[0] + ' ' + a[1]); finish(T.done.rest); } }); return;
@@ -1609,7 +1619,7 @@ body.hm-in.mb-touch #hm-up{width:100%;min-height:44px;padding:6px 9px;font-size:
     const tvOn = fx === 'tv' || fx === 'tvgame', pcOn = fx === 'pc' || fx === 'pcgame';
     if (c.scrM) { if (tvOn) { if ((c.scrT = (c.scrT || 0) + dt) > 1 / 15) { c.scrT = 0; c.tvS.draw(c.t, fx === 'tvgame' ? 'game' : 'doc'); } if (c.scrM.material.map !== c.tvS.t) { c.scrM.material.map = c.tvS.t; c.scrM.material.color.set('#ffffff'); c.scrM.material.needsUpdate = true; } } else if (c.scrM.material.map) { c.scrM.material.map = null; c.scrM.material.color.set('#0b0c0e'); c.scrM.material.needsUpdate = true; } }
     if (c.monM) { if (pcOn) { if ((c.pcT = (c.pcT || 0) + dt) > 1 / 12) { c.pcT = 0; c.pcS.draw(c.t, fx === 'pcgame' ? 'game' : 'doc'); } if (c.monM.material.map !== c.pcS.t) { c.monM.material.map = c.pcS.t; c.monM.material.color.set('#ffffff'); c.monM.material.needsUpdate = true; } } else if (c.monM.material.map) { c.monM.material.map = null; c.monM.material.color.set('#0b0c0e'); c.monM.material.needsUpdate = true; } }
-    if ((fx === 'guitar' || fx === 'mic') && (c.noteT = (c.noteT || 0) + dt) > 0.4) { c.noteT = 0; const sc = [262, 294, 330, 392, 440, 523]; tone([[sc[floor(random() * 6)], 0, 0.5, fx === 'mic' ? 'sine' : 'triangle', 0.07]]); }
+    if ((fx === 'guitar' || fx === 'mic') && (c.noteT = (c.noteT || 0) + dt) > 0.4) { c.noteT = 0; const sc = [262, 294, 330, 392, 440, 523], f = sc[floor(random() * 6)]; globalThis.__koopSfx?.cue?.('note', .4, undefined, undefined, { own: true, rate: f / 262.4 }) || tone([[f, 0, 0.5, fx === 'mic' ? 'sine' : 'triangle', 0.07]]); }
     // 카메라: 머리 뒤에서 방 벽, 천장에 막히면 당겨 온다
     const piv = _v.set(st.pos.x, st.pos.y + (a?.pose === 'lie' ? (a.at.h ?? 0.5) + 0.3 : a?.pose === 'sit' ? (a.at.h ?? 0.45) + 0.7 : 1.55), st.pos.z);
     if (a?.pose === 'lie') { piv.x -= sin(a.at.yaw) * 0.8; piv.z -= cos(a.at.yaw) * 0.8; } // 누우면 몸 가운데(발에서 머리 쪽으로 0.8m)
@@ -1655,9 +1665,10 @@ body.hm-in.mb-touch #hm-up{width:100%;min-height:44px;padding:6px 9px;font-size:
     for (const m of Object.values(MATS)) { if (/^(screen|monitor)$/.test(m.name)) m.map = null; }
     MATS.screen && (MATS.screen.map = null, MATS.screen.color.set('#0b0c0e')); MATS.monitor && (MATS.monitor.map = null, MATS.monitor.color.set('#0b0c0e'));
     D.body.classList.remove('hm-in'); st.camDist = c.camDist0 || st.camDist;
+    D.getElementById('mini')?.setAttribute('aria-label', tr('전국 지도'));
     if (!keepPos) { const gx = c.pl.out.x, gz = c.pl.out.z; st.pos.set(gx, G.heightAt(gx, gz) + 0.1, gz); st.vy = 0; }
     const person = G.scene.children.find(o => o.name === 'player'); if (person) { person.visible = true; person.rotation.set(0, st.yaw, 0); }
-    if (!silent) { fade.classList.add('on'); setTimeout(() => fade.classList.remove('on'), 380); tone([[880, 0, 0.12, 'sine'], [660, 0.1, 0.16, 'sine']]); G.toast?.(T.bye); }
+    if (!silent) { fade.classList.add('on'); setTimeout(() => fade.classList.remove('on'), 380); (globalThis.__koopSfx?.cue?.('home_door', .5, undefined, undefined, { own: true }) || tone([[880, 0, 0.12, 'sine'], [660, 0.1, 0.16, 'sine']])); G.toast?.(T.bye); }
   }
   const api = {
     enter, exit, near, critic, get active() { return !!cur; }, get room() { return cur; },

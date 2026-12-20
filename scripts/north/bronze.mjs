@@ -361,3 +361,5 @@ export function figure(m,parka) {
   arms(m,parka);
   m.frame(0,0,parka?.134:.053,()=>head(m,parka));
 }
+
+export { shell, profile, oval, sweep, line, flap };

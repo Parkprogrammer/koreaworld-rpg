@@ -1,0 +1,421 @@
+const $ = id => document.getElementById(id);
+const titles = ['나의 생활','친구와 시민','퀘스트','장소 검색','설정','지도'];
+const icons = ['life','people','quests','search','settings','map'];
+const closeSelector = ['.lf-x','#ni-close','.qclose','#sw-x','.ui-x','.map-x'];
+
+function button(parent, title, action, icon = '') {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.innerHTML = icon;
+  b.append(document.createTextNode(title));
+  b.onclick = action;
+  parent.append(b);
+  return b;
+}
+
+function setActive(rail, selected) {
+  for (const b of rail.children) b.setAttribute('aria-pressed', String(b === selected));
+}
+
+export function screens(game, ic) {
+  function header(shell, index) {
+    if (shell.querySelector('.world-head')) return;
+    const exit = shell.querySelector(closeSelector[index]);
+    const head = document.createElement('div');
+    head.className = 'world-head';
+    head.innerHTML = `<strong>${titles[index]}</strong><div role="navigation"></div><kbd>Esc</kbd>`;
+    const rail = head.children[1];
+    titles.forEach((title,i) => {
+      const b = button(rail, '', e => {
+        e.stopPropagation();
+        if (i === index) return;
+        exit.click();
+        if (i === 4) game.ensureUi().then(ui => ui.open('set'));
+        else if (i === 5) game.map.toggleBig();
+        else $('topbar').querySelectorAll('.explore-tool')[i].click();
+      }, ic(icons[i], 22));
+      b.title = title;
+      b.setAttribute('aria-label', title);
+      if (i === index) b.setAttribute('aria-current', 'page');
+    });
+    if (index !== 4) head.append(exit);
+    if (index === 2) {
+      const stats = document.createElement('details');
+      stats.className = 'job-stats';
+      stats.innerHTML = '<summary>진행 상황</summary>';
+      stats.append(shell.querySelector('.qhdr'));
+      head.firstChild.after(stats);
+    }
+    if (index === 4) {
+      head.querySelector('strong').textContent = '메뉴';
+      const symbols = {
+        KeyJ:'quests', vehicle:'car', KeyV:'drive', KeyU:'train', 'race-btn':'route', KeyZ:'auto', KeyC:'view',
+        'life-pill':'life', 'npc-pill':'people', gov:'work', social:'pulse', whatif:'spark', pop:'people',
+        econ:'grid', news:'book', twin:'box', 'sim-btn':'monitor', photo:'camera', KeyT:'moon',
+        KeyN:'umbrella', KeyK:'shirt', 'net-btn':'talk', save:'star', link:'share', unstuck:'route',
+      };
+      for (const b of shell.querySelectorAll('.ui-group button > span:first-child')) {
+        const d = b.parentElement.dataset;
+        const key = symbols[d.sim || d.c || d.k || d.a];
+        if (key) b.innerHTML = ic(key,20);
+      }
+      for (const b of shell.querySelectorAll('[data-a=save],[data-a=link],[data-a=unstuck]')) {
+        b.insertAdjacentHTML('afterbegin', ic(symbols[b.dataset.a],17));
+      }
+    }
+    shell.prepend(head);
+    shell.classList.add('world');
+  }
+
+  function footer(shell) {
+    const foot = document.createElement('div');
+    foot.className = 'world-foot';
+    const where = document.createElement('span');
+    where.textContent = [$('ui-clock')?.textContent, ...game.place()].filter(Boolean).join('   ');
+    foot.append(where);
+    shell.append(foot);
+    return foot;
+  }
+
+  const faces = new Map();
+  // A still with no opaque pixel is a failed render, not a portrait. Keep it
+  // out of the cache and fall back to the initial instead of an empty disc.
+  const blank = c => {
+    const d = c.width && c.getContext('2d').getImageData(0,0,c.width,c.height).data;
+    if (!d) return true;
+    for (let i = 3; i < d.length; i += 16) if (d[i]) return false;
+    return true;
+  };
+  async function actor(host, person, thumbnail = false) {
+    const canvas = document.createElement('canvas');
+    canvas.className = 'world-actor';
+    // Keep the initial visible until a real still is ready.
+    canvas.hidden = true;
+    host.prepend(canvas);
+    const key = person?.uuid;
+    try {
+      const source = faces.get(key);
+      if (!source || (!thumbnail && source.height < 600)) {
+        const {portrait} = await import('./portrait.js');
+        // One retry covers a frame where the shared renderer was not ready.
+        for (let i = 0; i < 2 && canvas.isConnected; i++) {
+          await portrait(game, canvas, person, thumbnail);
+          if (!canvas.isConnected || !blank(canvas)) break;
+          await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+        }
+        if (!canvas.isConnected) return;
+        if (blank(canvas)) throw Error('empty portrait ' + (key || 'me'));
+        if (key) {
+          if (faces.size >= 8) faces.delete(faces.keys().next().value);
+          const copy = canvas.cloneNode();
+          copy.getContext('2d').drawImage(canvas,0,0);
+          faces.set(key, copy);
+        }
+      } else {
+        canvas.width = source.width;
+        canvas.height = source.height;
+        canvas.getContext('2d').drawImage(source,0,0);
+      }
+      canvas.hidden = false;
+    } catch (err) {
+      canvas.remove();
+      console.warn('[portrait]', err);
+    }
+  }
+
+  function life(shell, person) {
+    header(shell, 0);
+    const nav = shell.querySelector('nav');
+    const main = shell.querySelector('.lf-bd');
+    const foot = footer(shell);
+    button(foot, '일기 보기', () => nav.children[4].click(), ic('book'));
+    button(foot, '인생 목표', () => nav.children[2].click(), ic('goal'));
+    if (main.dataset.tab !== 'me') return;
+    const hero = document.createElement('div');
+    hero.className = 'lf-hero';
+    hero.innerHTML = '<div class="orbit"></div><div class="lf-caption"><small></small><strong></strong><span></span></div>';
+    const [level,name,detail] = hero.lastChild.children;
+    level.textContent = $('life-pill')?.querySelector('.explore-name b')?.textContent || 'Lv.1';
+    name.textContent = person?.displayName || '나';
+    detail.textContent = person ? [person.age + '세', person.districtShort || person.region, person.occupation].filter(Boolean).join('   |   ') : '';
+    main.before(hero);
+    actor(hero,person);
+  }
+
+  let currentJob = 0;
+  function jobs(body, items, done, won) {
+    const cards = [...body.children];
+    if (!cards.length) return;
+    const rail = document.createElement('div');
+    rail.className = 'job-list';
+    body.prepend(rail);
+    const types = ['taxi','delivery','bus'];
+    const names = ['택시','배달','버스'];
+    const choose = i => {
+      currentJob = i;
+      setActive(rail, rail.children[i]);
+      cards.forEach((c,j) => { c.hidden = i !== j; });
+    };
+    cards.forEach((card,i) => {
+      const [id,label] = items[i];
+      const title = label.replace(/^[^\p{L}\d]+/u, '');
+      const b = button(rail, '', () => choose(i), ic(['car','box','bus'][i]));
+      const status = `완료 ${done[id] || 0}회`;
+      b.insertAdjacentHTML('beforeend','<span><b></b><small></small></span><em></em>');
+      b.querySelector('b').textContent = title;
+      b.querySelector('small').textContent = status;
+      b.lastChild.textContent = names[i] || title;
+      card.querySelector('b').textContent = title;
+      const kicker = document.createElement('div');
+      kicker.className = 'job-kind';
+      kicker.innerHTML = ic('work',17) + '<span>직업 퀘스트</span>';
+      kicker.append(' / ' + status);
+      card.prepend(kicker);
+      if (types[i]) {
+        const image = new Image();
+        image.src = new URL('job-' + types[i] + '.webp', import.meta.url);
+        image.alt = '';
+        card.querySelector('.qbtn-row').before(image);
+      }
+      const wallet = document.createElement('span');
+      wallet.className = 'wallet';
+      wallet.textContent = won.toLocaleString() + '원';
+      card.querySelector('.qbtn-row').prepend(wallet);
+    });
+    choose(Math.min(currentJob, cards.length - 1));
+  }
+
+  function settings(root, snap) {
+    const shell = root.querySelector('.ui-card');
+    const panel = shell.querySelector('[data-p=set]');
+    let rail = panel.querySelector('.settings-rail');
+    if (!rail) {
+      rail = document.createElement('div');
+      rail.className = 'settings-rail';
+      panel.prepend(rail);
+      const sections = [...panel.querySelectorAll('section')];
+      sections.forEach((section,i) => {
+        const b = button(rail,section.querySelector('h3').textContent, () => {
+          setActive(rail,b);
+          for (const other of sections) other.hidden = section !== other;
+          panel.scrollTop = 0;
+        },ic(['monitor','settings','pad','map'][i]));
+      });
+      sections[1].querySelector('h3').insertAdjacentHTML('afterend','<canvas class="scene-preview"></canvas>');
+      rail.children[1].click();
+      const foot = footer(shell);
+      foot.append(panel.querySelector('[data-a=reset]'));
+      button(foot, '게임으로', () => shell.querySelector('.ui-x').click());
+    }
+    const preview = panel.querySelector('canvas');
+    const world = snap();
+    preview.width = Math.min(world.width, 1440);
+    preview.height = Math.round(preview.width * world.height / world.width);
+    preview.getContext('2d').drawImage(world,0,0,preview.width,preview.height);
+  }
+
+  function friends(root, person, find, choose) {
+    const shell = root.querySelector('.npc-shell');
+    const pick = $('ni-pick'), tabs = shell.querySelector('.npc-switch');
+    if (!shell.querySelector('.world-head')) {
+      header(shell,1);
+      const rail = document.createElement('div');
+      rail.className = 'people-rail';
+      shell.append(rail);
+      const [chat,town] = tabs.children;
+      const people = button(tabs,'주변 시민', () => switchTo('people',people));
+      town.before(people);
+      const switchTo = (key,b) => {
+        shell.dataset.view = key;
+        setActive(tabs,b);
+        shell.querySelector('.npc-body').scrollTop = 0;
+      };
+      chat.onclick = () => switchTo('chat',chat);
+      town.onclick = () => switchTo('town',town);
+      shell.querySelector('.npc-body').onscroll = null;
+      const foot = footer(shell);
+      const layout = () => {
+        const table = root.classList.contains('at-table');
+        (table ? shell.querySelector('.npc-hdr-r') : shell.querySelector('.world-head')).append($('ni-close'));
+        (table ? shell.querySelector('.npc-pane .npc-bar') : foot).insertBefore($('ni-live'), table ? null : foot.querySelector('button:last-child'));
+      };
+      new MutationObserver(layout).observe(root,{ attributeFilter:['class'] });
+      button(foot,'시민 정보', () => {
+        town.click();
+        $('ni-bio').scrollIntoView({ block:'start' });
+      },ic('people'));
+      layout();
+    }
+
+    tabs.firstElementChild.click();
+    const rail = shell.querySelector('.people-rail');
+    rail.replaceChildren();
+    const list = [person];
+    for (const o of pick.options) {
+      if (o.value === person.uuid || o.value === '@all') continue;
+      const n = find(o.value);
+      if (n) list.push(n);
+      if (list.length >= 4) break;
+    }
+    for (const n of list) {
+      const b = button(rail,'', () => choose(n));
+      b.innerHTML = '<i translate="no"></i><span><b></b><small></small></span>';
+      // The initial stays one letter: in English the romanized name's first letter.
+      b.firstChild.textContent = (window.__i18n?.person?.(n.displayName) || n.displayName).slice(0,1);
+      b.querySelector('b').textContent = n.displayName;
+      b.querySelector('small').textContent = n.districtShort || n.region || '';
+      b.setAttribute('aria-pressed',String(n === person));
+    }
+    const hero = shell.querySelector('.npc-hdr');
+    hero.querySelector('canvas')?.remove();
+    const first = rail.firstChild;
+    actor(hero,person).then(async () => {
+      for (let i = 0; i < list.length; i++) {
+        if (rail.firstChild !== first || !root.classList.contains('open')) return;
+        await actor(rail.children[i].firstChild, list[i], true);
+      }
+    });
+  }
+
+  function mapTools(shell, action) {
+    const bar = document.createElement('div');
+    bar.className = 'map-tools';
+    for (const [step, title] of [[0,'내 위치'],[1,'확대'],[-1,'축소']]) {
+      const b = button(bar,step ? (step > 0 ? '+' : '−') : '',e => {
+        e.stopPropagation();
+        action(step);
+      },step ? '' : ic('pin'));
+      b.title = title;
+      b.setAttribute('aria-label',title);
+    }
+    shell.append(bar);
+  }
+
+  const pos = () => game.st.mode === 'drive' ? game.st.car.pos : game.st.pos;
+  let zoom = 1;
+  function centerMap(step = 0) {
+    const canvas = $('bigc'), view = canvas.parentElement;
+    const {x,z} = pos();
+    const point = game.map.mapPoint(x,z);
+    const cx = step ? (view.scrollLeft + view.clientWidth/2) / canvas.clientWidth : point[0];
+    const cy = step ? (view.scrollTop + view.clientHeight/2) / canvas.clientHeight : point[1];
+    zoom = step ? Math.max(.25, Math.min(4, zoom * 1.4 ** step)) : 1;
+    const scale = Math.max(view.clientWidth / canvas.width, view.clientHeight / canvas.height, .9) * zoom;
+    canvas.style.width = Math.round(scale * canvas.width) + 'px';
+    view.scrollLeft = cx * canvas.clientWidth - view.clientWidth/2;
+    view.scrollTop = cy * canvas.clientHeight - view.clientHeight/2;
+  }
+  function markPlace(x,z) {
+    if (!game.map.bigOpen) return;
+    const canvas = $('bigc'), view = canvas.parentElement;
+    const [px,pz] = game.map.mapPoint(x,z);
+    const marker = document.createElement('span');
+    marker.className = 'place-marker';
+    marker.innerHTML = ic('pin',22);
+    const left = px * canvas.clientWidth + canvas.offsetLeft, top = pz * canvas.clientHeight + canvas.offsetTop;
+    marker.style.left = left + 'px';
+    marker.style.top = top + 'px';
+    view.append(marker);
+    view.scrollLeft = left - view.clientWidth * .5;
+    view.scrollTop = top - view.clientHeight * .43;
+    $('ui-place').addEventListener('close', () => marker.remove(), {once:true});
+  }
+
+  function mapScreen() {
+    const shell = $('bigmap').querySelector('.map-panel');
+    if (shell.classList.contains('world')) {
+      $('map-chips').hidden = true;
+      shell.querySelector('.map-shortcuts').setAttribute('aria-expanded','false');
+      return;
+    }
+    header(shell,5);
+    mapTools(shell,centerMap);
+    const bar = $('map-search-bar'), chips = $('map-chips');
+    const show = on => {
+      chips.hidden = !on;
+      shortcuts.setAttribute('aria-expanded',String(on));
+    };
+    const shortcuts = button(bar,'주요 명소', () => show(chips.hidden),ic('pin',16));
+    shortcuts.className = 'map-shortcuts';
+    show(false);
+    $('map-inp').addEventListener('input', () => show(true));
+    chips.addEventListener('click', () => show(false));
+    const canvas = $('bigc'), view = canvas.parentElement;
+    let start, moved;
+    canvas.addEventListener('pointerdown', e => {
+      show(false);
+      moved = false;
+      if (e.pointerType !== 'mouse') return;
+      start = { x:e.clientX, y:e.clientY, left:view.scrollLeft, top:view.scrollTop };
+      canvas.setPointerCapture(e.pointerId);
+    });
+    canvas.addEventListener('pointermove', e => {
+      if (!start) return;
+      const dx = e.clientX - start.x, dy = e.clientY - start.y;
+      if (Math.hypot(dx,dy) > 4) moved = true;
+      if (moved) {
+        view.scrollLeft = start.left - dx;
+        view.scrollTop = start.top - dy;
+      }
+    });
+    canvas.addEventListener('lostpointercapture', () => { start = null; });
+    canvas.addEventListener('click', e => { if (moved) e.preventDefault(); },true);
+    new ResizeObserver(() => { if (game.map.bigOpen) centerMap(); }).observe(view);
+  }
+
+  let focus, item, scale = 1;
+  function search(row, index) {
+    const shell = $('sw-srch').querySelector('.sw-card');
+    if (!shell.classList.contains('world')) {
+      header(shell,3);
+      const pane = document.createElement('div');
+      pane.className = 'results';
+      pane.append(...[...shell.children].slice(1));
+      shell.append(pane);
+      const canvas = document.createElement('canvas');
+      canvas.className = 'atlas';
+      shell.append(canvas);
+      const pin = button(shell, '', () => {}, ic('pin',18));
+      pin.className = 'atlas-pin';
+      pin.append(document.createElement('span'));
+      mapTools(shell,step => {
+        if (!step) focus = null;
+        scale = step ? Math.max(.6, Math.min(3, scale * 1.35 ** step)) : 1;
+        draw();
+      });
+      new ResizeObserver(() => { if (canvas.clientWidth) draw(); }).observe(canvas);
+    }
+    item = index;
+    focus = row;
+    draw();
+
+    function draw() {
+      const canvas = shell.querySelector('.atlas'), pin = shell.querySelector('.atlas-pin');
+      const me = pos(), x = focus?.[3] ?? me.x, z = focus?.[4] ?? me.z;
+      const {cv,b,s} = game.map.atlas(x,z);
+      const w = canvas.width = canvas.clientWidth, h = canvas.height = canvas.clientHeight;
+      const g = canvas.getContext('2d');
+      const tx = w * (w > 760 || h <= 540 ? .65 : .5), ty = h <= 540 ? h*.55 : w > 760 ? h*.49 : 175 + h*.155;
+      const k = Math.max(w / cv.width,h / cv.height,1) * scale;
+      const left = tx - (x-b.x0)*s*k, top = ty - (z-b.z0)*s*k;
+      g.fillStyle = '#192b3f';
+      g.fillRect(0,0,w,h);
+      g.drawImage(cv,left,top,cv.width*k,cv.height*k);
+      const mx = tx + (me.x-x)*s*k, my = ty + (me.z-z)*s*k;
+      g.strokeStyle = '#ffdb7d';
+      g.lineWidth = 2;
+      g.setLineDash([5,5]);
+      g.beginPath(); g.moveTo(mx,my); g.lineTo(tx,ty); g.stroke();
+      g.setLineDash([]);
+      g.beginPath(); g.arc(mx,my,10,0,Math.PI*2);
+      g.fillStyle = '#549aff'; g.fill(); g.strokeStyle = 'white'; g.stroke();
+      pin.lastChild.textContent = focus?.[0] || '내 위치';
+      pin.style.left = tx + 'px'; pin.style.top = ty + 'px';
+      pin.onclick = e => {
+        e.stopPropagation();
+        if (focus) $('sw-list').querySelector(`[data-i="${item}"]`)?.click();
+      };
+    }
+  }
+  return { header, life, friends, jobs, settings, mapScreen, centerMap, markPlace, search };
+}

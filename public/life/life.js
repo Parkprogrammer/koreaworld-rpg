@@ -6,16 +6,16 @@
 //   창(집 꾸미기, 목표, 능력, 일기)은 처음 열 때 life-ui.js 로 받는다. 시작 때는 욕구 시계와 기분 알약만 돈다.
 //   API: window.__game.life = { open(tab), close, toggle, state, act(fx, detail), mood() }
 // 문구, 수치, 가구 목록: public/data/life.json (놀이용 설계값)
-const D = globalThis.document, U = p => new URL(p, D.baseURI).href, $ = id => D.getElementById(id);
-const { max, min, round, floor, hypot, sqrt, random } = Math;
+import { loadRoom } from '../ui/room-transition.js';
+const D = globalThis.document, U = p => new URL(p, D.baseURI).href;
+const { max, min, round, floor, hypot, sqrt } = Math;
 const cl = (v, a = 0, b = 100) => max(a, min(b, v));
-const esc = s => String(s ?? '').replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
 const fill = (s, v) => String(s).replace(/\{(\w+)\}/g, (_, k) => v[k] ?? '');
 const KEY = 'seoulworld-rpg.life.v1', PKEY = 'seoulworld-rpg.phone.v1', UKEY = 'seoulworld.ui.v1';
 const ldJ = (k, fb) => { try { return JSON.parse(localStorage.getItem(k)) ?? fb; } catch { return fb; } };
 const kstDay = () => new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10);
 const kstClock = () => { const h = window.__game?.clockH?.(), m = Math.floor(h * 60) % 1440; return h >= 0 ? String(m / 60 | 0).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0') : new Date(Date.now() + 9 * 36e5).toISOString().slice(11, 16); }; // 일기 시각 = 게임 시계
-const PILL_CSS = "#life-pill { position: fixed; left: 12px; bottom: 132px; z-index: 31; display: flex; align-items: flex-end; gap: 3px; padding: 5px 9px 6px 6px; border: 0; border-radius: 99px; background: #111827cc; box-shadow: 0 4px 14px #0004; cursor: pointer; backdrop-filter: blur(6px); } #life-pill:hover { background: #1f2937ee; } #life-pill .lp-m { font-size: 20px; line-height: 22px; margin-right: 3px; } #life-pill i { width: 5px; height: 20px; border-radius: 3px; background: linear-gradient(to top, var(--c) var(--v), #ffffff26 var(--v)); } body.photo-mode #life-pill { display: none; } body.mb-touch #life-pill { left: 8px; bottom: auto; top: calc(env(safe-area-inset-top, 0px) + 104px); padding: 4px 7px 5px 5px; }";
+const PILL_CSS = ".life-meters{display:contents}#life-pill { position: fixed; left: 12px; bottom: 132px; z-index: 31; display: flex; align-items: flex-end; gap: 3px; padding: 5px 9px 6px 6px; border: 0; border-radius: 99px; background: #111827cc; box-shadow: 0 4px 14px #0004; cursor: pointer; backdrop-filter: blur(6px); } #life-pill:hover { background: #1f2937ee; } #life-pill .lp-m { font-size: 20px; line-height: 22px; margin-right: 3px; } #life-pill i { width: 5px; height: 20px; border-radius: 3px; background: linear-gradient(to top, var(--c) var(--v), #ffffff26 var(--v)); } body.photo-mode #life-pill { display: none; } body.mb-touch #life-pill { left: 8px; bottom: auto; top: calc(env(safe-area-inset-top, 0px) + 104px); padding: 4px 7px 5px 5px; } body.mb-touch:has(#toast[style*='opacity: 1']) #life-pill { visibility: hidden; }";
 export const shade = (hex, f) => { const n = parseInt(hex.slice(1), 16), c = s => cl(round(((n >> s) & 255) * f), 0, 255); return `rgb(${c(16)},${c(8)},${c(0)})`; };
 
 /** 부분 저장(예: 몸 전환 시 시드, 구버전 저장)에서 누락된 중첩 필드를 기본값으로 안전하게 채운다 */
@@ -48,7 +48,6 @@ export async function createLife({ G = window.__game, toast = t => G?.toast?.(t)
   const has = p => sv.perk.includes(p);
   const Q = () => G.ensureQuests?.().catch(() => null);
   const addWon = async w => { const q = await Q(); return q?.addWon ? q.addWon(w) : true; };
-  const wonNow = async () => (await Q())?.state?.won ?? 0;
   const home = () => ldJ(PKEY, {})?.home || null;
   const contacts = () => ldJ(PKEY, {})?.ct || [];
   const homeD = () => { const h = home(); return h && st?.pos ? hypot(h.x - st.pos.x, h.z - st.pos.z) : Infinity; };
@@ -63,7 +62,9 @@ export async function createLife({ G = window.__game, toast = t => G?.toast?.(t)
   const mls = () => { const now = Date.now(); return Object.entries(sv.ml).filter(([k, t]) => { if (t <= now || !J.moodlets[k]) { delete sv.ml[k]; return false; } return true; }); };
   const moodScore = () => {
     const v = NEED.map(k => sv.n[k]), avg = v.reduce((a, b) => a + b, 0) / v.length;
-    return round(cl(0.6 * avg + 0.4 * min(...v) + mls().reduce((a, [k]) => a + J.moodlets[k][2], 0) + (has('sunny') ? 10 : 0), -50, 120));
+    // 19차 비평: 재미, 친구가 0인데 '그저 그래요', 대화 세 번에 111점. 100이 끝이고, 15 아래 욕구가 하나라도 있으면 '지쳤어요'(39) 아래
+    const s = round(cl(0.6 * avg + 0.4 * min(...v) + mls().reduce((a, [k]) => a + J.moodlets[k][2], 0) + (has('sunny') ? 10 : 0), -50, 100));
+    return min(...v) < 15 ? min(s, 39) : s;
   };
   const moodOf = s => J.moods.find(m => s >= m[0]);
 
@@ -97,7 +98,7 @@ export async function createLife({ G = window.__game, toast = t => G?.toast?.(t)
     if (fx === 'possess') { if (d.need) for (const k of NEED) if (d.need[k] != null) sv.n[k] = cl(d.need[k]); if (d.t) log(d.t); save(); pill(); refresh(); return; }
     const a = J.acts[fx]; if (!a) return;
     const [need, ml, sk, xp] = a;
-    addNeeds(need); if (ml) addMl(ml); gainSk(sk, xp);
+    addNeeds(d.w > 0 && d.w < 1 ? Object.fromEntries(Object.entries(need).map(([k, v]) => [k, v * d.w])) : need); if (ml && !(d.w < 1)) addMl(ml); gainSk(sk, xp);
     if (fx === 'eat' && d.k && !sv.cnt.eatK.includes(d.k)) sv.cnt.eatK.push(d.k);
     // 이 몸이 원래 알던 사람(친구, 동료, 이웃: 연락처의 r)은 '처음 이야기'가 아니다
     if (fx === 'talk' && d.u) { if (!sv.cnt.talkU.includes(d.u)) { sv.cnt.talkU.push(d.u); if (!String(d.u).includes(':fam:') && !contacts().some(c => c.u === d.u && c.r)) { addMl('newfriend'); if (d.n) log(`🤝 ${d.n} 님과 처음 이야기했어요`); } } }
@@ -120,18 +121,20 @@ export async function createLife({ G = window.__game, toast = t => G?.toast?.(t)
     for (const [k, , , sec, , hr] of J.needs) {
       const f = (RATE[k]?.(has) ?? 1) * (moving && (k === 'ene' || k === 'hyg') ? 1.3 : 1);
       if (!Number.isFinite(sh) || !hr) { sv.n[k] = cl(sv.n[k] - 100 / sec * f); continue; }
-      sv.n[k] = cl(sv.n[k] + (k === 'ene' && slp ? 100 / 7 : k === 'ene' && rest ? 4 : -100 / hr * f * (slp ? (k === 'hun' ? .4 : k === 'ene' ? 0 : .3) : 1)) * gh);
+      // 19차 비평: 저녁 내내 집에서 쉬는데 재미가 0에 머물렀다. 집에서 쉬는 칸에는 TV, 가족과 지내며 재미가 조금 차고 친구 욕구는 절반만 준다 (단순화)
+      sv.n[k] = cl(sv.n[k] + (k === 'ene' && slp ? 100 / 7 : k === 'ene' && rest ? 4 : k === 'fun' && rest ? 3 : -100 / hr * f * (slp ? (k === 'hun' ? .4 : k === 'ene' ? 0 : .3) : rest && k === 'soc' ? .5 : 1)) * gh);
     }
     if (st.mode === 'fly') { sv.n.fun = cl(sv.n.fun + 0.15); if (!sv.ml.sky) addMl('sky'); }
     else if (st.mode === 'drive') { sv.n.fun = cl(sv.n.fun + 0.05); if (!sv.ml.drive) addMl('drive'); }
     if (typeof st.seat === 'function') sv.n.ene = cl(sv.n.ene + 0.3);
     if (here) { sv.n.ene = cl(sv.n.ene + 0.05); if ((sv.dec || 0) >= 40) addMl('cozy'); }
     if (weather?.mode === 'rain' && st.mode === 'walk' && !here && !G.interact?.open) addMl('rain');
-    for (const [k, i, , , tip] of J.needs) if (sv.n[k] < 20 && !(lastWarn[k] > performance.now() - 18e4)) { lastWarn[k] = performance.now(); toast(fill(T.lowWarn, { i, t: tip })); }
+    // 18차 비평: 빨리 감기(배속 + 일정 따라가기)에서는 욕구가 60배로 줄어 3분마다 배고픔, 졸림 알림이 쌓였다. 그동안은 알리지 않는다 (일정이 먹고 쉰다)
+    if (!globalThis.__ffQuiet) for (const [k, i, , , tip] of J.needs) if (sv.n[k] < 20 && !(lastWarn[k] > performance.now() - 18e4)) { lastWarn[k] = performance.now(); toast(fill(T.lowWarn, { i, t: tip })); }
     const s = moodScore(), m = moodOf(s);
     if ((hpT += 1) >= 60) { hpT = 0; sv.hp += s >= 80 ? 3 : s >= 60 ? 2 : s >= 40 ? 1 : 0; }
     // 기분 알림은 기분이 나빠질 때만 (지쳤어요 이하, 나머지는 알약에만)
-    if (lastMood && m[0] < lastMood[0] && m[0] < 40 && performance.now() - moodT > 6e4) { moodT = performance.now(); toast(`${m[1]} ${fill(T.moodUp, { m: m[2] })}`); }
+    if (lastMood && m[0] < lastMood[0] && m[0] < 40 && performance.now() - moodT > 6e4 && !globalThis.__ffQuiet) { moodT = performance.now(); toast(`${m[1]} ${fill(T.moodUp, { m: m[2] })}`); }
     lastMood = m;
     if ((gT -= 1) <= 0) { gT = 20; refreshGu(); checkGoal(); }
     if ((saveT -= 1) <= 0) { saveT = 10; save(); }
@@ -142,11 +145,14 @@ export async function createLife({ G = window.__game, toast = t => G?.toast?.(t)
   D.head.appendChild(Object.assign(D.createElement('style'), { textContent: PILL_CSS }));
   const pillEl = D.createElement('button'); pillEl.type = 'button'; pillEl.id = 'life-pill'; pillEl.title = `${T.pill} (Shift+J)`;
   pillEl.onclick = () => toggle(); D.body.appendChild(pillEl);
+  const meters = D.createElement('span');
+  meters.className = 'life-meters';
+  pillEl.appendChild(meters);
   let pillH = '';
   function pill() {
     const m = moodOf(moodScore());
     const h = `<span class=lp-m>${m[1]}</span>` + J.needs.map(([k, i]) => `<i title="${i}" style="--v:${sv.n[k].toFixed(0)}%;--c:${sv.n[k] < 20 ? '#ef4444' : sv.n[k] < 45 ? '#f59e0b' : '#22c55e'}"></i>`).join('');
-    if (h !== pillH) pillEl.innerHTML = pillH = h; // 바뀔 때만 DOM을 건드린다
+    if (h !== pillH) meters.innerHTML = pillH = h; // 바뀔 때만 DOM을 건드린다
   }
   pill();
 
@@ -169,7 +175,8 @@ export async function createLife({ G = window.__game, toast = t => G?.toast?.(t)
   // 폰 앱
   const app = { id: 'life', e: '🙂', l: '생활', c: '#db2777', render: ui => {
     const s = moodScore(), m = moodOf(s), a = J.asp.find(x => x[0] === sv.asp), op = t => () => { ui.close?.(); show(t); };
-    return ui.card(`${m[1]} ${m[2]}`, ui.m(J.needs.map(([k, i, l]) => `${i} ${l} ${sv.n[k].toFixed(0)}`).join(', ')))
+    return ui.card(`${m[1]} ${m[2]}`, '') + ui.card('', J.needs.map(([k, i, l]) =>
+      `<label class=need><span>${i} ${l}</span><meter min="0" max="100" value="${sv.n[k]}"></meter><b>${sv.n[k].toFixed(0)}</b></label>`).join(''))
       + (a ? ui.card(`${a[1]} ${a[2]}`, ui.m(fill(T.stage, { k: min(sv.ast + 1, a[5].length), c: metric(a[4]), g: a[5][min(sv.ast, a[5].length - 1)] }))) : '')
       + ui.btn('🙂 나의 생활 열기', op('me'), 'g') + ui.btn('🏡 우리 집 꾸미기', op('home'), 'k') + ui.btn('🌟 인생 목표', op('goal'), 'k') + ui.note(`💖 ${round(sv.hp)}. 컴퓨터에서는 Shift+J 로도 엽니다.`);
   } };
@@ -179,15 +186,30 @@ export async function createLife({ G = window.__game, toast = t => G?.toast?.(t)
   // 집 가구 한 번 쓰기 (public/home 3D 실내): [동사, 욕구 변화, 기분 효과, 능력, 경험치]
   function apply(u, t) { const [verb, need, ml, sk, xp] = u; addNeeds(need); if (ml) addMl(ml); gainSk(sk, xp); log(t || verb); save(); pill(); checkGoal(); refresh(); }
   // 우리 집 3D 실내: 계약한 집 건물 가까이(30m)에서 E로 들어간다. 모듈은 처음 들어갈 때 받는다
-  let homeP = null;
+  let homeP = null, retryHome = '';
   G.enterHome = async () => {
     const h = home(); if (!h) { toast(T.homeNone); return false; }
-    if (hypot(h.x - st.pos.x, h.z - st.pos.z) > 30) { await G.teleport?.(h.x, h.z); await new Promise(r => setTimeout(r, 1500)); }
-    return (homeP ||= import(U('home/home.js')).then(m => m.createHome(G)).catch(e => { homeP = null; throw e; })).then(m => m.enter());
+    if (G.home?.active) return true;
+    try {
+      return await loadRoom('home', '우리 집', async () => {
+        if (hypot(h.x - st.pos.x, h.z - st.pos.z) > 30) {
+          await G.teleport?.(h.x, h.z);
+          await new Promise(r => setTimeout(r, 1500));
+        }
+        const room = await (homeP ||= import(U('home/home.js') + retryHome).then(m => m.createHome(G)));
+        return room.enter({ loading: true });
+      });
+    } catch (error) {
+      homeP = null;
+      retryHome = '?retry=' + Date.now();
+      toast('집에 들어갈 수 없어요. 다시 시도해 주세요.');
+      console.warn('[home]', error);
+      return false;
+    }
   };
   G.ensureInteract?.().then(ci => ci?.register?.({ near(x, z, out) {
     const h = home(); if (!h || G.home?.active || st.mode !== 'walk') return;
     const d = hypot(h.x - x, h.z - z); if (d < 30) out.push({ kind: 'home', d, r: 30, low: 1, icon: '🏠', label: T.homeIn, run: () => G.enterHome() });
   } }), () => {});
-  return (G.life = { open: show, close, toggle, act, apply, enterHome: () => G.enterHome(), state: sv, save, mood: () => ({ score: moodScore(), label: moodOf(moodScore())[2] }), get isOpen() { return !!ui?.isOpen; } });
+  return (G.life = { open: show, close, toggle, act, apply, enterHome: () => G.enterHome(), state: sv, save, mood: () => ({ score: moodScore(), label: (t => window.__i18n?.on ? window.__i18n.tr(t) : t)(moodOf(moodScore())[2]) }), get isOpen() { return !!ui?.isOpen; } });
 }

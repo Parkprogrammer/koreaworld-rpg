@@ -50,11 +50,11 @@
   },
   "digitalTwin": {
     "measured": {
-      "buildings": 660523,
+      "buildings": 660589,
       "roads": 193158,
-      "heightSurveyedSharePct": 86.22,
-      "heightEstimatedCount": 91040,
-      "landmarksRegistered": 1456,
+      "heightSurveyedSharePct": 86.21,
+      "heightEstimatedCount": 91106,
+      "landmarksRegistered": 1472,
       "publicDataSourcesCount": 18,
       "validationGroups": [
         "생활인구: 시민 시뮬레이션 vs 서울 생활인구",

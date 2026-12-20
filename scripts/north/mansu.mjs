@@ -2,6 +2,7 @@
 // stairs follow the mapped polygons. Sculpture depth and rear walls are estimates.
 import { TEX, PI, TAU, sin, cos, max, min, abs, tint, add } from './model-kit.mjs';
 import { figure, burnish } from './bronze.mjs';
+import { groupEnd } from './mansu-groups.mjs';
 const sides=[-1,1];
 const silver=0xdddcd6, concrete=0xbfbdb9, shade=0x817e7a, ivory=0xf1eee7, edge=0xd0cdc4;
 const lawn=0x79814a, stone=0xaba9a5, hedge=0x46542d;
@@ -145,34 +146,79 @@ function places(m) {
     }
   }
 }
-function plinth(m) {
-  m.box(0,0,36.4,31.75,.095,1.016,silver,TEX.stone,3.04,1.12);
-  m.box(0,0,36.485,31.84,1.015,1.159,ivory);
-  m.rect(0,0,36.4,31.75,1.158);
-  m.box(0,0,32.219,27.84,1.171,1.233,0x68743d);
+// The narrow flower bed is near the centre of the coping in the 2018
+// view. Clusters and two ribboned stands suggest a quiet visiting day.
+function flowers(m){
+  const palette=[0xdb4251,0xf8eada,0xc92e39,0xe56687,0xb1406c,0xf0b8c5,0xffe9b3];
+  let seed=201803;
+  const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+  const blossom=(u,y,v,r,c)=>{
+    for(let i=0;i<5;i++){
+      const a=TAU*i/5,b=a+.69;
+      const outer=t=>[u+r*cos(t),y+r*.79*sin(t),v-r*.64*sin(t)];
+      m.tri([u,y-.048,v-.045],outer(a-.175),outer(b+.186),tint(c,.87+random()*.22));
+    }
+  };
+  m.box(0,15.18,9.14,.986,1.144,1.234,0xbcbdb0);
+  for(let j=0;j<29;j++){
+    const u=(j-14)*.303,v=15.179+random()*.341,y=1.289+random()*.123;
+    const c=palette[Math.floor(random()*palette.length)];
+    m.ring(u,v,.21,.34,1.23,.157,.213,y,0x335242,5,0x486b40);
+    if(!m.near){m.box(u,v,.28,.39,y,y+.098,c);continue;}
+    for(let k=0;k<6;k++){
+      const a=k*TAU/6,x=u+.23*cos(a),z=v+.306*sin(a);
+      m.tri([u-.06,y-.093,v],[u+.055,y-.093,v],[x,y+.16+random()*.065,z],k%2?0x517b3c:0x365a33);
+      blossom(x,y+.083+random()*.05,z,.125,k%3?c:palette[(j+k)%7]);
+    }
+    blossom(u,y+.159,v,.159,0xffece4);
+  }
+  if(!m.near)return;
   for(const s of sides){
-    const x=s*6.883;
-    m.box(x,-3.485,13.588,13.15,1.238,1.487,silver,TEX.stone,3.33,1.9);
-    m.box(x,-3.485,12.98,12.61,1.479,2.957,ivory,TEX.stone,3.27,1.42);
-    m.box(x,-3.485,12.677,12.33,2.958,3.15,silver);
-    m.box(x,-3.485,9.868,9.431,3.15,3.91,0x9b5138,TEX.stone,2.747,2.77,0x904635);
-    m.rect(x,-3.485,13.57,13.16,3.91);
-    if(m.near) {
-      // Floral tributes arranged along the foot of each pedestal.
-      for(let j=0;j<17;j++) {
-        const u=x+(j-8)*.715,v=12.916-.359*sin(j*3.9+s);
-        m.ring(u,v,.29,.515,1.244,.449,.468,1.462,0x315438,6);
-        m.ring(u,v+.152,.44,.391,1.45,.267,.238,1.707,
-          [0xcd4146,0xf3d5bb,0xb63248,0xf2ead9,0xd57986][j%5],6);
-      }
+    const x=s*7.54,z=16.305;
+    for(const k of [-1,0,1])m.beam([x+k*.327,.084,z+(k?.22:-.31)],[x,1.16,z],.044,0x796143);
+    m.rect(x,z,.662,.55,1.434);
+    for(let i=0;i<18;i++){
+      const a=i*TAU/18,p=[x+.393*cos(a),.906+.452*sin(a),z+.016*cos(a)];
+      m.tri([x-.144,.922,z-.08],[x+.151,.914,z-.078],
+        [x+.57*cos(a),.912+.603*sin(a),z-.017],i%2?0x345130:0x507638);
+      blossom(...p,.158,i%4?0xce2836:0xf0c363);
+    }
+    for(const k of sides)m.face([x+k*.064,1.412,z+.054],[x+k*.213,1.37,z+.054],
+      [x+k*.316,.309,z+.237],[x+k*.16,.358,z+.246],k>0?0xe6b966:0xb21f34);
+    blossom(x,1.003,z+.213,.207,0xee5934);
+  }
+}
+function plinth(m) {
+  m.box(0,0,36.4,31.75,.081,1.052,silver,TEX.stone,2.47,1.12);
+  m.box(0,0,36.485,31.84,1.03,1.159,ivory);
+  m.rect(0,0,36.4,31.75,1.158);
+  m.box(0,0,32.219,27.84,1.151,1.203,0xd0cbc0);
+  if(m.near){
+    for(let i=-7;i<=7;i++){
+      const x=36.4*i/15;
+      m.face([x-1.196,.095,15.907],[x+1.196,.095,15.907],[x+1.196,1.032,15.907],
+        [x-1.196,1.032,15.907],tint(ivory,1-.018*(i*i%3)));
     }
   }
+  for(const s of sides){
+    const x=s*6.883;
+    m.box(x,-3.485,13.588,13.15,1.184,1.487,silver,TEX.stone,3.33,1.9);
+    m.box(x,-3.485,12.98,12.61,1.479,2.957,ivory,TEX.stone,3.27,1.42);
+    m.box(x,-3.485,12.677,12.33,2.958,3.15,silver);
+    m.box(x,-3.485,9.868,9.431,3.15,3.91,0xb8734d,TEX.stone,2.747,2.77,0xa36043);
+    m.rect(x,-3.485,13.57,13.16,3.91);
+    if(m.near){
+      m.box(x,-3.485,9.906,9.483,3.152,3.224,0x7e4838);
+      for(let j=-2;j<=2;j++)m.box(x+j*1.953,1.238,.032,.035,3.258,3.879,0x914d37);
+    }
+  }
+  flowers(m);
 }
 
 // Relief figures occupy both sides and the head of the two flag walls.
 // The arrangement is a reconstruction of the grouped silhouettes, not an
 // identification of individuals. Rows behind the leading figures use less detail.
-const cast=0x545348, gold=0xe0bb73, granite=0x975342;
+const cast=0x545348, gold=0xe0bb73, granite=0x93443f;
 export function relief(m,seed,isFront,scale=1,hero=false,offset=0) {
   let r=seed*9721+983;
   const rnd=()=>((r=Math.imul(r,1664525)+1013904223>>>0)/4294967296);
@@ -249,55 +295,97 @@ function flag(m,side) {
     m.box(0,0,48.97,6.32,2.52,2.719,silver);
     m.box(0,0,47.42,5.91,2.723,3.48,cast);
     m.rect(0,0,48.86,6.19,8.324);
-    const top=t=>10.82+7.44*t+3.176*t*t+1.034*sin(t*3*PI);
-    const p=(t,h,k)=>[side*(t*44.14-22.1+.128*h*t),3.36+(top(t)-3.36)*h,
+    // Discrete setbacks at the shoulders, with a low, curved trailing
+    // edge and a raised narrow end. Keep the steps on both LODs.
+    const line=[[0,9.23],[.197,10.19],[.218,10.36],[.226,11.2],[.347,11.71],
+      [.495,13.81],[.51,15.72],[.613,16.56],[.764,19.13],[.824,19.71],
+      [.83,20.02],[.906,20.26],[.912,20.6],[.987,20.786],[1,21.656]];
+    const top=t=>{
+      const i=line.findIndex(([x])=>x>=t);
+      if(i<1)return line[i===0?0:line.length-1][1];
+      const [u,a]=line[i-1],[v,b]=line[i];
+      return a+(b-a)*(t-u)/(v-u);
+    };
+    const p=(t,h,k)=>[side*(t*44.14-22.1+.66*h*t),3.36+(top(t)-3.36)*h,
       k*(.345+.14*h)+.439*sin(t*8.871)+.057*sin(h*TAU)];
-    const n=m.near?34:13,g=m.near?7:1;
-    for(let i=0;i<n;i++){
-      const u=i/n,v=(i+1)/n;
+    const cuts=line.map(q=>q[0]);
+    if(m.near)for(let i=1;i<34;i++){
+      const t=i/34;
+      if(cuts.every(v=>abs(v-t)>.01))cuts.push(t);
+    }
+    cuts.sort((a,b)=>a-b);
+    const g=m.near?15:1;
+    for(let i=1;i<cuts.length;i++){
+      const u=cuts[i-1],v=cuts[i];
       for(const k of sides)for(let j=0;j<g;j++){
-        const a=j/g,b=(j+1)/g,c=tint(granite,.96+.029*sin(i*12.3+j*3));
+        const a=j/g,b=(j+1)/g,c=tint(granite,.96+.056*sin(i*12.3+j*3+k));
         m.face(p(u,a,k),p(v,a,k),p(v,b,k),p(u,b,k),c);
       }
       m.face(p(u,1,1),p(v,1,1),p(v,1,-1),p(u,1,-1),0x753825);
     }
     for(const u of [0,1]){
       m.face(p(u,0,-1),p(u,0,1),p(u,1,1),p(u,1,-1),granite);
-      m.beam(p(u,0,1),add(p(u,1,1),[side*.134,u*.798,0]),.481,granite);
+      for(const k of sides)
+        m.beam(p(u,0,k),add(p(u,1,k),[side*.134,u*.631,0]),.354,granite);
+    }
+    if(m.near){
+      // Shallow, tapering diagonal ridges cast shadows across the
+      // polished slabs. Follow the undulating face on both sides.
+      for(const [a,b,y,t] of [[.16,.45,7.55,10.74],[.42,.812,9.96,18.45],[.631,.711,8.29,15.45],[.707,.886,8.86,13.57]]){
+        const pt=(j,dy,k)=>add(p(a+(b-a)*j/10,(y+(t-y)*j/10+dy-3.36)/
+          (top(a+(b-a)*j/10)-3.36),k),[0,0,k*.062]);
+        for(let j=0;j<10;j++)for(const k of sides){
+          m.face(pt(j,0,k),pt(j+1,0,k),pt(j+1,(9-j)*.045,k),pt(j,(10-j)*.045,k),0x7c3935);
+        }
+      }
     }
     if(side===1){
-      const y=12.348;
-      m.beam([.05,y-1.51,1],[.05,y+2.104,1],.19,gold,6);
-      m.beam([-1.364,y-1.318,1],[1.401,y+1.059,1],.237,gold,6);
-      m.beam([-.927,y+.944,1],[1.233,y-1.307,1],.169,gold,6);
-      m.beam([.79,y+1.46,1],[1.766,y+.467,1],.46,gold);
-      for(let i=0;i<7;i++){
-        const a=i=>[-1.122+1.106*cos(.81+i*.436),y+.317+.818*sin(.81+i*.436),1];
-        m.beam(a(i),a(i+1),.169,gold,5);
+      const y=12.348,d=.87;
+      const tool=(a,b,w)=>m.beam([a[0]+5.087,a[1]+y,d],[b[0]+5.087,b[1]+y,d],w,gold,6);
+      tool([.05,-1.15],[.05,1.48],.156);
+      tool([-.992,-1.004],[.997,.789],.191);
+      tool([-.825,.853],[.835,-1.059],.154);
+      tool([.578,1.022],[1.265,.311],.386);
+      for(let i=0;i<9;i++){
+        const a=i=>[-.854+.787*cos(.74+i*.327),.243+.682*sin(.74+i*.327)];
+        tool(a(i),a(i+1),.158);
       }
-    } else {
-      const center=[-6.4,12.233,-1.067],circle=i=>[center[0]+2.637*sin(i*TAU/24),center[1]+2.637*cos(i*TAU/24),center[2]];
-      for(let i=0;i<24;i++)m.tri(center,circle(i+1),circle(i),0xe2d8c0);
-      star(m,center[0],center[1],-1.151,2.477,0x914336);
-      for(let i=0;i<25;i++) {
-        const q=i=>[-19.24+1.622*i,15.57-i*.214+.862*sin(i*.33),-.98];
-        const a=q(i),b=q(i+1);
-        m.face(a,b,add(b,[0,.474,0]),add(a,[0,.474,0]),0xd0bf96);
+      // The disc and pale stripe are on the lawn face of the *same*
+      // wall as the gold emblem, hidden from the central approach.
+      const center=[1.57,11.313,-1.22];
+      const circle=i=>[center[0]+2.395*sin(i*TAU/24),center[1]+2.395*cos(i*TAU/24),center[2]];
+      for(let i=0;i<24;i++)m.tri(center,circle(i+1),circle(i),0xe1d7c0);
+      star(m,center[0],center[1],-1.292,2.269,0x914336);
+      const stripe=(t,dz)=>{
+        const a=.067+.66*t,h=.776+.047*t+dz/(top(a)-3.36);
+        return add(p(a,h,-1),[0,0,-.171]);
+      };
+      for(let i=0;i<32;i++){
+        const u=i/32,v=(i+1)/32;
+        for(const [a,b,c] of [[0,.19,0xe4ddcc],[.19,1.59,0x748083],[1.59,1.764,0xbcb298]]){
+          m.face(stripe(u,a),stripe(v,a),stripe(v,b),stripe(u,b),c);
+        }
       }
     }
-    const count=side===1?114:113;
+    // Two leading figures face the stairs. Light and dark clusters
+    // of walkers behind them overlap in depth around a low cast ledge.
+    const count=side===1?112:111;
     for(let i=0;i<(m.near?count:25);i++){
-      const front=i<30||i>=87,outer=i>=59;
-      const row=i<30?0:i<59?1:i<87?2:3;
-      const j=i-[0,30,59,87][row],q=m.near?j/([29,28,27,count-88][row]):i/24;
-      const u=(q-.5)*45.06,v=[2.09,1.076,-1.05,-2.028][row]+.18*sin(i);
-      const off=3.372+(front?0:1.149)+max(0,q-.76)*1.979;
-      const h=(front&&j%9===3?.82:1)+.073*sin(j*12.98);
-      m.frame(u*side,v,(outer?PI:0)+side*(q*.46+.27*sin(i*7.6)),()=>{
-        relief(m,i+(side===1?4:21),front,h,q>.945&&front,off);
+      const front=i<29||i>=86,outer=i>=58;
+      const row=i<29?0:i<58?1:i<86?2:3;
+      const j=i-[0,29,58,86][row],q=m.near?j/([28,28,27,count-87][row]):i/24;
+      const u=-22.304+q*43.1+.33*sin(j*1.21+side);
+      const v=[2.061,1.122,-1.101,-2.011][row]+.214*sin(i*2.616);
+      const lift=max(0,q-.715)*2.574+.19*(1+sin(j*1.32))+.09*cos(j*3.4);
+      const off=3.369+(front?0:1.052)+lift;
+      const h=(front&&j%9===3?.79:1)+.074*sin(j*12.98);
+      if(front)m.box(u*side,v*.955,1.941,1.703,3.169,off+.126,tint(cast,.768+.12*cos(i)));
+      m.frame(u*side,v,(outer?PI:0)-side*(.33+q*.52+.314*sin(i*7.6)),()=>{
+        relief(m,i+(side===1?4:21),front,h,false,off);
       });
     }
   });
+  groupEnd(m,x,side);
 }
 export function mansu(m) {
   places(m);

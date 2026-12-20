@@ -8,6 +8,8 @@ import zlib
 from collections import defaultdict
 import numpy as np
 import shapely as geom
+from paging import encode
+from grounds import green_pads
 from sources import OUT, PUBLIC, LON, LAT, KX, KZ, MACRO, landmarks, country, HERITAGE
 
 DEST = PUBLIC / 'north'
@@ -67,7 +69,7 @@ def pages():
         pages.append([name, *contents])
     group = None
     for g, _, i, kind, x, z in sorted(entries):
-        blob = (OUT / f'{kind}_{x}_{z}.bin').read_bytes()
+        blob = encode(kind, (OUT / f'{kind}_{x}_{z}.bin').read_bytes())
         if g != group or len(data)+len(blob) > target:
             flush()
             group, data, contents = g, bytearray(), []
@@ -93,6 +95,14 @@ def main():
     for site in HERITAGE:
         place = {k: v for k, v in site.items() if k not in ('exclude', 'ways', 'trim')}
         sites.append(dict(place, estimated=True))
+    green_pads(sites)
+    # Local paths for anonymous walkers. Never part of the public directory or traffic graph.
+    walks = json.loads(Path(__file__).with_name('promenades.json').read_text())
+    for p in sites:
+        if p['key'] in walks:
+            p['walks'] = walks.pop(p['key'])
+    if walks:
+        raise ValueError('Unknown pedestrian site: ' + ', '.join(walks))
     cities = [[t['name'], t.get('name:en', ''), lat, lon]
               for lat, lon, tags in db.execute("""SELECT lat,lon,tags FROM features WHERE kind='point'
                         AND json_extract(tags,'$.place')='city' ORDER BY id""")
@@ -104,6 +114,7 @@ def main():
     tiles, groups = pages()
     pack(DEST / 'atlas.bin', dict(country='KP', pages=groups, provinces=json.loads(Path('regions.json').read_text()),
          cities=cities, roads=net['roads'], sites=sites, tiles=tiles,
+         fronts=json.loads((OUT / 'front-cells.json').read_text()),
          places=[['백두산', 'Paektu Mountain', 41.9934043, 128.0783021, 'p'],
                  ['묘향산', 'Mount Myohyang', 40.0189157, 126.3337224, 'p'],
                  ['미래과학자거리', 'Mirae Scientists Street', 38.9953, 125.7335, 'l'],

@@ -1,4 +1,4 @@
-import { createTilePresentation } from '../src/tile-presentation.js';
+import { createTilePresentation, isTilePresented } from '../src/tile-presentation.js';
 import assert from 'node:assert/strict';
 import { Group, Mesh, MeshBasicMaterial, Object3D, PerspectiveCamera, Scene } from 'three';
 import { createShellPool } from '../src/shell-pool.js';
@@ -218,6 +218,7 @@ console.log('[PASS] Shell preparation slices, cancellation, Uint16->Uint32 vs=0 
   assert.equal(masks.size, 0);
   assert.deepEqual(draw(), [0, 1]);
   assert.deepEqual([...masks], [0]);
+  assert.ok(!isTilePresented(undefined) && !isTilePresented(far) && isTilePresented(near));
   assert.ok(!far.group.visible && !farTree.p.hs.size);
   assert.deepEqual(draw(), [1, 2]);
   assert.ok(far.group.visible && farTree.p.hs.has(farTree));
@@ -230,6 +231,7 @@ console.log('[PASS] Shell preparation slices, cancellation, Uint16->Uint32 vs=0 
   assert.deepEqual(draw(), [0, 1]);
   assert.equal(near.group.parent, scene);
   assert.ok(!interim.group.visible);
+  assert.ok(isTilePresented(interim), 'keep decorations mounted on the previous drawn host');
   const last = stage(0, [add('wall', 530000, 3)], interim);
   assert.deepEqual(map.children, [last.group]);
   assert.ok(disposed.has(interim.group));
@@ -239,9 +241,23 @@ console.log('[PASS] Shell preparation slices, cancellation, Uint16->Uint32 vs=0 
   assert.ok(disposed.has(near.group) && last.group.visible);
   visual.evict(last);
 
+  // Paused cameras should not need to redraw the scene to settle uploads.
+  const still = stage(0, [add('wall', 530000, 3)]);
+  assert.ok(!isTilePresented(still));
+  bytes = 0;
+  assert.ok(pool.advance(r, camera));
+  assert.equal(bytes, cap);
+  assert.ok(!isTilePresented(still));
+  bytes = 0;
+  assert.ok(pool.advance(r, camera));
+  assert.ok(bytes > 0 && bytes < cap && isTilePresented(still));
+  assert.equal(pool.pending, 0);
+  visual.evict(still);
+
   // Terrain and its lake transition together. Eviction must free both the
   // waiting generation and the one being drawn, including unuploaded bytes.
   const tile = stage(2, [add('terrain', 3, 3)], null, true);
+  assert.equal(pool.advance(r, camera), false, 'new pages require a first draw');
   draw();
   assert.ok(!tile.lakeMesh.visible && !masks.has(2));
   assert.deepEqual(draw(), [0, 0, 1]);

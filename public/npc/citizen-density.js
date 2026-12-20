@@ -66,6 +66,7 @@ export function tempCrowd(t, h = 12.5) {
 // jump (including rewinding through midnight) still uses the right Korean day.
 let lastDay, wasRest;
 export function isWeekend(d = Date.now()) {
+  const w = globalThis.__game?.weekday; if (Number.isInteger(w)) return w % 6 === 0; // a check pinned the day
   const t = +d, day = Math.floor((t + 9 * 36e5) / 864e5);
   if (lastDay !== day) { wasRest = isRestDay(t); lastDay = day; }
   return wasRest;

@@ -313,7 +313,8 @@ try {
     }
     xwalkers += walkers.length;
     const npc = { active: walkers, crowd: [] }, hit = new Set(), close = new Set(), yielding = new Map();
-    for (let k = 0; k < 900; k++) {
+    // 60 s: a car that yields on its green often meets the red next and only drives on after a full cycle
+    for (let k = 0; k < 1800; k++) {
       traffic.update(1 / 30, st.pos, null, npc);
       for (const w of walkers) {
         if (w.wait) { if (npc.pedGo?.(w.cx, w.cz, w.px * w.d, w.pz * w.d)) w.wait = 0; else continue; }

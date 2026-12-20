@@ -7,10 +7,11 @@
 //   60 m of the market point, at an end that meets a bigger road (class 1 to 4 and lower than the alley, or wider than 8 m), set
 //   back along the alley by the big road's half width + 2.5 m, at most 150 m from the point, at least 3 real shops within 40 m (2 within 50 m if the spot is within 50 m of the point),
 //   up to 3 gates per market 40 m apart, nearest to the market point first. Colours: one of four common schemes by market name (estimate).
-//   Drawing: unit box instances (posts, beam, roof, arch) + name plates from a canvas atlas of the names in range (+2 draw calls within
-//   R). Posts are solid (collider extra). Name plates glow warm at night with the street lamps.
+//   Drawing: posts, beam, roof and arch in the shared street box pool (box-pool.js) + name plates from a canvas atlas of the names in
+//   range (+1 draw call of its own within R). Posts are solid (collider extra). Name plates glow warm at night with the street lamps.
 //   Out of the main bundle (public/props-ext, loaded by sign-extras.js).
 import { isBldg, pip } from './alley-life.js';
+import { boxPool } from './box-pool.js';
 const R = 420, MAXB = 900, MAXT = 64, CELLS = 24, CW = 512, CH = 96;
 export const nameHash = s => { let h = 2166136261; for (const c of String(s)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
 const lin = c => c.map(v => v ** 2.2);
@@ -63,6 +64,7 @@ export function gateSpots(mx, mz, ways) {
 export function createMarketGatesSeoul({ THREE }, scene) {
   const G = () => globalThis.__game, per = new Map(), shopC = new Map(), stats = scene.userData.marketGates = {};
   const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), QR = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), FZ = new THREE.Vector3(0, 0, 1), V = new THREE.Vector3(), S = new THREE.Vector3(), C = new THREE.Color();
+  const BM = new Float32Array(MAXB * 16), BC = new Float32Array(MAXB * 3);
   let MK = [], boxes = null, txt = null, cv = null, tex = null, cells = [], key = '', dead = 0, colls = [], lamp = null;
   fetch(new URL('data/market-gates-seoul.json', document.baseURI)).then(r => r.json()).then(j => { MK = j.m || []; key = ''; }, () => {});
   const toXZ = (lat, lon) => { const o = G()?.manifest?.origin; return o ? [(lon - o.lon) * o.kx, -(lat - o.lat) * o.kz] : null; };
@@ -107,9 +109,7 @@ export function createMarketGatesSeoul({ THREE }, scene) {
     return out;
   }
   function makeMeshes() {
-    const bm = new THREE.MeshLambertMaterial();
-    boxes = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), bm, MAXB); boxes.name = 'market-gates-seoul'; boxes.frustumCulled = false; boxes.castShadow = true;
-    boxes.setColorAt(0, C.set(1, 1, 1));
+    boxes = boxPool(THREE, scene);
     cv = document.createElement('canvas'); cv.width = CW * 2; cv.height = CH * (CELLS / 2);
     tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
     // the atlas cell rides in the plate's z scale (a flat plate has no depth): z scale = 1 + cell index
@@ -151,8 +151,8 @@ export function createMarketGatesSeoul({ THREE }, scene) {
     const box = (q, lx, y, lz, s, col, rl) => {
       if (nb >= MAXB) return;
       Q.setFromAxisAngle(UP, q.yaw); if (rl) Q.multiply(QR.setFromAxisAngle(FZ, rl));
-      boxes.setMatrixAt(nb, M4.compose(V.set(q.x + q.nx * lx + q.ux * lz, y, q.z + q.nz * lx + q.uz * lz), Q, S.set(...s)));
-      boxes.setColorAt(nb++, C.setRGB(...col));
+      M4.compose(V.set(q.x + q.nx * lx + q.ux * lz, y, q.z + q.nz * lx + q.uz * lz), Q, S.set(...s)).toArray(BM, nb * 16);
+      BC.set(col, nb * 3); nb++;
     };
     for (const q of list) {
       const ci = names.indexOf(q.nm);
@@ -177,8 +177,11 @@ export function createMarketGatesSeoul({ THREE }, scene) {
       colls.push(...q.coll);
     }
     if (colls.length) ex.push(...colls);
-    for (const [m, n] of [[boxes, nb], [txt, nt]]) {
+    boxes.set('market-gates', BM, BC, nb);
+    for (const [m, n] of [[txt, nt]]) {
       m.count = n; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true;
+      // drawn only when some of it can be in view: the sphere around this rebuild's instances (same pixels, fewer draw calls when the gates are all behind the camera)
+      if (n) { m.computeBoundingSphere(); m.frustumCulled = true; }
       if (n && !m.parent) scene.add(m); else if (!n && m.parent) m.removeFromParent();
     }
     return !cold;
@@ -200,7 +203,8 @@ export function createMarketGatesSeoul({ THREE }, scene) {
       dead = 1; clearInterval(tick);
       const ex = G()?.streamer?.collider?.extra;
       if (ex) for (const c of colls) { const i = ex.indexOf(c); if (i >= 0) ex.splice(i, 1); }
-      for (const m of [boxes, txt]) if (m) { m.removeFromParent(); m.geometry.dispose(); m.material.dispose(); m.dispose?.(); }
+      if (boxes) { boxes.clear('market-gates'); boxes.release(); }
+      for (const m of [txt]) if (m) { m.removeFromParent(); m.geometry.dispose(); m.material.dispose(); m.dispose?.(); }
       tex?.dispose();
     },
   };

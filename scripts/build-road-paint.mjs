@@ -29,7 +29,7 @@ for(const [tile,records] of out) {
   if(!pack) packs.set(id,pack=new Map());
   pack.set((x&31)+32*(z&31),records);
 }
-const dir='public/data/paint/', index={};
+const dir=(process.argv.find(a=>a.startsWith('--out-dir='))?.slice(10)||'public/data/paint')+'/', index={};
 if(write)fs.mkdirSync(dir,{recursive:true});
 let bytes=0,largest=0,rows=0;
 function publish(name,b) {

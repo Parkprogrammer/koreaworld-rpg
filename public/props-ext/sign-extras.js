@@ -168,6 +168,33 @@ export function createTowerNames(deps, scene, heightAt) {
   // traditional market entrance gates in Seoul (market-gates-seoul.js)
   let mg = null;
   import('./market-gates-seoul.js').then(m => { if (!dead) mg = m.createMarketGatesSeoul(deps, scene); }, () => {});
+  // pergolas, exercise yards, benches and edge trees in Seoul's small parks (small-parks-seoul.js)
+  let sp = null;
+  import('./small-parks-seoul.js').then(m => { if (!dead) sp = m.createSmallParksSeoul(deps, scene); }, () => {});
+  // outdoor air conditioner units in front of real shops (shop-ac.js)
+  let acu = null;
+  import('./shop-ac.js').then(m => { if (!dead) acu = m.createShopAc(deps, scene); }, () => {});
+  // plastic tables and parasols in front of convenience stores (conv-tables.js)
+  let cvt = null;
+  import('./conv-tables.js').then(m => { if (!dead) cvt = m.createConvTables(deps, scene); }, () => {});
+  // speed humps in alleys and school zones (speed-humps.js)
+  let shp = null;
+  import('./speed-humps.js').then(m => { if (!dead) shp = m.createSpeedHumps(deps, scene); }, () => {});
+  // designated banner boards on main road pavements (banner-boards.js)
+  let bnb = null;
+  import('./banner-boards.js').then(m => { if (!dead) bnb = m.createBannerBoards(deps, scene); }, () => {});
+  // winter snack stalls by subway exits, in season and open hours (winter-stalls.js)
+  let wst = null;
+  import('./winter-stalls.js').then(m => { if (!dead) wst = m.createWinterStalls(deps, scene); }, () => {});
+  // storm drain grates and manhole covers in the road (road-covers.js)
+  let rcv = null;
+  import('./road-covers.js').then(m => { if (!dead) rcv = m.createRoadCovers(deps, scene); }, () => {});
+  // speed limit signs from the per road limits (speed-signs.js)
+  let ssg = null;
+  import('./speed-signs.js').then(m => { if (!dead) ssg = m.createSpeedSigns(deps, scene); }, () => {});
+  // winter LED strings on shopping street trees in the evening (tree-lights.js)
+  let tlt = null;
+  import('./tree-lights.js').then(m => { if (!dead) tlt = m.createTreeLights(deps, scene); }, () => {});
   // 소품 재배치 한 번에 다섯 모듈을 다 돌리면 한 프레임이 길어지므로 한 프레임에 하나씩 차례로 돌린다
   let q = [], raf = 0;
   const step = () => { raf = 0; const f = q.shift(); if (dead) return; f?.(); if (q.length) raf = requestAnimationFrame(step); };
@@ -175,7 +202,7 @@ export function createTowerNames(deps, scene, heightAt) {
     a.update(px, pz);
     q = [() => pw?.update(px, pz), () => bb?.update(px, pz), () => rw?.update(px, pz), () => ks?.update(px, pz), () => ex?.update(px, pz), () => rs?.update(px, pz), () => hb?.update(px, pz), () => ss?.update(px, pz), () => lg?.update(px, pz), () => pe?.update(px, pz), () => me?.update(px, pz)];
     if (!raf) raf = requestAnimationFrame(step);
-  }, dispose() { cancelAnimationFrame(raf); q = []; dead = 1; a.dispose(); sh?.dispose(); wf?.dispose(); delete scene.userData.railNear; pw?.dispose(); bb?.dispose(); rw?.dispose(); ks?.dispose(); ex?.dispose(); rs?.dispose(); hb?.dispose(); ss?.dispose(); lg?.dispose(); pe?.dispose(); me?.dispose(); kt?.dispose(); mp?.dispose(); nt?.dispose(); gb?.dispose(); sc?.dispose(); al?.dispose(); sz?.dispose(); kb?.dispose(); mg?.dispose(); scene.userData.trainsApi = null; } };
+  }, dispose() { cancelAnimationFrame(raf); q = []; dead = 1; a.dispose(); sh?.dispose(); wf?.dispose(); delete scene.userData.railNear; pw?.dispose(); bb?.dispose(); rw?.dispose(); ks?.dispose(); ex?.dispose(); rs?.dispose(); hb?.dispose(); ss?.dispose(); lg?.dispose(); pe?.dispose(); me?.dispose(); kt?.dispose(); mp?.dispose(); nt?.dispose(); gb?.dispose(); sc?.dispose(); al?.dispose(); sz?.dispose(); kb?.dispose(); mg?.dispose(); sp?.dispose(); acu?.dispose(); cvt?.dispose(); shp?.dispose(); bnb?.dispose(); wst?.dispose(); rcv?.dispose(); ssg?.dispose(); tlt?.dispose(); scene.userData.trainsApi = null; } };
 }
 function towerNames({ atlas, line, legendMesh }, scene, heightAt) {
   let D = [], mesh = null, key = '', raf = 0;

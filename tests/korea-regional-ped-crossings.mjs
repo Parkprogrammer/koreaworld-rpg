@@ -188,10 +188,11 @@ if (PLACE === 'Seomyeon') for (const edge of [false,true]) {
   // A standard light starts axis 0 at 0 s and axis 1 at 21 s.
   const phase0=84.2-light[4], green=edge ? phase0 : phase0+21, red=edge ? phase0+21 : phase0;
   const arch=npc.crowd[0].arch, speed=edge ? 1.65 : 1.4;
+  // hs0: bits 13 and up pick who pushes a stroller (walk-style.js pushesStroller, 10% slower); this walker does not
   const gate=(withNeighbour)=>{
     const a={npc:{uuid:'skew',age:32,displayName:'하',districtShort:npc.activeGu},arch,isCrowd:true,
       x,y:coll.roadAt(x,z),z,pts:from.p,ch:from,vi:edge ? from.p.length/2-1 : 0,d:edge ? 1 : -1,ln:edge ? -.238 : .306,activity:'walk',
-      spd:speed,spd0:speed,hs:1,hs0:4,hM:1.7,yaw:0,p:0,c:0x879cac,sw:.23};
+      spd:speed,spd0:speed,hs:1,hs0:4+(50<<13),hM:1.7,yaw:0,p:0,c:0x879cac,sw:.23};
     npc.active.length=npc.crowd.length=0;
     npc.crowd.push(a);
     if (withNeighbour) npc.crowd.push({...a,npc:{...a.npc,uuid:'waiting'},ch:null,pts:[x,z,tx,tz],
@@ -247,7 +248,8 @@ if (PLACE === 'Seomyeon') for (const edge of [false,true]) {
       assert.ok(held.xg && held.x===x && held.z===z,'remain at the kerb on red');
     }
     T.setSimTime(green);
-    for(let i=0;i<12 && held.xg;i++) step();
+    // Walkers held on red react to the green after .4 to 2.6 s (npc.js a._red), so allow 3.3 s
+    for(let i=0;i<100 && held.xg;i++) step();
     assert.ok(!held.xg && held._crossWalk,'resume when clear');
   }
   T.setSimTime(initial);
@@ -276,7 +278,7 @@ const walk = n => { for (let k=0; k<n; k++) npc.update(1/60, st.pos, env.tod, 'c
 walk(30);
 assert.equal(walker.x, X+1, 'red light');
 green = true;
-walk(60);
+walk(84); // includes the .4 s reaction to the green for hs0 1 (npc.js a._red)
 assert.ok(walker.x > X+1.6 && walker._crossWalk, 'green light starts the walk without a greeting pause');
 assert.equal(journal.recall(id).promise.wave, 0, 'the daily greeting was not spent in the road');
 walk(90);

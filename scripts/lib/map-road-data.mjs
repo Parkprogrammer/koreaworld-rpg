@@ -65,8 +65,15 @@ export function alignTables(before, after, lanes, speed, busBytes) {
     const a = before.mapRoads[i], b = after.mapRoads[i];
     if (a.length === b.length && a.every((p,k) => p === b[k])) continue;
     assert.ok(b.length >= 6 && !(b.length%2) && b.every(Number.isFinite), 'invalid road ' + i);
-    assert.deepEqual(b.slice(0,4), a.slice(0,4), 'class, width or start changed for ' + i);
-    assert.deepEqual(b.slice(-2), a.slice(-2), 'end changed for ' + i);
+    // --max-move=m (resign-road-data): ends may move up to m metres (scripts/realign-roads-to-hd.mjs shifts whole roads).
+    const mv = globalThis.__resignMaxMove || 0, near = (p, q) => Math.hypot(p[0]-q[0], p[1]-q[1]) <= mv;
+    if (mv) {
+      assert.deepEqual(b.slice(0,2), a.slice(0,2), 'class or width changed for ' + i);
+      assert.ok(near(b.slice(2,4), a.slice(2,4)) && near(b.slice(-2), a.slice(-2)), 'end moved more than ' + mv + ' m for ' + i);
+    } else {
+      assert.deepEqual(b.slice(0,4), a.slice(0,4), 'class, width or start changed for ' + i);
+      assert.deepEqual(b.slice(-2), a.slice(-2), 'end changed for ' + i);
+    }
     changed.push(i);
   }
   const bus = busLaneRoads(after.mapRoads, busBytes);

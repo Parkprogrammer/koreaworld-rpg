@@ -17,6 +17,18 @@ if (miss.length) {
 
 // Runtime rules: number units, sentence splitting, romanized names.
 const dict = JSON.parse(fs.readFileSync('public/i18n/en.json', 'utf8'));
+// A caption used by an optional bilingual model may be omitted from the
+// shared download. A second use on a normal screen must bring it back.
+{
+  const { embeddedCaptions } = await import('../scripts/north/gallery-labels.mjs');
+  const root = new URL('../', import.meta.url);
+  const captions = embeddedCaptions(dict, map, root);
+  assert.ok(captions.size > 0);
+  const [sample] = captions;
+  const other = new Set([...map.get(sample), 'src/main.js']);
+  assert.equal(embeddedCaptions(dict, new Map([[sample, other]]), root).size, 0);
+  assert.equal(embeddedCaptions({ [sample]: 'Changed translation' }, new Map([[sample, map.get(sample)]]), root).size, 0);
+}
 const bad = new RegExp('[' + String.fromCharCode(0x2014, 0x2013, 0xb7) + ']');
 for (const [k, v] of Object.entries(dict)) assert.ok(!bad.test(v), 'forbidden punctuation in en.json value for ' + k);
 const win = { __i18nDict: Promise.resolve({ ok: true, json: async () => dict }) };

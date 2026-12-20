@@ -24,6 +24,39 @@ for site in HERITAGE:
 # Square perimeter, reviewing terrace, two museums and Kwaksan's signal tower.
 EXCLUDE.update(('w119268977','w594258033','w594289526','r2637289','r6150373','w1571869391',
                 'w594260893','w594260895','w594323369','w594323370'))
+# Raised gallery at the Sci-Tech Complex and two roofs with surveyed outlines.
+EXCLUDE.update(('r10861491', 'r10861492', 'w940418225'))
+# Each pair of Ryomyong towers shares a single mapped shopping podium.
+EXCLUDE.update(('w1176255373', 'w1176290148', 'w1178153346'))
+# The supplementary outline extends 8.5 m into the six lanes of Ponghwa
+# Street (w776601926). Keep the mapped 16-storey w362489724 behind it.
+EXCLUDE.add('bdf8e511-5917-47df-87f2-751ecf1d2b36')
+# The supplemental polygon covers the open pitch inside r2108737.
+EXCLUDE.add('21884722-59d8-4f2a-a494-99c16b1e1936')
+# The maze and the smaller pavilion behind Songdowon pond sit below
+# the surrounding tree canopy. These photo estimates only apply where
+# no height or level count is mapped. The aviary has a dedicated roof.
+SONGDOWON_HEIGHT = {'w718369133': 4.0, 'w718369134': 5.5}
+# The photograph shows low, dark pitched roofs east of Ryongtong. The
+# three adjoining blocks further uphill have no identifiable roof colour.
+# https://www.bulkyo21.com/news/articleView.html?idxno=51670
+RYONGTONG_EAST = {'w1121007713': 6.0, 'w1121007720': 5.5, 'w1121007721': 6.0, 'w1121007722': 5.5}
+RYONGTONG_UPHILL = {'w1121007708': 5.0, 'w1121007709': 5.0, 'w1121007710': 6.5}
+# The ridge above Sungyang has no tall silhouette in the gate views.
+# The winter Sentinel-2 scenes do not resolve floors. Keep both footprints
+# and use low-rise estimates only in place of the high raster matches.
+SUNGYANG_RIDGE = {'w976065488': 9.5, 'w1080006954': 7.5}
+# The wooded campus at Tokwon has a cluster of unlikely 32 to 113 m
+# raster heights. Even the two-storey seminary had a 77 m match before
+# modelling. Use low-rise estimates for the eight other untagged buildings
+# only. The church and school history and the satellite scene are linked
+# in NORTH_HERITAGE.md. Keep explicit heights and storey counts first.
+TOKWON_CAMPUS = {
+    'w761714965': 10.5, 'w761714964': 9.0,
+    'w761714961': 5.0, 'w761714959': 9.0, 'w761714955': 7.5, 'w761714953': 7.5,
+    '666008f2-02f5-490d-af3d-a3928280f2c8': 5.0,
+    'bbcd2539-eafb-4c75-ba34-d3d53451b4ed': 3.5,
+}
 INDUSTRY = re.compile('industrial|warehouse|factory|manufactur|barn|greenhouse|shed|창고|공장')
 CIVIC = re.compile('school|university|college|hospital|civic|government|public|religious|church|temple|cultural|학교|병원|대학|학원|도서관|극장|문화회관')
 BUSINESS = re.compile('commercial|retail|office|hotel|supermarket|kiosk|service|train_station|호텔|백화점|상점|시장')
@@ -51,7 +84,7 @@ def kind_of(t, area, h):
     return 2 if area < 280 else 0
 
 
-def height_of(t, area, estimated, prior):
+def height_of(t, area, estimated, prior, fid=None):
     raw = num(t.get('height'))
     floors = num(t.get('building:levels'))
     if 2.5 <= raw <= 450:
@@ -60,8 +93,19 @@ def height_of(t, area, estimated, prior):
         return floors * 3.1, 'floors'
     if t.get('building') in ('greenhouse', 'barn', 'shed', 'garage', 'garages'):
         return 3.5, 'outbuilding'
+    if fid in SONGDOWON_HEIGHT:
+        return SONGDOWON_HEIGHT[fid], 'photoEstimate'
     if estimated:
         return estimated, 'calibrated'
+    if prior and prior > 24 and fid in TOKWON_CAMPUS:
+        return TOKWON_CAMPUS[fid], 'hillsideEstimate'
+    if prior and prior > 12:
+        if fid in RYONGTONG_EAST:
+            return RYONGTONG_EAST[fid], 'photoEstimate'
+        if fid in RYONGTONG_UPHILL:
+            return RYONGTONG_UPHILL[fid], 'hillsideEstimate'
+        if fid in SUNGYANG_RIDGE:
+            return SUNGYANG_RIDGE[fid], 'hillsideEstimate'
     if prior and area > 15:
         return prior, 'gloBFP'
     # Unknown heights outside the calibration domain. Do not infer high rises from area alone.
@@ -224,8 +268,10 @@ def build(tile):
         if size[i] < 9 or t.get('building') in ('roof', 'collapsed', 'demolished', 'ruins', 'ship') or t.get('location') == 'underground':
             stats['smallOrOpen'] += 1
             continue
-        height, method = height_of(t, size[i], local.get(fid), matched[i])
+        height, method = height_of(t, size[i], local.get(fid), matched[i], fid)
         color = ROOFS.get(t.get('roof:colour'))
+        if method == 'photoEstimate' and fid in RYONGTONG_EAST and not t.get('roof:colour'):
+            color = 8
         seen = False
         for footprint in parts_of(polygons[i]):
             for part, elev, source in components(footprint, part_tree, parts, height, method):

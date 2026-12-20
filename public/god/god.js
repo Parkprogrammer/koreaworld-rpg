@@ -46,7 +46,7 @@ let tm = 0;
 export function wake(id, w) {
   const p = POWERS.find(q => q[0] === id); if (!p) return;
   // 창(지도, 폰, 메뉴)이 열려 있으면 닫힐 때까지 미룬다. 권능은 창을 여는 순간 깨어나기도 해서 잠깐 기다렸다 본다
-  if (!w || D.body.classList.contains('ui-modal') || D.querySelector('#ph.on, #ui-menu.open, #ui-coach.open, #koop-me, body.mb-land #god-wish:not(.min)') || D.getElementById('bigmap')?.style.display === 'flex') return void setTimeout(() => wake(id, 1), w ? 700 : 400);
+  if (!w || D.body.classList.contains('ui-modal') || D.querySelector('#ph.on, #ui-menu.open, #ui-coach.open, #koop-me, #god-vg, body.mb-land #god-wish:not(.min)') || D.getElementById('bigmap')?.style.display === 'flex') return void setTimeout(() => wake(id, 1), w ? 700 : 400);
   style(); window.__godWakeAt = performance.now(); // 성격 질문 카드가 권능 카드 뒤 20초는 쉬게
   let el = D.getElementById('god-wake');
   if (!el) { el = D.createElement('div'); el.id = 'god-wake'; el.setAttribute('role', 'status'); D.body.appendChild(el); }
@@ -69,16 +69,19 @@ export function menu() {
   const box = D.getElementById('ui-god'); if (!box) return;
   style();
   const a = g().s.a, pc = Object.keys(g().s.t || {}).length, n = count(), nx = POWERS.find(p => !a[p[0]]);
-  box.innerHTML = `<div class="gd-hd"><b>${RANK[n]}</b><small><span>깨어난 권능</span> ${n}/${POWERS.length}${pc ? `, <span>깃들었던 사람</span> ${pc}` : ''}${g().s.wn ? `, <span>소원을 들어준 사람</span> ${g().s.wn}` : ''}${Object.keys(g().s.rp || {}).length ? `, <span>마음이 번진 사람</span> ${Object.keys(g().s.rp).length}` : ''}${Object.values(g().s.b || {}).filter(v => v?.[0] >= 3).length ? `, <span>인연</span> ${Object.values(g().s.b).filter(v => v?.[0] >= 3).length}` : ''}</small></div>`
+  const progress = D.getElementById('ui-power-count');
+  if (progress) progress.textContent = `${n}/${POWERS.length}`;
+  box.innerHTML = `<div class="gd-hd"><b>${RANK[n]}</b>${g().s.g25 ? ' <b class="g25">🌟 <span>서울을 밝힌 신</span></b>' : ''}<small><span>깨어난 권능</span> ${n}/${POWERS.length}${pc ? `, <span>깃들었던 사람</span> ${pc}` : ''}${g().s.wn ? `, <span>소원을 들어준 사람</span> ${g().s.wn}` : ''}${Object.keys(g().s.rp || {}).length ? `, <span>마음이 번진 사람</span> ${Object.keys(g().s.rp).length}` : ''}${Object.keys(g().s.gl || {}).length ? `, <span>빛이 닿은 구</span> ${Object.keys(g().s.gl).length}/25` : ''}${Object.values(g().s.b || {}).filter(v => v?.[0] >= 3).length ? `, <span>인연</span> ${Object.values(g().s.b).filter(v => v?.[0] >= 3).length}` : ''}</small></div>`
     + today()
     + `<div class="gd-row">${POWERS.map(p => `<button type="button" data-gp="${p[0]}" class="${a[p[0]] ? '' : 'off'}" title="${esc(p[2] + ', ' + (a[p[0]] ? p[3] : p[4]))}" aria-label="${esc(p[2])}">${p[1]}</button>`).join('')}</div>`
     + `<div class="gd-next">${nx ? `<span>다음 권능</span> <b>${nx[1]} ${esc(nx[2])}</b>, <span>${esc(nx[4])}</span>` : '<span>모든 권능이 깨어났습니다. 이제 이 세상을 조금 낫게 만들 차례입니다.</span>'}</div>`
-    + `<div class="gd-me"><button type="button" data-gme="r">🪞 <span>나의 성격 리포트</span></button>${g().s.m ? '<button type="button" data-gme="r">🧍 <span>나의 분신 있음</span></button>' : ''}<label><input type="checkbox" data-gq ${g().s.q !== 0 ? 'checked' : ''}> <span>장면 질문과 성격 문항 받기</span></label></div>`;
+    + `<div class="gd-me"><button type="button" data-gme="r">🪞 <span>나의 성격 리포트</span></button>${g().s.dl?.length ? `<button type="button" data-gdl>📔 <span>일기장</span> ${g().s.dl.length}</button>` : ''}${g().s.m ? '<button type="button" data-gme="r">🧍 <span>나의 분신 있음</span></button>' : ''}<label><input type="checkbox" data-gq ${g().s.q !== 0 ? 'checked' : ''}> <span>장면 질문과 성격 문항 받기</span></label></div>`;
   if (box.dataset.on) return;
   box.dataset.on = 1;
   box.addEventListener('change', e => { if (e.target.matches('[data-gq]')) { g().s.q = e.target.checked ? 1 : 0; g().sv?.(); } });
   box.addEventListener('click', e => {
     if (e.target.closest('[data-gmap]')) { const G = window.__game; G?.ui?.close?.(); G?.map && !G.map.bigOpen && G.map.toggleBig(G.st); return; }
+    if (e.target.closest('[data-gdl]')) { window.__game?.ui?.close?.(); import(new URL('god/night.js', D.baseURI).href).then(m => setTimeout(m.book, 350)).catch(() => {}); return; }
     if (e.target.closest('[data-gme]')) { import(new URL('god/me.js', D.baseURI).href).then(m => m.report()).catch(() => {}); return; }
     const b = e.target.closest('[data-gp]'); if (!b) return;
     const act = POWERS.find(p => p[0] === b.dataset.gp)[5], v = act.slice(2);
