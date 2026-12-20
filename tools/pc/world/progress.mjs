@@ -5,11 +5,12 @@ import { MAX_JSON,validate } from '../../../public/journey/save-code.js';
 import { SHELF } from '../../../public/journey/shelf-core.js';
 import { captureLife,lifeKeys,parseGameRecord,QUEST,RESUME,ACTIVE } from '../life-state.mjs';
 import { energyKeys,checkEnergy } from './energy.mjs';
+import { wardrobeKeys,checkWardrobe,takeWardrobe } from './wardrobe.mjs';
 
 export const JOURNEY='koreaCityStamps', PENDING=JOURNEY+':held';
 // Private to the local playtest. No extra record on the public site.
 export const FLIGHT='koop.flight.v1';
-export const slotKeys=Object.freeze([...lifeKeys,JOURNEY,PENDING,FLIGHT,...energyKeys]);
+export const slotKeys=Object.freeze([...lifeKeys,JOURNEY,PENDING,FLIGHT,...energyKeys,...wardrobeKeys]);
 const count=n=>Number.isSafeInteger(n)&&n>=0;
 const map=x=>x && typeof x==='object' && !Array.isArray(x);
 const text=x=>typeof x==='string'&&x.length<=512;
@@ -55,7 +56,8 @@ function flight(f,rows) {
 }
 
 export function checkPlayer(player) {
-  if (!fields(player,['quest','journey','pending','flight','energy'])) throw Error('Invalid player state');
+  if (!fields(player,['quest','journey','pending','flight','energy','wardrobe'])) throw Error('Invalid player state');
+  if (player.wardrobe!==undefined) checkWardrobe(player.wardrobe);
   if (player.energy!==undefined) checkEnergy(player.energy);
   if (player.quest!==undefined && (!map(player.quest) ||
       !Object.entries(player.quest).every(([k,v])=>validQuest(k,v)))) throw Error('Unexpected quest state');
@@ -67,6 +69,8 @@ export function checkPlayer(player) {
 export async function captureProgress(records) {
   const {[JOURNEY]:history,[PENDING]:pending,[FLIGHT]:pose,...rows}=records;
   const player={};
+  const wardrobe=takeWardrobe(rows);
+  if (wardrobe) player.wardrobe=wardrobe;
   for (const key of energyKeys) if (rows[key]!==undefined) {
     (player.energy??={})[key]=parseGameRecord(rows[key]);
     delete rows[key];
@@ -89,6 +93,9 @@ export async function captureProgress(records) {
 
 export function restoreProgress({life,player}) {
   const rows={...life.rows};
+  if (player.wardrobe!==undefined) {
+    for (const [k,v] of Object.entries(checkWardrobe(player.wardrobe))) rows[k]=JSON.stringify(v);
+  }
   if (player.energy!==undefined) {
     checkEnergy(player.energy);
     for (const [key,v] of Object.entries(player.energy)) rows[key]=JSON.stringify(v);

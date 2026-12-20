@@ -4,8 +4,11 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
 import { createDirectory } from '../../../public/npc/national-citizens.js';
+import { materialize } from '../../../public/npc/named-citizen.js';
+import { citizenAvatar } from '../../../public/npc/citizen-avatar.js';
 import * as look from '../../../public/npc/core.js';
-import { varyDay } from '../../../public/npc/work-day.js';
+import { attachRoutine } from '../../../public/npc/work-day.js';
+import { placeStationGuide } from '../../../public/npc/outing.js';
 import { suneungPlan } from '../../../public/npc/suneung-plan.js';
 import { workPay, hourly } from '../../../public/npc/life-pay.js';
 import { isRestDay, isSuneung, kstDate } from '../../../public/lib/kr-holidays.js';
@@ -17,18 +20,29 @@ const json = name => JSON.parse(readFileSync(new URL('../../../public/data/' + n
 const [areas, tables, people, routines, pool] = ['citizen-areas','ko-personas-tables','seoul-citizens','routines','spawn-pool']
   .map(name => json('npc/' + name));
 const directory = createDirectory(areas, tables, people, routines, pool);
+function seoulResident(raw) {
+  if (!raw) return;
+  const n=structuredClone(raw);
+  placeStationGuide(n);
+  return attachRoutine(n,routines);
+}
 let heights;
 // The character stays in the game process. Only a mesh key and a scale
 // factor enter the frame. Resolve again on open so roster updates apply.
-export function residentBody(id,utcMs) {
-  const person=directory.resolve(id,isRestDay(utcMs)) || people.citizens.find(n=>n.uuid===id);
+export function residentBody(id,utcMs,local) {
+  const rest=isRestDay(utcMs);
+  const base=seoulResident(people.citizens.find(n=>n.uuid===(local?.pattern??id)));
+  if (local && (!base?.planW?.length || !base.planR?.length || base.age<20 || !base.anchors?.home || id!==local.id))
+    throw Error('Unknown local citizen pattern');
+  const person=local ? materialize(local,base,rest) : base || directory.resolve(id,rest);
   if (!person) return;
+  if (base) person.plan=rest ? person.planR || person.planW : isSuneung(utcMs) ? suneungPlan(person.planW) : person.planW;
   if (!heights) {
     look.setNpcTemplates(json('npc/templates'));
     const source=new URL('../../../public/models/citizens/manifest.json',import.meta.url);
     heights=Object.fromEntries(JSON.parse(readFileSync(source)).archetypes.map(a=>[a.id,a.heightM]));
   }
-  return {person,look,heights};
+  return {person,look,heights,profile:citizenAvatar(person)};
 }
 export const regions = directory.regions.map(({ key, sido, district }) => ({ key, sido, district }));
 const world = 'seoulworld-rpg';
@@ -40,12 +54,7 @@ export function residents(key, utcMs) {
   return directory.list(row, rest).map(raw => {
     // Seoul's directory points at the original templates. Attach the two
     // schedules the same way as npc.js without mutating the shared roster.
-    const n = row.stops ? raw : structuredClone(raw);
-    if (!row.stops) {
-      n.planW = varyDay(routines.plans[n.uuid], n);
-      n.planR = routines.plansRest[n.uuid];
-      Object.assign(n.anchors.home, routines.homes?.[n.uuid]);
-    }
+    const n = row.stops ? raw : seoulResident(raw);
     n.plan = rest ? n.planR || n.planW : exam ? suneungPlan(n.planW) : n.planW;
     return n;
   });

@@ -13,6 +13,16 @@ export const SERV = /판매|매장|음식|조리|주방|서빙|바리스타|바�
 export const jobKind = o => (PROD.test(o || '') ? 'prod' : SERV.test(o || '') ? 'serv' : 'office');
 const MEAL = /^(?:lunch_local|dinner_local|breakfast_local)$/;
 
+// Both the live roster and a resumed local resident need the same base
+// schedule and home before applying the resident's individual time shift.
+export function attachRoutine(c,rt) {
+  c.planW = c.plan = varyDay(rt.plans?.[c.uuid],c);
+  c.planR = rt.plansRest?.[c.uuid];
+  if (rt.homes?.[c.uuid]) Object.assign(c.anchors.home,rt.homes[c.uuid]);
+  c.rel = rt.rel?.[c.uuid];
+  return c;
+}
+
 // 붙은 집 쉬기 행 합치기, 길이 0 행 빼기
 const tidy = out => { const res = []; for (const r of out) { if (r[1] - r[0] < .01) continue; const p = res.at(-1); if (p && p[2] === r[2] && p[3] === r[3] && p[6] === r[6] && p[2] === 'home_rest') { p[1] = r[1]; continue; } res.push(r); } return res; };
 // 출근 시각(시) 고르기. 밤 근무는 -1 (아래에서 따로 만든다)
