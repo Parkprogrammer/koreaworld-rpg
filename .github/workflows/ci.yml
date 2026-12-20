@@ -10,14 +10,35 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  NODE_OPTIONS: --max-old-space-size=2048
+
 jobs:
-  verify:
+  build:
     runs-on: ubuntu-latest
-    # Target 5 minutes. Large multi-feature PRs must finish their selected
-    # tests even when the hosted runner is slow.
     timeout-minutes: 15
-    env:
-      NODE_OPTIONS: --max-old-space-size=2048
+    outputs:
+      jobs: ${{ steps.check.outputs.jobs }}
+      areas: ${{ steps.check.outputs.areas }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - id: check
+        uses: ./.github/actions/verify
+        with:
+          mode: pr
+
+  checks:
+    needs: build
+    if: needs.build.outputs.jobs != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        job: ${{ fromJSON(needs.build.outputs.jobs) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
@@ -26,3 +47,24 @@ jobs:
       - uses: ./.github/actions/verify
         with:
           mode: pr
+          job: ${{ matrix.job }}
+          areas: ${{ needs.build.outputs.areas }}
+
+  # Preserve the required status even when only the common job is needed.
+  verify:
+    if: always()
+    needs: [build, checks]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require every selected check
+        env:
+          BUILD: ${{ needs.build.result }}
+          JOBS: ${{ needs.build.outputs.jobs }}
+          CHECKS: ${{ needs.checks.result }}
+        run: |
+          [[ "$BUILD" == success && -n "$JOBS" ]]
+          if [[ "$JOBS" == '[]' ]]; then
+            [[ "$CHECKS" == skipped ]]
+          else
+            [[ "$CHECKS" == success ]]
+          fi
