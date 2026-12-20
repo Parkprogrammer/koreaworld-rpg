@@ -159,21 +159,24 @@ def _query_nvidia_smi() -> dict | None:
         return None
 
 
+_DETECT_TORCH = object()
+
+
 def preflight_gpu(
     backend: str = "auto",
     device: str | None = None,
     vram_limit_gb: float = 0.0,
     allow_cpu_fallback: bool = False,
-    torch_mod=None,
+    torch_mod=_DETECT_TORCH,
     nvidia_smi_fn=None,
 ) -> dict:
     """Inspect PyTorch CUDA / nvidia-smi, enforce optional VRAM fraction, verify sm_120 kernel execution,
-    and decide the effective (backend, device) pair with actionable guidance on mismatch."""
+    and decide the effective (backend, device) pair with actionable guidance on mismatch.
+    Omit torch_mod for auto-detection. An explicit None models a host without PyTorch."""
     smi_fn = _query_nvidia_smi if nvidia_smi_fn is None else nvidia_smi_fn
-    if torch_mod is None:
+    if torch_mod is _DETECT_TORCH:
         try:
-            import torch as _torch
-            torch_mod = _torch
+            import torch as torch_mod
         except Exception:
             torch_mod = None
 
