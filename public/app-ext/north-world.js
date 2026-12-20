@@ -711,6 +711,47 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
     for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)if(cells.has(cell+i*65536+j))return true;
     return false;
   }
+  // Only loaded KP tiles with greenhouse film carry cover positions.
+  // A flight past an empty field needs no material or draw call.
+  let film,filmJob,nearby,scanAt=0,retryFilm=0,scanX=Infinity,scanZ=Infinity;
+  function clearFilm(){
+    nearby=null;
+    film?.dispose();
+    film=null;
+  }
+  function covers({x,y,z},collider) {
+    if (!scene || !loadHeritage || !collider?.byChunk || signal.aborted) return;
+    const now=performance.now();
+    if ((x-scanX)**2+(z-scanZ)**2<12**2 && now<scanAt) return;
+    scanX=x; scanZ=z; scanAt=now+575;
+    if (!surf.codeAt(x,z)) return clearFilm();
+    const game=globalThis.__game, low=game?.mobile?.lowSpecActive;
+    const radius=low ? 66 : 116, limit=low ? 12 : 36;
+    const a=floor(x/C), b=floor(z/C), rows=[];
+    for (let i=a-1;i<=a+1;i++) for (let j=b-1;j<=b+1;j++) {
+      const list=collider.byChunk.get(i+','+j);
+      if (!list?.covers) continue;
+      for (const cover of list.covers) {
+        const row=list[cover.index];
+        const d=Math.max(row.x0-x,0,x-row.x1)**2+Math.max(row.z0-z,0,z-row.z1)**2+Math.max(0,(y??0)-row.top)**2;
+        if (d<radius*radius) rows.push({row,cover,d});
+      }
+    }
+    if (!rows.length) return clearFilm();
+    if (rows.length>limit) rows.sort((l,r)=>l.d-r.d).length=limit;
+    nearby={rows,radius};
+    if (film) return film.show(nearby);
+    if (filmJob || !game?.THREE || now<retryFilm) return;
+    filmJob=loadHeritage('north-film.js').then(({bindings})=>{
+      if (!nearby || signal.aborted) return;
+      film=bindings(game.THREE,scene);
+      film.show(nearby);
+    }).catch(e=>{
+      retryFilm=performance.now()+12000;
+      if (!signal.aborted) console.warn('KP greenhouse film',e);
+    }).finally(()=>{filmJob=null;});
+  }
+
   function roadside(x,z,collider) {
     if(shelters)return shelters.rebuild(x,z);
     if(!loadStops || !stopCells.size)return;
@@ -962,6 +1003,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
       vehicles?.dispose();
       plaza?.clear();
       fair?.clear();
+      clearFilm();
       coach?.clear();
       garden?.clear();
       corner?.clear();
@@ -1034,6 +1076,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
       plaza?.watch(pos,light,collider);
       fair?.watch(pos,light,collider);
       coach?.watch(pos,light,collider);
+      covers(pos,collider);
       garden?.watch(pos,light,collider);
       corner?.watch(pos,light,collider);
       for(const person of anglers)person?.watch(pos,light,collider);
