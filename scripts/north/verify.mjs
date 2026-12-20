@@ -19,6 +19,7 @@ import { verifyTrolley } from './verify-trolley.mjs';
 import { facade, verifyCounters } from './verify-fronts.mjs';
 import { loadNorth, unpackDetail, vectorSlots, unpackField } from '../../public/app-ext/north-world.js';
 import { detailPlanes, Model } from './model-kit.mjs';
+import { plazaTrips } from '../../public/app-ext/north-plaza.js';
 import { parkedCabs, stationTaxis } from './station-taxis.mjs';
 import { service } from '../../public/app-ext/north-transit.js';
 import { locate, crossing } from '../../public/app-ext/crossing.js';
@@ -451,6 +452,7 @@ const local = await loadNorth({ toXZ:xy, scene, land,
   loadTransit:()=>import('../../public/app-ext/north-transit.js'),
   loadStops:()=>import('../../public/app-ext/north-stops.js'),
   loadHeritage:async name=>{
+    if(name==='north-plaza.js')return import('../../public/app-ext/north-plaza.js');
     if(name==='north-cycles.js')return import('../../public/app-ext/north-cycles.js');
     if(name==='north-signals.js')return import('../../public/app-ext/north-signals.js');
     if(name==='north-fair.js')return import('../../public/app-ext/north-fair.js');
@@ -1247,6 +1249,7 @@ for(const p of Object.values(sites).filter(s=>!s.pack)){
   await checkApproach(p,x,z,y,yaw,pitch);
 }
 for(const p of heritage) {
+  const start=requests.length;
   const [x,z,yaw,pitch]=local.view(p.name,p.x,p.z);
   await local.prime(x,z,collider);
   local.update({x,z},new Map(),collider);
@@ -1266,6 +1269,43 @@ for(const p of heritage) {
   }
   nearby.addExtra(boxes);
   assert(!nearby.push({x,z},.35,y+.5),'blocked view '+[p.key,x,z,y]);
+  if(p.key==='pohangPlaza'){
+    const name='KP plaza cyclists',pos={x,z};
+    for(let i=0;i<80&&!scene.getObjectByName(name);i++)
+      await new Promise(done=>setTimeout(done,10));
+    const group=scene.getObjectByName(name);
+    assert(group);
+    for(let i=0;i<6;i++)local.vehicles.frame(i*45,pos);
+    assert.equal(group.children.filter(m=>m.visible).length,5);
+    assert.equal(requests.slice(start).some(v=>v.endsWith('/cycles.bin')),false);
+    // Cast onto the decoded plaza floor. The near mesh includes the
+    // exhibition stands, light poles and two rows of low paving blocks.
+    const ray=new THREE.Raycaster();
+    ray.ray.direction.set(0,-1,0);
+    obj.updateWorldMatrix(true,false);
+    const paths=new Set(plazaTrips(p).map(t=>t.path));
+    for(const path of paths)for(let i=2;i<=path.length-2;i+=1.5)for(const offset of [-.77,0,.96]){
+      const q=path.sample(i);
+      q.x-=offset*q.dz;q.z+=offset*q.dx;
+      const h=p.y-.10;
+      ray.ray.origin.set(q.x,h+2,q.z);
+      const hit=ray.intersectObject(obj,false)[0];
+      assert(hit&&Math.abs(hit.point.y-h)<.026,'Off plaza floor '+[q.x,q.z,hit?.point.y]);
+      assert(!nearby.push(q,.46,h+.44),'Blocked plaza crossing');
+      assert(!nearby.push(q,.38,h+.05),'Paving block in bicycle path');
+    }
+    displayHour=19;
+    local.update(pos,new Map(),collider);
+    assert(!scene.getObjectByName(name));
+    assert(!scene.getObjectByName('KP bicycle contacts'));
+    displayHour=12;
+    globalThis.__game.weather={mode:'rain'};
+    local.update(pos,new Map(),collider);
+    await new Promise(done=>setImmediate(done));
+    assert(!scene.getObjectByName(name));
+    delete globalThis.__game.weather;
+    local.update(pos,new Map(),collider);
+  }
   if(p.key==='electronicsHall'){
     const name='KP exhibition kiosk';
     for(let k=0;k<80&&!scene.getObjectByName(name);k++){
