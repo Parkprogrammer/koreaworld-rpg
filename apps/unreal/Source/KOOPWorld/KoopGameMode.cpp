@@ -25,12 +25,8 @@
 #include "Misc/PackageName.h"
 #include "Misc/Paths.h"
 #include "Serialization/JsonSerializer.h"
-#include "Styling/CoreStyle.h"
-#include "Widgets/Layout/SBorder.h"
-#include "Widgets/Layout/SBox.h"
-#include "Widgets/Layout/SConstraintCanvas.h"
-#include "Widgets/SBoxPanel.h"
-#include "Widgets/Text/STextBlock.h"
+#include "KoopOverlay.h"
+#include "HAL/PlatformMisc.h"
 
 namespace
 {
@@ -121,7 +117,9 @@ void AKoopController::BeginPlay()
     }
     SetupLighting();
     bLoaded = true;
-    SetInputMode(FInputModeGameOnly());
+    SetIgnoreLookInput(true);
+    SetInputMode(FInputModeGameAndUI().SetHideCursorDuringCapture(false).SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock));
+    bShowMouseCursor = !bVerify && !bMeasure && ReviewDirectory.IsEmpty();
     ResetView();
     UpdateView();
 }
@@ -426,7 +424,8 @@ void AKoopController::Shot(int32 View)
     };
     const FVector Offset = bEntrance ? FVector(-1230, 425, 448) : FVector(-193, 65, 83);
     const FVector Position = bStudio ? LampOrigin + Offset : Cameras[View];
-    const FRotator Angle = bStudio ? (LampOrigin + FVector(0, 0, bEntrance ? 260 : 40) - Position).Rotation() : Angles[View];
+    Focus = LampOrigin + FVector(0, 0, bEntrance ? 260 : 40);
+    const FRotator Angle = bStudio ? (Focus - Position).Rotation() : Angles[View];
     Pawn->SetActorEnableCollision(false);
     Pawn->SetActorLocationAndRotation(Position, Angle, false, nullptr, ETeleportType::TeleportPhysics);
     SetControlRotation(Angle);
@@ -437,7 +436,8 @@ void AKoopController::Shot(int32 View)
         Movement->Acceleration = bStudio ? 200.f : 7400.f;
         Movement->Deceleration = bStudio ? 500.f : 12000.f;
     }
-    FOV(bStudio ? 45.f : 76.f);
+    Lens = bStudio ? 45.f : 76.f;
+    FOV(Lens);
     bFirstPose = false;
 }
 
@@ -532,104 +532,9 @@ void AKoopController::FinishDay(const FString& Text)
     TimeChange();
 }
 
-void AKoopController::CreatePanel()
-{
-    if (!GEngine || !GEngine->GameViewport) return;
-    Panel = SNew(SConstraintCanvas)
-    + SConstraintCanvas::Slot()
-    .Anchors(FAnchors(0, 0)).Alignment(FVector2D::ZeroVector).AutoSize(true)
-    .Offset(FMargin(26, 26, 0, 0))
-    [
-        SNew(SBorder)
-        .BorderImage(FCoreStyle::Get().GetBrush(TEXT("WhiteBrush")))
-        .BorderBackgroundColor(FLinearColor(.009f,.024f,.038f,.91f))
-        .Padding(FMargin(22, 18))
-        .Visibility(EVisibility::HitTestInvisible)
-        [
-            SNew(SVerticalBox)
-            + SVerticalBox::Slot().AutoHeight()
-            [
-                SNew(STextBlock)
-                .Text(FText::FromString(TEXT("KO-OP     /     SEOUL      01")))
-                .Font(FCoreStyle::GetDefaultFontStyle(TEXT("Bold"), 14))
-                .ColorAndOpacity(FLinearColor(.32f,.92f,.76f))
-            ]
-            + SVerticalBox::Slot().AutoHeight().Padding(0, 11, 0, 0)
-            [
-                SNew(STextBlock)
-                .Text_Lambda([Weak = TWeakObjectPtr<AKoopController>(this)]()
-                { return Weak.IsValid() ? FText::FromString(Weak->Display) : FText::GetEmpty(); })
-                .Font(FCoreStyle::GetDefaultFontStyle(TEXT("Regular"), 12))
-                .ColorAndOpacity(FLinearColor::White)
-            ]
-        ]
-    ];
-    GEngine->GameViewport->AddViewportWidgetContent(Panel.ToSharedRef(), 15);
-}
-
-void AKoopController::RefreshText()
-{
-    const auto Seq = Sequence();
-    const auto Sample = Seq->GetArrayField(TEXT("samples"))[Slot]->AsObject();
-    const auto Economy = bAlternative ? Seq->GetObjectField(TEXT("alternativeEconomy")) : Sample->GetObjectField(TEXT("economy"));
-    const auto& People = Seq->GetArrayField(TEXT("residents"));
-    const auto Row = People[Person % People.Num()]->AsObject();
-    const FString Act = Row->GetArrayField(TEXT("activity"))[Slot]->AsString();
-    const TMap<FString, FString> Actions = { { TEXT("TRANSIT"), TEXT("이동") }, { TEXT("HOME"), TEXT("집") },
-        {TEXT("OUT"), TEXT("외출")}, {TEXT("WORK"), TEXT("근무")}, {TEXT("SCHOOL"), TEXT("학교")} };
-    const FString ShownActivity = bEnglish ? Act : Actions.FindRef(Act);
-    FString ID = Row->GetStringField(TEXT("id"));
-    ID.RemoveFromStart(TEXT("sample:2026:"));
-    auto Local = [this](const TCHAR* Ko, const TCHAR* En) { return bEnglish ? En : Ko; };
-    Display = bStudio ? Local(TEXT("산책로 보행등    /    예시"), TEXT("Illustrative path light")) :
-        Local(TEXT("강북구 번동    /    우이천"), TEXT("Beon-dong    /    Ui Stream"));
-    if (bStudio && bEntrance) Display = Local(TEXT("공동현관    /    예시"), TEXT("Illustrative shared entrance"));
-    if (bStudio) Display += TEXT("    ") + (bEntrance ? EntranceTier : LampTier).ToUpper();
-    Display += FString::Printf(TEXT("\n%s    %02d:%02d  KST\n\n"), *Sample->GetObjectField(TEXT("kst"))->GetStringField(TEXT("date")), Slot/2, Slot%2*30);
-    Display += bEnglish ? FString::Printf(TEXT("Resident #%s   %s    /   %d outdoors\n"), *ID, *ShownActivity, Sample->GetArrayField(TEXT("citizens")).Num()) :
-        FString::Printf(TEXT("시민 #%s    %s     /    야외 표본 %d명\n"), *ID, *ShownActivity, Sample->GetArrayField(TEXT("citizens")).Num());
-    Display += bEnglish ? FString::Printf(TEXT("Wage floor KRW %d   Unemployment %.2f%%\n"), Economy->GetIntegerField(TEXT("minWage")), Economy->GetNumberField(TEXT("unemployment"))) :
-        FString::Printf(TEXT("최저임금 %d원    전국 실업률 %.2f%%\n"), Economy->GetIntegerField(TEXT("minWage")), Economy->GetNumberField(TEXT("unemployment")));
-    Display += Local(TEXT("지역 일과와 전국 경제 모형 추정\n"), TEXT("Estimated schedules and national indicators\n"));
-    if (!LocalRuntime.IsEmpty())
-    {
-        Display += bEnglish ? FString::Printf(TEXT("Experiment   day %+d    KRW %d\n"), StagedDay, StagedWage) :
-        FString::Printf(TEXT("실험    기준일 %+d일     %d원\n"), StagedDay, StagedWage);
-        Display += bBusy ? Local(TEXT("계산 중\n"), TEXT("Computing\n")) :
-            Local(TEXT("B N 날짜     - + 임금     Enter 계산\n"), TEXT("B N date     - + wage     Enter simulate\n"));
-    }
-    Display += Local(TEXT("\nWASD 이동    Q E 높이    R 복원\n1 도시    2 보행등    3 현관    M 화질    C 주변\nP 재생    좌우 시간    H 공휴일    V 가정\nTab 시민    L 언어    F1 숨김\nCtrl+C 위치 복사    Ctrl+V 이동"),
-        TEXT("\nWASD move    Q E height    R reset\n1 city    2 lamp    3 entrance    M detail    C context\nP play    Arrows time    H holiday    V wage\nTab resident    L language    F1 hide\nCtrl+C copy location    Ctrl+V go"));
-    Display += ThrowEntry.IsEmpty() ? Local(TEXT("\n4 강변"), TEXT("\n4 riverbank")) :
-        Local(TEXT("\n4 물수제비"), TEXT("\n4 skip stones"));
-    if (bShore && !ThrowEntry.IsEmpty())
-    {
-        Display += Local(TEXT("    K 준비와 던지기    J 다시 보기"), TEXT("    K wind up and release    J replay"));
-        Display += bEnglish ? FString::Printf(TEXT("\nPractice     best %d     throws %d"), Best, Throws) :
-            FString::Printf(TEXT("\n연습 기록    최고 %d회    던진 돌 %d개"), Best, Throws);
-        if (Wind >= 0)
-        {
-            const double Cycle = FMath::Fmod((FPlatformTime::Seconds() - Wind) / Period, 1.);
-            const int32 Power = FMath::RoundToInt((1. - FMath::Abs(2.*Cycle - 1.)) * 100.);
-            Display += FString::Printf(TEXT("\n%s    %d%%"), Local(TEXT("힘"), TEXT("Power")), Power);
-        }
-        else if (bThrowPending) Display += Local(TEXT("\n계산 중"), TEXT("\nCalculating"));
-        else if (Contacts.Num() > 1) Display += FString::Printf(TEXT("\n%s    %d"),
-            Local(TEXT("튄 횟수"), TEXT("Skips")), Contacts.Num()-2);
-    }
-    if (NoticeTime > 0) Display += TEXT("\n\n") + Notice;
-}
-
-void AKoopController::EndPlay(const EEndPlayReason::Type Reason)
-{
-    if (Panel && GEngine && GEngine->GameViewport) GEngine->GameViewport->RemoveViewportWidgetContent(Panel.ToSharedRef());
-    Panel.Reset();
-    Super::EndPlay(Reason);
-}
-
 void AKoopController::Fail(const FString& Reason)
 {
-    Display = Reason;
+    ShowPanelError(Reason);
     bLoaded = false;
     UE_LOG(LogTemp, Error, TEXT("KOOP_FAILED %s"), *Reason);
     if (bVerify || bMeasure || !ReviewDirectory.IsEmpty()) FPlatformMisc::RequestExitWithStatus(false, 2);
@@ -702,39 +607,24 @@ void AKoopController::PlayerTick(float DeltaSeconds)
     if (NoticeTime > 0 && (NoticeTime -= DeltaSeconds) <= 0) RefreshText();
     const bool bControl = IsInputKeyDown(EKeys::LeftControl) || IsInputKeyDown(EKeys::RightControl);
     auto Press = [this](FKey Key){ return WasInputKeyJustPressed(Key); };
-    if (Press(EKeys::F1) && Panel)
-        Panel->SetVisibility(Panel->GetVisibility() == EVisibility::Collapsed ? EVisibility::HitTestInvisible : EVisibility::Collapsed);
-    if (Press(EKeys::L)) { bEnglish = !bEnglish; RefreshText(); }
-    if (Press(EKeys::R)) ResetView();
-    if (Press(EKeys::Four) && PrepareShore())
-    {
-        bShore = true;
-        bStudio = false;
-        bPlaying = false;
-        FOV(76.f);
-        ResetView();
-        UpdateView();
-    }
-    if (Press(EKeys::One) || Press(EKeys::Two) || Press(EKeys::Three))
-    {
-        bShore = false;
-        ResetThrow();
-        bEntrance = Press(EKeys::Three);
-        bStudio = Press(EKeys::Two) || bEntrance;
-        ResetView();
-        UpdateView();
-    }
+    using A = KoopOverlay::Action;
+    if (Press(EKeys::F1)) PanelAction(A::Hide);
+    if (Press(EKeys::L)) PanelAction(A::Language);
+    if (Press(EKeys::R)) PanelAction(A::Reset);
+    if (Press(EKeys::Four)) PanelAction(A::River);
+    if (Press(EKeys::One) || Press(EKeys::Escape)) PanelAction(A::Explore);
+    if (Press(EKeys::Two)) PanelAction(A::Inspect);
+    if (Press(EKeys::Three)) PanelAction(A::Inspect, 1);
     if (bShore)
     {
-        if (Press(EKeys::K)) Toss(false);
-        if (Press(EKeys::J)) Toss(true);
+        if (Press(EKeys::K) || Press(EKeys::SpaceBar)) PanelAction(A::Charge);
+        if (Press(EKeys::J)) PanelAction(A::Replay);
         FollowThrow(DeltaSeconds);
     }
-    if (Press(EKeys::M)) ToggleModels();
+    if (Press(EKeys::M)) PanelAction(bBase ? A::Auto : A::Base);
     if (bControl && (Press(EKeys::C) || Press(EKeys::V)))
     {
-        ChangeLocation(Press(EKeys::C));
-        RefreshText();
+        PanelAction(Press(EKeys::C) ? A::Copy : A::Paste);
         return;
     }
     if (Press(EKeys::C))
@@ -746,34 +636,17 @@ void AKoopController::PlayerTick(float DeltaSeconds)
                 { Fail(TEXT("Missing surrounding tiles")); return; }
         UpdateView();
     }
-    if (Press(EKeys::Tab)) { Person = (Person + 1) % Sequence()->GetArrayField(TEXT("residents")).Num(); RefreshText(); }
-    if (Press(EKeys::P)) { bPlaying = !bPlaying; Playback = 0; }
-    if (Press(EKeys::H) && !bBusy)
-    {
-        Day = Day == 1 ? 0 : 1;
-        StagedDay = Sequence()->GetIntegerField(TEXT("offset"));
-        StagedWage = Sequence()->GetIntegerField(TEXT("wage"));
-        TimeChange();
-    }
-    if (Press(EKeys::V)) { bAlternative = !bAlternative; TimeChange(); }
+    if (Press(EKeys::Tab)) PanelAction(A::Resident);
+    if (Press(EKeys::P)) PanelAction(A::Play);
+    if (Press(EKeys::H)) PanelAction(Day == 1 ? A::Weekday : A::Holiday);
+    if (Press(EKeys::V)) PanelAction(A::Policy);
     if (Press(EKeys::Left) || Press(EKeys::Right))
-    {
-        bPlaying = false;
-        Slot = (Slot + (Press(EKeys::Right) ? 1 : 47)) % 48;
-        TimeChange();
-    }
-    if (!bBusy && !LocalRuntime.IsEmpty())
-    {
-        const int32 DateChange = int32(Press(EKeys::N)) - int32(Press(EKeys::B));
-        const int32 WageChange = int32(Press(EKeys::Equals)) - int32(Press(EKeys::Hyphen));
-        if (DateChange || WageChange)
-        {
-            StagedDay = FMath::Clamp(StagedDay + DateChange, -1, 365);
-            StagedWage = FMath::Clamp(StagedWage + WageChange * 500, 5000, 30000);
-            RefreshText();
-        }
-        if (Press(EKeys::Enter)) CalculateDay();
-    }
+        PanelAction(A::Seek, (Slot + (Press(EKeys::Right) ? 1 : 47)) % 48);
+    if (Press(EKeys::N)) PanelAction(A::Later);
+    if (Press(EKeys::B)) PanelAction(A::Earlier);
+    if (Press(EKeys::Equals)) PanelAction(A::Increase);
+    if (Press(EKeys::Hyphen)) PanelAction(A::Decrease);
+    if (Press(EKeys::Enter)) PanelAction(A::Calculate);
     if (bPlaying && (Playback += DeltaSeconds) >= .9f)
     {
         Playback -= .9f;

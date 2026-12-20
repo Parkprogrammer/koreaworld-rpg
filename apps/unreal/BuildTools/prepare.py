@@ -66,6 +66,7 @@ def hardware():
         "projectFreeGiB": round(shutil.disk_usage(PROJECT).free / 2**30, 1),
         "gpuOrChip": gpu or "unknown", "node": probe("node", "--version"),
         "xcode": probe("xcodebuild", "-version") if SYSTEM == "Darwin" else None,
+        "metalCompiler": bool(probe("xcrun", "--find", "metal")) if SYSTEM == "Darwin" else None,
     }
 
 
@@ -81,20 +82,27 @@ def engine_bin(folder):
             return path
 
 
+def install_candidates():
+    for base in [Path.home(), Path("/opt"), Path("/Users/Shared/Epic Games"),
+                 Path(os.environ.get("ProgramFiles", "C:/Program Files")) / "Epic Games"]:
+        for pattern in ("UE_5*", "UnrealEngine*", "Linux_Unreal_Engine*"):
+            if base.exists():
+                yield from base.glob(pattern)
+    found = shutil.which("UnrealEditor")
+    if found:
+        # On Mac the executable is inside an app bundle.
+        for ancestor in Path(found).resolve().parents:
+            if ancestor.name == "Engine":
+                yield ancestor.parent
+                break
+
+
 def find_engine(option):
     preferred = option or os.environ.get("UE_ROOT")
     if preferred:
         paths = [Path(preferred).expanduser()]
     else:
-        paths = []
-        for base in [Path.home(), Path("/opt"), Path("/Users/Shared/Epic Games"),
-                     Path(os.environ.get("ProgramFiles", "C:/Program Files")) / "Epic Games"]:
-            for pattern in ("UE_5*", "UnrealEngine*", "Linux_Unreal_Engine*"):
-                if base.exists():
-                    paths.extend(sorted(base.glob(pattern), reverse=True))
-        found = shutil.which("UnrealEditor")
-        if found:
-            paths.append(Path(found).resolve().parents[3])
+        paths = sorted(set(install_candidates()))
     candidates = []
     for folder in paths:
         if not (folder.is_dir() and engine_bin(folder)):
@@ -117,6 +125,35 @@ def find_engine(option):
 def engine_version(root):
     ver = json.loads((root / "Engine/Build/Build.version").read_text(encoding="utf-8-sig"))
     return [int(ver[k]) for k in ("MajorVersion", "MinorVersion", "PatchVersion")]
+
+
+def build_tools(root):
+    batch = root / "Engine/Build/BatchFiles"
+    return (batch / "Build.bat" if SYSTEM == "Windows" else batch / TARGET / "Build.sh",
+            batch / ("RunUAT.bat" if SYSTEM == "Windows" else "RunUAT.sh"))
+
+
+def diagnose(root, pack, profile):
+    version = engine_version(root) if root else None
+    builder, automation = build_tools(root) if root and TARGET else (None, None)
+    info = {**hardware(), "unreal": version, "sceneReady": (pack / "World.json").is_file(),
+            "profile": profile, "builder": bool(builder and builder.is_file()),
+            "packager": bool(automation and automation.is_file()),
+            "rules": (pack.parent / "simulation/tools/pc/day.mjs").is_file()}
+    notes = []
+    if not info["sceneReady"]:
+        notes.append("Run npm run pc:unreal in the checkout or extract the complete project.")
+    if not version or version[0] != 5 or version[1] < 6:
+        notes.append("Install UE 5.6 or newer 5.x or set UE_ROOT to its parent of Engine/.")
+    elif not info["builder"]:
+        notes.append("Check the installed engine build tools.")
+    if SYSTEM == "Darwin" and (not info["xcode"] or not info["metalCompiler"]):
+        notes.append("Verify Xcode and its matching Metal toolchain before building.")
+    if not info["node"] or not info["rules"]:
+        notes.append("Live experiments need the simulation folder and Node. Two sample days remain available.")
+    if profile == "full" and 0 < (info["memoryGiB"] or 0) < 32:
+        notes.append("Consider --profile mini first for this memory size.")
+    return {**info, "notes": notes}
 
 
 def check_surface(directory, part, textures):
@@ -234,7 +271,11 @@ def check_reader(meshes):
         return
     with tempfile.TemporaryDirectory() as work:
         exe = Path(work) / ("check.exe" if SYSTEM == "Windows" else "check")
-        subprocess.run([compiler, "-std=c++17", "-O2", str(PROJECT / "BuildTools/check.cpp"), "-o", str(exe)], check=True)
+        for name in ("overlay", "check"):
+            subprocess.run([compiler, "-std=c++17", "-O2", str(PROJECT / "BuildTools" / (name + ".cpp")),
+                            "-o", str(exe)], check=True)
+            if name == "overlay":
+                subprocess.run([str(exe)], check=True)
         # Send only verified local names. A large pack can exceed Win32's command length.
         root = meshes[0].parents[1]
         names = "\n".join(f.relative_to(root).as_posix() for f in meshes)
@@ -285,8 +326,7 @@ def main():
     root = find_engine(args.engine) if args.action != "verify" else None
     version = engine_version(root) if root else None
     if args.action == "doctor":
-        print(json.dumps({**hardware(), "unreal": version, "sceneReady": (pack / "World.json").is_file(),
-                          "profile": args.profile}, ensure_ascii=False, indent=2))
+        print(json.dumps(diagnose(root, pack, args.profile), ensure_ascii=False, indent=2))
         return
     if args.action != "build":
         meshes = check_pack(pack)
@@ -295,9 +335,7 @@ def main():
             return
     ensure(root and TARGET, "Unreal Editor unavailable. Set UE_ROOT to an installed engine folder.")
     ensure(version[:2] >= [5, 6] and version[0] == 5, "This project targets UE 5.6 or newer 5.x")
-    batch = root / "Engine/Build/BatchFiles"
-    builder = batch / "Build.bat" if SYSTEM == "Windows" else batch / TARGET / "Build.sh"
-    automation = batch / ("RunUAT.bat" if SYSTEM == "Windows" else "RunUAT.sh")
+    builder, automation = build_tools(root)
     env = os.environ.copy()
     env["KOOP_SCENE"] = str(pack)
     js = pack.parent / "simulation/tools/pc/day.mjs"

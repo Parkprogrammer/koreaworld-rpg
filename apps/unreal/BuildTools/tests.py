@@ -77,7 +77,7 @@ class LocalTools(unittest.TestCase):
 
     def test_detection(self):
         with patch.dict(os.environ, {"UE_ROOT": ""}), patch.object(prepare, "TARGET", "Mac"), \
-                patch.object(Path, "home", return_value=self.path), patch.object(prepare.shutil, "which", return_value=None):
+                patch.object(prepare, "install_candidates", side_effect=lambda: self.path.glob("UE_5.*")):
             for minor in (9, 10, 11):
                 root = self.path / ("UE_5." + str(minor))
                 binary = root / "Engine/Binaries/Mac/UnrealEditor.app/Contents/MacOS/UnrealEditor"
@@ -90,6 +90,24 @@ class LocalTools(unittest.TestCase):
                 version.write_text(json.dumps({"MajorVersion": 5, "MinorVersion": minor, "PatchVersion": 0}))
             self.assertEqual(prepare.find_engine(None), (self.path / "UE_5.10").resolve())
             self.assertEqual(prepare.find_engine(self.path / "UE_5.9"), (self.path / "UE_5.9").resolve())
+
+    def test_mac_diagnosis(self):
+        root = self.path / "UE_5.6"
+        build = root / "Engine/Build"
+        (build / "BatchFiles/Mac").mkdir(parents=True)
+        (build / "Build.version").write_text(json.dumps({"MajorVersion": 5, "MinorVersion": 6, "PatchVersion": 1}))
+        (build / "BatchFiles/Mac/Build.sh").touch()
+        hw = {"xcode": "Xcode", "metalCompiler": False, "node": None, "memoryGiB": 16}
+        with patch.object(prepare, "SYSTEM", "Darwin"), patch.object(prepare, "TARGET", "Mac"), \
+                patch.object(prepare, "hardware", return_value=hw):
+            result = prepare.diagnose(root, self.path, "full")
+            self.assertEqual(result["unreal"], [5, 6, 1])
+            self.assertTrue(result["builder"])
+            self.assertFalse(result["packager"])
+            self.assertIn("Metal", str(result["notes"]))
+            self.assertIn("--profile mini", str(result["notes"]))
+            self.assertNotIn(str(self.path), str(result))
+            self.assertIsNone(prepare.diagnose(None, self.path, "mini")["unreal"])
 
     def test_stale_log(self):
         # A no-op editor cannot reuse success from a preceding run.

@@ -13,7 +13,8 @@ class UInstancedStaticMeshComponent;
 class UMaterialInstanceDynamic;
 class USkyAtmosphereComponent;
 class USkyLightComponent;
-class SWidget;
+class SKoopPanel;
+namespace KoopOverlay { enum class Action : unsigned char; }
 
 // Non-owning references. City owns all registered mesh components.
 struct FKoopModelLevels
@@ -55,7 +56,8 @@ private:
 
     TSharedPtr<FJsonObject> Document;
     TSharedPtr<FJsonObject> CustomDay;
-    TSharedPtr<SWidget> Panel;
+    friend class SKoopPanel;
+    TSharedPtr<SKoopPanel> Panel;
     TMap<FString, TArray<FTransform>> Placements;
     TArray<double> FrameTimes;
     FString ReviewDirectory;
@@ -66,6 +68,7 @@ private:
     FString LocalEntry;
     FString ThrowEntry;
     TArray<FVector4> Contacts;
+    FVector Focus = FVector::ZeroVector;
     FVector Shore = FVector::ZeroVector;
     FVector Aim = FVector::ForwardVector;
     double Gravity = 981.;
@@ -82,7 +85,8 @@ private:
     FVector LastEye = FVector::ZeroVector;
     FString LampTier;
     FString EntranceTier;
-    FString Display;
+    float Lens = 76;
+    bool bLab = false;
     float NoticeTime = 0;
     float Playback = 0;
     TArray<int32> FrameViews;
@@ -125,6 +129,9 @@ private:
     void Shot(int32 View);
     void ToggleModels();
     void CreatePanel();
+    void PanelAction(KoopOverlay::Action Key, int32 Index = 0);
+    void ShowPanelError(const FString& Message);
+    void Look(float X, float Y);
     void RefreshText();
     void ChangeLocation(bool bWrite);
     void CalculateDay();

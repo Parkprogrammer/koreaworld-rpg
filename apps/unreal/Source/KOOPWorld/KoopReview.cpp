@@ -1,6 +1,7 @@
 #include "KoopGameMode.h"
 #include "HAL/FileManager.h"
 #include "HAL/PlatformTime.h"
+#include "HAL/PlatformMisc.h"
 #include "Misc/Paths.h"
 #include "UnrealClient.h"
 
@@ -28,7 +29,7 @@ void AKoopController::RunReview()
 
     if (CheckedFrames++ == 0)
     {
-        if (++LastView == UE_ARRAY_COUNT(Names))
+        if (++LastView == int32(UE_ARRAY_COUNT(Names)))
         {
             UE_LOG(LogTemp, Display, TEXT("KOOP_CAPTURE_OK"));
             ReviewDirectory.Empty();
