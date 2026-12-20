@@ -380,6 +380,23 @@ try {
       await followProbe(partial);
       await followProbe(partial, -5.6);
 
+      // Without a rider or other traffic, this straight approach used to
+      // plan a move left immediately and drift out of the outer lane after 3 s.
+      const steady = { id: car.id, pos: new THREE.Vector3(-3431.194, 0, 1200.328), yaw: 4.934, speed: 7.917, steer: .125 };
+      const through = createAutopilot({ ...partial, st: { mode: 'drive', car: steady },
+        sig: () => 0, hit: () => false, obs() {} });
+      await new Promise(setImmediate);
+      assert.ok(through.set(true, gx, gz));
+      assert.ok(through.AP.path[0] === approach && through.AP.s < 17, '신촌 진입');
+      const startS = through.AP.s;
+      for (let frame = 0; frame < 96; frame++) {
+        through.update(dt);
+        assert.equal(through.AP.lane, 2, '신촌 직진 차로 유지');
+        assert.equal(through.AP.pn, null, 'no pending move into the middle lane');
+        stepCar(steady, spec, dt);
+      }
+      assert.ok(through.AP.k === 0 && through.AP.s > startS + 20, '직진하며 20 m 이상 전진');
+
       // 신촌오거리 동쪽 방향. 정차한 구급차 뒤에서 4초 기다리면
       // 정지 차량 우회만 중앙 버스전용차로로 들어가 차체가 걸쳤다.
       const c = { id: car.id, pos: new THREE.Vector3(-3660.286, 0, 1255.717), yaw: 4.369, speed: 0 };
