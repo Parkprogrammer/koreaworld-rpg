@@ -370,15 +370,27 @@ export function scaffoldContribution(args) {
   return doc;
 }
 
+const flags = new Set(['dry-run', 'place-only', 'force', 'sync']);
+
 function parseCliArgs(argv) {
   const out = { _: [] };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a.startsWith('--')) {
-      const k = a.slice(2);
+      // Do not silently treat --dry-run=true or --place-only=true as unrelated
+      // option names: that could write a file or attach an unintended building.
+      const k = a.slice(2).split('=', 1)[0];
       const next = argv[i + 1];
-      if (!next || next.startsWith('--')) out[k] = true;
-      else { out[k] = next; i++; }
+      if (flags.has(k)) {
+        if (a.includes('=') || (next !== undefined && !next.startsWith('--'))) {
+          throw new Error('--' + k + ' takes no value');
+        }
+        out[k] = true;
+      } else {
+        if (a.includes('=') || !next || next.startsWith('--')) throw new Error('Expected --' + k + ' VALUE');
+        out[k] = next;
+        i++;
+      }
     } else out._.push(a);
   }
   return out;
@@ -389,9 +401,6 @@ function runCli() {
   const cmd = args._[0] || 'check';
 
   if (cmd === 'new') {
-    for (const flag of ['dry-run', 'place-only', 'force']) {
-      if (args[flag] !== undefined && args[flag] !== true) throw new Error('--' + flag + ' takes no value');
-    }
     const doc = scaffoldContribution(args);
     const folder = doc.type === 'building' ? 'buildings' : doc.type === 'zone' ? 'zones' : 'places';
     const target = path.join(CONTRIB_DIR, folder, `${doc.id}.json`);
