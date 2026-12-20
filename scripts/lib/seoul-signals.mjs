@@ -66,7 +66,7 @@ export function publishSignals(out, buf, check) {
 // a reversal or a bend sampled at short intervals must not win extra votes.
 export function signalAxis(survey, x, z, fallback) {
   const radius = 24, r2 = radius * radius;
-  let c = 0, s = 0, sum = 0;
+  let c = 0, s = 0, sum = 0, barC = 0, barS = 0, bars = 0;
   for (const link of linksAround(survey, x, z, radius)) {
     const { ux, uz, d } = link, dx = x-link.x, dz = z-link.z;
     const along = dx*ux + dz*uz, across = dx*uz - dz*ux;
@@ -78,13 +78,20 @@ export function signalAxis(survey, x, z, fallback) {
     // stop bar across one lane the same vote as the corresponding path.
     const weight = (b-a) * (span2 - (a*a + a*b + b*b)/3) / r2 * (link.stop ? 10 : 1);
     const angle = Math.atan2(ux, uz) * 4;
-    s += Math.sin(angle) * weight;
-    c += Math.cos(angle) * weight;
-    sum += weight;
+    const vx = Math.cos(angle) * weight, vz = Math.sin(angle) * weight;
+    if (link.stop) { barC += vx; barS += vz; bars += weight; }
+    else { c += vx; s += vz; sum += weight; }
   }
+  // Turning links can outnumber the straight approaches. Prefer the
+  // approach at the stop line when the nearby bars agree on the axes.
+  // These are model weights. Check against B3 with --fit.
+  const gain = bars > 12 && Math.hypot(barC, barS) > .8 * bars ? 4 : 1;
+  c += gain * barC;
+  s += gain * barS;
+  sum += gain * bars;
   // Keep the map estimate around sparse or conflicting paths. Preserve
   // the original phase group by taking the nearer of the two axes.
-  if (sum < 12 || Math.hypot(c, s) < .5 * sum) return fallback;
+  if (sum < 12 || Math.hypot(c, s) < .25 * sum) return fallback;
   const axis = Math.atan2(s, c) * .25, quarter = Math.PI / 2;
   return axis + Math.round((fallback-axis) / quarter) * quarter;
 }

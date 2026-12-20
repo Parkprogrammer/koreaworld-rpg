@@ -96,6 +96,10 @@ near(axis([segment(6,18,1,3), segment(1,3,-6,-18)]), theta);
 near(axis([straight,segment(-18,6,18,-6,true)], Math.PI/2), theta + Math.PI/2);
 near(axis([segment(0,-12,0,12),segment(-10,-10,10,10)],.17),.17);
 near(axis([segment(0,-2,0,2)],.37),.37);
+// Three turning links must not drown out an unambiguous stop bar.
+const turns = [0,1,2].map(() => segment(-15,-15,15,15));
+near(axis([...turns, segment(-2,0,2,0,true)],.09),0);
+near(axis([segment(-3,0,3,0,true),segment(-2.12,-2.12,2.12,2.12,true)],.21),.21);
 near(axis([segment(-25,-8,-25,13)],.42),.42);
 
 // Check the grid against the original first-match rule. A centroid may

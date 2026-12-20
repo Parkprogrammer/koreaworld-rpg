@@ -51,8 +51,10 @@ city-only table. Another 1,838 positions fill gaps using Overture Maps 2026-11-1
 contributors (ODbL). Points within 60 m of a city record are excluded before clustering within 40 m.
 
 Signal axes are estimates. A2 lane tangents and B2 stop lines vote within 24 m, treating opposing and
-perpendicular directions as one pair of axes. A 3.2 m stop bar gets as much weight as a lane running through the centre
-(32 weighted metres). Sparse or conflicting evidence falls back to the map and crossing geometry.
+perpendicular directions as one pair of axes. A 3.2 m stop bar starts with the weight of a lane through
+the centre (32 weighted metres). When the stop bars contribute over 12 weighted metres and their
+directional agreement exceeds 80%, their votes count four times to limit the influence of turning
+paths. Below 12 weighted metres in total or 25% agreement the map and crossing estimate stays in use.
 The workbook records crossing types and pedestrian lights. Vehicle turns, signal phases, intersection
 spans and the signal attributes inferred for the OSM gaps are model assumptions.
 
@@ -182,8 +184,9 @@ OpenStreetMap 기여자 자료(ODbL)로 보완합니다. 서울시 좌표에서 
 미만인 점을 묶습니다.
 
 신호 방향은 반경 24 m의 A2 차로와 B2 정지선으로 추정합니다. 반대 방향과 직각 방향은 같은 축 쌍으로 봅니다.
-차로 하나를 가로지르는 3.2 m 정지선과 중심을 관통하는 차로(가중 길이 32 m)에 같은 비중을 둡니다.
-자료가 적거나 서로 어긋나면 지도와 횡단보도에서 추정한 방향을 유지합니다. 서울시 자료에 있는 항목은 횡단보도
+3.2 m 정지선과 중심을 관통하는 차로(가중 길이 32 m)에 같은 기본 비중을 둡니다. 정지선의 가중 길이가
+12 m를 넘고 방향 일치도가 80%를 넘으면 회전 차로의 영향을 줄이기 위해 정지선 비중을 네 배로 높입니다.
+전체 가중 길이가 12 m 미만이거나 일치도가 25% 미만이면 지도와 횡단보도의 추정 방향을 유지합니다. 서울시 자료에 있는 항목은 횡단보도
 종류와 보행등 유무입니다. 차량 회전, 신호 주기, 교차로 폭과 OSM 보완 지점의 신호 속성은 모형의 추정입니다.
 
 [전체 재생성 명령](#checking-the-seoul-signals)에 원본 엑셀 파일을 지정합니다. `--check`를 빼면 두 자료가 모두
