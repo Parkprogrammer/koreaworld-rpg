@@ -3,6 +3,7 @@ import { hypot } from '../lib/hyp.js';
 import { breakNow, holyDay, kstDate, lunarEve, lunarPhase, schoolCeremony, suneungNow } from '../lib/kr-holidays.js';
 import * as shopHours from '../lib/shop-hours.js';
 import { TEMPLES } from '../journey/bell-core.js';
+import { restShare } from '../traffic-ext/rest-stops.js';
 import { selfStation } from '../lib/fuel-self.js';
 export { holyDay };
 
@@ -173,6 +174,8 @@ const hs = s => { let x = 2166136261; for (let i = 0; i < s.length; i++) x = Mat
 // 추운 날 입김 (추정): 기온(게임 시각, liveData.tempC) BREATH[0]도 밑에서 보이기 시작해 BREATH[1]도에서 가장 짙음.
 // 숨 한 번에 내쉬는 몫(BR_EX)만 얼굴 앞에 김이 나왔다 흩어짐. 숨 주기는 쉴 때 약 4초(분당 15회), 달릴 때 2초
 export const BREATH = [8, -4], BR_EX = .45;
+// 휴게소 사람(ex 안 restLots 장면): 휴게소 건물 앞 REST_R m 안, 한낮 걷는 사람 REST_WALK명, 차양 아래 서 있는 사람 REST_STAND명(restShare 배율 전, 추정)
+export const REST_R = 260, REST_WALK = 8, REST_STAND = 5;
 // 주유소 직원(ex 안 주유소 장면): 플레이어 FUEL_R m 안 앞마당, 간판 찾는 거리 FUEL_SIGN m, 첫째 근무 FUEL_H, 둘째 FUEL_H2(추정)
 export const FUEL_R = 150, FUEL_SIGN = 45, FUEL_H = [6, 22], FUEL_H2 = [8, 20];
 export const breathK = t => !(t < BREATH[0]) ? 0 : min(1, (BREATH[0] - t) / (BREATH[0] - BREATH[1]));
@@ -715,6 +718,26 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
           const dx = max(b.x0, min(b.x1, g[0])), dz = max(b.z0, min(b.z1, g[1])), L = hypot(g[0] - dx, g[1] - dz); if (L < 4 || L > 30) continue;
           const ex = dx + (g[0] - dx) / L * .45, ez = dz + (g[1] - dz) / L * .45; nd++;
           out.push({ i: id + ':r', a: ar[[4, 2, 4, 0][q % 4]], x: g[0], z: g[1], y: atan2(ex - g[0], ez - g[1]), ac: 'exercise_run', pts: [g[0], g[1], ex, ez] });
+        } }
+      // 고속도로 휴게소(props/rest-areas.js scene.userData.restLots, 지방만): 차에서 내린 사람이 주차 칸 사이 흰 선을 따라 건물 앞 차양까지
+      //   걸어갔다 돌아오고(3점 경로), 몇 명은 차양 아래 서서 쉬거나 휴대폰을 본다. 사람 수는 휴게소 차 드나듦과 같은 시간, 요일 비(traffic-ext/rest-stops.js
+      //   restShare: 낮 1, 새벽 .15, 주말 1.13, 명절, 눈 오는 날)에 맞춤. 비 오면 걷는 사람 .6. 자리, 수는 추정(방문객 수 자료 없음). 플레이어 REST_R m 안 휴게소만
+      const RL = scene?.userData?.restLots;
+      if (RL?.size) { const rs = restShare(h), ws = rs * (rain ? .6 : 1);
+        for (const L of RL.values()) {
+          if (!Number.isFinite(L.fu)) continue;
+          const at = (u, n) => [L.ox + L.ux * u + L.nx * n, L.oz + L.uz * u + L.nz * n], [cx, cz] = at(L.fu, L.fn); if (hypot(cx - px, cz - pz) > REST_R) continue;
+          const id = 'ra:' + L.id, nW = Math.round(REST_WALK * ws), nS = Math.round(REST_STAND * rs), f0 = L.fu - L.fw / 2 + 1.5, f1 = L.fu + L.fw / 2 - 1.5, nL = floor((L.lu1 - L.lu0) / 2.5);
+          for (let k = 0; k < nW && nL > 0; k++) {
+            const q = hs(id + ':w' + k), u = L.lu0 + 2.5 * (1 + q % (nL - 1 || 1)), uf = max(f0, min(f1, u + ((q >>> 8) % 9 - 4))), P = [at(u, L.nA + 16), at(u, L.fn - 5), at(uf, L.fn + .5)];
+            if (!P.every(([x, z]) => L.ok?.(x, z) ?? true)) continue;
+            out.push({ i: id + ':w' + k, a: ar[[0, 1, 4, 7, 8, 5, 2, 3][q % 8]], x: P[0][0], z: P[0][1], y: atan2(P[1][0] - P[0][0], P[1][1] - P[0][1]), ac: 'errand_shop', pts: P.flat() });
+          }
+          for (let k = 0; k < nS; k++) {
+            const q = hs(id + ':s' + k), uf = f0 + (q % 1000) / 1000 * (f1 - f0), [x, z] = at(uf, L.fn - 1 + (q >>> 10) % 3), [tx, tz] = at(uf, L.nA);
+            if (!(L.ok?.(x, z) ?? true)) continue;
+            out.push({ i: id + ':s' + k, a: ar[[0, 1, 7, 8, 4, 2][q % 6]], x, z, y: atan2(tx - x, tz - z), ac: 'social_chat', ph: q % 3 === 0 });
+          }
         } }
       // 주유소 직원(traffic-ext/fuel-stations.js 지방 앞마당, __game.fuelStations, fuelStationsOsm drawn()): 간판 이름(streamer signInfo, 주유소 FUEL_SIGN m 안)이
       //   셀프가 아닌 곳(lib/fuel-self.js, city-interact 주유 값과 같은 규칙, 전국 셀프 61 %)만 작업복 직원이 주유기 섬 옆 차로 쪽에 선다.
