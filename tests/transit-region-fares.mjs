@@ -110,6 +110,9 @@ npcNow = null; globalThis.__game.hour = 12;
   assert.equal(svcRatio(B, '세종', 'hair'), null); assert.equal(svcRatio(B, '서울', 'bath'), null); assert.ok(Math.abs(svcRatio(B, '광주', 'kara') - Math.exp((Math.log(9200 / 11692) + Math.log(15200 / 13231) + Math.log(17800 / 24462) + Math.log(8100 / 11000)) / 4)) < 1e-12);
   const sp = await price('서울', 'hair', 'OO헤어'); assert.ok(sp[0].includes(cut.toLocaleString()), sp[0]);
   const jn = await price('전남', 'hair', 'OO헤어'); assert.ok(jn[0].includes((Math.round(cut * r / 100) * 100).toLocaleString()), jn[0] + ' ' + r);
+  // 종량제 봉투 20 L 10장: 시도 값(참가격 공공요금 2026-07) x 10, 외식이나 개인서비스 비는 안 곱함
+  assert.ok((await price('전남', 'conv', 'OO편의점')).some(t => t.includes('3,580')), '전남 358 x 10'); assert.ok((await price('부산', 'conv', 'OO편의점')).some(t => t.includes('7,730')));
+  assert.ok((await price('서울', 'conv', 'OO편의점')).some(t => t.includes('4,900'))); assert.equal(Object.keys(J.bagRegion.by).length, 17);
   const ph = await price('전남', 'pharm', 'OO약국'); assert.ok(ph[0].includes(J.menu.pharm[0][1].toLocaleString()), '약 값은 전국 같음 ' + ph[0]);
   tr.regional = false;
 }
