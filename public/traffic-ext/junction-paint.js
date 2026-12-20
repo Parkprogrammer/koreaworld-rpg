@@ -119,7 +119,8 @@ export function junctionPaint(hd,{pos:p,detail,uv},out,{grid,cell,deckStart,brid
     for(let k=0;k<=n;k++) {
       const s=h*(2*k/n-1),X=x+u*s,Z=z+v*s;
       const y=surface(X,Z),lo=surface(X-.225*v,Z+.225*u),hi=surface(X+.225*v,Z-.225*u);
-      if(!(abs(y-lo)<.08 && abs(y-hi)<.08 && (!k || abs(y-points[k-1][2])<.2)))break;
+      if(y==null || lo==null || hi==null ||
+          !(abs(y-lo)<.08 && abs(y-hi)<.08 && (!k || abs(y-points[k-1][2])<.2)))break;
       points.push([X,Z,y,lo,hi]);
     }
     if(points.length!==n+1)continue;
@@ -168,27 +169,37 @@ export function junctionPaint(hd,{pos:p,detail,uv},out,{grid,cell,deckStart,brid
     out.idx.push(...ids);
     corners(hd,ring,sides,inward,{out,base:detail.length,limit,surface,nearDeck,occupied});
   });
+  // A missing national pack must not lose a complete city guide network.
+  // A closed municipal loop may support its own interior dots, never
+  // a new yellow boundary, island, stop or removal of a pedestrian pad.
+  const loops=[];
+  if(!stops.length)boxes(hd.guides,new Set(hd.guides),(ring,inner,sides,inward)=>{
+    loops.push((x,z)=>sides.every(a=>inward*((z-a.z)*a.u-(x-a.x)*a.v)>=-.1));
+  });
   for(const row of hd.guides) {
     const [x,z,X,Z,code]=row;
     if(code<32 || code>=52)continue;
     const length=hypot(X-x,Z-z),ux=(X-x)/length,uz=(Z-z)/length;
     if(!(length>.2 && length<41))continue;
     const span=edge(row);
-    if(!boundaries.some(a=>near(a,span,36,20)) && !stops.some(a=>near(a,span,26,18)))continue;
+    const anchored=boundaries.some(a=>near(a,span,36,20)) || stops.some(a=>near(a,span,26,18));
+    if(!anchored && !loops.length)continue;
     for(let t=-(code-32)/10;t<length;t+=2) {
       const a=max(t,0),b=min(t+1,length);
       if(b-a<.12)continue;
       if(out.detail.length+4>limit)return;
       const mx=x+(a+b)*.5*ux,mz=z+(a+b)*.5*uz;
+      if(!anchored && !loops.some(inside=>inside(mx,mz)))continue;
       if(nearDeck(mx,mz,1))continue;
       if(occupied(mx,mz,.75))continue;
       const x0=x+a*ux,z0=z+a*uz,x1=x+b*ux,z1=z+b*uz;
       const y0=surface(x0,z0),y1=surface(x1,z1),y=surface(mx,mz);
-      if(!(abs(y1-y0)<.16*(b-a)+.02 && abs(y-(y0+y1)/2)<.016))continue;
-      const i=detail.length+out.detail.length,dx=.075*uz,dz=-.075*ux;
+      if(y==null || y0==null || y1==null || !(abs(y1-y0)<.16*(b-a)+.02 && abs(y-(y0+y1)/2)<.016))continue;
+      // Estimate a 20 cm white stroke on the measured guide axis.
+      const i=detail.length+out.detail.length,dx=.10*uz,dz=-.10*ux;
       out.pos.push(x0-dx,y0,z0-dz,x0+dx,y0,z0+dz,x1-dx,y1,z1-dz,x1+dx,y1,z1+dz);
       for(let j=0;j<4;j++) {
-        out.col.push(.58,.57,.54);
+        out.col.push(.67,.66,.62);
         out.norm.push(0,1,0);
         out.detail.push(3);
         out.uv.push(j%2,j>>1);

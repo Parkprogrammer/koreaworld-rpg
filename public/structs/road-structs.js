@@ -1,5 +1,5 @@
 import {insideYeoui,yeouiGrade,yeouiPortal} from './yeoui.js';
-import {roadMarkings} from './road-markings.js';
+import {junctionMark,roadMarkings} from './road-markings.js';
 import {setPaint,deckPaint,neighbourCrossings,forkEdges,CROSSING_FITS,fitCrossings} from './road-paint.js';
 import { prepareRamp, donghoArm, donghoGrade } from './ramp-curves.js';
 import { deckCap, easeGrade, sadangGrade, supportSpan } from './overpass-grades.js';
@@ -101,14 +101,14 @@ export function mk(I, b, h) {
   // SM 대입과 같은 작업 안에서 ready를 보내므로 첫 build 전에 준비가 끝난다
   self.postMessage({ type: 'ready' });
   const ranges=[];
-  let forks, paint, umyeonNorth, crossings;
+  let forks, paint, umyeonNorth, crossings, wallPaint;
   const f = (ch, B, ways, hd, neighbours, dist, nearby) => {
     ranges.length=0;
     f.fw = ways && nearby ? (P, dy) => besideRoad(P, nearby, dist, dy) : undefined;
     swReset(B, ways, ch, TB, ht, hd);
     forks=hd && ways ? forkEdges(hd,ch) : null;
     f.cross=ways && neighbours ? neighbourCrossings(neighbours,dist) : undefined;
-    paint=ways && nearby && !forks?.fitted ? roadMarkings(ways,nearby,neighbours,dist,forks?.marks || hd,han) : null;
+    paint=ways && nearby ? roadMarkings(ways,nearby,neighbours,dist,forks?.marks || hd,han,forks?.fitted) : null;
     f.paint=forks || paint ? (rp,P,r)=>{
       forks?.add(P,r,B.p.length/3);
       if(r.w>=5)paint?.add(B.p.length/3,rp,r);
@@ -136,7 +136,7 @@ export function mk(I, b, h) {
   // The worker emits elevated ribbons only after the barrier pass.
   let deckStart;
   f.barriers = (B,...args) => {
-    if (B.jamsu) trimJamsu(B.p,B.jamsu);
+    wallPaint=B.jamsu && trimJamsu(B.p,B.jamsu);
     if (B.mojeon) trimMojeon(B.p);
     barriers(B,...args);
     forks?.reserve?.(B);
@@ -156,15 +156,31 @@ export function mk(I, b, h) {
     const keys = ['pos','norm','col','uv','detail','idx'];
     const old = keys.map(k => road[k].buffer);
     if(crossings) fitCrossings(road,deckStart,crossings);
-    const marks=paint ? paint.finish(road,openings,deckStart) : forks?.marks || hd;
+    let marks=paint && !forks?.fitted ? paint.finish(road,openings,deckStart) : forks?.marks || hd;
+    // A surveyed median replaces the automatic lane fit, never the
+    // municipal junction markings for the rest of the tile.
+    if(forks?.fitted && marks?.city)marks={...marks,guides:marks.city.filter(junctionMark)};
+    // Roads can extend past the ownership halo. Keep any outlying stop
+    // bars clipped to this mesh, without changing the traffic query.
+    if(marks?.border?.length) {
+      const bars=marks.border.filter(a=>a.length===4);
+      if(bars.length)marks={...marks,stops:marks.stops.concat(bars)};
+    }
     const end=road.detail?.length;
     const cell=tiles?.[0]?.cell;
     I.observePavement?.(road,ranges,ht,0,end,tiles);
     const surface=cell && fitPavement(road,ranges,cell,ht,tiles,flip);
     I.observePavement?.(road,ranges,ht,1,end,tiles);
     if (marks) applyHdPaint(road,marks,deckStart,han,paint?.removed,surface?.source);
-    paint?.clear(road,deckStart,end);
+    if(!forks?.fitted)paint?.clear(road,deckStart,end);
     forks?.apply(road);
+    // Fitted roads have their own lane material and clearance. Resolve
+    // untouched one-way pairs only after the fit has claimed its rows.
+    if(forks?.fitted)paint?.finish(road);
+    if(wallPaint)for(const [i,t] of wallPaint) {
+      const u=road.uv;
+      u[i]+=(u[i]-u[i-2])*t/(1-t);
+    }
     surface?.refresh();
     if(umyeonNorth) openUmyeon(road,deckStart,end);
     paint=forks=null;
@@ -609,13 +625,22 @@ function trimMojeon(p) {
 // past each end. Interpolate along the same row to keep the road grade.
 function trimJamsu(p,rows) {
   const [ux,uz,L]=dir([1864.8,6372.3],[1887.2,6430.1]);
+  const taper=[];
   for (const [start,n,stride] of rows) for (let k=1;k<=n;k++) {
     const i=start+k*stride-3, x=p[i]-1864.8, z=p[i+2]-6372.3;
     const s=ux*x+uz*z, d=3.88-(ux*z-uz*x);
-    if (s< -4 || s>L+4 || d<=0) continue;
+    if (s< -4 || s>L+16 || d<=0) continue;
     const t=d/(ux*(p[i-1]-p[i+2])-uz*(p[i-3]-p[i]));
+    // The wall ends abruptly. Ease only the paint back to the full
+    // carriageway over 12 m, keeping the entire paved shoulder.
+    if(s>L+4) {
+      const q=(s-L-4)/12;
+      if(t>0 && t<.65)taper.push([i/3*2,t*(1-q*q*(3-2*q))]);
+      continue;
+    }
     if (t>0 && t<1) for (let j=i;j<i+3;j++) p[j]+=t*(p[j-3]-p[j]);
   }
+  return taper;
 }
 
 // 우면산터널. 새 북쪽 램프의 두 축은 약 8.5 m 떨어져 있다.

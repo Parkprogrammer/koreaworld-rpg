@@ -25,7 +25,8 @@ function sample({idx,pos,detail,uv,col},x,z,accept=d=>d>=10,layers) {
     if (!layers && top && top.y>=y) continue;
     const u=read(i=>uv[2*i]),v=read(i=>uv[2*i+1]),hw=read(i=>col[3*i])*30;
     const clearance=Math.min(read(i=>(col[3*i+2]>>8&255)-128),read(i=>(col[3*i+2]>>16)-64));
-    const hit={y,code,u,v,hw,clearance,ink:read(i=>col[3*i+2]),fork:read(i=>(col[3*i+2]>>6)&3),j:24*read(i=>col[3*i+1])-6};
+    const green=read(i=>col[3*i+1]),stripe=u+(green<-.5?green+4:0);
+    const hit={y,code,u,v,hw,stripe,clearance,ink:read(i=>col[3*i+2]),fork:read(i=>(col[3*i+2]>>6)&3),j:24*green-6};
     layers?.push(hit);
     if (!top || y>top.y) top=hit;
   }
@@ -36,13 +37,13 @@ function sample({idx,pos,detail,uv,col},x,z,accept=d=>d>=10,layers) {
 // longitudinal step. Put the whole crossing between two rows.
 function mesh(...strips) {
   const pos=[],col=[],uv=[],detail=[],idx=[];
-  for (const {arm=false,bend=false,deck=false,start=-10.5,end=10.5,step=3} of strips) {
+  for (const {arm=false,bend=false,deck=false,start=-10.5,end=10.5,step=3,offset=0,height=0} of strips) {
     const count=Math.ceil((end-start)/step);
     for (let i=0;i<=count;i++) {
       const v=start+(end-start)*i/count,n=detail.length;
       for (const u of [7,0,-7]) {
-        const x=u+(bend ? .02*v*v : 0);
-        pos.push(arm?v:x,deck?6:0,arm?x:v);
+        const x=u+offset+(bend ? .02*v*v : 0);
+        pos.push(arm?v:x,deck?6:height,arm?x:v);
         uv.push(u/5,v/5);
         col.push(.15,1,.1);
         detail.push(1120+(deck?8:0));
@@ -198,19 +199,50 @@ const ab=name=>new Uint8Array(fs.readFileSync(url(name))).buffer;
 const shaders=json('data/streamer-shaders.json'), frag=shaders.road[1][1];
 assert.ok(shaders.misc.gl[4].includes('vec4 vRdDash') && shaders.road[0][1].includes('vec4 vRdDash'));
 assert.ok(shaders.misc.gl[5].includes('mod(floor(color.b/256.),256.)-128.,floor(color.b/65536.)-64.'));
-assert.ok(frag.includes('min(vRdDash.z,vRdDash.w)') && frag.includes('if(isOne<.5||isBus>.5)yF*=laneKeep'));
+assert.ok(frag.includes('min(vRdDash.z,vRdDash.w)') && frag.includes('min(vRdDash.z,vRdDash.w));yF*=laneKeep;dashF*=laneKeep;'));
 assert.ok(frag.includes('dashF*=laneKeep') && frag.includes('blueLine*=laneKeep') && !frag.includes('edgeF*=laneKeep'));
 
 // Both approach directions share a centred 96 cm lattice. A full white
 // band is 46.08 cm wide. Keep 52 cm clear at each edge. Round the number
 // of pitches in the available span, biasing ties by 5 mm per side so
 // centimetre-quantised widths stay on the same parity in Float32.
-assert.ok(frag.includes('abs(ac)<hw-.52){float zf=abs(fract(abs(ac)/.96+.5*floor((hw-.275)/.48))-.5);'));
+assert.ok(frag.includes('abs(ac)<hw-.52){float stripe=ac+(vColor.g<-.5?vColor.g+4.:0.),zf=abs(fract(abs(stripe)/.96+.5*floor((hw-.275)/.48))-.5);'));
 assert.ok(frag.includes('1.-S(.24-aa,.24+aa,zf)') && frag.includes('if(pnt<.48)discard;'));
 const phase=(u,w)=>{
   const f=Math.abs(u)/.96+.5*Math.floor((w-.275)/.48);
   return Math.abs(f-Math.floor(f)-.5);
 };
+// The survey covers 21 m of pavement, including a double-counted
+// 7 m overlap. One end is clipped by the kerb. Reversing the input
+// order must not change either the origin or the pitch of the stripes.
+{
+  const bands=[[0,-1.6,0,1,11,1.4],[.35,1.6,.012,-Math.sqrt(1-.012**2),10.7,1.4]];
+  for(const crossings of [bands,bands.slice().reverse()]) {
+    const road=mesh({offset:-3.5},{offset:3.5});
+    road.detail.fill(1121);
+    const {crossings:n,stops}=applyHdPaint(road,{crossings,stops:[[-6,5,6,5]]});
+    assert.equal(n,2);
+    assert.equal(stops,1);
+    for(let x=-9;x<=9;x+=.125)for(const z of [-1.6,1.6]) {
+      const hit=sample(road,x,z,d=>d===2);
+      assert.ok(hit && Math.abs(phase(hit.stripe,hit.hw)-phase(x,11))<.0001);
+      assert.ok(sample(road,x,z).clearance>=0,'clear either asphalt layer');
+    }
+    for(const [x,z] of bands) {
+      const hit=sample(road,x,z,d=>d===2);
+      assert.ok(Math.abs(hit.u)<1e-5 && Math.abs(hit.v-1.8)<1e-5,'pedestrian centre unchanged');
+    }
+  }
+  for(const strips of [
+    [{offset:-3.5},{offset:3.5,height:.4}],
+    [{offset:-5},{offset:-5},{offset:9.2}]
+  ]) {
+    const road=mesh(...strips),copy=structuredClone(road);
+    assert.equal(applyHdPaint(road,{crossings:[bands[0]]}).crossings,0,
+      'do not fill a change of level or a hole between overlapping strips');
+    assert.deepEqual(road,copy);
+  }
+}
 for(let cm=100;cm<=2550;cm++) {
   const w=cm/100, hw=Math.fround(Math.fround(w/30)*30), n=Math.round((2*w-1.04)/.96+1e-6);
   const last=.48*(n-1), limit=hw-.52;
@@ -360,11 +392,11 @@ for(const [x,z,w,r] of [[312.74,9978.875,9.5,.02766],[332.68,9981.02,9.7,.06289]
     const layers=[], t=i*.1;
     const a=sample(sadang,x+t*Math.cos(r),z+t*Math.sin(r),d=>d===2,layers);
     assert.ok(a && Math.abs(a.hw-w)<.01 && a.v>.05 && a.v<3.55);
-    const d=phase(a.u,a.hw);
+    const d=phase(a.stripe,a.hw);
     ink+=d<.24;
     for(const b of layers) if (Math.abs(a.y-b.y)<.002) {
-      assert.ok(Math.abs(d-phase(b.u,b.hw))<.001,'opposite approaches disagree');
-      assert.equal(d<.24,phase(b.u,b.hw)<.24,'white stripe fills a gap');
+      assert.ok(Math.abs(d-phase(b.stripe,b.hw))<.001,'opposite approaches disagree');
+      assert.equal(d<.24,phase(b.stripe,b.hw)<.24,'white stripe fills a gap');
     }
   }
   assert.ok(ink>=35 && ink<=46,'retain the gaps between full stripes');

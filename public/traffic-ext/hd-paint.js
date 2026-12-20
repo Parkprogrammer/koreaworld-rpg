@@ -120,6 +120,76 @@ function dashPhases(rows) {
   return {phase,stretch};
 }
 
+// Overlapping carriageways double-count part of a crossing or stop bar.
+// Verify the union on three transverse sections. A kerb can clip an end,
+// but a gap in the middle or a split in height must not pass as asphalt.
+function sharedSpan(out,first,hw,firstVertex,length) {
+  const {idx,pos,uv}=out;
+  for(const v of [.1*length,.5*length,.9*length]) {
+    const spans=[];
+    for(let j=first;j<idx.length;j+=3) {
+      let x,y;
+      for(let k=0;k<3;k++) {
+        const a=idx[j+k]-firstVertex,b=idx[j+(k+1)%3]-firstVertex;
+        const s=uv[2*a+1],t=uv[2*b+1];
+        if((s>v)===(t>v))continue;
+        const f=(v-s)/(t-s),u=uv[2*a]*(1-f)+uv[2*b]*f,h=pos[3*a+1]*(1-f)+pos[3*b+1]*f;
+        if(x===undefined){x=u;y=h;continue;}
+        if(abs(x-u)>1e-6)spans.push(x<u?[x,u,y,h]:[u,x,h,y]);
+        break;
+      }
+    }
+    if(!spans.length)return false;
+    spans.sort((a,b)=>a[0]-b[0]);
+    const [left]=spans[0];
+    let [a,b,ha,hb]=spans[0];
+    for(let i=1;i<spans.length;i++) {
+      const [c,d,hc,hd]=spans[i],s=min(b,d);
+      if(c>b+.02)return false;
+      if(c>b) {
+        if(abs(hb-hc)>.12)return false;
+      } else if(abs(ha+(hb-ha)*(c-a)/(b-a)-hc)>.12 ||
+          abs(ha+(hb-ha)*(s-a)/(b-a)-hc-(hd-hc)*(s-c)/(d-c))>.12)return false;
+      if(d>b)[a,b,ha,hb]=spans[i];
+    }
+    if(b-left<1.5*hw || left>-.58*hw || b<.58*hw)return false;
+  }
+  return true;
+}
+
+// Adjacent B3 rectangles often face in opposite directions and have
+// slightly different centres. Use a common 96 cm stripe grid, keeping
+// each original clipped footprint, approach direction and walking surface.
+function alignCrossings(out,bands) {
+  bands.sort((a,b)=>b.w-a.w || a.x-b.x || a.z-b.z);
+  for(let i=0;i<bands.length;i++) {
+    const a=bands[i];
+    for(let j=0;j<i;j++) {
+      const b=bands[j],dot=a.u*b.u+a.v*b.v,dx=a.x-b.x,dz=a.z-b.z;
+      // Same-direction surveys on separate approaches may be deliberately
+      // staggered. Only join them on a verified shared pavement.
+      if(abs(dot)<.998 || dot>0 && !(a.shared && b.shared) ||
+          abs(dx*b.v-dz*b.u)>min(a.shared&&b.shared?3.2:2,.24*a.w) ||
+          abs(dx*b.u+dz*b.v)>a.h+b.h+.85 || abs(a.w-b.w)>min(2.5,.25*b.w))continue;
+      const r=b.ref||b;
+      if(abs(a.u*r.u+a.v*r.v)<.998)continue;
+      a.ref=r;
+      // The shader centres even and odd stripe counts half a pitch apart.
+      const shift=(a.x-r.x)*r.v-(a.z-r.z)*r.u+
+        .48*(floor((r.w-.275)/.48)-floor((a.w-.275)/.48));
+      const offset=shift-.96*Math.round(shift/.96);
+      // NPCs recover the walking axis at U=0, V=1.8. Leave both
+      // coordinates alone. Only HD zebras use negative green, encoding
+      // the small phase and rotation adjustment in the paint material.
+      for(let k=a.start;k<a.end;k++) {
+        const u=(out.pos[3*k]-a.x)*r.v-(out.pos[3*k+2]-a.z)*r.u+offset;
+        out.col[3*k+1]=-4+Math.sign(a.u*r.u+a.v*r.v)*u-out.uv[2*k];
+      }
+      break;
+    }
+  }
+}
+
 export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), sources) {
   const stats = { stops: 0, crossings: 0, bumps: 0, lanes: 0, replaced: 0 };
   if (!hd || !road?.idx?.length || !road.detail ||
@@ -406,6 +476,8 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
             lo=min(lo,h); hi=max(hi,h);
             const key=Math.round(u*1000)*200000+Math.round(v*1000);
             let vertex=vertices.get(key);
+            if (vertex!==undefined && (detail===2 || stop) && abs(out.pos[3*(vertex-d.length)+1]-h-.022)>.12)
+              invalid=true;
             if (vertex===undefined) {
               vertex=d.length+out.detail.length;
               vertices.set(key,vertex);
@@ -427,7 +499,9 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
     const ratio = area/(4*hw*hdp);
     if (mask && !invalid && abs(ratio-1)<1e-6 && out.detail.length>start+4)
       planarStripe(start,startI,x,z,ux,uz,hw,hdp);
-    if (invalid || ratio<.48 || ratio>1.18 || hi-lo>.65+.24*max(hw,hdp) || out.detail.length>LIMIT) {
+    if (invalid || ratio<.48 || hi-lo>.65+.24*max(hw,hdp) || out.detail.length>LIMIT ||
+        ratio>1.18 && !((detail===2 && hw>=8 || stop && hw>=2) && ratio<2.01 &&
+          sharedSpan(out,startI,hw,d.length,stop?2*hdp:3.6))) {
       out.pos.length=out.col.length=out.norm.length=start*3;
       out.uv.length=start*2; out.detail.length=start; out.idx.length=startI;
       return false;
@@ -436,6 +510,7 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
       out.uv[j]+=(out.uv[j]-phase)*adjust;
     if (detail===2 || stop) {
       const bar=stop ? null : {x,z,ux,uz};
+      if(!stop)bands.push({x,z,u:ux,v:uz,w:hw,h:hdp,start,end:out.detail.length,shared:ratio>1.18});
       // Commit only after this marking survives the area, level and budget checks.
       // Three (index, margin) pairs per axis. The transverse byte and the
       // longitudinal 7 bits fit above the old flags in a float, at 8 steps/m.
@@ -509,6 +584,8 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
           }
         }
         for (let j=i; j<=end; j++) remove.add(j);
+        // Curved kerb wings start at V=.001, a new pad at V=0.
+        for(let j=end+1;d[j]===2 && uv[2*j+1]!==0;j++)remove.add(j);
         stats.replaced++;
       } else if (abs(along-5.3)<=5) {
         for (let j=i; j<=end; j++) c[j*3+2]=0; // suppress estimated stop, retain zebra
@@ -516,11 +593,15 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
     }
   }
   let artsWest=false, artsEast=false;
-  const unplaced=[];
+  const unplaced=[],bands=[];
   // Phase is measured over the complete survey, even where a parallel
   // section is drawn directly by the asphalt material.
   const {phase:dash,stretch}=dashPhases(hd.phaseRows || hd.lanes);
   for (const key of ['crossings','bumps','stops','lanes']) {
+    // Dense intersections must keep their measured guidance even when
+    // the remaining lane overlays would exhaust the tile budget.
+    if(key==='lanes' && (hd.guides?.length || hd.gores?.length))
+      junctionPaint(hd,road,out,{grid,cell,deckStart,bridges,pads,remove,stats,limit:LIMIT,unplaced,clearPads});
     const rows = hd[key];
     if (!rows) continue;
     seen.clear();
@@ -574,7 +655,7 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
       stats[key]++;
     }
   }
-  if(hd.guides?.length || hd.gores?.length)junctionPaint(hd,road,out,{grid,cell,deckStart,bridges,pads,remove,stats,limit:LIMIT,unplaced,clearPads});
+  alignCrossings(out,bands);
   if (!out.idx.length && !remove.size) return stats;
   // Two short Nambusunhwan-ro links each stamp a zebra from both ends.
   // Their centres overlap. OSM ways 1232404746 and 1232404769 cross outside.

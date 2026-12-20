@@ -11,11 +11,18 @@ const read = path => new Uint8Array(fs.readFileSync(file(path))).buffer;
 const manifest = JSON.parse(fs.readFileSync(file('chunks/manifest.json')));
 const {origin:O} = manifest;
 const calls = new Set();
-let broken=false,brokenCity=false;
+let broken=false,brokenCity=false,timeout=false,cityReads=0;
 globalThis.fetch=async url=>{
   calls.add(url.href);
   const data=fs.readFileSync(url);
   if (url.search) assert.equal(createHash('sha256').update(data).digest('hex').slice(0,10),url.searchParams.get('v'));
+  if(url.pathname.endsWith('/seoul-lines/1_1.bin')) {
+    cityReads++;
+    if(timeout) {
+      timeout=false;
+      throw new DOMException('slow pack','TimeoutError');
+    }
+  }
   return new Response(broken || brokenCity && url.pathname.includes('/seoul-lines/') && url.search ?
     data.subarray(0,25) : data);
 };
@@ -44,10 +51,19 @@ brokenCity=true;
 const cold=await hdChunk({tx:8,tz:15});
 assert.ok(!cold.city && cold.lanes.length,'an incomplete city file keeps the national survey');
 brokenCity=false;
-const recovered=await hdChunk({tx:8,tz:15});
+assert.equal(cityReads,1,'do not retry corrupt binary content');
+timeout=true;
+const [recovered,shared]=await Promise.all([hdChunk({tx:8,tz:15}),hdChunk({tx:8,tz:15})]);
+assert.equal(cityReads,3,'retry one timed out pack once for both pending meshes');
+assert.ok(shared.city.some(([x,z,,,k])=>k>=32 && k<52 && Math.hypot(x-4377,z-7605)<25),
+  'Gangnam guides survive the first load without leaving the chunk');
 assert.ok(recovered.city.some(a=>a[4]===17),'central bus lines after a retry');
 assert.ok(recovered.city.every(([x,z])=>Math.abs(x-4250)<=315 && Math.abs(z-7750)<=315));
 assert.deepEqual(recovered.lanes,cold.lanes);
+const south=await hdChunk({tx:-1,tz:-1});
+assert.deepEqual(south.lanes,(await hdNear(-250,-250,250)).lanes,'no extra traffic segments');
+assert.ok(south.border.some(([,z,,Z,k])=>k===501 && z< -540 && Z> -540),
+  'include the end of the opposite Sejong-daero centre line for rendering');
 
 // The real worker must transfer the updated arrays, including on the
 // first chunk built after init. Never leave detached sidewalk views.

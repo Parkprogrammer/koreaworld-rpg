@@ -7,17 +7,25 @@ const widths = [4,3,5,5,6,6];
 const cache = new Map();
 let index;
 
-async function get(name) {
-  const signal = typeof globalThis.AbortSignal?.timeout === 'function' ? AbortSignal.timeout(1800) : undefined;
-  const res = await fetch(new URL(name,dir), {signal});
-  if (!res.ok) throw Error('HD road data unavailable');
-  return res;
+async function get(name,retry=true) {
+  const signal = typeof globalThis.AbortSignal?.timeout === 'function' ? AbortSignal.timeout(retry?1800:900) : undefined;
+  try {
+    const res = await fetch(new URL(name,dir), {signal});
+    if(retry && res.status>=500)return get(name,false);
+    if (!res.ok) throw Error('HD road data unavailable');
+    return await (name.endsWith('.json')?res.json():res.arrayBuffer());
+  } catch(e) {
+    // A near mesh is built only once per visit. Recover one transient
+    // transport failure while the shared pack promise is still pending.
+    if(retry && (e.name==='TimeoutError' || e.name==='TypeError' || signal?.aborted))return get(name,false);
+    throw e;
+  }
 }
 
 function tile(id,rev) {
   let job=cache.get(id);
   if (job) cache.delete(id);
-  else job=get(id+'.bin?v='+rev).then(r=>r.arrayBuffer()).then(buf=>{
+  else job=get(id+'.bin?v='+rev).then(buf=>{
     const dv=new DataView(buf);
     if (dv.getUint32(0)!==0x48445231) throw Error('Invalid HDR1 tile');
     let size=28;
@@ -34,13 +42,24 @@ function tile(id,rev) {
   return job;
 }
 
-function collect(out,{dv,counts},ox,oz,x,z,r) {
+function collect(out,{dv,counts},ox,oz,x,z,r,border) {
   let o=28;
   for (let k=0;k<names.length;k++) {
     const rows=out[names[k]], step=2*widths[k];
     for (let i=0;i<counts[k];i++,o+=step) {
       const a=ox+dv.getInt16(o,true)/10, b=oz+dv.getInt16(o+2,true)/10;
-      if (Math.abs(a-x)>r || Math.abs(b-z)>r) continue;
+      if (Math.abs(a-x)>r || Math.abs(b-z)>r) {
+        // The opposite member of a B2 pair can start outside the halo
+        // and end inside it. Supply it only as a paint alignment anchor,
+        // without duplicating overlays or changing hdNear's traffic rows.
+        if(border && k===0 && Math.abs(a-x)<=r+25 && Math.abs(b-z)<=r+25)
+          border.push([a,b,ox+dv.getInt16(o+4,true)/10,oz+dv.getInt16(o+6,true)/10]);
+        if(border && k===5 && dv.getInt16(o+8,true)===501) {
+          const u=ox+dv.getInt16(o+4,true)/10,v=oz+dv.getInt16(o+6,true)/10;
+          if(Math.abs(u-x)<=r && Math.abs(v-z)<=r)border.push([a,b,u,v,501,dv.getInt16(o+10,true)]);
+        }
+        continue;
+      }
       const c=dv.getInt16(o+4,true);
       if (k===1) rows.push([a,b,c]);
       else if (k===2 || k===3) rows.push([a,b,Math.cos(c/10000),Math.sin(c/10000),
@@ -54,10 +73,10 @@ function collect(out,{dv,counts},ox,oz,x,z,r) {
   }
 }
 
-export async function hdNear(x,z,r) {
+export async function hdNear(x,z,r,border) {
   const out=Object.fromEntries(names.map(k=>[k,[]]));
   if (!Number.isFinite(x+z+r) || r<0 || r>2000) return out;
-  const ids=await (index ??= get('index.json').then(res=>res.json()).catch(()=>{ index=null; return {}; }));
+  const ids=await (index ??= get('index.json').catch(()=>{ index=null; return {}; }));
   // Determine tile ownership using segment centres, filter on first point.
   const reach=r+40, jobs=[];
   for (let i=Math.floor((x-reach)/2000); i<=Math.floor((x+reach)/2000); i++)
@@ -66,7 +85,7 @@ export async function hdNear(x,z,r) {
       if (ids[id]) jobs.push(tile(id,ids[id]).then(t=>[t,i,j]));
     }
   for (const [t,i,j] of await Promise.all(jobs)) {
-    if (t) collect(out,t,i*2000,j*2000,x,z,reach);
+    if (t) collect(out,t,i*2000,j*2000,x,z,reach,border);
   }
   return out;
 }
@@ -77,14 +96,14 @@ let paintIndex;
 const paintCache=new Map();
 export async function paintChunk({tx,tz}) {
   const id=(tx>>5)+'_'+(tz>>5);
-  const ids=await (paintIndex??=get('../paint/index.json').then(r=>r.json()).catch(()=>{
+  const ids=await (paintIndex??=get('../paint/index.json').catch(()=>{
     paintIndex=null;
     return {};
   }));
   if(!ids[id])return;
   let job=paintCache.get(id);
   if(job)paintCache.delete(id);
-  else job=get('../paint/'+id+'.bin?v='+ids[id]).then(r=>r.arrayBuffer()).then(buf=>{
+  else job=get('../paint/'+id+'.bin?v='+ids[id]).then(buf=>{
     const d=new DataView(buf);
     if(d.getUint32(0)!==0x52504c31 || 2054+d.getUint16(2052,true)*10!==buf.byteLength)
       throw Error('Invalid RPL1');
@@ -112,7 +131,7 @@ async function cityLines({tx,tz}) {
   const x=tx*500+250,z=tz*500+250;
   if(x < -20100 || x > 20100 || z < -16100 || z > 16100)return;
   const base='../seoul-lines/';
-  const {index}=await (streetIndex??=get(base+'index.json').then(r=>r.json()).catch(e=>{
+  const {index}=await (streetIndex??=get(base+'index.json').catch(e=>{
     streetIndex=null;
     throw e;
   }));
@@ -124,7 +143,7 @@ async function cityLines({tx,tz}) {
       if(!index[id])continue;
       let job=streets.get(id);
       if(job)streets.delete(id);
-      else job=get(base+id+'.bin?v='+index[id]).then(r=>r.arrayBuffer()).then(b=>{
+      else job=get(base+id+'.bin?v='+index[id]).then(b=>{
         const d=new DataView(b);
         if(d.getUint32(0)!==0x534c4e31 || 134+9*d.getUint16(132,true)!==b.byteLength)
           throw Error('Invalid SLN1');
@@ -155,9 +174,10 @@ async function cityLines({tx,tz}) {
 // Begin I/O alongside chunk decoding. Use the same bounded request as traffic
 // so cold-cache chunks also receive their matching stop lines.
 export async function hdChunk(m) {
+  const border=[];
   const [{stops,crossings,bumps,lanes,links},paint,city]=await Promise.all([
-    hdNear(500*m.tx+250,500*m.tz+250,250),paintChunk(m).catch(()=>null),cityLines(m).catch(()=>null)
+    hdNear(500*m.tx+250,500*m.tz+250,250,border),paintChunk(m).catch(()=>null),cityLines(m).catch(()=>null)
   ]);
   return city || paint || stops.length || crossings.length || bumps.length || lanes.length ?
-    {stops,crossings,bumps,lanes,paint,city,movements:city?.some(r=>r[4]===14)?links:undefined} : null;
+    {stops,crossings,bumps,lanes,paint,city,border,movements:city?.some(r=>r[4]===14)?links:undefined} : null;
 }

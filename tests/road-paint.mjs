@@ -15,6 +15,7 @@ import { hdChunk,hdNear } from '../public/traffic-ext/hd-roads.js';
 import { paintKey } from '../public/traffic-ext/paint-key.js';
 import { ChunkCollider, sampleTri } from '../src/streamer.js';
 import { cellOf, plan } from '../public/nav/nav.js';
+import { paintedCrossings } from '../public/npc/crosswalk.js';
 import { decodeTerrainTile,decodeChunk,decodeTerrainOverview, encodeChunk, ROOF_PALETTE } from '../src/chunk-format.js';
 import { getWorkerBridges, setHanBridgePacked } from '../src/han-geo.js';
 import { WORKER_TABLES } from '../src/worker-tables.js';
@@ -98,8 +99,9 @@ async function read(tx,tz) {
   }
   return raw.get(k);
 }
-async function build(tx,tz,{neighbours=true,paint=true,selectLanes,xw}={}) {
-  const hd=await hdChunk({tx,tz}),nbBufs=[];
+async function build(tx,tz,{neighbours=true,paint=true,selectLanes,xw,hd=undefined}={}) {
+  hd??=await hdChunk({tx,tz});
+  const nbBufs=[];
   if(!paint && hd)delete hd.paint;
   if(selectLanes)hd.lanes=hd.lanes.filter(selectLanes);
   if(neighbours) for(let i=-1;i<=1;i++) for(let j=-1;j<=1;j++) if(i||j) {
@@ -398,6 +400,14 @@ assert.equal(shift(tilted,100),20);
 const measured=street(pair,{lanes:[[60,91.2,140,91.2,501,111],[140,91.6,60,91.6,501,111]]}).road;
 assert.equal(82+10-shift(measured,82)*.05,91.4);
 assert.equal(100-10+shift(measured,100)*.05,91.4);
+// A slight bend used to change V across one row, rotating the local axis
+// used for projecting a stop or crossing. Opposing dash phases must match.
+for(const m of [measured,tilted]) {
+  const p=row(m,100,100,1601),q=row(m,100,82,1601);
+  for(const {i} of [p,q])for(let j=i-2;j<=i+2;j++)
+    assert.equal(m.uv[2*j+1],m.uv[2*i+1],'transverse row has one station');
+  assert.ok(phaseError(p.arc+q.x-p.x+q.arc,3)<.002,'same dash on both sides');
+}
 const separated=street([pair[0],r([160,78,40,78],2,20)]).road;
 assert.equal(shift(separated,100),-1);
 // A short bus-only paint gap must have both neighbours AND survey support.
@@ -455,6 +465,21 @@ const gangnam=await build(8,15);
   }
   assert.equal(corners.size,4,'a separate safety marking at each surveyed slip');
   assert.ok(detail.some((k,i)=>k===3 && near(i,6)),'junction guidance dots');
+  // Losing the national pack must preserve supported city guidance,
+  // without inventing islands or a keep-clear box from the older loop.
+  const {city}=await hdChunk({tx:8,tz:15});
+  const dots=({detail,uv,pos})=>{
+    let count=0;
+    for(let i=0;i+3<detail.length;i++)if(detail[i]===3 && uv[2*i]===0 &&
+      uv[2*i+1]===0 && uv[2*i+2]===1 && uv[2*i+5]===1 &&
+      Math.hypot(pos[3*i]-4377,pos[3*i+2]-7605)<12)count++;
+    return count;
+  };
+  const backup=await build(8,15,{hd:{city,stops:[],lanes:[],crossings:[],bumps:[]}});
+  assert.ok(dots(gangnam)>35 && dots(backup)>35,'white guidance inside Gangnam Station junction');
+  assert.ok(!backup.detail.includes(6) && !backup.detail.includes(7));
+  assert.equal(dots(await build(8,15,{hd:{city:city.filter(a=>a[4]!==14)}})),0,
+    'no unanchored dots');
   for(const [tx,tz] of [[393,523],[62,266]]) {
     const road=await build(tx,tz);
     assert.ok(road.detail.some(k=>k===8),'mapped exit with a striped gore');
@@ -771,6 +796,16 @@ function section({pos,uv,col},ids,x,axis) {
   // A changed merge beyond the through section invalidates the cuts too.
   assert.equal(compileCorridor(ch,{...hd,links:hd.links.filter(([,z])=>z!==-713.2)}),undefined);
   const road=await build(-1,-2),old=await build(-1,-2,{selectLanes:intact});
+  // Exercise the same indexed triangles used for walking, including
+  // the overlapping portions of the two Sejong-daero carriageways.
+  const live=paintedCrossings(road);
+  let result=live.next();
+  while(!result.done)result=live.next();
+  for(const [x,z] of [[-78.4,-933.2],[-81.4,-939.4],[-76.7,-858.1],[-76.2,-853.8],
+    [-68.8,-671.6],[-68.6,-674.1],[-69.1,-677.4],[-66.7,-559.1],[-66.2,-555.9]])
+    assert.ok(result.value.some(p=>p.w>=10 && Math.hypot(p.x-x,p.z-z)<.02),'surveyed crossing at '+[x,z]);
+  assert.ok(road.detail.some((k,i)=>k===3 && Math.hypot(road.pos[3*i]+321,road.pos[3*i+2]+942)<5),
+    'a fitted corridor does not remove guidance from the rest of the tile');
   const bare=await build(-1,-2,{paint:false});
   assert.equal(bare.detail.includes(1552.125),false,'RPL1 material mismatch must skip the fit');
   const {pos,idx,detail,col,uv}=road,ids=[];

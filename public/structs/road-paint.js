@@ -280,7 +280,7 @@ function paired(roads,[,keys,x,z,dx,dz,half,count,sections,clip,windows],{pos,uv
     const [i,n]=sides[r]=[base+3*from,to-from+1];
     for(let j=i;j<i+3*n;j++){
       if(windows && detail[j]!==expected)return;
-      if((detail[j]&15)!==1 || col[j*3+2]>=4 ||
+      if((detail[j]&15)!==1 || (col[j*3+2]&255)>=4 ||
         (detail[j]%1 && detail[j]%1!==count/32))return;
     }
   }
@@ -332,7 +332,7 @@ function corridor(roads,[,keys,x,z,dx,dz,turn,mid,before,after,k,controls],{pos,
     if(!side||side[1]!==n)return;
     for(let j=side[0];j<side[0]+step*n;j++){
       if(detail[j]!==code)return;
-      slots=Math.imul(slots^(col[3*j+2]|0),16777619);
+      slots=Math.imul(slots^(col[3*j+2]&255),16777619);
     }
   }
   if((slots>>>0)!==sig)return;
@@ -359,7 +359,7 @@ function corridor(roads,[,keys,x,z,dx,dz,turn,mid,before,after,k,controls],{pos,
         if((j-i)%step===1)col[b]=1.11;
         if((j-i)%step===0&&Math.abs(s-turn)<4)col[b]=.065;
       }
-      for(const [to,mask] of d>-2?positive:negative)if(s<to){col[b+1]=mask;break;}
+      for(const [to,mask] of d>-2?positive:negative)if(s<to){col[b+1]=(col[b+1]&~255)|mask;break;}
     }
   }
   // Only end phase on existing HD strips. Never move or hide a triangle.
