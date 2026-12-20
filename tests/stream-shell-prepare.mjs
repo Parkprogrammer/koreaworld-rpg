@@ -1,4 +1,4 @@
-import { createTilePresentation, isTilePresented } from '../src/tile-presentation.js';
+import { createTilePresentation, detachTrees, isTilePresented } from '../src/tile-presentation.js';
 import assert from 'node:assert/strict';
 import { Group, Mesh, MeshBasicMaterial, Object3D, PerspectiveCamera, Scene } from 'three';
 import { createShellPool } from '../src/shell-pool.js';
@@ -145,7 +145,8 @@ console.log('[PASS] Shell preparation slices, cancellation, Uint16->Uint32 vs=0 
 // Charge GL bytes across both passes and all materials. A partial stream or
 // rebased index tail never contributes a draw, even if its slot is reused.
 {
-  const scene = new Scene(), root = new Group(), pool = createShellPool(root, scene);
+  let fast = false;
+  const scene = new Scene(), root = new Group(), pool = createShellPool(root, scene, undefined, () => fast);
   const cap = 6 << 20, uploaded = new Set(), writes = [];
   let bytes = 0;
   const r = { ...renderer, info: { render: { frame: 0 } } };
@@ -215,7 +216,7 @@ console.log('[PASS] Shell preparation slices, cancellation, Uint16->Uint32 vs=0 
 
   const masks = new Set(), disposed = new Set(), map = new Group();
   const visual = createTilePresentation(scene, pool, node => {
-    for (const h of node.userData.shell || []) h.p ? h.p.hs.delete(h) : pool.free(h);
+    for (const h of node.userData.shell || []) h.p ? detachTrees(h) : pool.free(h);
   }, object => {
     if (!object) return;
     assert.ok(!disposed.has(object), 'disposed a visual twice');
@@ -243,8 +244,12 @@ console.log('[PASS] Shell preparation slices, cancellation, Uint16->Uint32 vs=0 
   assert.ok(!far.group.visible && !farTree.p.hs.size);
   assert.deepEqual(draw(), [1, 2]);
   assert.ok(far.group.visible && farTree.p.hs.has(farTree));
+  assert.ok(!farTree.p.d, 'no forest upload for an unrevealed or culled patch');
+  farTree.on = true; // becomes visible during treeFill
   assert.deepEqual([...masks], [0, 6]);
   visual.evict(far);
+  assert.equal(farTree.p.d, 1, 'eviction unpacks a visible patch');
+  assert.ok(!farTree.on && !farTree.p.hs.has(farTree));
 
   // Double replacement: partial B never appears, A remains until all of C is
   // ready. Only C lives under the CPU query root during that transition.
@@ -274,6 +279,36 @@ console.log('[PASS] Shell preparation slices, cancellation, Uint16->Uint32 vs=0 
   assert.ok(bytes > 0 && bytes < cap && isTilePresented(still));
   assert.equal(pool.pending, 0);
   visual.evict(still);
+
+  // A burst of small tiles must not all change the skyline in a single
+  // fast frame. Old generations remain visible, with no lost jobs.
+  const burst = [1,2,3,4,5,6,7].map(tx => stage(tx, [add('wall', 3, 3)]));
+  draw();
+  assert.ok(burst.every(isTilePresented));
+  const nextBurst = burst.map(b => stage(b.tx, [add('wall', 3, 3), tree()], b));
+  fast = true;
+  draw();
+  assert.equal(nextBurst.filter(b => !b.waiting).length, 3);
+  for (const e of nextBurst) {
+    assert.ok(isTilePresented(e));
+    assert.equal(e.group.visible, !e.waiting);
+    assert.equal(!!e.back, !!e.waiting);
+  }
+  // A second pass with the same frame id cannot spend the cap again.
+  --r.info.render.frame;
+  draw();
+  assert.equal(pool.pending, 4);
+  const cancel = nextBurst.find(b => b.waiting);
+  visual.evict(cancel);
+  assert.ok(!cancel.group.userData.shell[1].p.d, 'cancelled trees never reach the GPU');
+  assert.ok(!masks.has(cancel.tx));
+  draw();
+  assert.equal(pool.pending, 0);
+  for (const e of nextBurst) if (e !== cancel) {
+    assert.ok(e.group.visible && !e.back);
+    visual.evict(e);
+  }
+  fast = false;
 
   // Terrain and its lake transition together. Eviction must free both the
   // waiting generation and the one being drawn, including unuploaded bytes.

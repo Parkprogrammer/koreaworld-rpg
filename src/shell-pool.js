@@ -44,9 +44,9 @@ function rebaseIndices(dst, src, base, start, end) {
   for (let i = start; i < end; i++) dst[i] = src[i] + base;
 }
 
-export function createShellPool(root, scene, present) {
+export function createShellPool(root, scene, present, fast) {
   const pools = new Map(), I4 = new THREE.Matrix4(), indexBuffers = new Map();
-  let MT, IT, gl, upF = -1, upB = 0;
+  let MT, IT, gl, upF = -1, upB = 0, revealed = 0;
   const UPB = 6 << 20;
   const recycle = a => {
     if (a.buffer.byteLength <= 1 << 20) indexBuffers.set(a.buffer.byteLength, a.buffer);
@@ -78,8 +78,12 @@ export function createShellPool(root, scene, present) {
 
   function upload(renderer, camera) {
     const f = renderer.info?.render?.frame ?? NaN;
-    if (upF !== f) { upF = f; upB = 0; }
-    if (!pending.size || upB === UPB) return;
+    if (upF !== f) { upF = f; upB = revealed = 0; }
+    // Many tiny tiles fit in 6 MiB after a turn. Each visibility change also
+    // retires a scene node, masks the skyline and repacks visible trees.
+    // Keep later tiles queued, still cancellable, in camera priority order.
+    const limit = fast?.() ? 3 : Infinity;
+    if (!pending.size || upB === UPB || revealed >= limit) return;
     const W = gl.COPY_WRITE_BUFFER, pos = camera.position;
     for (const r of pending) {
       if (r.page.buf.size !== r.page.n) continue; // three creates each page on first draw
@@ -113,10 +117,10 @@ export function createShellPool(root, scene, present) {
       if (!q.length) {
         pending.delete(r); r.q = null;
         const b = r.batch; r.batch = null;
-        if (b) { if (!--b.left) ready.push(b.ready); }
+        if (b) { if (!--b.left) { ready.push(b.ready); revealed++; } }
         else if (r.ok !== 0) r.ok = 1; // colour-only update can finish before a held batch
       }
-      if (upB === UPB) break;
+      if (upB === UPB || revealed >= limit) break;
     }
     if (order.length) { gl.bindBuffer(W, null); order.length = 0; }
     if (ready.length) {
