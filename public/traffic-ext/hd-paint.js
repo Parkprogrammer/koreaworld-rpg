@@ -1,6 +1,7 @@
 // Project surveyed ground markings onto the actual road triangles, once per near chunk.
 // Keep the worker's road material and collision mesh. No elevation guesses at stacked roads.
 import {junctionPaint} from './junction-paint.js';
+import {cycleStrips} from './crossing-paint.js';
 const { abs, floor, min, max, hypot } = Math;
 const WHITE = [.67, .66, .62], YELLOW = [.70, .44, .03];
 const TYPES = new Set([111,112,121,122,123,124,211,212,221,222,223,224]);
@@ -189,16 +190,47 @@ function alignCrossings(out,bands) {
           abs((a.x-r.x)*r.u+(a.z-r.z)*r.v)>a.h+r.h+5)continue;
         a.ref=r;
         queue.push(a);
-        // Even and odd stripe counts differ by half a 96 cm period.
-        const shift=delta+.48*(floor((r.w-.275)/.48)-floor((a.w-.275)/.48));
-        const offset=shift-.96*Math.round(shift/.96);
-        // Keep the pedestrian centre U=0, V=1.8. Negative green holds
-        // only the stripe phase and the correction to the common axis.
-        for(let n=a.start;n<a.end;n++) {
-          const u=(out.pos[3*n]-a.x)*r.v-(out.pos[3*n+2]-a.z)*r.u+offset;
-          out.col[3*n+1]=-4+Math.sign(dir)*u-out.uv[2*n];
-        }
       }
+    }
+    if(queue.length>1)stripeGrid(out,queue,r);
+  }
+}
+
+// Bands of nominally equal length can differ by half a stripe at each
+// kerb. Centre a whole number of stripes on their common span. Keep
+// longer or staggered bands at full length when the ends really differ.
+function stripeGrid(out,bands,r) {
+  let left=-Infinity,right=Infinity;
+  for(const a of bands) {
+    a.delta=(a.x-r.x)*r.v-(a.z-r.z)*r.u;
+    a.dir=a.u*r.u+a.v*r.v;
+    a.reach=abs(a.dir)*(a.w-.52)-abs(a.u*r.v-a.v*r.u)*a.h;
+    left=max(left,a.delta-a.reach);
+    right=min(right,a.delta+a.reach);
+  }
+  const shared=right-left>1.5 && 2*r.reach-(right-left)<1 &&
+    bands.every(a=>r.w-a.w<=.21);
+  const origin=shared?(left+right)/2:0;
+  const count=shared?floor((right-left+.475)/.96):floor((r.w-.275)/.48);
+  for(const a of bands) {
+    if(!shared && a===r)continue;
+    // Even and odd stripe counts differ by half a 96 cm period.
+    const n=floor((a.w-.275)/.48);
+    const shift=a.delta-origin+.48*(count-n);
+    const offset=shift-.96*Math.round(shift/.96);
+    // Project the kerb margins at both ends of the stripe, then trim
+    // in a gap. A shifted grid must not leave a sliver at either edge.
+    const parity=n%2?0:.48,mid=origin-a.delta+offset;
+    const lo=shared?mid-.48*count:.96*Math.ceil((offset-a.reach+.24-parity)/.96)+parity-.48;
+    const hi=shared?mid+.48*count:.96*floor((offset+a.reach-.24-parity)/.96)+parity+.48;
+    if(lo>=hi)continue;
+    // Keep the pedestrian centre U=0, V=1.8. Negative green holds
+    // the phase correction. The stop flag is unused on these polygons,
+    // so blue can delimit the complete stripes without clipping a bar.
+    for(let k=a.start;k<a.end;k++) {
+      const u=(out.pos[3*k]-a.x)*r.v-(out.pos[3*k+2]-a.z)*r.u+offset;
+      out.col[3*k+1]=-4+Math.sign(a.dir)*u-out.uv[2*k];
+      out.col[3*k+2]=4+(2*u-lo-hi)/(hi-lo);
     }
   }
 }
@@ -240,11 +272,11 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
   const { pos: p, col: c, idx: ix, detail: d, uv } = road;
   const grid = new Map(), pads = [], seen = new Set();
   // Index only cells reached by markings, not every street in a 500 m chunk.
-  for (const key of ['crossings','walks','bumps','stops','lanes','guides','gores']) {
-    const rows = key==='walks'?walks:hd[key];
+  for (const key of ['crossings','walks','bumps','stops','lanes','guides','gores','bikes']) {
+    const rows = key==='walks'?walks:key==='bikes'?hd.survey?.bikes:hd[key];
     for (let i=0; i<min(rows?.length||0,1200); i++) {
       if (!rows[i]) continue;
-      const [x,z,a,b,w,depth,split] = rows[i], box = key==='crossings' || key==='walks' || key==='bumps';
+      const [x,z,a,b,w,depth,split] = rows[i], box = key==='crossings' || key==='walks' || key==='bumps' || key==='bikes';
       const h=key==='walks' && split?2*depth+.2:depth;
       const pad=hd.slips && key==='guides' && w===14?20:.25;
       const rx = box ? abs(b)*w+abs(a)*h : pad, rz = box ? abs(a)*w+abs(b)*h : pad;
@@ -758,7 +790,40 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
       stats[key]++;
     }
   }
+  // Keep the existing priority of stop bars, crossing paths and guides.
+  // A negative blue attribute carries the depth of a red surface. Only
+  // genuine pedestrian bands retain detail 2 and its walking axis.
+  const red=hd.station?.redBand?.map(([x,z])=>bands.find(a=>hypot(a.x-x,a.z-z)<.05));
+  if(red?.length===3 && red.every(Boolean)) {
+    const [a,b]=red,t=(a.x-b.x)*b.u+(a.z-b.z)*b.v;
+    const start=b.h+.06,end=abs(t)+a.h-abs(a.u*b.v-a.v*b.u)*a.w;
+    if(end-start>1.6 && end-start<2.5) {
+      // The enclosing rectangles overlap at the inner edge. Clip the
+      // red surface to the pedestrian edge without moving the UVs.
+      for(let i=a.start;i<a.end;i++) {
+        const s=(out.pos[3*i]-b.x)*b.u+(out.pos[3*i+2]-b.z)*b.v;
+        out.col[3*i+1]=Math.sign(t)*s-start;
+        out.col[3*i+2]=-(end-start)/2;
+      }
+      bands.splice(bands.indexOf(a),1);
+    }
+  }
   alignCrossings(out,bands);
+  if(hd.survey?.bikes?.length)cycleStrips(hd,bands,(x,z,u,v,w,h,adjacent)=>{
+    const pending=[],first=out.idx.length;
+    if(!stamp(x,z,u,v,w,h,2,[w/30,0,-h],0,0,pending))return false;
+    const a=bands.pop();
+    if(a.lo>adjacent.hi+.4 || a.hi<adjacent.lo-.4) {
+      rewind(a.start,first);
+      return false;
+    }
+    commit(null,pending[0][1]);
+    for(let i=a.start;i<a.end;i++) {
+      out.detail[i]=3;
+      out.pos[3*i+1]+=.006;
+    }
+    return true;
+  });
   if (!out.idx.length && !remove.size) return stats;
   // Two short Nambusunhwan-ro links each stamp a zebra from both ends.
   // Their centres overlap. OSM ways 1232404746 and 1232404769 cross outside.

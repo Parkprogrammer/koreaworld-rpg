@@ -5,6 +5,7 @@ import {createHash} from 'node:crypto';
 import {mkdirSync,readFileSync,writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {gunzipSync} from 'node:zlib';
+import {bicycleCrossings} from './lib/hd-crossings.mjs';
 
 const root=process.argv[2];
 assert.ok(root && !root.startsWith('-'),'node scripts/build-hd-guides.mjs /path/to/survey-3d [--write]');
@@ -16,6 +17,7 @@ assert.equal(format,'KO-OP survey 1');
 assert.deepEqual(origin,JSON.parse(readFileSync('public/chunks/manifest.json')).origin);
 assert.deepEqual(layers.B2.fields.slice(0,5),['id','kind','type','l_linkid','r_linkid']);
 assert.deepEqual(layers.A2.fields.slice(8,11),['roadtype','roadno','linktype']);
+assert.deepEqual(layers.B3.fields,['id','kind','type','linkid','updatedate']);
 const {abs,floor,hypot,min,max,round}=Math;
 
 // Two passes, so a link and its marking can have different tile owners.
@@ -122,6 +124,13 @@ function simplify(p) {
   return out;
 }
 const packs=new Map(),seen=new Set();
+function cellRows(i,j) {
+  const id=((i+16)>>5)+'_'+((j+16)>>5),slot=((i+16)&31)+32*((j+16)&31);
+  if(!packs.has(id))packs.set(id,new Map());
+  const pack=packs.get(id);
+  if(!pack.has(slot))pack.set(slot,[]);
+  return pack.get(slot);
+}
 for(const {style,points,samples} of lines) {
   const linked=samples.some(s=>s.linked),hits=samples.filter(s=>s.same).length;
   // On a broad, level intersection an outer lane can be missing from
@@ -136,10 +145,6 @@ for(const {style,points,samples} of lines) {
   if(seen.has(key))continue;
   seen.add(key);
   const i=floor(samples[2].x/50000),j=floor(samples[2].z/50000);
-  const id=((i+16)>>5)+'_'+((j+16)>>5),slot=((i+16)&31)+32*((j+16)&31);
-  if(!packs.has(id))packs.set(id,new Map());
-  const pack=packs.get(id);
-  if(!pack.has(slot))pack.set(slot,[]);
   // HGP1. Store the original path order. Signed 2 cm offsets from
   // the 500 m cell centre keep even long curves inside Int16.
   assert.ok(path.length>=2 && path.length<=255);
@@ -149,8 +154,21 @@ for(const {style,points,samples} of lines) {
     line.writeInt16LE(round((x-50000*i-25000)/2),2+4*m);
     line.writeInt16LE(round((z-50000*j-25000)/2),4+4*m);
   }
-  pack.get(slot).push(line);
+  cellRows(i,j).push(line);
   totals[kinds[style]]++;
+}
+// HGP2 adds a four-pair record. The centre and pedestrian anchor use
+// the same signed 2 cm offsets as paths. Keep the normalized traffic
+// axis in ten-thousandths, then the half width and depth in centimetres.
+totals.bikes=0;
+for(const [a,b] of bicycleCrossings(scan)) {
+  const i=floor(a.x/50000),j=floor(a.z/50000),line=Buffer.alloc(18);
+  line[0]=3;line[1]=4;
+  const at=({x,z})=>[(x-50000*i-25000)/2,(z-50000*j-25000)/2];
+  const values=[...at(a),...at(b),a.u*10000,a.v*10000,a.w,a.h];
+  values.forEach((v,k)=>line.writeInt16LE(round(v),2+k*2));
+  cellRows(i,j).push(line);
+  totals.bikes++;
 }
 if(write)mkdirSync(folder,{recursive:true});
 function emit(file,bytes) {
@@ -162,7 +180,7 @@ const ids={};
 let bytes=0;
 for(const [id,pack] of [...packs].sort(([a],[b])=>a<b?-1:a>b?1:0)) {
   const head=Buffer.alloc(6+6*pack.size),body=[head];
-  head.write('HGP1');
+  head.write([...pack.values()].some(rows=>rows.some(row=>row[0]===3))?'HGP2':'HGP1');
   head.writeUInt16LE(pack.size,4);
   let start=head.length,k=6;
   for(const [slot,rows] of [...pack].sort(([a],[b])=>a-b)) {

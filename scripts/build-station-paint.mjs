@@ -280,6 +280,14 @@ const {pavement,islands}=JSON.parse(fs.readFileSync(url('data/ngii/sejong-kerbs.
   crossing(30621,[[48,1]]);
   perimeter(surveyed(36383),surveyed(31200),surveyed(45498));
   entry.duplicates=[[-64.3,-698.1,...surveyed(36387).slice(0,2),...surveyed(2014).slice(0,2)]];
+  // KT, at the east kerb of the square. B3 labels all three bands
+  // 5321. The city lists two zebra bands. The southern strip is red
+  // in the aerial view. Change its appearance only, never its use.
+  assert.ok(registry.get(36387)[2].startsWith('이단'));
+  const strip=surveyed([-68.8,-671.6],.1);
+  const pair=[surveyed([-68.6,-674.1],.1),surveyed(36387)];
+  assert.ok(strip[5]===1.2 && pair.every(b=>b[5]===1.4 && b[4]===10.7));
+  entry.redBand=[strip,...pair].map(b=>b.slice(0,2));
   const p=turns.filter(([x,z])=>abs(x+77)<2 && z>-924 && z<-887);
   assert.equal(p.length,2);
   const ends=hd.lanes.filter(([,,,,k])=>k===501).flatMap(([a,b,c,d])=>[[a,b],[c,d]])

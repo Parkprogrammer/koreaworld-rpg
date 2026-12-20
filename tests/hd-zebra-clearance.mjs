@@ -55,6 +55,28 @@ function mesh(...strips) {
     detail:Float32Array.from(detail),idx:Uint32Array.from(idx),norm:new Float32Array(pos.length)};
 }
 const zebra=[0,0,0,1,7,1.2];
+// 534 is painted beside its matching pedestrian polygon. It must not
+// create a second pedestrian axis, cover a stop or bridge a missing lane.
+{
+  const walk=[0,0,0,1,6,1.4],bike=[0,2.5,0,1,6,1,0,0];
+  const strip=(road,x=0)=>sample(road,x,2.5,d=>d===3)?.ink<0;
+  const survey={bikes:[bike]};
+  const m=mesh({});
+  applyHdPaint(m,{crossings:[walk],survey});
+  assert.ok(strip(m,-5) && strip(m,5));
+  assert.equal(sample(m,0,2.5,d=>d===2),undefined);
+  assert.ok(Math.abs(sample(m,0,2.5,d=>d===3).y-.028)<.001);
+  for(const [road,hd] of [
+    [mesh({}),{crossings:[[1,...walk.slice(1)]]}],
+    [mesh({}),{crossings:[walk],stops:[[-6,2.7,6,2.7]]}],
+    [mesh({}),{crossings:[walk,[0,3,0,1,6,1.4]]}],
+    [mesh({end:1.4},{start:1.5,height:2}),{crossings:[walk]}],
+    [mesh({end:2.3},{start:2.7}),{crossings:[walk]}],
+  ]) {
+    applyHdPaint(road,{...hd,survey});
+    assert.ok(!road.detail.some((k,i)=>k===3 && road.col[i*3+2]<0));
+  }
+}
 // A ground guide uses arc length, including the distance hidden under a
 // crossing. A deck alone must never receive a ground-level measurement.
 {
@@ -263,6 +285,8 @@ assert.ok(frag.includes('dashF*=laneKeep') && frag.includes('blueLine*=laneKeep'
 // centimetre-quantised widths stay on the same parity in Float32.
 assert.ok(frag.includes('abs(ac)<hw-.52){float stripe=ac+(vColor.g<-.5?vColor.g+4.:0.),zf=abs(fract(abs(stripe)/.96+.5*floor((hw-.275)/.48))-.5);'));
 assert.ok(frag.includes('1.-S(.24-aa,.24+aa,zf)') && frag.includes('if(pnt<.48)discard;'));
+assert.ok(frag.includes('if(vColor.g<-.5&&abs(vColor.b-4.)>1.)discard;'));
+assert.ok(frag.includes('rdDet>1.5&&rdDet<3.5&&vColor.b<-.39'));
 const phase=(u,w)=>{
   const f=Math.abs(u)/.96+.5*Math.floor((w-.275)/.48);
   return Math.abs(f-Math.floor(f)-.5);
@@ -496,19 +520,41 @@ console.log('[PASS] Sadang opposing approaches share the same zebra phase');
 {
   const north=await near(-1,-2),south=await near(-1,-1);
   const top=(m,x,z)=>sample(m,x,z,()=>true);
-  // Three B3 rectangles near the middle of the square and a pair
+  // Two white bands beside the red strip at the square and a pair
   // facing the same way east of the southern junction.
   for(const [road,tz,centres] of [
-    [north,-2,[[-68.8,-671.6],[-68.6,-674.1],[-69.1,-677.4]]],
+    [north,-2,[[-69.1,-677.4],[-68.6,-674.1]]],
     [south,-1,[[-59.9,-405.5],[-56.7,-406.1]]]
   ]) {
     const {crossings}=await hdChunk({tx:-1,tz});
     const [a,b,u,v,w]=crossings.find(([x,z])=>Math.hypot(x-centres[0][0],z-centres[0][1])<.05);
-    for(const [X,Z] of centres)for(let i=-50;i<=50;i++) {
-      const x=X+v*i*.1,z=Z-u*i*.1,h=sample(road,x,z,d=>d===2);
-      assert.ok(h && Math.abs(phase(h.stripe,h.hw)-phase((x-a)*v-(z-b)*u,w))<.001,
-        'one stripe grid at '+[x,z]);
+    const paint={...road,idx:road.idx.filter(i=>road.detail[i]===2)};
+    const [X,Z]=centres[1],sep=(X-a)*u+(Z-b)*v;
+    let run=0,bars=0;
+    for(let i=-600;i<=600;i++) {
+      const t=i*.02,x=a+v*t,z=b-u*t;
+      const hits=[0,sep].map(s=>sample(paint,x+s*u,z+s*v,d=>d===2));
+      const visible=h=>!!h && Math.abs(h.u)<w-.52 && Math.abs(h.ink-4)<1 &&
+        phase(h.stripe,h.hw)<.24;
+      if(Math.abs(t)<=5) {
+        const [l,r]=hits.map(h=>phase(h.stripe,h.hw));
+        assert.ok(Math.abs(l-r)<.001,'one stripe grid at '+[x,z]);
+      }
+      if(hits.some(h=>h && Math.abs(phase(h.stripe,h.hw)-.24)<.001))continue;
+      assert.equal(visible(hits[0]),visible(hits[1]),'paired ends at '+[x,z]);
+      if(visible(hits[0]))run++;
+      else if(run) {
+        assert.ok(run>=21 && run<=24,'no clipped outer stripe at '+[x,z]);
+        run=0;
+        bars++;
+      }
     }
+    assert.ok(bars>=15 && !run,'retain full bars across the road');
+  }
+  assert.ok(top(north,-69,-671.6).ink<-.8 && top(north,-69,-671.6).code===2);
+  for(const [x,z] of [[-67,-553.35],[-77,-850.8],[-61.85,-405.9],[-60.8,-421.9]]) {
+    const h=top(z<-500?north:south,x,z);
+    assert.ok(h?.code===3 && h.ink<-.39,'534 reaches the visible pavement at '+[x,z]);
   }
   for(const z of [-645,-592,-546,-545.15,-545.05,-544,-520,-496]) {
     const visible=x=>[north,south].map(m=>top(m,x,z)).filter(Boolean).sort((a,b)=>b.y-a.y)[0];
