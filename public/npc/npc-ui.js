@@ -875,8 +875,13 @@ export function create(X) {
       }
       // 20차 비평: 같은 사람에게 다시 깃들 때마다 같은 '🧠 마음' 알림이 5번 떴고, '돈 걱정이 큽니다'가 삶의 만족 7.7/10과 맞지 않았다.
       //   만족이 7 이상이면 '걱정은 있지만 대체로 만족'으로, 알림은 사람마다 하루 한 번 (mind.v1)
-      const sk = s.r.friend ? 'relief' : s.t.sit, sk2 = p && p.ls >= 7 && SJ.sitT?.[sk + '_ok'] ? sk + '_ok' : sk;
-      const tx = p ? fmtTpl(U.live, [pn(n.displayName), SJ.sitT?.[sk2] || '', p.ls]) : '';
+      // A missing optional psychology bundle must not cancel the body handoff.
+      let tx = '';
+      if (p) {
+        const sk = s.r.friend ? 'relief' : s.t.sit;
+        const sk2 = p.ls >= 7 && SJ.sitT?.[sk + '_ok'] ? sk + '_ok' : sk;
+        tx = fmtTpl(U.live, [pn(n.displayName), SJ.sitT?.[sk2] || '', p.ls]);
+      }
       const mk = 'seoulworld-rpg.mind.v1', mm = ldJ(mk, {}) || {}, dk = new Date(Date.now() + 324e5).toISOString().slice(0, 10), seenMind = mm[n.uuid] === dk;
       if (tx && !quiet && !seenMind) { mm[n.uuid] = dk; for (const k of Object.keys(mm)) if (mm[k] !== dk) delete mm[k]; svJ(mk, mm); }
       { const go = (k = 0) => active === life && (G()?.life || k > 30 ? dispatchEvent(new CustomEvent('koop:act', { detail: { fx: 'possess', need, t: tx, quiet: !!quiet } })) : setTimeout(go, 1e3, k + 1)); go(); } /* 시작 때는 생활 모듈이 아직 없어 욕구가 기본값 80에 머물렀다 */ quiet || !tx || seenMind || setTimeout(() => active === life && onToast?.(tx), 2600); }); });
