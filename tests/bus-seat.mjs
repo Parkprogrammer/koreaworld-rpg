@@ -124,6 +124,12 @@ console.log('[PASS] Seat offers use real boarding, same vehicle, one per ride, s
   const poll = [...timers][0];
   poll();
   assert.ok(boxes[0].innerHTML.includes('자리 양보하기'));
+  const seat = G.npc;
+  G.npc = null;
+  poll();
+  assert.ok(boxes[0].innerHTML.includes('<b>143</b>'));
+  assert.equal(globalThis.__keyClaims.size, 0, 'route-only display releases the seat shortcut');
+  G.npc = seat;
   trip = null;
   poll();
   assert.equal(timers.size,0);

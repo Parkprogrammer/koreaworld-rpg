@@ -219,7 +219,7 @@ body.explore:has(#hud.xp) :is(#npc-life-btn,#god-vg) { visibility: hidden; }
 html body.explore.mb-land #hud.xp {
   width: min(300px, 100vw - 234px); max-height: calc(100dvh - var(--hud-top) - 140px);
 }
-body.explore.mb-touch #hud:not(.xp) #where { font-size: 11px; }
+html body.explore.mb-touch #hud:not(.xp) #where { white-space: normal; overflow-wrap: anywhere; text-wrap: balance; }
 body.explore.mb-touch #hud:not(.xp) #hud-me .hm-a { font-size: 12px; }
 
 html body.explore #life-pill {
