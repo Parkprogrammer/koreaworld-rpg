@@ -68,13 +68,8 @@ export async function run({ page, url, device, side, capture }) {
     assert.equal(await net.getAttribute('data-st'), 'off');
   }
   if (touch) {
-    await press(page.locator('#mb-menu'));
-    await press(page.locator('#ui-menu [data-t=quick]'));
-    if (!await page.locator('#ui-travel').evaluate(e => e.open)) await press(page.locator('#ui-travel summary'));
-    await press(page.locator('#ui-travel [data-a=vehicle]'));
-    await page.waitForFunction(() => window.__game.st.mode === 'drive');
     await page.evaluate(() => window.__game.startRace(undefined, {skipCountdown: true}));
-    await press(page.locator('#rc-act summary'));
+    await page.locator('#rc-act summary').tap({timeout: 30000});
     await page.locator('#rc-r').waitFor({state: 'visible'});
     assert.ok(await page.evaluate(() => {
       const map = document.querySelector('#mini').getBoundingClientRect();

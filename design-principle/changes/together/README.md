@@ -18,6 +18,11 @@ Korean, Asia/Seoul, DPR 1, same citizen and SeoulWalker profile. The map and too
 | hud 390 × 844 | ![Before](hud/mobile-before.png) | ![After](hud/mobile-after.png) | ![Diff](hud/mobile-diff.png) |
 | panel 1280 × 720 | ![Before](panel/pc-before.png) | ![After](panel/pc-after.png) | ![Diff](panel/pc-diff.png) |
 | panel 390 × 844 | ![Before](panel/mobile-before.png) | ![After](panel/mobile-after.png) | ![Diff](panel/mobile-diff.png) |
+| 레이스 옵션 / Race options 390 × 844 | ![Before](race/mobile-before.png) | ![After](race/mobile-after.png) | ![Diff](race/mobile-diff.png) |
+
+레이스 화면은 같은 main과 [4db4c6e6d](https://github.com/yj-yu/koreaworld-rpg/commit/4db4c6e6d2971d3a06d5160889c6f62ce008a4e4)를 비교했다. 좁은 화면에서 레이스 옵션을 열면 도구 모음이 미니맵 아래에 놓인다.
+
+The race comparison uses the same main revision and 4db4c6e6d. On narrow screens, opening race options places the toolbar below the minimap.
 
 ## 재현 / Reproduce
 
