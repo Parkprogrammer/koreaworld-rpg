@@ -15518,5 +15518,7 @@
 "🛵 이륜차는 고속도로에 들어갈 수 없어요(도로교통법 63조, 어기면 30만 원 이하 벌금). 가까운 나들목에서 일반 도로로 나가세요": "🛵 Motorcycles may not use expressways (Road Traffic Act art. 63, fine up to 300,000 won). Leave at the nearest interchange for an ordinary road",
 "{m}월에 쓴 돈": "Spent in month {m}",
 "합계": "Total",
-"{n}건": "{n} payments"
+"{n}건": "{n} payments",
+"😌 잠깐 쉬어 가기": "😌 Take a short break",
+"고속도로 여름 사망자의 83 %가 졸음과 전방 주시 태만이었어요(한국도로공사). 2시간 넘게 몰았으면 휴게소나 졸음쉼터에서 쉬어 가세요": "83 % of summer expressway deaths came from drowsy or inattentive driving (Korea Expressway Corporation). After two hours at the wheel, rest at a rest area or a drowsy-driver shelter"
 }
