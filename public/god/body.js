@@ -3,7 +3,7 @@
 //   몸에 붙는 것: 욕구, 기분, 생활 능력, 인생 목표, 일기, 지갑(돈), 연락처와 메시지, 집, 시민들이 기억하는 관계(호감, 대화), 말벗 기록.
 //   몸 id: 'me' = 나의 캐릭터(시민에게 깃들지 않았을 때), 그 밖에는 시민 uuid.
 //   다른 모듈과의 약속 (window 이벤트):
-//     'koop:body-save' : 몸이 바뀌기 직전. 메모리에 든 몸 상태를 localStorage 에 바로 써야 한다.
+//     'koop:body-save' : 몸이 바뀌기 직전. 메모리 상태를 즉시 저장하고, 실패하면 preventDefault()로 전환을 멈춘다.
 //     'koop:body' {id, prev, n, fresh, away} : 저장소를 새 몸 것으로 바꾼 뒤. 몸 상태를 localStorage 에서 다시 읽는다.
 //   설계와 불변식: docs/GOD-BODY.md
 import { PAY_DOM, isPayDay, daysSincePay, isBenefitDay, daysSinceBenefit } from '../lib/kr-holidays.js';
@@ -261,14 +261,47 @@ export function seedOf(n, ctx = {}, now = Date.now()) {
 }
 
 // ===== 브라우저 =====
-/** 몸을 바꾼다. 같은 몸이면 아무것도 하지 않는다. n: 시민(또는 'me' 일 때 없음) */
+/** 몸을 바꾼다. 같은 몸이면 이어하기 키만 맞춘다. n: 시민(또는 'me' 일 때 없음) */
 export function switchTo(id, n = null, ctx = {}) {
-  const ls = globalThis.localStorage; if (!ls) return { fresh: false, away: 0, same: true };
-  if (cur(ls) === id) return { prev: id, fresh: false, away: 0, same: true };
-  dispatchEvent(new CustomEvent('koop:body-save'));
-  const r = swap(ls, id, () => n && seedOf(n, ctx), Date.now(), n && id !== 'me' ? (d, h) => {
-    if (h < 1) return null; const q = d['seoulworld.quests.v1'] ||= {}, wg = d['seoulworld-rpg.wage.v1'], x = settleWallet(n, q.won, h, undefined, wg?.adv || 0); q.won = x.w; if (wg?.adv) { d['seoulworld-rpg.wage.v1'] = { ...wg, adv: x.adv }; x.ad = wg.adv - x.adv; } return x;
-  } : null);
+  const ls = globalThis.localStorage;
+  if (!ls) throw Error('Body storage unavailable');
+  const same = cur(ls) === id;
+  if (!same) {
+    const event = new CustomEvent('koop:body-save', { cancelable: true });
+    dispatchEvent(event);
+    if (event.defaultPrevented) throw Error('Could not save the current body');
+  }
+  // The resume markers must still refer to the old owner during the flush.
+  // Undo them after swap has rolled back its own keys, in reverse write order.
+  const written = [];
+  function mark(key, value) {
+    if (!key) return;
+    const before = ls.getItem(key);
+    if (before === value) return;
+    if (value == null) ls.removeItem(key);
+    else ls.setItem(key, value);
+    written.push([key, before]);
+  }
+  let r;
+  try {
+    mark(ctx.lifeKey, id === 'me' ? null : id);
+    if (id === 'me') mark(ctx.contKey, null);
+    if (same) return { prev: id, fresh: false, away: 0, same: true };
+    r = swap(ls, id, () => n && seedOf(n, ctx), Date.now(), n && id !== 'me' ? (d, h) => {
+      if (h < 1) return null;
+      const q = d['seoulworld.quests.v1'] ||= {}, wg = d['seoulworld-rpg.wage.v1'];
+      const x = settleWallet(n, q.won, h, undefined, wg?.adv || 0);
+      q.won = x.w;
+      if (wg?.adv) { d['seoulworld-rpg.wage.v1'] = { ...wg, adv: x.adv }; x.ad = wg.adv - x.adv; }
+      return x;
+    } : null);
+  } catch (error) {
+    for (const [key, value] of written.reverse()) {
+      if (value == null) ls.removeItem(key);
+      else ls.setItem(key, value);
+    }
+    throw error;
+  }
   dispatchEvent(new CustomEvent('koop:body', { detail: { id, prev: r.prev, n, fresh: r.fresh, away: r.away } }));
   return r;
 }
