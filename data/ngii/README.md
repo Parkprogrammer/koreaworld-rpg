@@ -48,6 +48,18 @@ Shared codes: `STAT_CDE` 001 good, 002 damaged, 003 painted, 004 worn. `EVE_CDE`
 
 Dropped admin columns (not road facts): police station codes, work and approval state, view flag, office, history ids, construction ids, managing agency, replacement date.
 
+### NGII HD road map (정밀도로지도)
+
+The surveyed lane map is too large for main. It lives on the branch `data-hdmap` (do not delete it):
+
+- `hd-tiles/`: lanes, lane links, stop lines, signals, crosswalks and speed bumps decoded from the game's tiles (`public/data/hd`) by `scripts/export-hd-tiles-geojson.mjs`. No heights, only the kinds the game keeps.
+- `raw/`: the full 8 V-World layers with heights, being fetched again (the old `data-hdmap-raw` branch was deleted).
+
+```sh
+git fetch origin data-hdmap --depth=1
+git show FETCH_HEAD:hd-tiles/lanes.geojson.gz > lanes.geojson.gz
+```
+
 ### What is still only on Drive
 
 | Drive file | Size | Content | Status |
@@ -76,4 +88,5 @@ Exact arguments per file are in `data/ngii/sources.json`. Add `--check` to compa
 - 원본 속성은 모두 남기고 경찰서 코드, 작업 상태 같은 관리 열만 뺐습니다. 코드 뜻은 위 영어 표와 같습니다.
 - 출처: 국토지리정보원, 서울특별시 (공공누리 제1유형). 원 출처를 밝혀 씁니다.
 - 터널 자료는 아직 게임에 쓰지 않았습니다. 방향표시, 버스차로, 횡단보도는 기존 빌드 스크립트가 이미 씁니다.
+- 정밀도로지도(차선, 링크, 정지선, 신호, 횡단보도, 과속방지턱)는 용량 때문에 `data-hdmap` 브랜치에 있습니다. 이 브랜치는 지우지 않습니다.
 - 10 MB를 넘는 A054_P 노면 문자표시, 차선시설물현황, C_UQ151 도시계획도로는 아직 Drive에만 있습니다.
