@@ -200,10 +200,11 @@
     #start:hover::after { transform: translateX(4px); }
     #start:active { transform: translateY(0) scale(.985); }
     #start:disabled { cursor: progress; opacity: .7; } #start:disabled::after { content: none; }
-    /* 20차: 이어서 살기(깃든 몸 그대로)가 첫 단추면 '새 사람으로 시작'이 둘째 단추 */
-    #start-new { all: unset; cursor: pointer; display: none; box-sizing: border-box; margin-top: 10px; padding: 9px 20px; border-radius: 999px; border: 1px solid rgba(244, 241, 234, .35); color: var(--ld-ink); font-size: 14px; font-weight: 700; }
+    /* 20차: 이어서 살기(깃든 몸 그대로)가 첫 단추면 '새 사람 선택'이 둘째 단추 */
+    #start-new { all: unset; cursor: pointer; display: none; box-sizing: border-box; margin-top: 10px; min-height: 44px; text-align: center; padding: 9px 20px; border-radius: 999px; border: 1px solid rgba(244, 241, 234, .35); color: var(--ld-ink); font-size: 14px; font-weight: 700; }
     #start-new:hover { background: rgba(244, 241, 234, .1); } #start-new:focus-visible, #start:focus-visible { outline: 3px solid #7dd3fc; outline-offset: 2px; }
-    .ld-cta.cont #start[style*="block"]:not(:disabled) + #start-new { display: block; width: fit-content; }
+    #loading.ld-ready .ld-cta.cont #start:not(:disabled) + #start-new { display: block; width: fit-content; }
+    @media (pointer: coarse) { #loading.ld-ready .ld-cta.cont #start:not(:disabled) + #start-new { width: 100%; } }
 
     /* 지도: 틀 없이 크게. 경위선은 실제 위도와 경도 자리(스폰 지도 투영과 같은 식)에 긋는다. */
     .ld-map { position: relative; display: flex; flex-direction: column; align-items: stretch; gap: 12px; min-width: 0; justify-self: center; width: min(100%, calc(min(70vh, 660px) * .957)); }
@@ -715,7 +716,7 @@
         </div>
         <div id="ld-tip" aria-live="polite"></div>
         <div class="ld-pick"><span>스폰 위치:</span><b id="ld-loc">서울대입구역 (기본)</b><button type="button" id="ld-last" title="지난번에 있던 곳에서 시작">지난 자리</button><button type="button" id="ld-gps" title="현재 GPS 위치로 스폰">GPS</button><button type="button" id="ld-rst">기본값</button></div>
-        <div class="ld-cta"><button id="start">누군가의 하루 살아보기</button><button type="button" id="start-new">새 사람으로 시작</button></div>
+        <div class="ld-cta"><button id="start">누군가의 하루 살아보기</button><button type="button" id="start-new">새 사람 선택</button></div>
       </div>
       <div class="ld-map">
         <svg id="kr-svg" viewBox="0 0 550.1 575" role="img" aria-label="한반도 시작 위치 선택 지도">
@@ -782,9 +783,9 @@
       // 그 장소 가까운 역 출구 앞 보도를 고른다. 자동 테스트(webdriver)와 ?spawn=default, 주소의 lat/lon은 예전처럼 서울대입구역 또는 그 좌표
       const qp0 = new URLSearchParams(location.search);
       // 20차 비평: 다시 불러오면 깃든 사람, 자리, 시각, 지갑을 다 잃었다. 12시간 안에 저장한 깃든 몸(npc-ui.js CONT_KEY, 5초마다)이
-      //   지금 몸 저장(body.v1 cur)과 같으면 첫 단추가 '이어서 살기: 이름 (자리, 시각)', 둘째 단추가 '새 사람으로 시작'
+      //   지금 몸 저장(body.v1 cur)과 같으면 첫 단추가 '이어서 살기: 이름 (자리, 시각)', 둘째 단추가 '새 사람 선택'
       let cont = null;
-      try { cont = JSON.parse(localStorage.getItem('seoulworld-rpg.cont.v1')); if (!(cont && cont.u && Number.isFinite(cont.h) && Date.now() - cont.t < 432e5 && inKR(cont.lat, cont.lon) && JSON.parse(localStorage.getItem('seoulworld-rpg.body.v1') || '{}').cur === cont.u)) cont = null; } catch { cont = null; }
+      try { cont = JSON.parse(localStorage.getItem('seoulworld-rpg.cont.v1')); if (!(cont && cont.u && Number.isFinite(cont.h) && cont.h >= 0 && cont.h < 24 && Number.isFinite(cont.t) && cont.t <= Date.now() && Date.now() - cont.t < 432e5 && inKR(cont.lat, cont.lon) && JSON.parse(localStorage.getItem('seoulworld-rpg.body.v1') || '{}').cur === cont.u)) cont = null; } catch { cont = null; }
       const ctaEl = document.querySelector('.ld-cta'), newBtn = document.getElementById('start-new');
       const esc0 = t => String(t ?? '').replace(/[&<>"]/g, c => '&#' + c.charCodeAt(0) + ';');
       const hm = h => Math.floor(h) + ':' + String(Math.floor((h % 1) * 60)).padStart(2, '0');
@@ -805,8 +806,20 @@
         };
         window.__bootSpawnP = cont ? Promise.resolve({ lat: cont.lat, lon: cont.lon, hd: 0, stn: '', u: cont.u, h: cont.h, nm: cont.nm, pl: cont.pl, cont: 1 })
           : Promise.race([poolP.then(pickFrom), new Promise(ok => setTimeout(() => ok(null), 5000))]).catch(() => null);
-        // 새 사람으로 시작: 풀에서 새로 고른 시민으로 바꾸고 바로 시작 (main.js가 시작 버튼 때 window.__bootSpawn을 다시 읽는다)
-        if (newBtn) newBtn.onclick = () => poolP.then(P => { const w = pickFrom(P); bs = window.__bootSpawn = w; window.__bootSpawnP = Promise.resolve(w); stLabel(); stBtn.click(); }).catch(() => {});
+        // Return to the same citizen picker as a fresh session, including name search and self play.
+        if (newBtn) newBtn.onclick = async () => {
+          newBtn.disabled = true;
+          try {
+            const w = pickFrom(await poolP);
+            if (stBtn.disabled || window.__spawnPick) return;
+            bs = window.__bootSpawn = w;
+            window.__bootSpawnP = Promise.resolve(w);
+            setPick(w.lat, w.lon, '', true);
+            who(w);
+            stBtn.focus();
+          } catch { locEl.textContent = '잠시 후 다시 시도해 주세요.'; }
+          finally { newBtn.disabled = false; }
+        };
         window.__bootSpawnP.then(v => {
           bs = v || null; if (!manual) setPick(v ? v.lat : 37.4812, v ? v.lon : 126.9527, '', true);
           if (v?.cont) return;

@@ -118,17 +118,19 @@ export function ridePanel(G, toast) {
       seat.ride === traffic?.busTrip && !!(seat.offer || seat.atStop === seat.ride.stops || (seat === busSeat && drop?.next));
     const ride = regional || (local && seat.ride);
     // 20차 비평: 서울 버스를 타는 동안 노선, 다음 정류장, 남은 정류장 줄이 없었다. 카드가 없는 탄 동안은 한 줄로
-    if (!ride && rd && !(journey ? journey.hidden() : muted)) { if (busView) { busView = busSeat = drop = null; picks = 0; } lineOn = 1; rideLine(rd, traffic); return null; }
-    if (lineOn) { lineOn = 0; lineHtml = ''; busBox.classList.remove('on'); busBox.innerHTML = ''; }
-    if (!ride || (journey ? journey.hidden() : muted)) {
+    const hidden = journey ? journey.hidden() : muted;
+    if (!ride || hidden) {
       if (busView) {
         journey?.onPanel?.(false);
         globalThis.__keyClaims?.delete(seatClaim);
         globalThis.removeEventListener?.('keydown',seatKeyDown,true);
         busView = busSeat = drop = null; picks = 0; busBox.classList.remove('on'); busBox.innerHTML = '';
       }
-      return null;
+      // Release seat shortcuts before switching to the passive route line.
+      if (rd && !hidden) { lineOn = 1; rideLine(rd, traffic); return null; }
     }
+    if (lineOn) { lineOn = 0; lineHtml = ''; busBox.classList.remove('on'); busBox.innerHTML = ''; }
+    if (!ride || hidden) return null;
     if (!busView) {
       (globalThis.__keyClaims ||= new Set()).add(seatClaim);
       globalThis.addEventListener?.('keydown',seatKeyDown,true);
