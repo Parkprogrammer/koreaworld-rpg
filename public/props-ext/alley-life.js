@@ -340,6 +340,9 @@ import { boxPool } from './box-pool.js';
 // parked car spots of one chunk (+5 m) from the 2 km parking tiles ('ALPK', u16 x, u16 z at .05 m, u8 yaw, u8 kind): [x, z, fx, fz]
 const pkTiles = new Map();
 const pkTile = (X, Z) => {
+  // The alley survey covers Seoul. Regional shoulders have a different
+  // catalogue. In particular a DMZ arrival must not probe Seoul tiles.
+  if (Math.abs(X) > 10 || Math.abs(Z) > 8) return Promise.resolve(null);
   const k = X + '_' + Z;
   if (!pkTiles.has(k)) {
     const url = globalThis.__koopLib?.assetUrl?.(`data/parking/p_${k}.bin`) || new URL(`data/parking/p_${k}.bin`, document.baseURI).href;
