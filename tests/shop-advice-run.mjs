@@ -253,7 +253,7 @@ const press = async c => { await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, 
   worker = { life: { n: { age: 28 }, manual: (...args) => receipts.push(args.slice(0, 3)) } };
   wallet.addWon = n => paid.push(n);
   for (const [shop, name, dish, price] of [[counter, '와플샵', '사과잼 와플', 3200], [counter, '장수왕만두', '고기만두', 5500],
-    [regional, '장수왕만두', '고기만두', 4800], [counter, '은행골', '모둠초밥', 14000], [counter, '동네식당', J.meal.food[0], J.meal.food[1]]]) {
+    [regional, '장수왕만두', '고기만두', 5100 /* 5,500 x 전북 외식 물가 .92(참가격 2026-08) */], [counter, '은행골', '모둠초밥', 14000], [counter, '동네식당', J.meal.food[0], J.meal.food[1]]]) {
     await shop.run({ kind: 'shop', sk: 'food', name, x: 0, z: 0, cat: 0, icon: '🍚', inRoom: true });
     const row = all('ci-row')[0];
     assert.equal(row.children[0].textContent, dish);
