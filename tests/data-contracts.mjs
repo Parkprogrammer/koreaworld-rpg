@@ -232,12 +232,14 @@ assert.ok(cityCount>0);
 assert.equal(cityCount,citySource.segments);
 const {ids:guidePacks,totals,survey}=json('hd-guides/index.json');
 assert.match(survey,/^[a-f0-9]{64}$/);
-const features={guides:0,bus:0,turns:0,bikes:0,medians:0,platforms:0};
+const features={guides:0,bus:0,turns:0,bikes:0,medians:0,corridors:0,platforms:0};
+const inboard=new Set(),requiredPlatforms=new Set(),stations=new Map(),shortRuns=[];
 assert.deepEqual(files('public/data/hd-guides',/\.bin$/).sort(),
   Object.keys(guidePacks).map(id=>'public/data/hd-guides/'+id+'.bin').sort());
 for(const [id,rev] of Object.entries(guidePacks)) {
   assert.match(id,/^-?\d+_-?\d+$/);
   const b=read('public/data/hd-guides/'+id+'.bin');
+  const [I,J]=id.split('_').map(Number);
   let hasBikes=false,hasMedians=false,hasPlatforms=false;
   assert.equal(createHash('sha256').update(b).digest('hex').slice(0,10),rev);
   const n=b.readUInt16LE(4);
@@ -248,9 +250,11 @@ for(const [id,rev] of Object.entries(guidePacks)) {
     assert.ok(cell>prev && cell<1024 && end>p);
     assert.equal(b.readUInt32LE(8+6*i),p);
     prev=cell;
+    const key=q=>[25000*(I*32+(cell&31)-16)+b.readInt16LE(q),
+      25000*(J*32+(cell>>5)-16)+b.readInt16LE(q+2)].join('/');
     while(p<end) {
       const style=b[p++],count=b[p++];
-      assert.ok(style<=5 && count>=2 && p+4*count<=end);
+      assert.ok(style<=6 && count>=2 && p+4*count<=end);
       if(style===3) {
         hasBikes=true;
         assert.equal(count,4);
@@ -259,18 +263,31 @@ for(const [id,rev] of Object.entries(guidePacks)) {
         assert.ok(Math.abs(Math.hypot(u,v)-10000)<1,'unit axis');
         assert.ok(w>=200 && w<=3200 && h>=44 && h<=190 && w+1>=2*h);
       }
-      if(style===4) {
+      if(style===4 || style===6) {
         hasMedians=true;
-        const gap=b.readInt16LE(p),packed=b.readUInt16LE(p+2),width=packed&511;
+        const gap=b[p],refs=b[p+1],packed=b.readUInt16LE(p+2),width=packed&511;
+        const header=style===6?2+refs:1;
         assert.ok(packed<=32767,'six bits of footway clearance');
-        assert.ok(count>=3 && count<=97 && (!gap || gap>=13 && gap<=105) && width>=220 && width<=472);
+        assert.ok(refs<=(style===6?2:0) && count-header>=2 && count-header<=96);
+        assert.ok((!gap || gap>=13 && gap<=155) && width>=220 && width<=472);
+        if(style===6) {
+          features.corridors++;
+          const bounds=[b.readUInt16LE(p+4),b.readUInt16LE(p+6)];
+          assert.ok(bounds.every(d=>d>=270 && d<=1050) && Math.max(...bounds)>=590);
+          for(let j=0;j<refs;j++)requiredPlatforms.add(key(p+8+4*j));
+        }
+        const first=p+4*header,last=p+4*count-4;
         let length=0;
-        for(let q=p+8;q<p+4*count;q+=4)length+=.02*Math.hypot(
+        for(let q=first+4;q<=last;q+=4)length+=.02*Math.hypot(
           b.readInt16LE(q)-b.readInt16LE(q-4),b.readInt16LE(q+2)-b.readInt16LE(q-2));
-        assert.ok(length>=4 && length<=100,'bounded bus median length '+length);
+        assert.ok(length>.5 && length<=100,'bounded bus median length '+length);
+        const ends=[key(first),key(last)];
+        for(const k of ends)stations.set(k,1+(stations.get(k)||0));
+        if(length<4)shortRuns.push(ends);
       }
       if(style===5) {
         hasPlatforms=true;
+        inboard.add(key(p));
         assert.ok(count>=18 && count<=222 && count%2===0);
         let prev;
         for(let q=p;q<p+4*count;q+=8) {
@@ -286,13 +303,15 @@ for(const [id,rev] of Object.entries(guidePacks)) {
           prev=[x,z,X,Z];
         }
       }
-      features[['guides','bus','turns','bikes','medians','platforms'][style]]++;
+      features[['guides','bus','turns','bikes','medians','platforms','medians'][style]]++;
       p+=4*count;
     }
     assert.equal(p,end);
   }
-  assert.equal(b.toString('ascii',0,4),hasPlatforms?'HGP4':hasMedians?'HGP3':hasBikes?'HGP2':'HGP1');
+  assert.equal(b.toString('ascii',0,4),hasMedians?'HGP5':hasPlatforms?'HGP4':hasBikes?'HGP2':'HGP1');
 }
+for(const k of requiredPlatforms)assert.ok(inboard.has(k),'missing platform '+k);
+for(const ends of shortRuns)assert.ok(ends.some(k=>stations.get(k)>1),'detached taper '+ends);
 assert.deepEqual(features,totals);
 const paintIndex = json('paint/index.json');
 assert.deepEqual(files('public/data/paint', /\.bin$/).sort(), Object.keys(paintIndex).map(id=>'public/data/paint/'+id+'.bin').sort());
