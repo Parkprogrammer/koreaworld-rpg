@@ -7,6 +7,7 @@ import { deckKey, applyProfile } from './deck-profiles.js';
 import grades from './grades.js';
 import { fitPavement } from './pavement.js';
 import { mangwon, mangwonPath, mangwonPortal } from './mangwon.js';
+import {fitRaised} from '../traffic-ext/crossing-paint.js';
 import { applyHdPaint } from '../traffic-ext/hd-paint.js';
 import { insidePoint, portalRamp } from './tunnel-ends.js';
 import { reset as swReset, strip, zebra, fitFootway, refuges, busPlatforms, supportedPlatforms } from './sidewalk-corners.js';
@@ -101,11 +102,13 @@ export function mk(I, b, h) {
   // SM 대입과 같은 작업 안에서 ready를 보내므로 첫 build 전에 준비가 끝난다
   self.postMessage({ type: 'ready' });
   const ranges=[];
-  let forks, paint, umyeonNorth, crossings, wallPaint, platforms;
+  let forks, paint, umyeonNorth, crossings, wallPaint, platforms, below;
   const f = (ch, B, ways, hd, neighbours, dist, nearby) => {
     ranges.length=0;
+    below=null;
     f.fw = ways && nearby ? (P, dy) => besideRoad(P, nearby, dist, dy) : undefined;
     if(ways && nearby && hd?.survey?.platforms?.length)hd=supportedPlatforms(hd,nearby,neighbours,dist);
+    if(ways && nearby && hd?.survey?.raised?.length)hd=fitRaised(hd,nearby);
     forks=hd && ways ? forkEdges(hd,ch) : null;
     const station=forks?.marks?.station;
     if(station?.corridor && station.walks && neighbours) {
@@ -121,6 +124,13 @@ export function mk(I, b, h) {
     f.cross=ways && neighbours ? neighbourCrossings(neighbours,dist) : undefined;
     paint=ways && nearby ? roadMarkings(ways,nearby,neighbours,dist,forks?.marks || hd,han,forks?.fitted,ht) : null;
     f.paint=forks || paint ? (rp,P,r)=>{
+      // Regional underpasses can overlap a complete crossing on the
+      // ground road, including when the two belong to different cells.
+      if(hd && r.f>>6===1) {
+        const start=B.p.length/3,end=start+rp.length*(r.w>16?5:r.w>7?3:2);
+        below??=new Set();
+        for(let j=start;j<end;j++)below.add(j);
+      }
       forks?.add(P,r,B.p.length/3);
       if(r.w>=5)paint?.add(B.p.length/3,rp,r);
       return setPaint(rp,P,r,hd?.paint);
@@ -188,7 +198,7 @@ export function mk(I, b, h) {
     I.observePavement?.(road,ranges,ht,0,end,tiles);
     const surface=cell && fitPavement(road,ranges,cell,ht,tiles,flip);
     I.observePavement?.(road,ranges,ht,1,end,tiles);
-    if (marks) applyHdPaint(road,marks,deckStart,han,paint?.removed,surface?.source);
+    if (marks) applyHdPaint(road,marks,deckStart,han,paint?.removed,surface?.source,below);
     if(!forks?.fitted)paint?.clear(road,deckStart,end);
     forks?.apply(road);
     // Fitted roads have their own lane material and clearance. Resolve

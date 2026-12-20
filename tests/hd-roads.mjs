@@ -7,6 +7,36 @@ import { WORKER_TABLES } from '../src/worker-tables.js';
 import { hdNear, hdChunk } from '../public/traffic-ext/hd-roads.js';
 import { busSurvey } from '../scripts/lib/bus-medians.mjs';
 import { busCorridors } from '../scripts/lib/bus-platforms.mjs';
+import { surveyCrossings } from '../scripts/lib/hd-crossings.mjs';
+
+// Small B3 rings crossing the seam at z=0. The two 533 bands have a
+// 40 cm gap and staggered kerbs. The two outside 544 ramps are not
+// walkable paint. A revision or nearby 5321 must not leave half a pair.
+{
+  const ring=(z,kind='533',date='20240105',x=0,y=3000,h=140)=>[
+    [],['id',kind,'5','road',date],[[[x-620,z-h,y,1240,0,0,0,h*2,0,-1240,0,0,0,-2*h,0]]]
+  ];
+  const one=ring(-160),two=ring(160,'533','20240105',80);
+  const compile=(...rows)=>surveyCrossings((layer,visit)=>{
+    assert.equal(layer,'B3');
+    for(const row of rows)visit(...row);
+  }).raised;
+  const ramps=[ring(-357,'544','20240105',0,3000,57),ring(357,'544','20240105',80,3000,57)];
+  const pair=compile(two,...ramps,one);
+  assert.equal(pair.length,1);
+  assert.equal(pair[0].length,2);
+  const [a,b]=pair[0];
+  assert.ok(Math.abs(Math.abs(a.z-b.z)-a.h-b.h-40)<.01 && a.u*b.u+a.v*b.v<-.999);
+  assert.equal(Math.abs(a.x-b.x),80);
+  assert.equal(compile(one,two,ring(160,'5321')).length,0);
+  assert.equal(compile(one,two,ring(160,'5321','20240105',0,3600)).length,1);
+  assert.equal(compile(one,ring(160,'533','20220105')).length,0);
+  assert.equal(compile(one,two,two).length,0);
+  assert.equal(compile(ring(0,'533','20240105',0,3000,105)).length,0);
+  assert.equal(compile(ring(0,'533','20240105',0,3000,105),
+    ring(-160,'544','20240105',0,3000,55),ring(160,'544','20240105',0,3000,55)).length,1);
+}
+
 
 // Eastbound and westbound bus lanes, each with a 501 on its left.
 // Keep survey centimetres, including height, throughout the compiler.
@@ -189,6 +219,16 @@ for(const [a,b] of [[-76.8,-850.8],[-66.9,-553.35]]) {
   const [, ,u,v,w,h,X,Z]=square.survey.bikes.find(([x,z])=>Math.hypot(a-x,b-z)<.03);
   assert.ok(Math.abs(u)<.01 && Math.abs(v)>.999 && w>11 && h>1.1 && h<1.3);
   assert.ok(square.crossings.some(([x,z])=>Math.hypot(x-X,z-Z)<.1),'measured pedestrian neighbour');
+}
+// On either side of the Gwanghwamun cell boundary. Measured ramp polygons must not become walking axes.
+{
+  const rows=(await hdChunk({tx:-1,tz:-1})).survey.raised;
+  const single=rows.find(g=>Math.hypot(g[0][0]+476.61,g[0][1]+424.8)<.03);
+  assert.equal(single.length,1);
+  assert.ok(Math.abs(single[0][4]-5.88)<.02 && Math.abs(single[0][5]-2.05)<.02);
+  const pair=square.survey.raised.find(g=>Math.hypot(g[0][0]+469.35,g[0][1]+550.22)<.03);
+  assert.equal(pair.length,2);
+  assert.ok(Math.abs(pair[0][2]+pair[1][2])<.001 && Math.abs(pair[0][3]+pair[1][3])<.001);
 }
 const west=(await hdChunk({tx:-7,tz:11})).survey.platforms;
 const east=(await hdChunk({tx:-6,tz:11})).survey.platforms;

@@ -588,6 +588,31 @@ function liveWalks(road) {
   while(!result.done)result=live.next();
   return result.value;
 }
+// Align both pedestrian axes on the actual 14.5 metre road,
+// including the narrow break between two halves of a raised crossing.
+{
+  const match=(p,x,z)=>Math.hypot(p.x-x,p.z-z)<.05;
+  const bars=liveWalks(await build(-6,-21));
+  const a=bars.find(p=>match(p,-2642.04,-10270.11));
+  const b=bars.find(p=>match(p,-2639.63,-10272.34));
+  assert.ok(a && b && a.ux*b.ux+a.uz*b.uz<-.999 && Math.abs(a.w-7.25)<.02);
+  const dx=a.x-b.x,dz=a.z-b.z;
+  assert.ok(Math.abs(dx*a.ux+dz*a.uz)<.02);
+  const gap=Math.abs(dx*a.uz-dz*a.ux)-a.depth-b.depth;
+  assert.ok(gap>.39 && gap<.58);
+  // At Jeju latitudes, reconstructing the walking axis on a thin
+  // centre triangle needs the exact positions sent to the GPU.
+  const jeju=liveWalks(await build(-80,901)).filter(p=>Math.hypot(p.x+39685,p.z-450970)<5);
+  assert.equal(jeju.length,2);
+  assert.ok(jeju.every(p=>Math.abs(p.w-5.4)<.03 && Math.abs(p.depth-1.255)<.03));
+  // A ground surface and the paired regional underpass belong to
+  // different road tiles. The halo can read both B3 polygons in each.
+  for(const tz of [72,73]) {
+    const pair=liveWalks(await build(14,tz)).filter(p=>
+      Math.hypot(p.x-7326,p.z-36514)<5);
+    assert.equal(pair.length,tz===73?2:0,'no pedestrian route inside the tunnel');
+  }
+}
 // Two facility points alone give no evidence that an arterial can
 // be crossed. Keep an uninterrupted median or an existing B3 intact.
 {

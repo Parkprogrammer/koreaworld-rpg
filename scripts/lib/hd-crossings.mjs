@@ -31,13 +31,11 @@ function rectangle(path,date) {
   if(box && abs(area)>=1.64*best && box.w>200 && box.w<3200 && hi-lo<60+.22*box.w)return box;
 }
 
-// Match a 534 bicycle crossing to an adjacent 5321 pedestrian band from
-// the same survey. Return a pair only if the walking route is unambiguous.
-// The two polygons can belong to different tiles.
-export function bicycleCrossings(scan) {
-  const bikes=[],walks=new Map(),cell=(x,z)=>floor(x/1200)*1e6+floor(z/1200);
+const cell=(x,z)=>floor(x/1200)*1e6+floor(z/1200);
+export function surveyCrossings(scan) {
+  const bikes=[],raised=[],walks=new Map();
   scan('B3',(_,[,kind,type,,date],parts)=>{
-    if(type!=='5' || !(+date>20000000) || kind!=='5321' && kind!=='534')return;
+    if(type!=='5' || !(+date>20000000) || !['5321','534','533','544'].includes(kind))return;
     for(const [ring] of parts) {
       if(!ring?.length)continue;
       const a=rectangle(ring,date);
@@ -45,12 +43,21 @@ export function bicycleCrossings(scan) {
       if(kind==='534') {
         if(a.h>=44 && a.h<=190 && a.w>=2*a.h)bikes.push(a);
       } else {
+        a.kind=kind;
         const id=cell(a.x,a.z);
         if(!walks.has(id))walks.set(id,[]);
         walks.get(id).push(a);
+        if(kind==='533')raised.push(a);
       }
     }
   });
+  return {bikes:bicycleCrossings(walks,bikes),raised:raisedCrossings(walks,raised)};
+}
+
+// Match a 534 bicycle crossing to an adjacent 5321 pedestrian band from
+// the same survey. Return a pair only if the walking route is unambiguous.
+// The two polygons can belong to different tiles.
+function bicycleCrossings(walks,bikes) {
   const result=[],used=new Set();
   check:for(const a of bikes) {
     let anchor;
@@ -58,6 +65,7 @@ export function bicycleCrossings(scan) {
       const near=walks.get(cell(a.x+1200*i,a.z+1200*j));
       if(!near)continue;
       for(const b of near) {
+        if(b.kind!=='5321')continue;
         const dx=a.x-b.x,dz=a.z-b.z,dot=abs(a.u*b.u+a.v*b.v);
         if(dot<=.95 || abs(a.y-b.y)>=125)continue;
         const offset=abs(dx*a.v-dz*a.u),gap=abs(dx*a.u+dz*a.v)-a.h-b.h;
@@ -71,6 +79,58 @@ export function bicycleCrossings(scan) {
     if(anchor && !used.has(anchor)) {
       used.add(anchor);
       result.push([a,anchor]);
+    }
+  }
+  return result;
+}
+
+// A 533 can be a single raised crossing or one of two parallel bands.
+// Use the measured gap and both widths. An adjacent 544 is the ramp,
+// never a third walking band. Reject overlaps with conventional B3 and
+// ambiguous revisions before reducing to 2D.
+function raisedCrossings(walks,rows) {
+  function partner(a) {
+    if(a.h<75 || a.h>460 || a.w<1.13*a.h)return;
+    let other,ramps=0;
+    for(let i=-2;i<=2;i++)for(let j=-2;j<=2;j++) {
+      const near=walks.get(cell(a.x+1200*i,a.z+1200*j));
+      if(!near)continue;
+      for(const b of near) {
+        if(a===b || abs(a.y-b.y)>=125)continue;
+        const dx=b.x-a.x,dz=b.z-a.z,dot=abs(a.u*b.u+a.v*b.v);
+        if(dot<.9)continue;
+        const t=dx*a.u+dz*a.v,side=abs(dx*a.v-dz*a.u),gap=abs(t)-a.h-b.h;
+        if(side>=a.w+b.w-35 || gap>105)continue;
+        if(b.kind==='544') {
+          if(a.date===b.date && abs(gap)<60 && side<min(a.w,250) && dot>.98 && abs(a.y-b.y)<65)
+            ramps|=t>0?1:2;
+          continue;
+        }
+        if(gap< -18)return;
+        if(b.kind!=='533' || side>min(a.w,b.w))continue;
+        if(other || a.date!==b.date || dot<.995 || abs(a.y-b.y)>60 || gap<7 || gap>90 ||
+            side>min(220,.4*a.w) || abs(a.w-b.w)>max(100,.21*a.w) || abs(a.h-b.h)>38)return;
+        other=b;
+      }
+    }
+    // A narrow orphan can be the intact half of a rejected pair.
+    return other || (ramps===3 || a.h>=139 && a.w>=1.35*a.h?a:undefined);
+  }
+  const result=[],used=new Set();
+  for(const a of rows) {
+    if(used.has(a))continue;
+    const b=partner(a);
+    if(!b)continue;
+    if(b===a)result.push([a]);
+    else if(partner(b)===a) {
+      // Fit one heading, weighted by the length of each observed edge.
+      // Preserve staggered kerbs, including the shorter side of a taper.
+      const s=a.u*b.u+a.v*b.v<0?-1:1;
+      const x=a.w*a.u+s*b.w*b.u,z=a.w*a.v+s*b.w*b.v,d=hypot(x,z),u=x/d,v=z/d;
+      const gap=abs((b.x-a.x)*u+(b.z-a.z)*v)-a.h-b.h;
+      if(gap<7 || gap>90)continue;
+      result.push([{...a,u,v},{...b,u:-u,v:-v}]);
+      used.add(b);
     }
   }
   return result;

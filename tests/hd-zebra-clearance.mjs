@@ -479,7 +479,15 @@ for(const [x,z] of [[1226.9,-436.7],[1231.1,-438.1],[1262.2,-440.7],[1265.9,-441
 for(const [x,z] of [[1239.34,-432.32],[1238.42,-445.06],[1235.89,-432]]) {
   assert.equal(sample(jongno,x,z,d=>d===2),undefined,'retire duplicate approaches including stop bars');
 }
-assert.ok(sample(jongno,1247.7,-457.1,d=>d===2),'retain the unrelated northern arm');
+// The north arm is B3.534832 and municipal record 2049. The former
+// estimate sat 10 m inside the junction on the same approach.
+assert.ok(sample(jongno,1244.96,-467.42,d=>d===2),'retain the surveyed northern arm');
+assert.equal(sample(jongno,1247.7,-457.1,d=>d===2),undefined,'no second crossing on the north arm');
+{
+  const hd=await hdChunk({tx:2,tz:-1});
+  const original=await near(2,-1,{...hd,survey:{...hd.survey,raised:[]}});
+  assert.ok(sample(original,1247.7,-457.1,d=>d===2),'retain the northern estimate without the new survey');
+}
 // West of Seoul National University Station, 37.48237, 126.95082.
 const snu=await near(-5,18);
 gap(snu,-2396.7159,9336.2489,'yellow',true);

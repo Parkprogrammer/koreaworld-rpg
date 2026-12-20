@@ -27,6 +27,29 @@ function collider(mesh,offset=0) {
   return coll;
 }
 {
+  // A wide band can miss the kerb even if its partner fits. Check
+  // both the geometry and the clearance bits after a partial fit.
+  const a=[100,80,0,1,7,1.4],b=[100,83.2,0,-1,7,1.4];
+  const place=(pair,extra={})=>{
+    const road=build(),before=road.detail.length;
+    const stats=applyHdPaint(road,{survey:{raised:[pair]},...extra});
+    return {road,stats,before};
+  };
+  const live=place([a,b]);
+  assert.equal(live.stats.crossings,2);
+  assert.equal(live.stats.replaced,1);
+  assert.ok(live.road.detail.length>live.before);
+  assert.equal(place([a,b],{stops:[[94,84,106,84]]}).stats.crossings,0);
+  assert.equal(place([a,b],{bumps:[[100,83,0,1,7,1]]}).stats.crossings,0);
+  assert.equal(place([a,b],{crossings:[a]}).stats.crossings,1);
+  assert.equal(place([a,b],{survey:{raised:[[a,b],[b,a]]}}).stats.crossings,2);
+  const failed=place([a,[100,83.2,0,-1,17,1.4]]);
+  assert.equal(failed.stats.crossings,0);
+  assert.equal(failed.stats.replaced,0);
+  const original=build();
+  for(const k of ['idx','col','detail','pos','uv'])assert.deepEqual(failed.road[k],original[k],k);
+}
+{
   // Project a 3.2 m bar over duplicate triangles. The same footprint
   // cannot validate itself without independent central bus support.
   const place=medians=>{

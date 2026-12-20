@@ -1,7 +1,7 @@
 // Project surveyed ground markings onto the actual road triangles, once per near chunk.
 // Keep the worker's road material and collision mesh. No elevation guesses at stacked roads.
 import {junctionPaint} from './junction-paint.js';
-import {cycleStrips,platformPads,streetPads} from './crossing-paint.js';
+import {cycleStrips,platformPads,raisedPads,raisedStrips,streetPads} from './crossing-paint.js';
 const { abs, floor, min, max, hypot } = Math;
 const WHITE = [.67, .66, .62], YELLOW = [.70, .44, .03];
 const TYPES = new Set([111,112,121,122,123,124,211,212,221,222,223,224]);
@@ -298,10 +298,11 @@ function clearJunction({pos,col,detail},deckStart,edges,pads,retire) {
   }
 }
 
-export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), sources) {
+export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), sources, below) {
   const stats = { stops: 0, crossings: 0, bumps: 0, lanes: 0, replaced: 0 };
+  const raised=hd?.survey?.raised;
   if (!hd || !road?.idx?.length || !road.detail ||
-      !(hd.lanes?.length || hd.crossings?.length || hd.bumps?.length || hd.stops?.length || hd.guides?.length || hd.gores?.length || hd.station?.walks || hd.station?.edges || hd.streets?.length || hd.survey?.paths?.length)) return stats;
+      !(raised?.length || hd.lanes?.length || hd.crossings?.length || hd.bumps?.length || hd.stops?.length || hd.guides?.length || hd.gores?.length || hd.station?.walks || hd.station?.edges || hd.streets?.length || hd.survey?.paths?.length)) return stats;
   const {edges,perimeters,duplicates}=hd.station||{};
   let {walks,sides}=hd.station||{};
   // An existing B3 band carries only its centre. Append a full fitted
@@ -311,7 +312,8 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
     walks=(walks||[]).concat([mark]);
     sides=(sides||[]).concat([[mark[0],mark[1],2*mark[4]]]);
   }
-  const walkBoxes=edges?(walks||[]).concat(edges):walks;
+  const reserved=edges?(walks||[]).concat(edges):walks;
+  const walkBoxes=raised?.length?(reserved||[]).concat(raised.flat()):reserved;
   const { pos: p, col: c, idx: ix, detail: d, uv } = road;
   const grid = new Map(), pads = [], seen = new Set();
   // Index only cells reached by markings, not every street in a 500 m chunk.
@@ -562,6 +564,7 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
           const aligned = abs(t.dx*uz-t.dz*ux) >= (mask ? .95 : .82);
           const row=t.source || t;
           const elevated = deckStart==null ? t.code & 8 : row.a>=deckStart;
+          if(!mask && below?.has(row.a))continue;
           // Fast roads can take surveyed lane paint but never an inferred
           // surface crossing or speed hump at a grade-separated junction.
           if (!elevated && !mask && (t.code & 8)) continue;
@@ -674,7 +677,18 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
       out.uv[j]+=(out.uv[j]-phase)*adjust;
     if (detail===2 || stop) {
       const bar=stop ? null : {x,z,ux,uz};
-      if(!stop)bands.push({x,z,u:ux,v:uz,w:hw,h:hdp,lo,hi,start,end:out.detail.length,shared:ratio>1.18});
+      if(!stop) {
+        // Float32 world positions in Jeju can be 3 cm apart. Use these
+        // same coordinates for the zebra and the pedestrian inverse.
+        // A narrow clipped triangle otherwise amplifies rounding and
+        // loses an entire walking route near the centre of a band.
+        for(let i=start;i<out.detail.length;i++) {
+          const dx=Math.fround(out.pos[3*i])-x,dz=Math.fround(out.pos[3*i+2])-z;
+          out.uv[2*i]=dx*uz-dz*ux;
+          out.uv[2*i+1]=1.8*(1+(dx*ux+dz*uz)/hdp);
+        }
+        bands.push({x,z,u:ux,v:uz,w:hw,h:hdp,lo,hi,start,end:out.detail.length,shared:ratio>1.18});
+      }
       if(pending)pending.push([bar,touched.slice()]);
       else commit(bar,touched);
       return true;
@@ -795,6 +809,24 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
       for(const pad of pads)if(pad.len>3.61 && hypot(pad.x+1.8*pad.dx-x,pad.z+1.8*pad.dz-z)<r)retire(pad);
     }
   }
+  // Require a continuous strip of surface at both kerbs and across the
+  // centre of every band. Defer masks, pad removal and pedestrian paths
+  // until both members have passed, even on opposite sides of a seam.
+  function raisedWalks(group) {
+    const pending=[],start=out.detail.length,first=out.idx.length,before=bands.length;
+    const ok=group.every(([x,z,u,v,w,h])=>stamp(x,z,u,v,w,h,2,[w/30,0,0],0,0,pending));
+    const a=bands[before],b=bands[before+1];
+    const replace=ok && raisedPads(bands.slice(before),pads,remove);
+    if(!replace || b && (b.lo>a.hi+.4 || a.lo>b.hi+.4)) {
+      rewind(start,first);
+      bands.length=before;
+      return;
+    }
+    for(const [bar,mask] of pending)commit(bar,mask);
+    for(const pad of replace)retire(pad);
+    for(const [x,z,u,v,w,h] of group)clearPads(x,z,u,v,w,h,first);
+    stats.crossings+=group.length;
+  }
   let artsWest=false, artsEast=false;
   const unplaced=[],bands=[];
   // Phase is measured over the complete survey, even where a parallel
@@ -814,6 +846,7 @@ export function applyHdPaint(road, hd, deckStart, bridges=[], remove=new Set(), 
         for(const pad of pads)if(pad.len>4 && hypot(pad.x+1.8*pad.dx-x,pad.z+1.8*pad.dz-z)<.35)retire(pad);
       }
     }
+    if(key==='bumps' && raised?.length)raisedStrips(hd,bands,reserved,raisedWalks);
     // Dense intersections must keep their measured guidance even when
     // the remaining lane overlays would exhaust the tile budget.
     if(key==='lanes' && (hd.guides?.length || hd.gores?.length || hd.survey?.paths?.length))

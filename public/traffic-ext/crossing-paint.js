@@ -1,8 +1,5 @@
 import {PLATFORM_WALKS} from '../structs/station-paint.js';
 
-// B3 bicycle crossings (534) run beside a specific pedestrian band
-// (5321). Snap to its heading only after that band reached the mesh.
-// An unplaced band, changed road or moved crossing leaves no red trace.
 const {abs,hypot,min,sign}=Math;
 function overlap(a,b) {
   const dx=a.x-b.x,dz=a.z-b.z,d=abs(a.u*b.u+a.v*b.v),s=abs(a.u*b.v-a.v*b.u);
@@ -11,13 +8,108 @@ function overlap(a,b) {
     abs(dx*b.u+dz*b.v)<b.h+d*a.h+s*a.w &&
     abs(dx*b.v-dz*b.u)<b.w+d*a.w+s*a.h;
 }
-export function cycleStrips(hd,bands,paint) {
-  const avoid=bands.slice();
-  for(const bar of hd.stops||[]) {
+// The survey and the street mesh have different kerbs. Project the
+// centre of the facility once onto one compatible ground approach.
+// Carry both pedestrian bands in that same frame, preserving their
+// measured depths and clear gap. Never stretch a short side crossing
+// across a nearby arterial or across two unrelated roads.
+export function fitRaised(hd,nearby) {
+  const raised=[];
+  outer:for(const group of hd.survey.raised) {
+    const [x,z,u,v]=group[0],[X,Z]=group.at(-1);
+    const a=(x+X)*.5,b=(z+Z)*.5;
+    let road,U,V,w,c,d;
+    for(const [A,B,C,D,half,dx,dz,id,kind,above] of nearby(a,b)) {
+      if(above || !kind || kind>4 || half<2 || half>32)continue;
+      const dot=dx*u+dz*v;
+      if(abs(dot)<.94)continue;
+      const s=(a-A)*dx+(b-B)*dz;
+      if(s<-.02 || s>hypot(C-A,D-B)+.02)continue;
+      const m=A+s*dx,n=B+s*dz;
+      if(hypot(m-a,n-b)>min(3.5,.4*half+.6))continue;
+      if(road!=null && id!==road)continue outer;
+      if(group.some(([p,q,,,W,h])=>half<h || abs(W-half)>.65+.32*W ||
+          abs((p-m)*dz-(q-n)*dx)+abs(W-half)>min(5,.48*W+1)))continue;
+      road=id;
+      U=sign(dot)*dx;V=sign(dot)*dz;
+      w=half;c=m;d=n;
+    }
+    if(road==null)continue;
+    const rows=[];
+    for(const [p,q,,,,h] of group) {
+      const t=(p-a)*u+(q-b)*v,s=rows.length?-1:1;
+      const px=c+t*U,pz=d+t*V;
+      // On a bend each centre must still hit the selected road.
+      if(!nearby(px,pz).some(([A,B,C,D,,dx,dz,i])=>{
+        if(i!==road || abs(dx*U+dz*V)<.994)return false;
+        const L=(px-A)*dx+(pz-B)*dz;
+        return L>=-.02 && L<=hypot(C-A,D-B)+.02 && abs((px-A)*dz-(pz-B)*dx)<.2;
+      }))continue outer;
+      rows.push([px,pz,s*U,s*V,w,h]);
+    }
+    raised.push(rows);
+  }
+  return {...hd,survey:{...hd.survey,raised}};
+}
+
+function avoidStops(avoid,stops,h) {
+  for(const bar of stops||[]) {
     if(!bar)continue;
     const [x,z,X,Z]=bar,len=hypot(x-X,z-Z);
-    if(len>1)avoid.push({x:(x+X)/2,z:(z+Z)/2,u:(z-Z)/len,v:(X-x)/len,w:len/2,h:.25});
+    if(len>1)avoid.push({x:(x+X)/2,z:(z+Z)/2,u:(z-Z)/len,v:(X-x)/len,w:len/2,h});
   }
+}
+
+// Raised B3 crossings are supplemental. A measured pedestrian band,
+// a speed hump or a stop line on the same spot takes priority.
+export function raisedStrips(hd,bands,reserved,paint) {
+  const avoid=[];
+  for(const bump of hd.bumps||[]) {
+    if(!bump)continue;
+    const [x,z,u,v,w,h]=bump;
+    avoid.push({x,z,u,v,w,h});
+  }
+  avoidStops(avoid,hd.stops,.225);
+  // A city crossing may span two raised half-road polygons. Reserve
+  // both sides even when one of the pavement tiles is unavailable.
+  for(const [x,z,u,v,w,h,split] of reserved||[])
+    avoid.push({x,z,u,v,w,h:split?2*h+.2:h});
+  for(const group of hd.survey.raised) {
+    if(group.some(([x,z,u,v,w,h])=>{
+      const a={x,z,u,v,w,h};
+      return avoid.some(q=>overlap(a,q)) || bands.some(q=>overlap(a,q));
+    }))continue;
+    paint(group);
+  }
+}
+
+// A ramp can occupy the gap between the kerb and a junction estimate.
+// Keep an independent crossing on a transverse approach. Suppress only
+// an estimate sharing the confirmed roadway and the same ground level.
+export function raisedPads(group,pads,remove) {
+  const replace=[];
+  for(const pad of pads) {
+    if(remove.has(pad.i))continue;
+    const {dx:u,dz:v,hw:w}=pad;
+    const x=pad.x+1.8*u,z=pad.z+1.8*v,y=pad.y+1.8*pad.dy;
+    for(const b of group) {
+      if(b.lo>y+.5 || b.hi<y-.5 || !overlap({x,z,u,v,w,h:1.8},b))continue;
+      const dot=abs(u*b.u+v*b.v);
+      if(dot<(pad.len>4 ? .94 : .72) || abs((x-b.x)*v-(z-b.z)*u)>.47*min(b.w,w) ||
+          abs(w-b.w)>1+.28*b.w)return;
+      replace.push(pad);
+      break;
+    }
+  }
+  return replace;
+}
+
+// B3 bicycle crossings (534) run beside a specific pedestrian band
+// (5321). Snap to its heading only after that band reached the mesh.
+// An unplaced band, changed road or moved crossing leaves no red trace.
+export function cycleStrips(hd,bands,paint) {
+  const avoid=bands.slice();
+  avoidStops(avoid,hd.stops,.25);
   for(const [x,z,U,V,w,h,X,Z] of hd.survey.bikes) {
     const b=bands.find(a=>hypot(X-a.x,Z-a.z)<.14);
     if(!b || abs(w-b.w)>1.3+.23*w || abs(U*b.u+V*b.v)<.995)continue;

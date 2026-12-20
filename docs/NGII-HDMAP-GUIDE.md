@@ -50,6 +50,10 @@ HGP5는 중앙선에서 양쪽으로 차도를 넓힐 수 있는 거리를 따�
 
 양쪽 501의 간격이 1.95 m 이내이고 각 방향 A2 버스차로와 맞아야 합니다. A2와 B2의 분할 위치가 어긋나면 같은 노드의 차로가 방향, 높이, 조사일까지 맞을 때에만 A2를 최대 60 cm 연장해 확인합니다. B2가 없는 구간은 이 방식으로 잇지 않습니다. 큰길의 버스차로 분류만 바뀌어도 횡단보도는 유지합니다. 형상, 통행 방향, 정지선이나 횡단보도 원본이 바뀌면 다시 계산합니다.
 
+HGP6는 B3 고원식 횡단보도(533)를 한 줄 또는 두 줄 단위로 저장합니다. 같은 날 조사한 평행한 두 면은 높이, 폭, 간격을 확인한 뒤 한 묶음으로 전송합니다. 양쪽 경사면(544)은 위치 확인에만 씁니다. 인접한 일반 횡단보도(5321), 정류장 주변의 실측 표시, 정지선과 겹치지 않도록 검사합니다.
+
+게임에서는 진행 방향이 일치하는 지상 차도 한 곳에 맞춰 양 끝을 연석까지 조절합니다. 두 줄의 폭과 사이 간격은 조사값을 쓰고, 도로 중간에서 끊기거나 다른 층에 걸리는 쌍은 모두 보류합니다. 삼각형의 표시 좌표와 보행 경로는 화면에 쓰는 같은 단정밀도 정점을 기준으로 계산합니다. 높이와 경사로는 추정해 올리지 않고 기존 지형을 따릅니다.
+
 #### 중앙선과 역 주변 횡단보도
 
 하나의 횡단보도가 여러 B3 면으로 나뉘면 가장 긴 횡단 구간에서 시작해 이웃한 면을 찾습니다. 방향 차이, 높이, 폭, 중심 간격을 확인한 뒤 흰색 칸의 방향과 96 cm 간격을 공유합니다. 보행 경로와 각 면의 끝점은 그대로 둡니다. 높이가 다르거나 중간이 멀리 떨어진 구간은 각각 그립니다.
@@ -265,6 +269,10 @@ HGP4 stores the two edges of median bus platforms at intervals up to 1.5 m along
 HGP5 records separate limits for pavement extensions on each side of the centre. Leave 35 cm before the outer ground traffic lane centre from the same survey date and before any other footway or cycleway. Cap each side at 10.5 m. Require the referenced platform coordinates before extending beneath a platform. Keep short changes of stripe spacing within a continuous run and separate runs across breaks in the survey. These distances and lane widths are display estimates.
 
 Pair two 501 boundaries up to 1.95 m apart only with an A2 bus lane on each side. If the A2 and B2 splits differ, allow up to 60 cm of A2 overhang at a shared node with a matching heading, height and survey date. Keep gaps in B2. A change in bus designation alone on a wide road preserves fitted crossings. Rebuild the fits when the road geometry, direction, stop bars or crossing survey change.
+
+HGP6 stores one or two B3 raised pedestrian bands (533) together. Pair parallel shapes from the same survey only after checking height, width and spacing. Adjacent ramp shapes (544) provide supporting evidence. Check for conflicts with ordinary 5321 crossings, surveyed station markings and stop bars.
+
+At runtime, fit both ends to the kerbs of one compatible ground approach. Keep the measured band depths and gap. Reject the entire pair if one strip breaks or meets another level. Use the same Float32 positions for paint coordinates and pedestrian paths. The surface follows the terrain, with no added height or ramp geometry.
 
 ### Centre lines and station crossings
 

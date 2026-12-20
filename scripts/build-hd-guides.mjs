@@ -5,7 +5,7 @@ import {createHash} from 'node:crypto';
 import {mkdirSync,readFileSync,writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {gunzipSync} from 'node:zlib';
-import {bicycleCrossings} from './lib/hd-crossings.mjs';
+import {surveyCrossings} from './lib/hd-crossings.mjs';
 import {busSurvey} from './lib/bus-medians.mjs';
 import {busCorridors} from './lib/bus-platforms.mjs';
 
@@ -169,7 +169,8 @@ for(const {style,points,samples} of lines) {
 // the same signed 2 cm offsets as paths. Keep the normalized traffic
 // axis in ten-thousandths, then the half width and depth in centimetres.
 totals.bikes=0;
-for(const [a,b] of bicycleCrossings(scan)) {
+const {bikes,raised}=surveyCrossings(scan);
+for(const [a,b] of bikes) {
   const i=floor(a.x/50000),j=floor(a.z/50000),line=Buffer.alloc(18);
   line[0]=3;line[1]=4;
   const at=({x,z})=>[(x-50000*i-25000)/2,(z-50000*j-25000)/2];
@@ -220,6 +221,21 @@ for(const {p} of platforms) {
   }
   cellRows(i,j).push(line);
 }
+// HGP6. Store a complete raised crossing in one cell even when its two
+// B3 polygons straddle a tile boundary. Same units as a 534 rectangle.
+totals.raised=0;
+for(const group of raised) {
+  const i=floor(group[0].x/50000),j=floor(group[0].z/50000);
+  const line=Buffer.alloc(2+12*group.length);
+  line[0]=7;line[1]=3*group.length;
+  let pos=2;
+  for(const {x,z,u,v,w,h} of group) {
+    for(const value of [(x-50000*i-25000)/2,(z-50000*j-25000)/2,u*10000,v*10000,w,h])
+      pos=line.writeInt16LE(round(value),pos);
+    totals.raised++;
+  }
+  cellRows(i,j).push(line);
+}
 if(write)mkdirSync(folder,{recursive:true});
 function emit(file,bytes) {
   const target=join(folder,file);
@@ -231,7 +247,7 @@ let bytes=0;
 for(const [id,pack] of [...packs].sort(([a],[b])=>a<b?-1:a>b?1:0)) {
   const head=Buffer.alloc(6+6*pack.size),body=[head];
   const has=style=>[...pack.values()].some(rows=>rows.some(row=>row[0]===style));
-  head.write(has(4) || has(6)?'HGP5':has(5)?'HGP4':has(3)?'HGP2':'HGP1');
+  head.write(has(7)?'HGP6':has(4) || has(6)?'HGP5':has(5)?'HGP4':has(3)?'HGP2':'HGP1');
   head.writeUInt16LE(pack.size,4);
   let start=head.length,k=6;
   for(const [slot,rows] of [...pack].sort(([a],[b])=>a-b)) {
