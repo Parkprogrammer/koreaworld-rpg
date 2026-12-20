@@ -113,6 +113,9 @@ npcNow = null; globalThis.__game.hour = 12;
   // 종량제 봉투 20 L 10장: 시도 값(참가격 공공요금 2026-07) x 10, 외식이나 개인서비스 비는 안 곱함
   assert.ok((await price('전남', 'conv', 'OO편의점')).some(t => t.includes('3,580')), '전남 358 x 10'); assert.ok((await price('부산', 'conv', 'OO편의점')).some(t => t.includes('7,730')));
   assert.ok((await price('서울', 'conv', 'OO편의점')).some(t => t.includes('4,900'))); assert.equal(Object.keys(J.bagRegion.by).length, 17);
+  // 여관 간판은 참가격 여관 값(서울 53,000, 전남 46,111 -> 46,100), 다른 숙박은 70,000 어림
+  assert.ok((await price('서울', 'stay', 'OO여관'))[0].includes('53,000')); assert.ok((await price('전남', 'stay', '행복여인숙'))[0].includes('46,100'));
+  assert.ok((await price('서울', 'stay', 'OO모텔'))[0].includes('70,000'));
   const ph = await price('전남', 'pharm', 'OO약국'); assert.ok(ph[0].includes(J.menu.pharm[0][1].toLocaleString()), '약 값은 전국 같음 ' + ph[0]);
   tr.regional = false;
 }

@@ -30,7 +30,7 @@ const RENT_BY = Object.fromEntries(Object.values(REGIONS).filter(r => r.id !== '
 const MEAL_BY = Object.fromEntries(Object.values(REGIONS).filter(r => r.id !== 'national' && r.id !== 'gangnam').map(r => [r.label, (r.mealIdx || 1) / (REGIONS.seoul.mealIdx || 1)]));
 // 개인서비스 값 시도 비(서울 1): by[시도] = [세탁, 숙박, 이용, 미용, 목욕](참가격 2026-07). 종류와 메뉴 이름으로 항목을 고르고, 나머지 종류는 숙박 뺀 네 비의 기하평균. 표에 없으면 null
 export const svcRatio = (by, sd, k, name = '') => { const a = by?.[sd], s = by?.['서울']; if (!a || !s || !sd || sd === '서울') return null; const q = i => a[i] / s[i];
-  const i = /^(laundry|tailor)$/.test(k) ? 0 : k === 'stay' ? 1 : k === 'bath' ? 4 : k === 'hair' ? (/남자|남성|이발/.test(name) ? 2 : 3) : -1;
+  const i = /^(laundry|tailor)$/.test(k) ? 0 : k === 'stay' || k === 'inn' ? 1 : k === 'bath' ? 4 : k === 'hair' ? (/남자|남성|이발/.test(name) ? 2 : 3) : -1;
   return i >= 0 ? q(i) : Math.exp([0, 2, 3, 4].reduce((t, j) => t + Math.log(q(j)), 0) / 4); };
 const ecoTaxi = t => t && { base: t.taxiBase, baseM: t.taxiBaseM, stepM: t.taxiStepM, night: t.night || [[22, 23, 1.2], [23, 24, t.nightPeak || 1.2], [0, 2, t.nightPeak || 1.2], [2, 4, 1.2]] };
 // Walk from the doorway, then down a clear aisle. Only run on entry.

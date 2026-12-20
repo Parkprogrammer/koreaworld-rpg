@@ -15548,5 +15548,8 @@
 "😴 쉬지 않고 {h}시간 넘게 몰았어요. 졸음운전은 크게 위험해요. 가까운 휴게소나 졸음쉼터에서 쉬어 가세요(폰 지도에서 보여요)": "😴 You have driven over {h} hours without a break. Drowsy driving is very dangerous. Rest at a nearby service area or drowsiness shelter (shown on the phone map)",
 "쉬지 않고 {h}시간 {m}분째 운전 중이에요(2시간마다 쉬기 권고)": "Driving {h} h {m} min without a break (rest every 2 hours is advised)",
 "지난달({m}월) 합계": "Last month (month {m}) total",
-"종량제 봉투 20 L 10장": "Pay-as-you-throw trash bags 20 L x10"
+"종량제 봉투 20 L 10장": "Pay-as-you-throw trash bags 20 L x10",
+"하룻밤 묵기 (여관, 욕실 있는 1인실)": "Stay the night (inn, single room with bath)",
+"여관": "inn",
+"여인숙": "lodging house"
 }
