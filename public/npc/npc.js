@@ -1339,15 +1339,12 @@ export function createNpcManager(
       // npc-places data) that fill Seoul streets; the people-in-view cap rc.cap still bounds the total. [BLDG-B] x the crowd scale above 1
       // (up to 2): at 64 every busy hour hit the ceiling (Seomyeon wanted 551 at Wednesday 08, 576 = 9 x 64 at Saturday 14), so the
       // busiest hours and places (downtown weekend afternoons, markets, terminals) came out no busier than a weekday morning
-      // [BLDG-B] Increase the candidate pool in a nightlife district during its night or evening lift (traffic-ext/nightlife.js, rc.nightW):
+      // [BLDG-B] x (1 + the night weight) in a nightlife district during its night or evening lift (traffic-ext/nightlife.js, rc.nightW):
       // the candidates spread evenly over the 500 m chunk, so a 64 ceiling put about 5 within 80 m of the player whatever the level
       // (gpu-a shots-1214-c: 0 to 3 citizens within 80 m at 21:00); with more candidates the nearest-first fill below (still bounded by
       // the people-in-view cap rc.cap) takes them closer in
       // [BLDG-B] let: nCr is raised to the visit site floor below
-      // Only sample extra starts on chunks within 80 m of the player. Split carriageways
-      // spread the same candidates across more sidewalks. Keep the visible crowd cap unchanged.
-      const nearNight = rc?.nightW && abs(mid(net.tx) - px) <= CS / 2 + 80 && abs(mid(net.tz) - pz) <= CS / 2 + 80;
-      let [ws, tot] = promW(net, ...netFlow(net.chs, fh, wKey)), nCr = min((rc ? 64 : 32) * min(2, pl?.mul(mid(net.tx), mid(net.tz), h, wkEnd) || 1) * (rc ? min(2, max(1, rc.f)) * (1 + (rc.nightW || 0) * (nearNight ? 2 : 1)) : 1), floor(tot * .72 * mixAt(net)));
+      let [ws, tot] = promW(net, ...netFlow(net.chs, fh, wKey)), nCr = min((rc ? 64 : 32) * min(2, pl?.mul(mid(net.tx), mid(net.tz), h, wkEnd) || 1) * (rc ? min(2, max(1, rc.f)) * (1 + (rc.nightW || 0)) : 1), floor(tot * .72 * mixAt(net)));
       // [BLDG-B] the least walkers a net inside a visitor site gets (regional-crowd.js VISIT_SITES dayN, nightN; floorAt at each
       // chain's middle): the largest floor x the share of the net's chains inside a site
       let vf = 0;
@@ -1355,6 +1352,9 @@ export function createNpcManager(
       nCr = max(nCr, vf);
       lastDem.push(nCr);
       if (nCr <= 0) continue;
+      // Split carriageways spread walkers over more sidewalks. Only try a second route
+      // in chunks touching the nearby 80 m area, within the same candidate and crowd caps.
+      const nearNight = rc?.nightW && abs(mid(net.tx) - px) <= CS / 2 + 80 && abs(mid(net.tz) - pz) <= CS / 2 + 80;
       if (streets && nCr >= 24) for (const c of net.chs) {
         if (c.l >= 56 && commercialSide(c) && dpOf(c) < 65+c.l*.5) streets.push(c);
       }
@@ -1372,6 +1372,10 @@ export function createNpcManager(
         let pick = p0;
         // up to 6 weighted picks (golden ratio steps): the first connected chain within 185 m
         if (isoCh(p0)) for (let k = 0; k < 6; k++) { const q = pickW(net.chs, wsP, ((r0 + k * .618) % 1) * totP); if (!isoCh(q) && dpOf(q) <= 185) { pick = q; break; } }
+        if (nearNight && !o && dpOf(pick) > 80) {
+          const alt = pickW(net.chs, wsP, ((r0 + .618) % 1) * totP);
+          if (!isoCh(alt) && dpOf(alt) <= 80) pick = alt;
+        }
         const dM = dpOf(pick);
         if (dM <= 245 || o) cands.push({ i: id, h: hs0, c: pick, c0: pick !== p0 && !o ? p0 : null, f: .06 + ((hs0 >>> 8) % 88) * .01, r: gPool[(hs0 + s) % gPool.length], g: cGu, d: o ? dpOf(o) : dM, n: net, s, p: gPool, o });
       }
