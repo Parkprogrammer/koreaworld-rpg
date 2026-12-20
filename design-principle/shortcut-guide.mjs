@@ -12,9 +12,12 @@ export async function run({ page, url, side, capture }) {
     await window.__game.ensureAll();
     document.getElementById('loading').style.display = 'none';
     document.exitPointerLock();
-    document.body.classList.add('explore');
+    // Mount the same shared controls and menu styles as the live HUD.
+    const { mount } = await import(new URL('ui/exploration.js', document.baseURI).href);
+    mount(window.__game, window.__game.ensureLife);
     window.__game.tick(2,1/60);
   });
+  await page.waitForFunction(() => getComputedStyle(document.querySelector('#keys-toggle')).minHeight === '36px');
   const setMode = async (mode, station, key) => {
     await page.evaluate(([mode,station]) => {
       document.getElementById('keys').dataset.mode = mode;
@@ -41,6 +44,20 @@ export async function run({ page, url, side, capture }) {
   await capture('drive', '#keys');
   await setMode('walk', false, '/');
   await page.evaluate(() => window.__game.ui.open('set'));
-  await page.locator('[data-g="tips"]').scrollIntoViewIfNeeded();
+  await page.locator('#ui-menu .settings-rail button').nth(2).click({ timeout: 5000 });
+  const toggle = page.locator('[data-g="tips"]');
+  await toggle.scrollIntoViewIfNeeded({ timeout: 5000 });
   await capture('settings', '#ui-menu');
+  if (side === 'after') {
+    for (const enabled of [false, true]) {
+      await toggle.click();
+      await page.locator('#ui-menu .ui-x').click();
+      await page.waitForTimeout(500);
+      if (await page.locator('#key-suggestion').isVisible() !== enabled)
+        throw Error('Suggestion setting did not take effect');
+      if (!enabled) await page.evaluate(() => window.__game.ui.open('set'));
+    }
+    await page.locator('#key-suggestion').click();
+    await page.locator('#sw-srch.open input').first().waitFor({ timeout: 5000 });
+  }
 }
