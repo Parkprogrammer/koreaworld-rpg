@@ -146,6 +146,24 @@ The [forecourt photographs](NORTH_PHOTOS.md#hamhung-forecourt) informed the scen
 
 Search for `Changjon Street` in Pyongyang to look up from the junction at the Mansudae Apartments. The two 45-storey towers light up below their round crowns at night. Seven buildings step down to the west. A third view takes in the blue stairwells opposite the People's Theatre. A restaurant sign and three bays follow the street curve at block 5. The map identifies the use and building. The floor, lettering and door position are estimates. The models cover the exteriors of all 17 buildings. [Photos and estimates](NORTH_PHOTOS.md#changjon)
 
+### 류경안과종합병원 / Ryugyong General Ophthalmic Hospital
+
+평양에서 `류경안과종합병원`을 검색하면 병동과 눈 모양 유리창이 함께 보인다. 차도를 건너면 정문 앞의 검은 표석에서 작은 눈 무늬를 볼 수 있다. 차양 밑으로 지나가거나 건물 바깥을 둘러볼 수 있다. 실내는 닫혀 있다. [사진과 추정한 부분](NORTH_PHOTOS.md#ophthalmic)
+
+Search for `Ryugyong General Ophthalmic Hospital` in Pyongyang. Look for a second, smaller eye on the black stone marker across the drive. Walk under the blue canopy and around the wards. The building is an exterior. [Photographs and estimates](NORTH_PHOTOS.md#ophthalmic)
+
+### 청춘거리 동쪽의 두 경기관과 체육인숙소 / Two gyms and a residence on eastern Chongchun Street
+
+평양에서 `경경기관`을 검색하면 아치형 입구가 보인다. 건물 옆으로 돌아 길을 따라 남쪽으로 가면 계단식으로 지은 `체육인숙소`와 푸른 유리벽의 `탁구경기관`이 차례로 나온다. 세 곳의 현관과 경경기관의 옆 계단, 정원 산책로를 걸을 수 있다. 건물 안은 닫혀 있다. [사진과 추정한 부분](NORTH_PHOTOS.md#chongchun-east)
+
+In Pyongyang, search for `Athletics Gymnasium` to face its arched entrance. Walk around the corner and head south to the stepped wings of the `Athletes' Dormitory`, then the blue glass of the `Table Tennis Gymnasium`. Visitors can walk up to the doors, climb the side steps of the athletics hall and follow the garden paths. All three interiors are closed. [Photographs and estimates](NORTH_PHOTOS.md#chongchun-east)
+
+### 청춘거리 경기관 / Chongchun Street sports halls
+
+평양에서 `수영경기관`을 검색해 청록색 유리벽을 찾는다. 길을 따라 남쪽으로 가면 `바드민톤관`의 파란 차양과 `중경기관`의 둥근 표지판을 볼 수 있다. 길 건너 `력기경기관`의 넓은 계단 앞에서는 둥근 벽 위쪽의 바벨 장식이 보인다. 네 경기관 모두 현관까지 걸어갈 수 있다. 내부는 닫혀 있다. [사진과 추정한 부분](NORTH_PHOTOS.md#chongchun-gyms)
+
+Search for `Indoor Swimming Pool Complex` in Pyongyang and find its green glass facade. Head south along the street past the blue canopies of the `Badminton Gymnasium` to the circular sign at the `Combat Sports Gymnasium`. Across the road, look up from the steps of the `Weightlifting Gymnasium` for a barbell above the curved wall. You can walk up to the entrances of all four halls. The interiors are closed. [Photographs and estimates](NORTH_PHOTOS.md#chongchun-gyms)
+
 ### 청년호텔과 서산호텔 / Chongnyon and Sosan Hotels
 
 평양에서 `청년호텔`을 검색해 광복거리의 녹색 건물을 찾아보자. 넓은 돌계단에서 흰 현관 차양과 원통형 계단실이 보인다. `서산호텔`에서는 세 면의 발코니와 꼭대기의 둥근 창을 살펴볼 수 있다. 차양 아래로 차가 다니는 길을 지나 맞은편 공원으로 가면 흰 아치 사이로 산책로가 이어진다. 해가 지면 아치 안쪽에 세 가지 색의 불이 켜진다. 두 곳 모두 [사진과 지도를 참고한 외관](NORTH_PHOTOS.md#chongchun-hotels)이다. 객실과 로비는 닫혀 있다.

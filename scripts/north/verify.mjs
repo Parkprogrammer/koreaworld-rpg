@@ -20,6 +20,7 @@ import { checkCrossings } from './verify-crossings.mjs';
 import { verifyTrolley } from './verify-trolley.mjs';
 import { facade, verifyCounters } from './verify-fronts.mjs';
 import { loadNorth, unpackCars, unpackDetail, vectorSlots, unpackField } from '../../public/app-ext/north-world.js';
+import { modelGroups } from './models.mjs';
 import { detailPlanes, Model } from './model-kit.mjs';
 import { plazaTrips } from '../../public/app-ext/north-plaza.js';
 import { parkedCabs, stationTaxis } from './station-taxis.mjs';
@@ -106,6 +107,14 @@ for(const s of atlas.sites) {
   group.push(s.key);
 }
 assert.equal(new Set(atlas.sites.map(s=>s.key)).size,atlas.sites.length);
+// Loading the shipped meshes alone misses broken imports and missing
+// recipes. Check the complete generator registry without rebuilding it.
+const groups=modelGroups(atlas.sites);
+assert.deepEqual(new Set(groups.map(([key])=>key)),new Set(streams.keys()));
+for(const [key,group,recipes] of groups){
+  assert.deepEqual(group.map(p=>p.key),streams.get(key),key);
+  for(const p of group)assert.equal(typeof recipes[p.key],'function','Missing model '+p.key);
+}
 for (const [key,wanted] of streams) {
   const models = inflate(key), start=4+models.readUInt32LE(0);
   const entries = JSON.parse(models.subarray(4,start));
@@ -1374,6 +1383,100 @@ for(const p of heritage) {
       [15.26,28.97,.6],[17.81,28.97,.045]]);
   }
 
+  if(p.pack==='chongchun-east'){
+    assert.ok(details.has(p.key)&&p.estimated);
+    assert.ok(counts.get(p.key)[0]<=700*3&&counts.get(p.key)[1]<=18000*3);
+    assert.ok(p.walks.length>=7);
+    const [start,end,h,u,a,b,t]={
+      athleticsHall:[50.4,41.13,2.55,3.83,0,0,29.64],
+      athletesDorm:[29.98,21.96,1.87,3.96,0,14.2,48.59],
+      tableTennisHall:[48.9,36.911,2.55,3.57,0,0,23.03]
+    }[p.key];
+    const [rx,rz]=world(p,a,b);
+    const raw=await w.buildChunk(Math.floor(rx/500),Math.floor(rz/500));
+    assert.ok(!decodeChunk(raw.raw).buildings.some(o=>pointInPoly(rx,rz,o.pts)));
+    assert.ok(nearby.push({x:rx,z:rz},.35,p.y+.68));
+    const roof=nearby.roofAt(rx,rz,p.y+t+1);
+    assert.ok(Math.abs(roof-p.y-t)<.06,'Missing roof '+[p.key,roof,t]);
+    assert.ok(!nearby.push({x:rx,z:rz},.4,roof+.5),'Blocked roof '+p.key);
+    for(const x of [-u,0,u])await crossSite(p,nearby,[[x,start,0],[x,end,h]]);
+    if(p.key==='athleticsHall'){
+      // The other end joins a separate building. No path through it.
+      for(const z of [-4.3,0,4.3])await crossSite(p,nearby,[[81.7,z,0],[70.91,z,2.72]]);
+    }
+    if(p.key==='tableTennisHall'){
+      for(const [x,z] of [[12.94,80.06],[-21.44,51.63],[-14.61,53.59]]){
+        const [a,b]=world(p,x,z),[u,v]=world(p,x,z+4);
+        assert.ok(nearby.push({x:a,z:b},.36,p.y+1.54));
+        checkKerb(p,traffic,a,b,Math.atan2(u-a,v-b),0);
+      }
+    }
+  }
+  if(p.key==='eyeHospital'){
+    assert.ok(details.has(p.key)&&p.estimated);
+    assert.ok(counts.get(p.key)[0]<=500*3&&counts.get(p.key)[1]<=17400*3);
+    assert.ok(p.walks.length>=8);
+    // A car can pass left to right under the canopy. Walking to a
+    // door from the forecourt stays under it until the last low sill.
+    await crossSite(p,nearby,[[-7.17,21.47,0],[-2.79,20.09,0],[7.05,19.92,0],[11.58,21.28,0]]);
+    for(const x of [-.67,2.14,4.95])await crossSite(p,nearby,[[x,23.92,0],[x,17.37,.09]]);
+    for(const x of [-1.61,.01,5.82])for(let i=-4;i<=4;i++){
+      const [u,v]=world(p,x,20+i*.37);
+      assert.ok(!nearby.push({x:u,z:v},.4,p.y+3.81),'Low canopy '+[x,i]);
+      assert.ok(nearby.push({x:u,z:v},.27,p.y+4.7),'Missing slab '+[x,i]);
+    }
+    for(const [x,z,h] of [[0,1,19.28],[-29.32,28.75,34.26],[8,-23.7,7.78],[2.14,20.2,4.94]]){
+      const [u,v]=world(p,x,z);
+      const raw=await w.buildChunk(Math.floor(u/500),Math.floor(v/500));
+      assert.ok(!decodeChunk(raw.raw).buildings.some(o=>pointInPoly(u,v,o.pts)));
+      const top=nearby.roofAt(u,v,p.y+h+1);
+      assert.ok(Math.abs(top-p.y-h)<.05,'Missing roof '+[p.key,top,h]);
+    }
+  }
+  if(p.pack==='sports-village'){
+    assert.ok(details.has(p.key)&&p.estimated);
+    assert.ok(counts.get(p.key)[0]<=700*3 && counts.get(p.key)[1]<=15000*3);
+    assert.ok(p.walks.length>=5);
+    const entries={
+      swimmingHall:[67.52,58.63,3.056,[-4.19,0,4.19]],
+      badmintonHall:[43.6,33.17,2.88,[-5.06,0,5.06]],
+      combatHall:[41.07,33.97,1.456,[-4.57,0,4.57]],
+      weightsHall:[55.91,49.071,3.06,[-6.89,-1.635,3.62]]
+    };
+    const [start,end,h,doors]=entries[p.key];
+    const [a,b,roofHeight]={
+      swimmingHall:[7,2,18.04],
+      badmintonHall:[-6,6,18.01],
+      combatHall:[6.36,6,18.39],
+      weightsHall:[-4,8,21.249]
+    }[p.key];
+    const [rx,rz]=world(p,a,b);
+    const roof=nearby.roofAt(rx,rz,p.y+roofHeight+1);
+    assert.ok(Math.abs(roof-p.y-roofHeight)<.06,'Missing roof '+[p.key,roof]);
+    assert.ok(!nearby.push({x:rx,z:rz},.4,roof+.5),'Blocked roof '+p.key);
+    // No anonymous shell behind the new wall. Enter from the pavement
+    // and descend the same stairs again, including the first riser.
+    for(const [u,v] of p.key==='weightsHall'?[[0,10],[1,-41]]:[[0,0]]){
+      const [a,b]=world(p,u,v);
+      const raw=await w.buildChunk(Math.floor(a/500),Math.floor(b/500));
+      assert.ok(!decodeChunk(raw.raw).buildings.some(o=>pointInPoly(a,b,o.pts)));
+      assert.ok(nearby.push({x:a,z:b},.35,p.y+.68));
+    }
+    for(const u of doors)await crossSite(p,nearby,[[u,start,0],[u,end,h]]);
+    if(p.key==='combatHall'){
+      // Keep the round marker on the verge, past the service road.
+      const [a,b]=world(p,12.61,53.74);
+      assert.ok(nearby.push({x:a,z:b},.35,p.y+1.72));
+      const [u,v]=world(p,12.61,60.74);
+      checkKerb(p,traffic,a,b,Math.atan2(u-a,v-b),0);
+    }
+    if(p.key==='weightsHall'){
+      // The approach bends back towards the steps on their east end.
+      const [a,b]=world(p,14.1,55.21),[u,v]=world(p,7.1,55.21);
+      checkKerb(p,traffic,a,b,Math.atan2(u-a,v-b),0);
+      await crossSite(p,nearby,[[40.15,10.192,.66],[32.26,10.192,3.06]]);
+    }
+  }
   if(p.pack==='chongchun'){
     assert.ok(details.has(p.key) && p.estimated && grassRanges.has(p.key));
     const youth=p.key==='chongnyonHotel';
