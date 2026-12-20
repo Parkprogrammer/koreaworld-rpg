@@ -34,8 +34,9 @@ const bar = $('bar').firstElementChild, ldEl = $('loading'), ldPct = $('ld-pct')
 const setP = v => { const n = Mn(100, Mr(v * 100)) + '%'; bar.style.width = n; if (ldPct) ldPct.textContent = n; ldEl?.style.setProperty('--ld-p', Mn(1, v).toFixed(3)); };
 const nextFrame = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
 
+const qP = new URLSearchParams(location.search), forceLow = qP.get('lowspec') === '1';
 const renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Mn(devicePixelRatio, 1.5)); renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Mn(devicePixelRatio, forceLow ? .85 : 1.5)); renderer.setSize(innerWidth, innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = .56;
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; // PCFSoftShadowMap was removed in three r18x (it fell back to PCF with a warning)
 const CAMERA_NEAR = .3, scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(65, innerWidth / innerHeight, CAMERA_NEAR, 24e3);
@@ -108,6 +109,9 @@ try {
     renderer, scene, camera, sky, sun, sunDir, hemi, streamer, overviewMaterial: terrainOverview?.mat,
     landmarks: { setTod: p => R.landmarks?.setTod?.(p), setCutaway: on => R.landmarks?.setCutaway?.(on) }, onToast: toast, here: () => toLL(P.x, P.z),
   });
+  // Apply the requested preset before shader warm-up, even on desktop
+  // where the touch module remains lazy.
+  if (forceLow) env.setQuality('low');
 } catch (e) { $('ld-status').open = true; $('ld-scene').textContent = '불러오지 못했습니다'; $('lmsg').textContent = (boot.ui?.st[8] || '') + e.message; console.error(e); throw e; }
 
 const O = manifest.origin, toXZ = (la, lo) => [(lo - O.lon) * O.kx, -(la - O.lat) * O.kz];
@@ -165,7 +169,7 @@ const C = st.car;
 P.y = heightAt(P.x, P.z); C.pos.y = heightAt(C.pos.x, C.pos.z);
 
 const keys = new Set(); let streetProps = [], univOnline, npcP = null;
-const qP = new URLSearchParams(location.search), isLow = () => qP.get('lowspec') === '1' || !!R.mobile?.lowSpecActive;
+const isLow = () => forceLow || !!R.mobile?.lowSpecActive;
 const noop = () => {}, noF = () => false, noN = () => null, once = fn => { let p; return () => (p ||= fn()); };
 const mkP = ([k, def, af, nf, ff, nn, ef, s0, ep], ens) => {
   const S = s => new Set(s ? s.split(',') : []), A = S(af), N = S(nf), F = S(ff), U = S(nn), E = S(ef), t = { ...def };
@@ -287,7 +291,7 @@ $('mini').onclick = e => {
 };
 [openSearch, () => fleet.toggleGarage(), () => ensureRacing().then(r => r.toggleModal()), () => quests.toggle(), openNpc, () => openCommunity(), phoneT].forEach((fn, i) => { const b = $(UI.mBtn[i]); if (b) b.onclick = () => { fn(); b.blur(); }; });
 
-const isCL = qP.get('touch') === '1' || qP.get('lowspec') === '1' || (qP.get('touch') !== '0' && typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches);
+const isCL = qP.get('touch') === '1' || (qP.get('touch') !== '0' && (forceLow || typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches));
 // 터치 모듈이 늦게 와도 첫 화면부터 폰 배치(PC 메뉴 막대, 키 안내 숨김)로 (mobile.js가 다시 맞춘다)
 if (isCL) D.body.classList.add('mb-touch', innerWidth > innerHeight && innerHeight <= 560 ? 'mb-land' : 'mb-port');
 if (qP.get('npc') === '1') void ensureNpc(); else if (!isCL && qP.get('npc') !== '0') setTimeout(() => void ensureNpc(), 1500);

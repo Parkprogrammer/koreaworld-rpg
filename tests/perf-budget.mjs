@@ -373,10 +373,17 @@ def open_game(browser, **options):
     return page
 
 def load_game(page, query=""):
+    hosted = os.environ.get("GITHUB_ACTIONS") == "true"
+    if hosted and not query:
+        query = "?touch=0&lowspec=1"
     # 화면 기본 언어는 English지만 이 검사의 문구 비교(#where, 역 안내)는 한국어 기준이라 lang=ko로 고정
     query = query + ("&" if "?" in query else "?") + "lang=ko"
     page.goto(url + query, wait_until="domcontentloaded", timeout=15000)
     page.wait_for_function("() => window.__game && document.getElementById('start').style.display === 'block'", timeout=25000)
+
+    if hosted:
+        assert page.evaluate("() => __game.env.quality === 'low' && !__game.renderer.shadowMap.enabled"), "expected low graphics"
+        print("[perf] low graphics", query, file=sys.stderr, flush=True)
 
 flight_scenario = """async () => {
         const g = window.__game;
@@ -655,8 +662,10 @@ with sync_playwright() as p:
         g.streamer.root.traverse(o => { if (o.isMesh && o.userData.isSign) signMeshes++; });
         const prewarm = g.zeroHitch.info;
 
-        // S-Map 환경 기능 점검 (노을 -> 야경 -> 투명화 -> 중화질 -> 고화질)
-        window.__perfMark?.("S-Map 환경 기능 점검 (노을 - 야경 - 투명화 - 중화질 - 고화질)");
+        // The hosted tour stays on low. sky-probe.mjs also checks preset
+        // transitions without asking the software GPU to draw at high.
+        const low = new URLSearchParams(location.search).get('lowspec') === '1';
+        window.__perfMark?.(low ? "S-Map 환경 기능 점검 (저화질)" : "S-Map 환경 기능 점검 (중화질, 고화질)");
         const tod1 = g.env.cycleTod().id;
         const liveTod1 = g.env.tod;
         const tod2 = g.env.cycleTod().id;
@@ -667,8 +676,11 @@ with sync_playwright() as p:
         const cutOff = g.env.toggleCutaway(false);
         const cutWallOff = g.streamer.mats.wall.transparent === false && g.streamer.mats.wall.opacity === 1 && g.streamer.mats.wall.depthWrite === true;
         const lmCutOff = g.landmarks?.mats?.glass?.transparent === false && g.landmarks?.mats?.glass?.depthWrite === true;
-        const qMed = g.env.setQuality('med');
-        const qHigh = g.env.setQuality('high');
+        if (low) {
+          if (g.env.quality !== 'low' || g.renderer.shadowMap.enabled) throw Error('Lost low preset');
+        } else if (g.env.setQuality('med') !== 'med' || g.env.setQuality('high') !== 'high') {
+          throw Error('Quality switch failed');
+        }
         g.env.applyTod(0);
 
         // Sky-baked PMREMGenerator IBL 2-pass applyTod(0..3) GPU 무누수 검증
@@ -1155,7 +1167,7 @@ with sync_playwright() as p:
             greenhouseCalls,
             tris: tris0,
             signMeshes,
-            tod1, liveTod1, tod2, cutOn, cutOff, cutWallOn, cutWallOff, qMed, qHigh,
+            tod1, liveTod1, tod2, cutOn, cutOff, cutWallOn, cutWallOff,
             sirenOn, sirenOff,
             heliClimb: +(heliClimbY - heliStartY).toFixed(2),
             paraOpened,
