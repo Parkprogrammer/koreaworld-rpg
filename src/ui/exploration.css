@@ -695,6 +695,11 @@ html body.explore.mb-land #hud-time {top:var(--edge-y); left:calc(var(--edge-x) 
   body.explore:not(.mb-touch) #topbar > #net-btn.explore-tool {
     position:absolute; inset:100% 0 auto auto !important;
   }
-  body.explore.mb-port { --radar:clamp(44px, calc(100vw - 286px), 94px); }
   body.explore #life-pill { margin-right:44px; }
+  /* The clock fits below the compact map when Together wraps below Menu. */
+  body.explore.mb-port { --radar:44px; --edge-x:calc(5px + var(--mb-l)); }
+  html body.explore.mb-port #hud-time { left:var(--edge-x); }
+  body.explore.mb-port .explore-name { max-width:calc(100vw - 246px); }
+  body.explore:not(.mb-touch) { --radar:50px; }
+  body.explore:not(.mb-touch) #hud-time { left:var(--edge-x); top:62px; flex-direction:row; gap:2px; }
 }

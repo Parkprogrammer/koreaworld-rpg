@@ -50,12 +50,13 @@ export function createOnline(g) {
   const actRow = el('div', 'row actions', null, panel);
   const inviteB = el('button', 'b go', '친구 초대', actRow), chatB = el('button', 'b', '채팅', actRow), outB = el('button', 'b out', '나가기', actRow);
   inviteB.title = '초대 링크를 보내면 친구가 열자마자 같은 채널로 들어옵니다';
+  chatB.title = 'Enter';
   const invRow = el('div', 'inv', null, panel), invIn = el('input', null, null, invRow); invRow.hidden = true; invIn.readOnly = true;
   invIn.ariaLabel = '초대 링크';
   invIn.onkeydown = e => e.stopPropagation(); invIn.onfocus = () => invIn.select();
   const emoRow = el('div', 'emo', null, panel);
   EMOTES.forEach(([ico, t], i) => { const b = el('button', 'b', ico, emoRow); b.title = `${t} (${i + 1})`; b.onclick = () => emote(i); });
-  const funRow = el('div', 'row', null, panel), raceB = el('button', 'b go', '같이 달리기', funRow), rideOff = el('button', 'b', '내리기', funRow);
+  const funRow = el('div', 'row', null, panel), raceB = el('button', 'b', '같이 달리기', funRow), rideOff = el('button', 'b', '내리기', funRow);
   raceB.title = '지도에서 정한 목적지(없으면 앞쪽 900m 도로)까지 2분 경주. 같은 방 모두에게 결승점이 보입니다.'; rideOff.hidden = true;
   raceB.onclick = () => startRace(); rideOff.onclick = () => stopRide(true);
   const raceBar = el('div', null, null, D.body); raceBar.id = 'mp-race'; raceBar.hidden = true;
@@ -81,7 +82,7 @@ export function createOnline(g) {
     if (D.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(D.activeElement.tagName)) return;
     const dg = /^Digit([1-8])$/.exec(e.code);
     if (dg && !e.ctrlKey && !e.metaKey && !e.altKey) { emote(+dg[1] - 1); return; }
-    if (e.key === 'Enter') { e.preventDefault(); openChat(); }
+    if (e.key === 'Enter' && !e.target.closest?.('button')) { e.preventDefault(); openChat(); }
   });
   xBtn.onclick = () => { panel.hidden = true; };
   chatB.onclick = () => { panel.hidden = true; openChat(); };
@@ -89,12 +90,12 @@ export function createOnline(g) {
   inviteB.onclick = async () => {
     if (state !== 'online') return;
     const url = inviteUrl(), touch = D.body.classList.contains('mb-touch');
+    invRow.hidden = true;
     if (touch && navigator.share) { try { await navigator.share({ title: 'KO-OP', text: window.__i18n?.on ? 'Join my channel in KO-OP!' : 'KO-OP에서 같은 채널로 만나요!', url }); return; } catch (e) { if (e?.name === 'AbortError') return; } }
     try { await navigator.clipboard.writeText(url); toast?.('초대 링크를 복사했어요.'); invRow.hidden = true; return; } catch {}
     if (state !== 'online' || url !== inviteUrl()) return;
     invIn.value = url; invRow.hidden = false; invIn.focus(); toast?.('초대 링크를 선택해 복사해 주세요.');
   };
-  outB.onclick = () => { leave(); remember({ on: false }); panel.hidden = true; toast?.('🔌 혼자 하기로 돌아왔어요'); };
   nameOk.onclick = () => { const n = nameIn.value.replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 12); if (!n) return; PP().set?.({ name: n }); if (n !== myName) join(roomKey, n); };
   nameIn.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') nameOk.click(); };
 

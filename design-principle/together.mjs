@@ -11,6 +11,7 @@ export async function run({ page, url, device, side, capture }) {
   const press = b => touch ? b.tap({timeout: 10000}) : b.click({timeout: 10000});
   await prepareCitizen(page);
   await page.addInitScript(() => {
+    localStorage.setItem('univ.passport.v1', JSON.stringify({id:'review',name:'SeoulWalker',color:'#3b82f6'}));
     Object.defineProperty(navigator, 'webdriver', { get: () => false });
     Object.defineProperty(navigator, 'share', { configurable: true, value: async data => { window.shared = data.url; } });
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async url => { window.copied = url; } } });
@@ -31,7 +32,7 @@ export async function run({ page, url, device, side, capture }) {
   await page.waitForFunction(() => !document.body.matches('.ui-modal,.ui-quiet,.map-open'));
   await page.evaluate(() => document.fonts.ready);
   await page.clock.setFixedTime(new Date('2026-12-20T03:15:00Z'));
-  await capture('hud', bar + ',#mini,#hud-time,#life-pill');
+  await capture('hud', bar + ',#mini');
   if (after) {
     await press(net);
   } else {
@@ -56,7 +57,9 @@ export async function run({ page, url, device, side, capture }) {
   const input = panel.locator('.inv input');
   assert.ok(await input.isVisible());
   assert.equal(await input.inputValue(), link.href);
-  await press(panel.locator('.x'));
+  if (touch) await press(panel.locator('.x'));
+  else await page.keyboard.press('Escape');
+  await panel.waitFor({state: 'hidden',timeout: 3000});
   await press(net);
   await press(panel.locator('.out'));
   assert.ok(await panel.isHidden());
