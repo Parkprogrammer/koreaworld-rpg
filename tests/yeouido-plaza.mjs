@@ -1,0 +1,59 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import * as THREE from 'three';
+import { heightAt } from '../scripts/bake-props.mjs';
+import { createYeouido, mulbitOn } from '../public/hanriver/yeouido.js';
+import data from '../public/hanriver/yeouido-data.js';
+
+const july = new Date('2026-07-04T00:00:00Z');
+for (const [day,h,expected] of [
+  ['07-04',12,true],['07-04',12.5,false],['08-01',21.49,true],['08-01',22,false],
+  ['07-06',18,false],['07-03',17,false],['07-03',18,true],['10-03',13,false],
+  ['10-03',17,true],['11-03',18,false],['03-03',18,false],['04-04',20,true]
+]) assert.equal(mulbitOn(new Date('2026-'+day+'T00:00:00Z'),h,false),expected,day+' '+h);
+assert.equal(mulbitOn(july,12,true),false);
+for (const file of ['bake_-5_3','bake']) {
+  const rows=JSON.parse(fs.readFileSync('public/chunks/'+file+'.json'));
+  assert(!rows.some(([k,x,,z])=>k===160 && Math.hypot(x+4346,z-3980.4)<3));
+}
+let area=0, maxError=0;
+for (const poly of data.floors) {
+  for (let i=2;i<poly.length;i++) {
+    const [[x,y,z],[a,b,c],[u,v,w]]=[poly[0],poly[i-1],poly[i]];
+    area+=Math.abs((a-x)*(w-z)-(c-z)*(u-x))/2;
+    const e=Math.abs(heightAt((x+a+u)/3,(z+c+w)/3)-(y+b+v)/3);
+    maxError=Math.max(maxError,e);
+  }
+}
+assert(maxError<.003);
+assert(area>6800 && area<9000);
+const scene=new THREE.Scene(), oldNow=Date.now;
+const api=createYeouido(THREE,scene);
+try {
+  Date.now=()=>+july;
+  globalThis.__game={hour:12,weather:{mode:'clear'}};
+  const at=(x,z)=>api.update(.016,{x,z});
+  at(-4318,3957);
+  const [floor,jets,plants,mats]=scene.children;
+  assert(floor.visible && jets.visible && plants.visible && !mats.visible);
+  at(-4000,4140);
+  assert(mats.visible && !jets.visible);
+  globalThis.__game.weather.mode='rain';
+  at(-4000,4140);
+  assert(!mats.visible);
+  at(-4318,3957);
+  assert(!jets.visible);
+  at(0,0);
+  for (const m of scene.children) {
+    assert(!m.visible);
+    const g=m.geometry;
+    assert(g.attributes.position.array.every(Number.isFinite));
+    assert(g.index.array.every(i=>i<g.attributes.position.count));
+  }
+  console.log({area,maxError,jets:data.jets.length,beds:data.beds.length,mats:data.mats.length});
+} finally {
+  Date.now=oldNow;
+  delete globalThis.__game;
+  api.dispose();
+}
+assert.equal(scene.children.length,0);
