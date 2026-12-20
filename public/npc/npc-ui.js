@@ -1462,10 +1462,10 @@ const enPlace = (h, I = globalThis.__i18n) => { if (!I?.on || !h) return h; cons
       }, ms.retrieve(mkO(31, [text, Date.now(), c.lat, c.lon, 4])).filter(m => tr === 'tier0' || !m.memory.tags.includes('p')), text]));
     if (S.disposed || journal !== social.journal || needsSpace(book[n.uuid]?.bond,Date.now())) return;
     const { honorific: h, compliance: cp } = res;
-    if (res.tierUsed === 'tier0' && !res.injectionDetected) res.reply = (globalThis.__i18n?.on && (si === 'day' || si === 'all' || si === 'recent') && dayFacts(n, c, si)) || (si ? sy.tell(n, sc, si, h.level) : vary(n, c, koOf(text), h.level, res.reply, peer?.table));
+    if (res.tierUsed === 'tier0' && !res.injectionDetected) res.reply = (globalThis.__i18n?.on && (si === 'day' || si === 'all') && (sy.brief?.(n, sc, si, h.level) || dayFacts(n, c, si))) || (si ? sy.tell(n, sc, si, h.level) : vary(n, c, koOf(text), h.level, res.reply, peer?.table));
     else if (sy?.pol(res.reply)) res.reply = sy.tell(n, sc, 'day', h.level);
     const thanks = !turn && text !== ui.gr && sy && !res.injectionDetected && si !== 'pol' ? comfort(n, h.level) : null;
-    if (thanks) res.reply += ' ' + thanks;
+    if (thanks) res.reply += '  ' + thanks;
     // 지방 시민이면 대답 속 '서울' 을 그 도시로(regional-citizen.js), 기억에도 그대로
     const recall = !res.injectionDetected && si !== 'pol' && answer;
     let reply = recall;
