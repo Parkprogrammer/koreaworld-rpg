@@ -52,6 +52,10 @@ console.log('road-grip OK', rate(1).toFixed(3), rate(.2).toFixed(3));
     assert.ok(Math.abs(speedK(105 / 3.6) - 1.18) < 1e-9); assert.ok(Math.abs(speedK(120 / 3.6) - 1.288) < 1e-9); assert.equal(FAST.v0, 80);
     const r = fuelUse(12000, 25, 'sedan_c', 100 / 3.6) / fuelUse(12000, 25, 'sedan_c', 85 / 3.6); assert.ok(r > 1 / .88 * .97 && r < 1 / .82, '85에서 100 km/h로: 12~18 % 떨어짐 언저리 ' + r);
     assert.ok(bu(5500, 25, 120 / 3.6) > bu(5500, 25, 60 / 3.6)); assert.match(src, /battUse\(c\.speed \* dt, T, c\.speed\)/); }
+  // 공회전(교통안전공단: 휘발유 10분 130~170 cc): 10분이면 150 cc, 스쿠터는 연비 비율로 적게
+  { const { idleUse, IDLE } = await import('../public/app-ext/fleet.js'); assert.equal(IDLE.Lh, .9); const l10 = idleUse(600, 'sedan_c'); assert.ok(l10 >= .13 && l10 <= .17, String(l10));
+    assert.ok(idleUse(600, 'scooter_125') < l10 / 3 && idleUse(600, 'truck_1t') > l10); assert.equal(idleUse(-1, 'sedan_c'), 0);
+    assert.match(src, /if \(fuelOn && !c\.speed && !c\.wrecked && c\.fuel > 0\) c\.fuel = max\(0, c\.fuel - idleUse\(dt, currentId\)\);/); }
   assert.equal(fuelUse(40000, 25, 'scooter_125'), 1); assert.equal(fuelUse(12000, 25, 'sedan_c'), 1); assert.ok(NO_FUEL.has('suv_ev') && NO_FUEL.has('ambulance') && !NO_FUEL.has('sedan_c'));
   const specs = JSON.parse(fs.readFileSync('public/data/world-static.json')).fleetSpecs.map(r => r[0]); for (const k of [...NO_FUEL, ...Object.keys(KML)]) assert.ok(specs.includes(k), k);
   assert.match(src, /c\.vid = currentId; const fuelOn = !c\.raceMode && !c\.raceLock && !NO_FUEL\.has\(currentId\);/);
