@@ -43,25 +43,44 @@ export async function run({ page, url, device, side, capture }) {
   const panel = page.locator('#mp-panel');
   await panel.waitFor({ timeout: 12000 });
   await capture('panel', '#mp-panel');
-  if (!after) return;
-  assert.equal(await net.getAttribute('data-n'), '1');
-  const invite = panel.locator('.actions .go');
-  await press(invite);
-  const link = new URL(await page.evaluate(touch => touch ? window.shared : window.copied, touch));
-  assert.equal(link.search, '?room=seoul&autojoin=1');
-  await page.evaluate(() => {
-    Object.defineProperty(navigator, 'clipboard', {value: undefined});
-    Object.defineProperty(navigator, 'share', {value: undefined});
-  });
-  await press(invite);
-  const input = panel.locator('.inv input');
-  assert.ok(await input.isVisible());
-  assert.equal(await input.inputValue(), link.href);
-  if (touch) await press(panel.locator('.x'));
-  else await page.keyboard.press('Escape');
-  await panel.waitFor({state: 'hidden',timeout: 3000});
-  await press(net);
-  await press(panel.locator('.out'));
-  assert.ok(await panel.isHidden());
-  assert.equal(await net.getAttribute('data-st'), 'off');
+  if (!after) {
+    await press(panel.locator('.out'));
+  } else {
+    assert.equal(await net.getAttribute('data-n'), '1');
+    const invite = panel.locator('.actions .go');
+    await press(invite);
+    const link = new URL(await page.evaluate(touch => touch ? window.shared : window.copied, touch));
+    assert.equal(link.search, '?room=seoul&autojoin=1');
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, 'clipboard', {value: undefined});
+      Object.defineProperty(navigator, 'share', {value: undefined});
+    });
+    await press(invite);
+    const input = panel.locator('.inv input');
+    assert.ok(await input.isVisible());
+    assert.equal(await input.inputValue(), link.href);
+    if (touch) await press(panel.locator('.x'));
+    else await page.keyboard.press('Escape');
+    await panel.waitFor({state: 'hidden',timeout: 3000});
+    await press(net);
+    await press(panel.locator('.out'));
+    assert.ok(await panel.isHidden());
+    assert.equal(await net.getAttribute('data-st'), 'off');
+  }
+  if (touch) {
+    await press(page.locator('#mb-menu'));
+    await press(page.locator('#ui-menu [data-t=quick]'));
+    if (!await page.locator('#ui-travel').evaluate(e => e.open)) await press(page.locator('#ui-travel summary'));
+    await press(page.locator('#ui-travel [data-a=vehicle]'));
+    await page.waitForFunction(() => window.__game.st.mode === 'drive');
+    await page.evaluate(() => window.__game.startRace(undefined, {skipCountdown: true}));
+    await press(page.locator('#rc-act summary'));
+    await page.locator('#rc-r').waitFor({state: 'visible'});
+    assert.ok(await page.evaluate(() => {
+      const map = document.querySelector('#mini').getBoundingClientRect();
+      const bar = document.querySelector('#mb-top').getBoundingClientRect();
+      return bar.width > 0 && (bar.top >= map.bottom || bar.left >= map.right);
+    }), 'race tools clear the minimap');
+    await capture('race', '#mini,#mb-top,#rc-top');
+  }
 }
