@@ -8,11 +8,12 @@ import { parseArgs } from 'node:util';
 import { collection } from '../../../public/avatar/collection.js';
 import { atelier } from './atelier.mjs';
 import { fitPortrait,checkSculpt } from './portrait.mjs';
+import { neckline } from './collar.mjs';
 import { fabric } from './fabric.mjs';
 import { channels,expression } from './expression.mjs';
 
 export function sections(root,level='shared') {
-  const layers=[];
+  const layers=[],anchor=root.getObjectByName('portrait');
   root.updateMatrixWorld(true);
   root.traverseVisible(mesh=>{
     if (!mesh.isMesh) return;
@@ -39,10 +40,18 @@ export function sections(root,level='shared') {
       if (!vertices.length) continue;
       const name=material.name || mesh.name || 'cloth';
       const rough=material.roughness??(/hair/i.test(name)?.47:/skin/i.test(name)?.56:.79);
-      layers.push(fabric({name,mesh,index,vertices,colours,rough},level));
+      const layer=fabric({name,mesh,index,vertices,colours,rough},level);
+      if (anchor && mesh.userData.koopGarment?.slot==='top' && /^skin/i.test(name)) layer.collar=anchor;
+      layers.push(layer);
     }
   });
   return layers;
+}
+
+export function normals(layer,g) {
+  g.computeVertexNormals();
+  if (layer.collar) neckline(g,layer.collar);
+  else if (layer.name==='skin' && layer.mesh.parent?.name==='portrait') neckline(g,layer.mesh.parent);
 }
 
 export function sample(layer) {
@@ -88,7 +97,7 @@ export async function display(root,level='shared',animate=false) {
     const xyz=sample(layer),g=new BufferGeometry();
     g.setAttribute('position',new Float32BufferAttribute(xyz,3));
     g.setIndex(layer.index);
-    g.computeVertexNormals();
+    normals(layer,g);
     const mat=doc.createMaterial(layer.name).setDoubleSided(true)
       .setRoughnessFactor(layer.rough).setMetallicFactor(0);
     const prim=doc.createPrimitive().setMaterial(mat)

@@ -4,6 +4,7 @@
 // ground contact, eye-level camera, reach, age or identity of a character.
 import { BufferGeometry,Float32BufferAttribute,Mesh,MeshStandardMaterial,
   Color,DoubleSide,Group } from 'three';
+import { neckline } from './collar.mjs';
 import { weave,comb } from './locks.mjs';
 import { motionTargets } from './expression.mjs';
 
@@ -87,6 +88,7 @@ function surface(root,animation,name,roughness,metalness=0) {
     geometry.setIndex(idx);
     geometry.computeVertexNormals();
     if (animation) motionTargets(geometry,name,arcs,animation.centre,animation.mouth);
+    if (name==='skin') neckline(geometry);
     const material=new MeshStandardMaterial({vertexColors:true,roughness,metalness,side:DoubleSide});
     material.name=name;
     const mesh=new Mesh(geometry,material);
@@ -172,7 +174,7 @@ export function faceRig(bind,values={},level='full',live=false) {
   const yOf=y=>y-chin*smooth((-y-67)/51);
   function colour(x,y) {
     const X=abs(x),yn=y+length;
-    const shade=.30*spot(X,y,cx,6,22,11)+.058*spot(X,y,cx,-9,17,5.6)
+    const shade=.30*spot(X,y,cx,6,22,11)+.038*spot(X,y,cx,-9,19,7.1)
       +.16*spot(X,yn,noseW,-47,9,4.2)+.3*spot(X,yn,6,-50,8,3)
       +.1*spot(X,y,mouthW,mouthY+smile,5,6)+.085*spot(X,y,0,mouthY-11,19,4)
       +.16*spot(X,y,52,19,21,31)+.17*spot(X,y,58,-59,21,38)+.26*smooth((y-45)/40);
@@ -208,7 +210,7 @@ export function faceRig(bind,values={},level='full',live=false) {
     const r=34+4*male+1.65*tendon+2.2*bell((v-.7)/.25);
     const flare=12*pow(1-v,3);
     const x=sin(a)*(r+flare),z=-98+cos(a)*(r+3+flare*.21)+6*(1-v);
-    return [x,y,z,lit(tone,1-.29*bell((v-.72)/.23)-.05*tendon)];
+    return [x,y,z,lit(tone,1-.37*bell((v-.72)/.27)-.055*tendon)];
   },false,true);
   for(const sign of [-1,1]) {
     // The ear, its lobe and pin share head coordinates. The hoop hangs
@@ -296,15 +298,18 @@ export function faceRig(bind,values={},level='full',live=false) {
         // Each lid covers the globe until the orbital rim. Keep the wet
         // margin slightly proud of the cornea at intermediate samples.
         const factor=1-smooth(max(0,direction*(y-edge)/abs(outer)));
-        const z=front(xx,y)+(cornea(t,y)-front(x,y))*factor
-          +(upper?.89:.51+.63*s('underEye'))*bell((v-.19)/.22)*taper
-          +.16-.32*smooth((v-.57)/.43)+blink*.35*factor;
+        // Broad transition into the cheek. Match the derivative of the
+        // cheek at the rim so a raking key light cannot draw a sharp arc.
+        const rim=1-smooth((v-.41)/.53);
+        const z=front(xx,y)+((cornea(t,y)-front(x,y))*factor
+          +(upper?.89:.39+.56*s('underEye'))*bell((v-.19)/.26)*taper
+          +.16+blink*.35*factor)*rim-.033*smooth((v-.75)/.25);
         return [xx,y,z,edge];
       };
-      skin.grid(72,14,(u,v,blink)=>{
+      skin.grid(82,20,(u,v,blink)=>{
         const t=u*2-1,[x,y,z]=row(t,v,blink);
         const ink=upper?bell((v-.32)/.11)*(.35+k*.22):
-          (.075+.056*s('underEye'))*bell((v-.36)/.1)+.04*bell((v-.03)/.11);
+          (.044+.035*s('underEye'))*bell((v-.36)/.145)+.028*bell((v-.03)/.11);
         const c=rgb(colour(x,y),flesh,.29*(1-v)**3*(1-t*t));
         return [sign*x,y,z,rgb(c,brows,ink*bell(t/.87))];
       },sign*direction<0,false,lids);
@@ -359,11 +364,12 @@ export function faceRig(bind,values={},level='full',live=false) {
       const bow=(.85+.72*s('cupid'))*(bell((abs(t)-.31)/.23)-bell(t/.2));
       const h=(upper?4.98+bow:6.51)*(1+.25*k*s('lipRatio'));
       const y=lineY(t)+k*lipSize*(.12+h*v)*pow(max(0,1-t*t),.88);
-      const z=front(x,y)+.28+(1-t*t)*((1-v)*1.25+(upper?1.9:2.6)*pow(sin(PI*v),1.5));
+      const z=front(x,y)+.14+.14*(1-smooth(v))+(1-t*t)*
+        ((1-smooth(v))*1.25+(upper?1.28:1.7)*pow(sin(PI*v),2.28));
       let c=rgb(base,dark,upper?.14:.047);
       c=lit(c,1+.039*sin(113*t+.6*v)+.019*cos(89*t)+.15*bell((v-.4)/.24));
       c=rgb(c,dark,.31*pow(1-v,4));
-      c=rgb(c,colour(x,y),.98*pow(v,3));
+      c=rgb(c,colour(x,y),.98*smooth((v-.43)/.57));
       if (!upper) c=rgb(c,hex('#ffbcaf'),.36*spot(abs(t),v,.22,.42,.26,.19));
       return [x,yOf(y),z,c];
     },k<0);

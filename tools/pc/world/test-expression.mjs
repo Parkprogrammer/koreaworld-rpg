@@ -1,7 +1,10 @@
 // Read through an independent glTF loader so both morph names and the
 // animation sampler must survive a real binary round trip.
 import assert from 'node:assert/strict';
-import { AnimationMixer } from 'three';
+import { AnimationMixer,BufferGeometry,DataTexture,Float32BufferAttribute,
+  Mesh,MeshStandardMaterial,Object3D,Vector3 } from 'three';
+import { neckline } from './collar.mjs';
+import { weave } from './locks.mjs';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { collection } from '../../../public/avatar/collection.js';
 import { atelier } from './atelier.mjs';
@@ -9,6 +12,56 @@ import { faceRig,features,fitPortrait } from './portrait.mjs';
 import { channels,expression,weights } from './expression.mjs';
 import { portraitFile,readPortrait } from './portrait-file.mjs';
 import { display } from './fitting.mjs';
+
+// A single strand crosses a shared edge between two triangles. A tip may
+// grow only at its lower open end, not at the joint or the upper edge.
+{
+  const ribbon=new BufferGeometry();
+  const a=.1/720,b=1.9/720;
+  ribbon.setAttribute('position',new Float32BufferAttribute([
+    -.01,-.06,0, -.01,-.14,0, .01,-.14,0, .01,-.06,0],3));
+  ribbon.setAttribute('uv',new Float32BufferAttribute([a,0,a,1,b,1,b,0],2));
+  ribbon.setIndex([0,1,2,0,2,3]);
+  ribbon.computeVertexNormals();
+  const map=new DataTexture(new Uint8Array([128,128,128,255]),1,1);
+  const mesh=new Mesh(ribbon,new MeshStandardMaterial({map}));
+  const strands=weave(mesh,'full'),geo=strands.geometry;
+  const {position,normal,color}=geo.attributes;
+  assert.equal(position.count,14);
+  assert.equal(geo.index.count,36);
+  const p=i=>new Vector3().fromBufferAttribute(position,i);
+  const ys=Array.from({length:position.count},(_,i)=>position.getY(i));
+  assert.ok(Math.max(...ys)<-.059 && Math.min(...ys)<-.144 && Math.min(...ys)>-.169);
+  assert.ok(p(12).distanceTo(p(13))<.06*p(0).distanceTo(p(1)));
+  for(const attr of [normal,color,position]) assert.ok(attr.array.every(Number.isFinite));
+  const second=weave(mesh,'full');
+  assert.deepEqual(second.geometry.attributes.position.array,position.array);
+  for (const m of [strands,second,mesh]) {m.geometry.dispose(); m.material.dispose();}
+  map.dispose();
+}
+// The local face and skinned body use the same shading field even after
+// translation, a large turn and uniform changes in character height.
+{
+  const anchor=new Object3D();
+  anchor.rotation.set(.19,-.65,.02);
+  anchor.scale.setScalar(1.08);
+  anchor.position.set(.07,1.7,.02);
+  anchor.updateMatrixWorld(true);
+  const source=new BufferGeometry();
+  source.setAttribute('position',new Float32BufferAttribute([.02,-.151,-.066, .03,.021,.007],3));
+  source.setAttribute('normal',new Float32BufferAttribute([.6,0,.8, 0,1,0],3));
+  const world=source.clone().applyMatrix4(anchor.matrixWorld);
+  neckline(world,anchor);
+  neckline(source);
+  const n=source.getAttribute('normal');
+  assert.ok(n.getY(0)>.15);
+  assert.equal(n.getY(1),1);
+  source.applyMatrix4(anchor.matrixWorld);
+  const m=world.getAttribute('normal');
+  assert.ok(n.array.every((v,i)=>Math.abs(v-m.array[i])<.00002));
+  source.dispose(); world.dispose();
+}
+console.log('[PASS] Tapered open endpoints and matching neck shading under head motion');
 
 const zero=weights();
 for (const t of [-Infinity,-1,NaN,Infinity,0,18,36]) assert.deepEqual(expression(t),zero);

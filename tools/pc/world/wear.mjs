@@ -2,7 +2,7 @@
 // from the source rig. Rigid attachments use the same head transform rather
 // than copying every hair or eyelash into each pose. Coordinates are UE cm.
 import { BufferGeometry,Float32BufferAttribute,Matrix3,Vector3 } from 'three';
-import { sections,sample } from './fitting.mjs';
+import { sections,sample,normals } from './fitting.mjs';
 import { fitPortrait } from './portrait.mjs';
 import { encodeExpression,hasMotion } from './expressive-outfit.mjs';
 
@@ -79,7 +79,7 @@ export function encodeOutfit(model,session,serial,{level='full',sculpt={}}={}) {
       const g=geos[k];
       const attr=g.attributes.position;
       attr.array.set(sample(body[k]));
-      g.computeVertexNormals();
+      normals(body[k],g);
       for(let i=0;i<attr.count;i++) {
         vector(pt.fromBufferAttribute(attr,i),100);
         vector(n.fromBufferAttribute(g.attributes.normal,i));
