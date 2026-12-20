@@ -1584,15 +1584,6 @@ export function parseSeoulSignals(buf) {
   return { count, xs, zs, flags, yaws };
 }
 
-// bounding box [x0, z0, x1, z1] of an edge's points, kept while its point array stays the same
-const eBox = new WeakMap();
-function edgeBox(e) {
-  const P = e.pts; let b = eBox.get(e);
-  if (b && b[4] === P) return b;
-  let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
-  for (let j = 0; j + 1 < P.length; j += 2) { const x = P[j], z = P[j + 1]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z; }
-  eBox.set(e, b = [x0, z0, x1, z1, P]); return b;
-}
 // Midpoint buckets miss long streets. Put the observed points in cells
 // and visit the full bounds of each road, for both stops and crossings.
 const SURVEY_CELL = 150;
@@ -1603,7 +1594,13 @@ function addSurvey(grid, x, z, id) {
 }
 
 function visitSurvey(e, grid, visit) {
-  const [x0,z0,x1,z1] = edgeBox(e), reach = e.w * .5 + 9;
+  const P = e.pts, reach = e.w * .5 + 9;
+  let x0 = P[0], z0 = P[1], x1 = x0, z1 = z0;
+  for (let i = 2; i + 1 < P.length; i += 2) {
+    const x = P[i], z = P[i+1];
+    if (x < x0) x0 = x; else if (x > x1) x1 = x;
+    if (z < z0) z0 = z; else if (z > z1) z1 = z;
+  }
   const u1 = Mfloor((x1 + reach) / SURVEY_CELL), v1 = Mfloor((z1 + reach) / SURVEY_CELL);
   for (let u = Mfloor((x0 - reach) / SURVEY_CELL); u <= u1; u++) {
     for (let v = Mfloor((z0 - reach) / SURVEY_CELL); v <= v1; v++) {
@@ -1620,11 +1617,12 @@ function visitSurvey(e, grid, visit) {
 
 // The graph stores outgoing edges. A one-way side street can also end
 // at this node. Include both sets of tangents before shortening a setback.
-function stopMargins({ edges, nodes }) {
+function* stopMargins({ edges, nodes }) {
   const incoming = new Int32Array(nodes?.length || 0), prevIn = new Int32Array(edges.length);
-  for (let i = 0; i < edges.length; i++) {
+  for (let i = 0; i < prevIn.length; i++) {
+    if (i && !(i & 255)) yield;
     const e = edges[i];
-    if (e.kr || e.dead || trafficDeck(e)) { prevIn[i] = -1; continue; }
+    if (!e || e.kr || e.dead || trafficDeck(e)) { prevIn[i] = -1; continue; }
     prevIn[i] = incoming[e.v];
     incoming[e.v] = i + 1; // 0 ends a list, including at node 0
   }
@@ -1667,7 +1665,8 @@ function curbStop(margin, e, x, z, reach) {
   if (!right || best > reach * reach) return;
   // Use the same station and tangent as the shelter. A junction setback
   // can move the bus around a corner, or beyond the original 30 m margin.
-  const lo = margin(e, true), hi = margin(e, false);
+  const lo = s < 30 || e.L < 60 ? margin(e, true) : 18;
+  const hi = s > e.L - 30 || e.L < 60 ? margin(e, false) : 18;
   // A straight seam only needs the driver's 18 m stopping distance.
   // If two 30 m junction buffers overlap, share the space evenly.
   // With only one junction, give it everything beyond the far 18 m.
@@ -1687,44 +1686,88 @@ function curbStop(margin, e, x, z, reach) {
 // Seoul stops from the Overture survey (ODbL). One directed approach per
 // observation, one served stop per approach.
 // Keep source order for ties and preserve the raw coordinates for queries.
-export function fuseBusStops(graph, pts, BUS) {
+function* surveyBusStops(graph, pts, BUS) {
   if (!graph || !pts?.count) return 0;
-  const { edges, busStops } = graph, grid = new Map(), nearest = new Array(pts.count);
+  const { edges, busStops, busStopsVersion } = graph;
+  const grid = new Map(), nearest = new Array(pts.count);
   for (let i = 0; i < pts.count; i++) {
+    if (i && !(i & 255)) yield;
     if (pts.kinds[i] === BUS) addSurvey(grid, pts.xs[i], pts.zs[i], i);
   }
   if (!grid.size) return 0;
-  const { margin, prevIn } = stopMargins(graph);
+  const { margin, prevIn } = yield* stopMargins(graph);
   function match(e, i, x, z, reach) {
     const stop = curbStop(margin, e, x, z, reach);
-    // Pick the nearest street first, then the best actual boarding
-    // position if several survey records compete for the same street.
     if (stop && (!nearest[i] || stop.road < nearest[i].road)) nearest[i] = stop;
   }
-  for (let i = 0; i < edges.length; i++) {
+  for (let i = 0; i < prevIn.length; i++) {
+    if (i && !(i & 127)) yield;
     const e = edges[i];
-    if (e.b && prevIn[i] >= 0 && e.L >= 36) visitSurvey(e, grid, match);
+    if (prevIn[i] >= 0 && e?.b && e.L >= 36) visitSurvey(e, grid, match);
   }
-  const best = new Map();
+  // Pick the nearest street first, then the best actual boarding
+  // position if several survey records compete for the same street.
+  const chosen = new Array(edges.length), order = [];
   for (let i = 0; i < nearest.length; i++) {
+    if (i && !(i & 511)) yield;
     const stop = nearest[i];
     if (!stop) continue;
-    const prev = best.get(stop.e);
-    if (!prev || stop.d2 < prev.d2) best.set(stop.e, { d2: stop.d2, s: stop.s, i });
+    const id = stop.e.id, prev = chosen[id];
+    if (!prev) order.push(id);
+    if (!prev || stop.d2 < prev.d2) { stop.i = i; chosen[id] = stop; }
   }
-  if (!best.size) return 0;
-  // A late Seoul download can finish after a regional bus route is live.
-  for (const e of edges) if (!e.kr) { e.stopS = -1; e.sn = ''; }
+  if (!order.length) return 0;
+  // Stage even the station names before touching the working graph.
+  // A malformed record or an interrupted load keeps the previous service.
+  const staged = [];
+  for (const edgeId of order) {
+    const { i } = chosen[edgeId];
+    staged.push({ name: pts.nameOf(i) || '정류소', edgeId, x: pts.xs[i], z: pts.zs[i], real: 1 });
+    if (!(staged.length & 255)) yield;
+  }
+  yield;
+  if (graph.edges !== edges || graph.busStops !== busStops || graph.busStopsVersion !== busStopsVersion) return 0;
+  for (const id of order) if (edges[id] !== chosen[id].e || edges[id].dead) return 0;
+  // Publish once, preserving any regional routes that arrived meanwhile.
   let kept = 0;
-  for (const stop of busStops) if (edges[stop.edgeId]?.kr) busStops[kept++] = stop;
-  busStops.length = kept;
-  for (const [e, { s, i }] of best) {
-    e.stopS = s;
-    e.sn = pts.nameOf(i) || '정류소';
-    busStops.push({ name: e.sn, edgeId: e.id, x: pts.xs[i], z: pts.zs[i], real: 1 });
+  for (const stop of busStops) {
+    const e = edges[stop.edgeId];
+    if (e?.kr) busStops[kept++] = stop;
+    else if (e) { e.stopS = -1; e.sn = ''; }
   }
-  graph.busStopsVersion = (graph.busStopsVersion || 0) + 1;
-  return best.size;
+  busStops.length = kept;
+  for (const stop of staged) {
+    const e = edges[stop.edgeId];
+    e.stopS = chosen[stop.edgeId].s;
+    e.sn = stop.name;
+    busStops.push(stop);
+  }
+  graph.busStopsVersion = (busStopsVersion || 0) + 1;
+  return staged.length;
+}
+
+export function fuseBusStops(graph, pts, BUS) {
+  const job = surveyBusStops(graph, pts, BUS);
+  let step;
+  do step = job.next(); while (!step.done);
+  return step.value;
+}
+
+// Yield to the browser between small groups of observations and roads.
+// Do not keep a disposed traffic manager alive until the next animation frame.
+export async function fuseBusStopsAsync(graph, pts, BUS, disposed) {
+  const job = surveyBusStops(graph, pts, BUS);
+  let until = performance.now() + 2;
+  while (!disposed()) {
+    const step = job.next();
+    if (step.done) return step.value;
+    if (performance.now() >= until) {
+      if (globalThis.scheduler?.yield) await globalThis.scheduler.yield();
+      else await new Promise(resolve => setTimeout(resolve, 0));
+      until = performance.now() + 2;
+    }
+  }
+  return 0;
 }
 
 function bindMidStop(e, lid, L, lim) {

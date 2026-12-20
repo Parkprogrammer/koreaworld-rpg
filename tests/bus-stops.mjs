@@ -9,7 +9,7 @@ import { placeBusStops, stopAnchors, SHELTER_LEN, SHELTER_DEPTH, SIGN_DX, SIGN_D
 import { createBusStops } from '../src/props/bus-stops.js';
 import { setTrafficMeta } from '../src/props/streetlights.js';
 import { buildRoadGraph } from '../src/traffic/index.js';
-import { fuseBusStops } from '../public/traffic-ext/regional.js';
+import { fuseBusStops, fuseBusStopsAsync } from '../public/traffic-ext/regional.js';
 import { trafficDeck } from '../public/traffic-ext/ramp-traffic.js';
 import { mkEdge } from '../src/traffic/road-graph.js';
 import { parseTransitPoints, TRANSIT_KIND } from '../src/transit-points.js';
@@ -220,6 +220,31 @@ console.log(`[PASS] R03 bus stops synthetic: ${got.length} shelters, 차도 침�
   assert.deepEqual(parallel.busStops, [{ edgeId: 1, name: '중간', x: 60, z: 7, real: 1 }]);
   assert.equal(parallel.edges[1].stopS, 60);
 
+  const refresh = streets(flat(0), flat(50));
+  assert.equal(serve(refresh, [63, 3, '기존']), 1);
+  const original = refresh.busStops.slice(), stopsRef = refresh.busStops;
+  const updates = { count: 2, xs: [75, 35], zs: [4, 55], kinds: [BUS, BUS],
+    nameOf: i => ['동쪽', '북쪽'][i] };
+  const unchanged = () => {
+    assert.deepEqual(refresh.busStops, original);
+    assert.equal(refresh.busStopsVersion, 1);
+    assert.deepEqual(refresh.edges.map(e => [e.sn, e.stopS]), [['기존', 63], ['', -1]]);
+  };
+  assert.throws(() => fuseBusStops(refresh, { ...updates, nameOf(i) {
+    if (i) throw Error('invalid name offset');
+    return '첫째';
+  } }, BUS), /invalid name offset/);
+  unchanged();
+  let closed = false;
+  const interrupted = { ...updates, nameOf(i) { closed = true; return updates.nameOf(i); } };
+  assert.equal(await fuseBusStopsAsync(refresh, interrupted, BUS, () => closed), 0);
+  assert.ok(closed);
+  unchanged();
+  assert.equal(await fuseBusStopsAsync(refresh, updates, BUS, () => false), 2);
+  assert.ok(refresh.busStops === stopsRef, 'retain the list used by riders');
+  assert.deepEqual(stopsRef.map(p => p.name), ['동쪽', '북쪽']);
+  assert.equal(refresh.busStopsVersion, 2);
+
   const corner = streets(road([0, 0, 10, 0, 10, 100]));
   assert.equal(serve(corner, [12, 4, '굽은 길']), 0, 'nearest segment faces the other curb');
   const turn = streets(road([0, 0, 10, 0, 10, -100]));
@@ -296,7 +321,11 @@ async function checkRealAnchors(all, label, minRatio) {
   const realAnchors = verifyStops(graph), fused = realAnchors.length;
   // The game uses the surveyed widths, one-way flags and lane routes.
   const live = buildRoadGraph(manifest.mapRoads, manifest.places, manifest.zones, manifest.mapOW, manifest.mapW, manifest);
-  console.log(`[PASS] Seoul curb checks on ${verifyStops(live).length} in-game approaches`);
+  const anchors = verifyStops(live), previous = live.busStops.slice();
+  assert.equal(await fuseBusStopsAsync(live, pts, TRANSIT_KIND.BUS, () => false), anchors.length);
+  assert.deepEqual(live.busStops, previous, 'loading in slices keeps source order and identities');
+  assert.deepEqual(stopAnchors(live), anchors);
+  console.log(`[PASS] Seoul curb checks on ${anchors.length} in-game approaches`);
   const sample = realAnchors.filter((_, i) => i % 25 === 0);
   await checkRealAnchors(spread(sample, 16), `실제 ${fused}곳 중 표본`, 0.45);
 }

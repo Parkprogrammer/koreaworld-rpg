@@ -827,7 +827,13 @@ export function createTrafficManager({ scene, manifest, heightAt, surfaceAt, sam
   };
   let realBusStops = 0;
   const readyBusStops = Promise.all([loadTransitPoints(assetUrl('data/seoul-transit-points.bin')), rxM])
-    .then(([p, m]) => (disposed ? 0 : (realBusStops = m.fuseBusStops(graph, p, TRANSIT_KIND.BUS))))
+    .then(async ([p, m]) => {
+      if (disposed) return 0;
+      const n = m.fuseBusStopsAsync
+        ? await m.fuseBusStopsAsync(graph, p, TRANSIT_KIND.BUS, () => disposed)
+        : m.fuseBusStops(graph, p, TRANSIT_KIND.BUS);
+      return (realBusStops = n);
+    })
     .catch(() => 0);
 
   // 오픈월드식 스폰 고리: 승용차는 플레이어 60~420m(버스 700m) 안의 도로에만 둔다. 카메라 앞 220m 안에는 새로 나타나지 않게 한다.
