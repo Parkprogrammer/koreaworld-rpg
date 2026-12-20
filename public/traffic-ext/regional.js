@@ -274,14 +274,13 @@ function busPath(a, b, heap, rejoin = false) {
 // only. Match first, then update progress once, without a tuple per
 // segment on each vehicle's search.
 export function remapRoad(graph, start, a) {
-  // A car in the outside lane of a 14 m street runs 5.25 m from
-  // the centre. Recover the same directed geometry before looking
-  // for a nearby road. Keep the 5 m limit for changed geometry.
-  const old = a.edge;
-  if (old?.dead) {
-    const e = sameRoad(old, graph, start);
-    if (e && (!a.isBus || e.b) && e.ow === old.ow && (e.ys === old.ys ||
-        e.ys && old.ys && e.ys.length === old.ys.length && e.ys.every((y,i) => y === old.ys[i]))) return e;
+  // A wide outer lane can fall outside the search radius or project onto
+  // a parallel road. Reuse the exact directed path and its arc length first.
+  const same = a.edge?.dead && sameRoad(a.edge, graph, start);
+  if (same && (!a.isBus || same.b)) {
+    // Stacked roads can share a plan view. Check the height profile too.
+    const ys = a.edge.ys, next = same.ys;
+    if (ys === next || ys && next && ys.length === next.length && ys.every((y,i) => y === next[i])) return same;
   }
   const { edges, edgeBuckets } = graph;
   const m = a.motion, x = m[4], z = m[6];
@@ -316,7 +315,7 @@ function sameRoad(old, graph, e0) {
   const ids = graph.edgeBuckets.get(cellKey(Mfloor(old.mx / 250), Mfloor(old.mz / 250)));
   if (ids) for (const id of ids) {
     const e = graph.edges[id];
-    if (id >= e0 && !e.dead && e.w === old.w && e.c === old.c &&
+    if (id >= e0 && !e.dead && e.w === old.w && e.c === old.c && !!e.ow === !!old.ow &&
         e.pts.length === old.pts.length && e.pts.every((x,i) => x === old.pts[i])) return e;
   }
 }

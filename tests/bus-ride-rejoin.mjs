@@ -59,6 +59,37 @@ for (const change of [e => e.pts.reverse(), e => e.w++, e => e.c++, e => e.pts[2
   assert.deepEqual(bus.kro.seq.slice(0,4),[from,turn,join,north]);
   assert.ok(bus.kro.seq.every(e => !e.dead));
 }
+// An outer lane can be more than 5 m from the centre and closer to a
+// parallel side street. Keep the directed match and its progress even if
+// the rebuilt graph gave its old id to the opposite direction.
+{
+  const { graph, bus, from, back } = fixture();
+  const car = { edge:bus.edge, lane:2, motion:[81,3,0,0,111,0,156.5,1,0] };
+  const before = car.motion.slice();
+  assert.equal(car.edge.id, back.id);
+  const side = { ...from, id:graph.edges.length, pts:[30,157,130,157], mz:157 };
+  graph.edges.push(side);
+  graph.edgeBuckets.get(0).push(side.id);
+  assert.equal(remapRoad(graph,0,car),from);
+  graph.edgeBuckets.get(0).pop();
+  graph.edges.pop();
+  assert.deepEqual(car.motion,before);
+  assert.equal(remapRoad(graph,from.id+1,car),undefined,'skip the fixed graph');
+  car.isBus = true;
+  assert.equal(remapRoad(graph,0,car),undefined,'an empty bus still needs a live route');
+  from.b = true;
+  assert.equal(remapRoad(graph,0,car),from);
+  car.isBus = false;
+  for (const change of [{dead:1}, {ow:true}, {c:4}, {w:12}, {pts:back.pts}]) {
+    graph.edges[from.id] = { ...from, ...change };
+    assert.equal(remapRoad(graph,0,car),undefined);
+    assert.deepEqual(car.motion,before);
+  }
+  car.motion[6] = 151;
+  graph.edges[from.id] = { ...from, pts:[20,150,120,150], mx:70 };
+  assert.equal(remapRoad(graph,0,car),graph.edges[from.id]);
+  assert.equal(car.motion[0],91,'reproject if the road really changed');
+}
 {
   const {graph,from,back} = fixture();
   const car = {motion:[0,0,0,0,100,0,154.9,1,0]};
@@ -77,14 +108,14 @@ for (const change of [e => e.pts.reverse(), e => e.w++, e => e.c++, e => e.pts[2
   assert.equal(remapRoad(graph,0,car),back);
 }
 {
-  const {graph,from}=fixture();
-  const car={edge:{...from,id:0,dead:1,pts:from.pts.slice()},motion:[70,0,0,0,100,0,155.25,1,0]};
-  assert.equal(remapRoad(graph,0,car),from,'outside lane survives a rebuild with recycled ids');
-  assert.equal(car.motion[0],70);
-  for(const change of [{ys:[2,2]},{ow:1},{w:14},{c:3},{pts:[30,150,130,151]}]) {
-    const edge={...car.edge,...change};
-    assert.equal(remapRoad(graph,0,{...car,edge}),undefined,'no wider snap onto a changed road');
+  const {graph,from} = fixture();
+  const car = {edge:{...from,dead:1,ys:[2,2]},motion:[70,0,0,0,100,0,155.25,1,0]};
+  for (const ys of [undefined,[2],[2,8]]) {
+    from.ys = ys;
+    assert.equal(remapRoad(graph,0,car),undefined,'no wider snap onto a different deck');
   }
-  assert.equal(remapRoad(graph,0,{...car,isBus:true}),undefined,'no service at this curb');
+  from.ys = [2,2];
+  assert.equal(remapRoad(graph,0,car),from);
+  assert.equal(car.motion[0],70);
 }
 console.log('[PASS] boarded bus recovers its stop after road turnover without teleport or U-turn');
