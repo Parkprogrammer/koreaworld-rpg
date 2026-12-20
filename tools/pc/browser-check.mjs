@@ -26,7 +26,17 @@ try {
     return route.fulfill({ path: fileURLToPath(new URL('../../public' + url.pathname, import.meta.url)) });
   });
   await page.goto(origin);
-  for (const [hours, timeline] of [[-6, []], [-4, []], [0, []], [6, []], [240, []], [0, [{ week: 1, patch: { minWage: 12000 } }]]]) {
+  const { origin: geo } = JSON.parse(readFileSync(new URL('../../public/chunks/manifest.json', import.meta.url)));
+  const area = { anchor: [5000, 0, -8000], origin: geo };
+  const mixed = [
+    { week: 0, patch: { vat: .115, autoRate: true, rentCapPct: 2, commRentCapPct: 1 } },
+    { week: 1, patch: { minWage: 12000, rentCapPct: null, commRentCapPct: null } },
+    { week: 2, patch: { autoRate: false, baseRate: 4.25 } },
+  ];
+  for (const [hours, timeline] of [
+    [-6, []], [-4, []], [0, []], [6, []], [240, []],
+    [0, [{ week: 1, patch: { minWage: 12000 } }]], [240, mixed],
+  ]) {
     const input = { ...sample, utcMs: sample.utcMs + hours * 3600000, timeline };
     const pc = snapshot(input);
     await page.clock.setFixedTime(new Date(input.utcMs));
@@ -60,10 +70,16 @@ try {
       }
     }, input);
     assert.deepEqual(web, { kst: pc.kst, economy: pc.economy, citizens: pc.citizens });
+    if (timeline === mixed) {
+      const baseline = structuredClone(input);
+      baseline.timeline[1].patch.minWage = 11000;
+      const day = simulateDay(baseline, area, 0, 12000);
+      assert.equal(day.samples[25].economy.minWage, 11000);
+      assert.deepEqual(day.alternativeEconomy, web.economy);
+      assert.deepEqual(day.samples[25].citizens, web.citizens);
+    }
     console.log('[PASS]', web.kst.date, web.kst.hour, 'KST, citizens', web.citizens.length, 'minimum wage', web.economy.minWage);
   }
-  const { origin: geo } = JSON.parse(readFileSync(new URL('../../public/chunks/manifest.json', import.meta.url)));
-  const area = { anchor: [5000, 0, -8000], origin: geo };
   for (const offset of [0, 182]) {
     const { samples, sun } = simulateDay(sample, area, offset);
     const web = await page.evaluate(async ({ times, lat, lon }) => {
