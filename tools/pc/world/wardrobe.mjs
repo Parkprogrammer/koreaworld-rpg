@@ -9,7 +9,8 @@ import { parseGameRecord } from '../life-state.mjs';
 const json=p=>JSON.parse(readFileSync(new URL('../../../public/'+p,import.meta.url)));
 const meta=json('data/avatar-meta.json'),manifest=json(meta.keys[3]);
 export const [AVATAR,SKIN]=meta.keys;
-export const wardrobeKeys=Object.freeze([AVATAR,SKIN,RECORDS]);
+export const LOOKS='seoulworld.avatar.looks.v1';
+export const wardrobeKeys=Object.freeze([AVATAR,SKIN,RECORDS,LOOKS]);
 const parts=new Map(manifest.parts.map(p=>[p.id,p]));
 const map=o=>o && typeof o==='object' && !Array.isArray(o);
 const fields=(o,list)=>map(o) && Object.keys(o).every(k=>list.includes(k));
@@ -47,6 +48,13 @@ export function checkLook(p) {
 export function checkWardrobe(values) {
   check(fields(values,wardrobeKeys));
   if (values[AVATAR]!==undefined) checkLook(values[AVATAR]);
+  // The four web outfit slots are independent of the equipped profile.
+  // JSON represents an empty slot before a populated one as null.
+  if (values[LOOKS]!==undefined) {
+    const looks=values[LOOKS];
+    check(Array.isArray(looks) && looks.length<=4);
+    for (const look of looks) if (look!==null) checkLook(look);
+  }
   if (values[SKIN]!==undefined) check(['casual','avatar','suit'].includes(values[SKIN]));
   const list=values[RECORDS];
   if (list!==undefined) {

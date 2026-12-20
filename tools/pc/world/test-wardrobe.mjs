@@ -13,7 +13,7 @@ import { materialize,RECORDS } from '../../../public/npc/named-citizen.js';
 import { ACTIVE,RESUME,QUEST } from '../life-state.mjs';
 import { openSlot } from './slots.mjs';
 import { openTrip } from './trip.mjs';
-import { AVATAR,SKIN,checkLook,checkWardrobe } from './wardrobe.mjs';
+import { AVATAR,SKIN,LOOKS,checkLook,checkWardrobe } from './wardrobe.mjs';
 import { residentBody,residents } from './nation.mjs';
 
 const json=p=>JSON.parse(readFileSync(new URL('../../../public/'+p,import.meta.url)));
@@ -35,7 +35,10 @@ const {citizens}=json('data/npc/seoul-citizens.json');
 const base=residents('seoul',now).find(n=>n.age>=20 && n.planW?.length && n.planR?.length && n.anchors?.home);
 const row={id:'local:'+'12'.repeat(16),name:'하늘',pattern:base.uuid,profile};
 const n=materialize(row,base,false);
-const wardrobe={[AVATAR]:profile,[SKIN]:'avatar',[RECORDS]:[row]};
+const saved=[null,outfits[2],null,{...profile,irisColor:'#63452c'}];
+const wardrobe={[AVATAR]:profile,[SKIN]:'avatar',[RECORDS]:[row],[LOOKS]:saved};
+assert.throws(()=>checkWardrobe({...wardrobe,[LOOKS]:[...saved,profile]}),/appearance/);
+assert.throws(()=>checkWardrobe({...wardrobe,[LOOKS]:[null,{hair:'../outside'}]}),/appearance/);
 checkWardrobe(wardrobe);
 assert.throws(()=>checkWardrobe({...wardrobe,[RECORDS]:[row,row]}),/appearance/);
 assert.throws(()=>checkWardrobe({...wardrobe,[RECORDS]:[{...row,name:'<bad>'}]}),/appearance/);
@@ -67,6 +70,7 @@ try {
   assert.deepEqual(trip.start.body.profile,profile);
   assert.deepEqual(trip.balance(),{won:430000,xp:900});
   assert.deepEqual(pc.rows,slot.rows);
+  assert.deepEqual(JSON.parse(pc.rows[LOOKS]),saved);
   assert.deepEqual(facialEdits(pc.rows),edits);
   const first=portraitSession(pc),stale=portraitSession(pc);
   assert.deepEqual(first.base,profile);
@@ -82,6 +86,7 @@ try {
   await assert.rejects(stale.apply({}),/Slot changed/);
   const reopened=await openSlot('pc',root);
   assert.deepEqual(portraitSession(reopened).sculpt,change);
+  assert.deepEqual(JSON.parse(reopened.rows[LOOKS]),saved);
   assert.deepEqual(facialEdits(reopened.rows).me,edits.me);
   assert.deepEqual({...reopened.rows,[SCULPT]:null},{...slot.rows,[SCULPT]:null});
   assert.ok(await first.apply({}));

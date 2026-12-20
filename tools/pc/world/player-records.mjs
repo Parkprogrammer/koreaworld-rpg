@@ -10,6 +10,7 @@ export const GOVERNMENT='seoulworld-rpg.gov.v1',ECONOMY='seoulworld-rpg.econ.v1'
 export const POWERS='seoulworld-rpg.god.v1';
 export const CHECKUP='seoulworld-rpg.checkup.v1', WORKDAY='seoulworld-rpg.workday.v1';
 export const TRAINING='seoulworld-rpg.safety-edu.v1', PARTTIME='seoulworld-rpg.parttime.v1';
+export const VEHICLE='seoulworld-rpg.carjack.v1', NEEDS='seoulworld-rpg.needs.v1', MIND='seoulworld-rpg.mind.v1';
 
 const count=n=>Number.isSafeInteger(n)&&n>=0;
 const key=id=>typeof id==='string' && id.length>0 && id.length<=256;
@@ -32,7 +33,12 @@ const entry=v=>fields(v,{week:count,patch:x=>choices(x,rates)}) && count(v.week)
 const event=v=>fields(v,{d:key,t:key}) && key(v.d) && key(v.t);
 const shift=v=>fields(v,{d:count,g:key}) && count(v.d) && ['good','ok','bad'].includes(v.g);
 const employment=v=>fields(v,{n:count,won:count,rep:o=>all(o,shift)}) && count(v.n) && count(v.won);
+const level=v=>Number.isFinite(v) && v>=0 && v<=100;
+const need=v=>fields(v,{t:count,n:r=>fields(r,{soc:level,ene:level,fun:level,hun:level,hyg:level})}) &&
+  count(v.t) && table(v.n);
 const parts={
+  [VEHICLE]:{n:count,fares:count,rescues:count,fires:count,escapes:count,busted:count,
+    stunt:s=>Number.isFinite(s)&&s>=0},
   [GOVERNMENT]:{policy:v=>choices(v,metro),npolicy:v=>choices(v,nation),log:a=>list(a,event)},
   [ECONOMY]:{tl:a=>list(a,entry),work:employment,newsDay:count},
   [PHONE]:{gift:flag,ach:a=>list(a,key),cnt:r=>all(r,count),paid:r=>all(r,day),
@@ -40,12 +46,16 @@ const parts={
   [POWERS]:{gift:flag,a:r=>all(r,count)}
 };
 const whole={
+  // When a body slot ages out, the web UI can still remember this
+  // character's needs for a day. Leave expiration to that same code.
+  [NEEDS]:o=>all(o,need),
+  [MIND]:o=>all(o,day),
   [CHECKUP]:o=>all(o,year),
   [WORKDAY]:o=>fields(o,{day:count,ids:v=>list(v,key)})&&count(o.day)&&Array.isArray(o.ids),
   [TRAINING]:v=>v===1,
   [PARTTIME]:count
 };
-export const playerKeys=Object.freeze([POWERS,GOVERNMENT,ECONOMY,...Object.keys(whole)]);
+export const playerKeys=Object.freeze([...Object.keys(parts).filter(k=>k!==PHONE),...Object.keys(whole)]);
 
 export function checkRecords(values) {
   if (!table(values)) throw Error('Invalid player records');
