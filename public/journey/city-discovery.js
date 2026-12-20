@@ -131,6 +131,7 @@ export function createCityDiscovery({ toast, toXZ, teleport, G, reward, requeste
 #city-banner .cb-meta{font-size:13px;opacity:.95}
 #city-banner .cb-list{margin-top:8px;font-size:12px;line-height:1.6;opacity:.9}
 #city-banner .cb-list s{opacity:.82}
+body.mb-port.cb-on #god-vg.folded{visibility:hidden}
 body.cb-on #ui-coach.open{opacity:0;visibility:hidden;pointer-events:none;transition:none}
 body.cb-on #toast{top:var(--cb-toast,calc(14% + 240px))!important}
 body.mb-land.cb-on #toast{top:calc(100px + var(--mb-t,0px))!important;left:calc(12px + var(--mb-l,0px))!important;right:auto!important;transform:none!important;max-width:min(224px,calc(50vw - 190px))!important}
@@ -148,7 +149,7 @@ body.photo-mode > #photo-frame:not(#c):not(#ui-photo):not(#mb-root):not(#ui-menu
 #photo-frame .pf-t{position:absolute;left:50%;top:10px;transform:translateX(-50%);font-size:15px;font-weight:800;letter-spacing:.04em;white-space:nowrap;padding:2px 10px;border-radius:8px;background:rgba(10,16,28,.66)}
 #photo-frame .pf-h{position:absolute;left:50%;top:38px;transform:translateX(-50%);font-size:12px;white-space:nowrap;padding:1px 9px;border-radius:8px;background:rgba(10,16,28,.66)}
 @media (max-width:600px),(max-height:500px){#city-banner{top:9%;width:86vw}#city-banner .cb-name{font-size:30px}#city-banner .cb-list{font-size:12px;line-height:1.45}}
-body.mb-touch #city-banner{top:calc(145px + var(--mb-t,0px));left:calc(12px + var(--mb-l,0px));right:calc(60px + var(--mb-r,0px));width:auto;max-height:calc(100vh - 380px);overflow:hidden;padding:8px 12px 10px;transform:translateY(-8px)}body.mb-touch #city-banner.on{transform:none}body.mb-touch #city-banner .cb-name{font-size:28px}body.mb-touch #city-banner .cb-line{width:60%}@media (orientation:landscape){body.mb-touch #city-banner{top:calc(50px + var(--mb-t,0px));left:50%;right:auto;width:min(300px,38vw);max-height:calc(100vh - 70px);transform:translate(-50%,-8px)}body.mb-touch #city-banner.on{transform:translate(-50%,0)}}
+body.mb-touch #city-banner{top:calc(var(--follow-y,145px) + 40px);left:calc(12px + var(--mb-l,0px));right:calc(60px + var(--mb-r,0px));width:auto;max-height:calc(100vh - var(--follow-y,145px) - 274px);overflow:hidden;padding:8px 12px 10px;transform:translateY(-8px)}body.mb-touch #city-banner.on{transform:none}body.mb-touch #city-banner .cb-name{font-size:28px}body.mb-touch #city-banner .cb-line{width:60%}@media (orientation:landscape){body.mb-touch #city-banner{top:calc(58px + var(--mb-t,0px));left:calc(50% + 20px);right:auto;width:min(250px,32vw);max-height:calc(100vh - 70px);transform:translate(-50%,-8px)}body.mb-touch #city-banner.on{transform:translate(-50%,0)}}
 body.ui-z #city-banner{scale:var(--uiz);transform-origin:50% 0}body.ui-z #rail-card{scale:var(--uiz);transform-origin:0 50%}
 body.ui-z #photo-frame .pf-t,body.ui-z #photo-frame .pf-h{scale:var(--uiz);transform-origin:50% 0}
 #city-cine{position:fixed;inset:0;z-index:30;pointer-events:none;opacity:0;transition:opacity .5s;color:#fff;font-family:inherit}
