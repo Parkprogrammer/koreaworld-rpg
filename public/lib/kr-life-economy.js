@@ -219,11 +219,16 @@ export const ST_MEAN = {
   mokpo: [1.8, 3.0, 6.9, 12.4, 17.5, 21.6, 25.1, 26.3, 22.3, 16.6, 10.4, 4.2],
   wonju: [-3.1, -.3, 5.5, 12.2, 17.9, 22.4, 25.1, 25.3, 20.2, 13.3, 6.0, -1.1],
   jinju: [.3, 2.6, 7.3, 12.9, 18.0, 21.8, 25.3, 25.9, 21.4, 15.0, 8.2, 2.1],
+  seosan: [-1.6, .1, 4.9, 10.9, 16.6, 21.3, 24.5, 25.3, 20.7, 14.1, 7.4, .8],
+  yeosu: [2.8, 4.4, 8.3, 13.3, 17.9, 21.2, 24.5, 26.0, 22.6, 17.5, 11.3, 5.1],
+  ulsan: [2.4, 4.3, 8.4, 13.7, 18.2, 21.6, 25.2, 26.0, 21.7, 16.5, 10.4, 4.3],
+  sokcho: [.1, 1.9, 6.3, 11.9, 16.3, 19.8, 23.4, 24.1, 20.1, 15.1, 8.8, 2.5],
 };
-// 도는 큰 도시 관측소 몇 곳의 평균(같은 무게, 추정): 강원 원주 춘천 강릉, 경북 대구(구미, 경산권) 포항 안동, 경남 부산(창원, 김해권) 진주, 전남 목포 광주(순천, 여수 사이).
+// 도는 큰 도시 관측소 몇 곳의 평균(같은 무게, 추정): 강원 원주 춘천 강릉, 경북 대구(구미, 경산권) 포항 안동, 경남 부산(창원, 김해권) 진주, 전남 목포 광주 여수,
+//   충남 대전(천안, 아산권) 서산. 울산은 울산 관측소
 //   예전엔 충북 전북 전남을 대전, 광주 하나로, 강원을 춘천 하나로 봐 강원 난방비가 영동까지 춘천만큼 나왔음
-export const REG_ST = { busan: 'busan', ulsan: 'busan', gyeongnam: ['busan', 'jinju'], daegu: 'daegu', gyeongbuk: ['daegu', 'pohang', 'andong'], gwangju: 'gwangju',
-  jeonnam: ['mokpo', 'gwangju'], jeonbuk: 'jeonju', jeju: 'jeju', gangwon: ['wonju', 'chuncheon', 'gangneung'], daejeon: 'daejeon', sejong: 'daejeon', chungnam: 'daejeon', chungbuk: 'cheongju' };
+export const REG_ST = { busan: 'busan', ulsan: 'ulsan', gyeongnam: ['busan', 'jinju'], daegu: 'daegu', gyeongbuk: ['daegu', 'pohang', 'andong'], gwangju: 'gwangju',
+  jeonnam: ['mokpo', 'gwangju', 'yeosu'], jeonbuk: 'jeonju', jeju: 'jeju', gangwon: ['wonju', 'chuncheon', 'gangneung'], daejeon: 'daejeon', sejong: 'daejeon', chungnam: ['daejeon', 'seosan'], chungbuk: 'cheongju' };
 const regTemp = id => { const st = REG_ST[id]; if (!Array.isArray(st)) return ST_MEAN[st] || SEOUL_NORMAL_C; return SEOUL_NORMAL_C.map((_, m) => st.reduce((a, k) => a + ST_MEAN[k][m], 0) / st.length); };
 const CDD = T => T.map((t, i) => Math.max(0, t - 22) * MDAYS[i]), CDD_SEOUL = CDD(SEOUL_NORMAL_C);
 const HDD_SUM = HDD.reduce((a, b) => a + b, 0), HEAT_YEAR = 330000;
