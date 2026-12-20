@@ -15405,5 +15405,9 @@
 "🔌 배터리가 이미 {b} % 넘게 찼어요. 급속충전은 {b} %쯤에서 아주 느려져요": "🔌 The battery is already over {b} %. Fast charging slows to a crawl around {b} %",
 "🔌 {k} kWh를 약 {m}분 동안 충전했어요 ({kw} kW 급속, kWh당 {p}원, 배터리 {b} %)": "🔌 Charged {k} kWh in about {m} min ({kw} kW fast, {p} won per kWh, battery {b} %)",
 "🔋 배터리가 10 % 아래예요. 남은 전기로 약 {km} km, 가까운 전기차 충전소에 들르세요": "🔋 Battery below 10 %. About {km} km left, stop at a nearby EV charging station",
-"🔋 배터리가 다 닳았어요. 보험 긴급출동이 약 {km} km 갈 만큼 충전해 줬어요(추정), 가까운 충전소로 가세요": "🔋 The battery ran flat. Insurance roadside help charged enough for about {km} km (estimate); head to a nearby charger"
+"🔋 배터리가 다 닳았어요. 보험 긴급출동이 약 {km} km 갈 만큼 충전해 줬어요(추정), 가까운 충전소로 가세요": "🔋 The battery ran flat. Insurance roadside help charged enough for about {km} km (estimate); head to a nearby charger",
+"🚫 어린이보호구역에 세운 차가 주민신고로 단속됐어요. 과태료 {w}원": "🚫 Your car parked in a school zone was reported by a resident. Fine {w} won",
+"🚫 버스정류소 앞에 세운 차가 주민신고로 단속됐어요. 과태료 {w}원": "🚫 Your car parked at a bus stop was reported by a resident. Fine {w} won",
+"🚫 교차로 모퉁이, 횡단보도에 세운 차가 주민신고로 단속됐어요. 과태료 {w}원": "🚫 Your car parked on an intersection corner or crosswalk was reported by a resident. Fine {w} won",
+"주정차 위반 과태료": "Illegal parking fine"
 }
