@@ -104,16 +104,26 @@ const shared = new Map(Object.entries({
   'scripts/lib/world-static.mjs': ['data-contracts', 'landmark-anchors'],
 }));
 
+// A few independent packs have a dedicated generator/decoder round trip.
+// Unknown packs, shared loaders and atlas changes still need the full map.
+const northPacks = new Map(Object.entries({
+  'fair-stall': 'north-fair',
+  'hamhung-pair': 'north-forecourt',
+  'okryu-signal': 'north-signals',
+  'park-portrait': 'north-park',
+  'shore-fishing': 'north-pier',
+  'stop-passengers': 'north-waiting',
+  cycles: 'north-cycles',
+}));
+
 // Runtime-loaded scripts, baked output and shared entry points have no
 // reliable import edge. List the feature's integration tests explicitly.
 const owners = [
   [/^(?:scripts\/(?:lib\/fleet-bake\/|bake-fleet-models\.mjs$)|public\/models\/fleet-pack\.fmb$)/, ['fleet-lamps', 'car-exterior']],
   [/^public\/app-ext\/fleet\.js$/, ['online-taxi-live']],
   [/^public\/dmz\/(?:heron|border)\.js$/, ['dmz-heron']],
-  [/^public\/(?:app-ext\/north-fair\.js|north\/fair-stall\.bin)$/, ['north-fair']],
-  // Streamed map pages and baked landmark models are addressed by
-  // short pack names or hashes in the northern atlas.
-  [/^(?:public\/north\/|scripts\/north\/|public\/app-ext\/north-world\.js)/, ['north-map']],
+  [/^public\/app-ext\/north-(?:guide|(?:[a-z]+-)?study)\.js$/, ['north-studies']],
+  [/^public\/app-ext\/north-world\.js$/, ['north-map']],
   [/^(?:tools\/pc|apps\/unreal)\//, ['pc-compat']],
   [/^tests\/helpers\/taxi-queue\.mjs$/, ['regional-taxi-stands', 'regional-ktx-taxi-queue']],
   [/^public\/racing\//, ['kr-racing-walking-realism']],
@@ -176,6 +186,11 @@ export function plan(files, tests = suite, read = name => readFileSync('tests/' 
     if (!selected.has(name)) selected.set(name, reason);
   };
   for (const f of changes) {
+    if (/^(?:public|scripts)\/north\//.test(f)) {
+      const pack = /^(?:public\/north\/([\w-]+)\.bin|scripts\/north\/([\w-]+)\.(?:py|mjs))$/.exec(f);
+      const feature = pack && northPacks.get(pack[1] || pack[2]);
+      add((feature || 'north-map') + '.mjs', f);
+    }
     for (const name of shared.get(f) || []) add(name + '.mjs', f);
     if (dirname(f) === 'tests' && available.has(basename(f))) add(basename(f), f);
     const sibling = basename(f).replace(/\.[^.]+$/, '').replace(/^(?:bake|build|gen)-/, '') + '.mjs';
@@ -192,6 +207,10 @@ export function plan(files, tests = suite, read = name => readFileSync('tests/' 
     for (const [, ref] of source.matchAll(/['"\x60]((?:\.\.?\/|src\/|public\/|scripts\/|data\/|tests\/)[^'"\x60\n$]+)['"\x60]/g)) {
       const f = ref.startsWith('.') ? posix.join('tests', ref) : ref;
       const match = changes.has(f) ? f : changes.has('public/' + f) ? 'public/' + f : null;
+      // north-map imports standalone checks for full runs. Editing one of
+      // those checks should run it alone, unless it was removed or renamed.
+      if (name === 'north-map.mjs' && match?.startsWith('tests/') &&
+          imports[name].includes(match.slice(6)) && available.has(match.slice(6))) continue;
       if (match && !shared.has(match)) { add(name, match); break; }
     }
   }
