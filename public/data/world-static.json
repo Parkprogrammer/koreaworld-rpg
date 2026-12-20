@@ -33472,23 +33472,88 @@
       "id": "iksan-mireuksa-pagoda",
       "name": "익산 미륵사지 석탑",
       "gu": "전북 익산시",
-      "lat": 36.01194,
-      "lon": 127.03103,
+      "lat": 36.01240192,
+      "lon": 127.030571011,
       "h": 14.5,
-      "exclusionRadius": 18,
+      "exclusionRadius": 16,
       "kr": 1,
-      "est": 1
+      "est": 1,
+      "exclusionOutline": [
+        [
+          -5.6472,
+          -10.4512
+        ],
+        [
+          10.4512,
+          -5.6472
+        ],
+        [
+          5.6472,
+          10.4512
+        ],
+        [
+          -10.4512,
+          5.6472
+        ]
+      ]
+    },
+    {
+      "id": "iksan-mireuksa-east-pagoda",
+      "name": "익산 미륵사지 동원 구층석탑",
+      "gu": "전북 익산시",
+      "lat": 36.012084209,
+      "lon": 127.031789315,
+      "h": 27.8,
+      "exclusionRadius": 16,
+      "kr": 1,
+      "est": 1,
+      "exclusionOutline": [
+        [
+          -5.6472,
+          -10.4512
+        ],
+        [
+          10.4512,
+          -5.6472
+        ],
+        [
+          5.6472,
+          10.4512
+        ],
+        [
+          -10.4512,
+          5.6472
+        ]
+      ]
     },
     {
       "id": "gongju-gongsanseong-geumseoru",
       "name": "공주 공산성 금서루",
       "gu": "충남 공주시",
-      "lat": 36.46282,
-      "lon": 127.12572,
-      "h": 12.5,
-      "exclusionRadius": 18,
+      "lat": 36.462830816,
+      "lon": 127.125725667,
+      "h": 12.92,
+      "exclusionRadius": 21,
       "kr": 1,
-      "est": 1
+      "est": 1,
+      "exclusionOutline": [
+        [
+          9.359,
+          -17.0602
+        ],
+        [
+          -1.296,
+          19.4155
+        ],
+        [
+          -9.359,
+          17.0602
+        ],
+        [
+          1.296,
+          -19.4155
+        ]
+      ]
     },
     {
       "id": "yeongju-buseoksa-muryangsujeon",
@@ -43917,8 +43982,8 @@
     "jeju-gwandeokjeong": 11,
     "gyeongju-bunhwangsa-pagoda": 62.02,
     "gyeongju-donggung-wolji": 55.17,
-    "iksan-mireuksa-pagoda": 38,
-    "gongju-gongsanseong-geumseoru": 54,
+    "iksan-mireuksa-pagoda": 51.27,
+    "gongju-gongsanseong-geumseoru": 63.09,
     "yeongju-buseoksa-muryangsujeon": 493.38,
     "hapcheon-haeinsa-janggyeong": 653.37,
     "gangneung-ojukheon": 14,
@@ -44805,7 +44870,8 @@
     "gangjin-muwisa-geungnakbojeon": 157.23,
     "suwon-worldcup-stadium": 67.04,
     "gwangju-worldcup-stadium": 52.46,
-    "bulguksa-court": 246.18
+    "bulguksa-court": 246.18,
+    "iksan-mireuksa-east-pagoda": 49
   },
   "jumpSpots": [
     [

@@ -233,7 +233,7 @@ export async function buildSansaHall(id){
   return writeTemple({b,id,uv,labels,F,small});
 }
 
-export async function writeTemple({b,id,uv,labels,F,small=false,flowerUV=[]}){
+export async function writeTemple({b,id,uv,labels,F,small=false,flowerUV=[],baseLight=()=>.29}){
   const outPath='public/models/heroes/'+id+'.glb';
   const stats=await exportHeritageGlb(b,{prefix:id,outPath});
   const io=new NodeIO(),doc=await io.read(outPath);
@@ -253,7 +253,7 @@ export async function writeTemple({b,id,uv,labels,F,small=false,flowerUV=[]}){
     const [r,g]=body.getAttribute('COLOR_0').getElement(i,[]);
     const altar=small ? z<0&&Math.abs(x)<1 : flowerUV.length>0&&x<-5&&x>-7.9&&Math.abs(z)<2.2;
     let gain=.34+.56*Math.exp(-Math.abs(x)/3);
-    if(y<F) gain=.29;
+    if(y<F) gain=baseLight(x,y,z);
     else if(z<-14) gain=.56;
     else if(altar) gain=small ? .99 : 1.17;
     wash.setElement(i,[Math.min(.99,Math.max(.006,gain*wash.getElement(i,[])[0])),r>g*2&&!altar?.75:.25]);
