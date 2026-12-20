@@ -66,18 +66,18 @@ for (const bad of [null, { ...table, order: undefined }, { ...table, n: '2' }, {
 }
 
 const data = read('data/roads/seoul-bus-lanes-oa22396.bin');
-const { mapRoads: roads, origin, mapOW } = JSON.parse(read('public/chunks/manifest.json'));
+const { mapRoads: roads, origin, mapOW, mapW } = JSON.parse(read('public/chunks/manifest.json'));
 const stored = JSON.parse(read('public/data/bus-lane-roads.json'));
-assert.ok(matchingBusLanes(roads, stored, mapOW) === stored.v);
+assert.ok(matchingBusLanes(roads, stored, mapOW, mapW) === stored.v);
 // lazy-entry appends unindexed tunnel roads and traffic connections.
 const extras = JSON.parse(read('public/data/tunnel-roads.json')).concat(
   ...['road-links', 'side-roads', 'turn-links'].map(id => JSON.parse(read('public/data/' + id + '.json')).roads));
 const extended = roads.concat(extras), extendedOW = mapOW + '0'.repeat(extras.length);
 assert.ok(extended.length > roads.length);
-assert.equal(matchingBusLanes(extended, stored, extendedOW), stored.v);
-assert.equal(matchingBusLanes(extended, stored, extendedOW)[roads.length], undefined);
-assert.equal(matchingBusLanes(roads.slice(1), stored, mapOW.slice(1)), null);
-assert.equal(matchingBusLanes([extras[0], ...extended], stored, '0' + extendedOW), null);
+assert.equal(matchingBusLanes(extended, stored, extendedOW, mapW), stored.v);
+assert.equal(matchingBusLanes(extended, stored, extendedOW, mapW)[roads.length], undefined);
+assert.equal(matchingBusLanes(roads.slice(1), stored, mapOW.slice(1), mapW), null);
+assert.equal(matchingBusLanes([extras[0], ...extended], stored, '0' + extendedOW, mapW), null);
 // Regional indices start at zero again. A multi-lane road by Janganmun
 // can share its index with a Seoul median bus lane. Check both load orders.
 const packs = readPacks(fileURLToPath(new URL('../public/korea/', import.meta.url)), [0, 1]);
@@ -87,7 +87,7 @@ const ways = (await nodeRoads(local)).filter(r => r.c <= 4)
 const fetch0 = globalThis.fetch;
 try {
   globalThis.fetch = async () => ({ ok: true, json: async () => stored });
-  const auto = createAutopilot({ busLanes: data => matchingBusLanes(extended, data, extendedOW) });
+  const auto = createAutopilot({ busLanes: data => matchingBusLanes(extended, data, extendedOW, mapW) });
   await new Promise(setImmediate);
   let twin;
   for (const batch of [ways, ways.toReversed()]) {
@@ -104,7 +104,8 @@ try {
 
 const sample = spread(roads, 128);
 const directions = spread([...mapOW], 128).join('');
-const baseline = busLaneRoads(sample, data, directions).v;
+const widths = spread(roads.map((_, i) => mapW[i]), 128);
+const baseline = busLaneRoads(sample, data, directions, widths).v;
 if (!sampled) assert.ok(baseline === stored.v, 'rebuild the bus lane table');
 function subdivide(r, t) {
   const out = r.slice(0, 4);
@@ -121,11 +122,11 @@ const reverse = r => {
 };
 // Reversing geometry and its one-way bit together preserves physical travel.
 const reversed = directions.replace(/[12]/g, d => d === '1' ? '2' : '1');
-const undirected = busLaneRoads(sample, data).v;
+const undirected = busLaneRoads(sample, data, undefined, widths).v;
 for (const transform of [reverse, r => subdivide(r, .1), r => subdivide(r, .5)]) {
   const transformed = sample.map(transform);
-  assert.ok(busLaneRoads(transformed, data).v === undirected);
-  assert.ok(busLaneRoads(transformed, data, transform === reverse ? reversed : directions).v === baseline);
+  assert.ok(busLaneRoads(transformed, data, undefined, widths).v === undirected);
+  assert.ok(busLaneRoads(transformed, data, transform === reverse ? reversed : directions, widths).v === baseline);
 }
 for (let i = 0; i < sample.length; i++) {
   if (undirected[i] === baseline[i]) continue;
@@ -149,6 +150,37 @@ const mixed = busLaneCoverage([{ code: 6, pts: [0, -4, 45, -4] }, { code: 6, pts
 assert.equal(mixed([0, 0, 100, 0], 5, 0, 1).curb, 97);
 assert.ok(measure([0, -1.5, 100, -1.5], 5, 0, 1).curb > 0);
 assert.equal(measure([0, -1.49, 100, -1.49], 5, 0, 1).curb, 0);
+
+// Jongno eastbound. The road class suggests 18 m. Both near chunks
+// carry the same 7.5 m one-way ribbon. The median survey is farther
+// left and covers less than 40% at the actual carriageway width.
+{
+  const i = roads.findIndex(r => r[2] === 1771 && r[3] === -465 && r.at(-2) === 2113 && r.at(-1) === -490);
+  assert.equal(mapOW[i], '1');
+  assert.equal(mapW[i], 7.5);
+  assert.equal(busLaneRoads([roads[i]], data, mapOW[i]).v, '1');
+  assert.equal(busLaneRoads([roads[i]], data, mapOW[i], [mapW[i]]).v, '0');
+  assert.equal(stored.v[i], '0');
+  assert.equal(matchingBusLanes(roads, stored, mapOW, { ...mapW, [i]: 7.6 }), null);
+}
+
+// At these two partial medians a class-wide match reaches the
+// carriageway itself. A width override must not erase that evidence.
+{
+  const coverage = busLaneCoverage(decodeBusLanes(data));
+  for (const [x,z] of [[-310,758],[-5621,7761]]) {
+    const i = roads.findIndex((r,j) => r[2] === x && r[3] === z && mapOW[j] === '1');
+    const road = roads[i], width = mapW[i];
+    const { median, total } = coverage(road, width / 2 + 4, 2);
+    assert.ok(!enoughLane(median, total, .4));
+    assert.ok(coverage(road, width / 2, 2).median > 0);
+    assert.ok(busLaneRoads([road], data, mapOW[i], [width]).v[0] & 1);
+    assert.ok(stored.v[i] & 1);
+  }
+  // Direct contact alone does not qualify a short stripe.
+  const short = Uint8Array.of(3, 2, 0, 0, 40, 0);
+  assert.equal(busLaneRoads([[1,18,0,0,100,0]], short, '1', [7.5]).v, '0');
+}
 
 // Both westbound links matched only the left side, one via an end disc.
 for (const [x, z] of [[-4263, 9123], [13331, 3274]]) {
