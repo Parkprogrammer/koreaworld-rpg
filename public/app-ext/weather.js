@@ -36,6 +36,15 @@ export const TEMP_ST = [
   ['jeju', 33.51, 126.53, [6.1, 6.8, 9.8, 14.2, 18.3, 21.7, 26.2, 27.2, 23.3, 18.6, 13.3, 8.3], [8.6, 9.9, 13.3, 18.0, 22.1, 24.9, 29.3, 30.1, 26.1, 21.6, 16.4, 11.0], [3.7, 4.0, 6.6, 10.8, 15.0, 19.1, 23.7, 24.8, 20.9, 15.7, 10.4, 5.6]],
   ['chuncheon', 37.90, 127.74, [-4.1, -1.0, 5.0, 11.7, 17.6, 22.2, 24.9, 25.0, 19.8, 12.7, 5.3, -2.0], [1.9, 5.4, 11.6, 18.9, 24.3, 28.1, 29.3, 29.9, 25.6, 19.6, 11.2, 3.5], [-9.3, -6.7, -1.1, 4.7, 11.3, 17.0, 21.3, 21.3, 15.3, 7.5, .4, -6.6]],
   ['daejeon', 36.37, 127.37, [-1.0, 1.4, 6.6, 13.0, 18.5, 22.7, 25.5, 26.0, 21.2, 14.6, 7.7, 1.0], [4.1, 7.0, 12.7, 19.4, 24.5, 27.9, 29.6, 30.3, 26.3, 20.8, 13.5, 6.2], [-5.5, -3.6, 1.1, 6.9, 12.8, 18.1, 22.2, 22.5, 17.0, 9.4, 2.8, -3.4]],
+  // 내륙, 남해안 관측소 일곱(1991~2020 평년, 기상청; 영문 위키 기후표 2026-12 확인): 대전, 대구, 광주만 있으면 충북 북부, 전북, 경북 북부 내륙, 강원 영서 남부,
+  //   전남 서해안, 동해안 남부, 경남 서부가 먼 관측소 값으로 섞였다(안동 1월 -1.8도가 대구 1.1과 대전 -1.0 사이로 나옴)
+  ['cheongju', 36.64, 127.44, [-1.5, 1.0, 6.5, 13.0, 18.7, 23.0, 25.8, 26.2, 21.3, 14.6, 7.5, .6], [3.4, 6.4, 12.5, 19.6, 24.8, 28.2, 30.0, 30.6, 26.4, 20.7, 13.0, 5.4], [-5.8, -3.8, 1.0, 7.0, 13.1, 18.4, 22.4, 22.6, 17.0, 9.4, 2.6, -3.7]],
+  ['jeonju', 35.84, 127.12, [0.0, 2.0, 6.8, 12.9, 18.5, 22.8, 26.2, 26.5, 21.9, 15.4, 8.8, 2.2], [4.8, 7.5, 13.0, 19.7, 25.0, 28.4, 30.6, 31.3, 27.4, 21.7, 14.4, 7.1], [-4.3, -2.8, 1.4, 6.9, 12.7, 18.2, 22.7, 22.9, 17.4, 10.1, 3.9, -2.1]],
+  ['andong', 36.57, 128.71, [-1.8, .8, 6.0, 12.4, 17.8, 21.9, 24.8, 25.1, 20.0, 13.5, 6.4, -.1], [4.0, 7.0, 12.6, 19.5, 24.7, 27.9, 29.5, 30.1, 25.8, 20.5, 13.0, 5.9], [-7.2, -5.1, -.2, 5.5, 11.2, 16.5, 21.0, 21.2, 15.5, 8.0, 1.0, -5.3]],
+  ['pohang', 36.03, 129.38, [2.2, 4.3, 8.6, 14.1, 18.6, 21.8, 25.4, 26.0, 21.9, 16.9, 10.6, 4.3], [6.7, 9.0, 13.3, 19.1, 23.5, 25.8, 29.0, 29.5, 25.5, 21.4, 15.4, 8.9], [-1.5, .2, 4.2, 9.6, 14.4, 18.6, 22.5, 23.3, 18.9, 13.1, 6.6, .5]],
+  ['mokpo', 34.82, 126.38, [1.8, 3.0, 6.9, 12.4, 17.5, 21.6, 25.1, 26.3, 22.3, 16.6, 10.4, 4.2], [5.8, 7.6, 11.9, 17.5, 22.3, 25.7, 28.4, 30.0, 26.5, 21.5, 14.9, 8.3], [-1.3, -.6, 2.9, 8.2, 13.5, 18.5, 22.7, 23.5, 19.0, 12.7, 6.6, .7]],
+  ['wonju', 37.34, 127.95, [-3.1, -.3, 5.5, 12.2, 17.9, 22.4, 25.1, 25.3, 20.2, 13.3, 6.0, -1.1], [2.4, 5.6, 11.8, 19.1, 24.4, 28.1, 29.7, 30.3, 25.9, 20.0, 12.0, 4.3], [-8.0, -5.6, -.3, 5.7, 11.8, 17.3, 21.4, 21.5, 15.5, 7.8, 1.0, -5.7]],
+  ['jinju', 35.16, 128.04, [.3, 2.6, 7.3, 12.9, 18.0, 21.8, 25.3, 25.9, 21.4, 15.0, 8.2, 2.1], [7.2, 9.6, 14.2, 19.9, 24.6, 27.4, 29.6, 30.6, 26.9, 22.3, 15.6, 9.2], [-5.5, -3.7, .6, 6.0, 11.6, 17.2, 21.9, 22.2, 16.7, 8.9, 2.0, -3.8]],
 ];
 // 봄 황사 평년 날수(1991~2020, 대전 관측 기준 충남권: 3월 2.1, 4월 2.4, 5월 1.4일, 기상청 대전지방기상청 2026 봄철 전망). 다른 달과
 //   다른 지역도 이 표(추정). 황사 날은 비가 오지 않는 동안 하루 종일 누런 박무(haze, 날짜 해시라 전국 같은 날)
@@ -172,7 +181,7 @@ export const SUN_ST = [
 ];
 export function sunPct(m, lat, lon) {
   if (!Number.isFinite(lat) || !Number.isFinite(lon)) return SUN_PCT[m];
-  let w = 0, v = 0; for (const [la, lo, S] of SUN_ST) { const q = 1 / ((lat - la) ** 2 + ((lon - lo) * .82) ** 2 + .05); w += q; v += q * S[m]; } return v / w;
+  let w = 0, v = 0; for (const [la, lo, S] of SUN_ST) { const q = 1 / ((lat - la) ** 2 + ((lon - lo) * .82) ** 2 + .02); w += q; v += q * S[m]; } return v / w;
 }
 export function climSky(t = Date.now(), lat = NaN, lon = NaN) { const k = new Date(t + 9 * 36e5), u = (h => { h = Math.imul(h ^ (h >>> 16), 0x85ebca6b); h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35); return (h ^ (h >>> 16)) >>> 0; })(fnv('sky' + k.toISOString().slice(0, 10))) / 4294967296; return Math.round(Math.max(0, Math.min(100, 100 - sunPct(k.getUTCMonth(), lat, lon) + (u - .5) * 80 + WINTER_SKY * winterZ(t)))); }
 // 평년 날씨 맑은 날, 흐린 날의 일교차(배율, 추정): 구름이 낮 볕과 밤 복사 냉각을 함께 막아 흐린 날은 일교차가 줄고 맑은 날은 커짐(Dai, Trenberth, Karl 1999
@@ -249,13 +258,13 @@ export const RH_ST = [
 ];
 export function rhMean(m, lat, lon) {
   if (!Number.isFinite(lat) || !Number.isFinite(lon)) return RH_MONTH[m];
-  let w = 0, v = 0; for (const [la, lo, R] of RH_ST) { const q = 1 / ((lat - la) ** 2 + ((lon - lo) * .82) ** 2 + .05); w += q; v += q * R[m]; } return v / w;
+  let w = 0, v = 0; for (const [la, lo, R] of RH_ST) { const q = 1 / ((lat - la) ** 2 + ((lon - lo) * .82) ** 2 + .02); w += q; v += q * R[m]; } return v / w;
 }
 const RH_N = RH_ST.map(([la, lo, R]) => [la, lo, monthNodes(R)]), RH_MONTH_N = monthNodes(RH_MONTH);
 // 그 날짜의 평년 습도(매끄럽게 이은 값, 달 평균은 rhMean과 같음)
 function rhDay(t, lat, lon) {
   if (!Number.isFinite(lat) || !Number.isFinite(lon)) return monthAt(RH_MONTH_N, t);
-  let w = 0, v = 0; for (const [la, lo, R] of RH_N) { const q = 1 / ((lat - la) ** 2 + ((lon - lo) * .82) ** 2 + .05); w += q; v += q * monthAt(R, t); } return v / w;
+  let w = 0, v = 0; for (const [la, lo, R] of RH_N) { const q = 1 / ((lat - la) ** 2 + ((lon - lo) * .82) ** 2 + .02); w += q; v += q * monthAt(R, t); } return v / w;
 }
 export function climRH(t = Date.now(), h = null, wet = false, lat = NaN, lon = NaN) {
   const k = new Date(t + 9 * 36e5); if (!(h >= 0)) h = k.getUTCHours() + k.getUTCMinutes() / 60;
@@ -339,7 +348,8 @@ function liveTempAt(raw, gh = globalThis.__game?.clockH?.(), now = Date.now()) {
 const windChill = (t, ms) => { if (!Number.isFinite(t) || !Number.isFinite(ms)) return t; const v = ms * 3.6; if (t > 10 || v < 4.8) return t; const p = v ** .16; return Math.min(t, 13.12 + .6215 * t - 11.37 * p + .3965 * p * t); };
 // 위도만 본 서울 모형의 월평균(그 달 가운데 날)
 const latMean = (m, lat) => { const dL = Math.max(-2, Math.min(5, 37.5665 - lat)); return SEOUL_NORMAL_C[m] + dL * (1 + .8 * Math.cos(m / 12 * 2 * Math.PI)); };
-// 관측소마다 위도 모형과의 차(동해안 겨울 푄과 바다, 대구 분지 여름 더위, 대전 내륙 겨울 추위)와 하루 폭의 반. 경도를 주면 거리 제곱 역수로 섞음(추정)
+// 관측소마다 위도 모형과의 차(동해안 겨울 푄과 바다, 대구 분지 여름 더위, 대전 내륙 겨울 추위)와 하루 폭의 반. 경도를 주면 거리 제곱 역수로 섞음(추정;
+//   관측소가 열넷이 된 뒤 바닥 값을 .05에서 .02로: 관측소 자리에서 제 평년이 0.6도 안으로 나오게)
 // 평년 기온도 monthNodes로 이음(곧게 이으면 꼭대기 달 평균이 0.3~0.5도 덜 나와 여름 밤 최저가 낮고 열대야가 모자랐음)
 const mp = monthNodes;
 const ST_ANOM = TEMP_ST.map(([, la, lo, mean, hi, lo2]) => [la, lo, mp(mean.map((v, m) => v - latMean(m, la))), mp(hi.map((v, m) => (v - lo2[m]) / 2)), mp(hi.map((v, m) => (v + lo2[m]) / 2 - mean[m]))]);
@@ -347,7 +357,7 @@ const SN_NODE = mp(SEOUL_NORMAL_C), AMP_NODE = mp(SEOUL_AMP_C), MID_NODE = mp(SE
 ST_ANOM.push([37.57, 126.97, SEOUL_NORMAL_C.map(() => 0), AMP_NODE, MID_NODE]);
 function stMix(lat, lon, m) {
   let w = 0, an = 0, am = 0, aq = 0;
-  for (const [la, lo, A, P, Q] of ST_ANOM) { const q = 1 / ((lat - la) ** 2 + ((lon - lo) * .82) ** 2 + .05); w += q; an += q * A[m]; am += q * P[m]; aq += q * Q[m]; }
+  for (const [la, lo, A, P, Q] of ST_ANOM) { const q = 1 / ((lat - la) ** 2 + ((lon - lo) * .82) ** 2 + .02); w += q; an += q * A[m]; am += q * P[m]; aq += q * Q[m]; }
   return [an / w, am / w, aq / w];
 }
 // 높이: 관측소(대개 해발 수십 m)보다 높은 자리는 1 km에 6.5도 낮게(표준 기온 감률, 실제 그날 감률은 다름, 추정). 3 km에서 멈춤
