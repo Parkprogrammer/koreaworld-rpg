@@ -38,7 +38,7 @@ import { dialectFor } from './dialect.js';
 import { createRegionalCitizens } from './regional-citizen.js';
 import { lookFor, stepGuest } from './citizen-avatar.js';
 import { loadNamed, makeNamed, saveNamedLook } from './named-citizen.js';
-import { varyDay, restWorks } from './work-day.js';
+import { varyDay, restWorks, dayPlan } from './work-day.js';
 import { sunPhase } from '../lib/sun-times.js';
 export { lookFor };
 
@@ -2197,15 +2197,17 @@ export function createNpcManager(
     }
   }
   // 쉬는 날(토, 일, 공휴일, 대체공휴일)에는 굽힌 휴일 계획(routines.json plansRest)을 쓴다. 날이 바뀌면 다시 고른다 (__game.weekday로 고정 가능)
-  let restOn = null, snOn = false, restT = 0;
+  let restOn = null, snOn = false, restT = 0, dayK = null;
   function restSync(force) {
     // 수능일(평일): 직장인 아침이 한 시간 늦다 (suneung-plan.js, 추정)
     const wd = weekday(), on = wd === 0 || wd === 6, sn = !on && suneungNow();
-    if (!force && on === restOn && sn === snOn) return;
-    restOn = on; snOn = sn;
+    // 그날의 일과(work-day.js dayPlan): 한국 날짜가 바뀌면 다시 고른다. 요일을 고정한 점검(__game.weekday)에서는 날짜로 가르지 않는다
+    const dk = Number.isInteger(globalThis.__game?.weekday) ? null : new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10);
+    if (!force && on === restOn && sn === snOn && dk === dayK) return;
+    restOn = on; snOn = sn; dayK = dk;
     const body = ux?.life?.n;
     const residents = body?.uuid.startsWith('national:') ? [...citizens, body] : citizens;
-    for (const c of residents) if (c.planW) c.plan = on && !restWorks(c) ? c.planR || c.planW : sn ? (c.planS ||= suneungPlan(c.planW)) : c.planW;
+    for (const c of residents) if (c.planW) { c.plan = on && !restWorks(c) ? c.planR || c.planW : sn ? (c.planS ||= suneungPlan(c.planW)) : c.planW; if (on && c.plan === c.planR) c.plan = dayPlan(c.plan, c, dk); }
   }
   function directions(px,pz,d,target = ride) {
     const heading = round(((atan2(target.x - px, pz - target.z) * 57.3 + 360) % 360) / 45) & 7;

@@ -26,6 +26,17 @@ const MEAL = /^(?:lunch_local|dinner_local|breakfast_local)$/;
 
 // 붙은 집 쉬기 행 합치기, 길이 0 행 빼기
 const tidy = out => { const res = []; for (const r of out) { if (r[1] - r[0] < .01) continue; const p = res.at(-1); if (p && p[2] === r[2] && p[3] === r[3] && p[6] === r[6] && p[2] === 'home_rest') { p[1] = r[1]; continue; } res.push(r); } return res; };
+// 날마다 달라지는 일과의 첫걸음: 쉬는 날 산행은 그날의 일부만 간다.
+//   구운 일과는 사람마다 평일, 쉬는 날 두 장뿐이라 쉬는 날 산행이 있는 사람은 쉬는 날마다 산에 갔다 (한 달에 8 ~ 9번).
+//   산림청 2021년 등산 등 숲길 체험 국민의식 실태조사(보도 수치)에서 가장 흔한 빈도는 한 달에 한두 번(19.5%)이다.
+//   HIKE_DAY: 쉬는 날 하루에 산에 가는 몫. 한 달 쉬는 날 약 9일 가운데 2일 (추정).
+export const HIKE_DAY = .22;
+/** 그날의 일과. dayKey(한국 날짜 문자열)가 없으면(요일을 고정한 점검 등) 그대로 돌려준다. 바뀌지 않는 날은 같은 배열을 돌려준다 */
+export function dayPlan(plan, n, dayKey) {
+  if (!Array.isArray(plan) || dayKey == null || !plan.some(r => r[2] === 'hike')) return plan;
+  if (u01(String(n?.uuid ?? n?.name ?? ''), 'hikeday:' + dayKey) < HIKE_DAY) return plan;
+  return tidy(plan.map(r => r[2] === 'hike' ? [r[0], r[1], 'home_rest', 'home', 1, 1, 'home_rest'] : [...r])); // 산에 가지 않는 날은 그 시간에 집에 있다
+}
 // 출근 시각(시) 고르기. 밤 근무는 -1 (아래에서 따로 만든다)
 export function startOf(n) {
   const id = String(n?.uuid || n?.displayName || ''), k = jobKind(n?.occupation), a = u01(id, 'a'), b = u01(id, 'b');
