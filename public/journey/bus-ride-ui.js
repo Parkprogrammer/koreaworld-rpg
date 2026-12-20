@@ -63,6 +63,8 @@ export function ridePanel(G, toast) {
     }
     @media(max-height:540px){#journey-bus{bottom:clamp(12px,100dvh - 306px,220px)}}
     @media(max-height:420px){#journey-bus{left:30%;top:26%;bottom:auto;font-size:12px;line-height:1.3;padding:6px 10px}}
+    body.mb-port #journey-bus.route-line {top:auto; bottom:clamp(164px,36dvh,340px); left:var(--edge-x,12px)}
+    body.mb-land #journey-bus.route-line {left:calc(var(--edge-x,12px) + 30vw + 6px); max-width:calc(70vw - 186px); top:calc(var(--edge-y,12px) + 48px); bottom:auto}
   `;
   D.head?.appendChild?.(bcss); D.body?.appendChild?.(busBox);
   let busView, busSeat, drop, picks = 0;
@@ -127,9 +129,9 @@ export function ridePanel(G, toast) {
         busView = busSeat = drop = null; picks = 0; busBox.classList.remove('on'); busBox.innerHTML = '';
       }
       // Release seat shortcuts before switching to the passive route line.
-      if (rd && !hidden) { lineOn = 1; rideLine(rd, traffic); return null; }
+      if (rd && !hidden) { if (!lineOn) busBox.classList.add('route-line'); lineOn = 1; rideLine(rd, traffic); return null; }
     }
-    if (lineOn) { lineOn = 0; lineHtml = ''; busBox.classList.remove('on'); busBox.innerHTML = ''; }
+    if (lineOn) { busBox.classList.remove('route-line'); lineOn = 0; lineHtml = ''; busBox.classList.remove('on'); busBox.innerHTML = ''; }
     if (!ride || hidden) return null;
     if (!busView) {
       (globalThis.__keyClaims ||= new Set()).add(seatClaim);
