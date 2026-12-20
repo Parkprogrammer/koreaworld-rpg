@@ -25,9 +25,11 @@ export function incomeTax(g) {
 /** 세전 월급(원) -> { net, ins, tax } 원. net은 10원 단위 버림 */
 // 국민연금은 18세 이상 60세 미만만 가입(국민연금법 8조). age를 주지 않으면 낸다고 봄
 export const npPays = age => age == null || !Number.isFinite(+age) || (+age >= 18 && +age < 60);
-export function takeHome(gross, t = Date.now(), age) {
-  const g = Math.max(0, +gross || 0), r = ratesAt(t);
-  const [, lo, cap] = npBaseAt(t), ins = (g > 0 && npPays(age) ? Math.min(Math.max(g, lo), cap) : 0) * r.np + g * (r.hi + r.ltc + r.ei), tax = incomeTax(g) * 1.1;
+// self: 자영업자(지역가입자). 국민연금(지역가입자는 9.5 % 모두 본인), 건강보험과 장기요양(지역 소득월액 보험료도 같은 요율을 혼자)은
+//   근로자 몫의 두 배, 고용보험은 임의가입이라 0(가입률이 낮아 뺌). 소득세는 5월 종합소득세 대신 같은 간이세액으로 다달이 어림(단순화, 추정)
+export function takeHome(gross, t = Date.now(), age, self = false) {
+  const g = Math.max(0, +gross || 0), r = ratesAt(t), k = self ? 2 : 1;
+  const [, lo, cap] = npBaseAt(t), ins = (g > 0 && npPays(age) ? Math.min(Math.max(g, lo), cap) : 0) * r.np * k + g * ((r.hi + r.ltc) * k + (self ? 0 : r.ei)), tax = incomeTax(g) * 1.1;
   return { net: Math.floor(Math.max(0, g - ins - tax) / 10) * 10, ins: Math.round(ins), tax: Math.round(tax) };
 }
 export const netPay = (gross, t, age) => takeHome(gross, t, age).net;

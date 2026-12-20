@@ -180,7 +180,7 @@ export function shareOf(n, fam = familyOf(n), net) {
 }
 /** 한 달 돈의 흐름(원, 모형 추정): 실수령, 이 몸이 쓰는 생활비(지역 물가, 계절 광열비 반영), 저축. 배우자 벌이(sp)도 함께 */
 export function monthOf(n, now = null) {
-  const job = earns(n), gross = payOf(n) * 1e4, pc = job ? takeHome(gross, now ?? Date.now(), n.age) : null, net = pc ? pc.net : gross;
+  const job = earns(n), gross = payOf(n) * 1e4, pc = job ? takeHome(gross, now ?? Date.now(), n.age, SELF.test(n.occupation || '')) : null /* 자영업자는 지역가입자 보험료 */, net = pc ? pc.net : gross;
   const fam = familyOf(n), sp = spouseOf(n, fam);
   const reg = detectRegion(placeOf(n));
   const month = now != null ? kd(now).m + 1 : 0;
