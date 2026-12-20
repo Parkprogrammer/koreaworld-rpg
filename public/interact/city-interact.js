@@ -226,6 +226,24 @@ export async function createCityInteract(g) {
       if (d < R && d > R - 9) out.push({ kind: 'cross', x, z, d: 6 + (R - d) * 0.1, r: R, L, icon: '🚦', label: T.cross, low: 1 });
     }
   };
+  // 전기차를 몰고 충전소(traffic-ext/fuel-stations.js 지방 OSM 충전 칸) 12 m 안: 급속충전(J.evCharge, 배터리는 app-ext/fleet.js BATT)
+  const evNear = (x, z, out) => {
+    const c = st.car, E = J.evCharge; if (!E || !c?.ev) return;
+    const b = globalThis.__game?.fuelStationsOsm?.evNear?.(x, z, 12); if (!b) return;
+    const { kW, p } = b.bays >= 3 ? E.fast : E.std;
+    out.push({ kind: 'ev', x: b.x, z: b.z, d: b.d, r: 12, icon: '🔌', name: T.evName, label: fmt(T.evAt, { kw: kW }), run: () => evCharge(kW, p) });
+  };
+  const evCharge = (kW, p, fast = 0.8) => {
+    const c = st.car, cap = c?.cap ?? 80, b = Number.isFinite(c?.batt) ? c.batt : cap * fast, need = cap * fast - b, B = Math.round(fast * 100);
+    if (!c) return Promise.resolve(false);
+    if (need < 1) { g.toast(fmt(T.evFull, { b: B })); return Promise.resolve(false); }
+    const w = Math.round(need * p / 10) * 10;
+    return pay(w).then(ok => {
+      if (!ok) return false;
+      c.batt = b + need; try { localStorage.setItem('seoulworld-rpg.batt.v1', c.batt.toFixed(2)); } catch {}
+      g.toast(fmt(T.evDone, { k: need.toFixed(1), m: Math.max(1, Math.round(need / kW * 60)), kw: kW, p: p.toLocaleString(), b: B })); pop('🔌'); return true;
+    });
+  };
   // 높은 건물 벽 옆: 엘리베이터로 옥상 (5층 이상, 층고 3m로 셈)
   const liftNear = (x, z, out) => {
     const gy = st.pos.y;
@@ -274,7 +292,7 @@ export async function createCityInteract(g) {
         out.push({ kind: 'shop', sk: c.sk, name: c.name, cat: c.cat, x: c.x, z: c.z, inRoom: 1, d: 0, r: 1, icon: c.icon, label, paired });
       }
     }
-    else if (st.mode === 'drive' && !open && st.car) shopNear(st.car.pos.x, st.car.pos.z, out, 1);
+    else if (st.mode === 'drive' && !open && st.car) { shopNear(st.car.pos.x, st.car.pos.z, out, 1); evNear(st.car.pos.x, st.car.pos.z, out); }
     if (!inside && !st.home?.active && st.mode === 'walk' && !g.traffic()?.riding && !open && !seatAt) {
       for (const pr of providers) try { pr.near(p.x, p.z, out); } catch {}
       // 아무것도 없을 때만 길가 택시. 가장 싼 요금도 못 내거나 역 안내가 떠 있으면(같은 E 키) 띄우지 않는다
@@ -893,6 +911,7 @@ export async function createCityInteract(g) {
         const fp = fuelOf(J.fuelPrice, st.car.vid, regionSido(st.pos) ?? '서울', c.name ?? '').p, l = st.car.tank - st.car.fuel, w = Math.round(l * fp);
         rows.unshift([fmt(T.fuelFill, { l: l.toFixed(0) }), w, () => pay(w, fmt(T.paid, { i: c.icon, name: fmt(T.fuelFill, { l: l.toFixed(0) }), n: w.toLocaleString() })).then(ok => { if (ok) setTimeout(() => effect('fuel', c.icon, w), 1500); return ok; })]);
       }
+      if (k === 'fuel' && st.mode === 'drive' && st.car?.ev) rows.splice(0, rows.length, [T.evNoFuel, null, () => { g.toast(T.evNoFuel); return true; }]); // 전기차: 기름, 엔진오일 없음
       if (k === 'car') rows.push([T.carAsk, null, () => { g.toast(T.carTip); return true; }]); // 자동차관리법 정기검사(비사업용 승용 4년 뒤 2년마다, 지연 과태료 4만 원부터)
       if (k === 'cycle') rows.push([T.cycleAsk, null, () => { g.toast(T.cycleTip); return true; }]); // 도로교통법: 자전거 안전모(2018, 벌칙 없음), 개인형 이동장치 면허와 안전모(2021-05)
       if (k === 'mobile') rows.push([T.mobileAsk, null, () => { g.toast(T.mobileTip); return true; }]); // 단말기유통법 폐지(2025-07-22) 뒤 지원금과 선택약정 25 %
@@ -1319,7 +1338,7 @@ export async function createCityInteract(g) {
       return out.sort((a,b) => a.d-b.d);
     },
     get open() { return open || infoWin.classList.contains('on'); }, get current() { return cur; },
-    use, close, beforeBody, run: c => act[c.kind]?.(c), exitRoom: () => exit(), get inside() { return !!inside; }, room: () => inside && { name: inside.c.name, sk: inside.c.sk, counter: inside.cw }, people: () => inside?.people?.info(), peopleNear: (x, z) => { const o = []; inside?.people?.near(x, z, o); return o; },
+    use, close, beforeBody, run: c => (c.run || act[c.kind])?.(c), exitRoom: () => exit(), get inside() { return !!inside; }, room: () => inside && { name: inside.c.name, sk: inside.c.sk, counter: inside.cw }, people: () => inside?.people?.info(), peopleNear: (x, z) => { const o = []; inside?.people?.near(x, z, o); return o; },
     critic: async () => (await indoor()).critic(['.ci-prompt', '#ci-prompt', '#life-pill']), // run: 다른 모듈,테스트가 상호작용 하나를 바로 실행
     update(dt) {
       if (inside && st.mode !== 'walk') exit();
