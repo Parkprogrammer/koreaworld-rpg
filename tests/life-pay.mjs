@@ -120,6 +120,10 @@ console.log(`[PASS] life-pay: 6 h service shift ${shift.won.toLocaleString()} wo
       const late = workPay(cleaner, 2, [[22,24]], undefined, 8, replay);
       assert.equal(late.ot, holiday ? 0 : 2);
       assert.equal(late.won, replayRate * (holiday ? 5 : 4));
+      // The same instant must still respect the job's eligibility.
+      const owner = workPay({...cleaner, occupation: '도소매 가게 사장'}, 2, [[22,24]], undefined, 8, replay);
+      assert.deepEqual([owner.hol, owner.nh, owner.ot], [false, 0, 0]);
+      assert.equal(owner.won, Math.round(owner.rate * 2 / 10) * 10);
       assert.equal(workPay(cleaner, 2, [[22,24]], false, 0, replay).won, replayRate*3);
       const split = workPay(cleaner, 2, [[5.5,6.5],[21.5,22.5]], undefined, 0, replay);
       assert.equal(split.nh, 1);
