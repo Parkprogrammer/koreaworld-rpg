@@ -1344,9 +1344,10 @@ for(const p of heritage) {
     // Arrive from the square and reach all three paired doors. Check
     // both staircases in both directions, and the route to the annex.
     for(const x of [-3.42,0,3.42]){
-      await crossSite(p,nearby,[[x,54,-.104],[x,42,.16],[x,35.55,.86],[x,27.45,1.98]]);
+      await crossSite(p,nearby,[[x,54,0],[x,42,.16],[x,35.55,.86],[x,27.45,1.98]]);
     }
-    await crossSite(p,nearby,[[0,35.55,.86],[-38.2,35.55,.89],[-38.2,21.87,1.65]]);
+    await crossSite(p,nearby,[[0,35.55,.86],[-38.2,35.55,.92],[-38.2,21.87,1.65]]);
+    await crossSite(p,nearby,[[-48.22,35.55,1.19],[-43,35.55,1.05],[-38.2,35.55,.92]]);
   }
   if(p.key==='sunan'){
     const floor=await streetSampler(w,manifest,[world(p,-32,53),world(p,64,53)],local);

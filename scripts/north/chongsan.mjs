@@ -145,7 +145,7 @@ function annex(m) {
     m.box(0,.13,25.84,.38,5.31,5.45,stone);
     m.box(0,.72,13.2,1.58,.2,y,grey);
     m.tread(0,.72,13.2,1.58,y);
-    flight(m,0,1.48,12.22,5,.36,y,.91);
+    flight(m,0,1.48,12.22,5,.36,y,.92);
   });
   m.box(x,z,27.36,27.34,5.97,6.11,stone);
   m.box(x,z,28.18,27.98,6.11,6.47,chalk);
@@ -213,7 +213,7 @@ function yard(m){
   step(m,0,34.49,47.8,7.92,landing,0xbdb8ae);
   flight(m,0,38.45,18.14,4,.43,landing,.16);
   for(let i=0;i<5;i++){
-    const y=.16-i*.066;
+    const y=.16-i*.04;
     step(m,0,41.83+3.34*i,18.26,3.36,y,0xbeb9af);
   }
   // The flags continue over the unpaved gap in the path tile. Stay
@@ -223,8 +223,12 @@ function yard(m){
     step(m,x,61.96,w,10.24,y,0xbcb6ab);
   }
   // A separate flight serves the smaller building to the west.
-  step(m,-38.18,27.25,27.14,6.36,.91,0xbeb8af);
-  step(m,-36.44,34.49,25.18,8.08,.89,0xbeb8af);
+  // The paving climbs towards the west edge of the grass plot.
+  for(const [z,d,left,right] of [[27.25,6.36,-51.75,-24.61],[34.49,8.11,-49.03,-23.85]]){
+    for(const [x,u,y] of [[left,-45.2,1.19],[-45.2,-40.57,1.05],[-40.57,right,.92]]){
+      step(m,(x+u)/2,z,u-x,d,y,0xbeb8af);
+    }
+  }
   step(m,-24.37,27.45,2.45,6.2,.90,0xbeb8af);
 }
 // A small folded flag on the mast in the photograph. Keep one static
