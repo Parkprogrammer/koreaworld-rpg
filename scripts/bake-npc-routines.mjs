@@ -87,6 +87,33 @@ function workHours(n, r) {
 // rest=true: 쉬는 날(토, 일, 공휴일, 대체공휴일) 계획. 교대 근무(음식, 서비스, 판매, 운전 등)는 쉬는 날에도 같은 시각에 일하고,
 // 나머지는 출퇴근, 일 블록이 없고 늦게 일어나며 나들이, 모임, 산행 효용이 조금 오른다 (추정, 생활시간조사의 주말 여가 증가 경향을 단순화).
 // 평일 계획의 난수 순서는 그대로라 평일 결과는 바뀌지 않는다.
+// 산행을 가는 실제 산 (2026-12-20 44회차: 산행 15명 가운데 13명이 디자인플라자, 야구장, 온실 같은 자기 여가 장소에서 "등산"을 했다).
+//   자료: data/places/overture-peaks.json (scripts/fetch-overture-peaks.py, Overture Maps base land class peak = OpenStreetMap, ODbL).
+//   scripts/bake-npc-mountains.mjs 와 같은 규칙으로 줄인다: 높이 100 m 이상, 1.2 km 안에서는 가장 높은 봉우리만.
+//   집에서 HIKE_KM 안의 산 가운데 높고 가까운 곳(높이 / (거리 km + 1)^2, 사람마다 조금 다르게)을 고른다. 거리 기준과 점수식은 추정이다
+//   (등산 통행의 거리 분포 자료를 찾지 못함). 갈 만한 산이 없는 사람은 산행을 하지 않는다. 목적지는 봉우리 좌표다 (등산로, 들머리 자료 없음, 단순화).
+const HIKE_KM = 8;
+const PEAKS = (() => {
+  const f = 'data/places/overture-peaks.json'; if (!fs.existsSync(f)) return [];
+  const keep = [];
+  for (const r of JSON.parse(fs.readFileSync(f, 'utf8')).rows.filter(r => r[3] != null && r[3] >= 100).sort((a, b) => b[3] - a[3])) {
+    if (keep.some(k => Math.hypot((k[1] - r[1]) * 111e3, (k[2] - r[2]) * 88.4e3) < 1200)) continue;
+    keep.push(r);
+  }
+  return keep;
+})();
+const HOMES = fs.existsSync('data/places/npc-homes.json') ? JSON.parse(fs.readFileSync('data/places/npc-homes.json', 'utf8')).homes : {};
+const hikes = {};
+function mountainFor(n) {
+  const h = HOMES[n.uuid] || n.anchors?.home; if (!h) return null;
+  let best = null, bs = 0;
+  for (const m of PEAKS) {
+    const km = Math.hypot((m[1] - h.lat) * 111, (m[2] - h.lon) * 88.4); if (km > HIKE_KM) continue;
+    const sc = m[3] / (km + 1) ** 2 * (.75 + (hash(n.uuid + ':mt:' + m[0]) % 1000) / 2000);
+    if (sc > bs) { bs = sc; best = m; }
+  }
+  return best && { lat: best[1], lon: best[2], label: best[0] };
+}
 function bake(n, rest = false) {
   const r = rng(hash(n.uuid + (rest ? ':rest' : ':routine'))), t = text(n), age = n.age ?? 40, senior = age >= 65;
   const wake = (senior ? 5.5 + r() * 1 : age < 30 ? 7 + r() * 1.5 : 6.25 + r() * 1.25) + (rest && !senior ? .5 + r() : 0);
@@ -101,7 +128,7 @@ function bake(n, rest = false) {
   // 출근이 기상 직후면 그만큼 일찍 일어난다. 난수 순서는 그대로 둔다.
   const up = wk && wk[0] - com < wake + PREP && wk[0] - com > 3 ? wk[0] - com - PREP : wake;
   const upSlot = Math.ceil(up / STEP - 1e-9) * STEP; // 일과표에서 잠 행이 끝나는 칸 (15분 단위)
-  const like = { dog: P.dog.test(t), run: P.run.test(t), hike: P.hike.test(t), cafe: P.cafe.test(t), walk: P.walk.test(t), cook: P.cook.test(t), social: P.social.test(t) || senior };
+  const like = { dog: P.dog.test(t), run: P.run.test(t), hike: P.hike.test(t) && !!mountainFor(n), cafe: P.cafe.test(t), walk: P.walk.test(t), cook: P.cook.test(t), social: P.social.test(t) || senior };
   const club = !senior || hash(n.uuid + ':club' + (rest ? 'r' : '')) / 4294967296 < SENIOR_CLUB; // 이 날 모임에 나가는 사람인가 (65세 이상만 가림)
   const fixed = h => {
     if (h < up || h >= bed) return ['home_rest', 'sleep'];
@@ -178,7 +205,8 @@ function bake(n, rest = false) {
     // 집을 나설 때까지 자는 것으로 보았다 (평일 밤잠 8.6시간, 생활시간조사 2024는 7시간 45분). 저녁에 잠드는 쪽은 전처럼 합쳐 실행 쪽 bedHour가 정한다.
     if (last && last[2] === act && !(last[6] === 'sleep' && why !== 'sleep')) { last[1] = h + STEP; continue; }
     const A = ACT[act] || (act === 'work_focus' ? { an: 'work', sp: 1.2, in: 1 } : { an: 'shelter', sp: 1.3, in: 0 });
-    rows.push([h, h + STEP, act, rest && !wk && A.an === 'work' ? 'leisure' : A.an, A.sp, A.in, why === 'free' ? act : why]); // 쉬는 날 점심은 일터 근처가 아니라 나들이 곳
+    if (act === 'hike') hikes[n.uuid] ||= mountainFor(n);
+    rows.push([h, h + STEP, act, rest && !wk && A.an === 'work' ? 'leisure' : act === 'hike' && hikes[n.uuid] ? 'hike' : A.an, A.sp, A.in, why === 'free' ? act : why]); // 쉬는 날 점심은 일터 근처가 아니라 나들이 곳
   }
   return rows.map(x => [+x[0].toFixed(2), +x[1].toFixed(2), ...x.slice(2)]);
 }
@@ -222,6 +250,8 @@ fs.writeFileSync(OUT, JSON.stringify({
   // 쉬는 날(토, 일, 공휴일) 계획: 런타임이 lib/kr-holidays.js 달력으로 고른다
   plansRest,
   rel,
+  // 산행 행(장소 표시 'hike')의 목적지: 시민마다 고른 실제 산. 런타임이 anchors.hike로 넣는다
+  hikes,
   // 실제 주거 건물에 배정한 집 (scripts/bake-npc-homes.mjs, 추정 배정): 런타임에 anchors.home을 바꾼다
   homes: fs.existsSync('data/places/npc-homes.json') ? Object.fromEntries(Object.entries(JSON.parse(fs.readFileSync('data/places/npc-homes.json', 'utf8')).homes).map(([u, h]) => [u, { lat: h.lat, lon: h.lon, label: h.label }])) : undefined,
 }) + '\n');
