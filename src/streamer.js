@@ -1931,7 +1931,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     if (due && fast && !cmtNx) cmtNx = true;
     else { cmtNx = false; flushCommits(1.8); if (due && fast) return; }
     if (!due) return;
-    krMod?.north?.update(pos, loaded, collider, treeSeason, seasonTint);
+    krMod?.scenery(pos, loaded, collider, treeSeason, seasonTint, THREE, lodCfg === UI.lods.low);
     lUpT = now; const wu = ++upSer;
     if (fwdCam?.isCamera) { fwdCam.getWorldDirection(_cDir); fwd = _cDir; }
     if (zeroHitch && lCam) { zeroHitch.updateFrustum(lCam); zeroHitch.cullChunkDetails(loaded, lCam, 520, isFast()); }
