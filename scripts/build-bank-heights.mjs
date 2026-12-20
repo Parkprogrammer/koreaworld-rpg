@@ -104,7 +104,10 @@ for(const {tx,tz,y,diag,H,cover,centre} of tiles) {
     const c=value(x,z+1,H[k+105]),d=value(x+1,z+1,H[k+106]);
     const sum=raw ? a+d : b+c,extra=surface-sum;
     if(extra<=.004)continue;
-    if(extra*2<(raw?b+c:a+d)-sum) {
+    // The stream's centre vertex can be above both diagonals. Switching
+    // to the opposite one would still bury the road, sometimes even deeper.
+    const alternate=raw?b+c:a+d;
+    if(alternate<surface || extra*2<alternate-sum) {
       if(raw) {raise(x,z,a+extra/2);raise(x+1,z+1,d+extra/2);}
       else {raise(x+1,z,b+extra/2);raise(x,z+1,c+extra/2);}
     } else creases.push(raw?-k:k);
