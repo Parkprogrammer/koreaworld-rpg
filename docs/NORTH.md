@@ -234,6 +234,10 @@ In KP the game first loads silhouettes, collision boundaries and walking surface
 
 Each near vertex occupies 13 bytes. The encoder groups bytes by position and stores the difference from the preceding vertex before compression. The build decodes every file with the game function and compares all bytes with the original. The atlas uses `detailPlanes` for this format. The loader also reads older `detail` indexes.
 
+정류소 승객, 만수대분수공원의 일행, 옥류관 앞 교통보안원, 원산 산책로의 낚시꾼은 각 장소에 가까워져야 불러온다. 파일에는 삼각형을 이루는 정점 번호와 각 축의 밀리미터 좌표를 앞 값과의 차이로 저장한다. 게임이 원래 값을 한 번 복원하고 나면 같은 메모리에서 옷 색과 동작을 읽는다. 남한의 인물 파일과 분리돼 있다.
+
+The waiting passengers, wedding party, traffic officer and anglers load only near their respective stops, park, junction and sea walk. Each file stores differences between consecutive vertex indices and millimetre positions along each axis. The game reconstructs them once in the same buffer used for clothing and movement. These files are separate from South Korean character data.
+
 지도는 16km 구역을 묶어 전송한다. 지형 높이 차이는 부호가 다른 작은 값도 가깝게 모아 압축한다. 건물과 도로는 첫 꼭짓점과 다음 점까지의 차이를 저장한다. 사각 건물은 네 번째 모서리가 평행사변형에서 얼마나 벗어나는지도 기록한다. 내려받은 구역 안에서 500m 단위로 필요한 부분의 좌표만 복원한다. 지형 파일의 크기가 10% 넘게 줄지 않으면 기존 형식을 쓴다. 철길은 그대로 둔다.
 
 Map downloads group 16 km tiles into pages. Signed height differences are folded so small positive and negative values compress together. Buildings and streets store an anchor and steps between vertices. For four-sided buildings the last step records the deviation from a parallelogram. The game restores coordinates only for the 500 m cells it needs. A terrain tile keeps the old format unless its size drops by more than 10%. Rail data stays unchanged.
