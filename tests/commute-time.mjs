@@ -2,7 +2,7 @@
 //   시도별 평균 통근 시간 / 서울 값으로 줄인다. regional-citizen regionalize와 national-citizens list가 쓴다 (모형 추정)
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { COMMUTE_MIN, commuteK, shortCommute, COMMUTE_FLOOR } from '../public/npc/commute-time.js';
+import { COMMUTE_MIN, commuteK, shortCommute, COMMUTE_FLOOR, COMMUTE_MODE, commuteMode, modeCommute } from '../public/npc/commute-time.js';
 import { WALK_SHARE } from '../public/npc/regional-crowd.js';
 import { regionalize } from '../public/npc/regional-citizen.js';
 assert.deepEqual(Object.keys(COMMUTE_MIN).sort(), Object.keys(WALK_SHARE).sort(), '17개 시도');
@@ -33,5 +33,22 @@ assert.equal(jn.plan, jn.planW, 'plan은 새 planW를 가리킴');
 const se = regionalize(base, { sido: '서울', sigungu: '종로구', lat: 37.57, lon: 126.98 }, [], T, hash, []);
 assert.equal(se.planW, P, '서울은 그대로');
 const src = fs.readFileSync('public/npc/national-citizens.js', 'utf8');
-assert.match(src, /shortCommute\(varyDay\(/); assert.match(src, /planR = shortCommute\(/);
+assert.match(src, /shortCommute\(varyDay\(/); assert.match(src, /planR0 = shortCommute\(/);
+// 출퇴근 수단(표 27): 시도마다 걷기, 차, 대중교통 몫. 서울은 대중교통 절반 넘고, 전남은 차가 2/3
+assert.deepEqual(Object.keys(COMMUTE_MODE).sort(), Object.keys(COMMUTE_MIN).sort());
+for (const [k, m] of Object.entries(COMMUTE_MODE)) assert.ok(Math.abs(m[0] + m[1] + m[2] - 100) < 1.2, k);
+const share = sd => { const c = { walk: 0, car: 0, transit: 0 }; for (let i = 0; i < 1000; i++) c[commuteMode(sd, (i + .5) / 1000)]++; return c; };
+const sS = share('서울'), sJ = share('전남');
+console.log('[info] 서울', sS, '전남', sJ);
+assert.ok(sS.transit > 540 && sJ.car > 650 && sJ.transit < 140);
+assert.equal(commuteMode('없는 곳', .5), 'transit');
+assert.equal(modeCommute(P, 'transit'), P);
+const wk = modeCommute(P, 'walk'), cr = modeCommute(P, 'car');
+assert.deepEqual(com(wk).map(r => r[3]), ['work', 'home'], '걷는 사람은 곧장');
+assert.deepEqual(com(cr).map(r => [r[3], r[5]]), [['home', 1], ['work', 1]], '차는 정류장에 서지 않음(실내)');
+assert.deepEqual(com(cr).map(r => [r[0], r[1]]), com(P).map(r => [r[0], r[1]]), '시각은 그대로');
+assert.ok(['walk', 'car', 'transit'].includes(jn.commute));
+{ let st = 0; for (let i = 0; i < 300; i++) { const c = regionalize({ ...base, uuid: 'm' + i }, { sido: '전남', sigungu: '나주시', lat: 35.0, lon: 126.7 }, [], T, hash, []); if (com(c.planW).some(r => r[3] === 'shelter')) st++; }
+  console.log('[info] 전남 300명 중 출근길 정류장', st); assert.ok(st > 15 && st < 70, '전남은 열에 한두 명만 정류장'); }
+assert.match(src, /modeCommute\(planR0, n\.commute\)/);
 console.log('[PASS] commute-time');
