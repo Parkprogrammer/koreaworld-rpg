@@ -33186,12 +33186,30 @@
       "id": "daejeon-korail-towers",
       "name": "대전역 철도기관사옥",
       "gu": "대전 동구",
-      "lat": 36.3324,
-      "lon": 127.4345,
+      "lat": 36.331469,
+      "lon": 127.4363089,
       "h": 150,
       "exclusionRadius": 46,
       "kr": 1,
-      "est": 1
+      "est": 1,
+      "exclusionPoly": [
+        [
+          36.3321204,
+          127.4356507
+        ],
+        [
+          36.3322756,
+          127.4361219
+        ],
+        [
+          36.3307934,
+          127.4368939
+        ],
+        [
+          36.3306382,
+          127.4364227
+        ]
+      ]
     },
     {
       "id": "dongdaegu-station-ktx",
@@ -33694,12 +33712,30 @@
       "id": "andong-byeongsanseowon-mandaeru",
       "name": "안동 병산서원 만대루",
       "gu": "경북 안동시",
-      "lat": 36.54108,
-      "lon": 128.55297,
+      "lat": 36.5404108,
+      "lon": 128.5527204,
       "h": 8.4,
       "exclusionRadius": 16,
       "kr": 1,
-      "est": 1
+      "est": 1,
+      "exclusionPoly": [
+        [
+          36.5403899,
+          128.5525801
+        ],
+        [
+          36.540492,
+          128.5528199
+        ],
+        [
+          36.5404316,
+          128.5528606
+        ],
+        [
+          36.5403295,
+          128.5526208
+        ]
+      ]
     },
     {
       "id": "seosan-haemieupseong-jinnammun",
@@ -34420,7 +34456,7 @@
       "gu": "전남 해남군",
       "lat": 34.47636,
       "lon": 126.61595,
-      "h": 13.35,
+      "h": 10.26,
       "exclusionRadius": 31,
       "kr": 1,
       "est": 1
@@ -41415,8 +41451,8 @@
       "id": "gyeongju-oksanseowon",
       "name": "경주 옥산서원 구인당과 자계천 공원",
       "gu": "경북 경주시",
-      "lat": 36.01167,
-      "lon": 129.16278,
+      "lat": 36.0118898,
+      "lon": 129.163287,
       "h": 9,
       "exclusionRadius": 28,
       "kr": 1,
@@ -41437,8 +41473,8 @@
       "id": "jeongeup-museongseowon",
       "name": "정읍 무성서원 현가루와 고목공원",
       "gu": "전북 정읍시",
-      "lat": 35.60194,
-      "lon": 126.98361,
+      "lat": 35.6019214,
+      "lon": 126.9836552,
       "h": 8.6,
       "exclusionRadius": 27,
       "kr": 1,
@@ -44148,6 +44184,103 @@
       ],
       "kr": 1,
       "est": 1
+    },
+    {
+      "id": "daejeon-station-ktx",
+      "name": "대전역 KTX 역사",
+      "gu": "대전 동구",
+      "lat": 36.3322422,
+      "lon": 127.4345185,
+      "h": 15.16,
+      "exclusionRadius": 85,
+      "exclusionPoly": [
+        [
+          36.3325415,
+          127.4337445
+        ],
+        [
+          36.3325964,
+          127.4337196
+        ],
+        [
+          36.3326685,
+          127.4339202
+        ],
+        [
+          36.3326956,
+          127.4340573
+        ],
+        [
+          36.3327253,
+          127.434208
+        ],
+        [
+          36.332737,
+          127.434378
+        ],
+        [
+          36.3328308,
+          127.4346647
+        ],
+        [
+          36.3330336,
+          127.4352314
+        ],
+        [
+          36.3327461,
+          127.4353799
+        ],
+        [
+          36.3323441,
+          127.4355782
+        ],
+        [
+          36.3323008,
+          127.4355306
+        ],
+        [
+          36.3321079,
+          127.4356224
+        ],
+        [
+          36.3317988,
+          127.435755
+        ],
+        [
+          36.3317654,
+          127.4356575
+        ],
+        [
+          36.331322,
+          127.4343327
+        ],
+        [
+          36.3318285,
+          127.4340777
+        ],
+        [
+          36.3317699,
+          127.4338873
+        ],
+        [
+          36.3315212,
+          127.4340074
+        ],
+        [
+          36.3314896,
+          127.4339134
+        ],
+        [
+          36.3318024,
+          127.4337615
+        ],
+        [
+          36.332454,
+          127.4334566
+        ]
+      ],
+      "kr": 1,
+      "est": 1
     }
   ],
   "photoSpots": [
@@ -44917,7 +45050,7 @@
     "busan-cinema-center": 5,
     "gwangju-acc": 52,
     "busan-station-ktx": 5,
-    "daejeon-korail-towers": 65,
+    "daejeon-korail-towers": 56.72,
     "dongdaegu-station-ktx": 42,
     "gwangju-songjeong-station-ktx": 22,
     "incheon-airport-t1": 7,
@@ -44967,7 +45100,7 @@
     "yangyang-naksansa-uisangdae": 7.71,
     "yesan-sudeoksa-daeungjeon": 162.64,
     "jeju-samseonghyeol": 58.45,
-    "andong-byeongsanseowon-mandaeru": 90.13,
+    "andong-byeongsanseowon-mandaeru": 87.35,
     "seosan-haemieupseong-jinnammun": 38.5,
     "ganghwa-jeondeungsa-daeungbojeon": 148.1,
     "pyeongchang-woljeongsa-pagoda": 661.99,
@@ -45000,9 +45133,9 @@
     "uiseong-old-tapri-station": 99.02,
     "buyeo-gungnamji-poryongjeong": 12.2,
     "gongju-muryeong-royal-tombs": 45.4,
-    "nonsan-donamseowon": 38.52,
+    "nonsan-donamseowon": 38.54,
     "danyang-dodamsambong": 134.33,
-    "daegu-dodongseowon": 33.01,
+    "daegu-dodongseowon": 33.97,
     "jeju-seongeup-folk-village": 122.48,
     "ganghwa-bugeunri-dolmen": 23.79,
     "hwaseong-yunggeolleung": 55.53,
@@ -45642,9 +45775,9 @@
     "rural-ulleung-nari": 356.98,
     "ranch-jeju-songdang": 223.31,
     "hamyang-namgyeseowon": 155.74,
-    "gyeongju-oksanseowon": 77.18,
+    "gyeongju-oksanseowon": 81.21,
     "jangseong-piramseowon": 54.92,
-    "jeongeup-museongseowon": 36.89,
+    "jeongeup-museongseowon": 36.47,
     "gimhae-daeseongdong-tumuli": 7.56,
     "hapcheon-okjeon-tumuli": 68.89,
     "goseong-songhakdong-tumuli": 17.1,
@@ -45860,7 +45993,8 @@
     "busan-ipark-3": 2.09,
     "busan-zenith-102": 3.65,
     "busan-zenith-101": 3.2,
-    "busan-zenith-103": -0.75
+    "busan-zenith-103": -0.75,
+    "daejeon-station-ktx": 55
   },
   "jumpSpots": [
     [
