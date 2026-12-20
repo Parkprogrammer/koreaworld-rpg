@@ -3,7 +3,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync,readdirSync,mkdirSync,writeFileSync } from 'node:fs';
 import { join,posix,resolve } from 'node:path';
-import { parseSync } from 'vite';
+import { moduleRequests,runtimeFiles } from './runtime-index.mjs';
 import { pathToFileURL } from 'node:url';
 
 const required=[
@@ -39,18 +39,7 @@ function list(root,dir,files=[]) {
 
 function readModule(root,file) {
   const bytes=readFileSync(join(root,file)),code=bytes.toString('utf8');
-  const result=parseSync(file,code);
-  if (result.errors.length) throw Error('Check '+file+' '+result.errors[0].message);
-  const m=result.module;
-  const requests=m.staticImports.map(x=>x.moduleRequest.value);
-  for(const row of m.staticExports) for(const e of row.entries)
-    if (e.moduleRequest) requests.push(e.moduleRequest.value);
-  let dynamic=0;
-  for(const {moduleRequest:{start,end}} of m.dynamicImports) {
-    const spec=code.slice(start,end);
-    if (/^(['"`])[^'"\x60\\$]*\1$/.test(spec)) requests.push(spec.slice(1,-1));
-    else dynamic++;
-  }
+  const {requests,dynamic}=moduleRequests(file,code);
   const paths=new Set();
   for (const spec of requests) {
     if (!script.test(spec)) continue;
@@ -100,13 +89,14 @@ export function inspect(root,loaded=new Set()) {
   }
   for (const path of required) if (!direct.has(path))
     throw Error('A shared PC import disappeared. Check the gameplay boundary for '+path);
+  const offline=new Set(runtimeFiles(root));
   const rows=files.map(file=>({
     ...modules.get(file),group:family(file),importedBy:[...direct.get(file)??[]].sort(),
-    reachableFrom:[...via.get(file)??[]].sort(),observed:loaded.has(file)
+    reachableFrom:[...via.get(file)??[]].sort(),observed:loaded.has(file),offline:offline.has(file)
   }));
   const stats=set=>{
     const n=pred=>set.filter(pred).length;
-    return {modules:set.length,observed:n(r=>r.observed),
+    return {modules:set.length,observed:n(r=>r.observed),offline:n(r=>r.offline),
       imported:n(r=>r.importedBy.length),reachable:n(r=>r.reachableFrom.length),
       dynamicSites:set.reduce((k,v)=>k+v.dynamic,0)};
   };
