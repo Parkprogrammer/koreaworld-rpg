@@ -600,8 +600,9 @@ const loadPbr = (rel, srgb, ry) => new Promise(res => {
 });
 
 // Shared by Seoul and regional terrain, walls and street chunks. Every layer can fall back independently.
+export const tracePass = { value: 0 };
 const street = {
-  uFrontage: wetFrontage, uRain: { value: 0 },
+  uTrace: tracePass, uFrontage: wetFrontage, uRain: { value: 0 },
   tScanTint: { value: null }, tScanRelief: { value: null }, uScans: { value: 0 },
   tTurf: { value: null }, uTurf: { value: 0 },
   tStreetGrain: { value: null }, uStreetGrain: { value: 0 },
@@ -640,7 +641,7 @@ const hookM = (m, k, fn) => { m.onBeforeCompile = fn; m.customProgramCacheKey = 
 const pTerr = (sh, c = '', col = '', rgh = '', nrm = '') => {
   const T = SH?.terrain || ['', '', '', ''], gl = SH.misc.gl; Object.assign(sh.uniforms ||= {}, _px);
   sh.vertexShader = wvV(sh.vertexShader, 'Tr');
-  sh.fragmentShader = pFrag(sh.fragmentShader, [['common', T[0] + c], [gl[7], T[1] + col], [gl[8], T[2] + rgh], [gl[9], T[3] + nrm], [gl[10], gl[1]]]);
+  sh.fragmentShader = pFrag(sh.fragmentShader, [['common', T[0] + c], [gl[7], T[1] + col], [gl[8], T[2] + rgh], [gl[9], T[3] + nrm], [gl[10], gl[1]], ['opaque_fragment', T[4] || '']]);
 };
 // 땅의 철: 풀과 숲(초록이 도는 땅색)만 겨울엔 마른 잔디와 낙엽 숲의 누런 갈색으로, 단풍철엔 조금 누렇게. 소나무 숲이 섞여 있어 다 바꾸지 않는다(겨울 75%).
 // 날짜 규칙은 treeSeason(추정). 철 색과 세기는 공용 유니폼(SG_U)이라 플레이어가 남북으로 옮겨 가면 그 위도의 철로 바뀐다(streamer 2초 갱신, sgSync)

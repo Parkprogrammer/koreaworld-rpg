@@ -1,4 +1,5 @@
 // The contact pass shares the game's renderer, camera and frame counters.
+import '../scripts/patches/screen-light.mjs';
 import assert from 'node:assert/strict';
 import * as THREE from '../src/three-ns.js';
 import { createStreetAO } from '../public/app-ext/street-ao.js';
@@ -41,7 +42,10 @@ assert.deepEqual([half.width, half.height], [601, 338]);
 assert.equal(ao.uniforms.sceneDepth.value, target.depthTexture);
 assert.equal(resolve.uniforms.obscurance.value, half.texture);
 assert.equal(resolve.uniforms.image.value, target.texture);
-assert.ok(ao.uniforms.probes.value.every(v => v.z > 0 && Math.abs(v.length() - 1) < 1e-6));
+assert.equal(half.textures.length, 1);
+assert.equal(resolve.uniforms.reflections, undefined);
+assert.match(ao.fragmentShader, /openArc.*arc\(acos\(base\)/);
+assert.match(ao.fragmentShader, /visibility.*arc\(acos\(clamp\(horizon/);
 assert.equal(bound, null);
 assert.equal(renderer.info.autoReset, true);
 camera.near = .1;
@@ -70,12 +74,17 @@ effect.dispose();
 assert.equal(resources.size, 0);
 console.log('[PASS] Street AO draws once, resolves at full size and releases its targets');
 
-// Floating-point targets keep scene depth and RGB return in one pass.
+// Floating-point targets keep RGB return, occlusion and reflections in one pass.
 complete = true;
 renderer.extensions = { has: name => name === 'EXT_color_buffer_float' };
-const lit = createStreetAO(THREE,renderer,camera);
+const trace = { value: 0 };
+const lit = createStreetAO(THREE, renderer, camera, trace);
 frames.length = 0;
-assert.equal(lit.render(draw),true);
+assert.equal(lit.render(() => {
+  assert.equal(trace.value, 1);
+  draw();
+}), true);
+assert.equal(trace.value, 0);
 assert.equal(frames.length,2);
 const [[bounceTarget,gather],[,apply]] = frames;
 assert.equal(bounceTarget.texture.type, THREE.HalfFloatType);
@@ -83,4 +92,11 @@ assert.equal(gather.uniforms.image.value,target.texture);
 assert.equal(gather.defines.COLOR_BOUNCE,1);
 assert.equal(apply.defines.COLOR_BOUNCE,1);
 assert.equal(ao.defines.COLOR_BOUNCE,undefined);
+assert.equal(bounceTarget.textures.length, 2);
+assert.equal(apply.uniforms.reflections.value, bounceTarget.textures[1]);
+assert.throws(() => lit.render(() => { throw Error('draw failed'); }), /draw failed/);
+assert.equal(trace.value, 0);
+assert.equal(bound, null);
+assert.equal(renderer.info.autoReset, true);
 lit.dispose();
+console.log('[PASS] Screen reflections share depth and restrict alpha tags to the scene draw');

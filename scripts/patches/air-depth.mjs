@@ -22,6 +22,30 @@ const tint = `vec3 fgC = fogColor;
   float veil = sky * (1.-cone) * smoothstep(55., 860., vFogDepth) * (1.-fogFactor);
   fgC = mix(fogColor, min(fogColor * (1.1956 + .3904 * hue), vec3(1.)), .7 * cone * cone);
   fgC *= 1. + veil * vec3(-.22, -.085, .065);
+  #ifndef FOG_EXP2
+  // Integrate a layer whose aerosol density halves per 330 m of elevation.
+  // Blend the forward Mie lobe with a broad, bluer Rayleigh contribution.
+  // The ordinary weather fog remains the far boundary and night fallback.
+  if(vFogDepth>55. && fogFactor<.999 && sun.r>.14){
+    vec3 sight=normalize(-vViewPosition);
+    float rise=(vec4(sight,0.)*viewMatrix).y;
+    float path=min(length(vViewPosition),fogFar);
+    float h=clamp(rise*path/330.,-10.,10.);
+    float density=exp2(-max(cameraPosition.y,0.)/330.);
+    float column=abs(h)<.01 ? 1.-.34657*h : (1.-exp2(-h))/(.693147*h);
+    float optical=clamp(density*column,.035,1.);
+    float mu=dot(sight,directionalLights[0].direction);
+    float den=1.5329-1.46*mu;
+    float mie=.073/(den*sqrt(den));
+    float blue=.72+.28*mu*mu;
+    float lit=smoothstep(.14,1.8,sun.r);
+    float amount=smoothstep(55.,340.,vFogDepth)*(1.-fogFactor)*lit;
+    float tau=(.14*blue+optical*(.38+.35*min(mie,1.)))*path/max(1.,fogFar);
+    float scatter=amount*(1.-exp2(-2.1*tau));
+    vec3 air=mix(fogColor*vec3(.69,.84,1.09),hue,clamp(mie*.61,.0,.86));
+    gl_FragColor.rgb=mix(gl_FragColor.rgb,air,scatter);
+  }
+  #endif
 }
 #endif`;
 

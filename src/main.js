@@ -4,7 +4,7 @@ import { taskTravel } from './task-travel.js';
 import { Sky } from 'three/addons/objects/Sky.js';
 import {
   assetUrl, initTerrainOverview, heightAt, sampleTerrainPair, coverAt, buildTerrainOverview,
-  createChunkStreamer, bounds, KOREA_WORLD_BOUNDS, fmt, ldJ, axes, pickY,
+  createChunkStreamer, tracePass, bounds, KOREA_WORLD_BOUNDS, fmt, ldJ, axes, pickY,
 } from './streamer.js';
 import { SEOUL_DONGS, SEOUL_HERO_LANDMARKS, detectSeoulDistrictStrict } from './districts.js';
 import { afterStartPaint, firstFrames, hideStandIn, startWhenReady } from './startup.js';
@@ -792,15 +792,15 @@ function resumeFrames(n) {
 D.addEventListener('visibilitychange', () => { if (!D.hidden) resumeFrames(3); });
 canvas.addEventListener('webglcontextlost', () => { contextLost = true; warmFrames.contextLost(); });
 canvas.addEventListener('webglcontextrestored', () => { contextLost = false; resumeFrames(12); });
-// On desktop, ?ao=1 previews ultra contact shading on high. ?ao=0 disables it.
+// Desktop high and ultra share the depth resolve. ?ao=0 keeps the direct renderer.
 const aoMode = qP.get('ao');
 let streetAO, createAO, loadingAO;
 function drawWorld() {
-  if (!isCL && !isLow() && aoMode !== '0' && (env.quality === 'ultra' || (aoMode === '1' && env.quality === 'high'))) {
+  if (!isCL && !isLow() && aoMode !== '0' && (env.quality === 'ultra' || env.quality === 'high')) {
     loadingAO ||= import(/* @vite-ignore */ new URL('app-ext/street-ao.js', D.baseURI).href)
       .then(m => { createAO = m.createStreetAO; }).catch(e => console.warn('Street AO', e));
     if (createAO) {
-      streetAO ||= createAO(THREE, renderer, camera);
+      streetAO ||= createAO(THREE, renderer, camera, tracePass);
       if (streetAO.render(zeroHitch.renderFrame)) return;
       streetAO.dispose();
       streetAO = createAO = null;

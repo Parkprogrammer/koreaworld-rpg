@@ -88,7 +88,7 @@ assert.ok(px[4][1].includes('if(tgd&&pRow==0&&d2<19600.)'), 'entrance detail onl
 for (const hook of [px,wall]) {
   assert.ok(hook[0][1].includes('vec3 skyGlass('));
   assert.ok(hook[1][1].includes('skyGlass('));
-  assert.ok(hook.at(-1)[1].includes('/* dayReflection */'));
+  assert.ok(hook.find(([k]) => k === 'emissivemap_fragment')[1].includes('/* dayReflection */'));
 }
 // Separating the frame from the glass must also exclude masonry and light.
 assert.match(wall[1][1], /wWm\*=1\.-\.985\*wTrim/);

@@ -1,7 +1,8 @@
-// Adapted from N8AO 2.1.2 (CC0-1.0), https://github.com/N8python/n8ao
-// EffectShader.computeNormal, hemisphere probes and N8AOPass.generateHemisphereSamples.
-// Perspective WebGL2 only. One city draw, half-resolution AO, joint bilateral resolve.
-const count = 16;
+// Depth edge selection adapted from N8AO 2.1.2 (CC0-1.0), https://github.com/N8python/n8ao
+// Perspective WebGL2. One city draw, half-resolution horizon integration,
+// colour transfer and reflection tracing, then a full-resolution bilateral resolve.
+// Horizon formulation follows Jimenez et al., Practical Real-Time Strategies
+// for Accurate Indirect Occlusion (2016). No temporal history across camera cuts.
 const vertexShader = `
 varying vec2 vUv;
 void main() {
@@ -19,9 +20,9 @@ float linearDepth(float d) {
 const occlusion = depth + `
 #ifdef COLOR_BOUNCE
 uniform sampler2D image;
+layout(location=1) out highp vec4 reflection;
 #endif
 uniform vec2 projection;
-uniform vec3 probes[${count}];
 
 vec3 positionAt(vec2 uv, float d) {
   return vec3((2. * uv - 1.) / projection, -1.) * linearDepth(d);
@@ -35,94 +36,196 @@ vec3 slope(vec2 uv, vec2 stepUV, vec3 p, float d) {
   float dr = abs(2. * r - raw(uv + 2. * stepUV) - d);
   return dl < dr ? p - positionAt(uv - stepUV, l) : positionAt(uv + stepUV, r) - p;
 }
-void main() {
-  vec2 size = vec2(textureSize(sceneDepth, 0));
-  vec2 uv = (floor(vUv * size) + .5) / size;
-  float d = raw(uv);
-  vec3 p = positionAt(uv, d);
-  if (-p.z >= rangeEnd) {
+// Integrate projected cosine over the visible part of a vertical slice.
+// h is the angle from the view vector to its horizon, on one side only.
+float arc(float h, float nx, float nz) {
+  float s=sin(h);
+  return .5*(nz*s*s+nx*(h-s*cos(h)));
+}
 #ifdef COLOR_BOUNCE
-    gl_FragColor = vec4(0., 0., 0., rangeEnd);
+// Project a view-space ray. Only accept its first front-to-back crossing.
+// Depth discontinuities, sky and off-screen misses keep the material probe.
+vec4 traceReflection(vec3 p, vec3 n, float noise) {
+  vec3 direction=reflect(normalize(p),n);
+  vec3 start=p+n*(.034-.0018*p.z);
+  float last=0., travel=.13-.005*p.z;
+  travel*=.92+.16*noise;
+  for(int stepId=0;stepId<23;stepId++){
+    vec3 q=start+direction*travel;
+    if(q.z>=-clipPlanes.x || travel>125.)break;
+    vec2 at=.5-.5*projection*q.xy/q.z;
+    if(any(greaterThan(abs(at-.5),vec2(.499))))break;
+    float gap=-q.z-linearDepth(raw(at));
+    if(gap>=0.){
+      // Refine in metres, then reject rays that simply ran behind a silhouette.
+      float lo=last, hi=travel;
+      for(int j=0;j<6;j++){
+        float mid=(lo+hi)*.5;
+        vec3 m=start+direction*mid;
+        vec2 uv=.5-.5*projection*m.xy/m.z;
+        if(-m.z<linearDepth(raw(uv)))lo=mid;
+        else hi=mid;
+      }
+      q=start+direction*hi;
+      at=.5-.5*projection*q.xy/q.z;
+      float width=.095-.008*q.z+.013*hi;
+      float error=abs(-q.z-linearDepth(raw(at)));
+      vec2 edge=min(at,1.-at);
+      float confidence=smoothstep(.0,.085,min(edge.x,edge.y))*(1.-smoothstep(.2,1.,error/width));
+      confidence*=smoothstep(.12,.48,hi)*(1.-smoothstep(62.,125.,hi));
+      if(confidence<.001)break;
+      vec3 c=textureLod(image,at,0.).rgb;
+      return vec4(c*c*confidence,confidence);
+    }
+    last=travel;
+    travel=travel*1.31+.075;
+  }
+  return vec4(0.);
+}
+#endif
+void main(){
+  vec2 size=vec2(textureSize(sceneDepth,0));
+  vec2 centres=ceil(size*.5);
+  vec2 uv=(floor(gl_FragCoord.xy*size/centres)+.5)/size;
+  float d=raw(uv);
+  vec3 p=positionAt(uv,d);
+#ifdef COLOR_BOUNCE
+  reflection=vec4(0.);
+#endif
+  if(-p.z>=rangeEnd){
+#ifdef COLOR_BOUNCE
+    gl_FragColor=vec4(0.);
 #else
-    gl_FragColor = vec4(0., 1., 0., 1.);
+    gl_FragColor=vec4(0.,1.,0.,1.);
 #endif
     return;
   }
-  vec3 n = normalize(cross(slope(uv, vec2(1./size.x,0.), p, d),
-                           slope(uv, vec2(0.,1./size.y), p, d)));
-  vec3 t = normalize(cross(abs(n.y) > .99 ? vec3(1,0,0) : vec3(0,1,0), n));
-  vec3 b = cross(n, t);
-  // Stable interleaved gradient noise avoids temporal history on camera cuts.
-  float noise = fract(52.982 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))));
-  float angle = noise * 6.283185;
-  vec3 axis = t * cos(angle) + b * sin(angle);
-  mat3 basis = mat3(axis, cross(n, axis), n);
-  float bias = .009 - p.z * .0018;
-  float ao = 0.;
-  vec3 bounce = vec3(0.);
-  for (int i = 0; i < ${count}; ++i) {
-    float radius = .78 * fract(noise * 7.3 + float(i) / ${count}.);
-    vec3 q = p + basis * probes[i] * radius;
-    vec2 at = .5 - .5 * projection * q.xy / q.z;
-    if (-q.z < clipPlanes.x || any(greaterThan(abs(at - .5), vec2(.5)))) continue;
-    float z = linearDepth(raw(at));
-    float hit = step(z + bias, -q.z) * (1. - smoothstep(.22, .96, abs(z + p.z)));
-    ao += hit;
+  vec3 grad=cross(slope(uv,vec2(1./size.x,0.),p,d),slope(uv,vec2(0.,1./size.y),p,d));
+  vec3 eye=normalize(-p);
+  vec3 n=dot(grad,grad)>1e-16 ? normalize(grad) : eye;
+  if(dot(n,eye)<0.)n=-n;
+  float noise=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+  float angle=noise*1.04719755;
+  vec2 dir=vec2(cos(angle),sin(angle));
+  float visibility=0., openArc=0.;
+  float nz=clamp(dot(n,eye),.0001,1.);
+  float bias=.008-.0011*p.z;
+  vec3 bounce=vec3(0.);
+  for(int slice=0;slice<3;slice++){
+    vec3 axis=vec3(dir,0.);
+    vec3 tangent=normalize(axis-eye*dot(eye,axis));
+    float nx=dot(tangent,n);
+    float len=max(.0001,length(vec2(nx,nz)));
+    for(int side=0;side<2;side++){
+      float signX=side==0 ? 1. : -1.;
+      float x=nx*signX;
+      float base=clamp(-x/len,-1.,1.);
+      float horizon=base;
+      for(int i=0;i<4;i++){
+        float phase=(float(i)+.32+.55*fract(noise*7.3+float(slice+side)*.31))*.25;
+        float radius=max(.018,2.55*phase*phase);
+        vec2 at=uv+signX*dir*projection*(.5*radius/-p.z);
+        if(any(greaterThan(abs(at-.5),vec2(.5))))break;
+        at=(floor(at*size)+.5)/size;
+        vec3 delta=positionAt(at,raw(at))-p;
+        float r2=dot(delta,delta);
+        if(r2<.00001 || r2>9.)continue;
+        float inv=inversesqrt(r2);
+        float elevation=(dot(delta,eye)-bias)*inv;
+        float weight=1.-smoothstep(.09,3.24,r2);
+        horizon=max(horizon,mix(base,elevation,weight));
 #ifdef COLOR_BOUNCE
-    // The same depth probes that block sky light can return diffuse light.
-    // Ignore silhouettes on the far side of a gap and restrict to the
-    // receiver hemisphere. Squared display RGB approximates linear light.
-    if (hit > 0.) {
-      vec3 delta = vec3((2.*at-1.)/projection,-1.)*z - p;
-      float d2 = dot(delta,delta);
-      float facing = max(dot(n,delta)-bias,0.) * inversesqrt(d2+.0004);
-      vec3 c = textureLod(image,at,0.).rgb;
-      bounce += c*c * (hit*facing*(1.-smoothstep(.06,.72,d2)));
-    }
+        // Diffuse light from visible neighbours in the receiver hemisphere.
+        // Decode display RGB before averaging. Do not reuse the last frame.
+        float cosine=max(0.,dot(delta,n)-bias)*inv;
+        if(cosine>.015){
+          vec3 light=textureLod(image,at,0.).rgb;
+          bounce+=light*light*(cosine*(1.-smoothstep(.25,9.,r2)));
+        }
 #endif
+      }
+      openArc+=arc(acos(base),x,nz);
+      visibility+=arc(acos(clamp(horizon,-1.,1.)),x,nz);
+    }
+    dir=mat2(.5,.8660254,-.8660254,.5)*dir;
   }
+  float fade=1.-smoothstep(27.,rangeEnd,-p.z);
+  float ao=clamp(1.-visibility/max(openArc,.0001),0.,1.)*fade;
 #ifdef COLOR_BOUNCE
-  // RGB obscurance, alpha in metres. A white neighbour returns only
-  // part of the blocked light. This is a local screen-space estimate.
-  gl_FragColor = vec4((vec3(ao)-.74*bounce) * ((1.-smoothstep(27.,rangeEnd,-p.z)) / ${count}.), -p.z);
+  // Keep incident light and obscurance separate, so a bright shop can
+  // illuminate dark paving even when its wall blocks most of the sky.
+  gl_FragColor=vec4(min(bounce*(fade*.148),vec3(.48)),ao);
+  float mask=1.-textureLod(image,uv,0.).a;
+  if(mask>.035 && fade>.01)reflection=traceReflection(p,n,noise)*fade;
 #else
-  // Store linear depth in two UNORM8 channels for edge-aware upsampling.
-  float scaled = -p.z * (255. / rangeEnd);
-  gl_FragColor = vec4(ao / ${count}. * (1. - smoothstep(27., rangeEnd, -p.z)),
-                      floor(scaled) / 255., fract(scaled), 1.);
+  float scaled=-p.z*(255./rangeEnd);
+  gl_FragColor=vec4(ao,floor(scaled)/255.,fract(scaled),1.);
 #endif
 }`;
 const composite = depth + `
 uniform sampler2D image, obscurance;
+#ifdef COLOR_BOUNCE
+uniform sampler2D reflections;
+#endif
 void main() {
   vec4 color = texture2D(image, vUv);
   float z = linearDepth(texture2D(sceneDepth, vUv).x);
   if (z < rangeEnd) {
     vec2 size = vec2(textureSize(obscurance, 0));
     vec2 at = vUv * size;
-    vec3 sum = vec3(0.);
+    vec2 fullSize = vec2(textureSize(sceneDepth, 0));
+    float blocked = 0.;
+#ifdef COLOR_BOUNCE
+    vec3 indirect=vec3(0.);
+    float mask=1.-color.a;
+    vec4 ray=vec4(0.);
+#endif
     float weights = .001;
     for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
       vec2 cell = floor(at) + vec2(x,y) + .5;
       vec4 tap = textureLod(obscurance, cell / size, 0.);
 #ifdef COLOR_BOUNCE
-      float depthAtTap = tap.a;
+      // Match the full-resolution texel selected by the half pass, including
+      // odd viewport sizes. Reusing the scene depth leaves alpha free for AO.
+      vec2 samplePixel = clamp(floor(cell * fullSize / size), vec2(0.), fullSize - 1.);
+      float depthAtTap = linearDepth(texelFetch(sceneDepth, ivec2(samplePixel), 0).x);
 #else
       float depthAtTap = dot(tap.gb, vec2(1., 1./255.)) * rangeEnd;
-      tap.rgb = tap.rrr;
+      tap.a = tap.r;
 #endif
-      float dz = (depthAtTap - z) / (.035 + .013 * z);
+      float dz = (depthAtTap - z) / (.058 + .018 * z);
       vec2 delta = cell - at;
-      float weight = exp2(-.8 * dot(delta,delta) - dz * dz);
-      sum += weight * tap.rgb;
+      float weight = exp2(-.65 * dot(delta,delta) - dz * dz);
+      blocked += weight * tap.a;
       weights += weight;
+#ifdef COLOR_BOUNCE
+      indirect+=weight*tap.rgb;
+      if(mask>.035)ray+=weight*textureLod(reflections,cell/size,0.);
+#endif
     }
-    color.rgb *= 1. - .67 * sum / weights;
+    // A single sample on a narrow depth edge should not black out a kerb.
+    weights=max(weights,1.8);
+    float occluded=blocked/weights;
+    float visibility=1.-.83*occluded/(1.+.55*occluded*occluded);
+#ifdef COLOR_BOUNCE
+    vec3 radiance=color.rgb*color.rgb;
+    // Approximate diffuse reflectance from display RGB, allowing for the
+    // missing unlit albedo on the shadowed side of the receiver.
+    float floorLight=.012+.065*smoothstep(.003,.064,max(max(radiance.r,radiance.g),radiance.b));
+    radiance=radiance*visibility+(indirect/weights)*(floorLight+.86*radiance);
+    if(mask>.035 && ray.a>.001){
+      float confidence=clamp(ray.a/weights,0.,1.);
+      radiance=mix(radiance,ray.rgb/ray.a,.89*mask*confidence);
+    }
+    color.rgb=sqrt(radiance);
+#else
+    color.rgb*=sqrt(visibility);
+#endif
   }
-  gl_FragColor = color;
+  gl_FragColor = vec4(color.rgb,1.);
 }`;
 
-export function createStreetAO(T, renderer, camera) {
+export function createStreetAO(T, renderer, camera, tracePass = { value: 0 }) {
   const scene = new T.WebGLRenderTarget(1, 1, {
     depthTexture: new T.DepthTexture(1, 1), samples: 4,
     colorSpace: renderer.outputColorSpace, internalFormat: 'RGBA8',
@@ -132,12 +235,8 @@ export function createStreetAO(T, renderer, camera) {
   scene.isXRRenderTarget = true;
   const bounce = !!renderer.extensions?.has('EXT_color_buffer_float');
   const half = new T.WebGLRenderTarget(1, 1, {
-    ...(bounce && { type: T.HalfFloatType }),
+    ...(bounce && { type: T.HalfFloatType, count: 2 }),
     depthBuffer: false, minFilter: T.NearestFilter, magFilter: T.NearestFilter,
-  });
-  const probes = Array.from({ length: count }, (_, k) => {
-    const a = 2.399963 * k, r = Math.sqrt((k + .5) / count);
-    return new T.Vector3(r * Math.cos(a), r * Math.sin(a), Math.sqrt(1 - r * r));
   });
   const clip = new T.Vector2(), projection = new T.Vector2();
   function pass(fragmentShader, uniforms) {
@@ -147,8 +246,9 @@ export function createStreetAO(T, renderer, camera) {
       uniforms: { sceneDepth: { value: scene.depthTexture }, clipPlanes: { value: clip }, ...uniforms },
     });
   }
-  const ao = pass(occlusion, { image: { value: scene.texture }, projection: { value: projection }, probes: { value: probes } });
-  const resolve = pass(composite, { image: { value: scene.texture }, obscurance: { value: half.texture } });
+  const ao = pass(occlusion, { image: { value: scene.texture }, projection: { value: projection } });
+  const resolve = pass(composite, { image: { value: scene.texture }, obscurance: { value: half.texture },
+    ...(bounce && { reflections: { value: half.textures[1] } }) });
   const quad = new T.Mesh(new T.PlaneGeometry(2, 2), ao);
   quad.frustumCulled = false;
   const ortho = new T.OrthographicCamera();
@@ -172,7 +272,9 @@ export function createStreetAO(T, renderer, camera) {
         }
         renderer.setRenderTarget(scene);
         if (resized && !complete()) return false;
+        tracePass.value = bounce ? 1 : 0;
         draw();
+        tracePass.value = 0;
         clip.set(camera.near, camera.far);
         const m = camera.projectionMatrix.elements;
         projection.set(m[0], m[5]);
@@ -185,6 +287,7 @@ export function createStreetAO(T, renderer, camera) {
         renderer.render(quad, ortho);
         return true;
       } finally {
+        tracePass.value = 0;
         renderer.info.autoReset = reset;
         if (renderer.getRenderTarget()) renderer.setRenderTarget(null);
       }
