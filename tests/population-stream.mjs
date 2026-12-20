@@ -176,3 +176,8 @@ try {
   if (prev) globalThis.Worker=prev;
   else delete globalThis.Worker;
 }
+
+// 출근 시각(통계청 통근 근로자 이동 특성 2024: 7시 이전 출근 31.5 %, 5시 전 퇴근은 수도권 2023 32.4 %): 일하는 사람 코드 64개 x 7일
+{ const { schedule: sc, EARLY } = await import('../public/npc/population-clock.js'); let n = 0, e = 0, l = 0;
+  for (let c = 64; c < 128; c++) for (let d = 0; d < 7; d++) { const p = sc(c, d, false, false); n++; if (p[0][0] < 28) e++; if (p[p.findIndex(r => r[1] === 6) - 1][0] < 68) l++; }
+  assert(Math.abs(e / n - EARLY) < .03 && Math.abs(l / n - .324) < .05, 'early ' + e / n + ' ' + l / n); console.log('commute start OK', (e / n).toFixed(3)); }
