@@ -116,3 +116,15 @@ The preserved Goseong post informed the worn concrete and gate. The 1998 photogr
 | 두루미의 검은 목과 흰 뒷목, 먹이 찾는 자세 / Black throat, white nape and foraging | [1](https://commons.wikimedia.org/?curid=88964465), [2](https://commons.wikimedia.org/?curid=144209821), [3](https://commons.wikimedia.org/?curid=63266486), [4](https://commons.wikimedia.org/?curid=19059007), [5](https://commons.wikimedia.org/?curid=109826775), [6](https://commons.wikimedia.org/?curid=109826777) |
 | 두루미의 날개깃과 비행 중 뻗은 다리 / White primaries, dark secondaries and trailing legs | [1](https://commons.wikimedia.org/?curid=157261866), [2](https://commons.wikimedia.org/?curid=157261297), [3](https://commons.wikimedia.org/?curid=157259558) |
 | 재두루미의 연회색 날개와 붉은 얼굴 / Silvery wing coverts and red facial patch | [1](https://commons.wikimedia.org/?curid=117866459), [2](https://commons.wikimedia.org/?curid=177431379), [3](https://commons.wikimedia.org/?curid=44289635) |
+
+### 자전거와 짐받이 / Bicycles in everyday use
+
+사진 속 인물의 얼굴은 재현하지 않았다. 손잡이와 짐받이 높이, 옷과 소지품의 색, 바구니 모양을 비교했다.
+
+We compared handlebar and rack heights, garment and luggage colours, and the shape of the baskets. Riders are fictional.
+
+| 관찰 / Observation | 자료 / Photographs |
+| --- | --- |
+| 평양의 자전거 이용자와 복장 / Riders and clothing in Pyongyang | [1 (2018)](https://commons.wikimedia.org/?curid=99457425), [2 (2018)](https://commons.wikimedia.org/?curid=99457428) |
+| 일상용 자전거의 안장, 짐받이와 바구니 / Saddles, luggage racks and baskets | [1 (2015)](https://commons.wikimedia.org/?curid=48833975), [2 (2008)](https://commons.wikimedia.org/?curid=47897333) |
+| 생활 도로의 옷차림과 짐 / Street clothes and cargo | [1 (2012)](https://commons.wikimedia.org/?curid=21202026), [2 (2012)](https://commons.wikimedia.org/?curid=21202016), [3 (2012)](https://commons.wikimedia.org/?curid=21202021), [4 (2014)](https://commons.wikimedia.org/?curid=39854399) |

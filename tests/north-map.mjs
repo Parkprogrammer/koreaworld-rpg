@@ -6,3 +6,4 @@ await import('./north-studies.mjs');
 await import('./north-wardrobe.mjs');
 await import('./dmz-border.mjs');
 await import('./dmz-cranes.mjs');
+await import('./north-cycles.mjs');

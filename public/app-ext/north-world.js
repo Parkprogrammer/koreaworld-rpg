@@ -672,15 +672,15 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
   let lastX=Infinity,lastZ=Infinity;
   const stopCells=new Set(meta.stopCells);
   let shelters,stopJob;
-  function closeToShelter(x,z) {
+  function inRange(cells,x,z) {
     const cell=floor(x/C)*65536+floor(z/C);
-    for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)if(stopCells.has(cell+i*65536+j))return true;
+    for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)if(cells.has(cell+i*65536+j))return true;
     return false;
   }
   function roadside(x,z,collider) {
     if(shelters)return shelters.rebuild(x,z);
     if(!loadStops || !stopCells.size)return;
-    if(!closeToShelter(x,z)) {
+    if(!inRange(stopCells,x,z)) {
       stopJob?.controller.abort();
       stopJob=null;
       return;
@@ -696,6 +696,28 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
         if(!signal.aborted && stopJob===job)console.warn('KP shelters',error);
       }).finally(()=>{if(stopJob===job)stopJob=null;});
     return job.task;
+  }
+  const cycleCells=new Set(meta.cycleCells);
+  let cycles,cycleJob;
+  function cycleways(x,z,collider) {
+    if(!loadHeritage || !cycleCells.size)return;
+    if(!inRange(cycleCells,x,z)){
+      cycleJob?.controller.abort();cycleJob=null;
+      cycles?.dispose();cycles=null;
+      return;
+    }
+    if(cycles)return cycles.rebuild(x,z);
+    if(cycleJob)return;
+    const job=cycleJob={controller:new AbortController()};
+    // Ambient movement must never delay the crossing or the first frame.
+    Promise.all([loadHeritage('north-cycles.js'),file('cycles',job.controller.signal)])
+      .then(([mod,data])=>{
+        if(signal.aborted || cycleJob!==job)return;
+        cycles=mod.cyclists({T:globalThis.__game.THREE,scene,collider,rows:JSON.parse(td.decode(data))});
+        cycles.rebuild(lastX,lastZ);
+      }).catch(error=>{
+        if(!signal.aborted && cycleJob===job)console.warn('KP cycles',error);
+      }).finally(()=>{if(cycleJob===job)cycleJob=null;});
   }
   // The bridge and its overhead road service can be visited before the
   // railway renderer has seen a tram. Keep the two loaders independent.
@@ -739,6 +761,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
     const light=lightHour();
     vehicles?.frame(now,pos,light);
     bus?.frame(now,pos,light);
+    cycles?.frame(now,pos,light);
   }};
   // A trip can put several independently loaded districts in sight. Wait for
   // all of them at spawn, reuse neighbouring paints and release old geometry,
@@ -749,6 +772,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
     const work=[];
     const waiting=roadside(x,z,collider);
     if(waiting)work.push(waiting);
+    cycleways(x,z,collider);
     const ride=electric(x,z);
     if(ride)work.push(ride);
     for (const d of districts.values()) {
@@ -823,6 +847,8 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
       river?.dispose();
       panel?.then(bitmap => bitmap?.close());
       vehicles?.dispose();
+      cycleJob?.controller.abort();
+      cycles?.dispose();cycles=null;
       rideJob?.controller.abort();
       bus?.dispose();bus=null;
       stopJob?.controller.abort();
@@ -845,7 +871,7 @@ export async function loadNorth({ toXZ, scene, loadScenery, loadTransit, loadSto
       }
     },
     tramTracks,
-    get vehicles() { return bus?fleet:vehicles; },
+    get vehicles() { return bus||cycles?fleet:vehicles; },
     ...surf, regions, places, sites, routes: meta.roads, relief, detect, view, water,
     async warm(x,z) {
       // Stage the destination page before leaving the previous position.

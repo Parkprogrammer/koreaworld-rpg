@@ -92,6 +92,20 @@ The anonymous walkers around Pyongyang Station and in the capital wear dark suit
 
 Only the first northern crowd requests `npc/north-wardrobe.js`. Collars and pockets follow the bones on the nine shared citizen models. Each body keeps one draw range. Returning south releases the fitted meshes. Missing weather falls back to the same monthly clothing rules used elsewhere.
 
+### 자전거로 오가는 사람들 / Everyday cyclists
+
+평양과 덕천 일대에서는 자전거를 타고 가는 익명의 행인을 볼 수 있다. 예를 들어 평양의 39.05331° N, 125.74451° E 부근이다. [공개 사진](NORTH_PHOTOS.md)에서 본 바구니와 짐받이, 옷차림을 참고해 직접 모델링했다. 앞뒤 바퀴가 놓인 노면의 높이를 따로 읽고 이동 거리에 맞춰 페달과 발, 바퀴를 움직인다.
+
+Look for cyclists on the paths around Pyongyang and Tokchon, for example near 39.05331° N, 125.74451° E in the capital. Baskets, racks and clothing are original models informed by [street photos](NORTH_PHOTOS.md). The two wheels follow the surface independently. Distance travelled drives the pedals, feet and spokes.
+
+공개 통행이 가능한 OSM 자전거길 중 차도, 건물, 철길, 지하도, 다리, 물가와 급경사 등을 피한 174개 구간 약 41.7km를 사용한다. 지도에 기록된 길에는 빈 곳이 있다. 인원과 시간, 속도, 계절별 복장, 운행 간격은 연출을 위한 추정이다. 북한의 인구나 교통량을 나타내지 않으며 남한 주민의 통계나 행동에 영향을 주지 않는다.
+
+The sample covers 174 sections, about 41.7 km, of public OSM cycleways. It omits road and rail crossings, buildings, tunnels, bridges, wet ground and steep terrain. Coverage is incomplete. Rider counts, hours, speeds, seasonal clothes and intervals are estimates for the scene. These anonymous riders do not measure population or traffic volume or enter the South Korean simulation.
+
+북한에 들어온 뒤 근처에 해당 구간이 있을 때만 `north/cycles.bin`과 자전거 모델 코드를 불러온다. 화면 주위에 최대 다섯 명, 저사양 설정에서는 두 명까지 그리며 구역을 벗어나면 해제한다.
+
+After entry in the north, only nearby paths trigger `north/cycles.bin` and the rider code. Up to five riders appear nearby, or two on low-spec devices. Leaving the area releases their meshes.
+
 ### 비무장지대 둘러보기 / The demilitarized zone
 
 지도에서 `비무장지대`로 검색하면 가상의 경관 세 곳으로 갈 수 있다. 서부의 갈대밭을 지나 돌벽 초소로 가거나, 중부의 철문을 지나 오래된 석축을 살펴보거나, 동부 산길의 소나무 사이로 계단을 오를 수 있다. 판문점 회담장 사이에는 걸어서 지나는 낮은 경계턱이 있다.
@@ -238,6 +252,7 @@ python "$tools/fronts.py"
 python "$tools/atlas.py"
 python "$tools/dmz.py"
 python "$tools/shelters.py"
+python "$tools/cycles.py"
 node "$tools/models.mjs"
 python "$tools/transit.py"
 node "$tools/transit-models.mjs"

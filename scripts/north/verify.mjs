@@ -420,6 +420,7 @@ const local = await loadNorth({ toXZ:xy, scene, land,
   loadTransit:()=>import('../../public/app-ext/north-transit.js'),
   loadStops:()=>import('../../public/app-ext/north-stops.js'),
   loadHeritage:async name=>{
+    if(name==='north-cycles.js')return import('../../public/app-ext/north-cycles.js');
     if(name==='north-trolley.js')return import('../../public/app-ext/north-trolley.js');
     const {paintHeritage,animateRides,createFountains}=await import('../../public/app-ext/'+name);
     return {animateRides,createFountains,paintHeritage(g,cell,lamps,art) {
