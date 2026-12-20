@@ -22,3 +22,28 @@ export function shortCommute(plan, k) {
   }
   return out;
 }
+// 출퇴근 수단: 시민의 출퇴근 행은 앵커가 정류장(shelter)이라 서울처럼 모두 버스, 지하철을 기다린다. 지방은 차로 다니는 사람이 많다
+//   (2025 인구주택총조사 표본 표 27 시도별 통근, 통학 이용 교통수단 %: 걸어서 + 자전거, 승용차 + 기타, 대중교통 = 시내버스 + 시외버스
+//   + 통근통학차량 + 전철 + 복합수단). 시민마다 해시로 하나를 정해 걷는 사람은 곧장 일터(아침) 또는 집(저녁)으로, 차로 다니는 사람은
+//   정류장에 서지 않고 집(아침, 차 타고 떠남) 또는 일터(저녁, 차 타러)에 둔다(실내). 대중교통은 그대로 정류장 (모형 추정)
+export const COMMUTE_MODE = { // [걷기, 차, 대중교통]
+  서울: [19.4, 24.8, 55.7], 부산: [19.6, 43.5, 36.9], 대구: [18.8, 55.7, 25.5], 인천: [17.8, 47.3, 34.7], 광주: [18.8, 59.5, 21.6],
+  대전: [21.9, 55.7, 22.4], 울산: [20.2, 60.8, 18.9], 세종: [24.4, 60.5, 15.0], 경기: [17.5, 49.6, 32.9], 강원: [22.7, 65.8, 11.3],
+  충북: [20.2, 65.7, 14.1], 충남: [19.8, 64.5, 15.7], 전북: [21.6, 64.5, 13.8], 전남: [20.1, 66.6, 13.4], 경북: [18.7, 68.3, 12.9],
+  경남: [20.0, 62.5, 17.4], 제주: [16.6, 66.2, 17.2],
+};
+/** 시도와 0..1 운(u)에서 'walk' | 'car' | 'transit' (시도 모르면 'transit': 예전 그대로) */
+export function commuteMode(sido, u) {
+  const m = COMMUTE_MODE[sido]; if (!m) return 'transit';
+  const s = m[0] + m[1] + m[2], v = u * s;
+  return v < m[0] ? 'walk' : v < m[0] + m[1] ? 'car' : 'transit';
+}
+/** 출퇴근 행(commute_transit)의 앵커를 수단에 맞춘 새 일과. transit이면 그대로 */
+export function modeCommute(plan, mode) {
+  if (!Array.isArray(plan) || mode === 'transit' || !plan.some(r => r[2] === 'commute_transit' && r[3] === 'shelter')) return plan;
+  return plan.map((r, i) => {
+    if (r[2] !== 'commute_transit' || r[3] !== 'shelter') return r;
+    const toWork = plan[i + 1]?.[3] === 'work';
+    return mode === 'walk' ? [r[0], r[1], r[2], toWork ? 'work' : 'home', ...r.slice(4)] : [r[0], r[1], r[2], toWork ? 'home' : 'work', r[4], 1, ...r.slice(6)];
+  });
+}
