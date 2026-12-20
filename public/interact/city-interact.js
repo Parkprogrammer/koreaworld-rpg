@@ -933,7 +933,9 @@ export async function createCityInteract(g) {
     },
     conv: c => show(c.icon + ' ' + fmt(T.conv, { s: g.guAt(c.x, c.z) || '' }), '', [...buy('conv', c.icon), atm()]),
     ramen: c => show(c.icon + ' ' + c.label, '', buy('ramen', c.icon)),
-    restFood: c => show(c.icon + ' ' + T.restFoodName, T.restFoodSub, buy('restFood', c.icon)),
+    // 쉬어 가기: 한국도로공사 2023~2025 7월 고속도로 사망자 83 %가 졸음, 전방 주시 태만(뉴시스 2026-07-07), 2시간 넘게 몰았으면 휴게소, 졸음쉼터에서 쉬라고 권함.
+    //   깃든 시민 기운 +15(life.json acts.reststop)
+    restFood: c => show(c.icon + ' ' + T.restFoodName, T.restFoodSub, [...buy('restFood', c.icon), [T.restBreak, null, () => { g.toast(T.restBreakTip); dispatchEvent(new CustomEvent('koop:act', { detail: { fx: 'reststop', icon: '😌' } })); return true; }]]),
     down() {
       const b = liftBack; liftBack = null; fade.classList.add('on');
       setTimeout(() => { st.pos.set(b.x, g.heightAt(b.x, b.z), b.z); st.vy = 0; fade.classList.remove('on'); sfx('lift'); g.toast(T.liftDownGo); }, 1000);
