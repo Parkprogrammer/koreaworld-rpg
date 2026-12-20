@@ -447,11 +447,13 @@ globalThis.createImageBitmap=async blob=>{
   return { close(){closed++} };
 };
 let arenaPanels=0,palacePanels=0,hallPanels=0,stationPanels=0,portPanels=0;
+let pendingFilm;
 const local = await loadNorth({ toXZ:xy, scene, land,
   loadScenery:()=>import('../../public/app-ext/pyongyang.js'),
   loadTransit:()=>import('../../public/app-ext/north-transit.js'),
   loadStops:()=>import('../../public/app-ext/north-stops.js'),
   loadHeritage:async name=>{
+    if(name==='north-film.js')return new Promise(resolve=>{pendingFilm=resolve;});
     if(name==='north-plaza.js')return import('../../public/app-ext/north-plaza.js');
     if(name==='north-cycles.js')return import('../../public/app-ext/north-cycles.js');
     if(name==='north-signals.js')return import('../../public/app-ext/north-signals.js');
@@ -2274,6 +2276,36 @@ for(const mesh of parts)assert.ok(mesh.position.y>12 && mesh.position.y<14);
 local.tramTracks([],0,0);
 assert.ok(!fleet.children.some(m=>m.visible));
 await verifyTrolley(local,scene,collider,JSON.parse(inflate('trolley')),requests);
+// A delayed film request must not draw in a different tile. Repeat with
+// an active sheet at Chongsan-ri, then climb above the visible radius.
+{
+  const [x,z]=xy(38.926913,125.50668), key=Math.floor(x/500)+','+Math.floor(z/500);
+  const row={x0:x-12,x1:x+12,z0:z-4,z1:z+4,top:10,ridge:[x-12,z,x+12,z,2,4,0,true]};
+  const rows=[row];
+  rows.covers=[{index:0,panels:[4],points:new Float32Array([
+    x-12,8,z-4,x+12,8,z-4,x+12,10,z,x-12,10,z,
+  ])}];
+  const near=()=>scene.getObjectByName('KP greenhouse bindings');
+  const view=(dx,y)=>local.update({x:x+dx,z,y},new Map(),collider);
+  assert(!pendingFilm);
+  collider.byChunk=new Map([[key,rows]]);
+  view(0,7);
+  assert(pendingFilm);
+  view(24,300);
+  const module=await import('../../public/app-ext/north-film.js');
+  pendingFilm(module);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert(!near());
+  pendingFilm=null;
+  view(0,7);
+  assert(pendingFilm);
+  pendingFilm(module);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(near().geometry.index.count,6);
+  view(24,300);
+  assert(!near());
+  delete collider.byChunk;
+}
 local.dispose();
 await Promise.resolve();
 assert.equal(closed,1);
