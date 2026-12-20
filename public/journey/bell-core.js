@@ -71,7 +71,7 @@ export const TEMPLES = [
   ["uiwang-cheonggyesa-history-stele","청계사",37.41190,127.03500],["ulju-seoknamsa-stupa","석남사",35.62170,129.03263],
   ["wanju-daewonsa-pagoda","대원사",35.73256,127.09581],["yeosu-heungguksa-honggyo","흥국사",34.82274,127.69695],
   ["yesan-sudeoksa-pagoda","수덕사",36.66314,126.62265],["gyeongju-bunhwangsa-pagoda","분황사",35.84083,129.23358],
-  ["andong-bongjeongsa-geungnakjeon","봉정사",36.65341,128.66305],["yangyang-naksansa-uisangdae","낙산사",38.12575,128.63055],
+  ["andong-bongjeongsa-geungnakjeon","봉정사",36.65351,128.66243],["yangyang-naksansa-uisangdae","낙산사",38.12575,128.63055],
   ["ganghwa-jeondeungsa-daeungbojeon","전등사",37.63268,126.48406],["pyeongchang-woljeongsa-pagoda","월정사",37.73168,128.59247],
   ["suncheon-songgwangsa-daeungbojeon","송광사",35.00143,127.27564],["buyeo-muryangsa-pagoda","무량사",36.31695,126.69333],
   ["suncheon-seonamsa-seungseongyo","선암사",34.99187,127.34510],["haenam-daeheungsa-daeungbojeon","대흥사",34.47636,126.61595],

@@ -33596,12 +33596,30 @@
       "id": "andong-bongjeongsa-geungnakjeon",
       "name": "안동 봉정사 극락전",
       "gu": "경북 안동시",
-      "lat": 36.65341,
-      "lon": 128.66305,
-      "h": 7.6,
+      "lat": 36.65351365,
+      "lon": 128.662429515,
+      "h": 8.13,
       "exclusionRadius": 12,
       "kr": 1,
-      "est": 1
+      "est": 1,
+      "exclusionOutline": [
+        [
+          -6.41,
+          -5.4456
+        ],
+        [
+          7.1518,
+          -4.4266
+        ],
+        [
+          6.4062,
+          5.4955
+        ],
+        [
+          -7.1555,
+          4.4764
+        ]
+      ]
     },
     {
       "id": "yangyang-naksansa-uisangdae",
@@ -33750,12 +33768,30 @@
       "id": "yangsan-tongdosa-daeungjeon",
       "name": "양산 통도사 대웅전",
       "gu": "경남 양산시",
-      "lat": 35.48798,
-      "lon": 129.06378,
-      "h": 11.8,
-      "exclusionRadius": 16,
+      "lat": 35.487943948,
+      "lon": 129.063692169,
+      "h": 11.78,
+      "exclusionRadius": 47,
       "kr": 1,
-      "est": 1
+      "est": 1,
+      "exclusionOutline": [
+        [
+          -8.8374,
+          -46.0603
+        ],
+        [
+          21.6394,
+          -41.6099
+        ],
+        [
+          13.49,
+          14.1982
+        ],
+        [
+          -16.9867,
+          9.7478
+        ]
+      ]
     },
     {
       "id": "suncheon-songgwangsa-daeungbojeon",
@@ -43855,7 +43891,7 @@
     "yeosu-jinnamgwan": 31.48,
     "gurye-hwaeomsa-gakhwangjeon": 263.95,
     "miryang-yeongnamnu": 5.46,
-    "andong-bongjeongsa-geungnakjeon": 301.12,
+    "andong-bongjeongsa-geungnakjeon": 303.15,
     "yangyang-naksansa-uisangdae": 7.71,
     "yesan-sudeoksa-daeungjeon": 162.64,
     "jeju-samseonghyeol": 58.45,
@@ -43869,7 +43905,7 @@
     "gimje-geumsansa-mireukjeon": 136.21,
     "yeoju-yeongneung-jeongjagak": 73.59,
     "gangjin-dasanchodang": 84.48,
-    "yangsan-tongdosa-daeungjeon": 169.42,
+    "yangsan-tongdosa-daeungjeon": 169.24,
     "suncheon-songgwangsa-daeungbojeon": 221.66,
     "youngpoong-jonggak": 40.9,
     "donga-media-center": 39.23,
