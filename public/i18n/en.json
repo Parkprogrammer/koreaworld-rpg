@@ -15579,5 +15579,17 @@
   "불국사 다보탑과 석가탑": "Bulguksa Dabotap and Seokgatap Pagodas",
 "🏪 가게 수입": "🏪 Shop income",
 "🏪 이번 달 가게 수입을 정리했어요": "🏪 This month's shop income is settled",
-"이번 달 가게에서 남은 돈(보험료, 세금 뗀 어림) {n} 가운데 저축 {s}를 빼고 {v}을 생활비 통장으로 옮겼어요.": "Of this month's shop earnings ({n} after rough insurance and tax), {s} went to savings and {v} moved to your living-expenses account."
+"이번 달 가게에서 남은 돈(보험료, 세금 뗀 어림) {n} 가운데 저축 {s}를 빼고 {v}을 생활비 통장으로 옮겼어요.": "Of this month's shop earnings ({n} after rough insurance and tax), {s} went to savings and {v} moved to your living-expenses account.",
+  "제주 드림타워": "Jeju Dream Tower",
+  "대전 엑스포 타워": "Daejeon Expo Tower",
+  "대구 디아크 문화관": "The ARC, Daegu",
+  "여수엑스포 스카이타워": "Yeosu Expo Sky Tower",
+  "부산 국립해양박물관": "Korea National Maritime Museum, Busan",
+  "청주 문화제조창 본관": "Cheongju Culture Factory Main Hall",
+  "👪 부모님": "👪 Parents",
+"👪 이번 달 용돈이 들어왔어요": "👪 This month's allowance has arrived",
+"이번 달 용돈 {n} 가운데 저축 {s}를 빼고 {v}을 보내 주셨어요.": "Your parents sent {v} of this month's {n} allowance, after {s} put into savings.",
+"🌾 농사 수입": "🌾 Farm income",
+"🌾 이번 달 농사 수입을 정리했어요": "🌾 Settled this month's farm income",
+"이번 달 농사로 남은 돈(보험료, 세금 뗀 어림) {n} 가운데 저축 {s}를 빼고 {v}을 생활비 통장으로 옮겼어요.": "Of this month's farm earnings after insurance and tax (rough) {n}, {s} went to savings and {v} moved to the living account."
 }

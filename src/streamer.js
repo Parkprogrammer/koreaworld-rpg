@@ -1990,7 +1990,9 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     }
     const cp = !m.kr && krMod ? await krMod.patchChunk(m.tx, m.tz, raw) : raw.slice(0), dc = dr ? dr.slice(0) : null, ex = tiles.filter(Boolean).map(x => x.slice(0)), xf = dc ? [cp, dc, ...ex] : [cp, ...ex];
     if (am) xf.push(am.mask.buffer);
-    const nb = nbP ? (await nbP).filter(Boolean).map(x => x.slice(0)) : [], xa = nbP && (await xwP).get(m.tx + ',' + m.tz), xw = xa && Float32Array.from(xa);
+    const nb = nbP ? (await nbP).filter(Boolean).map(x => x.slice(0)) : [], xa = nbP && (await xwP).get(m.tx + ',' + m.tz);
+    const regionalXw = m.kr && lod === 'near' && krMod?.crossings ? await krMod.crossings(m.tx, m.tz) : null;
+    const xw = xa?.length || regionalXw?.length ? Float32Array.from([...(xa || []), ...(regionalXw || [])]) : null;
     if (!i && !cCur(k, lod, tk)) return;
     xf.push(...nb);
     const paint = await hd;
@@ -2206,6 +2208,9 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
   const p95 = () => { const n = Mn(P[9], 1024); return n ? +Array.from(cMsRing.subarray(0, n)).sort((a, b) => a - b)[Mn(n - 1, Mf(.95 * n))].toFixed(2) : 0; };
 
   return {
+    // A replacement may own the ground too. Keep the same projected outlines
+    // when the near model streams out, without clearing the whole load radius.
+    yardExclusions: lmEx.filter((e, i) => e.poly && SEOUL_HERO_LANDMARKS[i].excludeYards).map(e => e.poly),
     // Instanced archetypes keep their own bounds outside the tile shells.
     facadeTiles: ARCH_ON ? null : loaded, root, mats, hlod, lakeUniforms: lakeMat.uniforms, collider, terrainHeightAt: readH,
     shopsAt: (tx, tz) => { const m = getMeta(tx, tz); return m ? fetchSigns(m[0], m[1], false) : Promise.resolve(null); }, // 청크의 실제 가게 목록 [x, z, 방향, 분류, 이름] (자동 생활 가게 고르기)

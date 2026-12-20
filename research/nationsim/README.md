@@ -158,7 +158,7 @@ Windows에서는 상위 프로세스가 `run_server.py`, `relay.py`, `backbone.p
 
 ```bash
 # tests (numpy only)
-python3 -m venv /tmp/nsim-venv && /tmp/nsim-venv/bin/pip install numpy pytest websockets
+python3 -m venv /tmp/nsim-venv && /tmp/nsim-venv/bin/pip install numpy pytest websockets duckdb pyarrow
 /tmp/nsim-venv/bin/python -m pytest -q research/nationsim/tests
 node research/nationsim/client/test-decode.mjs
 # with torch available the tests also run on torch CPU; NSIM_TEST_CUDA=1 adds CUDA
@@ -783,6 +783,16 @@ The builder checks column names, row counts and the order of every agent ID in a
 replacing the dataset. It writes Parquet checksums last and leaves local extensions alone. Stop readers
 before replacing a dataset in use. An update to an existing directory replaces files individually.
 
+The server samples without replacement and keeps the original ID for each selected row. It checks those
+IDs across the demographics, locations and behaviour files even when the row groups differ. Only selected
+row groups need decoding. Larger loads stream in batches and assign the nearest region in metres. In a tie
+the first region wins. The agent and conversation card remain labelled as estimates.
+
+The loader and codec integration tests use `data/ko-personas-10pct` if present. On a fresh checkout pytest
+builds the 10% dataset once in a temporary directory and removes it after the session. Allow about 420 MiB
+for the files. For a small offline check without that build, run
+`python -m pytest research/nationsim/tests/test_ko_personas_sample.py`.
+
 ### 합성 인구 자료 선택하기
 
 시도, 성별, 연령대별 인원은 저장소의 주민등록 통계에서 가져옵니다. 이름과 가족 관계, 거주지,
@@ -795,6 +805,15 @@ before replacing a dataset in use. An update to an existing directory replaces f
 생성기는 다섯 파일의 열 이름, 행 수, 전체 시민 ID 순서를 검사한 뒤 기존 파일을 하나씩 교체합니다.
 체크섬을 마지막에 기록하고 별도 확장 파일은 남겨 둡니다. 기존 자료를 교체할 때는 읽는 프로그램을
 먼저 종료하세요.
+
+서버는 중복 없이 표본을 뽑고 각 시민의 원래 ID를 보존합니다. 인구, 위치, 행동 파일마다 행을 나눈
+단위가 달라도 선택한 행의 ID를 대조합니다. 표본이 들어 있는 묶음만 읽고, 큰 자료는 나누어 처리합니다.
+거주지에서 미터 단위로 가장 가까운 지역을 찾고 거리가 같으면 먼저 나오는 지역을 고릅니다.
+시민과 대화 카드에는 모형 추정임을 표시합니다.
+
+로더와 코덱 통합 시험은 `data/ko-personas-10pct`가 있으면 그 자료를 읽습니다. 새로 받은 저장소에서는
+pytest가 임시 폴더에 10% 표본을 한 번 만들고 시험이 끝나면 지웁니다. 파일에 약 420 MiB가 필요합니다.
+표본을 만들지 않고 작은 입력으로 검사하려면 `python -m pytest research/nationsim/tests/test_ko_personas_sample.py`를 실행합니다.
 
 ## Travel times (optional road and subway table, ESTIMATED speeds)
 

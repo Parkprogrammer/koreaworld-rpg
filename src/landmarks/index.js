@@ -1826,8 +1826,11 @@ export function createLandmarkManager({
       // later be replaced by zoom 14. Re-seat its near rigid GLBs on the
       // existing staggered fit tick, including the roof and collision tops.
       if (isNear && !e.water && (!e.demSynced || e.kr && !e.fit && (fitTick + i) % 30 === 0) && heightAt) {
-        if (!hasTerrainAt || hasTerrainAt(e.x, e.z)) {
-          const liveY = heightAt(e.x, e.z);
+        // On raised sites the approach can be several metres below the
+        // centre. Sample the same world-space offset at every terrain LOD.
+        const sx = e.x + (e.groundOffset?.[0] ?? 0), sz = e.z + (e.groundOffset?.[1] ?? 0);
+        if (!hasTerrainAt || hasTerrainAt(sx, sz)) {
+          const liveY = heightAt(sx, sz);
           const deltaY = liveY - e.y;
           if (deltaY) for (const fp of e.footprints) { fp.top += deltaY; if (fp.low != null) fp.low += deltaY; }
           if (deltaY && e.viewWalls) for (const w of e.viewWalls) { w.top += deltaY; w.low += deltaY; }
